@@ -86,7 +86,7 @@ if [[ " $partes " == *" ganchos "* ]]; then
   si "ganchos.py: TODO BIEN ($(grep -o '[0-9]* archivos comparados con [0-9a-f]* ([0-9]* con ganchos)' "$W/ganchos.txt"))" test $r = 0 -a "$(tail -1 "$W/ganchos.txt")" = "TODO BIEN"
   si "ganchos.py: los 20 del cielo (g120-g139) en el manifiesto" test "$(grep -cP '^g1[23][0-9]\t' "$XP/RocolaOs/GANCHOS.tsv")" = 20
   (cd "$XP" && python3 Pruebas/Tarjeta/guiones/diff-xp.py --sin-ganchos $(ls Codigo)) > "$W/diff-xp.txt" 2>&1
-  si "diff-xp.py --sin-ganchos: $(grep '^TOTAL' "$W/diff-xp.txt") (la base: 5147 / 4880 / 229)" contiene "$W/diff-xp.txt" "TOTAL: 5147 lineas quitadas, 4880 puestas (229 sin marca)"
+  si "diff-xp.py --sin-ganchos: $(grep '^TOTAL' "$W/diff-xp.txt") (la base: 11526 / 4695 / 135 desde la fase 2 del borrado)" contiene "$W/diff-xp.txt" "TOTAL: 11526 lineas quitadas, 4695 puestas (135 sin marca)"
 fi
 
 # ---------------------------------------------------------------- orden

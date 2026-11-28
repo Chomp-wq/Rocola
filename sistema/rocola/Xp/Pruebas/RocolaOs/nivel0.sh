@@ -68,8 +68,8 @@ else PASOS=${PASOS:-previo codigo ganchos compila arneses banco cintas recorrido
 ESCENAS=${ESCENAS:-arranque moneda video tab buscador cierreq altf4 sigterm f3sigterm kill9 asistente captura salirq f2 f2barras f2sin aviso f3vistas f3grises f3teclas f3raton f3billar f12 f12vigia}
 ESCENAS_AOT=${ESCENAS_AOT:-arranque cierreq kill9 buscador f3vistas f3teclas f12}
 RECORRIDOS=${RECORRIDOS:-}   # (vacio: todos los que tienen salida de referencia en CMPREF)
-BASE=${BASE:-8c8cba0}; REPITE=${REPITE:-1}; GUARDA_BIN=${GUARDA_BIN:-0}
-AVISOS=${AVISOS:-13}; DIFFXP=${DIFFXP:-5147 4880 229}; ACABADO=${ACABADO:-6603}; VISTASB=${VISTASB:-3108}; AJUSTES=${AJUSTES:-545}
+BASE=${BASE:-966740d}; REPITE=${REPITE:-1}; GUARDA_BIN=${GUARDA_BIN:-0}
+AVISOS=${AVISOS:-13}; DIFFXP=${DIFFXP:-11526 4695 135}; ACABADO=${ACABADO:-6603}; VISTASB=${VISTASB:-3108}; AJUSTES=${AJUSTES:-545}
 FRONTERA=${FRONTERA:-106 153}; CINTAS=${CINTAS:-29}; HOJA=${HOJA:-86}; PANTALLA=${PANTALLA:-32}; VISTAS=${VISTAS:-78}; CIERRE=${CIERRE:-43}
 IMPORTA=${IMPORTA:-145}
 # las letras y la referencia que los doce arnes.sh de Vistas* leen siempre de estos sitios (fijos en sus guiones)
