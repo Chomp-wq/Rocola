@@ -111,7 +111,7 @@ if [[ " $partes " == *" mide "* ]]; then
   echo "== mide (la cancion entera en coma flotante por la cadena; lo que sale, tambien con el ebur128 de ffmpeg)"
   sed 's/^/   /' "$W/mide.txt"
   for f in fuerte medio rango mpeg2; do l=$(lin "$W/mide.txt" MIDE $f.mp3)
-    si "mide $f: cancion entera, renglon de 21 campos con 30 tercios ($(de "$l" veces_tiempo_real) veces el tiempo real)" py "$(de "$l" segundos) > 10 and '$(de "$l" tercios)' == '30' and '$(de "$l" renglon_campos)' == '21'"
+    si "mide $f: cancion entera, renglon de 24 campos con 30 tercios ($(de "$l" veces_tiempo_real) veces el tiempo real)" py "$(de "$l" segundos) > 10 and '$(de "$l" tercios)' == '30' and '$(de "$l" renglon_campos)' == '24'"
     g=$(lin "$W/ganancia.txt" GANANCIA $f.mp3); e=$(ebur "$W/sale/$f.sale.wav")
     si "mide $f: lo que sale, por el medidor y por ffmpeg: $(de "$g" sale_lufs)/${e% *} LUFS y $(de "$g" sale_tp)/${e#* } dBTP" py "abs($(de "$g" sale_lufs) - (${e% *})) <= 0.15 and abs($(de "$g" sale_tp) - (${e#* })) <= 0.35"
   done
@@ -213,7 +213,7 @@ if [[ " $partes " == *" escena "* ]]; then
   trozos nueva
   si "escena nueva: sale con 0" test "$(cat $o/salio)" = 0
   si "escena nueva: el repaso de fondo midio las cuatro (rocola_medida_nueva.txt: cabecera y cuatro renglones de la A)" bash -c "[ \$(grep -c '^A	' '$d/rocola_medida_nueva.txt') = 4 ] && head -1 '$d/rocola_medida_nueva.txt' | grep -qx 'ROCOLA-MEDIDA-NUEVA v1'"
-  si "escena nueva: la tabla solo trae la ruta y numeros (21 campos)" bash -c "awk -F'\t' 'NR>1 && NF != 21 {bad=1} END {exit bad}' '$d/rocola_medida_nueva.txt'"
+  si "escena nueva: la tabla solo trae la ruta y numeros (24 campos: con el mapa de silencios, el zumbido y lo util desde el 28-11-2026)" bash -c "awk -F'\t' 'NR>1 && NF != 24 {bad=1} END {exit bad}' '$d/rocola_medida_nueva.txt'"
   si "escena nueva: las cuatro sonaron por la cadena A con su medida (la bitacora), las dos del disco con una sola ganancia, la del disco" bash -c "[ \$(grep -F '[cadena_nueva]' '$b' | grep -c '] A .*: ganancia ') = 4 ] && ! grep -F '[cadena_nueva]' '$b' | grep -q 'sin medir' && [ \$(grep -F '[cadena_nueva]' '$b' | grep -c 'media.mp3: ganancia .* (el disco (2 de 2 pistas medidas)') = 2 ] && [ \$(grep -F '[cadena_nueva]' '$b' | grep -c 'medida ') = 2 ]"
   si "escena nueva: abiertas en coma flotante y sin huecos con LAME" bash -c "grep -F '[cadena_nueva]' '$b' | grep -q 'libmpg123 (coma flotante), sin huecos: LAME'"
   si "escena nueva: vivo.txt dice que suena la nueva" bash -c "grep -q '^cadena_nueva=suena armadas=[1-9]' '$o/vivo.txt'"
@@ -317,7 +317,9 @@ if [[ " $partes " == *" eqdueno "* ]]; then
   l=$(lin "$W/eqdueno.txt" EQDUENO "bolero.wav curva=63+6_125+6")
   si "eqdueno: el bolero con +6 en 63 y 125: $(de "$l" sale_tp_nueva) dBTP (antes $(de "$l" sale_tp_hoy))" py "$(de "$l" sale_tp_nueva) >= -2.5 and $(de "$l" g_nueva) - $(de "$l" g_hoy) >= 4.5"
   l=$(lin "$W/eqdueno.txt" EQDUENO "aplastada.wav curva=63+6_125+6")
-  si "eqdueno: en la aplastada lo maximo de la curva se quedaba corto ($(de "$l" sube_hoy) dB, sube $(de "$l" sube_real)); lo estimado no ($(de "$l" sube_nueva))" py "$(de "$l" sube_hoy) < $(de "$l" sube_real) and $(de "$l" sube_nueva) >= $(de "$l" sube_real)"
+  # (28-11-2026: la aplastada es mono y con mucho bajo 20 Hz: desde «El MP3 al maximo» la A le pone el paso alto de 20 Hz (P11) y su pico sube
+  # menos con la curva -5,3 dB, antes 8,3-, asi que lo maximo de la curva ya no se queda corto con ella; lo que importa sigue: lo estimado no)
+  si "eqdueno: en la aplastada lo estimado no se queda corto ($(de "$l" sube_nueva) dB, sube $(de "$l" sube_real); lo maximo de la curva, $(de "$l" sube_hoy))" py "$(de "$l" sube_nueva) >= $(de "$l" sube_real)"
   l=$(lin "$W/eqdueno.txt" EQDUENO "bolero.wav curva=63+6")
   si "eqdueno: sin espectro, la sonoridad con +6 en 63 Hz sube lo de un espectro tipico ($(de "$l" dl_sin_espectro) LU), no lo maximo ($(de "$l" dl_sin_espectro_hoy))" py "$(de "$l" dl_sin_espectro) < 2.0 and $(de "$l" dl_sin_espectro_hoy) >= 5.9"
 fi

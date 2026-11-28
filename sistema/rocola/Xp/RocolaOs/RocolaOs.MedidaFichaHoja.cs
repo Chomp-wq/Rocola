@@ -29,7 +29,8 @@ namespace Rocola
             // (Orden 19: despues de «Billar» (18) y antes de «Archivos» (30))
             RocolaOsHojitas.Registra(new RocolaOsHojita { Nombre = "Biblioteca", Orden = 19, Arma = (f, x) => f.RocolaOsPaginaBiblioteca(x) });
         }
-        internal static bool RocolaOsBibliotecaVisible { get { return RocolaOsCadenasNuevas.Suena || RocolaOsMedidaTrabajo.Pedida; } }
+        // (solo cuando ya hay fichas: sin nada que ensenar no ocupa una pestana, y las de Ctrl+F4 no se mueven de su sitio -con ocho se angostan-)
+        internal static bool RocolaOsBibliotecaVisible { get { return (RocolaOsCadenasNuevas.Suena || RocolaOsMedidaTrabajo.Pedida) && RocolaOsFichas.Cuantas > 0; } }
 
         // EL RESUMEN Y LA LISTA (puro sobre lo que se le da: tambien lo usa la prueba)
         internal static string RocolaOsBibliotecaResumen(ICollection<RocolaOsFicha> fichas, char cadena, double t, double c)
