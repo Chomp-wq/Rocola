@@ -62,7 +62,8 @@ hoja Cadena ya no elige) y la cadena de XP se borra en la fase 2. Lo de abajo so
 - **La tabla** `rocola_medida_nueva.txt` (datos de rocola-xp; nunca las de XP): cabecera `ROCOLA-MEDIDA-NUEVA v1` y un renglon por cancion y
   cadena con el sello del archivo (largo, creada, escrita, como `rocola_fuentes.txt`), algoritmo, huella de la B, segundos, LUFS, dBTP, pico,
   LRA, arreglos, zumbido, los tercios, la hora y (desde el 28-11-2026) los picos de las sondas del EQ y el corte (21 campos, solo la ruta y
-  numeros; un renglon de antes, de 19, se lee sin ellos). Se anaden renglones; al leerla se compacta si sobra un tercio.
+  numeros; un renglon de antes, de 19, se lee sin ellos) y despues el mapa de silencios, el zumbido propio y lo util (24 campos: «Lo que la
+  medida nueva hereda del repaso de XP», abajo). Se anaden renglones; al leerla se compacta si sobra un tercio.
 - **Quien mide**: (1) LA COLA: cada segundo el latido mira lo que suena y la cola; una tuya sin medida valida se mide YA en el hilo
   `medida_nueva-cola` (por debajo de lo normal de XP: debajo de la musica y la pantalla), por delante del repaso; (2) EL REPASO DE FONDO, hilo
   `medida_nueva-fondo` a nice 19, la biblioteca entera de la mas pedida a la menos (`songCounts`, y a igualdad la mas reciente), 50 ms entre una
@@ -202,6 +203,100 @@ nuevas con el programa de ANTES (el mismo guion): `relevo` 4 MAL de 5 (el escalo
 (lo que cuenta vivo.txt: sin convertir sin limitador, sin la noche publicada, el DSEE visible para XP); las partes de cuentas nuevas no existian.
 La medida con las sondas cuesta un 25 % mas (88 veces el tiempo real en NativeAOT con la maquina cargada).
 
+## El MP3 al maximo (28-11-2026: P1, P2, P4, P5, P10 y P11 de la medida; decision (1) del dueno)
+
+Todo va DENTRO de la medida nueva (la misma pasada: sin otro repaso) y, al sonar, en piezas FIJAS por cancion: nada mueve el nivel en tiempo
+real. Archivos: `RocolaOs.MedidaMp3.cs` (cabeceras, CRC, revision de cada cuadro, analisis de lo que sale, la tapa, la etiqueta LAME/VBRI/TXXX y
+la clave del contenido), `RocolaOs.MedidaFicha.cs` (la ficha y su tabla), `RocolaOs.MedidaArreglos.cs` (des-enfasis, mono, paso alto, la ojeada,
+la estimacion por etiqueta, lo que la fase 2 del borrado necesita), `RocolaOs.MedidaPreEco.cs` (el medidor de pre-eco, copiado de XP para no
+depender de la cadena vieja), `RocolaOs.MedidaFichaHoja.cs` (la hojita «Biblioteca» de Ctrl+F4) y la orden `--prueba-medida-mp3`
+(`RocolaOs.MedidaMp3Prueba.cs`). El lector de huecos de R1 (`RocolaOs.HuecosMp3.cs`, `HuecosTablas.cs`) aprende MPEG-2 y 2.5 (factores de escala
+LSF, 9 tasas) y a decir POR QUE un cuadro es imposible (big_values, tabla, bloque, factores, Huffman, exceso, deposito); R1 no cambia (lo nuevo
+solo con `ConLsf`).
+
+- **P1, los cuadros rotos**. Se miran tres cosas: el CRC de la cabecera de cada cuadro que lo trae (CRC-16 0x8005), el CRC de la musica de la
+  etiqueta LAME (CRC-16/ARC de todo el audio) y la lectura de cada cuadro por el lector de R1 (lo imposible: tablas, big_values, deposito...),
+  ademas de basura entre cuadros y cambios de version o tasa; y en LO QUE SALE del descompresor, un detector por granulo de doble umbral
+  (sobre 4 veces lo normal de la cancion -el percentil 98 de los picos por granulo- y sobre -12 dBFS, o 4 veces sus vecinos y 2 veces lo normal),
+  y los granulos mudos en medio de la musica. Cada roto se vuelve un TRAMO (con un cuadro de mas por el deposito y el solape de la sintesis), que
+  no cuenta para la sonoridad ni el pico (la segunda pasada la mide ya tapada) y al sonar lo TAPA una pieza fija (`RocolaOsTapa`) en lo que sale
+  del descompresor: repite el audio de justo antes con fundidos de 5 ms (lo que dura el tramo), o si no hay antes, a cero en 3 ms; una descarga
+  CORTADA (la etiqueta LAME o el tamano dicen mas musica de la que hay) acaba con un fundido de 50 ms. Topes: mas de 400 tramos o mas del 3 % de
+  la cancion no se tapa (seria otra cancion) y queda en la ficha como danada. Ficha: `tramos`, `malos`, `crc_con/crc_mal`, `crc_musica`, `cortada`.
+- **P2, la ficha de calidad** (`rocola_ficha.txt`, cabecera `ROCOLA-FICHA v1`, un renglon de ~200 bytes por ARCHIVO -la A y la B la
+  comparten-, con su sello y su clave): codificador y ajuste (LAME, Xing, FhG/VBRI, iTunes, Lavf, «sin bloques cortos» como shine), kbps
+  medios, VBR, tasa, version de MPEG, modos de estereo (con M/S e intensidad), el corte REAL de agudos (del espectro medio, sin lo roto) y si
+  PARPADEA (la ultima linea con algo de cada granulo, del propio MP3), los huecos (de lo que sale y del MP3), el «falso 320» (224 kbps o mas con el
+  corte bajo 17,5 kHz o mas del 2 % de huecos), el pre-eco, lo roto, la bandera de enfasis, el lado (dB del lado frente al centro), lo de bajo
+  20 Hz, si le faltan las marcas de sin huecos, el PLR, los arreglos de XP y lo que la cadena le hace (des-enfasis, mono, paso alto, la tapa).
+  `Defecto` y `Puntos` (0 = suena bien) los usan la sustitucion invisible (`RocolaOsFichas.SuenaPeor`: danada, cortada o falsa suena peor, ademas
+  de las reglas del 20-11-2026) y la regla de las dos copias (otro agente). La hojita «Biblioteca» de Ctrl+F4 (con la cadena nueva) da el
+  resumen (cuantas con ficha, danadas, cortadas, falsas, con enfasis, mono, retumbe) y **«las mas pedidas que peor suenan»** (veces x defecto).
+- **P4, el des-enfasis**: con la bandera 50/15 us de la cabecera, un filtro de primer orden FIJO ajustado por busqueda a la curva analogica
+  en cada tasa (a 0,04 dB hasta 10 kHz en 44,1 kHz, 0,03 en 48 kHz, 0,25 en 32 kHz; la bilineal se iba 1,5 dB), en la A y en la B, y medido
+  DESPUES (lo guardado es lo que suena). CCITT J.17 se apunta y no se toca.
+- **P5, el mono**: lado a -30 dB o menos del centro (sin lo roto) -> (L+R)/2 en los dos, fijo, solo en la A (la B ya es mono).
+- **P11, el paso alto de 20 Hz**: con la energia bajo 20 Hz a -25 dB o mas del centro, un Butterworth de cuarto orden fijo a 20 Hz en la A
+  (-24 dB en 10 Hz, -3 en 20, -0,17 en 30); **el pico real a 8x** (antes 4x: con senos cerca de Nyquist 4x se leia hasta 0,43 dB bajo; 8x, 0,000;
+  con musica cuesta casi lo mismo, el trozo que no puede pasar del pico ya medido no se calcula; `ROCOLA_TP_SOBRE=4` solo para medir); y **la
+  clave del contenido**: un hash de 64 bits de TODO el audio (sin ID3v2, ID3v1, APEv2 ni la etiqueta LAME): si el archivo se mueve o se le
+  cambian las etiquetas o la portada, la ficha y sus medidas A y B pasan a la ruta nueva SIN medir (`RocolaOsFichas.Reubica`; la bitacora dice
+  «el mismo contenido que ...»).
+- **P10, lo nunca medido**: en `RocolaOsEstimaVieja` (cambio minimo, `RocolaOs.CadenaNuevaGanancia.cs`), despues de la integrada de XP y antes
+  del K-RMS, el **ReplayGain 2** de un TXXX (L = -18 - ganancia, TP = pico + 1,5 dB) y, sin K-RMS, el de la **etiqueta LAME** (L = -18 - su RG
+  de radio, TP = su pico + 3 dB); si no hay nada, -8 LUFS y +3 dBTP como antes.
+- **La ojeada** (`RocolaOsOjeada`): antes de la primera pasada, 30 s del centro sin FFT deciden ya el mono y el paso alto, asi casi nunca hace
+  falta la segunda pasada (una cancion mono de 30 s: de 29,8 a 15,8 ms por segundo de musica).
+
+## La medida de fondo lo mas rapida posible (28-11-2026, decision (5) del dueno: sin el boton «Repasar la biblioteca a fondo»)
+
+- **Donde se iba el tiempo** (`--prueba-medida-mp3 perfil`, ms de procesador por segundo de musica): decodificar ~1,2; la cadena A ~3-4 (el
+  grave del lado: una FFT de fase lineal); el medidor ~2,5-4 (las diez sondas del EQ del dueno eran la mitad); la ficha ~5-7 (la revision de
+  los cuadros, sobre todo Huffman, ~3,8-4,6; el analisis ~2). Arreglado sin cambiar un bit de lo medido: las **sondas en vectores** de 4 dobles
+  (AVX, que tienen el A4 y el A10; las mismas cuentas en el mismo orden: bit a bit), el **grave del lado con la «FFT real»** (una compleja de la
+  mitad con los pares y nones; diferencia 0,0 en coma flotante: la mitad de cuentas), la lectura de bits del lector de R1 con ventana de 32 bits,
+  **una sola decodificacion** por pasada (la revision y el analisis van sobre lo que el descompresor ya saco), la ojeada que ahorra la segunda
+  pasada, **no volver a medir** lo que ya tiene medida y ficha validas (sello) ni lo que solo se movio (la clave del contenido).
+- **Los trabajadores** (`RocolaOsMedidaTrabajo`): hasta `nucleos - 1` hilos del fondo a nice 19 (A4: 1; A10: 3), todos con **la rocola
+  callada** (nada sonando ni en la cola, sin video ni mantenimiento y 60 s sin botones: `Deprisa`, sin pausa entre canciones), y UNO con musica
+  o alguien eligiendo (con 50 ms entre una y otra). **Cede**: si el latido llega tarde (mas de 1,6 s) o la salida nueva cuenta un subdesborde
+  nuevo, 30 s de freno: uno solo y con una pausa del doble de lo que tardo la ultima. **Orden**: la cola primero (su propio hilo, por delante),
+  luego las mas pedidas, luego el resto. La linea `vivo` de la bitacora dice `fichas`, `reubicadas`, `deprisa`, `hilos` y `frenos`.
+- **Velocidad** (una cancion de 30 s de musica sintetica, la mejor de 3, NativeAOT, maquina compartida con otros agentes):
+  AOTTABLA
+- **Lo que tardaria una biblioteca de 10 000 canciones** (de 4 min; cuentas, no medido en la rocola): ESTIMA10K
+
+## Lo que la medida nueva hereda del repaso de XP (28-11-2026, para la fase 2 del borrado: CADENA_NUEVA.md, «Lo que la nueva necesita antes de borrar»)
+
+- **El mapa de silencios** (punto 1): `RocolaOsCrudo` lleva el `PicosBloques` de XP (la misma cuenta: bloques de 100 ms, -60 dBFS) sobre lo que
+  sale del decodificador (ya tapado y sin huecos); va en la FICHA y al final del renglon de la medida. **g510** (`Codigo/SinSilencios.cs`,
+  `MapaDe`) mira primero el nuevo (`RocolaOsMapaNuevo`: la ficha, si no la medida A o B) y si no hay, el de XP tal cual.
+- **El zumbido** (punto 2): `MedidorZumbido` de XP (T6) dentro de `RocolaOsCrudo`; si encuentra 50 o 60 Hz y la primera pasada no lo llevaba
+  quitado (el de XP), la segunda pasada lo lleva puesto (lo guardado es lo que suena); va en la ficha. El que se le quita al armar la cancion y al
+  medir sale de `RocolaOsZumbidoDe`: el de la ficha, y si aun no hay ficha, el de XP (`ZumbidoDe`).
+- **El corte de agudos** (punto 3): ya en la ficha (P2) y en la medida (a7).
+- **La frontera continua de un disco** (punto 3 de la sustitucion): `RocolaOsMedidor.Utiles`, la cuenta de `MedidorBs1770.Utiles` del algoritmo 6
+  (el primer y el ultimo bloque de 400 ms a menos de 20 LU de la integrada), sobre lo medido; `RocolaOsCalidadFronteraContinua` lo mira primero
+  (`RocolaOsUtilesNuevos`, la medida A y si no la B) y si no, el de XP.
+- **Lo que aun no se midio** (punto 5): para **la B**, `RocolaOsEstimaParaB`: si la cancion ya tiene su medida A se parte de ella; y a las dos se
+  les suma lo que la B le hace a una cancion media, la mediana de B - A de las que tienen las dos medidas (5 o mas; en la sonoridad, y en el pico
+  solo si sube; con la A, +1 dB de margen, sin bastantes +3). Para **Spotify la primera vez**, `RocolaOsSpotifySuya`: si
+  `rocola_spotify_niveles.txt` tiene ESA cancion por su id, su LKFS y su pico + 2 dB antes que la mediana (con la B, mas lo de la B).
+- **El renglon de `rocola_medida_nueva.txt`**, campos al FINAL (24; uno de 21 se lee sin ellos, uno de 19 sin los dos de antes):
+  22.o `desde;hasta;hueco_desde;hueco_hasta;dura` (segundos, `-` lo que no hay; `-` entero: sin mapa), 23.o el zumbido que busco la medida nueva
+  (-1 no lo busco, 0 no hay, 50 o 60; el 17.o, `zumbido`, es el que se le quito al medir) y 24.o `inicio;fin` lo util (o `-`). La ficha lleva los
+  dos primeros al final (36 campos; una de 34 va sin ellos).
+
+## Pruebas de «El MP3 al maximo» (`Pruebas/RocolaOs/cadena-nueva/mp3.sh`; MP3 de `mp3danos.py`: LAME por ctypes con su CRC, su enfasis y su etiqueta, ffmpeg para shine y MPEG-2/2.5)
+
+Partes: `sanos` (16 MP3 sanos: LAME CBR, con CRC, 320, VBR, shine, Lavf, MPEG-2, 2.5, palmadas sobre casi silencio, falsos 320, etiquetas,
+RG2, enfasis, mono, retumbe: ningun falso aviso), `danos` (cuadros con la informacion lateral, la ganancia global, un cuadro entero o los datos
+rotos, CRC de cuadro, MPEG-2 roto, descarga cortada), `ganancia` (las danadas suenan como la limpia), `suena`, `enfasis`, `mono`, `sub`,
+`estima`, `clave`, `silencios`, `estimab`, `tapa`, `filtros`, `picoreal`, `costo`, `escena` (la rocola entera fuera de pantalla con Ctrl+F4 ->
+Biblioteca, y otra vez con la limpia reetiquetada: pasa sin medir por su clave) y `callada` (deprisa y todos los hilos menos uno). Con el programa de
+ANTES: la orden no existe (todo MAL) y `--prueba-cadena-nueva ganancia` deja `danado_ganancia` a -37,15 LUFS (la limpia a -18,00).
+RESULTADOS
+
 ## Lo no comprobado y lo que queda
 
 - Nada en el A4 ni oido; ni con musica de verdad, ni con Spotify ni Soloist reales.
@@ -214,3 +309,8 @@ La medida con las sondas cuesta un 25 % mas (88 veces el tiempo real en NativeAO
   salida nueva, solo de emergencia si no pudo abrir la tarjeta), desde el 28-11-2026 convierte sin su limitador (a5).
 - VBRI no dice el relleno: el final de esas canciones se queda como viene.
 - R1 sigue siendo solo de MPEG-1 (su lector).
+- «El MP3 al maximo»: con MP3 armados aqui (LAME, shine, ffmpeg) y danos inventados, nunca con la biblioteca del bar. No se ve: un «falso 320»
+  inflado desde shine (sin corte bajo ni huecos que lo delaten: el corte de shine llega alto), ni un dano de pocos bytes dentro de los datos de
+  Huffman que el descompresor se traga sin estallar (el CRC de la musica lo cuenta como danada, pero no hay tramo que tapar: suena como esta).
+  La tapa repite el audio de justo antes: en un golpe de bateria largo roto se oye como un eco corto, no como un trueno.
+- La velocidad del repaso en el A4 y el A10 es una cuenta desde esta maquina (otros agentes la usaban a la vez), no una medida alli.

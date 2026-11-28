@@ -221,16 +221,17 @@ namespace Rocola
             return ZumbidoDe(ruta);
         }
         // EL MAPA DE SILENCIOS de la medida nueva (la ficha; si no, la medida A o la B de este archivo): g510 (Codigo/SinSilencios.cs, MapaDe) lo mira
-        // antes que el de XP
+        // antes que el de XP. SIN mirar el archivo (sin su sello), como el mapa de XP: lo pide la pantalla en cada cuadro por cada una de la cola
+        // (SegundosQueSuenan) y quien lo usa ya comprueba que la duracion sea la medida (MapaSilencios.DeEsteArchivo)
         internal static bool RocolaOsMapaNuevo(string ruta, out MapaSilencios m)
         {
             m = MapaSilencios.Mudo(0f);
             if (ruta == null || ruta.StartsWith("spotify:", StringComparison.Ordinal)) return false;
-            RocolaOsFicha f = RocolaOsFichas.Valida(ruta);
-            if (f != null && f.ConSilencios) { m = f.Silencios; return true; }
+            RocolaOsFicha f = RocolaOsFichas.Busca(ruta);
+            if (f != null && f.Alg == RocolaOsFicha.Algoritmo && f.ConSilencios) { m = f.Silencios; return true; }
             for (int i = 0; i < 2; i++)
             {
-                RocolaOsMedidaNueva x = RocolaOsMedidaTabla.Valida(ruta, i == 0 ? 'A' : 'B');
+                RocolaOsMedidaNueva x = RocolaOsMedidaTabla.Busca(ruta, i == 0 ? 'A' : 'B');
                 if (x != null && x.ConSilencios) { m = x.Silencios; return true; }
             }
             return false;
