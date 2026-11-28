@@ -102,12 +102,12 @@ ya() { [ -n "${SOLO_G:-}" ] && [ -f "$CAPTURAS/reposo-$1.png" ]; }
 escena() {   # NOMBRE FECHA HORA [aurora_vibra]: la pared con musica a los 56 y 60 s, el escaparate a los 85 s y el reposo con letra a los 125 s
   local n="$1" f="$2" h="$3" v="${4:-1}"
   OSTXT="aurora_vibra=$v\n" corre "$n" "$prog" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$f $h" ROCOLA_PULSA="$PULSA_MUSICA" \
-    ROCOLA_CAPTURA="56:$CAPTURAS/pared-$n.png,60:$CAPTURAS/pared2-$n.png,125:$CAPTURAS/reposo-$n.png" ROCOLA_CAPTURA_SALE=1
+    ROCOLA_CAPTURA="47:$CAPTURAS/pared-$n.png,54:$CAPTURAS/pared2-$n.png,125:$CAPTURAS/reposo-$n.png" ROCOLA_CAPTURA_SALE=1
 }
 escena_atraccion() {   # NOMBRE FECHA HORA [aurora_vibra]: el escaparate (la atraccion) sin tocar nada, con musica en la cola
   local n="$1" f="$2" h="$3" v="${4:-1}"
   OSTXT="aurora_vibra=$v\n" corre "$n" "$prog" 100 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$f $h" ROCOLA_PULSA="20:45,21:45,32:13,38:13,44:27" \
-    ROCOLA_CAPTURA="75:$CAPTURAS/escaparate-$n.png,90:$CAPTURAS/escaparate2-$n.png" ROCOLA_CAPTURA_SALE=1
+    ROCOLA_CAPTURA="58:$CAPTURAS/escaparate-$n.png,64:$CAPTURAS/escaparate2-$n.png" ROCOLA_CAPTURA_SALE=1
 }
 if [[ " $partes " == *" escenas "* ]]; then
   echo "== escenas"
@@ -123,6 +123,11 @@ if [[ " $partes " == *" escenas "* ]]; then
   lote 3; escena_atraccion "esc-noche-g" 2026-11-18 21:00 1; sleep 1
   { [ -n "${SOLO_G:-}" ] && [ -f "$CAPTURAS/escaparate-esc-noche-xp.png" ]; } || { lote 3; escena_atraccion "esc-noche-xp" 2026-11-18 21:00 0; sleep 1; }
   lote 3; escena_atraccion "esc-navidad-g" 2026-12-25 21:00 1; sleep 1
+  lote 3; escena_atraccion "esc-dia-g" 2026-11-18 13:00 1; sleep 1
+  lote 3; escena_atraccion "esc-dia-xp" 2026-11-18 13:00 0; sleep 1
+  lote 3; escena_atraccion "esc-muertos-g" 2026-11-01 21:00 1; sleep 1
+  lote 3; escena_atraccion "esc-muertos-xp" 2026-11-01 21:00 0; sleep 1
+  lote 3; escena_atraccion "esc-navidad-xp" 2026-12-25 21:00 0; sleep 1
   wait
   for k in noche tarde dia muertos navidad; do
     for v in g xp; do

@@ -35,6 +35,21 @@ graves a los agudos.
 - Hoja Imagen de Ctrl+F4: pestana «Aurora» con el interruptor, lo que hace y si esta en marcha (vertices y milisegundos de la ultima malla).
 - `/run/rocola-vivo.txt`: `aurora_vibra=1 lineas=7 vertices=N armados=N ultimo_ms=X`.
 
-## Costo
+## Brillo y luz (ajustes del 28-11-2026, tras ver la hoja contra la maqueta)
 
-Ver el final de esta hoja (medido el 28-11-2026 con `rocola-xp --prueba-aurora-vibra` y la rocola entera fuera de pantalla).
+- Las lineas tienen una base siempre visible (`.9 + .3 v`, con `v` la energia de la columna sacada de su altura) y no siguen a `aurLi`/`aurNi` hasta apagarse.
+  La navegacion las baja poco (`.8 + .2 Dim`) y la calma (regla 5) baja su brillo a .7 con el 35 % (el movimiento si baja del todo).
+- Nucleo claro de 1,6 px arriba y 1,4 px abajo, halo a .45 del nucleo, resplandor de 13 y 11 px.
+- El cuerpo de la aurora de XP sube 1,35 veces (`CuerpoK`), con tope de 1.
+- De dia las lineas y la bruma suman la mitad de luz (`.5 + .5 noche`): sin eso la regla 3 daba MAL en el reposo (0,200); con eso 8/8 (0,133 con G, 0,135 con XP).
+
+## Costo (28-11-2026, `rocola-xp --prueba-aurora-vibra`, un nucleo de esta maquina, JIT, 1024 px)
+
+| | ms por malla | vertices | llamadas de dibujo |
+|---|---|---|---|
+| G, paso 12 px | 0,225 | 16 092 | 2 (bruma y lineas) |
+| G, paso 16 px (AuroraLigera) | 0,160 | 12 132 | 2 |
+| XP: relleno + brillo | 0,121 | 16 632 | 2 |
+| XP: solo el brillo (lo que G sustituye) | 0,057 | 7 992 | 1 |
+
+Neto de G sobre la aurora de XP: +0,10 ms por malla y ningun vertice de mas (G no arma el brillo de XP). La malla se rehace con cada muestra de la onda (24 a 60 por segundo): en la rocola entera, 3 104 mallas en 70 s, 0,308 ms de media (≈1,4 % de un nucleo). CPU total de la rocola en 70 s: 224,8 s con G y 235,6 s con la aurora de XP (maquina cargada y llvmpipe: no es una medida del A4, solo dice que no se nota). No medido en el A4.

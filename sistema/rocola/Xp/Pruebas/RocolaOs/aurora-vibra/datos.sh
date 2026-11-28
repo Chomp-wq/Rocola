@@ -6,7 +6,7 @@ set -eu
 D=${1:-${W_DATOS:-./datos-fiestas}}
 command -v ffmpeg >/dev/null || { echo "datos.sh: falta ffmpeg" >&2; exit 1; }
 rm -rf "$D"; mkdir -p "$D/musica" "$D/pistas"
-for k in 1 2 3 4; do bash "$(dirname "$0")/musica.sh" "$D/pistas/p$k.mp3" "$k"; done
+for k in 1 2 3 4; do python3 "$(dirname "$0")/hazrico.py" "$D/pistas/p$k.mp3" 120 "Pista $k" "Prueba" "Pistas"; done
 artistas=("Los Ejemplos" "Ana Prueba" "Banda Falsa" "Cumbia Uno" "Dueto Dos" "El Tercero" "Fulano y Mengano" "Grupo Cuatro" "Hermanos Cinco" "Inventada" "Juan Demo" "Kiko Test" "Las Seis" "Mariachi Siete" "Norte Ocho" "Orquesta Nueve")
 colores=(c0=0xE03C3C:c1=0x3C78FF c0=0x22A05A:c1=0xFFC83C c0=0x8E44C8:c1=0xFF7AB8 c0=0xFF8A2A:c1=0x3CC8FF c0=0x00A05A:c1=0xD8202E c0=0x3C78FF:c1=0xF4F4F4 c0=0xFF4F6E:c1=0xFFC93C c0=0x7CD957:c1=0x1b1b5e)
 i=0

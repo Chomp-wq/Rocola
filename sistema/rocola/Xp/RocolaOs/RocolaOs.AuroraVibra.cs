@@ -4,8 +4,7 @@
 // (rocola_os.txt, ENCENDIDA de fabrica; su interruptor esta en la hoja «Aurora» de Ctrl+F4; vale al siguiente arranque).
 //
 // LO QUE HACE (FASE11_aurora-vibra.md):
-//   - EL CUERPO es el de XP (AurMalla): el mismo relleno, con su alfa 0,78 veces (la maqueta lo pone «un poco mas tenue para que las lineas se
-//     lean»: .38+.42v frente a .5+.5v); lo hace un cliente de la columna de la aurora (g128, RocolaOsVibraCuerpo).
+//   - EL CUERPO es el de XP (AurMalla), tal cual (alfa .46+.48v: a la altura del .38+.42v de la maqueta).
 //   - LAS LINEAS: 7 (fracciones 0, .17, .33, .5, .67, .84 y 1 de la altura de la aurora en cada x; la de abajo es la raya del horizonte, la de
 //     arriba el filo de neon: las dos SUSTITUYEN a las de XP, que no se arman: g500). Cada una es una cinta de 4 bandas (dos bordes, dos halos y
 //     un nucleo claro que se aclara hacia el blanco) sumando luz; su ondulacion es la de la maqueta: suma por banda de senos con longitudes de
@@ -29,11 +28,11 @@ namespace Rocola
     {
         internal const string Funcion = "aurora_vibra";
         internal const int Lineas = 7;
+        internal const float CuerpoK = 1.35f;   // el relleno de la aurora de hoy se ve mas (la maqueta lo muestra bien lleno)
         internal static readonly float[] Fraccion = { 0f, .17f, .33f, .5f, .67f, .84f, 1f };
         internal static readonly float[] Onda = { 920f, 620f, 400f, 260f, 160f, 100f, 62f, 38f };       // las longitudes de onda de la maqueta (px)
         internal static readonly float[] Amp = { 26f, 22f, 17f, 13f, 9f, 6f, 4f, 2.6f };               // y sus amplitudes (px) a la energia 1
         internal static readonly float[] Quieta = { .30f, .34f, .38f, .34f, .30f, .28f, .26f, .24f };   // la energia del reposo sin musica (la de la maqueta, STEADY)
-        internal const float CuerpoK = 0.78f;                                                            // lo que se tiene el relleno de la aurora de hoy
 
         [ModuleInitializer]
 #pragma warning disable CA2255
@@ -77,7 +76,7 @@ namespace Rocola
         private static int Prueba(string[] a) { return GpuPanel.RocolaOsVibraBanco(); }
     }
 
-    // El cuerpo de la aurora, un poco mas tenue (la columna ya tiene su alfa: aurA)
+    // El cuerpo de la aurora a la intensidad de la maqueta (la de XP, con su alfa por CuerpoK: la columna ya tiene su alfa, aurA)
     internal sealed class RocolaOsVibraCuerpo : RocolaOsCieloAurora
     {
         internal RocolaOsVibraCuerpo() { Quien = "AV la aurora que vibra"; Orden = RocolaOsCieloOrden.Fiestas + 50; }
@@ -89,9 +88,8 @@ namespace Rocola
     {
         private Tarjeta.Vtx[] vibV, vibBr; private int vibN, vibBrN; private bool vibListo; private int vibAncho; private float vibEje;
         private readonly float[] vibE = new float[8];
+        internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) { float a = aurA[i] * RocolaOsAuroraVibra.CuerpoK; aurA[i] = a > 1f ? 1f : a; } }
         [ThreadStatic] private static float[] vAmp, vFase, vK2, vYy, vKk; [ThreadStatic] private static uint[] vTonos, vNucleos;   // (para no pedir memoria en cada malla)
-
-        internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) aurA[i] *= RocolaOsAuroraVibra.CuerpoK; }
 
         // g500 (DrawAurora, el brillo): si lo arma Rocola OS (las lineas de G) en lugar del filo y la raya de XP
         private bool RocolaOsVibraToma() { return RocolaOsAuroraVibra.Toma; }
@@ -121,8 +119,8 @@ namespace Rocola
                 double ts = AhoraMs() / 1000.0;
                 // de dia (la regla 3: el texto blanco a 4,5:1) las lineas suman la mitad de luz; de noche, entera
                 float luz = 0.5f + 0.5f * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro));
-                vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz);
-                vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma, luz);
+                vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim);
+                vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma, luz, aurHs, au.Alto, au.Dim);
                 vibListo = true; vibAncho = Width; vibEje = ejeY;
                 RocolaOsAuroraVibra.UltimosVertices = vibN + vibBrN; RocolaOsAuroraVibra.Armados++;
                 RocolaOsAuroraVibra.UltimoArmadoMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; RocolaOsAuroraVibra.TotalMs += RocolaOsAuroraVibra.UltimoArmadoMs;
@@ -135,7 +133,7 @@ namespace Rocola
 
         // LA BRUMA DE LA RAYA (la de hoy: una franja que sube 46 px desde la raya y se desvanece sin borde duro): dos bandas por columna (el tercio
         // de arriba apagado, el resto a .4 y al pie entera). Devuelve cuantos vertices.
-        internal static int RocolaOsVibraBruma(Tarjeta.Vtx[] v, uint[] cPie, float[] bRaya, float ancho, float ejeY, float calma, float luz = 1f)
+        internal static int RocolaOsVibraBruma(Tarjeta.Vtx[] v, uint[] cPie, float[] bRaya, float ancho, float ejeY, float calma, float luz = 1f, float[] hs = null, float alto = 400f, float dim = 1f)
         {
             int n = 0;
             float yPie = ejeY + 3f, yTop = yPie - 46f, yMed = yTop + 0.55f * 46f;
@@ -144,7 +142,7 @@ namespace Rocola
             for (int i = 0; i <= AurLineaCols; i++)
             {
                 int c = i * salto;
-                float a = bRaya[c] / 0.75f; if (a > 1.25f) a = 1.25f; if (a < 0f) a = 0f; a *= 0.45f * calma * luz; if (a > 1f) a = 1f;
+                float lv = hs == null ? 0.5f : (hs[c] / alto - 0.2f) / 0.8f; if (lv < 0f) lv = 0f; else if (lv > 1f) lv = 1f; float a = (0.9f + 0.3f * lv) * (0.8f + 0.2f * dim) * 0.5f * calma * luz; if (a > 1f) a = 1f;
                 uint rgb = cPie[c] & 0x00FFFFFFu;
                 uint cT = AurArgb(rgb, 0f), cM = AurArgb(rgb, a * 0.4f), cP = AurArgb(rgb, a);
                 if (i > 0)
@@ -163,7 +161,7 @@ namespace Rocola
         // cada una de las ocho bandas (0 a 1); t: segundos; calma: 1 normal, 0,35 eligiendo; paso: de cuantos px a cuantos se arma la curva.
         // Devuelve cuantos vertices (30 por tramo en la de arriba y la de abajo, 24 en las de en medio: 5 o 4 bandas de 6).
         internal static int RocolaOsVibraArma(Tarjeta.Vtx[] v, float[] hs, uint[] cPie, uint[] cPunta, float[] bRaya, float[] bFilo, float ancho, float ejeY,
-            float[] e, double t, float calma, int paso, float luz = 1f)
+            float[] e, double t, float calma, int paso, float luz = 1f, float alto = 400f, float dim = 1f)
         {
             float[] amp = vAmp ?? (vAmp = new float[8]), fase = vFase ?? (vFase = new float[8]), k2 = vK2 ?? (vK2 = new float[8]);
             double dos = 2.0 * Math.PI;
@@ -185,7 +183,7 @@ namespace Rocola
                 float amL = arriba ? 0.55f : (0.75f - 0.2f * f); if (abajo) amL = 1f;
                 float ond = (abajo ? 1f : 0.8f) * (1f - li * 0.06f);
                 float al = arriba ? 1f : (abajo ? 0.95f : 0.55f + 0.25f * f);
-                float coreA0 = arriba ? 0.88f : (abajo ? 0.9f : 0.62f), haloA0 = coreA0 * 0.34f;   // (el halo, un tercio del nucleo, como el filo de XP: AurNeonHalo)
+                float coreA0 = arriba ? 0.88f : (abajo ? 0.9f : 0.62f), haloA0 = coreA0 * 0.45f;   // (el halo, un tercio del nucleo, como el filo de XP: AurNeonHalo)
                 float blanco = arriba ? 0.45f : (abajo ? 0.5f : 0.28f);
                 float hw = arriba ? 13f : (abajo ? 11f : 4.5f), mh = arriba ? 5f : (abajo ? 4f : 1.8f), cw = arriba ? 1.6f : (abajo ? 1.4f : 0f);   // medio ancho del resplandor, del cuerpo del halo y del nucleo (arriba y abajo, como el filo y la raya de XP: 1,6 y 1,4 px de nucleo)
                 // la altura, el color y el brillo de cada punto
@@ -203,9 +201,10 @@ namespace Rocola
                     int c = (int)(p + 0.5f); if (c > AurCols) c = AurCols;
                     uint tono = AurLerpRgb(cPie[c], cPunta[c], f);
                     tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco);
-                    float br = bRaya[c] + (bFilo[c] - bRaya[c]) * f;
-                    float k = br / 0.75f; if (k > 1.25f) k = 1.25f; else if (k < 0f) k = 0f;
-                    kk[j] = k * al * calma * luz;
+                    // como drawFusion: una base siempre visible y lo que sube con la energia de la columna (su altura), sin seguir a aurLi/aurNi hasta apagarse
+                    float lv = (hs[c] / alto - 0.2f) / 0.8f; if (lv < 0f) lv = 0f; else if (lv > 1f) lv = 1f;
+                    float k = (0.9f + 0.3f * lv) * (0.8f + 0.2f * dim);
+                    kk[j] = k * al * (0.55f + 0.45f * calma) * luz;   // (la calma baja el brillo a .7 con el 35 %: las lineas se siguen viendo; el movimiento si baja del todo)
                 }
                 // el perfil de la cinta (de arriba a abajo): borde apagado, halo, [nucleo parejo si cw > 0], halo, borde apagado
                 for (int j = 1; j <= segs; j++)
