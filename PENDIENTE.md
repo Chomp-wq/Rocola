@@ -1,0 +1,85 @@
+# Lo pendiente de la rocola (para seguir con otra IA)
+
+Escrito el 28-11-2026 al cerrar esta sesion. Rama de trabajo: `claude/modest-carson-fa2v2n` (la unica; HD esta suspendida). Ultimo commit: 1ba798d.
+
+## 0. Antes de tocar nada (para el orquestador)
+
+1. **Lee `AGENTS.md` entero.** Son las reglas y decisiones del dueno, de la mas nueva a la mas vieja. Una decision nueva sustituye a la vieja cuando lo dice. Si algo choca, manda lo mas reciente.
+2. **El programa** es `sistema/rocola/Xp` (`rocola-xp`, C# .NET 10, NativeAOT, Linux propio «Rocola OS» con Buildroot). La rocola de Windows XP (`Rocola/`) NO se toca.
+3. **`Codigo/`** es el codigo de XP traducido. Solo se cambia por **ganchos de una linea** (`// ROCOLA OS gNNN: (XP) <linea original> — <explicacion>`), registrados en `RocolaOs/GANCHOS.tsv`. Lo nuevo va en `RocolaOs/RocolaOs.*.cs`. Comprobar siempre con `python3 Pruebas/RocolaOs/ganchos.py` (debe decir `TODO BIEN`; la base de los ganchos es 966740d desde el 28-11-2026).
+4. **Compilar:** `cd sistema/rocola/Xp && dotnet build RocolaXp.csproj -c Release` (13 avisos es lo normal, 0 errores).
+5. **Pruebas:** `Pruebas/RocolaOs/<grupo>/prueba.sh bin/Release/net10.0 [partes]` (o `aot:CARPETA` para NativeAOT). Las pesadas, con el candado: `flock -o /root/rocola-trabajo/fase11/pesado.lock ...` y una carpeta `W=` propia. Matar solo los procesos propios por PID (nunca `pkill -f rocola-xp.dll`).
+6. **Reglas que no se rompen:**
+   - Nunca subir llaves, la cuenta de Spotify, el binario de Soloist ni letras de Microsoft (el repositorio es publico).
+   - No lanzar compilaciones de GitHub (sistema, catalogo, programa, casa) sin que el dueno lo pida.
+   - No decir que algo funciona en el A4 (la computadora de la rocola) sin probarlo alli. Distinguir prueba automatica, visto y medido.
+   - Nada visual nuevo sin una maqueta que el dueno apruebe antes.
+   - En los guiones del sistema: nada de `stat` (BusyBox sin el); probarlos con el BusyBox del sistema.
+   - Cada idea visual con su interruptor persistente (salvo que el dueno diga otra cosa); todo apagado debe quedar como XP en el cielo.
+   - Hablar con el dueno en espanol sencillo, sin jerga.
+   - Al terminar algo: commit en la rama (mensaje en espanol) y `git push -u origin claude/modest-carson-fa2v2n`; anotar la decision o el estado en `AGENTS.md` (al principio de la lista, con fecha, cita del dueno y lo hecho).
+7. **Reparto sugerido:** el orquestador lee, decide, reparte y REVISA (capturas, pruebas, diff); el programador escribe el codigo en ramas aparte y entrega con pruebas que fallen con el codigo de antes y pasen con el nuevo. Revisar siempre las capturas de lo visual antes de juntar.
+
+## 1. Lo primero: la compilacion del sistema que quedo corriendo
+
+- Run 47 de `.github/workflows/rocola-sistema.yml` (https://github.com/Chomp-wq/Rocola/actions/runs/46195301176), **completa**, lanzada el 28-11-2026 22:10 UTC sobre 1ba798d. Trae el soporte del A10-7870K (Mesa radeonsi con LLVM, ademas de r600), asi que la primera tarda 3-4 h.
+- **Si salio bien:** anotar en `AGENTS.md` «PUBLICADO sistema-N» (como las entradas de «Estado del ...»: commit, run, minutos) y avisar al dueno. Llega sola a la rocola con `rocola-actualiza`.
+- **Si fallo:** leer el registro del trabajo; los sospechosos son LLVM/radeonsi (`BR2_PACKAGE_MESA3D_LLVM`, `LLVM_AMDGPU`, `MESA3D_GALLIUM_DRIVER_RADEONSI`, `LIBDRM_AMDGPU` en `sistema/configs/rocola_a4_defconfig`; `-DLLVM_PARALLEL_LINK_JOBS=1` en `sistema/external.mk`; `sistema/ACT_a10-7870k.md`), falta de memoria o de tiempo (la compilacion guarda el ccache aunque se corte). Arreglar y volver a lanzar (el dueno ya lo autorizo).
+
+## 2. Lo que solo puede hacer el dueno (darle los pasos)
+
+1. **El convertidor nuevo (SMSL SU-1):** del SMSL PO100 al SU-1 por **cable optico**; el SU-1 con su propio **cargador de celular de pared**; elegir la entrada OPTICAL con SOURCE; salidas RCA a las entradas A y B del amplificador; bajar un poco las perillas A y B (el SU-1 manda ~2 V, el PROZOR ~1 V).
+2. **Bajar a cero las dos perillas de microfono** del amplificador (en la foto estan subidas sin microfono: meten soplido y zumbido).
+3. **Medir el convertidor:** Ctrl+F4 → Sonido → «Medir el convertidor...», con un cable de la salida del SU-1 a la entrada azul de la placa (amplificador apagado). Propone el techo; con el SU-1 deberia quedar en -1 dBTP y el nivel en -18 LUFS. Despues «Ajustar el amplificador...» (senal de ajuste, pasos en la hoja).
+4. **El A10-7870K:** comprobar que la tarjeta madre es FM2+ y actualizar su BIOS para Godavari con el A4 todavia puesto, antes de cambiar el procesador.
+5. **Datos que faltan:** marca y modelo del amplificador; cuantos pares de cable llegan al borne rojo; los ohms de las cajas de fuera; como estan conectadas las zonas (para B6, zonas del billar). Con esos datos, revisar la carga de las bocinas en paralelo (puede bajar de 2 Ω) y el cable delgado (recomendar calibre 14-16) con un instalador.
+6. **Probar en el A4 y oir:** nada de lo de noviembre se ha oido ni probado en el A4 (cadena nueva, salida nueva, bajo virtual, aurora G, clima, letra, fiestas, Spotify con Soloist real).
+
+## 3. Pruebas que quedaron sin rehacer o fallando
+
+Rehacerlas para el sonido de ahora (la cadena vieja ya no existe; ver `sistema/rocola/Xp/CADENA_NUEVA.md`, «Fase 2: lo hecho»):
+
+- **Comparan contra la cadena de XP y fallan por diseno:** `spotify-xp` escenas `nivela` y `speq`; `noche-video`; `sustitucion`; `volumen`; `salida-audio`; las escenas de `nivel0` contra la copia congelada (aef2211); los guiones de la rocola de XP en `Pruebas/Windows`. Reescribirlas contra la cadena nueva (o retirarlas si ya no aplican) y documentarlo.
+- **`cielo`, 9 de 61 fallan, ninguna por el borrado:**
+  - el calendario de diciembre en `sol_y_calendario.py` es el viejo (el bueno: Guadalupana solo el 12, Posadas 16-23, Navidad el resto de diciembre; ver AGENTS.md, fiestas del 27-11-2026);
+  - «APAGADO = XP (mio-claves0)» y «DE NOCHE = XP» fallan ya con 63622f8: vienen de juntar a otros agentes (probablemente las nebulosas fuera de fabrica, la aurora G o la letra); averiguar cual y corregir la prueba o el codigo para que todo apagado siga siendo XP;
+  - 5 escenas necesitan `/root/rocola-trabajo/maquetas/datos-base`, que no existe en una maquina nueva: rehacer esos datos o la prueba.
+- **`salida-nueva` parte `salud`:** depende del tiempo (con la maquina cargada la ganancia se fija por la estimacion antes de que llegue la medida). Hacerla determinista.
+- **El respaldo de la salida nueva** (plughw/default con remuestreo de ALSA cuando la tarjeta no acepta 44,1 kHz por hw:) no esta probado de punta a punta: el plugin de prueba `lazo` no deja convertir frecuencias. Probarlo con otra tarjeta falsa o en el A4.
+- **Comprobar que las pruebas nuevas fallan con el codigo de antes** en las mejoras P3/P6/P9/P10 (copias, 44,1 kHz al entrar, noche pareja, espera): no se llego a correr contra a9de345.
+- Correr las baterias en **NativeAOT** donde solo se corrieron en JIT (andamio, cadena-vieja).
+- `Pruebas/RocolaOs/pantalla`: los dos «NO» son del entorno (BusyBox de QEMU y la referencia con trazas); en una maquina con ellos deben pasar.
+
+## 4. Sonido: lo que falta o se dejo para despues
+
+El dueno aprobo hacer «todo lo recomendado» y dejar B3-B7 para despues de ver la ficha de calidad (Ctrl+F4 → Cadena → «La biblioteca»). Las propuestas estan en el artefacto «El MP3 al maximo» (claude.ai/artifact/NGcELbrUWjWimyz3gcSpEk) y en `CADENA_NUEVA_A.md`. Antes de hacer cualquiera, **presentarla al dueno y que la apruebe** (regla de esta tarea: primero el plan, luego el codigo):
+
+- **B3** agudos (DSEE con curva fija) con el corte exacto del MP3, priorizando los MP3 de 22/32 kHz.
+- **B4** relleno de huecos mejor: no rellenar junto a lineas tonales (acordeon, metales, voz), la banda alta que parpadea, MPEG-2/2.5 y el estereo de intensidad.
+- **B5** sin huecos en MP3 sin marcas (solo silencio digital y solo en discos continuos).
+- **B6** zonas del billar (paso alto, curva y retraso por zona): necesita saber como estan conectadas.
+- **B7** giro de fase fijo para las que no caben; tono parejo con mejores filtros; paso alto de fase minima.
+- **Limpieza que quedo:** `Plataforma/VolumenTeclas.cs` aun tiene el paso de 2 % con amixer como respaldo; `RocolaOs.NocheVideo.cs`; la via `FuenteOriginal` de `SpectralTap`; las tripas de `GraveMono` y `SalaLocal` que usa la noche; `sistema/rocola/Motor` y `Consola` (programa retirado, solo referencia) todavia tienen la IA vieja (EntrenaIa, IaNueva, MaterialIa, CortesIa): preguntar al dueno si se borran tambien.
+- **Limitaciones conocidas:** dos notas en la misma banda del bajo virtual se siguen mezclando; la copia vecina que llega tarde entra sin pausa; un master muy aplastado no se junta como copia; un dano de pocos bytes dentro del Huffman se marca pero no se tapa; P10 puede no llegar a tiempo en el A4 con canciones largas.
+
+## 5. Lo visual
+
+- **Aurora G** (hecha): en la rocola las lomas llegan un poco menos alto y las lineas son menos blancas que en la maqueta (claude.ai/artifact/RRGJ6hYDxkpAHusBug9EAm, opcion G). Si el dueno lo pide, acercarla mas.
+- **Fiestas:** las Posadas van del 16 al 23 porque lo eligio la sesion; el dueno puede acortarlas.
+- **`luna_camino`** (apagado de fabrica): si se enciende, la letra solo esquiva la luna en su sitio de XP y las nubes no pasan delante de la luna B.
+- **Vidrio VI1, VI2, VI4, VI6:** siguen apagados hasta medirlos en el A4.
+- **Ctrl+F4 tiene siete pestanas**, que ya van mas angostas para caber; si se agrega otra, revisar que caben y actualizar los clics de las pruebas (`imagen`, `billar-nuevo`, `salida-audio`, `pantalla`, `Pruebas/Qemu/pantalla.py`).
+
+## 6. Otras compilaciones y cosas sin lanzar (solo si el dueno las pide)
+
+- **Catalogo** (`rocola-catalogo.yml`, trabajo «portadas» con `arma_portadas.py`): el paquete de portadas por adelantado para la pared con Spotify.
+- **Rocola en casa** (`rocola-casa.yml`): la tarjeta de Spotify del tablero.
+- **El navegador de Ctrl+F4** se descarto para siempre (27-11-2026): comprobar que no quedan sus paquetes en el defconfig, ni `rocola-navegador`, ni su pestana, ni el apartado Descargas (la Papelera se queda). Si queda algo, borrarlo.
+
+## 7. Documentos que conviene leer segun el tema
+
+- Sonido: `sistema/rocola/Xp/CADENA_NUEVA.md`, `CADENA_NUEVA_A.md`, `CADENA_NUEVA_B.md`, `CADENA_NUEVA_salida.md`.
+- Cielo: `PLAN_CIELO_VIVO.md`, `FASE11_cielo-clima.md`, `FASE11_cielo-fiestas.md`, `FASE11_aurora-vibra.md`, `FASE11_letras.md`, `FASE11_hoja-imagen.md`.
+- Spotify: `SPOTIFY_SOLOIST.md`, `FASE11_spotify-nivela.md`, `FASE11_paredes-buscador.md`, `FASE11_pared-generos.md`, `REVISION_SPOTIFY_2026-11-23.md`.
+- Sistema: `sistema/LEEME.md`, `sistema/ACT_a10-7870k.md`, `sistema/INTEGRACION_ROCOLA_XP.md`, `sistema/rapida.sh`.
+- Juntas y pruebas: `sistema/rocola/Xp/FASE11_JUNTAS.md`, `Pruebas/RocolaOs/LEEME.md`.
