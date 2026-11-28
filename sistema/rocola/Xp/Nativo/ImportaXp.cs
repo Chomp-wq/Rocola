@@ -36,9 +36,7 @@
 //  - la configuracion (rocola_config.txt): las lineas «dir=» de Ctrl+F2 con la carpeta traducida, o quitadas si no esta; «respaldo_dir=»
 //    quitada (en Rocola OS los otros discos van en solo lectura y el respaldo fallaria cada dia; en el disco de XP podaria los respaldos de
 //    la rocola de XP a los tres mas nuevos, PruneBackups); lo demas tal cual. Junto con la que ya hubiera (ver JuntaConfig).
-//  - los modelos de IA, tal cual: IAS/ a IAS/, y los sueltos de la carpeta a la carpeta (al arrancar, rocola-xp los pasa a IAS/ como XP:
-//    OrdenaIas). Sin el material para entrenar (rocola_ia_datos.*: no es un modelo, puede pesar gigas y no lleva rutas; se queda en la
-//    carpeta de XP. Con rocola_ia_hechas.txt traido, rocola-xp no vuelve a sacar material de lo que XP ya cosecho).
+//  - ningun modelo de IA ni el material para entrenar (28-11-2026: rocola-xp ya no tiene IA; la carpeta de XP no se toca).
 // QUE NO (y por que):
 //  - rocola_estado.txt (creditos y cola: el dia) y rocola_noche.txt (lo pedido esta noche: a las 8 de la manana empieza de cero).
 //  - rocola_error.txt, rocola_diagnostico*.txt, rocola_calidad.txt (informes de XP; rocola-xp escribe los suyos) y rocola_incompatibles.txt
@@ -167,13 +165,11 @@ namespace Rocola
         {
             // Lo que hay en la carpeta de XP, sin distinguir mayusculas (Windows no las distingue).
             Dictionary<string, string> enXp = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            string iasXp = null;
             try
             {
                 string[] fs = Directory.GetFiles(xp); Array.Sort(fs, StringComparer.Ordinal);
                 foreach (string f in fs) { string n = Path.GetFileName(f); if (!enXp.ContainsKey(n)) enXp[n] = f; }
                 string[] ds = Directory.GetDirectories(xp); Array.Sort(ds, StringComparer.Ordinal);
-                foreach (string d in ds) if (string.Equals(Path.GetFileName(d), Form1.NombreCarpetaIas, StringComparison.OrdinalIgnoreCase)) { iasXp = d; break; }
             }
             catch (Exception ex) { return Falla(4, "no se pudo leer la carpeta de XP " + xp + " (" + ex.Message + ")"); }
 
@@ -315,34 +311,6 @@ namespace Rocola
                 if (resp > 0) informe.Append("; respaldo_dir= quitada");
                 informe.Append(como).Append("; parejo_v2=").Append(parejo ?? "(ninguna)").Append(nivelDeXp ? " (con la tabla de XP)" : " (la de rocola-xp)").Append("\r\n");
             }
-
-            // 5. Los modelos de IA, tal cual (sin el material para entrenar).
-            int enIas = 0, sueltos = 0;
-            try
-            {
-                if (iasXp != null)
-                {
-                    string[] fs = Directory.GetFiles(iasXp); Array.Sort(fs, StringComparer.Ordinal);
-                    foreach (string f in fs)
-                    {
-                        string n = NombreModelo(Path.GetFileName(f), true);
-                        if (n == null) continue;
-                        Directory.CreateDirectory(Path.Combine(paso, Form1.NombreCarpetaIas));
-                        string rel = Form1.NombreCarpetaIas + "/" + n;
-                        if (hechos.Contains(rel)) continue;
-                        CopiaArchivo(f, Path.Combine(paso, rel)); hechos.Add(rel); enIas++;
-                    }
-                }
-                foreach (KeyValuePair<string, string> kv in enXp)
-                {
-                    string n = NombreModelo(kv.Key, false);
-                    if (n == null || hechos.Contains(n)) continue;
-                    CopiaArchivo(kv.Value, Path.Combine(paso, n)); hechos.Add(n); sueltos++;
-                }
-            }
-            catch (Exception ex) { return Falla(4, "no se pudieron copiar los modelos de IA (" + ex.Message + ")"); }
-            if (enIas + sueltos > 0) informe.Append("modelos de IA: ").Append(enIas).Append(" en IAS/, ").Append(sueltos).Append(" sueltos (rocola-xp los pasa a IAS/ al arrancar)\r\n");
-
             // 6. Lo que no se trae, para que conste.
             List<string> no = new List<string>();
             foreach (string n in NoSeTraen) if (enXp.ContainsKey(n)) no.Add(n);
@@ -498,21 +466,7 @@ namespace Rocola
             return enXp.TryGetValue(nombre + ".bak", out f) ? f : null;
         }
 
-        // Un modelo de IA (con su nombre en minusculas: en Windows «Rocola_IA.bin» tambien es rocola_ia.bin), o null. En IAS/ cualquier
-        // rocola_*.bin y sus copias .anterior-N; sueltos, los que OrdenaIas pasa a IAS/ (Form1.Datos.cs). Nunca el material.
-        private static string NombreModelo(string n, bool enIas)
-        {
-            if (TraeModelos == false) return null;   // (28-11-2026: rocola-xp ya no tiene IA; ningun modelo se trae)
-            string m = n.ToLowerInvariant();
-            if (!m.StartsWith("rocola_", StringComparison.Ordinal) || m.StartsWith("rocola_ia_datos", StringComparison.Ordinal)) return null;
-            bool bin = m.EndsWith(".bin", StringComparison.Ordinal), anterior = Regex.IsMatch(m, @"\.bin\.anterior-[0-9]+$", RegexOptions.CultureInvariant);
-            if (enIas) return bin || anterior ? m : null;
-            if (m == "rocola_ia.bin" || m == "rocola_eq_ia.bin") return m;
-            if (m.StartsWith(Form1.PrefijoDseeGenero, StringComparison.Ordinal) && (bin || anterior)) return m;
-            return null;
-        }
 
-        private static readonly bool TraeModelos = false;
         private static bool EsRutaWindows(string v)
         { return v.Length >= 3 && ((char.IsLetter(v[0]) && v[1] == ':' && v[2] == '\\') || (v[0] == '\\' && v[1] == '\\')); }
 

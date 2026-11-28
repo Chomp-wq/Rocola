@@ -145,14 +145,16 @@ if [[ " $partes " == *" escena "* ]]; then
   si "escena con: sale con 0" test "$(cat $o/salio)" = 0
   si "escena con: el repaso midio las dos (rocola_huecos.txt) y dice que una trae huecos" bash -c "[ \$(wc -l < '$d/rocola_huecos.txt') = 2 ] && grep -q '2 MP3 medidos, 1 con huecos' '$d/rocola_os_bitacora.txt'"
   si "escena con: la tabla solo trae la ruta y numeros" bash -c "awk -F'\t' 'NF != 8 {bad=1} {for (i = 2; i <= 8; i++) if (\$i !~ /^-?[0-9]+\$/) bad=1} END {exit bad}' '$d/rocola_huecos.txt'"
-  si "escena con: la vieja suena envuelta y con relleno (vivo: $(grep '^relleno_huecos=' "$o/vivo.txt" 2>/dev/null))" bash -c "grep -qE '^relleno_huecos=encendida abiertas=[1-9][0-9]* rellenadas=[1-9]' '$o/vivo.txt'"
+  # (28-11-2026, la cadena vieja borrada) la cadena nueva es la unica: sus MP3 los abre su descompresor en coma flotante y R1 va con «agudos_mp3» (los
+  # agudos y huecos del MP3, apagado de fabrica); el lector de XP ya no abre canciones, asi que relleno_huecos (su envoltura) ya no envuelve ninguna
+  si "escena con: la vieja ya no la envuelve el lector de XP (R1 va con agudos_mp3 de la cadena nueva; vivo: $(grep '^relleno_huecos=' "$o/vivo.txt" 2>/dev/null))" bash -c "grep -qE '^relleno_huecos=encendida abiertas=0 rellenadas=0' '$o/vivo.txt'"
   si "escena con: ningun fallo de Rocola OS apuntado (rocola_error.txt)" bash -c "! grep -q 'Rocola OS: relleno_huecos\|Rocola OS: huecos_mide' '$d/rocola_error.txt' 2>/dev/null"
   d=$(datos apagado); escena apagado "$d" ROCOLA_OS=huecos_mide,calidad-prueba,prueba-andamio
   o=$W/apagado; sed 's/^/   vivo: /' "$o/vivo.txt" 2>/dev/null | grep -E 'huecos|relleno'
   si "escena apagado: sale con 0, mide igual y no envuelve nada (sin renglon de relleno_huecos)" bash -c "[ \$(cat $o/salio) = 0 ] && grep -q '^huecos_mide=listo 2 medidas, 1 con huecos' '$o/vivo.txt' && ! grep -q '^relleno_huecos' '$o/vivo.txt' && grep -q '^calidad-prueba\|^prueba-andamio' '$o/vivo.txt'"
   d=$(datos sinros); escena sinros "$d"
   o=$W/sinros
-  si "escena sin ROCOLA_OS: sale con 0 y ni se mide (sin rocola_huecos.txt ni bitacora de Rocola OS)" bash -c "[ \$(cat $o/salio) = 0 ] && [ ! -e '$d/rocola_huecos.txt' ] && [ ! -e '$d/rocola_os_bitacora.txt' ]"
+  si "escena sin ROCOLA_OS: sale con 0 y SI se mide (huecos_mide es del sonido: va sin ROCOLA_OS desde el 28-11-2026), sin rocola_os.txt" bash -c "[ \$(cat $o/salio) = 0 ] && [ \$(wc -l < '$d/rocola_huecos.txt') = 2 ] && [ ! -e '$d/rocola_os.txt' ]"
 fi
 
 echo

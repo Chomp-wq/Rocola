@@ -22,22 +22,7 @@ namespace Rocola
 
         // ---- Controles ----
         private LetterBar letterBar;
-        private System.Threading.Thread[] preScanTh;    // hilos del pre-analisis (ver CarrilesRepaso)
         private volatile bool preScanStop = false;      // pedirle al pre-analisis que se detenga (al cerrar)
-        // Lo que falta por medir. Lo bajan VARIOS carriles del repaso y tambien el hilo de la interfaz al
-        // publicar cada medida, asi que se toca siempre con Interlocked (que ademas hace de barrera: por eso
-        // no hace falta 'volatile', que encima no se puede combinar con Interlocked sin que el compilador
-        // avise). Quien lo LEE es la barra de avance, y ahi un valor con unas milesimas de retraso da igual.
-        private int preScanLeft = 0;                    // archivos que le faltan por medir (0 = al dia)
-        private int integLeft = 0;                      // canciones que aun no tienen su medida ENTERA (ver Sonoridad.cs)
-        private volatile int preScanGen = 0;            // generacion: al re-escanear la biblioteca (F5) el hilo viejo caduca y arranca uno nuevo
-        private volatile int preScanTotal = 0;          // cuantas canciones tiene la tanda en curso (para la barra de avance)
-        // ENTRENAMIENTO A FONDO (boton en Ctrl+F3, para cuando se hace mantenimiento): la rocola se dedica POR
-        // COMPLETO a medir. Repasa TODA la biblioteca (no solo lo que falta), analiza cada cancion ENTERA en vez
-        // de por muestras, y no espera a estar en reposo ni descansa entre archivos. Se apaga con el mismo boton.
-        // A proposito NO se guarda en la configuracion: si se va la luz, la rocola vuelve a su modo normal sola
-        // y nunca se queda a todo gas durante el horario del negocio por un olvido.
-        private volatile bool preScanTurbo = false;
         private int generoVer;   // sube cuando el paseo de fondo aprende generos (entra en la firma del interior del disco)
         private Dictionary<string, int> artistCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private const int ArtistStatCap = 1000, ArtistStatTarget = 900;
@@ -48,20 +33,7 @@ namespace Rocola
         // la biblioteca no cambie, el proximo arranque ya lo tiene y no hay que volver a pasear los archivos.
         private Dictionary<char, string> letterTag = new Dictionary<char, string>();
         private volatile bool libBuilding = false;   // el worker esta armando albums/byLetter/searchIndex: la UI no debe leerlos
-        private void CalidadResumen(out int buenas, out int medias, out int pobres, out int recortadas, out int sinMedir)
-        {
-            if (calVer == eqCacheVer && calCuantas == eqCache.Count)
-            {
-                buenas = calBuenas; medias = calMedias; pobres = calPobres; recortadas = calRecort; sinMedir = calSinMedir;
-                return;
-            }
-            CuentaCalidad(out buenas, out medias, out pobres, out recortadas, out sinMedir);
-            calVer = eqCacheVer; calCuantas = eqCache.Count;
-            calBuenas = buenas; calMedias = medias; calPobres = pobres; calRecort = recortadas; calSinMedir = sinMedir;
-        }
 
-        // Escribe el informe: las peores primero, para ir directo a lo que conviene reemplazar.
-        private string CalidadFile() { return RutaDatos("rocola_calidad.txt"); }
 
         private Color GeneroDeLoQueSuena(Track t, Album org)
         {
@@ -185,7 +157,6 @@ namespace Rocola
             RecalculaGenerosArtista();      // y de esos generos de disco salen los del artista, sin leer nada mas
             nombreTag.Clear();              // biblioteca nueva: lo adivinado por el nombre se vuelve a mirar
             pasos.Paso("generos de la IA");
-            ActualizaGenerosIa(true);       // y los generos interpretados, para la IA (Form1.Ia.cs)
             pasos.Paso("letras de la pared");
             RecalculaLetras();
 
@@ -211,7 +182,6 @@ namespace Rocola
             try
             {
                 StartDurScan(); // canceladores propios; base inmutable compartida, no otra copia de toda la duracion
-                StartPreScan();
             }
             finally { planArranqueComun = null; }
 
@@ -253,15 +223,6 @@ namespace Rocola
                 if (total < umbralMs) return null;
                 return total + " ms: " + (texto.Length > 0 ? texto.ToString() : "ningun paso de mas de 1 ms");
             }
-        }
-        // Vuelca las huellas del EQ recien medidas. Se llama de tanto en tanto (no por cancion): recalcular el
-        // promedio de la biblioteca y reescribir el archivo en cada tema seria puro desgaste de disco.
-        private void FlushEqIfDirty()
-        {
-            if (!eqDirty) return;
-            eqDirty = false;
-            EnsureEqAverage();
-            SaveEqCache();
         }
         // Las mismas rutas viven en varias tablas (sonoridad, duracion, EQ, cosecha de IA, repaso a fondo) y en
         // la propia lista de canciones. Con cien mil canciones eso eran CINCO copias del mismo texto, decenas de
@@ -346,62 +307,9 @@ namespace Rocola
         }
         private static readonly PoolRutas rutasCompartidas = new PoolRutas();
         private static string Pool(string s) { return rutasCompartidas.Comparte(s); }
-        // Formato: "ruta" (nivel 1, el de siempre) o "N|ruta" (nivel N). Una ruta de Windows no puede llevar
-        // "|", asi que distinguirlos es seguro y los archivos viejos se siguen leyendo tal cual.
-        private void LoadIaDone()
-        {
-            try { ReadIaDone(IaDoneFile(), iaDone); } catch { }
-        }
 
-        private static void ReadIaDone(string f, Dictionary<string, int> iaDone)
-        {
-            try
-            {
-                if (!File.Exists(f)) return;
-                using (StreamReader reader = new StreamReader(f))
-                    ReadIaDoneRecords(reader, iaDone);
-            }
-            catch { }
-        }
 
-        // Preparar por registros sin conservar todas las lineas. Un fallo de lectura
-        // antes de EOF descarta pending: ninguna tabla de destino recibe una carga parcial.
-        private static void ReadIaDoneRecords(TextReader reader, Dictionary<string, int> iaDone)
-        {
-            Dictionary<string, int> pending = new Dictionary<string, int>(iaDone.Comparer);
-            FillIaDoneRecords(reader, pending, iaDone);
-            foreach (KeyValuePair<string, int> item in pending) iaDone[item.Key] = item.Value;
-        }
 
-        private static void FillIaDoneRecords(TextReader reader, Dictionary<string, int> pending, Dictionary<string, int> iaDone)
-        {
-            string line;
-            while ((line = reader.ReadLine()) != null)
-            {
-                string r = line.Trim(); if (r.Length == 0) continue;
-                int niv = 1;
-                if (r.Length > 2 && r[1] == '|') { int d = r[0] - '0'; if (d >= 1 && d <= 9) { niv = d; r = r.Substring(2); } }
-                // Si una cancion aparece dos veces manda la de MAS VALOR (ver IaRango): normalmente es
-                // la ultima, porque el archivo se escribe anadiendo al final, pero lo que decide es el
-                // valor y no la posicion. Asi un archivo escrito a medias o desordenado no puede hacer
-                // que se vuelva a cosechar algo ya cosechado.
-                r = Pool(r);
-                int ant; if ((pending.TryGetValue(r, out ant) || (iaDone != null && iaDone.TryGetValue(r, out ant))) && IaRango(ant) >= IaRango(niv)) continue;
-                pending[r] = niv;
-            }
-        }
-        // Apunta que de esta cancion ya se cosecho hasta "nivel". false si ya estaba en ese nivel o mas.
-        private bool MarkIaDone(string path, int nivel)
-        {
-            lock (iaDoneLock)
-            {
-                int ant; if (iaDone.TryGetValue(path, out ant) && IaRango(ant) >= IaRango(nivel)) return false;
-                iaDone[path] = nivel;
-                iaPend.Add((nivel > 1 ? (nivel.ToString() + "|") : "") + path);
-            }
-            iaDoneDirty = true;
-            return true;
-        }
         // Se ANADE al final en vez de reescribir el archivo entero. Con cien mil canciones, reescribirlo cada
         // 10 canciones durante el repaso a fondo eran megas y megas al disco cada minuto, para nada.
         // Bajo el cerrojo de la cola: mientras escribe una captura solo se ANADEN nuevas lineas.
@@ -417,109 +325,6 @@ namespace Rocola
             // Respaldo ante una cola sustituida por otro flujo: la semantica anterior, sin
             // descartar registros diferentes ni asumir que un prefijo parcialmente coincidente se guardo.
             for (int i = 0; i < n && pendientes.Count > 0; i++) pendientes.Remove(guardadas[i]);
-        }
-        private void SaveIaDone()
-        {
-            List<string> nuevas;
-            lock (iaDoneLock)
-            {
-                if (iaPend.Count == 0 || iaDoneSaving) return;
-                nuevas = new List<string>(iaPend); iaDoneSaving = true;
-            }
-            QueueDataWrite(delegate (object ignored)
-            {
-                bool ok = false;
-                try
-                {
-                    StringBuilder sb = new StringBuilder(nuevas.Count * 64 + 16);
-                    for (int i = 0; i < nuevas.Count; i++) sb.Append(nuevas[i]).Append("\r\n");
-                    AnexaSeguro(IaDoneFile(), sb.ToString());
-                    ok = true;
-                }
-                catch { }
-                finally
-                {
-                    lock (iaDoneLock)
-                    {
-                        if (ok) RetiraPrefijoGuardado(iaPend, nuevas);
-                        iaDoneSaving = false; iaDoneDirty = iaPend.Count > 0;
-                    }
-                }
-            });
-        }
-        private void LoadDeepDone()
-        {
-            try { ReadDeepDone(DeepDoneFile(), deepDone, loudCache, durCache, eqCache); } catch { }
-        }
-
-        private static void ReadDeepDone(string f, HashSet<string> deepDone, Dictionary<string, float> loudCache, Dictionary<string, float> durCache, Dictionary<string, float[]> eqCache)
-        {
-            try
-            {
-                if (!File.Exists(f)) return;
-                using (StreamReader reader = new StreamReader(f))
-                    ReadDeepDoneRecords(reader, deepDone, loudCache, durCache, eqCache);
-            }
-            catch { }
-        }
-
-        // Preparar por registros sin conservar todas las lineas. Un fallo de lectura
-        // antes de EOF descarta pending: ninguna tabla de destino recibe una carga parcial.
-        private static void ReadDeepDoneRecords(TextReader reader, HashSet<string> deepDone, Dictionary<string, float> loudCache, Dictionary<string, float> durCache, Dictionary<string, float[]> eqCache)
-        {
-            HashSet<string> pending = new HashSet<string>(deepDone.Comparer);
-            FillDeepDoneRecords(reader, pending, loudCache, durCache, eqCache);
-            foreach (string item in pending) deepDone.Add(item);
-        }
-
-        private static void FillDeepDoneRecords(TextReader reader, HashSet<string> pending, Dictionary<string, float> loudCache, Dictionary<string, float> durCache, Dictionary<string, float[]> eqCache)
-        {
-            string line;
-            while ((line = reader.ReadLine()) != null)
-            {
-                string r = line.Trim(); if (r.Length == 0) continue;
-                r = Pool(r);
-                // Una marca que sobrevivio pero cuyas tablas no llegaron al disco no es trabajo hecho.
-                // Los videos no tienen huella EQ; para canciones se exigen las tres medidas.
-                bool medida = loudCache.ContainsKey(r) && durCache.ContainsKey(r)
-                           && (EsVideo(r) || eqCache.ContainsKey(r));
-                if (medida) pending.Add(r);
-            }
-        }
-        private void MarkDeepDone(string path)
-        {
-            lock (deepDoneLock) { if (!deepDone.Add(path)) return; deepPend.Add(path); }
-            deepDoneDirty = true;
-        }
-        // Igual que la lista de la IA: se ANADE al final, no se reescribe entera cada 10 canciones.
-        private void SaveDeepDone()
-        {
-            List<string> nuevas;
-            lock (deepDoneLock)
-            {
-                if (deepPend.Count == 0 || deepDoneSaving) return;
-                nuevas = new List<string>(deepPend); deepDoneSaving = true;
-            }
-            QueueDataWrite(delegate (object ignored)
-            {
-                bool ok = false;
-                try
-                {
-                    StringBuilder sb = new StringBuilder(nuevas.Count * 64 + 16);
-                    for (int i = 0; i < nuevas.Count; i++) sb.Append(nuevas[i]).Append("\r\n");
-                    AnexaSeguro(DeepDoneFile(), sb.ToString());
-                    ok = true;
-                }
-                catch { }
-                finally
-                {
-                    lock (deepDoneLock)
-                    {
-                        if (ok) RetiraPrefijoGuardado(deepPend, nuevas);
-                        deepDoneSaving = false; deepDoneDirty = deepPend.Count > 0;
-                    }
-                }
-            });
         }
         private void LoadDurFast()
         {
@@ -620,7 +425,7 @@ namespace Rocola
                 char c = LetrasOrden[i];
                 if (letterAvailable == null || letterAvailable.Contains(c)) sb.Append(c);
             }
-            return RocolaOsSpotifyCatalogoLetras((sb.Length > 0) ? sb.ToString() : "#");   // ROCOLA OS g45: (XP) return (sb.Length > 0) ? sb.ToString() : "#"; — con el modo Spotify y discos suyos, su letra al final de la barra (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, lo de XP)
+            return (sb.Length > 0) ? sb.ToString() : "#";
         }
 
         // LO ALTA QUE ES LA CAPSULA DE CREDITOS / EN COLA, que es lo mismo que decir LO GRANDE QUE SALE SU
@@ -666,7 +471,7 @@ namespace Rocola
             }
             Dictionary<char, Color> tinte = new Dictionary<char, Color>();
             foreach (KeyValuePair<char, string> kv in letterTag) tinte[kv.Key] = ColorDeEtiqueta(kv.Value);
-            letterBar.Counts = RocolaOsSpotifyCatalogoCuentas(cuenta);   // ROCOLA OS g51: (XP) letterBar.Counts = cuenta; — la letra de Spotify lleva su numero de canciones y su rayita como las demas letras (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, el mismo diccionario de XP)
+            letterBar.Counts = cuenta;
             letterBar.Tints = tinte;
             // LAS LETRAS VACIAS NI SE DIBUJAN. Antes salian las 29 casillas siempre y las que no tenian nada
             // se pintaban apagadas: ocupaban su sitio para no decir nada. Ahora la barra solo lleva las que
@@ -795,7 +600,6 @@ namespace Rocola
                 foreach (KeyValuePair<string, int> vv in kv.Value) if (vv.Value > mejorN) { mejorN = vv.Value; mejor = vv.Key; }
                 if (mejor != null) artistTag[kv.Key] = mejor;
             }
-            ActualizaGenerosIa(false);   // la copia para la IA (Form1.Ia.cs), como mucho cada 10 s
         }
 
         // Palabras que dentro de un NOMBRE de carpeta o de disco casi solo pueden querer decir el genero. Se
@@ -1028,11 +832,7 @@ namespace Rocola
                         // ---- LA DURACION ----
                         if (v.Dur)
                         {
-                            // ¿YA LA MIDIO ALGUIEN MIENTRAS TANTO? Medir una cancion publica TAMBIEN su
-                            // duracion, y esta lista se armo al arrancar: sin esta pregunta se vuelve a
-                            // abrir la cabecera de un archivo cuya duracion ya esta puesta.
                             float seg = 0f;
-                            if (!YaSeMidio(v.Ruta))
                             {
                                 if (EsVideo(v.Ruta)) { seg = MideDuracionVideo(v.Ruta, ref medidorVideo); caro = true; }
                                 else
@@ -1332,471 +1132,14 @@ namespace Rocola
             // EN LINUX: (XP) try { System.Runtime.InteropServices.Marshal.ReleaseComObject(w); } catch { }
         }
 
-        private const double PreSegSec = 20.0;    // duracion de cada tramo analizado
-        private const int PreSegs = 3;            // cuantos tramos por cancion (repartidos por el tema)
-        // QUE HAY QUE MEDIR. Devuelve la tanda -las canciones y los videos que aun no tienen medida- y, por
-        // "elegibles", cuantos archivos de la biblioteca cuentan para la barra de avance del repaso a fondo.
-        // EN QUE ORDEN CONVIENE MEDIR.
-        //
-        // Medir una cancion cuesta descomprimirla entera: 550 ms por minuto de cancion, unos 2.2 segundos
-        // por cada una de cuatro minutos. Una biblioteca de 3000 son casi dos horas de trabajo, y en la
-        // maquina del bar bastante mas. Recorrerla EN EL ORDEN EN QUE ESTA significa pasar noches midiendo
-        // discos que nadie ha puesto nunca mientras las cinco que suenan cada viernes siguen sin nivelar y
-        // sin poder decir los minutos que faltan.
-        //
-        // El trabajo total es el mismo. Lo que cambia es CUANDO llega el beneficio: primero lo que esta
-        // pedido ahora mismo, luego lo mas sonado, luego lo mas reciente, y al final lo demas.
-        //
-        // Y EL ULTIMO DESEMPATE ES EL SITIO QUE OCUPABA, que no es un detalle: en .NET 3.5 List.Sort no es
-        // estable, asi que sin el, dos canciones con los mismos numeros saldrian hoy en un orden y manana
-        // en otro y el pre-analisis empezaria cada vez por un sitio distinto, en vez de continuar por
-        // donde iba. Pura a proposito: recibe las listas, asi se le pueden dar casos a mano.
-        internal static void OrdenaPorUso(List<string> pend, Dictionary<string, int> veces,
-                                          Dictionary<string, long> recientes, HashSet<string> enCola)
-        {
-            if (pend == null || pend.Count < 2) return;
-            int n = pend.Count;
-            string[] ruta = pend.ToArray();
-            int[] idx = new int[n];
-            int[] cola = new int[n];
-            int[] vez = new int[n];
-            long[] rec = new long[n];
-            for (int i = 0; i < n; i++)
-            {
-                idx[i] = i;
-                string k = ruta[i];
-                cola[i] = (enCola != null && k != null && enCola.Contains(k)) ? 0 : 1;
-                int v = 0; if (veces != null && k != null) veces.TryGetValue(k, out v); vez[i] = v;
-                long r = 0; if (recientes != null && k != null) recientes.TryGetValue(k, out r); rec[i] = r;
-            }
-            Array.Sort(idx, delegate (int a, int b)
-            {
-                if (cola[a] != cola[b]) return cola[a] - cola[b];          // lo pedido ahora mismo, primero
-                if (vez[a] != vez[b]) return (vez[b] > vez[a]) ? 1 : -1;   // luego lo mas sonado
-                if (rec[a] != rec[b]) return (rec[b] > rec[a]) ? 1 : -1;   // empatadas, la que sono hace menos
-                return a - b;                                             // y si todo empata, como estaba
-            });
-            for (int i = 0; i < n; i++) pend[i] = ruta[idx[i]];
-        }
 
-        private List<string> TandaPorMedir(bool turbo, out int elegibles)
-        {
-            LecturaBiblioteca p = lecturaPlan;
-            List<Track> tracks = p != null ? p.Tracks : this.tracks;
-            List<Album> videoAlbums = p != null ? p.Videos : this.videoAlbums;
-            Dictionary<string, float> durCache = p != null ? p.Dur : this.durCache;
-            Dictionary<string, float> loudCache = p != null ? p.Loud : this.loudCache;
-            Dictionary<string, int> songCounts = p != null ? p.Canciones : this.songCounts;
-            Dictionary<string, int> videoCounts = p != null ? p.VideoCounts : this.videoCounts;
-            Dictionary<string, long> songSeq = p != null ? p.Sec : this.songSeq;
-            Dictionary<string, long> videoSeq = p != null ? p.VideoSec : this.videoSeq;
-            HashSet<string> deepDone = p != null ? p.Deep : this.deepDone;
-            List<string> pend = new List<string>();
-            elegibles = 0;
-            for (int i = 0; i < tracks.Count; i++)
-            {
-                Track tk = tracks[i];
-                if (tk == null || tk.Path == null) continue;
-                // En modo NORMAL se salta lo ya medido. En ENTRENAMIENTO A FONDO entra toda la biblioteca MENOS
-                // lo que ya recibio su repaso completo: asi, al detenerlo y volverlo a encender (o tras un apagon)
-                // CONTINUA donde iba en vez de empezar por la primera cancion otra vez.
-                elegibles++;
-                if (!turbo && durCache.ContainsKey(tk.Path) && !NeedsStereoEqRefresh(tk.Path)) continue;
-                if (turbo) { bool ya; lock (deepDoneLock) ya = deepDone.Contains(tk.Path); if (ya && !NeedsStereoEqRefresh(tk.Path)) continue; }
-                pend.Add(tk.Path);
-            }
-            // Y LOS VIDEOS. No estaban: 'tracks' solo lleva canciones, los videos viven aparte (VideoFiles de
-            // cada disco). Sin medirlos, el nivelado de los videos no tenia NADA con que trabajar y cada uno
-            // sonaba con el volumen que trajera de fabrica: unos bien, otros tan bajos que casi no se oian.
-            // Van al final de la tanda, despues de la musica, que es lo que mas se usa.
-            //
-            // Windows XP no puede hacerlo: el sonido de un mp4 lo descomprime Media Foundation, que llego con
-            // Vista. Alli los primeros videos fallan al abrirse y el hilo del repaso deja de intentarlo.
-            int cuantosVideos = 0;
-            if (videoAlbums != null)
-            {
-                HashSet<string> vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // el mismo video puede estar en dos discos
-                for (int i = 0; i < videoAlbums.Count; i++)
-                {
-                    Album va = videoAlbums[i];
-                    if (va == null || va.VideoFiles == null) continue;
-                    for (int j = 0; j < va.VideoFiles.Count; j++)
-                    {
-                        string vp = va.VideoFiles[j];
-                        if (vp == null || !vistos.Add(vp)) continue;
-                        if (!turbo && loudCache.ContainsKey(vp)) continue;
-                        if (turbo) { bool ya; lock (deepDoneLock) ya = deepDone.Contains(vp); if (ya) continue; }
-                        pend.Add(vp); cuantosVideos++;
-                    }
-                }
-                elegibles += vistos.Count;
-            }
-            if (cuantosVideos > 0) Diag("nivelado: " + cuantosVideos + " videos por medir");
 
-            // Y AHORA EL ORDEN, que es donde esta la ganancia (ver OrdenaPorUso). La rocola ya sabe lo que
-            // se pone en este bar: lo lleva apuntado para la lista de "Lo mas sonado". Aqui se le pregunta.
-            //
-            // Las tablas se miran SOLO por las canciones de esta tanda y no al reves: con cien mil canciones
-            // apuntadas, copiar las tablas enteras para ordenar unos cuantos miles seria trabajo de mas.
-            HashSet<string> enCola = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; p == null && i < queue.Count; i++)
-            {
-                PlayItem it = queue[i];
-                if (it == null) continue;
-                string k = it.PathKey();
-                if (k.Length > 0) enCola.Add(k);
-            }
-            if (p != null) enCola = p.Cola;
-            Dictionary<string, int> veces = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            Dictionary<string, long> recientes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < pend.Count; i++)
-            {
-                string k = pend[i];
-                if (k == null || veces.ContainsKey(k)) continue;
-                int v; long q;
-                // Las canciones van en una tabla y los videos en otra, pero aqui vienen revueltos en la
-                // misma tanda: se pregunta en las dos.
-                if (songCounts.TryGetValue(k, out v) || videoCounts.TryGetValue(k, out v)) veces[k] = v;
-                if (songSeq.TryGetValue(k, out q) || videoSeq.TryGetValue(k, out q)) recientes[k] = q;
-            }
-            OrdenaPorUso(pend, veces, recientes, enCola);
-            return pend;
-        }
 
         // ¿ESTA SOLA LA ROCOLA? En modo atraccion (a los 40 s sin que nadie toque un boton), sin nada
         // sonando y sin ningun video puesto. Es el rato en que no hay nadie eligiendo, no hay pared de
         // discos que dibujar -solo el cubo gigante- y no hay musica a la que no se le pueda fallar.
         private bool RocolaSola() { return attractOn && nowPlaying == null && !videoOn; }
 
-        // CUANTOS CARRILES LE TOCAN AL PRE-ANALISIS.
-        //
-        // Antes usaba UNO siempre, salvo en el repaso a fondo que se enciende a mano: en una maquina de
-        // ocho nucleos, un nucleo de ocho, tambien a las cuatro de la manana con el bar cerrado. Ahora
-        // tambien se sueltan cuando la rocola esta SOLA.
-        //
-        // Lo que mas importa de esta cuenta no es que suelte, es QUE FRENE: con alguien usandola devuelve
-        // uno SIEMPRE, en cualquier maquina. Si eso fallara, la rocola se pondria lenta justo cuando hay
-        // gente delante, y eso seria peor que no haber tocado nada. Pura a proposito, para poder darle los
-        // cuatro casos a mano.
-        internal static int CarrilesPara(bool turbo, bool sola, bool discoLento, int nucleos, bool minisPorHacer)
-        {
-            // Disco lento: aqui no manda el procesador, manda el cabezal. Varios hilos pidiendo canciones a
-            // la vez lo ponen a saltar y sale mas lento, no mas rapido.
-            if (discoLento) return 1;
-            if (!turbo && !sola) return 1;      // hay alguien: ni uno mas
-            // Y MIENTRAS QUEDEN MINIATURAS, ellas primero. Las dos cosas se sueltan cuando la rocola esta
-            // sola, y sueltas a la vez en una maquina de dos nucleos se pelean por el disco y salen las dos
-            // peor. La miniatura es lo que SE VE en la pared; el pre-analisis no se ve hasta que suena.
-            if (minisPorHacer) return 1;
-            if (nucleos < 4) return 1;          // en la de dos nucleos del bar no hay nada que repartir
-            int c = nucleos - 1;                // siempre un nucleo libre para la pantalla y la musica
-            if (c > 4) c = 4;                   // y de ahi no se pasa: mas no gana y calienta la maquina
-            return c;
-        }
-
-        // Con cuantos carriles esta corriendo AHORA (0 = no hay nadie corriendo).
-        private int preScanCarriles;
-
-        // Al entrar y al salir de la atraccion: si ahora tocan otros carriles, se vuelve a empezar. Y si
-        // tocan los mismos NO SE TOCA NADA: sin esto, cualquiera que pase por delante cada 40 segundos
-        // reiniciaria el pre-analisis dos veces por paseo y no avanzaria nunca.
-        private void RevisaCarriles()
-        {
-            if (preScanCarriles <= 0) return;   // no hay pre-analisis corriendo
-            if (CarrilesPara(preScanTurbo, RocolaSola(), RepasoEnDiscoLento(), CargaTrabajo.Procesadores, minisPendientes > 0) == preScanCarriles) return;
-            StartPreScan(false);
-        }
-
-        private void StartPreScan() { StartPreScan(true); }
-        private void StartPreScan(bool respiroDeArranque)
-        {
-            if (libBuilding || IsDisposed || Disposing) return;
-            preScanStop = false;
-            // Cada llamada (arranque o re-escaneo con F5) abre una GENERACION nueva: el hilo anterior se da
-            // por caducado en cuanto lo nota y sale solo. Antes se volvia con "ya hay uno trabajando", asi que
-            // la musica AGREGADA despues no se media hasta reiniciar la rocola.
-            int myGen = ++preScanGen;
-            ReiniciaMedidasHechas();
-            bool turbo = preScanTurbo;
-            LecturaBiblioteca lectura = CapturaLecturaBiblioteca();
-            if (lectura == null) return;
-            if (planRepaso != null) planRepaso.Cancela();
-            planRepaso = lectura;
-            preScanCarriles = CarrilesPara(turbo, RocolaSola(), RepasoEnDiscoLento(), CargaTrabajo.Procesadores, minisPendientes > 0);
-            try
-            {
-            preparaRepasoTh = new System.Threading.Thread(delegate ()
-            { PrioridadHilo.AlArrancar();   // EN LINUX: la prioridad que XP le pone a este hilo antes de Start (Thread.Priority) se toma aqui: en Linux .NET no la aplica (Nativo/PrioridadHilo.cs)
-                HilosRocola.Nombra("repaso de la biblioteca (preparacion)");
-                bool compartida = false;
-                try
-                {
-                    lectura.Prepara();
-                    if (lectura.Cancelada || preScanStop || myGen != preScanGen) return;
-                    lecturaPlan = lectura;
-            int elegibles;
-            List<string> pend = TandaPorMedir(turbo, out elegibles);
-            // Y DETRAS, LA CANCION ENTERA: la sonoridad integrada de las que aun no la tienen (ver Sonoridad.cs).
-            // Va despues de las estimaciones: primero que todo suene nivelado, luego que lo este de verdad.
-            List<string> pendInteg = TandaIntegrada();
-            if (lectura.Cancelada || preScanStop || myGen != preScanGen) return;
-            compartida = true;
-            try { PantallaRocola.Encola(this, delegate   // EN LINUX: un encargo al hilo de la pantalla nativa (en XP, BeginInvoke: PostMessage a la ventana de la rocola)
-            {
-            bool repartida = false;
-            try
-            {
-            if (lectura.Cancelada || preScanStop || myGen != preScanGen) return;
-            integLeft = pendInteg.Count;
-            // CADA cuanto se vuelcan las tablas a disco. Un volcado reescribe ENTERAS las tablas de sonoridad y
-            // de EQ: con cien mil canciones son ~17 MB por volcado. Hacerlo cada 10 canciones durante un repaso a
-            // fondo son CIENTOS de gigas escritos para nada, y eso desgasta el SSD. Asi que el intervalo crece con
-            // la biblioteca: en una chica se guarda tan seguido como siempre; en una grande, cada tanto (como mucho
-            // se pierde un rato de trabajo si se va la luz, y lo perdido solo se vuelve a medir).
-            // Desde el 28/09 un volcado ya no reescribe las tablas: anade al final solo lo nuevo (DiarioTablas.cs). Con
-            // 20.000 canciones, unos 24 MB en toda la primera medicion en vez de unos 3 GB (calculado).
-            int guardaCada = turbo ? 10 : 25;
-            int escala = lectura.LoudCount / 500;                        // se calcula aqui, en el hilo de la interfaz
-            if (escala > guardaCada) guardaCada = escala;              // (las tablas son suyas: leerlas desde el hilo de fondo seria una carrera)
-            if (guardaCada > 300) guardaCada = 300;
-            preScanLeft = pend.Count;
-            // La barra del entrenamiento a fondo se mide sobre TODA la biblioteca (no sobre la tanda que queda),
-            // para que al reanudar siga desde donde iba en vez de volver a arrancar en cero.
-            preScanTotal = turbo ? elegibles : pend.Count;
-            if (lectura.Cancelada || preScanStop || myGen != preScanGen) return;
-            if (pend.Count == 0 && pendInteg.Count == 0) return;
-            // CUANTOS CARRILES. El repaso A FONDO es el trabajo mas largo que hace la rocola -descomprime la
-            // biblioteca entera- y hasta ahora lo hacia UN solo hilo: en un equipo de ocho o dieciseis nucleos
-            // eso es dejar quieto el 90% de la maquina durante horas.
-            //
-            // Se reparte solo cuando de verdad conviene, con la misma regla que ya usan las caratulas:
-            //   - SOLO a fondo. El repaso normal esta pensado para no notarse y se queda en un carril.
-            //   - SOLO en SSD. En un disco duro no manda el procesador, manda el cabezal: varios hilos
-            //     pidiendo canciones a la vez lo ponen a saltar y sale mas lento, no mas rapido.
-            //   - Siempre dejando un nucleo libre para la pantalla y la musica, y como mucho cuatro: mas
-            //     carriles ya no ganan nada y calientan la maquina del bar para nada.
-            // En la rocola de dos nucleos esto da 1, o sea exactamente lo de siempre.
-            //
-            // Y ADEMAS cuando la rocola esta SOLA (ver RocolaSola): en atraccion, sin musica y sin video no
-            // hay nadie eligiendo ni nada a lo que fallarle. La cuenta esta aparte y se prueba con casos a
-            // mano, porque lo que de verdad importa de ella es que con alguien delante devuelva uno.
-            bool aSolas = RocolaSola();
-            int carriles = CarrilesPara(turbo, aSolas, RepasoEnDiscoLento(), CargaTrabajo.Procesadores, minisPendientes > 0);
-            preScanCarriles = carriles;
-            int siguiente = -1;      // de aqui saca cada carril la siguiente cancion (reparto por demanda: las
-            int hechasTot = 0;       // canciones no duran lo mismo, y asi ninguno se queda esperando al otro)
-            int siguienteInteg = -1, hechasInteg = 0;   // lo mismo para la tanda de la cancion entera
-            // La reserva del lanzador evita que un carril muy corto cierre la lectura
-            // mientras aun se crean los otros. Tambien cubre un Thread.Start fallido.
-            int vivos = 1;
-            Action finDeCarril = delegate   // EN LINUX: Action (en XP, MethodInvoker de WinForms: el mismo delegado sin argumentos)
-            {
-                if (System.Threading.Interlocked.Decrement(ref vivos) != 0) return;
-                FinalizaLecturaBiblioteca(lectura, true, myGen);
-                try { if (IsHandleCreated && (hechasTot > 0 || hechasInteg > 0)) PantallaRocola.Encola(this, delegate { SaveLoudCache(); SaveIntegCache(); FlushEqIfDirty(); if (iaDoneDirty) { iaDoneDirty = false; SaveIaDone(); } if (deepDoneDirty) { deepDoneDirty = false; SaveDeepDone(); } }); } catch { }   // EN LINUX: un encargo al hilo de la pantalla nativa (en XP, BeginInvoke: PostMessage a la ventana de la rocola)
-            };
-            repartida = true;
-            try
-            {
-            Diag("repaso: " + pend.Count + " archivos en " + carriles + " carril(es)");
-            preScanTh = new System.Threading.Thread[carriles];
-            for (int carril = 0; carril < carriles; carril++)
-            preScanTh[carril] = new System.Threading.Thread(delegate ()
-            { PrioridadHilo.AlArrancar();   // EN LINUX: la prioridad que XP le pone a este hilo antes de Start (Thread.Priority) se toma aqui: en Linux .NET no la aplica (Nativo/PrioridadHilo.cs)
-                HilosRocola.Nombra("repaso de la biblioteca (carriles)");
-                try
-                {
-                    // El respiro del arranque se paga UNA vez, no en cada revision de carriles: entrar y
-                    // salir de la atraccion no es encender la rocola, y esperar 15 s cada vez se comeria
-                    // justo el rato que se queria aprovechar.
-                    if (!turbo && respiroDeArranque && !lectura.Espera(15000)) return;   // dejar respirar el arranque (y al calentador de caratulas)
-                    for (; ; )
-                    {
-                        int i = System.Threading.Interlocked.Increment(ref siguiente);
-                        if (i >= pend.Count) break;
-                        if (preScanStop || myGen != preScanGen) break;
-                        // En modo normal se espera a que la rocola este en reposo (si alguien la usa, o hay un
-                        // video, este hilo no toca nada). En ENTRENAMIENTO A FONDO no espera a nadie: para eso
-                        // se enciende, para que la maquina se dedique por completo a dejar todo calibrado.
-                        while (!turbo && !preScanStop && myGen == preScanGen && (Environment.TickCount - lastInputTick < 8000 || videoOn))
-                            if (!lectura.Espera(500)) return;
-                        if (preScanStop || myGen != preScanGen) break;
-                        string ruta = pend[i];
-                        // En sistemas anteriores a Vista no existe Media Foundation. En los demas se prueba
-                        // CADA video: tres archivos corruptos no deben deshabilitar la medicion de todos los buenos.
-                        bool esVid = EsVideo(ruta);
-                        if (esVid && videoSinMedir) { System.Threading.Interlocked.Decrement(ref preScanLeft); continue; }
-                        // ¿LA ESTA MIDIENDO OTRO, O YA LA MIDIO ALGUIEN? Esta lista se armo al arrancar y
-                        // vive horas; mientras tanto el calentador va midiendo lo que la gente pide. Sin
-                        // esta pregunta, cada cancion pedida se media DOS VECES (ver ReclamaMedida).
-                        if (!ReclamaMedidaEsperando(ruta, turbo, delegate { return preScanStop || myGen != preScanGen; }))
-                        {
-                            if (preScanStop || myGen != preScanGen) break;
-                            System.Threading.Interlocked.Decrement(ref preScanLeft);   // idem que abajo: si no, el contador de 'faltan' se queda clavado
-                            continue;
-                        }
-                        float rms = 0f, dur = 0f; float[] eqCurve = null;
-                        bool midio, queued = false;
-                        SonoridadIntegrada entera; bool hayEntera = false;
-                        try
-                        {
-                            Func<bool> cancela = delegate { return preScanStop || myGen != preScanGen || lectura.Cancelada; };
-                            using (TurnoAnalisis turno = PideTurnoAnalisis(ruta, cancela))
-                            {
-                                if (turno == null) return;
-                                midio = MeasureFileResponsive(ruta, turbo, cancela, out rms, out dur, out eqCurve);
-                            }
-                            FuenteMedida fuente = TomaFuenteMedida();
-                            hayEntera = TomaIntegrada(out entera);   // si la leyo entera (corta, o a fondo), trae tambien la integrada
-                            if (!midio)
-                            {
-                                if (preScanStop || myGen != preScanGen) break;
-                                System.Threading.Interlocked.Decrement(ref preScanLeft);
-                                continue;
-                            }
-                            // publicar en el hilo de la interfaz (las tablas son suyas): sin carreras
-                            try
-                            {
-                                if (!IsHandleCreated || preScanStop || myGen != preScanGen) break;
-                                 PantallaRocola.Encola(this, delegate   // EN LINUX: un encargo al hilo de la pantalla nativa (en XP, BeginInvoke: PostMessage a la ventana de la rocola)
-                                 {
-                                     try
-                                     {
-                                     if (myGen != preScanGen) return;   // llego de una generacion caducada: descartar
-                                     bool publicada = PublicaMedidaDeFuente(ruta, rms, dur, eqCurve, fuente);
-                                    if (hayEntera) PublicaIntegradaDeFuente(ruta, entera, fuente);
-                                     if (turbo && publicada) MarkDeepDone(ruta); // nunca dar por terminada una medida de una fuente sustituida
-                                     if (preScanLeft > 0) System.Threading.Interlocked.Decrement(ref preScanLeft);
-                                     }
-                                     finally { SueltaMedida(ruta); }
-                                 });
-                                queued = true;
-                            }
-                            catch { break; }
-                        }
-                        finally { if (!queued) SueltaMedida(ruta); }
-                        int hechas = System.Threading.Interlocked.Increment(ref hechasTot);
-                        if ((hechas % guardaCada) == 0)
-                            try { if (IsHandleCreated) PantallaRocola.Encola(this, delegate { SaveLoudCache(); SaveIntegCache(); FlushEqIfDirty(); if (iaDoneDirty) { iaDoneDirty = false; SaveIaDone(); } if (deepDoneDirty) { deepDoneDirty = false; SaveDeepDone(); } }); } catch { }   // EN LINUX: un encargo al hilo de la pantalla nativa (en XP, BeginInvoke: PostMessage a la ventana de la rocola)
-                        // Respiro entre archivos. En ENTRENAMIENTO A FONDO practicamente no hay: la maquina se
-                        // dedica a esto. En modo normal, con algo SONANDO se descansa mas (decodificar cuesta CPU
-                        // y no vale la pena arriesgar un corte), y la espera se ajusta al equipo: con UN SOLO
-                        // nucleo hay que frenar fuerte; con dos o mas sobra maquina y puede ir mas rapido.
-                        int respiro;
-                        if (turbo || RocolaSola()) respiro = 1;   // sola no hay de quien descansar
-                        else if (nowPlaying != null) respiro = (CargaTrabajo.Procesadores >= 2) ? (DiscoLento(ruta) ? 220 : 120) : (DiscoLento(ruta) ? 700 : 400);
-                        else respiro = DiscoLento(ruta) ? 120 : 40;
-                        if (!lectura.Espera(respiro)) return;
-                    }
-                    // ===== SEGUNDA TANDA: LA CANCION ENTERA (sonoridad integrada BS.1770, ver Sonoridad.cs) =====
-                    // Mismas reglas que la primera: espera a que nadie este usando la rocola y a que no haya video,
-                    // pide turno para no medir a la vez que otro, cede a las caratulas (MideIntegradaResponsive) y
-                    // solo apunta lo que se midio ENTERO. Lo cancelado o roto no deja nada.
-                    for (; ; )
-                    {
-                        if (preScanStop || myGen != preScanGen) break;
-                        int k = System.Threading.Interlocked.Increment(ref siguienteInteg);
-                        if (k >= pendInteg.Count) break;
-                        while (!turbo && !preScanStop && myGen == preScanGen && (Environment.TickCount - lastInputTick < 8000 || videoOn))
-                            if (!lectura.Espera(500)) return;
-                        if (preScanStop || myGen != preScanGen) break;
-                        string ruta = pendInteg[k];
-                        if (YaIntegrada(ruta)) { System.Threading.Interlocked.Decrement(ref integLeft); continue; }   // la midio otro mientras tanto
-                        // Turno "a fondo": esta ya se midio por tramos y la libreta lo sabe; aqui lo que importa es
-                        // no medirla a la vez que otro.
-                        if (!ReclamaMedidaEsperando(ruta, true, delegate { return preScanStop || myGen != preScanGen; }))
-                        {
-                            if (preScanStop || myGen != preScanGen) break;
-                            System.Threading.Interlocked.Decrement(ref integLeft);
-                            continue;
-                        }
-                        int t0 = Environment.TickCount;
-                        bool enCola = false;
-                        try
-                        {
-                            SonoridadIntegrada si;
-                            bool midio;
-                            Func<bool> cancela = delegate { return preScanStop || myGen != preScanGen || lectura.Cancelada; };
-                            using (TurnoAnalisis turno = PideTurnoAnalisis(ruta, cancela))
-                            {
-                                if (turno == null) return;
-                                midio = MideIntegradaResponsive(ruta, cancela, out si);
-                            }
-                            FuenteMedida fuente = TomaFuenteMedida();
-                            if (!midio)
-                            {
-                                if (preScanStop || myGen != preScanGen) break;
-                                System.Threading.Interlocked.Decrement(ref integLeft);   // rota, corta o de canales desconocidos: se queda la estimacion
-                                continue;
-                            }
-                            try
-                            {
-                                if (!IsHandleCreated || preScanStop || myGen != preScanGen) break;
-                                PantallaRocola.Encola(this, delegate   // EN LINUX: un encargo al hilo de la pantalla nativa (en XP, BeginInvoke: PostMessage a la ventana de la rocola)
-                                {
-                                    try
-                                    {
-                                        if (myGen != preScanGen) return;   // generacion caducada: descartar
-                                        PublicaIntegradaDeFuente(ruta, si, fuente);
-                                        if (integLeft > 0) System.Threading.Interlocked.Decrement(ref integLeft);
-                                    }
-                                    finally { SueltaMedida(ruta); }
-                                });
-                                enCola = true;
-                            }
-                            catch { break; }
-                        }
-                        finally { if (!enCola) SueltaMedida(ruta); }
-                        if ((System.Threading.Interlocked.Increment(ref hechasInteg) % guardaCada) == 0)
-                            try { if (IsHandleCreated) PantallaRocola.Encola(this, delegate { SaveIntegCache(); }); } catch { }   // EN LINUX: un encargo al hilo de la pantalla nativa (en XP, BeginInvoke: PostMessage a la ventana de la rocola)
-                        // RESPIRO PROPORCIONAL. Medir una cancion entera es descomprimirla entera: unas cuatro veces
-                        // lo de los tramos. Con musica sonando se descansa al menos tanto como se trabajo, o sea como
-                        // mucho la mitad de UN nucleo, y en prioridad minima. Sola, no hay de quien descansar.
-                        int gasto = Environment.TickCount - t0; if (gasto < 0 || gasto > 10000) gasto = 10000;
-                        int respiroI;
-                        if (turbo || RocolaSola()) respiroI = 1;
-                        else if (nowPlaying != null) respiroI = Math.Max(gasto, (CargaTrabajo.Procesadores >= 2) ? (DiscoLento(ruta) ? 220 : 120) : (DiscoLento(ruta) ? 700 : 400));
-                        else respiroI = DiscoLento(ruta) ? 120 : 40;
-                        if (!lectura.Espera(respiroI)) return;
-                    }
-                }
-                catch { }
-                finally
-                {
-                    // El volcado final lo hace el ULTIMO carril que termina, no todos: si no, con cuatro
-                    // carriles se reescribirian las tablas enteras cuatro veces seguidas para nada.
-                    finDeCarril();
-                }
-            });
-            for (int carril = 0; carril < carriles; carril++)
-            {
-                preScanTh[carril].IsBackground = true;
-            // NUNCA por delante de la pantalla ni de la musica. A fondo iba en prioridad NORMAL, la misma que la
-            // interfaz: en la maquina de dos nucleos ese hilo -que decodifica canciones enteras sin parar- le
-            // quitaba el turno al dibujado, y el fondo estrellado se veia ir lento o a tirones. Por debajo de lo
-            // normal sigue quedandose con TODO el tiempo que la interfaz no usa (que es casi todo), pero en
-            // cuanto hay un cuadro que dibujar, manda el cuadro. En automatico, la minima de todas.
-                PrioridadHilo.Pon(preScanTh[carril], turbo ? System.Threading.ThreadPriority.BelowNormal : System.Threading.ThreadPriority.Lowest);   // EN LINUX: (preScanTh[carril].Priority = ...) la prioridad, apuntada para ponerla al arrancar (con NativeAOT, .NET no la devuelve: Nativo/PrioridadHilo.cs)
-                System.Threading.Interlocked.Increment(ref vivos);
-                try { preScanTh[carril].Start(); }
-                catch { finDeCarril(); throw; }
-            }
-            }
-            finally { finDeCarril(); } // devuelve la reserva del lanzador, no la de un trabajador
-            }
-            finally { if (!repartida) FinalizaLecturaBiblioteca(lectura, true, myGen); }
-            }); }
-            catch { compartida = false; throw; }
-                }
-                catch { if (myGen == preScanGen) preScanCarriles = 0; }
-                finally { lecturaPlan = null; if (!compartida) FinalizaLecturaBiblioteca(lectura, true, myGen); }
-            });
-            preparaRepasoTh.IsBackground = true;
-            PrioridadHilo.Pon(preparaRepasoTh, System.Threading.ThreadPriority.BelowNormal);   // EN LINUX: (preparaRepasoTh.Priority = ...) la prioridad, apuntada para ponerla al arrancar (con NativeAOT, .NET no la devuelve: Nativo/PrioridadHilo.cs)
-            preparaRepasoTh.Start();
-            }
-            catch { FinalizaLecturaBiblioteca(lectura, true, myGen); throw; }
-        }
 
         // CUANTO DURA UNA CANCION, Y EL UNICO SITIO QUE LO SABE.
         //
@@ -2384,13 +1727,13 @@ namespace Rocola
             if (currentLetter == VideoMark) return videoAlbums ?? new List<Album>();
             if (currentLetter == TopMark) return topDiscs ?? new List<Album>();
             List<Album> list;
-            if (!byLetter.TryGetValue(currentLetter, out list)) list = RocolaOsSpotifyCatalogoLista(currentLetter);   // ROCOLA OS g44: (XP) if (!byLetter.TryGetValue(currentLetter, out list)) list = new List<Album>(); — los discos de la letra de Spotify (RocolaOs/RocolaOs.SpotifyCatalogo.cs; de cualquier otra, una lista vacia, como XP)
-            return RocolaOsParedGenerosLista(list);   // ROCOLA OS g90: (XP) return list; — con el modo Spotify y el catalogo, la letra con los discos del catalogo intercalados en el orden de XP (artista y disco), hasta 500 paginas, primero los de los artistas mas famosos (RocolaOs/RocolaOs.ParedGeneros.cs; sin ellos, la lista de XP)
+            if (!byLetter.TryGetValue(currentLetter, out list)) list = new List<Album>();
+            return list;
         }
 
         private void RefreshAlbums()
         {
-            RocolaOsParedCasillasAlDia(); if (currentLetter == TopMark) BuildTopDiscs();   // discos TOP siempre al dia   // ROCOLA OS g263: (XP) if (currentLetter == TopMark) BuildTopDiscs();   // discos TOP siempre al dia — al entrar o salir de una pared del buscador, la fila de arriba se acomoda otra vez (sin o con BUSCAR y AYUDA; RocolaOs/RocolaOs.ParedLetrero.cs; de XP, nada)
+            if (currentLetter == TopMark) BuildTopDiscs();   // discos TOP siempre al dia
             List<Album> list = CurrentList();
             int totalPages = Math.Max(1, (list.Count + PageSize - 1) / PageSize);
             if (page < 0) page = 0;
@@ -2441,7 +1784,7 @@ namespace Rocola
             albumView.CancelHandoff();   // cambio de pagina/letra: cancela cualquier giro de relevo en curso
             albumView.Invalidate();
 
-            headerView.Section = RocolaOsSpotifyCatalogoSeccion(currentLetter, (currentLetter == VideoMark) ? "VIDEOS" : (currentLetter == TopMark) ? "LO MAS SONADO" : ("LETRA " + currentLetter));   // ROCOLA OS g47: (XP) headerView.Section = (currentLetter == VideoMark) ? "VIDEOS" : (currentLetter == TopMark) ? "LO MAS SONADO" : ("LETRA " + currentLetter); — la cabecera de la letra de Spotify dice SPOTIFY, como VIDEOS o LO MAS SONADO (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, lo de XP)
+            headerView.Section = (currentLetter == VideoMark) ? "VIDEOS" : (currentLetter == TopMark) ? "LO MAS SONADO" : ("LETRA " + currentLetter);
             headerView.Page = page; headerView.Total = totalPages;
             headerView.Accent = AcentoSeccion();
             headerView.Invalidate();
@@ -2669,7 +2012,7 @@ namespace Rocola
                             long calidad = MiniaturaCalidadJpeg;   // EN LINUX: ep.Param[0] = new EncoderParameter(Encoder.Quality, MiniaturaCalidadJpeg)
                             Imagenes.GuardaJpeg(thumb, tmp, (int)calidad);   // EN LINUX: thumb.Save(tmp, jpeg, ep): en JPEG con esa calidad (Nativo/Imagenes.cs)
                         }
-                    else RocolaOsGuardaMiniaturaPng(thumb, tmp);   // ROCOLA OS g220: (XP) else thumb.Save(tmp, ImageFormat.Png); // Sin perdida; mismo alfa/aspecto en primera carga y cache. — con Rocola OS la PNG sale con zlib 1 (3 ms en vez de 38, los mismos puntos: RocolaOs/RocolaOs.Caratulas.cs); sin el, Imagenes.GuardaPng como siempre
+                    else Imagenes.GuardaPng(thumb, tmp); // Sin perdida; mismo alfa/aspecto en primera carga y cache.   // EN LINUX: thumb.Save(tmp, ImageFormat.Png)
                     if (File.Exists(destino))
                     {
                         try
@@ -2871,7 +2214,7 @@ namespace Rocola
         // lado (VIDEO -> TOP/#/A... y viceversa): el abecedario es una rueda, nunca se atasca.
         private bool GotoLetter(int dir, bool wrap)
         {
-            string order = RocolaOsSpotifyCatalogoOrden(LetrasOrden);   // ROCOLA OS g46: (XP) string order = LetrasOrden; — REGRESAR+izquierda/derecha tambien llega a la letra de Spotify (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, LetrasOrden)
+            string order = LetrasOrden;
             int n = order.Length;
             int idx = order.IndexOf(currentLetter);
             if (idx < 0) idx = 0;
@@ -2923,7 +2266,7 @@ namespace Rocola
             else desde = SelectedDiscRect(out angDesde);
             transNextFrom = RectangleF.Empty;
 #endif
-            currentAlbum = RocolaOsSpotifyCatalogoEntra(a);   // ROCOLA OS g49: (XP) currentAlbum = a; — entrar a un disco de Spotify sin sus canciones las pide y entran al llegar (RocolaOs/RocolaOs.SpotifyCatalogo.cs; devuelve el mismo disco)
+            currentAlbum = a;
             browsingVideo = (currentLetter == VideoMark);
             bool showVideos = browsingVideo || (a != null && a.TopIsVideo);   // seccion VIDEOS o disco TOP de videos
             lblAlbum.Text = browsingVideo ? (AlbumLabel(a) + "   (video)") : AlbumLabel(a);
@@ -3165,7 +2508,6 @@ namespace Rocola
         {
             // La rocola se queda sola: si ahora le tocan mas carriles para medir la biblioteca, se los toma.
             // Va lo PRIMERO, antes de armar la pantalla de atraccion, para no perder ese rato.
-            RevisaCarriles();
 #if ROCOLA_GPU
             AbortDiscTrans(); AbortWinTrans();   // lo que hubiera volando ya no aplica: la atraccion cambia toda la pantalla
 #endif
@@ -3222,7 +2564,6 @@ namespace Rocola
         {
             // Y AQUI ES DONDE FRENA, que es lo que de verdad importa: alguien acaba de tocar un boton y el
             // pre-analisis vuelve a su unico carril antes de que se note nada en la pantalla.
-            RevisaCarriles();
 #if ROCOLA_GPU
             SKBitmap portadaAtraccion = null;   // la que muestra el cubo gigante AHORA: hay que leerla ANTES de apagar la atraccion   // EN LINUX: Image: la portada de la cache, un SKBitmap: el mismo objeto para todos los que la piden y la comparan por identidad
             double angAtraccion = 0;
@@ -3512,8 +2853,8 @@ namespace Rocola
                 // no solo las visibles; sus puntos se calculan con la nueva consulta.
             }
             else { lastMatches = null; lastQuery = null; lastMatchesApproximate = false; }
-            CuentaResultados(query, (lastMatches != null ? lastMatches.Count : 0) + RocolaOsLetrasResultados(query, res));   // la casilla del buscador con portadas lo dice   // ROCOLA OS g114: (XP) CuentaResultados(query, lastMatches != null ? lastMatches.Count : 0);   // la casilla del buscador con portadas lo dice — buscar por la letra: lo de Genius delante y lo de la letra de tus MP3 detras, en la misma lista de XP y antes de g40, y la casilla los cuenta (RocolaOs/RocolaOs.Letras.cs; sin ROCOLA_OS o con las dos apagadas, 0 sin tocar res)
-            searchOverlay.Results = RocolaOsSpotifyCatalogoResultados(query, res);   // ROCOLA OS g40: (XP) searchOverlay.Results = res; — con el modo Spotify, sus canciones, discos y artistas como resultados mas de la misma lista, debajo de las primeras de XP (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, res tal cual)
+            CuentaResultados(query, lastMatches != null ? lastMatches.Count : 0);   // la casilla del buscador con portadas lo dice
+            searchOverlay.Results = res;
             searchOverlay.Invalidate();
         }
 
@@ -3557,8 +2898,8 @@ namespace Rocola
 
         private void ChooseSearchResult(SearchItem it)
         {
-            if (it == null || RocolaOsSpotifyCatalogoElige(it)) return;   // ROCOLA OS g41: (XP) if (it == null) return; — elegir un resultado de Spotify: la cancion se pide por I6, el disco se abre en la vista de disco, el artista lleva a sus discos (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, false)
-            if (RocolaOsLetrasElige(it)) return; MarkSearchActivity();   // ROCOLA OS g115: (XP) MarkSearchActivity(); — la tarjeta «NO ESTA EN LA ROCOLA» de Genius solo lo dice con el aviso del buscador de XP (RocolaOs/RocolaOs.Letras.cs; sin ROCOLA_OS, false)
+            if (it == null) return;
+            MarkSearchActivity();
             if (it.Kind == 3) { GrantSecretCredits(it); return; }
             ApuntaBusqueda(it);   // lo buscado pasa a los atajos del buscador con portadas ("Buscaste: ...")
             if (it.Kind == 2 && it.TrackRef != null)

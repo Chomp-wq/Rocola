@@ -84,7 +84,6 @@ namespace Rocola
             {
                 if (!object.ReferenceEquals(planRepaso, lectura)) return;
                 planRepaso = null;
-                if (generacion == preScanGen) preScanCarriles = 0;
             }
             else if (object.ReferenceEquals(planDuracion, lectura)) planDuracion = null;
         }
@@ -129,7 +128,6 @@ namespace Rocola
                 p.VideosDatos = new List<KeyValuePair<string, int>>(videoCounts);
                 p.SecDatos = new List<KeyValuePair<string, long>>(songSeq);
                 p.VideoSecDatos = new List<KeyValuePair<string, long>>(videoSeq);
-                lock (deepDoneLock) p.DeepDatos = new List<string>(deepDone);
                 p.ColaDatos = new List<string>(queue.Count);
                 for (int i = 0; i < queue.Count; i++) if (queue[i] != null) p.ColaDatos.Add(queue[i].PathKey());
             }

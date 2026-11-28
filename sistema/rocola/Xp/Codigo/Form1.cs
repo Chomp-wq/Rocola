@@ -145,7 +145,6 @@ namespace Rocola
         // 0 = sin letrero, 2 = dorado (el DSEE espectral reconstruyendo de verdad).
         private int iaBadgeKind;
         private static readonly Color MejGoldBase = Color.FromArgb(238, 192, 76), MejGoldHi = Color.FromArgb(255, 233, 145);   // dorado: base y brillo
-        private SpectralTap curSbr;          // tap de la cancion actual (para alternar A/B en vivo)
         private const float NormMaxBoost = 16.0f;                                             // techo ABSOLUTO de subida (+24 dB): evita amplificar al infinito una cancion casi muda (el tope real lo pone la etapa, ver TierMaxDb)
         private const float NormTargetMin = 0.06f, NormTargetMax = 0.40f;                     // rango del volumen objetivo que ofrece la interfaz (de flojo a muy fuerte)
         // Minimo de musica oida para aceptar una medida (si se salta antes, no se guarda). En SEGUNDOS: antes
@@ -705,7 +704,6 @@ namespace Rocola
         public Form1()
         {
             AbreVentana();   // EN LINUX: (XP) this.DoubleBuffered = true; el fondo de la ventana se pinta siempre en una imagen aparte que compone la pantalla. Y aqui, donde en XP ya habia corrido el constructor de Form (va antes que este cuerpo), la rocola abre su ventana (Nativo/Form1.Ventana.cs), todavia sin crear ni ensenar
-            DecodificacionFlotante.LaNecesita = LlegaAlMaximo;   // que MP3 se descomprimen en coma flotante (FlotanteNLayer.cs)
             formStars.Density = 1f;      // MISMA densidad que albumView: el borde entre secciones deja de notarse
             formStars.QuietBands = true;   // y ademas evitar acumularlas en el abecedario (arriba) y la barra de estado (abajo)
             // reloj a 1ms -> animacion pareja   // EN LINUX: (timeBeginPeriod(1) de winmm) los relojes de Linux ya van al milisegundo (Sleep(1) = 1,1 a 1,2 ms): nada que pedir
@@ -750,18 +748,10 @@ namespace Rocola
             ArrancaVigia();   // cuanto tarda la pantalla en atender, siempre (MedidasBitacora.cs)
             ProbeAudioTier();    // requisitos de maquina para el NIVEL 2 de audio (antes de leer dsee= de config)
             LoadConfigPrefs();   // preferencias: render GPU/CPU + carpetas de musica adicionales (Ctrl+F2)
-            System.Threading.ThreadPool.QueueUserWorkItem(delegate { CargaParejo(); });   // el volumen parejo aprendido del modo billar, en segundo plano (VolumenParejo.cs)
-            System.Threading.ThreadPool.QueueUserWorkItem(delegate { CargaResumenBitacora(); });   // y el resumen de su bitacora (BitacoraBillar.cs)
             Diag("rocola del " + DeCuandoEs());   // LO PRIMERO de la bitacora: de cuando es la que esta corriendo
-            SubeVolumenWindowsAlArrancar();   // el volumen general de Windows al maximo y sin silencio, una vez por arranque (VolumenWindows.cs)
             // AQUI y no en BuildUi: la pantalla se arma antes de leer la configuracion, asi que alla
             // "cola_portadas=0" todavia no se sabe. Y manda en el ANCHO de la capsula, que se mide luego.
             if (pastCola != null) pastCola.ConPortadas = colaPortadasOn;
-            int iasOrdenadas = OrdenaIas();   // los modelos sueltos de la carpeta de datos, a IAS\ (Form1.Datos.cs)
-            if (iasOrdenadas > 0) Diag("IAS: " + iasOrdenadas + " modelo(s) pasados a la carpeta IAS");
-            NeuralEnv.TryLoad(RutaLectura("rocola_ia.bin"));   // IA propia (el modelo entrenado: en IAS, o el de fabrica)
-            EqNet.TryLoad(RutaLectura("rocola_eq_ia.bin"));    // IA del EQ automatico (objetivo por cancion)
-            System.Threading.ThreadPool.QueueUserWorkItem(delegate { CargaModelosPorGenero(); });   // I3: los del DSEE por genero, en segundo plano (Form1.Ia.cs): sin ellos aun, el general
             // SIN CURSOR: la rocola se usa con botones. Se oculta y se manda a una esquina
             // (en el autoarranque XP lo deja dibujado a media pantalla aunque no haya mouse).
             try
@@ -834,9 +824,6 @@ namespace Rocola
             if (!prepared) LoadLoudCache();   // fallback si fallo el trabajador
             if (!prepared) LoadIntegCache();
             if (!prepared) LoadEqCache();
-            IaCountPairs();      // cuanto material de entrenamiento de la IA llevamos juntado
-            if (!prepared) LoadIaDone();
-            if (!prepared) LoadDeepDone();
             if (!prepared) LoadDurFast();
             if (!prepared) LoadIncompatible();
             startupReadPending = false;
@@ -1004,26 +991,6 @@ namespace Rocola
             }
         }
 
-        // CUANTO bajo profundo le toca de partida a ESTA cancion cuando el bajo se deja en AUTOMATICO. Sale de
-        // lo que el analisis del DSEE ya sabe del archivo, no de una perilla:
-        //   - Si viene RECORTADA (masterizada a tope), meterle mas grave solo hace trabajar al limitador y
-        //     emborrona: se le baja.
-        //   - Si el DSEE le esta RECONSTRUYENDO los agudos, es una copia vieja y pobre; esas casi siempre estan
-        //     tambien flojas de abajo y es justo donde el bajo psicoacustico mas se agradece: se le sube.
-        // Encima de esto sigue actuando BassFactorFor, que mira cuanto grave trae de verdad frente al resto de
-        // la biblioteca. Entre los dos, cada cancion recibe lo suyo sin que nadie toque nada.
-        private float BajoAuto(string path)
-        {
-            float bas = 0.30f;   // punto de partida: el mismo que traia la perilla de fabrica
-            float[] c = null;
-            if (path != null) if (!eqCache.TryGetValue(path, out c)) RocolaOsSpotifyEqHuella(path, false, out c);   // ROCOLA OS g431: (XP) if (path != null) eqCache.TryGetValue(path, out c); — el bajo automatico de una de Spotify con su huella (la de la pedida, o la de tu MP3 si es la sombra de una tuya)
-            if (c != null && c.Length >= EqLen)
-            {
-                if (c[EqClip] > 0.0015f) bas *= 0.75f;                          // picos aplastados: menos
-                if (c[EqCut] > 100f && c[EqCut] < 16000f) bas *= 1.20f;         // agudos cortados: copia pobre, mas
-            }
-            return Clampf(bas, 0f, 1f);
-        }
 
         private void OnResize() { LayoutControls(); Invalidate(); VuelveAPrecalentar(); }   // EN LINUX: protected override void OnResize(EventArgs e) { base.OnResize(e); ...: no sobrescribe nada; su ventana la llama al cambiar de medida, despues de lo de fabrica (base.OnResize: el aviso Resize, que nadie escucha)
 
@@ -1426,7 +1393,7 @@ namespace Rocola
                 busW = Math.Min(BuscaView.Ancho(filaH), Math.Max(0, barraDer - busX));
                 busX = SitioBusca(W, busW, busX, barraDer);
                 buscaView.SetBounds(busX, 8, busW, filaH);
-                buscaView.Visible = (busW >= 120 && !videoOn && !RocolaOsParedSinCasillas());   // ROCOLA OS g262: (XP) buscaView.Visible = (busW >= 120 && !videoOn); — en una pared del buscador (la letra que la barra no tiene) ni BUSCAR ni AYUDA ni sus brillos: la cabecera se queda con su sitio (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)
+                buscaView.Visible = (busW >= 120 && !videoOn);
             }
             int finBusca = busX + busW;
 #if ROCOLA_GPU
@@ -1987,7 +1954,7 @@ namespace Rocola
                 return true;
             }
 
-            if (RocolaOsTeclaVolumen(keyData, msg)) return true; lastInput = DateTime.Now;   // ROCOLA OS g424: (XP) lastInput = DateTime.Now;   // cualquier tecla reinicia la inactividad — un boton de volumen (el del asistente o las teclas multimedia) solo sube o baja el volumen: ni despierta la atraccion, ni reinicia la inactividad (un disco abierto se cierra igual a los 30 s), ni hace otra cosa (RocolaOs.TeclasVolumen.cs)
+            lastInput = DateTime.Now;   // cualquier tecla reinicia la inactividad
             lastInputTick = Environment.TickCount;   // el precalentador de miniaturas pausa si hay actividad
 #if ROCOLA_GPU
             if (gpuEnabled && gpuPanel != null) gpuPanel.TouchUi();
@@ -2074,7 +2041,7 @@ namespace Rocola
                 return true;
             }
 #endif
-            if (RocolaOsCtrlF4(keyData)) return true; if (keyData == (Tecla.Control | Tecla.F2))   // ROCOLA OS g85: (XP) if (keyData == (Tecla.Control | Tecla.F2)) — Ctrl+F4 abre la ventana de Rocola OS con las mismas reglas que Ctrl+F2 y Ctrl+F3 (RocolaOs/RocolaOs.Ventana.cs; sin ROCOLA_OS, false). Ctrl+F2 = gestor de carpetas de musica (agregar/quitar; otros discos); EN LINUX: Keys -> Tecla, los mismos numeros
+            if (keyData == (Tecla.Control | Tecla.F2))   // Ctrl+F2 = gestor de carpetas de musica (agregar/quitar; otros discos); EN LINUX: Keys -> Tecla, los mismos numeros
             {
                 ShowMusicDirManager();
                 return true;
@@ -2108,7 +2075,7 @@ namespace Rocola
             // para volver a abrir o cerrar hay que soltar y apretar otra vez.
             if (IsUp(kc) && BackHeld())
             {
-                if (disparoBuscador.Pide() && (searchOpen || (!RocolaOsSinBuscadorNuevo() && TopeBuscadorDeja()))) ToggleSearch();   // ROCOLA OS g279: (XP) if (disparoBuscador.Pide() && (searchOpen || TopeBuscadorDeja())) ToggleSearch(); — con Rocola OS no se abre OTRO buscador dentro de una pared del buscador ni de un disco abierto desde el (cerrar el abierto sigue igual; no gasta una apertura del tope)
+                if (disparoBuscador.Pide() && (searchOpen || TopeBuscadorDeja())) ToggleSearch();
                 return true;
             }
 
@@ -2149,7 +2116,7 @@ namespace Rocola
                         searchOverlay.PressSelected();
                     return true;
                 }
-                if (IsBack(kc)) { if (!RocolaOsSpotifyTragaRegresar(msg.Repetida)) searchOverlay.Backspace(); return true; }   // ROCOLA OS g57: (XP) if (IsBack(kc)) { searchOverlay.Backspace(); return true; }   // REGRESAR = borrar letra; cerrar = REGRESAR+ARRIBA — al volver al buscador desde una pared o un disco del buscador con REGRESAR, su repeticion (el rojo mantenido) no borra lo escrito (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; sin el modo, siempre Backspace, como XP)
+                if (IsBack(kc)) { searchOverlay.Backspace(); return true; }   // REGRESAR = borrar letra; cerrar = REGRESAR+ARRIBA
                 // letras, numeros, Ñ, acentos, comillas, espacio y BORRAR los entrega KeyPress (admite TODO caracter)
                 return false;   // EN LINUX: base.ProcessCmdKey(ref msg, keyData): la de un Form sin menus ni aceleradores da false (Control.cs:9440-9454, ContainerControl.cs:1190-1208, Form.cs:4862-4895) y la tecla sigue a KeyDown y KeyPress
             }
@@ -2171,7 +2138,7 @@ namespace Rocola
                 if (IsRight(kc)) { MoveSong(rpc); return true; }      // pagina siguiente
 #endif
                 if (IsOK(kc)) { EnqueueSelectedSong(); return true; }
-                if (IsBack(kc)) { if (!RocolaOsSpotifyDiscoRegresa()) BackToAlbums(); return true; }   // ROCOLA OS g54: (XP) if (IsBack(kc)) { BackToAlbums(); return true; } — un disco de Spotify abierto desde el buscador que no estaba en la letra de Spotify vuelve al buscador (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; lo demas y sin el modo, BackToAlbums de XP)
+                if (IsBack(kc)) { BackToAlbums(); return true; }
             }
             else
             {
@@ -2182,7 +2149,7 @@ namespace Rocola
                 if (IsUp(kc)) { if (!BackHeld()) NextPage(); return true; }
                 if (IsDown(kc)) { if (!BackHeld()) PrevPage(); return true; }
                 if (IsOK(kc)) { List<Album> l = CurrentList(); if (selAlbumIndex >= 0 && selAlbumIndex < l.Count) EnterAlbum(l[selAlbumIndex]); return true; }
-                if (IsBack(kc)) { RocolaOsSpotifyParedRegresa(msg.Repetida); return true; }   // ROCOLA OS g53: (XP) if (IsBack(kc)) { return true; } — en una pared del buscador (la de un artista de Spotify, «mas en Spotify» o «Todos los discos de...»), REGRESAR (no su repeticion) vuelve al buscador con lo escrito y la misma eleccion (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; en las de XP y sin el modo, nada, como XP)
+                if (IsBack(kc)) { return true; }
             }
             return false;   // EN LINUX: base.ProcessCmdKey(ref msg, keyData): la de un Form sin menus ni aceleradores da false (Control.cs:9440-9454, ContainerControl.cs:1190-1208, Form.cs:4862-4895) y la tecla sigue a KeyDown y KeyPress
         }
@@ -2219,7 +2186,7 @@ namespace Rocola
                 return "no se encuentra el archivo (¿se desconectó el disco?)";
             if (ex is UnauthorizedAccessException) return "Windows no deja leer el archivo";
             if (ex is EndOfStreamException) return "el archivo está incompleto o dañado";
-            if (ex is IOException) return ex is RocolaOsConvirtiendo ? RocolaOsConvirtiendo.Motivo : "no se pudo leer el archivo del disco";   // ROCOLA OS g113: (XP) if (ex is IOException) return "no se pudo leer el archivo del disco"; — la pedida que aun se esta convirtiendo a WAV (funcion «convierte») lo dice asi
+            if (ex is IOException) return "no se pudo leer el archivo del disco";
             if (ex is System.Runtime.InteropServices.COMException) return "el reproductor de Windows no lo pudo abrir";
             if (ex is FormatException || ex is InvalidDataException || ex is InvalidOperationException
                 || ex is ArgumentException || ex is NotSupportedException)
@@ -2275,8 +2242,8 @@ namespace Rocola
 
         private void AddSong(Track t, Album disc)
         {
-            if (t == null || RocolaOsSpotifyCatalogoPone(t, disc)) return;   // ROCOLA OS g42: (XP) if (t == null) return; — PONER en un disco de Spotify la pide por I6 (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, false)
-            PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = RocolaOsMejoresDisco(t, disc);   // ROCOLA OS g407: (XP) PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = disc; — una cancion tuya dentro de «LAS MEJORES CANCIONES DE ARTISTA» se pide con su disco de verdad, no con el de la lista (RocolaOs/RocolaOs.Mejores.cs; las demas, disc)
+            if (t == null) return;
+            PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = disc;
             AddResult r = AddItem(it);
             if (r == AddResult.Added) ShowSongAddedToast(false);
             else if (r == AddResult.NoCredit) { if (!InvitaSinCredito(it)) ShowToast("Inserta una moneda", Color.FromArgb(200, 130, 35)); }
@@ -2555,10 +2522,10 @@ namespace Rocola
             if (panelSongs != null && panelSongs.Visible && !videoOn && !searchOpen && !maintMode
                 && (lblConfig == null || !lblConfig.Visible)
                 && (DateTime.Now - lastInput).TotalSeconds >= DiscoIdleSecs)
-            { if (!RocolaOsSpotifyDiscoInactivo()) BackToAlbums(); return; }   // ROCOLA OS g248: (XP) { BackToAlbums(); return; } — un disco de Spotify abierto desde el buscador o desde una pared del buscador, a los 30 s sin tocar nada, cierra todo y queda la pared de XP de antes de abrir el buscador (RocolaOs/RocolaOs.BuscadorMas.cs; de XP, false)
+            { BackToAlbums(); return; }
 
             // VIDEO A PANTALLA COMPLETA tras inactividad (para apreciarlo mejor)
-            if (RocolaOsSpotifyParedInactiva()) return; if (videoOn && !videoFull && (DateTime.Now - lastInput).TotalSeconds > 8) EnterVideoFull();   // ROCOLA OS g249: (XP) if (videoOn && !videoFull && (DateTime.Now - lastInput).TotalSeconds > 8) EnterVideoFull(); — una pared del buscador a los 60 s sin tocar nada se cierra toda (con el buscador) y queda la pared de XP de antes (RocolaOs/RocolaOs.BuscadorMas.cs; de XP, false)
+            if (videoOn && !videoFull && (DateTime.Now - lastInput).TotalSeconds > 8) EnterVideoFull();
             if (videoFull)
             {
                 if (lblAttract != null)
@@ -2636,7 +2603,6 @@ namespace Rocola
                 }
             }
             TickMejorada(albumGpuBg);   // brillo del letrero MEJORADA (dorado, DSEE espectral)
-            { SpectralTap sp0 = curSbr; if (sp0 != null && sp0.CutHz > 0f) { eqMeasCut = sp0.CutHz; eqMeasCutLo = sp0.CutLoHz; } }   // acantilados de la cancion que suena
             if (albumView.Visible && !albumGpuBg) { albumView.Phase = phase; albumView.PulseLo = levLo; albumView.PulseMid = levMid; albumView.PulseHi = levHi; albumView.AnimTick(fullFrame || transitioning); }
 #if ROCOLA_GPU
             else if (albumView.Visible && albumGpuBg) { albumView.Phase = phase; }   // GPU avanza el giro en CubosDelCuadro

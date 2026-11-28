@@ -263,18 +263,6 @@ namespace Rocola
                 RocolaOsReceta r = new RocolaOsReceta { Cadena = 'A', Ruta = "rosa", Tasa = tasa };
                 float[] y = LeeTodo(CadenaA(new DeArreglo(x, tasa), r, g));
                 Bloques("CONSTANTE nueva", x, y, tasa, g);
-                // la de hoy, lo que mueve el nivel: el limitador de pico real (PicoReal.cs, techo 0,88) con la ganancia de hoy (al limite: el pico
-                // a 6 dB del techo, GananciaAlLimite) sobre los mismos escalones
-                float pico = 0; foreach (float v in x) pico = Math.Max(pico, Math.Abs(v));
-                double gHoy = 20 * Math.Log10(TechoPicoReal / pico) + 6.0;
-                float gl = (float)Math.Pow(10, gHoy / 20);
-                float[] xg = new float[x.Length]; for (int i = 0; i < x.Length; i++) xg[i] = x[i] * gl;
-                LimitadorPicoReal lim = new LimitadorPicoReal(new DeArreglo(xg, tasa), TechoPicoReal, 3.0);
-                float[] z = LeeTodo(lim);
-                // (el limitador retrasa: se compara con la entrada retrasada lo mismo)
-                int ret = lim.DelayFrames;
-                float[] zz = new float[z.Length - 2 * ret]; Array.Copy(z, 2 * ret, zz, 0, zz.Length);
-                Bloques("CONSTANTE hoy", x, zz, tasa, gHoy);
                 return 0;
             }
             private static void Bloques(string que, float[] x, float[] y, int tasa, double gDb)
@@ -367,7 +355,7 @@ namespace Rocola
             // ---------------- costo
             private static int Costo(string mp3)
             {
-                double mejorNueva = double.MaxValue, mejorHoy = double.MaxValue, mejorDecF = double.MaxValue, mejorDec16 = double.MaxValue, seg = 0;
+                double mejorNueva = double.MaxValue, mejorDecF = double.MaxValue, mejorDec16 = double.MaxValue, seg = 0;
                 for (int vuelta = 0; vuelta < 5; vuelta++)
                 {
                     // la nueva: decodificar en coma flotante y sin huecos, la cadena A entera
@@ -378,22 +366,11 @@ namespace Rocola
                     double ms = CpuMs() - c0; seg = n / 2.0 / r.Tasa;
                     mejorNueva = Math.Min(mejorNueva, ms);
                     c0 = CpuMs(); s = RocolaOsAbreParaMedir(mp3); Cuenta(s); s.Dispose(); mejorDecF = Math.Min(mejorDecF, CpuMs() - c0);
-                    // hoy (lo que se arma sin la rocola): 16 bits, grave en mono, el local, el bajo psicoacustico, el EQ del dueno y el limitador
-                    c0 = CpuMs();
-                    Mp3FileReader m = AbreMp3(mp3);
-                    ISampleProvider x = new NAudio.Wave.SampleProviders.SampleChannel(m, false);
-                    x = new GraveMono(x, GraveMono.HzDeFabrica, GraveMono.AnchoDeFabrica, GraveMono.SubDeFabrica, false, false);
-                    x = new SalaLocal(x, null, 0.26f, false, false, 0, 0, 0);
-                    x = new DeepBassProvider(x, 0.30f);
-                    x = new EcualizadorDueno(x, new int[EcualizadorDueno.Bandas]);
-                    x = new LimitadorPicoReal(x, TechoPicoReal, 3.0);
-                    Cuenta(x); m.Dispose();
-                    mejorHoy = Math.Min(mejorHoy, CpuMs() - c0);
-                    c0 = CpuMs(); m = AbreMp3(mp3); Cuenta(new NAudio.Wave.SampleProviders.SampleChannel(m, false)); m.Dispose(); mejorDec16 = Math.Min(mejorDec16, CpuMs() - c0);
+                    c0 = CpuMs(); Mp3FileReader m = AbreMp3(mp3); Cuenta(new NAudio.Wave.SampleProviders.SampleChannel(m, false)); m.Dispose(); mejorDec16 = Math.Min(mejorDec16, CpuMs() - c0);
                 }
-                Console.WriteLine("COSTO " + Path.GetFileName(mp3) + " segundos=" + N(seg, "0.0") + " nueva_ms_por_s=" + N(mejorNueva / seg, "0.000") + " hoy_ms_por_s=" + N(mejorHoy / seg, "0.000")
+                Console.WriteLine("COSTO " + Path.GetFileName(mp3) + " segundos=" + N(seg, "0.0") + " nueva_ms_por_s=" + N(mejorNueva / seg, "0.000")
                     + " decodifica_f_ms_por_s=" + N(mejorDecF / seg, "0.000") + " decodifica_16_ms_por_s=" + N(mejorDec16 / seg, "0.000")
-                    + " cadena_nueva_ms_por_s=" + N((mejorNueva - mejorDecF) / seg, "0.000") + " cadena_hoy_ms_por_s=" + N((mejorHoy - mejorDec16) / seg, "0.000"));
+                    + " cadena_nueva_ms_por_s=" + N((mejorNueva - mejorDecF) / seg, "0.000"));
                 return 0;
             }
             private static int Cuenta(ISampleProvider s) { float[] b = new float[8192]; int n, t = 0; while ((n = s.Read(b, 0, b.Length)) > 0) t += n; return t; }
@@ -500,7 +477,7 @@ namespace Rocola
                 for (int i = 0; i < 40 && (tabla = RemuestreoContinuo.CapturaTabla(de, a)) == null; i++) System.Threading.Thread.Sleep(50);
                 if (tabla == null) tabla = TablaComoXp(44100, 48000);   // (el calentador de fondo no la dio a tiempo: la misma cuenta que CreaFiltro de XP)
                 float[] x = Seno(44100, 1000, 0.95, 0.3, 3);   // pico 0,95: por encima del techo del limitador de XP (0,88)
-                foreach (bool nueva in new[] { false, true })
+                foreach (bool nueva in new[] { true })   // (la cadena de XP y su limitador se borraron el 28-11-2026)
                 {
                     CadenaCancion c = new CadenaCancion();
                     c.Salida = new DeArreglo(x, 44100, de); c.Retardo = 0;
@@ -508,8 +485,8 @@ namespace Rocola
                     ConvierteSalida(c, a, tabla);
                     float[] y = LeeTodo(c.Salida);
                     float pk = 0; for (int i = 0; i < y.Length; i++) pk = Math.Max(pk, Math.Abs(y[i]));
-                    Console.WriteLine("CONVIERTE " + (nueva ? "nueva" : "xp") + " limitador=" + (c.LimiteSalida != null ? 1 : 0) + " retardo=" + c.Retardo + " tasa=" + c.Salida.WaveFormat.SampleRate
-                        + " pico_db=" + N(Db(pk), "0.00") + " entra_db=" + N(Db(0.95), "0.00") + " techo_xp_db=" + N(Db(TechoPicoReal), "0.00"));
+                    Console.WriteLine("CONVIERTE " + (nueva ? "nueva" : "xp") + " limitador=0 retardo=" + c.Retardo + " tasa=" + c.Salida.WaveFormat.SampleRate
+                        + " pico_db=" + N(Db(pk), "0.00") + " entra_db=" + N(Db(0.95), "0.00"));
                 }
                 return 0;
             }

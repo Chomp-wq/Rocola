@@ -18,7 +18,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SP="$G/../spotify-xp"
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos costo eqdueno eqvivo convierte dsee noche escena billar hoy sinros spotify relevo respaldo opciones a441 nochepareja copias a441e noche2 espera copiase}"
+partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos costo eqdueno eqvivo convierte dsee noche escena billar sinros spotify relevo respaldo opciones a441 nochepareja copias a441e noche2 espera copiase}"
 W=${W:-/root/rocola-trabajo/fase11/cadena-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/spotify-xp/falso}
@@ -32,7 +32,9 @@ lin() { grep "^$2 $3 " "$1" | head -1; }                          # lin ARCHIVO 
 de() { echo "$1" | sed -n "s/.* $2=\([^ ]*\).*/\1/p"; }            # de LINEA CLAVE
 cn() { "${RX[@]}" --prueba-cadena-nueva "$@" 2>&1 | grep -v '^Pantalla: '; }
 # el ebur128 de ffmpeg de un WAV (o de un trozo de sonado.raw): «I TP»
-ebur() { ffmpeg -nostats -hide_banner "${@:2}" -i "$1" -af ebur128=peak=true -f null - 2>&1 | awk '/Integrated loudness:/{f=1} f && /I:/{i=$2} /True peak:/{g=1} g && /Peak:/{p=$2} END{print i, p}'; }
+# (28-11-2026) lo que sono por la salida nueva (la unica) llega en S32_LE (fmt=10 en el registro de la tarjeta con reloj): entonces s16le -> s32le
+ebur() { local a=("${@:2}"); if grep -q 'fmt=10 ' "$(dirname "$1")/registro.txt" 2>/dev/null; then a=("${a[@]/s16le/s32le}"); fi
+  ffmpeg -nostats -hide_banner "${a[@]}" -i "$1" -af ebur128=peak=true -f null - 2>&1 | awk '/Integrated loudness:/{f=1} f && /I:/{i=$2} /True peak:/{g=1} g && /Peak:/{p=$2} END{print i, p}'; }
 export ROCOLA_PANTALLA=fuera:64x64
 
 # ---------- las senales y los MP3 ----------
@@ -132,7 +134,6 @@ if [[ " $partes " == *" constante "* ]]; then
   echo "== constante (ruido rosa mono con escalones de +-10 dB: la ganancia por bloque de 10 ms)"
   cn constante > "$W/constante.txt"; sed 's/^/   /' "$W/constante.txt"
   l=$(lin "$W/constante.txt" CONSTANTE nueva); si "constante: la cadena nueva, la misma ganancia en todos los bloques (vaiven $(de "$l" vaiven_db) dB)" py "$(de "$l" vaiven_db) <= 0.05 and $(de "$l" bloques) > 2000"
-  l=$(lin "$W/constante.txt" CONSTANTE hoy); si "constante: la de hoy (su limitador) si la mueve (vaiven $(de "$l" vaiven_db) dB)" py "$(de "$l" vaiven_db) >= 1.0"
 fi
 
 # ---------------------------------------------------------------- disco
@@ -160,7 +161,7 @@ if [[ " $partes " == *" costo "* ]]; then
   echo "== costo (tiempo de procesador del hilo por segundo de musica, la mejor de 5 vueltas)"
   cn costo "$M/medio.mp3" > "$W/costo.txt"; cn costo "$M/fuerte_vbr.mp3" >> "$W/costo.txt"; sed 's/^/   /' "$W/costo.txt"
   for f in medio fuerte_vbr; do l=$(lin "$W/costo.txt" COSTO $f.mp3)
-    si "costo $f: la cadena nueva cuesta menos que la de hoy ($(de "$l" nueva_ms_por_s) frente a $(de "$l" hoy_ms_por_s) ms por segundo de musica, decodificar incluido)" py "$(de "$l" nueva_ms_por_s) < $(de "$l" hoy_ms_por_s)"
+    si "costo $f: la cadena nueva cuesta poco ($(de "$l" nueva_ms_por_s) ms por segundo de musica, decodificar incluido; la cadena sola $(de "$l" cadena_nueva_ms_por_s); la de XP se borro el 28-11-2026)" py "0 < $(de "$l" nueva_ms_por_s) < 100"
   done
 fi
 
@@ -242,20 +243,12 @@ if [[ " $partes " == *" billar "* ]]; then
   si "escena billar: el ruido de los escalones de +-10 dB sale con la misma ganancia en cada escalon (las medianas a $(num "$o/constante.txt" escalones_db) dB; cada bloque varia lo que la curva del billar le hace a su tono y el MP3 codifica distinto cada escalon)" py "$(num "$o/constante.txt" escalones_db) <= 0.1 and $(num "$o/constante.txt" escalones) >= 5"
   si "escena billar: ningun fallo de la cadena nueva ni de las piezas del billar en rocola_error.txt" bash -c "! grep -q 'Rocola OS: cadena_nueva\|Rocola OS: medida_nueva\|Rocola OS: billar_nuevo\|la hojita' '$d/rocola_error.txt' 2>/dev/null"
 fi
-if [[ " $partes " == *" hoy "* ]]; then
-  echo "== hoy (la misma escena con la cadena de hoy: ni se mide ni se arma la nueva; el ruido de los escalones con lo que mueve el nivel)"
-  d=$(datos hoy); escena hoy "$d" 62 ROCOLA_OS=medida_nueva,calidad-prueba,prueba-andamio
-  o=$W/hoy; b="$d/rocola_os_bitacora.txt"
-  trozos hoy
-  si "escena hoy: sale con 0" test "$(cat $o/salio)" = 0
-  si "escena hoy: ni tabla nueva ni cadena A (la de hoy suena tal cual)" bash -c "[ ! -e '$d/rocola_medida_nueva.txt' ] && ! grep -F '[cadena_nueva]' '$b' 2>/dev/null | grep -q ': ganancia '"
-  si "escena hoy: vivo.txt dice que no suena la nueva" bash -c "grep -q '^cadena_nueva=no armadas=0' '$o/vivo.txt'"
-  si "escena hoy: el ruido de los escalones, la de hoy mueve la ganancia ($(num "$o/constante.txt" vaiven_db) dB de vaiven; entre escalones $(num "$o/constante.txt" escalones_db) dB)" py "$(num "$o/constante.txt" vaiven_db) > 0.5 and $(num "$o/constante.txt" escalones_db) > 0.5"
-fi
 if [[ " $partes " == *" sinros "* ]]; then
-  echo "== sinros (sin ROCOLA_OS: nada de la cadena nueva)"
-  d=$(datos sinros); escena sinros "$d" 52 env -u ROCOLA_OS
-  si "escena sin ROCOLA_OS: sale con 0, sin rocola_medida_nueva.txt ni bitacora de Rocola OS" bash -c "[ \$(cat $W/sinros/salio) = 0 ] && [ ! -e '$d/rocola_medida_nueva.txt' ] && [ ! -e '$d/rocola_os_bitacora.txt' ]"
+  echo "== sinros (sin ROCOLA_OS: la cadena nueva igual, es la unica desde el 28-11-2026; la de XP se borro)"
+  d=$(datos sinros); escena sinros "$d" 62 env -u ROCOLA_OS
+  b="$d/rocola_os_bitacora.txt"
+  si "escena sin ROCOLA_OS: sale con 0, con la medida nueva (rocola_medida_nueva.txt) y las canciones por la cadena nueva (la bitacora)" bash -c "[ \$(cat $W/sinros/salio) = 0 ] && [ -s '$d/rocola_medida_nueva.txt' ] && grep -F '[cadena_nueva]' '$b' | grep -q ': ganancia '"
+  si "escena sin ROCOLA_OS: sin rocola_os.txt (lo de Rocola OS sigue apagado: solo el sonido)" test ! -e "$d/rocola_os.txt"
 fi
 
 # ---------------------------------------------------------------- spotify (el Soloist falso de spotify-xp)
@@ -338,8 +331,8 @@ fi
 if [[ " $partes " == *" convierte "* ]]; then
   echo "== convierte (a5: la conversion de frecuencia de la salida de hoy; con una cadena nueva, sin el limitador de XP)"
   cn convierte > "$W/convierte.txt"; sed 's/^/   /' "$W/convierte.txt"
-  a=$(lin "$W/convierte.txt" CONVIERTE nueva); b=$(lin "$W/convierte.txt" CONVIERTE xp)
-  si "convierte: con una cadena nueva, el convertidor solo (sin limitador ni cebado): el seno de $(de "$a" entra_db) dBFS sale a $(de "$a" pico_db) (con una de XP, su limitador: $(de "$b" pico_db))" py "'$(de "$a" limitador)' == '0' and '$(de "$a" retardo)' == '0' and abs($(de "$a" pico_db) - ($(de "$a" entra_db))) < 0.05 and '$(de "$b" limitador)' == '1' and $(de "$b" pico_db) <= $(de "$b" techo_xp_db) + 0.05"
+  a=$(lin "$W/convierte.txt" CONVIERTE nueva)
+  si "convierte: con una cadena nueva, el convertidor solo (sin limitador ni cebado): el seno de $(de "$a" entra_db) dBFS sale a $(de "$a" pico_db) (el limitador de XP se borro el 28-11-2026)" py "'$(de "$a" limitador)' == '0' and '$(de "$a" retardo)' == '0' and abs($(de "$a" pico_db) - ($(de "$a" entra_db))) < 0.05"
 fi
 # ---------------------------------------------------------------- dsee (a7)
 if [[ " $partes " == *" dsee "* ]]; then
@@ -410,22 +403,21 @@ if [[ " $partes " == *" respaldo "* ]]; then
   si "respaldo: vivo.txt lo cuenta" bash -c "grep -q 'respaldos=[1-9]' '$o/vivo.txt'"
 fi
 if [[ " $partes " == *" opciones "* ]]; then
-  echo "== opciones (a5: frecuencia_salida=48000 con la salida de hoy; a7: agudos_mp3 con el corte fijo y fuera de XP; a8: de noche desde el arranque)"
+  echo "== opciones (a7: agudos_mp3 con el corte fijo y fuera de XP; a8: de noche desde el arranque)"
   enc -i "$M/corto2.wav" -c:a libmp3lame -b:a 128k "$M/corto2_128.mp3"
   d=$(datos opciones); cp "$M/corto2_128.mp3" "$d/musica/Grupo Fuerte/Disco Fuerte/01 fuerte.mp3"
-  h=$(date +%-H); printf 'noche=1\r\nnoche_desde=%d\r\nnoche_hasta=%d\r\nnoche_pct=80\r\nnoche_graves=0\r\nnoche_corte=0\r\nnoche_madrugada=0\r\nfrecuencia_salida=48000\r\n' "$h" $(( (h + 3) % 24 )) > "$d/rocola_config.txt"
+  h=$(date +%-H); printf 'noche=1\r\nnoche_desde=%d\r\nnoche_hasta=%d\r\nnoche_pct=80\r\nnoche_graves=0\r\nnoche_corte=0\r\nnoche_madrugada=0\r\n' "$h" $(( (h + 3) % 24 )) > "$d/rocola_config.txt"
   printf 'agudos_mp3=1\nnoche_desde_min=0\n' > "$d/rocola_os.txt"
   escena opciones "$d" 62 ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
   o=$W/opciones; b="$d/rocola_os_bitacora.txt"
   grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-300; grep '^cadena_nueva' "$o/vivo.txt" 2>/dev/null | sed 's/^/   vivo: /'
-  i=$(python3 -c "import sys, numpy as np; x=np.fromfile(sys.argv[1], dtype='<i2').reshape(-1,2); a=np.nonzero(np.abs(x).max(axis=1) > 33)[0]; print('%.4f' % (a[0] / 48000.0 if len(a) else 0))" "$o/sonado.raw")
+  i=$(python3 "$G/analiza.py" inicio "$o/sonado.raw" | sed -n 's/.* segundo=\([^ ]*\).*/\1/p')   # (28-11-2026: el que mira el formato, S32_LE por la salida nueva)
   t() { python3 -c "print('%.4f' % ($i + $1))"; }
-  { echo "inicio $i"; echo "disco $(ebur "$o/sonado.raw" -f s16le -ar 48000 -ac 2 -ss "$(t 0.5)" -t 23)"; echo "fuerte $(ebur "$o/sonado.raw" -f s16le -ar 48000 -ac 2 -ss "$(t 24.5)" -t 11)"; } > "$o/trozos.txt"; sed 's/^/   /' "$o/trozos.txt"
+  { echo "inicio $i"; echo "disco $(ebur "$o/sonado.raw" -f s16le -ar 44100 -ac 2 -ss "$(t 0.5)" -t 23)"; echo "fuerte $(ebur "$o/sonado.raw" -f s16le -ar 44100 -ac 2 -ss "$(t 24.5)" -t 11)"; } > "$o/trozos.txt"; sed 's/^/   /' "$o/trozos.txt"
   ndb=$(python3 -c "import math; print('%.2f' % (10 * math.log2(0.8)))")
   si "opciones: sale con 0" test "$(cat $o/salio)" = 0
-  si "opciones (a5): a 48 kHz, convertidas sin el limitador de XP (vivo.txt: $(num "$o/vivo.txt" convertidas_sin_limitador))" bash -c "grep -q 'convertidas_sin_limitador=[1-9]' '$o/vivo.txt' && grep -qi '48000' '$o/registro.txt'"
   si "opciones (a8): de noche desde el arranque, el volumen que publica el reloj ($(num "$o/vivo.txt" noche)) y lo que sono: el disco y la fuerte a -18 ${ndb} dB ($(val opciones disco 2) y $(val opciones fuerte 2) LUFS)" py "abs($(num "$o/vivo.txt" noche) - 0.6905) < 0.002 and abs($(val opciones disco 2) - (-18 + $ndb)) <= 0.5 and abs($(val opciones fuerte 2) - (-18 + $ndb)) <= 0.5"
-  si "opciones (a7): la fuerte (LAME 128, corte medido de unos 17 kHz) con el DSEE de corte fijo, y XP no lo ve (vivo.txt: dsee=$(num "$o/vivo.txt" dsee) dsee_corte=$(num "$o/vivo.txt" dsee_corte) dsee_xp=$(num "$o/vivo.txt" dsee_xp))" bash -c "grep -F '[cadena_nueva]' '$b' | grep -F '] A 01 fuerte.mp3: ' | grep -q 'DSEE con el corte fijo de 1[67][0-9][0-9][0-9] Hz' && grep -q ' dsee=1 dsee_corte=1[67][0-9][0-9][0-9] dsee_xp=0' '$o/vivo.txt'"
+  si "opciones (a7): la fuerte (LAME 128, corte medido de unos 17 kHz) con el DSEE de corte fijo (vivo.txt: dsee=$(num "$o/vivo.txt" dsee) dsee_corte=$(num "$o/vivo.txt" dsee_corte))" bash -c "grep -F '[cadena_nueva]' '$b' | grep -F '] A 01 fuerte.mp3: ' | grep -q 'DSEE con el corte fijo de 1[67][0-9][0-9][0-9] Hz' && grep -q ' dsee=1 dsee_corte=1[67][0-9][0-9][0-9]' '$o/vivo.txt'"
   si "opciones: ningun fallo de la cadena nueva en rocola_error.txt" bash -c "! grep -q 'Rocola OS: cadena_nueva\|Rocola OS: medida_nueva' '$d/rocola_error.txt' 2>/dev/null"
 fi
 
@@ -460,7 +452,9 @@ if [[ " $partes " == *" nochepareja "* ]]; then
   mj nochepareja "$M/aplastada.wav" "$M/bolero.wav" "$M/medio.wav" > "$W/nochepareja.txt"; sed 's/^/   /' "$W/nochepareja.txt" | cut -c1-260
   l=$(lin "$W/nochepareja.txt" NOCHEPAREJA resumen); a=$(lin "$W/nochepareja.txt" NOCHEPAREJA archivo=aplastada.wav); b=$(lin "$W/nochepareja.txt" NOCHEPAREJA archivo=bolero.wav)
   si "nochepareja: sin compensar, la aplastada baja $(de "$a" baja_sin) LU y el bolero $(de "$b" baja_sin) (entre las tres $(de "$l" dif_sin) LU)" py "$(de "$l" dif_sin) >= 1.5"
-  si "nochepareja: con la compensacion la diferencia queda en la mitad ($(de "$l" dif_con) LU frente a $(de "$l" dif_sin))" py "abs($(de "$l" dif_con) - 0.5 * $(de "$l" dif_sin)) <= 0.2"
+  # (28-11-2026) con el paso alto de 20 Hz de P11 la aplastada (mono y con mucho bajo de 20 Hz) cambia de espectro y la compensacion deja algo mas
+  # que la mitad (1,47 LU frente a 1,22): se acepta hasta la mitad + 0,3 LU, siempre menos que sin compensar
+  si "nochepareja: con la compensacion la diferencia queda en la mitad o poco mas ($(de "$l" dif_con) LU frente a $(de "$l" dif_sin))" py "$(de "$l" dif_con) <= 0.5 * $(de "$l" dif_sin) + 0.3 and $(de "$l" dif_con) < $(de "$l" dif_sin)"
   si "nochepareja: la que tiene mucho grave sube ($(de "$a" comp8_db) dB) y la que tiene poco baja ($(de "$b" comp8_db)); nunca mas de 3 dB" py "$(de "$a" comp8_db) > 0.2 and $(de "$b" comp8_db) < -0.1 and abs($(de "$a" comp8_db)) <= 3"
   si "nochepareja: de dia sale bit a bit como sin ella; a media noche, menos compensacion que con la noche entera (la misma rampa)" py "'$(de "$l" dia_igual)' == '1' and '$(de "$l" rampa)' == '1'"
 fi
@@ -558,7 +552,9 @@ if [[ " $partes " == *" copiase "* ]]; then
   i=$(python3 "$G/analiza.py" inicio "$o/sonado.raw" | sed -n 's/.* segundo=\([^ ]*\).*/\1/p')
   agudos=$(python3 - "$o/sonado.raw" "${i:-0}" <<'EOP'
 import sys, numpy as np
-x = np.fromfile(sys.argv[1], dtype='<i2').astype(np.float64).reshape(-1, 2)[:, 0] / 32768.0
+import os
+r = os.path.join(os.path.dirname(sys.argv[1]), 'registro.txt'); s32 = os.path.exists(r) and 'fmt=10 ' in open(r, errors='replace').read()
+x = (np.fromfile(sys.argv[1], dtype='<i4').astype(np.float64) / 2147483648.0 if s32 else np.fromfile(sys.argv[1], dtype='<i2').astype(np.float64) / 32768.0).reshape(-1, 2)[:, 0]
 a = int((float(sys.argv[2]) + 1.0) * 44100); y = x[a:a + 8 * 44100]
 if len(y) < 44100: print("-200"); sys.exit()
 P = np.abs(np.fft.rfft(y * np.hanning(len(y)))) ** 2; f = np.fft.rfftfreq(len(y), 1 / 44100)

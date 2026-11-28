@@ -368,12 +368,6 @@ namespace Rocola
             List<string> p = new List<string>();
             try
             {
-                int falta = System.Threading.Thread.VolatileRead(ref preScanLeft);
-                bool vivo = false;
-                System.Threading.Thread[] th = preScanTh;
-                if (th != null) for (int i = 0; i < th.Length; i++) if (th[i] != null && th[i].IsAlive) vivo = true;
-                if (preparaRepasoTh != null && preparaRepasoTh.IsAlive) vivo = true;
-                if (falta > 0 || vivo) p.Add("repaso/preanalisis de la biblioteca ACTIVO (" + Math.Max(0, falta) + " archivos por medir)");
                 if (durScanTh != null && durScanTh.IsAlive) p.Add("lectura de duraciones en curso");
                 int mp = minisPendientes; if (mp > 0) p.Add("miniaturas pendientes: " + mp);
                 if (scanner != null && scanner.IsBusy) p.Add("escaneo de la biblioteca en curso");

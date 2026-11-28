@@ -99,7 +99,7 @@ namespace Rocola
         }
         internal RocolaOsTechoNivel.Cuenta RocolaOsTechoCuentaAhora()
         {
-            char cadena = LocalAutoAGuardar ? 'B' : 'A';
+            char cadena = localAuto ? 'B' : 'A';
             double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C;
             int[] eq = EqDuenoMedios(cadena == 'B'); bool agudos = RocolaOsCadenasNuevas.Agudos;
             string clave = cadena + "|" + t + "|" + c + "|" + string.Join(",", eq) + "|" + RocolaOsMedidaTabla.Cuantas + "|" + agudos;
@@ -126,7 +126,7 @@ namespace Rocola
         // biblioteca son unos milisegundos (solo el percentil del PLR). Devuelve lo que se dice.
         internal string RocolaOsPonTecho(int c)
         {
-            char cadena = LocalAutoAGuardar ? 'B' : 'A';
+            char cadena = localAuto ? 'B' : 'A';
             List<double[]> lp = RocolaOsTechoLp(cadena);
             RocolaOsTechoNivel.Cuenta k = RocolaOsTechoNivel.Calcula(lp, RocolaOsCadenasNuevas.T, c, cadena);
             int t = RocolaOsTechoNivel.Propone(c, k.Plr95);

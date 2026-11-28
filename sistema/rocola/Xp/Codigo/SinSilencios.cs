@@ -207,17 +207,7 @@ namespace Rocola
         private bool MapaDe(string path, out MapaSilencios m)
         {
             m = MapaSilencios.Mudo(0f);
-            if (path == null) return false; if (RocolaOsMapaNuevo(path, out m)) return true;   // ROCOLA OS g510: (XP) if (path == null) return false; — el mapa de silencios de la medida nueva (la ficha de calidad, o la medida A o B: RocolaOs/RocolaOs.MedidaArreglos.cs, RocolaOsMapaNuevo) antes que el del repaso de XP, para poder borrarlo en la fase 2; sin la medida nueva, el de XP tal cual
-            SonoridadIntegrada s;
-            lock (integCerrojo)
-            {
-                System.Collections.Generic.Dictionary<string, SonoridadIntegrada> t = integCache;
-                // Con DSEE ULTRA suena la version de Apollo (otro archivo, alineado con la original): vale la medida de
-                // la original (RutaOriginalDe, en AperturaAudio.cs).
-                if (t == null || (!t.TryGetValue(path, out s) && !t.TryGetValue(RutaOriginalDe(path), out s))) return false;
-            }
-            if (!s.ConSilencios) return false;
-            m = s.Silencios;
+            if (path == null) return false;
             return true;
         }
 
@@ -255,7 +245,7 @@ namespace Rocola
             {
                 // No empezo: el hilo del sonido no la leyo ni la leera (Releva la toma bajo el mismo cerrojo).
                 cadenaPreparada = null; retirada = true;
-                if (p.Conversion != null) p.Conversion.NoSigue(); RocolaOsCadenaNuevaNoSigue(p);   // la que suena ya no le cede su final (SinPausa.cs)   // ROCOLA OS g463: (XP) if (p.Conversion != null) p.Conversion.NoSigue(); — con la cadena de sonido nueva del billar, la que suena tampoco lee ya el principio de la retirada (su lector se suelta en la linea de abajo: RocolaOs/RocolaOs.CadenaNueva.cs); sin ella, nada
+                if (p.Conversion != null) p.Conversion.NoSigue();   // la que suena ya no le cede su final (SinPausa.cs)
                 if (p.Lector != null) try { p.Lector.Dispose(); } catch { }
             }
             string pedida = (lookahead != null) ? lookahead.Para : null;
@@ -275,7 +265,6 @@ namespace Rocola
                 MapaSilencios m;
                 if (!MapaDe(path, out m)) return s;
                 if (!CoincideFuenteLector(path, s)) return s; // el sello viaja con el lector, tambien si se precargo
-                if (!FuenteDelMapa(path, m)) return s; // archivo original y mapa certificados, no solo misma duracion
                 FuenteSinRelleno sinRelleno = s as FuenteSinRelleno;
                 if (!m.DeEsteArchivo(sinRelleno != null ? sinRelleno.SegundosCrudos : s.TotalTime.TotalSeconds)) return s;
                 if (sinRelleno != null) m = sinRelleno.MapaMusica(m); // el mapa medido era del decoder, antes de quitar LAME

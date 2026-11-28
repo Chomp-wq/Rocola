@@ -1,19 +1,19 @@
 // LA CADENA VIEJA BORRADA (28-11-2026; el dueno: «Elimina la cadena de sonido anterior y tambien el modo billar anterior, yo se que esta cadena
 // de sonido nueva sera mejor» y, el mismo dia, «Sobre las cadenas de audio viejas elimina todo de ellas, que no quede rastro»; el inventario y el
-// plan, CADENA_NUEVA.md, «La cadena vieja borrada»). Lo de AQUI es la FASE 1 (lo que no choca con los agentes que trabajan en la cadena nueva):
-// al arrancar con la cadena nueva (la llama el Arranca de «cadena_nueva», que va siempre con ROCOLA_OS=1), en su hilo:
+// plan, CADENA_NUEVA.md, «La cadena vieja borrada»). La cadena de XP, el modo billar viejo, su repaso de fondo y TODA la IA se borraron del
+// codigo (tambien de Codigo/). Lo de aqui es lo que queda en el disco: al arrancar (la llama el Arranca de «cadena_nueva», que va SIEMPRE,
+// tambien sin ROCOLA_OS), en su hilo:
 //   1. LOS DATOS DE LA CADENA VIEJA QUE YA NADIE LEE, A LA PAPELERA de Archivos de Ctrl+F4 (RocolaOs.Papelera.cs: se vacia sola a los 30 dias;
-//      se pueden devolver si algo faltara). Una vez por lista: rocola_cadena_vieja.txt («papelera=N», la version de la lista que ya se mando).
-//      La lista 1 (fase 1): el volumen parejo y la bitacora del billar viejo, la huella de Spotify del EQ automatico y el realce (spotify_eq y
-//      spotify_brillo), TODOS los modelos de la IA (IAS/ y sueltos: el del DSEE, el del EQ, los de genero, la candidata, las .anterior-N) y
-//      rocola_ia_hechas.txt; la carpeta IAS si queda vacia. NO van (la cadena nueva aun los lee hasta la fase 2): rocola_volumen.txt,
-//      rocola_eq.txt, rocola_sonoridad.txt, rocola_fuentes.txt, rocola_afondo.txt, rocola_calidad.txt y rocola_spotify_niveles.txt.
-//   2. EL MATERIAL DE LA IA (la cosecha de XP: rocola_ia_datos.bin, .idx y .generos.tsv, hasta 24 GB en el disco de la rocola, ROCOLA_IA_DATOS)
-//      no cabe en la papelera de los datos (datos.img de 512 MB, tope de 64 MB) y es derivado: se BORRA (decision (4) del 28-11-2026: «elimina
-//      todo de la IA»). Las miniaturas y el respaldo de esa misma carpeta no se tocan. La cosecha ya no se hace con Rocola OS (gancho g550).
-//   3. La tabla de los niveles de Spotify de la cadena vieja se carga SOLO PARA LEER (RocolaOsSpotifyNivela.CargaParaLeer): la cadena nueva la
-//      usa de respaldo para la ganancia fija estimada de Spotify la 1.a vez, hasta tener 5 medidas suyas.
-// Nada de esto corre sin ROCOLA_OS (la rocola de XP tal cual) ni con una lista que no nombre «cadena_nueva».
+//      se pueden devolver). Una vez por version de la lista: rocola_cadena_vieja.txt («papelera=N»). La lista 1: el volumen parejo y la bitacora
+//      del billar viejo, la huella de Spotify del EQ automatico y el realce, TODOS los modelos de la IA (IAS/ y sueltos) y rocola_ia_hechas.txt; la
+//      carpeta IAS si queda vacia. La lista 2 (fase 2): lo del repaso borrado (rocola_afondo.txt: el repaso a fondo; rocola_calidad.txt: su
+//      informe; rocola_fuentes.txt: los sellos de sus tablas) y sus .bak. SE QUEDAN, solo para leer (la estimacion inicial de lo que la medida
+//      nueva aun no mide, como pidio el dueno): rocola_volumen.txt, rocola_eq.txt, rocola_sonoridad.txt y rocola_spotify_niveles.txt.
+//   2. EL MATERIAL DE LA IA (rocola_ia_datos.bin, .idx y .generos.tsv, hasta 24 GB en el disco de la rocola, ROCOLA_IA_DATOS) no cabe en la
+//      papelera de los datos (datos.img de 512 MB, tope de 64 MB) y es derivado: se BORRA (decision (4) del 28-11-2026: «elimina todo de la IA»).
+//      Las miniaturas y el respaldo de esa misma carpeta no se tocan.
+//   3. La tabla de los niveles de Spotify de antes se carga SOLO PARA LEER (RocolaOsSpotifyNivela.CargaParaLeer).
+// Nunca la carpeta de la rocola de XP del disco de Windows (se importa de solo lectura).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -24,7 +24,7 @@ namespace Rocola
     internal static class RocolaOsCadenaVieja
     {
         internal const string Archivo = "rocola_cadena_vieja.txt";
-        internal const int ListaPapelera = 1;   // la version de la lista de abajo (la fase 2 la sube con las tablas de XP)
+        internal const int ListaPapelera = 2;   // la version de las listas de abajo (1: fase 1; 2: fase 2, lo del repaso de XP borrado)
         internal const string CarpetaIa = "papelera-cadena-vieja";
         internal const int DiasIa = 30;
         // LISTA 1 (fase 1): de la carpeta de datos de rocola-xp, lo que la cadena nueva ya no lee (los patrones con «*» van dentro de su carpeta)
@@ -39,6 +39,11 @@ namespace Rocola
             "IAS/rocola_*.bin", "IAS/rocola_*.bin.anterior-*", "rocola_ia.bin", "rocola_eq_ia.bin", "rocola_ia_genero_*.bin", "rocola_*.bin.anterior-*",
             "rocola_ia_hechas.txt",
             "IAS",                                                                       // (la carpeta, si quedo vacia)
+            // LISTA 2 (fase 2, la cadena vieja borrada del codigo): lo de su repaso de fondo, que ya nadie escribe ni lee
+            "rocola_afondo.txt", "rocola_afondo.txt.bak",                               // las canciones ya repasadas a fondo (el boton «Repasar la biblioteca a fondo»)
+            "rocola_calidad.txt", "rocola_calidad.txt.bak",                             // el informe de calidad del repaso (lo sustituye la ficha de la medida nueva)
+            "rocola_fuentes.txt", "rocola_fuentes.txt.bak",                             // los sellos de las tablas de XP (las que quedan solo se leen)
+            "rocola_ia_hechas.txt.bak",
         };
         internal static readonly string[] MaterialIa = { "rocola_ia_datos.bin", "rocola_ia_datos.idx", "rocola_ia_datos.generos.tsv" };
 
@@ -51,6 +56,7 @@ namespace Rocola
             RocolaOs.Hilo("cadena_vieja", delegate
             {
                 try { RocolaOsSpotifyNivela.CargaParaLeer(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "leer los niveles de Spotify de antes", ex); }
+                try { System.Threading.Thread.Sleep(3000); Form1.RocolaOsMigraAfinacionVieja(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "pasar la afinacion de Ctrl+F3 a la B", ex); }
                 try { ALaPapelera(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "los datos de la cadena vieja a la papelera", ex); }
                 try { ApartaMaterialIa(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "apartar el material de la IA", ex); }
             });
@@ -163,8 +169,22 @@ namespace Rocola
 
     public partial class Form1
     {
-        // g550 (Codigo/Form1.Sonido.cs, MeasureFile): con Rocola OS no se junta material para la IA (la cosecha era de la cadena vieja: el DSEE de
-        // «agudos_mp3» usa el modelo que ya hay y no se entrena aqui). Sin ROCOLA_OS, el interruptor de XP tal cual.
-        private static bool RocolaOsCosechaIa(bool deXp) { return deXp && !RocolaOs.Activo; }
+        // LA AFINACION VIEJA, UNA VEZ A LA B (28-11-2026): la de un punto del modo billar viejo (afinado_local= y afinado_ponderacion= de
+        // rocola_config.txt, las mismas 8 bandas y la misma ponderacion) pasa sola como punto 1 de la afinacion de la B si la B no tiene ninguno;
+        // ya no se escribe en rocola_config.txt (se quito con «Afinar el local con el celular» de Ctrl+F3) y «Traer la de Ctrl+F3» de la hojita
+        // Billar se quito. Con ROCOLA_OS (las claves de la B son de rocola_os.txt).
+        internal static void RocolaOsMigraAfinacionVieja()
+        {
+            if (!RocolaOs.Activo) return;
+            float[] de = AfinadoPromedio();
+            double[] l = new double[8]; bool hay = false;
+            for (int b = 0; b < 8; b++) { l[b] = b < de.Length && !float.IsNaN(de[b]) ? de[b] : double.NaN; if (!double.IsNaN(l[b])) hay = true; }
+            if (!hay) return;
+            RocolaOsBillar2Afinacion a = RocolaOsBillar2.AfinacionDeAjustes();
+            for (int p = 0; p < RocolaOsBillar2Afinacion.Puntos; p++) if (a.Tiene(p)) return;
+            RocolaOs.PonAjuste(RocolaOsBillar2.KPunto + "1", RocolaOsBillar2Afinacion.Texto(l));
+            if (afinadoPonderacion == 0) RocolaOs.PonAjuste(RocolaOsBillar2.KPond, "A");
+            RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "cadena vieja: la afinacion de Ctrl+F3 (afinado_local=) paso como punto 1 de la del billar (la B): " + RocolaOsBillar2Afinacion.Texto(l));
+        }
     }
 }

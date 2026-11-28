@@ -10,7 +10,11 @@ import sys, wave
 import numpy as np
 
 def raw(p):
-    a = np.fromfile(p, dtype='<i2').astype(np.float64) / 32768.0
+    # (28-11-2026) por la salida nueva (la unica) llega en S32_LE: lo dice el registro de la tarjeta con reloj (fmt=10)
+    import os
+    r = os.path.join(os.path.dirname(p), 'registro.txt')
+    s32 = os.path.exists(r) and 'fmt=10 ' in open(r, errors='replace').read()
+    a = np.fromfile(p, dtype='<i4').astype(np.float64) / 2147483648.0 if s32 else np.fromfile(p, dtype='<i2').astype(np.float64) / 32768.0
     return a[: len(a) // 2 * 2].reshape(-1, 2)
 
 def lee_wav(p):

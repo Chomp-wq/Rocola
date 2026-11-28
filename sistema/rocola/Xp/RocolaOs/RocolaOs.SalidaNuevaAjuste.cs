@@ -117,7 +117,7 @@ namespace Rocola
             if (nowPlaying != null || videoOn) return "Hay música sonando: la señal es con la rocola callada.";
             if (SalidaNueva.Exclusiva != null || rocolaOsAjusteArmando) return "La salida está ocupada con otra prueba (la medida o las bandas): espera a que acabe.";
             ParaPruebaBocinas(); RocolaOsBillar2ParaBandas();
-            bool billar = LocalAutoAGuardar;
+            bool billar = localAuto;
             double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C;
             rocolaOsAjusteArmando = true; RocolaOsAjusteDice = "Preparando la señal...";
             RocolaOs.Hilo("salida-nueva-ajuste", ThreadPriority.AboveNormal, delegate

@@ -56,17 +56,26 @@ echo "== b) ROCOLA_OS=1: siempre, y lo viejo a la papelera"
 d=$(prepara siempre 'cadena_nueva=0\nsalida_nueva=0\n')
 printf 'x\n' > "$d/rocola_billar_nivel.txt"; printf 'y\n' > "$d/rocola_billar_bitacora.txt"; printf 'z\n' > "$d/rocola_billar_bitacora.txt.1"
 mkdir -p "$d/IAS"; printf 'm\n' > "$d/IAS/rocola_eq_ia.bin"; printf 'g\n' > "$d/IAS/rocola_ia_genero_bolero.bin"; printf 'd\n' > "$d/IAS/rocola_ia.bin"
-printf 'v\n' > "$d/rocola_volumen.txt"
+printf 'v\n' > "$d/rocola_volumen.txt"; printf 'a\n' > "$d/rocola_afondo.txt"; printf 'f\n' > "$d/rocola_fuentes.txt"; printf 'c\n' > "$d/rocola_calidad.txt"
 mkdir -p "$W/ia-siempre"; head -c 3000000 /dev/zero > "$W/ia-siempre/rocola_ia_datos.bin"; printf 'r\n' > "$W/ia-siempre/respaldo-no-tocar"; printf 'i\n' > "$W/ia-siempre/rocola_ia_datos.idx"
 escena siempre 16 "" ROCOLA_OS=1
 grep -F "[cadena_nueva]" "$d/rocola_os_bitacora.txt" | sed 's/^/   bit: /' | cut -c1-260 | head -6
 si "siempre: la salida nueva arranco aunque salida_nueva=0" grep -q "\[salida_nueva\] arranca" "$d/rocola_os_bitacora.txt"
 si "siempre: la papelera se apunto en la bitacora" grep -q "a la papelera de Ctrl+F4" "$d/rocola_os_bitacora.txt"
 si "siempre: lo viejo fuera de los datos" bash -c "[ ! -e '$d/rocola_billar_nivel.txt' ] && [ ! -e '$d/rocola_billar_bitacora.txt' ] && [ ! -e '$d/rocola_billar_bitacora.txt.1' ] && [ ! -e '$d/IAS/rocola_eq_ia.bin' ] && [ ! -e '$d/IAS/rocola_ia_genero_bolero.bin' ]"
-si "siempre: en la papelera (7 cosas: 3 del billar, 3 modelos y la carpeta IAS)" bash -c "[ \$(ls '$d/papelera' 2>/dev/null | wc -l) = 7 ]"
+si "siempre: en la papelera (10 cosas: 3 del billar, 3 modelos, la carpeta IAS y, de la lista 2, el repaso a fondo, los sellos y el informe de XP)" bash -c "[ \$(ls '$d/papelera' 2>/dev/null | wc -l) = 10 ] && [ ! -e '$d/rocola_afondo.txt' ] && [ ! -e '$d/rocola_fuentes.txt' ] && [ ! -e '$d/rocola_calidad.txt' ]"
 si "siempre: ni un modelo de IA ni IAS en los datos" bash -c "[ ! -e '$d/IAS' ] && [ ! -e '$d/rocola_ia.bin' ]"
 si "siempre: se quedan las tablas que aun se leen" bash -c "[ -e '$d/rocola_volumen.txt' ]"
-si "siempre: apuntado (papelera=1)" grep -q "papelera=1" "$d/rocola_cadena_vieja.txt"
+si "siempre: apuntado (papelera=2)" grep -q "papelera=2" "$d/rocola_cadena_vieja.txt"
 mkdir -p "$W/ia-siempre/rocola_miniaturas"
 si "siempre: el material de la IA borrado (y lo demas de su carpeta, no)" bash -c "[ ! -e '$W/ia-siempre/rocola_ia_datos.bin' ] && [ ! -e '$W/ia-siempre/rocola_ia_datos.idx' ] && [ -e '$W/ia-siempre/respaldo-no-tocar' ]"
+echo "== c) sin ROCOLA_OS, o con una lista que no las nombra: la cadena y la salida nuevas igual (la de XP se borro: fase 2)"
+d=$(prepara sinros '')
+escena sinros 14 "" ROCOLA_OS=
+si "sinros: la salida nueva arranco sin ROCOLA_OS (es del sonido) y no se escribio rocola_os.txt nuevo" bash -c "grep -q '\[salida_nueva\] arranca' '$d/rocola_os_bitacora.txt' && [ \$(cat '$d/rocola_os.txt') = 'spotify=0' ]"
+d=$(prepara lista '')
+escena lista 18 "8:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva-prueba
+o=$W/lista
+si "lista: la cancion por la cadena nueva (A) y la salida nueva, sin nombrarlas" bash -c "grep -q '\[cadena_nueva\] A 01 tono 440.mp3: ganancia' '$d/rocola_os_bitacora.txt' && grep -q '\[salida_nueva\] arranca' '$d/rocola_os_bitacora.txt'"
+si "lista: algo sono (sonado.raw de mas de 1 MB)" bash -c "[ \$(stat -c %s '$o/sonado.raw' 2>/dev/null || echo 0) -gt 1000000 ]"
 echo "== $bien bien, $mal mal"

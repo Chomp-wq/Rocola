@@ -39,7 +39,7 @@ namespace Rocola
                 PlayItem np = nowPlaying;
                 if (np == null || np.IsVideo || np.Song == null || !string.Equals(np.Song.Path, pedida, StringComparison.Ordinal)) return;
                 if (sonoAntes != null) return;   // (sonaba algo justo antes: no es el arranque con la rocola callada)
-                char cad = LocalAutoAGuardar ? 'B' : 'A';
+                char cad = localAuto ? 'B' : 'A';
                 if (RocolaOsMedidaTabla.Valida(suena, cad) is RocolaOsMedidaNueva ya && ya.Alg == RocolaOsMedidaNueva.Algoritmo) return;
                 if (!RocolaOsMedidaTabla.Cargada) return;
                 Interlocked.Increment(ref RocolaOsEsperas);

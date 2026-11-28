@@ -52,7 +52,6 @@ namespace Rocola
 
         private void BuildVideoSection(List<string> roots)
         {
-            InvalidateVideoMeasurements();
             string[] folderMemo = new string[2];
             // carpeta -> album de audio existente
             Dictionary<string, Album> byFolder = new Dictionary<string, Album>(StringComparer.OrdinalIgnoreCase);
@@ -110,111 +109,12 @@ namespace Rocola
             this.Invalidate();
         }
 
-        // EL VOLUMEN BASE DE LOS VIDEOS, ELEGIDO SOLO.
-        //
-        // El reproductor de Windows solo sabe BAJAR: su volumen va de 0 a 100 y el 100 es el archivo tal cual.
-        // No hay forma de sacarle mas de lo que el video trae grabado. Asi que la unica manera de que todos
-        // suenen IGUAL es bajar los fuertes hasta donde llegan los flojos, y para eso hace falta dejar hueco:
-        // con el base en 85, un video solo puede subir un 18% -1.4 dB- antes de toparse con el 100, y uno
-        // grabado 10 dB por debajo se queda tan bajo como estaba, que es justo lo que se oye en la rocola.
-        //
-        // Aqui se miran TODOS los videos ya medidos y se elige el base MAS ALTO con el que todavia alcanzan
-        // casi todos. Se da por perdido el 15% mas flojo -por tres videos rarisimos no vale la pena bajar la
-        // biblioteca entera- y nunca se baja del 40 (8 dB), que es lo mas que tiene sentido alejar los videos
-        // de las canciones. Si aun no hay medidas (o el equipo no puede medir), manda la perilla y ya.
-        private const float VideoAutoFuera = 0.15f;   // fraccion de videos que se da por perdida
-        private const int VideoBaseMin = 40;          // -8 dB: lo mas que se acepta bajar el conjunto
-        private const int VideoMinMedidos = 8;        // con menos videos medidos no se elige nada: manda la perilla
-        // ¿El volumen base de los videos lo esta eligiendo el programa DE VERDAD? Solo en automatico, con el nivelado encendido y con
-        // bastantes videos medidos; en cualquier otro caso VideoBase devuelve la perilla, y la perilla tiene que poder moverse (en la
-        // rocola con Windows XP los videos no se miden: ahi el automatico de fabrica nunca elige nada). Lo usa Ctrl+F3.
-        private bool VideoAutoManda(bool automatico, bool nivelar) { return automatico && nivelar && VideoHayMedidas(VideosMedidos()); }
-        // Un solo predicado para VideoBase y para Ctrl+F3: con estos videos medidos (y un objetivo de nivelado con sentido) el programa elige.
-        private bool VideoHayMedidas(int medidos) { return medidos >= VideoMinMedidos && normTarget > 0.0001f; }
-        private int VideoBase()
-        {
-            if (!videoAuto || !normalizeOn) return videoVol;   // sin nivelado no hay nada que emparejar: manda la perilla
-            int firma = loudCache.Count * 31 + videoVol;
-            firma = firma * 31 + (int)(normTarget * 100000f);
-            if (firma == videoBaseFirma && videoBaseAuto >= 0) return videoBaseAuto;
-            videoBaseFirma = firma;
-            List<float> nec = new List<float>();
-            if (videoAlbums != null && normTarget > 0.0001f)
-            {
-                HashSet<string> vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // el mismo video puede estar en dos discos
-                for (int i = 0; i < videoAlbums.Count; i++)
-                {
-                    Album va = videoAlbums[i];
-                    if (va == null || va.VideoFiles == null) continue;
-                    for (int j = 0; j < va.VideoFiles.Count; j++)
-                    {
-                        string vp = va.VideoFiles[j]; float rms;
-                        if (vp == null || !vistos.Add(vp)) continue;
-                        if (!loudCache.TryGetValue(vp, out rms) || rms <= 0.0001f) continue;
-                        float b = 100f * rms / normTarget;   // el base mas alto con el que ESTE video llega al objetivo
-                        nec.Add((b > 100f) ? 100f : b);
-                    }
-                }
-            }
-            if (!VideoHayMedidas(nec.Count)) { videoBaseAuto = videoVol; return videoBaseAuto; }   // sin medidas suficientes: la perilla
-            nec.Sort();
-            int v = (int)Math.Round(nec[(int)(nec.Count * VideoAutoFuera)]);
-            if (v < VideoBaseMin) v = VideoBaseMin; else if (v > 100) v = 100;
-            videoBaseAuto = v;
-            return v;
-        }
-        private bool videoMeasurementsDirty = true;
-        private int videoMeasuredCount;
-        // Solo el hilo UI publica medidas y cambia la biblioteca.
-        private void InvalidateVideoMeasurements()
-        {
-            videoMeasurementsDirty = true;
-            videoBaseAuto = -1;
-        }
 
-        // Cuantos videos llevan medida (para poder decirlo en los ajustes).
-        private int VideosMedidos()
-        {
-            if (!videoMeasurementsDirty) return videoMeasuredCount;
-            int n = 0;
-            if (videoAlbums == null) return 0;
-            HashSet<string> vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < videoAlbums.Count; i++)
-            {
-                Album va = videoAlbums[i];
-                if (va == null || va.VideoFiles == null) continue;
-                for (int j = 0; j < va.VideoFiles.Count; j++)
-                {
-                    string vp = va.VideoFiles[j]; float rms;
-                    if (vp == null || !vistos.Add(vp)) continue;
-                    if (loudCache.TryGetValue(vp, out rms) && rms > 0.0001f) n++;
-                }
-            }
-            videoMeasuredCount = n; videoMeasurementsDirty = false;
-            return n;
-        }
 
         // Abre y reproduce un video en el reproductor de la derecha (lo llama PlayNext).
-        // Volumen (0..100) con el que debe sonar un video: el base -la perilla, o lo que eligio el programa-,
-        // mas los dB de "Subir TODO" (para que los videos sigan al resto), mas -si ese video ya fue medido-
-        // el nivelado que lo lleva al MISMO volumen objetivo de las canciones.
         private int VideoVolumeFor(string path)
         {
             double v = VideoBase();
-            float rms;
-            if (normalizeOn && path != null && loudCache.TryGetValue(path, out rms) && rms > 0.0001f)
-            {
-                // NIVELADO. Este video esta medido, asi que se le pone el volumen justo para que suene como
-                // los demas. Aqui "Subir TODO" NO entra, a proposito: el reproductor de Windows no pasa de
-                // 100, o sea que ese de mas no lo puede dar, y lo unico que consigue es empujar los videos
-                // contra el techo y deshacer el emparejado que se acaba de hacer. Con +6 dB de master, todos
-                // los videos con algo de cuerpo se pegaban al 100 y volvian a sonar distinto entre si.
-                double lv = normTarget / rms;
-                if (lv < 0.15) lv = 0.15;        // no enterrar un video muy fuerte (max -16 dB)
-                else if (lv > 4.0) lv = 4.0;     // ni intentar rescatar uno mudo (el tope real lo pone el 100 del WMP)
-                v *= lv;
-            }
-            else v *= MasterLin();   // sin medida no hay nada que emparejar: que al menos siga a "Subir TODO"
             // EL MODO NOCHE, AQUI FUERA (y no en MasterLin): la rama del video medido se salta la ganancia general, y esos videos -la
             // mayoria- seguirian a todo volumen a las tres de la manana. Desde el 20-11-2026 (NV5a) a la perilla del reproductor se le aplican
             // los MISMOS dB que a la musica (FactorVideoNoche: antes, el % del deslizador tal cual), siguiendo la rampa, y de madrugada la
@@ -271,7 +171,7 @@ namespace Rocola
                 int vol0 = VideoVolumeFor(path);
                 video.Volumen = vol0;   // EN LINUX: settings.volume (y settings.autoStart = true: Carga empieza a tocar en cuanto abre, como el WMP con autoStart)
                 videoVolSet = vol0;
-                RocolaOsNocheVideo(video); video.Carga(path);   // con autoStart=true deberia arrancar solo   // EN LINUX: URL = path   // ROCOLA OS g102: (XP) video.Carga(path); — de noche, a mpv el mismo estante de graves y el mismo corte del grave que a la musica, con el avance del momento, al empezar cada video (NV5b; RocolaOs/RocolaOs.NocheVideo.cs); sin Rocola OS o con «noche_video» apagada, lo de XP
+                video.Carga(path);   // con autoStart=true deberia arrancar solo   // EN LINUX: URL = path
                 try { video.Toca(); } catch { }   // empujon explicito: autoStart no siempre engancha al instanciar el ActiveX   // EN LINUX: controls.play()
 
                 videoOn = true;
@@ -486,12 +386,9 @@ namespace Rocola
             lock (audioDatosLock)
             {
                 lectorPreparado = SueltaSinPausa();   // retira la siguiente; conserva el lector hasta acabar el ultimo Read
-                FinalizeLoudMeasure();   // solo lo publicado antes de cancelar; la cancion nueva no recibe un bloque viejo
-                FinalizeEqMeasure();
                 ClearLevels();
             }
             SueltaLectoresAudio(anterior, lectorActual, lectorPreparado);
-            curTap = null; curSbr = null; curBass = null;   // ya no hay taps actuales
             rmsLo = rmsMid = rmsHi = 0f; avgLo = avgMid = avgHi = 0f;
         }
 
@@ -605,9 +502,6 @@ namespace Rocola
             }
             fLp1 = lp1; fLp2 = lp2;   // persiste el estado de los filtros para el proximo bloque
             specLp = sl;
-            // La cadena real mide antes del DSP; los taps sinteticos conservan este respaldo.
-            if (tapMedido == null || !tapMedido.MideOriginal)
-                MideBloqueOriginal(buffer, offset, count, rate, ch);
             lock (levelLock)
             {
                 for (int c = 0; c < chunks; c++)
@@ -679,7 +573,6 @@ namespace Rocola
         // actual reconstruyendo de verdad (su puerta interna deja intactos los archivos ya completos).
         private bool MejActivo()
         {
-            SpectralTap sp = curSbr;
             return DseeEfectivo && nowPlaying != null && !nowPlaying.IsVideo && sp != null && sp.Mejorando;
         }
 
@@ -775,7 +668,6 @@ namespace Rocola
             // LA SALIDA SE QUEDO MUDA (SalidaSonido.cs): como si hubiera avisado de un fallo del aparato.
             if (SalidaMuda()) { NAudio.Wave.IWavePlayer o = output; if (o != null) Output_PlaybackStopped(o, new NAudio.Wave.StoppedEventArgs(new SalidaMudaException())); return; }
             ApuntaLatencia();   // y si el perfil de latencia de la salida cambio de nivel, una linea en rocola_error.txt (SalidaSonido.cs)
-            MuestreaEtapas(cadenaSonando);   // lo que hizo cada etapa, para la ventana y la bitacora (BitacoraBillar.cs)
             PreparaSiguienteSinPausa();   // a la que suena le quedan pocos segundos: la siguiente, lista para entrar sin pausa
             TimeSpan cur = reader.CurrentTime, tot = reader.TotalTime;
             ApuntaQuedan(cur, tot);   // si quedan 45 s o menos, la siguiente cancion pasa antes que las caratulas (Form1.SinPausa.cs)
@@ -850,7 +742,7 @@ namespace Rocola
                 Point ultimoMouseGpu = new Point(-10000, -10000);
                 PantallaRocola.OyeRaton(gpuPanel, AvisoRaton.Mueve, delegate(Raton mouse) {   // EN LINUX: gpuPanel.MouseMove += delegate(object senderMouse, MouseEventArgs mouse): el evento MouseMove del panel, por la pantalla (Nativo/PantallaRocola.Vistas.cs: lo avisa la pantalla despues de su Raton, donde WinForms lanza el evento: Control.OnMouseMove)
                     if (Math.Abs(mouse.X - ultimoMouseGpu.X) + Math.Abs(mouse.Y - ultimoMouseGpu.Y) < 4) return;
-                    ultimoMouseGpu = new Point(mouse.X, mouse.Y); RocolaOsRatonMueve(lastInput, lastInput = DateTime.Now); gpuPanel.IdleExpandTarget = false;   // EN LINUX: mouse.Location (MouseEventArgs.Location: new Point(X, Y))   // ROCOLA OS g438: (XP) ultimoMouseGpu = new Point(mouse.X, mouse.Y); lastInput = DateTime.Now; gpuPanel.IdleExpandTarget = false; — el raton que solo se mueve no quita «Ver como se veria» del cielo (RocolaOs/RocolaOs.Cielo.cs, RocolaOsRatonMueve); lastInput se pone igual que en XP
+                    ultimoMouseGpu = new Point(mouse.X, mouse.Y); lastInput = DateTime.Now; gpuPanel.IdleExpandTarget = false;   // EN LINUX: mouse.Location (MouseEventArgs.Location: new Point(X, Y))
                     AsistenteMueveRaton(new Point(mouse.X, mouse.Y));   // EN LINUX: mouse.Location
                 });   // EN LINUX: }; (el cierre de PantallaRocola.OyeRaton)
                 PantallaRocola.OyeRaton(gpuPanel, AvisoRaton.Abajo, delegate {   // EN LINUX: gpuPanel.MouseDown += delegate {...}: el evento MouseDown del panel, por la pantalla (Control.OnMouseDown)
@@ -1720,7 +1612,7 @@ namespace Rocola
                 if (headerView != null)
                 {
                     Color acCab = headerView.Accent;   // a una local: es un tipo por valor dentro de un Control
-                    sb = Mix(sb, RocolaOsParedGenerosFirma(headerView.Section)); sb = Mix(sb, headerView.Page);   // ROCOLA OS g93: (XP) sb = Mix(sb, headerView.Section); sb = Mix(sb, headerView.Page); — devuelve la misma cadena; solo mide lo que tarda cada cuadro con la pared delante (RocolaOs/RocolaOs.ParedGeneros.cs)
+                    sb = Mix(sb, headerView.Section); sb = Mix(sb, headerView.Page);
                     sb = Mix(sb, headerView.Total); sb = Mix(sb, acCab.ToArgb());
                 }
                 sb = Mix(sb, lblStatus != null ? lblStatus.Text : "");

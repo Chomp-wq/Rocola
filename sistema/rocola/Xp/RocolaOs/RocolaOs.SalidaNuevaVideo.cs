@@ -315,7 +315,6 @@ namespace Rocola
             double v;
             RocolaOsClave k = RocolaOs.ClaveDe("nivel_lufs");
             if (k != null && RocolaOs.Encendida(k.Duena) && double.TryParse(RocolaOs.Ajuste("nivel_lufs"), NumberStyles.Float, CultureInfo.InvariantCulture, out v)) return v;
-            try { double o = RocolaOsSpotifyNivelaObjetivo(); if (!double.IsNaN(o) && o > -40 && o < 0) return o; } catch { }
             return -18.0;
         }
         private double RocolaOsVideoTecho()

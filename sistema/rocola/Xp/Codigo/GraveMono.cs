@@ -113,59 +113,6 @@ namespace Rocola
 {
     public partial class Form1
     {
-        // El corte del grave en mono, en Hz ("grave_mono=" en config; 0 = apagado). Se lee al armar cada cancion.
-        private static float graveMonoHz = GraveMono.HzDeFabrica;
-        // El ancho del estereo (0..1; "ancho_estereo=" en %) y el corte del subgrave ("subgrave=" en Hz; 0 = sin corte).
-        private static float anchoEstereo = GraveMono.AnchoDeFabrica, subgraveHz = GraveMono.SubDeFabrica;
-        // Los interruptores de Ctrl+F3 -> Sonido (apagados de fabrica: son para las bocinas del billar).
-        private static bool estereoEstrecho, cortaSubgrave;
-        // S3 (13-10-2026): el estereo estrecho solo en las canciones que lo necesitan ("estereo_auto=", apagado de fabrica).
-        private static bool estereoAuto;
-        // Lleva los interruptores a lo que ya suena y a la siguiente ya preparada: se oye al instante.
-        private void AplicaBocinas()
-        {
-            CadenaCancion c = cadenaSonando, p = cadenaPreparada;
-            AjusteLocal lc = LocalDe(c), lp = LocalDe(p);   // los mandos o, con el modo automatico, lo que decide para cada una (LocalAuto.cs)
-            if (c != null && c.Mono != null) { c.Mono.Ajusta(lc.Estrecho, lc.Subgrave); c.Mono.SoloSiHaceFalta(lc.EstrechoSoloSiHaceFalta); }
-            if (p != null && p.Mono != null) { p.Mono.Ajusta(lp.Estrecho, lp.Subgrave); p.Mono.SoloSiHaceFalta(lp.EstrechoSoloSiHaceFalta); }
-            // Y los arreglos de la grabacion (ArreglosGrabacion.cs): el canal mudo y la continua.
-            if (c != null && c.Arreglo != null) c.Arreglo.Ajusta(CanalMudoEf, QuitaContinuaEf);   // en el modo billar, siempre (CadenaBillar.cs)
-            if (p != null && p.Arreglo != null) p.Arreglo.Ajusta(CanalMudoEf, QuitaContinuaEf);
-            if (c != null && c.Zumbido != null) c.Zumbido.Ajusta(QuitaZumbidoEf);   // T6 (Zumbido.cs)
-            if (p != null && p.Zumbido != null) p.Zumbido.Ajusta(QuitaZumbidoEf);
-            if (c != null && c.PreEco != null) c.PreEco.Pasa = !quitaPreEco || sinMejoras;   // R2 (PreEco.cs): apagarlo se oye al instante
-            if (p != null && p.PreEco != null) p.PreEco.Pasa = !quitaPreEco || sinMejoras;
-            if (c != null && c.Eses != null) c.Eses.Ajusta(lc.Eses);   // T9 (Eses.cs): el mando, o lo que decide el modo del billar
-            if (p != null && p.Eses != null) p.Eses.Ajusta(lp.Eses);
-            // Y los del local (SalaLocal.cs): claridad, partes suaves, balance, graves y agudos; y la presencia en sala ruidosa (PresenciaSala.cs).
-            if (c != null && c.Sala != null) { c.Sala.Ajusta(lc.Claridad, lc.Suaves, balanceDb); c.Sala.AjustaTono(lc.Graves, lc.Agudos); }
-            if (p != null && p.Sala != null) { p.Sala.Ajusta(lp.Claridad, lp.Suaves, balanceDb); p.Sala.AjustaTono(lp.Graves, lp.Agudos); }
-            if (c != null && c.Presencia != null) c.Presencia.Ajusta(lc.Presencia);
-            if (p != null && p.Presencia != null) p.Presencia.Ajusta(lp.Presencia);
-            AjustaVozGolpe(c); AjustaVozGolpe(p);   // bombo, retumbe y ataque (VozGolpeYRetumbe.cs)
-            AplicaEqDueno();   // y el ecualizador del dueno: la curva del modo puesto (EcualizadorDueno.cs)
-        }
-        private static float AnchoEstereo(string texto)
-        {
-            float v;
-            if (!float.TryParse(texto.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)
-                || float.IsNaN(v) || float.IsInfinity(v)) return anchoEstereo;
-            return Clampf(v, 0f, 100f) / 100f;
-        }
-        private static float SubgraveHz(string texto)
-        {
-            float v;
-            if (!float.TryParse(texto.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)
-                || float.IsNaN(v) || float.IsInfinity(v)) return subgraveHz;
-            return v <= 0f ? 0f : Clampf(v, GraveMono.SubMinimo, GraveMono.SubMaximo);
-        }
-        private static float GraveMonoHz(string texto)
-        {
-            float v;
-            if (!float.TryParse(texto.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)
-                || float.IsNaN(v) || float.IsInfinity(v)) return graveMonoHz;
-            return v <= 0f ? 0f : Clampf(v, GraveMono.HzMinimo, GraveMono.HzMaximo);
-        }
 
         private sealed class GraveMono : NAudio.Wave.ISampleProvider
         {

@@ -29,7 +29,9 @@ num() { sed -n "s/.* $2=\([^ ]*\).*/\1/p" "$1" | head -1; }
 v() { local x; x=$(de "$1" "$2"); echo "${x:-nan}"; }               # (para py: nan si falta)
 mp() { [ "$ORDEN" = 1 ] || return 0; timeout 900 "${RX[@]}" --prueba-medida-mp3 "$@" 2>&1 | grep -v '^Pantalla: '; }
 cn() { "${RX[@]}" --prueba-cadena-nueva "$@" 2>&1 | grep -v '^Pantalla: '; }
-ebur() { ffmpeg -nostats -hide_banner "${@:2}" -i "$1" -af ebur128=peak=true -f null - 2>&1 | awk '/Integrated loudness:/{f=1} f && /I:/{i=$2} /True peak:/{g=1} g && /Peak:/{p=$2} END{print i, p}'; }
+# (28-11-2026) lo que sono por la salida nueva (la unica) llega en S32_LE (fmt=10 en el registro de la tarjeta con reloj): entonces s16le -> s32le
+ebur() { local a=("${@:2}"); if grep -q 'fmt=10 ' "$(dirname "$1")/registro.txt" 2>/dev/null; then a=("${a[@]/s16le/s32le}"); fi
+  ffmpeg -nostats -hide_banner "${a[@]}" -i "$1" -af ebur128=peak=true -f null - 2>&1 | awk '/Integrated loudness:/{f=1} f && /I:/{i=$2} /True peak:/{g=1} g && /Peak:/{p=$2} END{print i, p}'; }
 export ROCOLA_PANTALLA=fuera:64x64
 # (un programa sin la orden --prueba-medida-mp3, el de antes, la ignora y abre la rocola: se mira una vez con tope de 60 s)
 ORDEN=1; timeout 60 "${RX[@]}" --prueba-medida-mp3 filtros 2>/dev/null | grep -q '^FILTROS ' || { ORDEN=0; echo "(este programa no tiene --prueba-medida-mp3: sus partes salen MAL)"; }
@@ -278,11 +280,12 @@ escena() {   # escena NOMBRE DATOS SEGUNDOS PULSA PIDE [VAR=valor...]
 if [[ " $partes " == *" escena "* ]]; then
   echo "== escena (la rocola de verdad con la cadena nueva: la danada, la mono y la limpia; la misma limpia con otras etiquetas en otra carpeta)"
   d="$W/datos-escena"; rm -rf "$d"; mkdir -p "$d/musica/Grupo Uno/Disco Uno" "$d/musica/Grupo Dos/Disco Dos" "$d/musica/Grupo Tres/Disco Tres" "$d/musica/Grupo Cuatro/Copia"
-  cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"; printf 'biblioteca_hoja=1\n' > "$d/rocola_os.txt"
+  cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"
   cp "$M/corto_danado.mp3" "$d/musica/Grupo Uno/Disco Uno/01 danada.mp3"; cp "$M/corto_mono.mp3" "$d/musica/Grupo Dos/Disco Dos/01 mono.mp3"
   cp "$M/corto_limpio.mp3" "$d/musica/Grupo Tres/Disco Tres/01 limpia.mp3"; cp "$M/corto_etiquetas.mp3" "$d/musica/Grupo Cuatro/Copia/01 copia.mp3"
-  # cuatro monedas; a los 16 s las tres; Ctrl+F4 a los 68 s y la pestana Biblioteca (Tab x6: Pantalla, Imagen, Sonido, Spotify, Cadena, Billar, Biblioteca)
-  escena escena "$d" 80 "7:67,7.5:67,8:67,8.5:67,68:17+115,69:9,69.2:9,69.4:9,69.6:9,69.8:9,70:9,70.6:13,76:27" 'pon 01 danada.mp3\npon 01 mono.mp3\npon 01 limpia.mp3\n' ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
+  # cuatro monedas; a los 16 s las tres; Ctrl+F4 a los 68 s, la pestana Cadena (720,54: la 5.a de siete) y en ella el boton «La biblioteca» (250,655)
+  # (28-11-2026: la Biblioteca ya no es una pestana, va dentro de la hoja Cadena)
+  escena escena "$d" 80 "7:67,7.5:67,8:67,8.5:67,68:17+115,69:clic:720:54,70:clic:250:655,76:27" 'pon 01 danada.mp3\npon 01 mono.mp3\npon 01 limpia.mp3\n' ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
   o=$W/escena; b="$d/rocola_os_bitacora.txt"
   grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-330; grep -F '[medida_nueva]' "$b" 2>/dev/null | sed 's/^/   bitacora: /' | cut -c1-260
   grep -E '^medida_nueva' "$o/vivo.txt" 2>/dev/null | sed 's/^/   vivo: /'

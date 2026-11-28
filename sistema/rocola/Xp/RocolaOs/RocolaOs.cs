@@ -44,6 +44,9 @@ namespace Rocola
         internal bool DeFabrica;          // con ROCOLA_OS=1, encendida si rocola_os.txt no dice otra cosa
         internal bool SoloEnLaLista;      // solo con ROCOLA_OS=lista que la nombre (las de prueba): con «1» nunca, diga lo que diga el archivo
         internal bool Siempre;            // (28-11-2026, la cadena de sonido nueva) con ROCOLA_OS=1 SIEMPRE encendida: su clave se ignora; con una lista, si la nombra
+        internal bool Sonido;             // (28-11-2026, la cadena vieja borrada) DEL SONIDO: va tambien SIN ROCOLA_OS (su arranque, su latido y sus hilos, con
+                                          // sus claves de fabrica): la rocola ya no tiene otro sonido que el de Rocola OS. Con una lista, si la nombra; las
+                                          // que ademas son Siempre (la cadena y la salida nuevas, las unicas), con cualquier lista
         internal RocolaOsClave[] Claves;  // sus ajustes en rocola_os.txt (RocolaOs.Ajustes.cs), con su valor de fabrica
         internal Action<Form1> Arranca;                    // al arrancar, en el hilo de la pantalla, antes de ensenarse la ventana
         internal Action<Form1> Latido;                     // cada latido (1 s), en el hilo de la pantalla: rapido, sin esperar a nada
@@ -165,7 +168,8 @@ namespace Rocola
         // cerrojos despues de la primera vez. (No se pregunta en un [ModuleInitializer]: el registro aun no esta completo.)
         internal static bool Encendida(string nombre)
         {
-            if (Modo == Nada || nombre == null) return false;
+            if (nombre == null) return false;
+            if (Modo == Nada) { RocolaOsFuncion fs = Busca(nombre); return fs != null && fs.Sonido; }   // (sin ROCOLA_OS, solo las del sonido)
             Dictionary<string, bool> d = Volatile.Read(ref decididas) ?? Decide();
             bool e;
             return d.TryGetValue(nombre, out e) && e;
@@ -176,8 +180,9 @@ namespace Rocola
         internal static bool Pedida(string nombre)
         {
             int m = Modo;
-            if (m == Nada || nombre == null) return false;
-            if (m == Lista) return lista.Contains(nombre) && Busca(nombre) != null;
+            if (nombre == null) return false;
+            if (m == Nada) { RocolaOsFuncion fs = Busca(nombre); return fs != null && fs.Sonido; }
+            if (m == Lista) { RocolaOsFuncion fl = Busca(nombre); return fl != null && (lista.Contains(nombre) || (fl.Siempre && fl.Sonido)); }
             RocolaOsFuncion f = Busca(nombre);
             return f != null && !f.SoloEnLaLista && (f.DeFabrica || f.Siempre);
         }
@@ -191,9 +196,9 @@ namespace Rocola
                 foreach (RocolaOsFuncion f in Registradas)
                 {
                     bool e;
-                    if (m == Lista) e = lista.Contains(f.Nombre);
+                    if (m == Lista) e = lista.Contains(f.Nombre) || (f.Siempre && f.Sonido);   // (la cadena y la salida nuevas son las unicas: van con cualquier lista)
                     else if (m == Todo) e = !f.SoloEnLaLista && (f.Siempre || AjusteSiNo(f.Nombre));   // (su clave, con su valor de fabrica: Registra la declaro; Siempre: se ignora)
-                    else e = false;
+                    else e = f.Sonido;   // sin ROCOLA_OS: solo las del sonido
                     d[f.Nombre] = e;
                 }
                 Volatile.Write(ref decididas, d);
@@ -215,7 +220,7 @@ namespace Rocola
         // ensenarse su ventana). Sin ROCOLA_OS no hace nada. Nada de lo que pase aqui impide que la rocola de XP arranque.
         internal static void Arranca(Form1 r)
         {
-            if (!Activo || r == null || LaRocola != null) return;   // (una vez)
+            if (r == null || LaRocola != null) return;   // (una vez; sin ROCOLA_OS, solo las del sonido)
             try { ArrancaYa(r); }
             catch (Exception ex) { Falla("andamio", "arranque", ex); }
         }
@@ -233,14 +238,15 @@ namespace Rocola
                 if (d.TryGetValue(f.Nombre, out e) && e) { si.Add(f); cuales.Append(cuales.Length > 0 ? ", " : "").Append(f.Nombre); }
             }
             Volatile.Write(ref encendidas, si.ToArray());
+            if (!Activo && si.Count == 0) return;   // sin ROCOLA_OS y sin ninguna del sonido: nada
             Apunta("andamio", "arranca con ROCOLA_OS=«" + Variable + "»: " + Registradas.Length + " funciones registradas; encendidas: "
                 + (cuales.Length > 0 ? cuales.ToString() : "ninguna"));
             foreach (string p in mal) Apunta("andamio", "registro: " + p);
             if (Modo == Lista)
                 foreach (string n in lista) if (Busca(n) == null) Apunta("andamio", "ROCOLA_OS nombra «" + n + "», que no es ninguna funcion registrada");
-            string ap = AjustesProblema;
+            string ap = Activo ? AjustesProblema : null;
             if (ap != null) Apunta("andamio", ap);
-            DespuesDeArrancarLosAjustes(r);   // (lo que quedo por guardar antes de tener la rocola, y el respaldo: RocolaOs.Ajustes.cs)
+            if (Activo) DespuesDeArrancarLosAjustes(r);   // (sin ROCOLA_OS no se toca rocola_os.txt)   // (lo que quedo por guardar antes de tener la rocola, y el respaldo: RocolaOs.Ajustes.cs)
             foreach (RocolaOsFuncion f in si)
             {
                 if (f.Arranca == null) continue;
@@ -280,7 +286,7 @@ namespace Rocola
             string lenta = null; double lentaMs = 0;
             try
             {
-                LatidoDelAndamio(r);   // (el respaldo diario de rocola_os.txt: RocolaOs.Ajustes.cs)
+                if (Activo) LatidoDelAndamio(r);   // (el respaldo diario de rocola_os.txt: RocolaOs.Ajustes.cs; sin ROCOLA_OS, nada)
                 foreach (RocolaOsFuncion f in Encendidas)
                 {
                     if (f.Latido == null) continue;

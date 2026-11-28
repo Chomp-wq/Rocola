@@ -52,7 +52,6 @@ namespace Rocola
         internal static int Medidas, ConHuecosN, Mirados;
         internal static double MsMedida;                 // lo que tardo la ultima medida (para vivo.txt)
         internal static volatile bool Listo;
-        internal static volatile bool SinMejoras;        // «Escuchar sin mejoras» (lo pone el latido de relleno_huecos)
         internal static int Sonando;                     // cuantos descompresores envueltos hay abiertos
         internal static long RellenadosSonando;          // bandas rellenadas en las canciones abiertas (para vivo.txt)
         private static readonly bool SinPausa = Environment.GetEnvironmentVariable("ROCOLA_HUECOS_SIN_PAUSA") == "1";   // (pruebas)
@@ -296,7 +295,7 @@ namespace Rocola
                 // pero se lo calla). Las dos cosas se ven igual desde aqui: lo que da es lo MAS NUEVO, y lo que quede en la cola mas viejo que
                 // eso ya no va a salir: se tira. Comprobado con el doble que anula (RocolaOs.HuecosPrueba.cs) en los dos: -103 dB.
                 if (muestras > 0 && colaN > muestras) { int tira = colaN - muestras; colaIni = (colaIni + tira) % cola.Length; colaN = muestras; Tirados++; }
-                Suma(dest, destOffset, muestras, Pasa || RocolaOsHuecos.SinMejoras);
+                Suma(dest, destOffset, muestras, Pasa);
             }
             catch (Exception ex) { roto = true; RocolaOs.Falla(RocolaOsHuecos.Rellena, "el relleno de los huecos (se calla en esta cancion)", ex); }
             return n;
@@ -360,7 +359,7 @@ namespace Rocola
             {
                 Nombre = RocolaOsHuecos.Mide,
                 Que = "medir los huecos de los MP3 (R1; solo mide: rocola_huecos.txt)",
-                DeFabrica = true,
+                DeFabrica = true, Sonido = true,
                 Latido = f => f.RocolaOsHuecosLatido(),
                 Vivo = (f, sb) => sb.Append("huecos_mide=").Append(RocolaOsHuecos.Listo ? "listo" : "repasando").Append(' ')
                     .Append(RocolaOsHuecos.Medidas.ToString(CultureInfo.InvariantCulture)).Append(" medidas, ")
@@ -373,10 +372,9 @@ namespace Rocola
                 Nombre = RocolaOsHuecos.Rellena,
                 Que = "rellenar los huecos de los MP3 viejos (R1; solo en las canciones medidas con huecos)",
                 DeFabrica = false,   // (cambia el sonido: hay que oirlo en el bar antes)
-                Latido = f => { RocolaOsHuecos.SinMejoras = f.sinMejoras; },
                 Vivo = (f, sb) => sb.Append("relleno_huecos=encendida abiertas=").Append(Volatile.Read(ref RocolaOsHuecos.Sonando).ToString(CultureInfo.InvariantCulture))
                     .Append(" rellenadas=").Append(Interlocked.Read(ref RocolaOsHuecos.RellenadosSonando).ToString(CultureInfo.InvariantCulture))
-                    .Append(RocolaOsHuecos.SinMejoras ? " (sin mejoras)" : "").Append('\n'),
+                    .Append('\n'),
             });
             RocolaOsOrdenes.Si("--prueba-huecos", RocolaOsHuecosPrueba.Corre);
         }

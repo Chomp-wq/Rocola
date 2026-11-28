@@ -755,74 +755,12 @@ namespace Rocola
                     // a nada.
                     string cuando = DeCuandoEs();
                     string sello = (cuando.Length > 0) ? ("   \u00b7   Esta rocola es del " + cuando) : "";
-                    // QUE HAY DESPUES DEL CABLE. La rocola mide el ARCHIVO, y eso vale en cualquier equipo; lo
-                    // que no puede saber por su cuenta es si Windows le esta metiendo sus propias mejoras
-                    // encima. Se lee del registro de Windows y se dice aqui, en ambar si hay algo que arreglar.
-                    bool avisoSal; string txtSal;
-                    try { txtSal = TextoSalida(out avisoSal); } catch { txtSal = ""; avisoSal = false; }
-                    Rotulo lSal = new Rotulo(); lSal.SetBounds(24, 62, 916, 34); lSal.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lSal.ForeColor = avisoSal ? Color.FromArgb(255, 196, 96) : cTenue; lSal.Font = fDes;
-                    lSal.Text = txtSal;
 
-                    // Las explicaciones ocupan DOS renglones y su hueco tiene sitio para dos: antes media 28 px,
-                    // que con la letra de Windows se queda a un pelo justo de dos, y el segundo salia cortado
-                    // ("...NUNCA se" y ahi se acababa). Ahora 32, y ademas cada texto lleva escrito a mano donde
-                    // parte, para que no dependa de lo ancha que sea la letra en cada equipo.
                     Tarjeta tVol = new Tarjeta(); tVol.SetBounds(16, 100, 456, 398); tVol.Titulo = "VOLUMEN AL LIMITE"; tVol.Acento = cVol;
-                    // LA PAGINA DE SONIDO, SOLO LO ESENCIAL (27-10-2026, el dueno: «quitalas todas y ponlas en una sub ventana al lado del
-                    // interruptor del modo automatico»). A la vista quedan el volumen, el modo billar con su boton «Ajustes del sonido...» al
-                    // lado, la prueba de bocinas y la biblioteca. Todo lo demas (calidad, el local, el tono, la voz, lo que suena ahora y la IA)
-                    // va en la hoja de ajustes del sonido y sus hojas: con el modo billar encendido, en gris diciendo por que (lo decide el
-                    // modo, CadenaBillar.cs); con el apagado, se ajusta a mano como siempre.
-                    Tarjeta tCal = new Tarjeta(); tCal.SetBounds(0, 0, 456, 398); tCal.Titulo = "CALIDAD DEL SONIDO"; tCal.Acento = cCal;
                     Tarjeta tBil = new Tarjeta(); tBil.SetBounds(488, 100, 456, 398); tBil.Titulo = "EL BILLAR"; tBil.Acento = cBri; tBil.Name = "SonidoBillar";
-                    Grupo pAju = new Grupo(); pAju.SetBounds(16, 100, 928, 398); pAju.BackColor = dlg.BackColor;   // EN LINUX: Panel -> Grupo (Nativo/Rotulo.cs)
-                    pAju.Name = "SonidoAjustes"; pAju.Visible = false;
-                    Tarjeta tMas = new Tarjeta(); tMas.SetBounds(472, 0, 456, 398); tMas.Titulo = "MAS AJUSTES DEL SONIDO"; tMas.Acento = cGra;
-                    pAju.Controls.Add(tCal); pAju.Controls.Add(tMas);
                     Tarjeta tBib = new Tarjeta(); tBib.SetBounds(16, 508, 928, 160); tBib.Titulo = "TU BIBLIOTECA"; tBib.Acento = cBib;
 
-                    // --- Una FILA de ajuste: nombre arriba, valor a la derecha, explicacion debajo y la barra abajo ---
-                    Rotulo[] nom = new Rotulo[7], val = new Rotulo[7], des = new Rotulo[7];   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    Deslizador[] bar = new Deslizador[7];
-                    Interruptor[] au = new Interruptor[7];
                     const int anchoFila = 424;
-                    FilaAjuste Fila = delegate (int k, Tarjeta card, int y, string titulo, Color ac, int min, int max, bool conAuto)
-                    {
-                        int wNom = conAuto ? (anchoFila - 210) : (anchoFila - 100);
-                        nom[k] = new Rotulo(); nom[k].SetBounds(16, y, wNom, 18); nom[k].BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                        nom[k].ForeColor = cTexto; nom[k].Font = fNom; nom[k].Text = titulo;
-                        if (conAuto)
-                        {
-                            au[k] = new Interruptor(); au[k].SetBounds(16 + wNom + 6, y - 2, 104, 22);
-                            au[k].ForeColor = cTenue; au[k].Font = fInt; au[k].Text = "Auto"; au[k].Acento = ac;
-                            card.Controls.Add(au[k]);
-                        }
-                        val[k] = new Rotulo(); val[k].SetBounds(16 + anchoFila - 94, y - 2, 94, 20); val[k].BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                        val[k].ForeColor = ac; val[k].Font = fVal; val[k].TextAlign = AlineaTexto.TopRight;   // EN LINUX: ContentAlignment -> AlineaTexto, los mismos numeros
-                        des[k] = new Rotulo(); des[k].SetBounds(16, y + 21, anchoFila, 32); des[k].BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                        des[k].ForeColor = cTenue; des[k].Font = fDes;
-                        bar[k] = new Deslizador(); bar[k].SetBounds(16, y + 55, anchoFila, 22);
-                        bar[k].Minimum = min; bar[k].Maximum = max; bar[k].Acento = ac;
-                        card.Controls.Add(nom[k]); card.Controls.Add(val[k]); card.Controls.Add(des[k]); card.Controls.Add(bar[k]);
-                    };
-
-                    // ---------------- VOLUMEN PAREJO ----------------
-                    Interruptor swOn = new Interruptor();
-                    swOn.SetBounds(16, 40, 424, 26); swOn.ForeColor = cTexto; swOn.Font = fNom;
-                    swOn.Text = "Subir cada cancion hasta su limite"; swOn.Acento = cVol; swOn.Checked = normalizeOn;
-                    tVol.Controls.Add(swOn);
-                    // MAS FACIL DE ENTENDER (25-10-2026, peticion del dueno): primero lo que manda en casi todas -cuanto se sube cada
-                    // cancion-, con lo que se le aplica a la que suena; luego el nivel de lo que no se puede medir (los videos y las aun
-                    // sin medir). Las mismas claves y los mismos valores: solo cambian los nombres, el orden y lo que dicen.
-                    // "SUBIR TODO" / "Extra para todas" SE RETIRO (25-10-2026, el dueno: «ya no cumple ninguna funcion»): con cada cancion
-                    // al limite no quedaba nada que subir. La fila 2 ya no se crea (bar[2] es null) y la clave subir_db= se ignora.
-                    Fila(1, tVol, 70, "Cuanto se sube cada cancion", cFue, 0, 100, false);
-                    Fila(0, tVol, 150, "Videos y canciones aun sin medir", cVol, 0, 100, false);
-                    Fila(3, tVol, 230, "Volumen de los videos", cVid, 0, 100, true);
-                    bar[0].Value = TargetToPct(normTarget);
-                    bar[1].Value = (int)Math.Round(normStrength * 100f);
-                    bar[3].Value = videoVol; au[3].Checked = videoAuto;
                     // ---------------- EL MODO NOCHE (volvio el 7-11-2026; Form1.Sonido.cs) ----------------
                     // Debajo de los videos, en el hueco que quedaba en la tarjeta: interruptor, cuanto se oye de noche (50 a 90 %; antes 70 a 90) y
                     // «Probar», que lo pone 15 s al momento para oir como quedaria y vuelve solo.
@@ -843,124 +781,15 @@ namespace Rocola
                     tVol.Controls.Add(swNoche); tVol.Controls.Add(vNoche); tVol.Controls.Add(barNoche); tVol.Controls.Add(bNoche);
                     tVol.Controls.Add(bNocheMas);
 
-                    // ---------------- CALIDAD DEL SONIDO ----------------
-                    Fila(4, tCal, 44, "EQ automatico", cCal, 0, 100, true);
-                    Fila(5, tCal, 124, "Graves (bajo profundo)", cGra, 0, 100, true);
-                    Fila(6, tCal, 204, "Realce de brillo", cBri, 0, 100, false);
-                    bar[4].Value = (int)Math.Round(eqAmount * 100f); au[4].Checked = eqAuto;
-                    bar[5].Value = (int)Math.Round(bassAmount * 100f); au[5].Checked = bassAuto;
-                    bar[6].Value = (int)Math.Round(excAmount * 100f);
-
-                    Interruptor swSbr = new Interruptor();
-                    swSbr.SetBounds(16, 292, 150, 26); swSbr.ForeColor = cTexto; swSbr.Font = fNom;
-                    swSbr.Text = "DSEE"; swSbr.Acento = Color.FromArgb(150, 205, 255);
-                    swSbr.Checked = sbrOn && sbrAllowed; swSbr.Enabled = sbrAllowed;
-                    Rotulo lSbr = new Rotulo(); lSbr.SetBounds(16, 320, 424, 48); lSbr.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lSbr.ForeColor = sbrAllowed ? cTenue : Color.FromArgb(224, 158, 120); lSbr.Font = fDes;
-                    // El DSEE hace DOS cosas y conviene que se entienda cual es cual: una la hace SIEMPRE (medir
-                    // donde el archivo se queda sin agudos, que es de donde salen el EQ y los graves automaticos)
-                    // y la otra solo si se enciende (volver a crear esos agudos). El interruptor manda sobre la
-                    // segunda, no sobre la primera, y por eso la explicacion las separa.
-                    lSbr.Text = sbrAllowed
-                        ? ("Mide SIEMPRE donde el MP3 le corto los agudos a cada cancion:\n"
-                           + "de ahi sacan el EQ y los graves automaticos lo que le falta.\n"
-                           + (NeuralEnv.Loaded
-                              ? "EXPERIMENTAL: encendido, ademas los recrea con la IA."
-                              : "EXPERIMENTAL: encendido, ademas recrea esa banda."))
-                        : "No disponible en este equipo" + (string.IsNullOrEmpty(sbrReason) ? "." : ": " + sbrReason);
-                    tCal.Controls.Add(swSbr); tCal.Controls.Add(lSbr);
-                    // En el modo billar el DSEE no va (CadenaBillar.cs): en gris, diciendolo en su nota. Sin permiso del equipo, como siempre.
-                    string lSbrNo = lSbr.Text;
-                    // SALTAR LOS SILENCIOS LARGOS (SinSilencios.cs). A la derecha del DSEE, en su mismo renglon: la ventana no
-                    // tiene otro sitio (cabe justo en 1024x768). Se mira al abrir cada cancion: vale desde la siguiente.
                     Interruptor swSil = new Interruptor();
                     swSil.SetBounds(176, 292, 264, 26); swSil.ForeColor = cTexto; swSil.Font = fNom;
                     swSil.Text = "Saltar silencios largos"; swSil.Acento = cCal; swSil.Checked = saltaSilencios;
                     tCal.Controls.Add(swSil);
-                    // LAS BOCINAS DEL BILLAR (GraveMono.cs, 11-10-2026): para un local con las bocinas repartidas por zonas y sin
-                    // subwoofer. Apagados de fabrica: con un par de bocinas y alguien enfrente convienen el estereo entero y todo
-                    // el grave. Se oyen al instante en la cancion que suena. Debajo de la explicacion del DSEE, que paso a tres
-                    // renglones para dejarles sitio (la ventana sigue cabiendo en 1024x768).
-                    //
-                    // EL LOCAL Y SUS BOCINAS (12-10-2026, SalaLocal.cs). Al subgrave y al estereo se sumaron la claridad, las
-                    // partes suaves, el balance y la prueba de bocinas, y en esta tarjeta ya no cabian: van en una hoja propia
-                    // que ocupa el sitio de las dos tarjetas de arriba. Aqui queda el boton que la abre (donde estaban los dos
-                    // interruptores) y alli, uno para volver.
-                    // Desde el 27-10-2026 los botones de las hojas van en la tarjeta de al lado (MAS AJUSTES DEL SONIDO), uno debajo de otro.
-                    BotonPlano bLocal = new BotonPlano(); bLocal.SetBounds(16, 40, 424, 30); bLocal.Font = fBot;
-                    bLocal.Text = "El local y sus bocinas..."; bLocal.Name = "SonidoLocalAbrir";
-                    // EN LINUX: (XP) bLocal.AccessibleName = "El local y sus bocinas"; bLocal.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
-                    tMas.Controls.Add(bLocal);
-                    Grupo pLoc = new Grupo(); pLoc.SetBounds(16, 100, 928, 398); pLoc.BackColor = dlg.BackColor;   // EN LINUX: Panel -> Grupo (Nativo/Rotulo.cs)
-                    pLoc.Name = "SonidoLocal"; pLoc.Visible = false;
-                    Tarjeta tLoc = new Tarjeta(); tLoc.SetBounds(0, 0, 456, 398); tLoc.Titulo = "EL LOCAL Y SUS BOCINAS"; tLoc.Acento = cGra;
-                    // La prueba de bocinas paso a la pagina de Sonido (27-10-2026); aqui queda la frecuencia de la tarjeta.
-                    Tarjeta tPru = new Tarjeta(); tPru.SetBounds(472, 0, 456, 398); tPru.Titulo = "MEDIR EL LOCAL Y LA TARJETA"; tPru.Acento = cCal;
-                    pLoc.Controls.Add(tLoc); pLoc.Controls.Add(tPru);
-                    Func<int, string, Color, bool, Interruptor> interLocal = delegate (int y, string texto, Color ac, bool on)
-                    {
-                        Interruptor sw = new Interruptor(); sw.SetBounds(16, y, 424, 26); sw.ForeColor = cTexto; sw.Font = fNom;
-                        sw.Text = texto; sw.Acento = ac; sw.Checked = on; tLoc.Controls.Add(sw); return sw;
-                    };
                     Func<Tarjeta, int, int, string, Rotulo> notaLocal = delegate (Tarjeta card, int y, int alto, string texto)   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
                     {
                         Rotulo l = new Rotulo(); l.SetBounds(16, y, 424, alto); l.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
                         l.ForeColor = cTenue; l.Font = fDes; l.Text = texto; card.Controls.Add(l); return l;
                     };
-                    Interruptor swSub = interLocal(40, "Quitar el subgrave", cGra, cortaSubgrave);
-                    Rotulo nSub = notaLocal(tLoc, 66, 18, "Ninguna bocina del billar da menos de 30 Hz: solo gasta amplificador.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    Interruptor swEst = interLocal(90, "Estereo al " + Math.Round(anchoEstereo * 100f) + " %", cCal, estereoEstrecho);
-                    Rotulo nEst = notaLocal(tLoc, 116, 18, "Con las bocinas por zonas, lo grabado a un lado se oye en todas.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    Interruptor swCla = interLocal(140, "Claridad para el local", cBri, claridadLocal);
-                    notaLocal(tLoc, 166, 18, "Menos retumbe (300 Hz) y la voz mas presente (3 kHz).");
-                    Interruptor swSua = interLocal(190, "Que las partes suaves se oigan", cVol, partesSuaves);
-                    notaLocal(tLoc, 216, 18, "Sube hasta 4 dB las intros y pasajes bajitos; lo fuerte, igual.");
-                    Rotulo nBal = new Rotulo(); nBal.SetBounds(16, 244, 250, 18); nBal.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    nBal.ForeColor = cTexto; nBal.Font = fNom; nBal.Text = "Balance"; tLoc.Controls.Add(nBal);
-                    Rotulo vBal = new Rotulo(); vBal.SetBounds(16 + 424 - 170, 242, 170, 20); vBal.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    vBal.ForeColor = cSub; vBal.Font = fVal; vBal.TextAlign = AlineaTexto.TopRight; tLoc.Controls.Add(vBal);   // EN LINUX: ContentAlignment -> AlineaTexto, los mismos numeros
-                    notaLocal(tLoc, 265, 32, "Si una zona suena mas fuerte, baja aqui ese canal (hasta 6 dB).\nMejor aun: igualar las perillas IN A e IN B del amplificador.");
-                    Deslizador barBal = new Deslizador(); barBal.SetBounds(16, 299, 424, 22);
-                    barBal.Minimum = 0; barBal.Maximum = 2 * SalaLocal.BalanceMax; barBal.Value = balanceDb + SalaLocal.BalanceMax; barBal.Acento = cSub;
-                    tLoc.Controls.Add(barBal);
-                    notaLocal(tLoc, 330, 18, "Apagados de fabrica (son para este local). Suenan al instante.");
-                    // TONO Y PRESENCIA (22-10-2026): graves y agudos del local y la presencia en sala ruidosa. Esta hoja ya no tenia
-                    // sitio, asi que van en una segunda hoja del mismo grupo, con su boton aqui abajo y su "Volver" que regresa a esta.
-                    BotonPlano bTono = new BotonPlano(); bTono.SetBounds(16, 354, 424, 28); bTono.Font = fBot;
-                    bTono.Text = "Tono y presencia del local..."; bTono.Name = "SonidoTonoAbrir";
-                    // EN LINUX: (XP) bTono.AccessibleName = "Tono y presencia del local"; bTono.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
-                    tLoc.Controls.Add(bTono);
-                    Grupo pTono = new Grupo(); pTono.SetBounds(16, 100, 928, 398); pTono.BackColor = dlg.BackColor;   // EN LINUX: Panel -> Grupo (Nativo/Rotulo.cs)
-                    pTono.Name = "SonidoTono"; pTono.Visible = false;
-                    Tarjeta tTono = new Tarjeta(); tTono.SetBounds(0, 0, 456, 398); tTono.Titulo = "TONO DEL LOCAL"; tTono.Acento = cBri;
-                    Tarjeta tPre = new Tarjeta(); tPre.SetBounds(472, 0, 456, 398); tPre.Titulo = "PRESENCIA EN SALA RUIDOSA"; tPre.Acento = cVol;
-                    pTono.Controls.Add(tTono); pTono.Controls.Add(tPre);
-                    Rotulo nGra = new Rotulo(); nGra.SetBounds(16, 44, 250, 18); nGra.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    nGra.ForeColor = cTexto; nGra.Font = fNom; nGra.Text = "Graves del local"; tTono.Controls.Add(nGra);
-                    Rotulo vGra = new Rotulo(); vGra.SetBounds(16 + 424 - 170, 42, 170, 20); vGra.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    vGra.ForeColor = cGra; vGra.Font = fVal; vGra.TextAlign = AlineaTexto.TopRight; tTono.Controls.Add(vGra);   // EN LINUX: ContentAlignment -> AlineaTexto, los mismos numeros
-                    Rotulo nGraNota = notaLocal(tTono, 65, 32, "El cuerpo de la musica (120 Hz): mas para llenar el local,\nmenos si retumba. De -6 a +6 dB.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    Deslizador barGra = new Deslizador(); barGra.SetBounds(16, 99, 424, 22); barGra.Name = "SonidoTonoGraves";
-                    barGra.Minimum = 0; barGra.Maximum = 2 * SalaLocal.TonoMax; barGra.Value = gravesLocalDb + SalaLocal.TonoMax; barGra.Acento = cGra;
-                    tTono.Controls.Add(barGra);
-                    Rotulo nAgu = new Rotulo(); nAgu.SetBounds(16, 144, 250, 18); nAgu.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    nAgu.ForeColor = cTexto; nAgu.Font = fNom; nAgu.Text = "Agudos del local"; tTono.Controls.Add(nAgu);
-                    Rotulo vAgu = new Rotulo(); vAgu.SetBounds(16 + 424 - 170, 142, 170, 20); vAgu.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    vAgu.ForeColor = cBri; vAgu.Font = fVal; vAgu.TextAlign = AlineaTexto.TopRight; tTono.Controls.Add(vAgu);   // EN LINUX: ContentAlignment -> AlineaTexto, los mismos numeros
-                    Rotulo nAguNota = notaLocal(tTono, 165, 32, "El brillo (6 kHz): mas si el local se traga los agudos,\nmenos si silba o cansa. De -6 a +6 dB.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    Deslizador barAgu = new Deslizador(); barAgu.SetBounds(16, 199, 424, 22); barAgu.Name = "SonidoTonoAgudos";
-                    barAgu.Minimum = 0; barAgu.Maximum = 2 * SalaLocal.TonoMax; barAgu.Value = agudosLocalDb + SalaLocal.TonoMax; barAgu.Acento = cBri;
-                    tTono.Controls.Add(barAgu);
-                    // T9 (25-10-2026, Eses.cs): suavizar las eses, en el sitio de la nota que decia que graves y agudos en 0 no tocan nada.
-                    Interruptor swEses = new Interruptor(); swEses.SetBounds(16, 240, 424, 26); swEses.ForeColor = cTexto; swEses.Font = fNom;
-                    swEses.Text = "Suavizar las eses"; swEses.Acento = cBri; swEses.Checked = suavizaEses; swEses.Name = "SonidoEses";
-                    tTono.Controls.Add(swEses);
-                    notaLocal(tTono, 268, 32, "Baja solo la \"s\" chillona de la voz (5 a 9 kHz), en el instante\nen que suena. Apagado de fabrica; se oye al instante.");
-                    Interruptor swPre = new Interruptor(); swPre.SetBounds(16, 40, 424, 26); swPre.ForeColor = cTexto; swPre.Font = fNom;
-                    swPre.Text = "Presencia en sala ruidosa"; swPre.Acento = cVol; swPre.Checked = presenciaSala; swPre.Name = "SonidoPresencia";
-                    tPre.Controls.Add(swPre);
-                    notaLocal(tPre, 70, 96, "Aprieta un poco lo que pasa del volumen de siempre y se lo\ndevuelve a todo: la voz que baja en la estrofa y las intros se\nquedan mas cerca de lo fuerte (unos 3 dB), y el volumen\ntotal no cambia. Suave: 2 a 1, ataque 15 ms, suelta 250 ms.");
-                    notaLocal(tPre, 176, 64, "No toca el volumen de Windows ni el de la salida. Nunca\nsube la cancion mas alla del techo del limitador. Apagado\nde fabrica; se oye al instante en la cancion que suena.");
                     // EL MODO BILLAR (23-10-2026, LocalAuto.cs; desde el 27-10-2026 lleva la cadena entera, CadenaBillar.cs): ajusta por ti el
                     // sonido de cada cancion para las bocinas del billar. Va en la pagina de Sonido, con el boton de los ajustes al lado; con el
                     // encendido, lo que decide queda en gris en las hojas de los ajustes.
@@ -969,21 +798,9 @@ namespace Rocola
                     tBil.Controls.Add(swAutoL);
                     BotonPlano bAju = new BotonPlano(); bAju.SetBounds(256, 38, 184, 30); bAju.Font = fBot;
                     bAju.Text = "Ajustes del sonido..."; bAju.Name = "SonidoAjustesAbrir";
-                    // EN LINUX: (XP) bAju.AccessibleName = "Ajustes del sonido"; bAju.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
                     tBil.Controls.Add(bAju);
                     Rotulo lBil = notaLocal(tBil, 72, 80, "");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
                     lBil.Name = "SonidoBillarTexto";
-                    // Solo para este local (25-10-2026): se dice para que esta hecho.
-                    Rotulo lHecho = notaLocal(tPre, 248, 92, "El modo billar ya no pone nada que suba o baje el volumen\nsolo: ni presencia, ni claridad, ni eses (van con su\ninterruptor, apagados de fabrica). Graves y agudos del\nlocal si los pone el modo en 0 (en gris).");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lHecho.Name = "SonidoLocalHecho";
-                    string motivoAuto = "el modo billar apagado (pagina de Sonido)";
-                    Func<bool> sinAuto = delegate { return !localAuto; };
-                    Necesita(swSub, sinAuto, motivoAuto, nSub); Necesita(swEst, sinAuto, motivoAuto, nEst);
-                    // (las partes suaves, la presencia, la claridad y las eses ya no las decide el modo: 18-11-2026)
-                    Necesita(barGra, sinAuto, motivoAuto, nGraNota); Necesita(barAgu, sinAuto, motivoAuto, nAguNota);
-                    BotonPlano bVolverTono = new BotonPlano(); bVolverTono.SetBounds(16, 346, 424, 34); bVolverTono.Font = fBot;
-                    bVolverTono.Text = "Volver al local y sus bocinas"; bVolverTono.Name = "SonidoTonoVolver"; tPre.Controls.Add(bVolverTono);
-                    bool verTono = false;
                     // LA PRUEBA DE BOCINAS, en la pagina de Sonido debajo del modo billar (27-10-2026).
                     Rotulo lPruT = new Rotulo(); lPruT.SetBounds(16, 158, 424, 18); lPruT.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
                     lPruT.ForeColor = cTexto; lPruT.Font = fNom; lPruT.Text = "Prueba de bocinas"; tBil.Controls.Add(lPruT);
@@ -996,288 +813,7 @@ namespace Rocola
                     Rotulo lPru = new Rotulo(); lPru.SetBounds(16, 290, 424, 40); lPru.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
                     lPru.ForeColor = Color.FromArgb(255, 214, 120); lPru.Font = fNom; tBil.Controls.Add(lPru);
                     notaLocal(tBil, 332, 48, "Polaridad: el grave suena igual por las dos y luego con una al\nreves, dos veces. Si AL REVES se oye con MAS grave, una\nbocina esta conectada al reves (rojo con negro).");
-                    notaLocal(tPru, 40, 64, "A que frecuencia le llega el sonido a la tarjeta. De fabrica,\ncomo la cancion (sin convertir nada); con 44,1 o 48 kHz la\nrocola convierte aqui cada cancion, con su convertidor.");
-                    notaLocal(tPru, 120, 32, "La prueba de bocinas esta en la pagina de Sonido, debajo\ndel modo billar.");
-                    // AFINAR EL LOCAL CON EL CELULAR (27-10-2026, AfinarLocal.cs): su propia hoja, en el sitio de la del local.
-                    BotonPlano bAfi = new BotonPlano(); bAfi.SetBounds(16, 170, 424, 30); bAfi.Font = fBot;
-                    bAfi.Text = "Afinar el local con el celular..."; bAfi.Name = "SonidoAfinarAbrir";
-                    // EN LINUX: (XP) bAfi.AccessibleName = "Afinar el local con el celular"; bAfi.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
-                    tPru.Controls.Add(bAfi);
-                    notaLocal(tPru, 204, 48, "Con una app de decibeles en el celular, mide como suena tu\nlocal por bandas; el modo billar ajusta el ecualizador a lo\nmedido en vez de a lo estimado.");
                     string pruAviso = "";
-                    // LA TARJETA DE SONIDO A UNA FRECUENCIA FIJA (A4, Form1.Sonido.cs): en el renglon libre antes de "Volver".
-                    Rotulo lFrec = new Rotulo(); lFrec.SetBounds(16, 316, 92, 20); lFrec.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lFrec.ForeColor = cTexto; lFrec.Font = fNom; lFrec.Text = "Tarjeta a:"; tPru.Controls.Add(lFrec);
-                    BotonPlano bFrec0 = new BotonPlano(); bFrec0.SetBounds(110, 310, 138, 30); bFrec0.Font = fBot; bFrec0.Text = "Como la cancion";
-                    BotonPlano bFrec44 = new BotonPlano(); bFrec44.SetBounds(254, 310, 90, 30); bFrec44.Font = fBot; bFrec44.Text = "44,1 kHz";
-                    BotonPlano bFrec48 = new BotonPlano(); bFrec48.SetBounds(350, 310, 90, 30); bFrec48.Font = fBot; bFrec48.Text = "48 kHz";
-                    bFrec0.Name = "SonidoFrecuencia0"; bFrec44.Name = "SonidoFrecuencia44"; bFrec48.Name = "SonidoFrecuencia48";
-                    tPru.Controls.Add(bFrec0); tPru.Controls.Add(bFrec44); tPru.Controls.Add(bFrec48);
-                    Action pintaFrec = delegate
-                    {
-                        BotonPlano[] bb = { bFrec0, bFrec44, bFrec48 }; int[] hz = { 0, 44100, 48000 };
-                        for (int k = 0; k < 3; k++)
-                        {
-                            bool act = frecuenciaSalida == hz[k];
-                            bb[k].Relleno = act ? Color.FromArgb(28, 62, 104) : Color.FromArgb(28, 34, 62);
-                            bb[k].Borde = act ? Color.FromArgb(150, 205, 255) : Color.FromArgb(60, 72, 118);
-                            bb[k].ForeColor = act ? Color.FromArgb(226, 240, 255) : cApagado;
-                            bb[k].Invalidate();
-                        }
-                    };
-                    EventHandler ponFrec = delegate (object so, EventArgs ea)
-                    {
-                        int hz = so == bFrec44 ? 44100 : so == bFrec48 ? 48000 : 0;
-                        if (hz == frecuenciaSalida) return;
-                        frecuenciaSalida = hz; changed = true; CalientaFrecuenciaSalida(); pintaFrec();
-                    };
-                    bFrec0.Click += ponFrec; bFrec44.Click += ponFrec; bFrec48.Click += ponFrec;
-                    pintaFrec();
-                    BotonPlano bVolver = new BotonPlano(); bVolver.SetBounds(16, 346, 424, 34); bVolver.Font = fBot;
-                    bVolver.Text = "Volver a los ajustes del sonido"; bVolver.Name = "SonidoLocalVolver"; tPru.Controls.Add(bVolver);
-                    bool verLocal = false;
-                    // ---------------- AFINAR EL LOCAL CON EL CELULAR (27-10-2026, AfinarLocal.cs; simplificada en la sexta tanda) ----------------
-                    // El dueno pidio hacerlo «lo mas simple posible»: un boton toca las ocho bandas de grave a agudo, cada banda tiene su barra
-                    // y la app solo dice dBA o dBC. Un solo punto (sin puntos 2 y 3) y sin botones por banda.
-                    Grupo pAfi = new Grupo(); pAfi.SetBounds(16, 100, 928, 398); pAfi.BackColor = dlg.BackColor;   // EN LINUX: Panel -> Grupo (Nativo/Rotulo.cs)
-                    pAfi.Name = "SonidoAfinar"; pAfi.Visible = false;
-                    Tarjeta tAfi = new Tarjeta(); tAfi.SetBounds(0, 0, 456, 398); tAfi.Titulo = "AFINAR EL LOCAL CON EL CELULAR"; tAfi.Acento = cVol;
-                    Tarjeta tAfiR = new Tarjeta(); tAfiR.SetBounds(472, 0, 456, 398); tAfiR.Titulo = "LA AFINACION"; tAfiR.Acento = cBri;
-                    pAfi.Controls.Add(tAfi); pAfi.Controls.Add(tAfiR);
-                    BotonPlano bTodas = new BotonPlano(); bTodas.SetBounds(16, 40, 424, 32); bTodas.Font = fBot;
-                    bTodas.Text = "Tocar las 8 bandas (de grave a agudo)"; bTodas.Name = "SonidoAfinarTodas"; tAfi.Controls.Add(bTodas);
-                    Rotulo lAfiGrande = new Rotulo(); lAfiGrande.SetBounds(16, 78, 424, 30); lAfiGrande.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lAfiGrande.ForeColor = Color.FromArgb(255, 214, 120); lAfiGrande.Font = fTit; lAfiGrande.Name = "SonidoAfinarGrande"; tAfi.Controls.Add(lAfiGrande);
-                    Rotulo[] nBanda = new Rotulo[8]; Deslizador[] barBanda = new Deslizador[8]; Rotulo[] vBanda = new Rotulo[8];   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    for (int k = 0; k < 8; k++)
-                    {
-                        int y = 114 + 34 * k;
-                        nBanda[k] = new Rotulo(); nBanda[k].SetBounds(16, y + 4, 70, 20); nBanda[k].BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                        nBanda[k].ForeColor = cTexto; nBanda[k].Font = fNom; nBanda[k].Text = NombreBanda(k); tAfi.Controls.Add(nBanda[k]);
-                        barBanda[k] = new Deslizador(); barBanda[k].SetBounds(90, y + 3, 262, 22); barBanda[k].Name = "SonidoAfinarDb" + k;
-                        barBanda[k].Minimum = AfinaSinMedir; barBanda[k].Maximum = AfinaMaxDb; barBanda[k].Acento = cVol;
-                        barBanda[k].Value = float.IsNaN(afinadoDb[k]) ? AfinaSinMedir : (int)Math.Round(afinadoDb[k]);
-                        tAfi.Controls.Add(barBanda[k]);
-                        vBanda[k] = new Rotulo(); vBanda[k].SetBounds(358, y + 4, 82, 20); vBanda[k].BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                        vBanda[k].ForeColor = cVol; vBanda[k].Font = fNom; vBanda[k].TextAlign = AlineaTexto.TopRight; tAfi.Controls.Add(vBanda[k]);   // EN LINUX: ContentAlignment -> AlineaTexto, los mismos numeros
-                    }
-                    Rotulo lPond = new Rotulo(); lPond.SetBounds(16, 44, 140, 20); lPond.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lPond.ForeColor = cTexto; lPond.Font = fNom; lPond.Text = "Tu app dice:"; tAfiR.Controls.Add(lPond);
-                    BotonPlano[] bPond = new BotonPlano[2];
-                    for (int k = 0; k < 2; k++)
-                    {
-                        bPond[k] = new BotonPlano(); bPond[k].SetBounds(160 + 94 * k, 38, 86, 30); bPond[k].Font = fBot; bPond[k].Text = "dB" + AfinaPonderacionNombre[k];
-                        bPond[k].Name = "SonidoAfinarPond" + AfinaPonderacionNombre[k]; tAfiR.Controls.Add(bPond[k]);
-                    }
-                    Rotulo lAfiRes = notaLocal(tAfiR, 78, 52, "");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lAfiRes.ForeColor = cTexto; lAfiRes.Name = "SonidoAfinarResultado";
-                    Interruptor swAfi = new Interruptor(); swAfi.SetBounds(16, 136, 424, 26); swAfi.ForeColor = cTexto; swAfi.Font = fNom;
-                    swAfi.Text = "Usar la afinacion en el modo billar"; swAfi.Acento = cBri; swAfi.Checked = afinadoUsar; swAfi.Name = "SonidoAfinarUsar";
-                    tAfiR.Controls.Add(swAfi);
-                    Rotulo lAfiNota = notaLocal(tAfiR, 164, 32, "Sustituye la inclinacion de agudos que se estimo. Se oye al\ninstante en la cancion que suena.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    notaLocal(tAfiR, 206, 120, "Como medir: con la rocola callada, pon la app de decibeles\nen lento. Toca \"Tocar las 8 bandas\" y parate donde esta la\ngente: suenan de grave a agudo, 8 s cada una, con una pausa\nentre ellas. Anota el numero de cada una, vuelve y ponlo en\nsu barra. Corrige el 70 %: baja hasta 6 dB, sube hasta 3\n(63 Hz nunca).");
-                    BotonPlano bVolverAfi = new BotonPlano(); bVolverAfi.SetBounds(16, 346, 424, 34); bVolverAfi.Font = fBot;
-                    bVolverAfi.Text = "Volver al local y sus bocinas"; bVolverAfi.Name = "SonidoAfinarVolver"; tAfiR.Controls.Add(bVolverAfi);
-                    NecesitaMotivo(swAfi, delegate { return !localAuto ? "Necesita: el modo billar encendido (pagina de Sonido)" : (CorreccionAfinada(AfinadoPromedio(), afinadoPonderacion) == null ? "Necesita: anotar las bandas de la voz (250 Hz a 2 kHz)" : null); }, lAfiNota);
-                    bool verAfi = false; string afiAviso = "";
-                    Action pintaAfi = delegate
-                    {
-                        for (int k = 0; k < 8; k++) vBanda[k].Text = barBanda[k].Value <= AfinaSinMedir ? "sin anotar" : barBanda[k].Value + " dB";
-                        for (int k = 0; k < 2; k++)
-                        {
-                            bool act = k == 0 ? afinadoPonderacion == 0 : afinadoPonderacion != 0;   // (la Z de antes cuenta como C)
-                            bPond[k].Relleno = act ? Color.FromArgb(28, 62, 104) : Color.FromArgb(28, 34, 62);
-                            bPond[k].Borde = act ? Color.FromArgb(150, 205, 255) : Color.FromArgb(60, 72, 118);
-                            bPond[k].ForeColor = act ? Color.FromArgb(226, 240, 255) : cApagado;
-                            bPond[k].Invalidate();
-                        }
-                        lAfiRes.Text = TextoCorreccionAfinada();
-                        string g = BandaGrande(); lAfiGrande.Text = g.Length > 0 ? "Suena: " + g : afiAviso;
-                    };
-                    EventHandler afiApply = delegate
-                    {
-                        if (ciegoActivo) TerminaCiego("Cambiaste un ajuste: comparacion cortada. ");
-                        for (int k = 0; k < 8; k++) afinadoDb[k] = barBanda[k].Value <= AfinaSinMedir ? float.NaN : barBanda[k].Value;
-                        afinadoUsar = swAfi.Checked;
-                        changed = true; pintaAfi(); RefrescaRequisitos(); ApplyNormNow();
-                    };
-                    for (int k = 0; k < 8; k++) barBanda[k].Scroll += afiApply;
-                    bTodas.Click += delegate { string r = ProbarBandas(0, 7); afiAviso = r.StartsWith("Sonando") ? "" : r; pintaAfi(); };
-                    for (int k = 0; k < 2; k++) { int kk = k; bPond[k].Click += delegate { afinadoPonderacion = kk; afiApply(bPond[kk], EventArgs.Empty); }; }
-                    swAfi.CheckedChanged += afiApply;
-                    pintaAfi();
-                    // LAS MEJORAS CON IA (13-10-2026: I1, I2 e I3). Su propia hoja, como la del local: aqui ya no cabe nada. El
-                    // boton comparte el renglon con el del local (cada uno con la mitad; los dos textos miden menos de 170 px).
-                    BotonPlano bIa = new BotonPlano(); bIa.SetBounds(16, 196, 424, 30); bIa.Font = fBot;
-                    bIa.Text = "Mejoras con IA..."; bIa.Name = "SonidoIaAbrir";
-                    // EN LINUX: (XP) bIa.AccessibleName = "Mejoras con IA"; bIa.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
-                    tMas.Controls.Add(bIa);
-                    Grupo pIa = new Grupo(); pIa.SetBounds(16, 100, 928, 398); pIa.BackColor = dlg.BackColor;   // EN LINUX: Panel -> Grupo (Nativo/Rotulo.cs)
-                    pIa.Name = "SonidoIa"; pIa.Visible = false;
-                    Tarjeta tIa = new Tarjeta(); tIa.SetBounds(0, 0, 456, 398); tIa.Titulo = "MEJORAS CON IA"; tIa.Acento = cBri;
-                    Tarjeta tMod = new Tarjeta(); tMod.SetBounds(472, 0, 456, 398); tMod.Titulo = "LOS MODELOS"; tMod.Acento = cBib;
-                    pIa.Controls.Add(tIa); pIa.Controls.Add(tMod);
-                    Func<int, string, Color, bool, Interruptor> interIa = delegate (int y, string texto, Color ac, bool on)
-                    {
-                        Interruptor sw = new Interruptor(); sw.SetBounds(16, y, 424, 26); sw.ForeColor = cTexto; sw.Font = fNom;
-                        sw.Text = texto; sw.Acento = ac; sw.Checked = on; tIa.Controls.Add(sw); return sw;
-                    };
-                    Interruptor swMed = interIa(40, "Bajo y brillo a la medida de cada cancion", cGra, aLaMedida);
-                    swMed.Name = "SonidoIaMedida";
-                    Rotulo nMed = notaLocal(tIa, 66, 32, "Compara cada cancion con lo que tendria una bien grabada\ncomo ella (la IA del EQ), no con el promedio de todas.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    // Sin el modelo del EQ, o sin 10 canciones con el tono medido, "a la medida" no cambia nada (MetaDeCancion da null): en gris y diciendolo.
-                    NecesitaMotivo(swMed, delegate { return localAuto ? "Necesita: " + motivoAuto : (!EqNet.Loaded ? "Necesita: el modelo del EQ (IAS\\rocola_eq_ia.bin)" : (eqAvg == null ? "Necesita: 10 canciones con el tono medido (el repaso)" : null)); }, nMed);
-                    Interruptor swSis = interIa(110, "Quitar el siseo de grabaciones viejas", cCal, quitaSiseo);
-                    swSis.Name = "SonidoIaSiseo";
-                    Rotulo nSis = notaLocal(tIa, 136, 32, "Aprende el ruido fijo de cada cancion y lo baja hasta 6 dB\nen los agudos. Se nota desde la siguiente cancion.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    Necesita(swSis, sinAuto, motivoAuto, nSis);
-                    // I3 «Modelos del DSEE por genero» se quito el 18-11-2026 (el dueno, al limpiar Ctrl+F3): dsee_genero= se ignora.
-                    notaLocal(tIa, 332, 48, "Apagados de fabrica: escuchalos en el local antes\nde dejarlos encendidos.");
-                    Rotulo lEqIa = notaLocal(tMod, 40, 48, "");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    Rotulo lDsIa = notaLocal(tMod, 104, 64, "");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    notaLocal(tMod, 184, 64, "En la carpeta IAS. Se entrenan en otra PC con lo que junta\nla rocola (carpeta ia: entrenar_dsee.bat). Se buscan al abrir\nesta hoja.");
-                    BotonPlano bVolverIa = new BotonPlano(); bVolverIa.SetBounds(16, 346, 424, 34); bVolverIa.Font = fBot;
-                    bVolverIa.Text = "Volver a los ajustes del sonido"; bVolverIa.Name = "SonidoIaVolver"; tMod.Controls.Add(bVolverIa);
-                    Action pintaIa = delegate
-                    {
-                        lEqIa.Text = EqNet.Loaded
-                            ? "IA del EQ: cargada. \"A la medida\" la usa para el bajo\ny el brillo de cada cancion."
-                            : "IA del EQ: sin modelo (IAS\\rocola_eq_ia.bin). Sin ella,\n\"a la medida\" no cambia nada: todo como siempre.";
-                        lDsIa.Text = (NeuralEnv.Loaded ? "DSEE: modelo general cargado." : "DSEE: sin modelo; usa la curva clasica.")
-                            + (sbrAllowed ? "" : "\nEl DSEE no esta disponible en este equipo.");
-                    };
-                    pintaIa();
-                    bool verIa = false;
-
-                    // LO QUE SUENA AHORA (13-10-2026: S4 y S5, LoQueSuena.cs; S1, S2 y S3, ArreglosGrabacion.cs y GraveMono.cs).
-                    // Su propia hoja, como las del local y la IA; el boton va en el renglon del subtitulo, que tenia sitio.
-                    BotonPlano bAhora = new BotonPlano(); bAhora.SetBounds(16, 144, 424, 30); bAhora.Font = fBot; tMas.Controls.Add(bAhora);
-                    bAhora.Text = "Lo que suena ahora..."; bAhora.Name = "SonidoAhoraAbrir";
-                    // EN LINUX: (XP) bAhora.AccessibleName = "Lo que suena ahora"; bAhora.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
-                    Grupo pAhora = new Grupo(); pAhora.SetBounds(16, 100, 928, 398); pAhora.BackColor = dlg.BackColor;   // EN LINUX: Panel -> Grupo (Nativo/Rotulo.cs)
-                    pAhora.Name = "SonidoAhora"; pAhora.Visible = false;
-                    Tarjeta tAhora = new Tarjeta(); tAhora.SetBounds(0, 0, 456, 398); tAhora.Titulo = "LO QUE SUENA AHORA"; tAhora.Acento = cVol;
-                    Tarjeta tArr = new Tarjeta(); tArr.SetBounds(472, 0, 456, 398); tArr.Titulo = "ARREGLOS DE LA GRABACION"; tArr.Acento = cGra;
-                    pAhora.Controls.Add(tAhora); pAhora.Controls.Add(tArr);
-                    Rotulo lAhora = notaLocal(tAhora, 40, 100, "");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lAhora.ForeColor = cTexto; lAhora.Name = "SonidoAhoraTexto";
-                    BotonPlano bSinMej = new BotonPlano(); bSinMej.SetBounds(16, 150, 424, 34); bSinMej.Font = fBot;
-                    bSinMej.Name = "SonidoSinMejoras"; tAhora.Controls.Add(bSinMej);
-                    notaLocal(tAhora, 192, 64, "Mientras dura, la cancion suena sin des-recorte, siseo, DSEE,\nrealce, EQ, bajo, claridad, partes suaves ni arreglos, al\nmismo volumen: para comparar con el oido. No se guarda.");
-                    // COMPARAR A CIEGAS (quinta tanda, CompararCiegas.cs): el modo billar contra la cadena de fabrica, sin decir cual suena; y
-                    // desde la septima, con o sin la afinacion del celular.
-                    BotonPlano bCiego = new BotonPlano(); bCiego.SetBounds(16, 262, 136, 30); bCiego.Font = fBot; bCiego.Text = "Billar o fabrica";
-                    bCiego.Name = "SonidoCiego"; tAhora.Controls.Add(bCiego);
-                    BotonPlano bCiegoAfi = new BotonPlano(); bCiegoAfi.SetBounds(160, 262, 136, 30); bCiegoAfi.Font = fBot; bCiegoAfi.Text = "Con o sin afinar";
-                    bCiegoAfi.Name = "SonidoCiegoAfinar"; tAhora.Controls.Add(bCiegoAfi);
-                    BotonPlano bGusta = new BotonPlano(); bGusta.SetBounds(304, 262, 136, 30); bGusta.Font = fBot; bGusta.Text = "Me gusta esta";
-                    bGusta.Name = "SonidoCiegoGusta"; tAhora.Controls.Add(bGusta);
-                    Rotulo lCiego = notaLocal(tAhora, 296, 48, "");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lCiego.Name = "SonidoCiegoTexto";
-                    // «Presencia nueva o antes» se quito el 18-11-2026: el modo billar ya no pone la presencia (CompararCiegas.cs la conserva sin boton).
-                    Rotulo nVer = notaLocal(tAhora, 350, 32, "Se mira cada medio segundo. Los\nvideos no pasan por la cadena.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    nVer.SetBounds(16, 350, 424, 32);
-                    Func<int, string, Color, bool, Interruptor> interArr = delegate (int y, string texto, Color ac, bool on)
-                    {
-                        Interruptor sw = new Interruptor(); sw.SetBounds(16, y, 424, 26); sw.ForeColor = cTexto; sw.Font = fNom;
-                        sw.Text = texto; sw.Acento = ac; sw.Checked = on; tArr.Controls.Add(sw); return sw;
-                    };
-                    Interruptor swMudo = interArr(36, "Un canal mudo, por los dos", cGra, canalMudo);
-                    swMudo.Name = "SonidoCanalMudo";
-                    Rotulo nMudo = notaLocal(tArr, 60, 32, "Si una cancion trae un canal vacio, los dos dan el que suena,\na la misma potencia. Solo en las que lo traen.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    Interruptor swDc = interArr(96, "Quitar la corriente continua", cCal, quitaContinua);
-                    swDc.Name = "SonidoContinua";
-                    Rotulo nDc = notaLocal(tArr, 120, 32, "Si la onda viene corrida, se centra: el limitador no la baja\nde mas y los conos no se empujan. Solo en las que la traen.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    // T6 (25-10-2026, Zumbido.cs): el zumbido de la corriente, solo en las canciones en que el repaso lo midio.
-                    Interruptor swZum = interArr(156, "Quitar el zumbido de la corriente", cGra, quitaZumbido);
-                    swZum.Name = "SonidoZumbido";
-                    Rotulo nZum = notaLocal(tArr, 180, 32, "El \"mmm\" de 50 o 60 Hz de una grabacion vieja: se quita solo\nese tono. Solo en las que el repaso encontro con zumbido.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    Necesita(swMudo, sinAuto, motivoAuto, nMudo); Necesita(swDc, sinAuto, motivoAuto, nDc); Necesita(swZum, sinAuto, motivoAuto, nZum);
-                    // R2 (31-10-2026, PreEco.cs): el pre-eco de los MP3 de codificadores simples, solo en las canciones en que el repaso lo midio.
-                    Interruptor swPreEco = interArr(216, "Quitar el pre-eco de los MP3 viejos", cCal, quitaPreEco);
-                    swPreEco.Name = "SonidoPreEco";
-                    notaLocal(tArr, 240, 32, "El siseo antes de cada golpe de los MP3 mal hechos. Solo en\nlas que el repaso midio con el; se nota desde la siguiente.");
-                    Interruptor swAuto = interArr(276, "Estereo estrecho solo si hace falta", cBri, estereoAuto);
-                    swAuto.Name = "SonidoEstereoAuto";
-                    // S3 solo actua si el estereo estrecho esta encendido, y con el modo automatico del local encendido manda ese modo (billar: lo
-                    // enciende el solo y decide el solo; los otros dos tipos, no estrechan): el mando queda en gris diciendo cual de las dos cosas pasa.
-                    string motivoEstrecho = "Necesita: Estereo al " + Math.Round(anchoEstereo * 100f) + " % (El local y sus bocinas)";
-                    NecesitaMotivo(swAuto, delegate { return localAuto ? "Necesita: " + motivoAuto : (estereoEstrecho ? null : motivoEstrecho); });
-                    notaLocal(tArr, 300, 32, "Estrecha solo las canciones con un instrumento entero a un\nlado; las mezclas modernas suenan como vienen.");
-                    BotonPlano bVolverAhora = new BotonPlano(); bVolverAhora.SetBounds(16, 346, 424, 34); bVolverAhora.Font = fBot;
-                    bVolverAhora.Text = "Volver a los ajustes del sonido"; bVolverAhora.Name = "SonidoAhoraVolver"; tArr.Controls.Add(bVolverAhora);
-                    bool verAhora = false;
-                    Action pintaAhora = delegate
-                    {
-                        int quedan = SinMejorasQuedan();
-                        bSinMej.Text = quedan > 0 ? "Volver a las mejoras (" + quedan + " s)" : "Escuchar sin mejoras (" + SinMejorasSeg + " s)";
-                        bSinMej.Relleno = quedan > 0 ? Color.FromArgb(104, 62, 28) : Color.FromArgb(40, 52, 98);
-                        bSinMej.Invalidate();
-                        lAhora.Text = TextoLoQueSuena();
-                        lCiego.Text = TextoCiego(); lCiego.ForeColor = ciegoActivo ? Color.FromArgb(255, 214, 120) : cTenue;
-                        bCiego.Text = ciegoActivo && ciegoQue == CiegoBillar ? "Parar" : "Billar o fabrica"; bCiego.Invalidate();
-                        bCiegoAfi.Text = ciegoActivo && ciegoQue == CiegoAfinacion ? "Parar" : "Con o sin afinar"; bCiegoAfi.Invalidate();
-                        bGusta.Enabled = ciegoActivo;
-                    };
-                    bSinMej.Click += delegate { if (ciegoActivo) TerminaCiego("Comparacion parada. "); PonSinMejoras(!sinMejoras); pintaAhora(); };
-                    bCiego.Click += delegate { if (ciegoActivo) TerminaCiego("Comparacion parada. "); else { string r = EmpiezaCiego(CiegoBillar); if (r.Length > 0) ciegoResultado = r; } pintaAhora(); };
-                    bCiegoAfi.Click += delegate { if (ciegoActivo) TerminaCiego("Comparacion parada. "); else { string r = EmpiezaCiego(CiegoAfinacion); if (r.Length > 0) ciegoResultado = r; } pintaAhora(); };
-                    bGusta.Click += delegate { VotaCiego(); pintaAhora(); };
-                    pintaAhora();
-
-                    // ---------------- MAS AJUSTES DEL SONIDO (27-10-2026) ----------------
-                    // Los botones de las hojas, uno debajo de otro, cada uno con lo que trae.
-                    notaLocal(tMas, 72, 18, "Subgrave, estereo, claridad, partes suaves, balance, tono.");
-                    BotonPlano bVoz = new BotonPlano(); bVoz.SetBounds(16, 92, 424, 30); bVoz.Font = fBot;
-                    bVoz.Text = "Voz, golpe y retumbe..."; bVoz.Name = "SonidoVozAbrir";
-                    // EN LINUX: (XP) bVoz.AccessibleName = "Voz, golpe y retumbe"; bVoz.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
-                    tMas.Controls.Add(bVoz);
-                    notaLocal(tMas, 124, 18, "Que el bombo no hunda la voz, el retumbe y el ataque.");
-                    notaLocal(tMas, 176, 18, "Escuchar sin mejoras y los arreglos de la grabacion.");
-                    notaLocal(tMas, 228, 18, "A la medida, quitar el siseo y el DSEE por genero.");
-                    // EL ECUALIZADOR DEL DUENO (17-11-2026; EcualizadorDueno.cs): su boton, debajo de los demas.
-                    BotonPlano bEq = new BotonPlano(); bEq.SetBounds(16, 248, 424, 30); bEq.Font = fBot;
-                    bEq.Text = "Ecualizador..."; bEq.Name = "SonidoEqAbrir";
-                    // EN LINUX: (XP) bEq.AccessibleName = "Ecualizador"; bEq.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
-                    tMas.Controls.Add(bEq);
-                    notaLocal(tMas, 280, 18, "Tu curva encima de todo, normal y del billar.");
-                    Rotulo lMasModo = notaLocal(tMas, 304, 40, "");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lMasModo.Name = "SonidoAjustesModo";
-                    BotonPlano bVolverAju = new BotonPlano(); bVolverAju.SetBounds(16, 346, 424, 34); bVolverAju.Font = fBot;
-                    bVolverAju.Text = "Volver a las canciones"; bVolverAju.Name = "SonidoAjustesVolver"; tMas.Controls.Add(bVolverAju);
-                    bool verAju = false;
-
-                    // ---------------- VOZ, GOLPE Y RETUMBE (27-10-2026, VozGolpeYRetumbe.cs) ----------------
-                    // Las tres etapas nuevas de la cadena, por fin con su mando: su propia hoja, como las del local y la IA.
-                    Grupo pVoz = new Grupo(); pVoz.SetBounds(16, 100, 928, 398); pVoz.BackColor = dlg.BackColor;   // EN LINUX: Panel -> Grupo (Nativo/Rotulo.cs)
-                    pVoz.Name = "SonidoVoz"; pVoz.Visible = false;
-                    Tarjeta tVoz = new Tarjeta(); tVoz.SetBounds(0, 0, 456, 398); tVoz.Titulo = "VOZ, GOLPE Y RETUMBE"; tVoz.Acento = cGra;
-                    Tarjeta tVozB = new Tarjeta(); tVozB.SetBounds(472, 0, 456, 398); tVozB.Titulo = "EN EL MODO BILLAR"; tVozB.Acento = cBri;
-                    pVoz.Controls.Add(tVoz); pVoz.Controls.Add(tVozB);
-                    Func<int, string, Color, bool, Interruptor> interVoz = delegate (int y, string texto, Color ac, bool on)
-                    {
-                        Interruptor sw = new Interruptor(); sw.SetBounds(16, y, 424, 26); sw.ForeColor = cTexto; sw.Font = fNom;
-                        sw.Text = texto; sw.Acento = ac; sw.Checked = on; tVoz.Controls.Add(sw); return sw;
-                    };
-                    Interruptor swRet = interVoz(40, "Retumbe dinamico", cGra, retumbeDinamico);
-                    swRet.Name = "SonidoRetumbe";
-                    notaLocal(tVoz, 66, 32, "Cuando el grave medio (260 Hz) se pasa de lo normal en la\ncancion, lo baja en ese instante y lo suelta despues.");
-                    Interruptor swAta = interVoz(110, "Ataque mas claro", cBri, ataqueClaro);
-                    swAta.Name = "SonidoAtaque";
-                    notaLocal(tVoz, 136, 32, "Menos cola detras de cada golpe: el ritmo se entiende mejor\nen un local que rebota. Sin subir el volumen.");
-                    Interruptor swBom = interVoz(180, "Que el bombo no hunda la voz", cCal, bomboSinHundir);
-                    swBom.Name = "SonidoBombo";
-                    Rotulo nBom = notaLocal(tVoz, 206, 32, "Si el bombo pasaria del techo, baja solo el bajo y no toda la\ncancion: la voz no se hunde con cada golpe.");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    // AGUDOS ASPEROS DINAMICOS (quinta tanda, AsperezaDinamica.cs): el cuarto de la hoja.
-                    Interruptor swAsp = interVoz(250, "Agudos asperos dinamicos", cBri, asperezaDinamica);
-                    swAsp.Name = "SonidoAspereza";
-                    notaLocal(tVoz, 276, 32, "Si unos platillos o trompetas \"gritan\" (2 a 4 kHz), baja esa\nfranja hasta 3 dB solo en ese instante. La voz no se toca.");
-                    notaLocal(tVoz, 332, 48, "Apagados de fabrica. Se oyen al instante en la cancion\nque suena.");
-                    Necesita(swBom, sinAuto, motivoAuto, nBom);   // el retumbe, el ataque y los asperos ya no los decide el modo (18-11-2026)
-                    notaLocal(tVozB, 40, 128, "El modo billar ya no pone nada que suba o baje el volumen\nsolo: estas etapas van con su interruptor (apagadas de\nfabrica), tambien con el modo encendido. El bombo tampoco\nva. La claridad y las \"s\" tambien van con su interruptor.");
-                    BotonPlano bVolverVoz = new BotonPlano(); bVolverVoz.SetBounds(16, 346, 424, 34); bVolverVoz.Font = fBot;
-                    bVolverVoz.Text = "Volver a los ajustes del sonido"; bVolverVoz.Name = "SonidoVozVolver"; tVozB.Controls.Add(bVolverVoz);
-                    bool verVoz = false;
                     // ---------------- EL ECUALIZADOR DEL DUENO (17-11-2026; EcualizadorDueno.cs, Form1.EcualizadorDueno.cs) ----------------
                     // Su propia hoja, como la de voz y golpe. Diez deslizadores (31 Hz a 16 kHz, de -12 a +12 dB a pasos de medio dB; el valor del
                     // deslizador es el medio dB mas 24) que cambian la curva de la memoria EN USO (la del billar si el modo billar guardado esta
@@ -1301,14 +837,10 @@ namespace Rocola
                     notaLocal(tEqC, 62, 32, "Cada una se guarda aparte y cambia sola al prender o\napagar el modo billar.");
                     CurvaEqView eqCurva = new CurvaEqView(); eqCurva.SetBounds(16, 98, 424, 168); eqCurva.Font = fDes; eqCurva.Acento = cBri;
                     eqCurva.Name = "SonidoEqCurva"; tEqC.Controls.Add(eqCurva);
-                    Rotulo lEqMargen = notaLocal(tEqC, 270, 32, ""); lEqMargen.ForeColor = cVol; lEqMargen.Name = "SonidoEqMargen";   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    notaLocal(tEqC, 304, 32, "Subir una banda baja un poco todo lo demas, segun cuanto\ntrae de esa banda la cancion: asi no se raspa.");
                     BotonPlano bVolverEq = new BotonPlano(); bVolverEq.SetBounds(16, 346, 424, 34); bVolverEq.Font = fBot;
                     bVolverEq.Text = "Volver a los ajustes del sonido"; bVolverEq.Name = "SonidoEqVolver"; tEqC.Controls.Add(bVolverEq);
                     bool eqModoVisto = false;
-                    object eqCadenaVista = null;   // la cadena que sonaba la ultima vez que se pinto la hoja (su margen cambia con cada cancion)
                     BotonPlano bEqSin = new BotonPlano();   // «Escuchar sin el ecualizador» (E1); se coloca junto a «Todo en 0»
-                    Func<double, string> eqComa = delegate (double d) { return d.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ','); };
                     // Lee la memoria en uso y lo pone todo como esta: deslizadores, valores, el letrero, el margen y el dibujo.
                     Action refrescaEq = delegate
                     {
@@ -1323,11 +855,6 @@ namespace Rocola
                         if (EqDuenoSinPuesto && TextoGdi.Mide(usa + " - quitado para comparar", lEqUsa.Font).Width <= 416) usa += " - quitado para comparar";   // EN LINUX: TextRenderer.MeasureText(texto, letra): la medida de GDI (Nativo/TextoGdi.cs; sin caja ni banderas, Bottom, como WinForms)
                         lEqUsa.Text = usa;
                         bEqSin.Text = EqDuenoSinPuesto ? "Ponerlo (" + EqDuenoSinSegundos + " s)" : "Sin ecualizador";
-                        double pg = EqDuenoPreganDb(bil), pgMax = EqDuenoPreganMaxDb(bil);
-                        // el margen de la que suena: lo que baja todo con la huella de tono de ESTA cancion (E3), y lo maximo de tu curva
-                        lEqMargen.Text = (pg > -0.05 && pgMax > -0.05) ? "Margen: nada (no subiste ninguna banda)"
-                            : (EqDuenoSuenaConHuella ? "Con la que suena todo baja " + eqComa(-pg) + " dB\n(lo maximo de tu curva: " + eqComa(-pgMax) + " dB)"
-                                                     : "Todo baja " + eqComa(-pg) + " dB (la que suena aun no\ntiene su tono medido)");
                         double[] fj = EqDuenoFijoRespuesta(EqCurvaHz), du = EqDuenoRespuesta(bil, EqCurvaHz), su = new double[EqCurvaHz.Length];
                         for (int i = 0; i < du.Length; i++) { du[i] += pg; su[i] = fj[i] + du[i]; }
                         eqCurva.Pon(fj, du, su);
@@ -1412,28 +939,9 @@ namespace Rocola
                     bool verNoche = false;
 
                     // ---------------- TU BIBLIOTECA ----------------
-                    Rotulo lCal = new Rotulo(); lCal.SetBounds(16, 40, 896, 20); lCal.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lCal.ForeColor = Color.FromArgb(198, 214, 244); lCal.Font = fNom;
                     Rotulo hint = new Rotulo(); hint.SetBounds(16, 62, 896, 48); hint.BackColor = Color.Transparent;   // TRES renglones; EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
                     hint.ForeColor = cTenue; hint.Font = fDes;
-                    BotonPlano bTrain = new BotonPlano();
-                    bTrain.SetBounds(16, 114, 300, 34); bTrain.Font = fBot;
-                    Rotulo lPct = new Rotulo(); lPct.SetBounds(630, 112, 282, 18); lPct.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
-                    lPct.ForeColor = cBib; lPct.Font = fDes; lPct.TextAlign = AlineaTexto.TopRight; lPct.Visible = false;   // EN LINUX: ContentAlignment -> AlineaTexto, los mismos numeros
-                    BarraAvance pbTrain = new BarraAvance();
-                    pbTrain.SetBounds(630, 134, 282, 8); pbTrain.Acento = cBib; pbTrain.Visible = false;
-                    // JUNTAR MATERIAL PARA LA IA: se puede apagar. Es lo unico de aqui que ESCRIBE UN ARCHIVO
-                    // GORDO en el disco de la rocola -llega a 24 GB- y hay locales donde eso no interesa: un
-                    // disco justo de espacio, o simplemente que el dueno no quiere juntar nada. Apagarlo NO
-                    // toca ninguna otra cosa: la rocola sigue midiendo el volumen de cada cancion, aprendiendo
-                    // el EQ y los graves de la biblioteca, buscando donde el MP3 corto los agudos y repasando
-                    // a fondo igual que antes. Lo unico que deja de hacer es GUARDAR ejemplos para entrenar.
-                    Interruptor swIa = new Interruptor();
-                    swIa.SetBounds(332, 118, 286, 26); swIa.ForeColor = cTexto; swIa.Font = fNom;
-                    swIa.Text = "Juntar material para la IA"; swIa.Acento = cBib; swIa.Checked = iaHarvestOn;
                     tBib.Controls.Add(lCal); tBib.Controls.Add(hint); tBib.Controls.Add(bTrain);
-                    tBib.Controls.Add(swIa); tBib.Controls.Add(lPct); tBib.Controls.Add(pbTrain);
-                    EscribeInformeCalidad();   // el detalle, cancion por cancion, queda en un archivo junto al programa
 
                     // ---------------- TIPO DE DISCO ----------------
                     // La rocola trabaja MUY distinto segun donde este la musica: un disco duro tiene un cabezal
@@ -1484,130 +992,11 @@ namespace Rocola
                     BotonPlano bOk = new BotonPlano(); bOk.SetBounds(804, 680, 140, 38); bOk.Font = fBot;
                     bOk.Text = "Listo"; bOk.Relleno = Color.FromArgb(30, 96, 70); bOk.Borde = Color.FromArgb(72, 182, 132);
 
-                    Action pintaTrain = delegate
-                    {
-                        bool on = preScanTurbo;
-                        bTrain.Text = on ? "Detener el repaso a fondo" : "Repasar la biblioteca a fondo";
-                        bTrain.Relleno = on ? Color.FromArgb(126, 52, 42) : Color.FromArgb(40, 52, 98);
-                        bTrain.Borde = on ? Color.FromArgb(196, 96, 76) : Color.FromArgb(72, 90, 150);
-                        bTrain.Invalidate();
-                        int tot = preScanTotal, fal = preScanLeft;
-                        bool corriendo = on && tot > 0;
-                        pbTrain.Visible = corriendo; lPct.Visible = corriendo;
-                        if (corriendo)
-                        {
-                            int hechas = tot - fal; if (hechas < 0) hechas = 0; if (hechas > tot) hechas = tot;
-                            pbTrain.Valor = hechas / (float)Math.Max(1, tot);
-                            pbTrain.Invalidate();
-                            lPct.Text = hechas.ToString("#,0") + " de " + tot.ToString("#,0") + " archivos   (" + (hechas * 100 / Math.Max(1, tot)) + "%)";
-                        }
-                    };
                     Action updateLabels = delegate
                     {
-                        // ---------- VOLUMEN ----------
-                        val[1].Text = TextoCuantoSube(bar[1].Value);
-                        des[1].Text = "100 % = cada una sube todo lo que aguanta sin aplastarse;\n"
-                                    + (swOn.Checked ? TextoLaQueSuena() : "apagado, todas suenan como vienen.");
-                        val[0].Text = bar[0].Value + "%";
-                        des[0].Text = TextoSinMedir();
-                        // Los videos no pasan por la cadena de sonido: los pone el reproductor de Windows, que solo
-                        // sabe BAJAR desde lo que el archivo trae. Por eso en automatico el programa elige el
-                        // base mirando lo que miden todos: lo pone donde los flojos todavia alcanzan a los
-                        // fuertes, que es la unica manera de que suenen todos igual.
-                        int vMed = VideosMedidos();
-                        val[3].Text = (au[3].Checked ? VideoBase() : bar[3].Value) + "%";
-                        bool videoManda = VideoAutoManda(au[3].Checked, swOn.Checked);
-                        des[3].Text = "Los videos no pasan por la cadena de sonido: los pone Windows.\n"
-                                    + (au[3].Checked
-                                       ? (!swOn.Checked
-                                          ? "Solo: sin nivelar no hay que emparejar; manda la barra."
-                                          : (videoManda
-                                             ? ("Solo: bajado hasta donde alcanzan los flojos (" + vMed.ToString("#,0") + " medidos).")
-                                             : (videoSinMedir
-                                                ? "Solo: este equipo no puede medirlos; de momento manda la barra."
-                                                : "Solo: aun no hay bastantes medidos; de momento manda la barra.")))
-                                       : "A mano: manda la barra, sin emparejar nada.");
-                        // ---------- CALIDAD ---------- (en automatico se ensena lo que eligio el programa, no la barra)
-                        int eqPct = (int)Math.Round((au[4].Checked ? EqFuerzaAuto() : bar[4].Value / 100f) * 100f);
-                        val[4].Text = eqPct + "%";
-                        des[4].Text = "Empareja el tono de cada cancion con el de tu biblioteca.\n"
-                                    + (au[4].Checked
-                                       ? (eqAvgSanas >= 10
-                                          ? ("Solo: mas fuerza cuantas mas canciones medidas (van " + eqAvgSanas.ToString("#,0") + ").")
-                                          : "Solo: aun no hay bastantes medidas; de momento no toca nada.")
-                                       : "A mano: manda la barra.");
-                        int bBase = (int)Math.Round((au[5].Checked ? bassAutoBase : bar[5].Value / 100f) * 100f);
-                        int bEfe = (int)Math.Round(bBase * bassSongFactor);
-                        val[5].Text = bBase + "%";
-                        des[5].Text = "Devuelve el golpe de bajo que el archivo no trae.\n"
-                                    + (au[5].Checked ? "Solo: a cada cancion se le da lo que le falta." : "A mano: manda la barra.")
-                                    + ((nowPlaying != null && bEfe != bBase) ? ("   Esta: " + bEfe + "%.") : "");
-                        val[6].Text = bar[6].Value + "%";
-                        des[6].Text = "Devuelve el 'aire' que el MP3 apaga.\nSe le da mas a las canciones peor grabadas.";
-                        // EN EL MODO BILLAR el EQ y el realce (el bajo no, 18-11-2026) los decide el modo (CadenaBillar.cs): en gris, con lo que hace y en el color del motivo.
-                        bool billar = localAuto;
-                        if (billar)
-                        {
-                            val[4].Text = (int)Math.Round(EqFuerzaAuto() * 100f) + "%";
-                            des[4].Text = "Lo decide el modo billar: en automatico y a la\nmedida de tus bocinas.";
-                            val[6].Text = (int)Math.Round(RealceBillarCantidad * 100f) + "%";
-                            des[6].Text = "Lo decide el modo billar: solo devuelve el aire que\nel MP3 corto (a una cancion completa, nada).";
-                        }
-                        for (int k = 4; k <= 6; k++) { bool deModo = billar && k != 5; des[k].ForeColor = deModo ? Interruptor.ColorNecesita : cTenue; if (au[k] != null) au[k].Enabled = !deModo; }   // el bajo (5) va como lo dejes, tambien con el modo billar (18-11-2026)
                         lBil.Text = billar
-                            ? "Encendido: ajusta sola cada cancion a tus bocinas (EQ, grave,\nvoz...). Sin nada que mueva el volumen solo.\n" + TextoBitacoraTarjeta()
-                            : "Apagado: el sonido sale como lo dejes en \"Ajustes del\nsonido\". Encendido, la rocola ajusta sola cada cancion a\nlas bocinas del billar (" + NombreLocal + ").";
-                        lMasModo.Text = billar
-                            ? "El modo billar esta encendido: lo que decide va en gris y\ndice por que. Lo guardado se conserva y vuelve al apagarlo."
-                            : "Con el modo billar apagado, cada ajuste suena como lo\ndejes aqui.";
                         // ---------- BIBLIOTECA ----------
-                        {
-                            int cb, cm, cp, cr, cs2;
-                            CalidadResumen(out cb, out cm, out cp, out cr, out cs2);
-                            lCal.Text = (cb + cm + cp > 0)
-                                ? ("Calidad:   " + cb.ToString("#,0") + " completas     " + cm.ToString("#,0") + " aceptables     "
-                                   + cp.ToString("#,0") + " pobres" + (cr > 0 ? ("     " + cr.ToString("#,0") + " con los picos recortados") : ""))
-                                : "Calidad: aun sin medir. Deja que el repaso vaya haciendo su trabajo.";
-                        }
-                        string etapa = (nowPlaying != null && nowPlaying.Song != null) ? LoudTierName(nowPlaying.Song.Path) : "";
-                        int tTot = preScanTotal, tFal = preScanLeft;
-                        // TRES renglones, cada uno con lo suyo y con el corte escrito a mano: antes iba todo
-                        // seguido en dos y con la biblioteca grande el ultimo se salia del hueco y no se veia.
-                        // El renglon del material se dice SIEMPRE, tambien apagado: si desaparecia no habia
-                        // forma de saber si se estaba juntando o no. Y apagado se aclara que lo demas sigue,
-                        // que es justo la duda que le entra a cualquiera al ver un interruptor de IA.
-                        string iaTxt = iaHarvestOn
-                            ? ("Material para la IA: " + IaInfoText() + ".   ")
-                            : "Material para la IA: apagado (lo demas se sigue midiendo igual).   ";
-                        int iFal = integLeft;   // canciones que aun no tienen su medida ENTERA (ver Sonoridad.cs)
                         hint.Text = (preScanTurbo && tTot > 0)
-                            ? ((tFal > 0 || iFal > 0 ? "Repasando la biblioteca a fondo ahora mismo." : "Repaso a fondo terminado: la biblioteca esta entera.")
-                               + "\n" + iaTxt
-                               + (etapa.Length > 0 ? ("La cancion que suena entra en la etapa " + etapa + ".") : "")
-                               + "\nEl detalle, cancion por cancion, queda en rocola_calidad.txt junto al programa.")
-                            : (((tFal > 0 || iFal <= 0)
-                                ? ("La biblioteca se mide sola mientras la rocola trabaja: "
-                                   + (tFal > 0 ? ("faltan " + tFal.ToString("#,0") + " archivos.") : "ya esta al dia."))
-                                : ("Primera medida lista; ahora mide cada cancion entera: faltan " + iFal.ToString("#,0") + "."))
-                               + (durScanLeft > 0 ? ("   Duraciones: faltan " + durScanLeft.ToString("#,0") + ".") : "")
-                               + "\n" + iaTxt
-                               + (etapa.Length > 0 ? ("La cancion que suena entra en la etapa " + etapa + ".") : "")
-                               + "\nEl detalle, cancion por cancion, queda en rocola_calidad.txt junto al programa.");
-                        pintaTrain();
-                        // Lo que no manda nadie se apaga, para que se vea de un vistazo que no hay que tocarlo.
-                        bool en = swOn.Checked;
-                        bar[0].Enabled = en; bar[1].Enabled = en;
-                        nom[0].ForeColor = nom[1].ForeColor = en ? cTexto : cApagado;
-                        val[0].ForeColor = en ? cVol : cApagado;
-                        val[1].ForeColor = en ? cFue : cApagado;
-                        des[0].ForeColor = des[1].ForeColor = en ? cTenue : cApagado;
-                        bar[3].Enabled = !VideoAutoManda(au[3].Checked, swOn.Checked);   // en gris solo si el programa de verdad elige (si no, la barra manda)
-                        bar[4].Enabled = !au[4].Checked && !localAuto;
-                        bar[5].Enabled = !au[5].Checked;
-                        bar[6].Enabled = !localAuto;
-                        // ---------- EL LOCAL ----------
-                        vBal.Text = TextoBalance(barBal.Value - SalaLocal.BalanceMax);
-                        vGra.Text = TextoTono(barGra.Value - SalaLocal.TonoMax); vAgu.Text = TextoTono(barAgu.Value - SalaLocal.TonoMax);
                         string pruAhora = EstadoPrueba();
                         lPru.Text = pruAhora.Length > 0 ? pruAhora : pruAviso;
                         // ---------- EL MODO NOCHE ----------
@@ -1632,63 +1021,26 @@ namespace Rocola
                     };
                     EventHandler apply = delegate
                     {
-                        if (ciegoActivo) TerminaCiego("Cambiaste un ajuste: comparacion cortada. ");   // primero vuelve el modo como estaba (CompararCiegas.cs)
-                        normalizeOn = swOn.Checked;
-                        normTarget = TargetFromPct(bar[0].Value);
-                        normStrength = bar[1].Value / 100f;
-                        videoVol = bar[3].Value; videoAuto = au[3].Checked;
-                        if (videoOn && nowPlaying != null) SetVideoVolume(VideoVolumeFor(nowPlaying.VideoPath));   // el video que suena cambia YA
-                        eqAuto = au[4].Checked; bassAuto = au[5].Checked;
-                        eqAmount = bar[4].Value / 100f;
-                        bassAmount = bar[5].Value / 100f;
-                        excAmount = bar[6].Value / 100f;
-                        sbrOn = swSbr.Checked && sbrAllowed;
-                        iaHarvestOn = swIa.Checked;
                         bool silAntes = saltaSilencios;
                         saltaSilencios = swSil.Checked;
                         if (saltaSilencios != silAntes) SiguienteConElInterruptor();   // lo ya abierto para la siguiente traia el de antes
-                        cortaSubgrave = swSub.Checked; estereoEstrecho = swEst.Checked;
-                        canalMudo = swMudo.Checked; quitaContinua = swDc.Checked; estereoAuto = swAuto.Checked;   // S1, S2 y S3
-                        quitaZumbido = swZum.Checked;   // T6
-                        quitaPreEco = swPreEco.Checked;   // R2
-                        suavizaEses = swEses.Checked;   // T9
-                        bomboSinHundir = swBom.Checked; retumbeDinamico = swRet.Checked; ataqueClaro = swAta.Checked; asperezaDinamica = swAsp.Checked;   // voz, golpe y retumbe
-                        claridadLocal = swCla.Checked; partesSuaves = swSua.Checked;
-                        balanceDb = Math.Max(-SalaLocal.BalanceMax, Math.Min(SalaLocal.BalanceMax, barBal.Value - SalaLocal.BalanceMax));
-                        gravesLocalDb = Math.Max(-SalaLocal.TonoMax, Math.Min(SalaLocal.TonoMax, barGra.Value - SalaLocal.TonoMax));
-                        agudosLocalDb = Math.Max(-SalaLocal.TonoMax, Math.Min(SalaLocal.TonoMax, barAgu.Value - SalaLocal.TonoMax));
-                        presenciaSala = swPre.Checked;
                         nocheOn = swNoche.Checked;
                         nochePct = Math.Max(NochePctMin, Math.Min(NochePctMax, barNoche.Value));   // la rampa del reloj lo lleva sola al nuevo nivel
                         nocheGraves = Math.Max(0, Math.Min(NocheGravesMax, barGraN.Value));        // N1: el grave de noche (lo recoge el reloj de la noche)
                         nocheCorte = barCorN.Value <= 0 ? 0 : Math.Max(NocheCorteMin, Math.Min(NocheCorteMax, 30 + 10 * barCorN.Value));   // NV2 (desde la siguiente cancion)
                         nocheMadrugada = swMad.Checked; nocheMadPct = Math.Max(NochePctMin, Math.Min(NochePctMax, barMad.Value)); nocheMadDesde = barMadH.Value % 24;   // NV4
-                        bool loAntes = localAuto;
                         localAuto = swAutoL.Checked;
-                        AplicaBocinas();   // las bocinas del billar: al instante, en la que suena y en la siguiente
-                        bool medAntes = aLaMedida;
-                        aLaMedida = swMed.Checked; quitaSiseo = swSis.Checked;
-                        if (aLaMedida != medAntes || localAuto != loAntes) AplicaALaMedida();   // (el modo billar tambien mide a la medida)   // I1: el bajo de la que suena y de la siguiente, ya con la vara nueva
                         changed = true;
                         updateLabels();
-                        ApplyNormNow();   // se oye el cambio al instante en la cancion que suena
                         UpdateNowPlayingUI();   // y el letrero MEJORADA aparece/desaparece al instante
                     };
-                    for (int k = 0; k < bar.Length; k++) { if (bar[k] == null) continue; bar[k].Scroll += apply; if (au[k] != null) au[k].CheckedChanged += apply; }
-                    swOn.CheckedChanged += apply; swSbr.CheckedChanged += apply; swIa.CheckedChanged += apply;
                     swSil.CheckedChanged += apply;
                     swNoche.CheckedChanged += apply; barNoche.Scroll += apply; barGraN.Scroll += apply;
                     barCorN.Scroll += apply; swMad.CheckedChanged += apply; barMad.Scroll += apply; barMadH.Scroll += apply;
                     bNoche.Click += delegate { PruebaNoche(); updateLabels(); };   // el nivel de la noche al momento, hasta otro toque (Form1.Sonido.cs)
                     bNocheP.Click += delegate { PruebaNoche(); updateLabels(); };
                     bMadP.Click += delegate { PruebaMadrugada(); updateLabels(); };   // NV4: la madrugada entera, hasta otro toque
-                    swSub.CheckedChanged += apply; swEst.CheckedChanged += apply;
-                    swCla.CheckedChanged += apply; swSua.CheckedChanged += apply; barBal.Scroll += apply;
                     barGra.Scroll += apply; barAgu.Scroll += apply; swPre.CheckedChanged += apply; swAutoL.CheckedChanged += apply;
-                    swMed.CheckedChanged += apply; swSis.CheckedChanged += apply;
-                    swMudo.CheckedChanged += apply; swDc.CheckedChanged += apply; swAuto.CheckedChanged += apply; swZum.CheckedChanged += apply; swEses.CheckedChanged += apply;
-                    swBom.CheckedChanged += apply; swRet.CheckedChanged += apply; swAta.CheckedChanged += apply; swAsp.CheckedChanged += apply;
-                    NecesitaMotivo(swSbr, delegate { return !sbrAllowed ? lSbrNo : (localAuto ? "Necesita: " + motivoAuto : null); }, lSbr);
                     EventHandler prueba = delegate (object so, EventArgs ea)
                     {
                         PruebaModo m = (so == bPruI) ? PruebaModo.Izquierda : (so == bPruD) ? PruebaModo.Derecha
@@ -1700,47 +1052,16 @@ namespace Rocola
                     bPruI.Click += prueba; bPruD.Click += prueba; bPruA.Click += prueba; bPruP.Click += prueba;
                     bReset.Click += delegate
                     {
-                        swOn.Checked = true;
-                        bar[0].Value = TargetToPct(0.26f); bar[1].Value = 100; bar[3].Value = 85;
-                        bar[4].Value = 0; bar[5].Value = 30; bar[6].Value = 35;
-                        au[3].Checked = true; au[4].Checked = true; au[5].Checked = true;   // videos, EQ y graves en automatico
-                        if (swSbr.Enabled) swSbr.Checked = false;            // el espectral apagado: es experimental
-                        swIa.Checked = true;                                 // juntar material para la IA: encendido de fabrica
                         swSil.Checked = true;                                // y saltar los silencios largos
                         swNoche.Checked = true; barNoche.Value = 80; barGraN.Value = 8;   // el modo noche: encendido, al 80 %, con 8 dB menos de grave (4 hasta el 20-11-2026)
                         barCorN.Value = 5; swMad.Checked = true; barMad.Value = 70; barMadH.Value = 25;   // NV2 el corte a 80 Hz; NV4 de madrugada, desde la 1, al 70 %
-                        swSub.Checked = false; swEst.Checked = false;        // las bocinas del billar, apagadas: son para ese local
-                        swCla.Checked = false; swSua.Checked = false;        // y la claridad y las partes suaves, igual
-                        barBal.Value = SalaLocal.BalanceMax;                 // el balance, centrado
-                        barGra.Value = SalaLocal.TonoMax; barAgu.Value = SalaLocal.TonoMax;   // graves y agudos del local, en 0 dB
-                        swPre.Checked = false;                               // y la presencia en sala ruidosa, apagada
                         swAutoL.Checked = false;                             // y el modo automatico del local, apagado
-                        swMed.Checked = false; swSis.Checked = false;   // las mejoras con IA, apagadas
-                        swMudo.Checked = true; swDc.Checked = true; swAuto.Checked = false;   // S1 y S2 encendidos; S3, apagado
-                        swZum.Checked = true;   // T6, encendido (solo actua con el defecto)
-                        swEses.Checked = false;   // T9, apagado
-                        bomboSinHundir = false; retumbeDinamico = false; ataqueClaro = false; asperezaDinamica = false;   // voz, golpe y retumbe (VozGolpeYRetumbe.cs): apagados
-                        swBom.Checked = false; swRet.Checked = false; swAta.Checked = false; swAsp.Checked = false;   // (y sus mandos, en su hoja)
-                        swAfi.Checked = false;   // la afinacion del local, sin usar (lo medido se guarda)
                         EqDuenoCero(false); EqDuenoCero(true); refrescaEq();   // el ecualizador del dueno, plano en sus dos memorias
-                        if (frecuenciaSalida != 0) { frecuenciaSalida = 0; pintaFrec(); }   // la tarjeta, como la cancion (A4)
                         if (perfilDisco != 0)                                // el tipo de disco, otra vez a medirlo sola
                         { perfilDisco = 0; lock (discoLock) { discoLento.Clear(); discoMediana.Clear(); } AplicaPerfilDisco(); pintaDsk(); }
                         apply(bReset, EventArgs.Empty);
                     };
                     bOk.Click += delegate { dlg.Close(); };
-                    // El boton enciende/apaga el repaso a fondo. Al encenderlo se relanza el pre-analisis con TODA
-                    // la biblioteca; al apagarlo, la tanda en curso se corta y vuelve el ritmo normal (que seguira
-                    // solo con lo que falte). Lo medido hasta ese momento ya quedo guardado.
-                    bTrain.Click += delegate
-                    {
-                        preScanTurbo = !preScanTurbo;
-                        StartPreScan();
-                        if (!preScanTurbo) { preScanTotal = 0; }
-                        updateLabels();
-                        ShowToast(preScanTurbo ? "Repaso a fondo: ENCENDIDO" : "Repaso a fondo: detenido",
-                                  preScanTurbo ? Color.FromArgb(150, 60, 45) : Color.FromArgb(40, 130, 90));
-                    };
 
                     // LA PAGINA DE IMAGEN Y RENDIMIENTO: el medidor de este equipo y, al lado, los efectos con
                     // su coste medido. Vive entera dentro de un Panel, asi cambiar de pestana es una linea y la
@@ -1763,16 +1084,7 @@ namespace Rocola
                         foreach (IPieza cc in dlg.Controls)   // EN LINUX: Control -> IPieza: las piezas de la hoja (Nativo/Pieza.cs)
                             if (cc != lTit && cc != bPagS && cc != bPagI && cc != bPagD && cc != bPagC && cc != bPagF && cc != bPagP && cc != bOk && cc != pImg && cc != pDet && cc != pCol && cc != pFon && cc != pPan && cc != pLoc && cc != pTono && cc != pIa && cc != pAhora && cc != pAju && cc != pVoz && cc != pEq && cc != pAfi && cc != pNoche)
                                 cc.Caja.Visible = (f3Pagina == 0);   // EN LINUX: Control.Visible -> Visible de la caja de la pieza
-                        // La hoja del local va en el sitio de las dos tarjetas de arriba: o una, o las otras.
-                        pLoc.Visible = (f3Pagina == 0 && verLocal && !verTono && !verAfi);
-                        pAfi.Visible = (f3Pagina == 0 && verLocal && verAfi);
-                        pTono.Visible = (f3Pagina == 0 && verLocal && verTono && !verAfi);
-                        pIa.Visible = (f3Pagina == 0 && verIa && !verLocal);
-                        pAhora.Visible = (f3Pagina == 0 && verAhora && !verLocal && !verIa);
-                        // La hoja de los ajustes del sonido (27-10-2026) va debajo de las suyas: al volver de una, se vuelve a ella.
-                        pVoz.Visible = (f3Pagina == 0 && verVoz && !verLocal && !verIa && !verAhora && !verEq);
                         pEq.Visible = (f3Pagina == 0 && verEq && !verLocal && !verIa && !verAhora && !verVoz);
-                        pAju.Visible = (f3Pagina == 0 && verAju && !verLocal && !verIa && !verAhora && !verVoz && !verEq);
                         pNoche.Visible = (f3Pagina == 0 && verNoche && !verAju && !verLocal && !verIa && !verAhora && !verVoz && !verEq);   // la del modo noche (20-11-2026), en el sitio del volumen
                         tVol.Visible = tBil.Visible = (f3Pagina == 0 && !verAju && !verLocal && !verIa && !verAhora && !verVoz && !verEq && !verNoche);
                         pImg.Visible = (f3Pagina == 1);
@@ -1793,32 +1105,7 @@ namespace Rocola
                         }
                     };
                     bPagS.Click += delegate { f3Pagina = 0; updateLabels(); pintaPag(); };
-                    bLocal.Click += delegate { verLocal = true; verTono = false; verAfi = false; updateLabels(); pintaPag(); };
-                    bAfi.Click += delegate { verAfi = true; pintaAfi(); pintaPag(); };
-                    bVolverAfi.Click += delegate { verAfi = false; pintaPag(); };
-                    bTono.Click += delegate { verTono = true; updateLabels(); pintaPag(); };
-                    bVolverTono.Click += delegate { verTono = false; pintaPag(); };
-                    bIa.Click += delegate
-                    {
-                        verIa = true; pintaIa(); pintaPag();
-                        // Un modelo por genero recien instalado (instalar_dsee_genero.bat) se ve sin reiniciar: se vuelven a
-                        // buscar en segundo plano (leer la carpeta de datos no va en el hilo de la pantalla) y la hoja se repinta.
-                        System.Threading.ThreadPool.QueueUserWorkItem(delegate
-                        {
-                            CargaModelosPorGenero();
-                            try { if (!dlg.IsDisposed && dlg.IsHandleCreated) PantallaRocola.Encola(dlg, delegate { if (!dlg.IsDisposed) pintaIa(); }); }   // EN LINUX: un encargo al hilo de la pantalla nativa, con la vida de la hoja (en XP, dlg.BeginInvoke)
-                            catch (InvalidOperationException) { }   // la ventana se cerro mientras tanto
-                        });
-                    };
-                    bVolverIa.Click += delegate { verIa = false; pintaPag(); };
-                    bAhora.Click += delegate { verLocal = false; verTono = false; verIa = false; verAhora = true; pintaAhora(); pintaPag(); };
-                    bVolverAhora.Click += delegate { verAhora = false; pintaPag(); };
-                    bVolver.Click += delegate { verLocal = false; verTono = false; verAfi = false; pintaPag(); };
                     bAju.Click += delegate { verAju = true; updateLabels(); pintaPag(); };
-                    bVolverAju.Click += delegate { verAju = false; verLocal = false; verTono = false; verAfi = false; verIa = false; verAhora = false; verVoz = false; verEq = false; updateLabels(); pintaPag(); };
-                    bVoz.Click += delegate { verVoz = true; pintaPag(); };
-                    bVolverVoz.Click += delegate { verVoz = false; pintaPag(); };
-                    bEq.Click += delegate { verEq = true; refrescaEq(); pintaPag(); };
                     bVolverEq.Click += delegate { verEq = false; EqDuenoSinTermina(); pintaPag(); };
                     bNocheMas.Click += delegate { verNoche = true; updateLabels(); pintaPag(); };
                     bVolverNoche.Click += delegate { verNoche = false; pintaPag(); };
@@ -1832,14 +1119,7 @@ namespace Rocola
                     dlg.Controls.Add(tVol); dlg.Controls.Add(tBil); dlg.Controls.Add(tBib);
                     dlg.Controls.Add(lDskT); dlg.Controls.Add(bDskA); dlg.Controls.Add(bDskS); dlg.Controls.Add(bDskH); dlg.Controls.Add(lDskS);
                     dlg.Controls.Add(bReset); dlg.Controls.Add(bOk); dlg.Controls.Add(pImg); dlg.Controls.Add(pDet); dlg.Controls.Add(pCol); dlg.Controls.Add(pFon); dlg.Controls.Add(pPan);
-                    dlg.Controls.Add(pLoc); pLoc.BringToFront();
-                    dlg.Controls.Add(pTono); pTono.BringToFront();
-                    dlg.Controls.Add(pIa); pIa.BringToFront();
-                    dlg.Controls.Add(pAhora); pAhora.BringToFront();
-                    dlg.Controls.Add(pVoz); pVoz.BringToFront();
                     dlg.Controls.Add(pEq); pEq.BringToFront();
-                    dlg.Controls.Add(pAfi); pAfi.BringToFront();
-                    dlg.Controls.Add(pAju); pAju.BringToFront();
                     dlg.Controls.Add(pNoche); pNoche.BringToFront();
                     pintaPag();
                     // Escape cierra, como toda la vida (los controles propios se comen las teclas, asi que la
@@ -1862,8 +1142,6 @@ namespace Rocola
                     tTrain.Stop(); tTrain.Dispose();
                     OlvidaRequisitos();
                     EqDuenoSinTermina();   // «Escuchar sin el ecualizador» tampoco: con la ventana cerrada nunca queda quitado
-                    if (sinMejoras) PonSinMejoras(false);   // "Escuchar sin mejoras" no sobrevive a la ventana
-                    if (ciegoActivo) TerminaCiego("Ventana cerrada: comparacion cortada. ");   // ni la comparacion a ciegas
                     ParaPruebaBocinas();   // la prueba de bocinas no sigue sonando con la ventana cerrada
                 }
                 if (changed || f3CambioGraf) { SaveConfigPrefs(); ShowToast(changed ? "Sonido actualizado" : "Imagen actualizada", Color.FromArgb(40, 130, 90)); }
@@ -1952,9 +1230,9 @@ namespace Rocola
         {
             if (lblConfig == null) return;
             string t = "CONFIGURACION DE BOTONES DE LA ROCOLA\r\n\r\n";
-            t += "Paso " + (configStep + 1) + " de " + RocolaOsPasos().Length + "\r\n\r\n";   // ROCOLA OS g420: (XP) t += "Paso " + (configStep + 1) + " de " + ConfigSteps.Length + "\r\n\r\n"; — con Rocola OS, 10 pasos: los 8 de XP y SUBIR y BAJAR VOLUMEN (RocolaOs/RocolaOs.TeclasVolumen.cs)
+            t += "Paso " + (configStep + 1) + " de " + ConfigSteps.Length + "\r\n\r\n";
             t += "Presiona en la rocola el boton para:\r\n\r\n";
-            t += ">>>   " + RocolaOsPasos()[configStep] + "   <<<";   // ROCOLA OS g421: (XP) t += ">>>   " + ConfigSteps[configStep] + "   <<<"; — el paso de los 10 (RocolaOs.TeclasVolumen.cs)
+            t += ">>>   " + ConfigSteps[configStep] + "   <<<";
             if (warn != null) t += "\r\n\r\n" + warn;
             t += "\r\n\r\n\r\n(cada boton debe ser distinto)";
             lblConfig.Text = t;
@@ -1967,11 +1245,11 @@ namespace Rocola
             if (msg.Repetida) return;   // ignora auto-repeticion (boton mantenido); EN LINUX: (msg.LParam & 0x40000000) != 0 -> msg.Repetida, el bit 30 de WM_KEYDOWN
             Tecla k = keyData & Tecla.KeyCode;   // EN LINUX: Keys -> Tecla, los mismos numeros
             if (k == Tecla.None || k == Tecla.Menu || k == Tecla.ControlKey) return;   // ignora teclas vacias/control sueltas; EN LINUX: Keys -> Tecla, los mismos numeros
-            if (RocolaOsCapturaVolumen(k)) return; for (int j = 0; j < configStep; j++)   // ROCOLA OS g423: (XP) for (int j = 0; j < configStep; j++) — los pasos 9 y 10 (el volumen; REGRESAR salta) los atiende RocolaOs.TeclasVolumen.cs
+            for (int j = 0; j < configStep; j++)
                 if (configCap[j] == k) { UpdateConfigPrompt("Ese boton ya esta usado. Presiona OTRO."); return; }
             configCap[configStep] = k;
             configStep++;
-            if (configStep >= RocolaOsPasos().Length) FinishConfig();   // ROCOLA OS g422: (XP) if (configStep >= ConfigSteps.Length) FinishConfig(); — con Rocola OS acaba tras el paso 10 (RocolaOs.TeclasVolumen.cs)
+            if (configStep >= ConfigSteps.Length) FinishConfig();
             else UpdateConfigPrompt(null);
         }
 
@@ -2041,7 +1319,7 @@ namespace Rocola
                 int x0 = (ToastW - tw) / 2;
                 using (SKPath gp = RoundRect(new Rectangle(x0, 0, tw, ToastH), 16))   // EN LINUX: RoundRect (abajo) da el SKPath (lo que era el GraphicsPath: par-impar y con la figura cerrada), soltado como en XP
                 {
-                    using (SKPaint b = PinturaXp.Pincel(RocolaOsVidrio.Con(RocolaOsVidrio.Buscador, back))) Pixel.Rellena(g, gp, b, suave);   // EN LINUX: SolidBrush -> SKPaint con su color (Nativo/PinturaXp.cs) y FillPath (Nativo/Pixel.cs) con ese SKPath, directo   // ROCOLA OS g365: (XP) using (SKPaint b = PinturaXp.Pincel(back)) Pixel.Rellena(g, gp, b, suave);   // EN LINUX: SolidBrush -> SKPaint con su color (Nativo/PinturaXp.cs) y FillPath (Nativo/Pixel.cs) con ese SKPath, directo — VI6: el relleno del aviso de color baja a 0,82 de su alfa para dejar ver lo de detras desenfocado (RocolaOs/RocolaOs.CieloVidrio.cs); apagado o sin ROCOLA_OS, el color tal cual
+                    using (SKPaint b = PinturaXp.Pincel(back)) Pixel.Rellena(g, gp, b, suave);   // EN LINUX: SolidBrush -> SKPaint con su color (Nativo/PinturaXp.cs) y FillPath (Nativo/Pixel.cs) con ese SKPath, directo
                     using (SKPaint pe = PinturaXp.Pluma(Color.FromArgb(70, 255, 255, 255), 1.5f)) Pixel.Traza(g, gp, pe, suave);   // filo claro: lo despega del fondo; EN LINUX: Pen -> SKPaint de trazo (inglete y puntas planas, Nativo/PinturaXp.cs) y DrawPath (Nativo/Pixel.cs) con ese SKPath, directo
                 }
                 using (SKPaint b = PinturaXp.Pincel(Color.White))   // EN LINUX: SolidBrush -> SKPaint
@@ -2124,7 +1402,7 @@ namespace Rocola
             }
             // no repetir lo mismo dos veces seguidas (lo ultimo en sonar/encolar)
             PlayItem last = (queue.Count > 0) ? queue[queue.Count - 1] : nowPlaying;
-            if (last != null && (string.Equals(last.PathKey(), it.PathKey(), StringComparison.OrdinalIgnoreCase) || RocolaOsMismaCancion(last, it))) return AddResult.Repeat;   // ROCOLA OS g230: (XP) if (last != null && string.Equals(last.PathKey(), it.PathKey(), StringComparison.OrdinalIgnoreCase)) return AddResult.Repeat; — con el modo Spotify, una de Spotify y una tuya que son la misma grabacion cuentan como la misma (RocolaOs/RocolaOs.SpotifyRepetida.cs); sin el modo, false
+            if (last != null && string.Equals(last.PathKey(), it.PathKey(), StringComparison.OrdinalIgnoreCase)) return AddResult.Repeat;
             queue.Add(it); RefrescaCola(); PrecalientaSiguiente();
             // EL TURNO SE APUNTA AQUI Y NO EN EL AVISO, a proposito: aqui la cola esta como quedo justo
             // al meterla, y unas lineas mas abajo PlayNext puede sacar la primera y correrlo todo.

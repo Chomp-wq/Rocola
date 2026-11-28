@@ -567,7 +567,7 @@ namespace Rocola
                 RocolaOsMedidaTrabajo.Deprisa = callada && !frenado; RocolaOsMedidaTrabajo.Permitidos = permitidos;
                 if (permitidos > 1) for (int k = 1; k < permitidos; k++) RocolaOsMedidaTrabajo.DespiertaFondo();
             }
-            char cadena = LocalAutoAGuardar ? 'B' : 'A';
+            char cadena = localAuto ? 'B' : 'A';
             // LA COLA (y lo que suena): las tuyas sin medida valida, ya
             PlayItem np = nowPlaying;
             if (np != null) RocolaOsMedidaMira(np, cadena);

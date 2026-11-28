@@ -337,3 +337,7 @@ cierreq, buscador, f3vistas y f3teclas IGUALES; kill9 solo por la cuenta del rel
   no reproducido: igual mientras BgPanel pinte el cielo entero); 16 casos de control negativo retirados (mutaban los puentes). La
   referencia congelada (aef2211, fuera del repositorio) es lo único que conserva la capa. Nada probado en el A4.
 - Sigue: la integración en Rocola OS (sistema/INTEGRACION_ROCOLA_XP.md, preparada y apagada) y la fase 11.
+- 28-11-2026 (la cadena vieja borrada, CADENA_NUEVA.md «Fase 2: lo hecho»): Codigo/ pierde la cadena de sonido de XP, el modo billar viejo, la IA y el
+  repaso de fondo (solo lineas quitadas). La base de los ganchos pasa al commit «Codigo/ sin la cadena vieja (base nueva de los ganchos)»; las
+  trazas por archivo:linea de los archivos partidos (Form1.Sonido.cs, Form1.Datos.cs, Form1.Biblioteca.cs, Form1.Ajustes.cs, ...) cambian de
+  numero y la referencia congelada (aef2211) ya no vale para ellos.

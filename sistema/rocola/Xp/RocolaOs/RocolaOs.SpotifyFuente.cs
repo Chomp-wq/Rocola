@@ -84,10 +84,7 @@ namespace Rocola
             // (calidad_spotify, la sustitucion invisible: RocolaOs.CalidadFuente.cs) una de tus canciones que suena desde Spotify NO se cobro
             // como de Spotify: si falla, su credito no se devuelve (suena tu MP3 en su lugar). Se pone antes de la primera lectura.
             internal bool SinDevolver;
-            // (22-11-2026, spotify_nivela: RocolaOs.SpotifyNivela.cs) la medida para aprenderla y el nivelado suave de la primera vez; null: como antes
-            internal RocolaOsSpotifyNivelador Nivela;
             // (22-11-2026, spotify_eq y spotify_brillo: RocolaOs.SpotifyEq.cs) el corte de agudos de lo que llega, para su huella; null: como antes
-            internal RocolaOsSpotifyCorte Corte;
             internal long CuadrosSonido { get { return Interlocked.Read(ref cuadrosSonido); } }   // lo que de verdad llego de Soloist
             internal bool Terminada { get { return acabada; } }                                    // (la lee el mismo hilo que lee)
             internal int FinMotivo { get { RocolaOsSpotifyPeticion q = p; return q != null ? q.FinMotivo : 0; } }
@@ -215,8 +212,6 @@ namespace Rocola
                     d.Slice(n * 2).Clear();
                     if (Interlocked.Read(ref cuadrosSonido) > 0) Interlocked.Add(ref huecoCuadros, pedidos - n);   // (24-11-2026: un hueco a media cancion, para el diagnostico del «acabo»)
                 }
-                if (Corte != null && n > 0) Corte.Procesa(d, n);
-                if (Nivela != null && n > 0) Nivela.Procesa(d, n);
                 Aplica(d.Slice(0, n * 2));
                 Interlocked.Add(ref cuadrosEntregados, pedidos);
                 return pedidos * 2;
@@ -346,8 +341,6 @@ namespace Rocola
                 MideDiagnostico(p);
                 Suelta();
                 Volatile.Write(ref p.Fase, RocolaOsSpotifyPeticion.Acabada);
-                if (Corte != null && n > 0) Corte.Procesa(d, n);
-                if (Nivela != null) { if (n > 0) Nivela.Procesa(d, n); Nivela.Acaba(natural, seg, durMs > 0 ? durMs : duracionCatalogoMs); }
                 Aplica(d.Slice(0, n * 2));
                 Interlocked.Add(ref cuadrosEntregados, n);
                 return n * 2;

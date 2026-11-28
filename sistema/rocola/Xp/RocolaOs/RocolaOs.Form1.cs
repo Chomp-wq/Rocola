@@ -18,7 +18,7 @@ namespace Rocola
         // la variable). Sin ROCOLA_OS devuelve lo de XP tal cual: el mismo delegado y el mismo orden de siempre.
         private Action<RazonCierre> RocolaOsEnvuelveElCierre(Action<RazonCierre> xp)
         {
-            if (!RocolaOs.Activo) return xp;
+            // (28-11-2026) tambien sin ROCOLA_OS: las funciones del sonido van siempre (RocolaOs.SeCierra no hace nada si no arranco ninguna)
             return delegate (RazonCierre razon) { RocolaOs.SeCierra(this, razon); xp(razon); };
         }
 

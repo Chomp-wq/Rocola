@@ -156,14 +156,15 @@ latidos() { grep -c "	tick RocolaOs:latido 1000$" "$1" 2>/dev/null; }
 if [[ " $partes " == *" escenas "* ]]; then
   echo "== escenas"
   [ -f "$DATOS0/rocola_estado.txt" ] || echo "(aviso: $DATOS0 sin rocola_estado.txt: las comprobaciones del estado no valen)"
-  # SIN LA VARIABLE y con «0»: ni latido ni nada de Rocola OS
+  # SIN LA VARIABLE y con «0»: de Rocola OS solo las funciones del sonido (28-11-2026: la cadena, la medida y la salida nuevas son las unicas y van
+  # siempre): su latido y su bitacora; ni rocola_os.txt ni su respaldo ni nada mas
   for v in sin cero; do
     d=$(datos $v)
     if [ $v = sin ]; then abre $v "$d" "7:67" 10 TERM; else abre $v "$d" "7:67" 10 TERM ROCOLA_OS=0; fi
     t="$W/$v/traza.txt"
     si "$v: sale con 0" test "$(cat $W/$v/salio)" = 0
-    si "$v: en la traza nada de RocolaOs (ni latido ni encargos)" nocontiene "$t" "RocolaOs"
-    si "$v: no escribe rocola_os.txt ni la bitacora de Rocola OS, ni respaldo suyo" bash -c "[ ! -e '$d/rocola_os.txt' ] && [ ! -e '$d/rocola_os_bitacora.txt' ] && [ ! -e '$d/respaldo/rocola-os' ]"
+    si "$v: en la traza, de RocolaOs solo el latido (el de las funciones del sonido)" test "$(grep -c "RocolaOs" "$t")" = "$(latidos "$t")"
+    si "$v: no escribe rocola_os.txt ni respaldo suyo (la bitacora si: la de las funciones del sonido)" bash -c "[ ! -e '$d/rocola_os.txt' ] && [ ! -e '$d/respaldo/rocola-os' ] && grep -q 'arranca con ROCOLA_OS' '$d/rocola_os_bitacora.txt'"
     si "$v: el apagado de siempre (WindowsShutDown y rocola_estado.txt borrado)" bash -c "grep -q '	closed Form1.Rocola. WindowsShutDown$' '$t' && [ ! -e '$d/rocola_estado.txt' ]"
   done
   # CON «1» (nada que encender): el latido, solo. Desde la junta de Spotify (15-11-2026) la funcion «spotify» va ENCENDIDA de fabrica:
@@ -188,7 +189,8 @@ if [[ " $partes " == *" escenas "* ]]; then
   python3 "$XP/Pruebas/Ventanas/guiones/compara_trazas.py" "$W/sin/traza.txt" "$t" --ignora RocolaOs: "${hr[@]}" > "$W/uno/compara.txt" 2>&1; r=$?
   sed 's/^/   /' "$W/uno/compara.txt" | head -12
   si "uno: la traza IGUAL a la de sin la variable quitando lo de RocolaOs (compara_trazas.py --ignora RocolaOs:)" test $r = 0
-  si "uno: --ignora quito justo los $n ticks del latido (y nada de la traza sin la variable)" contiene "$W/uno/compara.txt" "NOTA ignorados (RocolaOs:): en A 0 relojes y 0 encargos, en B $n relojes y 0 encargos"
+  na=$(latidos "$W/sin/traza.txt")
+  si "uno: --ignora quito justo los ticks del latido ($na sin la variable, las del sonido; $n con ella)" contiene "$W/uno/compara.txt" "NOTA ignorados (RocolaOs:): en A $na relojes y 0 encargos, en B $n relojes y 0 encargos"
   # LA FUNCION DE PRUEBA, con SIGTERM (el apagado)
   d=$(datos lista); printf '# del dueno\nclave_vieja=7\n' > "$d/rocola_os.txt"; cp "$d/rocola_os.txt" "$W/lista-original.txt"
   abre lista "$d" "7:67" 10 TERM ROCOLA_OS=prueba-andamio; t="$W/lista/traza.txt"; b="$d/rocola_os_bitacora.txt"

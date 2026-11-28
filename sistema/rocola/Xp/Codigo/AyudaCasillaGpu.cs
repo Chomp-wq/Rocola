@@ -157,7 +157,7 @@ namespace Rocola
             // palabra). Antes de quitarsela, el encabezado cede hasta un 15 % de lo que pide: su nombre se achica solo un
             // poco (HeaderView.RenderContent lo encoge de medio en medio punto hasta caber) y el numero de pagina pasa a
             // su forma corta. "LO MAS SONADO" sigue grande; la casilla de AYUDA dice lo que es.
-            int pideApretado = RocolaOsAyudaCede(pide);   // ROCOLA OS g84: (XP) int pideApretado = pide * 85 / 100; — con Rocola OS la cabecera cede hasta quedarse en 90 px para que la casilla diga siempre AYUDA (RocolaOs/RocolaOs.Asistente.cs; sin ROCOLA_OS, pide * 85 / 100)
+            int pideApretado = pide * 85 / 100;
             if (compacta && busW + 10 + AyudaView.Ancho(filaH, false) + 12 + pideApretado <= libre)
             {
                 compacta = false;
@@ -188,11 +188,11 @@ namespace Rocola
             bool cabe = ayudaView != null && busW >= 120 && busW + 10 + ancho <= libre;
             int busX = ParSobreVideo(x0, x1, busW, cabe ? ancho : 0);
             buscaView.SetBounds(busX, 8, busW, filaH);
-            buscaView.Visible = busW >= 120 && !RocolaOsParedSinCasillas();   // ROCOLA OS g264: (XP) buscaView.Visible = busW >= 120; — con un video puesto, en una pared del buscador tampoco va BUSCAR (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)
+            buscaView.Visible = busW >= 120;
             if (ayudaView == null) return;
             ayudaView.Compacta = compacta;
             ayudaView.SetBounds(busX + busW + 10, 8, Math.Max(1, ancho), filaH);
-            ayudaView.Visible = cabe && !RocolaOsParedSinCasillas();   // ROCOLA OS g265: (XP) ayudaView.Visible = cabe; — con un video puesto, en una pared del buscador tampoco va AYUDA (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)
+            ayudaView.Visible = cabe;
         }
 
         // Donde empieza BUSCAR para que el par (BUSCAR, 10 px, AYUDA) quede centrado entre x0 y x1. Pura.
