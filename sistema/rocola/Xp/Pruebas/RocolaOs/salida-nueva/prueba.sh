@@ -454,7 +454,7 @@ if [[ " $partes " == *" salud "* ]]; then
   o=$W/sobretecho
   python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"
   si "sobre el techo (de prueba, -40): se cuenta y se apunta, y no toca el sonido (el tono sono a su nivel: $(grep 'TRAMO f=440' $o/analisis.txt | head -1 | sed 's/.*db=//') dBFS)" \
-    bash -c "grep -qE 'sobre el techo [1-9][0-9]* muestras' '$o/ordenes.log' && grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'PASO DEL TECHO' && grep ' salud ' '$o/ordenes.log' | grep -q 'MAL: la meta es cero' && awk '/^TRAMO f=440 /{split(\$5,a,\"=\"); exit !(a[2] > -20)}' '$o/analisis.txt'"
+    bash -c "grep -qE 'sobre el techo [1-9][0-9]* muestras' '$o/ordenes.log' && grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'PASO DEL TECHO' && grep ' salud ' '$o/ordenes.log' | grep -q 'MAL: la meta es cero' && awk '/^TRAMO f=440 /{split(\$5,a,\"=\"); exit !(a[2] > -21.5 && a[2] < -19)}' '$o/analisis.txt'"
 fi
 
 # ---------------------------------------------------------------- rendida (si la tarjeta no abre por hw:, la musica no se queda muda)

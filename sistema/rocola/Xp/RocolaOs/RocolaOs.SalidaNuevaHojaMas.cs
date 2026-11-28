@@ -139,7 +139,7 @@ namespace Rocola
                 lI.Text = "1. Un cable RCA de la SALIDA del convertidor (el SMSL SU-1) a la entrada de línea AZUL de la placa (izquierdo y derecho, o solo uno).\n"
                     + "2. Apaga el amplificador o bájalo al mínimo: suenan tonos hasta 0 dBFS (unos 50 s).\n"
                     + "3. Con la rocola callada: mientras mide, lo que suene sigue su curso en silencio.\n"
-                    + "4. «Medir»: silencio (ruido y zumbido de 60, 120 y 180 Hz), un chasquido (el retraso real, para los videos), tonos de 1 kHz, 100 Hz y 6 kHz de 0 a -14 dBFS de 1 en 1 dB y a -20 (desde dónde recorta, y si de un solo lado) y un barrido de 15 Hz a 21 kHz (la respuesta). "
+                    + "4. «Medir»: silencio (ruido y zumbido de 60, 120 y 180 Hz), un chasquido (el retraso real, para los videos), tonos de 1 kHz, 100 Hz y 6 kHz de 0 a -14 dBFS de 1 en 1 dB y a -20 (desde dónde recorta, y si de un solo lado) y un barrido de 15 Hz a 22 kHz (la respuesta). "
                     + "Propone el techo de la cadena nueva: el nivel más alto limpio menos 1 dB, del tono que peor salga.\n"
                     + "La salida verde de la placa se mide igual, con el cable desde ella. (En la consola: rocola-mide-dac.)";
                 BotonPlano bMide = new BotonPlano(); bMide.SetBounds(16, 262, 408, 38); bMide.Font = x.FBot; bMide.Relleno = Color.FromArgb(96, 70, 30); bMide.Borde = Color.FromArgb(200, 150, 72);
