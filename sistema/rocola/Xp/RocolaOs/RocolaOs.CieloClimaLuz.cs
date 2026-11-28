@@ -115,7 +115,7 @@ namespace Rocola
                 float m = RocolaOsCieloAstros.Paso(e.Reposo, 0.3, 0.7), p = 1f - m;
                 Zona(sx, sy, 0, 0, 1024, 60, p, 6); Zona(sx, sy, 4, 42, 224, 102, p, 6); Zona(sx, sy, 30, 684, 240, 36, 0.9f * p, 10);
                 Zona(sx, sy, 570, 676, 454, 36, 0.9f * p, 10); Zona(sx, sy, 30, 728, 980, 30, 0.9f * p, 8);
-                Zona(sx, sy, 215, 96, 760, 384, 0.62f * m, 30); Zona(sx, sy, 860, 488, 130, 22, 0.9f * m, 6); Zona(sx, sy, 0, 532, 1024, 236, 0.8f * m, 14);
+                Zona(sx, sy, 185, 72, 835, 308, 0.62f * m, 30); Zona(sx, sy, 860, 488, 130, 22, 0.9f * m, 6); Zona(sx, sy, 0, 532, 1024, 236, 0.8f * m, 14);
             }
             else Zona(sx, sy, 0, 0, 1024, 768, 0.5f, 1);   // el buscador, el disco abierto: casi todo esta tapado; lo poco que se ve, a medias
         }
