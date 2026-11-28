@@ -275,6 +275,10 @@ namespace Rocola
         }
         // mide uno (si no esta ya medido ni midiendose); true si se midio
         internal static long Reubicadas;
+        // las claves del contenido que se miden ahora (en ningun otro trabajador a la vez)
+        private static readonly HashSet<string> clavesEnCurso = new HashSet<string>(StringComparer.Ordinal);
+        private static bool ClaveToma(string clave) { lock (clavesEnCurso) return clavesEnCurso.Add(clave); }
+        private static void ClaveSuelta(string clave) { lock (clavesEnCurso) clavesEnCurso.Remove(clave); }
         private static bool Uno(Pedido p, bool deLaCola)
         {
             bool spotify = p.Ruta.StartsWith("spotify:", StringComparison.Ordinal);
@@ -285,27 +289,43 @@ namespace Rocola
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 // P11: el mismo contenido ya medido con otro nombre (o con otras etiquetas): se pasa sin medir
-                string porQue;
-                if (RocolaOsFichas.Valida(p.Ruta) == null && RocolaOsFichas.Reubica(p.Ruta, out porQue))
+                string porQue, clave = null; bool tengo = false;
+                if (RocolaOsFichas.Valida(p.Ruta) == null)
                 {
-                    Interlocked.Increment(ref Reubicadas);
-                    RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, Path.GetFileName(p.Ruta) + ": " + porQue);
-                    if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya2 && ya2.Alg == RocolaOsMedidaNueva.Algoritmo) return true;
+                    bool paso = RocolaOsFichas.Reubica(p.Ruta, out porQue, out clave);
+                    // (con varios trabajadores: si otro ya mide ESE contenido -una copia, la misma con otras etiquetas-, se espera a que acabe y se
+                    // pasa por su clave, en vez de medirlo dos veces a la vez)
+                    if (!paso && clave != null && !(tengo = ClaveToma(clave)))
+                    {
+                        while (!parar && !(tengo = ClaveToma(clave))) Thread.Sleep(50);
+                        if (parar) return false;
+                        paso = RocolaOsFichas.Reubica(p.Ruta, out porQue, out clave);
+                    }
+                    if (paso)
+                    {
+                        if (tengo) { ClaveSuelta(clave); tengo = false; }
+                        RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, Path.GetFileName(p.Ruta) + ": " + porQue);
+                        if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya2 && ya2.Alg == RocolaOsMedidaNueva.Algoritmo) return true;
+                    }
                 }
-                RocolaOsFicha ficha;
-                RocolaOsMedidaNueva m = Form1.RocolaOsMideCancion(p.Ruta, p.Cadena, p.ZumbidoHz, p.Arreglos, delegate { return parar; }, out ficha);
-                UltimaMs = RocolaOs.Ms(t0);
-                if (m == null) { Interlocked.Increment(ref Fallidas); return false; }
-                if (ficha != null)
+                try
                 {
-                    RocolaOsFichas.Pon(ficha);
-                    if (ficha.Danada || ficha.Mono || ficha.Subsonico || ficha.Enfasis == 1 || ficha.Falso)
-                        RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "ficha de " + Path.GetFileName(p.Ruta) + ": " + ficha.Resumen());
+                    RocolaOsFicha ficha;
+                    RocolaOsMedidaNueva m = Form1.RocolaOsMideCancion(p.Ruta, p.Cadena, p.ZumbidoHz, p.Arreglos, delegate { return parar; }, out ficha);
+                    UltimaMs = RocolaOs.Ms(t0);
+                    if (m == null) { Interlocked.Increment(ref Fallidas); return false; }
+                    if (ficha != null)
+                    {
+                        RocolaOsFichas.Pon(ficha);
+                        if (ficha.Danada || ficha.Mono || ficha.Subsonico || ficha.Enfasis == 1 || ficha.Falso)
+                            RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "ficha de " + Path.GetFileName(p.Ruta) + ": " + ficha.Resumen());
+                    }
+                    RocolaOsMedidaTabla.Pon(m);
+                    Interlocked.Increment(ref Hechas);
+                    if (deLaCola) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "medida al entrar a la cola en " + UltimaMs.ToString("0", CultureInfo.InvariantCulture) + " ms: " + Path.GetFileName(p.Ruta) + ": " + m.Resumen());
+                    return true;
                 }
-                RocolaOsMedidaTabla.Pon(m);
-                Interlocked.Increment(ref Hechas);
-                if (deLaCola) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "medida al entrar a la cola en " + UltimaMs.ToString("0", CultureInfo.InvariantCulture) + " ms: " + Path.GetFileName(p.Ruta) + ": " + m.Resumen());
-                return true;
+                finally { if (tengo) ClaveSuelta(clave); }
             }
             catch (Exception ex) { Interlocked.Increment(ref Fallidas); RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "medir " + Path.GetFileName(p.Ruta), ex); return false; }
             finally { lock (enCurso) enCurso.Remove(k); }

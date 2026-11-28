@@ -315,7 +315,12 @@ rotos, CRC de cuadro, MPEG-2 roto, descarga cortada), `ganancia` (las danadas su
 `estima`, `clave`, `silencios`, `estimab`, `tapa`, `filtros`, `picoreal`, `costo`, `escena` (la rocola entera fuera de pantalla con Ctrl+F4 ->
 Biblioteca, y otra vez con la limpia reetiquetada: pasa sin medir por su clave) y `callada` (deprisa y todos los hilos menos uno). Con el programa de
 ANTES: la orden no existe (todo MAL) y `--prueba-cadena-nueva ganancia` deja `danado_ganancia` a -37,15 LUFS (la limpia a -18,00).
-RESULTADOS
+Resultados (28-11-2026, NativeAOT salvo `andamio`, JIT): `mp3.sh` RESMP3; `cadena-nueva` RESCN; `billar-nuevo` RESBN; `huecos` **62 de 62**;
+`andamio` **101 de 101**; `ganchos.py` TODO BIEN (g510). En la primera vuelta fallaban lo que cambio a proposito: el renglon de la medida
+(21 -> 24 campos) y de la ficha (34 -> 36), la `escena2` (la copia con `cp -a` cambia la fecha de creacion del sello: todas pasan por su clave,
+ninguna se mide), la aplastada de `eqdueno` (mono y con mucho bajo 20 Hz: con el paso alto de P11 su pico sube 5,3 dB con la curva y no 8,3,
+asi que «lo maximo de la curva se quedaba corto» ya no vale con ella; lo estimado sigue sin quedarse corto) y la hoja de `billar-nuevo` (la
+octava pestana, Biblioteca, angostaba las de Ctrl+F4 y el clic en (818,54) caia en otra: ahora solo sale con fichas).
 
 ## Lo no comprobado y lo que queda
 

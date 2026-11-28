@@ -264,15 +264,17 @@ namespace Rocola
         }
         // P11: EL MISMO CONTENIDO CON OTRO NOMBRE (se movio, se copio, o se le cambiaron las etiquetas o la portada): la ficha y las medidas de
         // la A y de la B (las que valgan) se pasan a esta ruta con su sello, sin medir. true si se paso algo. En el hilo de la medida.
-        internal static bool Reubica(string ruta, out string porQue)
+        internal static bool Reubica(string ruta, out string porQue) { string clave; return Reubica(ruta, out porQue, out clave); }
+        // 'clave': la del contenido de este archivo (null si no es MP3 o no se pudo leer), para no medir a la vez dos con el mismo contenido
+        internal static bool Reubica(string ruta, out string porQue, out string clave)
         {
-            porQue = null;
+            porQue = null; clave = null;
             if (ruta == null || ruta.StartsWith("spotify:", StringComparison.Ordinal) || !ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) return false;
             Carga();
-            if (porClave.IsEmpty) return false;
             long l, c, e;
             if (!RocolaOsMedidaTabla.Sello(ruta, out l, out c, out e)) return false;
             RocolaOsInfoMp3 info = RocolaOsInfoMp3.Lee(ruta);
+            clave = info.Clave;
             RocolaOsFicha vieja;
             if (info.Clave == null || !porClave.TryGetValue(info.Clave, out vieja) || vieja.Alg != RocolaOsFicha.Algoritmo) return false;
             if (string.Equals(vieja.Ruta, ruta, StringComparison.OrdinalIgnoreCase) && vieja.Largo == l && vieja.Creada == c && vieja.Escrita == e) return false;

@@ -278,7 +278,7 @@ escena() {   # escena NOMBRE DATOS SEGUNDOS PULSA PIDE [VAR=valor...]
 if [[ " $partes " == *" escena "* ]]; then
   echo "== escena (la rocola de verdad con la cadena nueva: la danada, la mono y la limpia; la misma limpia con otras etiquetas en otra carpeta)"
   d="$W/datos-escena"; rm -rf "$d"; mkdir -p "$d/musica/Grupo Uno/Disco Uno" "$d/musica/Grupo Dos/Disco Dos" "$d/musica/Grupo Tres/Disco Tres" "$d/musica/Grupo Cuatro/Copia"
-  cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"
+  cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"; printf 'biblioteca_hoja=1\n' > "$d/rocola_os.txt"
   cp "$M/corto_danado.mp3" "$d/musica/Grupo Uno/Disco Uno/01 danada.mp3"; cp "$M/corto_mono.mp3" "$d/musica/Grupo Dos/Disco Dos/01 mono.mp3"
   cp "$M/corto_limpio.mp3" "$d/musica/Grupo Tres/Disco Tres/01 limpia.mp3"; cp "$M/corto_etiquetas.mp3" "$d/musica/Grupo Cuatro/Copia/01 copia.mp3"
   # cuatro monedas; a los 16 s las tres; Ctrl+F4 a los 68 s y la pestana Biblioteca (Tab x6: Pantalla, Imagen, Sonido, Spotify, Cadena, Billar, Biblioteca)
