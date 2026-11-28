@@ -4484,11 +4484,11 @@ namespace Rocola
             if (n >= 3) stars.DrawMesh(aurV, n / 3);   // TODO el relleno en UNA sola llamada de dibujo
             // Y encima el BRILLO -el filo de neon y la linea del horizonte- en otra sola llamada, esta
             // sumando luz en vez de tapar. Dos llamadas de dibujo para toda la aurora.
-            int nb2 = mismaMalla && aurHaloCompactoDe == AuroraHaloCompacto ? aurBrilloN
+            int nb2 = RocolaOsVibraToma() ? 0 : mismaMalla && aurHaloCompactoDe == AuroraHaloCompacto ? aurBrilloN   // ROCOLA OS g500: (XP) int nb2 = mismaMalla && aurHaloCompactoDe == AuroraHaloCompacto ? aurBrilloN — con la aurora que vibra (aurora_vibra) el filo de neon y la raya de XP no se arman: las lineas de luz de G (RocolaOs/RocolaOs.AuroraVibra.cs) los sustituyen; sin ROCOLA_OS o con ella apagada, lo de XP
                 : AurBrilloConHalo(aurVb, aurHs, aurNc, aurNi, aurLc, aurLi, Width, au.BaseY, salto, AuroraHaloCompacto);
             aurHaloCompactoDe = AuroraHaloCompacto;
             aurMallaSuelo = suelo; aurMallaSalto = salto; aurMallaN = n; aurBrilloN = nb2; aurMallaBase = au.BaseY; aurMallaAncho = Width; aurMallaAlto = Height; aurMallaOk = true;
-            if (nb2 >= 3) stars.DrawMeshAdd(aurVb, nb2 / 3);
+            if (nb2 >= 3) stars.DrawMeshAdd(aurVb, nb2 / 3); RocolaOsVibraPinta(au, !mismaMalla);   // ROCOLA OS g501: (XP) if (nb2 >= 3) stars.DrawMeshAdd(aurVb, nb2 / 3); — la bruma de la raya y las siete lineas de la aurora que vibra, sumando luz (RocolaOs/RocolaOs.AuroraVibra.cs); sin ROCOLA_OS o con ella apagada, nada
             aurDibujada = n >= 3; aurDibujadaBase = au.BaseY;   // para su reflejo (CieloVivoGpu.cs)
         }
 
