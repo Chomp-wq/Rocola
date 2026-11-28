@@ -67,6 +67,19 @@ namespace Rocola
             try { FileInfo f = new FileInfo(ruta); if (!f.Exists) return false; largo = f.Length; creada = f.CreationTimeUtc.Ticks; escrita = f.LastWriteTimeUtc.Ticks; return true; }
             catch { return false; }
         }
+        // LAS DE TUS CANCIONES con esa cadena (sin Spotify; la B, con sus piezas de ahora): para el techo y el nivel juntos (RocolaOs.SalidaNuevaTecho.cs)
+        internal static List<RocolaOsMedidaNueva> Tuyas(char cadena)
+        {
+            List<RocolaOsMedidaNueva> l = new List<RocolaOsMedidaNueva>();
+            foreach (KeyValuePair<string, RocolaOsMedidaNueva> kv in tabla)
+            {
+                RocolaOsMedidaNueva m = kv.Value;
+                if (m.Cadena != cadena || m.Alg != RocolaOsMedidaNueva.Algoritmo || m.Ruta == null || m.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) continue;
+                if (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora) continue;
+                l.Add(m);
+            }
+            return l;
+        }
         // todas las medidas buenas de esa cadena (lo tipico de la biblioteca: RocolaOsPicosEq.Tipico)
         internal static IEnumerable<RocolaOsMedidaNueva> Todas(char cadena)
         {

@@ -32,7 +32,7 @@ contestar) vuelve sola a `salida_nueva=0` y se reabre. «Apagar la salida nueva�
   mucho 2 s, antes de enseñarse la ventana) por **`hw:CARD=id,DEV=n`** (sin plughw), a **44 100 Hz exactos** (sin remuestrear) y en el primer
   formato que acepte de **S32_LE** (24 bits útiles: los 8 de abajo en 0), **S24_3LE** o **S16_LE**, búfer de 200 ms y periodos de 20 ms, sin
   espera (`snd_pcm_wait` con tope: una tarjeta que deja de pedir 3 s cuenta como caída).
-- **Al abrir, 0,5 s de ceros** antes de nada. Cuando no hay nada que sonar (entre canciones, al saltar, con la rocola callada) también ceros: el
+- **Al abrir, 1 s de ceros** antes de nada (0,5 s hasta el 28-11-2026). Cuando no hay nada que sonar (entre canciones, al saltar, con la rocola callada) también ceros: el
   silencio exacto sale en **0 de verdad** (sin tramar); lo demás, una sola cuantización a 24 bits (o 16) con **TPDF** de un escalón.
 - Cada periodo: la suma de las **fuentes** (cada una por su ganancia, con rampa de 20 ms si cambia) → **el volumen del dueño** (rampa de 10 ms) →
   **la protección en 0 dBFS** (recorte duro; si actúa se cuenta —veces y muestras— y se apunta en la bitácora, como mucho cada 10 s, y en la
@@ -169,21 +169,96 @@ Con la salida nueva la tarjeta es del motor y no se abre otra vez. Dos caminos, 
    hojita) la para; si empieza una canción, se corta sola y la hojita deja de decir la banda. Sin la salida nueva (o con la tarjeta aún sin
    abrir), su `CreaWaveOut` de antes. Probado (parte «prueba», escena «billar», con Ctrl+F4 de verdad fuera de pantalla).
 
-### Medir el convertidor (D12; RocolaOs.SalidaNuevaMide.cs, guion rocola-mide-dac)
+### Medir el convertidor (D12 y P7 del 28-11-2026; RocolaOs.SalidaNuevaMide.cs, guion rocola-mide-dac)
 
-Tonos de 1 kHz a 0, -3, -6, -10 y -20 dBFS (1,6 s cada uno, 0,6 s entre ellos, ~12 s) por la salida, grabados a la vez por la **entrada de
-línea de la placa** (la primera tarjeta que no es HDMI ni USB con grabación; se le pone «Line», Capture a 0 dB y sin refuerzo, por amixer). De
-cada tono, 1 s del medio: se ajusta una senoidal (amplitud, fase, continua y la frecuencia exacta, ±1,5 Hz, porque los relojes de salida y entrada
-no son el mismo) y lo que sobra es el **THD+N**; y su nivel en la entrada. Limpio = la distorsión cerca de la mejor (el doble, o 0,05 %), no más de
-1 % y sin comprimirse frente al de -20 (a 1 dB). **Propone el techo**: el nivel más alto limpio menos 1 dB (como mucho -1). Dice si no llega señal
-(cable, «Line») o si la entrada misma recorta (baja Capture).
+P7 del dueño («medir bien el convertidor»). Una señal de unos 48 s por la salida, grabada a la vez por la **entrada de línea de la placa** (la
+primera tarjeta que no es HDMI ni USB con grabación; se le pone «Line», Capture a 0 dB y sin refuerzo, por amixer), con un cable RCA desde la
+salida del convertidor (el SMSL SU-1) a la entrada azul:
 
-- Desde la rocola: Ctrl+F4 → Sonido → «Más y medir el DAC...» (con la salida nueva abierta): el tono lo da el motor EN EXCLUSIVA (sin el
-  volumen del dueño ni la protección; la música sigue su curso en silencio). Con instrucciones en pantalla; «Guardar techo_dbtp=X» escribe la
-  clave si la cadena nueva ya la declaró (si no, lo dice).
-- Desde la consola de mantenimiento: **`rocola-mide-dac`** (cierra la rocola conservando el estado, como rocola-sonido, prepara la entrada y
-  corre `rocola-xp --mide-convertidor [--salida PCM] [--entrada PCM]` fuera de pantalla; todo en un hilo; lo dicho va también a
-  `/rocola/datos/rocola_sonido.txt`). Sale con 0 si propone un techo, 3 si no.
+| tramo | qué es | qué se saca |
+|---|---|---|
+| silencio, 2 s | no cero exacto: un escalón de tramado de 24 bits (un convertidor que se calla con ceros digitales mediría su silencio apagado) | el **ruido** (dBFS de seno, sin las rayas) y las **rayas del zumbido de 60, 120 y 180 Hz** (dBFS, Hann ±0,5 Hz); referido al máximo del convertidor con lo que llega del de -20 |
+| chasquido | un barrido corto de 30 ms (300 Hz a 8 kHz, -10 dBFS, Hann) | dónde vuelve (correlación normalizada ≥ 0,6, con fracción de muestra): el **retraso de ida y vuelta** (desde que la rocola lo mezcla hasta que vuelve = la tarjeta + el aparato), la **polaridad** (correlación negativa: INVERTIDA) y la alineación de todo lo demás |
+| tonos de **1 kHz, 100 Hz y 6 kHz** | de 0 a -14 dBFS **de 1 en 1 dB** y a -20 (0,6 s cada uno, 0,15 s entre ellos; 48 tonos) | de 0,35 s del medio: senoidal ajustada (amplitud, fase, continua y la frecuencia exacta, ±(0,1 Hz + 400 ppm)); THD+N; la **distorsión** (lo que sobra menos el ruido y el zumbido del silencio); lo que llega (¿se comprime frente al de -20?) y el **pico positivo frente al negativo** (un recorte de un solo lado) |
+| barrido | 15 Hz a 22 kHz en 8 s, -20 dBFS, logarítmico | la **respuesta** por tercios de octava frente a 1 kHz (de ida y vuelta: el convertidor con la entrada) y dónde cae 3 dB |
+
+**Limpio** = la distorsión cerca de la mejor de ese tono (el doble, o 0,05 %) y no más de 1 %, sin comprimirse (0,5 dB) y sin recortar de un solo
+lado (0,5 dB). Por tono, **el techo es el nivel más alto desde el que todo lo de abajo sale limpio, menos 1 dB**; **el techo propuesto es el más
+bajo de los tres** (como mucho -1 dBTP) y dice qué tono lo puso. Si la entrada misma recorta en los escalones de arriba (con 2 Vrms del SU-1
+puede pasar) lo de ahí no vale: dice hasta dónde se pudo medir y que más arriba no se sabe (bajar Capture o un atenuador). Sin señal, lo dice.
+Si la grabación tuvo un xrun, lo dice (puede salir corrido).
+
+**El retraso**: el generador anota cuándo mezcla el chasquido (Stopwatch) y cuándo lo toca la tarjeta (por el motor, `SalidaNueva.TiempoDeCuadro`:
+lo que la tarjeta tenía por delante al escribir; por la consola, `snd_pcm_delay` al escribir ese periodo); la grabación anota en cada lectura el
+último cuadro grabado y la hora (el mínimo de las que caen ±3 s del chasquido). Ida y vuelta = la tarjeta + **el aparato** (USB, óptico,
+convertidor y la entrada, ~1 ms de la entrada incluido). **Los videos** (RocolaOs.SalidaNuevaVideo.cs, `RetrasoVideoAhora`): con una medida de
+ESTA salida, su `audio-delay` = la tarjeta medida (si se midió desde la rocola con el mismo búfer; si no, el búfer) + el aparato medido + lo de
+antes del motor, que sigue calculado (el anillo, la tubería, ALSA); se le pone a mpv al abrirlo y **antes de cada video** (`RocolaOsPropiedad`,
+una línea en Nativo/ReproductorVideo.cs): una medida nueva vale desde el siguiente video. Sin medida, el calculado (277 ms) como antes.
+
+**Lo guardado**: `rocola_medida_salida.txt` (la de la salida que usa la rocola) y `rocola_medida_verde.txt` (la verde de la placa), en los datos
+de rocola-xp: fecha, salida, entrada, búfer, techo y qué tono, ida y vuelta, tarjeta, aparato, ruido, y el texto entero («| ...»). Desde la
+consola solo se guarda si se midió la salida de la rocola (o con `--verde`).
+
+**La salida verde de la placa** («Medir la salida verde» en la hoja, `rocola-mide-dac --verde`): la primera salida que no es HDMI de la tarjeta
+de la entrada de línea, abierta aparte (con la música sonando por la salida nueva, que sigue); si la salida nueva ya es la verde, por el motor.
+
+- Desde la rocola: Ctrl+F4 → Sonido → «Más y medir el DAC...» → **«Medir el convertidor...»** (hoja propia): la señal la da el motor EN
+  EXCLUSIVA (sin el volumen del dueño ni la protección; la música sigue su curso en silencio; «la música manda»). **«Guardar techo N dBTP (y el
+  nivel con él)»** (P8, abajo).
+- Desde la consola de mantenimiento: **`rocola-mide-dac [--verde]`** (cierra la rocola conservando el estado, prepara la entrada y corre
+  `rocola-xp --mide-convertidor [--verde] [--salida PCM] [--entrada PCM]`; lo dicho va también a `/rocola/datos/rocola_sonido.txt`). Sale con
+  0 si propone un techo, 3 si no, 1-2 si no pudo; **arreglado**: antes salía con lo de `tee` (siempre 0); ahora con lo de rocola-xp (por un
+  archivo en /run). Sin `stat`.
+
+### La señal para ajustar el amplificador (P7; RocolaOs.SalidaNuevaAjuste.cs)
+
+Por la salida nueva sola (`SalidaNueva.EmpiezaPrueba`, con el **volumen digital en 0 dB** aunque los botones estén más abajo), 3 minutos o hasta
+«Parar» (y al cerrar su hoja; se corta sola si empieza algo pedido): **ruido rosa en mono a la sonoridad T** (`nivel_lufs=`, calibrado antes de
+sonar con BS.1770 sobre 10 s de la misma sucesión; si su pico real pasara de C - 1, más bajo) y, con el **modo billar guardado, por el tramo de la
+B** (paso alto, curva y bajo virtual: como suena la música); cada 4 s una **ráfaga de medio segundo con el pico en C** (`techo_dbtp=`), de **80 Hz
+y de 1 kHz** alternadas, en lugar del ruido (entran y salen en 10 ms). Su hoja (**«Ajustar el amplificador...»**) dice los pasos en palabras
+sencillas: perillas de micrófono a cero y apagar limitador, compresor, «loudness» o prioridad de micrófono; el master en lo más fuerte que el bar
+necesite; la ganancia del canal hasta que el foquito de recorte apenas parpadee con las ráfagas y bajarla un poco; el día a día con los botones.
+Y lo que suena en grande (ruido o ráfaga, cuánto falta).
+
+**El ruido por bandas del billar** (RocolaOs.Billar2Bandas.cs): ahora a **C - 12 dB eficaces** (-13 con -1 dBTP), todas las bandas al mismo, y
+sin que ningún pico de ninguna pase de C (la cresta de cada sucesión exacta se mide una vez por sesión; si hace falta, el nivel baja); antes -20 dB
+eficaces con picos de -8 a -10. La bitácora dice el nivel.
+
+### El techo y el nivel juntos (P8; RocolaOs.SalidaNuevaTecho.cs)
+
+Cuando el techo C cambia (Techo -1/+1 de la hoja Cadena o «Guardar techo» de la medida), **el nivel se pone con él**: T = C - PLR95 (hacia
+abajo, como mucho -18 LUFS), con PLR95 el percentil 95 de TP' - L' de tus canciones medidas (`rocola_medida_nueva.txt`, con el EQ del dueño de esa
+memoria como en la ganancia; sin Spotify; la B con su huella de ahora); con menos de 20 medidas, 17 dB (lo típico). Con el SU-1 limpio: C = -1 y
+T = -18. El dueño puede mover el nivel a mano después. La hoja Cadena (y la de medir) dicen siempre: «Con techo C y nivel T caben el X % de tus N
+canciones medidas; las demás quedan hasta M dB más bajas (la mitad de ellas, menos de K). Para este techo, el nivel P LUFS (...)». La cuenta es
+de fondo (se rehace al cambiar algo; si solo cambió lo medido, cada 5 s). `RocolaOsMedidaTabla.Tuyas` es lo único nuevo en la tabla.
+
+### La salud (P11; RocolaOs.SalidaNuevaSalud.cs; solo cuenta, no toca el sonido)
+
+- **Sobre el techo**: el motor cuenta las muestras de lo que dan las fuentes por encima de C + 0,1 dB, ANTES del volumen del dueño (lo que la
+  cadena promete), sin las pruebas que ocupan la salida solas; «veces» con 1 s entre ellas; el latido lo apunta (cada 10 s como mucho). Meta:
+  cero. (Solo pruebas: `ROCOLA_SALIDA_NUEVA_TECHO_DB`.)
+- **Cortes de una fuente**: a media canción el anillo de una fuente se queda sin nada y después vuelve a llegar (quien escribe no llegó a tiempo
+  y el motor rellenó con ceros): se cuenta con lo que duró; el final, saltar, la pausa y el video que acaba no cuentan. (Solo pruebas: «hambre MS».)
+- **Lo que Linux dice del aparato**: `/proc/asound/cardN/stream0` de la USB (estado, Format, Bits, canales, ASYNC/ADAPTIVE/SYNC, Rates y la
+  frecuencia de verdad del retorno).
+- **La sonoridad de salida de las últimas 30 canciones**: una pieza de paso en la cadena nueva (una línea en RocolaOs.CadenaNueva.cs, después del
+  EQ del dueño) mide BS.1770 con puertas (`SalidaNuevaSonoridad`: solo la ponderación K, barata) de cada canción que suena entera (30 s o más,
+  desde el principio, al acabar o con el 90 % al empezar otra); salida = eso + su ganancia fija (sin la noche, el fundido ni el volumen). La
+  **dispersión** (desviación típica frente a su objetivo) de las medidas, sueltas y que cabían; meta 0,5 LU o menos. Las del disco en racha, las
+  que el techo dejó más bajas y las estimadas, aparte.
+- **La prueba de ganancia constante** (botón): el mismo ruido rosa (9 s) por la cadena de ahora (A o B, con el EQ del dueño, ganancia fija, como
+  se mide) tal cual y con escalones de +10 y -10 dB: bloque a bloque de 10 ms, lo que sube y baja menos el escalón; vaivén meta 0,1 dB o menos.
+- **Al abrir, 1 s de ceros** (antes 0,5 s): el convertidor en frío tarda en asentarse.
+- vivo.txt: `sobre_techo=` y `cortes=`; la línea de cada hora, también.
+
+### Las hojas (RocolaOs.SalidaNuevaHojaMas.cs)
+
+«Más y medir el DAC...» abre **La salida nueva**: LO QUE ESTÁ ABIERTO (y el volumen a mano) y LA SALUD (con «Probar que la ganancia es
+constante»), y abajo **«Medir el convertidor...»** (instrucciones, medir el convertidor y la verde, lo que dio, «Guardar techo» con cuántas
+caben) y **«Ajustar el amplificador...»** (los pasos y la señal). Capturas en `$W/capturas` de la prueba (mas.png, medir.png, ajustar.png).
 
 ### La hoja Sonido de Ctrl+F4 (RocolaOs.SalidaNuevaHoja.cs; RocolaOs.VentanaSalida.cs)
 
@@ -203,21 +278,25 @@ sonado. (Solo para pruebas: `ROCOLA_SALIDA_NUEVA_PCM`, `ROCOLA_SALIDA_NUEVA_TARJ
 
 Las partes (de fábrica todas menos `bitabit`, que pide `BASE=` con el programa de antes compilado):
 
-| parte | qué comprueba | resultado (28-11-2026, juntada con la A y la B) |
+| parte | qué comprueba | resultado (28-11-2026, P7/P8/P11 juntada con la fase 1 del borrado, JIT) |
 |---|---|---|
-| guiones | rocola-tarjeta y rocola-sonido con BusyBox (1.36 de Ubuntu, sus applets delante en el PATH): lo de antes por número sigue; por nombre con el número de ahora (también renumerado); la guardada que no está → la automática y lo dice; la USB primero SOLO con `salida_nueva=1`; `usar N` por nombre solo con ella; sin `stat` | 15/15 |
-| elige | la elección del motor (`rocola-xp --prueba-salida-nueva elige`): las mismas reglas, con el aviso | 6/6 |
-| convertidor | `rocola-xp --mide-convertidor` con el lazo: recortando desde -10 dBFS, 0/-3/-6 RECORTAN (32/26/17 % de THD+N), -10 y -20 limpios y propone -11; sin recortar, todo limpio y -1; sin señal y con la entrada que recorta, lo dice | 6/6 |
-| flujo | la rocola entera (fuera de pantalla) con tres canciones (44,1/48/32 kHz), un salto a media canción y un video: la tarjeta se abre UNA vez (S32_LE, 44 100 Hz) y no se cierra hasta salir; 0,5 s de ceros de verdad; 24 bits; cada tono a su frecuencia (convertidos dentro); el corte del salto; el control de la tarjeta al 100 % una vez (solo PCM, no Mic); el video por la rocola (48 kHz, medido con ffmpeg a -38 LUFS, ganancia fija +12 dB con el tope: su tono sonó a -32,1 dBFS; sin el modo noche, que a la 1 de la mañana lo bajaba 5 dB); con `frecuencia_salida=44100` en la configuración de XP, la de 48 y la de 32 kHz llegan a la salida nueva a la suya (la cadena no las convirtió ni puso su limitador) y las convierte ella | 18/18 |
+| guiones | rocola-tarjeta y rocola-sonido con BusyBox (1.36 de Ubuntu, sus applets delante en el PATH, `tee` incluido): lo de antes por número sigue; por nombre con el número de ahora (también renumerado); la guardada que no está → la automática y lo dice; la USB primero siempre (salvo con `rocola_os_apagado`); `usar N` por nombre; sin `stat`; `rocola-mide-dac` sale con el código de `rocola-xp` (no el de `tee`) | 17/17 |
+| elige | la elección del motor (`rocola-xp --prueba-salida-nueva elige`): las mismas reglas, con el aviso; y la salida VERDE de la placa para medirla (la de la tarjeta de la entrada de línea, ni la HDMI ni la USB) | 7/7 |
+| convertidor | `rocola-xp --mide-convertidor` con el lazo, siete casos de dos en dos: recortando desde -10 dBFS, 1 kHz de 0 a -9 RECORTA y de -10 a -20 limpio (de 1 en 1 dB), los tres tonos hasta -10, propone -11, a 0 dBFS más del 5 %; el retraso del aparato (15 ms) y de la tarjeta (bajo su búfer); el ruido (-92,9 dBFS); la polaridad y la respuesta plana; sin recortar, los 48 tonos limpios y -1; con menos margen en el grave (100 Hz hasta -13): -14, lo pone el de 100 Hz; un recorte de un solo lado (el negativo desde -6,5): lo dice y -8; el zumbido de 60/120/180 Hz a -80/-86/-90 exacto y el ruido sin él; -3 dB a 11,8 kHz con el paso bajo de 12 kHz; la polaridad INVERTIDA y 40 ms; sin señal (sale con 3); la entrada que recorta: hasta dónde se pudo medir | 14/14 |
+| flujo | la rocola entera (fuera de pantalla) con tres canciones (44,1/48/32 kHz), un salto a media canción y un video: la tarjeta se abre UNA vez (S32_LE, 44 100 Hz) y no se cierra hasta salir; 1 s de ceros de verdad; 24 bits; cada tono a su frecuencia (convertidos dentro); el corte del salto; el control de la tarjeta al 100 % una vez (solo PCM, no Mic); el video por la rocola (48 kHz, medido con ffmpeg a -38 LUFS, ganancia fija +12 dB con el tope: su tono sonó a -32,1 dBFS; sin el modo noche, que a la 1 de la mañana lo bajaba 5 dB); con `frecuencia_salida=44100` en la configuración de XP, la de 48 y la de 32 kHz llegan a la salida nueva a la suya (la cadena no las convirtió ni puso su limitador) y las convierte ella | 18/18 |
 | cadena | la cadena nueva A (`cadena_nueva`) por la salida nueva: tres canciones de 44,1, 48 y 32 kHz, cada una a -18 LUFS por la A (ganancias +16,0, +15,3 y +12,9 dB), coma flotante a la salida, que convierte la de 48 y la de 32 kHz sin limitador; cada tono a su frecuencia; una sola apertura; la protección sin actuar | 8/8 |
-| mide | la medida desde la rocola (el lazo como salida nueva, una canción sonando y el volumen del dueño en -6 dB): la medida va tal cual y propone -11; la tarjeta sigue abierta | 4/4 |
-| prueba | `SalidaNueva.EmpiezaPrueba` (3 s de 500 Hz a 48 kHz) con una canción sonando: la canción antes y después, la prueba en medio a su nivel, lo oído a la mitad y al acabar, una sola apertura; «la música manda»: una de 20 s se corta sola al pedir una canción (a los 3,6 s), lo apunta, y la canción se oye; el ruido por bandas de la hojita «Billar» de Ctrl+F4 (`ROCOLA_OS=1`, `billar_nuevo=1`, el clic en «Tocar las 8 bandas»): por la salida nueva sola, 10,5 s de ruido a -20 dB eficaces hasta Esc, «Suena: 63 Hz 1 de 8» en la captura, una apertura | 14/14 |
-| rendida | una tarjeta que solo da 48 kHz: se rinde, lo apunta y la canción suena por el camino de XP; una que no está: no se rinde, la canción espera al aparato como en XP (ni dañada ni devuelta) | 5/5 |
+| mide | la medida desde la rocola (el lazo como salida nueva, una canción sonando y el volumen del dueño en -6 dB): la señal va tal cual, propone -11, el retraso de ida y vuelta medido con el chasquido (tarjeta bajo su búfer, aparato 15 ms) y con él el `audio-delay` de los videos medido (0,270 s; el calculado, 0,277); la tarjeta sigue abierta; y la salida VERDE aparte (recorta desde -6, propone -7; rocola_medida_verde.txt, sin tocar la del convertidor; la música siguió) | 10/10 |
+| prueba | `SalidaNueva.EmpiezaPrueba` (3 s de 500 Hz a 48 kHz) con una canción sonando: la canción antes y después, la prueba en medio a su nivel, lo oído a la mitad y al acabar, una sola apertura; «la música manda»: una de 20 s se corta sola al pedir una canción (a los 3,6 s), lo apunta, y la canción se oye; el ruido por bandas de la hojita «Billar» de Ctrl+F4 (`ROCOLA_OS=1`, `billar_nuevo=1`, el clic en «Tocar las 8 bandas»): por la salida nueva sola, 10,5 s de ruido a -20 dB eficaces hasta Esc, «Suena: 63 Hz 1 de 8» en la captura, una apertura | 15/15 (y el ruido por bandas del billar a C-12 dB eficaces) |
+| ajuste | la señal de ajuste del amplificador (`ajuste`, normal y con el modo billar): ruido rosa en mono a T (-18 LUFS medido), ráfagas de 80 Hz y 1 kHz con el pico en C, volumen digital en 0 dB aunque el del dueño esté en -6 (ffmpeg: -18,0 LUFS), los dos lados iguales; ráfagas con eficaz -4 y pico -1,00; lo que dice la hoja sonando y «Se paró.»; con el billar, por la curva de la B (20-40 Hz más de 20 dB bajo 400-800 Hz) | 12/12 |
+| salud | tres canciones de ruido rosa (32 s) en discos aparte salen a -18,00 LUFS y la dispersión de las que cabían ≤ 0,05 LU (meta 0,5), dicho en la hoja; un corte de la fuente («hambre 400») contado y apuntado; stream0 del PO100 (S32_LE de 24 bits, ASYNC, 44 100 Hz); nada sobre el techo; la prueba de ganancia constante, vaivén ≤ 0,1 dB; el techo -11 pone el nivel -28 (pocas medidas: lo típico, 17 dB) y -1 lo devuelve a -18, con cuántas caben; con un techo de prueba de -40 dBTP, las muestras sobre él se cuentan y el sonido no cambia (-20,3 dBFS) | 10/10 |
+| rendida | una tarjeta que solo da 48 kHz: se rinde, lo apunta y la canción suena por el camino de XP; una que no está: no se rinde, la canción espera al aparato como en XP (ni dañada ni devuelta) | 1/5: DE ANTES (la fase 1 del borrado ya no se rinde al camino de XP; pasa a «respaldo» en la fase 2, CADENA_NUEVA.md) |
 | volumen | las teclas multimedia: seis toques abajo y dos arriba desde -3 → `volumen_db=-7` guardado; lo que sonó bajó 6,00 dB y subió 2,00 (mesetas del nivel); el silencio puesto y quitado; amixer sin tocar | 5/5 |
 | proteccion | con 40 dB de más (solo pruebas): actúa, se cuenta (veces y muestras) y se apunta; nada pasó de 0 dBFS | 3/3 |
-| hoja | Ctrl+F4 → Sonido con `ROCOLA_OS=1` (capturas): «Encender» guarda `salida_nueva=1` y la prueba y se reabre conservando el estado; al volver abre, pregunta y con «Sí» (Tab, Intro) queda; el bloque cambia; «Más y medir el DAC...» abre su hoja; la prueba sin contestar vuelve sola a `salida_nueva=0` y se reabre | 9/9 |
+| hoja | Ctrl+F4 → Sonido con `ROCOLA_OS=1` (capturas): «Encender» guarda `salida_nueva=1` y la prueba y se reabre conservando el estado; al volver abre, pregunta y con «Sí» (Tab, Intro) queda; el bloque cambia; «Más y medir el DAC...» abre su hoja y desde ella «Medir el convertidor...» y «Ajustar el amplificador...» las suyas (capturas medir.png y ajustar.png); la prueba sin contestar vuelve sola a `salida_nueva=0` y se reabre | 6/10: los 4 MAL son «Encender» y «¿Se oye bien?», que la fase 1 del borrado quitó (fase 2); las hojas nuevas, bien |
 | sin | sin `ROCOLA_OS` y con `salida_nueva=0` (`ROCOLA_OS=salida_nueva-prueba`): ni bitácora ni archivos de la salida nueva; por plughw a 16 bits; la de 48 kHz por el relevo convertida a la de la que sonaba (lo de XP); la salida se cierra al acabar la cola | 6/6 |
 | bitabit | con `salida_nueva=0`, la misma escena (tres canciones con relevos y conversión) con el programa de antes (fee0890) y con el de ahora, sobre la misma foto de la biblioteca ya medida: lo que sonó, igual a 2 escalones de 16 bits como mucho en 1 190 696 cuadros (los dos tramados TPDF de XP, con su semilla de la hora), y el mismo registro de la tarjeta; el 28-11-2026, otra vez con la A y la B juntadas (y apagadas) | 3/3 |
+
+28-11-2026, P7, P8 y P11 juntadas con la fase 1 del borrado (d168568): JIT todas las partes, 132 de 140 (los 8 MAL son `rendida` y «Encender»/«¿Se oye bien?» de `hoja`, que el borrado quita y cambia en su fase 2; las hojas nuevas «Medir el convertidor» y «Ajustar el amplificador», bien); NativeAOT (0 avisos IL/AOT) guiones, elige, convertidor, flujo, mide, prueba, ajuste, salud, volumen y proteccion: TODO BIEN, 111 de 111. Antes de juntar: `cadena-nueva` 94/94 y `salida-audio` 29/29 (JIT); `ganchos.py` TODO BIEN.
 
 28-11-2026, juntada la rama de la cadena nueva (A y B, 48fcdbf/af2d1be/27c8abd) y hecho lo que pidió su agente (la conversión sin el limitador de
 XP, g441-g445; el ruido por bandas del billar por el flujo; «la música manda»): JIT todas las partes de fábrica, 99 de 99 (en dos tandas: la

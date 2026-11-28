@@ -111,7 +111,7 @@ namespace Rocola
                 snd_pcm_hw_params_get_period_size(hw, out per, IntPtr.Zero);
                 if ((r = snd_pcm_sw_params_malloc(out sw)) < 0) { paso = "sw_params_malloc"; error = r; return null; }
                 if ((r = snd_pcm_sw_params_current(p, sw)) < 0) { paso = "sw_params_current"; error = r; return null; }
-                // la reproduccion arranca cuando el bufer esta lleno (los 0,5 s de ceros del principio lo llenan); la captura, al pedirlo
+                // la reproduccion arranca cuando el bufer esta lleno (el segundo de ceros del principio lo llena); la captura, al pedirlo
                 snd_pcm_sw_params_set_start_threshold(p, sw, captura ? 1 : buf);
                 snd_pcm_sw_params_set_avail_min(p, sw, per);
                 if ((r = snd_pcm_sw_params(p, sw)) < 0) { paso = "sw_params"; error = r; return null; }

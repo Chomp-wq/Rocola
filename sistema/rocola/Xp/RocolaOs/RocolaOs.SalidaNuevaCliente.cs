@@ -13,6 +13,9 @@
 //   - y le dice a quien escribe lo que XP le preguntaba a la tarjeta: cuanto cabe (Libres), cuanto ya sono (Sonado: con las marcas que deja
 //     el motor al tomar y lo que la tarjeta lleva sonado), tirar lo que no sono (Vacia: los ultimos 5 ms que iban a sonar se apagan con media
 //     curva de coseno en vez de cortarse a media onda), pausa y cierre.
+// LA SALUD (P11, 28-11-2026; solo se cuenta): si a media cancion el anillo se queda sin nada y despues vuelve a llegar (quien escribe no
+// llego a tiempo y el motor relleno con ceros), es un CORTE DE LA FUENTE: se cuenta con lo que duro (SalidaNueva.CorteDeFuente). El final de
+// una cancion (se vacia y se cierra), saltar (Vacia), la pausa y el video que acaba no son cortes.
 // El convertidor, al final de lo que hay, se queda con su media ventana (96 cuadros, unos 2 ms) esperando lo que sigue: si el anillo se
 // vacia (acabo la cancion, o el que escribe no llego a tiempo) el motor le pide que la saque con ceros detras (Agota) y el siguiente bloque
 // empieza un tramo nuevo. Si la tarjeta se cae, todo lo de la fuente lanza ErrorAlsa con ENODEV (lo que XP trata como «fallo el aparato»:
@@ -156,6 +159,8 @@ namespace Rocola
         internal volatile bool Termina;            // (el video: quien escribe ya no dara mas; lo ultimo se apaga en 5 ms)
         internal bool CanalesAvisados;
         internal long CuadrosRellenados, Tramos;   // cuantas veces se saco la media ventana (para la hoja)
+        private long hambreDesde = -1;             // (la salud) el cuadro de la tarjeta desde el que el motor relleno con ceros; -1: no
+        internal long Cortes;                      // los cortes de esta fuente
 
         internal SalidaNuevaCliente(string nombre, WaveFormat f, int cuadrosBloque, int bloques)
         {
@@ -407,13 +412,14 @@ namespace Rocola
                     anillo[i] *= g; anillo[i + 1] *= g;
                 }
                 puestos = tomados + cola;
+                hambreDesde = -1;   // (saltar no es un corte)
                 escritos = 0; sonadoAntes = 0; generacion++;
                 marcaN = 0;
                 baseOut = puestos;
                 NuevoTramo();
             }
         }
-        public void Pausa(bool si) { pausada = si; }
+        public void Pausa(bool si) { pausada = si; if (si) lock (cerrojo) hambreDesde = -1; }
         public void Cierra() { Vacia(); cerrada = true; }
         internal bool Cerrada { get { return cerrada; } }
         internal bool Vacio { get { lock (cerrojo) return puestos == tomados && dentro == 0; } }
@@ -428,6 +434,9 @@ namespace Rocola
             lock (cerrojo)
             {
                 long hay = puestos - tomados;
+                // (solo pruebas: «hambre MS» del doble, una cancion que no llega a tiempo)
+                if (!tirar && tomados > 0 && SalidaNueva.HambrePrueba(Nombre)) hay = 0;
+                bool agoto = false;
                 if (hay == 0 && etapas != null && dentro > 0)
                 {
                     // se acabo lo que habia: la media ventana del convertidor, con ceros detras, y un tramo nuevo para lo que venga
@@ -435,8 +444,18 @@ namespace Rocola
                     if (a != null && k > 0) Pon(a, k);
                     NuevoTramo();
                     hay = puestos - tomados;
+                    agoto = true;
                 }
                 int toma = (int)Math.Min(hay, n);
+                // LA SALUD: volvio a llegar algo despues de un hueco a media cancion: un corte (lo que duro, en cuadros de la tarjeta)
+                if (tirar) hambreDesde = -1;
+                else if (hambreDesde >= 0 && toma > 0 && !agoto)
+                {
+                    long hueco = tarjeta - hambreDesde;
+                    hambreDesde = -1;
+                    if (hueco > 0) { Cortes++; SalidaNueva.CorteDeFuente(Nombre, hueco); }
+                }
+                if (!tirar && toma < n && tomados + toma > 0 && !cerrada && !Termina && hambreDesde < 0) hambreDesde = tarjeta + Math.Max(0, toma);
                 if (toma <= 0) return 0;
                 float g0 = GananciaActual, g1 = Ganancia;
                 if (tirar) g0 = g1 = 0f;
