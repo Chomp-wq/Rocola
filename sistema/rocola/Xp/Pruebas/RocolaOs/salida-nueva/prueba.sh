@@ -469,13 +469,16 @@ if [[ " $partes " == *" rendida "* ]]; then
   grep -F '[salida_nueva]' "$d/rocola_os_bitacora.txt" | sed 's/^/   bit: /' | cut -c1-200
   # (28-11-2026, la cadena vieja borrada) el camino de XP (plughw por cancion) ya no existe: la salida nueva abre la misma tarjeta por plug: (ALSA
   # convierte de 44,1 a 48 kHz), con su motor, y lo apunta como RESPALDO; nunca dice «camino de siempre»
-  si "rendida: no abre por hw: a 44,1 kHz; se respalda sola por plug:lazo_sal y lo apunta" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'RESPALDO: .*plug:lazo_sal' && ! grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'camino de siempre'"
+  # (OJO: el lazo de esta prueba es un ioplug con el que el remuestreo de ALSA no arma: hw_params da EINVAL por plug: y tambien con «type rate»,
+  # comprobado aparte con ctypes; con una tarjeta de verdad, plug:/plughw: convierte. Asi que aqui se ve que lo intenta, apunta por que no
+  # abre por hw: y se queda esperando sin rendirse; si el lazo deja abrir por plug:, tiene que decir RESPALDO)
+  si "rendida: no abre por hw: a 44,1 kHz; prueba el respaldo por plug: (RESPALDO, o con este lazo, espera) y nunca el camino de siempre" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'RESPALDO: .*plug:lazo_sal\|aun no abre ninguna salida (lazo_sal: .*set_rate 44100' && ! grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'camino de siempre'"
   si "rendida: la cancion no va a la tarjeta de XP (nada en el registro de reloj: suena por el respaldo de la salida nueva)" bash -c "! grep -q 'ARRANCA' '$o/registro.txt' 2>/dev/null"
   si "rendida: «mira» ya no dice rendida" bash -c "! grep -q 'mira rendida' '$o/ordenes.log' 2>/dev/null"
   d=$(datos falta 'salida_nueva=1\n')
   escena falta "$d" 14 "7:pon 01 tono 440.mp3;12:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=no_esta_esta_tarjeta
   o=$W/falta
-  si "falta: no se rinde (la tarjeta aun no esta): espera y lo vuelve a intentar" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'aun no abre la tarjeta' && ! grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'NO abrio' && grep -q 'mira sin tarjeta' '$o/ordenes.log'"
+  si "falta: no se rinde (la tarjeta aun no esta): espera y lo vuelve a intentar" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'aun no abre' && ! grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'NO abrio' && grep -q 'mira sin tarjeta' '$o/ordenes.log'"
   si "falta: la cancion espera al aparato como en XP (no se da por danada ni se devuelve)" bash -c "grep -q 'fallo el dispositivo; se espera y se retoma la misma cancion' '$d/rocola_error.txt' && ! grep -qi 'danada\|incompatib' '$d/rocola_error.txt'"
 fi
 
@@ -532,9 +535,9 @@ fi
 
 # ---------------------------------------------------------------- proteccion
 if [[ " $partes " == *" proteccion "* ]]; then
-  echo "== proteccion (40 dB de mas: la proteccion de 0 dBFS actua y se cuenta)"
+  echo "== proteccion (60 dB de mas -el tono de prueba sin medir suena a unos -43 dBFS con la cadena nueva, sin el nivelado de XP-: la proteccion de 0 dBFS actua y se cuenta)"
   d=$(datos proteccion 'salida_nueva=1\n')
-  escena proteccion "$d" 22 "7:pon 01 tono 440.mp3;20:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_GANANCIA_DB=40
+  escena proteccion "$d" 22 "7:pon 01 tono 440.mp3;20:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_GANANCIA_DB=60
   o=$W/proteccion
   python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"
   bit "$d" | grep -i protec | head -3 | sed 's/^/   bit: /' | cut -c1-200

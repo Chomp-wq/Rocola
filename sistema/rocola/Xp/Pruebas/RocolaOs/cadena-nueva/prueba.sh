@@ -245,7 +245,8 @@ if [[ " $partes " == *" billar "* ]]; then
 fi
 if [[ " $partes " == *" sinros "* ]]; then
   echo "== sinros (sin ROCOLA_OS: la cadena nueva igual, es la unica desde el 28-11-2026; la de XP se borro)"
-  d=$(datos sinros); escena sinros "$d" 62 env -u ROCOLA_OS
+  # (sin ROCOLA_OS no hay ordenes de prueba: una moneda y PONER dos veces, el primer disco de la pared y su primera cancion, como un cliente)
+  d=$(datos sinros); escena sinros "$d" 62 env -u ROCOLA_OS ROCOLA_PULSA="7:67,7.5:67,16:13,17.5:13"
   b="$d/rocola_os_bitacora.txt"
   si "escena sin ROCOLA_OS: sale con 0, con la medida nueva (rocola_medida_nueva.txt) y las canciones por la cadena nueva (la bitacora)" bash -c "[ \$(cat $W/sinros/salio) = 0 ] && [ -s '$d/rocola_medida_nueva.txt' ] && grep -F '[cadena_nueva]' '$b' | grep -q ': ganancia '"
   si "escena sin ROCOLA_OS: sin rocola_os.txt (lo de Rocola OS sigue apagado: solo el sonido)" test ! -e "$d/rocola_os.txt"
