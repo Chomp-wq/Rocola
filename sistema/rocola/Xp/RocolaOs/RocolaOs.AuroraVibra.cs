@@ -119,8 +119,10 @@ namespace Rocola
                     vibE[b] = v * (1f - rep) + RocolaOsAuroraVibra.Quieta[b] * 0.5f * rep;
                 }
                 double ts = AhoraMs() / 1000.0;
-                vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso);
-                vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma);
+                // de dia (la regla 3: el texto blanco a 4,5:1) las lineas suman la mitad de luz; de noche, entera
+                float luz = 0.5f + 0.5f * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro));
+                vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz);
+                vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma, luz);
                 vibListo = true; vibAncho = Width; vibEje = ejeY;
                 RocolaOsAuroraVibra.UltimosVertices = vibN + vibBrN; RocolaOsAuroraVibra.Armados++;
                 RocolaOsAuroraVibra.UltimoArmadoMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; RocolaOsAuroraVibra.TotalMs += RocolaOsAuroraVibra.UltimoArmadoMs;
@@ -133,7 +135,7 @@ namespace Rocola
 
         // LA BRUMA DE LA RAYA (la de hoy: una franja que sube 46 px desde la raya y se desvanece sin borde duro): dos bandas por columna (el tercio
         // de arriba apagado, el resto a .4 y al pie entera). Devuelve cuantos vertices.
-        internal static int RocolaOsVibraBruma(Tarjeta.Vtx[] v, uint[] cPie, float[] bRaya, float ancho, float ejeY, float calma)
+        internal static int RocolaOsVibraBruma(Tarjeta.Vtx[] v, uint[] cPie, float[] bRaya, float ancho, float ejeY, float calma, float luz = 1f)
         {
             int n = 0;
             float yPie = ejeY + 3f, yTop = yPie - 46f, yMed = yTop + 0.55f * 46f;
@@ -142,7 +144,7 @@ namespace Rocola
             for (int i = 0; i <= AurLineaCols; i++)
             {
                 int c = i * salto;
-                float a = bRaya[c] / 0.75f; if (a > 1.25f) a = 1.25f; if (a < 0f) a = 0f; a *= 0.45f * calma; if (a > 1f) a = 1f;
+                float a = bRaya[c] / 0.75f; if (a > 1.25f) a = 1.25f; if (a < 0f) a = 0f; a *= 0.45f * calma * luz; if (a > 1f) a = 1f;
                 uint rgb = cPie[c] & 0x00FFFFFFu;
                 uint cT = AurArgb(rgb, 0f), cM = AurArgb(rgb, a * 0.4f), cP = AurArgb(rgb, a);
                 if (i > 0)
@@ -161,7 +163,7 @@ namespace Rocola
         // cada una de las ocho bandas (0 a 1); t: segundos; calma: 1 normal, 0,35 eligiendo; paso: de cuantos px a cuantos se arma la curva.
         // Devuelve cuantos vertices (30 por tramo en la de arriba y la de abajo, 24 en las de en medio: 5 o 4 bandas de 6).
         internal static int RocolaOsVibraArma(Tarjeta.Vtx[] v, float[] hs, uint[] cPie, uint[] cPunta, float[] bRaya, float[] bFilo, float ancho, float ejeY,
-            float[] e, double t, float calma, int paso)
+            float[] e, double t, float calma, int paso, float luz = 1f)
         {
             float[] amp = vAmp ?? (vAmp = new float[8]), fase = vFase ?? (vFase = new float[8]), k2 = vK2 ?? (vK2 = new float[8]);
             double dos = 2.0 * Math.PI;
@@ -203,7 +205,7 @@ namespace Rocola
                     tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco);
                     float br = bRaya[c] + (bFilo[c] - bRaya[c]) * f;
                     float k = br / 0.75f; if (k > 1.25f) k = 1.25f; else if (k < 0f) k = 0f;
-                    kk[j] = k * al * calma;
+                    kk[j] = k * al * calma * luz;
                 }
                 // el perfil de la cinta (de arriba a abajo): borde apagado, halo, [nucleo parejo si cw > 0], halo, borde apagado
                 for (int j = 1; j <= segs; j++)
