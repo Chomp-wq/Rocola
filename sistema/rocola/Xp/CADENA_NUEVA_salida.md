@@ -296,6 +296,8 @@ Las partes (de fábrica todas menos `bitabit`, que pide `BASE=` con el programa 
 | sin | sin `ROCOLA_OS` y con `salida_nueva=0` (`ROCOLA_OS=salida_nueva-prueba`): ni bitácora ni archivos de la salida nueva; por plughw a 16 bits; la de 48 kHz por el relevo convertida a la de la que sonaba (lo de XP); la salida se cierra al acabar la cola | 6/6 |
 | bitabit | con `salida_nueva=0`, la misma escena (tres canciones con relevos y conversión) con el programa de antes (fee0890) y con el de ahora, sobre la misma foto de la biblioteca ya medida: lo que sonó, igual a 2 escalones de 16 bits como mucho en 1 190 696 cuadros (los dos tramados TPDF de XP, con su semilla de la hora), y el mismo registro de la tarjeta; el 28-11-2026, otra vez con la A y la B juntadas (y apagadas) | 3/3 |
 
+28-11-2026, P7, P8 y P11 juntadas con la fase 1 del borrado (d168568): JIT todas las partes, 132 de 140 (los 8 MAL son `rendida` y «Encender»/«¿Se oye bien?» de `hoja`, que el borrado quita y cambia en su fase 2; las hojas nuevas «Medir el convertidor» y «Ajustar el amplificador», bien); NativeAOT (0 avisos IL/AOT) guiones, elige, convertidor, flujo, mide, prueba, ajuste, salud, volumen y proteccion: TODO BIEN, 111 de 111. Antes de juntar: `cadena-nueva` 94/94 y `salida-audio` 29/29 (JIT); `ganchos.py` TODO BIEN.
+
 28-11-2026, juntada la rama de la cadena nueva (A y B, 48fcdbf/af2d1be/27c8abd) y hecho lo que pidió su agente (la conversión sin el limitador de
 XP, g441-g445; el ruido por bandas del billar por el flujo; «la música manda»): JIT todas las partes de fábrica, 99 de 99 (en dos tandas: la
 primera se cortó tras `mide` por editar el guion mientras corría; todo lo de antes de eso, bien) y `bitabit` contra fee0890 3 de 3; NativeAOT
