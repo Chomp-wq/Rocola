@@ -171,8 +171,8 @@ if [[ " $partes " == *" teclado "* ]]; then
   # tres veces derecha: brillo 3; y Escape.
   # (con las pestanas Sonido y Archivos, dos Tab mas desde la primera pestana hasta la barra; salida-audio, 21-11-2026: con la pestana Sonido,
   # otro mas; el 27-11-2026 el navegador se quito y con la pestana Spotify son 5 Tab: Pantalla, Sonido, Spotify y Archivos; con la pestana Imagen, 6;
-  # con la pestana Cadena de la cadena de sonido nueva, 27-11-2026, 7)
-  P="6:17+115,7:9,7.1:9,7.2:9,7.3:9,7.45:9,7.6:9,7.7:9,7.8:35,8.05:9,8.3:9,8.6:13,11:9,11.4:13,13:9,13.2:9,13.4:9,13.6:39,13.8:39,14:39,16:27"
+  # con la pestana Cadena de la cadena de sonido nueva, 27-11-2026, 7; con la cadena nueva la unica, 28-11-2026, la pestana Billar siempre: 8)
+  P="6:17+115,7:9,7.1:9,7.2:9,7.3:9,7.45:9,7.6:9,7.7:9,7.75:9,7.8:35,8.05:9,8.3:9,8.6:13,11:9,11.4:13,13:9,13.2:9,13.4:9,13.6:39,13.8:39,14:39,16:27"
   abre teclado "$d" "$P" "10:teclado-pregunta,15:teclado-guardado" 19 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM"
   k="$o/kms.txt"; sed 's/^/   kms: /' "$k" | cut -c1-110
   si "sale con 0" test "$(cat $o/salio)" = 0
@@ -260,7 +260,8 @@ if [[ " $partes " == *" sin "* ]]; then
   echo "== sin ROCOLA_OS: Ctrl+F4 no hace nada y nada se lee ni se pone (XP tal cual)"
   d=$(datos sin); rm -f "$d/rocola_os.txt"; printf 'modo=1920x1080@60\nbrillo=25\n' > "$d/rocola_pantalla.txt"; cp "$d/rocola_pantalla.txt" "$W/sin-antes.txt"
   abre sin "$d" "6:17+115,7:67" "8:sin" 10 TERM ROCOLA_KMS_SIMULADO="$SIM"
-  si "sin: ni KMS simulado ni nada de Rocola OS (sin kms.txt, ni bitacora, ni RocolaOs en la traza)" bash -c "[ ! -e '$W/sin/kms.txt' ] && [ ! -e '$d/rocola_os_bitacora.txt' ] && ! grep -q RocolaOs '$W/sin/traza.txt'"
+  # (28-11-2026: la cadena, la medida y la salida nuevas van tambien sin ROCOLA_OS: su latido y su bitacora si salen; de la pantalla, nada)
+  si "sin: ni KMS simulado ni nada de la pantalla de Rocola OS (sin kms.txt, nada de [pantalla] en la bitacora, de RocolaOs en la traza solo el latido de la cadena nueva)" bash -c "[ ! -e '$W/sin/kms.txt' ] && ! grep -qF '[pantalla]' '$d/rocola_os_bitacora.txt' 2>/dev/null && ! grep RocolaOs '$W/sin/traza.txt' | grep -qv 'RocolaOs:latido'"
   si "sin: rocola_pantalla.txt no se toca (aunque diga 1920x1080) y la pantalla es la de siempre" bash -c "cmp -s '$d/rocola_pantalla.txt' '$W/sin-antes.txt' && grep -q 'Pantalla: 1024x768 fuera de pantalla' '$W/sin/salida.txt'"
   si "sin: con Ctrl+F4 ninguna hoja (la captura es la pantalla de la rocola)" bash -c "! grep -q 'dialogo' '$W/sin/traza.txt'"
   # y contra la referencia congelada: la misma escena (Ctrl+F4 a los 6 s, una moneda a los 7 y Ctrl+Alt+Q tres veces, como «cierreq»: con SIGTERM la referencia en JIT y este en NativeAOT no cierran igual, por eso el nivel 0 no corre «sigterm» en NativeAOT) con corre.sh
