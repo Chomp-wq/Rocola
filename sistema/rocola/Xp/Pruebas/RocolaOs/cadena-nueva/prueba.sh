@@ -234,7 +234,11 @@ if [[ " $partes " == *" billar "* ]]; then
   si "escena billar: las cuatro por la B con su medida, las del disco con la del disco" bash -c "[ \$(grep -F '[cadena_nueva]' '$b' | grep -c '] B .*: ganancia ') = 4 ] && ! grep -F '[cadena_nueva]' '$b' | grep -q 'sin medir' && [ \$(grep -F '[cadena_nueva]' '$b' | grep -c 'media.mp3: ganancia .* (el disco (2 de 2') = 2 ]"
   si "escena billar: el disco entero y la fuerte a -18 LUFS a 0,5 LU despues de las piezas del billar ($(val billar disco 2) y $(val billar fuerte 2))" py "abs($(val billar disco 2) + 18) <= 0.5 and abs($(val billar fuerte 2) + 18) <= 0.5"
   si "escena billar: sin pasar el techo de -1 dBTP ($(val billar media1 3), $(val billar media2 3) y $(val billar fuerte 3))" py "max($(val billar media1 3), $(val billar media2 3), $(val billar fuerte 3)) <= -0.7"
-  si "escena billar: el ruido de los escalones de +-10 dB sale con la misma ganancia en cada escalon (las medianas a $(num "$o/constante.txt" escalones_db) dB; cada bloque varia lo que la curva del billar le hace a su tono)" py "$(num "$o/constante.txt" escalones_db) <= 0.05 and $(num "$o/constante.txt" escalones) >= 5"
+  # (28-11-2026, con el bajo virtual por bandas encendido de fabrica en la B: tope 0,1 dB) el MP3 codifica distinto cada escalon (LAME a otro
+  # nivel), asi que lo que entra no es el mismo trozo escalado: con la B, que no es plana, y el bajo virtual, que vive del grave, las medianas
+  # se apartan 0,05 dB. Con el trozo exacto de antes del MP3 el tramo B sale a 0,000 dB entre escalones con y sin el bajo virtual (billar-nuevo,
+  # parte «pasa» y su «constante»: lo de no depender del nivel lo mide esa); aqui, del MP3, 0,014 dB sin el bajo y 0,020 con el, el tramo solo.
+  si "escena billar: el ruido de los escalones de +-10 dB sale con la misma ganancia en cada escalon (las medianas a $(num "$o/constante.txt" escalones_db) dB; cada bloque varia lo que la curva del billar le hace a su tono y el MP3 codifica distinto cada escalon)" py "$(num "$o/constante.txt" escalones_db) <= 0.1 and $(num "$o/constante.txt" escalones) >= 5"
   si "escena billar: ningun fallo de la cadena nueva ni de las piezas del billar en rocola_error.txt" bash -c "! grep -q 'Rocola OS: cadena_nueva\|Rocola OS: medida_nueva\|Rocola OS: billar_nuevo\|la hojita' '$d/rocola_error.txt' 2>/dev/null"
 fi
 if [[ " $partes " == *" hoy "* ]]; then

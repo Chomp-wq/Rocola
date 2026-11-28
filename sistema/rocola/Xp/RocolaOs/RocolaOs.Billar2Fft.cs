@@ -53,10 +53,14 @@ namespace Rocola
         internal RocolaOsBillar2Fft(int n) { t = Tablas.De(n); zr = new double[t.H]; zi = new double[t.H]; }
 
         // LA COMPLEJA DE H, en su sitio (sin escalar; inversa: con el giro conjugado y dividida entre H)
-        private void Compleja(bool inversa)
+        private void Compleja(bool inversa) { Compleja(zr, zi, inversa, true); }
+        // (28-11-2026) LA COMPLEJA DE H SOBRE OTROS ARREGLOS (de H cada uno), SIN DIVIDIR: el bajo virtual por bandas (RocolaOs.Billar2Bajo.cs) la
+        // usa para la senal analitica de cada banda a la tasa baja (una instancia de N = 2·M para una compleja de M puntos)
+        internal int H { get { return t.H; } }
+        internal void ComplejaSinEscala(double[] r, double[] m, bool inversa) { Compleja(r, m, inversa, false); }
+        private void Compleja(double[] r, double[] m, bool inversa, bool escala)
         {
             int h = t.H;
-            double[] r = zr, m = zi;
             int[] br = t.Bits;
             for (int i = 1; i < h; i++)
             {
@@ -79,7 +83,7 @@ namespace Rocola
                         r[j] += tr; m[j] += ti;
                     }
             }
-            if (inversa) { double s = 1.0 / h; for (int i = 0; i < h; i++) { r[i] *= s; m[i] *= s; } }
+            if (inversa && escala) { double s = 1.0 / h; for (int i = 0; i < h; i++) { r[i] *= s; m[i] *= s; } }
         }
 
         // ADELANTE: x (N reales, desde 'desde') -> su espectro de k = 0..N/2 en re e im (N/2 + 1 cada uno). X[k] = suma x[n] e^(-2 pi i k n / N).

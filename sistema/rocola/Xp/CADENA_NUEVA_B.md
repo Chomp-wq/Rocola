@@ -15,7 +15,7 @@ sin subwoofer, varias en paralelo en el mismo amplificador, sala ruidosa. La B t
 | `RocolaOs.Billar2.cs` | la funcion `billar_nuevo`, sus claves de `rocola_os.txt`, los parametros, la huella, el diseno de fondo y `RocolaOsCadenaB.Arma/Huella` (el contrato del marco) |
 | `RocolaOs.Billar2Etapa.cs` | EL TRAMO B: una sola pieza (`IRocolaOsPieza`) con mono -> paso alto (y noche) -> curva -> bajo virtual; el disco continuo |
 | `RocolaOs.Billar2Curva.cs` | la curva (objetivo, afinacion, claridad), el paso alto, el diseno del FIR (`RocolaOsBillar2Diseno`) y la afinacion de varios puntos (`RocolaOsBillar2Afinacion`) |
-| `RocolaOs.Billar2Bajo.cs` | el bajo virtual fijo: |x| y sus filtros |
+| `RocolaOs.Billar2Bajo.cs` | el bajo virtual por bandas (28-11-2026): las bandas de 1/3 de octava, sus armonicos exactos, los filtros de despues y la vuelta a la tasa entera |
 | `RocolaOs.Billar2Fft.cs` | la FFT real en coma flotante doble |
 | `RocolaOs.Billar2Bandas.cs` | el ruido rosa por bandas EN MONO para afinar con el celular |
 | `RocolaOs.Billar2Hoja.cs` | la hojita «Billar» de Ctrl+F4 |
@@ -34,8 +34,9 @@ Las claves (todas con su valor de fabrica; se leen al armar cada cancion: un cam
 | `billar_afinacion` | 1 | usar lo medido con el celular (si un punto tiene las bandas de la voz) |
 | `billar_afina_pond` | C | la app mide en dBA (A) o dBC (C) |
 | `billar_afina_1` ... `_8` | (vacio) | lo que marco la app en cada punto: `63;125;250;500;1k;2k;4k;8k` en dB, `x` = sin anotar |
-| `billar_bajo_virtual` | 0 | el bajo virtual fijo (decide la prueba ciega: regla 5 de la §1) |
-| `billar_bajo_virtual_db` | -8 | su mezcla, de -14 a -4 dB |
+| `billar_bajo_virtual` | **1** | el bajo virtual por bandas (encendido de fabrica: decision del dueno del 28-11-2026, §4) |
+| `billar_bajo_virtual_modo` | impares | sus armonicos: `impares` (2.o, 3.o, 4.o y 6.o: la nota que se toco) o `pares` (2.o, 4.o y 6.o: una octava arriba) |
+| `billar_bajo_virtual_db` | -10 | su mezcla, de -14 a -6 dB |
 
 ## 1. El mono completo: (L + R)/2
 
@@ -144,32 +145,86 @@ Medido (`afinacion`): ocho puntos iguales dan la forma de uno sin dispersion; un
 de 63 Hz +15 dB: se quita (queda en +0,00); un hueco de 7 dB en 1 kHz no sube; una banda que cambia 5 dB entre puntos no sube; los topes (-6,
 +3, +2 y 0 en 63 Hz); un punto sin 250 Hz no vale; un local plano medido en dBA sale plano; el texto de `rocola_os.txt` va y vuelve.
 
-## 4. El bajo virtual fijo (apagado: decide la prueba ciega)
+## 4. El bajo virtual por bandas (ENCENDIDO de fabrica en la B, 28-11-2026)
 
-Las bocinas no dan lo de debajo del paso alto; el oido reconstruye un bajo que no suena si oye sus armonicos. Aqui sin NADA que siga a la
-senal (el `DeepBassProvider` de hoy tiene envolvente y por eso no entra en la cadena nueva):
+Las bocinas no dan lo de debajo del paso alto; el oido reconstruye un bajo que no suena si oye sus armonicos. Decision del dueno del 28-11-2026
+(«la cadena nueva es la unica [...] el bajo virtual por bandas encendido en la B»; sustituye «decide la prueba ciega»). Lo rehizo un agente Opus
+el 28-11-2026 a partir de la revision de ese dia (scratchpad `mejoras-audio/revision/`, `s3_bajo.py`, `s3c_impares.py`); las cuentas previas
+de este diseno, en el scratchpad `bajo-bandas/` (`sim.py`, `s1.py` a `s5.py`).
 
-- **La fuente**: lo que el paso alto quita (`1 - |paso alto|`, de fase cero, de la misma FFT de cada bloque), sin lo de debajo de 25 Hz
-  (Butterworth de 2.o orden) para no hacer armonicos de un retumbe.
-- **La no linealidad: |x|.** Es homogenea de grado 1: `|a·x| = a·|x|` para todo `a >= 0`. Todo lo demas del camino es lineal y fijo, asi que
-  el bajo virtual entero cumple `BV(a·x) = a·BV(x)`: si la cancion sube 20 dB, los armonicos suben exactamente 20 dB, nunca cambia su
-  proporcion con la musica. Es la UNICA funcion sin memoria que cumple eso y hace armonicos: `f(a x) = a f(x)` para todo `a > 0` obliga a
-  `f(x) = p·x` para `x > 0` y `q·x` para `x < 0`, o sea `p'·x + q'·|x|`; lo lineal no hace armonicos. `x·|x|` (lo que sugeria el plan) es de
-  grado 2: con 20 dB mas, 40 dB mas de armonicos (no vale). `|x|` hace armonicos pares: el 2.o a -7,5 dB del tono (4/3pi), el 4.o 14 dB debajo
-  de el, el 6.o 21.
-- **La continua y lo que se mueve despacio**: |x| lleva continua (2/pi de la amplitud) que sube y baja con el grave (una envolvente). La quita
-  EXACTA un paso alto Butterworth de 4.o orden en el mismo corte de las bocinas (dos bicuadradas con su cero doble en continua; la suma de sus
-  coeficientes es 0 exacto en coma flotante): a 10 Hz quita 72 dB. Arriba, un paso bajo de 2.o orden en 4 veces el corte (320 Hz): armonicos
-  solo en la banda que las bocinas si dan, sin zumbido.
-- **La mezcla** (`billar_bajo_virtual_db`, -8 de fabrica, de -14 a -4): donde queda el 2.o armonico de un tono de la fuente frente a ese tono.
-  Medido: un tono de 45 Hz a 0 dBFS da su 2.o armonico (90 Hz) a -10,8 dB del tono (los -8 de la mezcla, -0,9 de la fuente en 45 Hz y -1,4 del
-  paso alto en 90 Hz), el 4.o a -23,7 y el 6.o a -32,5.
-- **Homogeneo, medido** (`bajo`): de -20 a 0 dBFS el 2.o armonico sube 20,0000 dB, y muestra a muestra lo de 0 dBFS es 10 veces lo de -20
-  (1,6e-7 del pico). Sin continua (2,8e-11 de su eficaz).
-- **Sin aliasing, medido**: con tonos de 35, 45 y 70 Hz de periodos justos en una ventana de 65 536 cuadros, todo lo armonico cae en sus
-  multiplos y lo doblado por arriba de 22 kHz cae fuera: lo mas alto fuera de los armonicos queda de -102 a -109 dB del 2.o armonico. No hace
-  falta sobremuestrear (|x| baja 12 dB por octava y la fuente casi no tiene nada encima de 2 veces el corte).
-- Va despues de la curva (el orden del plan): sus armonicos no pasan por la afinacion.
+**Por que se rehizo.** El de antes era `|x|` de TODO el grave junto. Con dos notas a la vez (el bajo en 41,2 Hz y el bombo en 55) `|x|` de la
+suma sacaba lo mas fuerte en 96 Hz = 41 + 55: una nota que no esta (la intermodulacion con 7 dB mas energia que los armonicos). Y `|x|` solo da
+armonicos PARES (2f, 4f, 6f): con ellos el oido arma una nota una octava arriba, no la que se toco.
+
+**Como es ahora** (`RocolaOs.Billar2Bajo.cs`; todo dentro del tramo, sin ganchos):
+
+1. **La fuente**, la de antes: lo que el paso alto quita (`1 - |paso alto|`), sin lo de debajo de 25 Hz (Butterworth de 2.o orden).
+2. **Las bandas de 1/3 de octava**, con orillas en las nominales (IEC 61260) hasta el paso alto: con 80 Hz, siete bandas (<25, 25-31,5,
+   31,5-40, 40-50, 50-63, 63-80 y >80 Hz; la de abajo y la de arriba abiertas); con 150 Hz, diez. Orillas de coseno de +-0,15 octavas, como
+   resta de dos subidas: los pesos suman 1 exacto (0 de error medido de 5 Hz a 2 kHz) y las bandas suman la fuente.
+3. **La senal analitica de cada banda** `z = x + j·H(x)` sale de la MISMA FFT del bloque del tramo: cada banda es un FIR complejo de fase cero
+   (la parte real par, la de Hilbert impar) de +-Kb coeficientes (2 101 a 80 Hz: 48 ms), dentro de lo que el tramo ya lee por delante, asi que
+   el solapar y guardar le vale igual que al paso alto. Se calcula a **1/8 de la tasa** (5 513 Hz; una FFT compleja de 1 024 por banda y
+   bloque): basta, porque lo que sale es grave.
+4. **Los armonicos exactos**: con `u = z/|z|` (la fase de la banda) y `A = |z|`, el armonico n es `A·Re(u^n) = A·cos(n·fase)`: el polinomio de
+   Chebyshev de grado n de la banda normalizada por su envolvente (`Re(z^3)/|z|^2` es el 3.o; Oo, Gan y Hawksford, JAES 2011). Con una nota
+   es EXACTAMENTE su armonico, nada mas: sin continua, sin envolvente (la «continua» de `|x|` subia y bajaba con el grave), sin la serie
+   infinita de `|x|` (sin aliasing). Dos modos (`billar_bajo_virtual_modo=`):
+   - **impares (de fabrica)**: 2.o, 3.o, 4.o y 6.o con pesos 1, 0,6, -0,2 y 3/35 (la serie de `|x|` de una nota mas el 3.o de la revision).
+     Con 2f, 3f y 4f seguidos el oido arma la FUNDAMENTAL: la nota que se toco.
+   - **pares**: 2.o, 4.o y 6.o con las alturas de `|x|` (1, -0,2, 3/35): lo mismo que `|x|` de cada banda con una nota, sin su continua, sin
+     lo de arriba del 6.o (que el paso bajo de despues quita casi entero) y sin aliasing. Suena una octava arriba, como el de antes. Se eligio
+     asi y no `|x|` literal por banda porque `|x|` necesita la tasa entera (7 FFT inversas de 8 192 mas por bloque) y lleva la envolvente; con
+     una nota, la intermodulacion y el espectro son los de `|x|` por banda (comprobado en numpy: `s3.py`, «absx» contra «pares», 0,3 dB).
+5. **Homogeneo de grado 1**: con `a·z`, `u` no cambia y `A` pasa a `a·A`; lo demas es lineal y fijo. Si la cancion sube 20 dB, los armonicos
+   suben exactamente 20 dB: **no mueve el nivel** (ni ataques, ni caidas, ni nada que siga a la musica).
+6. **Despues, a la tasa baja**: la suma de las bandas por el paso alto Butterworth de 4.o orden en el corte (lo que caeria donde las bocinas no
+   suenan) y el paso bajo de 2.o en 4 veces el corte (320 Hz), los de antes pero a 5,5 kHz.
+7. **De vuelta a la tasa entera sin costo**: lo de la tasa baja con ceros entre muestra y muestra, por un paso bajo de fase cero de +-96
+   coeficientes (Kaiser beta 9; plano hasta 1,4 kHz, -41 dB en 3,9 kHz, -166 en 5,5), con la mezcla, se SUMA AL ESPECTRO DEL BLOQUE antes de
+   su FFT inversa (la misma del paso alto y la curva): ya no hay la otra inversa del de antes ni nada por muestra a 44,1 kHz.
+8. **La mezcla** (`billar_bajo_virtual_db=`, **-10 de fabrica, de -14 a -6**): donde queda el 2.o armonico de una nota de la fuente frente a
+   esa nota (antes de los filtros de despues). Medido con una nota de 45 Hz a 0 dBFS: 2.o -11,0 dB, 3.o -16,0, 4.o -23,9, 6.o -32,7; en
+   pares el 3.o y el 5.o a -196 dB.
+9. **La medida de la cancion lo cuenta**: el tramo que arma el marco para medir (`r.Midiendo`) es el mismo con el bajo virtual, y la huella
+   lleva `;bv2;MODO;DB` (la `;bv;` del de antes ya no vale): la ganancia fija se mide con el.
+
+**El disco continuo, igual de exacto que el resto del tramo.** La tasa baja va en una REJILLA FIJA de la pista: los cuadros `t` con
+`(t + Fase)` multiplo de 8; la siguiente del mismo disco hereda la Fase corrida por el largo de la anterior (pegadas, es la misma rejilla), el
+estado de los filtros de despues y lo ultimo entregado a la tasa baja (lo que el paso bajo de vuelta necesita de antes del bloque). Lo de
+despues del bloque sale de una vista adelantada que no toca el estado. Medido: modo exacto 3,7e-9 (-150 dB del eficaz; con el de antes 1,9e-9)
+y, con el empalme, el escalon del cambio 0,0007 del eficaz y, pasados 200 ms, igual que una sola pista (3,7e-9). En el empalme, lo que le falto
+a la ultima de la anterior se descuenta de la senal analitica de cada banda en rampa de 25 ms (como el resto del tramo).
+
+**Lo que se mide** (`bajo` en la prueba; NativeAOT y JIT iguales):
+
+| Dos notas a -6 dBFS cada una | el de antes (`|x|` de todo) | impares | pares |
+|---|---|---|---|
+| mi1 41 Hz (bajo) + bombo 55 | +7,0 dB | -12,9 | -14,8 |
+| fa1 + sib1 (tuba) | +6,1 | -16,0 | -18,3 |
+| sol1 49 + bombo 60 | +5,7 | -4,1 | -6,0 |
+| la1 55 + do2 65 | +4,7 | -5,9 | -7,4 |
+| mi1 + si1 (quinta) | +5,8 | -22,0 | -23,6 |
+| la1 + re2 (cuarta) | +0,6 | -22,6 | -25,8 |
+| re1 37 + la1 55 (bombo) | +7,8 | -16,2 | -18,8 |
+| fa#1 + si1 | +5,2 | -10,9 | -14,5 |
+| **promedio** | **+5,4** | **-13,8** | **-16,2** |
+
+(la energia de la intermodulacion, hasta el orden 8 de cada nota, frente a la de los armonicos de las dos). Lo que sale con mi1 + bombo de 55:
+el de antes, lo mas fuerte es 96,2 Hz (la nota inventada) a -10,7 dB y los armonicos de verdad a -19,5 y -21,7; impares, 82,1 y 110,4 Hz (los
+2.os) a -13,7 y -14,0, 123,1 y 165,5 (los 3.os) a -18,0 y -19,0, y la de 96,2 Hz baja a -26,3 dB.
+
+**Lo que no se puede con las bandas**: dos notas en la MISMA banda (sol1 con un bombo de 60 Hz, la1 con do2: 3 a 4 semitonos) se mezclan igual
+(-4 a -7 dB). Y la separacion de las bandas la limita lo que el tramo lee por delante (+-48 ms): con filtros ideales (infinitos) la revision
+llegaba a -42 dB con mi1 + bombo; con 100 ms por delante (otra FFT de 16 384 y la primera lectura de 272 ms, demasiado para Spotify) seria unos
+-23 de promedio (`s3.py`). Mas largos tambien dan mas eco previo: un FIR de fase lineal de una banda estrecha suena un poco antes del golpe.
+Medido con un bombo de 55 Hz: lo que el bajo virtual suma antes del golpe es -19,7 dB de su energia (-20 dB de su pico a 5-20 ms antes, -25 a
+30 ms, nada desde 55 ms); se eligio la ventana de las bandas (Tukey 0,5) por eso: con 0,3 separaba 1,5 dB mejor pero con 4 dB mas de eco
+previo (`s5.py`). Como el bajo virtual va 10 dB debajo del grave, ese eco previo queda unos -30 dB frente al golpe, menos que el del propio paso
+alto (-23 dB desde 29 ms antes).
+
+**Sin aliasing**: con una nota (35, 45 y 70 Hz, periodos justos) lo mas alto fuera de sus armonicos queda de -147 a -152 dB del 2.o armonico; con
+dos (40,4 + 56,5 Hz, bins multiplos de 12), lo mas alto fuera de sus combinaciones a -150 dB.
 
 ## 5. La hojita «Billar» de Ctrl+F4
 
@@ -182,7 +237,8 @@ derecha delante de «Archivos» (en 818,54 de la pantalla de 1024x768, con o sin
   dBA / dBC», «Borrar este punto», «Traer la de Ctrl+F3» (la de un punto de la cadena de hoy, al punto elegido) y cuantos puntos valen.
 - **LA CURVA DEL BILLAR**: el dibujo (la `CurvaEqView` de Ctrl+F3: lo que hace la B -paso alto y curva-, la curva del dueno de la memoria del
   billar y la suma), lo que la afinacion corrige banda por banda y por que una no sube, y los mandos: paso alto (de 5 en 5 Hz), agudos por
-  octava (de 0,25 en 0,25), las dos campanas de la claridad (de 0,5 en 0,5 dB), «Usar la afinacion del celular», «Bajo virtual» y su mezcla.
+  octava (de 0,25 en 0,25), las dos campanas de la claridad (de 0,5 en 0,5 dB), «Usar la afinacion del celular», «Bajo virtual por bandas» (encendido), su mezcla (de -14 a -6 dB) y sus armonicos («Impares (nota)» /
+  «Pares (octava)»; en (757, 602) y (893, 602) de la pantalla de 1024x768).
 
 Cada cambio se guarda al momento en `rocola_os.txt` y vale desde la siguiente cancion (la que se vuelve a medir: cambia la huella). El ruido por
 bandas suena por su propia salida (`CreaWaveOut`, como la prueba de bocinas de XP) con la rocola callada: **con la salida nueva (siempre abierta
@@ -201,7 +257,7 @@ en `hw:`) eso choca**: el agente de la salida tiene que darle un camino (ver §6
 - **El disco continuo** (`Sigue(IRocolaOsPieza anterior)`, como pide el contrato). EL MODO EXACTO: si `Sigue` se llama ANTES de que acabe la
   pista de antes (al preparar el relevo), la de antes, al acabar su origen, lee los primeros K cuadros (50 ms) del origen de la siguiente (en el
   hilo del sonido), sale con ellos y se los pasa a la siguiente, que empieza por ellos: lo que sale es cuadro a cuadro lo de las dos pistas
-  pegadas en una sola (0 de diferencia; 1,9e-9 con el bajo virtual). Si `Sigue` llega tarde (la de antes ya acabo): EL EMPALME, como el grave
+  pegadas en una sola (0 de diferencia; 3,7e-9 con el bajo virtual por bandas, §4). Si `Sigue` llega tarde (la de antes ya acabo): EL EMPALME, como el grave
   en mono de hoy: sin escalon en el cambio (el salto de la muestra -1 a la 0 es el de la musica), pero la cola de la de antes (sus ultimos 50
   ms) salio como si despues viniera silencio: el paso alto deja pasar ahi la mitad del grave que quita (+4,9 dB sobre el eficaz de lo que sale
   con un bajo muy cargado) y lo de arriba de 1 kHz cambia -14 dB del eficaz alrededor del cambio: un posible chasquido. Por eso EL MARCO DEBE
@@ -220,6 +276,9 @@ de lo pesado (`flock -o /root/rocola-trabajo/fase11/pesado.lock`). Resultado el 
 marco): **86 de 86 en NativeAOT** y en JIT. `dotnet build`: 0 errores, los 13 avisos de siempre; `dotnet publish` NativeAOT: 0 avisos IL/AOT;
 `ganchos.py`: TODO BIEN (no hay ganchos nuevos). La hoja con la rocola de verdad se repitio 6 veces: bien con el candado; una vez, sin el y con
 la maquina a carga 10-15 (otros tres agentes), la pantalla se quedo parada mas de 30 s antes de cambiar de pestana (no se volvio a ver).
+Con el bajo virtual por bandas (28-11-2026, rama del agente sobre `6fa11f4`, juntada la principal): **109 de 109 en NativeAOT** (todas las
+partes, con la hoja) y 98 de 98 las cuentas en JIT; `dotnet publish` NativeAOT con los 13 avisos de siempre y ninguno IL/AOT; `ganchos.py`
+TODO BIEN (sin ganchos nuevos).
 
 | Parte | Que | Resultado |
 |---|---|---|
@@ -228,21 +287,23 @@ la maquina a carga 10-15 (otros tres agentes), la pantalla se quedo parada mas d
 | pasoalto | respuesta, fase lineal, 24 dB/oct, el orden y el eco previo | ver §2 |
 | curva | la curva sola, con el paso alto, los topes | 0,009 / 0,036 dB |
 | noche | una sola curva con la mezcla en 0, 0,5 y 1 (0,036, 0,032, 0,015 dB), la rampa sin escalones | ver §2 |
-| bajo | homogeneo, sin continua, sin aliasing | ver §4 |
-| constante | ruido rosa con escalones de +-10 dB cada 2 s, en bloques de 10 ms contra la misma sin escalones: mono, paso alto, curva, todo, con el bajo virtual y con la noche a 0,7 | 0,000000 dB (tope 0,05); el control, un compresor de juguete: 5,0 dB (la prueba si ve la dinamica) |
+| bajo | de fabrica encendido (impares, -10); las bandas suman la fuente (0,09 dB); una nota: sus armonicos en los dos modos, homogeneo (20,0000 dB; muestra a muestra 1,4e-7), sin continua, sin aliasing (-147 a -152 dB; con dos notas -150); la intermodulacion con ocho pares de bajo y bombo o tuba contra el de antes; lo que sale; el eco previo de un bombo | ver §4 |
+| constante | ruido rosa con escalones de +-10 dB cada 2 s, en bloques de 10 ms contra la misma sin escalones: mono, paso alto, curva, todo, con el bajo virtual (impares y pares) y con la noche a 0,7 | 0,000000 dB (tope 0,05); el control, un compresor de juguete: 5,0 dB (la prueba si ve la dinamica) |
 | disco | dos pistas seguidas contra una sola: modo exacto y empalme, con y sin el bajo virtual | ver §6 |
 | afinacion | formas, recorte, huecos, dispersion, topes, dBA, el texto | ver §3 |
-| guarda | `rocola_os.txt` con `ROCOLA_OS=billar_nuevo`: guardar, lo que no vale, volver a leer, los parametros, la huella | 7 de 7 |
-| cpu | ms de procesador por segundo de musica (NativeAOT, aqui) | de dia 2,4; en la bajada de la noche 3,5; con el bajo virtual 3,7; todo 5,0 (0,24 a 0,50 % de un nucleo); el diseno, 8 ms una vez |
-| hoja | la rocola fuera de pantalla: Ctrl+F4, la pestana, una lectura, dBA, el paso alto, tocar las bandas; sin la cadena nueva no sale; con `cadena_nueva=1` si | 10 de 10 |
+| guarda | `rocola_os.txt` con `ROCOLA_OS=billar_nuevo`: guardar (tambien el modo y la mezcla del bajo), lo que no vale (la mezcla en -4, un modo que no existe), volver a leer, los parametros, la huella (cambia con el modo) | 8 de 8 |
+| cpu | ms de procesador por segundo de musica (NativeAOT, aqui, la mejor de 3; con otros agentes en la maquina, de una vuelta a otra cambia hasta 1 ms) | de dia 1,9-2,4; en la bajada de la noche 3,4-3,8; con el bajo virtual por bandas 3,4-5,0 (el de antes, medido igual en las mismas vueltas: 3,0-4,0); todo 4,4-5,4 (antes 3,9-4,9): 0,2 a 0,5 % de un nucleo. El diseno con el bajo, 17-33 ms una vez (de fondo; antes 7-12) |
+| hoja | la rocola fuera de pantalla: Ctrl+F4, la pestana, una lectura, dBA, el paso alto, tocar las bandas, «Pares» del bajo virtual; desde el 28-11-2026 sale siempre con ROCOLA_OS (la cadena nueva es la unica) | 11 de 11 |
 
 ## 8. Lo no probado
 
 - NADA se oyo. Nada en el billar ni en el A4: ni el paso alto en sus bocinas (80 Hz es un supuesto hasta medir donde dejan de sonar), ni la
-  curva objetivo, ni la claridad, ni el bajo virtual (que decide la prueba ciega).
+  curva objetivo, ni la claridad, ni el bajo virtual por bandas (encendido de fabrica: el dueno lo cambia de oido en la hojita; si suena a
+  «mas grave» de verdad, si -10 dB es la mezcla justa, y si impares le gana a pares con musica real, nadie lo ha oido). Sus medidas son con
+  tonos y un bombo sinteticos.
 - La afinacion de varios puntos no se ha hecho con un celular de verdad; el ruido por bandas en mono no se ha oido; con la salida nueva no tiene
   por donde sonar todavia.
-- El costo en el A4 (aqui, 0,24-0,50 % de un nucleo; el A4 es mas lento por ciclo).
+- El costo en el A4 o el A10 (aqui, 0,2-0,5 % de un nucleo; el A4 es mas lento por ciclo).
 - Juntado con el marco: la B armada por `RocolaOsCadenaNueva` de verdad (este agente solo tenia el contrato, `2832875`), el relevo llamando a
   `Sigue` a tiempo, y que el marco quite su corte de noche en la B.
 - Con Spotify (llega a su ritmo: la primera lectura de 136 ms cabe en su colchon de unos 250 ms; no medido con Soloist).
