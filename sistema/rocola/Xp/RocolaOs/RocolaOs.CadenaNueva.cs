@@ -127,13 +127,13 @@ namespace Rocola
             try
             {
                 bool agudos = RocolaOsCadenasNuevas.Agudos && !LocalAutoAGuardar;   // (solo la A)
-                f = new RocolaOsFuenteFlotante(path, agudos, true);
+                f = new RocolaOsFuenteFlotante(path, agudos, true, null, RocolaOsFichas.Valida(path));   // (la tapa de sus tramos rotos: RocolaOs.MedidaMp3.cs)
                 IAudioSource s = SellaFuenteAudio(original, inicio, ComoEstereo(f));
                 string como;
                 s = RocolaOsSinHuecos(path, s, out como);
                 Interlocked.Increment(ref RocolaOsCadenasNuevas.Flotantes);
                 s = SinSilencios(path, s);
-                rocolaOsComoSeAbrio.AddOrUpdate(s, RocolaOsDescompresorFlotante.Motor + ", sin huecos: " + como + (f.ConRelleno ? ", con el relleno de huecos" : ""));
+                rocolaOsComoSeAbrio.AddOrUpdate(s, RocolaOsDescompresorFlotante.Motor + ", sin huecos: " + como + (f.ConRelleno ? ", con el relleno de huecos" : "") + RocolaOsTapaTexto(f.Tapa));
                 return s;
             }
             catch (Exception ex)
@@ -262,7 +262,7 @@ namespace Rocola
             }
             double l, tp; string como;
             if (ruta.StartsWith("spotify:", StringComparison.Ordinal)) { RocolaOsSpotifyEstimada(r, out l, out tp, out como); r.Como = "Spotify la primera vez: " + como; }
-            else { RocolaOsEstimaVieja(ruta, out l, out tp, out como); r.Como = "sin medir: " + como; }
+            else { RocolaOsEstimaVieja(ruta, out l, out tp, out como); RocolaOsEstimaParaB(r, ruta, ref l, ref tp, ref como); r.Como = "sin medir: " + como; }
             return RocolaOsAnota(r, l, tp, null, 0, 0);
         }
 
@@ -340,8 +340,9 @@ namespace Rocola
                 RocolaOsMedidaNueva soloArreglos = r.Medida;   // (Alg 0: medida en vivo con arreglos por poner: se ponen y se vuelve a medir)
                 r.Medida = null;
                 if (soloArreglos != null) { r.CanalMudo = soloArreglos.CanalMudo; r.Invertido = soloArreglos.Invertido; r.ContinuaL = soloArreglos.ContinuaL; r.ContinuaR = soloArreglos.ContinuaR; }
-                r.ZumbidoHz = sombra ? 0 : ZumbidoDe(t.Path);
+                r.ZumbidoHz = sombra ? 0 : RocolaOsZumbidoDe(t.Path);
             }
+            r.Mp3 = sombra ? null : RocolaOsArreglosDe(t.Path);   // (los de su ficha: des-enfasis, mono, paso alto de 20 Hz; RocolaOs.MedidaArreglos.cs)
             if (r.Cadena == 'A')
             {
                 r.Agudos = RocolaOsCadenasNuevas.Agudos;
@@ -362,6 +363,7 @@ namespace Rocola
             arm.Entrada = r.Anota(new RocolaOsPiezaEntrada(x, this, medirEnVivo)); x = arm.Entrada;
             if (r.ZumbidoHz > 0) { arm.Zumbido = new QuitaZumbido(x, r.ZumbidoHz, true); x = arm.Zumbido; }
             RocolaOsArreglosFijos af = r.Anota(new RocolaOsArreglosFijos(x, r)); x = af;
+            x = RocolaOsArreglosNuevos(r, x);
             if (r.Cadena == 'A')
             {
                 if (r.Agudos && sbrAllowed)
@@ -428,7 +430,7 @@ namespace Rocola
                 + r.GananciaDb.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture) + " dB (" + r.Como + ")"
                 + (r.Medida != null ? "; " + r.Medida.Resumen() : "; sin medir: se mide mientras suena")
                 + (af.Nada ? "" : "; arreglos: " + (r.CanalMudo >= 0 ? "canal mudo " : "") + (r.Invertido ? "invertido " : "") + (r.ContinuaL != 0f || r.ContinuaR != 0f ? "continua" : ""))
-                + (r.ZumbidoHz > 0 ? "; zumbido " + r.ZumbidoHz + " Hz" : "")
+                + (r.ZumbidoHz > 0 ? "; zumbido " + r.ZumbidoHz + " Hz" : "") + RocolaOsArreglosTexto(r)
                 + (arm.Ganancia.Pareja != null ? "; noche pareja " + arm.Ganancia.Pareja.En(8, 1).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " dB con 8 dB de graves y el corte (" + arm.Ganancia.Pareja.CompletaDb.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " de madrugada)" : "")
                 + (r.Agudos ? "; agudos_mp3" + (arm.Sbr != null ? " (DSEE con el corte fijo de " + arm.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) + " Hz)" : arm.SbrCorteHz >= 19300f ? " (completa: sin DSEE)" : " (sin corte medido: sin DSEE)") : "") + (r.TonoDb != null ? "; tono parejo" : "")
                 + "; " + arm.Fuente;
@@ -495,7 +497,9 @@ namespace Rocola
               .Append(" en_vivo=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.EnVivo).ToString(CultureInfo.InvariantCulture))
               .Append(" cola=").Append(RocolaOsMedidaTrabajo.EnCola.ToString(CultureInfo.InvariantCulture))
               .Append(" fondo=").Append(RocolaOsMedidaTrabajo.Pendientes.ToString(CultureInfo.InvariantCulture))
-              .Append(" ultima_ms=").Append(RocolaOsMedidaTrabajo.UltimaMs.ToString("0", CultureInfo.InvariantCulture)).Append('\n');
+              .Append(" ultima_ms=").Append(RocolaOsMedidaTrabajo.UltimaMs.ToString("0", CultureInfo.InvariantCulture))
+              .Append(" fichas=").Append(RocolaOsFichas.Cuantas.ToString(CultureInfo.InvariantCulture)).Append(" reubicadas=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.Reubicadas).ToString(CultureInfo.InvariantCulture))
+              .Append(" deprisa=").Append(RocolaOsMedidaTrabajo.Deprisa ? 1 : 0).Append(" hilos=").Append(RocolaOsMedidaTrabajo.Permitidos).Append(" frenos=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.Frenos)).Append('\n');
         }
     }
 }

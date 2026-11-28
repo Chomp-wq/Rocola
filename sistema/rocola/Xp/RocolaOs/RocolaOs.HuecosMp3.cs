@@ -21,6 +21,11 @@
 // cae justo en su granulo y en su banda, con el mismo retardo que lo de libmpg123. Se suma a lo que dio el descompresor.
 // Modo «Propio» (solo las pruebas): sintetiza la cancion entera, no solo el relleno, para comprobar contra libmpg123 que este lector y su
 // sintesis dicen lo mismo que el descompresor de verdad (la misma cancion, la misma escala y el mismo momento).
+// (28-11-2026, la medida nueva: CADENA_NUEVA_A.md, «El MP3 al maximo») TAMBIEN REVISA: con ConLsf entiende ademas MPEG-2 y MPEG-2.5 (una sola
+// tanda de 576 por cuadro, la informacion lateral y los factores de escala de ISO/IEC 13818-3, como libmpg123) y cada cuadro deja en «Error»
+// lo que tiene de imposible (Err*: big_values de mas de 288, las tablas 4 y 14 que no existen, el bloque de tipo 0 con cambio de ventana, los
+// factores de escala o el Huffman que no caben en lo que dice la informacion lateral, mas datos de los que trae el cuadro o un deposito que no
+// hay): lo usa RocolaOsRevisaMp3 (RocolaOs.MedidaMp3.cs) para encontrar los cuadros rotos. El relleno (R1) no cambia: sin ConLsf, solo MPEG-1.
 using System;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -39,6 +44,17 @@ namespace Rocola
         internal double EnergiaAltos, EnergiaRelleno;        // lo que traen las bandas de 3 kHz al corte, y lo que les pondria el relleno
         internal double RellenoDb { get { return EnergiaAltos > 0 && EnergiaRelleno > 0 ? 10 * Math.Log10(EnergiaRelleno / EnergiaAltos) : -99; } }
         internal bool Propio;                                // (pruebas) sintetiza todo, no solo el relleno
+        // ---------- la revision (la medida nueva) ----------
+        internal bool ConLsf;                                // tambien MPEG-2 y MPEG-2.5 (la revision; el relleno, no)
+        internal const int ErrBigValues = 1, ErrTabla = 2, ErrBloque = 4, ErrFactores = 8, ErrHuffman = 16, ErrExceso = 32, ErrDeposito = 64;
+        internal int Error;                                  // lo imposible del ultimo cuadro (Err*, 0: nada)
+        internal long CuadrosMalos;                          // cuadros con algo imposible
+        internal readonly long[] PorError = new long[7];     // cuantos de cada (el bit 0 = ErrBigValues...)
+        internal long GranulosCortos, GranulosVentana;       // con bloques cortos; con cambio de ventana (cortos, de entrada o de salida)
+        internal readonly int[] HistUltima = new int[577];   // la ultima linea con algo de cada granulo largo con musica (el corte del codificador)
+        internal long SaltosUltima;                          // granulos largos seguidos cuya ultima linea se mueve 1,5 kHz o mas (el agudo que parpadea)
+        private int ultimaAntes = -1;
+        internal int TasaActual { get { return tasaIdx >= 0 ? RocolaOsHuecosTablas.Tasa9[tasaIdx] : 0; } }
         internal float PropioEscala = 1f;                    // (pruebas) y por cuanto (-1: el envuelto debe dejar casi silencio)
 
         // ---------- el cuadro ----------
@@ -51,7 +67,8 @@ namespace Rocola
         private readonly int[,] part23 = new int[2, 2], bigValues = new int[2, 2], ganancia = new int[2, 2], scfComp = new int[2, 2], tipo = new int[2, 2];
         private readonly bool[,] mixto = new bool[2, 2], preflag = new bool[2, 2], escalaSf = new bool[2, 2], count1B = new bool[2, 2];
         private readonly int[,,] tablaSel = new int[2, 2, 3], subGanancia = new int[2, 2, 3];
-        private readonly int[,] region0 = new int[2, 2], region1 = new int[2, 2];
+        private readonly int[,] region0 = new int[2, 2], region1 = new int[2, 2], reg1 = new int[2, 2], reg2 = new int[2, 2];
+        private readonly bool[,] ventanaSw = new bool[2, 2];
         private readonly bool[,] scfsi = new bool[2, 4];
         private readonly int[][] sfLarga = { new int[22], new int[22] };
         private readonly int[][,] sfCorta = { new int[13, 3], new int[13, 3] };
@@ -101,7 +118,7 @@ namespace Rocola
         // AL SALTAR (el Reset del descompresor): sin deposito ni memoria de la sintesis
         internal void Reinicia()
         {
-            depositoN = 0;
+            depositoN = 0; ultimaAntes = -1;
             for (int c = 0; c < 2; c++)
             {
                 Array.Clear(solape[c], 0, 576); Array.Clear(vbuf[c], 0, 2048); Array.Clear(corrida[c], 0, 22);
@@ -114,20 +131,22 @@ namespace Rocola
         // llama suma ceros. conSintesis = false: solo cuenta (la medida del repaso; no gasta en la sintesis).
         internal int Cuadro(byte[] b, int largo, float[] salida, bool conSintesis)
         {
-            Cuadros++;
+            Cuadros++; Error = 0;
             if (b == null || largo < 4 || b[0] != 0xFF || (b[1] & 0xE0) != 0xE0) { CuadrosRaros++; return 0; }
             int version = (b[1] >> 3) & 3, capa = (b[1] >> 1) & 3;
             bool crc = (b[1] & 1) == 0;
             int kbpsIdx = b[2] >> 4, ti = (b[2] >> 2) & 3;
-            if (version != 3 || capa != 1 || ti == 3 || kbpsIdx == 0 || kbpsIdx == 15) { CuadrosRaros++; return 0; }   // solo MPEG-1 capa III
+            bool lsf = version != 3;
+            if (capa != 1 || ti == 3 || kbpsIdx == 0 || kbpsIdx == 15 || version == 1 || (lsf && !ConLsf)) { CuadrosRaros++; return 0; }   // MPEG-1 capa III (con ConLsf, tambien 2 y 2.5)
+            int sf = version == 3 ? ti : version == 2 ? 3 + ti : 6 + ti;
             modo = b[3] >> 6; modoExt = (b[3] >> 4) & 3;
-            int ch = modo == 3 ? 1 : 2;
-            if (tasaIdx != ti || canales != ch) { Reinicia(); tasaIdx = ti; canales = ch; }
-            int lateral = ch == 1 ? 17 : 32, inicio = 4 + (crc ? 2 : 0);
+            int ch = modo == 3 ? 1 : 2, ngr = lsf ? 1 : 2;
+            if (tasaIdx != sf || canales != ch) { Reinicia(); tasaIdx = sf; canales = ch; }
+            int lateral = lsf ? (ch == 1 ? 9 : 17) : (ch == 1 ? 17 : 32), inicio = 4 + (crc ? 2 : 0);
             if (largo < inicio + lateral) { CuadrosRaros++; return 0; }
             // la informacion lateral
             bitPos = 0;
-            int mdb = LeeLateral(b, inicio, ch);
+            int mdb = lsf ? LeeLateral2(b, inicio, ch) : LeeLateral(b, inicio, ch);
             // los datos principales: lo que pide del deposito y lo de este cuadro
             int propio = largo - inicio - lateral;
             bool vale = mdb <= depositoN && mdb + propio <= datos.Length;
@@ -136,31 +155,37 @@ namespace Rocola
                 Buffer.BlockCopy(deposito, depositoN - mdb, datos, 0, mdb);
                 Buffer.BlockCopy(b, inicio + lateral, datos, mdb, propio);
             }
-            // el deposito para los siguientes: los ultimos bytes de datos (main_data_begin es de 9 bits: 511 como mucho)
+            // el deposito para los siguientes: los ultimos bytes de datos (main_data_begin es de 9 bits: 511 como mucho; en MPEG-2, de 8)
             if (propio > 0)
             {
                 if (depositoN + propio > deposito.Length) { int q = depositoN + propio - deposito.Length; Buffer.BlockCopy(deposito, q, deposito, 0, depositoN - q); depositoN -= q; }
                 Buffer.BlockCopy(b, inicio + lateral, deposito, depositoN, propio); depositoN += propio;
                 if (depositoN > 1024) { Buffer.BlockCopy(deposito, depositoN - 1024, deposito, 0, 1024); depositoN = 1024; }
             }
-            if (salida != null) Array.Clear(salida, 0, 1152 * ch);
-            if (!vale) { CuadrosRaros++; DosGranulosVacios(salida, ch, conSintesis); return 1152; }   // (tras un salto: sin lo de antes no se lee; como libmpg123, suena lo que suene)
-            int total = (mdb + propio) * 8, pos = 0;
-            for (int gr = 0; gr < 2; gr++)
+            if (salida != null) Array.Clear(salida, 0, 576 * ngr * ch);
+            if (!vale) { Error |= ErrDeposito; Cuenta(); CuadrosRaros++; DosGranulosVacios(salida, ch, ngr, conSintesis); return 576 * ngr; }   // (tras un salto: sin lo de antes no se lee; como libmpg123, suena lo que suene)
+            int total = (mdb + propio) * 8, pos = 0, pide = 0;
+            for (int gr = 0; gr < ngr; gr++) for (int c = 0; c < ch; c++) pide += part23[gr, c];
+            if (pide > total) Error |= ErrExceso;   // la informacion lateral pide mas bits de los que hay
+            for (int gr = 0; gr < ngr; gr++)
             {
                 Granulos++;
+                bool intensidad = modo == 1 && (modoExt & 1) != 0, ms = modo == 1 && (modoExt & 2) != 0;
                 for (int c = 0; c < ch; c++)
                 {
                     int ini = pos; bitPos = ini; bitFin = Math.Min(ini + part23[gr, c], total);
                     if (bitFin < ini) bitFin = ini;
-                    LeeFactores(gr, c);
+                    if (lsf) LeeFactores2(c, intensidad && c == 1); else LeeFactores(gr, c);
+                    if (bitPos > ini + part23[gr, c]) Error |= ErrFactores;   // los factores de escala ya no caben
                     LeeHuffman(gr, c);
                     pos = ini + part23[gr, c];
+                    if (tipo[gr, c] == 2) GranulosCortos++;
+                    if (ventanaSw[gr, c]) GranulosVentana++;
                 }
                 bool largoTodo = true;
                 for (int c = 0; c < ch; c++) if (tipo[gr, c] == 2) largoTodo = false;
-                bool intensidad = modo == 1 && (modoExt & 1) != 0, ms = modo == 1 && (modoExt & 2) != 0;
                 Recuantiza(gr, ch);
+                if (largoTodo) CuentaUltima(ch);
                 if (largoTodo && !intensidad) { GranulosLargos++; BuscaHuecos(ch, ms, conSintesis || Propio); }
                 else for (int c = 0; c < ch; c++) Array.Clear(corrida[c], 0, 22);
                 if (!conSintesis) continue;
@@ -169,13 +194,31 @@ namespace Rocola
                 if (ms) for (int i = 0; i < 576; i++) { float m = xr[0][i], s = xr[1][i]; xr[0][i] = (m + s) * 0.70710678f; xr[1][i] = (m - s) * 0.70710678f; }
                 for (int c = 0; c < ch; c++) Sintetiza(gr, c, salida, ch);
             }
-            return 1152;
+            Cuenta();
+            return 576 * ngr;
+        }
+        private void Cuenta()
+        {
+            if (Error == 0) return;
+            CuadrosMalos++;
+            for (int k = 0; k < PorError.Length; k++) if ((Error & (1 << k)) != 0) PorError[k]++;
+        }
+        // el corte del codificador en este granulo largo: la ultima linea con algo (de los dos canales)
+        private void CuentaUltima(int ch)
+        {
+            int u = 0;
+            for (int c = 0; c < ch; c++) if (ultima[c] > u) u = ultima[c];
+            if (u <= 0) { ultimaAntes = -1; return; }
+            HistUltima[Math.Min(576, u)]++;
+            double hz = RocolaOsHuecosTablas.Tasa9[tasaIdx] / 2.0 / 576.0;
+            if (ultimaAntes > 0 && Math.Abs(u - ultimaAntes) * hz >= 1500.0) SaltosUltima++;
+            ultimaAntes = u;
         }
 
-        private void DosGranulosVacios(float[] salida, int ch, bool conSintesis)
+        private void DosGranulosVacios(float[] salida, int ch, int ngr, bool conSintesis)
         {
             if (!conSintesis) return;
-            for (int gr = 0; gr < 2; gr++)
+            for (int gr = 0; gr < ngr; gr++)
                 for (int c = 0; c < ch; c++) { Array.Clear(xr[c], 0, 576); tipo[gr, c] = 0; mixto[gr, c] = false; Sintetiza(gr, c, salida, ch); }
         }
 
@@ -183,6 +226,14 @@ namespace Rocola
         private byte[] fuente;
         private int Bits(int n)
         {
+            // (28-11-2026, la medida mas rapida) hasta 24 bits de una vez, con una ventana de 32 (lo mismo que de bit en bit)
+            int p0 = bitPos, i0 = p0 >> 3;
+            if (n <= 24 && i0 + 3 < fuente.Length)
+            {
+                uint w = (uint)(fuente[i0] << 24 | fuente[i0 + 1] << 16 | fuente[i0 + 2] << 8 | fuente[i0 + 3]);
+                bitPos = p0 + n;
+                return n == 0 ? 0 : (int)((w << (p0 & 7)) >> (32 - n));
+            }
             int v = 0;
             for (int i = 0; i < n; i++)
             {
@@ -208,8 +259,10 @@ namespace Rocola
             for (int gr = 0; gr < 2; gr++)
                 for (int c = 0; c < ch; c++)
                 {
-                    part23[gr, c] = Bits(12); bigValues[gr, c] = Math.Min(288, Bits(9)); ganancia[gr, c] = Bits(8); scfComp[gr, c] = Bits(4);
+                    part23[gr, c] = Bits(12); int bv = Bits(9); if (bv > 288) { Error |= ErrBigValues; bv = 288; } bigValues[gr, c] = bv;
+                    ganancia[gr, c] = Bits(8); scfComp[gr, c] = Bits(4);
                     bool ventana = Bits(1) == 1;
+                    ventanaSw[gr, c] = ventana;
                     if (ventana)
                     {
                         tipo[gr, c] = Bits(2); mixto[gr, c] = Bits(1) == 1;
@@ -217,7 +270,8 @@ namespace Rocola
                         tablaSel[gr, c, 2] = 0;
                         for (int w = 0; w < 3; w++) subGanancia[gr, c, w] = Bits(3);
                         region0[gr, c] = (tipo[gr, c] == 2 && !mixto[gr, c]) ? 8 : 7; region1[gr, c] = 36;
-                        if (tipo[gr, c] == 0) tipo[gr, c] = 1;   // (un cuadro roto: la norma lo prohibe; que no se lea como largo de los de siempre)
+                        reg1[gr, c] = 36; reg2[gr, c] = 576;
+                        if (tipo[gr, c] == 0) { Error |= ErrBloque; tipo[gr, c] = 1; }   // (un cuadro roto: la norma lo prohibe; que no se lea como largo de los de siempre)
                     }
                     else
                     {
@@ -225,9 +279,59 @@ namespace Rocola
                         for (int r = 0; r < 3; r++) tablaSel[gr, c, r] = Bits(5);
                         for (int w = 0; w < 3; w++) subGanancia[gr, c, w] = 0;
                         region0[gr, c] = Bits(4); region1[gr, c] = Bits(3);
+                        Regiones(gr, c);
                     }
                     preflag[gr, c] = Bits(1) == 1; escalaSf[gr, c] = Bits(1) == 1; count1B[gr, c] = Bits(1) == 1;
                 }
+            fuente = datos;
+            return mdb;
+        }
+        // las regiones de la zona grande de un bloque largo sin cambio de ventana (como la lectura de siempre: hasta la banda 22, el final)
+        private void Regiones(int gr, int c)
+        {
+            short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
+            int a = Math.Min(22, region0[gr, c] + 1), z = Math.Min(22, region0[gr, c] + region1[gr, c] + 2);
+            reg1[gr, c] = bl[a]; reg2[gr, c] = bl[z];
+        }
+        // LA INFORMACION LATERAL DE MPEG-2 Y MPEG-2.5 (ISO/IEC 13818-3; como III_get_side_info de libmpg123 con lsf): un granulo, main_data_begin
+        // de 8 bits, scalefac_compress de 9 y sin scfsi ni preflag (preflag sale de los factores de escala)
+        private int LeeLateral2(byte[] b, int inicio, int ch)
+        {
+            fuente = b; bitPos = inicio * 8;
+            int mdb = Bits(8);
+            Bits(ch == 1 ? 1 : 2);
+            bool mpeg25 = tasaIdx >= 6;
+            for (int c = 0; c < ch; c++)
+            {
+                int gr = 0;
+                part23[gr, c] = Bits(12); int bv = Bits(9); if (bv > 288) { Error |= ErrBigValues; bv = 288; } bigValues[gr, c] = bv;
+                ganancia[gr, c] = Bits(8); scfComp[gr, c] = Bits(9);
+                bool ventana = Bits(1) == 1;
+                ventanaSw[gr, c] = ventana;
+                if (ventana)
+                {
+                    tipo[gr, c] = Bits(2); mixto[gr, c] = Bits(1) == 1;
+                    for (int r = 0; r < 2; r++) tablaSel[gr, c, r] = Bits(5);
+                    tablaSel[gr, c, 2] = 0;
+                    for (int w = 0; w < 3; w++) subGanancia[gr, c, w] = Bits(3);
+                    if (tipo[gr, c] == 0) { Error |= ErrBloque; tipo[gr, c] = 1; }
+                    if (!mpeg25) { reg1[gr, c] = tipo[gr, c] == 2 ? 36 : 54; reg2[gr, c] = 576; }
+                    else
+                    {
+                        int r0c = (tipo[gr, c] == 2 && !mixto[gr, c]) ? 5 : 7;
+                        reg1[gr, c] = RocolaOsHuecosTablas.BandasLargas[tasaIdx][r0c + 1]; reg2[gr, c] = 576;
+                    }
+                }
+                else
+                {
+                    tipo[gr, c] = 0; mixto[gr, c] = false;
+                    for (int r = 0; r < 3; r++) tablaSel[gr, c, r] = Bits(5);
+                    for (int w = 0; w < 3; w++) subGanancia[gr, c, w] = 0;
+                    region0[gr, c] = Bits(4); region1[gr, c] = Bits(3);
+                    Regiones(gr, c);
+                }
+                preflag[gr, c] = false; escalaSf[gr, c] = Bits(1) == 1; count1B[gr, c] = Bits(1) == 1;
+            }
             fuente = datos;
             return mdb;
         }
@@ -257,9 +361,37 @@ namespace Rocola
             }
             L[21] = 0;
         }
+        // los factores de escala de MPEG-2/2.5 (como III_get_scale_factors_2 de libmpg123; un granulo)
+        private readonly int[] scfLsf = new int[48];
+        private void LeeFactores2(int c, bool iStereo)
+        {
+            const int gr = 0;
+            int sc = scfComp[gr, c];
+            int slen = iStereo ? RocolaOsHuecosTablas.ISlen2[(sc >> 1) & 255] : RocolaOsHuecosTablas.NSlen2[sc & 511];
+            preflag[gr, c] = ((slen >> 15) & 1) != 0;
+            int n = 0;
+            if (tipo[gr, c] == 2) { n++; if (mixto[gr, c]) n++; }
+            byte[] pnt = RocolaOsHuecosTablas.Stab[n][Math.Min(5, (slen >> 12) & 7)];
+            int k = 0, sl = slen;
+            for (int i = 0; i < 4; i++)
+            {
+                int num = sl & 7; sl >>= 3;
+                for (int j = 0; j < pnt[i] && k < scfLsf.Length; j++) scfLsf[k++] = num > 0 ? BitsAcotados(num) : 0;
+            }
+            int[] L = sfLarga[c]; int[,] S = sfCorta[c];
+            if (tipo[gr, c] != 2) { for (int sfb = 0; sfb < 21; sfb++) L[sfb] = sfb < k ? scfLsf[sfb] : 0; L[21] = 0; return; }
+            if (!mixto[gr, c]) { for (int sfb = 0; sfb < 12; sfb++) for (int w = 0; w < 3; w++) { int q = sfb * 3 + w; S[sfb, w] = q < k ? scfLsf[q] : 0; } }
+            else
+            {
+                for (int sfb = 0; sfb < 6; sfb++) L[sfb] = sfb < k ? scfLsf[sfb] : 0;
+                for (int sfb = 3; sfb < 12; sfb++) for (int w = 0; w < 3; w++) { int q = 6 + (sfb - 3) * 3 + w; S[sfb, w] = q < k ? scfLsf[q] : 0; }
+            }
+            for (int w = 0; w < 3; w++) S[12, w] = 0;
+        }
         private int BitsAcotados(int n)
         {
             if (n == 0) return 0;
+            if (bitPos + n <= bitFin && n <= 24 && (bitPos >> 3) + 3 < fuente.Length) return Bits(n);   // (todo dentro: de una vez)
             int v = 0;
             for (int i = 0; i < n; i++) v = (v << 1) | Bit();
             return v;
@@ -270,18 +402,12 @@ namespace Rocola
         {
             int[] v = valor[c];
             Array.Clear(v, 0, 576);
-            short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
-            int r1, r2;
-            if (tipo[gr, c] != 0 || mixto[gr, c]) { r1 = 36; r2 = 576; }
-            else
-            {
-                int a = Math.Min(22, region0[gr, c] + 1), z = Math.Min(22, region0[gr, c] + region1[gr, c] + 2);
-                r1 = bl[a]; r2 = bl[z];
-            }
+            int r1 = reg1[gr, c], r2 = reg2[gr, c];
             int grandes = bigValues[gr, c] * 2, i = 0;
             while (i < grandes && bitPos < bitFin)
             {
                 int t = i < r1 ? tablaSel[gr, c, 0] : i < r2 ? tablaSel[gr, c, 1] : tablaSel[gr, c, 2];
+                if (t == 4 || t == 14) Error |= ErrTabla;   // (no existen: un cuadro roto)
                 int arbol = RocolaOsHuecosTablas.ArbolDeTabla[t];
                 if (arbol < 0) { v[i] = 0; v[i + 1] = 0; i += 2; continue; }
                 int xy = Simbolo(arbol), x = xy >> 4, y = xy & 15, lb = RocolaOsHuecosTablas.LinBits[t];
@@ -291,6 +417,7 @@ namespace Rocola
                 if (y != 0 && Bit() == 1) y = -y;
                 v[i] = x; v[i + 1] = y; i += 2;
             }
+            if (i < grandes || bitPos > bitFin) Error |= ErrHuffman;   // la zona grande no cabe en lo que dice part2_3_length
             int arbol1 = count1B[gr, c] ? 16 : 15;
             while (i + 4 <= 576 && bitPos < bitFin)
             {
@@ -399,7 +526,7 @@ namespace Rocola
         private void BuscaHuecos(int ch, bool ms, bool rellena)
         {
             short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
-            double hzPorLinea = RocolaOsHuecosTablas.TasaMpeg1[tasaIdx] / 2.0 / 576.0;
+            double hzPorLinea = RocolaOsHuecosTablas.Tasa9[tasaIdx] / 2.0 / 576.0;
             int desde = 0;
             while (desde < 21 && bl[desde] * hzPorLinea < DesdeHz) desde++;
             double bajo = Math.Pow(10.0, -NivelBajoVecinasDb / 10.0), cuant = 1.0 / 12.0, linea = LineaPaso * LineaPaso;

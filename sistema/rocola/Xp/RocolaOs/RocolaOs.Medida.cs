@@ -6,8 +6,9 @@
 //     canales con peso 1 (Delante izquierdo y derecho).
 //   - LRA (EBU Tech 3342): la sonoridad de 3 s cada 100 ms, puerta absoluta de -70 LUFS y relativa de -20 LU, del percentil 10 al 95 (con
 //     las ventanas ordenadas: exacto, sin casillas).
-//   - PICO REAL (BS.1770-4 anexo 2): sobremuestreo 4x con un FIR de fase lineal (seno cardinal con ventana de Kaiser de beta 6, 20 coeficientes
-//     por fase, longitud impar: los puntos caen en 0, 1/4, 1/2 y 3/4 de cada intervalo; la fase 0 es la muestra). Para no gastar, un trozo de
+//   - PICO REAL (BS.1770-4 anexo 2): sobremuestreo 8x (desde el 28-11-2026, «El MP3 al maximo» P11: con 4x un seno de 20 kHz se lee hasta
+//     0,56 dB bajo; con 8x, 0,14; cuesta poco por lo de abajo) con un FIR de fase lineal (seno cardinal con ventana de Kaiser de beta 6, 20
+//     coeficientes por fase, longitud impar: los puntos caen en 0, 1/8, ..., 7/8 de cada intervalo; la fase 0 es la muestra). Para no gastar, un trozo de
 //     256 cuadros cuyas muestras (con las vecinas que usa el filtro) no pueden dar mas que el pico real que ya se tiene (por la suma de los
 //     valores absolutos de cada fase) no se calcula: el resultado es el mismo.
 //   - PICO DE MUESTRA y ESPECTRO en tercios de octava (una FFT de Hann de 4096 cada 8192 cuadros, potencia de los dos canales).
@@ -21,12 +22,14 @@
 // grave (un paso bajo de Butterworth de 2.o orden a 150 Hz).
 using System;
 using System.Collections.Generic;
+using System.Runtime.Intrinsics;
 
 namespace Rocola
 {
     internal sealed class RocolaOsMedidor
     {
         internal const int TpFase = 20;                 // coeficientes por fase del sobremuestreo (plano hasta 0,4 de la tasa: 17,6 kHz a 44,1)
+        internal static readonly int Sobre = Environment.GetEnvironmentVariable("ROCOLA_TP_SOBRE") == "4" ? 4 : 8;   // el sobremuestreo del pico real (era 4 hasta el 28-11-2026; 4 solo para medir lo que cuesta)
         internal const int TpTrozo = 256;
         internal const int FftN = 4096, FftCada = 8192;
         private readonly int tasa;
@@ -38,7 +41,7 @@ namespace Rocola
         private float pico;                             // de muestra (lineal)
         private float tp;                               // pico real (lineal)
         // el sobremuestreo
-        private static float[][] fases;                 // [3][TpFase]: las fases 1, 2 y 3 (la 0 es la muestra)
+        private static float[][] fases;                 // [Sobre - 1][TpFase]: las fases 1 a Sobre - 1 (la 0 es la muestra)
         private static float sumaAbs;                   // lo mas que puede dar una fase sobre la muestra mas alta de su ventana
         private readonly float[] hL, hR;                // la historia de cada canal (TpFase - 1 + trozo)
         private int hN;                                 // cuadros en el trozo de ahora (detras de la historia)
@@ -79,30 +82,30 @@ namespace Rocola
             lock (cerrojo)
             {
                 if (fases != null) return;
-                // un seno cardinal con el corte en la mitad de la tasa de antes (ceros en los multiplos de 4: la fase 0 es la muestra), Kaiser de beta 6,
-                // longitud 4 * TpFase + 1 centrada
-                int L = 4 * TpFase + 1, c = L / 2;
+                // un seno cardinal con el corte en la mitad de la tasa de antes (ceros en los multiplos de Sobre: la fase 0 es la muestra), Kaiser de
+                // beta 6, longitud Sobre * TpFase + 1 centrada
+                int L = Sobre * TpFase + 1, c = L / 2;
                 double beta = 6.0, i0 = I0(beta);
                 double[] h = new double[L];
                 for (int k = 0; k < L; k++)
                 {
-                    double t = (k - c) / 4.0, u = (k - c) / (double)c;
+                    double t = (k - c) / (double)Sobre, u = (k - c) / (double)c;
                     double s = t == 0 ? 1.0 : Math.Sin(Math.PI * t) / (Math.PI * t);
                     h[k] = s * I0(beta * Math.Sqrt(Math.Max(0.0, 1.0 - u * u))) / i0;
                 }
-                // y[4n + p] = suma_j x[n - j] h[4j + p + desfase]: con la longitud impar, la fase p tiene los coeficientes h[c + p - 4m] para
+                // y[Sn + p] = suma_j x[n - j] h[Sj + p + desfase] (S = Sobre): con la longitud impar, la fase p tiene los coeficientes h[c + p - Sm] para
                 // los m que caen dentro; se guardan como «x[n + a] * f[a]» con a de -(TpFase/2 - 1) a TpFase/2 (la fase p mira la muestra n y
                 // las de alrededor); se usa la ventana x[n - TpFase/2 + 1 .. n + TpFase/2].
-                float[][] f = new float[3][];
+                float[][] f = new float[Sobre - 1][];
                 float mx = 0f;
-                for (int p = 1; p <= 3; p++)
+                for (int p = 1; p < Sobre; p++)
                 {
                     f[p - 1] = new float[TpFase];
                     double sa = 0, sum = 0;
                     for (int a = 0; a < TpFase; a++)
                     {
                         int off = a - (TpFase / 2 - 1);            // la muestra n + off
-                        int k = c + p - 4 * off;                    // el coeficiente que le toca (punto n + p/4)
+                        int k = c + p - Sobre * off;                // el coeficiente que le toca (punto n + p/Sobre)
                         double v = (k >= 0 && k < L) ? h[k] : 0.0;
                         f[p - 1][a] = (float)v; sa += Math.Abs(v); sum += v;
                     }
@@ -169,7 +172,85 @@ namespace Rocola
             pico = pk;
         }
         // las sondas del EQ del dueno sobre este trozo: banda por banda (la memoria en locales), el pico de los dos canales
+        // (28-11-2026, la medida lo mas rapida posible) con vectores de 4 en doble (AVX, lo que tienen el A4 y el A10): las diez bandas de cuatro
+        // en cuatro, con las MISMAS cuentas en el mismo orden (el mismo resultado, bit a bit); sin AVX, la de siempre
+        private readonly double[] sondaV = new double[12 * 5], sondaVSt = new double[2 * 12 * 2];   // (12 bandas: las 10 y 2 de relleno en cero)
+        private bool sondaVLista;
         private void Sondas(float[] x, int o, int fin)
+        {
+            // (Avx.IsSupported, no Vector256.IsHardwareAccelerated: esa pide AVX2, que NO tienen ni el A4 ni el A10; con ella la del A4 iba por la escalar)
+            if (System.Runtime.Intrinsics.X86.Avx.IsSupported && EcualizadorDueno.Bandas <= 12 && !SinVectores) { SondasV(x, o, fin); return; }
+            SondasEscalar(x, o, fin);
+        }
+        internal static bool SinVectores;   // (solo la prueba: la escalar, para comparar bit a bit)
+        internal static bool ConVectores { get { return System.Runtime.Intrinsics.X86.Avx.IsSupported && EcualizadorDueno.Bandas <= 12 && !SinVectores; } }
+        private unsafe void SondasV(float[] x, int o, int fin)
+        {
+            const int B = EcualizadorDueno.Bandas;
+            if (!sondaVLista)
+            {   // los coeficientes por grupos de cuatro: [g][coef][4]
+                sondaVLista = true;
+                for (int b = 0; b < 12; b++)
+                    for (int k = 0; k < 5; k++)
+                        sondaV[(b / 4) * 20 + k * 4 + (b % 4)] = b < B && sondaVale[b] ? sonda[b * 5 + k] : 0.0;
+            }
+            ref double cv = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(sondaV);
+            ref double sv = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(sondaVSt);
+            for (int ch = 0; ch < 2; ch++)
+            {
+                // la entrada (x1, x2) es la misma para todas las bandas: la de la banda 0 (las demas guardan lo mismo)
+                int e0 = (ch * B) * 4;
+                double x1 = sondaSt[e0], x2 = sondaSt[e0 + 1];
+                var c0a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 0); var c1a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 4); var c2a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 8); var d1a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 12); var d2a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 16);
+                var c0b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 20); var c1b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 24); var c2b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 28); var d1b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 32); var d2b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 36);
+                var c0c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 40); var c1c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 44); var c2c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 48); var d1c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 52); var d2c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 56);
+                nuint so = (nuint)(ch * 24);
+                var y1a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so); var y1b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 4); var y1c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 8);
+                var y2a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 12); var y2b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 16); var y2c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 20);
+                var pa = System.Runtime.Intrinsics.Vector256<double>.Zero; var pb = pa; var pc = pa;
+                // (solo AVX: las mismas cuentas en el mismo orden que la escalar, sin FMA: el mismo resultado bit a bit)
+                double bx1 = x1, bx2 = x2;
+                var v1 = System.Runtime.Intrinsics.X86.Avx.BroadcastScalarToVector256(&bx1); var v2 = System.Runtime.Intrinsics.X86.Avx.BroadcastScalarToVector256(&bx2);
+                var abs = System.Runtime.Intrinsics.Vector256.Create(0x7FFFFFFFFFFFFFFFL).AsDouble();
+                for (int i = o + ch; i < fin; i += 2)
+                {
+                    double v = x[i];
+                    var vv = System.Runtime.Intrinsics.X86.Avx.BroadcastScalarToVector256(&v);
+                    var ya = M(c0a, vv, c1a, v1, c2a, v2, d1a, y1a, d2a, y2a);
+                    var yb = M(c0b, vv, c1b, v1, c2b, v2, d1b, y1b, d2b, y2b);
+                    var yc = M(c0c, vv, c1c, v1, c2c, v2, d1c, y1c, d2c, y2c);
+                    y2a = y1a; y1a = ya; y2b = y1b; y1b = yb; y2c = y1c; y1c = yc;
+                    pa = System.Runtime.Intrinsics.X86.Avx.Max(pa, System.Runtime.Intrinsics.X86.Avx.And(ya, abs));
+                    pb = System.Runtime.Intrinsics.X86.Avx.Max(pb, System.Runtime.Intrinsics.X86.Avx.And(yb, abs));
+                    pc = System.Runtime.Intrinsics.X86.Avx.Max(pc, System.Runtime.Intrinsics.X86.Avx.And(yc, abs));
+                    v2 = v1; v1 = vv; x2 = x1; x1 = v;
+                }
+                y1a.StoreUnsafe(ref sv, so); y1b.StoreUnsafe(ref sv, so + 4); y1c.StoreUnsafe(ref sv, so + 8);
+                y2a.StoreUnsafe(ref sv, so + 12); y2b.StoreUnsafe(ref sv, so + 16); y2c.StoreUnsafe(ref sv, so + 20);
+                for (int b = 0; b < B; b++)
+                {
+                    int e = (ch * B + b) * 4;
+                    sondaSt[e] = x1; sondaSt[e + 1] = x2;
+                    double p = b < 4 ? pa.GetElement(b) : b < 8 ? pb.GetElement(b - 4) : pc.GetElement(b - 8);
+                    if (sondaVale[b] && p > sondaPico[b]) sondaPico[b] = p;
+                    // (como la de siempre: la memoria muy chica, a cero, al final de cada trozo)
+                    int q = (int)so + (b / 4) * 4 + (b % 4);
+                    if (Math.Abs(sondaVSt[q]) < 1e-25 && Math.Abs(sondaVSt[q + 12]) < 1e-25) { sondaVSt[q] = 0; sondaVSt[q + 12] = 0; }
+                }
+            }
+        }
+        // c0 v + c1 x1 + c2 x2 - d1 y1 - d2 y2, de izquierda a derecha (como la escalar)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private static System.Runtime.Intrinsics.Vector256<double> M(System.Runtime.Intrinsics.Vector256<double> c0, System.Runtime.Intrinsics.Vector256<double> v, System.Runtime.Intrinsics.Vector256<double> c1, System.Runtime.Intrinsics.Vector256<double> v1,
+            System.Runtime.Intrinsics.Vector256<double> c2, System.Runtime.Intrinsics.Vector256<double> v2, System.Runtime.Intrinsics.Vector256<double> d1, System.Runtime.Intrinsics.Vector256<double> y1,
+            System.Runtime.Intrinsics.Vector256<double> d2, System.Runtime.Intrinsics.Vector256<double> y2)
+        {
+            var s = System.Runtime.Intrinsics.X86.Avx.Add(System.Runtime.Intrinsics.X86.Avx.Multiply(c0, v), System.Runtime.Intrinsics.X86.Avx.Multiply(c1, v1));
+            s = System.Runtime.Intrinsics.X86.Avx.Add(s, System.Runtime.Intrinsics.X86.Avx.Multiply(c2, v2));
+            s = System.Runtime.Intrinsics.X86.Avx.Subtract(s, System.Runtime.Intrinsics.X86.Avx.Multiply(d1, y1));
+            return System.Runtime.Intrinsics.X86.Avx.Subtract(s, System.Runtime.Intrinsics.X86.Avx.Multiply(d2, y2));
+        }
+        private void SondasEscalar(float[] x, int o, int fin)
         {
             for (int b = 0; b < EcualizadorDueno.Bandas; b++)
             {
@@ -240,7 +321,7 @@ namespace Rocola
                 for (int ch = 0; ch < 2; ch++)
                 {
                     float[] x = ch == 0 ? hL : hR;
-                    for (int p = 0; p < 3; p++)
+                    for (int p = 0; p < Sobre - 1; p++)
                     {
                         float[] c = f[p];
                         int b = 0;
@@ -299,6 +380,7 @@ namespace Rocola
             m.TpDb = Math.Max(m.PicoDb, Db(tp));
             m.Lufs = Integrada();
             m.Lra = Lra();
+            Utiles(m);
             double tot = 0; for (int b = 0; b < bandas.Length; b++) tot += bandas[b];
             if (tot > 0)
             {
@@ -333,6 +415,21 @@ namespace Rocola
             s = 0; n = 0;
             for (int k = 3; k < nb; k++) { double p = Bloque(k); if (p > rel) { s += p; n++; } }
             return n > 0 ? MedidorBs1770.Lkfs(s / n) : double.NegativeInfinity;
+        }
+        // (28-11-2026, la fase 2 del borrado) DONDE EMPIEZA Y ACABA DE VERDAD (como MedidorBs1770.Utiles de XP, algoritmo 6): el primer y el ultimo
+        // bloque de 400 ms a menos de 20 LU de la integrada (y sobre la puerta absoluta); en s. La frontera continua de un disco en la sustitucion
+        internal const double UtilBajoLu = 20.0;
+        private void Utiles(RocolaOsMedidaNueva m)
+        {
+            m.InicioUtil = m.FinUtil = float.NaN;
+            int nb = subE100.Count;
+            if (nb < 4 || double.IsInfinity(m.Lufs) || double.IsNaN(m.Lufs)) return;
+            double umbral = Math.Max(MedidorBs1770.Potencia(m.Lufs - UtilBajoLu), MedidorBs1770.Potencia(MedidorBs1770.PuertaAbsoluta));
+            int primero = -1, ultimo = -1;
+            for (int k = 3; k < nb; k++) if (Bloque(k) >= umbral) { if (primero < 0) primero = k; ultimo = k; }
+            if (ultimo < 0) return;
+            m.InicioUtil = (float)Math.Round((primero - 3) / 10.0, 1);
+            m.FinUtil = (float)Math.Round(Math.Min(m.Segundos, (ultimo + 1) / 10.0), 1);
         }
         internal double Lra()
         {
@@ -370,8 +467,12 @@ namespace Rocola
         private long n;
         private readonly double c0, c1, c2, d1, d2;
         private double l1, l2, ly1, ly2, r1, r2, ry1, ry2;
+        // (28-11-2026, para borrar el repaso de XP en la fase 2: CADENA_NUEVA.md, «La cadena vieja borrada») EL MAPA DE SILENCIOS (bloques de 100 ms
+        // con su pico, -60 dBFS: PicosBloques.Mapa de XP, la misma cuenta) y EL ZUMBIDO de 50/60 Hz (MedidorZumbido de XP, T6), de lo crudo
+        private readonly PicosBloques mapa; private readonly MedidorZumbido zumbido; private readonly int tasaC;
         internal RocolaOsCrudo(int tasa)
         {
+            tasaC = Math.Max(1, tasa); mapa = new PicosBloques(tasaC, 2); zumbido = new MedidorZumbido(tasaC, 2);
             double w = Math.Tan(Math.PI * 150.0 / Math.Max(8000, tasa)), q = Math.Sqrt(0.5), k = w * w, a0 = 1 + w / q + k;
             c0 = k / a0; c1 = 2 * k / a0; c2 = k / a0; d1 = 2 * (k - 1) / a0; d2 = (1 - w / q + k) / a0;
         }
@@ -388,6 +489,14 @@ namespace Rocola
                 n++;
             }
             if (Math.Abs(ly1) < 1e-25) { ly1 = ly2 = 0; } if (Math.Abs(ry1) < 1e-25) { ry1 = ry2 = 0; }
+            if (fin > o) { mapa.Procesa(x, o, fin - o); zumbido.Procesa(x, o, fin - o); }
+        }
+        // el mapa de silencios y el zumbido a la medida (m.Silencios, m.ZumbidoMedido)
+        internal void Silencios(RocolaOsMedidaNueva m)
+        {
+            m.Silencios = mapa.Mapa(n); m.ConSilencios = m.Silencios.Valido;
+            int hz; float sob;
+            m.ZumbidoMedido = zumbido.Resultado(out hz, out sob) ? hz : 0;
         }
         internal long Cuadros { get { return n; } }
         // los arreglos que necesita
