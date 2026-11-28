@@ -173,7 +173,7 @@ namespace Rocola
         internal sealed class Tono
         {
             internal double Hz, Pedido, LlegaDb = double.NaN, ThdN = double.NaN, Dist = double.NaN, AsimDb = double.NaN, PicoEntrada;
-            internal bool EntradaRecorta, Limpio, Medido, Comprime, UnLado;
+            internal bool EntradaRecorta, Limpio, Medido, Comprime, UnLado, Tropiezo;
         }
         internal sealed class Informe
         {
@@ -210,6 +210,7 @@ namespace Rocola
                     if (!n.Medido) { sb.Append("no se pudo medir\n"); continue; }
                     sb.Append("llega a ").Append(D(n.LlegaDb)).Append(" dBFS, THD+N ").Append(Pct(n.ThdN)).Append(" (").Append(D(20 * Math.Log10(Math.Max(1e-9, n.ThdN)))).Append(" dB)")
                       .Append(", distorsion ").Append(Pct(n.Dist)).Append(", picos +/- ").Append(D(n.AsimDb)).Append(" dB");
+                    if (n.Tropiezo) sb.Append(" [un tropiezo en la grabacion: vale la mitad limpia]");
                     if (n.EntradaRecorta) sb.Append(" — la ENTRADA recorta (baja su ganancia)");
                     else sb.Append(n.Limpio ? " — limpio" : " — RECORTA o distorsiona" + (n.Comprime ? " (se comprime)" : "") + (n.UnLado ? " (de un solo lado)" : ""));
                     sb.Append('\n');
@@ -582,6 +583,19 @@ namespace Rocola
                     t.LlegaDb = 20 * Math.Log10(Math.Max(1e-9, amp));
                     t.ThdN = fund > 0 ? Math.Sqrt(Math.Max(0, sobra) / n) / fund : double.NaN;
                     t.Dist = fund > 0 ? Math.Sqrt(Math.Max(0, sobra / n - (double.IsNaN(ruidoVar) ? 0 : ruidoVar))) / fund : double.NaN;
+                    // un tropiezo corto de la grabacion o de la salida (unos ms) no es recorte: el recorte esta en todo el tono. Si una de las dos
+                    // mitades sale mucho mas limpia, la distorsion es la de esa mitad (y se dice)
+                    if (fund > 0 && t.Dist > LimpioMin)
+                    {
+                        int h = n / 2; double mejorMitad = double.MaxValue;
+                        for (int m = 0; m < 2; m++)
+                        {
+                            double a2, s2, d2; AjustaSeno(x, a + m * h, h, fs, t.Hz, out a2, out s2, out d2);
+                            double f2 = a2 / Math.Sqrt(2.0);
+                            if (f2 > 0) mejorMitad = Math.Min(mejorMitad, Math.Sqrt(Math.Max(0, s2 / h - (double.IsNaN(ruidoVar) ? 0 : ruidoVar))) / f2);
+                        }
+                        if (mejorMitad < t.Dist * 0.25) { t.Dist = mejorMitad; t.Tropiezo = true; }
+                    }
                     double pp = mx - dc, pn = dc - mn;
                     t.AsimDb = pp > 0 && pn > 0 ? 20 * Math.Log10(pp / pn) : double.NaN;
                     t.Medido = true;

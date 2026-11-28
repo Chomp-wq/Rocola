@@ -427,16 +427,16 @@ if [[ " $partes " == *" salud "* ]]; then
   echo "== salud (la sonoridad de salida de cada cancion y su dispersion, un corte de la fuente, stream0, la ganancia constante, el techo con el nivel)"
   # tres canciones de 32 s de ruido rosa a tres niveles y tres frecuencias, cada una en su disco (sin racha de disco)
   d=$(datos salud 'salida_nueva=1\ncadena_nueva=1\n'); printf 'noche=0\r\n' > "$d/rocola_config.txt"
-  k=0; for x in "Ruido Uno/Disco A/01 ruido a:44100:0.5" "Ruido Dos/Disco B/01 ruido b:48000:0.12" "Ruido Tres/Disco C/01 ruido c:32000:0.04"; do
+  k=0; for x in "Ruido Uno/Disco A/01 ruido a:44100:0.5" "Ruido Dos/Disco B/01 ruido b:48000:0.22" "Ruido Tres/Disco C/01 ruido c:32000:0.11"; do
     r=${x%%:*}; q=${x#*:}; hz=${q%%:*}; amp=${q#*:}; mkdir -p "$d/musica/$(dirname "$r")"
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "anoisesrc=color=pink:amplitude=$amp:sample_rate=$hz:duration=32:seed=$((7 + k))" -ac 2 -c:a libmp3lame -b:a 192k "$d/musica/$r.mp3" || exit 1
     k=$((k + 1))
   done
-  escena salud "$d" 122 "8:pon 01 tono 440.mp3;8.3:pon 01 ruido a.mp3;8.6:pon 01 ruido b.mp3;8.9:pon 01 ruido c.mp3;20:constante;30:hambre 400;60:constante-mira;116:salud;117:techo -11;117.5:techo-texto;118:techo -1;118.5:mira" \
+  escena salud "$d" 123 "8:pon 01 tono 440.mp3;8.3:pon 01 ruido a.mp3;8.6:pon 01 ruido b.mp3;8.9:pon 01 ruido c.mp3;20:constante;30:hambre 400;60:constante-mira;116:salud;117:techo -11;117.5:techo-texto;118.5:techo-texto;119:techo -1;119.5:mira" \
     ROCOLA_OS=salida_nueva,salida_nueva-prueba,cadena_nueva,medida_nueva ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TARJETA=2
   o=$W/salud; b="$d/rocola_os_bitacora.txt"
   grep -F '[salida_nueva]' "$b" | grep -E 'salida de|CORTE|PASO DEL|Ganancia constante' | sed 's/^/   bit: /' | cut -c1-220
-  grep -E ' (salud|techo|techo-texto|constante-mira) ' "$o/ordenes.log" | sed 's/ || /\n         /g; s/^/   ordenes: /' | cut -c1-260
+  grep -E ' (salud|techo Techo|techo-texto|constante-mira) ' "$o/ordenes.log" | sed 's/ || /\n         /g; s/^/   ordenes: /' | cut -c1-260
   si "salud: sale con 0" test "$(cat $o/salio)" = 0
   si "salud: las tres de 32 s, medidas antes de sonar, salen a -18,00 LUFS (la bitacora: «salida de ...: medida y cabia»)" \
     bash -c "[ \$(grep -F '[salida_nueva]' '$b' | grep -cE 'salida de «01 ruido [abc].mp3»: -1(7\.9[5-9]|8\.0[0-5]) LUFS \(objetivo -18, .*medida y cabia\)') = 3 ]"
@@ -446,10 +446,10 @@ if [[ " $partes " == *" salud "* ]]; then
   si "salud: nada sobre el techo" bash -c "grep ' salud ' '$o/ordenes.log' | grep -q 'Sobre el techo (-1 dBTP, antes del volumen): ninguna muestra'"
   si "salud: la prueba de ganancia constante: vaiven de 0,1 dB o menos (BIEN)" bash -c "grep ' constante-mira ' '$o/ordenes.log' | grep -qE 'vaiven 0,0[0-9][0-9] dB — BIEN'"
   si "techo: -11 pone el nivel con el (-11 - 17 = -28: pocas medidas, lo tipico) y -1 lo devuelve a -18" \
-    bash -c "grep ' techo ' '$o/ordenes.log' | head -1 | grep -q 'Techo -11 dBTP y con él el nivel -28 LUFS.*nivel_lufs=-28 techo_dbtp=-11' && grep ' techo ' '$o/ordenes.log' | tail -1 | grep -q 'nivel_lufs=-18 techo_dbtp=-1' && grep -qx 'nivel_lufs=-18' '$d/rocola_os.txt' && grep -qx 'techo_dbtp=-1' '$d/rocola_os.txt'"
-  si "techo: cuantas caben con el techo y el nivel de ahora (todas) y lo que propone" bash -c "grep ' techo-texto ' '$o/ordenes.log' | grep -qE 'Con techo -11 dBTP y nivel -28 LUFS caben el 100 % de tus [3-9] canciones medidas\. Para este techo, el nivel -28 LUFS'"
+    bash -c "grep ' techo Techo' '$o/ordenes.log' | head -1 | grep -q 'Techo -11 dBTP y con él el nivel -28 LUFS.*nivel_lufs=-28 techo_dbtp=-11' && grep ' techo Techo' '$o/ordenes.log' | tail -1 | grep -q 'nivel_lufs=-18 techo_dbtp=-1' && grep -qx 'nivel_lufs=-18' '$d/rocola_os.txt' && grep -qx 'techo_dbtp=-1' '$d/rocola_os.txt'"
+  si "techo: cuantas caben con el techo y el nivel de ahora (todas) y lo que propone" bash -c "grep ' techo-texto ' '$o/ordenes.log' | tail -1 | grep -qE 'Con techo -11 dBTP y nivel -28 LUFS caben el 100 % de tus [3-9] canciones medidas\. Para este techo, el nivel -28 LUFS'"
   # lo que pasa del techo (con el de prueba en -40 dBFS: la musica pasa de el; solo se cuenta)
-  d=$(datos sobretecho 'salida_nueva=1\ncadena_nueva=1\n')
+  d=$(datos sobretecho 'salida_nueva=1\ncadena_nueva=1\n'); printf 'noche=0\r\n' > "$d/rocola_config.txt"
   escena sobretecho "$d" 22 "7:pon 01 tono 440.mp3;20:mira;20.5:salud" ROCOLA_OS=salida_nueva,salida_nueva-prueba,cadena_nueva,medida_nueva ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TECHO_DB=-40
   o=$W/sobretecho
   python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"
