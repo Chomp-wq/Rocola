@@ -88,7 +88,7 @@ namespace Rocola
     {
         private Tarjeta.Vtx[] vibV, vibBr; private int vibN, vibBrN; private bool vibListo; private int vibAncho; private float vibEje;
         private readonly float[] vibE = new float[8];
-        internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) { float a = aurA[i] * RocolaOsAuroraVibra.CuerpoK; aurA[i] = a > 1f ? 1f : a; } }
+        internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) { float a = aurA[i] * (1f + (RocolaOsAuroraVibra.CuerpoK - 1f) * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro))); aurA[i] = a > 1f ? 1f : a; } }
         [ThreadStatic] private static float[] vAmp, vFase, vK2, vYy, vKk; [ThreadStatic] private static uint[] vTonos, vNucleos;   // (para no pedir memoria en cada malla)
 
         // g500 (DrawAurora, el brillo): si lo arma Rocola OS (las lineas de G) en lugar del filo y la raya de XP
@@ -117,8 +117,8 @@ namespace Rocola
                     vibE[b] = v * (1f - rep) + RocolaOsAuroraVibra.Quieta[b] * 0.5f * rep;
                 }
                 double ts = AhoraMs() / 1000.0;
-                // de dia (la regla 3: el texto blanco a 4,5:1) las lineas suman la mitad de luz; de noche, entera
-                float luz = 0.5f + 0.5f * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro));
+                // de dia (la regla 3: el texto blanco a 4,5:1) las lineas suman .15 de la luz y el cuerpo no sube; de noche, entera
+                float luz = 0.15f + 0.85f * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro));
                 vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim);
                 vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma, luz, aurHs, au.Alto, au.Dim);
                 vibListo = true; vibAncho = Width; vibEje = ejeY;

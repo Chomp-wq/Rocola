@@ -41,7 +41,7 @@ graves a los agudos.
   La navegacion las baja poco (`.8 + .2 Dim`) y la calma (regla 5) baja su brillo a .7 con el 35 % (el movimiento si baja del todo).
 - Nucleo claro de 1,6 px arriba y 1,4 px abajo, halo a .45 del nucleo, resplandor de 13 y 11 px.
 - El cuerpo de la aurora de XP sube 1,35 veces (`CuerpoK`), con tope de 1.
-- De dia las lineas y la bruma suman la mitad de luz (`.5 + .5 noche`): sin eso la regla 3 daba MAL en el reposo (0,200); con eso 8/8 (0,133 con G, 0,135 con XP).
+- De dia (regla 3) las lineas y la bruma suman `.15 + .85 noche` de su luz y el cuerpo no sube (`CuerpoK` solo de noche): con el brillo nuevo y media luz la regla 3 daba MAL (reposo 0,271); medido de nuevo con `.15 + .85 noche`: 8/8 (reposo 0,119 con G y 0,121 con XP, escaparate 0,119 y 0,128, pared ya BIEN).
 
 ## Costo (28-11-2026, `rocola-xp --prueba-aurora-vibra`, un nucleo de esta maquina, JIT, 1024 px)
 
