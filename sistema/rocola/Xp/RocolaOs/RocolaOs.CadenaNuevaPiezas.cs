@@ -512,13 +512,26 @@ namespace Rocola
             // la del modo noche (a8 del 28-11-2026): la lee del reloj de la pantalla (RocolaOsNocheAhora, que publica PublicaNoche), sin llamar a
             // FactorNoche desde el hilo del sonido. Sin la rocola (las pruebas), 1 salvo que la prueba la pida.
             internal bool ConNoche;
+            // P9 (28-11-2026, la noche pareja: RocolaOs.CadenaNuevaNochePareja.cs): la compensacion de esta cancion por lo que le quitan los graves
+            // y el corte de noche frente a la tipica; solo lee lo que publica el reloj. null: sin ella.
+            internal RocolaOsNochePareja Pareja;
             internal RocolaOsGananciaPieza(ISampleProvider s, Form1 o, double db)
             {
                 src = s; owner = o; ConNoche = o != null; GananciaDb = db;
                 Ganancia = (float)Math.Pow(10.0, db / 20.0);
                 pasoMax = (float)(1.0 / (RampaSeg * Math.Max(1, s.WaveFormat.SampleRate)));
             }
-            internal float Noche { get { if (!ConNoche) return 1f; float f = RocolaOsNocheAhora; return (f > 0f && f <= 4f) ? f : 1f; } }
+            internal float Noche
+            {
+                get
+                {
+                    if (!ConNoche) return 1f;
+                    float f = RocolaOsNocheAhora; if (!(f > 0f && f <= 4f)) f = 1f;
+                    RocolaOsNochePareja p = Pareja;
+                    if (p != null) { f *= p.Factor(); if (f > 1f) f = 1f; }   // (P9: nunca mas fuerte que de dia)
+                    return f;
+                }
+            }
             // la ganancia que lleva de verdad (dB): la fija o, si el EQ del dueno la topo, el tope
             internal double EfectivaDb { get { float t = TopeLin; return t < Ganancia ? 20.0 * Math.Log10(Math.Max(1e-9, t)) : GananciaDb; } }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }

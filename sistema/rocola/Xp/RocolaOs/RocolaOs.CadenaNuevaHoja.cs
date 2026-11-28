@@ -61,9 +61,12 @@ namespace Rocola
             BotonPlano bAgudos = boton(176), bTono = boton(218);
             Rotulo lMedT = rot(266, 20, 0); lMedT.Text = "La medida";
             Rotulo lMed = rot(290, 98, 1);
-            Rotulo lCaben = rot(392, 76, 0); lCaben.Font = x.FDes;   // (el techo y el nivel juntos: cuantas caben; RocolaOs.SalidaNuevaTecho.cs)
-            Rotulo lAviso = rot(472, 84, 2);
-            foreach (IPieza p in new IPieza[] { lNivel, bNivMenos, bNivMas, lTecho, bTecMenos, bTecMas, bAgudos, bTono, lMedT, lMed, lCaben, lAviso }) tNueva.Controls.Add(p);
+            Rotulo lCaben = rot(392, 50, 0); lCaben.Font = x.FDes;   // (el techo y el nivel juntos: cuantas caben; RocolaOs.SalidaNuevaTecho.cs)
+            BotonPlano bCopias = boton(444);   // (28-11-2026, P3: la lista de las copias repetidas, RocolaOs.CadenaNuevaCopias.cs)
+            Rotulo lAviso = rot(488, 70, 2);
+            foreach (IPieza p in new IPieza[] { lNivel, bNivMenos, bNivMas, lTecho, bTecMenos, bTecMas, bAgudos, bTono, lMedT, lMed, lCaben, bCopias, lAviso }) tNueva.Controls.Add(p);
+            Action pintaCopias = null;
+            RocolaOsCopiasEnLaHoja(x, pg, tCual, tNueva, bCopias, a => pintaCopias = a);
 
             string aviso = null;
             Action pinta = delegate
@@ -130,7 +133,7 @@ namespace Rocola
             pinta();
             RocolaOsPagina pag = new RocolaOsPagina();
             pag.Panel = pg; pag.Titulo = "Cadena de sonido";
-            pag.CadaMedioSegundo = delegate { pinta(); };
+            pag.CadaMedioSegundo = delegate { pinta(); if (pintaCopias != null) pintaCopias(); };
             return pag;
         }
     }

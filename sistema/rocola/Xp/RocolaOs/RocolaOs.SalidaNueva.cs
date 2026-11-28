@@ -191,6 +191,6 @@ namespace Rocola
         // formato (XP convertiria la de otra frecuencia a la de la que suena, con su limitador detras). La de otra frecuencia (un disco con
         // pistas de 44,1 y de 48 kHz, casi nunca) abre su salida al acabar esta: en el motor es un cambio de fuente, con la tarjeta abierta y
         // ceros en medio, sin chasquido; pierde solo el «sin pausa» de ese cambio. Sin ella, lo de XP.
-        private static bool RocolaOsSalidaNuevaRelevoConvierte(WaveFormat de, WaveFormat a) { return !SalidaNueva.Va && RemuestreoContinuo.SePuede(de, a); }
+        private static bool RocolaOsSalidaNuevaRelevoConvierte(WaveFormat de, WaveFormat a) { return (!SalidaNueva.Va && RemuestreoContinuo.SePuede(de, a)) || RocolaOsA441Releva(de, a); }   // (P6, 28-11-2026: con la cadena nueva la siguiente sale ya a 44,1 kHz: RocolaOs.CadenaNuevaA441.cs)
     }
 }

@@ -21,9 +21,12 @@ namespace Rocola
         // g230 (Codigo/Form1.Ajustes.cs, AddItem): true si «a» e «it» son la misma grabacion aunque sus rutas no lo sean
         private bool RocolaOsMismaCancion(PlayItem a, PlayItem it)
         {
-            if (!RocolaOs.Activo || !RocolaOsSpotify.Encendido || a == null || it == null || a.IsVideo || it.IsVideo || a.Song == null || it.Song == null) return false;
+            if (!RocolaOs.Activo || a == null || it == null || a.IsVideo || it.IsVideo || a.Song == null || it.Song == null) return false;
             string pa = a.Song.Path, pb = it.Song.Path;
             if (pa == null || pb == null) return false;
+            // (28-11-2026, P3) dos copias tuyas de la misma grabacion (RocolaOs.CadenaNuevaCopias.cs: nombre, duracion, forma y tono) son la misma
+            if (RocolaOsCopias.MismaGrabacion(pa, pb)) { RocolaOsCopias.Apunta("no entra: «" + it.Song.Title + "» ya va seguida (la misma grabacion en otra copia: " + pa + " y " + pb + ")"); return true; }
+            if (!RocolaOsSpotify.Encendido) return false;
             bool sa = RocolaOsSpotify.EsUriDeCancion(pa), sb = RocolaOsSpotify.EsUriDeCancion(pb);
             if (sa == sb) return false;   // dos de XP o dos de Spotify: lo de XP (la ruta)
             string porQue;
