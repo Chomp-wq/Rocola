@@ -736,11 +736,6 @@ namespace Rocola
         private Dictionary<string, SonoridadIntegrada> integCache = new Dictionary<string, SonoridadIntegrada>(StringComparer.OrdinalIgnoreCase);
         private List<string> integAjenas = new List<string>();   // registros de un algoritmo posterior: intactos
         private int integEstado;             // 0 aun sin leer; 1 leida (o no existia): se puede guardar; 2 ajena o ilegible
-        private long integCambios;           // cuantas veces cambio la tabla (hilo de la pantalla)
-        private long integGuardados;         // hasta que cambio llego al disco (lo escribe el hilo que guarda)
-        private readonly object integGuardaCerrojo = new object();
-        private GuardadoReciente integGuardaCola;
-        private long integGuardaVersion;
         private string IntegFile() { return RutaDatos("rocola_sonoridad.txt"); }
 
         // Lee registros. Falso = la cabecera no es la de este formato (esa tabla no se usa ni se pisa).
@@ -812,40 +807,6 @@ namespace Rocola
             return true;
         }
 
-        internal static void EscribeIntegRegistro(TextWriter w, string ruta, SonoridadIntegrada s)
-        {
-            w.Write(s.Algoritmo.ToString(CultureInfo.InvariantCulture)); w.Write('|');
-            w.Write(s.Muda ? "muda" : s.Lkfs.ToString("0.###", CultureInfo.InvariantCulture)); w.Write('|');
-            w.Write(s.Pesos.ToString("0.###", CultureInfo.InvariantCulture)); w.Write('|');
-            w.Write(s.Bloques.ToString(CultureInfo.InvariantCulture)); w.Write('|');
-            if (s.Algoritmo >= 2)
-            {
-                w.Write(s.PicoDb.ToString("0.##", CultureInfo.InvariantCulture)); w.Write('|');
-                w.Write(s.P99Db.ToString("0.##", CultureInfo.InvariantCulture)); w.Write('|');
-            }
-            if (s.Algoritmo >= 3)
-            {
-                MapaSilencios m = s.Silencios;
-                w.Write(MapaSilencios.Texto(m.Desde)); w.Write('|'); w.Write(MapaSilencios.Texto(m.Hasta)); w.Write('|');
-                w.Write(MapaSilencios.Texto(m.HuecoDesde)); w.Write('|'); w.Write(MapaSilencios.Texto(m.HuecoHasta)); w.Write('|');
-                w.Write(MapaSilencios.Texto(m.Dura)); w.Write('|');
-            }
-            if (s.Algoritmo >= 4) { w.Write(s.ConLra ? s.Lra.ToString("0.#", CultureInfo.InvariantCulture) : "-"); w.Write('|'); }
-            if (s.Algoritmo >= 5) { w.Write(s.P90Db.ToString("0.##", CultureInfo.InvariantCulture)); w.Write('|'); }
-            if (s.Algoritmo >= 6)
-            {
-                if (s.ConUtiles) { w.Write(s.InicioUtil.ToString("0.#", CultureInfo.InvariantCulture)); w.Write('|'); w.Write(s.FinUtil.ToString("0.#", CultureInfo.InvariantCulture)); w.Write('|'); }
-                else w.Write("-|-|");
-                if (s.ConZumbido) { w.Write(s.ZumbidoHz.ToString(CultureInfo.InvariantCulture)); w.Write('|'); w.Write(s.ZumbidoDb.ToString("0.#", CultureInfo.InvariantCulture)); w.Write('|'); }
-                else w.Write("-|-|");
-            }
-            if (s.Algoritmo >= 7)
-            {
-                w.Write(float.IsNaN(s.PreEcoMs) ? "-" : s.PreEcoMs.ToString("0.#", CultureInfo.InvariantCulture)); w.Write('|');
-                w.Write(s.PreEcoGolpes.ToString(CultureInfo.InvariantCulture)); w.Write('|');
-            }
-            w.Write(ruta); w.Write("\r\n");
-        }
         // Unos segundos guardados (donde empieza o acaba): de 0 a 100.000 s.
         private static bool LeeSegundos(string t, out float seg)
         {
@@ -885,381 +846,29 @@ namespace Rocola
             try { estado = LeeIntegArchivo(IntegFile(), null, t, aj); } catch { estado = 2; t.Clear(); aj.Clear(); }
             lock (integCerrojo) integCache = t;
             integAjenas = aj; integEstado = estado;
-            if (medidasDeltasActivas) { cambiosIntegrada = PreparaIntegrada(t); diarioInteg = null; }
         }
 
-        // Se guarda en segundo plano, como la tabla de volumen, y solo si hay algo nuevo.
-        private void SaveIntegCache()
-        {
-            SaveFuentesMedidas();
-            if (startupReadPending || integEstado != 1 || integCache == null) return;
-            long hasta = integCambios;
-            if (hasta == System.Threading.Interlocked.Read(ref integGuardados)) return;
-            if (medidasDeltasActivas)
-            {
-                if (cambiosIntegrada == null || !ReferenceEquals(cambiosIntegrada.Origen, integCache)) cambiosIntegrada = PreparaIntegrada(integCache);
-                CambiosTabla<RegistroIntegrada> tabla = cambiosIntegrada;
-                long v = System.Threading.Interlocked.Increment(ref integGuardaVersion);
-                if (integGuardaCola == null) integGuardaCola = new GuardadoReciente();
-                DiarioTabla d = diarioInteg ?? (diarioInteg = new DiarioTabla());
-                List<string> extranjeras = new List<string>(integAjenas ?? new List<string>());
-                GuardaTablaCambios(tabla, integGuardaCola, integGuardaCerrojo, d, IntegFile(), extranjeras,
-                    delegate { return integEstado == 1 && v == System.Threading.Interlocked.Read(ref integGuardaVersion) && ReferenceEquals(tabla, cambiosIntegrada); },
-                    delegate(string cancion, RegistroIntegrada r) { return HuellaInteg(r.Valor); },
-                    delegate(TextWriter w, string cancion, RegistroIntegrada r) { EscribeIntegRegistro(w, cancion, r.Valor); }, IntegCabecera,
-                    delegate { System.Threading.Interlocked.Exchange(ref integGuardados, hasta); });
-                return;
-            }
-            List<KeyValuePair<string, SonoridadIntegrada>> copia;
-            List<string> ajenas;
-            try { copia = new List<KeyValuePair<string, SonoridadIntegrada>>(integCache); ajenas = new List<string>(integAjenas ?? new List<string>()); }
-            catch { return; }
-            string ruta = IntegFile();
-            long version = System.Threading.Interlocked.Increment(ref integGuardaVersion);
-            if (integGuardaCola == null) integGuardaCola = new GuardadoReciente();
-            object cerrojo = integGuardaCerrojo ?? new object();
-            DiarioTabla diario = diarioInteg ?? (diarioInteg = new DiarioTabla());   // solo lo nuevo (DiarioTablas.cs)
-            GuardaUltimo(integGuardaCola, delegate
-            {
-                try
-                {
-                    Func<bool> vigente = delegate { return version == System.Threading.Interlocked.Read(ref integGuardaVersion); };
-                    if (!vigente()) return;
-                    bool hecho;
-                    // Entera: la cabecera, los registros y los de una version posterior tal cual. Si no, solo lo nuevo,
-                    // anadido al final (DiarioTablas.cs).
-                    lock (cerrojo)
-                        hecho = diario.Guarda(ruta, copia, delegate(string cancion, SonoridadIntegrada s) { return HuellaInteg(s); },
-                                              delegate(TextWriter w, string cancion, SonoridadIntegrada s) { EscribeIntegRegistro(w, cancion, s); },
-                                              IntegCabecera, ajenas, vigente);
-                    if (hecho) System.Threading.Interlocked.Exchange(ref integGuardados, hasta);
-                }
-                catch { }
-            });
-        }
 
         // ============================== APUNTAR Y USAR ==============================
 
-        // Libreta de la sesion: lo que ya tiene integrada, para que la tanda larga no la repita si otro
-        // (el calentador de la siguiente, o el repaso normal en una cancion corta) la midio mientras tanto.
-        private static readonly object integHechasCerrojo = new object();
-        private static readonly HashSet<string> integHechas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private static void IntegradaPuesta(string ruta) { if (ruta != null) lock (integHechasCerrojo) integHechas.Add(ruta); }
-        private static bool YaIntegrada(string ruta) { if (ruta == null) return false; lock (integHechasCerrojo) return integHechas.Contains(ruta); }
 
-        // Cuanto se aparta la estimacion de la medida entera, en las canciones de esta sesion (para la bitacora).
-        private double integDifSuma, integDifMayor; private int integDifN;
 
-        // Apunta una medida integrada. En el hilo de la pantalla, como PublicaMedida. NO toca la cancion que
-        // esta sonando: su volumen cambia la proxima vez que suene, nunca a media cancion.
-        private void PublicaIntegrada(string ruta, SonoridadIntegrada s)
-        {
-            if (ruta == null || !s.Valida || integCache == null) return;
-            SonoridadIntegrada antes;
-            if (integCache.TryGetValue(ruta, out antes) && antes.Algoritmo > s.Algoritmo) return;   // nunca pisar una de algoritmo mas nuevo
-            lock (integCerrojo) integCache[ruta] = s;
-            MarcarIntegrada(ruta);
-            integCambios++;
-            IntegradaPuesta(ruta);
-            float est;
-            if (!s.Muda && loudCache != null && loudCache.TryGetValue(ruta, out est) && est > 0.0001f && s.RmsPorCanal > 0.0001f)
-            {
-                double d = 20.0 * Math.Log10(s.RmsPorCanal / est);
-                integDifSuma += Math.Abs(d); integDifN++;
-                if (Math.Abs(d) > Math.Abs(integDifMayor)) integDifMayor = d;
-                if ((integDifN % 50) == 0)
-                    Diag("sonoridad integrada: " + integDifN + " canciones; la estimacion se aparta en promedio "
-                         + (integDifSuma / integDifN).ToString("0.00", CultureInfo.InvariantCulture) + " dB (la que mas, "
-                         + integDifMayor.ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + " dB)");
-            }
-        }
 
-        // LA SONORIDAD CON LA QUE SE NIVELA, en la escala de siempre (la raiz de la potencia K media por
-        // canal): la integrada si esta; si no, la estimacion. Falso = no hay nada util (o es silencio).
-        private bool SonoridadParaNivelar(string path, out float rms)
-        {
-            rms = 0f;
-            if (path == null) return false;
-            Dictionary<string, SonoridadIntegrada> t = integCache;
-            SonoridadIntegrada s;
-            if (t != null && t.TryGetValue(path, out s) && s.Valida)
-            {
-                rms = s.Muda ? LoudMudo : s.RmsPorCanal;
-                return rms > 0.0001f;
-            }
-            Dictionary<string, float> l = loudCache;
-            return l != null && l.TryGetValue(path, out rms) && rms > 0.0001f;
-        }
 
-        // LOS PICOS CON LOS QUE SE NIVELA (lineales): solo los de una medida integrada del algoritmo 2 o posterior.
-        private bool PicosParaNivelar(string path, out float picoLin, out float p99Lin)
-        {
-            picoLin = p99Lin = 0f;
-            Dictionary<string, SonoridadIntegrada> t = integCache;
-            SonoridadIntegrada s;
-            if (path == null || t == null || !t.TryGetValue(path, out s) || !s.Valida || !s.ConPicos) return false;
-            picoLin = DbALin(s.PicoDb); p99Lin = DbALin(s.P99Db);
-            return true;
-        }
         private static float DbALin(float db) { return (float)Math.Pow(10.0, db / 20.0); }
 
-        // ============================== EL NIVELADO ==============================
-        //
-        // SUBIR SIN APLASTAR. Una cancion bajita se sube hacia el objetivo, pero no tanto que el limitador del
-        // final tenga que quitarle mas de 3 dB en su 1 % de momentos mas fuertes (el P99), ni mas de 6 dB en el
-        // golpe mas fuerte de toda la cancion. Medido con el limitador de la rocola en canciones de prueba con
-        // golpes: sin este tope, una cancion de -18 dBFS con picos a -0,5 se subia 6,6 dB y el limitador llegaba a
-        // quitar 7 dB y trabajaba el 36 % del tiempo; con picos casi al maximo, el 95 % (pruebas/nivelpicos.cs). Las
-        // canciones con buen rango suenan algo mas bajas que antes y enteras; las ya comprimidas, igual que antes.
-        // Sin picos medidos (medida de antes, o solo la estimacion) se sube como siempre.
-        internal const float SubeGrP99Db = 3f, SubeGrPicoDb = 6f;
-        // BAJAR UN POCO LAS MUY FUERTES. Antes nunca se bajaba nada y un disco moderno muy comprimido quedaba varios
-        // dB por encima del resto. Ahora, lo que pase de 2 dB por encima del objetivo se baja a la mitad, y como
-        // mucho 4 dB: a -8 dB con el objetivo de fabrica (-11,7 dB) baja 0,9 dB; a -4 dB, 2,8 dB.
-        internal const float BajaDesdeDb = 2f, BajaFraccion = 0.5f, BajaMaxDb = 4f;
 
-        // Cuanto se puede subir, como mucho, una cancion con esos picos. Nunca menos de 1 (este tope no baja).
-        internal static float TopeSubidaPorPicos(float picoLin, float p99Lin)
-        {
-            float a = TechoPicoReal * DbALin(SubeGrP99Db) / Math.Max(p99Lin, 1e-6f);
-            float b = TechoPicoReal * DbALin(SubeGrPicoDb) / Math.Max(picoLin, 1e-6f);
-            float t = Math.Min(a, b);
-            return (t > 1f) ? t : 1f;
-        }
 
-        // LA GANANCIA DEL NIVELADO, pura (la usa NormGainFor): 'rms' en la escala de siempre, 'tope' el de su etapa.
-        internal static float GananciaNivelado(float objetivo, float rms, float fuerza, float tope,
-                                               bool hayPicos, float picoLin, float p99Lin)
-        {
-            float g = (float)Math.Pow(objetivo / rms, fuerza);
-            if (float.IsNaN(g)) return 1f;   // (una muda da infinito: se queda en su tope, como siempre)
-            if (g >= 1f)
-            {
-                if (hayPicos) tope = Math.Min(tope, TopeSubidaPorPicos(picoLin, p99Lin));
-                if (g > tope) g = tope;
-                return g < 1f ? 1f : g;
-            }
-            double sobra = -20.0 * Math.Log10(g);   // cuanto pasa del objetivo (con la fuerza aplicada)
-            double baja = (sobra - BajaDesdeDb) * BajaFraccion;
-            if (!(baja > 0.0)) return 1f;
-            if (baja > BajaMaxDb) baja = BajaMaxDb;
-            return (float)Math.Pow(10.0, -baja / 20.0);
-        }
 
-        // CADA CANCION HASTA SU LIMITE, SIN RASPARSE (decision del dueno del 24-10-2026; con una medida del algoritmo 5). Ya no hay volumen
-        // objetivo: cada cancion se sube lo mas que aguanta sin que el limitador del final la raspe, y no se baja si ya va fuerte (solo lo
-        // justo si llega por encima de su limite). El limite sale de sus picos por bloque de 100 ms, contra el techo del limitador:
-        //   - el P99 (sus golpes) a no mas de 3 dB por encima, y el golpe mas fuerte de toda la cancion a no mas de 6: los mismos topes de
-        //     picos que ya tenia el nivelado (TopeSubidaPorPicos, 28-09-2026);
-        //   - y, nuevo, el P90 (el grueso de la cancion) a no mas de 0,5 dB: lo que una cancion ya aplastada no aguanta es que el limitador
-        //     trabaje TODO el tiempo, y sin objetivo nada mas la frenaria.
-        // Criterio: que el limitador quite mas de 1 dB como mucho el 10 % del tiempo y mas de 3 dB como mucho el 1 %, EN LA CADENA DE FABRICA
-        // (realce al 35 %, bajo automatico, des-recorte y el grave en mono de fase lineal: lo que va detras del nivelado tambien sube algo
-        // los picos). Medido con catorce canciones de prueba (golpes parejos, desiguales y sueltos, baladas con y sin un golpe suelto, una
-        // moderna aplastada, una vieja bajita, una comprimida grabada baja, una mezcla completa sin masterizar y masterizada con 3, 6, 9 y
-        // 12 dB de limitador, y una vieja con el bajo a un lado). Con el P90 a 0,5 dB: mas de 1 dB como mucho el 8 % y mas de 3 dB el 0,6 %;
-        // los masterizados, el 2 % y nunca mas de 1,5 dB. Con el P90 a 1 dB (lo que iba antes de la revision de la cadena) los masterizados
-        // pasaban del 11 al 38 % (bajando 0,1 a 0,3 dB, que el limitador quitaba igual); con 0 dB casi no mejoran y las de bateria muy
-        // seguida y las baladas pierden 0,5 dB mas. Sin el P90, las aplastadas quedaban limitadas el 100 % del tiempo. Un unico golpe muy por
-        // encima del resto (un platillo suelto, un chasquido de disco) se baja mas, solo en su instante, como antes. El precio: una cancion
-        // con golpes en mas del 10 % de los bloques (bateria muy seguida) suena algo menos que con la regla de antes, que la limitaba mas.
-        // Con medidas de antes del algoritmo 5 (sin P90) se nivela con la regla de arriba mientras se vuelven a medir.
-        internal const float LimP90Db = 0.5f, LimP99Db = SubeGrP99Db, LimPicoDb = SubeGrPicoDb;
-        internal static float LimiteSinRaspar(float picoLin, float p99Lin, float p90Lin)
-        {
-            float a = TechoPicoReal * DbALin(LimP90Db) / Math.Max(p90Lin, 1e-6f);
-            float b = TechoPicoReal * DbALin(LimP99Db) / Math.Max(p99Lin, 1e-6f);
-            float c = TechoPicoReal * DbALin(LimPicoDb) / Math.Max(picoLin, 1e-6f);
-            return Math.Min(a, Math.Min(b, c));
-        }
-        // La ganancia: el limite, elevado a la "Fuerza del nivelado" (100 %, todo el camino), con el techo absoluto de seguridad.
-        internal static float GananciaAlLimite(float fuerza, float picoLin, float p99Lin, float p90Lin)
-        {
-            float lim = LimiteSinRaspar(picoLin, p99Lin, p90Lin);
-            if (float.IsNaN(lim) || !(lim > 0f)) return 1f;
-            if (lim > NormMaxBoost) lim = NormMaxBoost;   // casi muda: no se amplifica sin fin
-            float g = (float)Math.Pow(lim, fuerza);
-            return (float.IsNaN(g) || float.IsInfinity(g)) ? 1f : g;
-        }
-        // El P90 con el que se nivela (lineal): solo el de una medida integrada del algoritmo 5.
-        private bool P90ParaNivelar(string path, out float p90Lin)
-        {
-            p90Lin = 0f;
-            Dictionary<string, SonoridadIntegrada> t = integCache;
-            SonoridadIntegrada s;
-            if (path == null || t == null || !t.TryGetValue(path, out s) || !s.Valida || !s.ConP90) return false;
-            p90Lin = DbALin(s.P90Db);
-            return true;
-        }
 
         // ============================== MEDIR LA CANCION ENTERA ==============================
 
-        // Lo que la ultima MeasureFile de ESTE hilo midio de la cancion entera, si la leyo entera (canciones
-        // de menos de un minuto y repaso a fondo). Quien la llamo lo recoge una vez, justo despues.
-        [ThreadStatic] private static bool integradaLista;
-        [ThreadStatic] private static SonoridadIntegrada integradaValor;
-        private static bool TomaIntegrada(out SonoridadIntegrada s)
-        {
-            s = integradaValor; bool hay = integradaLista;
-            integradaLista = false; integradaValor = new SonoridadIntegrada();
-            return hay && s.Valida;
-        }
 
-        // Cierra una medida. Solo vale si se leyo la cancion ENTERA y nada mas: si el lector se quedo corto
-        // respecto de lo que el archivo dice durar (roto a mitad, descompresor que se rinde), o si entrego de
-        // MAS (algo se leyo dos veces), no hay medida. El margen (100 ms o una milesima) cubre el ultimo cuadro
-        // que algunos descompresores de MP3 no entregan.
-        internal static bool CierraIntegrada(MedidorBs1770 m, double totalSeg, int tasa, out SonoridadIntegrada s)
-        {
-            s = new SonoridadIntegrada();
-            if (m == null || tasa < 8000 || !(totalSeg > 0)) return false;
-            long esperados = (long)(totalSeg * tasa);
-            long margen = Math.Max(tasa / 10, esperados / 1000);
-            if (m.Cuadros + margen < esperados || m.Cuadros > esperados + margen) return false;
-            double lk; int usados;
-            if (!m.Integrada(out lk, out usados)) return false;   // ni un bloque de 400 ms
-            float pico = m.Picos.PicoDb, p99 = m.Picos.P99Db, p90 = m.Picos.P90Db;
-            double ini, fin; float fIni = float.NaN, fFin = float.NaN;
-            if (m.Utiles(lk, out ini, out fin)) { fIni = (float)Math.Round(ini, 1); fFin = (float)Math.Round(fin, 1); if (fIni > fFin) fIni = fFin; }
-            int zhz; float zdb;
-            if (!m.Zumbido.Resultado(out zhz, out zdb)) { zhz = 0; zdb = float.NaN; }
-            float pems; int pegol;
-            if (!m.PreEco.Resultado(out pems, out pegol)) pems = float.NaN;
-            s = new SonoridadIntegrada(MedidorBs1770.Algoritmo, double.IsNegativeInfinity(lk) ? float.NegativeInfinity : (float)lk,
-                                       (float)m.PesoTotal, m.Bloques, (float)Math.Round(pico, 2), (float)Math.Round(p99, 2),
-                                       m.Picos.Mapa(m.Cuadros), LraDeMedidor(m), (float)Math.Round(Math.Min(p90, p99), 2), fIni, fFin, zhz, zdb, pems, pegol);
-            return true;
-        }
 
-        // El rango de sonoridad de lo medido (NaN si no hay; al decimo de LU, como se guarda).
-        private static float LraDeMedidor(MedidorBs1770 m)
-        {
-            double l;
-            if (!m.Lra(out l) || double.IsNaN(l) || double.IsInfinity(l) || l < 0.0) return float.NaN;
-            return (float)Math.Round(l, 1);
-        }
 
-        // LEER CUADROS ENTEROS. Un lector puede devolver un trozo que parte un cuadro (un canal en esta
-        // lectura y el otro en la siguiente). Tomado tal cual, ese cuadro se perdia y a partir de ahi cada
-        // canal se leia como si fuera el otro. Aqui se sigue leyendo hasta completarlo. Solo al final del
-        // archivo puede quedar un trozo de cuadro, y se descarta: no hay con que completarlo.
-        internal static int LeeCuadrosCompletos(Func<float[], int, int, int> lee, float[] buf, int max, int canales)
-        {
-            if (canales < 1) canales = 1;
-            max -= max % canales;
-            int n = 0;
-            while (n < max)
-            {
-                int r = lee(buf, n, max - n);
-                if (r <= 0) break;
-                n += r;
-                if (n % canales == 0) break;
-            }
-            return n - n % canales;
-        }
 
-        // La medida integrada sola, para la tanda larga: descomprime la cancion entera y no hace nada mas (ni
-        // huella del EQ, ni material para la IA). Cancelable en cada bloque, como MeasureFile.
-        private bool MideIntegrada(string path, out SonoridadIntegrada s)
-        {
-            fuenteLeida = null;
-            FuenteMedida fuenteInicio = CapturaFuente(path);
-            s = new SonoridadIntegrada();
-            if (path == null || EsVideo(path) || MeasurementCancelled()) return false;
-            LectorMedida rd = null;
-            TrabajoMedida trabajo = null;
-            try
-            {
-                rd = new LectorMedida(path);
-                rd.Volume = 1.0f;
-                int tasa = rd.WaveFormat.SampleRate, ch = rd.WaveFormat.Channels;
-                double total = rd.TotalTime.TotalSeconds;
-                if (tasa < 8000 || ch < 1 || total <= 0.05 || total > 36000) return false;
-                double[] pesos = DisposicionBs1770.DeArchivo(path, ch);
-                if (pesos == null) return false;   // disposicion de altavoces desconocida: se queda la estimacion
-                trabajo = TomaTrabajoMedida(tasa, ch, false);
-                MedidorBs1770 m = trabajo.Sonoridad(tasa, pesos);
-                float[] buf = trabajo.Buffer;
-                while (true)
-                {
-                    if (MeasurementCancelled()) return false;
-                    int n = rd.Read(buf, 0, trabajo.LecturaMax);
-                    if (n <= 0) break;
-                    m.Procesa(buf, 0, n);   // el medidor ya sabe completar un cuadro partido
-                }
-                if (MeasurementCancelled()) return false;
-                return CierraIntegrada(m, total, tasa, out s) && TerminaFuenteLeida(path, fuenteInicio);
-            }
-            catch { s = new SonoridadIntegrada(); return false; }
-            finally
-            {
-                if (rd != null) { try { rd.Dispose(); } catch { } }
-                if (trabajo != null) trabajo.Suelta();
-            }
-        }
 
-        // Igual que MeasureFileResponsive: cede a las caratulas que se estan cargando del mismo disco.
-        private bool MideIntegradaResponsive(string path, Func<bool> cancel, out SonoridadIntegrada s)
-        {
-            Func<bool> previo = measureCancellation;
-            string unidad = UnidadDe(path);
-            bool chica = CargaTrabajo.Procesadores <= 2;
-            measureCancellation = delegate
-            {
-                if (cancel != null && cancel()) return true;
-                return !EsperaPortadas(unidad, chica, cancel);
-            };
-            try { return MideIntegrada(path, out s); }
-            finally { measureCancellation = previo; }
-        }
 
-        internal const int AlgoritmoSinLra = 3;   // la ultima medida completa que no trae el rango de sonoridad
 
-        // QUE FALTA POR MEDIR ENTERO. Canciones (no videos: su sonido lo pone Windows y se quedan con la
-        // estimacion) sin integrada de este algoritmo, en el mismo orden de interes que el repaso normal: lo
-        // pedido, lo mas sonado, lo mas reciente.
-        private List<string> TandaIntegrada()
-        {
-            LecturaBiblioteca p = lecturaPlan;
-            List<Track> tracks = p != null ? p.Tracks : this.tracks;
-            Dictionary<string, SonoridadIntegrada> integCache = p != null ? p.Integ : this.integCache;
-            Dictionary<string, int> songCounts = p != null ? p.Canciones : this.songCounts;
-            Dictionary<string, long> songSeq = p != null ? p.Sec : this.songSeq;
-            List<string> pend = new List<string>();
-            if (tracks == null || integCache == null) return pend;
-            // TODO lo que no tenga la medida de este algoritmo (desde el 24-10-2026, el 5: el P90 con el que cada cancion sube hasta su
-            // limite). Hasta el 23-10 las de 3 solo se pedian con el modo automatico del local encendido (el LRA del 4 solo lo usaba el); el
-            // nivelado lo necesita en todas. Mientras tanto cada una nivela con la regla de antes: nada se queda sin nivelar.
-            int minimo = MedidorBs1770.Algoritmo;
-            for (int i = 0; i < tracks.Count; i++)
-            {
-                Track tk = tracks[i];
-                if (tk == null || tk.Path == null) continue;
-                SonoridadIntegrada s;
-                if (integCache.TryGetValue(tk.Path, out s) && s.Algoritmo >= minimo && !PorVerificar(tk.Path)) continue;   // las adoptadas sin certificar, otra vez
-                pend.Add(tk.Path);
-            }
-            HashSet<string> enCola = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; p == null && queue != null && i < queue.Count; i++)
-            {
-                PlayItem it = queue[i];
-                if (it == null) continue;
-                string k = it.PathKey();
-                if (k.Length > 0) enCola.Add(k);
-            }
-            if (p != null) enCola = p.Cola;
-            Dictionary<string, int> veces = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            Dictionary<string, long> recientes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < pend.Count; i++)
-            {
-                string k = pend[i];
-                if (veces.ContainsKey(k)) continue;
-                int v; long q;
-                if (songCounts != null && songCounts.TryGetValue(k, out v)) veces[k] = v;
-                if (songSeq != null && songSeq.TryGetValue(k, out q)) recientes[k] = q;
-            }
-            OrdenaPorUso(pend, veces, recientes, enCola);
-            return pend;
-        }
     }
 }

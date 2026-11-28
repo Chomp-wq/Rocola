@@ -30,7 +30,7 @@ namespace Rocola
         private static readonly int[] eqDuenoBillar = new int[EcualizadorDueno.Bandas];
 
         // El modo del ecualizador: el billar guardado (no el que «Comparar a ciegas» cambia en vivo).
-        internal bool EqDuenoModoBillar { get { return LocalAutoAGuardar; } }
+        internal bool EqDuenoModoBillar { get { return localAuto; } }   // ROCOLA OS g603: (XP) internal bool EqDuenoModoBillar { get { return LocalAutoAGuardar; } } — el ecualizador del dueno con la cadena nueva (la etapa de la cadena de XP, su margen por cancion y lo fijo del local y del billar viejo se borraron el 28-11-2026)
         private int[] EqDuenoArreglo(bool billar) { return billar ? eqDuenoBillar : eqDuenoNormal; }
 
         internal int[] EqDuenoMedios(bool billar) { return (int[])EqDuenoArreglo(billar).Clone(); }
@@ -49,14 +49,12 @@ namespace Rocola
         {
             if (EqDuenoSinPuesto) { EqDuenoSinTermina(); return; }
             eqDuenoSinHasta = unchecked(Environment.TickCount + EqDuenoSinMs) | 1;
-            AplicaEqDueno();
         }
         // Lo vuelve a poner (si estaba quitado o se le acabo el tiempo): no hace nada si no lo habia quitado.
         internal void EqDuenoSinTermina()
         {
             if (eqDuenoSinHasta == 0) return;
             eqDuenoSinHasta = 0;
-            AplicaEqDueno();
         }
 
         // Cambia una banda del modo puesto (dB, a medio dB) y la lleva ya a la cancion que suena y a la preparada.
@@ -65,7 +63,6 @@ namespace Rocola
             if (banda < 0 || banda >= EcualizadorDueno.Bandas || double.IsNaN(db) || double.IsInfinity(db)) return;
             eqDuenoSinHasta = 0;   // mover un deslizador vuelve a poner el ecualizador (AplicaEqDueno lleva la curva)
             EqDuenoArreglo(EqDuenoModoBillar)[banda] = EcualizadorDueno.Acota((int)Math.Round(db * 2.0, MidpointRounding.AwayFromZero));
-            AplicaEqDueno();
         }
 
         // Todas las bandas de un modo en 0 (si es el puesto, se oye al momento).
@@ -74,116 +71,22 @@ namespace Rocola
             int[] a = EqDuenoArreglo(billar);
             for (int i = 0; i < a.Length; i++) a[i] = 0;
             eqDuenoSinHasta = 0;
-            AplicaEqDueno();
         }
 
         // La frecuencia de muestreo con la que se calculan las curvas: la de la salida, o 44,1 kHz si aun no suena nada.
         private int EqDuenoTasa()
         {
-            try { CadenaCancion c = cadenaSonando; if (c != null && c.EqDueno != null) return c.EqDueno.WaveFormat.SampleRate; } catch { }
-            return frecuenciaSalida > 0 ? frecuenciaSalida : 44100;
+            return 44100;   // la cadena nueva sale siempre a 44,1 kHz   // ROCOLA OS g604: (XP) return frecuenciaSalida > 0 ? frecuenciaSalida : 44100; — el ecualizador del dueno con la cadena nueva (la etapa de la cadena de XP, su margen por cancion y lo fijo del local y del billar viejo se borraron el 28-11-2026)
         }
 
-        // El margen de la cancion que suena (con su huella de tono; si no la tiene o no suena nada, el maximo) y el maximo de la curva.
-        internal double EqDuenoPreganDb(bool billar)
-        {
-            float[] pesos = null;
-            try { CadenaCancion c = cadenaSonando; if (c != null) pesos = c.EqDuenoPesos; } catch { }
-            return EcualizadorDueno.PreganCancionDb(EqDuenoArreglo(billar), EqDuenoTasa(), pesos);
-        }
-        internal double EqDuenoPreganMaxDb(bool billar) { return EcualizadorDueno.PreganDb(EqDuenoArreglo(billar), EqDuenoTasa()); }
-        // ¿La que suena tiene su huella de tono (y por eso su margen propio)?
-        internal bool EqDuenoSuenaConHuella { get { try { CadenaCancion c = cadenaSonando; return c != null && c.EqDuenoPesos != null; } catch { return false; } } }
-
-        // Los pesos de amplitud de la huella de tono de una cancion (8 bandas, EqCentros): la huella aprendida (dB de potencia por banda,
-        // relativos a su cuerpo, solo si es de la version original) mas lo que el EQ automatico le corrige (corr, dB por banda; puede ser null).
-        // null si no hay huella buena: la preganancia es entonces el maximo de siempre. Corre donde se arma la cadena.
-        private float[] EqDuenoPesosDe(string path, float[] corr)
-        {
-            float[] h;
-            if (path == null || eqCache == null || !(eqCache.TryGetValue(path, out h) || RocolaOsSpotifyEqHuella(path, false, out h)) || h == null || h.Length < EqLen || h[EqFingerprint] != EqVersionOriginal) return null;   // ROCOLA OS g433: (XP) if (path == null || eqCache == null || !eqCache.TryGetValue(path, out h) || h == null || h.Length < EqLen || h[EqFingerprint] != EqVersionOriginal) return null; — el margen del ecualizador del dueno (E3) de una de Spotify con su huella o, la sombra de una tuya, con la de tu MP3
-            float[] p = new float[8];
-            for (int b = 0; b < 8; b++)
-            {
-                double l = h[b] + (corr != null && corr.Length > b ? corr[b] : 0f);
-                double a = Math.Pow(10.0, l / 20.0);
-                if (double.IsNaN(a) || double.IsInfinity(a) || a > 1e9) return null;
-                p[b] = (float)a;
-            }
-            return p;
-        }
         internal double[] EqDuenoRespuesta(bool billar, double[] hz) { return EcualizadorDueno.Respuesta(EqDuenoArreglo(billar), EqDuenoTasa(), hz); }
 
-        // Lleva el ecualizador a lo que suena y a la siguiente ya preparada (la etapa lo toma con su rampa de 50 ms por 12 dB).
-        private void AplicaEqDueno()
-        {
-            CadenaCancion c = cadenaSonando, p = cadenaPreparada;
-            int[] m = EqDuenoPuesto();
-            if (c != null && c.EqDueno != null) c.EqDueno.Ajusta(m);
-            if (p != null && p.EqDueno != null) p.EqDueno.Ajusta(m);
-        }
-
-        // ---- LO QUE YA HACE LA ROCOLA, para dibujarlo de fondo ----
-        // La respuesta en magnitud (dB) APROXIMADA de las etapas FIJAS del modo puesto: el corte del subgrave (Butterworth de 4.o orden; en el
-        // billar a 40 Hz como poco), el estante de graves y el de agudos del local (con lo que baja el modo noche), la campana de la claridad
-        // y la inclinacion fija del billar o la afinacion con el celular (dB por banda del EQ de cada cancion, interpolados en log de
-        // frecuencia). NO lleva el EQ automatico de cada cancion ni las etapas dinamicas (retumbe, presencia, ataque, eses, bombo, partes
-        // suaves), que cambian solas con la musica; ni el grave en mono, que no cambia el nivel. Por eso es una guia, no una medida.
         internal double[] EqDuenoFijoRespuesta(double[] hz)
         {
-            int tasa = EqDuenoTasa();
             double[] r = new double[hz.Length];
-            AjusteLocal loc = LocalDe(cadenaSonando);
-            if (sinMejoras) { loc.Claridad = false; loc.Graves = 0; loc.Agudos = 0; }
-            // el subgrave
-            double fc = SubgraveEf;
-            if (loc.Subgrave && fc > 0f && fc < 0.1f * tasa)
-                for (int i = 0; i < hz.Length; i++) { double q = hz[i] > 0 ? Math.Pow(fc / hz[i], 8.0) : 1e30; r[i] += -10.0 * Math.Log10(1.0 + q); }
-            double[] c = new double[5];
-            // la claridad (campana)
-            if (loc.Claridad && SalaLocal.ClaridadHz < 0.45 * tasa)
-            {
-                double A = Math.Pow(10.0, SalaLocal.ClaridadDb / 40.0), w0 = 2.0 * Math.PI * SalaLocal.ClaridadHz / tasa, al = Math.Sin(w0) / (2.0 * SalaLocal.ClaridadQ), cs = Math.Cos(w0);
-                double a0 = 1.0 + al / A;
-                c[0] = (1.0 + al * A) / a0; c[1] = -2.0 * cs / a0; c[2] = (1.0 - al * A) / a0; c[3] = -2.0 * cs / a0; c[4] = (1.0 - al / A) / a0;
-                SumaBiquad(r, hz, c, tasa);
-            }
-            // los estantes del local: graves (120 Hz) y agudos (6 kHz)
-            double gr = loc.Graves - (double)SalaLocal.GravesNocheDb;
-            if (gr != 0.0) { Estante(false, gr, SalaLocal.GravesHz, tasa, c); SumaBiquad(r, hz, c, tasa); }
-            if (loc.Agudos != 0 && SalaLocal.AgudosHz < 0.45 * tasa) { Estante(true, loc.Agudos, SalaLocal.AgudosHz, tasa, c); SumaBiquad(r, hz, c, tasa); }
-            // la inclinacion fija del billar, o la afinacion con el celular
-            if (localAuto)
-            {
-                float[] bandas = ConLocalAfinado(null);   // la afinacion en las 8 bandas del EQ (con su tope), o null si no esta en uso
-                if (bandas == null) bandas = InclinacionBillar;
-                for (int i = 0; i < hz.Length; i++) r[i] += InterpolaEq(bandas, hz[i]);
-            }
             return r;
         }
 
-        private static void Estante(bool alto, double db, double hz, int tasa, double[] c)
-        {
-            double w = 2.0 * Math.PI * hz / tasa;
-            SalaLocal.Estante(alto, db, Math.Sin(w), Math.Cos(w), out c[0], out c[1], out c[2], out c[3], out c[4]);
-        }
-        private static void SumaBiquad(double[] r, double[] hz, double[] c, int tasa)
-        {
-            for (int i = 0; i < hz.Length; i++) if (hz[i] > 0 && hz[i] < 0.5 * tasa) r[i] += EcualizadorDueno.MagDb(c, 0, 2.0 * Math.PI * hz[i] / tasa);
-        }
-        // dB por banda del EQ de cada cancion (EqCentros) llevados a una frecuencia: lineal en log de frecuencia, plano mas alla de los extremos.
-        private static double InterpolaEq(float[] db, double f)
-        {
-            float[] cen = EqCentros;
-            if (f <= cen[0]) return db[0];
-            if (f >= cen[cen.Length - 1]) return db[cen.Length - 1];
-            int i = 0; while (i < cen.Length - 2 && f > cen[i + 1]) i++;
-            double t = Math.Log(f / cen[i]) / Math.Log(cen[i + 1] / cen[i]);
-            return db[i] + (db[i + 1] - db[i]) * t;
-        }
-
-        // ---- EL DIBUJO DE LA CURVA (hoja Ecualizador de Ctrl+F3 -> Sonido -> Ajustes del sonido) ----
-        // 120 frecuencias de 20 Hz a 20 kHz repartidas en logaritmo: con ellas se calculan las tres lineas una sola vez cada vez que algo cambia.
         internal static readonly double[] EqCurvaHz = EqCurvaPuntos(120);
         private static double[] EqCurvaPuntos(int n)
         {

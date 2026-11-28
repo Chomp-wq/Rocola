@@ -159,7 +159,7 @@ namespace Rocola
                 string n = candidatas[k].Key;
                 for (int i = 0; i < (k == 0 ? 15 : 1); i++)
                 {
-                    p = SalidaNuevaPcm.Abre(n, false, Formatos, Tasa, Canales, periodo, bufer, false, out err, out paso);
+                    p = SalidaNuevaPcm.Abre(n, false, Formatos, Tasa, Canales, periodo, bufer, k > 0, out err, out paso);   // (los respaldos, con el remuestreo de ALSA: por plug convierte)
                     if (p != null || err != -SalidaNuevaPcm.EBUSY) break;
                     System.Threading.Thread.Sleep(100);   // (otro la suelta: mpv de un video que acaba, speaker-test)
                 }

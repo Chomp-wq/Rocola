@@ -49,7 +49,7 @@ namespace Rocola
             {
                 Nombre = NombreFuncion,
                 Que = "la salida nueva de sonido, la unica: la tarjeta por hw: y por su nombre, siempre abierta, a 24 bits y 44,1 kHz, con el volumen del dueno digital y los videos por la rocola",
-                DeFabrica = true, Siempre = true,
+                DeFabrica = true, Siempre = true, Sonido = true,
                 Claves = new RocolaOsClave[]
                 {
                     RocolaOsClave.Entero(ClaveVolumen, 0, VolumenMinDb, VolumenMaxDb, true, "el volumen del dueno con la salida nueva, en dB (los botones de atras: 1 dB por toque)"),

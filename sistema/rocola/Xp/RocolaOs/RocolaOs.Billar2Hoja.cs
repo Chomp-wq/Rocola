@@ -89,8 +89,7 @@ namespace Rocola
                 bPond[k].Name = "Billar2Pond" + (k == 0 ? "A" : "C"); tAfi.Controls.Add(bPond[k]);
             }
             BotonPlano bBorra = new BotonPlano(); bBorra.SetBounds(16, 436, 208, 30); bBorra.Font = x.FBot; bBorra.Text = "Borrar este punto"; bBorra.Name = "Billar2Borra";
-            BotonPlano bTrae = new BotonPlano(); bTrae.SetBounds(232, 436, 208, 30); bTrae.Font = x.FBot; bTrae.Text = "Traer la de Ctrl+F3"; bTrae.Name = "Billar2Trae";
-            tAfi.Controls.Add(bBorra); tAfi.Controls.Add(bTrae);
+            tAfi.Controls.Add(bBorra);   // («Traer la de Ctrl+F3» se quito el 28-11-2026: la afinacion vieja pasa sola una vez, RocolaOs.CadenaVieja.cs)
             Rotulo lPuntos = rot(tAfi, 472, 32, x.CTexto, x.FDes); lPuntos.Name = "Billar2Puntos";
             rot(tAfi, 506, 56, x.CTenue, x.FDes).Text = "Rocola callada, app en lento: toca las bandas y anota cada una donde está la gente. Con un punto basta; "
                 + "con más (hasta 8) se promedia la forma de cada uno. Corrige el 70 % (80 % con 3 o más): baja hasta 6 dB, sube hasta 3 (63 Hz nunca, ni un hueco).";
@@ -215,7 +214,7 @@ namespace Rocola
                 bool b2 = RocolaOs.AjusteSiNo(RocolaOsClaveCadenaNueva);
                 lNota.Text = "Vale desde la siguiente canción (se vuelve a medir). El dibujo: la B (paso alto y curva), tu curva del billar (Ctrl+F3 → "
                     + "Ecualizador) y la suma. El bajo virtual hace armónicos de cada banda del grave que las bocinas no dan, sin mover el volumen. "
-                    + (b2 ? (LocalAutoAGuardar ? "Suena la B (cadena nueva y modo billar)." : "La cadena nueva está elegida; sin el modo billar suena la A.")
+                    + (b2 ? (localAuto ? "Suena la B (cadena nueva y modo billar)." : "La cadena nueva está elegida; sin el modo billar suena la A.")
                           : "Ahora suena la cadena de hoy: la B suena con la cadena nueva (hoja «Cadena») y el modo billar.");
                 string g = RocolaOsBillar2BandaGrande();
                 lGrande.Font = g.Length > 0 || aviso.Length == 0 ? x.FTit : x.FDes;   // (un aviso largo, en chico)
@@ -266,15 +265,6 @@ namespace Rocola
             bBorra.Click += delegate
             {
                 for (int b = 0; b < 8; b++) af.Lecturas[rocolaOsBillar2Punto][b] = double.NaN;
-                guardaPunto(); ponMandos(); pinta();
-            };
-            bTrae.Click += delegate
-            {
-                float[] de = AfinadoPromedio();
-                bool hay = false;
-                for (int b = 0; b < 8; b++) { af.Lecturas[rocolaOsBillar2Punto][b] = float.IsNaN(de[b]) ? double.NaN : de[b]; if (!float.IsNaN(de[b])) hay = true; }
-                if (hay && afinadoPonderacion == 0 && af.Pond != 0) { af.Pond = 0; RocolaOs.PonAjuste(RocolaOsBillar2.KPond, "A"); }   // (la de Ctrl+F3 en dBA)
-                aviso = hay ? "" : "Ctrl+F3 no tiene nada anotado.";
                 guardaPunto(); ponMandos(); pinta();
             };
             bTocar.Click += delegate { aviso = RocolaOsBillar2ProbarBandas(); pinta(); };

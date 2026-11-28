@@ -34,16 +34,15 @@
 #   salud       la salud (P11) con la cadena nueva A: la sonoridad de salida de cada cancion entera y su dispersion, un corte de la fuente («hambre»),
 #               lo que Linux dice del aparato (un stream0 de prueba), la prueba de ganancia constante, el techo y el nivel juntos (P8) y nada sobre
 #               el techo; y con el techo de prueba en -40 dBFS, lo que pasa de el se cuenta
-#   rendida     una tarjeta que no da 44,1 kHz por hw: la salida nueva se rinde y la musica suena por el camino de XP; una que no esta:
+#   rendida     una tarjeta que no da 44,1 kHz por hw: la salida nueva se respalda sola por plug: (ya no hay camino de XP); una que no esta:
 #               espera (no se rinde) y la cancion espera al aparato como en XP
 #   volumen     los botones de volumen (las teclas multimedia 0xAF/0xAE/0xAD): 1 dB por toque, guardado en rocola_os.txt, el nivel de lo que
 #               sono baja lo mismo, el silencio, y amixer no se toca
 #   proteccion  con 40 dB de mas (ROCOLA_SALIDA_NUEVA_GANANCIA_DB=40, solo pruebas) la proteccion de 0 dBFS actua, se cuenta y se apunta
 #   bitabit     (solo si se nombra, con BASE=carpeta del programa de antes) con salida_nueva=0, lo sonado igual que con el de antes
-#   hoja        Ctrl+F4 -> Sonido con ROCOLA_OS=1: el bloque de la salida nueva (capturas), «Encender» guarda y reabre, al volver «Si»
-#               (Tab e Intro) la deja y sin contestar vuelve sola a salida_nueva=0
-#   sin         sin ROCOLA_OS y con salida_nueva=0: lo de siempre (plughw por cancion, 16 bits, cada una a su frecuencia; la tarjeta se abre y
-#               se cierra), sin bitacora de la salida nueva
+#   hoja        Ctrl+F4 -> Sonido con ROCOLA_OS=1: el bloque de la salida nueva (capturas), siempre encendida (sin «Encender» ni «¿Se oye
+#               bien?»: una prueba vieja se borra sin preguntar) y su hoja de «Mas»
+#   sin         sin ROCOLA_OS, o con una lista que no la nombra, y con salida_nueva=0: la salida nueva igual (la de XP se borro el 28-11-2026)
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../../board/rocola/rootfs_overlay/usr/bin" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
@@ -273,8 +272,8 @@ if [[ " $partes " == *" flujo "* ]]; then
   si "flujo: el video con su ganancia fija (a -18 LUFS, con el tope de +12 dB: el tono de 3 kHz a unos -32 dBFS: $(sed -n 's/^TRAMO f=3000 .* db=//p' $o/analisis.txt))" \
     bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'video video 3000.mp4: .*ganancia fija 12.0 dB' && awk '/^TRAMO f=3000 /{split(\$5,a,\"=\"); exit !(a[2] > -33 && a[2] < -31)}' '$o/analisis.txt'"
   si "flujo: «mira» dice fuentes y una sola apertura" bash -c "grep -q 'aperturas 1, caidas 0' '$o/ordenes.log'"
-  si "flujo: con frecuencia_salida=44100 de XP, la cadena no convierte (ni su limitador): la de 48 y la de 32 kHz llegan a la salida nueva a la suya y las convierte ella" \
-    bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'cancion a 48000 Hz (IeeeFloat 32 bits): la convierte la salida nueva a 44100 Hz con el sinc de XP, sin limitador' && grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'cancion a 32000 Hz (IeeeFloat 32 bits): la convierte la salida nueva'"
+  si "flujo: la de 48 y la de 32 kHz ya llegan a 44,1 (la cadena nueva, la unica desde el 28-11-2026, las convierte al entrar: P6): la salida nueva no convierte canciones" \
+    bash -c "grep -F '[cadena_nueva]' '$d/rocola_os_bitacora.txt' | grep -q ': ganancia ' && ! grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'cancion a \(48000\|32000\) Hz'"
   si "flujo: rocola_error.txt sin fallos de Rocola OS" bash -c "! grep -q 'Rocola OS' '$d/rocola_error.txt' 2>/dev/null"
 fi
 
@@ -289,8 +288,8 @@ if [[ " $partes " == *" cadena "* ]]; then
   python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"; sed 's/^/   analisis: /' "$o/analisis.txt"
   si "cadena: sale con 0" test "$(cat $o/salio)" = 0
   si "cadena: las tres sonaron por la A (la bitacora de la cadena nueva: «] A ...: ganancia»)" bash -c "[ \$(grep -F '[cadena_nueva]' '$b' | grep -c '] A .*: ganancia ') -ge 3 ]"
-  si "cadena: la de 48 y la de 32 kHz llegaron a la salida nueva a la suya y las convirtio ella, sin limitador" \
-    bash -c "grep -F '[salida_nueva]' '$b' | grep -q 'cancion a 48000 Hz (IeeeFloat 32 bits): la convierte la salida nueva' && grep -F '[salida_nueva]' '$b' | grep -q 'cancion a 32000 Hz (IeeeFloat 32 bits): la convierte la salida nueva'"
+  si "cadena: la de 48 y la de 32 kHz ya llegaron a 44,1 (convertidas al entrar, P6): la salida nueva no convirtio canciones" \
+    bash -c "! grep -F '[salida_nueva]' '$b' | grep -q 'cancion a \(48000\|32000\) Hz'"
   for f in 440 1000 2000; do
     si "cadena: el tono de $f Hz sono a su frecuencia ($(grep "TRAMO f=$f " $o/analisis.txt | head -1))" grep -qE "^TRAMO f=($((f - 3))|$((f - 2))|$((f - 1))|$f|$((f + 1))|$((f + 2))|$((f + 3))) " "$o/analisis.txt"
   done
@@ -463,18 +462,23 @@ fi
 
 # ---------------------------------------------------------------- rendida (si la tarjeta no abre por hw:, la musica no se queda muda)
 if [[ " $partes " == *" rendida "* ]]; then
-  echo "== rendida (una tarjeta que solo da 48 kHz: la salida nueva se rinde y suena por el camino de siempre; una que aun no esta: espera)"
+  echo "== rendida (una tarjeta que solo da 48 kHz: la salida nueva ya no se rinde, se respalda sola por plug:; una que aun no esta: espera)"
   d=$(datos rendida 'salida_nueva=1\n')
   escena rendida "$d" 20 "7:pon 01 tono 440.mp3;12:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=lazo_sal LAZO_SOLO_TASA=48000
   o=$W/rendida
   grep -F '[salida_nueva]' "$d/rocola_os_bitacora.txt" | sed 's/^/   bit: /' | cut -c1-200
-  si "rendida: se rinde y lo apunta" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'NO abrio la salida nueva (lazo_sal: .*set_rate 44100).*camino de siempre'"
-  si "rendida: la cancion suena por el camino de siempre (la tarjeta con reloj: 16 bits)" bash -c "grep -q 'fmt=2 ' '$o/registro.txt' && grep -q 'ARRANCA' '$o/registro.txt'"
-  si "rendida: «mira» lo dice" bash -c "grep -q 'mira rendida' '$o/ordenes.log'"
+  # (28-11-2026, la cadena vieja borrada) el camino de XP (plughw por cancion) ya no existe: la salida nueva abre la misma tarjeta por plug: (ALSA
+  # convierte de 44,1 a 48 kHz), con su motor, y lo apunta como RESPALDO; nunca dice «camino de siempre»
+  # (OJO: el lazo de esta prueba es un ioplug con el que el remuestreo de ALSA no arma: hw_params da EINVAL por plug: y tambien con «type rate»,
+  # comprobado aparte con ctypes; con una tarjeta de verdad, plug:/plughw: convierte. Asi que aqui se ve que lo intenta, apunta por que no
+  # abre por hw: y se queda esperando sin rendirse; si el lazo deja abrir por plug:, tiene que decir RESPALDO)
+  si "rendida: no abre por hw: a 44,1 kHz; prueba el respaldo por plug: (RESPALDO, o con este lazo, espera) y nunca el camino de siempre" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'RESPALDO: .*plug:lazo_sal\|aun no abre ninguna salida (lazo_sal: .*set_rate 44100' && ! grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'camino de siempre'"
+  si "rendida: la cancion no va a la tarjeta de XP (nada en el registro de reloj: suena por el respaldo de la salida nueva)" bash -c "! grep -q 'ARRANCA' '$o/registro.txt' 2>/dev/null"
+  si "rendida: «mira» ya no dice rendida" bash -c "! grep -q 'mira rendida' '$o/ordenes.log' 2>/dev/null"
   d=$(datos falta 'salida_nueva=1\n')
   escena falta "$d" 14 "7:pon 01 tono 440.mp3;12:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=no_esta_esta_tarjeta
   o=$W/falta
-  si "falta: no se rinde (la tarjeta aun no esta): espera y lo vuelve a intentar" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'aun no abre la tarjeta' && ! grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'NO abrio' && grep -q 'mira sin tarjeta' '$o/ordenes.log'"
+  si "falta: no se rinde (la tarjeta aun no esta): espera y lo vuelve a intentar" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'aun no abre' && ! grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'NO abrio' && grep -q 'mira sin tarjeta' '$o/ordenes.log'"
   si "falta: la cancion espera al aparato como en XP (no se da por danada ni se devuelve)" bash -c "grep -q 'fallo el dispositivo; se espera y se retoma la misma cancion' '$d/rocola_error.txt' && ! grep -qi 'danada\|incompatib' '$d/rocola_error.txt'"
 fi
 
@@ -531,9 +535,9 @@ fi
 
 # ---------------------------------------------------------------- proteccion
 if [[ " $partes " == *" proteccion "* ]]; then
-  echo "== proteccion (40 dB de mas: la proteccion de 0 dBFS actua y se cuenta)"
+  echo "== proteccion (60 dB de mas -el tono de prueba sin medir suena a unos -43 dBFS con la cadena nueva, sin el nivelado de XP-: la proteccion de 0 dBFS actua y se cuenta)"
   d=$(datos proteccion 'salida_nueva=1\n')
-  escena proteccion "$d" 22 "7:pon 01 tono 440.mp3;20:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_GANANCIA_DB=40
+  escena proteccion "$d" 22 "7:pon 01 tono 440.mp3;20:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_GANANCIA_DB=60
   o=$W/proteccion
   python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"
   bit "$d" | grep -i protec | head -3 | sed 's/^/   bit: /' | cut -c1-200
@@ -544,7 +548,7 @@ fi
 
 # ---------------------------------------------------------------- sin
 if [[ " $partes " == *" sin "* ]]; then
-  echo "== sin (sin ROCOLA_OS y con salida_nueva=0: lo de siempre)"
+  echo "== sin (sin ROCOLA_OS, o con una lista que no la nombra: la salida nueva igual; la de XP se borro el 28-11-2026)"
   for c in xp:"" apagada:"ROCOLA_OS=salida_nueva-prueba"; do
     n=sin-${c%%:*}; os=${c#*:}
     d=$(datos $n 'salida_nueva=0\n')
@@ -553,14 +557,11 @@ if [[ " $partes " == *" sin "* ]]; then
     o=$W/$n
     sed 's/^/   registro: /' "$o/registro.txt" | head -8
     si "$n: sale con 0" test "$(cat $o/salio)" = 0
-    si "$n: ni bitacora de la salida nueva ni sus archivos" bash -c "! grep -qF '[salida_nueva]' '$d/rocola_os_bitacora.txt' 2>/dev/null && [ ! -e '$d/rocola_videos_nivel.txt' ] && [ ! -e '$o/run/rocola-xp-video.pcm' ]"
+    si "$n: la salida nueva abrio la tarjeta (su bitacora) a 44,1 kHz en S32_LE, una vez (salida_nueva=0 se ignora)" \
+      bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'abierta reloj' && [ \$(grep -c ' PREPARA ' '$o/registro.txt') = 1 ] && ! grep -v 'rate=44100 ch=2 fmt=10 ' '$o/registro.txt' | grep -q ."
     if [ -n "$os" ]; then
-      # (lo de XP: la tarjeta por plughw a 16 bits y a la frecuencia de la primera; la siguiente, de 48 kHz, por el relevo sin pausa convertida a la de
-      # la que sonaba; al acabar la cola la salida se cierra)
-      python3 "$G/analiza.py" "$o/sonado.raw" s16 44100 > "$o/analisis.txt"; sed 's/^/   analisis: /' "$o/analisis.txt"
-      si "$n: por la de siempre: 16 bits (fmt=2), nada en 24 bits, y la salida se cierra al acabar la cola" \
-        bash -c "grep -q 'rate=44100 ch=2 fmt=2 ' '$o/registro.txt' && ! grep -q 'fmt=10 ' '$o/registro.txt' && grep -q ' CIERRA ' '$o/registro.txt'"
-      si "$n: los dos tonos (440 y 1000 Hz) como antes" bash -c "grep -q '^TRAMO f=440 ' '$o/analisis.txt' && grep -qE '^TRAMO f=(999|1000|1001) ' '$o/analisis.txt'"
+      python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"; sed 's/^/   analisis: /' "$o/analisis.txt"
+      si "$n: los dos tonos (440 y 1000 Hz)" bash -c "grep -q '^TRAMO f=440 ' '$o/analisis.txt' && grep -qE '^TRAMO f=(999|1000|1001) ' '$o/analisis.txt'"
     fi
   done
 fi
@@ -573,34 +574,25 @@ if [[ " $partes " == *" hoja "* ]]; then
   echo "== hoja (Ctrl+F4 -> Sonido: el bloque de la salida nueva; encender con «¿Se oye bien?»; sin contestar vuelve sola)"
   d=$(datos hoja)
   difs() { python3 -c "import sys;from PIL import Image,ImageChops;a=Image.open(sys.argv[1]).convert('RGB');b=Image.open(sys.argv[2]).convert('RGB');x,y,w,h=map(int,sys.argv[3:7]);d=ImageChops.difference(a.crop((x,y,x+w,y+h)),b.crop((x,y,x+w,y+h)));print(sum(1 for q in d.getdata() if max(q)>40))" "$@" 2>/dev/null || echo 0; }
-  # 1: apagada; la hoja; «Encender (prueba de 15 s)»: se guarda y se reabre sola (SIGUSR1)
-  escena hoja-1 "$d" 16 "" ROCOLA_OS=1 ROCOLA_PULSA="4:67,6:17+115,8:clic:606:54,10.5:clic:639:616" ROCOLA_CAPTURA="9.5:$W/hoja-1/apagada.png"
+  # (28-11-2026) la salida nueva es la unica y va siempre: ya no hay «Encender (prueba de 15 s)» ni «¿Se oye bien?». 1: una prueba vieja de encenderla
+  # que quedara en rocola_salida_prueba.txt se borra sin preguntar; la hoja dice «Siempre encendida» y el clic en ese boton no hace nada
+  printf '# prueba\nantes=salida_nueva:0\nnueva=salida_nueva:1\narranques=0\n' > "$d/rocola_salida_prueba.txt"
+  escena hoja-1 "$d" 16 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_PULSA="4:67,6:17+115,8:clic:606:54,10.5:clic:639:616" ROCOLA_CAPTURA="9.5:$W/hoja-1/apagada.png"
   o=$W/hoja-1
-  si "hoja 1: la captura de la hoja con la salida nueva apagada" test -s "$o/apagada.png"
-  si "hoja 1: «Encender»: salida_nueva=1 en rocola_os.txt y la prueba (antes=salida_nueva:0, nueva=salida_nueva:1)" \
-    bash -c "grep -qx 'salida_nueva=1' '$d/rocola_os.txt' && grep -qx 'antes=salida_nueva:0' '$d/rocola_salida_prueba.txt' && grep -qx 'nueva=salida_nueva:1' '$d/rocola_salida_prueba.txt'"
-  si "hoja 1: se reabre conservando el estado (la marca del lanzador y sale con 0)" bash -c "grep -q 'se enciende la salida nueva' '$o/run/rocola-xp-reinicio' && [ \$(cat $o/salio) = 0 ]"
-  # 2: como la reabre el lanzador: la salida nueva abre, pregunta y se contesta «Si» (Tab, Intro); despues la hoja y su hoja de «Mas»
-  escena hoja-2 "$d" 30 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_PULSA="5:9,5.3:13,8:17+115,10:clic:606:54,13:clic:857:616,16.5:clic:208:648,19:27,20:clic:520:648,23:27,24:27,25:27" \
+  si "hoja 1: la captura de la hoja (la salida nueva siempre encendida)" test -s "$o/apagada.png"
+  si "hoja 1: la prueba vieja de encenderla se borro sin preguntar, nada se reabrio y el clic en el boton no cambio nada" \
+    bash -c "[ ! -e '$d/rocola_salida_prueba.txt' ] && [ ! -e '$o/run/rocola-xp-reinicio' ] && [ \$(cat $o/salio) = 0 ] && ! grep -q 'salida_nueva=0' '$d/rocola_os.txt' 2>/dev/null"
+  # 2: la hoja y su hoja de «Mas»
+  escena hoja-2 "$d" 30 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_PULSA="8:17+115,10:clic:606:54,13:clic:857:616,16.5:clic:208:648,19:27,20:clic:520:648,23:27,24:27,25:27" \
     ROCOLA_CAPTURA="11.5:$W/hoja-2/encendida.png,15.5:$W/hoja-2/mas.png,18.5:$W/hoja-2/medir.png,22.5:$W/hoja-2/ajustar.png"
   o=$W/hoja-2; b="$d/rocola_os_bitacora.txt"
-  grep -F '[salida_audio]' "$b" | tail -3 | sed 's/^/   bit: /' | cut -c1-200
-  si "hoja 2: abrio la salida nueva y preguntó; con «Si» queda encendida y sin la prueba" \
-    bash -c "grep -F '[salida_nueva]' '$b' | grep -q 'abierta reloj' && grep -qF 'confirmada: salida_nueva:1' '$b' && [ ! -e '$d/rocola_salida_prueba.txt' ] && grep -qx 'salida_nueva=1' '$d/rocola_os.txt'"
-  n1=$(difs $W/hoja-1/apagada.png $o/encendida.png 520 470 456 230); n2=$(difs $o/encendida.png $o/mas.png 40 40 900 600)
-  si "hoja 2: el bloque cambia con la salida nueva encendida ($n1 puntos)" test "$n1" -gt 500
+  si "hoja 2: abrio la salida nueva sin preguntar nada" bash -c "grep -F '[salida_nueva]' '$b' | grep -q 'abierta reloj' && [ ! -e '$d/rocola_salida_prueba.txt' ]"
+  n2=$(difs $o/encendida.png $o/mas.png 40 40 900 600)
   si "hoja 2: «Mas y medir el DAC...» abre su hoja ($n2 puntos)" test "$n2" -gt 20000
   n3=$(difs $o/mas.png $o/medir.png 40 40 900 600); n4=$(difs $o/mas.png $o/ajustar.png 40 40 900 600)
   si "hoja 2: «Medir el convertidor...» y «Ajustar el amplificador...» abren las suyas ($n3 y $n4 puntos)" bash -c "[ $n3 -gt 20000 ] && [ $n4 -gt 20000 ]"
   si "hoja 2: rocola_error.txt sin fallos de Rocola OS" bash -c "! grep -q 'Rocola OS' '$d/rocola_error.txt' 2>/dev/null"
-  # 3: la prueba otra vez y nadie contesta: a los 15 s vuelve sola a salida_nueva=0 y se reabre
-  printf '# prueba\nantes=salida_nueva:0\nnueva=salida_nueva:1\narranques=0\n' > "$d/rocola_salida_prueba.txt"
-  escena hoja-3 "$d" 26 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_CAPTURA="6:$W/hoja-3/pregunta.png"
-  o=$W/hoja-3
-  si "hoja 3: nadie contesta: vuelve sola a salida_nueva=0, sin la prueba, y se reabre" \
-    bash -c "grep -qx 'salida_nueva=0' '$d/rocola_os.txt' && [ ! -e '$d/rocola_salida_prueba.txt' ] && grep -qF 'sin confirmar salida_nueva:1: vuelve a salida_nueva:0' '$b' && [ -e '$o/run/rocola-xp-reinicio' ]"
-  si "hoja 3: la captura de la pregunta" test -s "$o/pregunta.png"
-  mkdir -p "$W/capturas"; cp "$W/hoja-1/apagada.png" "$W/hoja-2/encendida.png" "$W/hoja-2/mas.png" "$W/hoja-2/medir.png" "$W/hoja-2/ajustar.png" "$W/hoja-3/pregunta.png" "$W/capturas/" 2>/dev/null
+  mkdir -p "$W/capturas"; cp "$W/hoja-1/apagada.png" "$W/hoja-2/encendida.png" "$W/hoja-2/mas.png" "$W/hoja-2/medir.png" "$W/hoja-2/ajustar.png" "$W/capturas/" 2>/dev/null
 fi
 
 # ---------------------------------------------------------------- bitabit (con BASE: el programa de antes de la salida nueva)

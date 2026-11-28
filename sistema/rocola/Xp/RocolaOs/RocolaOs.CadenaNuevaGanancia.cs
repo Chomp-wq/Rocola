@@ -325,8 +325,8 @@ namespace Rocola
         {
             float[] c;
             if (ruta == null || eqAvg == null || eqCache == null) return null;
-            if (!(eqCache.TryGetValue(ruta, out c) || RocolaOsSpotifyEqHuella(ruta, false, out c)) || c == null || c.Length < EqLen || c[EqFingerprint] != EqVersionOriginal) return null;
-            float[] meta = MetaDeCancion(c) ?? eqAvg;
+            if (!eqCache.TryGetValue(ruta, out c) || c == null || c.Length < EqLen || c[EqFingerprint] != EqVersionOriginal) return null;
+            float[] meta = eqAvg;
             float corte = c[EqCut];
             double dif = 0; int nb = 0;
             for (int b = 0; b < 8; b++) { if (corte > 100f && EqCentros[b] > corte / 1.25f) continue; dif += Math.Abs(meta[b] - c[b]); nb++; }

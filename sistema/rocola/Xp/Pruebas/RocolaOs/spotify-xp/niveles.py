@@ -22,7 +22,10 @@ sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(_
 from frecuencias import tramos
 
 def niveles(raw, reg, hz):
-    a = np.fromfile(raw, dtype='<i2').astype(np.float64) / 32768.0
+    # (28-11-2026) por la salida nueva (la unica desde que se borro la de XP) llega en S32_LE: lo dice el registro (fmt=10)
+    import os
+    s32 = isinstance(reg, str) and os.path.exists(reg) and 'fmt=10 ' in open(reg, errors='replace').read()
+    a = np.fromfile(raw, dtype='<i4').astype(np.float64) / 2147483648.0 if s32 else np.fromfile(raw, dtype='<i2').astype(np.float64) / 32768.0
     x = a[0::2]
     serie, t0 = [], 0.0
     for ini, k, fs in tramos(reg, len(x)):

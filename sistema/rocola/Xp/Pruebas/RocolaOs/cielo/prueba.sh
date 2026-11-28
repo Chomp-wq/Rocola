@@ -86,7 +86,7 @@ if [[ " $partes " == *" ganchos "* ]]; then
   si "ganchos.py: TODO BIEN ($(grep -o '[0-9]* archivos comparados con [0-9a-f]* ([0-9]* con ganchos)' "$W/ganchos.txt"))" test $r = 0 -a "$(tail -1 "$W/ganchos.txt")" = "TODO BIEN"
   si "ganchos.py: los 20 del cielo (g120-g139) en el manifiesto" test "$(grep -cP '^g1[23][0-9]\t' "$XP/RocolaOs/GANCHOS.tsv")" = 20
   (cd "$XP" && python3 Pruebas/Tarjeta/guiones/diff-xp.py --sin-ganchos $(ls Codigo)) > "$W/diff-xp.txt" 2>&1
-  si "diff-xp.py --sin-ganchos: $(grep '^TOTAL' "$W/diff-xp.txt") (la base: 5147 / 4880 / 229)" contiene "$W/diff-xp.txt" "TOTAL: 5147 lineas quitadas, 4880 puestas (229 sin marca)"
+  si "diff-xp.py --sin-ganchos: $(grep '^TOTAL' "$W/diff-xp.txt") (la base: 11526 / 4695 / 135 desde la fase 2 del borrado)" contiene "$W/diff-xp.txt" "TOTAL: 11526 lineas quitadas, 4695 puestas (135 sin marca)"
 fi
 
 # ---------------------------------------------------------------- orden
@@ -281,8 +281,9 @@ if [[ " $partes " == *" apagado "* ]]; then
   compara_cinta "$W/base-sin.cinta" "$W/control-dia.cinta" > "$W/control-dia.compara" 2>&1; r=$?
   sed 's/^/   /' "$W/control-dia.compara"
   si "el control (DN1 encendida a las 13:00): la cinta SI cambia (el comparador ve el cielo)" test $r = 1
-  si "sin ROCOLA_OS no se escribe nada de Rocola OS (ni rocola_os.txt ni su bitacora) y no corre el hilo del cielo" \
-     bash -c "[ ! -e '$W/mio-sin/datos/rocola_os.txt' ] && [ ! -e '$W/mio-sin/datos/rocola_os_bitacora.txt' ] && [ ! -e '$W/mio-sin/datos/rocola_clima.txt' ]"
+  # (28-11-2026: la cadena, la medida y la salida nuevas van tambien sin ROCOLA_OS y apuntan en la bitacora; del cielo, nada)
+  si "sin ROCOLA_OS no se escribe nada del cielo (ni rocola_os.txt ni [cielo] en la bitacora, que solo lleva el sonido) y no corre el hilo del cielo" \
+     bash -c "[ ! -e '$W/mio-sin/datos/rocola_os.txt' ] && ! grep -q '\[cielo\|\[fiestas\|\[clima\|\[vidrio' '$W/mio-sin/datos/rocola_os_bitacora.txt' 2>/dev/null && [ ! -e '$W/mio-sin/datos/rocola_clima.txt' ]"
   # (27-11-2026) DE FABRICA (sin rocola_os.txt): las cuatro funciones ENCENDIDAS; a las 13:00 el cielo arranca y la cinta SI cambia (el control),
   # y con el lugar y el clima a un puerto donde nada escucha no queda ningun archivo del clima (sin red, el cielo sigue y no se cae)
   cinta fabrica "$prog" ROCOLA_OS=1 CIELO_DE_FABRICA=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CLIMA_YA=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_LUGAR_API=$SINRED/lugar; espera fabrica

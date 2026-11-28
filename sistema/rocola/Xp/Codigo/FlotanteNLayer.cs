@@ -551,14 +551,5 @@ namespace Rocola
 {
     public partial class Form1
     {
-        // LA CANCION LLEGA AL MAXIMO DIGITAL: su pico medido (Sonoridad.cs, medida integrada de algoritmo 2) es de
-        // -0,05 dBFS o mas. Con el descompresor de siempre esas son las que se recortan; las demas no tienen que.
-        internal const float PicoQueRecorta = -0.05f;
-        private bool LlegaAlMaximo(string ruta)
-        {
-            float pico, p99;
-            if (!PicosParaNivelar(ruta, out pico, out p99)) return false;
-            return PicosBloques.Db(pico) >= PicoQueRecorta;
-        }
     }
 }

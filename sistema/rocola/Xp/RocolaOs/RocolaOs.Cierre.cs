@@ -46,7 +46,7 @@ namespace Rocola
         // LA ROCOLA SE CIERRA (el envoltorio del cierre, antes de que XP guarde). En el hilo de la pantalla. Nunca lanza.
         internal static void SeCierra(Form1 r, RazonCierre razon)
         {
-            if (!Activo) return;
+            if (!Activo && Encendidas.Length == 0) return;   // (sin ROCOLA_OS, si arrancaron las del sonido)
             if (Interlocked.Exchange(ref cerrandose, 1) != 0) return;
             Volatile.Write(ref razonDelCierre, (int)razon);
             try { SeCierraYa(r, razon); }

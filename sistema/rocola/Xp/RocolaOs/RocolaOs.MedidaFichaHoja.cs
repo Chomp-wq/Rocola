@@ -26,8 +26,8 @@ namespace Rocola
 #pragma warning restore CA2255
         internal static void RocolaOsRegistraHojitaBiblioteca()
         {
-            // (Orden 19: despues de «Billar» (18) y antes de «Archivos» (30))
-            RocolaOsHojitas.Registra(new RocolaOsHojita { Nombre = "Biblioteca", Orden = 19, Arma = (f, x) => f.RocolaOsPaginaBiblioteca(x) });
+            // (28-11-2026, la fase 2 del borrado) ya no es una pestana de Ctrl+F4: una octava angostaba todas y las movia de su sitio. Va como un
+            // boton dentro de la hoja «Cadena» («La biblioteca: la ficha de calidad...», RocolaOs.CadenaNuevaHoja.cs), siempre a la vista.
             // la regla de las dos copias (P3, RocolaOs.CadenaNuevaCopias.cs) lee los danos, el «falso 320», el corte y los huecos de la ficha
             RocolaOsCopias.Ficha = r =>
             {
@@ -35,16 +35,8 @@ namespace Rocola
                 return f == null ? null : new RocolaOsCopiaFicha { Danos = f.Danada ? 1 : 0, Falsa = f.Falso ? 1 : 0, CorteHz = f.CorteHz, Huecos = f.HuecosDb >= RocolaOsHuecos.UmbralDb ? 1 : 0 };
             };
         }
-        // (28-11-2026) SOLO con biblioteca_hoja=1 en rocola_os.txt y fichas: una octava pestana angosta todas las de Ctrl+F4 y las mueve de su sitio
-        // (las pruebas de otras hojas, y la mano del dueno, las buscan donde estaban); falta decidir donde va para siempre (CADENA_NUEVA_A.md)
-        internal static bool RocolaOsBibliotecaVisible
-        {
-            get
-            {
-                string a = null; try { a = RocolaOs.Ajuste("biblioteca_hoja"); } catch { }
-                return a != null && a.Trim() == "1" && (RocolaOsCadenasNuevas.Suena || RocolaOsMedidaTrabajo.Pedida) && RocolaOsFichas.Cuantas > 0;
-            }
-        }
+        // (28-11-2026) dentro de la hoja «Cadena», siempre (la cadena nueva es la unica): sin fichas, lo dice
+        internal static bool RocolaOsBibliotecaVisible { get { return RocolaOsCadenasNuevas.Suena || RocolaOsMedidaTrabajo.Pedida; } }
 
         // EL RESUMEN Y LA LISTA (puro sobre lo que se le da: tambien lo usa la prueba)
         internal static string RocolaOsBibliotecaResumen(ICollection<RocolaOsFicha> fichas, char cadena, double t, double c)
@@ -119,7 +111,7 @@ namespace Rocola
             return l;
         }
 
-        private RocolaOsPagina RocolaOsPaginaBiblioteca(RocolaOsVentanaCtx x)
+        private RocolaOsPagina RocolaOsPaginaBiblioteca(RocolaOsVentanaCtx x, BotonPlano volver)
         {
             if (!RocolaOsBibliotecaVisible) return null;
             Color cBib = Color.FromArgb(150, 190, 255), cPeor = Color.FromArgb(255, 196, 120);
@@ -135,8 +127,9 @@ namespace Rocola
             };
             Rotulo lRes = rot(40, 330, 1);
             Rotulo lSuenaT = rot(380, 20, 0); lSuenaT.Text = "La que suena";
-            Rotulo lSuena = rot(404, 150, 1);
+            Rotulo lSuena = rot(404, 104, 1);
             tBib.Controls.Add(lRes); tBib.Controls.Add(lSuenaT); tBib.Controls.Add(lSuena);
+            if (volver != null) { volver.SetBounds(16, 516, 424, 36); volver.Font = x.FBot; volver.Text = "Volver a la cadena"; volver.Name = "BibliotecaVolver"; tBib.Controls.Add(volver); }
             Rotulo lPeorD = rot(40, 40, 1); lPeorD.Text = "Veces pedida por lo que le falta (roto, falso, agudos cortados, pocos kbps...). Para reemplazar el archivo.";
             Rotulo lPeor = rot(88, 470, 1);
             tPeor.Controls.Add(lPeorD); tPeor.Controls.Add(lPeor);
@@ -146,7 +139,7 @@ namespace Rocola
                 long ahora = Environment.TickCount64;
                 if (ahora - ultimo < 5000) return;
                 ultimo = ahora;
-                char cad = LocalAutoAGuardar ? 'B' : 'A';
+                char cad = localAuto ? 'B' : 'A';
                 ICollection<RocolaOsFicha> todas = RocolaOsFichas.Todas;
                 lRes.Text = RocolaOsBibliotecaResumen(todas, cad, RocolaOsCadenasNuevas.T, RocolaOsCadenasNuevas.C)
                     + "\nLa medida: " + RocolaOsMedidaTrabajo.Pendientes + " por medir en el repaso" + (RocolaOsMedidaTrabajo.Deprisa ? " (la rocola callada: deprisa, " + RocolaOsMedidaTrabajo.Permitidos + " a la vez)" : "")

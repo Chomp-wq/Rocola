@@ -173,59 +173,6 @@ namespace Rocola
                     }
                     catch { }
 
-                    // Y YA QUE ESTA LEIDA, SE MIDE.
-                    //
-                    // Medir una cancion cuesta dos cosas: leerla del disco y descomprimirla. La lectura
-                    // acaba de pagarse aqui arriba, y hasta ahora se tiraba entera. Descomprimir lo que ya
-                    // esta en la memoria del sistema cuesta 550 ms por minuto de cancion -medido-, unos 2.2
-                    // segundos en una de cuatro minutos, y este hilo va en la prioridad mas baja que hay y
-                    // tiene por delante los minutos que la cancion pase en la cola.
-                    //
-                    // A cambio, cuando le toque sonar ya viene nivelada de volumen A LA PRIMERA -antes solo
-                    // a la segunda, porque la sonoridad se aprendia oyendola-, con su duracion apuntada y
-                    // con el turno pudiendo decir los minutos que faltan.
-                    if (yaMedida || mio != warmSongGen) return;
-                    while (true)   // otra vez: si entro un video o hay caratulas en camino, primero ellos
-                    {
-                        int ocupado; lock (coverLock) { ocupado = coverLoading.Count + coverQHi.Count + coverQLo.Count; }
-                        if (ocupado == 0 && !videoOn) break;
-                        System.Threading.Thread.Sleep(300);
-                        if (mio != warmSongGen) return;
-                    }
-                    // El turno, igual que en el repaso: si otro la esta midiendo -o ya se midio- no se
-                    // vuelve a hacer el trabajo. Aqui se pide DESPUES de esperar a caratulas y video, no
-                    // antes: un turno pedido y guardado mientras se espera taparia el archivo sin estar
-                    // midiendolo.
-                    if (!ReclamaMedidaEsperando(ruta, false, delegate { return mio != warmSongGen || preScanStop; })) return;
-                    float wrms = 0f, wdur = 0f; float[] weq = null;
-                    bool midio, queued = false;
-                    try
-                    {
-                        Func<bool> cancela = delegate { return mio != warmSongGen || preScanStop; };
-                        using (TurnoAnalisis turno = PideTurnoAnalisis(ruta, cancela))
-                        {
-                            if (turno == null) return;
-                            midio = MeasureFileResponsive(ruta, false, cancela, out wrms, out wdur, out weq);
-                        }
-                        SonoridadIntegrada wentera; bool whay = TomaIntegrada(out wentera);   // solo si la leyo entera (canciones cortas)
-                        FuenteMedida wfuente = TomaFuenteMedida();
-                        if (!midio) return;
-                        if (mio != warmSongGen) return;
-                        // Las tablas son del hilo de la pantalla: se le encarga a el que las escriba.
-                        try
-                        {
-                            if (IsHandleCreated)
-                            {
-                                PantallaRocola.Encola(this, delegate {   // EN LINUX: un encargo al hilo de la pantalla nativa (en XP, BeginInvoke: PostMessage a la ventana de la rocola)
-                                    try { if (mio == warmSongGen && !preScanStop) { PublicaMedidaDeFuente(ruta, wrms, wdur, weq, wfuente); if (whay) PublicaIntegradaDeFuente(ruta, wentera, wfuente); } }
-                                    finally { SueltaMedida(ruta); }
-                                });
-                                queued = true;
-                            }
-                        }
-                        catch { }
-                    }
-                    finally { if (!queued) SueltaMedida(ruta); }
                 }
                 catch { }
             });

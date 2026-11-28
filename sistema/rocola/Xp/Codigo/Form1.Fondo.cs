@@ -142,18 +142,6 @@ namespace Rocola
         private float audioLevel = 0f;                // nivel GLOBAL (max de las 3 bandas): lo pide la tarjeta grafica
 #endif
         private int playFailStreak = 0;   // fallos seguidos al reproducir (para no ciclar si NAudio falla)
-        // ---- NIVELADO DE VOLUMEN (que todas las canciones suenen PAREJO) ----
-        // Cada cancion viene masterizada a distinto volumen. Aqui se mide la sonoridad (RMS integrado) de cada
-        // cancion MIENTRAS suena (aprovechando la medicion que ya se hace para el beat) y se guarda por ruta en
-        // rocola_volumen.txt. En reproducciones siguientes se aplica una ganancia para llevarla a un nivel objetivo
-        // COMUN, con recorte suave de picos. Asi, tras oirse una vez, cada cancion suena al mismo volumen que las
-        // demas. La PRIMERA vez que se oye una cancion nueva va a su volumen original (aun no hay medida): se
-        // aprende en esa pasada y ya queda pareja para siempre. Se puede apagar con normalizar=0 en rocola_config.txt.
-        private bool normalizeOn = true;                                                     // nivelado activo (por defecto si)
-        private string curMeasurePath = null;                                                // cancion que se esta MIDIENDO ahora (null = no medir)
-        private LevelTap curTap;                                                              // tap de la cancion actual (para cambiarle la ganancia en vivo desde Ctrl+F3)
-        private double curSumSq = 0; private long curSamples = 0;                             // acumuladores del RMS integrado de la cancion actual (los llena el hilo de audio)
-        private int kwCanal, kwCanales;                                                       // canal que toca en el K-weighting en vivo (sobrevive a las lecturas partidas) y cuantos hay
         // ----- EQ AUTOMATICO (correctivo y suave): cada cancion aprende su HUELLA TONAL (8 bandas anchas,
         // en dB relativos a su propia media) la primera vez que suena; desde la siguiente se corrige hacia
         // el promedio de la biblioteca, con tope de +-4 dB por banda y una perilla de fuerza en Ctrl+F3.
@@ -199,7 +187,6 @@ namespace Rocola
                 (float)(((1 + cw) / 2.0) / a0), (float)((-(1 + cw)) / a0), (float)(((1 + cw) / 2.0) / a0),
                 (float)((-2.0 * cw) / a0), (float)((1 - al) / a0) };
         }
-        private float[] kwCoef1, kwCoef2; private float[] kwSt; private int kwRate = 0;   // K-weighting del nivelado (2 biquads/canal, 8 estados)
         // FICHA de cada cancion: 8 bandas de huella tonal en dB (relativas a la mediana de su cuerpo) y tres
         // datos de CALIDAD que salen del mismo analisis y antes se tiraban:
         //   [8] corte de ARRIBA (Hz): donde el codec le talo los agudos. Distingue una cancion sana de una
@@ -214,21 +201,6 @@ namespace Rocola
         // 20 s de musica: con menos, la huella no es confiable. Se cuenta en SEGUNDOS: antes eran 882.000
         // cuadros, que son 20 s solo a 44,1 kHz (9,2 s a 96 kHz y 40 s a 22,05 kHz).
         private const double EqMinSec = 20.0;
-        // "SUBIR EL PISO": las canciones BAJITAS se SUBEN hacia un volumen objetivo; las que ya suenan FUERTE
-        // NO se bajan (se prioriza subir las flojas, como pidio el operador). Desde el 28/09 las muy fuertes si se bajan
-        // un poco, pedido tambien por el operador (ver GananciaNivelado en Sonoridad.cs). Ajustable desde la interfaz (Ctrl+F3).
-        //   ganancia = (objetivo / rms) ^ fuerza , recortada a [1 , tope]   (fuerza 0..1; nunca por debajo de 1 = no baja)
-        private float normTarget = 0.26f;                                                     // volumen OBJETIVO (RMS lineal) al que se suben las bajitas; mas alto = todo mas fuerte
-        private float normStrength = 1.0f;                                                    // FUERZA del nivelado 0..1 (cuanto se acerca al objetivo; 0 = no toca nada)
-        // REALCE DE AGUDOS (estilo DSEE de Sony, en su version honesta): el MP3 recorta el "aire" (agudos
-        // altos) y eso ya NO se puede recuperar; lo que SI se puede es re-inventarlo, que es lo que hacen el
-        // propio DSEE y los EXCITERS ARMONICOS clasicos (las cajas Aphex/BBE de los equipos de bar): tomar la
-        // banda alta que sobrevivio (~5.5 kHz+), saturarla SUAVE (eso genera armonicos nuevos mas arriba) y
-        // mezclar una pizca de vuelta. Se aplica en LevelTap tras nivelar; perilla en Ctrl+F3; "realce=" en config.
-        private float excAmount = 0.35f;                                                      // intensidad del realce 0..1 (0 = apagado); 0.35 = sutil
-        private DeepBassProvider curBass;   // el de la cancion que suena (para mover la perilla en vivo)
-        private float masterDb = 0f;         // SUBIR TODO: retirado el 25-10-2026 (SubirTodo.cs); siempre 0, "subir_db=" se ignora
-        private float MasterLin() { return (float)Math.Pow(10.0, masterDb / 20.0); }   // dB -> ganancia lineal
         private static bool relevoOn = true;         // "relevo=" en config
         // LA AURORA SE CALMA MAS QUE LAS ESTRELLAS. Es lo mas grande y lo que mas se mueve de toda la pantalla,
         // asi que mientras alguien esta intentando LEER una lista de canciones es justo lo que mas estorba -mas

@@ -337,7 +337,7 @@ namespace Rocola
         {
             if (SalidaNueva.ConstanteCorre) return;
             SalidaNueva.ConstanteCorre = true; SalidaNueva.ConstanteTexto = "Probando...";
-            bool billar = LocalAutoAGuardar;
+            bool billar = localAuto;
             int[] eq = EqDuenoMedios(billar);
             RocolaOs.Hilo("salida-nueva-constante", delegate
             {

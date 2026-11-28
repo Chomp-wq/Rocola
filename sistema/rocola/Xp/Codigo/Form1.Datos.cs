@@ -36,11 +36,6 @@ namespace Rocola
         private System.Threading.Thread durScanTh;
         private volatile int durScanGen = 0;
         private volatile int durScanLeft = 0;   // cuantas duraciones faltan (para el panel)
-        // Canciones que YA recibieron el repaso A FONDO (cancion completa). Se guarda en disco para que el
-        // entrenamiento a fondo CONTINUE donde iba al detenerlo y volverlo a encender, al cerrar la rocola o
-        // si se va la luz. Sin esto, cada arranque volvia a empezar por la primera cancion de la biblioteca y
-        // con una biblioteca grande el repaso no terminaba nunca.
-        private HashSet<string> deepDone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private long statsTotal = 0, statsSongTotal = 0, statsVideoTotal = 0, statsCoins = 0, statsCreditsAdded = 0;
         private volatile bool statsDirty = false;
         private Reloj statsTimer;   // EN LINUX: Reloj de la pantalla nativa (Nativo/Reloj.cs; en XP, Timer de WinForms: SetTimer y WM_TIMER en el hilo de la ventana)
@@ -54,8 +49,6 @@ namespace Rocola
             public Dictionary<string, float> Dur = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
             public Dictionary<string, float> Fast = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
             public Dictionary<string, float[]> Eq = new Dictionary<string, float[]>(StringComparer.OrdinalIgnoreCase);
-            public Dictionary<string, int> Ia = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            public HashSet<string> Deep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public HashSet<string> Incompatible = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public int EqVersion, Healthy;
             public float[] Average;
@@ -65,12 +58,7 @@ namespace Rocola
             public Dictionary<string, SonoridadIntegrada> Integ = new Dictionary<string, SonoridadIntegrada>(StringComparer.OrdinalIgnoreCase);
             public List<string> IntegAjenas = new List<string>();
             public int IntegEstado;
-            public Dictionary<string, RegistroFuente> Fuentes = new Dictionary<string, RegistroFuente>(StringComparer.OrdinalIgnoreCase);
-            public int FuentesEstado = 1;
             public int MsLeer;   // lo que tardo en leerlas (bitacora: MedidasBitacora.cs)
-            public CambiosTabla<RegistroVolumen> CambiosVolumen;
-            public CambiosTabla<RegistroEq> CambiosEq;
-            public CambiosTabla<RegistroIntegrada> CambiosIntegrada;
         }
 
         private sealed class StartupLoad
@@ -92,13 +80,6 @@ namespace Rocola
                 if (load.Cancelled) return null;
                 try
                 {
-                    if (table == 8)
-                    {
-                        if (File.Exists(load.Paths[8])) using (FileStream fs = File.OpenRead(load.Paths[8]))
-                            using (TextReader r = LeeLineasSanas(fs))
-                            data.FuentesEstado = LeeFuentes(new StartupTextReader(r, load), data.Fuentes);
-                        continue;
-                    }
                     if (table == 7)
                     {
                         // La integrada tiene sus reglas: si no existe se empieza de cero, pero si existe y no se
@@ -117,14 +98,10 @@ namespace Rocola
                         ReadStartupTableRecords(reader, table, data);
                 }
                 catch (OperationCanceledException) { return null; }
-                catch { if (table == 8) { data.Fuentes.Clear(); data.FuentesEstado = 2; } }   // ninguna tabla parcial
+                catch { }   // ninguna tabla parcial   // ROCOLA OS g594: (XP) catch { if (table == 8) { data.Fuentes.Clear(); data.FuentesEstado = 2; } }   // ninguna tabla parcial — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             }
             if (load.Cancelled) return null;
             ComputeEqAverage(data.Eq, ref data.Average, ref data.Healthy, ref data.OnlyHealthy);
-            // Indices propios del escritor, preparados fuera de la pantalla UNA vez.
-            data.CambiosVolumen = PreparaVolumen(data.Loud, data.Dur);
-            data.CambiosEq = PreparaEq(data.Eq);
-            data.CambiosIntegrada = PreparaIntegrada(data.Integ);
             data.MsLeer = Desde(leer);
             return load.Cancelled ? null : data;
         }
@@ -146,17 +123,6 @@ namespace Rocola
                     Dictionary<string, float[]> eq = new Dictionary<string, float[]>(StringComparer.OrdinalIgnoreCase);
                     int version = FillEqCacheRecords(reader, eq);
                     data.Eq = eq; data.EqVersion = version;
-                    break;
-                case 2:
-                    Dictionary<string, int> ia = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                    FillIaDoneRecords(reader, ia, null);
-                    data.Ia = ia;
-                    break;
-                case 3:
-                    HashSet<string> deep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    // Solo aceptar marcas contra las medidas de ESTA instantanea.
-                    FillDeepDoneRecords(reader, deep, data.Loud, data.Dur, data.Eq);
-                    data.Deep = deep;
                     break;
                 case 4:
                     Dictionary<string, float> fast = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
@@ -228,8 +194,8 @@ namespace Rocola
             RecuperaGuardadosCortados();   // antes de leer nada (ver PublicaGuardadoSeguro)
             try
             {
-                startupLoad = CreateStartupLoad(new string[] { LoudFile(), EqFile(), IaDoneFile(),
-                    DeepDoneFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt"), LibStatsFile(), IntegFile(), FuentesFile() });
+                startupLoad = CreateStartupLoad(new string[] { LoudFile(), EqFile(), null,   // ROCOLA OS g595: (XP) startupLoad = CreateStartupLoad(new string[] { LoudFile(), EqFile(), IaDoneFile(), — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
+                    null, DurFastFile(), RutaDatos("rocola_incompatibles.txt"), LibStatsFile(), IntegFile() });   // ROCOLA OS g596: (XP) DeepDoneFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt"), LibStatsFile(), IntegFile(), FuentesFile() }); — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             }
             catch { startupLoad = null; }   // no cambia el arranque si no se pudo crear el trabajador
         }
@@ -253,14 +219,8 @@ namespace Rocola
             startupLoad = null;
             if (data == null || startupClosing) return false;
             // Solo el hilo UI publica referencias. No hay Merge ni copia de cientos de miles de filas.
-            InvalidateVideoMeasurements();
             loudCache = data.Loud; durCache = data.Dur; durFast = data.Fast; eqCache = data.Eq;
-            cambiosVolumen = data.CambiosVolumen; cambiosEq = data.CambiosEq;
-            cambiosIntegrada = data.CambiosIntegrada;
-            diarioVolumen = null; diarioEq = null; diarioInteg = null;
-            iaDone = data.Ia; deepDone = data.Deep; incompatibleLogged = data.Incompatible;
-            lock (fuentesCerrojo) { fuentesMedidas = data.Fuentes; fuentesEstado = data.FuentesEstado;
-                fuentesTrabajo = null; diarioFuentes = null; fuentesPendientes.Clear(); fuentesGuardados = ++fuentesCambios; }
+            incompatibleLogged = data.Incompatible;   // ROCOLA OS g597: (XP) iaDone = data.Ia; deepDone = data.Deep; incompatibleLogged = data.Incompatible; — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             if (data.IntegEstado == 0) LoadIntegCache();   // el trabajador no la leyo: se lee aqui
             else { lock (integCerrojo) integCache = data.Integ; integAjenas = data.IntegAjenas; integEstado = data.IntegEstado; }
             eqCacheVer = data.EqVersion; eqAvg = data.Average;
@@ -346,133 +306,9 @@ namespace Rocola
         }
         private static string RutaDatos(string nombre) { return Path.Combine(CarpetaDatos, nombre); }
 
-        // LAS IAS, EN SU CARPETA (14-10-2026; peticion: «como son muchas IAs, haz que el programa lea las IAs dentro de
-        // una carpeta llamada IAS, para asi tener mas orden»). Los modelos entrenados -rocola_ia.bin (DSEE),
-        // rocola_eq_ia.bin (EQ automatico) y rocola_ia_genero_*.bin (DSEE por genero)- viven en IAS\ dentro de la
-        // carpeta de datos. El material para entrenar (rocola_ia_datos.*) no es un modelo: sigue donde estaba.
-        internal const string NombreCarpetaIas = "IAS";
-        internal static readonly string[] ModelosIa = { "rocola_ia.bin", "rocola_eq_ia.bin" };
-        internal static string CarpetaIas { get { return Path.Combine(CarpetaDatos, NombreCarpetaIas); } }
 
-        // Donde se buscan, por orden: IAS\ de la carpeta de datos, la carpeta de datos (donde iban antes: si no se pudo
-        // ordenar, se siguen leyendo alli), y lo mismo junto al programa, para los de fabrica: dentro del .sfs, que es de
-        // solo lectura, no se pueden mover. Sin repetir carpeta (sin ROCOLA_DATOS, datos y programa son la misma).
-        private static string[] CarpetasIas()
-        {
-            string prog = CarpetaPrograma.Ruta;   // EN LINUX: Application.StartupPath -> CarpetaPrograma.Ruta (Nativo/CarpetaPrograma.cs): la carpeta del programa sin la barra del final, como la de WinForms
-            string[] todas = { CarpetaIas, CarpetaDatos, Path.Combine(prog, NombreCarpetaIas), prog };
-            List<string> r = new List<string>(4);
-            foreach (string c in todas)
-            {
-                bool ya = false;
-                foreach (string x in r)
-                    if (string.Equals(x.TrimEnd('\\', '/'), c.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) ya = true;
-                if (!ya) r.Add(c);
-            }
-            return r.ToArray();
-        }
 
-        // Un archivo que la rocola LEE pero no escribe -un modelo de IA-: el primero que aparezca en CarpetasIas. Si no
-        // hay ninguno, la ruta de IAS\ (no se carga nada y todo sigue sin esa IA, como siempre).
-        private static string RutaLectura(string nombre)
-        {
-            string[] cs = CarpetasIas();
-            foreach (string c in cs)
-            {
-                string a = Path.Combine(c, nombre);
-                try { if (File.Exists(a)) return a; } catch { }
-            }
-            return Path.Combine(cs[0], nombre);
-        }
 
-        // Al arrancar, una vez, antes de cargarlos: los modelos sueltos en la carpeta de datos se pasan a IAS\. Es un
-        // reemplazo en el mismo disco desde una copia temporal validada. Si IAS\ ya
-        // tenia uno con ese nombre, el suelto es el que alguien acaba de dejar (como se hacia antes): manda el suelto y
-        // el de IAS\ se guarda al lado como .anterior-N. Nunca se borra un modelo. Las copias .anterior-N que dejaba el
-        // instalador de los de genero tambien se pasan. El reemplazo y su respaldo son atomicos: si no se puede
-        // (solo lectura, archivo en uso, sistema de archivos sin reemplazo), queda activa la version anterior.
-        // Si no se completa, el suelto se conserva y se puede reintentar al arrancar. Devuelve cuantos se pasaron.
-        internal static int OrdenaIas()
-        {
-            int pasados = 0;
-            try
-            {
-                string datos = CarpetaDatos, ias = CarpetaIas;
-                if (!Directory.Exists(datos)) return 0;
-                List<string> sueltos = new List<string>();
-                foreach (string n in ModelosIa)
-                {
-                    string p = Path.Combine(datos, n);
-                    if (File.Exists(p)) sueltos.Add(p);
-                }
-                // "*.bin" en Windows tambien encuentra ".bin<algo>": se mira la extension de verdad.
-                foreach (string p in Directory.GetFiles(datos, PrefijoDseeGenero + "*.bin"))
-                    if (string.Equals(Path.GetExtension(p), ".bin", StringComparison.OrdinalIgnoreCase)) sueltos.Add(p);
-                List<string> anteriores = new List<string>(Directory.GetFiles(datos, PrefijoDseeGenero + "*.bin.anterior-*"));
-                if (sueltos.Count == 0 && anteriores.Count == 0) return 0;
-                if (!Directory.Exists(ias)) Directory.CreateDirectory(ias);
-                foreach (string p in sueltos)
-                {
-                    string destino = Path.Combine(ias, Path.GetFileName(p)), respaldo = null, temporal = null;
-                    try
-                    {
-                        // No admitir escrituras al suelto mientras se toma la copia. ReplaceFile necesita abrir SU
-                        // fuente para escritura: usar el suelto bloqueado para lectura impediria reemplazarlo en
-                        // Windows. La copia tiene nombre exclusivo, no esta abierta al promoverla y se valida entera.
-                        using (FileStream guarda = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
-                        {
-                            if (guarda.Length < 12 || guarda.Length > 9 * 1024 * 1024) continue;
-                            temporal = Path.Combine(ias, ".modelo-validado-" + Guid.NewGuid().ToString("N") + ".tmp");
-                            File.Copy(p, temporal, false);
-                            bool eq = string.Equals(Path.GetFileName(p), "rocola_eq_ia.bin", StringComparison.OrdinalIgnoreCase);
-                            RedChica candidata = new RedChica(eq ? EqNetIn : 28, eq ? EqNetOut : 12);
-                            candidata.TryLoad(temporal);
-                            if (!candidata.Loaded) continue;   // roto, bloqueado o de otro contrato: no desplazar al utilizable
-                            if (File.Exists(destino))
-                            {
-                                respaldo = LibreAnterior(destino);
-                                File.Replace(temporal, destino, respaldo);
-                            }
-                            else File.Move(temporal, destino);
-                            temporal = null;
-                            // Solo retirar el duplicado cuando su copia validada ya esta activa. Los bytes anteriores
-                            // siguen en el respaldo. Un fallo aqui solo deja el suelto duplicado, nunca pierde el modelo.
-                            try { File.Delete(p); } catch { }
-                        }
-                        pasados++;
-                    }
-                    catch
-                    {
-                        // Defensa adicional si el sistema de archivos fallo despues de crear el respaldo. No borrar
-                        // ese respaldo ni pisar un destino que si exista. Un bloqueo ordinario no llega a mover nada.
-                        if (respaldo != null && !File.Exists(destino) && File.Exists(respaldo))
-                            try { File.Copy(respaldo, destino, false); } catch { }
-                    }
-                    finally { if (temporal != null) try { File.Delete(temporal); } catch { } }
-                }
-                foreach (string p in anteriores)
-                {
-                    try
-                    {
-                        string destino = Path.Combine(ias, Path.GetFileName(p));
-                        if (File.Exists(destino)) continue;   // ya hay uno con ese nombre: no se pisa
-                        File.Move(p, destino);
-                        pasados++;
-                    }
-                    catch { }
-                }
-            }
-            catch { }
-            return pasados;
-        }
-        private static string LibreAnterior(string ruta)
-        {
-            for (int k = 1; ; k++)
-            {
-                string a = ruta + ".anterior-" + k.ToString(CultureInfo.InvariantCulture);
-                if (!File.Exists(a)) return a;
-            }
-        }
 
         private string ConfigFile { get { return RutaDatos("rocola_config.txt"); } }
 
@@ -633,18 +469,12 @@ namespace Rocola
                     }
                     else if (s.StartsWith("video_gpu=")) videoGpuOn = s.Substring(10).Trim() != "0";   // interfaz por GPU aunque haya video
                     else if (s.StartsWith("diagnostico=")) { diagOn = s.Substring(12).Trim() != "0"; DiagMemoria = diagOn; }   // bitacora en rocola_diagnostico.txt
-                    else if (s.StartsWith("normalizar=")) normalizeOn = s.Substring(11).Trim() != "0";   // nivelar volumen de las canciones (por defecto si)
                     else if (s.StartsWith("respaldo_dir=")) { string d = s.Substring(13).Trim(); if (d.Length > 0) backupDir = d; }   // 2o destino del respaldo de datos aprendidos
-                    else if (s.StartsWith("nivel_objetivo=")) { float v; if (float.TryParse(s.Substring(15).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) normTarget = Clampf(v, NormTargetMin, NormTargetMax); }
-                    else if (s.StartsWith("nivel_fuerza=")) { float v; if (float.TryParse(s.Substring(13).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) normStrength = Clampf(v, 0f, 1f); }
-                    else if (s.StartsWith("realce=")) { float v; if (float.TryParse(s.Substring(7).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) excAmount = Clampf(v, 0f, 1f); }   // realce de agudos (exciter, tipo DSEE)
-                    else if (s.StartsWith("bajo=")) { float v; if (float.TryParse(s.Substring(5).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) bassAmount = Clampf(v, 0f, 1f); }   // bajo psicoacustico (armonicos del grave)
                     // EL MODO NOCHE (volvio el 7-11-2026, Form1.Sonido.cs). noche_db= y noche_compensa= (los de antes) se ignoran: ahora manda noche_pct=.
                     else if (s.StartsWith("noche=")) nocheOn = s.Substring(6).Trim() != "0";
                     else if (s.StartsWith("noche_desde=")) { int v; if (int.TryParse(s.Substring(12).Trim(), out v) && v >= 0 && v <= 23) nocheDesde = v; }
                     else if (s.StartsWith("noche_hasta=")) { int v; if (int.TryParse(s.Substring(12).Trim(), out v) && v >= 0 && v <= 23) nocheHasta = v; }
                     else if (s.StartsWith("noche_pct=")) { int v; if (int.TryParse(s.Substring(10).Trim(), out v)) nochePct = Math.Max(NochePctMin, Math.Min(NochePctMax, v)); }
-                    else if (s.StartsWith("parejo_v2=")) parejoV2 = s.Substring(10).Trim() == "1";   // la marca del volumen parejo desde cero (18-11-2026): una sola vez (VolumenParejo.cs)
                     else if (s.StartsWith("noche_desde_22=")) vioNoche22 = s.Substring(15).Trim() == "1";   // la marca del paso de las 23 a las 22 h (17-11-2026): una sola vez
                     else if (s.StartsWith("noche_graves=")) { int v; if (int.TryParse(s.Substring(13).Trim(), out v)) nocheGraves = Math.Max(0, Math.Min(NocheGravesMax, v)); }   // N1: cuanto grave se quita de noche (0 = apagado; de 0 a 12 desde el 20-11-2026)
                     else if (s.StartsWith("noche_graves_8=")) vioGraves8 = s.Substring(15).Trim() == "1";   // la marca del paso de 4 a 8 dB (20-11-2026): una sola vez
@@ -666,50 +496,12 @@ namespace Rocola
                     else if (s.StartsWith("cola_portadas=")) colaPortadasOn = s.Substring(14).Trim() != "0";   // las portaditas en la capsula de la cola
                     else if (s.StartsWith("relevo=")) relevoOn = s.Substring(7).Trim() != "0";   // la media vuelta del cubito al cambiar de cancion
                     else if (s.StartsWith("luna=")) lunaOn = s.Substring(5).Trim() != "0";
-                    else if (s.StartsWith("grave_mono=")) graveMonoHz = GraveMonoHz(s.Substring(11));   // corte del grave en mono (Hz; 0 = apagado)
-                    else if (s.StartsWith("ancho_estereo=")) anchoEstereo = AnchoEstereo(s.Substring(14));   // % del estereo (100 = como viene)
-                    else if (s.StartsWith("subgrave=")) subgraveHz = SubgraveHz(s.Substring(9));   // corte del subgrave (Hz; 0 = sin corte)
-                    else if (s.StartsWith("canal_mudo=")) canalMudo = s.Substring(11).Trim() != "0";   // S1: un canal mudo, por los dos
-                    else if (s.StartsWith("quita_zumbido=")) quitaZumbido = s.Substring(14).Trim() != "0";   // T6: el zumbido de la corriente
-                    else if (s.StartsWith("quita_preeco=")) quitaPreEco = s.Substring(13).Trim() == "1";     // R2: el pre-eco de los MP3 (apagado de fabrica)
-                    else if (s.StartsWith("suaviza_eses=")) suavizaEses = s.Substring(13).Trim() == "1";   // T9: suavizar las eses
-                    else if (s.StartsWith("bombo_sin_hundir=")) bomboSinHundir = s.Substring(17).Trim() == "1";   // que el bombo no hunda la voz
-                    else if (s.StartsWith("retumbe_dinamico=")) retumbeDinamico = s.Substring(17).Trim() == "1";   // el retumbe dinamico
-                    else if (s.StartsWith("aspereza_dinamica=")) asperezaDinamica = s.Substring(18).Trim() == "1";   // los agudos asperos dinamicos
-                    else if (s.StartsWith("ataque_claro=")) ataqueClaro = s.Substring(13).Trim() == "1";   // el ataque mas claro
-                    else if (s.StartsWith("quita_continua=")) quitaContinua = s.Substring(15).Trim() != "0";   // S2: quitar la continua
-                    else if (s.StartsWith("estereo_auto=")) estereoAuto = s.Substring(13).Trim() == "1";   // S3: estrecho solo si hace falta
-                    else if (s.StartsWith("estereo_estrecho=")) estereoEstrecho = s.Substring(17).Trim() == "1";   // interruptor: estereo al ancho_estereo
-                    else if (s.StartsWith("corta_subgrave=")) cortaSubgrave = s.Substring(15).Trim() == "1";       // interruptor: subgrave fuera
-                    else if (s.StartsWith("frecuencia_salida=")) { int v; if (int.TryParse(s.Substring(18).Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out v)) frecuenciaSalida = FrecuenciaSalidaValida(v); }   // A4: la tarjeta a 44100 o 48000 (0 = como la cancion)
-                    else if (s.StartsWith("claridad_local=")) claridadLocal = s.Substring(15).Trim() == "1";       // interruptor: claridad para el local
-                    else if (s.StartsWith("partes_suaves=")) partesSuaves = s.Substring(14).Trim() == "1";         // interruptor: que las partes suaves se oigan
-                    else if (s.StartsWith("balance=")) balanceDb = BalanceDb(s.Substring(8));                       // dB que se baja un canal (-6..6)
-                    else if (s.StartsWith("graves_local=")) gravesLocalDb = TonoLocalDb(s.Substring(13), gravesLocalDb);   // graves del local en dB (-6..6; 0 de fabrica)
-                    else if (s.StartsWith("agudos_local=")) agudosLocalDb = TonoLocalDb(s.Substring(13), agudosLocalDb);   // agudos del local en dB (-6..6; 0 de fabrica)
                     else if (s.StartsWith("eq_dueno_billar=")) EqDuenoLee(s.Substring(16), eqDuenoBillar);   // ecualizador del dueno, modo billar (EcualizadorDueno.cs)
                     else if (s.StartsWith("eq_dueno=")) EqDuenoLee(s.Substring(9), eqDuenoNormal);           // ecualizador del dueno, sonido normal: 10 dB separados por ;
                     else if (s.StartsWith("local_auto=")) localAuto = s.Substring(11).Trim() == "1";   // el modo automatico del local (LocalAuto.cs)
                     else if (s.StartsWith("afinado_local=")) LeeAfinado(s.Substring(14));                          // afinar el local con el celular (AfinarLocal.cs)
                     else if (s.StartsWith("afinado_ponderacion=")) afinadoPonderacion = PonderacionDe(s.Substring(20));
-                    else if (s.StartsWith("afinado_usar=")) afinadoUsar = s.Substring(13).Trim() == "1";
-                    else if (s.StartsWith("tipo_local=")) { }   // retirado el 25-10-2026: el modo automatico es solo para el billar (LocalAuto.cs); se ignora
-                    else if (s.StartsWith("presencia_sala=")) presenciaSala = s.Substring(15).Trim() == "1";   // interruptor: presencia en sala ruidosa (compresor suave)
-                    else if (s.StartsWith("a_la_medida=")) aLaMedida = s.Substring(12).Trim() == "1";              // I1: bajo y brillo a la medida de cada cancion
-                    else if (s.StartsWith("quita_siseo=")) quitaSiseo = s.Substring(12).Trim() == "1";             // I2: quitar el siseo de las grabaciones viejas
-                    else if (s.StartsWith("dsee_genero=")) { }   // I3 quitado de Ctrl+F3 el 18-11-2026: la clave se ignora
-                    // subir_db= ("Subir TODO"): retirado el 25-10-2026, se ignora (el nivelado ya sube cada cancion hasta su limite)
                     else if (s.StartsWith("fundido=")) { float v; if (float.TryParse(s.Substring(8).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) crossfadeSec = Clampf(v, 0f, 3f); }   // FUNDIDO entre canciones (segundos)
-                    else if (s.StartsWith("declip=")) declipOn = s.Substring(7).Trim() != "0";   // des-recorte de picos aplastados (por defecto si)
-                    else if (s.StartsWith("ia_datos_mb=")) { int v; if (int.TryParse(s.Substring(12).Trim(), out v)) iaMaxBytes = (v <= 0) ? 0L : (long)v * 1024 * 1024; }   // tope del archivo de material
-                    else if (s.StartsWith("ia_datos=")) iaHarvestOn = s.Substring(9).Trim() != "0";   // juntar material para entrenar la IA
-                    else if (s.StartsWith("video_vol=")) { int v; if (int.TryParse(s.Substring(10).Trim(), out v)) videoVol = v < 0 ? 0 : (v > 100 ? 100 : v); }   // volumen base de los videos
-                    else if (s.StartsWith("video_automatico=")) videoAuto = s.Substring(17).Trim() != "0";   // ese volumen base lo elige el programa
-                    else if (s.StartsWith("eq_auto=")) { float v; if (float.TryParse(s.Substring(8).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) eqAmount = Clampf(v / 100f, 0f, 1f); }   // EQ automatico (fuerza % a mano)
-                    else if (s.StartsWith("eq_automatico=")) eqAuto = s.Substring(14).Trim() != "0";     // la fuerza del EQ la decide el programa
-                    else if (s.StartsWith("bajo_automatico=")) bassAuto = s.Substring(16).Trim() != "0"; // y la cantidad de bajo tambien
-                    else if (s.StartsWith("dsee=")) sbrOn = s.Substring(5).Trim() == "1";   // reconstruccion espectral (NIVEL 2)
-                    else if (s.StartsWith("dsee_forzar=")) { if (s.Substring(12).Trim() == "1") { sbrForce = true; sbrAllowed = true; sbrReason = ""; } }   // salta la puerta de requisitos (pruebas)
                     else if (s.StartsWith("dir="))
                     {
                         string d = s.Substring(4).Trim();
@@ -725,8 +517,6 @@ namespace Rocola
                 if (!vioGraves8 && nocheGraves == 4) nocheGraves = 8;
             }
             catch { }
-            if (!sbrAllowed) sbrOn = false;   // la maquina no cumple los requisitos del NIVEL 2: apagado si o si
-            CalientaFrecuenciaSalida();   // la tabla del convertidor, lista antes de la primera cancion (A4)
         }
 
         private void SaveConfigPrefs()
@@ -831,7 +621,6 @@ namespace Rocola
             sb.Append("noche_desde=").Append(nocheDesde).Append("\r\n");
             sb.Append("noche_hasta=").Append(nocheHasta).Append("\r\n");
             sb.Append("noche_pct=").Append(nochePct).Append("\r\n");
-            sb.Append("parejo_v2=").Append(parejoV2 ? "1" : "0").Append("\r\n");   // el volumen parejo ya empezo de cero (CargaParejo)
             sb.Append("noche_desde_22=1\r\n");   // ya paso de 23 a 22 h (se lee en LoadConfigPrefs)
             sb.Append("noche_graves=").Append(nocheGraves).Append("\r\n");   // N1: de noche, menos grave hacia afuera
             sb.Append("noche_graves_8=1\r\n");   // ya paso de 4 a 8 dB (se lee en LoadConfigPrefs)
@@ -851,12 +640,7 @@ namespace Rocola
             sb.Append("disco=").Append(perfilDisco == 1 ? "ssd" : perfilDisco == 2 ? "hdd" : "auto").Append("\r\n");
             sb.Append("video_gpu=").Append(videoGpuOn ? "1" : "0").Append("\r\n");
             sb.Append("diagnostico=").Append(diagOn ? "1" : "0").Append("\r\n");
-            sb.Append("normalizar=").Append(normalizeOn ? "1" : "0").Append("\r\n");
             if (!string.IsNullOrEmpty(backupDir)) sb.Append("respaldo_dir=").Append(backupDir).Append("\r\n");
-            sb.Append("nivel_objetivo=").Append(normTarget.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("nivel_fuerza=").Append(normStrength.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("realce=").Append(excAmount.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("bajo=").Append(bassAmount.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
             sb.Append("saltar_silencios=").Append(saltaSilencios ? "1" : "0").Append("\r\n");
             sb.Append("turno=").Append(turnoOn ? "1" : "0").Append("\r\n");
             sb.Append("marca_cola=").Append(marcaColaOn ? "1" : "0").Append("\r\n");
@@ -868,47 +652,10 @@ namespace Rocola
             sb.Append("cola_portadas=").Append(colaPortadasOn ? "1" : "0").Append("\r\n");
             sb.Append("relevo=").Append(relevoOn ? "1" : "0").Append("\r\n");
             sb.Append("luna=").Append(lunaOn ? "1" : "0").Append("\r\n");
-            sb.Append("grave_mono=").Append(graveMonoHz.ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("ancho_estereo=").Append((anchoEstereo * 100f).ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("subgrave=").Append(subgraveHz.ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("estereo_estrecho=").Append(estereoEstrecho ? "1" : "0").Append("\r\n");
-            sb.Append("corta_subgrave=").Append(cortaSubgrave ? "1" : "0").Append("\r\n");
-            sb.Append("canal_mudo=").Append(canalMudo ? "1" : "0").Append("\r\n");
-            sb.Append("quita_zumbido=").Append(quitaZumbido ? "1" : "0").Append("\r\n");
-            sb.Append("quita_preeco=").Append(quitaPreEco ? "1" : "0").Append("\r\n");
-            sb.Append("suaviza_eses=").Append(suavizaEses ? "1" : "0").Append("\r\n");
-            sb.Append("bombo_sin_hundir=").Append(bomboSinHundir ? "1" : "0").Append("\r\n");
-            sb.Append("retumbe_dinamico=").Append(retumbeDinamico ? "1" : "0").Append("\r\n");
-            sb.Append("aspereza_dinamica=").Append(asperezaDinamica ? "1" : "0").Append("\r\n");
-            sb.Append("ataque_claro=").Append(ataqueClaro ? "1" : "0").Append("\r\n");
-            sb.Append("quita_continua=").Append(quitaContinua ? "1" : "0").Append("\r\n");
-            sb.Append("estereo_auto=").Append(estereoAuto ? "1" : "0").Append("\r\n");
-            sb.Append("frecuencia_salida=").Append(frecuenciaSalida.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("claridad_local=").Append(claridadLocal ? "1" : "0").Append("\r\n");
-            sb.Append("partes_suaves=").Append(partesSuaves ? "1" : "0").Append("\r\n");
-            sb.Append("balance=").Append(balanceDb.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("graves_local=").Append(gravesLocalDb.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("agudos_local=").Append(agudosLocalDb.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
             sb.Append("eq_dueno=").Append(EqDuenoTexto(eqDuenoNormal)).Append("\r\n");
             sb.Append("eq_dueno_billar=").Append(EqDuenoTexto(eqDuenoBillar)).Append("\r\n");
-            sb.Append("presencia_sala=").Append(presenciaSala ? "1" : "0").Append("\r\n");
-            sb.Append("local_auto=").Append(LocalAutoAGuardar ? "1" : "0").Append("\r\n");   // durante «Comparar a ciegas», el de antes (CompararCiegas.cs)
-            sb.Append("afinado_local=").Append(TextoAfinado()).Append("\r\n");
-            sb.Append("afinado_ponderacion=").Append(AfinaPonderacionNombre[afinadoPonderacion]).Append("\r\n");
-            sb.Append("afinado_usar=").Append(AfinadoUsarAGuardar ? "1" : "0").Append("\r\n");   // (y el de antes durante «Con o sin afinar»)
-            sb.Append("a_la_medida=").Append(aLaMedida ? "1" : "0").Append("\r\n");
-            sb.Append("quita_siseo=").Append(quitaSiseo ? "1" : "0").Append("\r\n");
+            sb.Append("local_auto=").Append(localAuto ? "1" : "0").Append("\r\n");   // ROCOLA OS g560: (XP) sb.Append("local_auto=").Append(LocalAutoAGuardar ? "1" : "0").Append("\r\n");   // durante «Comparar a ciegas», el de antes (CompararCiegas.cs) — el modo billar (la B de la cadena nueva) se guarda tal cual: «Comparar a ciegas» se borro con la cadena vieja (28-11-2026)
             sb.Append("fundido=").Append(crossfadeSec.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("declip=").Append(declipOn ? "1" : "0").Append("\r\n");
-            sb.Append("ia_datos=").Append(iaHarvestOn ? "1" : "0").Append("\r\n");
-            sb.Append("ia_datos_mb=").Append(iaMaxBytes <= 0 ? 0L : iaMaxBytes / (1024 * 1024)).Append("\r\n");
-            sb.Append("video_vol=").Append(videoVol).Append("\r\n");
-            sb.Append("video_automatico=").Append(videoAuto ? "1" : "0").Append("\r\n");
-            sb.Append("eq_auto=").Append(((int)Math.Round(eqAmount * 100f)).ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
-            sb.Append("eq_automatico=").Append(eqAuto ? "1" : "0").Append("\r\n");
-            sb.Append("bajo_automatico=").Append(bassAuto ? "1" : "0").Append("\r\n");
-            sb.Append("dsee=").Append(sbrOn ? "1" : "0").Append("\r\n");
-            if (sbrForce) sb.Append("dsee_forzar=1\r\n");   // conservar la bandera manual de pruebas (este saver reescribe el archivo completo)
             for (int i = 0; i < extraMusicDirs.Count; i++) sb.Append("dir=").Append(extraMusicDirs[i]).Append("\r\n");
             return sb.ToString();
         }
@@ -1032,7 +779,7 @@ namespace Rocola
         private void RecuperaGuardadosCortados()
         {
             string[] rutas = { ConfigFile, KeysFile(), LoudFile(), EqFile(), IntegFile(), LibStatsFile(), LibCacheFile(),
-                               LetterTintFile(), IaDoneFile(), DeepDoneFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt"), FuentesFile() };
+                               LetterTintFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt") };   // ROCOLA OS g598: (XP) LetterTintFile(), IaDoneFile(), DeepDoneFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt"), FuentesFile() }; — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             for (int i = 0; i < rutas.Length; i++)
             {
                 string bak = rutas[i] + ".bak";
@@ -1213,7 +960,6 @@ namespace Rocola
         private void LoadEqCache()
         {
             try { if (!ReadEqCache(EqFile(), eqCache, ref eqCacheVer)) return; } catch { }
-            if (medidasDeltasActivas) { cambiosEq = PreparaEq(eqCache); diarioEq = null; }
             EnsureEqAverage();
         }
 
@@ -1276,52 +1022,6 @@ namespace Rocola
             }
             return values;   // sin copiar toda la cabecera ni crear un array de subcadenas
         }
-        private void SaveEqCache()
-        {
-            SaveFuentesMedidas();
-            if (startupReadPending) return;
-            if (medidasDeltasActivas)
-            {
-                if (cambiosEq == null || !ReferenceEquals(cambiosEq.Origen, eqCache)) cambiosEq = PreparaEq(eqCache);
-                CambiosTabla<RegistroEq> tabla = cambiosEq;
-                long v = System.Threading.Interlocked.Increment(ref eqSaveVersion);
-                DiarioTabla d = diarioEq ?? (diarioEq = new DiarioTabla());
-                GuardaTablaCambios(tabla, eqSaveQueue, eqSaveLock, d, EqFile(), null,
-                    delegate { return v == System.Threading.Interlocked.CompareExchange(ref eqSaveVersion, 0, 0) && ReferenceEquals(tabla, cambiosEq); },
-                    delegate(string ruta, RegistroEq r) { return HuellaEq(r.Curva); },
-                    delegate(TextWriter w, string ruta, RegistroEq r)
-                    {
-                        for (int b = 0; b < EqLen; b++) { if (b > 0) w.Write(';'); w.Write(r.Curva[b].ToString("0.##", CultureInfo.InvariantCulture)); }
-                        w.Write('|'); w.Write(ruta); w.Write("\r\n");
-                    }, null, null);
-                return;
-            }
-            List<KeyValuePair<string, float[]>> snap;
-            try { snap = new List<KeyValuePair<string, float[]>>(eqCache); }   // copia rapida en el hilo de UI
-            catch { return; }
-            int version = System.Threading.Interlocked.Increment(ref eqSaveVersion);
-            DiarioTabla diario = diarioEq ?? (diarioEq = new DiarioTabla());   // solo lo nuevo (DiarioTablas.cs)
-            GuardaUltimo(eqSaveQueue, delegate
-            {
-                try
-                {
-                    Func<bool> vigente = delegate { return version == System.Threading.Interlocked.CompareExchange(ref eqSaveVersion, 0, 0); };
-                    if (!vigente()) return;
-                    lock (eqSaveLock)
-                    {
-                        // Igual que la de volumen: solo lo nuevo, anadido al final (DiarioTablas.cs).
-                        diario.Guarda(EqFile(), snap, delegate(string cancion, float[] c) { return HuellaEq(c); },
-                        delegate(TextWriter writer, string cancion, float[] c)
-                        {
-                            for (int b = 0; b < EqLen; b++)
-                            { if (b > 0) writer.Write(';'); writer.Write(c[b].ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)); }
-                            writer.Write('|'); writer.Write(cancion); writer.Write("\r\n");
-                        }, null, null, vigente);
-                    }
-                }
-                catch { }
-            });
-        }
 
         // El OBJETIVO del EQ automatico. Antes era el promedio de TODA la biblioteca, y ahi estaba el problema:
         // si la mitad de tus canciones son MP3 flojos sin agudos, ese promedio viene apagado y el EQ estaba
@@ -1365,316 +1065,16 @@ namespace Rocola
             eqAvg = avg; eqAvgSanas = n;
         }
 
-        // FUERZA del EQ cuando se deja en AUTOMATICO (de fabrica). No hay perilla que ajustar: la fuerza sale
-        // de cuanto se puede uno FIAR del objetivo, que es lo unico que de verdad deberia decidirla.
-        //   - Con pocas canciones medidas, el "sonido de la casa" todavia no significa nada: se corrige poco.
-        //   - Segun el pre-analisis va midiendo la biblioteca, el objetivo es cada vez mas fiable y se corrige
-        //     mas, hasta un tope que nunca llega al 100% (dejar un resto sin corregir conserva el caracter de
-        //     cada disco: la idea es emparejar, no aplanar).
-        //   - Con el modelo de IA entrenado el objetivo es POR CANCION en vez de uno para todas, asi que se
-        //     puede afinar un poco mas sin miedo.
-        // Menos de 10 canciones sanas medidas: cero. Ahi el EQ no toca nada, como si estuviera apagado.
-        private float EqFuerzaAuto()
-        {
-            if (eqAvg == null || eqAvgSanas < 10) return 0f;
-            float t = (eqAvgSanas - 10) / 50f;
-            if (t < 0f) t = 0f; else if (t > 1f) t = 1f;
-            float f = 0.35f + 0.50f * t;      // 35% con 10 canciones medidas -> 85% con 60 o mas
-            if (!EqNet.Loaded) f *= 0.88f;    // sin modelo el objetivo es el promedio de TODAS: mas prudente
-            return f;
-        }
-        // La huella tonal se mide siempre que haga falta para algo: en automatico hace falta SIEMPRE (de ella
-        // salen tambien el bajo, el realce y el informe de calidad), y a mano solo si el EQ esta subido.
-        private bool EqMideHuella { get { return eqAuto || eqAmount > 0.001f || localAuto; } }   // el modo billar lleva el EQ en automatico
 
-        // Correccion en dB por banda para una cancion (o null si apagado / aun sin huella / sin objetivo).
-        // Correccion = (objetivo - huella) con tope +-4 dB, escalada por la fuerza. Una banda casi MUDA
-        // (>25 dB bajo la referencia de su cancion) no se sube: seria inflar piso de ruido, no musica.
-        // En el modo billar con la afinacion medida, la del local va encima (AfinarLocal.cs); si no, la de la cancion tal cual.
-        private float[] EqCorrFor(string path) { return localAuto ? ConLocalAfinado(EqCorrCancion(path)) : EqCorrCancion(path); }
-        private float[] EqCorrCancion(string path)
-        {
-            // EN EL MODO BILLAR el EQ va siempre en automatico y a la medida de esas bocinas (CadenaBillar.cs); apagado, como siempre.
-            bool billar = localAuto;
-            bool auto = eqAuto || billar;
-            float fuerza = auto ? EqFuerzaAuto() : eqAmount;
-            if (fuerza <= 0.001f || path == null || eqAvg == null) return null;
-            float[] c;
-            if (!(eqCache.TryGetValue(path, out c) || RocolaOsSpotifyEqHuella(path, false, out c)) || c[EqFingerprint] != EqVersionOriginal) return null;   // ROCOLA OS g252: (XP) if (!eqCache.TryGetValue(path, out c) || c[EqFingerprint] != EqVersionOriginal) return null; — una de Spotify pedida con su huella aprendida recibe el EQ automatico como una tuya, con el mismo calculo (RocolaOs/RocolaOs.SpotifyEq.cs; de XP, false)
-            if (billar) { float dur = RocolaOsSegundosDe(path); if (dur > 0.01f && dur < BillarEqMinSeg) return null; }   // ROCOLA OS g434: (XP) if (billar) { float dur = SegundosDe(path); if (dur > 0.01f && dur < BillarEqMinSeg) return null; } — la duracion minima del EQ del billar tambien para una de Spotify (la de su pista, o la de tu MP3 si es la sombra de una tuya; RocolaOs/RocolaOs.Calidad.cs)
-            // Banda por ENCIMA del acantilado de esta cancion: NUNCA se corrige, y por dos razones distintas
-            // segun el caso. Con el DSEE apagado, ahi el codec no dejo musica: subirla seria subir ruido. Y con
-            // el DSEE encendido tampoco, porque la huella guardada describe el ARCHIVO (donde esa banda esta
-            // vacia) mientras que lo que suena YA lleva los agudos re-creados: corregir con un numero viejo
-            // seria empujar dos veces lo mismo.
-            float corte = c[EqCut];
-            // OBJETIVO POR CANCION. Para el cuerpo (158 Hz - 5.6 kHz) el objetivo sigue siendo el promedio de las
-            // canciones sanas: es el "sonido de la casa". Pero para el grave y los agudos, si hay modelo entrenado,
-            // el objetivo lo dice la IA mirando el cuerpo de ESTA cancion: cuanto grave y cuanto aire tendria una
-            // cancion bien grabada que sonara como esta. Asi una balada de piano y un corrido dejan de ser
-            // empujados hacia la misma curva. Sin modelo, todo sigue como antes (el promedio para las 8 bandas).
-            float[] meta = MetaDeCancion(c) ?? eqAvg;
-            // CANCION RARA. Si se aleja muchisimo del objetivo, casi seguro es que QUERIA sonar asi: un disco
-            // muy oscuro a proposito, una grabacion en vivo, una voz sola. Empujarla a la fuerza hacia el resto
-            // la estropea, asi que cuanto mas lejos esta de la biblioteca, con mas cuidado se le toca. Solo se
-            // hace en automatico: si alguien puso la perilla a mano, manda la perilla.
-            if (auto)
-            {
-                float dif = 0f; int nb = 0;
-                for (int b = 0; b < 8; b++)
-                {
-                    if (corte > 100f && EqCentros[b] > corte) continue;
-                    if (c[b] <= -25f) continue;
-                    float d = meta[b] - c[b]; if (d < 0f) d = -d;
-                    dif += d; nb++;
-                }
-                if (nb > 0) fuerza *= Clampf(1.15f - (dif / nb) / 14f, billar ? BillarEqRaraMin : 0.45f, 1f);
-            }
-            bool recortada = c[EqClip] > BillarEqRecorte, afinada = billar && AfinadaActiva;
-            bool flaca = false;
-            if (billar) { float falta = 0.5f * ((meta[1] - c[1]) + (meta[2] - c[2])); flaca = c[1] > -25f && c[2] > -25f && falta >= CuerpoFlacaDb; }
-            float[] dbs = new float[8]; bool any = false;
-            for (int b = 0; b < 8; b++)
-            {
-                float corr = 0f;
-                if (corte > 100f && EqCentros[b] > corte) { dbs[b] = 0f; continue; }
-                if (billar)
-                {
-                    if (BandaBillar(b, c, corte) && c[b] > BillarEqMuda) corr = CorreccionBillar(b, meta[b] + (afinada ? 0f : InclinacionBillar[b]) - c[b], fuerza, recortada, flaca);   // con el local medido, sin la inclinacion estimada
-                }
-                else if (c[b] > -25f)
-                {
-                    corr = meta[b] - c[b];
-                    if (corr > 4f) corr = 4f; else if (corr < -4f) corr = -4f;
-                    corr *= fuerza;
-                }
-                dbs[b] = corr;
-                if (corr > 0.1f || corr < -0.1f) any = true;
-            }
-            return any ? dbs : null;
-        }
 
-        // EL OBJETIVO DE ESTA CANCION: cuanto grave (50 Hz) y cuanto aire (10 y 15,8 kHz) tendria una cancion BIEN
-        // GRABADA con su mismo cuerpo, segun la red del EQ; las demas bandas, el promedio de la biblioteca. Null si no
-        // hay modelo o no hay promedio. Es lo que siempre uso el EQ automatico; desde el 13-10-2026 (I1, "A la medida
-        // de cada cancion") lo usan tambien el bajo psicoacustico y el realce. Arreglos propios en cada llamada: la
-        // llama la pantalla y tambien quien prepara la siguiente.
-        private float[] MetaDeCancion(float[] c)
-        {
-            float[] avg = eqAvg;
-            if (c == null || c.Length < EqLen || avg == null || avg.Length < 8 || !EqNet.Loaded) return null;
-            float[] ent = new float[EqNetIn], sal = new float[EqNetOut];
-            for (int i = 0; i < EqNetIn; i++) ent[i] = c[i + 1];   // el cuerpo: bandas 1..5
-            if (!EqNet.Predict(ent, sal)) return null;
-            float[] m = new float[8];
-            for (int b = 0; b < 8; b++) m[b] = avg[b];
-            for (int i = 0; i < EqNetOut; i++)
-            {
-                float v = sal[i];
-                // Cinturon de seguridad: por muy convencida que este la red, el objetivo no se aleja mas
-                // de 6 dB del promedio de la biblioteca. Un modelo mal entrenado no puede desmadrar el EQ.
-                float lim = avg[EqNetSalida[i]];
-                if (v > lim + 6f) v = lim + 6f; else if (v < lim - 6f) v = lim - 6f;
-                m[EqNetSalida[i]] = v;
-            }
-            return m;
-        }
-        // I1, A LA MEDIDA DE CADA CANCION (interruptor de Ctrl+F3, apagado de fabrica: "a_la_medida="). Con el
-        // interruptor encendido y el modelo del EQ cargado, el bajo y el realce se comparan con el objetivo de ESTA
-        // cancion (MetaDeCancion) y no con el promedio de toda la biblioteca: una balada de piano y un corrido dejan de
-        // medirse con la misma vara. Sin modelo, o apagado, todo como antes.
-        private bool aLaMedida;
-        private float[] MetaALaMedida(float[] c) { return aLaMedida || localAuto ? MetaDeCancion(c) : null; }   // en el modo billar, siempre (CadenaBillar.cs)
-        // Al cambiar el interruptor en vivo: el bajo de la que suena y el de la siguiente ya preparada se recalculan con la
-        // vara nueva (el realce lo recalcula ApplyNormNow, que va detras). La rampa del bajo hace el resto.
-        private void AplicaALaMedida()
-        {
-            if (nowPlaying != null && !nowPlaying.IsVideo && nowPlaying.Song != null) bassSongFactor = BassFactorFor(nowPlaying.Song.Path);
-            CadenaCancion p = cadenaPreparada;
-            if (p != null && p.Cancion != null) p.BajoFactor = BassFactorFor(p.Cancion.Path);
-        }
 
-        // CUANTO realce de brillo le toca a ESTA cancion. El EQ no puede devolver una banda que el codec borro
-        // -ahi no hay musica que subir-, pero el realce SI: fabrica armonicos a partir de lo que aun queda, asi
-        // que cae justo donde el EQ no llega. Por eso una cancion dañada recibe mas realce y una completa menos:
-        // esa ya trae su aire de verdad y no hace falta inventarselo.
-        // Lo que recibe una cancion que ya trae todo su aire (el suelo de la escala de aqui abajo).
-        private const float ExciteCompleta = 0.75f;
-        private float ExciteFactorFor(string path)
-        {
-            float[] c;
-            if (path == null || !(eqCache.TryGetValue(path, out c) || RocolaOsSpotifyEqHuella(path, true, out c)) || c == null || c.Length < EqLen) return 1f;   // ROCOLA OS g253: (XP) if (path == null || !eqCache.TryGetValue(path, out c) || c == null || c.Length < EqLen) return 1f; — el realce de agudos de una de Spotify pedida con su corte medido, como a una tuya (RocolaOs/RocolaOs.SpotifyEq.cs; de XP, false)
-            float corte = c[EqCut];
-            if (corte <= 100f) return localAuto ? RealceBillarSinMedir : 1f;   // aun sin medir: como siempre
-            float f = Clampf(1.45f - (corte - 15000f) / 6000f, ExciteCompleta, 1.45f);
-            if (localAuto) return RealceBillar(f);   // en el modo billar: solo lo que el codec corto (CadenaBillar.cs)
-            // ...PERO SI EL RECONSTRUCTOR ESPECTRAL ESTA ENCENDIDO, esos agudos ya se los devolvio EL.
-            //
-            // Estas dos cosas estaban decidiendo por separado y las dos miraban el MISMO dato: el realce le
-            // daba mas a la cancion dañada justamente por estar dañada, y el reconstructor le re-creaba la
-            // banda justamente por lo mismo. En la cadena el realce va DESPUES, asi que acababa echandole
-            // brillo encima a unos agudos que ya no faltaban: empujar dos veces lo mismo, y el exceso de
-            // realce suena aspero (por eso su mezcla esta topada). El EQ automatico ya evita este choque
-            // -esta explicado ahi mismo, unas lineas mas arriba-; el realce era el unico que no se enteraba.
-            //
-            // Se le quita la MITAD del extra, no todo: el reconstructor devuelve la ENVOLVENTE de los agudos
-            // transponiendo lo que sobrevivio una octava mas abajo, que no es el detalle original, asi que
-            // algo de realce encima sigue teniendo sentido. Y con el reconstructor apagado no cambia nada.
-            if (sbrOn && sbrAllowed && corte < EqSanaHz)
-                f = ExciteCompleta + (f - ExciteCompleta) * 0.5f;
-            // I1: el aire que le falta (o le sobra) a ESTA cancion frente a su objetivo, en las bandas de 10 y 15,8 kHz
-            // que su archivo SI conserva (lo que el codec corto ya lo cuenta el corte, arriba). Le falta: mas realce; le
-            // sobra: menos. Como mucho un 25 % arriba o un 20 % abajo.
-            float[] meta = MetaALaMedida(c);
-            if (meta != null)
-            {
-                float falta = 0f; int nb = 0;
-                for (int b = 6; b < 8; b++)
-                {
-                    if (corte > 100f && EqCentros[b] > corte) continue;
-                    if (c[b] <= -25f) continue;
-                    falta += meta[b] - c[b]; nb++;
-                }
-                if (nb > 0) f *= Clampf(1f + (falta / nb) / 12f, 0.80f, 1.25f);
-            }
-            return f;
-        }
-        private float ExciteAmountFor(string path) { return Clampf((localAuto ? RealceBillarCantidad : excAmount) * ExciteFactorFor(path), 0f, 1f); }
 
-        // ¿Vale la pena poner el des-recorte en esta cancion? Solo si de verdad viene con picos aplastados. Una
-        // cancion aun sin medir se trata como sospechosa (mas vale ponerlo). El umbral es bajo a proposito: con
-        // una de cada diez mil muestras recortadas ya se oye la aspereza en un pasaje fuerte.
-        private bool DeclipVale(string path)
-        {
-            float[] c;
-            if (path == null || !(eqCache.TryGetValue(path, out c) || RocolaOsMp3EqDeSombra(path, out c)) || c == null || c.Length < EqLen) return true;   // ROCOLA OS g432: (XP) if (path == null || !eqCache.TryGetValue(path, out c) || c == null || c.Length < EqLen) return true; — la sombra de una cancion tuya que suena desde Spotify decide el des-recorte con la ficha de tu MP3 (RocolaOs/RocolaOs.Calidad.cs; una pedida de Spotify, como antes)
-            if (c[EqCut] <= 100f) return true;   // ficha vieja o sin analizar: no se sabe, se pone
-            return c[EqClip] > 0.0001f;
-        }
 
-        // ---- CALIDAD DE LA BIBLIOTECA (lo que el analisis ya sabe y antes no se veia) ----
-        // Reparte las canciones medidas en tres cajones segun donde el codec les corto los agudos, y cuenta
-        // aparte las que vienen recortadas de masterizacion. Sirve para saber que vale la pena volver a
-        // conseguir en buena calidad.
-        private const float CalBuenaHz = 19300f, CalMediaHz = 16500f;
-        // Se pide DOS VECES POR SEGUNDO mientras la ventana de ajustes esta abierta, y recorrer la biblioteca
-        // entera (decenas de miles de canciones) para volver a contar lo mismo es puro desperdicio: justo en ese
-        // rato la maquina suele estar ademas con el entrenamiento a fondo. Se guarda el recuento y solo se
-        // rehace cuando la huella de alguna cancion ha cambiado de verdad (ver eqCacheVer).
-        // Ademas de la version se guarda CUANTAS habia: asi el recuento tampoco se queda viejo si alguien
-        // cambiara la coleccion entera de golpe en vez de ir anadiendo huellas una a una.
-        private int calVer = -1, calCuantas = -1, calBuenas, calMedias, calPobres, calRecort, calSinMedir;
-        private void CuentaCalidad(out int buenas, out int medias, out int pobres, out int recortadas, out int sinMedir)
-        {
-            buenas = medias = pobres = recortadas = sinMedir = 0;
-            foreach (KeyValuePair<string, float[]> kv in eqCache)
-            {
-                float[] c = kv.Value;
-                if (c == null || c.Length < EqLen || c[EqCut] <= 100f) { sinMedir++; continue; }
-                if (c[EqCut] >= CalBuenaHz) buenas++;
-                else if (c[EqCut] >= CalMediaHz) medias++;
-                else pobres++;
-                if (c[EqClip] > 0.001f) recortadas++;
-            }
-        }
-        // Abrir y cerrar la ventana varias veces seguidas encargaba varios informes a la vez y podian
-        // chocar escribiendo el MISMO archivo (y el informe se quedaba sin escribir). Uno por vez.
-        private static readonly object calSaveLock = new object();
-        // El informe se escribe al abrir Ctrl+F3. Con una biblioteca grande, ordenar decenas de miles de
-        // canciones y armar un archivo de varios megas es medio segundo de trabajo: hacerlo en el hilo de la
-        // interfaz CONGELA la pantalla justo al abrir la ventana. Aqui solo se saca la lista (una pasada barata)
-        // y el resto -ordenar, armar el texto y escribir el archivo- se hace en otro hilo.
-        private void EscribeInformeCalidad()
-        {
-            try
-            {
-                List<KeyValuePair<string, float[]>> lista = new List<KeyValuePair<string, float[]>>();
-                foreach (KeyValuePair<string, float[]> kv in eqCache)
-                    if (kv.Value != null && kv.Value.Length >= EqLen && kv.Value[EqCut] > 100f) lista.Add(kv);
-                if (lista.Count == 0) return;
-                int buenas, medias, pobres, recortadas, sinMedir;
-                CalidadResumen(out buenas, out medias, out pobres, out recortadas, out sinMedir);
-                string destino = CalidadFile();
-                int sinPicos, sinLra, sinPosible; float[] lras; float[] rg = RangosMedidos(out sinPicos, out lras, out sinLra, out sinPosible);   // solo copia los numeros (la tabla es de la pantalla); el texto se arma detras
-                System.Threading.ThreadPool.QueueUserWorkItem(delegate { InformeCalidadFondo(lista, destino, buenas, medias, pobres, recortadas, sinMedir, rg, sinPicos, lras, sinLra, sinPosible); });
-            }
-            catch { }
-        }
-        private static void InformeCalidadFondo(List<KeyValuePair<string, float[]>> lista, string destino,
-                                                int buenas, int medias, int pobres, int recortadas, int sinMedir, float[] rg, int sinPicos, float[] lras, int sinLra, int sinPosible)
-        {
-            try
-            {
-                lista.Sort(delegate (KeyValuePair<string, float[]> x, KeyValuePair<string, float[]> y)
-                { return x.Value[EqCut].CompareTo(y.Value[EqCut]); });
-                StringBuilder sb = new StringBuilder(lista.Count * 80 + 512);
-                sb.Append("CALIDAD DE LA BIBLIOTECA  -  ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm")).Append("\r\n");
-                sb.Append("Las peores van primero: son las que mas conviene volver a conseguir en buena calidad.\r\n");
-                sb.Append("\r\n  COMPLETAS (WAV o 320k): ").Append(buenas.ToString("#,0"));
-                sb.Append("\r\n  ACEPTABLES (~192-256k): ").Append(medias.ToString("#,0"));
-                sb.Append("\r\n  POBRES (128k o menos):  ").Append(pobres.ToString("#,0"));
-                sb.Append("\r\n  Con picos recortados de origen: ").Append(recortadas.ToString("#,0"));
-                sb.Append("\r\n  Aun sin medir: ").Append(sinMedir.ToString("#,0"));
-                string rangos = TextoRangos(rg, sinPicos, lras, sinLra, sinPosible);   // el reparto de los rangos (LocalAuto.cs): ordenar y escribir, aqui detras
-                if (!string.IsNullOrEmpty(rangos)) sb.Append("\r\n\r\n").Append(rangos.TrimEnd('\r', '\n'));
-                sb.Append("\r\n\r\ncorte   recorte  archivo\r\n");
-                for (int i = 0; i < lista.Count; i++)
-                {
-                    float[] c = lista[i].Value;
-                    sb.Append((c[EqCut] / 1000f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(" kHz  ");
-                    sb.Append((c[EqClip] * 100f).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)).Append("%   ");
-                    sb.Append(lista[i].Key).Append("\r\n");
-                }
-                lock (calSaveLock) EscribeSeguro(destino, sb.ToString());
-            }
-            catch { }
-        }
 
-        // Cierra la medicion de huella tonal de la cancion que acaba de sonar (audio ya detenido).
-        private void FinalizeEqMeasure()
-        {
-            string path = eqMeasPath; eqMeasPath = null;
-            double[] sums = eqMeasSum; long n = eqMeasN; int tasa = eqMeasRate;
-            eqMeasSum = new double[8]; eqMeasN = 0;
-            CierraHuellaDeFuente(path, sums, n, tasa, eqMeasCut, eqMeasCutLo, curFuenteMedida);
-        }
-        // Lo mismo con lo que se guardo de una cancion que acabo por relevo sin pausa (Form1.SinPausa.cs).
-        private void CierraHuella(string path, double[] sums, long n, int tasa, float corte, float corteBajo)
-        {
-            if (path == null || sums == null || tasa <= 0 || n < (long)(EqMinSec * tasa)) return;   // 20 s a la frecuencia que sea
-            float[] curve = new float[EqLen];
-            for (int b = 0; b < 8; b++) curve[b] = (float)(10.0 * Math.Log10(sums[b] / n + 1e-12));
-            // referencia = MEDIANA de las bandas del CUERPO (158 Hz - 5.6 kHz): invariante al volumen y
-            // ademas inmune a una banda desbocada (un lodo de +8 dB no arrastra la referencia consigo).
-            float[] cuerpo = { curve[1], curve[2], curve[3], curve[4], curve[5] };
-            Array.Sort(cuerpo);
-            float refDb = cuerpo[2];
-            for (int b = 0; b < 8; b++) curve[b] -= refDb;
-            float[] prev; bool had = eqCache.TryGetValue(path, out prev);
-            if (had && HasStereoEq(path))
-            {
-                float maxDelta = 0f;
-                for (int b = 0; b < 8; b++) { curve[b] = prev[b] * 0.5f + curve[b] * 0.5f; float d = Math.Abs(curve[b] - prev[b]); if (d > maxDelta) maxDelta = d; }
-                if (maxDelta < 0.2f && prev[EqCut] > 0f) return;   // ya aprendida y estable: no reescribir el archivo (cero churn)
-            }
-            // CORTE: lo mide el propio DSEE mientras la cancion suena, este encendido o no (el acantilado es del
-            // ARCHIVO, no del efecto). Si no lo supimos esta vez, se conserva el que ya estuviera guardado.
-            curve[EqCut] = (corte > 0f) ? corte : (had ? prev[EqCut] : 0f);
-            curve[EqCutLo] = (corteBajo > 0f) ? corteBajo : (had ? prev[EqCutLo] : 0f);
-            curve[EqClip] = had ? prev[EqClip] : 0f;   // el recorte solo lo mide el pre-analisis (aqui ya viene reparado)
-            curve[EqFingerprint] = EqVersionOriginal;   // nunca promediar con huellas mono o post-DSP
-            if (!Finitos(curve)) return;   // una medida rota no se guarda (envenenaria la media de la biblioteca)
-            eqCache[path] = curve; eqCacheVer++; MarcarEq(path);
-            EnsureEqAverage();
-            SaveEqCache();
-        }
 
         private void LoadLoudCache()
         {
-            LoadFuentesMedidas();
-            InvalidateVideoMeasurements();
             try { ReadLoudCache(LoudFile(), loudCache, durCache); } catch { }
-            if (medidasDeltasActivas) { cambiosVolumen = PreparaVolumen(loudCache, durCache); diarioVolumen = null; }
         }
 
         private static void ReadLoudCache(string f, Dictionary<string, float> loudCache, Dictionary<string, float> durCache)
@@ -1688,107 +1088,9 @@ namespace Rocola
             }
             catch { }
         }
-        private void SaveLoudCache()
-        {
-            SaveFuentesMedidas();
-            if (startupReadPending) return;
-            if (medidasDeltasActivas)
-            {
-                if (cambiosVolumen == null || !ReferenceEquals(cambiosVolumen.Origen, loudCache)) cambiosVolumen = PreparaVolumen(loudCache, durCache);
-                CambiosTabla<RegistroVolumen> tabla = cambiosVolumen;
-                long v = System.Threading.Interlocked.Increment(ref loudSaveVersion);
-                DiarioTabla d = diarioVolumen ?? (diarioVolumen = new DiarioTabla());
-                GuardaTablaCambios(tabla, loudSaveQueue, loudSaveLock, d, LoudFile(), null,
-                    delegate { return v == System.Threading.Interlocked.CompareExchange(ref loudSaveVersion, 0, 0) && ReferenceEquals(tabla, cambiosVolumen); },
-                    delegate(string ruta, RegistroVolumen r) { return HuellaVolumen(r.Rms, r.Duracion); },
-                    delegate(TextWriter w, string ruta, RegistroVolumen r)
-                    {
-                        w.Write(r.Rms.ToString("0.######", CultureInfo.InvariantCulture)); w.Write('|');
-                        w.Write(r.Duracion.ToString("0.##", CultureInfo.InvariantCulture)); w.Write('|'); w.Write(ruta); w.Write("\r\n");
-                    }, null, null);
-                return;
-            }
-            List<KeyValuePair<string, float>> snap;
-            List<KeyValuePair<string, float>> durCopia;
-            // Copias de las dos tablas (son de la pantalla y solo se tocan aqui). Como LISTAS: copiar la de duraciones como
-            // diccionario rehacia su indice aqui mismo, pasando cada ruta por el comparador sin mayusculas (23 ms con
-            // 20.000 canciones en un procesador de servidor, en cada guardado). El indice se arma fuera, al escribir.
-            try { snap = new List<KeyValuePair<string, float>>(loudCache); durCopia = new List<KeyValuePair<string, float>>(durCache); }
-            catch { return; }
-            int version = System.Threading.Interlocked.Increment(ref loudSaveVersion);
-            DiarioTabla diario = diarioVolumen ?? (diarioVolumen = new DiarioTabla());   // solo lo nuevo (DiarioTablas.cs)
-            GuardaUltimo(loudSaveQueue, delegate
-            {
-                try
-                {
-                    Func<bool> vigente = delegate { return version == System.Threading.Interlocked.CompareExchange(ref loudSaveVersion, 0, 0); };
-                    if (!vigente()) return;
-                    Dictionary<string, float> durSnap = new Dictionary<string, float>(durCopia.Count, StringComparer.OrdinalIgnoreCase);
-                    foreach (KeyValuePair<string, float> kv in durCopia) durSnap[kv.Key] = kv.Value;
-                    lock (loudSaveLock)
-                    {
-                        // Anade al final solo las canciones nuevas o que cambiaron; entera cuando toca (DiarioTablas.cs).
-                        // Cada linea, la de siempre: "rms|duracion|ruta".
-                        diario.Guarda(LoudFile(), snap, delegate(string cancion, float rms)
-                        {
-                            float du; if (!durSnap.TryGetValue(cancion, out du)) du = 0f;
-                            return HuellaVolumen(rms, du);
-                        }, delegate(TextWriter writer, string cancion, float rms)
-                        {
-                            float du; if (!durSnap.TryGetValue(cancion, out du)) du = 0f;
-                            writer.Write(rms.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
-                            writer.Write('|'); writer.Write(du.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
-                            writer.Write('|'); writer.Write(cancion); writer.Write("\r\n");
-                        }, null, null, vigente);
-                    }
-                }
-                catch { }
-            });
-        }
 
-        // ESCALERA DE NIVELADO (etapas por que tan bajita viene la cancion). Antes habia UN solo tope de subida
-        // (+15 dB) para todas; ahora cada etapa tiene el SUYO: una cancion ULTRA BAJA puede subir mucho mas (+20 dB)
-        // para alcanzar al resto, mientras que una que ya viene FUERTE apenas se toca (no necesita ayuda y subirla
-        // solo gastaria margen). Umbrales en dBFS de la sonoridad medida (K-weighted), de mas bajita a mas fuerte.
-        private static readonly float[] TierDb = { -34f, -28f, -23f, -19f, -15f, -11f };        // puntos de la escalera (dBFS)
-        // Tope de subida (dB) en cada punto. Las canciones BAJITAS se suben mas que antes (una grabacion vieja
-        // y floja se quedaba corta y se oia menos que el resto); de la mitad de la escalera para arriba casi no
-        // cambia nada, porque esas ya llegaban de sobra. Antes: 20/16/13/10/7/4.
-        private static readonly float[] TierMaxDb = { 24f, 19f, 14.5f, 10.8f, 7.4f, 4.3f };
-        private static readonly string[] TierName = { "ULTRA BAJA", "BAJA", "MEDIA-BAJA", "MEDIA", "ALTA", "MUY ALTA" };
-        // Tope de subida (dB) para una sonoridad dada. Entre punto y punto de la escalera se INTERPOLA en vez
-        // de saltar de golpe: con topes en escalon, una cancion apenas mas fuerte que una frontera terminaba
-        // MAS BAJITA que una mas callada (un salto audible justo en la frontera). Interpolando, el resultado
-        // sube siempre de forma ordenada: mas fuerte de origen nunca acaba sonando mas bajo.
-        private static float TierCapDb(float rms)
-        {
-            if (rms <= 0.0001f) return TierMaxDb[0];
-            float db = (float)(20.0 * Math.Log10(rms));
-            if (db <= TierDb[0]) return TierMaxDb[0];
-            for (int i = 0; i < TierDb.Length - 1; i++)
-            {
-                if (db <= TierDb[i + 1])
-                {
-                    float f = (db - TierDb[i]) / (TierDb[i + 1] - TierDb[i]);
-                    return TierMaxDb[i] + f * (TierMaxDb[i + 1] - TierMaxDb[i]);
-                }
-            }
-            return TierMaxDb[TierMaxDb.Length - 1];
-        }
 
-        // Convierte entre el volumen objetivo (RMS lineal) y el porcentaje 0..100 que muestra la interfaz.
-        private int TargetToPct(float t) { int p = (int)Math.Round((t - NormTargetMin) / (NormTargetMax - NormTargetMin) * 100f); return p < 0 ? 0 : (p > 100 ? 100 : p); }
-        private float TargetFromPct(int p) { return NormTargetMin + (p / 100f) * (NormTargetMax - NormTargetMin); }
 
-        // Aplica el nivelado a la cancion que suena AHORA (para oir el cambio al instante mientras se ajusta en Ctrl+F3).
-        private void ApplyNormNow()
-        {
-            LevelTap t = curTap; if (t != null && nowPlaying != null && nowPlaying.Song != null) { t.Gain = GananciaDe(nowPlaying.Song); t.Excite = ExciteAmountFor(nowPlaying.Song.Path); t.Master = MasterEfectivo() * FactorNoche(); t.EqDb = EqCorrFor(nowPlaying.Song.Path); }
-            DeepBassProvider bp = curBass; if (bp != null) bp.Amount = BassAmountNow();   // bajo psicoacustico: al instante, ya ajustado a la cancion
-            SpectralTap sp = curSbr; if (sp != null) sp.Active = DseeEfectivo;   // reconstruccion espectral: alterna EN VIVO (A/B desde Ctrl+F3)
-            AplicaAPreparada();   // y a la siguiente, si ya esta preparada para entrar sin pausa
-            AplicaSinMejoras(cadenaSonando);   // "Escuchar sin mejoras" (S4, LoQueSuena.cs): encima de lo de siempre
-        }
 
         // Todas las raices de musica que EXISTEN ahora: la carpeta "musica" principal + las agregadas con Ctrl+F2.
         // Una carpeta esta DENTRO de otra (o es la misma). Compara por tramos completos, asi "musica2" NO
@@ -2017,12 +1319,6 @@ namespace Rocola
                 return RutaDatos("musica");   // por defecto, junto a los datos
             }
         }
-        // ---- Canciones ya repasadas A FONDO (mismo formato que las de la IA: una ruta por linea) ----
-        private string DeepDoneFile() { return RutaDatos("rocola_afondo.txt"); }
-        private readonly object deepDoneLock = new object();
-        private volatile bool deepDoneDirty = false;   // hay canciones repasadas sin apuntar en disco
-        private readonly List<string> deepPend = new List<string>();   // rutas apuntadas y aun sin escribir
-        private bool deepDoneSaving;
 
         // ---- Duraciones rapidas: "segundos|ruta" por linea, escritas POR ANADIDO ----
         private string DurFastFile() { return RutaDatos("rocola_duracion.txt"); }
@@ -2067,7 +1363,7 @@ namespace Rocola
             if (gen != durScanGen) return;
             bool cambia = AplicaTintesNuevos(letras, etiquetas, discos, etDiscos);
             if (cambia) RecalculaGenerosArtista();   // no reconstruir filtros con votos repetidos
-            if (ultimo) { tintesPend = false; GuardaTintes(firma); ActualizaGenerosIa(true); }   // el paseo termino: los generos interpretados, ya completos, para la IA
+            if (ultimo) { tintesPend = false; GuardaTintes(firma); }   // el paseo termino   // ROCOLA OS g599: (XP) if (ultimo) { tintesPend = false; GuardaTintes(firma); ActualizaGenerosIa(true); }   // el paseo termino: los generos interpretados, ya completos, para la IA — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             if (cambia) RecalculaLetras();
         }
 
@@ -2099,81 +1395,7 @@ namespace Rocola
             }
         }
 
-        // APUNTAR LO QUE SE ACABA DE MEDIR. UN SOLO SITIO, y por eso vive aqui suelto: lo llaman el
-        // pre-analisis y el calentador de la siguiente cancion. Con dos sitios que escriban las mismas tres
-        // tablas, el dia que alguien arregle uno se olvidara del otro.
-        //
-        // SOBRESCRIBE lo que hubiera: estas medidas recorren TODA la cancion -repartida en tramos, o entera si es
-        // corta o va a fondo-, asi que son mejores que lo aprendido a medias oyendola (que promediaba entre
-        // pasadas). Siguen siendo la ESTIMACION: la medida integrada de la cancion entera va aparte, en
-        // PublicaIntegrada (ver Sonoridad.cs).
-        //
-        // Las tablas son del hilo de la pantalla y no llevan candado -a proposito, para no pagarlo en cada
-        // consulta-, asi que quien llame a esto tiene que estar EN ese hilo.
-        // OTRO ARCHIVO EN LA MISMA RUTA. Todo lo que la rocola aprende de una cancion (volumen, duracion, huella del EQ,
-        // sonoridad integrada con sus picos y su mapa de silencios) se apunta por RUTA. Si en esa ruta hay hoy otro archivo
-        // -la cancion completa en lugar de una descarga cortada, otra version con el mismo nombre-, lo apuntado es del de
-        // antes: el nivelado, el EQ automatico y el nivel por disco trabajaban con medidas ajenas, y la cancion no se volvia
-        // a medir nunca porque ya "estaba medida". Al ponerla se compara lo que dura con lo apuntado; las dos cuentas salen
-        // del mismo lector (MeasureFile apunta su TotalTime), asi que en el mismo archivo coinciden. Si no cuadran (un
-        // segundo de margen), se olvida todo lo suyo y se vuelve a aprender: oyendola esta misma vez (ArmaCadena mide lo
-        // que no tiene duracion apuntada) y en el proximo repaso. Queda apuntado en rocola_error.txt.
-        private void OlvidaSiEsOtroArchivo(string ruta, IAudioSource source)
-        {
-            try
-            {
-            float apuntada;
-            if (ruta == null || source == null || !durCache.TryGetValue(ruta, out apuntada) || !(apuntada > 0.01f)) return;
-            double real;
-            try { FuenteSinSilencios s = source as FuenteSinSilencios; real = ((s != null) ? s.Interior : source).TotalTime.TotalSeconds; }
-            catch { return; }   // si el lector no lo sabe, no se puede decir que sea otro
-            if (!(real > 0.05) || Math.Abs(real - apuntada) <= 1.0) return;
-            OlvidaMedidas(ruta);
-            durFast[ruta] = (float)real;   // lo que dura de verdad, para la lista y la espera de la cola hasta que se vuelva a medir
-#if ROCOLA_GPU
-            duracionesVer++;
-#endif
-            LogError("Otro archivo en la misma ruta: " + Path.GetFileName(ruta) + " duraba " + apuntada.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
-                     + " s y ahora " + real.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s; se vuelve a medir", null);
-            }
-            finally { CompruebaFuenteMedida(ruta); }
-        }
-        // Olvida lo aprendido de una ruta (en el hilo de la pantalla, dueno de las tablas) y lo guarda asi.
-        private void OlvidaMedidas(string ruta)
-        {
-            lock (fuentesCerrojo) { if (fuentesMedidas.Remove(ruta)) { fuentesPendientes[ruta] = null; fuentesCambios++; } }
-            loudCache.Remove(ruta); durCache.Remove(ruta); MarcarVolumen(ruta);
-            if (eqCache.Remove(ruta)) { eqCacheVer++; eqDirty = true; MarcarEq(ruta); }
-            bool integ;
-            lock (integCerrojo) integ = integCache != null && integCache.Remove(ruta);
-            if (integ) { integCambios++; MarcarIntegrada(ruta); }
-            lock (integHechasCerrojo) integHechas.Remove(ruta); // permitir reanalizar el archivo sustituido en esta sesion
-            lock (deepDoneLock) deepDone.Remove(ruta);   // la marca del archivo no vale sin sus medidas (FillDeepDoneRecords)
-            OlvidaMedidaHecha(ruta);                     // que el repaso y el calentador la puedan volver a medir en esta sesion
-            InvalidateVideoMeasurements();
-            SaveLoudCache(); SaveIntegCache(); FlushEqIfDirty();
-        }
 
-        private void PublicaMedida(string ruta, float rms, float dur, float[] eqCurve)
-        {
-            if (ruta == null) return;
-            bool puesto = false;
-            if (dur > 0.01f && Finito(dur))
-            {
-                durCache[ruta] = dur; puesto = true;
-#if ROCOLA_GPU
-                duracionesVer++;
-#endif
-            }
-            if (rms > 0f && Finito(rms)) { loudCache[ruta] = rms; InvalidateVideoMeasurements(); puesto = true; }   // incluido el silencio (ver LoudMudo)
-            if (puesto) MarcarVolumen(ruta);   // captura juntos RMS + duracion, aunque solo cambio uno
-            if (eqCurve != null && Finitos(eqCurve)) { eqCache[ruta] = eqCurve; eqCacheVer++; eqDirty = true; puesto = true; MarcarEq(ruta); }   // huella tonal del EQ automatico
-            // Y se apunta en la libreta compartida, para que nadie la vuelva a medir en esta sesion. Solo
-            // si de verdad quedo algo escrito: un archivo roto no da nada, y darlo por medido seria no
-            // volver a intentarlo nunca.
-            if (puesto && rms > 0f && Finito(rms) && dur > 0.01f && Finito(dur)) MedidaPuesta(ruta);
-            if (panelSongs != null && panelSongs.Visible) RefrescaLista();   // que aparezca la duracion recien sabida
-        }
 
         // ============================== TU TURNO EN LA COLA ==============================
         //
@@ -2512,11 +1734,9 @@ namespace Rocola
             string sp = CarpetaDatos, second = backupDir, baseDir = BackupBaseDir();
             string[] files = {
                 LoudFile(), EqFile(), LibStatsFile(), LibCacheFile(), ConfigFile, KeysFile(),
-                RutaLectura("rocola_ia.bin"), RutaLectura("rocola_eq_ia.bin"),
                 Path.Combine(sp, "rocola_incompatibles.txt"),
-                IaDoneFile(), DeepDoneFile(),  // sin estas dos, un repaso a fondo empezaria de cero y la IA repetiria ejemplos
                 DurFastFile(), LetterTintFile(),   // sin este, la barra tendria que releer el ID3 de toda la biblioteca
-                IntegFile(), FuentesFile()   // medidas + firmas: deben viajar juntas al restaurar
+                IntegFile()   // las medidas de XP que aun se leen   // ROCOLA OS g600: (XP) IntegFile(), FuentesFile()   // medidas + firmas: deben viajar juntas al restaurar — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             };
             RespaldoCapturado captura;
             try { captura = CapturaRespaldo(files); }   // antes del primer guardado de esta sesion
@@ -3432,22 +2652,8 @@ namespace Rocola
             CancelaPlanesBiblioteca();
             try { if (preparaRepasoTh != null && preparaRepasoTh.IsAlive) preparaRepasoTh.Join(1200); } catch { }
             if (startupReadPending) return;   // no sobrescribir datos anteriores con tablas aun vacias
-            // Los hilos de analisis son productores de estas tablas. Primero se les pide terminar y se les
-            // concede un instante para que no agreguen una marca justo despues de tomar las instantaneas.
-            try
-            {
-                System.Threading.Thread[] th = preScanTh;
-                if (th != null) for (int i = 0; i < th.Length; i++)
-                    if (th[i] != null && th[i].IsAlive) th[i].Join(1200);
-            }
-            catch { }
             try { if (durScanTh != null && durScanTh.IsAlive) durScanTh.Join(1200); } catch { }
 
-            try { SaveLoudCache(); } catch { }
-            try { SaveIntegCache(); } catch { }
-            try { FlushEqIfDirty(); } catch { }
-            try { SaveIaDone(); } catch { }
-            try { SaveDeepDone(); } catch { }
             try { SaveDurFast(); } catch { }
             try { if (statsDirty) { statsDirty = false; SaveStats(false); } } catch { }
             try { GuardaNoche(false); } catch { }   // y lo mas pedido esta noche (AtraccionGpu.cs), antes de esperar a los guardados
@@ -3455,7 +2661,7 @@ namespace Rocola
 
             // Un append que fallo vuelve a poner sus lineas en la cola. Segundo intento corto: cubre una
             // desconexion momentanea sin convertir el cierre en una espera indefinida.
-            try { SaveIaDone(); SaveDeepDone(); SaveDurFast(); } catch { }
+            try { SaveDurFast(); } catch { }   // ROCOLA OS g601: (XP) try { SaveIaDone(); SaveDeepDone(); SaveDurFast(); } catch { } — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             WaitDataWrites(5000);
         }
     }

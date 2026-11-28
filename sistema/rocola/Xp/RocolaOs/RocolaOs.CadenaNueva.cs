@@ -49,7 +49,7 @@ namespace Rocola
 
         // ¿SUENA LA NUEVA? Con ROCOLA_OS=1, siempre (28-11-2026: es la unica); con una lista (pruebas), si la nombra. (Sin ROCOLA_OS, hasta la
         // fase 2 de «La cadena vieja borrada», CADENA_NUEVA.md, la de XP.)
-        internal static bool Suena { get { return RocolaOs.Activo && RocolaOs.Encendida(Nombre); } }
+        internal static bool Suena { get { return RocolaOs.Encendida(Nombre); } }   // (siempre: tambien sin ROCOLA_OS, es «del sonido»)
         internal static double T { get { int v = RocolaOs.AjusteEntero(ClaveNivel); return v >= -30 && v <= -6 ? v : -18; } }
         internal static double C { get { int v = RocolaOs.AjusteEntero(ClaveTecho); return v >= -20 && v <= 0 ? v : -1; } }
         internal static bool Agudos { get { return RocolaOs.AjusteSiNo(ClaveAgudos); } }
@@ -72,7 +72,7 @@ namespace Rocola
             {
                 Nombre = RocolaOsCadenasNuevas.Nombre,
                 Que = "la cadena de sonido nueva, la unica (la A; con el modo billar, la B); sus ajustes en Ctrl+F4 -> Cadena",
-                DeFabrica = true, Siempre = true,
+                DeFabrica = true, Siempre = true, Sonido = true,
                 Arranca = f => RocolaOsCadenaVieja.Arranca(),
                 Claves = new RocolaOsClave[]
                 {
@@ -86,7 +86,7 @@ namespace Rocola
             {
                 Nombre = RocolaOsCadenasNuevas.Medida,
                 Que = "la medida nueva de cada cancion para la cadena nueva (BS.1770 y pico real, rocola_medida_nueva.txt); solo trabaja si la cadena nueva suena",
-                DeFabrica = true,
+                DeFabrica = true, Sonido = true,
                 Arranca = f => RocolaOsMedidaTrabajo.Arranca(),
                 Latido = f => f.RocolaOsLatidoMedida(),
                 Vivo = (f, sb) => f.RocolaOsVivoCadenaNueva(sb),
@@ -126,7 +126,7 @@ namespace Rocola
             RocolaOsFuenteFlotante f = null;
             try
             {
-                bool agudos = RocolaOsCadenasNuevas.Agudos && !LocalAutoAGuardar;   // (solo la A)
+                bool agudos = RocolaOsCadenasNuevas.Agudos && !localAuto;   // (solo la A)
                 f = new RocolaOsFuenteFlotante(path, agudos, true, null, RocolaOsFichas.Valida(path));   // (la tapa de sus tramos rotos: RocolaOs.MedidaMp3.cs)
                 IAudioSource s = SellaFuenteAudio(original, inicio, ComoEstereo(f));
                 string como;
@@ -192,7 +192,7 @@ namespace Rocola
         // ---------------------------------------------------------------- g460: la cadena de esta cancion
         private CadenaCancion RocolaOsCadenaNueva(Track t, IAudioSource source, bool iaMejorada, double saltadoSeg)
         {
-            if (!RocolaOsCadenasNuevas.Suena || t == null || source == null || t.Path == null) return null;
+            if (t == null || source == null || t.Path == null) throw new InvalidOperationException("una cancion sin lector o sin ruta");   // (la cadena nueva es la unica: la de XP se borro el 28-11-2026)
             string porque;
             try
             {
@@ -219,7 +219,7 @@ namespace Rocola
                 Interlocked.Increment(ref RocolaOsCadenasNuevas.Respaldos);
                 try { RocolaOsPublicaNoche(FactorNoche()); } catch { }
                 RocolaOsReceta r = new RocolaOsReceta();
-                try { r.Cadena = LocalAutoAGuardar ? 'B' : 'A'; } catch { }
+                try { r.Cadena = localAuto ? 'B' : 'A'; } catch { }
                 r.Ruta = t.Path; r.Tasa = source.WaveFormat.SampleRate;
                 ISampleProvider x = source;
                 try { x = RocolaOsA441Pon(source, r, true); } catch { x = source; r.Tasa = source.WaveFormat.SampleRate; }   // (P6: tambien a 44,1 kHz)
@@ -279,8 +279,8 @@ namespace Rocola
         // solo (la ganancia ya deja el pico real bajo el techo). Con la salida nueva XP ya no convierte (g441, g445). true si se hizo.
         private static bool RocolaOsConvierteSinLimitador(CadenaCancion c, RemuestreoContinuo r)
         {
-            if (c == null || r == null || RocolaOsArmadaDe(c) == null) return false;
-            c.Salida = r; c.Retardo = 0; c.Conversion = r; c.LimiteSalida = null;
+            if (c == null || r == null) return false;
+            c.Salida = r; c.Retardo = 0; c.Conversion = r;
             Interlocked.Increment(ref RocolaOsCadenasNuevas.SinLimitador);
             return true;
         }
@@ -301,7 +301,7 @@ namespace Rocola
         {
             if (r.Medida != null && r.Medida.CorteHz > 100f) return r.Medida.CorteHz;
             float[] c;
-            try { if (ruta != null && eqCache != null && (eqCache.TryGetValue(ruta, out c) || RocolaOsSpotifyEqHuella(ruta, false, out c)) && c != null && c.Length > EqCut && c[EqCut] > 100f) return c[EqCut]; } catch { }
+            try { if (ruta != null && eqCache != null && eqCache.TryGetValue(ruta, out c) && c != null && c.Length > EqCut && c[EqCut] > 100f) return c[EqCut]; } catch { }
             return 0f;
         }
 
@@ -319,15 +319,12 @@ namespace Rocola
             bool copia = !sombra && !ReferenceEquals(t, original);
             CadenaCancion c = new CadenaCancion();
             c.Cancion = t; c.Lector = source; c.IaMejorada = false;
-            OlvidaSiEsOtroArchivo(t.Path, source);
             c.Fuente = FuenteDeLector(t.Path, source);
-            if (c.Fuente != null && !c.Fuente.Igual(CapturaFuente(t.Path))) OlvidaMedidas(t.Path);
             c.MedidaRuta = null; c.EqRuta = null;   // la cadena nueva no le ensena nada a las tablas de XP (tiene la suya)
             // SPOTIFY: sin el nivelado en vivo de los primeros 30 s (lo que mide para las tablas de XP sigue)
-            RocolaOsSpotifySinNivelarEnVivo(source);
 
             RocolaOsReceta r = new RocolaOsReceta();
-            r.Cadena = LocalAutoAGuardar ? 'B' : 'A';
+            r.Cadena = localAuto ? 'B' : 'A';
             r.Ruta = t.Path; r.Tasa = RocolaOsTasaDe(source.WaveFormat);   // (P6: la cadena trabaja a 44,1 kHz; la conversion es su primera pieza)
             r.Medida = RocolaOsMedidaTabla.Valida(t.Path, r.Cadena);
             if (r.Medida != null && r.Medida.Alg == RocolaOsMedidaNueva.Algoritmo)
@@ -375,7 +372,6 @@ namespace Rocola
                         try
                         {
                             SpectralTap sbr = new SpectralTap(x);
-                            sbr.Red = ModeloDseePara(t);
                             sbr.Active = true;
                             RocolaOsDseeFija(sbr, corte);
                             arm.Sbr = sbr; arm.SbrCorteHz = corte; x = sbr;
@@ -465,14 +461,6 @@ namespace Rocola
             return new FadeProvider(x, tf, crossfadeSec, 0, entrada);
         }
 
-        // Spotify en la cadena nueva: el nivelado en vivo de los primeros 30 s (spotify_nivela) no se aplica; su medida para las tablas de XP sigue
-        private void RocolaOsSpotifySinNivelarEnVivo(IAudioSource source)
-        {
-            RocolaOsFuenteSpotify f = source as RocolaOsFuenteSpotify;
-            if (f == null || f.Nivela == null || !f.Nivela.Vivo) return;
-            RocolaOsSpotifyNivelador n = f.Nivela;
-            f.Nivela = new RocolaOsSpotifyNivelador(n.Id, f.WaveFormat.SampleRate, n.ArranqueDb, double.NaN, true);
-        }
 
         // LO QUE SUENA (para la hoja y vivo.txt): la receta de la cancion que suena, si es de la cadena nueva
         internal RocolaOsReceta RocolaOsRecetaSonando { get { RocolaOsArmada a = RocolaOsArmadaDe(cadenaSonando); return a != null ? a.Receta : null; } }
@@ -488,8 +476,7 @@ namespace Rocola
             sb.Append(" respaldos=").Append(Interlocked.Read(ref RocolaOsCadenasNuevas.Respaldos).ToString(CultureInfo.InvariantCulture))
               .Append(" convertidas_sin_limitador=").Append(Interlocked.Read(ref RocolaOsCadenasNuevas.SinLimitador).ToString(CultureInfo.InvariantCulture))
               .Append(" noche=").Append(RocolaOsNocheAhora.ToString("0.0000", CultureInfo.InvariantCulture))
-              .Append(" dsee=").Append(a != null && a.Sbr != null ? "1" : "0").Append(" dsee_corte=").Append(a != null ? a.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) : "0")
-              .Append(" dsee_xp=").Append(curSbr != null ? "1" : "0");
+              .Append(" dsee=").Append(a != null && a.Sbr != null ? "1" : "0").Append(" dsee_corte=").Append(a != null ? a.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) : "0");
             if (a != null && a.Ganancia != null) sb.Append(" efectiva_db=").Append(a.Ganancia.EfectivaDb.ToString("0.00", CultureInfo.InvariantCulture)).Append(" topes=").Append(a.EqDueno != null ? Interlocked.Read(ref a.EqDueno.Topes).ToString(CultureInfo.InvariantCulture) : "0");
             sb.Append('\n');
             sb.Append("medida_nueva medidas=").Append(RocolaOsMedidaTabla.Cuantas.ToString(CultureInfo.InvariantCulture))

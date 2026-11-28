@@ -44,36 +44,8 @@ namespace Rocola
 {
     public partial class Form1
     {
-        // Los mandos de Ctrl+F3 -> Sonido -> "El local y sus bocinas" (apagados de fabrica).
-        private static bool claridadLocal, partesSuaves;
-        private static int balanceDb;   // -6..6: negativo baja la derecha (el sonido se va a la izquierda), positivo la izquierda
-        // Graves y agudos del local (22-10-2026): dB de -6 a 6 ("graves_local=", "agudos_local="; 0 de fabrica).
-        private static int gravesLocalDb, agudosLocalDb;
-        // Suavizar las eses (T9, Eses.cs): "suaviza_eses=", apagado de fabrica.
-        private static bool suavizaEses;
 
-        internal static int TonoLocalDb(string texto, int actual)
-        {
-            int v;
-            if (!int.TryParse(texto.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out v)) return actual;
-            return Math.Max(-SalaLocal.TonoMax, Math.Min(SalaLocal.TonoMax, v));
-        }
-        internal static string TextoTono(int db)
-        {
-            return db == 0 ? "0 dB" : (db > 0 ? "+" + db + " dB" : "−" + (-db) + " dB");
-        }
 
-        internal static int BalanceDb(string texto)
-        {
-            int v;
-            if (!int.TryParse(texto.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out v)) return balanceDb;
-            return Math.Max(-SalaLocal.BalanceMax, Math.Min(SalaLocal.BalanceMax, v));
-        }
-        internal static string TextoBalance(int db)
-        {
-            if (db == 0) return "Centrado";
-            return db < 0 ? ("Derecha −" + (-db) + " dB") : ("Izquierda −" + db + " dB");
-        }
 
         private sealed class SalaLocal : ISampleProvider
         {
@@ -85,20 +57,6 @@ namespace Rocola
             internal const double MedidaSeg = 0.4, SubeSeg = 1.5, BajaSeg = 0.12, MezclaSeg = 0.03, BalanceSeg = 0.05;
             internal const int Trozo = 32;   // cuadros por cada nueva cuenta de la subida (el logaritmo, no en cada muestra)
             internal const int TonoMax = 6;                       // graves y agudos del local: de -6 a +6 dB
-            // EL MARGEN DEL TONO (T1, 25-10-2026). El nivelado al limite sube cada cancion hasta su limite medido en la cadena de fabrica,
-            // con el tono en 0. Subir los graves o los agudos del local sube los picos detras del nivelado, y el limitador se los comia: con
-            // graves +3 quitaba mas de 1 dB el 96 % del tiempo en una masterizada, y con +6 mas de 3 dB el 84 %. Medido en la cadena de
-            // verdad con seis canciones (pruebas/allimite.cs), para volver al criterio del nivelado (mas de 1 dB como mucho el 10 % del
-            // tiempo, mas de 3 dB el 1 %) hay que bajar 2 dB con graves +3, 4,5 con +6, 0,5 con agudos +3 y 1,5 con +6: 0,75 dB por dB
-            // de graves y 0,25 por dB de agudos. Los dos a la vez no se suman (sus picos no caen juntos): lo medido (4,75 dB con +6 y +6,
-            // 2,25 con +3 y +3, 4,5 con +6 y +3, 2,75 con +3 y +6) es la raiz de la suma de los cuadrados, a menos de 0,15 dB. Lo negativo
-            // no da nada (no sube los picos). Con el tono en 0, nada cambia.
-            internal const double MargenPorDbGraves = 0.75, MargenPorDbAgudos = 0.25;
-            internal static double MargenTonoDb(int gravesDb, int agudosDb)
-            {
-                double g = MargenPorDbGraves * Math.Max(0, gravesDb), a = MargenPorDbAgudos * Math.Max(0, agudosDb);
-                return Math.Sqrt(g * g + a * a);
-            }
             internal const double GravesHz = 120.0, AgudosHz = 6000.0, TonoQ = 0.7071, TonoSeg = 0.05;   // TonoSeg: los 12 dB enteros
             // N1, DE NOCHE MENOS GRAVE HACIA AFUERA (17-11-2026, Form1.Sonido.cs): los dB que el modo noche le quita al estante de graves,
             // con decimales y en el avance de la bajada de la noche (0 de dia). Se RESTAN del objetivo del estante (el mismo filtro de
@@ -107,7 +65,6 @@ namespace Rocola
             internal static volatile float GravesNocheDb;
 
             private readonly ISampleProvider src;
-            private readonly LevelTap tap;           // de donde se lee el volumen general (Master) para no medirlo
             private readonly int tasa, canales;
             private readonly bool vale;              // 1 o 2 canales a 8 kHz o mas: si no, pasa tal cual
             private readonly double umbralDb;        // por debajo de esto se sube (dB de pico completo, sin el Master)
@@ -145,12 +102,9 @@ namespace Rocola
             internal int Cebado;
             private int cebadoPorPasar;
 
-            public SalaLocal(ISampleProvider s, LevelTap volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb)
-                : this(s, volumen, objetivo, conClaridad, conSuaves, balanceDb, 0, 0) { }
-
-            public SalaLocal(ISampleProvider s, LevelTap volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb, int graves, int agudos)
+            public SalaLocal(ISampleProvider s, object volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb, int graves, int agudos)   // ROCOLA OS g591: (XP) public SalaLocal(ISampleProvider s, LevelTap volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb, int graves, int agudos) — sin el LevelTap de la cadena de XP (se borro el 28-11-2026): la cadena nueva la usa solo para los graves de noche, con todo lo demas en 0
             {
-                src = s; tap = volumen;
+                src = s;   // ROCOLA OS g592: (XP) src = s; tap = volumen; — sin el LevelTap de la cadena de XP (se borro el 28-11-2026): el volumen general ya no se lee de ahi
                 tasa = s.WaveFormat.SampleRate; canales = s.WaveFormat.Channels;
                 vale = (canales == 1 || canales == 2) && tasa >= 8000;
                 claridadOn = conClaridad; suavesOn = conSuaves;
@@ -296,7 +250,6 @@ namespace Rocola
             {
                 bool cla = claridadOn, sua = suavesOn, estereo = canales == 2;
                 double master = 1.0;
-                try { float m = (tap != null) ? tap.Master : 1f; if (m > 1e-4f && !float.IsNaN(m) && !float.IsInfinity(m)) master = m; } catch { }
                 double master2 = master * master;
                 double mz = mezcla, pm = pasoMezcla, s = sube, mt = meta, me = medida, l = gl, r = gr, pb = pasoBalance;
                 double cb0 = this.cb0, cb1 = this.cb1, cb2 = this.cb2, ca1 = this.ca1, ca2 = this.ca2;
@@ -481,7 +434,7 @@ namespace Rocola
             if (w == null) return;
             Action suelta = delegate   // EN LINUX: Action (en XP, MethodInvoker de WinForms: el mismo delegado sin argumentos)
             {
-                if (object.ReferenceEquals(pruebaSalida, w)) { pruebaSalida = null; pruebaSonando = null; bandaSonando = null; }
+                if (object.ReferenceEquals(pruebaSalida, w)) { pruebaSalida = null; pruebaSonando = null; }   // ROCOLA OS g609: (XP) if (object.ReferenceEquals(pruebaSalida, w)) { pruebaSalida = null; pruebaSonando = null; bandaSonando = null; } — sin el ruido por bandas de afinar el local de Ctrl+F3 (se borro el 28-11-2026; el de la B esta en Ctrl+F4 -> Billar)
                 try { w.PlaybackStopped -= PruebaAcabo; } catch { }
                 try { w.Dispose(); } catch { }
             };
@@ -493,7 +446,7 @@ namespace Rocola
         internal void ParaPruebaBocinas()
         {
             IWavePlayer w = pruebaSalida;
-            pruebaSalida = null; pruebaSonando = null; bandaSonando = null;   // (y el ruido por bandas de afinar el local)
+            pruebaSalida = null; pruebaSonando = null;   // ROCOLA OS g610: (XP) pruebaSalida = null; pruebaSonando = null; bandaSonando = null;   // (y el ruido por bandas de afinar el local) — sin el ruido por bandas de afinar el local de Ctrl+F3 (se borro el 28-11-2026)
             if (w == null) return;
             try { w.PlaybackStopped -= PruebaAcabo; } catch { }
             try { w.Stop(); } catch { }

@@ -235,7 +235,7 @@ namespace Rocola
                 string dice = "";
                 Action pinta = delegate
                 {
-                    bool billar = LocalAutoAGuardar, suena = RocolaOsAjusteSonando;
+                    bool billar = localAuto, suena = RocolaOsAjusteSonando;
                     lQue.Text = "Ruido rosa en mono a " + SalidaNuevaMide.D(RocolaOsCadenasNuevas.T).Replace(",0", "") + " LUFS (el nivel de cada canción)"
                         + (billar ? ", con la curva del billar (el modo billar está puesto)" : "")
                         + ", y ráfagas de 80 Hz y de 1 kHz con el pico en " + SalidaNuevaMide.D(RocolaOsCadenasNuevas.C).Replace(",0", "") + " dBFS (el techo). Dura 3 minutos; "

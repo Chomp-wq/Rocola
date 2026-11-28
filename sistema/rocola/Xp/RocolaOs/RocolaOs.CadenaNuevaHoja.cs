@@ -49,7 +49,11 @@ namespace Rocola
             BotonPlano bHoy = boton(40), bNueva = boton(84);
             Rotulo lCual = rot(128, 72, 1);
             Rotulo lAhoraT = rot(210, 20, 0); lAhoraT.Text = "Lo que suena ahora";
-            Rotulo lAhora = rot(234, 300, 1);
+            Rotulo lAhora = rot(234, 262, 1);
+            // (28-11-2026) LA BIBLIOTECA (la ficha de calidad de la medida nueva, RocolaOs.MedidaFichaHoja.cs): un boton que la pone en el sitio de
+            // las dos tarjetas, con «Volver a la cadena» (ya no es una pestana propia de Ctrl+F4)
+            BotonPlano bBib = boton(506); bBib.Text = "La biblioteca: la ficha de calidad..."; bBib.Name = "CadenaBiblioteca";
+            tCual.Controls.Add(bBib);
             tCual.Controls.Add(bHoy); tCual.Controls.Add(bNueva); tCual.Controls.Add(lCual); tCual.Controls.Add(lAhoraT); tCual.Controls.Add(lAhora);
             // ================= LA NUEVA =================
             Rotulo lNivel = rot(40, 20, 0);
@@ -72,7 +76,7 @@ namespace Rocola
             Action pinta = delegate
             {
                 bool nueva = RocolaOsCadenasNuevas.Suena;
-                char cad = LocalAutoAGuardar ? 'B' : 'A';
+                char cad = localAuto ? 'B' : 'A';
                 // (28-11-2026) ya no se elige: la nueva es la unica; los dos renglones dicen cual va (la A o la B, por el modo billar de Ctrl+F3)
                 bHoy.Text = (nueva && cad == 'A' ? "✓ " : "") + "A, la normal";
                 bNueva.Text = (nueva && cad == 'B' ? "✓ " : "") + "B, la del billar (el modo billar de Ctrl+F3)";
@@ -130,10 +134,24 @@ namespace Rocola
             bTecMas.Click += delegate { int v = (int)RocolaOsCadenasNuevas.C + 1; if (v <= 0) { aviso = RocolaOsPonTecho(v) + "."; pinta(); } };
             bAgudos.Click += delegate { pon(RocolaOsCadenasNuevas.ClaveAgudos, RocolaOsCadenasNuevas.Agudos ? "0" : "1", "Agudos del MP3 " + (RocolaOsCadenasNuevas.Agudos ? "apagados" : "encendidos")); };
             bTono.Click += delegate { pon(RocolaOsCadenasNuevas.ClaveTono, RocolaOsCadenasNuevas.Tono ? "0" : "1", "Tono parejo " + (RocolaOsCadenasNuevas.Tono ? "apagado" : "encendido")); };
+            BotonPlano bVolverBib = new BotonPlano();
+            RocolaOsPagina bib = null;
+            bBib.Click += delegate
+            {
+                if (bib == null)
+                {
+                    bib = RocolaOsPaginaBiblioteca(x, bVolverBib);
+                    if (bib == null) { aviso = "La biblioteca: sin la cadena nueva no hay fichas."; pinta(); return; }
+                    bib.Panel.SetBounds(0, 0, 960, 580); pg.Controls.Add(bib.Panel);
+                }
+                tCual.Visible = false; tNueva.Visible = false; bib.Panel.Visible = true; bib.Panel.BringToFront();
+                if (bib.CadaMedioSegundo != null) bib.CadaMedioSegundo();
+            };
+            bVolverBib.Click += delegate { if (bib != null) bib.Panel.Visible = false; tCual.Visible = true; tNueva.Visible = true; pinta(); };
             pinta();
             RocolaOsPagina pag = new RocolaOsPagina();
             pag.Panel = pg; pag.Titulo = "Cadena de sonido";
-            pag.CadaMedioSegundo = delegate { pinta(); if (pintaCopias != null) pintaCopias(); };
+            pag.CadaMedioSegundo = delegate { if (bib != null && bib.Panel.Visible) { if (bib.CadaMedioSegundo != null) bib.CadaMedioSegundo(); return; } pinta(); if (pintaCopias != null) pintaCopias(); };
             return pag;
         }
     }

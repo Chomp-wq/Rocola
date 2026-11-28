@@ -57,7 +57,7 @@ namespace Rocola
         internal const int PausaMs = 5, PausaFormaMs = 30;
         // LA FICHA DE CALIDAD (la pone el agente de la ficha, g510-g519: RocolaOsFichas.Valida -> danos, falsa, corte, huecos). null: lo que hay.
         internal static Func<string, RocolaOsCopiaFicha> Ficha;
-        internal static bool Va { get { return RocolaOs.Activo && RocolaOs.Encendida(Nombre) && RocolaOsCadenasNuevas.Suena; } }
+        internal static bool Va { get { return RocolaOs.Encendida(Nombre) && RocolaOsCadenasNuevas.Suena; } }
         internal static void Apunta(string que) { RocolaOs.Apunta(Nombre, que); }
 
         // ---------------------------------------------------------------- lo de cada archivo
@@ -471,7 +471,7 @@ namespace Rocola
             {
                 Nombre = RocolaOsCopias.Nombre,
                 Que = "las copias repetidas de una cancion: con la cadena nueva, al pedir la peor suena la mejor sin que se note (rocola_copias.txt; la lista en Ctrl+F4 -> Cadena)",
-                DeFabrica = true,
+                DeFabrica = true, Sonido = true,
                 Arranca = f => RocolaOsCopias.Arranca(),
                 Latido = f => f.RocolaOsLatidoCopias(),
                 Vivo = (f, sb) => RocolaOsCopias.Vivo(sb),
@@ -484,7 +484,7 @@ namespace Rocola
         private void RocolaOsLatidoCopias()
         {
             if (!RocolaOsCopias.Va) { rocolaOsCopiasTrabajaba = false; return; }
-            RocolaOsCopias.Cadena = LocalAutoAGuardar ? 'B' : 'A';   // (la medida que vale: con el modo billar guardado, la de la B)
+            RocolaOsCopias.Cadena = localAuto ? 'B' : 'A';   // (la medida que vale: con el modo billar guardado, la de la B)
             if (libBuilding) { rocolaOsCopiasArmando = true; return; }
             long ahora = Environment.TickCount64;
             if (rocolaOsCopiasTrabajaba && !rocolaOsCopiasArmando && searchIndex.Count == rocolaOsCopiasCuenta && ahora - rocolaOsCopiasFotoMs < 3600000) return;
@@ -549,7 +549,7 @@ namespace Rocola
                 if (path == null || audioOpeningForMeasurement || RocolaOs.EnLaPantalla) return null;
                 string m = RocolaOsCopias.MejorDe(path);
                 if (m == null || !File.Exists(m)) return null;
-                char cad = LocalAutoAGuardar ? 'B' : 'A';
+                char cad = localAuto ? 'B' : 'A';
                 if (RocolaOsMedidaTabla.Valida(m, cad) == null || RocolaOsMedidaTabla.Valida(path, cad) == null) return null;   // (alguno cambio: ya no vale lo comparado)
                 if (RocolaOsCopiaEnDiscoSeguido(path)) return null;
                 return m;
@@ -576,7 +576,7 @@ namespace Rocola
                 if (copia.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
                 {
                     NoEsMp3.Rechaza(copia);
-                    bool agudos = RocolaOsCadenasNuevas.Agudos && !LocalAutoAGuardar;
+                    bool agudos = RocolaOsCadenasNuevas.Agudos && !localAuto;
                     RocolaOsFuenteFlotante f = new RocolaOsFuenteFlotante(copia, agudos, true);
                     s = SellaFuenteAudio(copia, ini, ComoEstereo(f));
                     s = RocolaOsSinHuecos(copia, s, out como);

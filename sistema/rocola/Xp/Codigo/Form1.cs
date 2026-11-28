@@ -145,7 +145,6 @@ namespace Rocola
         // 0 = sin letrero, 2 = dorado (el DSEE espectral reconstruyendo de verdad).
         private int iaBadgeKind;
         private static readonly Color MejGoldBase = Color.FromArgb(238, 192, 76), MejGoldHi = Color.FromArgb(255, 233, 145);   // dorado: base y brillo
-        private SpectralTap curSbr;          // tap de la cancion actual (para alternar A/B en vivo)
         private const float NormMaxBoost = 16.0f;                                             // techo ABSOLUTO de subida (+24 dB): evita amplificar al infinito una cancion casi muda (el tope real lo pone la etapa, ver TierMaxDb)
         private const float NormTargetMin = 0.06f, NormTargetMax = 0.40f;                     // rango del volumen objetivo que ofrece la interfaz (de flojo a muy fuerte)
         // Minimo de musica oida para aceptar una medida (si se salta antes, no se guarda). En SEGUNDOS: antes
@@ -705,7 +704,6 @@ namespace Rocola
         public Form1()
         {
             AbreVentana();   // EN LINUX: (XP) this.DoubleBuffered = true; el fondo de la ventana se pinta siempre en una imagen aparte que compone la pantalla. Y aqui, donde en XP ya habia corrido el constructor de Form (va antes que este cuerpo), la rocola abre su ventana (Nativo/Form1.Ventana.cs), todavia sin crear ni ensenar
-            DecodificacionFlotante.LaNecesita = LlegaAlMaximo;   // que MP3 se descomprimen en coma flotante (FlotanteNLayer.cs)
             formStars.Density = 1f;      // MISMA densidad que albumView: el borde entre secciones deja de notarse
             formStars.QuietBands = true;   // y ademas evitar acumularlas en el abecedario (arriba) y la barra de estado (abajo)
             // reloj a 1ms -> animacion pareja   // EN LINUX: (timeBeginPeriod(1) de winmm) los relojes de Linux ya van al milisegundo (Sleep(1) = 1,1 a 1,2 ms): nada que pedir
@@ -750,18 +748,10 @@ namespace Rocola
             ArrancaVigia();   // cuanto tarda la pantalla en atender, siempre (MedidasBitacora.cs)
             ProbeAudioTier();    // requisitos de maquina para el NIVEL 2 de audio (antes de leer dsee= de config)
             LoadConfigPrefs();   // preferencias: render GPU/CPU + carpetas de musica adicionales (Ctrl+F2)
-            System.Threading.ThreadPool.QueueUserWorkItem(delegate { CargaParejo(); });   // el volumen parejo aprendido del modo billar, en segundo plano (VolumenParejo.cs)
-            System.Threading.ThreadPool.QueueUserWorkItem(delegate { CargaResumenBitacora(); });   // y el resumen de su bitacora (BitacoraBillar.cs)
             Diag("rocola del " + DeCuandoEs());   // LO PRIMERO de la bitacora: de cuando es la que esta corriendo
-            SubeVolumenWindowsAlArrancar();   // el volumen general de Windows al maximo y sin silencio, una vez por arranque (VolumenWindows.cs)
             // AQUI y no en BuildUi: la pantalla se arma antes de leer la configuracion, asi que alla
             // "cola_portadas=0" todavia no se sabe. Y manda en el ANCHO de la capsula, que se mide luego.
             if (pastCola != null) pastCola.ConPortadas = colaPortadasOn;
-            int iasOrdenadas = OrdenaIas();   // los modelos sueltos de la carpeta de datos, a IAS\ (Form1.Datos.cs)
-            if (iasOrdenadas > 0) Diag("IAS: " + iasOrdenadas + " modelo(s) pasados a la carpeta IAS");
-            NeuralEnv.TryLoad(RutaLectura("rocola_ia.bin"));   // IA propia (el modelo entrenado: en IAS, o el de fabrica)
-            EqNet.TryLoad(RutaLectura("rocola_eq_ia.bin"));    // IA del EQ automatico (objetivo por cancion)
-            System.Threading.ThreadPool.QueueUserWorkItem(delegate { CargaModelosPorGenero(); });   // I3: los del DSEE por genero, en segundo plano (Form1.Ia.cs): sin ellos aun, el general
             // SIN CURSOR: la rocola se usa con botones. Se oculta y se manda a una esquina
             // (en el autoarranque XP lo deja dibujado a media pantalla aunque no haya mouse).
             try
@@ -834,9 +824,6 @@ namespace Rocola
             if (!prepared) LoadLoudCache();   // fallback si fallo el trabajador
             if (!prepared) LoadIntegCache();
             if (!prepared) LoadEqCache();
-            IaCountPairs();      // cuanto material de entrenamiento de la IA llevamos juntado
-            if (!prepared) LoadIaDone();
-            if (!prepared) LoadDeepDone();
             if (!prepared) LoadDurFast();
             if (!prepared) LoadIncompatible();
             startupReadPending = false;
@@ -1004,26 +991,6 @@ namespace Rocola
             }
         }
 
-        // CUANTO bajo profundo le toca de partida a ESTA cancion cuando el bajo se deja en AUTOMATICO. Sale de
-        // lo que el analisis del DSEE ya sabe del archivo, no de una perilla:
-        //   - Si viene RECORTADA (masterizada a tope), meterle mas grave solo hace trabajar al limitador y
-        //     emborrona: se le baja.
-        //   - Si el DSEE le esta RECONSTRUYENDO los agudos, es una copia vieja y pobre; esas casi siempre estan
-        //     tambien flojas de abajo y es justo donde el bajo psicoacustico mas se agradece: se le sube.
-        // Encima de esto sigue actuando BassFactorFor, que mira cuanto grave trae de verdad frente al resto de
-        // la biblioteca. Entre los dos, cada cancion recibe lo suyo sin que nadie toque nada.
-        private float BajoAuto(string path)
-        {
-            float bas = 0.30f;   // punto de partida: el mismo que traia la perilla de fabrica
-            float[] c = null;
-            if (path != null) if (!eqCache.TryGetValue(path, out c)) RocolaOsSpotifyEqHuella(path, false, out c);   // ROCOLA OS g431: (XP) if (path != null) eqCache.TryGetValue(path, out c); — el bajo automatico de una de Spotify con su huella (la de la pedida, o la de tu MP3 si es la sombra de una tuya)
-            if (c != null && c.Length >= EqLen)
-            {
-                if (c[EqClip] > 0.0015f) bas *= 0.75f;                          // picos aplastados: menos
-                if (c[EqCut] > 100f && c[EqCut] < 16000f) bas *= 1.20f;         // agudos cortados: copia pobre, mas
-            }
-            return Clampf(bas, 0f, 1f);
-        }
 
         private void OnResize() { LayoutControls(); Invalidate(); VuelveAPrecalentar(); }   // EN LINUX: protected override void OnResize(EventArgs e) { base.OnResize(e); ...: no sobrescribe nada; su ventana la llama al cambiar de medida, despues de lo de fabrica (base.OnResize: el aviso Resize, que nadie escucha)
 
@@ -1635,7 +1602,7 @@ namespace Rocola
         {
             if (scanner != null && scanner.IsBusy) return;   // ya hay un escaneo en curso (doble F5): ignorar
             CancelaPlanesBiblioteca(); // despertar los planes antes de vaciar la biblioteca de la generacion anterior
-            ++preScanGen; ++durScanGen; // descartar tambien sus publicaciones ya encoladas en la pantalla
+            ++durScanGen; // descartar tambien sus publicaciones ya encoladas en la pantalla   // ROCOLA OS g602: (XP) ++preScanGen; ++durScanGen; // descartar tambien sus publicaciones ya encoladas en la pantalla — sin el repaso de fondo de XP (se borro el 28-11-2026: mide la cadena nueva)
             InvalidateCoverMemory();   // F5/nuevo disco: una portada reemplazada no puede quedarse congelada en RAM
             libBuilding = true;   // desde aqui y hasta Completed, las listas son del worker
             if (searchOpen) CloseSearch();            // un re-escaneo invalida lo que el buscador muestra
@@ -2636,7 +2603,6 @@ namespace Rocola
                 }
             }
             TickMejorada(albumGpuBg);   // brillo del letrero MEJORADA (dorado, DSEE espectral)
-            { SpectralTap sp0 = curSbr; if (sp0 != null && sp0.CutHz > 0f) { eqMeasCut = sp0.CutHz; eqMeasCutLo = sp0.CutLoHz; } }   // acantilados de la cancion que suena
             if (albumView.Visible && !albumGpuBg) { albumView.Phase = phase; albumView.PulseLo = levLo; albumView.PulseMid = levMid; albumView.PulseHi = levHi; albumView.AnimTick(fullFrame || transitioning); }
 #if ROCOLA_GPU
             else if (albumView.Visible && albumGpuBg) { albumView.Phase = phase; }   // GPU avanza el giro en CubosDelCuadro

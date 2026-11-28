@@ -121,10 +121,12 @@ namespace Rocola
         // LO QUE PASA: un renglon en rocola_os_bitacora.txt («fecha  [quien] que»). Desde cualquier hilo; no espera al disco.
         internal static void Apunta(string quien, string que)
         {
-            if (!Activo) return;
+            if (!Activo && !HaySonido) return;   // (sin ROCOLA_OS, solo si arrancaron las del sonido: su bitacora es esta)
             try { Bitacora.Apunta(Datos(ArchivoBitacora), TopeBitacora, Fecha() + "  [" + quien + "] " + (que ?? "").Replace('\n', ' ').Replace('\r', ' ') + "\n"); }
             catch { }
         }
+        // (28-11-2026) sin ROCOLA_OS arrancaron las funciones del sonido (RocolaOsFuncion.Sonido): su bitacora y sus fallos se apuntan igual
+        private static bool HaySonido { get { return Encendidas.Length > 0; } }
         private static string Fecha() { return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture); }
 
         private sealed class Callado { internal long Ultimo; internal int Veces; }
@@ -133,7 +135,7 @@ namespace Rocola
         // 10 minutos. Desde cualquier hilo; nunca lanza.
         internal static void Falla(string quien, string que, Exception ex)
         {
-            if (!Activo) return;
+            if (!Activo && !HaySonido) return;
             try
             {
                 string clave = quien + "|" + que + "|" + (ex != null ? ex.GetType().FullName + "|" + ex.Message : "");
