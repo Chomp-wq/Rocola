@@ -662,7 +662,7 @@ namespace Rocola
             bool wasMaint = maintMode;
             maintMode = true;   // el dialogo modal necesita quedarse al frente; se devuelve en el finally
             bool changed = false;
-            float bkTarget = normTarget, bkStrength = normStrength, bkExc = excAmount, bkEq = eqAmount, bkBass = bassAmount; int bkVid = videoVol, bkDsk = perfilDisco; bool bkOn = normalizeOn, bkSbr = sbrOn, bkEqA = eqAuto, bkBassA = bassAuto, bkVidA = videoAuto, bkIaDat = iaHarvestOn, bkSil = saltaSilencios, bkEst = estereoEstrecho, bkSub = cortaSubgrave, bkCla = claridadLocal, bkSua = partesSuaves; int bkBal = balanceDb, bkFrec = frecuenciaSalida, bkGra = gravesLocalDb, bkAgu = agudosLocalDb; bool bkPre = presenciaSala, bkLoA = localAuto; bool bkMed = aLaMedida, bkSis = quitaSiseo, bkGen = dseePorGenero, bkMudo = canalMudo, bkDc = quitaContinua, bkZum = quitaZumbido, bkEses = suavizaEses, bkAuto = estereoAuto; bool bkPreEco = quitaPreEco; bool bkBom = bomboSinHundir, bkRet = retumbeDinamico, bkAta = ataqueClaro, bkAsp = asperezaDinamica; float[] bkAfiDb = (float[])afinadoDb.Clone(); int bkAfiP = afinadoPonderacion; bool bkAfiU = afinadoUsar; bool bkNoche = nocheOn; int bkNocheG = nocheGraves; int bkNocheP = nochePct; int bkNocheC = nocheCorte; bool bkNocheM = nocheMadrugada; int bkNocheMD = nocheMadDesde, bkNocheMP = nocheMadPct; int[] bkEqN = (int[])eqDuenoNormal.Clone(), bkEqB = (int[])eqDuenoBillar.Clone();   // por si se Cancela
+            bool bkSil = saltaSilencios, bkLoA = localAuto; int bkDsk = perfilDisco; bool bkNoche = nocheOn; int bkNocheG = nocheGraves; int bkNocheP = nochePct; int bkNocheC = nocheCorte; bool bkNocheM = nocheMadrugada; int bkNocheMD = nocheMadDesde, bkNocheMP = nocheMadPct; int[] bkEqN = (int[])eqDuenoNormal.Clone(), bkEqB = (int[])eqDuenoBillar.Clone();   // ROCOLA OS g563: (XP) float bkTarget = normTarget, bkStrength = normStrength, bkExc = excAmount, bkEq = eqAmount, bkBass = bassAmount; int bkVid = videoVol, bkDsk = perfilDisco; bool bkOn = normalizeOn, bkSbr = sbrOn, bkEqA = eqAuto, bkBassA = bassAuto, bkVidA = videoAuto, bkIaDat = iaHarvestOn, bkSil = saltaSilencios, bkEst = estereoEstrecho, bkSub = cortaSubgrave, bkCla = claridadLocal, bkSua = partesSuaves; int bkBal = balanceDb, bkFrec = frecuenciaSalida, bkGra = gravesLocalDb, bkAgu = agudosLocalDb; bool bkPre = presenciaSala, bkLoA = localAuto; bool bkMed = aLaMedida, bkSis = quitaSiseo, bkGen = dseePorGenero, bkMudo = canalMudo, bkDc = quitaContinua, bkZum = quitaZumbido, bkEses = suavizaEses, bkAuto = estereoAuto; bool bkPreEco = quitaPreEco; bool bkBom = bomboSinHundir, bkRet = retumbeDinamico, bkAta = ataqueClaro, bkAsp = asperezaDinamica; float[] bkAfiDb = (float[])afinadoDb.Clone(); int bkAfiP = afinadoPonderacion; bool bkAfiU = afinadoUsar; bool bkNoche = nocheOn; int bkNocheG = nocheGraves; int bkNocheP = nochePct; int bkNocheC = nocheCorte; bool bkNocheM = nocheMadrugada; int bkNocheMD = nocheMadDesde, bkNocheMP = nocheMadPct; int[] bkEqN = (int[])eqDuenoNormal.Clone(), bkEqB = (int[])eqDuenoBillar.Clone();   // por si se Cancela — lo que se devuelve si algo truena: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
             try
             {
                 PantallaRocola.EnsenaFlecha();   // EN LINUX: Cursor.Show(): ShowCursor(TRUE), la cuenta de la flecha (Cursor.cs:611-614)
@@ -756,7 +756,7 @@ namespace Rocola
                     string cuando = DeCuandoEs();
                     string sello = (cuando.Length > 0) ? ("   \u00b7   Esta rocola es del " + cuando) : "";
 
-                    Tarjeta tVol = new Tarjeta(); tVol.SetBounds(16, 100, 456, 398); tVol.Titulo = "VOLUMEN AL LIMITE"; tVol.Acento = cVol;
+                    Tarjeta tVol = new Tarjeta(); tVol.SetBounds(16, 100, 456, 398); tVol.Titulo = "EL MODO NOCHE"; tVol.Acento = cVol;   // ROCOLA OS g564: (XP) Tarjeta tVol = new Tarjeta(); tVol.SetBounds(16, 100, 456, 398); tVol.Titulo = "VOLUMEN AL LIMITE"; tVol.Acento = cVol; — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     Tarjeta tBil = new Tarjeta(); tBil.SetBounds(488, 100, 456, 398); tBil.Titulo = "EL BILLAR"; tBil.Acento = cBri; tBil.Name = "SonidoBillar";
                     Tarjeta tBib = new Tarjeta(); tBib.SetBounds(16, 508, 928, 160); tBib.Titulo = "TU BIBLIOTECA"; tBib.Acento = cBib;
 
@@ -765,26 +765,26 @@ namespace Rocola
                     // Debajo de los videos, en el hueco que quedaba en la tarjeta: interruptor, cuanto se oye de noche (50 a 90 %; antes 70 a 90) y
                     // «Probar», que lo pone 15 s al momento para oir como quedaria y vuelve solo.
                     Interruptor swNoche = new Interruptor();
-                    swNoche.SetBounds(16, 310, 300, 26); swNoche.ForeColor = cTexto; swNoche.Font = fNom;
+                    swNoche.SetBounds(16, 40, 300, 26); swNoche.ForeColor = cTexto; swNoche.Font = fNom;   // ROCOLA OS g565: (XP) swNoche.SetBounds(16, 310, 300, 26); swNoche.ForeColor = cTexto; swNoche.Font = fNom; — el modo noche arriba de su tarjeta: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     swNoche.Text = "Modo noche (de " + nocheDesde + " a " + nocheHasta + " h)"; swNoche.Acento = cVol; swNoche.Checked = nocheOn;
-                    Rotulo vNoche = new Rotulo(); vNoche.SetBounds(16 + anchoFila - 94, 310, 94, 20); vNoche.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
+                    Rotulo vNoche = new Rotulo(); vNoche.SetBounds(16 + anchoFila - 94, 40, 94, 20); vNoche.BackColor = Color.Transparent;   // ROCOLA OS g566: (XP) Rotulo vNoche = new Rotulo(); vNoche.SetBounds(16 + anchoFila - 94, 310, 94, 20); vNoche.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs) — el modo noche arriba de su tarjeta: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     vNoche.ForeColor = cVol; vNoche.Font = fVal; vNoche.TextAlign = AlineaTexto.TopRight;   // EN LINUX: ContentAlignment -> AlineaTexto, los mismos numeros
-                    Deslizador barNoche = new Deslizador(); barNoche.SetBounds(16, 340, 300, 22);
+                    Deslizador barNoche = new Deslizador(); barNoche.SetBounds(16, 70, 300, 22);   // ROCOLA OS g567: (XP) Deslizador barNoche = new Deslizador(); barNoche.SetBounds(16, 340, 300, 22); — el modo noche arriba de su tarjeta: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     barNoche.Minimum = NochePctMin; barNoche.Maximum = NochePctMax; barNoche.Acento = cVol; barNoche.Value = nochePct;
-                    BotonPlano bNoche = new BotonPlano(); bNoche.SetBounds(330, 336, 110, 30); bNoche.Font = fBot; bNoche.Text = "Probar";
+                    BotonPlano bNoche = new BotonPlano(); bNoche.SetBounds(330, 66, 110, 30); bNoche.Font = fBot; bNoche.Text = "Probar";   // ROCOLA OS g568: (XP) BotonPlano bNoche = new BotonPlano(); bNoche.SetBounds(330, 336, 110, 30); bNoche.Font = fBot; bNoche.Text = "Probar"; — el modo noche arriba de su tarjeta: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     bNoche.Name = "SonidoNocheProbar";   // EN LINUX: (XP) bNoche.AccessibleName = "Probar el modo noche"; bNoche.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
                     // Lo que se quita de grave de noche y la madrugada (20-11-2026, NV1, NV2 y NV4): su propia hoja (abajo, pNoche), con su boton
                     // aqui, en el sitio donde estaba «Graves de noche» (17-11-2026), que paso a esa hoja.
-                    BotonPlano bNocheMas = new BotonPlano(); bNocheMas.SetBounds(16, 368, 424, 24); bNocheMas.Font = fBot;
+                    BotonPlano bNocheMas = new BotonPlano(); bNocheMas.SetBounds(16, 104, 424, 30); bNocheMas.Font = fBot;   // ROCOLA OS g569: (XP) BotonPlano bNocheMas = new BotonPlano(); bNocheMas.SetBounds(16, 368, 424, 24); bNocheMas.Font = fBot; — el modo noche arriba de su tarjeta: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     bNocheMas.Text = "Graves, corte y madrugada..."; bNocheMas.Name = "SonidoNocheAbrir";
                     // EN LINUX: (XP) bNocheMas.AccessibleName = "Graves, corte y madrugada del modo noche"; bNocheMas.AccessibleRole = AccessibleRole.PushButton; -- el nombre, el papel o la descripcion para los lectores de pantalla de Windows (MSAA): en Rocola OS no hay, y nada de XP los lee
                     tVol.Controls.Add(swNoche); tVol.Controls.Add(vNoche); tVol.Controls.Add(barNoche); tVol.Controls.Add(bNoche);
                     tVol.Controls.Add(bNocheMas);
 
                     Interruptor swSil = new Interruptor();
-                    swSil.SetBounds(176, 292, 264, 26); swSil.ForeColor = cTexto; swSil.Font = fNom;
+                    swSil.SetBounds(16, 160, 424, 26); swSil.ForeColor = cTexto; swSil.Font = fNom;   // ROCOLA OS g570: (XP) swSil.SetBounds(176, 292, 264, 26); swSil.ForeColor = cTexto; swSil.Font = fNom; — saltar los silencios largos, debajo del modo noche: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     swSil.Text = "Saltar silencios largos"; swSil.Acento = cCal; swSil.Checked = saltaSilencios;
-                    tCal.Controls.Add(swSil);
+                    tVol.Controls.Add(swSil);   // ROCOLA OS g571: (XP) tCal.Controls.Add(swSil); — saltar los silencios largos, debajo del modo noche: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     Func<Tarjeta, int, int, string, Rotulo> notaLocal = delegate (Tarjeta card, int y, int alto, string texto)   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
                     {
                         Rotulo l = new Rotulo(); l.SetBounds(16, y, 424, alto); l.BackColor = Color.Transparent;   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
@@ -797,7 +797,7 @@ namespace Rocola
                     swAutoL.Text = "Modo billar"; swAutoL.Acento = cBri; swAutoL.Checked = localAuto; swAutoL.Name = "SonidoLocalAuto";
                     tBil.Controls.Add(swAutoL);
                     BotonPlano bAju = new BotonPlano(); bAju.SetBounds(256, 38, 184, 30); bAju.Font = fBot;
-                    bAju.Text = "Ajustes del sonido..."; bAju.Name = "SonidoAjustesAbrir";
+                    bAju.Text = "Ecualizador..."; bAju.Name = "SonidoAjustesAbrir";   // ROCOLA OS g572: (XP) bAju.Text = "Ajustes del sonido..."; bAju.Name = "SonidoAjustesAbrir"; — el boton de al lado del modo billar abre el ecualizador del dueno (la hoja de los ajustes del sonido de XP se borro): la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     tBil.Controls.Add(bAju);
                     Rotulo lBil = notaLocal(tBil, 72, 80, "");   // EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
                     lBil.Name = "SonidoBillarTexto";
@@ -838,13 +838,13 @@ namespace Rocola
                     CurvaEqView eqCurva = new CurvaEqView(); eqCurva.SetBounds(16, 98, 424, 168); eqCurva.Font = fDes; eqCurva.Acento = cBri;
                     eqCurva.Name = "SonidoEqCurva"; tEqC.Controls.Add(eqCurva);
                     BotonPlano bVolverEq = new BotonPlano(); bVolverEq.SetBounds(16, 346, 424, 34); bVolverEq.Font = fBot;
-                    bVolverEq.Text = "Volver a los ajustes del sonido"; bVolverEq.Name = "SonidoEqVolver"; tEqC.Controls.Add(bVolverEq);
+                    bVolverEq.Text = "Volver al sonido"; bVolverEq.Name = "SonidoEqVolver"; tEqC.Controls.Add(bVolverEq);   // ROCOLA OS g573: (XP) bVolverEq.Text = "Volver a los ajustes del sonido"; bVolverEq.Name = "SonidoEqVolver"; tEqC.Controls.Add(bVolverEq); — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     bool eqModoVisto = false;
                     BotonPlano bEqSin = new BotonPlano();   // «Escuchar sin el ecualizador» (E1); se coloca junto a «Todo en 0»
                     // Lee la memoria en uso y lo pone todo como esta: deslizadores, valores, el letrero, el margen y el dibujo.
                     Action refrescaEq = delegate
                     {
-                        bool bil = EqDuenoModoBillar; eqModoVisto = bil; eqCadenaVista = cadenaSonando;
+                        bool bil = EqDuenoModoBillar; eqModoVisto = bil;   // ROCOLA OS g574: (XP) bool bil = EqDuenoModoBillar; eqModoVisto = bil; eqCadenaVista = cadenaSonando; — el ecualizador del dueno ya no tiene margen por cancion (la cadena nueva no le pone preganancia): la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                         for (int i = 0; i < EcualizadorDueno.Bandas; i++)
                         {
                             double d = EqDuenoDb(bil, i);
@@ -856,7 +856,7 @@ namespace Rocola
                         lEqUsa.Text = usa;
                         bEqSin.Text = EqDuenoSinPuesto ? "Ponerlo (" + EqDuenoSinSegundos + " s)" : "Sin ecualizador";
                         double[] fj = EqDuenoFijoRespuesta(EqCurvaHz), du = EqDuenoRespuesta(bil, EqCurvaHz), su = new double[EqCurvaHz.Length];
-                        for (int i = 0; i < du.Length; i++) { du[i] += pg; su[i] = fj[i] + du[i]; }
+                        for (int i = 0; i < du.Length; i++) { su[i] = fj[i] + du[i]; }   // ROCOLA OS g575: (XP) for (int i = 0; i < du.Length; i++) { du[i] += pg; su[i] = fj[i] + du[i]; } — el ecualizador del dueno ya no tiene margen por cancion (la cadena nueva no le pone preganancia): la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                         eqCurva.Pon(fj, du, su);
                     };
                     for (int i = 0; i < EcualizadorDueno.Bandas; i++)
@@ -939,9 +939,9 @@ namespace Rocola
                     bool verNoche = false;
 
                     // ---------------- TU BIBLIOTECA ----------------
-                    Rotulo hint = new Rotulo(); hint.SetBounds(16, 62, 896, 48); hint.BackColor = Color.Transparent;   // TRES renglones; EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs)
+                    Rotulo hint = new Rotulo(); hint.SetBounds(16, 40, 896, 104); hint.BackColor = Color.Transparent;   // ROCOLA OS g576: (XP) Rotulo hint = new Rotulo(); hint.SetBounds(16, 62, 896, 48); hint.BackColor = Color.Transparent;   // TRES renglones; EN LINUX: Label -> Rotulo (Nativo/Rotulo.cs) — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     hint.ForeColor = cTenue; hint.Font = fDes;
-                    tBib.Controls.Add(lCal); tBib.Controls.Add(hint); tBib.Controls.Add(bTrain);
+                    tBib.Controls.Add(hint);   // ROCOLA OS g577: (XP) tBib.Controls.Add(lCal); tBib.Controls.Add(hint); tBib.Controls.Add(bTrain); — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
 
                     // ---------------- TIPO DE DISCO ----------------
                     // La rocola trabaja MUY distinto segun donde este la musica: un disco duro tiene un cabezal
@@ -994,9 +994,9 @@ namespace Rocola
 
                     Action updateLabels = delegate
                     {
-                        lBil.Text = billar
+                        lBil.Text = localAuto ? "Encendido: suena la cadena B, la del billar (mono, el paso alto y\nla curva de tus bocinas). Se ajusta en Ctrl+F4 -> Billar.\nVale desde la siguiente cancion." : "Apagado: suena la cadena A (la normal). Encendido, la B, hecha\npara las bocinas del billar (" + "por zonas y sin subwoofer).\nVale desde la siguiente cancion; se ajusta en Ctrl+F4 -> Billar.";   // ROCOLA OS g578: (XP) lBil.Text = billar — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                         // ---------- BIBLIOTECA ----------
-                        hint.Text = (preScanTurbo && tTot > 0)
+                        hint.Text = "Cada cancion se mide sola de fondo, lo mas rapido que deja la musica: el volumen\nfijo de cada una, su pico real y su ficha de calidad (Ctrl+F4 -> Cadena -> Biblioteca)." + (durScanLeft > 0 ? ("\nDuraciones: faltan " + durScanLeft.ToString("#,0") + ".") : "") + "\nLa cadena de sonido y la salida: Ctrl+F4 -> Sonido y Cadena.";   // ROCOLA OS g579: (XP) hint.Text = (preScanTurbo && tTot > 0) — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                         string pruAhora = EstadoPrueba();
                         lPru.Text = pruAhora.Length > 0 ? pruAhora : pruAviso;
                         // ---------- EL MODO NOCHE ----------
@@ -1040,7 +1040,7 @@ namespace Rocola
                     bNoche.Click += delegate { PruebaNoche(); updateLabels(); };   // el nivel de la noche al momento, hasta otro toque (Form1.Sonido.cs)
                     bNocheP.Click += delegate { PruebaNoche(); updateLabels(); };
                     bMadP.Click += delegate { PruebaMadrugada(); updateLabels(); };   // NV4: la madrugada entera, hasta otro toque
-                    barGra.Scroll += apply; barAgu.Scroll += apply; swPre.CheckedChanged += apply; swAutoL.CheckedChanged += apply;
+                    swAutoL.CheckedChanged += apply;   // ROCOLA OS g580: (XP) barGra.Scroll += apply; barAgu.Scroll += apply; swPre.CheckedChanged += apply; swAutoL.CheckedChanged += apply; — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     EventHandler prueba = delegate (object so, EventArgs ea)
                     {
                         PruebaModo m = (so == bPruI) ? PruebaModo.Izquierda : (so == bPruD) ? PruebaModo.Derecha
@@ -1082,11 +1082,11 @@ namespace Rocola
                         // tarjeta al agregarla -y en la rama del equipo potente hay una mas- y esa tarjeta se
                         // quedaria colgada encima de la pagina nueva.
                         foreach (IPieza cc in dlg.Controls)   // EN LINUX: Control -> IPieza: las piezas de la hoja (Nativo/Pieza.cs)
-                            if (cc != lTit && cc != bPagS && cc != bPagI && cc != bPagD && cc != bPagC && cc != bPagF && cc != bPagP && cc != bOk && cc != pImg && cc != pDet && cc != pCol && cc != pFon && cc != pPan && cc != pLoc && cc != pTono && cc != pIa && cc != pAhora && cc != pAju && cc != pVoz && cc != pEq && cc != pAfi && cc != pNoche)
+                            if (cc != lTit && cc != bPagS && cc != bPagI && cc != bPagD && cc != bPagC && cc != bPagF && cc != bPagP && cc != bOk && cc != pImg && cc != pDet && cc != pCol && cc != pFon && cc != pPan && cc != pEq && cc != pNoche)   // ROCOLA OS g581: (XP) if (cc != lTit && cc != bPagS && cc != bPagI && cc != bPagD && cc != bPagC && cc != bPagF && cc != bPagP && cc != bOk && cc != pImg && cc != pDet && cc != pCol && cc != pFon && cc != pPan && cc != pLoc && cc != pTono && cc != pIa && cc != pAhora && cc != pAju && cc != pVoz && cc != pEq && cc != pAfi && cc != pNoche) — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                                 cc.Caja.Visible = (f3Pagina == 0);   // EN LINUX: Control.Visible -> Visible de la caja de la pieza
-                        pEq.Visible = (f3Pagina == 0 && verEq && !verLocal && !verIa && !verAhora && !verVoz);
-                        pNoche.Visible = (f3Pagina == 0 && verNoche && !verAju && !verLocal && !verIa && !verAhora && !verVoz && !verEq);   // la del modo noche (20-11-2026), en el sitio del volumen
-                        tVol.Visible = tBil.Visible = (f3Pagina == 0 && !verAju && !verLocal && !verIa && !verAhora && !verVoz && !verEq && !verNoche);
+                        pEq.Visible = (f3Pagina == 0 && verEq);   // ROCOLA OS g582: (XP) pEq.Visible = (f3Pagina == 0 && verEq && !verLocal && !verIa && !verAhora && !verVoz); — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
+                        pNoche.Visible = (f3Pagina == 0 && verNoche && !verEq);   // la del modo noche (20-11-2026), en el sitio del volumen   // ROCOLA OS g583: (XP) pNoche.Visible = (f3Pagina == 0 && verNoche && !verAju && !verLocal && !verIa && !verAhora && !verVoz && !verEq);   // la del modo noche (20-11-2026), en el sitio del volumen — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
+                        tVol.Visible = tBil.Visible = (f3Pagina == 0 && !verEq && !verNoche);   // ROCOLA OS g584: (XP) tVol.Visible = tBil.Visible = (f3Pagina == 0 && !verAju && !verLocal && !verIa && !verAhora && !verVoz && !verEq && !verNoche); — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                         pImg.Visible = (f3Pagina == 1);
                         pDet.Visible = (f3Pagina == 2);
                         pCol.Visible = (f3Pagina == 3);
@@ -1105,7 +1105,7 @@ namespace Rocola
                         }
                     };
                     bPagS.Click += delegate { f3Pagina = 0; updateLabels(); pintaPag(); };
-                    bAju.Click += delegate { verAju = true; updateLabels(); pintaPag(); };
+                    bAju.Click += delegate { verEq = true; refrescaEq(); pintaPag(); };   // ROCOLA OS g585: (XP) bAju.Click += delegate { verAju = true; updateLabels(); pintaPag(); }; — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     bVolverEq.Click += delegate { verEq = false; EqDuenoSinTermina(); pintaPag(); };
                     bNocheMas.Click += delegate { verNoche = true; updateLabels(); pintaPag(); };
                     bVolverNoche.Click += delegate { verNoche = false; pintaPag(); };
@@ -1115,7 +1115,7 @@ namespace Rocola
                     bPagF.Click += delegate { f3Pagina = 4; pintaPag(); };
                     bPagP.Click += delegate { f3Pagina = 5; pintaPag(); };
 
-                    dlg.Controls.Add(lTit); dlg.Controls.Add(bPagS); dlg.Controls.Add(bPagI); dlg.Controls.Add(bPagD); dlg.Controls.Add(bPagC); dlg.Controls.Add(bPagF); dlg.Controls.Add(bPagP); dlg.Controls.Add(lSub); dlg.Controls.Add(lSal);
+                    dlg.Controls.Add(lTit); dlg.Controls.Add(bPagS); dlg.Controls.Add(bPagI); dlg.Controls.Add(bPagD); dlg.Controls.Add(bPagC); dlg.Controls.Add(bPagF); dlg.Controls.Add(bPagP); dlg.Controls.Add(lSub);   // ROCOLA OS g586: (XP) dlg.Controls.Add(lTit); dlg.Controls.Add(bPagS); dlg.Controls.Add(bPagI); dlg.Controls.Add(bPagD); dlg.Controls.Add(bPagC); dlg.Controls.Add(bPagF); dlg.Controls.Add(bPagP); dlg.Controls.Add(lSub); dlg.Controls.Add(lSal); — sin el renglon de la salida de Windows: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     dlg.Controls.Add(tVol); dlg.Controls.Add(tBil); dlg.Controls.Add(tBib);
                     dlg.Controls.Add(lDskT); dlg.Controls.Add(bDskA); dlg.Controls.Add(bDskS); dlg.Controls.Add(bDskH); dlg.Controls.Add(lDskS);
                     dlg.Controls.Add(bReset); dlg.Controls.Add(bOk); dlg.Controls.Add(pImg); dlg.Controls.Add(pDet); dlg.Controls.Add(pCol); dlg.Controls.Add(pFon); dlg.Controls.Add(pPan);
@@ -1135,7 +1135,7 @@ namespace Rocola
                     RefrescaRequisitos();
                     // A2: lo tocado se guarda en cuanto se deja quieto medio segundo, no solo al cerrar.
                     EmpiezaGuardadoAlMomento();
-                    tTrain.Tick += delegate { CiegoTick(); if (f3Pagina == 0) updateLabels(); if (verAhora || sinMejoras) pintaAhora(); if (eqDuenoSinHasta != 0 && !EqDuenoSinPuesto) EqDuenoSinTermina(); if (verEq && (EqDuenoModoBillar != eqModoVisto || !object.ReferenceEquals(cadenaSonando, eqCadenaVista) || eqDuenoSinHasta != 0 || bEqSin.Text != "Sin ecualizador")) refrescaEq(); if (verAfi) { string g = BandaGrande(); lAfiGrande.Text = g.Length > 0 ? "Suena: " + g : afiAviso; } GuardaAlMomento(); };
+                    tTrain.Tick += delegate { if (f3Pagina == 0) updateLabels(); if (eqDuenoSinHasta != 0 && !EqDuenoSinPuesto) EqDuenoSinTermina(); if (verEq && (EqDuenoModoBillar != eqModoVisto || eqDuenoSinHasta != 0 || bEqSin.Text != "Sin ecualizador")) refrescaEq(); GuardaAlMomento(); };   // ROCOLA OS g587: (XP) tTrain.Tick += delegate { CiegoTick(); if (f3Pagina == 0) updateLabels(); if (verAhora || sinMejoras) pintaAhora(); if (eqDuenoSinHasta != 0 && !EqDuenoSinPuesto) EqDuenoSinTermina(); if (verEq && (EqDuenoModoBillar != eqModoVisto || !object.ReferenceEquals(cadenaSonando, eqCadenaVista) || eqDuenoSinHasta != 0 || bEqSin.Text != "Sin ecualizador")) refrescaEq(); if (verAfi) { string g = BandaGrande(); lAfiGrande.Text = g.Length > 0 ? "Suena: " + g : afiAviso; } GuardaAlMomento(); }; — la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
                     tTrain.Start();
                     updateLabels();
                     dlg.MuestraModal(this);   // EN LINUX: ShowDialog(this): modal, con la rocola de duena (sus relojes, encargos y la tarjeta siguen; ella no recibe teclas ni raton)
@@ -1147,7 +1147,7 @@ namespace Rocola
                 if (changed || f3CambioGraf) { SaveConfigPrefs(); ShowToast(changed ? "Sonido actualizado" : "Imagen actualizada", Color.FromArgb(40, 130, 90)); }
                 f3CambioGraf = false;
             }
-            catch { normTarget = bkTarget; normStrength = bkStrength; normalizeOn = bkOn; excAmount = bkExc; eqAmount = bkEq; bassAmount = bkBass; videoVol = bkVid; videoAuto = bkVidA; sbrOn = bkSbr; eqAuto = bkEqA; bassAuto = bkBassA; perfilDisco = bkDsk; iaHarvestOn = bkIaDat; AplicaPerfilDisco(); if (saltaSilencios != bkSil) { saltaSilencios = bkSil; try { SiguienteConElInterruptor(); } catch { } } estereoEstrecho = bkEst; cortaSubgrave = bkSub; claridadLocal = bkCla; partesSuaves = bkSua; balanceDb = bkBal; gravesLocalDb = bkGra; agudosLocalDb = bkAgu; presenciaSala = bkPre; localAuto = bkLoA; frecuenciaSalida = bkFrec; aLaMedida = bkMed; quitaSiseo = bkSis; dseePorGenero = bkGen; canalMudo = bkMudo; quitaContinua = bkDc; quitaZumbido = bkZum; quitaPreEco = bkPreEco; suavizaEses = bkEses; estereoAuto = bkAuto; bomboSinHundir = bkBom; retumbeDinamico = bkRet; ataqueClaro = bkAta; asperezaDinamica = bkAsp; Array.Copy(bkAfiDb, afinadoDb, 8); afinadoPonderacion = bkAfiP; afinadoUsar = bkAfiU; nocheOn = bkNoche; nochePct = bkNocheP; nocheGraves = bkNocheG; nocheCorte = bkNocheC; nocheMadrugada = bkNocheM; nocheMadDesde = bkNocheMD; nocheMadPct = bkNocheMP; Array.Copy(bkEqN, eqDuenoNormal, eqDuenoNormal.Length); Array.Copy(bkEqB, eqDuenoBillar, eqDuenoBillar.Length); sinMejoras = false; try { AplicaBocinas(); ApplyNormNow(); } catch { } }   // si algo truena, deja los valores como estaban
+            catch { perfilDisco = bkDsk; AplicaPerfilDisco(); if (saltaSilencios != bkSil) { saltaSilencios = bkSil; try { SiguienteConElInterruptor(); } catch { } } localAuto = bkLoA; nocheOn = bkNoche; nochePct = bkNocheP; nocheGraves = bkNocheG; nocheCorte = bkNocheC; nocheMadrugada = bkNocheM; nocheMadDesde = bkNocheMD; nocheMadPct = bkNocheMP; Array.Copy(bkEqN, eqDuenoNormal, eqDuenoNormal.Length); Array.Copy(bkEqB, eqDuenoBillar, eqDuenoBillar.Length); }   // si algo truena, deja los valores como estaban   // ROCOLA OS g588: (XP) catch { normTarget = bkTarget; normStrength = bkStrength; normalizeOn = bkOn; excAmount = bkExc; eqAmount = bkEq; bassAmount = bkBass; videoVol = bkVid; videoAuto = bkVidA; sbrOn = bkSbr; eqAuto = bkEqA; bassAuto = bkBassA; perfilDisco = bkDsk; iaHarvestOn = bkIaDat; AplicaPerfilDisco(); if (saltaSilencios != bkSil) { saltaSilencios = bkSil; try { SiguienteConElInterruptor(); } catch { } } estereoEstrecho = bkEst; cortaSubgrave = bkSub; claridadLocal = bkCla; partesSuaves = bkSua; balanceDb = bkBal; gravesLocalDb = bkGra; agudosLocalDb = bkAgu; presenciaSala = bkPre; localAuto = bkLoA; frecuenciaSalida = bkFrec; aLaMedida = bkMed; quitaSiseo = bkSis; dseePorGenero = bkGen; canalMudo = bkMudo; quitaContinua = bkDc; quitaZumbido = bkZum; quitaPreEco = bkPreEco; suavizaEses = bkEses; estereoAuto = bkAuto; bomboSinHundir = bkBom; retumbeDinamico = bkRet; ataqueClaro = bkAta; asperezaDinamica = bkAsp; Array.Copy(bkAfiDb, afinadoDb, 8); afinadoPonderacion = bkAfiP; afinadoUsar = bkAfiU; nocheOn = bkNoche; nochePct = bkNocheP; nocheGraves = bkNocheG; nocheCorte = bkNocheC; nocheMadrugada = bkNocheM; nocheMadDesde = bkNocheMD; nocheMadPct = bkNocheMP; Array.Copy(bkEqN, eqDuenoNormal, eqDuenoNormal.Length); Array.Copy(bkEqB, eqDuenoBillar, eqDuenoBillar.Length); sinMejoras = false; try { AplicaBocinas(); ApplyNormNow(); } catch { } }   // si algo truena, deja los valores como estaban — lo que se devuelve si algo truena: la pagina de Sonido de Ctrl+F3 sin la cadena de sonido vieja ni el modo billar viejo, que se borraron el 28-11-2026 (CADENA_NUEVA.md, «La cadena vieja borrada»)
             finally { try { EqDuenoSinTermina(); } catch { } try { PantallaRocola.EscondeFlecha(); } catch { } maintMode = wasMaint; ForceFocus(); }   // EN LINUX: Cursor.Hide(): ShowCursor(FALSE) (Cursor.cs:483-486)
         }
 
@@ -1230,9 +1230,9 @@ namespace Rocola
         {
             if (lblConfig == null) return;
             string t = "CONFIGURACION DE BOTONES DE LA ROCOLA\r\n\r\n";
-            t += "Paso " + (configStep + 1) + " de " + ConfigSteps.Length + "\r\n\r\n";
+            t += "Paso " + (configStep + 1) + " de " + RocolaOsPasos().Length + "\r\n\r\n";   // ROCOLA OS g420: (XP) t += "Paso " + (configStep + 1) + " de " + ConfigSteps.Length + "\r\n\r\n"; — con Rocola OS, 10 pasos: los 8 de XP y SUBIR y BAJAR VOLUMEN (RocolaOs/RocolaOs.TeclasVolumen.cs)
             t += "Presiona en la rocola el boton para:\r\n\r\n";
-            t += ">>>   " + ConfigSteps[configStep] + "   <<<";
+            t += ">>>   " + RocolaOsPasos()[configStep] + "   <<<";   // ROCOLA OS g421: (XP) t += ">>>   " + ConfigSteps[configStep] + "   <<<"; — el paso de los 10 (RocolaOs.TeclasVolumen.cs)
             if (warn != null) t += "\r\n\r\n" + warn;
             t += "\r\n\r\n\r\n(cada boton debe ser distinto)";
             lblConfig.Text = t;
@@ -1245,11 +1245,11 @@ namespace Rocola
             if (msg.Repetida) return;   // ignora auto-repeticion (boton mantenido); EN LINUX: (msg.LParam & 0x40000000) != 0 -> msg.Repetida, el bit 30 de WM_KEYDOWN
             Tecla k = keyData & Tecla.KeyCode;   // EN LINUX: Keys -> Tecla, los mismos numeros
             if (k == Tecla.None || k == Tecla.Menu || k == Tecla.ControlKey) return;   // ignora teclas vacias/control sueltas; EN LINUX: Keys -> Tecla, los mismos numeros
-            for (int j = 0; j < configStep; j++)
+            if (RocolaOsCapturaVolumen(k)) return; for (int j = 0; j < configStep; j++)   // ROCOLA OS g423: (XP) for (int j = 0; j < configStep; j++) — los pasos 9 y 10 (el volumen; REGRESAR salta) los atiende RocolaOs.TeclasVolumen.cs
                 if (configCap[j] == k) { UpdateConfigPrompt("Ese boton ya esta usado. Presiona OTRO."); return; }
             configCap[configStep] = k;
             configStep++;
-            if (configStep >= ConfigSteps.Length) FinishConfig();
+            if (configStep >= RocolaOsPasos().Length) FinishConfig();   // ROCOLA OS g422: (XP) if (configStep >= ConfigSteps.Length) FinishConfig(); — con Rocola OS acaba tras el paso 10 (RocolaOs.TeclasVolumen.cs)
             else UpdateConfigPrompt(null);
         }
 
@@ -1319,7 +1319,7 @@ namespace Rocola
                 int x0 = (ToastW - tw) / 2;
                 using (SKPath gp = RoundRect(new Rectangle(x0, 0, tw, ToastH), 16))   // EN LINUX: RoundRect (abajo) da el SKPath (lo que era el GraphicsPath: par-impar y con la figura cerrada), soltado como en XP
                 {
-                    using (SKPaint b = PinturaXp.Pincel(back)) Pixel.Rellena(g, gp, b, suave);   // EN LINUX: SolidBrush -> SKPaint con su color (Nativo/PinturaXp.cs) y FillPath (Nativo/Pixel.cs) con ese SKPath, directo
+                    using (SKPaint b = PinturaXp.Pincel(RocolaOsVidrio.Con(RocolaOsVidrio.Buscador, back))) Pixel.Rellena(g, gp, b, suave);   // EN LINUX: SolidBrush -> SKPaint con su color (Nativo/PinturaXp.cs) y FillPath (Nativo/Pixel.cs) con ese SKPath, directo   // ROCOLA OS g365: (XP) using (SKPaint b = PinturaXp.Pincel(back)) Pixel.Rellena(g, gp, b, suave);   // EN LINUX: SolidBrush -> SKPaint con su color (Nativo/PinturaXp.cs) y FillPath (Nativo/Pixel.cs) con ese SKPath, directo — VI6: el relleno del aviso de color baja a 0,82 de su alfa para dejar ver lo de detras desenfocado (RocolaOs/RocolaOs.CieloVidrio.cs); apagado o sin ROCOLA_OS, el color tal cual
                     using (SKPaint pe = PinturaXp.Pluma(Color.FromArgb(70, 255, 255, 255), 1.5f)) Pixel.Traza(g, gp, pe, suave);   // filo claro: lo despega del fondo; EN LINUX: Pen -> SKPaint de trazo (inglete y puntas planas, Nativo/PinturaXp.cs) y DrawPath (Nativo/Pixel.cs) con ese SKPath, directo
                 }
                 using (SKPaint b = PinturaXp.Pincel(Color.White))   // EN LINUX: SolidBrush -> SKPaint
@@ -1402,7 +1402,7 @@ namespace Rocola
             }
             // no repetir lo mismo dos veces seguidas (lo ultimo en sonar/encolar)
             PlayItem last = (queue.Count > 0) ? queue[queue.Count - 1] : nowPlaying;
-            if (last != null && string.Equals(last.PathKey(), it.PathKey(), StringComparison.OrdinalIgnoreCase)) return AddResult.Repeat;
+            if (last != null && (string.Equals(last.PathKey(), it.PathKey(), StringComparison.OrdinalIgnoreCase) || RocolaOsMismaCancion(last, it))) return AddResult.Repeat;   // ROCOLA OS g230: (XP) if (last != null && string.Equals(last.PathKey(), it.PathKey(), StringComparison.OrdinalIgnoreCase)) return AddResult.Repeat; — con el modo Spotify, una de Spotify y una tuya que son la misma grabacion cuentan como la misma (RocolaOs/RocolaOs.SpotifyRepetida.cs); sin el modo, false
             queue.Add(it); RefrescaCola(); PrecalientaSiguiente();
             // EL TURNO SE APUNTA AQUI Y NO EN EL AVISO, a proposito: aqui la cola esta como quedo justo
             // al meterla, y unas lineas mas abajo PlayNext puede sacar la primera y correrlo todo.

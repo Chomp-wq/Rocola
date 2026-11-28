@@ -1393,7 +1393,7 @@ namespace Rocola
                 busW = Math.Min(BuscaView.Ancho(filaH), Math.Max(0, barraDer - busX));
                 busX = SitioBusca(W, busW, busX, barraDer);
                 buscaView.SetBounds(busX, 8, busW, filaH);
-                buscaView.Visible = (busW >= 120 && !videoOn);
+                buscaView.Visible = (busW >= 120 && !videoOn && !RocolaOsParedSinCasillas());   // ROCOLA OS g262: (XP) buscaView.Visible = (busW >= 120 && !videoOn); — en una pared del buscador (la letra que la barra no tiene) ni BUSCAR ni AYUDA ni sus brillos: la cabecera se queda con su sitio (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)
             }
             int finBusca = busX + busW;
 #if ROCOLA_GPU
@@ -1602,7 +1602,7 @@ namespace Rocola
         {
             if (scanner != null && scanner.IsBusy) return;   // ya hay un escaneo en curso (doble F5): ignorar
             CancelaPlanesBiblioteca(); // despertar los planes antes de vaciar la biblioteca de la generacion anterior
-            ++preScanGen; ++durScanGen; // descartar tambien sus publicaciones ya encoladas en la pantalla
+            ++durScanGen; // descartar tambien sus publicaciones ya encoladas en la pantalla   // ROCOLA OS g602: (XP) ++preScanGen; ++durScanGen; // descartar tambien sus publicaciones ya encoladas en la pantalla — sin el repaso de fondo de XP (se borro el 28-11-2026: mide la cadena nueva)
             InvalidateCoverMemory();   // F5/nuevo disco: una portada reemplazada no puede quedarse congelada en RAM
             libBuilding = true;   // desde aqui y hasta Completed, las listas son del worker
             if (searchOpen) CloseSearch();            // un re-escaneo invalida lo que el buscador muestra
@@ -1954,7 +1954,7 @@ namespace Rocola
                 return true;
             }
 
-            lastInput = DateTime.Now;   // cualquier tecla reinicia la inactividad
+            if (RocolaOsTeclaVolumen(keyData, msg)) return true; lastInput = DateTime.Now;   // ROCOLA OS g424: (XP) lastInput = DateTime.Now;   // cualquier tecla reinicia la inactividad — un boton de volumen (el del asistente o las teclas multimedia) solo sube o baja el volumen: ni despierta la atraccion, ni reinicia la inactividad (un disco abierto se cierra igual a los 30 s), ni hace otra cosa (RocolaOs.TeclasVolumen.cs)
             lastInputTick = Environment.TickCount;   // el precalentador de miniaturas pausa si hay actividad
 #if ROCOLA_GPU
             if (gpuEnabled && gpuPanel != null) gpuPanel.TouchUi();
@@ -2041,7 +2041,7 @@ namespace Rocola
                 return true;
             }
 #endif
-            if (keyData == (Tecla.Control | Tecla.F2))   // Ctrl+F2 = gestor de carpetas de musica (agregar/quitar; otros discos); EN LINUX: Keys -> Tecla, los mismos numeros
+            if (RocolaOsCtrlF4(keyData)) return true; if (keyData == (Tecla.Control | Tecla.F2))   // ROCOLA OS g85: (XP) if (keyData == (Tecla.Control | Tecla.F2)) — Ctrl+F4 abre la ventana de Rocola OS con las mismas reglas que Ctrl+F2 y Ctrl+F3 (RocolaOs/RocolaOs.Ventana.cs; sin ROCOLA_OS, false). Ctrl+F2 = gestor de carpetas de musica (agregar/quitar; otros discos); EN LINUX: Keys -> Tecla, los mismos numeros
             {
                 ShowMusicDirManager();
                 return true;
@@ -2075,7 +2075,7 @@ namespace Rocola
             // para volver a abrir o cerrar hay que soltar y apretar otra vez.
             if (IsUp(kc) && BackHeld())
             {
-                if (disparoBuscador.Pide() && (searchOpen || TopeBuscadorDeja())) ToggleSearch();
+                if (disparoBuscador.Pide() && (searchOpen || (!RocolaOsSinBuscadorNuevo() && TopeBuscadorDeja()))) ToggleSearch();   // ROCOLA OS g279: (XP) if (disparoBuscador.Pide() && (searchOpen || TopeBuscadorDeja())) ToggleSearch(); — con Rocola OS no se abre OTRO buscador dentro de una pared del buscador ni de un disco abierto desde el (cerrar el abierto sigue igual; no gasta una apertura del tope)
                 return true;
             }
 
@@ -2116,7 +2116,7 @@ namespace Rocola
                         searchOverlay.PressSelected();
                     return true;
                 }
-                if (IsBack(kc)) { searchOverlay.Backspace(); return true; }   // REGRESAR = borrar letra; cerrar = REGRESAR+ARRIBA
+                if (IsBack(kc)) { if (!RocolaOsSpotifyTragaRegresar(msg.Repetida)) searchOverlay.Backspace(); return true; }   // ROCOLA OS g57: (XP) if (IsBack(kc)) { searchOverlay.Backspace(); return true; }   // REGRESAR = borrar letra; cerrar = REGRESAR+ARRIBA — al volver al buscador desde una pared o un disco del buscador con REGRESAR, su repeticion (el rojo mantenido) no borra lo escrito (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; sin el modo, siempre Backspace, como XP)
                 // letras, numeros, Ñ, acentos, comillas, espacio y BORRAR los entrega KeyPress (admite TODO caracter)
                 return false;   // EN LINUX: base.ProcessCmdKey(ref msg, keyData): la de un Form sin menus ni aceleradores da false (Control.cs:9440-9454, ContainerControl.cs:1190-1208, Form.cs:4862-4895) y la tecla sigue a KeyDown y KeyPress
             }
@@ -2138,7 +2138,7 @@ namespace Rocola
                 if (IsRight(kc)) { MoveSong(rpc); return true; }      // pagina siguiente
 #endif
                 if (IsOK(kc)) { EnqueueSelectedSong(); return true; }
-                if (IsBack(kc)) { BackToAlbums(); return true; }
+                if (IsBack(kc)) { if (!RocolaOsSpotifyDiscoRegresa()) BackToAlbums(); return true; }   // ROCOLA OS g54: (XP) if (IsBack(kc)) { BackToAlbums(); return true; } — un disco de Spotify abierto desde el buscador que no estaba en la letra de Spotify vuelve al buscador (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; lo demas y sin el modo, BackToAlbums de XP)
             }
             else
             {
@@ -2149,7 +2149,7 @@ namespace Rocola
                 if (IsUp(kc)) { if (!BackHeld()) NextPage(); return true; }
                 if (IsDown(kc)) { if (!BackHeld()) PrevPage(); return true; }
                 if (IsOK(kc)) { List<Album> l = CurrentList(); if (selAlbumIndex >= 0 && selAlbumIndex < l.Count) EnterAlbum(l[selAlbumIndex]); return true; }
-                if (IsBack(kc)) { return true; }
+                if (IsBack(kc)) { RocolaOsSpotifyParedRegresa(msg.Repetida); return true; }   // ROCOLA OS g53: (XP) if (IsBack(kc)) { return true; } — en una pared del buscador (la de un artista de Spotify, «mas en Spotify» o «Todos los discos de...»), REGRESAR (no su repeticion) vuelve al buscador con lo escrito y la misma eleccion (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; en las de XP y sin el modo, nada, como XP)
             }
             return false;   // EN LINUX: base.ProcessCmdKey(ref msg, keyData): la de un Form sin menus ni aceleradores da false (Control.cs:9440-9454, ContainerControl.cs:1190-1208, Form.cs:4862-4895) y la tecla sigue a KeyDown y KeyPress
         }
@@ -2186,7 +2186,7 @@ namespace Rocola
                 return "no se encuentra el archivo (¿se desconectó el disco?)";
             if (ex is UnauthorizedAccessException) return "Windows no deja leer el archivo";
             if (ex is EndOfStreamException) return "el archivo está incompleto o dañado";
-            if (ex is IOException) return "no se pudo leer el archivo del disco";
+            if (ex is IOException) return ex is RocolaOsConvirtiendo ? RocolaOsConvirtiendo.Motivo : "no se pudo leer el archivo del disco";   // ROCOLA OS g113: (XP) if (ex is IOException) return "no se pudo leer el archivo del disco"; — la pedida que aun se esta convirtiendo a WAV (funcion «convierte») lo dice asi
             if (ex is System.Runtime.InteropServices.COMException) return "el reproductor de Windows no lo pudo abrir";
             if (ex is FormatException || ex is InvalidDataException || ex is InvalidOperationException
                 || ex is ArgumentException || ex is NotSupportedException)
@@ -2242,8 +2242,8 @@ namespace Rocola
 
         private void AddSong(Track t, Album disc)
         {
-            if (t == null) return;
-            PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = disc;
+            if (t == null || RocolaOsSpotifyCatalogoPone(t, disc)) return;   // ROCOLA OS g42: (XP) if (t == null) return; — PONER en un disco de Spotify la pide por I6 (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, false)
+            PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = RocolaOsMejoresDisco(t, disc);   // ROCOLA OS g407: (XP) PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = disc; — una cancion tuya dentro de «LAS MEJORES CANCIONES DE ARTISTA» se pide con su disco de verdad, no con el de la lista (RocolaOs/RocolaOs.Mejores.cs; las demas, disc)
             AddResult r = AddItem(it);
             if (r == AddResult.Added) ShowSongAddedToast(false);
             else if (r == AddResult.NoCredit) { if (!InvitaSinCredito(it)) ShowToast("Inserta una moneda", Color.FromArgb(200, 130, 35)); }
@@ -2522,10 +2522,10 @@ namespace Rocola
             if (panelSongs != null && panelSongs.Visible && !videoOn && !searchOpen && !maintMode
                 && (lblConfig == null || !lblConfig.Visible)
                 && (DateTime.Now - lastInput).TotalSeconds >= DiscoIdleSecs)
-            { BackToAlbums(); return; }
+            { if (!RocolaOsSpotifyDiscoInactivo()) BackToAlbums(); return; }   // ROCOLA OS g248: (XP) { BackToAlbums(); return; } — un disco de Spotify abierto desde el buscador o desde una pared del buscador, a los 30 s sin tocar nada, cierra todo y queda la pared de XP de antes de abrir el buscador (RocolaOs/RocolaOs.BuscadorMas.cs; de XP, false)
 
             // VIDEO A PANTALLA COMPLETA tras inactividad (para apreciarlo mejor)
-            if (videoOn && !videoFull && (DateTime.Now - lastInput).TotalSeconds > 8) EnterVideoFull();
+            if (RocolaOsSpotifyParedInactiva()) return; if (videoOn && !videoFull && (DateTime.Now - lastInput).TotalSeconds > 8) EnterVideoFull();   // ROCOLA OS g249: (XP) if (videoOn && !videoFull && (DateTime.Now - lastInput).TotalSeconds > 8) EnterVideoFull(); — una pared del buscador a los 60 s sin tocar nada se cierra toda (con el buscador) y queda la pared de XP de antes (RocolaOs/RocolaOs.BuscadorMas.cs; de XP, false)
             if (videoFull)
             {
                 if (lblAttract != null)

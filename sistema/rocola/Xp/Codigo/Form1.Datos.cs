@@ -98,7 +98,7 @@ namespace Rocola
                         ReadStartupTableRecords(reader, table, data);
                 }
                 catch (OperationCanceledException) { return null; }
-                catch { if (table == 8) { data.Fuentes.Clear(); data.FuentesEstado = 2; } }   // ninguna tabla parcial
+                catch { }   // ninguna tabla parcial   // ROCOLA OS g594: (XP) catch { if (table == 8) { data.Fuentes.Clear(); data.FuentesEstado = 2; } }   // ninguna tabla parcial — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             }
             if (load.Cancelled) return null;
             ComputeEqAverage(data.Eq, ref data.Average, ref data.Healthy, ref data.OnlyHealthy);
@@ -194,8 +194,8 @@ namespace Rocola
             RecuperaGuardadosCortados();   // antes de leer nada (ver PublicaGuardadoSeguro)
             try
             {
-                startupLoad = CreateStartupLoad(new string[] { LoudFile(), EqFile(), IaDoneFile(),
-                    DeepDoneFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt"), LibStatsFile(), IntegFile(), FuentesFile() });
+                startupLoad = CreateStartupLoad(new string[] { LoudFile(), EqFile(), null,   // ROCOLA OS g595: (XP) startupLoad = CreateStartupLoad(new string[] { LoudFile(), EqFile(), IaDoneFile(), — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
+                    null, DurFastFile(), RutaDatos("rocola_incompatibles.txt"), LibStatsFile(), IntegFile() });   // ROCOLA OS g596: (XP) DeepDoneFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt"), LibStatsFile(), IntegFile(), FuentesFile() }); — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             }
             catch { startupLoad = null; }   // no cambia el arranque si no se pudo crear el trabajador
         }
@@ -220,7 +220,7 @@ namespace Rocola
             if (data == null || startupClosing) return false;
             // Solo el hilo UI publica referencias. No hay Merge ni copia de cientos de miles de filas.
             loudCache = data.Loud; durCache = data.Dur; durFast = data.Fast; eqCache = data.Eq;
-            iaDone = data.Ia; deepDone = data.Deep; incompatibleLogged = data.Incompatible;
+            incompatibleLogged = data.Incompatible;   // ROCOLA OS g597: (XP) iaDone = data.Ia; deepDone = data.Deep; incompatibleLogged = data.Incompatible; — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             if (data.IntegEstado == 0) LoadIntegCache();   // el trabajador no la leyo: se lee aqui
             else { lock (integCerrojo) integCache = data.Integ; integAjenas = data.IntegAjenas; integEstado = data.IntegEstado; }
             eqCacheVer = data.EqVersion; eqAvg = data.Average;
@@ -654,7 +654,7 @@ namespace Rocola
             sb.Append("luna=").Append(lunaOn ? "1" : "0").Append("\r\n");
             sb.Append("eq_dueno=").Append(EqDuenoTexto(eqDuenoNormal)).Append("\r\n");
             sb.Append("eq_dueno_billar=").Append(EqDuenoTexto(eqDuenoBillar)).Append("\r\n");
-            sb.Append("local_auto=").Append(LocalAutoAGuardar ? "1" : "0").Append("\r\n");   // durante «Comparar a ciegas», el de antes (CompararCiegas.cs)
+            sb.Append("local_auto=").Append(localAuto ? "1" : "0").Append("\r\n");   // ROCOLA OS g560: (XP) sb.Append("local_auto=").Append(LocalAutoAGuardar ? "1" : "0").Append("\r\n");   // durante «Comparar a ciegas», el de antes (CompararCiegas.cs) — el modo billar (la B de la cadena nueva) se guarda tal cual: «Comparar a ciegas» se borro con la cadena vieja (28-11-2026)
             sb.Append("fundido=").Append(crossfadeSec.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
             for (int i = 0; i < extraMusicDirs.Count; i++) sb.Append("dir=").Append(extraMusicDirs[i]).Append("\r\n");
             return sb.ToString();
@@ -779,7 +779,7 @@ namespace Rocola
         private void RecuperaGuardadosCortados()
         {
             string[] rutas = { ConfigFile, KeysFile(), LoudFile(), EqFile(), IntegFile(), LibStatsFile(), LibCacheFile(),
-                               LetterTintFile(), IaDoneFile(), DeepDoneFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt"), FuentesFile() };
+                               LetterTintFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt") };   // ROCOLA OS g598: (XP) LetterTintFile(), IaDoneFile(), DeepDoneFile(), DurFastFile(), RutaDatos("rocola_incompatibles.txt"), FuentesFile() }; — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             for (int i = 0; i < rutas.Length; i++)
             {
                 string bak = rutas[i] + ".bak";
@@ -1363,7 +1363,7 @@ namespace Rocola
             if (gen != durScanGen) return;
             bool cambia = AplicaTintesNuevos(letras, etiquetas, discos, etDiscos);
             if (cambia) RecalculaGenerosArtista();   // no reconstruir filtros con votos repetidos
-            if (ultimo) { tintesPend = false; GuardaTintes(firma); ActualizaGenerosIa(true); }   // el paseo termino: los generos interpretados, ya completos, para la IA
+            if (ultimo) { tintesPend = false; GuardaTintes(firma); }   // el paseo termino   // ROCOLA OS g599: (XP) if (ultimo) { tintesPend = false; GuardaTintes(firma); ActualizaGenerosIa(true); }   // el paseo termino: los generos interpretados, ya completos, para la IA — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             if (cambia) RecalculaLetras();
         }
 
@@ -1728,7 +1728,7 @@ namespace Rocola
         // config, mapa de botones y el modelo de IA. Se copia a respaldo\<fecha>\ (y a respaldo_dir= si se
         // configuro, idealmente OTRO disco), guardando los 3 dias mas recientes. Las tablas/modelos pueden ocupar MB:
         // solo se capturan handles y longitudes aqui; copia, hashes y Flush ceden en un trabajador de baja prioridad.
-        private string BackupBaseDir() { return DatosGrandes.Ruta("respaldo"); }   // EN LINUX: (XP) RutaDatos(...): con ROCOLA_IA_DATOS, en el disco de la rocola: tres copias de las tablas son hasta unos 150 MB con 20 000 canciones, y una copia dentro de lo aprendido (datos.img) se perderia con el (Nativo/DatosGrandes.cs)
+        private string BackupBaseDir() { return DatosGrandes.Ruta("respaldo"); }   // ROCOLA OS g06: (XP) private string BackupBaseDir() { return RutaDatos("respaldo"); } — con ROCOLA_IA_DATOS, en el disco de la rocola: tres copias de las tablas son hasta unos 150 MB con 20 000 canciones, y una copia dentro de lo aprendido (datos.img) se perderia con el (Nativo/DatosGrandes.cs)
         private void BackupLearnedData()
         {
             string sp = CarpetaDatos, second = backupDir, baseDir = BackupBaseDir();
@@ -1736,7 +1736,7 @@ namespace Rocola
                 LoudFile(), EqFile(), LibStatsFile(), LibCacheFile(), ConfigFile, KeysFile(),
                 Path.Combine(sp, "rocola_incompatibles.txt"),
                 DurFastFile(), LetterTintFile(),   // sin este, la barra tendria que releer el ID3 de toda la biblioteca
-                IntegFile(), FuentesFile()   // medidas + firmas: deben viajar juntas al restaurar
+                IntegFile()   // las medidas de XP que aun se leen   // ROCOLA OS g600: (XP) IntegFile(), FuentesFile()   // medidas + firmas: deben viajar juntas al restaurar — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             };
             RespaldoCapturado captura;
             try { captura = CapturaRespaldo(files); }   // antes del primer guardado de esta sesion
@@ -2121,7 +2121,7 @@ namespace Rocola
         // Registra una reproduccion pedida (algo que entro a la cola con exito).
         private void RecordPlay(PlayItem it)
         {
-            if (it == null) return;
+            if (it == null || RocolaOsSpotifyNoCuenta(it)) return;   // ROCOLA OS g20: (XP) if (it == null) return; — lo de Spotify no cuenta para lo mas sonado ni las estadisticas (regla del 6-11-2026; RocolaOs/RocolaOs.SpotifyPide.cs); apagado, false
             statsTotal++;
             if (it.IsVideo)
             {
@@ -2661,7 +2661,7 @@ namespace Rocola
 
             // Un append que fallo vuelve a poner sus lineas en la cola. Segundo intento corto: cubre una
             // desconexion momentanea sin convertir el cierre en una espera indefinida.
-            try { SaveIaDone(); SaveDeepDone(); SaveDurFast(); } catch { }
+            try { SaveDurFast(); } catch { }   // ROCOLA OS g601: (XP) try { SaveIaDone(); SaveDeepDone(); SaveDurFast(); } catch { } — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             WaitDataWrites(5000);
         }
     }

@@ -429,7 +429,7 @@ Codigo/ unas 11 500 lineas, SOLO quitadas (comprobado con un diff por archivo co
 | La ficha «Biblioteca» ya no es una octava pestana de Ctrl+F4: es un boton de la hoja «Cadena» («La biblioteca: la ficha de calidad...», con «Volver a la cadena»), siempre a la vista; las siete pestanas no se mueven (`biblioteca_hoja=` ya no hace falta) | `RocolaOs.CadenaNuevaHoja.cs`, `RocolaOs.MedidaFichaHoja.cs` |
 | La LISTA 2 de la papelera (`papelera=2` en `rocola_cadena_vieja.txt`): `rocola_afondo.txt`, `rocola_calidad.txt`, `rocola_fuentes.txt` y sus `.bak`, y el `.bak` de `rocola_ia_hechas.txt`. SE QUEDAN, solo para leer (la estimacion inicial de lo que la medida nueva aun no mide, como pidio el dueno en la decision (5)): `rocola_volumen.txt`, `rocola_eq.txt`, `rocola_sonoridad.txt` y `rocola_spotify_niveles.txt`; ya no las escribe nadie | `RocolaOs.CadenaVieja.cs` |
 
-LA BASE NUEVA DE LOS GANCHOS: un commit con Codigo/ como 8c8cba0 MENOS lo de arriba (solo lineas quitadas) y TODOS los ganchos devueltos (Codigo/,
+LA BASE NUEVA DE LOS GANCHOS: 966740d, un commit con Codigo/ como 8c8cba0 MENOS lo de arriba (solo lineas quitadas) y TODOS los ganchos devueltos (Codigo/,
 Nativo/ y Plataforma/, como 8c8cba0); encima, el commit con los ganchos que quedan en su linea nueva (`GANCHOS.tsv`: de 246 a 218; se fueron
 g01-g05, g23, g24, g61, g62, g250-g254, g430-g437, g441-g445, g465 y g550 con lo que tocaban; nuevos g560-g611) y `ganchos.py` con esa base de
 fabrica. Como 8c8cba0, la base no compila sola (sus lineas de antes llaman a lo de Rocola OS que el commit siguiente pone): es la referencia de
