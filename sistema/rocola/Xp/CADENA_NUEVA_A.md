@@ -261,7 +261,7 @@ y las senales de `mejoras.py`, y las escenas `a441e noche2 espera copiase` con l
 | copias | por la etiqueta, las cinco del mismo nombre juntas y la «(En vivo)» aparte; la de 128 kbps y la de 320, la misma grabacion (r 1,000, tono 0,21 dB) y suena la de 320 (agudos hasta 20 000 frente a 15 500 Hz); el remasterizado (otro tono, 1,76 dB), otra grabacion (r 0,06) y la de 1,5 s mas, no |
 | a441e | la rocola de verdad: las dos pistas de un disco de 22,05 kHz y una de 48 kHz convertidas al entrar; la tarjeta solo se abrio a 44 100 Hz y una sola vez (un solo ARRANCA para las tres) |
 | noche2 | de noche desde el arranque: la aplastada baja 6,10 LU y el bolero 4,80 frente a su nivel de dia (1,30 de diferencia; sin la compensacion, unos 2,5) |
-| espera | con la rocola callada y sin el repaso, espero 2412 ms (JIT, la primera medida del programa) y empezo con su ganancia medida, a -18,0 LUFS (ffmpeg); con el tope en 1 ms, la estimacion y lo dice |
+| espera | con la rocola callada y sin el repaso, espero 155 ms en NativeAOT (2412 en JIT, la primera medida del programa) y empezo con su ganancia medida, a -18,0 LUFS (ffmpeg); con el tope en 1 ms, la estimacion y lo dice |
 | copiase | dos copias (128 y 320 kbps) y una «(En vivo)»: al pedir la peor sono la de 320 con su medida (agudos de 16,5 a 19 kHz a -4,8 dB de los de 4-8 kHz en lo que sono; la de 128 corta en 15 kHz), lo que suena es la pedida (su ruta y su disco), la otra copia no entra detras (sin cobrar) y la «(En vivo)» si; rocola_copias.txt de 12 campos |
 
 ## Lo no comprobado y lo que queda
