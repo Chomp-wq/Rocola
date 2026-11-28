@@ -37,6 +37,7 @@ namespace Rocola
                     if (a.Length >= 2 && a[0] == "clave") { for (int i = 1; i < a.Length; i++) Clave(a[i]); return 0; }
                     if (a.Length >= 2 && a[0] == "silencios") { for (int i = 1; i < a.Length; i++) Silencios(a[i]); return 0; }
                     if (a.Length == 2 && a[0] == "estimab") return EstimaB(a[1]);
+                    if (a.Length == 2 && a[0] == "sondas") return Sondas(a[1]);
                     if (a.Length == 1 && a[0] == "tapa") return Tapa();
                     if (a.Length == 1 && a[0] == "filtros") return Filtros();
                     if (a.Length == 1 && a[0] == "picoreal") return PicoReal();
@@ -322,6 +323,30 @@ namespace Rocola
                 while (i + 4 <= b.Length) { if (!RocolaOsCuadroMp3.Lee(b, i, b.Length, out c) || i + c.Largo > b.Length) { i++; continue; } Buffer.BlockCopy(b, i, q, 0, c.Largo); l.Cuadro(q, c.Largo, null, false); RocolaOsCrcMp3.CuadroBien(q, c.Largo, c); i += c.Largo; }
             }
 
+            // ---------------- sondas: las del EQ del dueno con AVX (sin AVX2: el A4 y el A10) frente a la escalar, bit a bit, y lo que cuestan
+            private static int Sondas(string mp3)
+            {
+                RocolaOsFuenteFlotante f = new RocolaOsFuenteFlotante(mp3, false, false);
+                float[] x; int tasa = f.WaveFormat.SampleRate;
+                try { x = LeeTodo(f); } finally { f.Dispose(); }
+                double seg = x.Length / 2.0 / tasa, tv = 1e9, te = 1e9;
+                float[] pv = null, pe = null;
+                for (int k = 0; k < 3; k++)
+                {
+                    RocolaOsMedidor.SinVectores = false; bool con = RocolaOsMedidor.ConVectores;
+                    double c0 = CpuMs(); RocolaOsMedidor m = new RocolaOsMedidor(tasa); for (int o = 0; o < x.Length; o += 8192) m.Procesa(x, o, Math.Min(8192, x.Length - o));
+                    RocolaOsMedidaNueva r = new RocolaOsMedidaNueva(); m.Cierra(r); tv = Math.Min(tv, CpuMs() - c0); pv = r.PicosEq;
+                    RocolaOsMedidor.SinVectores = true;
+                    c0 = CpuMs(); m = new RocolaOsMedidor(tasa); for (int o = 0; o < x.Length; o += 8192) m.Procesa(x, o, Math.Min(8192, x.Length - o));
+                    r = new RocolaOsMedidaNueva(); m.Cierra(r); te = Math.Min(te, CpuMs() - c0); pe = r.PicosEq;
+                    RocolaOsMedidor.SinVectores = false;
+                    if (k == 0) Console.WriteLine("SONDAS avx=" + (System.Runtime.Intrinsics.X86.Avx.IsSupported ? 1 : 0) + " avx2=" + (System.Runtime.Intrinsics.X86.Avx2.IsSupported ? 1 : 0) + " vector256=" + (System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated ? 1 : 0) + " con_vectores=" + (con ? 1 : 0));
+                }
+                bool iguales = pv != null && pe != null && pv.Length == pe.Length;
+                for (int b = 0; iguales && b < pv.Length; b++) if (BitConverter.SingleToInt32Bits(pv[b]) != BitConverter.SingleToInt32Bits(pe[b])) iguales = false;
+                Console.WriteLine("SONDAS " + Path.GetFileName(mp3) + " iguales=" + (iguales ? 1 : 0) + " medidor_vectores_ms_por_s=" + N(tv / seg, "0.00") + " medidor_escalar_ms_por_s=" + N(te / seg, "0.00"));
+                return 0;
+            }
             // ---------------- perfil: donde se va el tiempo de la medida de una cancion (ms de procesador por segundo de musica, la mejor de 3)
             private static double Lee(ISampleProvider s) { float[] b = new float[RocolaOsMideBloque]; long n = 0; int k; while ((k = s.Read(b, 0, b.Length)) > 0) n += k; return n; }
             private static void Perfil(string mp3)

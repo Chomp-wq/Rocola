@@ -178,10 +178,13 @@ namespace Rocola
         private bool sondaVLista;
         private void Sondas(float[] x, int o, int fin)
         {
-            if (System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated && EcualizadorDueno.Bandas <= 12) { SondasV(x, o, fin); return; }
+            // (Avx.IsSupported, no Vector256.IsHardwareAccelerated: esa pide AVX2, que NO tienen ni el A4 ni el A10; con ella la del A4 iba por la escalar)
+            if (System.Runtime.Intrinsics.X86.Avx.IsSupported && EcualizadorDueno.Bandas <= 12 && !SinVectores) { SondasV(x, o, fin); return; }
             SondasEscalar(x, o, fin);
         }
-        private void SondasV(float[] x, int o, int fin)
+        internal static bool SinVectores;   // (solo la prueba: la escalar, para comparar bit a bit)
+        internal static bool ConVectores { get { return System.Runtime.Intrinsics.X86.Avx.IsSupported && EcualizadorDueno.Bandas <= 12 && !SinVectores; } }
+        private unsafe void SondasV(float[] x, int o, int fin)
         {
             const int B = EcualizadorDueno.Bandas;
             if (!sondaVLista)
@@ -205,18 +208,22 @@ namespace Rocola
                 var y1a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so); var y1b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 4); var y1c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 8);
                 var y2a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 12); var y2b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 16); var y2c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 20);
                 var pa = System.Runtime.Intrinsics.Vector256<double>.Zero; var pb = pa; var pc = pa;
+                // (solo AVX: las mismas cuentas en el mismo orden que la escalar, sin FMA: el mismo resultado bit a bit)
+                double bx1 = x1, bx2 = x2;
+                var v1 = System.Runtime.Intrinsics.X86.Avx.BroadcastScalarToVector256(&bx1); var v2 = System.Runtime.Intrinsics.X86.Avx.BroadcastScalarToVector256(&bx2);
+                var abs = System.Runtime.Intrinsics.Vector256.Create(0x7FFFFFFFFFFFFFFFL).AsDouble();
                 for (int i = o + ch; i < fin; i += 2)
                 {
                     double v = x[i];
-                    var vv = System.Runtime.Intrinsics.Vector256.Create(v); var v1 = System.Runtime.Intrinsics.Vector256.Create(x1); var v2 = System.Runtime.Intrinsics.Vector256.Create(x2);
-                    var ya = c0a * vv + c1a * v1 + c2a * v2 - d1a * y1a - d2a * y2a;
-                    var yb = c0b * vv + c1b * v1 + c2b * v2 - d1b * y1b - d2b * y2b;
-                    var yc = c0c * vv + c1c * v1 + c2c * v2 - d1c * y1c - d2c * y2c;
+                    var vv = System.Runtime.Intrinsics.X86.Avx.BroadcastScalarToVector256(&v);
+                    var ya = M(c0a, vv, c1a, v1, c2a, v2, d1a, y1a, d2a, y2a);
+                    var yb = M(c0b, vv, c1b, v1, c2b, v2, d1b, y1b, d2b, y2b);
+                    var yc = M(c0c, vv, c1c, v1, c2c, v2, d1c, y1c, d2c, y2c);
                     y2a = y1a; y1a = ya; y2b = y1b; y1b = yb; y2c = y1c; y1c = yc;
-                    pa = System.Runtime.Intrinsics.Vector256.Max(pa, System.Runtime.Intrinsics.Vector256.Abs(ya));
-                    pb = System.Runtime.Intrinsics.Vector256.Max(pb, System.Runtime.Intrinsics.Vector256.Abs(yb));
-                    pc = System.Runtime.Intrinsics.Vector256.Max(pc, System.Runtime.Intrinsics.Vector256.Abs(yc));
-                    x2 = x1; x1 = v;
+                    pa = System.Runtime.Intrinsics.X86.Avx.Max(pa, System.Runtime.Intrinsics.X86.Avx.And(ya, abs));
+                    pb = System.Runtime.Intrinsics.X86.Avx.Max(pb, System.Runtime.Intrinsics.X86.Avx.And(yb, abs));
+                    pc = System.Runtime.Intrinsics.X86.Avx.Max(pc, System.Runtime.Intrinsics.X86.Avx.And(yc, abs));
+                    v2 = v1; v1 = vv; x2 = x1; x1 = v;
                 }
                 y1a.StoreUnsafe(ref sv, so); y1b.StoreUnsafe(ref sv, so + 4); y1c.StoreUnsafe(ref sv, so + 8);
                 y2a.StoreUnsafe(ref sv, so + 12); y2b.StoreUnsafe(ref sv, so + 16); y2c.StoreUnsafe(ref sv, so + 20);
@@ -231,6 +238,17 @@ namespace Rocola
                     if (Math.Abs(sondaVSt[q]) < 1e-25 && Math.Abs(sondaVSt[q + 12]) < 1e-25) { sondaVSt[q] = 0; sondaVSt[q + 12] = 0; }
                 }
             }
+        }
+        // c0 v + c1 x1 + c2 x2 - d1 y1 - d2 y2, de izquierda a derecha (como la escalar)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private static System.Runtime.Intrinsics.Vector256<double> M(System.Runtime.Intrinsics.Vector256<double> c0, System.Runtime.Intrinsics.Vector256<double> v, System.Runtime.Intrinsics.Vector256<double> c1, System.Runtime.Intrinsics.Vector256<double> v1,
+            System.Runtime.Intrinsics.Vector256<double> c2, System.Runtime.Intrinsics.Vector256<double> v2, System.Runtime.Intrinsics.Vector256<double> d1, System.Runtime.Intrinsics.Vector256<double> y1,
+            System.Runtime.Intrinsics.Vector256<double> d2, System.Runtime.Intrinsics.Vector256<double> y2)
+        {
+            var s = System.Runtime.Intrinsics.X86.Avx.Add(System.Runtime.Intrinsics.X86.Avx.Multiply(c0, v), System.Runtime.Intrinsics.X86.Avx.Multiply(c1, v1));
+            s = System.Runtime.Intrinsics.X86.Avx.Add(s, System.Runtime.Intrinsics.X86.Avx.Multiply(c2, v2));
+            s = System.Runtime.Intrinsics.X86.Avx.Subtract(s, System.Runtime.Intrinsics.X86.Avx.Multiply(d1, y1));
+            return System.Runtime.Intrinsics.X86.Avx.Subtract(s, System.Runtime.Intrinsics.X86.Avx.Multiply(d2, y2));
         }
         private void SondasEscalar(float[] x, int o, int fin)
         {
