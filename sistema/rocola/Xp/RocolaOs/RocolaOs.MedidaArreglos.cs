@@ -295,12 +295,6 @@ namespace Rocola
             if (ana != null)
             {
                 if (f.Tasa <= 0) f.Tasa = tasa;
-                f.CorteHz = (float)ana.CorteHz; f.HuecosPct = (float)ana.HuecosPct;
-                float pe; f.PreEco = ana.PreEco(out pe); f.PreEcoMs = float.IsNaN(pe) ? -1 : pe;
-                f.LadoDb = (float)ana.LadoDb; f.SubDb = (float)ana.SubDb;
-                bool suena = ana.EnergiaCentro > 1e-9;
-                f.Mono = ana.Canales == 2 && suena && f.LadoDb <= RocolaOsFicha.MonoLadoDb && f.CanalMudo < 0 && !f.Invertido;
-                f.Subsonico = suena && f.SubDb >= RocolaOsFicha.SubDbMin;
                 if (f.Cortada && muestras > 0) f.Fin = muestras;
                 // los tramos rotos: los de los cuadros (exactos) y los de lo que sale (el detector de granulos), juntos si quedan a menos de 20 ms
                 List<long> deCuadros = rev != null ? rev.Tramos : new List<long>();
@@ -314,6 +308,14 @@ namespace Rocola
                     if (todos.Count / 2 > RocolaOsFicha.TapaMaxTramos) todos.RemoveRange(2 * RocolaOsFicha.TapaMaxTramos, todos.Count - 2 * RocolaOsFicha.TapaMaxTramos);
                 }
                 f.Tramos = todos;
+                // lo de abajo, sin lo roto (un estallido no es retumbe ni agudos)
+                ana.Excluye(todos);
+                f.CorteHz = (float)ana.CorteHz; f.HuecosPct = (float)ana.HuecosPct;
+                float pe; f.PreEco = ana.PreEco(out pe); f.PreEcoMs = float.IsNaN(pe) ? -1 : pe;
+                f.LadoDb = (float)ana.LadoDb; f.SubDb = (float)ana.SubDb;
+                bool suena = ana.EnergiaCentro > 1e-9;
+                f.Mono = ana.Canales == 2 && suena && f.LadoDb <= RocolaOsFicha.MonoLadoDb && f.CanalMudo < 0 && !f.Invertido;
+                f.Subsonico = suena && f.SubDb >= RocolaOsFicha.SubDbMin;
             }
             f.Falso = f.Mp3 && f.Kbps >= RocolaOsFicha.FalsoKbps
                 && ((f.CorteHz > 100 && f.CorteHz < RocolaOsFicha.FalsoCorteHz) || f.HuecosPct >= RocolaOsFicha.FalsoHuecosPct);
@@ -344,8 +346,32 @@ namespace Rocola
             RocolaOsArreglosMp3 a = f.Arreglos();
             bool enf = puestos != null && puestos.Enfasis;
             if (a.Enfasis != enf) return true;
-            if (cadena == 'A' && (a.Mono || a.Subsonico)) return true;
+            if (cadena == 'A' && (a.Mono != (puestos != null && puestos.Mono) || a.Subsonico != (puestos != null && puestos.Subsonico))) return true;
             return false;
+        }
+        // LA OJEADA (para no pasar dos veces): los primeros 30 s decodificados, sin cadena, dicen si la cancion parece mono metido en estereo o con
+        // retumbe bajo 20 Hz; la primera pasada ya los lleva puestos (en la A) y solo si la cancion entera dice otra cosa se pasa otra vez.
+        internal const double OjeadaSeg = 30.0;
+        internal static void RocolaOsOjeada(string ruta, RocolaOsFicha provisional, char cadena)
+        {
+            if (cadena != 'A' || !ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) return;
+            RocolaOsFuenteFlotante f = null;
+            try
+            {
+                f = new RocolaOsFuenteFlotante(ruta, false, false);
+                int tasa = f.WaveFormat.SampleRate, ch = f.WaveFormat.Channels;
+                if (ch != 2) return;
+                RocolaOsAnalisisMp3 a = new RocolaOsAnalisisMp3(tasa, ch, false);
+                float[] b = new float[8192];
+                long quiero = (long)(OjeadaSeg * tasa) * ch, leidas = 0; int n;
+                while (leidas < quiero && (n = f.Read(b, 0, b.Length)) > 0) { a.Procesa(b, 0, n); leidas += n; }
+                a.Excluye(null);
+                if (a.EnergiaCentro <= 1e-9) return;
+                provisional.Mono = a.LadoDb <= RocolaOsFicha.MonoLadoDb;   // (si la cancion entera dice otra cosa, otra pasada: sale bien igual)
+                provisional.Subsonico = a.SubDb >= RocolaOsFicha.SubDbMin;
+            }
+            catch { }
+            finally { if (f != null) { try { f.Dispose(); } catch { } } }
         }
     }
 }

@@ -27,10 +27,12 @@ lin() { grep "^$2 $3 " "$1" | head -1; }                          # lin ARCHIVO 
 de() { echo "$1" | sed -n "s/.* $2=\([^ ]*\).*/\1/p"; }            # de LINEA CLAVE
 num() { sed -n "s/.* $2=\([^ ]*\).*/\1/p" "$1" | head -1; }
 v() { local x; x=$(de "$1" "$2"); echo "${x:-nan}"; }               # (para py: nan si falta)
-mp() { "${RX[@]}" --prueba-medida-mp3 "$@" 2>&1 | grep -v '^Pantalla: '; }
+mp() { [ "$ORDEN" = 1 ] || return 0; timeout 900 "${RX[@]}" --prueba-medida-mp3 "$@" 2>&1 | grep -v '^Pantalla: '; }
 cn() { "${RX[@]}" --prueba-cadena-nueva "$@" 2>&1 | grep -v '^Pantalla: '; }
 ebur() { ffmpeg -nostats -hide_banner "${@:2}" -i "$1" -af ebur128=peak=true -f null - 2>&1 | awk '/Integrated loudness:/{f=1} f && /I:/{i=$2} /True peak:/{g=1} g && /Peak:/{p=$2} END{print i, p}'; }
 export ROCOLA_PANTALLA=fuera:64x64
+# (un programa sin la orden --prueba-medida-mp3, el de antes, la ignora y abre la rocola: se mira una vez con tope de 60 s)
+ORDEN=1; timeout 60 "${RX[@]}" --prueba-medida-mp3 filtros 2>/dev/null | grep -q '^FILTROS ' || { ORDEN=0; echo "(este programa no tiene --prueba-medida-mp3: sus partes salen MAL)"; }
 
 # ---------- las senales y los MP3
 M=$W/mp3; mkdir -p "$M"
@@ -265,7 +267,7 @@ if [[ " $partes " == *" escena "* ]]; then
   si "escena: la copia con otras etiquetas no se midio otra vez: el mismo contenido (la bitacora)" bash -c "grep -F '[medida_nueva]' '$b' | grep -q 'el mismo contenido que'"
   si "escena: la hojita Biblioteca de Ctrl+F4 se arma (captura) y ningun fallo de la medida en rocola_error.txt" bash -c "[ -s '$o/biblioteca.png' ] && ! grep -q 'Rocola OS: medida_nueva\|la hojita Biblioteca' '$d/rocola_error.txt' 2>/dev/null"
   # otra vez, con las etiquetas de la limpia cambiadas en su sitio: no se mide de nuevo
-  d2="$W/datos-escena2"; rm -rf "$d2"; cp -r "$d" "$d2"; rm -f "$d2/rocola_estado.txt"
+  d2="$W/datos-escena2"; rm -rf "$d2"; cp -a "$d" "$d2"; rm -f "$d2/rocola_estado.txt"
   python3 - "$d2/musica/Grupo Tres/Disco Tres/01 limpia.mp3" <<'EOP'
 import sys, struct
 p = sys.argv[1]; b = open(p, 'rb').read()
@@ -277,17 +279,17 @@ EOP
   escena escena2 "$d2" 52 "" "" ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
   b2="$d2/rocola_os_bitacora.txt"
   grep -F '[medida_nueva]' "$b2" 2>/dev/null | tail -n +$(($(grep -cF '[medida_nueva]' "$b" 2>/dev/null) + 1)) | sed 's/^/   bitacora 2: /' | cut -c1-260
-  si "escena2: la limpia con otra etiqueta (su sello cambio) paso sin medir: el mismo contenido (otras etiquetas)" bash -c "grep -F '[medida_nueva]' '$b2' | grep -q '01 limpia.mp3: el mismo contenido .*(otras etiquetas)'"
+  si "escena2: la limpia con otra etiqueta (su sello cambio) paso sin medir (el mismo contenido) y las que no cambiaron ni se miraron" bash -c "grep -F '[medida_nueva]' '$b2' | grep -q '01 limpia.mp3: el mismo contenido' && ! grep -F '[medida_nueva]' '$b2' | grep -q 'mono.mp3: el mismo\|danada.mp3: el mismo'"
 fi
 if [[ " $partes " == *" callada "* ]]; then
-  echo "== callada (la rocola sin musica ni botones un minuto: el repaso de fondo deprisa, y con 4 nucleos dos a la vez)"
+  echo "== callada (la rocola sin musica ni botones un minuto: el repaso de fondo deprisa, con todos los nucleos menos uno)"
   d="$W/datos-callada"; rm -rf "$d"; mkdir -p "$d/musica/Grupo Uno/Disco Uno"
   cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"
   for k in 1 2 3; do cp "$M/corto_limpio.mp3" "$d/musica/Grupo Uno/Disco Uno/0$k cancion.mp3"; done
   escena callada "$d" 80 "10:67" "" ROCOLA_OS=cadena_nueva,medida_nueva,prueba-andamio
   o=$W/callada
   grep -E '^medida_nueva' "$o/vivo.txt" "$o/vivo2.txt" 2>/dev/null | sed 's/^/   vivo: /'
-  si "callada: a los 50 s (una moneda a los 10: hace menos de un minuto) aun despacio; a los 80, deprisa con $(nproc) nucleos ($(grep -h '^medida_nueva' "$o/vivo2.txt" | sed -n 's/.*\(deprisa=[^ ]* hilos=[^ ]*\).*/\1/p'))" bash -c "grep -q '^medida_nueva.* deprisa=0' '$o/vivo.txt' && grep -q '^medida_nueva.* deprisa=1 hilos=$( [ $(nproc) -ge 4 ] && echo 2 || echo 1)' '$o/vivo2.txt'"
+  si "callada: a los 50 s (una moneda a los 10: hace menos de un minuto) aun despacio; a los 80, deprisa con $(nproc) nucleos ($(grep -h '^medida_nueva' "$o/vivo2.txt" | sed -n 's/.*\(deprisa=[^ ]* hilos=[^ ]*\).*/\1/p'))" bash -c "grep -q '^medida_nueva.* deprisa=0' '$o/vivo.txt' && grep -q '^medida_nueva.* deprisa=1 hilos=$(( $(nproc) > 1 ? $(nproc) - 1 : 1 ))' '$o/vivo2.txt'"
 fi
 
 echo

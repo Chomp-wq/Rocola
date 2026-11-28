@@ -143,7 +143,8 @@ namespace Rocola
                 Malos++;
                 int spf = PorCuadro > 0 ? PorCuadro : 1152;
                 long desde = salidaTras > 0 ? salidaTras - spf - MediaFranja : 0;
-                long hasta = salidaTras > 0 ? salidaTras + 576 + MediaFranja : 2 * spf + 576 + MediaFranja;
+                // (y el cuadro de despues: su deposito puede venir de los bytes de este)
+                long hasta = salidaTras > 0 ? salidaTras + spf + 576 + MediaFranja : 3 * spf + 576 + MediaFranja;
                 Anade(Math.Max(0, desde), hasta);
             }
         }
@@ -208,8 +209,9 @@ namespace Rocola
         private float[] picos = new float[8192];
         private int nPicos; private float picoAhora; private int enGranulo;
         internal long Muestras;                               // por canal
-        // lado y centro, y lo de bajo 20 Hz (del centro)
-        private double eM, eS, eSub;
+        // lado y centro, y lo de bajo 20 Hz (del centro): por granulo (para no contar lo roto: Excluye) y el total que queda
+        private double eM, eS, eSub, gM, gS, gSub;
+        private float[] egM = new float[8192], egS = new float[8192], egSub = new float[8192];
         private readonly double[] sb = new double[10];        // dos biquads de paso bajo (Butterworth de 4.o orden)
         private readonly double[] sbc = new double[10];
         private double s1a, s2a, s1b, s2b;
@@ -219,8 +221,14 @@ namespace Rocola
         private readonly float[] marco = new float[FftN];
         private readonly double[] hann = new double[FftN], dbs = new double[FftN / 2 + 1], ord = new double[9];
         private int enMarco; private long hastaMarco; internal long Marcos, HuecosN, HuecosCand;
+        // cada marco del espectro, por si cae sobre algo roto (Excluye): donde empieza, su potencia (float) y sus huecos
+        private readonly List<long> marcoDesde = new List<long>(1024);
+        private readonly List<float[]> marcoP = new List<float[]>(1024);
+        private readonly List<int> marcoH = new List<int>(1024), marcoC = new List<int>(1024);
         private readonly RocolaOsPreEcoMedidor preEco;
 
+        private readonly bool completo = true;
+        internal RocolaOsAnalisisMp3(int tasa, int canales, bool completo) : this(tasa, canales) { this.completo = completo; }
         internal RocolaOsAnalisisMp3(int tasa, int canales)
         {
             this.tasa = Math.Max(8000, tasa); this.canales = Math.Max(1, Math.Min(2, canales));
@@ -237,7 +245,7 @@ namespace Rocola
         internal void Procesa(float[] x, int o, int n)
         {
             if (n <= 0) return;
-            try { preEco.Procesa(x, o, n); } catch { }
+            if (completo) { try { preEco.Procesa(x, o, n); } catch { } }
             int ch = canales, fin = o + n - (n % ch);
             double[] c = sbc;
             for (int i = o; i < fin; i += ch)
@@ -247,22 +255,49 @@ namespace Rocola
                 if (!(al <= 1e30f)) al = 1e30f; if (!(ar <= 1e30f)) ar = 1e30f;   // (NaN o infinito: lo mas roto)
                 float pk = al > ar ? al : ar;
                 if (pk > picoAhora) picoAhora = pk;
-                if (++enGranulo == Granulo) { Pico(picoAhora); picoAhora = 0f; enGranulo = 0; }
                 double m = 0.5 * ((double)l + r), s = 0.5 * ((double)l - r);
                 if (!(m >= -8 && m <= 8)) m = 0; if (!(s >= -8 && s <= 8)) s = 0;
-                eM += m * m; eS += s * s;
+                gM += m * m; gS += s * s;
                 double y1 = c[0] * m + s1a; s1a = c[1] * m - c[3] * y1 + s2a; s2a = c[2] * m - c[4] * y1;
                 double y2 = c[5] * y1 + s1b; s1b = c[6] * y1 - c[8] * y2 + s2b; s2b = c[7] * y1 - c[9] * y2;
-                eSub += y2 * y2;
-                if (Muestras >= hastaMarco) { marco[enMarco] = (float)m; if (++enMarco == FftN) { Marco(); enMarco = 0; hastaMarco = Muestras + 1 + FftCada - FftN; } }
+                gSub += y2 * y2;
+                if (++enGranulo == Granulo) CierraGranulo();
+                if (completo && Muestras >= hastaMarco) { marco[enMarco] = (float)m; if (++enMarco == FftN) { Marco(); enMarco = 0; hastaMarco = Muestras + 1 + FftCada - FftN; } }
                 Muestras++;
             }
             if (Math.Abs(s1a) < 1e-30) { s1a = s2a = 0; } if (Math.Abs(s1b) < 1e-30) { s1b = s2b = 0; }
         }
-        private void Pico(float p)
+        private void CierraGranulo()
         {
-            if (nPicos == picos.Length) Array.Resize(ref picos, picos.Length * 2);
-            picos[nPicos++] = p;
+            if (nPicos == picos.Length) { int n2 = picos.Length * 2; Array.Resize(ref picos, n2); Array.Resize(ref egM, n2); Array.Resize(ref egS, n2); Array.Resize(ref egSub, n2); }
+            picos[nPicos] = picoAhora; egM[nPicos] = (float)gM; egS[nPicos] = (float)gS; egSub[nPicos] = (float)gSub; nPicos++;
+            eM += gM; eS += gS; eSub += gSub;
+            picoAhora = 0f; enGranulo = 0; gM = gS = gSub = 0;
+        }
+        // LO ROTO NO CUENTA (la ficha: el mono, el retumbe, el corte y los huecos): se quitan los granulos y los marcos que tocan los tramos
+        internal void Excluye(List<long> tramos)
+        {
+            if (enGranulo > 0) CierraGranulo();
+            if (tramos == null || tramos.Count == 0) return;
+            for (int t = 0; t + 1 < tramos.Count; t += 2)
+            {
+                int g0 = (int)Math.Max(0, tramos[t] / Granulo), g1 = (int)Math.Min(nPicos - 1, (tramos[t + 1] - 1) / Granulo);
+                for (int g = g0; g <= g1; g++) { eM -= egM[g]; eS -= egS[g]; egM[g] = egS[g] = 0; }
+                // (lo de bajo 20 Hz suena todavia 0,4 s despues de un estallido: su paso bajo lo arrastra)
+                int g2 = (int)Math.Min(nPicos - 1, g1 + (long)Math.Ceiling(0.4 * tasa / Granulo));
+                for (int g = g0; g <= g2; g++) { eSub -= egSub[g]; egSub[g] = 0; }
+            }
+            if (eM < 0) eM = 0; if (eS < 0) eS = 0; if (eSub < 0) eSub = 0;
+            for (int f = 0; f < marcoDesde.Count; f++)
+            {
+                long a = marcoDesde[f], z = a + FftN;
+                bool toca = false;
+                for (int t = 0; t + 1 < tramos.Count && !toca; t += 2) if (a < tramos[t + 1] && z > tramos[t]) toca = true;
+                if (!toca || marcoP[f] == null) continue;
+                float[] pf = marcoP[f];
+                for (int k = 0; k < pf.Length; k++) acc[k] = Math.Max(0, acc[k] - pf[k]);
+                HuecosN -= marcoH[f]; HuecosCand -= marcoC[f]; Marcos--; marcoP[f] = null;
+            }
         }
         private void Marco()
         {
@@ -270,12 +305,14 @@ namespace Rocola
             RocolaOsFft.Hace(re, im, false);
             int nb = FftN / 2;
             double mx = -400;
+            float[] pf = new float[nb + 1];
             for (int k = 0; k <= nb; k++)
             {
                 double p = re[k] * re[k] + im[k] * im[k];
-                acc[k] += p;
+                acc[k] += p; pf[k] = (float)p;
                 double d = 10.0 * Math.Log10(p + 1e-24); dbs[k] = d; if (d > mx) mx = d;
             }
+            long h0 = HuecosN, c0 = HuecosCand;
             int k0 = (int)Math.Ceiling(HuecoDesdeHz * FftN / tasa), k1 = Math.Min(nb - 5, (int)Math.Floor(HuecoHastaHz * FftN / tasa));
             for (int k = Math.Max(5, k0); k <= k1; k++)
             {
@@ -291,6 +328,7 @@ namespace Rocola
                 if (dbs[k] < env - HuecoDb) HuecosN++;
             }
             Marcos++;
+            marcoDesde.Add(Muestras - FftN + 1); marcoP.Add(pf); marcoH.Add((int)(HuecosN - h0)); marcoC.Add((int)(HuecosCand - c0));
         }
 
         // ---- lo medido ----
@@ -318,19 +356,20 @@ namespace Rocola
             int golpes; subidaMs = float.NaN;
             try { return preEco.Resultado(out subidaMs, out golpes) && subidaMs >= RocolaOsPreEcoMedidor.SubidaMinMs; } catch { return false; }
         }
-        // EL DETECTOR DE LO ROTO EN LO QUE SALE (exp/e1e): un granulo 12 dB sobre lo normal de la cancion (el percentil 99,5 de los picos por
+        // EL DETECTOR DE LO ROTO EN LO QUE SALE (exp/e1e): un granulo 12 dB sobre lo normal de la cancion (el percentil 98 de los picos por
         // granulo) y sobre -12 dBFS; o 12 dB sobre lo mas fuerte de sus vecinos (de 3 a 8 granulos de cada lado) y 6 dB sobre lo normal; o
         // mudo (bajo -120 dBFS) con musica alrededor (la mediana de los vecinos sobre -40 dBFS). Y el de cada lado (el solape de la IMDCT).
         // Los tramos, de dos en dos, en muestras de lo que sale del descompresor.
+        internal const double Percentil = 0.98;   // «lo normal»: el percentil 98 (con el 99,5 de exp/e1e, tres cuadros rotos en una cancion de 14 s ya eran «lo normal»)
         internal List<long> Tramos(out int granulos)
         {
             granulos = 0;
-            if (enGranulo > 0) { Pico(picoAhora); picoAhora = 0f; enGranulo = 0; }
+            if (enGranulo > 0) CierraGranulo();
             List<long> t = new List<long>();
             int g = nPicos;
             if (g < 32) return t;
             float[] s = new float[g]; Array.Copy(picos, s, g); Array.Sort(s);
-            double normal = s[Math.Min(g - 1, (int)Math.Floor(0.995 * (g - 1)))];
+            double normal = s[Math.Min(g - 1, (int)Math.Floor(Percentil * (g - 1)))];
             bool[] m = new bool[g];
             float[] vec = new float[12];
             for (int k = 0; k < g; k++)

@@ -22,6 +22,7 @@
 // grave (un paso bajo de Butterworth de 2.o orden a 150 Hz).
 using System;
 using System.Collections.Generic;
+using System.Runtime.Intrinsics;
 
 namespace Rocola
 {
@@ -171,7 +172,67 @@ namespace Rocola
             pico = pk;
         }
         // las sondas del EQ del dueno sobre este trozo: banda por banda (la memoria en locales), el pico de los dos canales
+        // (28-11-2026, la medida lo mas rapida posible) con vectores de 4 en doble (AVX, lo que tienen el A4 y el A10): las diez bandas de cuatro
+        // en cuatro, con las MISMAS cuentas en el mismo orden (el mismo resultado, bit a bit); sin AVX, la de siempre
+        private readonly double[] sondaV = new double[12 * 5], sondaVSt = new double[2 * 12 * 2];   // (12 bandas: las 10 y 2 de relleno en cero)
+        private bool sondaVLista;
         private void Sondas(float[] x, int o, int fin)
+        {
+            if (System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated && EcualizadorDueno.Bandas <= 12) { SondasV(x, o, fin); return; }
+            SondasEscalar(x, o, fin);
+        }
+        private void SondasV(float[] x, int o, int fin)
+        {
+            const int B = EcualizadorDueno.Bandas;
+            if (!sondaVLista)
+            {   // los coeficientes por grupos de cuatro: [g][coef][4]
+                sondaVLista = true;
+                for (int b = 0; b < 12; b++)
+                    for (int k = 0; k < 5; k++)
+                        sondaV[(b / 4) * 20 + k * 4 + (b % 4)] = b < B && sondaVale[b] ? sonda[b * 5 + k] : 0.0;
+            }
+            ref double cv = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(sondaV);
+            ref double sv = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(sondaVSt);
+            for (int ch = 0; ch < 2; ch++)
+            {
+                // la entrada (x1, x2) es la misma para todas las bandas: la de la banda 0 (las demas guardan lo mismo)
+                int e0 = (ch * B) * 4;
+                double x1 = sondaSt[e0], x2 = sondaSt[e0 + 1];
+                var c0a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 0); var c1a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 4); var c2a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 8); var d1a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 12); var d2a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 16);
+                var c0b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 20); var c1b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 24); var c2b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 28); var d1b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 32); var d2b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 36);
+                var c0c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 40); var c1c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 44); var c2c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 48); var d1c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 52); var d2c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref cv, 56);
+                nuint so = (nuint)(ch * 24);
+                var y1a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so); var y1b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 4); var y1c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 8);
+                var y2a = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 12); var y2b = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 16); var y2c = System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref sv, so + 20);
+                var pa = System.Runtime.Intrinsics.Vector256<double>.Zero; var pb = pa; var pc = pa;
+                for (int i = o + ch; i < fin; i += 2)
+                {
+                    double v = x[i];
+                    var vv = System.Runtime.Intrinsics.Vector256.Create(v); var v1 = System.Runtime.Intrinsics.Vector256.Create(x1); var v2 = System.Runtime.Intrinsics.Vector256.Create(x2);
+                    var ya = c0a * vv + c1a * v1 + c2a * v2 - d1a * y1a - d2a * y2a;
+                    var yb = c0b * vv + c1b * v1 + c2b * v2 - d1b * y1b - d2b * y2b;
+                    var yc = c0c * vv + c1c * v1 + c2c * v2 - d1c * y1c - d2c * y2c;
+                    y2a = y1a; y1a = ya; y2b = y1b; y1b = yb; y2c = y1c; y1c = yc;
+                    pa = System.Runtime.Intrinsics.Vector256.Max(pa, System.Runtime.Intrinsics.Vector256.Abs(ya));
+                    pb = System.Runtime.Intrinsics.Vector256.Max(pb, System.Runtime.Intrinsics.Vector256.Abs(yb));
+                    pc = System.Runtime.Intrinsics.Vector256.Max(pc, System.Runtime.Intrinsics.Vector256.Abs(yc));
+                    x2 = x1; x1 = v;
+                }
+                y1a.StoreUnsafe(ref sv, so); y1b.StoreUnsafe(ref sv, so + 4); y1c.StoreUnsafe(ref sv, so + 8);
+                y2a.StoreUnsafe(ref sv, so + 12); y2b.StoreUnsafe(ref sv, so + 16); y2c.StoreUnsafe(ref sv, so + 20);
+                for (int b = 0; b < B; b++)
+                {
+                    int e = (ch * B + b) * 4;
+                    sondaSt[e] = x1; sondaSt[e + 1] = x2;
+                    double p = b < 4 ? pa.GetElement(b) : b < 8 ? pb.GetElement(b - 4) : pc.GetElement(b - 8);
+                    if (sondaVale[b] && p > sondaPico[b]) sondaPico[b] = p;
+                    // (como la de siempre: la memoria muy chica, a cero, al final de cada trozo)
+                    int q = (int)so + (b / 4) * 4 + (b % 4);
+                    if (Math.Abs(sondaVSt[q]) < 1e-25 && Math.Abs(sondaVSt[q + 12]) < 1e-25) { sondaVSt[q] = 0; sondaVSt[q + 12] = 0; }
+                }
+            }
+        }
+        private void SondasEscalar(float[] x, int o, int fin)
         {
             for (int b = 0; b < EcualizadorDueno.Bandas; b++)
             {

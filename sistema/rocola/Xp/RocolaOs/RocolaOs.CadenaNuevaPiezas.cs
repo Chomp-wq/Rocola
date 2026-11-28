@@ -296,13 +296,56 @@ namespace Rocola
                 }
                 return tiene & ~1;
             }
-            // el grave del lado de toda la ventana (hasta 'hasta': lo de despues cuenta como ceros)
+            // el grave del lado de toda la ventana (hasta 'hasta': lo de despues cuenta como ceros), en re[0..M)
+            // (28-11-2026, la medida lo mas rapida posible) el lado es REAL: una FFT compleja de M/2 con los pares en la parte real y los nones en la
+            // imaginaria, separada con los giros de M (la «FFT real»), y lo mismo de vuelta: la mitad de cuentas que con la de M entera, y lo mismo
+            // hasta el redondeo
+            private double[] zr, zi, tc, ts;
             private void GraveDelLado(int hasta)
             {
-                for (int i = 0; i < M; i++) { re[i] = i < hasta ? 0.5 * (wl[i] - wr[i]) : 0.0; im[i] = 0.0; }
-                RocolaOsFft.Hace(re, im, false);
-                for (int i = 0; i < M; i++) { re[i] *= H[i]; im[i] *= H[i]; }
-                RocolaOsFft.Hace(re, im, true);
+                int h = M / 2;
+                if (zr == null)
+                {
+                    zr = new double[h]; zi = new double[h]; tc = new double[h + 1]; ts = new double[h + 1];
+                    for (int k = 0; k <= h; k++) { tc[k] = Math.Cos(2 * Math.PI * k / M); ts[k] = Math.Sin(2 * Math.PI * k / M); }
+                }
+                for (int n = 0; n < h; n++)
+                {
+                    int a = 2 * n, b = a + 1;
+                    zr[n] = a < hasta ? 0.5 * (wl[a] - wr[a]) : 0.0;
+                    zi[n] = b < hasta ? 0.5 * (wl[b] - wr[b]) : 0.0;
+                }
+                RocolaOsFft.Hace(zr, zi, false);
+                // X[k] = (Z[k] + conj Z[h-k]) / 2 + W^k (Z[k] - conj Z[h-k]) / 2i, W = e^(-2 pi i / M); Y = H X; y par/non de vuelta:
+                // Z'[k] = (Y[k] + conj Y[h-k]) / 2 + i W^-k (Y[k] - conj Y[h-k]) / 2, k < h (Y[k + h] = conj Y[h - k])
+                for (int k = 0; k <= h / 2; k++)
+                {
+                    int j = (h - k) % h, kk = k, jj = h - k;   // (k y su pareja h - k; con k = 0 la pareja es h, el de Nyquist)
+                    double ar = zr[kk], ai = zi[kk], br = zr[j], bi = -zi[j];          // Z[k] y conj Z[h-k]
+                    double er = 0.5 * (ar + br), ei = 0.5 * (ai + bi), or_ = 0.5 * (ai - bi), oi = -0.5 * (ar - br);   // Xe, Xo
+                    double c = tc[kk], sn = -ts[kk];                                     // W^k
+                    double xr = er + c * or_ - sn * oi, xi = ei + c * oi + sn * or_;      // X[k]
+                    // X[h - k] = conj(Xe[k]) - W^(h-k)... de la misma pareja: Xe[h-k] = conj Xe[k], Xo[h-k] = conj Xo[k]
+                    double c2 = tc[jj], s2 = -ts[jj];
+                    double pr = er, pi = -ei, qr = or_, qi = -oi;
+                    double yr2 = pr + c2 * qr - s2 * qi, yi2 = pi + c2 * qi + s2 * qr;    // X[h - k]
+                    double hk = H[kk], hj = H[jj];
+                    xr *= hk; xi *= hk; yr2 *= hj; yi2 *= hj;                             // Y[k], Y[h - k]
+                    // de vuelta: para k y para h - k
+                    Vuelta(kk, xr, xi, yr2, yi2);
+                    if (jj != kk && jj < h) Vuelta(jj, yr2, yi2, xr, xi);
+                    else if (jj == h) { }   // (k = 0: su pareja es h, que no se escribe: Z' va de 0 a h - 1)
+                }
+                RocolaOsFft.Hace(zr, zi, true);
+                for (int n = 0; n < h; n++) { re[2 * n] = zr[n]; re[2 * n + 1] = zi[n]; }
+            }
+            // Z'[k] con Y[k] = (ar, ai) y Y[h - k] = (br, bi): E = (Y[k] + conj Y[h-k]) / 2, O = (Y[k] - conj Y[h-k]) W^-k / 2, Z' = E + i O
+            private void Vuelta(int k, double ar, double ai, double br, double bi)
+            {
+                double er = 0.5 * (ar + br), ei = 0.5 * (ai - bi), dr = 0.5 * (ar - br), di = 0.5 * (ai + bi);
+                double c = tc[k], sn = ts[k];                                             // W^-k = cos + i sen
+                double orr = dr * c - di * sn, oi = dr * sn + di * c;
+                zr[k] = er - oi; zi[k] = ei + orr;
             }
             private bool Bloque()
             {

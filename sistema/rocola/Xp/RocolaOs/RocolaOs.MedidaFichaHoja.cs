@@ -134,7 +134,7 @@ namespace Rocola
                 char cad = LocalAutoAGuardar ? 'B' : 'A';
                 ICollection<RocolaOsFicha> todas = RocolaOsFichas.Todas;
                 lRes.Text = RocolaOsBibliotecaResumen(todas, cad, RocolaOsCadenasNuevas.T, RocolaOsCadenasNuevas.C)
-                    + "\nLa medida: " + RocolaOsMedidaTrabajo.Pendientes + " por medir en el repaso" + (RocolaOsMedidaTrabajo.Deprisa ? " (la rocola callada: deprisa" + (RocolaOsMedidaTrabajo.Hilos > 1 ? ", dos a la vez" : "") + ")" : "")
+                    + "\nLa medida: " + RocolaOsMedidaTrabajo.Pendientes + " por medir en el repaso" + (RocolaOsMedidaTrabajo.Deprisa ? " (la rocola callada: deprisa, " + RocolaOsMedidaTrabajo.Permitidos + " a la vez)" : "")
                     + "; " + Interlocked.Read(ref RocolaOsMedidaTrabajo.Reubicadas) + " pasadas sin medir (el mismo contenido con otro nombre).";
                 PlayItem np = nowPlaying;
                 RocolaOsFicha fs = np != null && np.Song != null ? RocolaOsFichas.Busca(np.Song.Path) : null;

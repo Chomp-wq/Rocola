@@ -226,6 +226,14 @@ namespace Rocola
         private byte[] fuente;
         private int Bits(int n)
         {
+            // (28-11-2026, la medida mas rapida) hasta 24 bits de una vez, con una ventana de 32 (lo mismo que de bit en bit)
+            int p0 = bitPos, i0 = p0 >> 3;
+            if (n <= 24 && i0 + 3 < fuente.Length)
+            {
+                uint w = (uint)(fuente[i0] << 24 | fuente[i0 + 1] << 16 | fuente[i0 + 2] << 8 | fuente[i0 + 3]);
+                bitPos = p0 + n;
+                return n == 0 ? 0 : (int)((w << (p0 & 7)) >> (32 - n));
+            }
             int v = 0;
             for (int i = 0; i < n; i++)
             {
@@ -383,6 +391,7 @@ namespace Rocola
         private int BitsAcotados(int n)
         {
             if (n == 0) return 0;
+            if (bitPos + n <= bitFin && n <= 24 && (bitPos >> 3) + 3 < fuente.Length) return Bits(n);   // (todo dentro: de una vez)
             int v = 0;
             for (int i = 0; i < n; i++) v = (v << 1) | Bit();
             return v;

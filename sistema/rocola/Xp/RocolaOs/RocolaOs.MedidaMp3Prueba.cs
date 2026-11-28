@@ -38,6 +38,7 @@ namespace Rocola
                     if (a.Length == 1 && a[0] == "picoreal") return PicoReal();
                     if (a.Length == 2 && a[0] == "costo") return Costo(a[1]);
                     if (a.Length == 2 && a[0] == "partes") return Partes(a[1]);
+                    if (a.Length >= 2 && a[0] == "perfil") { for (int i = 1; i < a.Length; i++) Perfil(a[i]); return 0; }
                 }
                 catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
                 Console.Error.WriteLine("uso: rocola-xp --prueba-medida-mp3 ficha MP3... | suena MP3... | estima MP3... | clave MP3... | tapa | filtros | picoreal | costo MP3");
@@ -250,6 +251,29 @@ namespace Rocola
                 int i = 0; if (b.Length > 10 && b[0] == 'I' && b[1] == 'D' && b[2] == '3') i = 10 + ((b[6] & 0x7F) << 21 | (b[7] & 0x7F) << 14 | (b[8] & 0x7F) << 7 | (b[9] & 0x7F));
                 byte[] q = new byte[4096]; RocolaOsCuadroMp3 c;
                 while (i + 4 <= b.Length) { if (!RocolaOsCuadroMp3.Lee(b, i, b.Length, out c) || i + c.Largo > b.Length) { i++; continue; } Buffer.BlockCopy(b, i, q, 0, c.Largo); l.Cuadro(q, c.Largo, null, false); RocolaOsCrcMp3.CuadroBien(q, c.Largo, c); i += c.Largo; }
+            }
+
+            // ---------------- perfil: donde se va el tiempo de la medida de una cancion (ms de procesador por segundo de musica, la mejor de 3)
+            private static double Lee(ISampleProvider s) { float[] b = new float[RocolaOsMideBloque]; long n = 0; int k; while ((k = s.Read(b, 0, b.Length)) > 0) n += k; return n; }
+            private static void Perfil(string mp3)
+            {
+                double dec = 1e9, nuc = 1e9, med = 1e9, pri = 1e9, todo = 1e9, seg = 0;
+                for (int v = 0; v < 3; v++)
+                {
+                    double c0 = CpuMs();
+                    IAudioSource s = RocolaOsAbreParaMedir(mp3, null, null); double n = Lee(s); s.Dispose(); dec = Math.Min(dec, CpuMs() - c0); seg = n / 2 / 44100.0;
+                    c0 = CpuMs();
+                    s = RocolaOsAbreParaMedir(mp3, null, null);
+                    RocolaOsReceta r = new RocolaOsReceta { Cadena = 'A', Ruta = mp3, Tasa = s.WaveFormat.SampleRate, Midiendo = true };
+                    Lee(RocolaOsNucleo(r, new RocolaOsPiezaEntrada(s, null, true), 0)); s.Dispose(); nuc = Math.Min(nuc, CpuMs() - c0);
+                    c0 = CpuMs(); RocolaOsUnaPasada(mp3, 'A', 0, null, true, null, null, null); med = Math.Min(med, CpuMs() - c0);
+                    c0 = CpuMs(); RocolaOsMedidaCruda cr = new RocolaOsMedidaCruda { Info = RocolaOsInfoMp3.Lee(mp3) }; RocolaOsMedidaNueva m = RocolaOsUnaPasada(mp3, 'A', 0, null, true, null, new RocolaOsFicha(), cr); RocolaOsArmaFicha(mp3, 0, 0, 0, cr, m); pri = Math.Min(pri, CpuMs() - c0);
+                    c0 = CpuMs(); RocolaOsFicha f; RocolaOsMideCancion(mp3, 'A', 0, null, null, out f); todo = Math.Min(todo, CpuMs() - c0);
+                }
+                seg = Math.Max(1e-3, seg);
+                Console.WriteLine("PERFIL " + Path.GetFileName(mp3) + " segundos=" + N(seg, "0.0") + " decodificar=" + N(dec / seg, "0.00") + " cadena=" + N((nuc - dec) / seg, "0.00")
+                    + " medidor=" + N((med - nuc) / seg, "0.00") + " ficha=" + N((pri - med) / seg, "0.00") + " todo=" + N(todo / seg, "0.00")
+                    + " veces_tiempo_real=" + N(seg * 1000 / todo, "0") + " canciones_por_hora_4min=" + N(3600.0 / (todo / seg * 240 / 1000), "0"));
             }
 
             // ---------------- costo
