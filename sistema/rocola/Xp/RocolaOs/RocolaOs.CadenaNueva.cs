@@ -284,6 +284,7 @@ namespace Rocola
                 RocolaOsMedidaVivoPrepara(arm, t.Path, source, sombra);
             }
             arm.EqDueno = r.Anota(new RocolaOsEqDuenoPieza(x, this, r.Cadena == 'B', EqDuenoMedios(r.Cadena == 'B'))); x = arm.EqDueno;
+            x = RocolaOsSaludEnvuelve(x, r, sombra ? original.Path : t.Path, source, saltadoSeg);   // (la salud de la salida nueva: solo mide su sonoridad de salida; RocolaOs.SalidaNuevaSalud.cs)
             arm.Ganancia = r.Anota(new RocolaOsGananciaPieza(x, this, r.GananciaDb)); x = arm.Ganancia;
             // LA NOCHE (§2: FactorNoche, en la ganancia, y sus filtros de graves de hoy): el corte del grave (NV2) y los graves de noche (N1)
             float corteNoche = corteNocheRelevo >= 0f ? corteNocheRelevo : NocheCorteHz();

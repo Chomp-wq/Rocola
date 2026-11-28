@@ -151,8 +151,12 @@ namespace Rocola
             pcm = p;
             PcmNombre = nombre; FormatoAbierto = p.Formato; TasaAbierta = p.Tasa; PeriodoAbierto = p.Periodo; BuferAbierto = p.Bufer;
             if (e != null) { TarjetaNumero = e.Tarjeta; Dispositivo = e.Dispositivo; TarjetaId = e.Id; TarjetaNombre = e.Nombre; TarjetaUsb = e.Usb; }
-            else { TarjetaNumero = TarjetaFija; Dispositivo = 0; TarjetaId = nombre; TarjetaNombre = nombre; TarjetaUsb = false; }
-            cerosQuedan = Tasa / 2;   // 0,5 s de ceros antes de la musica
+            else
+            {
+                TarjetaNumero = TarjetaFija; Dispositivo = 0; TarjetaId = nombre; TarjetaNombre = nombre; TarjetaUsb = false;
+                if (TarjetaFija >= 0) foreach (RocolaOsSalida s in RocolaOs.SalidasDeSonido()) if (s.Tarjeta == TarjetaFija && s.Usb) TarjetaUsb = true;   // (pruebas: la USB que dice su numero)
+            }
+            cerosQuedan = Tasa;   // 1 s de ceros antes de la musica (P11 del 28-11-2026: el convertidor en frio tarda en asentarse; antes 0,5 s)
             if (mezcla.Length < periodo * 2) mezcla = new float[periodo * 2];
             Aperturas++;
             Abierta = true; Caida = false; Motivo = "";

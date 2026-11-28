@@ -4,6 +4,11 @@
  *            dBFS (de fabrica 0: no recorta), con LAZO_GANANCIA_DB de ganancia (lo que baja el nivel analogico) y deja el resultado en un
  *            anillo comun del proceso, por la hora en que sono;
  *   entrada  graba a su ritmo de ese anillo (lo que sono hace LAZO_RETRASO_MS ms, 15 de fabrica) con un ruido de LAZO_RUIDO_DB dBFS (-96).
+ * Y para la medida del convertidor completa (P7 del 28-11-2026), en la salida: LAZO_RECORTA_NEG_DB (el lado negativo recorta desde ahi: un
+ * recorte de un solo lado; de fabrica, el mismo que el positivo), LAZO_GRAVE_DB (el convertidor tiene menos margen en el grave: un estante de
+ * primer orden en 60 Hz sube esos dB ANTES del recorte y los quita despues: la respuesta queda plana pero el grave recorta antes), LAZO_PASO_BAJO_HZ
+ * (un paso bajo de primer orden despues: la respuesta cae 3 dB ahi) y LAZO_INVIERTE=1 (la polaridad al reves); en la entrada, LAZO_ZUMBIDO_DB
+ * (el zumbido: 60 Hz a esos dBFS, 120 Hz 6 dB mas bajo y 180 Hz 10 dB mas bajo).
  * Los dos en el mismo proceso (la rocola, o la orden de consola): la .so se carga una vez y el anillo es el mismo.
  *   pcm_type.lazo { lib "/ruta/libasound_module_pcm_lazo.so" }
  *   pcm.lazo_sal { type lazo modo salida }
@@ -49,6 +54,10 @@ typedef struct {
 	int corriendo;
 	double recorta, ganancia, ruido; int retraso;
 	uint32_t azar;
+	double recortaNeg, zumbido; int invierte;
+	double eb0, eb1, ea1, qb0, qb1, qa1, pb0, pb1, pa1; int estante, pasobajo;   /* el estante (antes y su inverso despues) y el paso bajo */
+	double ex[2], ey[2], qx[2], qy[2], px[2], py[2];
+	uint64_t fase;
 } lazo_t;
 
 static double muestra_de(lazo_t *r, const unsigned char *p)
@@ -90,11 +99,18 @@ static int avanza(lazo_t *r)
 			uint64_t i = r->sonados % r->io.buffer_size;
 			const unsigned char *p = r->buf + i * r->bpc;
 			int64_t a = r->abs0 + (int64_t)((double)r->sonados * TASA_ANILLO / r->io.rate);
-			double l = muestra_de(r, p), d = r->io.channels > 1 ? muestra_de(r, p + r->bpc / r->io.channels) : l;
-			/* el convertidor: recorte duro desde «recorta» y su ganancia analogica */
-			if (l > r->recorta) l = r->recorta; if (l < -r->recorta) l = -r->recorta;
-			if (d > r->recorta) d = r->recorta; if (d < -r->recorta) d = -r->recorta;
-			anillo_l[a % CUADROS_ANILLO] = (float)(l * r->ganancia); anillo_r[a % CUADROS_ANILLO] = (float)(d * r->ganancia);
+			double v[2]; v[0] = muestra_de(r, p); v[1] = r->io.channels > 1 ? muestra_de(r, p + r->bpc / r->io.channels) : v[0];
+			for (int k = 0; k < 2; k++) {
+				double x = v[k], y;
+				/* el estante antes del recorte (el grave con menos margen) */
+				if (r->estante) { y = r->eb0 * x + r->eb1 * r->ex[k] - r->ea1 * r->ey[k]; r->ex[k] = x; r->ey[k] = y; x = y; }
+				/* el convertidor: recorte duro desde «recorta» (y el negativo desde el suyo) y su ganancia analogica */
+				if (x > r->recorta) x = r->recorta; if (x < -r->recortaNeg) x = -r->recortaNeg;
+				if (r->estante) { y = r->qb0 * x + r->qb1 * r->qx[k] - r->qa1 * r->qy[k]; r->qx[k] = x; r->qy[k] = y; x = y; }
+				if (r->pasobajo) { y = r->pb0 * x + r->pb1 * r->px[k] - r->pa1 * r->py[k]; r->px[k] = x; r->py[k] = y; x = y; }
+				v[k] = (r->invierte ? -x : x) * r->ganancia;
+			}
+			anillo_l[a % CUADROS_ANILLO] = (float)v[0]; anillo_r[a % CUADROS_ANILLO] = (float)v[1];
 			if (a > escrito_hasta) escrito_hasta = a;
 			r->sonados++;
 		}
@@ -124,6 +140,10 @@ static snd_pcm_sframes_t l_transfer(snd_pcm_ioplug_t *io, const snd_pcm_channel_
 		double l = 0, d = 0;
 		if (a >= 0 && a <= escrito_hasta && escrito_hasta - a < CUADROS_ANILLO) { l = anillo_l[a % CUADROS_ANILLO]; d = anillo_r[a % CUADROS_ANILLO]; }
 		l += ruido(r); d += ruido(r);
+		if (r->zumbido > 0) {
+			double t = (double)(r->fase++) / io->rate, z = r->zumbido * (sin(2 * M_PI * 60 * t) + 0.501 * sin(2 * M_PI * 120 * t + 0.3) + 0.316 * sin(2 * M_PI * 180 * t + 1.1));
+			l += z; d += z;
+		}
 		unsigned char *p = dst + k * r->bpc;
 		muestra_a(r, p, l);
 		if (io->channels > 1) muestra_a(r, p + r->bpc / io->channels, d);
@@ -191,6 +211,20 @@ SND_PCM_PLUGIN_DEFINE_FUNC(lazo)
 	r->ganancia = pow(10.0, env_db("LAZO_GANANCIA_DB", -2) / 20.0);
 	r->ruido = pow(10.0, env_db("LAZO_RUIDO_DB", -96) / 20.0);
 	r->retraso = (int)(env_db("LAZO_RETRASO_MS", 15) * TASA_ANILLO / 1000);
+	r->recortaNeg = getenv("LAZO_RECORTA_NEG_DB") ? pow(10.0, env_db("LAZO_RECORTA_NEG_DB", 0) / 20.0) : r->recorta;
+	r->zumbido = getenv("LAZO_ZUMBIDO_DB") ? pow(10.0, env_db("LAZO_ZUMBIDO_DB", -200) / 20.0) : 0;
+	r->invierte = (int)env_db("LAZO_INVIERTE", 0);
+	{
+		/* (a 44,1 kHz: la salida de las pruebas) el estante H(s) = (s + w G)/(s + w) en 60 Hz y su inverso; el paso bajo w/(s + w), con la frecuencia previa */
+		double fs = 44100, G = pow(10.0, env_db("LAZO_GRAVE_DB", 0) / 20.0), w = 2 * M_PI * 60, K = 2 * fs;
+		r->estante = getenv("LAZO_GRAVE_DB") != NULL;
+		double n0 = K + w * G, n1 = w * G - K, d0 = K + w, d1 = w - K;
+		r->eb0 = n0 / d0; r->eb1 = n1 / d0; r->ea1 = d1 / d0;
+		r->qb0 = d0 / n0; r->qb1 = d1 / n0; r->qa1 = n1 / n0;
+		double fc = env_db("LAZO_PASO_BAJO_HZ", 0);
+		r->pasobajo = fc > 0;
+		if (fc > 0) { double t = tan(M_PI * fc / fs); r->pb0 = t / (1 + t); r->pb1 = t / (1 + t); r->pa1 = (t - 1) / (1 + t); }
+	}
 	r->azar = 0x12345678u ^ (uint32_t)entrada;
 	abs_ahora();
 	r->fd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
