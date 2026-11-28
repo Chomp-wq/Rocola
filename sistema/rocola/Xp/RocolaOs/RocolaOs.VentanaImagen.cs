@@ -359,11 +359,14 @@ namespace Rocola
             pintaVer();
             alMedioSegundo.Add(pintaVer);
 
+            // ================= AURORA =================
+            Tarjeta tAur = RocolaOsAuroraVibraTarjeta(x, Color.FromArgb(150, 255, 210), cBien, alMedioSegundo, () => poniendo, v => poniendo = v);
+
             // ================= LAS HOJITAS =================
             Tarjeta[][] subs = {
-                new[] { tDia, tCiu, tLet }, new[] { tFie, tFec }, new[] { tCli, tCli2 }, new[] { tVid, tVid2 }, new[] { tVer, tVer2 } };
-            string[] nombres = { "Día y noche", "Fiestas", "Clima", "Vidrio", "Ver cómo se vería" };
-            int[] anchos = { 160, 130, 130, 130, 250 };
+                new[] { tDia, tCiu, tLet }, new[] { tFie, tFec }, new[] { tCli, tCli2 }, new[] { tVid, tVid2 }, new[] { tAur }, new[] { tVer, tVer2 } };
+            string[] nombres = { "Día y noche", "Fiestas", "Clima", "Vidrio", "Aurora", "Ver cómo se vería" };
+            int[] anchos = { 160, 130, 130, 130, 110, 200 };
             List<BotonPlano> pes = new List<BotonPlano>();
             for (int i = 0; i < nombres.Length; i++)
             {
