@@ -4,7 +4,7 @@
 // TECHO CAMBIA (a mano en la hoja Cadena o con «Guardar el techo» de la medida del convertidor) EL NIVEL SE PONE CON EL:
 //   T = C - PLR95 (redondeado hacia abajo, como mucho -18 LUFS: con un convertidor limpio, el SU-1, siguen T = -18 y C = -1)
 // con PLR95 = el percentil 95 de lo que cada cancion de la biblioteca tiene entre su pico real y su sonoridad (TP' - L', de lo medido en
-// rocola_medida_nueva.txt con lo que les hace el ecualizador del dueno, como la ganancia; con menos de 20 medidas, 17 dB, lo tipico). El dueno
+// rocola_medida_nueva.txt con lo que les hace el ecualizador del dueno, como la ganancia, RocolaOsDespuesCon; con menos de 20 medidas, 17 dB, lo tipico). El dueno
 // puede mover el nivel despues a mano. Y la hoja dice siempre, con el techo y el nivel de ahora, cuantas caben y cuanto mas bajas quedan las
 // demas. Solo cuentas: nada de aqui toca la cancion que suena (la ganancia es fija toda la cancion; vale desde la siguiente).
 using System;
@@ -85,15 +85,14 @@ namespace Rocola
         private List<double[]> RocolaOsTechoLp(char cadena) { return RocolaOsTechoLp(cadena, EqDuenoMedios(cadena == 'B'), RocolaOsCadenasNuevas.Agudos); }
         private static List<double[]> RocolaOsTechoLp(char cadena, int[] eq, bool agudos)
         {
-            const int tasa = 44100;
-            bool hayEq = false; foreach (int m in eq) if (m != 0) hayEq = true;
-            double[] curva = hayEq ? EcualizadorDueno.Respuesta(eq, tasa, RocolaOsHzTercios()) : null;
-            double dtp = (hayEq ? -EcualizadorDueno.PreganDb(eq, tasa) : 0) + (cadena == 'A' && agudos ? RocolaOsAgudosMargenDb : 0);
+            // (lo mismo que la ganancia: RocolaOsDespuesCon, con los picos de las sondas de cada cancion)
+            RocolaOsReceta r = new RocolaOsReceta { Cadena = cadena, Tasa = 44100, Agudos = cadena == 'A' && agudos };
             List<double[]> lp = new List<double[]>();
             foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.Tuyas(cadena))
             {
                 if (m.Muda) continue;
-                double dl = hayEq ? RocolaOsDeltaL(m.Tercios, curva, tasa) : 0;
+                double dl, dtp, ot;
+                RocolaOsDespuesCon(r, eq, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
                 lp.Add(new double[] { m.Lufs + dl, m.TpDb + dtp });
             }
             return lp;

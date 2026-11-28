@@ -317,8 +317,8 @@ namespace Rocola
                 if (como.StartsWith("el disco", StringComparison.Ordinal)) d.Tipo = 'd';
                 else if (r.Medida != null && !r.Medida.Muda && como.StartsWith("medida", StringComparison.Ordinal))
                 {
-                    double dl, dtp;
-                    RocolaOsDespues(r, r.Medida.Tercios, out dl, out dtp);
+                    double dl, dtp, ot;
+                    RocolaOsDespues(r, r.Medida.Tercios, r.Medida.TpDb, r.Medida.PicosEq, out dl, out dtp, out ot);
                     double paraT = RocolaOsCadenasNuevas.T - (r.Medida.Lufs + dl);
                     d.MasBajaDb = Math.Max(0.0, paraT - r.GananciaDb);
                     d.Tipo = d.MasBajaDb > 0.05 ? 'b' : 'c';
