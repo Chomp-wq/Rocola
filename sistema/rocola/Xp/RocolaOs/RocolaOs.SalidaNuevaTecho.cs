@@ -1,0 +1,142 @@
+// ROCOLA OS (cadena de audio nueva; P8 del dueno del 28-11-2026, «el techo y el nivel se mueven juntos»; CADENA_NUEVA_salida.md, «El techo
+// y el nivel juntos»). Con la cadena nueva cada cancion va a g = min(T - L', C - TP'): si el convertidor obliga a bajar el techo C y el nivel T
+// se queda, casi ninguna cancion cabria (todas quedarian mas bajas, cada una distinto) y el volumen dejaria de ser parejo. Asi que CUANDO EL
+// TECHO CAMBIA (a mano en la hoja Cadena o con «Guardar el techo» de la medida del convertidor) EL NIVEL SE PONE CON EL:
+//   T = C - PLR95 (redondeado hacia abajo, como mucho -18 LUFS: con un convertidor limpio, el SU-1, siguen T = -18 y C = -1)
+// con PLR95 = el percentil 95 de lo que cada cancion de la biblioteca tiene entre su pico real y su sonoridad (TP' - L', de lo medido en
+// rocola_medida_nueva.txt con lo que les hace el ecualizador del dueno, como la ganancia, RocolaOsDespuesCon; con menos de 20 medidas, 17 dB, lo tipico). El dueno
+// puede mover el nivel despues a mano. Y la hoja dice siempre, con el techo y el nivel de ahora, cuantas caben y cuanto mas bajas quedan las
+// demas. Solo cuentas: nada de aqui toca la cancion que suena (la ganancia es fija toda la cancion; vale desde la siguiente).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
+
+namespace Rocola
+{
+    internal static class RocolaOsTechoNivel
+    {
+        internal const double PlrTipico = 17.0, TFabrica = -18.0, TMin = -30.0;
+        internal const int MinimoMedidas = 20;
+        internal sealed class Cuenta
+        {
+            internal int N;                  // canciones medidas
+            internal double Plr95 = PlrTipico; internal bool Tipico = true;
+            internal double T, C;
+            internal double CabePct = double.NaN; internal int NoCaben; internal double HastaDb, MedianaDb;
+            internal char Cadena;
+        }
+        // EL NIVEL PARA UN TECHO
+        internal static int Propone(double c, double plr95) { return (int)Math.Max(TMin, Math.Min(TFabrica, Math.Floor(c - plr95 + 1e-6))); }
+        // LA CUENTA (pura): de cada cancion L' y TP' (lo medido mas lo que le hace lo que va despues)
+        internal static Cuenta Calcula(List<double[]> lp, double t, double c, char cadena)
+        {
+            Cuenta k = new Cuenta { T = t, C = c, Cadena = cadena, N = lp.Count };
+            if (lp.Count >= MinimoMedidas)
+            {
+                List<double> plr = new List<double>(lp.Count);
+                foreach (double[] x in lp) plr.Add(x[1] - x[0]);
+                plr.Sort();
+                k.Plr95 = plr[Math.Max(0, (int)Math.Ceiling(0.95 * plr.Count) - 1)]; k.Tipico = false;
+            }
+            if (lp.Count == 0) return k;
+            List<double> bajas = new List<double>();
+            int caben = 0;
+            foreach (double[] x in lp)
+            {
+                double paraT = t - x[0];
+                double g = Math.Max(RocolaOsCadenasNuevas.GananciaMinDb, Math.Min(RocolaOsCadenasNuevas.GananciaMaxDb, Math.Min(paraT, c - x[1])));
+                double baja = paraT - g;
+                if (baja <= 0.05) caben++; else bajas.Add(baja);
+            }
+            k.CabePct = 100.0 * caben / lp.Count; k.NoCaben = bajas.Count;
+            if (bajas.Count > 0) { bajas.Sort(); k.HastaDb = bajas[bajas.Count - 1]; k.MedianaDb = bajas[bajas.Count / 2]; }
+            return k;
+        }
+        internal static string Texto(Cuenta k)
+        {
+            if (k == null) return "Contando tus canciones medidas...";
+            string tt = SalidaNuevaMide.D(k.T).Replace(",0", ""), cc = SalidaNuevaMide.D(k.C).Replace(",0", "");
+            string s;
+            if (k.N == 0) s = "Con techo " + cc + " dBTP y nivel " + tt + " LUFS: aún no hay canciones medidas para contar cuántas caben.";
+            else
+            {
+                s = "Con techo " + cc + " dBTP y nivel " + tt + " LUFS caben el " + k.CabePct.ToString(k.CabePct >= 99.5 && k.CabePct < 100 ? "0.0" : "0", CultureInfo.InvariantCulture).Replace('.', ',')
+                    + " % de tus " + k.N + " canciones medidas";
+                if (k.NoCaben > 0) s += "; las demás quedan hasta " + SalidaNuevaMide.D1(k.HastaDb) + " dB más bajas (la mitad de ellas, menos de " + SalidaNuevaMide.D1(k.MedianaDb) + ")";
+                s += ".";
+            }
+            int p = Propone(k.C, k.Plr95);
+            s += " Para este techo, el nivel " + p.ToString(CultureInfo.InvariantCulture) + " LUFS ("
+                + (k.Tipico ? "con lo típico: 17 dB entre el pico y la sonoridad; hay " + k.N + " medidas de " + MinimoMedidas : "el 95 % de tus canciones tiene " + SalidaNuevaMide.D1(k.Plr95) + " dB o menos entre su pico real y su sonoridad") + ").";
+            return s;
+        }
+    }
+
+    public partial class Form1
+    {
+        // ---------- la cuenta, de fondo y guardada (se rehace si cambia la cadena, T, C, el ecualizador del dueno o lo medido) ----------
+        private static volatile RocolaOsTechoNivel.Cuenta rocolaOsTechoCuenta;
+        private static string rocolaOsTechoClave = "";
+        private static long rocolaOsTechoCuando;
+        private static volatile bool rocolaOsTechoContando;
+        // L' y TP' de cada cancion medida con esa cadena (el EQ del dueno de esa memoria, como en la ganancia: su curva por el espectro para L' y
+        // lo que mas sube para TP'; con agudos_mp3 en la A, medio dB mas de pico; el tono parejo no: es de cada cancion)
+        private List<double[]> RocolaOsTechoLp(char cadena) { return RocolaOsTechoLp(cadena, EqDuenoMedios(cadena == 'B'), RocolaOsCadenasNuevas.Agudos); }
+        private static List<double[]> RocolaOsTechoLp(char cadena, int[] eq, bool agudos)
+        {
+            // (lo mismo que la ganancia: RocolaOsDespuesCon, con los picos de las sondas de cada cancion)
+            RocolaOsReceta r = new RocolaOsReceta { Cadena = cadena, Tasa = 44100, Agudos = cadena == 'A' && agudos };
+            List<double[]> lp = new List<double[]>();
+            foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.Tuyas(cadena))
+            {
+                if (m.Muda) continue;
+                double dl, dtp, ot;
+                RocolaOsDespuesCon(r, eq, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
+                lp.Add(new double[] { m.Lufs + dl, m.TpDb + dtp });
+            }
+            return lp;
+        }
+        internal RocolaOsTechoNivel.Cuenta RocolaOsTechoCuentaAhora()
+        {
+            char cadena = LocalAutoAGuardar ? 'B' : 'A';
+            double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C;
+            int[] eq = EqDuenoMedios(cadena == 'B'); bool agudos = RocolaOsCadenasNuevas.Agudos;
+            string clave = cadena + "|" + t + "|" + c + "|" + string.Join(",", eq) + "|" + RocolaOsMedidaTabla.Cuantas + "|" + agudos;
+            RocolaOsTechoNivel.Cuenta k = rocolaOsTechoCuenta;
+            long ahora = Environment.TickCount64;
+            // (de fondo; si solo cambio lo medido -el repaso va sumando-, como mucho cada 5 s)
+            bool soloMedidas = k != null && k.T == t && k.C == c && k.Cadena == cadena;
+            if ((k == null || clave != rocolaOsTechoClave) && !rocolaOsTechoContando && ahora - rocolaOsTechoCuando > (soloMedidas ? 5000 : 300))
+            {
+                rocolaOsTechoContando = true; rocolaOsTechoCuando = ahora;
+                RocolaOs.Hilo("cadena-nueva-techo", delegate
+                {
+                    try { rocolaOsTechoCuenta = RocolaOsTechoNivel.Calcula(RocolaOsTechoLp(cadena, eq, agudos), t, c, cadena); rocolaOsTechoClave = clave; }
+                    catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "contar el techo y el nivel", ex); }
+                    finally { rocolaOsTechoContando = false; }
+                });
+            }
+            // (mientras se rehace, la de antes si es de la misma cadena y el mismo techo y nivel: el texto no parpadea)
+            return k != null && k.Cadena == cadena && k.T == t && k.C == c ? k : null;
+        }
+        internal string RocolaOsTechoTexto() { return RocolaOsTechoNivel.Texto(RocolaOsTechoCuentaAhora()); }
+
+        // PONER EL TECHO Y CON EL EL NIVEL (la hoja Cadena y «Guardar el techo» de la medida). En el hilo de la pantalla: la cuenta de la
+        // biblioteca son unos milisegundos (solo el percentil del PLR). Devuelve lo que se dice.
+        internal string RocolaOsPonTecho(int c)
+        {
+            char cadena = LocalAutoAGuardar ? 'B' : 'A';
+            List<double[]> lp = RocolaOsTechoLp(cadena);
+            RocolaOsTechoNivel.Cuenta k = RocolaOsTechoNivel.Calcula(lp, RocolaOsCadenasNuevas.T, c, cadena);
+            int t = RocolaOsTechoNivel.Propone(c, k.Plr95);
+            string cs = c.ToString(CultureInfo.InvariantCulture), ts = t.ToString(CultureInfo.InvariantCulture);
+            bool bien = RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveTecho, cs) && RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, ts);
+            string dice = bien ? "Techo " + cs + " dBTP y con él el nivel " + ts + " LUFS (desde la siguiente canción)" : "No se pudo guardar el techo y el nivel";
+            RocolaOsCadenasNuevas.Apunta("techo_dbtp=" + cs + " y nivel_lufs=" + ts + " (el nivel con el techo: PLR del 95 % " + k.Plr95.ToString("0.0", CultureInfo.InvariantCulture)
+                + " dB" + (k.Tipico ? ", el tipico" : ", de " + k.N + " medidas") + ")");
+            rocolaOsTechoCuenta = null;
+            return dice;
+        }
+    }
+}

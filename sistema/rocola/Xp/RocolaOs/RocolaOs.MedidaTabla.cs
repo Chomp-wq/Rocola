@@ -7,6 +7,10 @@
 //   cadena TAB ruta TAB largo TAB creada TAB escrita TAB algoritmo TAB huellaB TAB segundos TAB lufs TAB dbtp TAB pico TAB lra TAB mudo TAB
 //   invertido TAB continuaL TAB continuaR TAB zumbido TAB tercios (30, en decimas de dB, con «;») TAB unix TAB picos del EQ del dueno (10, en
 //   decimas de dBFS, con «;») TAB corte de agudos (Hz). (Los dos ultimos desde el 28-11-2026: 21 campos; un renglon de 19 se lee sin ellos.)
+//   Y desde el 28-11-2026 (para borrar el repaso de XP en la fase 2; 24 campos, uno de 21 se lee sin ellos): TAB el mapa de silencios de lo crudo
+//   («desde;hasta;hueco_desde;hueco_hasta;dura» en s, «-» lo que no hay, como el algoritmo 3 de XP; «-» entero: sin mapa) TAB el zumbido que busco
+//   la medida nueva en lo crudo (-1 no lo busco, 0 no hay, 50 o 60; «zumbido» de arriba es el que se le quito al medir) TAB donde empieza y acaba
+//   de verdad («inicio;fin» en s, bloques de 400 ms a menos de 20 LU de la integrada, como InicioUtil/FinUtil del algoritmo 6; «-» no se sabe).
 // Solo numeros y la ruta (o «spotify:track:ID»). Se anaden renglones; al leerla, si sobra mas de un tercio, se reescribe con el ultimo de cada
 // una (con EscribeSeguro de XP). Algoritmo 0 = solo los arreglos (medida en vivo que pidio un arreglo: la siguiente vez se mide con el puesto).
 //
@@ -19,6 +23,13 @@
 //   - EN VIVO (Spotify, o una que sono sin medida): RocolaOsMedidorVivo; si sono entera (97 % y 30 s o mas, desde el principio), se guarda.
 // Cada medida: la cancion entera decodificada en coma flotante y pasada por la cadena (A, o B con las piezas del billar) a ganancia 1 y sin el
 // ecualizador del dueno; si pide un arreglo (canal mudo, invertido, continua), otra pasada con el arreglo puesto.
+// (28-11-2026, «El MP3 al maximo»: CADENA_NUEVA_A.md) LA PRIMERA PASADA ARMA TAMBIEN LA FICHA de la cancion (RocolaOs.MedidaFicha.cs): cada
+// cuadro a la revision y lo que sale del descompresor al analisis (RocolaOs.MedidaMp3.cs); si trae cuadros rotos, una descarga cortada, mono
+// metido en estereo, retumbe bajo 20 Hz o enfasis, la segunda pasada los lleva puestos (la tapa, el fundido, el mono, el paso alto, el
+// des-enfasis: RocolaOs.MedidaArreglos.cs) y lo medido es lo que suena. Con la ficha ya hecha, una sola pasada con lo suyo. Antes de medir, si
+// otro archivo con el MISMO CONTENIDO ya tiene ficha (se movio o se le cambiaron las etiquetas), se pasa todo sin medir (P11). EL REPASO DE
+// FONDO va mas deprisa con la rocola callada (sin pausa, y con 4 nucleos o mas, dos canciones a la vez); sonando o con alguien eligiendo, deja
+// la mitad del tiempo libre entre una y otra. Siempre a nice 19.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -66,6 +77,19 @@ namespace Rocola
             largo = creada = escrita = 0;
             try { FileInfo f = new FileInfo(ruta); if (!f.Exists) return false; largo = f.Length; creada = f.CreationTimeUtc.Ticks; escrita = f.LastWriteTimeUtc.Ticks; return true; }
             catch { return false; }
+        }
+        // LAS DE TUS CANCIONES con esa cadena (sin Spotify; la B, con sus piezas de ahora): para el techo y el nivel juntos (RocolaOs.SalidaNuevaTecho.cs)
+        internal static List<RocolaOsMedidaNueva> Tuyas(char cadena)
+        {
+            List<RocolaOsMedidaNueva> l = new List<RocolaOsMedidaNueva>();
+            foreach (KeyValuePair<string, RocolaOsMedidaNueva> kv in tabla)
+            {
+                RocolaOsMedidaNueva m = kv.Value;
+                if (m.Cadena != cadena || m.Alg != RocolaOsMedidaNueva.Algoritmo || m.Ruta == null || m.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) continue;
+                if (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora) continue;
+                l.Add(m);
+            }
+            return l;
         }
         // todas las medidas buenas de esa cadena (lo tipico de la biblioteca: RocolaOsPicosEq.Tipico)
         internal static IEnumerable<RocolaOsMedidaNueva> Todas(char cadena)
@@ -142,7 +166,9 @@ namespace Rocola
             sb.Append('\t').Append(m.Unix.ToString(CultureInfo.InvariantCulture)).Append('\t');
             if (m.PicosEq == null) sb.Append('-');
             else for (int b = 0; b < m.PicosEq.Length; b++) { if (b > 0) sb.Append(';'); sb.Append(((int)Math.Round(m.PicosEq[b] * 10)).ToString(CultureInfo.InvariantCulture)); }
-            sb.Append('\t').Append(((int)Math.Round(m.CorteHz)).ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append('\t').Append(((int)Math.Round(m.CorteHz)).ToString(CultureInfo.InvariantCulture))
+              .Append('\t').Append(RocolaOsMedidaNueva.SilenciosTexto(m.ConSilencios, m.Silencios)).Append('\t').Append(m.ZumbidoMedido.ToString(CultureInfo.InvariantCulture))
+              .Append('\t').Append(float.IsNaN(m.InicioUtil) || float.IsNaN(m.FinUtil) ? "-" : N(m.InicioUtil, "0.0") + ";" + N(m.FinUtil, "0.0")).Append('\n');
         }
         private static double D(string s) { if (s == "-inf") return double.NegativeInfinity; double v; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : double.NaN; }
         private static long L(string s) { long v; return long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) ? v : 0; }
@@ -165,6 +191,17 @@ namespace Rocola
                 if (c[19] != "-") { string[] t = c[19].Split(';'); if (t.Length == EcualizadorDueno.Bandas) { m.PicosEq = new float[t.Length]; for (int b = 0; b < t.Length; b++) m.PicosEq[b] = L(t[b]) / 10f; } }
                 m.CorteHz = Math.Max(0f, (float)L(c[20]));
             }
+            if (c.Length >= 23)
+            {   // (28-11-2026) el mapa de silencios y el zumbido de la medida nueva; uno de antes (21 campos): sin mapa y el zumbido de XP
+                m.ConSilencios = RocolaOsMedidaNueva.LeeSilencios(c[21], out m.Silencios);
+                long z = L(c[22]); m.ZumbidoMedido = z == 0 || z == 50 || z == 60 ? (int)z : -1;
+            }
+            if (c.Length >= 24 && c[23] != "-")
+            {
+                string[] u = c[23].Split(';');
+                double ui, uf;
+                if (u.Length == 2 && !double.IsNaN(ui = D(u[0])) && !double.IsNaN(uf = D(u[1])) && ui >= 0 && uf > ui && uf < 36000) { m.InicioUtil = (float)ui; m.FinUtil = (float)uf; }
+            }
             if (double.IsNaN(m.Lufs) || double.IsNaN(m.TpDb) || float.IsNaN(m.ContinuaL) || float.IsNaN(m.ContinuaR)) return null;
             if (m.CanalMudo < -1 || m.CanalMudo > 1) m.CanalMudo = -1;
             return m;
@@ -184,22 +221,33 @@ namespace Rocola
         private static readonly AutoResetEvent hayCola = new AutoResetEvent(false), hayFondo = new AutoResetEvent(false);
         private static volatile bool parar, arrancado;
         internal static volatile bool Pedida;               // (la comparacion ciega: medir aunque la cadena nueva no suene)
+        // (28-11-2026, «lo mas rapido posible aunque este en segundo plano»: CADENA_NUEVA_A.md, «El repaso de fondo»)
+        internal static volatile bool Deprisa;              // la rocola callada (lo pone el latido): sin pausa y todos los nucleos menos uno
+        internal static readonly int Hilos = Math.Max(1, Environment.ProcessorCount - 1);   // los que puede haber (A4: 1; A10: 3)
+        internal static volatile int Permitidos = 1;        // los que miden ahora: callada, Hilos; sonando o eligiendo, uno; frenado, uno con pausa
+        internal static long FrenoHastaMs;                  // el sonido o la pantalla se atrasaron: hasta aqui, uno solo y despacio
+        internal static long Frenos;
+        internal static int Trabajando;                      // cuantos del fondo miden ahora
         internal static long Hechas, EnVivo, Fallidas;
         internal static double UltimaMs;
         internal static int EnCola { get { return cola.Count; } }
         internal static int Pendientes { get { lock (cerrojo) return Math.Max(0, fondo.Count - fondoI); } }
         internal static bool Trabaja { get { return RocolaOsCadenasNuevas.Suena || Pedida; } }
+        // (las pruebas de P10: sin el repaso de fondo, para ver la espera de la medida al abrir) ROCOLA_CN_SIN_REPASO=1
+        private static readonly bool SinRepaso = Environment.GetEnvironmentVariable("ROCOLA_CN_SIN_REPASO") == "1";
         internal static readonly ConcurrentQueue<RocolaOsMedidaNueva> Vivas = new ConcurrentQueue<RocolaOsMedidaNueva>();
 
         internal static void Arranca()
         {
             if (arrancado) return;
             arrancado = true;
-            RocolaOs.Hilo(RocolaOsCadenasNuevas.Medida + "-fondo", Fondo);
+            RocolaOs.Hilo(RocolaOsCadenasNuevas.Medida + "-fondo", delegate { Fondo(0); });
+            for (int k = 1; k < Hilos; k++) { int cual = k; RocolaOs.Hilo(RocolaOsCadenasNuevas.Medida + "-fondo" + (k + 1), delegate { Fondo(cual); }); }
             RocolaOs.Hilo(RocolaOsCadenasNuevas.Medida + "-cola", ThreadPriority.BelowNormal, Cola);
         }
         internal static void Para() { parar = true; hayCola.Set(); hayFondo.Set(); }
         internal static void Despierta() { hayCola.Set(); }
+        internal static void DespiertaFondo() { hayFondo.Set(); }
         internal static void PideYa(Pedido p) { if (p != null && p.Ruta != null) { cola.Enqueue(p); hayCola.Set(); } }
         internal static void Repasa(List<Pedido> lista) { lock (cerrojo) { fondo = lista; fondoI = 0; } hayFondo.Set(); }
         internal static bool EnCurso(string ruta, char cadena) { lock (enCurso) return enCurso.Contains(cadena + "|" + ruta); }
@@ -207,6 +255,7 @@ namespace Rocola
         private static void Cola()
         {
             if (!RocolaOsMedidaTabla.Cargada) RocolaOsMedidaTabla.Carga();
+            RocolaOsFichas.Carga();
             while (!parar)
             {
                 Pedido p;
@@ -217,35 +266,81 @@ namespace Rocola
                 if (!algo) hayCola.WaitOne(2000);
             }
         }
-        private static void Fondo()
+        private static void Fondo(int cual)
         {
             if (!RocolaOsMedidaTabla.Cargada) RocolaOsMedidaTabla.Carga();
+            RocolaOsFichas.Carga();
             while (!parar)
             {
+                if (cual >= Permitidos) { hayFondo.WaitOne(5000); continue; }   // (los demas, solo con la rocola callada)
                 Pedido p = null;
-                if (Trabaja)
+                if (Trabaja && !SinRepaso)
                     lock (cerrojo) { if (fondoI < fondo.Count) p = fondo[fondoI++]; }
-                if (p == null) { hayFondo.WaitOne(30000); continue; }
+                if (p == null) { hayFondo.WaitOne(cual > 0 ? 5000 : 30000); continue; }
                 if (!cola.IsEmpty) { lock (cerrojo) fondoI--; Thread.Sleep(200); continue; }   // (la cola va primero)
-                if (Uno(p, false)) Thread.Sleep(PausaFondoMs);
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                Interlocked.Increment(ref Trabajando);
+                bool hecho;
+                try { hecho = Uno(p, false); } finally { Interlocked.Decrement(ref Trabajando); }
+                if (!hecho) continue;
+                // callada o sonando: sin pausa (nice 19 cede solo al sonido y a la pantalla); frenado (se atrasaron): el doble de lo que tardo esta
+                if (Environment.TickCount64 < Interlocked.Read(ref FrenoHastaMs)) Thread.Sleep((int)Math.Max(PausaFondoMs, Math.Min(20000.0, 2.0 * RocolaOs.Ms(t0))));
+                else Thread.Sleep(Deprisa ? 1 : PausaFondoMs);
             }
         }
         // mide uno (si no esta ya medido ni midiendose); true si se midio
+        internal static long Reubicadas;
+        // las claves del contenido que se miden ahora (en ningun otro trabajador a la vez)
+        private static readonly HashSet<string> clavesEnCurso = new HashSet<string>(StringComparer.Ordinal);
+        private static bool ClaveToma(string clave) { lock (clavesEnCurso) return clavesEnCurso.Add(clave); }
+        private static void ClaveSuelta(string clave) { lock (clavesEnCurso) clavesEnCurso.Remove(clave); }
         private static bool Uno(Pedido p, bool deLaCola)
         {
-            if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya && ya.Alg == RocolaOsMedidaNueva.Algoritmo) return false;
+            bool spotify = p.Ruta.StartsWith("spotify:", StringComparison.Ordinal);
+            if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya && ya.Alg == RocolaOsMedidaNueva.Algoritmo && (spotify || RocolaOsFichas.Valida(p.Ruta) != null)) return false;
             string k = p.Cadena + "|" + p.Ruta;
             lock (enCurso) { if (!enCurso.Add(k)) return false; }
             try
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                RocolaOsMedidaNueva m = Form1.RocolaOsMideCancion(p.Ruta, p.Cadena, p.ZumbidoHz, p.Arreglos, delegate { return parar; });
-                UltimaMs = RocolaOs.Ms(t0);
-                if (m == null) { Interlocked.Increment(ref Fallidas); return false; }
-                RocolaOsMedidaTabla.Pon(m);
-                Interlocked.Increment(ref Hechas);
-                if (deLaCola) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "medida al entrar a la cola en " + UltimaMs.ToString("0", CultureInfo.InvariantCulture) + " ms: " + Path.GetFileName(p.Ruta) + ": " + m.Resumen());
-                return true;
+                // P11: el mismo contenido ya medido con otro nombre (o con otras etiquetas): se pasa sin medir
+                string porQue, clave = null; bool tengo = false;
+                if (RocolaOsFichas.Valida(p.Ruta) == null)
+                {
+                    bool paso = RocolaOsFichas.Reubica(p.Ruta, out porQue, out clave);
+                    // (con varios trabajadores: si otro ya mide ESE contenido -una copia, la misma con otras etiquetas-, se espera a que acabe y se
+                    // pasa por su clave, en vez de medirlo dos veces a la vez)
+                    if (!paso && clave != null && !(tengo = ClaveToma(clave)))
+                    {
+                        while (!parar && !(tengo = ClaveToma(clave))) Thread.Sleep(50);
+                        if (parar) return false;
+                        paso = RocolaOsFichas.Reubica(p.Ruta, out porQue, out clave);
+                    }
+                    if (paso)
+                    {
+                        if (tengo) { ClaveSuelta(clave); tengo = false; }
+                        RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, Path.GetFileName(p.Ruta) + ": " + porQue);
+                        if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya2 && ya2.Alg == RocolaOsMedidaNueva.Algoritmo) return true;
+                    }
+                }
+                try
+                {
+                    RocolaOsFicha ficha;
+                    RocolaOsMedidaNueva m = Form1.RocolaOsMideCancion(p.Ruta, p.Cadena, p.ZumbidoHz, p.Arreglos, delegate { return parar; }, out ficha);
+                    UltimaMs = RocolaOs.Ms(t0);
+                    if (m == null) { Interlocked.Increment(ref Fallidas); return false; }
+                    if (ficha != null)
+                    {
+                        RocolaOsFichas.Pon(ficha);
+                        if (ficha.Danada || ficha.Mono || ficha.Subsonico || ficha.Enfasis == 1 || ficha.Falso)
+                            RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "ficha de " + Path.GetFileName(p.Ruta) + ": " + ficha.Resumen());
+                    }
+                    RocolaOsMedidaTabla.Pon(m);
+                    Interlocked.Increment(ref Hechas);
+                    if (deLaCola) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "medida al entrar a la cola en " + UltimaMs.ToString("0", CultureInfo.InvariantCulture) + " ms: " + Path.GetFileName(p.Ruta) + ": " + m.Resumen());
+                    return true;
+                }
+                finally { if (tengo) ClaveSuelta(clave); }
             }
             catch (Exception ex) { Interlocked.Increment(ref Fallidas); RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "medir " + Path.GetFileName(p.Ruta), ex); return false; }
             finally { lock (enCurso) enCurso.Remove(k); }
@@ -258,23 +353,60 @@ namespace Rocola
         internal const int RocolaOsMideBloque = 8192;
         internal static RocolaOsMedidaNueva RocolaOsMideCancion(string ruta, char cadena, int zumbidoHz, RocolaOsMedidaNueva arreglos, Func<bool> cancela)
         {
+            RocolaOsFicha f; RocolaOsMedidaNueva m = RocolaOsMideCancion(ruta, cadena, zumbidoHz, arreglos, cancela, out f);
+            RocolaOsFichas.PonEnMemoria(f);   // (las pruebas: la siguiente apertura de este archivo lleva su tapa)
+            return m;
+        }
+        // 'fichaNueva': la ficha que armo esta medida (si no la tenia), para guardarla con la medida; null si ya la tenia
+        internal static RocolaOsMedidaNueva RocolaOsMideCancion(string ruta, char cadena, int zumbidoHz, RocolaOsMedidaNueva arreglos, Func<bool> cancela, out RocolaOsFicha fichaNueva)
+        {
+            fichaNueva = null;
             long largo, creada, escrita;
             if (!RocolaOsMedidaTabla.Sello(ruta, out largo, out creada, out escrita)) return null;
             RocolaOsMedidaNueva previa = arreglos;
-            RocolaOsMedidaNueva m = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, previa, true, cancela);
-            if (m == null) return null;
-            // ¿pide arreglos? (solo si no se le pusieron: lo crudo se mide sin ellos) -> otra pasada con ellos puestos
-            if (previa == null && (m.CanalMudo >= 0 || m.Invertido || m.ContinuaL != 0f || m.ContinuaR != 0f))
+            RocolaOsFicha ficha = RocolaOsFichas.Valida(ruta);
+            RocolaOsMedidaNueva m;
+            if (ficha != null)
+            {   // YA TIENE FICHA: una pasada con todo lo suyo (los arreglos de XP de la ficha si no vienen de la medida A)
+                if (previa == null) previa = new RocolaOsMedidaNueva { CanalMudo = ficha.CanalMudo, Invertido = ficha.Invertido, ContinuaL = ficha.ContinuaL, ContinuaR = ficha.ContinuaR };
+                if (ficha.ZumbidoHz >= 0) zumbidoHz = ficha.ZumbidoHz;   // (el suyo, el de la medida nueva, antes que el de XP)
+                m = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, previa, false, cancela, ficha, null);
+                if (m == null) return null;
+                m.CanalMudo = previa.CanalMudo; m.Invertido = previa.Invertido; m.ContinuaL = previa.ContinuaL; m.ContinuaR = previa.ContinuaR;
+            }
+            else
             {
-                RocolaOsMedidaNueva otra = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, m, false, cancela);
-                if (otra == null) return null;
-                otra.CanalMudo = m.CanalMudo; otra.Invertido = m.Invertido; otra.ContinuaL = m.ContinuaL; otra.ContinuaR = m.ContinuaR;
-                m = otra;
+                // LA PRIMERA: lo crudo, la revision de los cuadros y el analisis; con el des-enfasis de su cabecera ya puesto
+                RocolaOsMedidaCruda cr = new RocolaOsMedidaCruda();
+                bool mp3 = ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase);
+                if (mp3) cr.Info = RocolaOsInfoMp3.Lee(ruta);
+                RocolaOsFicha provisional = new RocolaOsFicha { Enfasis = cr.Info != null && cr.Info.EsMp3 ? cr.Info.Enfasis : 0 };
+                if (previa == null) RocolaOsOjeada(ruta, provisional, cadena);   // (la ojeada: el mono y el retumbe ya puestos si se ven)
+                m = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, previa, true, cancela, provisional, cr);
+                if (m == null) return null;
+                ficha = RocolaOsArmaFicha(ruta, largo, creada, escrita, cr, previa ?? m);
+                ficha.Silencios = m.Silencios; ficha.ConSilencios = m.ConSilencios; ficha.ZumbidoHz = m.ZumbidoMedido;
+                bool pideXp = previa == null && (m.CanalMudo >= 0 || m.Invertido || m.ContinuaL != 0f || m.ContinuaR != 0f);
+                // el zumbido: el que encontro esta medida en lo crudo manda (el de XP solo fue el de la primera pasada)
+                bool otroZumbido = m.ZumbidoMedido >= 0 && m.ZumbidoMedido != zumbidoHz;
+                if (m.ZumbidoMedido >= 0) zumbidoHz = m.ZumbidoMedido;
+                // ¿otra pasada? con los arreglos de XP (si pide y no se le pusieron), lo de la ficha que cambia lo que sale y el zumbido
+                if (pideXp || otroZumbido || RocolaOsFichaCambia(ficha, cadena, provisional.Arreglos()))
+                {
+                    RocolaOsMedidaNueva con = previa ?? m;
+                    RocolaOsMedidaNueva otra = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, con, false, cancela, ficha, null);
+                    if (otra == null) return null;
+                    otra.CanalMudo = con.CanalMudo; otra.Invertido = con.Invertido; otra.ContinuaL = con.ContinuaL; otra.ContinuaR = con.ContinuaR;
+                    m = otra;
+                }
+                if (!m.Muda) ficha.Plr = (float)(m.TpDb - m.Lufs);
+                fichaNueva = ficha;
             }
             long l2, c2, e2;
             if (!RocolaOsMedidaTabla.Sello(ruta, out l2, out c2, out e2) || l2 != largo || c2 != creada || e2 != escrita) return null;   // cambio mientras se media
             m.Ruta = ruta; m.Cadena = cadena; m.Largo = largo; m.Creada = creada; m.Escrita = escrita; m.Alg = RocolaOsMedidaNueva.Algoritmo;
             m.HuellaB = cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "-"; m.ZumbidoHz = zumbidoHz;
+            m.Silencios = ficha.Silencios; m.ConSilencios = ficha.ConSilencios; m.ZumbidoMedido = ficha.ZumbidoHz;   // (de lo crudo: los de la ficha)
             m.Unix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             return m;
         }
@@ -283,14 +415,22 @@ namespace Rocola
         // con 'crudo', ademas lo crudo para decidir los arreglos (quedan en lo devuelto).
         internal static RocolaOsMedidaNueva RocolaOsUnaPasada(string ruta, char cadena, int zumbidoHz, RocolaOsMedidaNueva arreglos, bool crudo, Func<bool> cancela)
         {
-            IAudioSource s = RocolaOsAbreParaMedir(ruta);
+            return RocolaOsUnaPasada(ruta, cadena, zumbidoHz, arreglos, crudo, cancela, null, null);
+        }
+        // 'ficha': lo suyo puesto (la tapa en lo que sale del descompresor; el des-enfasis, el mono y el paso alto en la cadena); 'cruda': la
+        // primera pasada (la revision de los cuadros y el analisis de lo que sale)
+        internal static RocolaOsMedidaNueva RocolaOsUnaPasada(string ruta, char cadena, int zumbidoHz, RocolaOsMedidaNueva arreglos, bool crudo, Func<bool> cancela, RocolaOsFicha ficha, RocolaOsMedidaCruda cruda)
+        {
+            IAudioSource s = RocolaOsAbreParaMedir(ruta, cruda, ficha);
             if (s == null) return null;
             try
             {
                 if (s.WaveFormat.Channels != 2) return null;
                 RocolaOsReceta r = new RocolaOsReceta { Cadena = cadena, Ruta = ruta, Tasa = s.WaveFormat.SampleRate, Midiendo = true, ZumbidoHz = zumbidoHz };
+                if (ficha != null) r.Mp3 = ficha.Arreglos();
                 if (arreglos != null) { r.CanalMudo = arreglos.CanalMudo; r.Invertido = arreglos.Invertido; r.ContinuaL = arreglos.ContinuaL; r.ContinuaR = arreglos.ContinuaR; }
-                RocolaOsPiezaEntrada ent = new RocolaOsPiezaEntrada(s, null, crudo);
+                ISampleProvider a441 = RocolaOsA441Pon(s, r, false);   // (P6, 28-11-2026: se mide a 44,1 kHz, como suena)
+                RocolaOsPiezaEntrada ent = new RocolaOsPiezaEntrada(a441, null, crudo);
                 ISampleProvider x = RocolaOsNucleo(r, ent, zumbidoHz);
                 RocolaOsMedidor med = new RocolaOsMedidor(r.Tasa);
                 float[] b = new float[RocolaOsMideBloque];
@@ -302,7 +442,8 @@ namespace Rocola
                 }
                 RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
                 med.Cierra(m);
-                if (crudo && ent.Crudo != null) ent.Crudo.Arreglos(m);
+                m.Tasa = r.Tasa;
+                if (crudo && ent.Crudo != null) { ent.Crudo.Arreglos(m); ent.Crudo.Silencios(m); }
                 return m;
             }
             finally { try { s.Dispose(); } catch { } }
@@ -312,6 +453,7 @@ namespace Rocola
         {
             if (zumbidoHz > 0) x = new QuitaZumbido(x, zumbidoHz, true);
             x = r.Anota(new RocolaOsArreglosFijos(x, r));
+            x = RocolaOsArreglosNuevos(r, x);   // (los de la ficha: des-enfasis, mono, paso alto de 20 Hz)
             if (r.Cadena == 'A') return r.Anota(new RocolaOsGravesCentro(x, RocolaOsCadenasNuevas.GravesCentroHz));
             Func<RocolaOsReceta, ISampleProvider, ISampleProvider> armaB = RocolaOsCadenaB.Arma;
             ISampleProvider b = null;
@@ -319,7 +461,8 @@ namespace Rocola
             return b ?? r.Anota(new RocolaOsPiezaDePaso(x));
         }
         // abrir para medir: un MP3 en coma flotante y sin huecos (sin la memoria del calentador); otro formato, el lector de XP; en dos canales
-        private static IAudioSource RocolaOsAbreParaMedir(string ruta)
+        private static IAudioSource RocolaOsAbreParaMedir(string ruta) { return RocolaOsAbreParaMedir(ruta, null, RocolaOsFichas.Valida(ruta)); }
+        private static IAudioSource RocolaOsAbreParaMedir(string ruta, RocolaOsMedidaCruda cruda, RocolaOsFicha ficha)
         {
             IAudioSource s = null;
             try
@@ -327,16 +470,35 @@ namespace Rocola
                 if (ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
                 {
                     if (NoEsMp3Rapido(ruta)) return null;
-                    s = ComoEstereo(new RocolaOsFuenteFlotante(ruta, false, false));
+                    s = ComoEstereo(new RocolaOsFuenteFlotante(ruta, false, false, cruda, ficha));
                     string como;
                     s = RocolaOsSinHuecos(ruta, s, out como);
                 }
-                else s = ComoEstereo(new FileAudioSource(ruta));
+                else
+                {
+                    s = new FileAudioSource(ruta);
+                    if (cruda != null) s = new RocolaOsMiraFuente(s, cruda);
+                    s = ComoEstereo(s);
+                }
                 return s;
             }
             catch { if (s != null) { try { s.Dispose(); } catch { } } return null; }
         }
         private static bool NoEsMp3Rapido(string ruta) { try { NoEsMp3.Rechaza(ruta); return false; } catch { return true; } }
+        // lo que no es MP3 tambien pasa por el analisis (su ficha: el corte, el mono, el retumbe; sin cuadros que revisar)
+        private sealed class RocolaOsMiraFuente : IAudioSource
+        {
+            private readonly IAudioSource s; private readonly RocolaOsAnalisisMp3 a;
+            internal RocolaOsMiraFuente(IAudioSource origen, RocolaOsMedidaCruda cr) { s = origen; a = cr.Ana = new RocolaOsAnalisisMp3(origen.WaveFormat.SampleRate, origen.WaveFormat.Channels); }
+            public WaveFormat WaveFormat { get { return s.WaveFormat; } }
+            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            public int Read(float[] buffer, int offset, int count) { int n = s.Read(buffer, offset, count); if (n > 0) a.Procesa(buffer, offset, n); return n; }
+            public float Volume { set { s.Volume = value; } }
+            public TimeSpan CurrentTime { get { return s.CurrentTime; } }
+            public TimeSpan TotalTime { get { return s.TotalTime; } }
+            public void Salta(TimeSpan donde) { s.Salta(donde); }
+            public void Dispose() { s.Dispose(); }
+        }
 
         // ---------------------------------------------------------------- en vivo (una que suena sin medida)
         private void RocolaOsMedidaVivoPrepara(RocolaOsArmada arm, string ruta, IAudioSource fuente, bool sombra)
@@ -382,14 +544,29 @@ namespace Rocola
 
         // ---------------------------------------------------------------- el latido: la cola y la foto para el repaso
         private int rocolaOsMedidaCuenta = -1;
+        private long rocolaOsMedidaLatidoMs, rocolaOsMedidaXruns;
         private long rocolaOsMedidaFotoMs;
         private bool rocolaOsMedidaArmando, rocolaOsMedidaTrabajaba;
         private readonly HashSet<string> rocolaOsMedidaPedidas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private void RocolaOsLatidoMedida()
         {
             bool trabaja = RocolaOsMedidaTrabajo.Trabaja;
-            if (!trabaja) { rocolaOsMedidaTrabajaba = false; return; }
-            if (!RocolaOsMedidaTabla.Cargada) return;
+            if (!trabaja) { rocolaOsMedidaTrabajaba = false; rocolaOsMedidaLatidoMs = 0; return; }
+            if (!RocolaOsMedidaTabla.Cargada) { rocolaOsMedidaLatidoMs = 0; return; }
+            // CALLADA (para el repaso de fondo): nada sonando ni en la cola, sin video ni ventanas, y nadie tocando nada desde hace un minuto
+            bool callada = nowPlaying == null && queue.Count == 0 && !videoOn && !maintMode && unchecked(Environment.TickCount - lastInputTick) > 60000;
+            // ¿SE ATRASAN? el sonido (un xrun de la salida nueva) o la pantalla (este latido de cada segundo llega 600 ms tarde): 30 s frenado
+            long ahoraL = Environment.TickCount64, xr = Interlocked.Read(ref SalidaNueva.Xruns);
+            bool atraso = (rocolaOsMedidaLatidoMs > 0 && ahoraL - rocolaOsMedidaLatidoMs > 1600) || xr > rocolaOsMedidaXruns;
+            rocolaOsMedidaLatidoMs = ahoraL; rocolaOsMedidaXruns = xr;
+            if (atraso && RocolaOsMedidaTrabajo.Trabajando > 0) { Interlocked.Exchange(ref RocolaOsMedidaTrabajo.FrenoHastaMs, ahoraL + 30000); Interlocked.Increment(ref RocolaOsMedidaTrabajo.Frenos); }
+            bool frenado = ahoraL < Interlocked.Read(ref RocolaOsMedidaTrabajo.FrenoHastaMs);
+            int permitidos = callada && !frenado ? RocolaOsMedidaTrabajo.Hilos : 1;
+            if (callada != RocolaOsMedidaTrabajo.Deprisa || permitidos != RocolaOsMedidaTrabajo.Permitidos)
+            {
+                RocolaOsMedidaTrabajo.Deprisa = callada && !frenado; RocolaOsMedidaTrabajo.Permitidos = permitidos;
+                if (permitidos > 1) for (int k = 1; k < permitidos; k++) RocolaOsMedidaTrabajo.DespiertaFondo();
+            }
             char cadena = LocalAutoAGuardar ? 'B' : 'A';
             // LA COLA (y lo que suena): las tuyas sin medida valida, ya
             PlayItem np = nowPlaying;
@@ -415,9 +592,17 @@ namespace Rocola
             rutas.Sort((a, b) => b.Value.CompareTo(a.Value));
             List<RocolaOsMedidaTrabajo.Pedido> l = new List<RocolaOsMedidaTrabajo.Pedido>(rutas.Count);
             foreach (KeyValuePair<string, long> kv in rutas)
-                if (RocolaOsMedidaTabla.Busca(kv.Key, cadena) == null) l.Add(new RocolaOsMedidaTrabajo.Pedido { Ruta = kv.Key, Cadena = cadena, ZumbidoHz = ZumbidoDe(kv.Key), Arreglos = cadena == 'B' ? RocolaOsMedidaTabla.Busca(kv.Key, 'A') : null });
+                if (RocolaOsMedidaTabla.Busca(kv.Key, cadena) == null || !RocolaOsFichas.Tiene(kv.Key)) l.Add(new RocolaOsMedidaTrabajo.Pedido { Ruta = kv.Key, Cadena = cadena, ZumbidoHz = RocolaOsZumbidoDe(kv.Key), Arreglos = cadena == 'B' ? RocolaOsMedidaTabla.Busca(kv.Key, 'A') : null });
             RocolaOsMedidaTrabajo.Repasa(l);
             RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "repaso de fondo (cadena " + cadena + "): " + l.Count + " de " + rutas.Count + " canciones por medir");
+        }
+        // (P10, 28-11-2026) la medida de esa ruta YA, por la cola (la pide quien espera la medida al abrir: RocolaOs.CadenaNuevaEspera.cs)
+        private void RocolaOsMedidaPideRuta(string p, char cadena)
+        {
+            if (p == null || p.StartsWith("spotify:", StringComparison.Ordinal)) return;
+            if (RocolaOsMedidaTabla.Busca(p, cadena) is RocolaOsMedidaNueva ya && ya.Alg == RocolaOsMedidaNueva.Algoritmo && RocolaOsMedidaTabla.Valida(p, cadena) != null) return;
+            rocolaOsMedidaPedidas.Add(cadena + "|" + p);
+            RocolaOsMedidaTrabajo.PideYa(new RocolaOsMedidaTrabajo.Pedido { Ruta = p, Cadena = cadena, ZumbidoHz = ZumbidoDe(p), Arreglos = cadena == 'B' ? RocolaOsMedidaTabla.Busca(p, 'A') : null });
         }
         private void RocolaOsMedidaMira(PlayItem it, char cadena)
         {
@@ -426,9 +611,9 @@ namespace Rocola
             if (p.StartsWith("spotify:", StringComparison.Ordinal)) return;   // (Spotify: en vivo)
             string k = cadena + "|" + p;
             if (rocolaOsMedidaPedidas.Contains(k)) return;
-            if (RocolaOsMedidaTabla.Busca(p, cadena) is RocolaOsMedidaNueva ya && ya.Alg == RocolaOsMedidaNueva.Algoritmo) { rocolaOsMedidaPedidas.Add(k); return; }
+            if (RocolaOsMedidaTabla.Busca(p, cadena) is RocolaOsMedidaNueva ya && ya.Alg == RocolaOsMedidaNueva.Algoritmo && RocolaOsFichas.Tiene(p)) { rocolaOsMedidaPedidas.Add(k); return; }
             rocolaOsMedidaPedidas.Add(k);
-            RocolaOsMedidaTrabajo.PideYa(new RocolaOsMedidaTrabajo.Pedido { Ruta = p, Cadena = cadena, ZumbidoHz = ZumbidoDe(p), Arreglos = cadena == 'B' ? RocolaOsMedidaTabla.Busca(p, 'A') : null });
+            RocolaOsMedidaTrabajo.PideYa(new RocolaOsMedidaTrabajo.Pedido { Ruta = p, Cadena = cadena, ZumbidoHz = RocolaOsZumbidoDe(p), Arreglos = cadena == 'B' ? RocolaOsMedidaTabla.Busca(p, 'A') : null });
         }
     }
 }

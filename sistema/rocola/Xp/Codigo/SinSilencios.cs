@@ -207,7 +207,7 @@ namespace Rocola
         private bool MapaDe(string path, out MapaSilencios m)
         {
             m = MapaSilencios.Mudo(0f);
-            if (path == null) return false;
+            if (path == null) return false; if (RocolaOsMapaNuevo(path, out m)) return true;   // ROCOLA OS g510: (XP) if (path == null) return false; — el mapa de silencios de la medida nueva (la ficha de calidad, o la medida A o B: RocolaOs/RocolaOs.MedidaArreglos.cs, RocolaOsMapaNuevo) antes que el del repaso de XP, para poder borrarlo en la fase 2; sin la medida nueva, el de XP tal cual
             SonoridadIntegrada s;
             lock (integCerrojo)
             {

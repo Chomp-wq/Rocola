@@ -9,7 +9,7 @@
 # Las partes de cuentas las hace la orden `rocola-xp --prueba-billar2 PARTE` (RocolaOs/RocolaOs.Billar2Prueba.cs: lo que comprueba cada una, en
 # su cabecera). guarda: los ajustes y la afinacion en rocola_os.txt (con ROCOLA_OS=billar_nuevo). hoja: la rocola de verdad fuera de pantalla
 # (el KMS simulado de la hoja Pantalla, sin sonido): Ctrl+F4, la pestana «Billar» (solo con la cadena nueva elegida o billar_nuevo=1), una
-# lectura del punto 1, dBA y el paso alto; lo que queda en rocola_os.txt; y sin ninguna de las dos, la pestana no sale.
+# lectura del punto 1, dBA y el paso alto; lo que queda en rocola_os.txt; y desde el 28-11-2026 sale siempre con ROCOLA_OS.
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
 # CON OTROS AGENTES TRABAJANDO, correrla con el candado de lo pesado (como la bateria): flock -o /root/rocola-trabajo/fase11/pesado.lock bash
 # prueba.sh ...; la hoja abre la rocola entera tres veces y con la maquina cargada de mas (carga 10-15 en 4 nucleos) se vio una vez la pantalla
@@ -70,9 +70,10 @@ if [[ " $partes " == *" hoja "* ]]; then
   datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/; printf 'spotify=0\n%s\n' "$2" > "$d/rocola_os.txt"; echo "$d"; }
   # 1024x768@75: la hoja de 966x764 en (29,2), su cliente en (32,31). Con la pestana Billar son seis, pegadas a la derecha: Pantalla (394,54),
   # Imagen (500,54), Sonido (606,54), Spotify (712,54), Billar (818,54), Archivos (924,54) (con la «Cadena» del marco: Billar sigue en 818).
-  # En la hoja: la barra de 63 Hz del punto 1 en (138..388, 288); «dBA» en (251, 544); el paso alto en (692..868, 375); «Tocar» en (276, 223).
+  # En la hoja: la barra de 63 Hz del punto 1 en (138..388, 288); «dBA» en (251, 544); el paso alto en (692..868, 375); «Tocar» en (276, 223);
+# los armonicos del bajo virtual: «Impares» en (757, 602) y «Pares» en (893, 602).
   d=$(datos hoja "billar_nuevo=1"); o="$W/hoja"
-  abre hoja "$d" "6:17+115,8:clic:818:54,9:clic:300:288,10:clic:251:544,11:clic:821:375,12:clic:276:223,16:27" "8.8:billar,14.5:billar-cambiado" 18 ROCOLA_OS=1
+  abre hoja "$d" "6:17+115,8:clic:818:54,9:clic:300:288,10:clic:251:544,11:clic:821:375,12:clic:276:223,13:clic:893:602,16:27" "8.8:billar,14.5:billar-cambiado" 18 ROCOLA_OS=1
   b="$d/rocola_os.txt"
   sed 's/^/   rocola_os.txt: /' "$b"
   si "hoja: sale con 0" test "$(cat $o/salio)" = 0
@@ -80,15 +81,15 @@ if [[ " $partes " == *" hoja "* ]]; then
   si "hoja: un clic en la barra de 63 Hz del punto 1 lo guarda (billar_afina_1=N;x;x;x;x;x;x;x)" bash -c "grep -qE '^billar_afina_1=[0-9]+;x;x;x;x;x;x;x$' '$b'"
   si "hoja: «dBA» lo guarda (billar_afina_pond=A)" bash -c "grep -qx 'billar_afina_pond=A' '$b'"
   si "hoja: el paso alto a tres cuartos de su barra: 125 Hz (billar_paso_alto=125)" bash -c "grep -qx 'billar_paso_alto=125' '$b'"
+  si "hoja: «Pares» lo guarda (billar_bajo_virtual_modo=pares; el bajo virtual sigue encendido de fabrica)" bash -c "grep -qx 'billar_bajo_virtual_modo=pares' '$b' && ! grep -qx 'billar_bajo_virtual=0' '$b'"
   si "hoja: la bitacora apunta los cambios y el diseno de fondo" bash -c "grep -qF 'Billar: billar_paso_alto=125' '$d/rocola_os_bitacora.txt' && grep -qF 'diseno 44100 Hz hecho' '$d/rocola_os_bitacora.txt'"
   si "hoja: «Tocar las 8 bandas» (en mono, por su propia salida: aqui la nula)" bash -c "grep -qF 'suenan las 8 bandas en mono' '$d/rocola_os_bitacora.txt'"
   si "hoja: rocola_error.txt sin fallos de Rocola OS" nocontiene "$d/rocola_error.txt" "Rocola OS"
   guarda_captura "$o/billar.png" "billar.png"; guarda_captura "$o/billar-cambiado.png" "billar-cambiado.png"
-  # sin la cadena nueva ni billar_nuevo: la pestana no sale (seis pestanas con la «Cadena» del marco, juntada el 27-11-2026: en (818,54) esta
-  # Cadena; antes de ella, cinco pestanas con Spotify en (818,54))
+  # (28-11-2026: la cadena nueva es la unica y la hojita Billar sale SIEMPRE con ROCOLA_OS, sin cadena_nueva ni billar_nuevo; antes no salia)
   d=$(datos sin ""); o="$W/sin"
   abre sin "$d" "6:17+115,8:clic:818:54,10:27" "9:sin-billar" 12 ROCOLA_OS=1
-  si "sin la cadena nueva: la pestana Billar no sale (la hoja que se abre en (818,54) es la Cadena del marco)" bash -c "grep -q 'Rocola OS - Cadena de sonido' '$o/traza.txt' && ! grep -q 'Rocola OS - Billar' '$o/traza.txt'"
+  si "sin cadena_nueva ni billar_nuevo: la pestana Billar sale igual (la cadena nueva es la unica; en (818,54))" bash -c "grep -q 'Rocola OS - Billar' '$o/traza.txt'"
   # con la cadena nueva elegida (la clave del marco), si sale
   d=$(datos cadena "cadena_nueva=1"); o="$W/cadena"
   abre cadena "$d" "6:17+115,8:clic:818:54,10:27" "9:con-cadena" 12 ROCOLA_OS=1

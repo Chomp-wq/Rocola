@@ -7,7 +7,7 @@
 //
 // CON ELLA (todo lo demas, XP tal cual: sin ROCOLA_OS o con salida_nueva=0 ningun gancho cambia nada, bit a bit):
 //   - LA TARJETA SIEMPRE ABIERTA por hw: (sin plughw), elegida por su nombre (la USB primero en automatico), a 24 bits y 44 100 Hz fijos, con
-//     ceros cuando no hay nada y 0,5 s de ceros al abrir (el motor: RocolaOs.SalidaNuevaMotor.cs; la tarjeta: RocolaOs.SalidaNuevaTarjetas.cs).
+//     ceros cuando no hay nada y 1 s de ceros al abrir (el motor: RocolaOs.SalidaNuevaMotor.cs; la tarjeta: RocolaOs.SalidaNuevaTarjetas.cs).
 //     Lo que XP abre y cierra (la salida de cada cancion, la de Spotify, la retomada, la del diagnostico) pasa a ser una FUENTE del motor
 //     (RocolaOs.SalidaNuevaCliente.cs): Nativo/SalidaAlsa.cs, al abrir, le pregunta a SalidaAlsa.RocolaOsAbre (que pone esta funcion).
 //   - La cadena entrega coma flotante (gancho g440: AbreSalidaClasica con flotante; sin el dither de 16 bits de XP) a LA FRECUENCIA DE LA
@@ -83,6 +83,7 @@ namespace Rocola
             string gp = null; try { gp = Environment.GetEnvironmentVariable("ROCOLA_SALIDA_NUEVA_GANANCIA_DB"); } catch { }
             double gdb;
             if (double.TryParse(gp, NumberStyles.Float, CultureInfo.InvariantCulture, out gdb)) GananciaPrueba = (float)Math.Pow(10.0, gdb / 20.0);
+            PonTechoDeLaCadena();   // (la salud: el techo de la cadena para contar lo que pase de el; RocolaOs.SalidaNuevaSalud.cs)
             // las tablas del convertidor que mas se usan, de fondo (la primera cancion de 48 kHz ya sale convertida)
             CalientaTablas();
             ultimoRenglon = Environment.TickCount64;
@@ -112,6 +113,7 @@ namespace Rocola
             f.RocolaOsSalidaNuevaLatidoVideo();
             // la proteccion (si actuo desde la ultima vez) va a rocola_error.txt de XP tambien: ahi mira el dueno
             if (ProteccionVeces != proteccionVecesErr) { proteccionVecesErr = ProteccionVeces; RocolaOs.Apunta(NombreFuncion, "proteccion: " + ProteccionVeces + " veces, " + ProteccionMuestras + " muestras"); }
+            LatidoSalud();   // (lo que paso del techo y los cortes de una fuente, a la bitacora; RocolaOs.SalidaNuevaSalud.cs)
             long ahora = Environment.TickCount64;
             if (ahora - ultimoRenglon > 3600000) { ultimoRenglon = ahora; RocolaOs.Apunta(NombreFuncion, "cada hora: " + Resumen()); }
         }
@@ -147,6 +149,7 @@ namespace Rocola
             sb.Append("; volumen ").Append(VolumenDb).Append(" dB").Append(Mudo ? " (silencio)" : "");
             sb.Append("; proteccion ").Append(ProteccionVeces).Append(" veces / ").Append(ProteccionMuestras).Append(" muestras");
             sb.Append("; fuentes ").Append(FuentesVivas);
+            sb.Append("; sobre el techo ").Append(SobreTechoMuestras).Append(" muestras; cortes de una fuente ").Append(CortesFuente).Append(" (").Append(Ms(CortesCuadros)).Append(" ms)");
             return sb.ToString();
         }
         // renglones de /run/rocola-vivo.txt
@@ -165,6 +168,8 @@ namespace Rocola
               .Append(" proteccion_muestras=").Append(ProteccionMuestras.ToString(CultureInfo.InvariantCulture))
               .Append(" fuentes=").Append(FuentesVivas.ToString(CultureInfo.InvariantCulture))
               .Append(" videos=").Append(VideosPorLaRocola ? "por-la-rocola" : "mpv-directo")
+              .Append(" sobre_techo=").Append(SobreTechoMuestras.ToString(CultureInfo.InvariantCulture))
+              .Append(" cortes=").Append(CortesFuente.ToString(CultureInfo.InvariantCulture))
               .Append('\n');
         }
         internal static volatile bool VideosPorLaRocola;
@@ -186,6 +191,6 @@ namespace Rocola
         // formato (XP convertiria la de otra frecuencia a la de la que suena, con su limitador detras). La de otra frecuencia (un disco con
         // pistas de 44,1 y de 48 kHz, casi nunca) abre su salida al acabar esta: en el motor es un cambio de fuente, con la tarjeta abierta y
         // ceros en medio, sin chasquido; pierde solo el «sin pausa» de ese cambio. Sin ella, lo de XP.
-        private static bool RocolaOsSalidaNuevaRelevoConvierte(WaveFormat de, WaveFormat a) { return !SalidaNueva.Va && RemuestreoContinuo.SePuede(de, a); }
+        private static bool RocolaOsSalidaNuevaRelevoConvierte(WaveFormat de, WaveFormat a) { return (!SalidaNueva.Va && RemuestreoContinuo.SePuede(de, a)) || RocolaOsA441Releva(de, a); }   // (P6, 28-11-2026: con la cadena nueva la siguiente sale ya a 44,1 kHz: RocolaOs.CadenaNuevaA441.cs)
     }
 }

@@ -47,8 +47,33 @@ namespace Rocola
         internal long Unix;
         internal float[] PicosEq;                          // (28-11-2026) el pico de muestra de cada sonda del EQ del dueno (10, dBFS; null: medida de antes)
         internal float CorteHz;                            // (28-11-2026) el corte de agudos de la cancion (el DSEE de agudos_mp3); 0: sin medir
+        // (28-11-2026, para la fase 2 del borrado de la cadena vieja) EL MAPA DE SILENCIOS de lo crudo (PicosBloques.Mapa: bloques de 100 ms, -60 dBFS;
+        // Dura = lo que dura lo crudo) y EL ZUMBIDO que busco la medida nueva (MedidorZumbido): -1 no lo busco (renglon de antes), 0 no hay, 50 o 60.
+        // ZumbidoHz (arriba) es el que se le QUITO al medir: con ZumbidoMedido >= 0, el mismo
+        internal MapaSilencios Silencios = MapaSilencios.Mudo(0f);
+        internal bool ConSilencios;
+        internal int ZumbidoMedido = -1;
+        internal float InicioUtil = float.NaN, FinUtil = float.NaN;   // donde empieza y acaba de verdad (RocolaOsMedidor.Utiles); NaN: no se sabe
+        internal static string SilenciosTexto(bool con, MapaSilencios s)
+        {
+            if (!con) return "-";
+            return MapaSilencios.Texto(s.Desde) + ";" + MapaSilencios.Texto(s.Hasta) + ";" + MapaSilencios.Texto(s.HuecoDesde) + ";" + MapaSilencios.Texto(s.HuecoHasta) + ";" + MapaSilencios.Texto(s.Dura);
+        }
+        internal static bool LeeSilencios(string t, out MapaSilencios s)
+        {
+            s = MapaSilencios.Mudo(0f);
+            if (string.IsNullOrEmpty(t) || t == "-") return false;
+            string[] p = t.Split(';');
+            if (p.Length != 5) return false;
+            float a, b, c, d, e;
+            if (!MapaSilencios.Lee(p[0], out a) || !MapaSilencios.Lee(p[1], out b) || !MapaSilencios.Lee(p[2], out c) || !MapaSilencios.Lee(p[3], out d) || !MapaSilencios.Lee(p[4], out e)) return false;
+            s.Desde = a; s.Hasta = b; s.HuecoDesde = c; s.HuecoHasta = d; s.Dura = e;
+            return s.Valido;
+        }
+        internal int Tasa;                                 // (28-11-2026, P6) a que tasa se midio (44 100 si se convirtio al entrar); solo en memoria, no va a la tabla
         internal bool Muda { get { return double.IsNegativeInfinity(Lufs) || Lufs < -69.0; } }
         internal bool ConArreglos { get { return CanalMudo >= 0 || Invertido || ContinuaL != 0f || ContinuaR != 0f || ZumbidoHz > 0; } }
+        internal RocolaOsMedidaNueva Copia() { RocolaOsMedidaNueva m = (RocolaOsMedidaNueva)MemberwiseClone(); if (Tercios != null) m.Tercios = (float[])Tercios.Clone(); if (PicosEq != null) m.PicosEq = (float[])PicosEq.Clone(); return m; }   // (P11: el mismo contenido con otro nombre)
 
         internal static string F(double v, string fmt) { return v.ToString(fmt, CultureInfo.InvariantCulture); }
         internal string Resumen()

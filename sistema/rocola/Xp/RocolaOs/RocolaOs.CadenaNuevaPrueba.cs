@@ -241,7 +241,7 @@ namespace Rocola
                 if (m == null) { Console.WriteLine("GANANCIA " + Path.GetFileName(ruta) + " fallo=si"); return; }
                 double g = RocolaOsG(m.Lufs, m.TpDb);
                 IAudioSource s = RocolaOsAbreParaMedir(ruta);
-                RocolaOsReceta r = new RocolaOsReceta { Cadena = 'A', Ruta = ruta, Tasa = s.WaveFormat.SampleRate, CanalMudo = m.CanalMudo, Invertido = m.Invertido, ContinuaL = m.ContinuaL, ContinuaR = m.ContinuaR };
+                RocolaOsReceta r = new RocolaOsReceta { Cadena = 'A', Ruta = ruta, Tasa = s.WaveFormat.SampleRate, CanalMudo = m.CanalMudo, Invertido = m.Invertido, ContinuaL = m.ContinuaL, ContinuaR = m.ContinuaR, Mp3 = RocolaOsArreglosDe(ruta) };   // (y lo de su ficha, como al sonar)
                 float[] y;
                 try { y = LeeTodo(CadenaA(s, r, g)); } finally { s.Dispose(); }
                 RocolaOsMedidaNueva o = MideArreglo(y, r.Tasa);
@@ -425,7 +425,7 @@ namespace Rocola
                 {
                     int[] eq = CurvaDe(n);
                     IAudioSource s = RocolaOsAbreParaMedir(ruta);
-                    RocolaOsReceta r = new RocolaOsReceta { Cadena = 'A', Ruta = ruta, Tasa = s.WaveFormat.SampleRate, CanalMudo = m.CanalMudo, Invertido = m.Invertido, ContinuaL = m.ContinuaL, ContinuaR = m.ContinuaR };
+                    RocolaOsReceta r = new RocolaOsReceta { Cadena = 'A', Ruta = ruta, Tasa = s.WaveFormat.SampleRate, CanalMudo = m.CanalMudo, Invertido = m.Invertido, ContinuaL = m.ContinuaL, ContinuaR = m.ContinuaR, Mp3 = RocolaOsArreglosDe(ruta) };
                     double dl, dtp, ot;
                     RocolaOsDespuesCon(r, eq, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
                     double gN = RocolaOsG(m.Lufs + dl, m.TpDb + dtp);

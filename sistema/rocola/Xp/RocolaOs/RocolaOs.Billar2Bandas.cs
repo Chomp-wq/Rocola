@@ -2,7 +2,10 @@
 // (AfinarLocal.cs, PruebaBanda) le da a cada canal su propio ruido: dos bocinas no se suman ni se restan, que era lo justo con la cadena de hoy
 // (estereo). La B toca TODO EN MONO (las mismas muestras por todas las bocinas): en el grave, dos bocinas repartidas por el local se suman o se
 // restan segun donde este uno parado, y eso es lo que el dueno tiene que medir. Asi que aqui cada banda es UN ruido rosa de una octava, el mismo en
-// L y R, al mismo nivel que el de Ctrl+F3 (-20 dB eficaces), con los mismos generadores (PruebaBanda.Generador) y el mismo orden: las ocho de grave
+// L y R, con los mismos generadores (PruebaBanda.Generador) y el mismo orden. EL NIVEL (P7 del 28-11-2026): a unos C - 12 dB eficaces (C, el
+// techo de la cadena nueva, techo_dbtp=: -13 dB con -1 dBTP), todas las bandas al mismo, y sin que ningun pico de ninguna pase de C (los picos
+// de cada banda se miden una vez con su sucesion exacta; con la de -20 dB eficaces de Ctrl+F3 los picos quedaban en -8 a -10 dBFS: poco
+// sobre el ruido del bar para la app del celular). Las ocho de grave
 // a agudo, 8 s cada una con 1,5 s de silencio entre ellas, con su entrada y salida de 50 ms. Suena con la rocola callada y no pasa por ninguna
 // cadena (se mide el local tal cual). Por donde: con la salida nueva (salida_nueva=1, la tarjeta siempre abierta: CADENA_NUEVA_salida.md, «Las
 // pruebas de sonido por el mismo flujo») como PRUEBA QUE OCUPA LA SALIDA SOLA (SalidaNueva.EmpiezaPrueba): en coma flotante, sin los 16 bits de
@@ -29,16 +32,44 @@ namespace Rocola
                 suena = (long)(Tasa * PruebaBanda.Segundos);
                 porBanda = suena + (long)(Tasa * PruebaBanda.PausaSeg);
                 total = porBanda * 7 + suena;
+                double[] ef = Eficaces(suena, out double cresta);
+                NivelDb = Math.Min(RocolaOsCadenasNuevas.C - BajoElTechoDb, RocolaOsCadenasNuevas.C - cresta - 0.1);
                 for (int k = 0; k < 8; k++)
                 {
                     float fc = AfinaCentros[k];
                     g[k] = new PruebaBanda.Generador(fc, 31337u + (uint)k);
-                    PruebaBanda.Generador cal = new PruebaBanda.Generador(fc, 777u);
-                    for (int i = 0; i < Tasa / 2; i++) cal.Siguiente();   // que se asiente
-                    double s = 0; for (int i = 0; i < Tasa; i++) { double v = cal.Siguiente(); s += v * v; }
-                    double ef = Math.Sqrt(s / Tasa);
-                    nivel[k] = ef > 1e-12 ? Math.Pow(10.0, PruebaBanda.NivelDb / 20.0) / ef : 0.0;
+                    nivel[k] = ef[k] > 1e-12 ? Math.Pow(10.0, NivelDb / 20.0) / ef[k] : 0.0;
                     for (int i = 0; i < Tasa / 2; i++) g[k].Siguiente();
+                }
+            }
+            internal const double BajoElTechoDb = 12.0;
+            internal readonly double NivelDb;   // los dB eficaces de cada banda (lo que suena con el volumen del dueno en 0 dB)
+            // lo eficaz de cada banda (con el generador de calibrar de Ctrl+F3) y la mayor cresta (pico / eficaz, en dB) de lo que de verdad suena
+            // (cada sucesion es siempre la misma: se mide una vez por sesion)
+            private static double[] eficaces; private static double crestaDb;
+            private static double[] Eficaces(long suena, out double cresta)
+            {
+                lock (typeof(RocolaOsBillar2Bandas))
+                {
+                    if (eficaces == null)
+                    {
+                        double[] e = new double[8]; double cr = 0;
+                        for (int k = 0; k < 8; k++)
+                        {
+                            float fc = AfinaCentros[k];
+                            PruebaBanda.Generador cal = new PruebaBanda.Generador(fc, 777u);
+                            for (int i = 0; i < Tasa / 2; i++) cal.Siguiente();   // que se asiente
+                            double s = 0; for (int i = 0; i < Tasa; i++) { double v = cal.Siguiente(); s += v * v; }
+                            e[k] = Math.Sqrt(s / Tasa);
+                            PruebaBanda.Generador gk = new PruebaBanda.Generador(fc, 31337u + (uint)k);
+                            for (int i = 0; i < Tasa / 2; i++) gk.Siguiente();
+                            double mx = 0; for (long i = 0; i < suena; i++) { double v = Math.Abs(gk.Siguiente()); if (v > mx) mx = v; }
+                            if (e[k] > 1e-12) cr = Math.Max(cr, 20 * Math.Log10(mx / e[k]));
+                        }
+                        eficaces = e; crestaDb = cr;
+                    }
+                    cresta = crestaDb;
+                    return eficaces;
                 }
             }
             internal double NivelDe(int k) { return nivel[k]; }
@@ -92,7 +123,7 @@ namespace Rocola
                 if (n != null)
                 {
                     rocolaOsBillar2PorLaNueva = n; rocolaOsBillar2Bandas = p;
-                    RocolaOs.Apunta(RocolaOsBillar2.Nombre, "suenan las 8 bandas en mono para afinar con el celular (por la salida nueva)");
+                    RocolaOs.Apunta(RocolaOsBillar2.Nombre, "suenan las 8 bandas en mono para afinar con el celular (por la salida nueva; " + p.NivelDb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " dB eficaces, picos hasta el techo)");
                     return "";
                 }
                 if (SalidaNueva.Exclusiva != null) return "La salida está ocupada con otra prueba (la medida del convertidor): espera a que acabe.";

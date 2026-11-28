@@ -182,6 +182,7 @@ namespace Rocola
             string p = sombra && original != null ? original.Path : t.Path;
             double le, tpe; string ce;
             RocolaOsEstimaVieja(p, out le, out tpe, out ce);
+            RocolaOsEstimaParaB(r, p, ref le, ref tpe, ref ce);   // (28-11-2026: la B, con su A medida o con lo que la curva le hace a una media; RocolaOs.MedidaArreglos.cs)
             RocolaOsDespues(r, null, tpe, null, out dl, out dtp, out ot);
             r.Como = (r.Como.Length > 0 ? r.Como + "; " : "") + "sin medir: " + ce;
             return RocolaOsAnota(r, le + dl, tpe, null, dtp, ot);
@@ -228,6 +229,7 @@ namespace Rocola
                 como = "la integrada de XP " + RocolaOsD1(l) + " LKFS y " + (s.ConPicos ? "su pico " + RocolaOsD1(s.PicoDb) + " + 3 dB" : "+3 dBTP supuestos");
                 return;
             }
+            if (RocolaOsEstimaEtiqueta(ruta, false, out l, out tp, out como)) return;   // (P10: el ReplayGain 2 del MP3, antes que el K-RMS; RocolaOs.MedidaArreglos.cs)
             float rms;
             if (loudCache != null && loudCache.TryGetValue(ruta, out rms) && rms > 1e-5f)
             {
@@ -235,12 +237,14 @@ namespace Rocola
                 tp = RocolaOsEstimaPicoDb;
                 como = "la estimacion K-RMS de XP " + RocolaOsD1(l) + " LKFS y +3 dBTP supuestos";
             }
+            else if (!RocolaOsEstimaEtiqueta(ruta, true, out l, out tp, out como)) { l = -8.0; tp = RocolaOsEstimaPicoDb; como = "nada de XP: -8 LUFS y +3 dBTP supuestos"; }   // (P10: el de la etiqueta LAME)
         }
 
         // SPOTIFY LA PRIMERA VEZ: la mediana de las de Spotify medidas en la cadena nueva (L' con su espectro por lo que va despues); con menos de 5, las
         // de XP (rocola_spotify_niveles.txt: LKFS y pico de muestra + 2 dB); sin nada, -8 LUFS y +1 dBTP
         private void RocolaOsSpotifyEstimada(RocolaOsReceta r, out double l, out double tp, out string como)
         {
+            if (RocolaOsSpotifySuya(r, out l, out tp, out como)) return;   // (28-11-2026: ESA cancion medida por XP, antes que la mediana; RocolaOs.MedidaArreglos.cs)
             List<double> ls = new List<double>(), tps = new List<double>();
             foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.DeSpotify(r.Cadena))
             {

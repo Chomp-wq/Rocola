@@ -3,7 +3,7 @@
 // RocolaOs.CadenaNuevaPieza.cs): aqui se pone RocolaOsCadenaB.Arma y RocolaOsCadenaB.Huella; el marco (RocolaOs.CadenaNueva*.cs) los llama donde
 // va el tramo B de su receta:
 //   (arreglos fijos de la medida: el canal mudo copiado, el invertido ya volteado, la continua, el zumbido) -> [ESTE TRAMO, una pieza: mono ->
-//   paso alto (y el corte de noche) -> curva del billar -> bajo virtual] -> ecualizador del dueno (memoria del billar) -> ganancia de la cancion
+//   paso alto (y el corte de noche) -> curva del billar -> bajo virtual por bandas] -> ecualizador del dueno (memoria del billar) -> ganancia de la cancion
 //   -> noche (su volumen y sus graves de 120 Hz; SU CORTE DE 80 HZ NO: ya va aqui, en la misma curva) -> fundido -> salida.
 //
 // LA FUNCION «billar_nuevo» (APAGADA de fabrica): la hojita «Billar» de Ctrl+F4 (RocolaOs.Billar2Hoja.cs) siempre a la vista; sin ella, la hojita
@@ -17,8 +17,11 @@
 //   billar_afinacion=1            usar lo medido con el celular (si hay al menos un punto con las bandas de la voz)
 //   billar_afina_pond=C           la app del celular mide en dBA (A) o dBC (C)
 //   billar_afina_1= ... _8=       lo que marco la app en cada punto: «63;125;250;500;1k;2k;4k;8k» en dB, «x» = sin anotar
-//   billar_bajo_virtual=0         el bajo virtual fijo (decide la prueba ciega)
-//   billar_bajo_virtual_db=-8     su mezcla, de -14 a -4 dB
+//   billar_bajo_virtual=1         el bajo virtual por bandas de 1/3 de octava (ENCENDIDO de fabrica: decision del dueno del 28-11-2026;
+//                                 RocolaOs.Billar2Bajo.cs): armonicos exactos de cada banda, homogeneos de grado 1 (no mueven el nivel)
+//   billar_bajo_virtual_modo=impares   sus armonicos: «impares» (2.o, 3.o, 4.o y 6.o: el oido arma la nota que se toco) o «pares» (2.o, 4.o y
+//                                 6.o, la serie de |x|: una octava arriba)
+//   billar_bajo_virtual_db=-10    su mezcla (el 2.o armonico frente a la nota), de -14 a -6 dB
 using System;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -32,7 +35,7 @@ namespace Rocola
         internal const string Nombre = "billar_nuevo";
         internal const string KPasoAlto = "billar_paso_alto", KInclinacion = "billar_inclinacion", KClaridadGraves = "billar_claridad_graves",
             KClaridadAgudos = "billar_claridad_agudos", KAfinacion = "billar_afinacion", KPond = "billar_afina_pond", KPunto = "billar_afina_",
-            KBajo = "billar_bajo_virtual", KBajoDb = "billar_bajo_virtual_db";
+            KBajo = "billar_bajo_virtual", KBajoDb = "billar_bajo_virtual_db", KBajoModo = "billar_bajo_virtual_modo";
 
         // un decimal de un rango (invariante: «-0.75»)
         internal static bool DecimalVale(string v, double min, double max)
@@ -51,7 +54,7 @@ namespace Rocola
 
         internal static RocolaOsClave[] Claves()
         {
-            RocolaOsClave[] c = new RocolaOsClave[9 + RocolaOsBillar2Afinacion.Puntos];
+            RocolaOsClave[] c = new RocolaOsClave[10 + RocolaOsBillar2Afinacion.Puntos];
             int i = 0;
             c[i++] = RocolaOsClave.Entero(KPasoAlto, (int)RocolaOsBillar2Curva.PasoAltoDeFabrica, (int)RocolaOsBillar2Curva.PasoAltoMin, (int)RocolaOsBillar2Curva.PasoAltoMax, true,
                 "cadena nueva del billar: el paso alto en Hz, donde las bocinas dejan de sonar (24 dB por octava, fase lineal; vale desde la siguiente cancion)");
@@ -66,9 +69,11 @@ namespace Rocola
             for (int p = 1; p <= RocolaOsBillar2Afinacion.Puntos; p++)
                 c[i++] = RocolaOsClave.Texto(KPunto + p.ToString(CultureInfo.InvariantCulture), "", RocolaOsBillar2Afinacion.TextoVale, true,
                     "cadena nueva del billar: lo que marco la app en el punto " + p + " (63;125;250;500;1k;2k;4k;8k en dB, x = sin anotar)");
-            c[i++] = RocolaOsClave.SiNo(KBajo, false, true, "cadena nueva del billar: el bajo virtual fijo (|x| del grave que las bocinas no dan; decide la prueba ciega)");
+            c[i++] = RocolaOsClave.SiNo(KBajo, true, true, "cadena nueva del billar: el bajo virtual por bandas (armonicos del grave que las bocinas no dan, sin mover el nivel)");
+            c[i++] = RocolaOsClave.Texto(KBajoModo, RocolaOsBillar2Bajo.NombreModo(RocolaOsBillar2Bajo.ModoImpares), v => v == "impares" || v == "pares", true,
+                "cadena nueva del billar: los armonicos del bajo virtual: impares (2.o, 3.o y 4.o: la nota que se toco) o pares (la octava de arriba)");
             c[i++] = RocolaOsClave.Entero(KBajoDb, (int)RocolaOsBillar2Bajo.MezclaDeFabricaDb, (int)RocolaOsBillar2Bajo.MezclaMinDb, (int)RocolaOsBillar2Bajo.MezclaMaxDb, true,
-                "cadena nueva del billar: la mezcla del bajo virtual en dB (de -14 a -4)");
+                "cadena nueva del billar: la mezcla del bajo virtual en dB (de -14 a -6)");
             return c;
         }
 
@@ -92,6 +97,7 @@ namespace Rocola
             p.ClaridadMas = LeeDecimal(KClaridadAgudos, RocolaOsBillar2Curva.ClaridadMasDeFabrica, 0, RocolaOsBillar2Curva.ClaridadMasMax);
             p.Afinacion = RocolaOs.AjusteSiNo(KAfinacion) ? AfinacionDeAjustes().Correccion() : null;
             p.BajoVirtual = RocolaOs.AjusteSiNo(KBajo);
+            p.BajoModo = RocolaOsBillar2Bajo.ModoDe(RocolaOs.Ajuste(KBajoModo));
             int db = RocolaOs.AjusteEntero(KBajoDb);
             p.BajoVirtualDb = db >= RocolaOsBillar2Bajo.MezclaMinDb && db <= RocolaOsBillar2Bajo.MezclaMaxDb ? db : RocolaOsBillar2Bajo.MezclaDeFabricaDb;
             return p;

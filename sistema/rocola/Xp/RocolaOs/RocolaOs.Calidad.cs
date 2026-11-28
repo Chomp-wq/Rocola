@@ -167,7 +167,7 @@ namespace Rocola
             RocolaOsCalidadMp3 i = LeeMp3(c.Ruta);
             string motivo;
             Interlocked.Increment(ref Vistas_);
-            if (!SuenaPeor(c.Corte, c.PreEco, i, out motivo)) { Interlocked.Increment(ref Buenas); Cambio(); return; }
+            if (!SuenaPeor(c.Corte, c.PreEco, i, out motivo) && !RocolaOsFichas.SuenaPeor(c.Ruta, out motivo)) { Interlocked.Increment(ref Buenas); Cambio(); return; }   // (y la ficha de la medida nueva: danada, cortada o falsa)
             Interlocked.Increment(ref Peores); Cambio();
             Pareja p;
             if (pares.TryGetValue(c.Ruta, out p) && p.Bytes == bytes && p.FechaTicks == fecha)
@@ -458,6 +458,7 @@ namespace Rocola
             // fuente de Spotify (y el hilo de la forma leia tu MP3 entero para nada)
             PlayItem np = nowPlaying;
             if (np == null || np.IsVideo || np.Song == null || !string.Equals(np.Song.Path, path, StringComparison.Ordinal)) return null;
+            if (RocolaOsCopias.MejorDe(path) != null) return null;   // (P3, 28-11-2026: tiene una copia mejor en la biblioteca: suena esa, no Spotify)
             byte b;
             // (volvio de Spotify: esta vez tu MP3). ANTES de mirar la retomada: si volvia desde donde iba (reanudarEn), la marca se quedaba
             // puesta, g60 daba la ruta del MP3 y el calentador la abria como MP3: esa cancion ya no se sustituia en toda la sesion
@@ -481,6 +482,7 @@ namespace Rocola
         {
             if (!RocolaOs.Activo || path == null || !RocolaOsCalidad.Va || path.StartsWith("spotify:", StringComparison.Ordinal)) return path;
             if (RocolaOsCalidad.NoSustituir.ContainsKey(path) || !RocolaOsSpotify.Listo) return path;
+            if (RocolaOsCopias.MejorDe(path) != null) return path;   // (P3: con una copia mejor suena esa, por el camino de siempre)
             RocolaOsCalidad.Pareja p = RocolaOsCalidad.Elegible(path);
             if (p == null) return path;
             if (RocolaOsCalidadEmpalma(path)) return path;   // (el disco que sigue sin pausa: tu MP3 por el relevo de XP)
@@ -504,12 +506,18 @@ namespace Rocola
         {
             Dictionary<string, SonoridadIntegrada> t = integCache;
             SonoridadIntegrada x, y;
-            if (t == null || antes == null || despues == null || !t.TryGetValue(antes, out x) || x.Algoritmo < 6 || float.IsNaN(x.FinUtil)) return false;
+            if (antes == null || despues == null) return false;
+            // (28-11-2026, fase 2 del borrado) lo util de la medida nueva (RocolaOsUtilesNuevos, la misma cuenta) antes que el del repaso de XP
+            float iniN, finN, finA;
+            if (RocolaOsUtilesNuevos(antes, out iniN, out finN)) finA = finN;
+            else if (t != null && t.TryGetValue(antes, out x) && x.Algoritmo >= 6 && !float.IsNaN(x.FinUtil)) finA = x.FinUtil;
+            else return false;
             float dur = SegundosDe(antes);
-            if (!(dur > 0f) || dur - x.FinUtil > EmpalmeSeg) return false;   // la que suena acaba con su silencio (o no se sabe): se sustituye
+            if (!(dur > 0f) || dur - finA > EmpalmeSeg) return false;   // la que suena acaba con su silencio (o no se sabe): se sustituye
             // la siguiente: si ya se midio y empieza con su silencio, tampoco es continua. Aun sin medir (el calentador la mide DESPUES de abrirla
             // por delante, y g60 se pregunta antes) cuenta como continua: suena tu MP3, como en XP
-            if (t.TryGetValue(despues, out y) && y.Algoritmo >= 6 && !float.IsNaN(y.InicioUtil) && y.InicioUtil > EmpalmeSeg) return false;
+            if (RocolaOsUtilesNuevos(despues, out iniN, out finN)) return !(iniN > EmpalmeSeg);
+            if (t != null && t.TryGetValue(despues, out y) && y.Algoritmo >= 6 && !float.IsNaN(y.InicioUtil) && y.InicioUtil > EmpalmeSeg) return false;
             return true;
         }
         // g61 (Codigo/Form1.Sonido.cs, ArmaCadena): si el lector es la version de Spotify de una cancion tuya, la cadena se arma con una copia de

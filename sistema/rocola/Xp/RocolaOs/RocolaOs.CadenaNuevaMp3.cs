@@ -415,6 +415,9 @@ namespace Rocola
 
         // EL MP3 EN COMA FLOTANTE PARA QUE SUENE (como FileAudioSource de XP: desde la memoria si el calentador ya lo leyo, si no del archivo; el
         // lector ligero de XP). Con agudos_mp3 y una cancion que trae huecos, el relleno de los huecos (R1) va dentro, en coma flotante.
+        // (28-11-2026, «El MP3 al maximo») 'cruda': la primera pasada de la medida (cada cuadro a la revision y lo que sale al analisis:
+        // RocolaOs.MedidaMp3.cs); 'ficha': la tapa de sus tramos rotos y del corte, en lo que sale del descompresor (al sonar y en la segunda
+        // pasada de la medida). Sin ninguna de las dos, lo de siempre.
         private sealed class RocolaOsFuenteFlotante : IAudioSource
         {
             private readonly WaveFormat formato;
@@ -424,13 +427,16 @@ namespace Rocola
             private readonly Stream propio;
             internal readonly bool ConRelleno;
             internal RocolaOsDescompresorFlotante Descompresor;
-            internal RocolaOsFuenteFlotante(string path, bool conRelleno, bool desdeMemoria)
+            private readonly RocolaOsAnalisisMp3 analisis;
+            internal readonly RocolaOsTapa Tapa;
+            internal RocolaOsFuenteFlotante(string path, bool conRelleno, bool desdeMemoria, RocolaOsMedidaCruda cruda = null, RocolaOsFicha ficha = null)
             {
                 IMp3FrameDecompressor hecho = null; bool rel = false;
                 Mp3FileReader.FrameDecompressorBuilder armador = delegate (WaveFormat wf)
                 {
                     RocolaOsDescompresorFlotante d = new RocolaOsDescompresorFlotante(wf);
                     Descompresor = d; hecho = d;
+                    if (cruda != null) { cruda.Rev = new RocolaOsRevisaMp3(); hecho = new RocolaOsDescompresorRevisa(d, cruda.Rev); }
                     if (conRelleno && RocolaOsHuecos.TraeHuecos(path))
                     {
                         try { hecho = new RocolaOsRellenoHuecos(d, (uint)StringComparer.Ordinal.GetHashCode(path) | 1u); rel = true; }
@@ -463,14 +469,29 @@ namespace Rocola
                 }
                 ConRelleno = rel;
                 formato = FormatoAudio.DeArchivo(canal.WaveFormat, path);
+                if (cruda != null) analisis = cruda.Ana = new RocolaOsAnalisisMp3(canal.WaveFormat.SampleRate, canal.WaveFormat.Channels);
+                if (ficha != null && ficha.TapaAlgo) Tapa = new RocolaOsTapa(ficha.Tramos, ficha.Cortada ? ficha.Fin : -1, canal.WaveFormat.SampleRate, canal.WaveFormat.Channels);
             }
             public WaveFormat WaveFormat { get { return formato; } }
             public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
-            public int Read(float[] buffer, int offset, int count) { return canal.Read(buffer, offset, count); }
+            public int Read(float[] buffer, int offset, int count)
+            {
+                int n = canal.Read(buffer, offset, count);
+                if (n > 0)
+                {
+                    if (analisis != null) analisis.Procesa(buffer, offset, n);
+                    if (Tapa != null) Tapa.Aplica(buffer, offset, n);
+                }
+                return n;
+            }
             public float Volume { set { canal.Volume = value; } }
             public TimeSpan CurrentTime { get { return TiempoLector(mp3, false); } }
             public TimeSpan TotalTime { get { return TiempoLector(mp3, true); } }
-            public void Salta(TimeSpan donde) { SaltaCuadro(mp3, donde); }
+            public void Salta(TimeSpan donde)
+            {
+                SaltaCuadro(mp3, donde);
+                if (Tapa != null) Tapa.Salta(mp3.Position / Math.Max(1, mp3.WaveFormat.BlockAlign));
+            }
             public void Dispose()
             {
                 try { mp3.Dispose(); } catch { }

@@ -12,8 +12,9 @@
 // LA NOCHE: si el corte de noche es mayor que el paso alto, el diseno trae el filtro de noche (el mismo con el paso alto en el corte de noche) y
 // se sale (1 - m)·dia + m·noche, con m = la mezcla que pone el modo noche (GraveMono.NocheMezcla: 0 de dia, 1 con la noche entera; su bajada de
 // una hora), leida una vez por bloque y llevada en linea recta de un bloque al otro (sin escalones). Con m en 0 o 1 una sola FFT inversa.
-// EL BAJO VIRTUAL (si va): la fuente (lo que el paso alto quita) sale de la misma FFT del bloque con otra inversa; |fuente| por sus filtros y por
-// la mezcla se suma a lo de arriba.
+// EL BAJO VIRTUAL POR BANDAS (si va; RocolaOs.Billar2Bajo.cs): de la misma FFT del bloque sale la senal analitica de cada banda de 1/3 de
+// octava de lo que el paso alto quita, a la tasa baja; sus armonicos exactos (homogeneos de grado 1), los filtros de despues y la mezcla vuelven
+// al espectro del bloque ANTES de la inversa: la misma inversa del paso alto y la curva los trae a la tasa entera (ninguna inversa mas).
 //
 // DISCO CONTINUO (Sigue): la pista siguiente del mismo disco, sin fundido, empieza con los ultimos K cuadros de esta en la ventana (el filtro sigue
 // donde iba) y con el estado de los filtros del bajo virtual. Un filtro de fase lineal necesita, para sus ultimos K cuadros, los primeros K de la
@@ -23,11 +24,12 @@
 // EL MODO EXACTO (el de siempre si se llama a Sigue antes de que esta acabe; quien prepara el relevo lo hace al armar la siguiente): al acabar su
 // origen, esta lee del origen de la siguiente sus primeros K cuadros (en el hilo del sonido, el mismo que despues lee la siguiente), los usa para
 // sus ultimos cuadros y se los PASA a la siguiente, que empieza por ellos sin volverlos a leer. Lo que sale es igual, cuadro a cuadro, que con las
-// dos pistas pegadas en una sola (la prueba: 1e-7). No se hace si la siguiente lleva cebado, ya empezo, o es de otro diseno; ExactoAlFinal = false
+// dos pistas pegadas en una sola (la prueba: 1e-7; el bajo virtual tambien: su rejilla de la tasa baja y su estado siguen). No se hace si la
+// siguiente lleva cebado, ya empezo, o es de otro diseno; ExactoAlFinal = false
 // lo apaga (por si algo mas leyera la siguiente antes de que suene).
 // SI NO (Sigue tarde, o el modo exacto no se pudo): EL EMPALME. Lo que le falto a la ultima de esta en el cuadro -1 es e = suma de h[1 + j]·x[j],
 // j = 0..K-1, con x esta pista; los primeros 25 ms de esta salen con -e·(1 - t/25 ms): el salto del cuadro -1 al 0 es el de la musica, sin
-// escalon (lo mismo con la fuente del bajo virtual); la cola de la anterior ya salio como salio. Con fundido, o sin la de antes, se empieza de
+// escalon (lo mismo con la senal analitica de cada banda del bajo virtual); la cola de la anterior ya salio como salio. Con fundido, o sin la de antes, se empieza de
 // cero (la ventana con silencio delante).
 // EL CEBADO (Cebado, lo pone quien arma): cuadros que traen al empezar las etapas de delante que el relevo tira; tras heredar pasan tal cual.
 using System;
@@ -45,7 +47,7 @@ namespace Rocola
         private readonly Func<double> mezclaNoche;   // null: siempre de dia (la medida de la cancion)
         private readonly RocolaOsBillar2Fft fft;
         private readonly int K, N, B;
-        private readonly double[] win, re, im, pr, pi, yd, yn, yb;
+        private readonly double[] win, re, im, pr, pi, yd, yn;
         private readonly float[] lee, cola;
         private int colaI, colaN;
         private long leidos, emitidos;
@@ -53,6 +55,7 @@ namespace Rocola
         private readonly double[] fin;               // los ultimos K cuadros (en mono) al acabar: para la siguiente del mismo disco
         private volatile RocolaOsBillar2Tramo anterior, siguiente;
         private bool union; private int unionN; private double eD, eB;
+        private readonly double[] eBr, eBi;          // el empalme de cada banda del bajo virtual (lo que le falto a la ultima de la anterior)
         // EL MODO EXACTO: en la de antes, lo que leyo del origen de la siguiente (intercalado, tal cual) y en mono (para su ventana); en la siguiente,
         // eso mismo pendiente de entregar como lo primero de su origen
         internal bool ExactoAlFinal = true;
@@ -67,7 +70,7 @@ namespace Rocola
         private float[] pendiente; private int pendI, pendN; private bool pendAcabo;
         internal bool Exacto { get; private set; }
         private double mAntes = -1.0, mFin;          // la mezcla de noche del bloque anterior (-1: aun no) y la del ultimo cuadro
-        private readonly RocolaOsBillar2Bajo.Estado bajo;
+        private readonly RocolaOsBillar2Bajo.Estado bajo;   // el bajo virtual por bandas (null sin el)
         internal int Cebado;                         // (lo pone quien arma, antes de la primera lectura)
         private int cebadoPorPasar;
         internal long Bloques;                       // (para la vista y las pruebas)
@@ -88,7 +91,7 @@ namespace Rocola
             win = new double[N]; re = new double[N / 2 + 1]; im = new double[N / 2 + 1]; pr = new double[N / 2 + 1]; pi = new double[N / 2 + 1];
             yd = new double[N];
             if (d.Noche != null) yn = new double[N];
-            if (d.Fuente != null) { yb = new double[N]; bajo = new RocolaOsBillar2Bajo.Estado(); }
+            if (d.Bajo != null) { bajo = new RocolaOsBillar2Bajo.Estado(d.Bajo); eBr = new double[d.Bajo.Bandas]; eBi = new double[d.Bajo.Bandas]; }
             lee = new float[(B + K) * canales];
             cola = new float[B * canales];
             fin = new double[K];
@@ -117,7 +120,7 @@ namespace Rocola
                 Exacto = true;
             }
             else union = true;
-            if (bajo != null && a.bajo != null) bajo.CopiaDe(a.bajo);
+            if (bajo != null && a.bajo != null) bajo.HeredaDe(a.bajo, a.leidos);   // (su estado, lo ultimo entregado y la rejilla: la misma, corrida por el largo de la anterior)
             mAntes = a.mFin >= 0 ? a.mFin : -1.0;
             cebadoPorPasar = Math.Max(0, Cebado) * canales;
             Heredo = true;
@@ -216,30 +219,42 @@ namespace Rocola
                 m0 = mAntes < 0 ? m1 : mAntes;
             }
             bool conDia = m0 < 1.0 || m1 < 1.0, conNoche = yn != null && (m0 > 0.0 || m1 > 0.0);
-            if (conDia) Producto(D.Dia, yd);
-            if (conNoche) Producto(D.Noche, yn);
-            if (yb != null) Producto(D.Fuente, yb);
 
             // EL EMPALME con la anterior del mismo disco: lo que le falto en su ultimo cuadro (la mitad de delante del filtro con esta pista)
             if (union && fuePrimero)
             {
                 union = false; unionN = Math.Max(1, (int)Math.Round(0.025 * tasa));
-                double sd = 0.0, sn = 0.0, sb = 0.0;
-                double[] td = D.TapsDia, tn = D.TapsNoche, tb = D.TapsFuente;
+                double sd = 0.0, sn = 0.0;
+                double[] td = D.TapsDia, tn = D.TapsNoche;
                 for (int j = 0; j + 1 <= K; j++)
                 {
                     double x = w[K + j];
                     sd += td[j + 1] * x;
                     if (tn != null) sn += tn[j + 1] * x;
-                    if (tb != null) sb += tb[j + 1] * x;
                 }
                 eD = tn != null ? sd + m0 * (sn - sd) : sd;
-                eB = sb;
+                if (bajo != null)
+                {   // en cada banda (su FIR analitico: g[-1-j] = Hr[1+j] - j·Hi[1+j])
+                    RocolaOsBillar2Bajo.Banco bb = D.Bajo;
+                    eB = 0.0;
+                    for (int b = 0; b < bb.Bandas; b++)
+                    {
+                        double[] hr = bb.Hr[b], hi = bb.Hi[b];
+                        double sr = 0.0, si = 0.0;
+                        for (int j = 0; j < bb.Kb; j++) { double x = w[K + j]; sr += hr[j + 1] * x; si -= hi[j + 1] * x; }
+                        eBr[b] = sr; eBi[b] = si;
+                        eB = Math.Max(eB, Math.Sqrt(sr * sr + si * si));
+                    }
+                }
             }
             else if (!fuePrimero) unionN = 0;
 
+            // EL BAJO VIRTUAL: de esta misma FFT, a la tasa baja; lo que suma vuelve a este espectro (Ar, Ai) y sale con la inversa de abajo
+            if (bajo != null) bajo.Bloque(re, im, p, salen, unionN, eBr, eBi);
+            if (conDia) Producto(D.Dia, yd);
+            if (conNoche) Producto(D.Noche, yn);
+
             float[] c = cola;
-            double kb = D.MezclaBajo;
             double paso = salen > 1 ? (m1 - m0) / salen : 0.0;
             int un = unionN;
             double iu = un > 0 ? 1.0 / un : 0.0;
@@ -251,16 +266,9 @@ namespace Rocola
                 else if (!conDia) y = yn[i];
                 else { double m = m0 + paso * t; y = yd[i] + m * (yn[i] - yd[i]); }
                 if (t < un) y -= (1.0 - t * iu) * eD;
-                if (yb != null)
-                {
-                    double f = yb[i];
-                    if (t < un) f -= (1.0 - t * iu) * eB;
-                    y += kb * bajo.Uno(D.Bajo, f);
-                }
                 float v = (float)y;
                 if (canales == 2) { c[q] = v; c[q + 1] = v; q += 2; } else c[q++] = v;
             }
-            if (bajo != null) bajo.Limpia();
             mAntes = m1; mFin = m1;
             // la ventana avanza un bloque: sus ultimos 2K cuadros pasan al principio
             Array.Copy(w, B, w, 0, 2 * K);
@@ -290,11 +298,17 @@ namespace Rocola
             catch (Exception ex) { RocolaOs.Falla(RocolaOsBillar2.Nombre, "leer el principio de la pista siguiente", ex); }
         }
 
-        // el espectro del bloque por un filtro (real) y de vuelta al tiempo
+        // el espectro del bloque por un filtro (real), con lo que suma el bajo virtual (si va: el mismo en el de dia y en el de noche, asi que la
+        // mezcla de los dos lo deja entero), y de vuelta al tiempo
         private void Producto(double[] h, double[] y)
         {
             int n = N / 2;
-            for (int k = 0; k <= n; k++) { double g = h[k]; pr[k] = re[k] * g; pi[k] = im[k] * g; }
+            if (bajo == null) for (int k = 0; k <= n; k++) { double g = h[k]; pr[k] = re[k] * g; pi[k] = im[k] * g; }
+            else
+            {
+                double[] ar = bajo.Ar, ai = bajo.Ai;
+                for (int k = 0; k <= n; k++) { double g = h[k]; pr[k] = re[k] * g + ar[k]; pi[k] = im[k] * g + ai[k]; }
+            }
             fft.Atras(pr, pi, y, 0);
         }
     }
