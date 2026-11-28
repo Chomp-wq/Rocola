@@ -202,6 +202,68 @@ nuevas con el programa de ANTES (el mismo guion): `relevo` 4 MAL de 5 (el escalo
 (lo que cuenta vivo.txt: sin convertir sin limitador, sin la noche publicada, el DSEE visible para XP); las partes de cuentas nuevas no existian.
 La medida con las sondas cuesta un 25 % mas (88 veces el tiempo real en NativeAOT con la maquina cargada).
 
+## Las mejoras del 28-11-2026 (P3, P6, P9 y P10 de «El MP3 al maximo»)
+
+Decision del dueno del 28-11-2026 («Haz todo lo del sonido, de la forma que mas me recomiendas»; la presentacion `mejoras.html`). Las cuatro van
+SIEMPRE con la cadena nueva (sin interruptor salvo la funcion `copias`, encendida de fabrica); ninguna mueve el nivel mientras suena. Sin
+`ROCOLA_OS` o sin la cadena nueva, nada cambia. Ningun gancho nuevo en `Codigo/` (el rango g520-g529 queda libre): todo entra por los de antes
+(g462 al abrir, g460 al armar, g445 el relevo, g466 la noche publicada, g230 no repetir).
+
+- **P6, todo a 44,1 kHz al entrar** (`RocolaOs.CadenaNuevaA441.cs`). Lo que no viene a 44 100 Hz (22,05, 32, 48, 11,025 kHz) se convierte con el
+  sinc de la rocola (`RemuestreoContinuo`, sin limitador) como PRIMERA pieza de la cadena (`RocolaOsA441`, anotada en la receta): la receta, la
+  ganancia, los graves al centro, la B, el EQ del dueno, la noche y el fundido (sus cuadros, contados a 44,1) trabajan a 44,1 kHz; la medida
+  tambien (`RocolaOsUnaPasada`, `RocolaOsMedidaNueva.Tasa` en memoria). Sin retardo (sinc centrado). El disco continuo: la pieza sigue al
+  convertidor de la que acaba (`Sigue`), y si la preparada se retira (g463) `NoSigue`. La tabla del sinc: en la pantalla la ya calentada (si no,
+  se hace ahi, una vez); en la medida, en su hilo. El relevo sin pausa con la salida nueva (g445, `RocolaOsSalidaNuevaRelevoConvierte`): una de
+  otra frecuencia detras de una de 44,1 (o dos pistas de un disco de 22,05) ya no cierra la salida, porque su cadena sale tambien a 44,1. Lo que
+  no se puede convertir (menos de 11 025 Hz, fuera del presupuesto del sinc) va como venia. El respaldo minimo (a6) tambien convierte.
+- **P9, la noche pareja** (`RocolaOs.CadenaNuevaNochePareja.cs`). Al armar cada cancion, con sus tercios (medida nueva) y la ponderacion K: lo que
+  le quitan el estante de graves de noche (el de `SalaLocal`, RBJ en 120 Hz) y el corte del grave (la A: Butterworth de cuarto orden en su corte
+  con la mezcla; la B: su paso alto con el de noche, frente al de dia, solo si el de noche pasa del suyo) frente a la TIPICA (la mediana de los
+  tercios medidos, `RocolaOsPicosEq.Tipico`; con menos de 3, sin compensacion), en una tabla de 25 x 11 (graves de 0 a 12 dB, mezcla de 0 a 1).
+  La compensacion es la MITAD de la diferencia, de +-3 dB y sin dejarla mas fuerte que de dia (el factor de la noche por ella no pasa de 1). El
+  hilo del sonido solo LEE lo que publica el reloj (`SalaLocal.GravesNocheDb`, `GraveMono.NocheMezcla`, g466) e interpola la tabla: la misma rampa
+  de una hora (y la madrugada y «Probar»); de dia, el factor es exactamente 1. En el disco continuo, la tabla de la que suena (como a3). La
+  bitacora dice la compensacion con 8 dB de graves y el corte, y la de madrugada.
+- **P10, esperar la medida** (`RocolaOs.CadenaNuevaEspera.cs`). Con la rocola callada (`sonoAntes` null: no sonaba nada justo antes), una que
+  nunca se midio espera hasta 2,5 s a su medida (pedida ya al hilo de la cola, por la pantalla) en el hilo que ABRE la cancion (OpenAudio por
+  g462): para quien mira es una apertura algo mas lenta; la pantalla sigue y la salida nueva sigue abierta. Si no da tiempo, la estimacion de
+  siempre (la medida sigue y vale para la siguiente vez, y la medida en vivo). No con Spotify (se mide en vivo) ni con la apertura para medir de
+  Ctrl+F3. Con la mejor copia (P3), la medida de esa. `ROCOLA_CN_ESPERA_MS` y `ROCOLA_CN_SIN_REPASO=1` son solo de las pruebas.
+- **P3, la mejor de dos copias** (`RocolaOs.CadenaNuevaCopias.cs`; funcion `copias`, ENCENDIDA de fabrica, solo con la cadena nueva). Un hilo
+  propio (nice 19) lee de cada cancion de la biblioteca su etiqueta (titulo, artista e ISRC con `RocolaOsCalidad.LeeMp3`; sin etiqueta, lo que XP
+  saca del nombre) y junta las de mismo TITULO BASE, mismas MARCAS DE VERSION y mismo ARTISTA PRINCIPAL (las reglas de la pareja de Spotify), o
+  el mismo ISRC (grupos de 2 a 12). De esas, la FORMA del volumen (la energia por medio segundo, decodificada una vez). Una pareja es LA MISMA
+  GRABACION si: dura lo mismo a 0,5 s (la medida nueva), la forma correlaciona r >= 0,95 (`RocolaOsCalidad.Compara`, con corrimiento de hasta
+  1,5 s; una forma casi plana no decide) y el espectro en tercios (sin el nivel, de 40 Hz al corte de la peor entre 1,25) se aparta 1,5 dB
+  eficaces como mucho (un remasterizado con otro tono no pasa). LA MEJOR, CLARAMENTE: una razon fuerte (sin danos, no falsa, 44,1 kHz frente a
+  menos, el corte 1000 Hz o mas arriba, sin los huecos de R1) y ninguna en contra (mas danos, falsa, menos frecuencia, el corte 500 Hz abajo,
+  con huecos). Los danos y el «falso 320» los da la ficha de calidad (P2) por `RocolaOsCopias.Ficha`: el enganche ya esta; al juntarla basta con
+  ponerlo en su `[ModuleInitializer]`, p. ej. `RocolaOsCopias.Ficha = r => { RocolaOsFicha f = RocolaOsFichas.Valida(r); return f == null ? null :
+  new RocolaOsCopiaFicha { Danos = f.Danada ? 1 : 0, Falsa = f.Falso ? 1 : 0, CorteHz = f.CorteHz, Huecos = f.HuecosDb >= RocolaOsHuecos.UmbralDb ? 1 : 0 }; };`
+  (sin ella: el corte de la medida nueva, la frecuencia de la cabecera y los huecos de R1). AL PEDIR LA PEOR SUENA LA MEJOR, sin cambio visible
+  (como la sustitucion por Spotify): al abrir (g462) se abre el archivo de la mejor y la cadena se arma con una copia de tu cancion con la ruta de
+  la mejor (su medida, su ganancia, su zumbido, su DSEE); el PlayItem, la cola, el credito, lo mas sonado y el estado son los de la pedida. No en
+  un disco que suena seguido (la de antes o la de despues en la cola es su vecina del mismo disco) ni si alguno de los dos archivos cambio. Con
+  una mejor copia, la sustitucion por Spotify no toma la peor. NO REPETIR (g230, `RocolaOsMismaCancion`): dos copias de la misma grabacion
+  cuentan como la misma (tambien sin el modo Spotify). LA LISTA: Ctrl+F4 -> Cadena -> «Copias repetidas» (un boton en la tarjeta de la nueva que
+  cambia las dos tarjetas por la de las parejas, de 8 en 8, con su veredicto). LA TABLA `rocola_copias.txt` (12 campos: la ruta, su sello, el
+  titulo base, las marcas y el artista normalizados, el ISRC, la frecuencia, los kbps, VBR y la forma en decimas de dB, solo de las que tienen
+  pareja de nombre). vivo.txt: `copias archivos= candidatas= con_forma= parejas= mismas= con_mejor= sustituidas=`.
+
+Pruebas (`prueba.sh`, partes nuevas `a441 nochepareja copias` con la orden `--prueba-mejoras-cadena` de `RocolaOs.CadenaNuevaMejorasPrueba.cs`
+y las senales de `mejoras.py`, y las escenas `a441e noche2 espera copiase` con la rocola de verdad):
+
+| parte | resultado |
+|---|---|
+| a441 | una de 22,05 kHz trabaja a 44,1 en la cadena (su primera pieza) con sus cuadros exactos; un tono de 9 kHz pasa entero (0,000 dB; la interpolacion lineal, como el plughw de ALSA, -3,85 dB y una imagen en 13 kHz a -8,9 dB; con el sinc, -140 dB); de 48 kHz, lo de 23 kHz se va sin doblarse (-117 dB); el disco continuo partido en dos sale igual que una sola conversion (-300 dB; sin seguirse, -13); la medida de un MP3 de 22,05 kHz a 44 100 Hz |
+| nochepareja | sin compensar, de noche (8 dB de graves y el corte de 80 Hz enteros) la aplastada baja 3,29 LU y el bolero 0,84 (2,45 LU entre ellas, como `s5_noche.py`); con la compensacion (+0,45 y -0,70 dB) 1,30 LU: la mitad; de dia bit a bit; a media noche, menos compensacion (la misma rampa) |
+| copias | por la etiqueta, las cinco del mismo nombre juntas y la «(En vivo)» aparte; la de 128 kbps y la de 320, la misma grabacion (r 1,000, tono 0,21 dB) y suena la de 320 (agudos hasta 20 000 frente a 15 500 Hz); el remasterizado (otro tono, 1,76 dB), otra grabacion (r 0,06) y la de 1,5 s mas, no |
+| a441e | la rocola de verdad: las dos pistas de un disco de 22,05 kHz y una de 48 kHz convertidas al entrar; la tarjeta solo se abrio a 44 100 Hz y una sola vez (un solo ARRANCA para las tres) |
+| noche2 | de noche desde el arranque: la aplastada baja 6,10 LU y el bolero 4,80 frente a su nivel de dia (1,30 de diferencia; sin la compensacion, unos 2,5) |
+| espera | con la rocola callada y sin el repaso, espero 2412 ms (JIT, la primera medida del programa) y empezo con su ganancia medida, a -18,0 LUFS (ffmpeg); con el tope en 1 ms, la estimacion y lo dice |
+| copiase | dos copias (128 y 320 kbps) y una «(En vivo)»: al pedir la peor sono la de 320 con su medida (agudos de 16,5 a 19 kHz a -4,8 dB de los de 4-8 kHz en lo que sono; la de 128 corta en 15 kHz), lo que suena es la pedida (su ruta y su disco), la otra copia no entra detras (sin cobrar) y la «(En vivo)» si; rocola_copias.txt de 12 campos |
+
 ## Lo no comprobado y lo que queda
 
 - Nada en el A4 ni oido; ni con musica de verdad, ni con Spotify ni Soloist reales.
@@ -214,3 +276,9 @@ La medida con las sondas cuesta un 25 % mas (88 veces el tiempo real en NativeAO
   salida nueva, solo de emergencia si no pudo abrir la tarjeta), desde el 28-11-2026 convierte sin su limitador (a5).
 - VBRI no dice el relleno: el final de esas canciones se queda como viene.
 - R1 sigue siendo solo de MPEG-1 (su lector).
+- (28-11-2026, las mejoras) P3: la ficha de calidad (P2) aun no esta en la rama: el enganche `RocolaOsCopias.Ficha` espera su linea (arriba); hasta
+  entonces los danos y el «falso 320» no cuentan. Una copia de un disco que suena seguido no se sustituye, pero si la vecina del disco se pide
+  DESPUES de abierta la copia, sigue sin pausa detras de ella. Una forma casi plana (un master muy aplastado) no decide: esas no se juntan.
+  P10: la primera medida del programa en JIT tarda casi los 2,5 s (en NativeAOT mucho menos); en el A4 una cancion larga puede no llegar.
+  P9: sin 3 medidas no hay tipica (sin compensacion). Las medidas hechas antes de P6 de un archivo de otra frecuencia (solo en pruebas: nada se
+  publico) siguen valiendo; la diferencia es de centesimas.

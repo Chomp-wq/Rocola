@@ -424,7 +424,7 @@ if [[ " $partes " == *" opciones "* ]]; then
 fi
 
 # ================================================================ LAS MEJORAS DEL 28-11-2026 (P3, P6, P9, P10; CADENA_NUEVA_A.md «Las mejoras»)
-mj() { "${RX[@]}" --prueba-mejoras-cadena "$@" 2>&1 | grep -v '^Pantalla: '; }
+mj() { timeout 600 "${RX[@]}" --prueba-mejoras-cadena "$@" 2>&1 | grep -v '^Pantalla: '; }   # (con tope: un programa sin la orden abre la rocola entera)
 MJ=$W/mejoras; mkdir -p "$MJ"; python3 "$G/mejoras.py" "$MJ" > /dev/null || exit 1
 tag() { local o="${@: -1}"; enc "${@:1:$#-1}" -metadata title="Cielito Lindo" -metadata artist="Pedro Prueba" -id3v2_version 3 "$o"; }
 tag -i "$MJ/cielito.wav" -c:a libmp3lame -b:a 128k -cutoff 15000 "$MJ/peor.mp3"
