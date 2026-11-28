@@ -175,6 +175,18 @@ if [[ " $partes " == *" contraste "* ]]; then
   done
 fi
 
+# ---------------------------------------------------------------- piso: el piso mojado del clima con la aurora que vibra
+if [[ " $partes " == *" piso "* ]]; then
+  echo "== piso (lluvia de noche: el reflejo de la aurora como piso mojado, con G y con la aurora de XP)"
+  for v in 1 0; do
+    lote 2; OSTXT="aurora_vibra=$v\nletra_cielo=0\n" corre piso-$v "$prog" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 21:00" ROCOLA_CLIMA="tormenta,100,9,35,240,15" ROCOLA_PULSA="$PULSA_MUSICA" \
+      ROCOLA_CAPTURA="125:$CAPTURAS/piso-reposo-$v.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+    lote 2; OSTXT="aurora_vibra=$v\n" corre piso-esc-$v "$prog" 75 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 21:00" ROCOLA_CLIMA="tormenta,100,9,35,240,15" ROCOLA_CAPTURA="60:$CAPTURAS/piso-escaparate-$v.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+  done
+  wait
+  for v in 1 0; do si "piso mojado: capturas con aurora_vibra=$v" test -f "$CAPTURAS/piso-reposo-$v.png" -a -f "$CAPTURAS/piso-escaparate-$v.png"; done
+fi
+
 if [[ " $partes " == *" banco "* ]]; then
   echo "== banco"
   ROCOLA_PANTALLA=fuera:64x64 $(rx "$prog") --prueba-aurora-vibra 2>&1 | tee "$W/banco.txt" | sed 's/^/   /'
