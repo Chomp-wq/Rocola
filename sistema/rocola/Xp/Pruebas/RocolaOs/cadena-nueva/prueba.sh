@@ -8,7 +8,8 @@
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
 #   partes (de fabrica todas): decodifica sinhuecos medidor mide ganancia constante disco arreglos costo eqdueno eqvivo convierte dsee noche escena
 #   billar hoy sinros spotify relevo respaldo opciones (las del 28-11-2026, los arreglos de CADENA_NUEVA_A.md: eqdueno eqvivo convierte dsee noche
-#   relevo respaldo opciones)
+#   relevo respaldo opciones) y las mejoras del 28-11-2026 (P3, P6, P9, P10; CADENA_NUEVA_A.md «Las mejoras»): a441 nochepareja copias (cuentas) y
+#   a441e noche2 espera copiase (escenas con la rocola de verdad)
 #   W (/root/rocola-trabajo/fase11/cadena-nueva/prueba; se rehace), DATOS0 (/root/rocola-trabajo/port/ventanas/datos0, se copia),
 #   FALSO (el Soloist falso compilado de spotify-xp, /root/rocola-trabajo/fase11/spotify-xp/falso; se compila si falta)
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
@@ -17,7 +18,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SP="$G/../spotify-xp"
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos costo eqdueno eqvivo convierte dsee noche escena billar hoy sinros spotify relevo respaldo opciones}"
+partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos costo eqdueno eqvivo convierte dsee noche escena billar hoy sinros spotify relevo respaldo opciones a441 nochepareja copias a441e noche2 espera copiase}"
 W=${W:-/root/rocola-trabajo/fase11/cadena-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/spotify-xp/falso}
@@ -420,6 +421,153 @@ if [[ " $partes " == *" opciones "* ]]; then
   si "opciones (a8): de noche desde el arranque, el volumen que publica el reloj ($(num "$o/vivo.txt" noche)) y lo que sono: el disco y la fuerte a -18 ${ndb} dB ($(val opciones disco 2) y $(val opciones fuerte 2) LUFS)" py "abs($(num "$o/vivo.txt" noche) - 0.6905) < 0.002 and abs($(val opciones disco 2) - (-18 + $ndb)) <= 0.5 and abs($(val opciones fuerte 2) - (-18 + $ndb)) <= 0.5"
   si "opciones (a7): la fuerte (LAME 128, corte medido de unos 17 kHz) con el DSEE de corte fijo, y XP no lo ve (vivo.txt: dsee=$(num "$o/vivo.txt" dsee) dsee_corte=$(num "$o/vivo.txt" dsee_corte) dsee_xp=$(num "$o/vivo.txt" dsee_xp))" bash -c "grep -F '[cadena_nueva]' '$b' | grep -F '] A 01 fuerte.mp3: ' | grep -q 'DSEE con el corte fijo de 1[67][0-9][0-9][0-9] Hz' && grep -q ' dsee=1 dsee_corte=1[67][0-9][0-9][0-9] dsee_xp=0' '$o/vivo.txt'"
   si "opciones: ningun fallo de la cadena nueva en rocola_error.txt" bash -c "! grep -q 'Rocola OS: cadena_nueva\|Rocola OS: medida_nueva' '$d/rocola_error.txt' 2>/dev/null"
+fi
+
+# ================================================================ LAS MEJORAS DEL 28-11-2026 (P3, P6, P9, P10; CADENA_NUEVA_A.md «Las mejoras»)
+mj() { "${RX[@]}" --prueba-mejoras-cadena "$@" 2>&1 | grep -v '^Pantalla: '; }
+MJ=$W/mejoras; mkdir -p "$MJ"; python3 "$G/mejoras.py" "$MJ" > /dev/null || exit 1
+tag() { local o="${@: -1}"; enc "${@:1:$#-1}" -metadata title="Cielito Lindo" -metadata artist="Pedro Prueba" -id3v2_version 3 "$o"; }
+tag -i "$MJ/cielito.wav" -c:a libmp3lame -b:a 128k -cutoff 15000 "$MJ/peor.mp3"
+tag -i "$MJ/cielito.wav" -c:a libmp3lame -b:a 320k "$MJ/mejor.mp3"
+tag -i "$MJ/remaster.wav" -c:a libmp3lame -b:a 320k "$MJ/remaster.mp3"
+tag -i "$MJ/otra.wav" -c:a libmp3lame -b:a 320k "$MJ/otra.mp3"
+tag -i "$MJ/larga.wav" -c:a libmp3lame -b:a 320k "$MJ/larga.mp3"
+enc -i "$MJ/cielito.wav" -c:a libmp3lame -b:a 320k -metadata title="Cielito Lindo (En vivo)" -metadata artist="Pedro Prueba" -id3v2_version 3 "$MJ/envivo.mp3"
+# ---------------------------------------------------------------- a441 (P6, cuentas)
+if [[ " $partes " == *" a441 "* ]]; then
+  echo "== a441 (P6: todo a 44,1 kHz al entrar con el sinc de la rocola: lo que deja de un tono, imagenes, el disco continuo, la medida)"
+  mj a441 "$MJ/t22.wav" "$MJ/t48.wav" "$M/mpeg2.mp3" > "$W/a441.txt"; sed 's/^/   /' "$W/a441.txt"
+  l=$(lin "$W/a441.txt" A441 tono22)
+  si "a441: una de 22,05 kHz trabaja a 44,1 en la cadena (la primera pieza: receta $(de "$l" receta_tasa) Hz) y da sus cuadros exactos ($(de "$l" cuadros)/$(de "$l" esperados))" py "'$(de "$l" tasa_cadena)' == '44100' and '$(de "$l" receta_tasa)' == '44100' and $(de "$l" piezas) == 1 and abs($(de "$l" cuadros) - $(de "$l" esperados)) <= 1"
+  si "a441: el tono de 9 kHz pasa entero con el sinc ($(de "$l" tono9k_db) dB; la interpolacion lineal, $(de "$l" lineal9k_db)) y sin imagen en 13 kHz ($(de "$l" imagen_db) dB; lineal $(de "$l" imagen_lineal_db))" py "abs($(de "$l" tono9k_db)) <= 0.1 and $(de "$l" lineal9k_db) <= -1.0 and $(de "$l" imagen_db) <= -80 and $(de "$l" imagen_lineal_db) > -40"
+  l=$(lin "$W/a441.txt" A441 tono48)
+  si "a441: una de 48 kHz: el de 1 kHz entero ($(de "$l" tono1k_db) dB) y lo de 23 kHz se va sin doblarse a 21,1 kHz ($(de "$l" alias23k_db) dB)" py "'$(de "$l" receta_tasa)' == '44100' and abs($(de "$l" tono1k_db)) <= 0.05 and $(de "$l" alias23k_db) <= -80"
+  si "a441: una de 44,1 kHz va tal cual (sin pieza)" bash -c "grep -q 'A441 tal44 sin_pieza=1' '$W/a441.txt'"
+  l=$(lin "$W/a441.txt" A441 disco)
+  si "a441: el disco continuo partido en dos sale como una sola conversion ($(de "$l" err_db) dB; sin seguirse, $(de "$l" err_sin_seguir_db))" py "$(de "$l" err_db) <= -120 and $(de "$l" err_sin_seguir_db) > -60 and $(de "$l" cuadros) == $(de "$l" una_sola)"
+  l=$(lin "$W/a441.txt" A441 medida)
+  si "a441: la medida de un MP3 de 22,05 kHz se hace a 44,1 ($(de "$l" tasa_medida) Hz)" py "'$(de "$l" tasa_medida)' == '44100'"
+fi
+# ---------------------------------------------------------------- nochepareja (P9, cuentas)
+if [[ " $partes " == *" nochepareja "* ]]; then
+  echo "== nochepareja (P9: lo que baja de noche cada cancion con 8 dB de graves y el corte de 80 Hz enteros; la compensacion, la mitad frente a la tipica)"
+  mj nochepareja "$M/aplastada.wav" "$M/bolero.wav" "$M/medio.wav" > "$W/nochepareja.txt"; sed 's/^/   /' "$W/nochepareja.txt" | cut -c1-260
+  l=$(lin "$W/nochepareja.txt" NOCHEPAREJA resumen); a=$(lin "$W/nochepareja.txt" NOCHEPAREJA archivo=aplastada.wav); b=$(lin "$W/nochepareja.txt" NOCHEPAREJA archivo=bolero.wav)
+  si "nochepareja: sin compensar, la aplastada baja $(de "$a" baja_sin) LU y el bolero $(de "$b" baja_sin) (entre las tres $(de "$l" dif_sin) LU)" py "$(de "$l" dif_sin) >= 1.5"
+  si "nochepareja: con la compensacion la diferencia queda en la mitad ($(de "$l" dif_con) LU frente a $(de "$l" dif_sin))" py "abs($(de "$l" dif_con) - 0.5 * $(de "$l" dif_sin)) <= 0.2"
+  si "nochepareja: la que tiene mucho grave sube ($(de "$a" comp8_db) dB) y la que tiene poco baja ($(de "$b" comp8_db)); nunca mas de 3 dB" py "$(de "$a" comp8_db) > 0.2 and $(de "$b" comp8_db) < -0.1 and abs($(de "$a" comp8_db)) <= 3"
+  si "nochepareja: de dia sale bit a bit como sin ella; a media noche, menos compensacion que con la noche entera (la misma rampa)" py "'$(de "$l" dia_igual)' == '1' and '$(de "$l" rampa)' == '1'"
+fi
+# ---------------------------------------------------------------- copias (P3, cuentas)
+if [[ " $partes " == *" copias "* ]]; then
+  echo "== copias (P3: nombre, duracion, forma del volumen y tono; la mejor, claramente)"
+  mj copias "$MJ/peor.mp3|x|y" "$MJ/mejor.mp3|x|y" "$MJ/remaster.mp3|x|y" "$MJ/otra.mp3|x|y" "$MJ/larga.mp3|x|y" "$MJ/envivo.mp3|x|y" > "$W/copias.txt"; sed 's/^/   /' "$W/copias.txt" | cut -c1-300
+  p() { grep "^COPIAS par=$1 " "$W/copias.txt" | head -1; }
+  si "copias: por la etiqueta, las cinco con el mismo nombre y la «(En vivo)» aparte" bash -c "[ \$(grep '^COPIAS archivo=' '$W/copias.txt' | grep -c 'clave=cielito_lindo||pedro_prueba ') = 5 ] && grep '^COPIAS archivo=envivo.mp3' '$W/copias.txt' | grep -q 'clave=cielito_lindo|vivo|pedro_prueba'"
+  l=$(p peor-mejor); si "copias: la de 128 kbps y la de 320, la misma grabacion (forma r $(de "$l" r), tono $(de "$l" espectro_db) dB) y suena la de 320 (sus agudos)" py "$(de "$l" estado) == 1 and $(de "$l" mejor) == 2 and $(de "$l" r) >= 0.95 and $(de "$l" espectro_db) <= 1.5"
+  l=$(p peor-remaster); si "copias: el remasterizado con otro tono no es la misma ($(de "$l" espectro_db) dB)" py "$(de "$l" estado) == -1 and $(de "$l" espectro_db) > 1.5"
+  l=$(p peor-otra); si "copias: otra grabacion (otras frases): otra forma (r $(de "$l" r))" py "$(de "$l" estado) == -1 and $(de "$l" r) < 0.95"
+  l=$(p peor-larga); si "copias: la que dura 1,5 s mas no es la misma ($(de "$l" dif_seg) s)" py "$(de "$l" estado) == -1 and $(de "$l" dif_seg) > 0.5"
+  l=$(p mejor-envivo); si "copias: la misma musica con otro nombre (en vivo) no se junta por nombre" py "$(de "$l" mismo_nombre) == 0"
+fi
+
+# ---------------------------------------------------------------- las escenas de las mejoras
+# escena3 NOMBRE DATOS SEGUNDOS «T1:ORDENES» «T2:ORDENES»... -- [VAR=valor...]: cuatro monedas y lo pedido a cada segundo (con «\n» entre
+# ordenes); la foto de vivo.txt 2 s antes del cierre
+escena3() {
+  local n="$1" d="$2" seg="$3"; shift 3
+  local o="$W/$n"; mkdir -p "$o/run/rocola-xp/spotify"; local cmds=()
+  while [ $# -gt 0 ] && [ "$1" != "--" ]; do cmds+=("$1"); shift; done; [ "${1:-}" = "--" ] && shift
+  printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj  file "%s"  registro "%s" }\n' "$AL/libasound_module_pcm_reloj.so" "$o/sonado.raw" "$o/registro.txt" > "$o/alsa.conf"
+  ( cd "$d" && exec env ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf \
+      ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="7:67,7.5:67,8:67,8.5:67" ROCOLA_CAPTURA_SALE=0 ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 \
+      "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
+  local p=$! t=0 c
+  for c in "${cmds[@]}"; do local cuando=${c%%:*}; sleep $((cuando - t)); t=$cuando; printf "${c#*:}" > "$o/pxp.tmp"; mv "$o/pxp.tmp" "$o/run/rocola-xp/spotify/prueba-xp"; done   # (de un golpe: el latido no lo lee a medias)
+  sleep $((seg - 2 - t)); cp "$o/run/rocola-os-prueba-vivo.txt" "$o/vivo.txt" 2>/dev/null
+  sleep 2; kill -TERM $p 2>/dev/null
+  ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
+  wait $p; echo $? > "$o/salio"; kill $v 2>/dev/null; wait $v 2>/dev/null
+}
+datos3() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d/musica"; cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"; echo "$d"; }
+LOS="ROCOLA_OS=cadena_nueva,medida_nueva,copias,calidad-prueba,prueba-andamio"
+if [[ " $partes " == *" a441e "* ]]; then
+  echo "== a441e (P6: la rocola de verdad con una de 22,05 kHz partida en dos pistas de un disco y una de 48 kHz: todo sale a 44,1)"
+  enc -i "$M/corto.mp3" -ar 22050 -c:a libmp3lame -b:a 64k "$MJ/d22a.mp3"; enc -i "$M/corto1b.mp3" -ar 22050 -c:a libmp3lame -b:a 64k "$MJ/d22b.mp3"
+  enc -i "$M/corto2.wav" -ar 48000 -c:a libmp3lame -b:a 192k "$MJ/f48.mp3"
+  d=$(datos3 a441e); mkdir -p "$d/musica/Grupo 22/Disco 22" "$d/musica/Grupo 48/Disco 48"
+  cp "$MJ/d22a.mp3" "$d/musica/Grupo 22/Disco 22/01 a22.mp3"; cp "$MJ/d22b.mp3" "$d/musica/Grupo 22/Disco 22/02 b22.mp3"; cp "$MJ/f48.mp3" "$d/musica/Grupo 48/Disco 48/01 f48.mp3"
+  escena3 a441e "$d" 58 '16:pon Disco 22/01 a22.mp3\npon Disco 22/02 b22.mp3\npon Disco 48/01 f48.mp3\n' -- $LOS
+  o=$W/a441e; b="$d/rocola_os_bitacora.txt"
+  grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-300; grep -o 'ARRANCA.*rate=[0-9]*' "$o/registro.txt" | sed 's/^/   registro: /' | cut -c1-120
+  si "a441e: sale con 0" test "$(cat $o/salio)" = 0
+  si "a441e: las tres sonaron por la cadena nueva convertidas al entrar (22050 y 48000 a 44,1 kHz)" bash -c "[ \$(grep -F '[cadena_nueva]' '$b' | grep ': ganancia ' | grep -c 'a 44,1 kHz desde 22050 Hz') = 2 ] && grep -F '[cadena_nueva]' '$b' | grep ': ganancia ' | grep -q 'a 44,1 kHz desde 48000 Hz'"
+  si "a441e: la tarjeta solo se abrio a 44 100 Hz (nunca a 22 050 ni a 48 000)" bash -c "grep -q 'rate=44100' '$o/registro.txt' && ! grep -q 'rate=22050\|rate=48000' '$o/registro.txt'"
+  si "a441e: las dos del disco de 22,05 kHz y la de 48 kHz, sin cerrar la salida entre ellas (un solo ARRANCA)" bash -c "[ \$(grep -c 'ARRANCA' '$o/registro.txt') = 1 ]"
+fi
+if [[ " $partes " == *" noche2 "* ]]; then
+  echo "== noche2 (P9: de noche desde el arranque, una cumbia aplastada y un bolero: lo que baja cada una frente a su nivel de dia)"
+  enc -i "$M/aplastada.wav" -c:a libmp3lame -b:a 192k "$MJ/aplastada.mp3"; enc -i "$M/bolero.wav" -c:a libmp3lame -b:a 192k "$MJ/bolero.mp3"
+  d=$(datos3 noche2); mkdir -p "$d/musica/Grupo Cumbia/Cumbias" "$d/musica/Trio/Boleros" "$d/musica/Grupo Prueba/Disco Prueba"
+  cp "$MJ/aplastada.mp3" "$d/musica/Grupo Cumbia/Cumbias/01 aplastada.mp3"; cp "$MJ/bolero.mp3" "$d/musica/Trio/Boleros/01 bolero.mp3"; cp "$M/corto.mp3" "$d/musica/Grupo Prueba/Disco Prueba/01 media.mp3"
+  h=$(date +%-H); printf 'noche=1\r\nnoche_desde=%d\r\nnoche_hasta=%d\r\nnoche_pct=80\r\nnoche_graves=8\r\nnoche_corte=80\r\nnoche_madrugada=0\r\n' "$h" $(( (h + 3) % 24 )) > "$d/rocola_config.txt"
+  printf 'noche_desde_min=0\n' > "$d/rocola_os.txt"
+  escena3 noche2 "$d" 64 '18:pon Cumbias/01 aplastada.mp3\npon Boleros/01 bolero.mp3\n' -- $LOS
+  o=$W/noche2; b="$d/rocola_os_bitacora.txt"
+  grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-340
+  i=$(python3 "$G/analiza.py" inicio "$o/sonado.raw" | sed -n 's/.* segundo=\([^ ]*\).*/\1/p'); t() { python3 -c "print('%.4f' % ($i + $1))"; }
+  la=$(ebur "$o/sonado.raw" -f s16le -ar 44100 -ac 2 -ss "$(t 0.5)" -t 19); lb=$(ebur "$o/sonado.raw" -f s16le -ar 44100 -ac 2 -ss "$(t 20.5)" -t 19)
+  dia() { grep -F '[cadena_nueva]' "$b" | grep -F "] A 01 $1.mp3: ganancia" | tail -1 | sed -n 's/.*: ganancia \([-+0-9.]*\) dB (medida \([-0-9.]*\) LUFS.*/\1 \2/p' | awk '{printf "%.2f", $1 + $2}'; }
+  da=$(dia aplastada); db=$(dia bolero); echo "   aplastada: de dia $da LUFS, de noche ${la% *}; bolero: de dia $db, de noche ${lb% *}"
+  si "noche2: sale con 0" test "$(cat $o/salio)" = 0
+  si "noche2: las dos con su compensacion de noche (la bitacora: «noche pareja»)" bash -c "[ \$(grep -F '[cadena_nueva]' '$b' | grep ': ganancia ' | grep -c 'noche pareja') = 2 ]"
+  si "noche2: de noche bajan casi lo mismo: la aplastada $(python3 -c "print('%.2f' % (${la% *} - (${da:-0})))") LU y el bolero $(python3 -c "print('%.2f' % (${lb% *} - (${db:-0})))") (sin la compensacion, unos 2,5 LU de diferencia)" py "abs((${la% *} - (${da:-0})) - (${lb% *} - (${db:-0}))) <= 1.6 and (${la% *} - (${da:-0})) < -3.0 and (${lb% *} - (${db:-0})) < -3.0"
+fi
+if [[ " $partes " == *" espera "* ]]; then
+  echo "== espera (P10: con la rocola callada, una nunca medida espera su medida hasta 2,5 s; sin el repaso de fondo para que no este medida)"
+  d=$(datos3 espera); mkdir -p "$d/musica/Grupo Fuerte/Disco Fuerte" "$d/musica/Grupo Prueba/Disco Prueba"; cp "$M/corto2.mp3" "$d/musica/Grupo Fuerte/Disco Fuerte/01 fuerte.mp3"; cp "$M/corto.mp3" "$d/musica/Grupo Prueba/Disco Prueba/01 media.mp3"
+  d2=$(datos3 espera0); cp -r "$d/musica" "$d2/"
+  escena3 espera "$d" 34 '16:pon Disco Fuerte/01 fuerte.mp3\n' -- $LOS ROCOLA_CN_SIN_REPASO=1
+  escena3 espera0 "$d2" 34 '16:pon Disco Fuerte/01 fuerte.mp3\n' -- $LOS ROCOLA_CN_SIN_REPASO=1 ROCOLA_CN_ESPERA_MS=1
+  b="$d/rocola_os_bitacora.txt"; b2="$d2/rocola_os_bitacora.txt"
+  grep -F '[cadena_nueva]' "$b" "$b2" 2>/dev/null | grep 'espera la medida\|: ganancia ' | sed 's/^/   bitacora: /' | cut -c1-300
+  i=$(python3 "$G/analiza.py" inicio "$W/espera/sonado.raw" | sed -n 's/.* segundo=\([^ ]*\).*/\1/p'); t() { python3 -c "print('%.4f' % ($i + $1))"; }
+  lf=$(ebur "$W/espera/sonado.raw" -f s16le -ar 44100 -ac 2 -ss "$(t 0.5)" -t 11)
+  si "espera: sale con 0 (las dos)" bash -c "[ \$(cat $W/espera/salio) = 0 ] && [ \$(cat $W/espera0/salio) = 0 ]"
+  si "espera: espero su medida (lista antes de 2,5 s) y empezo con su ganancia medida, no con la estimacion" bash -c "grep -F '[cadena_nueva]' '$b' | grep -q 'espera la medida de 01 fuerte.mp3 con la rocola callada: [0-9]* ms (lista' && grep -F '[cadena_nueva]' '$b' | grep -F '] A 01 fuerte.mp3: ganancia' | grep -q '(medida ' && ! grep -F '[cadena_nueva]' '$b' | grep -F '] A 01 fuerte.mp3: ganancia' | grep -q 'sin medir'"
+  si "espera: y sono a -18 LUFS (${lf% *}, ebur128 de ffmpeg)" py "abs(${lf% *} + 18) <= 0.5"
+  si "espera0 (el tope en 1 ms): no da tiempo, empieza con la estimacion y lo dice" bash -c "grep -F '[cadena_nueva]' '$b2' | grep -q 'espera la medida de 01 fuerte.mp3 .*no dio tiempo' && grep -F '[cadena_nueva]' '$b2' | grep -F '] A 01 fuerte.mp3: ganancia' | grep -q 'sin medir'"
+fi
+if [[ " $partes " == *" copiase "* ]]; then
+  echo "== copiase (P3: la rocola de verdad con dos copias de la misma grabacion: al pedir la peor suena la mejor, sin cambios a la vista, y no se repite)"
+  d=$(datos3 copiase); mkdir -p "$d/musica/Pedro Prueba/Disco Viejo" "$d/musica/Varios/Lo Mejor" "$d/musica/Pedro Prueba/En Vivo" "$d/musica/Grupo Prueba/Disco Prueba"
+  disco() { enc -i "$1" -c:a copy -metadata album="$2" -id3v2_version 3 "$3"; }   # (con su disco en la etiqueta: tres discos distintos)
+  disco "$MJ/peor.mp3" "Disco Viejo" "$d/musica/Pedro Prueba/Disco Viejo/01 cielito.mp3"; disco "$MJ/mejor.mp3" "Lo Mejor" "$d/musica/Varios/Lo Mejor/07 cielito.mp3"
+  disco "$MJ/envivo.mp3" "En Vivo" "$d/musica/Pedro Prueba/En Vivo/03 cielito.mp3"
+  cp "$M/corto.mp3" "$d/musica/Grupo Prueba/Disco Prueba/01 media.mp3"
+  escena3 copiase "$d" 46 '28:pon Disco Viejo/01 cielito.mp3\npon Lo Mejor/07 cielito.mp3\npon En Vivo/03 cielito.mp3\n' '31:mira\n' -- $LOS
+  o=$W/copiase; b="$d/rocola_os_bitacora.txt"; lg="$o/run/rocola-xp/spotify/prueba-xp.log"
+  grep -F '[copias]' "$b" 2>/dev/null | sed 's/^/   bitacora: /' | cut -c1-260; grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-260
+  sed 's/^/   prueba-xp: /' "$lg" 2>/dev/null | cut -c1-260; grep '^copias' "$o/vivo.txt" 2>/dev/null | sed 's/^/   vivo: /'
+  i=$(python3 "$G/analiza.py" inicio "$o/sonado.raw" | sed -n 's/.* segundo=\([^ ]*\).*/\1/p')
+  agudos=$(python3 - "$o/sonado.raw" "${i:-0}" <<'EOP'
+import sys, numpy as np
+x = np.fromfile(sys.argv[1], dtype='<i2').astype(np.float64).reshape(-1, 2)[:, 0] / 32768.0
+a = int((float(sys.argv[2]) + 1.0) * 44100); y = x[a:a + 8 * 44100]
+if len(y) < 44100: print("-200"); sys.exit()
+P = np.abs(np.fft.rfft(y * np.hanning(len(y)))) ** 2; f = np.fft.rfftfreq(len(y), 1 / 44100)
+print("%.1f" % (10 * np.log10(P[(f > 16500) & (f < 19000)].mean() / P[(f > 4000) & (f < 8000)].mean())))
+EOP
+)
+  echo "   agudos de 16,5 a 19 kHz frente a los de 4 a 8 kHz en lo que sono: $agudos dB"
+  si "copiase: sale con 0" test "$(cat $o/salio)" = 0
+  si "copiase: las dos copias son la misma grabacion y la de 320 es la mejor (vivo.txt: mismas=1 con_mejor=1); la «(En vivo)» aparte" bash -c "grep -q '^copias .* mismas=1 con_mejor=1' '$o/vivo.txt'"
+  si "copiase: al pedir la peor sono la mejor, con su propia ganancia medida (la bitacora)" bash -c "grep -F '[copias]' '$b' | grep -q 'suena la mejor copia: 01 cielito.mp3 -> .*Lo Mejor/07 cielito.mp3' && grep -F '[cadena_nueva]' '$b' | grep -F '] A 01 cielito.mp3 (desde la mejor copia: ' | grep -q ': ganancia .*(medida '"
+  si "copiase: lo que sono trae los agudos de la de 320 ($agudos dB de 16,5 a 19 kHz; la de 128 corta en 15 kHz)" py "$agudos > -45"
+  si "copiase: sin cambios a la vista: lo que suena es la que se pidio (su ruta, su disco)" bash -c "grep '^mira ' '$lg' | grep -q 'Disco Viejo/01 cielito.mp3 | Cielito Lindo | Pedro Prueba | Disco Viejo'"
+  si "copiase: la otra copia no entra detras (la misma grabacion: no se repite, no se cobra) y la «(En vivo)» si" bash -c "python3 '$G/creditos.py' '$lg' && grep -F '[copias]' '$b' | grep -q 'no entra'"
+  si "copiase: rocola_copias.txt con los cuatro archivos y la forma de los que tienen pareja de nombre (12 campos, solo la ruta y numeros)" bash -c "[ \$(grep -vc '^ROCOLA-COPIAS' '$d/rocola_copias.txt') -ge 4 ] && awk -F'\t' 'NR>1 && NF != 12 {bad=1} END {exit bad}' '$d/rocola_copias.txt' && grep 'Lo Mejor/07' '$d/rocola_copias.txt' | tail -1 | cut -f12 | grep -q ';'"
+  si "copiase: ningun fallo de las copias ni de la cadena nueva en rocola_error.txt" bash -c "! grep -q 'Rocola OS: copias\|Rocola OS: cadena_nueva\|Rocola OS: medida_nueva' '$d/rocola_error.txt' 2>/dev/null"
 fi
 
 echo

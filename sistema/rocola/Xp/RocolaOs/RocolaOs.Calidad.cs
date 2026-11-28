@@ -458,6 +458,7 @@ namespace Rocola
             // fuente de Spotify (y el hilo de la forma leia tu MP3 entero para nada)
             PlayItem np = nowPlaying;
             if (np == null || np.IsVideo || np.Song == null || !string.Equals(np.Song.Path, path, StringComparison.Ordinal)) return null;
+            if (RocolaOsCopias.MejorDe(path) != null) return null;   // (P3, 28-11-2026: tiene una copia mejor en la biblioteca: suena esa, no Spotify)
             byte b;
             // (volvio de Spotify: esta vez tu MP3). ANTES de mirar la retomada: si volvia desde donde iba (reanudarEn), la marca se quedaba
             // puesta, g60 daba la ruta del MP3 y el calentador la abria como MP3: esa cancion ya no se sustituia en toda la sesion
@@ -481,6 +482,7 @@ namespace Rocola
         {
             if (!RocolaOs.Activo || path == null || !RocolaOsCalidad.Va || path.StartsWith("spotify:", StringComparison.Ordinal)) return path;
             if (RocolaOsCalidad.NoSustituir.ContainsKey(path) || !RocolaOsSpotify.Listo) return path;
+            if (RocolaOsCopias.MejorDe(path) != null) return path;   // (P3: con una copia mejor suena esa, por el camino de siempre)
             RocolaOsCalidad.Pareja p = RocolaOsCalidad.Elegible(path);
             if (p == null) return path;
             if (RocolaOsCalidadEmpalma(path)) return path;   // (el disco que sigue sin pausa: tu MP3 por el relevo de XP)

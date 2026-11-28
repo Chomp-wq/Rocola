@@ -124,7 +124,12 @@ namespace Rocola
         // ---------------------------------------------------------------- g462: el MP3 en coma flotante
         private IAudioSource RocolaOsCadenaNuevaAbre(string path, string original, FuenteMedida inicio)
         {
-            if (!RocolaOsCadenasNuevas.Suena || path == null || !path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!RocolaOsCadenasNuevas.Suena || path == null) return null;
+            // P3 (28-11-2026): la mejor copia de esta, si la hay (RocolaOs.CadenaNuevaCopias.cs); P10: con la rocola callada, esperar su medida
+            string copia = RocolaOsCopiaAlAbrir(path);
+            RocolaOsEsperaLaMedida(path, copia ?? path);
+            if (copia != null) { IAudioSource c = RocolaOsAbreCopia(path, copia); if (c != null) return c; }
+            if (!path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) return null;
             RocolaOsFuenteFlotante f = null;
             try
             {
@@ -173,7 +178,7 @@ namespace Rocola
         private static void RocolaOsCadenaNuevaNoSigue(CadenaCancion p)
         {
             RocolaOsArmada a = RocolaOsArmadaDe(p); if (a == null) return;
-            try { foreach (IRocolaOsPieza x in a.Receta.Piezas) { RocolaOsBillar2Tramo t = x as RocolaOsBillar2Tramo; if (t != null) t.Retira(); } }
+            try { foreach (IRocolaOsPieza x in a.Receta.Piezas) { RocolaOsBillar2Tramo t = x as RocolaOsBillar2Tramo; if (t != null) t.Retira(); RocolaOsA441 c = x as RocolaOsA441; if (c != null) c.NoSigue(); } }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "retirar la siguiente", ex); }
         }
 
@@ -223,6 +228,8 @@ namespace Rocola
                 RocolaOsReceta r = new RocolaOsReceta();
                 try { r.Cadena = LocalAutoAGuardar ? 'B' : 'A'; } catch { }
                 r.Ruta = t.Path; r.Tasa = source.WaveFormat.SampleRate;
+                ISampleProvider x = source;
+                try { x = RocolaOsA441Pon(source, r, true); } catch { x = source; r.Tasa = source.WaveFormat.SampleRate; }   // (P6: tambien a 44,1 kHz)
                 double g;
                 try { g = RocolaOsGananciaMinima(r, t.Path); }
                 catch { g = RocolaOsG(-8.0, RocolaOsEstimaPicoDb); r.Como = "sin poder estimar: -8 LUFS y +3 dBTP supuestos"; }
@@ -231,8 +238,7 @@ namespace Rocola
                 c.Cancion = t; c.Lector = source; c.IaMejorada = false; c.MedidaRuta = null; c.EqRuta = null;
                 try { c.Fuente = FuenteDeLector(t.Path, source); } catch { }
                 RocolaOsArmada arm = new RocolaOsArmada { Receta = r, Respaldo = true, Fuente = "respaldo minimo (" + porque + ")" };
-                ISampleProvider x = source;
-                if (source.WaveFormat.Channels == 2) { try { arm.Entrada = r.Anota(new RocolaOsPiezaEntrada(x, this, false)); x = arm.Entrada; } catch { } }
+                if (x.WaveFormat.Channels == 2) { try { arm.Entrada = r.Anota(new RocolaOsPiezaEntrada(x, this, false)); x = arm.Entrada; } catch { } }
                 arm.Ganancia = r.Anota(new RocolaOsGananciaPieza(x, this, g)); x = arm.Ganancia;
                 FadeProvider f;
                 try { f = RocolaOsFundido(x, source, t, saltadoSeg); }
@@ -315,6 +321,9 @@ namespace Rocola
             Track original = t;
             t = RocolaOsCalidadCancion(t, source);   // la sustitucion invisible: la cadena con la ruta de Spotify (lo que se ve, tu cancion)
             bool sombra = !ReferenceEquals(t, original);
+            // P3: la mejor copia (otro archivo de la misma grabacion): la cadena con la ruta de la copia (su medida, su ganancia); lo que se ve, tu cancion
+            if (!sombra) t = RocolaOsCopiaCancion(t, source);
+            bool copia = !sombra && !ReferenceEquals(t, original);
             CadenaCancion c = new CadenaCancion();
             c.Cancion = t; c.Lector = source; c.IaMejorada = false;
             OlvidaSiEsOtroArchivo(t.Path, source);
@@ -326,7 +335,7 @@ namespace Rocola
 
             RocolaOsReceta r = new RocolaOsReceta();
             r.Cadena = LocalAutoAGuardar ? 'B' : 'A';
-            r.Ruta = t.Path; r.Tasa = source.WaveFormat.SampleRate;
+            r.Ruta = t.Path; r.Tasa = RocolaOsTasaDe(source.WaveFormat);   // (P6: la cadena trabaja a 44,1 kHz; la conversion es su primera pieza)
             r.Medida = RocolaOsMedidaTabla.Valida(t.Path, r.Cadena);
             if (r.Medida != null && r.Medida.Alg == RocolaOsMedidaNueva.Algoritmo)
             {
@@ -345,14 +354,15 @@ namespace Rocola
                 r.Agudos = RocolaOsCadenasNuevas.Agudos;
                 if (RocolaOsCadenasNuevas.Tono) r.TonoDb = RocolaOsTonoPedido(sombra ? original.Path : t.Path);
             }
-            r.GananciaDb = RocolaOsGananciaNueva(r, t, original, sombra, anterior);
+            r.GananciaDb = RocolaOsGananciaNueva(r, t, original, sombra || copia, copia ? null : anterior);
 
             RocolaOsArmada arm = new RocolaOsArmada { Receta = r };
             string ca;
             bool flotante = rocolaOsComoSeAbrio.TryGetValue(source, out ca);
             if (flotante) arm.Fuente = ca;
             else arm.Fuente = source is RocolaOsFuenteSpotify ? "Spotify (rocola-pulso, coma flotante)" : source is RocolaOsFuenteCalidad ? "la version de Spotify (coma flotante)" : "el lector de XP (16 bits: se abrio antes de elegir la nueva)";
-            ISampleProvider x = source;
+            ISampleProvider x = RocolaOsA441Pon(source, r, true);   // P6: todo a 44,1 kHz al entrar (el sinc de la rocola, sin limitador)
+            if (x is RocolaOsA441) arm.Fuente += "; a 44,1 kHz desde " + source.WaveFormat.SampleRate + " Hz";
             bool nocheEnB = false;
             // (un MP3 que abrio el lector de XP, a 16 bits y recortado, no se mide en vivo: su pico real saldria corto; lo mide la cola o el repaso)
             bool medirEnVivo = r.Medida == null && saltadoSeg <= 0 && (flotante || !t.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase));
@@ -410,17 +420,22 @@ namespace Rocola
             // LA NOCHE (§2: FactorNoche, en la ganancia, y sus filtros de graves de hoy): el corte del grave (NV2) y los graves de noche (N1)
             float corteNoche = corteNocheRelevo >= 0f ? corteNocheRelevo : NocheCorteHz();
             if (corteNoche > 0f && !nocheEnB) { arm.NocheCorte = GraveMono.DeNoche(x, corteNoche); c.Noche = arm.NocheCorte; x = arm.NocheCorte; }
+            // P9: LA NOCHE PAREJA (la compensacion por lo que le quitan los graves y el corte de noche frente a la tipica); en el disco continuo, la
+            // de la que suena (a3: sin escalon en el cambio de pista)
+            arm.Ganancia.Pareja = anterior != null && anterior.Ganancia != null && anterior.Receta != null && anterior.Receta.Cadena == r.Cadena && r.Como.StartsWith("disco continuo", StringComparison.Ordinal)
+                ? anterior.Ganancia.Pareja : RocolaOsNocheParejaDe(r, corteNoche);
             arm.NocheGraves = new SalaLocal(x, null, 0.26f, false, false, 0, 0, 0); x = arm.NocheGraves;
             // EL FUNDIDO DE XP (el fundido= del dueno; la entrada de 5 ms), con la misma cuenta de lo que dura
             c.Fundido = RocolaOsFundido(x, source, t, saltadoSeg);
             c.Salida = c.Fundido; c.Retardo = 0;
             rocolaOsArmadas.AddOrUpdate(c, arm);
             Interlocked.Increment(ref RocolaOsCadenasNuevas.Armadas);
-            string linea = r.Cadena + " " + Path.GetFileName(sombra ? original.Path : t.Path) + (sombra ? " (desde Spotify)" : "") + ": ganancia "
+            string linea = r.Cadena + " " + Path.GetFileName(sombra || copia ? original.Path : t.Path) + (sombra ? " (desde Spotify)" : "") + (copia ? " (desde la mejor copia: " + t.Path + ")" : "") + ": ganancia "
                 + r.GananciaDb.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture) + " dB (" + r.Como + ")"
                 + (r.Medida != null ? "; " + r.Medida.Resumen() : "; sin medir: se mide mientras suena")
                 + (af.Nada ? "" : "; arreglos: " + (r.CanalMudo >= 0 ? "canal mudo " : "") + (r.Invertido ? "invertido " : "") + (r.ContinuaL != 0f || r.ContinuaR != 0f ? "continua" : ""))
                 + (r.ZumbidoHz > 0 ? "; zumbido " + r.ZumbidoHz + " Hz" : "")
+                + (arm.Ganancia.Pareja != null ? "; noche pareja " + arm.Ganancia.Pareja.En(8, 1).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " dB con 8 dB de graves y el corte (" + arm.Ganancia.Pareja.CompletaDb.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " de madrugada)" : "")
                 + (r.Agudos ? "; agudos_mp3" + (arm.Sbr != null ? " (DSEE con el corte fijo de " + arm.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) + " Hz)" : arm.SbrCorteHz >= 19300f ? " (completa: sin DSEE)" : " (sin corte medido: sin DSEE)") : "") + (r.TonoDb != null ? "; tono parejo" : "")
                 + "; " + arm.Fuente;
             RocolaOsCadenasNuevas.Ultima = linea;
@@ -447,6 +462,8 @@ namespace Rocola
                 if (sinRelleno != null && saltadoSeg <= 0) tf = sinRelleno.CuadrosMusica;
                 if (sinSilencios != null) tf = sinSilencios.Salen(tf);
                 else tf -= (long)(saltadoSeg * hz);
+                int hx = x.WaveFormat.SampleRate;   // (P6: convertida a 44,1 kHz al entrar, los cuadros de lo que sale)
+                if (hx != hz && tf > 0) tf = (long)Math.Ceiling(tf * (double)hx / hz);
             }
             catch { }
             return new FadeProvider(x, tf, crossfadeSec, 0, entrada);

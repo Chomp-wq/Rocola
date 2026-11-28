@@ -47,6 +47,7 @@ namespace Rocola
         internal long Unix;
         internal float[] PicosEq;                          // (28-11-2026) el pico de muestra de cada sonda del EQ del dueno (10, dBFS; null: medida de antes)
         internal float CorteHz;                            // (28-11-2026) el corte de agudos de la cancion (el DSEE de agudos_mp3); 0: sin medir
+        internal int Tasa;                                 // (28-11-2026, P6) a que tasa se midio (44 100 si se convirtio al entrar); solo en memoria, no va a la tabla
         internal bool Muda { get { return double.IsNegativeInfinity(Lufs) || Lufs < -69.0; } }
         internal bool ConArreglos { get { return CanalMudo >= 0 || Invertido || ContinuaL != 0f || ContinuaR != 0f || ZumbidoHz > 0; } }
 
