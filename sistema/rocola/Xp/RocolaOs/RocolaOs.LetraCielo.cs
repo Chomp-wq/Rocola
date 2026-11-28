@@ -305,7 +305,7 @@ namespace Rocola
         private int letraN;
         private readonly Tarjeta.Vtx[] letraBatch = new Tarjeta.Vtx[6 * 120];
         private int letraBatchN;
-        private readonly float[] letraYs = new float[12], letraXs = new float[28];
+        private readonly float[] letraYs = new float[16], letraXs = new float[28];
         private StreamWriter letraLog; private bool letraLogProbado, letraGeoAnotada; private double letraLogMs = -1e9;
         private int letraHorneados;                    // (la prueba)
         private float letraMsHornea, letraMsBlur, letraMsSube;   // (la prueba) lo que tardo lo mas caro de cada paso desde la ultima linea del log
@@ -318,17 +318,18 @@ namespace Rocola
             float H = Height, W = Width;
             float rStar = DetailedMoonDiameter(Height, 1f) * MoonSceneScale(1f, true) * .5f;
             float mx = Math.Min(W * .45f, Math.Max(12f, rStar * 1.65f));
-            gL = (float)Math.Round(Math.Min(W * .45f, mx + rStar * 1.5f));
-            gR = (float)Math.Round(W - W * .045f);
-            gTop = (float)Math.Round(H * .14f);
+            gL = (float)Math.Round(Math.Min(W * .45f, mx + rStar * 1.05f));   // (26-11-2026 el dueno: mas ancha; el borde roza el de la estrella en su extremo izquierdo)
+            gR = (float)Math.Round(W - W * .015f);
+            gTop = (float)Math.Round(H * .105f);
             gSt = StatusPanelTop(Height, uiBotH, idleH, 1f);   // (el panel con el reposo del todo abierto: la columna no se mueve mientras el panel sube)
-            gBot = (float)Math.Round(gSt - H * .045f);
+            gBot = (float)Math.Round(Math.Min(gSt - H * .045f, H * .48f));   // (28-11-2026: mas arriba, para dejar libre la aurora que sube de la raya del horizonte)
             if (gBot < gTop + H * .2f) gBot = gTop + H * .2f;
             gPx = Math.Max(18f, H * .052f); gLh = RocolaOsLetraHornea.AltoRenglon(gPx); gGap = gLh * .5f; gNom = gLh + gGap;
             gPad = RocolaOsLetraHornea.Margen(gPx);
             gAncho = Math.Max(120, (int)(gR - gL));
             gFade = (gBot - gTop) * .15f;
-            gAnc = gTop + (gBot - gTop) * (sinc ? .27f : .14f);
+            float mcx, mcy, mr; Form1.SitioLuna(Width, Height, out mcx, out mcy, out mr);
+            gAnc = Math.Max(gTop + (gBot - gTop) * (sinc ? .22f : .10f), mcy + mr + H * .008f);   // (28-11-2026: el verso que se canta empieza justo bajo la luna de XP, que la columna mas ancha ya no esquiva por los lados)
         }
         private float LetraPitch(int k)
         {
@@ -551,6 +552,7 @@ namespace Rocola
             float sr = DetailedMoonDiameter(Height, emph) * MoonSceneScale(idleBlend, LunaActiva) * .5f;
             PointF sc = LunaActiva ? StarSceneCenter() : DetailedMoonCenter(Width, Height, moonMotionTime, idleBlend, IdleRise, false);
             starLx = Math.Max(sr, Math.Min(Width - sr, sc.X)); starLy = Math.Max(sr, Math.Min(StatusTopY - sr, sc.Y)); starLr = sr;
+            Form1.SitioLuna(Width, Height, out moonLx, out moonLy, out moonLr);   // (28-11-2026: la columna es mas ancha y llega a donde esta la luna de XP: tambien se atenua cerca de ella)
             RocolaOsLetraItems it = letraIt;
             for (int q = 0; q < letraN; q++)
             {
@@ -593,13 +595,18 @@ namespace Rocola
             }
         }
         private readonly Tarjeta.Vtx[] letraQuad = new Tarjeta.Vtx[6];
-        private float starLx, starLy, starLr;
+        private float starLx, starLy, starLr, moonLx, moonLy, moonLr;
         // el alfa de la columna en (x, y): el desvanecido de arriba y abajo y la atenuacion cerca de la estrella
         private float LetraAlfaEn(float x, float y)
         {
             float m = RocolaOsLetraModelo.Mascara(y, gTop, gBot, gFade);
             float dx = x - starLx, dy = y - starLy, d = (float)Math.Sqrt(dx * dx + dy * dy), r0 = starLr * .8f, r1 = starLr * 1.25f;
             if (d < r1) m *= RocolaOsLetraModelo.Lerp(0.2f, 1f, RocolaOsLetraModelo.Suave((d - r0) / (r1 - r0)));
+            if (moonLr > 0f)
+            {
+                float mx = x - moonLx, my = y - moonLy, md = (float)Math.Sqrt(mx * mx + my * my), q0 = moonLr * 1.0f, q1 = moonLr * 1.5f;
+                if (md < q1) m *= RocolaOsLetraModelo.Lerp(0.2f, 1f, RocolaOsLetraModelo.Suave((md - q0) / (q1 - q0)));
+            }
             return m;
         }
         // UNA CAJA con su mapa (blanco): recortada a la columna y partida en tiras (el desvanecido) y, cerca de la estrella, en celdas (la atenuacion); el alfa de
@@ -610,14 +617,25 @@ namespace Rocola
             float ya = Math.Max(y0, gTop), yb = Math.Min(y1, gBot);
             if (yb <= ya) return;
             int ny = 0; letraYs[ny++] = ya;
-            for (int q = 1; q <= 3; q++) { float yy = gTop + gFade * q / 4f; if (yy > ya + 0.5f && yy < yb - 0.5f) letraYs[ny++] = yy; }
-            for (int q = 3; q >= 1; q--) { float yy = gBot - gFade * q / 4f; if (yy > letraYs[ny - 1] + 0.5f && yy < yb - 0.5f) letraYs[ny++] = yy; }
+            for (int q = 1; q <= 4; q++) { float yy = gTop + gFade * q / 4f; if (yy > ya + 0.5f && yy < yb - 0.5f) letraYs[ny++] = yy; }
+            for (int q = 4; q >= 1; q--) { float yy = gBot - gFade * q / 4f; if (yy > letraYs[ny - 1] + 0.5f && yy < yb - 0.5f) letraYs[ny++] = yy; }
             letraYs[ny++] = yb;
+            if (moonLr > 0f && x1 > moonLx - moonLr * 1.5f && x0 < moonLx + moonLr * 1.5f)
+            {   // (la luna de XP: sin un corte propio, el degradado de la tira alta iria de la luna al fondo y apagaria toda la columna)
+                for (int q = 0; q < 2; q++)
+                {
+                    float yy = moonLy + (q == 0 ? -1f : 1f) * moonLr * 1.5f; if (yy <= ya + 0.5f || yy >= yb - 0.5f) continue;
+                    int at = ny - 1; while (at > 0 && letraYs[at - 1] > yy) at--;
+                    for (int z = ny; z > at; z--) letraYs[z] = letraYs[z - 1];
+                    letraYs[at] = yy; ny++;
+                }
+            }
             // ¿la estrella toca la caja? entonces celdas de ~36 px; si no, una sola columna
             float cxn = Math.Max(x0, Math.Min(x1, starLx)), cyn = Math.Max(ya, Math.Min(yb, starLy));
             float ddx = cxn - starLx, ddy = cyn - starLy;
             int nx = 1;
-            if (ddx * ddx + ddy * ddy < starLr * 1.25f * starLr * 1.25f) nx = Math.Min(letraXs.Length - 1, (int)Math.Ceiling((x1 - x0) / 24f));
+            float mdx = Math.Max(x0, Math.Min(x1, moonLx)) - moonLx, mdy = Math.Max(ya, Math.Min(yb, moonLy)) - moonLy;
+            if (ddx * ddx + ddy * ddy < starLr * 1.25f * starLr * 1.25f || (moonLr > 0f && mdx * mdx + mdy * mdy < moonLr * 1.5f * moonLr * 1.5f)) nx = Math.Min(letraXs.Length - 1, (int)Math.Ceiling((x1 - x0) / 24f));
             for (int i = 0; i <= nx; i++) letraXs[i] = x0 + (x1 - x0) * i / nx;
             float du = u1 / (x1 - x0), dv = v1 / (y1 - y0);
             letraBatchN = 0;

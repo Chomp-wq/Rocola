@@ -16,8 +16,8 @@ if [[ " $escenas " == *" columna "* ]]; then
   si "columna: UNA peticion a LRCLIB (la letra de la que suena)" test "$(wc -l < "$o/falso/peticiones.txt")" = 1
   read -r gL gR gT gB gA glh gnom <<< "$(analiza geo)"; glh=${glh%.*}; echo "   la columna: x $gL a $gR, y $gT a $gB, el verso que se canta en y $gA (renglon $glh px)"
   # la estrella en su extremo izquierdo (centro 117 + 1,5 radios de 71) queda a la izquierda de la columna: la cuenta es la de la rocola con 1024x768
-  si "columna: el borde izquierdo ($gL) esta a la derecha de la estrella en su extremo izquierdo (centro minimo 117 + 1,5 radios de 71 = 224) y el derecho cerca del borde (1024 x 0,955)" test "$gL" -ge 224 -a "$gR" -ge 960 -a "$gR" -le 990
-  si "columna: vertical, sobre la raya del horizonte (el panel empieza en 523): arriba $gT, abajo $gB" test "$gT" -ge 90 -a "$gB" -le 500 -a "$gB" -ge 440
+  si "columna: el borde izquierdo ($gL) esta a la derecha de la estrella en su extremo izquierdo (centro minimo 117 + 1,05 radios de 71 = 192) y el derecho cerca del borde (1024 x 0,985)" test "$gL" -ge 185 -a "$gL" -le 230 -a "$gR" -ge 1000 -a "$gR" -le 1015
+  si "columna: vertical, arriba y lejos de la aurora que sube de la raya del horizonte (el panel empieza en 523): arriba $gT, abajo $gB" test "$gT" -ge 70 -a "$gT" -le 100 -a "$gB" -le 400 -a "$gB" -ge 300
   # el resorte: los cambios de verso del log (3 s con esta escena)
   rs=$(analiza resorte "$L"); echo "   cambios de verso en el log: $rs"
   si "columna: en cada cambio el verso baja a su sitio sin retroceder y sin pasarse (resorte critico sin rebote) y llega" bash -c "echo '$rs' | grep -q 'mono=1' && echo '$rs' | awk '{ split(\$1, e, \"=\"); split(\$3, s, \"=\"); split(\$4, t, \"=\"); exit !(e[2] >= 3 && s[2] < 0.6 && t[2] != \"-\" && t[2] > 0.5 && t[2] < 3.2) }'"
@@ -26,12 +26,12 @@ if [[ " $escenas " == *" columna "* ]]; then
   # (los renglones de tinta clara, uno por uno: todos arrancan en el borde izquierdo de la columna; los de poca tinta son restos del desvanecido)
   ng=$(echo "$gr" | awk -v l=$gL '$3 >= 1500 { d = $4 - l; if (d < 0) d = -d; if (d <= 16) n++ } END { print n + 0 }'); izq=$(echo "$gr" | awk -v l=$gL 'BEGIN { m = 9999 } $3 >= 150 { if ($4 < m) m = $4 } END { print m - l }')
   der=$(echo "$gr" | awk 'BEGIN { m = 0 } { if ($5 > m) m = $5 } END { print m }')
-  si "columna: varios renglones de varios versos a la vista y alineados a la izquierda (renglones grandes que empiezan a menos de 16 px de $gL: $ng; ninguno a la izquierda de la columna: $izq; el borde derecho $der)" test "$ng" -ge 4 -a "$izq" -ge -16 -a "$der" -le $((gR + 12))
+  si "columna: varios renglones de varios versos a la vista y alineados a la izquierda (renglones grandes que empiezan a menos de 16 px de $gL: $ng; ninguno a la izquierda de la columna: $izq; el borde derecho $der)" test "$ng" -ge 3 -a "$izq" -ge -16 -a "$der" -le $((gR + 12))
   nb=$(analiza blanco "$CAPTURAS/columna-44.png")
   li=$(analiza lineas "$CAPTURAS/columna-44.png"); nl=${li%% *}
   actual=$(echo "$gr" | sort -k3 -n -r | head -1); lact=$(echo "$actual" | awk '{ print $6 }')
   otros=$(echo "$gr" | awk -v a="$(echo "$li" | awk '{ split($2, p, "-"); print p[1] }')" -v z="$(echo "$li" | awk '{ split($NF, p, "-"); print p[2] }')" '($2 < a - 4 || $1 > z + 4) && $3 >= 1500 { if ($6 > m) m = $6 } END { print m + 0 }')
-  si "columna: el verso largo se parte en varios renglones, alineados a la izquierda, sin achicarse ($nl renglones de blanco opaco: $li)" test "$nl" -ge 3 -a "$nl" -le 4
+  si "columna: el verso largo se parte en varios renglones, alineados a la izquierda, sin achicarse ($nl renglones de blanco opaco: $li)" test "$nl" -ge 2 -a "$nl" -le 4
   si "columna: el que se canta es blanco opaco ($nb pixeles de blanco, luminancia $lact) y los demas translucidos (el mas claro de ellos $otros, menos de 0,8 del opaco)" bash -c "[ $nb -gt 1500 ] && awk 'BEGIN { exit !($lact > 0.9 && $otros < 0.8 * $lact && $otros > 0.2) }'"
   bj=$(analiza bajo "$CAPTURAS/columna-44.png")
   si "columna: se desvanece abajo (nada cortado de golpe: $bj pixeles de tinta clara entre la columna y el panel)" test "$bj" -lt 120
