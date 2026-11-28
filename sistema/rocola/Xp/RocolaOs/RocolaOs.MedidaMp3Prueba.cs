@@ -6,6 +6,8 @@
 //                        descompresor, sin huecos, la cadena A con los arreglos de la ficha) a su ganancia; lo que sale, medido
 //   estima MP3...        la estimacion de lo nunca medido (P10): el ReplayGain 2 de un TXXX y el de la etiqueta LAME
 //   clave MP3...         la clave del contenido de cada archivo (P11)
+//   silencios MP3...     el mapa de silencios, el zumbido y lo util de lo crudo en el renglon (y leidos otra vez, y de un renglon de antes)
+//   estimab MP3          la B sin medir (con su A, o con la mediana de B - A) y Spotify con su propia medida de XP
 //   tapa                 la tapa con senales inventadas: un seno con un estallido y un hueco mudo (repite lo de antes), uno al principio (a cero)
 //   filtros              la respuesta del des-enfasis (frente a la analogica de 50/15 us) y del paso alto de 20 Hz
 //   picoreal             el pico real 8x de senos cerca de Nyquist con fases al azar (con 4x se leian hasta 0,56 dB bajos) y lo que cuesta
@@ -33,6 +35,8 @@ namespace Rocola
                     if (a.Length >= 2 && a[0] == "suena") { for (int i = 1; i < a.Length; i++) Suena(a[i]); return 0; }
                     if (a.Length >= 2 && a[0] == "estima") { for (int i = 1; i < a.Length; i++) Estima(a[i]); return 0; }
                     if (a.Length >= 2 && a[0] == "clave") { for (int i = 1; i < a.Length; i++) Clave(a[i]); return 0; }
+                    if (a.Length >= 2 && a[0] == "silencios") { for (int i = 1; i < a.Length; i++) Silencios(a[i]); return 0; }
+                    if (a.Length == 2 && a[0] == "estimab") return EstimaB(a[1]);
                     if (a.Length == 1 && a[0] == "tapa") return Tapa();
                     if (a.Length == 1 && a[0] == "filtros") return Filtros();
                     if (a.Length == 1 && a[0] == "picoreal") return PicoReal();
@@ -128,6 +132,71 @@ namespace Rocola
                 bool la = RocolaOsEstimaEtiqueta(ruta, true, out l, out tp, out como);
                 string b = la ? "lame=1 lame_lufs=" + N(l, "0.00") + " lame_tp=" + N(tp, "0.00") : "lame=0";
                 Console.WriteLine("ESTIMA " + Path.GetFileName(ruta) + " " + a + " " + b);
+            }
+            // ---------------- silencios: el mapa, el zumbido y lo util de lo crudo, en el renglon (fase 2 del borrado de la cadena vieja)
+            private static void Silencios(string ruta)
+            {
+                RocolaOsFicha f;
+                RocolaOsMedidaNueva m = RocolaOsMideCancion(ruta, 'A', 0, null, null, out f);
+                if (m == null) { Console.WriteLine("SILENCIOS " + Path.GetFileName(ruta) + " fallo=si"); return; }
+                RocolaOsFichas.PonEnMemoria(f);
+                StringBuilder sb = new StringBuilder(); RocolaOsMedidaTabla.Renglon(sb, m);
+                string renglon = sb.ToString().TrimEnd('\n');
+                string[] c = renglon.Split('\t');
+                RocolaOsMedidaNueva v = RocolaOsMedidaTabla.DeRenglon(renglon);
+                // un renglon de antes (21 campos): sin mapa y sin el zumbido propio
+                RocolaOsMedidaNueva viejo = RocolaOsMedidaTabla.DeRenglon(string.Join("\t", c, 0, 21));
+                StringBuilder fb = new StringBuilder(); f.Renglon(fb);
+                RocolaOsFicha fv = RocolaOsFicha.DeRenglon(fb.ToString().TrimEnd('\n'));
+                string[] fc = fb.ToString().TrimEnd('\n').Split('\t');
+                RocolaOsFicha fvieja = RocolaOsFicha.DeRenglon(string.Join("\t", fc, 0, RocolaOsFicha.Campos));
+                MapaSilencios mn; bool hay = RocolaOsMapaNuevo(ruta, out mn);
+                Console.WriteLine("SILENCIOS " + Path.GetFileName(ruta) + " campos=" + c.Length + " mapa=" + c[21] + " zumbido_medido=" + c[22] + " zumbido=" + c[16] + " utiles=" + c[23]
+                    + " lee_mapa=" + (v != null && v.ConSilencios ? RocolaOsMedidaNueva.SilenciosTexto(true, v.Silencios) : "-") + " lee_zumbido=" + (v != null ? v.ZumbidoMedido : -9)
+                    + " lee_utiles=" + (v != null ? N(v.InicioUtil, "0.0") + ";" + N(v.FinUtil, "0.0") : "-")
+                    + " viejo_mapa=" + (viejo != null && viejo.ConSilencios ? 1 : 0) + " viejo_zumbido=" + (viejo != null ? viejo.ZumbidoMedido : -9)
+                    + " ficha_mapa=" + (fv != null && fv.ConSilencios ? RocolaOsMedidaNueva.SilenciosTexto(true, fv.Silencios) : "-") + " ficha_zumbido=" + (fv != null ? fv.ZumbidoHz : -9)
+                    + " ficha_vieja_zumbido=" + (fvieja != null ? fvieja.ZumbidoHz : -9) + " ficha_vieja_mapa=" + (fvieja != null && fvieja.ConSilencios ? 1 : 0)
+                    + " mapa_nuevo=" + (hay ? RocolaOsMedidaNueva.SilenciosTexto(true, mn) : "-") + " lufs=" + N(m.Lufs, "0.00"));
+            }
+            // ---------------- estimab: la B sin medir (con su A, o con lo que la B le hace a una media) y Spotify con su propia medida de XP
+            private static int EstimaB(string mp3)
+            {
+                // seis canciones inventadas con las dos medidas: la B 2 dB mas baja y con el pico 0,5 dB mas alto
+                for (int i = 0; i < 6; i++)
+                {
+                    string ruta = "/no/existe/par" + i + ".mp3";
+                    RocolaOsMedidaNueva a = new RocolaOsMedidaNueva { Ruta = ruta, Cadena = 'A', Largo = 1000 + i, Escrita = 7, Lufs = -12.0 - i, TpDb = -1.0 - 0.1 * i };
+                    RocolaOsMedidaNueva b = new RocolaOsMedidaNueva { Ruta = ruta, Cadena = 'B', Largo = 1000 + i, Escrita = 7, Lufs = a.Lufs - 2.0, TpDb = a.TpDb + 0.5 };
+                    RocolaOsMedidaTabla.Pon(a); RocolaOsMedidaTabla.Pon(b);
+                }
+                double dl, dtp; int n = RocolaOsDiferenciaB(out dl, out dtp);
+                Console.WriteLine("ESTIMAB pares=" + n + " dl=" + N(dl, "0.00") + " dtp=" + N(dtp, "0.00"));
+                // la B de una cancion sin ninguna medida nueva: la estimacion de lo de XP (aqui -8/+3 supuestos) mas la diferencia
+                double l = -8.0, tp = 3.0; string como = "supuesta";
+                RocolaOsEstimaParaB(new RocolaOsReceta { Cadena = 'B' }, "/no/existe/sin.mp3", ref l, ref tp, ref como);
+                Console.WriteLine("ESTIMAB sin_a lufs=" + N(l, "0.00") + " tp=" + N(tp, "0.00"));
+                double la = -8.0, ta = 3.0; string ca = "supuesta";
+                RocolaOsEstimaParaB(new RocolaOsReceta { Cadena = 'A' }, "/no/existe/sin.mp3", ref la, ref ta, ref ca);
+                Console.WriteLine("ESTIMAB cadena_a lufs=" + N(la, "0.00") + " tp=" + N(ta, "0.00"));
+                // la B de una cancion con su medida A (un MP3 de verdad, medido en la A)
+                RocolaOsMedidaNueva ma = RocolaOsMideCancion(mp3, 'A', 0, null, null);
+                if (ma == null) { Console.WriteLine("ESTIMAB con_a fallo=si"); return 1; }
+                RocolaOsMedidaTabla.Pon(ma);
+                double lb = -8.0, tb = 3.0; string cb = "supuesta";
+                RocolaOsEstimaParaB(new RocolaOsReceta { Cadena = 'B' }, mp3, ref lb, ref tb, ref cb);
+                Console.WriteLine("ESTIMAB con_a a_lufs=" + N(ma.Lufs, "0.00") + " a_tp=" + N(ma.TpDb, "0.00") + " lufs=" + N(lb, "0.00") + " tp=" + N(tb, "0.00"));
+                // Spotify: la suya en la tabla de XP (por su id) antes que la mediana
+                string id = "4uLU6hMCjMI75M1A2tKUQC", uri = "spotify:track:" + id;
+                RocolaOsSpotifyNivela.Tabla[id] = new RocolaOsSpotifyNivela.Medida { Lkfs = -9.5f, PicoDb = -0.3f };
+                double ls, ts; string cs;
+                bool suya = RocolaOsSpotifySuya(new RocolaOsReceta { Cadena = 'A', Ruta = uri }, out ls, out ts, out cs);
+                Console.WriteLine("ESTIMAB spotify suya=" + (suya ? 1 : 0) + " lufs=" + N(ls, "0.00") + " tp=" + N(ts, "0.00"));
+                bool otra = RocolaOsSpotifySuya(new RocolaOsReceta { Cadena = 'A', Ruta = "spotify:track:0000000000000000000000" }, out ls, out ts, out cs);
+                Console.WriteLine("ESTIMAB spotify_otra suya=" + (otra ? 1 : 0));
+                bool sb_ = RocolaOsSpotifySuya(new RocolaOsReceta { Cadena = 'B', Ruta = uri }, out ls, out ts, out cs);
+                Console.WriteLine("ESTIMAB spotify_b suya=" + (sb_ ? 1 : 0) + " lufs=" + N(ls, "0.00") + " tp=" + N(ts, "0.00"));
+                return 0;
             }
             private static void Clave(string ruta)
             {

@@ -216,5 +216,14 @@ open(out + '/corto_limpio.mp3', 'wb').write(cl := lame(c, 128))
 open(out + '/corto_danado.mp3', 'wb').write(dana(cl, 'ganancia', donde=(4.0, 7.0, 10.0)))
 open(out + '/corto_mono.mp3', 'wb').write(lame(mono[:14 * FS], 128, modo='stereo'))
 open(out + '/corto_etiquetas.mp3', 'wb').write(id3v23([marco('TIT2', b'\x00Otra'), portada]) + cl + v1)
+# (fase 2 del borrado de la cadena vieja) el mapa de silencios: 3 s mudos, 10 s de musica, 7 s mudos, 10 s y 4 s mudos (34 s)
+zs = lambda s_: np.zeros((int(s_ * FS), 2))
+sil = np.concatenate([zs(3), x[:10 * FS], zs(7), x[10 * FS:20 * FS], zs(4)])
+open(out + '/silencios.mp3', 'wb').write(lame(sil.astype(np.float32), 128))
+# el zumbido de 60 Hz (y su 2.o armonico) en toda la cancion, que se oye en las partes calladas: 5 s fuertes y 5 s a -46 dB, cuatro veces
+env = np.repeat(np.tile([1.0, 0.005], 4), 5 * FS)[:len(x)]
+n2 = min(len(env), len(x)); tz = np.arange(n2) / FS
+zum = x[:n2] * env[:n2, None] * 0.9 + (0.004 * np.sin(2 * np.pi * 60 * tz) + 0.002 * np.sin(2 * np.pi * 120 * tz))[:, None]
+open(out + '/zumbido.mp3', 'wb').write(lame(zum.astype(np.float32), 192))
 os.remove(out + '/_x.wav')
 print('MP3DANOS listos en', out, 'limpio_lufs=%.2f' % L)

@@ -5,7 +5,7 @@
 # CRC, su enfasis y su etiqueta; ffmpeg para shine y MPEG-2/2.5); cuadros rotos como exp/e1 de la investigacion. Nada se oyo: son cuentas.
 #   bash mp3.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   partes (de fabrica todas): sanos danos ganancia suena enfasis mono sub estima clave tapa filtros picoreal costo escena callada
+#   partes (de fabrica todas): sanos danos ganancia suena enfasis mono sub estima clave silencios estimab tapa filtros picoreal costo escena callada
 #   W (/root/rocola-trabajo/fase11/mp3max/prueba; se rehace), DATOS0 (/root/rocola-trabajo/port/ventanas/datos0, se copia)
 # Con el programa de ANTES (sin la medida ampliada) fallan: la orden --prueba-medida-mp3 no existe, «ganancia» deja las danadas de 3 a 18 dB
 # mas bajas y la escena no tiene fichas ni tapa (la danada suena baja).
@@ -15,7 +15,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: mp3.sh PROGRAMA [partes]}"; shift
-partes="${*:-sanos danos ganancia suena enfasis mono sub estima clave tapa filtros picoreal costo escena callada}"
+partes="${*:-sanos danos ganancia suena enfasis mono sub estima clave silencios estimab tapa filtros picoreal costo escena callada}"
 W=${W:-/root/rocola-trabajo/fase11/mp3max/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -193,6 +193,35 @@ if [[ " $partes " == *" clave "* ]]; then
 fi
 
 # ---------------------------------------------------------------- tapa, filtros, picoreal, costo
+# ---------------------------------------------------------------- silencios: el mapa, el zumbido y lo util de lo crudo (para borrar el repaso de XP)
+if [[ " $partes " == *" silencios "* ]]; then
+  echo "== silencios (el mapa de silencios, el zumbido y donde empieza y acaba, al final del renglon de la medida nueva y en la ficha)"
+  for f in silencios zumbido limpio; do mp silencios "$M/$f.mp3"; done > "$W/silencios.txt"; sed 's/^/   /' "$W/silencios.txt"
+  l=$(lin "$W/silencios.txt" SILENCIOS silencios.mp3); IFS=';' read -r a b c d e <<< "$(de "$l" mapa)"
+  si "silencios: el renglon lleva 24 campos ($(de "$l" campos))" py "'$(de "$l" campos)' == '24'"
+  si "silencios: el mapa dice 3 s mudos al principio, el hueco de 13 a 20 s y el final a los 30 de 34 ($(de "$l" mapa))" py "abs(float('${a:-nan}') - 3) <= 0.15 and abs(float('${b:-nan}') - 30) <= 0.2 and abs(float('${c:-nan}') - 13) <= 0.2 and abs(float('${d:-nan}') - 20) <= 0.2 and abs(float('${e:-nan}') - 34) <= 0.1"
+  IFS=';' read -r ui uf <<< "$(de "$l" utiles)"
+  si "silencios: empieza y acaba de verdad a los 3 y a los 30 s ($(de "$l" utiles))" py "abs(float('${ui:-nan}') - 3) <= 0.5 and abs(float('${uf:-nan}') - 30) <= 0.5"
+  si "silencios: el renglon se lee otra vez igual (mapa $(de "$l" lee_mapa), lo util $(de "$l" lee_utiles))" py "'$(de "$l" lee_mapa)' == '$(de "$l" mapa)' and '$(de "$l" lee_utiles)' == '$(de "$l" utiles)'"
+  si "silencios: un renglon de antes (21 campos) va sin mapa y sin zumbido propio ($(de "$l" viejo_mapa), $(de "$l" viejo_zumbido)); una ficha de antes tambien ($(de "$l" ficha_vieja_mapa), $(de "$l" ficha_vieja_zumbido))" py "'$(de "$l" viejo_mapa)' == '0' and '$(de "$l" viejo_zumbido)' == '-1' and '$(de "$l" ficha_vieja_mapa)' == '0' and '$(de "$l" ficha_vieja_zumbido)' == '-1'"
+  si "silencios: la ficha lleva el mismo mapa y MapaDe (g510) lo da ($(de "$l" mapa_nuevo))" py "'$(de "$l" ficha_mapa)' == '$(de "$l" mapa)' and '$(de "$l" mapa_nuevo)' == '$(de "$l" mapa)'"
+  z=$(lin "$W/silencios.txt" SILENCIOS zumbido.mp3); c0=$(lin "$W/silencios.txt" SILENCIOS limpio.mp3)
+  si "silencios: el zumbido de 60 Hz se encuentra en lo crudo ($(de "$z" zumbido_medido)), se le quita al medir (la segunda pasada: $(de "$z" zumbido)) y va en la ficha ($(de "$z" ficha_zumbido))" py "'$(de "$z" zumbido_medido)' == '60' and '$(de "$z" zumbido)' == '60' and '$(de "$z" ficha_zumbido)' == '60'"
+  si "silencios: la limpia no tiene zumbido ($(de "$c0" zumbido_medido), quitado $(de "$c0" zumbido)) y sin silencios largos su hueco es «-» ($(de "$c0" mapa))" py "'$(de "$c0" zumbido_medido)' == '0' and '$(de "$c0" zumbido)' == '0' and '$(de "$c0" mapa)'.split(';')[2] == '-'"
+fi
+
+# ---------------------------------------------------------------- estimab: la B sin medir y Spotify con su propia medida
+if [[ " $partes " == *" estimab "* ]]; then
+  echo "== estimab (la B sin medir: con su A o con la mediana de B - A; Spotify la 1.a vez con su propia medida de XP)"
+  mkdir -p "$W/datos-estimab"; ROCOLA_DATOS="$W/datos-estimab" mp estimab "$M/limpio.mp3" > "$W/estimab.txt"; sed 's/^/   /' "$W/estimab.txt"
+  p=$(grep '^ESTIMAB pares=' "$W/estimab.txt"); s0=$(lin "$W/estimab.txt" ESTIMAB sin_a); sa=$(lin "$W/estimab.txt" ESTIMAB cadena_a); ca=$(lin "$W/estimab.txt" ESTIMAB con_a)
+  sp=$(lin "$W/estimab.txt" ESTIMAB spotify); so=$(lin "$W/estimab.txt" ESTIMAB spotify_otra); sb=$(lin "$W/estimab.txt" ESTIMAB spotify_b)
+  si "estimab: la B le hace -2 LU y +0,5 dB de pico a una media de 6 ($(de "$p" pares) pares: $(de "$p" dl), $(de "$p" dtp))" py "'$(de "$p" pares)' == '6' and abs($(v "$p" dl) + 2) < 0.01 and abs($(v "$p" dtp) - 0.5) < 0.01"
+  si "estimab: la B sin ninguna medida nueva: lo de XP con eso (-8/+3 -> $(de "$s0" lufs)/$(de "$s0" tp)); la A no cambia ($(de "$sa" lufs)/$(de "$sa" tp))" py "abs($(v "$s0" lufs) + 10) < 0.01 and abs($(v "$s0" tp) - 3.5) < 0.01 and abs($(v "$sa" lufs) + 8) < 0.01 and abs($(v "$sa" tp) - 3) < 0.01"
+  si "estimab: la B con su medida A parte de ella ($(de "$ca" a_lufs) LUFS -> $(de "$ca" lufs); pico $(de "$ca" a_tp) + 0,5 + 1 -> $(de "$ca" tp))" py "abs($(v "$ca" lufs) - ($(v "$ca" a_lufs) - 2)) < 0.01 and abs($(v "$ca" tp) - ($(v "$ca" a_tp) + 1.5)) < 0.01"
+  si "estimab: Spotify con su propia medida de XP (-9,5 LKFS, pico -0,3 + 2: $(de "$sp" lufs)/$(de "$sp" tp)); otra sin ella va a la mediana ($(de "$so" suya)); con la B, mas la diferencia ($(de "$sb" lufs)/$(de "$sb" tp))" py "'$(de "$sp" suya)' == '1' and abs($(v "$sp" lufs) + 9.5) < 0.01 and abs($(v "$sp" tp) - 1.7) < 0.01 and '$(de "$so" suya)' == '0' and abs($(v "$sb" lufs) + 11.5) < 0.01 and abs($(v "$sb" tp) - 2.2) < 0.01"
+fi
+
 if [[ " $partes " == *" tapa "* ]]; then
   echo "== tapa (un seno con un estallido de dos cuadros, un hueco mudo, basura al principio y un corte)"
   mp tapa > "$W/tapa.txt"; sed 's/^/   /' "$W/tapa.txt"; l=$(lin "$W/tapa.txt" TAPA "pico=$(num "$W/tapa.txt" pico)")
