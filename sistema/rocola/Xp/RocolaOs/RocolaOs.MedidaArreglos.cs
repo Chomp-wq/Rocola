@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using NAudio.Wave;
 
 namespace Rocola
@@ -211,6 +212,110 @@ namespace Rocola
         {
             return t == null || t.Nada ? "" : ", tapa de sus cuadros rotos (" + t.Tramos + " tramos" + (t.ConCorte ? " y el fundido del corte" : "") + ")";
         }
+        // (28-11-2026, la fase 2 del borrado de la cadena vieja: CADENA_NUEVA.md, «Lo que la nueva necesita antes de borrar», puntos 1-3)
+        // EL ZUMBIDO de una cancion: el que encontro la medida nueva en lo crudo (su ficha) y, si aun no se mide, el del repaso de XP (ZumbidoDe)
+        private int RocolaOsZumbidoDe(string ruta)
+        {
+            RocolaOsFicha f = ruta != null && !ruta.StartsWith("spotify:", StringComparison.Ordinal) ? RocolaOsFichas.Valida(ruta) : null;
+            if (f != null && f.ZumbidoHz >= 0) return f.ZumbidoHz;
+            return ZumbidoDe(ruta);
+        }
+        // EL MAPA DE SILENCIOS de la medida nueva (la ficha; si no, la medida A o la B de este archivo): g510 (Codigo/SinSilencios.cs, MapaDe) lo mira
+        // antes que el de XP
+        internal static bool RocolaOsMapaNuevo(string ruta, out MapaSilencios m)
+        {
+            m = MapaSilencios.Mudo(0f);
+            if (ruta == null || ruta.StartsWith("spotify:", StringComparison.Ordinal)) return false;
+            RocolaOsFicha f = RocolaOsFichas.Valida(ruta);
+            if (f != null && f.ConSilencios) { m = f.Silencios; return true; }
+            for (int i = 0; i < 2; i++)
+            {
+                RocolaOsMedidaNueva x = RocolaOsMedidaTabla.Valida(ruta, i == 0 ? 'A' : 'B');
+                if (x != null && x.ConSilencios) { m = x.Silencios; return true; }
+            }
+            return false;
+        }
+        // DONDE EMPIEZA Y ACABA DE VERDAD (la medida A; si no, la B): la frontera continua de un disco en la sustitucion invisible
+        internal static bool RocolaOsUtilesNuevos(string ruta, out float inicio, out float fin)
+        {
+            inicio = fin = float.NaN;
+            if (ruta == null) return false;
+            for (int i = 0; i < 2; i++)
+            {
+                RocolaOsMedidaNueva x = RocolaOsMedidaTabla.Valida(ruta, i == 0 ? 'A' : 'B');
+                if (x == null || x.Alg != RocolaOsMedidaNueva.Algoritmo) continue;
+                if (x.Muda) { inicio = float.MaxValue; fin = 0f; return true; }   // (muda: ni empieza ni acaba con musica)
+                if (!float.IsNaN(x.InicioUtil) && !float.IsNaN(x.FinUtil)) { inicio = x.InicioUtil; fin = x.FinUtil; return true; }
+            }
+            return false;
+        }
+
+        // (28-11-2026, punto 5 de la fase 2: «lo que aun no se midio») LA B SIN MEDIR. Lo que se estima (la integrada de XP, el ReplayGain, la LAME, el
+        // K-RMS) es la sonoridad de la cancion SIN la cadena: para la A casi igual, pero la B (mono, paso alto, la curva del billar) la mueve 1-3 dB.
+        // Si la cancion ya tiene su medida A, se parte de ella (mas precisa que todo lo de XP); y en las dos se le suma lo que la B le hace a una
+        // cancion media: la mediana de (B - A) de las que ya tienen las dos medidas (5 o mas; en la sonoridad, y en el pico solo si sube). Sin
+        // bastantes, como estaba.
+        internal const int RocolaOsParesMinimo = 5;
+        private static readonly object rocolaOsParesCerrojo = new object();
+        private static int rocolaOsParesVersion = -1, rocolaOsParesN;
+        private static double rocolaOsParesDl, rocolaOsParesDtp;
+        internal static int RocolaOsDiferenciaB(out double dl, out double dtp)
+        {
+            lock (rocolaOsParesCerrojo)
+            {
+                int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
+                if (v != rocolaOsParesVersion)
+                {
+                    List<double> ls = new List<double>(), ts = new List<double>();
+                    foreach (RocolaOsMedidaNueva b in RocolaOsMedidaTabla.Todas('B'))
+                    {
+                        if (b.Ruta == null || b.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) continue;
+                        RocolaOsMedidaNueva a = RocolaOsMedidaTabla.Busca(b.Ruta, 'A');
+                        if (a == null || a.Alg != RocolaOsMedidaNueva.Algoritmo || a.Muda || a.Largo != b.Largo || a.Escrita != b.Escrita) continue;
+                        ls.Add(b.Lufs - a.Lufs); ts.Add(b.TpDb - a.TpDb);
+                    }
+                    rocolaOsParesN = ls.Count;
+                    rocolaOsParesDl = ls.Count >= RocolaOsParesMinimo ? RocolaOsMediana(ls) : 0;
+                    rocolaOsParesDtp = ts.Count >= RocolaOsParesMinimo ? Math.Max(0, RocolaOsMediana(ts)) : 0;
+                    rocolaOsParesVersion = v;
+                }
+                dl = rocolaOsParesDl; dtp = rocolaOsParesDtp;
+                return rocolaOsParesN;
+            }
+        }
+        private static void RocolaOsEstimaParaB(RocolaOsReceta r, string ruta, ref double l, ref double tp, ref string como)
+        {
+            if (r == null || r.Cadena != 'B') return;
+            double dl, dtp;
+            int n = RocolaOsDiferenciaB(out dl, out dtp);
+            bool hay = n >= RocolaOsParesMinimo;
+            RocolaOsMedidaNueva a = ruta != null ? RocolaOsMedidaTabla.Valida(ruta, 'A') : null;
+            if (a != null && a.Alg == RocolaOsMedidaNueva.Algoritmo && !a.Muda)
+            {
+                l = a.Lufs + dl; tp = a.TpDb + dtp + (hay ? 1.0 : RocolaOsEstimaPicoDb);
+                como = "su medida A " + a.Lufs.ToString("0.0", CultureInfo.InvariantCulture) + " LUFS, " + a.TpDb.ToString("0.0", CultureInfo.InvariantCulture) + " dBTP"
+                    + (hay ? " y lo que la B le hace a una media (mediana de " + n + ": " + dl.ToString("+0.0;-0.0", CultureInfo.InvariantCulture) + " LU, pico +" + dtp.ToString("0.0", CultureInfo.InvariantCulture) + ") + 1 dB" : " + 3 dB de pico (aun sin bastantes con la A y la B)");
+                return;
+            }
+            if (!hay) return;
+            l += dl; tp += dtp;
+            como += "; para la B, " + dl.ToString("+0.0;-0.0", CultureInfo.InvariantCulture) + " LU y pico +" + dtp.ToString("0.0", CultureInfo.InvariantCulture) + " (mediana de " + n + " con la A y la B)";
+        }
+        // (28-11-2026, punto 5) SPOTIFY LA PRIMERA VEZ CON SU PROPIA MEDIDA DE XP: si rocola_spotify_niveles.txt tiene ESA cancion por su id, su LKFS y
+        // su pico + 2 dB (mas precisa que la mediana), hasta que la medida nueva la mida en vivo; con la B, lo de arriba
+        private static bool RocolaOsSpotifySuya(RocolaOsReceta r, out double l, out double tp, out string como)
+        {
+            l = tp = 0; como = null;
+            string id = r != null ? RocolaOsSpotifyNivela.IdDe(r.Ruta ?? "") : null;
+            RocolaOsSpotifyNivela.Medida m;
+            if (id == null || !RocolaOsSpotifyNivela.Tabla.TryGetValue(id, out m) || m == null) return false;
+            if (float.IsNaN(m.Lkfs) || float.IsInfinity(m.Lkfs) || m.Lkfs < -60f || float.IsNaN(m.PicoDb) || float.IsInfinity(m.PicoDb)) return false;
+            l = m.Lkfs; tp = m.PicoDb + 2.0;
+            como = "la suya medida por XP: " + l.ToString("0.0", CultureInfo.InvariantCulture) + " LKFS, pico " + m.PicoDb.ToString("0.0", CultureInfo.InvariantCulture) + " + 2 dB";
+            RocolaOsEstimaParaB(r, r.Ruta, ref l, ref tp, ref como);
+            return true;
+        }
+
         internal static string RocolaOsArreglosTexto(RocolaOsReceta r)
         {
             RocolaOsArreglosMp3 a = r != null ? r.Mp3 : null;

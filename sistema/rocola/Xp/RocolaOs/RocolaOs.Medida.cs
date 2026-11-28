@@ -362,6 +362,7 @@ namespace Rocola
             m.TpDb = Math.Max(m.PicoDb, Db(tp));
             m.Lufs = Integrada();
             m.Lra = Lra();
+            Utiles(m);
             double tot = 0; for (int b = 0; b < bandas.Length; b++) tot += bandas[b];
             if (tot > 0)
             {
@@ -396,6 +397,21 @@ namespace Rocola
             s = 0; n = 0;
             for (int k = 3; k < nb; k++) { double p = Bloque(k); if (p > rel) { s += p; n++; } }
             return n > 0 ? MedidorBs1770.Lkfs(s / n) : double.NegativeInfinity;
+        }
+        // (28-11-2026, la fase 2 del borrado) DONDE EMPIEZA Y ACABA DE VERDAD (como MedidorBs1770.Utiles de XP, algoritmo 6): el primer y el ultimo
+        // bloque de 400 ms a menos de 20 LU de la integrada (y sobre la puerta absoluta); en s. La frontera continua de un disco en la sustitucion
+        internal const double UtilBajoLu = 20.0;
+        private void Utiles(RocolaOsMedidaNueva m)
+        {
+            m.InicioUtil = m.FinUtil = float.NaN;
+            int nb = subE100.Count;
+            if (nb < 4 || double.IsInfinity(m.Lufs) || double.IsNaN(m.Lufs)) return;
+            double umbral = Math.Max(MedidorBs1770.Potencia(m.Lufs - UtilBajoLu), MedidorBs1770.Potencia(MedidorBs1770.PuertaAbsoluta));
+            int primero = -1, ultimo = -1;
+            for (int k = 3; k < nb; k++) if (Bloque(k) >= umbral) { if (primero < 0) primero = k; ultimo = k; }
+            if (ultimo < 0) return;
+            m.InicioUtil = (float)Math.Round((primero - 3) / 10.0, 1);
+            m.FinUtil = (float)Math.Round(Math.Min(m.Segundos, (ultimo + 1) / 10.0), 1);
         }
         internal double Lra()
         {
@@ -433,8 +449,12 @@ namespace Rocola
         private long n;
         private readonly double c0, c1, c2, d1, d2;
         private double l1, l2, ly1, ly2, r1, r2, ry1, ry2;
+        // (28-11-2026, para borrar el repaso de XP en la fase 2: CADENA_NUEVA.md, «La cadena vieja borrada») EL MAPA DE SILENCIOS (bloques de 100 ms
+        // con su pico, -60 dBFS: PicosBloques.Mapa de XP, la misma cuenta) y EL ZUMBIDO de 50/60 Hz (MedidorZumbido de XP, T6), de lo crudo
+        private readonly PicosBloques mapa; private readonly MedidorZumbido zumbido; private readonly int tasaC;
         internal RocolaOsCrudo(int tasa)
         {
+            tasaC = Math.Max(1, tasa); mapa = new PicosBloques(tasaC, 2); zumbido = new MedidorZumbido(tasaC, 2);
             double w = Math.Tan(Math.PI * 150.0 / Math.Max(8000, tasa)), q = Math.Sqrt(0.5), k = w * w, a0 = 1 + w / q + k;
             c0 = k / a0; c1 = 2 * k / a0; c2 = k / a0; d1 = 2 * (k - 1) / a0; d2 = (1 - w / q + k) / a0;
         }
@@ -451,6 +471,14 @@ namespace Rocola
                 n++;
             }
             if (Math.Abs(ly1) < 1e-25) { ly1 = ly2 = 0; } if (Math.Abs(ry1) < 1e-25) { ry1 = ry2 = 0; }
+            if (fin > o) { mapa.Procesa(x, o, fin - o); zumbido.Procesa(x, o, fin - o); }
+        }
+        // el mapa de silencios y el zumbido a la medida (m.Silencios, m.ZumbidoMedido)
+        internal void Silencios(RocolaOsMedidaNueva m)
+        {
+            m.Silencios = mapa.Mapa(n); m.ConSilencios = m.Silencios.Valido;
+            int hz; float sob;
+            m.ZumbidoMedido = zumbido.Resultado(out hz, out sob) ? hz : 0;
         }
         internal long Cuadros { get { return n; } }
         // los arreglos que necesita

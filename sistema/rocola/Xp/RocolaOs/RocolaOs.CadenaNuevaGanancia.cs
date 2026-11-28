@@ -182,6 +182,7 @@ namespace Rocola
             string p = sombra && original != null ? original.Path : t.Path;
             double le, tpe; string ce;
             RocolaOsEstimaVieja(p, out le, out tpe, out ce);
+            RocolaOsEstimaParaB(r, p, ref le, ref tpe, ref ce);   // (28-11-2026: la B, con su A medida o con lo que la curva le hace a una media; RocolaOs.MedidaArreglos.cs)
             RocolaOsDespues(r, null, tpe, null, out dl, out dtp, out ot);
             r.Como = (r.Como.Length > 0 ? r.Como + "; " : "") + "sin medir: " + ce;
             return RocolaOsAnota(r, le + dl, tpe, null, dtp, ot);
@@ -243,6 +244,7 @@ namespace Rocola
         // de XP (rocola_spotify_niveles.txt: LKFS y pico de muestra + 2 dB); sin nada, -8 LUFS y +1 dBTP
         private void RocolaOsSpotifyEstimada(RocolaOsReceta r, out double l, out double tp, out string como)
         {
+            if (RocolaOsSpotifySuya(r, out l, out tp, out como)) return;   // (28-11-2026: ESA cancion medida por XP, antes que la mediana; RocolaOs.MedidaArreglos.cs)
             List<double> ls = new List<double>(), tps = new List<double>();
             foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.DeSpotify(r.Cadena))
             {

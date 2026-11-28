@@ -59,6 +59,10 @@ namespace Rocola
         internal long Fin = -1;                  // con Cortada: el final de lo que sale del descompresor (el fundido de 50 ms acaba ahi)
         internal List<long> Tramos = new List<long>();   // de dos en dos: lo que se tapa (P1), en muestras de lo que sale del descompresor
         internal long Unix;
+        // (28-11-2026) el mapa de silencios y el zumbido de lo crudo (RocolaOsCrudo.Silencios): -1 sin buscar (renglon de antes), 0 no hay, 50 o 60
+        internal MapaSilencios Silencios = MapaSilencios.Mudo(0f);
+        internal bool ConSilencios;
+        internal int ZumbidoHz = -1;
 
         internal int TramosN { get { return Tramos.Count / 2; } }
         internal bool Danada { get { return TramosN > 0 || CrcMusica == 0 || Cortada; } }
@@ -132,9 +136,9 @@ namespace Rocola
               .Append(CanalMudo).Append('\t').Append(N(ContinuaL, "0.000000")).Append('\t').Append(N(ContinuaR, "0.000000")).Append('\t').Append(Fin).Append('\t');
             if (Tramos.Count == 0) sb.Append('-');
             else for (int i = 0; i + 1 < Tramos.Count; i += 2) { if (i > 0) sb.Append(';'); sb.Append(Tramos[i]).Append('-').Append(Tramos[i + 1]); }
-            sb.Append('\t').Append(Unix).Append('\n');
+            sb.Append('\t').Append(Unix).Append('\t').Append(RocolaOsMedidaNueva.SilenciosTexto(ConSilencios, Silencios)).Append('\t').Append(ZumbidoHz).Append('\n');
         }
-        internal const int Campos = 34;
+        internal const int Campos = 34;   // (y dos mas desde el 28-11-2026: el mapa de silencios y el zumbido; uno de 34 va sin ellos)
         private static string Limpio(string s) { if (string.IsNullOrEmpty(s)) return "-"; return s.Replace('\t', ' ').Replace('\n', ' '); }
         private static long L(string s) { long v; return long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) ? v : 0; }
         private static float F(string s) { float v; return float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0f; }
@@ -162,6 +166,11 @@ namespace Rocola
                     if (z > a && a >= 0) { f.Tramos.Add(a); f.Tramos.Add(z); }
                 }
             f.Unix = L(c[i++]);
+            if (c.Length >= Campos + 2)
+            {
+                f.ConSilencios = RocolaOsMedidaNueva.LeeSilencios(c[i++], out f.Silencios);
+                long z = L(c[i++]); f.ZumbidoHz = z == 0 || z == 50 || z == 60 ? (int)z : -1;
+            }
             if (f.CanalMudo < -1 || f.CanalMudo > 1) f.CanalMudo = -1;
             return f;
         }

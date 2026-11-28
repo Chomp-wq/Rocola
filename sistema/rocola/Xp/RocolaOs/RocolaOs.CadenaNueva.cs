@@ -263,7 +263,7 @@ namespace Rocola
             }
             double l, tp; string como;
             if (ruta.StartsWith("spotify:", StringComparison.Ordinal)) { RocolaOsSpotifyEstimada(r, out l, out tp, out como); r.Como = "Spotify la primera vez: " + como; }
-            else { RocolaOsEstimaVieja(ruta, out l, out tp, out como); r.Como = "sin medir: " + como; }
+            else { RocolaOsEstimaVieja(ruta, out l, out tp, out como); RocolaOsEstimaParaB(r, ruta, ref l, ref tp, ref como); r.Como = "sin medir: " + como; }
             return RocolaOsAnota(r, l, tp, null, 0, 0);
         }
 
@@ -338,7 +338,7 @@ namespace Rocola
                 RocolaOsMedidaNueva soloArreglos = r.Medida;   // (Alg 0: medida en vivo con arreglos por poner: se ponen y se vuelve a medir)
                 r.Medida = null;
                 if (soloArreglos != null) { r.CanalMudo = soloArreglos.CanalMudo; r.Invertido = soloArreglos.Invertido; r.ContinuaL = soloArreglos.ContinuaL; r.ContinuaR = soloArreglos.ContinuaR; }
-                r.ZumbidoHz = sombra ? 0 : ZumbidoDe(t.Path);
+                r.ZumbidoHz = sombra ? 0 : RocolaOsZumbidoDe(t.Path);
             }
             r.Mp3 = sombra ? null : RocolaOsArreglosDe(t.Path);   // (los de su ficha: des-enfasis, mono, paso alto de 20 Hz; RocolaOs.MedidaArreglos.cs)
             if (r.Cadena == 'A')
