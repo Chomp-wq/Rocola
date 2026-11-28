@@ -16,6 +16,8 @@
 //   disco       disco continuo: dos pistas seguidas contra una sola, sin escalon ni chasquido en el cambio (y sin heredar, el escalon que habria)
 //   afinacion   la afinacion de varios puntos (formas, recorte de los extremos, huecos, topes)
 //   guarda DIR  la afinacion y los ajustes en rocola_os.txt de DIR (con ROCOLA_OS=billar_nuevo y ROCOLA_DATOS=DIR): guardar y volver a leer
+//   pasa E S B  (herramienta) un archivo crudo en coma flotante estereo de 44,1 kHz (E) por el tramo B de fabrica, con el bajo virtual (B = 1) o
+//               sin el (0), a S (crudo en coma flotante estereo): para mirar con las cuentas de otras pruebas lo que hace el tramo solo
 //   cpu         lo que cuesta (ms de procesador por segundo de musica, la mejor de 3) y lo que tarda el diseno
 using System;
 using System.Collections.Generic;
@@ -55,6 +57,7 @@ namespace Rocola
                     case "afinacion": Afinacion(); break;
                     case "guarda": if (i + 1 < a.Length) Guarda(a[++i]); else { Si("guarda: falta la carpeta", false); } break;
                     case "cpu": Cpu(); break;
+                    case "pasa": if (i + 3 < a.Length) PasaArchivo(a[++i], a[++i], a[++i] == "1"); else { Si("pasa: faltan ENTRADA SALIDA BAJO", false); } break;
                     default: Console.Error.WriteLine("parte desconocida: " + p); return 2;
                 }
             }
@@ -843,6 +846,20 @@ namespace Rocola
             RocolaOs.PonAjuste(RocolaOsBillar2.KPunto + "2", "80;85;81;80;79;78;76;64");
             string b = RocolaOsBillar2.Huella();
             return a == b;
+        }
+
+        // ================================================================ pasa (herramienta)
+        private static void PasaArchivo(string entrada, string salida, bool bajo)
+        {
+            byte[] b = File.ReadAllBytes(entrada);
+            float[] e = new float[b.Length / 8 * 2];
+            Buffer.BlockCopy(b, 0, e, 0, e.Length * 4);
+            RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes(); p.BajoVirtual = bajo;
+            float[] y = Pasa(p, e);
+            byte[] o = new byte[y.Length * 4];
+            Buffer.BlockCopy(y, 0, o, 0, o.Length);
+            File.WriteAllBytes(salida, o);
+            Si("pasa: " + (e.Length / 2) + " cuadros por el tramo B (bajo virtual " + (bajo ? "encendido" : "apagado") + ", huella " + p.Huella() + ")", y.Length == e.Length);
         }
 
         // ================================================================ cpu
