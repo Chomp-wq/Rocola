@@ -47,6 +47,7 @@ namespace Rocola
                 DeFabrica = true,
                 Latido = f => Late(),
                 Vivo = (f, sb) => Vivo(sb),
+                AlCerrar = (f, razon) => { if (Armados > 0) RocolaOs.Apunta(Funcion, "armadas " + Armados + " mallas, " + (TotalMs / Armados).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms de media y " + UltimosVertices + " vertices la ultima"); },
             });
             RocolaOsCielo.PonAurora(new RocolaOsVibraCuerpo());
             RocolaOsOrdenes.Si("--prueba-aurora-vibra", Prueba);
@@ -65,7 +66,7 @@ namespace Rocola
         }
 
         // lo que dice /run/rocola-vivo.txt
-        internal static int UltimosVertices; internal static double UltimoArmadoMs; internal static long Armados;
+        internal static int UltimosVertices; internal static double UltimoArmadoMs, TotalMs; internal static long Armados;
         private static void Vivo(StringBuilder sb)
         {
             sb.Append("aurora_vibra=").Append(Toma ? "1" : "0").Append(" lineas=").Append(Lineas).Append(" vertices=").Append(UltimosVertices)
@@ -122,7 +123,9 @@ namespace Rocola
                 vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma);
                 vibListo = true; vibAncho = Width; vibEje = ejeY;
                 RocolaOsAuroraVibra.UltimosVertices = vibN + vibBrN; RocolaOsAuroraVibra.Armados++;
-                RocolaOsAuroraVibra.UltimoArmadoMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                RocolaOsAuroraVibra.UltimoArmadoMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; RocolaOsAuroraVibra.TotalMs += RocolaOsAuroraVibra.UltimoArmadoMs;
+                if (RocolaOsAuroraVibra.Armados == 200) RocolaOs.Apunta(RocolaOsAuroraVibra.Funcion, "armadas 200 mallas: " + (RocolaOsAuroraVibra.TotalMs / 200.0).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms de media");
+                if (RocolaOsAuroraVibra.Armados == 1) RocolaOs.Apunta(RocolaOsAuroraVibra.Funcion, "la primera malla de G: " + (vibN + vibBrN) + " vertices, armada en " + RocolaOsAuroraVibra.UltimoArmadoMs.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms");
             }
             if (vibBrN >= 3) stars.DrawMeshAdd(vibBr, vibBrN / 3);
             if (vibN >= 3) stars.DrawMeshAdd(vibV, vibN / 3);

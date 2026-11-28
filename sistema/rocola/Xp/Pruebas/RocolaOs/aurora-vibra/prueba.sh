@@ -52,7 +52,7 @@ corre() {
   printf 'dir=%s\r\n' "$MUSICA" >> "$o/datos/rocola_config.txt"
   if printf '%s\n' "$@" | grep -qx 'ROCOLA_OS=1'; then printf '%b' "${OSTXT-}" > "$o/datos/rocola_os.txt"; fi
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj }\n' "$AL/libasound_module_pcm_reloj.so" > "$o/alsa.conf"
-  local T=""; [ -n "${COSTO:-}" ] && T="/usr/bin/time -o $o/tiempo.txt -f %U+%S"
+  local T=""; [ -n "${COSTO:-}" ] && T="python3 $G/medir.py $o/tiempo.txt"
   ( cd "$o/datos" && exec env -u ROCOLA_OS -u ROCOLA_CIELO_FECHA -u ROCOLA_CLIMA -u ROCOLA_CIUDAD ROCOLA_DATOS="$o/datos" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj \
       ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_LETRAS_XP="$LETRAS" TZ=America/Mexico_City \
       ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED "$@" $T timeout -s TERM "$seg" $(rx "$p") ) > "$o/salida.txt" 2>&1 &
@@ -77,30 +77,32 @@ cinta() { local n="$1" p="$2"; shift 2; corre "$n" "$p" 40 ROCOLA_CINTA="$W/$n.c
 if [[ " $partes " == *" apagado "* ]]; then
   echo "== apagado"
   F="2026-11-18 21:00"
-  OSTXT='' cinta base "$BASE"; OSTXT='' cinta mio-sin "$prog"; espera base mio-sin
+  # (la rama principal sabe lo mismo del cielo vivo y de ROCOLA_CIELO_FECHA: las parejas de cada caso corren igual, con la misma hora)
+  OSTXT='' cinta xpbase "$BASE"; OSTXT='' cinta mio-sin "$prog"; espera xpbase mio-sin
+  OSTXT='' cinta bcielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   OSTXT='aurora_vibra=0\n' cinta mio-apagada "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
+  espera bcielo mio-apagada
+  OSTXT='cielo=0\nfiestas=0\nclima=0\nvidrio=0\n' cinta bsincielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   OSTXT='cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=1\n' cinta mio-sincielo "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
-  espera mio-apagada mio-sincielo
-  OSTXT='aurora_vibra=1\n' cinta control "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
-  OSTXT='aurora_vibra=0\n' cinta control-xp "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
-  espera control control-xp
-  for v in mio-sin mio-apagada mio-sincielo; do
-    PYTHONPATH="$PY" python3 "$XP/Pruebas/RocolaOs/cielo/cinta.py" compara "$W/base.cinta" "$W/$v.cinta" > "$W/$v.compara" 2>&1; r=$?
-    sed 's/^/   /' "$W/$v.compara"
-    si "APAGADO = XP ($v): la cinta de la pared con musica igual a la de la rama principal" test $r = 0
-  done
-  PYTHONPATH="$PY" python3 "$XP/Pruebas/RocolaOs/cielo/cinta.py" compara "$W/mio-apagada.cinta" "$W/control.cinta" > "$W/control.compara" 2>&1; r=$?
-  sed 's/^/   /' "$W/control.compara"
+  espera bsincielo mio-sincielo
+  OSTXT='aurora_vibra=1\n' cinta control "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"; espera control
+  compara() { PYTHONPATH="$PY" python3 "$XP/Pruebas/RocolaOs/cielo/cinta.py" compara "$W/$1.cinta" "$W/$2.cinta" > "$W/$2.compara" 2>&1; local r=$?; sed 's/^/   /' "$W/$2.compara"; return $r; }
+  si "APAGADO = XP (sin ROCOLA_OS): la cinta de la pared con musica igual a la de la rama principal" compara xpbase mio-sin
+  si "APAGADO = XP (aurora_vibra=0, cielo vivo encendido): igual a la de la rama principal con el cielo vivo" compara bcielo mio-apagada
+  si "APAGADO = XP (aurora_vibra=1 pero el cielo vivo apagado): igual a la de la rama principal con el cielo vivo apagado" compara bsincielo mio-sincielo
+  compara mio-apagada control; r=$?
   si "el control (aurora_vibra=1, cielo vivo encendido): la cinta SI cambia frente a la apagada" test $r = 1
   si "sin ROCOLA_OS no se escribe nada de Rocola OS" bash -c "[ ! -e '$W/mio-sin/datos/rocola_os.txt' ] && [ ! -e '$W/mio-sin/datos/rocola_os_bitacora.txt' ]"
 fi
 
 # ---------------------------------------------------------------- escenas
 HORAS="noche:21:00 tarde:17:30 dia:13:00"
-escena() {   # NOMBRE FECHA HORA [aurora_vibra]: la pared con musica a los 50 s, el escaparate a los 85 s y el reposo con letra a los 125 s
+# con SOLO_G=1 no se repiten las corridas de la aurora de XP cuyas capturas ya estan (no cambian con este programa)
+ya() { [ -n "${SOLO_G:-}" ] && [ -f "$CAPTURAS/reposo-$1.png" ]; }
+escena() {   # NOMBRE FECHA HORA [aurora_vibra]: la pared con musica a los 56 y 60 s, el escaparate a los 85 s y el reposo con letra a los 125 s
   local n="$1" f="$2" h="$3" v="${4:-1}"
   OSTXT="aurora_vibra=$v\n" corre "$n" "$prog" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$f $h" ROCOLA_PULSA="$PULSA_MUSICA" \
-    ROCOLA_CAPTURA="52:$CAPTURAS/pared-$n.png,125:$CAPTURAS/reposo-$n.png" ROCOLA_CAPTURA_SALE=1
+    ROCOLA_CAPTURA="56:$CAPTURAS/pared-$n.png,60:$CAPTURAS/pared2-$n.png,125:$CAPTURAS/reposo-$n.png" ROCOLA_CAPTURA_SALE=1
 }
 escena_atraccion() {   # NOMBRE FECHA HORA [aurora_vibra]: el escaparate (la atraccion) sin tocar nada, con musica en la cola
   local n="$1" f="$2" h="$3" v="${4:-1}"
@@ -112,14 +114,14 @@ if [[ " $partes " == *" escenas "* ]]; then
   for x in $HORAS; do
     k=${x%%:*}; h=${x#*:}
     lote 3; escena "$k-g" 2026-11-18 "$h" 1; sleep 1
-    lote 3; escena "$k-xp" 2026-11-18 "$h" 0; sleep 1
+    ya "$k-xp" || { lote 3; escena "$k-xp" 2026-11-18 "$h" 0; sleep 1; }
   done
   lote 3; escena "muertos-g" 2026-11-01 21:00 1; sleep 1
   lote 3; escena "navidad-g" 2026-12-25 21:00 1; sleep 1
-  lote 3; escena "muertos-xp" 2026-11-01 21:00 0; sleep 1
-  lote 3; escena "navidad-xp" 2026-12-25 21:00 0; sleep 1
+  ya muertos-xp || { lote 3; escena "muertos-xp" 2026-11-01 21:00 0; sleep 1; }
+  ya navidad-xp || { lote 3; escena "navidad-xp" 2026-12-25 21:00 0; sleep 1; }
   lote 3; escena_atraccion "esc-noche-g" 2026-11-18 21:00 1; sleep 1
-  lote 3; escena_atraccion "esc-noche-xp" 2026-11-18 21:00 0; sleep 1
+  { [ -n "${SOLO_G:-}" ] && [ -f "$CAPTURAS/escaparate-esc-noche-xp.png" ]; } || { lote 3; escena_atraccion "esc-noche-xp" 2026-11-18 21:00 0; sleep 1; }
   lote 3; escena_atraccion "esc-navidad-g" 2026-12-25 21:00 1; sleep 1
   wait
   for k in noche tarde dia muertos navidad; do
@@ -130,8 +132,8 @@ if [[ " $partes " == *" escenas "* ]]; then
   done
   for k in esc-noche-g esc-noche-xp esc-navidad-g; do si "$k: el escaparate capturado" test -f "$CAPTURAS/escaparate-$k.png"; done
   si "la bitacora dice que la aurora que vibra va (noche-g)" bash -c "grep -q 'aurora_vibra' '$W/noche-g/datos/rocola_os_bitacora.txt'"
-  si "vivo.txt de la corrida con G lo dice (aurora_vibra=1 lineas=7)" bash -c "grep -q 'aurora_vibra=1 lineas=7' '$W/noche-g/run/rocola-vivo.txt'"
-  si "vivo.txt de la corrida con la de XP (aurora_vibra=0)" bash -c "grep -q 'aurora_vibra=0' '$W/noche-xp/run/rocola-vivo.txt'"
+  si "la bitacora de la corrida con G dice la primera malla y a las 200 el tiempo medio de armarlas" bash -c "grep -q '\[aurora_vibra\] la primera malla de G' '$W/noche-g/datos/rocola_os_bitacora.txt' && grep -q '\[aurora_vibra\] armadas 200 mallas' '$W/noche-g/datos/rocola_os_bitacora.txt'"
+  si "la bitacora de la corrida con la de XP (aurora_vibra=0) no dice nada de la aurora que vibra" bash -c "! grep -q 'primera malla de G' '$W/noche-xp/datos/rocola_os_bitacora.txt'"
 fi
 
 # ---------------------------------------------------------------- costo
@@ -143,20 +145,34 @@ if [[ " $partes " == *" costo "* ]]; then
   unset COSTO
   cg=$(cat "$W/costo-g/tiempo.txt" 2>/dev/null | tail -1); cx=$(cat "$W/costo-xp/tiempo.txt" 2>/dev/null | tail -1)
   echo "   CPU (usuario+sistema, s) en 70 s: con la aurora que vibra $cg; con la de XP $cx"
-  echo "   vivo.txt (G): $(grep aurora_vibra "$W/costo-g/run/rocola-vivo.txt" 2>/dev/null)"
+  echo "   bitacora (G): $(grep -h '\[aurora_vibra\]' "$W/costo-g/datos/rocola_os_bitacora.txt" 2>/dev/null | cut -d']' -f2- | tr '\n' ';')"
   si "el costo se midio (los dos tiempos)" test -n "$cg" -a -n "$cx"
 fi
 
 # ---------------------------------------------------------------- contraste (regla 3)
 contraste() { PYTHONPATH="$PY" python3 "$XP/Pruebas/RocolaOs/cielo/contraste.py" "$@"; }
 if [[ " $partes " == *" contraste "* ]]; then
-  echo "== contraste (de dia, 13:00, con la aurora que vibra)"
-  f=$CAPTURAS/pared-dia-g.png
-  if [ -f "$f" ]; then contraste "$f" 0,0,1024,100 0,90,260,290 760,100,960,270 > "$W/contraste-pared.txt" 2>&1; si "regla 3 en la pared a las 13:00: $(cat "$W/contraste-pared.txt")" contiene "$W/contraste-pared.txt" "regla 3 (<= 0,17): BIEN"
-  else si "la captura de la pared de dia" false; fi
-  f=$CAPTURAS/reposo-dia-g.png
-  if [ -f "$f" ]; then contraste "$f" --hasta 0.668 --solo 0,100,1024,513 > "$W/contraste-reposo.txt" 2>&1; si "regla 3 en el reposo a las 13:00: $(cat "$W/contraste-reposo.txt")" contiene "$W/contraste-reposo.txt" "regla 3 (<= 0,17): BIEN"
-  else si "la captura del reposo de dia" false; fi
+  echo "== contraste (de dia, 13:00, sin la letra del cielo: el texto blanco de la letra no es cielo; con G y con la aurora de XP de pareja)"
+  for v in 1 0; do
+    lote 3; OSTXT="aurora_vibra=$v\nletra_cielo=0\n" corre ctr-$v "$prog" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_PULSA="$PULSA_MUSICA" \
+      ROCOLA_CAPTURA="52:$CAPTURAS/ctr-pared-$v.png,125:$CAPTURAS/ctr-reposo-$v.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+    lote 3; OSTXT="aurora_vibra=$v\nletra_cielo=0\n" corre ctr-esc-$v "$prog" 70 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CAPTURA="58:$CAPTURAS/ctr-escaparate-$v.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+  done
+  wait
+  for v in 1 0; do
+    n=$([ $v = 1 ] && echo "con G" || echo "con la aurora de XP")
+    f=$CAPTURAS/ctr-pared-$v.png
+    if [ -f "$f" ]; then contraste "$f" 0,0,1024,100 0,90,260,290 760,100,960,270 > "$W/contraste-pared-$v.txt" 2>&1; si "regla 3 en la pared a las 13:00 ($n): $(cat "$W/contraste-pared-$v.txt")" contiene "$W/contraste-pared-$v.txt" "regla 3 (<= 0,17): BIEN"
+    else si "la captura de la pared de dia ($n)" false; fi
+    f=$CAPTURAS/ctr-escaparate-$v.png
+    if [ -f "$f" ]; then
+      contraste "$f" --solo 560,560,1000,650 > "$W/contraste-escaparate-$v.txt" 2>&1; si "regla 3 en el escaparate a las 13:00 ($n): $(cat "$W/contraste-escaparate-$v.txt")" contiene "$W/contraste-escaparate-$v.txt" "regla 3 (<= 0,17): BIEN"
+      contraste "$f" --solo 150,600,900,660 > "$W/contraste-escaparate2-$v.txt" 2>&1; si "regla 3 en el escaparate, franja del horizonte, a las 13:00 ($n): $(cat "$W/contraste-escaparate2-$v.txt")" contiene "$W/contraste-escaparate2-$v.txt" "regla 3 (<= 0,17): BIEN"
+    else si "la captura del escaparate de dia ($n)" false; fi
+    f=$CAPTURAS/ctr-reposo-$v.png
+    if [ -f "$f" ]; then contraste "$f" --hasta 0.668 --solo 0,100,1024,513 > "$W/contraste-reposo-$v.txt" 2>&1; si "regla 3 en el reposo a las 13:00 ($n): $(cat "$W/contraste-reposo-$v.txt")" contiene "$W/contraste-reposo-$v.txt" "regla 3 (<= 0,17): BIEN"
+    else si "la captura del reposo de dia ($n)" false; fi
+  done
 fi
 
 if [[ " $partes " == *" banco "* ]]; then

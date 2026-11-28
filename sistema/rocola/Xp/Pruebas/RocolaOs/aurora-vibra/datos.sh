@@ -17,12 +17,12 @@ for a in "${artistas[@]}"; do
     ffmpeg -v error -y -f lavfi -i "gradients=s=500x500:$c:seed=$((i * 7 + d)):duration=1:speed=0.01" -frames:v 1 "$P/portada.jpg"
     for t in 1 2; do
       f=$(( 220 + i * 23 + d * 41 + t * 60 ))
-      ffmpeg -v error -y -i "$D/pistas/p$(( (i + d + t) % 4 + 1 )).mp3" -c copy \
-        -metadata artist="$a" -metadata album="Disco $d" -metadata title="Cancion $t de $a" -metadata lyrics="$(printf 'Cuando suena la musica\nlas luces empiezan a bailar\nsobre la raya del horizonte\ny nadie quiere regresar\nOtra vez la misma cancion\nque se canta sin pensar')" -metadata track="$t" "$P/0$t Cancion $t.mp3"
+      cp "$D/pistas/p$(( (i + d + t) % 4 + 1 )).mp3" "$P/0$t Cancion $t.mp3"
     done
   done
   i=$((i + 1))
 done
+find "$D/musica" -name '*.mp3' -print0 | xargs -0 python3 "$(dirname "$0")/etiqueta.py"
 rm -rf "$D/pistas"
 printf 'dir=%s\r\n' "$(cd "$D/musica" && pwd)" > "$D/rocola_config.txt"
 echo "datos en $D: $(find "$D/musica" -name '*.mp3' | wc -l) canciones"

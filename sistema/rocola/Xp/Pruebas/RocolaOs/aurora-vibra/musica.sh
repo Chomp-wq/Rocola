@@ -13,4 +13,4 @@ for b in 0 1 2 3 4 5 6 7; do
   f="$f[0:a]bandpass=f=$c:width_type=h:w=$w,tremolo=f=$rate:d=0.95,volume=$vol[b$b];"
   mix="$mix[b$b]"
 done
-ffmpeg -v error -y -f lavfi -i "anoisesrc=c=pink:r=44100:a=0.6:d=300" -filter_complex "${f}${mix}amix=inputs=8:normalize=0,alimiter=limit=0.9,aformat=channel_layouts=stereo" -c:a libmp3lame -b:a 96k "$out"
+ffmpeg -v error -y -f lavfi -i "anoisesrc=c=pink:r=44100:a=0.6:d=300" -filter_complex "${f}${mix}amix=inputs=8:normalize=0,alimiter=limit=0.9,aformat=channel_layouts=stereo" -c:a libmp3lame -b:a 96k -id3v2_version 0 -write_xing 0 "$out"
