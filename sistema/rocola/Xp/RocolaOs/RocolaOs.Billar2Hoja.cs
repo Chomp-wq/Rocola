@@ -7,7 +7,8 @@
 //     basta (lo que el dueno pidio el 27-10-2026: «lo mas simple posible»); con mas, la rocola los promedia por su forma.
 //   LA CURVA DEL BILLAR: el dibujo (lo que hace la B -paso alto y curva-, la curva del dueno de la memoria del billar y la suma: CurvaEqView de
 //     XP), lo que la afinacion corrige banda por banda (y por que una no sube), y los mandos: el paso alto, la inclinacion de agudos, la claridad
-//     de la voz (las dos campanas), usar la afinacion, el bajo virtual y su mezcla.
+//     de la voz (las dos campanas), usar la afinacion, el bajo virtual por bandas (encendido de fabrica), su mezcla (de -14 a -6 dB) y sus
+//     armonicos (impares: la nota que se toco; pares: la octava de arriba).
 // Cada cambio se guarda al momento en rocola_os.txt (RocolaOs.PonAjuste) y vale DESDE LA SIGUIENTE CANCION (que se mide otra vez: la huella
 // cambia); el diseno nuevo se hace de fondo (RocolaOsBillar2.Precalienta). Nada de esto toca la cancion que suena.
 using System;
@@ -112,9 +113,19 @@ namespace Rocola
             Interruptor swAfi = new Interruptor(); swAfi.SetBounds(16, 362, ancho, 26); swAfi.Font = x.FSub; swAfi.ForeColor = x.CTexto; swAfi.Acento = cAfi;
             swAfi.Text = "Usar la afinación del celular"; swAfi.Name = "Billar2UsarAfinacion"; tCur.Controls.Add(swAfi);
             Interruptor swBajo = new Interruptor(); swBajo.SetBounds(16, 394, ancho, 26); swBajo.Font = x.FSub; swBajo.ForeColor = x.CTexto; swBajo.Acento = cBajo;
-            swBajo.Text = "Bajo virtual (decide la prueba a ciegas)"; swBajo.Name = "Billar2BajoVirtual"; tCur.Controls.Add(swBajo);
+            swBajo.Text = "Bajo virtual por bandas"; swBajo.Name = "Billar2BajoVirtual"; tCur.Controls.Add(swBajo);
             var fBajo = fila(426, "Mezcla del bajo", (int)RocolaOsBillar2Bajo.MezclaMinDb, (int)RocolaOsBillar2Bajo.MezclaMaxDb, cBajo); fBajo.Item1.Name = "Billar2BajoDb";
-            Rotulo lNota = rot(tCur, 460, 100, x.CTenue, x.FDes); lNota.Name = "Billar2Nota";
+            // sus armonicos: impares (la nota que se toco) o pares (la octava de arriba)
+            Rotulo lModo = new Rotulo(); lModo.SetBounds(16, 462, 156, 20); lModo.BackColor = Color.Transparent; lModo.ForeColor = x.CTexto; lModo.Font = x.FNom; lModo.Text = "Armónicos";
+            tCur.Controls.Add(lModo);
+            BotonPlano[] bModo = new BotonPlano[2];
+            for (int k = 0; k < 2; k++)
+            {
+                bModo[k] = new BotonPlano(); bModo[k].SetBounds(172 + 136 * k, 456, 130, 30); bModo[k].Font = x.FBot;
+                bModo[k].Text = k == 0 ? "Impares (nota)" : "Pares (octava)"; bModo[k].Name = "Billar2BajoModo" + (k == 0 ? "Impares" : "Pares");
+                tCur.Controls.Add(bModo[k]);
+            }
+            Rotulo lNota = rot(tCur, 492, 72, x.CTenue, x.FDes); lNota.Name = "Billar2Nota";
 
             // ---------- lo guardado a los mandos ----------
             Func<double[]> lecturasDelPunto = () => af.Lecturas[rocolaOsBillar2Punto];
@@ -146,6 +157,15 @@ namespace Rocola
                 fMas.Item2.Text = (p.ClaridadMas == 0 ? "0" : "+" + p.ClaridadMas.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',')) + " dB";
                 fBajo.Item2.Text = RocolaOsBillar2.Decimal(p.BajoVirtualDb) + " dB";
                 fBajo.Item1.Enabled = p.BajoVirtual;
+                for (int k = 0; k < 2; k++)
+                {
+                    bool act = k == 0 ? p.BajoModo != RocolaOsBillar2Bajo.ModoPares : p.BajoModo == RocolaOsBillar2Bajo.ModoPares;
+                    bModo[k].Enabled = p.BajoVirtual;
+                    bModo[k].Relleno = act ? Color.FromArgb(70, 50, 24) : Color.FromArgb(28, 34, 62);
+                    bModo[k].Borde = act ? cBajo : Color.FromArgb(60, 72, 118);
+                    bModo[k].ForeColor = !p.BajoVirtual ? x.CApagado : act ? Color.FromArgb(255, 232, 200) : x.CApagado;
+                    bModo[k].Invalidate();
+                }
                 for (int i = 0; i < bPunto.Length; i++)
                 {
                     bool act = i == rocolaOsBillar2Punto, vale = af.Vale(i), tiene = af.Tiene(i);
@@ -192,8 +212,8 @@ namespace Rocola
                 }
                 vista.Pon(fijo, dueno, suma);
                 bool b2 = RocolaOs.AjusteSiNo(RocolaOsClaveCadenaNueva);
-                lNota.Text = "Vale desde la siguiente canción (se vuelve a medir). El dibujo: la B (paso alto de 24 dB/oct y curva, en fase lineal), tu curva "
-                    + "del billar (Ctrl+F3 → Ecualizador) y la suma. El bajo virtual hace armónicos del grave que las bocinas no dan, sin seguir a la música. "
+                lNota.Text = "Vale desde la siguiente canción (se vuelve a medir). El dibujo: la B (paso alto y curva), tu curva del billar (Ctrl+F3 → "
+                    + "Ecualizador) y la suma. El bajo virtual hace armónicos de cada banda del grave que las bocinas no dan, sin mover el volumen. "
                     + (b2 ? (LocalAutoAGuardar ? "Suena la B (cadena nueva y modo billar)." : "La cadena nueva está elegida; sin el modo billar suena la A.")
                           : "Ahora suena la cadena de hoy: la B suena con la cadena nueva (hoja «Cadena») y el modo billar.");
                 string g = RocolaOsBillar2BandaGrande();
@@ -214,6 +234,11 @@ namespace Rocola
             fBajo.Item1.Scroll += delegate { pon(RocolaOsBillar2.KBajoDb, fBajo.Item1.Value.ToString(CultureInfo.InvariantCulture)); };
             swAfi.CheckedChanged += delegate { pon(RocolaOsBillar2.KAfinacion, swAfi.Checked ? "1" : "0"); };
             swBajo.CheckedChanged += delegate { pon(RocolaOsBillar2.KBajo, swBajo.Checked ? "1" : "0"); };
+            for (int k = 0; k < 2; k++)
+            {
+                int kk = k;
+                bModo[k].Click += delegate { pon(RocolaOsBillar2.KBajoModo, RocolaOsBillar2Bajo.NombreModo(kk == 0 ? RocolaOsBillar2Bajo.ModoImpares : RocolaOsBillar2Bajo.ModoPares)); };
+            }
             Action guardaPunto = delegate
             {
                 int k = rocolaOsBillar2Punto;
