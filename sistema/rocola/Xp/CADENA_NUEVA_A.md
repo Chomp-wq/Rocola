@@ -315,7 +315,9 @@ rotos, CRC de cuadro, MPEG-2 roto, descarga cortada), `ganancia` (las danadas su
 `estima`, `clave`, `silencios`, `estimab`, `tapa`, `filtros`, `picoreal`, `costo`, `escena` (la rocola entera fuera de pantalla con Ctrl+F4 ->
 Biblioteca, y otra vez con la limpia reetiquetada: pasa sin medir por su clave) y `callada` (deprisa y todos los hilos menos uno). Con el programa de
 ANTES: la orden no existe (todo MAL) y `--prueba-cadena-nueva ganancia` deja `danado_ganancia` a -37,15 LUFS (la limpia a -18,00).
-Resultados (28-11-2026, NativeAOT salvo `andamio`, JIT): `mp3.sh` **99 de 99**; `cadena-nueva` **94 de 94**; `billar-nuevo` **85 de 86** (el que falla, «sin la cadena nueva: la pestana Billar no sale», viene de que con la fase 1 del borrado la cadena nueva va siempre con ROCOLA_OS=1, no de esto); `huecos` **62 de 62**;
+Resultados (28-11-2026, NativeAOT salvo `andamio`, JIT): `mp3.sh` **99 de 99**; `cadena-nueva` **128 de 129** y `billar-nuevo` **109 de 109** (juntado con la rama en 4d67a5f; el MAL es `nochepareja`: la aplastada, mono y con mucho
+bajo 20 Hz, lleva ahora el paso alto de P11 y su espectro cambia, la compensacion de la noche pareja deja 1,47 LU de diferencia frente a 2,45
+sin ella, y la prueba pide la mitad +-0,2, 1,22: la prueba es de otro agente y no se toco); `huecos` **62 de 62**;
 `andamio` **101 de 101**; `ganchos.py` TODO BIEN (g510). En la primera vuelta fallaban lo que cambio a proposito: el renglon de la medida
 (21 -> 24 campos) y de la ficha (34 -> 36), la `escena2` (la copia con `cp -a` cambia la fecha de creacion del sello: todas pasan por su clave,
 ninguna se mide), la aplastada de `eqdueno` (mono y con mucho bajo 20 Hz: con el paso alto de P11 su pico sube 5,3 dB con la curva y no 8,3,
