@@ -71,7 +71,8 @@ hoja Cadena ya no elige) y la cadena de XP se borra en la fase 2. Lo de abajo so
   principio); si pide un arreglo se guardan solo los arreglos (algoritmo 0) y se vuelve a medir con ellos.
 - **Cuanto cuesta** (aqui, maquina compartida): 90-220 veces el tiempo real en JIT y unas 150 en NativeAOT (unos 1,6 s una cancion de 4 min);
   decodificar en coma flotante, 1,2 ms por segundo de musica. Las diez sondas del 28-11-2026 le suman un 25 % mas o menos (JIT, con la maquina
-  cargada: 60-77 veces el tiempo real frente a 66-96 del programa de antes, en la misma vuelta).
+  cargada: 60-77 veces el tiempo real frente a 66-96 del programa de antes, en la misma vuelta). Desde el 28-11-2026, con la ficha y lo demas, 89-106 veces en NativeAOT: «La medida de
+  fondo lo mas rapida posible», abajo.
 
 ## La ganancia (`RocolaOs.CadenaNuevaGanancia.cs`)
 
@@ -262,9 +263,28 @@ solo con `ConLsf`).
   o alguien eligiendo (con 50 ms entre una y otra). **Cede**: si el latido llega tarde (mas de 1,6 s) o la salida nueva cuenta un subdesborde
   nuevo, 30 s de freno: uno solo y con una pausa del doble de lo que tardo la ultima. **Orden**: la cola primero (su propio hilo, por delante),
   luego las mas pedidas, luego el resto. La linea `vivo` de la bitacora dice `fichas`, `reubicadas`, `deprisa`, `hilos` y `frenos`.
-- **Velocidad** (una cancion de 30 s de musica sintetica, la mejor de 3, NativeAOT, maquina compartida con otros agentes):
-  AOTTABLA
-- **Lo que tardaria una biblioteca de 10 000 canciones** (de 4 min; cuentas, no medido en la rocola): ESTIMA10K
+- **Velocidad**: una cancion de 4 min (MP3 de 192 kbps y VBR V2 de la musica sintetica), la medida entera de la primera vez (`--prueba-cadena-nueva mide`,
+  tres vueltas; un Xeon de 2,1 GHz de 4 nucleos compartido con otros agentes, NativeAOT con `x86-64-v2,avx` como para el A4):
+
+  | programa | que mide | veces el tiempo real | canciones de 4 min por hora y nucleo |
+  |---|---|---|---|
+  | 47e07f9 (antes de las sondas y el corte de la revision) | sonoridad, pico real 4x, tercios | 125-163 | ~2 200 |
+  | f39ae7f (la rama con las sondas del EQ y el corte, a1/a7) | + diez sondas, el corte | 77-106 | ~1 400 |
+  | 0f93e6f (con la ficha, antes de lo rapido) | + la ficha, P1, 8x | 58-69 | ~1 000 |
+  | bab4db0+ (lo rapido, sondas aun escalares en NativeAOT) | lo mismo | 73-82 | ~1 150 |
+  | **c50264b (las sondas con AVX)** | lo mismo y el mapa, el zumbido y lo util | **89-106** | **~1 450** |
+
+  La medida nueva hace mucho mas que la de 47e07f9 (la ficha, P1, el pico real 8x, las sondas, el corte, el mapa, el zumbido) y aun asi va
+  mas deprisa que la rama sin la ficha. **Lo que mas pesaba sin verse**: las sondas «en vectores» pedian `Vector256.IsHardwareAccelerated`,
+  que es AVX2: en NativeAOT para el A4 (sin AVX2) daba falso y las diez sondas iban por la escalar (4,9 ms por segundo de musica, la mitad de
+  toda la medida); con `Avx` explicito (lo que si tienen el A4 y el A10), 2,3 ms, con el mismo resultado bit a bit (`--prueba-medida-mp3
+  sondas`, en `mp3.sh` parte `picoreal`). Por partes (`perfil`/`partes`, NativeAOT): decodificar ~1 ms por segundo de musica, la cadena A
+  ~2,5, el medidor ~2,3 (con 8x; con 4x casi igual), la revision de los cuadros ~1,6 y el analisis ~1,5.
+- **Lo que tardaria una biblioteca de 10 000 canciones** (de 4 min; cuentas, no medido en la rocola): el A4-6300 (Piledriver de 3,7 GHz, 2 nucleos) se supone
+  unas 2,5 veces mas lento por nucleo que esta maquina (~40 veces el tiempo real, ~580 canciones por hora con UN trabajador, que es lo que tiene
+  con 2 nucleos: callada o no): **unas 17 horas** para 10 000 (dos noches calladas). El A10-7870K (Steamroller de 3,9 GHz, 4 nucleos) ~10 %
+  mas por nucleo: con la rocola callada TRES trabajadores (~1 900 por hora) **unas 5 horas**; con musica, uno (~640 por hora), unas 16. Cada
+  cancion se mide una vez (la cadena que suena; la otra cuando se use); lo que solo se movio o se reetiqueto pasa por su clave sin medir.
 
 ## Lo que la medida nueva hereda del repaso de XP (28-11-2026, para la fase 2 del borrado: CADENA_NUEVA.md, «Lo que la nueva necesita antes de borrar»)
 

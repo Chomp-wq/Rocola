@@ -63,7 +63,7 @@ if [[ " $partes " == *" sanos "* ]]; then
   l=$(lin "$W/ficha.txt" FICHA vbr.mp3); si "sanos vbr: VBR ($(de "$l" ajuste), $(de "$l" kbps) kbps de media)" py "'$(de "$l" vbr)' == '1' and 100 < $(v "$l" kbps) < 320"
   l=$(lin "$W/ficha.txt" FICHA mpeg2.mp3); m=$(lin "$W/ficha.txt" FICHA mpeg25.mp3)
   si "sanos: MPEG-2 ($(de "$l" version), $(de "$l" tasa) Hz) y MPEG-2.5 ($(de "$m" version), $(de "$m" tasa) Hz) revisados" py "'$(de "$l" version)' == '2' and '$(de "$l" tasa)' == '22050' and '$(de "$m" version)' == '25' and '$(de "$m" tasa)' == '11025'"
-  si "sanos: la ficha cabe en un renglon de 34 campos y se vuelve a leer" bash -c "! grep '^FICHA ' '$W/ficha.txt' | grep -v 'renglon_campos=34' | grep -q ."
+  si "sanos: la ficha cabe en un renglon de 36 campos (34 y el mapa de silencios y el zumbido) y se vuelve a leer" bash -c "! grep '^FICHA ' '$W/ficha.txt' | grep -v 'renglon_campos=36' | grep -q ."
 fi
 
 # ---------------------------------------------------------------- danos: los cuadros rotos y su sitio
@@ -246,6 +246,8 @@ if [[ " $partes " == *" picoreal "* ]]; then
   mp partes "$M/l320.mp3" > "$W/partes.txt"; ROCOLA_TP_SOBRE=4 mp partes "$M/l320.mp3" | sed 's/^PARTES/PARTES4/' >> "$W/partes.txt"; sed 's/^/   /' "$W/picoreal.txt" "$W/partes.txt"
   l=$(grep '^PICOREAL ' "$W/picoreal.txt"); c=$(grep '^PICOREAL4 ' "$W/picoreal.txt"); p8=$(grep '^PARTES ' "$W/partes.txt"); p4=$(grep '^PARTES4 ' "$W/partes.txt")
   si "picoreal: 8x, ninguno se lee mas de 0,2 dB bajo ($(de "$l" peor_bajo_db) dB; con 4x, $(de "$c" peor_bajo_db))" py "'$(de "$l" sobre)' == '8' and $(v "$l" peor_bajo_db) <= 0.2 and $(v "$c" peor_bajo_db) > $(v "$l" peor_bajo_db)"
+  mp sondas "$M/l320.mp3" > "$W/sondas.txt"; sed 's/^/   /' "$W/sondas.txt"; so=$(grep '^SONDAS l320' "$W/sondas.txt"); sa=$(grep '^SONDAS avx' "$W/sondas.txt")
+  si "picoreal: las sondas del EQ con AVX (sin pedir AVX2) dan lo mismo bit a bit que la escalar ($(de "$so" iguales); $(de "$so" medidor_vectores_ms_por_s) frente a $(de "$so" medidor_escalar_ms_por_s) ms por s; avx=$(de "$sa" avx), con_vectores=$(de "$sa" con_vectores))" py "'$(de "$so" iguales)' == '1' and ('$(de "$sa" avx)' == '0' or '$(de "$sa" con_vectores)' == '1')"
   si "picoreal: con musica (l320) el medidor a 8x cuesta casi lo de 4x ($(de "$p8" medidor_ms_por_s) frente a $(de "$p4" medidor_ms_por_s) ms por segundo)" py "$(v "$p8" medidor_ms_por_s) < 1.5 * $(v "$p4" medidor_ms_por_s) + 0.3"
 fi
 if [[ " $partes " == *" costo "* ]]; then
@@ -289,7 +291,7 @@ if [[ " $partes " == *" escena "* ]]; then
   ed=$(ebur "$o/sonado.raw" -f s16le -ar 44100 -ac 2 -ss "$(t 0.5)" -t 13); em=$(ebur "$o/sonado.raw" -f s16le -ar 44100 -ac 2 -ss "$(t 14.5)" -t 13); el=$(ebur "$o/sonado.raw" -f s16le -ar 44100 -ac 2 -ss "$(t 28.5)" -t 13)
   echo "   sono: danada $ed / mono $em / limpia $el (ebur128 de ffmpeg: I TP)"
   si "escena: sale con 0" test "$(cat $o/salio 2>/dev/null)" = 0
-  si "escena: rocola_ficha.txt con la cabecera y renglones de 34 campos (solo la ruta, el codificador y numeros)" bash -c "head -1 '$d/rocola_ficha.txt' 2>/dev/null | grep -qx 'ROCOLA-FICHA v1' && [ \$(grep -c 'mp3	' '$d/rocola_ficha.txt') -ge 4 ] && awk -F'\t' 'NR>1 && NF != 34 {bad=1} END {exit bad}' '$d/rocola_ficha.txt'"
+  si "escena: rocola_ficha.txt con la cabecera y renglones de 36 campos (solo la ruta, el codificador y numeros)" bash -c "head -1 '$d/rocola_ficha.txt' 2>/dev/null | grep -qx 'ROCOLA-FICHA v1' && [ \$(grep -c 'mp3	' '$d/rocola_ficha.txt') -ge 4 ] && awk -F'\t' 'NR>1 && NF != 36 {bad=1} END {exit bad}' '$d/rocola_ficha.txt'"
   si "escena: la danada sono con la tapa de sus cuadros rotos" bash -c "grep -F '[cadena_nueva]' '$b' | grep '01 danada.mp3: ganancia' | grep -q 'tapa de sus cuadros rotos'"
   si "escena: la mono sono con el mono fijo" bash -c "grep -F '[cadena_nueva]' '$b' | grep '01 mono.mp3: ganancia' | grep -q '; mono'"
   si "escena: la danada sono a -18 LUFS como las otras (${ed% *}, ${em% *}, ${el% *}) sin pasar -1 dBTP (${ed#* })" py "abs(${ed% *} + 18) <= 0.6 and abs(${el% *} + 18) <= 0.6 and abs(${em% *} + 18) <= 0.6 and ${ed#* } <= -0.7"
@@ -308,7 +310,8 @@ EOP
   escena escena2 "$d2" 52 "" "" ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
   b2="$d2/rocola_os_bitacora.txt"
   grep -F '[medida_nueva]' "$b2" 2>/dev/null | tail -n +$(($(grep -cF '[medida_nueva]' "$b" 2>/dev/null) + 1)) | sed 's/^/   bitacora 2: /' | cut -c1-260
-  si "escena2: la limpia con otra etiqueta (su sello cambio) paso sin medir (el mismo contenido) y las que no cambiaron ni se miraron" bash -c "grep -F '[medida_nueva]' '$b2' | grep -q '01 limpia.mp3: el mismo contenido' && ! grep -F '[medida_nueva]' '$b2' | grep -q 'mono.mp3: el mismo\|danada.mp3: el mismo'"
+  # (la copia con cp -a no conserva la fecha de creacion, que es parte del sello: TODAS pasan por su clave, a la misma ruta, sin medir)
+  si "escena2: la limpia con otra etiqueta paso sin medir (el mismo contenido) y ninguna se volvio a medir (ninguna ficha nueva)" bash -c "grep -F '[medida_nueva]' '$b2' | grep -q '01 limpia.mp3: el mismo contenido' && ! grep -F '[medida_nueva]' '$b2' | tail -n +\$((\$(grep -cF '[medida_nueva]' '$b') + 1)) | grep -q '] ficha de '"
 fi
 if [[ " $partes " == *" callada "* ]]; then
   echo "== callada (la rocola sin musica ni botones un minuto: el repaso de fondo deprisa, con todos los nucleos menos uno)"
