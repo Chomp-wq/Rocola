@@ -293,7 +293,7 @@ TODO BIEN (sin ganchos nuevos).
 | afinacion | formas, recorte, huecos, dispersion, topes, dBA, el texto | ver §3 |
 | guarda | `rocola_os.txt` con `ROCOLA_OS=billar_nuevo`: guardar (tambien el modo y la mezcla del bajo), lo que no vale (la mezcla en -4, un modo que no existe), volver a leer, los parametros, la huella (cambia con el modo) | 8 de 8 |
 | cpu | ms de procesador por segundo de musica (NativeAOT, aqui, la mejor de 3; con otros agentes en la maquina, de una vuelta a otra cambia hasta 1 ms) | de dia 1,9-2,4; en la bajada de la noche 3,4-3,8; con el bajo virtual por bandas 3,4-5,0 (el de antes, medido igual en las mismas vueltas: 3,0-4,0); todo 4,4-5,4 (antes 3,9-4,9): 0,2 a 0,5 % de un nucleo. El diseno con el bajo, 17-33 ms una vez (de fondo; antes 7-12) |
-| hoja | la rocola fuera de pantalla: Ctrl+F4, la pestana, una lectura, dBA, el paso alto, tocar las bandas, «Pares» del bajo virtual; sin la cadena nueva no sale; con `cadena_nueva=1` si | 11 de 11 |
+| hoja | la rocola fuera de pantalla: Ctrl+F4, la pestana, una lectura, dBA, el paso alto, tocar las bandas, «Pares» del bajo virtual; desde el 28-11-2026 sale siempre con ROCOLA_OS (la cadena nueva es la unica) | 11 de 11 |
 
 ## 8. Lo no probado
 

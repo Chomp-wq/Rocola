@@ -9,7 +9,7 @@
 # Las partes de cuentas las hace la orden `rocola-xp --prueba-billar2 PARTE` (RocolaOs/RocolaOs.Billar2Prueba.cs: lo que comprueba cada una, en
 # su cabecera). guarda: los ajustes y la afinacion en rocola_os.txt (con ROCOLA_OS=billar_nuevo). hoja: la rocola de verdad fuera de pantalla
 # (el KMS simulado de la hoja Pantalla, sin sonido): Ctrl+F4, la pestana «Billar» (solo con la cadena nueva elegida o billar_nuevo=1), una
-# lectura del punto 1, dBA y el paso alto; lo que queda en rocola_os.txt; y sin ninguna de las dos, la pestana no sale.
+# lectura del punto 1, dBA y el paso alto; lo que queda en rocola_os.txt; y desde el 28-11-2026 sale siempre con ROCOLA_OS.
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
 # CON OTROS AGENTES TRABAJANDO, correrla con el candado de lo pesado (como la bateria): flock -o /root/rocola-trabajo/fase11/pesado.lock bash
 # prueba.sh ...; la hoja abre la rocola entera tres veces y con la maquina cargada de mas (carga 10-15 en 4 nucleos) se vio una vez la pantalla
@@ -86,11 +86,10 @@ if [[ " $partes " == *" hoja "* ]]; then
   si "hoja: «Tocar las 8 bandas» (en mono, por su propia salida: aqui la nula)" bash -c "grep -qF 'suenan las 8 bandas en mono' '$d/rocola_os_bitacora.txt'"
   si "hoja: rocola_error.txt sin fallos de Rocola OS" nocontiene "$d/rocola_error.txt" "Rocola OS"
   guarda_captura "$o/billar.png" "billar.png"; guarda_captura "$o/billar-cambiado.png" "billar-cambiado.png"
-  # sin la cadena nueva ni billar_nuevo: la pestana no sale (seis pestanas con la «Cadena» del marco, juntada el 27-11-2026: en (818,54) esta
-  # Cadena; antes de ella, cinco pestanas con Spotify en (818,54))
+  # (28-11-2026: la cadena nueva es la unica y la hojita Billar sale SIEMPRE con ROCOLA_OS, sin cadena_nueva ni billar_nuevo; antes no salia)
   d=$(datos sin ""); o="$W/sin"
   abre sin "$d" "6:17+115,8:clic:818:54,10:27" "9:sin-billar" 12 ROCOLA_OS=1
-  si "sin la cadena nueva: la pestana Billar no sale (la hoja que se abre en (818,54) es la Cadena del marco)" bash -c "grep -q 'Rocola OS - Cadena de sonido' '$o/traza.txt' && ! grep -q 'Rocola OS - Billar' '$o/traza.txt'"
+  si "sin cadena_nueva ni billar_nuevo: la pestana Billar sale igual (la cadena nueva es la unica; en (818,54))" bash -c "grep -q 'Rocola OS - Billar' '$o/traza.txt'"
   # con la cadena nueva elegida (la clave del marco), si sale
   d=$(datos cadena "cadena_nueva=1"); o="$W/cadena"
   abre cadena "$d" "6:17+115,8:clic:818:54,10:27" "9:con-cadena" 12 ROCOLA_OS=1
