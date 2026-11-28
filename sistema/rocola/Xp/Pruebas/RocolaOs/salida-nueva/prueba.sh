@@ -6,15 +6,17 @@
 # (32 kHz) en MP3 y un video con 3 kHz (48 kHz, AAC).
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   partes (de fabrica todas): guiones elige convertidor flujo cadena mide prueba rendida volumen proteccion hoja sin
+#   partes (de fabrica todas): guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen proteccion hoja sin
 #   W (/root/rocola-trabajo/fase11/salida-nueva/prueba; se rehace)
 # Las partes:
 #   guiones     rocola-tarjeta y rocola-sonido (los del sistema, con sh) con el /proc/asound simulado: lo de antes (plughw:N,M) sigue; por
 #               nombre (plughw:CARD=id,DEV=n) con el numero de ahora; la guardada que no esta -> la automatica y lo dice; la USB primero
 #               siempre (salvo con rocola_os_apagado; antes SOLO con salida_nueva=1); «rocola-sonido usar N» por nombre solo con ella; sin «stat»
 #   elige       la eleccion de la tarjeta del motor (rocola-xp --prueba-salida-nueva elige): las mismas reglas
-#   convertidor la medida del convertidor por la consola (rocola-xp --mide-convertidor con el lazo): recortando desde -10 dBFS propone -11; sin
-#               recortar, -1; sin senal y con la entrada que recorta, lo dice
+#   convertidor la medida del convertidor por la consola (rocola-xp --mide-convertidor con el lazo; P7 del 28-11-2026): recortando desde -10 dBFS
+#               los tres tonos (1 kHz, 100 Hz, 6 kHz) limpios hasta -10 de 1 en 1 dB y propone -11; con menos margen en el grave, lo pone el de
+#               100 Hz; un recorte de un solo lado (el negativo); el ruido, las rayas del zumbido de 60/120/180 Hz, la respuesta (-3 dB en el paso
+#               bajo), la polaridad al reves y el retraso del aparato (15 y 40 ms); sin recortar, -1; sin senal y con la entrada que recorta, lo dice
 #   flujo       la rocola entera con ROCOLA_OS=salida_nueva: tres canciones (44,1, 48 y 32 kHz), un salto a media cancion y un video, y la
 #               medida del convertidor desde la rocola: la tarjeta se abre UNA vez (S32_LE a 44 100 Hz) y no se cierra hasta el final; 0,5 s
 #               de ceros al abrir; 24 bits; cada tono a su frecuencia (convertido dentro); el video por el mismo flujo; el control de la
@@ -22,10 +24,16 @@
 #               detras): la de 48 y la de 32 kHz llegan a la salida nueva a su frecuencia y las convierte ella
 #   cadena      la cadena nueva (A, cadena_nueva) con la salida nueva: tres canciones (44,1, 48 y 32 kHz) por la A (coma flotante, sin
 #               limitador) a la salida nueva, que las convierte (sin el limitador de XP), una sola apertura, la proteccion sin actuar
-#   mide        la medida desde la rocola (con una cancion sonando y el volumen del dueno en -6 dB: la medida va tal cual)
+#   mide        la medida desde la rocola (con una cancion sonando y el volumen del dueno en -6 dB: la medida va tal cual), guardada, el retraso de
+#               ida y vuelta y el audio-delay de los videos medido; y la salida verde de la placa medida aparte con la musica sonando por la otra
 #   prueba      una prueba de sonido sola por el mismo flujo (SalidaNueva.EmpiezaPrueba, la de la hojita del billar): en lugar de la musica;
 #               «la musica manda»: una larga se corta sola en cuanto empieza una cancion pedida, que suena (no callada); y el ruido por bandas
 #               de la hojita «Billar» de Ctrl+F4 (ROCOLA_OS=1, billar_nuevo=1, el clic en «Tocar las 8 bandas») por ese camino
+#   ajuste      la senal para ajustar el amplificador (P7): ruido rosa en mono a -18 LUFS (ffmpeg ebur128) y rafagas de 80 Hz y 1 kHz con el pico en
+#               -1 dBFS, con el volumen del dueno en -6 dB (no cuenta); con el modo billar, el ruido con la curva del billar (sin el grave hondo)
+#   salud       la salud (P11) con la cadena nueva A: la sonoridad de salida de cada cancion entera y su dispersion, un corte de la fuente («hambre»),
+#               lo que Linux dice del aparato (un stream0 de prueba), la prueba de ganancia constante, el techo y el nivel juntos (P8) y nada sobre
+#               el techo; y con el techo de prueba en -40 dBFS, lo que pasa de el se cuenta
 #   rendida     una tarjeta que no da 44,1 kHz por hw: la salida nueva se rinde y la musica suena por el camino de XP; una que no esta:
 #               espera (no se rinde) y la cancion espera al aparato como en XP
 #   volumen     los botones de volumen (las teclas multimedia 0xAF/0xAE/0xAD): 1 dB por toque, guardado en rocola_os.txt, el nivel de lo que
@@ -39,7 +47,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../../board/rocola/rootfs_overlay/usr/bin" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-guiones elige convertidor flujo cadena mide prueba rendida volumen proteccion hoja sin}"
+partes="${*:-guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen proteccion hoja sin}"
 W=${W:-/root/rocola-trabajo/fase11/salida-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -66,6 +74,8 @@ printf 'card: 1\ndevice: 0\nid: ALC892 Analog\nname: ALC892 Analog\n' > "$A/card
 printf 'card: 1\ndevice: 1\nid: ALC892 Digital\nname: ALC892 Digital\n' > "$A/card1/pcm1p/info"
 printf 'Codec: Realtek ALC892\n' > "$A/card1/codec#0"
 printf 'card: 2\ndevice: 0\nid: USB Audio\nname: USB Audio\n' > "$A/card2/pcm0p/info"
+# (lo que dice el nucleo del PO100: snd-usb-audio, como en un SMSL de verdad)
+printf 'SMSL SMSL USB AUDIO at usb-0000:00:12.0-1, high speed : USB Audio\n\nPlayback:\n  Status: Running\n    Interface = 1\n    Altset = 1\n    Packet Size = 104\n    Momentary freq = 44100 Hz (0x5.8333)\n    Feedback Format = 16.16\n  Interface 1\n    Altset 1\n    Format: S32_LE\n    Channels: 2\n    Endpoint: 0x01 (1 OUT) (ASYNC)\n    Rates: 44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000\n    Data packet interval: 125 us\n    Bits: 24\n    Channel map: FL FR\n' > "$A/card2/stream0"
 # (sin el PO100: la tarjeta 2 no esta)
 A2=$W/asound-sin-usb; cp -r "$A" "$A2"; rm -rf "$A2/card2"; sed -i '/PO100/,+1d' "$A2/cards"
 # (el PO100 con otro numero: el 1, y la placa en el 2)
@@ -91,7 +101,7 @@ chmod +x "$W/bin/aplay"
 if [[ " $partes " == *" guiones "* ]]; then
   # con BusyBox si esta (sus applets delante en el PATH, como en el sistema; aqui el de Ubuntu, no el de Buildroot); si no, el sh de la maquina
   if command -v busybox > /dev/null; then
-    mkdir -p "$W/bb"; for a in sh sed grep ls cat head tail sort cut date tr awk pidof killall sleep echo printf rm sync test; do ln -sf "$(command -v busybox)" "$W/bb/$a"; done
+    mkdir -p "$W/bb"; for a in sh sed grep ls cat head tail sort cut date tr awk pidof killall sleep echo printf rm sync test tee; do ln -sf "$(command -v busybox)" "$W/bb/$a"; done
     SH="$W/bb/sh"; RUTA="$W/bin:$W/bb"
   else SH=sh; RUTA="$W/bin:$PATH"; fi
   echo "== guiones (rocola-tarjeta y rocola-sonido con $( [ "$SH" = sh ] && readlink -f /bin/sh || busybox | head -1 | cut -d' ' -f1-2))"
@@ -128,6 +138,10 @@ if [[ " $partes " == *" guiones "* ]]; then
   si "y rocola-tarjeta lo entiende ($(t))" test "$(t)" = plughw:2,0
   s auto
   si "rocola-sonido auto: borra lo guardado" test ! -e "$D/rocola_tarjeta.txt"
+  # rocola-mide-dac sale con lo que diga rocola-xp (no con lo de tee): un rocola-xp falso que sale con 3
+  printf '#!/bin/sh\necho "medida falsa: $*"\nexit 3\n' > "$W/bin/xp-falso"; chmod +x "$W/bin/xp-falso"
+  env ROCOLA_ASOUND="$A" ROCOLA_DATOS="$D" ROCOLA_XP_DATOS="$D/xp" ROCOLA_RUN="$W/run-sis" ROCOLA_XP_BIN="$W/bin/xp-falso" PATH="$RUTA" "$SH" "$SIS/rocola-mide-dac" --verde > "$W/mide-dac.out" 2>&1; rmd=$?
+  si "rocola-mide-dac sale con lo de rocola-xp (3), le pasa --verde y lo apunta en rocola_sonido.txt" bash -c "[ $rmd = 3 ] && grep -q 'medida falsa: --mide-convertidor --verde' '$W/mide-dac.out' && grep -q 'medida falsa' '$D/rocola_sonido.txt'"
 fi
 
 # ---------------------------------------------------------------- elige
@@ -144,6 +158,8 @@ if [[ " $partes " == *" elige "* ]]; then
   AS=$A2; r=$(e); echo "   $r"; si "guardada por nombre sin conectar: la mejor que hay y el aviso" bash -c "echo '$r' | grep -q 'pcm=hw:CARD=Generic,DEV=0 .*aviso=La tarjeta guardada «PO100» no está conectada'"; unset AS
   echo plughw:1,0 > "$W/elige-tarjeta.txt"
   r=$(e); echo "   $r"; si "la de antes por numero (plughw:1,0): esa, por su nombre" bash -c "echo '$r' | grep -q 'pcm=hw:CARD=Generic,DEV=0 .*la guardada (plughw:1,0)'"
+  r=$(env ROCOLA_ASOUND="$A" ROCOLA_PANTALLA=fuera:64x64 "${RX[@]}" --prueba-salida-nueva verde 2>/dev/null | grep '^VERDE'); echo "   $r"
+  si "la salida verde de la placa para medirla (la de la tarjeta de la entrada de linea, no la HDMI ni la USB)" bash -c "echo '$r' | grep -q 'salida=hw:CARD=Generic,DEV=0 entrada=hw:CARD=Generic,DEV=0'"
 fi
 
 # ---------------------------------------------------------------- convertidor
@@ -151,19 +167,41 @@ AC="$W/alsa"; mkdir -p "$AC"
 gcc -shared -fPIC -DPIC -O2 -o "$AC/libasound_module_pcm_lazo.so" "$G/lazo.c" -lasound -lm || exit 1
 gcc -shared -fPIC -DPIC -O2 -o "$AC/libasound_module_pcm_reloj.so" "$XP/Pruebas/Windows/alsa/reloj.c" -lasound || exit 1
 if [[ " $partes " == *" convertidor "* ]]; then
-  echo "== convertidor (rocola-xp --mide-convertidor con el convertidor de prueba en lazo)"
+  echo "== convertidor (rocola-xp --mide-convertidor con el convertidor de prueba en lazo: unos 50 s cada una, de dos en dos)"
   printf 'pcm_type.lazo { lib "%s" }\npcm.lazo_sal { type lazo modo salida }\npcm.lazo_ent { type lazo modo entrada }\n' "$AC/libasound_module_pcm_lazo.so" > "$AC/lazo.conf"
-  m() { env ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$AC/lazo.conf ROCOLA_PANTALLA=fuera:64x64 "$@" timeout 60 "${RX[@]}" --mide-convertidor --salida lazo_sal --entrada lazo_ent > "$W/mide.txt" 2>&1; echo $? > "$W/mide.salio"; sed -n '/^Salida:/,$p' "$W/mide.txt" | sed 's/^/   /'; }
-  m LAZO_RECORTA_DB=-10
-  si "recorta desde -10 dBFS: 0, -3 y -6 RECORTAN, -10 y -20 limpios" bash -c "grep -q '^0,0 dBFS: .*RECORTA' '$W/mide.txt' && grep -q '^-3,0 dBFS: .*RECORTA' '$W/mide.txt' && grep -q '^-6,0 dBFS: .*RECORTA' '$W/mide.txt' && grep -q '^-10,0 dBFS: .*limpio' '$W/mide.txt' && grep -q '^-20,0 dBFS: .*limpio' '$W/mide.txt'"
-  si "y propone techo_dbtp=-11 (sale con 0)" bash -c "grep -q '^Propuesta: techo_dbtp=-11 ' '$W/mide.txt' && [ \$(cat $W/mide.salio) = 0 ]"
-  si "la distorsion a 0 dBFS pasa del 5 % (como la del PROZOR medido por GoldenSound)" bash -c "grep '^0,0 dBFS' '$W/mide.txt' | grep -qE 'THD\+N ([5-9][0-9]?|[1-9][0-9]),[0-9] %'"
-  m LAZO_RECORTA_DB=0.5
-  si "sin recortar: todo limpio y propone -1" bash -c "[ \$(grep -c ' — limpio' '$W/mide.txt') = 5 ] && grep -q '^Propuesta: techo_dbtp=-1 ' '$W/mide.txt'"
-  m LAZO_GANANCIA_DB=-95
-  si "sin senal: lo dice (y sale con 3)" bash -c "grep -q 'No llega senal' '$W/mide.txt' && [ \$(cat $W/mide.salio) = 3 ]"
-  m LAZO_RECORTA_DB=0.5 LAZO_GANANCIA_DB=3
-  si "con la entrada que recorta: lo dice" bash -c "grep -q 'la ENTRADA recorta' '$W/mide.txt' && grep -q 'La entrada de la placa recorta' '$W/mide.txt'"
+  m() { local n=$1; shift; mkdir -p "$W/mide-datos-$n"; env ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$AC/lazo.conf ROCOLA_PANTALLA=fuera:64x64 ROCOLA_DATOS="$W/mide-datos-$n" "$@" timeout 120 "${RX[@]}" --mide-convertidor --salida lazo_sal --entrada lazo_ent > "$W/mide-$n.txt" 2>&1; echo $? > "$W/mide-$n.salio"; }
+  m diez LAZO_RECORTA_DB=-10 & m limpio LAZO_RECORTA_DB=0.5 & wait
+  m grave LAZO_RECORTA_DB=-9.5 LAZO_GRAVE_DB=6 & m unlado LAZO_RECORTA_DB=0.5 LAZO_RECORTA_NEG_DB=-6.5 & wait
+  m zumbido LAZO_RECORTA_DB=0.5 LAZO_ZUMBIDO_DB=-80 LAZO_PASO_BAJO_HZ=12000 LAZO_INVIERTE=1 LAZO_RETRASO_MS=40 & m muda LAZO_GANANCIA_DB=-95 & wait
+  m entrada LAZO_RECORTA_DB=0.5 LAZO_GANANCIA_DB=3
+  for n in diez limpio grave unlado zumbido muda entrada; do
+    echo "   -- $n (salio $(cat $W/mide-$n.salio))"
+    grep -vE '^(1 kHz|100 Hz|6 kHz) [-+]?[0-9]' "$W/mide-$n.txt" | sed -n '/^Salida:/,$p' | sed 's/^/   /' | cut -c1-250
+  done
+  f=$W/mide-diez.txt
+  si "recorta desde -10 dBFS: 1 kHz de 0 a -9 RECORTA y de -10 a -20 limpio, de 1 en 1 dB" bash -c "grep -q '^1 kHz 0,0 dBFS: .*RECORTA' '$f' && grep -q '^1 kHz -9,0 dBFS: .*RECORTA' '$f' && grep -q '^1 kHz -10,0 dBFS: .*limpio' '$f' && grep -q '^1 kHz -14,0 dBFS: .*limpio' '$f' && grep -q '^1 kHz -20,0 dBFS: .*limpio' '$f'"
+  si "y los tres tonos limpios hasta -10 (techo -11 cada uno); propone techo_dbtp=-11 (sale con 0)" bash -c "grep -q '^1 kHz: limpio hasta -10 dBFS -> techo -11' '$f' && grep -q '^100 Hz: limpio hasta -10 dBFS -> techo -11' '$f' && grep -q '^6 kHz: limpio hasta -10 dBFS -> techo -11' '$f' && grep -q '^Propuesta: techo_dbtp=-11 ' '$f' && [ \$(cat $W/mide-diez.salio) = 0 ]"
+  si "la distorsion a 0 dBFS pasa del 5 % (como la del PROZOR medido por GoldenSound)" bash -c "grep '^1 kHz 0,0 dBFS' '$f' | grep -qE 'THD\+N ([5-9][0-9]?|[1-9][0-9]),[0-9] %'"
+  r=$(sed -n 's/^Retraso: ida y vuelta \([0-9,]*\) ms = la tarjeta \([0-9,]*\) ms + el aparato \([0-9,]*\) ms.*/\1 \2 \3/p' "$f" | tr ',' '.')
+  si "el retraso: el aparato 15 ms (el del lazo) y la tarjeta por debajo de su bufer de 200 ms ($r)" bash -c "set -- $r; python3 -c 'import sys; i,t,a=map(float,sys.argv[1:]); sys.exit(0 if 12<=a<=19 and 100<=t<=205 and abs(i-t-a)<0.2 else 1)' \$1 \$2 \$3"
+  r=$(sed -n 's/^Silencio: ruido \([-0-9,]*\) dBFS.*/\1/p' "$f" | tr ',' '.')
+  si "el ruido del silencio, el del lazo (-96 eficaces = -93 dBFS de seno: $r)" python3 -c "import sys; sys.exit(0 if abs(float('${r:-0}') + 93.0) < 1.0 else 1)"
+  si "la polaridad, la misma; la respuesta plana (sin -3 dB de 20 Hz a 20 kHz)" bash -c "grep -q '^Polaridad: la misma' '$f' && grep -q -- '-3 dB: abajo de 20 Hz y arriba de 20 kHz' '$f'"
+  f=$W/mide-limpio.txt
+  si "sin recortar: los 48 tonos limpios y propone -1" bash -c "[ \$(grep -c ' — limpio' '$f') = 48 ] && grep -q '^Propuesta: techo_dbtp=-1 ' '$f'"
+  f=$W/mide-grave.txt
+  si "con menos margen en el grave: 1 kHz y 6 kHz hasta -10, 100 Hz hasta -13: propone -14 y lo pone el de 100 Hz" bash -c "grep -q '^1 kHz: limpio hasta -10 dBFS' '$f' && grep -q '^6 kHz: limpio hasta -10 dBFS' '$f' && grep -q '^100 Hz: limpio hasta -13 dBFS -> techo -14' '$f' && grep -q '^Propuesta: techo_dbtp=-14 (lo pone el de 100 Hz' '$f'"
+  f=$W/mide-unlado.txt
+  si "un recorte de un solo lado (el negativo desde -6,5): lo dice y propone -8" bash -c "grep -q '^Recorte de un solo lado: el negativo desde -[45],0 dBFS (1 kHz)' '$f' && grep -q '(de un solo lado)' '$f' && grep -q '^Propuesta: techo_dbtp=-8 ' '$f'"
+  f=$W/mide-zumbido.txt
+  z=$(sed -n 's/.*zumbido 60 Hz \([-0-9,]*\) · 120 Hz \([-0-9,]*\) · 180 Hz \([-0-9,]*\) dBFS.*/\1 \2 \3/p' "$f" | tr ',' '.')
+  si "el zumbido: las rayas de 60, 120 y 180 Hz a -80, -86 y -90 dBFS ($z), y el ruido sin ellas" bash -c "set -- $z; python3 -c 'import sys; v=list(map(float,sys.argv[1:])); sys.exit(0 if abs(v[0]+80)<0.5 and abs(v[1]+86)<0.5 and abs(v[2]+90)<0.5 else 1)' \$1 \$2 \$3 && grep -q '^Silencio: ruido -9[234],' '$f'"
+  r=$(sed -n 's/.*-3 dB: abajo de 20 Hz y en \([0-9,]*\) kHz.*/\1/p' "$f" | tr ',' '.')
+  si "la respuesta: -3 dB en el paso bajo de 12 kHz del lazo (${r} kHz)" python3 -c "import sys; sys.exit(0 if 11.2 <= float('${r:-0}') <= 12.8 else 1)"
+  si "la polaridad INVERTIDA y el aparato con 40 ms" bash -c "grep -q '^Polaridad: INVERTIDA' '$f' && grep -qE 'el aparato (3[89]|4[012]),[0-9] ms' '$f' && grep -q '^Propuesta: techo_dbtp=-1 ' '$f'"
+  si "sin senal: lo dice (y sale con 3)" bash -c "grep -q 'No llega senal' '$W/mide-muda.txt' && [ \$(cat $W/mide-muda.salio) = 3 ]"
+  f=$W/mide-entrada.txt
+  si "con la entrada que recorta: lo dice, hasta donde se pudo medir, y el techo de lo de abajo" bash -c "grep -q 'la ENTRADA recorta' '$f' && grep -q 'La entrada de la placa recorta.*se pudo medir hasta -4,0 dBFS' '$f' && grep -q '^Propuesta: techo_dbtp=-5 ' '$f'"
 fi
 
 # ---------------------------------------------------------------- la musica de las escenas
@@ -221,7 +259,7 @@ if [[ " $partes " == *" flujo "* ]]; then
   si "flujo: S32_LE (24 bits) a 44 100 Hz, dos canales (todas las lineas del registro)" bash -c "! grep -v 'rate=44100 ch=2 fmt=10 ' '$o/registro.txt' | grep -q ."
   si "flujo: la bitacora: abierta (aqui la de prueba, reloj) en S32_LE a 44100 Hz, apertura 1, y ninguna otra" \
     bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'abierta reloj: S32_LE (24 bits) a 44100 Hz.*apertura 1\$' && [ \$(grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -c '\] abierta ') = 1 ]"
-  si "flujo: 0,5 s de ceros de verdad al abrir ($(sed -n 's/^CEROS //p' $o/analisis.txt) s)" py "$(sed -n 's/^CEROS //p' $o/analisis.txt) >= 0.5"
+  si "flujo: 1 s de ceros de verdad al abrir ($(sed -n 's/^CEROS //p' $o/analisis.txt) s)" py "$(sed -n 's/^CEROS //p' $o/analisis.txt) >= 0.97"
   si "flujo: 24 bits de verdad (los 8 de abajo en 0)" grep -q '^BITS24 si' "$o/analisis.txt"
   for f in 440 1000 2000 3000; do
     si "flujo: el tono de $f Hz sono a su frecuencia (convertido dentro: $(grep "TRAMO f=$f " $o/analisis.txt | head -1))" grep -qE "^TRAMO f=($((f - 3))|$((f - 2))|$((f - 1))|$f|$((f + 1))|$((f + 2))|$((f + 3))) " "$o/analisis.txt"
@@ -263,17 +301,33 @@ fi
 
 # ---------------------------------------------------------------- mide (desde la rocola)
 if [[ " $partes " == *" mide "* ]]; then
-  echo "== mide (la medida del convertidor desde la rocola: el tono lo da el motor por la salida nueva, que aqui es el lazo que recorta desde -10)"
+  echo "== mide (la medida desde la rocola: la senal la da el motor por la salida nueva, que aqui es el lazo que recorta desde -10; y la salida verde aparte)"
   d=$(datos mide 'salida_nueva=1\nvolumen_db=-6\n')
-  escena mide "$d" 30 "7:pon 01 tono 440.mp3;9:mide;10:mira;27:medida;27.5:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=lazo_sal \
+  escena mide "$d" 72 "7:pon 01 tono 440.mp3;9:mide;10:mira;67:medida;67.5:mira;68:retraso-video" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=lazo_sal \
     ROCOLA_SALIDA_NUEVA_ENTRADA=lazo_ent LAZO_RECORTA_DB=-10
   o=$W/mide
-  sed 's/^/   ordenes: /' "$o/ordenes.log" | cut -c1-400
+  sed 's/^/   ordenes: /' "$o/ordenes.log" | cut -c1-300
+  sed 's/^/   guardada: /' "$d/rocola_medida_salida.txt" 2>/dev/null | grep -v '^   guardada: | [0-9]' | head -14
   si "mide: sale con 0" test "$(cat $o/salio)" = 0
-  si "mide: con una cancion sonando y el volumen del dueno en -6 dB, la medida va tal cual: recorta hasta -6, limpio en -10 y propone -11" \
-    bash -c "grep ' medida ' '$o/ordenes.log' | grep -q '0,0 dBFS: .*RECORTA.*-10,0 dBFS: .*limpio.*Propuesta: techo_dbtp=-11 '"
+  si "mide: con una cancion sonando y el volumen del dueno en -6 dB, la medida va tal cual: recorta hasta -9, limpio en -10 y propone -11" \
+    bash -c "grep ' medida ' '$o/ordenes.log' | grep -q '1 kHz 0,0 dBFS: .*RECORTA.*1 kHz -9,0 dBFS: .*RECORTA.*1 kHz -10,0 dBFS: .*limpio.*Propuesta: techo_dbtp=-11 '"
+  r=$(grep ' medida ' "$o/ordenes.log" | sed -n 's/.*Retraso: ida y vuelta \([0-9,]*\) ms = la tarjeta \([0-9,]*\) ms + el aparato \([0-9,]*\) ms.*/\1 \2 \3/p' | tr ',' '.')
+  si "mide: el retraso de ida y vuelta por el motor: la tarjeta (su bufer de 200 ms) y el aparato 15 ms ($r)" bash -c "set -- $r; python3 -c 'import sys; i,t,a=map(float,sys.argv[1:]); sys.exit(0 if 12<=a<=19 and 150<=t<=215 else 1)' \$1 \$2 \$3"
   si "mide: la bitacora lo apunta" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'medida del convertidor: .*techo_dbtp=-11'"
+  si "mide: guardada en rocola_medida_salida.txt (la salida, el techo y el retraso del aparato)" bash -c "grep -qx 'salida=lazo_sal' '$d/rocola_medida_salida.txt' && grep -qx 'techo=-11' '$d/rocola_medida_salida.txt' && grep -qE '^aparato_ms=1[2-9]' '$d/rocola_medida_salida.txt' && grep -q '^| Propuesta: techo_dbtp=-11' '$d/rocola_medida_salida.txt'"
+  v=$(sed -n 's/.* retraso-video \([0-9.]*\) s medido.*/\1/p' "$o/ordenes.log")
+  si "mide: el audio-delay de los videos, medido (la tarjeta y el aparato medidos: $v s; el calculado, 0,277)" python3 -c "import sys; sys.exit(0 if 0.24 <= float('${v:-0}') <= 0.31 else 1)"
   si "mide: la tarjeta siguio abierta (una apertura)" bash -c "grep ' mira ' '$o/ordenes.log' | tail -1 | grep -q 'aperturas 1, caidas 0'"
+  # la salida verde de la placa: abierta aparte (aqui el lazo, recortando desde -6), con la musica sonando por la salida nueva (la tarjeta con reloj)
+  d=$(datos verde 'salida_nueva=1\n')
+  escena verde "$d" 70 "7:pon 01 tono 440.mp3;7.3:pon 01 tono 1000.mp3;7.6:pon 01 tono 2000.mp3;9:mide-verde;66:medida-verde;66.5:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba \
+    ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_VERDE=lazo_sal ROCOLA_SALIDA_NUEVA_ENTRADA=lazo_ent LAZO_RECORTA_DB=-6
+  o=$W/verde
+  python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"; grep TRAMO "$o/analisis.txt" | sed 's/^/   analisis: /'
+  grep ' medida-verde ' "$o/ordenes.log" | sed 's/ || /\n   /g' | grep -E 'Retraso|Propuesta|Salida' | sed 's/^/   /' | cut -c1-200
+  si "verde: medida aparte (desde la rocola, aparte): recorta desde -6 y propone -7" bash -c "grep ' medida-verde ' '$o/ordenes.log' | grep -q 'desde la rocola, aparte.*1 kHz -6,0 dBFS: .*limpio.*Propuesta: techo_dbtp=-7 '"
+  si "verde: guardada aparte (rocola_medida_verde.txt) y la del convertidor no" bash -c "grep -qx 'techo=-7' '$d/rocola_medida_verde.txt' && [ ! -e '$d/rocola_medida_salida.txt' ]"
+  si "verde: la musica siguio sonando por la salida nueva mientras (los tres tonos, una apertura)" bash -c "grep -q '^TRAMO f=440 ' '$o/analisis.txt' && grep -qE '^TRAMO f=(999|1000|1001) ' '$o/analisis.txt' && grep -qE '^TRAMO f=(1999|2000|2001) ' '$o/analisis.txt' && [ \$(grep -c ' PREPARA ' '$o/registro.txt') = 1 ]"
 fi
 
 # ---------------------------------------------------------------- prueba (una prueba de sonido sola por el mismo flujo)
@@ -314,17 +368,97 @@ for k in range(n // t):
         v = struct.unpack_from('<i', b, i * 8)[0] / 2147483648.0; s += v * v
     db = 10 * math.log10(max(1e-20, s / len(range(k * t, (k + 1) * t, 7))))
     bloques.append(db)
-ruido = sum(1 for x in bloques if -28 < x < -12)
+ruido = sum(1 for x in bloques if -24 < x < -6)
 print("%.1f %.1f" % (ruido / 10.0, len(bloques) / 10.0))
 PY
 )
-  echo "   billar: segundos con ruido de -20 dB eficaces / segundos sonados: $r"
+  echo "   billar: segundos con ruido (unos -13 dB eficaces) / segundos sonados: $r"
+  python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"
   si "billar: sale con 0" test "$(cat $o/salio)" = 0
   si "billar: las bandas por la salida nueva, solas («prueba de sonido «billar: las 8 bandas en mono» (sola, ganancia 0.0 dB, con el volumen del dueno)» y «(por la salida nueva)»)" \
-    bash -c "grep -F '[salida_nueva]' '$b' | grep -q 'prueba de sonido «billar: las 8 bandas en mono» (sola, ganancia 0.0 dB, con el volumen del dueno)' && grep -q 'suenan las 8 bandas en mono para afinar con el celular (por la salida nueva)' '$b'"
+    bash -c "grep -F '[salida_nueva]' '$b' | grep -q 'prueba de sonido «billar: las 8 bandas en mono» (sola, ganancia 0.0 dB, con el volumen del dueno)' && grep -q 'suenan las 8 bandas en mono para afinar con el celular (por la salida nueva;' '$b'"
+  nb=$(sed -n 's/.*suenan las 8 bandas en mono para afinar con el celular (por la salida nueva; \([-0-9.]*\) dB eficaces.*/\1/p' "$b" | tail -1)
+  si "billar: las bandas a unos C - 12 dB eficaces ($nb; C = -1) sin que ningun pico pase de C (pico $(sed -n 's/^PICO //p' $o/analisis.txt) dBFS)" \
+    bash -c "python3 -c 'import sys; v=float(sys.argv[1]); sys.exit(0 if -15.5 <= v <= -12.9 else 1)' '${nb:-0}' && awk '/^PICO/ {exit !(\$2 <= -1.0 && \$2 > -4)}' '$o/analisis.txt'"
   si "billar: el ruido sono entre 8 y 13 s (dos bandas, la segunda cortada por Esc): $r" bash -c "set -- $r; python3 -c 'import sys; v=float(sys.argv[1]); sys.exit(0 if 8 <= v <= 13 else 1)' \$1"
   si "billar: la tarjeta, abierta una vez (S32_LE a 44 100 Hz)" bash -c "[ \$(grep -c ' PREPARA ' '$o/registro.txt') = 1 ] && ! grep -v 'rate=44100 ch=2 fmt=10 ' '$o/registro.txt' | grep -q ."
   si "billar: la captura de la hojita con la banda que suena" test -s "$o/bandas.png"
+fi
+
+# ---------------------------------------------------------------- ajuste (la senal para ajustar el amplificador)
+if [[ " $partes " == *" ajuste "* ]]; then
+  echo "== ajuste (ruido rosa en mono a T y rafagas de 80 Hz y 1 kHz con el pico en C, con el volumen digital en 0 dB aunque el del dueno este en -6)"
+  for c in normal billar; do
+    d=$(datos ajuste-$c 'salida_nueva=1\nvolumen_db=-6\n')
+    if [ $c = billar ]; then printf 'noche=0\r\nlocal_auto=1\r\n' > "$d/rocola_config.txt"; else printf 'noche=0\r\n' > "$d/rocola_config.txt"; fi
+    escena ajuste-$c "$d" 28 "7:ajuste;9:ajuste-mira;16:ajuste-mira;24:ajuste-mira;24.5:ajuste-para;25.5:ajuste-mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj
+    o=$W/ajuste-$c
+    sed 's/^/   ordenes: /' "$o/ordenes.log" | cut -c1-200
+    grep -F '[salida_nueva]' "$d/rocola_os_bitacora.txt" | grep 'ajustar' | sed 's/^/   bit: /' | cut -c1-260
+    python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"; grep -E 'PICO|TRAMO f=(7[0-9]|8[0-9]|9[0-9][0-9]|10[0-9][0-9]) ' "$o/analisis.txt" | head -6 | sed 's/^/   analisis: /'
+    # el ruido: 3 s desde que empieza (antes de la primera rafaga, a los 3,5 s), con el ebur128 de ffmpeg; mono; lo grave frente a lo medio
+    python3 - "$o/sonado.raw" "$o/ruido.wav" > "$o/ruido.txt" <<'PY'
+import sys, wave, numpy as np
+d = np.frombuffer(open(sys.argv[1], 'rb').read(), dtype='<i4').reshape(-1, 2).astype(np.float64) / 2.0**31
+nz = np.flatnonzero(np.abs(d[:, 0]) > 1e-5)
+a = nz[0] + int(0.3 * 44100); b = a + 3 * 44100
+x = d[a:b]
+w = wave.open(sys.argv[2], 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()); w.close()
+f = np.fft.rfft(x[:, 0] * np.hanning(len(x))); p = np.abs(f) ** 2; hz = np.fft.rfftfreq(len(x), 1 / 44100)
+def banda(a, b): return p[(hz >= a) & (hz < b)].sum()
+print("MONO %d" % int(np.max(np.abs(d[nz[0]:nz[-1], 0] - d[nz[0]:nz[-1], 1])) * 2**31))
+print("GRAVE %.1f" % (10 * np.log10(banda(20, 40) / banda(400, 800))))
+PY
+    i=$(ffmpeg -nostats -hide_banner -i "$o/ruido.wav" -af ebur128 -f null - 2>&1 | awk '/Integrated loudness:/{f=1} f && /I:/{print $2; exit}')
+    echo "   ruido: $(tr '\n' ' ' < $o/ruido.txt) I=$i LUFS"
+    si "ajuste $c: sale con 0" test "$(cat $o/salio)" = 0
+    si "ajuste $c: el ruido a -18 LUFS (ffmpeg: $i) aunque el volumen del dueno este en -6 dB" python3 -c "import sys; sys.exit(0 if abs(float('${i:-0}') + 18.0) <= 0.5 else 1)"
+    si "ajuste $c: en mono (los dos lados iguales, salvo el tramado de 24 bits)" bash -c "awk '/^MONO/ {exit !(\$2 <= 600)}' '$o/ruido.txt'"
+    si "ajuste $c: las rafagas de 80 Hz y de 1 kHz con el pico en -1 dBFS (eficaz -4: $(grep -E 'TRAMO f=(79|80|81) ' $o/analisis.txt | head -1 | sed 's/.*db=//') y $(grep -E 'TRAMO f=(999|1000|1001) ' $o/analisis.txt | head -1 | sed 's/.*db=//'); pico $(sed -n 's/^PICO //p' $o/analisis.txt))" \
+      bash -c "awk '/^TRAMO f=(79|80|81) /{split(\$5,a,\"=\"); if (a[2] > -4.4 && a[2] < -3.6) n++} /^TRAMO f=(999|1000|1001) /{split(\$5,a,\"=\"); if (a[2] > -4.4 && a[2] < -3.6) m++} END{exit !(n >= 1 && m >= 1)}' '$o/analisis.txt' && awk '/^PICO/ {exit !(\$2 <= -0.95 && \$2 >= -1.15)}' '$o/analisis.txt'"
+    if [ $c = billar ]; then
+      si "ajuste billar: con la curva del billar (lo de 20 a 40 Hz, mas de 20 dB bajo lo de 400 a 800 Hz) y lo dice" bash -c "awk '/^GRAVE/ {exit !(\$2 < -20)}' '$o/ruido.txt' && grep -q 'ruido rosa en mono a -18 LUFS con la curva del billar' '$d/rocola_os_bitacora.txt'"
+    else
+      si "ajuste normal: ruido rosa (lo de 20 a 40 Hz parejo con lo de 400 a 800 Hz, a 4 dB) y la bitacora lo dice (con el volumen digital en 0 dB)" bash -c "awk '/^GRAVE/ {exit !(\$2 > -4 && \$2 < 4)}' '$o/ruido.txt' && grep -q 'senal para ajustar el amplificador: ruido rosa en mono a -18 LUFS (pico real .*con el pico en -1 dBFS, con el volumen digital en 0 dB' '$d/rocola_os_bitacora.txt'"
+    fi
+    si "ajuste $c: lo que dice la hoja (el ruido, sonando) y despues de parar" bash -c "grep -q 'ajuste-mira Ruido rosa en mono a -18 LUFS.*\[sonando\]' '$o/ordenes.log' && grep -q 'ajuste-mira Se paró' '$o/ordenes.log'"
+  done
+fi
+
+# ---------------------------------------------------------------- salud (P11, con la cadena nueva A) y el techo con el nivel (P8)
+if [[ " $partes " == *" salud "* ]]; then
+  echo "== salud (la sonoridad de salida de cada cancion y su dispersion, un corte de la fuente, stream0, la ganancia constante, el techo con el nivel)"
+  # tres canciones de 32 s de ruido rosa a tres niveles y tres frecuencias, cada una en su disco (sin racha de disco)
+  d=$(datos salud 'salida_nueva=1\ncadena_nueva=1\n'); printf 'noche=0\r\n' > "$d/rocola_config.txt"
+  k=0; for x in "Ruido Uno/Disco A/01 ruido a:44100:0.5" "Ruido Dos/Disco B/01 ruido b:48000:0.22" "Ruido Tres/Disco C/01 ruido c:32000:0.11"; do
+    r=${x%%:*}; q=${x#*:}; hz=${q%%:*}; amp=${q#*:}; mkdir -p "$d/musica/$(dirname "$r")"
+    ffmpeg -hide_banner -loglevel error -y -f lavfi -i "anoisesrc=color=pink:amplitude=$amp:sample_rate=$hz:duration=32:seed=$((7 + k))" -ac 2 -c:a libmp3lame -b:a 192k "$d/musica/$r.mp3" || exit 1
+    k=$((k + 1))
+  done
+  escena salud "$d" 123 "8:pon 01 tono 440.mp3;8.3:pon 01 ruido a.mp3;8.6:pon 01 ruido b.mp3;8.9:pon 01 ruido c.mp3;20:constante;30:hambre 400;60:constante-mira;116:salud;117:techo -11;117.5:techo-texto;118.5:techo-texto;119:techo -1;119.5:mira" \
+    ROCOLA_OS=salida_nueva,salida_nueva-prueba,cadena_nueva,medida_nueva ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TARJETA=2
+  o=$W/salud; b="$d/rocola_os_bitacora.txt"
+  grep -F '[salida_nueva]' "$b" | grep -E 'salida de|CORTE|PASO DEL|Ganancia constante' | sed 's/^/   bit: /' | cut -c1-220
+  grep -E ' (salud|techo Techo|techo-texto|constante-mira) ' "$o/ordenes.log" | sed 's/ || /\n         /g; s/^/   ordenes: /' | cut -c1-260
+  si "salud: sale con 0" test "$(cat $o/salio)" = 0
+  si "salud: las tres de 32 s, medidas antes de sonar, salen a -18,00 LUFS (la bitacora: «salida de ...: medida y cabia»)" \
+    bash -c "[ \$(grep -F '[salida_nueva]' '$b' | grep -cE 'salida de «01 ruido [abc].mp3»: -1(7\.9[5-9]|8\.0[0-5]) LUFS \(objetivo -18, .*medida y cabia\)') = 3 ]"
+  si "salud: la dispersion de las que cabian, 0,05 LU o menos (meta 0,5) y lo dice la hoja" bash -c "grep ' salud ' '$o/ordenes.log' | grep -qE '3 medidas que cabían: .* dispersión 0,0[0-5] LU — bien'"
+  si "salud: un corte de la fuente («hambre 400»: unos 400 ms con ceros) contado y apuntado" bash -c "grep ' salud ' '$o/ordenes.log' | grep -qE 'Cortes de una fuente \(no llegó a tiempo\): 1 \((3[6-9][0-9]|4[0-4][0-9]) ms' && grep -F '[salida_nueva]' '$b' | grep -q 'CORTE DE UNA FUENTE (cancion: no llego a tiempo'"
+  si "salud: lo que Linux dice del aparato (el stream0 del PO100: S32_LE de 24 bits, ASYNC, 44100 Hz de verdad)" bash -c "grep ' salud ' '$o/ordenes.log' | grep -q 'Linux dice del aparato: sonando, S32_LE (24 bits), 2 canales, ASYNC (el reloj lo pone el convertidor).*frecuencia de verdad 44100 Hz'"
+  si "salud: nada sobre el techo" bash -c "grep ' salud ' '$o/ordenes.log' | grep -q 'Sobre el techo (-1 dBTP, antes del volumen): ninguna muestra'"
+  si "salud: la prueba de ganancia constante: vaiven de 0,1 dB o menos (BIEN)" bash -c "grep ' constante-mira ' '$o/ordenes.log' | grep -qE 'vaiven 0,0[0-9][0-9] dB — BIEN'"
+  si "techo: -11 pone el nivel con el (-11 - 17 = -28: pocas medidas, lo tipico) y -1 lo devuelve a -18" \
+    bash -c "grep ' techo Techo' '$o/ordenes.log' | head -1 | grep -q 'Techo -11 dBTP y con él el nivel -28 LUFS.*nivel_lufs=-28 techo_dbtp=-11' && grep ' techo Techo' '$o/ordenes.log' | tail -1 | grep -q 'nivel_lufs=-18 techo_dbtp=-1' && grep -qx 'nivel_lufs=-18' '$d/rocola_os.txt' && grep -qx 'techo_dbtp=-1' '$d/rocola_os.txt'"
+  si "techo: cuantas caben con el techo y el nivel de ahora (todas) y lo que propone" bash -c "grep ' techo-texto ' '$o/ordenes.log' | tail -1 | grep -qE 'Con techo -11 dBTP y nivel -28 LUFS caben el 100 % de tus [3-9] canciones medidas\. Para este techo, el nivel -28 LUFS'"
+  # lo que pasa del techo (con el de prueba en -40 dBFS: la musica pasa de el; solo se cuenta)
+  d=$(datos sobretecho 'salida_nueva=1\ncadena_nueva=1\n'); printf 'noche=0\r\n' > "$d/rocola_config.txt"
+  escena sobretecho "$d" 22 "7:pon 01 tono 440.mp3;20:mira;20.5:salud" ROCOLA_OS=salida_nueva,salida_nueva-prueba,cadena_nueva,medida_nueva ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TECHO_DB=-40
+  o=$W/sobretecho
+  python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"
+  si "sobre el techo (de prueba, -40): se cuenta y se apunta, y no toca el sonido (el tono sono a su nivel: $(grep 'TRAMO f=440' $o/analisis.txt | head -1 | sed 's/.*db=//') dBFS)" \
+    bash -c "grep -qE 'sobre el techo [1-9][0-9]* muestras' '$o/ordenes.log' && grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'PASO DEL TECHO' && grep ' salud ' '$o/ordenes.log' | grep -q 'MAL: la meta es cero' && awk '/^TRAMO f=440 /{split(\$5,a,\"=\"); exit !(a[2] > -21.5 && a[2] < -19)}' '$o/analisis.txt'"
 fi
 
 # ---------------------------------------------------------------- rendida (si la tarjeta no abre por hw:, la musica no se queda muda)
@@ -433,7 +567,8 @@ fi
 
 # ---------------------------------------------------------------- hoja (Ctrl+F4 -> Sonido, y encender con la prueba de 15 s)
 # (1024x768: la hoja en (29,2) y su cliente en (32,31), como en la prueba salida-audio; la pestana Sonido en (606,54), con la pestana Cadena (antes (712,54)); el bloque de la salida
-# nueva: «Encender/Apagar» en (639,616) y «Mas y medir el convertidor...» en (857,616))
+# nueva: «Encender/Apagar» en (639,616) y «Mas y medir el convertidor...» en (857,616); en su hoja -cliente en (42,68)- «Medir el convertidor...» en
+# (208,648) y «Ajustar el amplificador...» en (520,648))
 if [[ " $partes " == *" hoja "* ]]; then
   echo "== hoja (Ctrl+F4 -> Sonido: el bloque de la salida nueva; encender con «¿Se oye bien?»; sin contestar vuelve sola)"
   d=$(datos hoja)
@@ -446,8 +581,8 @@ if [[ " $partes " == *" hoja "* ]]; then
     bash -c "grep -qx 'salida_nueva=1' '$d/rocola_os.txt' && grep -qx 'antes=salida_nueva:0' '$d/rocola_salida_prueba.txt' && grep -qx 'nueva=salida_nueva:1' '$d/rocola_salida_prueba.txt'"
   si "hoja 1: se reabre conservando el estado (la marca del lanzador y sale con 0)" bash -c "grep -q 'se enciende la salida nueva' '$o/run/rocola-xp-reinicio' && [ \$(cat $o/salio) = 0 ]"
   # 2: como la reabre el lanzador: la salida nueva abre, pregunta y se contesta «Si» (Tab, Intro); despues la hoja y su hoja de «Mas»
-  escena hoja-2 "$d" 22 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_PULSA="5:9,5.3:13,8:17+115,10:clic:606:54,13:clic:857:616,17:27,18:27" \
-    ROCOLA_CAPTURA="11.5:$W/hoja-2/encendida.png,15.5:$W/hoja-2/mas.png"
+  escena hoja-2 "$d" 30 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_PULSA="5:9,5.3:13,8:17+115,10:clic:606:54,13:clic:857:616,16.5:clic:208:648,19:27,20:clic:520:648,23:27,24:27,25:27" \
+    ROCOLA_CAPTURA="11.5:$W/hoja-2/encendida.png,15.5:$W/hoja-2/mas.png,18.5:$W/hoja-2/medir.png,22.5:$W/hoja-2/ajustar.png"
   o=$W/hoja-2; b="$d/rocola_os_bitacora.txt"
   grep -F '[salida_audio]' "$b" | tail -3 | sed 's/^/   bit: /' | cut -c1-200
   si "hoja 2: abrio la salida nueva y preguntó; con «Si» queda encendida y sin la prueba" \
@@ -455,6 +590,8 @@ if [[ " $partes " == *" hoja "* ]]; then
   n1=$(difs $W/hoja-1/apagada.png $o/encendida.png 520 470 456 230); n2=$(difs $o/encendida.png $o/mas.png 40 40 900 600)
   si "hoja 2: el bloque cambia con la salida nueva encendida ($n1 puntos)" test "$n1" -gt 500
   si "hoja 2: «Mas y medir el DAC...» abre su hoja ($n2 puntos)" test "$n2" -gt 20000
+  n3=$(difs $o/mas.png $o/medir.png 40 40 900 600); n4=$(difs $o/mas.png $o/ajustar.png 40 40 900 600)
+  si "hoja 2: «Medir el convertidor...» y «Ajustar el amplificador...» abren las suyas ($n3 y $n4 puntos)" bash -c "[ $n3 -gt 20000 ] && [ $n4 -gt 20000 ]"
   si "hoja 2: rocola_error.txt sin fallos de Rocola OS" bash -c "! grep -q 'Rocola OS' '$d/rocola_error.txt' 2>/dev/null"
   # 3: la prueba otra vez y nadie contesta: a los 15 s vuelve sola a salida_nueva=0 y se reabre
   printf '# prueba\nantes=salida_nueva:0\nnueva=salida_nueva:1\narranques=0\n' > "$d/rocola_salida_prueba.txt"
@@ -463,7 +600,7 @@ if [[ " $partes " == *" hoja "* ]]; then
   si "hoja 3: nadie contesta: vuelve sola a salida_nueva=0, sin la prueba, y se reabre" \
     bash -c "grep -qx 'salida_nueva=0' '$d/rocola_os.txt' && [ ! -e '$d/rocola_salida_prueba.txt' ] && grep -qF 'sin confirmar salida_nueva:1: vuelve a salida_nueva:0' '$b' && [ -e '$o/run/rocola-xp-reinicio' ]"
   si "hoja 3: la captura de la pregunta" test -s "$o/pregunta.png"
-  mkdir -p "$W/capturas"; cp "$W/hoja-1/apagada.png" "$W/hoja-2/encendida.png" "$W/hoja-2/mas.png" "$W/hoja-3/pregunta.png" "$W/capturas/" 2>/dev/null
+  mkdir -p "$W/capturas"; cp "$W/hoja-1/apagada.png" "$W/hoja-2/encendida.png" "$W/hoja-2/mas.png" "$W/hoja-2/medir.png" "$W/hoja-2/ajustar.png" "$W/hoja-3/pregunta.png" "$W/capturas/" 2>/dev/null
 fi
 
 # ---------------------------------------------------------------- bitabit (con BASE: el programa de antes de la salida nueva)

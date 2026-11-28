@@ -3,8 +3,9 @@
 // la frecuencia de verdad, si tiene control de volumen por hardware), el volumen del dueno en dB, si actuo la proteccion, si los videos van
 // por la rocola y los avisos (la tarjeta guardada que no esta, o el RESPALDO si no abrio por hw:); desde el 28-11-2026 la salida nueva es la
 // unica (CADENA_NUEVA.md, «La cadena vieja borrada»): el boton de la izquierda ya no la enciende ni la apaga (sin «¿Se oye bien?»), dice
-// «Siempre encendida» en gris; «Más y medir el DAC...», una hoja con todo eso en grande, el volumen a mano y LA MEDIDA DEL CONVERTIDOR
-// (RocolaOs.SalidaNuevaMide.cs) con sus instrucciones.
+// «Siempre encendida» en gris; «Más y medir el DAC...», una hoja con todo eso en grande, el volumen a mano, la salud y, en sus propias hojas,
+// LA MEDIDA DEL CONVERTIDOR (RocolaOs.SalidaNuevaMide.cs) y LA SENAL PARA AJUSTAR EL AMPLIFICADOR (RocolaOs.SalidaNuevaAjuste.cs):
+// RocolaOs.SalidaNuevaHojaMas.cs.
 using System;
 using System.Drawing;
 using System.Globalization;
@@ -81,89 +82,7 @@ namespace Rocola
             return sb.ToString();
         }
 
-        // LA HOJA «SALIDA NUEVA» (modal, encima de Ctrl+F4): todo lo de la salida nueva, el volumen y la medida del convertidor
-        private void RocolaOsSalidaNuevaHoja(RocolaOsVentanaCtx x)
-        {
-            using (Hoja q = new Hoja(MarcoXp.Dialogo))
-            {
-                q.Text = "Rocola OS - Salida nueva";
-                q.ClientSize = new Size(940, 660);
-                q.BackColor = x.CFondo;
-                q.Font = x.FSub;
-                Rotulo lT = new Rotulo(); lT.SetBounds(22, 10, 600, 28); lT.BackColor = Color.Transparent; lT.ForeColor = Color.FromArgb(232, 238, 255); lT.Font = x.FTit; lT.Text = "La salida nueva";
-                Tarjeta tA = new Tarjeta(); tA.SetBounds(16, 48, 440, 548); tA.Titulo = "LO QUE ESTÁ ABIERTO"; tA.Acento = Color.FromArgb(150, 190, 255);
-                Tarjeta tM = new Tarjeta(); tM.SetBounds(472, 48, 452, 548); tM.Titulo = "MEDIR EL CONVERTIDOR"; tM.Acento = Color.FromArgb(255, 196, 120);
-                q.Controls.Add(lT); q.Controls.Add(tA); q.Controls.Add(tM);
-                // ---- lo abierto y el volumen
-                Rotulo lD = new Rotulo(); lD.SetBounds(16, 40, 408, 300); lD.BackColor = Color.Transparent; lD.ForeColor = x.CTexto; lD.Font = x.FDes;
-                Rotulo lV = new Rotulo(); lV.SetBounds(16, 350, 408, 20); lV.BackColor = Color.Transparent; lV.ForeColor = x.CTexto; lV.Font = x.FNom;
-                BotonPlano bMenos = new BotonPlano(); bMenos.SetBounds(16, 376, 128, 34); bMenos.Font = x.FBot; bMenos.Text = "- 1 dB";
-                BotonPlano bMas = new BotonPlano(); bMas.SetBounds(152, 376, 128, 34); bMas.Font = x.FBot; bMas.Text = "+ 1 dB";
-                BotonPlano bMudo = new BotonPlano(); bMudo.SetBounds(288, 376, 136, 34); bMudo.Font = x.FBot;
-                Rotulo lVi = new Rotulo(); lVi.SetBounds(16, 418, 408, 120); lVi.BackColor = Color.Transparent; lVi.ForeColor = x.CTenue; lVi.Font = x.FDes;
-                lVi.Text = "El volumen del dueño es el de los botones de atrás de la rocola: 1 dB por toque (apretado, unos 10 por segundo); el silencio con su tecla. "
-                    + "Es digital, en coma flotante, antes de la única cuantización a 24 bits; se guarda y vale al volver a arrancar. El control de la tarjeta se "
-                    + "puso una vez al 100 % y no se toca. La protección de 0 dBFS no debería actuar nunca: si actúa, se apunta (bitácora de Rocola OS).";
-                tA.Controls.Add(lD); tA.Controls.Add(lV); tA.Controls.Add(bMenos); tA.Controls.Add(bMas); tA.Controls.Add(bMudo); tA.Controls.Add(lVi);
-                // ---- la medida
-                Rotulo lI = new Rotulo(); lI.SetBounds(16, 40, 420, 170); lI.BackColor = Color.Transparent; lI.ForeColor = x.CTenue; lI.Font = x.FDes;
-                lI.Text = "1. Conecta un cable RCA de la SALIDA del convertidor (PROZOR) a la entrada de línea AZUL de la placa.\n"
-                    + "2. Apaga el amplificador o bájalo al mínimo: suenan tonos de 1 kHz de 0 a -20 dBFS (unos 12 s).\n"
-                    + "3. Mejor sin música: mientras mide, lo que suena sigue su curso en silencio.\n"
-                    + "4. «Medir»: graba la entrada, mide cuánto distorsiona cada nivel (THD+N) y dice desde dónde deja de recortar. "
-                    + "Propone el techo de la cadena nueva (techo_dbtp=): el nivel más alto limpio menos 1 dB.\n"
-                    + "(Desde la consola de mantenimiento: rocola-mide-dac.)";
-                BotonPlano bMide = new BotonPlano(); bMide.SetBounds(16, 216, 420, 38); bMide.Font = x.FBot; bMide.Relleno = Color.FromArgb(96, 70, 30); bMide.Borde = Color.FromArgb(200, 150, 72);
-                Rotulo lR = new Rotulo(); lR.SetBounds(16, 262, 420, 230); lR.BackColor = Color.Transparent; lR.ForeColor = x.CTexto; lR.Font = x.FDes;
-                BotonPlano bTecho = new BotonPlano(); bTecho.SetBounds(16, 498, 420, 36); bTecho.Font = x.FBot;
-                tM.Controls.Add(lI); tM.Controls.Add(bMide); tM.Controls.Add(lR); tM.Controls.Add(bTecho);
-                BotonPlano bOk = new BotonPlano(); bOk.SetBounds(784, 608, 140, 38); bOk.Font = x.FBot; bOk.Text = "Listo";
-                bOk.Relleno = Color.FromArgb(30, 96, 70); bOk.Borde = Color.FromArgb(72, 182, 132);
-                bOk.Click += delegate { q.Close(); };
-                q.Controls.Add(bOk);
-                string guardado = null;
-                Action pinta = delegate
-                {
-                    lD.Text = RocolaOsSalidaNuevaTexto(true);
-                    lV.Text = "Volumen del dueño: " + SalidaNueva.VolumenDb.ToString(CultureInfo.InvariantCulture) + " dB" + (SalidaNueva.Mudo ? " (en silencio)" : "");
-                    bool va = SalidaNueva.Va;
-                    bMenos.Enabled = va && SalidaNueva.VolumenDb > SalidaNueva.VolumenMinDb; bMas.Enabled = va && SalidaNueva.VolumenDb < SalidaNueva.VolumenMaxDb;
-                    bMudo.Text = SalidaNueva.Mudo ? "Quitar silencio" : "Silencio"; bMudo.Enabled = va;
-                    bool mide = SalidaNuevaMide.Midiendo;
-                    bMide.Text = mide ? "Midiendo... " + (int)(SalidaNuevaMide.Avance * 100) + " %" : "Medir el convertidor (unos 15 s)";
-                    bMide.Enabled = va && SalidaNueva.Abierta && !mide;
-                    SalidaNuevaMide.Informe inf = SalidaNuevaMide.Ultimo;
-                    string tr = !va ? "Necesita la salida nueva encendida y abierta (o «rocola-mide-dac» desde la consola de mantenimiento)."
-                        : mide ? SalidaNuevaMide.Estado : inf != null ? inf.Texto() : SalidaNuevaMide.Estado;
-                    lR.Text = tr;
-                    bool hayTecho = inf != null && !double.IsNaN(inf.Techo);
-                    bool clave = RocolaOs.ClaveDe("techo_dbtp") != null;
-                    bTecho.Text = guardado ?? (hayTecho ? (clave ? "Guardar techo_dbtp=" + inf.Techo.ToString("0", CultureInfo.InvariantCulture) : "techo_dbtp=" + inf.Techo.ToString("0", CultureInfo.InvariantCulture) + " (la cadena nueva aún no lo lee)") : "Guardar el techo (después de medir)");
-                    bTecho.Enabled = hayTecho && clave && guardado == null;
-                    bMenos.Invalidate(); bMas.Invalidate(); bMudo.Invalidate(); bMide.Invalidate(); bTecho.Invalidate();
-                };
-                bMenos.Click += delegate { SalidaNueva.CambiaVolumen(-1, false); pinta(); };
-                bMas.Click += delegate { SalidaNueva.CambiaVolumen(1, false); pinta(); };
-                bMudo.Click += delegate { SalidaNueva.CambiaVolumen(0, true); pinta(); };
-                bMide.Click += delegate { guardado = null; SalidaNuevaMide.EmpiezaEnLaRocola(); pinta(); };
-                bTecho.Click += delegate
-                {
-                    SalidaNuevaMide.Informe inf = SalidaNuevaMide.Ultimo;
-                    if (inf == null || double.IsNaN(inf.Techo)) return;
-                    string v = inf.Techo.ToString("0", CultureInfo.InvariantCulture);
-                    guardado = RocolaOs.PonAjuste("techo_dbtp", v) ? "Guardado: techo_dbtp=" + v : "No se pudo guardar techo_dbtp=" + v;
-                    RocolaOs.Apunta(SalidaNueva.NombreFuncion, guardado + " (de la medida del convertidor)");
-                    pinta();
-                };
-                q.TeclaAntes += delegate (PulsoTecla ke) { if (ke.KeyCode == Tecla.Escape) q.Close(); };
-                MonedaTambienAqui(q);
-                Reloj r = new Reloj("RocolaOs:salida-nueva-hoja", null); r.Interval = 500;
-                r.Tick += delegate { try { pinta(); } catch { } };
-                r.Start();
-                pinta();
-                q.MuestraModal(this);
-                r.Stop(); r.Dispose();
-            }
-        }
+        // LA HOJA «SALIDA NUEVA» (modal, encima de Ctrl+F4): RocolaOs.SalidaNuevaHojaMas.cs (lo abierto, la salud, medir el convertidor y la
+        // senal para ajustar el amplificador)
     }
 }

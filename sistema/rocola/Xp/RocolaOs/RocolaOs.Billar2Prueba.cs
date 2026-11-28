@@ -7,12 +7,17 @@
 //               eco previo de un golpe de bombo
 //   curva       la curva del billar sola (objetivo + afinacion + claridad) contra lo pedido; total: con el paso alto
 //   noche       el corte de noche en la misma curva: dia, noche entera, a medias y una rampa sin escalones
-//   bajo        el bajo virtual: homogeneo (a -20 y a 0 dBFS, 20 dB exactos), sin continua, sin aliasing (nada fuera de los armonicos)
+//   bajo        el bajo virtual por bandas (impares y pares): encendido de fabrica, las bandas suman la fuente, sus armonicos con una nota
+//               (y en pares sin los impares), homogeneo (a -20 y a 0 dBFS, 20 dB exactos), sin continua, sin aliasing (nada fuera de los
+//               armonicos), la intermodulacion con dos notas (bajo y bombo de cumbia y banda) contra el de antes (|x| de todo junto), lo que sale
+//               y el eco previo de un bombo
 //   constante   ganancia constante: ruido rosa con escalones de +-10 dB, cada pieza y todo junto, contra la misma sin escalones (y un compresor
 //               de juguete, que tiene que fallar: la prueba si ve la dinamica)
 //   disco       disco continuo: dos pistas seguidas contra una sola, sin escalon ni chasquido en el cambio (y sin heredar, el escalon que habria)
 //   afinacion   la afinacion de varios puntos (formas, recorte de los extremos, huecos, topes)
 //   guarda DIR  la afinacion y los ajustes en rocola_os.txt de DIR (con ROCOLA_OS=billar_nuevo y ROCOLA_DATOS=DIR): guardar y volver a leer
+//   pasa E S B  (herramienta) un archivo crudo en coma flotante estereo de 44,1 kHz (E) por el tramo B de fabrica, con el bajo virtual (B = 1) o
+//               sin el (0), a S (crudo en coma flotante estereo): para mirar con las cuentas de otras pruebas lo que hace el tramo solo
 //   cpu         lo que cuesta (ms de procesador por segundo de musica, la mejor de 3) y lo que tarda el diseno
 using System;
 using System.Collections.Generic;
@@ -52,6 +57,7 @@ namespace Rocola
                     case "afinacion": Afinacion(); break;
                     case "guarda": if (i + 1 < a.Length) Guarda(a[++i]); else { Si("guarda: falta la carpeta", false); } break;
                     case "cpu": Cpu(); break;
+                    case "pasa": if (i + 3 < a.Length) PasaArchivo(a[++i], a[++i], a[++i] == "1"); else { Si("pasa: faltan ENTRADA SALIDA BAJO", false); } break;
                     default: Console.Error.WriteLine("parte desconocida: " + p); return 2;
                 }
             }
@@ -356,54 +362,229 @@ namespace Rocola
             Si("noche: la mezcla en rampa (0 a 1 en 2 s, tomada por bloque y en linea recta dentro de el): el paso mas grande entre dos muestras es " + N(salto / natural, "0.000") + " del de un tono de 95 Hz", salto <= natural * 1.02);
         }
 
-        // ================================================================ bajo virtual
+        // ================================================================ bajo virtual (por bandas, 28-11-2026)
+        // lo que suma el bajo virtual = lo que sale con el menos lo que sale sin el (todo lo demas es lineal e igual en los dos)
+        private static float[] SoloBajo(RocolaOsBillar2Params con, float[] mono)
+        {
+            RocolaOsBillar2Params sin = con.Copia(); sin.BajoVirtual = false;
+            float[] e = Estereo(mono, mono);
+            float[] oc = Izquierdo(Pasa(con, e)), os = Izquierdo(Pasa(sin, e));
+            float[] d = new float[mono.Length]; for (int i = 0; i < d.Length; i++) d[i] = oc[i] - os[i];
+            return d;
+        }
+        private static RocolaOsBillar2Params ConBajo(int modo, double db = RocolaOsBillar2Bajo.MezclaDeFabricaDb)
+        {
+            RocolaOsBillar2Params p = Completa(true); p.BajoModo = modo; p.BajoVirtualDb = db; return p;
+        }
+        // EL DE ANTES (hasta el 28-11-2026), para comparar: |x| de toda la fuente junta (la fuente ideal: 1 - |paso alto| sin lo de debajo de 25 Hz,
+        // de fase cero, sobre la senal periodica) y sus filtros de despues a la tasa entera (paso alto de 4.o en 80 Hz y paso bajo de 2.o en 320 Hz),
+        // con su mezcla (el 2.o armonico a 'db' de la nota)
+        private static float[] BajoDeAntes(float[] x, int periodo, double db)
+        {
+            double[] u = new double[periodo]; for (int i = 0; i < periodo; i++) u[i] = x[i];
+            RocolaOsBillar2Fft f = new RocolaOsBillar2Fft(periodo);
+            double[] re = new double[periodo / 2 + 1], im = new double[periodo / 2 + 1];
+            f.Adelante(u, 0, re, im);
+            for (int k = 0; k <= periodo / 2; k++)
+            {
+                double hz = (double)k * Tasa / periodo, g = (1.0 - RocolaOsBillar2Curva.PasoAlto(hz, 80)) * RocolaOsBillar2Curva.PasoAlto2(hz, RocolaOsBillar2Bajo.FuenteBajoHz);
+                re[k] *= g; im[k] *= g;
+            }
+            f.Atras(re, im, u, 0);
+            RocolaOsBillar2Bajo.Coefs c = RocolaOsBillar2Bajo.Coefs.Para(Tasa, 80);
+            double[] z = new double[6];
+            double k2 = Math.Pow(10.0, db / 20.0) / (4.0 / (3.0 * Math.PI));
+            float[] y = new float[x.Length];
+            for (int i = 0; i < x.Length; i++) y[i] = (float)(k2 * c.Uno(z, Math.Abs(u[i % periodo])));
+            return y;
+        }
+        // EL ESPECTRO de 'fftN' cuadros desde 'desde' (amplitud de cada bin; la senal tiene periodos justos en la ventana: sin ventana)
+        private static double[] Espectro(float[] x, int desde, int fftN)
+        {
+            double[] u = new double[fftN]; for (int i = 0; i < fftN; i++) u[i] = x[desde + i];
+            double[] re = new double[fftN / 2 + 1], im = new double[fftN / 2 + 1];
+            new RocolaOsBillar2Fft(fftN).Adelante(u, 0, re, im);
+            double[] a = new double[fftN / 2 + 1]; for (int k = 0; k <= fftN / 2; k++) a[k] = 2.0 * Math.Sqrt(re[k] * re[k] + im[k] * im[k]) / fftN;
+            return a;
+        }
+        // LO QUE SALE CON DOS NOTAS (bins k1 y k2 de la ventana): la energia de la intermodulacion (p·k1 + q·k2 con p y q no nulos, hasta 8) y de lo
+        // demas (ni armonico ni intermodulacion: aliasing o imagenes) frente a la de los armonicos de las dos, en dB; y lo mas fuerte que no es armonico
+        private static void Reparte(double[] a, int k1, int k2, int fftN, out double imd, out double otro, out string fuerte)
+        {
+            double harm = 0, im = 0, ot = 0, tope = 0; for (int b = 1; b < a.Length; b++) tope = Math.Max(tope, a[b]);
+            double mf = 0; int bf = 0; bool fImd = false;
+            int hasta = (int)(1200.0 * fftN / Tasa);
+            for (int b = 1; b <= hasta && b < a.Length; b++)
+            {
+                if (a[b] < tope * 1e-6) continue;   // (debajo de -120 dB del mas fuerte: el redondeo)
+                double e = a[b] * a[b];
+                if (b % k1 == 0 || (k2 > 0 && b % k2 == 0)) { harm += e; continue; }
+                bool esImd = false;
+                if (k2 > 0) for (int pp = -8; pp <= 8 && !esImd; pp++) { if (pp == 0) continue; int r = b - pp * k1; if (r != 0 && r % k2 == 0 && Math.Abs(r / k2) <= 8) esImd = true; }
+                if (esImd) im += e; else ot += e;
+                if (a[b] > mf) { mf = a[b]; bf = b; fImd = esImd; }
+            }
+            imd = im > 0 ? 10 * Math.Log10(im / harm) : -999; otro = ot > 0 ? 10 * Math.Log10(ot / harm) : -999;
+            fuerte = bf > 0 ? N(bf * (double)Tasa / fftN, "0.0") + " Hz (" + (fImd ? "intermodulacion" : "otro") + ") a " + N(Db(mf / tope), "0.0") + " dB del mas fuerte" : "nada";
+        }
+        // las componentes mas fuertes de lo que sale (Hz, dB frente a 'refAmp', que es: armonico de cual, o intermodulacion)
+        private static string Componentes(double[] a, int k1, int k2, int fftN, double refAmp, int cuantas)
+        {
+            List<int> bins = new List<int>();
+            int hasta = (int)(700.0 * fftN / Tasa);
+            for (int b = 2; b < hasta; b++) if (a[b] > a[b - 1] && a[b] >= a[b + 1] && a[b] > refAmp * 1e-4) bins.Add(b);
+            bins.Sort((x, y) => a[y].CompareTo(a[x]));
+            string t = "";
+            for (int i = 0; i < Math.Min(cuantas, bins.Count); i++)
+            {
+                int b = bins[i];
+                string que = b % k1 == 0 ? (b / k1) + ".o de " + N(k1 * (double)Tasa / fftN, "0.0") : (k2 > 0 && b % k2 == 0) ? (b / k2) + ".o de " + N(k2 * (double)Tasa / fftN, "0.0") : "INTERMODULACION";
+                t += (i > 0 ? "; " : "") + N(b * (double)Tasa / fftN, "0.0") + " Hz " + N(Db(a[b] / refAmp), "0.0") + " dB (" + que + ")";
+            }
+            return t;
+        }
+
         private static void Bajo()
         {
-            RocolaOsBillar2Params con = Completa(true), sin = Completa(false);
+            // ---- lo de fabrica y el diseno
+            Si("bajo: de fabrica ENCENDIDO, impares y -10 dB (billar_bajo_virtual=" + RocolaOs.Ajuste(RocolaOsBillar2.KBajo) + ", _modo=" + RocolaOs.Ajuste(RocolaOsBillar2.KBajoModo) + ", _db=" + RocolaOs.Ajuste(RocolaOsBillar2.KBajoDb) + ")",
+                RocolaOs.Ajuste(RocolaOsBillar2.KBajo) == "1" && RocolaOs.Ajuste(RocolaOsBillar2.KBajoModo) == "impares" && RocolaOs.Ajuste(RocolaOsBillar2.KBajoDb) == "-10"
+                && RocolaOsBillar2.ParamsDeAjustes().BajoVirtual && RocolaOsBillar2.ParamsDeAjustes().BajoModo == RocolaOsBillar2Bajo.ModoImpares);
+            RocolaOsBillar2Params con = ConBajo(RocolaOsBillar2Bajo.ModoImpares), sin = Completa(false);
             RocolaOsBillar2Diseno dc = RocolaOsBillar2Diseno.Para(Tasa, con), ds = RocolaOsBillar2Diseno.Para(Tasa, sin);
-            Si("bajo: el diseno con y sin el bajo virtual tiene el mismo filtro de dia (K " + dc.K + " y " + ds.K + ")", dc.K == ds.K && dc.TapsDia.Length == ds.TapsDia.Length);
-            string tf = ""; foreach (double f in new[] { 20.0, 40, 80, 160, 320, 640, 1280 }) tf += " " + N(f, "0") + " " + N(Db(dc.Bajo.Respuesta(Tasa, f)), "0.0");
-            Info("bajo: los filtros de los armonicos (paso alto 24 dB/oct en 80 Hz, paso bajo 12 dB/oct en 320 Hz), dB:" + tf);
-            // un tono de 67 periodos en 65 536 cuadros (45,08 Hz), estable: lo que el bajo virtual suma = con - sin
+            Si("bajo: el diseno con y sin el bajo virtual tiene el mismo filtro de dia (K " + dc.K + " y " + ds.K + ")", dc.K == ds.K && dc.TapsDia.Length == ds.TapsDia.Length && dc.Bajo != null);
+            RocolaOsBillar2Bajo.Banco bb = dc.Bajo;
+            Info("bajo: " + bb.Bandas + " bandas de 1/3 de octava (" + bb.Bandas_Texto() + " Hz), a 1/" + bb.D + " de la tasa (" + N(bb.TasaBaja, "0") + " Hz, FFT compleja de " + bb.M
+                + "), cada banda +-" + bb.Kb + " coeficientes (" + N(bb.Kb * 1000.0 / Tasa, "0") + " ms), el paso bajo de vuelta +-" + bb.Ku + "; bins +0.." + bb.KP + " y -1..-" + bb.KN + " de la FFT de " + bb.N);
+            // las bandas suman la fuente entera (sus pesos suman 1 y sus FIR, el FIR de la fuente)
+            double peor = 0;
+            for (double f = 5; f < 2000; f *= 1.01) { double sp = 0; for (int b = 0; b < bb.Bandas; b++) sp += bb.Peso(b, f); peor = Math.Max(peor, Math.Abs(sp - 1)); }
+            Si("bajo: los pesos de las bandas suman 1 (a lo mas " + peor.ToString("0.0e0", CultureInfo.InvariantCulture) + " de 5 Hz a 2 kHz)", peor < 1e-12);
+            double peorF = 0, fuenteMax = 0;
+            for (int k = 1; k <= bb.KP; k++)
+            {
+                double hz = (double)k * Tasa / bb.N, g = 0;
+                for (int b = 0; b < bb.Bandas; b++) g += bb.Gp[b][k];
+                double ideal = 2.0 * (1.0 - RocolaOsBillar2Curva.PasoAlto(hz, 80)) * RocolaOsBillar2Curva.PasoAlto2(hz, RocolaOsBillar2Bajo.FuenteBajoHz);
+                peorF = Math.Max(peorF, Math.Abs(g - ideal)); fuenteMax = Math.Max(fuenteMax, ideal);
+            }
+            Si("bajo: la suma de las bandas (analiticas: el doble en las frecuencias positivas) es la fuente (la de +-" + N(bb.Kb * 1000.0 / Tasa, "0") + " ms): a lo mas " + N(peorF / fuenteMax, "0.0000") + " de su maximo (" + N(Db(1 + peorF / fuenteMax), "0.00") + " dB)", peorF < 0.02 * fuenteMax);
+            string tf = ""; foreach (double f in new[] { 20.0, 40, 80, 160, 320, 640, 1280 }) tf += " " + N(f, "0") + " " + N(Db(bb.Post.Respuesta(f)), "0.0");
+            Info("bajo: los filtros de despues, a la tasa baja (paso alto 24 dB/oct en 80 Hz, paso bajo 12 dB/oct en 320 Hz), dB:" + tf);
+            string tu = ""; foreach (double f in new[] { 500.0, 1000, 1378, 2000, 2756, 3500, 3858, 5512, 8000 }) { int k = (int)Math.Round(f * bb.N / Tasa); tu += " " + N(f, "0") + " " + N(Db(bb.Ufac[Math.Min(k, bb.N / 2)] / (bb.D * RocolaOsBillar2Bajo.Mezcla(bb.MezclaDb))), "0.0"); }
+            Info("bajo: el paso bajo de vuelta a la tasa entera, dB:" + tu);
+
+            // ---- UNA NOTA: sus armonicos (y nada mas), en los dos modos
             int fftN = 65536, k0 = 67; double f0 = k0 * (double)Tasa / fftN;
             int n = 4 * Tasa;
-            double[] arm = new double[2]; float[][] bv = new float[2][];
-            for (int a = 0; a < 2; a++)
+            foreach (int modo in new[] { RocolaOsBillar2Bajo.ModoImpares, RocolaOsBillar2Bajo.ModoPares })
             {
-                double amp = a == 0 ? 0.1 : 1.0;   // -20 dBFS y 0 dBFS
-                float[] s = Seno(n, f0, amp);
-                float[] oc = Izquierdo(Pasa(con, Estereo(s, s))), os = Izquierdo(Pasa(sin, Estereo(s, s)));
-                float[] d = new float[n]; for (int i = 0; i < n; i++) d[i] = oc[i] - os[i];
-                bv[a] = d;
-                arm[a] = Tono(d, Tasa, Tasa + fftN, 2 * f0);
+                string nm = RocolaOsBillar2Bajo.NombreModo(modo);
+                RocolaOsBillar2Params pm = ConBajo(modo);
+                float[][] bv = new float[2][];
+                double[] arm2 = new double[2];
+                for (int a = 0; a < 2; a++)
+                {
+                    float[] s1 = Seno(n, f0, a == 0 ? 0.1 : 1.0);
+                    bv[a] = SoloBajo(pm, s1);
+                    arm2[a] = Tono(bv[a], Tasa, Tasa + fftN, 2 * f0);
+                }
+                double dif = Db(arm2[1]) - Db(arm2[0]);
+                Si("bajo " + nm + ": homogeneo: el 2.o armonico a 0 dBFS y a -20 dBFS se lleva " + N(dif, "0.0000") + " dB (20 exactos)", Math.Abs(dif - 20.0) < 0.001);
+                double maxRel = 0, ref1 = Pico(bv[1]);
+                for (int i = 0; i < n; i++) maxRel = Math.Max(maxRel, Math.Abs(bv[1][i] - 10.0 * bv[0][i]));
+                Si("bajo " + nm + ": y muestra a muestra: lo de 0 dBFS es 10 veces lo de -20 (" + (maxRel / ref1).ToString("0.0e0", CultureInfo.InvariantCulture) + " del pico)", maxRel < 1e-5 * ref1);
+                double[] h = new double[7];
+                for (int q = 1; q <= 6; q++) h[q] = Db(Tono(bv[1], Tasa, Tasa + fftN, q * f0));
+                Info("bajo " + nm + ": una nota de " + N(f0, "0.0") + " Hz a 0 dBFS (la fuente toma " + N(Db(1 - RocolaOsBillar2Curva.PasoAlto(f0, 80)), "0.0") + " dB): sus armonicos, frente a la nota: 1.o "
+                    + N(h[1], "0.0") + " · 2.o " + N(h[2], "0.0") + " · 3.o " + N(h[3], "0.0") + " · 4.o " + N(h[4], "0.0") + " · 5.o " + N(h[5], "0.0") + " · 6.o " + N(h[6], "0.0") + " dB");
+                Si("bajo " + nm + ": el 2.o armonico sale donde dice la mezcla (-10; con la fuente y los filtros de despues, de -10 a -13 dB de la nota: " + N(h[2], "0.0") + ")", h[2] > -13.5 && h[2] < -9.5);
+                if (modo == RocolaOsBillar2Bajo.ModoImpares)
+                    Si("bajo impares: el 3.o y el 4.o estan (el oido arma la nota que se toco, no la octava de arriba): 3.o a " + N(h[3] - h[2], "+0.0;-0.0") + " dB del 2.o (0,6 = -4,4 mas los filtros), 4.o a " + N(h[4] - h[2], "+0.0;-0.0"),
+                        h[3] - h[2] > -7 && h[3] - h[2] < -1 && h[4] - h[2] > -17 && h[4] - h[2] < -10);
+                else
+                    Si("bajo pares: solo pares (la serie de |x|): el 3.o a " + N(h[3] - h[2], "0.0") + " dB del 2.o y el 5.o a " + N(h[5] - h[2], "0.0") + " (nada), el 4.o a " + N(h[4] - h[2], "+0.0;-0.0") + " (-14 de |x| mas los filtros)",
+                        h[3] - h[2] < -60 && h[5] - h[2] < -60 && h[4] - h[2] > -17 && h[4] - h[2] < -10);
+                Si("bajo " + nm + ": no deja pasar la nota (el 1.o queda a " + N(h[1] - h[2], "0.0") + " dB del 2.o: lo del paso alto de despues)", h[1] - h[2] < -15);
+                double media = 0, rms = Rms(bv[1], Tasa, Tasa + fftN);
+                for (int i = Tasa; i < Tasa + fftN; i++) media += bv[1][i];
+                media /= fftN;
+                Si("bajo " + nm + ": sin continua (la media de lo que suma: " + (Math.Abs(media) / rms).ToString("0.0e0", CultureInfo.InvariantCulture) + " de su eficaz)", Math.Abs(media) < 1e-4 * rms);
+                // EL ALIASING: con periodos justos en la ventana, todo lo armonico cae en los multiplos de k; lo demas (doblado o imagenes) fuera
+                foreach (int kk in new[] { 52, 67, 104 })
+                {
+                    double ff = kk * (double)Tasa / fftN;
+                    float[] d = SoloBajo(pm, Seno(n, ff, 1.0));
+                    double[] a = Espectro(d, Tasa, fftN);
+                    double h2 = a[2 * kk], fuera = 0; int donde = 0;
+                    for (int b = 1; b < a.Length; b++) { if (b % kk == 0) continue; if (a[b] > fuera) { fuera = a[b]; donde = b; } }
+                    Si("bajo " + nm + ": sin aliasing con una nota de " + N(ff, "0.0") + " Hz: lo mas alto fuera de sus armonicos queda a " + N(Db(fuera / h2), "0.0") + " dB del 2.o armonico (en " + N(donde * (double)Tasa / fftN, "0") + " Hz)", Db(fuera / h2) < -80);
+                }
             }
-            double dif = Db(arm[1]) - Db(arm[0]);
-            Si("bajo: homogeneo: el 2.o armonico a 0 dBFS y a -20 dBFS se lleva " + N(dif, "0.0000") + " dB (20 exactos)", Math.Abs(dif - 20.0) < 0.001);
-            double maxRel = 0, ref1 = Pico(bv[1]);
-            for (int i = 0; i < n; i++) maxRel = Math.Max(maxRel, Math.Abs(bv[1][i] - 10.0 * bv[0][i]));
-            Si("bajo: y muestra a muestra: lo de 0 dBFS es 10 veces lo de -20 (" + (maxRel / ref1).ToString("0.0e0", CultureInfo.InvariantCulture) + " del pico)", maxRel < 1e-5 * ref1);
-            double rel = Db(arm[1] / 1.0);
-            Info("bajo: el 2.o armonico (90 Hz) de un tono de 45 Hz a 0 dBFS queda a " + N(rel, "0.0") + " dB del tono (mezcla -8; la fuente toma " + N(Db(1 - RocolaOsBillar2Curva.PasoAlto(f0, 80)), "0.0") + " dB del tono)"
-                + "; 4.o: " + N(Db(Tono(bv[1], Tasa, Tasa + fftN, 4 * f0)), "0.0") + " dB; 6.o: " + N(Db(Tono(bv[1], Tasa, Tasa + fftN, 6 * f0)), "0.0") + " dB");
-            Si("bajo: el 2.o armonico sale donde dice la mezcla (de -8 a -11 dB del tono)", rel > -11.5 && rel < -7.5);
-            double media = 0, rms = Rms(bv[1], Tasa, Tasa + fftN);
-            for (int i = Tasa; i < Tasa + fftN; i++) media += bv[1][i];
-            media /= fftN;
-            Si("bajo: sin continua (la media de lo que suma: " + (Math.Abs(media) / rms).ToString("0.0e0", CultureInfo.InvariantCulture) + " de su eficaz)", Math.Abs(media) < 1e-4 * rms);
-            // EL ALIASING: con 67 periodos justos en la ventana, todo lo armonico cae en los multiplos de 67 de la FFT; lo que se doblo por arriba de
-            // 22 kHz cae fuera (65 536 no es multiplo de 67). Lo mas alto fuera de los armonicos, frente al 2.o armonico:
-            foreach (int kk in new[] { 52, 67, 104 })
+
+            // ---- DOS NOTAS A LA VEZ: el bajo y el bombo (o la tuba), lo tipico de la cumbia y la banda. La intermodulacion frente a los armonicos,
+            // con el de antes (|x| de todo junto), con «impares» y con «pares».
+            double[][] pares = { new[] { 41.2, 55.0 }, new[] { 43.65, 58.27 }, new[] { 49.0, 60.0 }, new[] { 55.0, 65.4 }, new[] { 41.2, 61.7 }, new[] { 55.0, 73.4 }, new[] { 36.7, 55.0 }, new[] { 46.25, 61.7 } };
+            string[] nombres = { "mi1 (bajo) + bombo de 55", "fa1 + sib1 (tuba)", "sol1 + bombo de 60", "la1 + do2", "mi1 + si1 (quinta)", "la1 + re2 (cuarta)", "re1 + la1 (bombo)", "fa#1 + si1" };
+            double sumaAntes = 0, sumaImp = 0, sumaPar = 0, peorMejora = 999;
+            RocolaOsBillar2Params pImp = ConBajo(RocolaOsBillar2Bajo.ModoImpares), pPar = ConBajo(RocolaOsBillar2Bajo.ModoPares);
+            for (int i = 0; i < pares.Length; i++)
             {
-                double ff = kk * (double)Tasa / fftN;
-                float[] s = Seno(n, ff, 1.0);
-                float[] oc = Izquierdo(Pasa(con, Estereo(s, s))), os = Izquierdo(Pasa(sin, Estereo(s, s)));
-                double[] x = new double[fftN];
-                for (int i = 0; i < fftN; i++) x[i] = oc[Tasa + i] - os[Tasa + i];
-                double[] re = new double[fftN / 2 + 1], im = new double[fftN / 2 + 1];
-                new RocolaOsBillar2Fft(fftN).Adelante(x, 0, re, im);
-                double h2 = Math.Sqrt(re[2 * kk] * re[2 * kk] + im[2 * kk] * im[2 * kk]), fuera = 0; int donde = 0;
-                for (int b = 1; b <= fftN / 2; b++) { if (b % kk == 0) continue; double m = Math.Sqrt(re[b] * re[b] + im[b] * im[b]); if (m > fuera) { fuera = m; donde = b; } }
-                Si("bajo: sin aliasing con un tono de " + N(ff, "0.0") + " Hz: lo mas alto fuera de sus armonicos queda a " + N(Db(fuera / h2), "0.0") + " dB del 2.o armonico (en " + N(donde * (double)Tasa / fftN, "0") + " Hz)", Db(fuera / h2) < -90);
+                int k1 = (int)Math.Round(pares[i][0] * fftN / Tasa), k2 = (int)Math.Round(pares[i][1] * fftN / Tasa);
+                float[] x = new float[n];
+                for (int t = 0; t < n; t++) x[t] = (float)(0.5 * Math.Sin(2 * Math.PI * k1 * t / fftN) + 0.5 * Math.Sin(2 * Math.PI * k2 * t / fftN + 0.7));
+                double ia, oa, ii, oi, ip, op; string fa, fi, fp;
+                double[] aA = Espectro(BajoDeAntes(x, fftN, RocolaOsBillar2Bajo.MezclaDeFabricaDb), fftN, fftN);   // (el segundo periodo: los filtros ya en su estado estable)
+                Reparte(aA, k1, k2, fftN, out ia, out oa, out fa);
+                double[] aI = Espectro(SoloBajo(pImp, x), Tasa, fftN);
+                Reparte(aI, k1, k2, fftN, out ii, out oi, out fi);
+                double[] aP = Espectro(SoloBajo(pPar, x), Tasa, fftN);
+                Reparte(aP, k1, k2, fftN, out ip, out op, out fp);
+                sumaAntes += ia; sumaImp += ii; sumaPar += ip; peorMejora = Math.Min(peorMejora, ia - ii);
+                Info("bajo, intermodulacion, " + nombres[i] + " (" + N(k1 * (double)Tasa / fftN, "0.0") + " + " + N(k2 * (double)Tasa / fftN, "0.0") + " Hz, -6 dBFS cada una): frente a los armonicos, el de antes "
+                    + N(ia, "+0.0;-0.0") + " dB, impares " + N(ii, "+0.0;-0.0") + ", pares " + N(ip, "+0.0;-0.0") + "; lo mas fuerte que no es armonico: antes " + fa + "; impares " + fi);
+                Info("bajo, " + nombres[i] + ": la intermodulacion de orden alto (mas de 8 por nota, de la fase de dos notas en la misma banda): impares " + N(oi, "0") + " dB, pares " + N(op, "0") + " dB de los armonicos (el de antes " + N(oa, "0") + ")");
+                if (i == 0)
+                {
+                    Info("bajo, lo que sale con mi1 + bombo de 55, EL DE ANTES: " + Componentes(aA, k1, k2, fftN, 0.5, 8));
+                    Info("bajo, lo que sale con mi1 + bombo de 55, IMPARES: " + Componentes(aI, k1, k2, fftN, 0.5, 10));
+                    Info("bajo, lo que sale con mi1 + bombo de 55, PARES: " + Componentes(aP, k1, k2, fftN, 0.5, 8));
+                }
+            }
+            // EL ALIASING CON DOS NOTAS: bins 60 y 84 (40,4 y 56,5 Hz; los dos multiplos de 12): todo armonico e intermodulacion, de cualquier orden, cae
+            // en multiplos de 12; lo doblado o las imagenes, fuera
+            {
+                float[] x = new float[n];
+                for (int t = 0; t < n; t++) x[t] = (float)(0.5 * Math.Sin(2 * Math.PI * 60 * t / fftN) + 0.5 * Math.Sin(2 * Math.PI * 84 * t / fftN + 0.7));
+                foreach (RocolaOsBillar2Params pp in new[] { pImp, pPar })
+                {
+                    double[] a = Espectro(SoloBajo(pp, x), Tasa, fftN);
+                    double tope = 0, fuera = 0; int donde = 0;
+                    for (int b = 1; b < a.Length; b++) { if (b % 12 == 0) tope = Math.Max(tope, a[b]); else if (a[b] > fuera) { fuera = a[b]; donde = b; } }
+                    Si("bajo " + RocolaOsBillar2Bajo.NombreModo(pp.BajoModo) + ": sin aliasing con dos notas (40,4 + 56,5 Hz): lo mas alto fuera de sus combinaciones queda a " + N(Db(fuera / tope), "0.0") + " dB de lo mas fuerte (en " + N(donde * (double)Tasa / fftN, "0") + " Hz)", Db(fuera / tope) < -90);
+                }
+            }
+            int np = pares.Length;
+            Si("bajo: la intermodulacion baja con las bandas en TODOS los pares (lo menos: " + N(peorMejora, "0.0") + " dB menos que el de antes; tope 8)", peorMejora >= 8);
+            Si("bajo: en promedio, el de antes " + N(sumaAntes / np, "+0.0;-0.0") + " dB, impares " + N(sumaImp / np, "+0.0;-0.0") + " dB, pares " + N(sumaPar / np, "+0.0;-0.0") + " dB (frente a los armonicos; tope -10)", sumaImp / np <= -10 && sumaPar / np <= -10);
+
+            // ---- EL ECO PREVIO de un bombo (55 Hz, cae en 60 ms): lo que suma el bajo virtual antes del golpe (el de las bandas, de fase lineal)
+            {
+                int t0 = 2 * Tasa; float[] x = new float[4 * Tasa];
+                for (int t = t0; t < x.Length; t++) { double tt = (t - t0) / (double)Tasa; x[t] = (float)(0.8 * Math.Sin(2 * Math.PI * 55 * tt) * Math.Exp(-tt / 0.06)); }
+                float[] d = SoloBajo(pImp, x);
+                double antes = 0, todo = 0, pico = 0;
+                for (int t = 0; t < x.Length; t++) { double e = (double)d[t] * d[t]; todo += e; if (t < t0) antes += e; pico = Math.Max(pico, Math.Abs(d[t])); }
+                string ms = "";
+                foreach (int m in new[] { 5, 10, 20, 30, 40, 50 })
+                {
+                    double mx = 0; int a = t0 - m * Tasa / 1000;
+                    for (int t = a - Tasa / 400; t <= a + Tasa / 400; t++) mx = Math.Max(mx, Math.Abs(d[t]));   // (alrededor de esa espera, +-2,5 ms)
+                    ms += " " + m + " ms: " + N(Db(mx / pico), "0");
+                }
+                Info("bajo, el eco previo de un bombo: lo que suma antes del golpe es " + N(10 * Math.Log10(Math.Max(1e-30, antes) / todo), "0.0") + " dB de su energia; su nivel antes del golpe, frente a su pico:" + ms + " dB");
+                double lejos = 0; for (int t = 0; t < t0 - 60 * Tasa / 1000; t++) lejos = Math.Max(lejos, Math.Abs(d[t]));
+                Si("bajo: el eco previo del bombo no pasa de 55 ms (lo que las bandas leen por delante): de 60 ms para atras, " + N(Db(lejos / pico), "0") + " dB de su pico", Db(lejos / pico) < -60);
             }
         }
 
@@ -424,6 +605,8 @@ namespace Rocola
             casos.Add(Tuple.Create("curva sola", cs, (Func<double>)null));
             casos.Add(Tuple.Create("paso alto y curva", Completa(false), (Func<double>)null));
             casos.Add(Tuple.Create("con el bajo virtual", Completa(true), (Func<double>)null));
+            RocolaOsBillar2Params cp = Completa(true); cp.BajoModo = RocolaOsBillar2Bajo.ModoPares;
+            casos.Add(Tuple.Create("con el bajo virtual en pares", cp, (Func<double>)null));
             RocolaOsBillar2Params cn = Completa(true); cn.NocheHz = 110;
             casos.Add(Tuple.Create("con la noche a 0,7 y el bajo virtual", cn, (Func<double>)(() => 0.7)));
             foreach (var c in casos)
@@ -624,20 +807,27 @@ namespace Rocola
             ok &= RocolaOs.PonAjuste(RocolaOsBillar2.KPasoAlto, "75");
             ok &= RocolaOs.PonAjuste(RocolaOsBillar2.KInclinacion, "-1.25");
             ok &= RocolaOs.PonAjuste(RocolaOsBillar2.KBajo, "1");
+            ok &= RocolaOs.PonAjuste(RocolaOsBillar2.KBajoModo, "pares");
+            ok &= RocolaOs.PonAjuste(RocolaOsBillar2.KBajoDb, "-12");
             Si("guarda: los ajustes se aceptan", ok);
-            Si("guarda: los que no valen no se aceptan (200 dB, -3 dB/oct, 30 Hz)", !RocolaOs.PonAjuste(RocolaOsBillar2.KPunto + "4", "x;x;x;x;x;x;x;200") && !RocolaOs.PonAjuste(RocolaOsBillar2.KInclinacion, "-3") && !RocolaOs.PonAjuste(RocolaOsBillar2.KPasoAlto, "30"));
+            Si("guarda: los que no valen no se aceptan (200 dB, -3 dB/oct, 30 Hz, la mezcla del bajo en -4 dB, el modo «medio»)", !RocolaOs.PonAjuste(RocolaOsBillar2.KPunto + "4", "x;x;x;x;x;x;x;200") && !RocolaOs.PonAjuste(RocolaOsBillar2.KInclinacion, "-3") && !RocolaOs.PonAjuste(RocolaOsBillar2.KPasoAlto, "30")
+                && !RocolaOs.PonAjuste(RocolaOsBillar2.KBajoDb, "-4") && !RocolaOs.PonAjuste(RocolaOsBillar2.KBajoModo, "medio"));
             RocolaOs.GuardaYa();
             string archivo = Path.Combine(dir, "rocola_os.txt");
             string[] lineas = File.Exists(archivo) ? File.ReadAllLines(archivo) : new string[0];
             Func<string, bool> tiene = l => Array.IndexOf(lineas, l) >= 0;
             Si("guarda: rocola_os.txt tiene los tres puntos, la ponderacion y los demas (" + lineas.Length + " renglones)",
-                tiene("billar_afina_1=72;74;73;71;70;69;67;61") && tiene("billar_afina_3=65;x;66;64;64;62;60;52") && tiene("billar_afina_pond=A") && tiene("billar_paso_alto=75") && tiene("billar_inclinacion=-1.25") && tiene("billar_bajo_virtual=1"));
+                tiene("billar_afina_1=72;74;73;71;70;69;67;61") && tiene("billar_afina_3=65;x;66;64;64;62;60;52") && tiene("billar_afina_pond=A") && tiene("billar_paso_alto=75") && tiene("billar_inclinacion=-1.25") && tiene("billar_bajo_virtual=1") && tiene("billar_bajo_virtual_modo=pares") && tiene("billar_bajo_virtual_db=-12"));
             RocolaOsBillar2Afinacion a = RocolaOsBillar2.AfinacionDeAjustes();
             bool igual = a.Pond == 0 && a.Validos == 3 && !a.Tiene(3);
             for (int p = 0; p < 3; p++) for (int b = 0; b < 8; b++) igual &= double.IsNaN(pts[p][b]) ? double.IsNaN(a.Lecturas[p][b]) : Math.Abs(a.Lecturas[p][b] - pts[p][b]) < 1e-9;
             Si("guarda: y se vuelve a leer igual (3 puntos validos, dBA)", igual);
             RocolaOsBillar2Params pr = RocolaOsBillar2.ParamsDeAjustes();
-            Si("guarda: los parametros de la cadena salen de ahi (paso alto 75, -1.25 dB/oct, bajo virtual, con afinacion)", pr.PasoAltoHz == 75 && Math.Abs(pr.Inclinacion + 1.25) < 1e-9 && pr.BajoVirtual && pr.Afinacion != null);
+            Si("guarda: los parametros de la cadena salen de ahi (paso alto 75, -1.25 dB/oct, bajo virtual en pares a -12 dB, con afinacion)", pr.PasoAltoHz == 75 && Math.Abs(pr.Inclinacion + 1.25) < 1e-9 && pr.BajoVirtual
+                && pr.BajoModo == RocolaOsBillar2Bajo.ModoPares && pr.BajoVirtualDb == -12 && pr.Afinacion != null);
+            string hp = RocolaOsBillar2.Huella();
+            RocolaOs.PonAjuste(RocolaOsBillar2.KBajoModo, "impares");
+            Si("guarda: la huella cambia con el modo del bajo virtual (" + hp + ")", hp != RocolaOsBillar2.Huella() && hp.Contains(";bv2;pares"));
             RocolaOs.PonAjuste(RocolaOsBillar2.KPond, "C");   // (lo que se anoto parece dBC)
             string h1 = RocolaOsBillar2.Huella();
             RocolaOs.PonAjuste(RocolaOsBillar2.KPunto + "2", "80;85;81;80;79;78;76;70");   // (125 Hz +6 en un punto: su media sube 2 dB y su correccion 1,6)
@@ -658,6 +848,20 @@ namespace Rocola
             return a == b;
         }
 
+        // ================================================================ pasa (herramienta)
+        private static void PasaArchivo(string entrada, string salida, bool bajo)
+        {
+            byte[] b = File.ReadAllBytes(entrada);
+            float[] e = new float[b.Length / 8 * 2];
+            Buffer.BlockCopy(b, 0, e, 0, e.Length * 4);
+            RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes(); p.BajoVirtual = bajo;
+            float[] y = Pasa(p, e);
+            byte[] o = new byte[y.Length * 4];
+            Buffer.BlockCopy(y, 0, o, 0, o.Length);
+            File.WriteAllBytes(salida, o);
+            Si("pasa: " + (e.Length / 2) + " cuadros por el tramo B (bajo virtual " + (bajo ? "encendido" : "apagado") + ", huella " + p.Huella() + ")", y.Length == e.Length);
+        }
+
         // ================================================================ cpu
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         private struct Timespec { public long Seg; public long Nseg; }
@@ -675,7 +879,9 @@ namespace Rocola
             casos.Add(Tuple.Create("de dia (paso alto y curva)", Completa(false), (Func<double>)null));
             RocolaOsBillar2Params pn = Completa(false); pn.NocheHz = 100;
             casos.Add(Tuple.Create("en la bajada de la noche (dos filtros)", pn, (Func<double>)(() => 0.5)));
-            casos.Add(Tuple.Create("con el bajo virtual", Completa(true), (Func<double>)null));
+            casos.Add(Tuple.Create("con el bajo virtual (impares)", Completa(true), (Func<double>)null));
+            RocolaOsBillar2Params pcp = Completa(true); pcp.BajoModo = RocolaOsBillar2Bajo.ModoPares;
+            casos.Add(Tuple.Create("con el bajo virtual (pares)", pcp, (Func<double>)null));
             RocolaOsBillar2Params pt = Completa(true); pt.NocheHz = 100;
             casos.Add(Tuple.Create("todo (noche a medias y bajo virtual)", pt, (Func<double>)(() => 0.5)));
             float[] b = new float[4410];

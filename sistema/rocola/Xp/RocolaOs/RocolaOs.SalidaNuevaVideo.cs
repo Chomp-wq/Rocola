@@ -9,7 +9,10 @@
 // anillo de unos 60 ms (asi la tuberia se llena y mpv espera: el ritmo lo pone la tarjeta, como con una de verdad), la convierte a 44,1 kHz
 // con el sinc de XP (una fuente del motor como cualquier otra: RocolaOs.SalidaNuevaCliente.cs) y la saca por el mismo flujo. El «null» no
 // tiene reloj y mpv cree que lo que escribe ya suena: lo que de verdad tarda (el bufer de la tarjeta, el anillo, la tuberia de 4 KB y el
-// bufer de 20 ms de ALSA, unos 270 ms) se le dice con audio-delay (negativo: retrasa la imagen) para que boca y voz vayan juntas.
+// bufer de 20 ms de ALSA, unos 270 ms) se le dice con audio-delay (negativo: retrasa la imagen) para que boca y voz vayan juntas. Con la
+// medida del convertidor de esta salida (P7 del 28-11-2026: el chasquido de ida y vuelta, RocolaOs.SalidaNuevaMide.cs) la tarjeta y el aparato
+// (USB, optico, convertidor) van MEDIDOS en vez de calculados; lo de antes del motor (el anillo, la tuberia, ALSA) sigue calculado. Se le pone
+// a mpv al abrirlo y antes de cada video (asi una medida nueva vale desde el siguiente video, sin reiniciar).
 //
 // LA GANANCIA, FIJA POR VIDEO (como las canciones de la cadena nueva, §1.2): g = min(T - L, C - TP) con L su sonoridad integrada y TP su pico
 // real, medidos UNA vez de fondo con el ebur128 de ffmpeg (prioridad minima; rocola_videos_nivel.txt: la ruta, su tamano y fecha y los dos
@@ -20,7 +23,7 @@
 // (FactorNoche, con su rampa) y el fundido del final de XP; mpv se queda en 100 (y su filtro de noche, noche_video, sigue igual).
 //
 // SI NO SE PUEDE (salida_nueva_videos=0, o no se pudo hacer la tuberia): mpv abre la tarjeta como siempre y la rocola se la SUELTA mientras
-// dura el video (al cargarlo) y la vuelve a abrir al acabar (con sus 0,5 s de ceros).
+// dura el video (al cargarlo) y la vuelve a abrir al acabar (con su segundo de ceros).
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -75,6 +78,27 @@ namespace Rocola
         }
         // Lo que tarda en oirse lo que mpv escribe (para su audio-delay): la tarjeta, el anillo (de media), la tuberia y el bufer de ALSA
         internal static double RetrasoVideoSeg { get { return (RetrasoTarjetaMs + VideoAnilloMs * 0.75 + TuberiaBytes * 1000.0 / (Tasa * 8) + AlsaVideoMs) / 1000.0; } }
+        // EL DE AHORA: con la medida del convertidor de ESTA salida (la tarjeta, si se midio desde la rocola con el mismo bufer, y el aparato), si
+        // no, el calculado. «como» lo dice.
+        internal static double RetrasoVideoAhora(out string como)
+        {
+            como = "calculado";
+            SalidaNuevaMide.Informe m = SalidaNuevaMide.DeLaSalida();
+            if (m == null || double.IsNaN(m.AparatoMs) || PcmNombre.Length == 0 || SalidaNuevaMide.PcmDe(m.Salida) != PcmNombre) return RetrasoVideoSeg;
+            bool tarjetaMedida = !double.IsNaN(m.TarjetaMs) && m.Desde == "desde la rocola" && m.BuferMs == RetrasoTarjetaMs;
+            double tarjeta = tarjetaMedida ? m.TarjetaMs : RetrasoTarjetaMs;
+            como = "medido el " + m.Fecha.ToString("d-M-yyyy", CultureInfo.InvariantCulture) + " (" + (tarjetaMedida ? "la tarjeta " + SalidaNuevaMide.D1(tarjeta) + " ms y " : "")
+                + "el aparato " + SalidaNuevaMide.D1(m.AparatoMs) + " ms medidos)";
+            return (tarjeta + Math.Max(0.0, m.AparatoMs) + VideoAnilloMs * 0.75 + TuberiaBytes * 1000.0 / (Tasa * 8) + AlsaVideoMs) / 1000.0;
+        }
+        private static string retrasoDicho = "";
+        internal static string AudioDelayVideo()
+        {
+            string como; double r = RetrasoVideoAhora(out como);
+            string v = (-r).ToString("0.000", CultureInfo.InvariantCulture);
+            if (v + como != retrasoDicho) { retrasoDicho = v + como; RocolaOs.Apunta(NombreFuncion, "videos: a mpv audio-delay " + v + " s (" + como + ")"); }
+            return v;
+        }
 
         // EL HILO QUE LEE LA TUBERIA: la cabecera WAV de cada flujo (cada vez que mpv abre su sonido) y lo que sigue, a una fuente del motor
         private static void LeeVideo(string ruta, int fd)
@@ -204,7 +228,6 @@ namespace Rocola
             SalidaNueva.VideosPorLaRocola = porLaRocola;
             if (porLaRocola)
             {
-                double retraso = SalidaNueva.RetrasoVideoSeg;
                 string tuberia = SalidaNueva.TuberiaVideo;
                 ReproductorVideo.RocolaOsAudio = m =>
                 {
@@ -213,10 +236,12 @@ namespace Rocola
                     Mpv.mpv_set_option_string(m, "alsa-buffer-time", (SalidaNueva.AlsaVideoMs * 1000).ToString(CultureInfo.InvariantCulture));
                     Mpv.mpv_set_option_string(m, "audio-format", "float");
                     Mpv.mpv_set_option_string(m, "audio-channels", "stereo");
-                    Mpv.mpv_set_option_string(m, "audio-delay", (-retraso).ToString("0.000", CultureInfo.InvariantCulture));
+                    Mpv.mpv_set_option_string(m, "audio-delay", SalidaNueva.AudioDelayVideo());
                 };
+                // (antes de cada video, el de ahora: una medida nueva del convertidor vale desde el siguiente)
+                ReproductorVideo.RocolaOsAntesDeCargar = v => v.RocolaOsPropiedad("audio-delay", SalidaNueva.AudioDelayVideo());
                 ReproductorVideo.RocolaOsVolumen = (v, vol) => RocolaOsSalidaNuevaVolumenVideo(v, vol);
-                RocolaOs.Apunta(SalidaNueva.NombreFuncion, "videos por la rocola (tuberia " + tuberia + "; a mpv audio-delay -" + retraso.ToString("0.000", CultureInfo.InvariantCulture) + " s)");
+                RocolaOs.Apunta(SalidaNueva.NombreFuncion, "videos por la rocola (tuberia " + tuberia + "; a mpv audio-delay -" + SalidaNueva.RetrasoVideoSeg.ToString("0.000", CultureInfo.InvariantCulture) + " s calculado, o el medido del convertidor)");
             }
             else
             {

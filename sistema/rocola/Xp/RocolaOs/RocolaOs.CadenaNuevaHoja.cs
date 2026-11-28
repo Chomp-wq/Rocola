@@ -60,9 +60,13 @@ namespace Rocola
             BotonPlano bTecMas = new BotonPlano(); bTecMas.SetBounds(234, 130, 206, 34); bTecMas.Font = x.FBot; bTecMas.Text = "Techo +1";
             BotonPlano bAgudos = boton(176), bTono = boton(218);
             Rotulo lMedT = rot(266, 20, 0); lMedT.Text = "La medida";
-            Rotulo lMed = rot(290, 150, 1);
-            Rotulo lAviso = rot(446, 110, 2);
-            foreach (IPieza p in new IPieza[] { lNivel, bNivMenos, bNivMas, lTecho, bTecMenos, bTecMas, bAgudos, bTono, lMedT, lMed, lAviso }) tNueva.Controls.Add(p);
+            Rotulo lMed = rot(290, 98, 1);
+            Rotulo lCaben = rot(392, 50, 0); lCaben.Font = x.FDes;   // (el techo y el nivel juntos: cuantas caben; RocolaOs.SalidaNuevaTecho.cs)
+            BotonPlano bCopias = boton(444);   // (28-11-2026, P3: la lista de las copias repetidas, RocolaOs.CadenaNuevaCopias.cs)
+            Rotulo lAviso = rot(488, 70, 2);
+            foreach (IPieza p in new IPieza[] { lNivel, bNivMenos, bNivMas, lTecho, bTecMenos, bTecMas, bAgudos, bTono, lMedT, lMed, lCaben, bCopias, lAviso }) tNueva.Controls.Add(p);
+            Action pintaCopias = null;
+            RocolaOsCopiasEnLaHoja(x, pg, tCual, tNueva, bCopias, a => pintaCopias = a);
 
             string aviso = null;
             Action pinta = delegate
@@ -109,6 +113,7 @@ namespace Rocola
                     + "La ultima tardo " + RocolaOsMedidaTrabajo.UltimaMs.ToString("0", CultureInfo.InvariantCulture) + " ms. El descompresor: " + RocolaOsDescompresorFlotante.Motor + ".\n"
                     + "Spotify: " + (n >= 2 ? n + " medidas, " + media.ToString("0.0", CultureInfo.InvariantCulture) + " LUFS de media, dispersion " + disp.ToString("0.0", CultureInfo.InvariantCulture) + " LU"
                         + (disp < 1.0 ? " (muy chica: Soloist las entrega ya normalizadas)" : "") : n + " medidas (hacen falta 2 para la dispersion)") + ".";
+                lCaben.Text = RocolaOsTechoTexto();
                 lAviso.Text = aviso ?? (RocolaOs.ConLista ? "Con ROCOLA_OS de lista (pruebas) la cadena la manda la lista." : "");
                 foreach (BotonPlano b in new BotonPlano[] { bHoy, bNueva, bNivMenos, bNivMas, bTecMenos, bTecMas, bAgudos, bTono }) b.Invalidate();
             };
@@ -120,14 +125,15 @@ namespace Rocola
             };
             bNivMenos.Click += delegate { int v = (int)RocolaOsCadenasNuevas.T - 1; if (v >= -30) pon(RocolaOsCadenasNuevas.ClaveNivel, v.ToString(CultureInfo.InvariantCulture), "Nivel " + v + " LUFS"); };
             bNivMas.Click += delegate { int v = (int)RocolaOsCadenasNuevas.T + 1; if (v <= -6) pon(RocolaOsCadenasNuevas.ClaveNivel, v.ToString(CultureInfo.InvariantCulture), "Nivel " + v + " LUFS"); };
-            bTecMenos.Click += delegate { int v = (int)RocolaOsCadenasNuevas.C - 1; if (v >= -20) pon(RocolaOsCadenasNuevas.ClaveTecho, v.ToString(CultureInfo.InvariantCulture), "Techo " + v + " dBTP"); };
-            bTecMas.Click += delegate { int v = (int)RocolaOsCadenasNuevas.C + 1; if (v <= 0) pon(RocolaOsCadenasNuevas.ClaveTecho, v.ToString(CultureInfo.InvariantCulture), "Techo " + v + " dBTP"); };
+            // (el techo mueve el nivel con el: P8, RocolaOs.SalidaNuevaTecho.cs)
+            bTecMenos.Click += delegate { int v = (int)RocolaOsCadenasNuevas.C - 1; if (v >= -20) { aviso = RocolaOsPonTecho(v) + "."; pinta(); } };
+            bTecMas.Click += delegate { int v = (int)RocolaOsCadenasNuevas.C + 1; if (v <= 0) { aviso = RocolaOsPonTecho(v) + "."; pinta(); } };
             bAgudos.Click += delegate { pon(RocolaOsCadenasNuevas.ClaveAgudos, RocolaOsCadenasNuevas.Agudos ? "0" : "1", "Agudos del MP3 " + (RocolaOsCadenasNuevas.Agudos ? "apagados" : "encendidos")); };
             bTono.Click += delegate { pon(RocolaOsCadenasNuevas.ClaveTono, RocolaOsCadenasNuevas.Tono ? "0" : "1", "Tono parejo " + (RocolaOsCadenasNuevas.Tono ? "apagado" : "encendido")); };
             pinta();
             RocolaOsPagina pag = new RocolaOsPagina();
             pag.Panel = pg; pag.Titulo = "Cadena de sonido";
-            pag.CadaMedioSegundo = delegate { pinta(); };
+            pag.CadaMedioSegundo = delegate { pinta(); if (pintaCopias != null) pintaCopias(); };
             return pag;
         }
     }

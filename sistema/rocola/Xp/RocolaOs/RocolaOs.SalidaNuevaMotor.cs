@@ -3,10 +3,12 @@
 // vez que tiene sitio: la suma de las fuentes enchufadas (RocolaOs.SalidaNuevaCliente.cs: la cancion que suena y su relevo, la de Spotify,
 // el sonido del video, el tono de la medida) o ceros si no hay nada. Asi entre canciones, al saltar, con Spotify, con videos y con la rocola
 // callada la tarjeta sigue recibiendo su flujo y el convertidor S/PDIF no pierde el enganche (el CS8416 tarda 4-11 ms en engancharse y el
-// CS4344 unos 45 ms; sin ceros delante, el arranque da un golpe). Al abrir, 0,5 s de ceros antes de la musica.
+// CS4344 unos 45 ms; sin ceros delante, el arranque da un golpe). Al abrir, 1 s de ceros antes de la musica (P11 del 28-11-2026: un
+// convertidor en frio tarda en asentarse; antes 0,5 s).
 //
 // LA CUENTA DE CADA PERIODO, en coma flotante y en este orden: la suma de las fuentes (cada una por su ganancia, con una rampa de 20 ms si
-// cambia) -> EL VOLUMEN DEL DUENO (los botones de atras: en dB, 1 dB por toque, con una rampa de 10 ms; el silencio, igual) -> LA PROTECCION
+// cambia) -> [la salud: las muestras sobre el techo C de la cadena, antes del volumen del dueno; solo se cuentan, P11 del 28-11-2026]
+// -> EL VOLUMEN DEL DUENO (los botones de atras: en dB, 1 dB por toque, con una rampa de 10 ms; el silencio, igual) -> LA PROTECCION
 // en 0 dBFS (un recorte duro que no deberia actuar nunca: si actua, se cuenta -muestras y veces- y se apunta) -> LA UNICA CUANTIZACION, a 24
 // bits con tramado TPDF de un escalon (S32_LE con los 8 de abajo en 0, o S24_3LE; si la tarjeta solo da 16, a 16 con su TPDF, como XP).
 // 44 100 Hz FIJOS: lo que viene a otra frecuencia ya lo convirtio la fuente con el sinc de XP.
@@ -63,6 +65,13 @@ namespace Rocola
         internal static long ProteccionMuestras, ProteccionVeces;
         private static long proteccionUltima = long.MinValue / 2, proteccionApuntada = long.MinValue / 2, proteccionVecesApuntadas;
         internal static double PicoMax;            // el mayor valor absoluto antes de la proteccion (desde que abrio)
+        // LA SALUD (P11, 28-11-2026; solo se cuenta, no toca el sonido; RocolaOs.SalidaNuevaSalud.cs): lo que paso del techo C de la cadena
+        // (techo_dbtp=, con 0,1 dB de holgura) en lo que dan las fuentes, ANTES del volumen del dueno (lo que la cadena promete); nunca las
+        // pruebas que ocupan la salida solas (los tonos de la medida, la senal del amplificador, el ruido por bandas)
+        internal static volatile float TechoLineal = 0.8913f;   // (-1 dBTP + 0,1 dB de holgura; lo pone el latido)
+        internal static long SobreTechoMuestras, SobreTechoVeces;
+        internal static double PicoMusicaMax;      // el mayor valor absoluto de lo que dan las fuentes, antes del volumen del dueno (sin las pruebas)
+        private static long sobreTechoUltima = long.MinValue / 2;
         internal static long EscritosTarjeta { get { lock (cerrojoSonado) return escritosTarjeta; } }
 
         // ---------- lo sonado en la tarjeta ----------
@@ -78,6 +87,19 @@ namespace Rocola
                 if (!sonando) return sonadoBase;
                 long est = sonadoBase + (Stopwatch.GetTimestamp() - sonadoTs) * Tasa / Stopwatch.Frequency;
                 return Math.Min(est, escritosTarjeta);
+            }
+        }
+        // CUANDO SUENA (o sono) un cuadro de la tarjeta, en marcas de Stopwatch: por lo ultimo que dijo la tarjeta (lo que tenia por delante al
+        // escribir). false si aun no corre. Para la medida del retraso de ida y vuelta (RocolaOs.SalidaNuevaMide.cs): se pregunta al generar el
+        // chasquido (el cuadro va unos 200 ms por delante: la deriva entre relojes ahi no cuenta)
+        internal static bool TiempoDeCuadro(long cuadro, out long marcas)
+        {
+            lock (cerrojoSonado)
+            {
+                marcas = 0;
+                if (sonadoTs == 0) return false;
+                marcas = sonadoTs + (long)((cuadro - sonadoBase) * (double)Stopwatch.Frequency / Tasa);
+                return true;
             }
         }
         // Lo que tarda en oirse lo que se le da ahora a la tarjeta (su bufer), en ms
@@ -258,7 +280,7 @@ namespace Rocola
             ISalidaNuevaGenerador ex = Exclusiva;
             bool tal = ex != null;
             EscritosTarjetaSinCerrojo = tarjeta;
-            if (cerosQuedan > 0) cerosQuedan -= n;   // (al abrir: 0,5 s de ceros; las fuentes esperan)
+            if (cerosQuedan > 0) cerosQuedan -= n;   // (al abrir: 1 s de ceros; las fuentes esperan)
             else
             {
                 SalidaNuevaCliente[] fs = fuentes;
@@ -271,13 +293,18 @@ namespace Rocola
             if (tal && !ExclusivaConVolumen) objetivo = 1f;   // (la medida: tal cual; una prueba de sonido puede pedir el volumen del dueno)
             float v0 = volActual;
             int rampa = v0 == objetivo ? 0 : Math.Min(n, Tasa / 100);
-            int recortes = 0; double pico = PicoMax;
+            int recortes = 0, sobre = 0; double pico = PicoMax;
+            float techo = tal ? float.MaxValue : TechoLineal, antes = 0f;
             for (int c = 0; c < n; c++)
             {
                 float g = c < rampa ? v0 + (objetivo - v0) * (c + 1) / rampa : objetivo;
                 for (int k = 0; k < 2; k++)
                 {
-                    float x = mezcla[c * 2 + k] * g;
+                    float x0 = mezcla[c * 2 + k];
+                    float a0 = Math.Abs(x0);
+                    if (a0 > antes) antes = a0;
+                    if (a0 > techo) sobre++;                             // LA SALUD: sobre el techo de la cadena (solo se cuenta)
+                    float x = x0 * g;
                     float a = Math.Abs(x);
                     if (a > pico) pico = a;
                     if (a > 1f) { x = x > 0 ? 1f : -1f; recortes++; }   // LA PROTECCION (no deberia actuar nunca)
@@ -286,6 +313,8 @@ namespace Rocola
             }
             volActual = objetivo;
             PicoMax = pico;
+            if (!tal && antes > PicoMusicaMax) PicoMusicaMax = antes;
+            if (sobre > 0) SobreElTecho(sobre);
             if (recortes > 0 && !tal) Protegio(recortes);
             Cuantiza(n);
         }
@@ -303,6 +332,14 @@ namespace Rocola
                     + (20 * Math.Log10(Math.Max(1e-9, PicoMax))).ToString("+0.0;-0.0", CultureInfo.InvariantCulture) + " dBFS; volumen del dueno " + volumenDb + " dB");
                 proteccionVecesApuntadas = ProteccionVeces;
             }
+        }
+        // lo que dan las fuentes paso del techo de la cadena: se cuenta (una «vez» nueva si la anterior fue hace mas de 1 s); lo apunta el latido
+        private static void SobreElTecho(int muestras)
+        {
+            long ahora = Environment.TickCount64;
+            SobreTechoMuestras += muestras;
+            if (ahora - sobreTechoUltima > 1000) SobreTechoVeces++;
+            sobreTechoUltima = ahora;
         }
         // LA UNICA CUANTIZACION: a 24 bits (o 16) con tramado TPDF de un escalon (el silencio exacto, entre canciones y al abrir, sale en 0 de verdad)
         private static void Cuantiza(int n)

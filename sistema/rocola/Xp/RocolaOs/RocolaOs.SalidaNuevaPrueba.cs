@@ -5,6 +5,12 @@
 //   salta         lo que suena, como SALTAR (SkipSong)
 //   vol N / mudo  N dB al volumen del dueno / el silencio (como los botones de atras)
 //   mide          la medida del convertidor (la de la hoja); «medida» apunta lo que dio
+//   mide-verde    la de la salida verde de la placa (abierta aparte; ROCOLA_SALIDA_NUEVA_VERDE la nombra); «medida-verde» lo que dio
+//   ajuste / ajuste-mira / ajuste-para   la senal para ajustar el amplificador (la de su hoja)
+//   salud         lo que dice la hoja de la salud; «constante» empieza la prueba de ganancia constante y «constante-mira» dice su resultado
+//   techo N       poner el techo N (y el nivel con el, como la hoja Cadena); «techo-texto» lo que dice la hoja de cuantas caben
+//   hambre MS     (solo pruebas) la cancion «no llega a tiempo» esos ms: un corte de la fuente
+//   retraso-video el audio-delay que se le pone a mpv (calculado o medido)
 //   mira          el resumen de la salida nueva y sus fuentes
 // Y la orden «rocola-xp --prueba-salida-nueva elige» (sin la rocola): que tarjeta toca con ROCOLA_ASOUND y ROCOLA_TARJETA_TXT.
 using System;
@@ -42,7 +48,8 @@ namespace Rocola
                 Console.WriteLine("ELIGE pcm=" + e.Pcm + " tarjeta=" + e.Tarjeta + " usb=" + (e.Usb ? 1 : 0) + " | " + e.Porque + " | aviso=" + e.Aviso);
                 return 0;
             }
-            Console.Error.WriteLine("uso: rocola-xp --prueba-salida-nueva elige");
+            if (a.Length > 0 && a[0] == "verde") { int t; Console.WriteLine("VERDE salida=" + (SalidaNuevaMide.SalidaVerde() ?? "ninguna") + " entrada=" + (SalidaNuevaMide.EntradaAutomatica(out t) ?? "ninguna")); return 0; }
+            Console.Error.WriteLine("uso: rocola-xp --prueba-salida-nueva elige|verde");
             return 2;
         }
         private SalidaNuevaPruebaSonido rocolaOsPruebaSonido;
@@ -88,6 +95,32 @@ namespace Rocola
                     log.Append("prueba-oida ").Append(p == null ? "-" : p.SegundosOidos.ToString("0.00", CultureInfo.InvariantCulture) + " s" + (p.Sonando ? " sonando" : " acabo")).Append('\n'); continue;
                 }
                 if (l == "mide") { log.Append("mide ").Append(SalidaNuevaMide.EmpiezaEnLaRocola() ? "empieza" : "no se pudo").Append('\n'); continue; }
+                if (l == "mide-verde") { log.Append("mide-verde ").Append(SalidaNuevaMide.EmpiezaEnLaRocola("verde") ? "empieza" : "no se pudo (" + SalidaNuevaMide.Estado + ")").Append('\n'); continue; }
+                if (l == "medida-verde")
+                {
+                    SalidaNuevaMide.Informe inf = SalidaNuevaMide.UltimoVerde;
+                    log.Append("medida-verde ").Append(SalidaNuevaMide.Midiendo ? "midiendo " : "").Append(inf == null ? "ninguna (" + SalidaNuevaMide.Estado + ")" : inf.Texto().Replace("\n", " || ")).Append('\n');
+                    continue;
+                }
+                if (l == "ajuste") { string r0 = RocolaOsAjusteEmpieza(); log.Append("ajuste ").Append(r0.Length == 0 ? "empieza" : r0).Append('\n'); continue; }
+                if (l == "ajuste-mira") { log.Append("ajuste-mira ").Append(RocolaOsAjusteEstado()).Append(RocolaOsAjusteSonando ? " [sonando]" : "").Append('\n'); continue; }
+                if (l == "ajuste-para") { RocolaOsAjustePara(); log.Append("ajuste-para\n"); continue; }
+                if (l == "salud") { log.Append("salud ").Append(RocolaOsSalidaNuevaSaludTexto().Replace("\n", " || ")).Append('\n'); continue; }
+                if (l == "constante") { RocolaOsSaludPruebaConstante(); log.Append("constante empieza\n"); continue; }
+                if (l == "constante-mira") { log.Append("constante-mira ").Append(SalidaNueva.ConstanteTexto).Append('\n'); continue; }
+                if (l == "techo-texto") { log.Append("techo-texto ").Append(RocolaOsTechoTexto()).Append('\n'); continue; }
+                if (l.StartsWith("techo ", StringComparison.Ordinal))
+                {
+                    int c; int.TryParse(l.Substring(6), NumberStyles.Integer, CultureInfo.InvariantCulture, out c);
+                    log.Append("techo ").Append(RocolaOsPonTecho(c)).Append(" | nivel_lufs=").Append(RocolaOsCadenasNuevas.T).Append(" techo_dbtp=").Append(RocolaOsCadenasNuevas.C).Append('\n');
+                    continue;
+                }
+                if (l.StartsWith("hambre ", StringComparison.Ordinal))
+                {
+                    int ms; int.TryParse(l.Substring(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out ms);
+                    SalidaNueva.HambreHasta = Environment.TickCount64 + ms; log.Append("hambre ").Append(ms).Append(" ms\n"); continue;
+                }
+                if (l == "retraso-video") { string como; double r1 = SalidaNueva.RetrasoVideoAhora(out como); log.Append("retraso-video ").Append(r1.ToString("0.000", CultureInfo.InvariantCulture)).Append(" s ").Append(como).Append('\n'); continue; }
                 if (l == "medida")
                 {
                     SalidaNuevaMide.Informe inf = SalidaNuevaMide.Ultimo;

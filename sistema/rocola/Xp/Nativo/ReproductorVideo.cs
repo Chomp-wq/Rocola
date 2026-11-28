@@ -216,6 +216,7 @@ namespace Rocola
         //   RocolaOsAntesDeCargar  justo antes de abrir un video; RocolaOsSoltado, al soltarlo (para la salida nueva sin videos por la rocola:
         //                          la rocola suelta la tarjeta mientras dura)
         internal static Action<IntPtr> RocolaOsAudio;
+        internal void RocolaOsPropiedad(string nombre, string valor) { if (mpv != IntPtr.Zero) Mpv.mpv_set_property_string(mpv, nombre, valor); }   // (Rocola OS: el audio-delay medido, antes de cada video)
         internal static Func<ReproductorVideo, int, bool> RocolaOsVolumen;
         internal static Action<ReproductorVideo> RocolaOsAntesDeCargar, RocolaOsSoltado;
         internal string Archivo { get { return archivo; } }

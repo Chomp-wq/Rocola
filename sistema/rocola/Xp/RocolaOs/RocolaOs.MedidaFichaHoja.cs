@@ -28,6 +28,12 @@ namespace Rocola
         {
             // (Orden 19: despues de «Billar» (18) y antes de «Archivos» (30))
             RocolaOsHojitas.Registra(new RocolaOsHojita { Nombre = "Biblioteca", Orden = 19, Arma = (f, x) => f.RocolaOsPaginaBiblioteca(x) });
+            // la regla de las dos copias (P3, RocolaOs.CadenaNuevaCopias.cs) lee los danos, el «falso 320», el corte y los huecos de la ficha
+            RocolaOsCopias.Ficha = r =>
+            {
+                RocolaOsFicha f = RocolaOsFichas.Valida(r);
+                return f == null ? null : new RocolaOsCopiaFicha { Danos = f.Danada ? 1 : 0, Falsa = f.Falso ? 1 : 0, CorteHz = f.CorteHz, Huecos = f.HuecosDb >= RocolaOsHuecos.UmbralDb ? 1 : 0 };
+            };
         }
         // (28-11-2026) SOLO con biblioteca_hoja=1 en rocola_os.txt y fichas: una octava pestana angosta todas las de Ctrl+F4 y las mueve de su sitio
         // (las pruebas de otras hojas, y la mano del dueno, las buscan donde estaban); falta decidir donde va para siempre (CADENA_NUEVA_A.md)

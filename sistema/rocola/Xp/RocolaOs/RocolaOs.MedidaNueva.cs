@@ -70,6 +70,7 @@ namespace Rocola
             s.Desde = a; s.Hasta = b; s.HuecoDesde = c; s.HuecoHasta = d; s.Dura = e;
             return s.Valido;
         }
+        internal int Tasa;                                 // (28-11-2026, P6) a que tasa se midio (44 100 si se convirtio al entrar); solo en memoria, no va a la tabla
         internal bool Muda { get { return double.IsNegativeInfinity(Lufs) || Lufs < -69.0; } }
         internal bool ConArreglos { get { return CanalMudo >= 0 || Invertido || ContinuaL != 0f || ContinuaR != 0f || ZumbidoHz > 0; } }
         internal RocolaOsMedidaNueva Copia() { RocolaOsMedidaNueva m = (RocolaOsMedidaNueva)MemberwiseClone(); if (Tercios != null) m.Tercios = (float[])Tercios.Clone(); if (PicosEq != null) m.PicosEq = (float[])PicosEq.Clone(); return m; }   // (P11: el mismo contenido con otro nombre)

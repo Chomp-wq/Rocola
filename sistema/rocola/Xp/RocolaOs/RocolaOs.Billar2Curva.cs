@@ -38,8 +38,9 @@ namespace Rocola
         internal double ClaridadMenos = RocolaOsBillar2Curva.ClaridadMenosDeFabrica;  // dB que se quitan en 315 Hz (de 0 a 4)
         internal double ClaridadMas = RocolaOsBillar2Curva.ClaridadMasDeFabrica;      // dB que se ponen en 2,8 kHz (de 0 a 3)
         internal double[] Afinacion;             // la correccion del local por banda (8, en dB; RocolaOsBillar2Afinacion.Correccion) o null
-        internal bool BajoVirtual;               // el bajo virtual fijo (apagado de fabrica: decide la prueba ciega)
-        internal double BajoVirtualDb = RocolaOsBillar2Bajo.MezclaDeFabricaDb;   // su mezcla (de -14 a -4 dB)
+        internal bool BajoVirtual;               // el bajo virtual por bandas (aqui apagado: lo enciende quien arma; en rocola_os.txt va ENCENDIDO de fabrica)
+        internal int BajoModo = RocolaOsBillar2Bajo.ModoImpares;   // sus armonicos: «impares» (2.o, 3.o, 4.o, 6.o: la nota justa; de fabrica) o «pares»
+        internal double BajoVirtualDb = RocolaOsBillar2Bajo.MezclaDeFabricaDb;   // su mezcla (de -14 a -6 dB, -10 de fabrica)
 
         // LA HUELLA: todo lo que cambia lo que sale DE DIA (sin la noche, que es del reloj y no se mide). El marco la junta con la medida de cada
         // cancion (la medida se hace sobre la salida del tramo, de dia): si cambia, esa medida ya no vale (CADENA_NUEVA.md §8).
@@ -50,7 +51,7 @@ namespace Rocola
             n(ConPasoAlto ? PasoAltoHz : 0); if (Orden != 4) sb.Append(";o").Append(Orden);
             if (ConCurva) { n(Inclinacion); n(ClaridadMenos); n(ClaridadMas); if (Afinacion != null) foreach (double a in Afinacion) n(a); else sb.Append(";-"); }
             else sb.Append(";plana");
-            if (BajoVirtual) { sb.Append(";bv"); n(BajoVirtualDb); }
+            if (BajoVirtual) { sb.Append(";bv2;").Append(RocolaOsBillar2Bajo.NombreModo(BajoModo)); n(BajoVirtualDb); }   // (bv2: por bandas, 28-11-2026; el «bv» de antes, |x| de todo junto, ya no vale)
             return sb.ToString();
         }
         // la clave del diseno hecho: la huella y el corte de noche (que si cambia el filtro de noche)
@@ -151,13 +152,11 @@ namespace Rocola
         internal readonly int Tasa, K, N, B;
         internal readonly double[] Dia;        // el filtro de dia en la FFT de N (real: fase cero), k = 0..N/2
         internal readonly double[] Noche;      // con el corte de noche (null si no cambia nada)
-        internal readonly double[] Fuente;     // lo que va al bajo virtual: lo que el paso alto quita, sin lo de debajo de 25 Hz (null sin bajo virtual)
-        internal readonly double[] TapsDia, TapsNoche, TapsFuente;   // sus coeficientes h[0..K] (simetricos: h[-n] = h[n]), para el empalme
-        internal readonly RocolaOsBillar2Bajo.Coefs Bajo;   // los filtros del bajo virtual (null sin el)
-        internal readonly double MezclaBajo;   // lo que se suma del bajo virtual
+        internal readonly double[] TapsDia, TapsNoche;   // sus coeficientes h[0..K] (simetricos: h[-n] = h[n]), para el empalme
+        internal readonly RocolaOsBillar2Bajo.Banco Bajo;   // el bajo virtual por bandas (sus bandas en la FFT de N, la tasa baja, los filtros de despues; null sin el)
+        internal readonly double MezclaBajo;   // lo que se suma del bajo virtual (el 2.o armonico frente a la nota)
         internal readonly string Huella, Clave;   // la de la medida (sin la noche) y la del diseno (con ella)
         internal readonly double MsDiseno;     // lo que tardo hacerlo
-        internal const double FuenteBajoHz = 25.0;
 
         private RocolaOsBillar2Diseno(int tasa, RocolaOsBillar2Params p)
         {
@@ -182,11 +181,9 @@ namespace Rocola
                 Noche = EnLaFft(fN, TapsNoche);
             }
             if (p.BajoVirtual && p.ConPasoAlto)
-            {
-                TapsFuente = Taps(fL, ventana, L, tasa, f => (1.0 - RocolaOsBillar2Curva.PasoAlto(f, pp.PasoAltoHz, pp.Orden)) * RocolaOsBillar2Curva.PasoAlto2(f, FuenteBajoHz));
-                Fuente = EnLaFft(fN, TapsFuente);
-                Bajo = RocolaOsBillar2Bajo.Coefs.Para(tasa, p.PasoAltoHz);
-                MezclaBajo = RocolaOsBillar2Bajo.Mezcla(p.BajoVirtualDb);
+            {   // (28-11-2026) por bandas de 1/3 de octava, en la misma FFT de N (RocolaOs.Billar2Bajo.cs); null si la tasa no deja sitio
+                Bajo = RocolaOsBillar2Bajo.Banco.Para(tasa, N, K, p.PasoAltoHz, p.Orden, p.BajoModo, p.BajoVirtualDb);
+                if (Bajo != null) MezclaBajo = RocolaOsBillar2Bajo.Mezcla(p.BajoVirtualDb);
             }
             MsDiseno = sw.Elapsed.TotalMilliseconds;
         }
