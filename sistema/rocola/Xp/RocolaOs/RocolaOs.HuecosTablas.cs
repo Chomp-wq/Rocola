@@ -242,21 +242,55 @@ namespace Rocola
         // de la tabla de la cabecera (0 a 31) a su arbol (-1: la 0, todo ceros; la 4 y la 14 no existen)
         internal static readonly sbyte[] ArbolDeTabla = { -1, 0, 1, 2, -1, 3, 4, 5, 6, 7, 8, 9, 10, 11, -1, 12, 13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 14, 14, 14 };
         internal static readonly byte[] LinBits = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 6, 8, 10, 13, 4, 5, 6, 7, 8, 9, 11, 13 };
-        // las bandas largas y cortas de MPEG-1, por la tasa (indice de la cabecera: 0 = 44,1 kHz, 1 = 48, 2 = 32)
+        // las bandas largas y cortas de MPEG-1, por la tasa (indice de la cabecera: 0 = 44,1 kHz, 1 = 48, 2 = 32); detras, las de MPEG-2 (3 a 5) y
+        // MPEG-2.5 (6 a 8), para la revision de los cuadros de la medida nueva (RocolaOs.MedidaMp3.cs; el relleno sigue siendo solo de MPEG-1)
         internal static readonly short[][] BandasLargas = {
             new short[] { 0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 52, 62, 74, 90, 110, 134, 162, 196, 238, 288, 342, 418, 576 },
             new short[] { 0, 4, 8, 12, 16, 20, 24, 30, 36, 42, 50, 60, 72, 88, 106, 128, 156, 190, 230, 276, 330, 384, 576 },
             new short[] { 0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 54, 66, 82, 102, 126, 156, 194, 240, 296, 364, 448, 550, 576 },
+            // (28-11-2026, la medida nueva: MPEG-2 a 22,05, 24 y 16 kHz y MPEG-2.5 a 11,025, 12 y 8 kHz; las de libmpg123, l3bandgain.h)
+            new short[] { 0, 6, 12, 18, 24, 30, 36, 44, 54, 66, 80, 96, 116, 140, 168, 200, 238, 284, 336, 396, 464, 522, 576 },
+            new short[] { 0, 6, 12, 18, 24, 30, 36, 44, 54, 66, 80, 96, 114, 136, 162, 194, 232, 278, 332, 394, 464, 540, 576 },
+            new short[] { 0, 6, 12, 18, 24, 30, 36, 44, 54, 66, 80, 96, 116, 140, 168, 200, 238, 284, 336, 396, 464, 522, 576 },
+            new short[] { 0, 6, 12, 18, 24, 30, 36, 44, 54, 66, 80, 96, 116, 140, 168, 200, 238, 284, 336, 396, 464, 522, 576 },
+            new short[] { 0, 6, 12, 18, 24, 30, 36, 44, 54, 66, 80, 96, 116, 140, 168, 200, 238, 284, 336, 396, 464, 522, 576 },
+            new short[] { 0, 12, 24, 36, 48, 60, 72, 88, 108, 132, 160, 192, 232, 280, 336, 400, 476, 566, 568, 570, 572, 574, 576 },
         };
         internal static readonly short[][] BandasCortas = {
             new short[] { 0, 4, 8, 12, 16, 22, 30, 40, 52, 66, 84, 106, 136, 192 },
             new short[] { 0, 4, 8, 12, 16, 22, 28, 38, 50, 64, 80, 100, 126, 192 },
             new short[] { 0, 4, 8, 12, 16, 22, 30, 42, 58, 78, 104, 138, 180, 192 },
+            new short[] { 0, 4, 8, 12, 18, 24, 32, 42, 56, 74, 100, 132, 174, 192 },
+            new short[] { 0, 4, 8, 12, 18, 26, 36, 48, 62, 80, 104, 136, 180, 192 },
+            new short[] { 0, 4, 8, 12, 18, 26, 36, 48, 62, 80, 104, 134, 174, 192 },
+            new short[] { 0, 4, 8, 12, 18, 26, 36, 48, 62, 80, 104, 134, 174, 192 },
+            new short[] { 0, 4, 8, 12, 18, 26, 36, 48, 62, 80, 104, 134, 174, 192 },
+            new short[] { 0, 8, 16, 24, 36, 52, 72, 96, 124, 160, 162, 164, 166, 192 },
         };
         internal static readonly byte[] Slen1 = { 0, 0, 0, 0, 3, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4 };
         internal static readonly byte[] Slen2 = { 0, 1, 2, 3, 0, 1, 2, 3, 1, 2, 3, 1, 2, 3, 2, 3 };
         internal static readonly byte[] Pretab = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 2, 0 };
         internal static readonly int[] KbpsMpeg1 = { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0 };
         internal static readonly int[] TasaMpeg1 = { 44100, 48000, 32000, 0 };
+        // (28-11-2026) las nueve tasas en el orden de las bandas de arriba (como «sfreq» de libmpg123): MPEG-1, MPEG-2 y MPEG-2.5
+        internal static readonly int[] Tasa9 = { 44100, 48000, 32000, 22050, 24000, 16000, 11025, 12000, 8000 };
+        internal static readonly int[] KbpsMpeg2 = { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0 };
+        // LOS FACTORES DE ESCALA DE MPEG-2/2.5 (ISO/IEC 13818-3; como III_get_scale_factors_2 de libmpg123): cuantas bandas en cada uno de
+        // los cuatro grupos (largo, corto, mixto) segun la parte alta de slen, y los slen que salen de scalefac_compress (NSlen2) o, en el
+        // canal derecho con estereo de intensidad, de scalefac_compress/2 (ISlen2). Los bits: 3 por grupo, el tipo de tabla en <<12 y preflag en <<15.
+        internal static readonly byte[][][] Stab = {
+            new byte[][] { new byte[] { 6, 5, 5, 5 }, new byte[] { 6, 5, 7, 3 }, new byte[] { 11, 10, 0, 0 }, new byte[] { 7, 7, 7, 0 }, new byte[] { 6, 6, 6, 3 }, new byte[] { 8, 8, 5, 0 } },
+            new byte[][] { new byte[] { 9, 9, 9, 9 }, new byte[] { 9, 9, 12, 6 }, new byte[] { 18, 18, 0, 0 }, new byte[] { 12, 12, 12, 0 }, new byte[] { 12, 9, 9, 6 }, new byte[] { 15, 12, 9, 0 } },
+            new byte[][] { new byte[] { 6, 9, 9, 9 }, new byte[] { 6, 9, 12, 6 }, new byte[] { 15, 18, 0, 0 }, new byte[] { 6, 15, 12, 0 }, new byte[] { 6, 12, 9, 6 }, new byte[] { 6, 18, 9, 0 } },
+        };
+        internal static readonly ushort[] NSlen2 = new ushort[512], ISlen2 = new ushort[256];
+        static RocolaOsHuecosTablas()
+        {
+            for (int i = 0; i < 5; i++) for (int j = 0; j < 6; j++) for (int k = 0; k < 6; k++) ISlen2[k + j * 6 + i * 36] = (ushort)(i | (j << 3) | (k << 6) | (3 << 12));
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) for (int k = 0; k < 4; k++) ISlen2[k + j * 4 + i * 16 + 180] = (ushort)(i | (j << 3) | (k << 6) | (4 << 12));
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 3; j++) { int n = j + i * 3; ISlen2[n + 244] = (ushort)(i | (j << 3) | (5 << 12)); NSlen2[n + 500] = (ushort)(i | (j << 3) | (2 << 12) | (1 << 15)); }
+            for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) for (int k = 0; k < 4; k++) for (int l = 0; l < 4; l++) NSlen2[l + k * 4 + j * 16 + i * 80] = (ushort)(i | (j << 3) | (k << 6) | (l << 9));
+            for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) for (int k = 0; k < 4; k++) NSlen2[k + j * 4 + i * 20 + 400] = (ushort)(i | (j << 3) | (k << 6) | (1 << 12));
+        }
     }
 }

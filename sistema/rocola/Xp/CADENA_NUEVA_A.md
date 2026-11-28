@@ -44,7 +44,7 @@ el A4: lo de abajo son cuentas con senales inventadas y la rocola de verdad fuer
 
 - **Que**: la cancion ENTERA decodificada en coma flotante y pasada por la cadena (la A, o la B con sus piezas, `Midiendo`) a GANANCIA 1 y sin el
   ecualizador del dueno: sonoridad integrada **BS.1770-4** con sus puertas (LUFS; los coeficientes K de `MedidorBs1770`), **pico real** con
-  sobremuestreo 4x (FIR de fase lineal, Kaiser beta 6, 20 coeficientes por fase, plano hasta 17,6 kHz, en vectores; un trozo que no puede pasar
+  sobremuestreo 8x desde el 28-11-2026 (antes 4x; «El MP3 al maximo», abajo) (FIR de fase lineal, Kaiser beta 6, 20 coeficientes por fase, plano hasta 17,6 kHz, en vectores; un trozo que no puede pasar
   del pico ya medido no se calcula), **LRA** (EBU 3342), pico de muestra, el **espectro en 30 tercios** (para estimar lo que hace el EQ del
   dueno y el tono parejo) y, de lo que sale del decodificador, los **arreglos fijos**: canal mudo (30 dB o mas bajo que la cancion), canal
   invertido (correlacion del grave bajo 150 Hz de -0,6 o menos, con grave), continua (desde -50 dBFS) y el zumbido que midio el repaso de XP (T6).

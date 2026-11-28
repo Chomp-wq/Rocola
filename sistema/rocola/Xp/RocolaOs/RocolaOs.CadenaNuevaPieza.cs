@@ -48,6 +48,7 @@ namespace Rocola
         internal int CanalMudo = -1;                // -1 ninguno; 0: el izquierdo no suena (se le copia el derecho); 1: el derecho
         internal bool Invertido;                    // el derecho va al reves (su grave en contrafase): se voltea
         internal float ContinuaL, ContinuaR;        // la continua de cada canal (se resta)
+        internal RocolaOsArreglosMp3 Mp3;           // los de la ficha (des-enfasis, mono, paso alto de 20 Hz; RocolaOs.MedidaArreglos.cs); null: ninguno
         // LO OPCIONAL (cada uno con su interruptor, apagado de fabrica: decide la prueba ciega; solo la A)
         internal bool Agudos;                       // agudos_mp3: el DSEE y el relleno de huecos (R1)
         internal float[] TonoDb;                    // tono_parejo: la curva fija por cancion (dB por banda de Form1.EqCentros); null = sin

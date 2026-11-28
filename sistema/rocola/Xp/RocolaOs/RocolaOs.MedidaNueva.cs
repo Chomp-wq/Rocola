@@ -44,6 +44,7 @@ namespace Rocola
         internal long Unix;
         internal bool Muda { get { return double.IsNegativeInfinity(Lufs) || Lufs < -69.0; } }
         internal bool ConArreglos { get { return CanalMudo >= 0 || Invertido || ContinuaL != 0f || ContinuaR != 0f || ZumbidoHz > 0; } }
+        internal RocolaOsMedidaNueva Copia() { RocolaOsMedidaNueva m = (RocolaOsMedidaNueva)MemberwiseClone(); if (Tercios != null) m.Tercios = (float[])Tercios.Clone(); return m; }   // (P11: el mismo contenido con otro nombre)
 
         internal static string F(double v, string fmt) { return v.ToString(fmt, CultureInfo.InvariantCulture); }
         internal string Resumen()

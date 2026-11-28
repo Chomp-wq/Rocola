@@ -6,8 +6,9 @@
 //     canales con peso 1 (Delante izquierdo y derecho).
 //   - LRA (EBU Tech 3342): la sonoridad de 3 s cada 100 ms, puerta absoluta de -70 LUFS y relativa de -20 LU, del percentil 10 al 95 (con
 //     las ventanas ordenadas: exacto, sin casillas).
-//   - PICO REAL (BS.1770-4 anexo 2): sobremuestreo 4x con un FIR de fase lineal (seno cardinal con ventana de Kaiser de beta 6, 20 coeficientes
-//     por fase, longitud impar: los puntos caen en 0, 1/4, 1/2 y 3/4 de cada intervalo; la fase 0 es la muestra). Para no gastar, un trozo de
+//   - PICO REAL (BS.1770-4 anexo 2): sobremuestreo 8x (desde el 28-11-2026, «El MP3 al maximo» P11: con 4x un seno de 20 kHz se lee hasta
+//     0,56 dB bajo; con 8x, 0,14; cuesta poco por lo de abajo) con un FIR de fase lineal (seno cardinal con ventana de Kaiser de beta 6, 20
+//     coeficientes por fase, longitud impar: los puntos caen en 0, 1/8, ..., 7/8 de cada intervalo; la fase 0 es la muestra). Para no gastar, un trozo de
 //     256 cuadros cuyas muestras (con las vecinas que usa el filtro) no pueden dar mas que el pico real que ya se tiene (por la suma de los
 //     valores absolutos de cada fase) no se calcula: el resultado es el mismo.
 //   - PICO DE MUESTRA y ESPECTRO en tercios de octava (una FFT de Hann de 4096 cada 8192 cuadros, potencia de los dos canales).
@@ -21,6 +22,7 @@ namespace Rocola
     internal sealed class RocolaOsMedidor
     {
         internal const int TpFase = 20;                 // coeficientes por fase del sobremuestreo (plano hasta 0,4 de la tasa: 17,6 kHz a 44,1)
+        internal static readonly int Sobre = Environment.GetEnvironmentVariable("ROCOLA_TP_SOBRE") == "4" ? 4 : 8;   // el sobremuestreo del pico real (era 4 hasta el 28-11-2026; 4 solo para medir lo que cuesta)
         internal const int TpTrozo = 256;
         internal const int FftN = 4096, FftCada = 8192;
         private readonly int tasa;
@@ -32,7 +34,7 @@ namespace Rocola
         private float pico;                             // de muestra (lineal)
         private float tp;                               // pico real (lineal)
         // el sobremuestreo
-        private static float[][] fases;                 // [3][TpFase]: las fases 1, 2 y 3 (la 0 es la muestra)
+        private static float[][] fases;                 // [Sobre - 1][TpFase]: las fases 1 a Sobre - 1 (la 0 es la muestra)
         private static float sumaAbs;                   // lo mas que puede dar una fase sobre la muestra mas alta de su ventana
         private readonly float[] hL, hR;                // la historia de cada canal (TpFase - 1 + trozo)
         private int hN;                                 // cuadros en el trozo de ahora (detras de la historia)
@@ -64,30 +66,30 @@ namespace Rocola
             lock (cerrojo)
             {
                 if (fases != null) return;
-                // un seno cardinal con el corte en la mitad de la tasa de antes (ceros en los multiplos de 4: la fase 0 es la muestra), Kaiser de beta 6,
-                // longitud 4 * TpFase + 1 centrada
-                int L = 4 * TpFase + 1, c = L / 2;
+                // un seno cardinal con el corte en la mitad de la tasa de antes (ceros en los multiplos de Sobre: la fase 0 es la muestra), Kaiser de
+                // beta 6, longitud Sobre * TpFase + 1 centrada
+                int L = Sobre * TpFase + 1, c = L / 2;
                 double beta = 6.0, i0 = I0(beta);
                 double[] h = new double[L];
                 for (int k = 0; k < L; k++)
                 {
-                    double t = (k - c) / 4.0, u = (k - c) / (double)c;
+                    double t = (k - c) / (double)Sobre, u = (k - c) / (double)c;
                     double s = t == 0 ? 1.0 : Math.Sin(Math.PI * t) / (Math.PI * t);
                     h[k] = s * I0(beta * Math.Sqrt(Math.Max(0.0, 1.0 - u * u))) / i0;
                 }
-                // y[4n + p] = suma_j x[n - j] h[4j + p + desfase]: con la longitud impar, la fase p tiene los coeficientes h[c + p - 4m] para
+                // y[Sn + p] = suma_j x[n - j] h[Sj + p + desfase] (S = Sobre): con la longitud impar, la fase p tiene los coeficientes h[c + p - Sm] para
                 // los m que caen dentro; se guardan como «x[n + a] * f[a]» con a de -(TpFase/2 - 1) a TpFase/2 (la fase p mira la muestra n y
                 // las de alrededor); se usa la ventana x[n - TpFase/2 + 1 .. n + TpFase/2].
-                float[][] f = new float[3][];
+                float[][] f = new float[Sobre - 1][];
                 float mx = 0f;
-                for (int p = 1; p <= 3; p++)
+                for (int p = 1; p < Sobre; p++)
                 {
                     f[p - 1] = new float[TpFase];
                     double sa = 0, sum = 0;
                     for (int a = 0; a < TpFase; a++)
                     {
                         int off = a - (TpFase / 2 - 1);            // la muestra n + off
-                        int k = c + p - 4 * off;                    // el coeficiente que le toca (punto n + p/4)
+                        int k = c + p - Sobre * off;                // el coeficiente que le toca (punto n + p/Sobre)
                         double v = (k >= 0 && k < L) ? h[k] : 0.0;
                         f[p - 1][a] = (float)v; sa += Math.Abs(v); sum += v;
                     }
@@ -178,7 +180,7 @@ namespace Rocola
                 for (int ch = 0; ch < 2; ch++)
                 {
                     float[] x = ch == 0 ? hL : hR;
-                    for (int p = 0; p < 3; p++)
+                    for (int p = 0; p < Sobre - 1; p++)
                     {
                         float[] c = f[p];
                         int b = 0;

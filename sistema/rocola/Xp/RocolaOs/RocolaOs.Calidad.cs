@@ -167,7 +167,7 @@ namespace Rocola
             RocolaOsCalidadMp3 i = LeeMp3(c.Ruta);
             string motivo;
             Interlocked.Increment(ref Vistas_);
-            if (!SuenaPeor(c.Corte, c.PreEco, i, out motivo)) { Interlocked.Increment(ref Buenas); Cambio(); return; }
+            if (!SuenaPeor(c.Corte, c.PreEco, i, out motivo) && !RocolaOsFichas.SuenaPeor(c.Ruta, out motivo)) { Interlocked.Increment(ref Buenas); Cambio(); return; }   // (y la ficha de la medida nueva: danada, cortada o falsa)
             Interlocked.Increment(ref Peores); Cambio();
             Pareja p;
             if (pares.TryGetValue(c.Ruta, out p) && p.Bytes == bytes && p.FechaTicks == fecha)

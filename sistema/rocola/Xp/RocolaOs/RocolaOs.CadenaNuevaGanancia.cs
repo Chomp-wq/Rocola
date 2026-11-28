@@ -164,6 +164,7 @@ namespace Rocola
                 como = "la integrada de XP " + RocolaOsD1(l) + " LKFS y " + (s.ConPicos ? "su pico " + RocolaOsD1(s.PicoDb) + " + 3 dB" : "+3 dBTP supuestos");
                 return;
             }
+            if (RocolaOsEstimaEtiqueta(ruta, false, out l, out tp, out como)) return;   // (P10: el ReplayGain 2 del MP3, antes que el K-RMS; RocolaOs.MedidaArreglos.cs)
             float rms;
             if (loudCache != null && loudCache.TryGetValue(ruta, out rms) && rms > 1e-5f)
             {
@@ -171,6 +172,7 @@ namespace Rocola
                 tp = RocolaOsEstimaPicoDb;
                 como = "la estimacion K-RMS de XP " + RocolaOsD1(l) + " LKFS y +3 dBTP supuestos";
             }
+            else if (!RocolaOsEstimaEtiqueta(ruta, true, out l, out tp, out como)) { l = -8.0; tp = RocolaOsEstimaPicoDb; como = "nada de XP: -8 LUFS y +3 dBTP supuestos"; }   // (P10: el de la etiqueta LAME)
         }
 
         // SPOTIFY LA PRIMERA VEZ: la mediana de las de Spotify medidas en la cadena nueva (L' con su espectro por lo que va despues); con menos de 5, las
