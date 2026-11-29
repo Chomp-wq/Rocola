@@ -37,12 +37,12 @@ Escrito el 28-11-2026 al cerrar esta sesion. Rama de trabajo: `claude/modest-car
 
 Rehacerlas para el sonido de ahora (la cadena vieja ya no existe; ver `sistema/rocola/Xp/CADENA_NUEVA.md`, «Fase 2: lo hecho»):
 
-- **Comparan contra la cadena de XP y fallan por diseno:** `spotify-xp` escenas `nivela` y `speq`; `noche-video`; `sustitucion`; `volumen`; `salida-audio`; las escenas de `nivel0` contra la copia congelada (aef2211); los guiones de la rocola de XP en `Pruebas/Windows`. Reescribirlas contra la cadena nueva (o retirarlas si ya no aplican) y documentarlo.
+- **Comparan contra la cadena de XP y fallan por diseno:** ~~`spotify-xp` escenas `nivela` y `speq`; `noche-video`; `sustitucion`; `volumen`; `salida-audio`~~ (actualizadas/retiradas el 29-11-2026, falta ejecutarlas en Linux); quedan las escenas de `nivel0` contra la copia congelada (aef2211) y los guiones de la rocola de XP en `Pruebas/Windows` (requieren Linux y `/root/rocola-trabajo/referencia-xp`).
 - **`cielo`, 9 de 61 fallan, ninguna por el borrado:**
-  - el calendario de diciembre en `sol_y_calendario.py` es el viejo (el bueno: Guadalupana solo el 12, Posadas 16-23, Navidad el resto de diciembre; ver AGENTS.md, fiestas del 27-11-2026);
-  - «APAGADO = XP (mio-claves0)» y «DE NOCHE = XP» fallan ya con 63622f8: vienen de juntar a otros agentes (probablemente las nebulosas fuera de fabrica, la aurora G o la letra); averiguar cual y corregir la prueba o el codigo para que todo apagado siga siendo XP;
+  - ~~el calendario de diciembre en `sol_y_calendario.py`~~ (corregido el 29-11-2026: `{d:02d}` para diciembre 1-9; falta correr en Linux);
+  - ~~«APAGADO = XP (mio-claves0)» y «DE NOCHE = XP»~~ (causa hallada el 29-11-2026: `aurora_vibra=1` de fabrica desde `90a3da56`; corregido en `cielo/prueba.sh` apagando `aurora_vibra=0` en `mio-claves0` y `noche`; falta correr en Linux);
   - 5 escenas necesitan `/root/rocola-trabajo/maquetas/datos-base`, que no existe en una maquina nueva: rehacer esos datos o la prueba.
-- **`salida-nueva` parte `salud`:** depende del tiempo (con la maquina cargada la ganancia se fija por la estimacion antes de que llegue la medida). Hacerla determinista.
+- ~~**`salida-nueva` parte `salud`:** depende del tiempo (con la maquina cargada la ganancia se fija por la estimacion antes de que llegue la medida). Hacerla determinista.~~ (hecha determinista el 29-11-2026 con `espera-medida` en `salida-nueva/prueba.sh`; falta correr en Linux).
 - **El respaldo de la salida nueva** (plughw/default con remuestreo de ALSA cuando la tarjeta no acepta 44,1 kHz por hw:) no esta probado de punta a punta: el plugin de prueba `lazo` no deja convertir frecuencias. Probarlo con otra tarjeta falsa o en el A4.
 - **Comprobar que las pruebas nuevas fallan con el codigo de antes** en las mejoras P3/P6/P9/P10 (copias, 44,1 kHz al entrar, noche pareja, espera): no se llego a correr contra a9de345.
 - Correr las baterias en **NativeAOT** donde solo se corrieron en JIT (andamio, cadena-vieja).
@@ -57,7 +57,7 @@ El dueno aprobo hacer «todo lo recomendado» y dejar B3-B7 para despues de ver 
 - **B5** sin huecos en MP3 sin marcas (solo silencio digital y solo en discos continuos).
 - **B6** zonas del billar (paso alto, curva y retraso por zona): necesita saber como estan conectadas.
 - **B7** giro de fase fijo para las que no caben; tono parejo con mejores filtros; paso alto de fase minima.
-- **Limpieza que quedo:** `Plataforma/VolumenTeclas.cs` aun tiene el paso de 2 % con amixer como respaldo; `RocolaOs.NocheVideo.cs`; la via `FuenteOriginal` de `SpectralTap`; las tripas de `GraveMono` y `SalaLocal` que usa la noche; `sistema/rocola/Motor` y `Consola` (programa retirado, solo referencia) todavia tienen la IA vieja (EntrenaIa, IaNueva, MaterialIa, CortesIa): preguntar al dueno si se borran tambien.
+- **Limpieza que quedo:** ~~`Plataforma/VolumenTeclas.cs` aun tiene el paso de 2 % con amixer como respaldo~~ (retirado el 29-11-2026); `RocolaOs.NocheVideo.cs` sigue en uso por `g102` (filtro de graves de noche en mpv junto a `SalidaNuevaVideo`); la via `FuenteOriginal` de `SpectralTap` y las tripas de `GraveMono`/`SalaLocal` viven en `Codigo/` (requeririan mover la base de ganchos `966740d`); `sistema/rocola/Motor` y `Consola` (programa retirado, solo referencia) todavia tienen la IA vieja (EntrenaIa, IaNueva, MaterialIa, CortesIa): preguntar al dueno si se borran tambien.
 - **Limitaciones conocidas:** dos notas en la misma banda del bajo virtual se siguen mezclando; la copia vecina que llega tarde entra sin pausa; un master muy aplastado no se junta como copia; un dano de pocos bytes dentro del Huffman se marca pero no se tapa; P10 puede no llegar a tiempo en el A4 con canciones largas.
 
 ## 5. Lo visual

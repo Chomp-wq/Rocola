@@ -435,10 +435,4 @@ g01-g05, g23, g24, g61, g62, g250-g254, g430-g437, g441-g445, g465 y g550 con lo
 fabrica. Como 8c8cba0, la base no compila sola (sus lineas de antes llaman a lo de Rocola OS que el commit siguiente pone): es la referencia de
 `ganchos.py`. Las trazas por «archivo:linea» de los archivos partidos cambian de numero (la referencia congelada aef2211 ya no vale para ellos).
 
-QUEDA (no se hizo en esta fase): `Plataforma/VolumenTeclas.cs` conserva el 2 % por amixer como respaldo si la salida nueva aun no esta (con ella,
-los botones son su volumen digital: `Desvio`); `RocolaOs.NocheVideo.cs` (el filtro de noche de mpv para cuando un video no va por la rocola);
-`SpectralTap` conserva su camino de deteccion «del original» (`FuenteOriginal`), que la cadena nueva no conecta; dentro de `GraveMono` y
-`SalaLocal` quedan sus cuentas internas de lo del local (con los mandos en 0: la noche las usa); `sistema/rocola/Motor` y `Consola` (solo de
-referencia) no se tocaron; las pruebas de la rocola de XP de `Pruebas/Windows` (sonido.sh, difsonido.py, variantes.sh) y las escenas de
-spotify-xp `nivela`/`speq`, `noche-video`, `sustitucion`, `volumen` y `salida-audio` no se rehicieron (comparan con la cadena de XP: fallan
-por diseno).
+QUEDA (no se hizo en esta fase): ~~`Plataforma/VolumenTeclas.cs` conserva el 2 % por amixer como respaldo~~ (retirado el 29-11-2026: solo queda `Desvio` al volumen digital); `RocolaOs.NocheVideo.cs` sigue activo (filtro de graves de noche en mpv junto a `SalidaNuevaVideo`); `SpectralTap` conserva `FuenteOriginal` y `GraveMono`/`SalaLocal` sus cuentas internas en `Codigo/` (base `966740d`); `sistema/rocola/Motor` y `Consola` (solo de referencia) no se tocaron. Pruebas actualizadas el 29-11-2026: `volumen/prueba.sh`, `salida-audio/prueba.sh`, `noche-video/prueba.sh`, `sustitucion/prueba.sh`, `salida-nueva/prueba.sh` (`salud` determinista) y `cielo/prueba.sh` + `sol_y_calendario.py`; retiradas de `spotify-xp/prueba.sh` las escenas `nivela` (reemplazada por D4 en `cadena-nueva/prueba.sh`) y `speq` (`RocolaOs.SpotifyEq.cs` borrado con la cadena vieja). Quedan por correr en Linux y por rehacer `Pruebas/Windows` (`sonido.sh`, `difsonido.py`, `variantes.sh`) y las escenas de `nivel0` contra la referencia congelada.
