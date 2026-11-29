@@ -20,11 +20,9 @@ Escrito el 28-11-2026 al cerrar esta sesion. Rama de trabajo: `claude/modest-car
    - Al terminar algo: commit en la rama (mensaje en espanol) y `git push -u origin claude/modest-carson-fa2v2n`; anotar la decision o el estado en `AGENTS.md` (al principio de la lista, con fecha, cita del dueno y lo hecho).
 7. **Reparto sugerido:** el orquestador lee, decide, reparte y REVISA (capturas, pruebas, diff); el programador escribe el codigo en ramas aparte y entrega con pruebas que fallen con el codigo de antes y pasen con el nuevo. Revisar siempre las capturas de lo visual antes de juntar.
 
-## 1. Lo primero: la compilacion del sistema que quedo corriendo
+## 1. La compilacion del sistema
 
-- Run 47 de `.github/workflows/rocola-sistema.yml` (https://github.com/Chomp-wq/Rocola/actions/runs/46195301176), **completa**, lanzada el 28-11-2026 22:10 UTC sobre 1ba798d. Trae el soporte del A10-7870K (Mesa radeonsi con LLVM, ademas de r600), asi que la primera tarda 3-4 h.
-- **Si salio bien:** anotar en `AGENTS.md` «PUBLICADO sistema-N» (como las entradas de «Estado del ...»: commit, run, minutos) y avisar al dueno. Llega sola a la rocola con `rocola-actualiza`.
-- **Si fallo:** leer el registro del trabajo; los sospechosos son LLVM/radeonsi (`BR2_PACKAGE_MESA3D_LLVM`, `LLVM_AMDGPU`, `MESA3D_GALLIUM_DRIVER_RADEONSI`, `LIBDRM_AMDGPU` en `sistema/configs/rocola_a4_defconfig`; `-DLLVM_PARALLEL_LINK_JOBS=1` en `sistema/external.mk`; `sistema/ACT_a10-7870k.md`), falta de memoria o de tiempo (la compilacion guarda el ccache aunque se corte). Arreglar y volver a lanzar (el dueno ya lo autorizo).
+- Hecha: sistema-47 publicada el 29-11-2026 (completa, run 46195301176, con radeonsi para el A10). No hay que hacer nada; no lanzar otra sin que el dueno lo pida.
 
 ## 2. Lo que solo puede hacer el dueno (darle los pasos)
 
