@@ -391,15 +391,14 @@ y las senales de `mejoras.py`, y las escenas `a441e noche2 espera copiase` con l
 ## Lo no comprobado y lo que queda
 
 - Nada en el A4 ni oido; ni con musica de verdad, ni con Spotify ni Soloist reales.
-- El DSEE de `agudos_mp3` es el de hoy con su cantidad de fabrica (la banda recreada entera); desde el 28-11-2026 su corte es FIJO por cancion
-  (el medido, a7), pero la banda recreada sigue a la musica ventana a ventana (es lo que hace un DSEE: se empata con lo que suena bajo el corte).
+- El DSEE de `agudos_mp3` es el de curva fija (sin IA); desde el 29-11-2026 (**B3**) usa el corte exacto medido del MP3 (`RocolaOsFichas`: `CorteMp3Hz`, acotado al Nyquist original en 22/32 kHz e incluso sin medir) y una escala fija por cancion (`g562`: 1,0 en 22/32 kHz o <= 15 kHz, baja suave hasta 18,5 kHz y apagado desde ahi en 44,1/48 kHz).
 - El empalme de los graves al centro en un disco continuo deja pasar algo del grave del lado de la pista que acaba en sus ultimos 15 ms (como
   `GraveMono` hoy), sin escalon (-33 dB del nivel con ruido rosa estereo, el peor caso).
 - Si la siguiente la abrio el calentador ANTES de elegir la nueva, suena por la nueva con el lector de XP (16 bits) y no se mide en vivo.
 - Cuando XP convierte de frecuencia en un relevo (una de 48 kHz detras de una de 44,1) o con `frecuencia_salida` y la salida de hoy (con la
   salida nueva, solo de emergencia si no pudo abrir la tarjeta), desde el 28-11-2026 convierte sin su limitador (a5).
 - VBRI no dice el relleno: el final de esas canciones se queda como viene.
-- R1 sigue siendo solo de MPEG-1 (su lector).
+- Desde el 29-11-2026 (**B4**), R1 (`RocolaOs.HuecosMp3.cs`, `RocolaOs.Huecos.cs`) tambien soporta MPEG-2 y MPEG-2.5, evita rellenar en +-2 lineas junto a picos tonales, suaviza el parpadeo de las bandas altas (>= 6 kHz) y aplica el reparto de canales en estereo de intensidad.
 - «El MP3 al maximo»: con MP3 armados aqui (LAME, shine, ffmpeg) y danos inventados, nunca con la biblioteca del bar. No se ve: un «falso 320»
   inflado desde shine (sin corte bajo ni huecos que lo delaten: el corte de shine llega alto), ni un dano de pocos bytes dentro de los datos de
   Huffman que el descompresor se traga sin estallar (el CRC de la musica lo cuenta como danada, pero no hay tramo que tapar: suena como esta).

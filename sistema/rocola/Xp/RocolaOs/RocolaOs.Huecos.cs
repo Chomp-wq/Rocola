@@ -213,24 +213,31 @@ namespace Rocola
             while (hecho < n) { int r = s.Read(b, hecho, n - hecho); if (r <= 0) break; hecho += r; }
             return hecho;
         }
-        // el largo de un cuadro de MPEG-1 capa III desde su cabecera (0 si no es uno)
+        // el largo de un cuadro de MPEG-1, MPEG-2 o MPEG-2.5 capa III desde su cabecera (0 si no es uno; B4, 29-11-2026)
         internal static int LargoCuadro(byte[] b, int i)
         {
-            if (b[i] != 0xFF || (b[i + 1] & 0xFE) != 0xFA) return 0;   // sincronia, MPEG-1, capa III
-            int kb = RocolaOsHuecosTablas.KbpsMpeg1[b[i + 2] >> 4], tasa = RocolaOsHuecosTablas.TasaMpeg1[(b[i + 2] >> 2) & 3];
+            if (b[i] != 0xFF || (b[i + 1] & 0xE0) != 0xE0) return 0;   // sincronia
+            int version = (b[i + 1] >> 3) & 3, capa = (b[i + 1] >> 1) & 3;
+            if (version == 1 || capa != 1) return 0;   // solo capa III, MPEG-1/2/2.5
+            int kbpsIdx = b[i + 2] >> 4, ti = (b[i + 2] >> 2) & 3;
+            if (kbpsIdx == 0 || kbpsIdx == 15 || ti == 3) return 0;
+            bool lsf = version != 3;
+            int sf = version == 3 ? ti : (version == 2 ? 3 + ti : 6 + ti);
+            int kb = lsf ? RocolaOsHuecosTablas.KbpsMpeg2[kbpsIdx] : RocolaOsHuecosTablas.KbpsMpeg1[kbpsIdx];
+            int tasa = RocolaOsHuecosTablas.Tasa9[sf];
             if (kb == 0 || tasa == 0) return 0;
-            return 144000 * kb / tasa + ((b[i + 2] >> 1) & 1);
+            return (lsf ? 72000 : 144000) * kb / tasa + ((b[i + 2] >> 1) & 1);
         }
         private static readonly byte[] cuadroVacio = new byte[0];
         private static void Recorre(RocolaOsHuecosMp3 m, byte[] b, int n)
         {
             int i = 0;
             byte[] cuadro = new byte[2048];
-            // la primera cabecera que se confirma con la siguiente (misma tasa)
+            // la primera cabecera que se confirma con la siguiente (misma version, capa y tasa)
             while (i + 4 <= n)
             {
                 int l = LargoCuadro(b, i);
-                if (l > 0 && i + l + 4 <= n && LargoCuadro(b, i + l) > 0 && ((b[i + 2] ^ b[i + l + 2]) & 0x0C) == 0) break;
+                if (l > 0 && i + l + 4 <= n && LargoCuadro(b, i + l) > 0 && ((b[i + 1] ^ b[i + l + 1]) & 0x1E) == 0 && ((b[i + 2] ^ b[i + l + 2]) & 0x0C) == 0) break;
                 i++;
             }
             while (i + 4 <= n)

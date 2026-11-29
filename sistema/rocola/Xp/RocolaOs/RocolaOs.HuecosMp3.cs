@@ -41,11 +41,12 @@ namespace Rocola
 
         // ---------- lo que se cuenta (para la medida del repaso y para las pruebas) ----------
         internal long Cuadros, CuadrosRaros, Granulos, GranulosLargos, Candidatas, Huecos, Rellenos;
+        internal long SaltadasTonales, SuavizadasParpadeo, RellenosIntensidad;   // B4 (29-11-2026)
         internal double EnergiaAltos, EnergiaRelleno;        // lo que traen las bandas de 3 kHz al corte, y lo que les pondria el relleno
         internal double RellenoDb { get { return EnergiaAltos > 0 && EnergiaRelleno > 0 ? 10 * Math.Log10(EnergiaRelleno / EnergiaAltos) : -99; } }
         internal bool Propio;                                // (pruebas) sintetiza todo, no solo el relleno
-        // ---------- la revision (la medida nueva) ----------
-        internal bool ConLsf;                                // tambien MPEG-2 y MPEG-2.5 (la revision; el relleno, no)
+        // ---------- la revision (la medida nueva) y B4 (MPEG-2/2.5 tambien en el relleno) ----------
+        internal bool ConLsf = true;                         // B4 (29-11-2026): MPEG-1, MPEG-2 y MPEG-2.5 tambien en el relleno
         internal const int ErrBigValues = 1, ErrTabla = 2, ErrBloque = 4, ErrFactores = 8, ErrHuffman = 16, ErrExceso = 32, ErrDeposito = 64;
         internal int Error;                                  // lo imposible del ultimo cuadro (Err*, 0: nada)
         internal long CuadrosMalos;                          // cuadros con algo imposible
@@ -78,6 +79,11 @@ namespace Rocola
         private readonly double[][] energia = { new double[22], new double[22] };
         private readonly double[][] paso2 = { new double[22], new double[22] };   // el paso de cada banda, al cuadrado
         private readonly int[][] corrida = { new int[22], new int[22] };         // cuantos granulos lleva cada banda a cero
+        private readonly double[][] nivelAntes = { new double[22], new double[22] };   // B4: energia de relleno del granulo anterior (anti-parpadeo)
+        private readonly int[][] ausente = { new int[22], new int[22] };               // B4: granulos desde la ultima vez activa de cada banda
+        private readonly int[] isMax = new int[22];                                    // B4: tope ilegal de is_pos en MPEG-2/2.5 (0 si 0 bits)
+        private readonly bool[] tonal = new bool[576];                                 // B4: lineas tonales del canal actual
+        private readonly double[] eLin = new double[576];                              // B4: energia sin escala de cada linea del canal actual
         private uint azar = 0x9E3779B9u;
         // la sintesis, por canal de salida
         private readonly float[][] solape = { new float[576], new float[576] };
@@ -113,7 +119,7 @@ namespace Rocola
             for (int i = 0; i < 8; i++) { double r = Math.Sqrt(1 + ci[i] * ci[i]); cs[i] = (float)(1 / r); ca[i] = (float)(ci[i] / r); }
         }
 
-        internal RocolaOsHuecosMp3(uint semilla) { azar = semilla == 0 ? 0x9E3779B9u : semilla; }
+        internal RocolaOsHuecosMp3(uint semilla) { azar = semilla == 0 ? 0x9E3779B9u : semilla; for (int c = 0; c < 2; c++) for (int b = 0; b < 22; b++) ausente[c][b] = 99; }
 
         // AL SALTAR (el Reset del descompresor): sin deposito ni memoria de la sintesis
         internal void Reinicia()
@@ -122,6 +128,8 @@ namespace Rocola
             for (int c = 0; c < 2; c++)
             {
                 Array.Clear(solape[c], 0, 576); Array.Clear(vbuf[c], 0, 2048); Array.Clear(corrida[c], 0, 22);
+                Array.Clear(nivelAntes[c], 0, 22);
+                for (int b = 0; b < 22; b++) ausente[c][b] = 99;
                 quieto[c] = 99; solapeConAlgo[c] = false;
             }
         }
@@ -186,12 +194,18 @@ namespace Rocola
                 for (int c = 0; c < ch; c++) if (tipo[gr, c] == 2) largoTodo = false;
                 Recuantiza(gr, ch);
                 if (largoTodo) CuentaUltima(ch);
-                if (largoTodo && !intensidad) { GranulosLargos++; BuscaHuecos(ch, ms, conSintesis || Propio); }
-                else for (int c = 0; c < ch; c++) Array.Clear(corrida[c], 0, 22);
+                int isBound = 22;
+                if (intensidad && ch == 2 && largoTodo)
+                {
+                    short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
+                    for (int sfb = 0; sfb < 22; sfb++) if (bl[sfb] >= ultima[1]) { isBound = sfb; break; }
+                }
+                if (largoTodo) { GranulosLargos++; BuscaHuecos(ch, ms, intensidad, isBound, conSintesis || Propio); }
+                else for (int c = 0; c < ch; c++) { Array.Clear(corrida[c], 0, 22); Array.Clear(nivelAntes[c], 0, 22); }
                 if (!conSintesis) continue;
                 // lo que se sintetiza: el relleno (ya en xr) o, con Propio, todo
-                if (Propio) { for (int c = 0; c < ch; c++) EspectroEntero(gr, c); if (intensidad) CuadrosRaros++; }
-                if (ms) for (int i = 0; i < 576; i++) { float m = xr[0][i], s = xr[1][i]; xr[0][i] = (m + s) * 0.70710678f; xr[1][i] = (m - s) * 0.70710678f; }
+                if (Propio) { for (int c = 0; c < ch; c++) EspectroEntero(gr, c); if (intensidad && !largoTodo) CuadrosRaros++; }
+                AplicaEstereo(ch, ms, intensidad && largoTodo, lsf, isBound);
                 for (int c = 0; c < ch; c++) Sintetiza(gr, c, salida, ch);
             }
             Cuenta();
@@ -373,10 +387,16 @@ namespace Rocola
             if (tipo[gr, c] == 2) { n++; if (mixto[gr, c]) n++; }
             byte[] pnt = RocolaOsHuecosTablas.Stab[n][Math.Min(5, (slen >> 12) & 7)];
             int k = 0, sl = slen;
+            if (iStereo) Array.Clear(isMax, 0, 22);
             for (int i = 0; i < 4; i++)
             {
                 int num = sl & 7; sl >>= 3;
-                for (int j = 0; j < pnt[i] && k < scfLsf.Length; j++) scfLsf[k++] = num > 0 ? BitsAcotados(num) : 0;
+                int tope = num > 0 ? (1 << num) - 1 : 0;
+                for (int j = 0; j < pnt[i] && k < scfLsf.Length; j++)
+                {
+                    if (iStereo && tipo[gr, c] != 2 && k < 21) isMax[k] = tope;
+                    scfLsf[k++] = num > 0 ? BitsAcotados(num) : 0;
+                }
             }
             int[] L = sfLarga[c]; int[,] S = sfCorta[c];
             if (tipo[gr, c] != 2) { for (int sfb = 0; sfb < 21; sfb++) L[sfb] = sfb < k ? scfLsf[sfb] : 0; L[21] = 0; return; }
@@ -523,56 +543,191 @@ namespace Rocola
         }
         private readonly int[] ultima = new int[2];
         private readonly int[][] conAlgo = { new int[22], new int[22] };
-        private void BuscaHuecos(int ch, bool ms, bool rellena)
+        private void BuscaHuecos(int ch, bool ms, bool intensidad, int isBound, bool rellena)
         {
             short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
-            double hzPorLinea = RocolaOsHuecosTablas.Tasa9[tasaIdx] / 2.0 / 576.0;
+            double tasa = RocolaOsHuecosTablas.Tasa9[tasaIdx];
+            double hzPorLinea = tasa / 2.0 / 576.0;
+            double desdeHz = Math.Min(DesdeHz, tasa * 0.25);
             int desde = 0;
-            while (desde < 21 && bl[desde] * hzPorLinea < DesdeHz) desde++;
+            while (desde < 21 && bl[desde] * hzPorLinea < desdeHz) desde++;
             double bajo = Math.Pow(10.0, -NivelBajoVecinasDb / 10.0), cuant = 1.0 / 12.0, linea = LineaPaso * LineaPaso;
             for (int c = 0; c < ch; c++)
             {
                 int[] v = valor[c]; float[] x = xr[c];
                 int fin = ultima[c];
-                // (la banda 21, sobre ~16 kHz, no trae factor de escala: sin paso no se sabe cuanto pudo haber)
-                for (int sfb = desde; sfb <= 20 && bl[sfb] < fin; sfb++)
+                if (fin <= 0)
+                {
+                    Array.Clear(corrida[c], 0, 22); Array.Clear(nivelAntes[c], 0, 22);
+                    for (int b = 0; b < 22; b++) ausente[c][b] = 99;
+                    continue;
+                }
+                // Con estereo de intensidad, las bandas desde isBound las lleva solo el canal 0 (AplicaEstereo las reparte a L y R)
+                int sfbTope = (intensidad && c == 1) ? Math.Min(20, isBound - 1) : 20;
+                // B4 (1): detectar lineas tonales fuertes (acordeon, metales, voz) para no rellenar en sus +-2 vecinas
+                int iniTonal = bl[desde];
+                if (fin > iniTonal) Array.Clear(tonal, iniTonal, fin - iniTonal);
+                for (int sfb = desde; sfb <= sfbTope && bl[sfb] < fin; sfb++)
                 {
                     int a = bl[sfb], z = Math.Min(bl[sfb + 1], fin), ancho = z - a, n = conAlgo[c][sfb];
-                    Candidatas += ancho; EnergiaAltos += energia[c][sfb];
-                    if (n > 0)
+                    if (n <= 0) continue;
+                    double eSum = 0;
+                    for (int i = a; i < z; i++) { int av = v[i]; double el = av == 0 ? 0.0 : (double)pot43[av < 0 ? -av : av] * pot43[av < 0 ? -av : av]; eLin[i] = el; eSum += el; }
+                    double eBanda = eSum / ancho;
+                    for (int i = a; i < z; i++)
                     {
-                        corrida[c][sfb] = 0;
-                        int ceros = ancho - n;   // (todas las lineas con algo van antes de «fin»)
-                        if (ceros <= 0) continue;
-                        Huecos += ceros;
-                        double t = Math.Min(linea * paso2[c][sfb], bajo * energia[c][sfb] / n);
-                        if (!(t > 0)) continue;
-                        EnergiaRelleno += t * ceros;
-                        if (!rellena) continue;
-                        float amp = (float)(Math.Sqrt(t) * 1.7320508);   // ruido parejo de varianza 1, por la amplitud
-                        for (int i = a; i < z; i++) if (v[i] == 0) x[i] = amp * Azar();
-                        Rellenos++;
+                        if (v[i] == 0) continue;
+                        double e = eLin[i];
+                        // En MDCT un tono real (acordeon, metal, voz) puede repartirse en 2 lineas vecinas: comparar contra la media de la banda y +-2 lineas
+                        double vec2 = 0.5 * ((i - 2 >= a ? eLin[i - 2] : 0.0) + (i + 2 < z ? eLin[i + 2] : 0.0));
+                        if (e >= 4.0 * eBanda && (vec2 == 0.0 || e >= 8.0 * vec2))
+                            tonal[i] = true;
+                    }
+                }
+                // (la banda 21, sobre ~16 kHz, no trae factor de escala: sin paso no se sabe cuanto pudo haber)
+                for (int sfb = desde; sfb <= sfbTope; sfb++)
+                {
+                    bool bandaAlta = bl[sfb] * hzPorLinea >= 6000.0;
+                    if (bl[sfb] >= fin)
+                    {
+                        // B4 (2): banda alta que parpadea (el corte bajo 1-3 granulos): apaga suave en vez de cortar en seco
+                        ausente[c][sfb]++;
+                        if (bandaAlta && ausente[c][sfb] <= 3 && nivelAntes[c][sfb] > 1e-16 && sfb > 0 && (conAlgo[c][sfb - 1] > 0 || nivelAntes[c][sfb - 1] > 1e-16))
+                        {
+                            int a = bl[sfb], z = bl[sfb + 1], ancho = z - a;
+                            double td = nivelAntes[c][sfb] * 0.45;
+                            if (conAlgo[c][sfb - 1] > 0) td = Math.Min(td, bajo * energia[c][sfb - 1] / (bl[sfb] - bl[sfb - 1]));
+                            if (paso2[c][sfb] > 0) td = Math.Min(td, cuant * paso2[c][sfb]);
+                            if (td > 1e-16)
+                            {
+                                nivelAntes[c][sfb] = td;
+                                EnergiaRelleno += td * ancho;
+                                SuavizadasParpadeo++;
+                                if (rellena)
+                                {
+                                    float ampd = (float)(Math.Sqrt(td) * 1.7320508);
+                                    for (int i = a; i < z; i++) x[i] = ampd * Azar();
+                                    Rellenos++;
+                                    if (intensidad && c == 0 && sfb >= isBound) RellenosIntensidad++;
+                                }
+                                continue;
+                            }
+                        }
+                        nivelAntes[c][sfb] = 0; corrida[c][sfb] = 0;
                         continue;
                     }
-                    corrida[c][sfb]++;
+                    int a0 = bl[sfb], z0 = Math.Min(bl[sfb + 1], fin), ancho0 = z0 - a0, n0 = conAlgo[c][sfb];
+                    Candidatas += ancho0; EnergiaAltos += energia[c][sfb];
+                    if (n0 > 0)
+                    {
+                        corrida[c][sfb] = 0; ausente[c][sfb] = 0;
+                        int ceros = ancho0 - n0;   // (todas las lineas con algo van antes de «fin»)
+                        if (ceros <= 0) { nivelAntes[c][sfb] *= 0.5; continue; }
+                        // B4 (1): excluir energia de picos tonales de la referencia y saltar ceros pegados (+-2) a lineas tonales
+                        double eFondo = 0; int nFondo = 0, llenables = 0;
+                        double g2 = paso2[c][sfb];
+                        for (int i = a0; i < z0; i++)
+                        {
+                            if (v[i] != 0) { if (!tonal[i]) { eFondo += eLin[i] * g2; nFondo++; } }
+                            else
+                            {
+                                bool cerca = false;
+                                int j0 = i - 2 < a0 ? a0 : i - 2, j1 = i + 2 >= z0 ? z0 - 1 : i + 2;
+                                for (int j = j0; j <= j1; j++) if (tonal[j]) { cerca = true; break; }
+                                if (cerca) SaltadasTonales++; else llenables++;
+                            }
+                        }
+                        if (llenables <= 0) { nivelAntes[c][sfb] *= 0.5; continue; }
+                        Huecos += llenables;
+                        double eRef = nFondo > 0 ? (eFondo / nFondo) : (energia[c][sfb] / n0 * 0.25);
+                        double t = Math.Min(linea * g2, bajo * eRef);
+                        if (!(t > 0)) { nivelAntes[c][sfb] *= 0.5; continue; }
+                        if (bandaAlta && nivelAntes[c][sfb] > 0 && t > nivelAntes[c][sfb] * 2.0) { t = nivelAntes[c][sfb] + 0.5 * (t - nivelAntes[c][sfb]); SuavizadasParpadeo++; }
+                        nivelAntes[c][sfb] = t;
+                        EnergiaRelleno += t * llenables;
+                        if (!rellena) continue;
+                        float amp = (float)(Math.Sqrt(t) * 1.7320508);   // ruido parejo de varianza 1, por la amplitud
+                        for (int i = a0; i < z0; i++)
+                        {
+                            if (v[i] != 0) continue;
+                            bool cerca = false;
+                            int j0 = i - 2 < a0 ? a0 : i - 2, j1 = i + 2 >= z0 ? z0 - 1 : i + 2;
+                            for (int j = j0; j <= j1; j++) if (tonal[j]) { cerca = true; break; }
+                            if (!cerca) x[i] = amp * Azar();
+                        }
+                        Rellenos++;
+                        if (intensidad && c == 0 && sfb >= isBound) RellenosIntensidad++;
+                        continue;
+                    }
+                    corrida[c][sfb]++; ausente[c][sfb]++;
                     int racha = corrida[c][sfb];
-                    if (sfb == 0 || conAlgo[c][sfb - 1] == 0) continue;   // nada debajo
+                    if (sfb == 0 || conAlgo[c][sfb - 1] == 0) { nivelAntes[c][sfb] *= 0.5; continue; }   // nada debajo
                     int arriba = -1;
                     for (int k = 1; k <= AnchoMax && sfb + k <= 21 && bl[sfb + k] < fin; k++) if (conAlgo[c][sfb + k] > 0) { arriba = sfb + k; break; }
-                    if (arriba < 0) continue;   // nada arriba: es el corte, no un hueco
-                    if (racha >= GranulosMax) continue;
+                    if (arriba < 0) { nivelAntes[c][sfb] *= 0.5; continue; }   // nada arriba: es el corte, no un hueco
+                    if (racha >= GranulosMax) { nivelAntes[c][sfb] *= 0.5; continue; }
+                    double sube = racha == 1 ? 0.75 : 1.0;   // B4 (2): entrada suave al primer granulo en cero
                     double apaga = racha <= GranulosEnteros ? 1.0 : (double)(GranulosMax - racha) / (GranulosMax - GranulosEnteros);
-                    Huecos += ancho;
+                    Huecos += ancho0;
                     double ab = energia[c][sfb - 1] / (bl[sfb] - bl[sfb - 1]), ar = energia[c][arriba] / (bl[arriba + 1] - bl[arriba]);
-                    double tb = Math.Min(bajo * Math.Sqrt(ab * ar), cuant * paso2[c][sfb]) * apaga * apaga;
-                    if (!(tb > 0)) continue;
-                    EnergiaRelleno += tb * ancho;
+                    double tb = Math.Min(bajo * Math.Sqrt(ab * ar), cuant * paso2[c][sfb]) * sube * sube * apaga * apaga;
+                    if (!(tb > 0)) { nivelAntes[c][sfb] *= 0.5; continue; }
+                    nivelAntes[c][sfb] = tb;
+                    EnergiaRelleno += tb * ancho0;
                     if (!rellena) continue;
                     float ampb = (float)(Math.Sqrt(tb) * 1.7320508);
-                    for (int i = a; i < z; i++) x[i] = ampb * Azar();
+                    for (int i = a0; i < z0; i++) x[i] = ampb * Azar();
                     Rellenos++;
+                    if (intensidad && c == 0 && sfb >= isBound) RellenosIntensidad++;
                 }
-                for (int sfb = 0; sfb < desde; sfb++) corrida[c][sfb] = 0;
+                for (int sfb = 0; sfb < desde; sfb++) { corrida[c][sfb] = 0; nivelAntes[c][sfb] = 0; ausente[c][sfb] = 0; }
+                for (int sfb = sfbTope + 1; sfb < 22; sfb++) { corrida[c][sfb] = 0; nivelAntes[c][sfb] = 0; ausente[c][sfb] = 99; }
+            }
+        }
+        // B4 (4): reconstruccion estereo (M/S e intensidad de MPEG-1 y MPEG-2/2.5) respetando el reparto de canales en las bandas de intensidad
+        private void AplicaEstereo(int ch, bool ms, bool intensidad, bool lsf, int isBound)
+        {
+            if (ch != 2 || (!ms && !intensidad)) return;
+            short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
+            int limMs = intensidad ? bl[Math.Min(22, isBound)] : 576;
+            if (ms)
+                for (int i = 0; i < limMs; i++)
+                {
+                    float m = xr[0][i], s = xr[1][i];
+                    xr[0][i] = (m + s) * 0.70710678f; xr[1][i] = (m - s) * 0.70710678f;
+                }
+            if (!intensidad) return;
+            for (int sfb = isBound; sfb < 22; sfb++)
+            {
+                int a = bl[sfb], z = bl[sfb + 1];
+                int posIs = sfLarga[1][sfb];
+                bool ilegal = !lsf ? posIs >= 7 : (isMax[sfb] > 0 && posIs >= isMax[sfb]);
+                if (ilegal)
+                {
+                    if (ms)
+                        for (int i = a; i < z; i++)
+                        {
+                            float m = xr[0][i], s = xr[1][i];
+                            xr[0][i] = (m + s) * 0.70710678f; xr[1][i] = (m - s) * 0.70710678f;
+                        }
+                    continue;
+                }
+                float kL, kR;
+                if (!lsf)
+                {
+                    if (posIs == 6) { kL = 1f; kR = 0f; }
+                    else { double r = Math.Tan(posIs * (Math.PI / 12.0)); kL = (float)(r / (1.0 + r)); kR = (float)(1.0 / (1.0 + r)); }
+                    if (ms) { kL *= 1.41421356f; kR *= 1.41421356f; }
+                }
+                else
+                {
+                    double io = escalaSf[0, 1] ? 1.0 : 0.5;
+                    if (posIs == 0) { kL = 1f; kR = 1f; }
+                    else if ((posIs & 1) == 1) { kL = (float)Math.Pow(2.0, -io * ((posIs + 1) >> 1)); kR = 1f; }
+                    else { kL = 1f; kR = (float)Math.Pow(2.0, -io * (posIs >> 1)); }
+                    if (ms) { kL *= 0.70710678f; kR *= 0.70710678f; }
+                }
+                for (int i = a; i < z; i++) { float v0 = xr[0][i]; xr[0][i] = v0 * kL; xr[1][i] = v0 * kR; }
             }
         }
         private float Azar()

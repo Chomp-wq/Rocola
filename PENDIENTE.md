@@ -52,8 +52,8 @@ Rehacerlas para el sonido de ahora (la cadena vieja ya no existe; ver `sistema/r
 
 El dueno aprobo hacer «todo lo recomendado» y dejar B3-B7 para despues de ver la ficha de calidad (Ctrl+F4 → Cadena → «La biblioteca»). Las propuestas estan en el artefacto «El MP3 al maximo» (claude.ai/artifact/NGcELbrUWjWimyz3gcSpEk) y en `CADENA_NUEVA_A.md`. Antes de hacer cualquiera, **presentarla al dueno y que la apruebe** (regla de esta tarea: primero el plan, luego el codigo):
 
-- **B3** agudos (DSEE con curva fija) con el corte exacto del MP3, priorizando los MP3 de 22/32 kHz.
-- **B4** relleno de huecos mejor: no rellenar junto a lineas tonales (acordeon, metales, voz), la banda alta que parpadea, MPEG-2/2.5 y el estereo de intensidad.
+- ~~**B3** agudos (DSEE con curva fija) con el corte exacto del MP3, priorizando los MP3 de 22/32 kHz.~~ (hecho el 29-11-2026 con aprobacion del dueno: `RocolaOs.CadenaNueva.cs`, `g562`, `cadena-nueva/prueba.sh`; falta correr `.sh` en Linux y oir en el A4).
+- ~~**B4** relleno de huecos mejor: no rellenar junto a lineas tonales (acordeon, metales, voz), la banda alta que parpadea, MPEG-2/2.5 y el estereo de intensidad.~~ (hecho el 29-11-2026 con aprobacion del dueno: `RocolaOs.HuecosMp3.cs`, `RocolaOs.Huecos.cs`, `huecos/prueba.sh`; probado en Windows contra MP3 reales de ffmpeg y NLayer; falta correr `.sh` en Linux y oir en el A4).
 - **B5** sin huecos en MP3 sin marcas (solo silencio digital y solo en discos continuos).
 - **B6** zonas del billar (paso alto, curva y retraso por zona): necesita saber como estan conectadas.
 - **B7** giro de fase fijo para las que no caben; tono parejo con mejores filtros; paso alto de fase minima.

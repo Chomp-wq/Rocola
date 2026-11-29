@@ -53,7 +53,7 @@ namespace Rocola
                 + " pct=" + N(m.Candidatas > 0 ? m.Huecos * 100.0 / m.Candidatas : 0) + " trae=" + (RocolaOsHuecos.Veredicto(m.Candidatas, RocolaOsHuecos.Decimas(m.RellenoDb) / 10.0) ? "si" : "no")
                 + " ms=" + N(ms, "0.0") + " | entero: cuadros=" + (e.Cuadros - e.CuadrosRaros) + " raros=" + e.CuadrosRaros + " largos=" + e.GranulosLargos + "/" + e.Granulos
                 + " candidatas=" + e.Candidatas + " huecos=" + e.Huecos + " pct=" + N(e.Candidatas > 0 ? e.Huecos * 100.0 / e.Candidatas : 0)
-                + " trae=" + (RocolaOsHuecos.Veredicto(e.Candidatas, RocolaOsHuecos.Decimas(e.RellenoDb) / 10.0) ? "si" : "no") + " relleno_db=" + N(e.RellenoDb, "0.0") + " tramos_relleno_db=" + N(m.RellenoDb, "0.0") + " ms=" + N(msE, "0.0") + " ms_por_s=" + N(seg > 0 ? msE / seg : 0, "0.000"));
+                + " trae=" + (RocolaOsHuecos.Veredicto(e.Candidatas, RocolaOsHuecos.Decimas(e.RellenoDb) / 10.0) ? "si" : "no") + " relleno_db=" + N(e.RellenoDb, "0.0") + " tramos_relleno_db=" + N(m.RellenoDb, "0.0") + " tonales=" + e.SaltadasTonales + " parpadeo=" + e.SuavizadasParpadeo + " intensidad=" + e.RellenosIntensidad + " ms=" + N(msE, "0.0") + " ms_por_s=" + N(seg > 0 ? msE / seg : 0, "0.000"));
         }
 
         // una lectura entera por Mp3FileReader con el descompresor que de «arma»

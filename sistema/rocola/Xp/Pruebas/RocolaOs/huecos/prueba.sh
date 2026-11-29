@@ -1,11 +1,11 @@
 #!/bin/bash
 # LA PRUEBA DEL RELLENO DE LOS HUECOS (R1; funciones «huecos_mide» y «relleno_huecos»: RocolaOs/RocolaOs.Huecos*.cs; FASE11_relleno-huecos.md).
 # Musica SINTETICA (musica.py: acordes, voz, bombo, charles, platillo y fondo; 20 s) codificada aqui con ffmpeg: LAME a 320, 192, 128, 96 y
-# 64 kbps y shine (el codificador simple, como muchos MP3 viejos) a 128 y 96; y uno de MPEG-2 (22 kHz, mono, 32 kbps), que este lector no
-# entiende y no debe tocarse. Nada se oyo: son cuentas.
+# 64 kbps y shine (el codificador simple, como muchos MP3 viejos) a 128 y 96; y uno de MPEG-2 (22 kHz, mono, 32 kbps), que desde B4 (29-11-2026)
+# este lector tambien entiende, mide y rellena. Nada se oyo: son cuentas.
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   partes (de fabrica todas): mide decodifica oido salta costo escena
+#   partes (de fabrica todas): mide decodifica oido b4 salta costo escena
 #   W (/root/rocola-trabajo/fase11/huecos/prueba; se rehace)
 # Las partes:
 #   mide        la medida del repaso (tres tramos o el archivo entero): TRAEN HUECOS LAME 96 y 64 y shine; NO LAME 320, 192 y 128 ni el de MPEG-2
@@ -24,7 +24,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-mide decodifica oido salta costo escena}"
+partes="${*:-mide decodifica oido b4 salta costo escena}"
 W=${W:-/root/rocola-trabajo/fase11/huecos/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -50,7 +50,7 @@ if [[ " $partes " == *" mide "* ]]; then
   sed 's/^/   /' "$W/mide.txt"
   for f in $TRAEN; do l=$(grep "^MIDE $f.mp3 " "$W/mide.txt"); si "mide: $f trae huecos (relleno $(echo "$l" | sed -n 's/.* relleno_db=\([^ ]*\).*/\1/p') dB)" bash -c "echo '$l' | grep -q 'tramos: .* trae=si .* | entero: .* trae=si'"; done
   for f in $NO; do l=$(grep "^MIDE $f.mp3 " "$W/mide.txt"); si "mide: $f no trae huecos (relleno $(echo "$l" | sed -n 's/.* relleno_db=\([^ ]*\).*/\1/p') dB)" bash -c "echo '$l' | grep -q 'tramos: .* trae=no .* | entero: .* trae=no'"; done
-  si "mide: el de MPEG-2 (22 kHz) no se entiende y no se mide (ni una candidata)" bash -c "grep '^MIDE mpeg2.mp3 ' '$W/mide.txt' | grep -q 'tramos: cuadros=0 candidatas=0 .* trae=no'"
+  si "mide (B4): el de MPEG-2 (22 kHz) ahora si se entiende y se mide (cuadros y candidatas > 0, raros=0)" bash -c "grep '^MIDE mpeg2.mp3 ' '$W/mide.txt' | grep -qE 'tramos: cuadros=[1-9][0-9]* candidatas=[1-9][0-9]* .* entero: cuadros=[1-9][0-9]* raros=0 '"
 fi
 
 # ---------------------------------------------------------------- decodifica
@@ -74,7 +74,7 @@ if [[ " $partes " == *" decodifica "* ]]; then
     si "decodifica $f: el relleno pone algo ($(num "$d" rellenadas) bandas, $(num "$d" relleno_db) dB de la cancion)" py "$(num "$d" rellenadas) > 100 and -60 <= $(num "$d" relleno_db) <= -25"
   done
   d="$W/dec-mpeg2.txt"
-  si "decodifica mpeg2: envuelto a la fuerza, no suma nada (no lo entiende: $(num "$d" raros) cuadros raros)" py "$(num "$d" sumadas) == 0 and $(num "$d" rellenadas) == 0"
+  si "decodifica mpeg2 (B4): se decodifica sin cuadros raros y el doble anula ($(num "$d" anula_db) dB)" py "$(num "$d" raros) == 0 and $(num "$d" anula_db) <= -90 and $(num "$d" anula_desfases) == 0"
 fi
 
 # ---------------------------------------------------------------- oido
@@ -91,6 +91,18 @@ if [[ " $partes " == *" oido "* ]]; then
   done
   l=$(grep '3000-16000' "$W/oido-lame320.txt"); s=$(echo "$l" | sed -n 's/.*huecos_sin=\([^ ]*\).*/\1/p'); c=$(echo "$l" | sed -n 's/.*huecos_con=\([^ ]*\).*/\1/p'); so=$(echo "$l" | sed -n 's/.*sobra_con=\([^ ]*\).*/\1/p')
   si "oido lame320: aun envuelta a la fuerza, casi nada cambia ($s -> $c %, sobra $so %)" py "abs($c - $s) <= 0.05 and $so <= 0.1"
+fi
+
+# ---------------------------------------------------------------- b4 (29-11-2026: tonalidad, banda alta que parpadea y estereo de intensidad)
+if [[ " $partes " == *" b4 "* ]]; then
+  echo "== b4 (no rellenar junto a tonos puros, suavizar banda alta que parpadea y MPEG-2)"
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "aevalsrc=0.15*sin(2*PI*4200*t)+0.12*sin(2*PI*6800*t)|0.15*sin(2*PI*4200*t)+0.12*sin(2*PI*6800*t):s=44100:d=8" -c:a libmp3lame -b:a 96k "$M/tonal.mp3" || exit 1
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "anoisesrc=color=pink:amplitude=0.2:sample_rate=44100:duration=8:seed=19" -af "volume='if(lt(mod(t,0.08),0.04),1,0.02)':eval=frame" -ac 2 -c:a libmp3lame -b:a 96k "$M/parpadeo.mp3" || exit 1
+  "${RX[@]}" --prueba-huecos mide "$M/tonal.mp3" "$M/parpadeo.mp3" 2>&1 | grep '^MIDE' > "$W/b4.txt"
+  sed 's/^/   /' "$W/b4.txt"
+  t=$(grep '^MIDE tonal.mp3 ' "$W/b4.txt"); p=$(grep '^MIDE parpadeo.mp3 ' "$W/b4.txt")
+  si "b4 tonal: salta ceros pegados a tonos puros (tonales=$(echo "$t" | sed -n 's/.* tonales=\([^ ]*\).*/\1/p'))" py "$(echo "$t" | sed -n 's/.* tonales=\([^ ]*\).*/\1/p') > 100"
+  si "b4 parpadeo: suaviza la banda alta que parpadea (parpadeo=$(echo "$p" | sed -n 's/.* parpadeo=\([^ ]*\).*/\1/p'))" py "$(echo "$p" | sed -n 's/.* parpadeo=\([^ ]*\).*/\1/p') > 10"
 fi
 
 # ---------------------------------------------------------------- salta
