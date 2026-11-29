@@ -230,6 +230,15 @@ escena() {
   for x in $(echo "$ords" | tr ';' '\n' | sed 's/ /@/g'); do
     local s=${x%%:*} c=${x#*:}; c=${c//@/ }
     python3 -c "import time,sys; t0=float(sys.argv[1]); time.sleep(max(0, t0 + float(sys.argv[2]) - time.time()))" "$t0" "$s"
+    if [ "${c#espera-medida }" != "$c" ]; then
+      local pat=${c#espera-medida }; local cnt=${pat##* }; pat=${pat% *}
+      for _i in $(seq 1 450); do
+        [ "$(grep -cE "$pat" "$d/rocola_medida_nueva.txt" 2>/dev/null || echo 0)" -ge "$cnt" ] && break
+        sleep 0.2
+      done
+      t0=$(date +%s.%N)
+      continue
+    fi
     echo "$c" >> "$o/run/rocola-xp-salida-nueva-prueba"
   done
   python3 -c "import time,sys; t0=float(sys.argv[1]); time.sleep(max(0, t0 + float(sys.argv[2]) - time.time()))" "$t0" "$seg"
@@ -435,7 +444,8 @@ if [[ " $partes " == *" salud "* ]]; then
     ffmpeg -hide_banner -loglevel error -y -f lavfi -i "anoisesrc=color=pink:amplitude=$amp:sample_rate=$hz:duration=32:seed=$((7 + k))" -ac 2 -c:a libmp3lame -b:a 192k "$d/musica/$r.mp3" || exit 1
     k=$((k + 1))
   done
-  escena salud "$d" 123 "8:pon 01 tono 440.mp3;8.3:pon 01 ruido a.mp3;8.6:pon 01 ruido b.mp3;8.9:pon 01 ruido c.mp3;20:constante;30:hambre 400;60:constante-mira;116:salud;117:techo -11;117.5:techo-texto;118.5:techo-texto;119:techo -1;119.5:mira" \
+  # esperar a que la medida de fondo termine las tres antes de pedirlas (determinista aunque la maquina este cargada)
+  escena salud "$d" 115 "8:espera-medida 01.ruido.[abc]\.mp3 3;0:pon 01 tono 440.mp3;0.3:pon 01 ruido a.mp3;0.6:pon 01 ruido b.mp3;0.9:pon 01 ruido c.mp3;12:constante;22:hambre 400;52:constante-mira;108:salud;109:techo -11;109.5:techo-texto;110.5:techo-texto;111:techo -1;111.5:mira" \
     ROCOLA_OS=salida_nueva,salida_nueva-prueba,cadena_nueva,medida_nueva ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TARJETA=2
   o=$W/salud; b="$d/rocola_os_bitacora.txt"
   grep -F '[salida_nueva]' "$b" | grep -E 'salida de|CORTE|PASO DEL|Ganancia constante' | sed 's/^/   bit: /' | cut -c1-220
