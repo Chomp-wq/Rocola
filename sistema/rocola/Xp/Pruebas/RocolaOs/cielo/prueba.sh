@@ -69,6 +69,8 @@ corre() {
     for k in cielo fiestas clima vidrio; do grep -q "^$k=" "$d/rocola_os.txt" 2>/dev/null || printf '%s=1\n' "$k" >> "$d/rocola_os.txt"; done
     # (27-11-2026) las nebulosas de XP vienen APAGADAS con el cielo vivo (nebulosas=0 de fabrica): para comparar con la rama de antes se ponen (CIELO_SIN_NEBULOSAS=1: de fabrica)
     printf '%s\n' "$@" | grep -qx 'CIELO_SIN_NEBULOSAS=1' || { grep -q "^nebulosas=" "$d/rocola_os.txt" 2>/dev/null || printf 'nebulosas=1\n' >> "$d/rocola_os.txt"; }
+    # (28-11-2026) la aurora que vibra (aurora_vibra=1 de fabrica) cambia la aurora de noche a proposito: para comparar con XP se apaga con CIELO_SIN_AURORA_VIBRA=1
+    printf '%s\n' "$@" | grep -qx 'CIELO_SIN_AURORA_VIBRA=1' && { grep -q "^aurora_vibra=" "$d/rocola_os.txt" 2>/dev/null || printf 'aurora_vibra=0\n' >> "$d/rocola_os.txt"; }
   fi
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj }\n' "$AL/libasound_module_pcm_reloj.so" > "$o/alsa.conf"
   ( cd "$d" && exec env -u ROCOLA_OS -u ROCOLA_CIELO_FECHA -u ROCOLA_CLIMA -u ROCOLA_CIUDAD ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj \
@@ -269,7 +271,7 @@ if [[ " $partes " == *" apagado "* ]]; then
   printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\n' > "$W/mio-cero/datos/rocola_os.txt"
   corre mio-cero "$prog" 14 "=$W/mio-cero/datos" ROCOLA_OS=1 ROCOLA_CINTA="$W/mio-cero.cinta" ROCOLA_CINTA_CUADROS=10-11.5 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED
   mkdir -p "$W/mio-claves0"; copia "$DATOS0" "$W/mio-claves0/datos"
-  printf 'nebulosas=1\ncielo_sol=0\nsol=0\nluna_camino=0\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nciudad_bar=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\nclima=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\nvidrio_ficha=0\nvidrio_franja=0\nvidrio_pastillas=0\nvidrio_lista=0\nvidrio_luz=0\nvidrio_buscador=0\n' > "$W/mio-claves0/datos/rocola_os.txt"
+  printf 'nebulosas=1\naurora_vibra=0\nletra_cielo=0\ncielo_sol=0\nsol=0\nluna_camino=0\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nciudad_bar=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\nclima=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\nvidrio_ficha=0\nvidrio_franja=0\nvidrio_pastillas=0\nvidrio_lista=0\nvidrio_luz=0\nvidrio_buscador=0\n' > "$W/mio-claves0/datos/rocola_os.txt"
   corre mio-claves0 "$prog" 14 "=$W/mio-claves0/datos" ROCOLA_OS=1 ROCOLA_CINTA="$W/mio-claves0.cinta" ROCOLA_CINTA_CUADROS=10-11.5 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED
   espera mio-cero mio-claves0
   cinta control-dia "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED; espera control-dia
@@ -300,10 +302,10 @@ fi
 if [[ " $partes " == *" noche "* ]]; then
   echo "== noche"
   [ -f "$W/base-sin.cinta" ] || { cinta base-sin "$BASE"; espera base-sin; }
-  cinta noche "$prog" ROCOLA_OS=1 CIELO_SIN_VIDRIO=1 ROCOLA_CIELO_FECHA="2026-11-18 23:30" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED; espera noche
+  cinta noche "$prog" ROCOLA_OS=1 CIELO_SIN_VIDRIO=1 CIELO_SIN_AURORA_VIBRA=1 ROCOLA_CIELO_FECHA="2026-11-18 23:30" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED; espera noche
   compara_cinta "$W/base-sin.cinta" "$W/noche.cinta" > "$W/noche.compara" 2>&1; r=$?
   sed 's/^/   /' "$W/noche.compara"
-  si "DE NOCHE = XP: a las 23:30 del 18-11 (sin fiesta), todo encendido salvo el vidrio y sin clima, la cinta igual a la de la rama principal" test $r = 0
+  si "DE NOCHE = XP: a las 23:30 del 18-11 (sin fiesta), todo encendido salvo el vidrio y la aurora que vibra, con nebulosas y sin clima, la cinta igual a la de la rama principal" test $r = 0
   si "a las 23:30 la fase es la noche («fase noche» en la bitacora)" contiene "$(bit noche)" "fase noche"
 fi
 
