@@ -542,6 +542,23 @@ namespace Rocola
                     double r1 = BandaDb(y, tasa, tasa / 2, mitad - tasa / 2, 16500, 19500) - BandaDb(y, tasa, tasa / 2, mitad - tasa / 2, 4000, 8000);
                     Console.WriteLine("DSEE " + (fijo ? "fijo" : "sigue") + " apagada_11k5_15k5_db=" + N(e1 - e0, "0.0") + " entrada_db=" + N(en - e0, "0.0") + " con_agudos_16k5_19k5_db=" + N(r1, "0.0"));
                 }
+                // B3 (29-11-2026): corte exacto del MP3, prioridad 22/32 kHz y escala fija por cancion (apagado desde 18,5 kHz)
+                int tr22, tr32, tr44, trFalso;
+                float c22Sin = RocolaOsCorteExacto(null, null, 22050, out tr22);
+                float c32Cap = RocolaOsCorteExacto(new RocolaOsFicha { Tasa = 32000, CorteMp3Hz = 15800f }, null, 32000, out tr32);
+                float c44Mp3 = RocolaOsCorteExacto(new RocolaOsFicha { Tasa = 44100, CorteMp3Hz = 15400f, CorteHz = 16000f }, new RocolaOsMedidaNueva { CorteHz = 16200f }, 44100, out tr44);
+                float cFalso = RocolaOsCorteExacto(new RocolaOsFicha { Tasa = 44100, CorteMp3Hz = 19000f, CorteHz = 14200f }, null, 44100, out trFalso);
+                float e22 = RocolaOsDseeEscalaPara(c22Sin, tr22), e15 = RocolaOsDseeEscalaPara(15000f, 44100),
+                    e175 = RocolaOsDseeEscalaPara(17500f, 44100), e185 = RocolaOsDseeEscalaPara(18500f, 44100);
+                // senal de 22,05 kHz (cortada a 10 kHz) subida a 44,1 kHz: el DSEE recrea agudos entre 11 y 18 kHz
+                float[] x22 = PasoBajoFft(Rosa(tasa, 4, 31, false), tasa, 10000, 0, tasa * 4);
+                SpectralTap s22 = new SpectralTap(new DeArreglo(x22, tasa)); s22.Active = true; RocolaOsDseeFija(s22, c22Sin, 22050);
+                float[] y22 = LeeTodo(s22);
+                double b22In = BandaDb(x22, tasa, tasa / 2, tasa * 3, 11000, 18000) - BandaDb(x22, tasa, tasa / 2, tasa * 3, 4000, 8000);
+                double b22Out = BandaDb(y22, tasa, tasa / 2, tasa * 3, 11000, 18000) - BandaDb(y22, tasa, tasa / 2, tasa * 3, 4000, 8000);
+                Console.WriteLine("DSEE b3 c22=" + N(c22Sin, "0") + " c32=" + N(c32Cap, "0") + " c44=" + N(c44Mp3, "0") + " cfalso=" + N(cFalso, "0")
+                    + " e22=" + N(e22, "0.00") + " e15=" + N(e15, "0.00") + " e175=" + N(e175, "0.00") + " e185=" + N(e185, "0.00")
+                    + " b22_in_db=" + N(b22In, "0.0") + " b22_out_db=" + N(b22Out, "0.0"));
                 return 0;
             }
             // (para dsee) paso bajo de ladrillo por FFT de un tramo [a, b) de cuadros

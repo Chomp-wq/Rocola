@@ -1858,7 +1858,7 @@ namespace Rocola
                 if (topBin <= cut + 4) return;
                 FuenteSuave(cut);                                 // cuanto suena la fuente, sin picos ni huecos: lo usan las dos de abajo
                 // La envolvente: la IA propia (aprendida) o, si no hay modelo o no puede, la curva clasica.
-                if (!EnvolventeClasica(cut, topBin)) return;   // ROCOLA OS g562: (XP) if (!((Red ?? NeuralEnv).Loaded && RegenNeural(cut, topBin)) && !EnvolventeClasica(cut, topBin)) return; — el DSEE de agudos_mp3 va solo con su curva fija: la IA (los modelos, la cosecha y el entrenamiento) se borro el 28-11-2026
+                if (!EnvolventeClasica(cut, topBin)) return; RocolaOsDseeEscala(this, ganHoy, cut, topBin);   // ROCOLA OS g562: (XP) if (!((Red ?? NeuralEnv).Loaded && RegenNeural(cut, topBin)) && !EnvolventeClasica(cut, topBin)) return; — el DSEE de agudos_mp3 va solo con su curva fija (sin IA, 28-11-2026) y la escala fija de B3 (29-11-2026)
                 CopiaPorBloques(cut, topBin);
             }
 

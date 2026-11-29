@@ -285,21 +285,70 @@ namespace Rocola
             return true;
         }
 
-        // ---------------------------------------------------------------- a7: el corte fijo del DSEE de agudos_mp3 (gancho g467)
-        private static readonly ConditionalWeakTable<SpectralTap, StrongBox<float>> rocolaOsDseeFijo = new ConditionalWeakTable<SpectralTap, StrongBox<float>>();
-        private static void RocolaOsDseeFija(SpectralTap t, float hz) { if (t != null && hz > 0f) rocolaOsDseeFijo.AddOrUpdate(t, new StrongBox<float>(hz)); }
-        // En PreparaCorteGrupo de SpectralTap: con un corte fijo, ese y no el que sigue a la musica ventana a ventana. false (lo de XP) si no tiene.
+        // ---------------------------------------------------------------- a7 + B3: el corte exacto del DSEE de agudos_mp3 (ganchos g467 y g562)
+        // B3 (29-11-2026): usa el corte exacto medido del MP3 (ficha CorteMp3Hz, acotado por la tasa original para 22/32 kHz) y gradua la intensidad
+        // fija por cancion (1,0 en MP3 de 22/32 kHz o corte <= 15 kHz; baja suave de 15 a 18,5 kHz; apagado desde 18,5 kHz en 44,1/48 kHz).
+        internal const float RocolaOsDseeTopeHz = 18500f;
+        private sealed class RocolaOsDseeInfo { internal float CorteHz, Escala; }
+        private static readonly ConditionalWeakTable<SpectralTap, RocolaOsDseeInfo> rocolaOsDseeFijo = new ConditionalWeakTable<SpectralTap, RocolaOsDseeInfo>();
+        internal static float RocolaOsDseeEscalaPara(float corteHz, int tasaOrig)
+        {
+            if (!(corteHz > 3500f)) return 0f;
+            if (tasaOrig > 0 && tasaOrig <= 32000) return 1f;
+            if (corteHz >= RocolaOsDseeTopeHz) return 0f;
+            if (corteHz <= 15000f) return 1f;
+            if (corteHz <= 17500f) return 1f - 0.22f * (corteHz - 15000f) / 2500f;
+            return 0.78f - 0.33f * (corteHz - 17500f) / 1000f;
+        }
+        private static void RocolaOsDseeFija(SpectralTap t, float hz, int tasaOrig = 0)
+        {
+            if (t == null || !(hz > 0f)) return;
+            float esc = RocolaOsDseeEscalaPara(hz, tasaOrig);
+            rocolaOsDseeFijo.AddOrUpdate(t, new RocolaOsDseeInfo { CorteHz = hz, Escala = esc > 0f ? esc : 1f });
+        }
+        // En PreparaCorteGrupo de SpectralTap (g467): con un corte fijo, ese y no el que sigue a la musica ventana a ventana. false (lo de XP) si no tiene.
         private static bool RocolaOsDseeCorteFijo(SpectralTap t, ref float cutHz, ref int corteRecreado, float binHz)
         {
-            StrongBox<float> b;
-            if (!rocolaOsDseeFijo.TryGetValue(t, out b)) return false;
-            cutHz = b.Value; corteRecreado = (int)(b.Value / binHz);
+            RocolaOsDseeInfo info;
+            if (!rocolaOsDseeFijo.TryGetValue(t, out info)) return false;
+            cutHz = info.CorteHz; corteRecreado = (int)(info.CorteHz / binHz);
             return true;
         }
-        // el corte de una cancion: el de la medida nueva o, sin el, el de su ficha de XP (rocola_eq.txt o la de Spotify); 0 si nadie lo midio
-        private float RocolaOsCorteDe(RocolaOsReceta r, string ruta)
+        // En Regenerate de SpectralTap (g562): aplica la escala fija por cancion de B3 a ganHoy (sin variar nunca en tiempo real).
+        private static void RocolaOsDseeEscala(SpectralTap t, float[] ganHoy, int cut, int topBin)
         {
-            if (r.Medida != null && r.Medida.CorteHz > 100f) return r.Medida.CorteHz;
+            RocolaOsDseeInfo info;
+            if (t == null || ganHoy == null || !rocolaOsDseeFijo.TryGetValue(t, out info) || info.Escala == 1f) return;
+            float esc = info.Escala;
+            int n = Math.Min(ganHoy.Length - 1, topBin - cut);
+            for (int i = 0; i <= n; i++) ganHoy[i] *= esc;
+        }
+        // el corte exacto de una cancion (B3): prioridad al corte del MP3 en su ficha (CorteMp3Hz; si el espectro PCM corta mucho mas abajo, p. ej.
+        // falso 320, manda el menor), si no la medida nueva, la ficha o rocola_eq.txt; en 22/32 kHz se acota a su Nyquist real (y sirve incluso sin medir).
+        internal static float RocolaOsCorteExacto(RocolaOsFicha f, RocolaOsMedidaNueva med, int tasaOrig, out int tasaReal)
+        {
+            tasaReal = f != null && f.Tasa > 0 ? f.Tasa : tasaOrig;
+            float corte = 0f;
+            if (f != null && f.CorteMp3Hz > 100f)
+            {
+                corte = f.CorteMp3Hz;
+                if (f.CorteHz > 100f && f.CorteHz < corte - 1000f) corte = f.CorteHz;
+            }
+            else if (med != null && med.CorteHz > 100f) corte = med.CorteHz;
+            else if (f != null && f.CorteHz > 100f) corte = f.CorteHz;
+            if (tasaReal > 0 && tasaReal <= 32000)
+            {
+                float techo = tasaReal * 0.47f;
+                if (corte <= 100f) corte = tasaReal * 0.46f;
+                else if (corte > techo) corte = techo;
+            }
+            return corte;
+        }
+        private float RocolaOsCorteDe(RocolaOsReceta r, string ruta, int tasaOrig, out int tasaReal)
+        {
+            RocolaOsFicha f = ruta != null ? RocolaOsFichas.Valida(ruta) : null;
+            float corte = RocolaOsCorteExacto(f, r != null ? r.Medida : null, tasaOrig, out tasaReal);
+            if (corte > 100f) return corte;
             float[] c;
             try { if (ruta != null && eqCache != null && eqCache.TryGetValue(ruta, out c) && c != null && c.Length > EqCut && c[EqCut] > 100f) return c[EqCut]; } catch { }
             return 0f;
@@ -365,15 +414,17 @@ namespace Rocola
             {
                 if (r.Agudos && sbrAllowed)
                 {
-                    // a7: el DSEE con el CORTE FIJO de la cancion (el medido), en la armada y no en c.Sbr (XP lo encenderia y apagaria con sus mandos
-                    // y «Escuchar sin mejoras»); sin corte medido, o una cancion completa, sin DSEE
-                    float corte = RocolaOsCorteDe(r, sombra ? original.Path : t.Path);
-                    if (corte > 100f && corte < 19300f)
+                    // a7 + B3: el DSEE con el CORTE EXACTO del MP3 (priorizando 22/32 kHz) y escala fija por cancion; sin corte o >= 18,5 kHz, sin DSEE
+                    int tasaOrig = !sombra && source != null && source.WaveFormat != null ? source.WaveFormat.SampleRate : 0;
+                    int tasaReal;
+                    float corte = RocolaOsCorteDe(r, sombra ? original.Path : t.Path, tasaOrig, out tasaReal);
+                    float esc = RocolaOsDseeEscalaPara(corte, tasaReal);
+                    if (corte > 3500f && esc > 0f)
                         try
                         {
                             SpectralTap sbr = new SpectralTap(x);
                             sbr.Active = true;
-                            RocolaOsDseeFija(sbr, corte);
+                            RocolaOsDseeFija(sbr, corte, tasaReal);
                             arm.Sbr = sbr; arm.SbrCorteHz = corte; x = sbr;
                         }
                         catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "el DSEE de agudos_mp3 (sin el)", ex); }
@@ -428,7 +479,7 @@ namespace Rocola
                 + (af.Nada ? "" : "; arreglos: " + (r.CanalMudo >= 0 ? "canal mudo " : "") + (r.Invertido ? "invertido " : "") + (r.ContinuaL != 0f || r.ContinuaR != 0f ? "continua" : ""))
                 + (r.ZumbidoHz > 0 ? "; zumbido " + r.ZumbidoHz + " Hz" : "") + RocolaOsArreglosTexto(r)
                 + (arm.Ganancia.Pareja != null ? "; noche pareja " + arm.Ganancia.Pareja.En(8, 1).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " dB con 8 dB de graves y el corte (" + arm.Ganancia.Pareja.CompletaDb.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " de madrugada)" : "")
-                + (r.Agudos ? "; agudos_mp3" + (arm.Sbr != null ? " (DSEE con el corte fijo de " + arm.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) + " Hz)" : arm.SbrCorteHz >= 19300f ? " (completa: sin DSEE)" : " (sin corte medido: sin DSEE)") : "") + (r.TonoDb != null ? "; tono parejo" : "")
+                + (r.Agudos ? "; agudos_mp3" + (arm.Sbr != null ? " (DSEE con el corte fijo de " + arm.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) + " Hz)" : arm.SbrCorteHz >= RocolaOsDseeTopeHz ? " (completa: sin DSEE)" : " (sin corte medido: sin DSEE)") : "") + (r.TonoDb != null ? "; tono parejo" : "")
                 + "; " + arm.Fuente;
             RocolaOsCadenasNuevas.Ultima = linea;
             RocolaOsCadenasNuevas.Apunta(linea);

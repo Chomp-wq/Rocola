@@ -339,9 +339,11 @@ fi
 if [[ " $partes " == *" dsee "* ]]; then
   echo "== dsee (a7: el corte de agudos medido, fijo por cancion; el DSEE con el, frente al que sigue a la musica)"
   cn dsee "$W/dsee" > "$W/dsee.txt"; sed 's/^/   /' "$W/dsee.txt"
-  m=$(lin "$W/dsee.txt" DSEE medida); a=$(lin "$W/dsee.txt" DSEE fijo); b=$(lin "$W/dsee.txt" DSEE sigue)
+  m=$(lin "$W/dsee.txt" DSEE medida); a=$(lin "$W/dsee.txt" DSEE fijo); b=$(lin "$W/dsee.txt" DSEE sigue); b3=$(lin "$W/dsee.txt" DSEE b3)
   si "dsee: la medida da el corte del codificador (16 kHz) aunque la mitad de la cancion vaya apagada hasta 11 kHz ($(de "$m" corte) Hz)" py "15700 <= $(de "$m" corte) <= 16600"
   si "dsee: con el corte fijo, en la parte apagada no recrea nada entre 11,5 y 15,5 kHz ($(de "$a" apagada_11k5_15k5_db) dB; siguiendo a la musica, $(de "$b" apagada_11k5_15k5_db)) y en la de agudos recrea lo mismo ($(de "$a" con_agudos_16k5_19k5_db)/$(de "$b" con_agudos_16k5_19k5_db))" py "$(de "$a" apagada_11k5_15k5_db) < -90 and $(de "$b" apagada_11k5_15k5_db) > -60 and abs($(de "$a" con_agudos_16k5_19k5_db) - ($(de "$b" con_agudos_16k5_19k5_db))) < 3"
+  si "dsee (B3): corte exacto (22 kHz=$(de "$b3" c22), 32 kHz=$(de "$b3" c32), MP3=$(de "$b3" c44), falso=$(de "$b3" cfalso)), escala graduada ($(de "$b3" e22)/$(de "$b3" e15)/$(de "$b3" e175)/$(de "$b3" e185)) y 22 kHz recrea agudos ($(de "$b3" b22_in_db) -> $(de "$b3" b22_out_db) dB)" \
+    py "10000 <= $(de "$b3" c22) <= 10400 and 14900 <= $(de "$b3" c32) <= 15100 and $(de "$b3" c44) == 15400 and $(de "$b3" cfalso) == 14200 and $(de "$b3" e22) == 1.0 and $(de "$b3" e15) == 1.0 and 0.7 <= $(de "$b3" e175) <= 0.85 and $(de "$b3" e185) == 0.0 and $(de "$b3" b22_in_db) < -80 and $(de "$b3" b22_out_db) > -35"
 fi
 # ---------------------------------------------------------------- noche (a8)
 if [[ " $partes " == *" noche "* ]]; then
