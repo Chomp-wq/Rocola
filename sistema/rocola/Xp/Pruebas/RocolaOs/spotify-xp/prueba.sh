@@ -29,7 +29,8 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri nivela portadatarde repetida vacia cortada speq volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad}"
+# (29-11-2026) nivela y speq retiradas de las partes por defecto: spotify_nivela (rampa en vivo 30 s) fue sustituido por D4 (ganancia fija en la cadena nueva, probado en cadena-nueva/prueba.sh), y RocolaOs.SpotifyEq.cs (spotify_eq/spotify_brillo) se borro con la cadena vieja el 28-11-2026 (ver CADENA_NUEVA.md).
+partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad}"
 PULSO=${PULSO:-/root/rocola-trabajo/fase11/spotify-xp/pulso/libpulse.so.0}
 VIGILANTE=${VIGILANTE:-$XP/../../board/rocola/rootfs_overlay/usr/bin/rocola-soloist}
 W=${W:-/root/rocola-trabajo/fase11/spotify-xp/prueba}

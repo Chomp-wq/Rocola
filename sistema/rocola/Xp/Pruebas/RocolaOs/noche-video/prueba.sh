@@ -4,16 +4,16 @@
 #   prueba.sh PROG     PROG: una carpeta con rocola-xp.dll (JIT) o el ejecutable de NativeAOT
 #   W: la carpeta de trabajo (/root/rocola-trabajo/fase11/noche-nv/video; se rehace)
 # Hace con ffmpeg un video de 40 s con 50 Hz (0,3) y 1 kHz (0,1) y lo pide en la rocola entera (Pruebas/Windows/corre.sh, la misma pulsacion de
-# Pruebas/Windows/video.sh) tres veces: de noche (23 h, una zona Etc/GMT de tzdata) sin ROCOLA_OS (lo de XP), de noche con ROCOLA_OS=noche_video
-# y de dia (12 h) con ROCOLA_OS=noche_video. El sonido de mpv va a un WAV por el plugin «file» de ALSA (ROCOLA_VIDEO_OPCIONES con su
-# audio-device; la rocola, a null). OJO: ese WAV dice s32 en la cabecera pero lleva float32 (lo que le manda mpv): mide.py --float. Comprueba
-# el filtro que se puso (la traza ROCOLA_VIDEO_TRAZA), que de noche el 50 Hz baje frente al 1 kHz lo que baja con el mismo filtro en mpv
-# suelto (unos 24 dB: el estante de 8 dB y el corte de cuarto orden a 80 Hz) y que el 1 kHz no cambie, y que de dia y sin Rocola OS el video
-# suene como el archivo.
+# Pruebas/Windows/video.sh) tres veces: de noche (23 h, una zona Etc/GMT de tzdata) sin ROCOLA_OS (sin noche_video), de noche con ROCOLA_OS=noche_video
+# y de dia (12 h) con ROCOLA_OS=noche_video. El sonido sale por la salida nueva hacia el plugin «reloj» de ALSA (PCM crudo s32le estereo a 44,1 kHz:
+# mide.py --s32; actualizado el 29-11-2026 tras quedar la salida nueva como la unica). Comprueba el filtro que se puso (la traza ROCOLA_VIDEO_TRAZA),
+# que de noche el 50 Hz baje frente al 1 kHz lo que baja con el mismo filtro en mpv suelto (unos 24 dB: el estante de 8 dB y el corte de cuarto
+# orden a 80 Hz) y que el 1 kHz no cambie, y que de dia y sin noche_video el video suene como el archivo.
 AQUI=$(cd "$(dirname "$0")" && pwd); X=$(cd "$AQUI/../../.." && pwd)
 P=$(cd "$1" && pwd) || exit 1
 W=${W:-/root/rocola-trabajo/fase11/noche-nv/video}
-rm -rf "$W"; mkdir -p "$W/medios" "$W/prog"
+rm -rf "$W"; mkdir -p "$W/medios" "$W/prog" "$W/alsa"
+gcc -shared -fPIC -DPIC -O2 -o "$W/alsa/libasound_module_pcm_reloj.so" "$X/Pruebas/Windows/alsa/reloj.c" -lasound || exit 1
 cp -al "$P/." "$W/prog/" 2>/dev/null || cp -a "$P/." "$W/prog/"
 bien=0; mal=0
 si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
@@ -27,12 +27,15 @@ mpv --no-config --vo=null --ao=pcm --ao-pcm-file="$W/mpv-sin.wav" "$V" > /dev/nu
 mpv --no-config --vo=null --ao=pcm --ao-pcm-file="$W/mpv-con.wav" --af="$AF" "$V" > /dev/null 2>&1
 for caso in xp-noche:23: nv-noche:23:ROCOLA_OS=noche_video nv-dia:12:ROCOLA_OS=noche_video; do
   IFS=: read -r n h os <<< "$caso"
+  mkdir -p "$W/runs/$n"
+  printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj  file "%s"  registro "%s" }\n' \
+    "$W/alsa/libasound_module_pcm_reloj.so" "$W/runs/$n/video.raw" "$W/runs/$n/registro.txt" > "$W/alsa-$n.conf"
   W=$W EXTRA="$V" flock /root/rocola-trabajo/fase11/pesado.lock bash "$X/Pruebas/Windows/corre.sh" prog "$n" 56 \
     ROCOLA_PULSA="7:27+39,8.5:27+39,10:13,11:67,12.5:13" ROCOLA_VIDEO_TRAZA=1 TZ=$(zona $h) $os \
-    ROCOLA_ALSA=null ROCOLA_VIDEO_OPCIONES="audio-device=alsa/file:FILE=@/video.wav,FORMAT=wav"
+    ROCOLA_ALSA=reloj ROCOLA_SALIDA_NUEVA_PCM=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa-$n.conf
 done
 python3 "$AQUI/mide.py" "$W/mpv-sin.wav" "$W/mpv-con.wav" > "$W/medidas.txt"
-python3 "$AQUI/mide.py" --float "$W/runs/xp-noche/video.wav" "$W/runs/nv-noche/video.wav" "$W/runs/nv-dia/video.wav" >> "$W/medidas.txt"
+python3 "$AQUI/mide.py" --s32 "$W/runs/xp-noche/video.raw" "$W/runs/nv-noche/video.raw" "$W/runs/nv-dia/video.raw" >> "$W/medidas.txt"
 cat "$W/medidas.txt"
 d() { grep "$1" "$W/medidas.txt" | sed -n 's/.*1 kHz: mediana \([-0-9.]*\) dB.*/\1/p'; }
 k() { grep "$1" "$W/medidas.txt" | sed -n 's/.*; 1 kHz mediana \([-0-9.]*\) dB.*/\1/p'; }

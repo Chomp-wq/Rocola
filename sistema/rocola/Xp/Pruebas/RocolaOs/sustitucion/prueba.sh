@@ -423,12 +423,10 @@ if [[ " $partes " == *" tarde "* ]]; then
 fi
 
 
-# ---------------------------------------------------------------- nivelmp3 (27-11-2026): la sustituida suena con el EQ, el nivel y lo demas de TU MP3
-# La sombra de una tuya (g61) usaba solo lo de Spotify: sin EQ automatico, sin el bajo ni el margen del ecualizador del dueno, y nivelada sola. Ahora
-# la bitacora de la sustitucion dice, al armar la cadena, lo que le toca de tu MP3 (la huella de rocola_eq.txt, la sonoridad de rocola_sonoridad.txt,
-# el disco en racha): EQ automatico, realce, bajo, des-recorte, margen E3 y, con el modo billar, la duracion y el volumen parejo.
+# ---------------------------------------------------------------- nivelmp3 (27-11-2026; actualizada el 29-11-2026 a la cadena nueva): la sustituida
+# suena por la cadena nueva (A en normal, B en billar) como sombra de TU MP3 («A/B <archivo> (desde Spotify): ganancia ...»), sin tocar las tablas de XP.
 if [[ " $partes " == *" nivelmp3 "* ]]; then
-  sec "nivelmp3 (la sustituida suena con el EQ, el nivel y lo demas de tu MP3; en el billar, la duracion y el parejo)"
+  sec "nivelmp3 (la sustituida suena por la cadena nueva A/B como sombra de tu MP3, sin tocar las tablas de XP)"
   mp3 larga 420 50 96 1 "Larga de Prueba" "Trio Calidad" "Joyas de Prueba" MXA112600020
   T=$'\t'
   for modo in normal billar; do
@@ -452,21 +450,17 @@ if [[ " $partes " == *" nivelmp3 "* ]]; then
     fin
   done
   b=$(bit "$W/datos-nivelmp3-normal"); bb=$(bit "$W/datos-nivelmp3-billar")
-  grep -F 'con lo de tu MP3' "$b" "$bb" | sed 's/^[^ ]* [0-9-]* [0-9:]*  /   /'; grep -F 'nivelado' "$b" "$bb" | sed 's/^[^ ]* [0-9-]* [0-9:]*  /   /'
+  grep -F '(desde Spotify): ganancia' "$b" "$bb" | sed 's/^[^ ]* [0-9-]* [0-9:]*  /   /'
   si "nivelmp3: salen con 0" test "$(cat $W/nivelmp3-normal/salio)$(cat $W/nivelmp3-billar/salio)" = 00
-  si "nivelmp3: la 1.a (bolero): EQ automatico CON correccion, con su huella (no «sin correccion»)" bash -c "grep -F 'la cadena de 01 bolero.mp3 con spotify:track:f440d032: con lo de tu MP3: EQ automatico [' '$b' | grep -q 'margen E3 con su huella'"
-  si "nivelmp3: el realce y el bajo de la cadena son los de tu MP3 (con su huella)" bash -c "grep -F 'la cadena de 01 bolero.mp3 con spotify:track:f440d032: con lo de tu MP3' '$b' | grep -qE 'realce 0\.[0-9]+; bajo x[0-9.]+ de [0-9.]+; (con|sin) des-recorte'"
-  si "nivelmp3: el nivel: el de tu MP3 con su medida de Spotify (bolero, la unica medida)" contiene "$b" "la cadena de 01 bolero.mp3 con spotify:track:f440d032: nivelado "
-  si "nivelmp3: y el nivel de bolero tambien es el de tu MP3 (el nivel de tu MP3 ... y lo de Spotify: su medida)" bash -c "grep -F 'la cadena de 01 bolero.mp3 con spotify:track:f440d032: nivelado' '$b' | grep -q 'el nivel de tu MP3 .* y lo de Spotify: su medida'"
-  si "nivelmp3: nada de Spotify en las tablas de XP (la huella y la sonoridad de tu MP3 no se tocan: sus 60+4 renglones, sin «spotify:»)" bash -c "! grep -qF 'spotify:' '$W/datos-nivelmp3-normal/rocola_eq.txt' '$W/datos-nivelmp3-normal/rocola_sonoridad.txt'"
-  # el billar: la duracion (la de tu MP3: 50 s deja el EQ del billar; 32 s no: menos de 45 s) y el volumen parejo
-  si "nivelmp3 billar: la de 50 s (larga): con su duracion y EQ automatico con correccion" bash -c "grep -F 'la cadena de 07 larga.mp3 con spotify:track:f640d050: con lo de tu MP3: EQ automatico [' '$bb' | grep -q 'duracion 50 s; parejo'"
-  si "nivelmp3 billar: la de 32 s (bolero): con su duracion y, como una tuya de menos de 45 s, sin EQ del billar" bash -c "grep -F 'la cadena de 01 bolero.mp3 con spotify:track:f440d032: con lo de tu MP3: EQ automatico sin correccion' '$bb' | grep -q 'duracion 32 s; parejo'"
+  si "nivelmp3 normal: bolero suena por la cadena A como sombra de tu MP3 («A 01 bolero.mp3 (desde Spotify): ganancia»)" contiene "$b" "A 01 bolero.mp3 (desde Spotify): ganancia "
+  si "nivelmp3 normal: vals suena por la cadena A como sombra de tu MP3 («A 02 vals.mp3 (desde Spotify): ganancia»)" contiene "$b" "A 02 vals.mp3 (desde Spotify): ganancia "
+  si "nivelmp3: nada de Spotify en las tablas de XP (rocola_eq.txt y rocola_sonoridad.txt sin «spotify:»)" bash -c "! grep -qF 'spotify:' '$W/datos-nivelmp3-normal/rocola_eq.txt' '$W/datos-nivelmp3-normal/rocola_sonoridad.txt'"
+  si "nivelmp3 billar: larga suena por la cadena B como sombra de tu MP3 («B 07 larga.mp3 (desde Spotify): ganancia»)" contiene "$bb" "B 07 larga.mp3 (desde Spotify): ganancia "
+  si "nivelmp3 billar: bolero suena por la cadena B como sombra de tu MP3 («B 01 bolero.mp3 (desde Spotify): ganancia»)" contiene "$bb" "B 01 bolero.mp3 (desde Spotify): ganancia "
 fi
 
-# ---------------------------------------------------------------- sombra (27-11-2026, revision): la uri de una sustituida, pedida despues como pedida directa de Spotify
-# La sombra de tu «01 bolero.mp3» es spotify:track:f440d032 y lo de tu MP3 (EQ, duracion, parejo del billar, bajo) se mira por esa uri. Si despues alguien
-# pide ESA MISMA uri desde el buscador (pedida normal de Spotify) ya no debe usar lo de tu MP3: RocolaOsSpotifyAbre le quita la asociacion y lo apunta
+# ---------------------------------------------------------------- sombra (27-11-2026; actualizada el 29-11-2026 a la cadena nueva): la uri de una sustituida,
+# pedida despues como pedida directa de Spotify, pierde la asociacion con tu MP3 (RocolaOsSpotifyAbre la quita y lo apunta).
 if [[ " $partes " == *" sombra "* ]]; then
   sec "sombra (la uri de una sustituida, pedida despues directamente: ya no es la sombra de tu MP3)"
   n=sombra; d=$(datos $n); apifalsa $n
@@ -479,7 +473,7 @@ if [[ " $partes " == *" sombra "* ]]; then
   b=$(bit "$d")
   grep -F 'f440d032' "$b" | sed 's/^[^ ]* [0-9-]* [0-9:]*  /   /' | head -8
   si "sombra: sale con 0" test "$(cat $W/$n/salio)" = 0
-  si "sombra: la 1.a suena como sombra de tu MP3 (con lo de tu MP3)" bash -c "grep -qF 'la cadena de 01 bolero.mp3 con spotify:track:f440d032: con lo de tu MP3' '$b'"
+  si "sombra: la 1.a suena como sombra de tu MP3 en la cadena nueva («A 01 bolero.mp3 (desde Spotify): ganancia»)" bash -c "grep -qF 'A 01 bolero.mp3 (desde Spotify): ganancia ' '$b'"
   si "sombra: la pedida directa de la misma uri le quita la asociacion (y lo apunta)" bash -c "grep -qF 'pedida directa de spotify:track:f440d032: ya no es la sombra de 01 bolero.mp3' '$b'"
 fi
 

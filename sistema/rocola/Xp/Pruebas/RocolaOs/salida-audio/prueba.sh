@@ -90,13 +90,13 @@ if [[ " $partes " == *" elige "* ]] || [[ " $partes " == *" vuelta "* ]]; then
   elige elige "$d"
   o="$W/elige"; cp "$d/rocola_estado.txt" "$W/elige-estado.txt" 2>/dev/null
   si "elige: se cierra sola en unos segundos y sale con 0 (el lanzador la vuelve a abrir)" test "$(cat $o/salio)" = 0
-  si "elige: rocola_tarjeta.txt dice plughw:0,3 (como «rocola-sonido usar 1»)" bash -c "[ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:0,3 ]"
+  si "elige: rocola_tarjeta.txt dice plughw:CARD=HDMI,DEV=3 (por nombre, con la salida nueva siempre encendida)" bash -c "[ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:CARD=HDMI,DEV=3 ]"
   si "elige: la prueba en los datos (antes=auto, nueva=plughw:0,3, arranques=0)" bash -c "grep -qx antes=auto '$d/rocola_salida_prueba.txt' && grep -qx nueva=plughw:0,3 '$d/rocola_salida_prueba.txt' && grep -qx arranques=0 '$d/rocola_salida_prueba.txt'"
   si "elige: la marca del lanzador ($o/run/rocola-xp-reinicio: no es una caida)" contiene "$o/run/rocola-xp-reinicio" "otra salida de sonido (Ctrl+F4)"
   n0=$(creditos "$W/elige-estado.txt")
   si "elige: el cierre que CONSERVA el estado (TaskManagerClosing) y rocola_estado.txt con los creditos de las 2 monedas (creditos=$n0)" \
     bash -c "grep -q 'closed Form1.Rocola. TaskManagerClosing' '$o/traza.txt' && [ '${n0:-0}' -gt 0 ]"
-  si "elige: rocola_sonido.txt lo apunta, como rocola-sonido" contiene "$SISD/rocola_sonido.txt" "se eligio a mano la salida plughw:0,3 en Ctrl+F4"
+  si "elige: rocola_sonido.txt lo apunta, como rocola-sonido" contiene "$SISD/rocola_sonido.txt" "se eligio a mano la salida plughw:CARD=HDMI,DEV=3 en Ctrl+F4"
   # la vuelta: el lanzador la abre otra vez (aqui, la prueba); nadie contesta
   abre vuelta "$d" "" "6:salida-pregunta" 30 NADA ROCOLA_OS=1
   o="$W/vuelta"; b="$d/rocola_os_bitacora.txt"
@@ -124,7 +124,7 @@ if [[ " $partes " == *" confirma "* ]]; then
   elige confirma-elige "$d"
   abre confirma "$d" "5:9,5.3:13" "" 9 TERM ROCOLA_OS=1
   b="$d/rocola_os_bitacora.txt"
-  si "confirma: queda plughw:0,3, sin la prueba, y la bitacora lo dice" bash -c "[ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:0,3 ] && [ ! -e '$d/rocola_salida_prueba.txt' ] && grep -qF 'confirmada: plughw:0,3' '$b'"
+  si "confirma: queda plughw:CARD=HDMI,DEV=3, sin la prueba, y la bitacora lo dice" bash -c "[ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:CARD=HDMI,DEV=3 ] && [ ! -e '$d/rocola_salida_prueba.txt' ] && grep -qF 'confirmada: plughw:0,3' '$b'"
   si "confirma: no se reabre (sigue hasta el SIGTERM: el apagado de siempre, WindowsShutDown)" bash -c "[ ! -e '$W/confirma/run/rocola-xp-reinicio' ] && grep -q 'closed Form1.Rocola. WindowsShutDown' '$W/confirma/traza.txt'"
   # y otra vez: ya no pregunta
   abre confirma2 "$d" "" "" 8 TERM ROCOLA_OS=1
@@ -156,7 +156,7 @@ if [[ " $partes " == *" caidas "* ]]; then
   printf 'antes=plughw:1,0\nnueva=plughw:0,3\narranques=2\n' > "$d/rocola_salida_prueba.txt"
   abre caidas "$d" "" "" 12 NADA ROCOLA_OS=1
   b="$d/rocola_os_bitacora.txt"
-  si "caidas: vuelve a plughw:1,0 sin preguntar, sin la prueba, y se reabre" bash -c "[ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:1,0 ] && [ ! -e '$d/rocola_salida_prueba.txt' ] && ! grep -qF '«¿Se oye bien?»' '$b' && grep -qF 'lleva 3 arranques sin contestar: vuelve a plughw:1,0' '$b' && [ -e '$W/caidas/run/rocola-xp-reinicio' ]"
+  si "caidas: vuelve a plughw:CARD=Generic,DEV=0 sin preguntar, sin la prueba, y se reabre" bash -c "[ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:CARD=Generic,DEV=0 ] && [ ! -e '$d/rocola_salida_prueba.txt' ] && ! grep -qF '«¿Se oye bien?»' '$b' && grep -qF 'lleva 3 arranques sin contestar: vuelve a plughw:1,0' '$b' && [ -e '$W/caidas/run/rocola-xp-reinicio' ]"
   # un arranque normal con la prueba (el apagon a media prueba): la cuenta sube y vuelve a preguntar
   d=$(datos apagon); SISD="$W/apagon-sis"; mkdir -p "$SISD"; echo plughw:0,3 > "$SISD/rocola_tarjeta.txt"
   printf 'antes=auto\nnueva=plughw:0,3\narranques=0\n' > "$d/rocola_salida_prueba.txt"
@@ -169,7 +169,7 @@ if [[ " $partes " == *" sin "* ]]; then
   d=$(datos sin); rm -f "$d/rocola_os.txt"; SISD="$W/sin-sis"; mkdir -p "$SISD"; echo plughw:0,3 > "$SISD/rocola_tarjeta.txt"
   printf 'antes=auto\nnueva=plughw:0,3\narranques=2\n' > "$d/rocola_salida_prueba.txt"
   abre sin "$d" "6:17+115" "" 9 TERM
-  si "sin: la prueba y rocola_tarjeta.txt como estaban, sin bitacora de Rocola OS" bash -c "grep -qx arranques=2 '$d/rocola_salida_prueba.txt' && [ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:0,3 ] && [ ! -e '$d/rocola_os_bitacora.txt' ]"
+  si "sin: la prueba y rocola_tarjeta.txt como estaban, sin [salida_audio] en la bitacora" bash -c "grep -qx arranques=2 '$d/rocola_salida_prueba.txt' && [ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:0,3 ] && ! grep -qF '[salida_audio]' '$d/rocola_os_bitacora.txt' 2>/dev/null"
 fi
 
 echo

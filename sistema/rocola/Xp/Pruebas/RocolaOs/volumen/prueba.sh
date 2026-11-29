@@ -1,8 +1,8 @@
 #!/bin/bash
-# LA PRUEBA DE LOS BOTONES DE VOLUMEN (27-11-2026, RocolaOs/RocolaOs.TeclasVolumen.cs; ganchos g420-g424; la cabecera de RocolaOs.TeclasVolumen.cs). La rocola entera,
-# fuera de pantalla (1024x768), sin sonido, con los datos INVENTADOS de las escenas de ventanas (DATOS0) y un AMIXER FALSO delante en el PATH que apunta
-# cada llamada (el volumen de verdad se pide a amixer: Plataforma/VolumenTeclas.cs). Las teclas, con ROCOLA_PULSA (codigos de Windows: arriba 38, poner 13,
-# regresar 27; multimedia 0xAD mudo = 173, 0xAE bajar = 174, 0xAF subir = 175).
+# LA PRUEBA DE LOS BOTONES DE VOLUMEN (27-11-2026, RocolaOs/RocolaOs.TeclasVolumen.cs; ganchos g420-g424; actualizada el 29-11-2026 para el volumen
+# digital de la salida nueva: 1 dB por toque en volumen_db= y volumen_mudo= de rocola_os.txt, sin tocar amixer). La rocola entera, fuera de pantalla
+# (1024x768), sin sonido, con los datos INVENTADOS de las escenas de ventanas (DATOS0) y un amixer falso delante en el PATH para comprobar que ya no
+# lo toca. Las teclas, con ROCOLA_PULSA (codigos de Windows: arriba 38, poner 13, regresar 27; multimedia 0xAD mudo = 173, 0xAE bajar = 174, 0xAF subir = 175).
 #   bash prueba.sh PROGRAMA [escenas...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
 #   W: la carpeta de trabajo (por defecto /tmp/rocola-volumen; se rehace)
@@ -27,7 +27,7 @@ distintos() { python3 -c "import sys;from PIL import Image,ImageChops;a=Image.op
 abre() {
   local n="$1" pulsa="$2" seg="$3"; shift 3
   local d="$W/datos-$n" o="$W/$n"; rm -rf "$d"; mkdir -p "$d" "$o/run"; cp -r "$DATOS0"/. "$d"/
-  printf 'spotify=0\n' > "$d/rocola_os.txt"
+  printf 'spotify=0\nvolumen_db=-10\nvolumen_mudo=0\n' > "$d/rocola_os.txt"
   [ -f "$W/$n.vol" ] && cp "$W/$n.vol" "$d/rocola_teclas_volumen.txt"
   : > "$o/amixer.txt"
   ( cd "$d" && exec env PATH="$W/bin:$PATH" AMIXER_LOG="$o/amixer.txt" ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="$pulsa" \
@@ -37,28 +37,27 @@ abre() {
 }
 espera() { wait $ROCOLA; echo $? > "$W/$1/salio"; kill $VIG 2>/dev/null; wait $VIG 2>/dev/null; }
 sset() { grep -c -- "$2" "$W/$1/amixer.txt" 2>/dev/null; }
+clave() { sed -n "s/^$2=//p" "$W/datos-$1/rocola_os.txt" 2>/dev/null | tail -1 | tr -d '\r'; }
 cap() { echo "$1:$W/$2.png"; }
 
 for e in $escenas; do
   echo "== $e"
   case "$e" in
   pasos)
-    # los botones configurados (A = subir, B = bajar) y las multimedia (subir, bajar, mudo): cada toque, un paso del 2 % o el silencio
+    # los botones configurados (A = subir, B = bajar) y las multimedia (subir, bajar, mudo): desde -10 dB, +1 +1 -1 +1 -1 = -9 dB y mudo=1, sin tocar amixer
     printf 'subir=65\r\nbajar=66\r\n' > "$W/$e.vol"
     abre $e "10:65,12:65,14:66,16:175,18:174,20:173" 26; espera $e
-    sed 's/^/   amixer: /' "$W/$e/amixer.txt"
     si "pasos: sale con 0" test "$(cat $W/$e/salio)" = 0
-    si "pasos: tres toques de subir (A, A y la multimedia): $(sset $e '2%+')" test "$(sset $e '2%+')" = 3
-    si "pasos: dos de bajar (B y la multimedia): $(sset $e '2%-')" test "$(sset $e '2%-')" = 2
-    si "pasos: el mudo, una vez ($(sset $e toggle))" test "$(sset $e toggle)" = 1 ;;
+    si "pasos: tres de subir y dos de bajar desde -10 dB dejan volumen_db=-9 ($(clave $e volumen_db))" test "$(clave $e volumen_db)" = -9
+    si "pasos: el mudo queda en 1 (volumen_mudo=$(clave $e volumen_mudo))" test "$(clave $e volumen_mudo)" = 1
+    si "pasos: amixer ya no se llama para el volumen (0 pasos)" bash -c "[ '$(sset $e '2%+')' = 0 ] && [ '$(sset $e '2%-')' = 0 ] && [ '$(sset $e toggle)' = 0 ]" ;;
   xp)
     # (revision 27-11-2026) un boton de volumen guardado que es uno de los 8 de XP (subir=38 es ARRIBA, bajar=13 es PONER): gana el de XP y no sube ni baja
-    # nada; la tecla multimedia, si
+    # nada; la tecla multimedia, si (+1 dB: de -10 a -9)
     printf 'subir=38\r\nbajar=13\r\n' > "$W/$e.vol"
     abre $e "10:38,12:13,14:175" 20; espera $e
-    sed 's/^/   amixer: /' "$W/$e/amixer.txt"
     si "xp: sale con 0" test "$(cat $W/$e/salio)" = 0
-    si "xp: ARRIBA y PONER (de XP) no tocaron el volumen: ni un «2%-» ($(sset $e '2%-')) y un solo «2%+» ($(sset $e '2%+'), el de la tecla multimedia)" bash -c "[ '$(sset $e '2%-')' = 0 ] && [ '$(sset $e '2%+')' = 1 ]" ;;
+    si "xp: ARRIBA y PONER (de XP) no tocaron el volumen y la multimedia subio 1 dB (volumen_db=$(clave $e volumen_db))" test "$(clave $e volumen_db)" = -9 ;;
   control|disco)
     # UN DISCO ABIERTO (PONER a los 8 s) sale solo a los 30 s sin tocar nada (a los 38 s); con el volumen a los 20 s tiene que salir igual (la captura de los
     # 36 s lo muestra abierto y la de los 43 s, ya cerrado); en «control» no se toca el volumen (lo mismo). Antes el boton de volumen reiniciaba la
@@ -69,7 +68,7 @@ for e in $escenas; do
     si "$e: sale con 0" test "$(cat $W/$e/salio)" = 0
     d=$(distintos "$W/$e-a-los-36-s.png" "$W/$e-a-los-43-s.png" 0 100 1024 600 40)
     si "$e: a los 36 s el disco seguia abierto y a los 43 s ya no ($d puntos distintos)" test "$d" -gt 20000
-    [ $e = disco ] && si "disco: el volumen si se movio ($(sset $e '2%+') toque)" test "$(sset $e '2%+')" = 1 ;;
+    [ $e = disco ] && si "disco: el volumen digital si subio 1 dB (volumen_db=$(clave $e volumen_db))" test "$(clave $e volumen_db)" = -9 ;;
   esac
 done
 echo "== $bien BIEN, $mal MAL"

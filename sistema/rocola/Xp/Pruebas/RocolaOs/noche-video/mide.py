@@ -1,11 +1,15 @@
-# mide_wav.py [--float] WAV...: los niveles de 50 Hz y 1 kHz (y su diferencia) en tramos de 2 s con sonido. --float: los datos son float32
-# aunque la cabecera diga s32 (lo que escribe el plugin «file» de ALSA con lo que le manda mpv: su cabecera no es la de los datos).
+# mide_wav.py [--float|--s32] WAV...: los niveles de 50 Hz y 1 kHz (y su diferencia) en tramos de 2 s con sonido. --float: los datos son float32
+# aunque la cabecera diga s32 (lo que escribe el plugin «file» de ALSA con lo que le manda mpv). --s32: PCM crudo s32le estereo a 44100 Hz (la salida nueva).
 import sys, subprocess, wave, os, tempfile, numpy as np
 flt = '--float' in sys.argv
-for p in [a for a in sys.argv[1:] if a != '--float']:
+s32 = '--s32' in sys.argv
+for p in [a for a in sys.argv[1:] if a not in ('--float', '--s32')]:
     if flt:
         b = open(p, 'rb').read(); i = b.find(b'data'); n = int.from_bytes(b[i + 4:i + 8], 'little')
         x = np.frombuffer(b[i + 8:i + 8 + n], dtype=np.float32).astype(float).reshape(-1, 2)[:, 0]; fs = 44100
+    elif s32:
+        b = open(p, 'rb').read(); n = (len(b) // 8) * 8
+        x = np.frombuffer(b[:n], dtype=np.int32).astype(float).reshape(-1, 2)[:, 0] / 2**31; fs = 44100
     else:
         t = tempfile.mktemp(suffix='.wav'); subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', p, '-c:a', 'pcm_s32le', t], check=True)
         w = wave.open(t); fs = w.getframerate(); x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int32).astype(float).reshape(-1, w.getnchannels())[:, 0] / 2**31
