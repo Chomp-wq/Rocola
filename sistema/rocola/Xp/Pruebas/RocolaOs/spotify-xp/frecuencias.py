@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# frecuencias.py SONADO.raw [HZ_MUESTREO | REGISTRO]: lo que de verdad sono (16 bits estereo, de la tarjeta de prueba con reloj), en tramos de 50 ms:
+# frecuencias.py SONADO.raw [HZ_MUESTREO | REGISTRO]: lo que de verdad sono (16 bits estereo, o el formato que diga el REGISTRO, de la tarjeta de prueba con reloj), en tramos de 50 ms:
 # la frecuencia dominante redondeada a 10 Hz (0 = silencio) y, juntando los tramos iguales, «desde hasta hz» por renglon. Asi se sabe que
 # cancion se oyo (cada una de Spotify lleva su tono: Pruebas/RocolaOs/spotify-xp/SoloistFalso), cuanto, en que orden y si se corto.
 # Con el REGISTRO de la tarjeta (registro.txt) en vez de una frecuencia, cada apertura de la salida con la suya (revision «sonido-hilos-y-
@@ -23,8 +23,21 @@ def tramos(arg, n):
         if k > 0: out.append((pos, k, r)); pos += k
     return out or [(0, n, 44100)]
 
+def formato(arg):
+  # (30-11-2026) el formato de las muestras, del registro de la tarjeta (fmt= de ALSA): 2 = S16_LE (XP), 10 = S32_LE (la salida nueva, 24 bits
+  # utiles, desde el 28-11-2026 la unica), 14 = FLOAT_LE. Sin registro (o sin fmt), 16 bits como siempre.
+  if arg is None or arg.isdigit(): return '<i2', 32768.0
+  f = None
+  for l in open(arg):
+      for p in l.split()[2:]:
+          if p.startswith('fmt='): f = p[4:]
+  if f == '10': return '<i4', 2147483648.0
+  if f == '14': return '<f4', 1.0
+  return '<i2', 32768.0
+
 def principal():
-  a = np.fromfile(sys.argv[1], dtype='<i2').astype(np.float64) / 32768.0
+  dt, esc = formato(sys.argv[2] if len(sys.argv) > 2 else None)
+  a = np.fromfile(sys.argv[1], dtype=dt).astype(np.float64) / esc
   x = a[0::2]
   seg = []
   t0 = 0.0
