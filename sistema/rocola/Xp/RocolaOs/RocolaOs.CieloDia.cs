@@ -324,6 +324,7 @@ namespace Rocola
         // (para quien tina la raya del dia: FI1) cambia el color de la raya de esta columna, de 0 a 1 a lo ancho, antes de usarlo
         internal delegate void RayaTineDelegado(float fx, ref float r, ref float g, ref float b);
         internal static RayaTineDelegado RayaTinte;
+        private static float[] rayaFx, rayaCentro; private static readonly bool[] rayaOk = new bool[1024];   // (la tabla del centro de la raya, por columna)
         internal static void Raya(uint[] colores, float[] brillos, int i, float fx)
         {
             float noche = RocolaOsCielo.NocheCuadro;
@@ -336,8 +337,17 @@ namespace Rocola
             float mx = Math.Max(rr, Math.Max(rg, rb));
             if (mx < 1f) return;
             float media = (pr + pg + pb) / (3f * 255f);
-            float dx = (fx - 0.5f) / 0.62f, centro = 0.6f + 0.4f * (float)Math.Exp(-dx * dx);
-            float luz = RayaLuz + (RayaLuzReposo - RayaLuz) * Math.Max(0f, Math.Min(1f, RocolaOsCielo.Escena.Reposo));
+            // (30-11-2026, rendimiento) el peso del centro solo depende de la posicion de la columna: una tabla por columna (con la fx con que se hizo; si la fx
+            // de esa columna cambia, se rehace: el mismo valor de siempre) en vez de un Math.Exp por columna y por malla; y el reposo se lee del campo (sin copiar la escena)
+            float centro;
+            if (i >= 0 && i < 1024)
+            {
+                float[] tf = rayaFx ?? (rayaFx = new float[1024]), tc = rayaCentro ?? (rayaCentro = new float[1024]);
+                if (!rayaOk[i] || tf[i] != fx) { float dq = (fx - 0.5f) / 0.62f; tc[i] = 0.6f + 0.4f * (float)Math.Exp(-dq * dq); tf[i] = fx; rayaOk[i] = true; }
+                centro = tc[i];
+            }
+            else { float dx = (fx - 0.5f) / 0.62f; centro = 0.6f + 0.4f * (float)Math.Exp(-dx * dx); }
+            float luz = RayaLuz + (RayaLuzReposo - RayaLuz) * Math.Max(0f, Math.Min(1f, RocolaOsCielo.escena.Reposo));
             float a = li * media * luz * (mx / 255f) * centro;   // la luz que lleva (sumada): color normalizado x alfa
             float nr = rr / mx * 255f, ng = rg / mx * 255f, nb = rb / mx * 255f;
             if (a > 1f) a = 1f;

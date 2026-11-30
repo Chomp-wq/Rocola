@@ -250,6 +250,25 @@ namespace Rocola
         // el filo de luz y el brillo de TODAS las piezas de este cuadro, encima de ellas (gancho g360)
         private readonly Tarjeta.Vtx[] RocolaOsVidrioM = new Tarjeta.Vtx[(RocolaOsVidrio.MaxPuntos * 6 + 12) * 2];
         private int RocolaOsVidrioDibujadas;
+        // (30-11-2026, rendimiento) el contorno de cada pieza (el de afuera y el de 1,2 px adentro) se guarda por ranura mientras no cambie (x, y, w, h, radio) y los filos de
+        // piezas seguidas se juntan en UN buffer y UNA llamada (mismo tipo de dibujo y mezcla: se vacia antes de cada brillo, que es otra mezcla, y al final: el mismo orden)
+        private sealed class VidrioContornoC { internal float X, Y, W, H, R; internal bool Ok; internal int N, M; internal readonly float[] Px = new float[RocolaOsVidrio.MaxPuntos], Py = new float[RocolaOsVidrio.MaxPuntos], Qx = new float[RocolaOsVidrio.MaxPuntos], Qy = new float[RocolaOsVidrio.MaxPuntos]; }
+        private readonly VidrioContornoC[] vidrioCont = new VidrioContornoC[24];
+        private Tarjeta.Vtx[] vidrioFiloBuf; private int vidrioFiloN;
+        private VidrioContornoC VidrioContornos(int k, RocolaOsVidrio.Pieza pz)
+        {
+            const float grosor = 1.2f;
+            VidrioContornoC c = k >= 0 && k < vidrioCont.Length ? (vidrioCont[k] ?? (vidrioCont[k] = new VidrioContornoC())) : new VidrioContornoC();
+            if (c.Ok && c.X == pz.X && c.Y == pz.Y && c.W == pz.W && c.H == pz.H && c.R == pz.R) return c;
+            c.N = RocolaOsVidrio.Contorno(pz.X, pz.Y, pz.W, pz.H, pz.R, c.Px, c.Py);
+            c.M = RocolaOsVidrio.Contorno(pz.X + grosor, pz.Y + grosor, pz.W - 2 * grosor, pz.H - 2 * grosor, Math.Max(0f, pz.R - grosor), c.Qx, c.Qy);
+            c.X = pz.X; c.Y = pz.Y; c.W = pz.W; c.H = pz.H; c.R = pz.R; c.Ok = true;
+            return c;
+        }
+        private void VidrioFiloVacia(GpuStarfield st)
+        {
+            if (vidrioFiloN > 0) { st.DrawMeshAdd(vidrioFiloBuf, vidrioFiloN / 3); vidrioFiloN = 0; }
+        }
         internal void RocolaOsVidrioEncima()
         {
             if (!RocolaOs.Activo) return;
@@ -269,19 +288,21 @@ namespace Rocola
                 // el brillo de luz arriba: solo en las piezas con vidrio (las pastillas son chicas y de color: el filo les basta)
                 if (pz.Tipo != RocolaOsVidrio.Pastillas && pz.W > 20f)
                 {
-                    int n = RocolaOsVidrio.Contorno(pz.X, pz.Y, pz.W, pz.H, pz.R, RocolaOsVidrioX, RocolaOsVidrioY);
+                    VidrioContornoC cc = VidrioContornos(k, pz); int n = cc.N; float[] cX = cc.Px, cY = cc.Py;
+                    VidrioFiloVacia(st);   // (los filos de antes van antes de este brillo, que es otra mezcla)
                     float alto = pz.H * 0.45f; int t = 0; Tarjeta.Vtx[] v = RocolaOsVidrioM;
                     float cx = pz.X + pz.W * 0.5f, cy = pz.Y + pz.H * 0.5f;
                     for (int i = 0; i < n; i++)
                     {
                         int j = (i + 1) % n;
-                        VidrioMalla(ref v[t++], cx, cy, pz, alto, 0.09f); VidrioMalla(ref v[t++], RocolaOsVidrioX[i], RocolaOsVidrioY[i], pz, alto, 0.09f); VidrioMalla(ref v[t++], RocolaOsVidrioX[j], RocolaOsVidrioY[j], pz, alto, 0.09f);
+                        VidrioMalla(ref v[t++], cx, cy, pz, alto, 0.09f); VidrioMalla(ref v[t++], cX[i], cY[i], pz, alto, 0.09f); VidrioMalla(ref v[t++], cX[j], cY[j], pz, alto, 0.09f);
                     }
                     st.DrawMesh(v, t / 3);
                 }
                 // el filo de luz (VI5): un anillo de 1,2 px por dentro del contorno, mas claro arriba
-                if (f.VI5) VidrioFilo(st, pz, filo);
+                if (f.VI5) VidrioFilo(st, pz, filo, k);
             }
+            VidrioFiloVacia(st);
         }
         // VI6 (gancho g367, antes del aviso de siempre): la pastilla de color del aviso (toast) de XP, con lo de detras desenfocado
         private SKBitmap vidrioToastDe; private int vidrioToastVer = -1; private Rectangle vidrioToastCaja;
@@ -331,23 +352,25 @@ namespace Rocola
             v.X = x; v.Y = y; v.Z = 0f; v.Rhw = 1f; v.U = 0f; v.V = 0f;
             v.Color = ((uint)(a0 * q * q * pz.Alfa * 255f + 0.5f) << 24) | 0x00F2F6FFu;
         }
-        private void VidrioFilo(GpuStarfield st, RocolaOsVidrio.Pieza pz, uint rgb)
+        private void VidrioFilo(GpuStarfield st, RocolaOsVidrio.Pieza pz, uint rgb, int ranura)
         {
-            const float grosor = 1.2f;
-            int n = RocolaOsVidrio.Contorno(pz.X, pz.Y, pz.W, pz.H, pz.R, RocolaOsVidrioX, RocolaOsVidrioY);
-            int m = RocolaOsVidrio.Contorno(pz.X + grosor, pz.Y + grosor, pz.W - 2 * grosor, pz.H - 2 * grosor, Math.Max(0f, pz.R - grosor), RocolaOsVidrioX2, RocolaOsVidrioY2);
+            VidrioContornoC cc = VidrioContornos(ranura, pz);
+            int n = cc.N, m = cc.M;
             if (n != m || n < 4) return;
+            float[] cX = cc.Px, cY = cc.Py, dX = cc.Qx, dY = cc.Qy;
             float arriba = 0.50f, abajo = 0.16f; if (pz.Tipo == RocolaOsVidrio.Pastillas) { arriba = 0.42f; abajo = 0.22f; }
-            Tarjeta.Vtx[] v = RocolaOsVidrioM; int t = 0;
+            if (vidrioFiloBuf == null) vidrioFiloBuf = new Tarjeta.Vtx[RocolaOsVidrio.MaxPuntos * 6 * 8];
+            if (vidrioFiloN + n * 6 > vidrioFiloBuf.Length) VidrioFiloVacia(st);
+            Tarjeta.Vtx[] v = vidrioFiloBuf; int t = vidrioFiloN;
             for (int i = 0; i < n; i++)
             {
                 int j = (i + 1) % n;
-                uint c0 = FiloColor(rgb, pz, RocolaOsVidrioY[i], arriba, abajo), c1 = FiloColor(rgb, pz, RocolaOsVidrioY[j], arriba, abajo);
-                uint d0 = FiloColor(rgb, pz, RocolaOsVidrioY2[i], arriba, abajo), d1 = FiloColor(rgb, pz, RocolaOsVidrioY2[j], arriba, abajo);
-                FiloV(ref v[t++], RocolaOsVidrioX[i], RocolaOsVidrioY[i], c0); FiloV(ref v[t++], RocolaOsVidrioX[j], RocolaOsVidrioY[j], c1); FiloV(ref v[t++], RocolaOsVidrioX2[j], RocolaOsVidrioY2[j], d1);
-                FiloV(ref v[t++], RocolaOsVidrioX[i], RocolaOsVidrioY[i], c0); FiloV(ref v[t++], RocolaOsVidrioX2[j], RocolaOsVidrioY2[j], d1); FiloV(ref v[t++], RocolaOsVidrioX2[i], RocolaOsVidrioY2[i], d0);
+                uint c0 = FiloColor(rgb, pz, cY[i], arriba, abajo), c1 = FiloColor(rgb, pz, cY[j], arriba, abajo);
+                uint d0 = FiloColor(rgb, pz, dY[i], arriba, abajo), d1 = FiloColor(rgb, pz, dY[j], arriba, abajo);
+                FiloV(ref v[t++], cX[i], cY[i], c0); FiloV(ref v[t++], cX[j], cY[j], c1); FiloV(ref v[t++], dX[j], dY[j], d1);
+                FiloV(ref v[t++], cX[i], cY[i], c0); FiloV(ref v[t++], dX[j], dY[j], d1); FiloV(ref v[t++], dX[i], dY[i], d0);
             }
-            st.DrawMeshAdd(v, t / 3);
+            vidrioFiloN = t;
         }
         private static uint FiloColor(uint rgb, RocolaOsVidrio.Pieza pz, float y, float arriba, float abajo)
         {

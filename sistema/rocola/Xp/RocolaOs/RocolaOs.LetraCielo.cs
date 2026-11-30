@@ -147,13 +147,23 @@ namespace Rocola
     {
         internal IntPtr TexA, TexN; internal float UA, VA, UN, VN; internal int WA, HA, WN, HN;
         internal GpuStarfield De;
-        internal SKBitmap Pend;     // el mapa nitido, guardado hasta que el siguiente cuadro hornee el desenfocado
+        internal SKBitmap Pend;     // el mapa DESENFOCADO ya horneado (por el hilo de fondo), guardado hasta que el cuadro siguiente cree su textura
+        internal volatile bool Pedido, Descartada, Fallo;   // (30-11-2026, rendimiento) en manos del hilo de fondo / soltada mientras tanto / el horneado fallo (no se pide otra vez)
         internal void Suelta()
         {
+            Descartada = true;
             if (Pend != null) { Pend.Dispose(); Pend = null; }
             if (De != null) { if (TexA != IntPtr.Zero) Tarjeta.Suelta(TexA); if (TexN != IntPtr.Zero) Tarjeta.Suelta(TexN); }
             TexA = TexN = IntPtr.Zero;
         }
+    }
+
+    // (30-11-2026, rendimiento) UN ENCARGO AL HILO DE FONDO: dibujar y desenfocar el verso (solo mapas de bits, sin OpenGL). Lo recoge el hilo de la pantalla.
+    internal sealed class RocolaOsLetraTrabajo
+    {
+        internal RocolaOsLetraLinea Ln; internal int Gen; internal string[] Lineas; internal float Px; internal int Ancho; internal bool Blur;
+        internal SKBitmap Nitido, Borroso; internal float MsD, MsB;
+        internal void Libera() { if (Nitido != null) { Nitido.Dispose(); Nitido = null; } if (Borroso != null) { Borroso.Dispose(); Borroso = null; } }
     }
 
     internal static class RocolaOsLetraHornea
@@ -288,7 +298,14 @@ namespace Rocola
         private readonly Dictionary<int, RocolaOsLetraLinea> letraLineas = new Dictionary<int, RocolaOsLetraLinea>();
         private RocolaOsLetra letraDe;                 // la letra que tienen horneada las lineas
         private RocolaOsLetraItems letraIt;
-        private RocolaOsLetraLinea letraPend;           // el verso al que le falta el mapa desenfocado (el cuadro siguiente se lo hornea)
+        private RocolaOsLetraLinea letraPend;           // el verso al que le falta la textura del mapa desenfocado (el cuadro siguiente la crea)
+        // (30-11-2026, rendimiento) el horneado en un hilo de fondo: la generacion sube al soltar todo (otra cancion, otro tamano, quitar la letra) y lo viejo se descarta
+        private volatile int letraGen;
+        private readonly object letraCola = new object();
+        private readonly List<RocolaOsLetraTrabajo> letraPorHacer = new List<RocolaOsLetraTrabajo>();
+        private readonly Queue<RocolaOsLetraTrabajo> letraListos = new Queue<RocolaOsLetraTrabajo>();
+        private System.Threading.Thread letraHilo;
+        private int letraEnCurso;                       // los encargos de esta generacion que el cuadro aun no ha recogido (solo el hilo de la pantalla)
         private GpuStarfield letraEstrellas;
         private int letraAncho, letraAlto;
         private IntPtr letraCreditoTex; private float letraCreditoU, letraCreditoV; private int letraCreditoW, letraCreditoH; private string letraCreditoTexto;
@@ -459,16 +476,24 @@ namespace Rocola
                 else { a = RocolaOsLetraModelo.AlfaMp3; b = 0f; s = 1f; if (k == cur) letraCurY = y; }
                 letraPzK[letraN] = k; letraPzY[letraN] = y; letraPzS[letraN] = s; letraPzA[letraN] = a; letraPzB[letraN] = b; letraPzP[letraN] = pv; letraN++;
             }
-            // lo horneado, UN mapa por cuadro (el nitido de un verso en un cuadro y su desenfocado en el siguiente: cada uno cuesta unos milisegundos): primero el
-            // desenfocado que quedo pendiente y despues, en el orden de lo que se ve (el que se canta, los que siguen, el anterior), el nitido del primero que falte
+            // lo horneado: el dibujo y el desenfoque van en un hilo de fondo (30-11-2026, rendimiento); aqui, en el orden de lo que se ve (el que se canta, los que
+            // siguen, el anterior), se encarga lo que falte y se crea UNA textura por cuadro (primero la desenfocada que quedo pendiente, despues la nitida del primero listo)
             int hechos = 0, baseK = Math.Max(0, cur);
-            if (letraPend != null) { if (letraPend.Pend != null) LetraHorneaBorroso(letraPend); letraPend = null; hechos++; }
-            for (int q = 0; q < 12 && hechos < 1; q++)
+            if (letraPend != null) { RocolaOsLetraLinea pl = letraPend; letraPend = null; if (pl.Pend != null) LetraSubeBorroso(pl); hechos++; }
+            RocolaOsLetraTrabajo tr; bool viejo;
+            while (LetraRecoge(hechos < 1, out tr, out viejo))
+            {
+                if (tr.Gen == letraGen && letraEnCurso > 0) letraEnCurso--;
+                tr.Ln.Pedido = false;
+                if (viejo || tr.Nitido == null || letraEstrellas == null) { if (!viejo && tr.Nitido == null) tr.Ln.Fallo = true; tr.Libera(); continue; }
+                LetraSube(tr); hechos++;
+            }
+            for (int q = 0; q < 12 && letraEnCurso < 2; q++)
             {
                 int k = baseK + (q == 0 ? 0 : q <= 7 ? q : -(q - 7));
                 if (k < lo || k > hi || k < 0 || k >= it.N || it.Verso[k] < 0) continue;
                 RocolaOsLetraLinea ln = LetraLinea(k);
-                if (ln.TexA == IntPtr.Zero) { LetraHornea(ln, k, it.Sinc); hechos++; }
+                if (ln.TexA == IntPtr.Zero && !ln.Pedido && !ln.Fallo) LetraPide(ln, k, it.Sinc);
             }
             if (hechos < 1 && LetraTienePuntos() && letraPuntoTex == IntPtr.Zero) { LetraHorneaPunto(); hechos++; }
             if (hechos < 1 && (letraCreditoTex == IntPtr.Zero || letraCreditoTexto != LetraCreditoTexto(l))) LetraHorneaCredito(l);
@@ -486,28 +511,79 @@ namespace Rocola
             letraLineas[k] = ln;
             return ln;
         }
-        // el mapa nitido de un verso (si la letra lleva tiempos, guarda el mapa para desenfocarlo en el cuadro siguiente)
-        private void LetraHornea(RocolaOsLetraLinea ln, int k, bool conBlur)
+        // (30-11-2026, rendimiento) el encargo de un verso al hilo de fondo
+        private void LetraPide(RocolaOsLetraLinea ln, int k, bool conBlur)
         {
-            GpuStarfield st = letraEstrellas; if (st == null) return;
-            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            SKBitmap bmp = RocolaOsLetraHornea.Dibuja(letraRen[k + 1], gPx, gAncho);
+            RocolaOsLetraTrabajo t = new RocolaOsLetraTrabajo { Ln = ln, Gen = letraGen, Lineas = letraRen[k + 1], Px = gPx, Ancho = gAncho, Blur = conBlur };
+            ln.Pedido = true; letraEnCurso++;
+            lock (letraCola)
+            {
+                letraPorHacer.Add(t);
+                if (letraHilo == null) letraHilo = RocolaOs.Hilo("letra-hornea", LetraHiloCorre);
+                System.Threading.Monitor.Pulse(letraCola);
+            }
+        }
+        // el hilo de fondo: solo SKBitmap (la letra de cada encargo es suya); se va solo tras 3 s sin encargos
+        private void LetraHiloCorre()
+        {
+            while (true)
+            {
+                RocolaOsLetraTrabajo t;
+                lock (letraCola)
+                {
+                    while (letraPorHacer.Count == 0)
+                        if (!System.Threading.Monitor.Wait(letraCola, 3000) && letraPorHacer.Count == 0) { letraHilo = null; return; }
+                    t = letraPorHacer[0]; letraPorHacer.RemoveAt(0);
+                }
+                if (t.Gen == letraGen && !t.Ln.Descartada)
+                {
+                    try
+                    {
+                        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        t.Nitido = RocolaOsLetraHornea.Dibuja(t.Lineas, t.Px, t.Ancho);
+                        long t1 = System.Diagnostics.Stopwatch.GetTimestamp(); t.MsD = Ms(t1 - t0);
+                        if (t.Blur && t.Gen == letraGen && !t.Ln.Descartada)
+                        {
+                            t.Borroso = RocolaOsLetraHornea.Desenfoca(t.Nitido, t.Px);
+                            t.MsB = Ms(System.Diagnostics.Stopwatch.GetTimestamp() - t1);
+                        }
+                    }
+                    catch { t.Libera(); }
+                }
+                lock (letraCola) letraListos.Enqueue(t);
+            }
+        }
+        // lo que el hilo de fondo dejo listo: los viejos (otra generacion o linea soltada) siempre salen; uno bueno solo si puede (una textura por cuadro)
+        private bool LetraRecoge(bool puede, out RocolaOsLetraTrabajo t, out bool viejo)
+        {
+            t = null; viejo = false;
+            lock (letraCola)
+            {
+                if (letraListos.Count == 0) return false;
+                RocolaOsLetraTrabajo h = letraListos.Peek();
+                bool v = h.Gen != letraGen || h.Ln.Descartada;
+                if (!v && !puede) return false;
+                t = letraListos.Dequeue(); viejo = v; return true;
+            }
+        }
+        // la textura del mapa nitido (y, si la letra lleva tiempos, el desenfocado queda para el cuadro siguiente)
+        private void LetraSube(RocolaOsLetraTrabajo t)
+        {
+            GpuStarfield st = letraEstrellas; RocolaOsLetraLinea ln = t.Ln; SKBitmap bmp = t.Nitido;
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             float u, v; IntPtr tex = st.CreateOverlay(bmp, out u, out v);
-            letraMsHornea = Math.Max(letraMsHornea, Ms(t1 - t0)); letraMsSube = Math.Max(letraMsSube, Ms(System.Diagnostics.Stopwatch.GetTimestamp() - t1));
+            letraMsHornea = Math.Max(letraMsHornea, t.MsD); letraMsBlur = Math.Max(letraMsBlur, t.MsB); letraMsSube = Math.Max(letraMsSube, Ms(System.Diagnostics.Stopwatch.GetTimestamp() - t1));
             ln.TexA = tex; ln.UA = u; ln.VA = v; ln.WA = bmp.Width; ln.HA = bmp.Height; letraHorneados++;
-            if (conBlur) { ln.Pend = bmp; letraPend = ln; } else bmp.Dispose();
+            t.Nitido = null; bmp.Dispose();
+            if (t.Borroso != null) { ln.Pend = t.Borroso; t.Borroso = null; letraPend = ln; }
         }
-        // el mapa desenfocado de un verso, del nitido que quedo pendiente
-        private void LetraHorneaBorroso(RocolaOsLetraLinea ln)
+        // la textura del mapa desenfocado, ya horneado
+        private void LetraSubeBorroso(RocolaOsLetraLinea ln)
         {
-            GpuStarfield st = letraEstrellas; SKBitmap bmp = ln.Pend; ln.Pend = null;
-            if (st == null || bmp == null) { if (bmp != null) bmp.Dispose(); return; }
-            long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
-            SKBitmap bl = RocolaOsLetraHornea.Desenfoca(bmp, gPx);
-            letraMsBlur = Math.Max(letraMsBlur, Ms(System.Diagnostics.Stopwatch.GetTimestamp() - t2));
+            GpuStarfield st = letraEstrellas; SKBitmap bl = ln.Pend; ln.Pend = null;
+            if (st == null || bl == null) { if (bl != null) bl.Dispose(); return; }
             ln.TexN = st.CreateOverlay(bl, out ln.UN, out ln.VN); ln.WN = bl.Width; ln.HN = bl.Height; letraHorneados++;
-            bl.Dispose(); bmp.Dispose();
+            bl.Dispose();
         }
         private static float Ms(long ticks) { return (float)(ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency); }
         private void LetraHorneaPunto()
@@ -539,6 +615,14 @@ namespace Rocola
         }
         private void LetraLibera()
         {
+            // (30-11-2026, rendimiento) otra generacion: lo pendiente y lo listo del hilo de fondo se descarta (los mapas sin recoger se liberan; lo que el hilo
+            // tenga entre manos llega viejo y se libera al recogerlo)
+            letraGen++; letraEnCurso = 0;
+            lock (letraCola)
+            {
+                letraPorHacer.Clear();
+                while (letraListos.Count > 0) letraListos.Dequeue().Libera();
+            }
             if (letraLineas.Count > 0) { foreach (RocolaOsLetraLinea ln in letraLineas.Values) ln.Suelta(); letraLineas.Clear(); }
             if (letraCreditoTex != IntPtr.Zero) { Tarjeta.Suelta(letraCreditoTex); letraCreditoTex = IntPtr.Zero; }
             if (letraPuntoTex != IntPtr.Zero) { Tarjeta.Suelta(letraPuntoTex); letraPuntoTex = IntPtr.Zero; }

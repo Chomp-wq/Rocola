@@ -89,7 +89,7 @@ namespace Rocola
         private Tarjeta.Vtx[] vibV, vibBr; private int vibN, vibBrN; private bool vibListo; private int vibAncho; private float vibEje;
         private readonly float[] vibE = new float[8];
         internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) { float a = aurA[i] * (1f + (RocolaOsAuroraVibra.CuerpoK - 1f) * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro))); aurA[i] = a > 1f ? 1f : a; } }
-        [ThreadStatic] private static float[] vAmp, vFase, vK2, vYy, vKk; [ThreadStatic] private static uint[] vTonos, vNucleos;   // (para no pedir memoria en cada malla)
+        [ThreadStatic] private static float[] vAmp, vFase, vK2, vYy, vKk; [ThreadStatic] private static uint[] vTonos, vNucleos; [ThreadStatic] private static double[] vSinT, vCosT, vSdl, vCdl; [ThreadStatic] private static float[] vSpan0, vK0; [ThreadStatic] private static int[] vCol;   // (30-11-2026, rendimiento) lo que solo depende de la columna   // (para no pedir memoria en cada malla)
 
         // g500 (DrawAurora, el brillo): si lo arma Rocola OS (las lineas de G) en lugar del filo y la raya de XP
         private bool RocolaOsVibraToma() { return RocolaOsAuroraVibra.Toma; }
@@ -177,6 +177,29 @@ namespace Rocola
             int n = 0;
             if (vYy == null || vYy.Length < segs + 1) { vYy = new float[segs + 1]; vKk = new float[segs + 1]; vTonos = new uint[segs + 1]; vNucleos = new uint[segs + 1]; }
             float[] yy = vYy, kk = vKk; uint[] tonos = vTonos, nucleos = vNucleos;
+            // (30-11-2026, rendimiento) lo que no depende de la linea se hace UNA vez por columna: la fase de cada banda (seno y coseno de k2*x + fase), la altura de la
+            // curva (AurCurvaH), la columna de color y el brillo; cada linea saca su seno por la suma de angulos con el seno y coseno precalculados de li*0.45 + b*1.9
+            // (la misma matematica; la diferencia es solo la del redondeo a float del angulo que antes se hacia: del orden de 1e-5 px)
+            if (vSinT == null || vSinT.Length < 8 * (segs + 1)) { vSinT = new double[8 * (segs + 1)]; vCosT = new double[8 * (segs + 1)]; }
+            if (vSdl == null)
+            {
+                vSdl = new double[8 * RocolaOsAuroraVibra.Lineas]; vCdl = new double[8 * RocolaOsAuroraVibra.Lineas];
+                for (int li = 0; li < RocolaOsAuroraVibra.Lineas; li++)
+                    for (int b = 0; b < 8; b++) { double d = (double)(li * 0.45f + b * 1.9f); vSdl[li * 8 + b] = Math.Sin(d); vCdl[li * 8 + b] = Math.Cos(d); }
+            }
+            if (vSpan0 == null || vSpan0.Length < segs + 1) { vSpan0 = new float[segs + 1]; vK0 = new float[segs + 1]; vCol = new int[segs + 1]; }
+            double[] sinT = vSinT, cosT = vCosT, sdl = vSdl, cdl = vCdl; float[] span0 = vSpan0, k0 = vK0; int[] cols = vCol;
+            for (int j = 0; j <= segs; j++)
+            {
+                float x = -8f + j * paso;
+                float p = x / ancho * AurCols; if (p < 0f) p = 0f; else if (p > AurCols) p = AurCols;
+                int i = (int)p; float u = p - i; if (i >= AurCols) { i = AurCols; u = 0f; }
+                float sp = AurCurvaH(hs, i, u) - AurLineaAlza; if (sp < 0f) sp = 0f; span0[j] = sp;
+                int c = (int)(p + 0.5f); if (c > AurCols) c = AurCols; cols[j] = c;
+                float lv = (hs[c] / alto - 0.2f) / 0.8f; if (lv < 0f) lv = 0f; else if (lv > 1f) lv = 1f;
+                k0[j] = (0.9f + 0.3f * lv) * (0.8f + 0.2f * dim);
+                for (int b = 0; b < 8; b++) { double th = (double)(k2[b] * x + fase[b]); sinT[j * 8 + b] = Math.Sin(th); cosT[j * 8 + b] = Math.Cos(th); }
+            }
             for (int li = RocolaOsAuroraVibra.Lineas - 1; li >= 0; li--)
             {
                 float f = RocolaOsAuroraVibra.Fraccion[li]; bool arriba = li == RocolaOsAuroraVibra.Lineas - 1, abajo = li == 0;
@@ -189,21 +212,18 @@ namespace Rocola
                 // la altura, el color y el brillo de cada punto
                 for (int j = 0; j <= segs; j++)
                 {
-                    float x = -8f + j * paso;
-                    float p = x / ancho * AurCols; if (p < 0f) p = 0f; else if (p > AurCols) p = AurCols;
-                    int i = (int)p; float u = p - i; if (i >= AurCols) { i = AurCols; u = 0f; }
-                    float span = AurCurvaH(hs, i, u) - AurLineaAlza; if (span < 0f) span = 0f;
+                    float span = span0[j];
                     float w = 0f;
-                    for (int b = 0; b < 8; b++) w += amp[b] * (float)Math.Sin(k2[b] * x + fase[b] + li * 0.45f + b * 1.9f);
+                    int o = j * 8, od = li * 8;
+                    for (int b = 0; b < 8; b++) w += amp[b] * (float)(sinT[o + b] * cdl[od + b] + cosT[o + b] * sdl[od + b]);   // sin(th + d) = sin th cos d + cos th sin d
                     float y = ejeY - 1f - span * f + w * amL * ond;
                     if (!abajo && y > ejeY - 3f) y = ejeY - 3f;
                     yy[j] = y;
-                    int c = (int)(p + 0.5f); if (c > AurCols) c = AurCols;
+                    int c = cols[j];
                     uint tono = AurLerpRgb(cPie[c], cPunta[c], f);
                     tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco);
                     // como drawFusion: una base siempre visible y lo que sube con la energia de la columna (su altura), sin seguir a aurLi/aurNi hasta apagarse
-                    float lv = (hs[c] / alto - 0.2f) / 0.8f; if (lv < 0f) lv = 0f; else if (lv > 1f) lv = 1f;
-                    float k = (0.9f + 0.3f * lv) * (0.8f + 0.2f * dim);
+                    float k = k0[j];
                     kk[j] = k * al * (0.55f + 0.45f * calma) * luz;   // (la calma baja el brillo a .7 con el 35 %: las lineas se siguen viendo; el movimiento si baja del todo)
                 }
                 // el perfil de la cinta (de arriba a abajo): borde apagado, halo, [nucleo parejo si cw > 0], halo, borde apagado

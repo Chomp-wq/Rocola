@@ -95,6 +95,7 @@ namespace Rocola
         internal RocolaOsCieloClimaPastilla() { Quien = "CL5 la pastilla del clima"; Orden = RocolaOsCieloOrden.Clima; }
         private IntPtr tex; private float u, v; private int bw, bh, alto; private string texto = ""; private GpuStarfield de;
         private float alfa;   // el fundido propio (0 a 1)
+        private RocolaOsCieloFoto fotoDe; private string textoFoto;   // la foto de la que salio el texto de la pastilla
         private readonly Tarjeta.Vtx[] quad = new Tarjeta.Vtx[6];
 
         internal override void Prepara(GpuPanel p)
@@ -107,7 +108,9 @@ namespace Rocola
             alfa += (meta - alfa) * (float)(1.0 - Math.Exp(-e.Dt / 0.2));   // ~0,6 s
             if (Math.Abs(alfa - meta) < 0.004f) alfa = meta;
             if (!quiere) return;
-            string t = RocolaOsCieloClimaTextos.Pastilla(f.Local, f.Clima);
+            // (30-11-2026, rendimiento) el texto se arma una vez por foto del cielo (cambia una por segundo), no en cada cuadro; el mismo texto de siempre
+            if (!ReferenceEquals(fotoDe, f) || textoFoto == null) { textoFoto = RocolaOsCieloClimaTextos.Pastilla(f.Local, f.Clima); fotoDe = f; }
+            string t = textoFoto;
             int h = e.Alto;
             if (tex != IntPtr.Zero && ReferenceEquals(de, st) && t == texto && h == alto) return;
             Hornea(st, t, f.Clima, f.SolAlt > -1.0, h);
