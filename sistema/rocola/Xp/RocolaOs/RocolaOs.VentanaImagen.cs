@@ -413,7 +413,7 @@ namespace Rocola
             Rotulo estado = new Rotulo(); estado.SetBounds(16, 36, 424, 18); estado.BackColor = Color.Transparent; estado.Font = x.FDes; estado.UseMnemonic = false; t.Controls.Add(estado);
             Interruptor s = new Interruptor(); s.SetBounds(16, 62, 424, 26); s.Font = x.FSub; s.ForeColor = x.CTexto; s.Acento = acento; s.Text = f.Nombre; s.Name = f.Clave;
             Rotulo d = new Rotulo(); d.SetBounds(16, 89, 424, 56); d.BackColor = Color.Transparent; d.ForeColor = x.CTenue; d.Font = x.FDes; d.Text = f.Que
-                + " La letra se canta en el reposo con música (la maqueta 3 que aprobaste); sin letra sincronizada va quieta.";
+                + " La letra se canta en el reposo con música (el verso que suena en blanco y los demás desenfocados); sin letra sincronizada va quieta.";
             d.UseMnemonic = false;
             t.Controls.Add(s); t.Controls.Add(d);
             s.CheckedChanged += delegate
