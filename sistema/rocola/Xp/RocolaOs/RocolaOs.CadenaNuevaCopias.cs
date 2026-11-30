@@ -412,7 +412,7 @@ namespace Rocola
             StringBuilder sb = new StringBuilder();
             lock (cerrojo)
             {
-                try { if (!File.Exists(RutaArchivo)) sb.Append(Cabecera).Append('\n'); Renglon(sb, r); File.AppendAllText(RutaArchivo, sb.ToString(), new UTF8Encoding(false)); renglones++; }
+                try { if (!File.Exists(RutaArchivo)) sb.Append(Cabecera).Append('\n'); Renglon(sb, r); RocolaOsMedidaTabla.AnexaSeguro(RutaArchivo, sb.ToString()); /* (30-11-2026, revision) sin pegarse a un renglon cortado */ renglones++; }
                 catch (Exception ex) { RocolaOs.Falla(Nombre, "escribir " + Archivo, ex); }
             }
         }

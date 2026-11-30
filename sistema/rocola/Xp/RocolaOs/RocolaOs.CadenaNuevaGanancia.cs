@@ -110,7 +110,12 @@ namespace Rocola
             if (r.Agudos) otros += RocolaOsAgudosMargenDb;
             dtp += otros;
         }
-        private static double RocolaOsG(double l, double tp) { return Math.Max(RocolaOsCadenasNuevas.GananciaMinDb, Math.Min(RocolaOsCadenasNuevas.GananciaMaxDb, Math.Min(RocolaOsCadenasNuevas.T - l, RocolaOsCadenasNuevas.C - tp))); }
+        private static double RocolaOsG(double l, double tp)
+        {
+            double g = Math.Max(RocolaOsCadenasNuevas.GananciaMinDb, Math.Min(RocolaOsCadenasNuevas.GananciaMaxDb, Math.Min(RocolaOsCadenasNuevas.T - l, RocolaOsCadenasNuevas.C - tp)));
+            if (double.IsNaN(g) || double.IsInfinity(g)) g = 0;   // (30-11-2026, revision) un NaN de la medida o la estimacion dejaria toda la salida en silencio
+            return g;
+        }
         private static string RocolaOsD1(double v) { return v.ToString("0.0", CultureInfo.InvariantCulture); }
         // lo de esta cancion para el tope del EQ y el disco continuo (RocolaOsReceta: TpAntesEqDb, PicosEq, DtpOtrosDb, TechoDb)
         private static double RocolaOsAnota(RocolaOsReceta r, double l, double tpAntes, float[] picos, double dtp, double otros)

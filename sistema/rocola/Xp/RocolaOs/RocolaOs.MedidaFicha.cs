@@ -238,7 +238,7 @@ namespace Rocola
                 {
                     if (!File.Exists(Ruta)) sb.Append(Cabecera).Append('\n');
                     f.Renglon(sb);
-                    File.AppendAllText(Ruta, sb.ToString(), new UTF8Encoding(false));
+                    RocolaOsMedidaTabla.AnexaSeguro(Ruta, sb.ToString());   // (30-11-2026, revision) sin pegarse a un renglon cortado
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "escribir " + Archivo, ex); }
             }
