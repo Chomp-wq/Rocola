@@ -71,9 +71,10 @@ namespace Rocola
                 lock (cerrojo) { rutas = pendiente; pendiente = null; }
                 if (rutas == null) { despierta.WaitOne(60000); continue; }
                 if (!leido) { leido = true; Lee(); }
-                Pasa(rutas);
+                int nuevas = Pasa(rutas);
                 if (parar) return;
-                Arma(rutas);
+                // (30-11-2026, rendimiento) sin nada nuevo o cambiado y con las mismas rutas que la ultima vez, el indice ya es el mismo: no se rehace
+                if (nuevas > 0 || !Listo || !MismasRutas(ultimas, rutas)) { Arma(rutas); ultimas = rutas; }
                 Listo = true;
             }
         }
@@ -116,7 +117,15 @@ namespace Rocola
               .Append(x.Fecha.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(x.Palabras == null ? "" : string.Join(" ", x.Palabras)).Append('\n');
         }
         // EL REPASO: los MP3 que aun no se miraron (o cambiaron), uno cada 20 ms
-        private static void Pasa(List<string> rutas)
+        private static List<string> ultimas;   // las rutas con las que se armo el indice por ultima vez (solo su hilo; la lista no se cambia)
+        private static bool MismasRutas(List<string> a, List<string> b)
+        {
+            if (a == null || b == null || a.Count != b.Count) return false;
+            if (ReferenceEquals(a, b)) return true;
+            for (int i = 0; i < a.Count; i++) if (!string.Equals(a[i], b[i], StringComparison.Ordinal)) return false;
+            return true;
+        }
+        private static int Pasa(List<string> rutas)
         {
             StringBuilder nuevas = new StringBuilder();
             int vistas = 0, conLetra = 0;
@@ -141,6 +150,7 @@ namespace Rocola
             Escribe(nuevas);
             Interlocked.Add(ref Mirados, vistas); Interlocked.Add(ref ConLetra, conLetra);
             if (vistas > 0) RocolaOs.Apunta("letras_mp3", vistas.ToString(CultureInfo.InvariantCulture) + " MP3 mirados, " + conLetra.ToString(CultureInfo.InvariantCulture) + " con letra (solo sus palabras sueltas)");
+            return vistas;
         }
         private static void Escribe(StringBuilder sb)
         {
@@ -348,6 +358,18 @@ namespace Rocola
             if (!rocolaOsLetrasArmando && searchIndex.Count == rocolaOsLetrasCuenta && ahora - rocolaOsLetrasFotoMs < 3600000) return;
             rocolaOsLetrasArmando = false; rocolaOsLetrasCuenta = searchIndex.Count; rocolaOsLetrasFotoMs = ahora;
             rocolaOsLetrasPorRuta = null;
+            RocolaOsLetrasMp3.Repasa(RocolaOsRutasMp3());
+        }
+
+        // (30-11-2026, rendimiento) LA FOTO DE LAS RUTAS DE LOS MP3 que comparten letras_mp3 y huecos_mide: una sola lista (solo de lectura) en
+        // vez de una por cada uno; se reusa si es la misma lista de XP con la misma cuenta y se armo hace menos de 30 s (los dos latidos
+        // saltan juntos); si no, se arma de nuevo (los de siempre: nada se ve mas tarde que antes)
+        private static List<string> rocolaOsRutasMp3Foto; private static object rocolaOsRutasMp3De; private static int rocolaOsRutasMp3Cuenta = -1; private static long rocolaOsRutasMp3Ms;
+        private List<string> RocolaOsRutasMp3()
+        {
+            long ahora = Environment.TickCount64;
+            if (rocolaOsRutasMp3Foto != null && ReferenceEquals(rocolaOsRutasMp3De, searchIndex) && rocolaOsRutasMp3Cuenta == searchIndex.Count && ahora - rocolaOsRutasMp3Ms < 30000)
+                return rocolaOsRutasMp3Foto;
             List<string> rutas = new List<string>();
             HashSet<string> vistas = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < searchIndex.Count; i++)
@@ -357,7 +379,8 @@ namespace Rocola
                 string p = si.TrackRef.Path;
                 if (p.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && vistas.Add(p)) rutas.Add(p);
             }
-            RocolaOsLetrasMp3.Repasa(rutas);
+            rocolaOsRutasMp3Foto = rutas; rocolaOsRutasMp3De = searchIndex; rocolaOsRutasMp3Cuenta = searchIndex.Count; rocolaOsRutasMp3Ms = ahora;
+            return rutas;
         }
 
         // g114 (Form1.Biblioteca.cs, RecomputeResults): LO DE LA LETRA EN LA LISTA DE XP, antes de contarla. Devuelve cuantos se metieron.

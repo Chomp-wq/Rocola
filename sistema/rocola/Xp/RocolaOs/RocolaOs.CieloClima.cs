@@ -303,13 +303,16 @@ namespace Rocola
                 RocolaOs.Apunta("cielo", "ROCOLA_CLIMA no vale («" + Environment.GetEnvironmentVariable("ROCOLA_CLIMA") + "»): se usa el clima de afuera");
             hilo = RocolaOs.Hilo("cielo", Bucle);
         }
-        internal static void ParaHilo() { paraHilo = true; }
+        // (30-11-2026, rendimiento) el hilo espera en un evento que ParaHilo senala (antes Sleep(100): 10 despertares por segundo para siempre); la misma
+        // cuenta de antes: el clima y el lugar cada 10 s, rocola_fechas.txt cada 2 s (al arrancar, cada 0,5 s)
+        private static readonly ManualResetEventSlim paraEvento = new ManualResetEventSlim(false);
+        internal static void ParaHilo() { paraHilo = true; paraEvento.Set(); }
 
         private static void Bucle()
         {
             LeeGuardados();
             int espera = Environment.GetEnvironmentVariable("ROCOLA_CLIMA_YA") != null ? 0 : 20;   // que arranque primero lo demas
-            for (int s = 0; s < espera * 10 && !paraHilo; s++) { Thread.Sleep(100); RevisaFechas(); }
+            for (int s = 0; s < espera * 2 && !paraHilo; s++) { paraEvento.Wait(500); RevisaFechas(); }
             DateTime proximoClima = DateTime.MinValue, ultimoLugar = DateTime.MinValue;
             double laAntes = double.NaN, loAntes = double.NaN;
             while (!paraHilo)
@@ -337,7 +340,7 @@ namespace Rocola
                     laAntes = la; loAntes = lo;
                 }
                 catch (Exception ex) { RocolaOs.Falla("cielo", "hilo del clima", ex); }
-                for (int s = 0; s < 100 && !paraHilo; s++) { Thread.Sleep(100); if (s % 20 == 19) RevisaFechas(); }
+                for (int s = 0; s < 5 && !paraHilo; s++) { paraEvento.Wait(2000); if (!paraHilo) RevisaFechas(); }
             }
         }
         // si una funcion del cielo va (desde el hilo: Encendida no lee nada despues de la primera vez)

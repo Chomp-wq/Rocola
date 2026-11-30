@@ -119,6 +119,20 @@ namespace Rocola.Nativo
             l.Add("/rocola/datos/letras");
             return l.ToArray();
         }
+        private static readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, string>>> listados = new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, string>>>();
+        private static Dictionary<string, string> ListadoDe(string c)
+        {
+            lock (listados)
+            {
+                DateTime fecha = Directory.GetLastWriteTimeUtc(c);
+                KeyValuePair<DateTime, Dictionary<string, string>> v;
+                if (listados.TryGetValue(c, out v) && v.Key == fecha) return v.Value;
+                Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string f in Directory.GetFiles(c)) { string n = Path.GetFileName(f); if (!d.ContainsKey(n)) d[n] = f; }
+                listados[c] = new KeyValuePair<DateTime, Dictionary<string, string>>(fecha, d);
+                return d;
+            }
+        }
         private static string EnCarpetas(string nombre)
         {
             if (nombre == null) return null;
@@ -127,7 +141,10 @@ namespace Rocola.Nativo
                 try
                 {
                     if (!Directory.Exists(c)) continue;
-                    foreach (string f in Directory.GetFiles(c)) if (string.Equals(Path.GetFileName(f), nombre, StringComparison.OrdinalIgnoreCase)) return f;
+                    // (30-11-2026, rendimiento) cada carpeta se lista una vez (nombre sin mayusculas -> primer archivo, como el recorrido de antes) y se
+                    // vuelve a listar si cambia la fecha de la carpeta (un archivo nuevo o borrado); antes un listado entero por cada nombre buscado
+                    string f = ListadoDe(c).TryGetValue(nombre, out string ruta) ? ruta : null;
+                    if (f != null) return f;
                 }
                 catch { }
             }

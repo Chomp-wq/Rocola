@@ -516,7 +516,15 @@ namespace Rocola
             string puerto = LeePuerto();
             // (rapido-spotify) sin ws.port (Soloist aun arrancando, o reiniciandose): se vuelve a mirar a los 250 ms (antes 1 s: la sesion llegaba
             // hasta 1 s despues de que Soloist ya escuchaba). Es un archivo chico en la carpeta de Soloist, solo mientras no hay conexion.
-            if (puerto == null) { proximoIntentoMs = ahora + 250; return; }
+            // (30-11-2026, rendimiento) tras 30 s seguidos sin ws.port (Soloist no esta: sin cuenta, sin llave o parado) se mira cada 2 s en vez de cada 250 ms;
+            // en cuanto aparece el archivo, la cuenta se borra y vuelve a 250 ms (como mucho 2 s mas de espera si Soloist llega despues de esos 30 s)
+            if (puerto == null)
+            {
+                if (sinPuertoDesdeMs == 0) sinPuertoDesdeMs = ahora;
+                proximoIntentoMs = ahora + (ahora - sinPuertoDesdeMs >= 30000 ? 2000 : 250);
+                return;
+            }
+            sinPuertoDesdeMs = 0;
             ClientWebSocket w = new ClientWebSocket();
             try
             {
@@ -542,7 +550,7 @@ namespace Rocola
             RocolaOs.Hilo("spotify-ws", ThreadPriority.BelowNormal, delegate { Recibe(w, gen); });
             Manda("{\"type\":\"command\",\"command\":\"get_auth_state\"}");
         }
-        private static long conectadoMs;
+        private static long conectadoMs, sinPuertoDesdeMs;
         private static int volumenPedidoEnGen = -1;
         private static void CierraWs(string por)
         {

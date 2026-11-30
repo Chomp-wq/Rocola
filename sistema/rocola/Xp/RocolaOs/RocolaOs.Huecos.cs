@@ -84,8 +84,8 @@ namespace Rocola
                 lock (cerrojo) { rutas = pendiente; pendiente = null; }
                 if (rutas == null) { despierta.WaitOne(60000); continue; }
                 if (!leido) { leido = true; Lee(); Publica(); }
-                Pasa(rutas);
-                Publica();
+                // (30-11-2026, rendimiento) si el repaso no midio ninguno nuevo o cambiado, el diccionario publicado ya es el mismo: no se rehace
+                if (Pasa(rutas) > 0) Publica();
                 Listo = true;
             }
         }
@@ -145,7 +145,7 @@ namespace Rocola
             Medidas = medidas; ConHuecosN = d.Count;
             Volatile.Write(ref conHuecos, d);
         }
-        private static void Pasa(List<string> rutas)
+        private static int Pasa(List<string> rutas)
         {
             StringBuilder nuevas = new StringBuilder();
             int vistas = 0, con = 0;
@@ -172,6 +172,7 @@ namespace Rocola
             }
             Escribe(nuevas);
             if (vistas > 0) RocolaOs.Apunta(Mide, vistas.ToString(CultureInfo.InvariantCulture) + " MP3 medidos, " + con.ToString(CultureInfo.InvariantCulture) + " con huecos");
+            return vistas;
         }
         private static void Escribe(StringBuilder sb)
         {
@@ -194,8 +195,9 @@ namespace Rocola
                     inicio = 10 + ((cab[6] & 0x7F) << 21 | (cab[7] & 0x7F) << 14 | (cab[8] & 0x7F) << 7 | (cab[9] & 0x7F)) + ((cab[5] & 0x10) != 0 ? 10 : 0);
                 long audio = largo - inicio;
                 if (audio <= 0) return m;
-                byte[] buf = new byte[(int)Math.Min(audio, (long)TramoBytes * Tramos)];
-                if (audio <= (long)TramoBytes * Tramos) { fs.Position = inicio; int n = LeeTodo(fs, buf, buf.Length); Recorre(m, buf, n); return m; }
+                // (30-11-2026, rendimiento) un solo arreglo por hilo, reusado (antes uno de hasta 1,15 MB por MP3, al monton de objetos grandes)
+                byte[] buf = bufMedida ?? (bufMedida = new byte[TramoBytes * Tramos]);
+                if (audio <= (long)TramoBytes * Tramos) { fs.Position = inicio; int n = LeeTodo(fs, buf, (int)audio); Recorre(m, buf, n); return m; }
                 for (int k = 0; k < Tramos; k++)
                 {
                     long desde = inicio + (long)((audio - TramoBytes) * (0.2 + 0.3 * k));
@@ -207,6 +209,7 @@ namespace Rocola
             }
             return m;
         }
+        [ThreadStatic] private static byte[] bufMedida;
         private static int LeeTodo(Stream s, byte[] b, int n)
         {
             int hecho = 0;
@@ -406,16 +409,7 @@ namespace Rocola
             long ahora = Environment.TickCount64;
             if (!rocolaOsHuecosArmando && searchIndex.Count == rocolaOsHuecosCuenta && ahora - rocolaOsHuecosFotoMs < 3600000) return;
             rocolaOsHuecosArmando = false; rocolaOsHuecosCuenta = searchIndex.Count; rocolaOsHuecosFotoMs = ahora;
-            List<string> rutas = new List<string>();
-            HashSet<string> vistas = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < searchIndex.Count; i++)
-            {
-                SearchItem si = searchIndex[i];
-                if (si == null || si.Kind != 2 || si.TrackRef == null || si.TrackRef.Path == null) continue;
-                string p = si.TrackRef.Path;
-                if (p.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && vistas.Add(p)) rutas.Add(p);
-            }
-            RocolaOsHuecos.Repasa(rutas);
+            RocolaOsHuecos.Repasa(RocolaOsRutasMp3());
         }
     }
 }
