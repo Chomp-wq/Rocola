@@ -163,7 +163,10 @@ estado_json() {
 	pid=$(rocola_pid)
 	# la version del programa: la de rocola-xp, que llega con el sistema (su numero es el del sistema que lo trajo; ya no hay versiones
 	# bajadas del programa: programa_nueva y programa_malas quedan vacios)
-	xpver=$(timeout 20 "$XPBIN" --version 2>/dev/null | head -1)
+	# (30-11-2026, rendimiento) la misma linea esta ya en /usr/lib/rocola-xp/version (rocola-xp.mk la guarda de --version al compilar): se
+	# lee ese archivo y solo si falta o esta vacio se arranca el programa (antes, cada 2 minutos)
+	xpver=$(head -1 "${XPBIN%/*}/version" 2>/dev/null)
+	[ -n "$xpver" ] || xpver=$(timeout 20 "$XPBIN" --version 2>/dev/null | head -1)
 	desde=; [ -n "$pid" ] && desde=$(( $(cut -d. -f1 /proc/uptime) - $(awk '{print int($22/100)}' /proc/$pid/stat 2>/dev/null || echo 0) ))
 	# (24-11-2026, revision de mejoras) spotify.vigilante (fase, dias, version...), spotify.rocola (sesion, cobradas...) y spotify.catalogo (la API web:
 	# api=, peticiones, ultimo 429 y ultimo exito) son el texto clave=valor de sus archivos de /run, que no llevan secretos (el vigilante sin su «cambio=»)
@@ -195,6 +198,7 @@ estado_json() {
 		--arg sp_catalogo "$(leer "$RUN/rocola-xp/spotify/catalogo")" \
 		--arg nucleo "$(dmesg 2>/dev/null | grep -iE 'error|fail|warn|oops|bug|i/o' | tail -n 25)" \
 		--arg discos "$(leer "$RUN/rocola-discos.txt" | tail -n 15)" \
+		--arg arranque "$(leer "$RUN/rocola-arranque.txt" | grep -E '^[0-9]+(\.[0-9]+)? ' | tail -n 12)" \
 		--arg tarjeta "$(cat /proc/asound/cards 2>/dev/null)" \
 		--arg buzon "$(leer "$DICE")" \
 		'{fecha:$fecha, zona:$zona, arriba_s:($arriba|tonumber? // 0), versiones:{sistema:$sistema, programa:$programa, programa_nueva:"",
@@ -204,7 +208,7 @@ estado_json() {
 		  equipo:{carga:$carga, temperatura_c:$temp, memoria:$mem, disco_datos:$disco_datos, disco_rocola:$disco_rocola, tarjeta:$tarjeta},
 		  rocola:{corriendo:$rocola_corre, segundos_abierta:$rocola_desde, vivo:$vivo},
 		  errores:{total_lineas:($n_errores|tonumber? // 0), ultimos:$errores}, bitacoras:{actualizaciones:$actualizaciones, sistema:$sistema_txt,
-		  rocola:$registro, spotify:$spotify, soloist:$soloist, nucleo:$nucleo, discos:$discos},
+		  rocola:$registro, spotify:$spotify, soloist:$soloist, nucleo:$nucleo, discos:$discos, arranque:$arranque},
 		  spotify:{modo:$sp_modo, llave:$sp_llave, llave_api:$sp_api, vigilante:$sp_vigilante, rocola:$sp_rocola, catalogo:$sp_catalogo}, buzon:$buzon}'
 }
 # Lo que cambia de verdad (sin la hora ni lo que dura encendida): para no subir lo mismo una y otra vez.

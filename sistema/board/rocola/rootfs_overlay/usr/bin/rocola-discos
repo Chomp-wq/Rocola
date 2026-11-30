@@ -73,18 +73,30 @@ for p in /sys/class/block/*; do
 	# genericas de Windows: Times New Roman y Courier New, y las cursivas de Arial): Rocola OS no las trae (son de
 	# Windows); si el disco de XP las tiene, se copian una vez a /rocola/datos/letras para que la pantalla use las mismas (Letras.cs).
 	# Del disco solo se lee.
-	if [ "$tipo" = ntfs ]; then
+	# (30-11-2026, rendimiento) con la marca /rocola/datos/letras/.completo (se escribe al acabar de recorrer la carpeta de letras sin
+	# fallos de copia) se salta el bloque entero, tambien el find: antes se repetia en CADA arranque. Para volver a recorrer: borrar la marca.
+	if [ "$tipo" = ntfs ] && [ ! -e /rocola/datos/letras/.completo ]; then
 		fuentes=$(find "$m" -maxdepth 2 -type d -iname fonts 2>/dev/null | grep -i '/windows/fonts$' | head -1)
 		if [ -n "$fuentes" ]; then
 			mkdir -p /rocola/datos/letras
-			n=0
+			n=0; mal=
 			for f in "$fuentes"/*; do
-				b=$(basename "$f" | tr 'A-Z' 'a-z')
-				case "$b" in micross.ttf|trebuc*.ttf|tahoma*.ttf|segoeui*.ttf|arial.ttf|arialbd.ttf|ariali.ttf|arialbi.ttf|times.ttf|timesbd.ttf|timesi.ttf|timesbi.ttf|cour.ttf|courbd.ttf|couri.ttf|courbi.ttf) ;; *) continue ;; esac
+				# (30-11-2026, rendimiento) el nombre sin procesos y un case que no distingue mayusculas (las mismas letras de siempre);
+				# solo los candidatos pasan a minusculas con tr (antes 3 procesos por cada archivo de la carpeta, 600 a 1200 por arranque)
+				b=${f##*/}
+				case "$b" in
+					[Mm][Ii][Cc][Rr][Oo][Ss][Ss].[Tt][Tt][Ff]|[Tt][Rr][Ee][Bb][Uu][Cc]*.[Tt][Tt][Ff]|[Tt][Aa][Hh][Oo][Mm][Aa]*.[Tt][Tt][Ff]|[Ss][Ee][Gg][Oo][Ee][Uu][Ii]*.[Tt][Tt][Ff]) ;;
+					[Aa][Rr][Ii][Aa][Ll].[Tt][Tt][Ff]|[Aa][Rr][Ii][Aa][Ll][Bb][Dd].[Tt][Tt][Ff]|[Aa][Rr][Ii][Aa][Ll][Ii].[Tt][Tt][Ff]|[Aa][Rr][Ii][Aa][Ll][Bb][Ii].[Tt][Tt][Ff]) ;;
+					[Tt][Ii][Mm][Ee][Ss].[Tt][Tt][Ff]|[Tt][Ii][Mm][Ee][Ss][Bb][Dd].[Tt][Tt][Ff]|[Tt][Ii][Mm][Ee][Ss][Ii].[Tt][Tt][Ff]|[Tt][Ii][Mm][Ee][Ss][Bb][Ii].[Tt][Tt][Ff]) ;;
+					[Cc][Oo][Uu][Rr].[Tt][Tt][Ff]|[Cc][Oo][Uu][Rr][Bb][Dd].[Tt][Tt][Ff]|[Cc][Oo][Uu][Rr][Ii].[Tt][Tt][Ff]|[Cc][Oo][Uu][Rr][Bb][Ii].[Tt][Tt][Ff]) ;;
+					*) continue ;;
+				esac
+				b=$(echo "$b" | tr 'A-Z' 'a-z')
 				[ -e "/rocola/datos/letras/$b" ] && continue
-				cp "$f" "/rocola/datos/letras/$b" 2>/dev/null && n=$((n + 1))
+				if cp "$f" "/rocola/datos/letras/$b" 2>/dev/null; then n=$((n + 1)); else mal=1; fi
 			done
 			[ "$n" -gt 0 ] && echo "rocola-discos: $n letras de Windows copiadas de $fuentes"
+			[ -z "$mal" ] && : > /rocola/datos/letras/.completo 2>/dev/null
 		fi
 	fi
 	echo "rocola-discos: /dev/$dev ($tipo) en $m$([ -n "$ya" ] || echo ', solo lectura')"

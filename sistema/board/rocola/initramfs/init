@@ -35,12 +35,15 @@ mkdir -p /disco /raiz
 monta() { mount -t ntfs3 -o rw,noatime,iocharset=utf8 "$1" /disco 2>/dev/null || mount -t ntfs3 -o rw,noatime,force,iocharset=utf8 "$1" /disco 2>/dev/null; }
 encontrado=
 i=0
-while [ $i -lt 30 ] && [ -z "$encontrado" ]; do   # los discos pueden tardar unos segundos en aparecer
+# (30-11-2026, rendimiento) vueltas de 0,2 s en vez de 1 s (si el disco aun no esta en el primer intento, se perdia hasta 1 s en cada
+# arranque): 150 vueltas = los 30 s de antes, y «i -ge 25» = los 5 s de antes. El BusyBox del sistema acepta sleep con decimales
+# (rocola-soloist ya usa «sleep 0.2»).
+while [ $i -lt 150 ] && [ -z "$encontrado" ]; do   # los discos pueden tardar unos segundos en aparecer
 	if [ -n "$UUID" ]; then
 		d=$(blkid | grep -i "UUID=\"$UUID\"" | head -1 | cut -d: -f1)
 		[ -n "$d" ] && monta "$d" && { [ -f "/disco$OS/$SLOT/sistema.img" ] && encontrado=$d || umount /disco; }
 	fi
-	if [ -z "$encontrado" ] && [ $i -ge 5 ]; then   # sin UUID (o cambio): cada NTFS, primero en solo lectura
+	if [ -z "$encontrado" ] && [ $i -ge 25 ]; then   # sin UUID (o cambio): cada NTFS, primero en solo lectura
 		for p in /sys/class/block/*; do
 			[ -e "$p/partition" ] || continue
 			d=/dev/$(basename "$p")
@@ -51,7 +54,7 @@ while [ $i -lt 30 ] && [ -z "$encontrado" ]; do   # los discos pueden tardar uno
 			[ -n "$ok" ] && monta "$d" && { encontrado=$d; break; }
 		done
 	fi
-	[ -n "$encontrado" ] || { i=$((i + 1)); sleep 1; }
+	[ -n "$encontrado" ] || { i=$((i + 1)); sleep 0.2; }
 done
 if [ -z "$encontrado" ]; then
 	echo

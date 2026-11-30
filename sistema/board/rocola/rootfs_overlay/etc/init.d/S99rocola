@@ -3,6 +3,15 @@
 # (rocola-prueba) la primera vez, que al acabar abre la rocola; despues, la rocola directo (/usr/bin/rocola).
 case "$1" in
 	start)
+		# (30-11-2026, rendimiento) MARCAS DE TIEMPO DEL ARRANQUE: «SEGUNDOS_DESDE_QUE_PRENDIO etiqueta» en /run/rocola-arranque.txt (tmpfs),
+		# con los segundos de /proc/uptime leidos con read (sin procesos); el lanzador (rocola) apunta las suyas en el mismo archivo y
+		# rocola-buzon las manda en su estado («arranque»)
+		read -r up _ < /proc/uptime; echo "$up S99rocola empieza" >> /run/rocola-arranque.txt
+		# (30-11-2026, rendimiento) LA COLA DE ESCRITURAS: con 3,5 GB el nucleo junta cientos de MB sucios y los vuelca de golpe al disco de
+		# la musica (conversiones a WAV, una actualizacion del sistema de 1 GB), y mientras tanto las lecturas de musica y portadas
+		# esperan. Se empieza a escribir desde 16 MB sucios y a 64 MB quien escribe espera: volcados chicos y seguidos.
+		echo 16777216 > /proc/sys/vm/dirty_background_bytes 2>/dev/null
+		echo 67108864 > /proc/sys/vm/dirty_bytes 2>/dev/null
 		acpid   # el boton de encendido: /etc/acpi/PWRF/00000080
 		# EL INSTALADOR (la primera entrada del menu de la memoria USB): solo el, en tty1 (sin montar los discos: los monta el).
 		if grep -q rocola.instalar /proc/cmdline; then
@@ -71,6 +80,7 @@ case "$1" in
 		echo 0 > /sys/class/graphics/fbcon/cursor_blink 2>/dev/null
 		printf "Rocola OS: buscando la musica en los otros discos (solo lectura)\n" >> /run/rocola-arranque.txt
 		/usr/bin/rocola-discos > /run/rocola-discos.txt 2>&1
+		read -r up _ < /proc/uptime; echo "$up rocola-discos acabo" >> /run/rocola-arranque.txt
 		# La prueba de sonido y grafica la primera vez (o si se elige en el menu de GRUB: rocola.prueba); despues, directo a la rocola.
 		if grep -q rocola.prueba /proc/cmdline || [ ! -f /rocola/datos/prueba_hecha ]; then
 			printf "Rocola OS: arrancando la prueba en tty1\n" >> /run/rocola-arranque.txt

@@ -23,6 +23,12 @@ apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; ec
 # abierta). No con la hora (date): rocola-actualiza la pone por NTP al minuto de prender, y salta (horas, si el reloj de la placa estaba
 # mal) justo mientras se trae lo de XP la primera vez o con la rocola abierta.
 segundos() { cut -d. -f1 /proc/uptime; }
+# (30-11-2026, rendimiento) MARCAS DE TIEMPO DEL ARRANQUE: un renglon «SEGUNDOS_DESDE_QUE_PRENDIO etiqueta» en /run/rocola-arranque.txt
+# (tmpfs; lo lee rocola-buzon y lo ve «Rocola en casa»), con los segundos de /proc/uptime leidos con read, sin lanzar procesos. Solo se
+# apuntan en la primera apertura de cada encendido (PRIMERA), para que una rocola que se reabre muchas veces no las repita.
+PRIMERA=1
+marca() { [ -n "$PRIMERA" ] || return 0; read -r up _ < /proc/uptime; echo "$up $1" >> "$RUN/rocola-arranque.txt"; }
+marca "el lanzador (rocola) empieza"
 # LA ROCOLA NO MUERE CON EL LANZADOR (revision, 14-11-2026). S99rocola abre este lanzador en una sesion propia con tty1 como su terminal
 # de control (setsid ... </dev/tty1), y rocola-xp va en su mismo grupo de procesos, el de primer plano de tty1. Cuando el lanzador muere
 # (el boton de encendido, «apagar ya» y «reiniciar el equipo ya» del buzon y el reinicio de S99rocola lo matan PRIMERO, para que no la
@@ -122,8 +128,27 @@ cierra_xp() {
 # rocola se abre igual. La primera vez puede tardar (busca miles de archivos): hasta 10 minutos, con un aviso en la pantalla si pasa de
 # 3 s; si llega al tope se corta y en este encendido ya no se vuelve a intentar (el siguiente encendido, otra vez).
 IMPORTA_MAX=${ROCOLA_IMPORTA_MAX:-600}
+# (30-11-2026, rendimiento) ¿YA IMPORTADO? Lo mismo que mira «rocola-xp --importa-xp» (Nativo/ImportaXp.cs: CarpetaXpDe y LeeMarca) para
+# decir «ya importado»: la carpeta de XP (la primera linea no vacia de /run/rocola-datos-xp, que debe existir) es igual a la ULTIMA linea
+# «carpeta=» de rocola_importado_xp.txt (los dos sin espacios de los lados). Solo si la ruta es ya canonica (absoluta, sin «//», «.», «..»
+# ni «/» al final: asi Path.GetFullPath no la cambia); ante cualquier duda (sin marca, sin linea carpeta=, otra ruta) devuelve 1 y corre
+# el importador como siempre. Ahorra arrancar el programa entero en cada apertura solo para oir «ya importado».
+ya_importado() {
+	[ -f "$XPDATOS/rocola_importado_xp.txt" ] || return 1
+	x=; while IFS= read -r l; do
+		l=${l%"${l##*[![:space:]]}"}; l=${l#"${l%%[![:space:]]*}"}
+		[ -n "$l" ] && { x=$l; break; }
+	done < "$RUN/rocola-datos-xp"
+	[ -n "$x" ] && [ -d "$x" ] || return 1
+	case "$x" in /*//*|*/|*/./*|*/.|*/../*|*/..) return 1 ;; /*) ;; *) return 1 ;; esac
+	m=; while IFS= read -r l; do
+		case "$l" in carpeta=*) m=${l#carpeta=}; m=${m%"${m##*[![:space:]]}"}; m=${m#"${m%%[![:space:]]*}"} ;; esac
+	done < "$XPDATOS/rocola_importado_xp.txt"
+	[ -n "$m" ] && [ "$m" = "$x" ]
+}
 importa_xp() {
 	[ -s "$RUN/rocola-datos-xp" ] && [ ! -f "$RUN/rocola-importa-xp-tope" ] || return 0
+	ya_importado && return 0
 	rm -f "$RUN/rocola-importa-xp-aviso"
 	( sleep 3; touch "$RUN/rocola-importa-xp-aviso"
 	  printf '\033[2J\033[HRocola OS: trayendo lo aprendido por la rocola de XP (solo la primera vez; puede tardar unos minutos)...\n' ) &
@@ -161,17 +186,30 @@ prepara_xp() {
 	done < "$RUN/rocola-musica"
 	XPLETRAS=$(find "$DISCO" /rocola/discos/* -maxdepth 2 -type d -iname fonts 2>/dev/null | grep -i '/windows/fonts$' | head -1)
 }
+# (30-11-2026, rendimiento) el numero de la tarjeta (T) lo pone quien llama (una sola vez por apertura, con la misma rocola-tarjeta que
+# elige ROCOLA_ALSA); la lista de controles se pide UNA vez (amixer scontrols) y solo se tocan los que existen, con las mismas ordenes de
+# siempre; si scontrols falla o sale vacia, todos a ciegas como antes (antes: ~19 amixer, casi todos fallando).
 volumen() {
-	T=$(rocola-tarjeta -c)
-	for c in Master PCM Speaker Headphone Front "Line Out" Surround Center LFE Side; do amixer ${T:+-c $T} -q sset "$c" 100% unmute 2>/dev/null; done
+	S=$(amixer ${T:+-c $T} scontrols 2>/dev/null) || S=
+	for c in Master PCM Speaker Headphone Front "Line Out" Surround Center LFE Side; do
+		[ -z "$S" ] || case "$S" in *"'$c',"*) ;; *) continue ;; esac
+		amixer ${T:+-c $T} -q sset "$c" 100% unmute 2>/dev/null
+	done
 	# (7-11-2026, en el A4 no se oia nada) el «silencio automatico» de las HDA (Realtek): calla la salida de atras, la del amplificador,
 	# si cree que hay audifonos en el frente; y que el frente y atras suenen a la vez
-	amixer ${T:+-c $T} -q sset "Auto-Mute Mode" Disabled 2>/dev/null
-	amixer ${T:+-c $T} -q sset "Independent HP" off 2>/dev/null
+	if [ -z "$S" ]; then h=1; else case "$S" in *"'Auto-Mute Mode',"*) h=1 ;; *) h= ;; esac; fi
+	[ -z "$h" ] || amixer ${T:+-c $T} -q sset "Auto-Mute Mode" Disabled 2>/dev/null
+	if [ -z "$S" ]; then h=1; else case "$S" in *"'Independent HP',"*) h=1 ;; *) h= ;; esac; fi
+	[ -z "$h" ] || amixer ${T:+-c $T} -q sset "Independent HP" off 2>/dev/null
 	# (7-11-2026) si la salida elegida es la del HDMI de la pantalla (rocola-sonido usar N), su salida digital arranca en silencio
-	i=0; while [ $i -lt 8 ]; do amixer ${T:+-c $T} -q sset "IEC958,$i" unmute 2>/dev/null; i=$((i + 1)); done
+	i=0; while [ $i -lt 8 ]; do
+		if [ -z "$S" ]; then h=1; else case "$S" in *"'IEC958',$i"*) h=1 ;; *) h= ;; esac; fi
+		[ -z "$h" ] || amixer ${T:+-c $T} -q sset "IEC958,$i" unmute 2>/dev/null
+		i=$((i + 1))
+	done
 }
-volumen
+# (30-11-2026, rendimiento) la llamada suelta de aqui se quito: el bucle de abajo llama a volumen antes de CADA apertura, y ningun camino
+# llega a abrir la rocola sin pasar por el (sin_programa sale del lanzador)
 # UN SISTEMA NUEVO SE DA POR BUENO (una actualizacion del sistema en prueba: S99rocola y el initramfs) cuando rocola-xp lleva en pie, sin
 # caerse, al menos 2 minutos SEGUIDOS: el mismo proceso abierto todo ese tiempo (el importador no cuenta). Uno cuyo rocola-xp se cae en
 # bucle no se confirma: S99rocola reinicia a los 15 minutos y a la tercera el initramfs vuelve solo al sistema anterior. (Antes bastaba
@@ -192,7 +230,8 @@ FONDO=$!
 ACTIVA=${ROCOLA_VT_ACTIVA:-/sys/class/tty/tty0/active}
 EN_CONSOLA=$RUN/rocola-en-consola
 ( while sleep 1; do
-	a=$(cat "$ACTIVA" 2>/dev/null)
+	# (30-11-2026, rendimiento) read en vez de cat: sin proceso cada segundo (sin el archivo, a queda vacia como antes)
+	a=; { read -r a < "$ACTIVA"; } 2>/dev/null
 	[ -n "$a" ] && [ "$a" != tty1 ] || continue
 	# (ya en la consola: si rocola-xp llego a abrirse justo al cambiar -el lanzador ya habia pasado su espera-, se cierra tambien; no mira
 	# ningun aviso y se quedaria pintando encima de la consola. Sin rocola-xp abierta no hace nada)
@@ -222,15 +261,22 @@ seguidas=0
 while :; do
 	# en la consola de mantenimiento: la rocola espera a que se vuelva a la 1
 	while [ -f "$EN_CONSOLA" ]; do
-		[ "$(cat "$ACTIVA" 2>/dev/null)" = tty1 ] && { rm -f "$EN_CONSOLA" "$RUN/rocola-reinicia-programa-ya"; break; }
+		vt=; { read -r vt < "$ACTIVA"; } 2>/dev/null   # (30-11-2026, rendimiento) sin proceso
+		[ "$vt" = tty1 ] && { rm -f "$EN_CONSOLA" "$RUN/rocola-reinicia-programa-ya"; break; }
 		sleep 1
 	done
 	[ -x "$XPBIN" ] || sin_programa
 	[ -f "$REGISTRO" ] && [ "$(wc -c < "$REGISTRO")" -gt 1048576 ] && mv "$REGISTRO" "$REGISTRO.1"
 	echo "--- $(date) arranca la rocola" >> "$REGISTRO"
+	# (30-11-2026, rendimiento) UNA sola llamada a rocola-tarjeta por apertura: de «plughw:N,M» sale el N que antes daba «rocola-tarjeta -c»
+	# (es la misma eleccion; «default» = sin tarjeta, como -c)
+	tj=$(rocola-tarjeta)
+	case "$tj" in plughw:*) T=${tj#plughw:}; T=${T%%,*} ;; *) T= ;; esac
 	volumen
-	export ROCOLA_ALSA="${ALSA_FIJA:-$(rocola-tarjeta)}"
+	export ROCOLA_ALSA="${ALSA_FIJA:-$tj}"
+	marca "tarjeta y volumen listos"
 	prepara_xp
+	marca "importador listo"
 	[ -f "$EN_CONSOLA" ] && continue   # (se fue a la consola mientras se traia lo de XP)
 	rm -f "$RUN/rocola-xp-reinicio"   # (una marca solo vale para la rocola que se abre ahora)
 	OSV=${OS_FIJA:-1}   # (solo para la rocola, no para el importador: va delante de su orden, abajo)
@@ -238,6 +284,7 @@ while :; do
 	# la pantalla por KMS (sin ROCOLA_PANTALLA), el sonido por ROCOLA_ALSA, sus datos y las letras de XP
 	echo "--- rocola-xp ($(cat "${XPBIN%/*}/version" 2>/dev/null)): datos en $XPDATOS, letras de XP en ${XPLETRAS:-(no hay: las del sistema)}" >> "$REGISTRO"
 	t0=$(segundos)
+	marca "rocola-xp lanzada"; PRIMERA=
 	ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS "$XPBIN" >> "$REGISTRO" 2>&1
 	r=$?
 	duro=$(( $(segundos) - t0 ))
