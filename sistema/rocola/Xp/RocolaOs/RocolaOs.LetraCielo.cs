@@ -519,7 +519,7 @@ namespace Rocola
             lock (letraCola)
             {
                 letraPorHacer.Add(t);
-                if (letraHilo == null) letraHilo = RocolaOs.Hilo("letra-hornea", LetraHiloCorre);
+                if (letraHilo == null) letraHilo = RocolaOs.Hilo("letra-hornea", System.Threading.ThreadPriority.BelowNormal, LetraHiloCorre);   // (un escalon bajo la pantalla, no al fondo del todo: el verso se ve; al fondo, la medida de las canciones podria retrasarlo)
                 System.Threading.Monitor.Pulse(letraCola);
             }
         }
