@@ -72,7 +72,7 @@ namespace Rocola
             }
             public void Salta(TimeSpan donde) { }   // (no la abre una retomada: RocolaOsCalidadAbre la manda a tu MP3)
 
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs), como las de XP
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs), como las de XP   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buf, int off, int count)
             {
                 if (estado == Acabo) return 0;

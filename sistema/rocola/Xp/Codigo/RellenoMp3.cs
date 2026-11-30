@@ -391,7 +391,7 @@ namespace Rocola
                 recorte = new RecorteRelleno(origen.Read, origen.WaveFormat.Channels, cuadrosFuera, cuadrosMusica);
             }
             public NAudio.Wave.WaveFormat WaveFormat { get { return s.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // ROCOLA OS g642: (XP) return Puente.Lee(Read, destino); — (30-11-2026, rendimiento) el delegado de la lectura se guarda en un campo: sin reservar uno nuevo en cada lectura del hilo del sonido
             public int Read(float[] buffer, int offset, int count) { int n = recorte.Lee(buffer, offset, count); if (n > 0) System.Threading.Interlocked.Add(ref muestrasMusica, n); return n; }
             public float Volume { set { s.Volume = value; } }
             public TimeSpan CurrentTime { get { return TiempoCuadros(System.Threading.Interlocked.Read(ref muestrasMusica) / Math.Max(1, WaveFormat.Channels)); } }

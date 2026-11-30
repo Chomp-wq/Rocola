@@ -213,7 +213,7 @@ namespace Rocola
                 private readonly float[] d; private int p; private readonly WaveFormat f;
                 internal DeArreglo(float[] datos, int tasa) { d = datos; f = WaveFormat.CreateIeeeFloatWaveFormat(tasa, 2); }
                 public WaveFormat WaveFormat { get { return f; } }
-                public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }
+                System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
                 public int Read(float[] b, int o, int c) { int n = Math.Min(c, d.Length - p); if (n <= 0) return 0; Array.Copy(d, p, b, o, n); p += n; return n; }
             }
             private static int Tapa()

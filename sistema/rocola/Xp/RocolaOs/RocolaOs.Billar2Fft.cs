@@ -19,6 +19,9 @@ namespace Rocola
             internal readonly int[] Bits;
             internal readonly double[] CosH, SinH;     // k = 0..H/2-1: cos y sen de 2 pi k / H
             internal readonly double[] CosN, SinN;     // k = 0..N/2: cos y sen de 2 pi k / N
+            // (30-11-2026, rendimiento) los giros de la compleja de H CONTIGUOS POR ETAPA (los mismos valores de CosH/SinH tomados con el paso
+            // de siempre; la ida lleva el seno negado, que es -1.0 * sen exacto): la etapa de 'half' mariposas empieza en half - 1
+            internal readonly double[] CosE, SinIda, SinVuelta;
             private Tablas(int n)
             {
                 N = n; H = n / 2;
@@ -31,6 +34,12 @@ namespace Rocola
                 }
                 CosH = new double[Math.Max(1, H / 2)]; SinH = new double[Math.Max(1, H / 2)];
                 for (int k = 0; k < H / 2; k++) { double a = 2.0 * Math.PI * k / H; CosH[k] = Math.Cos(a); SinH[k] = Math.Sin(a); }
+                CosE = new double[Math.Max(1, H - 1)]; SinIda = new double[Math.Max(1, H - 1)]; SinVuelta = new double[Math.Max(1, H - 1)];
+                for (int half = 1; half < H; half <<= 1)
+                {
+                    int paso = H / (half << 1);
+                    for (int k = 0; k < half; k++) { CosE[half - 1 + k] = CosH[k * paso]; SinVuelta[half - 1 + k] = SinH[k * paso]; SinIda[half - 1 + k] = -1.0 * SinH[k * paso]; }
+                }
                 CosN = new double[H + 1]; SinN = new double[H + 1];
                 for (int k = 0; k <= H; k++) { double a = 2.0 * Math.PI * k / N; CosN[k] = Math.Cos(a); SinN[k] = Math.Sin(a); }
             }
@@ -67,15 +76,14 @@ namespace Rocola
                 int j = br[i];
                 if (j > i) { double a = r[i]; r[i] = r[j]; r[j] = a; a = m[i]; m[i] = m[j]; m[j] = a; }
             }
-            double[] tc = t.CosH, ts = t.SinH;
-            double sg = inversa ? 1.0 : -1.0;   // e^(-i...) adelante, e^(+i...) atras
+            double[] tc = t.CosE, ts = inversa ? t.SinVuelta : t.SinIda;   // (30-11-2026, rendimiento) giros contiguos por etapa, la decision ida/vuelta fuera del bucle
             for (int size = 2; size <= h; size <<= 1)
             {
-                int half = size >> 1, paso = h / size;
+                int half = size >> 1, o = half - 1;
                 for (int i = 0; i < h; i += size)
-                    for (int j = i, k = 0; j < i + half; j++, k += paso)
+                    for (int j = i, k = o; j < i + half; j++, k++)
                     {
-                        double wr = tc[k], wi = sg * ts[k];
+                        double wr = tc[k], wi = ts[k];
                         int b = j + half;
                         double rb = r[b], mb = m[b];
                         double tr = rb * wr - mb * wi, ti = rb * wi + mb * wr;

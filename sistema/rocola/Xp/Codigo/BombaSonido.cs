@@ -119,7 +119,7 @@ namespace Rocola
         // Hasta donde llena el hilo: el primer segundo mientras la salida no ha pedido nada; despues, el colchon.
         private int Hasta() { return salidaLeyo ? colchonN : anillo.Length; }
 
-        public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+        System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // ROCOLA OS g633: (XP) return Puente.Lee(Read, destino); — (30-11-2026, rendimiento) el delegado de la lectura se guarda en un campo: sin reservar uno nuevo en cada lectura del hilo del sonido
         public int Read(float[] buffer, int offset, int count)
         {
             lock (cerrojo)

@@ -10,6 +10,7 @@
 // Su control de volumen por hardware, si tiene, se pone UNA vez al 100 % (0 dB) y sin silencio, y no se vuelve a tocar (el volumen del dueno
 // es digital: RocolaOs.SalidaNuevaMotor.cs).
 using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -107,6 +108,35 @@ namespace Rocola
             if (aviso.Length > 0) r.Aviso = aviso + ": se usa " + (r.Nombre.Length > 0 ? r.Nombre : r.Pcm) + " (" + r.Pcm + ").";
             return r;
         }
+        // (30-11-2026, rendimiento) LA REVISION FUERA DEL HILO DEL MOTOR. Cada 2 s listar /proc/asound (archivos, Regex, cadenas) y hasta abrir una
+        // tarjeta de prueba no se hace en el hilo que le da el sonido a la tarjeta: lo hace este hilo de fondo (la prioridad mas baja) y deja el
+        // resultado en cambioPedido («hay que cambiar a la de ahora, por este motivo»). El motor, que sigue siendo el UNICO que abre y cierra su
+        // tarjeta, solo mira ese campo en su bucle y hace el cierre con fundido como antes. El pedido lleva la generacion de la tarjeta con la que se
+        // decidio (Cierra la sube): si entre tanto el motor ya la cerro o la cambio por su cuenta, el pedido viejo se tira.
+        private sealed class PedidoCambio { internal int Generacion; internal string Motivo; }
+        private static volatile PedidoCambio cambioPedido;
+        private static volatile int generacion;
+        private static void Revisa()
+        {
+            while (!parar)
+            {
+                for (int i = 0; i < 20 && !parar; i++) Thread.Sleep(100);
+                if (parar) break;
+                try
+                {
+                    if (SoltadaParaVideo || !Abierta || cambioPedido != null) continue;
+                    int gen = generacion;
+                    long ahora = Environment.TickCount64;
+                    string motivo = null;
+                    if (Aviso.Length > 0 && PcmFijo == null && VolvioLaDeseada()) { RocolaOs.Apunta(NombreFuncion, "volvio la tarjeta guardada: se cambia a ella"); motivo = "volvio la guardada"; }
+                    // en automatico (sin Aviso) tambien: una USB que aparece o vuelve se retoma; y la elegida que no abrio, con un respaldo de otra tarjeta, se reintenta
+                    else if (PcmFijo == null && Aviso.Length == 0 && RevisaCambioDeTarjeta(ahora)) motivo = "cambia la automatica";
+                    else if (PcmFijo == null && Respaldo.Length > 0 && ahora - ultimoReintentoElegida >= 5000) { ultimoReintentoElegida = ahora; if (ReintentaLaElegida()) motivo = "vuelve la elegida"; }
+                    if (motivo != null) cambioPedido = new PedidoCambio { Generacion = gen, Motivo = motivo };
+                }
+                catch (Exception ex) { RocolaOs.Falla(NombreFuncion, "la revision de la tarjeta", ex); }
+            }
+        }
         // ¿Ya esta la que se quiere (la guardada que faltaba, o la USB en la automatica) y no es la que suena?
         private static bool VolvioLaDeseada()
         {
@@ -131,8 +161,7 @@ namespace Rocola
             if (ahora - ultimoCambioAuto < 10000) return false;
             ultimoCambioAuto = ahora; candidatoVisto = "";
             RocolaOs.Apunta(NombreFuncion, "automatica: ahora toca " + (e.Nombre.Length > 0 ? e.Nombre : e.Pcm) + " (" + e.Pcm + "; " + e.Porque + ") y suena " + PcmNombre + ": se cambia a ella");
-            Cierra("cambia la automatica", false, true);
-            return true;
+            return true;   // (30-11-2026, rendimiento) el cierre con fundido lo hace el motor (Revisa pide el cambio en cambioPedido)
         }
         // La tarjeta de «pcmN» (hw:CARD=id,DEV=n, hw:N,M, plughw:...) es la misma que la elegida
         private static bool MismaTarjeta(string pcmN, Eleccion e)
@@ -156,8 +185,7 @@ namespace Rocola
             if (p == null) return false;
             try { p.Dispose(); } catch { }
             RocolaOs.Apunta(NombreFuncion, "la elegida " + e.Pcm + " ya abre: se deja el respaldo (" + PcmNombre + ") y se pasa a ella");
-            Cierra("vuelve la elegida", false, true);
-            return true;
+            return true;   // (30-11-2026, rendimiento) el cierre con fundido lo hace el motor
         }
 
         // ================================================================== ABRIR

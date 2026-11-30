@@ -299,7 +299,7 @@ namespace Rocola
                 // y no hace falta mirarlo en cada coeficiente.
                 int q = (int)((num % tasaOut) / paso) * taps;
                 double[] fl = filas, an = anillo;
-                double izquierda = 0, derecha = 0;
+                double izquierda, derecha; RocolaOsSumaPar.Suma(fl, q, an, ring, desde, hasta, out izquierda, out derecha); hasta = desde;   // ROCOLA OS g651: (XP) double izquierda = 0, derecha = 0; — (30-11-2026, rendimiento) la suma de los taps con cuatro acumuladores en RocolaOs/RocolaOs.SumaPar.cs (hasta = desde: el bucle de abajo ya no corre); casi igual al bucle de antes, no bit a bit
                 for (int j = desde; j < hasta; j++, ring += 2)
                 {
                     double h = fl[q + j];
@@ -344,7 +344,7 @@ namespace Rocola
             emitidos++; canalCuadro = 0;
             return true;
         }
-        public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+        System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // ROCOLA OS g647: (XP) return Puente.Lee(Read, destino); — (30-11-2026, rendimiento) el delegado de la lectura se guarda en un campo: sin reservar uno nuevo en cada lectura del hilo del sonido
         public int Read(float[] b, int o, int n)
         {
             if (b == null || o < 0 || n < 0 || o > b.Length - n) throw new ArgumentOutOfRangeException();
@@ -466,7 +466,7 @@ namespace Rocola
             }
         }
 
-        public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+        System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // ROCOLA OS g648: (XP) return Puente.Lee(Read, destino); — (30-11-2026, rendimiento) el delegado de la lectura se guarda en un campo: sin reservar uno nuevo en cada lectura del hilo del sonido
         public int Read(float[] buffer, int offset, int count)
         {
             int hechos = 0;

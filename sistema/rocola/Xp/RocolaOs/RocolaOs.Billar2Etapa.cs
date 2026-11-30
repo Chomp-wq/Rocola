@@ -126,7 +126,7 @@ namespace Rocola
             Heredo = true;
         }
 
-        public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+        System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
         public int Read(float[] buffer, int offset, int count)
         {
             if (count <= 0) return 0;   // (no tomar el relevo hasta la primera lectura de audio)

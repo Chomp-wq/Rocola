@@ -98,7 +98,7 @@ namespace Rocola
             return leidas * 4;
         }
         private float[] apoyo = new float[0];
-        public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+        System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
         public int Read(float[] buffer, int offset, int count) { lock (cerrojo) return canal.Read(buffer, offset, count); }
         public float Volume { get { return canal.Volume; } set { canal.Volume = value; } }
         private long HaciaDestino(long origen) { return bytesDestino * (origen / bytesOrigen); }

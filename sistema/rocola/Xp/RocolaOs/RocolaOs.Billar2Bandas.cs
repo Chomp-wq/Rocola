@@ -86,7 +86,7 @@ namespace Rocola
                 return (int)k;
             }
             public WaveFormat WaveFormat { get { return formato; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count)
             {
                 int cuadros = count / 2, hechos = 0;

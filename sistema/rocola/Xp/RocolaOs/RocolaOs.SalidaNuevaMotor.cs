@@ -119,6 +119,7 @@ namespace Rocola
             if (hilo != null) return Abierta;
             Arrancada = true; parar = false;
             hilo = RocolaOs.Hilo("salida-nueva", ThreadPriority.Highest, Bucle);
+            RocolaOs.Hilo("salida-nueva-revisa", Revisa);   // (30-11-2026, rendimiento) la revision de las tarjetas, fuera del hilo del motor
             primeraVez.Wait(Math.Max(0, esperaMs));
             return Abierta;
         }
@@ -209,16 +210,15 @@ namespace Rocola
                         DrenaSinTarjeta(intentos < 10 ? 1000 : 3000);
                         continue;
                     }
-                    // cada 2 s: si se esta usando otra porque la guardada no estaba, ¿ya volvio?
+                    // cada 2 s: se limpian las fuentes cerradas. La revision de las tarjetas (si volvio la guardada, la USB, la elegida) ya no es de este
+                    // hilo (30-11-2026, rendimiento): la hace Revisa y deja su pedido en cambioPedido; aqui solo se mira y se cierra con fundido
                     long ahora = Environment.TickCount64;
-                    if (ahora - ultimaMirada >= 2000)
+                    if (ahora - ultimaMirada >= 2000) { ultimaMirada = ahora; QuitaCerradas(); }
+                    PedidoCambio pedido = cambioPedido;
+                    if (pedido != null)
                     {
-                        ultimaMirada = ahora;
-                        QuitaCerradas();
-                        if (Aviso.Length > 0 && PcmFijo == null && VolvioLaDeseada()) { RocolaOs.Apunta(NombreFuncion, "volvio la tarjeta guardada: se cambia a ella"); Cierra("volvio la guardada", false, true); continue; }
-                        // (30-11-2026, revision) en automatico (sin Aviso) tambien: una USB que aparece o vuelve se retoma; y la elegida que no abrio, con un respaldo de otra tarjeta, se reintenta
-                        if (PcmFijo == null && Aviso.Length == 0 && RevisaCambioDeTarjeta(ahora)) continue;
-                        if (PcmFijo == null && Respaldo.Length > 0 && ahora - ultimoReintentoElegida >= 5000) { ultimoReintentoElegida = ahora; if (ReintentaLaElegida()) continue; }
+                        cambioPedido = null;
+                        if (pedido.Generacion == generacion) { Cierra(pedido.Motivo, false, true); continue; }
                     }
                     long libres = pcm.Libres();
                     if (libres < 0) { Pierde((int)libres, "snd_pcm_avail"); continue; }
@@ -507,6 +507,7 @@ namespace Rocola
         private static void Cierra(string porque, bool caida, bool suave = false)
         {
             if (suave && !caida && pcm != null) ApagaSuave();
+            generacion++;   // (30-11-2026, rendimiento) un pedido de cambio decidido con la tarjeta de antes ya no vale
             SalidaNuevaPcm p = pcm; pcm = null;
             if (p != null) { xrunsAntes += p.Xruns; try { p.Dispose(); } catch { } }
             Abierta = false;

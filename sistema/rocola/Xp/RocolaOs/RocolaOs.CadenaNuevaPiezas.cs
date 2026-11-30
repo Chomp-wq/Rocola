@@ -41,7 +41,7 @@ namespace Rocola
                 if (midiendo) Crudo = new RocolaOsCrudo(tasa);
             }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count)
             {
                 int n = src.Read(buffer, offset, count);
@@ -75,7 +75,7 @@ namespace Rocola
             }
             internal bool Nada { get { return nada; } }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count)
             {
                 int n = src.Read(buffer, offset, count);
@@ -170,7 +170,7 @@ namespace Rocola
                 for (int b = 0; b < 8; b++) if (Math.Abs(ganancias[b]) >= 0.05 && EqCentros[b] < 0.45 * tasa) { RocolaOsCampana(EqCentros[b], ganancias[b], RocolaOsTonoQ, tasa, co, k * 5); k++; }
             }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count)
             {
                 if (!empezo) { empezo = true; Hereda(); }
@@ -262,7 +262,7 @@ namespace Rocola
                 return s;
             }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count)
             {
                 if (!activo) return src.Read(buffer, offset, count);
@@ -303,6 +303,12 @@ namespace Rocola
             private double[] zr, zi, tc, ts;
             private void GraveDelLado(int hasta)
             {
+                // (30-11-2026, rendimiento) UNA CANCION MONO (L == R en toda la ventana): el lado es 0 y las dos FFT dan 0. Se salta todo y re queda en
+                // ceros. Mismas muestras: lo unico que cambia es el signo de algun cero de re (±0 en vez de +0), y abajo solo se usa h2 = s - lo con
+                // s = +0 (l - r = +0), que da +0 con cualquiera de los dos; con un NaN o un infinito la resta no da 0 y se hace como siempre.
+                bool mono = true;
+                for (int a = 0; a < hasta; a++) { if (wl[a] - wr[a] != 0.0) { mono = false; break; } }
+                if (mono) { Array.Clear(re, 0, M); return; }
                 int h = M / 2;
                 if (zr == null)
                 {
@@ -402,7 +408,7 @@ namespace Rocola
             private bool acabado;
             internal RocolaOsMedidorVivo(ISampleProvider s) { src = s; Medidor = new RocolaOsMedidor(s.WaveFormat.SampleRate); }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count)
             {
                 int n = src.Read(buffer, offset, count);
@@ -428,6 +434,7 @@ namespace Rocola
             private readonly double[] co = new double[EcualizadorDueno.Bandas * 5];
             private readonly double[] st = new double[2 * EcualizadorDueno.Bandas * 4];
             private bool empezo, algo;
+            private readonly double[] trabajo = new double[Bloque];   // (30-11-2026, rendimiento) el bloque de un canal en doble, entre banda y banda
             private volatile RocolaOsEqDuenoPieza anterior;
             // EL TOPE DE LA GANANCIA si el dueno mueve el EQ mientras suena (a1 del 28-11-2026): lo de la cancion con lo que se decidio su ganancia
             // (RocolaOsReceta: el pico real antes del EQ, los picos de sus sondas o los tipicos, lo del tono y los agudos, el techo). Cuando lo
@@ -453,7 +460,7 @@ namespace Rocola
                 estimado = (int[])obj.Clone();
             }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             // lo que pide ahora el dueno (sus enteros de medio dB; con «Sin ecualizador», todo en 0)
             private void Mira()
             {
@@ -492,21 +499,33 @@ namespace Rocola
                             coPara[k] = a;
                         }
                     }
-                    for (int f = 0; f < m; f++, i += 2)
-                        for (int ch = 0; ch < 2; ch++)
+                    // (30-11-2026, rendimiento) BANDA POR BANDA sobre el bloque corto, con el estado en variables locales: cada canal es independiente y
+                    // las bandas van en cascada, asi que para cada muestra son las mismas operaciones en doble, en el mismo orden (y sin pasar a float
+                    // entre banda y banda: el bloque de trabajo es de doble). Mismos bits. (Una banda que vuelve a 0 dB NO se salta: sigue
+                    // pasando por su filtro de coeficientes 1,0,0,0,0, que aun lleva a cero lo menor de 1e-30 y el signo de un -0.)
+                    double[] vd = trabajo;
+                    for (int ch = 0; ch < 2; ch++)
+                    {
+                        for (int f = 0, q = i + ch; f < m; f++, q += 2) vd[f] = buffer[q];
+                        for (int k = 0; k < EcualizadorDueno.Bandas; k++)
                         {
-                            double v = buffer[i + ch];
-                            for (int k = 0; k < EcualizadorDueno.Bandas; k++)
+                            if (!corre[k]) continue;
+                            int c5 = k * 5, e = (ch * EcualizadorDueno.Bandas + k) * 4;
+                            double c0 = co[c5], c1 = co[c5 + 1], c2 = co[c5 + 2], c3 = co[c5 + 3], c4 = co[c5 + 4];
+                            double s0 = st[e], s1 = st[e + 1], s2 = st[e + 2], s3 = st[e + 3];
+                            for (int f = 0; f < m; f++)
                             {
-                                if (!corre[k]) continue;
-                                int c5 = k * 5, e = (ch * EcualizadorDueno.Bandas + k) * 4;
-                                double y = co[c5] * v + co[c5 + 1] * st[e] + co[c5 + 2] * st[e + 1] - co[c5 + 3] * st[e + 2] - co[c5 + 4] * st[e + 3];
+                                double v = vd[f];
+                                double y = c0 * v + c1 * s0 + c2 * s1 - c3 * s2 - c4 * s3;
                                 if (y < 1e-30 && y > -1e-30) y = 0.0;
-                                st[e + 1] = st[e]; st[e] = v; st[e + 3] = st[e + 2]; st[e + 2] = y;
-                                v = y;
+                                s1 = s0; s0 = v; s3 = s2; s2 = y;
+                                vd[f] = y;
                             }
-                            buffer[i + ch] = (float)v;
+                            st[e] = s0; st[e + 1] = s1; st[e + 2] = s2; st[e + 3] = s3;
                         }
+                        for (int f = 0, q = i + ch; f < m; f++, q += 2) buffer[q] = (float)vd[f];
+                    }
+                    i += 2 * m;
                 }
                 return n;
             }
@@ -578,7 +597,7 @@ namespace Rocola
             // la ganancia que lleva de verdad (dB): la fija o, si el EQ del dueno la topo, el tope
             internal double EfectivaDb { get { float t = TopeLin; return t < Ganancia ? 20.0 * Math.Log10(Math.Max(1e-9, t)) : GananciaDb; } }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count)
             {
                 if (!empezo) { empezo = true; Hereda(); }

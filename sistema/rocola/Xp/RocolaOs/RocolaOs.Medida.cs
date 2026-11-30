@@ -552,7 +552,58 @@ namespace Rocola
                 br = inversos[n];
             }
         }
+        // (30-11-2026, rendimiento) LOS GIROS CONTIGUOS POR ETAPA, SIN CANDADO, SIN LA DECISION IDA/VUELTA EN CADA MARIPOSA. Son los MISMOS valores de la
+        // tabla de siempre (t[k * paso] para el coseno, t[n/2 + k * paso] para el seno, y su negado para la ida: «-x» exacto, ceros con signo
+        // incluidos), copiados una vez en el orden en que se leen; las operaciones en coma flotante son las mismas y en el mismo orden.
+        // La etapa de 'half' mariposas empieza en half - 1 de cada arreglo (1 + 2 + 4 + ... = half - 1).
+        private sealed class Plan { internal int[] Br; internal double[] Cos, SenVuelta, SenIda; }
+        private static readonly Plan[] planes = new Plan[32];
+        private static Plan PlanDe(int n, int bits)
+        {
+            Plan p = System.Threading.Volatile.Read(ref planes[bits]);
+            if (p != null) return p;
+            double[] t; int[] br;
+            Tablas(n, out t, out br);
+            p = new Plan { Br = br, Cos = new double[Math.Max(1, n - 1)], SenVuelta = new double[Math.Max(1, n - 1)], SenIda = new double[Math.Max(1, n - 1)] };
+            int h2 = n / 2;
+            for (int half = 1; half < n; half <<= 1)
+            {
+                int paso = n / (half << 1);
+                for (int k = 0; k < half; k++)
+                {
+                    p.Cos[half - 1 + k] = t[k * paso];
+                    p.SenVuelta[half - 1 + k] = t[h2 + k * paso];
+                    p.SenIda[half - 1 + k] = -t[h2 + k * paso];
+                }
+            }
+            System.Threading.Volatile.Write(ref planes[bits], p);
+            return p;
+        }
         internal static void Hace(double[] re, double[] im, bool inversa)
+        {
+            int n = re.Length;
+            if (n < 2 || (n & (n - 1)) != 0) { HaceViejo(re, im, inversa); return; }
+            int bits = 0; while ((1 << bits) < n) bits++;
+            Plan pl = PlanDe(n, bits);
+            int[] br = pl.Br;
+            for (int i = 0; i < n; i++) { int j = br[i]; if (j > i) { double a = re[i]; re[i] = re[j]; re[j] = a; a = im[i]; im[i] = im[j]; im[j] = a; } }
+            double[] cs = pl.Cos, sn = inversa ? pl.SenVuelta : pl.SenIda;
+            for (int size = 2; size <= n; size <<= 1)
+            {
+                int half = size >> 1, o = half - 1;
+                for (int i = 0; i < n; i += size)
+                    for (int j = i, k = o; j < i + half; j++, k++)
+                    {
+                        double wr = cs[k], wi = sn[k];
+                        int b = j + half;
+                        double tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+                        re[b] = re[j] - tr; im[b] = im[j] - ti; re[j] += tr; im[j] += ti;
+                    }
+            }
+            if (inversa) { double s = 1.0 / n; for (int i = 0; i < n; i++) { re[i] *= s; im[i] *= s; } }
+        }
+        // la de antes, para un largo que no es potencia de 2 (nunca se usa asi) y para la prueba que la compara
+        internal static void HaceViejo(double[] re, double[] im, bool inversa)
         {
             int n = re.Length;
             double[] t; int[] br;

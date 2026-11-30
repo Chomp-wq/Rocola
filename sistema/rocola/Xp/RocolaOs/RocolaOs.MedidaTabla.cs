@@ -550,7 +550,7 @@ namespace Rocola
             private readonly IAudioSource s; private readonly RocolaOsAnalisisMp3 a;
             internal RocolaOsMiraFuente(IAudioSource origen, RocolaOsMedidaCruda cr) { s = origen; a = cr.Ana = new RocolaOsAnalisisMp3(origen.WaveFormat.SampleRate, origen.WaveFormat.Channels); }
             public WaveFormat WaveFormat { get { return s.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count) { int n = s.Read(buffer, offset, count); if (n > 0) a.Procesa(buffer, offset, n); return n; }
             public float Volume { set { s.Volume = value; } }
             public TimeSpan CurrentTime { get { return s.CurrentTime; } }

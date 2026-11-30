@@ -18,8 +18,25 @@ namespace Rocola
         // delante dentro de su propia lectura (con un solo apoyo, la de delante escribiria en el que la de detras esta usando).
         [ThreadStatic] private static float[][] apoyos;
         [ThreadStatic] private static int nivel;
+        // (30-11-2026, rendimiento) LA LECTURA DIRECTA: cuando la pieza de arriba lee de la de abajo con la lectura de siempre
+        // (src.Read(buffer, offset, count), la extension de abajo), el Span que llega aqui ES esa region del arreglo: se lee de una vez en
+        // el arreglo de la de arriba, sin el apoyo ni la copia (como en XP y NAudio 1.9). Se comprueba que el Span esta justo ahi; si no, o
+        // si lo llaman con un Span de otro sitio, el camino de apoyo de siempre. Mismas muestras.
+        [ThreadStatic] private static float[] pendArr;
+        [ThreadStatic] private static int pendOff;
+        [ThreadStatic] private static int pendN;
         internal static int Lee(Func<float[], int, int, int> lee, Span<float> destino)
         {
+            float[] pa = pendArr;
+            if (pa != null)
+            {
+                int po = pendOff, pn = pendN;
+                pendArr = null;
+                if (pn == destino.Length && pn > 0 && (uint)po <= (uint)(pa.Length - pn)
+                    && System.Runtime.CompilerServices.Unsafe.AreSame(ref System.Runtime.InteropServices.MemoryMarshal.GetReference(destino),
+                        ref System.Runtime.CompilerServices.Unsafe.Add(ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(pa), po)))
+                    return lee(pa, po, pn);
+            }
             float[][] t = apoyos ?? (apoyos = new float[8][]);
             int k = nivel;
             if (k >= t.Length) { Array.Resize(ref t, t.Length * 2); apoyos = t; }
@@ -53,7 +70,7 @@ namespace Rocola
             finally { nivelBytes = k; }
         }
         // La lectura de siempre sobre cualquier ISampleProvider / IWaveProvider de NAudio 3.
-        internal static int Read(this ISampleProvider p, float[] buffer, int offset, int count) { return p.Read(buffer.AsSpan(offset, count)); }
+        internal static int Read(this ISampleProvider p, float[] buffer, int offset, int count) { pendArr = buffer; pendOff = offset; pendN = count; return p.Read(buffer.AsSpan(offset, count)); }   // (30-11-2026, rendimiento) avisa de donde viene el Span
         internal static int Read(this IWaveProvider p, byte[] buffer, int offset, int count) { return p.Read(buffer.AsSpan(offset, count)); }
     }
 

@@ -48,6 +48,10 @@ namespace Rocola
                     if (a.Length == 1 && a[0] == "convierte") return Convierte();
                     if (a.Length == 2 && a[0] == "dsee") return Dsee(a[1]);
                     if (a.Length == 1 && a[0] == "noche") return Noche();
+                    if (a.Length >= 2 && a[0] == "hashcadena") return RocolaOsPruebaRend.HashCadena(a);   // (30-11-2026, rendimiento)
+                    if (a.Length == 1 && a[0] == "sumapar") return RocolaOsPruebaRendNuevo.SumaPar();   // (30-11-2026, rendimiento)
+                    if (a.Length == 1 && a[0] == "fft") return RocolaOsPruebaRendNuevo.Fft();
+                    if (a.Length >= 2 && a[0] == "mp3directo") return RocolaOsPruebaRendNuevo.Mp3Directo(a);
                 }
                 catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
                 Console.Error.WriteLine("uso: rocola-xp --prueba-cadena-nueva decodifica MP3... | sinhuecos WAV MP3... | mide ARCHIVO... | medidor | ganancia ARCHIVO... | constante | disco MP3 MP3 WAV | arreglos DIR | costo MP3");
@@ -73,7 +77,7 @@ namespace Rocola
                 private readonly float[] d; private int p; private readonly WaveFormat f;
                 internal DeArreglo(float[] datos, int tasa, WaveFormat formato = null) { d = datos; f = formato ?? WaveFormat.CreateIeeeFloatWaveFormat(tasa, 2); }
                 public WaveFormat WaveFormat { get { return f; } }
-                public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }
+                System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
                 public int Read(float[] b, int o, int c) { int n = Math.Min(c, d.Length - p); if (n <= 0) return 0; Array.Copy(d, p, b, o, n); p += n; return n; }
             }
             private static float[] LeeWav(string ruta, out int tasa)
@@ -433,7 +437,7 @@ namespace Rocola
                 private readonly ISampleProvider s; internal long Leidos;
                 internal Contador(ISampleProvider x) { s = x; }
                 public WaveFormat WaveFormat { get { return s.WaveFormat; } }
-                public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }
+                System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
                 public int Read(float[] b, int o, int c) { int n = s.Read(b, o, c); if (n > 0) Leidos += n; return n; }
             }
             private static void EqVivo(string ruta)

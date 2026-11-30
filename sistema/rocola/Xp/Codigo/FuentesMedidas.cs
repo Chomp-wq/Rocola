@@ -28,7 +28,7 @@ namespace Rocola
             internal FuenteAudioSellada(string ruta, FuenteMedida fuente, IAudioSource lector)
             { Ruta = ruta; Fuente = fuente; interior = lector; }
             public NAudio.Wave.WaveFormat WaveFormat { get { return interior.WaveFormat; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // ROCOLA OS g639: (XP) return Puente.Lee(Read, destino); — (30-11-2026, rendimiento) el delegado de la lectura se guarda en un campo: sin reservar uno nuevo en cada lectura del hilo del sonido
             public int Read(float[] buffer, int offset, int count) { return interior.Read(buffer, offset, count); }
             public float Volume { set { interior.Volume = value; } }
             public TimeSpan CurrentTime { get { return interior.CurrentTime; } }

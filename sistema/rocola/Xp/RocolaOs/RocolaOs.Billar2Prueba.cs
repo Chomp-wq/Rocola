@@ -73,7 +73,7 @@ namespace Rocola
             private readonly NAudio.Wave.WaveFormat f;
             internal Origen(float[] datos, int canales, int tasa, params int[] trozosMax) { d = datos; f = NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(tasa, canales); trozos = trozosMax; }
             public NAudio.Wave.WaveFormat WaveFormat { get { return f; } }
-            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }
+            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] b, int o, int c)
             {
                 if (trozos != null && trozos.Length > 0) { c = Math.Min(c, trozos[t % trozos.Length]); t++; }
