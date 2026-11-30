@@ -121,7 +121,7 @@ if [[ " $partes " == *" sin "* ]]; then
   d=$(datos sin); u=$(usb sin); o="$W/sin"; mkdir -p "$o"
   abre sin "$d" "6:17+115,8:clic:924:54,10:clic:276:333" "9:sin-ctrlf4" 13 TERM ROCOLA_ARCHIVOS_USB="$u"
   si "sale con 0" test "$(cat $o/salio)" = 0
-  si "ni bitacora de Rocola OS" bash -c "[ ! -e '$d/rocola_os_bitacora.txt' ]"
+  si "nada de los archivos en la bitacora (desde el 28-11-2026 el sonido la escribe tambien sin ROCOLA_OS)" bash -c "! grep -qF '[archivos]' '$d/rocola_os_bitacora.txt' 2>/dev/null"
 fi
 
 echo "== $bien bien, $mal mal"

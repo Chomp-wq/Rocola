@@ -54,7 +54,7 @@ namespace Rocola
 
         internal static RocolaOsClave[] Claves()
         {
-            RocolaOsClave[] c = new RocolaOsClave[10 + RocolaOsBillar2Afinacion.Puntos];
+            RocolaOsClave[] c = new RocolaOsClave[9 + RocolaOsBillar2Afinacion.Puntos];   // (30-11-2026: 9 fijas mas los puntos; con 10 quedaba un hueco vacio que el andamio apuntaba en cada arranque)
             int i = 0;
             c[i++] = RocolaOsClave.Entero(KPasoAlto, (int)RocolaOsBillar2Curva.PasoAltoDeFabrica, (int)RocolaOsBillar2Curva.PasoAltoMin, (int)RocolaOsBillar2Curva.PasoAltoMax, true,
                 "cadena nueva del billar: el paso alto en Hz, donde las bocinas dejan de sonar (24 dB por octava, fase lineal; vale desde la siguiente cancion)");
