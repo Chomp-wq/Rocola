@@ -59,6 +59,13 @@ namespace Rocola
         }
         // lo que se atenua el clima encima de un punto con texto (alfa x esto)
         internal const float AtenuaTexto = 0.94f;
+        private static readonly float[] HexCos = HazHex(true), HexSin = HazHex(false);
+        private static float[] HazHex(bool coseno)
+        {
+            float[] t = new float[7];
+            for (int s = 0; s < 7; s++) { float a = s * 1.0472f + 0.5f; t[s] = coseno ? (float)Math.Cos(a) : (float)Math.Sin(a); }
+            return t;
+        }
         private static uint Rgba(float r, float g, float b, float a)
         {
             int al = (int)(a * 255f + 0.5f); if (al < 0) al = 0; else if (al > 255) al = 255;
@@ -100,8 +107,8 @@ namespace Rocola
                     float yb = Math.Min(yh, hz + tam * 0.5f);
                     for (int s = 0; s < 6; s++)
                     {
-                        float a0 = s * 1.0472f + 0.5f, a1 = (s + 1) * 1.0472f + 0.5f;
-                        P(x, yb, cc); P(x + (float)Math.Cos(a0) * tam, yb + (float)Math.Sin(a0) * tam, ce); P(x + (float)Math.Cos(a1) * tam, yb + (float)Math.Sin(a1) * tam, ce);
+                        // (30-11-2026, rendimiento) los angulos del hexagono son los mismos para todos los copos (s * 1,0472 + 0,5): su coseno y su seno, de una tabla hecha con las mismas cuentas
+                        P(x, yb, cc); P(x + HexCos[s] * tam, yb + HexSin[s] * tam, ce); P(x + HexCos[s + 1] * tam, yb + HexSin[s + 1] * tam, ce);
                     }
                     continue;
                 }

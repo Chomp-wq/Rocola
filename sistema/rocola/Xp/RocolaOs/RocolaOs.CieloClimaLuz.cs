@@ -482,15 +482,26 @@ namespace Rocola
             return Math.Min(1f, sw / n * 1.6f);
         }
         // una copia del reflejo de la aurora (lo que dejo DibujaReflejoAurora) con el alfa por k y una onda en x que se mueve (el piso mojado); devuelve los vertices
+        private float[] reflejoOnda;
         internal int RocolaOsReflejoCopia(Tarjeta.Vtx[] dst, float k, float t)
         {
             if (!aurDibujada || reflejoV == null || reflejoN < 3 || dst == null) return 0;
             int n = Math.Min(reflejoN, dst.Length);
+            if (reflejoOnda == null || reflejoOnda.Length < n) reflejoOnda = new float[Math.Max(n, 6 * 160)];
             for (int i = 0; i < n; i++)
             {
                 Tarjeta.Vtx v = reflejoV[i];
                 int a = (int)(((v.Color >> 24) & 255) * k + 0.5f); if (a > 255) a = 255;
-                v.X += (float)Math.Sin(v.Y * 0.55f + t * 3.0f + v.X * 0.012f) * 1.5f;
+                // (30-11-2026, rendimiento) el desplazamiento depende solo del punto (X, Y) y del tiempo: los vertices que repiten punto (en cada columna el 4.o con el 2.o,
+                // el 6.o con el 3.o, y el 1.o con el 2.o de la columna anterior) toman el que ya se calculo: la misma cuenta, una vez en vez de dos
+                float onda;
+                int q = i - 2, q3 = i - 3, q5 = i - 5;
+                if (q >= 0 && reflejoV[q].X == v.X && reflejoV[q].Y == v.Y) onda = reflejoOnda[q];
+                else if (q3 >= 0 && reflejoV[q3].X == v.X && reflejoV[q3].Y == v.Y) onda = reflejoOnda[q3];
+                else if (q5 >= 0 && reflejoV[q5].X == v.X && reflejoV[q5].Y == v.Y) onda = reflejoOnda[q5];
+                else onda = (float)Math.Sin(v.Y * 0.55f + t * 3.0f + v.X * 0.012f) * 1.5f;
+                reflejoOnda[i] = onda;
+                v.X += onda;
                 v.Color = ((uint)a << 24) | (v.Color & 0x00FFFFFFu);
                 dst[i] = v;
             }

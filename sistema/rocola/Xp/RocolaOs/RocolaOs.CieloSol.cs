@@ -106,29 +106,58 @@ namespace Rocola
             Manda(st, aditivo);
         }
         // (la malla que arma el halo; la prueba la mira sin dibujar) devuelve cuantos vertices
+        // (30-11-2026, rendimiento) Mismas cuentas en float y en el mismo orden que antes, sin repetirlas: los 8 alfas por anillo (con su Math.Pow) solo se
+        // rehacen si cambia a0 o gamma; cada punto del contorno (cx + ra * c0, cy + ra * s0) se calcula UNA vez (antes hasta seis veces, una por triangulo
+        // que lo toca) y los triangulos que no tocan el recorte se escriben directo, sin pasar por los cuatro arreglos del recorte (TriC); los que si lo
+        // tocan, por el Tri de siempre. No hay cache de la malla entera: el sol se mueve 0,03 px por segundo pero su x, y de float cambian en los bits de
+        // abajo casi cada cuadro (la posicion sale de un suavizado en double), asi que la misma entrada exacta casi nunca vuelve.
+        private static float alfaA0 = float.NaN, alfaGamma = float.NaN;
+        private static readonly float[,] ptX = new float[9, Segmentos + 1], ptY = new float[9, Segmentos + 1];
+        private static readonly uint[] colAnillo = new uint[9];
         internal static int ArmaHalo(float cx, float cy, float r, uint rgb, float a0, float gamma, float yTop, float yBot)
         {
             nv = 0;
             if (!(a0 > 0.002f) || !(r > 1f)) return 0;
             const int anillos = 8;
             colorRgb = rgb & 0x00FFFFFFu;
-            for (int j = 0; j <= anillos; j++) alfaAnillo[j] = j == anillos ? 0f : a0 * (float)Math.Pow(1f - (float)j / anillos, gamma);
+            if (!(a0 == alfaA0) || !(gamma == alfaGamma))
+            {
+                for (int j = 0; j <= anillos; j++) alfaAnillo[j] = j == anillos ? 0f : a0 * (float)Math.Pow(1f - (float)j / anillos, gamma);
+                alfaA0 = a0; alfaGamma = gamma;
+            }
+            for (int j = 0; j <= anillos; j++) colAnillo[j] = ColorDeAlfa(alfaAnillo[j]);
+            for (int j = 1; j <= anillos; j++)
+            {
+                float ra = r * j / anillos;
+                for (int s = 0; s <= Segmentos; s++) { ptX[j, s] = cx + ra * cosT[s]; ptY[j, s] = cy + ra * sinT[s]; }
+            }
             for (int s = 0; s < Segmentos; s++)
             {
-                float c0 = cosT[s], s0 = sinT[s], c1 = cosT[s + 1], s1 = sinT[s + 1];
                 for (int j = 0; j < anillos; j++)
                 {
-                    float ra = r * j / anillos, rb = r * (j + 1) / anillos;
                     float aa = alfaAnillo[j], ab = alfaAnillo[j + 1];
-                    if (j == 0) Tri(cx, cy, aa, cx + rb * c0, cy + rb * s0, ab, cx + rb * c1, cy + rb * s1, ab, yTop, yBot);
+                    uint ca = colAnillo[j], cb = colAnillo[j + 1];
+                    if (j == 0) TriC(cx, cy, aa, ca, ptX[1, s], ptY[1, s], ab, cb, ptX[1, s + 1], ptY[1, s + 1], ab, cb, yTop, yBot);
                     else
                     {
-                        Tri(cx + ra * c0, cy + ra * s0, aa, cx + rb * c0, cy + rb * s0, ab, cx + rb * c1, cy + rb * s1, ab, yTop, yBot);
-                        Tri(cx + ra * c0, cy + ra * s0, aa, cx + rb * c1, cy + rb * s1, ab, cx + ra * c1, cy + ra * s1, aa, yTop, yBot);
+                        TriC(ptX[j, s], ptY[j, s], aa, ca, ptX[j + 1, s], ptY[j + 1, s], ab, cb, ptX[j + 1, s + 1], ptY[j + 1, s + 1], ab, cb, yTop, yBot);
+                        TriC(ptX[j, s], ptY[j, s], aa, ca, ptX[j + 1, s + 1], ptY[j + 1, s + 1], ab, cb, ptX[j, s + 1], ptY[j, s + 1], aa, ca, yTop, yBot);
                     }
                 }
             }
             return nv;
+        }
+        // el color de un punto de la malla con alfa a (0 a 1): lo mismo que hace Punto
+        private static uint ColorDeAlfa(float a) { int al = (int)(a * 255f + 0.5f); if (al < 0) al = 0; else if (al > 255) al = 255; return ((uint)al << 24) | colorRgb; }
+        // un triangulo con sus colores ya hechos: si no toca el recorte, directo; si lo toca, el Tri de siempre (con los alfas)
+        private static void TriC(float x0, float y0, float a0, uint c0, float x1, float y1, float a1, uint c1, float x2, float y2, float a2, uint c2, float yTop, float yBot)
+        {
+            if ((!(yTop < -1e8f) && (y0 < yTop || y1 < yTop || y2 < yTop)) || (!(yBot > 1e8f) && (y0 > yBot || y1 > yBot || y2 > yBot)))
+            { Tri(x0, y0, a0, x1, y1, a1, x2, y2, a2, yTop, yBot); return; }
+            if (nv + 3 > malla.Length) return;
+            malla[nv].X = x0; malla[nv].Y = y0; malla[nv].Z = 0f; malla[nv].Rhw = 1f; malla[nv].Color = c0; malla[nv].U = 0f; malla[nv].V = 0f; nv++;
+            malla[nv].X = x1; malla[nv].Y = y1; malla[nv].Z = 0f; malla[nv].Rhw = 1f; malla[nv].Color = c1; malla[nv].U = 0f; malla[nv].V = 0f; nv++;
+            malla[nv].X = x2; malla[nv].Y = y2; malla[nv].Z = 0f; malla[nv].Rhw = 1f; malla[nv].Color = c2; malla[nv].U = 0f; malla[nv].V = 0f; nv++;
         }
         // UN DISCO LLENO de alfa a, con un borde suave de 1,5 px (sin textura), recortado
         internal static void Disco(GpuStarfield st, float cx, float cy, float r, uint rgb, float a, float yTop, float yBot)
@@ -143,12 +172,13 @@ namespace Rocola
             if (!(a > 0.002f) || !(r > 1f)) return 0;
             colorRgb = rgb & 0x00FFFFFFu;
             float ri = Math.Max(0.5f, r - 0.75f), ro = r + 0.75f;
+            uint cA = ColorDeAlfa(a), c0 = ColorDeAlfa(0f);
+            for (int s = 0; s <= Segmentos; s++) { ptX[1, s] = cx + ri * cosT[s]; ptY[1, s] = cy + ri * sinT[s]; ptX[2, s] = cx + ro * cosT[s]; ptY[2, s] = cy + ro * sinT[s]; }
             for (int s = 0; s < Segmentos; s++)
             {
-                float c0 = cosT[s], s0 = sinT[s], c1 = cosT[s + 1], s1 = sinT[s + 1];
-                Tri(cx, cy, a, cx + ri * c0, cy + ri * s0, a, cx + ri * c1, cy + ri * s1, a, yTop, yBot);
-                Tri(cx + ri * c0, cy + ri * s0, a, cx + ro * c0, cy + ro * s0, 0f, cx + ro * c1, cy + ro * s1, 0f, yTop, yBot);
-                Tri(cx + ri * c0, cy + ri * s0, a, cx + ro * c1, cy + ro * s1, 0f, cx + ri * c1, cy + ri * s1, a, yTop, yBot);
+                TriC(cx, cy, a, cA, ptX[1, s], ptY[1, s], a, cA, ptX[1, s + 1], ptY[1, s + 1], a, cA, yTop, yBot);
+                TriC(ptX[1, s], ptY[1, s], a, cA, ptX[2, s], ptY[2, s], 0f, c0, ptX[2, s + 1], ptY[2, s + 1], 0f, c0, yTop, yBot);
+                TriC(ptX[1, s], ptY[1, s], a, cA, ptX[2, s + 1], ptY[2, s + 1], 0f, c0, ptX[1, s + 1], ptY[1, s + 1], a, cA, yTop, yBot);
             }
             return nv;
         }

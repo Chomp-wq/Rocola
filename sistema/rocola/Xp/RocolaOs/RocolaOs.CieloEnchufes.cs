@@ -66,6 +66,10 @@ namespace Rocola
         internal string Quien = "?"; internal int Orden; internal bool Caido;
         internal abstract bool Activo { get; }
         internal abstract float Brillo(bool actual, int i, float x, float y, int tamano);
+        // (30-11-2026, rendimiento) lo que se sabe UNA vez por cuadro (RocolaOsCielo.PreparaEstrellas), para no preguntarlo por estrella:
+        // Neutra: este cuadro Brillo da 1 exacto a todas (se salta sin cambiar ni un numero); TodasCero: da 0 a todas (alfa 0 en todo el campo)
+        internal virtual bool Neutra { get { return false; } }
+        internal virtual bool TodasCero { get { return false; } }
     }
     // LOS MENSAJES DEL ESCAPARATE (gancho g136): se le pasa la lista que XP turna (cada 5 s, con la misma letra y la misma forma) recien armada al
     // entrar la atraccion; pone, quita o cambia los suyos (FI5 la fecha, FI6 el cumpleanos, CL5 el clima).
@@ -196,8 +200,45 @@ namespace Rocola
                 try { if (t.Activo) t.Tine(yFrac, yPx, horizontePx, ref r, ref g, ref b); } catch (Exception ex) { t.Caido = true; Cayo(t.Quien, "tinte", ex); }
             }
         }
+        // (30-11-2026, rendimiento) la lista de clientes que este cuadro SI pueden dar algo distinto de 1 (los que no estan activos, estan caidos o
+        // son neutros multiplicarian por 1f exacto) y si todos los alfas del campo valen 0; la arma PreparaEstrellas al empezar a armar las estrellas
+        private static RocolaOsCieloEstrella[] estAct = new RocolaOsCieloEstrella[0];
+        private static int nEstAct; private static bool estCero, estPreparado;
+        internal static bool EstrellasTodasCero { get { return estCero; } }
+        internal static void PreparaEstrellas()
+        {
+            RocolaOsCieloEstrella[] l = Volatile.Read(ref estrellas);
+            nEstAct = 0; estCero = false; estPreparado = false;
+            if (l.Length == 0 || !Va) { estPreparado = true; return; }
+            if (estAct.Length < l.Length) estAct = new RocolaOsCieloEstrella[l.Length];
+            for (int j = 0; j < l.Length; j++)
+            {
+                RocolaOsCieloEstrella e = l[j];
+                if (e.Caido) continue;
+                try
+                {
+                    if (!e.Activo) continue;
+                    if (e.TodasCero) estCero = true;
+                    if (!e.Neutra) estAct[nEstAct++] = e;
+                }
+                catch (Exception ex) { e.Caido = true; Cayo(e.Quien, "brillo de una estrella", ex); }
+            }
+            estPreparado = true;
+        }
         internal static float BrilloEstrella(bool actual, int i, float x, float y, int tamano)
         {
+            if (estPreparado)
+            {
+                if (nEstAct == 0) return 1f;
+                float kk = 1f;
+                for (int j = 0; j < nEstAct; j++)
+                {
+                    RocolaOsCieloEstrella e = estAct[j];
+                    if (e.Caido) continue;
+                    try { kk *= e.Brillo(actual, i, x, y, tamano); } catch (Exception ex) { e.Caido = true; Cayo(e.Quien, "brillo de una estrella", ex); }
+                }
+                return kk < 0f ? 0f : (kk > 1f ? 1f : kk);
+            }
             RocolaOsCieloEstrella[] l = Volatile.Read(ref estrellas);
             if (l.Length == 0 || !Va) return 1f;
             float k = 1f;
@@ -345,6 +386,15 @@ namespace Rocola
         // g126 (BuildStarVerts): el brillo de todo el campo de estrellas por la fase (1 sin ROCOLA_OS, de noche o con DN1 apagada)
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal float RocolaOsBrilloEstrellas() { return RocolaOs.Activo && ReferenceEquals(this, RocolaOsCielo.Principal) ? RocolaOsCieloDia.Estrellas : 1f; }
+        // g612 (BuildStarVerts, al empezar): true si en este cuadro TODAS las estrellas saldrian con alfa 0 (DN4 de dia: la luz de estrellas p es 0, el
+        // brillo de cada una 0, y el alfa de 8 bits (uint)(int)br tambien); entonces no se arma ni se manda nada, como XP con el patron que ya se desvanecio
+        // (FadeMinimo). Aqui tambien se arma, una vez por cuadro, la lista de clientes de g127 (PreparaEstrellas). false sin ROCOLA_OS.
+        internal bool RocolaOsEstrellasAlfa0()
+        {
+            if (!RocolaOs.Activo || !ReferenceEquals(this, RocolaOsCielo.Principal)) return false;
+            RocolaOsCielo.PreparaEstrellas();
+            return RocolaOsCielo.EstrellasTodasCero;
+        }
         // g127 (BuildStarVerts, por estrella): el factor de los clientes (1 sin ROCOLA_OS o sin clientes)
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal float RocolaOsBrilloEstrella(float[] xs, int i, float x, float y, int tamano)

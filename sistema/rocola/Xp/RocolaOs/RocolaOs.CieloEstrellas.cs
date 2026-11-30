@@ -22,6 +22,9 @@ namespace Rocola
     {
         internal RocolaOsCieloEstrellasDN4() { Quien = "DN4 las estrellas de una en una"; Orden = RocolaOsCieloOrden.Estrellas; }
         internal override bool Activo { get { RocolaOsCieloFoto f = RocolaOsCielo.Foto; return f != null && f.DN4; } }
+        // (30-11-2026, rendimiento) con la noche cerrada (p >= 1) Brillo da 1 exacto; con p <= 0 (o NaN) da 0 a todas (el umbral nunca es negativo)
+        internal override bool Neutra { get { return RocolaOsCielo.EstrellasCuadro >= 1f; } }
+        internal override bool TodasCero { get { return !(RocolaOsCielo.EstrellasCuadro > 0f); } }
         // los umbrales por tamano (0 polvo, 1 mediana, 2 grande): el polvo va al final
         private static readonly float[] Base = { 0.55f, 0.30f, 0.0f };
         internal const float Ancho = 0.10f;           // lo que tarda cada estrella en encenderse, en p

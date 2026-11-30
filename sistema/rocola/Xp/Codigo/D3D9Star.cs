@@ -1330,7 +1330,7 @@ namespace Rocola
         internal int EstrellasEnviadas, EstrellasOmitidas;
         private int BuildStarVerts(Tarjeta.Vtx[] buf, float[] xs, float[] ys, float[] ph, float[] spd, float[] sz, int[] kd, int[] fm, uint[] col, int n, double t, float fade, float pulse, float[] dx, float[] dy, float w, float h)
         {
-            int vi = 0;
+            int vi = 0; if (RocolaOsEstrellasAlfa0()) return 0;   // ROCOLA OS g612: (XP) int vi = 0; — con DN4 de dia (la luz de estrellas en 0) todas las estrellas salen con alfa 0: no se arma ni se manda nada (como XP con el patron que ya se desvanecio, FadeMinimo); false sin ROCOLA_OS
             HazAire();   // se rehace SOLO si se toco la perilla; si no, es comparar dos numeros
             float aireEsc = (h > 0f) ? (AireN / h) : 0f;   // de altura en pixeles a banda de la tabla del aire
             float f255 = fade * RocolaOsBrilloEstrellas() * 255f;   // ROCOLA OS g126: (XP) float f255 = fade * 255f;                      // el entrecruzado y el paso a niveles, de una vez — el brillo de las estrellas de XP por la fase del dia (DN1; con DN4, 1); sin ROCOLA_OS o de noche, por 1f (el mismo numero)

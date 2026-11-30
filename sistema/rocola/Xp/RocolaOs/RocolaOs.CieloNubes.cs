@@ -213,6 +213,27 @@ namespace Rocola
                 Al[k] = vis * alfa * (bv[k] < 1f ? 0.8f : 1f);
                 if (Al[k] > 0.01f) Visibles++;
             }
+            ArmaCobertura();
+        }
+        // (30-11-2026, rendimiento) LA LISTA PARA Cobertura (una llamada por estrella y por cuadro): solo las nubes con alfa, con lo que la cuenta usa ya a la
+        // mano (el centro, los semiejes Rx*1,05 y Ry*2,2 con la MISMA multiplicacion de siempre, el peso Min(1, a/0,6)) y los limites de rechazo: un punto a
+        // mas de semieje * 1,00002 de distancia en x o en y tiene d2 >= 1 seguro (el error de la division es de ~1e-7), asi que Cobertura lo salta sin dividir;
+        // los demas pasan por las MISMAS divisiones de antes (nada se multiplica por un inverso: mismos bits)
+        private static readonly float[] cvCx = new float[Max], cvCy = new float[Max], cvHx = new float[Max], cvHy = new float[Max], cvLx = new float[Max], cvLy = new float[Max], cvW = new float[Max];
+        private static int cvN;
+        private static void ArmaCobertura()
+        {
+            int n = 0;
+            for (int k = 0; k < Max; k++)
+            {
+                float a = Al[k]; if (a <= 0.01f) continue;
+                cvCx[n] = Cx[k]; cvCy[n] = Cy[k];
+                cvHx[n] = Rx[k] * 1.05f; cvHy[n] = Ry[k] * 2.2f;
+                cvLx[n] = cvHx[n] * 1.00002f; cvLy[n] = cvHy[n] * 1.00002f;
+                cvW[n] = Math.Min(1f, a / 0.6f);
+                n++;
+            }
+            cvN = n;
         }
         internal override void Prepara(GpuPanel p)
         {
@@ -234,19 +255,40 @@ namespace Rocola
             Activa = Visibles > 0;
         }
 
-        // la malla de una mancha: abanico de Seg triangulos con tres anillos (centro a, medio 0,8 a, borde 0). Los colores: la luz del lado del astro
-        private static void Mancha(float cx, float cy, float rx, float ry, float a, float lx, float ly, float lr, float lg, float lb, float sr, float sg, float sb)
+        // la malla de una mancha: abanico de Seg triangulos con tres anillos (centro a, medio 0,8 a, borde 0). Los colores: la luz del lado del astro.
+        // (30-11-2026, rendimiento) Lo mismo, con las mismas cuentas en float y en el mismo orden, pero sin repetirlas: los colores de los 11 puntos del
+        // contorno (el mismo en las 8 manchas de una nube y compartido por dos triangulos vecinos) los arma Arma una vez por nube (mC, oC, c0), y los
+        // desplazamientos del contorno respecto al centro (c * rx * ra, etc.) se guardan por nube mientras su ancho (Rx) sea el mismo; aqui solo se suma
+        // el centro (cx + desplazamiento, la misma suma de antes) y se escriben los vertices.
+        private static readonly uint[] mC = new uint[Seg + 1], oC = new uint[Seg + 1];
+        private static readonly float[] cInX = new float[Max * Manchas * (Seg + 1)], cInY = new float[Max * Manchas * (Seg + 1)], cOutX = new float[Max * Manchas * (Seg + 1)], cOutY = new float[Max * Manchas * (Seg + 1)];
+        private static readonly float[] cDx = new float[Max * Manchas], cDy = new float[Max * Manchas];
+        private static readonly float[] cRx = NaNs(Max);     // el Rx de cada nube con el que se guardo (NaN: nada guardado)
+        private static float[] NaNs(int n) { float[] r = new float[n]; for (int i = 0; i < n; i++) r[i] = float.NaN; return r; }
+        private const float RaMancha = 0.55f;
+        private static void GuardaNube(int k, float w)
+        {
+            for (int j = 0; j < Manchas; j++)
+            {
+                int m = k * Manchas + j, o = m * (Seg + 1);
+                float rx = orr[k, j] * w, ry = orr[k, j] * w * 0.66f;
+                cDx[m] = ox[k, j] * w; cDy[m] = oy[k, j] * w;
+                for (int i = 0; i <= Seg; i++)
+                {
+                    cInX[o + i] = cosT[i] * rx * RaMancha; cInY[o + i] = sinT[i] * ry * RaMancha;
+                    cOutX[o + i] = cosT[i] * rx; cOutY[o + i] = sinT[i] * ry;
+                }
+            }
+            cRx[k] = w * 0.5f;
+        }
+        private static void Mancha(float cx, float cy, int o, uint c0)
         {
             if (nv + Seg * 9 > buf.Length) return;
-            uint c0 = ColorDe(lr, lg, lb, sr, sg, sb, 0.5f, a);
-            float ra = 0.55f;
             for (int s = 0; s < Seg; s++)
             {
-                float c1 = cosT[s], s1 = sinT[s], c2 = cosT[s + 1], s2 = sinT[s + 1];
-                uint m1 = ColorDe(lr, lg, lb, sr, sg, sb, 0.5f + 0.5f * (c1 * lx + s1 * ly) * ra, a * 0.8f), m2 = ColorDe(lr, lg, lb, sr, sg, sb, 0.5f + 0.5f * (c2 * lx + s2 * ly) * ra, a * 0.8f);
-                uint o1 = ColorDe(lr, lg, lb, sr, sg, sb, 0.5f + 0.5f * (c1 * lx + s1 * ly), 0f), o2 = ColorDe(lr, lg, lb, sr, sg, sb, 0.5f + 0.5f * (c2 * lx + s2 * ly), 0f);
-                float x1 = cx + c1 * rx * ra, y1 = cy + s1 * ry * ra, x2 = cx + c2 * rx * ra, y2 = cy + s2 * ry * ra;
-                float X1 = cx + c1 * rx, Y1 = cy + s1 * ry, X2 = cx + c2 * rx, Y2 = cy + s2 * ry;
+                uint m1 = mC[s], m2 = mC[s + 1], o1 = oC[s], o2 = oC[s + 1];
+                float x1 = cx + cInX[o + s], y1 = cy + cInY[o + s], x2 = cx + cInX[o + s + 1], y2 = cy + cInY[o + s + 1];
+                float X1 = cx + cOutX[o + s], Y1 = cy + cOutY[o + s], X2 = cx + cOutX[o + s + 1], Y2 = cy + cOutY[o + s + 1];
                 P(cx, cy, c0); P(x1, y1, m1); P(x2, y2, m2);
                 P(x1, y1, m1); P(X1, Y1, o1); P(X2, Y2, o2);
                 P(x1, y1, m1); P(X2, Y2, o2); P(x2, y2, m2);
@@ -291,10 +333,22 @@ namespace Rocola
                 }
                 float lx = Math.Max(-1f, Math.Min(1f, (ax - Cx[k]) / (0.5f * e.Ancho))) * 0.8f, ly = -0.6f - (alt > 15 ? 0.4f : 0f);
                 float n = (float)Math.Sqrt(lx * lx + ly * ly); lx /= n; ly /= n;
+                if (!(cRx[k] == Rx[k])) GuardaNube(k, w);   // (30-11-2026, rendimiento) los desplazamientos de la nube, solo si cambio su ancho
+                // los colores de la nube (los mismos de las 8 manchas: dependen de la luz, no de la mancha), cada uno una vez
+                float lr = RocolaOsCieloClimaVista.LitR, lg = RocolaOsCieloClimaVista.LitG, lb = RocolaOsCieloClimaVista.LitB;
+                uint c0 = ColorDe(lr, lg, lb, sr, sg, sb, 0.5f, a);
+                float ra = RaMancha;
+                for (int i = 0; i <= Seg; i++)
+                {
+                    float c1 = cosT[i], s1 = sinT[i];
+                    mC[i] = ColorDe(lr, lg, lb, sr, sg, sb, 0.5f + 0.5f * (c1 * lx + s1 * ly) * ra, a * 0.8f);
+                    oC[i] = ColorDe(lr, lg, lb, sr, sg, sb, 0.5f + 0.5f * (c1 * lx + s1 * ly), 0f);
+                }
                 for (int j = 0; j < Manchas; j++)
-                    Mancha(Cx[k] + ox[k, j] * w, Cy[k] + oy[k, j] * w, orr[k, j] * w, orr[k, j] * w * 0.66f, a, lx, ly,
-                           RocolaOsCieloClimaVista.LitR, RocolaOsCieloClimaVista.LitG, RocolaOsCieloClimaVista.LitB,
-                           sr, sg, sb);
+                {
+                    int m = k * Manchas + j;
+                    Mancha(Cx[k] + cDx[m], Cy[k] + cDy[m], m * (Seg + 1), c0);
+                }
             }
             return nv / 3;
         }
@@ -439,13 +493,14 @@ namespace Rocola
         internal static float Cobertura(float x, float y)
         {
             float cov = 0f;
-            for (int k = 0; k < Max; k++)
+            for (int n = 0; n < cvN; n++)
             {
-                float a = Al[k]; if (a <= 0.01f) continue;
-                float dx = (x - Cx[k]) / (Rx[k] * 1.05f), dy = (y - Cy[k]) / (Ry[k] * 2.2f);
+                float ex = x - cvCx[n], ey = y - cvCy[n];
+                if (ex > cvLx[n] || -ex > cvLx[n] || ey > cvLy[n] || -ey > cvLy[n]) continue;   // (d2 >= 1 seguro: se salta sin dividir)
+                float dx = ex / cvHx[n], dy = ey / cvHy[n];
                 float d2 = dx * dx + dy * dy;
                 if (d2 >= 1f) continue;
-                float c = (1f - d2) * Math.Min(1f, a / 0.6f);
+                float c = (1f - d2) * cvW[n];
                 if (c > cov) cov = c;
             }
             return 1f - 0.85f * Math.Min(1f, cov * 1.4f);
