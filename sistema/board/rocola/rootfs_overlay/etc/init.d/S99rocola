@@ -20,10 +20,13 @@ case "$1" in
 		# si ntfs3 dice que esta sucio por lo que se escribio aqui, un sync lo limpia (sin nada escrito no hace nada). Si ya venia marcado
 		# al montar (un apagon de antes), ntfs3 no lo limpia aunque se haga sync: lo revisa Windows XP al prender; se avisa en
 		# /run/rocola-disco-revisar (y rocola-actualiza no escribe un sistema nuevo en el hasta entonces).
-		( dev=$(awk '$2 == "/rocola/disco" {print $1; exit}' /proc/mounts); v=/proc/fs/ntfs3/${dev##*/}/volinfo
-		  [ -n "$dev" ] && [ -r "$v" ] || exit 0
-		  if [ "$(sed -n 6p "$v")" = dirty ]; then echo "$dev" > /run/rocola-disco-revisar; exit 0; fi
-		  while sleep 15; do [ -r "$v" ] || exit 0; [ "$(sed -n 7p "$v")" = dirty ] && sync; done ) &
+		# (30-11-2026, revision) la marca se pone ANTES de seguir (antes iba en el subshell de fondo, en carrera con el lanzador, que la mira
+		# para no mandar a rocola-xp a escribir en el disco); el vigilante del sync sigue de fondo
+		disco_dev=$(awk '$2 == "/rocola/disco" {print $1; exit}' /proc/mounts); disco_vi=/proc/fs/ntfs3/${disco_dev##*/}/volinfo
+		if [ -n "$disco_dev" ] && [ -r "$disco_vi" ] && [ "$(sed -n 6p "$disco_vi")" = dirty ]; then echo "$disco_dev" > /run/rocola-disco-revisar
+		elif [ -n "$disco_dev" ] && [ -r "$disco_vi" ]; then
+		  ( v=$disco_vi; while sleep 15; do [ -r "$v" ] || exit 0; [ "$(sed -n 7p "$v")" = dirty ] && sync; done ) &
+		fi
 		# EL DESINSTALADOR PARA WINDOWS XP (7-11-2026, el dueno: «Si haz un desinstalador»): en \rocola-os, para quitar Rocola OS desde XP
 		# (doble clic en Desinstalar_Rocola_OS.cmd). Se pone si falta o cambio (en las rocolas instaladas antes, con la primera
 		# actualizacion); nunca con el disco «sin revisar». El sync lo hace el vigilante de arriba.
