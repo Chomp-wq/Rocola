@@ -55,7 +55,7 @@ namespace Rocola
                 int ahora = Environment.TickCount;
                 if (rocolaOsPgPaginas > 0 && unchecked(ahora - rocolaOsPgPaginasLeidoMs) < 2000) return rocolaOsPgPaginas;   // (revision 27-11: antes 60 s; leer un ajuste es una busqueda en un diccionario)
                 int v = RocolaOsPgPaginasFabrica;
-                try { string a = RocolaOs.Ajuste("pared_paginas"); int x; if (a != null && int.TryParse(a.Trim(), out x)) v = Math.Max(RocolaOsPgPaginasMin, Math.Min(RocolaOsPgPaginasTope, x)); } catch { }
+                try { string a = RocolaOs.Ajuste("pared_paginas"); int x; if (a != null && int.TryParse(a.Trim(), System.Globalization.NumberStyles.Integer, CultureInfo.InvariantCulture, out x)) v = Math.Max(RocolaOsPgPaginasMin, Math.Min(RocolaOsPgPaginasTope, x)); } catch { }
                 rocolaOsPgPaginas = v; rocolaOsPgPaginasLeidoMs = ahora; return v;
             }
         }
@@ -203,7 +203,7 @@ namespace Rocola
             if (rocolaOsPgPruebaPaginas != null)
             {
                 string[] pp = rocolaOsPgPruebaPaginas.Split(':'); int seg;
-                if (pp.Length == 2 && int.TryParse(pp[0], out seg) && Environment.TickCount64 - rocolaOsPgInicioMs >= seg * 1000L) { rocolaOsPgPruebaPaginas = null; RocolaOs.PonAjuste("pared_paginas", pp[1]); }
+                if (pp.Length == 2 && int.TryParse(pp[0], System.Globalization.NumberStyles.Integer, CultureInfo.InvariantCulture, out seg) && Environment.TickCount64 - rocolaOsPgInicioMs >= seg * 1000L) { rocolaOsPgPruebaPaginas = null; RocolaOs.PonAjuste("pared_paginas", pp[1]); }
             }
             // LA LLAVE DE LA API (el archivo se lee como mucho cada 5 s): sin ella, ni se baja el catalogo ni hay pared con el catalogo
             bool llave = RocolaOsSpotifyCatalogoApi.HayLlave;

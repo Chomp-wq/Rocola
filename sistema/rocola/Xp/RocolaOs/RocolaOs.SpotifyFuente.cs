@@ -347,6 +347,7 @@ namespace Rocola
                 bool devolver = !SinDevolver && (motivo == RocolaOsSpotifyPeticion.NoEmpezo || (!natural && motivo != RocolaOsSpotifyPeticion.Cierre && (enCancion < PocoSonidoSeg || antesDeLaMitad)));
                 p.DevueltaPorMitad = devolver && motivo != RocolaOsSpotifyPeticion.NoEmpezo && enCancion >= PocoSonidoSeg;
                 p.EnCancionMs = (int)Math.Min(int.MaxValue, enCancion * 1000);
+                if (motivo == RocolaOsSpotifyPeticion.NoEmpezo) RocolaOsSpotify.NotaNoEmpezo();   // (30-11-2026, revision) Soloist con sesion que no toca
                 p.FinMotivo = natural ? RocolaOsSpotifyPeticion.Termino : motivo;
                 p.Devolver = devolver;
                 p.SegundosSonados = seg; p.RecortadoSeg = recortados / (double)hz;

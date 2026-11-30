@@ -31,7 +31,6 @@ namespace Rocola
             private readonly Form1 rocola;
             private readonly RocolaOsFuenteSpotify sp;
             private readonly int hz;
-            private readonly MedidorBs1770 medidor;     // V1 (null si la pareja ya esta medida)
             private readonly double[] e; private readonly long[] n; private readonly long porTramo;   // C
             private readonly RocolaOsCalidad.Forma forma;   // la de tu MP3 (null si la forma ya se decidio)
             internal const int AtascoMs = 5000;
@@ -46,7 +45,7 @@ namespace Rocola
                 sp = new RocolaOsFuenteSpotify(Uri, System.IO.Path.GetFileNameWithoutExtension(ruta), p.DurSpMs);
                 sp.SinDevolver = true;
                 hz = sp.WaveFormat.SampleRate;
-                if (!p.ConMedida) { try { medidor = new MedidorBs1770(hz, new double[] { 1.0, 1.0 }); } catch { medidor = null; } }
+                // (30-11-2026, revision) sin MedidorBs1770: su resultado ya no lo lee nadie (la medida nueva de la V1)
                 if (p.Verif == 0)
                 {
                     int ms = Math.Max(p.DurSpMs, p.DurMp3Ms);
@@ -131,7 +130,6 @@ namespace Rocola
             // lo que llego de Spotify (al principio del bloque: la fuente del nucleo pone su sonido primero y el silencio despues)
             private void Mide(float[] buf, int off, int cuadros)
             {
-                if (medidor != null) { try { medidor.Procesa(buf, off, cuadros * 2); } catch { } }
                 if (e == null) return;
                 for (int i = 0; i < cuadros; i++)
                 {
@@ -155,7 +153,7 @@ namespace Rocola
                 if (sonidoAntes <= 0) return;
                 RocolaOsCalidad.Encola(new RocolaOsCalidad.Resultado
                 {
-                    Ruta = Ruta, Id = Par.Id, Natural = natural, SonidoSeg = sonidoAntes / (double)hz, Hz = hz, Medidor = medidor, E = e, N = n, Forma = forma,
+                    Ruta = Ruta, Id = Par.Id, Natural = natural, SonidoSeg = sonidoAntes / (double)hz, Hz = hz, E = e, N = n, Forma = forma,
                     Hasta = Environment.TickCount64 + 120000,
                 });
             }

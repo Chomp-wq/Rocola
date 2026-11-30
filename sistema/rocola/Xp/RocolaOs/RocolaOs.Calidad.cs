@@ -114,7 +114,7 @@ namespace Rocola
         internal sealed class Resultado
         {
             internal string Ruta, Id; internal bool Natural; internal double SonidoSeg; internal int Hz;
-            internal MedidorBs1770 Medidor; internal double[] E; internal long[] N; internal Forma Forma; internal long Hasta;
+            internal double[] E; internal long[] N; internal Forma Forma; internal long Hasta;
         }
         // la forma de tu MP3 (la mide un hilo: RocolaOsCalidadMideForma)
         internal sealed class Forma { internal volatile double[] E; internal volatile long[] N; internal volatile bool Hecha; }

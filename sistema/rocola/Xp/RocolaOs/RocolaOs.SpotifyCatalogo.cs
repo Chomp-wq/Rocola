@@ -960,11 +960,13 @@ namespace Rocola
                 string mini = Path.Combine(Path.GetDirectoryName(dir), "miniaturas");
                 if (!Directory.Exists(mini)) Directory.CreateDirectory(mini);
                 Volatile.Write(ref carpeta, dir.TrimEnd('/') + "/");
-                using (HttpResponseMessage r = RocolaOsSpotifyCatalogoApi.Http.Send(new HttpRequestMessage(HttpMethod.Get, p.Url)))
+                using (HttpResponseMessage r = RocolaOsSpotifyCatalogoApi.Http.Send(new HttpRequestMessage(HttpMethod.Get, p.Url), HttpCompletionOption.ResponseHeadersRead))   // (30-11-2026, revision) sin leer el cuerpo entero antes del tope
                 {
                     RocolaOsSpotifyCatalogoApi.PortadaDe(p.Url);   // (el servidor de las portadas: Calienta abre su conexion al abrir el buscador)
                     if ((int)r.StatusCode == 200)
                     {
+                        long cl = r.Content.Headers.ContentLength ?? 0;
+                        if (cl > 4 * 1024 * 1024) throw new InvalidDataException("portada de mas de 4 MB");
                         byte[] b;
                         using (Stream s = r.Content.ReadAsStream())
                         using (MemoryStream m = new MemoryStream())

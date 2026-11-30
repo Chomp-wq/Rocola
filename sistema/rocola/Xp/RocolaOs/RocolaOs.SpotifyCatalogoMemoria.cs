@@ -158,7 +158,7 @@ namespace Rocola
                 lock (cerrojo)
                 {
                     guardadas++;
-                    if (totalBytes >= 0) { totalBytes += texto.Length - antes; if (antes == 0) totalArchivos++; }
+                    if (totalBytes >= 0) { totalBytes += new UTF8Encoding(false).GetByteCount(texto) - antes; if (antes == 0) totalArchivos++; }   // (30-11-2026, revision) bytes, no caracteres
                 }
             }
             catch (Exception ex) { RocolaOs.Apunta("spotify_catalogo", "memoria en disco: no se pudo guardar (" + ex.GetType().Name + ")"); }
