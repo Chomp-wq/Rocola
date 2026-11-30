@@ -98,6 +98,7 @@ namespace Rocola
         private SalidaNuevaAjusteAmp rocolaOsAjusteSenal;
         internal static volatile string RocolaOsAjusteDice = "";
         private volatile bool rocolaOsAjusteArmando;
+        private int rocolaOsAjusteGen;
 
         // EL RUIDO COMO SUENA LA MUSICA: mono y, con el modo billar, por el tramo de la B (como se mide: de dia y sin nada de XP)
         private static ISampleProvider RocolaOsAjusteRuido(bool billar)
@@ -119,6 +120,7 @@ namespace Rocola
             ParaPruebaBocinas(); RocolaOsBillar2ParaBandas();
             bool billar = localAuto;
             double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C;
+            int gen = Interlocked.Increment(ref rocolaOsAjusteGen);
             rocolaOsAjusteArmando = true; RocolaOsAjusteDice = "Preparando la señal...";
             RocolaOs.Hilo("salida-nueva-ajuste", ThreadPriority.AboveNormal, delegate
             {
@@ -128,16 +130,23 @@ namespace Rocola
                     ISampleProvider cal = RocolaOsAjusteRuido(billar);
                     RocolaOsMedidor m = new RocolaOsMedidor(SalidaNuevaAjusteAmp.Tasa);
                     float[] b = new float[8192]; long falta = 10L * SalidaNuevaAjusteAmp.Tasa * 2;
-                    while (falta > 0) { int r = cal.Read(b.AsSpan(0, (int)Math.Min(b.Length, falta))); if (r <= 0) break; m.Procesa(b, 0, r); falta -= r; }
+                    while (falta > 0)
+                    {
+                        if (gen != Volatile.Read(ref rocolaOsAjusteGen)) return;
+                        int r = cal.Read(b.AsSpan(0, (int)Math.Min(b.Length, falta))); if (r <= 0) break; m.Procesa(b, 0, r); falta -= r;
+                    }
+                    if (gen != Volatile.Read(ref rocolaOsAjusteGen)) return;
                     RocolaOsMedidaNueva med = new RocolaOsMedidaNueva(); m.Cierra(med);
                     double g = t - med.Lufs;
                     double tp = med.TpDb + g;
                     if (tp > c - 1.0) { g -= tp - (c - 1.0); tp = c - 1.0; }   // (el ruido no pasa del techo: con un techo muy bajo queda mas bajo que T)
                     SalidaNuevaAjusteAmp senal = new SalidaNuevaAjusteAmp(RocolaOsAjusteRuido(billar), g, t, c, tp, billar);
+                    if (gen != Volatile.Read(ref rocolaOsAjusteGen)) return;
                     if (nowPlaying != null || videoOn) { RocolaOsAjusteDice = "Empezó a sonar música: la señal no suena."; return; }
                     SalidaNuevaPruebaSonido p = SalidaNueva.EmpiezaPrueba(senal, "ajuste del amplificador", 1f, false);
                     if (p == null) { RocolaOsAjusteDice = "No se pudo: la salida está ocupada o cerrada."; return; }
                     rocolaOsAjuste = p; rocolaOsAjusteSenal = senal; RocolaOsAjusteDice = "";
+                    if (gen != Volatile.Read(ref rocolaOsAjusteGen)) { rocolaOsAjuste = null; p.Para(); RocolaOsAjusteDice = "Se paró."; return; }
                     RocolaOs.Apunta(SalidaNueva.NombreFuncion, "senal para ajustar el amplificador: ruido rosa en mono a " + t.ToString("0", CultureInfo.InvariantCulture) + " LUFS"
                         + (billar ? " con la curva del billar" : "") + " (pico real " + tp.ToString("0.0", CultureInfo.InvariantCulture) + " dBTP) y rafagas de 80 Hz y 1 kHz con el pico en "
                         + c.ToString("0", CultureInfo.InvariantCulture) + " dBFS, con el volumen digital en 0 dB");
@@ -149,6 +158,7 @@ namespace Rocola
         }
         internal void RocolaOsAjustePara()
         {
+            Interlocked.Increment(ref rocolaOsAjusteGen);
             SalidaNuevaPruebaSonido p = rocolaOsAjuste; rocolaOsAjuste = null;
             if (p != null && p.Sonando) { p.Para(); RocolaOsAjusteDice = "Se paró."; }
         }

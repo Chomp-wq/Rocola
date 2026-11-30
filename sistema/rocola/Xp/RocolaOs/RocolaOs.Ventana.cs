@@ -150,17 +150,19 @@ namespace Rocola
                     // Escape cierra, como en Ctrl+F3 (la hoja mira las teclas antes que las piezas: KeyPreview)
                     dlg.TeclaAntes += delegate (PulsoTecla ke) { if (ke.KeyCode == Tecla.Escape) dlg.Close(); };
                     MonedaTambienAqui(dlg);   // y una moneda con la ventana abierta tambien cuenta
-                    Reloj tic = new Reloj("RocolaOs:ventana", null);
-                    tic.Interval = 500;
-                    tic.Tick += delegate
+                    using (Reloj tic = new Reloj("RocolaOs:ventana", null))
                     {
-                        foreach (RocolaOsPagina p in paginas)
-                            if (p.CadaMedioSegundo != null) try { p.CadaMedioSegundo(); } catch (Exception ex) { RocolaOs.Falla("ventana", "cada medio segundo", ex); }
-                    };
-                    tic.Start();
-                    RocolaOs.Apunta("ventana", "Ctrl+F4 abierta");
-                    dlg.MuestraModal(this);
-                    tic.Stop(); tic.Dispose();
+                        tic.Interval = 500;
+                        tic.Tick += delegate
+                        {
+                            foreach (RocolaOsPagina p in paginas)
+                                if (p.CadaMedioSegundo != null) try { p.CadaMedioSegundo(); } catch (Exception ex) { RocolaOs.Falla("ventana", "cada medio segundo", ex); }
+                        };
+                        tic.Start();
+                        RocolaOs.Apunta("ventana", "Ctrl+F4 abierta");
+                        dlg.MuestraModal(this);
+                        tic.Stop();
+                    }
                 }
             }
             catch (Exception ex) { RocolaOs.Falla("ventana", "Ctrl+F4", ex); }

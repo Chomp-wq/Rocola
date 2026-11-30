@@ -334,19 +334,22 @@ namespace Rocola
                 q.TeclaAntes += delegate (PulsoTecla ke) { if (ke.KeyCode == Tecla.Escape) { bien = false; q.Close(); } };
                 MonedaTambienAqui(q);
                 long desde = Environment.TickCount64;
-                Reloj r = new Reloj("RocolaOs:pantalla-prueba", null); r.Interval = 1000;
-                r.Tick += delegate
+                using (Reloj r = new Reloj("RocolaOs:pantalla-prueba", null))
                 {
-                    // POR EL RELOJ, no por la cuenta de avisos: si con el modo nuevo la rocola pinta a tirones (un cuadro de segundos), los avisos de
-                    // 1 s llegan tarde y la vuelta sola tardaria mucho mas de 15 s
-                    quedan = RocolaOs.PantallaPruebaSegundos - (int)((Environment.TickCount64 - desde) / 1000);
-                    if (quedan <= 0) { r.Stop(); bien = false; RocolaOs.Apunta(RocolaOs.NombrePantalla, "prueba de " + nuevo.Clave + ": nadie contesto en " + RocolaOs.PantallaPruebaSegundos + " s"); q.Close(); return; }
-                    bNo.Text = "No (vuelve en " + quedan + " s)"; bNo.Invalidate();
-                };
-                r.Start();
-                RocolaOs.Apunta(RocolaOs.NombrePantalla, "prueba de " + nuevo.Clave + ": «¿Se ve bien?»");
-                q.MuestraModal(x.Dlg);
-                r.Stop(); r.Dispose();
+                    r.Interval = 1000;
+                    r.Tick += delegate
+                    {
+                        // POR EL RELOJ, no por la cuenta de avisos: si con el modo nuevo la rocola pinta a tirones (un cuadro de segundos), los avisos de
+                        // 1 s llegan tarde y la vuelta sola tardaria mucho mas de 15 s
+                        quedan = RocolaOs.PantallaPruebaSegundos - (int)((Environment.TickCount64 - desde) / 1000);
+                        if (quedan <= 0) { r.Stop(); bien = false; RocolaOs.Apunta(RocolaOs.NombrePantalla, "prueba de " + nuevo.Clave + ": nadie contesto en " + RocolaOs.PantallaPruebaSegundos + " s"); q.Close(); return; }
+                        bNo.Text = "No (vuelve en " + quedan + " s)"; bNo.Invalidate();
+                    };
+                    r.Start();
+                    RocolaOs.Apunta(RocolaOs.NombrePantalla, "prueba de " + nuevo.Clave + ": «¿Se ve bien?»");
+                    q.MuestraModal(x.Dlg);
+                    r.Stop();
+                }
             }
             return bien;
         }

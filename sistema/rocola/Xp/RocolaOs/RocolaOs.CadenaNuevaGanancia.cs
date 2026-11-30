@@ -29,20 +29,20 @@ namespace Rocola
         internal const int RocolaOsSpotifyMinimo = 5;
 
         // la ponderacion K (dB) en el centro de cada tercio, a esa tasa (para estimar lo que cambia la sonoridad)
-        private static double[] rocolaOsKw; private static int rocolaOsKwTasa;
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, double[]> rocolaOsKwPorTasa = new System.Collections.Concurrent.ConcurrentDictionary<int, double[]>();
         internal static double[] RocolaOsKPesoDb(int tasa)
         {
-            double[] k = rocolaOsKw;
-            if (k != null && rocolaOsKwTasa == tasa) return k;
-            double[] e1 = MedidorBs1770.Estante(tasa), e2 = MedidorBs1770.PasoAlto(tasa);
-            k = new double[RocolaOsMedidaNueva.Bandas];
-            for (int b = 0; b < k.Length; b++)
+            return rocolaOsKwPorTasa.GetOrAdd(tasa, delegate (int t)
             {
-                double f = RocolaOsMedidaNueva.Hz(b);
-                k[b] = f < 0.5 * tasa ? EcualizadorDueno.MagDb(e1, 0, 2 * Math.PI * f / tasa) + EcualizadorDueno.MagDb(e2, 0, 2 * Math.PI * f / tasa) : -200;
-            }
-            rocolaOsKwTasa = tasa; rocolaOsKw = k;
-            return k;
+                double[] e1 = MedidorBs1770.Estante(t), e2 = MedidorBs1770.PasoAlto(t);
+                double[] k = new double[RocolaOsMedidaNueva.Bandas];
+                for (int b = 0; b < k.Length; b++)
+                {
+                    double f = RocolaOsMedidaNueva.Hz(b);
+                    k[b] = f < 0.5 * t ? EcualizadorDueno.MagDb(e1, 0, 2 * Math.PI * f / t) + EcualizadorDueno.MagDb(e2, 0, 2 * Math.PI * f / t) : -200;
+                }
+                return k;
+            });
         }
         private static double[] RocolaOsHzTercios()
         {

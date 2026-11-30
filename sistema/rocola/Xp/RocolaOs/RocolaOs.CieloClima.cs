@@ -48,12 +48,22 @@ namespace Rocola
         internal RocolaOsClima(RocolaOsClimaTipo tipo, int codigo, float nubes, float lluvia, float viento, float direccion, float temperatura, float visibilidad,
                                bool deDia, DateTime medida, bool forzado, string fuente, string estacion, float km)
         {
-            Fuente = fuente ?? ""; Estacion = estacion ?? ""; Km = km;
-            Tipo = tipo; Codigo = codigo; Nubes = Math.Max(0f, Math.Min(1f, nubes)); Lluvia = Math.Max(0f, lluvia); Viento = Math.Max(0f, viento);
-            Direccion = direccion; Temperatura = temperatura; Visibilidad = visibilidad; DeDia = deDia; Medida = medida; Forzado = forzado;
+            Fuente = fuente ?? ""; Estacion = estacion ?? ""; Km = float.IsFinite(km) ? km : 0f;
+            float nc = float.IsFinite(nubes) ? nubes : 0f, ll = float.IsFinite(lluvia) ? lluvia : 0f, vi = float.IsFinite(viento) ? viento : 0f;
+            Tipo = tipo; Codigo = codigo; Nubes = Math.Max(0f, Math.Min(1f, nc)); Lluvia = Math.Max(0f, ll); Viento = Math.Max(0f, vi);
+            Direccion = float.IsFinite(direccion) ? direccion : 0f;
+            Temperatura = float.IsInfinity(temperatura) ? float.NaN : temperatura;
+            Visibilidad = float.IsInfinity(visibilidad) ? float.NaN : visibilidad;
+            DeDia = deDia; Medida = medida; Forzado = forzado;
         }
         // si todavia vale (3 h desde la medida; el forzado siempre)
-        internal bool Vigente(DateTime utcAhora) { return Forzado || (Tipo != RocolaOsClimaTipo.SinSaber && utcAhora >= Medida.AddMinutes(-10) && (utcAhora - Medida).TotalHours <= ValeHoras); }
+        internal bool Vigente(DateTime utcAhora)
+        {
+            if (Forzado) return true;
+            if (Tipo == RocolaOsClimaTipo.SinSaber || Medida == DateTime.MinValue) return false;
+            double mins = (utcAhora - Medida).TotalMinutes;
+            return mins >= -10 && mins <= ValeHoras * 60;
+        }
         internal RocolaOsClima AClimaConMedida(DateTime medida) { return new RocolaOsClima(Tipo, Codigo, Nubes, Lluvia, Viento, Direccion, Temperatura, Visibilidad, DeDia, medida, Forzado, Fuente, Estacion, Km); }   // (las pruebas)
         internal string Nombre { get { return NombreDe(Tipo); } }
         internal static string NombreDe(RocolaOsClimaTipo t)
@@ -197,8 +207,8 @@ namespace Rocola
         {
             JsonElement v; double d;
             if (!e.TryGetProperty(nombre, out v)) return siNo;
-            if (v.ValueKind == JsonValueKind.Number) return v.GetDouble();
-            if (v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out d)) return d;   // (get.geojs.io: entre comillas)
+            if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out d) && double.IsFinite(d)) return d;
+            if (v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out d) && double.IsFinite(d)) return d;   // (get.geojs.io: entre comillas)
             return siNo;
         }
     }
@@ -320,6 +330,7 @@ namespace Rocola
                     bool movido = !double.IsNaN(laAntes) && (Math.Abs(la - laAntes) > 0.01 || Math.Abs(lo - loAntes) > 0.01);
                     if (clima && climaForzado == null && LugarSabido && (ahora >= proximoClima || movido))   // (sin saber el lugar no se pide el clima de la Ciudad de Mexico)
                     {
+                        if (movido) climaOm = null;
                         bool ok = PideClima(la, lo);
                         proximoClima = DateTime.UtcNow.AddMinutes(ok ? ClimaCadaMin : (ClimaGuardado == null ? 2 : 5));
                     }

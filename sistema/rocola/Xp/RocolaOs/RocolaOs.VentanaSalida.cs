@@ -228,18 +228,21 @@ namespace Rocola
                     q.TeclaAntes += delegate (PulsoTecla ke) { if (ke.KeyCode == Tecla.Escape) { bien = false; q.Close(); } };
                     MonedaTambienAqui(q);
                     long desde = Environment.TickCount64;
-                    Reloj r = new Reloj("RocolaOs:salida-prueba", null); r.Interval = 1000;
-                    r.Tick += delegate
+                    using (Reloj r = new Reloj("RocolaOs:salida-prueba", null))
                     {
-                        // (por el reloj, como la prueba de la hoja Pantalla)
-                        quedan = RocolaOs.SalidaPruebaSegundos - (int)((Environment.TickCount64 - desde) / 1000);
-                        if (quedan <= 0) { r.Stop(); bien = false; RocolaOs.Apunta(RocolaOs.NombreSalida, "prueba de " + p.Nueva + ": nadie contesto en " + RocolaOs.SalidaPruebaSegundos + " s"); q.Close(); return; }
-                        bNo.Text = "No (vuelve en " + quedan + " s)"; bNo.Invalidate();
-                    };
-                    r.Start();
-                    RocolaOs.Apunta(RocolaOs.NombreSalida, "prueba de " + p.Nueva + ": «¿Se oye bien?»");
-                    q.MuestraModal(this);
-                    r.Stop(); r.Dispose();
+                        r.Interval = 1000;
+                        r.Tick += delegate
+                        {
+                            // (por el reloj, como la prueba de la hoja Pantalla)
+                            quedan = RocolaOs.SalidaPruebaSegundos - (int)((Environment.TickCount64 - desde) / 1000);
+                            if (quedan <= 0) { r.Stop(); bien = false; RocolaOs.Apunta(RocolaOs.NombreSalida, "prueba de " + p.Nueva + ": nadie contesto en " + RocolaOs.SalidaPruebaSegundos + " s"); q.Close(); return; }
+                            bNo.Text = "No (vuelve en " + quedan + " s)"; bNo.Invalidate();
+                        };
+                        r.Start();
+                        RocolaOs.Apunta(RocolaOs.NombreSalida, "prueba de " + p.Nueva + ": «¿Se oye bien?»");
+                        q.MuestraModal(this);
+                        r.Stop();
+                    }
                 }
             }
             finally

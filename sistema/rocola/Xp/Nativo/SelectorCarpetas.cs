@@ -27,9 +27,10 @@ namespace Rocola
         public Resultado MuestraModal(object duena)
         {
             using (Hoja h = new Hoja(MarcoXp.Dialogo))
+            using (Letra fn = Letra.EnPuntos(Letras.Resuelve("Tahoma"), 8f))
             {
                 h.Text = "Buscar carpeta";
-                h.Font = Letra.EnPuntos(Letras.Resuelve("Tahoma"), 8f);
+                h.Font = fn;
                 h.ClientSize = new Size(314, 322);
                 Rotulo d = new Rotulo();
                 d.SetBounds(12, 9, 290, 40); d.UseMnemonic = false; d.Text = Description ?? ""; d.BackColor = Color.Transparent;

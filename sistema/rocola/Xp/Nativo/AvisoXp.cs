@@ -28,7 +28,9 @@ namespace Rocola
         {
             Console.Error.WriteLine("[Aviso] " + titulo + ": " + texto);
             if (PantallaRocola.Hilo != null && !PantallaRocola.EnSuHilo) return Resultado.OK;
-            using (AvisoXp c = new AvisoXp(texto ?? "", titulo ?? "", icono)) return c.MuestraModal(duena);
+            using (AvisoXp c = new AvisoXp(texto ?? "", titulo ?? "", icono))
+                try { return c.MuestraModal(duena); }
+                finally { c.Font?.Dispose(); }
         }
 
         private readonly IconoAviso icono;

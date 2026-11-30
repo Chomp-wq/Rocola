@@ -113,12 +113,15 @@ namespace Rocola
                 bAjuste.Click += delegate { try { RocolaOsSalidaNuevaHojaAjuste(x); } catch (Exception ex) { RocolaOs.Falla(SalidaNueva.NombreFuncion, "la hoja de ajustar el amplificador", ex); } pinta(); };
                 q.TeclaAntes += delegate (PulsoTecla ke) { if (ke.KeyCode == Tecla.Escape) q.Close(); };
                 MonedaTambienAqui(q);
-                Reloj r = new Reloj("RocolaOs:salida-nueva-hoja", null); r.Interval = 500;
-                r.Tick += delegate { try { pinta(); } catch { } };
-                r.Start();
-                pinta();
-                q.MuestraModal(this);
-                r.Stop(); r.Dispose();
+                using (Reloj r = new Reloj("RocolaOs:salida-nueva-hoja", null))
+                {
+                    r.Interval = 500;
+                    r.Tick += delegate { try { pinta(); } catch { } };
+                    r.Start();
+                    pinta();
+                    q.MuestraModal(this);
+                    r.Stop();
+                }
             }
         }
 
@@ -190,12 +193,15 @@ namespace Rocola
                 };
                 q.TeclaAntes += delegate (PulsoTecla ke) { if (ke.KeyCode == Tecla.Escape) q.Close(); };
                 MonedaTambienAqui(q);
-                Reloj r = new Reloj("RocolaOs:salida-nueva-mide", null); r.Interval = 500;
-                r.Tick += delegate { try { pinta(); } catch { } };
-                r.Start();
-                pinta();
-                q.MuestraModal(this);
-                r.Stop(); r.Dispose();
+                using (Reloj r = new Reloj("RocolaOs:salida-nueva-mide", null))
+                {
+                    r.Interval = 500;
+                    r.Tick += delegate { try { pinta(); } catch { } };
+                    r.Start();
+                    pinta();
+                    q.MuestraModal(this);
+                    r.Stop();
+                }
             }
         }
 
@@ -258,13 +264,15 @@ namespace Rocola
                 };
                 q.TeclaAntes += delegate (PulsoTecla ke) { if (ke.KeyCode == Tecla.Escape) q.Close(); };
                 MonedaTambienAqui(q);
-                Reloj r = new Reloj("RocolaOs:salida-nueva-ajuste", null); r.Interval = 250;
-                r.Tick += delegate { try { pinta(); } catch { } };
-                r.Start();
-                pinta();
-                q.MuestraModal(this);
-                r.Stop(); r.Dispose();
-                RocolaOsAjustePara();   // (cerrar la hoja para la senal)
+                using (Reloj r = new Reloj("RocolaOs:salida-nueva-ajuste", null))
+                {
+                    r.Interval = 250;
+                    r.Tick += delegate { try { pinta(); } catch { } };
+                    r.Start();
+                    pinta();
+                    try { q.MuestraModal(this); }
+                    finally { r.Stop(); RocolaOsAjustePara(); }   // (cerrar la hoja para la senal)
+                }
             }
         }
     }

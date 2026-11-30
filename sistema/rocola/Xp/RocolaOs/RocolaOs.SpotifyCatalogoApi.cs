@@ -600,6 +600,7 @@ namespace Rocola
             using (d0)
             {
                 disco = LeeDisco(d0.RootElement, null);
+                if (disco == null) return null;
                 disco.Canciones = new List<RocolaOsSpotifyCatalogoCancion>();
                 JsonElement t;
                 total = 0;

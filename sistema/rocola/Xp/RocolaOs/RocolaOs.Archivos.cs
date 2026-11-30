@@ -157,7 +157,8 @@ namespace Rocola
             string r = Real(d) ?? d;
             return new RocolaOsRaiz { Nombre = "Papelera", Ruta = r, Escribe = false, Tipo = TPapelera, Clave = "papelera:" + r };
         }
-        private static readonly object cerrojo = new object();
+        private static readonly object cerrojo = new object(), cerrojoMontaje = new object();
+        private static int usbGen;
         private static List<RocolaOsRaiz> usbs = new List<RocolaOsRaiz>();
         private static readonly List<string> montadas = new List<string>();
         internal static RocolaOsRaiz[] Usbs { get { lock (cerrojo) return usbs.ToArray(); } }
@@ -192,67 +193,80 @@ namespace Rocola
         }
         private static List<RocolaOsRaiz> UsbsDelSistema()
         {
+            int gen = Volatile.Read(ref usbGen);
             List<RocolaOsRaiz> l = new List<RocolaOsRaiz>();
-            Dictionary<string, string> montaje = new Dictionary<string, string>(StringComparer.Ordinal);   // /dev/sdb1 -> donde
-            try
+            lock (cerrojoMontaje)
             {
-                foreach (string ln in File.ReadAllLines("/proc/mounts"))
+                if (gen != Volatile.Read(ref usbGen)) return l;
+                Dictionary<string, string> montaje = new Dictionary<string, string>(StringComparer.Ordinal);   // /dev/sdb1 -> donde
+                try
                 {
-                    string[] c = ln.Split(' ');
-                    if (c.Length > 2 && c[0].StartsWith("/dev/", StringComparison.Ordinal) && !montaje.ContainsKey(c[0])) montaje[c[0]] = c[1].Replace("\\040", " ");
+                    foreach (string ln in File.ReadAllLines("/proc/mounts"))
+                    {
+                        string[] c = ln.Split(' ');
+                        if (c.Length > 2 && c[0].StartsWith("/dev/", StringComparison.Ordinal) && !montaje.ContainsKey(c[0])) montaje[c[0]] = c[1].Replace("\\040", " ");
+                    }
                 }
-            }
-            catch { }
-            string[] bloques;
-            try { bloques = Directory.GetDirectories("/sys/class/block"); } catch { return l; }
-            Array.Sort(bloques, StringComparer.Ordinal);
-            foreach (string b in bloques)
-            {
-                string dev = Path.GetFileName(b);
-                if (dev.StartsWith("loop", StringComparison.Ordinal) || dev.StartsWith("ram", StringComparison.Ordinal) || dev.StartsWith("zram", StringComparison.Ordinal)) continue;
-                bool particion = File.Exists(Path.Combine(b, "partition"));
-                string real = Real(b) ?? b;
-                string disco = particion ? Path.GetFileName(Path.GetDirectoryName(real)) : dev;
-                // un disco entero con particiones no se usa (se usan sus particiones)
-                if (!particion) { bool tiene = false; try { foreach (string h in Directory.GetDirectories(real)) if (File.Exists(Path.Combine(h, "partition"))) { tiene = true; break; } } catch { } if (tiene) continue; }
-                string rem = Lee("/sys/class/block/" + disco + "/removable");
-                bool usb = rem == "1" || real.Contains("/usb", StringComparison.Ordinal);
-                if (!usb) continue;
-                string donde;
-                bool nuestra = false;
-                if (montaje.TryGetValue("/dev/" + dev, out donde))
+                catch { }
+                string[] bloques;
+                try { bloques = Directory.GetDirectories("/sys/class/block"); } catch { return l; }
+                Array.Sort(bloques, StringComparer.Ordinal);
+                foreach (string b in bloques)
                 {
-                    if (donde == "/" || donde.StartsWith("/rocola/datos", StringComparison.Ordinal) || donde == "/boot") continue;   // (Rocola OS arrancado desde esa USB)
+                    if (gen != Volatile.Read(ref usbGen)) break;
+                    string dev = Path.GetFileName(b);
+                    if (dev.StartsWith("loop", StringComparison.Ordinal) || dev.StartsWith("ram", StringComparison.Ordinal) || dev.StartsWith("zram", StringComparison.Ordinal)) continue;
+                    bool particion = File.Exists(Path.Combine(b, "partition"));
+                    string real = Real(b) ?? b;
+                    string disco = particion ? Path.GetFileName(Path.GetDirectoryName(real)) : dev;
+                    // un disco entero con particiones no se usa (se usan sus particiones)
+                    if (!particion) { bool tiene = false; try { foreach (string h in Directory.GetDirectories(real)) if (File.Exists(Path.Combine(h, "partition"))) { tiene = true; break; } } catch { } if (tiene) continue; }
+                    string rem = Lee("/sys/class/block/" + disco + "/removable");
+                    bool usb = rem == "1" || real.Contains("/usb", StringComparison.Ordinal);
+                    if (!usb) continue;
+                    string donde;
+                    bool nuestra = false;
+                    if (montaje.TryGetValue("/dev/" + dev, out donde))
+                    {
+                        if (donde == "/" || donde.StartsWith("/rocola/datos", StringComparison.Ordinal) || donde == "/boot") continue;   // (Rocola OS arrancado desde esa USB)
+                    }
+                    else
+                    {
+                        donde = RocolaOs.Run("rocola-xp/usb/" + dev);
+                        try { Directory.CreateDirectory(donde); } catch { continue; }
+                        string sal; int r = CorreOrden("mount", new[] { "-o", "ro,nosuid,nodev,noexec", "/dev/" + dev, donde }, 15000, out sal);
+                        if (r != 0) { try { Directory.Delete(donde); } catch { } continue; }   // (sin sistema de archivos que se entienda)
+                        if (gen != Volatile.Read(ref usbGen))
+                        {
+                            string _; if (CorreOrden("umount", new[] { donde }, 15000, out _) == 0) try { Directory.Delete(donde); } catch { }
+                            break;
+                        }
+                        nuestra = true;
+                        lock (cerrojo) if (!montadas.Contains(donde)) montadas.Add(donde);
+                        RocolaOs.Apunta(Nombre, "USB " + dev + " montada de solo lectura");
+                    }
+                    string rd = Real(donde) ?? donde;
+                    long tam = 0; long.TryParse(Lee(b + "/size"), out tam);
+                    l.Add(new RocolaOsRaiz { Nombre = "USB " + dev + (tam > 0 ? " (" + Medida(tam * 512) + ")" : ""), Ruta = rd, Montada = nuestra ? donde : null, Clave = "/dev/" + dev });
                 }
-                else
-                {
-                    donde = RocolaOs.Run("rocola-xp/usb/" + dev);
-                    try { Directory.CreateDirectory(donde); } catch { continue; }
-                    string sal; int r = CorreOrden("mount", new[] { "-o", "ro,nosuid,nodev,noexec", "/dev/" + dev, donde }, 15000, out sal);
-                    if (r != 0) { try { Directory.Delete(donde); } catch { } continue; }   // (sin sistema de archivos que se entienda)
-                    nuestra = true;
-                    lock (cerrojo) if (!montadas.Contains(donde)) montadas.Add(donde);
-                    RocolaOs.Apunta(Nombre, "USB " + dev + " montada de solo lectura");
-                }
-                string rd = Real(donde) ?? donde;
-                long tam = 0; long.TryParse(Lee(b + "/size"), out tam);
-                l.Add(new RocolaOsRaiz { Nombre = "USB " + dev + (tam > 0 ? " (" + Medida(tam * 512) + ")" : ""), Ruta = rd, Montada = nuestra ? donde : null, Clave = "/dev/" + dev });
             }
             return l;
         }
         // al cerrar la ventana: las que monto la rocola, fuera (en un hilo)
         internal static void Desmonta()
         {
+            Interlocked.Increment(ref usbGen);
             string[] m; lock (cerrojo) { m = montadas.ToArray(); montadas.Clear(); usbs = new List<RocolaOsRaiz>(); }
             if (m.Length == 0) return;
             RocolaOs.Hilo("archivos-desmonta", delegate
             {
-                foreach (string d in m)
-                {
-                    string sal; int r = CorreOrden("umount", new[] { d }, 15000, out sal);
-                    if (r == 0) try { Directory.Delete(d); } catch { }
-                    else RocolaOs.Apunta(Nombre, "no se pudo desmontar " + d + ": " + sal.Trim());
-                }
+                lock (cerrojoMontaje)
+                    foreach (string d in m)
+                    {
+                        string sal; int r = CorreOrden("umount", new[] { d }, 15000, out sal);
+                        if (r == 0) try { Directory.Delete(d); } catch { }
+                        else RocolaOs.Apunta(Nombre, "no se pudo desmontar " + d + ": " + sal.Trim());
+                    }
             });
         }
         private static string Lee(string ruta) { try { return File.ReadAllText(ruta).Trim(); } catch { return ""; } }
@@ -261,13 +275,18 @@ namespace Rocola
             salida = "";
             try
             {
-                ProcessStartInfo si = new ProcessStartInfo(orden) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+                ProcessStartInfo si = new ProcessStartInfo(orden) { UseShellExecute = false, RedirectStandardOutput = false, RedirectStandardError = true };
                 foreach (string a in args) si.ArgumentList.Add(a);
                 using (Process p = Process.Start(si))
                 {
-                    string e = p.StandardError.ReadToEnd();
-                    if (!p.WaitForExit(ms)) { try { p.Kill(); } catch { } salida = "no acabo"; return -1; }
-                    salida = e; return p.ExitCode;
+                    if (p == null) { salida = "no arranco"; return -2; }
+                    System.Text.StringBuilder err = new System.Text.StringBuilder();
+                    p.ErrorDataReceived += delegate (object o, DataReceivedEventArgs e) { if (e.Data != null) lock (err) if (err.Length < 4000) err.AppendLine(e.Data); };
+                    p.BeginErrorReadLine();
+                    if (!p.WaitForExit(ms)) { try { p.Kill(true); } catch { } try { p.WaitForExit(1000); } catch { } salida = "no acabo"; return -1; }
+                    p.WaitForExit();
+                    lock (err) salida = err.ToString();
+                    return p.ExitCode;
                 }
             }
             catch (Exception ex) { salida = ex.Message; return -2; }
@@ -420,14 +439,21 @@ namespace Rocola
         {
             if (raiz == null || !raiz.Escribe) return "Ahí no se escribe.";
             string e = NombreNoVale(nuevo); if (e != null) return e;
-            string dir = Path.GetDirectoryName(ruta);
-            if (!Dentro(raiz.Ruta, dir) || ruta == raiz.Ruta) return "Eso no se renombra.";
+            string limp = ruta == null ? "" : ruta.TrimEnd('/');
+            string nom = Path.GetFileName(limp);
+            string dir = Path.GetDirectoryName(limp);
+            string dirReal = Real(dir);
+            string pap = Real(RocolaOsPapelera.Dir);
+            string cual = dirReal != null ? dirReal.TrimEnd('/') + "/" + nom : null;
+            if (string.IsNullOrEmpty(nom) || nom == "." || nom == ".." || dirReal == null || !Dentro(raiz.Ruta, dir) || limp == raiz.Ruta.TrimEnd('/')
+                || (pap != null && cual != null && (cual == pap || cual.StartsWith(pap + "/", StringComparison.Ordinal))))
+                return "Eso no se renombra.";
             string destino = Path.Combine(dir, nuevo);
             if (File.Exists(destino) || Directory.Exists(destino) || EsEnlace(destino)) return "Ya hay algo que se llama así.";
             try
             {
-                FileAttributes a = File.GetAttributes(ruta);
-                if ((a & FileAttributes.Directory) != 0 && (a & FileAttributes.ReparsePoint) == 0) Directory.Move(ruta, destino); else File.Move(ruta, destino);
+                FileAttributes a = File.GetAttributes(limp);
+                if ((a & FileAttributes.Directory) != 0 && (a & FileAttributes.ReparsePoint) == 0) Directory.Move(limp, destino); else File.Move(limp, destino);
                 // (si con el nombre nuevo es una llave, 0600; si deja de serlo, se queda como estaba: nada se abre de mas)
                 if ((a & FileAttributes.Directory) == 0 && (a & FileAttributes.ReparsePoint) == 0 && EsLlave(destino, raiz.Ruta)) Permisos(destino, true);
                 return null;
@@ -437,17 +463,24 @@ namespace Rocola
         internal static string Borra(RocolaOsRaiz raiz, string ruta)
         {
             if (raiz == null || !raiz.Escribe) return "Ahí no se borra.";
-            string dir = Path.GetDirectoryName(ruta);
-            if (!Dentro(raiz.Ruta, dir) || Real(dir) == null || ruta.TrimEnd('/') == raiz.Ruta.TrimEnd('/')) return "Eso no se borra.";
+            string limp = ruta == null ? "" : ruta.TrimEnd('/');
+            string nom = Path.GetFileName(limp);
+            string dir = Path.GetDirectoryName(limp);
+            string dirReal = Real(dir);
+            string pap = Real(RocolaOsPapelera.Dir);
+            string cual = dirReal != null ? dirReal.TrimEnd('/') + "/" + nom : null;
+            if (string.IsNullOrEmpty(nom) || nom == "." || nom == ".." || dirReal == null || !Dentro(raiz.Ruta, dir) || limp == raiz.Ruta.TrimEnd('/')
+                || (pap != null && cual != null && (cual == pap || cual.StartsWith(pap + "/", StringComparison.Ordinal))))
+                return "Eso no se borra.";
             try
             {
-                FileAttributes a = File.GetAttributes(ruta);
+                FileAttributes a = File.GetAttributes(limp);
                 if ((a & FileAttributes.Directory) != 0 && (a & FileAttributes.ReparsePoint) == 0)
                 {
-                    if (Directory.EnumerateFileSystemEntries(ruta).GetEnumerator().MoveNext()) return "La carpeta no está vacía: aquí solo se borran carpetas vacías.";
-                    Directory.Delete(ruta, false);
+                    if (Directory.EnumerateFileSystemEntries(limp).GetEnumerator().MoveNext()) return "La carpeta no está vacía: aquí solo se borran carpetas vacías.";
+                    Directory.Delete(limp, false);
                 }
-                else File.Delete(ruta);   // (un enlace: se borra el enlace, no a donde apunta)
+                else File.Delete(limp);   // (un enlace: se borra el enlace, no a donde apunta)
                 return null;
             }
             catch (Exception ex) { return "No se pudo: " + ex.Message; }

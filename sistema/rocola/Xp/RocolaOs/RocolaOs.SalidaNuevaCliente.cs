@@ -169,6 +169,7 @@ namespace Rocola
             tipo = TipoDe(f);
             if (tipo == 0) throw new ErrorAlsa(-ErrorAlsa.EINVAL, "salida_nueva: formato " + f.Encoding + " de " + f.BitsPerSample + " bits", true);
             if (TasaIn < 4000 || TasaIn > 384000) throw new ErrorAlsa(-ErrorAlsa.EINVAL, "salida_nueva: frecuencia " + TasaIn, true);
+            if (TasaIn != Tasa && CalculaEtapas(TasaIn, Tasa) == null) throw new ErrorAlsa(-ErrorAlsa.EINVAL, "salida_nueva: frecuencia " + TasaIn + " no soportada", true);
             CuadrosPeriodoIn = Math.Max(1, cuadrosBloque);
             CuadrosBuferIn = Math.Max(2, cuadrosBloque * Math.Max(2, bloques));
             capacidad = (int)Math.Min(int.MaxValue / 4, (long)Math.Ceiling(CuadrosBuferIn * (double)Tasa / TasaIn) + 1024);   // (lo de XP y un poco: la latencia no crece)
@@ -211,17 +212,21 @@ namespace Rocola
             tramosIn[nTramos] = tramoIn; tramosOut[nTramos] = tramoOut; nTramos++;
             Tramos++;
         }
+        private static int[] CalculaEtapas(int tasaIn, int tasaOut)
+        {
+            if (SalidaNuevaEtapa.SePuede(tasaIn, tasaOut)) return new int[] { tasaOut };
+            int medio = tasaIn < tasaOut ? tasaIn * 2 : tasaIn / 2;
+            while (!SalidaNuevaEtapa.SePuede(medio, tasaOut) && medio > 4000 && medio < 768000) medio = tasaIn < tasaOut ? medio * 2 : medio / 2;
+            if (!SalidaNuevaEtapa.SePuede(tasaIn, medio) || !SalidaNuevaEtapa.SePuede(medio, tasaOut)) return null;
+            return new int[] { medio, tasaOut };
+        }
         private SalidaNuevaEtapa[] Etapas()
         {
             if (etapas != null || TasaIn == Tasa) return etapas;
-            if (SalidaNuevaEtapa.SePuede(TasaIn, Tasa)) etapas = new SalidaNuevaEtapa[] { new SalidaNuevaEtapa(TasaIn, Tasa) };
-            else
-            {
-                // (8 kHz: la razon pasa de 4) en dos pasos, por la del medio
-                int medio = TasaIn < Tasa ? TasaIn * 2 : TasaIn / 2;
-                while (!SalidaNuevaEtapa.SePuede(medio, Tasa) && medio > 4000 && medio < 768000) medio = TasaIn < Tasa ? medio * 2 : medio / 2;
-                etapas = new SalidaNuevaEtapa[] { new SalidaNuevaEtapa(TasaIn, medio), new SalidaNuevaEtapa(medio, Tasa) };
-            }
+            int[] pasos = CalculaEtapas(TasaIn, Tasa);
+            if (pasos == null) throw new ErrorAlsa(-ErrorAlsa.EINVAL, "salida_nueva: frecuencia " + TasaIn + " no soportada", true);
+            if (pasos.Length == 1) etapas = new SalidaNuevaEtapa[] { new SalidaNuevaEtapa(TasaIn, pasos[0]) };
+            else etapas = new SalidaNuevaEtapa[] { new SalidaNuevaEtapa(TasaIn, pasos[0]), new SalidaNuevaEtapa(pasos[0], pasos[1]) };
             return etapas;
         }
 

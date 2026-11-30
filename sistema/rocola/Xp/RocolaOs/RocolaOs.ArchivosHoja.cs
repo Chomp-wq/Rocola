@@ -269,13 +269,19 @@ namespace Rocola
                 string dest = null; bool aPapelera = false;
                 enHilo("copia", delegate
                 {
+                    RocolaOsTirado t = null;
                     if (reemplaza && File.Exists(destino) && !RocolaOsArchivos.EsEnlace(destino))
                     {
-                        RocolaOsTirado t; string rp = RocolaOsPapelera.Manda(datos, destino, out t);
+                        string rp = RocolaOsPapelera.Manda(datos, destino, out t);
                         if (rp != null) return "El de antes no se pudo mandar a la papelera: " + rp;
                         aPapelera = true;
                     }
                     string r = RocolaOsArchivos.Copia(origen, ruta, datos, dDest, false, out dest);
+                    if (r != null)
+                    {
+                        if (t != null) { string rq; bool ro; RocolaOsPapelera.Devuelve(t, out rq, out ro); aPapelera = false; }
+                        return r;
+                    }
                     if (aPapelera) { int v, p; RocolaOsPapelera.Purga(RocolaOsPapelera.AhoraMs, RocolaOsPapelera.TopeBytes, out v, out p); }
                     return r;
                 }, delegate (string r)
@@ -535,12 +541,15 @@ namespace Rocola
                 bCierra.Click += delegate { if (puedeCerrar()) q.Close(); };
                 q.Controls.Add(ed); q.Controls.Add(bGuarda); q.Controls.Add(bMuestra); q.Controls.Add(bCierra); q.Controls.Add(lT); q.Controls.Add(lD); q.Controls.Add(lE);
                 q.TeclaAntes += delegate (PulsoTecla ke) { if (ke.KeyCode == Tecla.Escape) { if (puedeCerrar()) q.Close(); } };
-                Reloj r = new Reloj("RocolaOs:archivos-editor", null); r.Interval = 250; r.Tick += delegate { if (!lE.Text.StartsWith("Guardado", StringComparison.Ordinal) && !lE.Text.StartsWith("No ", StringComparison.Ordinal) && !lE.Text.StartsWith("Pasa", StringComparison.Ordinal)) info(); };
-                info(); r.Start();
-                // (SIN MonedaTambienAqui: aqui se escribe, y el monedero y el teclado son la misma tecla para la rocola: cada moneda seria una
-                // letra perdida -y un credito-. Con esta hoja abierta las monedas no cuentan; con la de Ctrl+F4 si)
-                q.MuestraModal(x.Dlg);
-                r.Stop(); r.Dispose();
+                using (Reloj r = new Reloj("RocolaOs:archivos-editor", null))
+                {
+                    r.Interval = 250; r.Tick += delegate { if (!lE.Text.StartsWith("Guardado", StringComparison.Ordinal) && !lE.Text.StartsWith("No ", StringComparison.Ordinal) && !lE.Text.StartsWith("Pasa", StringComparison.Ordinal)) info(); };
+                    info(); r.Start();
+                    // (SIN MonedaTambienAqui: aqui se escribe, y el monedero y el teclado son la misma tecla para la rocola: cada moneda seria una
+                    // letra perdida -y un credito-. Con esta hoja abierta las monedas no cuentan; con la de Ctrl+F4 si)
+                    q.MuestraModal(x.Dlg);
+                    r.Stop();
+                }
                 if (guardado) res = "Guardado: " + ruta + (llave ? " (llave, permisos 0600)." : ".");
             }
             return res;

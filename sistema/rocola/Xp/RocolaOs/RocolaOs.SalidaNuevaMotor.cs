@@ -233,13 +233,33 @@ namespace Rocola
                     long tarjeta;
                     lock (cerrojoSonado) tarjeta = escritosTarjeta;
                     Mezcla(n, tarjeta);
-                    long r;
-                    unsafe { fixed (byte* p = bytes) r = pcm.Escribe(p, n); }
-                    if (r < 0) { Pierde((int)r, "snd_pcm_writei"); continue; }
+                    long escritos = 0; int esperaSinSitio = 0; bool falloWrite = false;
+                    unsafe
+                    {
+                        fixed (byte* pBase = bytes)
+                        {
+                            int bpc = 2 * pcm.BytesPorMuestra;
+                            while (escritos < n)
+                            {
+                                long r = pcm.Escribe(pBase + escritos * bpc, n - (int)escritos);
+                                if (r < 0) { Pierde((int)r, "snd_pcm_writei"); falloWrite = true; break; }
+                                if (r == 0)
+                                {
+                                    if (++esperaSinSitio >= 20) { Pierde(-SalidaNuevaPcm.EIO, "snd_pcm_writei (sin sitio)"); falloWrite = true; break; }
+                                    int w = pcm.Espera(50);
+                                    if (w < 0) { Pierde(w, "snd_pcm_wait"); falloWrite = true; break; }
+                                    continue;
+                                }
+                                esperaSinSitio = 0;
+                                escritos += r;
+                            }
+                        }
+                    }
+                    if (falloWrite) continue;
                     long d = pcm.Retraso();
                     lock (cerrojoSonado)
                     {
-                        escritosTarjeta += r;
+                        escritosTarjeta += escritos;
                         sonadoBase = d >= 0 ? Math.Max(sonadoBase, escritosTarjeta - d) : sonadoBase;
                         sonadoTs = Stopwatch.GetTimestamp();
                         sonando = pcm.Corriendo;
@@ -279,6 +299,7 @@ namespace Rocola
             Array.Clear(mezcla, 0, n * 2);
             ISalidaNuevaGenerador ex = Exclusiva;
             bool tal = ex != null;
+            bool conVol = ex is SalidaNuevaPruebaSonido ps ? ps.ConVolumenDelDueno : ExclusivaConVolumen;
             EscritosTarjetaSinCerrojo = tarjeta;
             if (cerosQuedan > 0) cerosQuedan -= n;   // (al abrir: 1 s de ceros; las fuentes esperan)
             else
@@ -290,7 +311,7 @@ namespace Rocola
             // el volumen del dueno (rampa de 10 ms) y la prueba
             float objetivo = mudo ? 0f : (float)Math.Pow(10.0, volumenDb / 20.0);
             if (GananciaPrueba != 1f) objetivo *= GananciaPrueba;
-            if (tal && !ExclusivaConVolumen) objetivo = 1f;   // (la medida: tal cual; una prueba de sonido puede pedir el volumen del dueno)
+            if (tal && !conVol) objetivo = 1f;   // (la medida: tal cual; una prueba de sonido puede pedir el volumen del dueno)
             float v0 = volActual;
             int rampa = v0 == objetivo ? 0 : Math.Min(n, Tasa / 100);
             int recortes = 0, sobre = 0; double pico = PicoMax;
@@ -301,6 +322,7 @@ namespace Rocola
                 for (int k = 0; k < 2; k++)
                 {
                     float x0 = mezcla[c * 2 + k];
+                    if (!float.IsFinite(x0)) { x0 = 0f; recortes++; }
                     float a0 = Math.Abs(x0);
                     if (a0 > antes) antes = a0;
                     if (a0 > techo) sobre++;                             // LA SALUD: sobre el techo de la cadena (solo se cuenta)

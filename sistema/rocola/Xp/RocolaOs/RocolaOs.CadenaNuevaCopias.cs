@@ -577,14 +577,20 @@ namespace Rocola
                 {
                     NoEsMp3.Rechaza(copia);
                     bool agudos = RocolaOsCadenasNuevas.Agudos && !localAuto;
-                    RocolaOsFuenteFlotante f = new RocolaOsFuenteFlotante(copia, agudos, true);
+                    RocolaOsFuenteFlotante f = new RocolaOsFuenteFlotante(copia, agudos, true, null, RocolaOsFichas.Valida(copia));
+                    s = f;
                     s = SellaFuenteAudio(copia, ini, ComoEstereo(f));
                     s = RocolaOsSinHuecos(copia, s, out como);
                     s = SinSilencios(copia, s);
                     Interlocked.Increment(ref RocolaOsCadenasNuevas.Flotantes);
-                    rocolaOsComoSeAbrio.AddOrUpdate(s, RocolaOsDescompresorFlotante.Motor + ", sin huecos: " + como + (f.ConRelleno ? ", con el relleno de huecos" : ""));
+                    rocolaOsComoSeAbrio.AddOrUpdate(s, RocolaOsDescompresorFlotante.Motor + ", sin huecos: " + como + (f.ConRelleno ? ", con el relleno de huecos" : "") + RocolaOsTapaTexto(f.Tapa));
                 }
-                else s = SinSilencios(copia, SinRelleno(copia, SellaFuenteAudio(copia, ini, ComoEstereo(new FileAudioSource(copia)))));
+                else
+                {
+                    FileAudioSource fa = new FileAudioSource(copia);
+                    s = fa;
+                    s = SinSilencios(copia, SinRelleno(copia, SellaFuenteAudio(copia, ini, ComoEstereo(fa))));
+                }
                 rocolaOsCopiaDe.AddOrUpdate(s, copia);
                 Interlocked.Increment(ref RocolaOsCopias.Sustituidas);
                 RocolaOsCopias.Apunta("suena la mejor copia: " + Path.GetFileName(pedida) + " -> " + copia);

@@ -98,32 +98,37 @@ namespace Rocola.Nativo
                 }
                 using (SKPaint p = new SKPaint { IsAntialias = false, Style = SKPaintStyle.Fill })
                 using (SKImage si = SKImage.FromPixels(fuente.Info, fuente.GetPixels(), fuente.RowBytes))
+                using (SKColorFilter cf = matriz != null ? SKColorFilter.CreateColorMatrix(MatrizColor.Skia(matriz)) : null)
                 {
                     if (si == null) return;
                     if (copia) p.BlendMode = SKBlendMode.Src;
-                    if (matriz != null) p.ColorFilter = SKColorFilter.CreateColorMatrix(MatrizColor.Skia(matriz));
-                    SKMatrix ctm = C.TotalMatrix;
-                    float kx = destino.Width / origen.Width, ky = destino.Height / origen.Height;
-                    if (kx == 1f && ky == 1f && ctm.ScaleX == 1f && ctm.ScaleY == 1f && ctm.SkewX == 0f && ctm.SkewY == 0f && ctm.Persp0 == 0f && ctm.Persp1 == 0f
-                        && Entero(destino.Left + ctm.TransX) && Entero(destino.Top + ctm.TransY) && Entero(origen.Left) && Entero(origen.Top))
+                    if (cf != null) p.ColorFilter = cf;
+                    try
                     {
-                        C.DrawImage(si, new SKRect(origen.Left - zx, origen.Top - zy, origen.Right - zx, origen.Bottom - zy), destino, new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None), p);
-                        return;
+                        SKMatrix ctm = C.TotalMatrix;
+                        float kx = destino.Width / origen.Width, ky = destino.Height / origen.Height;
+                        if (kx == 1f && ky == 1f && ctm.ScaleX == 1f && ctm.ScaleY == 1f && ctm.SkewX == 0f && ctm.SkewY == 0f && ctm.Persp0 == 0f && ctm.Persp1 == 0f
+                            && Entero(destino.Left + ctm.TransX) && Entero(destino.Top + ctm.TransY) && Entero(origen.Left) && Entero(origen.Top))
+                        {
+                            C.DrawImage(si, new SKRect(origen.Left - zx, origen.Top - zy, origen.Right - zx, origen.Bottom - zy), destino, new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None), p);
+                            return;
+                        }
+                        SKSamplingOptions muestreo = Muestreo(C, filtro, origen, destino);
+                        SKShaderTileMode tx = Modo(envoltura, true), ty = Modo(envoltura, false);
+                        // de la imagen a la caja de destino (en las coordenadas del dibujo), y del trozo a la imagen
+                        SKMatrix d = SKMatrix.CreateTranslation(destino.Left - origen.Left * kx, destino.Top - origen.Top * ky).PreConcat(SKMatrix.CreateScale(kx, ky));
+                        SKMatrix z = SKMatrix.CreateTranslation(zx, zy);
+                        if (medio) { PintaImagen(C, si, fuente, tx, ty, muestreo, ctm, d.PreConcat(z), destino, p); return; }
+                        // pantalla e imagen medio punto atras: del trozo a la pantalla = T(0,5) * ctm * d * T(-0,5) * z; y la caja, corrida
+                        // medio pixel menos 1/32 en la pantalla (el lienzo se corre para pintarla, y el dibujo de la imagen se compensa)
+                        SKMatrix total = SKMatrix.CreateTranslation(0.5f, 0.5f).PreConcat(ctm).PreConcat(d).PreConcat(SKMatrix.CreateTranslation(-0.5f, -0.5f)).PreConcat(z);
+                        SKMatrix corrida = SKMatrix.CreateTranslation(15f / 32f, 15f / 32f).PreConcat(ctm), inv;
+                        if (!corrida.TryInvert(out inv)) return;
+                        int n = C.Save();
+                        try { C.SetMatrix(in corrida); PintaImagen(C, si, fuente, tx, ty, muestreo, corrida, inv.PreConcat(total), destino, p); }
+                        finally { C.RestoreToCount(n); }
                     }
-                    SKSamplingOptions muestreo = Muestreo(C, filtro, origen, destino);
-                    SKShaderTileMode tx = Modo(envoltura, true), ty = Modo(envoltura, false);
-                    // de la imagen a la caja de destino (en las coordenadas del dibujo), y del trozo a la imagen
-                    SKMatrix d = SKMatrix.CreateTranslation(destino.Left - origen.Left * kx, destino.Top - origen.Top * ky).PreConcat(SKMatrix.CreateScale(kx, ky));
-                    SKMatrix z = SKMatrix.CreateTranslation(zx, zy);
-                    if (medio) { PintaImagen(C, si, fuente, tx, ty, muestreo, ctm, d.PreConcat(z), destino, p); return; }
-                    // pantalla e imagen medio punto atras: del trozo a la pantalla = T(0,5) * ctm * d * T(-0,5) * z; y la caja, corrida
-                    // medio pixel menos 1/32 en la pantalla (el lienzo se corre para pintarla, y el dibujo de la imagen se compensa)
-                    SKMatrix total = SKMatrix.CreateTranslation(0.5f, 0.5f).PreConcat(ctm).PreConcat(d).PreConcat(SKMatrix.CreateTranslation(-0.5f, -0.5f)).PreConcat(z);
-                    SKMatrix corrida = SKMatrix.CreateTranslation(15f / 32f, 15f / 32f).PreConcat(ctm), inv;
-                    if (!corrida.TryInvert(out inv)) return;
-                    int n = C.Save();
-                    try { C.SetMatrix(in corrida); PintaImagen(C, si, fuente, tx, ty, muestreo, corrida, inv.PreConcat(total), destino, p); }
-                    finally { C.RestoreToCount(n); }
+                    finally { p.ColorFilter = null; }
                 }
             }
             finally { if (conClave != null) conClave.Dispose(); }

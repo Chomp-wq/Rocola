@@ -80,10 +80,10 @@ namespace Rocola.Nativo
                     // (que el pincel guardado no se quede con el degradado de este texto, tampoco si algo lanza a medio texto)
                     if (p.Shader != null && !ReferenceEquals(p.Shader, pincel.Shader)) p.Shader.Dispose();
                     p.Shader = null;
+                    if (!f.Guarda(ajuste)) sk.Dispose();
+                    if (recorta) c.RestoreToCount(n);
                 }
             }
-            if (!f.Guarda(ajuste)) sk.Dispose();
-            if (recorta) c.RestoreToCount(n);
         }
         // MEASURESTRING DE GDI+: con una caja (0, 0) mide sin limite; con un ancho, en una caja de ese ancho y 999999 de alto (el
         // MeasureString(s, f, ancho) de .NET). 'letras' y 'lineas' como sus out.

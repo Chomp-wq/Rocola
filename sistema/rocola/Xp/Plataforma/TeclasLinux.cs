@@ -38,6 +38,7 @@ namespace Rocola
         [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "ioctl", SetLastError = true)] private static extern int ioctlBits(IntPtr fd, uint pedido, byte[] bits);
         private static List<int>[] deLinux;   // codigo de Windows -> las teclas de Linux que lo dan (Botones.cs al reves)
         internal static bool Fisica(int vk) { return FisicaSabida(vk) == 1; }
+        internal static bool HayAparatos { get { lock (candado) return aparatos.Count > 0; } }
         // 1 abajo, 0 arriba (algun aparato contesto), -1 no se sabe (ninguno contesto a EVIOCGKEY)
         private static int FisicaSabida(int vk)
         {
@@ -210,60 +211,86 @@ namespace Rocola
         {
             byte[] e = new byte[24];
             int dx = 0, dy = 0, ax = -1, ay = -1, xmin = 0, xmax = 0, ymin = 0, ymax = 0; bool absVisto = false, conAbs = false;
-            while (true)
+            HashSet<int> abajoTeclas = new HashSet<int>();
+            HashSet<BotonRaton> abajoBotones = new HashSet<BotonRaton>();
+            try
             {
-                int n = 0;
-                try { while (n < 24) { int k = f.Read(e, n, 24 - n); if (k <= 0) return; n += k; } }
-                catch { return; }   // se desconecto
-                int tipo = BitConverter.ToUInt16(e, 16), codigo = BitConverter.ToUInt16(e, 18), valor = BitConverter.ToInt32(e, 20);
-                if (tipo == EV_REL)
+                while (true)
                 {
-                    if (codigo == 0) dx += valor; else if (codigo == 1) dy += valor;
-                    else if (codigo == 8 && valor != 0) { int m = valor; PantallaRocola.Entrada(delegate { PantallaRocola.RatonRueda(m); }); }   // REL_WHEEL
-                    continue;
-                }
-                if (tipo == EV_ABS && (codigo == 0 || codigo == 1))
-                {
-                    if (!absVisto) { absVisto = true; conAbs = Limites(f, 0, out xmin, out xmax) & Limites(f, 1, out ymin, out ymax); }
-                    if (conAbs) { if (codigo == 0) ax = valor; else ay = valor; }
-                    continue;
-                }
-                if (tipo == EV_SYN && codigo == 0)
-                {
-                    if (dx != 0 || dy != 0) { int mx = dx, my = dy; dx = dy = 0; PantallaRocola.Entrada(delegate { PantallaRocola.RatonMueve(mx, my); }); }
-                    if (conAbs && (ax >= 0 || ay >= 0))
+                    int n = 0;
+                    try { while (n < 24) { int k = f.Read(e, n, 24 - n); if (k <= 0) return; n += k; } }
+                    catch { return; }   // se desconecto
+                    int tipo = BitConverter.ToUInt16(e, 16), codigo = BitConverter.ToUInt16(e, 18), valor = BitConverter.ToInt32(e, 20);
+                    if (tipo == EV_REL)
                     {
-                        int px = ax, py = ay, x0 = xmin, x1 = xmax, y0 = ymin, y1 = ymax; ax = ay = -1;
-                        PantallaRocola.Entrada(delegate
-                        {
-                            int pw = PantallaRocola.Ancho, ph = PantallaRocola.Alto;
-                            PantallaRocola.RatonEn(px < 0 ? PantallaRocola.Flecha.X : (int)((px - x0) * (long)(pw - 1) / (x1 - x0)), py < 0 ? PantallaRocola.Flecha.Y : (int)((py - y0) * (long)(ph - 1) / (y1 - y0)));
-                        });
+                        if (codigo == 0) dx += valor; else if (codigo == 1) dy += valor;
+                        else if (codigo == 8 && valor != 0) { int m = valor; PantallaRocola.Entrada(delegate { PantallaRocola.RatonRueda(m); }); }   // REL_WHEEL
+                        continue;
                     }
-                    continue;
+                    if (tipo == EV_ABS && (codigo == 0 || codigo == 1))
+                    {
+                        if (!absVisto) { absVisto = true; conAbs = Limites(f, 0, out xmin, out xmax) & Limites(f, 1, out ymin, out ymax); }
+                        if (conAbs) { if (codigo == 0) ax = valor; else ay = valor; }
+                        continue;
+                    }
+                    if (tipo == EV_SYN && codigo == 0)
+                    {
+                        if (dx != 0 || dy != 0) { int mx = dx, my = dy; dx = dy = 0; PantallaRocola.Entrada(delegate { PantallaRocola.RatonMueve(mx, my); }); }
+                        if (conAbs && (ax >= 0 || ay >= 0))
+                        {
+                            int px = ax, py = ay, x0 = xmin, x1 = xmax, y0 = ymin, y1 = ymax; ax = ay = -1;
+                            PantallaRocola.Entrada(delegate
+                            {
+                                int pw = PantallaRocola.Ancho, ph = PantallaRocola.Alto;
+                                PantallaRocola.RatonEn(px < 0 ? PantallaRocola.Flecha.X : (int)((px - x0) * (long)(pw - 1) / (x1 - x0)), py < 0 ? PantallaRocola.Flecha.Y : (int)((py - y0) * (long)(ph - 1) / (y1 - y0)));
+                            });
+                        }
+                        continue;
+                    }
+                    if (tipo != EV_KEY || valor == 2) continue;   // (la repeticion del nucleo no: la hace Repite, como XP)
+                    if (codigo == BTN_LEFT || codigo == BTN_RIGHT || codigo == BTN_MIDDLE || codigo == BTN_TOUCH)
+                    {
+                        BotonRaton b = codigo == BTN_RIGHT ? BotonRaton.Right : codigo == BTN_MIDDLE ? BotonRaton.Middle : BotonRaton.Left;
+                        bool baja = valor == 1;
+                        if (baja) abajoBotones.Add(b); else abajoBotones.Remove(b);
+                        PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(b, baja); });
+                        continue;
+                    }
+                    if (codigo >= 0x110 && codigo < 0x160) continue;   // otros botones de raton y de mando (no son teclas)
+                    if (!RocolaOs.Activo && VolumenTeclas.Atiende(codigo, valor == 1)) continue;   // (22-11-2026) subir y bajar el volumen: en XP lo hacia Windows
+                    int vk = Botones.CodigoWindows(codigo);
+                    if (vk == 0) { if (valor == 1) Desconocida(codigo); continue; }
+                    bool abajo = valor == 1;
+                    if (abajo) abajoTeclas.Add(vk); else abajoTeclas.Remove(vk);
+                    Tecla t = (Tecla)vk;
+                    lock (candado)
+                    {
+                        // (port nativo: la tecla se entrega dentro del candado de la repeticion, asi una repeticion nunca llega despues de
+                        // soltarla, como en Windows; antes podia colarse detras del soltar y contar como otra pulsacion)
+                        PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(t, abajo); });
+                        bool modificador = vk == 0x10 || vk == 0x11 || vk == 0x12 || vk == 0x14;
+                        if (abajo && !modificador) { repiteVk = vk; repiteEn = PantallaRocola.AhoraMs + RetrasoMs; senalRepite.Set(); }
+                        else if (!abajo && vk == repiteVk) repiteVk = 0;
+                    }
                 }
-                if (tipo != EV_KEY || valor == 2) continue;   // (la repeticion del nucleo no: la hace Repite, como XP)
-                if (codigo == BTN_LEFT || codigo == BTN_RIGHT || codigo == BTN_MIDDLE || codigo == BTN_TOUCH)
+            }
+            finally
+            {
+                lock (candado) aparatos.Remove(f);
+                foreach (BotonRaton b in abajoBotones)
                 {
-                    BotonRaton b = codigo == BTN_RIGHT ? BotonRaton.Right : codigo == BTN_MIDDLE ? BotonRaton.Middle : BotonRaton.Left;
-                    bool baja = valor == 1;
-                    PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(b, baja); });
-                    continue;
+                    BotonRaton bs = b;
+                    PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(bs, false); });
                 }
-                if (codigo >= 0x110 && codigo < 0x160) continue;   // otros botones de raton y de mando (no son teclas)
-                if (!RocolaOs.Activo && VolumenTeclas.Atiende(codigo, valor == 1)) continue;   // (22-11-2026) subir y bajar el volumen: en XP lo hacia Windows
-                int vk = Botones.CodigoWindows(codigo);
-                if (vk == 0) { if (valor == 1) Desconocida(codigo); continue; }
-                bool abajo = valor == 1;
-                Tecla t = (Tecla)vk;
-                lock (candado)
+                foreach (int vk in abajoTeclas)
                 {
-                    // (port nativo: la tecla se entrega dentro del candado de la repeticion, asi una repeticion nunca llega despues de
-                    // soltarla, como en Windows; antes podia colarse detras del soltar y contar como otra pulsacion)
-                    PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(t, abajo); });
-                    bool modificador = vk == 0x10 || vk == 0x11 || vk == 0x12 || vk == 0x14;
-                    if (abajo && !modificador) { repiteVk = vk; repiteEn = PantallaRocola.AhoraMs + RetrasoMs; senalRepite.Set(); }
-                    else if (!abajo && vk == repiteVk) repiteVk = 0;
+                    if (FisicaSabida(vk) == 1) continue;
+                    Tecla tu = (Tecla)vk;
+                    lock (candado)
+                    {
+                        if (repiteVk == vk) repiteVk = 0;
+                        PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(tu, false); });
+                    }
                 }
             }
         }
@@ -282,7 +309,8 @@ namespace Rocola
                 // (SYN_DROPPED del nucleo, la placa USB que no lo manda, un aparato que se desconecta) la tecla se repetia para siempre.
                 // Antes de cada repeticion se pregunta al nucleo si sigue abajo (EVIOCGKEY); si ya no lo esta, se da por soltada (se
                 // entrega el soltar que falto) y no se repite. Si ningun aparato contesta, como antes.
-                bool sigue = FisicaSabida(vk) != 0;
+                int est = FisicaSabida(vk);
+                bool sigue = est == 1 || (est < 0 && HayAparatos);
                 lock (candado)
                 {
                     if (repiteVk != vk || repiteEn != en) continue;

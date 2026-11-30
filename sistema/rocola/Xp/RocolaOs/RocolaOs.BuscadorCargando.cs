@@ -78,9 +78,12 @@ namespace Rocola
                 Rectangle cr = RocolaOsAnilloCarta(); cr.Offset(dx, dy);
                 // la tarjeta: la misma imagen horneada que las de resultados (fondo, borde y sombra), con el fundido de entrada
                 Color v = Vivo(Accent);
-                int capa = g.SaveLayer(new SKPaint { Color = new SKColor(255, 255, 255, (byte)Math.Round(255 * a)) });
-                PegaQuieto(g, true, copia, Filtro.Bilineal, medio, QuietoCarta, cr, v, v);
-                g.RestoreToCount(capa);
+                using (SKPaint capaP = new SKPaint { Color = new SKColor(255, 255, 255, (byte)Math.Round(255 * a)) })
+                {
+                    int capa = g.SaveLayer(capaP);
+                    PegaQuieto(g, true, copia, Filtro.Bilineal, medio, QuietoCarta, cr, v, v);
+                    g.RestoreToCount(capa);
+                }
                 Rectangle cov = CajaPortadaCarta(cr, s);
                 float grueso = Px(5, s), diam = Math.Min(Px(52, s), cov.Width);
                 float cx = cov.X + cov.Width / 2f, cy = cov.Y + cov.Height / 2f;

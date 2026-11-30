@@ -312,7 +312,13 @@ namespace Rocola
             {
                 string d = Carpeta;
                 if (!Directory.Exists(d)) return;
-                foreach (string f in Directory.GetFiles(d, "*.haciendo.wav")) { try { File.Delete(f); } catch { } }
+                foreach (string f in Directory.GetFiles(d, "*.haciendo.wav"))
+                {
+                    string nom = Path.GetFileName(f);
+                    string cl = nom.EndsWith(".wav.haciendo.wav", StringComparison.Ordinal) ? nom.Substring(0, nom.Length - ".wav.haciendo.wav".Length) : null;
+                    lock (llave) { if (cl != null && enCurso.Contains(cl)) continue; }
+                    try { File.Delete(f); } catch { }
+                }
                 int viejas = 0;
                 foreach (string w in Directory.GetFiles(d, "*.wav"))
                 {

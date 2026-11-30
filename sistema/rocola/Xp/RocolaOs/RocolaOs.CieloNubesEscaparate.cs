@@ -118,7 +118,7 @@ namespace Rocola
             int w = bmp.Width, hh = bmp.Height;
             if (tex != IntPtr.Zero && ReferenceEquals(de, st) && bw == w && bh == hh)
             { if (!st.UpdateOverlay(tex, bmp, out u, out v)) { Tarjeta.Suelta(tex); tex = IntPtr.Zero; } }
-            else if (tex != IntPtr.Zero) { if (ReferenceEquals(de, st)) Tarjeta.Suelta(tex); tex = IntPtr.Zero; }
+            else if (tex != IntPtr.Zero) { Tarjeta.Suelta(tex); tex = IntPtr.Zero; }
             if (tex == IntPtr.Zero) tex = st.CreateOverlay(bmp, out u, out v);
             bmp.Dispose();
             de = st; bw = w; bh = hh; texto = t; alto = h;

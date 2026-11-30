@@ -105,33 +105,38 @@ namespace Rocola
         }
 
         // ---------- leer y escribir ----------
+        private static readonly object cerrojoCarga = new object(), cerrojoEscribe = new object();
         internal static void Carga()
         {
-            int lineas = 0;
-            try
+            if (cargada) return;
+            lock (cerrojoCarga)
             {
-                string[] ls = File.Exists(Ruta) ? Form1.RocolaOsLeeLineas(Ruta) : null;
-                if (ls != null)
-                    foreach (string l in ls)
-                    {
-                        if (string.IsNullOrEmpty(l) || l[0] == '#' || l == Cabecera) continue;
-                        lineas++;
-                        RocolaOsMedidaNueva m = DeRenglon(l);
-                        if (m != null) tabla[Clave(m.Ruta, m.Cadena)] = m;
-                    }
-                if (lineas - tabla.Count >= 200 && lineas > tabla.Count * 3 / 2)
+                if (cargada) return;
+                int lineas = 0;
+                try
                 {
-                    StringBuilder sb = new StringBuilder(Cabecera + "\n");
-                    foreach (RocolaOsMedidaNueva m in tabla.Values) Renglon(sb, m);
-                    Form1.RocolaOsEscribeSeguro(Ruta, sb.ToString());
-                    RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, Archivo + " compactada: " + lineas + " renglones a " + tabla.Count);
+                    string[] ls = File.Exists(Ruta) ? Form1.RocolaOsLeeLineas(Ruta) : null;
+                    if (ls != null)
+                        foreach (string l in ls)
+                        {
+                            if (string.IsNullOrEmpty(l) || l[0] == '#' || l == Cabecera) continue;
+                            lineas++;
+                            RocolaOsMedidaNueva m = DeRenglon(l);
+                            if (m != null) tabla[Clave(m.Ruta, m.Cadena)] = m;
+                        }
+                    if (lineas - tabla.Count >= 200 && lineas > tabla.Count * 3 / 2)
+                    {
+                        StringBuilder sb = new StringBuilder(Cabecera + "\n");
+                        foreach (RocolaOsMedidaNueva m in tabla.Values) Renglon(sb, m);
+                        lock (cerrojoEscribe) Form1.RocolaOsEscribeSeguro(Ruta, sb.ToString());
+                        RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, Archivo + " compactada: " + lineas + " renglones a " + tabla.Count);
+                    }
                 }
+                catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "leer " + Archivo, ex); }
+                Interlocked.Increment(ref Version);
+                cargada = true;
             }
-            catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "leer " + Archivo, ex); }
-            Interlocked.Increment(ref Version);
-            cargada = true;
         }
-        private static readonly object cerrojoEscribe = new object();
         internal static void Pon(RocolaOsMedidaNueva m)
         {
             if (m == null || m.Ruta == null) return;
@@ -273,11 +278,11 @@ namespace Rocola
             while (!parar)
             {
                 if (cual >= Permitidos) { hayFondo.WaitOne(5000); continue; }   // (los demas, solo con la rocola callada)
+                if (!cola.IsEmpty) { Thread.Sleep(200); continue; }   // (la cola va primero)
                 Pedido p = null;
                 if (Trabaja && !SinRepaso)
                     lock (cerrojo) { if (fondoI < fondo.Count) p = fondo[fondoI++]; }
                 if (p == null) { hayFondo.WaitOne(cual > 0 ? 5000 : 30000); continue; }
-                if (!cola.IsEmpty) { lock (cerrojo) fondoI--; Thread.Sleep(200); continue; }   // (la cola va primero)
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Interlocked.Increment(ref Trabajando);
                 bool hecho;
@@ -289,7 +294,6 @@ namespace Rocola
             }
         }
         // mide uno (si no esta ya medido ni midiendose); true si se midio
-        internal static long Reubicadas;
         // las claves del contenido que se miden ahora (en ningun otro trabajador a la vez)
         private static readonly HashSet<string> clavesEnCurso = new HashSet<string>(StringComparer.Ordinal);
         private static bool ClaveToma(string clave) { lock (clavesEnCurso) return clavesEnCurso.Add(clave); }

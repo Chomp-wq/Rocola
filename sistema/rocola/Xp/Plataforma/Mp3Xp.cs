@@ -98,15 +98,18 @@ namespace Rocola
                 mp3DataLength = mp3Stream.Length - dataStartPosition;
 
                 // la etiqueta ID3v1 del final
-                mp3Stream.Position = mp3Stream.Length - 128;
-                byte[] tag = new byte[128];
-#pragma warning disable CA2022   // (1.9 la lee asi, de una sola vez)
-                mp3Stream.Read(tag, 0, 128);
-#pragma warning restore CA2022
-                if (tag[0] == 'T' && tag[1] == 'A' && tag[2] == 'G')
+                if (mp3Stream.Length >= 128)
                 {
-                    Id3v1Tag = tag;
-                    mp3DataLength -= 128;
+                    mp3Stream.Position = mp3Stream.Length - 128;
+                    byte[] tag = new byte[128];
+#pragma warning disable CA2022   // (1.9 la lee asi, de una sola vez)
+                    mp3Stream.Read(tag, 0, 128);
+#pragma warning restore CA2022
+                    if (tag[0] == 'T' && tag[1] == 'A' && tag[2] == 'G')
+                    {
+                        Id3v1Tag = tag;
+                        mp3DataLength -= 128;
+                    }
                 }
 
                 mp3Stream.Position = dataStartPosition;
@@ -152,7 +155,7 @@ namespace Rocola
             try
             {
                 // una idea de cuantos cuadros hay (400 bytes por cuadro) para que la lista casi no crezca
-                tableOfContents = new List<Mp3Index>((int)(mp3DataLength / 400));
+                tableOfContents = new List<Mp3Index>(Math.Max(0, (int)(mp3DataLength / 400)));
                 Cabecera frame;
                 bool hay;
                 do
@@ -360,7 +363,7 @@ namespace Rocola
                     // Unos cuadros antes, para que el descompresor recien vaciado se caliente: sin eso, la primera mitad del cuadro sale
                     // atenuada (le falta el solape del cuadro anterior). Al principio del archivo no hay calentamiento.
                     tocIndex = Math.Max(0, tocIndex - 3);
-                    mp3Stream.Position = tableOfContents[tocIndex].FilePosition;
+                    if (tableOfContents.Count > 0) mp3Stream.Position = tableOfContents[tocIndex].FilePosition;
 
                     repositionedFlag = false;
                 }
@@ -587,6 +590,7 @@ namespace Rocola
             else if (frame.MpegVersion == MpegVersion.Version2) offset = frame.ChannelMode != ChannelMode.Mono ? 17 + 4 : 9 + 4;
             else return null;
             byte[] r = frame.RawData;
+            if (r == null || r.Length < offset + 4) return null;
             if (r[offset + 0] == 'X' && r[offset + 1] == 'i' && r[offset + 2] == 'n' && r[offset + 3] == 'g') return XingHeader.LoadXingHeader(frame);
             return null;
         }

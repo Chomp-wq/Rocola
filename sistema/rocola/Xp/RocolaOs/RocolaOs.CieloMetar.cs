@@ -124,7 +124,7 @@ namespace Rocola
             JsonElement v;
             string id = r.TryGetProperty("icaoId", out v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             double obs = RocolaOsClima.Leer(r, "obsTime", double.NaN);
-            if (string.IsNullOrEmpty(id) || double.IsNaN(obs) || obs <= 0) return null;
+            if (string.IsNullOrEmpty(id) || !double.IsFinite(obs) || obs <= 0 || obs > 253402214400.0) return null;
             RocolaOsMetarObs o = new RocolaOsMetarObs();
             o.Id = id.Trim().ToUpperInvariant();
             o.Cuando = DateTime.SpecifyKind(new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(obs), DateTimeKind.Utc);
@@ -147,15 +147,16 @@ namespace Rocola
             o.Codigo = cod; o.Lluvia = ll;
             // viento (nudos a km/h; «VRB» o falta: no se sabe la direccion), temperatura y visibilidad (millas terrestres; «10+» es 10 o mas)
             double w = RocolaOsClima.Leer(r, "wspd", double.NaN); if (!double.IsNaN(w)) o.VientoKmh = w * 1.852;
-            if (r.TryGetProperty("wdir", out v) && v.ValueKind == JsonValueKind.Number && !(w == 0)) o.Direccion = v.GetDouble();
+            double wd; if (r.TryGetProperty("wdir", out v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out wd) && double.IsFinite(wd) && !(w == 0)) o.Direccion = wd;
             double t = RocolaOsClima.Leer(r, "temp", double.NaN); if (!double.IsNaN(t)) o.Temp = t;
             if (r.TryGetProperty("visib", out v))
             {
-                if (v.ValueKind == JsonValueKind.Number) o.VisibilidadM = v.GetDouble() * 1609.34;
+                double d;
+                if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out d) && double.IsFinite(d)) o.VisibilidadM = d * 1609.34;
                 else if (v.ValueKind == JsonValueKind.String)
                 {
-                    string s = v.GetString().Trim(); double d;
-                    if (double.TryParse(s.TrimEnd('+'), NumberStyles.Float, CultureInfo.InvariantCulture, out d)) o.VisibilidadM = d * 1609.34;
+                    string s = v.GetString().Trim();
+                    if (double.TryParse(s.TrimEnd('+'), NumberStyles.Float, CultureInfo.InvariantCulture, out d) && double.IsFinite(d)) o.VisibilidadM = d * 1609.34;
                 }
             }
             return o;

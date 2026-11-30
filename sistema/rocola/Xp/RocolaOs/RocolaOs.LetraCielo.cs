@@ -218,11 +218,13 @@ namespace Rocola
                     using (SKBitmap nubeB = Mapas.Nuevo(w, h))
                     {   // (la nube se desenfoca una vez y se pone dos veces: lo mismo que desenfocarla dos veces, con la mitad del trabajo)
                         using (SKCanvas cn = new SKCanvas(nubeB))
-                        using (SKPaint nube = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(sig, sig) })
+                        using (SKImageFilter fn = SKImageFilter.CreateBlur(sig, sig))
+                        using (SKPaint nube = new SKPaint { ImageFilter = fn })
                             cn.DrawBitmap(negro, 0, 0, nube);
                         g.DrawBitmap(nubeB, 0, dy); g.DrawBitmap(nubeB, 0, dy);
                     }
-                    using (SKPaint filo = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(1.0f, 1.0f) })
+                    using (SKImageFilter ff = SKImageFilter.CreateBlur(1.0f, 1.0f))
+                    using (SKPaint filo = new SKPaint { ImageFilter = ff })
                         g.DrawBitmap(negro, 0, dy * 0.8f, filo);
                     using (SKPaint blanco = new SKPaint { Color = new SKColor(255, 255, 255, 255) })
                         for (int i = 0; i < lineas.Length; i++)
@@ -237,7 +239,8 @@ namespace Rocola
             SKBitmap r = Mapas.Nuevo(nitido.Width, nitido.Height);
             float s = Math.Max(2.2f, px * 0.075f);
             using (SKCanvas c = new SKCanvas(r))
-            using (SKPaint p = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(s, s) })
+            using (SKImageFilter fb = SKImageFilter.CreateBlur(s, s))
+            using (SKPaint p = new SKPaint { ImageFilter = fb })
                 c.DrawBitmap(nitido, 0, 0, p);
             return r;
         }
@@ -249,7 +252,8 @@ namespace Rocola
             using (SKCanvas g = new SKCanvas(bmp))
             {
                 float c = w / 2f;
-                using (SKPaint sombra = new SKPaint { Color = new SKColor(0, 0, 0, 200), IsAntialias = true, ImageFilter = SKImageFilter.CreateBlur(d * 0.12f, d * 0.12f) })
+                using (SKImageFilter fs = SKImageFilter.CreateBlur(d * 0.12f, d * 0.12f))
+                using (SKPaint sombra = new SKPaint { Color = new SKColor(0, 0, 0, 200), IsAntialias = true, ImageFilter = fs })
                     g.DrawCircle(c, c + d * 0.07f, d / 2f, sombra);
                 using (SKPaint blanco = new SKPaint { Color = new SKColor(255, 255, 255, 255), IsAntialias = true })
                     g.DrawCircle(c, c, d / 2f, blanco);
@@ -518,7 +522,7 @@ namespace Rocola
         {
             GpuStarfield st = letraEstrellas; if (st == null) return;
             string t = LetraCreditoTexto(l);
-            if (letraCreditoTex != IntPtr.Zero && ReferenceEquals(letraCreditoDe, st)) Tarjeta.Suelta(letraCreditoTex);
+            if (letraCreditoTex != IntPtr.Zero) Tarjeta.Suelta(letraCreditoTex);
             letraCreditoTex = IntPtr.Zero;
             float px = Math.Max(11f, Height * 0.0175f);
             SKBitmap bmp = RocolaOsLetraHornea.Dibuja(new string[] { t }, px, RocolaOsLetraHornea.AnchoDe(t, px));
@@ -531,13 +535,13 @@ namespace Rocola
             foreach (KeyValuePair<int, RocolaOsLetraLinea> kv in letraLineas)
                 if (kv.Key < cur - 4 || kv.Key > cur + 11) { if (fuera == null) fuera = new List<int>(); fuera.Add(kv.Key); }
             if (fuera == null) return;
-            foreach (int k in fuera) { if (ReferenceEquals(letraLineas[k].De, stars)) letraLineas[k].Suelta(); letraLineas.Remove(k); }
+            foreach (int k in fuera) { letraLineas[k].Suelta(); letraLineas.Remove(k); }
         }
         private void LetraLibera()
         {
-            if (letraLineas.Count > 0) { foreach (RocolaOsLetraLinea ln in letraLineas.Values) if (ReferenceEquals(ln.De, stars)) ln.Suelta(); letraLineas.Clear(); }
-            if (letraCreditoTex != IntPtr.Zero) { if (ReferenceEquals(letraCreditoDe, stars)) Tarjeta.Suelta(letraCreditoTex); letraCreditoTex = IntPtr.Zero; }
-            if (letraPuntoTex != IntPtr.Zero) { if (ReferenceEquals(letraPuntoDe, stars)) Tarjeta.Suelta(letraPuntoTex); letraPuntoTex = IntPtr.Zero; }
+            if (letraLineas.Count > 0) { foreach (RocolaOsLetraLinea ln in letraLineas.Values) ln.Suelta(); letraLineas.Clear(); }
+            if (letraCreditoTex != IntPtr.Zero) { Tarjeta.Suelta(letraCreditoTex); letraCreditoTex = IntPtr.Zero; }
+            if (letraPuntoTex != IntPtr.Zero) { Tarjeta.Suelta(letraPuntoTex); letraPuntoTex = IntPtr.Zero; }
             letraCreditoTexto = null; letraVa = false; letraN = 0; letraDe = null; letraIt = null; letraEstrellas = null; letraPend = null;
             letraRen = null; letraY = null; letraVel = null; letraOk = null; letraCurNew = int.MinValue;
         }

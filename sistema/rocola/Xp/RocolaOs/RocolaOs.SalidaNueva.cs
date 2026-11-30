@@ -62,6 +62,7 @@ namespace Rocola
                 Latido = f => LatidoFuncion(f),
                 Vivo = (f, sb) => Renglones(sb),
                 AlCambiar = (f, clave) => { if (clave == ClaveVolumen || clave == ClaveMudo) PonVolumen(RocolaOs.AjusteEntero(ClaveVolumen), RocolaOs.AjusteSiNo(ClaveMudo)); },
+                ParaAlCerrar = r => SalidaNueva.Para(),
             });
             RocolaOsOrdenes.Si("--mide-convertidor", SalidaNuevaMide.Orden);
         }

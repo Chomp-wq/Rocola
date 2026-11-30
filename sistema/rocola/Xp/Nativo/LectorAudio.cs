@@ -45,11 +45,20 @@ namespace Rocola
 
         internal LectorAudio(string ruta)
         {
-            Abre(ruta);
-            bytesOrigen = (lector.WaveFormat.BitsPerSample / 8) * lector.WaveFormat.Channels;
-            canal = new SampleChannel(lector, false);
-            bytesDestino = 4 * canal.WaveFormat.Channels;
-            largo = HaciaDestino(lector.Length);
+            try
+            {
+                Abre(ruta);
+                bytesOrigen = (lector.WaveFormat.BitsPerSample / 8) * lector.WaveFormat.Channels;
+                if (bytesOrigen <= 0) throw new InvalidDataException("formato sin muestras validas: " + ruta);
+                canal = new SampleChannel(lector, false);
+                bytesDestino = 4 * canal.WaveFormat.Channels;
+                largo = HaciaDestino(lector.Length);
+            }
+            catch
+            {
+                if (lector != null) { try { lector.Dispose(); } catch { } lector = null; }
+                throw;
+            }
         }
         private void Abre(string ruta)
         {

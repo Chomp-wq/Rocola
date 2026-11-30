@@ -51,7 +51,7 @@ namespace Rocola
             private readonly NAudio.Wave.WaveFormat formato;
             private readonly int hz;
             private volatile float volumen = 1f;
-            private RocolaOsSpotifyPeticion p;
+            private volatile RocolaOsSpotifyPeticion p;
             private bool acabada, saltado;
             // (23-11-2026, revision) quien decide el final (Acaba en el hilo del sonido o Dispose desde la pantalla): solo el primero; y cerrada,
             // para que una primera lectura que se cruza con el cierre no pida nada a Soloist
@@ -144,7 +144,17 @@ namespace Rocola
                     inicioMs = ultimoSonidoMs = ahora;
                     recortaSilencio = desdeMs <= 0 && RocolaOsSpotifyArranque.Va;   // (27-11-2026: no una retomada)
                     if (a != null && ya == null) a.Tira();
-                    if (cerrada) { acabada = true; return 0; }   // (23-11-2026: la cerraron mientras empezaba: no se pide)
+                    if (cerrada)
+                    {
+                        acabada = true;
+                        if (ya != null && Interlocked.Exchange(ref finDecidido, 1) == 0)
+                        {
+                            ya.FinMotivo = RocolaOsSpotify.CerrandoLaRocola ? RocolaOsSpotifyPeticion.Cierre : RocolaOsSpotifyPeticion.Cortada;
+                            ya.Devolver = false;
+                            Volatile.Write(ref ya.Fase, RocolaOsSpotifyPeticion.Acabada);
+                        }
+                        return 0;
+                    }   // (23-11-2026: la cerraron mientras empezaba: no se pide)
                     if (Interlocked.Exchange(ref contado, 1) == 0) Interlocked.Increment(ref RocolaOsSpotify.LectoresAbiertos);
                     RocolaOsSpotify.Pide(p);
                 }

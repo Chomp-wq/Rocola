@@ -170,10 +170,12 @@ namespace Rocola
         // donde empieza en la pantalla lo de dentro de una hoja o de una pieza (PointToScreen)
         private static Point OrigenEnPantalla(object n)
         {
+            if (n == null) return Point.Empty;
             Hoja h = n as Hoja;
             if (h != null) return new Point(h.bounds.X + Marco, h.bounds.Y + Marco + AltoBarra);
-            IPieza p = (IPieza)n;
-            Point o = OrigenEnPantalla(p.Caja.Padre);
+            IPieza p = n as IPieza;
+            if (p == null) return Point.Empty;
+            Point o = p.Caja.Padre != null ? OrigenEnPantalla(p.Caja.Padre) : Point.Empty;
             return new Point(o.X + p.Caja.Bounds.X, o.Y + p.Caja.Bounds.Y);
         }
         // EL MARCO DE LA HOJA (lo que en Windows es el area de fuera del cliente, WM_NCHITTEST): 0 dentro del cliente, 1 la barra de titulo,
@@ -330,6 +332,8 @@ namespace Rocola
         // al esconderse la hoja: lo que tenia del raton se olvida
         private void OlvidaRaton()
         {
+            if (captura != null && HojaDe(captura) == this) captura = null;
+            if (bajoRaton != null && HojaDe(bajoRaton) == this) bajoRaton = null;
             if (ncHoja == this) { ncHoja = null; ncCaptura = 0; }
             if (cerrarEncima == this) cerrarEncima = null;
         }

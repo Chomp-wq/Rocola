@@ -260,6 +260,10 @@ namespace Rocola
                         }
                     }
                     if (File.Exists(ok)) File.Delete(ok);
+                    lock (cerrojo)
+                    {
+                        for (int i = 0; i < partes.Length; i++) if (string.Equals(partes[i], ruta, StringComparison.Ordinal)) partes[i] = null;
+                    }
                     File.Move(t, ruta, true);
                     RocolaOsPgDescarga.EscribeAtomico(ok, Encoding.ASCII.GetBytes(p.Sha + "\n"));
                     return true;
@@ -336,6 +340,7 @@ namespace Rocola
                     if (!indice.TryGetValue(k, out e) || e.Parte >= partes.Length) return 0;
                     parte = partes[e.Parte];
                 }
+                if (parte == null) return 0;
                 try
                 {
                     byte[] b = new byte[e.Len];

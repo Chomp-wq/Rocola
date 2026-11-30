@@ -99,7 +99,11 @@ namespace Rocola
             }
             despierta.Set();
         }
-        internal static void Quita() { Volatile.Write(ref pidiendo, null); Volatile.Write(ref actual, null); Volatile.Write(ref verso, null); despierta.Set(); }
+        internal static void Quita()
+        {
+            lock (cerrojo) { pendiente = null; Volatile.Write(ref pidiendo, null); Volatile.Write(ref actual, null); Volatile.Write(ref verso, null); }
+            despierta.Set();
+        }
         // el verso de la posicion de lo que suena (cada latido)
         internal static void Mira(string ruta, double pos)
         {
@@ -320,7 +324,7 @@ namespace Rocola
                     else if (et.StartsWith("offset:", StringComparison.OrdinalIgnoreCase))
                     {
                         double ms;
-                        if (double.TryParse(et.Substring(7).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out ms)) offset = ms / 1000.0;
+                        if (double.TryParse(et.Substring(7).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out ms) && double.IsFinite(ms)) offset = ms / 1000.0;
                     }
                     i = f + 1;
                 }
@@ -381,7 +385,8 @@ namespace Rocola
                 {
                     if (l.Sincronizada)
                     {
-                        double t = l.Tiempos[i]; int mm = (int)(t / 60); double ss = t - mm * 60;
+                        long totMs = (long)Math.Round(Math.Max(0, l.Tiempos[i]) * 1000.0);
+                        int mm = (int)(totMs / 60000); double ss = (totMs % 60000) / 1000.0;
                         sb.Append('[').Append(mm.ToString("00", CultureInfo.InvariantCulture)).Append(':').Append(ss.ToString("00.000", CultureInfo.InvariantCulture)).Append(']');
                     }
                     sb.Append(l.Versos[i]).Append('\n');

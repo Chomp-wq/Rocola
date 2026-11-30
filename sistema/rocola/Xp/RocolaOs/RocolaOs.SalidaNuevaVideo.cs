@@ -111,73 +111,84 @@ namespace Rocola
             PollFd p;
             while (!parar)
             {
-                p.Fd = fd; p.Eventos = POLLIN; p.Hubo = 0;
-                int r = Poll(&p, 1, 100);
-                if (cli != null) cli.Ganancia = GananciaVideo;
-                if (r <= 0 || (p.Hubo & (POLLIN | POLLHUP)) == 0) continue;
-                // cuanto leer: con la fuente, solo lo que cabe en su anillo de ~60 ms (el resto espera en la tuberia y mpv tambien)
-                int quiere;
-                if (cli == null) quiere = Math.Max(1, Math.Min(cab.Length - nCab, 44 - nCab > 0 ? 44 - nCab : 1));
-                else
+                try
                 {
-                    long sitio = (long)Tasa * VideoAnilloMs / 1000 - cli.EnElAnillo;
-                    if (sitio < Tasa / 200 && (p.Hubo & POLLIN) != 0) { Thread.Sleep(4); continue; }
-                    quiere = (int)Math.Max(bpc, Math.Min(b.Length, sitio * cli.TasaIn / Tasa * bpc));
+                    p.Fd = fd; p.Eventos = POLLIN; p.Hubo = 0;
+                    int r = Poll(&p, 1, 100);
+                    if (cli != null) cli.Ganancia = GananciaVideo;
+                    if (r <= 0 || (p.Hubo & (POLLIN | POLLHUP)) == 0) continue;
+                    // cuanto leer: con la fuente, solo lo que cabe en su anillo de ~60 ms (el resto espera en la tuberia y mpv tambien)
+                    int quiere;
+                    if (cli == null) quiere = Math.Max(1, Math.Min(cab.Length - nCab, 44 - nCab > 0 ? 44 - nCab : 1));
+                    else
+                    {
+                        long sitio = (long)Tasa * VideoAnilloMs / 1000 - cli.EnElAnillo;
+                        if (sitio < Tasa / 200 && (p.Hubo & POLLIN) != 0) { Thread.Sleep(4); continue; }
+                        quiere = (int)Math.Max(bpc, Math.Min(b.Length, sitio * cli.TasaIn / Tasa * bpc));
+                    }
+                    nint n;
+                    fixed (byte* q = b) n = LeeFd(fd, q, quiere);
+                    if (n < 0) { if (Marshal.GetLastWin32Error() == EAGAIN) continue; Thread.Sleep(20); continue; }
+                    if (n == 0)
+                    {
+                        // mpv cerro su sonido (acabo el video, se salto o cambio de formato): lo que queda suena y se apaga en 5 ms; la tuberia se vuelve
+                        // a abrir (sin escritor no se queda avisando de que se cerro)
+                        if (cli != null) { cli.AcabaYSuelta(); cli = null; }
+                        nCab = 0; nResto = 0;
+                        CierraFd(fd);
+                        fd = AbreLectura(ruta);
+                        if (fd < 0) { RocolaOs.Apunta(NombreFuncion, "la tuberia de los videos no se pudo volver a abrir: los videos se quedan sin sonido hasta el siguiente arranque"); return; }
+                        continue;
+                    }
+                    int i = 0;
+                    if (cli == null)
+                    {
+                        // la cabecera (la de alsa-lib: RIFF, fmt de 16 y data; se lee en general por si acaso)
+                        while (i < n && nCab < cab.Length) cab[nCab++] = b[i++];
+                        int datos; WaveFormat f = LeeCabecera(cab, nCab, out datos);
+                        if (f == null) { if (nCab >= cab.Length) nCab = 0; continue; }
+                        // lo que sobro de la cabecera ya es sonido
+                        int sobra = nCab - datos;
+                        bpc = f.BlockAlign;
+                        if (bpc <= 0 || bpc > resto.Length) { nCab = 0; continue; }
+                        try { cli = new SalidaNuevaCliente("video", f, Math.Max(1, f.SampleRate / 50), 10); }
+                        catch (Exception ex) { RocolaOs.Falla(NombreFuncion, "el sonido de un video (" + f + ")", ex); nCab = 0; continue; }
+                        cli.Ganancia = GananciaVideo; cli.GananciaActual = GananciaVideo;
+                        Enchufa(cli);
+                        VideoFlujos++;
+                        VideoFormato = f.Encoding + " " + f.BitsPerSample + " bits, " + f.Channels + " canales, " + f.SampleRate + " Hz";
+                        RocolaOs.Apunta(NombreFuncion, "sonido de un video por la rocola: " + VideoFormato);
+                        if (sobra > 0) { Buffer.BlockCopy(cab, datos, b, 0, sobra); Buffer.BlockCopy(b, i, b, sobra, (int)n - i); n = sobra + (n - i); i = 0; }
+                        else if (i >= n) continue;
+                        nCab = 0;
+                    }
+                    // cuadros enteros (lo que sobra de un cuadro va al siguiente)
+                    int disp = (int)n - i;
+                    byte[] todo = b; int desde = i;
+                    if (nResto > 0)
+                    {
+                        byte[] j = new byte[nResto + disp];
+                        Buffer.BlockCopy(resto, 0, j, 0, nResto); Buffer.BlockCopy(b, i, j, nResto, disp);
+                        todo = j; desde = 0; disp += nResto; nResto = 0;
+                    }
+                    int enteros = disp - disp % bpc;
+                    if (enteros > 0)
+                    {
+                        byte[] bloque = desde == 0 ? todo : null;
+                        if (bloque == null) { bloque = new byte[enteros]; Buffer.BlockCopy(todo, desde, bloque, 0, enteros); }
+                        try { cli.EscribeDeVideo(bloque, enteros); VideoCuadros += enteros / bpc; }
+                        catch (Exception ex) { RocolaOs.Falla(NombreFuncion, "el sonido de un video", ex); }
+                    }
+                    nResto = disp - enteros;
+                    if (nResto > 0) Buffer.BlockCopy(todo, desde + enteros, resto, 0, nResto);
                 }
-                nint n;
-                fixed (byte* q = b) n = LeeFd(fd, q, quiere);
-                if (n < 0) { if (Marshal.GetLastWin32Error() == EAGAIN) continue; Thread.Sleep(20); continue; }
-                if (n == 0)
+                catch (Exception ex)
                 {
-                    // mpv cerro su sonido (acabo el video, se salto o cambio de formato): lo que queda suena y se apaga en 5 ms; la tuberia se vuelve
-                    // a abrir (sin escritor no se queda avisando de que se cerro)
-                    if (cli != null) { cli.AcabaYSuelta(); cli = null; }
+                    RocolaOs.Falla(NombreFuncion, "el hilo de los videos", ex);
+                    if (cli != null) { try { cli.AcabaYSuelta(); } catch { } cli = null; }
                     nCab = 0; nResto = 0;
-                    CierraFd(fd);
-                    fd = AbreLectura(ruta);
-                    if (fd < 0) { RocolaOs.Apunta(NombreFuncion, "la tuberia de los videos no se pudo volver a abrir: los videos se quedan sin sonido hasta el siguiente arranque"); return; }
-                    continue;
+                    Thread.Sleep(50);
                 }
-                int i = 0;
-                if (cli == null)
-                {
-                    // la cabecera (la de alsa-lib: RIFF, fmt de 16 y data; se lee en general por si acaso)
-                    while (i < n && nCab < cab.Length) cab[nCab++] = b[i++];
-                    int datos; WaveFormat f = LeeCabecera(cab, nCab, out datos);
-                    if (f == null) { if (nCab >= cab.Length) nCab = 0; continue; }
-                    // lo que sobro de la cabecera ya es sonido
-                    int sobra = nCab - datos;
-                    bpc = f.BlockAlign;
-                    try { cli = new SalidaNuevaCliente("video", f, Math.Max(1, f.SampleRate / 50), 10); }
-                    catch (Exception ex) { RocolaOs.Falla(NombreFuncion, "el sonido de un video (" + f + ")", ex); nCab = 0; continue; }
-                    cli.Ganancia = GananciaVideo; cli.GananciaActual = GananciaVideo;
-                    Enchufa(cli);
-                    VideoFlujos++;
-                    VideoFormato = f.Encoding + " " + f.BitsPerSample + " bits, " + f.Channels + " canales, " + f.SampleRate + " Hz";
-                    RocolaOs.Apunta(NombreFuncion, "sonido de un video por la rocola: " + VideoFormato);
-                    if (sobra > 0) { Buffer.BlockCopy(cab, datos, b, 0, sobra); Buffer.BlockCopy(b, i, b, sobra, (int)n - i); n = sobra + (n - i); i = 0; }
-                    else if (i >= n) continue;
-                    nCab = 0;
-                }
-                // cuadros enteros (lo que sobra de un cuadro va al siguiente)
-                int disp = (int)n - i;
-                byte[] todo = b; int desde = i;
-                if (nResto > 0)
-                {
-                    byte[] j = new byte[nResto + disp];
-                    Buffer.BlockCopy(resto, 0, j, 0, nResto); Buffer.BlockCopy(b, i, j, nResto, disp);
-                    todo = j; desde = 0; disp += nResto; nResto = 0;
-                }
-                int enteros = disp - disp % bpc;
-                if (enteros > 0)
-                {
-                    byte[] bloque = desde == 0 ? todo : null;
-                    if (bloque == null) { bloque = new byte[enteros]; Buffer.BlockCopy(todo, desde, bloque, 0, enteros); }
-                    try { cli.EscribeDeVideo(bloque, enteros); VideoCuadros += enteros / bpc; }
-                    catch (Exception ex) { RocolaOs.Falla(NombreFuncion, "el sonido de un video", ex); }
-                }
-                nResto = disp - enteros;
-                if (nResto > 0) Buffer.BlockCopy(todo, desde + enteros, resto, 0, nResto);
             }
             try { CierraFd(fd); } catch { }
         }
@@ -194,7 +205,7 @@ namespace Rocola
                 string id = Encoding.ASCII.GetString(c, o, 4);
                 int largo = BitConverter.ToInt32(c, o + 4);
                 if (id == "data") { datos = o + 8; break; }
-                if (o + 8 + largo > n) return null;
+                if (largo < 0 || (long)o + 8 + largo > n) return null;
                 if (id == "fmt " && largo >= 16)
                 {
                     tag = BitConverter.ToUInt16(c, o + 8); canales = BitConverter.ToUInt16(c, o + 10); tasa = BitConverter.ToInt32(c, o + 12); bits = BitConverter.ToUInt16(c, o + 22);

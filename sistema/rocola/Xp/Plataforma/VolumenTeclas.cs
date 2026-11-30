@@ -51,7 +51,7 @@ namespace Rocola
             senal.Set();
         }
 
-        private static long Ahora() { return Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency; }
+        private static long Ahora() { return Environment.TickCount64; }
 
         // ROCOLA OS, LA SALIDA NUEVA (RocolaOs/RocolaOs.SalidaNueva.cs; CADENA_NUEVA.md §4, decision D13): con la funcion «salida_nueva» el volumen
         // del dueno es DIGITAL (en dB, antes de la unica cuantizacion) y no el de la tarjeta: los pasos juntados aqui (de los botones de atras,
@@ -79,7 +79,8 @@ namespace Rocola
                         long t = Ahora();
                         if (t - apretadaDesde >= RetrasoMs && t - ultimoPaso >= RepiteMs)
                         {
-                            if (TeclasLinux.FisicaLinux(ap) == 0) apretada = ap = 0;   // (se perdio el soltar)
+                            int est = TeclasLinux.FisicaLinux(ap);
+                            if (est == 0 || (est < 0 && !TeclasLinux.HayAparatos)) apretada = ap = 0;   // (se perdio el soltar o se desconecto)
                             else { pendiente += ap == KEY_VOLUMEUP ? 1 : -1; ultimoPaso = t; }
                         }
                     }

@@ -400,9 +400,13 @@ namespace Rocola
             }
             internal static void EscribeAtomico(string ruta, byte[] b)
             {
-                string t = ruta + ".t";
-                using (FileStream f = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None)) { f.Write(b, 0, b.Length); f.Flush(true); }
-                File.Move(t, ruta, true);
+                string t = ruta + ".t." + Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture);
+                try
+                {
+                    using (FileStream f = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None)) { f.Write(b, 0, b.Length); f.Flush(true); }
+                    File.Move(t, ruta, true);
+                }
+                catch { try { File.Delete(t); } catch { } throw; }
             }
         }
 
@@ -617,9 +621,15 @@ namespace Rocola
             internal static bool BajaRelleno(string mbid, out bool fueALaRed)
             {
                 fueALaRed = false;
-                if (carpeta == null || EnDisco(mbid) || RocolaOsPgPaquete.Tiene(mbid)) return false;
-                if (NoVale(mbid)) return false;
+                if (carpeta == null || RocolaOsPgPaquete.Tiene(mbid)) return false;
                 if (BytesEnDisco > TopeBytes * 9 / 10) return false;   // (la cache ya esta casi llena: no se rellena para que Recorta la vacie)
+                lock (cerrojo)
+                {
+                    if (enDisco.Contains(mbid) || enCola.Contains(mbid) || sinPortada.Contains(mbid)) return false;
+                    long hasta;
+                    if (fallo.TryGetValue(mbid, out hasta) && Environment.TickCount64 < hasta) return false;
+                    enCola.Add(mbid);
+                }
                 fueALaRed = true;
                 Baja(new Pedido { Mbid = mbid });
                 return EnDisco(mbid);
@@ -686,7 +696,17 @@ namespace Rocola
             }
             private static void Mide()
             {
-                try { long t = 0; foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories)) t += f.Length; Interlocked.Exchange(ref bytesEnDisco, t); } catch { }
+                try
+                {
+                    long t = 0;
+                    foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
+                    {
+                        if (f.Name.IndexOf(".t", StringComparison.Ordinal) >= 0) continue;
+                        try { t += f.Length; } catch { }
+                    }
+                    Interlocked.Exchange(ref bytesEnDisco, t);
+                }
+                catch { }
             }
             // EL TOPE: se borran primero las que no se usaron en esta sesion, de la mas vieja a la mas nueva, hasta quedar en el 85 %
             private static readonly object cerrojoRecorta = new object();
@@ -696,8 +716,13 @@ namespace Rocola
                 {
                     try
                     {
-                        List<FileInfo> l = new List<FileInfo>(new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories));
-                        long total = 0; foreach (FileInfo f in l) total += f.Length;
+                        List<FileInfo> l = new List<FileInfo>();
+                        long total = 0;
+                        foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
+                        {
+                            if (f.Name.IndexOf(".t", StringComparison.Ordinal) >= 0) continue;
+                            try { total += f.Length; l.Add(f); } catch { }
+                        }
                         long meta = TopeBytes * 85 / 100;
                         if (total <= TopeBytes) { Interlocked.Exchange(ref bytesEnDisco, total); return; }
                         HashSet<string> u; lock (cerrojo) u = new HashSet<string>(usadas, StringComparer.OrdinalIgnoreCase);
@@ -705,7 +730,9 @@ namespace Rocola
                         {
                             bool ua = u.Contains(Path.GetFileNameWithoutExtension(a.Name)), ub = u.Contains(Path.GetFileNameWithoutExtension(b.Name));
                             if (ua != ub) return ua ? 1 : -1;
-                            return a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc);
+                            int cmp = 0;
+                            try { cmp = a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc); } catch { }
+                            return cmp;
                         });
                         foreach (FileInfo f in l)
                         {

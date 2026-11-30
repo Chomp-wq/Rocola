@@ -981,7 +981,7 @@ namespace Rocola
                 List<string> g = new List<string>(e.Generos); g.RemoveAt(i);
                 Dictionary<Album, RocolaOsPgDisco> c = new Dictionary<Album, RocolaOsPgDisco>(e.Catalogo); c.Remove(a);
                 Dictionary<Album, string> ps = new Dictionary<Album, string>(e.Pastillas); ps.Remove(a);
-                RocolaOsPgLetra n = new RocolaOsPgLetra { Letra = e.Letra, Lista = l, Generos = g.ToArray(), Pastillas = ps, Catalogo = c, Locales = e.Locales, DelCatalogo = e.DelCatalogo - 1, Ms = e.Ms, De = e.De, AlbumsDeXp = e.AlbumsDeXp };
+                RocolaOsPgLetra n = new RocolaOsPgLetra { Letra = e.Letra, Lista = l, Generos = g.ToArray(), Pastillas = ps, Catalogo = c, Locales = e.Locales, DelCatalogo = e.DelCatalogo - 1, Ms = e.Ms, De = e.De, AlbumsDeXp = e.AlbumsDeXp, GenSig = e.GenSig, Paginas = e.Paginas, OcultosN = rocolaOsPgOcultos.Count, Excluidos = e.Excluidos, SinPortada = e.SinPortada, Faltan = e.Faltan };
                 rocolaOsPgListas[k] = n;
                 // (revision) el elegido sigue en el mismo disco, salvo que eso lo saque de la pagina que se ve (entonces, la misma casilla)
                 if (e.Letra == currentLetter && selAlbumIndex > i && (selAlbumIndex - 1) / PageSize == page) selAlbumIndex--;

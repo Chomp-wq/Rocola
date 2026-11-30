@@ -230,6 +230,7 @@ baja() {
 	exec 8>> "$AQUI/candado.baja"
 	while ! flock -n 8; do duerme 1 || { exec 8>&-; return 1; }; done
 	baja_ya "$1"; br=$?
+	[ -z "$HABLA" ] && estado
 	exec 8>&-
 	return $br
 }
@@ -238,7 +239,7 @@ baja_ya() {
 	tg=$d/soloist.tar.gz; t=$tg.t; zarg=
 	[ "$1" != forzada ] && [ -s "$tg" ] && zarg="-z $tg"
 	echo "$(ahora)" > "$AQUI/ultimo_intento" 2>/dev/null
-	f0=$FASE; estado bajando; FASE=$f0
+	[ -z "$HABLA" ] && { f0=$FASE; estado bajando; FASE=$f0; }
 	rm -f "$t"
 	corta curl --fail --location -sS -R --connect-timeout 20 --max-time 900 --retry 2 --retry-delay 5 -o "$t" -w '%{http_code}' $zarg "$URL" \
 		> "$AQUI/curl.codigo" 2> "$AQUI/curl.err"
@@ -329,7 +330,7 @@ prepara() {
 	fi
 	# (24-11-2026, revision de mejoras) una build recien bajada se anota como «estrenando»: si no abre su WebSocket en 3 arranques seguidos
 	# dentro de ESTRENO s, el vigilante vuelve a la anterior (estreno_falla)
-	if [ -f "$AQUI/recien" ]; then
+	if [ -z "$HABLA" ] && [ -f "$AQUI/recien" ]; then
 		rm -f "$AQUI/recien"; segundos > "$AQUI/estrenando"; : > "$AQUI/estrenando.fallos"
 		apunta "Se estrena el programa de Spotify bajado${VERSION:+ (version $VERSION)}: si no abre su WebSocket en 3 arranques en $ESTRENO s, se vuelve al anterior"
 	fi
@@ -746,7 +747,8 @@ baja)
 		if [ -n "$(tar_actual)" ]; then echo "No se pudo bajar uno nuevo: se sigue con el que habia ($(tar_actual))."; else echo "No hay programa de Spotify."; fi
 		exit 1
 	fi
-	prepara >/dev/null 2>&1; echo "Programa de Spotify al dia: $(tar_actual)${VERSION:+ (version $VERSION${CADUCA:+, caduca el $CADUCA})}"
+	if toma_candado; then prepara >/dev/null 2>&1; else version_de "$BIN" "$(tar_actual)" >/dev/null 2>&1; fi
+	echo "Programa de Spotify al dia: $(tar_actual)${VERSION:+ (version $VERSION${CADUCA:+, caduca el $CADUCA})}"
 	exit $r ;;
 estado) cuenta_estado ;;
 emparejar) emparejar ;;

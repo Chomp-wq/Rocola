@@ -819,11 +819,12 @@ namespace Rocola
             rocolaOsSpEsperanPortada[ruta] = new List<Album> { a };
             RocolaOsSpotifyCatalogoPortadas.Baja(url, ruta);
         }
-        internal void RocolaOsSpotifyCatalogoLlegoPortada(string ruta)
+        internal void RocolaOsSpotifyCatalogoLlegoPortada(string ruta, bool bien)
         {
             List<Album> l;
             if (rocolaOsSpEsperanPortada == null || !rocolaOsSpEsperanPortada.TryGetValue(ruta, out l)) return;
             rocolaOsSpEsperanPortada.Remove(ruta);
+            if (!bien) return;
             foreach (Album a in l) a.CoverPath = ruta;
             foreach (Album a in l) RequestCover(a, false, true);   // (al decodificarla, XP la pone donde haga falta: ApplyArrivedCover)
             if (searchOpen) RocolaOsSpotifyCatalogoDatosJunta();
@@ -977,16 +978,20 @@ namespace Rocola
                 otraVez = !(ex is InvalidDataException);   // (la de mas de 4 MB, no: es la misma la proxima vez)
                 RocolaOsSpotifyCatalogoApi.ApuntaCallado("una portada no se bajo (" + ex.GetType().Name + ")");
             }
+            bool reencolada = false;
             if (otraVez)
                 lock (cerrojo)
                 {
                     int n; intentos.TryGetValue(p.Ruta, out n);
-                    if (n < reintentosMs.Length) { intentos[p.Ruta] = n + 1; luego.Add(new KeyValuePair<long, Pedido>(Environment.TickCount64 + reintentosMs[n], p)); Monitor.Pulse(cerrojo); }
+                    if (n < reintentosMs.Length) { intentos[p.Ruta] = n + 1; luego.Add(new KeyValuePair<long, Pedido>(Environment.TickCount64 + reintentosMs[n], p)); Monitor.Pulse(cerrojo); reencolada = true; }
+                    else intentos.Remove(p.Ruta);
                 }
-            if (bien)
+            else if (!bien) lock (cerrojo) intentos.Remove(p.Ruta);
+            if (bien) lock (cerrojo) intentos.Remove(p.Ruta);
+            if (bien || !reencolada)
             {
-                string ruta = p.Ruta;
-                RocolaOs.Encarga("spotify_catalogo:portada", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsSpotifyCatalogoLlegoPortada(ruta); });
+                string ruta = p.Ruta; bool ok = bien;
+                RocolaOs.Encarga("spotify_catalogo:portada", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsSpotifyCatalogoLlegoPortada(ruta, ok); });
             }
         }
     }

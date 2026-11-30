@@ -21,6 +21,7 @@
 // RocolaOsCrudo mide lo que sale del decodificador para los ARREGLOS: la continua de cada canal, la energia de cada uno y la correlacion del
 // grave (un paso bajo de Butterworth de 2.o orden a 150 Hz).
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Runtime.Intrinsics;
 
@@ -46,9 +47,9 @@ namespace Rocola
         private readonly float[] hL, hR;                // la historia de cada canal (TpFase - 1 + trozo)
         private int hN;                                 // cuadros en el trozo de ahora (detras de la historia)
         // el espectro
-        private static int[] binBanda;                  // la banda de cada bin (para FftN y una tasa: se rehace si cambia)
-        private static int binTasa;
-        private static float[] hann;
+        private static readonly ConcurrentDictionary<int, int[]> binBandasPorTasa = new ConcurrentDictionary<int, int[]>();
+        private static readonly float[] hann = CreaHann();
+        private readonly int[] miBinBanda;
         private readonly double[] bandas = new double[RocolaOsMedidaNueva.Bandas];
         private readonly float[] fL = new float[FftN], fR = new float[FftN];
         private int fN; private long hastaFft;
@@ -72,7 +73,7 @@ namespace Rocola
             finSub = tasa / 10;
             Fases();
             hL = new float[TpFase - 1 + TpTrozo]; hR = new float[TpFase - 1 + TpTrozo];
-            Espectro(tasa);
+            miBinBanda = Espectro(tasa);
             for (int b = 0; b < EcualizadorDueno.Bandas; b++) { sondaVale[b] = EcualizadorDueno.Vale(b, tasa); if (sondaVale[b]) RocolaOsSondasEq.Coef(b, tasa, sonda, b * 5); }
         }
 
@@ -124,23 +125,26 @@ namespace Rocola
             for (int k = 1; k < 200; k++) { double v = x / (2.0 * k); t *= v * v; s += t; if (t < 1e-16 * s) break; }
             return s;
         }
-        private static void Espectro(int t)
+        private static float[] CreaHann()
         {
-            lock (cerrojo)
+            float[] w = new float[FftN];
+            for (int i = 0; i < FftN; i++) w[i] = (float)(0.5 - 0.5 * Math.Cos(2.0 * Math.PI * i / FftN));
+            return w;
+        }
+        private static int[] Espectro(int t)
+        {
+            return binBandasPorTasa.GetOrAdd(t, delegate (int tasa)
             {
-                if (binBanda != null && binTasa == t) return;
                 int[] bb = new int[FftN / 2 + 1];
                 for (int k = 0; k <= FftN / 2; k++)
                 {
-                    double f = k * (double)t / FftN;
+                    double f = k * (double)tasa / FftN;
                     int b = -1;
                     if (f > 0) { double x = 3.0 * Math.Log(f / 1000.0, 2.0) + 16.0; int q = (int)Math.Round(x); if (q >= 0 && q < RocolaOsMedidaNueva.Bandas) b = q; }
                     bb[k] = b;
                 }
-                float[] w = new float[FftN];
-                for (int i = 0; i < FftN; i++) w[i] = (float)(0.5 - 0.5 * Math.Cos(2.0 * Math.PI * i / FftN));
-                hann = w; binBanda = bb; binTasa = t;
-            }
+                return bb;
+            });
         }
 
         // cuadros estereo entrelazados (n = muestras, par)
@@ -349,7 +353,7 @@ namespace Rocola
         }
         private void Fft()
         {
-            float[] w = hann; int[] bb = binBanda;
+            float[] w = hann; int[] bb = miBinBanda;
             double et = 0;
             for (int ch = 0; ch < 2; ch++)
             {

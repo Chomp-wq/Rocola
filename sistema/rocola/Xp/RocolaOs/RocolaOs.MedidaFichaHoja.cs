@@ -133,7 +133,7 @@ namespace Rocola
             Rotulo lPeorD = rot(40, 40, 1); lPeorD.Text = "Veces pedida por lo que le falta (roto, falso, agudos cortados, pocos kbps...). Para reemplazar el archivo.";
             Rotulo lPeor = rot(88, 470, 1);
             tPeor.Controls.Add(lPeorD); tPeor.Controls.Add(lPeor);
-            long ultimo = long.MinValue;
+            long ultimo = long.MinValue / 2;
             Action pinta = delegate
             {
                 long ahora = Environment.TickCount64;
@@ -143,7 +143,7 @@ namespace Rocola
                 ICollection<RocolaOsFicha> todas = RocolaOsFichas.Todas;
                 lRes.Text = RocolaOsBibliotecaResumen(todas, cad, RocolaOsCadenasNuevas.T, RocolaOsCadenasNuevas.C)
                     + "\nLa medida: " + RocolaOsMedidaTrabajo.Pendientes + " por medir en el repaso" + (RocolaOsMedidaTrabajo.Deprisa ? " (la rocola callada: deprisa, " + RocolaOsMedidaTrabajo.Permitidos + " a la vez)" : "")
-                    + "; " + Interlocked.Read(ref RocolaOsMedidaTrabajo.Reubicadas) + " pasadas sin medir (el mismo contenido con otro nombre).";
+                    + "; " + Interlocked.Read(ref RocolaOsFichas.Reubicadas) + " pasadas sin medir (el mismo contenido con otro nombre).";
                 PlayItem np = nowPlaying;
                 RocolaOsFicha fs = np != null && np.Song != null ? RocolaOsFichas.Busca(np.Song.Path) : null;
                 lSuena.Text = np == null ? "No suena nada." : fs == null ? Path.GetFileNameWithoutExtension(np.Song != null ? np.Song.Path ?? "" : "") + ": aun sin ficha."

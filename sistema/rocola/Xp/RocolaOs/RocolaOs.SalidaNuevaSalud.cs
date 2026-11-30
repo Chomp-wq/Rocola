@@ -108,24 +108,28 @@ namespace Rocola
             if (med.Cuadros == 0 && !cerrado)
             {
                 SalidaNuevaSaludTap u = Interlocked.Exchange(ref ultimo, this);
-                if (u != null && !ReferenceEquals(u, this)) u.Cierra(false);
+                if (u != null && !ReferenceEquals(u, this)) { try { u.Cierra(false); } catch { } }
             }
             int n = src.Read(buffer, offset, count);
-            if (n > 0) { if (!cerrado) { try { med.Procesa(buffer, offset, n); } catch { } } }
+            if (n > 0)
+            {
+                if (!cerrado) lock (cerrojo) { if (!cerrado) { try { med.Procesa(buffer, offset, n); } catch { } } }
+            }
             else Cierra(true);
             return n;
         }
         private void Cierra(bool alFinal)
         {
+            double seg, l;
             lock (cerrojo)
             {
                 if (cerrado) return;
                 cerrado = true;
+                seg = med.Cuadros / (double)med.Tasa;
+                if (!desdeElPrincipio || seg < MinimoSeg) return;
+                if (!alFinal && esperadoSeg > 0 && seg < EnteraFraccion * esperadoSeg) return;   // (se salto: lo que sono no es la cancion entera)
+                l = med.Integrada();
             }
-            double seg = med.Cuadros / (double)med.Tasa;
-            if (!desdeElPrincipio || seg < MinimoSeg) return;
-            if (!alFinal && esperadoSeg > 0 && seg < EnteraFraccion * esperadoSeg) return;   // (se salto: lo que sono no es la cancion entera)
-            double l = med.Integrada();
             if (double.IsNegativeInfinity(l) || double.IsNaN(l)) return;
             dato.Lufs = l + dato.GananciaDb; dato.Segundos = seg;
             SalidaNueva.AnotaSalidaDeCancion(dato);
