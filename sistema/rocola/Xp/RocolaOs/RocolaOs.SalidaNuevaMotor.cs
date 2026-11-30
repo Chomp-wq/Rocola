@@ -487,9 +487,19 @@ namespace Rocola
                     }
                     lock (cerrojoSonado) escritosTarjeta += n;
                 }
-                long ret = p.Retraso();
-                int tope = ret >= 0 ? (int)Math.Min(300, ret * 1000 / Math.Max(1, Tasa) + 30) : 300;
-                p.Drena(tope);
+                // (30-11-2026, revision) se espera a que la tarjeta toque el fundido y se corta con los ceros de despues aun en su bufer (sin
+                // snd_pcm_drain: dejarla vaciarse del todo es un XRUN en las que no conocen el vaciado; asi el drop de Dispose solo tira ceros)
+                long ceros = fundePos - fundeLen;
+                if (ceros > 0)
+                {
+                    long hasta = Environment.TickCount64 + 300;
+                    while (Environment.TickCount64 < hasta)
+                    {
+                        long d = p.Retraso();
+                        if (d < 0 || d <= ceros) break;
+                        Thread.Sleep(5);
+                    }
+                }
             }
             catch { }
             finally { fundeLen = 0; fundePos = 0; }
