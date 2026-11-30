@@ -156,7 +156,7 @@ if [[ " $partes " == *" caidas "* ]]; then
   printf 'antes=plughw:1,0\nnueva=plughw:0,3\narranques=2\n' > "$d/rocola_salida_prueba.txt"
   abre caidas "$d" "" "" 12 NADA ROCOLA_OS=1
   b="$d/rocola_os_bitacora.txt"
-  si "caidas: vuelve a plughw:CARD=Generic,DEV=0 sin preguntar, sin la prueba, y se reabre" bash -c "[ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:CARD=Generic,DEV=0 ] && [ ! -e '$d/rocola_salida_prueba.txt' ] && ! grep -qF '«¿Se oye bien?»' '$b' && grep -qF 'lleva 3 arranques sin contestar: vuelve a plughw:1,0' '$b' && [ -e '$W/caidas/run/rocola-xp-reinicio' ]"
+  si "caidas: vuelve a plughw:1,0 (la de antes, tal cual la guardo la prueba) sin preguntar, sin la prueba, y se reabre" bash -c "[ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:1,0 ] && [ ! -e '$d/rocola_salida_prueba.txt' ] && ! grep -qF '«¿Se oye bien?»' '$b' && grep -qF 'lleva 3 arranques sin contestar: vuelve a plughw:1,0' '$b' && [ -e '$W/caidas/run/rocola-xp-reinicio' ]"
   # un arranque normal con la prueba (el apagon a media prueba): la cuenta sube y vuelve a preguntar
   d=$(datos apagon); SISD="$W/apagon-sis"; mkdir -p "$SISD"; echo plughw:0,3 > "$SISD/rocola_tarjeta.txt"
   printf 'antes=auto\nnueva=plughw:0,3\narranques=0\n' > "$d/rocola_salida_prueba.txt"
