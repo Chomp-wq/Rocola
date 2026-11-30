@@ -250,7 +250,7 @@ for e in $escenas; do
     si "suena: la pedida va con la portada que bajo el catalogo (una sola por disco: dis000.jpg)" bash -c "cobradas $o | grep -q 'COBRADA spotify:track:can0000 .*; con portada' && [ -f '$o/run/rocola-xp/spotify/portadas/dis000.jpg' ] && [ ! -e '$o/run/rocola-xp/spotify/portadas/can0000.jpg' ]"
     si "suena: el nucleo dice que suena (y no que acabo)" bash -c "grep -qF 'suena spotify:track:can0000' '$d/rocola_spotify.txt' && ! grep -qF 'acabo spotify:track:can0000' '$d/rocola_spotify.txt'"
     si "suena: por la tarjeta salio sonido (sonado.raw de mas de 1 s)" test "$(cat "$o/sonado.raw" 2>/dev/null | wc -c)" -gt 352800; rm -f "$o/sonado.raw"
-    si "suena: nada de Spotify en los datos de XP (solo en rocola_spotify.txt, la bitacora del nucleo, y la llave)" bash -c "! grep -rlE 'spotify:|can0000|dis000|Inventados' '$d' | grep -vE '/(rocola_spotify\.txt|rocola_spotify_api\.txt)$' | grep -q ." ;;
+    si "suena: nada de Spotify en los datos de XP (solo en rocola_spotify.txt, la bitacora del nucleo, la de Rocola OS -la cadena nueva apunta la ganancia de cada una desde el 28-11-2026- y la llave)" bash -c "! grep -rlE 'spotify:|can0000|dis000|Inventados' '$d' | grep -vE '/(rocola_spotify\.txt|rocola_spotify_api\.txt|rocola_os_bitacora\.txt)$' | grep -q ." ;;
   llavemala)
     # LLAVES MALAS: client_secret que Spotify rechaza (400 invalid_client): se pide UNA vez y no otra con el mismo archivo, aunque se busque
     # mas; XP sigue igual. Al poner el bueno (el archivo cambia) se pide otra vez y se busca (y cuenta: una sola llave buena)
