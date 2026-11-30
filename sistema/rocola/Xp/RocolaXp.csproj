@@ -15,8 +15,6 @@
     <RootNamespace>Rocola</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
     <PublishAot>true</PublishAot>
-    <!-- (30-11-2026, rendimiento) el recolector conserva la memoria liberada en vez de devolverla al sistema y volver a pedirla (menos mmap/munmap y fallos de pagina con los arreglos grandes de cada cancion) -->
-    <RetainVMGarbageCollection>true</RetainVMGarbageCollection>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
