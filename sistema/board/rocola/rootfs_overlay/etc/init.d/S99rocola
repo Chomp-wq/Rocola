@@ -34,7 +34,8 @@ case "$1" in
 		( sleep 60
 		  while :; do
 			pedida=; [ -f /run/rocola-buscar-ya ] && pedida=1
-			ROCOLA_PEDIDA=$pedida /usr/bin/rocola-actualiza >/dev/null 2>&1
+			# (30-11-2026, revision) nice 19: descomprimir y comprobar el sistema no debe cortar el sonido
+			ROCOLA_PEDIDA=$pedida nice -n 19 /usr/bin/rocola-actualiza >/dev/null 2>&1
 			[ -n "$pedida" ] && rm -f /run/rocola-buscar-ya
 			i=0; while [ $i -lt 360 ] && [ ! -f /run/rocola-buscar-ya ]; do sleep 10; i=$((i + 1)); done
 		  done ) &

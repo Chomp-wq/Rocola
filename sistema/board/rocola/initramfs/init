@@ -14,6 +14,8 @@
 /bin/busybox --install -s /bin 2>/dev/null
 mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
+# (30-11-2026, revision) un panic del nucleo reinicia a los 10 s (sin teclado en el bar se quedaba colgado); el valor sigue tras switch_root. El contador de prueba del sistema nuevo (probando) ya se incremento antes, asi que tras tres reinicios vuelve al anterior.
+echo 10 > /proc/sys/kernel/panic 2>/dev/null
 mount -t sysfs sysfs /sys
 hwclock -s -l 2>/dev/null   # el reloj de la placa esta en hora local (como lo deja XP): las horas de sistema.txt, bien
 # SIN TECLADO EN EL BAR (7-11-2026): si no se puede arrancar, no quedarse para siempre en la linea de ordenes: con ENTER en 2 minutos, la

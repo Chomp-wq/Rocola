@@ -72,6 +72,8 @@ OS_FIJA=$ROCOLA_OS
 # a la musica, en su carpeta propia (ia-xp: la de rocola-consola, ia, se queda como esta). Solo si ese disco esta montado con escritura;
 # si no (la memoria USB, o el disco en solo lectura), sin la variable: rocola-xp lo deja en su carpeta de datos, como XP.
 ia_xp() {
+	# (30-11-2026, revision) con el disco marcado «sin revisar» (S99rocola: /run/rocola-disco-revisar) no se escribe en el: ntfs3 con force podria caer encima de la musica.
+	[ -f /run/rocola-disco-revisar ] && return 1
 	[ -d "$DISCO/rocola-os" ] || return 1
 	awk -v m="$DISCO" '$2 == m {print $4}' /proc/mounts 2>/dev/null | grep -q '^rw' || return 1
 	mkdir -p "$DISCO/rocola-os/ia-xp" 2>/dev/null && [ -d "$DISCO/rocola-os/ia-xp" ] && echo "$DISCO/rocola-os/ia-xp"
@@ -82,6 +84,8 @@ ia_xp() {
 # original nunca se toca). Solo con ese disco montado con escritura; si no, sin la variable: rocola-xp usaria su carpeta de datos, donde no
 # hay 1 GB libre, y queda lo de XP (credito devuelto, danada).
 conv_xp() {
+	# (30-11-2026, revision) igual que ia_xp: con el disco «sin revisar» no se escribe en el.
+	[ -f /run/rocola-disco-revisar ] && return 1
 	[ -d "$DISCO/rocola-os" ] || return 1
 	awk -v m="$DISCO" '$2 == m {print $4}' /proc/mounts 2>/dev/null | grep -q '^rw' || return 1
 	mkdir -p "$DISCO/rocola-os/convertidas" 2>/dev/null && [ -d "$DISCO/rocola-os/convertidas" ] && echo "$DISCO/rocola-os/convertidas"
