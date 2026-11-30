@@ -40,6 +40,10 @@ namespace Rocola
             internal string Nombre = "", Anio = "", IdSpotify = "", Mbid = "", Clave = "";
             internal string Marcas = "";                     // (27-11-2026) s j m k i d h: la columna 7 del archivo y lo que dice su nombre (RocolaOs.ParedExclusiones.cs)
             internal bool Portada;
+            // (30-11-2026, rendimiento) LA CLAVE DE PARECIDO del nombre (RocolaOsPgNombres.ClaveDisco), calculada una sola vez (Nombre no cambia despues de leerse);
+            // dos hilos que la calculen a la vez guardan la misma cadena
+            private string claveParecida;
+            internal string ClaveParecida { get { string k = claveParecida; if (k == null) { k = RocolaOsPgNombres.ClaveDisco(Nombre); claveParecida = k; } return k; } }
             // (27-11-2026) NO VA EN LA PARED: bandas sonoras, videojuegos y cosas asi (el suyo o el de su artista) y los discos sin portada; solo el buscador
             internal bool Excluido { get { return Marcas.Length > 0 || Art.Marcas.Length > 0 || !Portada; } }
         }
@@ -123,8 +127,35 @@ namespace Rocola
             return c;
         }
 
-        // LOS ARTISTAS Y DISCOS DE UNA LETRA, en el orden del archivo (desde cualquier hilo: solo lee)
+        // (30-11-2026, rendimiento) LO LEIDO DE UNA LETRA se guarda por (catalogo, letra): solo depende del catalogo, y antes cada rearmado (al visitar la
+        // letra y sus vecinas, y cada 30 s la que se mira mientras cambie lo que XP sabe de generos) volvia a leer y a parsear las 7 000 a 20 000 filas.
+        // Tope de 3 letras (la que se mira y sus dos vecinas; sale la menos usada). Lo devuelto se comparte y NADIE lo cambia despues de leerse (el armado
+        // solo lo recorre; sus ClaveParecida se calculan perezosas y sin dano al repetirse). Un catalogo nuevo suelta todo.
+        private static readonly object cerrojoLetras = new object();
+        private static RocolaOsPgCatalogo letrasDe;
+        private static readonly List<KeyValuePair<char, List<RocolaOsPgArtista>>> letrasLeidas = new List<KeyValuePair<char, List<RocolaOsPgArtista>>>(4);   // la mas reciente, al final
+        internal static void RocolaOsPgSueltaLetras() { lock (cerrojoLetras) { letrasLeidas.Clear(); letrasDe = null; } }
         internal static List<RocolaOsPgArtista> RocolaOsPgLeeLetra(RocolaOsPgCatalogo c, char letra)
+        {
+            if (c == null) return new List<RocolaOsPgArtista>();
+            lock (cerrojoLetras)
+            {
+                if (!ReferenceEquals(letrasDe, c)) { letrasLeidas.Clear(); letrasDe = c; }
+                for (int i = 0; i < letrasLeidas.Count; i++)
+                    if (letrasLeidas[i].Key == letra) { KeyValuePair<char, List<RocolaOsPgArtista>> hit = letrasLeidas[i]; letrasLeidas.RemoveAt(i); letrasLeidas.Add(hit); return hit.Value; }
+            }
+            List<RocolaOsPgArtista> nueva = RocolaOsPgLeeLetraSinGuardar(c, letra);
+            lock (cerrojoLetras)
+            {
+                if (!ReferenceEquals(letrasDe, c)) { letrasLeidas.Clear(); letrasDe = c; }
+                for (int i = 0; i < letrasLeidas.Count; i++) if (letrasLeidas[i].Key == letra) return letrasLeidas[i].Value;   // (otro hilo la leyo a la vez: la misma lectura para todos)
+                letrasLeidas.Add(new KeyValuePair<char, List<RocolaOsPgArtista>>(letra, nueva));
+                while (letrasLeidas.Count > 3) letrasLeidas.RemoveAt(0);
+            }
+            return nueva;
+        }
+        // LOS ARTISTAS Y DISCOS DE UNA LETRA, en el orden del archivo (desde cualquier hilo: solo lee)
+        private static List<RocolaOsPgArtista> RocolaOsPgLeeLetraSinGuardar(RocolaOsPgCatalogo c, char letra)
         {
             List<RocolaOsPgArtista> l = new List<RocolaOsPgArtista>();
             int[] b;
@@ -535,13 +566,21 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla("pared_generos", "al mirar la cache de portadas", ex); }
                 // y despues, cada 15 s, lo que ocupa de verdad (con las miniaturas que XP va haciendo de estas portadas: unos 140 KB cada una,
                 // mas que la portada) y, si pasa del tope, se recorta
+                // (30-11-2026, rendimiento) cada 15 s SOLO si hubo movimiento en el ultimo minuto (portada bajada o sacada del paquete, o XP pidio la ruta de
+                // una miniatura de estas portadas: Actividad); sin movimiento, una vez cada 5 min por si algo cambio sin que lo supieramos. Antes recorria toda
+                // la carpeta (hasta 20 mil archivos) cada 15 s para siempre. Recorta sigue en cada vuelta (solo mira el contador).
+                long ultimaMedida = Environment.TickCount64;
                 while (true)
                 {
                     Thread.Sleep(15000);
-                    Mide();
+                    long ahora = Environment.TickCount64;
+                    if (ahora - Interlocked.Read(ref ultimaActividad) < 60000 || ahora - ultimaMedida >= 300000) { Mide(); ultimaMedida = ahora; }
                     if (BytesEnDisco > TopeBytes) Recorta();
                 }
             }
+            // (30-11-2026, rendimiento) el reloj (Environment.TickCount64) de lo ultimo que pudo cambiar lo que ocupa la carpeta
+            private static long ultimaActividad = long.MinValue / 2;
+            internal static void Actividad() { Interlocked.Exchange(ref ultimaActividad, Environment.TickCount64); }
             internal static string Ruta(string mbid) { return Path.Combine(carpeta, mbid + ".jpg"); }
             internal static bool EnDisco(string mbid) { lock (cerrojo) return enDisco.Contains(mbid); }
             internal static void Usada(string mbid) { lock (cerrojo) usadas.Add(mbid); }
@@ -651,7 +690,7 @@ namespace Rocola
                 {
                     long delPaquete;
                     if (File.Exists(ruta)) bien = true;
-                    else if ((delPaquete = RocolaOsPgPaquete.Extrae(p.Mbid, ruta)) > 0) { Interlocked.Add(ref bytesEnDisco, delPaquete); bien = true; }   // (27-11-2026) sacada del paquete: sin red
+                    else if ((delPaquete = RocolaOsPgPaquete.Extrae(p.Mbid, ruta)) > 0) { Interlocked.Add(ref bytesEnDisco, delPaquete); bien = true; Actividad(); }   // (27-11-2026) sacada del paquete: sin red
                     else
                     {
                         Interlocked.Increment(ref Pedidas);
@@ -675,6 +714,7 @@ namespace Rocola
                                 RocolaOsPgDescarga.EscribeAtomico(ruta, b);
                                 Interlocked.Add(ref bytesEnDisco, b.Length);
                                 Interlocked.Increment(ref Bajadas);
+                                Actividad();   // (30-11-2026, rendimiento)
                                 bien = true;
                             }
                             else if (cod == 404) { lock (cerrojo) sinPortada.Add(p.Mbid); Interlocked.Increment(ref NoTienen); }

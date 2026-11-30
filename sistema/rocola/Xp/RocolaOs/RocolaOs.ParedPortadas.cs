@@ -66,11 +66,22 @@ namespace Rocola
                 }
                 return sb.Length == 32 ? sb.ToString() : null;
             }
+            // (30-11-2026, rendimiento) la misma cuenta que Clave, pero sin StringBuilder ni cadena: la clave se arma en la pila y se busca con la busqueda
+            // alterna del diccionario (su comparador es StringComparer.Ordinal: la misma igualdad que ContainsKey con la cadena)
             internal static bool Tiene(string mbid)
             {
-                string k = Clave(mbid);
-                if (k == null) return false;
-                lock (cerrojo) return indice.ContainsKey(k);
+                if (string.IsNullOrEmpty(mbid) || mbid.Length > 40) return false;
+                Span<char> k = stackalloc char[32];
+                int n = 0;
+                foreach (char c in mbid)
+                {
+                    if (c == '-') continue;
+                    char m = c >= 'A' && c <= 'F' ? (char)(c + 32) : c;
+                    if (!((m >= '0' && m <= '9') || (m >= 'a' && m <= 'f')) || n == 32) return false;
+                    k[n++] = m;
+                }
+                if (n != 32) return false;
+                lock (cerrojo) return indice.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(k);
             }
 
             internal static void Arranca(string dir)

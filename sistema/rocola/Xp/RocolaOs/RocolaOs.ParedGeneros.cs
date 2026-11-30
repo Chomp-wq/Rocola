@@ -194,11 +194,15 @@ namespace Rocola
         private void RocolaOsPgLatido()
         {
             if (!rocolaOsPgArrancada && !rocolaOsPgSoloMide) return;
-            long mem = Environment.WorkingSet, gc = GC.GetTotalMemory(false);
-            if (mem > rocolaOsPgMemMax) rocolaOsPgMemMax = mem;
-            if (gc > rocolaOsPgGcMax) rocolaOsPgGcMax = gc;
+            // (30-11-2026, rendimiento) la memoria se mira cada 10 s (antes cada segundo: dos llamadas al sistema en el hilo de la pantalla)
+            if (rocolaOsPgLatidos % 10 == 0)
+            {
+                long mem = Environment.WorkingSet, gc = GC.GetTotalMemory(false);
+                if (mem > rocolaOsPgMemMax) rocolaOsPgMemMax = mem;
+                if (gc > rocolaOsPgGcMax) rocolaOsPgGcMax = gc;
+            }
             if (rocolaOsPgMideVivo) { long vivo = GC.GetTotalMemory(true); if (vivo > rocolaOsPgVivoMax) rocolaOsPgVivoMax = vivo; }   // (solo pruebas: lo que no es basura; sin esto el monton fluctua con cuando corre el recolector)
-            if (rocolaOsPgSoloMide) { if (++rocolaOsPgLatidos % 2 == 0) RocolaOsPgEscribeEstado(); return; }
+            if (rocolaOsPgSoloMide) { if (++rocolaOsPgLatidos % 2 == 0) RocolaOsPgEscribeEstado(); return; }   // (30-11-2026, rendimiento: RocolaOsPgEscribeEstado solo escribe si el texto cambio)
             // (pruebas) ROCOLA_PARED_PAGINAS_PRUEBA=SEGUNDOS:N: a esos segundos de abrir, pared_paginas=N como lo cambiaria la hoja Spotify (PonAjuste)
             if (rocolaOsPgPruebaPaginas != null)
             {
@@ -243,6 +247,7 @@ namespace Rocola
         {
             bool primero = rocolaOsPgCat == null;
             rocolaOsPgCat = c;
+            RocolaOsPgSueltaLetras();   // (30-11-2026, rendimiento) lo leido de las letras del catalogo de antes ya no sirve
             rocolaOsPgPedidas.Clear();   // (las de un catalogo de antes se siguen viendo hasta que llegue la nueva de cada una: de una pieza)
             if (rocolaOsPgApiAlEmpezar < 0) rocolaOsPgApiAlEmpezar = RocolaOsSpotifyCatalogoApi.Peticiones;
             if (!RocolaOsPgVa) return;
@@ -443,7 +448,7 @@ namespace Rocola
                 {
                     if (quedan <= 0) break;
                     if (d.Excluido) { excluidos++; continue; }
-                    if (e.Ocultos.Contains(d.Clave) || tuyos.Contains(k + "\n" + RocolaOsPgNombres.ClaveDisco(d.Nombre))) continue;
+                    if (e.Ocultos.Contains(d.Clave) || tuyos.Contains(k + "\n" + d.ClaveParecida)   /* (30-11-2026, rendimiento) la clave se calcula una vez por disco */) continue;
                     // (revision 27-11-2026) los que ya se sabe que no tienen portada (404) o fallaron hace poco no van al relleno: antes los primeros 400
                     // del archivo, si eran 404, atascaban el relleno para siempre
                     if (!RocolaOsPgPortadas.ALaMano(d.Mbid)) { sinMano++; if (faltan.Count < RocolaOsPgFaltanMax && !RocolaOsPgPortadas.NoVale(d.Mbid)) faltan.Add(d.Mbid); continue; }
@@ -1042,6 +1047,7 @@ namespace Rocola
             sb.Append(nombre).Append("_de_mas_de_50ms=").Append(lentos50.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append(nombre).Append("_de_mas_de_100ms=").Append(lentos100.ToString(CultureInfo.InvariantCulture)).Append('\n');
         }
+        private string rocolaOsPgUltimoEstado;   // (30-11-2026, rendimiento) lo ultimo escrito en el estado
         private void RocolaOsPgEscribeEstado()
         {
             try
@@ -1092,11 +1098,15 @@ namespace Rocola
                 sb.Append("memoria_mb=").Append((Environment.WorkingSet / 1048576).ToString(CultureInfo.InvariantCulture)).Append("\nmemoria_mb_max=").Append((rocolaOsPgMemMax / 1048576).ToString(CultureInfo.InvariantCulture))
                   .Append("\ngc_mb=").Append((GC.GetTotalMemory(false) / 1048576).ToString(CultureInfo.InvariantCulture)).Append("\ngc_mb_max=").Append((rocolaOsPgGcMax / 1048576).ToString(CultureInfo.InvariantCulture)).Append("\nvivo_mb_max=").Append((rocolaOsPgVivoMax / 1048576).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 if (rocolaOsPgCuadros != null) { RocolaOsPgPercentiles(sb, "todos", rocolaOsPgCuadros); RocolaOsPgPercentiles(sb, "hojeo", rocolaOsPgCuadrosHojeo); }
+                // (30-11-2026, rendimiento) solo se escribe si el texto cambio desde lo ultimo escrito (mismas claves; sigue como mucho cada 2 s)
+                string texto = sb.ToString();
+                if (string.Equals(texto, rocolaOsPgUltimoEstado, StringComparison.Ordinal)) return;
                 string dir = RocolaOs.Run("rocola-xp/pared");
                 Directory.CreateDirectory(dir);
                 string ruta = Path.Combine(dir, "estado"), t = ruta + ".t";
-                File.WriteAllText(t, sb.ToString());
+                File.WriteAllText(t, texto);
                 File.Move(t, ruta, true);
+                rocolaOsPgUltimoEstado = texto;
             }
             catch (Exception ex) { RocolaOs.Falla("pared_generos", "al escribir el estado", ex); }
         }

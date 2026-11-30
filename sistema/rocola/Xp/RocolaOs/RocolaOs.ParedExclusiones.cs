@@ -55,8 +55,20 @@ namespace Rocola
                 "mindfulness music", "yoga music", "music for yoga", "musica para yoga", "yoga and meditation", "lullaby music", "baby lullabies", "lullabies for babies",
                 "lullabies for kids", "lullaby renditions", "canciones de cuna", "baby sleep", "spa music", "healing music", "asmr sounds" }),
         };
+        // (30-11-2026, rendimiento) las mismas frases ya acolchadas con espacios (« frase »), una sola vez: antes se armaban 150 cadenas por disco
+        private static string[][] Acolcha(KeyValuePair<char, string[]>[] tabla)
+        {
+            string[][] r = new string[tabla.Length][];
+            for (int i = 0; i < tabla.Length; i++) { r[i] = new string[tabla[i].Value.Length]; for (int j = 0; j < r[i].Length; j++) r[i][j] = " " + tabla[i].Value[j] + " "; }
+            return r;
+        }
+        private static readonly string[][] PalabrasDiscoPad = Acolcha(PalabrasDisco);
         // las palabras de cine que NO valen sueltas en cualquier parte del nombre del disco (ver arriba)
         private static readonly string[] AmbiguasS = { "soundtrack", "soundtracks", "ost", "o s t", "bso" };
+        private static readonly string[] AmbiguasSPad = { " soundtrack ", " soundtracks ", " ost ", " o s t ", " bso " };   // (30-11-2026, rendimiento) acolchadas una vez
+        private static readonly string[] SeparadoresCine = { " - ", " \u2013 ", " \u2014 ", ": " };
+        // (30-11-2026, rendimiento) ¿la letra ya esta en las marcas? (antes marcas.ToString().IndexOf(...) por cada tabla y cada disco)
+        private static bool Tiene(StringBuilder marcas, char c) { for (int i = 0; i < marcas.Length; i++) if (marcas[i] == c) return true; return false; }
         // NOMBRES DE ARTISTA (27-11-2026, revision: nunca una palabra suelta DENTRO de un nombre; «The Soundtrack of Our Lives» es un grupo de rock): el
         // nombre entero (sin «the» delante) es una de estas frases, o una de ellas seguida solo de palabras de relleno («Karaoke Band», «Sleep Music
         // Academy»); los canales infantiles de marca valen con lo que sigan («Kidz Bop Kids», «Baby Einstein Music Box Orchestra»)
@@ -91,26 +103,40 @@ namespace Rocola
             string n = MotorBusqueda.Normaliza(s ?? "");
             return n.Length == 0 ? "" : " " + n + " ";
         }
-        private static void Busca(string padded, KeyValuePair<char, string[]>[] tabla, StringBuilder marcas)
+        private static void Busca(string padded, KeyValuePair<char, string[]>[] tabla, string[][] tablaPad, StringBuilder marcas)
         {
             if (padded.Length == 0) return;
-            foreach (KeyValuePair<char, string[]> m in tabla)
+            for (int t = 0; t < tabla.Length; t++)
             {
-                if (marcas.ToString().IndexOf(m.Key) >= 0) continue;
-                foreach (string f in m.Value)
-                    if (padded.IndexOf(" " + f + " ", StringComparison.Ordinal) >= 0) { marcas.Append(m.Key); break; }
+                char marca = tabla[t].Key;
+                if (Tiene(marcas, marca)) continue;
+                string[] fs = tablaPad[t];
+                for (int j = 0; j < fs.Length; j++)
+                    if (padded.IndexOf(fs[j], StringComparison.Ordinal) >= 0) { marcas.Append(marca); break; }
             }
         }
         private static bool EsAmbiguaS(string tramoNormalizado) { foreach (string w in AmbiguasS) if (tramoNormalizado == w) return true; return false; }
-        private static bool ContieneAmbiguaS(string padded) { foreach (string w in AmbiguasS) if (padded.IndexOf(" " + w + " ", StringComparison.Ordinal) >= 0) return true; return false; }
-        private static readonly System.Text.RegularExpressions.Regex Entre = new System.Text.RegularExpressions.Regex(@"[\(\[\{]([^\)\]\}]*)[\)\]\}]");
+        private static bool ContieneAmbiguaS(string padded) { foreach (string w in AmbiguasSPad) if (padded.IndexOf(w, StringComparison.Ordinal) >= 0) return true; return false; }
+        private static readonly char[] Aperturas = { '(', '[', '{' }, Cierres = { ')', ']', '}' };
         // «soundtrack», «ost», «bso» en un disco: solo si es TODO el nombre, va entre parentesis o corchetes, o es lo unico tras « - » o «: » («Bad (OST)», «Bad - OST»)
         private static bool CineSuelta(string disco)
         {
             if (string.IsNullOrEmpty(disco)) return false;
             if (EsAmbiguaS(MotorBusqueda.Normaliza(disco))) return true;
-            foreach (System.Text.RegularExpressions.Match m in Entre.Matches(disco)) if (ContieneAmbiguaS(Pad(m.Groups[1].Value))) return true;
-            foreach (string sep in new[] { " - ", " \u2013 ", " \u2014 ", ": " })
+            // (30-11-2026, rendimiento) lo de dentro de cada ( ), [ ] o { } SIN la Regex «[\(\[\{]([^\)\]\}]*)[\)\]\}]»: de una apertura al PRIMER cierre de cualquier clase
+            // que le sigue (lo de en medio puede traer aperturas, no cierres); la siguiente busqueda empieza tras ese cierre; sin cierre no hay mas coincidencias. Los mismos
+            // tramos y en el mismo orden que Matches.
+            int pos = 0;
+            while (pos < disco.Length)
+            {
+                int i = disco.IndexOfAny(Aperturas, pos);
+                if (i < 0) break;
+                int j = disco.IndexOfAny(Cierres, i + 1);
+                if (j < 0) break;
+                if (ContieneAmbiguaS(Pad(disco.Substring(i + 1, j - i - 1)))) return true;
+                pos = j + 1;
+            }
+            foreach (string sep in SeparadoresCine)
             {
                 int p = disco.LastIndexOf(sep, StringComparison.Ordinal);
                 if (p >= 0 && EsAmbiguaS(MotorBusqueda.Normaliza(disco.Substring(p + sep.Length)))) return true;
@@ -125,7 +151,7 @@ namespace Rocola
             if (n.Length == 0) return;
             foreach (KeyValuePair<char, string[]> m in PalabrasArtista)
             {
-                if (marcas.ToString().IndexOf(m.Key) >= 0) continue;
+                if (Tiene(marcas, m.Key)) continue;
                 foreach (string f in m.Value)
                 {
                     if (n == f) { marcas.Append(m.Key); break; }
@@ -137,7 +163,7 @@ namespace Rocola
                     }
                 }
             }
-            if (marcas.ToString().IndexOf('i') < 0)
+            if (!Tiene(marcas, 'i'))
                 foreach (string b in MarcasInfantiles) if (n == b || n.StartsWith(b + " ", StringComparison.Ordinal)) { marcas.Append('i'); break; }
         }
 
@@ -146,11 +172,11 @@ namespace Rocola
         internal static string Marcas(string disco, string artista, string generoArtista)
         {
             StringBuilder sb = new StringBuilder(2);
-            Busca(Pad(disco), PalabrasDisco, sb);
-            if (sb.ToString().IndexOf('s') < 0 && CineSuelta(disco)) sb.Append('s');
+            Busca(Pad(disco), PalabrasDisco, PalabrasDiscoPad, sb);
+            if (!Tiene(sb, 's') && CineSuelta(disco)) sb.Append('s');
             BuscaArtista(artista, sb);
             char g = MarcaDeGenero(generoArtista);
-            if (g != '\0' && sb.ToString().IndexOf(g) < 0) sb.Append(g);
+            if (g != '\0' && !Tiene(sb, g)) sb.Append(g);
             return Ordena(sb.ToString());
         }
         // lo mismo para el ARTISTA entero (su nombre y su genero): si da algo, ninguno de sus discos va
@@ -159,7 +185,7 @@ namespace Rocola
             StringBuilder sb = new StringBuilder(2);
             BuscaArtista(artista, sb);
             char g = MarcaDeGenero(generoArtista);
-            if (g != '\0' && sb.ToString().IndexOf(g) < 0) sb.Append(g);
+            if (g != '\0' && !Tiene(sb, g)) sb.Append(g);
             return Ordena(sb.ToString());
         }
         // junta las del archivo (columna 7) con las de aqui: sin repetir y en orden; solo letras conocidas
@@ -167,7 +193,7 @@ namespace Rocola
         {
             StringBuilder sb = new StringBuilder(4);
             foreach (string s in new[] { delArchivo ?? "", deAqui ?? "" })
-                foreach (char c in s) if (Letras.IndexOf(c) >= 0 && sb.ToString().IndexOf(c) < 0) sb.Append(c);
+                foreach (char c in s) if (Letras.IndexOf(c) >= 0 && !Tiene(sb, c)) sb.Append(c);
             return Ordena(sb.ToString());
         }
         private static string Ordena(string s)

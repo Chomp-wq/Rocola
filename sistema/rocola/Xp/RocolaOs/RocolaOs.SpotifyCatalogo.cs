@@ -389,7 +389,7 @@ namespace Rocola
         private static string RocolaOsSpotifyCatalogoMiniatura(string portada, string deXp)
         {
             string pg = RocolaOsPgPortadas.CarpetaConBarra;   // (pared-generos) las del catalogo: sus miniaturas, en su cache con tope
-            if (pg != null && portada != null && portada.StartsWith(pg, StringComparison.Ordinal)) return Path.Combine(pg, "miniaturas", Path.GetFileName(deXp));
+            if (pg != null && portada != null && portada.StartsWith(pg, StringComparison.Ordinal)) { RocolaOsPgPortadas.Actividad(); return Path.Combine(pg, "miniaturas", Path.GetFileName(deXp)); }   // (30-11-2026, rendimiento) Actividad: XP puede hacer una miniatura aqui (la carpeta se vuelve a medir)
             string d = RocolaOsSpotifyCatalogoPortadas.Carpeta;
             if (d == null || portada == null || !portada.StartsWith(d, StringComparison.Ordinal)) return deXp;
             return Path.Combine(Path.GetDirectoryName(d.TrimEnd('/')) ?? d, "miniaturas", Path.GetFileName(deXp));
