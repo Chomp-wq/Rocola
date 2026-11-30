@@ -56,20 +56,21 @@ namespace Rocola
             using (Hoja q = new Hoja(MarcoXp.Dialogo))
             {
                 q.Text = "Rocola OS - Salida nueva";
-                q.ClientSize = new Size(940, 660);
+                q.ClientSize = new Size(960, 732);   // del tamano de la hoja madre (Ctrl+F4): la tapa entera; lo de dentro, en un grupo en el mismo sitio de antes (10, 36)
                 q.BackColor = x.CFondo;
                 q.Font = x.FSub;
+                Grupo g = new Grupo(); g.SetBounds(10, 36, 940, 660); g.BackColor = x.CFondo; q.Controls.Add(g);
                 Rotulo lT = new Rotulo(); lT.SetBounds(22, 10, 600, 28); lT.BackColor = Color.Transparent; lT.ForeColor = Color.FromArgb(232, 238, 255); lT.Font = x.FTit; lT.Text = "La salida nueva";
                 Tarjeta tA = new Tarjeta(); tA.SetBounds(16, 48, 440, 500); tA.Titulo = "LO QUE ESTÁ ABIERTO"; tA.Acento = Color.FromArgb(150, 190, 255);
                 Tarjeta tS = new Tarjeta(); tS.SetBounds(472, 48, 452, 500); tS.Titulo = "LA SALUD"; tS.Acento = Color.FromArgb(150, 230, 180);
-                q.Controls.Add(lT); q.Controls.Add(tA); q.Controls.Add(tS);
+                g.Controls.Add(lT); g.Controls.Add(tA); g.Controls.Add(tS);
                 // ---- lo abierto y el volumen
-                Rotulo lD = new Rotulo(); lD.SetBounds(16, 40, 408, 250); lD.BackColor = Color.Transparent; lD.ForeColor = x.CTexto; lD.Font = x.FDes;
-                Rotulo lV = new Rotulo(); lV.SetBounds(16, 300, 408, 20); lV.BackColor = Color.Transparent; lV.ForeColor = x.CTexto; lV.Font = x.FNom;
-                BotonPlano bMenos = new BotonPlano(); bMenos.SetBounds(16, 326, 128, 34); bMenos.Font = x.FBot; bMenos.Text = "- 1 dB";
-                BotonPlano bMas = new BotonPlano(); bMas.SetBounds(152, 326, 128, 34); bMas.Font = x.FBot; bMas.Text = "+ 1 dB";
-                BotonPlano bMudo = new BotonPlano(); bMudo.SetBounds(288, 326, 136, 34); bMudo.Font = x.FBot;
-                Rotulo lVi = new Rotulo(); lVi.SetBounds(16, 368, 408, 120); lVi.BackColor = Color.Transparent; lVi.ForeColor = x.CTenue; lVi.Font = x.FDes;
+                Rotulo lD = new Rotulo(); lD.SetBounds(16, 40, 408, 190); lD.BackColor = Color.Transparent; lD.ForeColor = x.CTexto; lD.Font = x.FDes;
+                Rotulo lV = new Rotulo(); lV.SetBounds(16, 240, 408, 20); lV.BackColor = Color.Transparent; lV.ForeColor = x.CTexto; lV.Font = x.FNom;
+                BotonPlano bMenos = new BotonPlano(); bMenos.SetBounds(16, 266, 128, 34); bMenos.Font = x.FBot; bMenos.Text = "−1 dB";
+                BotonPlano bMas = new BotonPlano(); bMas.SetBounds(152, 266, 128, 34); bMas.Font = x.FBot; bMas.Text = "+1 dB";
+                BotonPlano bMudo = new BotonPlano(); bMudo.SetBounds(288, 266, 136, 34); bMudo.Font = x.FBot;
+                Rotulo lVi = new Rotulo(); lVi.SetBounds(16, 308, 408, 120); lVi.BackColor = Color.Transparent; lVi.ForeColor = x.CTenue; lVi.Font = x.FDes;
                 lVi.Text = "El volumen del dueño es el de los botones de atrás de la rocola: 1 dB por toque (apretado, unos 10 por segundo); el silencio con su tecla. "
                     + "Es digital, en coma flotante, antes de la única cuantización a 24 bits; se guarda y vale al volver a arrancar. El control de la tarjeta se "
                     + "puso una vez al 100 % y no se toca. La protección de 0 dBFS no debería actuar nunca: si actúa, se apunta (bitácora de Rocola OS).";
@@ -88,7 +89,7 @@ namespace Rocola
                 bOk.Relleno = Color.FromArgb(30, 96, 70); bOk.Borde = Color.FromArgb(72, 182, 132);
                 Rotulo lPie = new Rotulo(); lPie.SetBounds(16, 610, 900, 40); lPie.BackColor = Color.Transparent; lPie.ForeColor = x.CTenue; lPie.Font = x.FDes;
                 lPie.Text = "Medir el convertidor: su techo, ruido, zumbido, respuesta y retraso (con un cable a la entrada azul). Ajustar el amplificador: una señal y los pasos para su ganancia y su master.";
-                q.Controls.Add(bMide); q.Controls.Add(bAjuste); q.Controls.Add(bOk); q.Controls.Add(lPie);
+                g.Controls.Add(bMide); g.Controls.Add(bAjuste); g.Controls.Add(bOk); g.Controls.Add(lPie);
                 bOk.Click += delegate { q.Close(); };
                 Action pinta = delegate
                 {
@@ -131,13 +132,14 @@ namespace Rocola
             using (Hoja q = new Hoja(MarcoXp.Dialogo))
             {
                 q.Text = "Rocola OS - Medir el convertidor";
-                q.ClientSize = new Size(940, 660);
+                q.ClientSize = new Size(960, 732);   // del tamano de la hoja madre (Ctrl+F4): la tapa entera; lo de dentro, en un grupo en el mismo sitio de antes (10, 36)
                 q.BackColor = x.CFondo;
                 q.Font = x.FSub;
+                Grupo g = new Grupo(); g.SetBounds(10, 36, 940, 660); g.BackColor = x.CFondo; q.Controls.Add(g);
                 Rotulo lT = new Rotulo(); lT.SetBounds(22, 10, 600, 28); lT.BackColor = Color.Transparent; lT.ForeColor = Color.FromArgb(232, 238, 255); lT.Font = x.FTit; lT.Text = "Medir el convertidor";
                 Tarjeta tI = new Tarjeta(); tI.SetBounds(16, 48, 440, 548); tI.Titulo = "CÓMO SE MIDE"; tI.Acento = Color.FromArgb(255, 196, 120);
                 Tarjeta tR = new Tarjeta(); tR.SetBounds(472, 48, 452, 548); tR.Titulo = "LO QUE DIO EL CONVERTIDOR"; tR.Acento = Color.FromArgb(150, 190, 255);
-                q.Controls.Add(lT); q.Controls.Add(tI); q.Controls.Add(tR);
+                g.Controls.Add(lT); g.Controls.Add(tI); g.Controls.Add(tR);
                 Rotulo lI = new Rotulo(); lI.SetBounds(16, 40, 408, 214); lI.BackColor = Color.Transparent; lI.ForeColor = x.CTenue; lI.Font = x.FDes;
                 lI.Text = "1. Un cable RCA de la SALIDA del convertidor (el SMSL SU-1) a la entrada de línea AZUL de la placa (izquierdo y derecho, o solo uno).\n"
                     + "2. Apaga el amplificador o bájalo al mínimo: suenan tonos hasta 0 dBFS (unos 50 s).\n"
@@ -158,7 +160,7 @@ namespace Rocola
                 BotonPlano bOk = new BotonPlano(); bOk.SetBounds(784, 608, 140, 38); bOk.Font = x.FBot; bOk.Text = "Listo";
                 bOk.Relleno = Color.FromArgb(30, 96, 70); bOk.Borde = Color.FromArgb(72, 182, 132);
                 bOk.Click += delegate { q.Close(); };
-                q.Controls.Add(bOk);
+                g.Controls.Add(bOk);
                 string guardado = null;
                 bool verdeEsLaSalida = SalidaNuevaMide.SalidaVerde() == SalidaNueva.PcmNombre;
                 Action pinta = delegate
@@ -220,24 +222,25 @@ namespace Rocola
             using (Hoja q = new Hoja(MarcoXp.Dialogo))
             {
                 q.Text = "Rocola OS - Ajustar el amplificador";
-                q.ClientSize = new Size(940, 660);
+                q.ClientSize = new Size(960, 732);   // del tamano de la hoja madre (Ctrl+F4): la tapa entera; lo de dentro, en un grupo en el mismo sitio de antes (10, 36)
                 q.BackColor = x.CFondo;
                 q.Font = x.FSub;
+                Grupo g = new Grupo(); g.SetBounds(10, 36, 940, 660); g.BackColor = x.CFondo; q.Controls.Add(g);
                 Rotulo lT = new Rotulo(); lT.SetBounds(22, 10, 600, 28); lT.BackColor = Color.Transparent; lT.ForeColor = Color.FromArgb(232, 238, 255); lT.Font = x.FTit; lT.Text = "Ajustar el amplificador";
-                Tarjeta tP = new Tarjeta(); tP.SetBounds(16, 48, 520, 548); tP.Titulo = "LOS PASOS"; tP.Acento = Color.FromArgb(255, 196, 120);
-                Tarjeta tS = new Tarjeta(); tS.SetBounds(552, 48, 372, 548); tS.Titulo = "LA SEÑAL"; tS.Acento = Color.FromArgb(150, 230, 180);
-                q.Controls.Add(lT); q.Controls.Add(tP); q.Controls.Add(tS);
-                Rotulo lP = new Rotulo(); lP.SetBounds(16, 40, 488, 490); lP.BackColor = Color.Transparent; lP.ForeColor = x.CTexto; lP.Font = x.FDes; lP.Text = RocolaOsAjustePasos;
+                Tarjeta tP = new Tarjeta(); tP.SetBounds(16, 48, 440, 548); tP.Titulo = "LOS PASOS"; tP.Acento = Color.FromArgb(255, 196, 120);
+                Tarjeta tS = new Tarjeta(); tS.SetBounds(472, 48, 452, 548); tS.Titulo = "LA SEÑAL"; tS.Acento = Color.FromArgb(150, 230, 180);
+                g.Controls.Add(lT); g.Controls.Add(tP); g.Controls.Add(tS);
+                Rotulo lP = new Rotulo(); lP.SetBounds(16, 40, 408, 490); lP.BackColor = Color.Transparent; lP.ForeColor = x.CTexto; lP.Font = x.FDes; lP.Text = RocolaOsAjustePasos;
                 tP.Controls.Add(lP);
-                Rotulo lQue = new Rotulo(); lQue.SetBounds(16, 40, 340, 150); lQue.BackColor = Color.Transparent; lQue.ForeColor = x.CTenue; lQue.Font = x.FDes;
-                BotonPlano bToca = new BotonPlano(); bToca.SetBounds(16, 200, 340, 44); bToca.Font = x.FBot;
-                Rotulo lEst = new Rotulo(); lEst.SetBounds(16, 256, 340, 90); lEst.BackColor = Color.Transparent; lEst.ForeColor = x.CTexto; lEst.Font = x.FNom;
-                Rotulo lAv = new Rotulo(); lAv.SetBounds(16, 350, 340, 180); lAv.BackColor = Color.Transparent; lAv.ForeColor = x.CTenue; lAv.Font = x.FDes;
+                Rotulo lQue = new Rotulo(); lQue.SetBounds(16, 40, 420, 150); lQue.BackColor = Color.Transparent; lQue.ForeColor = x.CTenue; lQue.Font = x.FDes;
+                BotonPlano bToca = new BotonPlano(); bToca.SetBounds(16, 200, 420, 44); bToca.Font = x.FBot;
+                Rotulo lEst = new Rotulo(); lEst.SetBounds(16, 256, 420, 90); lEst.BackColor = Color.Transparent; lEst.ForeColor = x.CTexto; lEst.Font = x.FNom;
+                Rotulo lAv = new Rotulo(); lAv.SetBounds(16, 350, 420, 180); lAv.BackColor = Color.Transparent; lAv.ForeColor = x.CTenue; lAv.Font = x.FDes;
                 tS.Controls.Add(lQue); tS.Controls.Add(bToca); tS.Controls.Add(lEst); tS.Controls.Add(lAv);
                 BotonPlano bOk = new BotonPlano(); bOk.SetBounds(784, 608, 140, 38); bOk.Font = x.FBot; bOk.Text = "Listo";
                 bOk.Relleno = Color.FromArgb(30, 96, 70); bOk.Borde = Color.FromArgb(72, 182, 132);
                 bOk.Click += delegate { q.Close(); };
-                q.Controls.Add(bOk);
+                g.Controls.Add(bOk);
                 string dice = "";
                 Action pinta = delegate
                 {

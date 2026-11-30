@@ -623,17 +623,17 @@ namespace Rocola
             pg.Controls.Add(t);
             Rotulo lRes = new Rotulo(); lRes.SetBounds(16, 40, 896, 44); lRes.BackColor = System.Drawing.Color.Transparent; lRes.ForeColor = x.CTenue; lRes.Font = x.FDes;
             Rotulo lLista = new Rotulo(); lLista.SetBounds(16, 88, 896, 420); lLista.BackColor = System.Drawing.Color.Transparent; lLista.ForeColor = x.CTexto; lLista.Font = x.FDes;
-            BotonPlano bMas = new BotonPlano(); bMas.SetBounds(16, 516, 440, 36); bMas.Font = x.FBot; bMas.Text = "Mas parejas";
+            BotonPlano bMas = new BotonPlano(); bMas.SetBounds(16, 516, 440, 36); bMas.Font = x.FBot; bMas.Text = "Más parejas";
             BotonPlano bVolver = new BotonPlano(); bVolver.SetBounds(472, 516, 440, 36); bVolver.Font = x.FBot; bVolver.Text = "Volver a la cadena";
             t.Controls.Add(lRes); t.Controls.Add(lLista); t.Controls.Add(bMas); t.Controls.Add(bVolver);
             int desde = 0; const int porPagina = 8;
             Action pinta = delegate
             {
                 List<RocolaOsCopias.Par> ps = RocolaOsCopias.Pares;
-                bVer.Text = "Copias repetidas: " + ps.Count + " parejas" + (RocolaOsCopias.Va ? "" : " (con la cadena nueva)") + " — ver la lista";
+                bVer.Text = "Copias repetidas: " + ps.Count + " parejas · ver la lista";
                 if (!t.Visible) return;
                 if (desde >= ps.Count) desde = 0;
-                lRes.Text = RocolaOsCopias.Resumen() + ".\nAl pedir la peor suena la mejor sin que se note (mismo nombre, portada, credito y estado). Borrala o reemplazala si quieres.";
+                lRes.Text = RocolaOsCopias.Resumen() + ".\nAl pedir la peor suena la mejor sin que se note (mismo nombre, portada, credito y estado). Bórrala o reemplázala si quieres." + (RocolaOsCopias.Va ? "" : " (Solo suena así con la cadena nueva.)");
                 StringBuilder sb = new StringBuilder();
                 for (int i = desde; i < ps.Count && i < desde + porPagina; i++)
                 {
@@ -641,7 +641,7 @@ namespace Rocola
                     sb.Append(i + 1).Append(". ").Append(Path.GetFileName(p.A)).Append("  y  ").Append(Path.GetFileName(p.B)).Append('\n')
                       .Append("    ").Append(p.Por).Append('\n');
                 }
-                if (ps.Count == 0) sb.Append("Ninguna pareja todavia (se buscan de fondo: mismo titulo y artista, o el mismo ISRC).");
+                if (ps.Count == 0) sb.Append("Ninguna pareja todavía (se buscan de fondo: mismo titulo y artista, o el mismo ISRC).");
                 lLista.Text = sb.ToString();
                 bMas.Enabled = ps.Count > porPagina;
                 bMas.Invalidate(); bVolver.Invalidate();

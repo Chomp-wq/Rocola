@@ -83,13 +83,13 @@ namespace Rocola
             sb.Append(n).Append(" fichas en ").Append(RocolaOsFichas.Archivo).Append(noMp3 > 0 ? " (" + noMp3 + " no son MP3)" : "").Append(".\n");
             sb.Append("Codificadas con LAME ").Append(lame).Append(", ffmpeg ").Append(lav).Append(", FhG ").Append(fhg).Append(", iTunes ").Append(itunes)
               .Append(", sin etiqueta ").Append(sin).Append(otros > 0 ? ", otros " + otros : "").Append(sinCortos > 0 ? " (" + sinCortos + " sin bloques cortos, como shine)" : "").Append(".\n");
-            sb.Append("Menos de 128 kbps: ").Append(k128).Append("; 128: ").Append(k128e).Append("; 160 a 192: ").Append(k192).Append("; mas: ").Append(k320).Append("; VBR: ").Append(vbr)
+            sb.Append("Menos de 128 kbps: ").Append(k128).Append("; 128: ").Append(k128e).Append("; 160 a 192: ").Append(k192).Append("; más: ").Append(k320).Append("; VBR: ").Append(vbr)
               .Append(lsf > 0 ? "; MPEG-2/2.5: " + lsf : "").Append(".\n");
-            sb.Append("Rotas: ").Append(danadas).Append(" (").Append(tramos).Append(" tramos tapados al sonar), CRC de la musica mal ").Append(crc).Append(", descargas cortadas ").Append(cortadas).Append(".\n");
+            sb.Append("Rotas: ").Append(danadas).Append(" (").Append(tramos).Append(" tramos tapados al sonar), CRC de la música mal ").Append(crc).Append(", descargas cortadas ").Append(cortadas).Append(".\n");
             sb.Append("Falsos 320: ").Append(falsos).Append("; agudos bajo 16 kHz: ").Append(corte).Append("; con huecos: ").Append(huecos).Append("; pre-eco: ").Append(preeco).Append(".\n");
-            sb.Append("Se arreglan solas: enfasis ").Append(enfasis).Append(", mono en estereo ").Append(mono).Append(", retumbe bajo 20 Hz ").Append(sub).Append(". Sin marcas de sin huecos: ").Append(marcas).Append(".\n");
+            sb.Append("Se arreglan solas: énfasis ").Append(enfasis).Append(", mono en estéreo ").Append(mono).Append(", retumbe bajo 20 Hz ").Append(sub).Append(". Sin marcas de sin huecos: ").Append(marcas).Append(".\n");
             sb.Append("Caben enteras a ").Append(t.ToString("0", CultureInfo.InvariantCulture)).Append(" LUFS con el techo en ").Append(c.ToString("0", CultureInfo.InvariantCulture))
-              .Append(" dBTP: ").Append(caben).Append(" de ").Append(medidas).Append(" medidas (las demas suenan mas bajas).");
+              .Append(" dBTP: ").Append(caben).Append(" de ").Append(medidas).Append(" medidas (las demás suenan más bajas).");
             return sb.ToString();
         }
         internal static List<KeyValuePair<RocolaOsFicha, int>> RocolaOsPeorSuenan(ICollection<RocolaOsFicha> fichas, Dictionary<string, int> veces, int cuantas)
@@ -117,7 +117,7 @@ namespace Rocola
             Color cBib = Color.FromArgb(150, 190, 255), cPeor = Color.FromArgb(255, 196, 120);
             Grupo pg = new Grupo(); pg.SetBounds(0, 96, 960, 580); pg.BackColor = x.CFondo;
             Tarjeta tBib = new Tarjeta(); tBib.SetBounds(16, 4, 456, 568); tBib.Titulo = "LA BIBLIOTECA"; tBib.Acento = cBib;
-            Tarjeta tPeor = new Tarjeta(); tPeor.SetBounds(488, 4, 456, 568); tPeor.Titulo = "LAS MAS PEDIDAS QUE PEOR SUENAN"; tPeor.Acento = cPeor;
+            Tarjeta tPeor = new Tarjeta(); tPeor.SetBounds(488, 4, 456, 568); tPeor.Titulo = "LAS MÁS PEDIDAS QUE PEOR SUENAN"; tPeor.Acento = cPeor;
             pg.Controls.Add(tBib); pg.Controls.Add(tPeor);
             Func<int, int, int, Rotulo> rot = delegate (int y, int alto, int tipo)
             {
@@ -146,11 +146,11 @@ namespace Rocola
                     + "; " + Interlocked.Read(ref RocolaOsFichas.Reubicadas) + " pasadas sin medir (el mismo contenido con otro nombre).";
                 PlayItem np = nowPlaying;
                 RocolaOsFicha fs = np != null && np.Song != null ? RocolaOsFichas.Busca(np.Song.Path) : null;
-                lSuena.Text = np == null ? "No suena nada." : fs == null ? Path.GetFileNameWithoutExtension(np.Song != null ? np.Song.Path ?? "" : "") + ": aun sin ficha."
+                lSuena.Text = np == null ? "No suena nada." : fs == null ? Path.GetFileNameWithoutExtension(np.Song != null ? np.Song.Path ?? "" : "") + ": aún sin ficha."
                     : Path.GetFileNameWithoutExtension(fs.Ruta) + ": " + fs.Resumen() + ".";
                 StringBuilder sb = new StringBuilder();
                 List<KeyValuePair<RocolaOsFicha, int>> peor = RocolaOsPeorSuenan(todas, songCounts, 12);
-                if (peor.Count == 0) sb.Append("Ninguna (o aun no hay fichas).");
+                if (peor.Count == 0) sb.Append("Ninguna (o aún no hay fichas).");
                 foreach (KeyValuePair<RocolaOsFicha, int> kv in peor)
                     sb.Append(kv.Value).Append("x  ").Append(Path.GetFileNameWithoutExtension(kv.Key.Ruta)).Append(": ").Append(kv.Key.Que()).Append('\n');
                 lPeor.Text = sb.ToString().TrimEnd('\n');

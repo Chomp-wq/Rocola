@@ -57,13 +57,13 @@ namespace Rocola
                 return sb.ToString();
             }
             if (!SalidaNueva.Abierta) sb.Append("Sin tarjeta ahora: ").Append(SalidaNueva.Motivo.Length > 0 ? SalidaNueva.Motivo : "abriendo").Append(" (se vuelve a buscar cada segundo).\n");
-            else if (SalidaNueva.Respaldo.Length > 0) sb.Append("RESPALDO: ").Append(SalidaNueva.Respaldo).Append(".\n");
+            else if (SalidaNueva.Respaldo.Length > 0) sb.Append("RESPALDO: ").Append(SalidaNueva.Respaldo.StartsWith("respaldo: ", StringComparison.OrdinalIgnoreCase) ? SalidaNueva.Respaldo.Substring(10) : SalidaNueva.Respaldo).Append(".\n");
             else
             {
                 sb.Append("Tarjeta: ").Append(SalidaNueva.TarjetaNombre.Length > 0 ? SalidaNueva.TarjetaNombre : SalidaNueva.PcmNombre).Append(SalidaNueva.TarjetaUsb ? " (USB)" : "")
                   .Append(" · ").Append(SalidaNueva.PcmNombre).Append('\n');
-                sb.Append("Abierta: ").Append(SalidaNueva.TextoFormato()).Append(" · búfer ").Append(SalidaNueva.RetrasoTarjetaMs).Append(" ms");
-                if (largo) sb.Append(" · periodo ").Append(SalidaNueva.PeriodoAbierto * 1000 / SalidaNueva.Tasa).Append(" ms");
+                sb.Append("Abierta: ").Append(SalidaNueva.TextoFormato()).Append(" · búfer ").Append(SalidaNueva.RetrasoTarjetaMs).Append("\u00A0ms");
+                if (largo) sb.Append(" · periodo ").Append(SalidaNueva.PeriodoAbierto * 1000 / SalidaNueva.Tasa).Append("\u00A0ms");
                 sb.Append('\n');
             }
             sb.Append("Volumen por hardware: ").Append(SalidaNueva.ControlHw.Length > 0 ? SalidaNueva.ControlHw : "—").Append('\n');

@@ -188,7 +188,7 @@ namespace Rocola
                 case "bajando": return "bajando uno nuevo";
                 case "sin_llave": return "esperando su llave";
                 case "sin_programa": return "sin programa (sin internet o sin bajarlo)";
-                case "caducado": return "CADUCO (se baja otro)";
+                case "caducado": return "CADUCÓ (se baja otro)";
                 case "esperando": return "esperando";
                 case "parado": return "parado";
                 case "-": return "sin vigilante";
@@ -226,7 +226,7 @@ namespace Rocola
             Grupo pg = new Grupo(); pg.SetBounds(0, 96, 960, 580); pg.BackColor = x.CFondo;
             Tarjeta tSol = new Tarjeta(); tSol.SetBounds(16, 4, 456, 568); tSol.Titulo = "SOLOIST Y LA CUENTA"; tSol.Acento = cVerde;
             Tarjeta tPed = new Tarjeta(); tPed.SetBounds(488, 4, 456, 288); tPed.Titulo = "LO PEDIDO"; tPed.Acento = Color.FromArgb(150, 190, 255);
-            Tarjeta tCac = new Tarjeta(); tCac.SetBounds(488, 300, 456, 140); tCac.Titulo = "LA CACHE"; tCac.Acento = Color.FromArgb(255, 196, 120);
+            Tarjeta tCac = new Tarjeta(); tCac.SetBounds(488, 300, 456, 140); tCac.Titulo = "LA CACHÉ"; tCac.Acento = Color.FromArgb(255, 196, 120);
             Tarjeta tPar = new Tarjeta(); tPar.SetBounds(488, 448, 456, 124); tPar.Titulo = "LA PARED"; tPar.Acento = Color.FromArgb(190, 160, 255);
             pg.Controls.Add(tSol); pg.Controls.Add(tPed); pg.Controls.Add(tCac); pg.Controls.Add(tPar);
             const int ancho = 424;
@@ -248,30 +248,30 @@ namespace Rocola
             // ================= SOLOIST Y LA CUENTA =================
             titulo(tSol, 38, "El programa de Spotify (Soloist)");
             Rotulo vFase = fila(tSol, 66, "Vigilante");
-            Rotulo vVer = fila(tSol, 90, "Version");
-            Rotulo vDias = fila(tSol, 114, "Dias que le quedan");
+            Rotulo vVer = fila(tSol, 90, "Versión");
+            Rotulo vDias = fila(tSol, 114, "Días que le quedan");
             Rotulo vWs = fila(tSol, 138, "Conectado a la rocola");
-            Rotulo vSes = fila(tSol, 162, "Emparejado (sesion)");
+            Rotulo vSes = fila(tSol, 162, "Emparejado (sesión)");
             Rotulo vBoc = fila(tSol, 186, "Bocina");
-            Rotulo vRep = fila(tSol, 210, "Soloist esta");
+            Rotulo vRep = fila(tSol, 210, "Soloist está");
             titulo(tSol, 252, "La cuenta de la API web");
             Rotulo vApi = fila(tSol, 280, "Estado");
             Rotulo vLla = fila(tSol, 304, "Llave y cuenta");
-            Rotulo vCod = fila(tSol, 328, "Ultimo codigo");
-            Rotulo vPet = fila(tSol, 352, "Peticiones, ultima hora");
-            Rotulo vOk = fila(tSol, 376, "Ultimo exito (UTC)");
-            Rotulo v429 = fila(tSol, 400, "Ultimo 429 (UTC)");
+            Rotulo vCod = fila(tSol, 328, "Último código");
+            Rotulo vPet = fila(tSol, 352, "Peticiones, última hora");
+            Rotulo vOk = fila(tSol, 376, "Último éxito (UTC)");
+            Rotulo v429 = fila(tSol, 400, "Último 429 (UTC)");
             Rotulo lNota = new Rotulo(); lNota.SetBounds(16, 436, ancho, 120); lNota.BackColor = Color.Transparent; lNota.ForeColor = x.CTenue; lNota.Font = x.FDes;
-            lNota.Text = "Soloist es el programa oficial de Spotify que toca la musica; el vigilante lo baja y lo cambia solo cuando le quedan menos de 21 dias "
+            lNota.Text = "Soloist es el programa oficial de Spotify que toca la música; el vigilante lo baja y lo cambia solo cuando le quedan menos de 21 dias "
                 + "(cada version caduca a los 90) y nunca con una pedida de Spotify sonando. La API web busca y abre discos; con «Spotify frena (429)» "
-                + "espera sola. Aqui no se ve ninguna llave.";
+                + "espera sola. Aquí no se ve ninguna llave.";
             tSol.Controls.Add(lNota);
 
             // ================= LO PEDIDO =================
             Rotulo vCont = new Rotulo(); vCont.SetBounds(16, 38, ancho, 20); vCont.BackColor = Color.Transparent; vCont.ForeColor = x.CTexto; vCont.Font = x.FSub;
             tPed.Controls.Add(vCont);
             Rotulo lUlt = new Rotulo(); lUlt.SetBounds(16, 62, ancho, 18); lUlt.BackColor = Color.Transparent; lUlt.ForeColor = x.CTenue; lUlt.Font = x.FDes;
-            lUlt.Text = "Las ultimas canciones de Spotify (la mas nueva arriba):"; tPed.Controls.Add(lUlt);
+            lUlt.Text = "Las últimas canciones de Spotify (la más nueva arriba):"; tPed.Controls.Add(lUlt);
             List<Rotulo> filas = new List<Rotulo>();
             for (int i = 0; i < SpotifyUltimasMax; i++)
             {
@@ -283,7 +283,7 @@ namespace Rocola
             Rotulo vCac1 = new Rotulo(); vCac1.SetBounds(16, 38, ancho, 20); vCac1.BackColor = Color.Transparent; vCac1.ForeColor = x.CTexto; vCac1.Font = x.FSub;
             Rotulo vCac2 = new Rotulo(); vCac2.SetBounds(16, 62, ancho, 20); vCac2.BackColor = Color.Transparent; vCac2.ForeColor = x.CTexto; vCac2.Font = x.FSub;
             Rotulo vCac3 = new Rotulo(); vCac3.SetBounds(16, 112, ancho, 20); vCac3.BackColor = Color.Transparent; vCac3.ForeColor = x.CTenue; vCac3.Font = x.FDes;
-            BotonPlano bVacia = new BotonPlano(); bVacia.SetBounds(16, 84, 190, 26); bVacia.Font = x.FBot; bVacia.Text = "Vaciar la cache";
+            BotonPlano bVacia = new BotonPlano(); bVacia.SetBounds(16, 84, 190, 26); bVacia.Font = x.FBot; bVacia.Text = "Vaciar la caché";
             Rotulo vEstado = new Rotulo(); vEstado.SetBounds(214, 88, ancho - 198, 22); vEstado.BackColor = Color.Transparent; vEstado.ForeColor = cBien; vEstado.Font = x.FDes;
             tCac.Controls.Add(vCac1); tCac.Controls.Add(vCac2); tCac.Controls.Add(vCac3); tCac.Controls.Add(bVacia); tCac.Controls.Add(vEstado);
 
@@ -321,16 +321,16 @@ namespace Rocola
                 RocolaOsSpotifyVista v = RocolaOsSpotifyArmaVista();
                 Action<Rotulo, string, Color> pon = delegate (Rotulo r, string t, Color c) { if (r.Text != t) r.Text = t; if (r.ForeColor != c) r.ForeColor = c; };
                 bool mal = v.Fase == "caducado" || v.Fase == "sin_programa";
-                pon(vFase, v.Encendido ? RocolaOsSpotifyFase(v.Fase) : "el modo Spotify esta apagado (spotify=0)", !v.Encendido ? x.CApagado : mal ? cMal : v.Fase == "corriendo" ? cBien : x.CAviso);
+                pon(vFase, v.Encendido ? RocolaOsSpotifyFase(v.Fase) : "el modo Spotify está apagado (spotify=0)", !v.Encendido ? x.CApagado : mal ? cMal : v.Fase == "corriendo" ? cBien : x.CAviso);
                 pon(vVer, v.Version.Length > 0 ? RocolaOsSpotifyCorta(v.Version, 34) : "-", x.CTexto);
                 int dias; bool hayDias = int.TryParse(v.Dias, NumberStyles.Integer, CultureInfo.InvariantCulture, out dias);
-                pon(vDias, !hayDias ? "-" : dias < 0 ? "ya caduco" : dias + (dias == 1 ? " dia" : " dias") + (v.Caduca.Length > 0 ? " (caduca el " + v.Caduca + ")" : "") + (dias < 21 ? ", se busca uno nuevo" : ""), !hayDias ? x.CApagado : dias <= 7 ? cMal : dias < 21 ? x.CAviso : cBien);
-                pon(vWs, v.Encendido ? (v.Ws ? "si" : "no") : "-", !v.Encendido ? x.CApagado : v.Ws ? cBien : cMal);
-                pon(vSes, v.Encendido && v.Ws ? (v.Sesion ? "si" : "no: falta emparejarlo desde la app de Spotify") : "-", !v.Encendido || !v.Ws ? x.CApagado : v.Sesion ? cBien : x.CAviso);
+                pon(vDias, !hayDias ? "-" : dias < 0 ? "ya caducó" : dias + (dias == 1 ? " día" : " días") + (v.Caduca.Length > 0 ? " (caduca el " + v.Caduca + ")" : "") + (dias < 21 ? ", se busca uno nuevo" : ""), !hayDias ? x.CApagado : dias <= 7 ? cMal : dias < 21 ? x.CAviso : cBien);
+                pon(vWs, v.Encendido ? (v.Ws ? "sí" : "no") : "-", !v.Encendido ? x.CApagado : v.Ws ? cBien : cMal);
+                pon(vSes, v.Encendido && v.Ws ? (v.Sesion ? "sí" : "no: falta emparejarlo desde la app de Spotify") : "-", !v.Encendido || !v.Ws ? x.CApagado : v.Sesion ? cBien : x.CAviso);
                 pon(vBoc, v.Dispositivo.Length > 0 ? RocolaOsSpotifyCorta(v.Dispositivo, 30) + (v.Activa ? " (activa)" : "") : "-", x.CTexto);
                 pon(vRep, v.Reproduce.Length > 0 ? (v.Reproduce == "playing" ? "tocando" : v.Reproduce == "paused" ? "en pausa" : v.Reproduce == "buffering" ? "cargando" : v.Reproduce == "idle" ? "sin tocar" : v.Reproduce) : "-", x.CTexto);
-                pon(vApi, v.Api == "sin_llave" && v.Llave ? "todavia sin preguntar" : RocolaOsSpotifyApiDice(v), v.Api == "bien" || (v.Api == "sin_llave" && v.Llave) ? cBien : v.Api == "sin_llave" ? x.CApagado : v.Api == "-" ? x.CApagado : x.CAviso);
-                pon(vLla, (v.Llave ? "llave de la app: si" : "llave de la app: no") + " · " + (v.Cuenta ? "tu cuenta: si" : "tu cuenta: no"), v.Llave ? x.CTexto : x.CApagado);
+                pon(vApi, v.Api == "sin_llave" && v.Llave ? "todavía sin preguntar" : RocolaOsSpotifyApiDice(v), v.Api == "bien" || (v.Api == "sin_llave" && v.Llave) ? cBien : v.Api == "sin_llave" ? x.CApagado : v.Api == "-" ? x.CApagado : x.CAviso);
+                pon(vLla, (v.Llave ? "llave de la app: sí" : "llave de la app: no") + " · " + (v.Cuenta ? "tu cuenta: sí" : "tu cuenta: no"), v.Llave ? x.CTexto : x.CApagado);
                 pon(vCod, v.UltimoCodigo == "0" ? "-" : v.UltimoCodigo, x.CTexto);
                 pon(vPet, v.Peticiones60, x.CTexto);
                 pon(vOk, v.UltimoExito, x.CTexto);
@@ -338,15 +338,15 @@ namespace Rocola
                 pon(vCont, "Cobradas " + v.Cobradas + " · devueltas " + v.Devueltas + " · no pedidas " + v.NoPedidas + " · en cola " + v.EnCola, x.CTexto);
                 for (int i = 0; i < filas.Count; i++)
                 {
-                    if (i >= v.Ultimas.Count) { pon(filas[i], i == 0 ? "Todavia no ha sonado ninguna de Spotify." : "", x.CApagado); continue; }
+                    if (i >= v.Ultimas.Count) { pon(filas[i], i == 0 ? "Todavía no ha sonado ninguna de Spotify." : "", x.CApagado); continue; }
                     string[] u = v.Ultimas[i];
                     bool malo = u[1] != "acabo";
-                    string que = u[1] == "acabo" ? "acabo" : u[1] == "DEVUELTA" ? "DEVUELTA" : "NO PEDIDO";
+                    string que = u[1] == "acabo" ? "acabó" : u[1] == "DEVUELTA" ? "DEVUELTA" : "NO PEDIDO";
                     pon(filas[i], u[0] + "  " + que + ": " + RocolaOsSpotifyCorta(u[2], 46) + "\n" + RocolaOsSpotifyCorta(u[3], 80), malo ? x.CAviso : x.CTexto);
                 }
                 pon(vCac1, v.CacheDisco ? v.CacheArchivos + " archivos, " + RocolaOsSpotifyPeso(v.CacheBytes) + " en el disco de la rocola (tope 48 MB)" : "sin disco aparte: no se guarda nada en disco", v.CacheDisco ? x.CTexto : x.CApagado);
                 pon(vCac2, "Aciertos " + v.CacheAciertos + " · vencidas servidas " + v.CacheVencidas + " · guardadas " + v.CacheGuardadas, x.CTexto);
-                pon(vCac3, "Busquedas 12 h, discos 30 dias, artistas 3 dias.", x.CTenue);
+                pon(vCac3, "Búsquedas 12 h, discos 30 días, artistas 3 días.", x.CTenue);
                 bVacia.Enabled = v.CacheDisco && v.CacheArchivos > 0;
                 pon(vEstado, aviso, cBien);
                 bVacia.Invalidate();
@@ -354,7 +354,7 @@ namespace Rocola
             bVacia.Click += delegate
             {
                 int n = RocolaOsSpotifyMemoria.Vacia();
-                aviso = n > 0 ? "Vaciada: " + n + " archivos. Se vuelve a pedir a Spotify cuando haga falta." : "No habia nada que borrar.";
+                aviso = n > 0 ? "Vaciada: " + n + " archivos. Se vuelve a pedir a Spotify cuando haga falta." : "No había nada que borrar.";
                 pinta();
             };
             pinta();

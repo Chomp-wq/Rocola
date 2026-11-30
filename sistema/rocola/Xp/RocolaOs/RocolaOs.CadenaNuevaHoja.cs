@@ -31,7 +31,7 @@ namespace Rocola
         {
             Color cNueva = Color.FromArgb(150, 230, 180), cHoy = Color.FromArgb(150, 190, 255);
             Grupo pg = new Grupo(); pg.SetBounds(0, 96, 960, 580); pg.BackColor = x.CFondo;
-            Tarjeta tCual = new Tarjeta(); tCual.SetBounds(16, 4, 456, 568); tCual.Titulo = "CUAL SUENA"; tCual.Acento = cHoy;
+            Tarjeta tCual = new Tarjeta(); tCual.SetBounds(16, 4, 456, 568); tCual.Titulo = "CUÁL SUENA"; tCual.Acento = cHoy;
             Tarjeta tNueva = new Tarjeta(); tNueva.SetBounds(488, 4, 456, 568); tNueva.Titulo = "LA CADENA NUEVA"; tNueva.Acento = cNueva;
             pg.Controls.Add(tCual); pg.Controls.Add(tNueva);
             const int ancho = 424;
@@ -83,10 +83,11 @@ namespace Rocola
                 bHoy.Relleno = nueva && cad == 'A' ? Color.FromArgb(30, 96, 70) : Color.FromArgb(28, 34, 62);
                 bNueva.Relleno = nueva && cad == 'B' ? Color.FromArgb(30, 96, 70) : Color.FromArgb(28, 34, 62);
                 bHoy.Borde = nueva && cad == 'A' ? cNueva : Color.FromArgb(60, 72, 118); bNueva.Borde = nueva && cad == 'B' ? cNueva : Color.FromArgb(60, 72, 118);
-                bHoy.Enabled = false; bNueva.Enabled = false;
-                lCual.Text = (nueva ? "Suena siempre la cadena nueva (la de antes ya no esta). " : "Con esta lista de ROCOLA_OS (pruebas) suena la de XP. ")
-                    + "El modo billar (Ctrl+F3) elige la B; vale desde la siguiente cancion. Una sola ganancia fija por cancion (o por disco), "
-                    + "sin limitador ni nada que mueva el volumen; el MP3 en coma flotante y sin huecos." + (cad == 'B' && RocolaOsCadenaB.Arma == null ? " (Las piezas del billar aun no estan: la B va de paso.)" : "");
+                // (la elegida queda habilitada, sin Click: el boton en gris no pinta su relleno ni su borde de acento y no se distinguiria; la otra, en gris)
+                bHoy.Enabled = nueva && cad == 'A'; bNueva.Enabled = nueva && cad == 'B';
+                lCual.Text = (nueva ? "Suena siempre la cadena nueva (la de antes ya no está). " : "Con esta lista de ROCOLA_OS (pruebas) suena la de XP. ")
+                    + "El modo billar (Ctrl+F3) elige la B; vale desde la siguiente canción. Una sola ganancia fija por canción (o por disco), "
+                    + "sin limitador ni nada que mueva el volumen; el MP3 en coma flotante y sin huecos." + (cad == 'B' && RocolaOsCadenaB.Arma == null ? " (Las piezas del billar aún no están: la B va de paso.)" : "");
                 RocolaOsReceta r = RocolaOsRecetaSonando;
                 PlayItem np = nowPlaying;
                 if (r == null) lAhora.Text = np == null ? "No suena nada." : videoOn ? "Un video (no pasa por la cadena)." : "Suena con la cadena de hoy.";
@@ -101,34 +102,34 @@ namespace Rocola
                         + (r.Agudos ? "Agudos del MP3. " : "") + (r.TonoDb != null ? "Tono parejo. " : "") + "\n"
                         + (RocolaOsFuenteSonando ?? "");
                 }
-                lNivel.Text = "Nivel de cada cancion: " + RocolaOsCadenasNuevas.T.ToString("0", CultureInfo.InvariantCulture) + " LUFS (de fabrica −18)";
-                lTecho.Text = "Techo del pico real: " + RocolaOsCadenasNuevas.C.ToString("0", CultureInfo.InvariantCulture) + " dBTP (de fabrica −1)";
+                lNivel.Text = "Nivel de cada canción: " + RocolaOsCadenasNuevas.T.ToString("0", CultureInfo.InvariantCulture).Replace('-', '−') + " LUFS (de fábrica −18)";
+                lTecho.Text = "Techo del pico real: " + RocolaOsCadenasNuevas.C.ToString("0", CultureInfo.InvariantCulture).Replace('-', '−') + " dBTP (de fábrica −1)";
                 bool ag = RocolaOsCadenasNuevas.Agudos, to = RocolaOsCadenasNuevas.Tono;
                 bAgudos.Text = "Agudos y huecos del MP3 (DSEE y R1): " + (ag ? "encendido" : "apagado");
-                bTono.Text = "Tono parejo por cancion (±3 dB): " + (to ? "encendido" : "apagado");
+                bTono.Text = "Tono parejo por canción (±3 dB): " + (to ? "encendido" : "apagado");
                 bAgudos.Relleno = ag ? Color.FromArgb(30, 96, 70) : Color.FromArgb(28, 34, 62);
                 bTono.Relleno = to ? Color.FromArgb(30, 96, 70) : Color.FromArgb(28, 34, 62);
                 int n; double media;
                 double disp = RocolaOsDispersionSpotify(cad, out n, out media);
-                lMed.Text = RocolaOsMedidaTabla.Cuantas.ToString(CultureInfo.InvariantCulture) + " medidas en rocola_medida_nueva.txt; esta sesion "
+                lMed.Text = RocolaOsMedidaTabla.Cuantas.ToString(CultureInfo.InvariantCulture) + " medidas en rocola_medida_nueva.txt; esta sesión "
                     + Interlocked.Read(ref RocolaOsMedidaTrabajo.Hechas).ToString(CultureInfo.InvariantCulture) + " (y " + Interlocked.Read(ref RocolaOsMedidaTrabajo.EnVivo).ToString(CultureInfo.InvariantCulture) + " en vivo).\n"
                     + "En la cola: " + RocolaOsMedidaTrabajo.EnCola + ". El repaso de fondo: " + RocolaOsMedidaTrabajo.Pendientes + " por medir"
                     + (RocolaOsMedidaTrabajo.Trabaja ? "." : " (sin la cadena nueva no trabaja).") + "\n"
-                    + "La ultima tardo " + RocolaOsMedidaTrabajo.UltimaMs.ToString("0", CultureInfo.InvariantCulture) + " ms. El descompresor: " + RocolaOsDescompresorFlotante.Motor + ".\n"
-                    + "Spotify: " + (n >= 2 ? n + " medidas, " + media.ToString("0.0", CultureInfo.InvariantCulture) + " LUFS de media, dispersion " + disp.ToString("0.0", CultureInfo.InvariantCulture) + " LU"
-                        + (disp < 1.0 ? " (muy chica: Soloist las entrega ya normalizadas)" : "") : n + " medidas (hacen falta 2 para la dispersion)") + ".";
+                    + "La última tardó " + RocolaOsMedidaTrabajo.UltimaMs.ToString("0", CultureInfo.InvariantCulture) + " ms. El descompresor: " + RocolaOsDescompresorFlotante.Motor + ".\n"
+                    + "Spotify: " + (n >= 2 ? n + " medidas, " + media.ToString("0.0", CultureInfo.InvariantCulture) + " LUFS de media, dispersión " + disp.ToString("0.0", CultureInfo.InvariantCulture) + " LU"
+                        + (disp < 1.0 ? " (muy chica: Soloist las entrega ya normalizadas)" : "") : n + " medidas (hacen falta 2 para la dispersión)") + ".";
                 lCaben.Text = RocolaOsTechoTexto();
                 lAviso.Text = aviso ?? (RocolaOs.ConLista ? "Con ROCOLA_OS de lista (pruebas) la cadena la manda la lista." : "");
                 foreach (BotonPlano b in new BotonPlano[] { bHoy, bNueva, bNivMenos, bNivMas, bTecMenos, bTecMas, bAgudos, bTono }) b.Invalidate();
             };
             Action<string, string, string> pon = delegate (string clave, string valor, string dice)
             {
-                aviso = RocolaOs.PonAjuste(clave, valor) ? dice + " (desde la siguiente cancion)." : "No se pudo guardar " + clave + ".";
+                aviso = RocolaOs.PonAjuste(clave, valor) ? dice + " (desde la siguiente canción)." : "No se pudo guardar " + clave + ".";
                 RocolaOsCadenasNuevas.Apunta("Ctrl+F4: " + clave + "=" + valor);
                 pinta();
             };
-            bNivMenos.Click += delegate { int v = (int)RocolaOsCadenasNuevas.T - 1; if (v >= -30) pon(RocolaOsCadenasNuevas.ClaveNivel, v.ToString(CultureInfo.InvariantCulture), "Nivel " + v + " LUFS"); };
-            bNivMas.Click += delegate { int v = (int)RocolaOsCadenasNuevas.T + 1; if (v <= -6) pon(RocolaOsCadenasNuevas.ClaveNivel, v.ToString(CultureInfo.InvariantCulture), "Nivel " + v + " LUFS"); };
+            bNivMenos.Click += delegate { int v = (int)RocolaOsCadenasNuevas.T - 1; if (v >= -30) pon(RocolaOsCadenasNuevas.ClaveNivel, v.ToString(CultureInfo.InvariantCulture), "Nivel " + v.ToString(CultureInfo.InvariantCulture).Replace('-', '−') + " LUFS"); };
+            bNivMas.Click += delegate { int v = (int)RocolaOsCadenasNuevas.T + 1; if (v <= -6) pon(RocolaOsCadenasNuevas.ClaveNivel, v.ToString(CultureInfo.InvariantCulture), "Nivel " + v.ToString(CultureInfo.InvariantCulture).Replace('-', '−') + " LUFS"); };
             // (el techo mueve el nivel con el: P8, RocolaOs.SalidaNuevaTecho.cs)
             bTecMenos.Click += delegate { int v = (int)RocolaOsCadenasNuevas.C - 1; if (v >= -20) { aviso = RocolaOsPonTecho(v) + "."; pinta(); } };
             bTecMas.Click += delegate { int v = (int)RocolaOsCadenasNuevas.C + 1; if (v <= 0) { aviso = RocolaOsPonTecho(v) + "."; pinta(); } };

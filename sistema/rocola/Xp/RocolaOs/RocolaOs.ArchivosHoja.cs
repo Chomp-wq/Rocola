@@ -497,8 +497,9 @@ namespace Rocola
             {
                 string nom = Path.GetFileName(ruta);
                 q.Text = "Rocola OS - " + nom;
-                q.ClientSize = new Size(920, 660);
+                q.ClientSize = new Size(960, 732);   // del tamano de la hoja madre (Ctrl+F4): la tapa entera; lo de dentro, en un grupo en el mismo sitio de antes (20, 36)
                 q.BackColor = x.CFondo; q.Font = x.FSub;
+                Grupo g = new Grupo(); g.SetBounds(20, 36, 920, 660); g.BackColor = x.CFondo; q.Controls.Add(g);
                 Rotulo lT = new Rotulo(); lT.SetBounds(22, 10, 876, 28); lT.BackColor = Color.Transparent; lT.ForeColor = Color.FromArgb(232, 238, 255); lT.Font = x.FTit; lT.Text = nom; lT.UseMnemonic = false;
                 Rotulo lD = new Rotulo(); lD.SetBounds(24, 42, 876, 36); lD.BackColor = Color.Transparent; lD.ForeColor = x.CTenue; lD.Font = x.FDes; lD.UseMnemonic = false;
                 lD.Text = ruta + (nuevo ? " (nuevo)" : "") + "\n" + (enPapelera ? "Está en la papelera: solo se ve" + (llave ? " (es una llave: siempre tapada, aquí no se muestra)." : ".") : solo ? (t.Aviso ?? "Solo se ve (memoria USB).") : llave ? "Es una llave: se ve tapada (de cada renglón, los 3 primeros y los 3 últimos; los cortos, enteros) y se guarda con permisos 0600." : "Texto. Guardar (o Ctrl+S) lo guarda; Escape cierra.");
@@ -543,7 +544,7 @@ namespace Rocola
                     info(); ed.Focus();
                 };
                 bCierra.Click += delegate { if (puedeCerrar()) q.Close(); };
-                q.Controls.Add(ed); q.Controls.Add(bGuarda); q.Controls.Add(bMuestra); q.Controls.Add(bCierra); q.Controls.Add(lT); q.Controls.Add(lD); q.Controls.Add(lE);
+                g.Controls.Add(ed); g.Controls.Add(bGuarda); g.Controls.Add(bMuestra); g.Controls.Add(bCierra); g.Controls.Add(lT); g.Controls.Add(lD); g.Controls.Add(lE);
                 q.TeclaAntes += delegate (PulsoTecla ke) { if (ke.KeyCode == Tecla.Escape) { if (puedeCerrar()) q.Close(); } };
                 using (Reloj r = new Reloj("RocolaOs:archivos-editor", null))
                 {
