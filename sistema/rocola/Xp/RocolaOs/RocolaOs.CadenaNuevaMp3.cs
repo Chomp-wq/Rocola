@@ -468,7 +468,6 @@ namespace Rocola
                     if (archivo != null) { try { archivo.Dispose(); } catch { } }
                 }
                 ConRelleno = rel;
-                directo = !DirectoApagado && mp3.WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat && mp3.WaveFormat.BitsPerSample == 32;
                 formato = FormatoAudio.DeArchivo(canal.WaveFormat, path);
                 if (cruda != null) analisis = cruda.Ana = new RocolaOsAnalisisMp3(canal.WaveFormat.SampleRate, canal.WaveFormat.Channels);
                 if (ficha != null && ficha.TapaAlgo) Tapa = new RocolaOsTapa(ficha.Tramos, ficha.Cortada ? ficha.Fin : -1, canal.WaveFormat.SampleRate, canal.WaveFormat.Channels);
@@ -477,7 +476,7 @@ namespace Rocola
             System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count)
             {
-                int n = directo && volumen == 1f ? LeeDirecto(buffer, offset, count) : canal.Read(buffer, offset, count);
+                int n = canal.Read(buffer, offset, count);
                 if (n > 0)
                 {
                     if (analisis != null) analisis.Procesa(buffer, offset, n);
@@ -485,22 +484,7 @@ namespace Rocola
                 }
                 return n;
             }
-            // (30-11-2026, rendimiento) LO DECODIFICADO COMO FLOAT, DIRECTO: el SampleChannel de NAudio metia, para un MP3 que ya sale en coma flotante,
-            // un medidor por muestra que nadie lee (PreVolumeMeter), el volumen (a 1: nada) y una copia de mas. Con el formato del descompresor en
-            // float de 32 bits y el volumen en 1 se leen los mismos bytes del lector y se pasan tal cual a float (BlockCopy): las mismas muestras.
-            // Con otro formato o con el volumen distinto de 1, el SampleChannel de siempre.
-            internal static bool DirectoApagado;   // (la prueba mp3directo compara las dos vias)
-            private bool directo; private float volumen = 1f; private byte[] bytesDirecto;
-            private int LeeDirecto(float[] buffer, int offset, int count)
-            {
-                int pedir = count * 4;
-                if (bytesDirecto == null || bytesDirecto.Length < pedir) bytesDirecto = new byte[Math.Max(pedir, 65536)];
-                int leidos = mp3.Read(bytesDirecto, 0, pedir);
-                int n = leidos / 4;
-                if (n > 0) Buffer.BlockCopy(bytesDirecto, 0, buffer, offset * 4, n * 4);
-                return n;
-            }
-            public float Volume { set { volumen = value; canal.Volume = value; } }
+            public float Volume { set { canal.Volume = value; } }
             public TimeSpan CurrentTime { get { return TiempoLector(mp3, false); } }
             public TimeSpan TotalTime { get { return TiempoLector(mp3, true); } }
             public void Salta(TimeSpan donde)

@@ -490,7 +490,7 @@ namespace Rocola
                 cebadoPorPasar = Math.Max(0, Cebado) * canales;
             }
 
-            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // ROCOLA OS g640: (XP) return Puente.Lee(Read, destino); — (30-11-2026, rendimiento) el delegado de la lectura se guarda en un campo: sin reservar uno nuevo en cada lectura del hilo del sonido
+            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
             public int Read(float[] buffer, int offset, int count)
             {
                 if (count == 0) return 0;   // no consumir el relevo de filtros hasta la primera lectura de audio

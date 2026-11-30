@@ -51,7 +51,6 @@ namespace Rocola
                     if (a.Length >= 2 && a[0] == "hashcadena") return RocolaOsPruebaRend.HashCadena(a);   // (30-11-2026, rendimiento)
                     if (a.Length == 1 && a[0] == "sumapar") return RocolaOsPruebaRendNuevo.SumaPar();   // (30-11-2026, rendimiento)
                     if (a.Length == 1 && a[0] == "fft") return RocolaOsPruebaRendNuevo.Fft();
-                    if (a.Length >= 2 && a[0] == "mp3directo") return RocolaOsPruebaRendNuevo.Mp3Directo(a);
                 }
                 catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
                 Console.Error.WriteLine("uso: rocola-xp --prueba-cadena-nueva decodifica MP3... | sinhuecos WAV MP3... | mide ARCHIVO... | medidor | ganancia ARCHIVO... | constante | disco MP3 MP3 WAV | arreglos DIR | costo MP3");

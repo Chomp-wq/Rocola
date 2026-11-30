@@ -131,7 +131,7 @@ namespace Rocola
         internal FuenteLatenciaAudio(ISampleProvider s, PerfilLatenciaAudio p, int ms, bool consume)
         { src = s; perfil = p; latencia = ms; consumidor = consume; bomba = s as BombaSonido; }
         public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-        System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // ROCOLA OS g645: (XP) return Puente.Lee(Read, destino); — (30-11-2026, rendimiento) el delegado de la lectura se guarda en un campo: sin reservar uno nuevo en cada lectura del hilo del sonido
+        public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
         public int Read(float[] buffer, int offset, int count)
         {
             long antes = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -584,7 +584,7 @@ namespace Rocola
             private readonly ISampleProvider src;
             public Callada(ISampleProvider s) { src = s; }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // ROCOLA OS g646: (XP) return Puente.Lee(Read, destino); — (30-11-2026, rendimiento) el delegado de la lectura se guarda en un campo: sin reservar uno nuevo en cada lectura del hilo del sonido
+            public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
             public int Read(float[] buffer, int offset, int count)
             {
                 int n = src.Read(buffer, offset, count);

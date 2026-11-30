@@ -2,7 +2,6 @@
 // programa (la huella de toda la cadena esta en RocolaOs.PruebaRendimiento.cs y se compara entre dos programas):
 //   sumapar            la suma del convertidor de frecuencia con cuatro acumuladores contra el bucle de antes: diferencia maxima y tiempos
 //   fft                la FFT de la medida (Hace) contra la de antes (HaceViejo), y la del billar contra su copia de antes: bit a bit
-//   mp3directo ARCH... el MP3 como float directo contra el SampleChannel de siempre: bit a bit
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -113,33 +112,6 @@ namespace Rocola
                     }
                 Console.WriteLine("FFT comparaciones=" + hechas + " distintas=" + malas + (malas == 0 ? " (bit a bit, tambien ceros con signo)" : ""));
                 return malas == 0 ? 0 : 1;
-            }
-
-            internal static int Mp3Directo(string[] a)
-            {
-                int malos = 0;
-                for (int i = 1; i < a.Length; i++)
-                {
-                    float[] v0, v1; double t0, t1;
-                    RocolaOsFuenteFlotante.DirectoApagado = true;
-                    RocolaOsFuenteFlotante f = new RocolaOsFuenteFlotante(a[i], false, false);
-                    try { Stopwatch sw = Stopwatch.StartNew(); v0 = Lee(f); t0 = sw.Elapsed.TotalMilliseconds; } finally { f.Dispose(); }
-                    RocolaOsFuenteFlotante.DirectoApagado = false;
-                    f = new RocolaOsFuenteFlotante(a[i], false, false);
-                    try { Stopwatch sw = Stopwatch.StartNew(); v1 = Lee(f); t1 = sw.Elapsed.TotalMilliseconds; } finally { f.Dispose(); }
-                    bool igual = v0.Length == v1.Length;
-                    for (int k = 0; igual && k < v0.Length; k++) if (BitConverter.SingleToInt32Bits(v0[k]) != BitConverter.SingleToInt32Bits(v1[k])) igual = false;
-                    if (!igual) malos++;
-                    Console.WriteLine("MP3DIRECTO " + Path.GetFileName(a[i]) + " muestras=" + v0.Length + " igual=" + (igual ? "si" : "NO") + " ms_sampleChannel=" + N(t0, "0.0") + " ms_directo=" + N(t1, "0.0"));
-                }
-                return malos == 0 ? 0 : 1;
-            }
-            private static float[] Lee(IAudioSource s)
-            {
-                System.Collections.Generic.List<float> l = new System.Collections.Generic.List<float>(1 << 20);
-                float[] b = new float[5000]; int n;
-                while ((n = s.Read(b, 0, b.Length)) > 0) for (int i = 0; i < n; i++) l.Add(b[i]);
-                return l.ToArray();
             }
         }
     }
