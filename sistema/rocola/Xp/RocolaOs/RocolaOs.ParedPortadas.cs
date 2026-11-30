@@ -181,7 +181,7 @@ namespace Rocola
                     foreach (string f in Directory.GetFiles(dir, "rocola_portadas_*"))
                     {
                         string n = Path.GetFileName(f);
-                        if ((n.EndsWith(".pak", StringComparison.Ordinal) || n.EndsWith(".ok", StringComparison.Ordinal) || n.EndsWith(".t", StringComparison.Ordinal)) && !nombres.Contains(n) && !n.Equals(Mirado, StringComparison.Ordinal))
+                        if ((n.EndsWith(".pak", StringComparison.Ordinal) || n.EndsWith(".ok", StringComparison.Ordinal) || RocolaOsPgDescarga.EsTemporal(n)) && !nombres.Contains(n) && !n.Equals(Mirado, StringComparison.Ordinal))
                             try { File.Delete(f); } catch { }
                     }
                 }

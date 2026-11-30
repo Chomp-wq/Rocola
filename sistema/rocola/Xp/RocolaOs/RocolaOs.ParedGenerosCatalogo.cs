@@ -398,6 +398,15 @@ namespace Rocola
                 try { long v; if (File.Exists(ruta) && long.TryParse(File.ReadAllText(ruta).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return v; } catch { }
                 return 0;
             }
+            // (30-11-2026, revision de sistema-48) un temporal huerfano: «x.t» o «x.t.<hilo>» (solo digitos); no salta un «x.tsv» ni un «.t» a medio nombre.
+            internal static bool EsTemporal(string nombre)
+            {
+                if (nombre.EndsWith(".t", StringComparison.Ordinal)) return true;
+                int i = nombre.LastIndexOf(".t.", StringComparison.Ordinal);
+                if (i < 0 || i + 3 >= nombre.Length) return false;
+                for (int k = i + 3; k < nombre.Length; k++) if (nombre[k] < '0' || nombre[k] > '9') return false;
+                return true;
+            }
             internal static void EscribeAtomico(string ruta, byte[] b)
             {
                 string t = ruta + ".t." + Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture);
@@ -514,7 +523,7 @@ namespace Rocola
                     List<string> nombres = new List<string>();
                     foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
                     {
-                        if (f.Name.EndsWith(".t", StringComparison.Ordinal)) { try { f.Delete(); } catch { } continue; }
+                        if (RocolaOsPgDescarga.EsTemporal(f.Name)) { try { f.Delete(); } catch { } continue; }
                         total += f.Length;
                         if (f.DirectoryName == carpeta && f.Name.EndsWith(".jpg", StringComparison.Ordinal)) nombres.Add(Path.GetFileNameWithoutExtension(f.Name));
                     }
@@ -701,7 +710,7 @@ namespace Rocola
                     long t = 0;
                     foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
                     {
-                        if (f.Name.IndexOf(".t", StringComparison.Ordinal) >= 0) continue;
+                        if (RocolaOsPgDescarga.EsTemporal(f.Name)) continue;
                         try { t += f.Length; } catch { }
                     }
                     Interlocked.Exchange(ref bytesEnDisco, t);
@@ -720,7 +729,7 @@ namespace Rocola
                         long total = 0;
                         foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
                         {
-                            if (f.Name.IndexOf(".t", StringComparison.Ordinal) >= 0) continue;
+                            if (RocolaOsPgDescarga.EsTemporal(f.Name)) continue;
                             try { total += f.Length; l.Add(f); } catch { }
                         }
                         long meta = TopeBytes * 85 / 100;

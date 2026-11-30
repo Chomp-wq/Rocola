@@ -306,12 +306,22 @@ usa_anterior() {
 	d=${1%/*}; rm -f "$AQUI/recien" "$AQUI/estrenando" "$AQUI/estrenando.fallos"
 	mv -f "$1" "$d/soloist.malo.tar.gz" && ahora > "$d/soloist.malo.marca" && mv -f "$d/soloist.anterior.tar.gz" "$1" && rm -f "$(info_de "$1")" "$d/soloist.anterior.info"
 }
+# (30-11-2026, revision de sistema-48) estrena: lo de «recien» va tambien cuando bin/de ya coincide (la consola, «baja», pudo sacar la build
+# nueva con el vigilante parado: sin esto nunca quedaba «estrenando»). Solo el vigilante (sin HABLA).
+# (24-11-2026, revision de mejoras) una build recien bajada se anota como «estrenando»: si no abre su WebSocket en 3 arranques seguidos
+# dentro de ESTRENO s, el vigilante vuelve a la anterior (estreno_falla)
+estrena() {
+	if [ -z "$HABLA" ] && [ -f "$AQUI/recien" ]; then
+		rm -f "$AQUI/recien"; segundos > "$AQUI/estrenando"; : > "$AQUI/estrenando.fallos"
+		apunta "Se estrena el programa de Spotify bajado${VERSION:+ (version $VERSION)}: si no abre su WebSocket en 3 arranques en $ESTRENO s, se vuelve al anterior"
+	fi
+}
 prepara() {
 	if [ -n "$SOLOIST_BIN" ]; then BIN=$SOLOIST_BIN; PROGRAMA=$SOLOIST_BIN; [ -x "$BIN" ] || { falla "SOLOIST_BIN no es un programa: $BIN"; return 1; }
 		version_de "$BIN" ""; return 0; fi
 	tg=$(tar_actual); [ -n "$tg" ] || return 1
 	BIN=$AQUI/bin/soloist; PROGRAMA=$tg; a=${tg%/*}/soloist.anterior.tar.gz
-	if [ -x "$BIN" ] && [ "$(cat "$AQUI/bin/de" 2>/dev/null)" = "$(de_de "$tg")" ]; then lee_info "$(info_de "$tg")"; return 0; fi
+	if [ -x "$BIN" ] && [ "$(cat "$AQUI/bin/de" 2>/dev/null)" = "$(de_de "$tg")" ]; then lee_info "$(info_de "$tg")"; estrena; return 0; fi
 	if ! saca "$tg"; then
 		falla "no se pudo sacar el programa de $tg"
 		[ -s "$a" ] && saca "$a" || return 1
@@ -328,12 +338,7 @@ prepara() {
 			apunta "el anterior tampoco: se sigue con el nuevo"; saca "$tg"; version_de "$BIN" "$tg"; VR=$v0
 		fi
 	fi
-	# (24-11-2026, revision de mejoras) una build recien bajada se anota como «estrenando»: si no abre su WebSocket en 3 arranques seguidos
-	# dentro de ESTRENO s, el vigilante vuelve a la anterior (estreno_falla)
-	if [ -z "$HABLA" ] && [ -f "$AQUI/recien" ]; then
-		rm -f "$AQUI/recien"; segundos > "$AQUI/estrenando"; : > "$AQUI/estrenando.fallos"
-		apunta "Se estrena el programa de Spotify bajado${VERSION:+ (version $VERSION)}: si no abre su WebSocket en 3 arranques en $ESTRENO s, se vuelve al anterior"
-	fi
+	estrena
 	return 0
 }
 # version_de BIN TAR: VERSION, CADUCA y DIAS (y soloist.info al lado del tar). VR: el codigo de «--version»; VERSION_DICE: lo que dijo.
@@ -747,7 +752,14 @@ baja)
 		if [ -n "$(tar_actual)" ]; then echo "No se pudo bajar uno nuevo: se sigue con el que habia ($(tar_actual))."; else echo "No hay programa de Spotify."; fi
 		exit 1
 	fi
-	if toma_candado; then prepara >/dev/null 2>&1; else version_de "$BIN" "$(tar_actual)" >/dev/null 2>&1; fi
+	# (30-11-2026, revision de sistema-48) el candado UNA vez y sin esperar (con la rocola en marcha el vigilante lo tiene siempre): si no se
+	# toma, no se toca nada (version_de escribiria soloist.info del tar nuevo con la version del programa viejo); lo bajado queda en el disco
+	mkdir -p "$AQUI"; exec 9>> "$AQUI/candado"
+	if flock -n 9; then quita_huerfanos; prepara >/dev/null 2>&1
+	else
+		echo "Bajado: Soloist esta en marcha; el nuevo se pone en el siguiente arranque de Soloist (el vigilante lo cambia en un hueco sin Spotify si el actual caduca pronto)."
+		exit $r
+	fi
 	echo "Programa de Spotify al dia: $(tar_actual)${VERSION:+ (version $VERSION${CADUCA:+, caduca el $CADUCA})}"
 	exit $r ;;
 estado) cuenta_estado ;;

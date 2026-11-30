@@ -232,10 +232,14 @@ escena() {
     python3 -c "import time,sys; t0=float(sys.argv[1]); time.sleep(max(0, t0 + float(sys.argv[2]) - time.time()))" "$t0" "$s"
     if [ "${c#espera-medida }" != "$c" ]; then
       local pat=${c#espera-medida }; local cnt=${pat##* }; pat=${pat% *}
+      # (30-11-2026, revision de sistema-48) grep -c ya imprime 0 (y sale con 1): sin «|| echo 0», que lo imprimia dos veces
+      local _n=0
       for _i in $(seq 1 450); do
-        [ "$(grep -cE "$pat" "$d/rocola_medida_nueva.txt" 2>/dev/null || echo 0)" -ge "$cnt" ] && break
+        _n=$(grep -cE "$pat" "$d/rocola_medida_nueva.txt" 2>/dev/null); _n=${_n:-0}
+        [ "$_n" -ge "$cnt" ] && break
         sleep 0.2
       done
+      [ "$_n" -ge "$cnt" ] || echo "   AVISO: la espera-medida se agoto (90 s) con $_n de $cnt medidas de «$pat»"
       t0=$(date +%s.%N)
       continue
     fi

@@ -172,6 +172,7 @@ namespace Rocola
             {
                 try
                 {
+                    int genAlEmpezar = Volatile.Read(ref usbGen);   // (30-11-2026, revision de sistema-48) si Desmonta pasó mientras tanto, lo buscado no se publica
                     List<RocolaOsRaiz> l = new List<RocolaOsRaiz>();
                     string prueba = Environment.GetEnvironmentVariable("ROCOLA_ARCHIVOS_USB");
                     if (prueba != null)
@@ -185,7 +186,7 @@ namespace Rocola
                         }
                     }
                     else l = UsbsDelSistema();
-                    lock (cerrojo) usbs = l;
+                    lock (cerrojo) { if (genAlEmpezar == Volatile.Read(ref usbGen)) usbs = l; }
                 }
                 catch (Exception ex) { RocolaOs.Falla(Nombre, "buscar las USB", ex); }
                 finally { BuscandoUsb = false; }
@@ -236,13 +237,18 @@ namespace Rocola
                         try { Directory.CreateDirectory(donde); } catch { continue; }
                         string sal; int r = CorreOrden("mount", new[] { "-o", "ro,nosuid,nodev,noexec", "/dev/" + dev, donde }, 15000, out sal);
                         if (r != 0) { try { Directory.Delete(donde); } catch { } continue; }   // (sin sistema de archivos que se entienda)
-                        if (gen != Volatile.Read(ref usbGen))
+                        bool cambio;
+                        lock (cerrojo)   // (30-11-2026, revision de sistema-48) la comprobacion y el Add juntos: Desmonta vacia montadas bajo este mismo cerrojo
+                        {
+                            cambio = gen != Volatile.Read(ref usbGen);
+                            if (!cambio && !montadas.Contains(donde)) montadas.Add(donde);
+                        }
+                        if (cambio)
                         {
                             string _; if (CorreOrden("umount", new[] { donde }, 15000, out _) == 0) try { Directory.Delete(donde); } catch { }
                             break;
                         }
                         nuestra = true;
-                        lock (cerrojo) if (!montadas.Contains(donde)) montadas.Add(donde);
                         RocolaOs.Apunta(Nombre, "USB " + dev + " montada de solo lectura");
                     }
                     string rd = Real(donde) ?? donde;
@@ -255,8 +261,7 @@ namespace Rocola
         // al cerrar la ventana: las que monto la rocola, fuera (en un hilo)
         internal static void Desmonta()
         {
-            Interlocked.Increment(ref usbGen);
-            string[] m; lock (cerrojo) { m = montadas.ToArray(); montadas.Clear(); usbs = new List<RocolaOsRaiz>(); }
+            string[] m; lock (cerrojo) { Interlocked.Increment(ref usbGen); m = montadas.ToArray(); montadas.Clear(); usbs = new List<RocolaOsRaiz>(); }
             if (m.Length == 0) return;
             RocolaOs.Hilo("archivos-desmonta", delegate
             {

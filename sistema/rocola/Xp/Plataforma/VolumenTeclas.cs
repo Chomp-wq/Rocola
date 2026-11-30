@@ -55,8 +55,9 @@ namespace Rocola
 
         // ROCOLA OS, LA SALIDA NUEVA (RocolaOs/RocolaOs.SalidaNueva.cs; CADENA_NUEVA.md §4, decision D13): con la funcion «salida_nueva» el volumen
         // del dueno es DIGITAL (en dB, antes de la unica cuantizacion) y no el de la tarjeta: los pasos juntados aqui (de los botones de atras,
-        // con su repeticion) y el silencio van a Desvio, que los toma como 1 dB por paso (true = atendido: no se llama a amixer). Sin ella, nadie
-        // lo pone: amixer, como siempre.
+        // con su repeticion) y el silencio van a Desvio, que los toma como 1 dB por paso (true = atendido). (30-11-2026, revision de sistema-48) La salida
+        // nueva arranca siempre (tambien sin ROCOLA_OS: es funcion de Sonido) y pone Desvio; el respaldo de amixer se quito: sin ella (antes de
+        // arrancar o si no arranca) los pasos se descartan.
         internal static Func<int, bool, bool> Desvio;
 
         private static void Arranca()

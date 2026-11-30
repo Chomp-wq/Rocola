@@ -156,6 +156,8 @@ namespace Rocola
                         return 0;
                     }   // (23-11-2026: la cerraron mientras empezaba: no se pide)
                     if (Interlocked.Exchange(ref contado, 1) == 0) Interlocked.Increment(ref RocolaOsSpotify.LectoresAbiertos);
+                    // (30-11-2026, revision de sistema-48) si Dispose entro entre la comprobacion y el conteo, ya solto con contado == 0: se suelta aqui y no se pide
+                    if (cerrada) { Suelta(); acabada = true; return 0; }
                     RocolaOsSpotify.Pide(p);
                 }
                 int pedidos = d.Length / 2;

@@ -324,7 +324,7 @@ namespace Rocola
                     else if (et.StartsWith("offset:", StringComparison.OrdinalIgnoreCase))
                     {
                         double ms;
-                        if (double.TryParse(et.Substring(7).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out ms) && double.IsFinite(ms)) offset = ms / 1000.0;
+                        if (double.TryParse(et.Substring(7).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out ms) && double.IsFinite(ms) && Math.Abs(ms) <= 1e9) offset = ms / 1000.0;   // (30-11-2026, revision de sistema-48: +-1e6 s; uno mayor se ignora)
                     }
                     i = f + 1;
                 }

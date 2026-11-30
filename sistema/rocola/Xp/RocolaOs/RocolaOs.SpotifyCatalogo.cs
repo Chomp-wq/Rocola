@@ -804,6 +804,10 @@ namespace Rocola
         // Se bajan a /run/rocola-xp/spotify/portadas/<id>.jpg (en memoria; nunca al disco), varias a la vez y aparte de la API (no gastan su
         // cuota: vienen del servidor de imagenes de Spotify), y al llegar el disco toma su ruta y XP la lee como cualquier portada.
         private Dictionary<string, List<Album>> rocolaOsSpEsperanPortada;   // ruta -> los discos que la esperan
+        // (30-11-2026, revision de sistema-48) las que fallaron para siempre (404/403 o sin reintentos): ruta -> cuando; no se vuelven a pedir en 10 min
+        // (si no, cada busqueda que trajera ese disco la pedia otra vez). Solo el hilo de la pantalla; tope de 500 (se vacia si se pasa).
+        private Dictionary<string, long> rocolaOsSpPortadaFallo;
+        private const long RocolaOsSpPortadaFalloMs = 600000;
 
         private void RocolaOsSpotifyCatalogoPortada(Album a, string id, string url)
         {
@@ -813,6 +817,12 @@ namespace Rocola
             string ruta = Path.Combine(RocolaOs.Run("rocola-xp/spotify/portadas"), nombre + ".jpg");
             (rocolaOsSpPortadaDe ?? (rocolaOsSpPortadaDe = new Dictionary<Album, KeyValuePair<string, string>>()))[a] = new KeyValuePair<string, string>(id, url);   // (A8: para volver a pedirla si el recorte la borra)
             if (File.Exists(ruta)) { a.CoverPath = ruta; return; }
+            long fallo;
+            if (rocolaOsSpPortadaFallo != null && rocolaOsSpPortadaFallo.TryGetValue(ruta, out fallo))
+            {
+                if (Environment.TickCount64 - fallo < RocolaOsSpPortadaFalloMs) return;
+                rocolaOsSpPortadaFallo.Remove(ruta);
+            }
             if (rocolaOsSpEsperanPortada == null) rocolaOsSpEsperanPortada = new Dictionary<string, List<Album>>(StringComparer.Ordinal);
             List<Album> esperan;
             if (rocolaOsSpEsperanPortada.TryGetValue(ruta, out esperan)) { if (!esperan.Contains(a)) esperan.Add(a); return; }
@@ -824,7 +834,13 @@ namespace Rocola
             List<Album> l;
             if (rocolaOsSpEsperanPortada == null || !rocolaOsSpEsperanPortada.TryGetValue(ruta, out l)) return;
             rocolaOsSpEsperanPortada.Remove(ruta);
-            if (!bien) return;
+            if (!bien)
+            {
+                if (rocolaOsSpPortadaFallo == null) rocolaOsSpPortadaFallo = new Dictionary<string, long>(StringComparer.Ordinal);
+                if (rocolaOsSpPortadaFallo.Count >= 500) rocolaOsSpPortadaFallo.Clear();
+                rocolaOsSpPortadaFallo[ruta] = Environment.TickCount64;
+                return;
+            }
             foreach (Album a in l) a.CoverPath = ruta;
             foreach (Album a in l) RequestCover(a, false, true);   // (al decodificarla, XP la pone donde haga falta: ApplyArrivedCover)
             if (searchOpen) RocolaOsSpotifyCatalogoDatosJunta();
