@@ -260,7 +260,7 @@ namespace Rocola
             float floorH = Math.Min(e.Alto - hz - 2f, (e.Modo == 4 ? 104f : (e.Pared && e.Reposo < 0.5f ? 70f : 78f)) * sc);
             if (floorH < 8f) return;
             float pr, pg, pb; ColorPiso(out pr, out pg, out pb);
-            int n = 0; float t = (float)tm;
+            int n = 0; float t = (float)(tm % 65536.0);   // (30-11-2026, revision) fase en double antes de float
             // el brillo del piso: un degradado de la raya hacia abajo en el color de la aurora
             float ga = 0.34f * w + 0.12f * flash;
             uint top = Col(pr, pg, pb, ga), nada = Col(pr, pg, pb, 0f);
@@ -332,7 +332,7 @@ namespace Rocola
             nGotas = 0;
             float ll = RocolaOsCieloClimaVista.Lluvia;
             if (ll < 0.05f || RocolaOsCieloClimaVista.Nieve > 0.1f) return;
-            float hz = e.Horizonte, sc = e.Alto / 768f, t = (float)tm, calma = 0.4f + 0.6f * e.Calma;
+            float hz = e.Horizonte, sc = e.Alto / 768f, t = (float)(tm % 65536.0), calma = 0.4f + 0.6f * e.Calma;
             int cuantas = (int)(MaxGotas * Math.Min(1f, ll * 1.15f) * calma);
             if (cuantas <= 0) return;
             float r, g, b; ColorPiso(out r, out g, out b);

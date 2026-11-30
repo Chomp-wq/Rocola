@@ -330,7 +330,7 @@ namespace Rocola
                     bool movido = !double.IsNaN(laAntes) && (Math.Abs(la - laAntes) > 0.01 || Math.Abs(lo - loAntes) > 0.01);
                     if (clima && climaForzado == null && LugarSabido && (ahora >= proximoClima || movido))   // (sin saber el lugar no se pide el clima de la Ciudad de Mexico)
                     {
-                        if (movido) climaOm = null;
+                        if (movido) { climaOm = null; Volatile.Write(ref climaGuardado, null); }   // (30-11-2026, revision) el clima de la ciudad anterior ya no se ensena
                         bool ok = PideClima(la, lo);
                         proximoClima = DateTime.UtcNow.AddMinutes(ok ? ClimaCadaMin : (ClimaGuardado == null ? 2 : 5));
                     }
@@ -369,6 +369,19 @@ namespace Rocola
                 if (c != null)
                 {
                     bool vale = c.Vigente(DateTime.UtcNow);
+                    // (30-11-2026, revision) el guardado de otro lugar (lat/lon a mas de 0,05 grados) no vale
+                    if (vale && LugarSabido)
+                    {
+                        double gla = double.NaN, glo = double.NaN, ala, alo; string an;
+                        foreach (string r in l)
+                        {
+                            string t = r.Trim(); double v;
+                            if (t.StartsWith("lat=", StringComparison.Ordinal) && double.TryParse(t.Substring(4), NumberStyles.Float, CultureInfo.InvariantCulture, out v)) gla = v;
+                            else if (t.StartsWith("lon=", StringComparison.Ordinal) && double.TryParse(t.Substring(4), NumberStyles.Float, CultureInfo.InvariantCulture, out v)) glo = v;
+                        }
+                        LugarDelBar(out ala, out alo, out an);
+                        if (!double.IsNaN(gla) && !double.IsNaN(glo) && (Math.Abs(gla - ala) > 0.05 || Math.Abs(glo - alo) > 0.05)) vale = false;
+                    }
                     if (vale) Volatile.Write(ref climaGuardado, c);
                     RocolaOs.Apunta("cielo", "el clima guardado: " + c.Nombre + " de " + c.Medida.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC ("
                         + (vale ? "vale" : "ya es viejo: no se usa") + ")");

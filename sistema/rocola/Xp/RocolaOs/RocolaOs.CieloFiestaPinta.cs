@@ -40,7 +40,7 @@ namespace Rocola
             float sB = Math.Max(0.8f, Math.Min(1.6f, e.Alto / 768f));
             float lib = e.Modo == 4 ? 1f : (e.Modo == 1 ? Math.Max(0f, Math.Min(1f, e.Reposo)) : 0f);
             float s = sB * (1.7f + 1.3f * lib);   // pared 19 px, escaparate y reposo 34 px
-            float yb = e.Horizonte - 1f, calma = e.Calma, t = (float)(e.Ms / 1000.0);
+            float yb = e.Horizonte - 1f, calma = e.Calma, t = (float)((e.Ms / 1000.0) % 65536.0);   // (30-11-2026, revision) fase en double antes de float
             double dt = ultimoMs < 0 ? 0 : Math.Max(0, Math.Min(100, e.Ms - ultimoMs)); ultimoMs = e.Ms; tm += dt / 1000.0 * (0.55 + 0.45 * calma);
             float nc = RocolaOsCielo.NocheCuadro, dia = 1f - nc;
             float noche = 0.12f + 0.88f * nc;   // los resplandores (luz sumada) casi no se ven de dia (regla 3)
@@ -59,7 +59,7 @@ namespace Rocola
             {
                 RocolaOsFiesta fi = lista[i % lista.Count];
                 float x = (i + 0.5f) * paso + (RocolaOsCieloFiestas.Rnd(i, 7) - 0.5f) * 6f * sB;
-                Item(fi, i, n, x, yb, s, sB, (float)tm, calma, noche * luz, lib, paso, e);
+                Item(fi, i, n, x, yb, s, sB, (float)(tm % 65536.0), calma, noche * luz, lib, paso, e);
             }
             RocolaOsClimaLuces.PonFiesta(gx, gy, gr, gry, gc, gn, e.Ms);   // (las luces que el clima rodea de halo y refleja en el piso mojado)
             RocolaOsCieloFiestas.ApuntaTris(false, m.Tris, gn);

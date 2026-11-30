@@ -153,7 +153,7 @@ namespace Rocola
     // CL3: LOS RELAMPAGOS (los pinta la capa de las nubes: dentro de ellas, detras de todo lo demas)
     internal static class RocolaOsCieloNubesRelampago
     {
-        private static bool enFlash; private static int nube = -1; private static double inicio, proximo = -1;
+        private static bool enFlash; private static int nube = -1; private static double inicio, proximo = -1, ultimoInicio = -1e9;   // (30-11-2026, revision) ultimoInicio: el siguiente relampago nunca antes de 6 s despues
         private static uint semilla = 12345u;
         private static string registro; private static bool registroLeido;
         internal const double IntervaloMinimo = 6.0, IntervaloMaximo = 16.0, SubeS = 0.07, BajaS = 0.2, DuraS = 0.9;
@@ -175,14 +175,14 @@ namespace Rocola
             Destello = 0f;
             if (!f.CL3 || !f.ClimaSabido || RocolaOsCieloClimaVista.Tormenta < 0.5f || RocolaOsCieloNubes.Visibles <= 0) { enFlash = false; proximo = -1; return; }
             double t = e.Ms / 1000.0;
-            if (proximo < 0) proximo = t + 2.0 + 4.0 * Azar();
+            if (proximo < 0) proximo = Math.Max(t + 2.0 + 4.0 * Azar(), ultimoInicio + 6.0);
             if (!enFlash && t >= proximo && e.Calma >= 0.95f)
             {
                 int ok = 0; int[] cand = new int[RocolaOsCieloNubes.Max];
                 for (int k = 0; k < RocolaOsCieloNubes.Max; k++)
                     if (RocolaOsCieloNubes.Al[k] > 0.25f && RocolaOsCieloNubes.Cx[k] > 0.08f * e.Ancho && RocolaOsCieloNubes.Cx[k] < 0.92f * e.Ancho) cand[ok++] = k;
                 if (ok == 0) { proximo = t + 1.0; return; }
-                nube = cand[(int)(Azar() * ok) % ok]; enFlash = true; inicio = t; proximo = t + Intervalo(Azar());
+                nube = cand[(int)(Azar() * ok) % ok]; enFlash = true; inicio = t; ultimoInicio = t; proximo = t + Intervalo(Azar());
                 Apunta(t);
             }
             if (!enFlash) return;

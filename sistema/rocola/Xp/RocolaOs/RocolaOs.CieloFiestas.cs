@@ -202,7 +202,7 @@ namespace Rocola
             List<string> mensajes = new List<string>();
             foreach (RocolaOsFechasArchivo.Renglon r in archivo.Renglones)
             {
-                if (r.Dia != dia.Day || r.Mes != dia.Month) continue;
+                if (!EsEseDia(r, dia)) continue;
                 if (r.Tipo == "quitar")
                 {
                     string q = r.Texto.Trim().ToLowerInvariant();
@@ -211,7 +211,7 @@ namespace Rocola
             }
             foreach (RocolaOsFechasArchivo.Renglon r in archivo.Renglones)
             {
-                if (r.Dia != dia.Day || r.Mes != dia.Month) continue;
+                if (!EsEseDia(r, dia)) continue;
                 if (r.Tipo == "cumple" || r.Tipo == "aniversario") propias.Add(new RocolaOsFechaPropia(r.Tipo, r.Texto));
                 else if (r.Tipo == "fiesta") fiestas.Add(Propia(r.Texto));
                 else if (r.Tipo == "mensaje") mensajes.Add(r.Texto);
@@ -250,6 +250,13 @@ namespace Rocola
             return sb.ToString();
         }
 
+        // (30-11-2026, revision) un renglon del 29-02 vale el 28-02 en los anos que no son bisiestos.
+        private static bool EsEseDia(RocolaOsFechasArchivo.Renglon r, DateTime dia)
+        {
+            if (r.Dia == dia.Day && r.Mes == dia.Month) return true;
+            return r.Dia == 29 && r.Mes == 2 && dia.Month == 2 && dia.Day == 28 && !DateTime.IsLeapYear(dia.Year);
+        }
+
         // LOS PROXIMOS FUEGOS (FI4): su comienzo (hora local) si es en las proximas 24 h o empezaron hace menos de 4 min; si no, null. De fabrica:
         // el Grito (15-9, 23:00) y Ano Nuevo (1-1, 00:00, con 10 s de cuenta antes). rocola_fechas.txt manda en su fecha («fuegos;HH:MM» o «;no»).
         internal static DateTime? ProximosFuegos(DateTime local, RocolaOsFechasArchivo archivo, out int cuenta)
@@ -263,7 +270,7 @@ namespace Rocola
                 if (dia.Month == 1 && dia.Day == 1) { h = TimeSpan.Zero; c = CuentaAnioNuevo; }
                 if (archivo != null)
                     foreach (RocolaOsFechasArchivo.Renglon r in archivo.Renglones)
-                        if (r.Tipo == "fuegos" && r.Dia == dia.Day && r.Mes == dia.Month)
+                        if (r.Tipo == "fuegos" && EsEseDia(r, dia))
                         {
                             TimeSpan x;
                             if (r.Texto == "no") h = null; else if (RocolaOsFechasArchivo.Hora(r.Texto, out x)) { h = x; c = (x == TimeSpan.Zero && dia.Month == 1 && dia.Day == 1) ? CuentaAnioNuevo : 0; }

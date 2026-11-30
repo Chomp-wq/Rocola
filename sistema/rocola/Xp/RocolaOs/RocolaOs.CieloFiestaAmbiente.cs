@@ -54,7 +54,7 @@ namespace Rocola
             lib = escap ? 1f : Math.Max(0f, Math.Min(1f, e.Reposo));
                         if (entraMs < 0) entraMs = e.Ms;
             float k = (float)Math.Max(0, Math.Min(1, (e.Ms - entraMs) / 1200.0)); k = k * k * (3f - 2f * k);   // entra en 1,2 s
-            W = e.Ancho; H = e.Alto; S = Math.Max(0.8f, Math.Min(1.6f, H / 768f)); T = (float)(e.Ms / 1000.0); calma = e.Calma;
+            W = e.Ancho; H = e.Alto; S = Math.Max(0.8f, Math.Min(1.6f, H / 768f)); T = (float)((e.Ms / 1000.0) % 65536.0);   /* (30-11-2026, revision) fase en double antes de float: con dias prendida el float se entrecortaba */ calma = e.Calma;
             double dt = ultimoMs < 0 ? 0 : Math.Max(0, Math.Min(100, e.Ms - ultimoMs)); ultimoMs = e.Ms;
             tm += dt / 1000.0 * (0.55 + 0.45 * calma);
             kAlfa = k * (0.65f + 0.35f * calma);
@@ -185,7 +185,7 @@ namespace Rocola
             m.Linea(x0, y0, x, y - r * 1.15f, 1.2f * S, RocolaOsFiestaMalla.Con(0xD8D0B8, 0.8f * al));
             float nc = 0.4f + 0.6f * RocolaOsCielo.NocheCuadro;
             if (clase == 1) { uint c = Pal(palNavidad, id >> 2); m.Esfera(x, y, r, c, 0.97f * al); Glow(x, y, r * 2.4f, c, 0.25f * al * nc); }
-            else if (clase == 2) m.Pinata(x, y, r, palPinata, ang * 1.5f + (float)tm * 0.15f, 0.97f * al);
+            else if (clase == 2) m.Pinata(x, y, r, palPinata, ang * 1.5f + (float)(tm % 65536.0) * 0.15f, 0.97f * al);
             else { m.Farolito(x, y, r * 0.85f, r * 1.1f, Pal(colgCol, id >> 2), 0.97f * al); Glow(x, y, r * 2.4f, Pal(colgCol, id >> 2), 0.35f * al * nc); }
         }
 
@@ -230,7 +230,7 @@ namespace Rocola
                 float y = -16f * S + u * (H + 32f * S);
                 float x = ((j + Rnd(id, 3) * 0.9f) / n) * W + (float)Math.Sin(tm * 1.3 + id) * 16f * S * Mueve;
                 float al = Al(x, y, 30f * S) * Math.Min(1f, Math.Min(u * 10f, (1f - u) * 10f)); if (al < 0.01f) continue;
-                m.Confeti(x, y, tam * S * (0.8f + 0.5f * Rnd(id, 4)), (float)tm * (1.5f + Rnd(id, 5) * 3f) + id, (float)tm * (2f + Rnd(id, 6) * 2f) + id, RocolaOsFiestaMalla.Con(Pal(pal, id), 0.95f * al));
+                m.Confeti(x, y, tam * S * (0.8f + 0.5f * Rnd(id, 4)), (float)(tm % 65536.0) * (1.5f + Rnd(id, 5) * 3f) + id, (float)(tm % 65536.0) * (2f + Rnd(id, 6) * 2f) + id, RocolaOsFiestaMalla.Con(Pal(pal, id), 0.95f * al));
             }
         }
         private void Serpentinas(uint[] pal, int n, int bas)
@@ -241,7 +241,7 @@ namespace Rocola
                 float largo = (90f + 50f * Rnd(id, 7)) * S, y = -largo + u * (H + largo);
                 float x = ((j + 0.4f + Rnd(id, 3) * 0.5f) / n) * W;
                 float al = Al(x, y + largo * 0.5f, 34f * S); if (al < 0.01f) continue;
-                m.Serpentina(x, y, largo, 11f * S * Mueve, (float)tm * 1.1f + id, 3.4f * S, RocolaOsFiestaMalla.Con(Pal(pal, id), 0.9f * al), 9);
+                m.Serpentina(x, y, largo, 11f * S * Mueve, (float)(tm % 65536.0) * 1.1f + id, 3.4f * S, RocolaOsFiestaMalla.Con(Pal(pal, id), 0.9f * al), 9);
             }
         }
         private void Petalos(uint[] pal, int n, int bas, float largo)
@@ -253,7 +253,7 @@ namespace Rocola
                 float x = ((j + Rnd(id, 3) * 0.9f) / n) * W + (float)Math.Sin(tm * 0.9 + id * 1.7) * 30f * S * Mueve;
                 float al = Al(x, y, 30f * S) * Math.Min(1f, Math.Min(u * 8f, (1f - u) * 8f)); if (al < 0.01f) continue;
                 float l = largo * S * (0.7f + 0.6f * Rnd(id, 4));
-                m.Petalo(x, y, l, l * 0.6f, (float)tm * (0.8f + Rnd(id, 5) * 1.6f) + id, Pal(pal, id), 0.95f * al);
+                m.Petalo(x, y, l, l * 0.6f, (float)(tm % 65536.0) * (0.8f + Rnd(id, 5) * 1.6f) + id, Pal(pal, id), 0.95f * al);
             }
         }
         // la nieve de Navidad: puntitos finos y, aparte, COPOS de seis brazos con ramitas, de varios tamanos, que caen despacio con vaiven y giran
@@ -267,7 +267,7 @@ namespace Rocola
                 float x = ((j + Rnd(id, 3) * 0.9f) / n) * W + (float)Math.Sin(tm * (copos ? 0.45 : 0.7) + id * 2.1) * (copos ? 34f : 20f) * S * Mueve;
                 float al = Al(x, y, 30f * S) * Math.Min(1f, Math.Min(u * 10f, (1f - u) * 10f)); if (al < 0.01f) continue;
                 if (!copos) { m.Copo(x, y, r, 0f, RocolaOsFiestaMalla.Con(0xFFFFFF, 0.85f * al)); continue; }
-                m.Copo(x, y, r, (float)tm * 0.35f * (Rnd(id, 5) > 0.5f ? 1 : -1) + id, RocolaOsFiestaMalla.Con(0xEAF4FF, 0.95f * al));
+                m.Copo(x, y, r, (float)(tm % 65536.0) * 0.35f * (Rnd(id, 5) > 0.5f ? 1 : -1) + id, RocolaOsFiestaMalla.Con(0xEAF4FF, 0.95f * al));
                 Glow(x, y, r * 2.1f, 0xCFE4FFu, 0.22f * al * (0.4f + 0.6f * RocolaOsCielo.NocheCuadro));
             }
         }
@@ -280,7 +280,7 @@ namespace Rocola
                 float y = -r * 1.6f * S + u * (H + r * 3.2f * S);
                 float x = ((j + Rnd(id, 3) * 0.9f) / n) * W + (float)Math.Sin(tm * 0.6 + id * 1.3) * 26f * S * Mueve;
                 float al = Al(x, y, 36f * S) * Math.Min(1f, Math.Min(u * 8f, (1f - u) * 8f)); if (al < 0.01f) continue;
-                float rr = r * S * (0.8f + 0.4f * Rnd(id, 4)), rot = (float)tm * 0.5f * (Rnd(id, 5) > 0.5f ? 1 : -1) + id;
+                float rr = r * S * (0.8f + 0.4f * Rnd(id, 4)), rot = (float)(tm % 65536.0) * 0.5f * (Rnd(id, 5) > 0.5f ? 1 : -1) + id;
                 uint c = Pal(pal, id);
                 if (pal == palMuertos) m.FlorPlana(x, y, rr, 8, c, 0xB85A00, rot, 0.95f * al);
                 else if (rosa) m.FlorPlana(x, y, rr, 5, c, 0xFFE066, rot, 0.95f * al);
@@ -295,7 +295,7 @@ namespace Rocola
                 float y = -30f * S + u * (H + 60f * S);
                 float x = ((j + Rnd(id, 3) * 0.9f) / n) * W + (float)Math.Sin(tm * 0.5 + id * 1.9) * 24f * S * Mueve;
                 float al = Al(x, y, 36f * S) * Math.Min(1f, Math.Min(u * 8f, (1f - u) * 8f)); if (al < 0.01f) continue;
-                m.RosaPlana(x, y, (15f + 7f * Rnd(id, 4)) * S, Pal(pal, id), (float)tm * 0.4f + id, 0.95f * al);
+                m.RosaPlana(x, y, (15f + 7f * Rnd(id, 4)) * S, Pal(pal, id), (float)(tm % 65536.0) * 0.4f + id, 0.95f * al);
             }
         }
         // las notas de Santa Cecilia: suben desde abajo, grandes
@@ -326,7 +326,7 @@ namespace Rocola
                 float al = Al(x, y, 34f * S) * Math.Min(1f, Math.Min(u * 8f, (1f - u) * 8f)); if (al < 0.01f) continue;
                 uint c = Pal(pal, id);
                 if (clase == 1) m.Corazon(x, y, tam, RocolaOsFiestaMalla.Con(c, 0.95f * al));
-                else if (clase == 2) m.Globo(x, y, 21f * tam, 28f * tam, c, 0.96f * al, (float)tm * 1.3f + id, 0xEFEFEF);
+                else if (clase == 2) m.Globo(x, y, 21f * tam, 28f * tam, c, 0.96f * al, (float)(tm % 65536.0) * 1.3f + id, 0xEFEFEF);
                 else
                 {
                     float rx = 14f * tam, ry = 17.5f * tam;
@@ -345,7 +345,7 @@ namespace Rocola
                 float ti = 0.5f + 0.5f * (float)Math.Sin(tm * (1.6 + Rnd(id, 3)) + id * 3.1); ti *= ti;
                 float al = Al(x, y, 30f * S) * (0.35f + 0.65f * ti); if (al < 0.01f) continue;
                 float r = R * S * (0.7f + 0.6f * ti) * (0.8f + 0.5f * Rnd(id, 4)); uint c = Pal(pal, id);
-                m.Chispa(x, y, r, RocolaOsFiestaMalla.Con(RocolaOsFiestaMalla.Mezcla(c, 0xFFFFFF, 0.4f), 0.95f * al), (float)tm * 0.2f + id);
+                m.Chispa(x, y, r, RocolaOsFiestaMalla.Con(RocolaOsFiestaMalla.Mezcla(c, 0xFFFFFF, 0.4f), 0.95f * al), (float)(tm % 65536.0) * 0.2f + id);
                 Glow(x, y, r * 2.6f, c, 0.4f * al * (0.4f + 0.6f * RocolaOsCielo.NocheCuadro));
             }
         }
@@ -405,7 +405,7 @@ namespace Rocola
         {
             float px = W * 0.035f, y0 = H * 0.16f, bw = 176f * S, bh = 116f * S;
             float al = Al(px + bw * 0.4f, y0 + bh * 0.5f, 40f * S); if (al < 0.01f) return;
-            m.Bandera(px, y0, bw, bh, (float)tm, 7f * S * Mueve, 0.97f * al, H * 0.55f, true);
+            m.Bandera(px, y0, bw, bh, (float)(tm % 65536.0), 7f * S * Mueve, 0.97f * al, H * 0.55f, true);
         }
         // banderitas de Mexico (de papel, chicas) que suben ondeando
         private void Banderitas(int n, int bas)
@@ -416,7 +416,7 @@ namespace Rocola
                 float bw = (40f + 14f * Rnd(id, 4)) * S, bh = bw * 0.62f, y = H + 30f * S - u * (H + 90f * S);
                 float x = ((j + Rnd(id, 3) * 0.9f) / n) * W + (float)Math.Sin(tm * 0.6 + id * 1.9) * 16f * S * Mueve;
                 float al = Al(x, y, 36f * S) * Math.Min(1f, Math.Min(u * 8f, (1f - u) * 8f)); if (al < 0.01f) continue;
-                m.Bandera(x, y, bw, bh, (float)tm + id, 3f * S * Mueve, 0.97f * al, bh * 1.9f, false);
+                m.Bandera(x, y, bw, bh, (float)(tm % 65536.0) + id, 3f * S * Mueve, 0.97f * al, bh * 1.9f, false);
             }
         }
 
@@ -429,7 +429,7 @@ namespace Rocola
                 float r = (22f + 8f * Rnd(id, 4)) * S, y = -r + u * (H + 2f * r);
                 float x = ((j + 0.3f + Rnd(id, 3) * 0.5f) / n) * W + (float)Math.Sin(tm * 0.5 + id * 2.3) * 26f * S * Mueve;
                 float al = Al(x, y, 40f * S) * Math.Min(1f, Math.Min(u * 8f, (1f - u) * 8f)); if (al < 0.01f) continue;
-                m.Nochebuena(x, y, r, 0xE0303Cu, (float)tm * 0.3f + id, 0.96f * al);
+                m.Nochebuena(x, y, r, 0xE0303Cu, (float)(tm % 65536.0) * 0.3f + id, 0.96f * al);
             }
         }
     }

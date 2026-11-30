@@ -401,7 +401,7 @@ namespace Rocola
                 foreach (Action a in alMedioSegundo) a();
                 guardaCiu();
             };
-            pag.AlCerrar = delegate { guardaCiu(); Interlocked.Decrement(ref RocolaOsCielo.HojasAbiertas); };
+            pag.AlCerrar = delegate { try { guardaCiu(); } finally { Interlocked.Decrement(ref RocolaOsCielo.HojasAbiertas); } };   // (30-11-2026, revision) el contador baja aunque guardaCiu falle
             return pag;
         }
 
