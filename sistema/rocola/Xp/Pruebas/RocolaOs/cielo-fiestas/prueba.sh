@@ -107,7 +107,7 @@ if [[ " $partes " == *" apagado "* ]]; then
   PYTHONPATH="$PY" python3 "$XP/Pruebas/RocolaOs/cielo/cinta.py" compara "$W/base.cinta" "$W/control.cinta" > "$W/control.compara" 2>&1; r=$?
   sed 's/^/   /' "$W/control.compara"
   si "el control (las fiestas encendidas el 25-12): la cinta SI cambia (el comparador ve los adornos y la aurora)" test $r = 1
-  si "sin ROCOLA_OS no se escribe nada de Rocola OS" bash -c "[ ! -e '$W/mio-sin/datos/rocola_os.txt' ] && [ ! -e '$W/mio-sin/datos/rocola_os_bitacora.txt' ]"
+  si "sin ROCOLA_OS no se escribe nada de Rocola OS (salvo la bitacora del sonido, que va sin ROCOLA_OS desde el 28-11-2026: nada del cielo en ella)" bash -c "[ ! -e '$W/mio-sin/datos/rocola_os.txt' ] && ! grep -qE '\\[(cielo|fiestas|clima|vidrio|aurora_vibra|letra_cielo)\\]' '$W/mio-sin/datos/rocola_os_bitacora.txt' 2>/dev/null"
 fi
 
 # ---------------------------------------------------------------- escenas: la pared y el escaparate de cada fecha
