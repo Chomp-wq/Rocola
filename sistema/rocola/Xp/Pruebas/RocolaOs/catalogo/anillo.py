@@ -14,7 +14,9 @@ def raros(im, x, y, w, h):   # puntos que se apartan de la luminancia mediana de
     l = sorted(lum(p) for p in caja(im, x, y, w, h)); m = l[len(l) // 2]
     return sum(1 for p in caja(im, x, y, w, h) if abs(lum(p) - m) > 14)
 RX, RY, RW, RH = 617, 160, 68, 68   # donde va el anillo (en la tarjeta de carga, centro ~ 651,194)
-r1 = raros(w1, RX, RY, RW, RH); r0 = raros(w1, 800, 330, RW, RH)   # y un trozo de cielo vacio igual
+# y un trozo de cielo vacio igual: el mas quieto de varios (la luna, las nubes y la ola caen en sitios distintos segun la hora; con un solo trozo
+# (800,330) la luna de la captura lo ensuciaba y el anillo, que se veia bien, «no pasaba»)
+r1 = raros(w1, RX, RY, RW, RH); r0 = min(raros(w1, x, y, RW, RH) for x, y in ((540, 400), (700, 400), (900, 400), (900, 100), (760, 440)))
 print('ring1=%s (%d puntos contra %d del cielo)' % ('ok' if r1 > 3 * r0 + 40 else 'mal', r1, r0))
 d = difieren(w1, w2, RX, RY, RW, RH, 25)
 print('gira=%s (%d puntos distintos en el anillo entre dos capturas)' % ('ok' if d >= 25 else 'mal', d))

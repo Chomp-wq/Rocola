@@ -703,16 +703,20 @@ PY
     # SIN REPETIDAS EN EL BUSCADOR (27-11-2026): «cancion 2» (tus dos «Cancion 2» de XP; la API falsa: la de «Disco Uno» (el artista de tu cancion sin etiquetas), de 3,239 s como la tuya, y otra
     # de «Grupo Distinto»): la de Los Ejemplos es la MISMA grabacion de la tuya y no sale; la de otro artista si. Despues «cancion 3» (la de Spotify dice
     # «- Remastered 2012»: la misma) y «cancion 1» (la de Spotify es «(En Vivo)»: otra grabacion, sale)
-    apifalsa $e; control nuevas; d=$(datos $e encendido)
+    # (30-11-2026) los datos de prueba ya no son los de antes (los MP3 traen etiquetas, «Los Ejemplos», y duran 20 s, no 3,2 s; y no hay «Cancion 3»): la API
+    # falsa copia el artista y la duracion del MP3 «02 Cancion 2» de los datos, y la escena le anade su «03 Cancion 3» (la misma grabacion, otro titulo)
+    mp2=$(ls "$DATOS0"/musica/*/"02 Cancion 2.mp3" | head -1); art2=$(ffprobe -v error -show_entries format_tags=artist -of default=nw=1:nk=1 "$mp2"); ms2=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$mp2" | awk '{printf "%d", $1 * 1000}')
+    apifalsa $e; control "nuevas?artista=${art2// /%20}&ms=${ms2:-3239}"; d=$(datos $e encendido)
+    mp3=$(ls "$d"/musica/*/"02 Cancion 2.mp3" | head -1); ffmpeg -v error -y -i "$mp3" -c copy -metadata title="Cancion 3" "$(dirname "$mp3")/03 Cancion 3.mp3"
     sed -i 's/moneda=67/moneda=90/' "$d/rocola_teclas.txt"   # (la moneda en la Z: la «c» de «cancion» era la moneda)
     abre $e "$d" "7:90,8:27+38,$(escribe2 9.5 'cancion 2'),15:8,15.1:8,15.2:8,15.3:8,15.4:8,15.5:8,15.6:8,15.7:8,15.8:8,$(escribe2 16.5 'cancion 3'),24:8,24.1:8,24.2:8,24.3:8,24.4:8,24.5:8,24.6:8,24.7:8,24.8:8,$(escribe2 25.5 'cancion 1')" 36 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 14 repetidas-cancion-2),$(cap 22 repetidas-cancion-3),$(cap 33 repetidas-cancion-1)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"
     grep 'ya estan en tu musica' "$b" | sort -u | sed 's/^/   /'
     si "repetidas: sale con 0" test "$(cat $o/salio)" = 0
-    si "repetidas: «cancion 2»: la de Los Ejemplos no sale (la tuya si)" contiene "$b" "«Cancion 2» de Disco Uno"
+    si "repetidas: «cancion 2»: la de Los Ejemplos no sale (la tuya si)" contiene "$b" "«Cancion 2» de ${art2:-Disco Uno}"
     si "repetidas: «cancion 2»: la de Grupo Distinto se queda (otro artista)" nocontiene "$b" "«Cancion 2» de Grupo Distinto"
-    si "repetidas: «cancion 3»: la «- Remastered 2012» tampoco sale (la remasterizada es la misma grabacion)" contiene "$b" "«Cancion 3 - Remastered 2012» de Disco Uno"
+    si "repetidas: «cancion 3»: la «- Remastered 2012» tampoco sale (la remasterizada es la misma grabacion)" contiene "$b" "«Cancion 3 - Remastered 2012» de ${art2:-Disco Uno}"
     si "repetidas: «cancion 1»: la «(En Vivo)» si sale (otra grabacion)" nocontiene "$b" "«Cancion 1 (En Vivo)»"
     si "repetidas: nada pedido" test "$(pedidos $o)" = 0 ;;
   ediciones)
@@ -772,12 +776,12 @@ PY
     si "memoria: sin disco aparte, nada en la carpeta de datos" test ! -e "$d/rocola_spotify_cache" ;;
   hoja)
     # LA HOJA «SPOTIFY» DE CTRL+F4 (27-11-2026): Ctrl+F4, Tab x3 (Imagen, Sonido y la pestana Spotify) e Intro: la hoja con el vigilante sembrado (corriendo, caduca en 82
-    # dias), la API, las ultimas de la bitacora y la cache; despues, con Tab x3 (Archivos, Listo y el slider: «Vaciar la cache» esta en gris sin archivos), el mando de paginas por letra: dos veces la flecha derecha (100 -> 200)
+    # dias), la API, las ultimas de la bitacora y la cache; despues, con Tab x5 (Cadena, Billar, Archivos, Listo y el slider: «Vaciar la cache» esta en gris sin archivos; con 7 pestanas desde el 28-11), el mando de paginas por letra: dos veces la flecha derecha (100 -> 200)
     # y Escape: guardado pared_paginas=200
     apifalsa $e; d=$(datos $e encendido); mkdir -p "$W/$e/run/rocola-soloist"
     printf 'fase=corriendo\nversion=1.3.10.86 build 20261119\ncaduca=2027-02-17\ndias=82\npid=1234\nreinicios=0\n' > "$W/$e/run/rocola-soloist/estado"
     printf '2026-11-27 21:02:11  acabo spotify:track:can0001 (Tema de Mentira): termino, sono 187.4 s [huecos]\n2026-11-27 21:08:40  DEVUELTA spotify:track:can0002 (Otra Tonada 2): Soloist no la empezo, sono 0.0 s [huecos]: se devuelve el credito\n2026-11-27 21:15:02  acabo spotify:track:can0003 (Cancion Inventada 3): termino, sono 201.0 s [huecos]\n' > "$d/rocola_spotify.txt"
-    abre $e "$d" "6:17+115,7:9,7.15:9,7.3:9,7.6:13,8.6:9,8.8:9,9:9,10.2:39,10.5:39,12:27" 15 ROCOLA_OS=1 ROCOLA_IA_DATOS="$W/grande-hoja" ROCOLA_CAPTURA="$(cap 8.3 hoja-spotify),$(cap 11 hoja-spotify-ajustada)"
+    abre $e "$d" "6:17+115,7:9,7.15:9,7.3:9,7.6:13,8.6:9,8.7:9,8.8:9,8.9:9,9:9,10.2:39,10.5:39,12:27" 15 ROCOLA_OS=1 ROCOLA_IA_DATOS="$W/grande-hoja" ROCOLA_CAPTURA="$(cap 8.3 hoja-spotify),$(cap 11 hoja-spotify-ajustada)"
     espera $e; o="$W/$e"; b="$d/rocola_os_bitacora.txt"
     si "hoja: sale con 0" test "$(cat $o/salio)" = 0
     si "hoja: Ctrl+F4 abierta y sin fallos de Rocola OS en rocola_error.txt" bash -c "grep -q 'Ctrl+F4 abierta' '$b' && ! grep -q 'Rocola OS' '$d/rocola_error.txt' 2>/dev/null"

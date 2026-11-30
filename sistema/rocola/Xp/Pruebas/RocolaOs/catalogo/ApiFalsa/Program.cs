@@ -181,15 +181,16 @@ internal static class ApiFalsa
     //   - «Quinteto Eco», que solo esta en Spotify: Eco Total, su Remastered 2011 y su Deluxe Edition, Eco Segundo (Deluxe Edition, 9 canciones) y su
     //     «- 25th Anniversary Edition» (5), Eco En Vivo y «Eco Total (Taylor's Version)» (otros discos); 17 canciones suyas, dos versiones de «Coro
     //     del Barrio» con su nombre en el titulo y un dueto de «Duo Invitado» con Quinteto Eco (estas ultimas, en la busqueda por artista)
-    static void InventaNuevas()
+    // (30-11-2026) «artista» y «ms»: el artista y la duracion de la cancion «Cancion 2» de XP de los datos de prueba (la prueba los lee de su MP3: con etiquetas, 20 s)
+    static void InventaNuevas(string artistaLocal, int ms)
     {
         if (artistas.Exists(x => x.Id == "art90")) return;
-        Artista ej = new Artista { Id = "art90", Nombre = "Disco Uno" }   /* (los MP3 de prueba no traen etiquetas: XP toma el nombre del disco por artista) */, gd = new Artista { Id = "art91", Nombre = "Grupo Distinto" };
+        Artista ej = new Artista { Id = "art90", Nombre = artistaLocal }   /* (los MP3 de prueba no traen etiquetas: XP toma el nombre del disco por artista) */, gd = new Artista { Id = "art91", Nombre = "Grupo Distinto" };
         artistas.Add(ej); artistas.Add(gd);
         Disco dej = new Disco { Id = "dis900", Nombre = "Disco Uno", Art = ej }, dgd = new Disco { Id = "dis901", Nombre = "Disco Distinto", Art = gd };
         Action<Disco, string, string, int, Artista> una = (d, id, nom, ms, inv) => { Cancion c = new Cancion { Id = id, Nombre = nom, Art = d.Art, Inv = inv, Dis = d, Numero = d.Canciones.Count + 1, Ms = ms }; d.Canciones.Add(c); canciones.Add(c); };
-        una(dej, "can9000", "Cancion 2", 3239, null); una(dej, "can9001", "Cancion 3 - Remastered 2012", 3300, null); una(dej, "can9002", "Cancion 1 (En Vivo)", 3239, null);
-        una(dgd, "can9010", "Cancion 2", 3239, null);
+        una(dej, "can9000", "Cancion 2", ms, null); una(dej, "can9001", "Cancion 3 - Remastered 2012", ms + 61, null); una(dej, "can9002", "Cancion 1 (En Vivo)", ms, null);
+        una(dgd, "can9010", "Cancion 2", ms, null);
         discos.Add(dej); discos.Add(dgd);
         Artista eco = new Artista { Id = "art70", Nombre = "Quinteto Eco" }, coro = new Artista { Id = "art71", Nombre = "Coro del Barrio" }, duo = new Artista { Id = "art72", Nombre = "Duo Invitado" };
         artistas.Add(eco); artistas.Add(coro); artistas.Add(duo);
@@ -236,7 +237,7 @@ internal static class ApiFalsa
                 else if (ruta == "/control/5xx") n5xx = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/lento") lento = int.Parse(q["ms"] ?? "0", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/muchos") muchos = true;
-                else if (ruta == "/control/nuevas") InventaNuevas();
+                else if (ruta == "/control/nuevas") InventaNuevas(q["artista"] ?? "Disco Uno", int.Parse(q["ms"] ?? "3239", CultureInfo.InvariantCulture));
                 else if (ruta == "/control/miente") miente = int.Parse(q["total"] ?? "1000", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/imgfalla") nImg = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/caa404") caa404 = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
