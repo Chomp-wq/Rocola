@@ -243,7 +243,7 @@ namespace Rocola
             if (f.VI3 && idleBlend < 0.5f)
             {
                 Form1 fo = RocolaOs.LaRocola;
-                if (fo != null) fo.RocolaOsVidrioPastillas(alUi * (1f - idleBlend));
+                if (fo != null) fo.RocolaOsVidrioPastillas(alUi * AtrUiAlfa, 1f - idleBlend);   // arriba, con la opacidad de la textura de la interfaz de XP; abajo, la de la franja de estado (D3D9Star: 1 - idleBlend)
             }
         }
 
@@ -362,14 +362,23 @@ namespace Rocola
     {
         // VI3: las pastillas de la interfaz (BUSCAR, AYUDA, la barra de letras, En cola y creditos), en su sitio: solo se anotan para el filo de luz
         // (la pastilla de XP es translucida y ya deja ver el cielo: el vidrio de aqui es su filo y nada mas; no desenfocan)
-        internal void RocolaOsVidrioPastillas(float alfa)
+        // solo lleva filo la pastilla que XP de verdad pinta: BUSCAR, AYUDA y la barra de letras solo en la navegacion (EnsureUiOverlay: con el buscador,
+        // un disco abierto o la atraccion la textura de la interfaz no las lleva; FilaBuscaAyudaVisible), la barra tampoco en una pared del buscador (alli
+        // va la capsula de REGRESAR) y En cola y Creditos en la franja de abajo, que la atraccion deja vacia (EnsureUiBotOverlay)
+        internal void RocolaOsVidrioPastillas(float alfaArriba, float alfaFranja)
         {
-            if (alfa <= 0.01f) return;
-            RocolaOsVidrioPast(buscaView != null && buscaView.Visible ? buscaView.Bounds : Rectangle.Empty, alfa, 0f);
-            RocolaOsVidrioPast(ayudaView != null && ayudaView.Visible ? ayudaView.Bounds : Rectangle.Empty, alfa, 0f);
-            RocolaOsVidrioPast(pastCola != null && pastCola.Visible ? pastCola.Bounds : Rectangle.Empty, alfa, 1f);
-            RocolaOsVidrioPast(pastCred != null && pastCred.Visible ? pastCred.Bounds : Rectangle.Empty, alfa, 1f);
-            RocolaOsVidrioPast(letterBar != null && letterBar.Visible ? letterBar.Bounds : Rectangle.Empty, alfa, 0f);
+            bool navega = !searchOpen && !(panelSongs != null && panelSongs.Visible) && !attractOn && !videoFull && !configMode;
+            if (navega && alfaArriba > 0.01f)
+            {
+                RocolaOsVidrioPast(buscaView != null && buscaView.Visible ? buscaView.Bounds : Rectangle.Empty, alfaArriba, 0f);
+                RocolaOsVidrioPast(ayudaView != null && ayudaView.Visible ? ayudaView.Bounds : Rectangle.Empty, alfaArriba, 0f);
+                RocolaOsVidrioPast(letterBar != null && letterBar.Visible && !RocolaOsParedSinCasillas() ? letterBar.Bounds : Rectangle.Empty, alfaArriba, 0f);
+            }
+            if (!attractOn && alfaFranja > 0.01f)
+            {
+                RocolaOsVidrioPast(pastCola != null && pastCola.Visible ? pastCola.Bounds : Rectangle.Empty, alfaFranja, 1f);
+                RocolaOsVidrioPast(pastCred != null && pastCred.Visible ? pastCred.Bounds : Rectangle.Empty, alfaFranja, 1f);
+            }
         }
         private static void RocolaOsVidrioPast(Rectangle r, float alfa, float redonda)
         {

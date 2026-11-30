@@ -212,6 +212,24 @@ namespace Rocola
             s = (s ?? "").Replace('\r', ' ').Replace('\n', ' ');
             return s.Length <= max ? s : s.Substring(0, Math.Max(1, max - 1)) + "…";
         }
+        // (30-11-2026) SOLO PARA LA PANTALLA: coma decimal («201,0 s», «711,9 MB»); la bitacora y las pruebas siguen con punto
+        private static readonly Regex SpotifyPuntoDecimal = new Regex(@"(?<=\d)\.(?=\d)", RegexOptions.CultureInvariant);
+        private static string RocolaOsSpotifyComa(string s) { return SpotifyPuntoDecimal.Replace(s ?? "", ","); }
+        // lo mismo con los motivos de la bitacora (Motivos de RocolaOs.Spotify.cs, escritos sin tildes porque van tal cual al archivo): el texto de la
+        // pantalla lleva tildes. Las mas largas primero; lo que no esta en la tabla se queda como viene.
+        private static readonly string[][] SpotifyMotivosPantalla = {
+            new[] { "Soloist paso a otra", "Soloist pasó a otra" }, new[] { "dejo de ser la bocina activa", "dejó de ser la bocina activa" },
+            new[] { "perdio la sesion", "perdió la sesión" }, new[] { "el WebSocket se cayo mas de", "el WebSocket se cayó más de" },
+            new[] { "el anillo sin sonido mas de", "el anillo sin sonido más de" }, new[] { "no empezo en", "no empezó en" },
+            new[] { "Soloist no empezo", "Soloist no empezó" }, new[] { "la rocola la corto", "la rocola la cortó" }, new[] { "se paro", "se paró" },
+            new[] { "Soloist toco algo que la rocola no pidio", "Soloist tocó algo que la rocola no pidió" }, new[] { "termino", "terminó" },
+            new[] { "sin sesion", "sin sesión" }, new[] { ", sono ", ", sonó " } };
+        private static string RocolaOsSpotifyDetallePantalla(string d)
+        {
+            d = d ?? "";
+            for (int i = 0; i < SpotifyMotivosPantalla.Length; i++) d = d.Replace(SpotifyMotivosPantalla[i][0], SpotifyMotivosPantalla[i][1]);
+            return RocolaOsSpotifyComa(d);
+        }
         private static string RocolaOsSpotifyPeso(long bytes)
         {
             if (bytes < 1024) return bytes.ToString(CultureInfo.InvariantCulture) + " B";
@@ -301,7 +319,7 @@ namespace Rocola
                 int n = SpotifyPasosPaginas[pasoPar];
                 valPar.Text = n + (n == 100 ? " · de fábrica" : "");
                 infoPar.Text = hayClave
-                    ? "Portadas: como mucho " + RocolaOsSpotifyPesoPaginas(n) + "; el paquete trae unas 60 000. Vale en unos segundos."
+                    ? "Portadas: como mucho " + RocolaOsSpotifyComa(RocolaOsSpotifyPesoPaginas(n)) + "; el paquete trae unas 60 000. Vale en unos segundos."
                     : "Este programa no declara «" + SpotifyClavePaginas + "» (se declara con la pared por género): aquí no se puede cambiar.";
             };
             barPar.Value = pasoPar; barPar.Enabled = hayClave;
@@ -342,9 +360,9 @@ namespace Rocola
                     string[] u = v.Ultimas[i];
                     bool malo = u[1] != "acabo";
                     string que = u[1] == "acabo" ? "acabó" : u[1] == "DEVUELTA" ? "DEVUELTA" : "NO PEDIDO";
-                    pon(filas[i], u[0] + "  " + que + ": " + RocolaOsSpotifyCorta(u[2], 46) + "\n" + RocolaOsSpotifyCorta(u[3], 80), malo ? x.CAviso : x.CTexto);
+                    pon(filas[i], u[0] + "  " + que + ": " + RocolaOsSpotifyCorta(u[2], 46) + "\n" + RocolaOsSpotifyCorta(RocolaOsSpotifyDetallePantalla(u[3]), 80), malo ? x.CAviso : x.CTexto);
                 }
-                pon(vCac1, v.CacheDisco ? v.CacheArchivos + " archivos, " + RocolaOsSpotifyPeso(v.CacheBytes) + " en el disco de la rocola (tope 48 MB)" : "sin disco aparte: no se guarda nada en disco", v.CacheDisco ? x.CTexto : x.CApagado);
+                pon(vCac1, v.CacheDisco ? v.CacheArchivos + " archivos, " + RocolaOsSpotifyComa(RocolaOsSpotifyPeso(v.CacheBytes)) + " en el disco de la rocola (tope 48 MB)" : "sin disco aparte: no se guarda nada en disco", v.CacheDisco ? x.CTexto : x.CApagado);
                 pon(vCac2, "Aciertos " + v.CacheAciertos + " · vencidas servidas " + v.CacheVencidas + " · guardadas " + v.CacheGuardadas, x.CTexto);
                 pon(vCac3, "Búsquedas 12 h, discos 30 días, artistas 3 días.", x.CTenue);
                 bVacia.Enabled = v.CacheDisco && v.CacheArchivos > 0;
