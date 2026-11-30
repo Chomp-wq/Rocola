@@ -151,7 +151,7 @@ namespace Rocola
             else if (!e.Ws) motivo = "Soloist sin WebSocket";
             else if (!e.Sesion) motivo = "Soloist sin sesion";
             else if (authRespondidoGen != wsGen && Environment.TickCount64 - e.WsCambioMs > 10000) motivo = "Soloist conectado pero sin contestar (sordo)";
-            else if (NoEmpezoSeguidas >= NoEmpezoParaSordo) motivo = "Soloist con sesion pero no toca (sordo)";   // (30-11-2026, revision) con la sesion dentro y sin tocar
+            else if (Volatile.Read(ref NoEmpezoSeguidas) >= NoEmpezoParaSordo && Environment.TickCount64 - Volatile.Read(ref ultimoNoEmpezoMs) < NoEmpezoBloqueaMs) motivo = "Soloist con sesion pero no toca (sordo)";   // (30-11-2026, revision) con la sesion dentro y sin tocar; como mucho 2 min sin pedir desde la ultima que no empezo (si el reinicio no llega -topes del dia-, se vuelve a probar)
             else if (SoloistReiniciandose) motivo = "Soloist reiniciandose (vigilante " + FaseVigilante + ")";
             else
             {
@@ -163,6 +163,8 @@ namespace Rocola
         // Las suma la fuente (hilo del sonido, NotaNoEmpezo); vuelve a 0 al sonar una (fase Suena) o al reconectar el WebSocket (wsGen).
         internal const int NoEmpezoParaSordo = 2;
         internal static int NoEmpezoSeguidas;
+        private static long ultimoNoEmpezoMs;
+        internal const long NoEmpezoBloqueaMs = 120000;
         private static int noEmpezoGen = -1;
         internal static void NotaNoEmpezo()
         {
@@ -170,6 +172,7 @@ namespace Rocola
             if (!e.Ws || !e.Sesion) return;
             int g = Volatile.Read(ref wsGen);
             if (Interlocked.Exchange(ref noEmpezoGen, g) != g) Volatile.Write(ref NoEmpezoSeguidas, 0);
+            Volatile.Write(ref ultimoNoEmpezoMs, Environment.TickCount64);
             Interlocked.Increment(ref NoEmpezoSeguidas);
         }
         internal static bool Encendido { get { return Volatile.Read(ref encendido) != 0; } }
@@ -851,7 +854,7 @@ namespace Rocola
             if (x == null) return;
             if (string.IsNullOrEmpty(x.Uri)) { if (s.ItemVacioDesdeMs == 0) s.ItemVacioDesdeMs = Math.Max(1, Environment.TickCount64); }
             else s.ItemVacioDesdeMs = 0;
-            s.ItemUri = x.Uri; s.ItemNombre = LimpiaTexto(x.Nombre, 160); s.ItemArtista = LimpiaTexto(x.Artista, 160); s.ItemDisco = LimpiaTexto(x.Disco, 160);   // (30-11-2026, revision) limpios
+            s.ItemUri = x.Uri; s.ItemNombre = x.Nombre; s.ItemArtista = x.Artista; s.ItemDisco = x.Disco;   // (30-11-2026: tal cual, EsCopia los compara con los del catalogo; se limpian solo al apuntarlos)
              s.ItemPortada = x.Portada; s.ItemDuracionMs = x.DuracionMs;
         }
         // shuffle y los dos repeat apagados (R3; el orden de la documentacion de Soloist para «off»: primero track, luego context)
@@ -924,7 +927,7 @@ namespace Rocola
             if (u == p.ItemAlPedir || Volatile.Read(ref p.Fase) == RocolaOsSpotifyPeticion.Nueva) return false;
             if (!EsCopia(p.Titulo, p.Artista, Volatile.Read(ref p.DuracionMs), st.ItemNombre, st.ItemArtista, st.ItemDuracionMs)) return false;
             p.Alias = u;
-            Apunta("COPIA: Soloist toca «" + u + "» (" + st.ItemNombre + " - " + st.ItemArtista + ") en lugar de " + p.Uri + ": mismo titulo, artista y duracion: se acepta como la pedida");
+            Apunta("COPIA: Soloist toca «" + u + "» (" + LimpiaTexto(st.ItemNombre, 80) + " - " + LimpiaTexto(st.ItemArtista, 80) + ") en lugar de " + p.Uri + ": mismo titulo, artista y duracion: se acepta como la pedida");
             return true;
         }
         internal static bool EsCopia(string titulo, string artista, int durMs, string titulo2, string artista2, int durMs2)
@@ -1055,7 +1058,7 @@ namespace Rocola
             if (motivo == RocolaOsSpotifyPeticion.OtraCancion && (s == "playing" || s == "buffering") && !string.IsNullOrEmpty(Estado.ItemUri))
             {   // lo que empezo en su lugar no lo pidio la rocola (un celular, autoplay, la cola de Spotify): la pausa de abajo lo calla
                 Interlocked.Increment(ref NoPedidas);
-                Apunta("NO PEDIDO: Soloist paso a «" + LimpiaTexto(Estado.ItemUri, 80) + "» (" + Estado.ItemNombre + ") sin que la rocola lo pidiera: pausa, no suena ni se cobra");
+                Apunta("NO PEDIDO: Soloist paso a «" + LimpiaTexto(Estado.ItemUri, 80) + "» (" + LimpiaTexto(Estado.ItemNombre, 80) + ") sin que la rocola lo pidiera: pausa, no suena ni se cobra");
             }
             if (motivo != RocolaOsSpotifyPeticion.SinSesion && (s == "playing" || s == "buffering")) { PausaNuestra(); }
         }
@@ -1291,12 +1294,12 @@ namespace Rocola
                 // en medio no se oye: la fuente no lee nada hasta que Soloist dice que toca la suya)
                 esperando.Reintentada = true; esperando.Contaminada = true;
                 Interlocked.Exchange(ref esperando.EscritoAlPedir, Anillo.Escrito);
-                Apunta("NO PEDIDO: mientras se esperaba " + esperando.Uri + ", Soloist toco «" + LimpiaTexto(st.ItemUri, 80) + "» (" + st.ItemNombre + ") sin que la rocola lo pidiera: no suena ni se cobra; play otra vez a la pedida");
+                Apunta("NO PEDIDO: mientras se esperaba " + esperando.Uri + ", Soloist toco «" + LimpiaTexto(st.ItemUri, 80) + "» (" + LimpiaTexto(st.ItemNombre, 80) + ") sin que la rocola lo pidiera: no suena ni se cobra; play otra vez a la pedida");
                 pausaNuestra = false;
                 Manda("{\"type\":\"command\",\"command\":\"play\",\"uri\":" + Json(esperando.Uri) + "}");
                 return;
             }
-            Apunta("NO PEDIDO: Soloist tocaba «" + LimpiaTexto(st.ItemUri, 80) + "» (" + st.ItemNombre + ") sin que la rocola lo pidiera (un celular, autoplay o la cola de Spotify): pausa, no suena ni se cobra");
+            Apunta("NO PEDIDO: Soloist tocaba «" + LimpiaTexto(st.ItemUri, 80) + "» (" + LimpiaTexto(st.ItemNombre, 80) + ") sin que la rocola lo pidiera (un celular, autoplay o la cola de Spotify): pausa, no suena ni se cobra");
             pausaNuestra = true;
             Manda(Orden("pause"));
         }
