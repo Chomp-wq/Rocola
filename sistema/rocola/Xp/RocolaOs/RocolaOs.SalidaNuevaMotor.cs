@@ -194,7 +194,7 @@ namespace Rocola
                 {
                     if (SoltadaParaVideo)
                     {   // (sin videos por la rocola: mpv tiene la tarjeta mientras dura el video)
-                        if (pcm != null) { Cierra("se suelta para un video", false); RocolaOs.Apunta(NombreFuncion, "tarjeta suelta para el video (mpv la usa directo)"); }
+                        if (pcm != null) { Cierra("se suelta para un video", false, true); RocolaOs.Apunta(NombreFuncion, "tarjeta suelta para el video (mpv la usa directo)"); }
                         Thread.Sleep(20);
                         continue;
                     }
@@ -215,7 +215,10 @@ namespace Rocola
                     {
                         ultimaMirada = ahora;
                         QuitaCerradas();
-                        if (Aviso.Length > 0 && PcmFijo == null && VolvioLaDeseada()) { RocolaOs.Apunta(NombreFuncion, "volvio la tarjeta guardada: se cambia a ella"); Cierra("volvio la guardada", false); continue; }
+                        if (Aviso.Length > 0 && PcmFijo == null && VolvioLaDeseada()) { RocolaOs.Apunta(NombreFuncion, "volvio la tarjeta guardada: se cambia a ella"); Cierra("volvio la guardada", false, true); continue; }
+                        // (30-11-2026, revision) en automatico (sin Aviso) tambien: una USB que aparece o vuelve se retoma; y la elegida que no abrio, con un respaldo de otra tarjeta, se reintenta
+                        if (PcmFijo == null && Aviso.Length == 0 && RevisaCambioDeTarjeta(ahora)) continue;
+                        if (PcmFijo == null && Respaldo.Length > 0 && ahora - ultimoReintentoElegida >= 5000) { ultimoReintentoElegida = ahora; if (ReintentaLaElegida()) continue; }
                     }
                     long libres = pcm.Libres();
                     if (libres < 0) { Pierde((int)libres, "snd_pcm_avail"); continue; }
@@ -273,15 +276,27 @@ namespace Rocola
                     Thread.Sleep(200);
                 }
             }
-            try { Cierra("se cierra la rocola", false); } catch { }
+            try { Cierra("se cierra la rocola", false, true); } catch { }
         }
         private static long xrunsAntes;
         // UNA SALIDA SIN RELOJ (el respaldo «null» de las pruebas, o un dispositivo que se lo traga todo al momento): sin esto el hilo escribiria
-        // sin parar. Si lo escrito desde que abrio va mas de un bufer por delante del reloj, se espera lo que sobra (con una tarjeta de verdad
-        // nunca pasa: ella marca el ritmo).
+        // sin parar. Si lo escrito desde que abrio va mas de un bufer por delante del reloj, se espera lo que sobra.
+        // (30-11-2026, revision) SOLO con una salida sin reloj (null, plug:null, file:, pipe: lo dice su nombre). Antes tambien actuaba con una
+        // tarjeta de verdad: su cristal (un DAC USB asincrono, +20 ppm) o ntpd mueven el reloj del sistema respecto a ella, la diferencia crece
+        // sin parar y a las horas el motor dormia de mas, el colchon se vaciaba y habia xruns. Con una tarjeta real ella marca el ritmo (writei y
+        // snd_pcm_wait): nunca se frena desde aqui.
+        internal static bool SinReloj(string nombre)
+        {
+            if (string.IsNullOrEmpty(nombre)) return false;
+            string n = nombre.Trim().ToLowerInvariant();
+            if (n.StartsWith("plug:", StringComparison.Ordinal)) n = n.Substring(5);
+            return n == "null" || n.StartsWith("null:", StringComparison.Ordinal) || n.StartsWith("file:", StringComparison.Ordinal) || n.StartsWith("pipe", StringComparison.Ordinal);
+        }
+        internal static volatile bool SinRelojAbierto;
         private static long ritmoDesde, ritmoEscritos;
         private static void AlRitmo()
         {
+            if (!SinRelojAbierto) return;
             long ahora = Stopwatch.GetTimestamp();
             long escritos; lock (cerrojoSonado) escritos = escritosTarjeta;
             if (ritmoDesde == 0 || escritos < ritmoEscritos) { ritmoDesde = ahora; ritmoEscritos = escritos; return; }
@@ -338,6 +353,16 @@ namespace Rocola
             if (!tal && antes > PicoMusicaMax) PicoMusicaMax = antes;
             if (sobre > 0) SobreElTecho(sobre);
             if (recortes > 0 && !tal) Protegio(recortes);
+            if (fundeLen > 0)
+            {   // (30-11-2026, revision) el cierre a proposito: media curva de coseno hasta 0 y despues ceros exactos (ver Cierra)
+                for (int c = 0; c < n; c++)
+                {
+                    int idx = fundePos + c;
+                    float g = idx < fundeLen ? 0.5f * (1f + (float)Math.Cos(Math.PI * idx / fundeLen)) : 0f;
+                    mezcla[c * 2] *= g; mezcla[c * 2 + 1] *= g;
+                }
+                fundePos += n;
+            }
             Cuantiza(n);
         }
         // la proteccion actuo: se cuenta (una «vez» nueva si la anterior fue hace mas de 1 s) y se apunta (como mucho cada 10 s)
@@ -423,8 +448,55 @@ namespace Rocola
             RocolaOs.Apunta(NombreFuncion, "se perdio la tarjeta " + PcmNombre + " (" + SalidaNuevaPcm.Texto(error) + " en " + donde + "): se vuelve a buscar cada segundo");
             Cierra(donde + ": " + SalidaNuevaPcm.Texto(error), true);
         }
-        private static void Cierra(string porque, bool caida)
+        private static int fundeLen, fundePos;
+        // (30-11-2026, revision) UN CIERRE A PROPOSITO (la rocola que se cierra, otra tarjeta, soltarla para un video; no cuando se cayo: ahi no se
+        // puede escribir) NO CORTA lo que la tarjeta tiene en su bufer a media onda (snd_pcm_drop tiraba ~200 ms, y con ellos el fundido de 5 ms de
+        // Vacia): se escribe lo siguiente de la mezcla bajando a cero en ~15 ms con media curva de coseno y despues ceros, y se deja que la
+        // tarjeta lo toque (snd_pcm_drain con tope de 300 ms) antes de cerrar. Todo con topes duros: el cierre nunca cuelga.
+        private static void ApagaSuave()
         {
+            SalidaNuevaPcm p = pcm;
+            if (p == null) return;
+            try
+            {
+                long limite = Environment.TickCount64 + 120;   // (tope duro de lo que se tarda en poder escribir el fundido)
+                fundeLen = Math.Max(16, Tasa * 15 / 1000); fundePos = 0;
+                int vueltas = 0;
+                while (fundePos < fundeLen + PeriodoAbierto && Environment.TickCount64 < limite && vueltas++ < 8)
+                {
+                    long libres = p.Libres();
+                    if (libres < 0) return;   // (se cayo: sin drain, Dispose cierra)
+                    int n = PeriodoAbierto;
+                    if (libres < n) { int w = p.Espera(20); if (w < 0) return; continue; }
+                    long tarjeta; lock (cerrojoSonado) tarjeta = escritosTarjeta;
+                    Mezcla(n, tarjeta);
+                    unsafe
+                    {
+                        fixed (byte* pBase = bytes)
+                        {
+                            int bpc = 2 * p.BytesPorMuestra; long e = 0; int intentos = 0;
+                            while (e < n && intentos++ < 4 && Environment.TickCount64 < limite + 100)
+                            {
+                                long r = p.Escribe(pBase + e * bpc, n - (int)e);
+                                if (r < 0) return;
+                                if (r == 0) { if (p.Espera(10) < 0) return; continue; }
+                                e += r;
+                            }
+                            if (e < n) return;
+                        }
+                    }
+                    lock (cerrojoSonado) escritosTarjeta += n;
+                }
+                long ret = p.Retraso();
+                int tope = ret >= 0 ? (int)Math.Min(300, ret * 1000 / Math.Max(1, Tasa) + 30) : 300;
+                p.Drena(tope);
+            }
+            catch { }
+            finally { fundeLen = 0; fundePos = 0; }
+        }
+        private static void Cierra(string porque, bool caida, bool suave = false)
+        {
+            if (suave && !caida && pcm != null) ApagaSuave();
             SalidaNuevaPcm p = pcm; pcm = null;
             if (p != null) { xrunsAntes += p.Xruns; try { p.Dispose(); } catch { } }
             Abierta = false;

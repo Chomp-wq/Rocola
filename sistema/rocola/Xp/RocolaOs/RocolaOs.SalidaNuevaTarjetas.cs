@@ -114,6 +114,52 @@ namespace Rocola
             return e != null && e.Aviso.Length == 0 && e.Pcm != PcmNombre;
         }
 
+        // (30-11-2026, revision) EN AUTOMATICO (sin tarjeta guardada, sin respaldo) una USB que aparece o vuelve se retoma: la que tocaria ahora
+        // (por su NOMBRE, no su numero) tiene que verse igual en dos miradas seguidas (cada 2 s) y no mas de un cambio cada 10 s.
+        private static string candidatoVisto = "";
+        private static long ultimoCambioAuto = long.MinValue / 2, ultimoReintentoElegida = long.MinValue / 2;
+        private static string ClaveDeCard(Eleccion e) { return (e.Id.Length > 0 ? e.Id : e.Pcm) + "," + e.Dispositivo.ToString(CultureInfo.InvariantCulture); }
+        private static bool RevisaCambioDeTarjeta(long ahora)
+        {
+            if (Respaldo.Length > 0 || RocolaOs.SalidaGuardadaCruda() != null) { candidatoVisto = ""; return false; }
+            Eleccion e = Elige();
+            if (e == null) { candidatoVisto = ""; return false; }
+            string abierta = (TarjetaId.Length > 0 ? TarjetaId : PcmNombre) + "," + Dispositivo.ToString(CultureInfo.InvariantCulture);
+            string k = ClaveDeCard(e);
+            if (k == abierta) { candidatoVisto = ""; return false; }
+            if (candidatoVisto != k) { candidatoVisto = k; return false; }   // (la primera mirada: se espera a la segunda)
+            if (ahora - ultimoCambioAuto < 10000) return false;
+            ultimoCambioAuto = ahora; candidatoVisto = "";
+            RocolaOs.Apunta(NombreFuncion, "automatica: ahora toca " + (e.Nombre.Length > 0 ? e.Nombre : e.Pcm) + " (" + e.Pcm + "; " + e.Porque + ") y suena " + PcmNombre + ": se cambia a ella");
+            Cierra("cambia la automatica", false, true);
+            return true;
+        }
+        // La tarjeta de «pcmN» (hw:CARD=id,DEV=n, hw:N,M, plughw:...) es la misma que la elegida
+        private static bool MismaTarjeta(string pcmN, Eleccion e)
+        {
+            if (string.IsNullOrEmpty(pcmN) || e == null) return false;
+            Match m = reNombre.Match(pcmN);
+            if (m.Success) return e.Id.Length > 0 && m.Groups[1].Value == e.Id && m.Groups[2].Value == e.Dispositivo.ToString(CultureInfo.InvariantCulture);
+            m = reNumero.Match(pcmN);
+            return m.Success && m.Groups[1].Value == e.Tarjeta.ToString(CultureInfo.InvariantCulture) && m.Groups[2].Value == e.Dispositivo.ToString(CultureInfo.InvariantCulture);
+        }
+        // (30-11-2026, revision) suena un RESPALDO de otra tarjeta (la del lanzador o default que cayo en otra): cada 5 s se prueba abrir la
+        // elegida SIN cerrar el respaldo; si abre, se cierra la prueba y el respaldo (con fundido) y el bucle la abre de verdad; si no, se cierra
+        // la prueba y todo sigue igual. Si el respaldo es la MISMA tarjeta por plughw, suena igual: nada.
+        private static bool ReintentaLaElegida()
+        {
+            Eleccion e = Elige();
+            if (e == null || MismaTarjeta(PcmNombre, e)) return false;
+            int periodo = Math.Max(64, Tasa * PeriodoMs / 1000), bufer = Math.Max(periodo * 3, Tasa * BuferMs / 1000);
+            int err; string paso;
+            SalidaNuevaPcm p = SalidaNuevaPcm.Abre(e.Pcm, false, Formatos, Tasa, Canales, periodo, bufer, false, out err, out paso);
+            if (p == null) return false;
+            try { p.Dispose(); } catch { }
+            RocolaOs.Apunta(NombreFuncion, "la elegida " + e.Pcm + " ya abre: se deja el respaldo (" + PcmNombre + ") y se pasa a ella");
+            Cierra("vuelve la elegida", false, true);
+            return true;
+        }
+
         // ================================================================== ABRIR
         private static readonly int[] Formatos = { SalidaNuevaPcm.S32_LE, SalidaNuevaPcm.S24_3LE, SalidaNuevaPcm.S16_LE };
         private static string avisoApuntado = "";
@@ -178,6 +224,7 @@ namespace Rocola
             if (Respaldo != respaldoApuntado) { respaldoApuntado = Respaldo; if (Respaldo.Length > 0) RocolaOs.Apunta(NombreFuncion, "RESPALDO: " + Respaldo); }
             if (porQue.Length > 0 && e != null && nombre != e.ClaveNombre) e = null;   // (lo del lanzador o default: no se sabe de que tarjeta es)
             pcm = p;
+            SinRelojAbierto = SinReloj(nombre);   // (30-11-2026, revision) AlRitmo solo frena una salida sin reloj
             PcmNombre = nombre; FormatoAbierto = p.Formato; TasaAbierta = p.Tasa; PeriodoAbierto = p.Periodo; BuferAbierto = p.Bufer;
             if (e != null) { TarjetaNumero = e.Tarjeta; Dispositivo = e.Dispositivo; TarjetaId = e.Id; TarjetaNombre = e.Nombre; TarjetaUsb = e.Usb; }
             else

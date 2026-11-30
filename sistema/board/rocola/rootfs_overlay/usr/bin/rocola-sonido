@@ -62,7 +62,8 @@ case "$1" in
 		id=$(cat "$ASOUND/card$1/id" 2>/dev/null); clave="plughw:$1,$2"
 		# (28-11-2026) la salida nueva es la unica: siempre por su nombre, salvo con Rocola OS apagado de emergencia (rocola_os_apagado)
 		if [ ! -f "$XPD/rocola_os_apagado" ] && echo "$id" | grep -qE '^[A-Za-z0-9_-]+$'; then clave="plughw:CARD=$id,DEV=$2"; fi
-		echo "$clave" > "$FIJA"; sync
+		# (30-11-2026, revision) sin dejar el archivo a medias si se va la luz: temporal, sync y mv
+		echo "$clave" > "$FIJA.t" && sync && mv -f "$FIJA.t" "$FIJA"
 		sube "$1"
 		echo "Listo: la rocola usa la tarjeta $1${id:+ ($id)}, salida $2 (al volver a ella con Ctrl+Alt+F1; si estaba abierta, se vuelve a abrir ya)."
 		printf '%s  se eligio a mano la salida %s (plughw:%s,%s)\n' "$(date '+%Y-%m-%d %H:%M')" "$clave" "$1" "$2" >> "$LOG"

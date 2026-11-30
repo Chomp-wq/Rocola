@@ -42,6 +42,7 @@ namespace Rocola
         [DllImport(Lib)] private static extern int snd_pcm_wait(IntPtr pcm, int ms);
         [DllImport(Lib)] private static extern int snd_pcm_start(IntPtr pcm);
         [DllImport(Lib)] private static extern int snd_pcm_drop(IntPtr pcm);
+        [DllImport(Lib)] private static extern int snd_pcm_drain(IntPtr pcm);
         [DllImport(Lib)] private static extern int snd_pcm_close(IntPtr pcm);
         [DllImport(Lib)] private static extern IntPtr snd_strerror(int error);
 
@@ -188,6 +189,23 @@ namespace Rocola
         }
         internal bool EnXrun { get { return snd_pcm_state(pcm) == EstadoXrun; } }
         internal bool Corriendo { get { return snd_pcm_state(pcm) == EstadoCorriendo; } }
+
+        // (30-11-2026, revision) deja que la tarjeta toque lo que tiene en su bufer, como mucho «maxMs» (abierta sin espera: snd_pcm_drain da EAGAIN
+        // y la tarjeta sigue en DRAINING; se mira su estado cada 5 ms). Despues, Dispose hace el drop de lo que quede.
+        internal void Drena(int maxMs)
+        {
+            if (pcm == IntPtr.Zero || Captura || maxMs <= 0) return;
+            if (snd_pcm_state(pcm) != EstadoCorriendo) return;   // (si no corre, no hay nada que esperar)
+            snd_pcm_drain(pcm);
+            long hasta = Environment.TickCount64 + maxMs;
+            while (Environment.TickCount64 < hasta)
+            {
+                int st = snd_pcm_state(pcm);
+                if (st != EstadoCorriendo && st != EstadoDrenando) break;
+                System.Threading.Thread.Sleep(5);
+            }
+        }
+        private const int EstadoDrenando = 5;
 
         public void Dispose()
         {

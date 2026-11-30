@@ -250,7 +250,7 @@ namespace Rocola
                     Mpv.mpv_set_option_string(m, "audio-delay", SalidaNueva.AudioDelayVideo());
                 };
                 // (antes de cada video, el de ahora: una medida nueva del convertidor vale desde el siguiente)
-                ReproductorVideo.RocolaOsAntesDeCargar = v => v.RocolaOsPropiedad("audio-delay", SalidaNueva.AudioDelayVideo());
+                ReproductorVideo.RocolaOsAntesDeCargar = v => { rocolaOsVideoDecidido = null; v.RocolaOsPropiedad("audio-delay", SalidaNueva.AudioDelayVideo()); };   // (30-11-2026, revision) la ganancia se vuelve a decidir al CARGAR cada video (con su medida si llego), nunca a media reproduccion
                 ReproductorVideo.RocolaOsVolumen = (v, vol) => RocolaOsSalidaNuevaVolumenVideo(v, vol);
                 RocolaOs.Apunta(SalidaNueva.NombreFuncion, "videos por la rocola (tuberia " + tuberia + "; a mpv audio-delay -" + SalidaNueva.RetrasoVideoSeg.ToString("0.000", CultureInfo.InvariantCulture) + " s calculado, o el medido del convertidor)");
             }
