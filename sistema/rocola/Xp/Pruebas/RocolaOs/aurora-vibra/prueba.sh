@@ -79,7 +79,7 @@ if [[ " $partes " == *" apagado "* ]]; then
   F="2026-11-18 21:00"
   # (la rama principal sabe lo mismo del cielo vivo y de ROCOLA_CIELO_FECHA: las parejas de cada caso corren igual, con la misma hora)
   OSTXT='' cinta xpbase "$BASE"; OSTXT='' cinta mio-sin "$prog"; espera xpbase mio-sin
-  OSTXT='' cinta bcielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
+  OSTXT='aurora_vibra=0\n' cinta bcielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   OSTXT='aurora_vibra=0\n' cinta mio-apagada "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   espera bcielo mio-apagada
   OSTXT='cielo=0\nfiestas=0\nclima=0\nvidrio=0\n' cinta bsincielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
@@ -92,7 +92,7 @@ if [[ " $partes " == *" apagado "* ]]; then
   si "APAGADO = XP (aurora_vibra=1 pero el cielo vivo apagado): igual a la de la rama principal con el cielo vivo apagado" compara bsincielo mio-sincielo
   compara mio-apagada control; r=$?
   si "el control (aurora_vibra=1, cielo vivo encendido): la cinta SI cambia frente a la apagada" test $r = 1
-  si "sin ROCOLA_OS no se escribe nada de Rocola OS" bash -c "[ ! -e '$W/mio-sin/datos/rocola_os.txt' ] && [ ! -e '$W/mio-sin/datos/rocola_os_bitacora.txt' ]"
+  si "sin ROCOLA_OS no se escribe nada de Rocola OS (salvo la bitacora del sonido, que va sin ROCOLA_OS desde el 28-11-2026: nada del cielo en ella)" bash -c "[ ! -e '$W/mio-sin/datos/rocola_os.txt' ] && ! grep -qE '\\[(cielo|fiestas|clima|vidrio|aurora_vibra|letra_cielo)\\]' '$W/mio-sin/datos/rocola_os_bitacora.txt' 2>/dev/null"
 fi
 
 # ---------------------------------------------------------------- escenas
