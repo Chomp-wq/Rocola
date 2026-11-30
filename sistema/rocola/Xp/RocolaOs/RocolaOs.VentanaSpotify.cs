@@ -281,7 +281,7 @@ namespace Rocola
             Rotulo v429 = fila(tSol, 400, "Último 429 (UTC)");
             Rotulo lNota = new Rotulo(); lNota.SetBounds(16, 436, ancho, 120); lNota.BackColor = Color.Transparent; lNota.ForeColor = x.CTenue; lNota.Font = x.FDes;
             lNota.Text = "Soloist es el programa oficial de Spotify que toca la música; el vigilante lo baja y lo cambia solo cuando le quedan menos de 21 dias "
-                + "(cada version caduca a los 90) y nunca con una pedida de Spotify sonando. La API web busca y abre discos; con «Spotify frena (429)» "
+                + "(cada versión caduca a los 90) y nunca con una pedida de Spotify sonando. La API web busca y abre discos; con «Spotify frena (429)» "
                 + "espera sola. Aquí no se ve ninguna llave.";
             tSol.Controls.Add(lNota);
 
