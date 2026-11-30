@@ -398,7 +398,7 @@ namespace Rocola
             pag.Panel = pg; pag.Titulo = "Imagen";
             pag.CadaMedioSegundo = delegate
             {
-                foreach (Action a in alMedioSegundo) a();
+                if (pg.Visible) foreach (Action a in alMedioSegundo) a();   // (30-11-2026, revision) sin pintar si la pestana no se ve
                 guardaCiu();
             };
             pag.AlCerrar = delegate { try { guardaCiu(); } finally { Interlocked.Decrement(ref RocolaOsCielo.HojasAbiertas); } };   // (30-11-2026, revision) el contador baja aunque guardaCiu falle

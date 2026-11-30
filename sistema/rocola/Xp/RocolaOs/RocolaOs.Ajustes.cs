@@ -268,6 +268,36 @@ namespace Rocola
             catch (Exception ex) { Falla("andamio", "guardar " + ArchivoAjustes, ex); }
         }
 
+        // (30-11-2026, revision) EL GESTOR DE ARCHIVOS (Ctrl+F4 -> Archivos) toco rocola_os.txt o rocola_pantalla.txt (guardar, copiar de una USB,
+        // renombrar, mandar a la papelera o devolver): la foto en memoria ya no es la del disco y el siguiente PonAjuste (o GuardaPantalla) la
+        // reescribiria encima de lo editado. Se llama con la ruta tocada (o la de antes y la de despues); si es una de esas dos de los datos,
+        // los ajustes se vuelven a leer en la siguiente lectura (las funciones que los cachean los releen solas cada minuto) y la pantalla se
+        // lee al objeto sin aplicar el modo (el modo nuevo vale al siguiente arranque). Desde cualquier hilo.
+        internal static void ArchivoDeLosDatosTocado(string ruta)
+        {
+            if (!Activo || string.IsNullOrEmpty(ruta)) return;
+            try
+            {
+                string dir = RocolaOsArchivos.Real(System.IO.Path.GetDirectoryName(ruta)), datos = RocolaOsArchivos.Real(Form1.CarpetaDatos), nom = System.IO.Path.GetFileName(ruta);
+                if (dir == null || datos == null || dir.TrimEnd('/') != datos.TrimEnd('/')) return;
+                if (nom == ArchivoAjustes)
+                {
+                    lock (cerrojoGuardado)
+                    {
+                        lock (cerrojoAjustes) { Volatile.Write(ref foto, null); ajustesProblema = null; }
+                        versionEscrita = 0;   // (la foto nueva empieza en la version 0: lo que se cambie despues si se escribe)
+                    }
+                    Apunta("andamio", ArchivoAjustes + " cambio desde el gestor de archivos: se vuelve a leer");
+                }
+                else if (nom == ArchivoPantalla && pantalla != null)
+                {
+                    pantalla = RocolaOsAjustesPantalla.Lee(Form1.RocolaOsLeeLineas(Datos(ArchivoPantalla)));
+                    Apunta(NombrePantalla, ArchivoPantalla + " cambio desde el gestor de archivos: se vuelve a leer (el modo nuevo vale al siguiente arranque)");
+                }
+            }
+            catch (Exception ex) { Falla("andamio", "releer lo que toco el gestor de archivos", ex); }
+        }
+
         // ---------- al arrancar y en cada latido: lo pendiente y el respaldo ----------
         private static DateTime diaRespaldado;
         private static void DespuesDeArrancarLosAjustes(Form1 r)

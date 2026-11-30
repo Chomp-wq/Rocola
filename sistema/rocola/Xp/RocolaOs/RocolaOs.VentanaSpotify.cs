@@ -361,7 +361,7 @@ namespace Rocola
 
             RocolaOsPagina pag = new RocolaOsPagina();
             pag.Panel = pg; pag.Titulo = "Spotify";
-            pag.CadaMedioSegundo = delegate { pinta(); guardaPar(); };
+            pag.CadaMedioSegundo = delegate { if (pg.Visible) pinta(); guardaPar(); };   // (30-11-2026, revision) sin pintar (ni leer la bitacora) si la pestana no se ve
             pag.AlCerrar = delegate { guardaPar(); };
             return pag;
         }

@@ -277,6 +277,7 @@ namespace Rocola
                         aPapelera = true;
                     }
                     string r = RocolaOsArchivos.Copia(origen, ruta, datos, dDest, false, out dest);
+                    RocolaOs.ArchivoDeLosDatosTocado(dest); if (reemplaza) RocolaOs.ArchivoDeLosDatosTocado(destino);   // (30-11-2026, revision)
                     if (r != null)
                     {
                         if (t != null) { string rq; bool ro; RocolaOsPapelera.Devuelve(t, out rq, out ro); aPapelera = false; }
@@ -303,7 +304,7 @@ namespace Rocola
                 if (e == null || e.Tirado == null || ocupado) return;
                 RocolaOsTirado t = e.Tirado;
                 string queda = null; bool otra = false;
-                enHilo("papelera-devuelve", delegate { return RocolaOsPapelera.Devuelve(t, out queda, out otra); }, delegate (string r)
+                enHilo("papelera-devuelve", delegate { string rd = RocolaOsPapelera.Devuelve(t, out queda, out otra); RocolaOs.ArchivoDeLosDatosTocado(queda); return rd; }, delegate (string r)
                 {
                     if (r == null)
                     {
@@ -328,6 +329,7 @@ namespace Rocola
                 if (nuevo != null && nuevo != e.Nombre)
                 {
                     string r = RocolaOsArchivos.Renombra(raiz, e.Ruta, nuevo);
+                    RocolaOs.ArchivoDeLosDatosTocado(e.Ruta); RocolaOs.ArchivoDeLosDatosTocado(Path.Combine(Path.GetDirectoryName(e.Ruta.TrimEnd('/')) ?? "", nuevo));   // (30-11-2026, revision)
                     if (r == null) { RocolaOs.Apunta(RocolaOsArchivos.Nombre, "renombrado: " + e.Nombre + " -> " + nuevo); carga(dir, nuevo); dice("Renombrado a «" + nuevo + "».", true); }
                     else dice(r, false);
                 }
@@ -365,6 +367,7 @@ namespace Rocola
                 enHilo("papelera-manda", delegate
                 {
                     string r = RocolaOsPapelera.Manda(rz, ruta, out tt);
+                    RocolaOs.ArchivoDeLosDatosTocado(ruta);   // (30-11-2026, revision)
                     if (r != null) return r;
                     int v, p; RocolaOsPapelera.Purga(RocolaOsPapelera.AhoraMs, tope, out v, out p);
                     sola = !Directory.Exists(tt.Dir);
@@ -516,6 +519,7 @@ namespace Rocola
                 {
                     if (solo) return;
                     string e = RocolaOsArchivos.GuardaTexto(raiz, ruta, ed.Texto, t.Crlf, t.Bom, t.FinalConSalto || nuevo || llave, llave);
+                    RocolaOs.ArchivoDeLosDatosTocado(ruta);   // (30-11-2026, revision)
                     if (e != null) { lE.Text = e; lE.ForeColor = x.CAviso; return; }
                     ed.Cambiado = false; guardado = true; nuevo = false;
                     RocolaOs.Apunta(RocolaOsArchivos.Nombre, "guardado: " + nom + (llave ? " (llave, 0600)" : ""));   // (nunca lo de dentro)

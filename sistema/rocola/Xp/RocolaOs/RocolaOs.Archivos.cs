@@ -235,7 +235,10 @@ namespace Rocola
                     {
                         donde = RocolaOs.Run("rocola-xp/usb/" + dev);
                         try { Directory.CreateDirectory(donde); } catch { continue; }
-                        string sal; int r = CorreOrden("mount", new[] { "-o", "ro,nosuid,nodev,noexec", "/dev/" + dev, donde }, 15000, out sal);
+                        string sal; // (30-11-2026, revision) primero con «noload»: un ext3/ext4 con el diario sucio se repararia al montar aunque sea ro, y eso ESCRIBE en la USB;
+                        // vfat, exfat y ntfs no conocen noload y mount falla: entonces, como siempre
+                        int r = CorreOrden("mount", new[] { "-o", "ro,noload,nosuid,nodev,noexec", "/dev/" + dev, donde }, 15000, out sal);
+                        if (r != 0) r = CorreOrden("mount", new[] { "-o", "ro,nosuid,nodev,noexec", "/dev/" + dev, donde }, 15000, out sal);
                         if (r != 0) { try { Directory.Delete(donde); } catch { } continue; }   // (sin sistema de archivos que se entienda)
                         bool cambio;
                         lock (cerrojo)   // (30-11-2026, revision de sistema-48) la comprobacion y el Add juntos: Desmonta vacia montadas bajo este mismo cerrojo

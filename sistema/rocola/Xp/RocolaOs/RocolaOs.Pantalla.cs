@@ -364,6 +364,13 @@ namespace Rocola
         {
             IModosPantalla m = ModosDeLaPantalla;
             RocolaOsAjustesPantalla a = pantalla;
+            // (30-11-2026, revision) un cierre ORDENADO (SIGTERM, SIGUSR1, Alt+F4) no es un fallo de pantalla: el modo guardado en uso deja de
+            // contar arranques sin confirmar (si no, tres reaperturas seguidas de menos de 60 s lo tiraban a lo automatico). Una caida o un apagon no corren esto.
+            if (a != null && pantallaConModoGuardado && a.SinConfirmar > 0)
+            {
+                a.SinConfirmar = 0;
+                try { GuardaPantallaYa(a); } catch (Exception ex) { Apunta(NombrePantalla, "al cerrar, no se pudo limpiar sin_confirmar: " + ex.Message); }
+            }
             if (m == null || a == null || a.ColoresDeFabrica) return;
             string e;
             if (!m.QuitaColores(out e)) Apunta(NombrePantalla, "al cerrar, los colores de fabrica: " + e);

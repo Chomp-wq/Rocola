@@ -138,14 +138,14 @@ namespace Rocola
             if (!Activo && !HaySonido) return;
             try
             {
-                string clave = quien + "|" + que + "|" + (ex != null ? ex.GetType().FullName + "|" + ex.Message : "");
+                string clave = quien + "|" + que + "|" + (ex != null ? ex.GetType().FullName : "");   // (30-11-2026, revision) sin el mensaje: trae rutas o numeros y cada vez contaria como nuevo
                 int veces;
                 long ahora = Environment.TickCount64;
                 lock (callados)
                 {
                     Callado c;
                     if (callados.TryGetValue(clave, out c) && ahora - c.Ultimo < SilencioDeFallosMs) { c.Veces++; return; }
-                    if (c == null) { c = new Callado(); callados[clave] = c; }
+                    if (c == null) { if (callados.Count >= 500) callados.Clear(); c = new Callado(); callados[clave] = c; }   // (30-11-2026, revision) con tope
                     veces = c.Veces; c.Veces = 0; c.Ultimo = ahora;
                 }
                 string mas = veces > 0 ? " (y " + veces.ToString(CultureInfo.InvariantCulture) + " veces mas, calladas, desde el apunte anterior)" : "";
