@@ -54,7 +54,7 @@ while [ $i -lt 150 ] && [ -z "$encontrado" ]; do   # los discos pueden tardar un
 			[ -n "$ok" ] && monta "$d" && { encontrado=$d; break; }
 		done
 	fi
-	[ -n "$encontrado" ] || { i=$((i + 1)); sleep 0.2; }
+	[ -n "$encontrado" ] || { i=$((i + 1)); sleep 0.2 || sleep 1; }   # (si un BusyBox sin decimales rechazara «0.2», vueltas de 1 s: nunca un bucle sin espera)
 done
 if [ -z "$encontrado" ]; then
 	echo
