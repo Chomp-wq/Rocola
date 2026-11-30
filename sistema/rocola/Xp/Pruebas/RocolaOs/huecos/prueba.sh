@@ -5,7 +5,7 @@
 # este lector tambien entiende, mide y rellena. Nada se oyo: son cuentas.
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   partes (de fabrica todas): mide decodifica oido b4 salta costo escena
+#   partes (de fabrica todas): mide decodifica oido b4 intensidad salta costo escena
 #   W (/root/rocola-trabajo/fase11/huecos/prueba; se rehace)
 # Las partes:
 #   mide        la medida del repaso (tres tramos o el archivo entero): TRAEN HUECOS LAME 96 y 64 y shine; NO LAME 320, 192 y 128 ni el de MPEG-2
@@ -24,7 +24,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-mide decodifica oido b4 salta costo escena}"
+partes="${*:-mide decodifica oido b4 intensidad salta costo escena}"
 W=${W:-/root/rocola-trabajo/fase11/huecos/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -103,6 +103,13 @@ if [[ " $partes " == *" b4 "* ]]; then
   t=$(grep '^MIDE tonal.mp3 ' "$W/b4.txt"); p=$(grep '^MIDE parpadeo.mp3 ' "$W/b4.txt")
   si "b4 tonal: salta ceros pegados a tonos puros (tonales=$(echo "$t" | sed -n 's/.* tonales=\([^ ]*\).*/\1/p'))" py "$(echo "$t" | sed -n 's/.* tonales=\([^ ]*\).*/\1/p') > 100"
   si "b4 parpadeo: suaviza la banda alta que parpadea (parpadeo=$(echo "$p" | sed -n 's/.* parpadeo=\([^ ]*\).*/\1/p'))" py "$(echo "$p" | sed -n 's/.* parpadeo=\([^ ]*\).*/\1/p') > 10"
+fi
+
+# ---------------------------------------------------------------- intensidad (los coeficientes kL/kR contra libmpg123, sin el factor de M/S)
+if [[ " $partes " == *" intensidad "* ]]; then
+  echo "== intensidad (kL/kR de MPEG-1 y LSF, j=0 y 1, con y sin M/S, contra la formula de libmpg123)"
+  "${RX[@]}" --prueba-huecos intensidad 2>&1 | grep '^INTENSIDAD' > "$W/intensidad.txt"; sed 's/^/   /' "$W/intensidad.txt"
+  si "intensidad: los coeficientes salen como los de libmpg123 (peor diferencia $(num "$W/intensidad.txt" peor_nuevo))" py "$(num "$W/intensidad.txt" peor_nuevo) < 1e-6 and $(num "$W/intensidad.txt" casos) > 50"
 fi
 
 # ---------------------------------------------------------------- salta

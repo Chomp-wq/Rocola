@@ -17,7 +17,7 @@
 //                   una cancion PARA QUE SUENE; lo que mide XP (LectorMedida) no se envuelve. «Escuchar sin mejoras» lo deja pasar (desde el
 //                   latido, en un segundo como mucho). Encenderla vale desde el siguiente arranque y para las canciones que se abran desde
 //                   entonces (como R2, que no se mete a media cancion).
-// APAGADA (o sin medida, o una cancion sin huecos, o MPEG-2/2.5): g260 y g261 devuelven el MISMO descompresor de XP: bit a bit como hoy.
+// APAGADA (o sin medida, o una cancion sin huecos): g260 y g261 devuelven el MISMO descompresor de XP: bit a bit como hoy.
 // SIN ROCOLA_OS: tambien (RocolaOs.Activo es false), y no se mide ni se escribe nada.
 using System;
 using System.Collections.Generic;
@@ -34,7 +34,7 @@ namespace Rocola
     {
         internal const string Mide = "huecos_mide", Rellena = "relleno_huecos";
         internal const string Archivo = "rocola_huecos.txt";
-        internal const int Algoritmo = 1;
+        internal const int Algoritmo = 2;
         internal const double UmbralDb = -20.0;         // desde cuanto relleno frente a lo que traen las bandas «trae huecos» (FASE11_relleno-huecos.md)
         internal const long CandidatasMin = 20000;      // y con cuantas lineas candidatas como minimo (una cancion casi muda en los agudos no opina)
         internal const int TramoBytes = 384 * 1024, Tramos = 3;

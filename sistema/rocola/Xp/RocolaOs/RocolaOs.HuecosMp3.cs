@@ -597,11 +597,12 @@ namespace Rocola
                             int a = bl[sfb], z = bl[sfb + 1], ancho = z - a;
                             double td = nivelAntes[c][sfb] * 0.45;
                             if (conAlgo[c][sfb - 1] > 0) td = Math.Min(td, bajo * energia[c][sfb - 1] / (bl[sfb] - bl[sfb - 1]));
+                            else td = Math.Min(td, nivelAntes[c][sfb - 1]);   // la de abajo tambien suavizandose: nunca mas que ella
                             if (paso2[c][sfb] > 0) td = Math.Min(td, cuant * paso2[c][sfb]);
                             if (td > 1e-16)
                             {
                                 nivelAntes[c][sfb] = td;
-                                EnergiaRelleno += td * ancho;
+                                // (no se suma a EnergiaRelleno: la banda esta sobre el corte y no entra en EnergiaAltos ni en Candidatas; sumarla subia RellenoDb de mas)
                                 SuavizadasParpadeo++;
                                 if (rellena)
                                 {
@@ -700,8 +701,10 @@ namespace Rocola
             for (int sfb = isBound; sfb < 22; sfb++)
             {
                 int a = bl[sfb], z = bl[sfb + 1];
-                int posIs = sfLarga[1][sfb];
-                bool ilegal = !lsf ? posIs >= 7 : (isMax[sfb] > 0 && posIs >= isMax[sfb]);
+                // la ultima banda larga (21) no transmite su is_pos: usa el de la 20 (libmpg123), tambien para el tope ilegal de LSF
+                int sfbPos = sfb > 20 ? 20 : sfb;
+                int posIs = sfLarga[1][sfbPos];
+                bool ilegal = !lsf ? posIs >= 7 : (isMax[sfbPos] > 0 && posIs >= isMax[sfbPos]);
                 if (ilegal)
                 {
                     if (ms)
@@ -713,22 +716,27 @@ namespace Rocola
                     continue;
                 }
                 float kL, kR;
-                if (!lsf)
-                {
-                    if (posIs == 6) { kL = 1f; kR = 0f; }
-                    else { double r = Math.Tan(posIs * (Math.PI / 12.0)); kL = (float)(r / (1.0 + r)); kR = (float)(1.0 / (1.0 + r)); }
-                    if (ms) { kL *= 1.41421356f; kR *= 1.41421356f; }
-                }
-                else
-                {
-                    double io = escalaSf[0, 1] ? 1.0 : 0.5;
-                    if (posIs == 0) { kL = 1f; kR = 1f; }
-                    else if ((posIs & 1) == 1) { kL = (float)Math.Pow(2.0, -io * ((posIs + 1) >> 1)); kR = 1f; }
-                    else { kL = 1f; kR = (float)Math.Pow(2.0, -io * (posIs >> 1)); }
-                    if (ms) { kL *= 0.70710678f; kR *= 0.70710678f; }
-                }
+                CoefIntensidad(lsf, posIs, scfComp[0, 1] & 1, out kL, out kR);
                 for (int i = a; i < z; i++) { float v0 = xr[0][i]; xr[0][i] = v0 * kL; xr[1][i] = v0 * kR; }
             }
+        }
+        // Los dos factores (canal 0 y canal 1) con que el estereo de intensidad reparte el valor crudo de una banda, como III_i_stereo de libmpg123
+        // SIN su factor de M/S (libmpg123 lo mete en la decuantizacion; aqui el M/S es explicito y la decuantizacion no lo lleva).
+        // MPEG-1: kL = r/(1+r), kR = 1/(1+r), r = tan(is_pos*pi/12) (6: todo a la izquierda).
+        // LSF: base = 2^(-0.25*(j+1)), j = bit bajo del scalefac_compress original de 9 bits del canal derecho; impar: kL = base^((is_pos+1)/2), kR = 1;
+        // par > 0: kL = 1, kR = base^(is_pos/2); 0: 1 y 1.
+        internal static void CoefIntensidad(bool lsf, int posIs, int j, out float kL, out float kR)
+        {
+            if (!lsf)
+            {
+                if (posIs == 6) { kL = 1f; kR = 0f; }
+                else { double r = Math.Tan(posIs * (Math.PI / 12.0)); kL = (float)(r / (1.0 + r)); kR = (float)(1.0 / (1.0 + r)); }
+                return;
+            }
+            double io = 0.25 * ((j & 1) + 1);
+            if (posIs == 0) { kL = 1f; kR = 1f; }
+            else if ((posIs & 1) == 1) { kL = (float)Math.Pow(2.0, -io * ((posIs + 1) >> 1)); kR = 1f; }
+            else { kL = 1f; kR = (float)Math.Pow(2.0, -io * (posIs >> 1)); }
         }
         private float Azar()
         {

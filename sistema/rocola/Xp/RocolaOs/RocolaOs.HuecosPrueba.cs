@@ -10,6 +10,7 @@
 //                                         libmpg123, en el mismo momento (desfase 0) y a la misma escala
 //                              y dice cuanto tardo cada una (ms por segundo de cancion), cuantas bandas relleno y cuanto se parecen.
 //   costo ARCHIVO              lo que cuesta, bien medido: 7 vueltas de cada forma (sin, con, y solo leer los huecos), la mejor de cada una
+//   intensidad                 los coeficientes del estereo de intensidad (MPEG-1 y LSF, j=0 y 1, con y sin M/S, is_pos 0 a 15) contra la formula de libmpg123
 //   salta ARCHIVO              lee con un salto a la mitad (Reset del descompresor) envuelto y sin envolver: que no truene ni se desfase
 using System;
 using System.Diagnostics;
@@ -29,6 +30,7 @@ namespace Rocola
             if (a.Length == 3 && a[0] == "decodifica") return Decodifica(a[1], a[2]);
             if (a.Length == 2 && a[0] == "salta") return Salta(a[1]);
             if (a.Length == 2 && a[0] == "costo") return Costo(a[1]);
+            if (a.Length == 1 && a[0] == "intensidad") return Intensidad();
             Console.Error.WriteLine("uso: rocola-xp --prueba-huecos mide ARCHIVO... | decodifica ARCHIVO BASE | salta ARCHIVO");
             return 2;
         }
@@ -180,6 +182,44 @@ namespace Rocola
             Console.WriteLine("COSTO " + Path.GetFileName(ruta) + " seg=" + N(seg, "0.00") + " ms_por_s_sin=" + N(mejorSin / seg) + " ms_por_s_con=" + N(mejorCon / seg)
                 + " ms_por_s_relleno=" + N((mejorCon - mejorSin) / seg) + " ms_por_s_solo_leer=" + N(mejorLee / seg)
                 + " nucleo_pct=" + N((mejorCon - mejorSin) / seg / 10.0, "0.00") + " vector=" + System.Numerics.Vector<float>.Count);
+            return 0;
+        }
+        // INTENSIDAD: kL/kR de RocolaOsHuecosMp3.CoefIntensidad contra III_i_stereo/init_layer3 de libmpg123 (tan1_1/tan2_1 y tan1_2/tan2_2 = sqrt(2)*...,
+        // pow1_1/pow1_2 con base 2^(-0.25*(j+1))). libmpg123 multiplica por sqrt(2) con M/S porque ya metio 1/sqrt(2) al decuantizar; aqui el M/S es
+        // explicito, asi que lo que debe salir es el de libmpg123 SIN M/S (con M/S dividido entre sqrt(2)). Tambien dice cuanto se aparta la formula
+        // de antes del cambio (la de escalaSf[0,1] y los factores de M/S) para que la prueba muestre que fallaba.
+        private static int Intensidad()
+        {
+            double s2 = Math.Sqrt(2.0), peorNuevo = 0, peorViejo = 0; int n = 0;
+            for (int lsf = 0; lsf < 2; lsf++)
+                for (int j = 0; j < (lsf == 1 ? 2 : 1); j++)
+                    for (int ms = 0; ms < 2; ms++)
+                        for (int i = 0; i < (lsf == 1 ? 16 : 7); i++)
+                        {
+                            double r1, r2;   // libmpg123
+                            if (lsf == 0) { double t = Math.Tan(i * Math.PI / 12.0); if (i == 6) { r1 = 1; r2 = 0; } else { r1 = t / (1 + t); r2 = 1 / (1 + t); } }
+                            else
+                            {
+                                double bs = Math.Pow(2.0, -0.25 * (j + 1));
+                                if ((i & 1) == 1) { r1 = Math.Pow(bs, (i + 1) / 2); r2 = 1; } else if (i > 0) { r1 = 1; r2 = Math.Pow(bs, i / 2); } else { r1 = 1; r2 = 1; }
+                            }
+                            if (ms == 1) { r1 *= s2; r2 *= s2; }   // las tablas _2 de libmpg123
+                            if (ms == 1) { r1 /= s2; r2 /= s2; }   // lo que cuenta aqui: sin el 1/sqrt(2) de la decuantizacion
+                            float kL, kR; RocolaOsHuecosMp3.CoefIntensidad(lsf == 1, i, j, out kL, out kR);
+                            peorNuevo = Math.Max(peorNuevo, Math.Max(Math.Abs(kL - r1), Math.Abs(kR - r2)));
+                            // la de antes: io por scalefac_scale (aqui 0 -> 0,5) y factores de M/S
+                            double vL, vR;
+                            if (lsf == 0) { vL = r1; vR = r2; if (ms == 1) { vL *= s2; vR *= s2; } }
+                            else
+                            {
+                                double io = 0.5;
+                                if (i == 0) { vL = 1; vR = 1; } else if ((i & 1) == 1) { vL = Math.Pow(2.0, -io * ((i + 1) >> 1)); vR = 1; } else { vL = 1; vR = Math.Pow(2.0, -io * (i >> 1)); }
+                                if (ms == 1) { vL *= 1 / s2; vR *= 1 / s2; }
+                            }
+                            peorViejo = Math.Max(peorViejo, Math.Max(Math.Abs(vL - r1), Math.Abs(vR - r2)));
+                            n++;
+                        }
+            Console.WriteLine("INTENSIDAD casos=" + n + " peor_nuevo=" + N(peorNuevo, "0.0000000") + " peor_formula_anterior=" + N(peorViejo, "0.0000000"));
             return 0;
         }
         private static RocolaOsRellenoHuecos Anulador(WaveFormat wf)
