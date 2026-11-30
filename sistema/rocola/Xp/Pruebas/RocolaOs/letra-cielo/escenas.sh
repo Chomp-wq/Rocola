@@ -129,7 +129,7 @@ if [[ " $escenas " == *" apagado "* ]]; then
   lb=$(grep -o 'lotes_por_cuadro=[0-9.]*' "$W/base.cuenta" | cut -d= -f2); lc=$(grep -o 'lotes_por_cuadro=[0-9.]*' "$W/cero.cuenta" | cut -d= -f2); lu=$(grep -o 'lotes_por_cuadro=[0-9.]*' "$W/uno.cuenta" | cut -d= -f2)
   si "APAGADO = antes: con letra_cielo=0 los dibujos de textura por cuadro (sueltos $qc frente a $qb; en lote $lc frente a $lb) son los de la rama sin la letra (a 0,5 por cuadro: la cinta son 1,5 s y los cuadros que caben cambian con la carga)" awk "BEGIN { d = $qc - $qb; e = $lc - $lb; exit !(d < 0.5 && d > -0.5 && e < 0.5 && e > -0.5) }"
   si "control: con la letra encendida la tarjeta dibuja mas lotes de texturas por cuadro ($lu frente a $lb: los versos, el nitido y el desenfocado)" awk "BEGIN { exit !($lu >= $lb + 2) }"
-  si "sin ROCOLA_OS: ni log de la letra ni archivos de Rocola OS" bash -c "[ ! -e $W/sin/letra.log ] && [ ! -e $W/datos-sin/rocola_os_bitacora.txt ] && [ ! -e $W/sin/run/rocola-xp/letras ]"
+  si "sin ROCOLA_OS: ni log de la letra ni archivos de la letra (la bitacora existe desde el 28-11-2026 por el sonido: sin renglones de la letra)" bash -c "[ ! -e $W/sin/letra.log ] && ! grep -q '\\[letra' $W/datos-sin/rocola_os_bitacora.txt 2>/dev/null && [ ! -e $W/sin/run/rocola-xp/letras ]"
   si "con letra_cielo=0 no hay log de la letra a la vista" bash -c "[ ! -s $W/cero/letra.log ]"
 fi
 
