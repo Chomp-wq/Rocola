@@ -28,6 +28,18 @@ namespace Rocola
         private sealed class Info { internal int Ancho, Alto; internal bool Repite; internal long Bytes; }
         private static readonly object candado = new object();
         private static readonly Dictionary<uint, Info> registro = new Dictionary<uint, Info>();
+        // (30-11-2026, rendimiento) la ultima textura consultada (Existe y Envoltura se llaman una tras otra por cada cambio de textura de la
+        // tarjeta): sin candado ni diccionario si es la misma. Se tira al registrar o borrar cualquiera (con el candado puesto).
+        private sealed class Ultima { internal uint Textura; internal Info Info; }
+        private static volatile Ultima ultima;
+        private static Info Busca(uint textura)
+        {
+            Ultima u = ultima;
+            if (u != null && u.Textura == textura) return u.Info;
+            Info i;
+            lock (candado) { if (!registro.TryGetValue(textura, out i)) return null; ultima = new Ultima { Textura = textura, Info = i }; }
+            return i;
+        }
         private static readonly List<uint> porBorrar = new List<uint>(), fbosPorBorrar = new List<uint>();
         private static int hiloGl = -1;
         private static long bytes;
@@ -63,7 +75,7 @@ namespace Rocola
             GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, (int)GL.CLAMP_TO_EDGE); GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, (int)GL.CLAMP_TO_EDGE);
             GL.ActiveTexture(GL.TEXTURE0);
             Info i = new Info { Ancho = ancho, Alto = alto, Bytes = (long)ancho * alto * 4 };
-            lock (candado) registro[n] = i;
+            lock (candado) { registro[n] = i; ultima = null; }
             Interlocked.Add(ref bytes, i.Bytes);
             return n;
         }
@@ -151,13 +163,13 @@ namespace Rocola
             ancho = alto = 0;
             return false;
         }
-        internal static bool Existe(uint textura) { lock (candado) return registro.ContainsKey(textura); }
+        internal static bool Existe(uint textura) { return Busca(textura) != null; }
 
         // CLAMP (repetir = false) o REPEAT de la textura, que esta puesta en la unidad activa. Solo si cambia.
         internal static void Envoltura(uint textura, bool repetir)
         {
-            Info i;
-            lock (candado) if (!registro.TryGetValue(textura, out i)) return;
+            Info i = Busca(textura);
+            if (i == null) return;
             if (i.Repite == repetir) return;
             int v = repetir ? (int)GlMas.REPEAT : (int)GL.CLAMP_TO_EDGE;
             GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, v); GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, v);
@@ -168,7 +180,7 @@ namespace Rocola
         internal static void Borra(uint textura)
         {
             Info i;
-            lock (candado) { if (!registro.TryGetValue(textura, out i)) return; registro.Remove(textura); }
+            lock (candado) { if (!registro.TryGetValue(textura, out i)) return; registro.Remove(textura); ultima = null; }
             Interlocked.Add(ref bytes, -i.Bytes);
             if (!EnHiloGl) { lock (candado) porBorrar.Add(textura); return; }
             GL.DeleteTextures(1, &textura);

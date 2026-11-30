@@ -121,7 +121,6 @@ namespace Rocola
             GL.Viewport(0, 0, ancho, alto);
             GlMas.ColorMask(1, 1, 1, 1);
             GL.Disable(GL.SCISSOR_TEST);
-            GL.ClearColor(0, 0, 0, 1); GL.Clear(GL.COLOR_BUFFER_BIT);
             GL.UseProgram(programa);
             GL.Uniform2f(lugarM, 2f / ancho, 2f / alto);
             GL.Uniform1i(lugarS, 0); GL.Uniform1f(lugarRgba, 0f);
@@ -129,6 +128,9 @@ namespace Rocola
             GL.BindBuffer(GL.ARRAY_BUFFER, 0);
             foreach (CapaGl c in capas.Values) c.Vista = false;
             List<CapaPantalla> lista = dame();
+            // (30-11-2026, rendimiento) sin limpiar la pantalla si la primera capa que se dibuja la cubre entera, sin mezcla: la escribe toda
+            // (los mismos puntos). Se limpia despues de armar la lista porque 'dame' no toca OpenGL (solo pinta por procesador).
+            if (!PrimeraTapaTodo(lista)) { GL.ClearColor(0, 0, 0, 1); GL.Clear(GL.COLOR_BUFFER_BIT); }
             if (trazaCapas && PantallaRocola.AhoraMs - ultimaTraza > 1000)   // (pruebas) ROCOLA_TRAZA_CAPAS=1: las capas, una vez por segundo
             {
                 ultimaTraza = PantallaRocola.AhoraMs;
@@ -236,6 +238,22 @@ namespace Rocola
             return px;
         }
 #endif
+        // (30-11-2026, rendimiento) true si la primera capa que DibujaCapas dibuja (sin 'todo') es de textura, con textura, y cubre la pantalla
+        // entera: se pone sin mezcla (GL.Disable(BLEND) y el color de la textura tal cual, con a = 1), asi que escribe cada punto y limpiar antes
+        // no cambia ni uno. Las mismas cuentas que 'tapa' de DibujaCapas; con cualquier duda (lista vacia, capa por procesador, video sin
+        // textura aun, rectangulo menor) false.
+        private bool PrimeraTapaTodo(List<CapaPantalla> lista)
+        {
+            if (lista.Count == 0) return false;
+            int tapa = 0;
+            for (int i = lista.Count - 1; i > 0; i--)
+            {
+                CapaPantalla c = lista[i];
+                if (c.DeTextura && c.Textura != 0 && c.AnchoGl > 0 && c.Rect.X <= 0 && c.Rect.Y <= 0 && c.Rect.Right >= ancho && c.Rect.Bottom >= alto) { tapa = i; break; }
+            }
+            CapaPantalla p = lista[tapa];
+            return p.DeTextura && p.Textura != 0 && p.AnchoGl > 0 && p.Rect.X <= 0 && p.Rect.Y <= 0 && p.Rect.Right >= ancho && p.Rect.Bottom >= alto;
+        }
         // LAS CAPAS, de abajo arriba ('todo': sin saltarse nada, solo para las pruebas)
         private void DibujaCapas(List<CapaPantalla> lista, bool todo)
         {
@@ -346,6 +364,7 @@ namespace Rocola
         }
         private void Sube(SKBitmap sk, CapaGl g)
         {
+            bool reusa = g.Tex != 0 && g.W == sk.Width && g.H == sk.Height;   // (30-11-2026, rendimiento) ya reservada con esta medida (W y H se ponen solo aqui, tras reservarla)
             if (g.Tex == 0)
             {
                 uint t; GL.GenTextures(1, &t); g.Tex = t;
@@ -356,10 +375,14 @@ namespace Rocola
             else GL.BindTexture(GL.TEXTURE_2D, g.Tex);
             GL.PixelStorei(GL.UNPACK_ALIGNMENT, 4);
             if (sk.RowBytes == sk.Width * 4)
-                GL.TexImage2D(GL.TEXTURE_2D, 0, (int)GL.RGBA, sk.Width, sk.Height, 0, GL.RGBA, GL.UNSIGNED_BYTE, (void*)sk.GetPixels());
+            {
+                // (30-11-2026, rendimiento) la textura ya tiene esta medida: solo se reescriben sus puntos (TexSubImage2D), sin reasignarla entera
+                if (reusa) GL.TexSubImage2D(GL.TEXTURE_2D, 0, 0, 0, sk.Width, sk.Height, GL.RGBA, GL.UNSIGNED_BYTE, (void*)sk.GetPixels());
+                else GL.TexImage2D(GL.TEXTURE_2D, 0, (int)GL.RGBA, sk.Width, sk.Height, 0, GL.RGBA, GL.UNSIGNED_BYTE, (void*)sk.GetPixels());
+            }
             else
             {
-                GL.TexImage2D(GL.TEXTURE_2D, 0, (int)GL.RGBA, sk.Width, sk.Height, 0, GL.RGBA, GL.UNSIGNED_BYTE, null);
+                if (!reusa) GL.TexImage2D(GL.TEXTURE_2D, 0, (int)GL.RGBA, sk.Width, sk.Height, 0, GL.RGBA, GL.UNSIGNED_BYTE, null);
                 byte* p = (byte*)sk.GetPixels();
                 for (int y = 0; y < sk.Height; y++) GL.TexSubImage2D(GL.TEXTURE_2D, 0, 0, y, sk.Width, 1, GL.RGBA, GL.UNSIGNED_BYTE, p + (long)y * sk.RowBytes);
             }
