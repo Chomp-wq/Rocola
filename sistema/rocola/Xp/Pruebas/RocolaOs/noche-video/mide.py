@@ -11,9 +11,10 @@ for p in [a for a in sys.argv[1:] if a not in ('--float', '--s32')]:
         b = open(p, 'rb').read(); n = (len(b) // 8) * 8
         x = np.frombuffer(b[:n], dtype=np.int32).astype(float).reshape(-1, 2)[:, 0] / 2**31; fs = 44100
     else:
-        t = tempfile.mktemp(suffix='.wav'); subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', p, '-c:a', 'pcm_s32le', t], check=True)
-        w = wave.open(t); fs = w.getframerate(); x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int32).astype(float).reshape(-1, w.getnchannels())[:, 0] / 2**31
-        w.close(); os.unlink(t)
+        # (30-11-2026) crudo s32le estereo a 44,1 kHz por la tuberia: un WAV de pcm_s32le de un ffmpeg nuevo lleva WAVE_FORMAT_EXTENSIBLE (65534),
+        # que el modulo wave de Python no lee
+        b = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', p, '-f', 's32le', '-ac', '2', '-ar', '44100', 'pipe:1'], check=True, capture_output=True).stdout
+        n = (len(b) // 8) * 8; x = np.frombuffer(b[:n], dtype=np.int32).astype(float).reshape(-1, 2)[:, 0] / 2**31; fs = 44100
     L = 2 * fs; difs = []; n1k = []; n50 = []
     for i in range(0, len(x) - L, L):
         s = x[i:i + L]
