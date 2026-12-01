@@ -124,15 +124,8 @@ namespace Rocola
         {
             internal Album Real;
             internal int Numero;
-            public override string ToString()
-            {
-                // el archivo de tu MP3 ya puede traer SU numero de pista («04 Cancion»): aqui manda el lugar en la lista
-                string n = base.ToString() ?? "";
-                int i = 0;
-                while (i < n.Length && i < 3 && n[i] >= '0' && n[i] <= '9') i++;
-                if (i > 0 && i < n.Length && n[i] == ' ' && n.Substring(i).Trim().Length > 0) n = n.Substring(i).Trim();
-                return n;
-            }
+            internal string Muestra;   // el titulo que da Spotify: es SU lista (y el nombre de tu archivo puede traer su numero de pista, «04 Cancion»)
+            public override string ToString() { return !string.IsNullOrEmpty(Muestra) ? Muestra : (base.ToString() ?? ""); }
         }
 
         // lo que queda por traer de cada disco dorado (o de su gemelo, el disco «Lo mejor» de la funcion apagada)
@@ -143,6 +136,7 @@ namespace Rocola
             internal bool Pidiendo, Acabado;
             internal readonly HashSet<string> Vistas = new HashSet<string>(StringComparer.Ordinal);   // las canciones ya puestas (por titulo base y marcas de version)
             internal Dictionary<string, List<KeyValuePair<Track, Album>>> Tuyas;                      // tus canciones de ese artista, por esa clave (se arma al llegar la primera pagina)
+            internal Dictionary<string, List<KeyValuePair<Track, Album>>> TuyasSinNumero;             // y por la clave de su titulo sin el numero de pista de delante («04 Titulo»)
             internal readonly HashSet<Track> Usadas = new HashSet<Track>();
         }
         private Dictionary<Album, RocolaOsSpotifyCancionesDe> rocolaOsSpCancionesDe;
@@ -209,7 +203,7 @@ namespace Rocola
             }
             if (desde != c.Siguiente) return;   // (ya estaba)
             c.Total = pg.Total;
-            if (c.Tuyas == null) c.Tuyas = RocolaOsDoradoTusCanciones(c.Nombre);
+            if (c.Tuyas == null) c.Tuyas = RocolaOsDoradoTusCanciones(c.Nombre, out c.TuyasSinNumero);
             int filtradas = 0, repetidas = 0, tuyas = 0;
             foreach (RocolaOsSpotifyCatalogoCancion t in pg.Canciones)
             {
@@ -225,7 +219,7 @@ namespace Rocola
                 if (mia != null)
                 {
                     // tuya: en su sitio de la lista, pero suena desde tu MP3 (su disco de verdad, g673)
-                    a.Tracks.Add(new RocolaOsPistaDorada { Path = mia.Path, Artist = mia.Artist, Title = mia.Title, Album = mia.Album, Genre = mia.Genre, Real = real, Numero = numero });
+                    a.Tracks.Add(new RocolaOsPistaDorada { Path = mia.Path, Artist = mia.Artist, Title = mia.Title, Album = mia.Album, Genre = mia.Genre, Real = real, Numero = numero, Muestra = (t.Titulo ?? "").Trim() });
                     tuyas++;
                 }
                 else
@@ -260,13 +254,21 @@ namespace Rocola
         }
 
         // la clave con que se comparan dos titulos: el titulo base y las marcas de version (las reglas de la sustitucion y de no repetir)
+        // (el titulo tal cual, sin su «03 - » de XP: un numero de delante SIN guion puede ser del titulo -«17 Años», «40 y 20»- y no se quita aqui)
         private static string RocolaOsDoradoClave(string titulo)
         {
             string t = TituloSinPista(titulo ?? "");
-            // (un MP3 sin titulo en las etiquetas se llama como su archivo: «04 Titulo», sin guion; el numero de pista no es del titulo)
+            return RocolaOsCalidad.TituloBase(t) + "|" + RocolaOsCalidad.MarcasDe(t);
+        }
+        // SOLO PARA TUS CANCIONES: la clave de su titulo sin el numero de delante («04 Titulo»: un MP3 sin titulo en las etiquetas se llama como su archivo, sin
+        // guion, y ese numero es el de la pista); null si no empieza asi. Se mira DESPUES de la clave tal cual, asi que «17 Años» casa con «17 Años» y no con «Años»
+        private static string RocolaOsDoradoClaveSinNumero(string titulo)
+        {
+            string t = TituloSinPista(titulo ?? "");
             int i = 0;
             while (i < t.Length && i < 4 && t[i] >= '0' && t[i] <= '9') i++;
-            if (i > 0 && i < 4 && i < t.Length && t[i] == ' ' && t.Substring(i).Trim().Length > 0) t = t.Substring(i).Trim();
+            if (i == 0 || i >= 4 || i >= t.Length || t[i] != ' ' || t.Substring(i).Trim().Length == 0) return null;
+            t = t.Substring(i).Trim();
             return RocolaOsCalidad.TituloBase(t) + "|" + RocolaOsCalidad.MarcasDe(t);
         }
         // la clave de un artista: sin acentos ni mayusculas; si no le queda nada (solo simbolos), su nombre en minusculas con «!» delante
@@ -276,9 +278,10 @@ namespace Rocola
             return n.Length > 0 ? n : "!" + (artista ?? "").Trim().ToLowerInvariant();
         }
         // tus canciones de ese artista (por el artista de tus discos), por la clave del titulo
-        private Dictionary<string, List<KeyValuePair<Track, Album>>> RocolaOsDoradoTusCanciones(string artista)
+        private Dictionary<string, List<KeyValuePair<Track, Album>>> RocolaOsDoradoTusCanciones(string artista, out Dictionary<string, List<KeyValuePair<Track, Album>>> sinNumero)
         {
             Dictionary<string, List<KeyValuePair<Track, Album>>> tuyas = new Dictionary<string, List<KeyValuePair<Track, Album>>>(StringComparer.Ordinal);
+            sinNumero = new Dictionary<string, List<KeyValuePair<Track, Album>>>(StringComparer.Ordinal);
             if (libBuilding) return tuyas;
             string norm = RocolaOsDoradoClaveArtista(artista);
             foreach (Album x in albums)
@@ -290,6 +293,12 @@ namespace Rocola
                     List<KeyValuePair<Track, Album>> l; string k = RocolaOsDoradoClave(t.Title);
                     if (!tuyas.TryGetValue(k, out l)) { l = new List<KeyValuePair<Track, Album>>(); tuyas[k] = l; }
                     l.Add(new KeyValuePair<Track, Album>(t, x));
+                    string k2 = RocolaOsDoradoClaveSinNumero(t.Title);
+                    if (k2 != null && k2 != k)
+                    {
+                        if (!sinNumero.TryGetValue(k2, out l)) { l = new List<KeyValuePair<Track, Album>>(); sinNumero[k2] = l; }
+                        l.Add(new KeyValuePair<Track, Album>(t, x));
+                    }
                 }
             }
             return tuyas;
@@ -298,15 +307,22 @@ namespace Rocola
         private Track RocolaOsDoradoTuya(RocolaOsSpotifyCancionesDe c, RocolaOsSpotifyCatalogoCancion t, out Album real)
         {
             real = null;
-            List<KeyValuePair<Track, Album>> l;
-            if (c.Tuyas == null || !c.Tuyas.TryGetValue(RocolaOsDoradoClave(t.Titulo), out l)) return null;
-            foreach (KeyValuePair<Track, Album> p in l)
+            if (c.Tuyas == null) return null;
+            string k = RocolaOsDoradoClave(t.Titulo);
+            // primero las tuyas de ese mismo titulo; despues las que se llaman asi quitando su numero de pista de delante
+            for (int vuelta = 0; vuelta < 2; vuelta++)
             {
-                if (c.Usadas.Contains(p.Key)) continue;
-                int dl = (int)Math.Round(SegundosDe(p.Key.Path) * 1000.0);
-                if (t.DuracionMs > 0 && dl > 0 && Math.Abs(t.DuracionMs - dl) > RocolaOsDoradoToleranciaMs) continue;   // otra grabacion del mismo titulo no es esta
-                c.Usadas.Add(p.Key); real = p.Value;
-                return p.Key;
+                Dictionary<string, List<KeyValuePair<Track, Album>>> d = vuelta == 0 ? c.Tuyas : c.TuyasSinNumero;
+                List<KeyValuePair<Track, Album>> l;
+                if (d == null || !d.TryGetValue(k, out l)) continue;
+                foreach (KeyValuePair<Track, Album> p in l)
+                {
+                    if (c.Usadas.Contains(p.Key)) continue;
+                    int dl = (int)Math.Round(SegundosDe(p.Key.Path) * 1000.0);
+                    if (t.DuracionMs > 0 && dl > 0 && Math.Abs(t.DuracionMs - dl) > RocolaOsDoradoToleranciaMs) continue;   // otra grabacion del mismo titulo no es esta
+                    c.Usadas.Add(p.Key); real = p.Value;
+                    return p.Key;
+                }
             }
             return null;
         }

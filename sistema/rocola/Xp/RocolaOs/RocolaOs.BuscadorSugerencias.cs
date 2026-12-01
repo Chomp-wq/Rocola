@@ -150,7 +150,7 @@ namespace Rocola
                 m.Amb = true; m.Cab = "¿QUISISTE DECIR?";
                 m.Nombre = corr;
             }
-            else if (r.Apodo != null) m.Nombre = Titulo(r.Apodo);
+            else if (r.Apodo != null) m.Nombre = r.Artista ?? Titulo(r.Apodo);   // (el nombre como lo tiene el diccionario, con sus mayusculas y acentos, si lo conoce)
             while (filas.Count > RocolaOsBuscador2.MaxSugerencias) filas.RemoveAt(filas.Count - 1);
             m.Filas = filas.ToArray();
             m.Escribiste = q.ToLowerInvariant();

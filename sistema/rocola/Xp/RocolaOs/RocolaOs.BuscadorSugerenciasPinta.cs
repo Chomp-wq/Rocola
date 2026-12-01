@@ -396,8 +396,10 @@ namespace Rocola
                 if (string.IsNullOrEmpty(qn) || !RocolaOsSugerencias.Activa) return false;
                 Form1 fr = RocolaOs.LaRocola;
                 if (fr == null || !fr.RocolaOsBuscador2Mando) return false;
+                // si no cabe entero se corta con puntos suspensivos y se subraya lo que se ve (como XP, que subraya mientras lo que casa quepa)
+                if (Mide(ajuste, t, f) > ancho) t = Recorta(ajuste, t, f, ancho);
                 List<int> tr = RocolaOsSugTramos(t, qn);
-                if (tr == null || Mide(ajuste, t, f) > ancho) { Renglon(g, ajuste, copia, medio, t, f, c, x, cy, ancho); return true; }   // (sin tramos, o si no cabe entero: sin subrayar y con puntos suspensivos)
+                if (tr == null) { Renglon(g, ajuste, copia, medio, t, f, c, x, cy, ancho); return true; }   // (nada que subrayar)
                 float hTxt = f.AltoRenglon;
                 int pos = 0;
                 for (int s = 0; s <= tr.Count; s += 2)
