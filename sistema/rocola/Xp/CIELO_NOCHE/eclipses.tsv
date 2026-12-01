@@ -1,0 +1,25 @@
+# Eclipses de luna con sombra (parciales y totales) de 2026 a 2040. Fuente: NASA/GSFC, tablas de eclipses de luna de Fred Espenak
+# (eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html y LEdecade2031.html). Los de penumbra no van (no se notan).
+# fecha y hora del maximo en TD (el tiempo universal es unos 73 s menos)	tipo	magnitud de la sombra	minutos de parcial	minutos de total
+2026-03-03T11:34:52	total	1.151	207	58
+2026-08-28T04:14:04	parcial	0.930	198	0
+2028-01-12T04:14:13	parcial	0.066	56	0
+2028-07-06T18:20:57	parcial	0.389	141	0
+2028-12-31T16:53:15	total	1.246	209	71
+2029-06-26T03:23:22	total	1.844	220	102
+2029-12-20T22:43:12	total	1.117	213	54
+2030-06-15T18:34:34	parcial	0.502	144	0
+2032-04-25T15:14:51	total	1.191	211	66
+2032-10-18T19:03:40	total	1.103	196	47
+2033-04-14T19:13:51	total	1.094	215	49
+2033-10-08T10:56:23	total	1.350	202	79
+2034-09-28T02:47:37	parcial	0.014	27	0
+2035-08-19T01:12:15	parcial	0.104	77	0
+2036-02-11T22:13:06	total	1.299	202	74
+2036-08-07T02:52:32	total	1.454	231	95
+2037-01-31T14:01:38	total	1.207	197	64
+2037-07-27T04:09:53	parcial	0.809	192	0
+2039-06-06T18:54:25	parcial	0.885	179	0
+2039-11-30T16:56:28	parcial	0.943	206	0
+2040-05-26T11:46:22	total	1.535	211	92
+2040-11-18T19:04:41	total	1.397	220	88
