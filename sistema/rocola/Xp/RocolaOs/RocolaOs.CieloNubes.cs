@@ -250,7 +250,11 @@ namespace Rocola
                 float sx, sy; RocolaOsCieloAstros.Proyecta(RocolaOsCieloAstros.Este(f.SolAlt, f.SolAz), f.SolAlt, e.Ancho, e.Horizonte, out sx, out sy);
                 if (sy < 0.7f * e.Horizonte && !RocolaOsCieloAstros.ConPortadas(e)) LaneY = sy;
             }
-            else if (Math.Max(RocolaOsCieloClimaVista.Luna, RocolaOsCielo.NocheCuadro * 0.7f) >= 0.3f) { float cx, cy, cr; Form1.SitioLuna(e.Ancho, e.Alto, out cx, out cy, out cr); LaneY = cy; }
+            else if (Math.Max(RocolaOsCieloClimaVista.Luna, RocolaOsCielo.NocheCuadro * 0.7f) >= 0.3f)
+            {   // (1-12-2026, luna B) el carril de la luna de ahora: con la B, solo si esta a la vista y alta (como el sol); con la A, el sitio de XP
+                float cx, cy, cr;
+                if (RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out cr) && (!RocolaOsCieloLuna.EsB || cy < 0.7f * e.Horizonte)) LaneY = cy;
+            }
             Coloca(e.Ancho, e.Horizonte, e.Calma);
             Activa = Visibles > 0;
         }
@@ -447,9 +451,9 @@ namespace Rocola
             if (capa == RocolaOsCieloCapa.TrasNieblas) tris = Arma(f, e, -1f, -1f, 0f);
             else if (capa == RocolaOsCieloCapa.ConLaLuna)
             {
-                // delante de la luna de XP: las nubes que pasan por su sitio (solo con la luna a la vista: de noche o al anochecer)
+                // delante de la luna de ahora (la de XP o la B): las nubes que pasan por su sitio (solo con la luna a la vista: de noche o al anochecer)
                 if (RocolaOsCieloClimaVista.Luna <= 0.02f && RocolaOsCielo.NocheCuadro < 0.3f) return;
-                float cx, cy, r; Form1.SitioLuna(e.Ancho, e.Alto, out cx, out cy, out r);
+                float cx, cy, r; if (!RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out r)) return;   // (1-12-2026, luna B) la luna de ahora; sin luna a la vista, nada delante
                 tris = Arma(f, e, cx, cy, r);
             }
             else return;
@@ -473,7 +477,7 @@ namespace Rocola
             else
             {
                 float luna = Math.Max(RocolaOsCieloClimaVista.Luna, RocolaOsCielo.NocheCuadro * 0.7f); if (luna < 0.05f) return;
-                Form1.SitioLuna(e.Ancho, e.Alto, out ax, out ay, out aR);
+                if (!RocolaOsCieloLuna.LunaDeAhora(e, out ax, out ay, out aR)) return;   // (1-12-2026, luna B) el borde, en la luna de ahora
                 fuerza = 0.85f * luna * (0.4f + 0.6f * (float)Math.Max(0.0, Math.Min(1.0, f.LunaLuz))); rgb = 0xE8EAFA;
             }
             fuerza *= 1f - 0.8f * RocolaOsClimaLuces.Proteccion(ax, ay);

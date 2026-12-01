@@ -32,6 +32,63 @@ namespace Rocola
             if (f.DN1 && RocolaOsCielo.NocheCuadro < 1f) { toma = true; esB = false; return true; }
             return false;   // la noche cerrada: la luna de XP, tal cual (regla 1)
         }
+        // (1-12-2026, luna B) ANTES DEL CUADRO (una vez): la posicion suavizada de la luna B (la cuenta que antes hacia Pinta) y si la luna se ve (no es
+        // luna nueva); asi las nubes, la luz del clima y la letra preguntan por LunaDeAhora y todos hablan de la misma luna. Se registra con Orden Luna
+        // (200), antes que las nubes (400) y la luz del clima (650): sus Prepara ya ven la posicion de este cuadro.
+        private bool lunaSeVe = true;
+        internal override void Prepara(GpuPanel p)
+        {
+            RocolaOsCieloFoto f = RocolaOsCielo.Foto; RocolaOsCieloEscena e = RocolaOsCielo.Escena;
+            if (f == null || !f.Cielo || !f.DN3B || e.Ancho < 64 || e.Alto < 64) return;
+            lunaSeVe = p.RocolaOsLunaIluminada() >= Form1.LunaMinima;
+            double kd = 1.0 - Math.Exp(-e.Dt / 0.5);
+            if (!listo) { sEste = RocolaOsCieloAstros.Este(f.LunaAlt, f.LunaAz); sAlt = f.LunaAlt; sDia = -1; listo = true; }
+            else { sEste += (RocolaOsCieloAstros.Este(f.LunaAlt, f.LunaAz) - sEste) * kd; sAlt += (f.LunaAlt - sAlt) * kd; }
+        }
+        // la geometria de la luna B en este cuadro (la de siempre): centro, radio, cuanto asoma (en la pared) y el recorte. false: no hay luna que pintar.
+        private bool GeometriaB(RocolaOsCieloEscena e, out float x, out float y, out float rr, out float kAsoma, out float yTop, out float yBot)
+        {
+            x = y = rr = 0f; kAsoma = 1f; yTop = -2e9f; yBot = 0f;
+            if (sAlt < -3.0) return false;
+            bool pared = RocolaOsCieloAstros.ConPortadas(e);
+            float hz = e.Horizonte; yBot = hz;
+            float c0, c1, r0; Form1.SitioLuna(e.Ancho, e.Alto, out c0, out c1, out r0);
+            float cerca = 1f + 0.3f * (1f - (float)Math.Max(0.0, Math.Sin(Math.Max(0.0, sAlt) * Math.PI / 180.0)));   // mas grande cerca del horizonte
+            rr = r0 * cerca * (pared ? RocolaOsCieloAstros.RadioParedK : 1f);
+            if (pared)
+            {
+                RocolaOsCieloAstros.Proyecta(sEste, 0.0, e.Ancho, hz, out x, out y);
+                float s = (float)((Math.Max(-4.0, Math.Min(14.0, sAlt)) + 4.0) / 18.0);
+                y = hz + 1.2f * rr - s * 2.6f * rr;
+                kAsoma = 1f - RocolaOsCieloAstros.Paso(sAlt, 2.0, 9.0);
+                yTop = hz * (RocolaOsCieloDia.Regla3Hasta / RocolaOsCieloDia.HorizonteMaqueta);
+                if (kAsoma <= 0.003f) return false;
+            }
+            else RocolaOsCieloAstros.Proyecta(sEste, sAlt, e.Ancho, hz, out x, out y);
+            return true;
+        }
+        private static RocolaOsCieloLuna uno;
+        internal static void AvanzaParaPrueba(RocolaOsCieloFoto f, RocolaOsCieloEscena e)   // (la orden de prueba: un paso del suavizado, como Prepara)
+        {
+            if (uno == null) return;
+            uno.listo = true; double kd = 1.0 - Math.Exp(-e.Dt / 0.5);
+            uno.sEste += (RocolaOsCieloAstros.Este(f.LunaAlt, f.LunaAz) - uno.sEste) * kd; uno.sAlt += (f.LunaAlt - uno.sAlt) * kd;
+        }
+        // (1-12-2026, luna B) ¿ESTA la luna en el camino real (B)? (la foto del cielo vivo dice DN3B)
+        internal static bool EsB { get { RocolaOsCieloFoto f = RocolaOsCielo.Foto; return f != null && f.Cielo && f.DN3B; } }
+        // (1-12-2026, luna B) DONDE ESTA LA LUNA EN ESTE CUADRO (la que de verdad se pinta): con la B, su sitio en el camino real (la posicion suavizada
+        // del pintor) y false si no hay luna a la vista (bajo el horizonte, luna nueva, o en la pared, donde solo asoma junto al horizonte y nada debe
+        // pasar delante de ella); sin la B (la A, la noche cerrada de XP o sin cielo vivo) el sitio de XP (SitioLuna) y true, como siempre.
+        internal static bool LunaDeAhora(RocolaOsCieloEscena e, out float cx, out float cy, out float r)
+        {
+            if (!EsB) { Form1.SitioLuna(e.Ancho, e.Alto, out cx, out cy, out r); return true; }
+            cx = cy = r = 0f;
+            RocolaOsCieloLuna l = uno; RocolaOsCieloFoto f = RocolaOsCielo.Foto;
+            if (l == null || e.Ancho < 64 || e.Alto < 64 || RocolaOsCieloAstros.ConPortadas(e) || !l.lunaSeVe) return false;
+            if (!l.listo) { l.sEste = RocolaOsCieloAstros.Este(f.LunaAlt, f.LunaAz); l.sAlt = f.LunaAlt; l.sDia = -1; l.listo = true; }
+            float k, yt, yb;
+            return l.GeometriaB(e, out cx, out cy, out r, out k, out yt, out yb);
+        }
         internal override void Pinta(GpuPanel p, int capa)
         {
             if (!toma || capa != RocolaOsCieloCapa.ConLaLuna) return;
@@ -39,10 +96,7 @@ namespace Rocola
             RocolaOsCieloFoto f = RocolaOsCielo.Foto; RocolaOsCieloEscena e = RocolaOsCielo.Escena;
             if (f == null || e.Ancho < 64 || e.Alto < 64) return;
             float noche = RocolaOsCielo.NocheCuadro;
-            double kd = 1.0 - Math.Exp(-e.Dt / 0.5);
-            double altT = f.LunaAlt;
-            if (!listo) { sEste = RocolaOsCieloAstros.Este(f.LunaAlt, f.LunaAz); sAlt = altT; sDia = -1; listo = true; }
-            else { sEste += (RocolaOsCieloAstros.Este(f.LunaAlt, f.LunaAz) - sEste) * kd; sAlt += (altT - sAlt) * kd; }
+            if (!listo) { sEste = RocolaOsCieloAstros.Este(f.LunaAlt, f.LunaAz); sAlt = f.LunaAlt; sDia = -1; listo = true; }   // (la B ya se suavizo en Prepara; la A cae aqui cada cuadro)
             // de dia, palida: el peso del dia (1 - noche) la lleva de 1 (noche) a 0,55; con la luna bajo el horizonte, de dia, se apaga
             float visible = RocolaOsCieloAstros.Paso(sAlt, -2.0, 4.0);
             float dia = (1f - noche), alfa = noche + dia * 0.55f * visible;
@@ -53,29 +107,14 @@ namespace Rocola
                 p.RocolaOsLunaPinta(cx, cy, r, alfa, dia > 0f ? alfa * alfa : alfa, false, -2e9f, 2e9f);
                 return;
             }
-            if (sAlt < -3.0) return;
-            bool pared = RocolaOsCieloAstros.ConPortadas(e);
-            float hz = e.Horizonte, x, y, rr, yTop = -2e9f, yBot = hz;
-            float c0, c1, r0; Form1.SitioLuna(e.Ancho, e.Alto, out c0, out c1, out r0);
-            float cerca = 1f + 0.3f * (1f - (float)Math.Max(0.0, Math.Sin(Math.Max(0.0, sAlt) * Math.PI / 180.0)));   // mas grande cerca del horizonte
-            rr = r0 * cerca * (pared ? RocolaOsCieloAstros.RadioParedK : 1f);
-            float kAsoma = 1f;
-            if (pared)
-            {
-                RocolaOsCieloAstros.Proyecta(sEste, 0.0, e.Ancho, hz, out x, out y);
-                float s = (float)((Math.Max(-4.0, Math.Min(14.0, sAlt)) + 4.0) / 18.0);
-                y = hz + 1.2f * rr - s * 2.6f * rr;
-                kAsoma = 1f - RocolaOsCieloAstros.Paso(sAlt, 2.0, 9.0);
-                yTop = hz * (RocolaOsCieloDia.Regla3Hasta / RocolaOsCieloDia.HorizonteMaqueta);
-                if (kAsoma <= 0.003f) return;
-            }
-            else RocolaOsCieloAstros.Proyecta(sEste, sAlt, e.Ancho, hz, out x, out y);
+            float x, y, rr, kAsoma, yTop, yBot;
+            if (!GeometriaB(e, out x, out y, out rr, out kAsoma, out yTop, out yBot)) return;
             p.RocolaOsLunaPinta(x, y, rr, alfa * kAsoma, alfa * alfa * kAsoma, true, yTop, yBot);
         }
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void Registra() { RocolaOsCielo.PonPintor(RocolaOsCieloCapa.ConLaLuna, new RocolaOsCieloLuna()); }
+        internal static void Registra() { uno = new RocolaOsCieloLuna(); RocolaOsCielo.PonPintor(RocolaOsCieloCapa.ConLaLuna, uno); }
     }
 
     internal static partial class RocolaOsCielo
@@ -83,6 +122,8 @@ namespace Rocola
         // g302: la fase de la luna que hornea XP (cada 20 s): la de XP, salvo con «Ver como se veria» o ROCOLA_CIELO_LUNA=1 (las pruebas con
         // ROCOLA_CIELO_FECHA), que sale de la hora del cielo
         private static bool lunaPorFechaLeida, lunaPorFecha;
+        // (1-12-2026, luna B) solo para la orden --prueba-cielo-sol: pone la foto y la escena de este cuadro
+        internal static void PonParaPrueba(RocolaOsCieloFoto f, RocolaOsCieloEscena e) { System.Threading.Volatile.Write(ref foto, f); escena = e; }
         internal static double FaseLunaPara(double deXp)
         {
             RocolaOsCieloFoto f = Foto;
@@ -96,6 +137,8 @@ namespace Rocola
     {
         private readonly Tarjeta.Vtx[] RocolaOsLunaQuad = new Tarjeta.Vtx[6];
         // g302 (ActualizaCieloVivo): la fase de la luna de XP
+        // (1-12-2026, luna B) cuanto de la luna esta iluminada (0 a 1): la luna nueva no se pinta
+        internal double RocolaOsLunaIluminada() { return Form1.LunaIluminada(faseLuna); }
         private double RocolaOsFaseLuna(double deXp) { return RocolaOs.Activo ? RocolaOsCielo.FaseLunaPara(deXp) : deXp; }
         // LA LUNA DE XP (su textura, la de EnsureLunaCielo) pintada donde y como diga DN3: centro, radio, alfa del disco y del halo (0 a 1), si el halo
         // lleva recorte (B: mallas) o es el de XP (DrawGlow), y el recorte (yTop, yBot: pixeles; sin recorte con +-2e9). Dentro del cuadro.

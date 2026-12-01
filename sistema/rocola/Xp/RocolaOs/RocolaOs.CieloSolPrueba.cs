@@ -98,6 +98,28 @@ namespace Rocola
             RocolaOsCieloDia.Pesos(30, false, f.Pesos); RocolaOsCieloDia.Mezcla(f);
             Si("de dia (sol a 30 grados) la luz de estrellas es 0", f.Estrellas == 0f);
 
+            // (1-12-2026, luna B) LunaDeAhora: la A da el sitio de XP; la B la posicion proyectada; bajo el horizonte y en la pared, false
+            {
+                RocolaOsCieloEscena e = new RocolaOsCieloEscena(); e.Ancho = 1024; e.Alto = 768; e.Horizonte = 640f; e.Dt = 0.016;
+                RocolaOsCieloFoto fl = new RocolaOsCieloFoto(); fl.Cielo = true; fl.LunaAlt = 40; fl.LunaAz = 200;
+                float xx, xy, xr, cx, cy, cr;
+                RocolaOsCielo.PonParaPrueba(fl, e);
+                Form1.SitioLuna(1024, 768, out xx, out xy, out xr);
+                bool okA = RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out cr);
+                Si("luna de ahora con la A: el sitio de XP (" + cx.ToString("0.0", ci) + "," + cy.ToString("0.0", ci) + ")", okA && cx == xx && cy == xy && cr == xr);
+                fl.DN3B = true;
+                bool okB = RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out cr);
+                float px, py; RocolaOsCieloAstros.Proyecta(RocolaOsCieloAstros.Este(40, 200), 40, 1024, 640f, out px, out py);
+                Si("luna de ahora con la B: la posicion proyectada (" + cx.ToString("0.0", ci) + "," + cy.ToString("0.0", ci) + " r " + cr.ToString("0.0", ci) + ")", okB && Math.Abs(cx - px) < 0.01f && Math.Abs(cy - py) < 0.01f && cr > 0f && (cx != xx || cy != xy));
+                fl.LunaAlt = -20; RocolaOsCielo.PonParaPrueba(fl, e);
+                RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out cr);   // (el suavizado ya esta puesto en 40: hay que dejarlo ir)
+                for (int i = 0; i < 400; i++) { RocolaOsCieloLuna.AvanzaParaPrueba(fl, e); }
+                Si("luna de ahora con la B bajo el horizonte: no hay luna", !RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out cr));
+                fl.LunaAlt = 40; for (int i = 0; i < 400; i++) RocolaOsCieloLuna.AvanzaParaPrueba(fl, e);
+                e.Pared = true; e.Reposo = 0f; RocolaOsCielo.PonParaPrueba(fl, e);
+                Si("luna de ahora con la B en la pared: no hay luna", !RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out cr));
+                RocolaOsCielo.PonParaPrueba(null, e);
+            }
             Console.WriteLine((malas == 0 ? "TODO BIEN (" : "HAY " + malas + " MAL de ") + (buenas + malas) + " comprobaciones)");
             return malas == 0 ? 0 : 1;
         }

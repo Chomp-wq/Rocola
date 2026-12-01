@@ -185,10 +185,10 @@ namespace Rocola
         private static void Astros(GpuPanel p, RocolaOsCieloFoto f, RocolaOsCieloEscena e)
         {
             RocolaOsClimaLuces.Esc = e.Alto / 768f; RocolaOsClimaLuces.Hz = e.Horizonte;
-            float cx, cy, r; Form1.SitioLuna(e.Ancho, e.Alto, out cx, out cy, out r);
+            float cx, cy, r; bool hayLuna = RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out r);   // (1-12-2026, luna B) la luna de ahora
             float noche = RocolaOsCielo.NocheCuadro;
             float mA = Math.Max(RocolaOsCieloClimaVista.Luna, noche * 0.7f) * (0.4f + 0.6f * (float)Math.Max(0.0, Math.Min(1.0, f.LunaLuz)));
-            Pon(0, cx, cy, r, mA, 222f, 228f, 255f);
+            Pon(0, cx, cy, r, hayLuna ? mA : 0f, 222f, 228f, 255f);   // (sin luna a la vista, nada brilla hacia un sitio vacio)
             float sx, sy; RocolaOsCieloAstros.Proyecta(RocolaOsCieloAstros.Este(f.SolAlt, f.SolAz), f.SolAlt, e.Ancho, e.Horizonte, out sx, out sy);
             float sA = RocolaOsCieloClimaVista.Sol * (1f - RocolaOsCieloAstros.Paso(sy - e.Horizonte, 4.0, 30.0));
             Pon(1, sx, sy, Math.Max(10f, e.Alto * RocolaOsCieloSol.RadioDelAlto), sA, 255f, 236f, 190f);

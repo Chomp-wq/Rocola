@@ -330,6 +330,8 @@ namespace Rocola
         private StreamWriter letraLog; private bool letraLogProbado, letraGeoAnotada; private double letraLogMs = -1e9;
         private int letraHorneados;                    // (la prueba)
         private float letraMsHornea, letraMsBlur, letraMsSube;   // (la prueba) lo que tardo lo mas caro de cada paso desde la ultima linea del log
+        private float letraAncSuave = float.NaN; private double letraAncMs;
+        private float letraBajoLuna = float.NaN;   // (1-12-2026, luna B) el ancla bajo la luna con su histeresis de 2 px (solo el hilo de la pantalla)
         private float letraCurY;                       // (la prueba) donde esta el verso que se canta
 
         // LA GEOMETRIA de la columna: todo en proporcion al alto y al ancho. El borde izquierdo queda a la derecha de la estrella en el extremo izquierdo de su
@@ -349,8 +351,39 @@ namespace Rocola
             gPad = RocolaOsLetraHornea.Margen(gPx);
             gAncho = Math.Max(120, (int)(gR - gL));
             gFade = (gBot - gTop) * .15f;
-            float mcx, mcy, mr; Form1.SitioLuna(Width, Height, out mcx, out mcy, out mr);
-            gAnc = Math.Max(gTop + (gBot - gTop) * (sinc ? .22f : .10f), mcy + mr + H * .008f);   // (28-11-2026: el verso que se canta empieza justo bajo la luna de XP, que la columna mas ancha ya no esquiva por los lados)
+            float bajoLuna;
+            if (!RocolaOsCieloLuna.EsB)
+            {
+                float mcx, mcy, mr; Form1.SitioLuna(Width, Height, out mcx, out mcy, out mr);
+                bajoLuna = mcy + mr + H * .008f;   // (28-11-2026: el verso que se canta empieza justo bajo la luna de XP, que la columna mas ancha ya no esquiva por los lados)
+                letraBajoLuna = float.NaN;
+            }
+            else
+            {   // (1-12-2026, luna B) la luna va por el cielo: el verso empieza bajo ella SOLO si cae dentro de la columna y bajarlo no pasa del 45 % de su alto; si no,
+                // el ancla de siempre (la letra se atenua cerca del disco, LetraAlfaEn). Se mueve centesimas de pixel por cuadro: solo se cambia si se movio mas de 2 px.
+                bajoLuna = float.NegativeInfinity;
+                float mcx, mcy, mr;
+                if (RocolaOsCieloLuna.LunaDeAhora(RocolaOsCielo.Escena, out mcx, out mcy, out mr) && mcx + mr > gL && mcx - mr < gR)
+                {
+                    float v = mcy + mr + H * .008f;
+                    if (v <= gTop + (gBot - gTop) * .45f)
+                    {
+                        if (!float.IsNaN(letraBajoLuna) && Math.Abs(v - letraBajoLuna) <= 2f) v = letraBajoLuna;
+                        bajoLuna = letraBajoLuna = v;
+                    }
+                    else letraBajoLuna = float.NaN;
+                }
+                else letraBajoLuna = float.NaN;
+            }
+            gAnc = Math.Max(gTop + (gBot - gTop) * (sinc ? .22f : .10f), bajoLuna);
+            if (RocolaOsCieloLuna.EsB)
+            {   // (1-12-2026, luna B) cuando la luna entra o sale de la columna el ancla no salta: se acerca a su sitio en ~0,3 s
+                double ms = AhoraMs();
+                if (float.IsNaN(letraAncSuave) || ms - letraAncMs > 500) letraAncSuave = gAnc;
+                else letraAncSuave += (gAnc - letraAncSuave) * (float)(1.0 - Math.Exp(-Math.Max(0, ms - letraAncMs) / 1000.0 / 0.1));
+                letraAncMs = ms; gAnc = letraAncSuave;
+            }
+            else letraAncSuave = float.NaN;
         }
         private float LetraPitch(int k)
         {
@@ -640,7 +673,8 @@ namespace Rocola
             float sr = DetailedMoonDiameter(Height, emph) * MoonSceneScale(idleBlend, LunaActiva) * .5f;
             PointF sc = LunaActiva ? StarSceneCenter() : DetailedMoonCenter(Width, Height, moonMotionTime, idleBlend, IdleRise, false);
             starLx = Math.Max(sr, Math.Min(Width - sr, sc.X)); starLy = Math.Max(sr, Math.Min(StatusTopY - sr, sc.Y)); starLr = sr;
-            Form1.SitioLuna(Width, Height, out moonLx, out moonLy, out moonLr);   // (28-11-2026: la columna es mas ancha y llega a donde esta la luna de XP: tambien se atenua cerca de ella)
+            if (!RocolaOsCieloLuna.EsB) Form1.SitioLuna(Width, Height, out moonLx, out moonLy, out moonLr);   // (28-11-2026: la columna es mas ancha y llega a donde esta la luna de XP: tambien se atenua cerca de ella)
+            else if (!RocolaOsCieloLuna.LunaDeAhora(RocolaOsCielo.Escena, out moonLx, out moonLy, out moonLr)) moonLr = 0f;   // (1-12-2026, luna B) la luna de ahora; sin luna a la vista, sin atenuacion
             RocolaOsLetraItems it = letraIt;
             for (int q = 0; q < letraN; q++)
             {
