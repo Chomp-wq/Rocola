@@ -88,6 +88,9 @@ case "$1" in
 		else
 			printf "Rocola OS: arrancando la rocola en tty1\n" >> /run/rocola-arranque.txt
 			setsid sh -c 'exec /usr/bin/rocola </dev/tty1 >/dev/tty1 2>&1' &
+			# (30-11-2026, rendimiento) el repaso de fondo de la memoria de discos: vuelve a mirar con calma (nice 19, a los 90 s) los
+			# discos que se sirvieron de la memoria y la deja al dia; no toca lo que la rocola usa (se vera al siguiente encendido)
+			( sleep 90; nice -n 19 /usr/bin/rocola-discos --repasa >> /run/rocola-discos.txt 2>&1 ) &
 		fi
 		;;
 	stop) ethtool -s eth0 wol g 2>/dev/null ;;   # al apagar: que la tarjeta siga escuchando el encendido remoto
