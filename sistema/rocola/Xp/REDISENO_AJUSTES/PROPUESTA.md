@@ -3,7 +3,9 @@
 Peticion del dueno del 1-12-2026: una sola ventana en vez de Ctrl+F3 (la de XP) y Ctrl+F4 (la de Rocola OS), mejor repartida,
 mas clara, lo mas facil posible y sin lo viejo. Al terminar se borran las dos de hoy.
 
-**Estado (1-12-2026): APROBADA. El dueno contesto «Haz todo como veas que es mejor»: valen las recomendadas (D1 las ocho secciones y sus nombres; D2 los 59 de pulido quedan FIJOS; D3 las nebulosas vuelven, las nuevas; D4 un solo mando «Calidad de la imagen»; D5 sin cambios). SE PROGRAMA: ver «La obra» al final.**
+**Estado (1-12-2026, por la noche): HECHA. Ctrl+F3 abre la ventana unica, las dos ventanas viejas estan borradas y la base de los ganchos es 2789bd0; quedan por rehacer las pruebas que las abrian (ver `PENDIENTE.md`, 1b). Al final de este documento, «Como quedo» (lo que cambio respecto a lo propuesto) y «Donde quedo cada cosa».**
+
+**Antes (1-12-2026): APROBADA. El dueno contesto «Haz todo como veas que es mejor»: valen las recomendadas (D1 las ocho secciones y sus nombres; D2 los 59 de pulido quedan FIJOS; D3 las nebulosas vuelven, las nuevas; D4 un solo mando «Calidad de la imagen»; D5 sin cambios). SE PROGRAMA: ver «La obra» al final.**
 Maqueta: artefacto `RwWWKMmDHaPK7YicbKeG12` (copia en `maqueta-ventana-unica.html`; las cuatro capturas de «hoy» no van en el repositorio).
 
 En esta carpeta:
@@ -125,3 +127,33 @@ Por etapas, cada una con su revision, sus pruebas y sus capturas:
    `Codigo/`: la base de los ganchos se mueve a un commit nuevo documentado, como el 28-11-2026; antes se sacan a `Nativo/` las piezas `Tarjeta`,
    `Deslizador`, `Interruptor` y `BotonPlano`), los 59 de pulido pasan a fijos (sus claves se ignoran), y se quitan las claves sin efecto.
 4. **Las pruebas**: se ponen al dia las baterias que recorrian Ctrl+F3 y Ctrl+F4 y se repiten todas con el programa definitivo.
+
+## Como quedo (1-12-2026): lo que cambio respecto a lo propuesto
+- **Cielo tiene cinco pestanas** (Dia y noche, Aurora y nebulosas, Clima y fiestas, Colores, Probar) y «Donde esta el bar» una hoja interior con las 41 ciudades.
+- **Los limites de cada deslizador son los de las ventanas viejas**, no los de la maqueta (el volumen de -60 a 0 dB, el paso alto del billar de 50 a 150 Hz, la inclinacion de -1,5 a 0 dB...).
+- **Lo que vale al reabrir la rocola lo dice en ambar** en el renglon de su interruptor («Empieza al reabrir la rocola.» / «Se quita al reabrir la rocola.»): las funciones `cielo`, `fiestas`, `clima`, `vidrio`, `aurora_vibra`, `letra_cielo`, `spotify`, `calidad_spotify` y `pared`.
+- **«Dejar todo como de fabrica»** pregunta antes; deja el modo billar apagado y el ecualizador en 0 (como el boton viejo de Sonido) y NO toca el volumen, la salida de sonido, la calibracion (`nivel_lufs`, `techo_dbtp`), las lecturas del billar (ni dBA/dBC), el monitor, la ciudad del bar ni tus fechas.
+- **«Calidad de la imagen: Alta» enciende tambien `estrella_espejo`** (el preset Alto de XP no lo devolvia y ya no tiene mando propio).
+- **La luz de internet es de verdad** (`RocolaOs.Red.cs`): solo con la ventana abierta, un intento de conexion cada 30 s sin mandar nada.
+- **La etiqueta NUEVO** solo sale donde cabe en el renglon del nombre.
+- **Sin `ROCOLA_OS`** (el modo «XP tal cual» de las pruebas) la ventana se abre igual; los mandos de claves de `rocola_os.txt` van en gris con «Necesita Rocola OS encendido.».
+- **De las 59 fijas:** 44 de pulido y `cielo_por_hora` dejaron de leerse y escribirse (con tres de las nebulosas de XP, dos de la carga de caratulas y dos FPS de animacion: 52 claves); `estrella_espejo` sigue viva sin mando; las de `rocola_os.txt` (F5) siguen siendo claves sin mando.
+- **Q10:** `cadena_nueva` y `salida_nueva` se quedan (son nombres de funciones que las pruebas ponen en `ROCOLA_OS=`); `billar_nuevo` y `relleno_huecos` tambien (no estaban sin efecto del todo).
+
+## Donde quedo cada cosa (para leer los documentos viejos, que siguen nombrando las dos ventanas)
+
+| Antes | Ahora (todo en Ctrl+F3) |
+|---|---|
+| Ctrl+F3 · Sonido | Sonido (noche, silencios, ecualizador) · Billar (el modo billar) · Bocinas (prueba de bocinas) · Equipo › La rocola (tipo de disco) |
+| Ctrl+F3 · Imagen | Equipo › La rocola («Calidad de la imagen», «Medir este equipo», «Diagnostico completo»); el reposo y la lista transparente, en Pantalla |
+| Ctrl+F3 · Detalles | fijos, salvo «El fondo toma el color de la portada» (Cielo › Colores) y «La estrella en el cielo» (Cielo › Aurora y nebulosas) |
+| Ctrl+F3 · Colores | Cielo › Colores |
+| Ctrl+F3 · Fondo | Cielo (la luna en Dia y noche; el reflejo de la aurora y la estrella en Aurora y nebulosas); lo demas, fijo |
+| Ctrl+F3 · Pantalla | Pantalla |
+| Ctrl+F4 · Pantalla | Equipo › El monitor |
+| Ctrl+F4 · Imagen | Cielo (Dia y noche, Clima y fiestas, Probar; la aurora y las nebulosas en Aurora y nebulosas); el vidrio y la letra del cielo, en Pantalla |
+| Ctrl+F4 · Sonido | Bocinas (la salida, «Medir el convertidor…», «Ajustar el amplificador…»); el volumen y el silencio, en Sonido |
+| Ctrl+F4 · Spotify | Spotify |
+| Ctrl+F4 · Cadena | Sonido › Las canciones (agudos y huecos, tono parejo) y «La biblioteca…» (con las copias) · Bocinas › Calibrar (nivel y tope) |
+| Ctrl+F4 · Billar | Billar (y «Afinar con el celular…») |
+| Ctrl+F4 · Archivos | Archivos |

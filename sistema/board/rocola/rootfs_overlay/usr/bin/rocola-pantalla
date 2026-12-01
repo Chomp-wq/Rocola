@@ -1,13 +1,13 @@
 #!/bin/sh
 # LA PANTALLA DE ROCOLA OS DESDE LA CONSOLA DE MANTENIMIENTO (Ctrl+Alt+F2, usuario root). La resolucion, los hercios y los colores del
-# monitor se eligen en la rocola con Ctrl+F4 -> Pantalla (peticion del dueno del 15-11-2026) y quedan guardados para siempre en
+# monitor se eligen en la rocola con Ctrl+F3 -> Equipo -> El monitor (peticion del dueno del 15-11-2026; hasta el 1-12-2026, Ctrl+F4 -> Pantalla) y quedan guardados para siempre en
 # /rocola/datos/xp/rocola_pantalla.txt; rocola-xp los pone al arrancar. Si un modo deja la pantalla a oscuras, esto lo deshace:
 #   rocola-pantalla auto     borra lo guardado: la pantalla vuelve a lo automatico (lo de siempre: el modo que da el monitor, 1024x768 si
 #                            lo tiene) y los colores a los de fabrica. Si la rocola estaba abierta, se vuelve a abrir ya (conservando los
 #                            creditos y la cola); si no, vale al volver a ella (Ctrl+Alt+F1).
 #   rocola-pantalla estado   lo guardado, en palabras
 #   rocola-pantalla modos    los modos que da el monitor, por cada salida conectada (de /sys/class/drm/*/modes; los hercios de cada uno
-#                            se ven en Ctrl+F4)
+#                            se ven en Ctrl+F3 -> Equipo)
 # La rocola misma ya se protege: un modo nuevo se prueba 15 s («¿Se ve bien?») y vuelve solo si nadie contesta, y con 2 arranques seguidos
 # que no llegan a 60 s en pie con el modo guardado vuelve sola a lo automatico (FASE11_pantalla.md). BusyBox: sin stat.
 XPD=${ROCOLA_XP_DATOS:-${ROCOLA_DATOS:-/rocola/datos}/xp}
@@ -53,7 +53,7 @@ estado)
 		echo "Pantalla: automatica, colores de fabrica (no hay nada guardado en $F)."
 	else
 		m=$(valor modo); [ -z "$m" ] && m=auto
-		if [ "$m" = auto ]; then echo "Modo: automatico"; else echo "Modo: $m (guardado en Ctrl+F4)"; fi
+		if [ "$m" = auto ]; then echo "Modo: automatico"; else echo "Modo: $m (guardado en Ctrl+F3 -> Equipo)"; fi
 		b=$(valor brillo); c=$(valor contraste); g=$(valor gamma); t=$(valor temperatura); s=$(valor saturacion)
 		if [ -z "$b$c$g$t$s" ]; then echo "Colores: de fabrica"
 		else echo "Colores: brillo ${b:-0}, contraste ${c:-100} %, gamma ${g:-100} (100 = 1,00), temperatura ${t:-0} (menos = mas calido), saturacion ${s:-100} %"; fi
@@ -82,7 +82,7 @@ modos)
 	;;
 *)
 	echo "uso: rocola-pantalla auto | estado | modos"
-	echo "  auto     borra lo guardado en Ctrl+F4 -> Pantalla: lo automatico y los colores de fabrica"
+	echo "  auto     borra lo guardado en Ctrl+F3 -> Equipo -> El monitor: lo automatico y los colores de fabrica"
 	echo "  estado   lo guardado, en palabras"
 	echo "  modos    los modos que da el monitor"
 	[ -z "${1:-}" ] && exit 0 || exit 2

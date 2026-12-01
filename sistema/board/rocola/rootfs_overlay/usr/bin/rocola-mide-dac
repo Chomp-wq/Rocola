@@ -11,7 +11,7 @@
 #   rocola-mide-dac --salida PCM --entrada PCM   con otras (por ejemplo --salida hw:CARD=PO100,DEV=0 --entrada hw:CARD=Generic,DEV=0)
 # Antes: un cable RCA de la SALIDA del convertidor a la entrada de linea AZUL de la placa, y el amplificador apagado o al minimo.
 # Mientras mide, la rocola se cierra (conservando creditos y cola: SIGUSR1, como rocola-sonido) y despues sigue sola. Lo mismo se puede
-# hacer sin salir de la rocola desde Ctrl+F4 -> Sonido -> «Más y medir el DAC...» -> «Medir el convertidor...» (con la salida nueva).
+# hacer sin salir de la rocola desde Ctrl+F3 -> Bocinas -> «Medir el convertidor…» (con la salida nueva).
 # Lo que dice queda tambien en /rocola/datos/rocola_sonido.txt; la medida de la salida de la rocola (o de la verde) en los datos de rocola-xp
 # (rocola_medida_salida.txt, rocola_medida_verde.txt), que ensena la hoja y de donde los videos toman su retraso medido.
 # Sale con lo que diga rocola-xp: 0 si propone un techo, 3 si no, 1 o 2 si no pudo medir. (Sin stat: BusyBox.)
