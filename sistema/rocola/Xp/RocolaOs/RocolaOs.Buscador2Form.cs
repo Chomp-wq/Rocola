@@ -1,0 +1,250 @@
+// EL BUSCADOR NUEVO, LO QUE TOCA EL INDICE DE XP (Rocola OS; rediseno del buscador del 1-12-2026, encargo M; RocolaOs.Buscador2.cs dice que es y como se usa).
+// Este archivo pone el motor encima de lo que XP ya tiene: el MISMO indice del buscador (searchIndex: un SearchItem por artista, disco y cancion, con sus
+// AlbumRef y TrackRef) se pasa a un B2Indice en un hilo de fondo (nice 19) cuando XP rehace el suyo, y RecomputeResults, con la funcion «buscador2»
+// encendida, lo usa en vez de Score. Ganchos (Codigo/):
+//   g660 RecomputeResults (if (q.Length > 0)): si el motor nuevo puede, calcula las 40 mejores en res y el resto de XP no corre;
+//   g661 RecomputeResults (el else que deja las memorias de XP): con el motor nuevo, lastMatches queda con TODOS los aciertos (su Count es el total que
+//        dice la casilla y que leen las mezclas con Spotify y la letra) y lastQuery en null, asi que la tecla siguiente no acota por lo anterior (el
+//        motor no lo necesita) y XP, si la funcion se apagara, empieza de cero;
+//   g662 BuildSearchIndex (el principio): el indice del motor ya no vale (se rehace XP el suyo);
+//   g663 BuildSearchIndex (el final): se arma el del motor en un hilo de fondo; mientras no esta listo, RecomputeResults es la de XP;
+//   g664 RecomputeResults (el ultimo renglon, Invalidate): solo para las pruebas, con ROCOLA_BUSCADOR2_VUELCA=archivo apunta la lista que quedo de cada busqueda.
+// Lo que supone XP y como se cuida: recentQueries y bolsaLetra (las memorias de lo ya buscado) no se tocan: solo las llena el camino de XP y se vacian
+// al rehacer el indice, asi que nunca guardan nada del motor; lastQuery/lastMatches/lastMatchesApproximate quedan como acaba de decir (null, la lista,
+// false) y nadie mas las lee; res y SearchItem.Score: el motor no los usa (la tarjeta no los lee). Mientras XP lee la biblioteca (libBuilding) devuelve
+// la lista vacia antes de llegar aqui. Lo pedido: songCounts, artistCounts y la semana (rocola_semana.txt), cada 15 s o al cambiar sus cuentas.
+#if ROCOLA_GPU
+using System;
+using System.Collections.Generic;
+using System.Threading;
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+        private B2Indice rocolaOsB2Ix; private SearchItem[] rocolaOsB2Items; private volatile bool rocolaOsB2Listo; private int rocolaOsB2Ver;
+        private Dictionary<string, int> rocolaOsB2PorRuta, rocolaOsB2PorArtista;
+        private readonly List<SearchItem> rocolaOsB2Lista = new List<SearchItem>();
+        private bool rocolaOsB2Hizo; private long rocolaOsB2FamaMs; private int rocolaOsB2FamaCuentas = -1, rocolaOsB2FamaSemana = -1;
+        internal const int RocolaOsB2Mostrar = 40, RocolaOsB2Pide = 64, RocolaOsB2Suyas = 7;
+
+        // g662: el indice de XP se esta rehaciendo
+        private void RocolaOsBuscador2Invalida()
+        {
+            Interlocked.Increment(ref rocolaOsB2Ver);
+            rocolaOsB2Listo = false;
+            if (RocolaOs.Activo) RocolaOsBuscador2.PonLocal(null);
+        }
+
+        // g663: el indice de XP esta hecho: se arma el del motor (en un hilo de fondo; con la funcion apagada o sin ROCOLA_OS, nada)
+        private void RocolaOsBuscador2Arma()
+        {
+            if (!RocolaOs.Activo || !RocolaOsBuscador2.Activa) return;
+            SearchItem[] foto = searchIndex.ToArray();
+            int ver = Volatile.Read(ref rocolaOsB2Ver);
+            RocolaOs.Hilo("buscador2-indice", delegate
+            {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                Dictionary<string, int> porRuta, porArtista;
+                B2Indice ix = RocolaOsB2Construye(foto, out porRuta, out porArtista);
+                if (ver != Volatile.Read(ref rocolaOsB2Ver)) return;   // (XP rehizo el suyo otra vez mientras tanto: este ya no vale)
+                rocolaOsB2Items = foto; rocolaOsB2Ix = ix; rocolaOsB2PorRuta = porRuta; rocolaOsB2PorArtista = porArtista;
+                rocolaOsB2FamaMs = 0; rocolaOsB2FamaCuentas = -1;
+                rocolaOsB2Listo = true;
+                RocolaOsBuscador2.PonLocal(ix);
+                long ms = (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+                RocolaOsBuscador2.ArmadoMs = ms; RocolaOsBuscador2.LocalCosas = ix.N; RocolaOsBuscador2.LocalPalabras = ix.NPal;
+                RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el indice del buscador nuevo: " + ix.N + " cosas, " + ix.NPal + " palabras, " + ms + " ms, unos "
+                    + (ix.Bytes() / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB");
+                RocolaOsBuscador2Dic.Mira();   // (y de paso el catalogo, para que sugerir no espere al primer uso)
+            });
+        }
+
+        // el indice del motor de XP (la foto de searchIndex): artistas, discos y canciones con su artista, su disco y su genero
+        private static B2Indice RocolaOsB2Construye(SearchItem[] foto, out Dictionary<string, int> porRuta, out Dictionary<string, int> porArtista)
+        {
+            B2Indice.Armador a = new B2Indice.Armador();
+            porRuta = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            porArtista = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> normGen = new Dictionary<string, string>(StringComparer.Ordinal);
+            Dictionary<Album, string> generoDisco = new Dictionary<Album, string>();
+            Func<string, string> gen = delegate (string g)
+            {
+                if (string.IsNullOrEmpty(g)) return null;
+                string r; if (!normGen.TryGetValue(g, out r)) { r = MotorBusqueda.Normaliza(g); normGen[g] = r; }
+                return r;
+            };
+            Func<Album, string> generoDe = delegate (Album al)
+            {
+                if (al == null) return null;
+                string r; if (generoDisco.TryGetValue(al, out r)) return r;
+                r = null;
+                if (al.Tracks != null) for (int t = 0; t < al.Tracks.Count && t < 8 && r == null; t++) if (al.Tracks[t] != null && !string.IsNullOrEmpty(al.Tracks[t].Genre)) r = gen(al.Tracks[t].Genre);
+                generoDisco[al] = r; return r;
+            };
+            int n = foto.Length;
+            // las cosas, en el orden del indice de XP (su numero es el de la cosa); el dueno (el artista) de cada disco y cancion se pone despues
+            for (int i = 0; i < n; i++)
+            {
+                SearchItem si = foto[i];
+                int k = si.Kind;
+                string f0 = null, f1 = null, f2 = null, f3 = null;
+                if (k == 0)
+                {
+                    f0 = MotorBusqueda.Normaliza(si.Display ?? "");
+                    if (si.Albums != null) for (int j = 0; j < si.Albums.Count && f3 == null && j < 6; j++) f3 = generoDe(si.Albums[j]);
+                }
+                else if (k == 1 && si.AlbumRef != null)
+                {
+                    f0 = MotorBusqueda.Normaliza(si.AlbumRef.Name ?? ""); f1 = MotorBusqueda.Normaliza(si.AlbumRef.Artist ?? ""); f3 = generoDe(si.AlbumRef);
+                }
+                else if (k == 2 && si.TrackRef != null)
+                {
+                    f0 = MotorBusqueda.Normaliza(RocolaOsB2QuitaPista(si.TrackRef.Title ?? "")); f1 = MotorBusqueda.Normaliza(si.TrackRef.Artist ?? "");
+                    f2 = si.AlbumRef != null ? MotorBusqueda.Normaliza(si.AlbumRef.Name ?? "") : null;
+                    f3 = gen(si.TrackRef.Genre) ?? generoDe(si.AlbumRef);
+                }
+                a.Agrega(k < 0 || k > 2 ? 2 : k, 0f, true, f0, f1, f2, f3);
+                if (k == 0 && !string.IsNullOrEmpty(si.Display) && !porArtista.ContainsKey(si.Display)) porArtista[si.Display] = i;
+                if (k == 2 && si.TrackRef != null && !string.IsNullOrEmpty(si.TrackRef.Path) && !porRuta.ContainsKey(si.TrackRef.Path)) porRuta[si.TrackRef.Path] = i;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                SearchItem si = foto[i]; int d;
+                string ar = si.Kind == 1 && si.AlbumRef != null ? si.AlbumRef.Artist : si.Kind == 2 && si.TrackRef != null ? si.TrackRef.Artist : null;
+                if (!string.IsNullOrEmpty(ar) && porArtista.TryGetValue(ar, out d)) a.PonDueno(i, d);
+            }
+            B2Indice ix = a.Cierra();
+            ix.NombreDe = delegate (int i) { return RocolaOsB2Nombre(foto[i]); };
+            ix.DeDe = delegate (int i)
+            {
+                SearchItem si = foto[i];
+                return si.Kind == 1 && si.AlbumRef != null ? si.AlbumRef.Artist : si.Kind == 2 && si.TrackRef != null ? si.TrackRef.Artist : null;
+            };
+            return ix;
+        }
+        // el nombre de una cosa como se muestra: el artista, el disco o el titulo de la cancion (sin su numero de pista)
+        private static string RocolaOsB2Nombre(SearchItem si)
+        {
+            if (si.Kind == 0) return si.Display;
+            if (si.Kind == 1) return si.AlbumRef != null ? si.AlbumRef.Name : si.Display;
+            return si.TrackRef != null ? RocolaOsB2QuitaPista(si.TrackRef.Title ?? "").Trim() : si.Display;
+        }
+        // «03 - Titulo» -> «Titulo» (lo mismo que hace XP con el numero de pista al buscar: MotorBusqueda.PrefijoPista)
+        internal static string RocolaOsB2QuitaPista(string t)
+        {
+            if (!MotorBusqueda.PrefijoPista(t)) return t;
+            int i = 0;
+            while (i < t.Length && char.IsWhiteSpace(t[i])) i++;
+            if (i < t.Length && t[i] == '-') i++;
+            while (i < t.Length && t[i] >= '0' && t[i] <= '9') i++;
+            while (i < t.Length && char.IsWhiteSpace(t[i])) i++;
+            if (i < t.Length) i++;          // el signo de despues del numero
+            while (i < t.Length && char.IsWhiteSpace(t[i])) i++;
+            return i < t.Length ? t.Substring(i) : t;
+        }
+
+        // LO PEDIDO, llevado a la fama de cada cosa (0 a 150): 30 x log2(1 + veces), como lo hacia Popular() del buscador flexible del programa retirado.
+        // Una cancion: sus veces (y las de la semana, doble) mas un cuarto de lo de su artista; un artista: sus veces y las de la semana de sus canciones;
+        // un disco: la mitad de lo de su artista.
+        private static float RocolaOsB2Pop(int n) { return n <= 0 ? 0f : Math.Min(150f, 30f * (float)Math.Log(1.0 + n, 2.0)); }
+        private void RocolaOsB2Fama(B2Indice ix, bool fuerza)
+        {
+            long ahora = Environment.TickCount64;
+            int cuentas = songCounts.Count * 31 + artistCounts.Count;
+            if (!fuerza && ahora - rocolaOsB2FamaMs < 15000 && cuentas == rocolaOsB2FamaCuentas) return;
+            rocolaOsB2FamaMs = ahora; rocolaOsB2FamaCuentas = cuentas;
+            int N = ix.N;
+            int[] cancion = new int[N], semanaC = new int[N], artistaN = new int[N], artistaSem = new int[N];
+            foreach (KeyValuePair<string, int> kv in songCounts) { int i; if (rocolaOsB2PorRuta.TryGetValue(kv.Key, out i)) cancion[i] = kv.Value; }
+            foreach (KeyValuePair<string, int> kv in artistCounts) { int i; if (rocolaOsB2PorArtista.TryGetValue(kv.Key, out i)) artistaN[i] = kv.Value; }
+            Dictionary<string, int> sem = null;
+            try { sem = RocolaOs.Activo ? RocolaOsCuentaTop(songCounts) : null; } catch { sem = null; }
+            if (sem != null && !ReferenceEquals(sem, songCounts))
+                foreach (KeyValuePair<string, int> kv in sem)
+                {
+                    int i; if (!rocolaOsB2PorRuta.TryGetValue(kv.Key, out i)) continue;
+                    semanaC[i] = kv.Value;
+                    int d = ix.Dueno[i]; if (d >= 0) artistaSem[d] += kv.Value;
+                }
+            float[] f = new float[N];
+            for (int i = 0; i < N; i++)
+            {
+                int d = ix.Dueno[i];
+                if (ix.Tipo[i] == 0) f[i] = RocolaOsB2Pop(artistaN[i] + 2 * artistaSem[i]);
+                else if (ix.Tipo[i] == 2)
+                {
+                    float de = d >= 0 ? RocolaOsB2Pop(artistaN[d] + 2 * artistaSem[d]) : 0f;
+                    f[i] = Math.Min(150f, RocolaOsB2Pop(cancion[i] + 2 * semanaC[i]) + 0.25f * de);
+                }
+                else f[i] = d >= 0 ? RocolaOsB2Pop(artistaN[d] / 2 + artistaSem[d]) : 0f;
+            }
+            ix.Fama = f;
+        }
+
+        // g660: las 40 mejores de lo escrito en res. false si el motor nuevo no manda (apagado, sin ROCOLA_OS, el indice sin listo o ya viejo): XP hace lo suyo
+        private bool RocolaOsBuscador2Calcula(string query, List<SearchItem> res)
+        {
+            rocolaOsB2Hizo = false;
+            if (!RocolaOs.Activo || !rocolaOsB2Listo) return false;
+            B2Indice ix = rocolaOsB2Ix; SearchItem[] items = rocolaOsB2Items;
+            if (ix == null || items == null || items.Length != searchIndex.Count || (items.Length > 0 && !ReferenceEquals(items[0], searchIndex[0]) && !ReferenceEquals(items[items.Length - 1], searchIndex[items.Length - 1]))) return false;
+            if (!RocolaOsBuscador2.Activa) return false;
+            try
+            {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                B2Consulta c = RocolaOsBuscador2.Prepara(query);
+                if (c.Vacio) return false;
+                RocolaOsB2Fama(ix, false);
+                B2Analisis an = ix.Busca(c, RocolaOsB2Pide, true);
+                // el orden: lo que casa mejor (B5); si lo escrito es un artista, primero el y enseguida sus canciones mas pedidas (B6)
+                int artista; int[] orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista);
+                for (int i = 0; i < orden.Length; i++) res.Add(items[orden[i]]);
+                // todos los aciertos: lo que dice la casilla («N resultados») y lo que leen las mezclas (lastMatches.Count)
+                rocolaOsB2Lista.Clear();
+                if (rocolaOsB2Lista.Capacity < an.NTodos) rocolaOsB2Lista.Capacity = an.NTodos;
+                for (int i = 0; i < an.NTodos; i++) rocolaOsB2Lista.Add(items[an.Todos[i]]);
+                if (artista >= 0)   // (sus canciones y el van aunque no casaran con lo escrito: el total las cuenta)
+                    for (int i = 0; i < orden.Length; i++) { SearchItem s = items[orden[i]]; if (!rocolaOsB2Lista.Contains(s)) rocolaOsB2Lista.Add(s); }
+                rocolaOsB2Hizo = true;
+                RocolaOsBuscador2.Midio((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency, c.Texto, an.Total);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                RocolaOs.Falla(RocolaOsBuscador2.Funcion, "buscar", ex);
+                res.Clear(); rocolaOsB2Hizo = false;
+                return false;   // (lo de XP, con res vacia como la dejo antes de llamar)
+            }
+        }
+
+        // g664: PARA LAS PRUEBAS. Con ROCOLA_BUSCADOR2_VUELCA=archivo, apunta (una linea por busqueda: «consulta<TAB>cuantas<TAB>Tipo:Nombre;;Tipo:Nombre...») la lista de
+        // resultados que quedo, con la funcion encendida o apagada y tambien sin ROCOLA_OS: asi la bateria compara «las mismas 40 y en el mismo orden» de XP y del buscador
+        // apagado. Sin la variable (lo de siempre) no hace nada: se lee una sola vez.
+        private static string rocolaOsB2VuelcaRuta; private static bool rocolaOsB2VuelcaLeida;
+        private void RocolaOsBuscador2Vuelca(string query)
+        {
+            if (!rocolaOsB2VuelcaLeida) { rocolaOsB2VuelcaLeida = true; try { rocolaOsB2VuelcaRuta = Environment.GetEnvironmentVariable("ROCOLA_BUSCADOR2_VUELCA"); } catch { } }
+            if (string.IsNullOrEmpty(rocolaOsB2VuelcaRuta)) return;
+            try
+            {
+                List<SearchItem> r = searchOverlay.Results;
+                System.Text.StringBuilder sb = new System.Text.StringBuilder();
+                sb.Append(query).Append('\t').Append(r == null ? 0 : r.Count).Append('\t');
+                if (r != null) for (int i = 0; i < r.Count; i++) { if (i > 0) sb.Append(";;"); sb.Append(r[i].Kind).Append(':').Append(r[i].Display); }
+                sb.Append('\n');
+                System.IO.File.AppendAllText(rocolaOsB2VuelcaRuta, sb.ToString());
+            }
+            catch { }
+        }
+
+        // g661: lo que queda en lastMatches (null si el motor nuevo no hizo la busqueda)
+        private List<SearchItem> RocolaOsBuscador2Aciertos()
+        {
+            if (!rocolaOsB2Hizo) return null;
+            rocolaOsB2Hizo = false;
+            return rocolaOsB2Lista;
+        }
+    }
+}
+#endif

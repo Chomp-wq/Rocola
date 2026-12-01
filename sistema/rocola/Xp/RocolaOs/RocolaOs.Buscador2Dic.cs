@@ -1,0 +1,224 @@
+// EL BUSCADOR NUEVO, EL DICCIONARIO (B8; Rocola OS, encargo M): lo que sirve para SUGERIR y CORREGIR sin internet, aparte de la biblioteca del disco (que es
+// el indice mismo de los resultados). Dos indices mas del mismo tipo (B2Indice):
+//   - EL CATALOGO ABIERTO de la pared (RocolaOsPgDescarga.Actual: 44 014 artistas con su fama y su genero y 182 418 discos): se indexa en un hilo de
+//     fondo (nice 19) cuando llega un catalogo nuevo o cambia; solo lee el byte[] del catalogo (no copia nombres: guarda donde empieza cada uno para
+//     mostrarlo). Nunca es un resultado de la busqueda: solo da sugerencias y correcciones. Sin catalogo bajado, sin este indice.
+//   - LO APRENDIDO de lo que Spotify contesto (RocolaOsBuscador2.Aprende): en memoria, como mucho 7 dias y 20 000 nombres, nada al disco. Se rehace en
+//     un hilo de fondo unos 1,5 s despues del ultimo Aprende.
+// Con RocolaOsBuscador2.Sincrono (las pruebas, que corren en un inicializador sin otros hilos) todo se arma en el momento.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Threading;
+
+namespace Rocola
+{
+    internal static class RocolaOsBuscador2Dic
+    {
+        internal const int MaxAprendidos = 20000;
+        internal static readonly TimeSpan VidaAprendido = TimeSpan.FromDays(7);
+
+        // ---------- el catalogo ----------
+        private static object catDe; private static bool catArmando;
+        internal static long CatalogoMs; internal static long CatalogoBytes; internal static string CatalogoEstado = "sin catalogo";
+        // se llama seguido y es barato: si el catalogo de la pared cambio (o llego), lo indexa
+        internal static void Mira()
+        {
+            Form1.RocolaOsPgCatalogo c = null;
+            try { c = Form1.RocolaOsPgDescarga.Actual; } catch { }
+            if (ReferenceEquals(c, Volatile.Read(ref catDe))) { MiraAprendido(); return; }
+            if (c == null) { Volatile.Write(ref catDe, null); RocolaOsBuscador2.PonCatalogo(null); CatalogoEstado = "sin catalogo"; MiraAprendido(); return; }
+            lock (typeof(RocolaOsBuscador2Dic))
+            {
+                if (catArmando) { MiraAprendido(); return; }
+                catArmando = true;
+            }
+            Form1.RocolaOsPgCatalogo cat = c;
+            Action trabajo = delegate
+            {
+                try { ArmaCatalogo(cat); }
+                catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "indexar el catalogo", ex); }
+                finally { lock (typeof(RocolaOsBuscador2Dic)) catArmando = false; }
+            };
+            if (RocolaOsBuscador2.Sincrono) trabajo(); else RocolaOs.Hilo("buscador2-catalogo", trabajo);
+            MiraAprendido();
+        }
+        internal static void ArmaCatalogo(Form1.RocolaOsPgCatalogo cat)
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            B2Indice ix = ArmaDe(cat.Datos);
+            Volatile.Write(ref catDe, cat);
+            RocolaOsBuscador2.PonCatalogo(ix);
+            CatalogoMs = (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            CatalogoBytes = ix.Bytes();
+            CatalogoEstado = ix.N + " cosas, " + ix.NPal + " palabras";
+            RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el catalogo en el diccionario: " + ix.N + " cosas (artistas y discos), " + ix.NPal + " palabras, " + CatalogoMs + " ms, unos "
+                + (CatalogoBytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB");
+        }
+
+        // LOS NOMBRES DE UN CATALOGO (el formato I8 de RocolaOs.ParedGenerosCatalogo.cs: A artista, D disco de su artista) puestos en un indice.
+        // Una linea «A» lleva nombre, genero y fama; una «D», el nombre del disco. La fama (un numero grande: oyentes) se lleva a 0 a 150 por su logaritmo.
+        internal static B2Indice ArmaDe(byte[] d)
+        {
+            B2Indice.Armador a = new B2Indice.Armador();
+            List<int> ini = new List<int>(262144), largo = new List<int>(262144);
+            int[] lim = new int[16];
+            int pos = 0, n = d.Length; bool cabecera = false;
+            int art = -1; string artNorm = "", genNorm = ""; float famaArt = 0;
+            while (pos < n)
+            {
+                int fin = Array.IndexOf(d, (byte)'\n', pos);
+                if (fin < 0) fin = n;
+                int f = fin;
+                if (f > pos && d[f - 1] == (byte)'\r') f--;
+                if (f > pos + 1)
+                {
+                    if (!cabecera) cabecera = true;   // (la linea de cabecera: «#rocola-catalogo...»)
+                    else if (d[pos + 1] == (byte)'\t' && (d[pos] == (byte)'A' || d[pos] == (byte)'D'))
+                    {
+                        int k = Campos(d, pos, f, lim);
+                        if (k >= 2 && lim[3] > lim[2])
+                        {
+                            int s = lim[2], l = lim[3] - lim[2];
+                            string nombre = Encoding.UTF8.GetString(d, s, l);
+                            string nn = MotorBusqueda.Normaliza(nombre);
+                            if (d[pos] == (byte)'A')
+                            {
+                                if (nn.Length == 0) art = -1;
+                                else
+                                {
+                                    string g = k > 2 ? Encoding.UTF8.GetString(d, lim[4], lim[5] - lim[4]) : "";
+                                    long fama = 0; if (k > 3) long.TryParse(Encoding.UTF8.GetString(d, lim[6], lim[7] - lim[6]), NumberStyles.Integer, CultureInfo.InvariantCulture, out fama);
+                                    genNorm = MotorBusqueda.Normaliza(g); artNorm = nn;
+                                    famaArt = (float)Math.Min(150.0, 25.0 * Math.Log10(1.0 + Math.Max(0L, fama)));
+                                    art = a.Agrega(0, famaArt, false, nn, null, null, genNorm);
+                                    ini.Add(s); largo.Add(l);
+                                }
+                            }
+                            else if (art >= 0 && nn.Length > 0)
+                            {
+                                int disco = a.Agrega(1, famaArt * 0.9f, false, nn, artNorm, null, genNorm);
+                                a.PonDueno(disco, art);
+                                ini.Add(s); largo.Add(l);
+                            }
+                        }
+                    }
+                }
+                pos = fin + 1;
+            }
+            B2Indice ix = a.Cierra();
+            int[] si = ini.ToArray(), sl = largo.ToArray();
+            ix.NombreDe = i => Encoding.UTF8.GetString(d, si[i], sl[i]).Trim();
+            ix.DeDe = i => ix.Tipo[i] == 0 ? null : (ix.Dueno[i] >= 0 ? Encoding.UTF8.GetString(d, si[ix.Dueno[i]], sl[ix.Dueno[i]]).Trim() : null);
+            return ix;
+        }
+        // los campos de un renglon [ini, fin): sus limites (inicio, fin de cada uno)
+        private static int Campos(byte[] b, int ini, int fin, int[] lim)
+        {
+            int n = 0, s = ini;
+            for (int i = ini; i <= fin && n * 2 + 1 < lim.Length; i++)
+                if (i == fin || b[i] == (byte)'\t') { lim[n * 2] = s; lim[n * 2 + 1] = i; n++; s = i + 1; }
+            return n;
+        }
+
+        // ---------- lo aprendido de Spotify ----------
+        private sealed class Ap { internal B2Aprendido A; internal long Ticks; }
+        private static readonly object cerrojoA = new object();
+        private static readonly Dictionary<string, Ap> aprendido = new Dictionary<string, Ap>(StringComparer.Ordinal);
+        private static bool aprSucio, aprEnEspera; private static long aprUltimoCambioMs;
+        internal static long AprendidosCuenta { get { lock (cerrojoA) return aprendido.Count; } }
+        internal static Func<long> Reloj = delegate { return DateTime.UtcNow.Ticks; };   // (las pruebas lo adelantan para ver caducar lo aprendido)
+
+        internal static void Aprende(B2Aprendido[] nombres)
+        {
+            if (nombres == null || nombres.Length == 0) return;
+            try
+            {
+                long ahora = Reloj();
+                lock (cerrojoA)
+                {
+                    foreach (B2Aprendido x in nombres)
+                    {
+                        if (string.IsNullOrWhiteSpace(x.Nombre)) continue;
+                        int tipo = x.Tipo < 0 ? 0 : x.Tipo > 2 ? 2 : x.Tipo;
+                        string k = tipo + "|" + MotorBusqueda.Normaliza(x.Nombre) + "|" + (tipo == 0 ? "" : MotorBusqueda.Normaliza(x.De ?? ""));
+                        Ap p;
+                        if (!aprendido.TryGetValue(k, out p)) { p = new Ap(); aprendido[k] = p; }
+                        p.A = new B2Aprendido { Tipo = tipo, Nombre = x.Nombre.Trim(), De = x.De == null ? null : x.De.Trim(), Disco = x.Disco }; p.Ticks = ahora;
+                    }
+                    if (aprendido.Count > MaxAprendidos)
+                    {   // lo mas viejo sale primero
+                        List<KeyValuePair<string, Ap>> l = new List<KeyValuePair<string, Ap>>(aprendido);
+                        l.Sort(delegate (KeyValuePair<string, Ap> a, KeyValuePair<string, Ap> b) { return a.Value.Ticks.CompareTo(b.Value.Ticks); });
+                        for (int i = 0; i < l.Count - MaxAprendidos; i++) aprendido.Remove(l[i].Key);
+                    }
+                    aprSucio = true; aprUltimoCambioMs = Environment.TickCount64;
+                }
+                if (RocolaOsBuscador2.Sincrono) { ReconstruyeAprendido(); return; }
+                ProgramaAprendido();
+            }
+            catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "aprender", ex); }
+        }
+        private static void ProgramaAprendido()
+        {
+            lock (cerrojoA) { if (aprEnEspera) return; aprEnEspera = true; }
+            RocolaOs.Hilo("buscador2-aprendido", delegate
+            {
+                try
+                {
+                    while (true)
+                    {
+                        long falta;
+                        lock (cerrojoA) falta = 1500 - (Environment.TickCount64 - aprUltimoCambioMs);
+                        if (falta <= 0) break;
+                        Thread.Sleep((int)Math.Min(falta, 1500));
+                    }
+                    ReconstruyeAprendido();
+                }
+                finally { lock (cerrojoA) aprEnEspera = false; }
+            });
+        }
+        // por si el ultimo Aprende quedo sin construir (se llama con Mira)
+        private static void MiraAprendido()
+        {
+            bool hace; lock (cerrojoA) hace = aprSucio && !aprEnEspera;
+            if (hace) { if (RocolaOsBuscador2.Sincrono) ReconstruyeAprendido(); else ProgramaAprendido(); }
+        }
+        internal static void ReconstruyeAprendido()
+        {
+            List<B2Aprendido> l = new List<B2Aprendido>();
+            lock (cerrojoA)
+            {
+                long limite = Reloj() - VidaAprendido.Ticks;
+                List<string> viejos = null;
+                foreach (KeyValuePair<string, Ap> kv in aprendido)
+                {
+                    if (kv.Value.Ticks < limite) { if (viejos == null) viejos = new List<string>(); viejos.Add(kv.Key); }
+                    else l.Add(kv.Value.A);
+                }
+                if (viejos != null) foreach (string k in viejos) aprendido.Remove(k);
+                aprSucio = false;
+            }
+            if (l.Count == 0) { RocolaOsBuscador2.PonAprendido(null); return; }
+            B2Indice.Armador a = new B2Indice.Armador();
+            for (int i = 0; i < l.Count; i++)
+            {
+                B2Aprendido x = l[i];
+                string f0 = MotorBusqueda.Normaliza(x.Nombre);
+                if (f0.Length == 0) continue;
+                a.Agrega(x.Tipo, 40f, false, f0, x.Tipo == 0 ? null : MotorBusqueda.Normaliza(x.De ?? ""), x.Tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null, null);
+            }
+            B2Indice ix = a.Cierra();
+            B2Aprendido[] copia = l.ToArray();
+            // (las cosas con nombre vacio no entraron: se cuentan los que si, en orden)
+            int[] cuales = new int[ix.N]; int c = 0;
+            for (int i = 0; i < copia.Length; i++) if (MotorBusqueda.Normaliza(copia[i].Nombre).Length > 0) cuales[c++] = i;
+            ix.NombreDe = i => copia[cuales[i]].Nombre;
+            ix.DeDe = i => ix.Tipo[i] == 0 ? null : copia[cuales[i]].De;
+            RocolaOsBuscador2.PonAprendido(ix);
+        }
+        // las pruebas: olvida todo lo aprendido
+        internal static void OlvidaAprendido() { lock (cerrojoA) { aprendido.Clear(); aprSucio = false; } RocolaOsBuscador2.PonAprendido(null); }
+    }
+}

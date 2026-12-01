@@ -1,0 +1,22 @@
+# consulta<TAB>cuantas primeras<TAB>lo que tiene que salir entre ellas (;;)<TAB>de que regla (la biblioteca chica de CargaRica: discos, generos y lo pedido)
+metalika	3	[Metallica]	B1 una falta en 8 letras
+enter sandmam	3	Enter Sandman (Metallica)	B1 una falta
+nothing els matters	3	Nothing Else Matters (Metallica)	B1 falta en una palabra y el resto literal
+tu carsel	3	Tu Carcel (Los Bukis)	B2 c y s suenan igual
+kiereme	3	Quiereme (Los Bukis)	B2 k y qu
+los angeles azules	3	[Los Angeles Azules]	el nombre entero
+angeles	3	[Los Angeles Azules]	una palabra del nombre
+grupero	4	[Los Bukis];;Tu Carcel (Los Bukis)	el genero
+cumbia	6	[Celso Pina];;[Los Angeles Azules];;Cumbia Sobre el Rio (Celso Pina)	el genero y una cancion con la palabra
+black album	3	Black Album (Metallica)	el disco
+bidi	3	Bidi Bidi Bom Bom (Selena)	principio de palabra
+volver volver	3	Volver Volver (Vicente Fernandez)	un disco por su nombre
+el triste jose	3	El Triste (Jose Jose)	cancion y artista
+triste de jose	3	El Triste (Jose Jose)	palabras vacias de sobra o de menos
+losbukis	3	[Los Bukis]	pegadas
+metalica entre sandman	5	Enter Sandman (Metallica)	faltas en dos palabras
+jose	3	[Jose Jose]	el artista primero
+selena amor	5	Amor Prohibido (Selena)	artista y palabra del disco
+bom bom selena	5	Bidi Bidi Bom Bom (Selena)	en otro orden
+zzzzz	5	-	lo que no existe no sale
+xx	5	-	dos letras que no estan en nada

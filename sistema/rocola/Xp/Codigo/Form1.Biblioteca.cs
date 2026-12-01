@@ -1598,7 +1598,7 @@ namespace Rocola
 
         private void BuildSearchIndex()
         {
-            ClearRecentQueries();
+            RocolaOsBuscador2Invalida(); ClearRecentQueries();   // ROCOLA OS g662: (XP) ClearRecentQueries(); — el buscador nuevo: el indice de su motor ya no vale, XP rehace el suyo (RocolaOs/RocolaOs.Buscador2Form.cs; sin ROCOLA_OS no hace nada)
             lastQuery = null; lastMatches = null;
             if (bolsaLetra != null) bolsaLetra.Clear();
             searchPostings = null;
@@ -1639,7 +1639,7 @@ namespace Rocola
             // por entrada, y cada entrada solo depende de su propio texto: se puede repartir. Va aparte del
             // bucle de arriba a proposito, para que el indice quede armado y en orden ANTES de repartir.
             ClavesDelIndice();
-            BuildSearchPostings();
+            BuildSearchPostings(); RocolaOsBuscador2Arma();   // ROCOLA OS g663: (XP) BuildSearchPostings(); — el buscador nuevo arma el indice de su motor en un hilo de fondo con el de XP ya hecho (RocolaOs/RocolaOs.Buscador2Form.cs; sin ROCOLA_OS o con buscador2 apagada no hace nada)
         }
 
         // LAS CLAVES DEL BUSCADOR, REPARTIDAS ENTRE LOS NUCLEOS.
@@ -2764,7 +2764,7 @@ namespace Rocola
             }
             string q = MotorBusqueda.Normaliza(query);
             List<SearchItem> res = new List<SearchItem>();
-            if (q.Length > 0)
+            if (q.Length > 0 && !RocolaOsBuscador2Calcula(query, res))   // ROCOLA OS g660: (XP) if (q.Length > 0) — con el buscador nuevo encendido y su indice listo, el motor de RocolaOs/RocolaOs.Buscador2*.cs deja las 40 mejores en res y lo de XP no corre (faltas, como suena, apodos, orden por lo pedido); si no, false y XP bit a bit
             {
                 // OPTIMIZACION (busqueda): partes derivadas de la consulta calculadas UNA vez por tecla,
                 // no por cada candidato del indice.
@@ -2852,10 +2852,10 @@ namespace Rocola
                 // La tecla siguiente sigue teniendo TODAS las coincidencias para acotar,
                 // no solo las visibles; sus puntos se calculan con la nueva consulta.
             }
-            else { lastMatches = null; lastQuery = null; lastMatchesApproximate = false; }
+            else { lastMatches = RocolaOsBuscador2Aciertos(); lastQuery = null; lastMatchesApproximate = false; }   // ROCOLA OS g661: (XP) else { lastMatches = null; lastQuery = null; lastMatchesApproximate = false; } — con el motor nuevo, lastMatches queda con todos los aciertos (su Count es el total de la casilla) y lastQuery en null; sin el, null como XP (RocolaOs/RocolaOs.Buscador2Form.cs)
             CuentaResultados(query, (lastMatches != null ? lastMatches.Count : 0) + RocolaOsLetrasResultados(query, res));   // la casilla del buscador con portadas lo dice   // ROCOLA OS g114: (XP) CuentaResultados(query, lastMatches != null ? lastMatches.Count : 0);   // la casilla del buscador con portadas lo dice — buscar por la letra: lo de Genius delante y lo de la letra de tus MP3 detras, en la misma lista de XP y antes de g40, y la casilla los cuenta (RocolaOs/RocolaOs.Letras.cs; sin ROCOLA_OS o con las dos apagadas, 0 sin tocar res)
             searchOverlay.Results = RocolaOsSpotifyCatalogoResultados(query, res);   // ROCOLA OS g40: (XP) searchOverlay.Results = res; — con el modo Spotify, sus canciones, discos y artistas como resultados mas de la misma lista, debajo de las primeras de XP (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, res tal cual)
-            searchOverlay.Invalidate();
+            RocolaOsBuscador2Vuelca(query); searchOverlay.Invalidate();   // ROCOLA OS g664: (XP) searchOverlay.Invalidate(); — para las pruebas: con ROCOLA_BUSCADOR2_VUELCA=archivo, apunta lo que quedo en la lista de resultados de cada busqueda (tambien sin ROCOLA_OS: la prueba compara la de XP con la del buscador apagado); sin esa variable no hace nada (RocolaOs/RocolaOs.Buscador2Form.cs)
         }
 
         // El orden en que se ensenan los resultados: primero el que mejor casa, a igualdad antes el artista
