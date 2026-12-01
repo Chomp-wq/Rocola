@@ -1781,7 +1781,7 @@ namespace Rocola
             // marca: 0 = normal, 1 = pedida (verde), 2 = sonando ahora (ambar)
             private void PintaNumero(SKCanvas g, bool copia, Filtro filtro, bool medio, int v, float cx, float cy, int marca)   // EN LINUX: el lienzo de Skia y lo que pesa aqui del estado del que llama (copia, filtro y medio pixel)
             {
-                SKBitmap[] set = (marca == 2) ? bmpDigSon : (marca == 1) ? bmpDigCola : bmpDig;   // EN LINUX: SKBitmap
+                SKBitmap[] set = RocolaOsDoradoCifras((marca == 2) ? bmpDigSon : (marca == 1) ? bmpDigCola : bmpDig, marca);   // EN LINUX: SKBitmap   // ROCOLA OS g665: (XP) SKBitmap[] set = (marca == 2) ? bmpDigSon : (marca == 1) ? bmpDigCola : bmpDig;   // EN LINUX: SKBitmap — en el disco dorado abierto, las cifras van oscuras sobre su circulo de oro, como en la maqueta (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas discos y las pedidas o la que suena, las de XP)
                 if (set == null) return;
                 if (v < 0) v = 0;
                 int cifras = (v < 10) ? 1 : (v < 100) ? 2 : (v < 1000) ? 3 : 4;

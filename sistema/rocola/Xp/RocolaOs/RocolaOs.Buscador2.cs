@@ -40,6 +40,11 @@
 //   Aprende(B2Aprendido[] nombres)
 //       Lo que Spotify contesto (artistas, discos y canciones con su artista) para que el diccionario sugiera y corrija con ello: EN MEMORIA, como
 //       mucho 7 dias y 20 000 nombres (lo mas viejo sale primero); nada se escribe al disco (de eso se ocupa quien llame). Vale a los pocos segundos.
+//   Form1.RocolaOsBuscador2Fila(SearchItem, out B2Fila) (RocolaOs.Buscador2Form.cs)
+//       Lo que el motor dijo de cada tarjeta del disco de la ULTIMA busqueda (las que dejo en la lista de resultados): {Rel, Pts, Fija, Puesto}. Fija: va
+//       delante por B6 (lo escrito es un artista: el y sus canciones mas pedidas), sin mirar sus puntos; Puesto: su lugar en la lista del motor. Con
+//       esto quien mezcla lo de Spotify (Puntua) pone todo en un solo orden: las fijas delante en su orden y lo demas por Pts. false si esa tarjeta no
+//       es de la ultima busqueda del motor (la puso otro: la letra, un atajo) o si la busqueda la hizo XP (Form1.RocolaOsBuscador2Mando dice cual).
 //   Dudoso = 0,42 (el margen de motor.js: una cosa con relevancia menor que la mejor menos esto no cuenta si no casa literal).
 //   Fuentes del diccionario: la biblioteca del disco (el mismo indice de los resultados), el CATALOGO ABIERTO de la pared (RocolaOsPgDescarga.Actual:
 //   solo sugiere y corrige, nunca es un resultado; se indexa en un hilo de fondo, sin copiar sus nombres: leen del mismo byte[] del catalogo) y lo
@@ -60,6 +65,7 @@ namespace Rocola
     internal struct B2Puntos { internal bool Casa; internal double Relevancia, Puntos; internal bool Exacto; }
     internal struct B2Aprendido { internal int Tipo; internal string Nombre, De, Disco; }
     internal struct B2Sugerencia { internal string Texto, De; internal int Tipo; }
+    internal struct B2Fila { internal double Rel, Pts; internal bool Fija; internal int Puesto; }
     internal sealed class B2Interpretacion
     {
         internal string Limpio = "", Buscado = "", Apodo, Corregido, Artista, ParaSpotify = "";
@@ -254,9 +260,11 @@ namespace Rocola
         // =========================================================== la lista de resultados ===========================================================
         // LA LISTA EN SU ORDEN FINAL (hasta `mostrar` cosas): lo que casa mejor (B5); si lo escrito es un artista (B6), primero el y enseguida sus canciones mas
         // pedidas (hasta 7), y despues lo demas. `artista`: la cosa de ese artista o -1.
-        internal static int[] ListaFinal(B2Indice ix, B2Consulta c, B2Analisis an, int mostrar, out int artista)
+        internal static int[] ListaFinal(B2Indice ix, B2Consulta c, B2Analisis an, int mostrar, out int artista) { int fijas; return ListaFinal(ix, c, an, mostrar, out artista, out fijas); }
+        // `fijas`: cuantas de las primeras van fijas delante por B6 (el artista y sus canciones), sin mirar sus puntos; 0 si lo escrito no es un artista
+        internal static int[] ListaFinal(B2Indice ix, B2Consulta c, B2Analisis an, int mostrar, out int artista, out int fijas)
         {
-            artista = -1;
+            artista = -1; fijas = 0;
             if (an == null || !an.HayMejor) return new int[0];
             int[] suyas = null;
             B2Hit m = an.Mejor, art = default(B2Hit); bool hay = false;
@@ -268,6 +276,7 @@ namespace Rocola
             {
                 r.Add(artista);
                 for (int i = 0; i < suyas.Length && r.Count < mostrar; i++) r.Add(suyas[i]);
+                fijas = r.Count;
             }
             for (int i = 0; i < an.Top.Length && r.Count < mostrar; i++)
             {

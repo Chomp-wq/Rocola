@@ -17,7 +17,9 @@
 //     dibujado como un disco cualquiera: «ARTISTA - Lo mejor» con la foto del artista de portada, sin halo ni dorado.
 //   - LA CUOTA: 2 peticiones de 10 al entrar (3 o 4 solo si el filtro lo pide); la primera se adelanta si la casilla se queda elegida (g52). Se
 //     usa la memoria de paginas de siempre (RocolaOsSpotifyCatalogoApi.PaginaYa): su duracion no cambia aqui.
-// Ganchos: g670 (el rotulo), g671 (el titulo del disco abierto), g672 (los halos; RocolaOs.DiscoDoradoCubierta.cs), g673 (la cancion tuya con su disco).
+// Ganchos: g670 (el rotulo), g671 (el titulo del disco abierto), g672 (el destello y donde va el aura), g673 (la cancion tuya con su disco), g674 (el
+// aura, detras de la rejilla), g675 (el contorno dorado de la elegida), g676 (el rotulo en dorado), g677 (la ficha), g678 (el renglon de debajo del
+// titulo), g679 (los circulos de oro de la lista) y g665 (sus cifras oscuras); los de dibujo, en RocolaOs.DiscoDoradoCubierta.cs.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -74,6 +76,7 @@ namespace Rocola
         // g678); los demas, el de XP y en blanco
         internal static volatile bool RocolaOsDoradoAbierto;
         private static readonly Color RocolaOsDoradoClaro = Color.FromArgb(0xff, 0xf1, 0xb8), RocolaOsDoradoOro = Color.FromArgb(0xf4, 0xc5, 0x42);
+        // (con un video, g671 la llama con a = null: el titulo de XP, en blanco y sin lo dorado de la lista, aunque el disco abierto antes fuera el dorado)
         private string RocolaOsDoradoTitulo(Album a, string deXp)
         {
             string n = RocolaOsDoradoNombre(a);

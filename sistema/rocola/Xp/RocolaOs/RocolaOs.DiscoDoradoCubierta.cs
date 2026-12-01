@@ -148,9 +148,10 @@ namespace Rocola
             long t = Environment.TickCount64;
             double late = 0.5 + 0.5 * Math.Sin(t * (2 * Math.PI / 2800.0));     // 2,8 s
             bool elegida = albumView.Selected == 0;
-            RocolaOsDoradoAuraDatos.Cx = r.Left + r.Width / 2f; RocolaOsDoradoAuraDatos.Cy = r.Top + r.Height / 2f;
             float margen = Math.Max(34f, Math.Min(r.Width, r.Height) * 0.5f);          // hasta donde llega la luz fuera de la casilla
-            RocolaOsDoradoAuraDatos.Rx = r.Width / 2f + margen; RocolaOsDoradoAuraDatos.Ry = r.Height / 2f + margen;
+            float sube = margen * 0.32f;                                               // por abajo llega menos: el rotulo de la casilla (dorado sobre el cielo) tiene que leerse
+            RocolaOsDoradoAuraDatos.Cx = r.Left + r.Width / 2f; RocolaOsDoradoAuraDatos.Cy = r.Top + r.Height / 2f - sube;
+            RocolaOsDoradoAuraDatos.Rx = r.Width / 2f + margen; RocolaOsDoradoAuraDatos.Ry = r.Height / 2f + margen - sube;
             RocolaOsDoradoAuraDatos.Argb = (uint)Color.FromArgb((int)(elegida ? 225 + 30 * late : 165 + 90 * late), 255, 196, 52).ToArgb();
             RocolaOsDoradoAuraDatos.Has = true; RocolaOsDoradoAuraDatos.Tinte = elegida;
             double k = (t % 3600) / 3600.0;                                     // 3,6 s: el destello cruza en el primer 28 %
@@ -186,6 +187,25 @@ namespace Rocola
                 }
                 rocolaOsDorCirc = b; rocolaOsDorLado = w * 4096 + h;
                 return b;
+            }
+            // g665 (Form1.Vistas.cs, PintaNumero): las cifras del numero de cada fila del disco dorado abierto, OSCURAS sobre su circulo de oro (la maqueta:
+            // las claras de XP no se leian sobre el dorado). Solo las filas sin marca: una pedida o la que suena llevan su circulo y sus cifras de XP.
+            // Se hornean una vez, con la misma letra que las de XP, y otra vez si XP rehace las suyas (cambio de medida)
+            private SKBitmap[] rocolaOsDorDig, rocolaOsDorDigDe;
+            private SKBitmap[] RocolaOsDoradoCifras(SKBitmap[] deXp, int marca)
+            {
+                if (marca != 0 || !RocolaOsDoradoAbierto || deXp == null || fNum == null) return deXp;
+                if (rocolaOsDorDig == null || !ReferenceEquals(rocolaOsDorDigDe, deXp))
+                {
+                    try
+                    {
+                        SueltaBitmaps(ref rocolaOsDorDig);
+                        int w, h; HorneaCifras(fNum, Color.FromArgb(0x3d, 0x2a, 0x00), out rocolaOsDorDig, out w, out h);
+                        rocolaOsDorDigDe = deXp;
+                    }
+                    catch (Exception ex) { RocolaOs.Falla("disco_dorado", "hornear las cifras del disco dorado", ex); rocolaOsDorDig = null; rocolaOsDorDigDe = deXp; }
+                }
+                return rocolaOsDorDig ?? deXp;
             }
         }
     }

@@ -2269,7 +2269,7 @@ namespace Rocola
             currentAlbum = RocolaOsSpotifyCatalogoEntra(a);   // ROCOLA OS g49: (XP) currentAlbum = a; — entrar a un disco de Spotify sin sus canciones las pide y entran al llegar (RocolaOs/RocolaOs.SpotifyCatalogo.cs; devuelve el mismo disco)
             browsingVideo = (currentLetter == VideoMark);
             bool showVideos = browsingVideo || (a != null && a.TopIsVideo);   // seccion VIDEOS o disco TOP de videos
-            lblAlbum.Text = browsingVideo ? (AlbumLabel(a) + "   (video)") : RocolaOsDoradoTitulo(a, AlbumLabel(a));   // ROCOLA OS g671: (XP) lblAlbum.Text = browsingVideo ? (AlbumLabel(a) + "   (video)") : AlbumLabel(a); — el disco dorado abierto se titula «★ Lo mejor de ARTISTA» (RocolaOs/RocolaOs.DiscoDorado.cs; los demas, AlbumLabel de XP)
+            lblAlbum.Text = browsingVideo ? RocolaOsDoradoTitulo(null, AlbumLabel(a) + "   (video)") : RocolaOsDoradoTitulo(a, AlbumLabel(a));   // ROCOLA OS g671: (XP) lblAlbum.Text = browsingVideo ? (AlbumLabel(a) + "   (video)") : AlbumLabel(a); — el disco dorado abierto se titula «★ Lo mejor de ARTISTA» (RocolaOs/RocolaOs.DiscoDorado.cs; los demas, AlbumLabel de XP)
             songItems.Clear();
             if (showVideos)
             {

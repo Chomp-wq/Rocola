@@ -25,6 +25,17 @@ namespace Rocola
         private B2Indice rocolaOsB2Ix; private SearchItem[] rocolaOsB2Items; private volatile bool rocolaOsB2Listo; private int rocolaOsB2Ver;
         private Dictionary<string, int> rocolaOsB2PorRuta, rocolaOsB2PorArtista;
         private readonly List<SearchItem> rocolaOsB2Lista = new List<SearchItem>();
+        // lo que el motor dijo de cada tarjeta que dejo en la lista (para quien mezcla lo de Spotify en un solo orden: RocolaOsBuscador2Fila)
+        private readonly Dictionary<SearchItem, B2Fila> rocolaOsB2Filas = new Dictionary<SearchItem, B2Fila>();
+        private bool rocolaOsB2Mando;
+        // si la ULTIMA busqueda (RecomputeResults) la hizo el motor nuevo (false: la hizo XP, o no habia nada escrito)
+        private bool RocolaOsBuscador2Mando { get { return rocolaOsB2Mando; } }
+        // lo que el motor dijo de esa tarjeta en la ultima busqueda; false si no es suya
+        private bool RocolaOsBuscador2Fila(SearchItem si, out B2Fila f)
+        {
+            f = default(B2Fila);
+            return rocolaOsB2Mando && si != null && rocolaOsB2Filas.TryGetValue(si, out f);
+        }
         private bool rocolaOsB2Hizo; private long rocolaOsB2FamaMs; private int rocolaOsB2FamaCuentas = -1, rocolaOsB2FamaSemana = -1;
         internal const int RocolaOsB2Mostrar = 40, RocolaOsB2Pide = 64, RocolaOsB2Suyas = 7;
 
@@ -191,7 +202,7 @@ namespace Rocola
         // g660: las 40 mejores de lo escrito en res. false si el motor nuevo no manda (apagado, sin ROCOLA_OS, el indice sin listo o ya viejo): XP hace lo suyo
         private bool RocolaOsBuscador2Calcula(string query, List<SearchItem> res)
         {
-            rocolaOsB2Hizo = false;
+            rocolaOsB2Hizo = false; rocolaOsB2Mando = false;
             if (!RocolaOs.Activo || !rocolaOsB2Listo) return false;
             B2Indice ix = rocolaOsB2Ix; SearchItem[] items = rocolaOsB2Items;
             if (ix == null || items == null || items.Length != searchIndex.Count || (items.Length > 0 && (!ReferenceEquals(items[0], searchIndex[0]) || !ReferenceEquals(items[items.Length - 1], searchIndex[items.Length - 1])))) return false;
@@ -204,22 +215,33 @@ namespace Rocola
                 RocolaOsB2Fama(ix, false);
                 B2Analisis an = ix.Busca(c, RocolaOsB2Pide, true);
                 // el orden: lo que casa mejor (B5); si lo escrito es un artista, primero el y enseguida sus canciones mas pedidas (B6)
-                int artista; int[] orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista);
-                for (int i = 0; i < orden.Length; i++) res.Add(items[orden[i]]);
+                int artista, fijas; int[] orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista, out fijas);
+                rocolaOsB2Filas.Clear();
+                for (int i = 0; i < orden.Length; i++)
+                {
+                    SearchItem si = items[orden[i]]; res.Add(si);
+                    // sus puntos: los de la lista de las mejores; una fija que no caso con lo escrito (una cancion del artista) lleva los de su artista
+                    B2Fila f = new B2Fila { Fija = i < fijas, Puesto = i };
+                    bool tiene = false;
+                    for (int k = 0; k < an.Top.Length; k++) if (an.Top[k].It == orden[i]) { f.Rel = an.Top[k].Rel; f.Pts = an.Top[k].Pts; tiene = true; break; }
+                    if (!tiene && an.HayArtistaCerca && an.ArtistaCerca.It == orden[i]) { f.Rel = an.ArtistaCerca.Rel; f.Pts = an.ArtistaCerca.Pts; tiene = true; }
+                    if (!tiene && i > 0 && i < fijas) { B2Fila a0; if (rocolaOsB2Filas.TryGetValue(items[orden[0]], out a0)) { f.Rel = a0.Rel; f.Pts = a0.Pts; } }
+                    rocolaOsB2Filas[si] = f;
+                }
                 // todos los aciertos: lo que dice la casilla («N resultados») y lo que leen las mezclas (lastMatches.Count)
                 rocolaOsB2Lista.Clear();
                 if (rocolaOsB2Lista.Capacity < an.NTodos) rocolaOsB2Lista.Capacity = an.NTodos;
                 for (int i = 0; i < an.NTodos; i++) rocolaOsB2Lista.Add(items[an.Todos[i]]);
                 if (artista >= 0)   // (sus canciones y el van aunque no casaran con lo escrito: el total las cuenta)
                     for (int i = 0; i < orden.Length; i++) { SearchItem s = items[orden[i]]; if (!rocolaOsB2Lista.Contains(s)) rocolaOsB2Lista.Add(s); }
-                rocolaOsB2Hizo = true;
+                rocolaOsB2Hizo = true; rocolaOsB2Mando = true;
                 RocolaOsBuscador2.Midio((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency, c.Texto, an.Total);
                 return true;
             }
             catch (Exception ex)
             {
                 RocolaOs.Falla(RocolaOsBuscador2.Funcion, "buscar", ex);
-                res.Clear(); rocolaOsB2Hizo = false;
+                res.Clear(); rocolaOsB2Hizo = false; rocolaOsB2Mando = false; rocolaOsB2Filas.Clear();
                 return false;   // (lo de XP, con res vacia como la dejo antes de llamar)
             }
         }
@@ -247,7 +269,7 @@ namespace Rocola
         // g661: lo que queda en lastMatches (null si el motor nuevo no hizo la busqueda)
         private List<SearchItem> RocolaOsBuscador2Aciertos()
         {
-            if (!rocolaOsB2Hizo) return null;
+            if (!rocolaOsB2Hizo) { rocolaOsB2Mando = false; return null; }   // (nada escrito: tampoco mando el motor)
             rocolaOsB2Hizo = false;
             return rocolaOsB2Lista;
         }
