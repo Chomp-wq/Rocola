@@ -1,6 +1,7 @@
 #!/bin/bash
-# LA PRUEBA DE LA HOJA SONIDO DE CTRL+F4 (el selector de la salida de sonido, 21-11-2026; RocolaOs/RocolaOs.Salida.cs y
-# RocolaOs.VentanaSalida.cs; FASE11_salida-audio.md). Con datos INVENTADOS (los de partida de las escenas de ventanas, DATOS0), fuera de
+# LA PRUEBA DE «POR DONDE SALE EL SONIDO» DE CTRL+F3 -> BOCINAS (el selector de la salida de sonido, 21-11-2026; RocolaOs/RocolaOs.Salida.cs y
+# RocolaOs.UnicaBocinas.cs; FASE11_salida-audio.md; hasta el 1-12-2026 era la hoja Sonido de Ctrl+F4, borrada con la ventana unica: ahora la ventana
+# se abre con Ctrl+F3 directo en Bocinas, ROCOLA_VENTANA_UNICA_VA=bocinas, y cada mando se toca por su NOMBRE: ROCOLA_PULSA «toca:...»). Con datos INVENTADOS (los de partida de las escenas de ventanas, DATOS0), fuera de
 # pantalla con el KMS SIMULADO de la hoja Pantalla, sin sonido (ROCOLA_ALSA=null) y un /proc/asound SIMULADO como el del A4 (la HDA del HDMI
 # de la Radeon como tarjeta 0, la de la placa -Realtek ALC892- como tarjeta 1). El lanzador lo hace la prueba: tras cada cierre para
 # reabrirse, la vuelve a abrir con los mismos datos. NADA de esto es el A4 ni una tarjeta de sonido de verdad.
@@ -9,6 +10,7 @@
 #   W (/root/rocola-trabajo/fase11/salida-audio/prueba), DATOS0, CAPTURAS (donde se copian las capturas que se ensenan)
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
+export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la ventana unica; inofensivo)
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
@@ -53,17 +55,19 @@ abre() {
   wait $p; echo $? > "$o/salio"; kill $v 2>/dev/null; wait $v 2>/dev/null
 }
 datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/; printf 'spotify=0\n' > "$d/rocola_os.txt"; echo "$d"; }
-# 1024x768@75 (lo automatico del monitor simulado): la hoja de 966x764 en (29,2), su cliente en (32,31). Las pestanas (pegadas a la
-# derecha): Pantalla (394,54), Imagen (500,54), Sonido (606,54), Spotify (712,54), Cadena (818,54), Archivos (924,54) (28-11-2026: con la pestana Cadena de la cadena de sonido nueva, las de su izquierda se corren una; antes, el 27-11-2026, el navegador se quito y se agrego Imagen). Los renglones de la lista: x 276, y 188 + 58 i. Los botones
-# de la derecha: «Usar» (748,286), «Probar» (748,332), «Automatica» (748,378).
-FILA0=188; FILA2=304
-# una moneda (C) a los 4 y 4,3 s; Ctrl+F4 a los 6; la pestana Sonido a los 8
-INICIO="4:67,4.3:67,6:17+115,8:clic:606:54"
+# La ventana unica (Ctrl+F3) se abre en la seccion Bocinas (ROCOLA_VENTANA_UNICA_VA) y se tocan los mandos POR SU NOMBRE (ROCOLA_PULSA «S:toca:NOMBRE»;
+# nada de coordenadas): los renglones de la lista, «Unica:lista:K» (K=0 la «Automatica», K=1 la salida 1, K=2 la 2...), y los botones, «Unica:TEXTO»
+# (el nombre de un boton sigue a su texto: «Usar la elegida», o «Usar la automática» con el renglon 0 elegido; «Probar un pitido»). Antes eran los clics a (276, 188 + 58 i) y (748, 286/332/378) de la hoja de Ctrl+F4.
+VA=ROCOLA_VENTANA_UNICA_VA=bocinas
+# una moneda (C) a los 4 y 4,3 s; Ctrl+F3 a los 6 (con VA, ya en Bocinas)
+INICIO="4:67,4.3:67,6:17+114"
+UNO="9:toca:Unica:lista:1"       # (la salida 1, la del HDMI)
+USA="toca:Unica:Usar la elegida"
 
 if [[ " $partes " == *" lista "* ]]; then
   echo "== lista (la hoja con las salidas del A4 simulado)"
   d=$(datos lista); SISD="$W/lista-sis"
-  abre lista "$d" "$INICIO,10:27" "9.5:salida-audio" 12 TERM ROCOLA_OS=1
+  abre lista "$d" "$INICIO,10:27" "9.5:salida-audio" 12 TERM ROCOLA_OS=1 $VA
   b="$d/rocola_os_bitacora.txt"
   grep -F '[salida_audio]' "$b" | sed 's/^/   bit: /' | cut -c1-200
   si "sale con 0" test "$(cat $W/lista/salio)" = 0
@@ -75,14 +79,14 @@ if [[ " $partes " == *" lista "* ]]; then
   guarda_captura "$W/lista/salida-audio.png" "salida-audio.png"
   # un equipo sin sonido (sin /proc/asound: fuera de pantalla, o sin tarjetas): la hoja lo dice, sin fallos
   d=$(datos lista-sin); SISD="$W/lista-sin-sis"
-  abre lista-sin "$d" "$INICIO,10:27" "9.5:salida-sin-tarjetas" 12 TERM ROCOLA_OS=1 ROCOLA_ASOUND="$W/no-esta"
+  abre lista-sin "$d" "$INICIO,10:27" "9.5:salida-sin-tarjetas" 12 TERM ROCOLA_OS=1 ROCOLA_ASOUND="$W/no-esta" $VA
   si "sin /proc/asound: ninguna salida, sin fallos en rocola_error.txt" bash -c "grep -qF 'salidas (0): ninguna; en uso default (automatica)' '$d/rocola_os_bitacora.txt' && ! grep -qF 'Rocola OS' '$d/rocola_error.txt'"
 fi
 
 # elige: la salida 1 (el HDMI) y «Usar»: se guarda, se apunta la prueba y la rocola se cierra para reabrirse conservando el estado
 elige() {
   local n="$1" d="$2"
-  abre "$n" "$d" "$INICIO,9:clic:276:$FILA0,10:clic:748:286" "9.6:salida-elegida" 20 NADA ROCOLA_OS=1
+  abre "$n" "$d" "$INICIO,$UNO,10:$USA" "9.6:salida-elegida" 20 NADA ROCOLA_OS=1 $VA
 }
 if [[ " $partes " == *" elige "* ]] || [[ " $partes " == *" vuelta "* ]]; then
   echo "== elige y vuelta (elegir el HDMI, reabrir conservando el estado; al volver nadie contesta: vuelve sola a la automatica)"
@@ -92,11 +96,11 @@ if [[ " $partes " == *" elige "* ]] || [[ " $partes " == *" vuelta "* ]]; then
   si "elige: se cierra sola en unos segundos y sale con 0 (el lanzador la vuelve a abrir)" test "$(cat $o/salio)" = 0
   si "elige: rocola_tarjeta.txt dice plughw:CARD=HDMI,DEV=3 (por nombre, con la salida nueva siempre encendida)" bash -c "[ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:CARD=HDMI,DEV=3 ]"
   si "elige: la prueba en los datos (antes=auto, nueva=plughw:0,3, arranques=0)" bash -c "grep -qx antes=auto '$d/rocola_salida_prueba.txt' && grep -qx nueva=plughw:0,3 '$d/rocola_salida_prueba.txt' && grep -qx arranques=0 '$d/rocola_salida_prueba.txt'"
-  si "elige: la marca del lanzador ($o/run/rocola-xp-reinicio: no es una caida)" contiene "$o/run/rocola-xp-reinicio" "otra salida de sonido (Ctrl+F4)"
+  si "elige: la marca del lanzador ($o/run/rocola-xp-reinicio: no es una caida)" contiene "$o/run/rocola-xp-reinicio" "otra salida de sonido (Ctrl+F3)"
   n0=$(creditos "$W/elige-estado.txt")
   si "elige: el cierre que CONSERVA el estado (TaskManagerClosing) y rocola_estado.txt con los creditos de las 2 monedas (creditos=$n0)" \
     bash -c "grep -q 'closed Form1.Rocola. TaskManagerClosing' '$o/traza.txt' && [ '${n0:-0}' -gt 0 ]"
-  si "elige: rocola_sonido.txt lo apunta, como rocola-sonido" contiene "$SISD/rocola_sonido.txt" "se eligio a mano la salida plughw:CARD=HDMI,DEV=3 en Ctrl+F4"
+  si "elige: rocola_sonido.txt lo apunta, como rocola-sonido" contiene "$SISD/rocola_sonido.txt" "se eligio a mano la salida plughw:CARD=HDMI,DEV=3 en Ctrl+F3 -> Bocinas"
   # la vuelta: el lanzador la abre otra vez (aqui, la prueba); nadie contesta
   abre vuelta "$d" "" "6:salida-pregunta" 30 NADA ROCOLA_OS=1
   o="$W/vuelta"; b="$d/rocola_os_bitacora.txt"
@@ -134,16 +138,16 @@ fi
 if [[ " $partes " == *" auto "* ]]; then
   echo "== auto (con el HDMI guardado, «Automatica»)"
   d=$(datos auto); SISD="$W/auto-sis"; mkdir -p "$SISD"; echo plughw:0,3 > "$SISD/rocola_tarjeta.txt"
-  abre auto "$d" "$INICIO,9.5:clic:748:378" "9:salida-auto" 20 NADA ROCOLA_OS=1
+  abre auto "$d" "$INICIO,9:toca:Unica:lista:0,10.5:toca:Unica:Usar la automática" "9:salida-auto" 20 NADA ROCOLA_OS=1 $VA
   si "auto: rocola_tarjeta.txt borrado, la prueba antes=plughw:0,3 nueva=auto, y se reabre" bash -c "[ ! -e '$SISD/rocola_tarjeta.txt' ] && grep -qx antes=plughw:0,3 '$d/rocola_salida_prueba.txt' && grep -qx nueva=auto '$d/rocola_salida_prueba.txt' && [ -e '$W/auto/run/rocola-xp-reinicio' ]"
-  si "auto: rocola_sonido.txt lo apunta" contiene "$SISD/rocola_sonido.txt" "se eligio la salida automatica en Ctrl+F4"
+  si "auto: rocola_sonido.txt lo apunta" contiene "$SISD/rocola_sonido.txt" "se eligio la salida automatica en Ctrl+F3 -> Bocinas"
 fi
 
 if [[ " $partes " == *" probar "* ]]; then
   echo "== probar (un pitido por el HDMI, otra tarjeta; por la digital de la placa, la misma tarjeta que suena, no)"
   d=$(datos probar); SISD="$W/probar-sis"
   printf '#!/bin/sh\necho "$*" >> "%s"\nsleep 1\n' "$W/tono.txt" > "$W/tono.sh"; chmod 755 "$W/tono.sh"
-  abre probar "$d" "$INICIO,9:clic:276:$FILA0,9.5:clic:748:332,12:clic:276:$FILA2,12.5:clic:748:332,13.5:27" "10:salida-probando,12.8:salida-misma-tarjeta" 15 TERM ROCOLA_OS=1 ROCOLA_TONO="$W/tono.sh"
+  abre probar "$d" "$INICIO,$UNO,9.5:toca:Unica:Probar un pitido,12:toca:Unica:lista:3,12.5:toca:Unica:Probar un pitido,13.5:27" "10:salida-probando,12.8:salida-misma-tarjeta" 15 TERM ROCOLA_OS=1 ROCOLA_TONO="$W/tono.sh" $VA
   si "probar: un pitido, por plughw:0,3 (tarjeta 0), y ninguno por la 1,1" bash -c "[ \"\$(cat '$W/tono.txt')\" = 'plughw:0,3 0' ]"
   si "probar: no cambia nada (ni rocola_tarjeta.txt ni la prueba) y no se reabre" bash -c "[ ! -e '$SISD/rocola_tarjeta.txt' ] && [ ! -e '$d/rocola_salida_prueba.txt' ] && [ ! -e '$W/probar/run/rocola-xp-reinicio' ]"
   si "probar: la bitacora" contiene "$d/rocola_os_bitacora.txt" "probada plughw:0,3 (un pitido de 3 s)"
@@ -168,7 +172,7 @@ if [[ " $partes " == *" sin "* ]]; then
   echo "== sin ROCOLA_OS: nada (ni se lee la prueba ni se toca rocola_tarjeta.txt)"
   d=$(datos sin); rm -f "$d/rocola_os.txt"; SISD="$W/sin-sis"; mkdir -p "$SISD"; echo plughw:0,3 > "$SISD/rocola_tarjeta.txt"
   printf 'antes=auto\nnueva=plughw:0,3\narranques=2\n' > "$d/rocola_salida_prueba.txt"
-  abre sin "$d" "6:17+115" "" 9 TERM
+  abre sin "$d" "6:17+114" "" 9 TERM $VA
   si "sin: la prueba y rocola_tarjeta.txt como estaban, sin [salida_audio] en la bitacora" bash -c "grep -qx arranques=2 '$d/rocola_salida_prueba.txt' && [ \"\$(cat '$SISD/rocola_tarjeta.txt')\" = plughw:0,3 ] && ! grep -qF '[salida_audio]' '$d/rocola_os_bitacora.txt' 2>/dev/null"
 fi
 

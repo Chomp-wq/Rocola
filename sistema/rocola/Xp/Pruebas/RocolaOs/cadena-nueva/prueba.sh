@@ -15,6 +15,7 @@
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
+export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la ventana unica; inofensivo)
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SP="$G/../spotify-xp"
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
@@ -178,14 +179,15 @@ datos() {   # un disco con dos pistas seguidas (la media partida en dos, 12 s ca
   echo "$d"
 }
 # escena NOMBRE DATOS SEGUNDOS [VAR=valor...]: cuatro monedas, a los 16 s las cuatro canciones (el doble calidad-prueba), la foto de vivo.txt a
-# los 50, Ctrl+F4 a los 68 s con la pestana Cadena (Tab x4, Intro) y su captura a los 71,5 s, y a los SEGUNDOS el cierre (SIGTERM)
+# los 50, Ctrl+F3 a los 68 s (la ventana unica, abierta en Sonido: ROCOLA_VENTANA_UNICA_VA=sonido; antes Ctrl+F4 con la pestana Cadena, Tab x4 + Intro) y su captura
+# a los 71,5 s, la seccion Bocinas (donde quedaron el nivel y el tope: «Calibrar») tocada por su nombre a los 72 s y su captura a los 73,5, y a los SEGUNDOS el cierre (SIGTERM)
 escena() {
   local n="$1" d="$2" seg="$3"; shift 3
   local o="$W/$n"; mkdir -p "$o/run/rocola-xp/spotify"
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj  file "%s"  registro "%s" }\n' "$AL/libasound_module_pcm_reloj.so" "$o/sonado.raw" "$o/registro.txt" > "$o/alsa.conf"
   ( cd "$d" && exec env ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf \
-      ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="7:67,7.5:67,8:67,8.5:67,68:17+115,69:9,69.2:9,69.4:9,69.6:9,70.2:13,74:27" \
-      ROCOLA_CAPTURA="71.5:$o/cadena.png" ROCOLA_CAPTURA_SALE=0 ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 \
+      ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_VENTANA_UNICA_VA=sonido ROCOLA_PULSA="7:67,7.5:67,8:67,8.5:67,68:17+114,72:toca:UnicaSeccion:bocinas,75:27" \
+      ROCOLA_CAPTURA="71.5:$o/cadena.png,73.5:$o/calibrar.png" ROCOLA_CAPTURA_SALE=0 ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 \
       "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
   local p=$!
   sleep 16; printf 'pon Disco Prueba/01 media.mp3\npon Disco Prueba/02 media.mp3\npon 01 fuerte.mp3\npon 01 ruido.mp3\n' >> "$o/run/rocola-xp/spotify/prueba-xp"
@@ -207,7 +209,7 @@ trozos() {   # trozos ESCENA: el ebur128 de ffmpeg de lo que sono (las dos del d
 }
 val() { awk -v k="$2" -v c="$3" '$1==k {print $c}' "$W/$1/trozos.txt"; }
 if [[ " $partes " == *" escena "* ]]; then
-  echo "== escena (la rocola de verdad con la cadena nueva: medida antes de sonar, a -18 LUFS, ganancia constante, la hoja Cadena)"
+  echo "== escena (la rocola de verdad con la cadena nueva: medida antes de sonar, a -18 LUFS, ganancia constante, Ctrl+F3 -> Sonido y Bocinas)"
   d=$(datos nueva); escena nueva "$d" 78 ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
   o=$W/nueva; b="$d/rocola_os_bitacora.txt"
   grep -F '[cadena_nueva]' "$b" 2>/dev/null | sed 's/^/   bitacora: /' | cut -c1-260; grep -F '[medida_nueva]' "$b" 2>/dev/null | sed 's/^/   bitacora: /' | cut -c1-200
@@ -222,7 +224,7 @@ if [[ " $partes " == *" escena "* ]]; then
   si "escena nueva: el disco entero y la fuerte sonaron a -18 LUFS a 0,5 LU ($(val nueva disco 2) y $(val nueva fuerte 2), ebur128 de ffmpeg)" py "abs($(val nueva disco 2) + 18) <= 0.5 and abs($(val nueva fuerte 2) + 18) <= 0.5"
   si "escena nueva: sin pasar el techo de -1 dBTP ($(val nueva media1 3), $(val nueva media2 3) y $(val nueva fuerte 3))" py "max($(val nueva media1 3), $(val nueva media2 3), $(val nueva fuerte 3)) <= -0.7"
   si "escena nueva: el ruido de los escalones, ganancia constante por bloque de 10 ms ($(num "$o/constante.txt" vaiven_db) dB de vaiven; escalones $(num "$o/constante.txt" escalones_db))" py "$(num "$o/constante.txt" vaiven_db) <= 0.05 and $(num "$o/constante.txt" bloques) > 1000 and $(num "$o/constante.txt" escalones_db) <= 0.05"
-  si "escena nueva: la hoja Cadena de Ctrl+F4 se arma (captura) y ningun fallo de la cadena nueva en rocola_error.txt" bash -c "[ -s '$o/cadena.png' ] && ! grep -q 'Rocola OS: cadena_nueva\|Rocola OS: medida_nueva\|la hojita Cadena' '$d/rocola_error.txt' 2>/dev/null"
+  si "escena nueva: Ctrl+F3 -> Sonido y -> Bocinas (donde quedo lo de la hoja Cadena de Ctrl+F4) se arman (capturas, sin «no hay una pieza») y ningun fallo de la cadena nueva en rocola_error.txt" bash -c "[ -s '$o/cadena.png' ] && [ -s '$o/calibrar.png' ] && ! grep -qF 'no hay una pieza' '$o/salida.txt' && ! grep -q 'Rocola OS: cadena_nueva\|Rocola OS: medida_nueva\|la hojita Cadena' '$d/rocola_error.txt' 2>/dev/null"
 fi
 if [[ " $partes " == *" billar "* ]]; then
   echo "== billar (la misma escena con el modo billar guardado: la B entera, medida despues de sus piezas)"

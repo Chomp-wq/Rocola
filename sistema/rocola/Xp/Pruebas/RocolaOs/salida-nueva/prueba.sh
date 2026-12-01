@@ -7,6 +7,7 @@
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
 #   partes (de fabrica todas): guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen proteccion hoja sin
+#   (y volumen-hoja, el mismo del volumen con el deslizador y el interruptor de la ventana unica)
 #   W (/root/rocola-trabajo/fase11/salida-nueva/prueba; se rehace)
 # Las partes:
 #   guiones     rocola-tarjeta y rocola-sonido (los del sistema, con sh) con el /proc/asound simulado: lo de antes (plughw:N,M) sigue; por
@@ -28,7 +29,7 @@
 #               ida y vuelta y el audio-delay de los videos medido; y la salida verde de la placa medida aparte con la musica sonando por la otra
 #   prueba      una prueba de sonido sola por el mismo flujo (SalidaNueva.EmpiezaPrueba, la de la hojita del billar): en lugar de la musica;
 #               «la musica manda»: una larga se corta sola en cuanto empieza una cancion pedida, que suena (no callada); y el ruido por bandas
-#               de la hojita «Billar» de Ctrl+F4 (ROCOLA_OS=1, billar_nuevo=1, el clic en «Tocar las 8 bandas») por ese camino
+#               de la hoja «Afinar con el celular» de Ctrl+F3 -> Billar (ROCOLA_OS=1, billar_nuevo=1, «Tocar las 8 bandas» por su nombre) por ese camino
 #   ajuste      la senal para ajustar el amplificador (P7): ruido rosa en mono a -18 LUFS (ffmpeg ebur128) y rafagas de 80 Hz y 1 kHz con el pico en
 #               -1 dBFS, con el volumen del dueno en -6 dB (no cuenta); con el modo billar, el ruido con la curva del billar (sin el grave hondo)
 #   salud       la salud (P11) con la cadena nueva A: la sonoridad de salida de cada cancion entera y su dispersion, un corte de la fuente («hambre»),
@@ -40,13 +41,14 @@
 #               sono baja lo mismo, el silencio, y amixer no se toca
 #   proteccion  con 40 dB de mas (ROCOLA_SALIDA_NUEVA_GANANCIA_DB=40, solo pruebas) la proteccion de 0 dBFS actua, se cuenta y se apunta
 #   bitabit     (solo si se nombra, con BASE=carpeta del programa de antes) con salida_nueva=0, lo sonado igual que con el de antes
-#   hoja        Ctrl+F4 -> Sonido con ROCOLA_OS=1: el bloque de la salida nueva (capturas), siempre encendida (sin «Encender» ni «¿Se oye
-#               bien?»: una prueba vieja se borra sin preguntar) y su hoja de «Mas»
+#   hoja        Ctrl+F3 -> Bocinas con ROCOLA_OS=1 (la ventana unica; antes Ctrl+F4 -> Sonido): la salida nueva siempre encendida (sin «Encender» ni
+#               «¿Se oye bien?»: una prueba vieja se borra sin preguntar) y las hojas «Medir el convertidor…» y «Ajustar el amplificador…»
 #   sin         sin ROCOLA_OS, o con una lista que no la nombra, y con salida_nueva=0: la salida nueva igual (la de XP se borro el 28-11-2026)
+export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la ventana unica; inofensivo)
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../../board/rocola/rootfs_overlay/usr/bin" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen proteccion hoja sin}"
+partes="${*:-guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen volumen-hoja proteccion hoja sin}"
 W=${W:-/root/rocola-trabajo/fase11/salida-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -365,10 +367,11 @@ if [[ " $partes " == *" prueba "* ]]; then
   si "manda: la prueba larga se corto sola al empezar la cancion (prueba-oida: acabo con menos de 5 s oidos)" bash -c "grep -qE 'prueba-oida [0-4]\.[0-9]+ s acabo' '$o/ordenes.log'"
   si "manda: la bitacora lo dice («la prueba de sonido se corta: empieza a sonar cancion»)" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'la prueba de sonido se corta: empieza a sonar cancion'"
   si "manda: los 500 Hz menos de 5 s y despues la cancion de 440 Hz se oye (mas de 3 s)" bash -c "awk '/^TRAMO f=(499|500|501) /{split(\$3,a,\"=\");split(\$4,b,\"=\"); p+=b[2]-a[2]} /^TRAMO f=(439|440|441) /{split(\$3,a,\"=\");split(\$4,b,\"=\"); c+=b[2]-a[2]} END{exit !(p>1 && p<5 && c>3)}' '$o/analisis.txt'"
-  # el ruido por bandas de la hojita «Billar» de Ctrl+F4 (RocolaOs.Billar2Bandas.cs): por la salida nueva, solo, con la rocola callada; Esc lo para.
-  # (1024x768: con la pestana Cadena y la Billar son siete, pegadas a la derecha: Billar en (818,54); «Tocar las 8 bandas» en (276,223))
+  # el ruido por bandas de la hoja «Afinar con el celular» de Ctrl+F3 -> Billar (RocolaOs.Billar2Bandas.cs): por la salida nueva, solo, con la rocola callada;
+  # Esc (salir de la hoja) lo para. La ventana se abre directo en esa hoja (ROCOLA_VENTANA_UNICA_VA=billar/afinar) y el boton se toca por su nombre
+  # (antes: la pestana Billar de Ctrl+F4 en (818,54) y el boton en (276,223))
   d=$(datos billar 'salida_nueva=1\nbillar_nuevo=1\n')
-  escena billar "$d" 26 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_PULSA="6:17+115,8:clic:818:54,9.5:clic:276:223,21.5:27,22.5:27" ROCOLA_CAPTURA="13:$W/billar/bandas.png"
+  escena billar "$d" 26 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_VENTANA_UNICA_VA=billar/afinar ROCOLA_PULSA="6:17+114,9.5:toca:Unica:Tocar las 8 bandas (de grave a agudo),21.5:27,22.5:27" ROCOLA_CAPTURA="13:$W/billar/bandas.png"
   o=$W/billar; b="$d/rocola_os_bitacora.txt"
   grep -E '\[(salida_nueva|billar_nuevo)\]' "$b" | tail -6 | sed 's/^/   bit: /' | cut -c1-220
   r=$(python3 - "$o/sonado.raw" <<'PY'
@@ -547,6 +550,52 @@ print("   ", [round(x,2) for x in v]); sys.exit(0 if ok else 1)
 E
 fi
 
+# ---------------------------------------------------------------- volumen-hoja
+# El mismo comportamiento que «volumen» (el volumen del dueno se guarda en dB, el nivel de lo que suena baja y sube lo mismo, el silencio calla y vuelve,
+# amixer no se toca) pero por los mandos de la ventana unica, Ctrl+F3 -> Sonido: el deslizador «Volumen de la rocola» (de -60 a 0 dB, un dB por paso: un toque al
+# centro lo pone a -30 y cada flecha derecha, 39, sube 1 dB) y el interruptor «Silencio». Sustituye a «−1 dB / +1 dB / Silencio» de la hoja de Ctrl+F4, que ya
+# no existen (los dos botones de atras -teclas multimedia- siguen probandose en «volumen»). Se parte de -3 dB: -3 -> -30 (el toque) -> -3 (27 flechas) -> silencio -> sin silencio.
+if [[ " $partes " == *" volumen-hoja "* ]]; then
+  echo "== volumen-hoja (el deslizador y el interruptor de la ventana unica: -3 dB, un toque al centro (-30), 27 pasos arriba (-3), silencio y sin silencio)"
+  d=$(datos volumenh 'salida_nueva=1\nvolumen_db=-3\n')
+  fl=""; for k in $(seq 0 26); do fl="$fl,$(python3 -c "print('%.2f' % (10.5 + $k * 0.06))"):39"; done
+  escena volumenh "$d" 27 "7:pon 01 tono 440.mp3;26:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_VENTANA_UNICA_VA=sonido \
+    ROCOLA_PULSA="4:67,4.3:67,6:17+114,9.3:toca:Unica:Volumen de la rocola$fl,13.2:toca:Unica:Silencio,14.6:toca:Unica:Silencio"
+  o=$W/volumenh
+  python3 - "$o/sonado.raw" > "$o/niveles.txt" <<'E2'
+import sys, numpy as np
+d = np.frombuffer(open(sys.argv[1],'rb').read(), dtype='<i4').reshape(-1,2)[:,0] / 2.0**31
+v = 4410
+for i in range(len(d)//v):
+    s = d[i*v:(i+1)*v]; r = np.sqrt(np.mean(s*s)); print("%.1f %.2f" % (i*0.1, 20*np.log10(max(r,1e-12))))
+E2
+  python3 - "$o/niveles.txt" > "$o/mesetas.txt" <<'E2'
+import sys
+L=[tuple(map(float,l.split())) for l in open(sys.argv[1])]
+m=[]; a=0
+for i in range(1,len(L)+1):
+    if i==len(L) or abs(L[i][1]-L[a][1])>0.15:
+        if i-a>=5 and L[a][1]>-80: m.append((L[a][0], L[i-1][0], sum(x[1] for x in L[a:i])/(i-a)))
+        a=i
+for x in m: print("%.1f %.1f %.2f" % x)
+E2
+  sed 's/^/   ordenes: /' "$o/ordenes.log" | cut -c1-200; sed 's/^/   meseta: /' "$o/mesetas.txt"; grep -F 'no hay una pieza' "$o/salida.txt" | sed 's/^/   AVISO: /'; grep -E 'volumen|mudo' "$d/rocola_os.txt" | sed 's/^/   rocola_os.txt: /'
+  si "volumen-hoja: sale con 0 y ningun mando quedo sin pieza (ROCOLA_PULSA toca)" bash -c "[ \$(cat $o/salio) = 0 ] && ! grep -qF 'no hay una pieza' '$o/salida.txt'"
+  si "volumen-hoja: el volumen guardado al final es volumen_db=-3 (27 pasos de 1 dB desde el centro, -30) y el silencio quedo quitado (volumen_mudo=0)" bash -c "grep -qx 'volumen_db=-3' '$d/rocola_os.txt' && grep -qx 'volumen_mudo=0' '$d/rocola_os.txt'"
+  si "volumen-hoja: amixer no se toco para el volumen (ningun «2%»)" bash -c "! grep -q '%[+-]' '$o/amixer.txt'"
+  si "volumen-hoja: el tono baja 27 dB con el toque al centro y vuelve (las mesetas del nivel), y con el silencio calla y al quitarlo vuelve al mismo nivel" python3 - "$o/mesetas.txt" <<'E2'
+import sys
+m=[tuple(map(float,l.split())) for l in open(sys.argv[1])]
+v=[x[2] for x in m]
+ok=False
+for i in range(len(v)-2):
+    if abs((v[i]-v[i+1])-27)<0.6 and abs(v[i+2]-v[i])<0.6: ok=True; k=i
+# el silencio: despues de volver a subir, un tramo callado (sin meseta) y otra vez el mismo nivel
+ok = ok and len(v) >= k+4 and abs(v[k+3]-v[k+2]) < 0.6 and any(m[j+1][0]-m[j][1] > 1.5 for j in range(len(m)-1))
+print("   ", [round(x,2) for x in v]); sys.exit(0 if ok else 1)
+E2
+fi
+
 # ---------------------------------------------------------------- proteccion
 if [[ " $partes " == *" proteccion "* ]]; then
   echo "== proteccion (60 dB de mas -el tono de prueba sin medir suena a unos -43 dBFS con la cadena nueva, sin el nivelado de XP-: la proteccion de 0 dBFS actua y se cuenta)"
@@ -580,33 +629,34 @@ if [[ " $partes " == *" sin "* ]]; then
   done
 fi
 
-# ---------------------------------------------------------------- hoja (Ctrl+F4 -> Sonido, y encender con la prueba de 15 s)
-# (1024x768: la hoja en (29,2) y su cliente en (32,31), como en la prueba salida-audio; la pestana Sonido en (606,54), con la pestana Cadena (antes (712,54)); el bloque de la salida
-# nueva: «Encender/Apagar» en (639,616) y «Mas y medir el convertidor...» en (857,616); en su hoja -cliente en (42,68)- «Medir el convertidor...» en
-# (208,648) y «Ajustar el amplificador...» en (520,648))
+# ---------------------------------------------------------------- hoja (Ctrl+F3 -> Bocinas)
+# (la ventana unica se abre en Bocinas con ROCOLA_VENTANA_UNICA_VA=bocinas y se tocan los botones por su NOMBRE: «Medir el convertidor…» y «Ajustar el amplificador…»
+# abren sus hojas interiores «medir» y «ampli»; antes: la pestana Sonido de Ctrl+F4 en (606,54), «Encender/Apagar» en (639,616), «Mas y medir el convertidor...» en
+# (857,616) y, en su hoja, los dos botones en (208,648) y (520,648))
 if [[ " $partes " == *" hoja "* ]]; then
-  echo "== hoja (Ctrl+F4 -> Sonido: el bloque de la salida nueva; encender con «¿Se oye bien?»; sin contestar vuelve sola)"
+  echo "== hoja (Ctrl+F3 -> Bocinas: la salida nueva siempre encendida y las hojas de medir el convertidor y ajustar el amplificador)"
   d=$(datos hoja)
   difs() { python3 -c "import sys;from PIL import Image,ImageChops;a=Image.open(sys.argv[1]).convert('RGB');b=Image.open(sys.argv[2]).convert('RGB');x,y,w,h=map(int,sys.argv[3:7]);d=ImageChops.difference(a.crop((x,y,x+w,y+h)),b.crop((x,y,x+w,y+h)));print(sum(1 for q in d.getdata() if max(q)>40))" "$@" 2>/dev/null || echo 0; }
   # (28-11-2026) la salida nueva es la unica y va siempre: ya no hay «Encender (prueba de 15 s)» ni «¿Se oye bien?». 1: una prueba vieja de encenderla
-  # que quedara en rocola_salida_prueba.txt se borra sin preguntar; la hoja dice «Siempre encendida» y el clic en ese boton no hace nada
+  # que quedara en rocola_salida_prueba.txt se borra sin preguntar. (El boton «Encender/Apagar» ya no existe en la ventana unica: se quito el clic en el que
+  # comprobaba que no hacia nada.)
   printf '# prueba\nantes=salida_nueva:0\nnueva=salida_nueva:1\narranques=0\n' > "$d/rocola_salida_prueba.txt"
-  escena hoja-1 "$d" 16 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_PULSA="4:67,6:17+115,8:clic:606:54,10.5:clic:639:616" ROCOLA_CAPTURA="9.5:$W/hoja-1/apagada.png"
+  escena hoja-1 "$d" 16 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_VENTANA_UNICA_VA=bocinas ROCOLA_PULSA="4:67,6:17+114" ROCOLA_CAPTURA="9.5:$W/hoja-1/apagada.png"
   o=$W/hoja-1
   si "hoja 1: la captura de la hoja (la salida nueva siempre encendida)" test -s "$o/apagada.png"
-  si "hoja 1: la prueba vieja de encenderla se borro sin preguntar, nada se reabrio y el clic en el boton no cambio nada" \
+  si "hoja 1: la prueba vieja de encenderla se borro sin preguntar, nada se reabrio y nada se apago (salida_nueva=0 no se escribio)" \
     bash -c "[ ! -e '$d/rocola_salida_prueba.txt' ] && [ ! -e '$o/run/rocola-xp-reinicio' ] && [ \$(cat $o/salio) = 0 ] && ! grep -q 'salida_nueva=0' '$d/rocola_os.txt' 2>/dev/null"
-  # 2: la hoja y su hoja de «Mas»
-  escena hoja-2 "$d" 30 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_PULSA="8:17+115,10:clic:606:54,13:clic:857:616,16.5:clic:208:648,19:27,20:clic:520:648,23:27,24:27,25:27" \
-    ROCOLA_CAPTURA="11.5:$W/hoja-2/encendida.png,15.5:$W/hoja-2/mas.png,18.5:$W/hoja-2/medir.png,22.5:$W/hoja-2/ajustar.png"
+  # 2: la hoja y las dos hojas interiores
+  escena hoja-2 "$d" 30 "" ROCOLA_OS=1 ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_VENTANA_UNICA_VA=bocinas \
+    ROCOLA_PULSA="8:17+114,13:toca:Unica:Medir el convertidor…,19:27,20:toca:Unica:Ajustar el amplificador…,25:27,26:27,27:27" \
+    ROCOLA_CAPTURA="11.5:$W/hoja-2/encendida.png,16.5:$W/hoja-2/medir.png,22.5:$W/hoja-2/ajustar.png"
   o=$W/hoja-2; b="$d/rocola_os_bitacora.txt"
+  grep -F 'no hay una pieza' "$o/salida.txt" | sed 's/^/   AVISO: /'
   si "hoja 2: abrio la salida nueva sin preguntar nada" bash -c "grep -F '[salida_nueva]' '$b' | grep -q 'abierta reloj' && [ ! -e '$d/rocola_salida_prueba.txt' ]"
-  n2=$(difs $o/encendida.png $o/mas.png 40 40 900 600)
-  si "hoja 2: «Mas y medir el DAC...» abre su hoja ($n2 puntos)" test "$n2" -gt 20000
-  n3=$(difs $o/mas.png $o/medir.png 40 40 900 600); n4=$(difs $o/mas.png $o/ajustar.png 40 40 900 600)
-  si "hoja 2: «Medir el convertidor...» y «Ajustar el amplificador...» abren las suyas ($n3 y $n4 puntos)" bash -c "[ $n3 -gt 20000 ] && [ $n4 -gt 20000 ]"
+  n3=$(difs $o/encendida.png $o/medir.png 40 40 900 600); n4=$(difs $o/encendida.png $o/ajustar.png 40 40 900 600)
+  si "hoja 2: «Medir el convertidor…» y «Ajustar el amplificador…» abren sus hojas ($n3 y $n4 puntos distintos de la de Bocinas; sin «no hay una pieza»)" bash -c "[ $n3 -gt 20000 ] && [ $n4 -gt 20000 ] && ! grep -qF 'no hay una pieza' '$o/salida.txt'"
   si "hoja 2: rocola_error.txt sin fallos de Rocola OS" bash -c "! grep -q 'Rocola OS' '$d/rocola_error.txt' 2>/dev/null"
-  mkdir -p "$W/capturas"; cp "$W/hoja-1/apagada.png" "$W/hoja-2/encendida.png" "$W/hoja-2/mas.png" "$W/hoja-2/medir.png" "$W/hoja-2/ajustar.png" "$W/capturas/" 2>/dev/null
+  mkdir -p "$W/capturas"; cp "$W/hoja-1/apagada.png" "$W/hoja-2/encendida.png" "$W/hoja-2/medir.png" "$W/hoja-2/ajustar.png" "$W/capturas/" 2>/dev/null
 fi
 
 # ---------------------------------------------------------------- bitabit (con BASE: el programa de antes de la salida nueva)

@@ -12,6 +12,7 @@
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
+export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la ventana unica; inofensivo)
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: mp3.sh PROGRAMA [partes]}"; shift
@@ -283,9 +284,9 @@ if [[ " $partes " == *" escena "* ]]; then
   cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"
   cp "$M/corto_danado.mp3" "$d/musica/Grupo Uno/Disco Uno/01 danada.mp3"; cp "$M/corto_mono.mp3" "$d/musica/Grupo Dos/Disco Dos/01 mono.mp3"
   cp "$M/corto_limpio.mp3" "$d/musica/Grupo Tres/Disco Tres/01 limpia.mp3"; cp "$M/corto_etiquetas.mp3" "$d/musica/Grupo Cuatro/Copia/01 copia.mp3"
-  # cuatro monedas; a los 16 s las tres; Ctrl+F4 a los 68 s, la pestana Cadena (720,54: la 5.a de siete) y en ella el boton «La biblioteca» (250,655)
-  # (28-11-2026: la Biblioteca ya no es una pestana, va dentro de la hoja Cadena)
-  escena escena "$d" 80 "7:67,7.5:67,8:67,8.5:67,68:17+115,69:clic:720:54,70:clic:250:655,76:27" 'pon 01 danada.mp3\npon 01 mono.mp3\npon 01 limpia.mp3\n' ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
+  # cuatro monedas; a los 16 s las tres; Ctrl+F3 a los 68 s (la ventana unica abierta en Sonido, ROCOLA_VENTANA_UNICA_VA=sonido) y en ella el boton «La biblioteca…»
+  # tocado por su nombre (antes: Ctrl+F4, la pestana Cadena en (720,54) y el boton en (250,655)); la hoja interior es «sonido/bib»
+  escena escena "$d" 80 "7:67,7.5:67,8:67,8.5:67,68:17+114,70:toca:Unica:La biblioteca…,76:27" 'pon 01 danada.mp3\npon 01 mono.mp3\npon 01 limpia.mp3\n' ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio ROCOLA_VENTANA_UNICA_VA=sonido
   o=$W/escena; b="$d/rocola_os_bitacora.txt"
   grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-330; grep -F '[medida_nueva]' "$b" 2>/dev/null | sed 's/^/   bitacora: /' | cut -c1-260
   grep -E '^medida_nueva' "$o/vivo.txt" 2>/dev/null | sed 's/^/   vivo: /'
@@ -299,7 +300,7 @@ if [[ " $partes " == *" escena "* ]]; then
   si "escena: la mono sono con el mono fijo" bash -c "grep -F '[cadena_nueva]' '$b' | grep '01 mono.mp3: ganancia' | grep -q '; mono'"
   si "escena: la danada sono a -18 LUFS como las otras (${ed% *}, ${em% *}, ${el% *}) sin pasar -1 dBTP (${ed#* })" py "abs(${ed% *} + 18) <= 0.6 and abs(${el% *} + 18) <= 0.6 and abs(${em% *} + 18) <= 0.6 and ${ed#* } <= -0.7"
   si "escena: la copia con otras etiquetas no se midio otra vez: el mismo contenido (la bitacora)" bash -c "grep -F '[medida_nueva]' '$b' | grep -q 'el mismo contenido que'"
-  si "escena: la hojita Biblioteca de Ctrl+F4 se arma (captura) y ningun fallo de la medida en rocola_error.txt" bash -c "[ -s '$o/biblioteca.png' ] && ! grep -q 'Rocola OS: medida_nueva\|la hojita Biblioteca' '$d/rocola_error.txt' 2>/dev/null"
+  si "escena: la hoja «La biblioteca» de Ctrl+F3 -> Sonido se arma (captura, sin «no hay una pieza») y ningun fallo de la medida en rocola_error.txt" bash -c "[ -s '$o/biblioteca.png' ] && ! grep -qF 'no hay una pieza' '$o/salida.txt' && ! grep -q 'Rocola OS: medida_nueva\|la hojita Biblioteca' '$d/rocola_error.txt' 2>/dev/null"
   # otra vez, con las etiquetas de la limpia cambiadas en su sitio: no se mide de nuevo
   d2="$W/datos-escena2"; rm -rf "$d2"; cp -a "$d" "$d2"; rm -f "$d2/rocola_estado.txt"
   python3 - "$d2/musica/Grupo Tres/Disco Tres/01 limpia.mp3" <<'EOP'

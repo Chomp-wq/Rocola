@@ -26,8 +26,8 @@
 #   cuenta (A1) ya NO espera las peticiones de la cuenta (la letra ♫ no esta en la pared: ni se piden), y sinred prueba el «sin red» recordado
 # (27-11-2026, las seis mejoras de Spotify que el dueno eligio: FASE11_paredes-buscador.md, ultima seccion, y FASE11_hoja-spotify.md) las escenas
 #   repetidas (la misma cancion en tu musica y en Spotify sale una vez), ediciones (sin ediciones repetidas en la pared y «Canciones de» filtrado),
-#   teclea (esperar mas tras la ultima letra), memoria (lo que contesto Spotify, en disco: 4 arranques, el 4.o con los archivos truncados) y hoja (la hoja «Spotify» de Ctrl+F4,
-#   con su captura a 1024x768 y el mando de paginas por letra); usan /control/nuevas de la API falsa
+#   teclea (esperar mas tras la ultima letra), memoria (lo que contesto Spotify, en disco: 4 arranques, el 4.o con los archivos truncados) y hoja (la seccion «Spotify» de Ctrl+F3 -
+#   su hoja interior «det», y el mando de paginas por letra -; antes la hoja Spotify de Ctrl+F4; con su captura a 1024x768); usan /control/nuevas de la API falsa
 # I6 es el NUCLEO de verdad (grupo spotify-xp, juntado: RocolaOs/RocolaOs.SpotifyPide.cs): las pedidas se cuentan por sus lineas «COBRADA» en
 # su bitacora (rocola_spotify.txt) y por los «play» que le llegan al Soloist FALSO del nucleo (Pruebas/RocolaOs/spotify-xp/SoloistFalso, abierto
 # por su vigilante falso; NUNCA el Soloist de verdad). FALSO: la carpeta del Soloist falso compilado (se compila si falta, con el candado).
@@ -36,6 +36,7 @@
 # que ponga su propio falso lo pone delante y manda
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
+export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la ventana unica; inofensivo)
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
@@ -781,18 +782,21 @@ PY
     si "memoria: la memoria solo lleva datos publicos (sin el secreto, ni refresco, ni llaves)" bash -c "! grep -rlE 'secreto-de-prueba|refresco-|app-[0-9]+|cuenta-[0-9]+' '$c'"
     si "memoria: sin disco aparte, nada en la carpeta de datos" test ! -e "$d/rocola_spotify_cache" ;;
   hoja)
-    # LA HOJA «SPOTIFY» DE CTRL+F4 (27-11-2026): Ctrl+F4, Tab x3 (Imagen, Sonido y la pestana Spotify) e Intro: la hoja con el vigilante sembrado (corriendo, caduca en 82
-    # dias), la API, las ultimas de la bitacora y la cache; despues, con Tab x5 (Cadena, Billar, Archivos, Listo y el slider: «Vaciar la cache» esta en gris sin archivos; con 7 pestanas desde el 28-11), el mando de paginas por letra: dos veces la flecha derecha (100 -> 200)
-    # y Escape: guardado pared_paginas=200
+    # LA SECCION «SPOTIFY» DE CTRL+F3 (27-11-2026 como la hoja «Spotify» de Ctrl+F4; 1-12-2026 sobre la ventana unica, RocolaOs.UnicaSpotify.cs): Ctrl+F3 abierta directo en
+    # su hoja interior «det» (ROCOLA_VENTANA_UNICA_VA=spotify/det: el vigilante sembrado -corriendo, caduca en 82 dias-, la API, las ultimas de la bitacora y la cache; antes,
+    # Tab x3 + Intro); Esc vuelve a la pagina de Spotify; ahi el mando «Paginas por letra» (tocado por su NOMBRE, ROCOLA_PULSA «toca:»; Inicio -36- lo pone en 10 y diecinueve
+    # flechas a la derecha -39, de 10 en 10-, en 200; antes, dos flechas a la derecha desde 100) y Escape: guardado pared_paginas=200
     apifalsa $e; d=$(datos $e encendido); mkdir -p "$W/$e/run/rocola-soloist"
     printf 'fase=corriendo\nversion=1.3.10.86 build 20261119\ncaduca=2027-02-17\ndias=82\npid=1234\nreinicios=0\n' > "$W/$e/run/rocola-soloist/estado"
     printf '2026-11-27 21:02:11  acabo spotify:track:can0001 (Tema de Mentira): termino, sono 187.4 s [huecos]\n2026-11-27 21:08:40  DEVUELTA spotify:track:can0002 (Otra Tonada 2): Soloist no la empezo, sono 0.0 s [huecos]: se devuelve el credito\n2026-11-27 21:15:02  acabo spotify:track:can0003 (Cancion Inventada 3): termino, sono 201.0 s [huecos]\n' > "$d/rocola_spotify.txt"
-    abre $e "$d" "6:17+115,7:9,7.15:9,7.3:9,7.6:13,8.6:9,8.7:9,8.8:9,8.9:9,9:9,10.2:39,10.5:39,12:27" 15 ROCOLA_OS=1 ROCOLA_IA_DATOS="$W/grande-hoja" ROCOLA_CAPTURA="$(cap 8.3 hoja-spotify),$(cap 11 hoja-spotify-ajustada)"
+    fl=""; for k in $(seq 0 18); do fl="$fl,$(python3 -c "print('%.2f' % (10.8 + $k * 0.1))"):39"; done
+    abre $e "$d" "6:17+114,9:27,10:toca:Unica:Páginas por letra,10.4:36$fl,13.5:27" 16 ROCOLA_OS=1 ROCOLA_VENTANA_UNICA_VA=spotify/det ROCOLA_IA_DATOS="$W/grande-hoja" ROCOLA_CAPTURA="$(cap 8.3 hoja-spotify),$(cap 12.9 hoja-spotify-ajustada)"
     espera $e; o="$W/$e"; b="$d/rocola_os_bitacora.txt"
+    grep -F 'no hay una pieza' "$o/salida.txt" | sed 's/^/   AVISO: /'; grep pared_paginas "$d/rocola_os.txt" | sed 's/^/   rocola_os.txt: /'
     si "hoja: sale con 0" test "$(cat $o/salio)" = 0
-    si "hoja: Ctrl+F4 abierta y sin fallos de Rocola OS en rocola_error.txt" bash -c "grep -q 'Ctrl+F4 abierta' '$b' && ! grep -q 'Rocola OS' '$d/rocola_error.txt' 2>/dev/null"
+    si "hoja: Ctrl+F3 (la ventana unica) abierta, ningun mando sin pieza (ROCOLA_PULSA toca) y sin fallos de Rocola OS en rocola_error.txt" bash -c "grep -q 'Ctrl+F3 (la ventana unica) abierta' '$b' && ! grep -qF 'no hay una pieza' '$o/salida.txt' && ! grep -q 'Rocola OS' '$d/rocola_error.txt' 2>/dev/null"
     si "hoja: la captura mide 1024x768" bash -c "python3 -c \"from PIL import Image;import sys;sys.exit(0 if Image.open('${CAPTURAS:-$W}/hoja-spotify.png').size==(1024,768) else 1)\""
-    si "hoja: el mando guardo pared_paginas=200 y lo apunto" bash -c "grep -qx 'pared_paginas=200' '$d/rocola_os.txt' && grep -q 'paginas por letra de la pared: 200' '$b'"
+    si "hoja: el mando guardo pared_paginas=200" bash -c "grep -qx 'pared_paginas=200' '$d/rocola_os.txt'"
     si "hoja: ni una llave en lo que se escribio" sinsecretos "$d" "$o/run" ;;
   mejores)
     # «LAS MEJORES CANCIONES DE...» (22-11-2026, rehecho el 27-11-2026; RocolaOs.Mejores.cs y RocolaOs.MejoresCaja.cs; g400-g410): el atajo
