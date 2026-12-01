@@ -36,6 +36,7 @@ namespace Rocola
                     tic.Tick += delegate { v.Latido(false); GuardaAlMomento(); };
                     tic.Start();
                     RocolaOs.Apunta("ventana-unica", "Ctrl+F3 (la ventana unica) abierta");
+                    UnicaCompruebaClavesDeXp();
                     v.Dlg.MuestraModal(this);
                     tic.Stop();
                 }
@@ -51,6 +52,34 @@ namespace Rocola
                 ajustesAbiertos = false;
                 ForceFocus();
             }
+        }
+
+        // (para las pruebas: con ROCOLA_VENTANA_UNICA_COMPRUEBA=1, la primera vez que se abre la ventana se mira, con el Form1 de verdad, que la
+        // clave de rocola_config.txt que declara cada mando -claveConfig- es una de las que XP guarda; --prueba-unica no puede: su Form1 no esta
+        // construido y TextoConfig no se arma. Deja un renglon en la bitacora; en el bar no se hace)
+        private static bool unicaClavesMiradas;
+        private void UnicaCompruebaClavesDeXp()
+        {
+            if (unicaClavesMiradas) return;
+            unicaClavesMiradas = true;
+            try
+            {
+                if (Environment.GetEnvironmentVariable("ROCOLA_VENTANA_UNICA_COMPRUEBA") != "1") return;
+                string cfg = "\n" + TextoConfig().Replace("\r", "");
+                int n = 0, con = 0; List<string> mal = new List<string>();
+                foreach (UnicaFila fila in UnicaTodasLasFilas(this, new UnicaCtx { F = this }))
+                {
+                    UnicaMando m = fila as UnicaMando;
+                    if (m == null) continue;
+                    n++;
+                    if (m.ClaveConfig == null) continue;
+                    con++;
+                    if (!cfg.Contains("\n" + m.ClaveConfig + "=")) mal.Add("«" + m.Nombre + "» -> " + m.ClaveConfig + "=");
+                }
+                RocolaOs.Apunta("ventana-unica", "claves de XP: " + n + " mandos, " + con + " con clave de rocola_config.txt; "
+                    + (mal.Count == 0 ? "todas las guarda XP" : "NO las guarda XP: " + string.Join("; ", mal.ToArray())));
+            }
+            catch (Exception ex) { RocolaOs.Falla("ventana-unica", "comprobar las claves de XP", ex); }
         }
 
         internal sealed class UnicaVentana : IDisposable
