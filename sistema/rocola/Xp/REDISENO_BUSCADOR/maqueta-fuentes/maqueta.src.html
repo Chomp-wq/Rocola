@@ -1,0 +1,573 @@
+<title>El buscador nuevo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Plan: una columna de lectura. Arriba, en dos renglones, que se pidio. Luego la pantalla de la rocola a su tamano real (se toca y se
+   escribe en ella), con los ejemplos para probar; debajo, lo que cambia en listas con codigo para contestar por codigo, y las preguntas.
+   La pantalla lleva los colores de la rocola, fijos; la pagina de alrededor sigue el tema de quien la mira. */
+:root{
+  --bg:#f2f3f8; --fg:#171b30; --mut:#59607f; --line:#d5d9e8; --card:#ffffff;
+  --acc:#1f4fd0; --oro:#8a6410; --nuevo:#19774f; --quita:#b3364a;
+  --f-tit:"Outfit","Segoe UI",system-ui,sans-serif;
+  --f-txt:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
+  /* la rocola: sus colores de hoy, iguales en claro y en oscuro */
+  --r-cielo1:#0b1030; --r-cielo2:#17226a; --r-cielo3:#2a3f9a; --r-caja:#131c44; --r-caja2:#0f1636; --r-borde:#2f4190; --r-luz:#6ea0ff;
+  --r-tx:#ffffff; --r-ten:#aab6dc; --r-tecla:#1a2552; --r-teclab:#2c3a78; --r-sel:#3a6cf0; --r-verde:#6fe6a0; --r-ambar:#ffce78;
+  --r-oro1:#fff1b8; --r-oro2:#f4c542; --r-oro3:#b8860b; --r-spot:#1db954; --r-rojo:#e2515f;
+  --r-font:"DejaVu Sans",Verdana,"Segoe UI",Tahoma,sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0b0e20; --fg:#dee6fa; --mut:#8a95b6; --line:#2a3560; --card:#141a34;
+  --acc:#96cdff; --oro:#ffd36b; --nuevo:#78e6a5; --quita:#ff9aa8; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0b0e20; --fg:#dee6fa; --mut:#8a95b6; --line:#2a3560; --card:#141a34;
+  --acc:#96cdff; --oro:#ffd36b; --nuevo:#78e6a5; --quita:#ff9aa8; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-txt);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.hoja{max-width:1024px;margin:0 auto;display:grid;gap:34px}
+h1{font-family:var(--f-tit);font-weight:700;font-size:clamp(1.7rem,4.5vw,2.5rem);line-height:1.1;margin:0;text-wrap:balance}
+h2{font-family:var(--f-tit);font-weight:600;font-size:1.35rem;margin:0 0 4px;text-wrap:balance}
+.ceja{font-size:.76rem;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:700;margin:0 0 8px}
+p{margin:0;max-width:68ch}
+.ent{color:var(--mut);margin-top:10px}
+section{display:grid;gap:14px;min-width:0}
+.nota{font-size:.86rem;color:var(--mut)}
+
+/* los mandos de la maqueta (fuera de la pantalla) */
+.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.barra .rot{font-size:.78rem;font-weight:700;color:var(--mut);letter-spacing:.06em;text-transform:uppercase;margin-right:4px}
+button.chip{font:600 .86rem var(--f-txt);color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer}
+button.chip:hover{border-color:var(--acc)}
+button.chip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.chip[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+button.chip.ej{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:500}
+
+.maq{border-radius:10px;overflow:hidden;background:var(--r-cielo1);outline:0;max-width:1024px}
+.maq:focus-visible{box-shadow:0 0 0 3px var(--acc)}
+.maq-caja{position:relative;overflow:hidden}
+#esc{position:absolute;left:0;top:0;width:1024px;height:768px;transform-origin:0 0;font-family:var(--r-font);color:var(--r-tx);
+  background:radial-gradient(900px 420px at 62% 16%,rgba(120,150,255,.20),transparent 70%),linear-gradient(180deg,var(--r-cielo2) 0%,var(--r-cielo3) 52%,#3550b0 78%,#1c2a70 100%);
+  user-select:none;overflow:hidden}
+#esc *{box-sizing:border-box}
+#cielo{position:absolute;inset:0;width:1024px;height:768px;pointer-events:none}
+
+/* --- piezas comunes de la rocola --- */
+.pie{position:absolute;left:0;right:0;top:668px;bottom:0;background:linear-gradient(180deg,rgba(16,24,64,.0),rgba(12,18,52,.86) 22%)}
+.pie .raya{position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,rgba(190,215,255,.9) 20%,rgba(255,255,255,.95) 50%,rgba(190,215,255,.9) 80%,transparent);box-shadow:0 0 14px 2px rgba(140,180,255,.55)}
+.pie .suena{position:absolute;left:108px;top:8px;font-weight:700;font-size:27px;color:var(--r-verde);white-space:nowrap;max-width:530px;overflow:hidden;text-overflow:ellipsis}
+.pie .past{white-space:nowrap;position:absolute;top:8px;height:34px;border-radius:17px;border:1px solid rgba(160,190,255,.55);background:rgba(40,60,130,.55);display:flex;align-items:center;gap:10px;padding:0 16px;font-weight:700;font-size:15px;color:var(--r-ten)}
+.pie .past b{font-size:22px;color:#8fc4ff}
+.pie .cola{left:660px;width:197px} .pie .cred{left:868px;width:142px;background:rgba(40,110,96,.55);border-color:rgba(140,230,190,.6)} .pie .cred b{color:var(--r-verde)}
+.pie .hueco{width:18px;height:18px;border-radius:4px;background:rgba(30,44,100,.9);border:1px solid rgba(90,110,180,.6)} .pie .hueco.on{background:#5aa2ff}
+.pie .prog{position:absolute;left:112px;top:72px;width:751px;height:9px;border-radius:5px;background:rgba(10,14,40,.75)}
+.pie .tiempo{position:absolute;left:883px;top:66px;font-weight:700;font-size:15px}
+.ayu{position:absolute;left:24px;top:645px;display:flex;gap:16px;align-items:center;font-weight:700;font-size:12.5px}
+.ayu i{display:inline-block;width:15px;height:15px;border-radius:50%;vertical-align:-3px;margin-right:6px}
+.ayu .mv{background:conic-gradient(#ffb23e 0 25%,#e2515f 0 50%,#ffb23e 0 75%,#e2515f 0);transform:rotate(45deg);border-radius:3px;width:12px;height:12px}
+.ayu .vd{background:var(--r-verde)} .ayu .rj{background:var(--r-rojo)}
+.toast{position:absolute;left:50%;top:600px;transform:translateX(-50%);background:rgba(20,36,90,.95);border:1px solid var(--r-luz);border-radius:10px;padding:8px 18px;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.spot{display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.12em;flex:none;
+  background:var(--r-spot) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1a10' stroke-linecap='round'%3E%3Cpath d='M6 9.3c4.2-1.3 8.6-.9 12.2 1' stroke-width='2.1'/%3E%3Cpath d='M6.8 12.8c3.5-1 7-.7 10 .9' stroke-width='1.8'/%3E%3Cpath d='M7.6 16c2.7-.7 5.3-.5 7.6.7' stroke-width='1.5'/%3E%3C/svg%3E") center/100% no-repeat}
+
+/* --- el buscador --- */
+.caja-q{position:absolute;left:24px;top:22px;width:976px;height:54px;border-radius:12px;background:rgba(16,24,66,.88);border:2px solid var(--r-luz);box-shadow:0 0 16px rgba(90,140,255,.45);display:flex;align-items:center;padding:0 22px;gap:14px}
+.caja-q .lupa{width:17px;height:17px;border:3px solid #a8c4ff;border-radius:50%;position:relative;flex:none}
+.caja-q .lupa::after{content:"";position:absolute;width:9px;height:3px;background:#a8c4ff;right:-9px;bottom:-5px;transform:rotate(45deg);border-radius:2px}
+.caja-q .q{font-weight:700;font-size:26px;white-space:pre;overflow:hidden;flex:1;min-width:0}
+.caja-q .q .cur{display:inline-block;width:3px;height:27px;background:#8fb4ff;vertical-align:-4px;margin-left:2px;animation:parp 1s steps(2) infinite}
+.caja-q .q .vac{color:#6f7fb5;font-weight:700;font-size:20px}
+.caja-q .n{font-weight:700;font-size:12.5px;color:var(--r-ten);white-space:nowrap}
+.caja-q .n b{color:var(--r-ambar)}
+@keyframes parp{50%{opacity:0}}
+.atajos{position:absolute;left:24px;top:96px;display:flex;gap:8px}
+.atajo{height:28px;border-radius:14px;padding:0 13px;display:flex;align-items:center;font-weight:700;font-size:11px;letter-spacing:.03em;background:rgba(22,32,82,.85);border:1px solid rgba(90,112,190,.8);color:#dfe8ff;white-space:nowrap}
+.atajo.mej{background:linear-gradient(180deg,#8d8469,#5f5a49);border-color:#d9cfa6;color:#fff}
+.corr{position:absolute;left:524px;top:127px;width:476px;height:20px;line-height:20px;font-weight:700;font-size:12px;color:var(--r-ten);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.carga{position:absolute;left:611px;top:152px;width:303px;height:84px;border-radius:10px;background:rgba(15,22,60,.9);border:1px solid rgba(90,120,220,.8);display:flex;align-items:center;gap:14px;padding:0 14px}
+.carga .anillo{width:50px;height:50px;border-radius:50%;border:5px solid rgba(110,150,255,.25);border-top-color:#8fb4ff;animation:gira 1s linear infinite;flex:none}
+.carga .k{font-size:9.5px;font-weight:700;letter-spacing:.06em;color:#8fb4ff} .carga .t{font-weight:700;font-size:15px;margin-top:3px} .carga .s{font-size:10.5px;color:var(--r-ten);margin-top:4px}
+@keyframes gira{to{transform:rotate(360deg)}}
+.res.esq{cursor:default;border-style:dashed;border-color:rgba(60,170,110,.6)}
+.res.esq .cov{background:rgba(40,60,120,.6);box-shadow:none} .res.esq .cov .spot{position:static;font-size:26px;box-shadow:none;opacity:.8}
+.res.esq .bar{height:10px;border-radius:5px;background:linear-gradient(90deg,rgba(80,100,170,.35),rgba(150,175,255,.6),rgba(80,100,170,.35));background-size:200% 100%;animation:corre 1.1s linear infinite}
+.res.esq .k{color:#8fd9ae}
+@keyframes corre{to{background-position:-200% 0}}
+.corr b{color:var(--r-ambar)} .corr s{text-decoration:none;color:#8090c4;font-size:11px}
+.tecla{position:absolute;height:40px;border-radius:8px;background:rgba(22,32,82,.92);border:1px solid rgba(70,90,170,.75);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;cursor:pointer}
+.tecla.ancha{font-size:15px} .tecla.borra{background:rgba(70,26,58,.9);border-color:rgba(200,90,120,.8);color:#ffd0d8}
+.sel{outline:2px solid #cfe0ff;box-shadow:0 0 0 1px #6ea0ff,0 0 18px 4px rgba(110,160,255,.75)}
+.tecla.sel{background:var(--r-sel)}
+/* las sugerencias, debajo del teclado */
+.sug{position:absolute;left:24px;top:390px;width:454px;height:246px}
+.sug .cab{height:22px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:11px;letter-spacing:.08em;color:var(--r-ten)}
+.sug .cab.amb{color:var(--r-ambar)}
+.sug .cab::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(150,175,255,.5),transparent)}
+.sug .fila{position:relative;height:40px;margin-top:4px;border-radius:9px;background:rgba(16,24,66,.80);border:1px solid rgba(64,84,160,.7);display:flex;align-items:center;gap:10px;padding:0 12px;cursor:pointer;overflow:hidden}
+.sug .fila .ico{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;background:rgba(90,120,220,.5);color:#dfe8ff}
+.sug .fila .ico.c{border-radius:5px;background:rgba(60,150,120,.55)}
+.sug .fila .t{font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:#b9c6ef}
+.sug .fila .t b{color:#fff}
+.sug .fila .d{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--r-ten);white-space:nowrap;padding-left:8px;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.sug .fila.corrige{border-color:rgba(255,206,120,.8);background:rgba(58,44,20,.82)} .sug .fila.corrige .t{color:#ffe3b0} .sug .fila.corrige .t b{color:#fff}
+.sug .vacio{margin-top:10px;font-size:12.5px;font-weight:700;color:#7f8dbd}
+.sug .pista{position:absolute;left:0;bottom:0;font-size:11px;font-weight:700;color:#7f8dbd}
+/* los resultados */
+.res{position:absolute;width:233px;height:84px;border-radius:10px;background:rgba(15,22,60,.88);border:1px solid rgba(52,70,150,.75);display:flex;align-items:center;gap:10px;padding:0 8px;cursor:pointer;overflow:hidden}
+.res .cov{width:66px;height:66px;border-radius:7px;flex:none;display:grid;place-items:center;font-weight:700;font-size:23px;color:rgba(255,255,255,.92);position:relative;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.res .cov.art{border-radius:50%}
+.res .cov .spot{position:absolute;right:-3px;bottom:-3px;font-size:19px;box-shadow:0 0 0 2px #0f163c}
+.res .tx{min-width:0;flex:1}
+.res .k{font-size:9.5px;font-weight:700;letter-spacing:.06em;color:var(--r-verde)} .res .k.a{color:#ffd36b}
+.res .t{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.res .t mark{background:rgba(255,206,120,.32);color:#fff;border-radius:3px;padding:0 1px}
+.res .s{font-size:10.5px;color:var(--r-ten);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.nada{position:absolute;left:524px;top:300px;width:476px;text-align:center;font-weight:700;font-size:17px;color:var(--r-ten)}
+.nada small{display:block;margin-top:8px;font-size:12.5px;color:#7f8dbd}
+.barra-res{position:absolute;left:1006px;top:152px;width:3px;border-radius:2px;background:rgba(110,160,255,.7)}
+
+/* --- la pared del artista --- */
+.cab-pared{position:absolute;right:24px;top:14px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:25px;color:#8fa6ee;white-space:nowrap}
+.cab-pared::before{content:"";width:5px;height:26px;background:#8fa6ee;border-radius:2px}
+.cab-pared .spot{font-size:27px}
+.vuelve{position:absolute;left:50%;top:60px;transform:translateX(-50%);height:32px;border-radius:16px;background:rgba(14,20,56,.82);border:1px solid rgba(110,130,210,.6);display:flex;align-items:center;gap:10px;padding:0 18px;font-weight:700;font-size:14.5px;white-space:nowrap}
+.vuelve .sep{width:1px;height:18px;background:rgba(150,170,240,.5)} .vuelve i{width:17px;height:17px;border-radius:50%;background:var(--r-rojo);display:inline-block}
+.celda{position:absolute;width:150px;cursor:pointer}
+.celda .tapa{width:150px;height:150px;border-radius:6px;position:relative;display:grid;place-items:center;font-weight:700;font-size:44px;color:rgba(255,255,255,.9);box-shadow:0 4px 14px rgba(0,0,0,.45);overflow:hidden}
+.celda .tapa .spot{position:absolute;right:6px;top:6px;font-size:22px;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.celda .past{position:absolute;left:8px;right:8px;bottom:8px;height:22px;border-radius:11px;background:rgba(10,14,40,.82);border:1px solid rgba(150,170,240,.5);font-size:10.5px;font-weight:700;display:grid;place-items:center}
+.celda .nom{margin-top:7px;text-align:center;font-weight:700;font-size:12.5px;line-height:1.25;color:#e6ecff;height:32px;overflow:hidden}
+.celda.sel{outline:0;box-shadow:none}
+.celda.sel .tapa{outline:3px solid #e8f0ff;box-shadow:0 0 0 1px #6ea0ff,0 0 24px 6px rgba(120,170,255,.8)}
+/* EL DISCO DORADO */
+.celda.oro .tapa{background:#2a1e05;outline:2px solid var(--r-oro2);box-shadow:0 0 0 1px #6b4a00,0 0 22px 5px rgba(244,197,66,.55);animation:late 2.8s ease-in-out infinite}
+.celda.oro.sel .tapa{outline:3px solid var(--r-oro1);box-shadow:0 0 0 1px #6b4a00,0 0 30px 9px rgba(255,214,90,.85)}
+.celda.oro .nom{color:var(--r-oro2)}
+.celda.oro .past{border-color:var(--r-oro2);color:var(--r-oro1);background:rgba(36,26,4,.88)}
+@keyframes late{50%{box-shadow:0 0 0 1px #6b4a00,0 0 30px 9px rgba(244,197,66,.75)}}
+.oro-brillo{position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.55) 49%,transparent 60%);transform:translateX(-120%);animation:pasa 3.6s ease-in-out infinite;pointer-events:none}
+@keyframes pasa{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+.vinil{position:absolute;inset:9px;border-radius:50%;background:
+  radial-gradient(circle,#2a1e05 0 6%,transparent 6.5%),
+  radial-gradient(circle,var(--r-oro1) 0 27%,transparent 27.5%),
+  repeating-radial-gradient(circle,rgba(120,80,0,.0) 0 2px,rgba(120,80,0,.35) 2px 3px),
+  conic-gradient(from 20deg,#b8860b,#fff1b8,#e0a91e,#8a6410,#f4c542,#fff6cf,#b8860b,#f4c542,#8a6410,#fff1b8,#b8860b)}
+.vinil span{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;font-weight:700;color:#5a3d00;letter-spacing:.02em}
+.marco-oro{position:absolute;inset:0;border:9px solid transparent;border-radius:6px;background:conic-gradient(from 40deg,#b8860b,#fff1b8,#e0a91e,#8a6410,#f4c542,#fff6cf,#b8860b) border-box;-webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)}
+.estrella{position:absolute;left:8px;top:6px;font-size:26px;color:var(--r-oro2);text-shadow:0 0 8px rgba(0,0,0,.7)}
+.mosaico{position:absolute;inset:9px;display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.mosaico i{display:grid;place-items:center;font-style:normal;font-size:20px;color:rgba(255,255,255,.9)}
+.cinta{position:absolute;left:0;right:0;bottom:36px;height:22px;background:linear-gradient(90deg,#8a6410,#f4c542 30%,#fff1b8 50%,#f4c542 70%,#8a6410);color:#3d2a00;font-size:11.5px;font-weight:700;display:grid;place-items:center;letter-spacing:.08em;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.ficha{position:absolute;width:310px;height:250px;border-radius:14px;background:rgba(14,20,56,.93);border:1.5px solid rgba(170,190,255,.75);padding:16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.ficha.oro{border-color:var(--r-oro2);box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 18px rgba(244,197,66,.35)}
+.ficha h4{margin:0;font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ficha.oro h4{color:var(--r-oro1)}
+.ficha .sub{font-size:11.5px;color:var(--r-ten);margin-top:4px}
+.ficha .cabz{margin-top:14px;padding-top:9px;border-top:1px solid rgba(150,170,240,.35);font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--r-ten)}
+.ficha ol{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:5px}
+.ficha li{display:flex;gap:10px;align-items:center;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden}
+.ficha li i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--r-verde);color:var(--r-verde);font-style:normal;font-size:10.5px;display:grid;place-items:center;flex:none}
+.ficha.oro li i{border-color:var(--r-oro2);color:var(--r-oro2)}
+.ficha li span{overflow:hidden;text-overflow:ellipsis}
+.ficha .entra{position:absolute;left:18px;bottom:14px;font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:10px} .ficha .entra i{width:15px;height:15px;border-radius:50%;background:var(--r-verde);display:inline-block}
+
+/* --- un disco abierto --- */
+.tit-disco{position:absolute;left:26px;top:116px;font-weight:700;font-size:19px;white-space:nowrap} .tit-disco.oro{color:var(--r-oro1)}
+.sub-disco{position:absolute;left:26px;top:144px;font-size:12.5px;font-weight:700;color:var(--r-ten)}
+.gran{position:absolute;left:70px;top:196px;width:300px;height:300px;transform:perspective(900px) rotateY(18deg) rotate(-6deg);border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.5);overflow:hidden;display:grid;place-items:center;font-size:90px;font-weight:700;color:rgba(255,255,255,.9)}
+.gran.oro{background:#2a1e05;outline:3px solid var(--r-oro2);box-shadow:0 18px 40px rgba(0,0,0,.5),0 0 36px 8px rgba(244,197,66,.5)}
+.gran .vinil{inset:18px} .gran .vinil span{font-size:30px} .gran .marco-oro{border-width:18px} .gran .mosaico{inset:18px;gap:6px} .gran .mosaico i{font-size:40px} .gran .cinta{height:40px;font-size:21px;bottom:70px} .gran .estrella{font-size:52px;left:16px;top:10px}
+.lista{position:absolute;left:444px;top:192px;width:552px;height:460px;border-radius:26px;background:rgba(16,22,52,.80);border:1.5px solid rgba(170,190,255,.6);overflow:hidden}
+.lista.oro{border-color:rgba(244,197,66,.8)}
+.lista .fila{height:51px;display:flex;align-items:center;gap:14px;padding:0 18px;font-weight:700;font-size:20px;cursor:pointer;white-space:nowrap}
+.lista .fila.sel{outline:0;box-shadow:none;background:linear-gradient(180deg,#3b5fc0,#2b469a);border-top:1px solid rgba(200,220,255,.6);border-bottom:1px solid rgba(200,220,255,.6)}
+.lista.oro .fila.sel{background:linear-gradient(180deg,#7a5a0c,#5a4208);border-color:rgba(255,230,150,.7)}
+.lista .num{width:26px;height:26px;border-radius:50%;background:rgba(60,80,160,.7);font-size:13px;display:grid;place-items:center;flex:none;color:#cfdcff}
+.lista.oro .num{background:linear-gradient(180deg,#f4c542,#b8860b);color:#3d2a00}
+.lista .ti{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lista .gen{font-size:13px;border-radius:7px;padding:2px 9px;background:rgba(120,50,120,.55);border:1px solid rgba(230,150,230,.6);color:#ffc4f4}
+.lista .de{font-size:17px;color:var(--r-ten);display:flex;align-items:center;gap:6px}
+
+/* las listas de la propuesta */
+.lista-p{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.lista-p li{display:grid;grid-template-columns:3.1rem minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.cod{font-family:var(--f-tit);font-weight:700;font-size:.95rem;height:1.7rem;border-radius:6px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
+.lista-p b{font-weight:700} .lista-p .mo{color:var(--mut);font-size:.9rem;margin-top:3px}
+.a{--c:var(--acc)} .v{--c:var(--nuevo)} .o{--c:var(--oro)} .q{--c:var(--quita)}
+.rec{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--nuevo);border:1px solid currentColor;border-radius:5px;padding:0 6px;margin-left:6px;vertical-align:1px}
+.tabla{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:.92rem}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+tr:last-child td{border-bottom:0}
+td.si{color:var(--nuevo);font-weight:700} td.no{color:var(--quita);font-weight:700}
+td code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+@media (prefers-reduced-motion: reduce){ .oro-brillo,.celda.oro .tapa,.caja-q .q .cur,.carga .anillo,.res.esq .bar{animation:none} }
+</style>
+
+<div class="hoja">
+  <header>
+    <p class="ceja">Rocola OS · propuesta para aprobar · nada de esto está programado</p>
+    <h1>El buscador nuevo</h1>
+    <p class="ent">Pediste que el buscador deje de ser torpe, que corrija y complete lo que se escribe usando el hueco de debajo del teclado, y que la pared de un artista empiece con un disco dorado con sus canciones más conocidas. Abajo está la pantalla de la rocola para que lo pruebes: se escribe y se elige de verdad.</p>
+  </header>
+
+  <section aria-labelledby="h-prueba">
+    <h2 id="h-prueba">Pruébalo</h2>
+    <p>Toca las teclas de la pantalla o escribe con tu teclado. Las flechas mueven, <b>Intro</b> es el botón verde y <b>Esc</b> el rojo. Los ejemplos escriben por ti.</p>
+    <div class="barra" role="group" aria-label="Qué buscador se usa">
+      <span class="rot">Comparar</span>
+      <button class="chip" id="m-nuevo" aria-pressed="true">El buscador nuevo</button>
+      <button class="chip" id="m-viejo" aria-pressed="false">Como busca hoy</button>
+    </div>
+    <div class="barra" id="ejemplos" role="group" aria-label="Ejemplos para probar">
+      <span class="rot">Ejemplos</span>
+    </div>
+    <div class="maq" id="maq" tabindex="0" aria-label="La pantalla de la rocola, a su tamaño real. Se puede escribir en ella.">
+      <div class="maq-caja" id="caja"><div id="esc"><canvas id="cielo" width="1024" height="768"></canvas><div id="capa"></div></div></div>
+    </div>
+    <div class="barra" role="group" aria-label="Cómo se dibuja el disco dorado">
+      <span class="rot">El disco dorado</span>
+      <button class="chip" data-var="A" aria-pressed="true">A · Disco de oro</button>
+      <button class="chip" data-var="B" aria-pressed="false">B · Marco dorado</button>
+      <button class="chip" data-var="C" aria-pressed="false">C · Mosaico dorado</button>
+      <button class="chip" id="ir-pared" aria-pressed="false">Ver la pared de José José</button>
+    </div>
+    <p class="nota">La música de la maqueta es una lista de ejemplo de 66 artistas y unas 470 canciones, con nombres reales; las portadas son dibujos y cuál canción «tienes» está repartido al azar. Las que llevan el círculo verde solo están en Spotify. «Como busca hoy» imita las reglas y las esperas del programa de hoy; lo que hoy contesta Spotify es aproximado.</p>
+  </section>
+
+  <section aria-labelledby="h-porque">
+    <h2 id="h-porque">Por qué se siente torpe hoy</h2>
+    <p>Revisé el programa renglón por renglón. Esto es lo que hace hoy, y el botón «Como busca hoy» de arriba lo imita.</p>
+    <ol class="lista-p">
+      <li><span class="cod q">1</span><div><b>Mientras Spotify contesta se esconde todo, también tu música.</b><div class="mo">Desde la tercera letra, cada tecla deja la lista vacía con «Cargando…» cerca de un segundo, y hasta dos si la conexión va lenta. Es lo que más pesa.</div></div></li>
+      <li><span class="cod q">2</span><div><b>A Spotify se le pregunta tarde y con lo que va escrito tal cual.</b><div class="mo">Espera 0,87 segundos después de la última tecla, y le manda el texto a medias o con faltas.</div></div></li>
+      <li><span class="cod q">3</span><div><b>El orden no mira qué es lo más pedido ni lo más conocido.</b><div class="mo">Entre las canciones de un artista gana la del nombre más corto. Escribe «jose» en «Como busca hoy»: sale «Volcán» antes que «El Triste».</div></div></li>
+      <li><span class="cod q">4</span><div><b>Solo perdona una letra mal, en una sola palabra, y solo si no encontró nada más.</b><div class="mo">No entiende lo escrito como suena, ni apodos, ni palabras pegadas, y exige las palabras cortas (el, la, de).</div></div></li>
+      <li><span class="cod q">5</span><div><b>Lo de Spotify entra siempre detrás de tus primeras ocho.</b><div class="mo">Aunque sea justo lo que se buscaba. En una pantalla de 1920 caben ocho, así que queda fuera de la vista.</div></div></li>
+      <li><span class="cod q">6</span><div><b>Un artista de Spotify solo sale si su nombre contiene exactamente lo escrito.</b></div></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="h-antes">
+    <h2 id="h-antes">La diferencia, búsqueda por búsqueda</h2>
+    <p>Las mismas búsquedas con las reglas de hoy y con las nuevas, sobre la música de ejemplo. La tabla se calcula aquí mismo con el buscador de la maqueta. Las dos últimas las encuentran los dos; cambia el orden.</p>
+    <div class="tabla"><table id="tabla"><thead><tr><th>Se escribe</th><th>Hoy: los tres primeros</th><th>Nuevo: los tres primeros</th></tr></thead><tbody></tbody></table></div>
+    <p class="nota">La columna «Hoy» aplica las reglas del programa a la música que está en el disco de la rocola. Lo que hoy contesta Spotify a un texto con faltas no se puede saber aquí.</p>
+  </section>
+
+  <section aria-labelledby="h-motor">
+    <h2 id="h-motor">Lo que cambia por dentro</h2>
+    <p>No cambia cómo se ve; cambia lo que encuentra y en qué orden.</p>
+    <ol class="lista-p">
+      <li><span class="cod a">B1</span><div><b>Perdona las faltas.</b><div class="mo">Una letra mal, de más, de menos o volteada en palabras de 4 a 6 letras, y dos en las de 7 o más, en todas las palabras y aunque haya otros resultados: «visente fernandes», «bad buny».</div></div></li>
+      <li><span class="cod a">B2</span><div><b>Entiende lo que se escribe como suena.</b><div class="mo">b/v, s/c/z, ll/y, la h, k/qu, g/j: «ke no kede uella». Y los nombres en inglés como se oyen: «bitles», «criden», «kuin».</div></div></li>
+      <li><span class="cod a">B3</span><div><b>A medias, en cualquier orden y pegado.</b><div class="mo">«losbukis», «tigres jefe». Las palabras cortas (el, la, de, los) no cuentan en contra, y con tres palabras o más basta con dos de cada tres.</div></div></li>
+      <li><span class="cod a">B4</span><div><b>Apodos.</b><div class="mo">«chente», «juanga», «luismi», «el buki», «el potrillo»… Una lista que viene de fábrica y a la que puedes añadir los tuyos en Ctrl+F3 → Archivos.</div></div></li>
+      <li><span class="cod a">B5</span><div><b>Un solo orden para tu música y la de Spotify.</b><div class="mo">Primero lo que mejor casa con lo escrito, sea de donde sea. A igualdad, lo tuyo antes; después, lo más pedido en tu rocola y lo más conocido.</div></div></li>
+      <li><span class="cod a">B6</span><div><b>Si escribes un artista, sale él y enseguida sus canciones más conocidas.</b><div class="mo">Sin tener que entrar a su pared para pedir «El Triste».</div></div></li>
+      <li><span class="cod a">B7</span><div><b>A Spotify se le pregunta antes y ya corregido.</b><div class="mo">A los 0,4 segundos de la última tecla en vez de 0,87, y con el nombre ya completo y arreglado. Sigue siendo una sola pregunta por búsqueda, no una por tecla.</div></div></li>
+      <li><span class="cod a">B8</span><div><b>Sugerencias sin internet.</b><div class="mo">Salen de tu música, del catálogo de 44 000 artistas y 182 000 discos que la rocola ya baja sola, y de lo que Spotify contestó en los últimos días. No gastan preguntas a Spotify.</div></div></li>
+      <li><span class="cod a">B9</span><div><b>Opcional: que el catálogo traiga también las canciones más escuchadas de cada artista.</b><div class="mo">Hoy el catálogo solo trae artistas y discos. Con sus canciones (datos abiertos, no de Spotify) el buscador corrige y completa títulos de canciones que no tienes aunque nadie las haya buscado antes. Pide volver a armar el catálogo, que es una compilación aparte.</div></div></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="h-ve">
+    <h2 id="h-ve">Lo que cambia a la vista</h2>
+    <ol class="lista-p">
+      <li><span class="cod v">V1</span><div><b>Tu música sale al instante; lo de Spotify llega a casillas ya dibujadas.</b><div class="mo">Se acaba el «Cargando…» que lo tapa todo. Mientras Spotify contesta se ven hasta cuatro casillas punteadas «Buscando en Spotify» en su sitio; al llegar se rellenan y nada de lo que ya se veía se mueve. Lo que Spotify ya contestó antes sale de golpe, sin casillas de espera.</div></div></li>
+      <li><span class="cod v">V2</span><div><b>Sugerencias debajo del teclado.</b><div class="mo">Hasta cinco nombres que completan lo que vas escribiendo. Desde la fila de ESPACIO, ABAJO entra a ellas; VERDE escribe la elegida y enseña sus resultados.</div></div></li>
+      <li><span class="cod v">V3</span><div><b>«¿Quisiste decir…?»</b><div class="mo">Si lo escrito no existe pero se parece a algo conocido, la primera sugerencia sale en ámbar y los resultados ya son los del nombre corregido. Encima de los resultados dice qué se buscó.</div></div></li>
+      <li><span class="cod v">V4</span><div><b>Antes de escribir, «Lo más pedido de la semana».</b><div class="mo">Cinco canciones para pedir de un toque. El atajo «Lo más pedido hoy» de arriba sigue donde está.</div></div></li>
+      <li><span class="cod o">V5</span><div><b>El disco dorado, primera casilla de la pared de un artista.</b><div class="mo">«Lo mejor de ARTISTA»: sus canciones más conocidas según Spotify, numeradas. Brilla en dorado y le pasa un destello cada pocos segundos. Va primero siempre, también cuando tienes discos de ese artista (hoy tus discos van antes). Las que tienes en tu disco suenan desde tu disco. Tres formas de dibujarlo: A, B y C.</div></div></li>
+      <li><span class="cod q">V6</span><div><b>Se quitan «Canciones de ARTISTA» y el atajo «LAS MEJORES CANCIONES DE…».</b><div class="mo">Los dos piden a Spotify la misma lista que usará el disco dorado; quedarían repetidos.</div></div></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="h-limites">
+    <h2 id="h-limites">Lo que Spotify deja y no deja</h2>
+    <p>Lo leí hoy en la documentación y en las reglas de Spotify para programadores.</p>
+    <ol class="lista-p">
+      <li><span class="cod q">L1</span><div><b>Spotify ya no entrega la lista de «las más populares» de un artista, ni un número de popularidad.</b><div class="mo">Las retiró en febrero de 2026. El disco dorado se arma con el orden en que Spotify contesta al pedirle las canciones de ese artista. Suele poner primero las conocidas, pero Spotify no lo promete. Es la misma lista que hoy usan «Canciones de» y «Las mejores».</div></div></li>
+      <li><span class="cod q">L2</span><div><b>Cada pregunta trae 10 como mucho.</b><div class="mo">Un disco dorado de 20 canciones son 2 preguntas la primera vez que se abre.</div></div></li>
+      <li><span class="cod q">L3</span><div><b>Lo de Spotify solo se puede guardar por un tiempo.</b><div class="mo">Sus reglas prohíben armar una base de datos con su contenido o guardarlo sin fecha. Hoy la rocola lo guarda 12 horas; propongo 7 días. Por eso el buscador no puede aprenderse Spotify entero por adelantado, y por eso existe la opción B9.</div></div></li>
+      <li><span class="cod q">L4</span><div><b>Spotify es para uso personal.</b><div class="mo">Sus reglas dicen que no es para ponerlo al público en un negocio. Ya lo habías decidido así (el modo Spotify es para tus reuniones); lo anoto porque lo volví a leer hoy.</div></div></li>
+      <li><span class="cod a">L5</span><div><b>Lo que aquí no puedo medir.</b><div class="mo">Qué tan bien ordena Spotify las canciones de cada artista y cuánto tarda en tu conexión solo se ve en la rocola con tu cuenta. La maqueta usa las reglas que se programarán, con una lista de ejemplo y un retraso fijo de 0,9 segundos para Spotify.</div></div></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="h-dime">
+    <h2 id="h-dime">Lo que necesito que me digas</h2>
+    <ol class="lista-p">
+      <li><span class="cod a">D1</span><div><b>¿Las sugerencias, la corrección y las casillas de espera como en la maqueta?</b><div class="mo">Si quieres más o menos renglones, otro sitio u otro texto, dímelo.</div></div></li>
+      <li><span class="cod o">D2</span><div><b>¿Cuál disco dorado: A, B o C?</b><span class="rec">recomiendo A</span><div class="mo">El A se reconoce de lejos como «el disco de oro» y no depende de tener la foto del artista.</div></div></li>
+      <li><span class="cod o">D3</span><div><b>¿Cuántas canciones lleva el disco dorado?</b><span class="rec">recomiendo 20</span><div class="mo">10 es una pregunta a Spotify; 20 son dos; 30 son tres.</div></div></li>
+      <li><span class="cod q">D4</span><div><b>¿Quito «Canciones de ARTISTA» y «LAS MEJORES CANCIONES DE…»?</b><span class="rec">recomiendo sí</span></div></li>
+      <li><span class="cod v">D5</span><div><b>¿«Lo más pedido de la semana» antes de escribir?</b><span class="rec">recomiendo sí</span></div></li>
+      <li><span class="cod a">D6</span><div><b>¿Hago B9, el catálogo con canciones?</b><span class="rec">recomiendo sí, después</span><div class="mo">Primero el buscador nuevo con lo que ya hay; el catálogo con canciones en una segunda vuelta, cuando pidas esa compilación.</div></div></li>
+      <li><span class="cod a">D7</span><div><b>Si recuerdas búsquedas que te fallaron en la rocola, dímelas tal como las escribiste.</b><div class="mo">Con ellas armo el banco de pruebas: cada una tiene que encontrarse antes de dar el buscador por bueno.</div></div></li>
+    </ol>
+  </section>
+</div>
+
+<script>
+/*DATOS*/
+/*MOTOR*/
+(() => {
+  "use strict";
+  const ix = Motor.arma(DATOS);
+  const $ = s => document.querySelector(s);
+  const capa = $("#capa"), esc = $("#esc"), caja = $("#caja"), maq = $("#maq");
+  const FILAS = ["1234567890", "QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM"];
+  const E = { pant: "buscador", q: "", foco: "teclado", kr: 1, kc: 0, sug: 0, res: 0, modo: "nuevo", art: null, cel: 0, fil: 0, deOro: false, disco: null,
+              vari: "A", cred: 4, cola: [], toast: "", tt: 0, espera: false, te: 0, spListo: new Set(), fijo: null, ts: 0 };
+  const h = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // un color fijo por nombre (las portadas de la maqueta son dibujos)
+  function color(n) { let x = 0; for (const c of n) x = (x * 31 + c.charCodeAt(0)) >>> 0; const a = x % 360, b = (a + 40 + (x >> 9) % 60) % 360;
+    return `linear-gradient(135deg,hsl(${a} 55% 42%),hsl(${b} 60% 30%))`; }
+  const inic = n => n.replace(/^(Los|Las|La|El|The) /, "").split(" ").slice(0, 2).map(p => p[0]).join("").toUpperCase();
+  const dura = c => { let x = 0; for (const ch of c.titulo) x = (x * 17 + ch.charCodeAt(0)) >>> 0; const s = 150 + x % 130; return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const SEMANA = ["La Chona", "Tu Cárcel", "El Triste", "Cómo Te Voy a Olvidar", "La Puerta Negra"].map(t => ix.canciones.find(c => c.titulo === t));
+
+  // HOY: las reglas del programa; y mientras «Spotify contesta» (desde 3 letras) la lista se esconde y sale «Cargando…», como hoy
+  // NUEVO: lo tuyo y lo conocido al instante; lo de Spotify que aun no se sabe llega a casillas ya dibujadas, sin mover lo demas
+  function calcula() {
+    if (E.modo === "viejo") return { resultados: E.espera ? [] : Motor.hoyMezcla(ix, E.q), sugerencias: [], correccion: null, apodo: null, texto: Motor.limpia(E.q), espera: E.espera };
+    const r = Motor.busca(ix, E.q), t = r.texto;
+    const inst = r.resultados.filter(x => x.tipo === "artista" || x.local), spot = r.resultados.filter(x => x.tipo === "cancion" && !x.local);
+    if (!spot.length || (E.spListo.has(t) && E.fijo !== t)) return r;                       // todo se sabe ya: un solo orden
+    if (t.length < 3) { r.resultados = inst; return r; }
+    if (E.fijo !== t) { E.fijo = t; clearTimeout(E.ts); E.ts = setTimeout(() => { E.spListo.add(t); pinta(); }, 900); }
+    const tope = Math.max(0, ...inst.map(x => r.rel.get(x) || 0));
+    const fuertes = inst.filter(x => (r.rel.get(x) || 0) >= Math.max(0.5, tope - 0.2)).slice(0, 6), resto = inst.filter(x => !fuertes.includes(x));
+    const n = Math.min(4, spot.length), llego = E.spListo.has(t);
+    r.resultados = [...fuertes, ...(llego ? spot.slice(0, n) : Array.from({ length: n }, () => ({ tipo: "espera" }))), ...resto, ...(llego ? spot.slice(n) : [])];
+    r.pend = llego ? 0 : n;
+    return r;
+  }
+  // lo escrito, marcado dentro de un nombre (solo lo que empieza igual)
+  function marca(nombre, texto) {
+    const qs = texto.split(" ").filter(Boolean);
+    return nombre.split(/(\s+)/).map(p => { const l = Motor.limpia(p); if (!l) return h(p);
+      const q = qs.filter(q => l.startsWith(q)).sort((a, b) => b.length - a.length)[0];
+      if (!q) return h(p); let n = 0, i = 0; while (i < p.length && n < q.length) { if (Motor.limpia(p[i])) n++; i++; }
+      return "<mark>" + h(p.slice(0, i)) + "</mark>" + h(p.slice(i)); }).join("");
+  }
+  function completa(nombre, texto) {      // en una sugerencia: lo ya escrito en blanco, lo que se completa mas tenue
+    const qs = texto.split(" ").filter(Boolean);
+    return nombre.split(/(\s+)/).map(p => { const l = Motor.limpia(p); if (!l) return h(p);
+      const q = qs.filter(q => l.startsWith(q)).sort((a, b) => b.length - a.length)[0];
+      if (!q) return h(p); let n = 0, i = 0; while (i < p.length && n < q.length) { if (Motor.limpia(p[i])) n++; i++; }
+      return "<b>" + h(p.slice(0, i)) + "</b>" + h(p.slice(i)); }).join("");
+  }
+  const discosDe = a => { const d = []; for (let i = 0; i < a.canciones.length; i += 3) { const cs = a.canciones.slice(i, i + 3); d.push({ nombre: cs[0].titulo, canciones: cs, local: cs[0].local }); }
+    d.push({ nombre: "En Vivo", canciones: a.canciones.slice(0, 5), local: false }); return d.sort((x, y) => y.local - x.local); };
+
+  function pie() {
+    const c = E.cola[0];
+    return `<div class="pie"><div class="raya"></div><div class="suena">${c ? h(c.titulo + " · " + c.artista.nombre) : "Nada reproduciendose"}</div>
+      <div class="past cola">En cola <b>${Math.max(0, E.cola.length - 1)}</b>${[0, 1, 2].map(i => `<span class="hueco${i < E.cola.length - 1 ? " on" : ""}"></span>`).join("")}</div>
+      <div class="past cred">Creditos <b>${E.cred}</b></div><div class="prog"></div><div class="tiempo">${c ? "0:12 / " + dura(c) : "0:00 / 0:00"}</div></div>
+      ${E.toast ? `<div class="toast">${h(E.toast)}</div>` : ""}`;
+  }
+  function tapaOro(a, gran) {
+    const v = E.vari;
+    let d = "";
+    if (v === "A") d = `<div class="vinil"></div>`;
+    else if (v === "B") d = `<div style="position:absolute;inset:0;background:${color(a.nombre)};display:grid;place-items:center">${h(inic(a.nombre))}</div><div class="marco-oro"></div><div class="estrella">★</div>`;
+    else d = `<div class="mosaico">${a.canciones.slice(0, 4).map(c => `<i style="background:${color(c.titulo)}">${h(inic(c.titulo))}</i>`).join("")}</div><div class="marco-oro"></div>`;
+    return d + `<div class="cinta">LO MEJOR</div><div class="oro-brillo"></div>`;
+  }
+
+  function pintaBuscador() {
+    const r = calcula(), txt = r.texto, viejo = E.modo === "viejo";
+    E._r = r;
+    let s = `<div class="caja-q"><span class="lupa"></span><div class="q">${E.q ? h(E.q.toLowerCase()) : '<span class="vac">Escribe un artista o una canción</span>'}<span class="cur"></span></div>
+      <div class="n">${E.q ? (r.espera ? "Buscando…" : r.resultados.length ? (r.resultados.length - (r.pend || 0)) + " resultados" + (r.pend ? " · y Spotify…" : "") : "<b>sin resultados</b>") : ""}</div></div>`;
+    const y0 = 152;
+    s += `<div class="atajos">${viejo ? '<span class="atajo mej">LAS MEJORES CANCIONES DE…</span>' : ""}<span class="atajo">Lo más pedido hoy</span><span class="atajo">Videos</span></div>`;
+    FILAS.forEach((f, ri) => { const x0 = ri === 3 ? 93 : 24; [...f].forEach((k, ci) => {
+      s += `<div class="tecla${E.foco === "teclado" && E.kr === ri && E.kc === ci ? " sel" : ""}" data-k="${k}" style="left:${x0 + ci * 46}px;top:${y0 + ri * 46.5}px;width:40px">${k}</div>`; }); });
+    s += `<div class="tecla ancha${E.foco === "teclado" && E.kr === 4 && E.kc === 0 ? " sel" : ""}" data-k=" " style="left:24px;top:${y0 + 186}px;width:270px">ESPACIO</div>
+          <div class="tecla ancha borra${E.foco === "teclado" && E.kr === 4 && E.kc === 1 ? " sel" : ""}" data-k="BORRA" style="left:302px;top:${y0 + 186}px;width:176px">BORRAR</div>`;
+    // debajo del teclado
+    if (!viejo) {
+      let filas = "", cab = "SUGERENCIAS", amb = false;
+      E._sug = [];
+      if (!E.q) { cab = "LO MÁS PEDIDO DE LA SEMANA";
+        E._sug = SEMANA.map(c => ({ x: c, texto: c.titulo, de: c.artista.nombre, tipo: "cancion" }));
+      } else { E._sug = r.sugerencias.slice(0, 5); if (r.correccion) { cab = "¿QUISISTE DECIR?"; amb = true; } }
+      E._sug.forEach((g, i) => {
+        const corr = amb && i === 0;
+        filas += `<div class="fila${corr ? " corrige" : ""}${E.foco === "sug" && E.sug === i ? " sel" : ""}" data-s="${i}"><span class="ico${g.tipo === "cancion" ? " c" : ""}">${g.tipo === "cancion" ? "♪" : "☺"}</span>
+          <span class="t">${E.q ? completa(g.texto, txt) : "<b>" + h(g.texto) + "</b>"}</span><span class="d">${g.tipo === "artista" ? "Artista" : h(g.de)}</span></div>`; });
+      if (E.q && !E._sug.length) filas = `<div class="vacio">${r.resultados.length ? "Ya está escrito completo." : "Nada parecido. Prueba con menos letras."}</div>`;
+      const top = y0 + 238;
+      s += `<div class="sug" style="top:${top}px;height:${636 - top}px"><div class="cab${amb ? " amb" : ""}">${cab}</div>${filas}</div>`;
+    }
+    // los resultados
+    if (!viejo && E.q && (r.correccion || r.apodo))
+      s += `<div class="corr">Resultados de <b>«${h(r.correccion || r.apodo.replace(/\b\w/g, c => c.toUpperCase()))}»</b> <s>(escribiste «${h(E.q.toLowerCase())}»)</s></div>`;
+    const yr = 152, filasVis = 5;
+    if (r.espera) s += `<div class="carga"><div class="anillo"></div><div><div class="k">BUSCANDO</div><div class="t">Cargando…</div><div class="s">En tu música y en Spotify</div></div></div>`;
+    const lista = r.resultados; E._res = lista;
+    const ini = Math.max(0, Math.min(Math.floor(E.res / 2) - 2, Math.ceil(lista.length / 2) - filasVis)) * 2;
+    lista.slice(ini, ini + filasVis * 2).forEach((x, j) => {
+      const i = ini + j, col = j % 2, fil = Math.floor(j / 2), art = x.tipo === "artista";
+      if (x.tipo === "espera") { s += `<div class="res esq${E.foco === "res" && E.res === i ? " sel" : ""}" style="left:${524 + col * 243}px;top:${yr + fil * 95}px"><div class="cov"><span class="spot"></span></div>
+        <div class="tx"><div class="k">BUSCANDO EN SPOTIFY</div><div class="bar" style="margin-top:9px;width:120px"></div><div class="bar" style="margin-top:8px;width:78px"></div></div></div>`; return; }
+      const nombre = art ? x.nombre : x.titulo;
+      const sub = art ? `${x.genero} · sus discos y lo mejor` : `${x.artista.nombre} · ${dura(x)}`;
+      s += `<div class="res${E.foco === "res" && E.res === i ? " sel" : ""}" data-r="${i}" style="left:${524 + col * 243}px;top:${yr + fil * 95}px">
+        <div class="cov${art ? " art" : ""}" style="background:${color(art ? x.nombre : x.artista.nombre)}">${h(inic(art ? x.nombre : x.artista.nombre))}${x.local ? "" : '<span class="spot"></span>'}</div>
+        <div class="tx"><div class="k${art ? " a" : ""}">${art ? "ARTISTA" : "CANCIÓN"}</div><div class="t">${marca(nombre, txt)}</div><div class="s">${h(sub)}</div></div></div>`;
+    });
+    if (lista.length > filasVis * 2) { const tot = Math.ceil(lista.length / 2), alto = filasVis * 95 - 11;
+      s += `<div class="barra-res" style="top:${yr + (ini / 2) / tot * alto}px;height:${Math.max(30, filasVis / tot * alto)}px"></div>`; }
+    if (E.q && !lista.length && !r.espera) s += `<div class="nada">Sin resultados para «${h(E.q.toLowerCase())}»${viejo ? "<small>Así contesta hoy: solo perdona una letra mal, en una sola palabra.</small>" : "<small>Prueba con menos letras o con otra palabra de la canción.</small>"}</div>`;
+    if (!E.q) s += `<div class="nada">Escribe para buscar<small>${viejo ? "Hoy el hueco de debajo del teclado queda vacío." : "Debajo del teclado: lo más pedido de la semana."}</small></div>`;
+    s += `<div class="ayu"><span><i class="mv"></i>Mover</span><span><i class="vd"></i>Poner / Elegir</span><span><i class="rj"></i>Cerrar</span></div>`;
+    return s;
+  }
+
+  function pintaPared() {
+    const a = E.art, ds = discosDe(a);
+    const celdas = [{ oro: true }, ...ds];
+    E._cel = celdas;
+    let s = `<div class="ayu" style="top:20px"><span><i class="mv"></i>Mover</span><span><i class="vd"></i>Entrar / Poner</span><span><i class="rj"></i>Volver</span></div>
+      <div class="cab-pared">DISCOS · ${h(a.nombre.toUpperCase())} <span class="spot"></span></div>
+      <div class="vuelve"><span class="spot"></span>DISCOS · ${h(a.nombre.toUpperCase())}<span class="sep"></span><i></i>REGRESAR AL BUSCADOR</div>`;
+    celdas.forEach((c, i) => {
+      const x = 22 + (i % 6) * 168, y = 100 + Math.floor(i / 6) * 204, sel = E.cel === i;
+      if (c.oro) s += `<div class="celda oro${sel ? " sel" : ""}" data-c="${i}" style="left:${x}px;top:${y}px"><div class="tapa">${tapaOro(a)}<div class="past">${Math.min(20, a.canciones.length)} canciones</div></div><div class="nom">LO MEJOR DE ${h(a.nombre.toUpperCase())}</div></div>`;
+      else s += `<div class="celda${sel ? " sel" : ""}" data-c="${i}" style="left:${x}px;top:${y}px"><div class="tapa" style="background:${color(c.nombre + a.nombre)}">${h(inic(c.nombre))}${c.local ? "" : '<span class="spot"></span>'}${sel ? `<div class="past">${c.canciones.length} canciones</div>` : ""}</div><div class="nom">${h(a.nombre)} - ${h(c.nombre)}</div></div>`;
+    });
+    // la ficha de la casilla elegida (como la de XP)
+    const c = celdas[E.cel], cx = 22 + (E.cel % 6) * 168, cy = 100 + Math.floor(E.cel / 6) * 204;
+    const fx = cx + 162 + 310 > 1010 ? cx - 322 : cx + 162, fy = Math.min(cy + 12, 400);
+    const cs = c.oro ? a.canciones.slice(0, 20) : c.canciones;
+    s += `<div class="ficha${c.oro ? " oro" : ""}" style="left:${fx}px;top:${fy}px"><h4>${c.oro ? "Lo mejor de " + h(a.nombre) : h(c.nombre)}</h4>
+      <div class="sub">${c.oro ? "Sus más conocidas según Spotify" : h(a.nombre) + " · " + cs.length + " canciones"}</div>
+      <div class="cabz">${c.oro ? "LAS TRES PRIMERAS" : "ALGUNAS DE ESTE DISCO"}</div><ol>${cs.slice(0, 3).map((x, k) => `<li><i>${k + 1}</i><span>${h(x.titulo)}</span></li>`).join("")}</ol>
+      <div class="entra"><i></i>Entrar para ver las ${cs.length}</div></div>`;
+    return s;
+  }
+
+  function pintaDisco() {
+    const a = E.art, d = E.disco, oro = E.deOro, cs = oro ? a.canciones.slice(0, 20) : d.canciones;
+    E._lis = cs;
+    let s = `<div class="ayu" style="top:20px"><span><i class="mv"></i>Mover</span><span><i class="vd"></i>Entrar / Poner</span><span><i class="rj"></i>Volver</span></div>
+      <div class="tit-disco${oro ? " oro" : ""}">${oro ? "★ Lo mejor de " + h(a.nombre) : h(a.nombre) + " - " + h(d.nombre)}</div>
+      <div class="sub-disco">${oro ? "Sus canciones más conocidas, en el orden de Spotify" : cs.length + " canciones"}</div>
+      <div class="gran${oro ? " oro" : ""}" ${oro ? "" : `style="background:${color(d.nombre + a.nombre)}"`}>${oro ? tapaOro(a, true) : h(inic(d.nombre))}</div>
+      <div class="lista${oro ? " oro" : ""}">`;
+    const ini = Math.max(0, Math.min(E.fil - 4, cs.length - 9));
+    cs.slice(ini, ini + 9).forEach((c, j) => { const i = ini + j;
+      s += `<div class="fila${E.fil === i ? " sel" : ""}" data-f="${i}"><span class="num">${i + 1}</span><span class="ti">${h(c.titulo)}</span>${c.local ? "" : '<span class="de"><span class="spot"></span></span>'}<span class="gen">${h(c.genero)}</span></div>`; });
+    return s + `</div>`;
+  }
+
+  function pinta() {
+    capa.innerHTML = (E.pant === "buscador" ? pintaBuscador() : E.pant === "pared" ? pintaPared() : pintaDisco()) + pie();
+  }
+  function aviso(t) { E.toast = t; clearTimeout(E.tt); E.tt = setTimeout(() => { E.toast = ""; pinta(); }, 2200); }
+  // hoy, desde 3 letras: 0,22 s de posado + 0,65 s de espera + lo que tarde Spotify, con la lista escondida
+  function alEscribir() { clearTimeout(E.te); E.espera = false;
+    if (E.modo === "viejo" && Motor.limpia(E.q).length >= 3) { E.espera = true; E.te = setTimeout(() => { E.espera = false; pinta(); }, 1150); } }
+  function pide(c) { if (E.cred <= 0) return aviso("Inserta una moneda"); E.cred--; E.cola.push(c); aviso("Pedida: " + c.titulo); }
+  function abreArtista(a) { E.art = a; E.pant = "pared"; E.cel = 0; }
+  function elige(x) { if (x.tipo === "artista") abreArtista(x); else pide(x); }
+  function tecla(k) {
+    if (k === "BORRA") E.q = E.q.slice(0, -1); else if (E.q.length < 40) E.q += k;
+    E.res = 0; E.sug = 0; alEscribir();
+  }
+
+  // los botones de la rocola: flechas, verde (Intro) y rojo (Esc)
+  function mueve(dx, dy) {
+    if (E.pant === "buscador") {
+      const nres = (E._res || []).length, nsug = (E._sug || []).length;
+      if (E.foco === "teclado") {
+        if (dy) { let r = E.kr + dy;
+          if (r > 4) { if (nsug) { E.foco = "sug"; E.sug = 0; } return; }
+          if (r < 0) return;
+          const x = E.kr === 4 ? (E.kc ? 7 : 3) : E.kr === 3 ? E.kc + 1.5 : E.kc;
+          E.kr = r; E.kc = r === 4 ? (x > 5.5 ? 1 : 0) : r === 3 ? Math.max(0, Math.min(6, Math.round(x - 1.5))) : Math.max(0, Math.min(9, Math.round(x)));
+        } else { const n = E.kr === 4 ? 2 : FILAS[E.kr].length; const c = E.kc + dx;
+          if (c >= n) { if (nres) { E.foco = "res"; E.res = Math.min(nres - 1, Math.min(E.kr, 4) * 2); } } else if (c >= 0) E.kc = c; }
+      } else if (E.foco === "sug") {
+        if (dy) { const i = E.sug + dy; if (i < 0) { E.foco = "teclado"; E.kr = 4; } else if (i < nsug) E.sug = i; }
+        else if (dx > 0 && nres) { E.foco = "res"; E.res = Math.min(nres - 1, 6); }
+      } else {
+        if (dy) { const i = E.res + dy * 2; if (i >= 0 && i < nres) E.res = i; }
+        else if (dx < 0) { if (E.res % 2 === 0) { E.foco = "teclado"; E.kr = Math.min(3, Math.floor(E.res / 2)); E.kc = E.kr === 3 ? 6 : 9; } else E.res--; }
+        else if (dx > 0 && E.res % 2 === 0 && E.res + 1 < nres) E.res++;
+      }
+    } else if (E.pant === "pared") {
+      const n = E._cel.length, i = E.cel + dx + dy * 6; if (i >= 0 && i < n) E.cel = i;
+    } else { const n = E._lis.length, i = E.fil + dy; if (i >= 0 && i < n) E.fil = i; }
+  }
+  function verde() {
+    if (E.pant === "buscador") {
+      if (E.foco === "teclado") tecla(E.kr === 4 ? (E.kc ? "BORRA" : " ") : FILAS[E.kr][E.kc]);
+      else if (E.foco === "sug") { const g = E._sug[E.sug]; if (g) { E.q = g.texto.toUpperCase(); E.foco = "res"; E.res = 0; } }
+      else { const x = E._res[E.res]; if (x && x.tipo !== "espera") elige(x); }
+    } else if (E.pant === "pared") { const c = E._cel[E.cel]; E.deOro = !!c.oro; E.disco = c.oro ? null : c; E.pant = "disco"; E.fil = 0; }
+    else { const c = E._lis[E.fil]; if (c) pide(c); }
+  }
+  function rojo() {
+    if (E.pant === "disco") E.pant = "pared"; else if (E.pant === "pared") E.pant = "buscador";
+    else if (E.foco !== "teclado") E.foco = "teclado"; else if (E.q) { E.q = ""; }
+  }
+  maq.addEventListener("keydown", ev => {
+    const k = ev.key; let ok = true;
+    if (k === "ArrowLeft") mueve(-1, 0); else if (k === "ArrowRight") mueve(1, 0); else if (k === "ArrowUp") mueve(0, -1); else if (k === "ArrowDown") mueve(0, 1);
+    else if (k === "Enter") verde(); else if (k === "Escape") rojo();
+    else if (E.pant === "buscador" && k === "Backspace") { tecla("BORRA"); E.foco = "teclado"; }
+    else if (E.pant === "buscador" && k.length === 1 && /[a-zñáéíóúü0-9 ]/i.test(k) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { tecla(k.toUpperCase()); E.foco = "teclado"; }
+    else ok = false;
+    if (ok) { ev.preventDefault(); pinta(); }
+  });
+  capa.addEventListener("click", ev => {
+    const t = ev.target.closest("[data-k],[data-s],[data-r],[data-c],[data-f],.vuelve");
+    if (!t) return;
+    if (t.dataset.k !== undefined) { E.foco = "teclado"; tecla(t.dataset.k); const k = t.dataset.k;
+      if (k === " ") { E.kr = 4; E.kc = 0; } else if (k === "BORRA") { E.kr = 4; E.kc = 1; } else FILAS.forEach((f, r) => { const c = f.indexOf(k); if (c >= 0) { E.kr = r; E.kc = c; } }); }
+    else if (t.dataset.s !== undefined) { E.foco = "sug"; E.sug = +t.dataset.s; verde(); }
+    else if (t.dataset.r !== undefined) { E.foco = "res"; E.res = +t.dataset.r; verde(); }
+    else if (t.dataset.c !== undefined) { if (E.cel === +t.dataset.c) verde(); else E.cel = +t.dataset.c; }
+    else if (t.dataset.f !== undefined) { if (E.fil === +t.dataset.f) verde(); else E.fil = +t.dataset.f; }
+    else rojo();
+    pinta(); maq.focus({ preventScroll: true });
+  });
+
+  // los mandos de fuera
+  const ejemplos = ["jose j", "juan gavriel", "ke no kede uella", "triste jose", "luismi", "chente", "bitles", "tigres jefe", "como te boi a olbidar", "maicol jakson"];
+  ejemplos.forEach(e => { const b = document.createElement("button"); b.className = "chip ej"; b.textContent = e; b.addEventListener("click", () => { E.pant = "buscador"; E.q = e.toUpperCase(); E.foco = "teclado"; E.res = 0; alEscribir(); pinta(); }); $("#ejemplos").appendChild(b); });
+  const modo = m => { E.modo = m; E.pant = "buscador"; E.foco = "teclado"; E.fijo = null; alEscribir(); $("#m-nuevo").setAttribute("aria-pressed", m === "nuevo"); $("#m-viejo").setAttribute("aria-pressed", m === "viejo"); pinta(); };
+  $("#m-nuevo").addEventListener("click", () => modo("nuevo")); $("#m-viejo").addEventListener("click", () => modo("viejo"));
+  document.querySelectorAll("[data-var]").forEach(b => b.addEventListener("click", () => { E.vari = b.dataset.var;
+    document.querySelectorAll("[data-var]").forEach(x => x.setAttribute("aria-pressed", x === b)); if (E.pant === "buscador") abreArtista(ix.artistas[0]); pinta(); }));
+  $("#ir-pared").addEventListener("click", () => { abreArtista(ix.artistas[0]); pinta(); maq.focus({ preventScroll: true }); });
+
+  // la tabla de antes y despues
+  const nom = x => x.tipo === "artista" ? x.nombre : x.titulo + " · " + x.artista.nombre;
+  const tb = $("#tabla tbody");
+  ["visente fernandes", "ke no kede uella", "como te boi a olbidar", "luismi", "chente", "losbukis", "el rei", "juan gavriel", "triste jose", "jose", "tigres", "selena"].forEach(q => {
+    const v = Motor.hoyMezcla(ix, q), n = Motor.busca(ix, q).resultados, tr = document.createElement("tr");
+    const tres = l => l.slice(0, 3).map(nom).map(h).join("<br>");
+    tr.innerHTML = `<td><code>${h(q)}</code></td><td class="${v.length ? "" : "no"}">${v.length ? tres(v) : "Nada"}</td><td class="${n.length ? "" : "no"}">${n.length ? tres(n) : "Nada"}</td>`;
+    tb.appendChild(tr); });
+
+  // el cielo de la rocola: estrellas quietas y la aurora de abajo
+  (function cielo() { const c = $("#cielo"), g = c.getContext("2d"); let s = 7;
+    const al = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 150; i++) { const x = al() * 1024, y = al() * 640, r = al() * 1.3 + .3; g.globalAlpha = .25 + al() * .6; g.fillStyle = "#dfe8ff"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    g.globalAlpha = .22; g.strokeStyle = "#9fc0ff"; g.lineWidth = 2;
+    for (let k = 0; k < 9; k++) { g.beginPath(); for (let x = 0; x <= 1024; x += 8) { const y = 560 + k * 9 + Math.sin(x / 150 + k * .5) * (26 - k * 2) + Math.sin(x / 61 + k) * 6; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  })();
+
+  // la pantalla a su tamano real, o encogida si no cabe
+  function mide() { const w = caja.clientWidth, k = Math.min(1, w / 1024); esc.style.transform = `scale(${k})`; caja.style.height = 768 * k + "px"; }
+  new ResizeObserver(mide).observe(maq); mide(); pinta();
+})();
+</script>
