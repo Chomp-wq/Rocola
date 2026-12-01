@@ -266,7 +266,7 @@ namespace Rocola
             Tarjeta tVid2 = new Tarjeta(); tVid2.SetBounds(488, 40, 456, altoTar); tVid2.Titulo = "QUÉ HACE Y CUÁNTO CUESTA"; tVid2.Acento = cVidrio;
             rot(tVid2, 40, "Son las mismas piezas de siempre, en su sitio, con su tamaño, colores y letra: solo cambia el material.\n\n"
                 + "Las pastillas y el filo de luz cuestan poco y van encendidas cuando enciendes «Vidrio».\n\n"
-                + "La ficha, la franja «AHORA SUENA», la lista del disco y el buscador DESENFOCAN lo de detrás: cuestan más de dibujar: vienen encendidas con 4 núcleos o más "
+                + "La ficha, la franja «AHORA SUENA», la lista del disco y el buscador DESENFOCAN lo de detrás y cuestan más de dibujar: vienen encendidas con 4 núcleos o más "
                 + "(el A10) y apagadas con menos (el A4). Si algo va lento, apágalas.\n\n"
                 + "Un vidrio nunca tapa un texto: si algo no se lee, apágalo.", 360);
 
