@@ -1,6 +1,6 @@
 # Lo pendiente de la rocola (para seguir con otra IA)
 
-Escrito el 28-11-2026 al cerrar esta sesion. Rama de trabajo: `claude/modest-carson-fa2v2n` (la unica; HD esta suspendida). Ultimo commit: 1ba798d.
+Escrito el 28-11-2026 y puesto al dia el 1-12-2026 (lo del 30-11 y 1-12 esta en la primera entrada de `AGENTS.md`). Rama de trabajo: `claude/modest-carson-fa2v2n` (la unica; HD esta suspendida).
 
 ## 0. Antes de tocar nada (para el orquestador)
 
@@ -22,7 +22,8 @@ Escrito el 28-11-2026 al cerrar esta sesion. Rama de trabajo: `claude/modest-car
 
 ## 1. La compilacion del sistema
 
-- Hecha: sistema-47 publicada el 29-11-2026 (completa, run 46195301176, con radeonsi para el A10). No hay que hacer nada; no lanzar otra sin que el dueno lo pida.
+- Hecha: sistema-47 publicada el 29-11-2026 (completa, run 46195301176, con radeonsi para el A10).
+- **sistema-48: NO lanzada.** El dueno dijo «no lanses, haremos mas cosas, sera una actualizacion pesada de puros fixes». Todo lo de la rama desde sistema-47 esta revisado y probado en Linux (JIT y, las huellas del sonido y del cielo, en NativeAOT). Cuando el dueno la pida basta la **rapida** (`rocola-sistema.yml`): desde sistema-47 solo cambiaron el programa, `rootfs_overlay`, `initramfs/init` y documentos. Se estrena con el A10-7870K.
 
 ## 2. Lo que solo puede hacer el dueno (darle los pasos)
 
@@ -31,7 +32,8 @@ Escrito el 28-11-2026 al cerrar esta sesion. Rama de trabajo: `claude/modest-car
 3. **Medir el convertidor:** Ctrl+F4 → Sonido → «Medir el convertidor...», con un cable de la salida del SU-1 a la entrada azul de la placa (amplificador apagado). Propone el techo; con el SU-1 deberia quedar en -1 dBTP y el nivel en -18 LUFS. Despues «Ajustar el amplificador...» (senal de ajuste, pasos en la hoja).
 4. **El A10-7870K:** comprobar que la tarjeta madre es FM2+ y actualizar su BIOS para Godavari con el A4 todavia puesto, antes de cambiar el procesador.
 5. **Datos que faltan:** marca y modelo del amplificador; cuantos pares de cable llegan al borne rojo; los ohms de las cajas de fuera; como estan conectadas las zonas (para B6, zonas del billar). Con esos datos, revisar la carga de las bocinas en paralelo (puede bajar de 2 Ω) y el cable delgado (recomendar calibre 14-16) con un instalador.
-6. **Probar en el A4 y oir:** nada de lo de noviembre se ha oido ni probado en el A4 (cadena nueva, salida nueva, bajo virtual, aurora G, clima, letra, fiestas, Spotify con Soloist real).
+6. **Con el A10 ya puesto (sistema-48):** correr el «Diagnostico completo» de Ctrl+F3 -> Imagen y mirar las marcas de tiempo del arranque (Rocola en casa, `arranque`); si algo va lento, apagar en Ctrl+F4 -> Imagen los cuatro vidrios que desenfocan (vienen encendidos con 4 nucleos o mas; lo que cuestan en el A10 no esta medido). Comprobar que al prender encuentra la musica (ahora la recuerda del arranque anterior: `/rocola/datos/rocola_discos_memoria.txt`; si se anade una carpeta «musica» nueva, sale al SEGUNDO encendido).
+7. **Probar en el A4 y oir:** nada de lo de noviembre se ha oido ni probado en el A4 (cadena nueva, salida nueva, bajo virtual, aurora G, clima, letra, fiestas, Spotify con Soloist real).
 
 ## 3. Pruebas que quedaron sin rehacer o fallando
 
@@ -47,6 +49,17 @@ Rehacerlas para el sonido de ahora (la cadena vieja ya no existe; ver `sistema/r
 - **Comprobar que las pruebas nuevas fallan con el codigo de antes** en las mejoras P3/P6/P9/P10 (copias, 44,1 kHz al entrar, noche pareja, espera): no se llego a correr contra a9de345.
 - Correr las baterias en **NativeAOT** donde solo se corrieron en JIT (andamio, cadena-vieja).
 - `Pruebas/RocolaOs/pantalla`: los dos «NO» son del entorno (BusyBox de QEMU y la referencia con trazas); en una maquina con ellos deben pasar.
+
+### Corrido en Linux el 30-11 y 1-12-2026 (programa final, 4 nucleos)
+
+- **Sin fallos:** cadena-nueva 125, billar-nuevo 109, salida-nueva 135, salida-audio 29, huecos 65, volumen 16, noche-video 9, archivos 101, atraccion-semana 22, cielo-fiestas 152. Pruebas nuevas: `--prueba-cadena-nueva hashcadena|fft|sumapar` (el sonido da lo mismo que antes de las mejoras de rendimiento), `--prueba-cielo-huella` (las mallas del clima), `cielo-vidrio/fabrica.sh` (lo de fabrica del vidrio y la luna), `sistema/rocola/Pruebas/Lanzador/prueba-discos-memoria.sh` (la memoria de `rocola-discos`, con `busybox ash`).
+- **`sustitucion` (10 mal) y `convierte` (3 mal): REHACER LA PRUEBA.** Sus escenas `isrc`, `titulo`, `sinsesion` y `seguida` (y en `convierte` lo de `rocola_volumen.txt` y «sin ROCOLA_OS no hay bitacora») esperan mensajes y archivos de la cadena vieja borrada el 28-11-2026 (el 29-11 solo se pusieron al dia `nivelmp3` y `sombra`, en Windows y sin correr). De paso, mirar en `isrc` por que la cancion sustituida vuelve a salir «sin medir» la segunda vez (no hay `rocola_medida_nueva.txt` en esa escena): puede ser de la escena (canciones de menos de 30 s, repaso sin tiempo) o que la medida de la sustituida no se guarde.
+- **`cielo`:** 5 fallos del entorno (faltan `/root/rocola-trabajo/maquetas/datos-base` y el binario NativeAOT de `reloj`) y `medio` (compara dos capturas con nubes que derivan: 8 niveles frente a 6 de holgura; repetir con la maquina sin carga o subir la holgura).
+- **`aurora-vibra` «APAGADO = XP (aurora_vibra=0, cielo vivo encendido)»:** fallo una vez con la maquina cargada por el color medio de la raya (la aurora entra poco a poco y la ventana de 1,5 s la agarra en otro punto); repetir sola.
+- **`letra-cielo`:** necesita `BASE=` (la compilacion de sistema-47) para sus dos comparaciones «APAGADO = antes» y NativeAOT para `reloj`.
+- **`pared-generos` `relleno404`** depende del tiempo (2, 4 o 5 discos frente a 5) y **`asistente` `xp-sinllave`** (un repintado de mas del globo) ya fallaban con sistema-47.
+- `cielo-vidrio` y `rapido-spotify` no tienen `prueba.sh` (solo ayudas); `cadena-vieja` (la fase 1 del borrado: el respaldo de la salida y los datos viejos a la papelera) se llama con tres argumentos (`PROG XP W`).
+- Las baterias completas NO se han corrido en NativeAOT (solo las huellas y `fabrica.sh`).
 
 ## 4. Sonido: lo que falta o se dejo para despues
 
@@ -64,8 +77,9 @@ El dueno aprobo hacer «todo lo recomendado» y dejar B3-B7 para despues de ver 
 
 - **Aurora G** (hecha): en la rocola las lomas llegan un poco menos alto y las lineas son menos blancas que en la maqueta (claude.ai/artifact/RRGJ6hYDxkpAHusBug9EAm, opcion G). Si el dueno lo pide, acercarla mas.
 - **Fiestas:** las Posadas van del 16 al 23 porque lo eligio la sesion; el dueno puede acortarlas.
-- **`luna_camino`** (apagado de fabrica): si se enciende, la letra solo esquiva la luna en su sitio de XP y las nubes no pasan delante de la luna B.
-- **Vidrio VI1, VI2, VI4, VI6:** siguen apagados hasta medirlos en el A4.
+- **`luna_camino`** (ENCENDIDA de fabrica desde el 30-11-2026): desde el 1-12-2026 las nubes, la luz de la lluvia y la letra siguen a la luna B donde se pinta (`RocolaOsCieloLuna.LunaDeAhora`). La luna queda a ratos detras de la lista del disco o de las tarjetas del buscador (va detras de todo); si al dueno no le gusta, se apaga en Ctrl+F4 -> Imagen.
+- **Vidrio VI1, VI2, VI4, VI6** (los que desenfocan): ENCENDIDOS de fabrica con 4 nucleos o mas desde el 30-11-2026 (con el A4, apagados); vistos en capturas, sin medir lo que cuestan en el A10.
+- **Sin decidir (revision grafica del 30-11-2026):** la estrella del asistente cruza por encima de la letra del cielo; el rotulo «Letra: LRCLIB» queda pegado a los adornos del horizonte (subirlo).
 - **Ctrl+F4 tiene siete pestanas**, que ya van mas angostas para caber; si se agrega otra, revisar que caben y actualizar los clics de las pruebas (`imagen`, `billar-nuevo`, `salida-audio`, `pantalla`, `Pruebas/Qemu/pantalla.py`).
 
 ## 6. Otras compilaciones y cosas sin lanzar (solo si el dueno las pide)
