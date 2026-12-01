@@ -207,8 +207,8 @@ namespace Rocola
         private bool MapaDe(string path, out MapaSilencios m)
         {
             m = MapaSilencios.Mudo(0f);
-            if (path == null) return false; if (RocolaOsMapaNuevo(path, out m)) return true;   // ROCOLA OS g510: (XP) if (path == null) return false; — el mapa de silencios de la medida nueva (la ficha de calidad, o la medida A o B: RocolaOs/RocolaOs.MedidaArreglos.cs, RocolaOsMapaNuevo) antes que el del repaso de XP, para poder borrarlo en la fase 2; sin la medida nueva, el de XP tal cual
-            return false;   // ROCOLA OS g611: (XP) return true; — sin el mapa de silencios del repaso de XP (se borro el 28-11-2026): solo el de la medida nueva (g510)
+            if (path == null) return false;
+            return true;
         }
 
         // LO QUE DE VERDAD SUENA UNA CANCION (segundos; 0 = no se sabe), para la espera de la cola: su duracion menos
@@ -245,7 +245,7 @@ namespace Rocola
             {
                 // No empezo: el hilo del sonido no la leyo ni la leera (Releva la toma bajo el mismo cerrojo).
                 cadenaPreparada = null; retirada = true;
-                if (p.Conversion != null) p.Conversion.NoSigue(); RocolaOsCadenaNuevaNoSigue(p);   // la que suena ya no le cede su final (SinPausa.cs)   // ROCOLA OS g463: (XP) if (p.Conversion != null) p.Conversion.NoSigue(); — con la cadena de sonido nueva del billar, la que suena tampoco lee ya el principio de la retirada (su lector se suelta en la linea de abajo: RocolaOs/RocolaOs.CadenaNueva.cs); sin ella, nada
+                if (p.Conversion != null) p.Conversion.NoSigue();   // la que suena ya no le cede su final (SinPausa.cs)
                 if (p.Lector != null) try { p.Lector.Dispose(); } catch { }
             }
             string pedida = (lookahead != null) ? lookahead.Para : null;

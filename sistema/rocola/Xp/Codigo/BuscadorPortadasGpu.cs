@@ -131,7 +131,7 @@ namespace Rocola
 
         private void ArmaAtajos()
         {
-            atajosBusca.Clear(); RocolaOsMejoresAtajo();   // ROCOLA OS g400: (XP) atajosBusca.Clear(); — con el modo Spotify y la llave, el atajo «LAS MEJORES CANCIONES DE…» va el primero de la fila (RocolaOs/RocolaOs.Mejores.cs; sin el modo, nada)
+            atajosBusca.Clear();
             if (searchOverlay == null) return;
             DateTime ahora = DateTime.Now;
             if (!libBuilding)
@@ -143,7 +143,7 @@ namespace Rocola
             }
             OlvidaBuscadasViejas(ahora);
             for (int i = 0; i < buscadas.Count; i++) AgregaAtajo(AtajoBuscaste, "Buscaste: " + TextoBuscada(buscadas[i]), buscadas[i]);
-            RocolaOsSpotifyCatalogoAtajos(); List<string> textos = new List<string>(atajosBusca.Count);   // ROCOLA OS g55: (XP) List<string> textos = new List<string>(atajosBusca.Count); — con el modo Spotify y la cuenta, los atajos «Tus mas escuchadas» y «Escuchado hace poco» detras de los de XP (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; sin el modo, nada)
+            List<string> textos = new List<string>(atajosBusca.Count);
             for (int i = 0; i < atajosBusca.Count; i++) textos.Add(atajosBusca[i].Texto);
             searchOverlay.PonAtajos(textos);
         }
@@ -187,7 +187,7 @@ namespace Rocola
         {
             if (searchOverlay == null || k < 0 || k >= atajosBusca.Count) return;
             MarkSearchActivity();
-            AtajoBusca a = atajosBusca[k]; if (a.Tipo == RocolaOsAtajoMejores) { RocolaOsMejoresAlterna(); return; }   // ROCOLA OS g401: (XP) AtajoBusca a = atajosBusca[k]; — pulsar ese atajo pone o quita el prefijo fijo de la casilla (RocolaOs/RocolaOs.Mejores.cs; los de XP, nada)
+            AtajoBusca a = atajosBusca[k];
             if (a.Tipo == AtajoVideos)
             {
                 if (videoAlbums == null || videoAlbums.Count == 0 || letterBar == null || letterBar.OnPick == null) return;
@@ -195,7 +195,7 @@ namespace Rocola
                 letterBar.OnPick(VideoMark);   // lo mismo que elegir la letra de los videos
                 return;
             }
-            if (RocolaOsSpotifyCatalogoUsaAtajo(a.Tipo, a.Texto)) return; if (a.Tipo == AtajoBuscaste) { searchOverlay.BuscaAtajo(a.Consulta); return; }   // ROCOLA OS g56: (XP) if (a.Tipo == AtajoBuscaste) { searchOverlay.BuscaAtajo(a.Consulta); return; } — los atajos de Spotify ponen sus canciones como resultados, como «Lo mas pedido hoy» (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; los de XP, false)
+            if (a.Tipo == AtajoBuscaste) { searchOverlay.BuscaAtajo(a.Consulta); return; }
             searchOverlay.MuestraAtajo(a.Texto, a.Tipo == AtajoPedidas ? PedidasHoy() : DiscosKaraoke());
         }
 
@@ -756,8 +756,8 @@ namespace Rocola
                 else
                     using (SKPath gp = ContornoRedondo(cr, Math.Max(2, cr.Height / 2)))   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs: el mismo trazo) y se suelta como en XP
                     {
-                        pincelS.Color = RocolaOsColorAtajo(i, FondoAtajo, 0).Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // ROCOLA OS g409: (XP) pincelS.Color = FondoAtajo.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia); — el atajo «LAS MEJORES CANCIONES DE…» va en ambar para que se vea (RocolaOs/RocolaOs.MejoresCaja.cs; los demas, el de XP)   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)
-                        plumaS.Color = RocolaOsColorAtajo(i, BordeAtajo, 1).Sk(); plumaS.StrokeWidth = 1f; Pixel.Traza(g, gp, plumaS, suave, medio, copia);   // ROCOLA OS g410: (XP) plumaS.Color = BordeAtajo.Sk(); plumaS.StrokeWidth = 1f; Pixel.Traza(g, gp, plumaS, suave, medio, copia); — su borde, igual (RocolaOs/RocolaOs.MejoresCaja.cs; los demas, el de XP)   // EN LINUX: pnS.Color, pnS.Width y g.DrawPath (Nativo/Pixel.cs)
+                        pincelS.Color = FondoAtajo.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)
+                        plumaS.Color = BordeAtajo.Sk(); plumaS.StrokeWidth = 1f; Pixel.Traza(g, gp, plumaS, suave, medio, copia);   // EN LINUX: pnS.Color, pnS.Width y g.DrawPath (Nativo/Pixel.cs)
                     }
                 pincelS.Color = (sel ? Color.White : TextoAtajo).Sk();   // EN LINUX: sbS.Color
                 TextoGdiPlus.Escribe(g, atajos[i], fnAtajo, ajuste, pincelS, cr, sfCentro, copia, medio);   // EN LINUX: g.DrawString(texto, fnAtajo, sbS, cr, sfCentro) (Nativo/TextoGdiPlus.cs)
@@ -790,7 +790,7 @@ namespace Rocola
                 donde = Rectangle.Empty;
                 RepartoBusca r = AseguraReparto();
                 float s = r.S;
-                if (cual == 3 && RocolaOsAnilloPieza(out donde)) return true; if (cual == PiezaTecla)   // ROCOLA OS g266: (XP) if (cual == PiezaTecla) — con el buscador esperando a Spotify, la pieza 3 (la que no se usa aqui) es el sitio del anillo de carga (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
+                if (cual == PiezaTecla)
                 {
                     if (EnChips)
                     {
@@ -830,7 +830,7 @@ namespace Rocola
                 RepartoBusca r = AseguraReparto();
                 AseguraFuentes(r.S);
                 bool suave = true;   // EN LINUX: g.SmoothingMode = SmoothingMode.AntiAlias, en una variable
-                if (cual == 3) RocolaOsAnilloDibuja(g, ajuste, copia, medio, dx, dy); else if (cual == PiezaTecla)   // ROCOLA OS g267: (XP) if (cual == PiezaTecla) — la pieza 3 dibuja el anillo de carga y «Cargando…» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
+                if (cual == PiezaTecla)
                 {
                     if (EnChips) DibujaAtajo(g, suave, ajuste, copia, filtro, medio, SelChip, true, dx, dy);   // EN LINUX: con el estado del lienzo
                     else if (!FocusResults && SelRow >= 0 && SelRow < rows.Count && SelCol >= 0 && SelCol < rows[SelRow].Count)
@@ -858,16 +858,16 @@ namespace Rocola
                     h = Mix(h, EnChips); h = Mix(h, FocusResults); h = Mix(h, SelRow); h = Mix(h, SelCol); h = Mix(h, SelChip);
                     if (EnChips && SelChip >= 0 && SelChip < atajos.Count) h = Mix(h, atajos[SelChip]);
                 }
-                else if (cual == PiezaEscrito) { h = Mix(h, Escrito); h = Mix(h, ModoAtajo); h = Mix(h, Prefijo); h = Mix(h, TextoCuenta()); }   // ROCOLA OS g404: (XP) else if (cual == PiezaEscrito) { h = Mix(h, Escrito); h = Mix(h, ModoAtajo); h = Mix(h, TextoCuenta()); } — la imagen de la casilla se rehace al poner o quitar el prefijo (RocolaOs/RocolaOs.MejoresCaja.cs)
+                else if (cual == PiezaEscrito) { h = Mix(h, Escrito); h = Mix(h, ModoAtajo); h = Mix(h, TextoCuenta()); }
                 else if (cual == 2) { h = Mix(h, FocusResults); h = Mix(h, SelResult); h = Mix(h, VersionCartas()); }
-                else if (cual == PiezaCartas) h = Mix(h, VersionCartas()); else if (cual == 3) h = Mix(h, RocolaOsAnilloCuadro());   // ROCOLA OS g268: (XP) else if (cual == PiezaCartas) h = Mix(h, VersionCartas()); — el anillo se rehace con su cuadro de giro (30 por segundo) (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
+                else if (cual == PiezaCartas) h = Mix(h, VersionCartas());
                 return h;
             }
 
             // ---------------- LA CASILLA DE LO ESCRITO ----------------
             internal string TextoCuenta()
             {
-                if (RocolaOsBuscando()) return "Buscando\u2026"; if (Results != null && Results.Count > 0 && Results[0] != null && Results[0].Kind == 3) return "";   // la de servicio no es un resultado   // ROCOLA OS g270: (XP) if (Results != null && Results.Count > 0 && Results[0] != null && Results[0].Kind == 3) return "";   // la de servicio no es un resultado — mientras se espera a Spotify la casilla dice «Buscando…» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
+                if (Results != null && Results.Count > 0 && Results[0] != null && Results[0].Kind == 3) return "";   // la de servicio no es un resultado
                 int n;
                 if (ModoAtajo != null) n = (Results != null) ? Results.Count : 0;
                 else if (string.IsNullOrEmpty(Query) || TotalDe != Query) return "";
@@ -882,7 +882,7 @@ namespace Rocola
                 Color v = Vivo(Accent);
                 PegaQuieto(g, suave, copia, filtro, medio, QuietoCaja, qb, v, v);   // el resplandor, el fondo, el borde y la lupa, horneados (EN LINUX: con el estado del lienzo)
                 int pad = Px(26, s), cy = qb.Y + qb.Height / 2, lupa = Px(30, s);
-                float x = RocolaOsPintaPrefijo(g, suave, ajuste, copia, medio, qb, cy, qb.X + pad + lupa + Px(14, s), v);   // ROCOLA OS g402: (XP) float x = qb.X + pad + lupa + Px(14, s); — con el prefijo puesto se dibuja su pastilla delante de lo escrito y lo escrito empieza despues (RocolaOs/RocolaOs.MejoresCaja.cs; sin prefijo, el mismo x)
+                float x = qb.X + pad + lupa + Px(14, s);
                 string cuenta = TextoCuenta();
                 float wc = Mide(ajuste, cuenta, fnCuenta);   // EN LINUX: con el modo de letra del lienzo
                 if (wc > 0f)
@@ -904,7 +904,7 @@ namespace Rocola
                 if (Escrito.Length == 0)
                 {
                     pincelS.Color = caret.Sk(); TextoGdiPlus.Escribe(g, "|", fnCaja, ajuste, pincelS, linea, sfIzq, copia, medio);   // EN LINUX: sbS.Color y g.DrawString("|", fnCaja, sbS, linea, sfIzq) (Nativo/TextoGdiPlus.cs)
-                    Renglon(g, ajuste, copia, medio, RocolaOsInvita("Escribe un artista, un disco o una canci\u00f3n"), fnCuenta, Invita, x + wcar + Px(6, s), cy, Math.Max(10f, disp - wcar - Px(6, s)));   // ROCOLA OS g403: (XP) Renglon(g, ajuste, copia, medio, "Escribe un artista, un disco o una canci\u00f3n", fnCuenta, Invita, x + wcar + Px(6, s), cy, Math.Max(10f, disp - wcar - Px(6, s))); — con el prefijo puesto la casilla pide solo el artista (RocolaOs/RocolaOs.MejoresCaja.cs; sin prefijo, el mismo texto)   // EN LINUX: con el estado del lienzo
+                    Renglon(g, ajuste, copia, medio, "Escribe un artista, un disco o una canci\u00f3n", fnCuenta, Invita, x + wcar + Px(6, s), cy, Math.Max(10f, disp - wcar - Px(6, s)));   // EN LINUX: con el estado del lienzo
                     return;
                 }
                 // Si lo escrito no cabe se ve el FINAL, que es lo que se esta tecleando.
@@ -1143,7 +1143,7 @@ namespace Rocola
                     using (SKPath gp = ContornoRedondo(new Rectangle(pista.X, y, pista.Width, alto), Math.Max(1, pista.Width / 2))) { pincelS.Color = Color.FromArgb(170, Vivo(Accent)).Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia); }   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs); sbS y g.FillPath (Nativo/Pixel.cs)
                     hornoBarra = Rectangle.Inflate(pista, 1, 1);
                 }
-                if (visibles == 0 && !RocolaOsBuscando()) DibujaSinCartas(g, ajuste, copia, medio, r, dx, dy);   // EN LINUX: con el estado del lienzo   // ROCOLA OS g269: (XP) if (visibles == 0) DibujaSinCartas(g, ajuste, copia, medio, r, dx, dy);   // EN LINUX: con el estado del lienzo — mientras se espera a Spotify no se dice «Sin resultados» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, siempre)
+                if (visibles == 0) DibujaSinCartas(g, ajuste, copia, medio, r, dx, dy);   // EN LINUX: con el estado del lienzo
             }
             // Sin tarjetas: que hacer, dicho en el sitio de las tarjetas. Esta imagen se dibuja entera en ese caso.
             private void DibujaSinCartas(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, RepartoBusca r, int dx, int dy)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa
@@ -1250,7 +1250,7 @@ namespace Rocola
                 }
                 else if (it.Kind == 1)
                 {
-                    tipo = RocolaOsMejoresTipo(it) ?? "\u00c1LBUM"; ctipo = SonAmbar;   // ROCOLA OS g408: (XP) tipo = "\u00c1LBUM"; ctipo = SonAmbar; — la tarjeta «LAS MEJORES CANCIONES DE ARTISTA» dice «LO MEJOR» en vez de ÁLBUM (RocolaOs/RocolaOs.MejoresCaja.cs; las demas, ÁLBUM)
+                    tipo = "\u00c1LBUM"; ctipo = SonAmbar;
                     Album a = it.AlbumRef;
                     titulo = (a != null && !string.IsNullOrEmpty(a.Name)) ? a.Name : (it.Display ?? "");
                     if (a != null)
