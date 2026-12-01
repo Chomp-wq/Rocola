@@ -2,13 +2,13 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Plan: los mandos arriba y la escena justo debajo, para elegir y ver sin moverse; despues la luna de cerca y lo que es cada opcion. */
+/* Plan: los mandos arriba y la escena justo debajo, para elegir y ver sin moverse; despues como reaccionan y lo que falta confirmar. */
 :root{
   --bg:#f2f3f8; --fg:#171b30; --mut:#59607f; --line:#d5d9e8; --card:#ffffff;
   --acc:#1f4fd0; --acc-bg:#e4eafc; --ok:#19774f;
   --f-tit:"Outfit","Segoe UI",system-ui,sans-serif;
   --f-txt:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
-  --noche:#0b0e20;
+  --noche:#0b0e20; --sobre:#dee6fa; --velo:rgba(11,14,32,.78);
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#0b0e20; --fg:#dee6fa; --mut:#8a95b6; --line:#2a3560; --card:#141a34; --acc:#96cdff; --acc-bg:#1c3e68; --ok:#78e6a5; color-scheme:dark } }
@@ -29,10 +29,11 @@ section{display:grid;gap:14px;min-width:0}
 .mandos{display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .fila{display:grid;grid-template-columns:6.2rem minmax(0,1fr);gap:10px;align-items:center}
 .fila>span{font-weight:700;font-size:.9rem}
-.ops{display:flex;flex-wrap:wrap;gap:6px}
+.ops{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ops button{font:600 .86rem var(--f-txt);color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
 .ops button[aria-pressed="true"]{background:var(--acc-bg);border-color:var(--acc);color:var(--acc)}
 .ops button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ops .sep{width:1px;height:1.4rem;background:var(--line);margin:0 4px}
 .fino{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:.86rem;color:var(--mut)}
 .fino label{display:flex;align-items:center;gap:8px}
 .fino input[type=range]{width:150px;accent-color:var(--acc)}
@@ -41,15 +42,13 @@ section{display:grid;gap:14px;min-width:0}
 
 .escena{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--noche)}
 .escena canvas{display:block;width:100%;height:auto}
-.espera{position:absolute;left:12px;top:12px;font:600 .8rem var(--f-txt);color:#dee6fa;background:rgba(11,14,32,.78);border-radius:6px;padding:4px 9px}
+.rotulo{position:absolute;left:10px;top:10px;font:600 .8rem var(--f-txt);color:var(--sobre);background:var(--velo);border-radius:6px;padding:4px 9px;display:flex;align-items:center;gap:7px}
+.rotulo i{width:12px;height:12px;border-radius:3px;display:inline-block}
 
 .dos{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;align-items:start}
 .dos canvas{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);display:block;background:var(--noche)}
 @media (max-width:700px){.dos{grid-template-columns:1fr}.dos canvas{max-width:300px}}
-dl{margin:0;display:grid;gap:12px}
-dt{font-family:var(--f-tit);font-weight:600;font-size:1.02rem}
-dd{margin:2px 0 0;color:var(--mut);max-width:64ch}
-dt b{display:inline-grid;place-items:center;min-width:2rem;height:1.5rem;padding:0 6px;margin-right:8px;border-radius:6px;font-size:.86rem;background:var(--acc-bg);color:var(--acc)}
+ul.pts{margin:0;padding-left:1.15rem;display:grid;gap:7px;max-width:68ch}
 .pide{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:8px}
 .pide ol{margin:0;padding-left:1.2rem;display:grid;gap:6px}
 .rec{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ok);border:1px solid currentColor;border-radius:5px;padding:0 6px;margin-left:6px;vertical-align:1px}
@@ -57,73 +56,72 @@ dt b{display:inline-grid;place-items:center;min-width:2rem;height:1.5rem;padding
 
 <div class="hoja">
   <header>
-    <p class="ceja">Rocola OS · para elegir · nada está programado</p>
-    <h1>Las nebulosas vuelven y la luna cambia</h1>
-    <p class="ent">Sobre una captura real del reposo de noche. La vía láctea y la luna salen de imágenes de verdad que publica la NASA. Elige una opción de cada fila y mira cómo queda; las nubes, la estrella, la aurora y la franja de abajo son las de hoy.</p>
+    <p class="ceja">Rocola OS · tu elección, para confirmar</p>
+    <h1>La luna real y las nebulosas que siguen la música</h1>
+    <p class="ent">Puse lo que elegiste: la luna real y las nebulosas de la primera vuelta, ahora reaccionando a la música. Va sobre una captura real del reposo de noche. La música de esta página es un ritmo de prueba.</p>
   </header>
 
   <section aria-label="La escena">
     <div class="mandos">
       <div class="fila"><span>Nebulosas</span><div class="ops" id="opsNeb" role="group" aria-label="Nebulosas">
+        <button type="button" id="neb-N1" data-v="N1">1 · Franja con nubes de color</button>
+        <button type="button" id="neb-N2" data-v="N2">2 · Solo la franja</button>
+        <button type="button" id="neb-N3" data-v="N3">3 · Solo nubes de gas</button>
+        <span class="sep" aria-hidden="true"></span>
         <button type="button" id="neb-hoy" data-v="hoy">Sin (hoy)</button>
         <button type="button" id="neb-xp" data-v="xp">Las de XP</button>
-        <button type="button" id="neb-A" data-v="A">A · Vía láctea</button>
-        <button type="button" id="neb-B" data-v="B">B · Nubes de gas</button>
-        <button type="button" id="neb-C" data-v="C">C · Las dos</button>
       </div></div>
-      <div class="fino" id="finoNeb">
-        <label for="fuerza">Fuerza <input type="range" id="fuerza" min="40" max="160" step="10" value="100"><output id="fuerzaV">100 %</output></label>
-        <label for="tinte"><input type="checkbox" id="tinte"> Con un poco del color de la canción</label>
-      </div>
-      <div class="fila"><span>Luna</span><div class="ops" id="opsLuna" role="group" aria-label="Luna">
-        <button type="button" id="luna-hoy" data-v="hoy">La de hoy</button>
-        <button type="button" id="luna-L1" data-v="L1">L1 · Real</button>
-        <button type="button" id="luna-L2" data-v="L2">L2 · Real con resplandor</button>
-        <button type="button" id="luna-L3" data-v="L3">L3 · Pintada</button>
+      <div class="fila"><span>Música</span><div class="ops" id="opsMus" role="group" aria-label="Música">
+        <button type="button" id="mus" aria-pressed="true">Con música</button>
+        <button type="button" id="otra">Otra canción</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" id="reac-0" data-r="0">Reacción suave</button>
+        <button type="button" id="reac-1" data-r="1">Media</button>
+        <button type="button" id="reac-2" data-r="2">Fuerte</button>
       </div></div>
-      <div class="fino" id="finoLuna">
-        <label for="fase">Fase <input type="range" id="fase" min="4" max="96" step="1" value="28"><output id="faseV">creciente</output></label>
+      <div class="fino">
+        <label for="fuerza">Fuerza de las nebulosas <input type="range" id="fuerza" min="40" max="160" step="10" value="100"><output id="fuerzaV">100 %</output></label>
+        <label for="fase">Fase de la luna <input type="range" id="fase" min="4" max="96" step="1" value="28"><output id="faseV">creciente</output></label>
       </div>
     </div>
-    <div class="escena"><canvas id="lienzo" width="1024" height="768" role="img" aria-label="El reposo de noche con las nebulosas y la luna elegidas"></canvas><div class="espera" id="espera" hidden>Dibujando…</div></div>
+    <div class="escena"><canvas id="lienzo" width="1024" height="768" role="img" aria-label="El reposo de noche con la luna real y las nebulosas reaccionando a la música"></canvas><div class="rotulo" id="rotulo" hidden></div></div>
     <p class="nota">Es un dibujo sobre la captura. En la rocola las nebulosas van detrás de las nubes, de la estrella y de la letra con más limpieza que aquí.</p>
   </section>
 
   <section>
-    <h2>La luna de cerca</h2>
+    <h2>Cómo reaccionan</h2>
+    <ul class="pts">
+      <li><b>Color.</b> Toman los dos colores de la canción, los mismos que ya usa la aurora: el del género y el de la carátula. La franja toma uno y las nubes el otro. Al cambiar de canción cambian despacio, en segundo y medio.</li>
+      <li><b>Intensidad.</b> Suben y bajan con la fuerza de la música, y las nubes dan un pulso con el bajo.</li>
+      <li><b>Sin música.</b> Quedan quietas, tenues y con sus colores naturales (rosa, azul verdoso y azul plata).</li>
+      <li><b>Mientras alguien elige</b> se calman, como el resto del cielo vivo, y nunca tapan la letra.</li>
+      <li>En la rocola usan el mismo análisis de la música que ya mueve la aurora.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>La luna real, de cerca</h2>
     <div class="dos">
-      <canvas id="cerca" width="600" height="600" role="img" aria-label="La luna elegida, ampliada"></canvas>
-      <dl>
-        <div><dt><b>L1</b>Real</dt><dd>La luna de verdad: el mapa que publica la NASA, con sus mares y sus cráteres, y con relieve en el borde de la sombra. La parte oscura no se ve: deja pasar el cielo, como ocurre de verdad.</dd></div>
-        <div><dt><b>L2</b>Real con resplandor</dt><dd>La misma, un poco más cálida y con un resplandor suave alrededor, como en una noche húmeda.</dd></div>
-        <div><dt><b>L3</b>Pintada</dt><dd>Los mismos mares de verdad, pero con trazo suave y sin cráteres, para que vaya con las nubes pintadas y la estrella.</dd></div>
-        <div><dd>En las tres: su fase real, como hoy, y en su sitio de siempre o en su camino real, lo que esté elegido. Mueve «Fase» para verla de creciente a llena. La de hoy enseña la parte oscura como un disco negro; estas no.</dd></div>
-      </dl>
+      <canvas id="cerca" width="600" height="600" role="img" aria-label="La luna real, ampliada"></canvas>
+      <ul class="pts">
+        <li>Es el mapa de la luna que publica la NASA, con relieve en el borde de la sombra.</li>
+        <li>La parte oscura no se ve: deja pasar el cielo. En las fases finas se adivina un poco, como pasa de verdad.</li>
+        <li>Lleva su fase real, y va en su sitio de siempre o en su camino real, lo que esté elegido.</li>
+        <li><b>Ya se está programando en la rocola.</b></li>
+      </ul>
     </div>
   </section>
 
   <section>
-    <h2>Las nebulosas, una por una</h2>
-    <dl>
-      <div><dt><b>A</b>Vía láctea</dt><dd>La franja de verdad, sacada del mapa del cielo entero de la NASA: su resplandor y sus vetas oscuras de polvo, como se ve en el campo sin luces. Muy tenue y casi sin color. El resto del cielo queda limpio.</dd></div>
-      <div><dt><b>B</b>Nubes de gas</dt><dd>Tres nubes chicas y tenues, rosadas y azul verdoso, con hilos finos: los colores de las nebulosas de verdad en una foto de larga exposición. El resto del cielo queda limpio.</dd></div>
-      <div><dt><b>C</b>Las dos</dt><dd>La franja de A con tres nubes de color dentro de ella. Es lo más parecido a una foto del cielo.</dd></div>
-      <div><dt><b>XP</b>Las de antes</dt><dd>Para comparar: un velo violeta sobre todo el cielo, con el color de la canción. Es captura real.</dd></div>
-      <div><dd>En A, B y C: solo de noche, detrás de todo, casi quietas, y sin pasar del brillo que deja leer la letra. Son un dibujo que se hace una vez, así que cuestan lo mismo que las de XP o menos.</dd></div>
-    </dl>
-  </section>
-
-  <section>
     <div class="pide">
-      <h2>Lo que necesito que elijas</h2>
+      <h2>Lo que falta que me confirmes</h2>
       <ol>
-        <li><b>Nebulosas:</b> A, B o C.</li>
-        <li><b>Fuerza:</b> el número del deslizador con el que te gusten.</li>
-        <li><b>Color:</b> naturales <span class="rec">recomiendo</span> o con un poco del color de la canción.</li>
-        <li><b>Luna:</b> L1, L2 o L3.</li>
+        <li><b>¿Son estas las nebulosas?</b> Puse la 1 (la franja con nubes de color), que es la que salía al abrir la primera vuelta. Si te referías a la 2 o a la 3, dímelo.</li>
+        <li><b>Cuánto reaccionan:</b> suave, media <span class="rec">recomiendo</span> o fuerte.</li>
+        <li><b>Fuerza:</b> el número del deslizador, si no es 100.</li>
       </ol>
-      <p class="nota">Por ejemplo: «A al 100, naturales, y L1». Si ninguna convence, dime qué le cambiarías y hago otra vuelta.</p>
-      <p class="nota">Imágenes de la luna y de la vía láctea: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC.</p>
+      <p class="nota">Con un «sí, la 1, media» alcanza.</p>
+      <p class="nota">Imagen de la luna: NASA's Scientific Visualization Studio.</p>
     </div>
   </section>
 </div>
@@ -132,16 +130,32 @@ dt b{display:inline-grid;place-items:center;min-width:2rem;height:1.5rem;padding
 (function(){
 const W=1024,H=768,HS=470;               // HS: hasta donde llega el cielo libre (debajo, la aurora y la franja)
 const LX=763,LY=151.5,LR=32,MD=512;      // la luna de la captura; MD: el lado de los mapas de la luna
+const PRE=2.1;                           // las capas se guardan a este brillo y se bajan al pintarlas (asi caben los pulsos)
 const $=id=>document.getElementById(id);
-const st={neb:'hoy',luna:'hoy',fuerza:1,tinte:false,fase:0.28};
+const calma=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const st={neb:'N1',fuerza:1,fase:0.28,musica:!calma,reac:1,cancion:0,desde:0};
 const sm=(a,b,x)=>{let t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t);};
 function hash(ix,iy,s){let h=Math.imul(ix,374761393)^Math.imul(iy,668265263)^Math.imul(s,1442695041);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295;}
 function vn(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
   const a=hash(ix,iy,s),b=hash(ix+1,iy,s),c=hash(ix,iy+1,s),d=hash(ix+1,iy+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
 function fbm(x,y,s,o){let t=0,a=.5,f=1;for(let i=0;i<o;i++){t+=a*vn(x*f,y*f,s+i*17);a*=.5;f*=2.03;}return t;}
-function datos(img,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);return g.getImageData(0,0,w,h).data;}
+function lienzo(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function datos(img,w,h){const c=lienzo(w,h),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);return g.getImageData(0,0,w,h).data;}
 
-/* ---------- las nebulosas: la franja es la imagen de verdad; las nubes de gas se dibujan ---------- */
+/* ---------- las nebulosas de la primera vuelta: la franja y las nubes de gas, dibujadas ---------- */
+const X0=-82,Y0=660,X1=1106,Y1=46,DX=X1-X0,DY=Y1-Y0,LL=Math.hypot(DX,DY);   // la franja: la misma recta de la via lactea de hoy
+function franja(X,Y,o){
+  const t=((X-X0)*DX+(Y-Y0)*DY)/(LL*LL),d=((X-X0)*(-DY)+(Y-Y0)*DX)/LL;
+  const w1=fbm(X/190,Y/190,11,4),dd=d+(w1-.5)*110,wb=62+30*Math.sin(t*3.1);
+  const g=Math.exp(-(dd*dd)/(wb*wb));if(g<.004)return;
+  const w2=fbm(X/58+4*w1,Y/58-3*w1,23,5);
+  let dens=g*(.2+2.1*Math.pow(w2,2.0));
+  const veta=fbm(X/120+2.4*w1,Y/46+1.7*w1,41,4),gl=Math.exp(-(dd*dd)/(wb*wb*.3)),vt=sm(.44,.6,veta);
+  dens*=1-gl*.92*vt;dens*=.92+.16*vn(X/1.6,Y/1.6,77);
+  const nu=Math.exp(-Math.pow((t-.45)/.22,2))*g;
+  o[0]+=dens*(122+98*nu);o[1]+=dens*(148+54*nu);o[2]+=dens*(232-40*nu);
+  const hs=hash(X,Y,91);if(hs>.9968){const s=(hs-.9968)/.0032*g*(1-gl*.8*vt)*330;o[0]+=s;o[1]+=s;o[2]+=s*1.12;}
+}
 function nube(X,Y,p,o){
   const ux=(X-p.x)/p.rx,uy=(Y-p.y)/p.ry;if(ux*ux+uy*uy>7)return;
   const w=fbm(X/120+p.s,Y/120,p.s,4),w3=fbm(X/120,Y/120+p.s,p.s+3,4);
@@ -151,90 +165,97 @@ function nube(X,Y,p,o){
   o[0]+=d*(p.c2[0]+(p.c1[0]-p.c2[0])*k);o[1]+=d*(p.c2[1]+(p.c1[1]-p.c2[1])*k);o[2]+=d*(p.c2[2]+(p.c1[2]-p.c2[2])*k);
 }
 const ROSA=[255,96,128],VIOL=[118,112,235],VERD=[70,205,205],AZUL=[96,128,245];
-const NUBES_B=[{x:196,y:158,rx:150,ry:92,c1:ROSA,c2:VIOL,s:3,k:1},{x:548,y:92,rx:92,ry:58,c1:VERD,c2:AZUL,s:5,k:.95},{x:935,y:66,rx:80,ry:52,c1:ROSA,c2:AZUL,s:8,k:.7}];
-const NUBES_C=[{x:610,y:262,rx:78,ry:48,c1:ROSA,c2:VIOL,s:13,k:.8},{x:905,y:112,rx:70,ry:44,c1:VERD,c2:AZUL,s:17,k:.7},{x:372,y:372,rx:74,ry:40,c1:ROSA,c2:VIOL,s:19,k:.6}];
-const campos={};let via=null;
-function campo(q){
-  if(campos[q])return campos[q];
-  const c=new Float32Array(W*HS*3),o=[0,0,0],lista=q==='B'?NUBES_B:q==='C'?NUBES_C:[],g=q==='B'?.34:.3;
-  for(let y=0;y<HS;y++)for(let x=0;x<W;x++){o[0]=o[1]=o[2]=0;for(const p of lista)nube(x,y,p,o);
-    const i=(y*W+x)*3,k=(y*W+x)*4,f=q==='A'?.30:q==='C'?.27:0;
-    c[i]=o[0]*g+via[k]*f;c[i+1]=o[1]*g+via[k+1]*f;c[i+2]=o[2]*g+via[k+2]*f;}
-  return campos[q]=c;
-}
+const NUBES={B:[{x:196,y:158,rx:150,ry:92,c1:ROSA,c2:VIOL,s:3,k:1},{x:548,y:92,rx:92,ry:58,c1:VERD,c2:AZUL,s:5,k:.95},{x:935,y:66,rx:80,ry:52,c1:ROSA,c2:AZUL,s:8,k:.7}],
+  C:[{x:585,y:300,rx:92,ry:56,c1:ROSA,c2:VIOL,s:13,k:.85},{x:905,y:128,rx:74,ry:46,c1:VERD,c2:AZUL,s:17,k:.7},{x:355,y:398,rx:80,ry:44,c1:ROSA,c2:VIOL,s:19,k:.6}]};
+/* cada opcion: sus capas (que campo, a que fuerza, que color de la cancion toma, cuanto pulsa con el bajo) */
+const OPC={N1:[['franja',.27,0,.45],['nubesC',.3,1,1]],N2:[['franja',.3,0,.6]],N3:[['nubesB',.34,1,1]]};
+const campos={},capas={};
+function campo(q){if(campos[q])return campos[q];const c=new Float32Array(W*HS*3),o=[0,0,0];
+  for(let y=0;y<HS;y++)for(let x=0;x<W;x++){o[0]=o[1]=o[2]=0;if(q==='franja')franja(x,y,o);else for(const p of NUBES[q.slice(-1)])nube(x,y,p,o);
+    const i=(y*W+x)*3;c[i]=o[0];c[i+1]=o[1];c[i+2]=o[2];}
+  return campos[q]=c;}
+function capa(q,g){const k=q+g;if(capas[k])return capas[k];
+  const c=campo(q),nat=lienzo(W,HS),gris=lienzo(W,HS),a=nat.getContext('2d'),b=gris.getContext('2d'),ia=a.createImageData(W,HS),ib=b.createImageData(W,HS),da=ia.data,db=ib.data;
+  for(let p=0,n=W*HS;p<n;p++){const m=masc[p]*g*PRE,r=c[p*3]*m,v=c[p*3+1]*m,z=c[p*3+2]*m,l=(r+v+z)/3*1.35,q4=p*4;
+    da[q4]=r;da[q4+1]=v;da[q4+2]=z;da[q4+3]=255;db[q4]=db[q4+1]=db[q4+2]=l;db[q4+3]=255;}
+  a.putImageData(ia,0,0);b.putImageData(ib,0,0);return capas[k]={nat,gris};}
 
-/* ---------- la luna: el color y el relieve salen del mapa de la NASA ---------- */
-let mCol=null,mRel=null,mPin=null;
+/* ---------- la luna real: el color y el relieve salen del mapa de la NASA ---------- */
+let mCol=null,mRel=null;
 const rev=v=>{v=v/255;if(v>1)v=1;return 255*(1-Math.pow(1-v,1.55));};   // el revelado: la luna se ve clara contra el cielo, sin quemarse
-function luna(tipo,R,p){
-  const pint=tipo==='L3',n=2*R,cv=document.createElement('canvas');cv.width=cv.height=n;
-  const cx=cv.getContext('2d'),im=cx.createImageData(n,n),d=im.data,col=pint?mPin:mCol;
-  const e=2*Math.PI*p,sx=Math.sin(e),sz=-Math.cos(e),frac=(1-Math.cos(e))/2,es=.1*(1-frac)*(1-frac);
-  const T=tipo==='L2'?[1,.965,.9]:[1,.995,.975],esc=MD/n;
+function luna(R,p){
+  const n=2*R,cv=lienzo(n,n),cx=cv.getContext('2d'),im=cx.createImageData(n,n),d=im.data;
+  const e=2*Math.PI*p,sx=Math.sin(e),sz=-Math.cos(e),frac=(1-Math.cos(e))/2,es=.1*(1-frac)*(1-frac),T=[1,.995,.975],esc=MD/n;
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=(i+.5-R)/R,y=(j+.5-R)/R,rr=x*x+y*y;if(rr>1.02)continue;
     const z=Math.sqrt(rr<1?1-rr:0),q=((Math.min(MD-1,j*esc|0))*MD+Math.min(MD-1,i*esc|0))*4,base=x*sx+z*sz;
-    let I,a;
-    if(pint){I=sm(-.1,.24,base)*(.82+.18*Math.max(0,base));a=sm(0,.5,I);I=.5+.5*I;}
-    else{const nx=mRel[q]/127.5-1,nz=mRel[q+2]/127.5-1;let mu=nx*sx+nz*sz;
-      mu=base+(mu-base)*(1-.75*sm(.1,.6,base))*sm(.28,.8,z);     // el relieve se nota junto a la sombra; a pleno sol y en el borde, casi plano
-      const m0=mu>0?mu:0,ls=2*m0/(m0+z+.001);I=sm(-.02,.1,mu)*Math.min(1.12,.5*ls+.5*Math.pow(m0,.5))*1.12;a=sm(-.03,.13,base);}
-    const al=col[q+1]/255,ae=(1-a)*es*al,at=a+ae,cov=sm(1.0,1-2.2/R,Math.sqrt(rr)),k=(j*n+i)*4;if(at<=0)continue;
-    d[k]=(rev(col[q]*T[0]*I)*a+150*ae)/at;d[k+1]=(rev(col[q+1]*T[1]*I)*a+172*ae)/at;d[k+2]=(rev(col[q+2]*T[2]*I)*a+215*ae)/at;d[k+3]=255*at*cov;}
-  cx.putImageData(im,0,0);return{cv,frac};
+    const nx=mRel[q]/127.5-1,nz=mRel[q+2]/127.5-1;let mu=nx*sx+nz*sz;
+    mu=base+(mu-base)*(1-.75*sm(.1,.6,base))*sm(.28,.8,z);     // el relieve se nota junto a la sombra; a pleno sol y en el borde, casi plano
+    const m0=mu>0?mu:0,ls=2*m0/(m0+z+.001),I=sm(-.02,.1,mu)*Math.min(1.12,.5*ls+.5*Math.pow(m0,.5))*1.12,a=sm(-.03,.13,base);
+    const al=mCol[q+1]/255,ae=(1-a)*es*al,at=a+ae,cov=sm(1.0,1-2.2/R,Math.sqrt(rr)),k=(j*n+i)*4;if(at<=0)continue;
+    d[k]=(rev(mCol[q]*T[0]*I)*a+150*ae)/at;d[k+1]=(rev(mCol[q+1]*T[1]*I)*a+172*ae)/at;d[k+2]=(rev(mCol[q+2]*T[2]*I)*a+215*ae)/at;d[k+3]=255*at*cov;}
+  cx.putImageData(im,0,0);return cv;
 }
 
+/* ---------- la musica de prueba: canciones con sus dos colores, la fuerza y el golpe del bajo ---------- */
+const CANC=[['Cumbia',[255,150,70],[255,92,150]],['Balada',[96,156,255],[178,128,255]],['Rock',[255,84,84],[255,176,72]],['Banda',[84,222,150],[240,216,96]],['Pop',[255,118,204],[112,206,255]]];
+const REAC=[{p:.16,e:.26,k:.5},{p:.32,e:.42,k:.72},{p:.58,e:.58,k:.92}];
+let colA=[CANC[0][1].slice(),CANC[0][2].slice()];
+function musica(t){   // la fuerza (0 a 1) y el golpe del bajo (0 a 1) en el segundo t
+  const T=.577,n=Math.floor(t/T),f=t-n*T,golpe=Math.exp(-f/.15)*(n%4===0?1:n%2===0?.8:.55);
+  return{fz:.62+.22*Math.sin(2*Math.PI*t/11)+.16*Math.sin(2*Math.PI*t/4.3+1),golpe};}
+
 /* ---------- la escena ---------- */
-const lz=$('lienzo'),cx=lz.getContext('2d',{willReadFrequently:true}),ce=$('cerca'),cc=ce.getContext('2d');
-const F={hoy:'cielo/hoy.png',xp:'cielo/xp.png',via:'cielo/via-lactea.jpg',col:'cielo/luna-color.jpg',rel:'cielo/luna-relieve.png',pin:'cielo/luna-pintada.jpg'},G={};
-let base=null,masc=null,masc2=null,listo=false;
+const lz=$('lienzo'),cx=lz.getContext('2d'),cc=$('cerca').getContext('2d');
+const F={hoy:'cielo/hoy.png',xp:'cielo/xp.png',col:'cielo/luna-color.jpg',rel:'cielo/luna-relieve.png'},G={};
+let base=null,masc=null,fondo=null,fondoXp=null,lunaCv=null,tmp=null,listo=false,cuadro=0;
 function prepara(){
-  base=datos(G.hoy,W,H);via=datos(G.via,W,HS);mCol=datos(G.col,MD,MD);mRel=datos(G.rel,MD,MD);mPin=datos(G.pin,MD,MD);
-  masc=new Float32Array(W*HS);masc2=new Float32Array(W*HS);
+  base=datos(G.hoy,W,H);mCol=datos(G.col,MD,MD);mRel=datos(G.rel,MD,MD);masc=new Float32Array(W*HS);tmp=lienzo(W,HS);
   for(let y=0;y<HS;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,r=base[i],gg=base[i+1],b=base[i+2],lum=(.2126*r+.7152*gg+.0722*b)/255;
-    const nub=sm(52,34,b-r)*sm(.17,.22,lum),dl=Math.hypot(x-LX,y-LY);
-    const fh=1-sm(352,HS-4,y),mm=(1-sm(.33,.6,lum))*(1-.72*nub)*fh,dd=sm(LR+1,LR+5,dl);masc[y*W+x]=mm*dd;masc2[y*W+x]=mm*dd+fh*(1-dd);}
+    const nub=sm(52,34,b-r)*sm(.17,.22,lum),dl=Math.hypot(x-LX,y-LY),fh=1-sm(352,HS-4,y),dd=sm(LR+1,LR+5,dl);
+    masc[y*W+x]=(1-sm(.33,.6,lum))*(1-.72*nub)*fh*dd+fh*(1-dd);}       // en el disco de la luna de hoy pasa el cielo (la luna nueva lo tapa donde hay luz)
+  const haz=img=>{const c=lienzo(W,H),g=c.getContext('2d');g.drawImage(img,0,0);const r=LR+2.5;   // se tapa la luna de hoy con el cielo de su lado
+    for(let y=Math.floor(LY-r);y<=LY+r;y++){const h=Math.sqrt(Math.max(0,r*r-(y-LY)*(y-LY)));if(h<=0)continue;const yy=Math.round(y),a=(yy*W+(LX-LR-4))*4,b=(yy*W+(LX+LR+4))*4;
+      g.fillStyle='rgb('+(base[a]+base[b])/2+','+(base[a+1]+base[b+1])/2+','+(base[a+2]+base[b+2])/2+')';g.fillRect(LX-h,y,2*h,1);}
+    return c;};
+  fondo=haz(G.hoy);fondoXp=haz(G.xp);
 }
-function cielo(y,o){   // el color del cielo junto a la luna (para lo que tapa el disco de la luna de hoy)
-  const yy=Math.max(0,Math.min(H-1,Math.round(y))),a=(yy*W+(LX-LR-4))*4,b=(yy*W+(LX+LR+4))*4;
-  o[0]=(base[a]+base[b])/2;o[1]=(base[a+1]+base[b+1])/2;o[2]=(base[a+2]+base[b+2])/2;}
-function halo(c,x,y,r,k){c.globalCompositeOperation='lighter';const g=c.createRadialGradient(x,y,r*.8,x,y,r*3.6);
-  g.addColorStop(0,'rgba(214,222,246,'+(.2*k)+')');g.addColorStop(.35,'rgba(196,208,240,'+(.085*k)+')');g.addColorStop(1,'rgba(180,196,236,0)');
-  c.fillStyle=g;c.fillRect(x-r*4,y-r*4,r*8,r*8);c.globalCompositeOperation='source-over';}
-function pinta(){
-  cx.globalCompositeOperation='source-over';cx.drawImage(st.neb==='xp'?G.xp:G.hoy,0,0);
-  const nueva=st.luna!=='hoy',nn=st.neb==='A'||st.neb==='B'||st.neb==='C';
-  if(nueva){const o=[0,0,0],r=LR+2.5;
-    for(let y=Math.floor(LY-r);y<=LY+r;y++){const h=Math.sqrt(Math.max(0,r*r-(y-LY)*(y-LY)));if(h<=0)continue;cielo(y,o);
-      cx.fillStyle='rgb('+o[0]+','+o[1]+','+o[2]+')';cx.fillRect(LX-h,y,2*h,1);}}
-  if(nn){const c=campo(st.neb),im=cx.getImageData(0,0,W,HS),d=im.data,f=st.fuerza,tk=st.tinte?.6:0,mk=nueva?masc2:masc;
-    for(let k=0,n=W*HS;k<n;k++){const m=mk[k]*f;if(m<=.002)continue;let r=c[k*3],g=c[k*3+1],b=c[k*3+2];
-      if(tk){const l=(r+g+b)/3;r+=(l*1.25-r)*tk;g+=(l*.78-g)*tk;b+=(l*1.55-b)*tk;}
-      const q=k*4;d[q]=Math.min(255,d[q]+r*m);d[q+1]=Math.min(255,d[q+1]+g*m);d[q+2]=Math.min(255,d[q+2]+b*m);}
-    cx.putImageData(im,0,0);}
-  cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality='high';
-  if(nueva){const L=luna(st.luna,LR*4,st.fase);if(st.luna==='L2')halo(cx,LX,LY,LR,.2+.8*L.frac);cx.drawImage(L.cv,LX-LR,LY-LR,2*LR,2*LR);}
-  // la luna de cerca
-  const g=cc.createLinearGradient(0,0,0,600);g.addColorStop(0,'#141a40');g.addColorStop(1,'#263568');cc.globalCompositeOperation='source-over';cc.fillStyle=g;cc.fillRect(0,0,600,600);
-  if(!nueva)cc.drawImage(G.hoy,LX-50,LY-50,100,100,0,0,600,600);
-  else{const L=luna(st.luna,256,st.fase);if(st.luna==='L2')halo(cc,300,300,215,.2+.8*L.frac);cc.drawImage(L.cv,84,84,432,432);}
+function hazLuna(){lunaCv=luna(LR*4,st.fase);
+  const g=cc.createLinearGradient(0,0,0,600);g.addColorStop(0,'#141a40');g.addColorStop(1,'#263568');cc.fillStyle=g;cc.fillRect(0,0,600,600);
+  cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality='high';cc.drawImage(luna(256,st.fase),84,84,432,432);}
+function pinta(ms){
+  const t=(ms||0)/1000,m=st.musica?musica(t):null,R=REAC[st.reac],o=OPC[st.neb];
+  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.drawImage(st.neb==='xp'?fondoXp:fondo,0,0);
+  const C=CANC[st.cancion];for(let j=0;j<2;j++)for(let i=0;i<3;i++)colA[j][i]+=(C[j+1][i]-colA[j][i])*.06;   // los colores de la cancion llegan despacio
+  if(o){const tc=tmp.getContext('2d');
+    for(const[nombre,g,ic,pul]of o){const L=capa(nombre,g);
+      const i=st.fuerza*(m?(1-R.e*.5+R.e*m.fz+R.p*m.golpe*pul):.8),a=Math.min(1,i/PRE),k=m?R.k:0;
+      cx.globalCompositeOperation='lighter';
+      if(k<1){cx.globalAlpha=a*(1-k);cx.drawImage(L.nat,0,0);}
+      if(k>0){tc.globalCompositeOperation='copy';tc.drawImage(L.gris,0,0);tc.globalCompositeOperation='multiply';tc.fillStyle='rgb('+colA[ic].map(Math.round).join(',')+')';tc.fillRect(0,0,W,HS);
+        cx.globalAlpha=a*k;cx.drawImage(tmp,0,0);}}}
+  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(lunaCv,LX-LR,LY-LR,2*LR,2*LR);
 }
+function rotulo(){const r=$('rotulo'),C=CANC[st.cancion];r.textContent='';r.hidden=!OPC[st.neb];if(r.hidden)return;
+  if(!st.musica){r.textContent='Sin música';return;}
+  r.append('Suena: '+C[0]);for(const c of[C[1],C[2]]){const i=document.createElement('i');i.style.background='rgb('+c.join(',')+')';r.append(i);}}
+function vuelta(ms){cuadro=0;if(!listo)return;if(st.musica&&ms-st.desde>14000){st.desde=ms;st.cancion=(st.cancion+1)%CANC.length;rotulo();}
+  pinta(ms);if(st.musica)cuadro=requestAnimationFrame(vuelta);}
 function refresca(){
-  for(const b of $('opsNeb').children)b.setAttribute('aria-pressed',b.dataset.v===st.neb);
-  for(const b of $('opsLuna').children)b.setAttribute('aria-pressed',b.dataset.v===st.luna);
-  const nn=st.neb==='A'||st.neb==='B'||st.neb==='C';$('fuerza').disabled=!nn;$('tinte').disabled=!nn;$('fase').disabled=st.luna==='hoy';
-  $('fuerzaV').textContent=Math.round(st.fuerza*100)+' %';
+  for(const b of $('opsNeb').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===st.neb);
+  for(const b of $('opsMus').querySelectorAll('button[data-r]'))b.setAttribute('aria-pressed',+b.dataset.r===st.reac);
+  $('mus').setAttribute('aria-pressed',st.musica);$('mus').textContent=st.musica?'Con música':'Sin música';
+  $('fuerza').disabled=!OPC[st.neb];$('fuerzaV').textContent=Math.round(st.fuerza*100)+' %';
   const p=st.fase;$('faseV').textContent=p<.12?'nueva':p<.2?'creciente fina':p<.31?'cuarto creciente':p<.44?'gibosa':p<.56?'llena':p<.69?'gibosa':p<.8?'cuarto menguante':p<.88?'menguante fina':'nueva';
-  if(!listo)return;
-  if(nn&&!campos[st.neb]){$('espera').hidden=false;setTimeout(()=>{pinta();$('espera').hidden=true;},30);}else pinta();
+  if(!listo)return;rotulo();if(!cuadro)cuadro=requestAnimationFrame(vuelta);
 }
 $('opsNeb').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.neb=b.dataset.v;refresca();}});
-$('opsLuna').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.luna=b.dataset.v;refresca();}});
+$('opsMus').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='mus')st.musica=!st.musica;else if(b.id==='otra'){st.cancion=(st.cancion+1)%CANC.length;st.desde=performance.now();st.musica=true;}else st.reac=+b.dataset.r;refresca();});
 $('fuerza').addEventListener('input',e=>{st.fuerza=e.target.value/100;refresca();});
-$('tinte').addEventListener('change',e=>{st.tinte=e.target.checked;refresca();});
-$('fase').addEventListener('input',e=>{st.fase=e.target.value/100;refresca();});
+$('fase').addEventListener('input',e=>{st.fase=e.target.value/100;if(listo)hazLuna();refresca();});
 let faltan=Object.keys(F).length;
-for(const k in F){const im=new Image();im.onload=()=>{if(--faltan)return;prepara();listo=true;st.neb='A';st.luna='L1';refresca();};im.src=F[k];G[k]=im;}
-window.__rocola={st,refresca};
+for(const k in F){const im=new Image();im.onload=()=>{if(--faltan)return;prepara();hazLuna();listo=true;refresca();};im.src=F[k];G[k]=im;}
+window.__rocola={st,refresca,pinta};
 refresca();
 })();
 </script>
