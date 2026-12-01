@@ -178,6 +178,31 @@ namespace Rocola
             Point o = p.Caja.Padre != null ? OrigenEnPantalla(p.Caja.Padre) : Point.Empty;
             return new Point(o.X + p.Caja.Bounds.X, o.Y + p.Caja.Bounds.Y);
         }
+        // (para las pruebas, ROCOLA_PULSA «S:toca:NOMBRE»: el centro en la pantalla de la pieza que se llama asi -CajaPieza.Name- en la hoja de
+        // encima; null si no hay ninguna visible y encendida. Las comas del nombre no cuentan: la lista de ROCOLA_PULSA se parte por comas)
+        internal static Point? CentroDeLaPieza(string nombre)
+        {
+            Hoja h = Activa;
+            if (h == null || string.IsNullOrEmpty(nombre)) return null;
+            IPieza p = BuscaPieza(h, nombre.Replace(",", ""));
+            if (p == null) return null;
+            Point o = OrigenEnPantalla(p);
+            return new Point(o.X + p.Caja.Bounds.Width / 2, o.Y + p.Caja.Bounds.Height / 2);
+        }
+        private static IPieza BuscaPieza(object c, string nombre)
+        {
+            Piezas hs = HijasDe(c);
+            if (hs == null) return null;
+            for (int i = 0; i < hs.Lista.Count; i++)
+            {
+                IPieza x = hs.Lista[i];
+                if (!x.Caja.VisiblePropio || x.Caja.IsDisposed) continue;
+                if (x.Caja.Enabled && (x.Caja.Name ?? "").Replace(",", "") == nombre) return x;
+                IPieza d = BuscaPieza(x, nombre);
+                if (d != null) return d;
+            }
+            return null;
+        }
         // EL MARCO DE LA HOJA (lo que en Windows es el area de fuera del cliente, WM_NCHITTEST): 0 dentro del cliente, 1 la barra de titulo,
         // 2 la «X» de cerrar, 3 el borde. Ahi no llegan los avisos del raton de las piezas (WM_NCLBUTTONDOWN...).
         internal static int ZonaMarco(Hoja f, Point p)

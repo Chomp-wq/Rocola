@@ -114,7 +114,9 @@ namespace Rocola
 
         // ---- pruebas: teclas y raton a su hora ----
         // S:VK (apretar y soltar), S:VK1+VK2 (VK1 apretada mientras se aprieta VK2: 17+114 = Ctrl+F3), S:raton:X:Y (llevar la flecha),
-        // S:clic:X:Y (llevarla y hacer clic con el izquierdo), S:rueda:N (N muescas).
+        // S:clic:X:Y (llevarla y hacer clic con el izquierdo), S:rueda:N (N muescas), S:toca:NOMBRE (clic en el centro de la pieza que se llama
+        // NOMBRE en la hoja de encima -las de la ventana de ajustes: «Unica:<nombre del mando>», «UnicaSeccion:<id>», «UnicaPestana<N>»,
+        // «UnicaListo», «UnicaVolver»-; el nombre sin comas; si no esta, se apunta en la salida y no se hace nada).
         internal static void Programadas(string lista)
         {
             if (string.IsNullOrEmpty(lista)) return;
@@ -151,6 +153,19 @@ namespace Rocola
                             Thread.Sleep(30); PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(BotonRaton.Left, true); });
                             Thread.Sleep(60); PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(BotonRaton.Left, false); });
                         }
+                        continue;
+                    }
+                    if (q[0] == "toca" && p.Value.Length > 5)
+                    {
+                        string nombre = p.Value.Substring(5); bool esta = false;
+                        PantallaRocola.Entrada(delegate
+                        {
+                            System.Drawing.Point? c = Hoja.CentroDeLaPieza(nombre);
+                            if (c.HasValue) { esta = true; PantallaRocola.RatonEn(c.Value.X, c.Value.Y); }
+                            else Console.Error.WriteLine("ROCOLA_PULSA toca: no hay una pieza «" + nombre + "» a la vista");
+                        });
+                        Thread.Sleep(30); PantallaRocola.Entrada(delegate { if (esta) PantallaRocola.RatonBoton(BotonRaton.Left, true); });
+                        Thread.Sleep(60); PantallaRocola.Entrada(delegate { if (esta) PantallaRocola.RatonBoton(BotonRaton.Left, false); });
                         continue;
                     }
                     if (q[0] == "rueda" && q.Length == 2) { int m = int.Parse(q[1]); PantallaRocola.Entrada(delegate { PantallaRocola.RatonRueda(m); }); continue; }
