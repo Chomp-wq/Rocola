@@ -90,7 +90,7 @@ N1 la hora de la noche · N2 `spotify` · N3 `calidad_spotify` · N4 `pared` · 
 ### Decisiones que se le pidieron al dueno
 - D1 el reparto en ocho secciones y sus nombres;
 - D2 los 59 de pulido: fijos (recomendado) o juntos en una novena seccion «Ajustes finos»;
-- D3 las nebulosas: quitar sus mandos (recomendado) o dejar un interruptor apagado;
+- D3 las nebulosas: quitar sus mandos (recomendado) o dejar un interruptor apagado. **CONTESTADA el 1-12-2026: las nebulosas VUELVEN, con otro aspecto** (ver `../CIELO_NOCHE/LEEME.md`): la seccion «Cielo» conserva su mando de nebulosas (y Q1 se queda en quitar solo los mandos que ya no valgan con las nuevas);
 - D4 el rendimiento: un solo mando (recomendado) o ademas una hoja «Por partes»;
 - D5 lo que quiera cambiar de las listas.
 

@@ -1,0 +1,240 @@
+<title>Nebulosas y luna nuevas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Plan: los mandos arriba y la escena justo debajo, para elegir y ver sin moverse; despues la luna de cerca y lo que es cada opcion. */
+:root{
+  --bg:#f2f3f8; --fg:#171b30; --mut:#59607f; --line:#d5d9e8; --card:#ffffff;
+  --acc:#1f4fd0; --acc-bg:#e4eafc; --ok:#19774f;
+  --f-tit:"Outfit","Segoe UI",system-ui,sans-serif;
+  --f-txt:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
+  --noche:#0b0e20;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0b0e20; --fg:#dee6fa; --mut:#8a95b6; --line:#2a3560; --card:#141a34; --acc:#96cdff; --acc-bg:#1c3e68; --ok:#78e6a5; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0b0e20; --fg:#dee6fa; --mut:#8a95b6; --line:#2a3560; --card:#141a34; --acc:#96cdff; --acc-bg:#1c3e68; --ok:#78e6a5; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-txt);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.hoja{max-width:1024px;margin:0 auto;display:grid;gap:30px}
+h1{font-family:var(--f-tit);font-weight:700;font-size:clamp(1.6rem,4.4vw,2.4rem);line-height:1.1;margin:0;text-wrap:balance}
+h2{font-family:var(--f-tit);font-weight:600;font-size:1.3rem;margin:0;text-wrap:balance}
+.ceja{font-size:.76rem;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:700;margin:0 0 8px}
+p{margin:0;max-width:68ch}
+.ent{color:var(--mut);margin-top:10px}
+section{display:grid;gap:14px;min-width:0}
+.nota{font-size:.86rem;color:var(--mut)}
+
+.mandos{display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.fila{display:grid;grid-template-columns:6.2rem minmax(0,1fr);gap:10px;align-items:center}
+.fila>span{font-weight:700;font-size:.9rem}
+.ops{display:flex;flex-wrap:wrap;gap:6px}
+.ops button{font:600 .86rem var(--f-txt);color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+.ops button[aria-pressed="true"]{background:var(--acc-bg);border-color:var(--acc);color:var(--acc)}
+.ops button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fino{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:.86rem;color:var(--mut)}
+.fino label{display:flex;align-items:center;gap:8px}
+.fino input[type=range]{width:150px;accent-color:var(--acc)}
+.fino output{font-variant-numeric:tabular-nums;font-weight:700;color:var(--fg);min-width:3.2rem}
+@media (max-width:560px){.fila{grid-template-columns:1fr}}
+
+.escena{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--noche)}
+.escena canvas{display:block;width:100%;height:auto}
+.espera{position:absolute;left:12px;top:12px;font:600 .8rem var(--f-txt);color:#dee6fa;background:rgba(11,14,32,.78);border-radius:6px;padding:4px 9px}
+
+.dos{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;align-items:start}
+.dos canvas{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);display:block;background:var(--noche)}
+@media (max-width:700px){.dos{grid-template-columns:1fr}.dos canvas{max-width:300px}}
+dl{margin:0;display:grid;gap:12px}
+dt{font-family:var(--f-tit);font-weight:600;font-size:1.02rem}
+dd{margin:2px 0 0;color:var(--mut);max-width:64ch}
+dt b{display:inline-grid;place-items:center;min-width:2rem;height:1.5rem;padding:0 6px;margin-right:8px;border-radius:6px;font-size:.86rem;background:var(--acc-bg);color:var(--acc)}
+.pide{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:8px}
+.pide ol{margin:0;padding-left:1.2rem;display:grid;gap:6px}
+.rec{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ok);border:1px solid currentColor;border-radius:5px;padding:0 6px;margin-left:6px;vertical-align:1px}
+</style>
+
+<div class="hoja">
+  <header>
+    <p class="ceja">Rocola OS · para elegir · nada está programado</p>
+    <h1>Las nebulosas vuelven y la luna cambia</h1>
+    <p class="ent">Sobre una captura real del reposo de noche. La vía láctea y la luna salen de imágenes de verdad que publica la NASA. Elige una opción de cada fila y mira cómo queda; las nubes, la estrella, la aurora y la franja de abajo son las de hoy.</p>
+  </header>
+
+  <section aria-label="La escena">
+    <div class="mandos">
+      <div class="fila"><span>Nebulosas</span><div class="ops" id="opsNeb" role="group" aria-label="Nebulosas">
+        <button type="button" id="neb-hoy" data-v="hoy">Sin (hoy)</button>
+        <button type="button" id="neb-xp" data-v="xp">Las de XP</button>
+        <button type="button" id="neb-A" data-v="A">A · Vía láctea</button>
+        <button type="button" id="neb-B" data-v="B">B · Nubes de gas</button>
+        <button type="button" id="neb-C" data-v="C">C · Las dos</button>
+      </div></div>
+      <div class="fino" id="finoNeb">
+        <label for="fuerza">Fuerza <input type="range" id="fuerza" min="40" max="160" step="10" value="100"><output id="fuerzaV">100 %</output></label>
+        <label for="tinte"><input type="checkbox" id="tinte"> Con un poco del color de la canción</label>
+      </div>
+      <div class="fila"><span>Luna</span><div class="ops" id="opsLuna" role="group" aria-label="Luna">
+        <button type="button" id="luna-hoy" data-v="hoy">La de hoy</button>
+        <button type="button" id="luna-L1" data-v="L1">L1 · Real</button>
+        <button type="button" id="luna-L2" data-v="L2">L2 · Real con resplandor</button>
+        <button type="button" id="luna-L3" data-v="L3">L3 · Pintada</button>
+      </div></div>
+      <div class="fino" id="finoLuna">
+        <label for="fase">Fase <input type="range" id="fase" min="4" max="96" step="1" value="28"><output id="faseV">creciente</output></label>
+      </div>
+    </div>
+    <div class="escena"><canvas id="lienzo" width="1024" height="768" role="img" aria-label="El reposo de noche con las nebulosas y la luna elegidas"></canvas><div class="espera" id="espera" hidden>Dibujando…</div></div>
+    <p class="nota">Es un dibujo sobre la captura. En la rocola las nebulosas van detrás de las nubes, de la estrella y de la letra con más limpieza que aquí.</p>
+  </section>
+
+  <section>
+    <h2>La luna de cerca</h2>
+    <div class="dos">
+      <canvas id="cerca" width="600" height="600" role="img" aria-label="La luna elegida, ampliada"></canvas>
+      <dl>
+        <div><dt><b>L1</b>Real</dt><dd>La luna de verdad: el mapa que publica la NASA, con sus mares y sus cráteres, y con relieve en el borde de la sombra. La parte oscura no se ve: deja pasar el cielo, como ocurre de verdad.</dd></div>
+        <div><dt><b>L2</b>Real con resplandor</dt><dd>La misma, un poco más cálida y con un resplandor suave alrededor, como en una noche húmeda.</dd></div>
+        <div><dt><b>L3</b>Pintada</dt><dd>Los mismos mares de verdad, pero con trazo suave y sin cráteres, para que vaya con las nubes pintadas y la estrella.</dd></div>
+        <div><dd>En las tres: su fase real, como hoy, y en su sitio de siempre o en su camino real, lo que esté elegido. Mueve «Fase» para verla de creciente a llena. La de hoy enseña la parte oscura como un disco negro; estas no.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <h2>Las nebulosas, una por una</h2>
+    <dl>
+      <div><dt><b>A</b>Vía láctea</dt><dd>La franja de verdad, sacada del mapa del cielo entero de la NASA: su resplandor y sus vetas oscuras de polvo, como se ve en el campo sin luces. Muy tenue y casi sin color. El resto del cielo queda limpio.</dd></div>
+      <div><dt><b>B</b>Nubes de gas</dt><dd>Tres nubes chicas y tenues, rosadas y azul verdoso, con hilos finos: los colores de las nebulosas de verdad en una foto de larga exposición. El resto del cielo queda limpio.</dd></div>
+      <div><dt><b>C</b>Las dos</dt><dd>La franja de A con tres nubes de color dentro de ella. Es lo más parecido a una foto del cielo.</dd></div>
+      <div><dt><b>XP</b>Las de antes</dt><dd>Para comparar: un velo violeta sobre todo el cielo, con el color de la canción. Es captura real.</dd></div>
+      <div><dd>En A, B y C: solo de noche, detrás de todo, casi quietas, y sin pasar del brillo que deja leer la letra. Son un dibujo que se hace una vez, así que cuestan lo mismo que las de XP o menos.</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <div class="pide">
+      <h2>Lo que necesito que elijas</h2>
+      <ol>
+        <li><b>Nebulosas:</b> A, B o C.</li>
+        <li><b>Fuerza:</b> el número del deslizador con el que te gusten.</li>
+        <li><b>Color:</b> naturales <span class="rec">recomiendo</span> o con un poco del color de la canción.</li>
+        <li><b>Luna:</b> L1, L2 o L3.</li>
+      </ol>
+      <p class="nota">Por ejemplo: «A al 100, naturales, y L1». Si ninguna convence, dime qué le cambiarías y hago otra vuelta.</p>
+      <p class="nota">Imágenes de la luna y de la vía láctea: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+const W=1024,H=768,HS=470;               // HS: hasta donde llega el cielo libre (debajo, la aurora y la franja)
+const LX=763,LY=151.5,LR=32,MD=512;      // la luna de la captura; MD: el lado de los mapas de la luna
+const $=id=>document.getElementById(id);
+const st={neb:'hoy',luna:'hoy',fuerza:1,tinte:false,fase:0.28};
+const sm=(a,b,x)=>{let t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t);};
+function hash(ix,iy,s){let h=Math.imul(ix,374761393)^Math.imul(iy,668265263)^Math.imul(s,1442695041);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295;}
+function vn(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+  const a=hash(ix,iy,s),b=hash(ix+1,iy,s),c=hash(ix,iy+1,s),d=hash(ix+1,iy+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
+function fbm(x,y,s,o){let t=0,a=.5,f=1;for(let i=0;i<o;i++){t+=a*vn(x*f,y*f,s+i*17);a*=.5;f*=2.03;}return t;}
+function datos(img,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);return g.getImageData(0,0,w,h).data;}
+
+/* ---------- las nebulosas: la franja es la imagen de verdad; las nubes de gas se dibujan ---------- */
+function nube(X,Y,p,o){
+  const ux=(X-p.x)/p.rx,uy=(Y-p.y)/p.ry;if(ux*ux+uy*uy>7)return;
+  const w=fbm(X/120+p.s,Y/120,p.s,4),w3=fbm(X/120,Y/120+p.s,p.s+3,4);
+  const a=ux+(w-.5)*1.3,b=uy+(w3-.5)*1.3,e=Math.exp(-(a*a+b*b)*1.5);if(e<.004)return;
+  const f=fbm(X/40+3.2*w,Y/40-2.4*w3,p.s+9,5),hil=Math.pow(f,2.4)*3.2,d=e*(.16+hil)*p.k;
+  const k=Math.min(1,e*f*2.6);
+  o[0]+=d*(p.c2[0]+(p.c1[0]-p.c2[0])*k);o[1]+=d*(p.c2[1]+(p.c1[1]-p.c2[1])*k);o[2]+=d*(p.c2[2]+(p.c1[2]-p.c2[2])*k);
+}
+const ROSA=[255,96,128],VIOL=[118,112,235],VERD=[70,205,205],AZUL=[96,128,245];
+const NUBES_B=[{x:196,y:158,rx:150,ry:92,c1:ROSA,c2:VIOL,s:3,k:1},{x:548,y:92,rx:92,ry:58,c1:VERD,c2:AZUL,s:5,k:.95},{x:935,y:66,rx:80,ry:52,c1:ROSA,c2:AZUL,s:8,k:.7}];
+const NUBES_C=[{x:610,y:262,rx:78,ry:48,c1:ROSA,c2:VIOL,s:13,k:.8},{x:905,y:112,rx:70,ry:44,c1:VERD,c2:AZUL,s:17,k:.7},{x:372,y:372,rx:74,ry:40,c1:ROSA,c2:VIOL,s:19,k:.6}];
+const campos={};let via=null;
+function campo(q){
+  if(campos[q])return campos[q];
+  const c=new Float32Array(W*HS*3),o=[0,0,0],lista=q==='B'?NUBES_B:q==='C'?NUBES_C:[],g=q==='B'?.34:.3;
+  for(let y=0;y<HS;y++)for(let x=0;x<W;x++){o[0]=o[1]=o[2]=0;for(const p of lista)nube(x,y,p,o);
+    const i=(y*W+x)*3,k=(y*W+x)*4,f=q==='A'?.30:q==='C'?.27:0;
+    c[i]=o[0]*g+via[k]*f;c[i+1]=o[1]*g+via[k+1]*f;c[i+2]=o[2]*g+via[k+2]*f;}
+  return campos[q]=c;
+}
+
+/* ---------- la luna: el color y el relieve salen del mapa de la NASA ---------- */
+let mCol=null,mRel=null,mPin=null;
+const rev=v=>{v=v/255;if(v>1)v=1;return 255*(1-Math.pow(1-v,1.55));};   // el revelado: la luna se ve clara contra el cielo, sin quemarse
+function luna(tipo,R,p){
+  const pint=tipo==='L3',n=2*R,cv=document.createElement('canvas');cv.width=cv.height=n;
+  const cx=cv.getContext('2d'),im=cx.createImageData(n,n),d=im.data,col=pint?mPin:mCol;
+  const e=2*Math.PI*p,sx=Math.sin(e),sz=-Math.cos(e),frac=(1-Math.cos(e))/2,es=.1*(1-frac)*(1-frac);
+  const T=tipo==='L2'?[1,.965,.9]:[1,.995,.975],esc=MD/n;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=(i+.5-R)/R,y=(j+.5-R)/R,rr=x*x+y*y;if(rr>1.02)continue;
+    const z=Math.sqrt(rr<1?1-rr:0),q=((Math.min(MD-1,j*esc|0))*MD+Math.min(MD-1,i*esc|0))*4,base=x*sx+z*sz;
+    let I,a;
+    if(pint){I=sm(-.1,.24,base)*(.82+.18*Math.max(0,base));a=sm(0,.5,I);I=.5+.5*I;}
+    else{const nx=mRel[q]/127.5-1,nz=mRel[q+2]/127.5-1;let mu=nx*sx+nz*sz;
+      mu=base+(mu-base)*(1-.75*sm(.1,.6,base))*sm(.28,.8,z);     // el relieve se nota junto a la sombra; a pleno sol y en el borde, casi plano
+      const m0=mu>0?mu:0,ls=2*m0/(m0+z+.001);I=sm(-.02,.1,mu)*Math.min(1.12,.5*ls+.5*Math.pow(m0,.5))*1.12;a=sm(-.03,.13,base);}
+    const al=col[q+1]/255,ae=(1-a)*es*al,at=a+ae,cov=sm(1.0,1-2.2/R,Math.sqrt(rr)),k=(j*n+i)*4;if(at<=0)continue;
+    d[k]=(rev(col[q]*T[0]*I)*a+150*ae)/at;d[k+1]=(rev(col[q+1]*T[1]*I)*a+172*ae)/at;d[k+2]=(rev(col[q+2]*T[2]*I)*a+215*ae)/at;d[k+3]=255*at*cov;}
+  cx.putImageData(im,0,0);return{cv,frac};
+}
+
+/* ---------- la escena ---------- */
+const lz=$('lienzo'),cx=lz.getContext('2d',{willReadFrequently:true}),ce=$('cerca'),cc=ce.getContext('2d');
+const F={hoy:'cielo/hoy.png',xp:'cielo/xp.png',via:'cielo/via-lactea.jpg',col:'cielo/luna-color.jpg',rel:'cielo/luna-relieve.png',pin:'cielo/luna-pintada.jpg'},G={};
+let base=null,masc=null,masc2=null,listo=false;
+function prepara(){
+  base=datos(G.hoy,W,H);via=datos(G.via,W,HS);mCol=datos(G.col,MD,MD);mRel=datos(G.rel,MD,MD);mPin=datos(G.pin,MD,MD);
+  masc=new Float32Array(W*HS);masc2=new Float32Array(W*HS);
+  for(let y=0;y<HS;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,r=base[i],gg=base[i+1],b=base[i+2],lum=(.2126*r+.7152*gg+.0722*b)/255;
+    const nub=sm(52,34,b-r)*sm(.17,.22,lum),dl=Math.hypot(x-LX,y-LY);
+    const fh=1-sm(352,HS-4,y),mm=(1-sm(.33,.6,lum))*(1-.72*nub)*fh,dd=sm(LR+1,LR+5,dl);masc[y*W+x]=mm*dd;masc2[y*W+x]=mm*dd+fh*(1-dd);}
+}
+function cielo(y,o){   // el color del cielo junto a la luna (para lo que tapa el disco de la luna de hoy)
+  const yy=Math.max(0,Math.min(H-1,Math.round(y))),a=(yy*W+(LX-LR-4))*4,b=(yy*W+(LX+LR+4))*4;
+  o[0]=(base[a]+base[b])/2;o[1]=(base[a+1]+base[b+1])/2;o[2]=(base[a+2]+base[b+2])/2;}
+function halo(c,x,y,r,k){c.globalCompositeOperation='lighter';const g=c.createRadialGradient(x,y,r*.8,x,y,r*3.6);
+  g.addColorStop(0,'rgba(214,222,246,'+(.2*k)+')');g.addColorStop(.35,'rgba(196,208,240,'+(.085*k)+')');g.addColorStop(1,'rgba(180,196,236,0)');
+  c.fillStyle=g;c.fillRect(x-r*4,y-r*4,r*8,r*8);c.globalCompositeOperation='source-over';}
+function pinta(){
+  cx.globalCompositeOperation='source-over';cx.drawImage(st.neb==='xp'?G.xp:G.hoy,0,0);
+  const nueva=st.luna!=='hoy',nn=st.neb==='A'||st.neb==='B'||st.neb==='C';
+  if(nueva){const o=[0,0,0],r=LR+2.5;
+    for(let y=Math.floor(LY-r);y<=LY+r;y++){const h=Math.sqrt(Math.max(0,r*r-(y-LY)*(y-LY)));if(h<=0)continue;cielo(y,o);
+      cx.fillStyle='rgb('+o[0]+','+o[1]+','+o[2]+')';cx.fillRect(LX-h,y,2*h,1);}}
+  if(nn){const c=campo(st.neb),im=cx.getImageData(0,0,W,HS),d=im.data,f=st.fuerza,tk=st.tinte?.6:0,mk=nueva?masc2:masc;
+    for(let k=0,n=W*HS;k<n;k++){const m=mk[k]*f;if(m<=.002)continue;let r=c[k*3],g=c[k*3+1],b=c[k*3+2];
+      if(tk){const l=(r+g+b)/3;r+=(l*1.25-r)*tk;g+=(l*.78-g)*tk;b+=(l*1.55-b)*tk;}
+      const q=k*4;d[q]=Math.min(255,d[q]+r*m);d[q+1]=Math.min(255,d[q+1]+g*m);d[q+2]=Math.min(255,d[q+2]+b*m);}
+    cx.putImageData(im,0,0);}
+  cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality='high';
+  if(nueva){const L=luna(st.luna,LR*4,st.fase);if(st.luna==='L2')halo(cx,LX,LY,LR,.2+.8*L.frac);cx.drawImage(L.cv,LX-LR,LY-LR,2*LR,2*LR);}
+  // la luna de cerca
+  const g=cc.createLinearGradient(0,0,0,600);g.addColorStop(0,'#141a40');g.addColorStop(1,'#263568');cc.globalCompositeOperation='source-over';cc.fillStyle=g;cc.fillRect(0,0,600,600);
+  if(!nueva)cc.drawImage(G.hoy,LX-50,LY-50,100,100,0,0,600,600);
+  else{const L=luna(st.luna,256,st.fase);if(st.luna==='L2')halo(cc,300,300,215,.2+.8*L.frac);cc.drawImage(L.cv,84,84,432,432);}
+}
+function refresca(){
+  for(const b of $('opsNeb').children)b.setAttribute('aria-pressed',b.dataset.v===st.neb);
+  for(const b of $('opsLuna').children)b.setAttribute('aria-pressed',b.dataset.v===st.luna);
+  const nn=st.neb==='A'||st.neb==='B'||st.neb==='C';$('fuerza').disabled=!nn;$('tinte').disabled=!nn;$('fase').disabled=st.luna==='hoy';
+  $('fuerzaV').textContent=Math.round(st.fuerza*100)+' %';
+  const p=st.fase;$('faseV').textContent=p<.12?'nueva':p<.2?'creciente fina':p<.31?'cuarto creciente':p<.44?'gibosa':p<.56?'llena':p<.69?'gibosa':p<.8?'cuarto menguante':p<.88?'menguante fina':'nueva';
+  if(!listo)return;
+  if(nn&&!campos[st.neb]){$('espera').hidden=false;setTimeout(()=>{pinta();$('espera').hidden=true;},30);}else pinta();
+}
+$('opsNeb').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.neb=b.dataset.v;refresca();}});
+$('opsLuna').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.luna=b.dataset.v;refresca();}});
+$('fuerza').addEventListener('input',e=>{st.fuerza=e.target.value/100;refresca();});
+$('tinte').addEventListener('change',e=>{st.tinte=e.target.checked;refresca();});
+$('fase').addEventListener('input',e=>{st.fase=e.target.value/100;refresca();});
+let faltan=Object.keys(F).length;
+for(const k in F){const im=new Image();im.onload=()=>{if(--faltan)return;prepara();listo=true;st.neb='A';st.luna='L1';refresca();};im.src=F[k];G[k]=im;}
+window.__rocola={st,refresca};
+refresca();
+})();
+</script>
