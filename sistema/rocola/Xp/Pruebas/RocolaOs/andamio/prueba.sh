@@ -180,7 +180,8 @@ if [[ " $partes " == *" escenas "* ]]; then
   si "uno: en la traza, de Rocola OS solo el latido" test "$(grep -c "RocolaOs" "$t")" = "$n"
   si "uno: la bitacora dice que arranco, sin la de prueba (solo va con la lista)" bash -c "grep -qF 'arranca con ROCOLA_OS=«1»:' '$d/rocola_os_bitacora.txt' && ! grep -F 'arranca con ROCOLA_OS' '$d/rocola_os_bitacora.txt' | grep -qF 'prueba-andamio'"
   si "uno: y el cierre (WindowsShutDown)" contiene "$d/rocola_os_bitacora.txt" "cierre (WindowsShutDown): "
-  si "uno: no cambia rocola_os.txt (nada cambio)" igual "$d/rocola_os.txt" "$W/uno-original.txt"
+  # (1-12-2026) la marca vidrio_luna_encendidos=1 la escribe sola la funcion «cielo» la primera vez (encender la luna y el vidrio una vez): no cuenta como cambio
+  si "uno: no cambia rocola_os.txt (nada cambio, salvo la marca de «la luna y el vidrio, una vez»)" bash -c "grep -vx 'vidrio_luna_encendidos=1' '$d/rocola_os.txt' | cmp -s - '$W/uno-original.txt'"
   si "uno: con spotify=0, nada de Spotify (ni su bitacora ni nada en /run)" bash -c "[ ! -e '$d/rocola_spotify.txt' ] && [ ! -e '$W/uno/run/rocola-xp' ]"
   si "uno: el apagado de siempre (rocola_estado.txt borrado)" nohay "$d/rocola_estado.txt"
   # (con el ruido medido de la escena «sigterm» de las ventanas, que es esta misma: moneda a los 7 s y SIGTERM a los 10; las cuentas por
@@ -207,7 +208,7 @@ if [[ " $partes " == *" escenas "* ]]; then
   si "lista: AlCerrar en la pantalla con la razon WindowsShutDown, ANTES de que XP borre el estado (rocola_estado.txt aun estaba)" contiene "$b" "al cerrar (pantalla): razon=WindowsShutDown razon del andamio=WindowsShutDown latidos="
   si "lista: (lo de antes: estado de XP presente=si, en la pantalla)" bash -c "grep -F 'al cerrar (pantalla)' '$b' | grep -qF 'estado de XP presente=si en la pantalla=si'"
   si "lista: ParaAlCerrar en su hilo, con la misma razon, y acaba" bash -c "grep -qF 'para al cerrar (su hilo): razon=WindowsShutDown en la pantalla=no espera 0 ms' '$b' && grep -qF 'para al cerrar: acabo' '$b'"
-  si "lista: la bitacora del cierre con lo que tardo cada parte" bash -c "grep -qE 'cierre \(WindowsShutDown\): prueba-andamio \(pantalla\) [0-9]+ ms; prueba-andamio \(su hilo\) [0-9]+ ms; en total' '$b'"
+  si "lista: la bitacora del cierre con lo que tardo cada parte" bash -c "grep -qE 'cierre \(WindowsShutDown\): prueba-andamio \(pantalla\) [0-9]+ ms; prueba-andamio \(su hilo\) [0-9]+ ms;( [^;]+ [0-9]+ ms;)* en total' '$b'"
   si "lista: y XP borro el estado despues (WindowsShutDown)" bash -c "[ ! -e '$d/rocola_estado.txt' ] && grep -q '	closed Form1.Rocola. WindowsShutDown$' '$t'"
   printf '# del dueno\nclave_vieja=7\nprueba-andamio.contador=1\n' > "$W/lista-esperado.txt"
   si "lista: rocola_os.txt guardado detras (contador 1), con lo que no conoce en su sitio" igual "$d/rocola_os.txt" "$W/lista-esperado.txt"

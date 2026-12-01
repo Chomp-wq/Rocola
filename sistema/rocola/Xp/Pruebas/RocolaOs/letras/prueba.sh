@@ -206,7 +206,7 @@ for e in $escenas; do
     si "$e: ni rocola_letras_mp3.txt ni /run/rocola-xp/letras" bash -c "[ ! -e '$d/rocola_letras_mp3.txt' ] && [ ! -e '$o/run/rocola-xp/letras' ]"
     si "$e: ni una peticion a Genius ni a LRCLIB" test "$(wc -l < $o/falso/peticiones.txt)" = 0
     si "$e: en la traza nada de letras" bash -c "! grep -qE 'letras_mp3|busca_letra|letra_cielo' '$o/traza.txt'"
-    if [ $e = apagado ]; then si "apagado: ni la bitacora de Rocola OS ni lo que ensena el buscador (solo con ROCOLA_OS)" bash -c "[ ! -e '$d/rocola_os_bitacora.txt' ] && ! grep -q 'BUSCADOR' '$o/salida.txt'"
+    if [ $e = apagado ]; then si "apagado: nada de las letras en la bitacora (existe sin ROCOLA_OS desde el 28-11-2026 por el sonido) ni lo que ensena el buscador (solo con ROCOLA_OS)" bash -c "! grep -qE '\\[(letras_mp3|busca_letra|letra_cielo)\\]' '$d/rocola_os_bitacora.txt' 2>/dev/null && ! grep -q 'BUSCADOR' '$o/salida.txt'"
     elif [ -f "$W/apagado/traza.txt" ]; then
       python3 "$XP/Pruebas/Ventanas/guiones/compara_trazas.py" "$W/apagado/traza.txt" "$o/traza.txt" --ignora RocolaOs: --holgura 80 > "$o/compara.txt" 2>&1; r=$?
       sed 's/^/   /' "$o/compara.txt" | head -8

@@ -70,7 +70,7 @@ if [[ " $partes " == *" interruptores "* ]]; then
   si "el interruptor de la funcion «cielo»: cielo=1 guardado" bash -c "grep -qx 'cielo=1' '$d/rocola_os.txt' && grep -qF 'Imagen: cielo=1' '$b'"
   si "una idea apagada y encendida: cielo_sol=0 apuntado y despues cielo_sol=1" bash -c "grep -qF 'Imagen: cielo_sol=0' '$b' && grep -qF 'Imagen: cielo_sol=1' '$b' && ! grep -qx 'cielo_sol=0' '$d/rocola_os.txt'"
   si "la ciudad: ciudad_bar=N (de 1 a 41) guardado al cerrar" bash -c "grep -Eq '^ciudad_bar=([1-9]|[1-3][0-9]|4[01])$' '$d/rocola_os.txt' && grep -qF 'Imagen: ciudad_bar=' '$b'"
-  si "la marca de «se encienden una vez» (vidrio_luna_encendidos=1) quedo escrita al arrancar y la luna en su camino de fabrica no escribio luna_camino" bash -c "grep -qx 'vidrio_luna_encendidos=1' '$d/rocola_os.txt' && ! grep -q '^luna_camino=' '$d/rocola_os.txt' && grep -qF 'se encendieron una vez la luna' '$b'"
+  si "con las cuatro funciones en 0 al arrancar, el cielo no arranca: ni la marca de «una vez» (vidrio_luna_encendidos) ni luna_camino quedan escritos (se escriben al siguiente arranque con el cielo encendido: cielo-vidrio/fabrica.sh)" bash -c "! grep -q '^vidrio_luna_encendidos=' '$d/rocola_os.txt' && ! grep -q '^luna_camino=' '$d/rocola_os.txt'"
   si "el vidrio: vidrio=1 guardado, y sus ideas de fabrica (vidrio_ficha) sin tocar" bash -c "grep -qx 'vidrio=1' '$d/rocola_os.txt' && grep -qF 'Imagen: vidrio=1' '$b' && ! grep -q '^vidrio_ficha=' '$d/rocola_os.txt'"
   si "ninguna otra clave se cambio sola (fiestas y clima sin guardar)" bash -c "! grep -qE '^(fiestas|clima)=1' '$d/rocola_os.txt'"
   si "la captura de la hoja mide 1024x768" bash -c "[ \"\$(medida $o/imagen-dia-encendido.png)\" = 1024x768 ]"
@@ -95,7 +95,8 @@ f=lambda l: datetime.datetime.strptime(l[:19],'%Y-%m-%d %H:%M:%S')
 a=[f(l) for l in L if '(30 s)' in l]; z=[f(l) for l in L if 'se acaban' in l]
 d=(z[-1]-a[-1]).total_seconds() if a and z else -1; print('   %.0f s' % d); sys.exit(0 if 28 <= d <= 33 else 1)
 E
-  si "no se guardo nada: rocola_os.txt igual que antes" cmp -s "$d/rocola_os.txt" "$W/ver-antes.txt"
+  # (1-12-2026) la marca vidrio_luna_encendidos=1 la escribe sola la funcion «cielo» al arrancar: no es un ajuste guardado por «ver como se veria»
+  si "no se guardo nada: rocola_os.txt igual que antes (salvo la marca de «la luna y el vidrio, una vez»)" bash -c "grep -vx 'vidrio_luna_encendidos=1' '$d/rocola_os.txt' | cmp -s - <(grep -vx 'vidrio_luna_encendidos=1' '$W/ver-antes.txt')"
   si "la captura de la hoja y la de la rocola con lo elegido miden 1024x768" bash -c "[ \"\$(medida $o/imagen-ver.png)\" = 1024x768 ] && [ \"\$(medida $o/imagen-ver-rocola.png)\" = 1024x768 ]"
   si "rocola_error.txt sin fallos de Rocola OS" nocontiene "$d/rocola_error.txt" "Rocola OS"
   guarda_captura "$o/imagen-ver.png" "imagen-ver.png"; guarda_captura "$o/imagen-ver-rocola.png" "imagen-ver-rocola.png"
