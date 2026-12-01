@@ -128,9 +128,8 @@ namespace Rocola
         internal int Ancho, Alto;                        // la pantalla
         internal int Tw, Th, Margen;                     // el mapa: Tw x Th, con un margen (en puntos del mapa) por todos lados; un punto del mapa son 2 de pantalla
         internal SKBitmap[] Nat = new SKBitmap[2], Gris = new SKBitmap[2];
-        // LOS PUNTOS MAS CLAROS (para la regla 3): de los puntos del mapa, los ~4 000 de mas luz sumando las cuatro versiones (franja natural y gris, nubes natural y gris), con la luma
-        // sRGB (0 a 1, a alfa 1) de cada una; Rango es cuantos puntos son el 0,1 % de todos (el «pico» es el valor del que queda por encima ese 0,1 %: el polvo suelto no cuenta)
-        internal const int Candidatos = 4096;
+        // LA REJILLA DE MEDIDA (para la regla 3): uno de cada nueve puntos del mapa, con la luma de las cuatro versiones (franja natural y gris, nubes natural y gris), la luma
+        // sRGB (0 a 1, a alfa 1) de cada una; Rango es cuantos puntos son el 1 % de todos (el «pico» es el valor del que queda por encima ese 1 %: el polvo suelto y los nucleos no cuentan, como no cuentan las estrellas)
         internal float[] CLnf, CLgf, CLnn, CLgn; internal int Rango = 1;
         internal double Ms; internal string Huella = "";
         internal const int Medio = 2;
@@ -197,22 +196,16 @@ namespace Rocola
         private static float Luma(byte[] b, int p) { return (0.2126f * b[p + 2] + 0.7152f * b[p + 1] + 0.0722f * b[p]) / 255f; }
         private void PreparaCandidatos(byte[][] nat, byte[][] gris, int n)
         {
-            Rango = Math.Max(1, (int)Math.Ceiling(n * 0.001));
-            int[] cuenta = new int[1025]; float[] clave = new float[n];
-            for (int i = 0; i < n; i++)
-            {
-                int p = i * 4; float k = Luma(nat[0], p) + Luma(gris[0], p) + Luma(nat[1], p) + Luma(gris[1], p);
-                clave[i] = k; int b = (int)(k * 256f); cuenta[b > 1024 ? 1024 : b]++;   // (la suma llega a 4)
-            }
-            int acu = 0, umbral = 0;
-            for (int b = 1024; b >= 0; b--) { acu += cuenta[b]; if (acu >= Candidatos) { umbral = b; break; } }
-            List<int> lista = new List<int>(Candidatos + 512);
-            for (int i = 0; i < n; i++) { int b = (int)(clave[i] * 256f); if ((b > 1024 ? 1024 : b) >= umbral && clave[i] > 0f) lista.Add(i); }
-            int c = lista.Count; CLnf = new float[c]; CLgf = new float[c]; CLnn = new float[c]; CLgn = new float[c];
+            // (1-12-2026, al juntar) una rejilla de uno de cada tres puntos en cada sentido (un noveno del mapa, unos 14 000 puntos a 1024x768): con el 1 % ya no vale quedarse con
+            // «los mas claros por la suma» (con otros pesos son otros puntos); la rejilla vale para cualquier peso y el campo es suave (el polvo suelto no pesa en el 1 %)
+            List<int> lista = new List<int>(n / 9 + 16);
+            for (int y = 1; y < Th; y += 3) for (int x = 1; x < Tw; x += 3) lista.Add(y * Tw + x);
+            int c = lista.Count; Rango = Math.Max(1, (int)Math.Ceiling(c * 0.01));
+            CLnf = new float[c]; CLgf = new float[c]; CLnn = new float[c]; CLgn = new float[c];
             for (int q = 0; q < c; q++) { int p = lista[q] * 4; CLnf[q] = Luma(nat[0], p); CLgf[q] = Luma(gris[0], p); CLnn[q] = Luma(nat[1], p); CLgn[q] = Luma(gris[1], p); }
         }
         // EL PICO (luma sRGB de 0 a 1) de lo que suman los dos mapas con los pesos de cada version (alfa por su parte de color; la gris ya por la luma de su tinte): el valor del que
-        // queda por encima el 0,1 % de los puntos. Con los candidatos: unas 4 000 cuentas, sin memoria nueva (por cuadro).
+        // queda por encima el 1 % de los puntos. Con los candidatos: unas 16 000 cuentas, sin memoria nueva (por cuadro).
         [ThreadStatic] private static int[] histo;
         internal float Pico(float wnf, float wgf, float wnn, float wgn)
         {
@@ -449,7 +442,8 @@ namespace Rocola
             if (!(visible > 0.002f)) { UltimoEstado = "dia"; return; }
             float fuerza = RocolaOsNebulosas.Fuerza; int reac = RocolaOsNebulosas.Reaccion;
             float[] al = alfas; float[] kk = ks; uint[] tn = tintes; float[] cl = lumas;
-            tn[0] = Tinte(p.NebColor); tn[1] = Tinte(p.NebColor2); cl[0] = RocolaOsNebulosasCuenta.LumaDe(tn[0]); cl[1] = RocolaOsNebulosasCuenta.LumaDe(tn[1]);
+            float rojo = 0.45f * RocolaOsCieloLuna.RojoDeSangre;   // la luna de sangre (lunas especiales): su luz roja tambien en las nebulosas
+            tn[0] = AlRojo(Tinte(p.NebColor), rojo); tn[1] = AlRojo(Tinte(p.NebColor2), rojo); cl[0] = RocolaOsNebulosasCuenta.LumaDe(tn[0]); cl[1] = RocolaOsNebulosasCuenta.LumaDe(tn[1]);
             for (int l = 0; l < 2; l++)
             {
                 float i, k; RocolaOsNebulosasCuenta.Capa(fuerza, l, musica.W, musica.Fz, musica.Golpe, reac, e.Calma, out i, out k);
@@ -457,8 +451,9 @@ namespace Rocola
             }
             float w0, w1, w2, w3; RocolaOsNebulosasCuenta.Pesos(al, kk, cl, out w0, out w1, out w2, out w3);
             float suma = mapas.Pico(w0, w1, w2, w3);
-            // el mayor golpe posible con la fuerza al 100 % (fz y golpe en 1, con musica y sin calma): lo que fija el factor
-            for (int l = 0; l < 2; l++) { float iM, kM; RocolaOsNebulosasCuenta.Capa(1f, l, 1f, 1f, 1f, reac, 1f, out iM, out kM); alM[l] = RocolaOsNebulosasCuenta.Alfa(iM); kM2[l] = kM; }
+            // un golpe FUERTE de los de siempre con la fuerza al 100 % (fz 0,75 y golpe 0,6, con musica y sin calma): lo que fija el factor. (1-12-2026, al juntar: antes era el mayor golpe posible, fz y golpe en 1, y
+            // el reposo quedaba a la mitad del brillo de la maqueta aprobada; los golpes que pasen de este se aplastan contra el tope cuadro a cuadro, como ya hacia Factor)
+            for (int l = 0; l < 2; l++) { float iM, kM; RocolaOsNebulosasCuenta.Capa(1f, l, 1f, 0.75f, 0.6f, reac, 1f, out iM, out kM); alM[l] = RocolaOsNebulosasCuenta.Alfa(iM); kM2[l] = kM; }
             RocolaOsNebulosasCuenta.Pesos(alM, kM2, cl, out w0, out w1, out w2, out w3);
             float picoMax = mapas.Pico(w0, w1, w2, w3);
             float cielo = RocolaOsNebulosasCuenta.CieloLuma(RocolaOsNebulosasCuenta.LumaDe(p.SkyTop), RocolaOsNebulosasCuenta.LumaDe(p.SkyMid), RocolaOsNebulosasCuenta.LumaDe(p.SkyBot));
@@ -483,6 +478,13 @@ namespace Rocola
         }
         private readonly float[] alfas = new float[2], ks = new float[2], lumas = new float[2], alM = new float[2], kM2 = new float[2]; private readonly uint[] tintes = new uint[2];
         private static uint Byte(float v) { int b = (int)(v * 255f + 0.5f); return (uint)(b < 0 ? 0 : b > 255 ? 255 : b); }
+        // un color 0xRRGGBB llevado una parte (0 a 1) hacia el rojo de la luna de sangre (255,70,50)
+        internal static uint AlRojo(uint rgb, float parte)
+        {
+            if (!(parte > 0.002f)) return rgb; if (parte > 1f) parte = 1f;
+            float r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+            return (Byte((r + (255f - r) * parte) / 255f) << 16) | (Byte((g + (70f - g) * parte) / 255f) << 8) | Byte((b + (50f - b) * parte) / 255f);
+        }
         // el color de la cancion a todo su brillo (el de mayor canal a 255, como el de la aurora: ColorReactivo); sin color, el azul de siempre
         internal static uint Tinte(uint argb)
         {

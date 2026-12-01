@@ -165,7 +165,7 @@ namespace Rocola
             RocolaOsNebulosasMapas m1 = RocolaOsNebulosasMapas.Hornea(1024, 768), m2 = RocolaOsNebulosasMapas.Hornea(1024, 768);
             Es(m1.Huella == m2.Huella && m1.Huella.Length == 64, "(b) hornear dos veces da los mismos bytes", "sha256 " + m1.Huella);
             Console.WriteLine("     mapas de " + m1.Tw + "x" + m1.Th + " (margen " + m1.Margen + "), 4 texturas, horneados en " + m1.Ms.ToString("0", CultureInfo.InvariantCulture) + " y " + m2.Ms.ToString("0", CultureInfo.InvariantCulture)
-                + " ms; " + m1.CLnf.Length + " puntos candidatos al pico, rango " + m1.Rango);
+                + " ms; " + m1.CLnf.Length + " puntos de la rejilla del pico, rango " + m1.Rango);
             RocolaOsNebulosasMapas m3 = RocolaOsNebulosasMapas.Hornea(1280, 720);
             Es(m3.Tw == (1280 + 1) / 2 + 2 * m3.Margen && m3.Th > 0, "(b) otra medida de pantalla (1280x720) se hornea a su tamano", m3.Tw + "x" + m3.Th);
             m3.Dispose();
@@ -246,7 +246,7 @@ namespace Rocola
                                         if (tras > tl + 1e-5f) dentro = false;
                                         if (pico > peorS) { peorS = pico; peorK = fu; }
                                     }
-            Es(dentro, "(f) lo que suman las dos capas (pico: la luma que deja por encima el 0,1 % de los puntos) nunca pasa de lo que deja la regla 3 (0,449 - 0,01 - la luma del cielo, entre 0,12 y 0,40) en " + combos + " combinaciones de cielo, color, grado, fuerza, fz, golpe y musica",
+            Es(dentro, "(f) lo que suman las dos capas (pico: la luma que deja por encima el 1 % de los puntos) nunca pasa de lo que deja la regla 3 (0,449 - 0,01 - la luma del cielo, entre 0,12 y 0,40) en " + combos + " combinaciones de cielo, color, grado, fuerza, fz, golpe y musica",
                 "sin tope llegaria a " + N(peorS) + " con fuerza " + N(peorK) + "; fuerte a 100 % en un golpe: " + N(sPorDefecto));
             Es(RocolaOsNebulosasCuenta.Tope(0.1f, 0.4f) == 1f && Math.Abs(RocolaOsNebulosasCuenta.Tope(0.8f, 0.4f) - 0.5f) < 1e-6f && Math.Abs(RocolaOsNebulosasCuenta.TopeLuma(0.19f) - 0.249f) < 1e-4f && RocolaOsNebulosasCuenta.TopeLuma(0f) == 0.4f && RocolaOsNebulosasCuenta.TopeLuma(0.5f) == 0.12f,
                 "(f) el tope no toca lo que ya es bajo, baja a la mitad lo que doblaba el tope y con un cielo de luma 0,19 deja sumar 0,249", N(RocolaOsNebulosasCuenta.TopeLuma(0.19f)));
@@ -272,7 +272,7 @@ namespace Rocola
                     "golpe " + N(pG * fG) + ", valle " + N(pV * fV) + ", reposo " + N(pR * fR) + ", factor " + N(fG));
             }
 
-            // ---- (f) el pico con los candidatos contra el pico REAL (luma de cada punto del mapa con los dos mapas: el valor del que queda por encima el 0,1 %) ----
+            // ---- (f) el pico con los candidatos contra el pico REAL (luma de cada punto del mapa con los dos mapas: el valor del que queda por encima el 1 %) ----
             {
                 bool cerca = true; float peorDif = 0f;
                 foreach (float cc0 in new float[] { 0.65f, 1f })
@@ -286,7 +286,7 @@ namespace Rocola
                             peorDif = Math.Max(peorDif, Math.Abs(est - real));
                             if (Math.Abs(est - real) > 0.02f) cerca = false;
                         }
-                Es(cerca, "(f) el pico por los " + m1.CLnf.Length + " puntos mas claros da lo mismo (a 0,02 de luma) que el de todos los puntos del mapa en 12 combinaciones", "diferencia mayor " + N(peorDif));
+                Es(cerca, "(f) el pico por los " + m1.CLnf.Length + " puntos de la rejilla da lo mismo (a 0,02 de luma) que el de todos los puntos del mapa en 12 combinaciones", "diferencia mayor " + N(peorDif));
             }
 
             // ---- las capas en PNG ----
@@ -296,7 +296,7 @@ namespace Rocola
             return mal == 0 ? 0 : 1;
         }
 
-        // el pico REAL: la luma sRGB (0 a 1) que suman los cuatro mapas con esos pesos en cada punto del mapa y el valor del que queda por encima el 0,1 % de los puntos
+        // el pico REAL: la luma sRGB (0 a 1) que suman los cuatro mapas con esos pesos en cada punto del mapa y el valor del que queda por encima el 1 % de los puntos
         private static float PicoReal(RocolaOsNebulosasMapas m, float wnf, float wgf, float wnn, float wgn)
         {
             int n = m.Tw * m.Th; int[] h = new int[1025];
@@ -307,7 +307,7 @@ namespace Rocola
                 float v = wnf * L(nf, p) + wgf * L(gf, p) + wnn * L(nn, p) + wgn * L(gn, p);
                 int b = (int)(v * 1024f); h[b < 0 ? 0 : b > 1024 ? 1024 : b]++;
             }
-            int rango = Math.Max(1, (int)Math.Ceiling(n * 0.001)), acu = 0;
+            int rango = Math.Max(1, (int)Math.Ceiling(n * 0.01)), acu = 0;
             for (int b = 1024; b >= 0; b--) { acu += h[b]; if (acu >= rango) return (b + 1) / 1024f; }
             return 0f;
         }
