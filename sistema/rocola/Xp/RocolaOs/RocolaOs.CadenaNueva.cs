@@ -8,8 +8,8 @@
 //                 nueva sera mejor»; CADENA_NUEVA.md, «La cadena vieja borrada») SIEMPRE: con ROCOLA_OS=1 es la unica cadena (la A; con el modo
 //                 billar guardado, la B) y su clave «cadena_nueva=» se ignora (Siempre, RocolaOs.cs); con ROCOLA_OS=lista (pruebas), si la nombra.
 //                 Sus claves: nivel_lufs (T, -18 de fabrica), techo_dbtp (C, -1), agudos_mp3 (el DSEE y el relleno de huecos, apagado) y
-//                 tono_parejo (el EQ automatico fijo por cancion, apagado), todas desde la siguiente cancion (Ctrl+F4 -> Cadena). Al arrancar,
-//                 los datos de la cadena vieja que ya nadie lee van a la papelera de Ctrl+F4 (RocolaOs.CadenaVieja.cs).
+//                 tono_parejo (el EQ automatico fijo por cancion, apagado), todas desde la siguiente cancion (Ctrl+F3 -> Sonido y Bocinas). Al arrancar,
+//                 los datos de la cadena vieja que ya nadie lee van a la papelera de Archivos (Ctrl+F3 -> Archivos; RocolaOs.CadenaVieja.cs).
 //   medida_nueva  (encendida de fabrica: solo mide, y solo si la cadena nueva suena o alguien la pide) la tabla rocola_medida_nueva.txt, la
 //                 medida al entrar a la cola y el repaso de fondo (RocolaOs.MedidaTabla.cs).
 //
@@ -71,7 +71,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = RocolaOsCadenasNuevas.Nombre,
-                Que = "la cadena de sonido nueva, la unica (la A; con el modo billar, la B); sus ajustes en Ctrl+F4 -> Cadena",
+                Que = "la cadena de sonido nueva, la unica (la A; con el modo billar, la B); sus ajustes en Ctrl+F3 -> Sonido (agudos, tono parejo, copias), Bocinas (nivel y tope de los picos) y Billar",
                 DeFabrica = true, Siempre = true, Sonido = true,
                 Arranca = f => RocolaOsCadenaVieja.Arranca(),
                 Claves = new RocolaOsClave[]

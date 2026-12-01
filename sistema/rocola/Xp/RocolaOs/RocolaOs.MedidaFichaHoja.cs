@@ -1,20 +1,15 @@
-// LA HOJITA «BIBLIOTECA» DE CTRL+F4 (P2 de «El MP3 al maximo», aprobado por el dueno el 28-11-2026; CADENA_NUEVA_A.md): lo que dicen las fichas
-// de calidad de las canciones (RocolaOs.MedidaFicha.cs), para saber que archivos conviene reemplazar. Dos tarjetas como las de Ctrl+F3:
-//   LA BIBLIOTECA: cuantas fichas; con que se codificaron (LAME, ffmpeg, FhG, iTunes, sin etiqueta; cuantas «sin bloques cortos», como shine) y a
+// LO QUE QUEDA DE LA HOJITA «BIBLIOTECA» DE LA ANTIGUA VENTANA DE CTRL+F4 (P2 de «El MP3 al maximo», aprobado por el dueno el 28-11-2026; CADENA_NUEVA_A.md): lo que
+// dicen las fichas de calidad de las canciones (RocolaOs.MedidaFicha.cs), para saber que archivos conviene reemplazar; hoy se ve en Ctrl+F3 -> Sonido -> La
+// biblioteca (RocolaOs.UnicaSonido.cs). Aqui quedan el enlace de la ficha con la regla de las dos copias y las dos cuentas, puras sobre lo que se les da (tambien las usa la prueba):
+//   RocolaOsBibliotecaResumen   cuantas fichas; con que se codificaron (LAME, ffmpeg, FhG, iTunes, sin etiqueta; cuantas «sin bloques cortos», como shine) y a
 //     cuantos kbps; lo roto (tramos tapados, CRC de la musica, descargas cortadas), los «falsos 320», los agudos cortados, los huecos y el pre-eco;
-//     lo que la cadena arregla sola (el enfasis, el mono metido en estereo, el retumbe bajo 20 Hz); cuantas caben enteras al nivel y techo
-//     elegidos (las demas quedan mas bajas); y la ficha de la que suena.
-//   LAS MAS PEDIDAS QUE PEOR SUENAN: las doce con mas «veces pedida x lo que le falta» (su Defecto), con lo que les pasa.
-// Solo sale con la cadena nueva puesta (como la hojita «Billar»: antes de la cadena nueva las pestanas no se mueven). Se refresca cada 5 s con la
-// ventana abierta; solo lee.
+//     lo que la cadena arregla sola (el enfasis, el mono metido en estereo, el retumbe bajo 20 Hz); cuantas caben enteras al nivel y techo elegidos.
+//   RocolaOsPeorSuenan   las que mas veces se piden x lo que les falta (su Defecto), con lo que les pasa.
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Globalization;
-using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
-using System.Threading;
 using Rocola.Nativo;
 
 namespace Rocola
@@ -24,10 +19,8 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void RocolaOsRegistraHojitaBiblioteca()
+        internal static void RocolaOsEnlazaFichaDeCopias()
         {
-            // (28-11-2026, la fase 2 del borrado) ya no es una pestana de Ctrl+F4: una octava angostaba todas y las movia de su sitio. Va como un
-            // boton dentro de la hoja «Cadena» («La biblioteca: la ficha de calidad...», RocolaOs.CadenaNuevaHoja.cs), siempre a la vista.
             // la regla de las dos copias (P3, RocolaOs.CadenaNuevaCopias.cs) lee los danos, el «falso 320», el corte y los huecos de la ficha
             RocolaOsCopias.Ficha = r =>
             {
@@ -35,8 +28,6 @@ namespace Rocola
                 return f == null ? null : new RocolaOsCopiaFicha { Danos = f.Danada ? 1 : 0, Falsa = f.Falso ? 1 : 0, CorteHz = f.CorteHz, Huecos = f.HuecosDb >= RocolaOsHuecos.UmbralDb ? 1 : 0 };
             };
         }
-        // (28-11-2026) dentro de la hoja «Cadena», siempre (la cadena nueva es la unica): sin fichas, lo dice
-        internal static bool RocolaOsBibliotecaVisible { get { return RocolaOsCadenasNuevas.Suena || RocolaOsMedidaTrabajo.Pedida; } }
 
         // EL RESUMEN Y LA LISTA (puro sobre lo que se le da: tambien lo usa la prueba)
         internal static string RocolaOsBibliotecaResumen(ICollection<RocolaOsFicha> fichas, char cadena, double t, double c)
@@ -111,55 +102,5 @@ namespace Rocola
             return l;
         }
 
-        private RocolaOsPagina RocolaOsPaginaBiblioteca(RocolaOsVentanaCtx x, BotonPlano volver)
-        {
-            if (!RocolaOsBibliotecaVisible) return null;
-            Color cBib = Color.FromArgb(150, 190, 255), cPeor = Color.FromArgb(255, 196, 120);
-            Grupo pg = new Grupo(); pg.SetBounds(0, 96, 960, 580); pg.BackColor = x.CFondo;
-            Tarjeta tBib = new Tarjeta(); tBib.SetBounds(16, 4, 456, 568); tBib.Titulo = "LA BIBLIOTECA"; tBib.Acento = cBib;
-            Tarjeta tPeor = new Tarjeta(); tPeor.SetBounds(488, 4, 456, 568); tPeor.Titulo = "LAS MÁS PEDIDAS QUE PEOR SUENAN"; tPeor.Acento = cPeor;
-            pg.Controls.Add(tBib); pg.Controls.Add(tPeor);
-            Func<int, int, int, Rotulo> rot = delegate (int y, int alto, int tipo)
-            {
-                Rotulo r = new Rotulo(); r.SetBounds(16, y, 424, alto); r.BackColor = Color.Transparent;
-                r.ForeColor = tipo == 0 ? x.CTexto : x.CTenue; r.Font = tipo == 0 ? x.FNom : x.FDes;
-                return r;
-            };
-            Rotulo lRes = rot(40, 330, 1);
-            Rotulo lSuenaT = rot(380, 20, 0); lSuenaT.Text = "La que suena";
-            Rotulo lSuena = rot(404, 104, 1);
-            tBib.Controls.Add(lRes); tBib.Controls.Add(lSuenaT); tBib.Controls.Add(lSuena);
-            if (volver != null) { volver.SetBounds(16, 516, 424, 36); volver.Font = x.FBot; volver.Text = "Volver a la cadena"; volver.Name = "BibliotecaVolver"; tBib.Controls.Add(volver); }
-            Rotulo lPeorD = rot(40, 40, 1); lPeorD.Text = "Veces pedida por lo que le falta (roto, falso, agudos cortados, pocos kbps...). Para reemplazar el archivo.";
-            Rotulo lPeor = rot(88, 470, 1);
-            tPeor.Controls.Add(lPeorD); tPeor.Controls.Add(lPeor);
-            long ultimo = long.MinValue / 2;
-            Action pinta = delegate
-            {
-                long ahora = Environment.TickCount64;
-                if (ahora - ultimo < 5000) return;
-                ultimo = ahora;
-                char cad = localAuto ? 'B' : 'A';
-                ICollection<RocolaOsFicha> todas = RocolaOsFichas.Todas;
-                lRes.Text = RocolaOsBibliotecaResumen(todas, cad, RocolaOsCadenasNuevas.T, RocolaOsCadenasNuevas.C)
-                    + "\nLa medida: " + RocolaOsMedidaTrabajo.Pendientes + " por medir en el repaso" + (RocolaOsMedidaTrabajo.Deprisa ? " (la rocola callada: deprisa, " + RocolaOsMedidaTrabajo.Permitidos + " a la vez)" : RocolaOsMedidaTrabajo.Permitidos > 1 ? " (con música: " + RocolaOsMedidaTrabajo.Permitidos + " a la vez)" : "")
-                    + "; " + Interlocked.Read(ref RocolaOsFichas.Reubicadas) + " pasadas sin medir (el mismo contenido con otro nombre).";
-                PlayItem np = nowPlaying;
-                RocolaOsFicha fs = np != null && np.Song != null ? RocolaOsFichas.Busca(np.Song.Path) : null;
-                lSuena.Text = np == null ? "No suena nada." : fs == null ? Path.GetFileNameWithoutExtension(np.Song != null ? np.Song.Path ?? "" : "") + ": aún sin ficha."
-                    : Path.GetFileNameWithoutExtension(fs.Ruta) + ": " + fs.Resumen() + ".";
-                StringBuilder sb = new StringBuilder();
-                List<KeyValuePair<RocolaOsFicha, int>> peor = RocolaOsPeorSuenan(todas, songCounts, 12);
-                if (peor.Count == 0) sb.Append("Ninguna (o aún no hay fichas).");
-                foreach (KeyValuePair<RocolaOsFicha, int> kv in peor)
-                    sb.Append(kv.Value).Append("x  ").Append(Path.GetFileNameWithoutExtension(kv.Key.Ruta)).Append(": ").Append(kv.Key.Que()).Append('\n');
-                lPeor.Text = sb.ToString().TrimEnd('\n');
-            };
-            pinta();
-            RocolaOsPagina pag = new RocolaOsPagina();
-            pag.Panel = pg; pag.Titulo = "La biblioteca";
-            pag.CadaMedioSegundo = delegate { pinta(); };
-            return pag;
-        }
     }
 }

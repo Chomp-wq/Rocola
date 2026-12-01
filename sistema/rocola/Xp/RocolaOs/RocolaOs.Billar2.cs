@@ -6,7 +6,7 @@
 //   paso alto (y el corte de noche) -> curva del billar -> bajo virtual por bandas] -> ecualizador del dueno (memoria del billar) -> ganancia de la cancion
 //   -> noche (su volumen y sus graves de 120 Hz; SU CORTE DE 80 HZ NO: ya va aqui, en la misma curva) -> fundido -> salida.
 //
-// LA FUNCION «billar_nuevo» (APAGADA de fabrica): la hojita «Billar» de Ctrl+F4 (RocolaOs.Billar2Hoja.cs) siempre a la vista; sin ella, la hojita
+// LA FUNCION «billar_nuevo» (APAGADA de fabrica): la seccion «Billar» de Ctrl+F3 siempre a la vista; sin ella, la hojita
 // sale cuando la cadena nueva esta elegida (cadena_nueva=1, la hojita «Cadena» del marco). El tramo B no depende de ella: lo usa el marco cuando
 // suena la B (la cadena nueva con el modo billar). Sus ajustes (rocola_os.txt; se leen cada vez que se arma una cancion: un cambio vale desde la
 // siguiente, que es la que se vuelve a medir: la huella cambia):
@@ -139,7 +139,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = RocolaOsBillar2.Nombre,
-                Que = "la hojita «Billar» de Ctrl+F4 siempre a la vista (las piezas de la cadena nueva del billar, B: CADENA_NUEVA.md §3; sin ella, la hojita sale con la cadena nueva elegida)",
+                Que = "la seccion «Billar» de Ctrl+F3 siempre a la vista (las piezas de la cadena nueva del billar, B: CADENA_NUEVA.md §3; sin ella, la hojita sale con la cadena nueva elegida)",
                 DeFabrica = false,
                 Claves = RocolaOsBillar2.Claves(),
                 Arranca = f => RocolaOsBillar2.Precalienta(44100),

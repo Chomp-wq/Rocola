@@ -1,4 +1,4 @@
-// ROCOLA OS (fase 11): LA PAPELERA DEL GESTOR DE ARCHIVOS DE CTRL+F4 (peticion del dueno del 21-11-2026: el gestor con un apartado de
+// ROCOLA OS (fase 11): LA PAPELERA DEL GESTOR DE ARCHIVOS (Ctrl+F3 -> Archivos) (peticion del dueno del 21-11-2026: el gestor con un apartado de
 // DESCARGAS y una PAPELERA; FASE11_navegador-archivos.md, «La papelera»; las descargas se quitaron con el navegador el 27-11-2026). Solo con ROCOLA_OS. Lo que se ve esta en RocolaOs.ArchivosHoja.cs.
 //
 // BORRAR en los datos de la rocola MANDA A LA PAPELERA (nada se borra de un golpe): la papelera es la carpeta «papelera» de

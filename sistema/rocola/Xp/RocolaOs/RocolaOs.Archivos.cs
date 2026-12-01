@@ -1,4 +1,4 @@
-// ROCOLA OS (fase 11): EL GESTOR DE ARCHIVOS DE LA VENTANA DE CTRL+F4, lo que no es la hoja (peticion del dueno del 20-11-2026: «un gestor de
+// ROCOLA OS (fase 11): EL GESTOR DE ARCHIVOS (Ctrl+F3 -> Archivos), lo que no es la hoja (peticion del dueno del 20-11-2026: «un gestor de
 // archivos basico solo para lo de la rocola, ahi seria mas facil meter las keys que se requieran»; FASE11_navegador-archivos.md; el navegador y las
 // descargas se quitaron el 27-11-2026). Solo con
 // ROCOLA_OS. La hoja (lo que se ve y los botones) esta en RocolaOs.ArchivosHoja.cs; las piezas propias (la lista y el editor), en

@@ -1142,7 +1142,7 @@ namespace Rocola
             }
             catch { }
         }
-        // (27-11-2026) lo que se sabe de la API (clave=valor, sin secretos): el archivo del buzon y la hoja «Spotify» de Ctrl+F4 (de memoria, sin leer el archivo)
+        // (27-11-2026) lo que se sabe de la API (clave=valor, sin secretos): el archivo del buzon y Ctrl+F3 -> Spotify -> «Spotify, con detalle» (de memoria, sin leer el archivo)
         internal static string TextoEstado()
         {
             {

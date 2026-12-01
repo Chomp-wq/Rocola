@@ -1,4 +1,4 @@
-// ROCOLA OS (fase 11): LA SALIDA DE SONIDO — el selector de la hoja «Sonido» de Ctrl+F4 (peticion del dueno del 21-11-2026: «un selector
+// ROCOLA OS (fase 11): LA SALIDA DE SONIDO — el selector de Ctrl+F3 -> Bocinas (peticion del dueno del 21-11-2026: «un selector
 // para la salida de audio, ya que como recordaras la ultima vez no se escuchaba»; FASE11_salida-audio.md). Lo que no es dibujo: la lista de
 // las salidas del equipo, cual se usa, la eleccion guardada y la prueba de 15 s al volver. La hoja: RocolaOs/RocolaOs.VentanaSalida.cs.
 //
@@ -17,7 +17,7 @@
 // mirar o nadie, se vuelve a escribir la de antes y se reabre otra vez. El archivo esta en el disco: un apagon durante la prueba la vuelve
 // a preguntar al prender (y sin respuesta, vuelve). Si la rocola se cae con la salida nueva (3 arranques sin contestar), vuelve a la de
 // antes sin preguntar.
-// Sin ROCOLA_OS no corre nada de esto (Ctrl+F4 ya es de Rocola OS).
+// Sin ROCOLA_OS no corre nada de esto (la ventana de ajustes ya es de Rocola OS).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -186,7 +186,7 @@ namespace Rocola
                 if (clave != null && clave != SalidaAuto && SalidaNueva.Va) clave = SalidaNueva.ANombre(clave);
                 if (clave == null || clave == SalidaAuto) { if (File.Exists(f)) File.Delete(f); }
                 else EscribeConSync(f, clave + "\n");
-                AnotaEnSonido(clave == null || clave == SalidaAuto ? "se eligio la salida automatica en Ctrl+F4" : "se eligio a mano la salida " + clave + " en Ctrl+F4");
+                AnotaEnSonido(clave == null || clave == SalidaAuto ? "se eligio la salida automatica en Ctrl+F3 -> Bocinas" : "se eligio a mano la salida " + clave + " en Ctrl+F3 -> Bocinas");
                 return true;
             }
             catch (Exception ex) { err = ex.Message; Falla(NombreSalida, "guardar " + f, ex); return false; }
@@ -237,7 +237,7 @@ namespace Rocola
         }
         internal static void GuardaPruebaSalida(PruebaSalida p)
         {
-            EscribeConSync(Datos(ArchivoSalidaPrueba), "# la prueba de la salida de sonido de Ctrl+F4: si nadie confirma, vuelve a «antes»\nantes=" + p.Antes + "\nnueva=" + p.Nueva
+            EscribeConSync(Datos(ArchivoSalidaPrueba), "# la prueba de la salida de sonido (Ctrl+F3 -> Bocinas): si nadie confirma, vuelve a «antes»\nantes=" + p.Antes + "\nnueva=" + p.Nueva
                 + "\narranques=" + p.Arranques.ToString(CultureInfo.InvariantCulture) + "\n");
         }
         internal static void BorraPruebaSalida() { try { File.Delete(Datos(ArchivoSalidaPrueba)); } catch { } }
@@ -314,7 +314,7 @@ namespace Rocola
             Registra(new RocolaOsFuncion
             {
                 Nombre = NombreSalida,
-                Que = "la hoja Sonido de Ctrl+F4: elegir la salida de sonido (rocola_tarjeta.txt) con la prueba de 15 s al volver",
+                Que = "Ctrl+F3 -> Bocinas: elegir la salida de sonido (rocola_tarjeta.txt) con la prueba de 15 s al volver",
                 DeFabrica = true,
                 Arranca = f => ArrancaSalida(),
                 Latido = f => f.RocolaOsLatidoSalida(),

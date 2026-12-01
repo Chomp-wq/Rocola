@@ -160,7 +160,8 @@ namespace Rocola
             };
         }
 
-        // el punto del local que se anota (se recuerda mientras la rocola siga abierta: el mismo de la hojita de Ctrl+F4)
+        // el punto del local que se anota (se recuerda mientras la rocola siga abierta)
+        private static int rocolaOsBillar2Punto;
         private static int UnicaBillarPunto()
         {
             if (rocolaOsBillar2Punto < 0 || rocolaOsBillar2Punto >= RocolaOsBillar2Afinacion.Puntos) rocolaOsBillar2Punto = 0;

@@ -20,7 +20,7 @@
 // pasa del tope, los mas viejos primero. La fecha de lo guardado es la del archivo.
 // FORMATO: texto, una linea por cosa, campos con tabuladores (los tabuladores y saltos dentro de un campo van escapados); la primera linea
 // lleva la clave exacta (si el nombre del archivo, un hash de la clave, chocara con otra, no se usa). Un archivo que no se entiende se borra.
-// La hoja «Spotify» de Ctrl+F4 muestra cuanto se acerto, cuanto pesa y puede vaciarla.
+// Ctrl+F3 -> Spotify muestra cuanto se acerto, cuanto pesa y puede vaciarla.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -323,7 +323,7 @@ namespace Rocola
                 if (Directory.Exists(carpeta))
                     foreach (FileInfo fi in new DirectoryInfo(carpeta).GetFiles()) { try { fi.Delete(); n++; } catch { } }
                 lock (cerrojo) { totalBytes = 0; totalArchivos = 0; borradas += n; }
-                RocolaOs.Apunta("spotify_catalogo", "memoria en disco: vaciada desde la hoja Spotify (" + n + " archivos)");
+                RocolaOs.Apunta("spotify_catalogo", "memoria en disco: vaciada desde Ctrl+F3 -> Spotify (" + n + " archivos)");
             }
             catch (Exception ex) { RocolaOs.Apunta("spotify_catalogo", "memoria en disco: no se pudo vaciar (" + ex.GetType().Name + ")"); }
             return n;

@@ -44,7 +44,7 @@ namespace Rocola
         // (27-11-2026, el dueno: «500 paginas por letra en la pared de discos se me hace algo excesivo, y apuesto a que las caratulas me
         // llenarian el disco» y «Que yo pueda elegir en la configuracion cuantas paginas por letra, hasta un tope de mil»): 100 paginas por
         // letra de fabrica (unos 48 000 discos del catalogo como mucho en las 27 letras, ~700 MB de portadas, dentro del paquete: al instante y
-        // sin seguir llenando el disco); pared_paginas= en rocola_os.txt (de 10 a 1000; la hoja Spotify de Ctrl+F4 la cambia) se relee cada
+        // sin seguir llenando el disco); pared_paginas= en rocola_os.txt (de 10 a 1000; Ctrl+F3 -> Spotify la cambia) se relee cada
         // minuto y vale al rearmar las letras. Mas paginas = mas portadas de fondo (cerca de 15 KB cada una).
         internal const int RocolaOsPgPaginasFabrica = 100, RocolaOsPgPaginasMin = 10, RocolaOsPgPaginasTope = 1000;
         private static int rocolaOsPgPaginas, rocolaOsPgPaginasLeidoMs;
@@ -84,7 +84,7 @@ namespace Rocola
                 // repetir lo que ya tiene y con las portadas a la mano (RocolaOs.ParedExclusiones.cs, RocolaOs.ParedNombres.cs, RocolaOs.ParedPortadas.cs).
                 // pared=0 en rocola_os.txt la vuelve a apagar.
                 DeFabrica = true,
-                // (27-11-2026) la clave que la hoja Spotify de Ctrl+F4 cambia (RocolaOs.VentanaSpotify.cs; sin declararla PonAjuste la rechaza): la lectura es RocolaOsPgPaginasMax
+                // (27-11-2026) la clave que Ctrl+F3 -> Spotify cambia (RocolaOs.UnicaSpotify.cs; sin declararla PonAjuste la rechaza): la lectura es RocolaOsPgPaginasMax
                 Claves = new RocolaOsClave[] { RocolaOsClave.Entero("pared_paginas", 100, 10, 1000, true, "paginas por letra de la pared con el catalogo (10 a 1000)") },
                 Arranca = f => f.RocolaOsPgArranca(),
                 Latido = f => f.RocolaOsPgLatido(),
@@ -235,7 +235,7 @@ namespace Rocola
             if (RocolaOsPgVa && RocolaOsPgLetraSuya(currentLetter)) RocolaOsPgRearmaSiCambioPaginas();   // (revision 27-11-2026)
             if (++rocolaOsPgLatidos % 2 == 0) RocolaOsPgEscribeEstado();
         }
-        // (revision 27-11-2026) pared_paginas cambiada (la hoja Spotify de Ctrl+F4) mientras se mira una letra quieta: nadie pide la lista (g90), asi que el latido
+        // (revision 27-11-2026) pared_paginas cambiada (Ctrl+F3 -> Spotify) mientras se mira una letra quieta: nadie pide la lista (g90), asi que el latido
         // rearma la que se mira con las paginas nuevas; las demas en memoria, cuando se visiten
         private void RocolaOsPgRearmaSiCambioPaginas()
         {
@@ -280,7 +280,7 @@ namespace Rocola
                 {
                     // (revision) XP aprendio generos despues de armarla (el paseo de fondo): otra vez, para que las pastillas digan lo de ahora;
                     // como mucho cada 30 s. El orden no cambia (no depende del genero) y los discos del catalogo se reusan: la eleccion no salta.
-                    // (revision 27-11-2026) un cambio de pared_paginas (la hoja Spotify de Ctrl+F4) no espera esos 30 s
+                    // (revision 27-11-2026) un cambio de pared_paginas (Ctrl+F3 -> Spotify) no espera esos 30 s
                     rocolaOsPgRearmada = Environment.TickCount64;
                     RocolaOsPgPide(l, true);
                 }

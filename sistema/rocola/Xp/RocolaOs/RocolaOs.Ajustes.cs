@@ -24,7 +24,7 @@
 // con las mismas funciones de XP (BackupTo y PruneBackups: las 3 copias mas nuevas; el PruneBackups de XP no la ve, no es una fecha). Una
 // vez al arrancar (lo de la sesion anterior, como XP en SigueArranque) y otra al cambiar el dia del negocio (7 AM).
 //
-// LA ORDEN «ajuste» DEL BUZON (decision del dueno del 14-11-2026: mientras no este la ventana de Ctrl+F4, los ajustes se cambian desde casa):
+// LA ORDEN «ajuste» DEL BUZON (decision del dueno del 14-11-2026: antes de que hubiera ventana de Rocola OS, los ajustes se cambiaban desde casa):
 // el buzon deja /run/rocola-ajuste y el latido de 1a se la da a AjusteDeFuera, que solo acepta claves declaradas, valida el valor, lo aplica
 // y lo guarda. El programa es el dueno del archivo: nadie mas lo escribe mientras corre (a mano, desde la consola de mantenimiento, con la
 // rocola cerrada).
@@ -244,7 +244,7 @@ namespace Rocola
         private static bool guardarAlArrancar;     // se cambio algo antes de tener la rocola (su GuardaDetras)
 
         // (30-11-2026, A10) LA ESCRITURA SE ENCARGA 500 ms DESPUES DEL ULTIMO CAMBIO (y como mucho 3 s despues del PRIMER cambio sin guardar, para que un
-        // cambio continuo no la aplace para siempre): con un boton de volumen apretado (10 cambios por segundo de volumen_db) o un deslizador de Ctrl+F4
+        // cambio continuo no la aplace para siempre): con un boton de volumen apretado (10 cambios por segundo de volumen_db) o un deslizador de Ctrl+F3
         // arrastrado se escribia el archivo unas 10 veces por segundo, y el disco de los datos va montado con dirsync (cada escritura espera al disco).
         // LO QUE SE PIERDE A PROPOSITO (lo acepto el dueno): un apagon en ese medio segundo pierde el ultimo ajuste. Un cierre ordenado NO lo pierde:
         // SeCierraYa llama a GuardaPendienteYa antes de que XP vacie su cola de guardados (GuardaTodoAlCerrar -> WaitDataWrites).
@@ -324,7 +324,7 @@ namespace Rocola
             catch (Exception ex) { Falla("andamio", "guardar " + ArchivoAjustes, ex); }
         }
 
-        // (30-11-2026, revision) EL GESTOR DE ARCHIVOS (Ctrl+F4 -> Archivos) toco rocola_os.txt o rocola_pantalla.txt (guardar, copiar de una USB,
+        // (30-11-2026, revision) EL GESTOR DE ARCHIVOS (Ctrl+F3 -> Archivos) toco rocola_os.txt o rocola_pantalla.txt (guardar, copiar de una USB,
         // renombrar, mandar a la papelera o devolver): la foto en memoria ya no es la del disco y el siguiente PonAjuste (o GuardaPantalla) la
         // reescribiria encima de lo editado. Se llama con la ruta tocada (o la de antes y la de despues); si es una de esas dos de los datos,
         // los ajustes se vuelven a leer en la siguiente lectura (las funciones que los cachean los releen solas cada minuto) y la pantalla se

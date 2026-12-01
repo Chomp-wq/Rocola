@@ -2,8 +2,8 @@
 // Solo datos y cuentas, sin dibujo ni disco: lo que se pinta en cada fecha lo hace el grupo de las fiestas (FI1-FI6) leyendo esto en la
 // foto del cielo (RocolaOsCieloFoto.Hoy: Fiestas, Propias, Mensajes, ProximosFuegos, CuentaFuegos). Sin internet: las fechas las sabe la rocola.
 //
-// rocola_fechas.txt (en la carpeta de datos; lo lee el hilo del cielo cuando cambia, RocolaOs.CieloClima.cs; lo edita la hoja «Imagen» de
-// Ctrl+F4 o Ctrl+F4 -> Archivos, nunca la orden «ajuste»): un renglon por fecha, «DD-MM;tipo;texto», UTF-8, finales LF o CRLF; lo que empieza
+// rocola_fechas.txt (en la carpeta de datos; lo lee el hilo del cielo cuando cambia, RocolaOs.CieloClima.cs; lo edita Ctrl+F3 -> Cielo -> Clima y fiestas
+// (TUS FECHAS) o Ctrl+F3 -> Archivos, nunca la orden «ajuste»): un renglon por fecha, «DD-MM;tipo;texto», UTF-8, finales LF o CRLF; lo que empieza
 // por «#» es comentario y un renglon que no vale se salta (la bitacora lo dice una vez). Los tipos:
 //   cumple        «15-03;cumple;Juan»               FI6: ese dia, «¡Feliz cumpleaños, Juan!» y globos en el escaparate
 //   aniversario   «02-08;aniversario;El Billar»     FI6: «¡Feliz aniversario, El Billar!»

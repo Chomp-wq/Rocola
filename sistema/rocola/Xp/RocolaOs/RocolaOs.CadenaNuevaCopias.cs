@@ -24,7 +24,7 @@
 // cambia). No en un disco que suena seguido (la de antes o la de despues en la cola es su vecina del mismo disco: el «sin pausa» y la ganancia del
 // disco son de ese disco), ni si alguno de los dos archivos cambio desde que se compararon (sus medidas ya no valen). Y con una mejor copia, la
 // sustitucion por Spotify no toma la peor.
-// LA LISTA, en Ctrl+F4 -> Cadena -> «Copias repetidas»: cada pareja con su veredicto (la que suena en su lugar y por que; la misma sin una mejor;
+// LA LISTA, en Ctrl+F3 -> Sonido -> La biblioteca -> «Copias repetidas»: cada pareja con su veredicto (la que suena en su lugar y por que; la misma sin una mejor;
 // o por que no son la misma), para que el dueno la revise y borre o reemplace la que quiera.
 // LA TABLA: rocola_copias.txt en la carpeta de datos, «ROCOLA-COPIAS v1» y un renglon por archivo con su sello (largo, creada, escrita): el
 // titulo base, las marcas y el artista normalizados (solo letras y cifras), el ISRC, la frecuencia, los kbps, si es VBR y, de las que tienen
@@ -470,7 +470,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = RocolaOsCopias.Nombre,
-                Que = "las copias repetidas de una cancion: con la cadena nueva, al pedir la peor suena la mejor sin que se note (rocola_copias.txt; la lista en Ctrl+F4 -> Cadena)",
+                Que = "las copias repetidas de una cancion: con la cadena nueva, al pedir la peor suena la mejor sin que se note (rocola_copias.txt; la lista en Ctrl+F3 -> Sonido -> La biblioteca -> Copias repetidas)",
                 DeFabrica = true, Sonido = true,
                 Arranca = f => RocolaOsCopias.Arranca(),
                 Latido = f => f.RocolaOsLatidoCopias(),
@@ -615,42 +615,5 @@ namespace Rocola
             return s;
         }
 
-        // ---------------------------------------------------------------- en la hoja Cadena (Ctrl+F4): la lista de las parejas
-        // Un boton en la tarjeta de la nueva que cambia las dos tarjetas por la de las copias (y vuelve); la lista de 8 en 8 con «Mas».
-        private void RocolaOsCopiasEnLaHoja(RocolaOsVentanaCtx x, Grupo pg, Tarjeta tCual, Tarjeta tNueva, BotonPlano bVer, Action<Action> alPintar)
-        {
-            Tarjeta t = new Tarjeta(); t.SetBounds(16, 4, 928, 568); t.Titulo = "LAS COPIAS REPETIDAS"; t.Acento = System.Drawing.Color.FromArgb(240, 200, 120); t.Visible = false;
-            pg.Controls.Add(t);
-            Rotulo lRes = new Rotulo(); lRes.SetBounds(16, 40, 896, 44); lRes.BackColor = System.Drawing.Color.Transparent; lRes.ForeColor = x.CTenue; lRes.Font = x.FDes;
-            Rotulo lLista = new Rotulo(); lLista.SetBounds(16, 88, 896, 420); lLista.BackColor = System.Drawing.Color.Transparent; lLista.ForeColor = x.CTexto; lLista.Font = x.FDes;
-            BotonPlano bMas = new BotonPlano(); bMas.SetBounds(16, 516, 440, 36); bMas.Font = x.FBot; bMas.Text = "Más parejas";
-            BotonPlano bVolver = new BotonPlano(); bVolver.SetBounds(472, 516, 440, 36); bVolver.Font = x.FBot; bVolver.Text = "Volver a la cadena";
-            t.Controls.Add(lRes); t.Controls.Add(lLista); t.Controls.Add(bMas); t.Controls.Add(bVolver);
-            int desde = 0; const int porPagina = 8;
-            Action pinta = delegate
-            {
-                List<RocolaOsCopias.Par> ps = RocolaOsCopias.Pares;
-                bVer.Text = "Copias repetidas: " + ps.Count + " parejas · ver la lista";
-                if (!t.Visible) return;
-                if (desde >= ps.Count) desde = 0;
-                lRes.Text = RocolaOsCopias.Resumen() + ".\nAl pedir la peor suena la mejor sin que se note (mismo nombre, portada, credito y estado). Bórrala o reemplázala si quieres." + (RocolaOsCopias.Va ? "" : " (Solo suena así con la cadena nueva.)");
-                StringBuilder sb = new StringBuilder();
-                for (int i = desde; i < ps.Count && i < desde + porPagina; i++)
-                {
-                    RocolaOsCopias.Par p = ps[i];
-                    sb.Append(i + 1).Append(". ").Append(Path.GetFileName(p.A)).Append("  y  ").Append(Path.GetFileName(p.B)).Append('\n')
-                      .Append("    ").Append(p.Por).Append('\n');
-                }
-                if (ps.Count == 0) sb.Append("Ninguna pareja todavía (se buscan de fondo: mismo titulo y artista, o el mismo ISRC).");
-                lLista.Text = sb.ToString();
-                bMas.Enabled = ps.Count > porPagina;
-                bMas.Invalidate(); bVolver.Invalidate();
-            };
-            bVer.Click += delegate { tCual.Visible = false; tNueva.Visible = false; t.Visible = true; desde = 0; RocolaOsCopias.Despierta(); pinta(); };
-            bVolver.Click += delegate { t.Visible = false; tCual.Visible = true; tNueva.Visible = true; pinta(); };
-            bMas.Click += delegate { desde += porPagina; pinta(); };
-            alPintar(pinta);
-            pinta();
-        }
     }
 }

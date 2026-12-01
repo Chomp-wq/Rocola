@@ -1,7 +1,7 @@
 // LA AURORA QUE VIBRA, opcion «G» de la presentacion del 27-11-2026 («la G es increible, esa sera»; maqueta aurora.html, drawFusion): la aurora de
 // hoy (sus 8 bandas, su forma de lomas que suben con las frecuencias, su filo de neon arriba y la raya del horizonte abajo) y POR DENTRO siete
 // lineas de luz que ondulan con la musica. Solo Rocola OS, solo la tarjeta (el dibujo por procesador sigue congelado). Funcion «aurora_vibra»
-// (rocola_os.txt, ENCENDIDA de fabrica; su interruptor esta en la hoja «Aurora» de Ctrl+F4; vale al siguiente arranque).
+// (rocola_os.txt, ENCENDIDA de fabrica; su interruptor esta en Ctrl+F3 -> Cielo -> Aurora y nebulosas; vale al siguiente arranque).
 //
 // LO QUE HACE (FASE11_aurora-vibra.md):
 //   - EL CUERPO es el de XP (AurMalla), tal cual (alfa .46+.48v: a la altura del .38+.42v de la maqueta).

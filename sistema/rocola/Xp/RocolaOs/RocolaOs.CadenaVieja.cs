@@ -3,7 +3,7 @@
 // plan, CADENA_NUEVA.md, «La cadena vieja borrada»). La cadena de XP, el modo billar viejo, su repaso de fondo y TODA la IA se borraron del
 // codigo (tambien de Codigo/). Lo de aqui es lo que queda en el disco: al arrancar (la llama el Arranca de «cadena_nueva», que va SIEMPRE,
 // tambien sin ROCOLA_OS), en su hilo:
-//   1. LOS DATOS DE LA CADENA VIEJA QUE YA NADIE LEE, A LA PAPELERA de Archivos de Ctrl+F4 (RocolaOs.Papelera.cs: se vacia sola a los 30 dias;
+//   1. LOS DATOS DE LA CADENA VIEJA QUE YA NADIE LEE, A LA PAPELERA de Archivos de Ctrl+F3 (Ctrl+F3 -> Archivos -> Papelera; RocolaOs.Papelera.cs: se vacia sola a los 30 dias;
 //      se pueden devolver). Una vez por version de la lista: rocola_cadena_vieja.txt («papelera=N»). La lista 1: el volumen parejo y la bitacora
 //      del billar viejo, la huella de Spotify del EQ automatico y el realce, TODOS los modelos de la IA (IAS/ y sueltos) y rocola_ia_hechas.txt; la
 //      carpeta IAS si queda vacia. La lista 2 (fase 2): lo del repaso borrado (rocola_afondo.txt: el repaso a fondo; rocola_calidad.txt: su
@@ -56,13 +56,13 @@ namespace Rocola
             RocolaOs.Hilo("cadena_vieja", delegate
             {
                 try { RocolaOsSpotifyNivela.CargaParaLeer(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "leer los niveles de Spotify de antes", ex); }
-                try { System.Threading.Thread.Sleep(3000); Form1.RocolaOsMigraAfinacionVieja(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "pasar la afinacion de Ctrl+F3 a la B", ex); }
+                try { System.Threading.Thread.Sleep(3000); Form1.RocolaOsMigraAfinacionVieja(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "pasar la afinacion de la ventana de XP a la B", ex); }
                 try { ALaPapelera(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "los datos de la cadena vieja a la papelera", ex); }
                 try { ApartaMaterialIa(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "apartar el material de la IA", ex); }
             });
         }
 
-        // ---------------------------------------------------------------- 1. a la papelera de Ctrl+F4
+        // ---------------------------------------------------------------- 1. a la papelera de Archivos (Ctrl+F3 -> Archivos -> Papelera)
         private static int VersionHecha()
         {
             try
@@ -98,9 +98,9 @@ namespace Rocola
                 RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "cadena vieja: no se pudieron mandar a la papelera " + string.Join(", ", fallas) + (mandadas.Count > 0 ? "; si: " + string.Join(", ", mandadas) : ""));
                 return;
             }
-            Form1.RocolaOsEscribeSeguro(RocolaOs.Datos(Archivo), "# los datos de la cadena de sonido vieja ya mandados a la papelera de Ctrl+F4 (RocolaOs/RocolaOs.CadenaVieja.cs)\npapelera="
+            Form1.RocolaOsEscribeSeguro(RocolaOs.Datos(Archivo), "# los datos de la cadena de sonido vieja ya mandados a la papelera de Archivos (Ctrl+F3 -> Archivos -> Papelera; RocolaOs/RocolaOs.CadenaVieja.cs)\npapelera="
                 + ListaPapelera.ToString(CultureInfo.InvariantCulture) + "\n");
-            RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "cadena vieja: " + (mandadas.Count == 0 ? "nada que mandar a la papelera" : "a la papelera de Ctrl+F4 (se vacia sola a los 30 dias): " + string.Join(", ", mandadas)));
+            RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "cadena vieja: " + (mandadas.Count == 0 ? "nada que mandar a la papelera" : "a la papelera de Archivos, Ctrl+F3 -> Archivos -> Papelera (se vacia sola a los 30 dias): " + string.Join(", ", mandadas)));
             if (mandadas.Count > 0) RocolaOsPapelera.PurgaDeFondo("los datos de la cadena vieja");
         }
         // las rutas de un patron («carpeta/nombre», con «*» solo en el nombre), que existan y sean archivos de verdad (no enlaces)
@@ -184,7 +184,7 @@ namespace Rocola
             for (int p = 0; p < RocolaOsBillar2Afinacion.Puntos; p++) if (a.Tiene(p)) return;
             RocolaOs.PonAjuste(RocolaOsBillar2.KPunto + "1", RocolaOsBillar2Afinacion.Texto(l));
             if (afinadoPonderacion == 0) RocolaOs.PonAjuste(RocolaOsBillar2.KPond, "A");
-            RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "cadena vieja: la afinacion de Ctrl+F3 (afinado_local=) paso como punto 1 de la del billar (la B): " + RocolaOsBillar2Afinacion.Texto(l));
+            RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "cadena vieja: la afinacion de XP (afinado_local=) paso como punto 1 de la del billar (la B): " + RocolaOsBillar2Afinacion.Texto(l));
         }
     }
 }

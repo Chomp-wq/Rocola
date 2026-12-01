@@ -1,4 +1,4 @@
-// ROCOLA OS (fase 11, la hoja Pantalla de Ctrl+F4): UNA PANTALLA DE KMS SIMULADA, SOLO PARA LAS PRUEBAS (FASE11_pantalla.md). Dibuja fuera
+// ROCOLA OS (fase 11, Ctrl+F3 -> Equipo -> El monitor): UNA PANTALLA DE KMS SIMULADA, SOLO PARA LAS PRUEBAS (FASE11_pantalla.md). Dibuja fuera
 // de pantalla como FueraDePantalla (Consola/Pantalla/Kms.cs: Mesa sin superficie y un framebuffer de OpenGL, que el compositor captura) y
 // hace de monitor y de controlador: sus modos, el automatico (el mismo Kms.ModoAutomatico), cambiar de modo (la textura del framebuffer a la
 // medida nueva; los que se le digan fallan como un drmModeSetCrtc que no acepta), la tabla de gamma y la matriz de color (no se ven en la

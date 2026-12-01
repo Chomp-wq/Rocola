@@ -1,4 +1,4 @@
-// ROCOLA OS (fase 11): LAS DOS PIEZAS PROPIAS DEL GESTOR DE ARCHIVOS DE CTRL+F4 (FASE11_navegador-archivos.md): la lista de una carpeta y el
+// ROCOLA OS (fase 11): LAS DOS PIEZAS PROPIAS DEL GESTOR DE ARCHIVOS (Ctrl+F3 -> Archivos) (FASE11_navegador-archivos.md): la lista de una carpeta y el
 // editor de texto. XP no tiene ni la una ni la otra en sus hojas (Ctrl+F2 usa una ListBox blanca de Windows), asi que se pintan como las
 // piezas de Ctrl+F3 (las tarjetas, los botones planos y los deslizadores de Form1.Ajustes.cs): el fondo azul oscuro de la tarjeta, el
 // contorno redondo con su borde, el renglon elegido en el color de acento, la letra de la hoja (y la de ancho fijo de XP, Courier New, en

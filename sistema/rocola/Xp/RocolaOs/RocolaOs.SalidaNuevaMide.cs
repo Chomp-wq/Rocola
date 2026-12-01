@@ -20,7 +20,7 @@
 // Si la entrada misma recorta (los escalones de arriba) o no llega senal, lo dice. La medida queda en rocola_medida_salida.txt (la de la salida
 // que usa la rocola) o rocola_medida_verde.txt (la verde de la placa): la hoja la ensena y los videos toman de ella el retraso del aparato
 // (su audio-delay medido, no calculado: RocolaOs.SalidaNuevaVideo.cs).
-// Desde la hoja de la salida nueva de Ctrl+F4 (con la salida nueva: el convertidor por su motor, la musica sigue su curso en silencio; la
+// Desde Ctrl+F3 -> Bocinas -> «Medir el convertidor…» (con la salida nueva: el convertidor por su motor, la musica sigue su curso en silencio; la
 // verde, abriendola aparte) o desde la consola de mantenimiento con «rocola-mide-dac» (= rocola-xp --mide-convertidor [--verde], con la rocola
 // cerrada: abre la tarjeta el mismo).
 using System;
@@ -935,7 +935,7 @@ namespace Rocola
             // se guarda la de la salida que usa la rocola (o la verde): la hoja la ensena y los videos toman su retraso
             SalidaNueva.Eleccion el = SalidaNueva.Elige();
             if (inf.Tonos.Count > 0 && (verde || (el != null && el.Pcm == salida))) { Guarda(inf); Console.WriteLine("(guardada en " + Archivo(inf.Que) + ")"); }
-            if (!double.IsNaN(inf.Techo) && !verde) Console.WriteLine("Para usarlo: en Ctrl+F4 -> Sonido -> la salida nueva -> «Medir el convertidor...» -> «Guardar el techo», o la orden «ajuste techo_dbtp=" + inf.Techo.ToString("0", CultureInfo.InvariantCulture) + "».");
+            if (!double.IsNaN(inf.Techo) && !verde) Console.WriteLine("Para usarlo: en Ctrl+F3 -> Bocinas -> «Medir el convertidor…» -> «Usar el tope propuesto», o la orden «ajuste techo_dbtp=" + inf.Techo.ToString("0", CultureInfo.InvariantCulture) + "».");
             return double.IsNaN(inf.Techo) ? 3 : 0;
         }
         private static void CuantizaConsola(float[] m, byte[] b, int f, int n, ref uint s)

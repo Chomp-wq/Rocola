@@ -16,7 +16,7 @@
 // bytes. Se anaden renglones y al leerla se compacta si sobra mas de un tercio.
 //
 // QUIEN LA LEE: la ganancia y la cadena (lo fijo de arriba), la sustitucion invisible por Spotify (RocolaOsFichas.SuenaPeor: danada, cortada o
-// falsa suena peor), la regla de las dos copias (otro agente: RocolaOsFichas.Valida y Puntos) y la hojita «Biblioteca» de Ctrl+F4.
+// falsa suena peor), la regla de las dos copias (otro agente: RocolaOsFichas.Valida y Puntos) y la hoja «La biblioteca» de Ctrl+F3 -> Sonido.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

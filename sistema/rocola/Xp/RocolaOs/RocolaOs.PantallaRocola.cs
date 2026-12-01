@@ -1,4 +1,4 @@
-// ROCOLA OS (fase 11, la hoja Pantalla de Ctrl+F4): LA PANTALLA DE LA ROCOLA CAMBIA DE MEDIDA con la rocola andando (otro modo del monitor:
+// ROCOLA OS (fase 11, Ctrl+F3 -> Equipo -> El monitor): LA PANTALLA DE LA ROCOLA CAMBIA DE MEDIDA con la rocola andando (otro modo del monitor:
 // RocolaOs/RocolaOs.Pantalla.cs, CambiaModoPantalla). Lo que en XP hace Windows al cambiar la resolucion (WM_DISPLAYCHANGE): la medida de la
 // pantalla (Screen.PrimaryScreen.Bounds y el refresco de GetDeviceCaps), la ventana maximizada que toma la pantalla nueva (su OnResize: XP se
 // reacomoda con LayoutControls, como con cualquier otra resolucion) y las ventanas que quedarian fuera, otra vez dentro (aqui las hojas se

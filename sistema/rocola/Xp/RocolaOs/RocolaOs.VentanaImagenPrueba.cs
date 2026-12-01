@@ -1,7 +1,10 @@
-// ROCOLA OS (fase 11): LA ORDEN DE PRUEBA DE LA HOJA «IMAGEN» (FASE11_hoja-imagen.md; la usa Pruebas/RocolaOs/imagen/prueba.sh).
+// ROCOLA OS: LA ORDEN DE PRUEBA DE LAS FECHAS PROPIAS (FASE11_hoja-imagen.md; la usa Pruebas/RocolaOs/imagen/prueba.sh).
 //   rocola-xp --prueba-imagen
-// Las fechas propias de rocola_fechas.txt (RocolaOs.VentanaImagenFechas.cs: leer, agregar, quitar, guardar) y las tablas de la hoja: que cada
-// clave de sus interruptores exista y sea de si/no (declarada por el cielo, la letra o el andamio) y que cada idea nombre una funcion de la hoja.
+// Las fechas propias de rocola_fechas.txt (RocolaOs.VentanaImagenFechas.cs: leer, agregar, quitar, guardar; las maneja Ctrl+F3 -> Cielo -> Clima y
+// fiestas, TUS FECHAS) y la letra en el cielo como funcion de si o no. Hasta el 1-12-2026 tambien comprobaba las cuatro tablas de interruptores
+// de la hoja «Imagen» de Ctrl+F4 (28 filas: que cada clave existiera y fuera de si o no, que cada idea nombrara su funcion y que ninguna idea de
+// cielo, fiestas, clima y vidrio faltara en la hoja): esas tablas se fueron con la hoja. `--prueba-unica` comprueba que la clave de cada mando de la
+// ventana nueva este declarada, pero ya no hay una cuenta de que las ideas de las cuatro funciones tengan todas su mando.
 // Escribe un renglon «BIEN ...» o «MAL ...» por comprobacion y sale con 0 si todas estan bien. Solo escribe en la carpeta de datos de la prueba
 // (ROCOLA_DATOS).
 using System;
@@ -72,44 +75,11 @@ namespace Rocola
                 Si("Guarda: otra vez sobre el de antes (cambia el archivo)", RocolaOsImagenFechas.Guarda(q) && RocolaOsImagenFechas.Lee() == q);
             }
             else Si("ROCOLA_DATOS puesto (sin el no se prueba el archivo)", false);
-            // ---- las tablas de la hoja ----
-            ImagenTablas(new[] { Form1.ImagenDia, Form1.ImagenFiestas, Form1.ImagenClima, Form1.ImagenVidrio });
+            // ---- la letra en el cielo ----
+            Si("La letra en el cielo (letra_cielo) es una funcion registrada de si o no", RocolaOs.Busca("letra_cielo") != null && RocolaOs.ClaveDe("letra_cielo") != null);
             Console.WriteLine();
             Console.WriteLine((mal == 0 ? "TODO BIEN: " : "FALLAN: ") + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
-        }
-
-        // cada fila: su clave esta declarada y es de si/no; la primera es su funcion (nombre de una funcion registrada), las demas dependen de ella
-        private static void ImagenTablas(Form1.ImagenFila[][] tablas)
-        {
-            int filas = 0; bool declaradas = true, madres = true, ideas = true, repetidas = false;
-            HashSet<string> vistas = new HashSet<string>();
-            foreach (Form1.ImagenFila[] t in tablas)
-            {
-                madres &= t[0].Funcion == null && RocolaOs.Busca(t[0].Clave) != null;
-                for (int i = 0; i < t.Length; i++)
-                {
-                    filas++;
-                    RocolaOsClave c = RocolaOs.ClaveDe(t[i].Clave);
-                    declaradas &= c != null && c.Vale("1") && c.Vale("0") && !c.Vale("2");
-                    if (!vistas.Add(t[i].Clave)) repetidas = true;
-                    if (i > 0) ideas &= t[i].Funcion == t[0].Clave;
-                }
-            }
-            Si("Tablas: " + filas + " interruptores, todas sus claves declaradas y de si o no (1 o 0)", declaradas && filas == 9 + 7 + 5 + 7);
-            Si("Tablas: la primera de cada grupo es una funcion registrada (cielo, fiestas, clima, vidrio) y las demas dependen de ella", madres && ideas);
-            Si("Tablas: ninguna clave repetida", !repetidas);
-            Si("Tablas: la letra en el cielo (letra_cielo) es una funcion registrada de si o no", RocolaOs.Busca(Form1.ImagenLetra.Clave) != null && RocolaOs.ClaveDe(Form1.ImagenLetra.Clave) != null);
-            // las 6+6+4+6 ideas del plan, todas en la hoja: las claves de las cuatro funciones menos la propia y menos ciudad_bar, bar_lat, bar_lon y la marca vidrio_luna_encendidos (30-11-2026)
-            foreach (string func in new[] { "cielo", "fiestas", "clima", "vidrio" })
-            {
-                RocolaOsFuncion fu = RocolaOs.Busca(func);
-                int n = 0;
-                foreach (RocolaOsClave c in fu.Claves) if (c.Nombre != "ciudad_bar" && c.Nombre != "bar_lat" && c.Nombre != "bar_lon" && c.Nombre != "vidrio_luna_encendidos" && c.Nombre != "lunas_especiales" && c.Nombre != "luna_sangre_rojo" && !c.Nombre.StartsWith("nebulosas_", StringComparison.Ordinal)) n++;   // (1-12-2026) las claves de las lunas especiales no tienen fila, y las de las nebulosas que siguen la musica van en la hojita «Aurora», no en la tabla de «Dia y noche»
-                int enHoja = 0;
-                foreach (Form1.ImagenFila[] t in tablas) if (t[0].Clave == func) enHoja = t.Length - 1;
-                Si("Tablas: «" + func + "»: las " + n + " ideas de su funcion estan todas en la hoja (" + enHoja + ")", n == enHoja);
-            }
         }
     }
 }

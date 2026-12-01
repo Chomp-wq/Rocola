@@ -3,7 +3,7 @@
 // guardadas para siempre»; FASE11_pantalla.md). Lo que no es dibujo: lo guardado (rocola_pantalla.txt), ponerlo al arrancar ANTES de pintar
 // (gancho g86 en Nativo/Anfitrion.cs), cambiar de modo con la rocola andando (la pantalla se acomoda como en XP a otra resolucion: la
 // ventana maximizada toma la medida nueva y XP se reacomoda, LayoutControls), la tabla de gamma y la matriz de color (Consola/Pantalla/Kms.cs,
-// IModosPantalla) y la vuelta sola a lo automatico. La hoja de Ctrl+F4 que lo maneja: RocolaOs/RocolaOs.VentanaPantalla.cs.
+// IModosPantalla) y la vuelta sola a lo automatico. Lo maneja Ctrl+F3 -> Equipo -> El monitor (RocolaOs/RocolaOs.UnicaEquipo.cs).
 //
 // SEGURIDAD (un modo mal puesto deja la rocola a oscuras):
 //   - un cambio de modo desde la hoja se prueba 15 s («¿Se ve bien?») y vuelve solo al anterior si nadie confirma; solo lo confirmado se
@@ -85,7 +85,7 @@ namespace Rocola
         internal string Texto()
         {
             StringBuilder sb = new StringBuilder();
-            sb.Append("# La pantalla de Rocola OS (Ctrl+F4 -> Pantalla). «rocola-pantalla auto» en la consola de mantenimiento lo borra.\n");
+            sb.Append("# La pantalla de Rocola OS (Ctrl+F3 -> Equipo -> El monitor). «rocola-pantalla auto» en la consola de mantenimiento lo borra.\n");
             foreach (string o in Otras) if (!o.StartsWith("# La pantalla de Rocola OS")) sb.Append(o).Append('\n');
             sb.Append("modo=").Append(Modo ?? "auto").Append('\n');
             if (Brillo != 0) sb.Append("brillo=").Append(Brillo.ToString(CultureInfo.InvariantCulture)).Append('\n');
@@ -315,7 +315,7 @@ namespace Rocola
             Registra(new RocolaOsFuncion
             {
                 Nombre = NombrePantalla,
-                Que = "la hoja Pantalla de Ctrl+F4: resolucion, hercios y colores del monitor (rocola_pantalla.txt)",
+                Que = "resolucion, hercios y colores del monitor (rocola_pantalla.txt; Ctrl+F3 -> Equipo -> El monitor)",
                 DeFabrica = true,
                 Arranca = f => ArrancaPantalla(),
                 Latido = f => LatidoPantalla(),

@@ -1,6 +1,6 @@
-// ROCOLA OS (fase 11): LAS FECHAS PROPIAS DE LA HOJA «IMAGEN» DE CTRL+F4 (FASE11_hoja-imagen.md): leer, agregar y quitar renglones de
-// rocola_fechas.txt (el formato, en RocolaOs.CieloFiestas.cs: «DD-MM;tipo;texto»). Solo texto: no pinta nada. La hoja agrega cumpleanos y
-// aniversarios y quita cualquier renglon; los demas tipos (fiesta, mensaje, fuegos, quitar) los deja tal cual y se editan en Ctrl+F4 -> Archivos.
+// ROCOLA OS (fase 11): LAS FECHAS PROPIAS (Ctrl+F3 -> Cielo -> Clima y fiestas, TUS FECHAS) (FASE11_hoja-imagen.md): leer, agregar y quitar renglones de
+// rocola_fechas.txt (el formato, en RocolaOs.CieloFiestas.cs: «DD-MM;tipo;texto»). Solo texto: no pinta nada. La ventana agrega cumpleanos y
+// aniversarios y quita cualquier renglon; los demas tipos (fiesta, mensaje, fuegos, quitar) los deja tal cual y se editan en Ctrl+F3 -> Archivos.
 // El archivo se cambia entero y de una vez (se escribe aparte y se renombra: un apagon deja el de antes o el nuevo); los comentarios («#»), los
 // renglones vacios y los que no valen se conservan donde estaban. El hilo del cielo lo vuelve a leer solo cuando cambia (RevisaFechas).
 using System;

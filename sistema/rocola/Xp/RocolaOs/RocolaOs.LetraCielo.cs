@@ -17,7 +17,7 @@
 //   - la letra del MP3 (sin tiempos), como Apple con la no sincronizada: todos los versos igual de visibles (0,85, sin desenfoque ni verso resaltado) y la
 //     columna se desliza despacio y continua, repartida por la duracion de la cancion;
 //   - «Letra: LRCLIB» (o «Letra: el MP3»), chiquito, abajo a la derecha del cielo;
-//   - no sale con el disco abierto, la pared, el buscador, la ayuda, Ctrl+F3/Ctrl+F4, la atraccion ni con un video: solo con el reposo abierto (idleBlend,
+//   - no sale con el disco abierto, la pared, el buscador, la ayuda, Ctrl+F3 (la ventana de ajustes), la atraccion ni con un video: solo con el reposo abierto (idleBlend,
 //     de 0,55 a 1); si se abre alguno con el reposo aun a la vista, se va en 0,15 s. No se atenua con la calma.
 //
 // COMO SE PINTA: cada verso se hornea UNA vez, en Prepara (fuera del cuadro; Direct3D no deja crear texturas con la escena abierta): el texto partido en

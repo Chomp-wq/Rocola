@@ -12,8 +12,22 @@ using Rocola.Nativo;
 
 namespace Rocola
 {
+    // LO QUE UN DIALOGO NECESITA PARA PARECERSE A LA VENTANA: las letras, los colores y la hoja sobre la que se abre. Lo arman UnicaVentanaCtx y UnicaCtxAntiguo
+    // (RocolaOs.UnicaEquipo.cs, UnicaCielo.cs) para los dialogos de siempre («¿Se ve bien?», las fechas, el editor de Archivos...), que lo piden con este nombre.
+    internal sealed class RocolaOsVentanaCtx
+    {
+        internal Hoja Dlg;
+        internal Letra FTit, FSub, FNom, FVal, FDes, FBot, FInt;
+        internal Color CTexto = Color.FromArgb(222, 230, 250), CTenue = Color.FromArgb(138, 149, 182), CApagado = Color.FromArgb(96, 104, 128),
+            CFondo = Color.FromArgb(11, 14, 32), CAviso = Color.FromArgb(255, 196, 96);
+    }
+
     public partial class Form1
     {
+        // GANCHO g85 (Codigo/Form1.cs, ProcessCmdKey): la ventana de Ctrl+F4 ya no existe; ahora no hace nada y la tecla sigue su camino. Se quita
+        // junto con su linea de Codigo/Form1.cs al juntar con el cambio de Ctrl+F3.
+        internal bool RocolaOsCtrlF4(Tecla keyData) { return false; }
+
         private void AbreUnica()
         {
             if (ajustesAbiertos || IsDisposed || Disposing) return;   // (un atajo reenviado no anida otra ventana)
@@ -205,7 +219,7 @@ namespace Rocola
                 string padreTitulo = s.Nombre;
                 try
                 {
-                    if (s.Falta) ts = new[] { UnicaTarjeta.Nueva("FALTA", s.Color, -1, UnicaFilas.Texto(() => "Esta sección todavía no está armada en la ventana nueva. Sus mandos siguen en Ctrl+F3 y Ctrl+F4.")) };
+                    if (s.Falta) ts = new[] { UnicaTarjeta.Nueva("FALTA", s.Color, -1, UnicaFilas.Texto(() => "Esta sección todavía no está armada en la ventana nueva. Vuelve en la siguiente version.")) };
                     else if (enHoja)
                     {
                         hojaActual = s.Hoja != null ? s.Hoja(F, Ctx, pila[pila.Count - 1]) : null;

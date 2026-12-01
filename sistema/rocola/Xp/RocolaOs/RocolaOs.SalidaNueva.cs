@@ -21,7 +21,7 @@
 //   - LA PROTECCION en 0 dBFS y la UNICA cuantizacion (el motor).
 //   - LOS VIDEOS POR LA ROCOLA (RocolaOs.SalidaNuevaVideo.cs): mpv deja su sonido en una tuberia que lee la rocola y sale por el mismo flujo,
 //     con su ganancia fija medida (sonoridad integrada con ffmpeg, una vez, de fondo) y el modo noche como la musica.
-//   - EN LA HOJA SONIDO DE CTRL+F4: la tarjeta, el formato y la frecuencia abiertos, el control por hardware, el volumen del dueno, la
+//   - EN CTRL+F3 -> BOCINAS: la tarjeta, el formato y la frecuencia abiertos, el control por hardware, el volumen del dueno, la
 //     proteccion y los videos (RocolaOs.SalidaNuevaHoja.cs), y la herramienta para MEDIR EL CONVERTIDOR (RocolaOs.SalidaNuevaMide.cs; tambien
 //     «rocola-xp --mide-convertidor» desde la consola de mantenimiento).
 using System;

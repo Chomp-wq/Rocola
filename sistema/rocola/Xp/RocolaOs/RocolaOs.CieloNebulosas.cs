@@ -2,7 +2,7 @@
 // la musica en color e intensidad»; aprobada la opcion 1 «Franja con nubes de color», reaccion FUERTE, de la maqueta CIELO_NOCHE/maqueta-nebulosas-y-luna.html).
 // Solo Rocola OS, solo la tarjeta (el dibujo por procesador sigue congelado). Funcion «cielo»: claves nebulosas_musica (encendida de fabrica),
 // nebulosas_reaccion (0 suave, 1 media, 2 fuerte; 2 de fabrica) y nebulosas_fuerza (40 a 160 %, 100 de fabrica); todas valen en vivo. Sus mandos: la
-// hoja «Aurora» de Ctrl+F4 (RocolaOs.AuroraVibraHoja.cs).
+// Ctrl+F3 -> Cielo -> Aurora y nebulosas (RocolaOs.UnicaCielo.cs).
 //
 // COMO ES (la pagina es la referencia de la cuenta y del aspecto):
 //   - DOS CAPAS dibujadas con ruido de valor (la misma hash, vn y fbm de la pagina): «franja» (una banda de gas con vetas oscuras y polvo de estrellas a lo largo de

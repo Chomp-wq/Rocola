@@ -69,7 +69,7 @@ namespace Rocola
         internal float Reposo;         // el reposo con musica (el estado extendido «AHORA SUENA»): 0 a 1
         internal double Ms, Dt;        // el reloj fino de la tarjeta (ms) y lo que paso desde el cuadro anterior (s, acotado a 0,25)
         internal float Calma;          // regla 5: 1 normal; 0,35 mientras alguien elige (baja en 0,4 s, vuelve en 3 s)
-        internal bool Eligiendo;       // alguien elige ahora (un boton hace menos de 15 s, o el buscador, la ayuda, la estrella, Ctrl+F3 o Ctrl+F4)
+        internal bool Eligiendo;       // alguien elige ahora (un boton hace menos de 15 s, o el buscador, la ayuda, la estrella o Ctrl+F3)
     }
 
     internal static partial class RocolaOsCielo
@@ -432,8 +432,6 @@ namespace Rocola
             return (float)(CalmaMinima + (1 - CalmaMinima) * s);
         }
         internal const int EligiendoSegundos = 15;
-        // Ctrl+F4 (y lo que abra otra hoja del dueno de Rocola OS) lo dice aqui mientras esta abierta: cuenta como «alguien elige» (regla 5)
-        internal static int HojasAbiertas;
 
         // ---------- «Ver como se veria» (§3): fecha, hora y clima forzados 30 s; no se guarda ----------
         private static long verHasta;          // (TickCount64; 0 = no)
@@ -442,7 +440,7 @@ namespace Rocola
         // (gancho g438, el raton se mueve mas de 4 px) lastInput lo pone el raton como una tecla; si antes de moverse no habia otra cosa nueva, se absorbe
         internal static void RatonMueve(DateTime antes, DateTime ahora) { if (verHasta > 0 && !verDesdeLaHoja && antes == verTecla) verTecla = ahora; }
         internal const int VerComoSegundos = 30;
-        // LO LLAMA la hoja «Imagen» de Ctrl+F4 (y el buzon, abajo): en la pantalla. local: la hora y fecha que se quiere ver (null: la de ahora);
+        // LO LLAMA Ctrl+F3 -> Cielo -> Probar (y el buzon, abajo): en la pantalla. local: la hora y fecha que se quiere ver (null: la de ahora);
         // clima: un tipo (RocolaOsClima.TipoDe; null o «»: el de ahora). Se quita solo a los 30 s, al tocar un boton (que no sea de la hoja) o con
         // QuitaVerComo (al cerrar la hoja). desdeLaHoja: las teclas no lo quitan (la hoja lleva las suyas; ella llama QuitaVerComo con las de
         // fuera y al cerrarse). Devuelve lo que se puso, para la hoja o el buzon.
@@ -551,11 +549,10 @@ namespace Rocola
     public partial class Form1
     {
         // LO QUE SABE XP DE SI ALGUIEN ELIGE (regla 5): un boton hace menos de 15 s (lastInput: teclas y raton), o el buscador, la estrella (la
-        // ayuda), Ctrl+F3 u otra hoja del dueno de Rocola OS (Ctrl+F4) abiertos. En la pantalla.
+        // ayuda) o la ventana de ajustes (Ctrl+F3, que pone ajustesAbiertos) abiertos. En la pantalla.
         internal bool RocolaOsCieloEligiendo()
         {
-            return (DateTime.Now - lastInput).TotalSeconds < RocolaOsCielo.EligiendoSegundos || searchOpen || ajustesAbiertos || AsistenteVisible
-                || Volatile.Read(ref RocolaOsCielo.HojasAbiertas) > 0;
+            return (DateTime.Now - lastInput).TotalSeconds < RocolaOsCielo.EligiendoSegundos || searchOpen || ajustesAbiertos || AsistenteVisible;
         }
         internal DateTime RocolaOsUltimaTecla() { return lastInput; }
         internal void RocolaOsRatonMueve(DateTime antes, DateTime ahora) { RocolaOsCielo.RatonMueve(antes, ahora); }   // (g438)
