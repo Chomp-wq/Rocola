@@ -5,16 +5,15 @@
 # Form1.Sonido.cs; los mismos 13 avisos.)
 # (20-11-2026, PORT_noche-nv.md: el modo noche para los vecinos corre 14 lineas las de Form1.Datos.cs y 122 las de Form1.Sonido.cs; los mismos 13.)
 # (21-11-2026, PORT_noche-nv.md: juntada noche-50, su arreglo de la subida corre 5 lineas mas las de Form1.Sonido.cs; los mismos 13.)
+# (1-12-2026: tras el borrado de la cadena vieja del 28-11-2026 y el derribo de la ventana de ajustes de XP -base 2789bd0- quedan estos 10;
+# se fueron los de Form1.DiagnosticoCompleto.cs, MedidasBitacora.cs y Rendimiento.cs que ya no salen, y los demas cambiaron de linea.)
 Codigo/FlotanteNLayer.cs(360): SYSLIB0054
-Codigo/Form1.Datos.cs(2407): SYSLIB0054
-Codigo/Form1.Datos.cs(2417): SYSLIB0054
-Codigo/Form1.Datos.cs(2483): SYSLIB0054
-Codigo/Form1.DiagnosticoCompleto.cs(371): SYSLIB0054
-Codigo/Form1.Sonido.cs(3397): SYSLIB0054
-Codigo/Form1.Sonido.cs(3415): SYSLIB0054
-Codigo/Form1.cs(375): CA2022
-Codigo/MedidasBitacora.cs(214): SYSLIB0054
+Codigo/Form1.Datos.cs(1523): SYSLIB0054
+Codigo/Form1.Datos.cs(1533): SYSLIB0054
+Codigo/Form1.Datos.cs(1599): SYSLIB0054
+Codigo/Form1.Sonido.cs(2190): SYSLIB0054
+Codigo/Form1.Sonido.cs(2208): SYSLIB0054
+Codigo/Form1.cs(374): CA2022
 Codigo/Mp3Ligero.cs(199): CA2022
 Codigo/Mp3Ligero.cs(233): SYSLIB0050
-Codigo/Rendimiento.cs(670): SYSLIB0054
 Plataforma/PruebasLinux.cs(98): CA2014

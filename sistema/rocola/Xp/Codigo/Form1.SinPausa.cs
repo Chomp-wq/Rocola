@@ -90,7 +90,7 @@ namespace Rocola
             // El lector de la siguiente lo abre por delante el calentador (MiraPorDelante). Si aun no esta, o
             // no conserva la disposicion conocida o excede trabajo de conversion, queda para PlayNext.
             string ruta = RutaQueSonaria(sig.Song.Path);
-            if (ruta == null || !lookahead.Cumple(ruta, delegate(IAudioSource l) { return Encadenado.MismoFormato(l.WaveFormat, s.WaveFormat) || RemuestreoContinuo.SePuede(l.WaveFormat, s.WaveFormat); }))
+            if (ruta == null || !lookahead.Cumple(ruta, delegate(IAudioSource l) { return Encadenado.MismoFormato(l.WaveFormat, s.WaveFormat) || RocolaOsSalidaNuevaRelevoConvierte(l.WaveFormat, s.WaveFormat); }))   // ROCOLA OS g445: (XP) if (ruta == null || !lookahead.Cumple(ruta, delegate(IAudioSource l) { return Encadenado.MismoFormato(l.WaveFormat, s.WaveFormat) || RemuestreoContinuo.SePuede(l.WaveFormat, s.WaveFormat); })) — con la salida nueva el relevo sin pausa solo sigue con el mismo formato: XP convertiria la siguiente a la frecuencia de la que suena con su limitador detras (ConvierteSalida); asi la de otra frecuencia abre su salida al acabar esta (en el motor, un cambio de fuente con la tarjeta abierta) y la convierte el motor, sin limitador (RocolaOs/RocolaOs.SalidaNueva.cs; sin ella, lo de XP)
                 return;
             double[] tablaConversion = null;
             if (!lookahead.Cumple(ruta, delegate(IAudioSource l) {
@@ -131,7 +131,7 @@ namespace Rocola
             // Y la siguiente, sin su fundido de entrada: la onda sigue sin corte (Form1.Sonido.cs, FadeProvider).
             if (entera && SiguienteDelDisco(nowPlaying, sig) && c.Fundido != null) c.Fundido.SinEntrada();
             // Si acaba entera, la siguiente sigue con la memoria de sus filtros: el cambio no se oye (SigueA).
-            if (entera && lector.WaveFormat.SampleRate == cadenaSonando.Lector.WaveFormat.SampleRate) { SigueA(c, cadenaSonando); HeredaLocal(c, cadenaSonando); }
+            if (entera && lector.WaveFormat.SampleRate == cadenaSonando.Lector.WaveFormat.SampleRate) { SigueA(c, cadenaSonando); }   // ROCOLA OS g589: (XP) if (entera && lector.WaveFormat.SampleRate == cadenaSonando.Lector.WaveFormat.SampleRate) { SigueA(c, cadenaSonando); HeredaLocal(c, cadenaSonando); } — el disco continuo sigue con la memoria de la cadena nueva (RocolaOs, g461); lo que el modo billar viejo heredaba se borro el 28-11-2026
         }
 
         // La siguiente ya suena. Lo mira el temporizador de la animacion (cada 42 ms): el relevo se recoge
@@ -232,7 +232,7 @@ namespace Rocola
         {
             CadenaCancion p = cadenaPreparada;
             cadenaPreparada = null;
-            secuencia = null; cadenaSonando = null; tapMedido = null;
+            secuencia = null; cadenaSonando = null;   // ROCOLA OS g590: (XP) secuencia = null; cadenaSonando = null; tapMedido = null; — sin la medida en vivo de la cadena de XP (se borro el 28-11-2026: la cadena nueva mide con lo suyo)
             return p != null ? p.Lector : null;
         }
 
@@ -243,7 +243,7 @@ namespace Rocola
         // cambio, y el del grave en mono deja un golpe en el grave que se oye. Lo toman en su primera lectura.
         private static void SigueA(CadenaCancion nueva, CadenaCancion vieja)
         {
-            if (nueva == null || vieja == null) return;
+            if (nueva == null || vieja == null || RocolaOsCadenaNuevaSigue(nueva, vieja)) return;   // ROCOLA OS g461: (XP) if (nueva == null || vieja == null) return; — el disco continuo con una cadena de sonido nueva lo hace Rocola OS (cada pieza con la suya; entre una nueva y una de XP nada se hereda: RocolaOs/RocolaOs.CadenaNueva.cs); entre dos de XP, false y lo de XP
             // Convertidas a la frecuencia de la salida: el convertidor y su limitador, tambien (SinPausa.cs).
             if (nueva.Conversion != null && vieja.Conversion != null) nueva.Conversion.Sigue(vieja.Conversion);
         }
@@ -251,7 +251,7 @@ namespace Rocola
         // picos que la conversion pueda dejar. El cebado que queda es el de ese limitador.
         private static void ConvierteSalida(CadenaCancion c, NAudio.Wave.WaveFormat a, double[] tabla)
         {
-            RemuestreoContinuo r = new RemuestreoContinuo(c.Salida, a, c.Retardo, tabla);
+            RemuestreoContinuo r = new RemuestreoContinuo(c.Salida, a, c.Retardo, tabla); if (RocolaOsConvierteSinLimitador(c, r)) return;   // ROCOLA OS g464: (XP) RemuestreoContinuo r = new RemuestreoContinuo(c.Salida, a, c.Retardo, tabla); — con una cadena de sonido nueva y la salida de hoy (la nueva ya no convierte aqui: g441, g445), la conversion de frecuencia va sin el limitador de pico real de XP detras (RocolaOs/RocolaOs.CadenaNueva.cs); con una de XP, false y lo de XP
         }
 
         // ¿'b' es la pista que sigue a 'a' en el MISMO disco? (un disco TOP junta canciones de discos distintos)

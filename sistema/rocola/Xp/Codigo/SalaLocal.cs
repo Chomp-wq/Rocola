@@ -102,9 +102,9 @@ namespace Rocola
             internal int Cebado;
             private int cebadoPorPasar;
 
-            public SalaLocal(ISampleProvider s, LevelTap volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb, int graves, int agudos)
+            public SalaLocal(ISampleProvider s, object volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb, int graves, int agudos)   // ROCOLA OS g591: (XP) public SalaLocal(ISampleProvider s, LevelTap volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb, int graves, int agudos) — sin el LevelTap de la cadena de XP (se borro el 28-11-2026): la cadena nueva la usa solo para los graves de noche, con todo lo demas en 0
             {
-                src = s; tap = volumen;
+                src = s;   // ROCOLA OS g592: (XP) src = s; tap = volumen; — sin el LevelTap de la cadena de XP (se borro el 28-11-2026): el volumen general ya no se lee de ahi
                 tasa = s.WaveFormat.SampleRate; canales = s.WaveFormat.Channels;
                 vale = (canales == 1 || canales == 2) && tasa >= 8000;
                 claridadOn = conClaridad; suavesOn = conSuaves;
@@ -434,7 +434,7 @@ namespace Rocola
             if (w == null) return;
             Action suelta = delegate   // EN LINUX: Action (en XP, MethodInvoker de WinForms: el mismo delegado sin argumentos)
             {
-                if (object.ReferenceEquals(pruebaSalida, w)) { pruebaSalida = null; pruebaSonando = null; bandaSonando = null; }
+                if (object.ReferenceEquals(pruebaSalida, w)) { pruebaSalida = null; pruebaSonando = null; }   // ROCOLA OS g609: (XP) if (object.ReferenceEquals(pruebaSalida, w)) { pruebaSalida = null; pruebaSonando = null; bandaSonando = null; } — sin el ruido por bandas de afinar el local de Ctrl+F3 (se borro el 28-11-2026; el de la B esta en Ctrl+F4 -> Billar)
                 try { w.PlaybackStopped -= PruebaAcabo; } catch { }
                 try { w.Dispose(); } catch { }
             };
@@ -446,7 +446,7 @@ namespace Rocola
         internal void ParaPruebaBocinas()
         {
             IWavePlayer w = pruebaSalida;
-            pruebaSalida = null; pruebaSonando = null; bandaSonando = null;   // (y el ruido por bandas de afinar el local)
+            pruebaSalida = null; pruebaSonando = null;   // ROCOLA OS g610: (XP) pruebaSalida = null; pruebaSonando = null; bandaSonando = null;   // (y el ruido por bandas de afinar el local) — sin el ruido por bandas de afinar el local de Ctrl+F3 (se borro el 28-11-2026)
             if (w == null) return;
             try { w.PlaybackStopped -= PruebaAcabo; } catch { }
             try { w.Stop(); } catch { }

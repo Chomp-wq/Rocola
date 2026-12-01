@@ -181,7 +181,7 @@ grep -v '^#' "$RO/avisos-base.txt" | sed "s|^|$X/|; s|(\([0-9]*\)): \(.*\)$|(\1,
 si "los avisos de la base: BIEN" test "$(veredicto avisos "$F/compila.log" "$RO/avisos-base.txt" "$X")" = BIEN
 echo "$X/Codigo/Form1.cs(12,3): warning CS0001: nuevo [x.csproj]" >> "$F/compila.log"
 si "un aviso nuevo: MAL" test "$(veredicto avisos "$F/compila.log" "$RO/avisos-base.txt" "$X")" = MAL
-si "Codigo/ con las mismas lineas y CRLF que la base fc7b667 (esta copia)" test "$(veredicto codigo "$X" fc7b667)" = BIEN
+si "Codigo/ con las mismas lineas y CRLF que la base 2789bd0 (esta copia)" test "$(veredicto codigo "$X" 2789bd0)" = BIEN   # (1-12-2026: la base del derribo de la ventana de XP; fc7b667 dejo de valer el 28-11-2026)
 
 # ---- los guiones ----
 echo "== los guiones"

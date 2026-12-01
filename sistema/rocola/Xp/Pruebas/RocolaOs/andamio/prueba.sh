@@ -52,7 +52,7 @@ if [[ " $partes " == *" ganchos "* ]]; then
   python3 "$GP" > "$W/ganchos.txt" 2>&1; r=$?
   sed 's/^/   /' "$W/ganchos.txt"
   si "ganchos.py con el manifiesto: sale con 0 y TODO BIEN" test $r = 0 -a "$(tail -1 "$W/ganchos.txt")" = "TODO BIEN"
-  si "ganchos.py: los 93 archivos de Codigo/ comparados con la base" contiene "$W/ganchos.txt" "93 archivos comparados con 966740d"   # (fase 2 del borrado, 28-11-2026: la base es 966740d, 8c8cba0 sin la cadena vieja; en la junta 4: la base es 8c8cba0; en la junta 3, d5bc2b0; en la junta 2, 69e6547)
+  si "ganchos.py: los 91 archivos de Codigo/ comparados con la base" contiene "$W/ganchos.txt" "91 archivos comparados con 2789bd0"   # (1-12-2026: la base del derribo de la ventana de XP; antes 93 con 966740d)   # (fase 2 del borrado, 28-11-2026: la base es 966740d, 8c8cba0 sin la cadena vieja; en la junta 4: la base es 8c8cba0; en la junta 3, d5bc2b0; en la junta 2, 69e6547)
   # manifiestos estropeados a proposito (con --manifiesto): cada uno tiene que salir con 1 y decir por que
   estropea() {   # NOMBRE "lo que tiene que decir" PROGRAMA_DE_AWK
     local n="$1" dice="$2"; awk -F'\t' -v OFS='\t' "$3" "$M" > "$W/m-$n.tsv"
@@ -61,7 +61,7 @@ if [[ " $partes " == *" ganchos "* ]]; then
   }
   estropea movido "SE MOVIO" '$1=="g06"{$3=$3+1} {print}'
   estropea falta "y no esta en el manifiesto" '$1!="g07"{print}'
-  estropea antes "NO queda como en 966740d" '$1=="g13"{$4=$4"x"} {print}'
+  estropea antes "NO queda como en 2789bd0" '$1=="g13"{$4=$4"x"} {print}'
   estropea marca "no lleva su marca" '$1=="g07"{$1="g9999"} {print}'
   estropea repetido "esta dos veces" '{print} $1=="g06"{print}'
   estropea fuera "en Nativo/Form1.Ventana.cs no esta la linea" '$1=="g22"{$5=$5" "} {print}'
