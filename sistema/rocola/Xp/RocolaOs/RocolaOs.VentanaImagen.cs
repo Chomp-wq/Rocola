@@ -22,15 +22,17 @@ namespace Rocola
             using (Rocola.Nativo.Letra fm = Rocola.Nativo.Letra.EnPuntos(Letras.AnchoFijo, 11f))
             {
                 q.Text = "Rocola OS - " + titulo;
-                q.ClientSize = new Size(600, 230);
+                // (1-12-2026) la pregunta puede ocupar dos renglones (la de la luna de sangre y las de las coordenadas se cortaban): el dialogo crece lo que pida
+                int mas = Math.Max(0, TextoGdi.Mide(texto ?? "", x.FSub, new Size(556, 100000), BanderasGdi.Partir | BanderasGdi.CajaTexto).Height + 1 - 20);
+                q.ClientSize = new Size(600, 230 + mas);
                 q.BackColor = x.CFondo; q.Font = x.FSub;
                 Rotulo lT = new Rotulo(); lT.SetBounds(22, 14, 556, 28); lT.BackColor = Color.Transparent; lT.ForeColor = Color.FromArgb(232, 238, 255); lT.Font = x.FTit; lT.Text = titulo;
-                Rotulo lD = new Rotulo(); lD.SetBounds(24, 48, 556, 20); lD.BackColor = Color.Transparent; lD.ForeColor = x.CTenue; lD.Font = x.FSub; lD.Text = texto; lD.UseMnemonic = false;
-                RocolaOsEditor ed = new RocolaOsEditor(); ed.UnRenglon = true; ed.Tope = 120; ed.Letra = fm; ed.SetBounds(22, 76, 556, 40); ed.TabIndex = 0;
+                Rotulo lD = new Rotulo(); lD.SetBounds(24, 48, 556, 20 + mas); lD.BackColor = Color.Transparent; lD.ForeColor = x.CTenue; lD.Font = x.FSub; lD.Text = texto; lD.UseMnemonic = false;
+                RocolaOsEditor ed = new RocolaOsEditor(); ed.UnRenglon = true; ed.Tope = 120; ed.Letra = fm; ed.SetBounds(22, 76 + mas, 556, 40); ed.TabIndex = 0;
                 ed.Texto = inicial; ed.AlFinal();
-                Rotulo lE = new Rotulo(); lE.SetBounds(24, 122, 556, 34); lE.BackColor = Color.Transparent; lE.ForeColor = x.CAviso; lE.Font = x.FDes; lE.UseMnemonic = false;
-                BotonPlano bNo = new BotonPlano(); bNo.SetBounds(22, 168, 270, 40); bNo.Font = x.FBot; bNo.TabIndex = 2; bNo.Text = "Cancelar";
-                BotonPlano bSi = new BotonPlano(); bSi.SetBounds(308, 168, 270, 40); bSi.Font = x.FBot; bSi.TabIndex = 1; bSi.Text = si;
+                Rotulo lE = new Rotulo(); lE.SetBounds(24, 122 + mas, 556, 34); lE.BackColor = Color.Transparent; lE.ForeColor = x.CAviso; lE.Font = x.FDes; lE.UseMnemonic = false;
+                BotonPlano bNo = new BotonPlano(); bNo.SetBounds(22, 168 + mas, 270, 40); bNo.Font = x.FBot; bNo.TabIndex = 2; bNo.Text = "Cancelar";
+                BotonPlano bSi = new BotonPlano(); bSi.SetBounds(308, 168 + mas, 270, 40); bSi.Font = x.FBot; bSi.TabIndex = 1; bSi.Text = si;
                 bSi.Relleno = Color.FromArgb(30, 96, 70); bSi.Borde = Color.FromArgb(72, 182, 132);
                 Action acepta = delegate
                 {
