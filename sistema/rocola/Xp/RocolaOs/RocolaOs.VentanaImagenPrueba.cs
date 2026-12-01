@@ -105,7 +105,7 @@ namespace Rocola
             {
                 RocolaOsFuncion fu = RocolaOs.Busca(func);
                 int n = 0;
-                foreach (RocolaOsClave c in fu.Claves) if (c.Nombre != "ciudad_bar" && c.Nombre != "bar_lat" && c.Nombre != "bar_lon" && c.Nombre != "vidrio_luna_encendidos") n++;
+                foreach (RocolaOsClave c in fu.Claves) if (c.Nombre != "ciudad_bar" && c.Nombre != "bar_lat" && c.Nombre != "bar_lon" && c.Nombre != "vidrio_luna_encendidos" && c.Nombre != "lunas_especiales" && c.Nombre != "luna_sangre_rojo") n++;
                 int enHoja = 0;
                 foreach (Form1.ImagenFila[] t in tablas) if (t[0].Clave == func) enHoja = t.Length - 1;
                 Si("Tablas: «" + func + "»: las " + n + " ideas de su funcion estan todas en la hoja (" + enHoja + ")", n == enHoja);

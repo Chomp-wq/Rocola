@@ -50,5 +50,6 @@
   <ItemGroup>
     <EmbeddedResource Include="RocolaOs/Recursos/luna-color.jpg" LogicalName="luna-color.jpg" />
     <EmbeddedResource Include="RocolaOs/Recursos/luna-relieve.png" LogicalName="luna-relieve.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/eclipses.tsv" LogicalName="eclipses.tsv" />
   </ItemGroup>
 </Project>

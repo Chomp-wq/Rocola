@@ -17,7 +17,7 @@ using System.Runtime.CompilerServices;
 
 namespace Rocola
 {
-    internal sealed class RocolaOsCieloLuna : RocolaOsCieloPintor
+    internal sealed partial class RocolaOsCieloLuna : RocolaOsCieloPintor
     {
         internal RocolaOsCieloLuna() { Quien = "DN3 la luna"; Orden = RocolaOsCieloOrden.Luna; }
         private bool toma, esB;
@@ -129,6 +129,7 @@ namespace Rocola
             RocolaOsCieloFoto f = Foto;
             if (f == null || !f.Cielo || NucleoCaido) return deXp;
             if (!lunaPorFechaLeida) { lunaPorFechaLeida = true; lunaPorFecha = Environment.GetEnvironmentVariable("ROCOLA_CIELO_LUNA") == "1"; }
+            if (f.Esp != null && f.Esp.FaseFija) return 0.5;   // (lunas especiales: sangre de «Tus fechas» o forzada: la luna se ve llena)
             return f.VerComo || lunaPorFecha ? f.LunaFase : deXp;
         }
     }
@@ -149,13 +150,21 @@ namespace Rocola
             if (ilum < Form1.LunaMinima) return;
             float atenua = 0.6f + 0.4f * Math.Max(0f, Math.Min(1f, Dim));   // como XP: menos que las estrellas al navegar
             uint ha = (uint)Math.Max(0, Math.Min(255, (int)(70.0 * ilum * atenua * alfaHalo)));
-            if (recorta) RocolaOsCieloAstros.Halo(stars, true, cx, cy, r * 2.6f, 0xC8D2EB, (float)(70.0 * ilum * atenua * alfaHalo / 255.0), 2f, yTop, yBot);
-            else if (ha > 0) stars.DrawGlow(cx, cy, r * 2.6f, (ha << 24) | 0x00C8D2EBu);
+            // (lunas especiales) la luna dorada (solo la B, en su camino real): el halo y el disco se tinen de dorado bajo 12 grados; sin lunas especiales, oro = 0 y todo igual
+            RocolaOsCieloFoto fo = RocolaOsCielo.Foto; float oro = recorta && fo != null && fo.Esp != null ? fo.Esp.Oro : 0f;
+            uint haloRgb = 0xC8D2EBu, discoRgb = 0x00FFFFFFu;
+            if (oro > 0f)
+            {
+                haloRgb = ((uint)(0xC8 + (0xFF - 0xC8) * oro) << 16) | ((uint)(0xD2 + (0xB0 - 0xD2) * oro) << 8) | (uint)(0xEB + (0x5A - 0xEB) * oro);
+                discoRgb = (0xFFu << 16) | ((uint)(255f - 51f * oro) << 8) | (uint)(255f - 127f * oro);   // verde x 0,8 y azul x 0,5 a 0 grados
+            }
+            if (recorta) RocolaOsCieloAstros.Halo(stars, true, cx, cy, r * 2.6f, haloRgb, (float)(70.0 * ilum * atenua * alfaHalo / 255.0), 2f, yTop, yBot);
+            else if (ha > 0) stars.DrawGlow(cx, cy, r * 2.6f, (ha << 24) | (haloRgb & 0x00FFFFFFu));
             uint a = (uint)Math.Max(0, Math.Min(255, (int)(255f * atenua * alfa)));
             if (a == 0) return;
             float y0 = cy - r, y1 = cy + r, ya = Math.Max(y0, yTop), yb = Math.Min(y1, yBot);
             if (!(yb > ya)) return;
-            SetTexQuadA(RocolaOsLunaQuad, cx - r, ya, cx + r, yb, lunaCieloU, lunaCieloV, (a << 24) | 0x00FFFFFFu);
+            SetTexQuadA(RocolaOsLunaQuad, cx - r, ya, cx + r, yb, lunaCieloU, lunaCieloV, (a << 24) | discoRgb);
             float va = lunaCieloV * (ya - y0) / (y1 - y0), vb = lunaCieloV * (yb - y0) / (y1 - y0);
             RocolaOsLunaQuad[0].V = RocolaOsLunaQuad[1].V = RocolaOsLunaQuad[3].V = va;
             RocolaOsLunaQuad[2].V = RocolaOsLunaQuad[4].V = RocolaOsLunaQuad[5].V = vb;

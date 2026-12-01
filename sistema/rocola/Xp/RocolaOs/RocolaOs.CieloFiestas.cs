@@ -11,6 +11,7 @@
 //                                                   final del texto, sus colores («12-10;fiesta;Mi fiesta|#ff0000,#ffffff»)
 //   quitar        «31-10;quitar;muertos»            quita esa fiesta del calendario en esa fecha (su clave: abajo); sin texto, todas las de ese dia
 //   mensaje       «16-09;mensaje;¡Viva México!»     el mensaje del escaparate de ese dia (FI5) en lugar del de fabrica (varios: se turnan)
+//   sangre        «21-01;sangre;»  esa noche (de las 19:00 a las 6:00 del dia siguiente) la luna es de sangre, entrando y saliendo en 10 minutos (lunas especiales)
 //   fuegos        «15-09;fuegos;23:00» o «;no»       la hora de los fuegos de ese dia (FI4), o sin fuegos
 using System;
 using System.Collections.Generic;
@@ -50,7 +51,7 @@ namespace Rocola
         internal readonly string[] Malos;   // los renglones que no valieron (para la bitacora)
         internal static readonly RocolaOsFechasArchivo Vacio = new RocolaOsFechasArchivo(new Renglon[0], new string[0]);
         private RocolaOsFechasArchivo(Renglon[] r, string[] m) { Renglones = r; Malos = m; }
-        internal static readonly string[] Tipos = { "cumple", "aniversario", "fiesta", "quitar", "mensaje", "fuegos" };
+        internal static readonly string[] Tipos = { "cumple", "aniversario", "fiesta", "quitar", "mensaje", "fuegos", "sangre" };
 
         // LEE EL TEXTO DEL ARCHIVO (sin tocar el disco: el texto ya leido). Nunca lanza.
         internal static RocolaOsFechasArchivo Lee(string texto)

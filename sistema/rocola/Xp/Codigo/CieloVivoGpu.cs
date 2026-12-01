@@ -60,7 +60,7 @@ namespace Rocola
         // Donde va y de que tamano (centro y radio en pixeles): arriba a la derecha, en el cielo.
         internal static void SitioLuna(int w, int h, out float cx, out float cy, out float r)
         {
-            r = Math.Max(12f, h * 0.042f);
+            r = Math.Max(12f, h * 0.042f) * RocolaOsLunaEscala();   // ROCOLA OS g654: (XP) r = Math.Max(12f, h * 0.042f); — lunas especiales: el tamano de la luna sigue su distancia real (1 sin ROCOLA_OS, sin cielo vivo, sin luna_real o con lunas_especiales apagada)
             cx = w * 0.83f; cy = Math.Max(r + 4f, h * 0.22f);
         }
 

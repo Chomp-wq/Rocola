@@ -36,6 +36,7 @@ namespace Rocola
         internal DateTime Local;              // la hora del cielo (local del sistema: la del bar)
         internal DateTime Utc;
         internal bool LunaReal;               // luna_real: la luna de verdad (RocolaOs.CieloLunaReal.cs)
+        internal RocolaOsLunaEsp Esp;         // las lunas especiales (RocolaOs.CieloLunasEspeciales.cs): null si no van
         internal bool VerComo;                // «Ver como se veria» puesto (hora, fecha o clima forzados 30 s)
         internal bool Salto;                  // esta foto salta (empieza o acaba «Ver como se veria»): el cuadro la funde en 1,5 s y no en 1 s
         internal double Lat, Lon; internal string Lugar = ""; internal int Ciudad;   // Ciudad: ciudad_bar (0 automatica)
@@ -128,6 +129,8 @@ namespace Rocola
                     RocolaOsClave.SiNo("sol", true, true, "DN2: el sol cruza el cielo, siempre detras de todo"),
                     RocolaOsClave.SiNo("luna_camino", true, true, "DN3: la luna en su camino real (1, de fabrica desde el 30-11-2026) o en su sitio de XP con su fase real (0)"),
                     RocolaOsClave.SiNo("luna_real", true, true, "la luna de verdad: el mapa real de la luna (NASA) con relieve y sin disco oscuro (1, de fabrica desde el 1-12-2026) o la luna de XP (0)"),
+                    RocolaOsClave.SiNo("lunas_especiales", true, true, "las lunas especiales (con luna_real): luna de sangre y eclipses en sus fechas, superluna y luna dorada"),
+                    RocolaOsClave.Entero("luna_sangre_rojo", 70, 0, 100, true, "cuanto se tine el cielo de rojo en una luna de sangre (0 a 100; 70 de fabrica)"),
                     RocolaOsClave.SiNo("estrellas_anochecer", true, true, "DN4: las estrellas se encienden de una en una al anochecer"),
                     RocolaOsClave.SiNo("horizonte_hora", true, true, "DN5: la raya del horizonte con la luz de la hora"),
                     RocolaOsClave.SiNo("nubes", true, true, "DN6: nubes pintadas con la luz del sol o de la luna"),
@@ -342,6 +345,7 @@ namespace Rocola
             if (c != null && lugarOk && c.Vigente(DateTime.UtcNow)) { f.Clima = c; f.ClimaSabido = true; }
             // el calendario (lo de hoy, con rocola_fechas.txt ya leido por el hilo)
             f.Hoy = RocolaOsCalendario.De(f.Local, Fechas);
+            f.Esp = RocolaOsCieloLunaEsp.Calcula(f);
             return f;
         }
         internal static string Resumen(RocolaOsCieloFoto f)

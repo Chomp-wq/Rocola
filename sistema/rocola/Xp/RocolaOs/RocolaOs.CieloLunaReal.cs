@@ -101,7 +101,9 @@ namespace Rocola
 
         // LA LUNA REAL de esa fase (0 nueva, 0,25 cuarto creciente con la luz a la derecha, 0,5 llena, 0,75 cuarto menguante: la misma fase y el mismo
         // lado de la luz que HorneaLuna de XP: sol = (sin 2 pi fase, 0, -cos 2 pi fase)). null si los mapas no estan.
-        internal static SKBitmap Hornea(int lado, double fase)
+        internal static SKBitmap Hornea(int lado, double fase) { return Hornea(lado, fase, null); }
+        // con la sombra de la Tierra de un eclipse (RocolaOsLunaEsp: centro en radios de la luna y fraccion cubierta; las lunas especiales, RocolaOs.CieloLunasEspeciales.cs)
+        internal static SKBitmap Hornea(int lado, double fase, RocolaOsLunaEsp esp)
         {
             if (!CargaMapas()) return null;
             if (lado < 8) lado = 8;
@@ -115,6 +117,7 @@ namespace Rocola
             int K = (int)Math.Ceiling(paso); if (K < 1) K = 1; if (K > 4) K = 4;
             double ancho = K > 1 ? paso : 0.0;
             double mitad = LadoMapa * 0.5;
+            bool sombra = esp != null && esp.Sombra; double scx = sombra ? esp.Cx : 0, scy = sombra ? esp.Cy : 0, sw = sombra ? esp.Cubierta : 0;
             for (int y = 0; y < lado; y++)
                 for (int x = 0; x < lado; x++)
                 {
@@ -142,9 +145,21 @@ namespace Rocola
                     double I = Sm(-0.02, 0.1, mu) * Math.Min(1.12, 0.5 * ls + 0.5 * Math.Pow(m0, 0.5)) * 1.12, a = Sm(-0.03, 0.13, bas);
                     double al = mg / 255.0, ae = (1.0 - a) * es * al, at = a + ae;
                     if (at <= 0.0) continue;
-                    double cr = (Rev(mr / 255.0 * I) * 255.0 * a + 150.0 * ae) / at;
-                    double cg = (Rev(mg / 255.0 * 0.995 * I) * 255.0 * a + 172.0 * ae) / at;
-                    double cb = (Rev(mb / 255.0 * 0.975 * I) * 255.0 * a + 215.0 * ae) / at;
+                    double r0 = Rev(mr / 255.0 * I) * 255.0, g0 = Rev(mg / 255.0 * 0.995 * I) * 255.0, b0 = Rev(mb / 255.0 * 0.975 * I) * 255.0;
+                    if (sombra)
+                    {
+                        // dentro de la sombra de la Tierra (borde suave): negro rojizo si solo toca, cobrizo (la «sangre» de la maqueta, mas clara hacia un borde) cuanto mas entra
+                        double s = Sm(2.74, 2.5, Math.Sqrt((ux - scx) * (ux - scx) + (uy - scy) * (uy - scy)));
+                        if (s > 0)
+                        {
+                            double gg = ux * 0.6 - uy * 0.8, f = 0.4 + 0.2 * gg, g1 = gg > 0 ? gg : 0;
+                            double tr = 0.2 + (f - 0.2) * sw, tg = 0.07 + (f * (0.36 + 0.14 * g1) - 0.07) * sw, tb = 0.05 + (f * (0.2 + 0.07 * g1) - 0.05) * sw;
+                            r0 *= 1 + s * (tr - 1); g0 *= 1 + s * (tg - 1); b0 *= 1 + s * (tb - 1);
+                        }
+                    }
+                    double cr = (r0 * a + 150.0 * ae) / at;
+                    double cg = (g0 * a + 172.0 * ae) / at;
+                    double cb = (b0 * a + 215.0 * ae) / at;
                     double alfa = at * cov; if (alfa > 1.0) alfa = 1.0;
                     px[y * lado + x] = (Cuantiza(alfa * 255.0) << 24) | (Cuantiza(cr) << 16) | (Cuantiza(cg) << 8) | Cuantiza(cb);
                 }
@@ -152,9 +167,9 @@ namespace Rocola
             return bm;
         }
         // el horno que usa el gancho g653: la de verdad si 'usa' y los mapas estan; si no, Form1.HorneaLuna de XP, tal cual
-        internal static SKBitmap Horno(bool usa, int lado, double fase, out bool real)
+        internal static SKBitmap Horno(bool usa, int lado, double fase, RocolaOsLunaEsp esp, out bool real)
         {
-            SKBitmap b = usa ? Hornea(lado, fase) : null;
+            SKBitmap b = usa ? Hornea(lado, fase, esp) : null;
             real = b != null;
             return b ?? Form1.HorneaLuna(lado, fase);
         }
@@ -163,14 +178,23 @@ namespace Rocola
 
     internal sealed partial class GpuPanel
     {
-        private bool lunaRealHorneada;   // la textura de la luna que hay se horneo con la luna de verdad
-        // g652 (EnsureLunaCielo): ¿la clave luna_real cambio desde que se horneo la textura que hay? (entonces se vuelve a hornear). false sin ROCOLA_OS.
-        internal bool RocolaOsLunaRealCambio() { return RocolaOsCieloLunaReal.Usa != lunaRealHorneada; }
+        private bool lunaRealHorneada; private int lunaRealLlave;   // la textura de la luna que hay se horneo con la luna de verdad (y con esta sombra: 0 ninguna)
+        private static RocolaOsLunaEsp RocolaOsEspAhora() { RocolaOsCieloFoto f = RocolaOsCielo.Foto; return f != null ? f.Esp : null; }
+        // g652 (EnsureLunaCielo): ¿la clave luna_real cambio, o la sombra de un eclipse se movio, desde que se horneo la textura que hay? (entonces se vuelve a hornear). false sin ROCOLA_OS.
+        internal bool RocolaOsLunaRealCambio()
+        {
+            bool usa = RocolaOsCieloLunaReal.Usa;
+            if (usa != lunaRealHorneada) return true;
+            if (!usa) return false;
+            RocolaOsLunaEsp e = RocolaOsEspAhora();
+            return (e != null ? e.Llave : 0) != lunaRealLlave;
+        }
         // g653 (EnsureLunaCielo): el horno de la luna: la de verdad con la clave luna_real y el cielo vivo; si no (o si faltan los mapas), Form1.HorneaLuna, como siempre.
         private SKBitmap RocolaOsHornoLuna(int lado, double fase)
         {
-            bool real; SKBitmap b = RocolaOsCieloLunaReal.Horno(RocolaOsCieloLunaReal.Usa, lado, fase, out real);
-            lunaRealHorneada = real;
+            RocolaOsLunaEsp e = RocolaOsEspAhora();
+            bool real; SKBitmap b = RocolaOsCieloLunaReal.Horno(RocolaOsCieloLunaReal.Usa, lado, fase, e, out real);
+            lunaRealHorneada = real; lunaRealLlave = real && e != null ? e.Llave : 0;
             return b;
         }
     }

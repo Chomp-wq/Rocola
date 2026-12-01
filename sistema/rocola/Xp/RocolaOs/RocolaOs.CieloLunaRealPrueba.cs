@@ -90,7 +90,7 @@ namespace Rocola
             using (SKBitmap b2 = RocolaOsCieloLunaReal.Hornea(lado, fases[1]))
                 Si("hornear dos veces la misma fase da los mismos bytes", b2.GetPixelSpan().SequenceEqual(bytes[1]));
             // el enchufe (g653): apagada la clave, la luna de XP tal cual
-            bool real; using (SKBitmap x1 = RocolaOsCieloLunaReal.Horno(false, lado, 0.3, out real)) using (SKBitmap x2 = Form1.HorneaLuna(lado, 0.3))
+            bool real; using (SKBitmap x1 = RocolaOsCieloLunaReal.Horno(false, lado, 0.3, null, out real)) using (SKBitmap x2 = Form1.HorneaLuna(lado, 0.3))
                 Si("luna_real apagada: el enchufe da los mismos bytes que Form1.HorneaLuna", !real && x1.GetPixelSpan().SequenceEqual(x2.GetPixelSpan()));
             Si("sin ROCOLA_OS la clave no se usa (Usa es false)", !RocolaOsCieloLunaReal.Usa);
             Console.WriteLine(bien + " BIEN, " + mal + " MAL");

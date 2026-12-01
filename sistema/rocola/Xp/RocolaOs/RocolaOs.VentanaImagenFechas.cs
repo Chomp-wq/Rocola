@@ -52,6 +52,7 @@ namespace Rocola
                 case "quitar": return "quita una fiesta";
                 case "mensaje": return "mensaje";
                 case "fuegos": return "fuegos";
+                case "sangre": return "luna de sangre";
                 default: return t;
             }
         }
@@ -88,8 +89,9 @@ namespace Rocola
         internal static string Agrega(string texto, string tipo, string fecha, string nombre)
         {
             string normal;
-            if (tipo != "cumple" && tipo != "aniversario") return null;
-            if (FechaNoVale(fecha, out normal) != null || NombreNoVale(nombre) != null) return null;
+            if (tipo != "cumple" && tipo != "aniversario" && tipo != "sangre") return null;
+            if (FechaNoVale(fecha, out normal) != null || (tipo != "sangre" && NombreNoVale(nombre) != null)) return null;
+            if (tipo == "sangre") nombre = "";
             StringBuilder sb = new StringBuilder(texto ?? "");
             if (sb.Length > 0 && sb[sb.Length - 1] != '\n') sb.Append('\n');
             sb.Append(normal).Append(';').Append(tipo).Append(';').Append(nombre.Trim()).Append('\n');

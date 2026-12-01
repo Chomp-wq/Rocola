@@ -463,8 +463,9 @@ namespace Rocola
             BotonPlano bAba = new BotonPlano(); bAba.SetBounds(342, 76 + ImagenFechasFilas * 34 + 4, 98, 34); bAba.Font = x.FBot; bAba.Text = "Más ▼";
             BotonPlano bCum = new BotonPlano(); bCum.SetBounds(16, 76 + ImagenFechasFilas * 34 + 46, 206, 38); bCum.Font = x.FBot; bCum.Text = "Agregar un cumpleaños";
             BotonPlano bAni = new BotonPlano(); bAni.SetBounds(234, 76 + ImagenFechasFilas * 34 + 46, 206, 38); bAni.Font = x.FBot; bAni.Text = "Agregar un aniversario";
-            Rotulo info = new Rotulo(); info.SetBounds(16, 76 + ImagenFechasFilas * 34 + 94, ancho, 64); info.BackColor = Color.Transparent; info.ForeColor = x.CTenue; info.Font = x.FDes; info.UseMnemonic = false;
-            t.Controls.Add(bQuita); t.Controls.Add(bArr); t.Controls.Add(bAba); t.Controls.Add(bCum); t.Controls.Add(bAni); t.Controls.Add(info);
+            BotonPlano bLun = new BotonPlano(); bLun.SetBounds(16, 76 + ImagenFechasFilas * 34 + 90, 206, 38); bLun.Font = x.FBot; bLun.Text = "Agregar luna de sangre";
+            Rotulo info = new Rotulo(); info.SetBounds(16, 76 + ImagenFechasFilas * 34 + 136, ancho, 44); info.BackColor = Color.Transparent; info.ForeColor = x.CTenue; info.Font = x.FDes; info.UseMnemonic = false;
+            t.Controls.Add(bQuita); t.Controls.Add(bArr); t.Controls.Add(bAba); t.Controls.Add(bCum); t.Controls.Add(bAni); t.Controls.Add(bLun); t.Controls.Add(info);
             List<RocolaOsImagenFechas.Entrada> lista = new List<RocolaOsImagenFechas.Entrada>();
             int sel = -1; int primera = 0; string aviso = "";
             Action pinta = null;
@@ -493,7 +494,7 @@ namespace Rocola
                 bQuita.Invalidate();
                 bArr.Enabled = primera > 0; bAba.Enabled = primera + ImagenFechasFilas < lista.Count; bArr.Invalidate(); bAba.Invalidate();
                 string mas = lista.Count > ImagenFechasFilas ? "Hay " + lista.Count + " renglones: se ven " + ImagenFechasFilas + " a la vez. " : "";
-                info.Text = (aviso.Length > 0 ? aviso + "\n" : "") + mas + "Fiestas propias, mensajes, fuegos y quitar una fiesta se escriben a mano en Ctrl+F4 → Archivos (rocola_fechas.txt, un renglón «DD-MM;tipo;texto»).";
+                info.Text = (aviso.Length > 0 ? aviso + "\n" : "") + mas + "Lo demás (fiestas, mensajes, fuegos) se escribe en Ctrl+F4 → Archivos: rocola_fechas.txt.";
                 info.ForeColor = aviso.Length > 0 ? x.CAviso : x.CTenue;
             };
             for (int i = 0; i < ImagenFechasFilas; i++)
@@ -511,6 +512,17 @@ namespace Rocola
             };
             Action<string> agrega = delegate (string tipo)
             {
+                if (tipo == "sangre")   // (la luna de sangre no lleva nombre: solo el dia y el mes)
+                {
+                    string dia = RocolaOsImagenPideTexto(x, "Agregar luna de sangre", "¿Qué noche? Día y mes, como 15-03. Esa noche, de las 7 de la tarde a las 6 de la mañana, la luna sale roja.", "", "Agregar", delegate (string s) { string n; return RocolaOsImagenFechas.FechaNoVale(s, out n); });
+                    if (dia == null) return;
+                    string nuevoS = RocolaOsImagenFechas.Agrega(RocolaOsImagenFechas.Lee(), "sangre", dia, "");
+                    if (nuevoS != null && RocolaOsImagenFechas.Guarda(nuevoS)) { RocolaOs.Apunta("ventana", "Imagen: se agrego una luna de sangre a rocola_fechas.txt"); aviso = "Agregada. Se ve esa noche con el cielo vivo y las lunas especiales encendidos."; }
+                    else aviso = "No se pudo guardar rocola_fechas.txt.";
+                    recarga();
+                    sel = lista.Count - 1; primera = Math.Max(0, lista.Count - ImagenFechasFilas); pinta();
+                    return;
+                }
                 string que = tipo == "cumple" ? "cumpleaños" : "aniversario";
                 string nombre = RocolaOsImagenPideTexto(x, "Agregar un " + que, tipo == "cumple" ? "¿De quién es? (como saldrá: «¡Feliz cumpleaños, NOMBRE!»)" : "¿De qué es? (como saldrá: «¡Feliz aniversario, NOMBRE!»)", "", "Seguir",
                     s => RocolaOsImagenFechas.NombreNoVale(s));
@@ -527,6 +539,7 @@ namespace Rocola
             bAba.Click += delegate { primera = Math.Min(Math.Max(0, lista.Count - ImagenFechasFilas), primera + ImagenFechasFilas); pinta(); };
             bCum.Click += delegate { agrega("cumple"); };
             bAni.Click += delegate { agrega("aniversario"); };
+            bLun.Click += delegate { agrega("sangre"); };
             recarga();
             return t;
         }
