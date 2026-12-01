@@ -71,10 +71,10 @@ namespace Rocola
             new ImagenFila("vidrio", "Vidrio (todo este grupo)", "Las piezas de siempre, de vidrio. Vale al siguiente arranque.", null),
             new ImagenFila("vidrio_pastillas", "Pastillas de vidrio", "BUSCAR, AYUDA, letras, En cola y créditos. Costo bajo.", "vidrio"),
             new ImagenFila("vidrio_luz", "El filo de luz sigue al cielo", "Costo bajo.", "vidrio"),
-            new ImagenFila("vidrio_ficha", "La ficha de vidrio", "Desenfoca lo de detrás: apagada hasta medirla en el A4.", "vidrio"),
-            new ImagenFila("vidrio_franja", "La franja «AHORA SUENA» de vidrio", "Desenfoca lo de detrás: apagada hasta medirla en el A4.", "vidrio"),
-            new ImagenFila("vidrio_lista", "La lista del disco de vidrio", "Tenida por la portada; desenfoca: apagada hasta medirla.", "vidrio"),
-            new ImagenFila("vidrio_buscador", "El buscador, los avisos y las ventanas", "Desenfoca lo de detrás: apagada hasta medirla en el A4.", "vidrio"),
+            new ImagenFila("vidrio_ficha", "La ficha de vidrio", "Desenfoca lo de detrás.", "vidrio"),
+            new ImagenFila("vidrio_franja", "La franja «AHORA SUENA» de vidrio", "Desenfoca lo de detrás.", "vidrio"),
+            new ImagenFila("vidrio_lista", "La lista del disco de vidrio", "Teñida por la portada; desenfoca lo de detrás.", "vidrio"),
+            new ImagenFila("vidrio_buscador", "El buscador, los avisos y las ventanas", "Desenfoca lo de detrás.", "vidrio"),
         };
         // la letra en el cielo (K6): su funcion es ella misma (pide la letra a LRCLIB o la del MP3); si el otro grupo le cambia el nombre, aqui
         internal static readonly ImagenFila ImagenLetra = new ImagenFila("letra_cielo", "La letra de lo que suena, en el cielo", "Pide la letra (LRCLIB o la del MP3). Vale al siguiente arranque.", null);
@@ -266,8 +266,8 @@ namespace Rocola
             Tarjeta tVid2 = new Tarjeta(); tVid2.SetBounds(488, 40, 456, altoTar); tVid2.Titulo = "QUÉ HACE Y CUÁNTO CUESTA"; tVid2.Acento = cVidrio;
             rot(tVid2, 40, "Son las mismas piezas de siempre, en su sitio, con su tamaño, colores y letra: solo cambia el material.\n\n"
                 + "Las pastillas y el filo de luz cuestan poco y van encendidas cuando enciendes «Vidrio».\n\n"
-                + "La ficha, la franja «AHORA SUENA», la lista del disco y el buscador DESENFOCAN lo de detrás: cuestan más de dibujar y van apagadas hasta medirlas con el "
-                + "«Diagnóstico completo» de Ctrl+F3 en la rocola de verdad (el A4). Enciéndelas solo para probar.\n\n"
+                + "La ficha, la franja «AHORA SUENA», la lista del disco y el buscador DESENFOCAN lo de detrás: cuestan más de dibujar: vienen encendidas con 4 núcleos o más "
+                + "(el A10) y apagadas con menos (el A4). Si algo va lento, apágalas.\n\n"
                 + "Un vidrio nunca tapa un texto: si algo no se lee, apágalo.", 360);
 
             // ================= VER COMO SE VERIA =================

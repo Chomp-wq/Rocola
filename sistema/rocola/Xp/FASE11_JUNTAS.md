@@ -487,3 +487,5 @@ NativeAOT: `dotnet publish -p:PublishAot=true` sin avisos nuevos (los 13 de siem
 - Nada en el A4. Las escenas con las maquetas (`DATOSM`: escenas y `reloj` de `cielo`, `sol` y `clima`), la medida de rendimiento del cielo encendido,
   `apagones`, `noche-video`, `nivel0` entero (arneses, banco, recorridos, escenas contra la referencia congelada), `rapido-spotify` y QEMU.
 - `fiestas` NativeAOT, `catalogo`, `spotify-xp`, `asistente`, `sustitucion`, `pantalla`, `huecos`, etc. solo en JIT.
+
+> **30-11-2026 (A10):** de fabrica, `luna_camino` va ENCENDIDA y las cuatro de vidrio que desenfocan (VI1, VI2, VI4, VI6) van encendidas con 4 nucleos o mas (`EquipoHolgado`) y apagadas con menos; se encienden una vez (marca `vidrio_luna_encendidos`) y luego manda el dueno. Lo que arriba diga «apagada hasta medirla» es de antes.

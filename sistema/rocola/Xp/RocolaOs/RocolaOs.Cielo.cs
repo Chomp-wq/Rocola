@@ -7,7 +7,8 @@
 //   fiestas                            aurora_fiesta FI1, horizonte_fiesta FI2, fugaz_fiesta FI3, fuegos FI4, escaparate_fiesta FI5, fechas_propias FI6
 //   clima    (su clave es CL1)         lluvia CL2, tormenta CL3, neblina CL4, clima_escaparate CL5
 //   vidrio                             vidrio_ficha VI1, vidrio_franja VI2, vidrio_pastillas VI3, vidrio_lista VI4, vidrio_luz VI5, vidrio_buscador VI6
-// De fabrica todo encendido salvo luna_camino (0), ciudad_bar (0) y VI1, VI2, VI4 y VI6 (apagadas hasta medirlas en el A4). Una funcion
+// De fabrica todo encendido salvo ciudad_bar (0) y, en un equipo con menos de 4 nucleos (el A4), VI1, VI2, VI4 y VI6 (las de vidrio que
+// desenfocan; con 4 o mas, el A10, tambien encendidas: EquipoHolgado; (30-11-2026, A10) y luna_camino ya va encendida en todos). Una funcion
 // apagada (cielo=0...) apaga todo lo suyo. Las claves de las ideas cambian en vivo (el latido las vuelve a mirar cada segundo).
 //
 // EL ESTADO (§3), sin dibujo: la hora del cielo (la real, ROCOLA_CIELO_FECHA o «Ver como se veria»), el lugar (ciudad_bar, ROCOLA_CIUDAD o el de
@@ -73,6 +74,42 @@ namespace Rocola
     {
         internal const string Funcion = "cielo", FuncionFiestas = "fiestas", FuncionClima = "clima", FuncionVidrio = "vidrio";
 
+        // (30-11-2026, A10) UN SOLO SITIO para «el equipo va holgado»: 4 nucleos o mas (el A10-7870K; el A4 tiene 2). Decide lo de fabrica de las cuatro
+        // piezas de vidrio que desenfocan. Se lee una vez; ROCOLA_EQUIPO_HOLGADO=0|1 la fija para las pruebas.
+        private static bool? equipoHolgado;
+        internal static bool EquipoHolgado
+        {
+            get
+            {
+                if (!equipoHolgado.HasValue)
+                {
+                    string e = (Environment.GetEnvironmentVariable("ROCOLA_EQUIPO_HOLGADO") ?? "").Trim();
+                    equipoHolgado = e == "1" ? true : e == "0" ? false : Environment.ProcessorCount >= 4;
+                }
+                return equipoHolgado.Value;
+            }
+        }
+        private static readonly string[] ClavesDeVidrioQueDesenfocan = { "vidrio_ficha", "vidrio_franja", "vidrio_lista", "vidrio_buscador" };
+        // (30-11-2026, A10) «enciende el vidrio y la luna»: UNA vez (la marca vidrio_luna_encendidos) se quita el renglon en 0 de luna_camino y, con
+        // el equipo holgado, los de las cuatro de vidrio; despues manda el dueno. Con el equipo corto la marca se pone igual (las de vidrio ya
+        // valdran por lo de fabrica si llega el A10, salvo que el dueno las apague a mano).
+        internal static void EnciendeVidrioYLunaUnaVez()
+        {
+            if (!RocolaOs.Activo || RocolaOs.AjusteSiNo("vidrio_luna_encendidos")) return;
+            try
+            {
+                List<string> hechas = new List<string>();
+                if (RocolaOs.AjusteCambiado("luna_camino") && !RocolaOs.AjusteSiNo("luna_camino")) { RocolaOs.PonAjuste("luna_camino", ""); hechas.Add("luna_camino"); }
+                if (EquipoHolgado)
+                    foreach (string k in ClavesDeVidrioQueDesenfocan)
+                        if (RocolaOs.AjusteCambiado(k) && !RocolaOs.AjusteSiNo(k)) { RocolaOs.PonAjuste(k, ""); hechas.Add(k); }
+                RocolaOs.PonAjuste("vidrio_luna_encendidos", "1");
+                RocolaOs.Apunta("cielo", "se encendieron una vez la luna en su camino y el vidrio (equipo " + (EquipoHolgado ? "holgado" : "corto, solo la luna")
+                    + "): " + (hechas.Count == 0 ? "ninguno estaba apagado a mano" : string.Join(", ", hechas.ToArray())));
+            }
+            catch (Exception ex) { RocolaOs.Apunta("cielo", "no se pudo encender la luna y el vidrio una vez: " + ex.Message); }
+        }
+
         // ---------- el registro (sin trabajo: corre antes del Main de XP) ----------
 #pragma warning disable CA2255
         [ModuleInitializer]
@@ -88,7 +125,7 @@ namespace Rocola
                 {
                     RocolaOsClave.SiNo("cielo_sol", true, true, "DN1: el cielo de XP sigue al sol (alba, amanecer, manana, mediodia, tarde dorada, atardecer, anochecer)"),
                     RocolaOsClave.SiNo("sol", true, true, "DN2: el sol cruza el cielo, siempre detras de todo"),
-                    RocolaOsClave.SiNo("luna_camino", false, true, "DN3: la luna en su camino real (1) o en su sitio de XP con su fase real (0)"),
+                    RocolaOsClave.SiNo("luna_camino", true, true, "DN3: la luna en su camino real (1, de fabrica desde el 30-11-2026) o en su sitio de XP con su fase real (0)"),
                     RocolaOsClave.SiNo("estrellas_anochecer", true, true, "DN4: las estrellas se encienden de una en una al anochecer"),
                     RocolaOsClave.SiNo("horizonte_hora", true, true, "DN5: la raya del horizonte con la luz de la hora"),
                     RocolaOsClave.SiNo("nubes", true, true, "DN6: nubes pintadas con la luz del sol o de la luna"),
@@ -146,12 +183,13 @@ namespace Rocola
                 DeFabrica = true,   // (27-11-2026, version del cielo: encendido de fabrica, decision del 20-11-2026)
                 Claves = new RocolaOsClave[]
                 {
-                    RocolaOsClave.SiNo("vidrio_ficha", false, true, "VI1: la ficha de vidrio (desenfoca lo de detras: apagada hasta medirla en el A4)"),
-                    RocolaOsClave.SiNo("vidrio_franja", false, true, "VI2: la franja «AHORA SUENA» de vidrio (apagada hasta medirla en el A4)"),
+                    RocolaOsClave.SiNo("vidrio_ficha", EquipoHolgado, true, "VI1: la ficha de vidrio (desenfoca lo de detras; de fabrica con 4 nucleos o mas)"),
+                    RocolaOsClave.SiNo("vidrio_franja", EquipoHolgado, true, "VI2: la franja «AHORA SUENA» de vidrio (de fabrica con 4 nucleos o mas)"),
                     RocolaOsClave.SiNo("vidrio_pastillas", true, true, "VI3: las pastillas de vidrio (BUSCAR, AYUDA, letras, En cola, creditos)"),
-                    RocolaOsClave.SiNo("vidrio_lista", false, true, "VI4: la lista del disco de vidrio tenida por la portada (apagada hasta medirla en el A4)"),
+                    RocolaOsClave.SiNo("vidrio_lista", EquipoHolgado, true, "VI4: la lista del disco de vidrio tenida por la portada (de fabrica con 4 nucleos o mas)"),
                     RocolaOsClave.SiNo("vidrio_luz", true, true, "VI5: el filo de luz de los vidrios sigue al cielo"),
-                    RocolaOsClave.SiNo("vidrio_buscador", false, true, "VI6: el buscador, los avisos y las ventanas del dueno de vidrio (apagada hasta medirla en el A4)"),
+                    RocolaOsClave.SiNo("vidrio_buscador", EquipoHolgado, true, "VI6: el buscador, los avisos y las ventanas del dueno de vidrio (de fabrica con 4 nucleos o mas)"),
+                    RocolaOsClave.SiNo("vidrio_luna_encendidos", false, false, "marca interna (no sale en la hoja): ya se encendieron una vez la luna en su camino y, con 4 nucleos o mas, el vidrio"),
                 },
                 Arranca = f => Arranca(f),
                 Latido = f => Late(f),
@@ -176,6 +214,7 @@ namespace Rocola
         {
             if (arrancado) return;   // (las cuatro funciones lo llaman: una vez)
             arrancado = true;
+            EnciendeVidrioYLunaUnaVez();   // (30-11-2026, A10) antes de leer los interruptores
             inicioReal = DateTime.Now;
             string e = Environment.GetEnvironmentVariable("ROCOLA_CIELO_FECHA");
             DateTime fp;

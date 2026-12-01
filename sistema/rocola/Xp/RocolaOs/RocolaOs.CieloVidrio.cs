@@ -2,9 +2,9 @@
 // sus colores y su letra: solo cambia el material.
 //
 //   VI1 la ficha rapida del disco (clave vidrio_ficha), VI2 la franja «AHORA SUENA» del reposo (vidrio_franja), VI4 la lista del disco, tenida por la
-//   portada (vidrio_lista) y VI6 los avisos y el buscador (vidrio_buscador): DESENFOCAN lo de detras (RocolaOs.CieloVidrioGl.cs) y por eso van APAGADAS
-//   de fabrica, hasta medirlas en el A4. VI3 las pastillas (BUSCAR, AYUDA, la barra de letras, En cola, creditos; vidrio_pastillas) y VI5 el filo de luz
-//   que sigue al cielo (vidrio_luz): no desenfocan; encendidas dentro de la funcion «vidrio», que desde el 27-11-2026 va ENCENDIDA de fabrica (DeFabrica = true; VI1, VI2, VI4 y VI6 siguen apagadas).
+//   portada (vidrio_lista) y VI6 los avisos y el buscador (vidrio_buscador): DESENFOCAN lo de detras (RocolaOs.CieloVidrioGl.cs) y por eso (30-11-2026, A10) van
+//   ENCENDIDAS de fabrica solo con 4 nucleos o mas (EquipoHolgado) y APAGADAS con menos (el A4). VI3 las pastillas (BUSCAR, AYUDA, la barra de letras, En cola, creditos; vidrio_pastillas) y VI5 el filo de luz
+//   que sigue al cielo (vidrio_luz): no desenfocan; encendidas dentro de la funcion «vidrio», que desde el 27-11-2026 va ENCENDIDA de fabrica (DeFabrica = true; VI1, VI2, VI4 y VI6 solo con 4 nucleos o mas desde el 30-11-2026).
 //
 // COMO SE HACE (sin tocar el dibujo de las piezas, que sigue siendo el de XP):
 //   - Debajo de la pieza, en su capa (AntesDeLaFicha, AntesDelEstado, AntesDeLaInterfaz, antes del aviso), el pintor deja lo de detras desenfocado y

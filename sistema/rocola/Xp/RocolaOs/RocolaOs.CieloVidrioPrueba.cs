@@ -13,7 +13,47 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-vidrio", Prueba); }
+        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-vidrio", Prueba); RocolaOsOrdenes.Si("--prueba-vidrio-fabrica", Fabrica); }
+
+        // (30-11-2026, A10) LO DE FABRICA DEL VIDRIO Y LA LUNA, y la marca de «se encienden una vez» (con ROCOLA_OS=1, ROCOLA_DATOS con el rocola_os.txt de la
+        // escena y ROCOLA_EQUIPO_HOLGADO=0|1; Pruebas/RocolaOs/cielo-vidrio/fabrica.sh). Escenas: «fabrica» (sin archivo: lo de fabrica segun el equipo),
+        // «sin-marca» (el archivo trae luna_camino=0 y las cuatro de vidrio en 0, sin marca: al arrancar se quitan segun el equipo y la marca queda en 1) y
+        // «con-marca» (con la marca en 1 y los 0 escritos: el dueno manda).
+        private static readonly string[] Vidrios = { "vidrio_ficha", "vidrio_franja", "vidrio_lista", "vidrio_buscador" };
+        internal static int Fabrica(string[] a)
+        {
+            string escena = a.Length > 0 ? a[0] : "fabrica";
+            bool holgado = RocolaOsCielo.EquipoHolgado;
+            Console.WriteLine("escena " + escena + ", equipo " + (holgado ? "holgado" : "corto") + ", Activo=" + (RocolaOs.Activo ? 1 : 0));
+            Si("Rocola OS activo para la prueba", RocolaOs.Activo);
+            if (escena != "fabrica") RocolaOsCielo.EnciendeVidrioYLunaUnaVez();
+            bool luna = RocolaOs.AjusteSiNo("luna_camino"), marca = RocolaOs.AjusteSiNo("vidrio_luna_encendidos");
+            int vidrios = 0; foreach (string k in Vidrios) if (RocolaOs.AjusteSiNo(k)) vidrios++;
+            Console.WriteLine("luna=" + (luna ? 1 : 0) + " vidrios=" + vidrios + " marca=" + (marca ? 1 : 0));
+            if (escena == "fabrica")
+            {
+                Si("de fabrica la luna en su camino va encendida", luna);
+                Si("de fabrica el vidrio que desenfoca va " + (holgado ? "encendido (4 nucleos o mas)" : "apagado (menos de 4 nucleos)"), vidrios == (holgado ? 4 : 0));
+                Si("de fabrica las pastillas y el filo de luz van encendidos", RocolaOs.AjusteSiNo("vidrio_pastillas") && RocolaOs.AjusteSiNo("vidrio_luz"));
+                Si("de fabrica la marca va en 0", !marca);
+            }
+            else if (escena == "sin-marca")
+            {
+                Si("sin marca: la luna se enciende", luna);
+                Si("sin marca: el vidrio queda " + (holgado ? "encendido (equipo holgado)" : "como estaba, apagado (equipo corto)"), vidrios == (holgado ? 4 : 0));
+                Si("sin marca: la marca queda en 1", marca);
+                Si("sin marca: los renglones en 0 ya no estan (vuelven a lo de fabrica)", !RocolaOs.AjusteCambiado("luna_camino") && (!holgado || !RocolaOs.AjusteCambiado("vidrio_ficha")));
+            }
+            else if (escena == "con-marca")
+            {
+                Si("con marca: luna_camino=0 se respeta", !luna);
+                Si("con marca: vidrio_ficha=0 se respeta", !RocolaOs.AjusteSiNo("vidrio_ficha"));
+                Si("con marca: la marca sigue en 1", marca);
+            }
+            else { Console.WriteLine("escena desconocida"); return 2; }
+            Console.WriteLine(malas == 0 ? "TODO BIEN (" + buenas + ")" : malas + " MAL de " + (buenas + malas));
+            return malas == 0 ? 0 : 1;
+        }
 
         private static int malas, buenas;
         private static void Si(string que, bool bien) { Console.WriteLine((bien ? "BIEN  " : "MAL   ") + que); if (bien) buenas++; else malas++; }

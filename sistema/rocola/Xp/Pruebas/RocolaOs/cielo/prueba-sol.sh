@@ -103,13 +103,13 @@ cinta() {   # NOMBRE PROGRAMA OS [VAR=valor...]: la pared sin teclas, los cuadro
 if [[ " $partes " == *" apagado "* ]]; then
   echo "== apagado"
   TODO0='cielo=0\nfiestas=0\nclima=0\nvidrio=0\n'
-  IDEAS0='cielo=1\nnebulosas=1\nfiestas=0\nclima=0\nvidrio=0\ncielo_sol=0\nsol=0\nluna_camino=0\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\n'
+  IDEAS0='cielo=1\nnebulosas=1\nfiestas=0\nclima=0\nvidrio=0\ncielo_sol=0\nsol=0\nluna_camino=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\n'
   cinta base-sin "$BASE" -; espera base-sin
   cinta mio-sin "$prog" -; espera mio-sin
   cinta mio-cero "$prog" "$TODO0" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$FECHA13" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED; espera mio-cero
   cinta mio-ideas0 "$prog" "$IDEAS0" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$FECHA13" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED; espera mio-ideas0
   # (control: DN2 sola a las 17:40, cuando asoma tambien en la pared: la cinta SI cambia)
-  cinta control-sol "$prog" 'cielo=1\nfiestas=0\nclima=0\nvidrio=0\ncielo_sol=0\nluna_camino=0\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\n' ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 17:40" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED; espera control-sol
+  cinta control-sol "$prog" 'cielo=1\nfiestas=0\nclima=0\nvidrio=0\ncielo_sol=0\nluna_camino=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\n' ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 17:40" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED; espera control-sol
   for v in mio-sin mio-cero mio-ideas0; do
     PYTHONPATH="$PY" python3 "$G/cinta.py" compara "$W/base-sin.cinta" "$W/$v.cinta" > "$W/$v.compara" 2>&1; r=$?
     sed 's/^/   /' "$W/$v.compara"
@@ -129,8 +129,8 @@ buzon() { local n="$1" t0="$2"; ( sleep "$t0"; for h in $HORAS; do echo "2026-11
 declare -A V
 V[todo]='cielo=1\nfiestas=0\nclima=0\nvidrio=0\n'
 V[lunab]='cielo=1\nfiestas=0\nclima=0\nvidrio=0\nluna_camino=1\n'
-V[sol]='cielo=1\nfiestas=0\nclima=0\nvidrio=0\ncielo_sol=0\nluna_camino=0\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\n'
-V[estrellas]='cielo=1\nfiestas=0\nclima=0\nvidrio=0\ncielo_sol=0\nsol=0\nluna_camino=0\nhorizonte_hora=0\nnubes=0\n'
+V[sol]='cielo=1\nfiestas=0\nclima=0\nvidrio=0\ncielo_sol=0\nluna_camino=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\n'
+V[estrellas]='cielo=1\nfiestas=0\nclima=0\nvidrio=0\ncielo_sol=0\nsol=0\nluna_camino=0\nvidrio_luna_encendidos=1\nhorizonte_hora=0\nnubes=0\n'
 PIDE="6:45,6.8:45,8:27+39,9.3:27+39,10.6:27+39,11.9:27+39,21:39,21.5:39,22:39,22.5:39,27.5:13,29.5:13"
 escena() {   # VARIANTE ESCENA
   local v="$1" e="$2" n="$1-$2" t0 seg pulsa=""

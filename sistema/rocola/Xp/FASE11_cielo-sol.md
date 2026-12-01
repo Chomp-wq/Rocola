@@ -134,3 +134,5 @@ derecha, la luna A palida, DN4 a medias), `todo-pared-0650.png` (el sol asomando
 - Sin el catalogo de colores del sol por la fase (el nucleo es siempre `#fff6dc` como dice §5): al ponerse se ve blanco palido sobre el naranja.
 
 > **27-11-2026, junta final:** las cuatro funciones del cielo vivo van ahora ENCENDIDAS de fabrica (`DeFabrica = true`); lo que arriba diga «apagada de fabrica» o «en esta version» era de la version anterior. Sus ideas que costaban (VI1, VI2, VI4, VI6) y `luna_camino` siguen apagadas.
+
+> **30-11-2026 (A10):** de fabrica, `luna_camino` va ENCENDIDA y las cuatro de vidrio que desenfocan (VI1, VI2, VI4, VI6) van encendidas con 4 nucleos o mas (`EquipoHolgado`) y apagadas con menos; se encienden una vez (marca `vidrio_luna_encendidos`) y luego manda el dueno. Lo que arriba diga «apagada hasta medirla» es de antes.

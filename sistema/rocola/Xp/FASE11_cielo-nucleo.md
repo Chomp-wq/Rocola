@@ -369,3 +369,5 @@ corridas; el programa de antes de la revision, `d492f0e`, da lo mismo: 6,0 y 0,9
   junta).
 - `PLAN_CIELO_VIVO.md` §7 pide tambien «las fechas del calendario, los climas y cada idea sola» en capturas: eso es de cada grupo (el nucleo no
   pinta fiestas ni clima).
+
+> **30-11-2026 (A10):** de fabrica, `luna_camino` va ENCENDIDA y las cuatro de vidrio que desenfocan (VI1, VI2, VI4, VI6) van encendidas con 4 nucleos o mas (`EquipoHolgado`) y apagadas con menos; se encienden una vez (marca `vidrio_luna_encendidos`) y luego manda el dueno. Lo que arriba diga «apagada hasta medirla» es de antes.

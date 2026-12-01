@@ -2,7 +2,7 @@
 //
 // LA LUNA DE XP (CieloVivoGpu.cs: HorneaLuna, EnsureLunaCielo, DibujaLunaCielo) ya tiene su fase real (la media, FaseLunar) y su sitio (arriba a la
 // derecha, junto a la estrella: SitioLuna) y se pinta tambien de dia. DN3 la toma con TomaLaLuna (g132) en dos casos y no toca nada mas:
-//   A (luna_camino=0, la de fabrica; con DN1 encendida, que es la que pone el cielo de dia): de dia (el cielo de DN1, con el peso de la noche
+//   A (luna_camino=0, la de antes del 30-11-2026; hoy de fabrica va la B; con DN1 encendida, que es la que pone el cielo de dia): de dia (el cielo de DN1, con el peso de la noche
 //      bajo 1) la luna sigue en su sitio de XP pero solo se ve si de verdad esta sobre el horizonte, palida (0,55 y su halo al cuadrado) como se
 //      ve de dia en el cielo; al anochecer sube a su brillo de XP y, con la noche cerrada (la noche de XP: regla 1) la pinta XP tal cual.
 //   B (luna_camino=1): la luna en su CAMINO REAL (la altura y el acimut de la foto, la misma proyeccion que el sol): mas grande cerca del

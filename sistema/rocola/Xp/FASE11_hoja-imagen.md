@@ -122,3 +122,5 @@ Capturas de 1024x768 de la sesion: Dia y noche (apagada y con `cielo` encendido)
 ## Nebulosas (27-11-2026)
 En la hojita de dia y noche (grupo `cielo`) hay una fila nueva, «Nebulosas del cielo de XP» (`nebulosas=`, **apagada de fabrica**: decision del dueno, «quitar del cielo nocturno
 las nebulosas»); encenderla las vuelve a dibujar (gancho g320). Ver `FASE11_cielo-clima.md`, seccion 10.
+
+> **30-11-2026 (A10):** de fabrica, `luna_camino` va ENCENDIDA y las cuatro de vidrio que desenfocan (VI1, VI2, VI4, VI6) van encendidas con 4 nucleos o mas (`EquipoHolgado`) y apagadas con menos; se encienden una vez (marca `vidrio_luna_encendidos`) y luego manda el dueno. Lo que arriba diga «apagada hasta medirla» es de antes.

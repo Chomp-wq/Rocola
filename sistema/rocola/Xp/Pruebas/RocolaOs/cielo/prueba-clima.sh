@@ -126,9 +126,9 @@ TORMENTA="tormenta,100,9,35,240,15"
 if [[ " $partes " == *" apagado "* ]]; then
   echo "== apagado"
   TODO0='cielo=0\nfiestas=0\nclima=0\nvidrio=0\n'
-  IDEAS0='cielo=1\nclima=1\nfiestas=0\nvidrio=0\nnebulosas=1\ncielo_sol=0\nsol=0\nluna_camino=0\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\n'
-  SIN_NUBES='cielo=1\nclima=1\nfiestas=0\nvidrio=0\ncielo_sol=0\nsol=0\nluna_camino=0\nestrellas_anochecer=0\nhorizonte_hora=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\n'
-  SIN_LLUVIA='cielo=1\nclima=1\nfiestas=0\nvidrio=0\ncielo_sol=0\nsol=0\nluna_camino=0\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\ntormenta=0\nneblina=0\nclima_escaparate=0\n'
+  IDEAS0='cielo=1\nclima=1\nfiestas=0\nvidrio=0\nnebulosas=1\ncielo_sol=0\nsol=0\nluna_camino=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\n'
+  SIN_NUBES='cielo=1\nclima=1\nfiestas=0\nvidrio=0\ncielo_sol=0\nsol=0\nluna_camino=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\n'
+  SIN_LLUVIA='cielo=1\nclima=1\nfiestas=0\nvidrio=0\ncielo_sol=0\nsol=0\nluna_camino=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\ntormenta=0\nneblina=0\nclima_escaparate=0\n'
   cinta base-sin "$BASE" -; espera base-sin
   cinta mio-sin "$prog" -; espera mio-sin
   cinta mio-cero "$prog" "$TODO0" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$FECHA13" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_CLIMA="$TORMENTA"; espera mio-cero

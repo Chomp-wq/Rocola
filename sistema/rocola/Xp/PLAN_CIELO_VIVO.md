@@ -188,3 +188,5 @@ texto, como mucho 3 destellos por segundo y al 35 % si alguien elige. Los mensaj
 
 No probado en el A4: ninguna de estas ideas se ha visto alli. Las de vidrio que desenfocan van apagadas hasta medirlas con el
 diagnostico completo.
+
+> **30-11-2026 (A10):** de fabrica, `luna_camino` va ENCENDIDA y las cuatro de vidrio que desenfocan (VI1, VI2, VI4, VI6) van encendidas con 4 nucleos o mas (`EquipoHolgado`) y apagadas con menos; se encienden una vez (marca `vidrio_luna_encendidos`) y luego manda el dueno. Lo que arriba diga «apagada hasta medirla» es de antes.
