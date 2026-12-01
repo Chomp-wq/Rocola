@@ -37,7 +37,7 @@
 #   CANDADO_RECORRIDOS  el de los recorridos (/root/rocola-trabajo/port/recorridos.lock)
 #   PASOS     los pasos, en este orden (de fabrica todos: previo codigo ganchos compila arneses banco cintas recorridos ventanas escenas aot
 #             cierre importa; con NIVEL=1: previo compila escenas aot recorridos)
-#   ESCENAS   las escenas en JIT (las 24 de la junta 17); ESCENAS_AOT, las de NativeAOT (las 7); RECORRIDOS, los recorridos (los nueve)
+#   ESCENAS   las escenas en JIT (las 24 de la junta 17, 17 desde el 1-12-2026); ESCENAS_AOT, las de NativeAOT (las 5); RECORRIDOS, los recorridos (los siete)
 #   NIVEL     0 (de fabrica) o 1; ROCOLA_OS_LISTA, la lista del nivel 1 (vida,red); IGNORA, el prefijo que no se compara en el nivel 1
 #             (RocolaOs:); SIN_RED (1: el programa del nivel 1 en otro espacio de red, si se puede)
 #   BASE      el commit contra el que se cuentan las lineas y los CRLF de Codigo/ (8c8cba0, la de la junta 4, con Codigo/ byte a byte como d5bc2b0, la de la junta 3, y Nativo/ con lo de las ramas de rapidez: fc7b667, la base de la fase 11, con los cambios de la rocola de
@@ -45,7 +45,7 @@
 #   REPITE    1: una escena que sale distinta solo en cuentas (o un recorrido que no da lo de siempre) se repite una vez; 0: no
 #   GUARDA_BIN  1: deja los programas compilados y publicados ($TRABAJO/jit, aot); de fabrica se borran al acabar
 #   Lo que se espera (lo de la junta de N7; mas, si un grupo amplia una prueba, tambien vale): AVISOS (13), DIFFXP («5147 4880 229»: lineas
-#   quitadas, puestas y sin marca de diff-xp.py en los 112 archivos; 5135 4868 229 antes de PORT_noche-nv.md, y 5095 4828 229 en los 109 antes de PORT_xp-1718.md), ACABADO (6603), VISTASB (3108), AJUSTES (545), FRONTERA (106 lineas,
+#   quitadas, puestas y sin marca de diff-xp.py en los 112 archivos; 5135 4868 229 antes de PORT_noche-nv.md, y 5095 4828 229 en los 109 antes de PORT_xp-1718.md), ACABADO (6603), VISTASB (3108), FRONTERA (106 lineas,
 #   153 texturas), CINTAS (29), HOJA (86), PANTALLA (32), VISTAS (78), CIERRE (43), IMPORTA (145)
 set -u
 AQUI=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -65,11 +65,15 @@ PESADO=${PESADO:-/root/rocola-trabajo/fase11/pesado.lock}; CANDADO_RECORRIDOS=${
 NIVEL=${NIVEL:-0}; ROCOLA_OS_LISTA=${ROCOLA_OS_LISTA:-vida,red}; IGNORA=${IGNORA:-RocolaOs:}; SIN_RED=${SIN_RED:-1}
 if [ "$NIVEL" = 1 ]; then PASOS=${PASOS:-previo compila escenas aot recorridos}
 else PASOS=${PASOS:-previo codigo ganchos compila arneses banco cintas recorridos ventanas escenas aot cierre importa}; fi
-ESCENAS=${ESCENAS:-arranque moneda video tab buscador cierreq altf4 sigterm f3sigterm kill9 asistente captura salirq f2 f2barras f2sin aviso f3vistas f3grises f3teclas f3raton f3billar f12 f12vigia}
-ESCENAS_AOT=${ESCENAS_AOT:-arranque cierreq kill9 buscador f3vistas f3teclas f12}
+# (1-12-2026, ventana unica de ajustes, etapa 4) fuera de las de fabrica, con la ventana de ajustes de XP que se borro: tab, f3sigterm, f3vistas,
+# f3grises, f3teclas, f3raton y f3billar. Comparaban esa ventana, hoja por hoja, con la referencia congelada (que la tiene) y ya no pueden
+# coincidir; lo que probaban de comportamiento (moneda con la ventana abierta, SIGTERM y SIGUSR1, lo guardado, el teclado) esta en
+# Pruebas/RocolaOs/unica/prueba.sh. Son 17 escenas.
+ESCENAS=${ESCENAS:-arranque moneda video buscador cierreq altf4 sigterm kill9 asistente captura salirq f2 f2barras f2sin aviso f12 f12vigia}
+ESCENAS_AOT=${ESCENAS_AOT:-arranque cierreq kill9 buscador f12}   # (1-12-2026: sin f3vistas ni f3teclas, de la ventana de XP borrada)
 RECORRIDOS=${RECORRIDOS:-}   # (vacio: todos los que tienen salida de referencia en CMPREF)
 BASE=${BASE:-2789bd0}; REPITE=${REPITE:-1}; GUARDA_BIN=${GUARDA_BIN:-0}
-AVISOS=${AVISOS:-13}; DIFFXP=${DIFFXP:-11526 4695 135}; ACABADO=${ACABADO:-6603}; VISTASB=${VISTASB:-3108}; AJUSTES=${AJUSTES:-545}
+AVISOS=${AVISOS:-13}; DIFFXP=${DIFFXP:-11526 4695 135}; ACABADO=${ACABADO:-6603}; VISTASB=${VISTASB:-3108}
 FRONTERA=${FRONTERA:-106 153}; CINTAS=${CINTAS:-29}; HOJA=${HOJA:-86}; PANTALLA=${PANTALLA:-32}; VISTAS=${VISTAS:-78}; CIERRE=${CIERRE:-43}
 IMPORTA=${IMPORTA:-145}
 # las letras y la referencia que los doce arnes.sh de Vistas* leen siempre de estos sitios (fijos en sus guiones)
@@ -219,7 +223,7 @@ paso_compila() {
 }
 
 paso_arneses() {
-  cabeza "arneses: los de las vistas, acabado-estilo, vistas-b, Ctrl+F3 y la frontera, contra la referencia"
+  cabeza "arneses: los de las vistas, acabado-estilo, vistas-b y la frontera, contra la referencia"
   local A=$TRABAJO/arneses x n var t0 lin mal v d
   mkdir -p "$A"
   for x in "VISTASA VistasVistasA" "ASISTENTE VistasAsistente" "PANTALLAVIVA VistasPantallaViva" "BUSCADOR VistasBuscadorPortadas" \
@@ -240,7 +244,9 @@ paso_arneses() {
     rm -rf "${A:?}/$n"
   done
   # los tres que comparan linea por linea con su cuenta (las letras falsas y DejaVu)
-  for x in "VistasAcabadoEstilo compara.sh $ACABADO" "VistasVistasB arnes.sh $VISTASB" "VistasAjustes compara.sh $AJUSTES"; do
+  # (1-12-2026, ventana unica de ajustes, etapa 4: «VistasAjustes compara.sh $AJUSTES» se quito: era el arnes del dibujo de Form1.Ajustes.cs, la
+  # ventana de XP, borrada de Codigo/; su carpeta se borro con ella)
+  for x in "VistasAcabadoEstilo compara.sh $ACABADO" "VistasVistasB arnes.sh $VISTASB"; do
     set -- $x; n=$1; t0=$SECONDS
     rm -rf "${A:?}/$n"
     pesado env REF="$REFXP/sistema/rocola/Xp" LETRAS_FALSAS="$LETRAS" bash "$P/$n/$2" "$A/$n" > "$REG/arnes-$n.log" 2>&1
@@ -316,11 +322,12 @@ recorrido_uno() {   # recorrido_uno NOMBRE: un recorrido con los dos candados (e
 }
 
 paso_recorridos() {
-  cabeza "recorridos: los nueve, contra las dos corridas de la referencia (lo quieto)"
+  cabeza "recorridos: los siete (sin ctrlf3 ni hojas), contra las dos corridas de la referencia (lo quieto)"
   local t0=$SECONDS n v d lista otra=()
   if [ -z "$PROG" ]; then apunta FALTA recorridos "no hay programa en JIT (el paso compila o PROG)"; return; fi
   : > "$REG/recorridos-salidas.log"
-  lista=${RECORRIDOS:-$(ls "$CMPREF")}
+  # (1-12-2026: sin ctrlf3 ni hojas, que pasaban por la ventana de XP: la referencia tiene las suyas y ya no pueden coincidir)
+  lista=${RECORRIDOS:-$(ls "$CMPREF" | grep -vxE 'ctrlf3|hojas')}
   for n in $lista; do recorrido_uno "$n"; done
   python3 "$AQUI/clasifica.py" recorridos "$TRABAJO/recorridos" "$CMPREF" "$CMPREF2" "$REG/recorridos-salidas.log" --solo "$(echo $lista | tr ' ' ',')" > "$REG/recorridos.txt"
   otra=($(awk -F'\t' '$1 == "REPETIR" {split($2, a, " "); sub(":", "", a[2]); print a[2]}' "$REG/recorridos.txt"))
@@ -396,7 +403,7 @@ paso_aot() {
     rm -rf "$TRABAJO/aot-copia"; mkdir -p "$TRABAJO/aot-copia"; cp -p "$AOT"/rocola-xp "$AOT"/*.so "$TRABAJO/aot-copia/" 2> /dev/null; AOT=$TRABAJO/aot-copia
     apunta BIEN "aot publica" "no se publica: la de AOT (copiada a $AOT)"
   fi
-  # la fecha del ejecutable, la de dotnet: el titulo de Ctrl+F3 dice «Esta rocola es del ...» con la del programa que corre (con JIT, dotnet)
+  # la fecha del ejecutable, la de dotnet (el titulo de la ventana de XP, borrada el 1-12-2026, decia «Esta rocola es del ...» con la del programa que corre)
   [ -n "$DOTNET_BIN" ] && touch -r "$DOTNET_BIN" "$AOT/rocola-xp"
   nivel1_listo "escenas aot" || return
   escenas_con "escenas-aot" "aot:$AOT" "RA$N" "NA$N" $ESCENAS_AOT

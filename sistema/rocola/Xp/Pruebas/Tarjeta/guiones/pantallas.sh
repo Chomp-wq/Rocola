@@ -17,7 +17,7 @@ for p in ${@:-$todas}; do
     perf-todo) t=8; cfg="cielo_media=1 cielo_cuarto=1 grano_vineta=1 fondo_capa=1" ;;
     perf-grano) t=8; cfg="grano_vineta=1" ;;
     perf-media) t=8; cfg="cielo_media=1" ;;
-    ctrlf3) t=9; pulsa="4:17+114,6:clic:712:53" ;;
+    ctrlf3) t=9; pulsa="4:17+114,6:toca:UnicaSeccion:cielo" ;;   # (1-12-2026, ventana unica: antes el clic en la pestana Imagen de la ventana de XP)
     atraccion) t=44 ;;
     *) echo "no conozco la pantalla $p"; continue ;;
   esac

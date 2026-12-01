@@ -4,7 +4,7 @@
 G=$(dirname "$(readlink -f "$0")")
 W=${W:-/root/rocola-trabajo/port/ventanas}; SAL=${SAL:-$W/salidas}
 a="$1"; b="$2"; shift 2
-todas="arranque moneda video tab buscador cierreq altf4 sigterm f3sigterm kill9"
+todas="arranque moneda video buscador cierreq altf4 sigterm kill9"
 esc="${*:-$todas}"; malo=0
 for e in $esc; do
   r=(); for d in ${RUIDO:-} "$W/ruido"; do [ -f "$d/$e.json" ] && { r=(--ruido "$d/$e.json"); break; }; done

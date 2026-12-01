@@ -52,10 +52,10 @@ si "sigterm con el cierre y ademas un suceso de menos: MAL" es MAL escena sigter
 escena "$E/B"; echo "x" > "$E/A/rocola_estado.txt"
 printf '9100\tencargo Apagado\n9101\tclosing Form1'"'"'Rocola'"'"' UserClosing\n9102\tclosed Form1'"'"'Rocola'"'"' UserClosing\n' >> "$E/B/traza.txt"
 si "sigterm que cierra con otra razon (UserClosing): MAL" es MAL escena sigterm "$E/A" "$E/B"
-# con una hoja abierta (f3sigterm): la hoja con FormOwnerClosing, su dialogo acaba y la tecla que lo abrio devuelve su pck
+# con una hoja abierta (f2sigterm, Ctrl+F2; antes tambien f3sigterm, de la ventana de XP borrada el 1-12-2026): la hoja con FormOwnerClosing, su dialogo acaba y la tecla que lo abrio devuelve su pck
 escena "$E/A"; escena "$E/B"; echo "x" > "$E/A/rocola_estado.txt"
 printf '9100\tencargo Apagado\n9101\tclosing Hoja'"'"'Rocola - Sonido'"'"' FormOwnerClosing\n9102\tclosing Form1'"'"'Rocola'"'"' WindowsShutDown\n9103\tclosed Hoja'"'"'Rocola - Sonido'"'"' FormOwnerClosing\n9104\tclosed Form1'"'"'Rocola'"'"' WindowsShutDown\n9105\tfoco HelpBar\n9106\tdialogo-fin Hoja'"'"'Rocola - Sonido'"'"' Cancel\n9107\tpck 1\n' >> "$E/B/traza.txt"
-si "f3sigterm con la hoja que se cierra antes: ACEPTADO" es ACEPTADO escena f3sigterm "$E/A" "$E/B"
+si "f2sigterm con la hoja que se cierra antes: ACEPTADO" es ACEPTADO escena f2sigterm "$E/A" "$E/B"
 # solo cuentas: un reloj con el doble de vueltas
 escena "$E/A"; escena "$E/B"
 for i in $(seq 1 30); do printf '%d\ttick Form1.cs:724 42\n' $((1000 + 42 * i)); done >> "$E/B/traza.txt"
@@ -80,41 +80,8 @@ si "los creditos distintos en el estado: MAL" es MAL escena arranque "$E/A" "$E/
 escena "$E/B"; printf 'b1=68\r\n' > "$E/B/rocola_teclas.txt"
 si "rocola_teclas.txt distinto: MAL" es MAL escena captura "$E/A" "$E/B"
 
-# ---- tab: los rotulos del repaso en la hoja de Sonido de Ctrl+F3 ----
-echo "== tab (los rotulos del repaso)"
-hoja_estado() {   # hoja_estado ARCHIVO CLASE TEXTO_BIBLIOTECA PORCENTAJE TONO OTRO
-  { printf 't=14630\ncreditos=0\nf3pagina=0\nfoco=BotonPlano'"'"'Las dos'"'"'\n'
-    printf "hoja Hoja'Rocola - Sonido' @29,2,966x764\n"
-    printf "  Grupo @16,100,928x398 -e t30\n    Tarjeta @0,0,456x398 -e t0\n"
-    printf "      %s'%s' @346,42,94x20 -e t2\n" "$2" "$4"
-    printf "      %s'Empareja el tono de cada cancion con el de tu biblioteca.\\\\nSolo: %s' @16,65,424x32 -e t3\n" "$2" "$5"
-    printf "  Tarjeta @16,508,928x160 ve t11\n"
-    printf "    %s'Calidad:   0 completas     6 aceptables     0 pobres' @16,40,896x20 ve t0\n" "$2"
-    printf "    %s'La biblioteca se mide sola mientras la rocola trabaja: %s.\\\\nMaterial para la IA: 0 ejemplos (0 MB).' @16,62,896x48 ve t1\n" "$2" "$3"
-    printf "    %s'%s' @16,114,300x34 ve t2\n" "$2" "$6"
-  } > "$1"
-}
-capa() { convert -size 966x764 xc:'#101830' "$@"; }   # capa [dibujo] SALIDA: la capa de la hoja (29,2, 966x764)
-T=$W/tab
-for d in A B; do escena "$T/$d"; done
-hoja_estado "$T/A/estado-tab45.txt" Label "ya esta al dia" "33%" "mas fuerza cuantas mas canciones medidas (van 12)." "Repasar"
-hoja_estado "$T/B/estado-tab45.txt" Rotulo "faltan 4 archivos" "0%" "aun no hay bastantes medidas; de momento no toca nada." "Repasar"
-capa "$T/A/tab45.png.capa4-dibujo2d-29,2-966x764.png"; cp "$T/A/tab45.png.capa4-dibujo2d-29,2-966x764.png" "$T/B/tab45.png.capa4-hoja-29,2-966x764.png"
-si "tab: los rotulos del repaso distintos, la capa igual: ACEPTADO" es ACEPTADO escena tab "$T/A" "$T/B"
-# la caja de «La biblioteca...» en la capa: hoja 29,2 + cliente 3,29 + tarjeta 16,508 + rotulo 16,62 - la capa 29,2 = 35,599 (896x48)
-capa -fill white -draw "rectangle 40,605 300,640" "$T/B/tab45.png.capa4-hoja-29,2-966x764.png"
-si "tab: y los puntos distintos de la capa dentro de ese rotulo: ACEPTADO" es ACEPTADO escena tab "$T/A" "$T/B"
-capa -fill white -draw "rectangle 40,605 300,640" -draw "rectangle 600,700 620,720" "$T/B/tab45.png.capa4-hoja-29,2-966x764.png"
-si "tab: con puntos distintos tambien fuera de los rotulos: MAL" es MAL escena tab "$T/A" "$T/B"
-capa -fill white -draw "rectangle 40,590 300,640" "$T/B/tab45.png.capa4-hoja-29,2-966x764.png"
-si "tab: con puntos que se salen del rotulo hacia el de encima (Calidad, que no cambio): MAL" es MAL escena tab "$T/A" "$T/B"
-cp "$T/A/tab45.png.capa4-dibujo2d-29,2-966x764.png" "$T/B/tab45.png.capa4-hoja-29,2-966x764.png"
-hoja_estado "$T/B/estado-tab45.txt" Rotulo "faltan 4 archivos" "0%" "aun no hay bastantes medidas; de momento no toca nada." "Repasar otra vez"
-si "tab: ademas otro rotulo distinto (un boton que no es del repaso): MAL" es MAL escena tab "$T/A" "$T/B"
-hoja_estado "$T/B/estado-tab45.txt" Rotulo "ya esta al dia" "0%" "mas fuerza cuantas mas canciones medidas (van 12)." "Repasar"
-si "tab: solo el porcentaje distinto, sin su «Empareja el tono»: MAL" es MAL escena tab "$T/A" "$T/B"
-hoja_estado "$T/B/estado-tab45.txt" Rotulo "faltan 4 archivos" "0%" "aun no hay bastantes medidas; de momento no toca nada." "Repasar"
-si "tab: lo mismo en otra escena (f3vistas): MAL" es MAL escena f3vistas "$T/A" "$T/B"
+# ---- (1-12-2026, ventana unica de ajustes, etapa 4) AQUI ESTABA «tab: los rotulos del repaso en la hoja de Sonido de Ctrl+F3»: la regla ACEPTADO
+# de clasifica.py (ESCENAS_REPASO) servia solo para la escena tab de la ventana de XP, que se borro; se quitaron la regla y sus 8 casos ----
 
 # ---- el nivel 1: --ignora con el doble, y sin la opcion ----
 echo "== nivel 1 (--ignora RocolaOs:)"
@@ -145,27 +112,21 @@ huellas() {   # huellas DIR RECORRIDO [lineas extra...]: unas huellas como las d
     printf 'dibujo2d\tc46.png.capa3-dibujo2d-0,18-1030x732.png\teeee\t-\ndibujo2d\tc8.png.capa1-dibujo2d-0,0-1024x768.png\tffff\t-\n'
     for l in "${@:3}"; do printf '%s\n' "$l"; done; } > "$1/$2/huellas.tsv"
 }
-for d in ref ref2 nuevo; do huellas "$R/$d" ctrlf3; done
-echo "ctrlf3: salio con 0" > "$R/salio.log"
+for d in ref ref2 nuevo; do huellas "$R/$d" pared; done
+echo "pared: salio con 0" > "$R/salio.log"
 lin() { python3 "$RO/clasifica.py" recorridos "$R/nuevo" "$R/ref" "$R/ref2" "$R/salio.log" | head -1 | cut -f1; }
 si "recorrido igual: BIEN" test "$(lin)" = BIEN
-sed -i '/1024x128/d' "$R/nuevo/ctrlf3/huellas.tsv"
+sed -i '/1024x128/d' "$R/nuevo/pared/huellas.tsv"
 si "falta una textura quieta de la hora (1024x128): ACEPTADO" test "$(lin)" = ACEPTADO
-huellas "$R/nuevo" ctrlf3; sed -i '/256x256/d' "$R/nuevo/ctrlf3/huellas.tsv"
+huellas "$R/nuevo" pared; sed -i '/256x256/d' "$R/nuevo/pared/huellas.tsv"
 si "falta una textura quieta que no es de la hora (256x256): REPETIR" test "$(lin)" = REPETIR
-huellas "$R/nuevo" ctrlf3; sed -i 's/eeee/eeef/' "$R/nuevo/ctrlf3/huellas.tsv"
-si "ctrlf3 c46 con F12 distinta (la de siempre): ACEPTADO" test "$(lin)" = ACEPTADO
-huellas "$R/nuevo" ctrlf3; sed -i 's/ffff/fffe/' "$R/nuevo/ctrlf3/huellas.tsv"
+huellas "$R/nuevo" pared; sed -i 's/eeee/eeef/' "$R/nuevo/pared/huellas.tsv"
+si "una capa quieta distinta (ya no hay capas «de siempre»: las de ctrlf3 y hojas se quitaron con la ventana de XP): REPETIR" test "$(lin)" = REPETIR
+huellas "$R/nuevo" pared; sed -i 's/ffff/fffe/' "$R/nuevo/pared/huellas.tsv"
 si "otra capa quieta distinta: REPETIR" test "$(lin)" = REPETIR
-for d in ref ref2 nuevo; do huellas "$R/$d" hojas 'dibujo2d	c21.png.capa4-dibujo2d-29,2-966x764.png	9999	-'; done; rm -rf "$R"/*/ctrlf3
-echo "hojas: salio con 0" > "$R/salio.log"; sed -i 's/9999/9998/' "$R/nuevo/hojas/huellas.tsv"
-si "hojas: la hoja de Sonido de Ctrl+F3 distinta a los 21 s (el repaso): ACEPTADO" test "$(lin)" = ACEPTADO
-huellas "$R/nuevo" hojas 'dibujo2d	c21.png.capa5-dibujo2d-189,182-646x404.png	9999	-'; for d in ref ref2; do huellas "$R/$d" hojas 'dibujo2d	c21.png.capa5-dibujo2d-189,182-646x404.png	9997	-'; done
-si "hojas: otra hoja distinta (no la de Sonido): REPETIR" test "$(lin)" = REPETIR
-rm -rf "$R"/*/hojas; for d in ref ref2 nuevo; do huellas "$R/$d" ctrlf3; done; echo "ctrlf3: salio con 0" > "$R/salio.log"
-huellas "$R/nuevo" ctrlf3; sed -i '/1024x128/d; /512x256/d' "$R/nuevo/ctrlf3/huellas.tsv"
+huellas "$R/nuevo" pared; sed -i '/1024x128/d; /512x256/d' "$R/nuevo/pared/huellas.tsv"
 si "faltan 2 de 4 texturas quietas de la hora (50 %, mas del tope): REPETIR" test "$(lin)" = REPETIR
-huellas "$R/nuevo" ctrlf3; echo "ctrlf3: salio con 124" > "$R/salio.log"
+huellas "$R/nuevo" pared; echo "pared: salio con 124" > "$R/salio.log"
 si "un recorrido que no salio con 0: MAL" test "$(lin)" = MAL
 si "la linea de TOTAL" bash -c 'python3 "$1/clasifica.py" recorridos "$2/nuevo" "$2/ref" "$2/ref2" "$2/salio.log" | grep -q "^TOTAL	0 de 1 salieron con 0; texturas quietas 4 de 4; capas quietas 2 de 2"' sh "$RO" "$R"
 
@@ -191,7 +152,7 @@ si "bash -n prueba.sh" bash -n "$G/prueba.sh"
 si "alterna.sh sin argumentos dice su uso y sale con 2" bash -c 'bash "$1/alterna.sh" > /dev/null 2>&1; [ $? = 2 ]' sh "$RO"
 # nivel0.sh con un paso que no existe y otro de nada: dice FALTA y sale con 2 (nada MAL)
 si "nivel0.sh: un paso desconocido da FALTA y sale con 2" bash -c 'TRABAJO="$2/n0" PASOS="nada" bash "$1/nivel0.sh" prueba > "$2/n0.txt" 2>&1; r=$?; grep -q "^FALTA     nada: paso desconocido" "$2/n0.txt" && [ $r = 2 ]' sh "$RO" "$W"
-si "nivel0.sh: el paso codigo solo, BIEN y sale con 0" bash -c 'TRABAJO="$2/n1" PASOS="codigo" bash "$1/nivel0.sh" prueba > "$2/n1.txt" 2>&1; r=$?; grep -q "^BIEN      codigo: 109 archivos" "$2/n1.txt" && [ $r = 0 ]' sh "$RO" "$W"
+si "nivel0.sh: el paso codigo solo, BIEN y sale con 0" bash -c 'TRABAJO="$2/n1" PASOS="codigo" bash "$1/nivel0.sh" prueba > "$2/n1.txt" 2>&1; r=$?; grep -q "^BIEN      codigo: 91 archivos" "$2/n1.txt" && [ $r = 0 ]' sh "$RO" "$W"
 si "nivel0.sh corre sin ROCOLA_OS aunque quien lo llama lo tenga" bash -c 'grep -q "^unset ROCOLA_OS ROCOLA_RUN" "$1/nivel0.sh"' sh "$RO"
 # el candado de lo pesado (pesado() de nivel0.sh): espera a quien lo tiene, apunta cuanto espero, y lo que corre dentro no lo hereda
 L=$W/candado.lock; : > "$W/esperas.txt"

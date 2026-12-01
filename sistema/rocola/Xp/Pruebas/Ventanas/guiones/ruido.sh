@@ -6,7 +6,7 @@
 G=$(dirname "$(readlink -f "$0")")
 W=${W:-/root/rocola-trabajo/port/ventanas}; SAL=${SAL:-$W/salidas}
 ref="$1"; n="$2"; shift 2
-todas="arranque moneda video tab buscador cierreq altf4 sigterm f3sigterm kill9"
+todas="arranque moneda video buscador cierreq altf4 sigterm kill9"
 esc="${*:-$todas}"
 P=${PREFIJO:-R}
 if [ "${SOLO_MIDE:-0}" != 1 ]; then for i in $(seq 1 "$n"); do "$G/escenas.sh" "$ref" "$P$i" $esc; done; fi

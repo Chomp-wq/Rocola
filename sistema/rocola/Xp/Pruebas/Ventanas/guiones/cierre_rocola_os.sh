@@ -6,7 +6,9 @@
 #   sigusr1     una moneda y SIGUSR1 a los 10 s (los reinicios propios de Rocola OS): se cierra por la via de XP que conserva el estado
 #               (closing y closed de la rocola con TaskManagerClosing), sale con 0 y rocola_estado.txt QUEDA con los creditos; al abrirla
 #               otra vez con esos datos REANUDA (los mismos creditos) y entonces SIGTERM (el apagado) la cierra con 0 y lo BORRA
-#   f3sigusr1   lo mismo con Ctrl+F3 abierto: antes su hoja con FormOwnerClosing, y la hoja acaba (dialogo-fin)
+#   f3sigusr1   lo mismo con Ctrl+F3 abierto (desde el 1-12-2026 la ventana unica de ajustes, que sustituyo a la de XP): antes su hoja con
+#               FormOwnerClosing, y la hoja acaba (dialogo-fin); Pruebas/RocolaOs/unica/prueba.sh (sigterm y sigusr1) lo mira ademas con una
+#               moneda y un ajuste tocado
 #   f2sigusr1   lo mismo con Ctrl+F2 abierto
 #   selsigusr1  lo mismo con el selector de carpetas abierto SOBRE Ctrl+F2 (su duena es esa hoja, no la rocola: revision): los dos
 #               dialogos acaban y el programa sale (antes el bucle del selector seguia y habia que cortarlo). Necesita los datos de

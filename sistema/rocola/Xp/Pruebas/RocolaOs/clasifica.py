@@ -2,9 +2,8 @@
 # clasifica.py: lo que la bateria del nivel 0 de la fase 11 (nivel0.sh, PLAN_FASE11.md §2.6) decide sola, para que quien la corre no tenga
 # que interpretar nada. Cada orden escribe lineas «VEREDICTO<tab>detalle». Los veredictos:
 #   BIEN      igual que la referencia (o que lo esperado)
-#   ACEPTADO  distinto solo en lo aceptado por el dueno y las juntas del port, y lo dice (sigterm y f3sigterm: el estado se borra; los
-#             rotulos del repaso en tab; el reloj saturado de F12; la linea de marca de VistasFondo; las capas y texturas de siempre de los
-#             recorridos)
+#   ACEPTADO  distinto solo en lo aceptado por el dueno y las juntas del port, y lo dice (sigterm: el estado se borra; el reloj saturado
+#             de F12; la linea de marca de VistasFondo; las texturas de siempre de los recorridos)
 #   CUENTA    (escenas) distinto solo en cuentas de relojes, encargos o repeticiones, que con la maquina cargada se salen de la holgura, o
 #             en el sitio de un volcado del estado en la secuencia (cae al otro lado de una tecla): la bateria repite la escena una vez
 #             antes de darla por mala (PORT_JUNTAS.md)
@@ -40,7 +39,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 # programa es el cierre: el encargo «Apagado», closing y closed de la rocola con WindowsShutDown (y, con una hoja abierta, los de la hoja con
 # FormOwnerClosing y el fin de su dialogo, tras el que acaba la tecla que lo abrio: su «pck»), el foco que se va y las ventanas que se
 # esconden. Y rocola_estado.txt esta en la referencia y falta en el programa.
-ESCENAS_APAGADO = {"sigterm", "f3sigterm", "f2sigterm", "f12sigterm", "f3histsigterm"}
+ESCENAS_APAGADO = {"sigterm", "f2sigterm", "f12sigterm"}   # (1-12-2026: sin f3sigterm ni f3histsigterm, de la ventana de XP borrada)
 SOBRA_APAGADO = re.compile(r"^\+(encargo Apagado|(closing|closed) \S.* (WindowsShutDown|FormOwnerClosing)|dialogo-fin \S.*|foco \S.*|"
                            r"ventana-esconde \S.*|pck [01])$")
 CIERRE_APAGADO = re.compile(r"^\+closed Form1'Rocola' WindowsShutDown$")
@@ -51,70 +50,10 @@ CIERRE_APAGADO = re.compile(r"^\+closed Form1'Rocola' WindowsShutDown$")
 ESCENAS_F12 = {"f12", "f12vigia", "f12sigterm"}
 RELOJ_F12 = "D3D9Star.cs:reloj-F12"
 
-# Los rotulos de Ctrl+F3 que cuentan lo que el repaso de la biblioteca lleva medido (la escena tab: PORT_JUNTAS.md, PORT_VENTANAS2.md T6,
-# PORT_armado-vistas.md): dependen de cuanto avanzo el repaso con la carga de la maquina (las prioridades de hilo de XP puestas de verdad),
-# no del programa. Cada par de rotulos distintos tiene que ser el mismo rotulo (sangria, clase, sitio, medida y banderas iguales) con un texto
-# de estos en los dos lados; el porcentaje solo junto al «Empareja el tono» de su misma tarjeta. Los puntos distintos de la capa de la hoja
-# tienen que caer dentro de esos rotulos.
-ESCENAS_REPASO = {"tab"}
-TEXTOS_REPASO = [
-    ("empareja", re.compile(r"^Empareja el tono de cada cancion con el de tu biblioteca\.\\nSolo: .+$")),
-    ("videos", re.compile(r"^Los videos (suben hacia aqui\. Las canciones ya estan\\nmedidas: cada una sube hasta su limite\.|"
-                          r"y las \d+ canciones? que faltan? por medir\\nsuben hacia aqui; las ya medidas, hasta su limite\.)$")),
-    ("calidad", re.compile(r"^Calidad: +\d+ completas +\d+ aceptables +\d+ pobres$")),
-    ("biblioteca", re.compile(r"^La biblioteca se mide sola mientras la rocola trabaja: (ya esta al dia|faltan \d+ archivos?)\.\\n.*$")),
-    ("porcentaje", re.compile(r"^\d+ ?%$")),
-]
-PIEZA = re.compile(r"^(\s*)(\w+)'(.*)' (@-?\d+,-?\d+,\d+x\d+ .*)$")
-CAJA = re.compile(r"^(\s*)(hoja )?(\w+)(?:'.*')? @(-?\d+),(-?\d+),(\d+)x(\d+)")
-# el cliente de una hoja nativa empieza tras el marco y la barra (Nativo/Hoja.cs: Marco = 3, AltoBarra = 26); el de la referencia, igual
-MARCO, ALTO_BARRA = 3, 26
+# (1-12-2026, ventana unica de ajustes, etapa 4: aqui estaban las reglas de «los rotulos del repaso» de la escena tab -los rotulos de la hoja de
+# Sonido de Ctrl+F3 de XP que cuentan lo que el repaso de la biblioteca lleva medido- con sus ayudas; la ventana de XP se borro y la escena tab se retiro)
 
 CUENTA_RE = re.compile(r"^(repeticion «|reloj \S+ (en el segundo \d+|en total): |encargo(-perdido)? \S.*(: \d+ frente a \d+ en total| en el segundo \d+: ))")
-
-
-def _texto_repaso(t):
-    for nombre, rx in TEXTOS_REPASO:
-        if rx.match(t):
-            return nombre
-    return None
-
-
-def _trozos(diff):
-    # los trozos («@@ -a,b +c,d @@») de un diff unificado sin contexto: (inicio en B, lineas quitadas, lineas puestas)
-    r, actual = [], None
-    for l in diff:
-        m = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", l)
-        if m:
-            actual = [int(m.group(1)), [], []]; r.append(actual); continue
-        if actual is None or l.startswith("--- ") or l.startswith("+++ ") or l in ("---", "+++"):
-            continue
-        if l.startswith("-"): actual[1].append(l[1:])
-        elif l.startswith("+"): actual[2].append(l[1:])
-    return r
-
-
-def _cajas_absolutas(lineas):
-    # la caja en la pantalla de cada renglon de un estado (VolcadoEstado.cs): la hoja con su sitio y cada pieza dentro de su padre (la
-    # sangria, dos espacios por nivel), desde el cliente de la hoja. Devuelve {indice de renglon: (x, y, w, h)}.
-    cajas, pila = {}, []
-    for i, l in enumerate(lineas):
-        m = CAJA.match(l)
-        if not m:
-            continue
-        x, y, w, h = int(m.group(4)), int(m.group(5)), int(m.group(6)), int(m.group(7))
-        if m.group(2):   # «hoja ...»: el origen de sus piezas es su cliente
-            pila = [(-1, (x + MARCO, y + MARCO + ALTO_BARRA))]
-            cajas[i] = (x, y, w, h); continue
-        if not pila:
-            continue
-        nivel = len(m.group(1)) // 2
-        while len(pila) > 1 and pila[-1][0] >= nivel:
-            pila.pop()
-        ox, oy = pila[-1][1]
-        cajas[i] = (ox + x, oy + y, w, h)
-        pila.append((nivel, (ox + x, oy + y)))
-    return cajas
 
 
 class Escena:
@@ -183,55 +122,6 @@ def _apagado(e, quedan):
     return "el estado se borra (SIGTERM = apagado: closing y closed con WindowsShutDown, rocola_estado.txt borrado)"
 
 
-def _repaso(e, dir_b, quedan):
-    # tab: los rotulos que cuentan lo medido por el repaso; los puntos de la capa de la hoja, dentro de esos rotulos
-    if not e.estados: return None
-    rects = []
-    for est, diff in e.estados.items():
-        ruta = os.path.join(dir_b, est)
-        if not os.path.exists(ruta): return None
-        sys.path.insert(0, _guiones)
-        from compara_escena import norm_estado   # (el mismo estado normalizado que compara: los numeros de renglon del diff)
-        lineas = norm_estado(open(ruta).read()).split("\n")
-        cajas = _cajas_absolutas(lineas)
-        for inicio, quitadas, puestas in _trozos(diff):
-            if not quitadas or len(quitadas) != len(puestas): return None
-            nombres = []
-            for k, (a, b) in enumerate(zip(quitadas, puestas)):
-                ma, mb = PIEZA.match(a), PIEZA.match(b)
-                if not ma or not mb: return None
-                if ma.group(1) != mb.group(1) or ma.group(2) != mb.group(2) or ma.group(4) != mb.group(4): return None
-                na, nb = _texto_repaso(ma.group(3)), _texto_repaso(mb.group(3))
-                if na is None or na != nb: return None
-                nombres.append(na)
-                c = cajas.get(inicio - 1 + k)
-                if c is None: return None
-                rects.append(c)
-            if "porcentaje" in nombres and "empareja" not in nombres: return None
-    quedan["estados"] = False
-    # los puntos distintos de las capas de las hojas: tapados esos rotulos (y 1 punto alrededor), las dos capas tienen que salir iguales
-    malas = []
-    for png, n in e.pngs:
-        m = re.search(r"-(dibujo2d|hoja)-(-?\d+),(-?\d+)-(\d+)x(\d+)\.png$", png)
-        if not m: malas.append(png); continue
-        ox, oy = int(m.group(2)), int(m.group(3))
-        pa, pb = os.path.join(_dir_a, png), os.path.join(dir_b, png.replace("-dibujo2d-", "-hoja-") if not os.path.exists(os.path.join(dir_b, png)) else png)
-        if not (os.path.exists(pa) and os.path.exists(pb)): malas.append(png); continue
-        dib = " ".join("rectangle %d,%d %d,%d" % (x - ox - 1, y - oy - 1, x - ox + w, y - oy + h) for x, y, w, h in rects)
-        with tempfile.TemporaryDirectory() as d:
-            ra, rb = os.path.join(d, "a.png"), os.path.join(d, "b.png")
-            for o, s in ((pa, ra), (pb, rb)):
-                subprocess.run(["convert", o, "-fill", "black", "-draw", dib, s], check=True)
-            r = subprocess.run(["compare", "-metric", "AE", ra, rb, "null:"], capture_output=True, text=True)
-            try: dist = int(float(r.stderr.split()[0]))
-            except Exception: dist = -1
-        if dist != 0: malas.append(png)
-    if malas: return None
-    quedan["pngs"] = []
-    return "los rotulos del repaso (lo que el repaso de la biblioteca lleva medido al abrir Ctrl+F3: %d rotulos; sus puntos, %s)" % (
-        len(rects), "%d en %d capas, todos dentro de esos rotulos" % (sum(n for _, n in e.pngs), len(e.pngs)) if e.pngs else "iguales")
-
-
 def _f12(e, quedan):
     satur = any(n.startswith("reloj %s saturado en las dos" % RELOJ_F12) for n in e.notas)
     if not satur: return None
@@ -253,15 +143,6 @@ def clasifica_escena(nombre, texto, dir_a, dir_b):
     if nombre in ESCENAS_APAGADO:
         r = _apagado(e, quedan)
         if r: aceptado.append(r)
-    if nombre in ESCENAS_REPASO:
-        r = _repaso(e, dir_b, quedan)
-        if r:
-            aceptado.append(r)
-            # (las cuentas de los encargos del repaso van con la misma carrera)
-            rep = [c for c in quedan["cuentas"] if c.startswith("encargo Form1.Biblioteca.cs:")]
-            if rep:
-                quedan["cuentas"] = [c for c in quedan["cuentas"] if c not in rep]
-                aceptado[-1] += "; con %d cuentas de los encargos del repaso" % len(rep)
     if nombre in ESCENAS_F12:
         r = _f12(e, quedan)
         if r: aceptado.append(r)
@@ -358,16 +239,10 @@ def orden_escena(args):
 # LOS RECORRIDOS
 # ---------------------------------------------------------------------------------------------------------------------------------------
 
-# Las capas de siempre (PORT_JUNTAS.md, juntas 13 a 17; PORT_borrar-capas.md): las tres de «ctrlf3» a los 46 s con F12 abierta
-# (compara.py empareja por numero de capa y la referencia pone un tramo transparente por ventana: PORT_f12-como-hoja.md) y la hoja de Sonido
-# de Ctrl+F3 en «hojas» (la capa de 966x764 en 29,2, que sigue detras de las hojitas): dice lo que lleva medido el repaso, que con la
-# maquina cargada acaba despues (la de los 18 s en las juntas; en 43 corridas guardadas del port, tambien la de los 19,5 s y la de los
-# 21). Lo que esa pagina dibuja lo comprueban, punto por punto y con el repaso ya acabado, las escenas f3vistas y f3grises y el arnes
-# VistasAjustes.
-CAPAS_DE_SIEMPRE = [
-    ("ctrlf3", re.compile(r"^c46\.png\.capa\d+-dibujo2d-"), "ctrlf3 a los 46 s con F12 abierta (la referencia pone un tramo transparente por ventana)"),
-    ("hojas", re.compile(r"^c[\d.]+\.png\.capa\d+-dibujo2d-29,2-966x764\.png$"), "hojas: la hoja de Sonido con lo que lleva medido el repaso (la carga)"),
-]
+# Las capas de siempre (PORT_JUNTAS.md, juntas 13 a 17; PORT_borrar-capas.md): HOY NINGUNA. Eran las tres capas de «ctrlf3» a los 46 s con
+# F12 abierta y la hoja de Sonido de Ctrl+F3 de XP en «hojas»; los dos recorridos pasaban por la ventana de XP, borrada el 1-12-2026 (ventana
+# unica de ajustes, etapa 4), y ya no se comparan con la referencia (nivel0.sh los deja fuera). La lista queda por si hace falta otra.
+CAPAS_DE_SIEMPRE = []
 # Las texturas quietas que faltan y son de la hora y del ritmo (rotulos de 1024x128, 1024x64, 512x256 y 1024x256: el reloj de la cancion,
 # la hora...; PORT_JUNTAS.md, junta 17: «las de la hora»; en 43 corridas guardadas del port son las que mas faltan, fuera del recorrido
 # buscador de antes de su arreglo), hasta un tope por recorrido.

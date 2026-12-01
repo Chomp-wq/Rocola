@@ -9,9 +9,9 @@ declare -A P C T
 # 1) pared, disco, lo que suena y el estado extendido
 P[pared]="7:39,8:39,9:37,10:37,11:40,12:38,13:27+39,14.5:27+39,16:27+37,17.5:27+37,19:13,20.5:40,21.5:38,22.5:13,24:40,25:13,26.5:27,58:39,60:13,62:83,64:27,66:39,68:13,69:13,71:27"
 C[pared]="6,9.5,13.8,20,23.5,27.5,45,50,55,61,65,70"; T[pared]=75
-# 1b) lo mismo con otras opciones: la estrella en 2D (BakeStar), la luna realista y la del cielo vivo, la interfaz tramada y el cielo profundo
+# 1b) lo mismo con otras opciones: la estrella en 2D (BakeStar) y la luna del cielo vivo
 P[pared2]="${P[pared]}"; C[pared2]="6,20,27.5,45,55,70"; T[pared2]=75
-declare -A K; K[pared2]="estrella_3d=0;luna_realista=1;luna_del_cielo=1;luna_activa=1;luna_protagonista=1;interfaz_tramada=1;cielo_profundo=1"
+declare -A K; K[pared2]="estrella_3d=0;luna_del_cielo=1;luna_activa=1"   # (1-12-2026: luna_realista, luna_protagonista, interfaz_tramada y cielo_profundo dejaron de leerse con la ventana de XP: se quitan)
 # 2) el video
 P[video]="7:27+39,8.5:27+39,10:13,11:13,22:39,26:83"
 C[video]="9,12,15,18,21,24,28"; T[video]=32
@@ -30,15 +30,18 @@ C[atraccion]="45,52,59,66,73"; T[atraccion]=76
 P[ayuda]="7:27+40,9:13,11:39,12:39,13:13,15:40,16:13,18:27+40,21:27+40,22.5:40,23:40,24:13,26:39,27:37,28:40,29:38,31:27+40,34:27~5000"
 C[ayuda]="8,10,12.5,14,17,19,22,25,27.5,30,33,36,38"; T[ayuda]=42
 # 6) Ctrl+F3 por sus pestanas y hojas, Ctrl+F2 y la ventana de prueba F12
-P[ctrlf3]="7:17+114,9:clic:394:53,11:clic:500:53,13:clic:712:53,14.5:clic:762:150,16:clic:896:150,17.5:clic:606:150,19:clic:818:53,20.5:clic:324:146,22:clic:510:146,23.5:clic:696:146,25:clic:880:146,26.5:clic:924:53,28:clic:512:146,29.5:clic:820:146,31:clic:606:53,32:9,32.5:9,33:32,33.5:32,35:27,38:17+113,42:27,44:123,48:123"
+# (1-12-2026, ventana unica de ajustes, etapa 4) la ventana de XP (las seis pestanas y sus hojitas, por clic) ya no existe: Ctrl+F3 abre la
+# ventana unica, y este recorrido la pasa por sus secciones y pestanas con «toca:NOMBRE» (ROCOLA_PULSA), sin coordenadas; despues, lo de
+# siempre (Ctrl+F2 a los 38 s y la ventana de prueba F12 a los 44 y 48 s). Las capas a los 46 s con F12 abierta siguen siendo la medida.
+P[ctrlf3]="7:17+114,9:toca:UnicaSeccion:bocinas,11:toca:UnicaSeccion:billar,13:toca:UnicaSeccion:spotify,14.5:toca:UnicaSeccion:cielo,16:toca:UnicaPestana2,17.5:toca:UnicaPestana4,19:toca:UnicaSeccion:pantalla,20.5:toca:UnicaPestana1,22:toca:UnicaSeccion:equipo,23.5:toca:UnicaPestana1,25:toca:UnicaSeccion:archivos,26.5:toca:UnicaPestana2,28:toca:UnicaSeccion:sonido,30:toca:UnicaSeccion:cielo,35:27,38:17+113,42:27,44:123,48:123"
 C[ctrlf3]="8,10,12,14,15.5,17,18.5,20,21.5,23,24.5,26,27.5,29,30.5,32.2,34,36.5,40,46,50"; T[ctrlf3]=52
-# 6b) las hojas de Sonido (Ajustes del sonido...)
-P[hojas]="7:17+114,9:clic:872:186,11:clic:742:186,12.5:clic:752:502,14:clic:742:243,15.5:clic:752:502,17:clic:742:301,18.5:clic:752:502,20:clic:742:358,21.5:clic:752:502,23:clic:742:186,24.5:clic:198:502,27:27"
-C[hojas]="8,10,12,13.5,15,16.5,18,19.5,21,22.5,24,26,28"; T[hojas]=30
+# 6b) (retirado el 1-12-2026, ventana unica de ajustes, etapa 4) «hojas»: las hojas de Sonido de Ctrl+F3 de XP (Ajustes del sonido, el local,
+# el tono, afinar, la voz...) por clic en la ventana vieja, que se borro; sus mandos viven ahora en la ventana unica (el recorrido ctrlf3 de
+# arriba pasa por ella y Pruebas/RocolaOs/unica/prueba.sh recorre cada seccion, pestana y hoja interior).
 # 7) el asistente de botones (sin rocola_teclas.txt)
 P[botones]="8:38,9:40,10:37,11:39,12:13,13:27,14:67,15:83,18:39,19:13"
 C[botones]="6,8.5,10.5,12.5,14.5,16,20"; T[botones]=22
-NOMBRES="$*"; [ -z "$NOMBRES" ] && NOMBRES="pared pared2 video buscador atraccion ayuda ctrlf3 hojas botones"
+NOMBRES="$*"; [ -z "$NOMBRES" ] && NOMBRES="pared pared2 video buscador atraccion ayuda ctrlf3 botones"
 for n in $NOMBRES; do
   S="$SAL/$n"; rm -rf "$S"; mkdir -p "$S"
   caps=""; for c in ${C[$n]//,/ }; do caps="$caps,$c:$S/c$c.png"; done; caps=${caps#,}

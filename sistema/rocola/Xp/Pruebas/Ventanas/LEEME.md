@@ -18,8 +18,8 @@ esta en `../../PORT_VENTANAS.md`.
 - `guiones/` (variables: `W` carpeta de trabajo fuera del repositorio, por defecto `/root/rocola-trabajo/port/ventanas`):
   - `datos.sh`: los datos de prueba de partida (`$W/datos0`).
   - `referencia.sh`: la referencia con los ganchos en `$W/ref-trazas` (copia, parche y compilacion JIT).
-  - `escenas.sh PROGRAMA ETIQUETA [ESCENA...]`: las escenas (arranque, moneda, video, tab, buscador, cierreq, altf4, sigterm,
-    f3sigterm, kill9) con un programa (carpeta JIT, o `aot:CARPETA`); cada una con `corre.sh` (copia nueva de los datos, teclas
+  - `escenas.sh PROGRAMA ETIQUETA [ESCENA...]`: las escenas (arranque, moneda, video, buscador, cierreq, altf4, sigterm,
+    kill9; la `tab`, la `f3sigterm` y las `f3*` de la ventana de XP se retiraron el 1-12-2026: ver la cabecera de `escenas.sh`) con un programa (carpeta JIT, o `aot:CARPETA`); cada una con `corre.sh` (copia nueva de los datos, teclas
     `ROCOLA_PULSA`, capturas con sus capas, traza, estados y los archivos que quedan).
   - `ruido.sh REF N`: la referencia N veces (R1..RN) y su ruido (`$W/ruido/ESCENA.json`); `SOLO_MIDE=1` solo mide.
   - `compara.sh A B`: cada escena de B contra la de A: la secuencia igual, las cuentas (relojes, encargos de otros hilos, repeticion

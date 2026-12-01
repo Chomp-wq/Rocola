@@ -3,6 +3,8 @@
 # ni nombres) de cada corrida de $TARJETA/trazas/NOMBRE (pantallas.sh), y si los de cada otra corrida estan dentro de la union de las dos
 # de referencia («fuera») y cuales de los que tienen las dos de referencia le faltan («faltan»). Las corridas de la rocola entera no se
 # repiten igual (azar sin semilla, la hora): lo que falta en una corrida puede salir en otra; lo que sale fuera, no deberia.
+# (1-12-2026, ventana unica de ajustes, etapa 4: la pantalla ctrlf3 de pantallas.sh es ahora la ventana unica -Ctrl+F3 y la seccion Cielo-, no la
+# de XP: las corridas de referencia guardadas de antes de esa fecha se rehacen para ella, o «ctrlf3» sale con estados «fuera».)
 import os, re, sys
 trazas = os.path.join(os.environ.get("TARJETA", "/root/rocola-trabajo/port/tarjeta"), "trazas")
 pantallas = ["pared", "disco", "buscador", "asistente", "video", "perf-todo", "perf-grano", "perf-media", "ctrlf3", "atraccion"]

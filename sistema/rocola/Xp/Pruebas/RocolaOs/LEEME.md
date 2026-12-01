@@ -30,6 +30,12 @@ Los archivos:
   ffmpeg), la ganancia, la ganancia constante (escalones de +-10 dB, tambien contra la de hoy), el disco continuo, los arreglos fijos y el costo
   (la orden `rocola-xp --prueba-cadena-nueva`, con las senales de `senales.py`); y escenas con la rocola de verdad y la tarjeta con reloj
   (`analiza.py`): la A, la B con el modo billar, la de hoy, sin `ROCOLA_OS` y Spotify con el Soloist falso de `spotify-xp`.
+- `unica/prueba.sh`: la ventana única de ajustes (Ctrl+F3; etapa 4 del rediseño, 1-12-2026), que sustituye a las dos ventanas viejas (Ctrl+F3 de
+  XP y Ctrl+F4, borradas). Sin referencia: las ocho secciones con cada pestaña y cada hoja interior por sus botones (`secciones`), sin
+  `ROCOLA_OS` (`sinos`), el teclado (`teclado`), Ctrl+F4 (`f4`: ya no abre nada), la moneda, «Probar ahora» de la noche (`noche`), el apagado
+  con la ventana abierta (`sigterm`, `sigusr1`), lo que se guarda al momento (`guarda`), el ecualizador (`ecualizador`) y «Medir este equipo»
+  (`medir`; `diag` aparte). Maneja la ventana por el NOMBRE de cada pieza (`ROCOLA_PULSA=S:toca:NOMBRE`) y la mira por los volcados del estado
+  (`ROCOLA_ESTADO_EN`). Con el candado de lo pesado: `flock -o /root/rocola-trabajo/fase11/pesado.lock bash Pruebas/RocolaOs/unica/prueba.sh PROG`.
 - `salida-nueva/prueba.sh`: la salida nueva de sonido (`CADENA_NUEVA_salida.md`): los guiones `rocola-tarjeta` y `rocola-sonido` por nombre
   (con BusyBox), la eleccion de la tarjeta, la medida del convertidor (`lazo.c`, un convertidor de prueba que recorta y se graba de vuelta), la
   rocola de verdad con la tarjeta con reloj (`analiza.py`): la tarjeta siempre abierta a 24 bits y 44,1 kHz, la conversion sin el limitador de
@@ -76,13 +82,13 @@ compartida con el grupo andamio.
 | `codigo` | los 112 archivos de `Codigo/` (109 hasta `PORT_xp-1718.md`) con el mismo número de líneas, de CRLF y el mismo último byte que en `BASE` (8c8cba0, la de la junta 4, con Codigo/ byte a byte como d5bc2b0, la de la junta 3, y Nativo/ con lo de las ramas de rapidez: fc7b667 con los cambios de la rocola de XP del 17 y 18-11-2026, el modo noche de 50 a 90 % y el modo noche para los vecinos del 20-11-2026, PORT_noche-nv.md, con el arreglo de la subida de noche-50 juntado y la revisión de noche-nv, y los ganchos de todas las ramas devueltos también fuera de Codigo/; antes d5bc2b0, a76d008, 2c4b3c3, ca9802f, d6026b1 y ebdb272): un gancho cambia una línea en su sitio, nunca añade, quita ni mueve | 109 de 109 | 1 s |
 | `ganchos` | `ganchos.py --base BASE` (del andamio: cada gancho del manifiesto en su sitio, con su marca, y `Codigo/` devolviéndolos byte a byte como la base) y `diff-xp.py --sin-ganchos` en los 112 archivos (si aún no tiene la opción, sin ella) | ganchos.py sale con 0; 5 147 líneas quitadas, 4 880 puestas y 229 sin marca (5 135 y 4 868 antes de `PORT_noche-nv.md`; 5 095 y 4 828 en los 109 de antes de `PORT_xp-1718.md`) | 1 s |
 | `compila` | `dotnet build -c Release --no-incremental` de `RocolaXp.csproj` | 0 errores; 13 avisos, los de `avisos-base.txt` (archivo y línea; ninguno nuevo) | T_COMPILA |
-| `arneses` | los doce `Vistas*/arnes.sh` (la copia y la referencia congelada compiladas con su entrada de prueba; las letras falsas y DejaVu), `VistasAcabadoEstilo/compara.sh`, `VistasVistasB/arnes.sh`, `VistasAjustes/compara.sh` y la frontera con la tarjeta (`VistasFrontera`: se compila con la copia y con la referencia y `compara.sh`) | IGUALES; VistasFondo solo su línea de marca; acabado-estilo 0 de 6 603, vistas-b 0 de 3 108, Ctrl+F3 0 de 545 (las dos letras, 0 con excepción); frontera 0 de 106 líneas y 0 de 153 texturas | T_ARNESES |
+| `arneses` | los doce `Vistas*/arnes.sh` (la copia y la referencia congelada compiladas con su entrada de prueba; las letras falsas y DejaVu), `VistasAcabadoEstilo/compara.sh`, `VistasVistasB/arnes.sh`, y la frontera con la tarjeta (`VistasFrontera`: se compila con la copia y con la referencia y `compara.sh`) | IGUALES; VistasFondo solo su línea de marca; acabado-estilo 0 de 6 603, vistas-b 0 de 3 108; frontera 0 de 106 líneas y 0 de 153 texturas | T_ARNESES |
 | `banco` | el banco del dibujo (`BancoDibujo`): el nativo contra el congelado de la referencia, 3 000 casos con las semillas 7 y 11 (letras falsas) y 5 (DejaVu) | iguales las tres | T_BANCO |
 | `cintas` | las 29 cintas de la tarjeta (`VistasFrontera/cintas.sh`, con el reproductor compilado de `Pruebas/Tarjeta`) contra sus salidas de referencia | 29 iguales (6 616 cuadros) | T_CINTAS |
-| `recorridos` | los nueve recorridos (`Recorridos/recorridos.sh` con `VOLCADO=1 CAPAS=1 HUELLAS=1`, uno por uno con los dos candados) contra las dos corridas de la referencia: lo QUIETO (lo que sale igual en las dos) | 9 de 9 salen con 0; capas quietas 213 de 217 (las cuatro de siempre); las texturas quietas que faltan, solo las de la hora | T_RECORRIDOS |
+| `recorridos` | los siete recorridos (sin `ctrlf3` ni `hojas` desde el 1-12-2026) (`Recorridos/recorridos.sh` con `VOLCADO=1 CAPAS=1 HUELLAS=1`, uno por uno con los dos candados) contra las dos corridas de la referencia: lo QUIETO (lo que sale igual en las dos) | 9 de 9 salen con 0; capas quietas 213 de 217 (las cuatro de siempre); las texturas quietas que faltan, solo las de la hora | T_RECORRIDOS |
 | `ventanas` | las reglas de la hoja (`pruebas_hoja.sh`, JIT), de la pantalla (`pruebas_pantalla.sh`, JIT y NativeAOT) y la lista de la ventana (`PantallaVistas`) | 86 de 86; 32 de 32 y 32 de 32; 78 de 78 | T_VENTANAS |
-| `escenas` | las 24 escenas de la junta 17 (arranque, moneda, video, tab, buscador, cierreq, altf4, sigterm, f3sigterm, kill9, asistente, captura, salirq, f2, f2barras, f2sin, aviso, f3vistas, f3grises, f3teclas, f3raton, f3billar, f12, f12vigia), cada una alternada con la referencia con trazas y comparada con su ruido (`compara_escena.py`) | IGUALES salvo lo aceptado | T_ESCENAS |
-| `aot` | `dotnet publish -p:PublishAot=true` y las 7 escenas de NativeAOT (arranque, cierreq, kill9, buscador, f3vistas, f3teclas, f12) alternadas con la referencia | salida 0, 0 avisos IL/AOT; las 7 IGUALES | T_AOT |
+| `escenas` | las 17 escenas (de las 24 de la junta 17 se retiraron el 1-12-2026 las siete de la ventana de XP: tab, f3sigterm, f3vistas, f3grises, f3teclas, f3raton y f3billar): arranque, moneda, video, buscador, cierreq, altf4, sigterm, kill9, asistente, captura, salirq, f2, f2barras, f2sin, aviso, f12, f12vigia, cada una alternada con la referencia con trazas y comparada con su ruido (`compara_escena.py`) | IGUALES salvo lo aceptado | T_ESCENAS |
+| `aot` | `dotnet publish -p:PublishAot=true` y las 5 escenas de NativeAOT (arranque, cierreq, kill9, buscador, f12) alternadas con la referencia | salida 0, 0 avisos IL/AOT; las 5 IGUALES | T_AOT |
 | `cierre` | `cierre_rocola_os.sh` (`--version` y SIGUSR1, con y sin hojas y con video) en JIT y en NativeAOT | 43 de 43 en los dos | T_CIERRE |
 | `importa` | `Pruebas/Importa/prueba.sh` (el importador de lo aprendido en XP y lo grande fuera de lo aprendido) en JIT y en NativeAOT | 151 de 151 (145 antes de `PORT_noche-nv.md`) | T_IMPORTA |
 
@@ -90,27 +96,20 @@ compartida con el grupo andamio.
 
 Solo esto sale `ACEPTADO`; todo lo demás distinto es `MAL`:
 
-- **`sigterm` y `f3sigterm`: el estado se borra.** SIGTERM es el apagado (regla del dueño del 8-11-2026): el programa cierra con
+- **`sigterm` (y `f2sigterm`, `f12sigterm`): el estado se borra.** SIGTERM es el apagado (regla del dueño del 8-11-2026): el programa cierra con
   `WindowsShutDown` y XP borra su estado; la referencia no atendía SIGTERM. Se acepta solo si lo que sobra en la secuencia es el cierre (el
   encargo `Apagado`, `closing`/`closed` con `WindowsShutDown` y, con una hoja abierta, `FormOwnerClosing`, el fin de su diálogo y el `pck`
   de la tecla que lo abrió, el foco que se va), nada falta, hay un `closed Form1'Rocola' WindowsShutDown` y `rocola_estado.txt` está en la
   referencia y falta en el programa.
-- **`tab`: los rótulos del repaso.** Los rótulos de Ctrl+F3 que dicen lo que el repaso de la biblioteca lleva medido («Calidad: N
-  aceptables», «faltan N archivos» / «ya está al día», «Los videos y las N canciones que faltan por medir...», «Empareja el tono... (van
-  12)» con su porcentaje) dependen de cuánto avanzó el repaso con la carga de la máquina. Se acepta solo si cada rótulo distinto es el mismo
-  rótulo (sitio, medida y banderas iguales) con uno de esos textos en los dos lados, y los puntos distintos de la capa de la hoja caen todos
-  dentro de esos rótulos (se tapan y la capa tiene que salir igual). Las cuentas de los encargos del repaso (`Form1.Biblioteca.cs:*`) van con
-  esa carrera. (Comprobado con una corrida de verdad: 8 rótulos y 3 789 puntos, todos dentro.)
+- **(`tab`: los rótulos del repaso — quitado el 1-12-2026.)** Era la regla de los rótulos de la hoja de Sonido de la ventana de XP; la ventana se borró (ventana única de ajustes, etapa 4) y la regla, la escena y sus 8 casos de `nivel0/prueba.sh` se quitaron.
 - **`f12` y `f12vigia`: el reloj saturado de F12.** El reloj de la ventana de prueba (15 ms, un cuadro de la tarjeta por vuelta) va saturado
   fuera de pantalla y su cuenta es de la máquina (`PORT_arreglo-f12vigia.md`). `compara_trazas.py` ya compara su total con el 30 % cuando va
   saturado en las dos trazas; si aun así se sale, se acepta solo con su NOTA de saturado.
 - **VistasFondo: la línea de marca** (`inicio	traducida=True/False`).
-- **Recorridos: lo de siempre.** Las tres capas de `ctrlf3` a los 46 s con F12 abierta (la referencia pone un tramo transparente por
-  ventana) y la hoja de Sonido de Ctrl+F3 en `hojas` (la capa de 966×764 en 29,2, que sigue detrás de las hojitas: dice lo que lleva medido
-  el repaso; en las juntas, la de los 18 s; con carga, también la de los 19,5 y los 21 s; esa página la comprueban punto por punto, con el
-  repaso ya acabado, f3vistas, f3grises y VistasAjustes); y las texturas quietas que faltan si son todas rótulos de la hora y del ritmo
-  (1024×128, 1024×64, 512×256 o 1024×256) y no pasan del 25 % de las quietas del recorrido (`--tope`). Las listas salen de las 43 corridas
-  de recorridos que guardaron los grupos del port (en `/root/rocola-trabajo/port`).
+- **Recorridos: lo de siempre.** Las texturas quietas que faltan si son todas rótulos de la hora y del ritmo (1024×128, 1024×64, 512×256 o
+  1024×256) y no pasan del 25 % de las quietas del recorrido (`--tope`). Las listas salen de las 43 corridas de recorridos que guardaron los
+  grupos del port (en `/root/rocola-trabajo/port`). (Desde el 1-12-2026 ya no hay «capas de siempre»: las de `ctrlf3` y `hojas` eran de la
+  ventana de XP, y esos dos recorridos salieron de la comparación con la referencia.)
 
 **Lo que se repite una vez** (`REPITE=1`, de fábrica): una escena distinta solo en cuentas de relojes, encargos o repeticiones (la carga de
 la máquina las saca de la holgura: `PORT_JUNTAS.md`) o en el sitio de un volcado del estado dentro de la secuencia (`ROCOLA_ESTADO_EN`, a su

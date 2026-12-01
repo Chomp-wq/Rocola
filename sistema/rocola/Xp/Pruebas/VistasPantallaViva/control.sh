@@ -9,13 +9,15 @@ X=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
 export ROCOLA_COMUN=$X/Pruebas/Comun
 M=$S/mutante; P=$M/sistema/rocola
 # archivo|linea|lo que se cambia|por que|lo que se rompe
+# (1-12-2026, ventana unica de ajustes, etapa 4: al borrar la ventana de XP PantallaVivaGpu.cs perdio 240 lineas; las de PantallaVivaGpu.cs
+# estan corridas -240, comprobadas una por una con su texto; las de DiscoVivoGpu.cs no cambiaron)
 CONTROLES=(
-  "Codigo/PantallaVivaGpu.cs|716|270, 90, false)|270, 90, true)|RutaRedonda: el segundo arco empieza figura (GDI+ lo une al anterior)"
-  "Codigo/PantallaVivaGpu.cs|431|270, 180, false)|270, 180, true)|Pildora: el segundo arco empieza figura"
-  "Codigo/PantallaVivaGpu.cs|591|AjusteLetra.SuaveAjustada|AjusteLetra.Suave|PintaFicha: el modo de letra AntiAlias en vez de AntiAliasGridFit"
-  "Codigo/PantallaVivaGpu.cs|611|SKClipOperation.Intersect, false)|SKClipOperation.Intersect, true)|PintaFicha: el recorte de la portadita suavizado"
-  "Codigo/PantallaVivaGpu.cs|782|(int)((j + .5) * b.Height / 6)));|(int)((j + .5) * b.Height / 6)).WithAlpha(255));|ColorDePortada: el alfa de los puntos no cuenta"
-  "Codigo/PantallaVivaGpu.cs|782|(int)((i + .5) * b.Width / 6)|(int)((i + .4) * b.Width / 6)|ColorDePortada: los puntos, un poco a la izquierda"
+  "Codigo/PantallaVivaGpu.cs|476|270, 90, false)|270, 90, true)|RutaRedonda: el segundo arco empieza figura (GDI+ lo une al anterior)"
+  "Codigo/PantallaVivaGpu.cs|191|270, 180, false)|270, 180, true)|Pildora: el segundo arco empieza figura"
+  "Codigo/PantallaVivaGpu.cs|351|AjusteLetra.SuaveAjustada|AjusteLetra.Suave|PintaFicha: el modo de letra AntiAlias en vez de AntiAliasGridFit"
+  "Codigo/PantallaVivaGpu.cs|371|SKClipOperation.Intersect, false)|SKClipOperation.Intersect, true)|PintaFicha: el recorte de la portadita suavizado"
+  "Codigo/PantallaVivaGpu.cs|542|(int)((j + .5) * b.Height / 6)));|(int)((j + .5) * b.Height / 6)).WithAlpha(255));|ColorDePortada: el alfa de los puntos no cuenta"
+  "Codigo/PantallaVivaGpu.cs|542|(int)((i + .5) * b.Width / 6)|(int)((i + .4) * b.Width / 6)|ColorDePortada: los puntos, un poco a la izquierda"
 # (N7, borrar-capas) 1 control(es) que metian su fallo en un puente (Plataforma/Puente*.cs) o en una linea con PuenteDibujo o Rocola.Dibujo2D se
 # retiraron: las capas se borraron y esas lineas ya no existen; lo que hacia cada puente lo hace ahora la traducida, con sus controles.
   "Codigo/DiscoVivoGpu.cs|409|filtro, medio, copia)|Filtro.Bilineal, medio, copia)|PastillaSonandoEq: la pastilla con el filtro de fabrica en vez del del lienzo"
@@ -26,12 +28,12 @@ CONTROLES=(
   # la pastilla y el orden del estado en su firma puente, una pluma y un suavizado)
   "Codigo/DiscoVivoGpu.cs|256|Filtro.BilinealAlta|Filtro.Bilineal|PintaBoleto: la portadita con el filtro de fabrica"
   "Codigo/DiscoVivoGpu.cs|271|SKClipOperation.Intersect, false)|SKClipOperation.Intersect, true)|PintaBoleto: el recorte de la portadita suavizado"
-  "Codigo/PantallaVivaGpu.cs|387|AjusteLetra.SuaveAjustada|AjusteLetra.Suave|PintaFoco: el modo de letra AntiAlias en vez de AntiAliasGridFit"
-  "Codigo/PantallaVivaGpu.cs|592|Filtro.BilinealAlta|Filtro.Bilineal|PintaFicha: la portadita con el filtro de fabrica"
+  "Codigo/PantallaVivaGpu.cs|147|AjusteLetra.SuaveAjustada|AjusteLetra.Suave|PintaFoco: el modo de letra AntiAlias en vez de AntiAliasGridFit"
+  "Codigo/PantallaVivaGpu.cs|352|Filtro.BilinealAlta|Filtro.Bilineal|PintaFicha: la portadita con el filtro de fabrica"
   "Codigo/DiscoVivoGpu.cs|409|filtro, medio, copia)|filtro, !medio, copia)|PastillaSonandoEq: la pastilla con el medio pixel al reves"
   "Codigo/DiscoVivoGpu.cs|409|filtro, medio, copia)|filtro, medio, !copia)|PastillaSonandoEq: la pastilla con la copia al reves"
-  "Codigo/PantallaVivaGpu.cs|402|StrokeWidth = 1f|StrokeWidth = 2f|PintaFoco: el filo de la pastilla con una pluma de 2"
-  "Codigo/PantallaVivaGpu.cs|656|suave)|false)|PintaFicha: el circulito del numero sin suavizar"
+  "Codigo/PantallaVivaGpu.cs|162|StrokeWidth = 1f|StrokeWidth = 2f|PintaFoco: el filo de la pastilla con una pluma de 2"
+  "Codigo/PantallaVivaGpu.cs|416|suave)|false)|PintaFicha: el circulito del numero sin suavizar"
 )
 for c in "${CONTROLES[@]}"; do
   IFS='|' read -r f l viejo nuevo que <<< "$c"

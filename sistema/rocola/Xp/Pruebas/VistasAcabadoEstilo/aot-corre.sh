@@ -1,7 +1,7 @@
 #!/bin/bash
 # aot-corre.sh AOT SALIDA [CONFIG]: el binario NativeAOT (la carpeta de dotnet publish) por las pantallas del grupo «acabado-estilo» (la
-# pared con la franja de lo que suena con la letra de lejos, un disco con su lista -el vidrio en piezas, o en la imagen de la interfaz con
-# CONFIG="glass_capas=0"-, pedir, el rojo mantenido con su guia y el buscador), con los datos de los recorridos (el disco «Larga Duracion»),
+# pared con la franja de lo que suena con la letra de lejos, un disco con su lista -el vidrio en piezas; la variante «en la imagen de la
+# interfaz» (CONFIG="glass_capas=0") ya no existe: la clave dejo de leerse el 1-12-2026, ventana unica de ajustes-, pedir, el rojo mantenido con su guia y el buscador), con los datos de los recorridos (el disco «Larga Duracion»),
 # fuera de pantalla, con el sonido a tiempo real (Recorridos/ritmo.py) y capturas; deja lo que escribio (registro.txt) y rocola_error.txt.
 # Usa Tarjeta/guiones/corre.sh con su propia carpeta de trabajo (TARJETA=SALIDA/tarjeta), no la de los recorridos.
 set -u

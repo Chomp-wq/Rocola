@@ -596,8 +596,9 @@ fi
 # (pregunta del dueno del 15-11-2026; pendiente 5 de SPOTIFY_JUNTA_PENDIENTES.md). Seis corridas, todas con el modo noche de fabrica (noche=1,
 # noche_pct=80: -3,22 dB, 10*log2(0,8)): una de Spotify (la fuente de RocolaOs.SpotifyFuente.cs por ArmaCadena, 440 Hz) y una de XP (un MP3
 # de 1000 Hz y 80 s en lugar de los de los datos de prueba), (1) cruzando las 10 de la noche a media cancion (una zona horaria de mentira
-# hecha con zic, en la que la rocola arranca a las 21:59:30), (2) prendida ya de noche (las 23:30) y (3) con «Probar» (el boton de Ctrl+F3 ->
-# Sonido, por el doble del catalogo: «noche-probar») de dia (la zona a las 12:00), tocado otra vez a los 15 s. Lo que sono, en la tarjeta de
+# hecha con zic, en la que la rocola arranca a las 21:59:30), (2) prendida ya de noche (las 23:30) y (3) con «Probar» (el boton «Probar ahora» de Ctrl+F3 -> Sonido -> De noche, ventana unica desde el 1-12-2026 -antes, la pestana Sonido de
+# la ventana de XP-; la escena lo llama por el doble del catalogo, «noche-probar» = PruebaNoche, sin abrir la ventana: el boton mismo, por su
+# nombre -toca:Unica:Probar ahora-, lo prueba Pruebas/RocolaOs/unica/prueba.sh, escena noche) de dia (la zona a las 12:00), tocado otra vez a los 15 s. Lo que sono, en la tarjeta de
 # prueba con reloj; el nivel con niveles.py. Desde el 17-11-2026 (decision del dueno, la rocola de XP; AGENTS.md) la noche empieza a las 22 h
 # y baja en UNA HORA, pareja en dB (-3,22 dB en 60 min: -0,0537 dB por minuto), sin escalon y sin aviso; prendida ya de noche, arranca en el
 # nivel de la noche; «Probar» baja en 1,5 s (0,93 s hasta medio volumen) y se queda hasta otro toque (antes, 15 s y volvia sola).
