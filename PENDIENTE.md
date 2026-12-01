@@ -25,6 +25,15 @@ Escrito el 28-11-2026 y puesto al dia el 1-12-2026 (lo del 30-11 y 1-12 esta en 
 - Hecha: sistema-47 publicada el 29-11-2026 (completa, run 46195301176, con radeonsi para el A10).
 - **sistema-48: NO lanzada.** El dueno dijo «no lanses, haremos mas cosas, sera una actualizacion pesada de puros fixes». Todo lo de la rama desde sistema-47 esta revisado y probado en Linux (JIT y, las huellas del sonido y del cielo, en NativeAOT). Cuando el dueno la pida basta la **rapida** (`rocola-sistema.yml`): desde sistema-47 solo cambiaron el programa, `rootfs_overlay`, `initramfs/init` y documentos. Se estrena con el A10-7870K.
 
+## 1b. EN OBRA: la ventana unica de ajustes (Ctrl+F3)
+
+Aprobada por el dueno el 1-12-2026 («Haz todo como veas que es mejor»). Todo esta en `sistema/rocola/Xp/REDISENO_AJUSTES/` (`PROPUESTA.md`: lo aprobado y «La obra»; los dos inventarios; la maqueta).
+
+- **Etapa 1, HECHA y subida (ff435a07):** el marco (`RocolaOs/RocolaOs.Unica*.cs`; el comentario del principio de `RocolaOs.Unica.cs` explica como se declara una seccion) y la seccion «Sonido» con sus hojas (`RocolaOs.UnicaSonido.cs`). Mientras dura la obra las dos ventanas viejas siguen y la nueva solo se abre con `ROCOLA_VENTANA_UNICA=1` (gancho g655). Orden `--prueba-unica` (con `ROCOLA_OS=1`): 83 bien; manejada con clics y teclas fuera de pantalla (guarda al momento y al cerrar).
+- **Etapa 2, EN CURSO (tres programadores a la vez):** Bocinas y Billar; Cielo y Pantalla; Spotify, Equipo y Archivos (y una luz de internet de verdad, `RocolaOs.Red.cs`).
+- **Etapa 3, el cambio:** Ctrl+F3 abre la nueva siempre, Ctrl+F4 desaparece, se borran las dos viejas (la de XP en `Codigo/`: la base de los ganchos se mueve a un commit nuevo), los 59 de pulido fijos y las claves sin efecto fuera. OJO (del inventario del derribo): `estrella_espejo=` no se puede ignorar (la apagan los presets); las claves F5 de `rocola_os.txt` (`cielo_sol`, `lluvia`, `vidrio_*`...) las usan las pruebas de «apagado = XP»: se quedan como claves sin mando; `relleno_huecos` SI se consulta (`RocolaOs.Huecos.cs`): mirar antes de quitarla; los modales «¿Se oye bien?» y «¿Se ve bien?» se conservan.
+- **Etapa 4:** poner al dia las baterias que abrian Ctrl+F3 o Ctrl+F4 (`pantalla`, `imagen`, `salida-audio`, `archivos`, `billar-nuevo`, `cadena-nueva`, `catalogo` -la hoja Spotify-, `Qemu/pantalla.py`, `spotify-xp` `noche`, las escenas f3* de `Ventanas/` y `nivel0`) y repetir todas.
+
 ## 2. Lo que solo puede hacer el dueno (darle los pasos)
 
 1. **El convertidor nuevo (SMSL SU-1):** del SMSL PO100 al SU-1 por **cable optico**; el SU-1 con su propio **cargador de celular de pared**; elegir la entrada OPTICAL con SOURCE; salidas RCA a las entradas A y B del amplificador; bajar un poco las perillas A y B (el SU-1 manda ~2 V, el PROZOR ~1 V).
@@ -57,9 +66,20 @@ Rehacerlas para el sonido de ahora (la cadena vieja ya no existe; ver `sistema/r
 - **`cielo`:** 5 fallos del entorno (faltan `/root/rocola-trabajo/maquetas/datos-base` y el binario NativeAOT de `reloj`) y `medio` (compara dos capturas con nubes que derivan: 8 niveles frente a 6 de holgura; repetir con la maquina sin carga o subir la holgura).
 - **`aurora-vibra` «APAGADO = XP (aurora_vibra=0, cielo vivo encendido)»:** fallo una vez con la maquina cargada por el color medio de la raya (la aurora entra poco a poco y la ventana de 1,5 s la agarra en otro punto); repetir sola.
 - **`letra-cielo`:** necesita `BASE=` (la compilacion de sistema-47) para sus dos comparaciones «APAGADO = antes» y NativeAOT para `reloj`.
-- **`pared-generos` `relleno404`** depende del tiempo (2, 4 o 5 discos frente a 5) y **`asistente` `xp-sinllave`** (un repintado de mas del globo) ya fallaban con sistema-47.
+- **`pared-generos` `relleno404`** depende del tiempo (2, 4 o 5 discos frente a 5): 99 bien y 1 mal, igual con sistema-47.
+- ~~**`asistente` `xp-sinllave`**~~ (1-12-2026: no era «un repintado de mas»: con 4 nucleos el vidrio va encendido de fabrica y el globo de la ayuda se hornea de vidrio; la escena que compara con XP corre ahora con `ROCOLA_EQUIPO_HOLGADO=0`: los 12 globos iguales. Con sistema-47, 32 de 32.)
 - `cielo-vidrio` y `rapido-spotify` no tienen `prueba.sh` (solo ayudas); `cadena-vieja` (la fase 1 del borrado: el respaldo de la salida y los datos viejos a la papelera) se llama con tres argumentos (`PROG XP W`).
 - Las baterias completas NO se han corrido en NativeAOT (solo las huellas y `fabrica.sh`).
+
+### Comparado con la compilacion de sistema-47 el 1-12-2026 (misma maquina, JIT; cada fallo mirado)
+
+Ninguna diferencia es del programa: lo que falla, falla igual con sistema-47 (pruebas viejas) o era de la prueba y ya esta corregido.
+
+- **`spotify-xp`:** 278 bien y 49 mal con el programa nuevo; 282 y 45 con sistema-47. Las cuatro escenas que diferian (`apagado`, `fabrica`, `mezcla`, `noche`), repetidas solas: 62 bien y 29 mal LAS DOS, los mismos renglones (lo de la corrida entera era la carga de la maquina). `fabrica` ya no pide que `rocola_os.txt` no exista (la marca `vidrio_luna_encendidos`). **REHACER** (fallan igual con sistema-47): `noche` con sus partes `probar`, `probar50`, `madrugada`, `yanoche` (miden la bajada de una cancion de XP con mensajes de la cadena vieja y pulsan «Probar» contando Tab en la ventana de Ctrl+F3, que cambio el 28-11 y va a desaparecer: rehacerla sobre la ventana unica; el modo noche de la cadena nueva lo cubren `cadena-nueva` `noche`, `nochepareja` y `noche2`), `mezcla` (3), `adelantoxp` (4), `adelantoreloj` (2), `repetida` (6), `arranque`, `frecuencia`, `dos`.
+- **`catalogo`:** 267 bien y 6 mal. `cargando` era del tiempo (repetida sola, bien). `inactivo` y `sinanidar` (5 mal, igual con sistema-47) comparaban dos capturas de la misma pared con el cielo moviendose detras: corren con el cielo quieto (`cieloquieto`): 10 de 10 las dos.
+- **`sustitucion`** 133 bien y 13 mal y **`convierte`** 54 y 3 con sistema-47 (136 y 10, 54 y 3 con el nuevo): las pruebas por rehacer de arriba. **`andamio`** 101, **`letras`** 88 e **`imagen`** 72 sin fallos con los dos (andamio 101 tambien con la ventana unica dentro).
+- **`nivel0`:** 52 bien y 2 mal, los dos por lo mismo: su comprobacion de `Codigo/` usa la base fc7b667, que ya no es la de los ganchos (966740d). Se pone al dia cuando la base se mueva otra vez (el borrado de las ventanas viejas).
+- `apagones` y `cadena-vieja` no se corrieron (piden otros argumentos; ver arriba).
 
 ## 4. Sonido: lo que falta o se dejo para despues
 
