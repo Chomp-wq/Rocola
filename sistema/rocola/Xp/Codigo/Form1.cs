@@ -2048,7 +2048,7 @@ namespace Rocola
             }
             if (keyData == (Tecla.Control | Tecla.F3))   // Ctrl+F3 = ajuste del nivelado de volumen (que todo suene parejo); EN LINUX: Keys -> Tecla, los mismos numeros
             {
-                ShowVolumeManager();
+                if (!RocolaOsUnicaCtrlF3()) ShowVolumeManager();   // ROCOLA OS g655: (XP) ShowVolumeManager(); — la ventana unica de ajustes (RocolaOs/RocolaOs.Unica.cs): con ROCOLA_VENTANA_UNICA=1 Ctrl+F3 abre la nueva; sin la variable, la de siempre
                 return true;
             }
             if (keyData == Tecla.F8 && !IsConfiguredKey(Tecla.F8))    // F8 = relanzar el asistente de botones; EN LINUX: Keys -> Tecla, los mismos numeros
