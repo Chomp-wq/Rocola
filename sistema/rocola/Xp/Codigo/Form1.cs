@@ -2041,14 +2041,14 @@ namespace Rocola
                 return true;
             }
 #endif
-            if (RocolaOsCtrlF4(keyData)) return true; if (keyData == (Tecla.Control | Tecla.F2))   // ROCOLA OS g85: (XP) if (keyData == (Tecla.Control | Tecla.F2)) — Ctrl+F4 abre la ventana de Rocola OS con las mismas reglas que Ctrl+F2 y Ctrl+F3 (RocolaOs/RocolaOs.Ventana.cs; sin ROCOLA_OS, false). Ctrl+F2 = gestor de carpetas de musica (agregar/quitar; otros discos); EN LINUX: Keys -> Tecla, los mismos numeros
+            if (keyData == (Tecla.Control | Tecla.F2))   // Ctrl+F2 = gestor de carpetas de musica (agregar/quitar; otros discos); EN LINUX: Keys -> Tecla, los mismos numeros
             {
                 ShowMusicDirManager();
                 return true;
             }
             if (keyData == (Tecla.Control | Tecla.F3))   // Ctrl+F3 = ajuste del nivelado de volumen (que todo suene parejo); EN LINUX: Keys -> Tecla, los mismos numeros
             {
-                if (!RocolaOsUnicaCtrlF3()) ShowVolumeManager();   // ROCOLA OS g655: (XP) ShowVolumeManager(); — la ventana unica de ajustes (RocolaOs/RocolaOs.Unica.cs): con ROCOLA_VENTANA_UNICA=1 Ctrl+F3 abre la nueva; sin la variable, la de siempre
+                AbreUnica();   // ROCOLA OS g655: (XP) ShowVolumeManager(); — la ventana unica de ajustes (RocolaOs/RocolaOs.Unica.cs): Ctrl+F3 la abre siempre, con o sin ROCOLA_OS (la de XP de Codigo/ se borro el 1-12-2026)
                 return true;
             }
             if (keyData == Tecla.F8 && !IsConfiguredKey(Tecla.F8))    // F8 = relanzar el asistente de botones; EN LINUX: Keys -> Tecla, los mismos numeros

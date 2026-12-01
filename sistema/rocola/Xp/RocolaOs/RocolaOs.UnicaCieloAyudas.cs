@@ -38,7 +38,7 @@ namespace Rocola
             {
                 poniendo = true;
                 try { bool v = LeeFn() != 0; if (sw.Checked != v) sw.Checked = v; } finally { poniendo = false; }
-                string m = De(Motivo), a = m == null ? De(Aviso) : null;
+                string m = MotivoSinRocolaOs() ?? De(Motivo), a = m == null ? De(Aviso) : null;
                 sw.Enabled = m == null;
                 sw.Pon(Nombre, m ?? a ?? (Desc ?? ""), m != null ? U.CApagado : U.CTexto, (m != null || a != null) ? U.CAviso : U.CTenue, Nuevo);
             }

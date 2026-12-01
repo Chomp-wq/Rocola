@@ -238,7 +238,7 @@ namespace Rocola
                             foreach (List<ModoPantalla> x in gr) { string hz = ""; foreach (ModoPantalla s in x) hz += (hz.Length > 0 ? ", " : "") + UnicaMonHz(s); l.Add(new[] { UnicaMonTam(x[0]), hz + " Hz" }); }
                             return l;
                         }, () => { List<List<ModoPantalla>> gr = UnicaMonGrupos(); if (gr.Count == 0) return -1; int gg, hh; UnicaMonSel(gr, out gg, out hh); return gg; },
-                        k => { List<List<ModoPantalla>> gr = UnicaMonGrupos(); if (k >= 0 && k < gr.Count) { unicaMonG = k; unicaMonH = 0; unicaMonEstado = null; } }),
+                        k => { List<List<ModoPantalla>> gr = UnicaMonGrupos(); if (k >= 0 && k < gr.Count) { unicaMonG = k; unicaMonH = 0; unicaMonEstado = null; u.Vuelve(); } }),   // (elegido, se vuelve a «Equipo» a probarlo)
                         UnicaFilas.Texto(() => "Las ventanas de la rocola miden 966 × 764.")),
                 },
             };
@@ -352,7 +352,7 @@ namespace Rocola
                 if (s == null) return;
                 nieblasNiv = s.Niv[0]; relevoNiv = s.Niv[1]; fugacesNiv = s.Niv[2]; estrellasDens = s.Estrellas; auroraAmount = s.Aurora; estrellaEspejo = s.Espejo;
                 for (int i = 0; i < s.Ahorros.Length; i++) PonAhorro(i, s.Ahorros[i]);
-                unicaCalidadFoto = null; AplicaEfectosGpu(); f3CambioGraf = true;
+                unicaCalidadFoto = null; AplicaEfectosGpu();
                 return;
             }
             if (k >= unicaPreset.Length) return;
@@ -367,7 +367,6 @@ namespace Rocola
             // (el preset Alto de XP no devolvia el reflejo de la estrella que apagan los otros tres: se volvia a encender con su interruptor de
             // Fondo > Pulido, que ya no existe. Aqui «Alta» lo enciende: si no, una vez en Media ya no habria forma de recuperarlo)
             if (k == 0 && !estrellaEspejo) { estrellaEspejo = true; AplicaEfectosGpu(); }
-            f3CambioGraf = true;
         }
 
         private string UnicaRecomendacion()
@@ -476,7 +475,6 @@ namespace Rocola
 
         // ---------------------------------------------------------------- medir: la ventana se cierra, se mide con la pantalla libre y vuelve ESTA ventana
         private int unicaMedirPedido;   // 1 medir, 2 diagnostico completo
-        private static bool unicaVaRestaura; private static string unicaVaAntes;
         private void UnicaPideMedir(UnicaCtx u, bool diagnostico)
         {
             unicaMedirPedido = diagnostico ? 2 : 1;
@@ -488,11 +486,6 @@ namespace Rocola
             try { if (unicaMonPendiente) UnicaMonPonYa(); UnicaMonGuarda(); } catch { }
             UnicaMonParaReloj();
             unicaMonG = -1; unicaMonH = -1; unicaMonEstado = null;
-            if (unicaVaRestaura)
-            {
-                unicaVaRestaura = false;
-                try { Environment.SetEnvironmentVariable("ROCOLA_VENTANA_UNICA_VA", unicaVaAntes); } catch { }
-            }
             int q = unicaMedirPedido; unicaMedirPedido = 0;
             if (q == 0) return;
             // (la ventana todavia no acabo de cerrarse: se mide y se vuelve a abrir desde un encargo a la pantalla, ya fuera de AbreUnica)
@@ -513,13 +506,7 @@ namespace Rocola
             finally { ajustesAbiertos = false; }
             // Si alguien toco la rocola (un cliente, una moneda) o se esta cerrando, la ventana NO vuelve: la rocola queda en servicio.
             if ((q == 2 && diagCancelado) || IsDisposed || Disposing || startupClosing) return;
-            try
-            {
-                unicaVaAntes = Environment.GetEnvironmentVariable("ROCOLA_VENTANA_UNICA_VA"); unicaVaRestaura = true;
-                Environment.SetEnvironmentVariable("ROCOLA_VENTANA_UNICA_VA", "equipo#1");   // (el marco abre aqui: Equipo > La rocola)
-            }
-            catch { }
-            AbreUnica();
+            AbreUnica("equipo#1");   // (vuelve aqui: Equipo > La rocola, donde estan los numeros que se acaban de medir)
         }
 
         // ---------------------------------------------------------------- «Dejar todo como de fabrica…»

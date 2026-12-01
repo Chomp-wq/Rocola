@@ -20,33 +20,6 @@ namespace Rocola
     public partial class Form1   // EN LINUX: (XP) «: Form». La rocola no hereda de nada: es la duena de su ventana, que le abre la pantalla nativa; lo que XP usaba de Form, con sus nombres, esta en Nativo/Form1.Ventana.cs
     {
 
-        // BARRA DE AVANCE plana (la de Windows en XP es verde con rayas y no pega con nada).
-        private sealed partial class BarraAvance : IPieza   // EN LINUX: no hereda de Control: es una pieza de la hoja de Ctrl+F3 (la unica que la usa) con su caja (Nativo/Pieza.cs); lo que usaba de Control, en Nativo/PiezasAjustes.cs
-        {
-            public float Valor;   // 0..1
-            public Color Acento = Color.FromArgb(255, 170, 90);
-            public BarraAvance()
-            {
-                caja = new CajaPieza(this, 0, 0); caja.RepintaConMedida = true; caja.Transparente = true;   // EN LINUX: un Control mide 0x0 de fabrica (DefaultSize) y es Selectable (lo deja la caja, como Control); SetStyle(... | ResizeRedraw | SupportsTransparentBackColor): la hoja pinta cada pieza sola y en un bufer, siempre (UserPaint, AllPaintingInWmPaint, OptimizedDoubleBuffer); ResizeRedraw = RepintaConMedida, Selectable = Seleccionable y SupportsTransparentBackColor = Transparente de su caja (Nativo/Pieza.cs)
-                BackColor = Color.Transparent; Height = 8;
-            }
-            void IPieza.PintaContenido(SKCanvas e)   // EN LINUX: OnPaint -> PintaContenido: el lienzo de la hoja con el origen en la pieza y recortado a ella
-            {
-                SKCanvas g = e;   // EN LINUX: e.Graphics -> el lienzo (SkiaSharp)
-                bool suave = true;   // EN LINUX: g.SmoothingMode = SmoothingMode.AntiAlias: el estado del Graphics en una variable (PORT_DIBUJO.md)
-                Rectangle r = new Rectangle(0, 0, Math.Max(1, Width), Math.Max(4, Height));
-                using (SKPath pa = ContornoRedondo(r, Height / 2))   // EN LINUX: GraphicsPath y RoundedPath (Form1.Fondo.cs) -> el SKPath de ContornoRedondo (Form1.Fondo.cs, ya traducida: el mismo trazo, par-impar y cerrado), soltado como en XP
-                using (SKPaint b = PinturaXp.Pincel(Color.FromArgb(38, 46, 82)))   // EN LINUX: SolidBrush -> SKPaint (Nativo/PinturaXp.cs)
-                    Pixel.Rellena(g, pa, b, suave);   // EN LINUX: FillPath (Nativo/Pixel.cs) con el SKPath del contorno
-                float f = Valor; if (f < 0f) f = 0f; else if (f > 1f) f = 1f;
-                int w = (int)(r.Width * f);
-                if (w > 2)
-                    using (SKPath pa = ContornoRedondo(new Rectangle(0, 0, w, r.Height), Height / 2))   // EN LINUX: GraphicsPath y RoundedPath (Form1.Fondo.cs) -> el SKPath de ContornoRedondo (Form1.Fondo.cs, ya traducida: el mismo trazo, par-impar y cerrado), soltado como en XP
-                    using (SKPaint b = PinturaXp.Pincel(Acento))   // EN LINUX: SolidBrush -> SKPaint
-                        Pixel.Rellena(g, pa, b, suave);   // EN LINUX: FillPath (Nativo/Pixel.cs)
-            }
-        }
-
         // DONDE CAE lo tecleado dentro de un texto, ignorando mayusculas y acentos, pero devolviendo la
         // posicion en el texto ORIGINAL. Normalizar el texto entero y buscar ahi NO vale: al quitar los acentos
         // las posiciones se corren y el resaltado caeria una letra mas alla de donde debe.

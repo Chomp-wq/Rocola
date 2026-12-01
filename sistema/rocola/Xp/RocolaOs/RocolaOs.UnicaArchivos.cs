@@ -215,7 +215,7 @@ namespace Rocola
                 if (s == null)
                 {
                     long tope = RocolaOsPapelera.TopeBytes;
-                    if (!va) s = "Necesita la función «archivos» (archivos=1 en rocola_os.txt).";
+                    if (!va) s = RocolaOs.Activo ? "Necesita la función «archivos» (archivos=1 en rocola_os.txt)." : UnicaFila.SinRocolaOs;
                     else if (ocupado) s = "Un momento...";
                     else if (Ap == Papelera)
                     {

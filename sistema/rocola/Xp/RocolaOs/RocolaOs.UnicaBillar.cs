@@ -102,6 +102,7 @@ namespace Rocola
             Color cAfi = Color.FromArgb(120, 200, 255), cApp = Color.FromArgb(120, 230, 165);
             string aviso = "";
             List<UnicaFila> lecturas = new List<UnicaFila>();
+            Func<string> sinOs = () => RocolaOs.Activo ? null : UnicaFila.SinRocolaOs;   // (lo anotado se guarda en rocola_os.txt: sin Rocola OS todo esta en gris)
             for (int k = 0; k < 8; k++)
             {
                 int b = k;
@@ -113,7 +114,7 @@ namespace Rocola
                         af.Lecturas[UnicaBillarPunto()][b] = v <= AfinaSinMedir ? double.NaN : v;
                         UnicaBillarGuardaPunto(af);
                     },
-                    v => v <= AfinaSinMedir ? "—" : v + " dB", fabrica: AfinaSinMedir, compacto: true, separacion: 7, noDeFabrica: true));   // (lo anotado es de la instalacion: «todo de fabrica» no lo borra)
+                    v => v <= AfinaSinMedir ? "—" : v + " dB", fabrica: AfinaSinMedir, motivo: sinOs, compacto: true, separacion: 7, noDeFabrica: true));   // (lo anotado es de la instalacion: «todo de fabrica» no lo borra)
             }
             return new UnicaHoja
             {
@@ -124,8 +125,8 @@ namespace Rocola
                     UnicaTarjeta.Nueva("TOCAR Y ANOTAR", cAfi, 0,
                         UnicaFilas.Texto(() => "Una app de sonómetro en el celular, parado donde se juega."),
                         UnicaFilas.Eleccion("Punto del local", "Hasta ocho sitios; se promedian.", new[] { "1", "2", "3", "4", "5", "6", "7", "8" },
-                            () => UnicaBillarPunto(), k => { rocolaOsBillar2Punto = k; aviso = ""; u.Refresca(); }, noDeFabrica: true),
-                        UnicaFilas.Botones(UnicaFilas.Boton("Tocar las 8 bandas (de grave a agudo)", () => { aviso = f.RocolaOsBillar2ProbarBandas(); })),
+                            () => UnicaBillarPunto(), k => { rocolaOsBillar2Punto = k; aviso = ""; u.Refresca(); }, motivo: sinOs, noDeFabrica: true),
+                        UnicaFilas.Botones(UnicaFilas.Boton("Tocar las 8 bandas (de grave a agudo)", () => { aviso = f.RocolaOsBillar2ProbarBandas(); }, () => !RocolaOs.Activo)),
                         UnicaFilas.Pieza(30, ancho =>
                         {
                             Rotulo r = new Rotulo(); r.BackColor = Color.Transparent; r.ForeColor = Color.FromArgb(255, 214, 120); r.UseMnemonic = false; r.Font = u.FDes; r.Name = "UnicaBandaGrande";
@@ -148,7 +149,7 @@ namespace Rocola
                             RocolaOsBillar2Afinacion af = RocolaOsBillar2.AfinacionDeAjustes();
                             for (int b = 0; b < 8; b++) af.Lecturas[UnicaBillarPunto()][b] = double.NaN;
                             UnicaBillarGuardaPunto(af);
-                        })),
+                        }, () => !RocolaOs.Activo)),
                         UnicaFilas.Texto(() =>
                         {
                             RocolaOsBillar2Afinacion af = RocolaOsBillar2.AfinacionDeAjustes(); int p = UnicaBillarPunto();

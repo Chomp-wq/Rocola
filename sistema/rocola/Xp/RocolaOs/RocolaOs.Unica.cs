@@ -1,6 +1,6 @@
 // ROCOLA OS (rediseno de los ajustes, 1-12-2026; REDISENO_AJUSTES/PROPUESTA.md y maqueta-ventana-unica.html): LA VENTANA UNICA DE AJUSTES, EL MARCO.
-// Una sola ventana (Ctrl+F3) que sustituira a la de XP y a la de Rocola OS (Ctrl+F4). Mientras dura la obra las dos viejas siguen y esta solo se abre
-// con ROCOLA_VENTANA_UNICA=1 (gancho g655 en Codigo/Form1.cs, ProcessCmdKey; sin la variable, todo exactamente como antes).
+// Una sola ventana (Ctrl+F3), la UNICA de ajustes del dueno: desde el 1-12-2026 sustituye a la de XP (Codigo/Form1.Ajustes.cs, borrada) y a la de
+// Rocola OS (Ctrl+F4, que ya no existe). Ctrl+F3 la abre siempre, con o sin ROCOLA_OS (gancho g655 en Codigo/Form1.cs, ProcessCmdKey).
 //
 // COMO SE HACE UNA SECCION (lo que tienen que leer los demas programadores). Todo es «partial class Form1»: en tu archivo RocolaOs.UnicaXxx.cs
 //     [ModuleInitializer] internal static void RocolaOsUnicaRegistraBocinas()
@@ -128,9 +128,10 @@ namespace Rocola
             internal Color CTexto = Color.FromArgb(222, 230, 250), CTenue = Color.FromArgb(138, 149, 182), CApagado = Color.FromArgb(96, 104, 128),
                 CFondo = Color.FromArgb(11, 14, 32), CAviso = Color.FromArgb(255, 196, 96), COk = Color.FromArgb(120, 230, 165), CCorrido = Color.FromArgb(170, 180, 212);
             internal Action<string> AbreFn;
-            internal Action ReconstruyeFn, RefrescaFn;
+            internal Action ReconstruyeFn, RefrescaFn, VuelveFn;
             internal bool Hubo;                    // algo cambio con la ventana abierta
             public void Abre(string hoja) { if (AbreFn != null) AbreFn(hoja); }
+            public void Vuelve() { if (VuelveFn != null) VuelveFn(); }   // sale de la hoja interior en que esta, un paso (como «‹ Seccion» o Escape)
             public void Reconstruye() { if (ReconstruyeFn != null) ReconstruyeFn(); }
             public void Cambio() { Hubo = true; }
             public void Refresca() { if (RefrescaFn != null) RefrescaFn(); }
@@ -172,17 +173,6 @@ namespace Rocola
         {
             if (ts == null) return;
             foreach (UnicaTarjeta t in ts) if (t != null && t.Filas != null) foreach (UnicaFila fila in t.Filas) if (fila != null) l.Add(fila);
-        }
-
-        // ================================================================== el gancho de Ctrl+F3 (g655)
-        // true si la ventana unica esta pedida (ROCOLA_VENTANA_UNICA=1) y se abrio; false: sigue la de siempre.
-        internal bool RocolaOsUnicaCtrlF3()
-        {
-            string v = null;
-            try { v = Environment.GetEnvironmentVariable("ROCOLA_VENTANA_UNICA"); } catch { }
-            if (v == null || v.Trim() != "1") return false;
-            AbreUnica();
-            return true;
         }
     }
 }

@@ -24,11 +24,9 @@ namespace Rocola
 
     public partial class Form1
     {
-        // GANCHO g85 (Codigo/Form1.cs, ProcessCmdKey): la ventana de Ctrl+F4 ya no existe; ahora no hace nada y la tecla sigue su camino. Se quita
-        // junto con su linea de Codigo/Form1.cs al juntar con el cambio de Ctrl+F3.
-        internal bool RocolaOsCtrlF4(Tecla keyData) { return false; }
-
-        private void AbreUnica()
+        // «donde»: null = la primera pagina de la primera seccion; si no, «seccion», «seccion/hoja» o «seccion#pestana» (lo usa Equipo para volver a «La rocola»
+        // tras medir). Con ROCOLA_VENTANA_UNICA_VA se abre ahi cuando nadie dice nada: ayuda solo para las capturas y las pruebas.
+        private void AbreUnica(string donde = null)
         {
             if (ajustesAbiertos || IsDisposed || Disposing) return;   // (un atajo reenviado no anida otra ventana)
             ajustesAbiertos = true;
@@ -39,7 +37,7 @@ namespace Rocola
             try
             {
                 PantallaRocola.EnsenaFlecha();
-                v = new UnicaVentana(this);
+                v = new UnicaVentana(this, donde);
                 RocolaOsRed.Arranca();   // (la prueba de internet cada 30 s: solo existe con la ventana abierta)
                 EmpiezaGuardadoAlMomento();
                 v.Dlg.TeclaAntes += v.AlTecla;
@@ -129,7 +127,7 @@ namespace Rocola
             // lo que mide el titulo de una tarjeta (para la prueba: la letra de Tarjeta, 10,5 puntos en negrita)
             internal int AnchoTituloTarjeta(string t) { using (Rocola.Nativo.Letra l = Rocola.Nativo.Letra.EnPuntos(FamiliaUi(), 10.5f, true)) return TextoGdi.Mide(t, l).Width; }
 
-            internal UnicaVentana(Form1 f)
+            internal UnicaVentana(Form1 f, string donde = null)
             {
                 F = f;
                 string ff = FamiliaUi();
@@ -138,17 +136,17 @@ namespace Rocola
                 fMarca = Rocola.Nativo.Letra.EnPuntos(ff, 14.5f, true);
                 Dlg = new Hoja(MarcoXp.Dialogo);
                 Ctx = new UnicaCtx { F = f, Dlg = Dlg, FTit = fTit, FSub = fSub, FNom = fNom, FVal = fVal, FDes = fDes, FBot = fBot };
-                Ctx.AbreFn = Abre; Ctx.ReconstruyeFn = delegate { Pagina(); }; Ctx.RefrescaFn = delegate { Latido(true); };
+                Ctx.AbreFn = Abre; Ctx.ReconstruyeFn = delegate { Pagina(); }; Ctx.RefrescaFn = delegate { Latido(true); }; Ctx.VuelveFn = Vuelve;
                 Secs = UnicaTodas();
                 Dlg.Text = "Rocola · Ajustes";
                 Dlg.ClientSize = new Size(960, 732);   // como las de hoy: con su barra de titulo cabe en 1024x768
                 Dlg.BackColor = Ctx.CFondo;
                 Dlg.Font = fSub;
                 ArmaMarco();
-                // (ayuda para las capturas y las pruebas: ROCOLA_VENTANA_UNICA_VA=«seccion» o «seccion/hoja» o «seccion#pestana» abre ahi)
+                // (donde abre: «donde», o, para las capturas y las pruebas, ROCOLA_VENTANA_UNICA_VA=«seccion» o «seccion/hoja» o «seccion#pestana»)
                 try
                 {
-                    string va = Environment.GetEnvironmentVariable("ROCOLA_VENTANA_UNICA_VA");
+                    string va = donde ?? Environment.GetEnvironmentVariable("ROCOLA_VENTANA_UNICA_VA");
                     if (!string.IsNullOrEmpty(va))
                     {
                         string[] pp = va.Split('/', '#'); int k = Array.FindIndex(Secs, x => x.Id == pp[0]);
@@ -219,7 +217,7 @@ namespace Rocola
                 string padreTitulo = s.Nombre;
                 try
                 {
-                    if (s.Falta) ts = new[] { UnicaTarjeta.Nueva("FALTA", s.Color, -1, UnicaFilas.Texto(() => "Esta sección todavía no está armada en la ventana nueva. Vuelve en la siguiente version.")) };
+                    if (s.Falta) ts = new[] { UnicaTarjeta.Nueva("FALTA", s.Color, -1, UnicaFilas.Texto(() => "Esta sección todavía no está armada.")) };
                     else if (enHoja)
                     {
                         hojaActual = s.Hoja != null ? s.Hoja(F, Ctx, pila[pila.Count - 1]) : null;

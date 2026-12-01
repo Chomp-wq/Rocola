@@ -367,17 +367,11 @@ namespace Rocola
                     // VERSION VIEJA (10-08-2026): durante un dia la aurora se guardo como "fondo=". Si no hay "espectro=", vale ese.
                     else if (s.StartsWith("fondo=") && !vioEspectro) { float v; if (float.TryParse(s.Substring(6).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) auroraAmount = Clampf(v / 100f, 0f, 1f); }
                     else if (s.StartsWith("tope_fps=")) { int v; if (int.TryParse(s.Substring(9).Trim(), out v)) fpsTope = (v < 0) ? 0 : v; }   // cuadros/s del fondo (0 = automatico, segun la pantalla)
-                    else if (s.StartsWith("anim_ondas_fps=")) animOndasFps = LeeFluidezAnimacion(s.Substring("anim_ondas_fps=".Length));
-                    else if (s.StartsWith("anim_cubos_fps=")) animCubosFps = LeeFluidezAnimacion(s.Substring("anim_cubos_fps=".Length));
                     else if (s.StartsWith("estrellas=")) { int v; if (int.TryParse(s.Substring(10).Trim(), out v)) estrellasDens = Clampf(v / 100f, 0.1f, 1f); }   // cuantas estrellas (%)
                     else if (s.StartsWith("fugaces=")) fugacesNiv = NivelDe(s.Substring(8));     // estrellas fugaces
                     else if (s.StartsWith("nieblas=")) nieblasNiv = NivelDe(s.Substring(8));     // nebulosas y neblina de color
                     else if (s.StartsWith("patron=")) relevoNiv = NivelDe(s.Substring(7));       // relevo de patron cada minuto
-                    else if (s.StartsWith("hojeo_ligero=")) hojeoLigero = s.Substring(13).Trim() != "0";   // aligerar mientras se pasa de pagina
-                    else if (s.StartsWith("progreso_neon=")) progresoNeon = s.Substring(14).Trim() != "0";
                     else if (s.StartsWith("muro_reposo=")) muroReposo = s.Substring(12).Trim() != "0";
-                    else if (s.StartsWith("nebulosas_cine=")) nebulosasCine = s.Substring(15).Trim() != "0";
-                    else if (s.StartsWith("vineta_suave=")) vinetaSuave = s.Substring(13).Trim() != "0";
                     else if (s.StartsWith("cielo_media=")) cieloMedia = s.Substring(12).Trim() == "1";      // Performance (PerformanceGpu.cs)
                     else if (s.StartsWith("grano_vineta=")) granoVineta = s.Substring(13).Trim() == "1";
                     else if (s.StartsWith("fondo_capa=")) fondoCapa = s.Substring(11).Trim() == "1";        // G2 (14-10-2026)
@@ -391,48 +385,16 @@ namespace Rocola
                     else if (s.StartsWith("reposo_sin_estela=")) reposoSinEstela = s.Substring(18).Trim() == "1";
                     else if (s.StartsWith("corona_compacta=")) coronaCompacta = s.Substring(16).Trim() == "1";
                     else if (s.StartsWith("estado_color_directo=")) estadoColorDirecto = s.Substring(21).Trim() == "1";
-                    else if (s.StartsWith("halo_seleccion=")) haloSeleccion = s.Substring(15).Trim() != "0";
-                    else if (s.StartsWith("estrellas_finas=")) estrellasFinas = s.Substring(16).Trim() != "0";
                     else if (s.StartsWith("luna_del_cielo=")) lunaDelCielo = s.Substring(15).Trim() != "0";          // el cielo vivo (CieloVivoGpu.cs)
-                    else if (s.StartsWith("lluvias_estrellas=")) lluviasEstrellas = s.Substring(18).Trim() != "0";
-                    else if (s.StartsWith("fugaz_festejo=")) fugazFestejo = s.Substring(14).Trim() != "0";
-                    else if (s.StartsWith("profundidad_pagina=")) profundidadPagina = s.Substring(19).Trim() != "0";
-                    else if (s.StartsWith("cielo_por_hora=")) cieloPorHora = s.Substring(15).Trim() != "0";
                     else if (s.StartsWith("reflejo_aurora=")) reflejoAurora = s.Substring(15).Trim() != "0";
-                    else if (s.StartsWith("ondas_suaves=")) ondasSuaves = s.Substring(13).Trim() != "0";
-                    else if (s.StartsWith("progreso_fluido=")) progresoFluido = s.Substring(16).Trim() != "0";
                     else if (s.StartsWith("estado_expandido=")) estadoExpandido = s.Substring(17).Trim() != "0";
-                    else if (s.StartsWith("neon_intenso=")) neonIntenso = s.Substring(13).Trim() != "0";
-                    else if (s.StartsWith("estado_transparente=")) estadoTransparente = s.Substring(20).Trim() != "0";
                     else if (s.StartsWith("canciones_transparentes=")) cancionesTransparentes = s.Substring(24).Trim() != "0";
-                    else if (s.StartsWith("canciones_cristal=")) cancionesCristal = s.Substring(18).Trim() != "0";
                     else if (s.StartsWith("cola_doce=")) colaDoce = s.Substring(10).Trim() != "0";
-                    else if (s.StartsWith("glass_capas=")) glassCapas = s.Substring(12).Trim() != "0";
                     else if (s.StartsWith("luna_activa=")) lunaActiva = s.Substring(12).Trim() != "0";
-                    else if (s.StartsWith("paleta_completa=")) paletaCompleta = s.Substring(16).Trim() != "0";
                     else if (s.StartsWith("controles_reposo=")) controlesReposo = s.Substring("controles_reposo=".Length).Trim() != "0";
-                    else if (s.StartsWith("luna_realista=")) lunaRealista = s.Substring("luna_realista=".Length).Trim() != "0";
-                    else if (s.StartsWith("halo_lunar=")) haloLunar = s.Substring("halo_lunar=".Length).Trim() != "0";
-                    else if (s.StartsWith("polvo_lunar=")) polvoLunar = s.Substring("polvo_lunar=".Length).Trim() != "0";
-                    else if (s.StartsWith("luna_protagonista=")) lunaProtagonista = s.Substring("luna_protagonista=".Length).Trim() != "0";
-                    else if (s.StartsWith("estela_estelar=")) estelaEstelar = s.Substring("estela_estelar=".Length).Trim() != "0";
                     else if (s.StartsWith("estrella_3d=")) estrella3d = s.Substring("estrella_3d=".Length).Trim() != "0";
                     // El pulido (PulidoGpu.cs, 14-10-2026)
-                    else if (s.StartsWith("cielo_suave=")) cieloSuave = s.Substring(12).Trim() != "0";
-                    else if (s.StartsWith("colores_profundos=")) coloresProfundos = s.Substring(18).Trim() != "0";
-                    else if (s.StartsWith("aurora_limpia=")) auroraLimpia = s.Substring(14).Trim() != "0";
-                    else if (s.StartsWith("interfaz_tramada=")) interfazTramada = s.Substring(17).Trim() != "0";
-                    else if (s.StartsWith("estrella_degradado=")) estrellaDegradado = s.Substring(19).Trim() != "0";
-                    else if (s.StartsWith("estrella_refleja=")) estrellaRefleja = s.Substring(17).Trim() != "0";
-                    else if (s.StartsWith("estrella_destello=")) estrellaDestello = s.Substring(18).Trim() != "0";
-                    else if (s.StartsWith("estrella_borde=")) estrellaBorde = s.Substring(15).Trim() != "0";
                     else if (s.StartsWith("estrella_espejo=")) estrellaEspejo = s.Substring(16).Trim() != "0";
-                    else if (s.StartsWith("portada_brillo=")) portadaBrillo = s.Substring(15).Trim() != "0";
-                    else if (s.StartsWith("colores_fluidos=")) coloresFluidos = s.Substring("colores_fluidos=".Length).Trim() != "0";
-                    else if (s.StartsWith("transiciones_tacto=")) transicionesTacto = s.Substring(19).Trim() != "0";
-                    else if (s.StartsWith("cielo_profundo=")) cieloProfundo = s.Substring(15).Trim() != "0";
-                    else if (s.StartsWith("cielo_profundo_fuerza=")) nebNaturalFuerza = FuerzaNatural(s.Substring(22));
-                    else if (s.StartsWith("aurora_bandas=")) auroraBandas = s.Substring(14).Trim() != "0";
                     // Ctrl+F3 -> Pantalla (PantallaVivaGpu.cs): solo cambian el dibujo por tarjeta grafica.
                     else if (s.StartsWith("portada_enfocada=")) portadaEnfocada = s.Substring("portada_enfocada=".Length).Trim() != "0";
                     else if (s.StartsWith("ficha_disco=")) fichaDisco = s.Substring("ficha_disco=".Length).Trim() != "0";
@@ -440,28 +402,18 @@ namespace Rocola
                     else if (s.StartsWith("letras_lupa=")) letrasLupa = s.Substring("letras_lupa=".Length).Trim() != "0";
                     // Ctrl+F3 -> Pantalla -> Dentro del disco (DiscoVivoGpu.cs): tambien solo por tarjeta grafica.
                     else if (s.StartsWith("lista_grande=")) listaGrande = s.Substring("lista_grande=".Length).Trim() != "0";
-                    else if (s.StartsWith("eq_sonando=")) eqSonando = s.Substring("eq_sonando=".Length).Trim() != "0";
-                    else if (s.StartsWith("cola_minutos=")) colaMinutos = s.Substring("cola_minutos=".Length).Trim() != "0";
-                    else if (s.StartsWith("vuelo_cola=")) vueloCola = s.Substring("vuelo_cola=".Length).Trim() != "0";
                     // Ctrl+F3 -> Pantalla -> Lo que suena y los creditos (SuenaVivoGpu.cs): tambien solo por tarjeta grafica.
                     else if (s.StartsWith("suena_grande=")) suenaGrande = s.Substring("suena_grande=".Length).Trim() != "0";
                     else if (s.StartsWith("moneda_cae=")) monedaCae = s.Substring("moneda_cae=".Length).Trim() != "0";
-                    else if (s.StartsWith("sin_creditos_invita=")) sinCreditosInvita = s.Substring("sin_creditos_invita=".Length).Trim() != "0";
-                    else if (s.StartsWith("avisos_claros=")) avisosClaros = s.Substring("avisos_claros=".Length).Trim() != "0";
                     // Ctrl+F3 -> Pantalla -> La atraccion (AtraccionGpu.cs): tambien solo por tarjeta grafica.
                     else if (s.StartsWith("escaparate=")) escaparate = s.Substring("escaparate=".Length).Trim() != "0";
                     else if (s.StartsWith("top_noche=")) topNoche = s.Substring("top_noche=".Length).Trim() != "0";
                     // Ctrl+F3 -> Pantalla -> El estilo (EstiloGpu.cs): tambien solo por tarjeta grafica.
                     else if (s.StartsWith("letra_lejos=")) letraLejos = s.Substring("letra_lejos=".Length).Trim() != "0";
-                    else if (s.StartsWith("guia_rojo=")) guiaRojo = s.Substring("guia_rojo=".Length).Trim() != "0";
                     else if (s.StartsWith("asistente_animado=")) asistenteAnimado = s.Substring("asistente_animado=".Length).Trim() != "0";
-                    else if (s.StartsWith("textos_deslizantes=")) textosDeslizantes = s.Substring("textos_deslizantes=".Length).Trim() != "0";
                     else if (s.StartsWith("color_genero=")) colorGenero = s.Substring("color_genero=".Length).Trim() != "0";
                     // Ctrl+F3 -> Pantalla -> El buscador (BuscadorPortadasGpu.cs): tambien solo por tarjeta grafica.
                     else if (s.StartsWith("buscador_portadas=")) buscadorPortadas = s.Substring("buscador_portadas=".Length).Trim() != "0";
-                    else if (s.StartsWith("caratulas_lod=")) caratulasLod = s.Substring("caratulas_lod=".Length).Trim() != "0";
-                    else if (s.StartsWith("caratulas_carga=")) caratulasCarga = PerfilCargaCaratulas(s.Substring("caratulas_carga=".Length));
-                    else if (s.StartsWith("caratulas_jpeg=")) caratulasJpeg = s.Substring("caratulas_jpeg=".Length).Trim() == "1";
                     else if (s.StartsWith("disco="))   // tipo de disco: auto (medir), ssd o hdd (Ctrl+F3)
                     {
                         string d = s.Substring(6).Trim().ToLowerInvariant();
@@ -484,8 +436,6 @@ namespace Rocola
                     else if (s.StartsWith("noche_madrugada_pct=")) { int v; if (int.TryParse(s.Substring(20).Trim(), out v)) nocheMadPct = Math.Max(NochePctMin, Math.Min(NochePctMax, v)); }
                     else if (s.StartsWith("noche")) { }   // noche_db=, noche_compensa=: de la version de antes, se ignoran
                     else if (s.StartsWith("saltar_silencios=")) saltaSilencios = s.Substring(17).Trim() != "0";   // saltar los silencios largos (SinSilencios.cs)
-                    else if (s.StartsWith("turno=")) turnoOn = s.Substring(6).Trim() != "0";   // el letrero de cuando suena tu cancion
-                    else if (s.StartsWith("marca_cola=")) marcaColaOn = s.Substring(11).Trim() != "0";   // el palomito de "ya la pusiste"
                     // Las tres perillas del fondo. Todas pasan por su funcion, que acota: un disparate en el
                     // archivo no puede dejar la pantalla inservible.
                     else if (s.StartsWith("portada_manda=")) portadaManda = PesoPortada(s.Substring(14));
@@ -493,8 +443,6 @@ namespace Rocola
                     else if (s.StartsWith("cielo_negro=")) cieloCorte = CorteCielo(s.Substring(12));
                     else if (s.StartsWith("cielo_aire=")) airePaso = PasoDelAire(s.Substring(11));
                     else if (s.StartsWith("fondo_portada=")) fondoPortadaOn = s.Substring(14).Trim() != "0";   // el fondo toma el tono de la portada
-                    else if (s.StartsWith("cola_portadas=")) colaPortadasOn = s.Substring(14).Trim() != "0";   // las portaditas en la capsula de la cola
-                    else if (s.StartsWith("relevo=")) relevoOn = s.Substring(7).Trim() != "0";   // la media vuelta del cubito al cambiar de cancion
                     else if (s.StartsWith("luna=")) lunaOn = s.Substring(5).Trim() != "0";
                     else if (s.StartsWith("eq_dueno_billar=")) EqDuenoLee(s.Substring(16), eqDuenoBillar);   // ecualizador del dueno, modo billar (EcualizadorDueno.cs)
                     else if (s.StartsWith("eq_dueno=")) EqDuenoLee(s.Substring(9), eqDuenoNormal);           // ecualizador del dueno, sonido normal: 10 dB separados por ;
@@ -538,17 +486,11 @@ namespace Rocola
             sb.Append("animacion=").Append(TextoNivel(animNiv)).Append("\r\n");
             sb.Append("espectro=").Append(Math.Round(auroraAmount * 100f)).Append("\r\n");
             sb.Append("tope_fps=").Append(fpsTope).Append("\r\n");
-            sb.Append("anim_ondas_fps=").Append(NormalizaFluidezAnimacion(animOndasFps)).Append("\r\n");
-            sb.Append("anim_cubos_fps=").Append(NormalizaFluidezAnimacion(animCubosFps)).Append("\r\n");
             sb.Append("estrellas=").Append((int)Math.Round(estrellasDens * 100f)).Append("\r\n");
             sb.Append("fugaces=").Append(TextoNivel(fugacesNiv)).Append("\r\n");
             sb.Append("nieblas=").Append(TextoNivel(nieblasNiv)).Append("\r\n");
             sb.Append("patron=").Append(TextoNivel(relevoNiv)).Append("\r\n");
-            sb.Append("hojeo_ligero=").Append(hojeoLigero ? "1" : "0").Append("\r\n");
-            sb.Append("progreso_neon=").Append(progresoNeon ? "1" : "0").Append("\r\n");
             sb.Append("muro_reposo=").Append(muroReposo ? "1" : "0").Append("\r\n");
-            sb.Append("nebulosas_cine=").Append(nebulosasCine ? "1" : "0").Append("\r\n");
-            sb.Append("vineta_suave=").Append(vinetaSuave ? "1" : "0").Append("\r\n");
             sb.Append("cielo_media=").Append(cieloMedia ? "1" : "0").Append("\r\n");
             sb.Append("grano_vineta=").Append(granoVineta ? "1" : "0").Append("\r\n");
             sb.Append("fondo_capa=").Append(fondoCapa ? "1" : "0").Append("\r\n");
@@ -562,59 +504,22 @@ namespace Rocola
             sb.Append("reposo_sin_estela=").Append(reposoSinEstela ? "1" : "0").Append("\r\n");
             sb.Append("corona_compacta=").Append(coronaCompacta ? "1" : "0").Append("\r\n");
             sb.Append("estado_color_directo=").Append(estadoColorDirecto ? "1" : "0").Append("\r\n");
-            sb.Append("halo_seleccion=").Append(haloSeleccion ? "1" : "0").Append("\r\n");
-            sb.Append("estrellas_finas=").Append(estrellasFinas ? "1" : "0").Append("\r\n");
             sb.Append("luna_del_cielo=").Append(lunaDelCielo ? "1" : "0").Append("\r\n");
-            sb.Append("lluvias_estrellas=").Append(lluviasEstrellas ? "1" : "0").Append("\r\n");
-            sb.Append("fugaz_festejo=").Append(fugazFestejo ? "1" : "0").Append("\r\n");
-            sb.Append("profundidad_pagina=").Append(profundidadPagina ? "1" : "0").Append("\r\n");
-            sb.Append("cielo_por_hora=").Append(cieloPorHora ? "1" : "0").Append("\r\n");
             sb.Append("reflejo_aurora=").Append(reflejoAurora ? "1" : "0").Append("\r\n");
-            sb.Append("ondas_suaves=").Append(ondasSuaves ? "1" : "0").Append("\r\n");
-            sb.Append("progreso_fluido=").Append(progresoFluido ? "1" : "0").Append("\r\n");
             sb.Append("estado_expandido=").Append(estadoExpandido ? "1" : "0").Append("\r\n");
-            sb.Append("neon_intenso=").Append(neonIntenso ? "1" : "0").Append("\r\n");
-            sb.Append("estado_transparente=").Append(estadoTransparente ? "1" : "0").Append("\r\n");
             sb.Append("canciones_transparentes=").Append(cancionesTransparentes ? "1" : "0").Append("\r\n");
-            sb.Append("canciones_cristal=").Append(cancionesCristal ? "1" : "0").Append("\r\n");
             sb.Append("cola_doce=").Append(colaDoce ? "1" : "0").Append("\r\n");
-            sb.Append("glass_capas=").Append(glassCapas ? "1" : "0").Append("\r\n");
             sb.Append("luna_activa=").Append(lunaActiva ? "1" : "0").Append("\r\n");
-            sb.Append("paleta_completa=").Append(paletaCompleta ? "1" : "0").Append("\r\n");
             sb.Append("controles_reposo=").Append(controlesReposo ? "1" : "0").Append("\r\n");
-            sb.Append("luna_realista=").Append(lunaRealista ? "1" : "0").Append("\r\n");
-            sb.Append("halo_lunar=").Append(haloLunar ? "1" : "0").Append("\r\n");
-            sb.Append("polvo_lunar=").Append(polvoLunar ? "1" : "0").Append("\r\n");
-            sb.Append("luna_protagonista=").Append(lunaProtagonista ? "1" : "0").Append("\r\n");
-            sb.Append("estela_estelar=").Append(estelaEstelar ? "1" : "0").Append("\r\n");
             sb.Append("estrella_3d=").Append(estrella3d ? "1" : "0").Append("\r\n");
-            sb.Append("cielo_suave=").Append(cieloSuave ? "1" : "0").Append("\r\n");
-            sb.Append("colores_profundos=").Append(coloresProfundos ? "1" : "0").Append("\r\n");
-            sb.Append("aurora_limpia=").Append(auroraLimpia ? "1" : "0").Append("\r\n");
-            sb.Append("interfaz_tramada=").Append(interfazTramada ? "1" : "0").Append("\r\n");
-            sb.Append("estrella_degradado=").Append(estrellaDegradado ? "1" : "0").Append("\r\n");
-            sb.Append("estrella_refleja=").Append(estrellaRefleja ? "1" : "0").Append("\r\n");
-            sb.Append("estrella_destello=").Append(estrellaDestello ? "1" : "0").Append("\r\n");
-            sb.Append("estrella_borde=").Append(estrellaBorde ? "1" : "0").Append("\r\n");
             sb.Append("estrella_espejo=").Append(estrellaEspejo ? "1" : "0").Append("\r\n");
-            sb.Append("portada_brillo=").Append(portadaBrillo ? "1" : "0").Append("\r\n");
-            sb.Append("colores_fluidos=").Append(coloresFluidos ? "1" : "0").Append("\r\n");
-            sb.Append("transiciones_tacto=").Append(transicionesTacto ? "1" : "0").Append("\r\n");
-            sb.Append("cielo_profundo=").Append(cieloProfundo ? "1" : "0").Append("\r\n");
-            sb.Append("cielo_profundo_fuerza=").Append((int)Math.Round(nebNaturalFuerza * 100f)).Append("\r\n");
-            sb.Append("aurora_bandas=").Append(auroraBandas ? "1" : "0").Append("\r\n");
             sb.Append("portada_enfocada=").Append(portadaEnfocada ? "1" : "0").Append("\r\n");
             sb.Append("ficha_disco=").Append(fichaDisco ? "1" : "0").Append("\r\n");
             sb.Append("pagina_desliza=").Append(paginaDesliza ? "1" : "0").Append("\r\n");
             sb.Append("letras_lupa=").Append(letrasLupa ? "1" : "0").Append("\r\n");
             sb.Append("lista_grande=").Append(listaGrande ? "1" : "0").Append("\r\n");
-            sb.Append("eq_sonando=").Append(eqSonando ? "1" : "0").Append("\r\n");
-            sb.Append("cola_minutos=").Append(colaMinutos ? "1" : "0").Append("\r\n");
-            sb.Append("vuelo_cola=").Append(vueloCola ? "1" : "0").Append("\r\n");
             sb.Append("suena_grande=").Append(suenaGrande ? "1" : "0").Append("\r\n");
             sb.Append("moneda_cae=").Append(monedaCae ? "1" : "0").Append("\r\n");
-            sb.Append("sin_creditos_invita=").Append(sinCreditosInvita ? "1" : "0").Append("\r\n");
-            sb.Append("avisos_claros=").Append(avisosClaros ? "1" : "0").Append("\r\n");
             sb.Append("escaparate=").Append(escaparate ? "1" : "0").Append("\r\n");
             sb.Append("top_noche=").Append(topNoche ? "1" : "0").Append("\r\n");
             sb.Append("noche=").Append(nocheOn ? "1" : "0").Append("\r\n");   // el modo noche (Form1.Sonido.cs)
@@ -629,28 +534,19 @@ namespace Rocola
             sb.Append("noche_madrugada_desde=").Append(nocheMadDesde).Append("\r\n");
             sb.Append("noche_madrugada_pct=").Append(nocheMadPct).Append("\r\n");
             sb.Append("letra_lejos=").Append(letraLejos ? "1" : "0").Append("\r\n");
-            sb.Append("guia_rojo=").Append(guiaRojo ? "1" : "0").Append("\r\n");
             sb.Append("asistente_animado=").Append(asistenteAnimado ? "1" : "0").Append("\r\n");
-            sb.Append("textos_deslizantes=").Append(textosDeslizantes ? "1" : "0").Append("\r\n");
             sb.Append("color_genero=").Append(colorGenero ? "1" : "0").Append("\r\n");
             sb.Append("buscador_portadas=").Append(buscadorPortadas ? "1" : "0").Append("\r\n");
-            sb.Append("caratulas_lod=").Append(caratulasLod ? "1" : "0").Append("\r\n");
-            sb.Append("caratulas_carga=").Append(caratulasCarga).Append("\r\n");
-            sb.Append("caratulas_jpeg=").Append(caratulasJpeg ? "1" : "0").Append("\r\n");
             sb.Append("disco=").Append(perfilDisco == 1 ? "ssd" : perfilDisco == 2 ? "hdd" : "auto").Append("\r\n");
             sb.Append("video_gpu=").Append(videoGpuOn ? "1" : "0").Append("\r\n");
             sb.Append("diagnostico=").Append(diagOn ? "1" : "0").Append("\r\n");
             if (!string.IsNullOrEmpty(backupDir)) sb.Append("respaldo_dir=").Append(backupDir).Append("\r\n");
             sb.Append("saltar_silencios=").Append(saltaSilencios ? "1" : "0").Append("\r\n");
-            sb.Append("turno=").Append(turnoOn ? "1" : "0").Append("\r\n");
-            sb.Append("marca_cola=").Append(marcaColaOn ? "1" : "0").Append("\r\n");
             sb.Append("portada_manda=").Append(Math.Round(portadaManda * 100f)).Append("\r\n");
             sb.Append("cielo_azul=").Append(Math.Round(cieloAzul * 100f)).Append("\r\n");
             sb.Append("cielo_negro=").Append(Math.Round(cieloCorte * 100f)).Append("\r\n");
             sb.Append("cielo_aire=").Append(airePaso).Append("\r\n");
             sb.Append("fondo_portada=").Append(fondoPortadaOn ? "1" : "0").Append("\r\n");
-            sb.Append("cola_portadas=").Append(colaPortadasOn ? "1" : "0").Append("\r\n");
-            sb.Append("relevo=").Append(relevoOn ? "1" : "0").Append("\r\n");
             sb.Append("luna=").Append(lunaOn ? "1" : "0").Append("\r\n");
             sb.Append("eq_dueno=").Append(EqDuenoTexto(eqDuenoNormal)).Append("\r\n");
             sb.Append("eq_dueno_billar=").Append(EqDuenoTexto(eqDuenoBillar)).Append("\r\n");

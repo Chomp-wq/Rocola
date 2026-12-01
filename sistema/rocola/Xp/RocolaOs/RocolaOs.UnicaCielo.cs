@@ -254,9 +254,9 @@ namespace Rocola
                         UnicaFilas.Boton("Más ▼", () => { unicaFecDesde = Math.Min(Math.Max(0, f.UnicaFecLista().Count - UnicaFecFilas), unicaFecDesde + UnicaFecFilas); }, () => unicaFecDesde + UnicaFecFilas >= f.UnicaFecLista().Count),
                         UnicaFilas.Boton("Quitar la elegida", () => f.UnicaFecQuita(), () => unicaFecSel < 0 || unicaFecSel >= f.UnicaFecLista().Count)),
                     UnicaFilas.Botones(
-                        UnicaFilas.Boton("Agregar cumpleaños", () => f.UnicaFecAgrega(u, "cumple")),
-                        UnicaFilas.Boton("Agregar aniversario", () => f.UnicaFecAgrega(u, "aniversario"))),
-                    UnicaFilas.Botones(UnicaFilas.Boton("Agregar luna de sangre", () => f.UnicaFecAgrega(u, "sangre"))),
+                        UnicaFilas.Boton("Agregar cumpleaños", () => f.UnicaFecAgrega(u, "cumple"), () => !RocolaOs.Activo),
+                        UnicaFilas.Boton("Agregar aniversario", () => f.UnicaFecAgrega(u, "aniversario"), () => !RocolaOs.Activo)),
+                    UnicaFilas.Botones(UnicaFilas.Boton("Agregar luna de sangre", () => f.UnicaFecAgrega(u, "sangre"), () => !RocolaOs.Activo)),   // (sin Rocola OS no hay «Tus fechas»: se quedan en gris)
                     UnicaFilas.Texto(() => f.UnicaFecNota())),
             };
         }

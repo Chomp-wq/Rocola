@@ -25,6 +25,10 @@ namespace Rocola
             internal abstract void Coloca(int x, int y, int ancho);
             internal abstract bool Refresca();   // true si cambio su alto
             internal virtual List<string> Problemas() { return new List<string>(); }
+            // La regla de todas las filas de mando: una que declara `clave:` (una clave de rocola_os.txt) NO se puede guardar sin Rocola OS (PonAjuste da
+            // false): se queda en gris con este motivo. Las de variables de XP (claveConfig:) funcionan igual con o sin ella.
+            internal const string SinRocolaOs = "Necesita Rocola OS encendido.";
+            internal string MotivoSinRocolaOs() { return Clave != null && !RocolaOs.Activo ? SinRocolaOs : null; }
             internal virtual string Describe() { return GetType().Name; }
 
             // ---- ayudas
@@ -76,7 +80,7 @@ namespace Rocola
                 padre.Controls.Add(sw);
                 motivoVisto = null; Lee();
             }
-            private string Motiv() { try { return Motivo == null ? null : Motivo(); } catch { return null; } }
+            private string Motiv() { string os = MotivoSinRocolaOs(); if (os != null) return os; try { return Motivo == null ? null : Motivo(); } catch { return null; } }
             private void Lee()
             {
                 poniendo = true;
@@ -133,7 +137,7 @@ namespace Rocola
                 ds = Rot(padre, u.FDes, u.CTenue);
                 motivoVisto = null; curMin = int.MinValue; curMax = int.MinValue; Lee();
             }
-            private string Motiv() { try { return Motivo == null ? null : Motivo(); } catch { return null; } }
+            private string Motiv() { string os = MotivoSinRocolaOs(); if (os != null) return os; try { return Motivo == null ? null : Motivo(); } catch { return null; } }
             private void Lee()
             {
                 poniendo = true;
@@ -240,7 +244,7 @@ namespace Rocola
                 ds = Rot(padre, u.FDes, u.CTenue);
                 motivoVisto = null; Lee();
             }
-            private string Motiv() { try { return Motivo == null ? null : Motivo(); } catch { return null; } }
+            private string Motiv() { string os = MotivoSinRocolaOs(); if (os != null) return os; try { return Motivo == null ? null : Motivo(); } catch { return null; } }
             private void Lee()
             {
                 int v = LeeFn();

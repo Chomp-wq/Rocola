@@ -115,7 +115,7 @@ namespace Rocola
                     UnicaFilas.Texto(() =>
                     {
                         if (estado != null) return estado;
-                        if (!va) return "No se puede: la hoja Sonido está apagada (" + RocolaOs.NombreSalida + "=0 en rocola_os.txt).";
+                        if (!va) return RocolaOs.Activo ? "No se puede: la hoja Sonido está apagada (" + RocolaOs.NombreSalida + "=0 en rocola_os.txt)." : UnicaFila.SinRocolaOs;
                         RocolaOsSalida e = elegida();
                         string uso = RocolaOs.SalidaEnUso(salidas); int tu = -1; foreach (RocolaOsSalida s in salidas) if (s.Clave == uso) tu = s.Tarjeta;
                         if (sel > 0 && e != null && e.Tarjeta == tu && e.Clave != uso) return "Esa salida es de la misma tarjeta que suena: no se puede probar aparte.";
@@ -242,7 +242,7 @@ namespace Rocola
                         UnicaFilas.Texto(() => "3. Deja la perilla ahí. La rocola ya no pasa de ese volumen."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsAjusteSonando ? "Parar la señal" : "Tocar la señal de ajuste (3 min)",
                             () => { if (f.RocolaOsAjusteSonando) { f.RocolaOsAjustePara(); dice = "Parada."; } else dice = f.RocolaOsAjusteEmpieza(); },
-                            () => !SalidaNueva.Va || !SalidaNueva.Abierta)),
+                            () => !RocolaOs.Activo || !SalidaNueva.Va || !SalidaNueva.Abierta)),   // (lo que se ajusta se guarda en rocola_os.txt: sin Rocola OS no hay donde)
                         UnicaFilas.Texto(() => { string e = f.RocolaOsAjusteEstado(); return e.Length > 0 ? e : dice; })),
                 },
             };

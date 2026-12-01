@@ -1,5 +1,5 @@
 // LAS PIEZAS PROPIAS DE CTRL+F3, SU MITAD NATIVA (port nativo de las ventanas de XP, ventanas2, paso C). En XP, el deslizador, el
-// interruptor y el boton plano de Ctrl+F3 (Form1.Ajustes.cs) y la barra de avance (Form1.Vistas.cs) heredaban de Control: de el sacaban su
+// interruptor y el boton plano de Ctrl+F3 (Nativo/PiezasAjustesXp.cs; antes Form1.Ajustes.cs, borrada el 1-12-2026; la barra de avance tambien se borro) heredaban de Control: de el sacaban su
 // sitio, sus colores, su letra, su texto, el foco, el repintado y el aviso Click. Aqui no heredan de nada: cada una es una pieza de la hoja
 // (IPieza, Nativo/Pieza.cs) con su CAJA (CajaPieza, por composicion), y esta mitad le da, de la caja, SOLO lo que su codigo de XP usa de
 // Control (lo pidio el compilador: ni un miembro mas) con los nombres con que XP lo usa. Su comportamiento (raton, teclas, foco, pintado)
@@ -93,19 +93,6 @@ namespace Rocola
             public event EventHandler Click;
             private void OnClick(EventArgs e) { EventHandler h = Click; if (h != null) h(this, e); }
             void IPieza.Clic(Raton e) { OnClick(EventArgs.Empty); }
-        }
-
-        // LA BARRA DE AVANCE (Control en XP; Form1.Vistas.cs, solo la usa Ctrl+F3)
-        private sealed partial class BarraAvance
-        {
-            private readonly CajaPieza caja;
-            CajaPieza IPieza.Caja { get { return caja; } }
-            public void SetBounds(int x, int y, int width, int height) { caja.SetBounds(x, y, width, height); }
-            public Color BackColor { get { return caja.BackColor; } set { caja.BackColor = value; } }
-            public int Width { get { return caja.Bounds.Width; } }
-            public int Height { get { return caja.Bounds.Height; } set { Rectangle b = caja.Bounds; caja.SetBounds(b.X, b.Y, b.Width, value); } }
-            public bool Visible { get { return caja.Visible; } set { caja.Visible = value; } }
-            public void Invalidate() { caja.Invalidate(); }
         }
     }
 }
