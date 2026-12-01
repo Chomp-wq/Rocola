@@ -363,10 +363,11 @@ namespace Rocola
 
             // ================= AURORA =================
             Tarjeta tAur = RocolaOsAuroraVibraTarjeta(x, Color.FromArgb(150, 255, 210), cBien, alMedioSegundo, () => poniendo, v => poniendo = v);
+            Tarjeta tNeb = RocolaOsNebulosasTarjeta(x, Color.FromArgb(190, 150, 255), cBien, alMedioSegundo, () => poniendo, v => poniendo = v);   // (1-12-2026) las nebulosas que siguen la musica, en la mitad derecha de la hojita
 
             // ================= LAS HOJITAS =================
             Tarjeta[][] subs = {
-                new[] { tDia, tCiu, tLet }, new[] { tFie, tFec }, new[] { tCli, tCli2 }, new[] { tVid, tVid2 }, new[] { tAur }, new[] { tVer, tVer2 } };
+                new[] { tDia, tCiu, tLet }, new[] { tFie, tFec }, new[] { tCli, tCli2 }, new[] { tVid, tVid2 }, new[] { tAur, tNeb }, new[] { tVer, tVer2 } };
             string[] nombres = { "Día y noche", "Fiestas", "Clima", "Vidrio", "Aurora", "Ver cómo se vería" };
             int[] anchos = { 160, 130, 130, 130, 110, 200 };
             List<BotonPlano> pes = new List<BotonPlano>();

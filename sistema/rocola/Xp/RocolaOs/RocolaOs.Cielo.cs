@@ -135,6 +135,9 @@ namespace Rocola
                     RocolaOsClave.SiNo("horizonte_hora", true, true, "DN5: la raya del horizonte con la luz de la hora"),
                     RocolaOsClave.SiNo("nubes", true, true, "DN6: nubes pintadas con la luz del sol o de la luna"),
                     RocolaOsClave.SiNo("nebulosas", false, true, "las nebulosas del cielo de XP (apagadas de fabrica con el cielo vivo: decision del dueno del 27-11-2026; 1 las vuelve a poner)"),
+                    RocolaOsClave.SiNo("nebulosas_musica", true, true, "las nebulosas nuevas de la noche (una franja y nubes de gas) que toman el color y la fuerza de la cancion; con ellas las de XP no se dibujan (1-12-2026)"),
+                    RocolaOsClave.Entero("nebulosas_reaccion", 2, 0, 2, true, "cuanto reaccionan a la musica: 0 suave, 1 media, 2 fuerte"),
+                    RocolaOsClave.Entero("nebulosas_fuerza", 100, 40, 160, true, "la fuerza de las nebulosas nuevas, en % (40 a 160)"),
                     RocolaOsClave.Texto("bar_lat", "", v => RocolaOsMetar.Coordenada(v, 90, out _) || v.Length == 0, true, "la latitud exacta del bar (con bar_lon manda sobre la ciudad y la de internet); vacia: no hay"),
                     RocolaOsClave.Texto("bar_lon", "", v => RocolaOsMetar.Coordenada(v, 180, out _) || v.Length == 0, true, "la longitud exacta del bar (con bar_lat)"),
                     RocolaOsClave.Entero("ciudad_bar", 0, 0, RocolaOsCiudades.Maxima, true, "la ciudad del bar: 0 automatica por internet (una vez por semana), o una de la lista (1 a 41)"),
@@ -388,7 +391,7 @@ namespace Rocola
             msAntes = ms;
             escena.Ancho = ancho; escena.Alto = alto; escena.Horizonte = horizonte; escena.EstadoArriba = estadoArriba; escena.Modo = modo; escena.Pared = pared;
             escena.Reposo = reposo; escena.Ms = ms; escena.Dt = dt;
-            SinNebulosas = !f.Nebulosas;
+            SinNebulosas = !f.Nebulosas || RocolaOsNebulosas.Toma;   // (1-12-2026) con las nebulosas nuevas puestas las de XP no se dibujan nunca
             // la calma (regla 5): baja a 0,35 en 0,4 s y vuelve a 1 en 3 s
             Form1 r = RocolaOs.LaRocola;
             bool eligiendo = r != null && r.RocolaOsCieloEligiendo();

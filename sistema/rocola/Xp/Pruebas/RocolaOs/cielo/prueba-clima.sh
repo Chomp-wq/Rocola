@@ -93,6 +93,7 @@ corre() {
   local n="$1" p="$2" seg="$3" os="$4"; shift 4
   local o="$W/$n"; mkdir -p "$o/run" "$o/datos"; cp -r "$PLANTILLA"/. "$o/datos"/
   [ "$os" = "-" ] || printf 'spotify=0\n%b' "$os" > "$o/datos/rocola_os.txt"
+  [ "$os" = "-" ] || printf 'nebulosas_musica=0\n' >> "$o/datos/rocola_os.txt"   # (1-12-2026) las nebulosas nuevas (nebulosas_musica=1 de fabrica) quitan las de XP: para comparar con XP se apagan
   [ -z "${CLIMA_ARCHIVO:-}" ] || printf '%b' "$CLIMA_ARCHIVO" > "$o/datos/rocola_clima.txt"
   ( cd "$o/datos" && exec env -u ROCOLA_OS -u ROCOLA_CIELO_FECHA -u ROCOLA_CLIMA -u ROCOLA_CIUDAD -u ROCOLA_CIELO_LUNA -u ROCOLA_CLIMA_API -u ROCOLA_CIELO_RELAMPAGOS ROCOLA_CLIMA_YA=1 ROCOLA_DATOS="$o/datos" ROCOLA_RUN="$o/run" \
       ROCOLA_PANTALLA=fuera:1024x768 TZ=America/Mexico_City "$@" timeout -s TERM "$seg" $(rx "$p") ) > "$o/salida.txt" 2>&1 &

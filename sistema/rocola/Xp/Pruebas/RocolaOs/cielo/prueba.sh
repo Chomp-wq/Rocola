@@ -72,6 +72,8 @@ corre() {
     # (28-11-2026) la aurora que vibra (aurora_vibra=1 de fabrica) cambia la aurora de noche a proposito: para comparar con XP se apaga con CIELO_SIN_AURORA_VIBRA=1
     printf '%s\n' "$@" | grep -qx 'CIELO_SIN_AURORA_VIBRA=1' && { grep -q "^aurora_vibra=" "$d/rocola_os.txt" 2>/dev/null || printf 'aurora_vibra=0\n' >> "$d/rocola_os.txt"; }
     # (30-11-2026, A10) la luna en su camino real (luna_camino=1 de fabrica) cambia la noche a proposito: para comparar con XP se apaga con CIELO_SIN_LUNA_CAMINO=1 (con la marca vidrio_luna_encendidos=1: sin ella el arranque la volveria a encender); las de vidrio que desenfocan se apagan con ROCOLA_EQUIPO_HOLGADO=0 (de fabrica van con 4 nucleos o mas)
+    # (1-12-2026) las nebulosas nuevas que siguen la musica (nebulosas_musica=1 de fabrica) quitan las de XP y pintan las suyas: para comparar con XP se apagan siempre
+    grep -q "^nebulosas_musica=" "$d/rocola_os.txt" 2>/dev/null || printf 'nebulosas_musica=0\n' >> "$d/rocola_os.txt"
     printf '%s\n' "$@" | grep -qx 'CIELO_SIN_LUNA_CAMINO=1' && { grep -q "^luna_camino=" "$d/rocola_os.txt" 2>/dev/null || printf 'luna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\n' >> "$d/rocola_os.txt"; }
   fi
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj }\n' "$AL/libasound_module_pcm_reloj.so" > "$o/alsa.conf"

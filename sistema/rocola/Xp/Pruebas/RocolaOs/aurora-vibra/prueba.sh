@@ -50,7 +50,7 @@ corre() {
   local o="$W/$n"; rm -rf "$o"; mkdir -p "$o/run" "$o/datos"
   ( cd "$DATOS" && tar cf - . ) | ( cd "$o/datos" && tar xf - ); rm -f "$o/datos/rocola_estado.txt"
   printf 'dir=%s\r\n' "$MUSICA" >> "$o/datos/rocola_config.txt"
-  if printf '%s\n' "$@" | grep -qx 'ROCOLA_OS=1'; then printf '%b' "${OSTXT-}" > "$o/datos/rocola_os.txt"; fi
+  if printf '%s\n' "$@" | grep -qx 'ROCOLA_OS=1'; then printf '%b' "${OSTXT-}" > "$o/datos/rocola_os.txt"; printf 'nebulosas_musica=0\n' >> "$o/datos/rocola_os.txt"; fi   # (1-12-2026) las nebulosas nuevas quitan las de XP: para comparar con XP se apagan
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj }\n' "$AL/libasound_module_pcm_reloj.so" > "$o/alsa.conf"
   local T=""; [ -n "${COSTO:-}" ] && T="python3 $G/medir.py $o/tiempo.txt"
   ( cd "$o/datos" && exec env -u ROCOLA_OS -u ROCOLA_CIELO_FECHA -u ROCOLA_CLIMA -u ROCOLA_CIUDAD ROCOLA_DATOS="$o/datos" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj \
