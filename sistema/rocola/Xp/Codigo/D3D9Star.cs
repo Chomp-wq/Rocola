@@ -2756,7 +2756,7 @@ namespace Rocola
             }
             // Rejilla de discos: un quad por celda (textura ya resuelta arriba). Las celdas aun sin textura (recien
             // horneadas o sin presupuesto de subida este cuadro) se saltan y aparecen en los cuadros siguientes.
-            if (ShowAlbum) DrawLod(true); // previews con marca: detras de la marca horneada
+            RocolaOsDoradoAuraPinta(); if (ShowAlbum) DrawLod(true); // previews con marca: detras de la marca horneada   // ROCOLA OS g674: (XP) if (ShowAlbum) DrawLod(true); // previews con marca: detras de la marca horneada — el aura dorada del disco de la primera casilla de la pared de un artista del buscador, detras de la rejilla (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; sin el disco dorado, nada)
             if (ShowAlbum)
                 for (int i = 0; i < gridN; i++)
                     if (gridTex[i] != IntPtr.Zero || (gridBuf[i].Direct && nativeGridTex[i] != IntPtr.Zero))
@@ -2794,7 +2794,7 @@ namespace Rocola
                 {
                     float rx = r.X, ry = r.Y, rw = r.Width, rh = r.Height;
                     EnfocaCaja(ref rx, ref ry, ref rw, ref rh);   // el contorno crece con la portada enfocada
-                    SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | 0x00FFFFFFu);
+                    SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | RocolaOsDoradoTinte());   // ROCOLA OS g675: (XP) SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | 0x00FFFFFFu); — el contorno de la casilla elegida, dorado si es el disco dorado (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas, el blanco de XP)
                     stars.DrawQuad(contourTex, contourQuad);
                 }
             }

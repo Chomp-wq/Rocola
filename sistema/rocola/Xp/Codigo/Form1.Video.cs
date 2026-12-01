@@ -1189,7 +1189,7 @@ namespace Rocola
                     DrawCtrlOverlay(g, suave, ajuste, copia, filtro, medio, helpBar);   // instrucciones ARRIBA tambien dentro del disco (guian al usuario, como en software)   // EN LINUX: con el lienzo y su estado
                     int gs = g.Save();   // INTERIOR DE DISCO: etiqueta + lista + barra de paginas (el cubo grande lo pone la GPU)   // EN LINUX: GraphicsState gs = g.Save(): la cuenta del lienzo
                     g.Translate(panelSongs.Left, panelSongs.Top);   // los controles del disco son hijos de panelSongs   // EN LINUX: g.TranslateTransform
-                    DrawLabelOverlay(g, ajuste, copia, medio, lblAlbum);   // EN LINUX: con el lienzo y lo que pesa del estado en el texto
+                    DrawLabelOverlay(g, ajuste, copia, medio, lblAlbum); RocolaOsDoradoSubtitulo(g, ajuste, copia, medio);   // EN LINUX: con el lienzo y lo que pesa del estado en el texto   // ROCOLA OS g678: (XP) DrawLabelOverlay(g, ajuste, copia, medio, lblAlbum);   // EN LINUX: con el lienzo y lo que pesa del estado en el texto — el renglon de debajo del titulo del disco dorado abierto (RocolaOs/RocolaOs.DiscoDorado.cs; los demas discos, nada)
                     if (FastSongGlass) { /* vidrio, pagina y fila: texturas independientes */ }
                     else if (cancionesTransparentes && songList != null)
                     {

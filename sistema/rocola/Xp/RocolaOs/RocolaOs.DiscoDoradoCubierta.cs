@@ -131,10 +131,14 @@ namespace Rocola
             }
         }
 
-        // g672 (Form1.Video.cs, FillUiGlows, justo antes de los halos de la guia del rojo): los halos del disco dorado. Devuelve cuantos hay ya
+        // g672 (Form1.Video.cs, FillUiGlows, justo antes de los halos de la guia del rojo). El AURA no sale de aqui (los halos de FillUiGlows se pintan
+        // ENCIMA de las casillas y lavarian la portada): aqui se calcula donde esta la casilla y cuanta luz toca, y el panel la pinta DETRAS de la rejilla
+        // en el cuadro siguiente (g674, RocolaOsDoradoAuraPinta); la elegida tine de dorado su contorno (g675). Lo unico que sale aqui, encima, es el
+        // destello que la cruza cada 3,6 s, muy tenue. Devuelve cuantos halos hay ya
         private int RocolaOsDoradoHalos(GpuPanel.UiGlow[] buf, int n)
         {
-            if (buf == null || n + 2 > buf.Length || !RocolaOsDoradoVa) return n;
+            RocolaOsDoradoAuraDatos.Has = false; RocolaOsDoradoAuraDatos.Tinte = false;
+            if (buf == null || n + 1 > buf.Length || !RocolaOsDoradoVa) return n;
             if (searchOpen || attractOn || albumView == null || !albumView.Visible || (panelSongs != null && panelSongs.Visible)) return n;
             if (currentLetter != RocolaOsSpotifyParedMarca || rocolaOsSpPared == null) return n;
             System.Collections.Generic.List<Album> pag = albumView.Page;
@@ -144,17 +148,72 @@ namespace Rocola
             long t = Environment.TickCount64;
             double late = 0.5 + 0.5 * Math.Sin(t * (2 * Math.PI / 2800.0));     // 2,8 s
             bool elegida = albumView.Selected == 0;
-            float lado = Math.Max(r.Width, r.Height);
-            buf[n].Cx = r.Left + r.Width / 2f; buf[n].Cy = r.Top + r.Height / 2f; buf[n].R = lado * (elegida ? 0.95f : 0.82f);
-            buf[n].Argb = (uint)Color.FromArgb((int)(elegida ? 70 + 80 * late : 34 + 50 * late), 255, 200, 70).ToArgb(); n++;
-            double k = (t % 3600) / 3600.0;                                     // 3,6 s: el destello cruza en el primer 30 %
-            if (k < 0.30)
+            RocolaOsDoradoAuraDatos.Cx = r.Left + r.Width / 2f; RocolaOsDoradoAuraDatos.Cy = r.Top + r.Height / 2f;
+            float margen = Math.Max(34f, Math.Min(r.Width, r.Height) * 0.5f);          // hasta donde llega la luz fuera de la casilla
+            RocolaOsDoradoAuraDatos.Rx = r.Width / 2f + margen; RocolaOsDoradoAuraDatos.Ry = r.Height / 2f + margen;
+            RocolaOsDoradoAuraDatos.Argb = (uint)Color.FromArgb((int)(elegida ? 225 + 30 * late : 165 + 90 * late), 255, 196, 52).ToArgb();
+            RocolaOsDoradoAuraDatos.Has = true; RocolaOsDoradoAuraDatos.Tinte = elegida;
+            double k = (t % 3600) / 3600.0;                                     // 3,6 s: el destello cruza en el primer 28 %
+            if (k < 0.28)
             {
-                double s = k / 0.30;
-                buf[n].Cx = r.Left + (float)(r.Width * s); buf[n].Cy = r.Top + r.Height * 0.5f; buf[n].R = lado * 0.36f;
-                buf[n].Argb = (uint)Color.FromArgb((int)(140 * Math.Sin(Math.PI * s)), 255, 244, 200).ToArgb(); n++;
+                double s = k / 0.28;
+                buf[n].Cx = r.Left + (float)(r.Width * s); buf[n].Cy = r.Top + r.Height * 0.5f; buf[n].R = Math.Max(r.Width, r.Height) * 0.30f;
+                buf[n].Argb = (uint)Color.FromArgb((int)(22 * Math.Sin(Math.PI * s)), 255, 244, 200).ToArgb(); n++;
             }
             return n;
         }
+
+        // g679 (Form1.Vistas.cs, la lista del disco): el circulo del numero de cada fila en el disco dorado abierto: un disco de oro (degradado de
+        // dorado claro a oscuro, borde claro); los numeros de XP van encima. Los demas discos, el circulo de XP
+        private partial class SongListView
+        {
+            private SKBitmap rocolaOsDorCirc; private int rocolaOsDorLado;
+            private SKBitmap RocolaOsDoradoCirculo(SKBitmap deXp)
+            {
+                if (!RocolaOsDoradoAbierto || deXp == null || deXp.Width < 6) return deXp;
+                int w = deXp.Width, h = deXp.Height;
+                if (rocolaOsDorCirc != null && rocolaOsDorLado == w * 4096 + h) return rocolaOsDorCirc;
+                if (rocolaOsDorCirc != null) rocolaOsDorCirc.Dispose();
+                SKBitmap b = Mapas.Nuevo(w, h);
+                using (SKCanvas g = new SKCanvas(b))
+                {
+                    g.Clear(SKColors.Transparent);
+                    float cx = w / 2f, cy = h / 2f, R = Math.Min(w, h) / 2f - 0.75f;
+                    using (SKPaint p = new SKPaint { IsAntialias = true, Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, h), new[] { new SKColor(0xf4, 0xc5, 0x42), new SKColor(0xb8, 0x86, 0x0b) }, null, SKShaderTileMode.Clamp) })
+                        g.DrawCircle(cx, cy, R, p);
+                    using (SKPaint p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.2f, Color = new SKColor(0xff, 0xf1, 0xb8, 230) })
+                        g.DrawCircle(cx, cy, R, p);
+                }
+                rocolaOsDorCirc = b; rocolaOsDorLado = w * 4096 + h;
+                return b;
+            }
+        }
+    }
+
+    // lo que el panel necesita para pintar el aura (lo escribe el hilo de la pantalla en FillUiGlows y lo lee al pintar la rejilla)
+    internal static class RocolaOsDoradoAuraDatos
+    {
+        internal static volatile bool Has, Tinte;
+        internal static float Cx, Cy, Rx, Ry;
+        internal static uint Argb;
+    }
+
+    internal sealed partial class GpuPanel
+    {
+        // g674 (D3D9Star.cs, justo antes de la rejilla de discos): el AURA dorada del disco de la primera casilla, DETRAS de su portada (que queda nitida)
+        private void RocolaOsDoradoAuraPinta()
+        {
+            if (!RocolaOs.Activo || !RocolaOsDoradoAuraDatos.Has) return;
+            // tres halos apilados (aditivos) de menor a mayor: una luz que se ve de lejos y se apaga fuera de la casilla, como una sombra de color
+            stars.GlowBatchBegin(4);
+            for (int i = 0; i < 4; i++)
+            {
+                float f = 1f - 0.17f * i;
+                stars.GlowBatchAdd(RocolaOsDoradoAuraDatos.Cx, RocolaOsDoradoAuraDatos.Cy, RocolaOsDoradoAuraDatos.Rx * f, RocolaOsDoradoAuraDatos.Ry * f, RocolaOsDoradoAuraDatos.Argb);
+            }
+            stars.GlowBatchEnd();
+        }
+        // g675 (D3D9Star.cs, el contorno de la casilla elegida): su color (blanco, el de XP); el de la casilla dorada elegida, dorado
+        private static uint RocolaOsDoradoTinte() { return RocolaOs.Activo && RocolaOsDoradoAuraDatos.Tinte ? 0x00FFD257u : 0x00FFFFFFu; }
     }
 }

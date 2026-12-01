@@ -57,7 +57,7 @@ namespace Rocola
                     using (SKBitmap label = Mapas.Nuevo(cw, labelH + 2)) {   // EN LINUX: new Bitmap(cw, labelH + 2, Format32bppPArgb)
                         using (SKCanvas g = new SKCanvas(label)) {   // EN LINUX: Graphics.FromImage
                             g.Clear(Color.Transparent.Sk()); EnsureLabelRes();   // EN LINUX: Graphics.Clear; g.SmoothingMode = AntiAlias no se lleva a ninguna variable: aqui solo se escribe, y DrawString no mira el suavizado (mira el modo de letra, el de fabrica)
-                            TextoGdiPlus.Escribe(g, AlbumLabel(a), lblFont, AjusteLetra.DelSistema, lblBrush, new Rectangle(2, 1, cw - 4, labelH), lblSF);   // EN LINUX: g.DrawString en esa caja con ese formato y el modo de letra de fabrica (SystemDefault) (Nativo/TextoGdiPlus.cs)
+                            TextoGdiPlus.Escribe(g, AlbumLabel(a), lblFont, AjusteLetra.DelSistema, RocolaOsDoradoPincel(a, lblBrush), new Rectangle(2, 1, cw - 4, labelH), lblSF);   // EN LINUX: g.DrawString en esa caja con ese formato y el modo de letra de fabrica (SystemDefault) (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g676: (XP) TextoGdiPlus.Escribe(g, AlbumLabel(a), lblFont, AjusteLetra.DelSistema, lblBrush, new Rectangle(2, 1, cw - 4, labelH), lblSF);   // EN LINUX: g.DrawString en esa caja con ese formato y el modo de letra de fabrica (SystemDefault) (Nativo/TextoGdiPlus.cs) — el rotulo de la casilla del disco dorado, en dorado (RocolaOs/RocolaOs.DiscoDorado.cs; los demas discos, el pincel de XP)
                         }
                         CopiaEtiquetaGpu(label, result, layout.Text1At, layout.Text1);
                         CopiaEtiquetaGpu(label, result, layout.Text2At, layout.Text2);

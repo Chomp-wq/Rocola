@@ -208,6 +208,12 @@ internal static class ApiFalsa
         una(tri, "can9200", "Tonada del Eco 1 (version de Quinteto Eco)", 140000, null); una(tri, "can9201", "Medley de Quinteto Eco", 140000, null);
         una(due, "can9210", "Dueto con Eco", 140000, eco);
         discos.Add(tri); discos.Add(due);
+        // (1-12-2026, el disco dorado) un artista de nombre largo, solo en Spotify: su ficha no corta «Lo mejor» (solo, a lo mas, su nombre)
+        Artista tig = new Artista { Id = "art80", Nombre = "Los Tigres del Norte de Prueba" };
+        artistas.Add(tig);
+        Disco dti = new Disco { Id = "dis930", Nombre = "Corridos de Prueba", Art = tig };
+        for (int k = 1; k <= 4; k++) una(dti, "can930" + k.ToString(CultureInfo.InvariantCulture), "Corrido de Prueba " + k.ToString(CultureInfo.InvariantCulture), 150000, null);
+        discos.Add(dti);
     }
 
     // ---------- atender ----------

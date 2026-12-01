@@ -382,7 +382,7 @@ namespace Rocola
                     using (SKPath pt = RutaRedonda(rT, 7f * u)) Pixel.Rellena(g, pt, b, suave);   // EN LINUX: GraphicsPath de Redondo (el SKPath de RutaRedonda) y g.FillPath
                 // LA CABECERA: artista, disco, cuantas y cuanto duran, y las pastillas del genero y de la cola.
                 float x = rT.Right + 12f * u, anchoTexto = w - x - pad, y = pad - 2f * u;
-                br.Color = Color.White.Sk();   // EN LINUX: el color del pincel (SolidBrush.Color)
+                br.Color = RocolaOsDoradoFichaColor(artista, disco, Color.White).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color)   // ROCOLA OS g677: (XP) br.Color = Color.White.Sk();   // EN LINUX: el color del pincel (SolidBrush.Color) — el titulo de la ficha del disco dorado, en dorado claro (RocolaOs/RocolaOs.DiscoDorado.cs; los demas, blanco)
                 TextoGdiPlus.Escribe(g, artista ?? "", fTit, ajuste, br, new RectangleF(x, y, anchoTexto, 23f * u), izq);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs), con el modo de letra del lienzo
                 y += 22f * u;
                 if (!string.IsNullOrEmpty(disco))

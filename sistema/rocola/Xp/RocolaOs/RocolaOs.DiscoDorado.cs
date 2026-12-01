@@ -21,7 +21,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Drawing;
 using System.Runtime.CompilerServices;
+using SkiaSharp;
+using Rocola.Nativo;
 
 namespace Rocola
 {
@@ -67,11 +70,43 @@ namespace Rocola
             string n = RocolaOsDoradoNombre(a);
             return n == null ? null : ("Lo mejor de " + n).ToUpperInvariant();
         }
-        // g671 (Form1.Biblioteca.cs, EnterAlbum): el titulo del disco abierto
-        private static string RocolaOsDoradoTitulo(Album a, string deXp)
+        // g671 (Form1.Biblioteca.cs, EnterAlbum): el titulo del disco abierto («★ Lo mejor de ARTISTA» en dorado claro, con su renglon de debajo:
+        // g678); los demas, el de XP y en blanco
+        internal static volatile bool RocolaOsDoradoAbierto;
+        private static readonly Color RocolaOsDoradoClaro = Color.FromArgb(0xff, 0xf1, 0xb8), RocolaOsDoradoOro = Color.FromArgb(0xf4, 0xc5, 0x42);
+        private string RocolaOsDoradoTitulo(Album a, string deXp)
         {
             string n = RocolaOsDoradoNombre(a);
+            RocolaOsDoradoAbierto = n != null;
+            if (lblAlbum != null) lblAlbum.ForeColor = n != null ? RocolaOsDoradoClaro : Color.White;
             return n == null ? deXp : "★ Lo mejor de " + n;
+        }
+        // g678 (Form1.Video.cs, al lado de la etiqueta del disco): el renglon de debajo del titulo del disco dorado
+        private RotuloVista rocolaOsDoradoSub;
+        private void RocolaOsDoradoSubtitulo(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio)
+        {
+            if (!RocolaOsDoradoEs(currentAlbum) || lblAlbum == null) return;
+            if (rocolaOsDoradoSub == null)
+            {
+                rocolaOsDoradoSub = new RotuloVista { Text = "Sus canciones más conocidas, en el orden de Spotify" };
+                rocolaOsDoradoSub.Font = Bold(12f); rocolaOsDoradoSub.TextAlign = lblAlbum.TextAlign;
+            }
+            Rectangle b = lblAlbum.Bounds;
+            DrawLabelOverlay(g, ajuste, copia, medio, rocolaOsDoradoSub, Color.FromArgb(0xa6, 0xb4, 0xdc), new RectangleF(b.X + 2, b.Y + 30, b.Width, 20));
+        }
+        // g676 (CaratulasSeparadasGpu.cs, el rotulo de la casilla): el pincel del rotulo; el del disco dorado, en dorado
+        private static SKPaint rocolaOsDoradoPincel;
+        private static SKPaint RocolaOsDoradoPincel(Album a, SKPaint deXp)
+        {
+            if (!RocolaOsDoradoEs(a)) return deXp;
+            return rocolaOsDoradoPincel ?? (rocolaOsDoradoPincel = new SKPaint { Color = RocolaOsDoradoOro.Sk() });
+        }
+        // g677 (PantallaVivaGpu.cs, PintaFicha): el titulo de la ficha de XP del disco dorado («Lo mejor», con el artista debajo), en dorado claro
+        private static Color RocolaOsDoradoFichaColor(string artista, string disco, Color deXp)
+        {
+            if (artista != "Lo mejor" || string.IsNullOrEmpty(disco)) return deXp;
+            lock (RocolaOsDoradoAlbumes) foreach (string n in RocolaOsDoradoAlbumes.Values) if (n == disco) return RocolaOsDoradoClaro;
+            return deXp;
         }
         // g673 (Form1.cs, AddSong): una cancion tuya dentro del disco dorado se pide con su disco de verdad (la portada, el genero, lo de «sonando» y
         // lo mas pedido son de el, no de la lista). Las de Spotify y las de los demas discos, el disco que dan.
@@ -93,7 +128,7 @@ namespace Rocola
                 int i = 0;
                 while (i < n.Length && i < 3 && n[i] >= '0' && n[i] <= '9') i++;
                 if (i > 0 && i < n.Length && n[i] == ' ' && n.Substring(i).Trim().Length > 0) n = n.Substring(i).Trim();
-                return Numero.ToString("00", CultureInfo.InvariantCulture) + " " + n;
+                return n;
             }
         }
 
@@ -119,9 +154,9 @@ namespace Rocola
             Album a;
             if (!rocolaOsSpDiscos.TryGetValue(clave, out a))
             {
-                // el dorado: el artista dice «Lo mejor de X» y el disco «Sus mas conocidas segun Spotify» (asi lo ensena la ficha de XP);
-                // sin el: «X - Lo mejor», como un disco cualquiera
-                a = oro ? new Album { Folder = RocolaOsSpotifyCarpeta + clave, Name = "Sus más conocidas según Spotify", Artist = "Lo mejor de " + n, Letter = RocolaOsSpotifyMarca }
+                // el dorado: el artista dice «Lo mejor» y el disco el NOMBRE del artista (asi lo ensena la ficha de XP, sin cortar el titulo: lo
+                // largo es solo el nombre); sin el: «X - Lo mejor», como un disco cualquiera
+                a = oro ? new Album { Folder = RocolaOsSpotifyCarpeta + clave, Name = n, Artist = "Lo mejor", Letter = RocolaOsSpotifyMarca }
                         : new Album { Folder = RocolaOsSpotifyCarpeta + clave, Name = "Lo mejor", Artist = n, Letter = RocolaOsSpotifyMarca };
                 rocolaOsSpDiscos[clave] = a;
                 rocolaOsSpDeDisco[a] = new RocolaOsSpotifyCatalogoDisco { Id = artistaId, Uri = "spotify:artist:" + artistaId, Nombre = a.Name, Artista = n, PortadaUrl = portadaUrl, Tipo = "canciones" };
@@ -195,19 +230,19 @@ namespace Rocola
                     // la ruta propia dice su lugar en la lista («NN Titulo»); su Uri de I6 no cambia: PONER la pide igual
                     string ruta = t.Uri + "#" + c.ArtistaId;
                     rocolaOsSpCanciones[ruta] = t;
-                    lock (RocolaOsSpotifyCatalogoNombres.PorRuta) RocolaOsSpotifyCatalogoNombres.PorRuta[ruta] = numero.ToString("00", CultureInfo.InvariantCulture) + " " + t.Titulo;
+                    lock (RocolaOsSpotifyCatalogoNombres.PorRuta) RocolaOsSpotifyCatalogoNombres.PorRuta[ruta] = t.Titulo;   // (sin numero: el circulo de la fila ya lo dice)
                     a.Tracks.Add(new Track { Path = ruta, Artist = t.Artista ?? "", Title = t.Titulo ?? "", Album = t.Disco ?? "", Genre = "" });
                 }
             }
             if (filtradas > 0 || repetidas > 0)
-                RocolaOs.Apunta("spotify_catalogo", "«" + a.Artist + "»: de la pagina " + (desde / RocolaOsSpotifyCatalogoApi.PorPaginaPared + 1).ToString(CultureInfo.InvariantCulture) + " se quitan " +
+                RocolaOs.Apunta("spotify_catalogo", "«" + (RocolaOsDoradoEs(a) ? "Lo mejor de " + c.Nombre : a.Artist) + "»: de la pagina " + (desde / RocolaOsSpotifyCatalogoApi.PorPaginaPared + 1).ToString(CultureInfo.InvariantCulture) + " se quitan " +
                     filtradas.ToString(CultureInfo.InvariantCulture) + " que no son de " + c.Nombre + " y " + repetidas.ToString(CultureInfo.InvariantCulture) + " repetidas de otra edicion");
             c.Pedidas++;
             c.Siguiente = desde + RocolaOsSpotifyCatalogoApi.PorPaginaPared;
             if (pg.Crudos < RocolaOsSpotifyCatalogoApi.PorPaginaPared || c.Siguiente >= Math.Min(c.Total, RocolaOsSpotifyCatalogoApi.TopeCanciones)
                 || a.Tracks.Count >= RocolaOsDoradoCanciones || c.Pedidas >= RocolaOsDoradoPeticiones) c.Acabado = true;
             if (c.Acabado)
-                RocolaOs.Apunta("spotify_catalogo", "«" + a.Artist + "»: " + a.Tracks.Count.ToString(CultureInfo.InvariantCulture) + " canciones (" + tuyas.ToString(CultureInfo.InvariantCulture) + " tuyas, en " +
+                RocolaOs.Apunta("spotify_catalogo", "«" + (RocolaOsDoradoEs(a) ? "Lo mejor de " + c.Nombre : a.Artist) + "»: " + a.Tracks.Count.ToString(CultureInfo.InvariantCulture) + " canciones (" + tuyas.ToString(CultureInfo.InvariantCulture) + " tuyas, en " +
                     c.Pedidas.ToString(CultureInfo.InvariantCulture) + " paginas)");
             generoVer++; duracionesVer++;   // (la ficha y el letrero de XP se rehacen con lo que ya vigilan)
             if (!dentro) return;
@@ -272,12 +307,5 @@ namespace Rocola
             }
             return null;
         }
-
-        // ================================================================= lo que dejo «LAS MEJORES CANCIONES DE…» ======================
-        // (el atajo, su prefijo y su tarjeta se quitaron con el buscador nuevo: lo mismo lo hace ahora el disco dorado). Estas tres llamadas
-        // siguen en RocolaOs.SpotifyCatalogo.cs (de otro encargo: no se toca) y no hacen nada; se quitan alli cuando se junte.
-        private void RocolaOsMejoresLatido(bool abierto) { }
-        private List<SearchItem> RocolaOsMejoresPrimera(List<SearchItem> lista, string consulta) { return lista; }
-        private bool RocolaOsMejoresElige(SearchItem it) { return false; }
     }
 }

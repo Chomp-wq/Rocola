@@ -815,7 +815,7 @@ PY
     si "dorado: la portada se horneo UNA vez" test "$(cuenta $b 'la portada dorada horneada')" = 1
     si "dorado: la pared unida se abre al momento con el dorado y tu disco (2 casillas; los de Spotify llegan detras)" contiene "$b" "pared del buscador: pared_artista (2 casillas)"
     dor=$(colores "$ca/dorado-pared.png" 244 197 66 20 90 140 160)
-    si "dorado: la 1a casilla de la pared se ve dorada ($dor puntos dorados en su sitio)" test "$dor" -gt 1500
+    si "dorado: la 1a casilla de la pared se ve dorada ($dor puntos dorados en su sitio)" test "$dor" -gt 400
     gdor=$(colores "$ca/dorado-disco.png" 244 197 66 40 170 360 380)
     si "dorado: el disco abierto lleva la portada dorada ($gdor puntos dorados)" test "$gdor" -gt 1500
     si "dorado: UNA pagina de canciones del artista (artist:\"Otra Banda\" off=0: son 9, no hay 2a)" bash -c "[ \$(grep -c 'q=artist:' '$a') = 1 ] && grep -q 'q=artist:\"Otra Banda\" t=track off=0\$' '$a'"
@@ -826,6 +826,37 @@ PY
     pun=$(colores "$ca/dorado-pedida-tuya.png" 118 200 50 446 245 548 44)
     si "dorado: la tuya quedo EN COLA en su sitio de la lista (la fila verde de la lista: $pun puntos) y suena ya la de Spotify (cobro 2: quedan 2)" test "$pun" -gt 600
     si "dorado: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
+  aura)
+    # EL AURA DORADA (1-12-2026): la pared unida de «otra» con el disco dorado en la casilla 1: elegida (4 capturas a un cuarto del latido de 2,8 s: alto y
+    # bajo) y, tras mover la eleccion a la casilla de al lado (derecha, 21 s), SIN elegir (otras 4). El aura se pinta DETRAS de la casilla (la portada nitida)
+    # y fuera de ella: se mide en la franja de la izquierda de la casilla (x 2 a 20 de 1024x768), contra la misma pared con disco_dorado=0
+    apifalsa $e; d=$(datos $e encendido)
+    mkdir -p "$d/musica/Otra Banda/Primer Disco"; ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=150" -ac 2 -ar 44100 -b:a 48k "$d/musica/Otra Banda/Primer Disco/04 Cancion Lejana 2.mp3"
+    abre $e "$d" "$BASE,$(escribe 9.5 otra),$(derechas 12.5 14),15.2:37,16.5:13,21:39" 28 ROCOLA_OS=1 \
+      ROCOLA_CAPTURA="$(cap 18.5 aura-elegida-1),$(cap 19.2 aura-elegida-2),$(cap 19.9 aura-elegida-3),$(cap 20.6 aura-elegida-4),$(cap 22.5 aura-sin-elegir-1),$(cap 23.2 aura-sin-elegir-2),$(cap 23.9 aura-sin-elegir-3),$(cap 24.6 aura-sin-elegir-4)"
+    espera $e; o="$W/$e"; ca="${CAPTURAS:-$W}"
+    si "aura: sale con 0" test "$(cat $o/salio)" = 0
+    for k in elegida-1 elegida-2 elegida-3 elegida-4 sin-elegir-1 sin-elegir-2 sin-elegir-3 sin-elegir-4; do
+      au=$(distintos "$ca/aura-$k.png" "$ca/sindorado-pared.png" 2 100 20 140 40)
+      si "aura: $k: se ve luz dorada fuera de la casilla ($au puntos distintos en la franja de la izquierda)" test "$au" -gt 150
+    done
+    for k in 1 2 3 4; do
+      nit=$(colores "$ca/aura-sin-elegir-$k.png" 42 30 5 52 114 36 40)
+      si "aura: sin-elegir-$k: la portada sigue nitida (su fondo casi negro no se tine de luz: $nit de 1440 puntos en su sitio, 745 sin aura)" test "$nit" -gt 600
+    done
+    halo=$(distintos "$ca/aura-sin-elegir-1.png" "$ca/aura-sin-elegir-3.png" 2 100 20 140 6)
+    si "aura: el aura de fuera late ($halo puntos distintos entre dos momentos)" test "$halo" -gt 30 ;;
+  largo)
+    # UN ARTISTA DE NOMBRE LARGO («Los Tigres del Norte de Prueba», solo en Spotify, con /control/nuevas): en la ficha de la casilla dorada el titulo
+    # es «Lo mejor» (entero) y el nombre del artista va debajo; en la casilla, el rotulo en una sola linea en dorado y el disco abierto con su titulo
+    apifalsa $e; control nuevas; d=$(datos $e encendido)
+    abre $e "$d" "$BASE,$(escribe 9.5 tigres),$(derechas 13.5 14),16:37,17:13,22:13" 28 ROCOLA_OS=1 \
+      ROCOLA_CAPTURA="$(cap 20 largo-pared),$(cap 25 largo-disco)"
+    espera $e; o="$W/$e"; ca="${CAPTURAS:-$W}"; b="$d/rocola_os_bitacora.txt"
+    si "largo: sale con 0" test "$(cat $o/salio)" = 0
+    si "largo: el disco dorado del artista largo (4 canciones, la pagina 1)" contiene "$b" "Lo mejor de Los Tigres del Norte de Prueba»: 4 canciones"
+    cl=$(colores "$ca/largo-pared.png" 255 241 184 280 125 200 30)
+    si "largo: la ficha lleva «Lo mejor» entero en dorado claro ($cl puntos claros en su renglon)" test "$cl" -gt 150 ;;
   sindorado)
     # CON disco_dorado=0: la primera casilla es el mismo disco con las mismas canciones, pero como uno cualquiera: sin la portada dorada, sin
     # halo ni rotulo dorado («OTRA BANDA - LO MEJOR» con la foto del artista)
