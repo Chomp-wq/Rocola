@@ -131,7 +131,7 @@ namespace Rocola
             "# Lo que pongas aqui manda sobre los apodos que ya trae la rocola. Se lee solo, sin reiniciar.\n" +
             "#\n" +
             "# ejemplos (quita el # del principio para que valgan):\n" +
-            "# el rey de la cumbia = celso pina\n" +
+            "# el rebelde del acordeon = celso pina\n" +
             "# la gran senora = jenni rivera\n" +
             "# los nortenos = los tigres del norte\n";
     }

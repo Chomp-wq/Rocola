@@ -31,9 +31,12 @@ namespace Rocola
         // g662: el indice de XP se esta rehaciendo
         private void RocolaOsBuscador2Invalida()
         {
-            Interlocked.Increment(ref rocolaOsB2Ver);
-            rocolaOsB2Listo = false;
-            if (RocolaOs.Activo) RocolaOsBuscador2.PonLocal(null);
+            lock (rocolaOsB2Lista)   // (el mismo cerrojo con el que el hilo de fondo publica el suyo: uno viejo no puede caer despues de esto)
+            {
+                Interlocked.Increment(ref rocolaOsB2Ver);
+                rocolaOsB2Listo = false;
+                if (RocolaOs.Activo) RocolaOsBuscador2.PonLocal(null);
+            }
         }
 
         // g663: el indice de XP esta hecho: se arma el del motor (en un hilo de fondo; con la funcion apagada o sin ROCOLA_OS, nada)
@@ -47,11 +50,14 @@ namespace Rocola
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Dictionary<string, int> porRuta, porArtista;
                 B2Indice ix = RocolaOsB2Construye(foto, out porRuta, out porArtista);
-                if (ver != Volatile.Read(ref rocolaOsB2Ver)) return;   // (XP rehizo el suyo otra vez mientras tanto: este ya no vale)
-                rocolaOsB2Items = foto; rocolaOsB2Ix = ix; rocolaOsB2PorRuta = porRuta; rocolaOsB2PorArtista = porArtista;
-                rocolaOsB2FamaMs = 0; rocolaOsB2FamaCuentas = -1;
-                rocolaOsB2Listo = true;
-                RocolaOsBuscador2.PonLocal(ix);
+                lock (rocolaOsB2Lista)   // (comprobar la version y publicar, de una vez: mira RocolaOsBuscador2Invalida)
+                {
+                    if (ver != Volatile.Read(ref rocolaOsB2Ver)) return;   // (XP rehizo el suyo otra vez mientras tanto: este ya no vale)
+                    rocolaOsB2Items = foto; rocolaOsB2Ix = ix; rocolaOsB2PorRuta = porRuta; rocolaOsB2PorArtista = porArtista;
+                    rocolaOsB2FamaMs = 0; rocolaOsB2FamaCuentas = -1;
+                    rocolaOsB2Listo = true;
+                    RocolaOsBuscador2.PonLocal(ix);
+                }
                 long ms = (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
                 RocolaOsBuscador2.ArmadoMs = ms; RocolaOsBuscador2.LocalCosas = ix.N; RocolaOsBuscador2.LocalPalabras = ix.NPal;
                 RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el indice del buscador nuevo: " + ix.N + " cosas, " + ix.NPal + " palabras, " + ms + " ms, unos "
@@ -188,7 +194,7 @@ namespace Rocola
             rocolaOsB2Hizo = false;
             if (!RocolaOs.Activo || !rocolaOsB2Listo) return false;
             B2Indice ix = rocolaOsB2Ix; SearchItem[] items = rocolaOsB2Items;
-            if (ix == null || items == null || items.Length != searchIndex.Count || (items.Length > 0 && !ReferenceEquals(items[0], searchIndex[0]) && !ReferenceEquals(items[items.Length - 1], searchIndex[items.Length - 1]))) return false;
+            if (ix == null || items == null || items.Length != searchIndex.Count || (items.Length > 0 && (!ReferenceEquals(items[0], searchIndex[0]) || !ReferenceEquals(items[items.Length - 1], searchIndex[items.Length - 1])))) return false;
             if (!RocolaOsBuscador2.Activa) return false;
             try
             {
