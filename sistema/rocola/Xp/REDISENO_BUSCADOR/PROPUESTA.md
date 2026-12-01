@@ -119,8 +119,19 @@ fábrica; con `ROCOLA_OS` apagado, XP tal cual.
   un gancho cada cosa): el borde dorado del panel de la lista y la fila elegida en dorado.
   Pruebas (con el motor y el disco dorado ya juntos): las escenas de las paredes de `catalogo` (`canciones ediciones dorado sindorado artista
   pared unida aura largo`) 72 bien; `asistente` 29 bien; `--prueba-unica` 377 bien.
-- **2. Spotify** y **3. Lo que se ve** (sugerencias y corrección bajo el teclado): EN CURSO, dos programadores a la vez.
-- **5. Pruebas**: al juntar las cuatro partes.
+- **3. Lo que se ve: HECHO y juntado** (`RocolaOs/RocolaOs.BuscadorSugerencias.cs` y `RocolaOs.BuscadorSugerenciasPinta.cs`, función
+  `sugerencias`, ganchos g690-g697). El panel de debajo del teclado (454 × 246 px a 1024x768: cabecera y hasta cinco renglones): sin escribir,
+  «LO MÁS PEDIDO DE LA SEMANA» (PONER la pide); al escribir, «SUGERENCIAS» (PONER la escribe entera y la elección pasa a la primera tarjeta) y,
+  con una falta, «¿QUISISTE DECIR?» en ámbar; «Resultados de «Nombre» (escribiste «texto»)» encima de las tarjetas; el subrayado palabra por
+  palabra. ABAJO desde ESPACIO/BORRAR entra, ARRIBA sale, DERECHA pasa a las tarjetas; un clic del ratón = PONER. Horneado en la imagen quieta
+  del buscador (nada por cuadro); el motor se pregunta en un hilo de fondo. Interruptor «Sugerencias y corrección al buscar» en Ctrl+F3 →
+  Pantalla (vale al reabrir). El asistente señala el teclado y el panel, y su texto lo dice. Distinto de la maqueta: los renglones llevan el
+  fondo y el borde de las tarjetas del buscador real; a 1920x1080 el hueco mide casi lo mismo que a 1024 y el panel queda chico.
+  Pruebas (con el motor, el disco dorado y esto juntos): `buscador2/sugerencias.sh` 32 bien; `buscador2/prueba.sh` 204 bien; `catalogo`
+  entera 266 bien (dos escenas puestas al día: `siempre a` por el orden nuevo y `sinanidar` sin el aura); `asistente` 29 bien;
+  `--prueba-unica` 381 bien.
+- **2. Spotify** (la consulta corregida, 400 ms, un solo orden, casillas reservadas, memoria de 7 días): EN CURSO.
+- **5. Pruebas**: al juntar la última parte (y una pasada en NativeAOT).
 
 ## Sin comprobar
 Qué tan bien ordena Spotify las canciones de cada artista; las latencias reales; lo que cuesta el índice con el catálogo entero en el A4/A10

@@ -194,7 +194,10 @@ for e in $escenas; do
     # (sinllave), lo mismo: la pregunta de tres (ABAJO x4 se queda en la 3a), «Aprender a moverme» con sus pasos, ROJO+ABAJO la guarda; otra
     # vez, «Poner una cancion». Se comparan las trazas (quitando lo de RocolaOs) y las capturas en el globo y en la fila de arriba
     apifalsa $e; d=$(datos $e $([ $e = xp ] && echo apagado || echo sinllave))
-    K="$(ayuda 6),7.5:40,7.8:40,8.1:40,8.4:40,9.5:13,11:39,12.5:40,14:27~1000,14.3:40,17:27~1000,17.3:40,18.6:13,20:27~1000,20.3:40"
+    # (1-12-2026) el ABAJO del paso 2 va a los 13 s (antes a los 12,5): a los 1,4 s de empezar un paso su globo cambia la cabecera («¡MUY BIEN! SIGUIENTE
+    # PASO» pasa a «PASO 2 DE 5») y se hornea otra vez; el paso 2 empieza hacia los 11,1 s, asi que la tecla de los 12,5 s caia justo en ese cambio y, segun
+    # unos milisegundos, un programa horneaba ese globo y el otro no (12 globos frente a 13, sin que nada fuera distinto). A los 13 s los dos lo hornean
+    K="$(ayuda 6),7.5:40,7.8:40,8.1:40,8.4:40,9.5:13,11:39,13:40,14:27~1000,14.3:40,17:27~1000,17.3:40,18.6:13,20:27~1000,20.3:40"
     CA="$(cap 7.3 $e-menu),$(cap 9.2 $e-menu-tercera),$(cap 10.8 $e-aprender),$(cap 12.2 $e-aprender-2),$(cap 13.6 $e-aprender-3),$(cap 15.5 $e-cerrada),$(cap 19.6 $e-poner)"
     mkdir -p "$W/$e/texturas"
     # (1-12-2026) con 4 nucleos o mas los vidrios que desenfocan van encendidos de fabrica (30-11-2026) y el globo de la ayuda se hornea de
