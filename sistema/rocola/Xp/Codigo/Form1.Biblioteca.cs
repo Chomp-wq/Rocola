@@ -1589,7 +1589,7 @@ namespace Rocola
         private static string AlbumLabel(Album a)
         {
             if (a == null) return "";
-            return (a.Name != null && a.Name.Length > 0) ? (a.Artist + " - " + a.Name) : a.Artist;
+            return RocolaOsDoradoRotulo(a) ?? ((a.Name != null && a.Name.Length > 0) ? (a.Artist + " - " + a.Name) : a.Artist);   // ROCOLA OS g670: (XP) return (a.Name != null && a.Name.Length > 0) ? (a.Artist + " - " + a.Name) : a.Artist; — el disco dorado de la pared de un artista del buscador se rotula «LO MEJOR DE ARTISTA» (RocolaOs/RocolaOs.DiscoDorado.cs; los demas discos, el rotulo de XP)
         }
 
         // Solo listas selectivas y completas, en el orden original. Como maximo
@@ -2269,7 +2269,7 @@ namespace Rocola
             currentAlbum = RocolaOsSpotifyCatalogoEntra(a);   // ROCOLA OS g49: (XP) currentAlbum = a; — entrar a un disco de Spotify sin sus canciones las pide y entran al llegar (RocolaOs/RocolaOs.SpotifyCatalogo.cs; devuelve el mismo disco)
             browsingVideo = (currentLetter == VideoMark);
             bool showVideos = browsingVideo || (a != null && a.TopIsVideo);   // seccion VIDEOS o disco TOP de videos
-            lblAlbum.Text = browsingVideo ? (AlbumLabel(a) + "   (video)") : AlbumLabel(a);
+            lblAlbum.Text = browsingVideo ? (AlbumLabel(a) + "   (video)") : RocolaOsDoradoTitulo(a, AlbumLabel(a));   // ROCOLA OS g671: (XP) lblAlbum.Text = browsingVideo ? (AlbumLabel(a) + "   (video)") : AlbumLabel(a); — el disco dorado abierto se titula «★ Lo mejor de ARTISTA» (RocolaOs/RocolaOs.DiscoDorado.cs; los demas, AlbumLabel de XP)
             songItems.Clear();
             if (showVideos)
             {

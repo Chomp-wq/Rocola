@@ -3,11 +3,12 @@
 // para que todo el catalogo de Spotify sea accesible de la manera mas comoda») y sus ideas aprobadas, y lo del buscador del 7-11-2026:
 //   - LA PARED DE UN ARTISTA que solo esta en Spotify: la rejilla de discos de XP (18 por pagina, sus teclas y sus portadas), fuera de la
 //     barra de letras (una «letra» que la barra no tiene: RocolaOsSpotifyParedMarca), con su nombre en la cabecera (como «VIDEOS»). La
-//     casilla 1 es «Canciones de ARTISTA» (un disco de XP con sus canciones en el orden de la busqueda artist:"..."; se piden al entrar, de 10
-//     en 10, hasta 50); luego sus discos y sencillos, de 10 en 10, pidiendo solo la pagina que se mira.
+//     casilla 1 es el DISCO DORADO «Lo mejor de ARTISTA» (RocolaOs.DiscoDorado.cs: sus 20 canciones mas conocidas segun Spotify, en el orden de
+//     la busqueda artist:"...", que se piden al entrar; 1-12-2026, sustituye a «Canciones de ARTISTA»); luego sus discos y sencillos, de 10 en
+//     10, pidiendo solo la pagina que se mira.
 //   - LA PARED UNIDA (23-11-2026, el dueno: «unificar los discos locales con los de Spotify»; sustituye a «ARTISTA · mas en Spotify»): la
-//     tarjeta de XP de un artista TUYO que Spotify tambien tiene abre una pared del buscador con TUS discos primero (en el orden de XP),
-//     luego «Canciones de ARTISTA» y los discos de Spotify que no tienes. Se abre al momento con los tuyos; lo de Spotify llega detras.
+//     tarjeta de XP de un artista TUYO que Spotify tambien tiene abre una pared del buscador con el disco dorado «Lo mejor de ARTISTA»
+//     primero (1-12-2026; antes iban tus discos), luego TUS discos (en el orden de XP) y los discos de Spotify que no tienes. Se abre al momento con los tuyos; lo de Spotify llega detras.
 //   - SIEMPRE UNA PARED DEL BUSCADOR (23-11-2026, el dueno: «siempre si se escoge la opcion de artista o album en el buscador, se abra ya sea
 //     una pared de discos temporal, o el disco dentro del buscador»): sustituye a «la pared de verdad primero» y a «si ya se sabe que los
 //     tienes todos, lo de XP». Tu artista abre la pared unida (si Spotify lo tiene) o una pared solo con tus discos (si no, sin pedir nada y
@@ -54,7 +55,7 @@ namespace Rocola
             internal string Tipo;                    // ParedArtista (un artista; tambien la pared unida) o ParedTodos
             internal string De;                      // el id del artista, o lo escrito (la clave de la busqueda)
             internal string Cabecera;
-            internal Album Canciones;                // «Canciones de ARTISTA» (null en la de todos los discos)
+            internal Album Canciones;                // «Lo mejor de ARTISTA», el disco dorado (null en la de todos los discos y en la de solo tus discos)
             internal HashSet<string> Excluir;        // (la pared unida) los nombres de tus discos, sin acentos ni mayusculas
             internal readonly HashSet<Album> EdicionesDichas = new HashSet<Album>();   // (27-11-2026) las ediciones quitadas ya apuntadas en la bitacora
             internal HashSet<string> ExcluirClaves;  // (27-11-2026) lo mismo sin lo que dice «edicion» (RocolaOs.SpotifyEdiciones.cs): tu «Abbey Road» y su «(Remastered)» son uno
@@ -74,13 +75,6 @@ namespace Rocola
             // (revision cuota-hilos-y-fallos, 2a pasada) hasta donde llego cada bloque contestado (su offset + lo que trajo «items»)
             internal readonly Dictionary<int, int> FinCrudo = new Dictionary<int, int>();
         }
-        // «Canciones de ARTISTA»: por donde va (se piden de 10 en 10 mientras alguien esta dentro)
-        private sealed class RocolaOsSpotifyCancionesDe
-        {
-            internal string ArtistaId, Nombre;
-            internal int Siguiente, Total = -1;
-            internal bool Pidiendo, Acabado;
-        }
         // lo que abre cada tarjeta nueva del buscador («Todos los discos de...») y la pared unida de tus artistas
         private sealed class RocolaOsSpotifyParedQue
         {
@@ -92,7 +86,6 @@ namespace Rocola
         private RocolaOsSpotifyVuelta rocolaOsSpVueltaDisco;          // (a) el disco abierto desde el buscador que no estaba en la letra
         private Album rocolaOsSpVueltaAlbum;
         private Album rocolaOsSpEntrandoHueco;                        // se entro a una casilla que aun no llega
-        private Dictionary<Album, RocolaOsSpotifyCancionesDe> rocolaOsSpCancionesDe;
         private Dictionary<Album, RocolaOsSpotifyParedQue> rocolaOsSpParedDe;
         private Dictionary<string, RocolaOsSpotifyParedQue> rocolaOsSpUnidas;   // (23-11-2026) tus artistas que Spotify tambien tiene, sin acentos ni mayusculas
         private HashSet<string> rocolaOsSpTuyos;                      // tus artistas, sin acentos ni mayusculas
@@ -168,7 +161,7 @@ namespace Rocola
         }
         // (23-11-2026) TU ARTISTA QUE SPOTIFY TAMBIEN TIENE: se apunta su pared unida (la abre tu tarjeta de XP). Ya SIN el corte de antes
         // («si ya se saben todos sus discos y los tienes todos, tu tarjeta hace lo de XP», RocolaOsSpotifyHayMas, quitada): el dueno pidio que
-        // elegir un artista en el buscador abra SIEMPRE una pared del buscador; con todos tuyos queda tuyos + «Canciones de ARTISTA» y lo ya
+        // elegir un artista en el buscador abra SIEMPRE una pared del buscador; con todos tuyos queda el disco dorado + tus discos y lo ya
         // sabido sale de memoria (0 peticiones). El primero que da Spotify con ese nombre manda (el mas conocido).
         private void RocolaOsSpotifyApuntaUnida(RocolaOsSpotifyCatalogoArtista ar, string nn)
         {
@@ -203,7 +196,7 @@ namespace Rocola
         }
         // (23-11-2026, el dueno: «siempre si se escoge la opcion de artista o album en el buscador, se abra ya sea una pared de discos
         // temporal, o el disco dentro del buscador») ELEGIR TU TARJETA DE ARTISTA (desde g41): SIEMPRE una pared del buscador, nunca la pared
-        // de verdad. Si Spotify lo tiene (hay pared unida apuntada): la unida (tus discos, «Canciones de» y los que no tienes; con todos tuyos,
+        // de verdad. Si Spotify lo tiene (hay pared unida apuntada): la unida (el disco dorado, tus discos y los que no tienes; con todos tuyos,
         // sin mas de Spotify). Si no (Spotify no lo conoce o aun no llego su busqueda): una pared SOLO con tus discos, al momento, sin pedir
         // nada y sin el icono de Spotify. true = la abrio; false (ningun disco tuyo, raro) = lo de XP.
         private bool RocolaOsSpotifyArtistaTuyoElige(SearchItem it)
@@ -343,7 +336,7 @@ namespace Rocola
             bool unida = p.Tuyos != null && p.Tuyos.Count > 0;
             if (unida)
             {
-                // (la pared unida) se abre YA con tus discos (y «Canciones de»); lo de Spotify se pide y, al llegar, la pared se rehace
+                // (la pared unida) se abre YA con el disco dorado y tus discos; lo de Spotify se pide y, al llegar, la pared se rehace
                 // (RocolaOsSpotifyLlegoBloque); si no llega, quedan tus discos, como la pared de XP
                 foreach (int b in falta) RocolaOsSpotifyPideBloque(p, b, null);
                 RocolaOsSpotifyRecompone(p);
@@ -515,12 +508,12 @@ namespace Rocola
             string c = RocolaOsSpotifyEdiciones.Clave(d.Nombre ?? "");
             return c.Length > 0 && p.ExcluirClaves.Contains(c);
         }
-        // la lista de la pared: tus discos (la unida), «Canciones de», y cada bloque de 10 como llego, o sus casillas por llenar
+        // la lista de la pared: el disco dorado primero, tus discos (la unida) y cada bloque de 10 como llego, o sus casillas por llenar
         private void RocolaOsSpotifyRecompone(RocolaOsSpotifyPared p)
         {
             List<Album> l = new List<Album>();
+            if (p.Canciones != null) l.Add(p.Canciones);   // (1-12-2026) el disco dorado, SIEMPRE el primero (antes de tus discos en la pared unida)
             if (p.Tuyos != null) l.AddRange(p.Tuyos);
-            if (p.Canciones != null) l.Add(p.Canciones);
             HashSet<Album> vistos = new HashSet<Album>(l);
             // (27-11-2026) de las ediciones de un mismo disco que ya llegaron (Remastered, Deluxe...) queda UNA: el original, si no la de mas canciones
             Dictionary<string, Album> mejorEdicion = new Dictionary<string, Album>(StringComparer.Ordinal);
@@ -572,7 +565,7 @@ namespace Rocola
             p.Lista = l;
         }
 
-        // g49 (por RocolaOsSpotifyCatalogoEntra): «Canciones de ARTISTA» (se piden al entrar) o una casilla que aun no llega (se espera a
+        // g49 (por RocolaOsSpotifyCatalogoEntra): el disco dorado (sus canciones se piden al entrar) o una casilla que aun no llega (se espera a
         // su pagina). true = era de esas.
         private bool RocolaOsSpotifyParedesEntra(Album a)
         {
@@ -588,86 +581,6 @@ namespace Rocola
                 return true;
             }
             return false;
-        }
-
-        // ================================================================= «Canciones de ARTISTA» ======================================
-
-        private Album RocolaOsSpotifyCancionesAlbum(string artistaId, string nombre, string portadaUrl)
-        {
-            string clave = "canciones:" + artistaId;
-            Album a;
-            if (!rocolaOsSpDiscos.TryGetValue(clave, out a))
-            {
-                a = new Album { Folder = RocolaOsSpotifyCarpeta + clave, Name = "Canciones de " + nombre, Artist = nombre ?? "", Letter = RocolaOsSpotifyMarca };
-                rocolaOsSpDiscos[clave] = a;
-                rocolaOsSpDeDisco[a] = new RocolaOsSpotifyCatalogoDisco { Id = artistaId, Uri = "spotify:artist:" + artistaId, Nombre = a.Name, Artista = nombre ?? "", PortadaUrl = portadaUrl, Tipo = "canciones" };
-                RocolaOsSpotifyCatalogoPortada(a, "artista-" + artistaId, portadaUrl);
-                if (rocolaOsSpCancionesDe == null) rocolaOsSpCancionesDe = new Dictionary<Album, RocolaOsSpotifyCancionesDe>();
-                rocolaOsSpCancionesDe[a] = new RocolaOsSpotifyCancionesDe { ArtistaId = artistaId, Nombre = nombre ?? "" };
-            }
-            return a;
-        }
-        // (g52) se quedo elegida en la pared: su 1a pagina, para que la ficha y el letrero de XP digan cuantas trae (lo demas, al entrar)
-        private void RocolaOsSpotifyCancionesPrevista(Album a)
-        {
-            RocolaOsSpotifyCancionesDe c;
-            if (rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out c) && c.Siguiente == 0) RocolaOsSpotifyCancionesSigue(a, c);
-        }
-        // la siguiente pagina de 10, si alguien esta dentro y faltan (hasta 50)
-        private void RocolaOsSpotifyCancionesSigue(Album a, RocolaOsSpotifyCancionesDe c)
-        {
-            if (c.Pidiendo || c.Acabado) return;
-            int tope = c.Total >= 0 ? Math.Min(c.Total, RocolaOsSpotifyCatalogoApi.TopeCanciones) : RocolaOsSpotifyCatalogoApi.TopeCanciones;
-            if (c.Siguiente >= tope) { c.Acabado = true; return; }
-            c.Pidiendo = true;
-            int desde = c.Siguiente;
-            Action<object, string> listo = delegate (object r, string error)
-            {
-                RocolaOs.Encarga("spotify_catalogo:canciones", delegate { RocolaOsSpotifyLlegaronCanciones(a, c, desde, r as RocolaOsSpotifyCatalogoPagina, error); });
-            };
-            RocolaOsSpotifyCatalogoPagina ya = RocolaOsSpotifyCatalogoApi.PaginaYa(RocolaOsSpotifyCatalogoApi.ParedCanciones, c.Nombre, desde);
-            if (ya != null) { listo(ya, null); return; }
-            RocolaOsSpotifyCatalogoApi.PidePagina(RocolaOsSpotifyCatalogoApi.ParedCanciones, c.Nombre, desde, listo);
-        }
-        private void RocolaOsSpotifyLlegaronCanciones(Album a, RocolaOsSpotifyCancionesDe c, int desde, RocolaOsSpotifyCatalogoPagina pg, string error)
-        {
-            c.Pidiendo = false;
-            bool dentro = panelSongs.Visible && ReferenceEquals(currentAlbum, a);
-            if (pg == null)
-            {
-                RocolaOsSpotifyCatalogoApi.ApuntaCallado("no llegaron las canciones del artista: " + (error ?? "sin respuesta"));
-                if (dentro && a.Tracks.Count == 0) RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");
-                return;
-            }
-            if (desde != c.Siguiente) return;   // (ya estaba)
-            c.Total = pg.Total;
-            int n = a.Tracks.Count, filtradas = 0;
-            foreach (RocolaOsSpotifyCatalogoCancion t in pg.Canciones)
-            {
-                if (n >= RocolaOsSpotifyCatalogoApi.TopeCanciones) break;
-                // (27-11-2026) solo las canciones donde el artista esta entre los de la pista: sin versiones de otros ni lo que la busqueda de texto trae de mas
-                if (!RocolaOsSpotifyEdiciones.EsDeArtista(t, c.ArtistaId, c.Nombre)) { filtradas++; continue; }
-                n++;
-                // la misma cancion puede estar en su disco con otro numero: aqui va con la ruta «spotify:track:ID#artista» (su Uri de I6 no
-                // cambia: PONER la pide igual) para que la lista diga su lugar en «Canciones de» («NN Titulo»)
-                string ruta = t.Uri + "#" + c.ArtistaId;
-                rocolaOsSpCanciones[ruta] = t;
-                lock (RocolaOsSpotifyCatalogoNombres.PorRuta) RocolaOsSpotifyCatalogoNombres.PorRuta[ruta] = n.ToString("00", CultureInfo.InvariantCulture) + " " + t.Titulo;
-                a.Tracks.Add(new Track { Path = ruta, Artist = t.Artista ?? "", Title = t.Titulo ?? "", Album = t.Disco ?? "", Genre = "" });
-            }
-            if (filtradas > 0) RocolaOs.Apunta("spotify_catalogo", "«" + a.Name + "»: " + filtradas.ToString(CultureInfo.InvariantCulture) + " canciones de la pagina " + (desde / RocolaOsSpotifyCatalogoApi.PorPaginaPared + 1).ToString(CultureInfo.InvariantCulture) + " no son de " + c.Nombre + " (se quitan)");
-            c.Siguiente = desde + RocolaOsSpotifyCatalogoApi.PorPaginaPared;
-            if (pg.Crudos < RocolaOsSpotifyCatalogoApi.PorPaginaPared || c.Siguiente >= Math.Min(c.Total, RocolaOsSpotifyCatalogoApi.TopeCanciones)) c.Acabado = true;
-            generoVer++; duracionesVer++;   // (la ficha y el letrero de XP se rehacen con lo que ya vigilan)
-            if (!dentro) return;
-            // ya estaba dentro: las nuevas entran a la lista de XP como en EnterAlbum, sin mover la eleccion
-            bool primera = songItems.Count == 0;
-            songItems.Clear();
-            for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
-            if (primera) { songSel = 0; songList.OlvidaPagina(); if (songPager != null) songPager.PonSinAnimar(0); }
-            FillSongPage();
-            songList.Invalidate();
-            RocolaOsSpotifyCancionesSigue(a, c);   // (la siguiente, mientras siga dentro)
         }
 
         // ================================================================= REGRESAR ===================================================

@@ -111,6 +111,7 @@ namespace Rocola
                 UnicaTarjeta.Nueva("QUÉ HACE", unicaSpLila, 1,
                     UnicaB.Funcion("Cambiar por la de Spotify tus canciones que suenan peor", "No se nota en pantalla: mismo nombre, portada y crédito.", RocolaOsCalidad.Nombre, necesitaSpotify),
                     UnicaB.Funcion("Discos de Spotify en la pared", "Entre los tuyos, en su mismo orden.", RocolaOsPgFuncion, necesitaSpotify),
+                    UnicaB.Funcion("Disco dorado con lo mejor de cada artista", "La primera casilla de la pared de un artista: sus canciones más conocidas según Spotify.", RocolaOsDoradoFuncion, necesitaSpotify),
                     UnicaFilas.Deslizador("Páginas por letra", "Contando tus discos.", RocolaOsPgPaginasMin, RocolaOsPgPaginasTope,
                         () => Math.Max(RocolaOsPgPaginasMin, Math.Min(RocolaOsPgPaginasTope, RocolaOs.AjusteEntero(SpotifyClavePaginas))),
                         v => RocolaOs.PonAjuste(SpotifyClavePaginas, Math.Max(RocolaOsPgPaginasMin, Math.Min(RocolaOsPgPaginasTope, v)).ToString(CultureInfo.InvariantCulture)),

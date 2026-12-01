@@ -1,0 +1,283 @@
+// EL DISCO DORADO (buscador nuevo, encargo D; REDISENO_BUSCADOR/PROPUESTA.md, V5 y V6; el dueno, 1-12-2026: «haciendo que aparezca en la primera
+// casilla un disco que pone las top canciones del artista segun Spotify, este disco brillara en dorado»; aprobado: el dibujo A «disco de oro» y 20
+// canciones). Una parte de Form1, encima de las paredes del buscador (RocolaOs.SpotifyCatalogoParedes.cs).
+//   - LA CASILLA: la PRIMERA de la pared de un artista que Spotify conoce (la del artista solo de Spotify y la pared unida: ahora el dorado va
+//     ANTES de tus discos) es «Lo mejor de ARTISTA». Sustituye a «Canciones de ARTISTA» y al atajo «LAS MEJORES CANCIONES DE…» (que se quitaron:
+//     era la misma peticion y la misma lista). En la pared de un artista que Spotify no conoce (solo tus discos) y en «Todos los discos de…», no hay.
+//   - QUE CANCIONES: la misma peticion de siempre (search q=artist:"NOMBRE" type=track, de 10 en 10, en el orden de Spotify). Las 20 PRIMERAS que
+//     son de ese artista (por el id de artista de la pista: EsDeArtista) y sin la misma cancion en otra edicion (la clave de titulo base y marcas
+//     de version, la de la sustitucion): con dos paginas bastan; si tras filtrar quedan menos de 20 se pide una tercera y una cuarta, nunca mas.
+//     En SU ORDEN (no «las tuyas primero»). Una cancion que TIENES en tu disco (el mismo titulo y la misma duracion con holgura) sale en su sitio
+//     pero suena desde tu MP3, con su credito de siempre (su Track va con tu disco de verdad: g673). Numeradas 1 a N («01 Titulo»).
+//   - COMO SE VE: portada dibujada (RocolaOs.DiscoDoradoCubierta.cs); el rotulo de la casilla «LO MEJOR DE ARTISTA» (g670: AlbumLabel); la ficha
+//     rapida de XP dice «Lo mejor de ARTISTA» y, debajo, «Sus mas conocidas segun Spotify» (el artista y el nombre del disco, tal cual); el disco
+//     abierto, «★ Lo mejor de ARTISTA» (g671); el halo dorado que late y el destello (g672).
+//   - EL INTERRUPTOR: funcion «disco_dorado» (encendida de fabrica; vale desde el siguiente arranque, como toda funcion). Apagada, sin ROCOLA_OS o
+//     sin el modo Spotify: la primera casilla es el mismo disco con las mismas canciones (y su misma regla de no repetir ni de otros artistas) pero
+//     dibujado como un disco cualquiera: «ARTISTA - Lo mejor» con la foto del artista de portada, sin halo ni dorado.
+//   - LA CUOTA: 2 peticiones de 10 al entrar (3 o 4 solo si el filtro lo pide); la primera se adelanta si la casilla se queda elegida (g52). Se
+//     usa la memoria de paginas de siempre (RocolaOsSpotifyCatalogoApi.PaginaYa): su duracion no cambia aqui.
+// Ganchos: g670 (el rotulo), g671 (el titulo del disco abierto), g672 (los halos; RocolaOs.DiscoDoradoCubierta.cs), g673 (la cancion tuya con su disco).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+        internal const string RocolaOsDoradoFuncion = "disco_dorado";
+        private const int RocolaOsDoradoCanciones = 20;         // las que trae el disco dorado
+        private const int RocolaOsDoradoPeticiones = 4;         // como mucho, de 10 en 10
+        private const int RocolaOsDoradoToleranciaMs = 10000;   // tu cancion y la de Spotify: la misma duracion con esta holgura (si se sabe de las dos)
+
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void RocolaOsDoradoRegistra()
+        {
+            RocolaOs.Registra(new RocolaOsFuncion
+            {
+                Nombre = RocolaOsDoradoFuncion,
+                Que = "el disco dorado: la primera casilla de la pared de un artista del buscador, «Lo mejor de ARTISTA» (sus 20 canciones mas conocidas segun Spotify), con su halo dorado (buscador nuevo, 1-12-2026)",
+                DeFabrica = true,
+            });
+        }
+
+        // ¿VA el disco dorado? La funcion encendida (sin ROCOLA_OS, no). Sin el modo Spotify no hay paredes del buscador: no se llama
+        private static bool RocolaOsDoradoVa { get { return RocolaOs.Activo && RocolaOs.Encendida(RocolaOsDoradoFuncion); } }
+
+        // los discos dorados de esta sesion, con el nombre de su artista (se leen desde el dibujo de la casilla: con cerrojo)
+        private static readonly Dictionary<Album, string> RocolaOsDoradoAlbumes = new Dictionary<Album, string>();
+        private static bool RocolaOsDoradoEs(Album a)
+        {
+            if (a == null) return false;
+            lock (RocolaOsDoradoAlbumes) return RocolaOsDoradoAlbumes.ContainsKey(a);
+        }
+        private static string RocolaOsDoradoNombre(Album a)
+        {
+            if (a == null) return null;
+            string n;
+            lock (RocolaOsDoradoAlbumes) return RocolaOsDoradoAlbumes.TryGetValue(a, out n) ? n : null;
+        }
+        // g670 (Form1.Biblioteca.cs, AlbumLabel): el rotulo de la casilla («LO MEJOR DE ARTISTA»); null = el de XP
+        private static string RocolaOsDoradoRotulo(Album a)
+        {
+            string n = RocolaOsDoradoNombre(a);
+            return n == null ? null : ("Lo mejor de " + n).ToUpperInvariant();
+        }
+        // g671 (Form1.Biblioteca.cs, EnterAlbum): el titulo del disco abierto
+        private static string RocolaOsDoradoTitulo(Album a, string deXp)
+        {
+            string n = RocolaOsDoradoNombre(a);
+            return n == null ? deXp : "★ Lo mejor de " + n;
+        }
+        // g673 (Form1.cs, AddSong): una cancion tuya dentro del disco dorado se pide con su disco de verdad (la portada, el genero, lo de «sonando» y
+        // lo mas pedido son de el, no de la lista). Las de Spotify y las de los demas discos, el disco que dan.
+        private static Album RocolaOsDoradoDisco(Track t, Album disc)
+        {
+            RocolaOsPistaDorada p = t as RocolaOsPistaDorada;
+            return p != null && p.Real != null ? p.Real : disc;
+        }
+
+        // una cancion TUYA dentro del disco dorado: la misma pista (su archivo) con el numero de su lugar en la lista
+        private sealed class RocolaOsPistaDorada : Track
+        {
+            internal Album Real;
+            internal int Numero;
+            public override string ToString()
+            {
+                // el archivo de tu MP3 ya puede traer SU numero de pista («04 Cancion»): aqui manda el lugar en la lista
+                string n = base.ToString() ?? "";
+                int i = 0;
+                while (i < n.Length && i < 3 && n[i] >= '0' && n[i] <= '9') i++;
+                if (i > 0 && i < n.Length && n[i] == ' ' && n.Substring(i).Trim().Length > 0) n = n.Substring(i).Trim();
+                return Numero.ToString("00", CultureInfo.InvariantCulture) + " " + n;
+            }
+        }
+
+        // lo que queda por traer de cada disco dorado (o de su gemelo, el disco «Lo mejor» de la funcion apagada)
+        private sealed class RocolaOsSpotifyCancionesDe
+        {
+            internal string ArtistaId, Nombre;
+            internal int Siguiente, Total = -1, Pedidas;
+            internal bool Pidiendo, Acabado;
+            internal readonly HashSet<string> Vistas = new HashSet<string>(StringComparer.Ordinal);   // las canciones ya puestas (por titulo base y marcas de version)
+            internal Dictionary<string, List<KeyValuePair<Track, Album>>> Tuyas;                      // tus canciones de ese artista, por esa clave (se arma al llegar la primera pagina)
+            internal readonly HashSet<Track> Usadas = new HashSet<Track>();
+        }
+        private Dictionary<Album, RocolaOsSpotifyCancionesDe> rocolaOsSpCancionesDe;
+
+        // ================================================================= la casilla ====================================================
+
+        // LA CASILLA (de RocolaOsSpotifyAbrePared): el disco «Lo mejor de ARTISTA». Uno por artista y por modo; sus canciones se piden al entrar
+        private Album RocolaOsSpotifyCancionesAlbum(string artistaId, string nombre, string portadaUrl)
+        {
+            bool oro = RocolaOsDoradoVa;
+            string clave = (oro ? "oro:" : "mejor:") + artistaId, n = nombre ?? "";
+            Album a;
+            if (!rocolaOsSpDiscos.TryGetValue(clave, out a))
+            {
+                // el dorado: el artista dice «Lo mejor de X» y el disco «Sus mas conocidas segun Spotify» (asi lo ensena la ficha de XP);
+                // sin el: «X - Lo mejor», como un disco cualquiera
+                a = oro ? new Album { Folder = RocolaOsSpotifyCarpeta + clave, Name = "Sus más conocidas según Spotify", Artist = "Lo mejor de " + n, Letter = RocolaOsSpotifyMarca }
+                        : new Album { Folder = RocolaOsSpotifyCarpeta + clave, Name = "Lo mejor", Artist = n, Letter = RocolaOsSpotifyMarca };
+                rocolaOsSpDiscos[clave] = a;
+                rocolaOsSpDeDisco[a] = new RocolaOsSpotifyCatalogoDisco { Id = artistaId, Uri = "spotify:artist:" + artistaId, Nombre = a.Name, Artista = n, PortadaUrl = portadaUrl, Tipo = "canciones" };
+                if (oro) { lock (RocolaOsDoradoAlbumes) RocolaOsDoradoAlbumes[a] = n; a.CoverPath = RocolaOsDoradoPortada(); }
+                else RocolaOsSpotifyCatalogoPortada(a, "artista-" + artistaId, portadaUrl);
+                if (rocolaOsSpCancionesDe == null) rocolaOsSpCancionesDe = new Dictionary<Album, RocolaOsSpotifyCancionesDe>();
+                rocolaOsSpCancionesDe[a] = new RocolaOsSpotifyCancionesDe { ArtistaId = artistaId, Nombre = n };
+            }
+            else if (oro && (string.IsNullOrEmpty(a.CoverPath) || !System.IO.File.Exists(a.CoverPath))) a.CoverPath = RocolaOsDoradoPortada();   // (el recorte de /run la pudo borrar)
+            return a;
+        }
+        // (g52) se quedo elegida en la pared: su 1a pagina, para que la ficha y el letrero de XP digan cuantas trae (lo demas, al entrar)
+        private void RocolaOsSpotifyCancionesPrevista(Album a)
+        {
+            RocolaOsSpotifyCancionesDe c;
+            if (rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out c) && c.Siguiente == 0) RocolaOsSpotifyCancionesSigue(a, c);
+        }
+
+        // ================================================================= sus canciones =================================================
+
+        // la siguiente pagina de 10, si alguien esta dentro (o la primera, de adelanto) y faltan canciones: hasta 20, y 4 peticiones como mucho
+        private void RocolaOsSpotifyCancionesSigue(Album a, RocolaOsSpotifyCancionesDe c)
+        {
+            if (c.Pidiendo || c.Acabado) return;
+            if (a.Tracks.Count >= RocolaOsDoradoCanciones || c.Pedidas >= RocolaOsDoradoPeticiones) { c.Acabado = true; return; }
+            int tope = c.Total >= 0 ? Math.Min(c.Total, RocolaOsSpotifyCatalogoApi.TopeCanciones) : RocolaOsSpotifyCatalogoApi.TopeCanciones;
+            if (c.Siguiente >= tope) { c.Acabado = true; return; }
+            c.Pidiendo = true;
+            int desde = c.Siguiente;
+            Action<object, string> listo = delegate (object r, string error)
+            {
+                RocolaOs.Encarga("spotify_catalogo:canciones", delegate { RocolaOsSpotifyLlegaronCanciones(a, c, desde, r as RocolaOsSpotifyCatalogoPagina, error); });
+            };
+            RocolaOsSpotifyCatalogoPagina ya = RocolaOsSpotifyCatalogoApi.PaginaYa(RocolaOsSpotifyCatalogoApi.ParedCanciones, c.Nombre, desde);
+            if (ya != null) { listo(ya, null); return; }
+            RocolaOsSpotifyCatalogoApi.PidePagina(RocolaOsSpotifyCatalogoApi.ParedCanciones, c.Nombre, desde, listo);
+        }
+        private void RocolaOsSpotifyLlegaronCanciones(Album a, RocolaOsSpotifyCancionesDe c, int desde, RocolaOsSpotifyCatalogoPagina pg, string error)
+        {
+            c.Pidiendo = false;
+            bool dentro = panelSongs.Visible && ReferenceEquals(currentAlbum, a);
+            if (pg == null)
+            {
+                RocolaOsSpotifyCatalogoApi.ApuntaCallado("no llegaron las canciones del artista: " + (error ?? "sin respuesta"));
+                if (dentro && a.Tracks.Count == 0) RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");
+                return;
+            }
+            if (desde != c.Siguiente) return;   // (ya estaba)
+            c.Total = pg.Total;
+            if (c.Tuyas == null) c.Tuyas = RocolaOsDoradoTusCanciones(c.Nombre);
+            int filtradas = 0, repetidas = 0, tuyas = 0;
+            foreach (RocolaOsSpotifyCatalogoCancion t in pg.Canciones)
+            {
+                if (a.Tracks.Count >= RocolaOsDoradoCanciones) break;
+                if (t == null || string.IsNullOrEmpty(t.Uri)) continue;
+                // solo las canciones donde el artista esta entre los de la pista: sin versiones de otros ni lo que la busqueda de texto trae de mas
+                if (!RocolaOsSpotifyEdiciones.EsDeArtista(t, c.ArtistaId, c.Nombre)) { filtradas++; continue; }
+                // la misma cancion en otra edicion del disco (o en un sencillo, o en un recopilatorio) no entra otra vez
+                if (!c.Vistas.Add(RocolaOsDoradoClave(t.Titulo))) { repetidas++; continue; }
+                int numero = a.Tracks.Count + 1;
+                Album real;
+                Track mia = RocolaOsDoradoTuya(c, t, out real);
+                if (mia != null)
+                {
+                    // tuya: en su sitio de la lista, pero suena desde tu MP3 (su disco de verdad, g673)
+                    a.Tracks.Add(new RocolaOsPistaDorada { Path = mia.Path, Artist = mia.Artist, Title = mia.Title, Album = mia.Album, Genre = mia.Genre, Real = real, Numero = numero });
+                    tuyas++;
+                }
+                else
+                {
+                    // la ruta propia dice su lugar en la lista («NN Titulo»); su Uri de I6 no cambia: PONER la pide igual
+                    string ruta = t.Uri + "#" + c.ArtistaId;
+                    rocolaOsSpCanciones[ruta] = t;
+                    lock (RocolaOsSpotifyCatalogoNombres.PorRuta) RocolaOsSpotifyCatalogoNombres.PorRuta[ruta] = numero.ToString("00", CultureInfo.InvariantCulture) + " " + t.Titulo;
+                    a.Tracks.Add(new Track { Path = ruta, Artist = t.Artista ?? "", Title = t.Titulo ?? "", Album = t.Disco ?? "", Genre = "" });
+                }
+            }
+            if (filtradas > 0 || repetidas > 0)
+                RocolaOs.Apunta("spotify_catalogo", "«" + a.Artist + "»: de la pagina " + (desde / RocolaOsSpotifyCatalogoApi.PorPaginaPared + 1).ToString(CultureInfo.InvariantCulture) + " se quitan " +
+                    filtradas.ToString(CultureInfo.InvariantCulture) + " que no son de " + c.Nombre + " y " + repetidas.ToString(CultureInfo.InvariantCulture) + " repetidas de otra edicion");
+            c.Pedidas++;
+            c.Siguiente = desde + RocolaOsSpotifyCatalogoApi.PorPaginaPared;
+            if (pg.Crudos < RocolaOsSpotifyCatalogoApi.PorPaginaPared || c.Siguiente >= Math.Min(c.Total, RocolaOsSpotifyCatalogoApi.TopeCanciones)
+                || a.Tracks.Count >= RocolaOsDoradoCanciones || c.Pedidas >= RocolaOsDoradoPeticiones) c.Acabado = true;
+            if (c.Acabado)
+                RocolaOs.Apunta("spotify_catalogo", "«" + a.Artist + "»: " + a.Tracks.Count.ToString(CultureInfo.InvariantCulture) + " canciones (" + tuyas.ToString(CultureInfo.InvariantCulture) + " tuyas, en " +
+                    c.Pedidas.ToString(CultureInfo.InvariantCulture) + " paginas)");
+            generoVer++; duracionesVer++;   // (la ficha y el letrero de XP se rehacen con lo que ya vigilan)
+            if (!dentro) return;
+            // ya estaba dentro: las nuevas entran a la lista de XP como en EnterAlbum, sin mover la eleccion
+            bool primera = songItems.Count == 0;
+            songItems.Clear();
+            for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
+            if (primera) { songSel = 0; songList.OlvidaPagina(); if (songPager != null) songPager.PonSinAnimar(0); }
+            FillSongPage();
+            songList.Invalidate();
+            RocolaOsSpotifyCancionesSigue(a, c);   // (la siguiente, mientras siga dentro)
+        }
+
+        // la clave con que se comparan dos titulos: el titulo base y las marcas de version (las reglas de la sustitucion y de no repetir)
+        private static string RocolaOsDoradoClave(string titulo)
+        {
+            string t = TituloSinPista(titulo ?? "");
+            // (un MP3 sin titulo en las etiquetas se llama como su archivo: «04 Titulo», sin guion; el numero de pista no es del titulo)
+            int i = 0;
+            while (i < t.Length && i < 4 && t[i] >= '0' && t[i] <= '9') i++;
+            if (i > 0 && i < 4 && i < t.Length && t[i] == ' ' && t.Substring(i).Trim().Length > 0) t = t.Substring(i).Trim();
+            return RocolaOsCalidad.TituloBase(t) + "|" + RocolaOsCalidad.MarcasDe(t);
+        }
+        // la clave de un artista: sin acentos ni mayusculas; si no le queda nada (solo simbolos), su nombre en minusculas con «!» delante
+        private static string RocolaOsDoradoClaveArtista(string artista)
+        {
+            string n = MotorBusqueda.Normaliza(artista ?? "");
+            return n.Length > 0 ? n : "!" + (artista ?? "").Trim().ToLowerInvariant();
+        }
+        // tus canciones de ese artista (por el artista de tus discos), por la clave del titulo
+        private Dictionary<string, List<KeyValuePair<Track, Album>>> RocolaOsDoradoTusCanciones(string artista)
+        {
+            Dictionary<string, List<KeyValuePair<Track, Album>>> tuyas = new Dictionary<string, List<KeyValuePair<Track, Album>>>(StringComparer.Ordinal);
+            if (libBuilding) return tuyas;
+            string norm = RocolaOsDoradoClaveArtista(artista);
+            foreach (Album x in albums)
+            {
+                if (x == null || x.IsTop || RocolaOsEsSpotify(x) || RocolaOsDoradoClaveArtista(x.Artist) != norm) continue;
+                foreach (Track t in x.Tracks)
+                {
+                    if (t == null || string.IsNullOrEmpty(t.Path)) continue;
+                    List<KeyValuePair<Track, Album>> l; string k = RocolaOsDoradoClave(t.Title);
+                    if (!tuyas.TryGetValue(k, out l)) { l = new List<KeyValuePair<Track, Album>>(); tuyas[k] = l; }
+                    l.Add(new KeyValuePair<Track, Album>(t, x));
+                }
+            }
+            return tuyas;
+        }
+        // tu cancion que es esta de Spotify (el mismo titulo y marcas, y la misma duracion con holgura si se sabe de las dos), o null
+        private Track RocolaOsDoradoTuya(RocolaOsSpotifyCancionesDe c, RocolaOsSpotifyCatalogoCancion t, out Album real)
+        {
+            real = null;
+            List<KeyValuePair<Track, Album>> l;
+            if (c.Tuyas == null || !c.Tuyas.TryGetValue(RocolaOsDoradoClave(t.Titulo), out l)) return null;
+            foreach (KeyValuePair<Track, Album> p in l)
+            {
+                if (c.Usadas.Contains(p.Key)) continue;
+                int dl = (int)Math.Round(SegundosDe(p.Key.Path) * 1000.0);
+                if (t.DuracionMs > 0 && dl > 0 && Math.Abs(t.DuracionMs - dl) > RocolaOsDoradoToleranciaMs) continue;   // otra grabacion del mismo titulo no es esta
+                c.Usadas.Add(p.Key); real = p.Value;
+                return p.Key;
+            }
+            return null;
+        }
+
+        // ================================================================= lo que dejo «LAS MEJORES CANCIONES DE…» ======================
+        // (el atajo, su prefijo y su tarjeta se quitaron con el buscador nuevo: lo mismo lo hace ahora el disco dorado). Estas tres llamadas
+        // siguen en RocolaOs.SpotifyCatalogo.cs (de otro encargo: no se toca) y no hacen nada; se quitan alli cuando se junte.
+        private void RocolaOsMejoresLatido(bool abierto) { }
+        private List<SearchItem> RocolaOsMejoresPrimera(List<SearchItem> lista, string consulta) { return lista; }
+        private bool RocolaOsMejoresElige(SearchItem it) { return false; }
+    }
+}

@@ -20,9 +20,9 @@
 #   en el buscador abre siempre el disco dentro del buscador o una pared del buscador, nunca la pared de verdad); todas, de fabrica
 #   y colgada y recorte (24-11-2026, revision de mejoras: A3 la API que no contesta se recuerda «sin red» y no ocupa el hilo; A8 el recorte de /run); la escena
 #   y sinanidar (26-11-2026: ni otro buscador ni la estrella dentro de lo del buscador: g279, g280); la escena
-#   y mejores mejoresn mejoresteclas sinmejores (27-11-2026: «LAS MEJORES CANCIONES DE...» en el buscador: el atajo, el prefijo fijo de la casilla,
-#   la tarjeta grande y el disco con tus canciones primero; g400-g410; RocolaOs.Mejores.cs; con el atajo nuevo de PRIMERO, la escena atajos lleva una
-#   flecha derecha mas en cada recorrido de la fila); la escena
+#   y dorado sindorado sinmejores (1-12-2026: el disco dorado «Lo mejor de ARTISTA», primera casilla de la pared de un artista, con una cancion tuya;
+#   lo mismo con disco_dorado=0; y que el atajo «LAS MEJORES CANCIONES DE...» ya no existe; g670-g673; RocolaOs.DiscoDorado.cs; sustituyen a mejores, mejoresn y
+#   mejoresteclas, y la escena atajos ya no lleva la flecha derecha del atajo quitado); la escena
 #   cuenta (A1) ya NO espera las peticiones de la cuenta (la letra ♫ no esta en la pared: ni se piden), y sinred prueba el «sin red» recordado
 # (27-11-2026, las seis mejoras de Spotify que el dueno eligio: FASE11_paredes-buscador.md, ultima seccion, y FASE11_hoja-spotify.md) las escenas
 #   repetidas (la misma cancion en tu musica y en Spotify sale una vez), ediciones (sin ediciones repetidas en la pared y «Canciones de» filtrado),
@@ -40,7 +40,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar mejores mejoresn mejoresteclas sinmejores repetidas ediciones teclea memoria hoja}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -365,16 +365,18 @@ PY
     si "pared: la cabecera con el icono de Spotify ($verdes puntos verdes); en la pared de XP no ($verdesxp)" test "$verdes" -gt 60 -a "$verdesxp" -lt 10
     si "pared: al cerrar el buscador, la pared de XP con su abecedario (sin el boton rojo del letrero: $rojosxp puntos rojos en medio de la franja)" test "$rojosxp" -lt 40 ;;
   canciones)
-    # «CANCIONES DE ARTISTA»: la casilla 1 de la pared de Banda Interminable; al entrar se piden sus canciones (search artist:"..." de 10 en 10)
-    # mientras se esta dentro, hasta 50 (5 peticiones); PONER pide la 1a; ARRIBA desde la 1a da la vuelta a la ultima (la 50a) y se pide
+    # EL DISCO DORADO «LO MEJOR DE ARTISTA» (1-12-2026; sustituye a «Canciones de ARTISTA»): la casilla 1 de la pared de Banda Interminable; al entrar se
+    # piden sus canciones (search artist:"..." de 10 en 10) hasta 20 (2 peticiones: todas son suyas y sin ediciones repetidas); PONER pide la 1a; ARRIBA
+    # desde la 1a da la vuelta a la ultima (la 20a) y se pide
     apifalsa $e; d=$(datos $e encendido)
     abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,19:13,21.5:13,24:38,24.6:13,26:27,27:27" 30 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 20.8 disco-canciones-de),$(cap 25.5 disco-canciones-de-al-final)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"
     si "canciones: sale con 0" test "$(cat $o/salio)" = 0
-    si "canciones: 5 peticiones de canciones (off=0 a 40), una vez cada una, y no la 6a" bash -c "for n in 0 10 20 30 40; do [ \$(grep -c 'GET /v1/search app 200 q=artist:\"Banda Interminable\" t=track off='\$n'$' '$a') = 1 ] || exit 1; done; [ \$(grep -c 'q=artist:' '$a') = 5 ]"
+    si "canciones: 2 peticiones de canciones (off=0 y 10), una vez cada una, y ninguna mas (con 20 ya basta)" bash -c "for n in 0 10; do [ \$(grep -c 'GET /v1/search app 200 q=artist:\"Banda Interminable\" t=track off='\$n'$' '$a') = 1 ] || exit 1; done; [ \$(grep -c 'q=artist:' '$a') = 2 ]"
+    si "canciones: la bitacora dice 20 canciones en 2 paginas, y la bitacora de la casilla es la dorada" bash -c "grep -q 'Lo mejor de Banda Interminable»: 20 canciones (0 tuyas, en 2 paginas)' '$d/rocola_os_bitacora.txt' && grep -q 'la portada dorada horneada' '$d/rocola_os_bitacora.txt'"
     si "canciones: la 1a pedida es la 1a de la busqueda por artista (can5011)" test "$(pedido $o 1)" = "$(printf 'pedida\tspotify:track:can5011')"
-    si "canciones: la 2a es la 50a (can5172): llegaron las 50" test "$(pedido $o 2)" = "$(printf 'pedida\tspotify:track:can5172')"
+    si "canciones: la 2a es la 20a (can5072): llegaron las 20, no mas" test "$(pedido $o 2)" = "$(printf 'pedida\tspotify:track:can5072')"
     si "canciones: solo esas dos pedidas ($(pedidos $o))" test "$(pedidos $o)" = 2 ;;
   todos)
     # «TODOS LOS DISCOS DE «LO ESCRITO»»: la ultima tarjeta de los discos de Spotify (la 14a: 6 abajo); su pared con los 41 discos de la
@@ -459,11 +461,10 @@ PY
     # sus canciones; PONER pide la 1a. REGRESAR sale del atajo; otra vez a los atajos y «Escuchado hace poco» (sin repetidas): PONER pide la 1a.
     # Se cierra y se abre el buscador: no se pide nada mas
     apifalsa $e; d=$(datos $e cuenta)
-    # (27-11-2026) La fila de atajos es «LAS MEJORES CANCIONES DE...», «Tus mas escuchadas», «Escuchado hace poco» (los dos ultimos llegan de la API
-      # al abrir el buscador y se arman cuando contestan): desde la primera, UNA flecha derecha lleva a «Tus mas escuchadas» (antes eran dos: solo
-      # llegaba a «Tus mas» si la primera flecha se apretaba antes de que llegaran los atajos, y fallaba 1 de cada 3 vueltas segun la carga de la
-      # maquina). 3 s de holgura tras abrir el buscador para que lleguen; la 2.a vuelta aprieta 3 derechas y se queda en la ultima (no pasa de ella)
-    abre $e "$d" "7:67,8:27+38,13:38,13.5:38,14.7:39,15.5:13,17.5:13,19:27,19.8:38,20.1:39,20.4:39,20.9:39,21.5:13,23.5:13,25:27+38,26.5:27+38" 30 ROCOLA_OS=1 \
+    # (1-12-2026) La fila de atajos es «Tus mas escuchadas» y «Escuchado hace poco» (llegan de la API al abrir el buscador y se arman cuando contestan;
+    # el atajo «LAS MEJORES CANCIONES DE...», que iba primero, se quito con el disco dorado): ARRIBA dos veces llega a la primera, sin flecha derecha;
+    # 3 s de holgura tras abrir el buscador para que lleguen; la 2.a vuelta aprieta 3 derechas y se queda en la ultima (no pasa de ella)
+    abre $e "$d" "7:67,8:27+38,13:38,13.5:38,15.5:13,17.5:13,19:27,19.8:38,20.1:39,20.4:39,20.9:39,21.5:13,23.5:13,25:27+38,26.5:27+38" 30 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 14.5 buscador-atajos-spotify),$(cap 17 buscador-tus-mas-escuchadas),$(cap 23 buscador-escuchado-hace-poco)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"
     si "atajos: sale con 0" test "$(cat $o/salio)" = 0
@@ -542,11 +543,11 @@ PY
     si "hojea: el estado cuenta las dejadas (dejadas=N, N > 0)" bash -c "grep -qE '^dejadas=[1-9][0-9]*$' '$o/run/rocola-xp/spotify/catalogo'" ;;
   atajos503)
     # (revision cuota-hilos-y-fallos) LOS ATAJOS DE SP9 CON SPOTIFY CAIDO AL ABRIR EL BUSCADOR: los dos dan 503 (sin reintento: no los espera
-    # nadie mirando); se cierra el buscador y, abierto otra vez antes del minuto, nada se pide; pasado el minuto (una moneda despierta de la
+    # nadie mirando; 1-12-2026: sin la flecha derecha: «Tus mas escuchadas» es ahora el primer atajo); se cierra el buscador y, abierto otra vez antes del minuto, nada se pide; pasado el minuto (una moneda despierta de la
     # atraccion), al abrirlo se piden otra vez, llegan y en «Tus mas escuchadas» PONER pide su 1a. Ni una peticion mas.
     apifalsa $e; d=$(datos $e cuenta)
     ( sleep 7.6; control "5xx?n=2" ) &
-    abre $e "$d" "7:67,8:27+38,10:27+38,30:27+38,31.5:27+38,69:67,70.5:27+38,73:38,73.5:38,75:39,75.5:13,77.5:13" 80 ROCOLA_OS=1 \
+    abre $e "$d" "7:67,8:27+38,10:27+38,30:27+38,31.5:27+38,69:67,70.5:27+38,73:38,73.5:38,75.5:13,77.5:13" 80 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 9.5 buscador-atajos-503),$(cap 72.5 buscador-atajos-tras-el-minuto)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"
     grep '/v1/me/' "$a" | sed 's/^/   /'
@@ -727,7 +728,7 @@ PY
     si "repetidas: «cancion 1»: la «(En Vivo)» si sale (otra grabacion)" nocontiene "$b" "«Cancion 1 (En Vivo)»"
     si "repetidas: nada pedido" test "$(pedidos $o)" = 0 ;;
   ediciones)
-    # SIN EDICIONES REPETIDAS Y «CANCIONES DE» FILTRADO (27-11-2026): «quinteto» da el artista «Quinteto Eco» (solo esta en Spotify: 7 discos, de ellos
+    # SIN EDICIONES REPETIDAS Y EL DISCO DORADO FILTRADO (27-11-2026, 1-12-2026): «quinteto» da el artista «Quinteto Eco» (solo esta en Spotify: 7 discos, de ellos
     # Eco Total x3 -original, Remastered 2011 y Deluxe-, Eco Segundo x2 -Deluxe de 9 y 25th Anniversary de 5-, Eco En Vivo y Eco Total (Taylor's Version),
     # que son otros). Su pared: «Canciones de» y 4 discos (queda el original de Eco Total y, de Eco Segundo, el de mas canciones). Entrando a «Canciones
     # de Quinteto Eco» (21 s): la busqueda por artista trae 27 (24 suyas, dos versiones de otro grupo con su nombre en el titulo y un dueto donde
@@ -742,7 +743,7 @@ PY
     si "ediciones: Eco Total (Remastered 2011) y (Deluxe Edition) no salen: queda «Eco Total»" bash -c "grep -q 'edicion repetida: «Eco Total (Remastered 2011)» no sale (queda «Eco Total»)' '$b' && grep -q 'edicion repetida: «Eco Total (Deluxe Edition)» no sale (queda «Eco Total»)' '$b'"
     si "ediciones: de Eco Segundo queda la Deluxe (9 canciones) y no sale la 25th Anniversary (5)" contiene "$b" "edicion repetida: «Eco Segundo - 25th Anniversary Edition» no sale (queda «Eco Segundo (Deluxe Edition)»)"
     si "ediciones: Eco En Vivo y Eco Total (Taylor's Version) SI salen (otros discos)" bash -c "! grep -q 'edicion repetida: «Eco En Vivo' '$b' && ! grep -q \"edicion repetida: «Eco Total (Taylor's\" '$b'"
-    si "ediciones: «Canciones de Quinteto Eco» sin las 2 de otro grupo (la pagina 3; el dueto se queda)" contiene "$b" "2 canciones de la pagina 3 no son de Quinteto Eco (se quitan)"
+    si "ediciones: «Lo mejor de Quinteto Eco»: 20 canciones con 2 paginas (las 2 de otro grupo estan en la 3a, que ya no hace falta pedir: ni off=20)" bash -c "grep -q 'Lo mejor de Quinteto Eco»: 20 canciones (0 tuyas, en 2 paginas)' '$b' && ! grep -q 'q=artist:.*off=20' '$a'"
     si "ediciones: nada pedido" test "$(pedidos $o)" = 0 ;;
   teclea)
     # ESPERAR MAS AL TECLEAR (27-11-2026): «inve» y, 0,5 s despues de la ultima letra, «ntad»: antes de esa pausa (300 ms) se preguntaba a Spotify por
@@ -798,88 +799,61 @@ PY
     si "hoja: la captura mide 1024x768" bash -c "python3 -c \"from PIL import Image;import sys;sys.exit(0 if Image.open('${CAPTURAS:-$W}/hoja-spotify.png').size==(1024,768) else 1)\""
     si "hoja: el mando guardo pared_paginas=200" bash -c "grep -qx 'pared_paginas=200' '$d/rocola_os.txt'"
     si "hoja: ni una llave en lo que se escribio" sinsecretos "$d" "$o/run" ;;
-  mejores)
-    # «LAS MEJORES CANCIONES DE...» (22-11-2026, rehecho el 27-11-2026; RocolaOs.Mejores.cs y RocolaOs.MejoresCaja.cs; g400-g410): el atajo
-    # del buscador, el prefijo fijo de la casilla, la tarjeta grande de primera y el disco con TUS canciones de ese artista primero.
-    # Datos: tu «Otra Banda» (Primer Disco, mas una cancion tuya de 150 s, «04 Cancion Lejana 2», que se llama como la 2a de Spotify). Spotify
-    # (la API falsa) tiene de Otra Banda 9 canciones («Cancion Lejana 1» a «3» en tres discos): 3 distintas. ROJO+ARRIBA abre el buscador (8 s);
-    # ARRIBA y ARRIBA (12 s: la 1a no mueve la fila de teclas) van a los atajos (el primero es el nuevo, en ambar) y PONER (13,5 s) pone el
-    # prefijo; se escribe «otra» (15 s): la tarjeta grande de primera, y las de siempre detras. Nueve a la derecha llegan a ella (20,5 s);
-    # PONER (24 s) abre el disco dentro del buscador (la tuya, «Cancion Lejana 2», primero, y despues las de Spotify 1 y 3); PONER (29 s) pide
-    # la tuya (1 credito, suena de tu MP3: no es una pedida de Spotify), ABAJO y PONER (33 s) pide la 2a (de Spotify: 1 credito, 1 pedida);
-    # REGRESAR (38 s): el buscador con lo escrito y el prefijo
+  dorado)
+    # EL DISCO DORADO «LO MEJOR DE ARTISTA» CON UNA CANCION TUYA (1-12-2026; RocolaOs.DiscoDorado.cs; g670-g673; sustituye a «LAS MEJORES CANCIONES DE...»).
+    # Datos: tu «Otra Banda» (Primer Disco, mas una cancion tuya de 150 s, «04 Cancion Lejana 2», que se llama como la 2a de Spotify). Spotify (la API
+    # falsa) tiene de Otra Banda 9 canciones («Cancion Lejana 1» a «3» en tres discos): 3 distintas. El buscador (8 s), «otra» y su tarjeta (la pared
+    # unida, 16,5 s): la PRIMERA casilla es el disco dorado (antes de tu disco). PONER (20 s) lo abre; PONER (24 s) pide la 1a (Spotify: 1 credito, 1
+    # pedida); ABAJO y PONER (28 s) pide la 2a (la tuya: suena de tu MP3, no es una pedida de Spotify); REGRESAR (31 s) vuelve a la pared
     apifalsa $e; d=$(datos $e encendido)
     mkdir -p "$d/musica/Otra Banda/Primer Disco"; ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=150" -ac 2 -ar 44100 -b:a 48k "$d/musica/Otra Banda/Primer Disco/04 Cancion Lejana 2.mp3"
-    abre $e "$d" "7:67,7.4:67,8:27+38,12:38,12.5:38,13.5:13,$(escribe 15 otra),$(derechas 20.5 9),24:13,29:13,33:40,34:13,38:27" 44 ROCOLA_OS=1 \
-      ROCOLA_CAPTURA="$(cap 11 mejores-atajo),$(cap 14.5 mejores-prefijo),$(cap 19 mejores-tarjeta),$(cap 23 mejores-tarjeta-elegida),$(cap 27 mejores-disco),$(cap 31 mejores-pedida-tuya),$(cap 36 mejores-pedida-spotify),$(cap 41 mejores-de-vuelta)"
+    abre $e "$d" "$BASE,$(escribe 9.5 otra),$(derechas 12.5 14),15.2:37,16.5:13,20:13,24:13,27.4:40,28:13,31:27" 36 ROCOLA_OS=1 \
+      ROCOLA_CAPTURA="$(cap 18.5 dorado-pared),$(cap 22.5 dorado-disco),$(cap 26 dorado-pedida-spotify),$(cap 30 dorado-pedida-tuya),$(cap 33 dorado-de-vuelta)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"
     ca="${CAPTURAS:-$W}"; b="$d/rocola_os_bitacora.txt"
-    si "mejores: sale con 0" test "$(cat $o/salio)" = 0
-    ambar=$(colores "$ca/mejores-atajo.png" 255 198 104 20 90 230 36)
-    si "mejores: el atajo «LAS MEJORES CANCIONES DE…» es el primero de la fila y se ve (ambar: $ambar puntos)" test "$ambar" -gt 150
-    pastilla=$(distintos "$ca/mejores-atajo.png" "$ca/mejores-prefijo.png" 80 30 290 40 40)
-    si "mejores: con el prefijo, la casilla lleva su pastilla delante ($pastilla puntos distintos de la casilla sin ella)" test "$pastilla" -gt 1500
-    tag=$(colores "$ca/mejores-tarjeta.png" 255 198 104 524 153 235 40)
-    si "mejores: la tarjeta de primera lleva su etiqueta «LO MEJOR» ($tag puntos ambar en la 1a tarjeta)" test "$tag" -gt 30
-    si "mejores: UNA pagina de canciones del artista (artist:\"Otra Banda\" off=0: son 9, no hay 2a) y ni un disco ni una pared ($(v1 $a) a /v1: la busqueda, la pagina y la pareja de tu cancion para la sustitucion)" bash -c "[ \$(grep -c 'q=artist:' '$a') = 1 ] && grep -q 'q=artist:\"Otra Banda\" t=track off=0\$' '$a' && ! grep -q '/v1/artists/\|/v1/albums/' '$a'"
-    si "mejores: el disco con 3 canciones (las de Spotify sin repetir por edicion), tu «Cancion Lejana 2» primero" contiene "$b" "«LAS MEJORES CANCIONES DE Otra Banda»: 3 canciones (1 tuyas primero"
-    si "mejores: el prefijo se puso una vez" test "$(cuenta $b 'el prefijo puesto')" = 1
+    si "dorado: sale con 0" test "$(cat $o/salio)" = 0
+    si "dorado: la portada se horneo UNA vez" test "$(cuenta $b 'la portada dorada horneada')" = 1
+    si "dorado: la pared unida se abre al momento con el dorado y tu disco (2 casillas; los de Spotify llegan detras)" contiene "$b" "pared del buscador: pared_artista (2 casillas)"
+    dor=$(colores "$ca/dorado-pared.png" 244 197 66 20 90 140 160)
+    si "dorado: la 1a casilla de la pared se ve dorada ($dor puntos dorados en su sitio)" test "$dor" -gt 1500
+    gdor=$(colores "$ca/dorado-disco.png" 244 197 66 40 170 360 380)
+    si "dorado: el disco abierto lleva la portada dorada ($gdor puntos dorados)" test "$gdor" -gt 1500
+    si "dorado: UNA pagina de canciones del artista (artist:\"Otra Banda\" off=0: son 9, no hay 2a)" bash -c "[ \$(grep -c 'q=artist:' '$a') = 1 ] && grep -q 'q=artist:\"Otra Banda\" t=track off=0\$' '$a'"
+    si "dorado: el disco con 3 canciones (3 distintas), 1 tuya, en el orden de Spotify" contiene "$b" "Lo mejor de Otra Banda»: 3 canciones (1 tuyas, en 1 paginas)"
     np=$(pedidos $o); p1=$(pedido $o 1)
-    si "mejores: la tuya se pidio de su MP3 (no es una pedida de Spotify) y la 2a, de Spotify (can6491, 1 sola pedida: $np)" test "$np" = 1 -a "$p1" = "$(printf 'pedida\tspotify:track:can6491')"
-    si "mejores: las dos cobraron 1 credito cada una (la de Spotify: quedan 6 de 8)" bash -c "cobradas $o | sed -n 1p | grep -qF 'quedan 6 creditos'"
-    si "mejores: REGRESAR volvio al buscador con lo escrito («otra»)" contiene "$b" "REGRESAR: de vuelta al buscador con «otra»"
-    tag2=$(colores "$ca/mejores-de-vuelta.png" 255 198 104 524 153 235 40); pil2=$(distintos "$ca/mejores-atajo.png" "$ca/mejores-de-vuelta.png" 80 30 290 40 40)
-    si "mejores: al volver, el prefijo sigue (su pastilla: $pil2 puntos distintos de la casilla sin ella) y la tarjeta de primera tambien ($tag2 puntos ambar)" bash -c "[ $tag2 -gt 30 ] && [ $pil2 -gt 1500 ]"
-    si "mejores: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
-  mejoresn)
-    # «LAS MEJORES CANCIONES DE...» CON UN ARTISTA QUE SOLO ESTA EN SPOTIFY (Orquesta Interminable: 60 canciones): 3 peticiones (off=0, 10 y 20:
-    # las 30 mejores), una vez cada una aunque se abra otra vez; la 1a de la lista es la 1a de la busqueda; REGRESAR y PONER otra vez abre de
-    # memoria (0 peticiones)
-    apifalsa $e; d=$(datos $e encendido)
-    abre $e "$d" "7:67,8:27+38,12:38,12.5:38,13.5:13,$(escribe 15 orquesta),$(derechas 20 9),26:13,34:13,38:27,40:13" 46 ROCOLA_OS=1 \
-      ROCOLA_CAPTURA="$(cap 24 mejoresn-tarjeta),$(cap 31 mejoresn-disco),$(cap 36 mejoresn-pedida),$(cap 43 mejoresn-otra-vez)"
-    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"
-    b="$d/rocola_os_bitacora.txt"
-    si "mejoresn: sale con 0" test "$(cat $o/salio)" = 0
-    si "mejoresn: las tres paginas de canciones (off=0, 10 y 20), una vez cada una, y ninguna mas" bash -c "for n in 0 10 20; do [ \$(grep -c 'q=artist:\"Orquesta Interminable\" t=track off='\$n'\$' '$a') = 1 ] || exit 1; done; [ \$(grep -c 'q=artist:' '$a') = 3 ]"
-    si "mejoresn: 30 canciones y ninguna tuya (se armo una sola vez: la 2a, de memoria)" bash -c "[ \$(grep -c 'LAS MEJORES CANCIONES DE Orquesta Interminable»: 30 canciones (0 tuyas primero' '$b') = 1 ]"
-    si "mejoresn: la 1a pedida es la 1a de la busqueda por artista (can9001)" test "$(pedido $o 1)" = "$(printf 'pedida\tspotify:track:can9001')"
-    si "mejoresn: solo esa pedida ($(pedidos $o))" test "$(pedidos $o)" = 1
-    si "mejoresn: REGRESAR volvio al buscador y PONER abrio el disco otra vez" bash -c "[ \$(grep -c 'REGRESAR: de vuelta al buscador con «orquesta»' '$b') = 1 ]" ;;
-  mejoresteclas)
-    # EL PREFIJO Y SUS TECLAS: se pone con el atajo (13,5 s), se escribe «ab» (15 s) y REGRESAR (18 y 19 s) borra las dos letras sin quitar el
-    # prefijo; la tecla BORRAR del teclado en pantalla (ABAJO tres veces, DERECHA y PONER: 21 a 23 s) con nada escrito NO lo quita; REGRESAR
-    # (26 s) con nada escrito lo quita; el atajo (ARRIBA cinco veces desde BORRAR: 29 s, y PONER: 33 s) lo pone otra vez; ARRIBA dos veces
-    # (36 s: del teclado a los atajos) y PONER (37,5 s) lo quita (el mismo atajo, que dice «× Quitar»)
-    apifalsa $e; d=$(datos $e encendido)
-    abre $e "$d" "7:67,8:27+38,12:38,12.5:38,13.5:13,$(escribe 15 ab),18:27,19:27,21:40,21.3:40,21.6:40,22:39,23:13,26:27,29:38,29.3:38,29.6:38,29.9:38,30.2:38,33:13,36:38,36.5:38,37.5:13" 44 ROCOLA_OS=1 \
-      ROCOLA_CAPTURA="$(cap 11 teclas-antes),$(cap 14.5 teclas-prefijo),$(cap 16.5 teclas-ab),$(cap 20.5 teclas-sin-letras),$(cap 24.5 teclas-borrar-no-lo-quita),$(cap 28 teclas-quitado-con-regresar),$(cap 35 teclas-puesto-con-el-atajo),$(cap 41 teclas-quitado-con-el-atajo)"
+    si "dorado: la de Spotify se pidio (1 sola pedida: $np) y la tuya sono de su MP3 (no es una pedida de Spotify)" test "$np" = 1 -a "$p1" = "$(printf 'pedida\tspotify:track:can6491')"
+    si "dorado: las dos cobraron 1 credito cada una (la de Spotify: quedan 3 de 4)" bash -c "cobradas $o | sed -n 1p | grep -qF 'quedan 3 creditos'"
+    pun=$(colores "$ca/dorado-pedida-tuya.png" 118 200 50 446 245 548 44)
+    si "dorado: la tuya quedo EN COLA en su sitio de la lista (la fila verde de la lista: $pun puntos) y suena ya la de Spotify (cobro 2: quedan 2)" test "$pun" -gt 600
+    si "dorado: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
+  sindorado)
+    # CON disco_dorado=0: la primera casilla es el mismo disco con las mismas canciones, pero como uno cualquiera: sin la portada dorada, sin
+    # halo ni rotulo dorado («OTRA BANDA - LO MEJOR» con la foto del artista)
+    apifalsa $e; d=$(datos $e encendido); printf 'disco_dorado=0\n' >> "$d/rocola_os.txt"
+    mkdir -p "$d/musica/Otra Banda/Primer Disco"; ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=150" -ac 2 -ar 44100 -b:a 48k "$d/musica/Otra Banda/Primer Disco/04 Cancion Lejana 2.mp3"
+    abre $e "$d" "$BASE,$(escribe 9.5 otra),$(derechas 12.5 14),15.2:37,16.5:13,20:13,24:13" 28 ROCOLA_OS=1 \
+      ROCOLA_CAPTURA="$(cap 18.5 sindorado-pared),$(cap 22.5 sindorado-disco)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
     ca="${CAPTURAS:-$W}"; b="$d/rocola_os_bitacora.txt"
-    pil() { distintos "$ca/teclas-$1.png" "$ca/teclas-$2.png" 80 30 290 40 40; }
-    letras=$(distintos "$ca/teclas-ab.png" "$ca/teclas-sin-letras.png" 380 30 80 40 40)
-    si "mejoresteclas: sale con 0" test "$(cat $o/salio)" = 0
-    si "mejoresteclas: con el prefijo la pastilla esta ($(pil antes prefijo) puntos distintos de antes)" test "$(pil antes prefijo)" -gt 1500
-    si "mejoresteclas: REGRESAR borra las letras y deja el prefijo (la pastilla igual que con ellas, $(pil prefijo sin-letras) distintos; y sin «ab»: $letras puntos distintos de donde estaban)" bash -c "[ $(pil prefijo sin-letras) -lt 300 ] && [ $letras -gt 200 ]"
-    si "mejoresteclas: BORRAR del teclado con nada escrito no quita el prefijo ($(pil sin-letras borrar-no-lo-quita) puntos distintos)" test "$(pil sin-letras borrar-no-lo-quita)" -lt 300
-    si "mejoresteclas: REGRESAR con nada escrito lo quita (igual que antes de ponerlo: $(pil antes quitado-con-regresar) distintos)" test "$(pil antes quitado-con-regresar)" -lt 300
-    si "mejoresteclas: el atajo lo pone otra vez ($(pil antes puesto-con-el-atajo) distintos de antes)" test "$(pil antes puesto-con-el-atajo)" -gt 1500
-    si "mejoresteclas: y el mismo atajo lo quita ($(pil antes quitado-con-el-atajo) distintos de antes)" test "$(pil antes quitado-con-el-atajo)" -lt 300
-    si "mejoresteclas: en la bitacora: puesto 2 veces, quitado 1 vez con REGRESAR y 1 con el atajo" bash -c "[ \$(grep -c 'el prefijo puesto' '$b') = 2 ] && [ \$(grep -c 'el prefijo quitado (REGRESAR)' '$b') = 1 ] && [ \$(grep -c 'el prefijo quitado (el atajo)' '$b') = 1 ]"
-    si "mejoresteclas: ninguna peticion de canciones ni de pared (solo busquedas)" bash -c "[ \$(grep -c ' /v1/' '$a') = \$(grep -c '/v1/search' '$a') ] && ! grep -q 'q=artist:' '$a'" ;;
+    si "sindorado: sale con 0" test "$(cat $o/salio)" = 0
+    si "sindorado: la portada dorada no se horneo" nocontiene "$b" "portada dorada"
+    dor=$(colores "$ca/sindorado-pared.png" 244 197 66 20 90 140 160); gdor=$(colores "$ca/sindorado-disco.png" 244 197 66 40 170 360 380)
+    si "sindorado: ni la casilla ni el disco abierto llevan oro ($dor y $gdor puntos dorados)" test "$dor" -lt 300 -a "$gdor" -lt 300
+    si "sindorado: el mismo disco con las mismas canciones (3, 1 tuya) y la misma pared (2 casillas al abrir)" bash -c "grep -q 'Otra Banda»: 3 canciones (1 tuyas, en 1 paginas)' '$b' && grep -q 'pared_artista (2 casillas)' '$b'"
+    si "sindorado: las mismas peticiones (UNA de canciones)" test "$(grep -c 'q=artist:' $a)" = 1 ;;
   sinmejores)
     # SIN EL MODO (sin ROCOLA_OS, y con ROCOLA_OS=1 y spotify=0): ningun atajo «LAS MEJORES...» (ni ambar, ni en la bitacora), ARRIBA y PONER
     # en la fila de atajos hacen lo de XP, y lo escrito se ve como siempre
-    for m in apagado cero; do
+    for m in apagado cero encendido; do
       apifalsa $e-$m; d=$(datos $e-$m apagado)
-      if [ $m = cero ]; then printf 'spotify=0\n' > "$d/rocola_os.txt"; V=1; else V=; fi
+      if [ $m = cero ]; then printf 'spotify=0\n' > "$d/rocola_os.txt"; V=1; elif [ $m = encendido ]; then d=$(datos $e-$m encendido); V=1; else V=; fi
       abre $e-$m "$d" "7:67,8:27+38,12:38,12.5:38,13.5:13,$(escribe 15 otra)" 21 ROCOLA_OS=$V ROCOLA_CAPTURA="$(cap 19 sinmejores-$m)"
       espera $e-$m; o="$W/$e-$m"; ca="${CAPTURAS:-$W}"
       ambar=$(colores "$ca/sinmejores-$m.png" 255 198 104 20 90 230 36)
       si "sinmejores $m: sale con 0" test "$(cat $o/salio)" = 0
       si "sinmejores $m: sin el atajo ni su ambar en la fila de atajos ($ambar puntos)" test "$ambar" -lt 20
       si "sinmejores $m: nada de «LAS MEJORES» en la bitacora ni en la traza" bash -c "! grep -q 'MEJORES' '$d/rocola_os_bitacora.txt' 2>/dev/null && ! grep -q 'Mejores' '$o/traza.txt' 2>/dev/null"
-      si "sinmejores $m: ninguna peticion a la API falsa" test "$(wc -l < $o/api/peticiones.txt)" = 0
+      [ $m = encendido ] || si "sinmejores $m: ninguna peticion a la API falsa" test "$(wc -l < $o/api/peticiones.txt)" = 0
     done ;;
   esac
 done

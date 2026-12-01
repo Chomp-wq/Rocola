@@ -1488,7 +1488,7 @@ namespace Rocola
                     }
                 }
             }
-            n = FillGuiaRojoGlows(buf, n);
+            n = FillGuiaRojoGlows(buf, RocolaOsDoradoHalos(buf, n));   // ROCOLA OS g672: (XP) n = FillGuiaRojoGlows(buf, n); — los halos del disco dorado: un resplandor que late y un destello que cruza la primera casilla de la pared de un artista del buscador (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; sin el disco dorado, n tal cual)
             // Atenuar tambien los halos de los controles, no los de la cancion
             // actual. Se aplica al alfa, sin invalidar ni rehornear la interfaz.
             if (gpuPanel != null)
