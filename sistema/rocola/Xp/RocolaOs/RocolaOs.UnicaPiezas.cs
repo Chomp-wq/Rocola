@@ -86,9 +86,10 @@ namespace Rocola
                 using (SKPaint b = PinturaXp.Pincel(en ? Color.FromArgb(244, 248, 255) : Color.FromArgb(150, 156, 176))) Pixel.RellenaOvalo(g, new RectangleF(kx, y + 3, r, r), b, true);
                 int an = Math.Max(1, ancho - Sangria);
                 TextoGdi.Escribe(g, g.TotalMatrix, nombre, fNom, new Rectangle(Sangria, 2, an, altoNm), cNombre, BanderasGdi.Partir | BanderasGdi.CajaTexto | BanderasGdi.SinPrefijo, false);
-                if (nuevo)
+                int twN = AnchoEtiqueta, nwN = nuevo ? TextoGdi.Mide(nombre, fNom).Width : 0;
+                if (nuevo && nwN + 8 + twN <= an)   // (solo si cabe en el renglon del nombre: sobre un nombre largo lo taparia)
                 {
-                    int tw = AnchoEtiqueta, nw = TextoGdi.Mide(nombre, fNom).Width, px = Sangria + Math.Min(nw + 8, an - tw);
+                    int tw = twN, nw = nwN, px = Sangria + nw + 8;
                     using (SKPath pa = ContornoRedondo(new Rectangle(px, 3, tw, 15), 4))
                     using (SKPaint b = PinturaXp.Pincel(Color.FromArgb(120, 230, 165))) Pixel.Rellena(g, pa, b, true);
                     TextoGdi.Escribe(g, g.TotalMatrix, "NUEVO", fDes, new Rectangle(px, 3, tw, 15), Color.FromArgb(11, 32, 24), BanderasGdi.Centrado | BanderasGdi.EnMedio | BanderasGdi.UnRenglon | BanderasGdi.SinPrefijo, false);

@@ -64,19 +64,5 @@ namespace Rocola
         {
             return new UnicaFilaAviso { Nombre = "aviso", Texto = texto, Bien = bien, Separacion = 0 };
         }
-
-        // lo que dice un interruptor de una FUNCION de Rocola OS (se decide al arrancar el programa: spotify, calidad_spotify, pared...): si lo guardado no
-        // es lo que esta en marcha, «Empieza al reabrir la rocola.» o «Se quita al reabrir la rocola.»; si no, null
-        internal static string UnicaAlReabrir(string funcion)
-        {
-            try
-            {
-                bool guardado = RocolaOs.AjusteSiNo(funcion), marcha = RocolaOs.Encendida(funcion);
-                if (guardado && !marcha) return "Empieza al reabrir la rocola.";
-                if (!guardado && marcha) return "Se quita al reabrir la rocola.";
-            }
-            catch { }
-            return null;
-        }
     }
 }

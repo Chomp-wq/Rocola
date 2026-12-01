@@ -336,7 +336,8 @@ namespace Rocola
             int comun = -2;
             for (int i = 0; i < ef.Length; i++) { int niv = LeeNivel(ef[i].Clave); if (comun == -2) comun = niv; else if (comun != niv) comun = -1; }
             bool puestos = TodosLosAhorros(true), quitados = TodosLosAhorros(false);
-            int general = (comun == NivAlto && puestos) ? 3 : (comun == NivAlto && quitados) ? NivAlto : (comun == NivMedio || comun == NivBajo) ? comun : -1;
+            // («Alta» es TODO: tambien el reflejo de la estrella en el horizonte -estrella_espejo-, que los otros tres apagan y que ya no tiene mando propio)
+            int general = (comun == NivAlto && puestos) ? 3 : (comun == NivAlto && quitados && estrellaEspejo) ? NivAlto : (comun == NivMedio || comun == NivBajo) ? comun : -1;
             for (int k = 0; k < unicaPreset.Length; k++) if (unicaPreset[k] == general) return k;
             return -1;
         }
@@ -363,6 +364,9 @@ namespace Rocola
                 unicaCalidadFoto = s;
             }
             AplicaPresetGrafico(unicaPreset[k]);
+            // (el preset Alto de XP no devolvia el reflejo de la estrella que apagan los otros tres: se volvia a encender con su interruptor de
+            // Fondo > Pulido, que ya no existe. Aqui «Alta» lo enciende: si no, una vez en Media ya no habria forma de recuperarlo)
+            if (k == 0 && !estrellaEspejo) { estrellaEspejo = true; AplicaEfectosGpu(); }
             f3CambioGraf = true;
         }
 
@@ -398,7 +402,7 @@ namespace Rocola
                             perfilDisco = q; AplicaPerfilDisco();
                             lock (discoLock) { discoLento.Clear(); discoMediana.Clear(); }   // el forzado manda sobre lo medido de cada unidad
                         }, fabrica: 0, claveConfig: "disco"),
-                    UnicaFilas.Texto(() => "Medido: " + (string.IsNullOrEmpty(perfilTexto) ? "aún sin medir." : perfilTexto.Replace('\n', ' ')))),
+                    UnicaFilas.Texto(() => "Medido: " + (string.IsNullOrEmpty(perfilTexto) ? "aún sin medir." : UnicaDiscoMedido(perfilTexto)))),
                 UnicaTarjeta.Nueva("ESTADO", unicaEqVerde, 0,
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoSonido(out l); }, () => { UnicaLuz l; UnicaEstadoSonido(out l); return l; }),
                     UnicaFilas.Texto(() => { string t = RocolaOsRed.Estado().Texto; return t.EndsWith("…", StringComparison.Ordinal) ? t : t + "."; }, () => RocolaOsRed.Estado().Luz),
@@ -522,7 +526,7 @@ namespace Rocola
         private void UnicaDejaDeFabrica(UnicaCtx u)
         {
             if (!RocolaOsConfirma(UnicaVentanaCtx(u), "¿Dejar todo como de fábrica?",
-                "Todos los ajustes de esta ventana vuelven a como vienen de fábrica.\nNo se tocan tu música, los créditos, lo que la rocola aprendió, el sonido y el volumen, el monitor, la ciudad, tus fechas ni las llaves.",
+                "Todos los ajustes vuelven a como vienen de fábrica: el modo billar queda apagado y el ecualizador en 0.\nNo se tocan la música, los créditos, lo aprendido, el volumen, la calibración del sonido, el monitor, la ciudad ni tus fechas.",
                 "Sí, dejar de fábrica")) return;
             int n = 0;
             try { n = RocolaOsUnicaDejaDeFabrica(this); }
@@ -532,6 +536,13 @@ namespace Rocola
             unicaEqMensaje = n == 0 ? "Ya estaba todo como de fábrica." : "Listo: " + n + (n == 1 ? " ajuste volvió" : " ajustes volvieron") + " a su valor de fábrica.";
             unicaEqMensajeHasta = Environment.TickCount64 + 15000;
             u.Cambio(); u.Refresca();
+        }
+        // (lo medido del disco, como lo dice XP -«unidad SSD (N ms)»-: en Linux la unidad es siempre «/» y no le dice nada al dueno: se quita)
+        private static string UnicaDiscoMedido(string t)
+        {
+            t = (t ?? "").Replace('\n', ' ').Trim();
+            if (t.StartsWith("/ ", StringComparison.Ordinal)) t = t.Substring(2);
+            return t.Replace(", / ", ", ") + ".";
         }
     }
 }

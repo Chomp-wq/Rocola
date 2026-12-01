@@ -128,10 +128,10 @@ namespace Rocola
                 UnicaTarjeta.Nueva("CALIBRAR (SE HACE UNA VEZ)", cAzul, 1,
                     UnicaFilas.Deslizador("Volumen fijo de cada canción", "En LUFS: a qué nivel suena cada una. Más a la izquierda, más bajo.", -30, -6, () => (int)RocolaOsCadenasNuevas.T,
                         v => { if (RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, v.ToString(CultureInfo.InvariantCulture))) RocolaOsCadenasNuevas.Apunta("Ctrl+F3 (ventana única): nivel_lufs=" + v); },
-                        v => UnicaMen(v, "").TrimEnd(), fabrica: -18, clave: RocolaOsCadenasNuevas.ClaveNivel),
+                        v => UnicaMen(v, "").TrimEnd(), fabrica: -18, clave: RocolaOsCadenasNuevas.ClaveNivel, noDeFabrica: true),   // (la calibracion es de la instalacion: «todo de fabrica» no la toca)
                     UnicaFilas.Deslizador("Tope de los picos", "En dBTP: lo más alto que puede llegar un pico. Mueve el volumen con él.", -20, 0, () => (int)RocolaOsCadenasNuevas.C,
                         v => { f.RocolaOsPonTecho(v); },   // (el techo mueve el nivel con el: P8, RocolaOs.SalidaNuevaTecho.cs)
-                        v => UnicaMen(v, "").TrimEnd(), fabrica: -1, clave: RocolaOsCadenasNuevas.ClaveTecho),
+                        v => UnicaMen(v, "").TrimEnd(), fabrica: -1, clave: RocolaOsCadenasNuevas.ClaveTecho, noDeFabrica: true),
                     UnicaFilas.Botones(UnicaFilas.Boton("Medir el convertidor…", () => u.Abre("medir"))),
                     UnicaFilas.Botones(UnicaFilas.Boton("Ajustar el amplificador…", () => u.Abre("ampli"))),
                     UnicaFilas.Texto(() => f.UnicaSaludLinea(), () => f.UnicaSaludLuz())),

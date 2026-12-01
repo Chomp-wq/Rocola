@@ -140,7 +140,7 @@ namespace Rocola
                             return new UnicaPiezaViva { Pieza = r, Refresca = refresca };
                         }, 4),
                         UnicaFilas.Eleccion("Tu app marca en", null, new[] { "dBA", "dBC" }, () => RocolaOsBillar2.AfinacionDeAjustes().Pond == 0 ? 0 : 1,
-                            k => UnicaBillarPon(RocolaOsBillar2.KPond, k == 0 ? "A" : "C"), fabrica: 1, clave: RocolaOsBillar2.KPond),
+                            k => UnicaBillarPon(RocolaOsBillar2.KPond, k == 0 ? "A" : "C"), fabrica: 1, clave: RocolaOsBillar2.KPond, noDeFabrica: true),   // (va con las lecturas: datos de la medida)
                         UnicaFilas.Interruptor("Usar la afinación", "Corrige la curva con lo que anotaste.", () => RocolaOs.AjusteSiNo(RocolaOsBillar2.KAfinacion),
                             v => UnicaBillarPon(RocolaOsBillar2.KAfinacion, v ? "1" : "0"), fabrica: true, clave: RocolaOsBillar2.KAfinacion),
                         UnicaFilas.Botones(UnicaFilas.Boton("Borrar lo anotado", () =>
