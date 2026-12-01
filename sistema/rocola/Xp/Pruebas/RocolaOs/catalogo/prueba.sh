@@ -117,7 +117,9 @@ datos() {   # NOMBRE MODO(apagado|encendido|cuenta): los datos de partida con lo
 # derivan y los adornos de la fecha (los copos de diciembre) se mueven detras de las portadas, y pasan de los 20 000 puntos. Lo que
 # esas escenas miran es el buscador y sus paredes, no el cielo: corren con las cuatro funciones del cielo y la aurora que vibra apagadas
 # (comprobado con el programa del 1-12-2026: inactivo 10 de 10 y sinanidar 10 de 10; con el cielo en marcha, 5 MAL, igual que sistema-47)
-cieloquieto() { printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\n' >> "$1/rocola_os.txt"; }
+# (1-12-2026) y sin el disco dorado: su aura late (2,8 s) en la primera casilla de la pared de un artista y dos capturas de esa pared ya no salen iguales
+# (sinanidar: 90 000 puntos distintos); apagado, la primera casilla es el mismo disco dibujado como uno cualquiera, quieto
+cieloquieto() { printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\ndisco_dorado=0\n' >> "$1/rocola_os.txt"; }
 cap() { [ -n "$CAPTURAS" ] && echo "$1:$CAPTURAS/$2.png" || echo "$1:$W/$2.png"; }
 [ -n "$CAPTURAS" ] && mkdir -p "$CAPTURAS"
 # teclas: «inventad» y otras palabras, desde el segundo S, una letra cada 0,2 s
@@ -412,7 +414,8 @@ PY
     # SIEMPRE UNA PARED DEL BUSCADOR O EL DISCO DENTRO DEL BUSCADOR (23-11-2026, el dueno: «siempre si se escoge la opcion de artista o album
     # en el buscador, se abra ya sea una pared de discos temporal, o el disco dentro del buscador»; antes, lo tuyo salia a la pared de XP).
     # Tres rondas con datos de XP inventados (Los Ejemplos - Disco Uno, que Spotify NO conoce; Otra Banda, que si):
-    #  a) un DISCO TUYO elegido en el buscador (14 a la derecha: la tarjeta «Disco Uno» de «ejemplos»): se abre dentro del buscador; REGRESAR
+    #  a) un DISCO TUYO elegido en el buscador (14 a la derecha y una abajo: la tarjeta «Disco Uno» de «ejemplos»; 1-12-2026, con el buscador nuevo
+    #     el orden es el artista, sus canciones y despues su disco: antes el disco era la 2a tarjeta): se abre dentro del buscador; REGRESAR
     #     vuelve al buscador con lo escrito y la misma tarjeta (PONER lo abre otra vez); sin tocar nada, a los 30 s se cierra todo
     #  b) un ARTISTA TUYO que Spotify no conoce (13 a la derecha): una pared del buscador SOLO con tus discos, sin pedir nada a la pared de la
     #     API y sin el icono de Spotify; PONER entra a su disco, REGRESAR a la pared, REGRESAR al buscador, PONER otra vez la pared; a los 60 s
@@ -420,7 +423,7 @@ PY
     #  c) un ARTISTA TUYO que Spotify tiene y del que ya tienes TODOS sus discos (los de Spotify estan en tu carpeta): se abre la pared unida
     #     (tus 3 discos y «Canciones de Otra Banda», con el icono de Spotify), tambien cuando su pagina ya esta en memoria (antes: lo de XP)
     apifalsa $e-a; da=$(datos $e-a encendido)
-    abre $e-a "$da" "$BASE,$(escribe 9.5 ejemplos),$(derechas 12.5 14),16:13,19:27,22:13" 62 ROCOLA_OS=1 \
+    abre $e-a "$da" "$BASE,$(escribe 9.5 ejemplos),$(derechas 12.5 14),15:40,16:13,19:27,22:13" 62 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 15.5 buscador-disco-tuyo-elegido),$(cap 18 disco-tuyo-dentro-del-buscador),$(cap 21 buscador-al-volver-del-disco-tuyo),$(cap 25 disco-tuyo-otra-vez),$(cap 57 pared-xp-tras-30-s-en-el-disco-tuyo)"
     espera $e-a; oa="$W/$e-a"; aa="$oa/api/peticiones.txt"
     si "siempre a: sale con 0" test "$(cat $oa/salio)" = 0
@@ -697,11 +700,13 @@ PY
     ca="${CAPTURAS:-$W}"; b="$d/rocola_os_bitacora.txt"
     verde() { python3 -c "import sys;from PIL import Image;p=Image.open(sys.argv[1]).convert('RGB').getpixel((948,350));sys.exit(0 if (p[1]>=200 and p[0]<160)==(sys.argv[2]=='1') else 1)" "$ca/$1.png" "$2"; }
     dif() { distintos "$ca/sinanidar-$1.png" "$ca/sinanidar-$2.png" 0 0 1024 768 40; }
+    # (1-12-2026) «la misma pared» = menos de 60 000 puntos distintos (antes 20 000): entre dos capturas de la pared cambian el cubo de la casilla elegida,
+    # que gira, su letrero («10 canciones» y, tras entrar, «20 canciones») y la estrella: unos 20 000 puntos; un buscador o un disco encima son mas de 400 000
     si "sinanidar: sale con 0" test "$(cat $o/salio)" = 0
     si "sinanidar: la pared de Banda se abrio una vez (17 s) y ninguna mas" test "$(cuenta $b 'pared del buscador: pared_artista \(41 casillas\)')" = 1
     si "sinanidar: el disco de la pared se abrio ($(dif pared disco) puntos distintos de la pared)" test "$(dif pared disco)" -gt 20000
-    si "sinanidar a: del disco, ROJO+ARRIBA volvio a la pared y no abrio otro buscador ($(dif pared pared-tras-rojo-arriba) puntos distintos de la pared)" test "$(dif pared pared-tras-rojo-arriba)" -lt 20000
-    si "sinanidar c: del disco, ROJO+ABAJO volvio a la pared y no abrio la estrella (sin el circulo verde; $(dif pared pared-tras-rojo-abajo) puntos distintos de la pared)" bash -c "$(declare -f verde); ca='$ca'; verde sinanidar-pared-tras-rojo-abajo 0 && [ $(dif pared pared-tras-rojo-abajo) -lt 20000 ]"
+    si "sinanidar a: del disco, ROJO+ARRIBA volvio a la pared y no abrio otro buscador ($(dif pared pared-tras-rojo-arriba) puntos distintos de la pared)" test "$(dif pared pared-tras-rojo-arriba)" -lt 60000
+    si "sinanidar c: del disco, ROJO+ABAJO volvio a la pared y no abrio la estrella (sin el circulo verde; $(dif pared pared-tras-rojo-abajo) puntos distintos de la pared)" bash -c "$(declare -f verde); ca='$ca'; verde sinanidar-pared-tras-rojo-abajo 0 && [ $(dif pared pared-tras-rojo-abajo) -lt 60000 ]"
     si "sinanidar b: de la pared, ROJO+ABAJO volvio al buscador con lo escrito (una vez) y no abrio la estrella (sin verde; $(dif pared buscador-tras-rojo-abajo) puntos distintos de la pared: es el buscador)" bash -c "$(declare -f verde); ca='$ca'; verde sinanidar-buscador-tras-rojo-abajo 0 && [ $(dif pared buscador-tras-rojo-abajo) -gt 20000 ] && [ $(cuenta $b 'REGRESAR: de vuelta al buscador con «interminable»') = 1 ]"
     si "sinanidar: la estrella no se abrio hasta la pared de XP (una sola apertura en la bitacora)" test "$(cuenta $b 'la ayuda con lo de Spotify')" = 1
     si "sinanidar d: en la pared de XP, ROJO+ARRIBA abrio el buscador ($(dif pared-de-xp buscador-abierto-en-xp) puntos distintos) y otro ROJO+ARRIBA lo cerro (vuelve la pared: $(dif pared-de-xp pared-de-xp-otra-vez))" bash -c "[ $(dif pared-de-xp buscador-abierto-en-xp) -gt 20000 ] && [ $(dif pared-de-xp pared-de-xp-otra-vez) -lt 20000 ]"
