@@ -91,6 +91,37 @@ que le fallaron, para el banco de pruebas.
 Cada vista nueva lleva su interruptor en Ctrl+F3 (regla de las opciones visuales): «Sugerencias y corrección» y «Disco dorado», encendidos de
 fábrica; con `ROCOLA_OS` apagado, XP tal cual.
 
+### Cómo va la obra (1-12-2026)
+- **1. El motor: HECHO y juntado** (`RocolaOs/RocolaOs.Buscador2*.cs`, función `buscador2`, ganchos g660-g664; la cabecera de
+  `RocolaOs.Buscador2.cs` dice las reglas, lo que cambia respecto a `motor.js` y la API). Sobre el MISMO índice de XP, pasado a un índice de
+  palabras distintas en un hilo de fondo (mientras no está listo, busca XP). Además de lo de `motor.js`: los discos puntúan como una canción
+  cuyo título es su nombre; cuentan el disco (0,6) y el género (0,55); la fama sale de lo pedido (30·log2(1+veces) hasta 150, la semana pesa
+  doble); un apodo ya escrito entero no se aplica dos veces; cuentan las 8 primeras palabras; el empate lo gana artista, disco, canción y
+  nombre. `rocola_apodos.txt` en la carpeta de datos (se crea uno de ejemplo, todo comentado; se relee solo; se edita en Ctrl+F3 → Archivos).
+  El diccionario: la biblioteca, el catálogo abierto de la pared (solo desde 3 letras; nunca es un resultado) y lo que conteste Spotify
+  (`Aprende`: en memoria, 7 días y 20 000 nombres como mucho). Para la mezcla: `Puntua` (lo de Spotify con la misma cuenta) y
+  `RocolaOsBuscador2Fila` (relevancia, puntos y si va fija por B6 de cada tarjeta del disco).
+  Pruebas: `--prueba-buscador2` 159 bien (las cuentas contra `motor.js` con node: «suena»/«inglés» en 830 palabras, la distancia en 106 542
+  parejas, «casa» en 183 310; el banco de la maqueta 79 de 79; lo nuevo 21 de 21); `Pruebas/RocolaOs/buscador2/prueba.sh` 43 bien (con la
+  función apagada, y sin `ROCOLA_OS`, las mismas 40 y en el mismo orden que XP en 12 búsquedas); `letras` 88 bien.
+  Medido en la máquina de pruebas (JIT, 4 núcleos; la rocola es unas 3 veces más lenta): 20 000 canciones se arman en 0,14 s y suman 5,3 MB;
+  por tecla, mediana 0,6 ms y máximo de 7 a 10 ms; el catálogo entero (uno sintético del tamaño del de verdad: aquí no hay uno bajado) 0,8 s
+  y 24 MB; interpretar con el catálogo, 1,4 ms de mediana y 8 ms de máximo.
+- **4. El disco dorado: HECHO y juntado** (`RocolaOs/RocolaOs.DiscoDorado.cs` y `RocolaOs.DiscoDoradoCubierta.cs`, función `disco_dorado`,
+  ganchos g670-g679 y g665): la primera casilla de la pared de un artista que Spotify conoce (también en la unida: ahora va ANTES de tus
+  discos); portada dibujada una vez (512 px, en `/run`), aura dorada que late cada 2,8 s DETRÁS de la casilla, destello tenue cada 3,6 s,
+  contorno dorado si está elegida, rótulo «LO MEJOR DE ARTISTA» en dorado, ficha «Lo mejor / ARTISTA», y el disco abierto con «★ Lo mejor de
+  ARTISTA», «Sus canciones más conocidas, en el orden de Spotify» y números oscuros sobre círculos de oro. Las 20 primeras de
+  `search artist:"NOMBRE"` que son de ese artista y sin repetir ediciones (2 peticiones; 3 o 4 solo si el filtro lo pide); una que tienes suena
+  desde tu MP3 en su sitio de la lista. Interruptor «Disco dorado con lo mejor de cada artista» en Ctrl+F3 → Spotify (vale al reabrir la
+  rocola); apagado, el mismo disco con las mismas canciones pero dibujado como uno cualquiera. Se quitaron «Canciones de ARTISTA» y TODO «LAS
+  MEJORES CANCIONES DE…» (`RocolaOs.Mejores*.cs` borrados, ganchos g400-g410 devueltos, el paso 60 del asistente). NO se hizo (pedía más de
+  un gancho cada cosa): el borde dorado del panel de la lista y la fila elegida en dorado.
+  Pruebas (con el motor y el disco dorado ya juntos): las escenas de las paredes de `catalogo` (`canciones ediciones dorado sindorado artista
+  pared unida aura largo`) 72 bien; `asistente` 29 bien; `--prueba-unica` 377 bien.
+- **2. Spotify** y **3. Lo que se ve** (sugerencias y corrección bajo el teclado): EN CURSO, dos programadores a la vez.
+- **5. Pruebas**: al juntar las cuatro partes.
+
 ## Sin comprobar
 Qué tan bien ordena Spotify las canciones de cada artista; las latencias reales; lo que cuesta el índice con el catálogo entero en el A4/A10
 (la maqueta corre sobre 66 artistas y 470 canciones); nada con Spotify ni Soloist reales.
