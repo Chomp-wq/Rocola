@@ -111,6 +111,12 @@ datos() {   # NOMBRE MODO(apagado|encendido|cuenta): los datos de partida con lo
   [ -f "$d/rocola_spotify_api.txt" ] && chmod 600 "$d/rocola_spotify_api.txt"
   echo "$d"
 }
+# (1-12-2026) las escenas que comparan dos capturas de la MISMA pared tomadas con segundos de diferencia (inactivo, sinanidar) fallaban
+# desde sistema-47, tambien con aquel programa: con el cielo vivo, el clima y las fiestas encendidos de fabrica (27-11-2026) las nubes
+# derivan y los adornos de la fecha (los copos de diciembre) se mueven detras de las portadas, y pasan de los 20 000 puntos. Lo que
+# esas escenas miran es el buscador y sus paredes, no el cielo: corren con las cuatro funciones del cielo y la aurora que vibra apagadas
+# (comprobado con el programa del 1-12-2026: inactivo 10 de 10 y sinanidar 10 de 10; con el cielo en marcha, 5 MAL, igual que sistema-47)
+cieloquieto() { printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\n' >> "$1/rocola_os.txt"; }
 cap() { [ -n "$CAPTURAS" ] && echo "$1:$CAPTURAS/$2.png" || echo "$1:$W/$2.png"; }
 [ -n "$CAPTURAS" ] && mkdir -p "$CAPTURAS"
 # teclas: «inventad» y otras palabras, desde el segundo S, una letra cada 0,2 s
@@ -619,7 +625,7 @@ PY
     # toda y queda la pared de XP de antes (la moneda de los 81 s despierta la atraccion); (2) «mentira»: su disco desde el buscador (90,5 s):
     # a los 31 s, la pared de XP (no el buscador); (3) la pared de Banda y su 1a casilla («Canciones de»): a los 31 s, la pared de XP;
     # (4) un disco de XP (PONER en la pared de XP): a los 30 s, su pared, como siempre
-    apifalsa $e; d=$(datos $e encendido)
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
     abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,81:67,82:27+38,$(escribe 83.5 mentira),$(derechas 86.5 14),90.5:13,124:67,125:27+38,$(escribe 126.5 interminable),$(derechas 130.5 14),133.5:13,136:13,170:13" 206 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 80 inactivo-pared-xp-tras-60-s),$(cap 119.5 inactivo-disco-del-buscador-a-los-29-s),$(cap 123 inactivo-pared-xp-tras-30-s-en-el-disco),$(cap 165 inactivo-disco-de-la-pared-a-los-29-s),$(cap 168.5 inactivo-pared-xp-tras-30-s-en-el-disco-de-la-pared),$(cap 171.5 inactivo-disco-xp),$(cap 199 inactivo-disco-xp-a-los-29-s),$(cap 203 inactivo-pared-xp-tras-30-s-en-el-disco-xp)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"; cuota "$a"; ca="${CAPTURAS:-$W}"
@@ -682,7 +688,7 @@ PY
     #  c) del disco otra vez (25 s), ROJO+ABAJO (26,5 s): vuelve a la pared y la estrella no se abre encima de ella (antes si)
     #  b) ROJO+ABAJO en la pared (30,5 s): el rojo vuelve al buscador con lo escrito y la estrella no se abre encima de el (antes si)
     #  d) en la pared de XP: ROJO+ARRIBA abre el buscador (38,5 s) y lo cierra (41,5 s), ROJO+ABAJO abre la estrella (45 s) y el rojo la cierra (49 s)
-    apifalsa $e; d=$(datos $e encendido)
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
     abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,19.5:13,21.5:27~1000,21.8:38,25:13,26.5:27~1000,26.8:40,30.5:27~1000,30.8:40,34.5:27~1000,34.8:38,38.5:27~1000,38.8:38,41.5:27~1000,41.8:38,45:27~1000,45.3:40,49:27" 53 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 18.5 sinanidar-pared),$(cap 20.8 sinanidar-disco),$(cap 23.5 sinanidar-pared-tras-rojo-arriba),$(cap 28.5 sinanidar-pared-tras-rojo-abajo),$(cap 32.5 sinanidar-buscador-tras-rojo-abajo),$(cap 36.5 sinanidar-pared-de-xp),$(cap 40.5 sinanidar-buscador-abierto-en-xp),$(cap 43.5 sinanidar-pared-de-xp-otra-vez),$(cap 47.5 sinanidar-estrella-en-xp),$(cap 51 sinanidar-estrella-cerrada)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"

@@ -208,10 +208,13 @@ for e in $escenas; do
     K="$(ayuda 6),7.5:40,7.8:40,8.1:40,8.4:40,9.5:13,11:39,12.5:40,14:27~1000,14.3:40,17:27~1000,17.3:40,18.6:13,20:27~1000,20.3:40"
     CA="$(cap 7.3 $e-menu),$(cap 9.2 $e-menu-tercera),$(cap 10.8 $e-aprender),$(cap 12.2 $e-aprender-2),$(cap 13.6 $e-aprender-3),$(cap 15.5 $e-cerrada),$(cap 19.6 $e-poner)"
     mkdir -p "$W/$e/texturas"
+    # (1-12-2026) con 4 nucleos o mas los vidrios que desenfocan van encendidos de fabrica (30-11-2026) y el globo de la ayuda se hornea de
+    # vidrio: 4 de los 12 globos ya no son los de XP, a proposito. Para comparar con XP la escena corre como un equipo corto
+    # (ROCOLA_EQUIPO_HOLGADO=0, el A4: vidrios apagados de fabrica); comprobado: asi los 12 salen iguales punto por punto
     # (sin llave el vigilante de verdad espera la llave sin abrir nada; el falso abriria el Soloist falso, otro dotnet que le quita CPU a la
     # rocola y cambia las cuentas de la traza: aqui, uno que solo espera, como el de verdad sin llave)
     printf '#!/bin/bash\nwhile kill -0 $PPID 2>/dev/null; do sleep 0.5; done\n' > "$W/vigilante-espera.sh"; chmod +x "$W/vigilante-espera.sh"
-    if [ $e = xp ]; then abre $e "$d" "$K" 23 ROCOLA_OS= ROCOLA_CAPTURA="$CA" ROCOLA_VOLCADO_TEXTURAS="$W/$e/texturas"; else abre $e "$d" "$K" 23 ROCOLA_OS=1 ROCOLA_CAPTURA="$CA" ROCOLA_VOLCADO_TEXTURAS="$W/$e/texturas" ROCOLA_SOLOIST_BIN="$W/vigilante-espera.sh"; fi
+    if [ $e = xp ]; then abre $e "$d" "$K" 23 ROCOLA_OS= ROCOLA_CAPTURA="$CA" ROCOLA_VOLCADO_TEXTURAS="$W/$e/texturas"; else abre $e "$d" "$K" 23 ROCOLA_OS=1 ROCOLA_EQUIPO_HOLGADO=0 ROCOLA_CAPTURA="$CA" ROCOLA_VOLCADO_TEXTURAS="$W/$e/texturas" ROCOLA_SOLOIST_BIN="$W/vigilante-espera.sh"; fi
     espera $e; o="$W/$e"
     si "$e: sale con 0" test "$(cat $o/salio)" = 0
     if [ $e = sinllave ]; then
