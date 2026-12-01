@@ -56,9 +56,9 @@ ul.pts{margin:0;padding-left:1.15rem;display:grid;gap:7px;max-width:68ch}
 
 <div class="hoja">
   <header>
-    <p class="ceja">Rocola OS · tu elección, para confirmar</p>
+    <p class="ceja">Rocola OS · tu elección, y la luna de sangre para confirmar</p>
     <h1>La luna real y las nebulosas que siguen la música</h1>
-    <p class="ent">Puse lo que elegiste: la luna real y las nebulosas de la primera vuelta, ahora reaccionando a la música. Va sobre una captura real del reposo de noche. La música de esta página es un ritmo de prueba.</p>
+    <p class="ent">La luna real y las nebulosas con reacción fuerte ya se están programando. Lo nuevo de esta página es la fila «La luna»: la luna de sangre, que tiñe de rojo todo lo demás, y otras lunas especiales. Va sobre una captura real del reposo de noche; la música es un ritmo de prueba.</p>
   </header>
 
   <section aria-label="La escena">
@@ -79,9 +79,17 @@ ul.pts{margin:0;padding-left:1.15rem;display:grid;gap:7px;max-width:68ch}
         <button type="button" id="reac-1" data-r="1">Media</button>
         <button type="button" id="reac-2" data-r="2">Fuerte</button>
       </div></div>
+      <div class="fila"><span>La luna</span><div class="ops" id="opsLuna" role="group" aria-label="La luna esta noche">
+        <button type="button" id="lu-normal" data-v="normal">Normal</button>
+        <button type="button" id="lu-sangre" data-v="sangre">Luna de sangre</button>
+        <button type="button" id="lu-parcial" data-v="parcial">Eclipse parcial</button>
+        <button type="button" id="lu-super" data-v="super">Superluna</button>
+        <button type="button" id="lu-dorada" data-v="dorada">Luna dorada</button>
+      </div></div>
       <div class="fino">
         <label for="fuerza">Fuerza de las nebulosas <input type="range" id="fuerza" min="40" max="160" step="10" value="100"><output id="fuerzaV">100 %</output></label>
         <label for="fase">Fase de la luna <input type="range" id="fase" min="4" max="96" step="1" value="28"><output id="faseV">creciente</output></label>
+        <label for="rojo">Rojo en todo lo demás <input type="range" id="rojo" min="0" max="100" step="10" value="70"><output id="rojoV">70 %</output></label>
       </div>
     </div>
     <div class="escena"><canvas id="lienzo" width="1024" height="768" role="img" aria-label="El reposo de noche con la luna real y las nebulosas reaccionando a la música"></canvas><div class="rotulo" id="rotulo" hidden></div></div>
@@ -89,14 +97,15 @@ ul.pts{margin:0;padding-left:1.15rem;display:grid;gap:7px;max-width:68ch}
   </section>
 
   <section>
-    <h2>Cómo reaccionan</h2>
+    <h2>Las lunas especiales</h2>
     <ul class="pts">
-      <li><b>Color.</b> Toman los dos colores de la canción, los mismos que ya usa la aurora: el del género y el de la carátula. La franja toma uno y las nubes el otro. Al cambiar de canción cambian despacio, en segundo y medio.</li>
-      <li><b>Intensidad.</b> Suben y bajan con la fuerza de la música, y las nubes dan un pulso con el bajo.</li>
-      <li><b>Sin música.</b> Quedan quietas, tenues y con sus colores naturales (rosa, azul verdoso y azul plata).</li>
-      <li><b>Mientras alguien elige</b> se calman, como el resto del cielo vivo, y nunca tapan la letra.</li>
-      <li>En la rocola usan el mismo análisis de la música que ya mueve la aurora.</li>
+      <li><b>Luna de sangre.</b> Es el eclipse total: la luna se pone cobriza y su luz roja tiñe el cielo, las nubes, las nebulosas, el horizonte y un poco la franja de abajo. Con el deslizador «Rojo en todo lo demás» eliges cuánto.</li>
+      <li><b>Eclipse parcial.</b> La sombra de la Tierra le da un mordisco a la luna.</li>
+      <li><b>Superluna.</b> La luna llena cuando pasa más cerca: más grande y más brillante. Son tres o cuatro al año.</li>
+      <li><b>Luna dorada.</b> Al salir y al ponerse, cerca del horizonte, se ve naranja. Solo con «la luna en su camino real».</li>
     </ul>
+    <p><b>Cuándo saldrían.</b> En sus fechas de verdad, a su hora real en la ciudad del bar. Según las tablas de eclipses de la NASA, desde el centro de México la próxima luna de sangre de noche es el <b>25 de junio de 2029</b> (de 20:30 a 22:15, más o menos) y la siguiente el <b>6 de agosto de 2036</b> (de 20:05 a 21:40). De madrugada hay otras dos: el 8 de octubre de 2033 y el 26 de mayo de 2040. Eclipses parciales de noche: el 11 de enero de 2028 (un mordisco chico) y el 26 de julio de 2037 (casi entera).</p>
+    <p class="nota">Como de verdad pasan muy pocas veces, te pregunto abajo si la quieres también en noches que tú elijas.</p>
   </section>
 
   <section>
@@ -107,7 +116,7 @@ ul.pts{margin:0;padding-left:1.15rem;display:grid;gap:7px;max-width:68ch}
         <li>Es el mapa de la luna que publica la NASA, con relieve en el borde de la sombra.</li>
         <li>La parte oscura no se ve: deja pasar el cielo. En las fases finas se adivina un poco, como pasa de verdad.</li>
         <li>Lleva su fase real, y va en su sitio de siempre o en su camino real, lo que esté elegido.</li>
-        <li><b>Ya se está programando en la rocola.</b></li>
+        <li><b>Ya se está programando en la rocola.</b> Las lunas especiales se añaden cuando me digas cuáles.</li>
       </ul>
     </div>
   </section>
@@ -116,12 +125,12 @@ ul.pts{margin:0;padding-left:1.15rem;display:grid;gap:7px;max-width:68ch}
     <div class="pide">
       <h2>Lo que falta que me confirmes</h2>
       <ol>
-        <li><b>¿Son estas las nebulosas?</b> Puse la 1 (la franja con nubes de color), que es la que salía al abrir la primera vuelta. Si te referías a la 2 o a la 3, dímelo.</li>
-        <li><b>Cuánto reaccionan:</b> suave, media <span class="rec">recomiendo</span> o fuerte.</li>
-        <li><b>Fuerza:</b> el número del deslizador, si no es 100.</li>
+        <li><b>La luna de sangre:</b> si así está bien y cuánto rojo en lo demás (el número del deslizador; yo dejaría 70).</li>
+        <li><b>Las otras lunas:</b> cuáles quieres de eclipse parcial, superluna y luna dorada. Yo pondría las tres.</li>
+        <li><b>Cuándo sale la luna de sangre:</b> solo en los eclipses de verdad, o también en noches que tú elijas (por ejemplo Día de Muertos, o una fecha del bar). Yo la dejaría en los eclipses de verdad y además como una de «Tus fechas», para que la pongas cuando quieras.</li>
       </ol>
-      <p class="nota">Con un «sí, la 1, media» alcanza.</p>
-      <p class="nota">Imagen de la luna: NASA's Scientific Visualization Studio.</p>
+      <p class="nota">Las nebulosas (la 1, reacción fuerte) y la luna real ya no necesitan nada más de tu parte.</p>
+      <p class="nota">Imagen de la luna: NASA's Scientific Visualization Studio. Fechas de los eclipses: NASA, Goddard Space Flight Center (tablas de eclipses de luna de Fred Espenak).</p>
     </div>
   </section>
 </div>
@@ -133,7 +142,8 @@ const LX=763,LY=151.5,LR=32,MD=512;      // la luna de la captura; MD: el lado d
 const PRE=2.1;                           // las capas se guardan a este brillo y se bajan al pintarlas (asi caben los pulsos)
 const $=id=>document.getElementById(id);
 const calma=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const st={neb:'N1',fuerza:1,fase:0.28,musica:!calma,reac:1,cancion:0,desde:0};
+const st={neb:'N1',fuerza:1,fase:0.28,musica:!calma,reac:2,cancion:0,desde:0,luna:'sangre',rojo:.7};
+const LLENA={sangre:1,parcial:1,super:1};
 const sm=(a,b,x)=>{let t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t);};
 function hash(ix,iy,s){let h=Math.imul(ix,374761393)^Math.imul(iy,668265263)^Math.imul(s,1442695041);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295;}
 function vn(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
@@ -183,7 +193,7 @@ function capa(q,g){const k=q+g;if(capas[k])return capas[k];
 /* ---------- la luna real: el color y el relieve salen del mapa de la NASA ---------- */
 let mCol=null,mRel=null;
 const rev=v=>{v=v/255;if(v>1)v=1;return 255*(1-Math.pow(1-v,1.55));};   // el revelado: la luna se ve clara contra el cielo, sin quemarse
-function luna(R,p){
+function luna(R,p,tipo){if(LLENA[tipo])p=.5;
   const n=2*R,cv=lienzo(n,n),cx=cv.getContext('2d'),im=cx.createImageData(n,n),d=im.data;
   const e=2*Math.PI*p,sx=Math.sin(e),sz=-Math.cos(e),frac=(1-Math.cos(e))/2,es=.1*(1-frac)*(1-frac),T=[1,.995,.975],esc=MD/n;
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=(i+.5-R)/R,y=(j+.5-R)/R,rr=x*x+y*y;if(rr>1.02)continue;
@@ -192,7 +202,11 @@ function luna(R,p){
     mu=base+(mu-base)*(1-.75*sm(.1,.6,base))*sm(.28,.8,z);     // el relieve se nota junto a la sombra; a pleno sol y en el borde, casi plano
     const m0=mu>0?mu:0,ls=2*m0/(m0+z+.001),I=sm(-.02,.1,mu)*Math.min(1.12,.5*ls+.5*Math.pow(m0,.5))*1.12,a=sm(-.03,.13,base);
     const al=mCol[q+1]/255,ae=(1-a)*es*al,at=a+ae,cov=sm(1.0,1-2.2/R,Math.sqrt(rr)),k=(j*n+i)*4;if(at<=0)continue;
-    d[k]=(rev(mCol[q]*T[0]*I)*a+150*ae)/at;d[k+1]=(rev(mCol[q+1]*T[1]*I)*a+172*ae)/at;d[k+2]=(rev(mCol[q+2]*T[2]*I)*a+215*ae)/at;d[k+3]=255*at*cov;}
+    let cr=rev(mCol[q]*T[0]*I),cg=rev(mCol[q+1]*T[1]*I),cb=rev(mCol[q+2]*T[2]*I);
+    if(tipo==='sangre'){const g=x*.6-y*.8,f=.4+.2*g,g1=g>0?g:0;cr*=f;cg*=f*(.36+.14*g1);cb*=f*(.2+.07*g1);}          // cobriza, mas clara hacia un borde
+    else if(tipo==='parcial'){const s=sm(2.74,2.5,Math.hypot(x+1.75,y+1.85));cr*=1-s*.8;cg*=1-s*.93;cb*=1-s*.95;}   // la sombra de la Tierra: un circulo mucho mayor que la luna
+    else if(tipo==='dorada'){cg*=.8;cb*=.5;}
+    d[k]=(cr*a+150*ae)/at;d[k+1]=(cg*a+172*ae)/at;d[k+2]=(cb*a+215*ae)/at;d[k+3]=255*at*cov;}
   cx.putImageData(im,0,0);return cv;
 }
 
@@ -219,9 +233,15 @@ function prepara(){
     return c;};
   fondo=haz(G.hoy);fondoXp=haz(G.xp);
 }
-function hazLuna(){lunaCv=luna(LR*4,st.fase);
+function brillo(c,x,y,r,tipo,q){   // el resplandor de cada luna
+  const col=tipo==='sangre'?[255,64,36]:tipo==='dorada'?[255,176,90]:[214,224,250],f=tipo==='sangre'?.3*q:tipo==='super'?.26:.16,al=tipo==='sangre'?17:tipo==='super'?5:3.6;
+  c.globalCompositeOperation='lighter';c.globalAlpha=1;const g=c.createRadialGradient(x,y,r*.8,x,y,r*al);
+  g.addColorStop(0,'rgba('+col+','+f+')');g.addColorStop(.3,'rgba('+col+','+f*.45+')');g.addColorStop(1,'rgba('+col+',0)');
+  c.fillStyle=g;c.fillRect(x-r*al,y-r*al,r*al*2,r*al*2);c.globalCompositeOperation='source-over';}
+function hazLuna(){lunaCv=luna(LR*4,st.fase,st.luna);
   const g=cc.createLinearGradient(0,0,0,600);g.addColorStop(0,'#141a40');g.addColorStop(1,'#263568');cc.fillStyle=g;cc.fillRect(0,0,600,600);
-  cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality='high';cc.drawImage(luna(256,st.fase),84,84,432,432);}
+  const gr=st.luna==='super'?246:216;if(st.luna==='sangre'||st.luna==='super'||st.luna==='dorada')brillo(cc,300,300,gr,st.luna,1);
+  cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality='high';cc.drawImage(luna(256,st.fase,st.luna),300-gr,300-gr,2*gr,2*gr);}
 function pinta(ms){
   const t=(ms||0)/1000,m=st.musica?musica(t):null,R=REAC[st.reac],o=OPC[st.neb];
   cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.drawImage(st.neb==='xp'?fondoXp:fondo,0,0);
@@ -231,9 +251,14 @@ function pinta(ms){
       const i=st.fuerza*(m?(1-R.e*.5+R.e*m.fz+R.p*m.golpe*pul):.8),a=Math.min(1,i/PRE),k=m?R.k:0;
       cx.globalCompositeOperation='lighter';
       if(k<1){cx.globalAlpha=a*(1-k);cx.drawImage(L.nat,0,0);}
-      if(k>0){tc.globalCompositeOperation='copy';tc.drawImage(L.gris,0,0);tc.globalCompositeOperation='multiply';tc.fillStyle='rgb('+colA[ic].map(Math.round).join(',')+')';tc.fillRect(0,0,W,HS);
+      if(k>0){tc.globalCompositeOperation='copy';tc.drawImage(L.gris,0,0);tc.globalCompositeOperation='multiply';const rj=st.luna==='sangre'?.45*st.rojo:0,cz=[255,70,50];tc.fillStyle='rgb('+colA[ic].map((v,n)=>Math.round(v+(cz[n]-v)*rj)).join(',')+')';tc.fillRect(0,0,W,HS);
         cx.globalAlpha=a*k;cx.drawImage(tmp,0,0);}}}
-  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(lunaCv,LX-LR,LY-LR,2*LR,2*LR);
+  const lt=st.luna,r=LR*(lt==='super'?1.14:1);cx.globalAlpha=1;
+  if(lt==='sangre'){const q=st.rojo;cx.globalCompositeOperation='multiply';      // la luz roja: todo se tine, mas el cielo que la franja de abajo
+    cx.fillStyle='rgb(255,'+Math.round(255-66*q)+','+Math.round(255-78*q)+')';cx.fillRect(0,0,W,522);
+    cx.fillStyle='rgb(255,'+Math.round(255-30*q)+','+Math.round(255-38*q)+')';cx.fillRect(0,522,W,H-522);}
+  if(lt==='sangre'||lt==='super'||lt==='dorada'){cx.save();cx.beginPath();cx.rect(0,0,W,522);cx.clip();brillo(cx,LX,LY,r,lt,st.rojo);cx.restore();}
+  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(lunaCv,LX-r,LY-r,2*r,2*r);
 }
 function rotulo(){const r=$('rotulo'),C=CANC[st.cancion];r.textContent='';r.hidden=!OPC[st.neb];if(r.hidden)return;
   if(!st.musica){r.textContent='Sin música';return;}
@@ -243,6 +268,8 @@ function vuelta(ms){cuadro=0;if(!listo)return;if(st.musica&&ms-st.desde>14000){s
 function refresca(){
   for(const b of $('opsNeb').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===st.neb);
   for(const b of $('opsMus').querySelectorAll('button[data-r]'))b.setAttribute('aria-pressed',+b.dataset.r===st.reac);
+  for(const b of $('opsLuna').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===st.luna);
+  $('fase').disabled=!!LLENA[st.luna];$('rojo').disabled=st.luna!=='sangre';$('rojoV').textContent=Math.round(st.rojo*100)+' %';
   $('mus').setAttribute('aria-pressed',st.musica);$('mus').textContent=st.musica?'Con música':'Sin música';
   $('fuerza').disabled=!OPC[st.neb];$('fuerzaV').textContent=Math.round(st.fuerza*100)+' %';
   const p=st.fase;$('faseV').textContent=p<.12?'nueva':p<.2?'creciente fina':p<.31?'cuarto creciente':p<.44?'gibosa':p<.56?'llena':p<.69?'gibosa':p<.8?'cuarto menguante':p<.88?'menguante fina':'nueva';
@@ -251,11 +278,13 @@ function refresca(){
 $('opsNeb').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.neb=b.dataset.v;refresca();}});
 $('opsMus').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='mus')st.musica=!st.musica;else if(b.id==='otra'){st.cancion=(st.cancion+1)%CANC.length;st.desde=performance.now();st.musica=true;}else st.reac=+b.dataset.r;refresca();});
+$('opsLuna').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.luna=b.dataset.v;if(listo)hazLuna();refresca();}});
+$('rojo').addEventListener('input',e=>{st.rojo=e.target.value/100;refresca();});
 $('fuerza').addEventListener('input',e=>{st.fuerza=e.target.value/100;refresca();});
 $('fase').addEventListener('input',e=>{st.fase=e.target.value/100;if(listo)hazLuna();refresca();});
 let faltan=Object.keys(F).length;
 for(const k in F){const im=new Image();im.onload=()=>{if(--faltan)return;prepara();hazLuna();listo=true;refresca();};im.src=F[k];G[k]=im;}
-window.__rocola={st,refresca,pinta};
+window.__rocola={st,refresca,pinta,hazLuna};
 refresca();
 })();
 </script>
