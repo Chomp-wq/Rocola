@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# LA HOJA PANTALLA DE CTRL+F4 EN QEMU, CON UN KMS DE VERDAD (grupo pantalla-ctrlf4, 20-11-2026; Xp/FASE11_pantalla.md). Sigue a prueba.py
+# EL MONITOR DE LA VENTANA UNICA DE AJUSTES (Ctrl+F3 -> Equipo -> El monitor) EN QEMU, CON UN KMS DE VERDAD (antes la hoja Pantalla de Ctrl+F4, ya borrada; grupo
+# pantalla-ctrlf4, 20-11-2026; Xp/FASE11_pantalla.md). Se maneja SOLO con teclado (aqui no hay ROCOLA_PULSA «toca:»): Ctrl+F3, Ctrl+AvPag x6, Tab, flechas, Intro, Esc. Sigue a prueba.py
 # (su maquina, sus comprobaciones y su resumen) sobre un sistema YA INSTALADO por prueba.py (de fabrica, el de la junta de Spotify:
 # BASE=/root/rocola-trabajo/act/qemu-spotify/xp.qcow2), con una capa qcow2 propia encima (Q/xp.qcow2: lo de BASE no se toca). El rocola-xp de
 # esta rama (perfil qemu) y la orden rocola-pantalla van en un disco aparte (Q/pantalla.img: un MBR con una particion ext2, como a4.img),
@@ -45,7 +46,7 @@ def disco(prog):
     shutil.rmtree(d)
 
 def principal(prog):
-    di("=== pantalla: la hoja Pantalla de Ctrl+F4 con el KMS de verdad de QEMU (bochs-drm), sobre el sistema de %s" % BASE)
+    di("=== pantalla: Equipo > El monitor de la ventana unica (Ctrl+F3) con el KMS de verdad de QEMU (bochs-drm), sobre el sistema de %s" % BASE)
     if pid(P.MAQ): si("ya hay una maquina en %s" % P.MAQ, False); return
     if os.path.exists(P.XP): os.remove(P.XP)
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-b", BASE, "-F", "qcow2", P.XP], check=True)
@@ -81,16 +82,43 @@ def principal(prog):
        m.group(0)[:150] if m else "")
     si("la bitacora: controlador bochs y sin tabla de gamma ni CTM", re.search(r"controlador bochs[^;]*; gamma no; CTM no", bit) is not None)
     f0 = captura("p1-antes.png"); si("antes: la pantalla en 1024x768 (lo automatico)", medida(f0) == "1024x768", medida(f0))
-    # Ctrl+F4 (el foco en la pestana); Tab x7 (27-11-2026, la pestana Cadena de la cadena de sonido nueva, una parada mas; antes Tab x6, 27-11-2026, la pestana Imagen, una parada mas; antes Tab x5, 27-11-2026: con la pestana Spotify, una parada mas; salida-audio, 21-11-2026: la pestana Sonido, una parada mas; junta 2: con la pestana Archivos, otra mas; el 27-11-2026 el navegador se quito, como en
-    # Pruebas/RocolaOs/pantalla/prueba.sh): la barra de la resolucion; derecha: la siguiente mas grande (en bochs, 1280x768, que solo
-    # tiene 60 Hz: la barra de los hercios va en gris y el tabulador la salta); Tab: «Probar»; Intro
+    # LA VENTANA UNICA, solo con el teclado (sin ROCOLA_PULSA «toca:»). Ctrl+F3 la abre en Sonido; Ctrl+AvPag cambia de seccion (Sonido, Bocinas, Billar, Spotify,
+    # Cielo, Pantalla, Equipo: seis veces); Equipo abre en «El monitor». El foco empieza sin nada: Tab, Tab son las pestanas «El monitor» y «La rocola»; despues, UNA
+    # parada por cada tamano que se ofrece (con mas de tres tamanos solo tres: el de ahora, el elegido y los primeros, de mayor a menor; la de ahora es la ultima si es
+    # la mas chica) y la derecha pasa de uno al siguiente; Intro elige el tamano (la hoja se rehace y el FOCO SE PIERDE: los Tab vuelven a empezar de las pestanas);
+    # si hay mas de tres, «Mas tamanos...» es otra parada; despues una por cada hercio (hasta cuatro) y «Probar 15 segundos»; Intro cambia y pregunta, con el foco en «No».
+    # Lo que se elige es el tamano de al lado mas grande que el de ahora (en bochs, 1280x768: ahora se saca de lo que dice la bitacora, no se supone).
+    mods = re.search(r"modos del monitor \((\d+)\): (.*)", bit)
+    todos = []
+    for t in (mods.group(2).split() if mods else []):
+        mm = re.match(r"(\d+)x(\d+)@(\d+)(\*?)", t)
+        if mm: todos.append((int(mm.group(1)), int(mm.group(2)), int(mm.group(3)), mm.group(4) == "*"))
+    actual = next((m for m in todos if m[3]), None)
+    grupos = []   # (ancho, alto, [hercios de mas a menos]) de mayor a menor, solo de 1024x768 para arriba (y el de ahora)
+    for w, h, hz, a_ in sorted(todos, key=lambda m: (-m[0] * m[1], -m[0], -m[2])):
+        if not ((w >= 1024 and h >= 768) or (actual and (w, h) == actual[:2])): continue
+        if grupos and grupos[-1][:2] == (w, h): grupos[-1][2].append(hz)
+        else: grupos.append((w, h, [hz]))
+    ia = next((i for i, g in enumerate(grupos) if actual and g[:2] == actual[:2]), len(grupos) - 1)
+    visibles = list(range(len(grupos))) if len(grupos) <= 3 else sorted({ia, 0, 1})   # (el de ahora, y los primeros hasta tres)
+    objetivo = visibles.index(ia) - 1 if ia in visibles else -1
+    si("hay un tamano mas grande que el de ahora entre los que ofrece la ventana", objetivo >= 0, "grupos %s, visibles %s, ahora %s" % ([g[:2] for g in grupos], visibles, actual))
+    nhz = min(4, len(grupos[visibles[objetivo]][2])) if objetivo >= 0 else 1
+    pasos_probar = 2 + len(visibles) + (1 if len(grupos) > 3 else 0) + nhz + 1   # (Tab: pestanas, tamanos, «Mas tamanos...», hercios, «Probar»)
+    def elige_y_prueba():
+        teclas(*["tab"] * 3, pausa=1.0)                       # el primer tamano (la derecha pasa de uno a otro)
+        teclas(*["right"] * objetivo, "ret", pausa=1.0)       # Intro lo elige y se pierde el foco
+        c.espera_cuadros(1, 200)
+        teclas(*["tab"] * pasos_probar, pausa=1.0); c.espera_cuadros(1, 200)
+        teclas("ret", pausa=0.5)                              # «Probar 15 segundos»
     teclas("m", pausa=2.0)   # (despierta de la atraccion si hace falta y acredita: la moneda)
     c.espera_cuadros(1, 200)
-    teclas("ctrl-f4", pausa=2.0); c.espera_cuadros(1, 200)
+    teclas("ctrl-f3", pausa=2.0); c.espera_cuadros(1, 200)
     f1 = captura("p2-ventana.png")
-    si("Ctrl+F4 abre la ventana de Rocola OS (la pantalla cambia)", P.colores(f1) > 50, "%d colores" % P.colores(f1))
-    teclas("tab", "tab", "tab", "tab", "tab", "tab", "tab", "right", "tab", pausa=1.5); c.espera_cuadros(1, 200)
-    t0 = time.time(); teclas("ret", pausa=0.5)
+    si("Ctrl+F3 abre la ventana unica (la pantalla cambia)", P.colores(f1) > 50, "%d colores" % P.colores(f1))
+    teclas(*["ctrl-pgdn"] * 6, pausa=1.5); c.espera_cuadros(1, 200)   # Sonido -> Equipo
+    captura("p2b-equipo.png")
+    elige_y_prueba(); t0 = time.time()
     # el modo nuevo: lo dice la bitacora y la pantalla de QEMU cambia de medida
     nuevo = None; fin = time.time() + 120
     while time.time() < fin and not nuevo:
@@ -99,7 +127,7 @@ def principal(prog):
         if not nuevo: time.sleep(3)
     f2 = captura("p3-prueba-15s.png")
     ancho_nuevo = nuevo.split("@")[0] if nuevo else "?"
-    si("con Tab, Tab, derecha, Tab e Intro: se prueba otro modo y QEMU muestra la pantalla a esa medida", bool(nuevo) and medida(f2) == ancho_nuevo,
+    si("con Ctrl+F3, Ctrl+AvPag x6, Tab, derecha, Intro, Tab e Intro: se prueba otro modo y QEMU muestra la pantalla a esa medida", bool(nuevo) and medida(f2) == ancho_nuevo,
        "%s; captura %s" % (nuevo, medida(f2)))
     # sin contestar: vuelve sola (lo que tardo, por las horas de la bitacora: de «¿Se ve bien?» a «nadie contesto»)
     fin = time.time() + 120; vuelta = None
@@ -113,9 +141,9 @@ def principal(prog):
     si("sin contestar vuelve sola a 1024x768 a los 15 s (por el reloj; la bitacora va por segundos)", vuelta is not None and 14 <= vuelta <= 20 and medida(f3) == "1024x768",
        "%s s; captura %s" % (vuelta, medida(f3)))
     si("sin confirmar no se guardo ningun modo", "modo=" not in orden("cat /rocola/datos/xp/rocola_pantalla.txt 2>/dev/null", 20).replace("modo=auto", ""))
-    # otra vez, y «Si»: tras la vuelta el foco queda en la barra de la resolucion (derecha, Tab, Intro), y en la pregunta Tab e Intro
+    # otra vez, y «Si»: al volver la hoja se rehace (el tamano elegido es otra vez el de ahora y el foco no esta en nada): se elige de nuevo; en la pregunta Tab e Intro
     pr = orden("grep -ac 'Se ve bien' %s" % b, 20).strip()
-    teclas("right", "tab", pausa=1.5); c.espera_cuadros(1, 200); teclas("ret", pausa=0.5)
+    elige_y_prueba()
     fin = time.time() + 120
     while time.time() < fin and orden("grep -ac 'Se ve bien' %s" % b, 20).strip() == pr: time.sleep(3)
     c.espera_cuadros(1, 200)

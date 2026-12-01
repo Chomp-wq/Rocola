@@ -106,6 +106,7 @@ namespace Rocola
                 bGuarda.Relleno = Color.FromArgb(30, 96, 70); bGuarda.Borde = Color.FromArgb(72, 182, 132);
                 BotonPlano bMuestra = new BotonPlano(); bMuestra.SetBounds(258, 604, 220, 40); bMuestra.Font = x.FBot; bMuestra.TabIndex = 2; bMuestra.Text = "Mostrar";
                 BotonPlano bCierra = new BotonPlano(); bCierra.SetBounds(678, 604, 220, 40); bCierra.Font = x.FBot; bCierra.TabIndex = 3; bCierra.Text = "Cerrar";
+                bGuarda.Name = "EditorGuarda"; bMuestra.Name = "EditorMuestra"; bCierra.Name = "EditorCierra";   // (para las pruebas)
                 RocolaOsVe(bGuarda, !solo); RocolaOsVe(bMuestra, llave && !enPapelera);   // (en la papelera una llave nunca se ve entera)
                 Action info = delegate
                 {
@@ -170,6 +171,7 @@ namespace Rocola
                 BotonPlano bNo = new BotonPlano(); bNo.SetBounds(22, 138, 230, 40); bNo.Font = x.FBot; bNo.TabIndex = 0; bNo.Text = "No";
                 BotonPlano bSi = new BotonPlano(); bSi.SetBounds(268, 138, 230, 40); bSi.Font = x.FBot; bSi.TabIndex = 1; bSi.Text = si;
                 bSi.Relleno = Color.FromArgb(110, 40, 46); bSi.Borde = Color.FromArgb(220, 96, 96);
+                bNo.Name = "ConfirmaNo"; bSi.Name = "ConfirmaSi";   // (para las pruebas: ROCOLA_PULSA «toca:ConfirmaSi»)
                 bNo.Click += delegate { ok = false; q.Close(); };
                 bSi.Click += delegate { ok = true; q.Close(); };
                 q.Controls.Add(bNo); q.Controls.Add(bSi); q.Controls.Add(lT); q.Controls.Add(lD);

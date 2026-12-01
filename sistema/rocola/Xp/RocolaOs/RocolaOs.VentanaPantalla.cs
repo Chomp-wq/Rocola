@@ -61,6 +61,7 @@ namespace Rocola
                 BotonPlano bNo = new BotonPlano(); bNo.SetBounds(22, 136, 220, 40); bNo.Font = x.FBot; bNo.TabIndex = 0;
                 bNo.Text = "No (vuelve en " + quedan + " s)";
                 BotonPlano bSi = new BotonPlano(); bSi.SetBounds(258, 136, 220, 40); bSi.Font = x.FBot; bSi.TabIndex = 1;
+                bNo.Name = "SeVeBienNo"; bSi.Name = "SeVeBienSi";   // (para las pruebas: ROCOLA_PULSA «toca:SeVeBienSi»)
                 bSi.Text = "Sí, se ve bien"; bSi.Relleno = Color.FromArgb(30, 96, 70); bSi.Borde = Color.FromArgb(72, 182, 132);
                 bNo.Click += delegate { bien = false; q.Close(); };
                 bSi.Click += delegate { bien = true; q.Close(); };

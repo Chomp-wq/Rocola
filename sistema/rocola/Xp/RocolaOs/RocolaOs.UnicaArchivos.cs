@@ -101,6 +101,7 @@ namespace Rocola
                 if (unicaArDirDatos == null || !RocolaOsArchivos.Dentro(datos.Ruta, unicaArDirDatos)) unicaArDirDatos = datos.Ruta;
                 fLista = Rocola.Nativo.Letra.EnPuntos(FamiliaUi(), 10f); fChica = Rocola.Nativo.Letra.EnPuntos(FamiliaUi(), 8.5f, true);
                 lista = new RocolaOsListaArchivos(); lista.Letra = fLista; lista.LetraChica = fChica;
+                ((IPieza)lista).Caja.Name = "UnicaLista";   // (para las pruebas: ROCOLA_PULSA «toca:UnicaLista»; despues Inicio y las flechas eligen el renglon)
                 ((IPieza)lista).Caja.Disposed += delegate { cerrada = true; try { fLista.Dispose(); fChica.Dispose(); } catch { } };
                 lista.Elegido += delegate { estado = null; };
                 lista.Abre += delegate { Abre(); };

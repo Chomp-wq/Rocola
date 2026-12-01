@@ -1,5 +1,6 @@
 #!/bin/bash
-# LA PRUEBA DE LA HOJA PANTALLA DE CTRL+F4 (fase 11, grupo pantalla-ctrlf4: RocolaOs/RocolaOs.Pantalla*.cs, RocolaOs.Ventana*.cs, los ganchos
+# LA PRUEBA DEL MONITOR DE LA VENTANA UNICA DE AJUSTES (Ctrl+F3 -> Equipo -> «El monitor»: RocolaOs/RocolaOs.UnicaEquipo.cs; antes la hoja Pantalla de Ctrl+F4,
+# ya borrada). Fase 11, grupo pantalla-ctrlf4: RocolaOs/RocolaOs.Pantalla*.cs, RocolaOs.VentanaPantalla.cs, los ganchos
 # g85-g87, Consola/Pantalla/Kms.cs y rootfs_overlay/usr/bin/rocola-pantalla; FASE11_pantalla.md). Con datos INVENTADOS (los de partida de
 # las escenas de ventanas, DATOS0), fuera de pantalla con un KMS SIMULADO (RocolaOs/RocolaOs.PantallaSimulada.cs: los modos de un monitor
 # inventado, la tabla de gamma de la radeon -256, por la llamada de siempre- y sin matriz de color) y sin sonido. NADA de esto es el A4 ni
@@ -15,6 +16,7 @@
 # que ponga su propio falso lo pone delante y manda
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
+export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la ventana unica; inofensivo)
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
@@ -119,7 +121,7 @@ abre() {
   local o="$W/$n"; rm -rf "$o"; mkdir -p "$o/run"
   local c=""; IFS=',' read -ra L <<< "$caps"
   for x in "${L[@]}"; do [ -z "$x" ] && continue; c="$c,${x%%:*}:$o/${x#*:}.png"; done; c="${c#,}"
-  ( cd "$d" && exec env -u ROCOLA_PANTALLA ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=null ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA="$c" \
+  ( cd "$d" && exec env -u ROCOLA_PANTALLA ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=null ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA="$c" ROCOLA_VENTANA_UNICA_VA=equipo \
       ROCOLA_CAPTURA_SALE=0 ROCOLA_TRAZA_VENTANAS="$o/traza.txt" ROCOLA_KMS_SIMULADO_TRAZA="$o/kms.txt" "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
   local p=$!
   echo $p > "$o/pid"
@@ -130,16 +132,20 @@ abre() {
 datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/; printf 'spotify=0\n' > "$d/rocola_os.txt"; echo "$d"; }
 # segundos entre dos renglones del kms.txt (el primero que contiene A y el siguiente que contiene B)
 entre_kms() { awk -v a="$2" -v b="$3" 'index($0,a) && !t {t=$1; next} t && index($0,b) {printf "%.1f", ($1-t)/1000; exit}' "$1"; }
+# veces T0 PASO N VK: N pulsaciones de la tecla VK desde el segundo T0, una cada PASO segundos (para las flechas de un deslizador)
+veces() { python3 -c "import sys; t,p,n,vk=float(sys.argv[1]),float(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; print(','.join('%.2f:%s' % (t+i*p, vk) for i in range(n)))" "$@"; }
 pt() { grep -F "$2" "$1" | tail -1 | cut -d' ' -f2-; }   # (lo que dice un renglon del kms.txt, sin su hora)
 
 if [[ " $partes " == *" ventana "* ]]; then
-  echo "== ventana (Ctrl+F4, probar un modo sin contestar, probar y confirmar, los colores, Escape)"
+  echo "== ventana (Ctrl+F3 -> Equipo -> El monitor: probar un modo sin contestar, probar y confirmar, los colores, Escape)"
   d=$(datos ventana); o="$W/ventana"
   # 1024x768@75 es lo automatico (el preferido es 1920x1080, pero sin la resolucion nativa, V30, la de XP: 1024x768 con su mas alto refresco).
-  # La hoja de 966x764 en (29,2): su cliente empieza en (32,31). En 1920x1080 en (477,158): cliente en (480,187).
-  P="6:17+115,9:clic:480:293,10:clic:276:434,13:67,28:clic:480:293,29:clic:276:434,31.5:clic:1078:609,33:clic:1297:377,34:clic:1094:611,36:27"
+  # Los mandos se tocan por su NOMBRE (ROCOLA_PULSA «toca:»): «Tamaño» (opcion 0 = 1920 x 1080, la mas grande; los hercios de ese tamano, 60 primero),
+  # «Probar 15 segundos», el «Sí, se ve bien» del dialogo (SeVeBienSi) y los deslizadores Brillo (+25: 25 flechas a la derecha desde el centro, 0) y
+  # Temperatura (-25: 25 a la izquierda). La ventana se abre directo en Equipo (ROCOLA_VENTANA_UNICA_VA).
+  P="6:17+114,9:toca:Unica:Tamaño:0,10:toca:Unica:Probar 15 segundos,13:67,28:toca:Unica:Tamaño:0,29:toca:Unica:Probar 15 segundos,31.5:toca:SeVeBienSi,33:toca:Unica:Brillo,$(veces 33.5 0.06 25 39),35.6:toca:Unica:Temperatura,$(veces 36.1 0.06 25 37),39.5:27"
   ( sleep 14.5; cp "$d/rocola_estado.txt" "$W/ventana-estado-14.txt" 2>/dev/null; cp "$d/rocola_pantalla.txt" "$W/ventana-pantalla-14.txt" 2>/dev/null ) &
-  abre ventana "$d" "$P" "8:ventana-1024,12:prueba-15s,27:vuelta-sola,32.5:guardado-1920,35:colores,38:cerrada" 40 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM"
+  abre ventana "$d" "$P" "8:ventana-1024,12:prueba-15s,27:vuelta-sola,32.5:guardado-1920,38.8:colores,41:cerrada" 43 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM"
   wait
   k="$o/kms.txt"; sed 's/^/   kms: /' "$k" | cut -c1-110
   si "sale con 0" test "$(cat $o/salio)" = 0
@@ -156,33 +162,42 @@ if [[ " $partes " == *" ventana "* ]]; then
   si "sin CTM no se pide la matriz de color" nocontiene "$k" " ctm "
   si "al cerrarse la rocola, los colores de fabrica (para la consola)" bash -c "tail -1 '$k' | grep -q ' fabrica$'"
   b="$d/rocola_os_bitacora.txt"
-  si "la bitacora: abierta, la prueba sin contestar, la vuelta, lo guardado y los colores" bash -c "grep -qF '[ventana] Ctrl+F4 abierta' '$b' && grep -qF 'nadie contesto en 15 s' '$b' && grep -qF 'vuelve a 1024x768@75' '$b' && grep -qF 'guardado: 1920x1080@60' '$b' && grep -qF 'colores guardados: brillo 25' '$b'"
+  si "la bitacora: abierta, la prueba sin contestar, la vuelta, lo guardado y los colores" bash -c "grep -qF '[ventana-unica] Ctrl+F3 (la ventana unica) abierta' '$b' && grep -qF 'nadie contesto en 15 s' '$b' && grep -qF 'vuelve a 1024x768@75' '$b' && grep -qF 'guardado: 1920x1080@60' '$b' && grep -qF 'colores guardados: brillo 25' '$b'"
   si "la rocola sigue: el apagado de siempre (WindowsShutDown, rocola_estado.txt borrado)" bash -c "grep -q '	closed Form1.Rocola. WindowsShutDown$' '$o/traza.txt' && [ ! -e '$d/rocola_estado.txt' ]"
   si "rocola_error.txt sin fallos de Rocola OS" nocontiene "$d/rocola_error.txt" "Rocola OS"
   for f in ventana-1024 prueba-15s vuelta-sola guardado-1920 colores cerrada; do guarda_captura "$o/$f.png" "$f.png"; done
 fi
 
 if [[ " $partes " == *" teclado "* ]]; then
-  echo "== teclado (lo mismo sin raton: Tab, las flechas, Intro; asi se maneja tambien en la prueba de QEMU)"
+  echo "== teclado (lo mismo sin raton: Ctrl+AvPag, Tab, las flechas, Intro; asi se maneja tambien en la prueba de QEMU)"
   d=$(datos teclado); o="$W/teclado"
-  # Ctrl+F4 (el foco en la pestana); Tab, Tab: la barra de la resolucion; Fin: la mas grande (1920x1080, sus hercios mas altos: 60);
-  # Tab (los hercios), Tab («Probar»), Intro: cambia y pregunta, con el foco en «No»; Tab («Si»), Intro: guardado.
-  # El foco vuelve a la barra de la resolucion; Tab (los hercios), Tab («Volver a lo automatico»: «Probar» esta en gris), Tab (el brillo),
-  # tres veces derecha: brillo 3; y Escape.
-  # (con las pestanas Sonido y Archivos, dos Tab mas desde la primera pestana hasta la barra; salida-audio, 21-11-2026: con la pestana Sonido,
-  # otro mas; el 27-11-2026 el navegador se quito y con la pestana Spotify son 5 Tab: Pantalla, Sonido, Spotify y Archivos; con la pestana Imagen, 6;
-  # con la pestana Cadena de la cadena de sonido nueva, 27-11-2026, 7; con la cadena nueva la unica, 28-11-2026, la pestana Billar siempre: 8)
-  P="6:17+115,7:9,7.1:9,7.2:9,7.3:9,7.45:9,7.6:9,7.7:9,7.75:9,7.8:35,8.05:9,8.3:9,8.6:13,11:9,11.4:13,13:9,13.2:9,13.4:9,13.6:39,13.8:39,14:39,16:27"
-  abre teclado "$d" "$P" "10:teclado-pregunta,15:teclado-guardado" 19 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM"
+  # SOLO teclas, sin «toca:» y sin ROCOLA_VENTANA_UNICA_VA (la ventana se abre en Sonido, la primera seccion): Ctrl+F3; Ctrl+AvPag seis veces
+  # (Sonido, Bocinas, Billar, Spotify, Cielo, Pantalla, Equipo); el foco empieza sin nada: Tab, Tab (las pestanas «El monitor» y «La rocola»), Tab
+  # (el primer tamano: 1920 x 1080); Intro lo elige (la hoja se rehace y el foco se pierde: los Tab vuelven a empezar de las pestanas); Tab x8
+  # (pestanas, los tres tamanos, los dos hercios -60 y 50- y «Probar 15 segundos»), Intro: cambia y pregunta, con el foco en «No»; Tab («Si»), Intro:
+  # guardado. Otra vez sin foco: Tab x9 (pestanas, tamanos, hercios, «Volver a lo automatico» -«Probar» esta en gris- y el brillo), tres veces la flecha
+  # derecha: brillo 3; y Escape.
+  P="6:17+114,$(veces 7 0.25 6 17+34),$(veces 9 0.25 3 9),10.2:13,$(veces 11.2 0.25 8 9),13.5:13,15.3:9,15.8:13,$(veces 18 0.25 9 9),$(veces 20.5 0.2 3 39),22.5:27"
+  abre teclado "$d" "$P" "14.6:teclado-pregunta,17.3:teclado-guardado,20.4:teclado-brillo" 24 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM" ROCOLA_VENTANA_UNICA_VA=
   k="$o/kms.txt"; sed 's/^/   kms: /' "$k" | cut -c1-110
   si "sale con 0" test "$(cat $o/salio)" = 0
-  si "con Tab, Fin, Tab, Tab e Intro: la prueba de 1920x1080@60 (la captura de la pregunta mide 1920x1080)" bash -c "grep -q ' modo 1920x1080@60$' '$k' && [ \"\$(medida $o/teclado-pregunta.png)\" = 1920x1080 ]"
+  si "con Ctrl+AvPag x6, Tab x3, Intro (el tamano 1920), Tab x8 e Intro («Probar»): la prueba de 1920x1080@60 (la captura de la pregunta mide 1920x1080)" bash -c "grep -q ' modo 1920x1080@60$' '$k' && [ \"\$(medida $o/teclado-pregunta.png)\" = 1920x1080 ]"
   si "con Tab e Intro en la pregunta («Si»): guardado modo=1920x1080@60 y no vuelve a 1024x768" bash -c "grep -qx 'modo=1920x1080@60' '$d/rocola_pantalla.txt' && [ \$(grep -c ' modo ' '$k') = 2 ]"
-  si "con Tab, Tab, Tab y tres veces la flecha derecha: brillo=3 guardado, y su tabla en la tarjeta" bash -c "grep -qx 'brillo=3' '$d/rocola_pantalla.txt' && [ \"\$(grep ' gamma 256 ' '$k' | tail -1 | cut -d' ' -f5-)\" = \"\$(env ROCOLA_DATOS='$W/o' ROCOLA_PANTALLA=fuera:64x64 timeout 60 ${RX[*]} --prueba-pantalla tabla 256 3 100 100 0 2>/dev/null | grep -v '^Pantalla: ' | head -3 | tr '\n' ' ' | sed 's/ \$//')\" ]"
+  si "con Tab x9 (hasta el brillo) y tres veces la flecha derecha: brillo=3 guardado, y su tabla en la tarjeta" bash -c "grep -qx 'brillo=3' '$d/rocola_pantalla.txt' && [ \"\$(grep ' gamma 256 ' '$k' | tail -1 | cut -d' ' -f5-)\" = \"\$(env ROCOLA_DATOS='$W/o' ROCOLA_PANTALLA=fuera:64x64 timeout 60 ${RX[*]} --prueba-pantalla tabla 256 3 100 100 0 2>/dev/null | grep -v '^Pantalla: ' | head -3 | tr '\n' ' ' | sed 's/ \$//')\" ]"
   b="$d/rocola_os_bitacora.txt"
   si "la bitacora dice los modos del monitor al arrancar (7, el automatico con *)" bash -c "grep -qF 'modos del monitor (7): 1920x1080@60 1920x1080@50 1280x1024@75 1280x1024@60 1024x768@75* 1024x768@60 800x600@60' '$b'"
   si "rocola_error.txt sin fallos de Rocola OS" nocontiene "$d/rocola_error.txt" "Rocola OS"
   guarda_captura "$o/teclado-pregunta.png" "teclado-pregunta.png"
+  # LAS MISMAS TECLAS QUE MANDA Qemu/pantalla.py (la prueba del sistema entero, que aqui no se puede correr): Ctrl+F3, Ctrl+AvPag x6, Tab x3 (el primer tamano), derecha
+  # (el siguiente: el de al lado MAS GRANDE que el de ahora, 1280 x 1024), Intro (lo elige; el foco se pierde), Tab x8 (pestanas, tres tamanos, dos hercios -75 y 60- y
+  # «Probar 15 segundos»), Intro (cambia y pregunta, con el foco en «No»), Tab («Si»), Intro. Aqui las cuentas salen de la lista de este monitor simulado, como alla de la
+  # bitacora del monitor de QEMU.
+  d=$(datos teclado2); o="$W/teclado2"
+  P="6:17+114,$(veces 7 0.25 6 17+34),$(veces 9 0.25 3 9),10.2:39,11:13,$(veces 12 0.25 8 9),14.5:13,16.3:9,16.8:13"
+  abre teclado2 "$d" "$P" "15.6:teclado2-pregunta,18.5:teclado2-guardado" 21 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM" ROCOLA_VENTANA_UNICA_VA=
+  k="$o/kms.txt"; sed 's/^/   kms: /' "$k" | cut -c1-110
+  si "con las teclas de la prueba de QEMU (Tab x3, derecha, Intro, Tab x8, Intro): se prueba 1280x1024@75 (la captura de la pregunta mide 1280x1024)" bash -c "grep -q ' modo 1280x1024@75$' '$k' && [ \"\$(medida $o/teclado2-pregunta.png)\" = 1280x1024 ]"
+  si "con Tab e Intro en la pregunta: guardado modo=1280x1024@75 y no vuelve a 1024x768" bash -c "grep -qx 'modo=1280x1024@75' '$d/rocola_pantalla.txt' && [ \$(grep -c ' modo ' '$k') = 2 ]"
 fi
 
 if [[ " $partes " == *" arranque "* ]]; then
@@ -218,11 +233,11 @@ if [[ " $partes " == *" caidas "* ]]; then
 fi
 
 if [[ " $partes " == *" malo "* ]]; then
-  echo "== malo (el controlador no acepta el modo guardado, ni uno que se prueba)"
+  echo "== malo (Equipo -> El monitor: el controlador no acepta el modo guardado, ni uno que se prueba)"
   d=$(datos malo); o="$W/malo"
   printf 'modo=1920x1080@60\n' > "$d/rocola_pantalla.txt"
-  # 1280x1024 es la del medio de las tres de la barra; 60 Hz la de la izquierda de las dos de esa resolucion
-  abre malo "$d" "6:17+115,8:clic:276:293,9:clic:73:383,10:clic:276:434" "12:no-se-pudo" 14 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="${SIM/falla=1280x1024@60/falla=1280x1024@60/1920x1080@60}"
+  # 1280x1024 es el del medio de los tres tamanos («Tamaño» opcion 1); sus hercios, 75 y 60: 60 es la opcion 1 de «Hercios»
+  abre malo "$d" "6:17+114,8:toca:Unica:Tamaño:1,9:toca:Unica:Hercios:1,10:toca:Unica:Probar 15 segundos" "12:no-se-pudo" 14 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="${SIM/falla=1280x1024@60/falla=1280x1024@60/1920x1080@60}"
   k="$o/kms.txt"; sed 's/^/   kms: /' "$k" | cut -c1-110
   si "al abrir: el guardado no se acepta y queda lo automatico" bash -c "sed -n 1p '$k' | grep -q ' falla 1920x1080@60$' && sed -n 2p '$k' | grep -q ' modo 1024x768@75$'"
   si "lo guardado: modo=auto y modo_malo con el porque" bash -c "grep -qx 'modo=auto' '$d/rocola_pantalla.txt' && grep -qF 'modo_malo=1920x1080@60: el controlador no lo acepta' '$d/rocola_pantalla.txt'"
@@ -243,27 +258,27 @@ fi
 if [[ " $partes " == *" lista "* ]] || [[ " $partes " == *" apagada "* ]]; then
   for v in lista apagada; do
     [[ " $partes " == *" $v "* ]] || continue
-    echo "== $v (Rocola OS sin la funcion «pantalla»: Ctrl+F4 abre la ventana, la hojita en gris diciendo por que)"
+    echo "== $v (Rocola OS sin la funcion «pantalla»: Ctrl+F3 abre la ventana unica en Equipo, los mandos del monitor en gris diciendo por que)"
     d=$(datos $v)
-    if [ $v = lista ]; then abre $v "$d" "6:17+115" "8:$v" 10 TERM ROCOLA_OS=vida,red ROCOLA_KMS_SIMULADO="$SIM"
+    if [ $v = lista ]; then abre $v "$d" "6:17+114" "8:$v" 10 TERM ROCOLA_OS=vida,red ROCOLA_KMS_SIMULADO="$SIM"
     else printf 'spotify=0\npantalla=0\n' > "$d/rocola_os.txt"; printf 'modo=1920x1080@60\nbrillo=25\n' > "$d/rocola_pantalla.txt"; cp "$d/rocola_pantalla.txt" "$W/apagada-antes.txt"
-         abre $v "$d" "6:17+115" "8:$v" 10 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM"; fi
+         abre $v "$d" "6:17+114" "8:$v" 10 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM"; fi
     si "$v: ni el KMS simulado ni nada de la pantalla (sin kms.txt; la pantalla de siempre)" bash -c "[ ! -e '$W/$v/kms.txt' ] && grep -q 'Pantalla: 1024x768 fuera de pantalla' '$W/$v/salida.txt'"
     if [ $v = lista ]; then si "$v: no escribe rocola_pantalla.txt" nohay "$d/rocola_pantalla.txt"
     else si "$v: rocola_pantalla.txt no se toca" cmp -s "$d/rocola_pantalla.txt" "$W/apagada-antes.txt"; fi
-    si "$v: Ctrl+F4 abre la ventana" contiene "$d/rocola_os_bitacora.txt" "[ventana] Ctrl+F4 abierta"
+    si "$v: Ctrl+F3 abre la ventana unica" contiene "$d/rocola_os_bitacora.txt" "[ventana-unica] Ctrl+F3 (la ventana unica) abierta"
     guarda_captura "$W/$v/$v.png" "$v.png"
   done
 fi
 
 if [[ " $partes " == *" sin "* ]]; then
-  echo "== sin ROCOLA_OS: Ctrl+F4 no hace nada y nada se lee ni se pone (XP tal cual)"
+  echo "== sin ROCOLA_OS: Ctrl+F4 ya no abre nada, y con Ctrl+F3 nada del monitor se lee ni se pone (XP tal cual)"
   d=$(datos sin); rm -f "$d/rocola_os.txt"; printf 'modo=1920x1080@60\nbrillo=25\n' > "$d/rocola_pantalla.txt"; cp "$d/rocola_pantalla.txt" "$W/sin-antes.txt"
   abre sin "$d" "6:17+115,7:67" "8:sin" 10 TERM ROCOLA_KMS_SIMULADO="$SIM"
   # (28-11-2026: la cadena, la medida y la salida nuevas van tambien sin ROCOLA_OS: su latido y su bitacora si salen; de la pantalla, nada)
   si "sin: ni KMS simulado ni nada de la pantalla de Rocola OS (sin kms.txt, nada de [pantalla] en la bitacora, de RocolaOs en la traza solo el latido de la cadena nueva)" bash -c "[ ! -e '$W/sin/kms.txt' ] && ! grep -qF '[pantalla]' '$d/rocola_os_bitacora.txt' 2>/dev/null && ! grep RocolaOs '$W/sin/traza.txt' | grep -qv 'RocolaOs:latido'"
   si "sin: rocola_pantalla.txt no se toca (aunque diga 1920x1080) y la pantalla es la de siempre" bash -c "cmp -s '$d/rocola_pantalla.txt' '$W/sin-antes.txt' && grep -q 'Pantalla: 1024x768 fuera de pantalla' '$W/sin/salida.txt'"
-  si "sin: con Ctrl+F4 ninguna hoja (la captura es la pantalla de la rocola)" bash -c "! grep -q 'dialogo' '$W/sin/traza.txt'"
+  si "sin: Ctrl+F4 ya no abre ninguna hoja (la captura es la pantalla de la rocola)" bash -c "! grep -q 'dialogo' '$W/sin/traza.txt'"
   # y contra la referencia congelada: la misma escena (Ctrl+F4 a los 6 s, una moneda a los 7 y Ctrl+Alt+Q tres veces, como «cierreq»: con SIGTERM la referencia en JIT y este en NativeAOT no cierran igual, por eso el nivel 0 no corre «sigterm» en NativeAOT) con corre.sh
   if [ -f "$REF/rocola-xp.dll" ]; then
     VW="$W/v"; mkdir -p "$VW"
@@ -277,6 +292,12 @@ if [[ " $partes " == *" sin "* ]]; then
     tail -1 "$W/sin-compara.txt" | sed 's/^/   /'
     si "sin: la escena contra la referencia congelada (Ctrl+F4, moneda y Ctrl+Alt+Q x3): IGUAL" test $rc = 0
   else echo "NO    sin la referencia con trazas ($REF): no se compara"; mal=$((mal + 1)); fi
+  # y con Ctrl+F3 (la ventana unica) en Equipo, sin ROCOLA_OS: se intenta tocar el tamano y probarlo y no pasa nada (ni KMS simulado, ni nada guardado)
+  d=$(datos sinf3); rm -f "$d/rocola_os.txt"; printf 'modo=1920x1080@60\nbrillo=25\n' > "$d/rocola_pantalla.txt"; cp "$d/rocola_pantalla.txt" "$W/sinf3-antes.txt"
+  abre sinf3 "$d" "6:17+114,8:toca:Unica:Tamaño:0,9:toca:Unica:Probar 15 segundos,10.5:27" "9.5:sinf3" 12 TERM ROCOLA_KMS_SIMULADO="$SIM"
+  si "sin, con Ctrl+F3: ni KMS simulado ni nada de la pantalla (sin kms.txt, nada de [pantalla] en la bitacora), la pantalla es la de siempre" bash -c "[ ! -e '$W/sinf3/kms.txt' ] && ! grep -qF '[pantalla]' '$d/rocola_os_bitacora.txt' 2>/dev/null && grep -q 'Pantalla: 1024x768 fuera de pantalla' '$W/sinf3/salida.txt'"
+  si "sin, con Ctrl+F3: rocola_pantalla.txt no se toca (aunque diga 1920x1080)" cmp -s "$d/rocola_pantalla.txt" "$W/sinf3-antes.txt"
+  guarda_captura "$W/sinf3/sinf3.png" "sinf3-sin-rocola-os.png"
   guarda_captura "$W/sin/sin.png" "sin-rocola-os.png"
 fi
 

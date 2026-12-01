@@ -1,5 +1,6 @@
 #!/bin/bash
-# LA PRUEBA DEL GESTOR DE ARCHIVOS DE CTRL+F4 (fase 11, grupo archivos: RocolaOs/RocolaOs.Archivos*.cs y RocolaOs.Papelera.cs;
+# LA PRUEBA DEL GESTOR DE ARCHIVOS DE LA VENTANA UNICA DE AJUSTES (Ctrl+F3 -> Archivos: RocolaOs/RocolaOs.UnicaArchivos.cs, tres pestanas: Datos, Memoria USB,
+# Papelera; antes la hoja Archivos de Ctrl+F4, ya borrada). Fase 11, grupo archivos: RocolaOs/RocolaOs.Archivos*.cs y RocolaOs.Papelera.cs;
 # FASE11_navegador-archivos.md; antes tambien probaba el navegador y las descargas, que se quitaron el 27-11-2026). Con datos INVENTADOS
 # (los de partida de las escenas de ventanas, DATOS0), una memoria USB DE MENTIRA (una carpeta: ROCOLA_ARCHIVOS_USB) y llaves de mentira;
 # fuera de pantalla y sin sonido. NADA de esto es el A4.
@@ -8,6 +9,7 @@
 #   W: la carpeta de trabajo (de fabrica /root/rocola-trabajo/fase11/archivos/prueba); se rehace en cada corrida
 #   CAPTURAS: donde se copian las capturas que se ensenan (de fabrica, ninguna)
 #   DATOS0
+export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la ventana unica; inofensivo)
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
@@ -44,7 +46,7 @@ fi
 
 # ------------------------------------------------------------------ las escenas (la rocola entera fuera de pantalla)
 # (la moneda en el «5», la de un teclado sin rocola_teclas.txt: la de DATOS0 es la «C», que se comeria la «c» de lo que se escribe en la
-# lista de Ctrl+F4, que cuenta monedas como Ctrl+F3)
+# lista de la ventana, que cuenta monedas como Ctrl+F3)
 datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/; printf 'spotify=0\n' > "$d/rocola_os.txt"; sed -i 's/^moneda=.*/moneda=53/' "$d/rocola_teclas.txt"; echo "$d"; }
 abre() {
   local n="$1" d="$2" pulsa="$3" caps="$4" seg="$5" sen="$6"; shift 6
@@ -52,7 +54,7 @@ abre() {
   local c=""; IFS=',' read -ra L <<< "$caps"
   for x in "${L[@]}"; do [ -z "$x" ] && continue; c="$c,${x%%:*}:$o/${x#*:}.png"; done; c="${c#,}"
   ( cd "$d" && exec env ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=null ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA="$c" \
-      ROCOLA_CAPTURA_SALE=0 "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
+      ROCOLA_CAPTURA_SALE=0 ROCOLA_VENTANA_UNICA_VA=archivos "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
   local p=$!
   echo $p > "$o/pid"
   if [ "$sen" != NADA ]; then sleep "$seg"; kill -"$sen" $p 2>/dev/null; fi
@@ -69,11 +71,12 @@ usb() {
   echo "$u"
 }
 
-# Coordenadas (1024x768): la ventana de Ctrl+F4 en (29,2), su cliente desde (32,31); las pestanas Pantalla, Sonido y Archivos en
-# (712,54), (818,54) y (924,54); la pagina desde (32,127). Archivos: «Datos de la rocola» (137,148), «Papelera» (323,148), la 1a USB
-# (509,148) (en la papelera los botones son Ver, -, Devolver, -, Borrar ya, Vaciar papelera); la lista, renglon k
-# en y = 235 + 24k (la lista se desplaza al elegir: los renglones de abajo salen de las capturas); los botones Abrir (113,620), Subir (246,620), Copiar (409,620), Renombrar (587,620), Borrar (735,620), Archivo nuevo
-# (888,620). El editor (920x660) con su cliente desde (52,67): Guardar (184,691), Mostrar (420,691), Cerrar (840,691).
+# Como se maneja (1024x768; la ventana unica se abre directo en la seccion Archivos, ROCOLA_VENTANA_UNICA_VA): las pestanas por su nombre
+# (UnicaPestana0 «Datos», UnicaPestana1 «Memoria USB», UnicaPestana2 «Papelera»), los botones por su texto («toca:Unica:Copiar a los datos», «Renombrar»,
+# «Borrar», «Archivo nuevo», «Ver», «Devolver a su sitio», «Vaciar la papelera»; el primero cambia de texto: «Abrir» en los datos, «Ver» en la USB y la
+# papelera) y los renglones de la lista con el teclado: «toca:UnicaLista» (da el foco), y la lista salta al renglon cuyo nombre empieza con lo que se
+# escribe (como el Explorador) o con Inicio (36) al primero; Intro abre. Los dialogos (la confirmacion, el editor) por sus nombres: ConfirmaSi, ConfirmaNo,
+# EditorMuestra; el nombre que se pide y el editor, escribiendo y con Intro / Ctrl+S / Esc.
 if [[ " $partes " == *" archivos "* ]]; then
   echo "== archivos (ver, copiar de la USB, la llave tapada y «Mostrar», un archivo nuevo con el teclado, renombrar, borrar a la papelera y devolver; vaciar la papelera con y sin confirmar)"
   d=$(datos archivos); u=$(usb archivos); o="$W/archivos"; f="$W/FUERA-archivos"
@@ -82,19 +85,23 @@ if [[ " $partes " == *" archivos "* ]]; then
   # dos para tirar a la papelera: un texto y una llave (0600)
   echo "de internet" > "$d/0_bajado.txt"
   printf 'token=TOKENBAJADODEPRUEBA-0123456789\n' > "$d/0_token_bajado.txt"; chmod 600 "$d/0_token_bajado.txt"
-  P="6:17+115,8:clic:924:54,10:clic:509:148"
-  P="$P,12:clic:300:331,12.5:clic:409:620,14:clic:300:307,14.5:clic:409:620,16:clic:300:259,16.5:clic:113:620"
-  P="$P,18:clic:137:148,$(escribe 19 0.12 rocola_spotify_a),21.5:13,23.5:clic:420:691,25:9,25.3:13,27:27"
-  P="$P,28:clic:888:620,$(escribe 29 0.12 rocola_genius.txt),32:13,$(escribe 33 0.12 "$GENIUS_PRUEBA"),36.5:17+83,37.5:27"
-  P="$P,38.5:clic:300:283,$(escribe 39 0.12 notas),39.8:clic:587:620,40.8:8,41:8,41.2:8,41.4:8,$(escribe 41.6 0.12 2.txt),42.5:13"
-  P="$P,43.5:clic:735:620,45:9,45.3:13"
+  # (la lista salta al nombre que se escribe: «rocola_spotify_a» -la llave de la API- y «rocola_spotify.» -la de Soloist-, «grande», «notas», «0_bajado», «0_token»)
+  P="6:17+114,8:toca:UnicaPestana1"
+  P="$P,10.5:toca:UnicaLista,$(escribe 11 0.12 rocola_spotify_a),13.5:toca:Unica:Copiar a los datos"
+  P="$P,15.5:toca:UnicaLista,$(escribe 16 0.12 rocola_spotify.),18.5:toca:Unica:Copiar a los datos"
+  P="$P,20:toca:UnicaLista,$(escribe 20.5 0.12 grande),21.8:toca:Unica:Ver"
+  P="$P,23.5:toca:UnicaPestana0,25:toca:UnicaLista,$(escribe 25.5 0.12 rocola_spotify_a),27.8:13,29.5:toca:EditorMuestra,31.2:toca:ConfirmaSi,33.5:27"
+  P="$P,34.5:toca:Unica:Archivo nuevo,$(escribe 35.5 0.12 rocola_genius.txt),39:13,$(escribe 40.5 0.12 "$GENIUS_PRUEBA"),43.8:17+83,46.5:27"
+  P="$P,47.5:toca:UnicaLista,$(escribe 48 0.12 notas),49.5:toca:Unica:Renombrar,50.8:8,51:8,51.2:8,51.4:8,$(escribe 51.7 0.12 2.txt),52.8:13"
+  P="$P,54:toca:Unica:Borrar,56:toca:ConfirmaSi"
   # la papelera: notas2.txt, devolver. 0_bajado.txt y la llave, a la papelera
-  P="$P,47:clic:323:148,49:clic:300:235,49.5:clic:409:620"
-  P="$P,52:clic:137:148,54:clic:300:307,57:clic:735:620,58.5:9,58.8:13,60:clic:300:307,60.5:clic:735:620,62:9,62.3:13"
+  P="$P,58.5:toca:UnicaPestana2,60.5:toca:UnicaLista,61:36,61.5:toca:Unica:Devolver a su sitio"
+  P="$P,64:toca:UnicaPestana0,65.5:toca:UnicaLista,$(escribe 66 0.12 0_bajado),67.5:toca:Unica:Borrar,69:toca:ConfirmaSi"
+  P="$P,70.5:toca:UnicaLista,$(escribe 71 0.12 0_token),72.5:toca:Unica:Borrar,74:toca:ConfirmaSi"
   # la papelera con las dos: ver la llave (tapada, sin «Mostrar»); vaciar: primero «No» (Intro con el foco en No), luego «Sí»
-  P="$P,64:clic:323:148,66:clic:300:235,66.5:clic:113:620,69:27,70:clic:888:620,71.5:13,73:clic:888:620,74:9,74.3:13,77:27"
-  abre archivos "$d" "$P" "9.5:archivos-datos,11.5:archivos-usb,13.5:archivos-copiada,17.5:archivos-grande,23:llave-tapada,24.5:mostrar-confirma,26.5:llave-mostrada,31.5:nombre-nuevo,37:genius-guardada,44.5:borrar-confirma,46.5:archivos-borrado,48.5:papelera,51:papelera-devuelto,53.5:datos-con-bajados,59.5:bajado-tirado,65.5:papelera-llena,68:papelera-llave-tapada,71:vaciar-confirma,72.5:vaciar-no,76:papelera-vacia" \
-    80 TERM ROCOLA_OS=archivos ROCOLA_ARCHIVOS_USB="$u"
+  P="$P,76:toca:UnicaPestana2,78:toca:UnicaLista,$(escribe 78.5 0.12 0_token),80:toca:Unica:Ver,82.5:27,83.5:toca:Unica:Vaciar la papelera,85.5:13,87:toca:Unica:Vaciar la papelera,88.5:toca:ConfirmaSi,91.5:27"
+  abre archivos "$d" "$P" "7:archivos-datos,10.2:archivos-usb,15:archivos-copiada,23:archivos-grande,29:llave-tapada,30.5:mostrar-confirma,32.5:llave-mostrada,38.5:nombre-nuevo,45:genius-guardada,55:borrar-confirma,57.5:archivos-borrado,59.5:papelera,62.8:papelera-devuelto,64.8:datos-con-bajados,70:bajado-tirado,77.5:papelera-llena,81.8:papelera-llave-tapada,84.5:vaciar-confirma,86:vaciar-no,90.5:papelera-vacia" \
+    94 TERM ROCOLA_OS=archivos ROCOLA_ARCHIVOS_USB="$u"
   b="$d/rocola_os_bitacora.txt"
   si "sale con 0" test "$(cat $o/salio)" = 0
   CAPS="archivos-datos archivos-usb archivos-copiada archivos-grande llave-tapada mostrar-confirma llave-mostrada nombre-nuevo genius-guardada borrar-confirma archivos-borrado papelera papelera-devuelto datos-con-bajados bajado-tirado papelera-llena papelera-llave-tapada vaciar-confirma vaciar-no papelera-vacia"
@@ -117,9 +124,9 @@ fi
 
 # ------------------------------------------------------------------ sin ROCOLA_OS: nada
 if [[ " $partes " == *" sin "* ]]; then
-  echo "== sin (sin ROCOLA_OS: Ctrl+F4 no hace nada; ni las USB)"
+  echo "== sin (sin ROCOLA_OS: Ctrl+F4 ya no abre nada y la ventana unica no toca los archivos de la rocola; ni las USB)"
   d=$(datos sin); u=$(usb sin); o="$W/sin"; mkdir -p "$o"
-  abre sin "$d" "6:17+115,8:clic:924:54,10:clic:276:333" "9:sin-ctrlf4" 13 TERM ROCOLA_ARCHIVOS_USB="$u"
+  abre sin "$d" "6:17+115,7:17+114,9:toca:UnicaPestana1,11:toca:UnicaPestana2,13:27" "10:sin-ctrlf4" 15 TERM ROCOLA_ARCHIVOS_USB="$u"
   si "sale con 0" test "$(cat $o/salio)" = 0
   si "nada de los archivos en la bitacora (desde el 28-11-2026 el sonido la escribe tambien sin ROCOLA_OS)" bash -c "! grep -qF '[archivos]' '$d/rocola_os_bitacora.txt' 2>/dev/null"
 fi

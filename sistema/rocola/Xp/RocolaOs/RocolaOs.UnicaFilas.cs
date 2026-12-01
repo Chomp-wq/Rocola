@@ -416,6 +416,7 @@ namespace Rocola
                 {
                     int k = i;
                     UnicaRenglon r = new UnicaRenglon(u.FDes, u.FDes, elegible);
+                    ((IPieza)r).Caja.Name = "Unica:" + Nombre + ":" + k;   // (para las pruebas: ROCOLA_PULSA «toca:Unica:lista:2» elige el tercer renglon visible)
                     if (elegible) r.Elige += delegate { try { Pon(k); if (U != null) U.Cambio(); } catch (Exception ex) { RocolaOs.Falla("ventana-unica", "la lista «" + Nombre + "»", ex); } Refresca(); };
                     rs[i] = r; padre.Controls.Add(r);
                 }
