@@ -26,6 +26,7 @@ namespace Rocola
             {
                 PantallaRocola.EnsenaFlecha();
                 v = new UnicaVentana(this);
+                RocolaOsRed.Arranca();   // (la prueba de internet cada 30 s: solo existe con la ventana abierta)
                 EmpiezaGuardadoAlMomento();
                 v.Dlg.TeclaAntes += v.AlTecla;
                 v.Dlg.TeclaArribaAntes += v.AlTeclaArriba;
@@ -46,6 +47,7 @@ namespace Rocola
             catch (Exception ex) { RocolaOs.Falla("ventana-unica", "Ctrl+F3", ex); }
             finally
             {
+                try { RocolaOsRed.Para(); } catch { }
                 try { if (v != null) v.Dispose(); } catch { }
                 try { PantallaRocola.EscondeFlecha(); } catch { }
                 maintMode = wasMaint;
@@ -361,8 +363,8 @@ namespace Rocola
             }
 
             // ---------------------------------------------------------------- las luces de estado (cada 2 s)
-            // Sonido: la salida nueva con tarjeta abierta y sin caida. Internet: lo que ya sabe la rocola (el clima fresco o la API de Spotify sin
-            // «sin red»); si no sabe nada, «sin dato» (no hay una prueba de red barata en el programa). Spotify: encendido y con Soloist emparejado.
+            // Sonido: la salida nueva con tarjeta abierta y sin caida. Internet: RocolaOsRed.Estado() (el enlace y la ruta, lo que ya saben el clima y Spotify
+            // y, con la ventana abierta, una prueba de conexion cada 30 s). Spotify: encendido y con Soloist emparejado.
             // Sistema: el numero del programa (VersionRocolaOs).
             internal void Luces()
             {
@@ -376,13 +378,7 @@ namespace Rocola
                 }
                 catch { }
                 UnicaLuz li = UnicaLuz.Ninguna; string ti = "Internet: sin dato";
-                try
-                {
-                    RocolaOsClima c = RocolaOsCielo.ClimaGuardado;
-                    bool clima = c != null && !c.Forzado && c.Tipo != RocolaOsClimaTipo.SinSaber && c.Medida != DateTime.MinValue && Math.Abs((DateTime.UtcNow - c.Medida).TotalMinutes) < 40;
-                    if (RocolaOsSpotifyCatalogoApi.SinRed) { li = UnicaLuz.Aviso; ti = "Internet: sin conexión"; }
-                    else if (clima || (RocolaOsSpotify.Encendido && RocolaOsSpotifyCatalogoApi.HayLlave)) { li = UnicaLuz.Bien; ti = "Internet: conectada"; }
-                }
+                try { RocolaOsRed.Dato di = RocolaOsRed.Estado(); li = di.Luz; ti = di.Texto; if (TextoGdi.Mide(ti, fDes).Width > 128) { ti = ti.Replace("Internet: ", ""); ti = char.ToUpperInvariant(ti[0]) + ti.Substring(1); } /* (en la columna no cabe: «Sin conexión») */ }   // (RocolaOs.Red.cs: el enlace, lo que saben los clientes y, con la ventana abierta, una prueba cada 30 s)
                 catch { }
                 UnicaLuz lp = UnicaLuz.Ninguna; string tp = "Spotify: apagado";
                 try
