@@ -1,0 +1,106 @@
+# La ventana unica de ajustes (Ctrl+F3): la propuesta
+
+Peticion del dueno del 1-12-2026: una sola ventana en vez de Ctrl+F3 (la de XP) y Ctrl+F4 (la de Rocola OS), mejor repartida,
+mas clara, lo mas facil posible y sin lo viejo. Al terminar se borran las dos de hoy.
+
+**Estado: PROPUESTA PRESENTADA, ESPERA LA APROBACION DEL DUENO. Nada programado.**
+Maqueta: artefacto `RwWWKMmDHaPK7YicbKeG12` (copia en `maqueta-ventana-unica.html`; las cuatro capturas de «hoy» no van en el repositorio).
+
+En esta carpeta:
+- `INVENTARIO_CTRL_F3.md`: cada mando de la ventana de XP (179), con su clave, su linea y si sirve.
+- `INVENTARIO_CTRL_F4.md`: cada mando de la ventana de Rocola OS (131 en las pestanas y unos 30 en hojas interiores).
+- `CAPTURAS_INDICE.md`: las 47 capturas de las hojas de hoy (los PNG se sacan otra vez con `ROCOLA_PULSA="S:clic:X:Y"`; no se guardan).
+
+## Lo que se propone
+
+Hoy: 2 ventanas, 13 pestanas, 32 hojas dentro de otras, unos 340 mandos.
+Propuesta: 1 ventana, 8 secciones, 14 hojas dentro de otras, unos 146 mandos.
+
+Misma medida (960x732 por dentro), mismos colores, tarjetas, interruptores, deslizadores y botones. Cambia:
+- las secciones van en una columna a la izquierda (168 px), con tres luces de estado abajo (sonido, internet, Spotify) y la version;
+- cada mando lleva UN renglon que dice que hace; nada de parrafos ni de avisos «Necesita: ...» entre pestanas;
+- todas las hojas interiores se abren y se cierran igual (boton «‹ Seccion» arriba; Esc vuelve un paso y desde una seccion cierra);
+- un solo «Dejar todo como de fabrica» (pregunta antes);
+- por dentro: las hojas se declaran como una tabla de mandos y se colocan solas (hoy todo son coordenadas a mano).
+
+### Las ocho secciones y de donde sale cada mando
+
+| Seccion | Mandos | Claves / origen |
+|---|---|---|
+| **Sonido** | Volumen de la rocola (deslizador) y Silencio | `volumen_db`, `volumen_mudo` (rocola_os.txt) |
+| | Modo noche; **Empieza a las (NUEVO)**; Cuanto se oye de noche; Probar ahora | `noche=`, `noche_desde=` + `noche_desde_min`, `noche_pct=`, `PruebaNoche()` |
+| | hoja «Graves y madrugada»: graves de noche, corte, madrugada (interruptor, %, hora), probar | `noche_graves=`, `noche_corte=`, `noche_madrugada=`, `noche_madrugada_pct=`, `noche_madrugada_desde=` |
+| | Saltar los silencios largos; Arreglar agudos y huecos de MP3 viejos; Tono parejo | `saltar_silencios=`, `agudos_mp3`, `tono_parejo` |
+| | hoja «Ecualizador» (10 bandas, Todo en 0, Oir sin ecualizador, la curva) | `eq_dueno=`, `eq_dueno_billar=` |
+| | hoja «La biblioteca» (la medida, las que peor suenan, copias repetidas) | `RocolaOs.MedidaFichaHoja.cs`, `RocolaOs.CadenaNuevaCopias.cs` |
+| **Bocinas** | Por donde sale el sonido (lista), Usar la elegida, Probar un pitido | `rocola_tarjeta.txt` (`RocolaOs.Salida.cs`) |
+| | Prueba de bocinas (izquierda, derecha, las dos, polaridad) | `SalaLocal.ProbarBocinas` |
+| | Calibrar: Volumen fijo de cada cancion, Tope de los picos (deslizadores) | `nivel_lufs`, `techo_dbtp` |
+| | hojas «Medir el convertidor» y «Ajustar el amplificador» | `RocolaOs.SalidaNuevaHojaMas.cs` |
+| **Billar** | Modo billar; Bajo virtual y cuanto | `local_auto=`, `billar_bajo_virtual`, `billar_bajo_virtual_db` |
+| | La curva: grave hondo, inclinacion, claridad en graves y en agudos | `billar_paso_alto`, `billar_inclinacion`, `billar_claridad_graves`, `billar_claridad_agudos` |
+| | hoja «Afinar con el celular» (punto, tocar las 8 bandas, lecturas, dBA/dBC, usar, borrar) | `billar_afina_1..8`, `billar_afina_pond`, `billar_afinacion` |
+| **Spotify** | **Spotify en la rocola (NUEVO)**; estado en dos renglones; hoja «Ver detalles» | `spotify` |
+| | **Cambiar por la de Spotify las que suenan peor (NUEVO)** | `calidad_spotify` |
+| | **Discos de Spotify en la pared (NUEVO)**; Paginas por letra | `pared`, `pared_paginas` |
+| | Vaciar la memoria de busquedas | `rocola_spotify_cache/` |
+| **Cielo** | Dia y noche: Cielo vivo; El sol; La luna (en su camino / en su sitio / sin luna); Nubes | `cielo` (y con el `cielo_sol`, `estrellas_anochecer`, `horizonte_hora`), `sol`, `luna_camino` + `luna_del_cielo=`, `nubes` |
+| | La aurora vibra; Reflejo de la aurora; La estrella en el cielo; Estrella en 3D; La estrella viaja | `aurora_vibra`, `reflejo_aurora=`, `luna=`, `estrella_3d=`, `luna_activa=` |
+| | Donde esta el bar (automatica, de la lista, a mano) | `ciudad_bar`, `bar_lat`, `bar_lon` |
+| | Clima y fiestas: El clima en el cielo; Relampagos; El clima en el escaparate | `clima` (y con el `lluvia`, `neblina`), `tormenta`, `clima_escaparate` |
+| | Fiestas en el cielo; Fuegos artificiales; Tus fechas y su lista | `fiestas` (y con ella `aurora_fiesta`, `horizonte_fiesta`, `fugaz_fiesta`, `escaparate_fiesta`), `fuegos`, `fechas_propias`, `rocola_fechas.txt` |
+| | Colores: el fondo toma el color de la portada y los cuatro de «Colores» | `fondo_portada=`, `portada_manda=`, `cielo_azul=`, `cielo_negro=`, `cielo_aire=` |
+| | Probar: «Ver como se veria» (hora, fecha, clima, 30 s) | `RocolaOs.VentanaImagen*.cs` |
+| **Pantalla** | La pared: portada enfocada, ficha rapida, pasar de pagina deslizando, letras con lupa | `portada_enfocada=`, `ficha_disco=`, `pagina_desliza=`, `letras_lupa=` |
+| | Dentro del disco: lista grande, lista transparente | `lista_grande=`, `canciones_transparentes=` |
+| | Vidrio que desenfoca; Pastillas y filo de vidrio | `vidrio_ficha`+`vidrio_franja`+`vidrio_lista`+`vidrio_buscador`; `vidrio_pastillas`+`vidrio_luz` |
+| | En reposo: esconder los discos y ensenar lo que suena; cola de 12; esconder los controles; la letra en el cielo | `muro_reposo=`+`estado_expandido=`, `cola_doce=`, `controles_reposo=`, `letra_cielo` |
+| | Lo que suena en grande; letra para leer de lejos; el color del genero | `suena_grande=`, `letra_lejos=`, `color_genero=` |
+| | El escaparate; lo mas pedido de la semana; buscador con portadas; la estrella de ayuda se mueve; la moneda que cae | `escaparate=`, `top_noche=`, `buscador_portadas=`, `asistente_animado=`, `moneda_cae=` |
+| **Equipo** | El monitor: tamano, hercios, probar 15 s; brillo, contraste, gamma, temperatura, saturacion | `rocola_pantalla.txt` |
+| | Calidad de la imagen (Alta / Media / Baja / Ligera); Medir este equipo; Diagnostico completo | `AplicaPresetGrafico` (los 6 efectos y los 13 ahorros) |
+| | Tipo de disco; Estado; **Dejar todo como de fabrica (NUEVO)** | `disco=` |
+| **Archivos** | Datos / Memoria USB / Papelera, como hoy | `RocolaOs.Archivos*.cs` |
+
+### Lista 1: lo que se quita
+- Q1 Los cinco mandos de las nebulosas (`nebulosas_cine=`, `cielo_profundo=`, `cielo_profundo_fuerza=`, el nivel `nieblas=`, `nebulosas`).
+- Q2 Unos cincuenta botones de rendimiento: los 13 ahorros, los 6 efectos x 3, «Solo Performance», «Aplicar lo recomendado», los 24/50/60 FPS. Queda «Calidad de la imagen».
+- Q3 Los perfiles de carga de caratulas (`caratulas_carga=`), `caratulas_jpeg=` y «Comparar perfiles».
+- Q4 Tres botones que no se podian pulsar («Siempre encendida», «A, la normal», «B, la del billar»).
+- Q5 Los repetidos: «Probar la noche», «Guardar el techo», «-1 dB / +1 dB / Silencio» como botones.
+- Q6 Cinco de los seis «como de fabrica».
+- Q7 La tarjeta «Tu biblioteca» de Ctrl+F3 y los avisos «se ajusta en Ctrl+F4».
+- Q8 Los parrafos largos y los 22 avisos «Necesita: ...».
+- Q9 «Probar que la ganancia es constante» y «Impares / Pares» del bajo virtual (queda en impares).
+- Q10 Las claves sin efecto: `billar_nuevo`, `cadena_nueva`, `salida_nueva`, `relleno_huecos`.
+
+### Lista 2: lo que queda fijo (59 interruptores de pulido, encendidos como vienen de fabrica)
+- F1 Al pedir (9): `turno=`, `marca_cola=`, `cola_portadas=`, `relevo=`, `cola_minutos=`, `vuelo_cola=`, `eq_sonando=`, `sin_creditos_invita=`, `avisos_claros=`.
+- F2 El cielo (12): `aurora_bandas=`, `ondas_suaves=`, `aurora_limpia=`, `colores_fluidos=`, `paleta_completa=`, `estrellas_finas=`, `vineta_suave=`, `cielo_suave=`, `colores_profundos=`, `lluvias_estrellas=`, `fugaz_festejo=`, `profundidad_pagina=`.
+- F3 La estrella (10): `luna_realista=`, `halo_lunar=`, `polvo_lunar=`, `luna_protagonista=`, `estela_estelar=`, `estrella_degradado=`, `estrella_refleja=`, `estrella_destello=`, `estrella_borde=`, `estrella_espejo=`.
+- F4 La interfaz (14): `halo_seleccion=`, `estado_transparente=`, `progreso_neon=`, `neon_intenso=`, `progreso_fluido=`, `canciones_cristal=`, `glass_capas=`, `transiciones_tacto=`, `interfaz_tramada=`, `portada_brillo=`, `guia_rojo=`, `textos_deslizantes=`, `hojeo_ligero=`, `caratulas_lod=`.
+- F5 Con su interruptor general (14): `cielo_sol` (y `cielo_por_hora=`), `estrellas_anochecer`, `horizonte_hora`; `aurora_fiesta`, `horizonte_fiesta`, `fugaz_fiesta`, `escaparate_fiesta`; `lluvia`, `neblina`; y cinco del vidrio (de siete a dos).
+
+Ojo al programarlo: «fijo» cambia lo que ve un dueno que tuviera alguno apagado. Se le pregunto en la maqueta (decision D2);
+«Calidad de la imagen» en Media, Baja o Ligera sigue pudiendo apagar lo que hoy apagan los presets (`estrella_espejo`, los ahorros).
+
+### Lista 3: mandos nuevos (ya existen como clave, hoy sin mando)
+N1 la hora de la noche · N2 `spotify` · N3 `calidad_spotify` · N4 `pared` · N5 todo de fabrica · N6 las tres luces de estado.
+
+### Decisiones que se le pidieron al dueno
+- D1 el reparto en ocho secciones y sus nombres;
+- D2 los 59 de pulido: fijos (recomendado) o juntos en una novena seccion «Ajustes finos»;
+- D3 las nebulosas: quitar sus mandos (recomendado) o dejar un interruptor apagado;
+- D4 el rendimiento: un solo mando (recomendado) o ademas una hoja «Por partes»;
+- D5 lo que quiera cambiar de las listas.
+
+## Para cuando se programe (notas de la revision)
+- La ventana de XP esta en `Codigo/` (`Form1.Ajustes.cs`, `Rendimiento.cs`, `PantallaVivaGpu.cs`, `FluidezAnimaciones.cs`, `HojasFondo.cs`,
+  `CaratulasAdaptativas.cs`, `AjustesVivos.cs`): al borrarla se mueve la base de los ganchos, como el 28-11-2026.
+- Las piezas (`Tarjeta`, `Deslizador`, `Interruptor`, `BotonPlano`) son clases anidadas de `Form1` en `Form1.Ajustes.cs` y las usa tambien
+  Ctrl+F4: hay que sacarlas a `Nativo/` antes de borrar ese archivo.
+- La rocola puede quedarse sin tarjeta grafica (`gpuEnabled = false`, `Codigo/Form1.Video.cs:892`): la ventana nueva lo dice en un renglon.
+- «Medir este equipo» y «Diagnostico completo» cierran la ventana, miden y la vuelven a abrir: se conserva.
+- Los ajustes viven en cuatro archivos (`rocola_config.txt`, `rocola_os.txt`, `rocola_pantalla.txt`, `rocola_tarjeta.txt`) y `rocola_fechas.txt`: no se mueven.
+- Pruebas que recorren las pestanas con Tab o con clics y habra que poner al dia: `pantalla`, `imagen`, `salida-audio`, `archivos`, `billar-nuevo`,
+  `cadena-nueva` (hoja), `spotify-xp` (hoja), `volumen`, `Qemu/pantalla.py`, y las capturas de `cielo-vidrio`.

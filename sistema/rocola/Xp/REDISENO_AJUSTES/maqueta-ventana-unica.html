@@ -1,0 +1,418 @@
+<title>Ventana única de ajustes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Plan: una columna de lectura; arriba el resumen en cifras, luego la ventana a su tamaño real (se toca),
+   y debajo las listas numeradas para contestar por número. La ventana lleva los colores de la rocola, fijos. */
+:root{
+  --bg:#f2f3f8; --fg:#171b30; --mut:#59607f; --line:#d5d9e8; --card:#ffffff;
+  --acc:#1f4fd0; --quita:#b3364a; --fijo:#8a6410; --nuevo:#19774f; --junta:#3c55c4;
+  --f-tit:"Outfit","Segoe UI",system-ui,sans-serif;
+  --f-txt:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
+  /* la ventana de la rocola: sus colores de hoy, iguales en claro y en oscuro */
+  --w-bg:#0b0e20; --w-rail:#080b1a; --w-card:#161c38; --w-borde:#2e3a68; --w-tx:#dee6fa; --w-ten:#8a95b6;
+  --w-bot:#28305a; --w-botb:#46528a; --w-on:#1c3e68; --w-onb:#96cdff; --w-off:#1c223e; --w-offb:#3c4876;
+  --w-blanco:#ffffff; --w-riel:#28305a; --w-fila:#12172f; --w-ok:#78e6a5; --w-listo:#1e6046; --w-listob:#48b684;
+  --w-font:"DejaVu Sans",Verdana,"Segoe UI",Tahoma,sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0b0e20; --fg:#dee6fa; --mut:#8a95b6; --line:#2a3560; --card:#141a34;
+  --acc:#96cdff; --quita:#ff9aa8; --fijo:#ffc478; --nuevo:#78e6a5; --junta:#a3b6ff; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0b0e20; --fg:#dee6fa; --mut:#8a95b6; --line:#2a3560; --card:#141a34;
+  --acc:#96cdff; --quita:#ff9aa8; --fijo:#ffc478; --nuevo:#78e6a5; --junta:#a3b6ff; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-txt);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.hoja{max-width:1010px;margin:0 auto;display:grid;gap:34px}
+h1{font-family:var(--f-tit);font-weight:700;font-size:clamp(1.7rem,4.5vw,2.5rem);line-height:1.1;margin:0;text-wrap:balance}
+h2{font-family:var(--f-tit);font-weight:600;font-size:1.35rem;margin:0 0 4px;text-wrap:balance}
+.ceja{font-size:.76rem;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:700;margin:0 0 8px}
+p{margin:0;max-width:68ch}
+.ent{color:var(--mut);margin-top:10px}
+section{display:grid;gap:14px;min-width:0}
+
+.cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cif{background:var(--card);padding:14px 16px}
+.cif .q{font-size:.78rem;color:var(--mut);font-weight:600}
+.cif .n{font-family:var(--f-tit);font-weight:700;font-size:1.7rem;font-variant-numeric:tabular-nums;line-height:1.2}
+.cif .n s{color:var(--mut);font-weight:500;font-size:1.05rem;margin-right:6px;text-decoration-thickness:1px}
+@media (max-width:640px){.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.maq{overflow-x:auto;border-radius:10px}
+.maq-caja{position:relative}
+.nota{font-size:.86rem;color:var(--mut)}
+
+.lista{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.lista li{display:grid;grid-template-columns:3.1rem minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.cod{font-family:var(--f-tit);font-weight:700;font-size:.95rem;height:1.7rem;border-radius:6px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
+.lista b{font-weight:700}
+.lista .mo{color:var(--mut);font-size:.9rem;margin-top:3px}
+.q{--c:var(--quita)} .f{--c:var(--fijo)} .nu{--c:var(--nuevo)} .j{--c:var(--junta)} .d{--c:var(--acc)}
+.rec{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--nuevo);border:1px solid currentColor;border-radius:5px;padding:0 6px;margin-left:6px;vertical-align:1px}
+
+.tabla{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:.92rem}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+tr:last-child td{border-bottom:0}
+td:first-child{white-space:nowrap;font-weight:600}
+
+.hoy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.hoy figure{margin:0;display:grid;gap:6px}
+.hoy img{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}
+.hoy figcaption{font-size:.84rem;color:var(--mut)}
+@media (max-width:640px){.hoy{grid-template-columns:1fr}}
+
+/* ---------- la ventana (966 x 764, como cabe hoy en 1024 x 768) ---------- */
+.win{width:966px;height:764px;position:absolute;left:0;top:0;transform-origin:0 0;border:3px solid #1d4fd8;border-radius:8px 8px 3px 3px;
+  background:var(--w-bg);color:var(--w-tx);font-family:var(--w-font);overflow:hidden;color-scheme:dark;line-height:1.3}
+.win button{font-family:var(--w-font);cursor:pointer}
+.win button:focus-visible,.win input:focus-visible{outline:2px solid var(--w-onb);outline-offset:2px}
+.tb{height:26px;display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 10px;
+  background:linear-gradient(180deg,#3b7df5,#0c44d6 55%,#0a3bc0);color:var(--w-blanco);font-weight:700;font-size:13px}
+.tb .x{width:20px;height:18px;border-radius:3px;background:linear-gradient(#f0826c,#d2401f);border:1px solid var(--w-blanco);display:grid;place-items:center;font-size:12px}
+.cu{display:flex;height:654px}
+.rail{width:168px;background:var(--w-rail);border-right:1px solid #1e2648;padding:14px 10px 12px;display:flex;flex-direction:column;gap:5px;flex:none}
+.rail .marca{font-size:19px;font-weight:700;color:var(--w-blanco);padding:0 8px 12px}
+.ri{height:38px;border-radius:9px;border:1px solid transparent;background:none;color:var(--w-ten);font-weight:700;font-size:13.5px;text-align:left;padding:0 10px;display:flex;align-items:center;gap:9px}
+.ri i{width:4px;height:14px;border-radius:2px;background:var(--ac)}
+.ri.on{background:var(--w-on);border-color:var(--w-onb);color:var(--w-blanco)}
+.est{margin-top:auto;border-top:1px solid #1e2648;padding:10px 8px 0;font-size:11px;color:var(--w-ten);display:grid;gap:5px}
+.pt{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--w-ok);margin-right:6px;flex:none}
+.pg{flex:1;min-width:0;padding:14px 20px 0}
+.cab{display:flex;align-items:center;gap:12px}
+.cab h3{font-size:20px;margin:0;color:var(--w-blanco);font-weight:700}
+.vol{height:28px;border-radius:8px;background:var(--w-off);border:1px solid var(--w-offb);color:var(--w-tx);font-weight:700;font-size:12px;padding:0 10px}
+.su{font-size:12.3px;color:var(--w-ten);margin:3px 0 12px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{height:30px;padding:0 14px;border-radius:9px;background:var(--w-off);border:1px solid var(--w-offb);color:var(--w-ten);font-weight:700;font-size:12.5px}
+.tab.on{background:var(--w-on);border-color:var(--w-onb);color:var(--w-blanco)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.col{display:grid;gap:14px;min-width:0}
+.ancha{grid-column:1/-1}
+.card{background:var(--w-card);border:1px solid var(--w-borde);border-radius:12px;padding:12px 16px 14px;display:grid;gap:11px;min-width:0}
+.card h4{margin:0;font-size:12.6px;letter-spacing:.3px;color:#e2eaff;display:flex;align-items:center;gap:8px;text-transform:uppercase}
+.card h4::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--ac);flex:none}
+.nm{font-weight:700;font-size:13.2px;color:var(--w-tx)}
+.ds{font-size:11.2px;color:var(--w-ten);margin-top:2px}
+.nv{font-size:9.5px;background:var(--w-ok);color:#0b2018;border-radius:4px;padding:1px 5px;margin-left:7px;vertical-align:1px;font-weight:700;letter-spacing:.3px}
+.sw{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:start;background:none;border:0;padding:0;text-align:left;color:inherit;width:100%}
+.sw .p{width:40px;height:20px;border-radius:10px;background:#2c3458;position:relative;margin-top:1px}
+.sw .p::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--w-blanco);transition:left .12s}
+.sw[aria-checked="true"] .p{background:var(--ac)}
+.sw[aria-checked="true"] .p::after{left:23px}
+.sl .lin{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sl .v{font-weight:700;font-size:13.6px;color:var(--ac);white-space:nowrap;font-variant-numeric:tabular-nums}
+.win input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:none;margin:3px 0 0;display:block;cursor:pointer}
+.win input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ac) var(--p,50%),var(--w-riel) var(--p,50%))}
+.win input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--w-blanco);border:2px solid var(--ac);margin-top:-6px}
+.win input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--w-riel)}
+.win input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--ac)}
+.win input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--w-blanco);border:2px solid var(--ac)}
+.op .bs{display:flex;gap:6px;margin-top:6px}
+.ob{flex:1;height:28px;border-radius:8px;background:var(--w-off);border:1px solid var(--w-offb);color:var(--w-ten);font-weight:700;font-size:11.8px;padding:0 4px;white-space:nowrap}
+.ob.on{background:var(--w-on);border-color:var(--w-onb);color:var(--w-blanco)}
+.bts{display:flex;gap:8px}
+.bt{flex:1;height:32px;border-radius:9px;background:var(--w-bot);border:1px solid var(--w-botb);color:var(--w-blanco);font-weight:700;font-size:12.3px;padding:0 10px;white-space:nowrap}
+.tx{font-size:11.6px;color:#aab4d4;display:flex;gap:1px;align-items:baseline}
+.li{display:grid;gap:4px}
+.lr{display:flex;justify-content:space-between;gap:8px;min-height:28px;align-items:center;padding:0 10px;border-radius:7px;border:1px solid transparent;background:var(--w-fila);color:#c8d2ee;font-size:12px;text-align:left}
+.lr span:last-child{color:var(--w-ten);font-size:11px;white-space:nowrap}
+.lr.on{border-color:var(--w-onb);background:var(--w-on);color:var(--w-blanco)}
+.eqf{display:grid;grid-template-columns:50px 1fr 58px;gap:8px;align-items:center;font-size:12px;font-weight:700}
+.eqf span:last-child{text-align:right;color:var(--ac);font-variant-numeric:tabular-nums}
+.eqf input[type=range]{margin:0}
+.curva{width:100%;height:150px;display:block;background:var(--w-fila);border-radius:8px}
+.pie{height:52px;border-top:1px solid #1e2648;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 20px;font-size:11.6px;color:var(--w-ten)}
+.listo{width:140px;height:36px;border-radius:9px;background:var(--w-listo);border:1px solid var(--w-listob);color:var(--w-blanco);font-weight:700;font-size:13.3px}
+@media (prefers-reduced-motion:reduce){.sw .p::after{transition:none}}
+</style>
+
+<div class="hoja">
+  <header>
+    <p class="ceja">Rocola OS · propuesta para aprobar · nada está programado</p>
+    <h1>Una sola ventana de ajustes, con Ctrl+F3</h1>
+    <p class="ent">Revisé mando por mando las dos ventanas de hoy. Esta es la ventana que propongo en su lugar. Se puede tocar: cambia de sección a la izquierda y entra a las hojas. Los valores son de ejemplo.</p>
+  </header>
+
+  <section aria-label="Resumen en cifras">
+    <div class="cifras">
+      <div class="cif"><div class="q">Ventanas</div><div class="n"><s>2</s>1</div></div>
+      <div class="cif"><div class="q">Secciones</div><div class="n"><s>13</s><span id="cSec">8</span></div></div>
+      <div class="cif"><div class="q">Hojas dentro de otras</div><div class="n"><s>32</s><span id="cHoj">–</span></div></div>
+      <div class="cif"><div class="q">Mandos</div><div class="n"><s>340</s><span id="cMan">–</span></div></div>
+    </div>
+    <p class="nota">Las cifras de la derecha salen de contar lo que hay en esta maqueta.</p>
+  </section>
+
+  <section aria-label="La ventana propuesta">
+    <div>
+      <p class="ceja">La maqueta</p>
+      <h2>Así quedaría</h2>
+    </div>
+    <div class="maq" id="maq"><div class="maq-caja" id="caja">
+      <div class="win" id="win">
+        <div class="tb"><span id="tb">Rocola · Ajustes</span><span class="x" aria-hidden="true">×</span></div>
+        <div class="cu">
+          <nav class="rail" id="rail" aria-label="Secciones de la ventana"></nav>
+          <div class="pg" id="pg"></div>
+        </div>
+        <div class="pie"><span>Todo se guarda solo al tocarlo. Esc vuelve un paso; desde una sección, cierra.</span><button class="listo" type="button" id="bListo">Listo</button></div>
+      </div>
+    </div></div>
+    <p class="nota">Mismo tamaño, colores, tarjetas, interruptores y botones que las hojas de hoy. Cambian tres cosas: las secciones van en una columna a la izquierda, cada mando lleva un solo renglón que dice qué hace, y todas las hojas interiores se abren y se cierran igual (botón «Volver» arriba). La etiqueta verde <b>NUEVO</b> marca lo que hoy solo se cambia escribiendo en un archivo.</p>
+  </section>
+
+  <section>
+    <div><p class="ceja">Dónde queda cada cosa</p><h2>De las trece pestañas de hoy a las ocho secciones</h2></div>
+    <div class="tabla"><table>
+      <thead><tr><th>Hoy</th><th>Queda en</th></tr></thead>
+      <tbody>
+        <tr><td>Ctrl+F3 · Sonido</td><td>Sonido (noche, silencios, ecualizador) · Billar (el interruptor) · Bocinas (prueba de bocinas) · Equipo (tipo de disco)</td></tr>
+        <tr><td>Ctrl+F3 · Imagen</td><td>Equipo › La rocola, con un solo mando de calidad. El reposo y la lista transparente pasan a Pantalla.</td></tr>
+        <tr><td>Ctrl+F3 · Detalles</td><td>Fijos, salvo «El fondo toma el color de la portada» (Cielo › Colores) y «La estrella en el cielo» (Cielo).</td></tr>
+        <tr><td>Ctrl+F3 · Colores</td><td>Cielo › Colores</td></tr>
+        <tr><td>Ctrl+F3 · Fondo</td><td>Cielo (luna, aurora, estrella). Lo demás, fijo.</td></tr>
+        <tr><td>Ctrl+F3 · Pantalla</td><td>Pantalla</td></tr>
+        <tr><td>Ctrl+F4 · Pantalla</td><td>Equipo › El monitor</td></tr>
+        <tr><td>Ctrl+F4 · Imagen</td><td>Cielo (día y noche, clima, fiestas, probar). El vidrio y la letra pasan a Pantalla.</td></tr>
+        <tr><td>Ctrl+F4 · Sonido</td><td>Bocinas</td></tr>
+        <tr><td>Ctrl+F4 · Spotify</td><td>Spotify</td></tr>
+        <tr><td>Ctrl+F4 · Cadena</td><td>Sonido (calidad de las canciones y biblioteca) · Bocinas (calibrar)</td></tr>
+        <tr><td>Ctrl+F4 · Billar</td><td>Billar</td></tr>
+        <tr><td>Ctrl+F4 · Archivos</td><td>Archivos</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <div><p class="ceja">Lista 1</p><h2>Lo que se quita</h2>
+    <p class="ent">No hacía nada, estaba repetido o era de cuando se afinaba la rocola de XP.</p></div>
+    <ol class="lista q">
+      <li><span class="cod">Q1</span><div><b>Los cinco mandos de las nebulosas.</b> «Nebulosas azul / violeta», «Nebulosas con detalle natural», «Fuerza del detalle natural», el nivel «Nieblas y nebulosas» y «Nebulosas del cielo de XP».<div class="mo">Las quitaste del cielo el 27 de noviembre. Hoy tres de esos mandos no cambian nada y los otros dos solo sirven para volver a ponerlas.</div></div></li>
+      <li><span class="cod">Q2</span><div><b>Unos cincuenta botones de rendimiento.</b> Los 13 ahorros de «Performance», los 6 efectos con Bajo / Medio / Alto, «Solo Performance», «Aplicar lo recomendado» y los 24 / 50 / 60 FPS.<div class="mo">Eran cinco caminos para lo mismo. Queda un mando, «Calidad de la imagen», con cuatro opciones. «Medir este equipo» dice cuál conviene.</div></div></li>
+      <li><span class="cod">Q3</span><div><b>Los perfiles de carga de carátulas, «Carátulas en JPEG» y «Comparar perfiles».</b><div class="mo">Se queda siempre en automático y sin JPEG, que es como viene de fábrica.</div></div></li>
+      <li><span class="cod">Q4</span><div><b>Tres botones que no se podían pulsar.</b> «Siempre encendida», «✓ A, la normal» y «B, la del billar».<div class="mo">Solo informaban. Ahora es un renglón de estado.</div></div></li>
+      <li><span class="cod">Q5</span><div><b>Los repetidos.</b> «Probar la noche» (era el mismo «Probar»), «Guardar el techo» (el mismo «Techo −1 / +1») y «−1 dB / +1 dB / Silencio» (pasa a un deslizador y un interruptor).</div></li>
+      <li><span class="cod">Q6</span><div><b>Cinco de los seis botones «como de fábrica».</b><div class="mo">Cada pestaña tenía el suyo y ninguno lo devolvía todo. Queda uno, para todo, que pregunta antes.</div></div></li>
+      <li><span class="cod">Q7</span><div><b>La tarjeta «Tu biblioteca» de Ctrl+F3 y los avisos «se ajusta en Ctrl+F4».</b><div class="mo">Ya no hay otra ventana a la que mandar.</div></div></li>
+      <li><span class="cod">Q8</span><div><b>Los párrafos largos.</b> Las medidas de laboratorio («afuera 3 dB menos de graves y 5,7 menos de golpes…»), los pasos en letra chica y los 22 avisos «Necesita: …» que ataban una pestaña con otra.<div class="mo">Cada mando lleva un renglón. Lo que depende de otro va justo debajo de él.</div></div></li>
+      <li><span class="cod">Q9</span><div><b>Dos mandos de laboratorio del sonido.</b> «Probar que la ganancia es constante» y «Impares / Pares» del bajo virtual.<div class="mo">El primero era para comprobar la cadena nueva contra la vieja, que ya no existe. El segundo queda en impares, que es lo recomendado y como viene.</div></div></li>
+      <li><span class="cod">Q10</span><div><b>Cuatro claves del archivo de ajustes que ya no hacen nada.</b><div class="mo">No se ven en pantalla. Es limpieza por dentro.</div></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <div><p class="ceja">Lista 2</p><h2>Lo que queda fijo</h2>
+    <p class="ent">Interruptores que vienen encendidos de fábrica y son de pulido. Propongo que dejen de ser interruptores: la rocola se ve igual que hoy, solo que ya no se pueden apagar. Si en tu rocola tienes apagado alguno, dime cuál y ese se queda.</p></div>
+    <ol class="lista f">
+      <li><span class="cod">F1</span><div><b>Al pedir canciones (9).</b> Decir cuándo suena tu canción · marcar los discos que ya pediste · portadas en la cola · media vuelta al cambiar de canción · en cola con los minutos · ver adónde va la canción · barritas en la que suena · sin créditos, invitar · avisos que se entienden.</div></li>
+      <li><span class="cod">F2</span><div><b>El cielo (12).</b> Aurora con bandas definidas · ondas suaves · aurora más limpia · colores del espectro en movimiento · paleta completa de la carátula · estrellas finas · viñeta suave · cielo de muchas paradas · colores con más profundidad · lluvias de estrellas en sus fechas · fugaz al poner una canción · más profundidad al pasar de página.</div></li>
+      <li><span class="cod">F3</span><div><b>La estrella (10).</b> Superficie detallada · corona · polvo · realce en reposo · ecos de color · facetas en degradado · refleja el cielo · destello en cruz · borde de luz · reflejo en el horizonte.<div class="mo">Quedan tres interruptores: la estrella en el cielo, en 3D y que viaje.</div></div></li>
+      <li><span class="cod">F4</span><div><b>La interfaz (14).</b> Halo de selección · estado ampliado transparente · barra de progreso neón · neón intenso · progreso ultrafluido · interior de discos con cristal · vidrio por capas · transiciones · interfaz sin escalones · brillo en la portada elegida · guía al mantener el rojo · títulos largos deslizantes · ocultar carátulas en hojeo rápido · miniaturas provisionales.</div></li>
+      <li><span class="cod">F5</span><div><b>Lo que va con su interruptor general (14).</b> Con «Cielo vivo»: colores del cielo según el sol (y el tinte por la hora de antes), estrellas que se encienden y la raya del horizonte. Con «Fiestas»: aurora de la fecha, adornos del horizonte, fugaz de la fecha y papel picado. Con «Clima»: lluvia y neblina. El vidrio pasa de siete interruptores a dos, y la luna de dos interruptores a uno con tres opciones.</div></li>
+    </ol>
+  </section>
+
+  <section>
+    <div><p class="ceja">Lista 3</p><h2>Mandos nuevos</h2>
+    <p class="ent">Cosas que ya existen pero hoy solo se cambian escribiendo en un archivo.</p></div>
+    <ol class="lista nu">
+      <li><span class="cod">N1</span><div><b>A qué hora empieza la noche.</b><div class="mo">Hoy son las 22:30 y no hay dónde cambiarlo.</div></div></li>
+      <li><span class="cod">N2</span><div><b>Encender y apagar Spotify.</b></div></li>
+      <li><span class="cod">N3</span><div><b>Cambiar por la de Spotify tus canciones que suenan peor.</b></div></li>
+      <li><span class="cod">N4</span><div><b>Discos de Spotify en la pared</b>, junto a las páginas por letra.</div></li>
+      <li><span class="cod">N5</span><div><b>Dejar todo como de fábrica.</b><div class="mo">Uno solo. Pregunta antes y no toca música, créditos ni lo aprendido.</div></div></li>
+      <li><span class="cod">N6</span><div><b>Tres luces de estado siempre a la vista</b> (sonido, internet, Spotify), abajo a la izquierda.</div></li>
+    </ol>
+  </section>
+
+  <section>
+    <div><p class="ceja">Lo que necesito de ti</p><h2>Cinco decisiones</h2>
+    <p class="ent">Puedes contestar por número: «D1 sí, D2 la B, F3 no…».</p></div>
+    <ol class="lista d">
+      <li><span class="cod">D1</span><div><b>El reparto.</b> Ocho secciones a la izquierda: Sonido, Bocinas, Billar, Spotify, Cielo, Pantalla, Equipo y Archivos. ¿Te sirve así, y los nombres se entienden?</div></li>
+      <li><span class="cod">D2</span><div><b>Los 59 interruptores de pulido (lista 2).</b> A) Quedan fijos y desaparecen de la ventana <span class="rec">recomiendo</span>. B) Se quedan todos, juntos en una novena sección «Ajustes finos» con una lista larga.</div></li>
+      <li><span class="cod">D3</span><div><b>Las nebulosas (Q1).</b> A) Se quitan sus mandos del todo <span class="rec">recomiendo</span>. B) Se queda un interruptor «Nebulosas» en Cielo, apagado.</div></li>
+      <li><span class="cod">D4</span><div><b>El rendimiento (Q2).</b> A) Un solo mando «Calidad de la imagen» <span class="rec">recomiendo</span>. B) Además, una hoja «Por partes» con los ahorros uno por uno.</div></li>
+      <li><span class="cod">D5</span><div><b>Lo que quieras cambiar de las listas.</b> Algo que quito y quieres conservar, algo que dejo y sobra, o un mando que echas de menos.</div></li>
+    </ol>
+    <p class="nota">Al aprobar se programa la ventana nueva. Cuando esté probada se borran las dos de hoy: Ctrl+F4 deja de existir y Ctrl+F3 abre esta.</p>
+  </section>
+
+  <section>
+    <div><p class="ceja">Para comparar</p><h2>Cuatro hojas de hoy</h2></div>
+    <div class="hoy">
+      <figure><img src="hoy/f3-sonido.png" alt="Ctrl+F3, pestaña Sonido de hoy" width="1024" height="768" loading="lazy"><figcaption>Ctrl+F3 · Sonido. El modo billar se enciende aquí pero «se ajusta en Ctrl+F4»; la tarjeta de abajo solo manda a la otra ventana.</figcaption></figure>
+      <figure><img src="hoy/f3-imagen.png" alt="Ctrl+F3, pestaña Imagen de hoy" width="1024" height="768" loading="lazy"><figcaption>Ctrl+F3 · Imagen. Tres niveles de pestañas y dieciocho botones Bajo / Medio / Alto; media hoja vacía.</figcaption></figure>
+      <figure><img src="hoy/f4-imagen.png" alt="Ctrl+F4, pestaña Imagen de hoy" width="1024" height="768" loading="lazy"><figcaption>Ctrl+F4 · Imagen. La luna, el cielo por hora y las nebulosas también tienen mandos en Ctrl+F3.</figcaption></figure>
+      <figure><img src="hoy/f4-cadena.png" alt="Ctrl+F4, pestaña Cadena de hoy" width="1024" height="768" loading="lazy"><figcaption>Ctrl+F4 · Cadena. Botones que solo informan, y «−1 / +1» donde iría un deslizador.</figcaption></figure>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+const C={v:'#78e6a5',a:'#78beff',l:'#b298ff',m:'#ffc478',r:'#ff96be',s:'#1db954',c:'#8cdce8'};
+const sw=(n,d,on=true,x={})=>Object.assign({k:'sw',n,d,on},x);
+const sl=(n,d,min,max,val,f,x={})=>Object.assign({k:'sl',n,d,min,max,val,f},x);
+const op=(n,d,ops,sel,x={})=>Object.assign({k:'op',n,d,ops,sel},x);
+const bts=(...b)=>({k:'bts',b:b.map(e=>typeof e==='string'?{n:e}:e)});
+const tx=(n,dot)=>({k:'tx',n,dot});
+const li=(items,sel)=>({k:'li',items,sel});
+const hora=v=>(Math.floor(v/2)%24)+':'+(v%2?'30':'00');
+const men=(v,u)=>(v<0?'−'+(-v):''+v)+' '+u;
+const EQ=[0,0,0,0,0,0,0,0,0,0], EQN=['31 Hz','63 Hz','125 Hz','250 Hz','500 Hz','1 kHz','2 kHz','4 kHz','8 kHz','16 kHz'];
+const BI={hp:55,inc:-1,cg:2,ca:2};
+
+const S=[
+{id:'sonido',n:'Sonido',ac:C.v,su:'Lo de todos los días. Todo se oye al instante en la canción que suena.',p:[[
+  {t:'Volumen',col:0,ac:C.v,r:[sl('Volumen de la rocola','Lo mismo que los dos botones de atrás.',-30,0,-6,v=>men(v,'dB')),sw('Silencio','',false)]},
+  {t:'De noche',col:0,ac:C.a,r:[sw('Modo noche','Baja el volumen poco a poco para no molestar a los vecinos.'),sl('Empieza a las','Tarda una hora en bajar. A las 7 vuelve a subir.',40,50,45,hora,{nv:1}),sl('Cuánto se oye de noche','',50,90,80,v=>v+' %'),bts('Probar ahora',{n:'Graves y madrugada…',go:'noche'})]},
+  {t:'Las canciones',col:1,ac:C.l,r:[sw('Saltar los silencios largos','Los huecos mudos a media canción.'),sw('Arreglar agudos y huecos de MP3 viejos','Solo en los de poca calidad. Vale desde la siguiente canción.',false),sw('Tono parejo entre canciones','Corrige un poco las muy opacas o muy chillonas.',false)]},
+  {t:'Ecualizador y biblioteca',col:1,ac:C.m,r:[tx('Tu ecualizador: todo en 0.'),bts({n:'Ecualizador…',go:'eq'}),tx('Medidas 12 480 de 12 512 canciones.','ok'),bts({n:'La biblioteca…',go:'bib'})]}
+ ]],subs:{
+  noche:{n:'Graves y madrugada',c:[
+   {t:'De noche, menos grave hacia afuera',col:0,ac:C.a,r:[sl('Graves de noche','El grave es lo que más atraviesa el muro.',0,12,8,v=>v?'−'+v+' dB':'sin bajar'),sl('Cortar el grave más hondo','Quita lo de debajo de esa nota. A la izquierda, nada.',0,9,5,v=>v?(30+10*v)+' Hz':'apagado')]},
+   {t:'De madrugada',col:1,ac:C.l,r:[sw('Más bajo de madrugada','Otra bajada de una hora, con menos grave todavía.'),sl('Cuánto se oye de madrugada','Nunca más alto que de noche.',50,90,70,v=>v+' %'),sl('Desde las','',22,30,25,v=>(v%24)+' h'),bts('Probar la madrugada')]}]},
+  eq:{n:'Ecualizador',c:[
+   {t:'Tus diez bandas',col:0,ac:C.m,r:[{k:'eq'},bts('Todo en 0','Oír sin ecualizador (15 s)')]},
+   {t:'La curva',col:1,ac:C.a,r:[{k:'curva'},tx('Editando la memoria normal. El modo billar tiene la suya y cambia sola al prenderlo.')]}]},
+  bib:{n:'La biblioteca',c:[
+   {t:'La medida',col:0,ac:C.v,r:[tx('12 480 de 12 512 canciones medidas. Las 32 que faltan van de fondo.','ok'),tx('El 96 % suena a su volumen sin tener que bajarla.')]},
+   {t:'Copias repetidas',col:0,ac:C.a,r:[tx('32 parejas. De cada una suena sola la mejor.'),bts('Ver la lista')]},
+   {t:'Las más pedidas que peor suenan',col:1,ac:C.m,r:[li([['Río Dorado','96 kbps'],['Noche de Feria','112 kbps'],['Camino Viejo','corte a 11 kHz'],['Corazón de Lata','64 kbps'],['Vuelve Pronto','mono'],['Baile del Puerto','96 kbps']],-1),tx('Son las que más conviene conseguir en mejor calidad.')]}]}
+ }},
+{id:'bocinas',n:'Bocinas',ac:C.m,su:'Por dónde sale el sonido y cómo comprobarlo. Se toca al instalar.',p:[[
+  {t:'Por dónde sale el sonido',col:0,ac:C.v,r:[li([['Automática','la de la placa'],['1 · Salida de la placa (verde)','suena ahora'],['2 · HDMI de la pantalla',''],['3 · USB · convertidor externo','']],0),bts('Usar la elegida','Probar un pitido'),tx('Al cambiar pregunta «¿Se oye bien?». Si nadie contesta en 15 s, vuelve sola a la de antes.')]},
+  {t:'Prueba de bocinas',col:1,ac:C.m,r:[bts('Solo izquierda','Solo derecha'),bts('Las dos','Polaridad'),tx('Un ruido suave para revisar cada bocina. Con la rocola callada.')]},
+  {t:'Calibrar (se hace una vez)',col:1,ac:C.a,r:[sl('Volumen fijo de cada canción','',-24,-12,-18,v=>men(v,'LUFS')),sl('Tope de los picos','',-3,0,-1,v=>men(v,'dBTP')),bts({n:'Medir el convertidor…',go:'medir'},{n:'Ajustar el amplificador…',go:'ampli'}),tx('Sin cortes de sonido en esta sesión.','ok')]}
+ ]],subs:{
+  medir:{n:'Medir el convertidor',c:[
+   {t:'La medida',col:0,ac:C.a,r:[tx('Suenan tonos de prueba durante 50 s. Con la rocola callada y el amplificador bajo.'),bts('Medir el convertidor (50 s)'),bts('Medir la salida de la placa')]},
+   {t:'El resultado',col:1,ac:C.v,r:[tx('Aún sin medir.'),tx('Al terminar dice hasta dónde llega limpio y propone el tope de los picos.'),bts('Usar el tope propuesto')]}]},
+  ampli:{n:'Ajustar el amplificador',c:[
+   {t:'Tres pasos',col:0,ac:C.m,r:[tx('1. Baja la perilla del amplificador.'),tx('2. Toca la señal y súbela hasta que el local suene tan fuerte como quieras como máximo.'),tx('3. Deja la perilla ahí. La rocola ya no pasa de ese volumen.'),bts('Tocar la señal de ajuste (3 min)')]}]}
+ }},
+{id:'billar',n:'Billar',ac:C.a,su:'Para las bocinas repartidas del billar: en mono y sin el grave hondo.',p:[[
+  {t:'Modo billar',col:0,ac:C.a,r:[sw('Modo billar','Sonido hecho para las bocinas del billar. Vale desde la siguiente canción.',false),sw('Bajo virtual','Hace que el bajo se note en bocinas chicas.'),sl('Cuánto bajo virtual','',-12,0,-6,v=>men(v,'dB')),bts({n:'Afinar con el celular…',go:'afinar'}),tx('El ecualizador guarda una memoria aparte para el billar (Sonido › Ecualizador).')]},
+  {t:'La curva del billar',col:1,ac:C.v,r:[{k:'curvaB'},sl('Quitar el grave hondo desde','',30,120,55,v=>v+' Hz',{b:'hp'}),sl('Inclinación','Hacia la izquierda, menos agudo.',-3,3,-1,v=>men(v,'dB')+' por octava',{b:'inc'}),sl('Claridad en graves','',0,6,2,v=>v+' dB',{b:'cg'}),sl('Claridad en agudos','',0,6,2,v=>v+' dB',{b:'ca'})]}
+ ]],subs:{
+  afinar:{n:'Afinar con el celular',c:[
+   {t:'Tocar y anotar',col:0,ac:C.a,r:[tx('Una app de sonómetro en el celular, parado donde se juega.'),op('Punto del local','Hasta ocho sitios; se promedian.',['1','2','3','4','5','6','7','8'],0),bts('Tocar las 8 bandas (de grave a agudo)'),op('Tu app marca en','',['dBA','dBC'],0),sw('Usar la afinación','Corrige la curva con lo que anotaste.',false),bts('Borrar lo anotado')]},
+   {t:'Lo que marcó la app',col:1,ac:C.v,r:['63 Hz','125 Hz','250 Hz','500 Hz','1 kHz','2 kHz','4 kHz','8 kHz'].map((f,i)=>sl(f,'',40,100,[62,68,71,72,72,70,66,58][i],v=>v+' dB'))}]}
+ }},
+{id:'spotify',n:'Spotify',ac:C.s,su:'La música de Spotify en la rocola, con créditos como todo lo demás.',p:[[
+  {t:'Spotify en la rocola',col:0,ac:C.s,r:[sw('Spotify en la rocola','Apagado, la rocola queda solo con tu música.',true,{nv:1}),tx('Lista. La bocina se llama «Rocola».','ok'),tx('La llave caduca en 71 días y se renueva sola.','ok'),bts({n:'Ver detalles…',go:'det'})]},
+  {t:'Memoria de búsquedas',col:0,ac:C.a,r:[tx('Lo que Spotify ya contestó: 12 MB.'),bts('Vaciar')]},
+  {t:'Qué hace',col:1,ac:C.l,r:[sw('Cambiar por la de Spotify tus canciones que suenan peor','No se nota en pantalla: mismo nombre, portada y crédito.',true,{nv:1}),sw('Discos de Spotify en la pared','Entre los tuyos, en su mismo orden.',true,{nv:1}),sl('Páginas por letra','Contando tus discos.',10,1000,100,v=>v+'',{step:10})]}
+ ]],subs:{
+  det:{n:'Spotify, con detalle',c:[
+   {t:'El aparato y la cuenta',col:0,ac:C.s,r:[tx('Soloist 1.3.10 en marcha desde hace 3 h.','ok'),tx('Sesión iniciada. Volumen de Spotify al 100.','ok'),tx('La consulta de discos y canciones responde.','ok'),tx('Último fallo: ninguno hoy.')]},
+   {t:'Lo pedido hoy',col:1,ac:C.a,r:[tx('14 canciones pedidas, 14 sonaron enteras.'),tx('Créditos devueltos: 0.'),tx('3 de tus canciones sonaron desde Spotify por sonar mejor.')]}]}
+ }},
+{id:'cielo',n:'Cielo',ac:C.c,su:'El fondo de la rocola: la hora, el clima y las fiestas.',tabs:['Día y noche','Clima y fiestas','Colores','Probar'],p:[
+ [{t:'El cielo',col:0,ac:C.a,r:[sw('Cielo vivo','Sigue la hora de afuera: amanecer, día, atardecer y noche.'),sw('El sol cruza el cielo','Siempre detrás de todo.'),op('La luna','Con su fase de verdad.',['En su camino','En su sitio','Sin luna'],0),sw('Nubes pintadas','Con la luz del sol o de la luna.')]},
+  {t:'La aurora y la estrella',col:1,ac:C.v,r:[sw('La aurora vibra con la música',''),sw('Reflejo de la aurora bajo el horizonte',''),sw('La estrella en el cielo',''),sw('Estrella en 3D','Apagado, la plana del icono.'),sw('La estrella viaja por el cielo','')]},
+  {t:'Dónde está el bar',col:1,ac:C.m,r:[op('Ciudad','Ahora: Ciudad de México · 22:00 · de noche.',['Automática','De la lista…','A mano…'],0)]}],
+ [{t:'El clima de afuera',col:0,ac:C.c,r:[sw('El clima de afuera en el cielo','Nubes, lluvia, neblina y nieve como estén afuera.'),sw('Relámpagos en las tormentas','Dentro de las nubes, uno cada 6 s como mucho.'),sw('El clima en el escaparate','La pastilla «hora · °C · tiempo».')]},
+  {t:'El clima ahora',col:0,ac:C.a,r:[tx('17 °C, nublado, viento de 12 km/h.','ok'),tx('Dato del aeropuerto más cercano, de hace 12 min.'),tx('Sin internet vale 3 h; después el cielo vuelve a lo normal.')]},
+  {t:'Las fiestas',col:1,ac:C.m,r:[sw('Fiestas en el cielo','Colores, adornos y papel picado en sus fechas.'),sw('Fuegos artificiales','Solo en el Grito y en Año Nuevo.'),sw('Tus fechas','Cumpleaños y aniversarios.'),tx('Hoy: Navidad (todo diciembre).','ok')]},
+  {t:'Tus fechas',col:1,ac:C.r,r:[li([['14-02 · Aniversario del bar',''],['23-08 · Cumpleaños de Lupita',''],['02-11 · Cumpleaños de don Chuy','']],-1),bts('Agregar cumpleaños','Agregar aniversario'),bts('Quitar la elegida')]}],
+ [{t:'Los colores del fondo',col:'w',ac:C.l,r:[sw('El fondo toma el color de la portada','Del disco se toma solo de qué color es.'),op('De qué color es cada canción','',['Más del género','Mitad y mitad','Más del disco'],1),op('Cuánto azul','Menos azul deja subir el color de la canción.',['Poco','Normal','Todo'],2),op('Cuánto negro arriba','',['Más negro','Normal','Menos negro'],1),op('Aire en el horizonte','Las estrellas de abajo, más apagadas y naranjas.',['Plano','Suave','Normal','Fuerte'],2)]}],
+ [{t:'Ver cómo se vería',col:0,ac:C.r,r:[sl('Hora','',0,47,39,hora),op('Fecha','',['Hoy','Una fiesta…'],0),op('Clima','',['El de afuera','Lluvia','Tormenta','Nieve'],0),bts('Verlo 30 segundos')]},
+  {t:'Cómo funciona',col:1,ac:C.a,r:[tx('La ventana se cierra para que lo veas y a los 30 s todo vuelve a lo de verdad.'),tx('No se guarda nada.')]}]
+]},
+{id:'pantalla',n:'Pantalla',ac:C.l,su:'Lo que se ve en la rocola: la pared, el disco, lo que suena y la atracción.',tabs:['La pared y el disco','Lo que suena y la atracción'],p:[
+ [{t:'La pared',col:0,ac:C.a,r:[sw('Portada enfocada','La elegida crece y dice cuántas canciones trae.'),sw('Ficha rápida del disco','Al quedarte un segundo salen sus más pedidas.'),sw('Pasar de página deslizando',''),sw('Barra de letras con lupa','')]},
+  {t:'Dentro del disco',col:1,ac:C.v,r:[sw('Lista grande','Letra más grande; caben menos canciones.'),sw('Lista transparente','Deja ver el cielo detrás.')]},
+  {t:'Vidrio',col:1,ac:C.l,r:[sw('Vidrio que desenfoca','En la ficha, la lista, el buscador y las ventanas.'),sw('Pastillas y filo de vidrio','')]}],
+ [{t:'En reposo con música',col:0,ac:C.a,r:[sw('Esconder los discos y enseñar lo que suena','El estado ampliado.'),sw('Cola de 12 canciones','Apagado, las tres siguientes.'),sw('Esconder los controles',''),sw('La letra de la canción en el cielo','La que se canta se va llenando de color.')]},
+  {t:'Abajo, lo que suena',col:1,ac:C.m,r:[sw('Lo que suena, en grande',''),sw('Letra para leer de lejos',''),sw('El color del género en todo','')]},
+  {t:'Cuando nadie la usa',col:0,ac:C.m,r:[sw('El escaparate','El disco en grande con mensajes que se turnan.'),sw('Lo más pedido de la semana','Cada 30 s, la lista de las cinco.')]},
+  {t:'Buscador, ayuda y monedas',col:1,ac:C.v,r:[sw('Buscador con portadas','Resultados en tarjetas y atajos arriba.'),sw('La estrella de ayuda se mueve','Sin rostro, como siempre.'),sw('La moneda que cae','')]}]
+]},
+{id:'equipo',n:'Equipo',ac:C.r,su:'El monitor, el rendimiento y el estado de la rocola.',tabs:['El monitor','La rocola'],p:[
+ [{t:'Resolución',col:0,ac:C.a,r:[op('Tamaño','',['1024 × 768','1280 × 1024','Más…'],0),op('Hercios','',['60','75','85'],0),bts('Probar 15 segundos'),tx('Si nadie confirma «¿Se ve bien?», vuelve sola a la de antes.')]},
+  {t:'Colores del monitor',col:1,ac:C.m,r:[sl('Brillo','',-50,50,0,v=>men(v,'')),sl('Contraste','',-50,50,0,v=>men(v,'')),sl('Gamma','',60,160,100,v=>(v/100).toFixed(2).replace('.',',')),sl('Temperatura','',40,90,65,v=>v*100+' K'),sl('Saturación','',0,200,100,v=>v+' %'),bts('Colores de fábrica')]}],
+ [{t:'Calidad de la imagen',col:0,ac:C.v,r:[op('Calidad','Alta: todo. Ligera: casi igual, con menos trabajo para la tarjeta.',['Alta','Media','Baja','Ligera'],0),tx('Aún sin medir. «Medir» dice cuál le conviene a este equipo.'),bts('Medir este equipo','Diagnóstico completo')]},
+  {t:'El disco de la música',col:1,ac:C.a,r:[op('Tipo de disco','Lo mide sola. Cámbialo solo si las carátulas tardan.',['Automático','SSD','Disco duro'],0)]},
+  {t:'Estado',col:0,ac:C.v,r:[tx('Sonido: sale por la placa, sin cortes.','ok'),tx('Internet: conectada.','ok'),tx('Spotify: lista.','ok'),tx('Clima: al día.','ok'),tx('Sistema 48 · programa del 1-12-2026.')]},
+  {t:'Volver a empezar',col:1,ac:C.r,r:[bts('Dejar todo como de fábrica…'),tx('Pregunta antes. No toca tu música, los créditos ni lo que la rocola ha aprendido.')]}]
+]},
+{id:'archivos',n:'Archivos',ac:C.m,su:'Solo lo de la rocola: sus datos, las memorias USB y la papelera.',tabs:['Datos','Memoria USB','Papelera'],p:[
+ [{t:'/rocola/datos/xp',col:'w',ac:C.m,r:[li([['rocola_os.txt','1 KB · hoy'],['rocola_config.txt','4 KB · hoy'],['rocola_fechas.txt','1 KB · 14-11'],['rocola_soloist.txt  ·  llave ••••••','1 KB · 20-11'],['rocola_semana.txt','9 KB · hoy'],['rocola_medida_nueva.txt','1,2 MB · hoy'],['bitacora_rocola_os.txt','310 KB · hoy'],['papelera/','carpeta']],0),bts('Entrar','Abrir','Renombrar','Borrar','Archivo nuevo')]}],
+ [{t:'Memoria USB',col:'w',ac:C.a,r:[tx('No hay ninguna memoria conectada.'),bts('Copiar a los datos de la rocola')]}],
+ [{t:'Papelera',col:'w',ac:C.r,r:[tx('Vacía. Lo borrado se queda aquí 30 días.'),bts('Devolver a su sitio','Vaciar la papelera')]}]
+]}
+];
+
+const $=id=>document.getElementById(id);
+const h=(t,a,...k)=>{const e=document.createElement(t);for(const x in a||{}){if(x==='on')for(const ev in a.on)e.addEventListener(ev,a.on[ev]);else if(x==='st')e.style.cssText=a.st;else if(a[x]!==null&&a[x]!==undefined)e.setAttribute(x,a[x]);}
+  for(const c of k)if(c!==null&&c!==undefined&&c!==false)e.append(c);return e;};
+let cur={s:0,t:0,sub:null};
+
+function nombre(r){return h('div',{},h('span',{class:'nm'},r.n),r.nv?h('span',{class:'nv'},'NUEVO'):null,r.d?h('div',{class:'ds'},r.d):null);}
+function pct(r){return ((r.val-r.min)/(r.max-r.min)*100).toFixed(1)+'%';}
+function pintaEq(){const e=$('svgEq');if(!e)return;const W=336,H=150,pts=EQ.map((g,i)=>[18+i*(W-36)/9,H/2-g*5.2]);
+  e.innerHTML='<line x1="0" y1="'+H/2+'" x2="'+W+'" y2="'+H/2+'" stroke="#3c4876" stroke-dasharray="3 4"/><polyline fill="none" stroke="'+C.m+'" stroke-width="2.5" stroke-linejoin="round" points="'+pts.map(p=>p.join(',')).join(' ')+'"/>'+pts.map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="#ffffff"/>').join('');}
+function pintaBi(){const e=$('svgBi');if(!e)return;const W=336,H=150,pts=[];for(let i=0;i<=60;i++){const f=20*Math.pow(1000,i/60),o=Math.log2(f/1000);
+  let db=BI.inc*o*0.5;if(f<BI.hp)db-=12*Math.log2(BI.hp/f);db-=BI.cg*Math.exp(-Math.pow(Math.log2(f/300)/1.1,2));db+=BI.ca*Math.exp(-Math.pow(Math.log2(f/3200)/1.1,2));
+  pts.push((i*W/60).toFixed(1)+','+Math.max(4,Math.min(H-4,H*0.42-db*5)).toFixed(1));}
+  e.innerHTML='<line x1="0" y1="'+H*0.42+'" x2="'+W+'" y2="'+H*0.42+'" stroke="#3c4876" stroke-dasharray="3 4"/><polyline fill="none" stroke="'+C.v+'" stroke-width="2.5" points="'+pts.join(' ')+'"/>';}
+
+function fila(r,id,ac){
+  if(r.k==='sw'){const b=h('button',{class:'sw',type:'button',role:'switch','aria-checked':r.on,id},h('span',{class:'p'}),nombre(r));
+    b.addEventListener('click',()=>{r.on=!r.on;b.setAttribute('aria-checked',r.on);});return b;}
+  if(r.k==='sl'){const v=h('span',{class:'v'},r.f(r.val));const i=h('input',{type:'range',min:r.min,max:r.max,step:r.step||1,value:r.val,id,'aria-label':r.n,st:'--p:'+pct(r)});
+    i.addEventListener('input',()=>{r.val=+i.value;v.textContent=r.f(r.val);i.style.setProperty('--p',pct(r));if(r.b){BI[r.b]=r.val;pintaBi();}});
+    return h('div',{class:'sl'},h('div',{class:'lin'},h('span',{},h('span',{class:'nm'},r.n),r.nv?h('span',{class:'nv'},'NUEVO'):null),v),i,r.d?h('div',{class:'ds'},r.d):null);}
+  if(r.k==='op'){const bs=h('div',{class:'bs',role:'group','aria-label':r.n});r.ops.forEach((o,k)=>{const b=h('button',{class:'ob'+(k===r.sel?' on':''),type:'button',id:id+'-'+k,'aria-pressed':k===r.sel},o);
+      b.addEventListener('click',()=>{r.sel=k;[...bs.children].forEach((c,j)=>{c.classList.toggle('on',j===k);c.setAttribute('aria-pressed',j===k);});});bs.append(b);});
+    return h('div',{class:'op'},h('span',{class:'nm'},r.n),bs,r.d?h('div',{class:'ds',st:'margin-top:5px'},r.d):null);}
+  if(r.k==='bts'){const d=h('div',{class:'bts'});r.b.forEach((b,k)=>{const e=h('button',{class:'bt',type:'button',id:id+'-'+k},b.n);if(b.go)e.addEventListener('click',()=>{cur.sub=b.go;pinta();});d.append(e);});return d;}
+  if(r.k==='tx')return h('div',{class:'tx'},r.dot?h('span',{class:'pt'}):null,h('span',{},r.n));
+  if(r.k==='li'){const d=h('div',{class:'li'});r.items.forEach((it,k)=>{const e=h('button',{class:'lr'+(k===r.sel?' on':''),type:'button',id:id+'-'+k},h('span',{},it[0]),h('span',{},it[1]));
+      e.addEventListener('click',()=>{r.sel=k;[...d.children].forEach((c,j)=>c.classList.toggle('on',j===k));});d.append(e);});return d;}
+  if(r.k==='eq'){const d=h('div',{st:'display:grid;gap:7px'});EQN.forEach((n,k)=>{const v=h('span',{},eqt(EQ[k]));const i=h('input',{type:'range',min:-24,max:24,value:EQ[k]*2,id:id+'-'+k,'aria-label':n,st:'--p:'+((EQ[k]+12)/24*100)+'%'});
+      i.addEventListener('input',()=>{EQ[k]=i.value/2;v.textContent=eqt(EQ[k]);i.style.setProperty('--p',((EQ[k]+12)/24*100)+'%');pintaEq();});d.append(h('div',{class:'eqf'},h('span',{},n),i,v));});return d;}
+  if(r.k==='curva')return svg('svgEq');
+  if(r.k==='curvaB')return svg('svgBi');
+  return h('div');
+}
+function eqt(g){return g===0?'0 dB':(g>0?'+':'−')+Math.abs(g).toFixed(1).replace('.',',')+' dB';}
+function svg(id){const e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('class','curva');e.setAttribute('viewBox','0 0 336 150');e.setAttribute('preserveAspectRatio','none');e.setAttribute('id',id);e.setAttribute('role','img');e.setAttribute('aria-label','Dibujo de la curva');return e;}
+function tarjeta(c,id){const d=h('div',{class:'card'+(c.col==='w'?' ancha':''),st:'--ac:'+c.ac},h('h4',{},c.t));c.r.forEach((r,k)=>d.append(fila(r,id+'-'+k,c.ac)));return d;}
+
+function pinta(){
+  const sec=S[cur.s],rail=$('rail'),pg=$('pg');
+  rail.replaceChildren(h('div',{class:'marca'},'Ajustes'));
+  S.forEach((s,k)=>{const b=h('button',{class:'ri'+(k===cur.s?' on':''),type:'button',id:'sec-'+s.id,st:'--ac:'+s.ac,'aria-current':k===cur.s?'page':null},h('i'),s.n);
+    b.addEventListener('click',()=>{cur={s:k,t:0,sub:null};pinta();});rail.append(b);});
+  rail.append(h('div',{class:'est'},h('div',{},h('span',{class:'pt'}),'Sonido: bien'),h('div',{},h('span',{class:'pt'}),'Internet: conectada'),h('div',{},h('span',{class:'pt'}),'Spotify: lista'),h('div',{},'Sistema 48')));
+  pg.replaceChildren();
+  const sub=cur.sub?sec.subs[cur.sub]:null;
+  $('tb').textContent='Rocola · Ajustes · '+sec.n+(sub?' · '+sub.n:'');
+  if(sub){const v=h('button',{class:'vol',type:'button',id:'volver'},'‹ '+sec.n);v.addEventListener('click',()=>{cur.sub=null;pinta();});
+    pg.append(h('div',{class:'cab'},v,h('h3',{},sub.n)),h('div',{class:'su'},'Esc o «‹ '+sec.n+'» para volver.'));}
+  else{pg.append(h('div',{class:'cab'},h('h3',{},sec.n)),h('div',{class:'su'},sec.su));
+    if(sec.tabs){const t=h('div',{class:'tabs',role:'tablist'});sec.tabs.forEach((n,k)=>{const b=h('button',{class:'tab'+(k===cur.t?' on':''),type:'button',role:'tab','aria-selected':k===cur.t,id:'tab-'+sec.id+'-'+k},n);
+      b.addEventListener('click',()=>{cur.t=k;pinta();});t.append(b);});pg.append(t);}}
+  const cards=sub?sub.c:sec.p[cur.t],base=sec.id+'-'+(sub?cur.sub:cur.t);
+  const cols=h('div',{class:'cols'}),c0=h('div',{class:'col'}),c1=h('div',{class:'col'});
+  cards.forEach((c,k)=>{const t=tarjeta(c,base+'-'+k);if(c.col==='w')cols.append(t);else(c.col?c1:c0).append(t);});
+  if(c0.children.length||c1.children.length)cols.append(c0,c1);
+  pg.append(cols);pintaEq();pintaBi();
+}
+function cuenta(){let m=0,hj=0;const suma=c=>c.r.forEach(r=>{m+=r.k==='bts'?r.b.length:r.k==='eq'?10:(r.k==='sw'||r.k==='sl'||r.k==='op'||r.k==='li')?1:0;});
+  S.forEach(s=>{s.p.forEach(p=>p.forEach(suma));hj+=s.p.length-1;if(s.subs)for(const k in s.subs){hj++;s.subs[k].c.forEach(suma);}});
+  $('cMan').textContent=m;$('cHoj').textContent=hj;$('cSec').textContent=S.length;}
+function ajusta(){const w=$('maq').clientWidth,s=Math.max(0.62,Math.min(1,w/966));$('win').style.transform='scale('+s+')';$('caja').style.width=(966*s)+'px';$('caja').style.height=(764*s)+'px';}
+$('win').addEventListener('keydown',e=>{if(e.key==='Escape'&&cur.sub){cur.sub=null;pinta();}});
+$('bListo').addEventListener('click',()=>{cur={s:0,t:0,sub:null};pinta();});
+window.addEventListener('resize',ajusta);
+pinta();cuenta();ajusta();
+})();
+</script>
