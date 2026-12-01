@@ -3,7 +3,7 @@
 Peticion del dueno del 1-12-2026: una sola ventana en vez de Ctrl+F3 (la de XP) y Ctrl+F4 (la de Rocola OS), mejor repartida,
 mas clara, lo mas facil posible y sin lo viejo. Al terminar se borran las dos de hoy.
 
-**Estado: PROPUESTA PRESENTADA, ESPERA LA APROBACION DEL DUENO. Nada programado.**
+**Estado (1-12-2026): APROBADA. El dueno contesto «Haz todo como veas que es mejor»: valen las recomendadas (D1 las ocho secciones y sus nombres; D2 los 59 de pulido quedan FIJOS; D3 las nebulosas vuelven, las nuevas; D4 un solo mando «Calidad de la imagen»; D5 sin cambios). SE PROGRAMA: ver «La obra» al final.**
 Maqueta: artefacto `RwWWKMmDHaPK7YicbKeG12` (copia en `maqueta-ventana-unica.html`; las cuatro capturas de «hoy» no van en el repositorio).
 
 En esta carpeta:
@@ -104,3 +104,24 @@ N1 la hora de la noche · N2 `spotify` · N3 `calidad_spotify` · N4 `pared` · 
 - Los ajustes viven en cuatro archivos (`rocola_config.txt`, `rocola_os.txt`, `rocola_pantalla.txt`, `rocola_tarjeta.txt`) y `rocola_fechas.txt`: no se mueven.
 - Pruebas que recorren las pestanas con Tab o con clics y habra que poner al dia: `pantalla`, `imagen`, `salida-audio`, `archivos`, `billar-nuevo`,
   `cadena-nueva` (hoja), `spotify-xp` (hoja), `volumen`, `Qemu/pantalla.py`, y las capturas de `cielo-vidrio`.
+
+## La obra (decidida el 1-12-2026; la sesion orquesta, agentes Sonnet codifican, nada entra sin revisarlo y probarlo)
+
+Lo que cambia en la seccion «Cielo» por lo hecho el mismo dia (luna real, lunas especiales, nebulosas nuevas): cinco pestanas.
+- **Dia y noche**: Cielo vivo; El sol cruza el cielo; La luna (en su camino / en su sitio / sin luna); La luna de verdad (`luna_real`); Lunas especiales
+  (`lunas_especiales`) y «Rojo de la luna de sangre» (`luna_sangre_rojo`); Nubes pintadas; Donde esta el bar.
+- **Aurora y nebulosas**: La aurora vibra; Reflejo de la aurora; Nebulosas que siguen la musica (`nebulosas_musica`), su reaccion (suave / media / fuerte,
+  `nebulosas_reaccion`) y su fuerza (`nebulosas_fuerza`); La estrella en el cielo, en 3D y que viaja.
+- **Clima y fiestas** (con «Agregar luna de sangre» en Tus fechas), **Colores** y **Probar**, como en la propuesta.
+- Los mandos de las nebulosas de XP (Q1) se quitan; la clave `nebulosas` (las de XP) queda sin mando.
+
+Por etapas, cada una con su revision, sus pruebas y sus capturas:
+1. **El marco y «Sonido»** (un agente): la ventana nueva en `RocolaOs/RocolaOs.Unica*.cs` (columna de secciones, luces de estado, cabecera, pestanas, hojas
+   interiores con «‹ Seccion», pie con «Listo»; hojas DECLARADAS como tablas de mandos que se colocan solas; refresco cada 0,5 s) y la seccion Sonido
+   entera con sus tres hojas interiores. Mientras se hace, las dos ventanas viejas siguen: la nueva se abre con Ctrl+F3 solo con `ROCOLA_VENTANA_UNICA=1`.
+   Orden `--prueba-unica` (recorre cada mando: su clave existe, su mando la cambia y la devuelve, nada se sale de su tarjeta) y capturas de cada hoja.
+2. **Las otras siete secciones** (tres agentes a la vez, cada uno en sus archivos): Bocinas y Billar; Cielo y Pantalla; Spotify, Equipo y Archivos.
+3. **El cambio**: Ctrl+F3 abre la nueva siempre (tambien sin ROCOLA_OS); Ctrl+F4 deja de existir; se borran las dos ventanas viejas (la de XP esta en
+   `Codigo/`: la base de los ganchos se mueve a un commit nuevo documentado, como el 28-11-2026; antes se sacan a `Nativo/` las piezas `Tarjeta`,
+   `Deslizador`, `Interruptor` y `BotonPlano`), los 59 de pulido pasan a fijos (sus claves se ignoran), y se quitan las claves sin efecto.
+4. **Las pruebas**: se ponen al dia las baterias que recorrian Ctrl+F3 y Ctrl+F4 y se repiten todas con el programa definitivo.
