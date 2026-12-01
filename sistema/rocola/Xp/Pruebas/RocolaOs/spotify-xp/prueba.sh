@@ -165,7 +165,8 @@ if [[ " $partes " == *" fabrica "* ]]; then
   si "fabrica: las dos salen con 0" test "$(cat $a/salio)$(cat $o/salio)" = 00
   si "fabrica: con ROCOLA_OS=1 y sin rocola_os.txt, el modo encendido (de fabrica)" bash -c "grep -F 'encendidas:' '$d/rocola_os_bitacora.txt' | grep -qw spotify"
   si "fabrica: ...y sin llaves la bitacora del catalogo lo dice (SIN llave)" contiene "$d/rocola_os_bitacora.txt" "SIN llave"
-  si "fabrica: rocola_os.txt no se escribio (nada cambio)" test ! -e "$d/rocola_os.txt"
+  # (1-12-2026) desde el 30-11 la funcion «cielo» escribe sola UNA vez la marca vidrio_luna_encendidos=1 («enciende el vidrio y la luna»): no es un cambio de nadie
+  si "fabrica: rocola_os.txt sin nada escrito (nada cambio, salvo la marca de «la luna y el vidrio, una vez»)" bash -c "! grep -vx 'vidrio_luna_encendidos=1' '$d/rocola_os.txt' 2>/dev/null | grep -q ."
   python3 "$XP/Pruebas/Ventanas/guiones/compara_trazas.py" "$a/traza.txt" "$o/traza.txt" --ignora RocolaOs: --holgura 80 > "$o/compara.txt" 2>&1; r=$?
   sed 's/^/   /' "$o/compara.txt" | head -8
   # (como nivel0.sh con REPITE=1: si solo difieren las CUENTAS de relojes o encargos -las de los hilos cambian solas de una corrida a otra
