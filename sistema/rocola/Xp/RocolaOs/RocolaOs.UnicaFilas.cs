@@ -56,7 +56,7 @@ namespace Rocola
             internal Func<int> LeeFn;
             internal int Valor() { return LeeFn(); }
             // lo mismo que hace el mando al tocarlo: su PON y apuntar que cambio
-            internal void Establece(int v) { PonFn(v); if (U != null) U.Cambio(); }
+            internal void Establece(int v) { PonFn(v); if (U != null) { U.Cambio(); U.Tocado(Nombre, v); } }
             internal abstract int[] ValoresDePrueba();
             internal override string Describe()
             {

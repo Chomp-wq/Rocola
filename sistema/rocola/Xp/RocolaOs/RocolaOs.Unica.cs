@@ -134,6 +134,23 @@ namespace Rocola
             public void Vuelve() { if (VuelveFn != null) VuelveFn(); }   // sale de la hoja interior en que esta, un paso (como «‹ Seccion» o Escape)
             public void Reconstruye() { if (ReconstruyeFn != null) ReconstruyeFn(); }
             public void Cambio() { Hubo = true; }
+            // lo que el dueno toco con la ventana abierta (el nombre del mando y su ultimo valor), para apuntarlo UNA vez al cerrar: quien mira la
+            // bitacora desde casa ve que se movio (la ventana vieja lo apuntaba mando a mando; al derribarla se perdio)
+            internal readonly List<string> TocadosOrden = new List<string>();
+            internal readonly Dictionary<string, int> Tocados = new Dictionary<string, int>();
+            internal void Tocado(string nombre, int valor)
+            {
+                if (string.IsNullOrEmpty(nombre)) return;
+                if (!Tocados.ContainsKey(nombre)) TocadosOrden.Add(nombre);
+                Tocados[nombre] = valor;
+            }
+            internal string TocadosTexto()
+            {
+                if (TocadosOrden.Count == 0) return null;
+                System.Text.StringBuilder sb = new System.Text.StringBuilder();
+                foreach (string n in TocadosOrden) { if (sb.Length > 0) sb.Append("; "); if (sb.Length > 600) { sb.Append("…"); break; } sb.Append(n).Append(" = ").Append(Tocados[n]); }
+                return sb.ToString();
+            }
             public void Refresca() { if (RefrescaFn != null) RefrescaFn(); }
         }
 

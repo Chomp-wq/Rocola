@@ -54,6 +54,7 @@ namespace Rocola
                     tic.Stop();
                 }
                 v.AlCerrar();
+                try { string tocados = v.Ctx.TocadosTexto(); if (tocados != null) RocolaOs.Apunta("ventana-unica", "cerrada; se movio: " + tocados); } catch { }
                 if (v.Ctx.Hubo && !IsDisposed && !Disposing && !startupClosing) { SaveConfigPrefs(); ShowToast("Ajustes guardados", Color.FromArgb(40, 130, 90)); }
             }
             catch (Exception ex) { RocolaOs.Falla("ventana-unica", "Ctrl+F3", ex); }
