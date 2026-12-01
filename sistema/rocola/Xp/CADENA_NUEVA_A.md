@@ -259,8 +259,9 @@ solo con `ConLsf`).
   **una sola decodificacion** por pasada (la revision y el analisis van sobre lo que el descompresor ya saco), la ojeada que ahorra la segunda
   pasada, **no volver a medir** lo que ya tiene medida y ficha validas (sello) ni lo que solo se movio (la clave del contenido).
 - **Los trabajadores** (`RocolaOsMedidaTrabajo`): hasta `nucleos - 1` hilos del fondo a nice 19 (A4: 1; A10: 3), todos con **la rocola
-  callada** (nada sonando ni en la cola, sin video ni mantenimiento y 60 s sin botones: `Deprisa`, sin pausa entre canciones), y UNO con musica
-  o alguien eligiendo (con 50 ms entre una y otra). **Cede**: si el latido llega tarde (mas de 1,6 s) o la salida nueva cuenta un subdesborde
+  callada** (nada sonando ni en la cola, sin video ni mantenimiento y 60 s sin botones: `Deprisa`, sin pausa entre canciones), y con musica
+  o alguien eligiendo UNO (con 50 ms entre una y otra) o, con 4 nucleos o mas (A10-7870K), DOS a la vez (30-11-2026; sin pausa solo callada;
+  las pruebas lo fijan con `ROCOLA_CN_CON_MUSICA=1|2`). **Cede**: si el latido llega tarde (mas de 1,6 s) o la salida nueva cuenta un subdesborde
   nuevo, 30 s de freno: uno solo y con una pausa del doble de lo que tardo la ultima. **Orden**: la cola primero (su propio hilo, por delante),
   luego las mas pedidas, luego el resto. La linea `vivo` de la bitacora dice `fichas`, `reubicadas`, `deprisa`, `hilos` y `frenos`.
 - **Velocidad**: una cancion de 4 min (MP3 de 192 kbps y VBR V2 de la musica sintetica), la medida entera de la primera vez (`--prueba-cadena-nueva mide`,

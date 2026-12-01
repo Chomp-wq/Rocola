@@ -12,7 +12,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-pasos xp control disco}"
+escenas="${*:-pasos xp control disco guardado}"
 W=${W:-/tmp/rocola-volumen}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
@@ -27,7 +27,7 @@ distintos() { python3 -c "import sys;from PIL import Image,ImageChops;a=Image.op
 abre() {
   local n="$1" pulsa="$2" seg="$3"; shift 3
   local d="$W/datos-$n" o="$W/$n"; rm -rf "$d"; mkdir -p "$d" "$o/run"; cp -r "$DATOS0"/. "$d"/
-  printf 'spotify=0\nvolumen_db=-10\nvolumen_mudo=0\n' > "$d/rocola_os.txt"
+  printf 'spotify=0\nvolumen_db=%s\nvolumen_mudo=0\n' "${VOL0:--10}" > "$d/rocola_os.txt"
   [ -f "$W/$n.vol" ] && cp "$W/$n.vol" "$d/rocola_teclas_volumen.txt"
   : > "$o/amixer.txt"
   ( cd "$d" && exec env PATH="$W/bin:$PATH" AMIXER_LOG="$o/amixer.txt" ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="$pulsa" \
@@ -58,6 +58,21 @@ for e in $escenas; do
     abre $e "10:38,12:13,14:175" 20; espera $e
     si "xp: sale con 0" test "$(cat $W/$e/salio)" = 0
     si "xp: ARRIBA y PONER (de XP) no tocaron el volumen y la multimedia subio 1 dB (volumen_db=$(clave $e volumen_db))" test "$(clave $e volumen_db)" = -9 ;;
+  guardado)
+    # (30-11-2026, A10) los ajustes se guardan 500 ms despues del ULTIMO cambio (y como mucho 3 s despues del primero): 20 botones de subir en 2 s (de -30 a
+    # -10 dB) escriben rocola_os.txt pocas veces y lo ultimo queda; y un cierre ordenado (Alt+F4, que llega por el mismo SeCierra que SIGTERM y SIGUSR1) a los
+    # 200 ms de un cambio SI lo deja guardado (sin esperar su medio segundo)
+    printf 'subir=65\r\nbajar=66\r\n' > "$W/$e.vol"
+    P=""; for i in $(seq 0 19); do P="$P,$(python3 -c "print(10+$i*0.1)"):65"; done
+    VOL0=-30 abre $e "${P#,}" 24; espera $e
+    n=$(grep -c '\[andamio\] escritura [0-9]* de rocola_os.txt' "$W/datos-$e/rocola_os_bitacora.txt" 2>/dev/null)
+    si "guardado: sale con 0" test "$(cat $W/$e/salio)" = 0
+    si "guardado: 20 cambios en 2 s dejan el ultimo valor (volumen_db=$(clave $e volumen_db), esperado -10)" test "$(clave $e volumen_db)" = -10
+    si "guardado: el archivo se escribio pocas veces ($n; con 3 o menos)" test "${n:-99}" -ge 1 -a "${n:-99}" -le 3
+    # el cierre a los 200 ms de un cambio: una sola tecla de subir (la multimedia) a los 12 s y Alt+F4 a los 12,2 s (el archivo del disco aun dice -30)
+    VOL0=-30 abre guardado2 "12:175,12.2:18+115" 30; espera guardado2
+    si "guardado2: sale con 0 (cerro con Alt+F4)" test "$(cat $W/guardado2/salio)" = 0
+    si "guardado2: el cierre a los 200 ms del cambio dejo guardado volumen_db=-29 ($(clave guardado2 volumen_db))" test "$(clave guardado2 volumen_db)" = -29 ;;
   control|disco)
     # UN DISCO ABIERTO (PONER a los 8 s) sale solo a los 30 s sin tocar nada (a los 38 s); con el volumen a los 20 s tiene que salir igual (la captura de los
     # 36 s lo muestra abierto y la de los 43 s, ya cerrado); en «control» no se toca el volumen (lo mismo). Antes el boton de volumen reiniciaba la

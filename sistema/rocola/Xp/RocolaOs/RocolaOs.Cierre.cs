@@ -56,6 +56,8 @@ namespace Rocola
         private static void SeCierraYa(Form1 r, RazonCierre razon)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { GuardaPendienteYa(); }   // (30-11-2026, A10) los ajustes que esperaban su medio segundo, encargados YA: antes de que XP vacie su cola de guardados
+            catch (Exception ex) { Falla("andamio", "guardar los ajustes pendientes al cerrar", ex); }
             Reloj l = latido;
             if (l != null) l.Enabled = false;   // (desde aqui, ningun latido)
             RocolaOsFuncion[] fs = Encendidas;

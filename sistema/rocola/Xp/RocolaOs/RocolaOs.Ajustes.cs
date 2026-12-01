@@ -243,7 +243,61 @@ namespace Rocola
         private static int guardadoEncargado;      // hay un guardado encargado que aun no empieza
         private static bool guardarAlArrancar;     // se cambio algo antes de tener la rocola (su GuardaDetras)
 
+        // (30-11-2026, A10) LA ESCRITURA SE ENCARGA 500 ms DESPUES DEL ULTIMO CAMBIO (y como mucho 3 s despues del PRIMER cambio sin guardar, para que un
+        // cambio continuo no la aplace para siempre): con un boton de volumen apretado (10 cambios por segundo de volumen_db) o un deslizador de Ctrl+F4
+        // arrastrado se escribia el archivo unas 10 veces por segundo, y el disco de los datos va montado con dirsync (cada escritura espera al disco).
+        // LO QUE SE PIERDE A PROPOSITO (lo acepto el dueno): un apagon en ese medio segundo pierde el ultimo ajuste. Un cierre ordenado NO lo pierde:
+        // SeCierraYa llama a GuardaPendienteYa antes de que XP vacie su cola de guardados (GuardaTodoAlCerrar -> WaitDataWrites).
+        internal const int EsperaGuardadoMs = 500, TopeGuardadoMs = 3000;
+        private static readonly object cerrojoEspera = new object();
+        private static Timer relojGuardado;
+        private static long primerCambioMs;        // 0 = nada pendiente; si no, cuando se hizo el primer cambio sin guardar (con cerrojoEspera)
+        internal static long EscriturasDeAjustes;  // (pruebas) cuantas veces GuardaYa de verdad escribio el archivo
+
         private static void Guarda()
+        {
+            Form1 r = LaRocola;
+            if (r == null) { guardarAlArrancar = true; return; }
+            lock (cerrojoEspera)
+            {
+                long ahora = Environment.TickCount64;
+                if (primerCambioMs == 0) primerCambioMs = ahora;
+                long espera = Math.Min(EsperaGuardadoMs, primerCambioMs + TopeGuardadoMs - ahora);
+                if (espera < 0) espera = 0;
+                if (relojGuardado == null) relojGuardado = new Timer(VenceElReloj, null, (int)espera, Timeout.Infinite);
+                else relojGuardado.Change((int)espera, Timeout.Infinite);
+            }
+        }
+        private static void VenceElReloj(object o)
+        {
+            lock (cerrojoEspera)
+            {
+                if (primerCambioMs == 0) return;   // (se encargo antes con GuardaPendienteYa, o lo cancelo el gestor de archivos)
+                primerCambioMs = 0;
+            }
+            Encarga();
+        }
+        // lo pendiente, AL MOMENTO (los cierres ordenados: antes de que XP guarde). Si no hay nada pendiente, no hace nada.
+        internal static void GuardaPendienteYa()
+        {
+            lock (cerrojoEspera)
+            {
+                if (primerCambioMs == 0) return;
+                primerCambioMs = 0;
+                if (relojGuardado != null) relojGuardado.Change(Timeout.Infinite, Timeout.Infinite);
+            }
+            Encarga();
+        }
+        // cancela lo pendiente sin escribir (el gestor de archivos edito el archivo: la foto se vuelve a leer del disco)
+        private static void CancelaPendiente()
+        {
+            lock (cerrojoEspera)
+            {
+                primerCambioMs = 0;
+                if (relojGuardado != null) relojGuardado.Change(Timeout.Infinite, Timeout.Infinite);
+            }
+        }
+        private static void Encarga()
         {
             Form1 r = LaRocola;
             if (r == null) { guardarAlArrancar = true; return; }
@@ -263,6 +317,8 @@ namespace Rocola
                     if (f == null || f.Version <= versionEscrita) return;
                     Form1.RocolaOsEscribeSeguro(Datos(ArchivoAjustes), f.Texto());
                     versionEscrita = f.Version;
+                    long n = Interlocked.Increment(ref EscriturasDeAjustes);
+                    Apunta("andamio", "escritura " + n.ToString(CultureInfo.InvariantCulture) + " de " + ArchivoAjustes);
                 }
             }
             catch (Exception ex) { Falla("andamio", "guardar " + ArchivoAjustes, ex); }
@@ -282,6 +338,7 @@ namespace Rocola
                 if (dir == null || datos == null || dir.TrimEnd('/') != datos.TrimEnd('/')) return;
                 if (nom == ArchivoAjustes)
                 {
+                    CancelaPendiente();   // (30-11-2026, A10) lo que esperaba su medio segundo se descarta: no se escribe encima de lo editado
                     lock (cerrojoGuardado)
                     {
                         lock (cerrojoAjustes) { Volatile.Write(ref foto, null); ajustesProblema = null; }

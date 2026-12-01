@@ -29,7 +29,7 @@
 // des-enfasis: RocolaOs.MedidaArreglos.cs) y lo medido es lo que suena. Con la ficha ya hecha, una sola pasada con lo suyo. Antes de medir, si
 // otro archivo con el MISMO CONTENIDO ya tiene ficha (se movio o se le cambiaron las etiquetas), se pasa todo sin medir (P11). EL REPASO DE
 // FONDO va mas deprisa con la rocola callada (sin pausa, y con 4 nucleos o mas, dos canciones a la vez); sonando o con alguien eligiendo, deja
-// la mitad del tiempo libre entre una y otra. Siempre a nice 19.
+// la mitad del tiempo libre entre una y otra (30-11-2026, A10: con 4 nucleos o mas, DOS a la vez tambien con musica; con menos, uno). Siempre a nice 19.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -249,7 +249,17 @@ namespace Rocola
         // (28-11-2026, «lo mas rapido posible aunque este en segundo plano»: CADENA_NUEVA_A.md, «El repaso de fondo»)
         internal static volatile bool Deprisa;              // la rocola callada (lo pone el latido): sin pausa y todos los nucleos menos uno
         internal static readonly int Hilos = Math.Max(1, Environment.ProcessorCount - 1);   // los que puede haber (A4: 1; A10: 3)
-        internal static volatile int Permitidos = 1;        // los que miden ahora: callada, Hilos; sonando o eligiendo, uno; frenado, uno con pausa
+        internal static volatile int Permitidos = 1;        // los que miden ahora: callada, Hilos; sonando o eligiendo, ConMusica; frenado, uno con pausa
+        // (30-11-2026, A10) cuantos miden con musica o con alguien eligiendo (sin freno): DOS con 4 nucleos o mas (Hilos >= 3), uno con menos (el A4);
+        // las pruebas lo fijan con ROCOLA_CN_CON_MUSICA=1|2 (la maquina de pruebas tiene 4 nucleos y la rocola de hoy 2); nunca mas que Hilos
+        internal const int ConMusicaConNucleos = 2;
+        internal static readonly int ConMusica = ConMusicaDe(Environment.GetEnvironmentVariable("ROCOLA_CN_CON_MUSICA"), Hilos);
+        internal static int ConMusicaDe(string env, int hilos)
+        {
+            int n;
+            if (env != null && int.TryParse(env.Trim(), out n) && n >= 1) return Math.Min(n, hilos);
+            return hilos >= 3 ? ConMusicaConNucleos : 1;
+        }
         internal static long FrenoHastaMs;                  // el sonido o la pantalla se atrasaron: hasta aqui, uno solo y despacio
         internal static long Frenos;
         internal static int Trabajando;                      // cuantos del fondo miden ahora
@@ -313,7 +323,7 @@ namespace Rocola
             RocolaOsFichas.Carga();
             while (!parar)
             {
-                if (cual >= Permitidos) { hayFondo.WaitOne(5000); continue; }   // (los demas, solo con la rocola callada)
+                if (cual >= Permitidos) { hayFondo.WaitOne(1000); continue; }   // (los demas, solo con la rocola callada o, el segundo, con 4 nucleos o mas)
                 if (!cola.IsEmpty) { Thread.Sleep(200); continue; }   // (la cola va primero)
                 Pedido p = null;
                 if (Trabaja && !SinRepaso)
@@ -622,7 +632,7 @@ namespace Rocola
             rocolaOsMedidaLatidoMs = ahoraL; rocolaOsMedidaXruns = xr;
             if (atraso && RocolaOsMedidaTrabajo.Trabajando > 0) { Interlocked.Exchange(ref RocolaOsMedidaTrabajo.FrenoHastaMs, ahoraL + 30000); Interlocked.Increment(ref RocolaOsMedidaTrabajo.Frenos); }
             bool frenado = ahoraL < Interlocked.Read(ref RocolaOsMedidaTrabajo.FrenoHastaMs);
-            int permitidos = callada && !frenado ? RocolaOsMedidaTrabajo.Hilos : 1;
+            int permitidos = frenado ? 1 : callada ? RocolaOsMedidaTrabajo.Hilos : RocolaOsMedidaTrabajo.ConMusica;   // (30-11-2026, A10: con musica, ConMusica)
             if (callada != RocolaOsMedidaTrabajo.Deprisa || permitidos != RocolaOsMedidaTrabajo.Permitidos)
             {
                 RocolaOsMedidaTrabajo.Deprisa = callada && !frenado; RocolaOsMedidaTrabajo.Permitidos = permitidos;

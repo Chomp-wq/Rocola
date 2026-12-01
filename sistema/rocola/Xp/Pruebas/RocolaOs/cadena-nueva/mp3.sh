@@ -325,6 +325,9 @@ if [[ " $partes " == *" callada "* ]]; then
   o=$W/callada
   grep -E '^medida_nueva' "$o/vivo.txt" "$o/vivo2.txt" 2>/dev/null | sed 's/^/   vivo: /'
   si "callada: a los 50 s (una moneda a los 10: hace menos de un minuto) aun despacio; a los 80, deprisa con $(nproc) nucleos ($(grep -h '^medida_nueva' "$o/vivo2.txt" | sed -n 's/.*\(deprisa=[^ ]* hilos=[^ ]*\).*/\1/p'))" bash -c "grep -q '^medida_nueva.* deprisa=0' '$o/vivo.txt' && grep -q '^medida_nueva.* deprisa=1 hilos=$(( $(nproc) > 1 ? $(nproc) - 1 : 1 ))' '$o/vivo2.txt'"
+  # (30-11-2026, A10) con la moneda hace menos de un minuto (alguien eligiendo): DOS con 4 nucleos o mas (ROCOLA_CN_CON_MUSICA=1|2 lo fija), uno con menos
+  con_musica=$(( ${ROCOLA_CN_CON_MUSICA:-$(( $(nproc) >= 4 ? 2 : 1 ))} )); [ "$con_musica" -gt $(( $(nproc) > 1 ? $(nproc) - 1 : 1 )) ] && con_musica=$(( $(nproc) > 1 ? $(nproc) - 1 : 1 ))
+  si "callada: con alguien eligiendo (a los 50 s) miden $con_musica a la vez" bash -c "grep -q '^medida_nueva.* deprisa=0 hilos=$con_musica ' '$o/vivo.txt'"
 fi
 
 echo
