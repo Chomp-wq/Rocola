@@ -326,7 +326,7 @@ namespace Rocola
                 {
                     string t = Botones[i].Ahora ?? "";
                     bool gris = false; try { gris = Botones[i].Gris != null && Botones[i].Gris(); } catch { }
-                    if (bs[i].Text != t) { bs[i].Text = t; bs[i].Invalidate(); }
+                    if (bs[i].Text != t) { bs[i].Text = t; bs[i].Name = "Unica:" + t; bs[i].Invalidate(); }   // (el nombre sigue al texto: «toca:Unica:<lo que dice el boton>»)
                     if (bs[i].Enabled == gris) bs[i].Enabled = !gris;
                 }
             }

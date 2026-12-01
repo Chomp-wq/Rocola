@@ -83,11 +83,13 @@ def principal(prog):
     si("la bitacora: controlador bochs y sin tabla de gamma ni CTM", re.search(r"controlador bochs[^;]*; gamma no; CTM no", bit) is not None)
     f0 = captura("p1-antes.png"); si("antes: la pantalla en 1024x768 (lo automatico)", medida(f0) == "1024x768", medida(f0))
     # LA VENTANA UNICA, solo con el teclado (sin ROCOLA_PULSA «toca:»). Ctrl+F3 la abre en Sonido; Ctrl+AvPag cambia de seccion (Sonido, Bocinas, Billar, Spotify,
-    # Cielo, Pantalla, Equipo: seis veces); Equipo abre en «El monitor». El foco empieza sin nada: Tab, Tab son las pestanas «El monitor» y «La rocola»; despues, UNA
-    # parada por cada tamano que se ofrece (con mas de tres tamanos solo tres: el de ahora, el elegido y los primeros, de mayor a menor; la de ahora es la ultima si es
-    # la mas chica) y la derecha pasa de uno al siguiente; Intro elige el tamano (la hoja se rehace y el FOCO SE PIERDE: los Tab vuelven a empezar de las pestanas);
-    # si hay mas de tres, «Mas tamanos...» es otra parada; despues una por cada hercio (hasta cuatro) y «Probar 15 segundos»; Intro cambia y pregunta, con el foco en «No».
+    # Cielo, Pantalla, Equipo: seis veces); Equipo abre en «El monitor». EL FOCO (1-12-2026): al cambiar de pagina lo recibe lo primero de la pagina nueva, que en «El
+    # monitor» es el primer tamano; hay UNA parada por cada tamano que se ofrece (con mas de tres tamanos solo tres: el de ahora, el elegido y los primeros, de mayor a
+    # menor; la de ahora es la ultima si es la mas chica) y la derecha pasa de uno al siguiente; Intro elige el tamano (la pagina se rehace y el foco SE QUEDA en el);
+    # Tab pasa por los tamanos que quedan, por «Mas tamanos...» si hay mas de tres, por cada hercio (hasta cuatro) y llega a «Probar 15 segundos»; Intro cambia y
+    # pregunta, con el foco en «No». Si nadie contesta, vuelve sola, «Probar» queda en gris y el foco va otra vez al primer tamano.
     # Lo que se elige es el tamano de al lado mas grande que el de ahora (en bochs, 1280x768: ahora se saca de lo que dice la bitacora, no se supone).
+    # Las mismas teclas, fuera de pantalla y con un monitor simulado: la escena «teclado2» de Xp/Pruebas/RocolaOs/pantalla/prueba.sh.
     mods = re.search(r"modos del monitor \((\d+)\): (.*)", bit)
     todos = []
     for t in (mods.group(2).split() if mods else []):
@@ -104,10 +106,9 @@ def principal(prog):
     objetivo = visibles.index(ia) - 1 if ia in visibles else -1
     si("hay un tamano mas grande que el de ahora entre los que ofrece la ventana", objetivo >= 0, "grupos %s, visibles %s, ahora %s" % ([g[:2] for g in grupos], visibles, actual))
     nhz = min(4, len(grupos[visibles[objetivo]][2])) if objetivo >= 0 else 1
-    pasos_probar = 2 + len(visibles) + (1 if len(grupos) > 3 else 0) + nhz + 1   # (Tab: pestanas, tamanos, «Mas tamanos...», hercios, «Probar»)
+    pasos_probar = (len(visibles) - 1 - max(objetivo, 0)) + (1 if len(grupos) > 3 else 0) + nhz + 1   # (Tab: los tamanos que quedan, «Mas tamanos...», hercios, «Probar»)
     def elige_y_prueba():
-        teclas(*["tab"] * 3, pausa=1.0)                       # el primer tamano (la derecha pasa de uno a otro)
-        teclas(*["right"] * objetivo, "ret", pausa=1.0)       # Intro lo elige y se pierde el foco
+        teclas(*["right"] * max(objetivo, 0), "ret", pausa=1.0)   # del primer tamano (donde esta el foco) al elegido; Intro lo elige y el foco se queda en el
         c.espera_cuadros(1, 200)
         teclas(*["tab"] * pasos_probar, pausa=1.0); c.espera_cuadros(1, 200)
         teclas("ret", pausa=0.5)                              # «Probar 15 segundos»
@@ -127,7 +128,7 @@ def principal(prog):
         if not nuevo: time.sleep(3)
     f2 = captura("p3-prueba-15s.png")
     ancho_nuevo = nuevo.split("@")[0] if nuevo else "?"
-    si("con Ctrl+F3, Ctrl+AvPag x6, Tab, derecha, Intro, Tab e Intro: se prueba otro modo y QEMU muestra la pantalla a esa medida", bool(nuevo) and medida(f2) == ancho_nuevo,
+    si("con Ctrl+F3, Ctrl+AvPag x6, derecha, Intro, Tab e Intro: se prueba otro modo y QEMU muestra la pantalla a esa medida", bool(nuevo) and medida(f2) == ancho_nuevo,
        "%s; captura %s" % (nuevo, medida(f2)))
     # sin contestar: vuelve sola (lo que tardo, por las horas de la bitacora: de «¿Se ve bien?» a «nadie contesto»)
     fin = time.time() + 120; vuelta = None
@@ -141,7 +142,7 @@ def principal(prog):
     si("sin contestar vuelve sola a 1024x768 a los 15 s (por el reloj; la bitacora va por segundos)", vuelta is not None and 14 <= vuelta <= 20 and medida(f3) == "1024x768",
        "%s s; captura %s" % (vuelta, medida(f3)))
     si("sin confirmar no se guardo ningun modo", "modo=" not in orden("cat /rocola/datos/xp/rocola_pantalla.txt 2>/dev/null", 20).replace("modo=auto", ""))
-    # otra vez, y «Si»: al volver la hoja se rehace (el tamano elegido es otra vez el de ahora y el foco no esta en nada): se elige de nuevo; en la pregunta Tab e Intro
+    # otra vez, y «Si»: al volver la pagina se rehace (el tamano elegido es otra vez el de ahora y el foco va al primer tamano): se elige de nuevo; en la pregunta Tab e Intro
     pr = orden("grep -ac 'Se ve bien' %s" % b, 20).strip()
     elige_y_prueba()
     fin = time.time() + 120

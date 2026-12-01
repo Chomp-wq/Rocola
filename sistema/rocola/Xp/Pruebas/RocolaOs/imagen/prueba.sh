@@ -85,13 +85,13 @@ if [[ " $partes " == *" interruptores "* ]]; then
   for f in imagen-dia-apagado imagen-dia-encendido imagen-vidrio imagen-vidrio-encendido; do guarda_captura "$o/$f.png" "$f.png"; done
 fi
 
-# (el boton de «Verlo» cambia de texto -«Elige algo que cambiar» al armar la hoja, «Verlo 30 segundos» despues- pero su nombre para ROCOLA_PULSA se queda con el primero)
+# (el boton de «Verlo» cambia de texto -«Elige algo que cambiar» en gris al armar la hoja, «Verlo 30 segundos» al mover algo- y su nombre para ROCOLA_PULSA sigue al texto)
 # ver: Ver como se veria con la hora cambiada: se ve 30 s, vuelve solo y no guarda nada
 if [[ " $partes " == *" ver "* ]]; then
   echo "== ver («Ver como se veria»: la hora de las 20:00, 30 s; no guarda nada)"
   d=$(datos ver "$TODO"); cp "$d/rocola_os.txt" "$W/ver-antes.txt"
   # Cielo > Probar (cielo#4): el deslizador «Hora» (de -1 = «Ahora» a 47 = 23:30, medias horas): Fin y siete flechas a la izquierda = 40 = 20:00; «Verlo 30 segundos»
-  P="$IMAGEN,9:toca:Unica:Hora,9.3:35,$(veces 9.6 0.1 7 37),11:toca:Unica:Elige algo que cambiar"
+  P="$IMAGEN,9:toca:Unica:Hora,9.3:35,$(veces 9.6 0.1 7 37),11:toca:Unica:Verlo 30 segundos"
   VA="cielo#4" abre ver "$d" "$P" "10.6:imagen-ver,14:imagen-ver-rocola" 48 TERM ROCOLA_OS=1 ROCOLA_CLIMA_YA=1
   b="$d/rocola_os_bitacora.txt"; o="$W/ver"
   si "sale con 0" test "$(cat $o/salio)" = 0
@@ -115,7 +115,7 @@ fi
 if [[ " $partes " == *" raton "* ]]; then
   echo "== raton (mover el raton tras «Verlo» no lo quita; 2 s de gracia tras ponerlo; una tecla despues si)"
   d=$(datos raton "$TODO")
-  P="$IMAGEN,9:toca:Unica:Hora,9.3:35,$(veces 9.6 0.1 7 37),11:toca:Unica:Elige algo que cambiar,12:raton:700:400,14:raton:300:300,17:raton:620:500,20:raton:100:100,26:38"
+  P="$IMAGEN,9:toca:Unica:Hora,9.3:35,$(veces 9.6 0.1 7 37),11:toca:Unica:Verlo 30 segundos,12:raton:700:400,14:raton:300:300,17:raton:620:500,20:raton:100:100,26:38"
   VA="cielo#4" abre raton "$d" "$P" "" 31 TERM ROCOLA_OS=1 ROCOLA_CLIMA_YA=1
   b="$d/rocola_os_bitacora.txt"; o="$W/raton"
   si "sale con 0" test "$(cat $o/salio)" = 0
@@ -136,7 +136,7 @@ if [[ " $partes " == *" tecla "* ]]; then
   echo "== tecla (un boton de la rocola quita «Ver como se veria»; el clima forzado)"
   d=$(datos tecla "$TODO")
   # el deslizador «Clima» (de -1 = «Ahora» a 8): Inicio y una flecha a la derecha = 0 = despejado
-  P="$IMAGEN,9:toca:Unica:Clima,9.3:36,9.6:39,11:toca:Unica:Elige algo que cambiar,15:38"
+  P="$IMAGEN,9:toca:Unica:Clima,9.3:36,9.6:39,11:toca:Unica:Verlo 30 segundos,15:38"
   VA="cielo#4" abre tecla "$d" "$P" "" 19 TERM ROCOLA_OS=1
   b="$d/rocola_os_bitacora.txt"; o="$W/tecla"
   si "sale con 0" test "$(cat $o/salio)" = 0

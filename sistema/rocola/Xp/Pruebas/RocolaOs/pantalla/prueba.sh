@@ -102,7 +102,7 @@ if [[ " $partes " == *" guion "* ]]; then
     cp "$R/rocola/datos/xp/rocola_pantalla.txt" "$R/rocola/datos/xp/rocola_pantalla.txt.bak"
     echo "pantalla=1920x1080@60 guardada colores" > "$R/run/rocola-vivo.txt"
     c estado > "$W/g-e1.txt" 2>&1; sed 's/^/   /' "$W/g-e1.txt"
-    si "estado: el modo guardado, los colores, los arranques sin confirmar, el modo malo y lo de ahora" bash -c "grep -qx 'Modo: 1920x1080@60 (guardado en Ctrl+F4)' '$W/g-e1.txt' && grep -qF 'brillo 25, contraste 100 %' '$W/g-e1.txt' && grep -qF 'temperatura -25' '$W/g-e1.txt' && grep -qF 'sin llegar a 60 s en pie: 1' '$W/g-e1.txt' && grep -qF 'El ultimo modo que no sirvio: 1280x1024@75' '$W/g-e1.txt' && grep -qF 'Ahora (la rocola abierta): 1920x1080@60 guardada colores' '$W/g-e1.txt'"
+    si "estado: el modo guardado, los colores, los arranques sin confirmar, el modo malo y lo de ahora" bash -c "grep -qx 'Modo: 1920x1080@60 (guardado en Ctrl+F3 -> Equipo)' '$W/g-e1.txt' && grep -qF 'brillo 25, contraste 100 %' '$W/g-e1.txt' && grep -qF 'temperatura -25' '$W/g-e1.txt' && grep -qF 'sin llegar a 60 s en pie: 1' '$W/g-e1.txt' && grep -qF 'El ultimo modo que no sirvio: 1280x1024@75' '$W/g-e1.txt' && grep -qF 'Ahora (la rocola abierta): 1920x1080@60 guardada colores' '$W/g-e1.txt'"
     c auto > "$W/g-a.txt" 2>&1
     si "auto: borra el archivo, su .bak y su .tmp, y dice que vale al volver a la rocola" bash -c "[ ! -e '$R/rocola/datos/xp/rocola_pantalla.txt' ] && [ ! -e '$R/rocola/datos/xp/rocola_pantalla.txt.bak' ] && grep -qF 'Ctrl+Alt+F1' '$W/g-a.txt'"
     c auto > "$W/g-a2.txt" 2>&1
@@ -172,31 +172,31 @@ if [[ " $partes " == *" teclado "* ]]; then
   echo "== teclado (lo mismo sin raton: Ctrl+AvPag, Tab, las flechas, Intro; asi se maneja tambien en la prueba de QEMU)"
   d=$(datos teclado); o="$W/teclado"
   # SOLO teclas, sin «toca:» y sin ROCOLA_VENTANA_UNICA_VA (la ventana se abre en Sonido, la primera seccion): Ctrl+F3; Ctrl+AvPag seis veces
-  # (Sonido, Bocinas, Billar, Spotify, Cielo, Pantalla, Equipo); el foco empieza sin nada: Tab, Tab (las pestanas «El monitor» y «La rocola»), Tab
-  # (el primer tamano: 1920 x 1080); Intro lo elige (la hoja se rehace y el foco se pierde: los Tab vuelven a empezar de las pestanas); Tab x8
-  # (pestanas, los tres tamanos, los dos hercios -60 y 50- y «Probar 15 segundos»), Intro: cambia y pregunta, con el foco en «No»; Tab («Si»), Intro:
-  # guardado. Otra vez sin foco: Tab x9 (pestanas, tamanos, hercios, «Volver a lo automatico» -«Probar» esta en gris- y el brillo), tres veces la flecha
-  # derecha: brillo 3; y Escape.
-  P="6:17+114,$(veces 7 0.25 6 17+34),$(veces 9 0.25 3 9),10.2:13,$(veces 11.2 0.25 8 9),13.5:13,15.3:9,15.8:13,$(veces 18 0.25 9 9),$(veces 20.5 0.2 3 39),22.5:27"
+  # (Sonido, Bocinas, Billar, Spotify, Cielo, Pantalla, Equipo). EL FOCO (1-12-2026): al cambiar de pagina lo recibe lo primero de la pagina nueva, y al
+  # rehacerse la pagina, el mando que lo tenia (antes se iba a «Listo» y los Tab volvian a empezar de las pestanas). Asi que en Equipo el foco ya esta en el
+  # primer tamano (1920 x 1080): Intro lo elige y el foco se queda en el; Tab x5 (los otros dos tamanos, los dos hercios -60 y 50- y «Probar 15 segundos»),
+  # Intro: cambia y pregunta, con el foco en «No»; Tab («Si»), Intro: guardado. «Probar» queda en gris y el foco va a lo primero de la pagina (el primer
+  # tamano): Tab x6 (dos tamanos, dos hercios, «Volver a lo automatico» y el brillo), tres veces la flecha derecha: brillo 3; y Escape.
+  P="6:17+114,$(veces 7 0.25 6 17+34),10.2:13,$(veces 11.2 0.25 5 9),13.5:13,15.3:9,15.8:13,$(veces 18 0.25 6 9),$(veces 20.5 0.2 3 39),22.5:27"
   abre teclado "$d" "$P" "14.6:teclado-pregunta,17.3:teclado-guardado,20.4:teclado-brillo" 24 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM" ROCOLA_VENTANA_UNICA_VA=
   k="$o/kms.txt"; sed 's/^/   kms: /' "$k" | cut -c1-110
   si "sale con 0" test "$(cat $o/salio)" = 0
-  si "con Ctrl+AvPag x6, Tab x3, Intro (el tamano 1920), Tab x8 e Intro («Probar»): la prueba de 1920x1080@60 (la captura de la pregunta mide 1920x1080)" bash -c "grep -q ' modo 1920x1080@60$' '$k' && [ \"\$(medida $o/teclado-pregunta.png)\" = 1920x1080 ]"
+  si "con Ctrl+AvPag x6, Intro (el tamano 1920), Tab x5 e Intro («Probar»): la prueba de 1920x1080@60 (la captura de la pregunta mide 1920x1080)" bash -c "grep -q ' modo 1920x1080@60$' '$k' && [ \"\$(medida $o/teclado-pregunta.png)\" = 1920x1080 ]"
   si "con Tab e Intro en la pregunta («Si»): guardado modo=1920x1080@60 y no vuelve a 1024x768" bash -c "grep -qx 'modo=1920x1080@60' '$d/rocola_pantalla.txt' && [ \$(grep -c ' modo ' '$k') = 2 ]"
-  si "con Tab x9 (hasta el brillo) y tres veces la flecha derecha: brillo=3 guardado, y su tabla en la tarjeta" bash -c "grep -qx 'brillo=3' '$d/rocola_pantalla.txt' && [ \"\$(grep ' gamma 256 ' '$k' | tail -1 | cut -d' ' -f5-)\" = \"\$(env ROCOLA_DATOS='$W/o' ROCOLA_PANTALLA=fuera:64x64 timeout 60 ${RX[*]} --prueba-pantalla tabla 256 3 100 100 0 2>/dev/null | grep -v '^Pantalla: ' | head -3 | tr '\n' ' ' | sed 's/ \$//')\" ]"
+  si "con Tab x6 (hasta el brillo) y tres veces la flecha derecha: brillo=3 guardado, y su tabla en la tarjeta" bash -c "grep -qx 'brillo=3' '$d/rocola_pantalla.txt' && [ \"\$(grep ' gamma 256 ' '$k' | tail -1 | cut -d' ' -f5-)\" = \"\$(env ROCOLA_DATOS='$W/o' ROCOLA_PANTALLA=fuera:64x64 timeout 60 ${RX[*]} --prueba-pantalla tabla 256 3 100 100 0 2>/dev/null | grep -v '^Pantalla: ' | head -3 | tr '\n' ' ' | sed 's/ \$//')\" ]"
   b="$d/rocola_os_bitacora.txt"
   si "la bitacora dice los modos del monitor al arrancar (7, el automatico con *)" bash -c "grep -qF 'modos del monitor (7): 1920x1080@60 1920x1080@50 1280x1024@75 1280x1024@60 1024x768@75* 1024x768@60 800x600@60' '$b'"
   si "rocola_error.txt sin fallos de Rocola OS" nocontiene "$d/rocola_error.txt" "Rocola OS"
   guarda_captura "$o/teclado-pregunta.png" "teclado-pregunta.png"
-  # LAS MISMAS TECLAS QUE MANDA Qemu/pantalla.py (la prueba del sistema entero, que aqui no se puede correr): Ctrl+F3, Ctrl+AvPag x6, Tab x3 (el primer tamano), derecha
-  # (el siguiente: el de al lado MAS GRANDE que el de ahora, 1280 x 1024), Intro (lo elige; el foco se pierde), Tab x8 (pestanas, tres tamanos, dos hercios -75 y 60- y
-  # «Probar 15 segundos»), Intro (cambia y pregunta, con el foco en «No»), Tab («Si»), Intro. Aqui las cuentas salen de la lista de este monitor simulado, como alla de la
-  # bitacora del monitor de QEMU.
+  # LAS MISMAS TECLAS QUE MANDA Qemu/pantalla.py (la prueba del sistema entero, que aqui no se puede correr): Ctrl+F3, Ctrl+AvPag x6 (el foco queda en el primer
+  # tamano), derecha (el siguiente: el de al lado MAS GRANDE que el de ahora, 1280 x 1024), Intro (lo elige y el foco se queda en el), Tab x4 (el tamano que queda, dos
+  # hercios -75 y 60- y «Probar 15 segundos»), Intro (cambia y pregunta, con el foco en «No»), Tab («Si»), Intro. Aqui las cuentas salen de la lista de este monitor
+  # simulado, como alla de la bitacora del monitor de QEMU.
   d=$(datos teclado2); o="$W/teclado2"
-  P="6:17+114,$(veces 7 0.25 6 17+34),$(veces 9 0.25 3 9),10.2:39,11:13,$(veces 12 0.25 8 9),14.5:13,16.3:9,16.8:13"
+  P="6:17+114,$(veces 7 0.25 6 17+34),10.2:39,11:13,$(veces 12 0.25 4 9),14.5:13,16.3:9,16.8:13"
   abre teclado2 "$d" "$P" "15.6:teclado2-pregunta,18.5:teclado2-guardado" 21 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM" ROCOLA_VENTANA_UNICA_VA=
   k="$o/kms.txt"; sed 's/^/   kms: /' "$k" | cut -c1-110
-  si "con las teclas de la prueba de QEMU (Tab x3, derecha, Intro, Tab x8, Intro): se prueba 1280x1024@75 (la captura de la pregunta mide 1280x1024)" bash -c "grep -q ' modo 1280x1024@75$' '$k' && [ \"\$(medida $o/teclado2-pregunta.png)\" = 1280x1024 ]"
+  si "con las teclas de la prueba de QEMU (derecha, Intro, Tab x4, Intro): se prueba 1280x1024@75 (la captura de la pregunta mide 1280x1024)" bash -c "grep -q ' modo 1280x1024@75$' '$k' && [ \"\$(medida $o/teclado2-pregunta.png)\" = 1280x1024 ]"
   si "con Tab e Intro en la pregunta: guardado modo=1280x1024@75 y no vuelve a 1024x768" bash -c "grep -qx 'modo=1280x1024@75' '$d/rocola_pantalla.txt' && [ \$(grep -c ' modo ' '$k') = 2 ]"
 fi
 

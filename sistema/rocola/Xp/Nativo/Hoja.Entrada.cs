@@ -189,6 +189,8 @@ namespace Rocola
             Point o = OrigenEnPantalla(p);
             return new Point(o.X + p.Caja.Bounds.Width / 2, o.Y + p.Caja.Bounds.Height / 2);
         }
+        // la pieza de ESTA hoja que se llama asi, visible y encendida (la ventana unica devuelve el foco al mismo mando al rehacer su pagina)
+        internal IPieza PiezaLlamada(string nombre) { return string.IsNullOrEmpty(nombre) ? null : BuscaPieza(this, nombre.Replace(",", "")); }
         private static IPieza BuscaPieza(object c, string nombre)
         {
             Piezas hs = HijasDe(c);

@@ -206,8 +206,28 @@ namespace Rocola
 
             // ---------------------------------------------------------------- la pagina de ahora
             private bool avisoNoCabe;
+            // EL FOCO AL REHACER LA PAGINA (1-12-2026): la pieza con el foco se desecha con la pagina vieja y la hoja se lo pasaba a la siguiente que
+            // quedara en pie, que es «Listo»: elegir un tamano con Intro dejaba el teclado en «Listo» (otro Intro cerraba la ventana) y Tab volvia a empezar.
+            // Ahora, si el foco estaba en lo que se rehace (la pagina o sus pestanas), lo recibe la pieza que se LLAMA igual en la pagina nueva (el mismo
+            // mando, la misma pestana; al volver de una hoja interior, el boton que la abrio) y, si no hay, la primera de la pagina.
+            private readonly List<string> focoAlAbrir = new List<string>();   // (por cada hoja interior abierta, el nombre del boton que la abrio)
+            private string focoAlVolver;
+            private string NombreDelFoco() { try { IPieza fo = Hoja.Foco as IPieza; return fo != null && !fo.Caja.IsDisposed && fo.Caja.Hoja == Dlg ? fo.Caja.Name : null; } catch { return null; } }
+            private bool FocoEnLaPagina()
+            {
+                try
+                {
+                    if (visor != null && Dlg.ContieneFoco(visor)) return true;
+                    if (bVolver != null && Dlg.ContieneFoco(bVolver)) return true;   // («‹ Seccion» se esconde al volver)
+                    foreach (BotonPlano t in tabs) if (Dlg.ContieneFoco(t)) return true;
+                }
+                catch { }
+                return false;
+            }
             internal void Pagina()
             {
+                bool focoSeVa = FocoEnLaPagina() || focoAlVolver != null;
+                string focoNombre = focoAlVolver ?? (focoSeVa ? NombreDelFoco() : null); focoAlVolver = null;
                 SalirDeLaHoja();
                 foreach (BotonPlano t in tabs) { Dlg.Controls.Remove(t); ((IPieza)t).Caja.Desecha(null); }
                 tabs.Clear();
@@ -281,7 +301,12 @@ namespace Rocola
                 try
                 {
                     IPieza fo = Hoja.Foco as IPieza;
-                    if (fo == null || fo.Caja.IsDisposed || fo.Caja.Hoja != Dlg) Hoja.SelectNextControl(visor, null, true, true, true, false);
+                    if (focoSeVa || fo == null || fo.Caja.IsDisposed || fo.Caja.Hoja != Dlg)
+                    {
+                        IPieza igual = Dlg.PiezaLlamada(focoNombre);
+                        if (igual != null && igual.Caja.CanSelect) Hoja.PonFoco(igual, true);
+                        else Hoja.SelectNextControl(visor, null, true, true, true, false);
+                    }
                 }
                 catch { }
             }
@@ -326,12 +351,18 @@ namespace Rocola
                 if (i < 0 || i >= Secs.Length) return;
                 if (i == sec && pila.Count == 0) return;
                 SalirDeLaHoja();
-                sec = i; pest = 0; pila.Clear();
+                sec = i; pest = 0; pila.Clear(); focoAlAbrir.Clear();
                 Pagina();
             }
-            internal void VaAPestana(int i) { pest = i; pila.Clear(); Pagina(); }
-            internal void Abre(string hoja) { if (string.IsNullOrEmpty(hoja)) return; pila.Add(hoja); Pagina(); }
-            internal void Vuelve() { if (pila.Count == 0) return; SalirDeLaHoja(); pila.RemoveAt(pila.Count - 1); Pagina(); }
+            internal void VaAPestana(int i) { pest = i; pila.Clear(); focoAlAbrir.Clear(); Pagina(); }
+            internal void Abre(string hoja) { if (string.IsNullOrEmpty(hoja)) return; focoAlAbrir.Add(FocoEnLaPagina() ? NombreDelFoco() ?? "" : ""); pila.Add(hoja); Pagina(); }
+            internal void Vuelve()
+            {
+                if (pila.Count == 0) return;
+                SalirDeLaHoja(); pila.RemoveAt(pila.Count - 1);
+                if (focoAlAbrir.Count > 0) { string n = focoAlAbrir[focoAlAbrir.Count - 1]; focoAlAbrir.RemoveAt(focoAlAbrir.Count - 1); focoAlVolver = n.Length > 0 ? n : null; }
+                Pagina();
+            }
             private void SalirDeLaHoja()
             {
                 UnicaHoja h = hojaActual; hojaActual = null;
