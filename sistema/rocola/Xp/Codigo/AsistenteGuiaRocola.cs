@@ -208,7 +208,7 @@ namespace Rocola
                 {
                     RepartoBusca r = AseguraReparto();
                     if (que == 0) return r.Caja;
-                    if (que == 1) return r.Teclado;
+                    if (que == 1) return RocolaOsSugZona(r.Teclado);   // ROCOLA OS g696: (XP) if (que == 1) return r.Teclado; — la estrella senala el teclado y, si esta, el panel de sugerencias de debajo
                     Rectangle c = FocusResults ? CartaRect(SelResult) : Rectangle.Empty;
                     return c.Width > 0 ? c : r.Resultados;
                 }
@@ -230,7 +230,7 @@ namespace Rocola
                 case PasoMoneda: titulo = "Mete una moneda"; texto = "Cada canción cuesta 1 crédito. Inserta una moneda y seguimos."; teclas = "M"; break;
                 case PasoCancion: titulo = "Elige tu canción"; texto = "Sube o baja con las flechas y pulsa VERDE para ponerla."; teclas = "U/D V"; break;
                 case PasoAbreBuscador: titulo = "Abre el buscador"; texto = "Mantén el botón ROJO y pulsa la flecha de ARRIBA."; teclas = "B+U"; break;
-                case PasoEscribe: titulo = "Escribe el nombre"; texto = "Elige cada letra con las flechas y VERDE (o escribe con el teclado). Luego ve con las flechas hasta tu canción."; teclas = "L/R U/D V"; break;
+                case PasoEscribe: titulo = "Escribe el nombre"; texto = RocolaOsSugerencias.Guia("Elige cada letra con las flechas y VERDE (o escribe con el teclado). Luego ve con las flechas hasta tu canción.", "Elige las letras con las flechas y VERDE. Si sale abajo lo que buscas, baja y elígelo."); teclas = "L/R U/D V"; break;   // ROCOLA OS g697: (XP) case PasoEscribe: titulo = "Escribe el nombre"; texto = "Elige cada letra con las flechas y VERDE (o escribe con el teclado). Luego ve con las flechas hasta tu canción."; teclas = "L/R U/D V"; break; — con las sugerencias de debajo del teclado, el texto de la guia de buscar dice que se puede bajar a elegir (cabe en los dos renglones del globo)
                 case PasoResultado: titulo = "Elige tu canción"; texto = "Muévete hasta ella con las flechas y pulsa VERDE para ponerla."; teclas = "L/R U/D V"; break;
                 case PasoMover: titulo = "Muévete entre los discos"; texto = "Pulsa la flecha IZQUIERDA o la DERECHA."; teclas = "L/R"; break;
                 case PasoPagina: titulo = "Cambia de página"; texto = "Pulsa la flecha de ARRIBA o la de ABAJO para ver más discos."; teclas = "U/D"; break;

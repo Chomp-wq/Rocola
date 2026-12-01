@@ -703,7 +703,7 @@ namespace Rocola
                 for (int i = 0; i < atajoRects.Count; i++) DibujaAtajo(g, suave, ajuste, copia, filtro, medio, i, false, 0, 0);   // EN LINUX: con el estado del lienzo
                 for (int f = 0; f < rows.Count; f++)
                     for (int c = 0; c < rows[f].Count; c++) DibujaTeclaNueva(g, suave, ajuste, copia, filtro, medio, f, c, false, 0, 0);   // EN LINUX: con el estado del lienzo
-                DibujaAyudasNuevas(g, suave, ajuste, copia, medio, r);   // EN LINUX: con el estado del lienzo
+                DibujaAyudasNuevas(g, suave, ajuste, copia, medio, r); RocolaOsSugDibuja(g, suave, ajuste, copia, filtro, medio, r);   // ROCOLA OS g691: (XP) DibujaAyudasNuevas(g, suave, ajuste, copia, medio, r);   // EN LINUX: con el estado del lienzo — el panel de sugerencias debajo del teclado y la linea «Resultados de» (RocolaOs/RocolaOs.BuscadorSugerenciasPinta.cs); sin la funcion no dibuja nada (EN LINUX: con el estado del lienzo)
                 if (ToastOn) DrawToast(g, suave, ajuste, copia, medio, hdc, Width, Height);   // EN LINUX: DrawToast (Form1.Buscador.cs, ya traducido), directo, con el lienzo y su estado (y la matriz del HDC, la del texto de GDI)
             }
             // Lo que cambia la imagen grande. Ni la consulta, ni los resultados, ni donde esta la seleccion.
@@ -712,7 +712,7 @@ namespace Rocola
                 long h = SigBase;
                 h = Mix(h, Width); h = Mix(h, Height);
                 Color ac = Accent; h = Mix(h, ac.ToArgb());
-                h = Mix(h, atajosVer);
+                h = Mix(h, atajosVer); if (RocolaOsSugerencias.Activa) h = Mix(h, RocolaOsSugVersion());   // ROCOLA OS g690: (XP) h = Mix(h, atajosVer); — la firma de la imagen quieta lleva la version del panel de sugerencias de debajo del teclado (RocolaOs/RocolaOs.BuscadorSugerencias.cs)
                 return h;
             }
             // Lo que cambia el contenido del buscador nuevo (para el fundido de colores: ver GetPaletteContent).
@@ -1326,7 +1326,7 @@ namespace Rocola
             // Un renglon con lo tecleado resaltado, si se ve entero; si no, sin resaltar y con puntos suspensivos.
             private void LineaResaltada(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, bool medio, string t, Rocola.Nativo.Letra f, Color c, float x, float cy, float ancho, string qn)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa, y una Letra
             {
-                if (string.IsNullOrEmpty(t)) return;
+                if (string.IsNullOrEmpty(t)) return; if (RocolaOsSugLinea(g, suave, ajuste, copia, medio, t, f, c, x, cy, ancho, qn)) return;   // ROCOLA OS g695: (XP) if (string.IsNullOrEmpty(t)) return; — con el buscador nuevo, lo escrito se subraya palabra por palabra (el que empieza una palabra del titulo), no solo si es una subcadena entera
                 int ini, largo;
                 if (qn != null && qn.Length > 0 && BuscaTramo(t, qn, out ini, out largo))
                 {
@@ -1500,7 +1500,7 @@ namespace Rocola
             // ======================================================================================================
             private void MoveSelNuevo(int dx, int dy)
             {
-                AseguraReparto();
+                AseguraReparto(); if (RocolaOsSugMueve(dx, dy)) return;   // ROCOLA OS g692: (XP) AseguraReparto(); — entrar al panel de sugerencias desde ESPACIO/BORRAR, moverse y salir de el
                 int n = CartasTotales();
                 if (EnChips)
                 {
@@ -1632,7 +1632,7 @@ namespace Rocola
             }
             private void PressNuevo()
             {
-                if (EnChips)
+                if (RocolaOsSugPone()) return; if (EnChips)   // ROCOLA OS g693: (XP) if (EnChips) — PONER en un renglon del panel de sugerencias: escribe el nombre, o pide la mas pedida de la semana
                 {
                     if (SelChip >= 0 && SelChip < atajoRects.Count && OnAtajo != null) OnAtajo(SelChip);
                     return;
@@ -1648,7 +1648,7 @@ namespace Rocola
             }
             private void ClickNuevo(Point p)
             {
-                AseguraReparto();
+                AseguraReparto(); if (RocolaOsSugClic(p)) return;   // ROCOLA OS g694: (XP) AseguraReparto(); — clic en un renglon del panel de sugerencias
                 for (int f = 0; f < rows.Count; f++)
                     for (int c = 0; c < rows[f].Count; c++)
                         if (rows[f][c].R.Contains(p.X, p.Y))
