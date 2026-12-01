@@ -46,4 +46,9 @@
     <Compile Include="../Consola/Pantalla/Kms.cs" Link="Plataforma/Enlazados/Kms.cs" />
     <Compile Include="../Motor/Botones.cs" Link="Plataforma/Enlazados/Botones.cs" />
   </ItemGroup>
+  <!-- (1-12-2026) los mapas de la luna real (RocolaOs.CieloLunaReal.cs), embebidos: se leen con GetManifestResourceStream (tambien con NativeAOT) -->
+  <ItemGroup>
+    <EmbeddedResource Include="RocolaOs/Recursos/luna-color.jpg" LogicalName="luna-color.jpg" />
+    <EmbeddedResource Include="RocolaOs/Recursos/luna-relieve.png" LogicalName="luna-relieve.png" />
+  </ItemGroup>
 </Project>

@@ -46,6 +46,7 @@ namespace Rocola
             new ImagenFila("cielo_sol", "Colores del cielo según el sol", "Alba, mañana, tarde dorada y atardecer; la noche es la de siempre.", "cielo"),
             new ImagenFila("sol", "El sol cruza el cielo", "Siempre detrás de todo; en la pared solo asoma al salir y al ponerse.", "cielo"),
             new ImagenFila("luna_camino", "La luna en su camino real", "Apagada: la luna se queda en su sitio de siempre, con su fase real.", "cielo"),
+            new ImagenFila("luna_real", "La luna de verdad", "El mapa real de la luna, con relieve. Apagada, la de siempre.", "cielo"),
             new ImagenFila("estrellas_anochecer", "Estrellas que se encienden al anochecer", "Una a una, según la hora; de noche, las de siempre.", "cielo"),
             new ImagenFila("horizonte_hora", "La raya del horizonte con la luz de la hora", "El color de la raya sigue al sol (la de la noche es la de siempre).", "cielo"),
             new ImagenFila("nubes", "Nubes con la luz del sol o de la luna", "Nubes pintadas, de día y de noche.", "cielo"),
@@ -135,7 +136,7 @@ namespace Rocola
                         if (RocolaOs.PonAjuste(ff.Clave, ss.Checked ? "1" : "0")) RocolaOs.Apunta("ventana", "Imagen: " + ff.Clave + "=" + (ss.Checked ? "1" : "0"));
                     };
                     ints.Add(Tuple.Create(f, s));
-                    y += 54;
+                    y += filas.Length > 8 ? 49 : 54;   // (1-12-2026) con nueve filas (Dia y noche, con la luna de verdad) mas juntas para que quepan en la tarjeta
                 }
                 Action pinta = delegate
                 {

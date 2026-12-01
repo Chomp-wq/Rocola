@@ -35,6 +35,7 @@ namespace Rocola
         internal int Version;                 // sube con cada foto
         internal DateTime Local;              // la hora del cielo (local del sistema: la del bar)
         internal DateTime Utc;
+        internal bool LunaReal;               // luna_real: la luna de verdad (RocolaOs.CieloLunaReal.cs)
         internal bool VerComo;                // «Ver como se veria» puesto (hora, fecha o clima forzados 30 s)
         internal bool Salto;                  // esta foto salta (empieza o acaba «Ver como se veria»): el cuadro la funde en 1,5 s y no en 1 s
         internal double Lat, Lon; internal string Lugar = ""; internal int Ciudad;   // Ciudad: ciudad_bar (0 automatica)
@@ -126,6 +127,7 @@ namespace Rocola
                     RocolaOsClave.SiNo("cielo_sol", true, true, "DN1: el cielo de XP sigue al sol (alba, amanecer, manana, mediodia, tarde dorada, atardecer, anochecer)"),
                     RocolaOsClave.SiNo("sol", true, true, "DN2: el sol cruza el cielo, siempre detras de todo"),
                     RocolaOsClave.SiNo("luna_camino", true, true, "DN3: la luna en su camino real (1, de fabrica desde el 30-11-2026) o en su sitio de XP con su fase real (0)"),
+                    RocolaOsClave.SiNo("luna_real", true, true, "la luna de verdad: el mapa real de la luna (NASA) con relieve y sin disco oscuro (1, de fabrica desde el 1-12-2026) o la luna de XP (0)"),
                     RocolaOsClave.SiNo("estrellas_anochecer", true, true, "DN4: las estrellas se encienden de una en una al anochecer"),
                     RocolaOsClave.SiNo("horizonte_hora", true, true, "DN5: la raya del horizonte con la luz de la hora"),
                     RocolaOsClave.SiNo("nubes", true, true, "DN6: nubes pintadas con la luz del sol o de la luna"),
@@ -323,7 +325,7 @@ namespace Rocola
             // las ideas
             f.Cielo = RocolaOs.Encendida(Funcion); f.Fiestas = RocolaOs.Encendida(FuncionFiestas);
             f.ClimaVa = RocolaOs.Encendida(FuncionClima); f.Vidrio = RocolaOs.Encendida(FuncionVidrio);
-            f.DN1 = f.Cielo && RocolaOs.AjusteSiNo("cielo_sol"); f.DN2 = f.Cielo && RocolaOs.AjusteSiNo("sol"); f.DN3B = f.Cielo && RocolaOs.AjusteSiNo("luna_camino");
+            f.DN1 = f.Cielo && RocolaOs.AjusteSiNo("cielo_sol"); f.DN2 = f.Cielo && RocolaOs.AjusteSiNo("sol"); f.DN3B = f.Cielo && RocolaOs.AjusteSiNo("luna_camino"); f.LunaReal = f.Cielo && RocolaOs.AjusteSiNo("luna_real");
             f.DN4 = f.Cielo && RocolaOs.AjusteSiNo("estrellas_anochecer"); f.DN5 = f.Cielo && RocolaOs.AjusteSiNo("horizonte_hora"); f.DN6 = f.Cielo && RocolaOs.AjusteSiNo("nubes");
             f.Nebulosas = !f.Cielo || RocolaOs.AjusteSiNo("nebulosas");   // (sin el cielo vivo, las de XP)
             f.FI1 = f.Fiestas && RocolaOs.AjusteSiNo("aurora_fiesta"); f.FI2 = f.Fiestas && RocolaOs.AjusteSiNo("horizonte_fiesta");

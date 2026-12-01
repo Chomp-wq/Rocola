@@ -80,8 +80,8 @@ if [[ " $partes " == *" apagado "* ]]; then
   # (la rama principal sabe lo mismo del cielo vivo y de ROCOLA_CIELO_FECHA: las parejas de cada caso corren igual, con la misma hora)
   OSTXT='' cinta xpbase "$BASE"; OSTXT='' cinta mio-sin "$prog"; espera xpbase mio-sin
   # (30-11-2026, A10) la luna en su camino real y el vidrio que desenfoca (4 nucleos o mas) vienen encendidos de fabrica: para comparar con la rama de antes, luna_camino=0 (con la marca) y ROCOLA_EQUIPO_HOLGADO=0
-  OSTXT='aurora_vibra=0\nluna_camino=0\nvidrio_luna_encendidos=1\n' cinta bcielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0
-  OSTXT='aurora_vibra=0\nluna_camino=0\nvidrio_luna_encendidos=1\n' cinta mio-apagada "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0
+  OSTXT='aurora_vibra=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\n' cinta bcielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0
+  OSTXT='aurora_vibra=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\n' cinta mio-apagada "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0
   espera bcielo mio-apagada
   OSTXT='cielo=0\nfiestas=0\nclima=0\nvidrio=0\n' cinta bsincielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   OSTXT='cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=1\n' cinta mio-sincielo "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
