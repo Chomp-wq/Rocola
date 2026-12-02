@@ -6,10 +6,13 @@
 # frecuencias.py (cada apertura de la salida a su ritmo). Revision «sonido-hilos-y-fallos» (la conversion de frecuencia de la fuente).
 import sys, os, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-a = np.fromfile(sys.argv[1], dtype='<i2').astype(np.float64) / 32768.0
+# (2-12-2026) el formato de las muestras sale del REGISTRO, como en frecuencias.py: desde el 28-11-2026 la salida nueva es la unica y va en
+# S32_LE; leido como 16 bits daba «amplitud 0» en un tono y miles de saltos en el otro (las escenas «dos» y «frecuencia» fallaban por eso).
+from frecuencias import tramos, formato
+dt, esc = formato(sys.argv[2])
+a = np.fromfile(sys.argv[1], dtype=dt).astype(np.float64) / esc
 x0 = a[0::2]
 d = float(sys.argv[3]); h = float(sys.argv[4])
-from frecuencias import tramos
 t0 = 0.0
 x = None
 for ini, k, fs in tramos(sys.argv[2], len(x0)):

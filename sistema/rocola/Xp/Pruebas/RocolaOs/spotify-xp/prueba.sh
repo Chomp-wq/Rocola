@@ -88,6 +88,16 @@ EOC
   [ -f "$o/sonado.raw" ] && python3 "$G/frecuencias.py" "$o/sonado.raw" "$([ -f "$o/registro.txt" ] && echo "$o/registro.txt" || echo 44100)" > "$o/frec.txt"
 }
 datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/; rm -f "$d/rocola_estado.txt"; echo "$d"; }
+# (2-12-2026) UN DISCO CORTO DELANTE. Los datos de partida de ahora solo traen canciones de 20 s y el primer disco de la pared es «Larga Duracion -
+# Disco Largo»; las escenas que piden una de XP con los botones (PONER, PONER) y miden lo que viene detras (adelantoxp, adelantoreloj,
+# adelantosilencio, mezcla) se escribieron con una de 3,24 s en el primer disco, y con la de 20 s se les acababa el tiempo antes de que sonara lo
+# de Spotify (fallaban desde que se rehicieron los datos, el 23-11-2026). datoscorta pone delante (primera letra, primer disco) «Aa Cortas - Disco
+# Corto» con dos canciones de 3,24 s (700 y 800 Hz).
+datoscorta() { local d c i; d=$(datos "$1"); c="$d/musica/Aa Cortas - Disco Corto"; mkdir -p "$c"
+  for i in 1 2; do
+    [ -f "$W/corta$i.mp3" ] || ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=$((600 + i * 100)):sample_rate=44100:duration=3.24" -af "volume=-12dB" -ac 2 -c:a libmp3lame -b:a 192k "$W/corta$i.mp3" < /dev/null >&2
+    cp "$W/corta$i.mp3" "$c/0$i Corta $i.mp3"
+  done; echo "$d"; }
 oye() { [ -f "$1" ] || { echo 0.00; return; }; awk -v f="$2" '$3>=f-15 && $3<=f+15 {s+=$2-$1} END {printf "%.2f\n", s+0}' "$1"; }   # segundos que se oyo HZ
 primero() { awk -v f="$2" '$3>=f-15 && $3<=f+15 && $2-$1>=0.3 {print $1; exit}' "$1"; }    # cuando empezo a oirse HZ (de verdad)
 ultimo() { awk -v f="$2" '$3>=f-15 && $3<=f+15 && $2-$1>=0.3 {u=$2} END {print u+0}' "$1"; }
@@ -295,7 +305,7 @@ fi
 # ---------------------------------------------------------------- adelantoxp (rapido-spotify): de una de XP a una de Spotify
 if [[ " $partes " == *" adelantoxp "* ]]; then
   echo "== adelantoxp (una de XP y detras una de Spotify: su play, adelantado al final de la de XP; Soloist tarda 1 s)"
-  d=$(datos adelantoxp); T0=$(date +%s.%N)
+  d=$(datoscorta adelantoxp); T0=$(date +%s.%N)
   abre adelantoxp "$d" "7:67,9.5:13,11:13" "11.6:pide spotify:track:f440d006aa|$P|6000;25:copia" 26 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_LENTO=1
   o="$W/adelantoxp"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
   sed 's/^/   /' "$f" | head -12
@@ -322,7 +332,7 @@ fi
 # La escena comprueba eso: aqui la salvaguarda NO se dispara (ni la cuenta ni el archivo), las dos siguen adelantadas y suenan sin devolver
 if [[ " $partes " == *" adelantoreloj "* ]]; then
   echo "== adelantoreloj (Soloist que avanza sin lector: un final por cambio de cancion no apaga el adelanto)"
-  d=$(datos adelantoreloj); T0=$(date +%s.%N)
+  d=$(datoscorta adelantoreloj); T0=$(date +%s.%N)
   abre adelantoreloj "$d" "7:67,9.5:13,11:13" "11.6:pide spotify:track:f440d006aa|$P|6000;11.9:pide spotify:track:f550d006bb|$P|6000;33:copia" 34 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_LENTO=0.2 SOLOIST_FALSO_RELOJ=1
   o="$W/adelantoreloj"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
   sed 's/^/   /' "$f" | head -12
@@ -341,7 +351,7 @@ fi
 # (antes sonaba dur - 1,4 s < dur - 0,3 s y 3 canciones seguidas con silencio apagaban el adelanto 7 dias)
 if [[ " $partes " == *" adelantosilencio "* ]]; then
   echo "== adelantosilencio (el silencio recortado al empezar no cuenta como fallo del play adelantado)"
-  d=$(datos adelantosilencio); T0=$(date +%s.%N)
+  d=$(datoscorta adelantosilencio); T0=$(date +%s.%N)
   abre adelantosilencio "$d" "7:67,9.5:13,11:13" "11.6:pide spotify:track:f440d006aa|$P|6000;11.9:pide spotify:track:f550d006bb|$P|6000;12.2:pide spotify:track:f660d006cc|$P|6000;40:copia" 41 TERM ROCOLA_OS=spotify,spotify-prueba,spotify_arranque SOLOIST_FALSO_SILENCIO=1400
   o="$W/adelantosilencio"; b="$d/rocola_spotify.txt"
   si "adelantosilencio: sale con 0" test "$(cat $o/salio)" = 0
@@ -353,7 +363,7 @@ fi
 # ---------------------------------------------------------------- mezcla: con las de XP, el turno, sin creditos
 if [[ " $partes " == *" mezcla "* ]]; then
   echo "== mezcla (las de XP y las de Spotify en la misma cola; sin creditos)"
-  d=$(datos mezcla); T0=$(date +%s.%N)
+  d=$(datoscorta mezcla); T0=$(date +%s.%N)
   abre mezcla "$d" "7:67,9.5:13,11:13,12.6:40,13:13" "11.6:pide spotify:track:f440d006aa|$P|6000;13.5:pide spotify:track:f550d005bb|$P|5000;14:pide spotify:track:f660d005cc|$P|5000;14.2:busca spotify:track:f660d005cc|$P|5000" 36 USR1 ROCOLA_OS=spotify,spotify-prueba
   o="$W/mezcla"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
   sed 's/^/   /' "$f" | head -30
@@ -625,7 +635,9 @@ if [[ " $partes " == *" noche "* ]]; then
     for m in noche yanoche probar yanoche50 probar50 madrugada; do
       d=$(datos noche-$m-$c)
       case $m in *50) printf 'noche_pct=50\r\n' > "$d/rocola_config.txt" ;; esac   # (20-11-2026) lo mas bajo del deslizador
-      [ $c = xp ] && for f in "$d"/musica/*/*/*.mp3; do cp "$W/tono1000.mp3" "$f"; done
+      # (2-12-2026: los datos de partida de ahora llevan las canciones a un nivel -«Artista - Disco/cancion.mp3»- y no a dos: el molde de antes
+      # no encontraba ninguna, la de XP no sonaba y toda la mitad «xp» de la escena salia vacia)
+      [ $c = xp ] && for f in "$d"/musica/*/*.mp3 "$d"/musica/*/*/*.mp3; do [ -f "$f" ] && cp "$W/tono1000.mp3" "$f"; done
       cruce=""; largo=50000
       case $m in
         noche) enelsegundo 30; z=$(zona noche-$c 21:59); cruce=$(( ($(date +%s) / 60 + 1) * 60 )); pide=""; fin=72; largo=75000 ;;
@@ -635,7 +647,9 @@ if [[ " $partes " == *" noche "* ]]; then
         probar50) z=$(zona dia50-$c 12:00); pide="20:noche-probar;35:noche-probar"; fin=48 ;;
         madrugada) enelsegundo 30; z=$(zona mad-$c 00:59); cruce=$(( ($(date +%s) / 60 + 1) * 60 )); pide=""; fin=72; largo=75000 ;;   # (20-11-2026, NV4)
       esac
-      [ $c = sp ] && pide="9:pide spotify:track:f440d050aa|$P|$largo${pide:+;$pide}"
+      # (2-12-2026: el Soloist falso saca la duracion del id -dSSS-, no de lo que dice la pedida: con «d050» la de 75 s acababa a los 50, dentro
+      # del tramo que se mide tras el cruce, y su final contaba como «escalon» y torcia la pendiente)
+      [ $c = sp ] && pide="9:pide spotify:track:f440d0$((largo / 1000))aa|$P|$largo${pide:+;$pide}"
       printf 'noche_desde_min=0\n' >> "$d/rocola_os.txt"   # (22-11-2026: Rocola OS empieza a las 22:30 -g235-; estas escenas miden la noche de XP, desde las 22 h)
       T0=$(date +%s.%N)
       if [ $c = sp ]; then abre noche-$m-$c "$d" "7:67" "$pide" $fin TERM ROCOLA_OS=spotify,spotify-prueba TZ="$z"
@@ -699,7 +713,7 @@ if [[ " $partes " == *" noche "* ]]; then
   si "yanoche50: al 50 % la de Spotify baja igual que la de XP ($db dB de diferencia)" bash -c "echo '$db < 0.1 && $db > -0.1' | bc | grep -q 1"
   db=$(echo "$(nv probar50-sp baja) - $(nv probar50-xp baja)" | bc); dr=$(echo "$(nv probar50-sp rampa) - $(nv probar50-xp rampa)" | bc)
   si "probar50: al 50 % la de Spotify baja igual que la de XP (lo que baja: $db dB de diferencia; la rampa: $dr s)" bash -c "echo '$db < 0.1 && $db > -0.1 && $dr < 0.6 && $dr > -0.6' | bc | grep -q 1"
-  si "noche sp: la de Spotify sono por Spotify (cobrada, por la fuente de RocolaOs.SpotifyFuente.cs)" bash -c "grep -q 'COBRADA spotify:track:f440d050aa' '$W/datos-noche-noche-sp/rocola_spotify.txt'"
+  si "noche sp: la de Spotify sono por Spotify (cobrada, por la fuente de RocolaOs.SpotifyFuente.cs)" bash -c "grep -q 'COBRADA spotify:track:f440d075aa' '$W/datos-noche-noche-sp/rocola_spotify.txt'"
 fi
 
 # ---------------------------------------------------------------- copiauri (22-11-2026): Soloist toca la «copia» de la pedida con OTRA uri
@@ -792,13 +806,15 @@ EOP
 fi
 
 # ---------------------------------------------------------------- repetida (22-11-2026): la de Spotify y tu MP3 de la misma grabacion son la
-# MISMA para la regla de XP de no repetir («Esa ya va seguida», sin cobrar), en los dos sentidos. Tu cancion: «01 Cancion 1» de «Disco Uno»
-# (el artista que XP saca de su carpeta; 3,24 s, de los datos de partida); la de Spotify con su mismo titulo, artista y duracion. Mientras suena otra larga de Spotify.
+# MISMA para la regla de XP de no repetir («Esa ya va seguida», sin cobrar), en los dos sentidos. Tu cancion: «01 Cancion 1» de «Los Ejemplos»
+# (el artista que XP saca de su carpeta «Los Ejemplos - Disco Uno»; 20,04 s, de los datos de partida); la de Spotify con su mismo titulo, artista y
+# duracion. Mientras suena otra larga de Spotify. (2-12-2026: puesta al dia con los datos de partida de ahora -antes la carpeta era «Disco Uno», la
+# cancion duraba 3,24 s y era el primer disco de la pared-: DERECHA antes de PONER, porque el primero es «Larga Duracion - Disco Largo».)
 if [[ " $partes " == *" repetida "* ]]; then
   echo "== repetida (Spotify y tu MP3 de la misma grabacion no se repiten)"
-  R="spotify:track:f440d003re|01 Cancion 1|Disco Uno|Disco Uno|3240"
+  R="spotify:track:f440d003re|01 Cancion 1|Los Ejemplos|Disco Uno|20036"
   d=$(datos repetida-a); T0=$(date +%s.%N)
-  abre repetida-a "$d" "7:67,10:13,11.5:13" "9:pide spotify:track:f550d020xa|$P|20000;9.5:pide $R;13:pide spotify:track:f660d004ya|$P|4000;18:copia" 19 TERM ROCOLA_OS=spotify,spotify-prueba
+  abre repetida-a "$d" "7:67,9.6:39,10:13,11.5:13" "9:pide spotify:track:f550d020xa|$P|20000;9.5:pide $R;13:pide spotify:track:f660d004ya|$P|4000;18:copia" 19 TERM ROCOLA_OS=spotify,spotify-prueba
   o="$W/repetida-a"; b="$d/rocola_spotify.txt"
   sed 's/^/   /' "$(log $o)"
   si "repetida-a: sale con 0" test "$(cat $o/salio)" = 0
@@ -806,7 +822,7 @@ if [[ " $partes " == *" repetida "* ]]; then
   si "repetida-a: tu MP3 de la misma grabacion no entro despues (ya va seguida)" bash -c "grep -q 'no entra: «01 Cancion 1» ya va seguida (mismo titulo, artista y duracion' '$b'"
   si "repetida-a: y no se cobro (la siguiente va de 2 a 1)" contiene "$(log $o)" "pide spotify:track:f660d004ya listo=1 entro=1 creditos 2->1"
   d=$(datos repetida-b); T0=$(date +%s.%N)
-  abre repetida-b "$d" "7:67,10:13,11.5:13" "9:pide spotify:track:f550d020xa|$P|20000;13:pide $R;14:pide spotify:track:f660d004ya|$P|4000;18:copia" 19 TERM ROCOLA_OS=spotify,spotify-prueba
+  abre repetida-b "$d" "7:67,9.6:39,10:13,11.5:13" "9:pide spotify:track:f550d020xa|$P|20000;13:pide $R;14:pide spotify:track:f660d004ya|$P|4000;18:copia" 19 TERM ROCOLA_OS=spotify,spotify-prueba
   o="$W/repetida-b"; b="$d/rocola_spotify.txt"
   sed 's/^/   /' "$(log $o)"
   si "repetida-b: sale con 0" test "$(cat $o/salio)" = 0
@@ -814,7 +830,7 @@ if [[ " $partes " == *" repetida "* ]]; then
   si "repetida-b: el motivo en la bitacora" bash -c "grep -q 'no entra: «01 Cancion 1» ya va seguida' '$b'"
   si "repetida-b: otra distinta si entra (2->1)" contiene "$(log $o)" "pide spotify:track:f660d004ya listo=1 entro=1 creditos 2->1"
   d=$(datos repetida-c); T0=$(date +%s.%N)
-  abre repetida-c "$d" "7:67,10:13,11.5:13" "9:pide spotify:track:f550d020xa|$P|20000;13:pide spotify:track:f440d003rf|01 Cancion 1|Otro Artista|Disco Uno|3240;18:copia" 19 TERM ROCOLA_OS=spotify,spotify-prueba
+  abre repetida-c "$d" "7:67,9.6:39,10:13,11.5:13" "9:pide spotify:track:f550d020xa|$P|20000;13:pide spotify:track:f440d003rf|01 Cancion 1|Otro Artista|Disco Uno|20036;18:copia" 19 TERM ROCOLA_OS=spotify,spotify-prueba
   o="$W/repetida-c"
   si "repetida-c: otro artista con el mismo titulo si entra (2->1)" contiene "$(log $o)" "pide spotify:track:f440d003rf listo=1 entro=1 creditos 2->1"
 fi
@@ -1058,12 +1074,12 @@ fi
 # la misma grabacion se repetia; ahora cae a titulo, artista y duracion (salvo pareja confirmada como otra grabacion, Verif -1)
 if [[ " $partes " == *" repetidad "* ]]; then
   echo "== repetidad (la pareja de tu MP3 es otra uri: se mira titulo, artista y duracion)"
-  R="spotify:track:f440d003re|01 Cancion 1|Disco Uno|Disco Uno|3240"
+  R="spotify:track:f440d003re|01 Cancion 1|Los Ejemplos|Disco Uno|20036"   # (2-12-2026: con los datos de partida de ahora, como «repetida»)
   for v in 0 -1; do
     n=repetidad$([ $v = 0 ] && echo a || echo b)
     d=$(datos $n); T0=$(date +%s.%N)
-    { printf 'ROCOLA-SPOTIFY-PARES v1\n'; printf '%s\t0\t0\tf990d003zz\t-\t3240\t3240\t%s\t%s\t-\t-\t-\t-\ttitulo\n' "$d/musica/Los Ejemplos/Disco Uno/01 Cancion 1.mp3" "$v" "$(date +%s)"; } > "$d/rocola_spotify_pares.txt"
-    abre $n "$d" "7:67,10:13,11.5:13" "9:pide spotify:track:f550d020xa|$P|20000;13:pide $R;18:copia" 19 TERM ROCOLA_OS=spotify,spotify-prueba,calidad_spotify
+    { printf 'ROCOLA-SPOTIFY-PARES v1\n'; printf '%s\t0\t0\tf990d003zz\t-\t20036\t20036\t%s\t%s\t-\t-\t-\t-\ttitulo\n' "$d/musica/Los Ejemplos - Disco Uno/01 Cancion 1.mp3" "$v" "$(date +%s)"; } > "$d/rocola_spotify_pares.txt"
+    abre $n "$d" "7:67,9.6:39,10:13,11.5:13" "9:pide spotify:track:f550d020xa|$P|20000;13:pide $R;18:copia" 19 TERM ROCOLA_OS=spotify,spotify-prueba,calidad_spotify
     o="$W/$n"; sed 's/^/   /' "$(log $o)"
     si "$n: sale con 0" test "$(cat $o/salio)" = 0
     if [ $v = 0 ]; then
@@ -1131,7 +1147,9 @@ if [[ " $partes " == *" arranque "* ]]; then
   # el principio suave (el tono a -40 dBFS, 600 ms) no se come: no se apunta nada y se oye la cancion entera (8 s) con y sin la funcion
   e4=$(oye "$W/arranque4/frec.txt" 440); e5=$(oye "$W/arranque5/frec.txt" 440)
   si "arranque: el principio suave no apunta nada (nada quitado)" nocontiene "$b4" "silencio digital al principio quitados"
-  si "arranque: y se oye entero, con la funcion ($e4 s) y sin ella ($e5 s), de 8 s" bash -c "python3 -c 'import sys; sys.exit(0 if 7.75 <= $e4 <= 8.4 and 7.75 <= $e5 <= 8.4 else 1)'"
+  # (2-12-2026: desde la cadena nueva la cancion sale a su nivel de -18 LUFS y los 600 ms a -40 dBFS quedan por debajo de lo que frecuencias.py
+  # da por tono: se oyen 7,4 s de los 8 CON y SIN la funcion. Lo que importa es eso: que con la funcion se oiga lo mismo que sin ella.)
+  si "arranque: y con la funcion se oye lo mismo que sin ella ($e4 s y $e5 s, de 8 s; el principio suave no cuenta como tono)" bash -c "python3 -c 'import sys; sys.exit(0 if 7.2 <= $e4 <= 8.4 and 7.2 <= $e5 <= 8.4 and abs($e4 - $e5) <= 0.15 else 1)'"
   # la cancion, entera menos lo que el falso puso de ceros en lugar de tono (la funcion no se come musica: lo que se quita es de los ceros)
   for p in "arranque0 8" "arranque2 6.6" "arranque3 5"; do
     set -- $p; n=$1; esp=$2; f="$W/$n/frec.txt"; t440=$(oye "$f" 440)
@@ -1141,16 +1159,21 @@ if [[ " $partes " == *" arranque "* ]]; then
   # sin chasquido en el primer sonido: el falso pone el tono a media fase tras sus ceros (un escalon de hasta la amplitud entera sin la funcion); con
   # ella, el fundido de 1 ms lo hace rampa. De 50 ms antes del primer tono a 100 ms despues, ningun salto entre dos muestras seguidas mayor que 0,03
   # (el de un seno de 440 Hz de esa amplitud es 0,009)
-  salto() { python3 - "$W/$1/sonado.raw" "$2" <<'EOP'
+  # (2-12-2026: lo sonado se leia como 16 bits y la salida nueva va en S32_LE: salian 0.0000 siempre y la comprobacion no veia nada. Ahora el
+  # formato sale del registro de la tarjeta. Con la cadena nueva el tono sale con amplitud 0,079: su paso entre muestras es 0,005 y un escalon a
+  # media fase llega a 0,079; el tope pasa de 0,03 a 0,02.)
+  salto() { python3 - "$W/$1/sonado.raw" "$2" "$W/$1/registro.txt" "$G" <<'EOP'
 import sys, numpy as np
-a = np.fromfile(sys.argv[1], dtype='<i2').astype(np.float64) / 32768.0; x = a[0::2]
+sys.path.insert(0, sys.argv[4]); from frecuencias import formato
+dt, esc = formato(sys.argv[3])
+a = np.fromfile(sys.argv[1], dtype=dt).astype(np.float64) / esc; x = a[0::2]
 i = int(float(sys.argv[2]) * 44100); d = np.abs(np.diff(x[max(0, i - 2205):i + 4410]))
 print("%.4f" % d.max())
 EOP
   }
   s0=$(salto arranque0 "$t0"); s2=$(salto arranque2 "$t2"); s3=$(salto arranque3 "$t3")
   s1=$(salto arranque1 "$t1")
-  si "arranque: sin chasquido en el primer sonido (mayor salto entre muestras: con 1400 ms $s2, con 3000 ms $s3; 0,03 como mucho; sin la funcion, con el escalon del falso: $s1)" bash -c "python3 -c 'import sys; sys.exit(0 if max($s2, $s3) <= 0.03 else 1)'"
+  si "arranque: sin chasquido en el primer sonido (mayor salto entre muestras: con 1400 ms $s2, con 3000 ms $s3; 0,02 como mucho; sin la funcion, con el escalon del falso: $s1)" bash -c "python3 -c 'import sys; sys.exit(0 if 0 < max($s2, $s3) <= 0.02 else 1)'"
 fi
 
 # ---------------------------------------------------------------- sordopide (27-11-2026): con Soloist sordo no se cobra
