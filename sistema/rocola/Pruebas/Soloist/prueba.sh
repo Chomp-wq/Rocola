@@ -10,7 +10,7 @@
 set -e
 AQUI=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$AQUI/../../../.." && pwd)
 T=${ROCOLA_TRABAJO:-$HOME/rocola-trabajo}/salida-qemu/target
-O=$REPO/sistema/board/rocola/rootfs_overlay
+O=${ROCOLA_PRUEBA_OVERLAY:-$REPO/sistema/board/rocola/rootfs_overlay}   # (ROCOLA_PRUEBA_OVERLAY: otro juego de guiones, para comparar con los de antes)
 TRAB=${ROCOLA_PRUEBA_TRABAJO:-/tmp}
 R=$(mktemp -d -p "$TRAB" soloist-raiz.XXXXXX)
 SRV=; LOOP=
@@ -29,15 +29,20 @@ cp "$T/usr/bin/curl" "$T/usr/bin/jq" "$R/usr/bin/"
 # (2-12-2026) un curl y un jq de la maquina de pruebas necesitan mas bibliotecas que los del sistema: ROCOLA_PRUEBA_LIBS_TODAS=1 copia todas
 # las de $T/lib (la carpeta de prueba que se arma con ldd de curl y jq); con el sistema compilado de verdad no hace falta
 [ -n "$ROCOLA_PRUEBA_LIBS_TODAS" ] && cp -L "$T"/lib/*.so* "$R/lib/" 2>/dev/null
-# (y un flock aparte: el BusyBox de Ubuntu de la maquina de pruebas no trae ese applet; el del sistema si, y alli no se copia nada)
-[ -x "$T/usr/bin/flock" ] && ! chroot "$R" /bin/busybox --list | grep -qx flock && cp "$T/usr/bin/flock" "$R/usr/bin/"
-# (y el timeout de coreutils: el applet del BusyBox de Ubuntu 1.36 se queda 10 s como huerfano tras acabar su hijo, sujetando el candado)
-[ -x "$T/usr/bin/timeout" ] && [ -n "$ROCOLA_PRUEBA_LIBS_TODAS" ] && cp "$T/usr/bin/timeout" "$R/usr/bin/"
+# (y herramientas aparte, de la maquina de pruebas: el BusyBox de Ubuntu de aqui no trae los applets flock ni nice, y su timeout se queda 10 s
+# como huerfano; el del sistema los trae todos y alli no se copia nada)
+for x in flock nice timeout; do
+	[ -x "$T/usr/bin/$x" ] && [ -n "$ROCOLA_PRUEBA_LIBS_TODAS" ] && cp "$T/usr/bin/$x" "$R/usr/bin/"
+done
 ln -s lib "$R/lib64"
 mknod "$R/dev/null" c 1 3
 chroot "$R" /bin/busybox --install -s /bin
 # los guiones del sistema, tal cual
 for g in rocola-soloist spotify rocola-buzon rocola rocola-tarjeta; do cp "$O/usr/bin/$g" "$R/usr/bin/$g"; done
+# la lista de funciones de rocola-pulso que compara rocola-soloist (R4-07), y la del paquete para la prueba de que son la misma
+mkdir -p "$R/usr/share/rocola"; cp "$O/usr/share/rocola/pulso-funciones.txt" "$R/usr/share/rocola/"; cp "$REPO/sistema/package/rocola-pulso/funciones.txt" "$R/tars/pulso-funciones.pkg.txt"
+# un «mv» que falla al poner el programa bajado en su sitio, para la prueba de R4-06: con /tmp/mv.falla puesto, falla si el destino es soloist.tar.gz
+printf '#!/bin/sh\n[ -f /tmp/mv.falla ] && case "$*" in *soloist.tar.gz) exit 1 ;; esac\nexec /bin/busybox mv "$@"\n' > "$R/usr/bin/mv-falso"
 # un libpulse.so.0 cualquiera, para que «spotify prueba» lo encuentre (no se carga: el soloist falso es un guion)
 echo "(rocola-pulso de mentira)" > "$R/usr/lib/rocola-pulso/libpulse.so.0"
 # lo que el lanzador necesita (como Pruebas/Lanzador): una tarjeta de sonido, amixer y aplay de mentira, y un rocola-xp FALSO en guion que
@@ -56,13 +61,16 @@ while :; do sleep 1 & wait $!; done
 EOF
 # EL SOLOIST FALSO, en sus .tar.gz de mentira (como el de verdad: soloist, CHANGELOG.md y THIRD_PARTY_LICENSES.txt): las versiones 1.0.0
 # (le quedan 60 dias), 2.0.0 (89) y 4.0.0 (3: caduca pronto); uno roto (cortado), uno sin «soloist» y uno grande (para llenar el disco)
-haz_tar() {   # haz_tar NOMBRE VER DIAS [relleno_KB]
-	d=$(mktemp -d -p "$TRAB"); sed -e "s/@VER@/$2/" -e "s/@DIAS@/$3/" "$AQUI/soloist-falso" > "$d/soloist"; chmod 555 "$d/soloist"
+haz_tar() {   # haz_tar NOMBRE VER DIAS [relleno_KB] [FUNCION_PA_EXTRA]
+	d=$(mktemp -d -p "$TRAB"); sed -e "s/@VER@/$2/" -e "s/@DIAS@/$3/" "$AQUI/soloist-falso" > "$d/soloist"
+	[ -n "$5" ] && echo "# $5" >> "$d/soloist"   # (un nombre de funcion mas, como texto en su programa: R4-07)
+	chmod 555 "$d/soloist"
 	printf '# Soloist Changelog\n\n## Release v%s\n' "$2" > "$d/CHANGELOG.md"; echo "(licencias de mentira)" > "$d/THIRD_PARTY_LICENSES.txt"
 	[ -n "$4" ] && head -c "$(( $4 * 1024 ))" /dev/urandom > "$d/relleno.bin"
 	(cd "$d" && tar --owner=0 --group=0 -czf "$R/tars/$1.tar.gz" *); rm -rf "$d"
 }
 haz_tar v1 1.0.0 60; haz_tar v2 2.0.0 89; haz_tar v4 4.0.0 3; haz_tar v20 3.0.0 20; haz_tar v2d 6.0.0 2; haz_tar grande 5.0.0 80 2048
+haz_tar v7pa 7.0.0 80 "" pa_funcion_que_no_existe; haz_tar v7raro 7.0.0 80 "" pa_texto_raro; haz_tar v1raro 1.1.0 60 "" pa_texto_raro
 head -c "$(( $(wc -c < "$R/tars/v2.tar.gz") / 2 ))" "$R/tars/v2.tar.gz" > "$R/tars/roto.tar.gz"
 d=$(mktemp -d -p "$TRAB"); echo hola > "$d/LEEME"; (cd "$d" && tar -czf "$R/tars/sinsoloist.tar.gz" LEEME); rm -rf "$d"
 # UN PROGRAMA QUE SOLO ESPERA (estatico, para la raiz): hace de lo que quede del programa de Soloist fuera de su grupo (caso «restos»)
@@ -102,6 +110,7 @@ for g in rocola-soloist spotify rocola-buzon rocola; do chroot "$R" /bin/sh -n "
 python3 -I "$AQUI/servidor.py" "$R/srv" "$R/tmp/srv.puerto" & SRV=$!
 for i in $(seq 30); do [ -s "$R/tmp/srv.puerto" ] && break; sleep 0.2; done
 [ $# -gt 0 ] || set -- baja caido roto lleno sindisco caducado pronto caidas lento dos padre sigterm usb secreto encender estado prueba \
-	emparejar entorno lanzador restos padrebaja cambio semanas diasdos atras reinicia
+	emparejar entorno lanzador restos padrebaja cambio semanas diasdos atras reinicia \
+	estreno build segundoplano candado mv https pulso-lista pulso sordo expira llavehueco nombre buzon
 for t in "$@"; do echo "=== $t"; unshare --pid --fork --mount chroot "$R" /prueba.sh "$t" | tee -a "$R/resumen.txt"; done
 echo "=== RESUMEN: $(grep -c '^  BIEN' "$R/resumen.txt") BIEN, $(grep -c '^  MAL' "$R/resumen.txt") MAL"

@@ -21,7 +21,9 @@
 # LA LLAVE DE SOLOIST (la saca el dueno, con Premium, en el panel de desarrolladores de Spotify) es SECRETA: vive solo en
 # /rocola/datos/xp/rocola_spotify_llave.txt (0600). Nunca se escribe en otro lado: ni en la bitacora (se quita toda linea que la lleve),
 # ni en el estado, ni en lo que se dice; la orden de arranque no se apunta. Soloist la recibe en cada arranque con -k (la unica forma que
-# tiene: queda en /proc/PID/cmdline, que en la rocola solo ve root). La de la API web (rocola_spotify_api.txt) la usa rocola-xp para el
+# tiene: queda en /proc/PID/cmdline, que es legible por cualquier usuario del sistema (se corrige un comentario falso, 2-12-2026: hoy solo
+# corren procesos de root, asi que no se ve fuera de la rocola, pero ningun guion lo garantiza; /proc no se monta con hidepid porque no esta
+# probado). La de la API web (rocola_spotify_api.txt) la usa rocola-xp para el
 # catalogo; aqui solo se trae de la USB.
 #
 # Hilos y cierres (contrato I4 de la fase 11): un solo vigilante a la vez (candado en /run/rocola-soloist; otro que llegue espera a que el
@@ -33,7 +35,11 @@
 # Para probarlo fuera de la rocola (sistema/rocola/Pruebas/Soloist): ROCOLA_RUN, ROCOLA_XP_DATOS, ROCOLA_DISCO, ROCOLA_DISCOS,
 # ROCOLA_SYS_BLOCK, ROCOLA_SOLOIST_DATOS, ROCOLA_PULSO_DIR, SOLOIST_URL (de donde se baja), SOLOIST_BIN (un soloist ya puesto: no se baja
 # nada) y los relojes ROCOLA_SOLOIST_ESPERAS, _SEGUIDA, _ARRANQUE, _TERM, _USB, _REVISA, _REINTENTO, _CADUCADO; y los minimos de sitio
-# ROCOLA_SOLOIST_MIN_DISCO_KB y _MIN_DATOS_KB. BusyBox del sistema: sin stat (fechas con date -r), tar sin -z (gzip -dc | tar).
+# ROCOLA_SOLOIST_MIN_DISCO_KB y _MIN_DATOS_KB; y (2-12-2026) ROCOLA_SOLOIST_PROTO (los protocolos que curl acepta al bajar: de fabrica «=https»;
+# las pruebas, con su servidor en http, ponen «=http,https»), ROCOLA_SOLOIST_MAX_BYTES (el tamano maximo de lo que se baja), ROCOLA_SOLOIST_MV
+# (el «mv» con el que se pone lo bajado; las pruebas lo cambian por uno que falla), ROCOLA_SOLOIST_ESTRENO_DISCO (cuanto se recuerdan, entre
+# arranques, los fallos de un programa recien bajado) y ROCOLA_SOLOIST_PULSO_FUNCIONES (la lista de funciones de libpulse que rocola-pulso da).
+# BusyBox del sistema: sin stat (fechas con date -r), tar sin -z (gzip -dc | tar).
 RUN=${ROCOLA_RUN:-/run}
 XPD=${ROCOLA_XP_DATOS:-/rocola/datos/xp}
 DISCO=${ROCOLA_DISCO:-/rocola/disco}
@@ -63,6 +69,11 @@ REINICIA_MIN=${ROCOLA_SOLOIST_REINICIA_MIN:-600}  # el archivo «reinicia» de r
 CADUCADO_ESPERA=${ROCOLA_SOLOIST_CADUCADO:-600}  # caducado y sin uno nuevo que bajar: se vuelve a intentar a los tantos segundos
 MIN_DISCO=${ROCOLA_SOLOIST_MIN_DISCO_KB:-65536}  # sitio libre para bajarlo al disco de la rocola (14 MB, su anterior y el de paso)
 MIN_DATOS=${ROCOLA_SOLOIST_MIN_DATOS_KB:-40960}  # y en los datos (datos.img mide 512 MB)
+PROTO=${ROCOLA_SOLOIST_PROTO:-=https}          # (2-12-2026) lo bajado luego corre como root: solo por https, tambien tras una redireccion
+MAX_BYTES=${ROCOLA_SOLOIST_MAX_BYTES:-100000000}  # y de un tamano razonable (el .tar.gz de verdad pesa unos 14 MB)
+MV=${ROCOLA_SOLOIST_MV:-mv}                    # (2-12-2026) el «mv» que pone lo bajado en su sitio (las pruebas lo cambian para que falle)
+LISTAPA=${ROCOLA_SOLOIST_PULSO_FUNCIONES:-/usr/share/rocola/pulso-funciones.txt}   # (2-12-2026) las funciones de libpulse que rocola-pulso si da
+ESTRENO_DISCO=${ROCOLA_SOLOIST_ESTRENO_DISCO:-172800}  # (2-12-2026) un fallo de un programa recien bajado se recuerda en el disco tantos segundos (2 dias)
 NICE=${ROCOLA_SOLOIST_NICE:-0}                 # Soloist decodifica el sonido: prioridad normal, no la del hilo que abrio al vigilante
 
 ahora() { date +%s; }
@@ -73,13 +84,15 @@ uptime_ms() { U=; read -r U _ 2>/dev/null < /proc/uptime; U=${U%.*}${U#*.}0; }
 vivo_pid() { l=; read -r l 2>/dev/null < "/proc/$1/stat" || return 1; l=${l##*) }; [ "${l%% *}" != Z ]; }
 # corta ORDEN...: la orden en segundo plano, esperada; SIGTERM (PARAR) la corta al momento (el vigilante sale en menos de 10 s), y
 # tambien si muere su padre mientras tanto (una bajada lenta puede durar minutos: el vigilante no se queda con el candado sin rocola)
+# (2-12-2026) sin los candados (fd 9 del vigilante y fd 8 de la bajada): si el vigilante muere con SIGKILL a media bajada, el curl huerfano
+# (o un sleep) no los sujeta, y el vigilante nuevo no se queda esperando a un candado que nadie usa
 corta() {
-	"$@" &
+	"$@" 9>&- 8>&- &
 	CP=$!
 	while vivo_pid "$CP"; do
 		[ -n "$PARAR" ] && break
 		padre_vivo || { PARAR=padre; break; }
-		sleep 0.2 & ds=$!; wait $ds 2>/dev/null
+		sleep 0.2 9>&- 8>&- & ds=$!; wait $ds 2>/dev/null
 	done
 	if [ -n "$PARAR" ]; then kill "$CP" 2>/dev/null; wait "$CP" 2>/dev/null; return 143; fi
 	wait "$CP"
@@ -210,7 +223,17 @@ dir_para_bajar() {
 	fi
 	return 1
 }
-# el .tar.gz que hay (el mas nuevo de los dos sitios)
+# dias_anterior CARPETA: los dias que le quedan al soloist.anterior.tar.gz de esa carpeta (de su .info; si no, su fecha mas 90 dias); vacio si no
+# se sabe
+dias_anterior() {
+	a=$1/soloist.anterior.tar.gz; ca=$(sed -n 's/^caduca=//p' "$1/soloist.anterior.info" 2>/dev/null)
+	[ -n "$ca" ] || { _c=$(date -r "$a" +%s 2>/dev/null) && ca=$(date -d "@$(( _c + 90 * 86400 ))" +%Y-%m-%d); }
+	[ -n "$ca" ] && dias_hasta "$ca" 2>/dev/null
+}
+# el .tar.gz que hay (el mas nuevo de los dos sitios). (2-12-2026, revision R4-05) Si no hay ninguno y solo queda la anterior (un apagon entre
+# los dos «mv» del cambio de build, o uno que fallo), se toma la anterior mientras no este caducada: sin esto «no hay programa» y, sin internet,
+# no habria Spotify. No se arregla moviendo archivos: tar_actual lo llama tambien el vigilante mientras una bajada en segundo plano esta justo
+# entre esos dos «mv».
 tar_actual() {
 	mejor=; mf=0
 	for d in "$DISCO/rocola-os/soloist" "$XPD/soloist-programa"; do
@@ -218,8 +241,20 @@ tar_actual() {
 		t=$(date -r "$d/soloist.tar.gz" +%s 2>/dev/null || echo 0)
 		[ -z "$mejor" ] || [ "$t" -gt "$mf" ] && { mejor=$d/soloist.tar.gz; mf=$t; }
 	done
+	if [ -z "$mejor" ]; then
+		for d in "$DISCO/rocola-os/soloist" "$XPD/soloist-programa"; do
+			[ -s "$d/soloist.anterior.tar.gz" ] || continue
+			da=$(dias_anterior "$d"); [ -n "$da" ] && [ "$da" -lt 0 ] && continue
+			t=$(date -r "$d/soloist.anterior.tar.gz" +%s 2>/dev/null || echo 0)
+			[ -z "$mejor" ] || [ "$t" -gt "$mf" ] && { mejor=$d/soloist.anterior.tar.gz; mf=$t; }
+		done
+	fi
 	[ -n "$mejor" ] && echo "$mejor"
 }
+# baja_en_curso: la bajada en segundo plano del vigilante sigue (si no, no se pide otra encima: esperaria su candado)
+baja_en_curso() { [ -n "$BAJA_PID" ] && vivo_pid "$BAJA_PID"; }
+# solo_anterior: lo unico que hay es la anterior (tar_actual cayo a ella)
+solo_anterior() { case "$(tar_actual)" in *soloist.anterior.tar.gz) return 0 ;; esac; return 1; }
 # el .tar.gz esta entero (gzip -t: uno cortado a medias no pasa) y trae «soloist»
 trae_soloist() { gzip -t "$1" 2>/dev/null && gzip -dc "$1" 2>/dev/null | tar -tf - 2>/dev/null | grep -qx -e soloist -e ./soloist; }
 # baja [forzada]: el ultimo de Spotify. Sin «forzada», solo si es mas nuevo que el que hay (If-Modified-Since con su fecha: curl -R le pone
@@ -230,7 +265,7 @@ baja() {
 	exec 8>> "$AQUI/candado.baja"
 	while ! flock -n 8; do duerme 1 || { exec 8>&-; return 1; }; done
 	baja_ya "$1"; br=$?
-	[ -z "$HABLA" ] && estado
+	[ -z "$HABLA" ] && [ -z "$SIN_ESTADO" ] && estado   # (SIN_ESTADO: la bajada en segundo plano, que no escribe el estado de un vigilante que sigue su camino)
 	exec 8>&-
 	return $br
 }
@@ -239,9 +274,12 @@ baja_ya() {
 	tg=$d/soloist.tar.gz; t=$tg.t; zarg=
 	[ "$1" != forzada ] && [ -s "$tg" ] && zarg="-z $tg"
 	echo "$(ahora)" > "$AQUI/ultimo_intento" 2>/dev/null
-	[ -z "$HABLA" ] && { f0=$FASE; estado bajando; FASE=$f0; }
+	# (2-12-2026, R4-03) con Soloist en marcha la bajada va en segundo plano (SIN_ESTADO) y NO escribe «bajando»: el estado dice que Soloist corre
+	[ -z "$HABLA" ] && [ -z "$SIN_ESTADO" ] && { f0=$FASE; estado bajando; FASE=$f0; }
 	rm -f "$t"
-	corta curl --fail --location -sS -R --connect-timeout 20 --max-time 900 --retry 2 --retry-delay 5 -o "$t" -w '%{http_code}' $zarg "$URL" \
+	# (2-12-2026, R4-10) lo bajado luego corre como root: solo por https (tambien tras una redireccion) y de un tamano razonable
+	corta curl --fail --location --proto "$PROTO" --proto-redir "$PROTO" --max-filesize "$MAX_BYTES" -sS -R --connect-timeout 20 \
+		--max-time "${BAJA_MAX:-900}" --retry "${BAJA_RETRY:-2}" --retry-delay 5 -o "$t" -w '%{http_code}' $zarg "$URL" \
 		> "$AQUI/curl.codigo" 2> "$AQUI/curl.err"
 	r=$?; c=$(cat "$AQUI/curl.codigo" 2>/dev/null)
 	[ -n "$PARAR" ] && { rm -f "$t"; return 1; }
@@ -263,12 +301,26 @@ baja_ya() {
 		fi
 	fi
 	if [ -s "$tg" ]; then
-		mv -f "$tg" "$d/soloist.anterior.tar.gz"
+		# (2-12-2026, R4-06) cada paso se comprueba: un «mv» que falla no deja la anterior sola ni apunta «bajado»
+		if ! mv -f "$tg" "$d/soloist.anterior.tar.gz"; then
+			rm -f "$t"; falla "no se pudo apartar el programa de Spotify que habia (mv): se sigue con el que habia"; [ -n "$(tar_actual)" ]; return
+		fi
 		# (y lo que se sabia de ella, para saber si el anterior esta caducado cuando haga falta volver)
 		cp -f "$(info_de "$tg")" "$d/soloist.anterior.info" 2>/dev/null || rm -f "$d/soloist.anterior.info"
-		: > "$AQUI/recien"   # (esta se estrena al sacarla: prepara)
+		mv -f "${tg%.tar.gz}.pa" "$d/soloist.anterior.pa" 2>/dev/null || rm -f "$d/soloist.anterior.pa"
 	fi
-	mv -f "$t" "$tg" && sync
+	# (2-12-2026, R4-01) la marca del estreno, EN EL DISCO junto a la tar (el /run se borra al apagar: si la rocola se apaga antes de estrenar la
+	# build nueva, al prender se estrenaba sin guarda). Con una anterior a donde volver; los fallos se cuentan tambien entre arranques. Se pone
+	# ANTES del cambio (un apagon justo despues no la dejaria sin marca) y se quita si el cambio falla. soloist.desde: la hora del cambio, para
+	# volver a la anterior si la nueva deja a Soloist sordo en sus primeras 24 h (R4-07)
+	if [ -s "$d/soloist.anterior.tar.gz" ]; then : > "$d/soloist.estreno"; ahora > "$d/soloist.desde"; else rm -f "$d/soloist.estreno" "$d/soloist.desde"; fi
+	if ! $MV -f "$t" "$tg"; then
+		rm -f "$t" "$d/soloist.estreno" "$d/soloist.desde"
+		[ ! -s "$tg" ] && [ -s "$d/soloist.anterior.tar.gz" ] && mv -f "$d/soloist.anterior.tar.gz" "$tg" && { cp -f "$d/soloist.anterior.info" "$(info_de "$tg")" 2>/dev/null; rm -f "$d/soloist.anterior.info"; }
+		falla "no se pudo poner el programa de Spotify bajado (mv): se sigue con el que habia"; [ -n "$(tar_actual)" ]; return
+	fi
+	sync
+	rm -f "${tg%.tar.gz}.pa"   # (la de una build que ya no esta: la de esta se saca al abrirla, prepara)
 	ERROR=; apunta "Programa de Spotify bajado ($(wc -c < "$tg") bytes, del $(date -r "$tg" '+%Y-%m-%d'), en $d)"
 	return 0
 }
@@ -301,19 +353,44 @@ saca() {
 }
 # contesta: «--version» salio bien (o con 10, caducado) o dijo algo
 contesta() { [ "$VR" = 0 ] || [ "$VR" = 10 ] || [ -n "$VERSION_DICE" ]; }
+# (2-12-2026, R4-07) Una build FUTURA de Soloist puede pedir (dlsym) una funcion de PulseAudio que el libpulse.so.0 de la rocola no tiene y quedar
+# «sorda»: abre bien su WebSocket y la cuenta, y el estreno la daria por buena. Al sacar una build se miran las cadenas pa_* de su programa
+# y se comparan con la lista de lo que rocola-pulso da (/usr/share/rocola/pulso-funciones.txt, copia de package/rocola-pulso/funciones.txt);
+# para no tomar por funcion cualquier texto que empiece por pa_, solo cuenta lo NUEVO: lo que la build de antes (la anterior, la que
+# funciona) no traia.
+# pa_de BINARIO: las cadenas pa_... que trae, una por linea y sin repetir
+pa_de() { grep -a -o -E 'pa_[a-z][a-z_0-9]+' "$1" 2>/dev/null | sort -u; }
+# pa_guarda TAR BINARIO: la lista de esa build, junto a su tar (soloist.pa; la de la anterior, soloist.anterior.pa)
+pa_guarda() {
+	_f=${1%.tar.gz}.pa; [ -s "$_f" ] && return 0
+	pa_de "$2" > "$_f.n" && [ -s "$_f.n" ] && mv -f "$_f.n" "$_f"; rm -f "$_f.n"
+}
+# pa_faltan TAR: lo que esta build pide y la rocola no da, que la anterior tampoco traia (una por linea; nada si no se puede saber)
+pa_faltan() {
+	[ -s "$LISTAPA" ] || return 0
+	_n=${1%.tar.gz}.pa; _a=${1%/*}/soloist.anterior.pa
+	[ "$1" != "${1%/*}/soloist.anterior.tar.gz" ] && [ -s "$_n" ] && [ -s "$_a" ] || return 0
+	{ grep -v '^#' "$LISTAPA"; cat "$_a"; } > "$AQUI/pa.ya" 2>/dev/null
+	grep -v -x -F -f "$AQUI/pa.ya" "$_n"; rm -f "$AQUI/pa.ya"
+}
 # usa_anterior TAR: el anterior pasa a ser el actual (el actual queda como soloist.malo.tar.gz)
 usa_anterior() {
-	d=${1%/*}; rm -f "$AQUI/recien" "$AQUI/estrenando" "$AQUI/estrenando.fallos"
+	d=${1%/*}; rm -f "$AQUI/recien" "$AQUI/estrenando" "$AQUI/estrenando.fallos" "$d/soloist.estreno" "$d/soloist.desde"
 	mv -f "$1" "$d/soloist.malo.tar.gz" && ahora > "$d/soloist.malo.marca" && mv -f "$d/soloist.anterior.tar.gz" "$1" && rm -f "$(info_de "$1")" "$d/soloist.anterior.info"
+	mv -f "$d/soloist.anterior.pa" "${1%.tar.gz}.pa" 2>/dev/null || rm -f "${1%.tar.gz}.pa"
 }
 # (30-11-2026, revision de sistema-48) estrena: lo de «recien» va tambien cuando bin/de ya coincide (la consola, «baja», pudo sacar la build
 # nueva con el vigilante parado: sin esto nunca quedaba «estrenando»). Solo el vigilante (sin HABLA).
 # (24-11-2026, revision de mejoras) una build recien bajada se anota como «estrenando»: si no abre su WebSocket en 3 arranques seguidos
 # dentro de ESTRENO s, el vigilante vuelve a la anterior (estreno_falla)
+# (2-12-2026, R4-01) la marca vive en el disco (soloist.estreno junto a la tar, la crea baja_ya): tambien al prender despues de un apagon
+# se sigue estrenando, y los fallos de antes cuentan
 estrena() {
-	if [ -z "$HABLA" ] && [ -f "$AQUI/recien" ]; then
-		rm -f "$AQUI/recien"; segundos > "$AQUI/estrenando"; : > "$AQUI/estrenando.fallos"
-		apunta "Se estrena el programa de Spotify bajado${VERSION:+ (version $VERSION)}: si no abre su WebSocket en 3 arranques en $ESTRENO s, se vuelve al anterior"
+	[ -z "$HABLA" ] || return 0
+	_m=${tg%/*}/soloist.estreno
+	if [ ! -f "$AQUI/estrenando" ] && [ -f "$_m" ]; then
+		segundos > "$AQUI/estrenando"; : > "$AQUI/estrenando.fallos"
+		apunta "Se estrena el programa de Spotify bajado${VERSION:+ (version $VERSION)}: si no abre su WebSocket en 3 arranques (tambien entre encendidos), se vuelve al anterior$([ "$(grep -c '^fallo' "$_m")" != 0 ] && echo " (ya van $(grep -c '^fallo' "$_m") fallos apuntados)")"
 	fi
 }
 prepara() {
@@ -321,15 +398,28 @@ prepara() {
 		version_de "$BIN" ""; return 0; fi
 	tg=$(tar_actual); [ -n "$tg" ] || return 1
 	BIN=$AQUI/bin/soloist; PROGRAMA=$tg; a=${tg%/*}/soloist.anterior.tar.gz
-	if [ -x "$BIN" ] && [ "$(cat "$AQUI/bin/de" 2>/dev/null)" = "$(de_de "$tg")" ]; then lee_info "$(info_de "$tg")"; estrena; return 0; fi
+	if [ -x "$BIN" ] && [ "$(cat "$AQUI/bin/de" 2>/dev/null)" = "$(de_de "$tg")" ]; then lee_info "$(info_de "$tg")"; pa_guarda "$tg" "$BIN"; estrena; return 0; fi
+	ERROR_PA=   # (el aviso de las funciones de libpulse que falta, R4-07, dura hasta la siguiente build que se saca: el estado lo sigue diciendo con Soloist en marcha)
 	if ! saca "$tg"; then
 		falla "no se pudo sacar el programa de $tg"
-		[ -s "$a" ] && saca "$a" || return 1
+		[ "$tg" != "$a" ] && [ -s "$a" ] && saca "$a" || return 1
 		apunta "se usa el anterior (soloist.anterior.tar.gz)"; usa_anterior "$tg"; de_de "$tg" > "$AQUI/bin/de"
 	fi
 	version_de "$BIN" "$tg"
+	pa_guarda "$tg" "$BIN"
+	# (R4-07) pide funciones de libpulse que la rocola no da y la anterior no pedia: como un fallo de estreno, se vuelve a la anterior si sirve
+	pf=$(pa_faltan "$tg")
+	if [ -n "$pf" ]; then
+		falla "el programa de Spotify nuevo pide funciones de libpulse que rocola-pulso no da ($(echo $pf | cut -c1-200)): Soloist quedaria sin sonido"; ERROR_PA=$ERROR
+		da=$(dias_anterior "${tg%/*}")
+		if [ -s "$a" ] && { [ -z "$da" ] || [ "$da" -ge 0 ]; } && saca "$a" && version_de "$BIN" "" && contesta; then
+			apunta "se vuelve al anterior (y no se vuelve a bajar esa build en 24 h)"; usa_anterior "$tg"; de_de "$tg" > "$AQUI/bin/de"; version_de "$BIN" "$tg"
+		else
+			apunta "no hay anterior que sirva (caducado o sin ella): se sigue con el nuevo"; saca "$tg"; version_de "$BIN" "$tg"
+		fi
+	fi
 	# el nuevo no contesta a --version y el anterior si: el anterior (si tampoco, se sigue con el nuevo: lo dira al arrancar)
-	if ! contesta && [ -s "$a" ]; then
+	if ! contesta && [ "$tg" != "$a" ] && [ -s "$a" ]; then
 		apunta "el programa de Spotify no contesta a --version (codigo $VR): se prueba el anterior"
 		v0=$VR
 		if saca "$a" && version_de "$BIN" "" && contesta; then
@@ -351,6 +441,11 @@ version_de() {
 	comp=; fuente=
 	f=$(echo "$out" | grep -o -E '20[0-9][0-9]-[01][0-9]-[0-3][0-9]' | head -1)
 	[ -n "$f" ] && comp=$(date -d "$f 00:00" +%s 2>/dev/null) && fuente=version
+	# (2-12-2026, R4-02) la unica salida real que se conoce, «soloist 1.3.10.86 build 20261119 windows/x86_64»: la fecha va pegada, en 8 digitos
+	if [ -z "$comp" ]; then
+		f=$(echo "$out" | grep -o -i -E 'build:? *20[0-9]{6}' | head -1 | grep -o -E '20[0-9]{6}')
+		[ -n "$f" ] && f=$(echo "$f" | sed -E 's/^(....)(..)(..)$/\1-\2-\3/') && comp=$(date -d "$f 00:00" +%s 2>/dev/null) && fuente=version
+	fi
 	if [ -z "$comp" ]; then f=$(echo "$out" | grep -o -E '\b1[6-9][0-9]{8}\b' | head -1); [ -n "$f" ] && comp=$f && fuente=version; fi
 	if [ -z "$comp" ] && [ -n "$2" ]; then comp=$(date -r "$2" +%s 2>/dev/null) && fuente=bajada; fi
 	if [ -n "$comp" ]; then
@@ -385,18 +480,42 @@ hueco_spotify() {
 	[ ! -f "$x" ] || [ "$(sed -n 's/^en_cola=//p' "$x" 2>/dev/null | head -n 1)" = 0 ]
 }
 # estreno_falla: Soloist recien bajado que no llego a abrir su WebSocket; con 3 en ESTRENO s y el anterior sin caducar, vuelve al anterior (0)
+# vuelve_por_sordo: rocola-xp pidio reiniciar a Soloist porque «pedidas seguidas no empezaron a sonar» (sordo) y la build es de hace menos de 24 h
+# y hay una anterior que sirve: se vuelve a la anterior (0). R4-07: una build nueva puede abrir su WebSocket y la cuenta y no sonar (le falta algo)
+vuelve_por_sordo() {
+	tg=$(tar_actual); [ -n "$tg" ] || return 1; d=${tg%/*}; a=$d/soloist.anterior.tar.gz
+	[ "$tg" != "$a" ] && [ -s "$a" ] && [ -f "$d/soloist.desde" ] || return 1
+	_t=$(cat "$d/soloist.desde" 2>/dev/null); case "$_t" in ""|*[!0-9]*) return 1 ;; esac
+	_n=$(ahora)
+	if [ "$_t" -ge 1600000000 ] && [ $(( _n - _t )) -ge 86400 ]; then rm -f "$d/soloist.desde"; return 1; fi
+	da=$(dias_anterior "$d"); [ -n "$da" ] && [ "$da" -lt 0 ] && return 1
+	apunta "Soloist esta sordo (pedidas que no suenan) a menos de 24 h de poner el programa nuevo: se vuelve al anterior (y no se vuelve a bajar esa build en 24 h)"
+	usa_anterior "$tg"; ERROR="el programa de Spotify nuevo dejo a Soloist sordo: se volvio al anterior"; ERROR_SORDO=$ERROR
+	return 0
+}
+# fallos_disco MARCA: cuantos fallos recientes (los de los ultimos ESTRENO_DISCO s, de la hora de pared; una hora sin poner o del futuro cuenta)
+fallos_disco() {
+	_n=$(ahora); c=0
+	while read -r k t; do
+		[ "$k" = fallo ] || continue
+		case "$t" in ""|*[!0-9]*) continue ;; esac
+		if [ "$t" -lt 1600000000 ] || [ "$t" -gt $(( _n + 3600 )) ] || [ $(( _n - t )) -le "$ESTRENO_DISCO" ]; then c=$((c + 1)); fi
+	done < "$1" 2>/dev/null
+	echo "$c"
+}
 estreno_falla() {
 	[ -f "$AQUI/estrenando" ] || return 1
+	tg=$(tar_actual); [ -n "$tg" ] || return 1; d=${tg%/*}; a=$d/soloist.anterior.tar.gz; m=$d/soloist.estreno
+	[ "$tg" != "$a" ] || return 1
 	_s=$(segundos); echo "$_s" >> "$AQUI/estrenando.fallos"
+	[ -f "$m" ] && echo "fallo $(ahora)" >> "$m"   # (en el disco: cuenta aunque la rocola se apague antes del tercero)
 	c=0; while read -r f; do [ $(( _s - f )) -le "$ESTRENO" ] && c=$((c + 1)); done < "$AQUI/estrenando.fallos"
+	cdsk=0; [ -f "$m" ] && cdsk=$(fallos_disco "$m"); [ "$cdsk" -gt "$c" ] && c=$cdsk
 	[ "$c" -ge 3 ] || return 1
-	tg=$(tar_actual); [ -n "$tg" ] || return 1; d=${tg%/*}; a=$d/soloist.anterior.tar.gz
-	if [ ! -s "$a" ]; then apunta "El programa de Spotify recien bajado no abre su WebSocket ($c veces) y no hay anterior a donde volver"; rm -f "$AQUI/estrenando" "$AQUI/estrenando.fallos"; return 1; fi
-	ca=$(sed -n 's/^caduca=//p' "$d/soloist.anterior.info" 2>/dev/null)
-	[ -n "$ca" ] || { _c=$(date -r "$a" +%s 2>/dev/null) && ca=$(date -d "@$(( _c + 90 * 86400 ))" +%Y-%m-%d); }
-	da=$(dias_hasta "$ca" 2>/dev/null)
-	if [ -n "$da" ] && [ "$da" -lt 0 ]; then apunta "El programa de Spotify recien bajado no abre su WebSocket ($c veces) pero el anterior esta caducado: se sigue con este"; rm -f "$AQUI/estrenando" "$AQUI/estrenando.fallos"; return 1; fi
-	apunta "El programa de Spotify recien bajado no abrio su WebSocket en $c arranques en $ESTRENO s: se vuelve al anterior (y no se vuelve a bajar esa build en 24 h)"
+	if [ ! -s "$a" ]; then apunta "El programa de Spotify recien bajado no abre su WebSocket ($c veces) y no hay anterior a donde volver"; rm -f "$AQUI/estrenando" "$AQUI/estrenando.fallos" "$m"; return 1; fi
+	da=$(dias_anterior "$d")
+	if [ -n "$da" ] && [ "$da" -lt 0 ]; then apunta "El programa de Spotify recien bajado no abre su WebSocket ($c veces) pero el anterior esta caducado: se sigue con este"; rm -f "$AQUI/estrenando" "$AQUI/estrenando.fallos" "$m"; return 1; fi
+	apunta "El programa de Spotify recien bajado no abrio su WebSocket en $c arranques en $ESTRENO s (o entre encendidos): se vuelve al anterior (y no se vuelve a bajar esa build en 24 h)"
 	usa_anterior "$tg"; ERROR="el programa de Spotify nuevo no abria su WebSocket: se volvio al anterior"
 	return 0
 }
@@ -412,9 +531,14 @@ registra() {
 		if (length(k) >= 4 && index($0, k)) next
 		# (y las que traen un trozo largo de ella: el principio o el final, por si la dice recortada)
 		if (length(k) >= 16 && (index($0, substr(k, 1, 10)) || index($0, substr(k, length(k) - 9)))) next
+		# (2-12-2026, R4-09) esta bitacora puede subirse al buzon: tampoco ninguna linea que hable de un token, una cookie o una clave
+		if (tolower($0) ~ /token|bearer|authorization|password|secret|cookie/) next
 		if (match($0, /client expires in [0-9]+ [a-z]+/)) {
-			s = substr($0, RSTART, RLENGTH); split(s, w, " "); n = w[4] + 0; if (w[5] !~ /^day/) n = 0
-			print n > d; close(d)
+			s = substr($0, RSTART, RLENGTH); split(s, w, " "); n = w[4] + 0; u = w[5]; ok = 1
+			# (2-12-2026, R4-12) dias, semanas, meses o anos; horas o menos = hoy; una unidad que no se conoce: se ignora el aviso (antes, 0 dias)
+			if (u ~ /^day/) n = n; else if (u ~ /^week/) n = n * 7; else if (u ~ /^month/) n = n * 30; else if (u ~ /^year/) n = n * 365
+			else if (u ~ /^(hour|minute|second)/) n = 0; else ok = 0
+			if (ok) { print n > d; close(d) }
 		}
 		print strftime("%Y-%m-%d %H:%M:%S") "  " p $0 >> b; close(b)
 		if (p != "soloist: ") { print $0; fflush() }
@@ -529,7 +653,7 @@ duerme() {
 		[ -n "$PARAR" ] && return 1
 		padre_vivo || { PARAR=padre; return 1; }
 		s=2; [ "$n" -lt 2 ] && s=$n
-		sleep "$s" & ds=$!; wait $ds 2>/dev/null; kill $ds 2>/dev/null
+		sleep "$s" 9>&- 8>&- & ds=$!; wait $ds 2>/dev/null; kill $ds 2>/dev/null
 		n=$((n - s))
 	done
 	[ -z "$PARAR" ]
@@ -538,7 +662,7 @@ duerme() {
 pausa() {
 	[ -n "$PARAR" ] && return 1
 	padre_vivo || { PARAR=padre; return 1; }
-	sleep 0.5 & ds=$!; wait $ds 2>/dev/null; kill $ds 2>/dev/null
+	sleep 0.5 9>&- 8>&- & ds=$!; wait $ds 2>/dev/null; kill $ds 2>/dev/null
 	[ -z "$PARAR" ]
 }
 # (sin abrir ningun proceso: se mira cada 0,2-0,5 s. El 4o campo de /proc/$$/stat, el padre de ahora; si murio, el que lo adopto)
@@ -562,7 +686,7 @@ corre() {
 	echo "$$" > "$AQUI/vigilante.pid"
 	rm -f "$SDATOS/reinicia" "$AQUI/pendiente"
 	ULT_REINICIO=-999999
-	nivel=0; ULTIMA_USB=0; ULTIMA_REVISION=$(segundos)
+	nivel=0; ULTIMA_USB=0; ULTIMA_REVISION=$(segundos); BAJA_PID=
 	while [ -z "$PARAR" ]; do
 		padre_vivo || { PARAR=padre; break; }
 		# 1. la llave
@@ -588,21 +712,26 @@ corre() {
 			[ -n "$ERROR" ] || ERROR="no hay programa de Spotify (no se pudo bajar)"
 			estado sin_programa; duerme 60 || break; continue
 		fi
-		if [ -z "$SOLOIST_BIN" ] && caduca_pronto && puede_reintentar; then
-			apunta "El programa de Spotify caduca ${CADUCA:+el $CADUCA }(quedan ${DIAS} dias): se busca uno nuevo"
+		# (2-12-2026, R4-03 y R4-05) antes de arrancar Soloist no se espera mas de unos 2 minutos a Spotify si ya hay uno que sirve (sin caducar); y si
+		# solo queda la anterior (un cambio de build que se corto) se intenta tambien bajar la ultima
+		if [ -z "$SOLOIST_BIN" ] && ! baja_en_curso && { solo_anterior || caduca_pronto; } && puede_reintentar; then
+			if solo_anterior; then apunta "Solo queda el programa de Spotify anterior (el cambio de build se corto): se busca el ultimo"
+			else apunta "El programa de Spotify caduca ${CADUCA:+el $CADUCA }(quedan ${DIAS} dias): se busca uno nuevo"; fi
+			BAJA_MAX=120; BAJA_RETRY=0; [ -n "$DIAS" ] && [ "$DIAS" -lt 0 ] && { BAJA_MAX=; BAJA_RETRY=; }
 			baja && prepara
+			BAJA_MAX=; BAJA_RETRY=
 		fi
 		[ -n "$PARAR" ] && break
 		# 3. arrancarlo y vigilarlo
 		arranca
-		ULTIMA_REVISION=$(segundos); T30=$ULTIMA_REVISION; QUE=$(identidad_tar); rm -f "$AQUI/pendiente"
+		ULTIMA_REVISION=$(segundos); T30=$ULTIMA_REVISION; QUE=$(identidad_tar); rm -f "$AQUI/pendiente"; LLAVE_AVISADA=
 		while vivo; do
 			pausa || break
 			mira_expira
 			# (cada 0,5 s solo lo barato, sin abrir programas: el reloj, tests de archivos, lecturas con read; 24-11-2026, revision de mejoras)
 			uptime_ms; AHORA_S=$((U / 1000))
 			if [ -z "$LISTO" ] && [ -s "$SDATOS/ws.port" ]; then
-				LISTO=1; ERROR=; CADUCO_YA=; estado corriendo
+				LISTO=1; ERROR=${ERROR_PA:-$ERROR_SORDO}; CADUCO_YA=; estado corriendo
 				apunta "Soloist en marcha (pid $SPID), WebSocket en $(cat "$SDATOS/ws.addr" 2>/dev/null):$(cat "$SDATOS/ws.port")"
 			fi
 			if [ -z "$LISTO" ] && [ $(( AHORA_S - T0 )) -ge "$ARRANQUE" ]; then
@@ -614,8 +743,17 @@ corre() {
 				if [ $(( AHORA_S - ULT_REINICIO )) -lt "$REINICIA_MIN" ]; then
 					apunta "rocola-xp pidio reiniciar a Soloist (${mv:-sin motivo}): se ignora, hubo otro reinicio hace menos de $REINICIA_MIN s"
 				else
-					ULT_REINICIO=$AHORA_S; apunta "rocola-xp pidio reiniciar a Soloist (${mv:-sin motivo}): se vuelve a arrancar"; para; R=reinicia; break
+					ULT_REINICIO=$AHORA_S; apunta "rocola-xp pidio reiniciar a Soloist (${mv:-sin motivo}): se vuelve a arrancar"
+					[ -z "$SOLOIST_BIN" ] && case "$mv" in *"no empezaron a sonar"*) vuelve_por_sordo ;; esac
+					para; R=reinicia; break
 				fi
+			fi
+			# (2-12-2026, R4-03) la bajada del programa nuevo va en segundo plano: este bucle sigue vigilando a Soloist; aqui se mira si ya acabo
+			if [ -n "$BAJA_PID" ] && ! vivo_pid "$BAJA_PID"; then
+				wait "$BAJA_PID"; br=$?; BAJA_PID=
+				e=$(cat "$AQUI/baja.error" 2>/dev/null); rm -f "$AQUI/baja.error"
+				[ -n "$e" ] && { ERROR=$e; estado; }
+				if [ "$br" = 0 ] && [ "$(identidad_tar)" != "$QUE" ]; then : > "$AQUI/pendiente"; estado; apunta "Programa de Spotify nuevo bajado: se cambia en cuanto la rocola no tenga nada de Spotify"; fi
 			fi
 			[ $(( AHORA_S - T30 )) -ge "$TICK" ] || continue
 			T30=$AHORA_S
@@ -623,16 +761,23 @@ corre() {
 			# los dias que quedan, de la fecha de caducidad (con Soloist semanas en pie el numero de arriba envejece)
 			if [ -n "$CADUCA" ]; then _d=$(dias_hasta "$CADUCA"); [ -n "$_d" ] && [ "$_d" != "$DIAS" ] && { DIAS=$_d; estado; }; fi
 			if [ -f "$AQUI/estrenando" ] && [ -n "$LISTO" ] && [ $(( AHORA_S - $(cat "$AQUI/estrenando") )) -ge "$ESTRENO" ]; then
-				rm -f "$AQUI/estrenando" "$AQUI/estrenando.fallos"; apunta "El programa de Spotify nuevo se ha portado bien $ESTRENO s: ya no se estrena"
+				rm -f "$AQUI/estrenando" "$AQUI/estrenando.fallos"; [ -n "$PROGRAMA" ] && rm -f "${PROGRAMA%/*}/soloist.estreno"; apunta "El programa de Spotify nuevo se ha portado bien $ESTRENO s: ya no se estrena"
 			fi
 			# la llave cambio (otra de la USB o escrita): con la nueva
-			if [ "$(huella_llave)" != "$HUELLA" ]; then apunta "La llave de Soloist cambio: se vuelve a arrancar"; para; R=llave; break; fi
+			# (2-12-2026, R4-11) reiniciar a Soloist corta lo que suene: con una cancion pagada de Spotify, la llave nueva espera el hueco
+			# (si Soloist ni siquiera ha arrancado bien, se reinicia al momento)
+			if [ "$(huella_llave)" != "$HUELLA" ]; then
+				if [ -z "$LISTO" ] || hueco_spotify; then apunta "La llave de Soloist cambio: se vuelve a arrancar"; para; R=llave; break; fi
+				[ -z "$LLAVE_AVISADA" ] && { LLAVE_AVISADA=1; apunta "La llave de Soloist cambio: se vuelve a arrancar en cuanto la rocola no tenga nada de Spotify"; }
+			fi
 			if [ $(( AHORA_S - ULTIMA_REVISION )) -ge "$REVISA" ]; then
 				ULTIMA_REVISION=$AHORA_S
 				{ [ ! -s "$APIF" ] || ! lee_llave; } && importa_llaves >/dev/null
 				# caduca pronto: se baja el nuevo y queda PENDIENTE hasta que haya hueco
-				if [ -z "$SOLOIST_BIN" ] && [ ! -f "$AQUI/pendiente" ] && caduca_pronto && puede_reintentar && baja; then
-					if [ "$(identidad_tar)" != "$QUE" ]; then : > "$AQUI/pendiente"; estado; apunta "Programa de Spotify nuevo bajado: se cambia en cuanto la rocola no tenga nada de Spotify"; fi
+				if [ -z "$SOLOIST_BIN" ] && [ -z "$BAJA_PID" ] && [ ! -f "$AQUI/pendiente" ] && caduca_pronto && puede_reintentar; then
+					apunta "El programa de Spotify caduca ${CADUCA:+el $CADUCA }(quedan ${DIAS} dias): se busca uno nuevo (en segundo plano, Soloist sigue en marcha)"
+					( trap 'PARAR=senal' TERM INT HUP; ERROR=; SIN_ESTADO=1; baja; r=$?; printf '%s' "$ERROR" > "$AQUI/baja.error"; exit $r ) 9>&- &
+					BAJA_PID=$!
 				fi
 			fi
 			# lo pendiente se aplica en el primer hueco (se mira cada TICK s: leer el estado de rocola-xp es barato, sin md5 del tar)
@@ -665,6 +810,10 @@ corre() {
 		duerme "$e" || break
 	done
 	t=$(segundos)
+	if [ -n "$BAJA_PID" ]; then   # (la bajada en segundo plano: SIGTERM, y su corta cierra el curl)
+		kill -TERM "$BAJA_PID" 2>/dev/null; i=0; while vivo_pid "$BAJA_PID" && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+		vivo_pid "$BAJA_PID" && kill -KILL "$BAJA_PID" 2>/dev/null; wait "$BAJA_PID" 2>/dev/null; BAJA_PID=
+	fi
 	para
 	FASE=parado; estado
 	apunta "Vigilante: se cierra ($([ "$PARAR" = padre ] && echo 'murio su padre, la rocola' || echo "${PARAR:-sin causa}"); Soloist cerrado en $(( $(segundos) - t )) s)"

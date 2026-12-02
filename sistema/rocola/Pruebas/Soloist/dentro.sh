@@ -8,7 +8,8 @@ P=$(cat /tmp/srv.puerto)
 export PATH=/usr/bin:/bin ROCOLA_RUN=/run ROCOLA_XP_DATOS=/rocola/datos/xp ROCOLA_DISCO=/rocola/disco ROCOLA_DISCOS=/rocola/discos \
 	ROCOLA_SYS_BLOCK=/fsys/block SOLOIST_URL=http://127.0.0.1:$P/soloist_release_x86_64.tar.gz ROCOLA_SPOTIFY_APRESOLVE=http://127.0.0.1:$P/apresolve \
 	ROCOLA_SOLOIST_ESPERAS="1 2 3 4" ROCOLA_SOLOIST_SEGUIDA=8 ROCOLA_SOLOIST_ARRANQUE=6 ROCOLA_SOLOIST_USB=2 ROCOLA_SOLOIST_CADUCADO=3 \
-	ROCOLA_SOLOIST_MIN_DISCO_KB=1024 ROCOLA_SOLOIST_MIN_DATOS_KB=512 ROCOLA_SOLOIST_TICK=1
+	ROCOLA_SOLOIST_MIN_DISCO_KB=1024 ROCOLA_SOLOIST_MIN_DATOS_KB=512 ROCOLA_SOLOIST_TICK=1 \
+	ROCOLA_SOLOIST_PROTO="=http,https"   # (el servidor de mentira habla http; el de verdad, solo https: caso «https»)
 echo "$P" > /tmp/ws.puerto
 XPD=/rocola/datos/xp; AQ=/run/rocola-soloist; EST=$AQ/estado; BIT=$XPD/rocola_soloist.txt; SD=$XPD/soloist
 DP=/rocola/disco/rocola-os/soloist; DD=$XPD/soloist-programa; SRVF=/srv/soloist_release_x86_64.tar.gz
@@ -184,9 +185,10 @@ usb)   # la llave desde una memoria USB: en otro disco, en una USB removible de 
 	printf 'llaveNUEVA_1111111111\n' > /rocola/discos/sdz1/rocola_spotify.txt
 	printf 'client_id=idB\nclient_secret=secB_222222\n' > /rocola/discos/sdz1/rocola_spotify_api.txt
 	ROCOLA_DATOS=/rocola/datos rocola-buzon una > /tmp/o.4 2>&1
-	ok "$(cat $XPD/rocola_spotify_llave.txt)/$(tr '\n' '|' < $XPD/rocola_spotify_api.txt)" "llaveNUEVA_1111111111/client_id=idB|client_secret=secB_222222|" "rocola-buzon: la de la USB es otra: se cambia (y la de la API)"
-	ok "$(n 'Llave de Spotify puesta (de USB)' /rocola/datos/rocola_actualizaciones.txt)/$(grep -c 'llaveNUEVA\|secB' /rocola/datos/rocola_actualizaciones.txt)" "1/0" "apunta solo «Llave de Spotify puesta (de USB)»"
-	ok "$(ls -l $XPD/rocola_spotify_llave.txt $XPD/rocola_spotify_api.txt | cut -c1-10 | tr '\n' ' ')/$(ls -a $XPD /run/rocola-buzon.d | grep -c -e '\.n$' -e '^\.api' -e '^llave.txt$')" "-rw------- -rw------- /0" "las dos 0600 y sin copias de paso (ni en los datos ni en /run)"
+	# (2-12-2026, R4-11) el buzon YA NO toca las llaves de Spotify: las trae el vigilante (solo si faltan) o «spotify llave»; antes, cada 15 minutos
+	# cambiaba la llave si la USB traia otra, y quien la cambiaba a mano la veia volver a la vieja
+	ok "$(cat $XPD/rocola_spotify_llave.txt)/$(si -e $XPD/rocola_spotify_api.txt)" "llaveVIEJA_000000000/no" "rocola-buzon: la de la USB es otra y NO se cambia (ni se trae la de la API): las llaves de Spotify no son suyas"
+	ok "$(n 'Llave de Spotify puesta' /rocola/datos/rocola_actualizaciones.txt)/$(n 'Llave de la API web' /rocola/datos/rocola_actualizaciones.txt)/$(ls -l $XPD/rocola_spotify_llave.txt | cut -c1-10)" "0/0/-rw-------" "y no apunta nada de ellas (la suya sigue 0600)"
 	sed -n '/^permitido() {/,/^}/p' /usr/bin/rocola-buzon > /tmp/o.perm; . /tmp/o.perm
 	r=; for f in rocola_spotify_llave.txt rocola_spotify_api.txt rocola_spotify_llave.txt.bak soloist .rocola_spotify_llave.txt.n; do permitido "$f" && r="$r $f"; done
 	ok "${r:-ninguno}" ninguno "rocola-buzon nunca sube las llaves ni la sesion de Soloist"
@@ -364,6 +366,151 @@ padrebaja)   # (revision) muere el padre mientras baja el programa (una bajada l
 	disco; llave; echo "lento 30" > /srv/.modo; srv v2 0
 	lanza; espera_fase bajando 6; kill -KILL "$(cat /tmp/o.padre)"; t=$(hasta_que_no_quede)
 	ok "$(awk -v t=$t 'BEGIN {print (t < 3000) ? "menos de 3 s" : t " ms"}')/$(si -e $DP/soloist.tar.gz.t)/$(n 'murio su padre')" "menos de 3 s/no/1" "todo fuera ($t ms) y sin el .t" ;;
+estreno)   # (2-12-2026, R4-01) la marca del estreno de una build nueva vive EN EL DISCO: los fallos cuentan entre encendidos (/run se borra al apagar)
+	disco; llave; srv v20 1; rocola-soloist baja >/dev/null; srv v2 0; echo 2.0.0 > /tmp/soloist.sin_ws   # (la 2.0.0 nunca abre su WebSocket)
+	rocola-soloist baja >/dev/null
+	ok "$(si -e $DP/soloist.estreno)/$(cmp -s $DP/soloist.anterior.tar.gz /tars/v20.tar.gz && echo anterior)" "si/anterior" "al bajar la build nueva queda la marca del estreno junto a la tar, y la de antes como anterior"
+	for ronda in 1 2; do
+		rm -rf /run/*   # el apagon: lo de /run en memoria desaparece (ya no queda ni «estrenando»)
+		lanza ROCOLA_SOLOIST_ARRANQUE=2; t=0; while [ "$(grep -c '^fallo' $DP/soloist.estreno 2>/dev/null)" -lt $ronda ] && [ $t -lt 60 ]; do sleep 0.25; t=$((t + 1)); done
+		kill -TERM "$(cat /tmp/o.vig)"; hasta_que_no_quede >/dev/null
+		ok "$(grep -c '^fallo' $DP/soloist.estreno)/$(cmp -s $DP/soloist.tar.gz /tars/v2.tar.gz && echo la_nueva)" "$ronda/la_nueva" "encendido $ronda: no abre su WebSocket, el fallo queda apuntado en el disco y todavia se estrena"
+	done
+	rm -rf /run/*; lanza ROCOLA_SOLOIST_ARRANQUE=2; espera_fase corriendo 15; r=$?; bit 4
+	ok "$r/$(es version)/$(cmp -s $DP/soloist.tar.gz /tars/v20.tar.gz && echo anterior)/$(si -e $DP/soloist.estreno)/$(cmp -s $DP/soloist.malo.tar.gz /tars/v2.tar.gz && echo mala)" "0/3.0.0/anterior/no/mala" "al tercero (en el tercer encendido) vuelve a la anterior, sin marca, y la mala queda aparte"
+	ok "$(n 'o entre encendidos')" 1 "y lo apunta"
+	kill -TERM "$(cat /tmp/o.vig)"; hasta_que_no_quede >/dev/null
+	# la que se porta bien: la marca se va a los ESTRENO s
+	limpia; disco; llave; rm -f /tmp/soloist.sin_ws; srv v20 1; rocola-soloist baja >/dev/null; srv v2 0; rocola-soloist baja >/dev/null
+	ok "$(si -e $DP/soloist.estreno)" si "otra bajada: la marca"
+	rm -rf /run/*; lanza ROCOLA_SOLOIST_ESTRENO=3; espera_fase corriendo 8; t=0; while [ -e $DP/soloist.estreno ] && [ $t -lt 60 ]; do sleep 0.25; t=$((t + 1)); done
+	ok "$(si -e $DP/soloist.estreno)/$(n 'ya no se estrena')/$(es version)" "no/1/2.0.0" "se porta bien: la marca se quita y la build nueva se queda" ;;
+build)   # (2-12-2026, R4-02) la fecha como la da Soloist («soloist 1.3.10.86 build 20261119 windows/x86_64»: 8 digitos pegados)
+	disco; touch /tmp/soloist.build_pegada; srv v1 100   # (bajada hace 100 dias: por la fecha del archivo ya estaria caducada)
+	rocola-soloist baja >/dev/null
+	ok "$(sed -n 's/^fuente=//p' $DP/soloist.info)/$(sed -n 's/^caduca=//p' $DP/soloist.info)/$(sed -n 's/^version=//p' $DP/soloist.info)" "version/$(date -d "@$(( $(date +%s) + 60 * 86400 ))" +%Y-%m-%d)/1.0.0" "«build AAAAMMDD» se lee: la fecha de la build mas 90 dias (y no la de la bajada)" ;;
+segundoplano)   # (2-12-2026, R4-03) la bajada del programa nuevo no bloquea al vigilante: si Soloist se cae mientras, se reinicia sin esperar, y el estado sigue en «corriendo»
+	disco; llave; srv v20 1; rocola-soloist baja >/dev/null; srv v2 0
+	lanza ROCOLA_SOLOIST_REINTENTO=2 ROCOLA_SOLOIST_REVISA=2; espera_fase corriendo 8; p0=$(grep -c '^GET' /srv/peticiones.log)
+	echo "lento 40" > /srv/.modo   # el servidor no contesta durante la bajada
+	t=0; while [ "$(grep -c '^GET' /srv/peticiones.log)" -le "$p0" ] && [ $t -lt 60 ]; do sleep 0.25; t=$((t + 1)); done
+	ok "$(grep -c '^GET' /srv/peticiones.log | awk -v p=$p0 '{print ($1 > p)}')/$(pidof curl | grep -c .)" "1/1" "la bajada empezo (el servidor no contesta) y curl esta en marcha"
+	a=$(arranques); killall -KILL soloist; vio=; t=0
+	while [ "$(arranques)" -le "$a" ] && [ $t -lt 40 ]; do [ "$(es fase)" = bajando ] && vio=bajando; sleep 0.25; t=$((t + 1)); done
+	sleep 0.5; [ "$(es fase)" = bajando ] && vio=bajando
+	ok "$(arranques | awk -v a=$a '{print ($1 > a)}')/$(es fase)/${vio:-nunca}" "1/arrancando/nunca" "Soloist se cae durante la bajada y se reinicia en unos segundos (E1 = 1 s), sin escribir «bajando»"
+	espera_fase corriendo 8; ok "$(es fase)/$(pidof curl | grep -c .)" "corriendo/1" "y vuelve a estar corriendo con la bajada todavia en curso"
+	kill -TERM "$(cat /tmp/o.vig)"; t=$(hasta_que_no_quede)
+	ok "$(awk -v t=$t 'BEGIN {print (t < 10000) ? "menos de 10 s" : t " ms"}')/$(pidof curl | grep -c .)/$(si -e $DP/soloist.tar.gz.t)/$(es fase)" "menos de 10 s/0/no/parado" "SIGTERM con la bajada en curso: todo fuera ($t ms), sin curl ni .t"
+	rm -f /srv/.modo ;;
+candado)   # (2-12-2026, R4-04) el curl huerfano de un vigilante muerto con SIGKILL no sujeta el candado: el vigilante nuevo no se queda esperando
+	disco; llave; echo "lento 40" > /srv/.modo; srv v2 0
+	lanza; espera_fase bajando 6; sleep 0.5; v1=$(cat /tmp/o.vig)
+	kill -KILL "$v1"; sleep 0.5
+	ok "$(pidof curl | grep -c .)" 1 "el vigilante muere a media bajada y su curl sigue (huerfano)"
+	lanza; t=0; while [ "$(es vigilante)" = "$v1" ] && [ $t -lt 24 ]; do sleep 0.25; t=$((t + 1)); done
+	ok "$([ "$(es vigilante)" = "$(cat /tmp/o.vig)" ] && echo nuevo)/$(n 'Ya hay otro vigilante')" "nuevo/0" "el vigilante nuevo toma el candado enseguida (sin «Ya hay otro vigilante»)"
+	kill -TERM "$(cat /tmp/o.vig)"; hasta_que_no_quede >/dev/null; killall curl 2>/dev/null; rm -f /srv/.modo ;;
+mv)   # (2-12-2026, R4-05 y R4-06) un «mv» que falla al cambiar de build no deja la anterior sola ni apunta «bajado»; y si solo queda la anterior, se usa
+	disco; srv v1 2; rocola-soloist baja >/dev/null; srv v2 0; : > /tmp/mv.falla
+	ROCOLA_SOLOIST_MV=/usr/bin/mv-falso rocola-soloist baja > /tmp/o.1 2>&1; r=$?; sed 's/^/    /' /tmp/o.1
+	ok "$r/$(cmp -s $DP/soloist.tar.gz /tars/v1.tar.gz && echo la_de_antes)/$(si -e $DP/soloist.tar.gz.t)/$(si -e $DP/soloist.anterior.tar.gz)/$(n 'Programa de Spotify bajado')/$(n 'no se pudo poner el programa')" "1/la_de_antes/no/no/1/1" "el «mv» falla: la de antes vuelve a su sitio, sin .t ni anterior, y no se apunta «bajado»"
+	ok "$(sed -n 's/^version=//p' $DP/soloist.info)" 1.0.0 "y su .info sigue siendo el de la 1.0.0"
+	rm -f /tmp/mv.falla; rocola-soloist baja >/dev/null
+	ok "$(cmp -s $DP/soloist.tar.gz /tars/v2.tar.gz && echo nueva)/$(cmp -s $DP/soloist.anterior.tar.gz /tars/v1.tar.gz && echo anterior)" "nueva/anterior" "sin el fallo, el cambio de build sigue bien"
+	# un apagon entre los dos «mv»: solo queda la anterior
+	rm -f $DP/soloist.tar.gz $DP/soloist.info; rm -rf /run/rocola-soloist/bin
+	rocola-soloist estado > /tmp/o.2; ok "$(grep -c 'soloist.anterior.tar.gz' /tmp/o.2)" 1 "«estado»: solo queda la anterior y la dice (no «no esta bajado»)"
+	llave; echo caido > /srv/.modo; lanza; espera_fase corriendo 10; r=$?
+	ok "$r/$(es version)/$(es programa)" "0/1.0.0/$DP/soloist.anterior.tar.gz" "el vigilante arranca con la anterior (sin internet)"
+	kill -TERM "$(cat /tmp/o.vig)"; hasta_que_no_quede >/dev/null; rm -f /srv/.modo
+	# y si la anterior esta caducada, no
+	limpia; disco; touch /tmp/soloist.sin_fecha; srv v1 100; rocola-soloist baja >/dev/null; srv v2 0; rocola-soloist baja >/dev/null; rm -f $DP/soloist.tar.gz $DP/soloist.info
+	rocola-soloist estado > /tmp/o.3; ok "$(grep -c 'no esta bajado' /tmp/o.3)" 1 "con la anterior caducada: no se usa («no hay programa»)" ;;
+https)   # (2-12-2026, R4-10) lo bajado luego corre como root: solo https (tambien tras una redireccion) y de un tamano razonable
+	disco; srv v1 2
+	env -u ROCOLA_SOLOIST_PROTO rocola-soloist baja > /tmp/o.1 2>&1; r=$?
+	ok "$r/$(si -e $DP/soloist.tar.gz)/$(n 'curl 1,')" "1/no/1" "por http (la prueba usa el suyo) y sin el permiso de prueba: curl lo rechaza y no baja nada"
+	ROCOLA_SOLOIST_MAX_BYTES=1000 rocola-soloist baja > /tmp/o.2 2>&1; r=$?
+	ok "$r/$(si -e $DP/soloist.tar.gz)/$(si -e $DP/soloist.tar.gz.t)/$(n 'curl 63')" "1/no/no/1" "mas grande que el tamano maximo: curl lo corta (63), sin tar ni .t"
+	rocola-soloist baja >/dev/null; ok "$(si -s $DP/soloist.tar.gz)" si "y con los limites de verdad sigue bajando" ;;
+pulso-lista)   # (2-12-2026, R4-07) la lista de funciones que rocola-soloist compara es la de package/rocola-pulso/funciones.txt (la que rocola-pulso da)
+	grep -v '^#' /usr/share/rocola/pulso-funciones.txt > /tmp/o.a; grep -v '^#' /tars/pulso-funciones.pkg.txt > /tmp/o.b
+	ok "$(grep -c . /tmp/o.a)/$(cmp -s /tmp/o.a /tmp/o.b && echo iguales)" "48/iguales" "la lista del sistema (usr/share/rocola/pulso-funciones.txt) y la del paquete son la misma" ;;
+pulso)   # (2-12-2026, R4-07) una build nueva que pide una funcion de libpulse que rocola-pulso no da se trata como un fallo de estreno: vuelve a la anterior
+	disco; srv v1 2; rocola-soloist baja >/dev/null; srv v7pa 0; rocola-soloist baja > /tmp/o.1 2>&1; sed 's/^/    /' /tmp/o.1
+	ok "$(cmp -s $DP/soloist.tar.gz /tars/v1.tar.gz && echo la_de_antes)/$(cmp -s $DP/soloist.malo.tar.gz /tars/v7pa.tar.gz && echo mala)/$(n 'pide funciones de libpulse')/$(n 'pa_funcion_que_no_existe')/$(n 'se vuelve al anterior')" "la_de_antes/mala/1/1/1" "consola: la nueva pide pa_funcion_que_no_existe: se vuelve a la anterior, lo apunta (con el nombre)"
+	limpia; disco; srv v1raro 2; rocola-soloist baja >/dev/null; srv v7raro 0; rocola-soloist baja >/dev/null
+	ok "$(cmp -s $DP/soloist.tar.gz /tars/v7raro.tar.gz && echo la_nueva)/$(n 'pide funciones de libpulse')" "la_nueva/0" "falso positivo: pa_texto_raro lo traian las dos builds (y la lista no): no se queja"
+	# con el vigilante: Soloist en marcha con la 3.0.0, la nueva (7.0.0) se baja en segundo plano y, al cambiar, se vuelve a la anterior
+	limpia; disco; llave; srv v20 1; rocola-soloist baja >/dev/null; srv v7pa 0
+	mkdir -p /run/rocola-xp/spotify; printf 'ws=1\nsesion=1\nactiva=1\nsonando=spotify:track:inventado0123456789\nen_cola=1\n' > /run/rocola-xp/spotify/estado
+	lanza ROCOLA_SOLOIST_REINTENTO=4 ROCOLA_SOLOIST_REVISA=2; espera_fase corriendo 6; sleep 9
+	ok "$(es version)/$(es pendiente)" "3.0.0/1" "baja la 7.0.0 y queda pendiente (suena una de Spotify)"
+	printf 'ws=1\nsesion=1\nactiva=1\nsonando=\nen_cola=0\n' > /run/rocola-xp/spotify/estado
+	t=0; while [ "$(n 'se cambia ahora')" = 0 ] && [ $t -lt 40 ]; do sleep 0.25; t=$((t + 1)); done; sleep 3; espera_fase corriendo 10; r=$?; bit 6
+	ok "$r/$(es version)/$(grep -c 'soloist 7.0.0.*args: -n' /tmp/soloist.log)/$(es error | grep -c pa_funcion_que_no_existe)/$(cmp -s $DP/soloist.tar.gz /tars/v20.tar.gz && echo anterior)" "0/3.0.0/0/1/anterior" "la 7.0.0 ni arranca: sigue la 3.0.0, y el estado dice por que (error=)" ;;
+expira)   # (2-12-2026, R4-12 y R4-09) «client expires in 3 weeks» (o months) no es «caduca hoy»; y las lineas con tokens o cookies no van a la bitacora
+	disco; llave; srv v2 0; rocola-soloist baja >/dev/null
+	echo "5 fortnights" > /tmp/soloist.expira; touch /tmp/soloist.secretos; lanza; espera_fase corriendo 8; sleep 2.5
+	ok "$(es dias)" 89 "una unidad que no se conoce («5 fortnights»): se ignora el aviso (los dias, los de la build: 89), no 0"
+	ok "$(n 'Authorization')/$(n 'Set-Cookie')/$(n 'TOKEN')/$(grep -c -i password $BIT)/$(grep -c -i 'client secret' $BIT)/$(n 'linea normal sin nada raro')" "0/0/0/0/0/1" "la bitacora no guarda lineas con authorization, cookie, token, password ni secret (y la normal si)"
+	kill -TERM "$(cat /tmp/o.vig)"; hasta_que_no_quede >/dev/null
+	echo "3 weeks" > /tmp/soloist.expira; lanza; espera_fase corriendo 8; sleep 2.5
+	ok "$(es dias)" 21 "«client expires in 3 weeks»: 21 dias (antes, 0)"
+	kill -TERM "$(cat /tmp/o.vig)"; hasta_que_no_quede >/dev/null
+	echo "2 months" > /tmp/soloist.expira; lanza; espera_fase corriendo 8; sleep 2.5; ok "$(es dias)" 60 "«2 months»: 60 dias" ;;
+llavehueco)   # (2-12-2026, R4-11) un cambio de llave no reinicia a Soloist mientras suena una pedida de Spotify: espera el hueco
+	disco; llave; srv v2 0; rocola-soloist baja >/dev/null
+	mkdir -p /run/rocola-xp/spotify; printf 'ws=1\nsesion=1\nactiva=1\nsonando=spotify:track:inventado0123456789\nen_cola=0\n' > /run/rocola-xp/spotify/estado
+	lanza; espera_fase corriendo 8; a=$(arranques)
+	llave llaveOTRA_9999999999; sleep 4
+	ok "$(arranques)/$(n 'en cuanto la rocola no tenga nada de Spotify')/$(n 'La llave de Soloist cambio: se vuelve a arrancar$')" "$a/1/0" "suena una de Spotify: la llave nueva espera (se dice una vez) y Soloist sigue"
+	printf 'ws=1\nsesion=1\nactiva=1\nsonando=\nen_cola=0\n' > /run/rocola-xp/spotify/estado
+	t=0; while [ "$(arranques)" -le "$a" ] && [ $t -lt 40 ]; do sleep 0.25; t=$((t + 1)); done; espera_fase corriendo 8
+	ok "$(arranques)/$(grep -c 'args: -n Rocola -k llaveOTRA_9999999999' /tmp/soloist.log)/$(n llaveOTRA)" "$((a + 1))/1/0" "en cuanto no suena nada se reinicia con la llave nueva (y la llave no esta en la bitacora)" ;;
+nombre)   # (2-12-2026, R4-15) «spotify nombre» con una barra invertida no mete un salto de linea de verdad en rocola_os.txt
+	printf 'red=1\n' > $XPD/rocola_os.txt
+	spotify nombre 'Rocola\nX' > /tmp/o.1 2>&1
+	ok "$(wc -l < $XPD/rocola_os.txt)/$(grep -c -F 'spotify_nombre=Rocola\nX' $XPD/rocola_os.txt)" "2/1" "el nombre con una barra invertida se guarda tal cual, en UNA linea (antes, awk -v la volvia un salto de linea)" ;;
+buzon)   # (2-12-2026, R4-13 y R4-16) lo que el buzon dice de Spotify (modo de fabrica, vigilante muerto) y que la llave de GitHub no va en la linea de ordenes de curl
+	RUN=/run; sed -n '/^modo_spotify() {/,/^}/p; /^vigilante_spotify() {/,/^}/p' /usr/bin/rocola-buzon > /tmp/o.f; . /tmp/o.f
+	rm -f $XPD/rocola_os.txt; ok "$(modo_spotify)" "1 (de fabrica)" "sin spotify= en rocola_os.txt: «1 (de fabrica)» (antes vacio: Rocola en casa decia «Modo: ?»)"
+	printf 'red=1\nspotify = 0\n' > $XPD/rocola_os.txt; ok "$(modo_spotify)" 0 "spotify=0: 0"
+	printf 'spotify=1\n' > $XPD/rocola_os.txt; ok "$(modo_spotify)" 1 "spotify=1: 1"
+	mkdir -p /run/rocola-soloist; printf 'fase=corriendo\nvigilante=999999\ndias=40\ncambio=hoy\n' > /run/rocola-soloist/estado
+	ok "$(vigilante_spotify | tr '\n' '|')" "vigilante=999999|dias=40|fase=muerto|" "vigilante que murio y su estado se quedo en «corriendo»: fase=muerto (y sin «cambio=»)"
+	printf 'fase=corriendo\nvigilante=%s\ndias=40\ncambio=hoy\n' "$$" > /run/rocola-soloist/estado
+	ok "$(vigilante_spotify | tr '\n' '|')" "fase=corriendo|vigilante=$$|dias=40|" "vivo: el estado tal cual (sin «cambio=»)"
+	printf 'fase=parado\nvigilante=999999\n' > /run/rocola-soloist/estado
+	ok "$(vigilante_spotify | tr '\n' '|')" "fase=parado|vigilante=999999|" "cerrado en orden (fase=parado): tal cual, no «muerto»"
+	# la llave de GitHub: no en la linea de ordenes de curl (visible con «ps»), y la del buzon de una USB, 0600 desde el primer byte
+	mv /usr/bin/curl /usr/bin/curl.real; printf '#!/bin/sh\necho "$@" >> /tmp/curl.args\nexec /usr/bin/curl.real "$@"\n' > /usr/bin/curl; chmod 755 /usr/bin/curl
+	mkdir -p /rocola/discos/sdz1; printf 'ghLLAVE_SECRETA_1234567890\r\nChomp-wq/prueba\r\n' > /rocola/discos/sdz1/rocola_buzon.txt
+	ROCOLA_DATOS=/rocola/datos ROCOLA_API=http://127.0.0.1:$P rocola-buzon una > /tmp/o.1 2>&1
+	ok "$(grep -c 'ghLLAVE_SECRETA' /tmp/curl.args)/$(grep -c -e '-H @/run/rocola-buzon.d/auth.txt' /tmp/curl.args)/$(grep -c 'con Authorization' /srv/peticiones.log)" "0/1/1" "curl va con «-H @archivo» (la llave no esta en su linea de ordenes) y el servidor si recibe el Authorization"
+	ok "$(ls -l /rocola/datos/rocola_buzon.txt /run/rocola-buzon.d/auth.txt | cut -c1-10 | tr '\n' ' ')/$(ls -a /rocola/datos | grep -c '\.n$')" "-rw------- -rw------- /0" "la llave del buzon y el encabezado, 0600, y sin copias de paso"
+	rm -f /usr/bin/curl; mv /usr/bin/curl.real /usr/bin/curl ;;
+sordo)   # (2-12-2026, R4-07 parte 2) rocola-xp pide reiniciar a Soloist porque «pedidas seguidas no empezaron a sonar» a menos de 24 h de una build nueva: vuelve a la anterior
+	disco; llave; srv v20 1; rocola-soloist baja >/dev/null; srv v2 0; rocola-soloist baja >/dev/null
+	ok "$(si -s $DP/soloist.desde)" si "al poner la build nueva se apunta la hora del cambio"
+	lanza ROCOLA_SOLOIST_ESTRENO=2 ROCOLA_SOLOIST_REINICIA_MIN=1; espera_fase corriendo 8; sleep 4; a=$(arranques)
+	ok "$(es version)/$(si -e $DP/soloist.estreno)" "2.0.0/no" "arranca la 2.0.0 y se porta bien (la marca del estreno se va; la hora del cambio no)"
+	echo "rocola-xp: el WebSocket lleva 40 s conectado sin contestar a get_auth_state" > $SD/reinicia
+	t=0; while [ "$(arranques)" -le "$a" ] && [ $t -lt 40 ]; do sleep 0.25; t=$((t + 1)); done; espera_fase corriendo 8
+	ok "$(es version)/$(cmp -s $DP/soloist.tar.gz /tars/v2.tar.gz && echo la_nueva)" "2.0.0/la_nueva" "otro motivo de reinicio (sin respuesta): se reinicia y se queda la misma build"
+	a=$(arranques); sleep 1.5
+	echo "rocola-xp: el WebSocket y la sesion estan dentro pero 2 pedidas seguidas no empezaron a sonar" > $SD/reinicia
+	t=0; while [ "$(arranques)" -le "$a" ] && [ $t -lt 40 ]; do sleep 0.25; t=$((t + 1)); done; espera_fase corriendo 8; bit 6
+	ok "$(es version)/$(cmp -s $DP/soloist.tar.gz /tars/v20.tar.gz && echo anterior)/$(cmp -s $DP/soloist.malo.tar.gz /tars/v2.tar.gz && echo mala)/$(n 'a menos de 24 h de poner el programa nuevo')/$(es error | grep -c sordo)" "3.0.0/anterior/mala/1/1" "sordo con pedidas que no suenan: vuelve a la anterior, la mala queda aparte, lo apunta y el estado lo dice"
+	# pasadas las 24 h no: se reinicia nada mas
+	kill -TERM "$(cat /tmp/o.vig)"; hasta_que_no_quede >/dev/null
+	limpia; disco; llave; srv v20 1; rocola-soloist baja >/dev/null; srv v2 0; rocola-soloist baja >/dev/null
+	echo $(( $(date +%s) - 90000 )) > $DP/soloist.desde
+	lanza ROCOLA_SOLOIST_ESTRENO=2; espera_fase corriendo 8; a=$(arranques)
+	echo "rocola-xp: el WebSocket y la sesion estan dentro pero 2 pedidas seguidas no empezaron a sonar" > $SD/reinicia
+	t=0; while [ "$(arranques)" -le "$a" ] && [ $t -lt 40 ]; do sleep 0.25; t=$((t + 1)); done; espera_fase corriendo 8
+	ok "$(es version)/$(si -e $DP/soloist.desde)" "2.0.0/no" "con la build de hace mas de 24 h: se reinicia y se queda (y la hora del cambio se borra)" ;;
 *) echo "  MAL: no hay caso «$1»" ;;
 esac
 limpia

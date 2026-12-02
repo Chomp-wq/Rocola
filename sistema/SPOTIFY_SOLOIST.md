@@ -400,3 +400,44 @@ Lo que queda (no se pudo arreglar aquí):
 - Que Soloist de verdad deje un hijo fuera de su grupo (crashpad) es una suposición por sus cadenas; si no lo hace, lo nuevo no hace nada.
   En el A4: tras `spotify apagar`, que no quede ningún proceso del programa (`ls -l /proc/*/exe | grep rocola-soloist`).
 - El formato de `soloist --version` sigue sin verse; `client expires in %d %s%s` sí está en sus cadenas (la cuenta de los días lo lee).
+
+---
+
+## Revisión del 2-12-2026 (el vigilante, el buzón y Rocola en casa)
+
+Revisión de «todo lo de Spotify» (informe R4: vigilante de Soloist, buzón, casa). Cada hallazgo se comprobó en el código antes de tocarlo; todos
+estaban. Solo guiones del sistema (`rootfs_overlay`) y `casa/`: entra en una compilación **rápida** (nada de `configs/` ni `package/`).
+
+- **El estreno de una build nueva sobrevive a un apagón** (R4-01). La marca (`soloist.estreno`, junto a la tar, en el disco) la crea `baja_ya`
+  antes del cambio de build; `estrena` la lee al prender, y cada arranque sin WebSocket apunta ahí un `fallo HORA`: con 3 fallos (en una misma
+  sesión o entre encendidos, hasta 2 días de hora de pared) vuelve a la anterior. Se quita al portarse bien 600 s o al volver. También
+  `soloist.desde` (la hora del cambio): si rocola-xp pide reiniciar a Soloist porque «N pedidas seguidas no empezaron a sonar» a menos de 24 h
+  de una build nueva, se vuelve a la anterior (R4-07, parte 2; el motivo del archivo `reinicia` es el de `RocolaOs.Spotify.cs`).
+- **La fecha como la da Soloist** (R4-02): «build 20261119» (8 dígitos pegados) se lee como `fuente=version`.
+- **La bajada no bloquea al vigilante** (R4-03): con Soloist en marcha va en segundo plano (`BAJA_PID`; no escribe `fase=bajando`) y el bucle
+  sigue vigilando (caídas, `reinicia`, cambio de llave); antes de arrancar Soloist, con uno que sirve, la espera es de 120 s como mucho.
+  Se corta con SIGTERM o si muere el padre.
+- **El curl huérfano no sujeta el candado** (R4-04): `corta` y los `sleep` cierran los descriptores 9 y 8.
+- **Cambio de build sin huecos** (R4-05 y R4-06): si solo queda `soloist.anterior.tar.gz` (apagón entre los dos `mv`) `tar_actual` cae a ella
+  mientras no esté caducada y el vigilante intenta bajar la última; un `mv` que falla devuelve la anterior a su sitio y no apunta «bajado».
+- **Funciones de libpulse** (R4-07): `usr/share/rocola/pulso-funciones.txt` es copia de `package/rocola-pulso/funciones.txt` (la prueba
+  `pulso-lista` falla si dejan de ser iguales). Al sacar una build se guardan sus cadenas `pa_*` (`soloist.pa`) y se compara con esa lista **y con
+  lo que traía la anterior**: solo lo nuevo cuenta (para no tomar por función cualquier texto). Si falta alguna: bitácora, `error=` del estado
+  (sigue con Soloist en marcha; el buzón lo manda) y vuelta a la anterior si no está caducada.
+- **Bitácora de Soloist sin secretos** (R4-09): tampoco líneas con `token`, `bearer`, `authorization`, `password`, `secret` ni `cookie`.
+- **curl de la bajada** (R4-10): `--proto =https --proto-redir =https --max-filesize 100000000` (`ROCOLA_SOLOIST_PROTO` y `_MAX_BYTES` para pruebas).
+- **Una sola regla para las llaves** (R4-11): `rocola-buzon` ya no toca las llaves de Spotify (las trae el vigilante si faltan, o «spotify
+  llave»); y un cambio de llave espera el hueco sin Spotify sonando (`hueco_spotify`), salvo que Soloist aún no haya arrancado.
+- **«expires in 3 weeks»** (R4-12): semanas × 7, meses × 30, años × 365; horas o menos = hoy; una unidad desconocida se ignora (antes, 0 días).
+- **Lo que dicen el buzón y casa** (R4-13): `spotify.modo` = «1 (de fabrica)» si falta `spotify=`; el vigilante muerto sale `fase=muerto`;
+  `casa/Resumen.cs` da los veredictos de Spotify (CADUCADO, caduca en N días, sin llave, sin programa, vigilante muerto, sin cuenta) y el
+  tablero pinta en rojo con menos de 21 días, el umbral del vigilante.
+- **`spotify nombre`** (R4-15): clave y valor por `ENVIRON` (una barra invertida ya no es un salto de línea). **`rocola-buzon`** (R4-16): la
+  llave de GitHub en `-H @archivo` (no en la línea de órdenes de `curl`) y `rocola_buzon.txt`/`rocola_genius.txt` con `umask 077` y cambio de
+  nombre atómico. **Comentario de `/proc`** (R4-08): corregido (es legible); `/proc` no se monta con `hidepid` (sin probar).
+
+Cómo se prueba: `sistema/rocola/Pruebas/Soloist/prueba.sh` (casos nuevos `estreno build segundoplano candado mv https pulso-lista pulso sordo
+expira llavehueco nombre buzon`; el caso `usb` ahora comprueba que el buzón NO cambia las llaves). Sin el sistema compilado: `ROCOLA_TRABAJO`
+con una carpeta `salida-qemu/target` que tenga `bin/busybox`, `usr/bin/{curl,jq,flock,nice,timeout}` y sus bibliotecas, y
+`ROCOLA_PRUEBA_LIBS_TODAS=1`; `ROCOLA_PRUEBA_OVERLAY` para repetirla con otros guiones. No se probó con el BusyBox del sistema (no está en esta
+máquina) ni con Soloist ni Spotify de verdad.

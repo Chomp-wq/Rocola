@@ -5,7 +5,7 @@
 # de dentro le hablan en 127.0.0.1.
 #   uso: servidor.py CARPETA ARCHIVO_DEL_PUERTO
 #   CARPETA/.modo: «caido» -> 503 a todo; «lento N» -> espera N s antes de contestar; sin el archivo, normal
-#   CARPETA/peticiones.log: cada peticion (METODO RUTA y si traia If-Modified-Since)
+#   CARPETA/peticiones.log: cada peticion (METODO RUTA, y si traia If-Modified-Since o Authorization)
 import email.utils, os, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -22,7 +22,8 @@ class S(BaseHTTPRequestHandler):
         except OSError:
             modo = []
         with open(os.path.join(D, "peticiones.log"), "a") as f:
-            f.write("%s %s%s\n" % (self.command, self.path, " (If-Modified-Since)" if self.headers.get("If-Modified-Since") else ""))
+            f.write("%s %s%s%s\n" % (self.command, self.path, " (If-Modified-Since)" if self.headers.get("If-Modified-Since") else "",
+                                      " (con Authorization)" if self.headers.get("Authorization") else ""))
         if modo[:1] == ["lento"]:
             time.sleep(float(modo[1]))
         if modo[:1] == ["caido"]:
