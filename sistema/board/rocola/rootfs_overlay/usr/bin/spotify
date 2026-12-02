@@ -51,7 +51,9 @@ pon_clave() {
 	base=$OSF; [ -s "$OSF" ] || base=$OSF.bak
 	n=$XPD/.rocola_os.txt.n
 	if [ -s "$base" ]; then
-		awk -v k="$1" -v v="$2" '
+		# (2-12-2026, R4-15) clave y valor por el entorno: con «awk -v» una barra invertida («Rocola\nX») se volvia un salto de linea de verdad
+		K="$1" V="$2" awk '
+			BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"] }
 			NR == 1 { sub(/^\357\273\277/, "") }
 			{ sub(/\r$/, ""); i = index($0, "="); kk = (i > 1) ? substr($0, 1, i - 1) : ""; gsub(/^[ \t]+|[ \t]+$/, "", kk) }
 			kk == k { if (!hecho) { print k "=" v; hecho = 1 }; next }
