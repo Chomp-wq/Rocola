@@ -205,6 +205,10 @@ Todo da LO MISMO que antes (lo que se ve, el orden de los resultados, lo que se 
   `DOTNET_gcConcurrent=0` y `DOTNET_GCgen0size=0x2000000` en `/usr/bin/rocola` (variables, sin recompilar).
 
 ## 3. La lista del dueño (cambian lo que se ve o se oye: él elige; lo visual, con maqueta)
+**EL DUEÑO ELIGIÓ (2-12-2026): «Haz todo excepto el 12, porque dices que ya no es necesario».** Se hacen las doce; las que no cambian la
+pantalla del cliente (1 a 7, 9, el silencio del final de la 11 y la 13) se programan ya; las tres que se ven (8, 10 y el «Cargando de
+Spotify…» de la 11) van primero en maqueta. La 12 no se hace. Cómo va: la primera entrada de `AGENTS.md`.
+
 1. **El silencio al empezar cada canción de Spotify** (hoy 1,3 s a propósito, para que no haya un hueco dentro de la canción): se podría
    bajar a casi nada cambiando la pieza del sistema por la que entra el sonido de Soloist (`rocola-pulso`). Pide la compilación COMPLETA y
    probarlo con Soloist de verdad. Recomendado, pero solo con la rocola delante.
