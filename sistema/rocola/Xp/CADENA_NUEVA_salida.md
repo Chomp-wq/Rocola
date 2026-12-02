@@ -111,6 +111,14 @@ quita el silencio, bajar no; la tecla de silencio pone o quita el silencio. En c
 
 ### Los videos por la rocola (D11; RocolaOs.SalidaNuevaVideo.cs)
 
+> **CONGELADO desde el 2-12-2026.** Decisión del dueño: «los videos ya no recibirán soporte» (`AGENTS.md`, primera entrada). Todo lo de este
+> apartado se queda como está: ni mejoras, ni arreglos, ni pruebas nuevas, y no se retira nada. La revisión de la cadena de sonido del
+> 1/2-12-2026 traía un paquete para los videos (un video sin medir con ganancia estimada y medido al entrar a la cola; con el modo billar, los
+> videos también en mono con el paso alto y la curva del billar; entrada suave de 20 ms) que un programador dejó hecho y **no se juntó**: su
+> parche está, sin aplicar, en `VIDEOS_SIN_SOPORTE/paquete-V-sin-juntar.patch`. Queda como está, a sabiendas: un video que el repaso de fondo aún
+> no midió suena «a la perilla» (de 6 a 10 dB más fuerte que las canciones), con el modo billar los videos siguen en estéreo y con todo su grave,
+> y cada video entra de golpe.
+
 La vía elegida, sin paquetes nuevos: mpv no trae PulseAudio en el sistema (rocola-pulso es solo para Soloist, mpv tendría que compilarse con
 libpulse: paquete nuevo), `ao=pcm` de mpv no tiene reloj (el video correría), un plugin de ALSA propio o snd-aloop piden la compilación completa.
 Lo que sí hay: el **«file» de alsa-lib** (`pcm.file` de alsa.conf, con «null» detrás).

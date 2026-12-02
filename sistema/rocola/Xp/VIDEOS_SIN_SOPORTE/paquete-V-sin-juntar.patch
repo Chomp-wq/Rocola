@@ -1,0 +1,1411 @@
+diff --git a/sistema/rocola/Xp/CADENA_NUEVA_B.md b/sistema/rocola/Xp/CADENA_NUEVA_B.md
+index 5a43ce0b..87823b92 100644
+--- a/sistema/rocola/Xp/CADENA_NUEVA_B.md
++++ b/sistema/rocola/Xp/CADENA_NUEVA_B.md
+@@ -295,6 +295,12 @@ TODO BIEN (sin ganchos nuevos).
+ | cpu | ms de procesador por segundo de musica (NativeAOT, aqui, la mejor de 3; con otros agentes en la maquina, de una vuelta a otra cambia hasta 1 ms) | de dia 1,9-2,4; en la bajada de la noche 3,4-3,8; con el bajo virtual por bandas 3,4-5,0 (el de antes, medido igual en las mismas vueltas: 3,0-4,0); todo 4,4-5,4 (antes 3,9-4,9): 0,2 a 0,5 % de un nucleo. El diseno con el bajo, 17-33 ms una vez (de fondo; antes 7-12) |
+ | hoja | la rocola fuera de pantalla: Ctrl+F4, la pestana, una lectura, dBA, el paso alto, tocar las bandas, «Pares» del bajo virtual; desde el 28-11-2026 sale siempre con ROCOLA_OS (la cadena nueva es la unica) | 11 de 11 |
+ 
++## 7b. Los videos con el modo billar (1-12-2026)
++
++Con el modo billar, el sonido de los videos también sale en mono, con el paso alto (fase mínima) y la curva del billar (FIR de fase lineal de 1 023
++coeficientes, retraso de 11,6 ms que se le suma al `audio-delay` de mpv); **sin bajo virtual**. Clave `billar_videos` (encendida de fábrica;
++Ctrl+F3 → Billar). `RocolaOs.Billar2Video.cs`; el detalle y las pruebas, en `CADENA_NUEVA_salida.md` («Los videos (1-12-2026)»).
++
+ ## 8. Lo no probado
+ 
+ - NADA se oyo. Nada en el billar ni en el A4: ni el paso alto en sus bocinas (80 Hz es un supuesto hasta medir donde dejan de sonar), ni la
+diff --git a/sistema/rocola/Xp/CADENA_NUEVA_salida.md b/sistema/rocola/Xp/CADENA_NUEVA_salida.md
+index cac496e8..19f7ce9e 100644
+--- a/sistema/rocola/Xp/CADENA_NUEVA_salida.md
++++ b/sistema/rocola/Xp/CADENA_NUEVA_salida.md
+@@ -127,12 +127,42 @@ Lo que sí hay: el **«file» de alsa-lib** (`pcm.file` de alsa.conf, con «null
+   `rocola_videos_nivel.txt`: ruta, bytes, fecha, LUFS y dBTP). T: la de `salida_nueva_video_lufs` si el dueño la cambió; si no, `nivel_lufs=` de
+   la cadena nueva si está declarada y encendida; si no, **la sonoridad típica de la cadena de hoy ya nivelada** (la mediana de tus canciones
+   medidas, la misma del nivelado de Spotify: con la cadena de hoy, que va más fuerte que -18, los videos no quedan bajos); sin nada, -18. C:
+-  `techo_dbtp=` de la cadena nueva o -1. Se decide al empezar el video y no cambia; **sin medida, la regla de hoy** (lo que XP le ponía a mpv).
++  `techo_dbtp=` de la cadena nueva o -1. Se decide al empezar el video y no cambia; sin medida, ver «Los videos (1-12-2026)» más abajo (hasta el 30-11-2026 era la regla de hoy, lo que XP le ponía a mpv).
+   Encima, el **modo noche** como la música (FactorNoche con su rampa) y el fundido del final de XP; mpv se queda en 100 y su filtro de noche
+   (`noche_video`) sigue igual.
+ - Si la tubería no se pudo hacer, o con `salida_nueva_videos=0`: mpv abre la tarjeta como siempre y el motor se la **suelta** mientras dura el
+   video (al cargarlo; espera como mucho 600 ms a cerrarla) y la vuelve a abrir al soltarlo (con sus 0,5 s de ceros).
+ 
++### Los videos (1-12-2026; paquete V: RocolaOs.VideoNivel.cs, RocolaOs.Billar2Video.cs, RocolaOs.SalidaNuevaVideo.cs)
++- **V1, un video sin medir se estima.** Ya no suena «a la perilla» (un video típico de -8 a -12 LUFS salía 6 a 10 dB sobre las canciones de -18). Se
++  le pone una ganancia **fija** para ese video: L = la mediana de la sonoridad de los videos ya medidos (los que no fallaron) y TP = el mayor de sus
++  picos, si hay 5 o más; si no, lo prudente: -10 LUFS y 0 dBTP. g = min(+12, T − L, C − TP) y **nunca más de 0 dB** (una estimación no sube un video
++  sobre su archivo). Se decide al cargar y no cambia a media reproducción. La bitácora lo dice: «sin medir aun: estimado … LUFS (mediana de N videos
++  medidos | lo prudente): ganancia fija … dB; se mide de fondo».
++- **La medida se pide al ENTRAR a la cola**, no al cargar: el latido (cada segundo) pide como urgente la medida de cada video de la cola y del que
++  suena (una ruta se pide una vez mientras siga en la cola). Una ruta urgente se apunta **una sola vez** mientras esté pendiente (antes, cada petición
++  repetida la volvía a encolar: `RocolaOsVideoCola`), y el hilo que mide ya no duerme sus 500 ms mientras queden urgentes.
++- **V2, con el modo billar los videos también van en mono, con el paso alto y la curva del billar** (`billar_videos`, encendido de fábrica; Ctrl+F3 →
++  Billar → «Los videos también en modo billar»; en gris con el modo billar apagado; vale desde el siguiente video). Se hace **dentro de la rocola**
++  (no con filtros de mpv), ya a 44,1 kHz y justo antes del anillo de la fuente del video (`EscribeDeVideo`; también en lo que saca el convertidor al
++  vaciarse y al acabar): (1) mono m = (L + R)/2 a los dos canales; (2) paso alto Butterworth de 4.º orden en el corte del billar (80 Hz) como dos
++  bicuadradas en doble precisión, **de fase mínima** (no retrasa: en un video importa la boca); (3) la curva del billar (sin el paso alto) en un FIR de
++  **fase lineal de 1 023 coeficientes** (retraso 511 cuadros = 11,6 ms), por muestreo en frecuencia (8 192 puntos) y ventana de Tukey 0,3 (la de la
++  cadena B; con Hann o Kaiser una afinación movida se iba a 1,8 dB). Sin curva (o plana) no hay FIR y el retraso es 0. La convolución va en
++  `Vector<float>` sobre una ventana contigua y suma siempre en el mismo orden (da lo mismo por bloques de cualquier tamaño). **Sin bajo virtual** (no se
++  hace para los videos). Al acabar el video se sacan los 511 cuadros que quedaban dentro. El filtro de noche de los videos (mpv) no se toca.
++  Lo decide el hilo de la pantalla y lo publica (`SalidaNueva.VideoBillar`, los parámetros copiados, o null; en el latido si no hay un video cargado y
++  siempre justo antes de cargar uno); cada video toma lo publicado al crearse su fuente y lo lleva hasta que acaba.
++- **El retraso y la ganancia con el tratamiento.** Los 11,6 ms se suman al `audio-delay` de mpv. L y TP de los videos están medidos SIN la B: se les
++  suma lo que la B le hace a una canción media (`RocolaOsDiferenciaB`, con 5 o más canciones con la A y la B medidas; con menos, sin corrección, y la
++  bitácora lo dice).
++- **V3, el video no empieza de golpe.** Su fuente nace con la ganancia en 0 y el motor la sigue con su rampa (la de la primera toma, hasta 20 ms).
++- Pruebas: `--prueba-billar2 video cpuvideo` (52 + 2 comprobaciones: respuesta contra la curva y el paso alto de 120 Hz a 16 kHz con la curva de fábrica,
++  una afinación suave, una de 5 dB en una octava, el paso alto en 50 y 150 Hz y una extrema; el corte, una octava abajo, el mono, los bloques, el
++  retraso y el vaciado), `--prueba-video-nivel` (26 + 9: la estimación con 0, 4, 5, 6 y 9 videos, el tope de 0 dB, la cola, la entrada suave y el
++  vaciado en la fuente) y la batería `Pruebas/RocolaOs/video-billar/prueba.sh` (la rocola entera con un video de 40 Hz + 1 kHz solo por la izquierda
++  y 2 kHz solo por la derecha: con el billar, sin él y con `billar_videos=0`).
++
+ ### Las pruebas de sonido por el mismo flujo (para el billar y cualquier otra; RocolaOs.SalidaNuevaPruebaSonido.cs)
+ 
+ Con la salida nueva la tarjeta es del motor y no se abre otra vez. Dos caminos, los dos sin cerrar nada:
+diff --git a/sistema/rocola/Xp/Pruebas/RocolaOs/video-billar/mide.py b/sistema/rocola/Xp/Pruebas/RocolaOs/video-billar/mide.py
+new file mode 100644
+index 00000000..150e7bce
+--- /dev/null
++++ b/sistema/rocola/Xp/Pruebas/RocolaOs/video-billar/mide.py
+@@ -0,0 +1,60 @@
++#!/usr/bin/env python3
++# mide.py SONADO.raw TASA: lo que de verdad sono el video de la prueba (video-billar/prueba.sh) en la tarjeta con reloj (S32_LE, dos canales, crudo).
++# El video lleva 40 Hz + 1 kHz solo por la IZQUIERDA y 2 kHz solo por la DERECHA. Se mide en los tramos en que suena el kHz (la cancion de antes, de
++# 440 Hz, queda fuera). Imprime «CLAVE valor» (dBFS de cada tono por canal, la diferencia entre canales y como entra el sonido).
++import sys
++import numpy as np
++
++ruta, tasa = sys.argv[1], int(sys.argv[2])
++b = open(ruta, 'rb').read()
++d = np.frombuffer(b[: len(b) // 8 * 8], dtype='<i4').reshape(-1, 2).astype(np.int64)
++x = d / 2.0 ** 31
++n = len(x)
++v = int(tasa * 0.25)
++w = np.hanning(v)
++fr = np.fft.rfftfreq(v, 1.0 / tasa)
++
++
++def nivel(f, hz):   # dBFS de un tono (la banda de 3 bins alrededor)
++    k = int(round(hz * v / tasa))
++    p = np.sum(np.abs(f[k - 1:k + 2]) ** 2)
++    return 10 * np.log10(max(1e-30, 4.0 * p / (np.sum(w) ** 2) * 2.0 / 3.0 * 3.0 / 3.0))
++
++
++filas = []
++for i in range(n // v):
++    s = x[i * v:(i + 1) * v]
++    if np.sqrt(np.mean(s * s)) < 1e-4:
++        filas.append(None); continue
++    fl, fd = np.fft.rfft(s[:, 0] * w), np.fft.rfft(s[:, 1] * w)
++    filas.append((nivel(fl, 1000), nivel(fd, 1000), nivel(fl, 2000), nivel(fd, 2000), nivel(fl, 40), nivel(fd, 40), nivel(fl, 440),
++                  float(np.max(np.abs(s[:, 0] - s[:, 1])))))
++# el tramo del video: donde el 1 kHz (de cualquiera de los dos canales) esta a menos de 40 dB de lo mas fuerte
++ok = [i for i, f in enumerate(filas) if f is not None and max(f[0], f[1]) > -60.0 and f[6] < -50.0]
++if len(ok) < 6:
++    print("VIDEO no")
++    sys.exit(0)
++ok = ok[2:-2]   # (sin las orillas: la entrada y el final)
++m = lambda k: float(np.median([filas[i][k] for i in ok]))
++print("VIDEO si %d tramos de 0,25 s, desde %.2f s" % (len(ok), ok[0] * 0.25))
++print("L1K %.2f" % m(0)); print("R1K %.2f" % m(1)); print("L2K %.2f" % m(2)); print("R2K %.2f" % m(3))
++print("L40 %.2f" % m(4)); print("R40 %.2f" % m(5))
++print("DIFMAX %.3e" % max(filas[i][7] for i in ok))
++# la entrada: el primer sonido del video (cuando el 1 kHz aparece) y lo que sube en sus primeros 100 cuadros frente a lo que sube en el primer medio segundo
++silencio = (np.abs(x[:, 0]) < 1e-9) & (np.abs(x[:, 1]) < 1e-9)
++fin = max(0, ok[0] * v + v)   # (hasta donde ya suena el kHz)
++# el primer cuadro con sonido tras el silencio exacto mas cercano antes del tramo (2000 cuadros o mas: el hueco entre la cancion y el video)
++i0 = -1
++k = fin
++while k > 2000:
++    if silencio[k - 2000:k].all():
++        j = k
++        while j < n and silencio[j]: j += 1
++        i0 = j; break
++    k -= 1
++if i0 >= 0 and i0 + tasa // 2 < n:
++    pico100 = float(np.max(np.abs(x[i0:i0 + 100])))
++    pico = float(np.max(np.abs(x[i0:i0 + tasa // 2])))
++    print("ENTRADA %.3f" % (pico100 / max(1e-12, pico)))
++else:
++    print("ENTRADA -")
+diff --git a/sistema/rocola/Xp/Pruebas/RocolaOs/video-billar/prueba.sh b/sistema/rocola/Xp/Pruebas/RocolaOs/video-billar/prueba.sh
+new file mode 100644
+index 00000000..f9a7b91e
+--- /dev/null
++++ b/sistema/rocola/Xp/Pruebas/RocolaOs/video-billar/prueba.sh
+@@ -0,0 +1,134 @@
++#!/bin/bash
++# EL SONIDO DE LOS VIDEOS CON EL MODO BILLAR, DE PUNTA A PUNTA (paquete V del 1-12-2026; RocolaOs/RocolaOs.Billar2Video.cs y
++# RocolaOs.SalidaNuevaVideo.cs; CADENA_NUEVA_salida.md «Los videos»). La rocola entera fuera de pantalla con la tarjeta de prueba con reloj
++# (Pruebas/Windows/alsa/reloj.c): lo que sono se guarda crudo (S32_LE, dos canales, 44,1 kHz) y se mide con mide.py.
++#   bash prueba.sh PROGRAMA
++#   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
++#   W (/root/rocola-trabajo/fase11/video-billar/prueba; se rehace), DATOS0 (los datos de partida de las escenas de ventanas)
++# El video (AAC, 48 kHz, 24 s): 40 Hz + 1 kHz SOLO por la izquierda y 2 kHz SOLO por la derecha. Se pide con una cancion sonando delante (asi espera en
++# la cola y se mide ANTES de que le toque: V1) y de dia (noche=0). Tres escenas:
++#   billar   el modo billar (local_auto=1): los dos canales IGUALES, el 1 kHz y el 2 kHz en los dos (mono), el 40 Hz al menos 20 dB mas bajo frente al
++#            1 kHz que sin el billar (paso alto), el retraso de mpv 11,6 ms mas largo, y la medida hecha antes de que le tocara
++#   sin      con billar_videos=0 (el interruptor de Ctrl+F3 -> Billar): como antes, estereo y con su grave
++#   xp       sin el modo billar (local_auto=0): como antes
++# Y en las tres, que el video no empiece de golpe (V3: el pico de sus primeros 100 cuadros, un tercio o menos de lo que llega a sonar en medio segundo; la rampa del motor dura lo que la primera toma, hasta 20 ms).
++export ROCOLA_VENTANA_UNICA=1
++set -u
++G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
++prog="${1:?uso: prueba.sh PROGRAMA}"
++W=${W:-/root/rocola-trabajo/fase11/video-billar/prueba}
++DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
++if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
++rm -rf "$W"; mkdir -p "$W"
++bien=0; mal=0
++si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
++py() { python3 -c "import sys; sys.exit(0 if ($1) else 1)"; }
++export ROCOLA_CLIMA_API=http://127.0.0.1:7 ROCOLA_LUGAR_API=http://127.0.0.1:7/lugar ROCOLA_LETRA_API=http://127.0.0.1:7 ROCOLA_GENIUS_API=http://127.0.0.1:7
++export ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9
++# el /proc/asound del A4 con el PO100 por USB (tarjeta 2), mas chico que el de salida-nueva (solo hace falta que la tarjeta exista)
++A=$W/asound; mkdir -p "$A/card0/pcm3p" "$A/card1/pcm0p" "$A/card2/pcm0p"
++cat > "$A/cards" <<'E'
++ 0 [HDMI           ]: HDA-Intel - HDA ATI HDMI
++                      HDA ATI HDMI at 0xfeb64000 irq 39
++ 1 [Generic        ]: HDA-Intel - HD-Audio Generic
++                      HD-Audio Generic at 0xfeb60000 irq 40
++ 2 [PO100          ]: USB-Audio - SMSL USB AUDIO
++                      SMSL SMSL USB AUDIO at usb-0000:00:12.0-1, high speed
++E
++echo HDMI > "$A/card0/id"; echo Generic > "$A/card1/id"; echo PO100 > "$A/card2/id"; echo 262a:1048 > "$A/card2/usbid"
++printf 'card: 0\ndevice: 3\nid: HDMI 0\nname: HDMI 0\n' > "$A/card0/pcm3p/info"; : > "$A/card0/eld#0.0"
++printf 'card: 1\ndevice: 0\nid: ALC892 Analog\nname: ALC892 Analog\n' > "$A/card1/pcm0p/info"
++printf 'Codec: Realtek ALC892\n' > "$A/card1/codec#0"
++printf 'card: 2\ndevice: 0\nid: USB Audio\nname: USB Audio\n' > "$A/card2/pcm0p/info"
++mkdir -p "$W/bin"
++printf '#!/bin/sh\necho "$@" >> "${AMIXER_LOG:-/dev/null}"\ncase "$*" in *scontents*) printf "Simple mixer control '"'"'PCM'"'"',0\\n  Capabilities: pvolume pswitch\\n";; esac\nexit 0\n' > "$W/bin/amixer"; chmod +x "$W/bin/amixer"
++AC="$W/alsa"; mkdir -p "$AC"
++gcc -shared -fPIC -DPIC -O2 -o "$AC/libasound_module_pcm_reloj.so" "$XP/Pruebas/Windows/alsa/reloj.c" -lasound || exit 1
++
++# la musica: una cancion de 440 Hz de 12 s (suena mientras el video espera en la cola) y el video
++M=$W/musica; mkdir -p "$M/Prueba Video/Disco" "$M/Zeta Videos/Clips"
++ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=12" -af "volume=-12dB" -ac 2 -c:a libmp3lame -b:a 192k "$M/Prueba Video/Disco/01 tono 440.mp3" || exit 1
++ffmpeg -hide_banner -loglevel error -y -f lavfi -i "aevalsrc=0.2*sin(2*PI*40*t)+0.2*sin(2*PI*1000*t)|0.2*sin(2*PI*2000*t):s=48000:d=24" -f lavfi -i "color=c=blue:s=160x120:r=25:d=24" -shortest \
++  -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 256k "$M/Zeta Videos/Clips/video billar.mp4" || exit 1
++
++# datos NOMBRE "lo de rocola_config.txt" "lo de rocola_os.txt"
++datos() {
++  local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp "$DATOS0/rocola_teclas.txt" "$d/"; cp -r "$M" "$d/musica"
++  printf 'noche=0\r\nfrecuencia_salida=44100\r\n%b' "$2" > "$d/rocola_config.txt"
++  { printf 'spotify=0\n'; printf '%b' "$3"; } > "$d/rocola_os.txt"; echo "$d"
++}
++# escena NOMBRE DATOS SEGUNDOS: la cancion a los 8 s y el video a los 9 s (con la cancion sonando, el video espera en la cola)
++escena() {
++  local n="$1" d="$2" seg="$3"; shift 3
++  local o="$W/$n"; mkdir -p "$o/run"
++  printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj  file "%s"  registro "%s" }\n' "$AC/libasound_module_pcm_reloj.so" "$o/sonado.raw" "$o/registro.txt" > "$o/alsa.conf"
++  : > "$o/amixer.txt"
++  ( cd "$d" && exec env PATH="$W/bin:$PATH" AMIXER_LOG="$o/amixer.txt" ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ROCOLA_ASOUND="$A" \
++      ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="4:67,4.3:67,4.6:67,4.9:67,5.2:67,5.5:67" \
++      ROCOLA_CAPTURA_SALE=0 ROCOLA_TARJETA_TXT="$o/rocola_tarjeta.txt" ROCOLA_VIDEO_TRAZA=1 "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
++  local p=$! t0=$(date +%s.%N)
++  for x in "8:pon 01 tono 440.mp3" "9:pon video billar.mp4"; do
++    local s=${x%%:*} c=${x#*:}
++    python3 -c "import time,sys; t0=float(sys.argv[1]); time.sleep(max(0, t0 + float(sys.argv[2]) - time.time()))" "$t0" "$s"
++    echo "$c" >> "$o/run/rocola-xp-salida-nueva-prueba"
++  done
++  python3 -c "import time,sys; t0=float(sys.argv[1]); time.sleep(max(0, t0 + float(sys.argv[2]) - time.time()))" "$t0" "$seg"
++  kill -TERM $p 2>/dev/null
++  ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
++  wait $p; echo $? > "$o/salio"; kill $v 2>/dev/null; wait $v 2>/dev/null
++  cp "$o/run/rocola-xp-salida-nueva-prueba.log" "$o/ordenes.log" 2>/dev/null
++}
++LISTA=salida_nueva,salida_nueva-prueba,noche_video,billar_nuevo
++bitacora() { grep -F "[salida_nueva]" "$1/rocola_os_bitacora.txt" 2>/dev/null; }
++
++echo "== billar (local_auto=1, billar_videos de fabrica)"
++db=$(datos billar 'local_auto=1\r\n' 'salida_nueva=1\n')
++escena billar "$db" 52 ROCOLA_OS=$LISTA ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TARJETA=2
++echo "== sin (local_auto=1, billar_videos=0)"
++ds=$(datos sin 'local_auto=1\r\n' 'salida_nueva=1\nbillar_videos=0\n')
++escena sin "$ds" 52 ROCOLA_OS=$LISTA ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TARJETA=2
++echo "== xp (sin el modo billar)"
++dx=$(datos xp 'local_auto=0\r\n' 'salida_nueva=1\n')
++escena xp "$dx" 52 ROCOLA_OS=$LISTA ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TARJETA=2
++
++for n in billar sin xp; do
++  python3 "$G/mide.py" "$W/$n/sonado.raw" 44100 > "$W/$n/medidas.txt"
++  echo "   -- $n: $(tr '\n' ' ' < "$W/$n/medidas.txt")"
++  bitacora "$W/datos-$n" | grep -E "video|billar" | sed 's/^/      bit: /' | cut -c1-260
++done
++v() { sed -n "s/^$2 \([-0-9.e+]*\).*/\1/p" "$W/$1/medidas.txt" | head -1; }
++
++for n in billar sin xp; do
++  si "$n: sale con 0 y el video sono (el kHz en el sonido)" bash -c "[ \$(cat '$W/$n/salio') = 0 ] && grep -q '^VIDEO si' '$W/$n/medidas.txt'"
++  si "$n: la rocola sin fallos de Rocola OS en rocola_error.txt" bash -c "! grep -q 'Rocola OS' '$W/datos-$n/rocola_error.txt' 2>/dev/null"
++  # V1: el video espera en la cola con la cancion sonando y se mide ANTES de que le toque (no «sin medir aun»)
++  si "$n: V1, el video se midio al entrar a la cola, antes de cargarlo (la bitacora trae su ganancia con su medida, no «sin medir aun»)" \
++    bash -c "bitacora() { grep -F '[salida_nueva]' '$W/datos-$n/rocola_os_bitacora.txt'; }; bitacora | grep -q 'medido el video video billar.mp4' && bitacora | grep -q 'video video billar.mp4: .* LUFS, pico .* ganancia fija' && ! bitacora | grep -q 'video billar.mp4: sin medir aun'"
++  e=$(v $n ENTRADA)
++  si "$n: V3, el video no empieza de golpe (el pico de sus primeros 100 cuadros es $e de lo que llega a sonar en medio segundo: 0,35 o menos; sin la rampa seria cerca de 1)" py "'${e:--}' != '-' and float('${e:-1}') <= 0.35"
++done
++
++# billar: mono, el 1 kHz y el 2 kHz en los dos canales, y el grave hondo mucho mas bajo
++si "billar: los dos canales iguales (la diferencia mas grande entre L y R: $(v billar DIFMAX); a lo mucho 4 escalones de 24 bits, 4.8e-7: la tarjeta redondea cada canal por su cuenta)" py "float('$(v billar DIFMAX)') < 4.8e-7"
++si "billar: el 1 kHz (solo por la izquierda en el archivo) sale en los dos: L $(v billar L1K), R $(v billar R1K) dBFS" py "abs($(v billar L1K) - $(v billar R1K)) < 0.01 and $(v billar L1K) > -60"
++si "billar: el 2 kHz (solo por la derecha) tambien sale en los dos: L $(v billar L2K), R $(v billar R2K) dBFS" py "abs($(v billar L2K) - $(v billar R2K)) < 0.01 and $(v billar L2K) > -60"
++si "billar: el 1 kHz y el 2 kHz de la misma altura, la mitad de cada lado sumada (con la curva: +-3 dB; $(v billar L1K) y $(v billar L2K))" py "abs($(v billar L1K) - $(v billar L2K)) < 3.0"
++d_billar=$(python3 -c "print($(v billar L40) - $(v billar L1K))"); d_xp=$(python3 -c "print($(v xp L40) - $(v xp L1K))"); d_sin=$(python3 -c "print($(v sin L40) - $(v sin L1K))")
++si "billar: el 40 Hz frente al 1 kHz baja $(python3 -c "print(round($d_xp - $d_billar, 1))") dB mas que sin el billar (de $(python3 -c "print(round($d_xp, 1))") a $(python3 -c "print(round($d_billar, 1))") dB; 20 dB o mas)" py "$d_xp - $d_billar >= 20.0"
++# billar: el retraso de mpv, 11,6 ms mas largo que sin el
++rb=$(grep -o 'audio-delay -[0-9.]*' "$W/datos-billar/rocola_os_bitacora.txt" | tail -1 | sed 's/audio-delay -//'); rs=$(grep -o 'audio-delay -[0-9.]*' "$W/datos-sin/rocola_os_bitacora.txt" | tail -1 | sed 's/audio-delay -//')
++si "billar: el audio-delay de mpv es 11,6 ms mas largo que con billar_videos=0 ($rb frente a $rs s)" py "abs(float('${rb:-0}') - float('${rs:-0}') - 0.0116) < 0.0015 and float('${rs:-0}') > 0.1"
++si "billar: la bitacora dice que ese video lleva el billar" bash -c "bitacora() { grep -F '[salida_nueva]' '$W/datos-billar/rocola_os_bitacora.txt'; }; bitacora | grep -q 'este video, con el modo billar: mono, paso alto en 80 Hz y la curva del billar (retrasa 11.6 ms)'"
++si "billar: la ganancia del video dice lo que la B le hace a una cancion media (o que aun no hay bastantes con la A y la B)" bash -c "grep -F '[salida_nueva]' '$W/datos-billar/rocola_os_bitacora.txt' | grep -q 'video video billar.mp4: .*con el billar'"
++
++# sin (billar_videos=0) y xp: como antes: estereo, con el 2 kHz solo por la derecha y el grave entero
++for n in sin xp; do
++  si "$n: estereo como antes: el 2 kHz casi no sale por la izquierda (L $(v $n L2K) frente a R $(v $n R2K) dBFS) ni el 1 kHz por la derecha (L $(v $n L1K), R $(v $n R1K))" \
++    py "$(v $n L2K) < $(v $n R2K) - 40 and $(v $n R1K) < $(v $n L1K) - 40"
++  dn=$(python3 -c "print($(v $n L40) - $(v $n L1K))")
++  si "$n: el 40 Hz sale con su grave (frente al 1 kHz $(python3 -c "print(round($dn, 1))") dB; en el archivo, 0)" py "abs($dn) < 2.0"
++  si "$n: sin tratamiento en la bitacora (ni «este video, con el modo billar»)" bash -c "! grep -q 'este video, con el modo billar' '$W/datos-$n/rocola_os_bitacora.txt'"
++done
++echo
++echo "$bien bien, $mal mal"
++[ $mal = 0 ]
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2.cs
+index 599f527b..50c7b789 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2.cs
+@@ -22,6 +22,8 @@
+ //   billar_bajo_virtual_modo=impares   sus armonicos: «impares» (2.o, 3.o, 4.o y 6.o: el oido arma la nota que se toco) o «pares» (2.o, 4.o y
+ //                                 6.o, la serie de |x|: una octava arriba)
+ //   billar_bajo_virtual_db=-10    su mezcla (el 2.o armonico frente a la nota), de -14 a -6 dB
++//   billar_videos=1               (1-12-2026) con el modo billar, el sonido de los videos tambien en mono, con el paso alto y la curva del billar
++//                                 (RocolaOs.Billar2Video.cs; sin bajo virtual; ENCENDIDO de fabrica; vale desde el siguiente video)
+ using System;
+ using System.Globalization;
+ using System.Runtime.CompilerServices;
+@@ -35,7 +37,7 @@ namespace Rocola
+         internal const string Nombre = "billar_nuevo";
+         internal const string KPasoAlto = "billar_paso_alto", KInclinacion = "billar_inclinacion", KClaridadGraves = "billar_claridad_graves",
+             KClaridadAgudos = "billar_claridad_agudos", KAfinacion = "billar_afinacion", KPond = "billar_afina_pond", KPunto = "billar_afina_",
+-            KBajo = "billar_bajo_virtual", KBajoDb = "billar_bajo_virtual_db", KBajoModo = "billar_bajo_virtual_modo";
++            KBajo = "billar_bajo_virtual", KBajoDb = "billar_bajo_virtual_db", KBajoModo = "billar_bajo_virtual_modo", KVideos = "billar_videos";
+ 
+         // un decimal de un rango (invariante: «-0.75»)
+         internal static bool DecimalVale(string v, double min, double max)
+@@ -54,7 +56,7 @@ namespace Rocola
+ 
+         internal static RocolaOsClave[] Claves()
+         {
+-            RocolaOsClave[] c = new RocolaOsClave[9 + RocolaOsBillar2Afinacion.Puntos];   // (30-11-2026: 9 fijas mas los puntos; con 10 quedaba un hueco vacio que el andamio apuntaba en cada arranque)
++            RocolaOsClave[] c = new RocolaOsClave[10 + RocolaOsBillar2Afinacion.Puntos];   // (1-12-2026: 10 fijas con billar_videos; 30-11-2026: 9 fijas mas los puntos; con 10 quedaba un hueco vacio que el andamio apuntaba en cada arranque)
+             int i = 0;
+             c[i++] = RocolaOsClave.Entero(KPasoAlto, (int)RocolaOsBillar2Curva.PasoAltoDeFabrica, (int)RocolaOsBillar2Curva.PasoAltoMin, (int)RocolaOsBillar2Curva.PasoAltoMax, true,
+                 "cadena nueva del billar: el paso alto en Hz, donde las bocinas dejan de sonar (24 dB por octava, fase lineal; vale desde la siguiente cancion)");
+@@ -74,6 +76,7 @@ namespace Rocola
+                 "cadena nueva del billar: los armonicos del bajo virtual: impares (2.o, 3.o y 4.o: la nota que se toco) o pares (la octava de arriba)");
+             c[i++] = RocolaOsClave.Entero(KBajoDb, (int)RocolaOsBillar2Bajo.MezclaDeFabricaDb, (int)RocolaOsBillar2Bajo.MezclaMinDb, (int)RocolaOsBillar2Bajo.MezclaMaxDb, true,
+                 "cadena nueva del billar: la mezcla del bajo virtual en dB (de -14 a -6)");
++            c[i++] = RocolaOsClave.SiNo(KVideos, true, true, "cadena nueva del billar: con el modo billar, el sonido de los videos tambien en mono, con el paso alto y la curva del billar (vale desde el siguiente video)");
+             return c;
+         }
+ 
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2Prueba.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2Prueba.cs
+index b5ed6956..41cb46e5 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2Prueba.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2Prueba.cs
+@@ -18,6 +18,9 @@
+ //   guarda DIR  la afinacion y los ajustes en rocola_os.txt de DIR (con ROCOLA_OS=billar_nuevo y ROCOLA_DATOS=DIR): guardar y volver a leer
+ //   pasa E S B  (herramienta) un archivo crudo en coma flotante estereo de 44,1 kHz (E) por el tramo B de fabrica, con el bajo virtual (B = 1) o
+ //               sin el (0), a S (crudo en coma flotante estereo): para mirar con las cuentas de otras pruebas lo que hace el tramo solo
++//   video       el sonido de los videos con el modo billar (RocolaOs.Billar2Video.cs, paquete V del 1-12-2026): la respuesta contra la curva y el paso
++//               alto, el mono, los bloques de cualquier tamaño, el retraso de 511 cuadros y el vaciado final (RocolaOs.Billar2VideoPrueba.cs)
++//   cpuvideo    lo que cuesta ese tratamiento por segundo de sonido
+ //   cpu         lo que cuesta (ms de procesador por segundo de musica, la mejor de 3) y lo que tarda el diseno
+ using System;
+ using System.Collections.Generic;
+@@ -27,7 +30,7 @@ using System.IO;
+ 
+ namespace Rocola
+ {
+-    internal static class RocolaOsBillar2Prueba
++    internal static partial class RocolaOsBillar2Prueba
+     {
+         private static int bien, mal;
+         private const int Tasa = 44100;
+@@ -39,7 +42,7 @@ namespace Rocola
+         internal static int Corre(string[] a)
+         {
+             bien = 0; mal = 0;
+-            if (a.Length == 0) a = new[] { "fft", "mono", "pasoalto", "curva", "noche", "bajo", "constante", "disco", "afinacion", "cpu" };
++            if (a.Length == 0) a = new[] { "fft", "mono", "pasoalto", "curva", "noche", "bajo", "constante", "disco", "afinacion", "video", "cpu", "cpuvideo" };
+             for (int i = 0; i < a.Length; i++)
+             {
+                 string p = a[i];
+@@ -56,6 +59,8 @@ namespace Rocola
+                     case "disco": Disco(); break;
+                     case "afinacion": Afinacion(); break;
+                     case "guarda": if (i + 1 < a.Length) Guarda(a[++i]); else { Si("guarda: falta la carpeta", false); } break;
++                    case "video": Video(); break;
++                    case "cpuvideo": CpuVideo(); break;
+                     case "cpu": Cpu(); break;
+                     case "pasa": if (i + 3 < a.Length) PasaArchivo(a[++i], a[++i], a[++i] == "1"); else { Si("pasa: faltan ENTRADA SALIDA BAJO", false); } break;
+                     default: Console.Error.WriteLine("parte desconocida: " + p); return 2;
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2Video.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2Video.cs
+new file mode 100644
+index 00000000..72471979
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2Video.cs
+@@ -0,0 +1,204 @@
++// ROCOLA OS (cadena de audio nueva, paquete V del 1-12-2026; CADENA_NUEVA_salida.md «Los videos», CADENA_NUEVA_B.md): EL MODO BILLAR TAMBIEN EN LOS
++// VIDEOS. La musica con el modo billar sale en MONO, con el paso alto y la curva del billar (RocolaOs.Billar2Etapa.cs); los videos salian en
++// estereo y con todo su grave, y el amplificador del bar reparte los dos canales en zonas distintas del local. Esto trata el sonido de cada video
++// DENTRO de la rocola (no con filtros de mpv), ya a 44,1 kHz y justo antes de que entre al anillo de su fuente (SalidaNuevaCliente.EscribeDeVideo):
++//   1. MONO: m = (L + R) / 2 a los dos canales (la misma ley de la cadena B).
++//   2. PASO ALTO: Butterworth de 4.o orden en el corte del billar (80 Hz de fabrica; RocolaOsBillar2Params.PasoAltoHz), como DOS bicuadradas en
++//      cascada (Q 0,5412 y 1,3066) en DOBLE precision. Es de FASE MINIMA a proposito: en un video lo que se oye va con la boca y no hay
++//      retraso que pagar (la fase lineal de la musica son 50 ms).
++//   3. LA CURVA DEL BILLAR (sin el paso alto: ya lo hace el punto 2; RocolaOsBillar2Curva.CurvaDb): un FIR de FASE LINEAL corto, de 1 023
++//      coeficientes (retraso 511 cuadros = 11,6 ms a 44,1 kHz), diseñado por muestreo en frecuencia con la ventana de Tukey de la cadena B (plana
++//      en el 70 % del centro). La convolucion es en coma flotante con Vector<float> sobre una ventana contigua (el historial de 1 022 cuadros
++//      delante de cada bloque): la suma de cada muestra se hace siempre en el mismo orden, asi que da LO MISMO en bloques de cualquier tamaño que
++//      de una vez. Si la curva es plana (sin curva, o todo a 0 dB) no se pone el FIR y el retraso es 0.
++//   4. SIN bajo virtual: no se hace para los videos (el bajo virtual por bandas pide el bloque grande de la fase lineal de la musica; en un
++//      video, el grave de la voz y de la musica de fondo ya queda donde las bocinas lo dan).
++// El estado sigue de un bloque a otro. Al acabar el video se sacan los 511 cuadros que quedan dentro (con ceros detras: Cola) para no comerse el final.
++// LO QUE NO HACE: nada mueve el nivel siguiendo al sonido (todo es lineal e invariante: la ganancia del video es la fija de siempre, corregida
++// una vez al decidirla por lo que la B le hace a una cancion media; RocolaOs.SalidaNuevaVideo.cs), y el filtro de noche de los videos (de mpv, NV5b) no se toca.
++// La clase NO toca a Form1, a los ajustes ni al motor: SalidaNuevaCliente la usa con su cerrojo puesto (uno a la vez: el hilo de los videos o el
++// motor al sacar la media ventana del convertidor), asi que no lleva cerrojo propio.
++using System;
++using System.Collections.Generic;
++using System.Numerics;
++using System.Runtime.InteropServices;
++
++namespace Rocola
++{
++    internal sealed class RocolaOsBillar2Video
++    {
++        internal const int Tamano = 1023, Retraso = 511;   // los coeficientes (K = 511 a cada lado del centro) y el retraso en cuadros
++        private const int Historia = Tamano - 1, Relleno = 1024, Sub = 2048;   // lo de delante de cada bloque; los coeficientes con su cero de relleno; el bloque mas grande por vuelta
++
++        internal readonly int Tasa;
++        internal readonly bool ConPasoAlto, ConFir;
++        // lo que retrasa (en cuadros): 511 con la curva, 0 sin ella (el paso alto es de fase minima y no se cuenta: no mueve la boca)
++        internal int RetrasoCuadros { get { return ConFir ? Retraso : 0; } }
++        internal double RetrasoSeg { get { return RetrasoCuadros / (double)Tasa; } }
++
++        // el paso alto: dos bicuadradas (b0 b1 b2 a1 a2) y su estado
++        private readonly double[] cf = new double[10];
++        private readonly double[] z = new double[4];
++        // el FIR (simetrico: no hace falta darlo vuelta) y el historial de mas la entrada del bloque
++        private readonly float[] h;
++        private readonly float[] buf;
++        private readonly float[] fuera;
++        private long cuadros;   // los que entraron (para saber cuantos faltan de la cola)
++
++        internal RocolaOsBillar2Video(RocolaOsBillar2Params p, int tasa)
++        {
++            Tasa = tasa;
++            ConPasoAlto = p.ConPasoAlto;
++            if (ConPasoAlto)
++            {
++                RocolaOsBillar2Bajo.Bicuadrada a = RocolaOsBillar2Bajo.Bicuadrada.PasoAlto(tasa, p.PasoAltoHz, 0.54119610), b = RocolaOsBillar2Bajo.Bicuadrada.PasoAlto(tasa, p.PasoAltoHz, 1.30656296);
++                cf[0] = a.B0; cf[1] = a.B1; cf[2] = a.B2; cf[3] = a.A1; cf[4] = a.A2;
++                cf[5] = b.B0; cf[6] = b.B1; cf[7] = b.B2; cf[8] = b.A1; cf[9] = b.A2;
++            }
++            float[] t = Disena(p, tasa);
++            ConFir = t != null;
++            if (ConFir)
++            {
++                h = new float[Relleno]; Array.Copy(t, h, Tamano);
++                buf = new float[Historia + Sub + Relleno];
++                fuera = new float[Sub];
++            }
++        }
++
++        // ---------- el diseno (por huella de la curva y tasa: cancion tras cancion, video tras video, es el mismo) ----------
++        private static readonly Dictionary<string, float[]> disenos = new Dictionary<string, float[]>();
++        private static readonly List<string> orden = new List<string>();
++        private static float[] Disena(RocolaOsBillar2Params p, int tasa)
++        {
++            if (!p.ConCurva) return null;
++            string k = tasa + "|" + CurvaHuella(p);
++            lock (disenos) { float[] x; if (disenos.TryGetValue(k, out x)) return x.Length == 0 ? null : x; }
++            float[] t = Cuenta(p, tasa);
++            lock (disenos)
++            {
++                if (!disenos.ContainsKey(k)) { disenos[k] = t ?? new float[0]; orden.Add(k); if (orden.Count > 6) { disenos.Remove(orden[0]); orden.RemoveAt(0); } }
++            }
++            return t;
++        }
++        // ¿este tratamiento lleva el FIR (y por tanto retrasa 511 cuadros)? Lo mismo que decidira el constructor (diseña y guarda el diseño si no estaba)
++        internal static bool LlevaFir(RocolaOsBillar2Params p, int tasa) { return p != null && Disena(p, tasa) != null; }
++        // lo que cambia la curva (sin el paso alto: no esta en el FIR)
++        private static string CurvaHuella(RocolaOsBillar2Params p)
++        {
++            System.Text.StringBuilder sb = new System.Text.StringBuilder();
++            System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
++            sb.Append(p.Inclinacion.ToString("0.####", ci)).Append(';').Append(p.ClaridadMenos.ToString("0.####", ci)).Append(';').Append(p.ClaridadMas.ToString("0.####", ci));
++            if (p.Afinacion != null) foreach (double a in p.Afinacion) sb.Append(';').Append(a.ToString("0.####", ci)); else sb.Append(";-");
++            return sb.ToString();
++        }
++        // Los 1 023 coeficientes de la curva (null si es plana): la respuesta de fase cero 10^(C(f)/20) muestreada en L = 8 192 puntos, su respuesta al
++        // impulso (real y par) recortada a +-511 con la ventana de Tukey de la cadena B (alfa 0,3). Con esa ventana y 511 a cada lado, el error contra la curva
++        // pedida de 100 Hz para arriba es de 0,01 dB con la de fabrica y de 0,2 con una afinacion movida (la curva baja por debajo de 100 Hz: alli lo
++        // que manda es el paso alto).
++        internal static float[] Cuenta(RocolaOsBillar2Params p, int tasa)
++        {
++            const int L = 8192;
++            int hh = L / 2;
++            double[] re = new double[hh + 1], im = new double[hh + 1], y = new double[L];
++            double max = 0;
++            for (int k = 0; k <= hh; k++)
++            {
++                double db = RocolaOsBillar2Curva.CurvaDb((double)k * tasa / L, p);
++                re[k] = Math.Pow(10.0, db / 20.0);
++                max = Math.Max(max, Math.Abs(db));
++            }
++            if (max < 0.005) return null;   // plana: sin FIR, sin retraso
++            new RocolaOsBillar2Fft(L).Atras(re, im, y, 0);
++            int K = Retraso;
++            int plana = (int)Math.Floor((1.0 - RocolaOsBillar2Curva.TukeyAlfa) * K), orilla = Math.Max(1, K - plana);
++            float[] t = new float[Tamano];
++            for (int i = 0; i <= K; i++)
++            {
++                double w = i <= plana ? 1.0 : 0.5 * (1.0 + Math.Cos(Math.PI * (i - plana) / orilla));
++                float v = (float)(y[i] * w);
++                t[K + i] = v; t[K - i] = v;   // (y[L - i] = y[i]: la respuesta es par)
++            }
++            return t;
++        }
++
++        // ---------- el tratamiento ----------
++        // «a»: cuadros intercalados L,R; se tratan en su sitio (los mismos cuadros, mono, ya filtrados). Sin reservar nada.
++        internal void Procesa(float[] a, int cuadrosEnteros) { Procesa(a, 0, cuadrosEnteros); }
++        internal void Procesa(float[] a, int desde, int cuadrosEnteros)
++        {
++            int o = desde, fin = desde + cuadrosEnteros;
++            while (o < fin) { int n = Math.Min(Sub, fin - o); Bloque(a, o, n); o += n; }
++        }
++        private void Bloque(float[] a, int o, int n)
++        {
++            cuadros += n;
++            if (!ConFir)
++            {
++                for (int i = 0; i < n; i++)
++                {
++                    float m = (float)Hp(((double)a[(o + i) * 2] + a[(o + i) * 2 + 1]) * 0.5);
++                    a[(o + i) * 2] = m; a[(o + i) * 2 + 1] = m;
++                }
++                Limpia();
++                return;
++            }
++            float[] b = buf;
++            for (int i = 0; i < n; i++) b[Historia + i] = (float)Hp(((double)a[(o + i) * 2] + a[(o + i) * 2 + 1]) * 0.5);
++            // los que siguen del bloque hasta el relleno: finitos y dentro del arreglo (valen 0 en los coeficientes de relleno)
++            for (int i = 0; i < n; i++) fuera[i] = Dot(i);
++            for (int i = 0; i < n; i++) { float m = fuera[i]; a[(o + i) * 2] = m; a[(o + i) * 2 + 1] = m; }
++            Array.Copy(b, n, b, 0, Historia);   // el historial de la vuelta siguiente: los ultimos 1 022 de lo que hay
++            Limpia();
++        }
++        // el paso alto, un cuadro (forma directa II transpuesta)
++        private double Hp(double x)
++        {
++            if (!(Math.Abs(x) < 1e6)) x = 0.0;   // (un NaN o un infinito de mpv no se queda para siempre en el estado del filtro)
++            if (!ConPasoAlto) return x;
++            double y = cf[0] * x + z[0];
++            z[0] = cf[1] * x - cf[3] * y + z[1];
++            z[1] = cf[2] * x - cf[4] * y;
++            x = y;
++            y = cf[5] * x + z[2];
++            z[2] = cf[6] * x - cf[8] * y + z[3];
++            z[3] = cf[7] * x - cf[9] * y;
++            return y;
++        }
++        // lo que queda en el estado tras un silencio largo se apaga a 0 (sin numeros desnormales, que son lentos)
++        private void Limpia()
++        {
++            for (int i = 0; i < 4; i++) if (Math.Abs(z[i]) < 1e-25) z[i] = 0.0;
++        }
++        // un cuadro de salida: la suma de los 1 023 coeficientes por lo que va de buf[desde] a buf[desde + 1 022] (cuatro vectores a la vez; el
++        // orden de la suma es siempre el mismo, ocurra donde ocurra el cuadro dentro del bloque)
++        private float Dot(int desde)
++        {
++            ref float hb = ref MemoryMarshal.GetArrayDataReference(h);
++            ref float bb = ref MemoryMarshal.GetArrayDataReference(buf);
++            int vc = Vector<float>.Count;
++            Vector<float> a0 = Vector<float>.Zero, a1 = Vector<float>.Zero, a2 = Vector<float>.Zero, a3 = Vector<float>.Zero;
++            for (int j = 0; j < Relleno; j += 4 * vc)
++            {
++                a0 += Vector.LoadUnsafe(ref hb, (nuint)j) * Vector.LoadUnsafe(ref bb, (nuint)(desde + j));
++                a1 += Vector.LoadUnsafe(ref hb, (nuint)(j + vc)) * Vector.LoadUnsafe(ref bb, (nuint)(desde + j + vc));
++                a2 += Vector.LoadUnsafe(ref hb, (nuint)(j + 2 * vc)) * Vector.LoadUnsafe(ref bb, (nuint)(desde + j + 2 * vc));
++                a3 += Vector.LoadUnsafe(ref hb, (nuint)(j + 3 * vc)) * Vector.LoadUnsafe(ref bb, (nuint)(desde + j + 3 * vc));
++            }
++            return Vector.Sum((a0 + a1) + (a2 + a3));
++        }
++
++        // LO QUE QUEDA DENTRO al acabar el video: los cuadros de retraso, sacados con ceros detras. Devuelve cuantos (0 sin FIR) y los pone en «cola»
++        // (intercalados L,R; el arreglo es nuevo: pasa una vez por video, en el hilo de los videos).
++        internal int Cola(out float[] cola)
++        {
++            cola = null;
++            if (!ConFir) return 0;
++            int n = Retraso;
++            cola = new float[n * 2];   // (ceros de entrada)
++            Procesa(cola, n);
++            return n;
++        }
++        // cuantos cuadros han entrado (las pruebas)
++        internal long Entraron { get { return cuadros; } }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2VideoPrueba.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2VideoPrueba.cs
+new file mode 100644
+index 00000000..b935106c
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.Billar2VideoPrueba.cs
+@@ -0,0 +1,254 @@
++// LA PARTE «video» DE --prueba-billar2 (paquete V del 1-12-2026; RocolaOs.Billar2Video.cs): el tratamiento del billar para el sonido de los videos
++// (mono, paso alto de fase minima, curva del billar en un FIR de fase lineal de 1 023 coeficientes). Son cuentas con senales sinteticas: sin mpv,
++// sin tarjeta y sin la rocola. Comprueba:
++//   - la respuesta (por su respuesta al impulso y una FFT) contra RocolaOsBillar2Curva.TotalDb: de 120 Hz a 16 kHz, en el paso alto y una octava abajo,
++//     con la curva de fabrica, con una afinacion inventada y con el paso alto en 50 y en 150 Hz;
++//   - el mono (solo L: los dos canales iguales y a la mitad; L = -R: silencio), con y sin el resto;
++//   - que por bloques de cualquier tamaño sale lo mismo que de una vez;
++//   - el retraso (511 cuadros con la curva, 0 sin ella) y el vaciado final;
++//   - lo que cuesta por segundo de sonido.
++using System;
++using System.Collections.Generic;
++using System.Diagnostics;
++using System.Globalization;
++
++namespace Rocola
++{
++    internal static partial class RocolaOsBillar2Prueba
++    {
++        private const int NFft = 32768;
++
++        // la respuesta al impulso de un tratamiento (L = R = 1 en el cuadro 0; el canal izquierdo de lo que sale), por trozos raros
++        private static float[] ImpulsoDe(RocolaOsBillar2Params p, int cuadros, out RocolaOsBillar2Video v, out float[] derecho)
++        {
++            v = new RocolaOsBillar2Video(p, Tasa);
++            float[] a = new float[cuadros * 2];
++            a[0] = 1f; a[1] = 1f;
++            int[] pide = { 441, 1031, 3, 4096, 882, 1 };
++            int k = 0;
++            for (int o = 0; o < cuadros;)
++            {
++                int n = Math.Min(pide[k++ % pide.Length], cuadros - o);
++                v.Procesa(a, o, n); o += n;
++            }
++            float[] l = new float[cuadros]; derecho = new float[cuadros];
++            for (int i = 0; i < cuadros; i++) { l[i] = a[2 * i]; derecho[i] = a[2 * i + 1]; }
++            return l;
++        }
++        // 20 log10 |H| en las frecuencias de las rejillas de la FFT mas cercanas a cada una pedida; devuelve tambien la frecuencia exacta
++        private static double[] Magnitud(float[] h, double[] hz, out double[] exacta)
++        {
++            double[] x = new double[NFft]; for (int i = 0; i < Math.Min(NFft, h.Length); i++) x[i] = h[i];
++            double[] re = new double[NFft / 2 + 1], im = new double[NFft / 2 + 1];
++            new RocolaOsBillar2Fft(NFft).Adelante(x, 0, re, im);
++            double[] r = new double[hz.Length]; exacta = new double[hz.Length];
++            for (int j = 0; j < hz.Length; j++)
++            {
++                int k = (int)Math.Round(hz[j] * NFft / Tasa);
++                exacta[j] = (double)k * Tasa / NFft;
++                r[j] = 20.0 * Math.Log10(Math.Max(1e-12, Math.Sqrt(re[k] * re[k] + im[k] * im[k])));
++            }
++            return r;
++        }
++
++        private static void Video()
++        {
++            double[] altas = { 120, 150, 200, 250, 315, 400, 500, 800, 1000, 2000, 2828, 4000, 8000, 12000, 16000 };
++            RocolaOsBillar2Params fab = new RocolaOsBillar2Params();
++            RocolaOsBillar2Params afin = new RocolaOsBillar2Params(); afin.Afinacion = (double[])AfinaPrueba.Clone();
++            RocolaOsBillar2Params suave = new RocolaOsBillar2Params(); suave.Afinacion = new double[] { -2, -1, 0, 0, 0, 1, 0, -1 };
++            RocolaOsBillar2Params ha50 = new RocolaOsBillar2Params(); ha50.PasoAltoHz = 50;
++            RocolaOsBillar2Params ha150 = new RocolaOsBillar2Params(); ha150.PasoAltoHz = 150;
++            RocolaOsBillar2Params extremo = new RocolaOsBillar2Params(); extremo.Inclinacion = -1.5; extremo.ClaridadMenos = 4; extremo.ClaridadMas = 3;
++            extremo.Afinacion = new double[] { -6, 3, -4, 2, 0, -3, 2, -2 };
++            object[][] casos = { new object[] { "de fabrica", fab }, new object[] { "con una afinacion suave", suave }, new object[] { "con una afinacion inventada (de 5 dB en una octava)", afin }, new object[] { "con el paso alto en 50 Hz", ha50 }, new object[] { "con el paso alto en 150 Hz", ha150 },
++                                 new object[] { "con la curva en sus extremos (-1,5 dB/oct, claridad 4 y 3, afinacion a tope)", extremo } };
++            foreach (object[] caso in casos)
++            {
++                string nombre = (string)caso[0]; RocolaOsBillar2Params p = (RocolaOsBillar2Params)caso[1];
++                RocolaOsBillar2Video v; float[] der;
++                float[] h = ImpulsoDe(p, NFft, out v, out der);
++                double[] ex;
++                double[] mag = Magnitud(h, altas, out ex);
++                double peor = 0; double peorHz = 0;
++                for (int j = 0; j < altas.Length; j++)
++                {
++                    double e = mag[j] - RocolaOsBillar2Curva.TotalDb(ex[j], p, false);
++                    if (Math.Abs(e) > Math.Abs(peor)) { peor = e; peorHz = ex[j]; }
++                }
++                bool afinado = p.Afinacion != null;
++                // de 120 Hz a 16 kHz: +-0,15 dB con la curva de fabrica y una afinacion suave, +-0,3 con la de 5 dB en una octava y +-0,5 con la extrema (Tukey 0,3, 1 023 coeficientes)
++                double tol = ReferenceEquals(p, extremo) ? 0.5 : ReferenceEquals(p, afin) ? 0.3 : 0.15;
++                Si("video " + nombre + ": de 120 Hz a 16 kHz, el peor error contra la curva+paso alto es " + N(peor, "0.000") + " dB en " + N(peorHz, "0") + " Hz (tolerancia " + N(tol, "0.00") + ")", Math.Abs(peor) <= tol);
++                // en el corte del paso alto (-3,0 dB frente a la curva) y una octava abajo (-24 dB)
++                double fc = p.PasoAltoHz;
++                double[] dos = { fc, fc / 2 };
++                double[] ex2; double[] m2 = Magnitud(h, dos, out ex2);
++                double enFc = m2[0] - RocolaOsBillar2Curva.CurvaDb(ex2[0], p), enMedio = m2[1] - RocolaOsBillar2Curva.CurvaDb(ex2[1], p);
++                double tolFc = ReferenceEquals(p, extremo) ? 1.0 : ReferenceEquals(p, afin) ? 0.6 : afinado ? 0.4 : 0.3;   // (con la afinacion a tope, que cambia 9 dB de 63 a 125 Hz, el FIR de 1 023 coeficientes no sigue la curva por debajo de 100 Hz: alli manda el paso alto)
++                Si("video " + nombre + ": en " + N(ex2[0], "0.0") + " Hz (el corte) queda " + N(enFc, "0.00") + " dB frente a la curva (-3,0 +-" + N(tolFc, "0.0") + ")", Math.Abs(enFc + 3.0103) <= tolFc);
++                Si("video " + nombre + ": una octava abajo (" + N(ex2[1], "0.0") + " Hz) queda " + N(enMedio, "0.0") + " dB frente a la curva (-24 +-1,5)", Math.Abs(enMedio + 24.0) <= 1.5);
++                // los dos canales salen iguales
++                double dif = 0; for (int i = 0; i < h.Length; i++) dif = Math.Max(dif, Math.Abs(h[i] - der[i]));
++                Si("video " + nombre + ": los dos canales salen exactamente iguales (diferencia " + N(dif, "0.0e+0") + ")", dif == 0.0);
++            }
++
++            // EL RETRASO Y EL PICO DE LA PARTE FIR: la curva sola (sin paso alto), su respuesta al impulso pico en el cuadro 511, simetrica
++            {
++                RocolaOsBillar2Params s = new RocolaOsBillar2Params(); s.ConPasoAlto = false;
++                RocolaOsBillar2Video v; float[] der;
++                float[] h = ImpulsoDe(s, 4096, out v, out der);
++                int pico = 0; for (int i = 0; i < h.Length; i++) if (Math.Abs(h[i]) > Math.Abs(h[pico])) pico = i;
++                Si("el retraso: con la curva, el pico de la respuesta al impulso esta en el cuadro " + pico + " (511: 11,6 ms)", pico == 511 && v.RetrasoCuadros == 511 && v.ConFir);
++                Si("... " + N(v.RetrasoSeg * 1000, "0.00") + " ms", Math.Abs(v.RetrasoSeg * 1000 - 11.5873) < 0.001);
++                double asim = 0; for (int i = 1; i <= 511; i++) asim = Math.Max(asim, Math.Abs(h[511 - i] - h[511 + i]));
++                Si("... y es simetrica (fase lineal): h[511-i] = h[511+i] (diferencia " + N(asim, "0.0e+0") + ")", asim == 0.0);
++                double fuera = 0; for (int i = 1023; i < h.Length; i++) fuera = Math.Max(fuera, Math.Abs(h[i]));
++                Si("... y de 1 023 coeficientes: nada despues del cuadro 1 022 (" + N(fuera, "0.0e+0") + ")", fuera == 0.0);
++                Si("la curva de fabrica no es plana: lleva FIR (LlevaFir)", RocolaOsBillar2Video.LlevaFir(new RocolaOsBillar2Params(), Tasa));
++                RocolaOsBillar2Params sc = new RocolaOsBillar2Params(); sc.ConCurva = false;
++                RocolaOsBillar2Video v0 = new RocolaOsBillar2Video(sc, Tasa);
++                Si("sin curva (solo el paso alto): sin FIR y retraso 0 (" + v0.RetrasoCuadros + ")", !v0.ConFir && v0.RetrasoCuadros == 0 && !RocolaOsBillar2Video.LlevaFir(sc, Tasa));
++                RocolaOsBillar2Params plana = new RocolaOsBillar2Params(); plana.Inclinacion = 0; plana.ClaridadMenos = 0; plana.ClaridadMas = 0;
++                RocolaOsBillar2Video vp = new RocolaOsBillar2Video(plana, Tasa);
++                Si("con la curva a 0 dB en todas partes: tampoco se pone el FIR (retraso " + vp.RetrasoCuadros + ")", !vp.ConFir && vp.RetrasoCuadros == 0);
++                // el paso alto de fase minima: su pico de la respuesta al impulso esta casi al principio (nada de 50 ms de fase lineal)
++                RocolaOsBillar2Video vh; float[] derh;
++                float[] hh = ImpulsoDe(sc, 4096, out vh, out derh);
++                int picoH = 0; for (int i = 0; i < hh.Length; i++) if (Math.Abs(hh[i]) > Math.Abs(hh[picoH])) picoH = i;
++                Si("el paso alto solo es de fase minima: su pico esta en el cuadro " + picoH + " (no retrasa)", picoH <= 2);
++                // sin nada de nada (ni paso alto ni curva): el mono y nada mas, tal cual
++                RocolaOsBillar2Params nada = new RocolaOsBillar2Params(); nada.ConPasoAlto = false; nada.ConCurva = false;
++                float[] x = new float[2000]; Random rd = new Random(7);
++                for (int i = 0; i < x.Length; i++) x[i] = (float)(rd.NextDouble() * 2 - 1);
++                float[] y = (float[])x.Clone();
++                new RocolaOsBillar2Video(nada, Tasa).Procesa(y, y.Length / 2);
++                double md = 0; for (int i = 0; i < 1000; i++) { double m = ((double)x[2 * i] + x[2 * i + 1]) * 0.5; md = Math.Max(md, Math.Max(Math.Abs(y[2 * i] - (float)m), Math.Abs(y[2 * i + 1] - (float)m))); }
++                Si("el mono solo (sin paso alto ni curva): m = (L + R) / 2 en los dos canales, igual al cuadro (" + N(md, "0.0e+0") + ")", md == 0.0);
++            }
++
++            // EL MONO: solo L, y L = -R
++            {
++                RocolaOsBillar2Params[] todos = { new RocolaOsBillar2Params(), Completa(false) };
++                foreach (RocolaOsBillar2Params p in todos)
++                {
++                    int n = 44100;
++                    float[] solo = new float[n * 2], opuesto = new float[n * 2], par = new float[n * 2];
++                    for (int i = 0; i < n; i++)
++                    {
++                        float s = (float)(0.5 * Math.Sin(2 * Math.PI * 1000.0 * i / Tasa));
++                        solo[2 * i] = s; opuesto[2 * i] = s; opuesto[2 * i + 1] = -s; par[2 * i] = s; par[2 * i + 1] = s;
++                    }
++                    new RocolaOsBillar2Video(p, Tasa).Procesa(solo, n);
++                    new RocolaOsBillar2Video(p, Tasa).Procesa(opuesto, n);
++                    new RocolaOsBillar2Video(p, Tasa).Procesa(par, n);
++                    double dlr = 0, silencio = 0, rs = 0, rp = 0;
++                    for (int i = 22050; i < n; i++) { dlr = Math.Max(dlr, Math.Abs(solo[2 * i] - solo[2 * i + 1])); rs += (double)solo[2 * i] * solo[2 * i]; rp += (double)par[2 * i] * par[2 * i]; }
++                    for (int i = 0; i < n * 2; i++) silencio = Math.Max(silencio, Math.Abs(opuesto[i]));
++                    double razon = 10.0 * Math.Log10(rs / rp);
++                    string que = p.Afinacion != null ? "con la afinacion inventada" : "de fabrica";
++                    Si("el mono " + que + ": solo por la izquierda, los dos canales iguales (diferencia " + N(dlr, "0.0e+0") + ")", dlr == 0.0);
++                    Si("el mono " + que + ": solo por la izquierda sale a la mitad (-6,02 dB) de lo que sale por los dos (" + N(razon, "0.000") + " dB)", Math.Abs(razon + 6.0206) < 0.001);
++                    Si("el mono " + que + ": L = -R es silencio (" + N(Db(silencio), "0") + " dB: bajo -120)", Db(silencio) < -120.0);
++                }
++            }
++
++            // POR BLOQUES DE CUALQUIER TAMANO sale lo mismo que de una vez
++            {
++                RocolaOsBillar2Params p = Completa(false);
++                int n = 100000;
++                float[] x = new float[n * 2]; Random rd = new Random(11);
++                for (int i = 0; i < n; i++)
++                {
++                    double t = (double)i / Tasa;
++                    x[2 * i] = (float)(0.3 * Math.Sin(2 * Math.PI * 440 * t) + 0.2 * (rd.NextDouble() * 2 - 1) + 0.15 * Math.Sin(2 * Math.PI * 45 * t));
++                    x[2 * i + 1] = (float)(0.25 * Math.Sin(2 * Math.PI * 1300 * t) + 0.2 * (rd.NextDouble() * 2 - 1) - 0.1 * Math.Sin(2 * Math.PI * 45 * t));
++                }
++                float[] una = (float[])x.Clone();
++                new RocolaOsBillar2Video(p, Tasa).Procesa(una, n);
++                foreach (int[] trozos in new[] { new[] { 1 }, new[] { 7 }, new[] { 441 }, new[] { 4096 }, new[] { 1, 7, 441, 4096, 3, 2047, 2049, 10000 } })
++                {
++                    float[] en = (float[])x.Clone();
++                    RocolaOsBillar2Video v = new RocolaOsBillar2Video(p, Tasa);
++                    int k = 0;
++                    for (int o = 0; o < n;) { int m = Math.Min(trozos[k++ % trozos.Length], n - o); v.Procesa(en, o, m); o += m; }
++                    double d = 0; for (int i = 0; i < en.Length; i++) d = Math.Max(d, Math.Abs(en[i] - una[i]));
++                    Si("por bloques de " + (trozos.Length == 1 ? trozos[0].ToString(CultureInfo.InvariantCulture) : "tamaños mezclados") + " cuadros sale igual que de una vez (diferencia maxima " + N(d, "0.0e+0") + ")", d < 1e-6);
++                }
++            }
++
++            // EL VACIADO FINAL: lo que queda dentro (511 cuadros) sale con ceros detras, igual que si se hubieran dado los ceros
++            {
++                RocolaOsBillar2Params p = Completa(false);
++                int n = 30000;
++                float[] x = new float[n * 2];
++                for (int i = 0; i < n; i++) { float s = (float)(0.5 * Math.Sin(2 * Math.PI * 1000.0 * i / Tasa)); x[2 * i] = s; x[2 * i + 1] = s; }
++                float[] largo = new float[(n + 511) * 2]; Array.Copy(x, largo, x.Length);
++                new RocolaOsBillar2Video(p, Tasa).Procesa(largo, n + 511);   // (la senal y 511 ceros dados de verdad)
++                float[] corto = (float[])x.Clone();
++                RocolaOsBillar2Video v = new RocolaOsBillar2Video(p, Tasa);
++                v.Procesa(corto, n);
++                float[] cola; int kc = v.Cola(out cola);
++                double d = 0; for (int i = 0; i < kc * 2; i++) d = Math.Max(d, Math.Abs(cola[i] - largo[n * 2 + i]));
++                double e = 0; for (int i = 0; i < kc * 2; i++) e += (double)cola[i] * cola[i];
++                Si("el vaciado final saca 511 cuadros (" + kc + ")", kc == 511);
++                Si("... y son los mismos que si se le dieran 511 ceros (diferencia " + N(d, "0.0e+0") + ")", d == 0.0);
++                Si("... con sonido de verdad (el final no se pierde: energia " + N(e, "0.00") + ")", e > 1.0);
++                RocolaOsBillar2Params sc = new RocolaOsBillar2Params(); sc.ConCurva = false;
++                float[] c0; Si("sin curva no queda nada dentro: el vaciado saca 0", new RocolaOsBillar2Video(sc, Tasa).Cola(out c0) == 0);
++            }
++
++            // UN NaN NO SE QUEDA PARA SIEMPRE
++            {
++                RocolaOsBillar2Params p = new RocolaOsBillar2Params();
++                RocolaOsBillar2Video v = new RocolaOsBillar2Video(p, Tasa);
++                float[] x = new float[4000]; x[100] = float.NaN; x[200] = float.PositiveInfinity;
++                for (int i = 1000; i < 2000; i++) x[i] = 0.1f;
++                v.Procesa(x, 2000);
++                bool finito = true; for (int i = 0; i < x.Length; i++) if (float.IsNaN(x[i]) || float.IsInfinity(x[i])) finito = false;
++                Si("un NaN o un infinito de la entrada no envenena al filtro (todo lo que sale es finito)", finito);
++            }
++
++            // LO QUE SE PUBLICA PARA LOS VIDEOS Y EL RETRASO QUE SE SUMA A mpv
++            {
++                RocolaOsBillar2Params anterior = SalidaNueva.VideoBillar;
++                SalidaNueva.VideoBillar = null;
++                double sin = SalidaNueva.RetrasoBillarSeg;
++                SalidaNueva.VideoBillar = new RocolaOsBillar2Params();
++                double con = SalidaNueva.RetrasoBillarSeg;
++                RocolaOsBillar2Params sc = new RocolaOsBillar2Params(); sc.ConCurva = false;
++                SalidaNueva.VideoBillar = sc;
++                double sinCurva = SalidaNueva.RetrasoBillarSeg;
++                SalidaNueva.VideoBillar = anterior;
++                Si("el retraso que se suma al audio-delay: 0 sin el modo billar (" + N(sin * 1000, "0.00") + " ms)", sin == 0.0);
++                Si("... 11,6 ms con el modo billar y la curva (" + N(con * 1000, "0.00") + " ms)", Math.Abs(con * 1000 - 11.5873) < 0.001);
++                Si("... y 0 con el modo billar pero sin curva (" + N(sinCurva * 1000, "0.00") + " ms)", sinCurva == 0.0);
++            }
++        }
++
++        // LO QUE CUESTA: ms de procesador por segundo de sonido (la mejor de 3), con el tratamiento de fabrica
++        private static void CpuVideo()
++        {
++            RocolaOsBillar2Params p = new RocolaOsBillar2Params();
++            int seg = 20, n = Tasa * seg;
++            float[] x = new float[n * 2]; Random rd = new Random(3);
++            for (int i = 0; i < x.Length; i++) x[i] = (float)(rd.NextDouble() * 0.6 - 0.3);
++            double mejor = double.MaxValue;
++            for (int vuelta = 0; vuelta < 3; vuelta++)
++            {
++                float[] y = (float[])x.Clone();
++                RocolaOsBillar2Video v = new RocolaOsBillar2Video(p, Tasa);
++                Stopwatch sw = Stopwatch.StartNew();
++                for (int o = 0; o < n; o += 4096) v.Procesa(y, o, Math.Min(4096, n - o));
++                double ms = sw.Elapsed.TotalMilliseconds / seg;
++                mejor = Math.Min(mejor, ms);
++            }
++            Stopwatch sd = Stopwatch.StartNew();
++            RocolaOsBillar2Params otra = new RocolaOsBillar2Params(); otra.Inclinacion = -1.0;
++            RocolaOsBillar2Video.Cuenta(otra, Tasa);
++            double msDiseno = sd.Elapsed.TotalMilliseconds;
++            Info("el video con el billar cuesta " + N(mejor, "0.00") + " ms de procesador por segundo de sonido (" + N(mejor / 10.0, "0.00") + " % de un nucleo; Vector<float> de " + System.Numerics.Vector<float>.Count + "), el diseno del FIR " + N(msDiseno, "0.0") + " ms");
++            Si("el video con el billar cuesta menos del 2 % de un nucleo (" + N(mejor / 10.0, "0.00") + " %)", mejor / 10.0 < 2.0);
++        }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.SalidaNuevaCliente.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.SalidaNuevaCliente.cs
+index 945c5e40..f19a50bd 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.SalidaNuevaCliente.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.SalidaNuevaCliente.cs
+@@ -157,6 +157,7 @@ namespace Rocola
+         internal float GananciaActual = 1f;        // (la del motor)
+         internal volatile bool SinVolumenDelDueno; // (el tono de la medida: tal cual, sin el volumen del dueno)
+         internal volatile bool Termina;            // (el video: quien escribe ya no dara mas; lo ultimo se apaga en 5 ms)
++        internal RocolaOsBillar2Video Tratamiento; // (el video con el modo billar, 1-12-2026: mono, paso alto y curva del billar; lo pone quien la crea, antes de enchufarla)
+         internal bool CanalesAvisados;
+         internal long CuadrosRellenados, Tramos;   // cuantas veces se saco la media ventana (para la hoja)
+         private long hambreDesde = -1;             // (la salud) el cuadro de la tarjeta desde el que el motor relleno con ceros; -1: no
+@@ -295,7 +296,7 @@ namespace Rocola
+                 AFlotante(datos, cuadros, apoyo);
+                 escritos += cuadros; escritosTotal += cuadros;
+                 SalidaNuevaEtapa[] et = Etapas();
+-                if (et == null) { Pon(apoyo, cuadros); return; }
++                if (et == null) { PonTratado(apoyo, cuadros); return; }
+                 float[] a = apoyo; int n = cuadros;
+                 for (int e = 0; e < et.Length; e++)
+                 {
+@@ -305,7 +306,7 @@ namespace Rocola
+                     a = fuera;
+                 }
+                 dentro = 1;
+-                Pon(a, n);
++                PonTratado(a, n);
+             }
+         }
+         // QUIEN ESCRIBE YA NO DARA MAS (el video acabo): lo que quedo en el convertidor se saca ya (para que el apagado de 5 ms caiga al final de
+@@ -314,7 +315,12 @@ namespace Rocola
+         {
+             lock (cerrojo)
+             {
+-                if (etapas != null && dentro > 0) { int k = AgotaEtapas(out float[] a); if (a != null && k > 0) Pon(a, k); NuevoTramo(); }
++                if (etapas != null && dentro > 0) { int k = AgotaEtapas(out float[] a); if (a != null && k > 0) PonTratado(a, k); NuevoTramo(); }
++                if (Tratamiento != null)
++                {   // lo que el FIR del billar tenia dentro (511 cuadros, 11,6 ms): sale con ceros detras, antes del apagado de 5 ms del final
++                    float[] cola; int kc = Tratamiento.Cola(out cola);
++                    if (kc > 0) Pon(cola, kc);
++                }
+                 Termina = true;
+                 cerrada = true;
+             }
+@@ -359,6 +365,12 @@ namespace Rocola
+                 default: return BitConverter.ToSingle(d, o);
+             }
+         }
++        // (1-12-2026) al anillo, pasando antes por el tratamiento del billar si el video lo lleva (con el cerrojo; «a» se trata en su sitio)
++        private void PonTratado(float[] a, int cuadros)
++        {
++            if (Tratamiento != null && cuadros > 0) Tratamiento.Procesa(a, cuadros);
++            Pon(a, cuadros);
++        }
+         // al anillo (con el cerrojo)
+         private void Pon(float[] a, int cuadros)
+         {
+@@ -446,7 +458,7 @@ namespace Rocola
+                 {
+                     // se acabo lo que habia: la media ventana del convertidor, con ceros detras, y un tramo nuevo para lo que venga
+                     float[] a; int k = AgotaEtapas(out a);
+-                    if (a != null && k > 0) Pon(a, k);
++                    if (a != null && k > 0) PonTratado(a, k);   // (un video con el billar: tambien esos cuadros pasan por el tratamiento, que sigue sin escalon)
+                     NuevoTramo();
+                     hay = puestos - tomados;
+                     agoto = true;
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.SalidaNuevaVideo.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.SalidaNuevaVideo.cs
+index c414da6b..1f54a050 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.SalidaNuevaVideo.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.SalidaNuevaVideo.cs
+@@ -19,9 +19,20 @@
+ // numeros) en cuanto se pide (y los de la biblioteca, poco a poco). T: la de salida_nueva_video_lufs= si el dueno la cambio; si no, la de la
+ // cadena nueva (nivel_lufs=) si esta encendida; si no, la sonoridad tipica de la cadena de hoy ya nivelada (la mediana de tus canciones
+ // medidas, la misma del nivelado de Spotify); sin eso, -18. C: techo_dbtp= de la cadena nueva o -1 dBTP. Hasta +12 dB como mucho. Se decide al
+-// empezar el video y no cambia (sin medir todavia: la regla de hoy, la perilla que XP le ponia a mpv). Encima, el modo noche como la musica
++// empezar el video y no cambia (sin medir todavia: una estimacion fija, ver abajo; hasta el 1-12-2026 era la perilla que XP le ponia a mpv). Encima, el modo noche como la musica
+ // (FactorNoche, con su rampa) y el fundido del final de XP; mpv se queda en 100 (y su filtro de noche, noche_video, sigue igual).
+ //
++// UN VIDEO SIN MEDIR (V1, 1-12-2026): ya no suena «a la perilla» (un video tipico de -8 a -12 LUFS salia 6 a 10 dB sobre las canciones): se le
++// pone una ganancia FIJA ESTIMADA (la mediana de la sonoridad y el mayor pico de los videos ya medidos, con 5 o mas; si no, -10 LUFS y 0 dBTP;
++// nunca mas de 0 dB: RocolaOs.VideoNivel.cs) y se mide de fondo en cuanto el video ENTRA A LA COLA de la rocola (no al cargarlo, tarde): el
++// latido pide como urgente la medida de cada video de la cola y del que suena. Se decide al cargar y no cambia a media reproduccion.
++// CON EL MODO BILLAR (V2, 1-12-2026) los videos tambien van en mono, con el paso alto y la curva del billar (RocolaOs.Billar2Video.cs), dentro
++// de la rocola y justo antes del anillo de su fuente; sin bajo virtual. Lo decide el hilo de la pantalla y lo publica para el hilo de los videos
++// (SalidaNueva.VideoBillar: los parametros ya copiados, o null); cada video toma lo publicado al crearse su fuente y lo lleva hasta que acaba. Lo
++// que retrasa (11,6 ms con la curva) se suma al audio-delay de mpv, y a la ganancia se le suma lo que la B le hace a una cancion media (L y TP
++// de los videos estan medidos sin ella). Interruptor billar_videos (encendido de fabrica; Ctrl+F3 -> Billar).
++// EL VIDEO NO EMPIEZA DE GOLPE (V3, 1-12-2026): su fuente nace con la ganancia en 0 y el motor la sube con su rampa de 20 ms.
++//
+ // SI NO SE PUEDE (salida_nueva_videos=0, o no se pudo hacer la tuberia): mpv abre la tarjeta como siempre y la rocola se la SUELTA mientras
+ // dura el video (al cargarlo) y la vuelve a abrir al acabar (con su segundo de ceros).
+ using System;
+@@ -54,6 +65,18 @@ namespace Rocola
+         internal static long VideoCuadros, VideoFlujos;
+         internal static string VideoFormato = "";
+         internal static volatile bool SoltadaParaVideo;
++        // (1-12-2026, V2) lo que el hilo de la pantalla publica para el hilo de los videos: los parametros del billar (ya copiados) si los videos van
++        // con el modo billar, o null. Cada video toma lo publicado al crearse su fuente (LeeVideo).
++        internal static volatile RocolaOsBillar2Params VideoBillar;
++        // lo que retrasa el tratamiento publicado (11,6 ms con la curva; 0 sin ella o sin el modo): se suma al audio-delay de mpv
++        internal static double RetrasoBillarSeg
++        {
++            get
++            {
++                RocolaOsBillar2Params p = VideoBillar;
++                return p != null && RocolaOsBillar2Video.LlevaFir(p, Tasa) ? RocolaOsBillar2Video.Retraso / (double)Tasa : 0.0;
++            }
++        }
+ 
+         // LA TUBERIA Y SU HILO (al arrancar). false si no se pudo (entonces el camino de soltar la tarjeta)
+         internal static bool PreparaTuberia(string ruta)
+@@ -77,19 +100,21 @@ namespace Rocola
+             return fd;
+         }
+         // Lo que tarda en oirse lo que mpv escribe (para su audio-delay): la tarjeta, el anillo (de media), la tuberia y el bufer de ALSA
+-        internal static double RetrasoVideoSeg { get { return (RetrasoTarjetaMs + VideoAnilloMs * 0.75 + TuberiaBytes * 1000.0 / (Tasa * 8) + AlsaVideoMs) / 1000.0; } }
++        internal static double RetrasoVideoSeg { get { return (RetrasoTarjetaMs + VideoAnilloMs * 0.75 + TuberiaBytes * 1000.0 / (Tasa * 8) + AlsaVideoMs) / 1000.0 + RetrasoBillarSeg; } }
+         // EL DE AHORA: con la medida del convertidor de ESTA salida (la tarjeta, si se midio desde la rocola con el mismo bufer, y el aparato), si
+         // no, el calculado. «como» lo dice.
+         internal static double RetrasoVideoAhora(out string como)
+         {
+             como = "calculado";
+             SalidaNuevaMide.Informe m = SalidaNuevaMide.DeLaSalida();
+-            if (m == null || double.IsNaN(m.AparatoMs) || PcmNombre.Length == 0 || SalidaNuevaMide.PcmDe(m.Salida) != PcmNombre) return RetrasoVideoSeg;
++            double billar = RetrasoBillarSeg;   // (1-12-2026) con el modo billar, lo que retrasa la curva (11,6 ms)
++            if (m == null || double.IsNaN(m.AparatoMs) || PcmNombre.Length == 0 || SalidaNuevaMide.PcmDe(m.Salida) != PcmNombre) { if (billar > 0) como += " + billar " + SalidaNuevaMide.D1(billar * 1000.0) + " ms"; return RetrasoVideoSeg; }
+             bool tarjetaMedida = !double.IsNaN(m.TarjetaMs) && m.Desde == "desde la rocola" && m.BuferMs == RetrasoTarjetaMs;
+             double tarjeta = tarjetaMedida ? m.TarjetaMs : RetrasoTarjetaMs;
+             como = "medido el " + m.Fecha.ToString("d-M-yyyy", CultureInfo.InvariantCulture) + " (" + (tarjetaMedida ? "la tarjeta " + SalidaNuevaMide.D1(tarjeta) + " ms y " : "")
+                 + "el aparato " + SalidaNuevaMide.D1(m.AparatoMs) + " ms medidos)";
+-            return (tarjeta + Math.Max(0.0, m.AparatoMs) + VideoAnilloMs * 0.75 + TuberiaBytes * 1000.0 / (Tasa * 8) + AlsaVideoMs) / 1000.0;
++            if (billar > 0) como += " + billar " + SalidaNuevaMide.D1(billar * 1000.0) + " ms";
++            return (tarjeta + Math.Max(0.0, m.AparatoMs) + VideoAnilloMs * 0.75 + TuberiaBytes * 1000.0 / (Tasa * 8) + AlsaVideoMs) / 1000.0 + billar;
+         }
+         private static string retrasoDicho = "";
+         internal static string AudioDelayVideo()
+@@ -153,7 +178,20 @@ namespace Rocola
+                         if (bpc <= 0 || bpc > resto.Length) { nCab = 0; continue; }
+                         try { cli = new SalidaNuevaCliente("video", f, Math.Max(1, f.SampleRate / 50), 10); }
+                         catch (Exception ex) { RocolaOs.Falla(NombreFuncion, "el sonido de un video (" + f + ")", ex); nCab = 0; continue; }
+-                        cli.Ganancia = GananciaVideo; cli.GananciaActual = GananciaVideo;
++                        // (V3, 1-12-2026) el video no empieza de golpe: nace en 0 y el motor la sigue con su rampa de 20 ms hasta la del video (Toma)
++                        cli.Ganancia = GananciaVideo; cli.GananciaActual = 0f;
++                        // (V2, 1-12-2026) con el modo billar publicado, este video lleva el tratamiento (mono, paso alto, curva), fijo hasta que acabe
++                        RocolaOsBillar2Params pb = VideoBillar;
++                        if (pb != null)
++                        {
++                            try
++                            {
++                                cli.Tratamiento = new RocolaOsBillar2Video(pb, Tasa);
++                                RocolaOs.Apunta(NombreFuncion, "este video, con el modo billar: mono, paso alto en " + pb.PasoAltoHz.ToString("0", CultureInfo.InvariantCulture) + " Hz"
++                                    + (cli.Tratamiento.ConFir ? " y la curva del billar (retrasa " + (cli.Tratamiento.RetrasoSeg * 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " ms)" : " (sin curva)"));
++                            }
++                            catch (Exception ex) { RocolaOs.Falla(NombreFuncion, "el tratamiento del billar de un video (sale como es)", ex); cli.Tratamiento = null; }
++                        }
+                         Enchufa(cli);
+                         VideoFlujos++;
+                         VideoFormato = f.Encoding + " " + f.BitsPerSample + " bits, " + f.Channels + " canales, " + f.SampleRate + " Hz";
+@@ -250,7 +288,7 @@ namespace Rocola
+                     Mpv.mpv_set_option_string(m, "audio-delay", SalidaNueva.AudioDelayVideo());
+                 };
+                 // (antes de cada video, el de ahora: una medida nueva del convertidor vale desde el siguiente)
+-                ReproductorVideo.RocolaOsAntesDeCargar = v => { rocolaOsVideoDecidido = null; v.RocolaOsPropiedad("audio-delay", SalidaNueva.AudioDelayVideo()); };   // (30-11-2026, revision) la ganancia se vuelve a decidir al CARGAR cada video (con su medida si llego), nunca a media reproduccion
++                ReproductorVideo.RocolaOsAntesDeCargar = v => { rocolaOsVideoDecidido = null; RocolaOsVideoBillarPublica(); v.RocolaOsPropiedad("audio-delay", SalidaNueva.AudioDelayVideo()); };   // (1-12-2026) el modo billar de ESTE video se decide aqui, antes de su retraso y de su ganancia   // (30-11-2026, revision) la ganancia se vuelve a decidir al CARGAR cada video (con su medida si llego), nunca a media reproduccion
+                 ReproductorVideo.RocolaOsVolumen = (v, vol) => RocolaOsSalidaNuevaVolumenVideo(v, vol);
+                 RocolaOs.Apunta(SalidaNueva.NombreFuncion, "videos por la rocola (tuberia " + tuberia + "; a mpv audio-delay -" + SalidaNueva.RetrasoVideoSeg.ToString("0.000", CultureInfo.InvariantCulture) + " s calculado, o el medido del convertidor)");
+             }
+@@ -263,8 +301,14 @@ namespace Rocola
+             RocolaOs.Hilo("salida-nueva-mide-videos", RocolaOsVideoNivelMide);
+         }
+         private long rocolaOsVideoBarrido;
++        private HashSet<string> rocolaOsVideoPedidosYa = new HashSet<string>(StringComparer.Ordinal);
+         internal void RocolaOsSalidaNuevaLatidoVideo()
+         {
++            // (1-12-2026, V1) los videos que YA esperan en la cola de la rocola, y el que suena: su medida se pide como urgente en cuanto entran (no al
++            // cargarlos, tarde). Barato: una ruta se pide una vez mientras siga en la cola (y la fila ya no repite las urgentes pendientes).
++            RocolaOsVideoPideDeLaCola();
++            // (1-12-2026, V2) y, si no hay un video cargado (el que se carga lo decide en su carga), lo que se publica para los videos de la siguiente vez
++            if (nowPlaying == null || !nowPlaying.IsVideo) RocolaOsVideoBillarPublica();
+             // los de la biblioteca, poco a poco (una lista cada 10 minutos; el hilo mide uno detras de otro, de fondo)
+             long ahora = Environment.TickCount64;
+             if (ahora - rocolaOsVideoBarrido < 600000 && rocolaOsVideoBarrido != 0) return;
+@@ -272,6 +316,42 @@ namespace Rocola
+             rocolaOsVideoBarrido = ahora;
+             foreach (string r in RocolaOsTodosLosVideos()) RocolaOsVideoNivelPide(r, false);
+         }
++        private void RocolaOsVideoPideDeLaCola()
++        {
++            HashSet<string> ahora = null;
++            try
++            {
++                if (nowPlaying != null && nowPlaying.IsVideo && !string.IsNullOrEmpty(nowPlaying.VideoPath)) (ahora ??= new HashSet<string>(StringComparer.Ordinal)).Add(nowPlaying.VideoPath);
++                for (int i = 0; i < queue.Count; i++)
++                {
++                    PlayItem it = queue[i];
++                    if (it != null && it.IsVideo && !string.IsNullOrEmpty(it.VideoPath)) (ahora ??= new HashSet<string>(StringComparer.Ordinal)).Add(it.VideoPath);
++                }
++            }
++            catch (Exception ex) { RocolaOs.Falla(SalidaNueva.NombreFuncion, "mirar los videos de la cola", ex); return; }
++            if (ahora == null) { if (rocolaOsVideoPedidosYa.Count > 0) rocolaOsVideoPedidosYa = new HashSet<string>(StringComparer.Ordinal); return; }
++            foreach (string r in ahora) if (!rocolaOsVideoPedidosYa.Contains(r)) RocolaOsVideoNivelPide(r, true);
++            rocolaOsVideoPedidosYa = ahora;
++        }
++        // (1-12-2026, V2) LO QUE SE PUBLICA PARA EL HILO DE LOS VIDEOS: con el modo billar y la clave billar_videos, los parametros del billar de
++        // ahora (una copia); si no, null. Cada video toma lo publicado cuando se crea su fuente.
++        private string rocolaOsVideoBillarHuella = "";
++        internal void RocolaOsVideoBillarPublica()
++        {
++            RocolaOsBillar2Params p = null;
++            try
++            {
++                if (localAuto && RocolaOs.AjusteSiNo(RocolaOsBillar2.KVideos)) p = RocolaOsBillar2.ParamsDeAjustes();
++            }
++            catch (Exception ex) { RocolaOs.Falla(SalidaNueva.NombreFuncion, "los parametros del billar para los videos", ex); p = null; }
++            string h = p != null ? p.Clave() : "";
++            if (h == rocolaOsVideoBillarHuella) return;   // (sin cambios: lo publicado ya es esto)
++            rocolaOsVideoBillarHuella = h;
++            SalidaNueva.VideoBillar = p;
++            if (p != null) RocolaOs.Hilo("video-billar-diseno", delegate { RocolaOsBillar2Video.LlevaFir(p, SalidaNueva.Tasa); });   // (el diseño del FIR, de fondo: el primer video no lo espera)
++            RocolaOs.Apunta(SalidaNueva.NombreFuncion, p != null ? "los videos siguen el modo billar: mono, paso alto en " + p.PasoAltoHz.ToString("0", CultureInfo.InvariantCulture) + " Hz y la curva del billar (sin bajo virtual)"
++                : "los videos suenan como son (sin el modo billar)");
++        }
+         // los videos de la biblioteca (los de la letra de los videos de XP: cada disco con sus VideoFiles)
+         internal List<string> RocolaOsTodosLosVideos()
+         {
+@@ -283,6 +363,7 @@ namespace Rocola
+ 
+         // ================================================================== LA GANANCIA DEL VIDEO
+         private string rocolaOsVideoDecidido; private double rocolaOsVideoDb = double.NaN;
++        private bool rocolaOsVideoConBillar;   // (V2) el video de ahora lleva el tratamiento del billar (lo que estaba publicado al cargarlo)
+         // el gancho de ReproductorVideo.AplicaVolumen: el volumen de XP (0 a 100, con el modo noche y el fundido del final) -> la ganancia en la
+         // rocola. true: mpv se queda en 100.
+         private bool RocolaOsSalidaNuevaVolumenVideo(ReproductorVideo v, int volumen)
+@@ -293,22 +374,41 @@ namespace Rocola
+             {
+                 rocolaOsVideoDecidido = ruta;
+                 double l, tp;
+-                if (RocolaOsVideoNivel(ruta, out l, out tp))
++                double t = RocolaOsVideoObjetivo(), c = RocolaOsVideoTecho();
++                bool medido = RocolaOsVideoNivel(ruta, out l, out tp), estimado = false;
++                string estimacion = "";
++                if (!medido)
+                 {
+-                    double t = RocolaOsVideoObjetivo(), c = RocolaOsVideoTecho();
+-                    rocolaOsVideoDb = Math.Min(12.0, Math.Min(t - l, c - tp));
+-                    RocolaOs.Apunta(SalidaNueva.NombreFuncion, "video " + Path.GetFileName(ruta) + ": " + F(l) + " LUFS, pico " + F(tp) + " dBTP: ganancia fija " + F(rocolaOsVideoDb)
+-                        + " dB (a " + F(t) + " LUFS, techo " + F(c) + " dBTP)");
++                    // (V1, 1-12-2026) sin medir: ya no «a la perilla» (6 a 10 dB sobre las canciones): una ESTIMACION fija con lo que se sabe de los demas
++                    estimado = true;
++                    List<double> ls = new List<double>(), ps = new List<double>();
++                    lock (rocolaOsVideoNiveles)
++                        foreach (RocolaOsNivelVideo n in rocolaOsVideoNiveles.Values)
++                            if (!n.Fallo && !double.IsNaN(n.Lufs) && !double.IsInfinity(n.Lufs) && n.Lufs > -70 && !double.IsNaN(n.Pico)) { ls.Add(n.Lufs); ps.Add(n.Pico); }
++                    RocolaOsVideoNivelCuentas.Estima(ls, ps, out l, out tp, out estimacion);
++                    RocolaOsVideoNivelPide(ruta, true);
+                 }
+-                else
++                // (V2) con el modo billar publicado: L y TP estan medidos sin la B; se les suma lo que la B le hace a una cancion media (mediana de las que
++                // ya tienen su medida A y B; con menos de 5, sin correccion)
++                rocolaOsVideoConBillar = SalidaNueva.VideoBillar != null;
++                string conB = "";
++                if (rocolaOsVideoConBillar)
+                 {
+-                    rocolaOsVideoDb = double.NaN;
+-                    RocolaOsVideoNivelPide(ruta, true);
+-                    RocolaOs.Apunta(SalidaNueva.NombreFuncion, "video " + Path.GetFileName(ruta) + ": sin medir aun (se mide de fondo): la regla de hoy");
++                    double dl, dtp;
++                    int pares = RocolaOsDiferenciaB(out dl, out dtp);
++                    if (pares >= RocolaOsParesMinimo) { l += dl; tp += dtp; conB = "; con el billar: " + dl.ToString("+0.0;-0.0", CultureInfo.InvariantCulture) + " LU y pico +" + dtp.ToString("0.0", CultureInfo.InvariantCulture) + " (mediana de " + pares + " canciones con la A y la B)"; }
++                    else conB = "; con el billar, sin correccion (solo " + pares + " canciones con la A y la B: hacen falta " + RocolaOsParesMinimo + ")";
+                 }
++                rocolaOsVideoDb = estimado ? RocolaOsVideoNivelCuentas.GananciaEstimadaDb(l, tp, t, c) : RocolaOsVideoNivelCuentas.GananciaDb(l, tp, t, c);
++                if (!estimado)
++                    RocolaOs.Apunta(SalidaNueva.NombreFuncion, "video " + Path.GetFileName(ruta) + ": " + F(l) + " LUFS, pico " + F(tp) + " dBTP: ganancia fija " + F(rocolaOsVideoDb)
++                        + " dB (a " + F(t) + " LUFS, techo " + F(c) + " dBTP)" + conB);
++                else
++                    RocolaOs.Apunta(SalidaNueva.NombreFuncion, "video " + Path.GetFileName(ruta) + ": sin medir aun: estimado " + F(l) + " LUFS, pico " + F(tp) + " dBTP (" + estimacion
++                        + "): ganancia fija " + F(rocolaOsVideoDb) + " dB (a " + F(t) + " LUFS, techo " + F(c) + " dBTP, nunca mas de 0 dB)" + conB + "; se mide de fondo");
+             }
+             float g;
+-            if (double.IsNaN(rocolaOsVideoDb)) g = volumen / 100f;   // la regla de hoy: la perilla de XP (con su noche y su fundido)
++            if (double.IsNaN(rocolaOsVideoDb)) g = volumen / 100f;   // (no pasa desde el 1-12-2026: siempre hay medida o estimacion; por si acaso, la perilla de XP)
+             else
+             {
+                 int baseXp = VideoVolumeFor(ruta);
+@@ -339,9 +439,7 @@ namespace Rocola
+         // ================================================================== LA MEDIDA DE LOS VIDEOS (ffmpeg ebur128, de fondo)
+         private sealed class RocolaOsNivelVideo { internal long Bytes, Fecha; internal double Lufs, Pico; internal bool Fallo; }
+         private readonly Dictionary<string, RocolaOsNivelVideo> rocolaOsVideoNiveles = new Dictionary<string, RocolaOsNivelVideo>(StringComparer.Ordinal);
+-        private readonly BlockingCollection<string> rocolaOsVideoPendientes = new BlockingCollection<string>(new ConcurrentQueue<string>());
+-        private readonly ConcurrentQueue<string> rocolaOsVideoUrgentes = new ConcurrentQueue<string>();
+-        private readonly HashSet<string> rocolaOsVideoEnCola = new HashSet<string>(StringComparer.Ordinal);
++        private readonly RocolaOsVideoCola rocolaOsVideoCola = new RocolaOsVideoCola();   // (1-12-2026: RocolaOs.VideoNivel.cs; una ruta urgente se apunta una vez mientras siga pendiente)
+         internal static int RocolaOsVideosMedidos;
+         private const string ArchivoVideoNivel = "rocola_videos_nivel.txt";
+ 
+@@ -369,20 +467,18 @@ namespace Rocola
+                 RocolaOsNivelVideo n; long b, f;
+                 if (rocolaOsVideoNiveles.TryGetValue(ruta, out n) && n.Fallo && Firma(ruta, out b, out f) && b == n.Bytes && f == n.Fecha) return;   // (no se pudo: no se reintenta si no cambia)
+             }
+-            lock (rocolaOsVideoEnCola) { if (!rocolaOsVideoEnCola.Add(ruta)) { if (urgente) rocolaOsVideoUrgentes.Enqueue(ruta); return; } }
+-            if (urgente) rocolaOsVideoUrgentes.Enqueue(ruta);
+-            rocolaOsVideoPendientes.Add(ruta);
++            rocolaOsVideoCola.Pide(ruta, urgente);
+         }
+         private void RocolaOsVideoNivelMide()
+         {
+             while (!RocolaOs.Cerrandose)
+             {
+                 string ruta;
+-                if (!rocolaOsVideoUrgentes.TryDequeue(out ruta))
++                if (!rocolaOsVideoCola.TomaUrgente(out ruta))
+                 {
+-                    if (!rocolaOsVideoPendientes.TryTake(out ruta, 2000)) continue;
++                    if (!rocolaOsVideoCola.TomaPendiente(out ruta, 2000)) continue;
+                 }
+-                lock (rocolaOsVideoEnCola) { if (!rocolaOsVideoEnCola.Remove(ruta)) continue; }   // (ya se midio por la otra cola)
++                if (!rocolaOsVideoCola.Saca(ruta)) continue;   // (ya se midio por la otra cola)
+                 double l0, p0; if (RocolaOsVideoNivel(ruta, out l0, out p0)) continue;
+                 long b, f; if (!Firma(ruta, out b, out f)) continue;
+                 double lufs, pico; string porque;
+@@ -391,7 +487,7 @@ namespace Rocola
+                 if (bien) RocolaOsVideosMedidos++;
+                 RocolaOs.Apunta(SalidaNueva.NombreFuncion, "medido el video " + Path.GetFileName(ruta) + ": " + (bien ? F(lufs) + " LUFS, pico real " + F(pico) + " dBTP" : "no se pudo (" + porque + ")"));
+                 RocolaOsVideoNivelGuarda();
+-                Thread.Sleep(500);
++                if (!rocolaOsVideoCola.HayUrgentes) Thread.Sleep(500);   // (1-12-2026) con urgentes esperando, ni un respiro: un video que ya esta en la cola se mide ya
+             }
+         }
+         private static readonly System.Text.RegularExpressions.Regex reI = new System.Text.RegularExpressions.Regex(@"^\s*I:\s*(-?[0-9.]+|-inf)\s*LUFS", System.Text.RegularExpressions.RegexOptions.Multiline);
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaBillar.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaBillar.cs
+index b3a71286..9c077efc 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaBillar.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaBillar.cs
+@@ -58,6 +58,8 @@ namespace Rocola
+                     UnicaFilas.Deslizador("Cuánto bajo virtual", null, (int)RocolaOsBillar2Bajo.MezclaMinDb, (int)RocolaOsBillar2Bajo.MezclaMaxDb,
+                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().BajoVirtualDb), v => UnicaBillarPon(RocolaOsBillar2.KBajoDb, v.ToString(CultureInfo.InvariantCulture)),
+                         v => UnicaMen(v, "dB"), fabrica: (int)RocolaOsBillar2Bajo.MezclaDeFabricaDb, clave: RocolaOsBillar2.KBajoDb, motivo: sinBajo),
++                    UnicaFilas.Interruptor("Los videos también en modo billar", "Con el modo billar, el sonido de los videos también sale en mono y sin el grave hondo.", () => RocolaOs.AjusteSiNo(RocolaOsBillar2.KVideos),
++                        v => UnicaBillarPon(RocolaOsBillar2.KVideos, v ? "1" : "0"), fabrica: true, clave: RocolaOsBillar2.KVideos, motivo: () => localAuto ? null : "Necesita el modo billar encendido."),
+                     UnicaFilas.Botones(UnicaFilas.Boton("Afinar con el celular…", () => u.Abre("afinar"))),
+                     UnicaFilas.Texto(() => "El ecualizador guarda una memoria aparte para el billar (Sonido › Ecualizador).")),
+                 UnicaTarjeta.Nueva("LA CURVA DEL BILLAR", cCurva, 1,
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.VideoNivel.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.VideoNivel.cs
+new file mode 100644
+index 00000000..9c0e8489
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.VideoNivel.cs
+@@ -0,0 +1,241 @@
++// ROCOLA OS (cadena de audio nueva, paquete V del 1-12-2026; CADENA_NUEVA_salida.md «Los videos»): LAS CUENTAS Y LA COLA DE LA MEDIDA DE LOS VIDEOS.
++// Lo que antes vivia dentro de Form1 (RocolaOs.SalidaNuevaVideo.cs) y se puede probar sin la rocola:
++//   - la ESTIMACION de un video que aun no se midio (V1): en vez de «la regla de hoy» (la perilla de XP, que dejaba a un video tipico de -8 a
++//     -12 LUFS 6 a 10 dB por encima de las canciones de -18), una ganancia FIJA para ese video con lo que se sabe de los demas: la mediana de la
++//     sonoridad de los videos ya medidos y el mayor de sus picos (con 5 o mas); sin tantos, lo prudente: -10 LUFS y 0 dBTP. Una estimacion nunca sube
++//     un video sobre su nivel de archivo (0 dB como mucho): mejor un poco bajo que un golpe.
++//   - la COLA de los videos por medir: normales (la biblioteca, poco a poco) y urgentes (los que ya esperan en la cola de la rocola o suenan). Una
++//     ruta urgente se apunta UNA vez mientras siga pendiente, pedida las veces que se pida (el latido la pide cada segundo).
++//   --prueba-video-nivel [estima cola cliente]   las comprobaciones de las dos cosas y de la fuente de un video (V3: entrada suave; V2: el vaciado
++//   con el tratamiento del billar): son cuentas, sin mpv, sin ffmpeg y sin la rocola
++using System;
++using System.Collections.Concurrent;
++using System.Collections.Generic;
++using System.Globalization;
++using System.Runtime.CompilerServices;
++
++namespace Rocola
++{
++    internal static class RocolaOsVideoNivelCuentas
++    {
++        internal const int MinimoParaMediana = 5;
++        internal const double PrudenteLufs = -10.0, PrudentePico = 0.0, TopeSubirDb = 12.0;
++
++        // LA GANANCIA FIJA DE UN VIDEO CON SU MEDIDA: g = min(T - L, C - TP), hasta +12 dB como mucho
++        internal static double GananciaDb(double lufs, double pico, double objetivo, double techo)
++        { return Math.Min(TopeSubirDb, Math.Min(objetivo - lufs, techo - pico)); }
++
++        // LA ESTIMACION de uno sin medir, con las sonoridades y los picos de los videos ya medidos (los que no fallaron): L = la mediana y TP = el
++        // mayor pico si hay 5 o mas; si no, -10 LUFS y 0 dBTP. «como» lo dice para la bitacora.
++        internal static void Estima(IList<double> lufs, IList<double> picos, out double l, out double tp, out string como)
++        {
++            int n = lufs != null && picos != null ? Math.Min(lufs.Count, picos.Count) : 0;
++            if (n >= MinimoParaMediana)
++            {
++                List<double> ls = new List<double>(n), ps = new List<double>(n);
++                for (int i = 0; i < n; i++) { ls.Add(lufs[i]); ps.Add(picos[i]); }
++                ls.Sort();
++                l = n % 2 == 1 ? ls[n / 2] : 0.5 * (ls[n / 2 - 1] + ls[n / 2]);
++                tp = double.MinValue; foreach (double p in ps) if (p > tp) tp = p;
++                como = "mediana de " + n + " videos medidos";
++                return;
++            }
++            l = PrudenteLufs; tp = PrudentePico;
++            como = "lo prudente";
++        }
++        // la ganancia fija de la estimacion: la de siempre, y nunca MAS de 0 dB (una estimacion no sube un video sobre su archivo)
++        internal static double GananciaEstimadaDb(double l, double tp, double objetivo, double techo)
++        { return Math.Min(0.0, GananciaDb(l, tp, objetivo, techo)); }
++    }
++
++    // LA COLA DE LOS VIDEOS POR MEDIR. Pide cualquier hilo; toma el hilo que mide (RocolaOs.SalidaNuevaVideo.cs, RocolaOsVideoNivelMide).
++    internal sealed class RocolaOsVideoCola
++    {
++        private readonly object c = new object();
++        private readonly HashSet<string> enCola = new HashSet<string>(StringComparer.Ordinal);       // lo que esta pendiente (normal o urgente)
++        private readonly HashSet<string> urgenteDentro = new HashSet<string>(StringComparer.Ordinal); // lo que esta en la fila de urgentes
++        private readonly Queue<string> urgentes = new Queue<string>();
++        private readonly BlockingCollection<string> pendientes = new BlockingCollection<string>(new ConcurrentQueue<string>());
++
++        // Pide la medida de una ruta. Una ruta pendiente no se vuelve a apuntar; una urgente, tampoco mientras siga en la fila de urgentes.
++        internal void Pide(string ruta, bool urgente)
++        {
++            if (string.IsNullOrEmpty(ruta)) return;
++            bool nueva;
++            lock (c)
++            {
++                nueva = enCola.Add(ruta);
++                if (urgente && urgenteDentro.Add(ruta)) urgentes.Enqueue(ruta);
++            }
++            if (nueva) pendientes.Add(ruta);
++        }
++        // La siguiente urgente, si hay
++        internal bool TomaUrgente(out string ruta)
++        {
++            lock (c)
++            {
++                while (urgentes.Count > 0)
++                {
++                    ruta = urgentes.Dequeue();
++                    urgenteDentro.Remove(ruta);
++                    return true;
++                }
++            }
++            ruta = null; return false;
++        }
++        // La siguiente normal; espera hasta «ms» a que haya
++        internal bool TomaPendiente(out string ruta, int ms) { return pendientes.TryTake(out ruta, ms); }
++        // «esta ya la voy a medir»: la saca de lo pendiente. false: ya se midio por la otra fila (se salta)
++        internal bool Saca(string ruta) { lock (c) return enCola.Remove(ruta); }
++        internal bool HayUrgentes { get { lock (c) return urgentes.Count > 0; } }
++        internal int Urgentes { get { lock (c) return urgentes.Count; } }
++        internal int Pendientes { get { lock (c) return enCola.Count; } }
++    }
++
++    internal static class RocolaOsVideoNivelPrueba
++    {
++        private static int bien, mal;
++        private static void Si(string que, bool ok) { if (ok) { bien++; Console.WriteLine("BIEN  " + que); } else { mal++; Console.WriteLine("MAL   " + que); } }
++        private static string N(double v) { return v.ToString("0.0", CultureInfo.InvariantCulture); }
++
++#pragma warning disable CA2255
++        [ModuleInitializer]
++#pragma warning restore CA2255
++        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-video-nivel", Corre); }
++
++        internal static int Corre(string[] a)
++        {
++            bien = 0; mal = 0;
++            if (a.Length == 0) a = new[] { "estima", "cola", "cliente" };
++            foreach (string p in a)
++            {
++                Console.WriteLine("== " + p);
++                switch (p)
++                {
++                    case "estima": Estima(); break;
++                    case "cola": Cola(); break;
++                    case "cliente": Cliente(); break;
++                    default: Console.Error.WriteLine("parte desconocida: " + p); return 2;
++                }
++            }
++            Console.WriteLine(mal == 0 ? "TODO BIEN (" + bien + " comprobaciones)" : mal + " MAL de " + (bien + mal));
++            return mal == 0 ? 0 : 1;
++        }
++
++        private static List<double> L(params double[] v) { return new List<double>(v); }
++        private static void Estima()
++        {
++            double l, tp; string como;
++            const double T = -18.0, C = -1.0;
++            // 0 medidos: lo prudente
++            RocolaOsVideoNivelCuentas.Estima(L(), L(), out l, out tp, out como);
++            Si("sin ninguno medido: -10 LUFS y 0 dBTP (" + como + ")", l == -10.0 && tp == 0.0 && como == "lo prudente");
++            Si("... la ganancia fija: " + N(RocolaOsVideoNivelCuentas.GananciaEstimadaDb(l, tp, T, C)) + " dB (min(-18 - -10, -1 - 0) = -8: la sonoridad manda)", Math.Abs(RocolaOsVideoNivelCuentas.GananciaEstimadaDb(l, tp, T, C) + 8.0) < 1e-9);
++            // 4 medidos: aun no hay mediana (se quedan en lo prudente aunque sean muy distintos)
++            RocolaOsVideoNivelCuentas.Estima(L(-6, -7, -8, -30), L(-0.1, -0.2, 0, -3), out l, out tp, out como);
++            Si("con 4 medidos: todavia lo prudente (" + N(l) + " LUFS, " + N(tp) + " dBTP)", l == -10.0 && tp == 0.0);
++            // 5 medidos: la mediana y el mayor pico
++            RocolaOsVideoNivelCuentas.Estima(L(-6, -14, -9, -12, -8), L(-0.5, -2.0, -0.2, -3.0, -1.0), out l, out tp, out como);
++            Si("con 5 medidos: la mediana de la sonoridad (" + N(l) + " LUFS: -9) y el mayor pico (" + N(tp) + " dBTP: -0,2)", l == -9.0 && Math.Abs(tp + 0.2) < 1e-9);
++            Si("... lo dice: «" + como + "»", como == "mediana de 5 videos medidos");
++            double g = RocolaOsVideoNivelCuentas.GananciaEstimadaDb(l, tp, T, C);
++            Si("... la ganancia: min(-18 - -9, -1 - -0,2) = -9 dB (" + N(g) + ")", Math.Abs(g + 9.0) < 1e-9);
++            // 9 medidos (cantidad par/impar: la mediana de 9 es la del medio)
++            double[] nueve = { -20, -11, -9, -8, -14, -10, -25, -12, -7 };
++            double[] picos9 = { -3, -1.5, -0.1, -0.3, -2, -0.8, -6, -1, -0.05 };
++            RocolaOsVideoNivelCuentas.Estima(L(nueve), L(picos9), out l, out tp, out como);
++            Si("con 9 medidos: mediana -11 LUFS (" + N(l) + ") y mayor pico -0,05 dBTP (" + tp.ToString("0.00", CultureInfo.InvariantCulture) + ")", l == -11.0 && Math.Abs(tp + 0.05) < 1e-9 && como == "mediana de 9 videos medidos");
++            // con 6 (par): promedio de los dos del medio
++            RocolaOsVideoNivelCuentas.Estima(L(-6, -7, -8, -9, -10, -11), L(-1, -1, -1, -1, -1, -1), out l, out tp, out como);
++            Si("con 6 medidos: la mediana es el promedio de los dos del medio (" + N(l) + ": -8,5)", Math.Abs(l + 8.5) < 1e-9);
++            // el tope de 0 dB: un video de -30 LUFS con su pico a -20 dBTP subiria 12 dB con su medida (la regla de siempre), pero estimado no pasa de 0
++            RocolaOsVideoNivelCuentas.Estima(L(-30, -31, -29, -30, -32), L(-20, -21, -22, -20, -23), out l, out tp, out como);
++            double conMedida = RocolaOsVideoNivelCuentas.GananciaDb(l, tp, T, C), estimada = RocolaOsVideoNivelCuentas.GananciaEstimadaDb(l, tp, T, C);
++            Si("el tope de 0 dB: con su medida subiria " + N(conMedida) + " dB; estimado queda en " + N(estimada), conMedida > 10.0 && estimada == 0.0);
++            // la regla con medida no cambia: hasta +12 dB como mucho y el pico manda
++            Si("con su medida (de siempre): +12 dB como mucho (" + N(RocolaOsVideoNivelCuentas.GananciaDb(-40, -30, T, C)) + ")", RocolaOsVideoNivelCuentas.GananciaDb(-40, -30, T, C) == 12.0);
++            Si("con su medida: el pico manda (-19 LUFS, -0,2 dBTP: min(+1, -0,8) = " + N(RocolaOsVideoNivelCuentas.GananciaDb(-19, -0.2, T, C)) + ")", Math.Abs(RocolaOsVideoNivelCuentas.GananciaDb(-19, -0.2, T, C) + 0.8) < 1e-9);
++            Si("con su medida: la sonoridad manda (-12 LUFS, -0,2 dBTP: min(-6, -0,8) = " + N(RocolaOsVideoNivelCuentas.GananciaDb(-12, -0.2, T, C)) + ")", Math.Abs(RocolaOsVideoNivelCuentas.GananciaDb(-12, -0.2, T, C) + 6.0) < 1e-9);
++        }
++
++        private static void Cola()
++        {
++            RocolaOsVideoCola q = new RocolaOsVideoCola();
++            for (int i = 0; i < 100; i++) q.Pide("/m/video1.mp4", true);
++            Si("pedir urgente la misma ruta 100 veces: una sola en la fila de urgentes (" + q.Urgentes + ")", q.Urgentes == 1);
++            Si("... y una sola pendiente (" + q.Pendientes + ")", q.Pendientes == 1);
++            for (int i = 0; i < 100; i++) q.Pide("/m/video1.mp4", false);
++            Si("pedirla normal encima no cambia nada (" + q.Urgentes + " urgentes, " + q.Pendientes + " pendientes)", q.Urgentes == 1 && q.Pendientes == 1);
++            q.Pide("/m/video2.mp4", true); q.Pide("/m/video3.mp4", false);
++            Si("dos urgentes y una normal: 2 urgentes, 3 pendientes (" + q.Urgentes + ", " + q.Pendientes + ")", q.Urgentes == 2 && q.Pendientes == 3);
++            string r;
++            Si("sale primero la primera urgente", q.TomaUrgente(out r) && r == "/m/video1.mp4");
++            Si("... y su pendiente: Saca dice que si (aun no se habia sacado)", q.Saca("/m/video1.mp4"));
++            Si("... y una vez sacada, no (ya se midio por la otra fila)", !q.Saca("/m/video1.mp4"));
++            Si("hay una urgente todavia (la 2)", q.HayUrgentes && q.Urgentes == 1);
++            Si("la segunda urgente", q.TomaUrgente(out r) && r == "/m/video2.mp4");
++            Si("sin urgentes: no hay (y no se queda esperando)", !q.TomaUrgente(out r) && !q.HayUrgentes);
++            // la que salio de la fila se puede volver a pedir (si volvio a hacer falta)
++            q.Pide("/m/video2.mp4", true);
++            Si("una ruta que ya salio de la fila vuelve a entrar si se pide otra vez", q.Urgentes == 1);
++            // una normal pendiente que luego se pide urgente: entra a la fila de urgentes (se mide ya) sin duplicar la pendiente
++            q.Pide("/m/video3.mp4", true); q.Pide("/m/video3.mp4", true);
++            Si("una pendiente normal que se pide urgente entra una vez a la fila (" + q.Urgentes + ")", q.Urgentes == 2);
++            // los pendientes salen en orden y el hilo no se queda esperando si hay
++            string p;
++            Si("las pendientes salen en su orden (la 1 ya se saco: se salta aparte)", q.TomaPendiente(out p, 100) && p == "/m/video1.mp4");
++            int n = 0; while (q.TomaPendiente(out p, 10)) n++;
++            Si("y las demas: video2 y video3 (" + n + ")", n == 2);
++        }
++
++        // LA FUENTE DE UN VIDEO (SalidaNuevaCliente, como la arma LeeVideo): la entrada suave de 20 ms (V3) y el vaciado con el tratamiento del billar (V2)
++        private static byte[] Bytes(float[] x) { byte[] b = new byte[x.Length * 4]; Buffer.BlockCopy(x, 0, b, 0, b.Length); return b; }
++        private static SalidaNuevaCliente Nueva(float ganActual, RocolaOsBillar2Video t)
++        {
++            SalidaNuevaCliente c = new SalidaNuevaCliente("video", NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(SalidaNueva.Tasa, 2), SalidaNueva.Tasa / 50, 10);
++            c.Ganancia = 1f; c.GananciaActual = ganActual; c.Tratamiento = t;
++            return c;
++        }
++        private static void Cliente()
++        {
++            int n = 3000;
++            float[] cc = new float[n * 2]; for (int i = 0; i < cc.Length; i++) cc[i] = 0.5f;   // continua a 0,5: lo que sale es la ganancia que sigue el motor
++            // como lo deja LeeVideo desde el 1-12-2026: nace en 0 y sube con la rampa de 20 ms (882 cuadros) hasta la del video
++            SalidaNuevaCliente c = Nueva(0f, null);
++            c.EscribeDeVideo(Bytes(cc), cc.Length * 4);
++            float[] mezcla = new float[n * 2];
++            int tomo = c.Toma(mezcla, n, 0, false);
++            Si("V3: la fuente del video toma los cuadros que le dieron (" + tomo + ")", tomo == n);
++            Si("V3: el primer cuadro sale casi en cero (" + mezcla[0].ToString("0.0000", CultureInfo.InvariantCulture) + "), sin golpe", mezcla[0] < 0.0015f);
++            Si("V3: a la mitad de la rampa (cuadro 441) va por la mitad (" + mezcla[441 * 2].ToString("0.000", CultureInfo.InvariantCulture) + ": 0,25)", Math.Abs(mezcla[441 * 2] - 0.25f) < 0.01f);
++            Si("V3: a los 20 ms (cuadro 882) ya esta entera (" + mezcla[882 * 2].ToString("0.000", CultureInfo.InvariantCulture) + ": 0,5) y se queda", Math.Abs(mezcla[882 * 2] - 0.5f) < 1e-6f && Math.Abs(mezcla[(n - 1) * 2] - 0.5f) < 1e-6f);
++            bool sube = true; for (int i = 1; i < 882; i++) if (mezcla[i * 2] < mezcla[(i - 1) * 2]) sube = false;
++            Si("V3: la rampa sube sin un solo escalon hacia atras", sube);
++            // lo de antes (nacer con la ganancia del video): de golpe, y la prueba lo ve
++            SalidaNuevaCliente viejo = Nueva(1f, null);
++            viejo.EscribeDeVideo(Bytes(cc), cc.Length * 4);
++            float[] m2 = new float[n * 2]; viejo.Toma(m2, n, 0, false);
++            Si("V3 (lo de antes, nacer en 1: el primer cuadro sale entero, " + m2[0].ToString("0.00", CultureInfo.InvariantCulture) + "): la prueba lo distingue", m2[0] == 0.5f);
++
++            // V2: un video con el tratamiento: al acabar salen 511 cuadros mas (con ceros detras) y nada se pierde
++            RocolaOsBillar2Params p = new RocolaOsBillar2Params();
++            SalidaNuevaCliente b = Nueva(1f, new RocolaOsBillar2Video(p, SalidaNueva.Tasa));
++            float[] sen = new float[4000 * 2]; for (int i = 0; i < 4000; i++) { float v = (float)(0.4 * Math.Sin(2 * Math.PI * 1000.0 * i / SalidaNueva.Tasa)); sen[2 * i] = v; sen[2 * i + 1] = v; }
++            b.EscribeDeVideo(Bytes(sen), sen.Length * 4);
++            long antes = b.EnElAnillo;
++            b.AcabaYSuelta();
++            long despues = b.EnElAnillo;
++            Si("V2: el video con el billar mete en el anillo lo que entro (" + antes + " de 4000) y al acabar, los 511 que le quedaban dentro (" + despues + " = 4511)", antes == 4000 && despues == 4511);
++            SalidaNuevaCliente s0 = Nueva(1f, null);
++            s0.EscribeDeVideo(Bytes(sen), sen.Length * 4); s0.AcabaYSuelta();
++            Si("V2: sin el billar no se añade nada (" + s0.EnElAnillo + ")", s0.EnElAnillo == 4000);
++            // lo que sale del billar es mono: los dos canales iguales, aun con un solo lado
++            float[] izq = new float[4000 * 2]; for (int i = 0; i < 4000; i++) izq[2 * i] = (float)(0.4 * Math.Sin(2 * Math.PI * 1000.0 * i / SalidaNueva.Tasa));
++            SalidaNuevaCliente m = Nueva(1f, new RocolaOsBillar2Video(p, SalidaNueva.Tasa));
++            m.EscribeDeVideo(Bytes(izq), izq.Length * 4); m.AcabaYSuelta();
++            float[] salida = new float[4600 * 2]; int t = m.Toma(salida, 4600, 0, false);
++            double d = 0, pico = 0; for (int i = 0; i < t; i++) { d = Math.Max(d, Math.Abs(salida[2 * i] - salida[2 * i + 1])); pico = Math.Max(pico, Math.Abs(salida[2 * i])); }
++            Si("V2: por la fuente, solo por la izquierda sale igual en los dos canales (" + d.ToString("0.0e+0", CultureInfo.InvariantCulture) + ") y con sonido (pico " + pico.ToString("0.000", CultureInfo.InvariantCulture) + ")", d == 0.0 && pico > 0.15 && t == 4511);
++        }
++    }
++}

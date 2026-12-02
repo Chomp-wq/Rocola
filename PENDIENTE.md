@@ -17,6 +17,7 @@ Escrito el 28-11-2026 y puesto al dia el 1-12-2026 (lo del 30-11 y 1-12 esta en 
    - En los guiones del sistema: nada de `stat` (BusyBox sin el); probarlos con el BusyBox del sistema.
    - Cada idea visual con su interruptor persistente (salvo que el dueno diga otra cosa); todo apagado debe quedar como XP en el cielo.
    - Hablar con el dueno en espanol sencillo, sin jerga.
+   - **Los videos ya no reciben soporte (decision del dueno del 2-12-2026):** nada de mejoras, arreglos ni pruebas nuevas para los videos, y no se retira nada de lo que hay (ver §4b). No proponer trabajo sobre videos.
    - Al terminar algo: commit en la rama (mensaje en espanol) y `git push -u origin claude/modest-carson-fa2v2n`; anotar la decision o el estado en `AGENTS.md` (al principio de la lista, con fecha, cita del dueno y lo hecho).
 7. **Reparto sugerido:** el orquestador lee, decide, reparte y REVISA (capturas, pruebas, diff); el programador escribe el codigo en ramas aparte y entrega con pruebas que fallen con el codigo de antes y pasen con el nuevo. Revisar siempre las capturas de lo visual antes de juntar.
 
@@ -94,6 +95,14 @@ El dueno aprobo hacer «todo lo recomendado» y dejar B3-B7 para despues de ver 
 - **B7** giro de fase fijo para las que no caben; tono parejo con mejores filtros; paso alto de fase minima.
 - **Limpieza que quedo:** ~~`Plataforma/VolumenTeclas.cs` aun tiene el paso de 2 % con amixer como respaldo~~ (retirado el 29-11-2026); `RocolaOs.NocheVideo.cs` sigue en uso por `g102` (filtro de graves de noche en mpv junto a `SalidaNuevaVideo`); la via `FuenteOriginal` de `SpectralTap` y las tripas de `GraveMono`/`SalaLocal` viven en `Codigo/` (requeririan mover la base de ganchos `966740d`); `sistema/rocola/Motor` y `Consola` (programa retirado, solo referencia) todavia tienen la IA vieja (EntrenaIa, IaNueva, MaterialIa, CortesIa): preguntar al dueno si se borran tambien.
 - **Limitaciones conocidas:** dos notas en la misma banda del bajo virtual se siguen mezclando; la copia vecina que llega tarde entra sin pausa; un master muy aplastado no se junta como copia; un dano de pocos bytes dentro del Huffman se marca pero no se tapa; P10 puede no llegar a tiempo en el A4 con canciones largas.
+
+## 4b. Los videos: SIN SOPORTE desde el 2-12-2026 (congelados como estan)
+
+El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no recibiran soporte» (`AGENTS.md`, primera entrada). No hay nada pendiente aqui: esta lista es para que nadie lo retome sin que el lo pida.
+
+- **Se queda como esta:** tocarlos con mpv, su sonido por la salida nueva (`RocolaOs.SalidaNuevaVideo.cs`), su medida de volumen con ffmpeg (`rocola_videos_nivel.txt`), su filtro de noche (`RocolaOs.NocheVideo.cs`, g102), la letra VIDEOS y la bateria `noche-video` (se sigue corriendo mientras pase; si falla por algo propio de los videos, se anota y se le dice al dueno).
+- **No se junto (y no se propone):** el paquete V de la revision del sonido (ganancia estimada para un video sin medir y medida al entrar a la cola; los videos en mono con paso alto y curva con el modo billar, `billar_videos`; entrada suave de 20 ms). Su parche, sin aplicar: `sistema/rocola/Xp/VIDEOS_SIN_SOPORTE/paquete-V-sin-juntar.patch`.
+- **Limitaciones que se quedan:** un video que el repaso de fondo aun no midio suena «a la perilla» (6 a 10 dB sobre las canciones); con el modo billar los videos van en estereo y con su grave; cada video entra de golpe y pierde sus primeros 0,28 s; el video en ventana no existe; la latencia de imagen y voz esta calculada, no medida; el mpv 0.40 del sistema con la tuberia, sin probar; nada de videos probado en el A4 ni en el A10.
 
 ## 5. Lo visual
 
