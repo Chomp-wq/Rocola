@@ -119,6 +119,11 @@ namespace Rocola
         // Lo contestado se queda en la memoria de la sesion como siempre (abrirlo despues: 0 peticiones). Para la cuota: solo lo que alguien esta
         // mirando, una tarjeta como mucho cada 3 s, cada una una vez, nada con 429 ni sin la llave.
         private SearchItem rocolaOsSpTarjetaMirada;
+        // (2-12-2026, C1) el freno de los discos que se quedan elegidos en una pared (g52): separacion y tope por pared abierta
+        internal const int RocolaOsSpElegidoSeparacionMs = 3000, RocolaOsSpElegidoTope = 6;
+        internal static long RocolaOsSpElegidosPedidos;   // (las pruebas y el estado) cuantas veces se pidio un disco por quedarse elegido
+        private long rocolaOsSpUltimoElegidoMs = long.MinValue / 2;
+        private object rocolaOsSpPrevistosDe; private int rocolaOsSpPrevistosEnPared;
         private HashSet<Album> rocolaOsSpTarjetasAdelantadas;
         private long rocolaOsSpUltimoAdelantoMs = long.MinValue / 2;
         internal static long RocolaOsSpAdelantadas;
@@ -552,7 +557,18 @@ namespace Rocola
             if (unchecked(ahora - rocolaOsSpMiradoDesde) < 600) return a;
             if (rocolaOsSpPrevistos == null) rocolaOsSpPrevistos = new HashSet<Album>();
             RocolaOsSpotifyCatalogoDisco d;
-            if (!rocolaOsSpPrevistos.Add(a) || !rocolaOsSpDeDisco.TryGetValue(a, out d) || d.Canciones != null) return a;
+            // (2-12-2026, C1) EL MISMO FRENO QUE EL BUSCADOR (MiraTarjeta: 3 s entre una y otra y un tope por apertura): recorrer una pared de un artista mirando cada
+            // portada 1 s eran unas 60 peticiones a /albums por minuto (una por disco, sin espacio ni tope: cada disco que se queda elegido 0,6 s). Ahora, como mucho una cada 3 s y
+            // 6 por pared abierta; sin llave, frenando (429) o sin red, ninguna. Lo que se salta no se da por pedido (si se queda mirando, sale cuando toque); abrir el disco de
+            // verdad (PONER: g49, EnterAlbum) sigue pidiendolo al momento
+            if (!rocolaOsSpDeDisco.TryGetValue(a, out d) || d.Canciones != null || rocolaOsSpPrevistos.Contains(a)) { rocolaOsSpPrevistos.Add(a); return a; }
+            if (RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.SinRed || !RocolaOsSpotifyCatalogoApi.HayLlave) return a;
+            if (!ReferenceEquals(rocolaOsSpPrevistosDe, rocolaOsSpPared)) { rocolaOsSpPrevistosDe = rocolaOsSpPared; rocolaOsSpPrevistosEnPared = 0; }   // (otra pared, o ninguna: la cuenta vuelve a 0)
+            long hoy = Environment.TickCount64;
+            if (hoy - rocolaOsSpUltimoElegidoMs < RocolaOsSpElegidoSeparacionMs) return a;
+            if (rocolaOsSpPrevistosEnPared >= RocolaOsSpElegidoTope) return a;
+            rocolaOsSpUltimoElegidoMs = hoy; rocolaOsSpPrevistosEnPared++; RocolaOsSpElegidosPedidos++;
+            rocolaOsSpPrevistos.Add(a);
             Action<object, string> listo = delegate (object r, string error)
             {
                 RocolaOs.Encarga("spotify_catalogo:previsto", delegate { RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco); });
