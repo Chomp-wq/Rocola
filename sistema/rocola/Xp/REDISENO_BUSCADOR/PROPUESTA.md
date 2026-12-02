@@ -130,8 +130,25 @@ fábrica; con `ROCOLA_OS` apagado, XP tal cual.
   Pruebas (con el motor, el disco dorado y esto juntos): `buscador2/sugerencias.sh` 32 bien; `buscador2/prueba.sh` 204 bien; `catalogo`
   entera 266 bien (dos escenas puestas al día: `siempre a` por el orden nuevo y `sinanidar` sin el aura); `asistente` 29 bien;
   `--prueba-unica` 381 bien.
-- **2. Spotify** (la consulta corregida, 400 ms, un solo orden, casillas reservadas, memoria de 7 días): EN CURSO.
-- **5. Pruebas**: al juntar la última parte (y una pasada en NativeAOT).
+- **2. Spotify: HECHO y juntado el 2-12-2026** (`RocolaOs/RocolaOs.BuscadorEspera.cs`, ganchos g680-g682; solo con el motor nuevo mandando:
+  con `buscador2=0`, sin `ROCOLA_OS` o mientras su índice no está listo, lo de antes). Lo del disco sale al instante; a Spotify se le pregunta
+  UNA vez por consulta, a los 400 ms de la ÚLTIMA tecla y con lo escrito ya completado y corregido (la pregunta pendiente de una letra anterior
+  se cancela); mientras contesta, hasta 4 casillas reservadas «BUSCANDO EN SPOTIFY» detrás de tus aciertos fuertes (relevancia ≥ la mejor − 0,2 y
+  ≥ 0,5; hasta 6) y «N resultados · y Spotify…» arriba; al llegar, lo mejor de Spotify ocupa ESAS casillas y nada de lo que se veía se mueve;
+  si falla, las casillas se van. Un solo orden con `RocolaOsBuscador2.Puntua` (el puesto en la respuesta hace de fama), sin lo dudoso; un
+  artista de Spotify entra aunque su nombre no contenga lo escrito y, si lo escrito es un artista de Spotify, van él y enseguida sus canciones.
+  La memoria de respuestas dura 7 días y lo contestado va al diccionario. Decisión al juntar: con la respuesta ya en memoria el orden sigue la
+  misma traza que al llegar (tus aciertos fuertes, lo mejor de Spotify y lo demás por puntos con LO TUYO ANTES a igual relevancia: una canción
+  tuya nunca pedida, de fama 0, ya no queda detrás de las diez de Spotify), y al volver de una pared o de un disco se da la misma lista.
+- **5. Pruebas: HECHAS** con las cuatro partes juntas (JIT, 4 núcleos): `--prueba-buscador-spotify` 10 bien; `catalogo` entera 298 bien
+  (escenas nuevas `espera`, `espera1080`, `viejo`, `artistaspot`; `fallos` y `cargando` van con `buscador2=0`); `buscador2/prueba.sh` 204;
+  `sugerencias.sh` 32; `asistente` 29 (`pide` y `sinletra` puestas al día: una búsqueda solo de Spotify ya no empieza por una canción sino por
+  el artista y su disco); `--prueba-unica` 381. En NativeAOT (16,5 MB, sin avisos de IL ni de AOT): `--prueba-unica` 381 y
+  `--prueba-buscador-spotify` 10. Ojo: con la máquina muy cargada las escenas que comparan capturas dan fallos falsos (el cielo animado de
+  detrás cae en otro instante). Sin probar: un fallo de Spotify (401, 503, 429) con el motor nuevo en una escena propia; nada con Spotify ni
+  Soloist reales; nada en el A4 ni en el A10.
+- **Queda para una segunda vuelta** (solo si el dueño lo pide): B9, el catálogo con las canciones más escuchadas de cada artista; y del disco
+  dorado, el borde dorado del panel de la lista y la fila elegida en dorado.
 
 ## Sin comprobar
 Qué tan bien ordena Spotify las canciones de cada artista; las latencias reales; lo que cuesta el índice con el catálogo entero en el A4/A10

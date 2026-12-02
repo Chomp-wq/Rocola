@@ -123,14 +123,18 @@ for e in $escenas; do
   pide)
     # GUIA 1, «Pedir una cancion de Spotify»: abre el buscador, escribe «inventad», las tarjetas (la cancion de Spotify sin credito: la
     # moneda; VERDE sin credito no pide; el artista que solo esta en Spotify), la moneda, VERDE: la pide y lo logra
+    # (2-12-2026, el buscador nuevo con Spotify en un solo orden: RocolaOs.BuscadorEspera.cs) las tarjetas de «inventad» ya no empiezan por una
+    # cancion: van el artista, el disco «Canciones Inventadas» y, en la 2.a fila, dos canciones. Las derechas acaban en el disco (arriba a la
+    # derecha): ABAJO baja a una cancion (sin credito: la moneda; VERDE no pide), ARRIBA e IZQUIERDA pasan por el disco al artista, ABAJO a la
+    # otra cancion, la moneda y VERDE
     apifalsa $e; d=$(datos $e encendido)
-    abre $e "$d" "$(guia 6 0),11.5:27+38,$(escribe 13 inventad),$(derechas 16 14),20:13,21.5:37,23:39,24.5:67,26.5:13" 31 ROCOLA_OS=1 \
+    abre $e "$d" "$(guia 6 0),11.5:27+38,$(escribe 13 inventad),$(derechas 16 14),18.5:40,20:13,21.2:38,21.8:37,23.2:40,24.5:67,26.5:13" 31 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 10.8 guia1-abre-el-buscador),$(cap 12.6 guia1-escribe),$(cap 19.6 guia1-sin-creditos),$(cap 22.6 guia1-artista-de-spotify),$(cap 26.2 guia1-pidela),$(cap 27.5 guia1-logro)"
     espera $e; o="$W/$e"
     si "pide: sale con 0" test "$(cat $o/salio)" = 0
     si "pide: la guia 1 empezo" contiene "$(bit $d)" "guia de Spotify 4 (Pedir una canción de Spotify)"
     p=$(pasos $d); echo "   pasos: $p"
-    si "pide: los pasos en orden (abre, escribe; al pasar por el artista, la moneda; el artista, la moneda, pidela)" test "$p" = "Abre el buscador|Escribe el nombre|Un artista de Spotify|Mete una moneda|Un artista de Spotify|Mete una moneda|Pídela con VERDE"
+    si "pide: los pasos en orden (abre, escribe; al pasar, el artista y el disco; la cancion sin credito: la moneda; el disco, el artista, la otra cancion: la moneda, pidela)" test "$p" = "Abre el buscador|Escribe el nombre|Un artista de Spotify|Un disco de Spotify|Mete una moneda|Un disco de Spotify|Un artista de Spotify|Mete una moneda|Pídela con VERDE"
     si "pide: VERDE sin credito no pidio; con la moneda, una pedida (COBRADA: $(cobradas $d))" test "$(cobradas $d)" = 1
     si "pide: lo logro (pidio una de Spotify)" contiene "$(bit $d)" "guia de Spotify 4: lo logro (pidio una de Spotify)" ;;
   letra)
@@ -151,7 +155,8 @@ for e in $escenas; do
     # (revision) GUIA 2 SIN LA LETRA ♫ (el modo y la llave de la API, sin la cuenta: no hay letra ♫): «Aun no hay letra ♫» manda al buscador
     # con ROJO+ARRIBA y sigue como la guia 1 (con su numero de paso, no «SIGAMOS»): «inventad», una cancion de Spotify, la moneda, VERDE
     apifalsa $e; d=$(datos $e encendido)
-    abre $e "$d" "$(guia 6 1),12:27+38,$(escribe 13 inventad),$(derechas 16 14),20.5:67,22.5:13" 26 ROCOLA_OS=1 \
+    # (2-12-2026) con el orden nuevo las derechas acaban en un disco: ABAJO (18,5 s) baja a una cancion, como en la escena pide
+    abre $e "$d" "$(guia 6 1),12:27+38,$(escribe 13 inventad),$(derechas 16 14),18.5:40,20.5:67,22.5:13" 26 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 11.6 guia2-sin-letra),$(cap 15.5 guia2-sin-letra-escribe),$(cap 20 guia2-sin-letra-moneda),$(cap 22.2 guia2-sin-letra-pidela),$(cap 23.5 guia2-sin-letra-logro)"
     espera $e; o="$W/$e"
     si "sinletra: sale con 0" test "$(cat $o/salio)" = 0
