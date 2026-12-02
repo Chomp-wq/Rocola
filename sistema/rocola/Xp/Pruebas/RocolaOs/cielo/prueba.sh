@@ -92,7 +92,7 @@ if [[ " $partes " == *" ganchos "* ]]; then
   si "ganchos.py: TODO BIEN ($(grep -o '[0-9]* archivos comparados con [0-9a-f]* ([0-9]* con ganchos)' "$W/ganchos.txt"))" test $r = 0 -a "$(tail -1 "$W/ganchos.txt")" = "TODO BIEN"
   si "ganchos.py: los 20 del cielo (g120-g139) en el manifiesto" test "$(grep -cP '^g1[23][0-9]\t' "$XP/RocolaOs/GANCHOS.tsv")" = 20
   (cd "$XP" && python3 Pruebas/Tarjeta/guiones/diff-xp.py --sin-ganchos $(ls Codigo)) > "$W/diff-xp.txt" 2>&1
-  si "diff-xp.py --sin-ganchos: $(grep '^TOTAL' "$W/diff-xp.txt") (la base: 14000 / 4202 / 125 desde el derribo de la ventana de ajustes de XP, 1-12-2026; antes 11526 / 4695 / 135 desde la fase 2 del borrado)" contiene "$W/diff-xp.txt" "TOTAL: 14000 lineas quitadas, 4202 puestas (125 sin marca)"
+  si "diff-xp.py --sin-ganchos: $(grep '^TOTAL' "$W/diff-xp.txt") (la base: 15121 / 4168 / 132 desde la limpieza del codigo muerto, 2-12-2026: 1 155 lineas menos en Codigo/, 34 de ellas de traduccion, y 8 lineas en blanco o de llave que al quitar bloques el diff empareja de otro modo; antes 14000 / 4202 / 125 desde el derribo de la ventana de ajustes de XP)" contiene "$W/diff-xp.txt" "TOTAL: 15121 lineas quitadas, 4168 puestas (132 sin marca)"
 fi
 
 # ---------------------------------------------------------------- orden
