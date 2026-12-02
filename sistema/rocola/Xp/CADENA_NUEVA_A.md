@@ -389,6 +389,33 @@ y las senales de `mejoras.py`, y las escenas `a441e noche2 espera copiase` con l
 | espera | con la rocola callada y sin el repaso, espero 155 ms en NativeAOT (2412 en JIT, la primera medida del programa) y empezo con su ganancia medida, a -18,0 LUFS (ffmpeg); con el tope en 1 ms, la estimacion y lo dice |
 | copiase | dos copias (128 y 320 kbps) y una «(En vivo)»: al pedir la peor sono la de 320 con su medida (agudos de 16,5 a 19 kHz a -4,8 dB de los de 4-8 kHz en lo que sono; la de 128 corta en 15 kHz), lo que suena es la pedida (su ruta y su disco), la otra copia no entra detras (sin cobrar) y la «(En vivo)» si; rocola_copias.txt de 12 campos |
 
+## Retoques del 1-12-2026 (M1 y M3: la medida)
+
+**M1. El «canal invertido» se decide con más cuidado.** Con el modo billar la canción se hace mono, (L + R)/2, y equivocarse en cualquiera de los
+dos sentidos borra la voz. Antes bastaba con que la correlación del grave (bajo 150 Hz) entre izquierda y derecha fuera de −0,6 o menos; hay
+grabaciones raras (falso estéreo, masters con el grave desfasado) con el grave en contrafase y la voz en fase, y voltear ahí es lo que NO hay que
+hacer. Ahora (`RocolaOsCrudo.Arreglos`, `RocolaOs.Medida.cs`) se voltea solo si ADEMÁS la suma de izquierda por derecha de toda la canción es
+negativa (`eLR < 0`: el lado gana al centro en toda la banda). Lo ya medido con el criterio viejo (`RocolaOsInvertidoRevisa`, en
+`RocolaOs.MedidaFicha.cs`, una pasada única al acabar de leer las dos tablas): una ficha de MP3 con análisis (bit nuevo `ConAna`; en una ficha
+de antes se deduce de que el análisis dejó algo suyo, porque `LadoDb` vale 0 de fábrica y «sin LadoDb» no es «LadoDb ≤ 0») marcada invertida con
+`LadoDb ≤ 0` se corrige y se escribe corregida, y sus medidas de la A y de la B (la B se midió con el canal volteado) que dicen invertida se
+quitan de la tabla: se vuelven a pedir (el repaso de fondo y la medida al entrar a la cola) y salen sin voltear; la bitácora de la medida apunta
+cuántas fichas y cuántas medidas. No hay bucle: la medida nueva trae `Invertido = false` y la regla solo mira a las que dicen que sí; mientras el
+renglón viejo siga en el archivo se vuelve a quitar en memoria en cada arranque (sin escribir nada) hasta que la medida nueva lo deje atrás.
+Prueba: `--prueba-cadena-nueva invertido` (14 comprobaciones; con el criterio de antes fallan 2: el grave en contrafase con la voz en fase daba
+«invertido», y su medida entera también).
+
+**M3. La etiqueta LAME con el CRC malo también vale si todo lo demás cuadra** (`RocolaOsGapless.Lame`, `RocolaOs.CadenaNuevaMp3.cs`). Hay
+programas que retocan la etiqueta (ReplayGain, arreglar la cabecera VBR) sin rehacer su CRC, y mpg123 y ffmpeg ni lo miran; descartarla dejaba la
+canción «sin marca» (con sus 1 105 cuadros de delante y el relleno del final: un hueco de unos 25 ms entre pistas de un disco continuo). Ahora con
+el CRC malo la marca se acepta si el retraso es de 3 000 muestras o menos y los cuadros y la música son mayores que cero, queda señalada
+(`CrcMalo`, y el texto «LAME (CRC malo)») y `Cuadra` (dos cuadros de margen contra el archivo) sigue decidiendo si se usa. Los demás sitios que
+leen la etiqueta en `RocolaOs/` (`RocolaOs.MedidaMp3.cs`) usan esta misma función o no miran su CRC. Prueba: `--prueba-cadena-nueva crcmalo` (8
+comprobaciones con un MP3 de 44,1 kHz y otro MPEG-2: el CRC estropeado a mano sale «LAME (CRC malo)» y con los mismos cuadros que el intacto; con
+la cuenta de cuadros falseada no se usa; con un retraso de 4 000 muestras no se acepta). EFECTO REAL: los MP3 MPEG-2 en mono que escribe ffmpeg
+traen su etiqueta con el CRC malo; con la regla de antes salían con 1 105 muestras de más delante y con la nueva sin ellas (error −80,7 dB contra
+el WAV original y desfase 0; antes, desfase 1 105). Por eso 2 de las 26 huellas de `hashcadena` cambian en ese caso (ver «Lo no comprobado»).
+
 ## Lo no comprobado y lo que queda
 
 - Nada en el A4 ni oido; ni con musica de verdad, ni con Spotify ni Soloist reales.

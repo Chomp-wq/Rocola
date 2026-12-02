@@ -295,6 +295,26 @@ TODO BIEN (sin ganchos nuevos).
 | cpu | ms de procesador por segundo de musica (NativeAOT, aqui, la mejor de 3; con otros agentes en la maquina, de una vuelta a otra cambia hasta 1 ms) | de dia 1,9-2,4; en la bajada de la noche 3,4-3,8; con el bajo virtual por bandas 3,4-5,0 (el de antes, medido igual en las mismas vueltas: 3,0-4,0); todo 4,4-5,4 (antes 3,9-4,9): 0,2 a 0,5 % de un nucleo. El diseno con el bajo, 17-33 ms una vez (de fondo; antes 7-12) |
 | hoja | la rocola fuera de pantalla: Ctrl+F4, la pestana, una lectura, dBA, el paso alto, tocar las bandas, «Pares» del bajo virtual; desde el 28-11-2026 sale siempre con ROCOLA_OS (la cadena nueva es la unica) | 11 de 11 |
 
+## Retoques del 1-12-2026 (M2 y M4: la afinación y el bajo virtual de noche)
+
+**M2. La ponderación A y C de la afinación con el celular es la efectiva para ESTE ruido** (`RocolaOsBillar2Afinacion.Ponderacion`,
+`RocolaOs.Billar2Curva.cs`). La tabla de antes tenía la curva en el CENTRO de cada banda, pero el celular pondera un ruido rosa de UNA octava (el
+de `PruebaBanda.Generador`: el rosa de Paul Kellet por dos paso-banda RBJ de una octava en serie) y, como la curva A es muy empinada en el
+grave, lo que de verdad le quita a la banda es menos. Valores nuevos (dB, 63 Hz a 8 kHz): A −24,1 · −15,1 · −8,2 · −3,1 · −0,1 · +1,1 · +0,9 ·
+−1,0 (antes −26,2 · −16,1 · −8,6 · −3,2 · 0 · +1,2 · +1,0 · −1,1: con dBA el 63 Hz del local salía 2,1 dB de más y el 125 Hz, 1 dB); C −0,9 ·
+−0,2 · 0 · 0 · 0 · −0,2 · −0,9 · −2,9. `--prueba-billar2 afinacion` los RECALCULA (la respuesta del generador al cuadrado por |paso-banda|⁴,
+integrada cada 0,5 Hz con las curvas A y C de IEC 61672) y exige ±0,15 dB (la peor diferencia: 0,04 dB).
+
+**M4. De noche, el bajo virtual baja lo mismo que los graves** (`RocolaOsBillar2Tramo`, `RocolaOs.Billar2Etapa.cs`). El modo noche quita graves
+(`SalaLocal.GravesNocheDb`: 8 dB de fábrica de noche y 12 de madrugada, con su rampa de una hora) con un estante de 120 Hz que casi no toca los
+armónicos del bajo virtual (100 a 320 Hz): de noche seguía casi entero. Ahora lo que el bajo virtual suma en cada bloque (~86 ms) se multiplica por
+10^(−G/20), con G leído UNA vez por bloque; el estado del bajo virtual y lo que entrega a sus filtros siguen siendo los sin bajar (solo se escala lo
+que se suma al espectro del bloque). Solo en la cadena que SUENA: el tramo recibe `gravesNoche` (un `Func<double>`) y la armada para MEDIR le pasa
+`null`, así la medida de la canción es la de día y no cambia con la noche puesta. Con G = 0 sale bit a bit lo de antes. Con la rampa de una hora el
+escalón entre bloques es de 0,0002 dB. Prueba: `--prueba-billar2 bajonoche` (6): G = 0 idéntico bit a bit, sin bajo virtual no cambia nada, con
+8 dB lo que suma el bajo queda 8,00 dB más bajo y lo demás igual (6,8e−8 del pico), y lo que sale para medir es idéntico con 8 dB puestos mientras la
+que suena sí cambia.
+
 ## 8. Lo no probado
 
 - NADA se oyo. Nada en el billar ni en el A4: ni el paso alto en sus bocinas (80 Hz es un supuesto hasta medir donde dejan de sonar), ni la
