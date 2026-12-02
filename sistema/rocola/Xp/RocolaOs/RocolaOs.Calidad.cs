@@ -544,7 +544,7 @@ namespace Rocola
             try { FileInfo fi = new FileInfo(path); if (!fi.Exists || fi.Length != p.Bytes || fi.LastWriteTimeUtc.Ticks != p.FechaTicks) return null; }
             catch { return null; }
             RocolaOsFuenteCalidad f = new RocolaOsFuenteCalidad(this, path, p);
-            Interlocked.Increment(ref RocolaOsCalidad.DesdeSpotify); RocolaOsCalidad.Cambio();
+            Interlocked.Increment(ref RocolaOsCalidad.DesdeSpotify); RocolaOsSpotifyDiario.Sustituida(); RocolaOsCalidad.Cambio();   // (el diario, 2-12-2026)
             RocolaOsCalidad.Apunta("suena desde Spotify: " + Path.GetFileName(path) + " -> " + p.Uri + (p.Verif == 1 ? " (confirmada)" : " (la forma, por mirar)"));   // (2-12-2026, N13: sin el «; sin medir»: las medidas por pareja ya no se llenan desde el 30-11, el nivel lo dice la cadena nueva)
             return f;
         }
@@ -633,7 +633,7 @@ namespace Rocola
             // (2-12-2026, N9) si la pareja no empezo a sonar con Soloist sano (o Soloist la rechazo), una sesion con fallo para esa pareja, guardada en la
             // tabla (solo una vez por sesion): a la tercera ya no se sustituye
             if (dePareja && f.Par != null && f.Par.Id != null && RocolaOsCalidad.FalloContado.TryAdd(f.Ruta, 0)) RocolaOsCalidad.Encola(new RocolaOsCalidad.FalloDePareja { Ruta = f.Ruta, Id = f.Par.Id });
-            Interlocked.Increment(ref RocolaOsCalidad.AlMp3); RocolaOsCalidad.Cambio();
+            Interlocked.Increment(ref RocolaOsCalidad.AlMp3); RocolaOsSpotifyDiario.AlMp3(); RocolaOsCalidad.Cambio();   // (el diario, 2-12-2026)
             double desde = desdeSeg >= 10.0 ? desdeSeg : 0.0;
             RocolaOsCalidad.Apunta("vuelve a tu MP3: " + Path.GetFileName(f.Ruta) + " (" + motivo + "), " + (desde > 0 ? "desde " + desde.ToString("0.0", CultureInfo.InvariantCulture) + " s" : "desde el principio"));
             Track t = nowPlaying.Song;

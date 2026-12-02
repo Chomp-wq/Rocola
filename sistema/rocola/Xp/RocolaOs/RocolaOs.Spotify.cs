@@ -82,6 +82,10 @@ namespace Rocola
         internal double SegundosSonados;
         internal double RecortadoSeg;              // (27-11-2026) el silencio digital del principio que spotify_arranque quito: no es sonido que Soloist se comiera
         internal bool Rematada;                    // (el hilo de Spotify ya la remato: pausa, credito, bitacora)
+        // (2-12-2026, el diario: RocolaOs.SpotifyDiario.cs) lo que la fuente midio para contar: el silencio entregado antes del primer sonido y lo que
+        // tardo en salir el primer sonido desde que XP abrio la cancion (-1: no sono); y si es una tuya sustituida (no se cobro como de Spotify)
+        internal int SilencioAntesMs = -1, SuenaTrasMs = -1;
+        internal bool Sustituida;
         internal bool Reintentada;                 // (play se mando otra vez a los 4 s)
         // (22-11-2026, la cola que perdia canciones en el A4) LA «COPIA»: Soloist puede tocar la misma cancion con otra uri (Spotify la enlaza a
         // otra edicion del mismo disco, un recopilatorio, la de otro pais). Con el mismo titulo y artista (sin acentos ni mayusculas) y la duracion
@@ -380,6 +384,8 @@ namespace Rocola
             RocolaOsSpotifyAnillo a = Anillo;
             if (!a.Abre()) Apunta("el anillo no se pudo abrir: " + a.UltimoError + " (se reintenta cada segundo)");
             if (AdelantoApagado) Apunta("el play adelantado esta apagado (" + ArchivoSinAdelanto + "): el play al abrir la fuente, como antes");   // (lee tambien si el archivo ya caduco)
+            RocolaOsSpotifyDiario.Carga();   // (2-12-2026, el diario: aqui, en su hilo; lo que se conto antes de leerlo se junta con lo guardado)
+            long ultimoDiarioMs = Environment.TickCount64;
             while (!parar)
             {
                 long ahora = Environment.TickCount64;
@@ -403,6 +409,7 @@ namespace Rocola
                     else if (!presente && presenteAntes) a.Late(false, LatenciaUs);
                     presenteAntes = presente;
                     if (ahora - ultimoEstadoMs >= 1000) { ultimoEstadoMs = ahora; EscribeEstado(); VaciaBitacora(); }
+                    if (ahora - ultimoDiarioMs >= 60000) { ultimoDiarioMs = ahora; RocolaOsSpotifyDiario.Guarda(); }   // (2-12-2026, el diario: como mucho una vez por minuto, y solo si algo cambio)
                 }
                 catch (Exception ex) { RocolaOs.Falla(Nombre, "hilo de Spotify", ex); UltimoError = ex.Message; }
                 // (24-11-2026, revision de mejoras) con ninguna pedida viva ni nada en cola, 250 ms (los eventos de Soloist y las pedidas ya
@@ -422,6 +429,7 @@ namespace Rocola
             // devuelta (SIGSEGV al cerrar). Se retira (lector_presente 0; Toma ya no ve nada) y el mapa se va con el programa.
             try { a.Late(false, 0); a.Cierra(); } catch { }
             EscribeEstado();
+            RocolaOsSpotifyDiario.Guarda();   // (2-12-2026, el diario) al cerrarse la rocola
         }
 
         // ---------- SOLOIST VIVO PERO SORDO (24-11-2026, revision de mejoras) ----------
@@ -492,7 +500,8 @@ namespace Rocola
                 File.Move(ruta + ".n", ruta, true);
             }
             catch (Exception ex) { UltimoError = "no se pudo pedir el reinicio de Soloist: " + ex.GetType().Name; Apunta(UltimoError); ultimoReiniciaMs = ahora; reiniciaPedido = true; return; }
-            reiniciaPedido = true; ultimoReiniciaMs = ahora; reiniciosHoy++; sinSesionDesdeMs = 0; Volatile.Write(ref NoEmpezoSeguidas, 0);
+            reiniciaPedido = true; ultimoReiniciaMs = ahora; reiniciosHoy++; RocolaOsSpotifyDiario.Reinicio();   // (2-12-2026, el diario)
+            sinSesionDesdeMs = 0; Volatile.Write(ref NoEmpezoSeguidas, 0);
             reiniciaHay = true; Volatile.Write(ref reiniciaMiradoMs, ahora);   // (2-12-2026: PuedePedir ve el archivo al momento; lo de «congelado» sigue hasta que conteste o se reconecte)
             Apunta("SOLOIST VIVO PERO SORDO: " + motivo + "; se pide al vigilante reiniciarlo (archivo reinicia; " + reiniciosHoy.ToString(CultureInfo.InvariantCulture) + " de " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " hoy)");
         }
@@ -1243,7 +1252,7 @@ namespace Rocola
             string s = Estado.Status;
             if (motivo == RocolaOsSpotifyPeticion.OtraCancion && (s == "playing" || s == "buffering") && !string.IsNullOrEmpty(Estado.ItemUri))
             {   // lo que empezo en su lugar no lo pidio la rocola (un celular, autoplay, la cola de Spotify): la pausa de abajo lo calla
-                Interlocked.Increment(ref NoPedidas);
+                Interlocked.Increment(ref NoPedidas); RocolaOsSpotifyDiario.NoPedida();   // (2-12-2026, el diario)
                 Apunta("NO PEDIDO: Soloist paso a «" + LimpiaTexto(Estado.ItemUri, 80) + "» (" + LimpiaTexto(Estado.ItemNombre, 80) + ") sin que la rocola lo pidiera: pausa, no suena ni se cobra");
             }
             if (motivo != RocolaOsSpotifyPeticion.SinSesion && (s == "playing" || s == "buffering")) { PausaNuestra(); }
@@ -1435,6 +1444,7 @@ namespace Rocola
             if (p.Devolver)
             {
                 Interlocked.Increment(ref Devueltas);
+                if (!p.Sustituida) RocolaOsSpotifyDiario.Remata(true, p.FinMotivo, false, -1, -1);   // (2-12-2026, el diario)
                 Apunta("DEVUELTA " + p.Uri + " (" + p.Titulo + "): " + RocolaOsSpotifyPeticion.Motivos[p.FinMotivo] + ", sono " + seg + " s" + extra
                     + (p.DevueltaPorMitad ? ": NO LLEGO A LA MITAD (iba en el s " + Seg(p.EnCancionMs) + " de " + Seg(Volatile.Read(ref p.DuracionMs)) + ")" : "") + ": se devuelve el credito");
                 // (2-12-2026, N5) si el encargo no se pudo hacer (la rocola ya sin ventana: un cierre, un reinicio por SIGUSR1) el credito NO se pierde en
@@ -1448,6 +1458,8 @@ namespace Rocola
             else
             {
                 if (p.SegundosSonados > 0) Interlocked.Increment(ref Sonadas);
+                // (2-12-2026, el diario) entera = acabo bien; si no, «otra» (saltada, cierre, un corte ya pasada la mitad). Una retomada no mide el arranque
+                if (!p.Sustituida) RocolaOsSpotifyDiario.Remata(false, p.FinMotivo, p.FinMotivo == RocolaOsSpotifyPeticion.Termino, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);
                 Apunta("acabo " + p.Uri + " (" + p.Titulo + "): " + RocolaOsSpotifyPeticion.Motivos[p.FinMotivo] + ", sono " + seg + " s" + extra);
             }
         }
@@ -1548,6 +1560,7 @@ namespace Rocola
                 FaseVigilante = LeeFaseVigilante();
                 sb.Append("vigilante=").Append(FaseVigilante).Append('\n');
                 sb.Append("anillo=").Append(Anillo != null && Anillo.Abierto ? 1 : 0).Append('\n');
+                sb.Append(RocolaOsSpotifyDiario.EstadoHoy());   // (2-12-2026, el diario: lo de hoy, «dia_*=»; el buzon sube este archivo tal cual)
                 sb.Append("error=").Append((UltimoError ?? "").Replace('\n', ' ')).Append('\n');
                 string t = sb.ToString();
                 if (t == estadoEscrito) return;

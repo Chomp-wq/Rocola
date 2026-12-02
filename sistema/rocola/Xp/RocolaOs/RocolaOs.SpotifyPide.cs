@@ -201,7 +201,7 @@ namespace Rocola
             if (r == AddResult.Added)
             {
                 RocolaOsSpotifyPublicaSiguiente();   // (rapido-spotify: por si es la siguiente, sin esperar al latido)
-                Interlocked.Increment(ref RocolaOsSpotify.Cobradas);
+                Interlocked.Increment(ref RocolaOsSpotify.Cobradas); RocolaOsSpotifyDiario.Pedida();   // (2-12-2026, el diario)
                 int puesto = queue.IndexOf(it) + 1;   // 0: ya suena
                 RocolaOsSpotify.Apunta("COBRADA " + p.Uri + " «" + (p.Titulo ?? "") + "» de «" + (p.Artista ?? "") + "»: 1 credito, "
                     + (puesto > 0 ? "turno " + puesto.ToString(CultureInfo.InvariantCulture) + " en la cola" : "suena ya") + "; quedan " + credits.ToString(CultureInfo.InvariantCulture) + " creditos"

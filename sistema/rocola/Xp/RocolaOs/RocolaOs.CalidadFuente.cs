@@ -43,7 +43,7 @@ namespace Rocola
             {
                 rocola = r; Ruta = ruta; Par = p; Uri = p.Uri;
                 sp = new RocolaOsFuenteSpotify(Uri, System.IO.Path.GetFileNameWithoutExtension(ruta), p.DurSpMs);
-                sp.SinDevolver = true;
+                sp.SinDevolver = true; sp.EsSustituida = true;   // (2-12-2026, el diario)
                 hz = sp.WaveFormat.SampleRate;
                 // (30-11-2026, revision) sin MedidorBs1770: su resultado ya no lo lee nadie (la medida nueva de la V1)
                 // (2-12-2026, N12) con 3 intentos sin decidir (la forma de tu MP3 no se pudo medir o no dio para decidir) ya no se vuelve a leer el MP3 entero

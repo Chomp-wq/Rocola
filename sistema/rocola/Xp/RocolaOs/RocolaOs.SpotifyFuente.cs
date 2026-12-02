@@ -84,6 +84,7 @@ namespace Rocola
             // (calidad_spotify, la sustitucion invisible: RocolaOs.CalidadFuente.cs) una de tus canciones que suena desde Spotify NO se cobro
             // como de Spotify: si falla, su credito no se devuelve (suena tu MP3 en su lugar). Se pone antes de la primera lectura.
             internal bool SinDevolver;
+            internal bool EsSustituida;     // (2-12-2026, el diario) la de una tuya que suena desde Spotify (la pone RocolaOs.CalidadFuente.cs): no cuenta como pedida de Spotify
             // (22-11-2026, spotify_eq y spotify_brillo: RocolaOs.SpotifyEq.cs) el corte de agudos de lo que llega, para su huella; null: como antes
             internal long CuadrosSonido { get { return Interlocked.Read(ref cuadrosSonido); } }   // lo que de verdad llego de Soloist
             internal bool Terminada { get { return acabada; } }                                    // (la lee el mismo hilo que lee)
@@ -144,6 +145,7 @@ namespace Rocola
                     p = ya ?? new RocolaOsSpotifyPeticion(uri, titulo, duracionCatalogoMs);
                     if (desdeMs > 0) { p.DesdeMs = desdeMs; p.SeekMs = desdeMs; Volatile.Write(ref p.PosicionMs, desdeMs); }
                     inicioMs = ultimoSonidoMs = ahora;
+                    if (EsSustituida) p.Sustituida = true;   // (2-12-2026, el diario)
                     recortaSilencio = desdeMs <= 0 && RocolaOsSpotifyArranque.Va;   // (27-11-2026: no una retomada)
                     if (a != null && ya == null) a.Tira();
                     if (cerrada)
@@ -204,6 +206,9 @@ namespace Rocola
                         if (Interlocked.Read(ref cuadrosSonido) == 0)
                         {
                             Interlocked.Exchange(ref silencioAntes, Interlocked.Read(ref cuadrosEntregados));
+                            // (2-12-2026, el diario) dos numeros en la pedida (nada de listas ni de E/S aqui): el silencio que ya se entrego y lo que paso desde que XP la abrio
+                            Volatile.Write(ref p.SilencioAntesMs, (int)Math.Min(int.MaxValue, Interlocked.Read(ref cuadrosEntregados) * 1000 / Math.Max(1, hz)));
+                            Volatile.Write(ref p.SuenaTrasMs, (int)Math.Min(int.MaxValue, Math.Max(0, ahora - inicioMs)));
                             subdesbAlSonar = a.Subdesbordes;
                         }
                         Interlocked.Add(ref cuadrosSonido, n);

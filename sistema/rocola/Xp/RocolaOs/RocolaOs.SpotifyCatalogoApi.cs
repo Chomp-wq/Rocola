@@ -812,7 +812,7 @@ namespace Rocola
                 {
                     HttpRequestMessage q = new HttpRequestMessage(HttpMethod.Get, Base + ruta);
                     q.Headers.TryAddWithoutValidation("Authorization", "Bearer " + llave);
-                    Interlocked.Increment(ref peticiones); Interlocked.Increment(ref contador); ApuntaPeticion();
+                    Interlocked.Increment(ref peticiones); Interlocked.Increment(ref contador); ApuntaPeticion(); RocolaOsSpotifyDiario.Api();   // (el diario, 2-12-2026)
                     // (A3) lo que alguien espera (busquedas, discos, paredes: reintenta) vale 6 s en total; lo de fondo, lo de siempre (15 s)
                     using (CancellationTokenSource tope = reintenta ? new CancellationTokenSource(TopeEsperaMs) : null)
                         r = tope != null ? Http.Send(q, tope.Token) : Http.Send(q);
@@ -895,6 +895,7 @@ namespace Rocola
             // (23-11-2026, revision) nunca acorta un plazo que ya corre (un 429 corto no deshace uno de una hora)
             long nuevo = Environment.TickCount64 + seg * 1000L;
             Interlocked.Exchange(ref ultimo429Unix, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());   // (A9)
+            RocolaOsSpotifyDiario.Api429();   // (2-12-2026, el diario)
             if (nuevo < Volatile.Read(ref frenaHastaMs)) return;
             Volatile.Write(ref frenaHastaMs, nuevo);
             frenaRazon = razon;
