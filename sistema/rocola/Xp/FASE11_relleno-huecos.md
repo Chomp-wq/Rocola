@@ -117,3 +117,4 @@ y −127 dB con NLayer; el relleno pone algo en las que traen huecos; en la de M
 - MPEG-2 y 2.5 (22 kHz y menos, típicos de los de 32 a 64 kbps) no se miden ni se rellenan.
 - El costo en el A4 es una estimación.
 - Con el modo billar no cambia nada (el billar no decide R1); el dueño decide si va con él.
+- (2-12-2026, F2) `huecos_mide` solo repasa la biblioteca si esta encendido `agudos_mp3` o `relleno_huecos`; la regla de las copias mide a demanda. Ver CADENA_NUEVA_A.md, «Menos trabajo de fondo».

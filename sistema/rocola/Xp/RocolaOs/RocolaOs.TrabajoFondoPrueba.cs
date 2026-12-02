@@ -338,6 +338,7 @@ namespace Rocola
                 return o.ToArray();
             }
         }
+        private static bool Truena(byte[] gz) { try { DescomprimeAntes(gz); return false; } catch (InvalidDataException) { return true; } }
         private static void Catalogo()
         {
             Random r = new Random(7);
@@ -354,10 +355,10 @@ namespace Rocola
             string e3; byte[] d3 = Form1.RocolaOsPgDescarga.Descomprime(g3, out e3);
             byte[] g4 = (byte[])gz.Clone(); BitConverter.GetBytes((uint)(crudo.Length + 1000)).CopyTo(g4, g4.Length - 4);
             string e4; byte[] d4 = Form1.RocolaOsPgDescarga.Descomprime(g4, out e4);
-            Es(d3 != null && d3.AsSpan().SequenceEqual(crudo) && d4 != null && d4.AsSpan().SequenceEqual(crudo), "F8 con el tamano del final mas chico o mas grande que el de verdad, el respaldo da lo mismo que antes", (e3 ?? "") + (e4 ?? ""));
+            Es(d3 == null && d4 == null && Truena(g3) && Truena(g4), "F8 con el tamano del final mentiroso (mas chico o mas grande) pasa lo de antes: el gzip se rechaza (.NET comprueba ese tamano al acabar)", (e3 ?? "") + " / " + (e4 ?? ""));
             byte[] g5 = (byte[])gz.Clone(); BitConverter.GetBytes(0xFFFFFFF0u).CopyTo(g5, g5.Length - 4);
             string e5; byte[] d5 = Form1.RocolaOsPgDescarga.Descomprime(g5, out e5);
-            Es(d5 != null && d5.AsSpan().SequenceEqual(crudo), "F8 con un tamano de 4 GB (basura) no se reserva nada y el respaldo da lo mismo", e5 ?? "");
+            Es(d5 == null && Truena(g5), "F8 con un tamano de 4 GB (basura) no reserva nada y pasa lo de antes: el gzip se rechaza", e5 ?? "");
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             long b0 = GC.GetAllocatedBytesForCurrentThread(); Stopwatch sw = Stopwatch.StartNew(); DescomprimeAntes(gz); double msA = sw.Elapsed.TotalMilliseconds; long bA = GC.GetAllocatedBytesForCurrentThread() - b0;
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
