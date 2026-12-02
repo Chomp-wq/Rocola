@@ -357,3 +357,27 @@ avisos de siempre. La batería del nivel 0 (escenas contra la referencia congela
   no caben y, solo si `RocolaOsTechoNivel.OtroNivel` (20 medidas o mas, y `Propone(C, Plr95)` mas bajo que T), el nivel que las emparejaria con el boton
   «Poner el nivel en N» (`RocolaOsPonNivelPropuesto`: guarda `nivel_lufs`, desde la siguiente cancion). Se prueba con `--prueba-salida-nueva techo` y `--prueba-unica`.
 - «Ajustar el amplificador»: cuatro pasos para el amplificador de perifoneo del bar (perillas de la rocola y de microfono, luz de recorte). La senal no cambio.
+
+## Retoque del 2-12-2026: la tarjeta atascada (visto al correr las baterías)
+
+**Lo que pasaba.** El motor tenía un seguro para la tarjeta que deja de pedir sonido (30 esperas de 100 ms que se acaban sin sitio: «la
+tarjeta dejó de pedir sonido (3 s)», se da por perdida y se vuelve a abrir). Pero si la tarjeta DICE que hay sitio (la espera vuelve al
+momento) y no cabe ni un periodo, ese seguro no contaba nada: el hilo del sonido se quedaba dando vueltas con un núcleo entero y la rocola
+muda PARA SIEMPRE (XP avisaba «la salida de sonido dejó de pedir música», retomaba la canción y seguía sin sonar). Se vio con la tarjeta de
+prueba (`Pruebas/Windows/alsa/reloj.c`), que se tragaba un corte (XRUN) cuando lo veía dentro de `poll`: para ALSA seguía corriendo. Con
+la máquina cargada, una escena de cada tantas salía muda (de ahí bastantes «0.00 s» de las baterías corridas con carga).
+
+**Lo que se hizo.**
+- **El motor** (`RocolaOs.SalidaNuevaMotor.cs`, `haySinDarDesde`): 3 s seguidos de «hay sitio» sin que quepa un periodo = tarjeta
+  perdida («la tarjeta dice que hay sitio y no da ninguno (3 s)»); se cierra y se vuelve a abrir como la que deja de pedir, y la canción
+  sigue. A los 50 ms de estar así el hilo ya no gira en vacío (duerme 1 ms por vuelta). Una tarjeta sana da un periodo de sitio cada
+  20 ms: con ella el seguro no actúa nunca (las 26 huellas del sonido, iguales; lo que suena no cambia).
+- **La tarjeta de prueba** (`reloj.c`): el corte visto dentro de `poll` se recuerda y el puntero lo dice hasta el siguiente `prepare`,
+  como una tarjeta de verdad (el motor lo recupera por su camino de siempre, S1). `RELOJ_ATASCA_MS=N` hace a propósito lo de antes, una
+  vez por proceso, a los N ms de sonar. Las baterías la vuelven a compilar si no la encuentran: tras traer este cambio hay que borrar las
+  `libasound_module_pcm_reloj.so` viejas de las carpetas de trabajo (o usar carpetas nuevas).
+- **La prueba**: escena `atascada` de `salida-nueva/prueba.sh` (un tono de 9 s; la tarjeta se atasca a los 9 s de sonar, a media
+  canción): la bitácora lo dice, una sola pérdida, apertura 2, la tarjeta vuelve a arrancar y suenan 7,1 s más del tono (8 de 8). Con el
+  programa de antes: 6 mal de 8 (muda hasta el final).
+
+**Sin probar:** con una tarjeta de verdad (no se conoce ninguna que haga esto; es un seguro), ni en el A4 ni en el A10.
