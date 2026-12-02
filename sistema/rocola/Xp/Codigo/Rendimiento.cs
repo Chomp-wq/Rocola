@@ -637,7 +637,7 @@ namespace Rocola
             m.Pedidos = gpuPanel.PedidosPorCuadro; m.Envios = gpuPanel.EnviosPorCuadro; m.Pantallas = gpuPanel.PantallasPorCuadro;
             m.SinEspera = gpuPanel.SinEspera;
             Diag("medida " + m.Nombre + ": p95=" + m.P95Cuadro.ToString("0.0") + " p99=" + m.P99Cuadro.ToString("0.0")
-                + " max=" + m.MaxCuadro.ToString("0.0") + " ms; repaso_pendiente=" + System.Threading.Thread.VolatileRead(ref preScanLeft)
+                + " max=" + m.MaxCuadro.ToString("0.0") + " ms"   // ROCOLA OS g608: (XP) + " max=" + m.MaxCuadro.ToString("0.0") + " ms; repaso_pendiente=" + System.Threading.Thread.VolatileRead(ref preScanLeft) — sin el repaso de fondo de XP (se borro el 28-11-2026)
                 + "; miniaturas_pendientes=" + minisPendientes);
             return m;
         }

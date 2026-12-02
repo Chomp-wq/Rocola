@@ -60,7 +60,7 @@ namespace Rocola
         // Donde va y de que tamano (centro y radio en pixeles): arriba a la derecha, en el cielo.
         internal static void SitioLuna(int w, int h, out float cx, out float cy, out float r)
         {
-            r = Math.Max(12f, h * 0.042f);
+            r = Math.Max(12f, h * 0.042f) * RocolaOsLunaEscala();   // ROCOLA OS g654: (XP) r = Math.Max(12f, h * 0.042f); — lunas especiales: el tamano de la luna sigue su distancia real (1 sin ROCOLA_OS, sin cielo vivo, sin luna_real o con lunas_especiales apagada)
             cx = w * 0.83f; cy = Math.Max(r + 4f, h * 0.22f);
         }
 
@@ -274,7 +274,7 @@ namespace Rocola
             cieloVivoTick = t; cieloVivoOk = true;
             DateTime ahora = DateTime.Now;
             Form1.CieloHora(ahora, out horaHondo, out horaCalor);
-            faseLuna = Form1.FaseLunar(ahora.ToUniversalTime());
+            faseLuna = RocolaOsFaseLuna(Form1.FaseLunar(ahora.ToUniversalTime()));   // ROCOLA OS g302: (XP) faseLuna = Form1.FaseLunar(ahora.ToUniversalTime()); — DN3: con Ver como se veria (o ROCOLA_CIELO_LUNA=1) la fase de la luna sale de la hora del cielo; si no, la de XP
             double f; float rx, ry;
             Form1.LluviaDe(ahora, out f, out rx, out ry);
             stars.Lluvia((float)f, rx, ry);
@@ -302,9 +302,9 @@ namespace Rocola
             float cx, cy, r; Form1.SitioLuna(Width, Height, out cx, out cy, out r);
             int lado = r * 2f > 96f ? 192 : 128;
             int paso = (int)(faseLuna * 120.0) % 120;
-            if (lunaCieloTex != IntPtr.Zero && paso == lunaCieloPaso && lado == lunaCieloLado) return;
+            if (lunaCieloTex != IntPtr.Zero && paso == lunaCieloPaso && lado == lunaCieloLado && !RocolaOsLunaRealCambio()) return;   // ROCOLA OS g652: (XP) if (lunaCieloTex != IntPtr.Zero && paso == lunaCieloPaso && lado == lunaCieloLado) return; — con la luna de verdad (luna_real), si la clave cambio desde que se horneo la textura se vuelve a hornear; false sin ROCOLA_OS
             if (Form1.LunaIluminada(faseLuna) < Form1.LunaMinima) return;   // cerca de la nueva no se ve: nada que hornear
-            using (SKBitmap b = Form1.HorneaLuna(lado, (paso + 0.5) / 120.0))   // EN LINUX: el horno da un SKBitmap y Upload (D3D9Star.cs) lo recibe tal cual
+            using (SKBitmap b = RocolaOsHornoLuna(lado, (paso + 0.5) / 120.0))   // ROCOLA OS g653: (XP) using (SKBitmap b = Form1.HorneaLuna(lado, (paso + 0.5) / 120.0))   // EN LINUX: el horno da un SKBitmap y Upload (D3D9Star.cs) lo recibe tal cual — la luna de verdad (RocolaOs.CieloLunaReal.cs) con luna_real y el cielo vivo; si no, Form1.HorneaLuna
                 lunaCieloTex = Upload(lunaCieloTex, ref lunaCieloBw, ref lunaCieloBh, b, out lunaCieloU, out lunaCieloV);
             lunaCieloPaso = paso; lunaCieloLado = lado;
         }
