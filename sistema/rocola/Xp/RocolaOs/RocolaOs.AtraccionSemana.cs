@@ -24,6 +24,16 @@ namespace Rocola
 
         private static string RocolaOsSemanaArchivo() { return RutaDatos("rocola_semana.txt"); }
 
+        // (2-12-2026, G3-05) UN RELOJ CREIBLE: no anterior al dia en que se compilo el programa (con la placa sin hora, la rocola arranca en el 2000
+        // o el 2009: la logica pura protege entonces la semana, AtraccionSemanaLogica.cs). Sin fecha de compilacion (una compilacion de pruebas),
+        // creible desde 2024.
+        internal static bool RocolaOsRelojCreible(DateTime ahora)
+        {
+            long f = VersionRocolaOs.Fecha;
+            if (f > 1000000000L) return ahora >= DateTimeOffset.FromUnixTimeSeconds(f).LocalDateTime.AddDays(-1);
+            return ahora.Year >= 2024;
+        }
+
         // leida una vez (o sembrada con lo de hoy si no hay archivo) y sin los dias que ya salieron de la ventana
         private void RocolaOsSemanaAsegura(DateTime ahora)
         {
@@ -32,7 +42,7 @@ namespace Rocola
             {
                 semanaLeida = true;
                 bool leida = false;
-                try { leida = semana.Carga(LeeLineasSeguro(RocolaOsSemanaArchivo()), hoy); } catch { semana.PorDia.Clear(); semana.Orden.Clear(); }
+                try { leida = semana.Carga(LeeLineasSeguro(RocolaOsSemanaArchivo()), hoy, RocolaOsRelojCreible(ahora)); } catch { semana.PorDia.Clear(); semana.Orden.Clear(); }
                 if (!leida)
                 {
                     try
@@ -48,7 +58,7 @@ namespace Rocola
                     semanaSucia = true;
                 }
             }
-            if (semana.Poda(hoy)) semanaSucia = true;
+            if (semana.Poda(hoy, RocolaOsRelojCreible(ahora))) semanaSucia = true;
         }
 
         // g271: una cancion entro a la cola (antes que la cuenta de la noche: si hay que sembrar, que no cuente esta dos veces)
@@ -59,7 +69,7 @@ namespace Rocola
             try
             {
                 RocolaOsSemanaAsegura(ahora);
-                if (semana.Cuenta(it.Song.Path, ClaveNoche(ahora))) semanaSucia = true;
+                if (semana.Cuenta(it.Song.Path, semana.Efectivo(ClaveNoche(ahora), RocolaOsRelojCreible(ahora)))) semanaSucia = true;   // (con el reloj atrasado, en el dia mas nuevo del archivo)
             }
             catch { }
         }
@@ -68,6 +78,7 @@ namespace Rocola
         private void RocolaOsSemanaGuarda(bool enFondo)
         {
             if (!RocolaOs.Activo || !semanaLeida || !semanaSucia) return;
+            if (semana.Protege(ClaveNoche(DateTime.Now), RocolaOsRelojCreible(DateTime.Now))) return;   // (2-12-2026) el reloj esta atrasado: no se escribe (sigue sucia, se guarda cuando la hora sea creible)
             semanaSucia = false;
             string texto, ruta = RocolaOsSemanaArchivo();
             try { texto = semana.Texto(ClaveNoche(DateTime.Now)); } catch { semanaSucia = true; return; }
@@ -93,8 +104,9 @@ namespace Rocola
             if (!RocolaOs.Activo) return deLaNoche;
             try
             {
-                DateTime ahora = DateTime.Now; string hoy = ClaveNoche(ahora);
+                DateTime ahora = DateTime.Now;
                 RocolaOsSemanaAsegura(ahora);
+                string hoy = semana.Efectivo(ClaveNoche(ahora), RocolaOsRelojCreible(ahora));   // (con el reloj atrasado, el dia mas nuevo del archivo)
                 if (semanaSuma == null || semanaSumaVer != semana.Version || semanaSumaDia != hoy)
                 { semanaSuma = semana.Suma(hoy); semanaSumaVer = semana.Version; semanaSumaDia = hoy; }
                 return semanaSuma;

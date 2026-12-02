@@ -62,6 +62,34 @@ static class P
         g.Cuenta("/n/dos.mp3", hoy);
         Dictionary<string, int> sg = g.Suma(hoy);
         Ok("siembra y suma encima", sg["/n/uno.mp3"] == 4 && sg["/n/dos.mp3"] == 2 && Mas(sg, g.Orden, 1)[0] == "/n/uno.mp3");
+        // (2-12-2026, G3-05) CON EL RELOJ MAL PUESTO NO SE BORRA LA SEMANA: la placa perdio la hora y «hoy» es del 2000
+        string[] semana = { "semana=1", "2026-11-19|2|/m/a.mp3", "2026-11-22|3|/m/b.mp3", "2026-11-23|1|/m/c.mp3", "2026-11-23|4|/m/a.mp3" };
+        string malHoy = "2000-01-06";
+        AtraccionSemanaDatos m = new AtraccionSemanaDatos();
+        Ok("reloj atrasado y sin creer: la carga lo toma todo (antes se tiraba la semana)", m.Carga(semana, malHoy, false) && m.PorDia.Count == 3 && m.Nuevo() == "2026-11-23");
+        AtraccionSemanaDatos viejo = new AtraccionSemanaDatos(); viejo.Carga(semana, malHoy);
+        Ok("con la hora creible (y «hoy» antes de los dias del archivo) no se protege: como siempre, esos dias se descartan", viejo.PorDia.Count == 0 && !viejo.Protege(malHoy, true));
+        Ok("Protege: hoy anterior al dia mas nuevo y reloj sin creer", m.Protege(malHoy, false) && !m.Protege(malHoy, true) && !m.Protege("2026-11-23", false) && !m.Protege("2026-11-24", false));
+        Ok("Protege con «hoy» que no es fecha: no", !m.Protege("xx", false) && !m.Protege(null, false));
+        Ok("Poda no tira nada con el reloj protegido (ni dias de antes de la ventana de 2026)", !m.Poda(malHoy, false) && m.PorDia.Count == 3);
+        string ef = m.Efectivo(malHoy, false);
+        Ok("Efectivo: el dia mas nuevo del archivo (y el de verdad si no hay proteccion)", ef == "2026-11-23" && m.Efectivo("2026-11-24", false) == "2026-11-24" && m.Efectivo(malHoy, true) == malHoy);
+        Dictionary<string, int> sm = m.Suma(ef);
+        Ok("la lista sigue viendo la semana (a=6, b=3, c=1)", sm["/m/a.mp3"] == 6 && sm["/m/b.mp3"] == 3 && sm["/m/c.mp3"] == 1);
+        Ok("la cuenta nueva va al dia mas nuevo (a=7), no a un dia del 2000", m.Cuenta("/m/a.mp3", ef) && m.Suma(ef)["/m/a.mp3"] == 7 && !m.PorDia.ContainsKey(malHoy));
+        string tm = m.Texto(ef);
+        Ok("lo que se escribiria no pierde ningun dia (3 dias, 4 renglones de cuenta)", tm.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries).Length == 1 + 4 && tm.Contains("2026-11-19|2|/m/a.mp3"));
+        // la hora se corrige: el 24-11 ya es creible, todo vuelve a como siempre y la poda del dia de hace 5 dias NO pasa (sigue en la ventana)
+        Ok("con la hora corregida (2026-11-24) ya no hay proteccion y la poda es la de siempre", !m.Protege("2026-11-24", false) && !m.Poda("2026-11-24", false) && m.Poda("2026-11-27", false) && !m.PorDia.ContainsKey("2026-11-19"));
+        // un archivo con un dia del futuro lejano (el reloj estuvo adelantado y se corrigio): con la hora creible no bloquea nada
+        AtraccionSemanaDatos fut = new AtraccionSemanaDatos();
+        fut.Carga(new[] { "semana=1", "2031-05-01|9|/m/z.mp3", "2026-11-22|3|/m/b.mp3" }, "2026-11-23", true);
+        Ok("un dia del futuro lejano con la hora creible: se descarta y la semana de verdad cuenta (b=3)", fut.PorDia.Count == 1 && fut.Suma("2026-11-23")["/m/b.mp3"] == 3 && !fut.Protege("2026-11-23", true));
+        AtraccionSemanaDatos fut2 = new AtraccionSemanaDatos();
+        fut2.Carga(new[] { "semana=1", "2031-05-01|9|/m/z.mp3", "2026-11-22|3|/m/b.mp3" }, "2026-11-23", false);
+        Ok("el mismo archivo con el reloj SIN creer y «hoy» al dia de verdad (el 2031 es el que sobra): protege solo mientras la hora no sea creible", fut2.Protege("2026-11-23", false) && !fut2.Protege("2026-11-23", true) && fut2.Poda("2026-11-23", true) && !fut2.PorDia.ContainsKey("2031-05-01"));
+        Ok("el reloj sin creer y un archivo vacio o sin dias: nada que proteger", !new AtraccionSemanaDatos().Protege(malHoy, false) && new AtraccionSemanaDatos().Efectivo(malHoy, false) == malHoy);
+        Ok("Carga con el reloj creible y hoy normal: igual que antes (lo viejo y lo nuevo, mismas cuentas)", new AtraccionSemanaDatos().Carga(semana, "2026-11-23", false) && new AtraccionSemanaDatos().Carga(semana, "2026-11-23", true));
         Console.WriteLine(mal == 0 ? "TODO BIEN (" + bien + " comprobaciones)" : mal + " MAL de " + (bien + mal));
         return mal == 0 ? 0 : 1;
     }

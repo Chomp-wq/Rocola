@@ -4,6 +4,14 @@
 // XP con la noche (ClaveNoche: hasta las 8 de la manana todavia es el dia de ayer, «AAAA-MM-DD»); la semana es una VENTANA MOVIL: el dia de
 // hoy y los 6 anteriores. Archivo rocola_semana.txt: «semana=1» y luego «AAAA-MM-DD|veces|ruta» (de la mas vieja a la mas nueva).
 // Lo de Form1 (leer, guardar, enganches) esta en RocolaOs.AtraccionSemana.cs.
+// CON EL RELOJ MAL PUESTO NO SE BORRA LA SEMANA (2-12-2026, revision G3-05): si la placa perdio la hora (la pila del reloj muerta, o un apagon que
+// lo reinicio) la rocola arranca en el 2000 o el 2009, mucho antes de que la hora por internet la corrija; con «hoy» en el pasado ningun dia del
+// archivo caia en la ventana y se tiraba la semana entera (y la fama del buscador, que sale de ella). Ahora, si «hoy» es ANTERIOR al dia mas
+// nuevo del archivo Y el reloj no es creible (anterior al dia en que se compilo el programa: lo decide quien llama, RocolaOs.AtraccionSemana.cs),
+// el archivo se carga tal cual, no se poda, no se guarda, y la lista y la cuenta usan como «hoy» el dia mas nuevo del archivo (Efectivo) hasta
+// que la hora sea creible. Con la hora creible, el comportamiento de siempre: un dia del archivo que cae en el futuro (el reloj estuvo
+// adelantado y ya se corrigio) NO protege nada, se descarta como cualquier dia fuera de la ventana: asi un archivo con un dia del futuro lejano
+// nunca bloquea la cuenta para siempre.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -22,6 +30,28 @@ namespace Rocola
 
         // el dia (como ClaveNoche de XP) de un momento: antes de las 8 de la manana todavia es el de ayer
         internal static string ClaveDia(DateTime t) { return t.AddHours(-8).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); }
+
+        // el dia mas nuevo del archivo (null si no hay ninguno): las claves son «AAAA-MM-DD», asi que el orden de texto es el de las fechas
+        internal string Nuevo()
+        {
+            string n = null;
+            foreach (string k in PorDia.Keys) if (n == null || string.CompareOrdinal(k, n) > 0) n = k;
+            return n;
+        }
+        // (2-12-2026) true si «hoy» es anterior al dia mas nuevo del archivo y el reloj no es creible: ni se descarta, ni se poda, ni se guarda
+        internal bool Protege(string hoy, bool relojCreible)
+        {
+            if (relojCreible || !EsDia(hoy)) return false;
+            string n = Nuevo();
+            return n != null && string.CompareOrdinal(hoy, n) < 0;
+        }
+        // el «hoy» con el que se cuenta y se suma: el de verdad, o con el reloj protegido el dia mas nuevo del archivo
+        internal string Efectivo(string hoy, bool relojCreible) { return Protege(hoy, relojCreible) ? Nuevo() : hoy; }
+        private static bool EsDia(string d)
+        {
+            DateTime t;
+            return d != null && d.Length == 10 && DateTime.TryParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out t);
+        }
 
         // los dias de la ventana que acaba en «hoy»; vacio si «hoy» no es una fecha
         internal static List<string> Ventana(string hoy)
@@ -46,8 +76,9 @@ namespace Rocola
         }
 
         // quita los dias fuera de la ventana (y el orden de lo que ya no cuenta); true si quito algo
-        internal bool Poda(string hoy)
+        internal bool Poda(string hoy, bool relojCreible = true)
         {
+            if (Protege(hoy, relojCreible)) return false;   // (2-12-2026) el reloj esta atrasado: no se tira nada
             List<string> v = Ventana(hoy), fuera = new List<string>();
             foreach (string k in PorDia.Keys) if (!v.Contains(k)) fuera.Add(k);
             if (fuera.Count == 0) return false;
@@ -61,7 +92,7 @@ namespace Rocola
         private bool Esta(string ruta) { foreach (Dictionary<string, int> d in PorDia.Values) if (d.ContainsKey(ruta)) return true; return false; }
 
         // la suma de los dias de la ventana
-        internal Dictionary<string, int> Suma(string hoy)
+        internal Dictionary<string, int> Suma(string hoy)   // (con el reloj protegido, llamar con Efectivo)
         {
             Dictionary<string, int> t = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             List<string> v = Ventana(hoy);
@@ -98,17 +129,28 @@ namespace Rocola
         }
 
         // lee las lineas de un archivo (sin tocar lo que ya hay si no es el formato); false si no es «semana=1». Los dias fuera de la ventana se descartan
-        internal bool Carga(string[] ls, string hoy)
+        internal bool Carga(string[] ls, string hoy, bool relojCreible = true)
         {
             if (ls == null || ls.Length == 0 || ls[0].Trim() != Cabecera) return false;
             List<string> v = Ventana(hoy);
+            // (2-12-2026) con el reloj atrasado y sin creer: se mira el dia mas nuevo del archivo y, si «hoy» es anterior, entran todos los dias
+            // que sean una fecha (no solo los de la ventana de «hoy»)
+            string nuevo = null;
+            if (!relojCreible && EsDia(hoy))
+                for (int i = 1; i < ls.Length; i++)
+                {
+                    string s0 = ls[i]; if (s0 == null || s0.Length < 12 || s0[10] != '|') continue;
+                    string d0 = s0.Substring(0, 10); if (!EsDia(d0)) continue;
+                    if (nuevo == null || string.CompareOrdinal(d0, nuevo) > 0) nuevo = d0;
+                }
+            bool atrasado = nuevo != null && string.CompareOrdinal(hoy, nuevo) < 0;
             for (int i = 1; i < ls.Length; i++)
             {
                 string s = ls[i]; if (s == null) continue;
                 int b1 = s.IndexOf('|'); if (b1 != 10) continue;
                 int b2 = s.IndexOf('|', b1 + 1); if (b2 <= b1 + 1 || b2 >= s.Length - 1) continue;
                 string dia = s.Substring(0, b1);
-                if (!v.Contains(dia)) continue;
+                if (atrasado ? !EsDia(dia) : !v.Contains(dia)) continue;
                 int n;
                 if (!int.TryParse(s.Substring(b1 + 1, b2 - b1 - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out n) || n <= 0) continue;
                 string p = s.Substring(b2 + 1);
