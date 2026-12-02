@@ -325,3 +325,27 @@ avisos de siempre. La batería del nivel 0 (escenas contra la referencia congela
   (g445) se ve en la escena como unos 0,2-0,3 s entre tonos (con el fundido de XP de canciones sueltas); no se midió con un disco continuo de
   frecuencias mezcladas.
 - Un XRUN de verdad (la tarjeta de prueba no se queda sin nada en estas pruebas) y desenchufar el USB con música sonando.
+
+## Retoques del 1-12-2026 (revision de la cadena de sonido, paquete S)
+
+### S1. Un corte de la tarjeta (XRUN) deja rastro y el sonido vuelve sin chasquido (`RocolaOs.SalidaNuevaCortes.cs`)
+- Antes un XRUN se recuperaba (`snd_pcm_recover` en `Libres`, `Espera` y `Escribe` de `SalidaNuevaPcm`) y solo se contaba. Ahora el motor, tras saber que hay
+  sitio y antes de mezclar, mira si `pcm.Xruns` subio y deja el suceso (numero de corte de la sesion y ms que llevaba sin escribir, desde el fin de la
+  ultima escritura) en un anillo fijo de 32 sin reservas; no apunta nada el mismo (regla del hilo del sonido). El latido (`LatidoSalud`) lo apunta en la
+  bitacora de la salida nueva: los 10 primeros de la sesion uno por uno («CORTE DE LA TARJETA número N (XRUN...; el motor llevaba X ms sin escribir)»);
+  despues, un renglon por minuto con cuantos hubo en ese minuto. Si el anillo se llena, los que no caben se cuentan (`CortesTarjetaPerdidos`) y entran al
+  renglon por minuto.
+- Al volver, el primer periodo que se mezcla DESPUES de un corte detectado ANTES de mezclar entra con una rampa de 441 cuadros (10 ms) de media curva de
+  coseno, 0,5·(1−cos(π·i/441)), aplicada en `Mezcla` a lo ya mezclado y antes de cuantizar (`RampaDeEntrada`). Un corte notado dentro de `Escribe` se apunta
+  pero no toca el periodo siguiente (lo que se escribia ya iba mezclado). Es un fundido de entrada tras un fallo, como el de abrir: no sigue a la musica.
+- Como se prueba: `ROCOLA_SN_FINGE_XRUN=N[,M...]` (solo pruebas) hace que el motor haga como si acabara de recuperar un corte antes de mezclar el periodo N
+  (contando desde que abrio la tarjeta; el periodo es de 882 cuadros). `rocola-xp --prueba-salida-nueva xrun` comprueba la rampa cuadro a cuadro (7) y la
+  parte `xrun` de `Pruebas/RocolaOs/salida-nueva/prueba.sh` (con `rampa.py`) la mide en lo que de verdad sono por la tarjeta de prueba con reloj: un seno
+  ajustado a lo de antes y a lo de despues contra los 441 cuadros, y la bitacora. Sin la variable no cambia ni un bit.
+- No se probo con un XRUN de verdad (la tarjeta de prueba no se queda sin nada) ni en el A4.
+
+### S2 y S3. La ventana (`RocolaOs.UnicaSonido.cs`, `RocolaOs.UnicaBocinas.cs`; `RocolaOs.SalidaNuevaTecho.cs`)
+- «La biblioteca» usa la cuenta de `RocolaOsTechoCuentaAhora()` (con el ecualizador del dueno) y dice cuantas suenan a su volumen, cuanto mas bajas quedan las que
+  no caben y, solo si `RocolaOsTechoNivel.OtroNivel` (20 medidas o mas, y `Propone(C, Plr95)` mas bajo que T), el nivel que las emparejaria con el boton
+  «Poner el nivel en N» (`RocolaOsPonNivelPropuesto`: guarda `nivel_lufs`, desde la siguiente cancion). Se prueba con `--prueba-salida-nueva techo` y `--prueba-unica`.
+- «Ajustar el amplificador»: cuatro pasos para el amplificador de perifoneo del bar (perillas de la rocola y de microfono, luz de recorte). La senal no cambio.

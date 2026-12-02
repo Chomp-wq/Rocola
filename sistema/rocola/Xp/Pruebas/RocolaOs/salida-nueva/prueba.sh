@@ -6,7 +6,7 @@
 # (32 kHz) en MP3 y un video con 3 kHz (48 kHz, AAC).
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   partes (de fabrica todas): guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen proteccion hoja sin
+#   partes (de fabrica todas): guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen proteccion xrun hoja sin
 #   (y volumen-hoja, el mismo del volumen con el deslizador y el interruptor de la ventana unica)
 #   W (/root/rocola-trabajo/fase11/salida-nueva/prueba; se rehace)
 # Las partes:
@@ -40,6 +40,10 @@
 #   volumen     los botones de volumen (las teclas multimedia 0xAF/0xAE/0xAD): 1 dB por toque, guardado en rocola_os.txt, el nivel de lo que
 #               sono baja lo mismo, el silencio, y amixer no se toca
 #   proteccion  con 40 dB de mas (ROCOLA_SALIDA_NUEVA_GANANCIA_DB=40, solo pruebas) la proteccion de 0 dBFS actua, se cuenta y se apunta
+#   xrun        un corte de la tarjeta (XRUN, paquete S1 del 1-12-2026), fingido por el motor con ROCOLA_SN_FINGE_XRUN=N justo antes de mezclar el periodo N de
+#               un tono de 440 Hz: la bitacora trae el renglon («CORTE DE LA TARJETA número 1», con los ms sin escribir), y ese periodo entra con 441
+#               cuadros de media curva de coseno (empieza en cero y sigue 0,5·(1-cos) contra un seno ajustado a lo de antes y a lo de despues); lo
+#               demas del tono no cambia; sin la variable no hay renglon (rampa.py)
 #   bitabit     (solo si se nombra, con BASE=carpeta del programa de antes) con salida_nueva=0, lo sonado igual que con el de antes
 #   hoja        Ctrl+F3 -> Bocinas con ROCOLA_OS=1 (la ventana unica; antes Ctrl+F4 -> Sonido): la salida nueva siempre encendida (sin «Encender» ni
 #               «¿Se oye bien?»: una prueba vieja se borra sin preguntar) y las hojas «Medir el convertidor…» y «Ajustar el amplificador…»
@@ -48,7 +52,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../../board/rocola/rootfs_overlay/usr/bin" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen volumen-hoja proteccion hoja sin}"
+partes="${*:-guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen volumen-hoja proteccion xrun hoja sin}"
 W=${W:-/root/rocola-trabajo/fase11/salida-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -607,6 +611,32 @@ if [[ " $partes " == *" proteccion "* ]]; then
   si "proteccion: actuo y se apunto (bitacora)" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'ACTUO LA PROTECCION'"
   si "proteccion: «mira» la cuenta (veces y muestras > 0)" bash -c "grep -qE 'proteccion [1-9][0-9]* veces / [1-9][0-9]* muestras' '$o/ordenes.log'"
   si "proteccion: nada paso de 0 dBFS (pico $(sed -n 's/^PICO //p' $o/analisis.txt) dBFS)" py "$(sed -n 's/^PICO //p' $o/analisis.txt) <= 0.0"
+fi
+
+# ---------------------------------------------------------------- xrun (paquete S1, 1-12-2026)
+if [[ " $partes " == *" xrun "* ]]; then
+  echo "== xrun (el motor finge un corte de la tarjeta antes del periodo N de un tono de 440 Hz: queda apuntado y el periodo entra con 10 ms de media curva de coseno)"
+  # (el tono a +20 dB para una amplitud que se mida bien; sin la variable primero, para saber cuando empieza el tono en lo sonado)
+  d=$(datos xrun0 'salida_nueva=1\n')
+  escena xrun0 "$d" 22 "7:pon 01 tono 440.mp3;20:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_GANANCIA_DB=20
+  o0=$W/xrun0
+  python3 "$G/analiza.py" "$o0/sonado.raw" s32 44100 > "$o0/analisis.txt"
+  ceros=$(sed -n 's/^CEROS //p' "$o0/analisis.txt"); N=$(python3 -c "import math,sys; print(math.ceil((float(sys.argv[1]) + 3.0) * 44100 / 882))" "$ceros")
+  si "xrun: sin la variable, ni renglon de corte (el tono empieza a los $ceros s de lo sonado)" bash -c "! grep -q 'CORTE' '$d/rocola_os_bitacora.txt' || ! grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'CORTE DE LA TARJETA'"
+  d=$(datos xrun 'salida_nueva=1\n')
+  escena xrun "$d" 22 "7:pon 01 tono 440.mp3;20:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_GANANCIA_DB=20 ROCOLA_SN_FINGE_XRUN=$N
+  o=$W/xrun
+  bit "$d" | grep -i 'corte' | sed 's/^/   bit: /' | cut -c1-220
+  python3 "$G/rampa.py" "$o/sonado.raw" "$N" 882 44100 440 > "$o/rampa.txt"; sed 's/^/   rampa: /' "$o/rampa.txt"
+  si "xrun: sale con 0" test "$(cat $o/salio)" = 0
+  si "xrun: la bitacora apunta el corte numero 1 con los ms que llevaba sin escribir y el fundido de 10 ms" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -qE 'CORTE DE LA TARJETA número 1 \\(XRUN: .*el motor llevaba [0-9]+ ms sin escribir\\).*fundido de 10 ms'"
+  si "xrun: uno solo (no se apunta dos veces)" bash -c "[ \$(grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -c 'CORTE DE LA TARJETA') = 1 ]"
+  a1=$(sed -n 's/^AMP_ANTES //p' "$o/rampa.txt"); a2=$(sed -n 's/^AMP_DESPUES //p' "$o/rampa.txt")
+  si "xrun: el tono suena igual de fuerte antes y despues ($a1 y $a2)" py "abs($a1 - $a2) < 0.01 * $a1 and $a1 > 0.02"
+  si "xrun: el periodo entra en cero ($(sed -n 's/^PRIMERO //p' $o/rampa.txt) de la amplitud)" py "$(sed -n 's/^PRIMERO //p' $o/rampa.txt) < 0.001"
+  si "xrun: los 441 cuadros siguen 0,5·(1-cos) (error $(sed -n 's/^ERR_RAMPA //p' $o/rampa.txt) de la amplitud) y NO son el seno tal cual (error $(sed -n 's/^ERR_SIN //p' $o/rampa.txt))" \
+    py "$(sed -n 's/^ERR_RAMPA //p' $o/rampa.txt) < 0.01 and $(sed -n 's/^ERR_SIN //p' $o/rampa.txt) > 0.2"
+  si "xrun: fuera de la rampa lo sonado es el seno de antes (error $(sed -n 's/^ERR_FUERA //p' $o/rampa.txt))" py "$(sed -n 's/^ERR_FUERA //p' $o/rampa.txt) < 0.005"
 fi
 
 # ---------------------------------------------------------------- sin
