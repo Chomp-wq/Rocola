@@ -4,7 +4,7 @@ Petición del dueño (2-12-2026): «Busca mejoras en todo el programa, de rendim
 optimizaciones de rendimiento y funcionalidad.» Solo Rocola OS (`rocola-xp` y los guiones del sistema; `Rocola/` no se toca; los videos,
 congelados, tampoco).
 
-**Estado: L, V, F y D HECHOS Y JUNTADOS (§1b); R (el buscador más ligero), en curso.** Cuatro revisores de solo
+**Estado: los cinco paquetes (L, V, F, D y R) HECHOS Y JUNTADOS (§1b).** Cuatro revisores de solo
 lectura (G1 dibujo y pantalla; G2 arranque, trabajo de fondo, memoria y disco; G3 funcionalidad; G4 Spotify), la comprobación de la sesión de
 lo que dicen (abajo, «CIERTO» = visto en el código por la sesión) y cinco programadores (R, F, V, L y D), cada entrega revisada línea por
 línea, probada y juntada por la sesión. Lo que cambia lo que se VE o se OYE no se hace: va en la lista del dueño (§3).
@@ -156,6 +156,30 @@ línea, probada y juntada por la sesión. Lo que cambia lo que se VE o se OYE no
   se ve en el estado de Spotify que sube el buzón o pidiendo el archivo.
 - Pruebas: `--prueba-spotify-diario` 26 bien; escena nueva `diario` de `spotify-xp`. **Sin probar:** las cuentas de la API, de las
   sustituidas y de los reinicios en una escena de punta a punta (solo en las cuentas); nada con Soloist de verdad.
+
+### Paquete R: el buscador nuevo, más ligero (`REDISENO_BUSCADOR/PROPUESTA.md`, «Más ligero»)
+Todo da LO MISMO que antes (lo que se ve, el orden de los resultados, lo que se sugiere y se corrige); solo cuesta menos por tecla.
+- **R1, la imagen quieta del buscador** (ganchos g698 y g699 en `Codigo/Form1.Video.cs`; `RocolaOs.BuscadorSugerenciasQuieto.cs`): si lo
+  único que cambió desde la hornada anterior es el panel de sugerencias, se borra, se dibuja y se sube a la tarjeta SOLO el trozo del panel
+  (con 2 puntos de respiro; no pasa por ninguna tecla). Con cualquier otra cosa (otra medida, un aviso, la línea «Resultados de…», un
+  renglón elegido), la imagen entera como siempre. **Mismos bytes:** con `ROCOLA_SUG_COMPARA=1` cada hornada se compara con la entera de
+  siempre: 0 bytes distintos en 84 comparaciones (1024x768 y 1920x1080). En la máquina de pruebas, por tecla: de 1,27 a 0,55 ms a
+  1024x768 y de 1,87 a 0,63 ms a 1920x1080, y se sube el 16 % y el 10 % de los puntos. Lo que ahorra la subida en una tarjeta de verdad
+  NO está medido (aquí no hay tarjeta).
+- **R2:** un modelo de sugerencias que dice lo mismo que el publicado conserva su número: tras cada respuesta de Spotify ya no se rehace la
+  imagen sin que se vea nada distinto.
+- **R3, lo aprendido de Spotify** (`RocolaOs.Buscador2Dic.cs`): cada nombre se guarda ya normalizado y el índice no se rehace antes de
+  10 s del anterior: con 20 000 nombres, de 242 ms y 30,5 MB a 151 ms y 16 MB. El índice sale con lo mismo y en el mismo orden.
+- **R4:** `RocolaOsB2Fama` sin cinco arreglos nuevos por refresco; la lista de aciertos del artista con marcas en vez de búsquedas
+  lineales; `Interpreta` no se calcula dos veces (el hilo de la pantalla espera hasta 10 ms a la respuesta del otro).
+- **R5, sin red no se sugiere lo que no se va a encontrar:** con la API de Spotify sin red, frenada o con la llave rechazada, las
+  sugerencias y el «¿Quisiste decir…?» salen solo de la biblioteca. Con la API bien, como siempre. Escena nueva `sugsinred`.
+- **R6:** las búsquedas guardadas se leen al arrancar de una en una (antes hasta 1 500 a la vez, 17,3 MB vivos).
+- **No se hizo:** G1-09 (esas funciones no se tocaron). **Se probó y se descartó:** guardar atajos, teclas y ayudas en un mapa y pegarlo
+  (costaba más que dibujarlos).
+- Ganchos: 215 (213 y los dos nuevos), `ganchos.py` TODO BIEN. Pruebas: `--prueba-buscador2` 174 bien (159 y 15 nuevas),
+  `--prueba-buscador-spotify` 30 con su carpeta de memoria, escena `quieto` de `buscador2/sugerencias.sh` y `sugsinred` de `catalogo`.
+  Los números de las baterías enteras con todo junto: `PENDIENTE.md` §3.
 
 ## 2. Lo que se miró y NO se hace (con el motivo)
 - Abrir el lanzador sin esperar a `rocola-discos`, poner el volumen una sola vez, repasar los discos solo cada día, no esperar los 2 s de
