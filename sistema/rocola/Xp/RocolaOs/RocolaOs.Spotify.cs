@@ -1444,7 +1444,7 @@ namespace Rocola
             if (p.Devolver)
             {
                 Interlocked.Increment(ref Devueltas);
-                if (!p.Sustituida) RocolaOsSpotifyDiario.Remata(true, p.FinMotivo, false, -1, -1);   // (2-12-2026, el diario)
+                if (!p.Sustituida) RocolaOsSpotifyDiario.Remata(true, p.FinMotivo, false, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);   // (2-12-2026, el diario)
                 Apunta("DEVUELTA " + p.Uri + " (" + p.Titulo + "): " + RocolaOsSpotifyPeticion.Motivos[p.FinMotivo] + ", sono " + seg + " s" + extra
                     + (p.DevueltaPorMitad ? ": NO LLEGO A LA MITAD (iba en el s " + Seg(p.EnCancionMs) + " de " + Seg(Volatile.Read(ref p.DuracionMs)) + ")" : "") + ": se devuelve el credito");
                 // (2-12-2026, N5) si el encargo no se pudo hacer (la rocola ya sin ventana: un cierre, un reinicio por SIGUSR1) el credito NO se pierde en

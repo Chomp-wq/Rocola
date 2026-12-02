@@ -7,7 +7,7 @@
 # Soloist de verdad.
 #   bash prueba.sh PROGRAMA [escenas...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   escenas (de fabrica todas): apagado fabrica dos adelanto adelantoxp adelantoreloj adelantosilencio mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso
+#   escenas (de fabrica todas; del 2-12-2026 tambien «diario»: rocola_spotify_dias.txt): apagado fabrica dos adelanto adelantoxp adelantoreloj adelantosilencio mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso
 #   vigilante noche (adelanto y adelantoxp: el play adelantado de la siguiente de Spotify, rapido-spotify: FASE11_rapido-spotify.md); del 22-11-2026: copiauri nivela portadatarde repetida vacia cortada speq (speq: el EQ automatico y el brillo a la medida de una de Spotify, FASE11_spotify-nivela.md §7); del 24-11-2026 (revision de mejoras): cierraws sordo adelantoviejo diag repetidad cortadalarga (cierraws: Soloist que cuelga el WebSocket al instante; sordo: Soloist vivo pero sordo, se pide el reinicio al vigilante con el archivo «reinicia»; adelantoviejo: el archivo sin_adelanto caduca a los 7 dias; diag: sellos en ms, huecos, adelanto usado, eventos raros una vez y las opciones ya sabidas; repetidad: la pareja es otra uri; cortadalarga: con Soloist reiniciandose seguir una cortada tiene 60 s)
 #   PULSO: el libpulse.so.0 de rocola-pulso (sistema/rocola/pulso, otro grupo) para las escenas «pulso» y «vigilante» (sin el, no se corren)
 #   VIGILANTE: el rocola-soloist de verdad (sistema/board/rocola/rootfs_overlay/usr/bin/rocola-soloist, del grupo soloist) para la escena
@@ -30,7 +30,7 @@ set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
 # (29-11-2026) nivela y speq retiradas de las partes por defecto: spotify_nivela (rampa en vivo 30 s) fue sustituido por D4 (ganancia fija en la cadena nueva, probado en cadena-nueva/prueba.sh), y RocolaOs.SpotifyEq.cs (spotify_eq/spotify_brillo) se borro con la cadena vieja el 28-11-2026 (ver CADENA_NUEVA.md).
-partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca}"
+partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario}"
 PULSO=${PULSO:-/root/rocola-trabajo/fase11/spotify-xp/pulso/libpulse.so.0}
 VIGILANTE=${VIGILANTE:-$XP/../../board/rocola/rootfs_overlay/usr/bin/rocola-soloist}
 W=${W:-/root/rocola-trabajo/fase11/spotify-xp/prueba}
@@ -1284,6 +1284,28 @@ if [[ " $partes " == *" errortoca "* ]]; then
   si "errortoca: la segunda suena entera: $(oye "$f" 550) s de 8" entre "$(oye "$f" 550)" 7 9
   si "errortoca: cobradas=2 devueltas=1 (una de mas, no todas)" bash -c "[ '$(estado $o cobradas)$(estado $o devueltas)' = 21 ]"
   si "errortoca: no cuenta como Soloist sordo" bash -c "! grep -qE 'SORDO|no se pide' '$b'"
+fi
+
+# ---------------------------------------------------------------- diario (2-12-2026, paquete D): rocola_spotify_dias.txt, una linea por dia
+# Tres pedidas: A rechazada por Soloist (SOLOIST_FALSO_RECHAZA: se devuelve, motivo «rechazada»), B entera (8 s) y C que se queda sin sonido a los 25 s con
+# menos de 10 s sonados (SOLOIST_FALSO_GUION: se devuelve, motivo «sin_sonido»). Al cerrar, el archivo de los datos trae la linea de hoy (el dia cambia a las
+# 8 de la manana) y sus cuentas cuadran con cobradas/devueltas del estado y con la bitacora; el estado de /run lleva lo mismo en «dia_*».
+if [[ " $partes " == *" diario "* ]]; then
+  echo "== diario (rocola_spotify_dias.txt: las cuentas del dia cuadran con el estado y la bitacora, con sus motivos)"
+  UA=spotify:track:f770d020da; d=$(datos diario); T0=$(date +%s.%N); mkdir -p "$W/diario/run/rocola-soloist"; echo "fase=corriendo" > "$W/diario/run/rocola-soloist/estado"
+  abre diario "$d" "7:67" "9:pide $UA|$P|20000;10:pide spotify:track:f550d008db|$P|8000;12:pide spotify:track:f440d060dc|$P|60000;40:copia" 41 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_RECHAZA="$UA" SOLOIST_FALSO_GUION="25:corta"
+  o="$W/diario"; b="$d/rocola_spotify.txt"; di="$d/rocola_spotify_dias.txt"; hoy=$(date -d '8 hours ago' +%F)
+  grep -E 'DEVUELTA|acabo|COBRADA' "$b" | sed 's/^/   /'; grep -v '^#' "$di" 2>/dev/null | sed 's/^/   diario: /'
+  linea=$(grep "^$hoy	" "$di" 2>/dev/null | head -1); col() { echo "$linea" | cut -f"$1"; }
+  si "diario: sale con 0" test "$(cat $o/salio)" = 0
+  si "diario: el archivo salio al cerrar, con su cabecera comentada y la linea de hoy ($hoy)" bash -c "head -1 '$di' | grep -q '^#' && [ -n '$linea' ]"
+  si "diario: pedidas = cobradas del estado ($(estado $o cobradas)) y devueltas = devueltas del estado ($(estado $o devueltas))" bash -c "[ \$(echo '$linea' | cut -f2) = '$(estado $o cobradas)' ] && [ \$(echo '$linea' | cut -f5) = '$(estado $o devueltas)' ]"
+  si "diario: 3 pedidas, 1 entera, 2 devueltas con sus motivos de verdad (rechazada=1,sin_sonido=1)" bash -c "[ \"\$(echo '$linea' | cut -f2,3,5 | tr '\t' ' ')\" = '3 1 2' ] && [ \$(echo '$linea' | cut -f6) = 'rechazada=1,sin_sonido=1' ]"
+  si "diario: los motivos son los de la bitacora (una DEVUELTA por «Soloist rechazo el play» y otra por «el anillo sin sonido»)" bash -c "grep -q 'DEVUELTA $UA (Prueba): Soloist rechazo el play' '$b' && grep -q 'DEVUELTA spotify:track:f440d060dc (Prueba): el anillo sin sonido mas de 5 s' '$b'"
+  si "diario: el silencio y lo que tardo en sonar de las dos que sonaron (n=2, mediana y maximo en ms, sin sentido negativo)" bash -c "[ \$(echo '$linea' | cut -f12) = 2 ] && [ \$(echo '$linea' | cut -f15) = 2 ] && [ \$(echo '$linea' | cut -f14) -ge \$(echo '$linea' | cut -f13) ] && [ \$(echo '$linea' | cut -f17) -ge \$(echo '$linea' | cut -f16) ] && [ \$(echo '$linea' | cut -f17) -gt 0 ] && [ \$(echo '$linea' | cut -f17) -lt 15000 ]"
+  si "diario: sin sustituidas, sin 429 ni reinicios de Soloist, y las no pedidas como las del estado" bash -c "[ \"\$(echo '$linea' | cut -f8,9,11,18 | tr '\t' ' ')\" = '0 0 0 0' ] && [ \$(echo '$linea' | cut -f7) = '$(estado $o no_pedidas)' ]"
+  si "diario: solo numeros y nombres de motivo (ni una uri, ni titulos, ni direcciones)" bash -c "! grep -v '^#' '$di' | grep -qE 'spotify:|Prueba|Artista|http'"
+  si "diario: el estado de /run lleva lo de hoy (dia=, dia_pedidas=3, dia_devueltas=2, dia_motivos)" bash -c "grep -qx 'dia=$hoy' '$o/estado.txt' && grep -qx 'dia_pedidas=3' '$o/estado.txt' && grep -qx 'dia_devueltas=2' '$o/estado.txt' && grep -qx 'dia_motivos=rechazada=1,sin_sonido=1' '$o/estado.txt'"
 fi
 
 echo
