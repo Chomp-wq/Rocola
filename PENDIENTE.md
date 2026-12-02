@@ -6,7 +6,7 @@ Escrito el 28-11-2026 y puesto al dia el 2-12-2026 (lo del 30-11 al 2-12 esta en
 
 1. **Lee `AGENTS.md` entero.** Son las reglas y decisiones del dueno, de la mas nueva a la mas vieja. Una decision nueva sustituye a la vieja cuando lo dice. Si algo choca, manda lo mas reciente.
 2. **El programa** es `sistema/rocola/Xp` (`rocola-xp`, C# .NET 10, NativeAOT, Linux propio «Rocola OS» con Buildroot). La rocola de Windows XP (`Rocola/`) NO se toca.
-3. **`Codigo/`** es el codigo de XP traducido. Solo se cambia por **ganchos de una linea** (`// ROCOLA OS gNNN: (XP) <linea original> — <explicacion>`), registrados en `RocolaOs/GANCHOS.tsv`. Lo nuevo va en `RocolaOs/RocolaOs.*.cs`. Comprobar siempre con `python3 Pruebas/RocolaOs/ganchos.py` (debe decir `TODO BIEN`; la base de los ganchos es 2789bd0 desde el 1-12-2026, el derribo de la ventana de ajustes de XP; antes 966740d).
+3. **`Codigo/`** es el codigo de XP traducido. Solo se cambia por **ganchos de una linea** (`// ROCOLA OS gNNN: (XP) <linea original> — <explicacion>`), registrados en `RocolaOs/GANCHOS.tsv`. Lo nuevo va en `RocolaOs/RocolaOs.*.cs`. Comprobar siempre con `python3 Pruebas/RocolaOs/ganchos.py` (debe decir `TODO BIEN`; la base de los ganchos es 2e03c01 desde el 2-12-2026, la limpieza del codigo muerto; antes 2789bd0, el derribo de la ventana de ajustes de XP, y 966740d). Para mover la base cuando en `Codigo/` se quitan lineas de verdad: `Pruebas/RocolaOs/ganchos_base.py` (sus pasos, en su cabecera).
 4. **Compilar:** `cd sistema/rocola/Xp && dotnet build RocolaXp.csproj -c Release` (10 avisos es lo normal, 0 errores).
 5. **Pruebas:** `Pruebas/RocolaOs/<grupo>/prueba.sh bin/Release/net10.0 [partes]` (o `aot:CARPETA` para NativeAOT). Las pesadas, con el candado: `flock -o /root/rocola-trabajo/fase11/pesado.lock ...` y una carpeta `W=` propia. Matar solo los procesos propios por PID (nunca `pkill -f rocola-xp.dll`).
 6. **Reglas que no se rompen:**
@@ -43,6 +43,15 @@ Aprobado por el dueno el 1-12-2026 («Lo del buscador hazlo como me recomiendas�
 - **Hecho y subido:** el motor (`RocolaOs.Buscador2*.cs`, funcion `buscador2`: faltas, como suena, a medias, pegado, apodos de `rocola_apodos.txt`, un solo orden), las sugerencias y la correccion debajo del teclado (`RocolaOs.BuscadorSugerencias*.cs`, funcion `sugerencias`), el disco dorado «Lo mejor de ARTISTA» (`RocolaOs.DiscoDorado*.cs`, funcion `disco_dorado`) y Spotify sin esconder lo local (`RocolaOs.BuscadorEspera.cs`: casillas reservadas, una pregunta por consulta a los 400 ms). Se quitaron «Canciones de ARTISTA» y «LAS MEJORES CANCIONES DE…».
 - **Queda:** B9 (el catalogo con las canciones mas escuchadas de cada artista), solo cuando el dueno pida esa compilacion; del disco dorado, el borde dorado del panel de la lista y la fila elegida en dorado (pedian mas de un gancho).
 - **Sin probar:** con Spotify y Soloist reales, con el catalogo abierto de verdad, y nada en el A4 ni en el A10.
+
+## 1d. El codigo muerto: QUITADO (2-12-2026)
+
+El dueno: «Busca codigo muerto en todo el programa». Hecho con una herramienta propia (`sistema/rocola/Xp/Pruebas/CodigoMuerto/`, su LEEME dice los pasos y lo que NO sabe ver): unos 350 simbolos fuera, 1 155 lineas de `Codigo/` y 399 de lo propio; la base de los ganchos paso a 2e03c01; el binario NativeAOT quedo con los mismos metodos y el mismo codigo.
+
+- **Regla que salio de ahi:** antes de dar algo por muerto hay que compilar tambien las pruebas que se compilan aparte (`Pruebas/*/…csproj`, `Pruebas/RocolaOs/atraccion-semana`): usan miembros que el programa no usa.
+- **Sin quitar, a sabiendas:** campos que solo se escriben, constantes de tablas de API, enlaces a bibliotecas, lo de los tres archivos enlazados del programa retirado, y lo de los videos.
+- **Espera la decision del dueno (no se toco):** el paquete `rocola-spotify` del sistema (librespot, sin uso desde Soloist; quitarlo pide la COMPLETA), las carpetas `sistema/rocola/Consola` y `Motor` (el programa retirado; de ahi solo se toman tres archivos), las demos de `herramientas/`, y las pruebas del port que comparan con la referencia congelada (no compilan sin ella).
+- **Falta:** correr las baterias `.sh` enteras con el programa de despues de la limpieza (solo se corrieron las ordenes de prueba).
 
 ## 2. Lo que solo puede hacer el dueno (darle los pasos)
 

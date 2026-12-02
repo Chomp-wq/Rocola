@@ -11,7 +11,7 @@
 #   5. DEVOLVIENDO LAS DE ANTES, Codigo/ queda byte a byte como en la base (los mismos archivos, las mismas lineas y los mismos finales,
 #      CRLF o LF); y la linea «antes» de cada gancho de fuera de Codigo/ esta en ese archivo de la base;
 #   6. cuantos ganchos hay y en que archivos.
-# Sale con 0 solo si todo esta bien. REV: la base de Codigo/ (por defecto d067820, la de la limpieza del codigo muerto del 2-12-2026: 2789bd0 sin el codigo que nadie alcanzaba, solo lineas quitadas; antes 2789bd0, la del derribo de la ventana de ajustes de XP del 1-12-2026: 966740d sin la ventana de Ctrl+F3 ni lo que solo ella usaba, 2969 lineas quitadas y ni una anadida, con todos los ganchos devueltos, REDISENO_AJUSTES/PROPUESTA.md; antes 966740d, la de la fase 2 del borrado del 28-11-2026: 8c8cba0 sin la cadena vieja, el billar viejo, la IA ni el repaso de XP, solo lineas quitadas, con todos los ganchos devueltos; antes 8c8cba0, la de la junta 4, con Codigo/ byte a byte como d5bc2b0, la de la junta 3, y Nativo/ con lo de las ramas de rapidez: la del plan, fc7b667, con los cambios de la rocola de XP
+# Sale con 0 solo si todo esta bien. REV: la base de Codigo/ (por defecto 2e03c01, la de la limpieza del codigo muerto del 2-12-2026 con lo que usan las pruebas que se compilan aparte devuelto: 2789bd0 sin el codigo que nadie alcanzaba, solo lineas quitadas, Pruebas/CodigoMuerto/LEEME.md; antes d067820, la misma limpieza sin esa devolucion, y 2789bd0, la del derribo de la ventana de ajustes de XP del 1-12-2026: 966740d sin la ventana de Ctrl+F3 ni lo que solo ella usaba, 2969 lineas quitadas y ni una anadida, con todos los ganchos devueltos, REDISENO_AJUSTES/PROPUESTA.md; antes 966740d, la de la fase 2 del borrado del 28-11-2026: 8c8cba0 sin la cadena vieja, el billar viejo, la IA ni el repaso de XP, solo lineas quitadas, con todos los ganchos devueltos; antes 8c8cba0, la de la junta 4, con Codigo/ byte a byte como d5bc2b0, la de la junta 3, y Nativo/ con lo de las ramas de rapidez: la del plan, fc7b667, con los cambios de la rocola de XP
 # del 17 y 18-11-2026, PORT_xp-1718.md, el modo noche de 50 a 90 % y el de los vecinos del 20-11-2026, PORT_noche-nv.md, con el arreglo de la subida de noche-50 juntado y la revision de noche-nv, y los ganchos de todas las ramas devueltos tambien fuera de Codigo/; antes d5bc2b0, a76d008, 2c4b3c3, ca9802f, d6026b1 y ebdb272; si cambia Rocola/ y se pasa a Codigo/, la nueva: un commit con Codigo/ SIN los ganchos). Sin git (o sin la base), los puntos 1 a 4 y lo dice.
 import os, re, subprocess, sys, collections
 
@@ -69,7 +69,7 @@ def git_ls(rev, carpeta):
 
 def main():
     args = sys.argv[1:]
-    base, manifiesto, ver = "d067820", os.path.join(XP, "RocolaOs", "GANCHOS.tsv"), False
+    base, manifiesto, ver = "2e03c01", os.path.join(XP, "RocolaOs", "GANCHOS.tsv"), False
     if "--base" in args: i = args.index("--base"); base = args[i + 1]; del args[i:i + 2]
     if "--manifiesto" in args: i = args.index("--manifiesto"); manifiesto = args[i + 1]; del args[i:i + 2]
     if "-v" in args: ver = True; args.remove("-v")

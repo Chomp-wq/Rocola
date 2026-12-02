@@ -143,7 +143,7 @@ namespace Rocola
             }
             OlvidaBuscadasViejas(ahora);
             for (int i = 0; i < buscadas.Count; i++) AgregaAtajo(AtajoBuscaste, "Buscaste: " + TextoBuscada(buscadas[i]), buscadas[i]);
-            List<string> textos = new List<string>(atajosBusca.Count);
+            RocolaOsSpotifyCatalogoAtajos(); List<string> textos = new List<string>(atajosBusca.Count);   // ROCOLA OS g55: (XP) List<string> textos = new List<string>(atajosBusca.Count); — con el modo Spotify y la cuenta, los atajos «Tus mas escuchadas» y «Escuchado hace poco» detras de los de XP (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; sin el modo, nada)
             for (int i = 0; i < atajosBusca.Count; i++) textos.Add(atajosBusca[i].Texto);
             searchOverlay.PonAtajos(textos);
         }
@@ -195,7 +195,7 @@ namespace Rocola
                 letterBar.OnPick(VideoMark);   // lo mismo que elegir la letra de los videos
                 return;
             }
-            if (a.Tipo == AtajoBuscaste) { searchOverlay.BuscaAtajo(a.Consulta); return; }
+            if (RocolaOsSpotifyCatalogoUsaAtajo(a.Tipo, a.Texto)) return; if (a.Tipo == AtajoBuscaste) { searchOverlay.BuscaAtajo(a.Consulta); return; }   // ROCOLA OS g56: (XP) if (a.Tipo == AtajoBuscaste) { searchOverlay.BuscaAtajo(a.Consulta); return; } — los atajos de Spotify ponen sus canciones como resultados, como «Lo mas pedido hoy» (RocolaOs/RocolaOs.SpotifyCatalogoParedes.cs; los de XP, false)
             searchOverlay.MuestraAtajo(a.Texto, a.Tipo == AtajoPedidas ? PedidasHoy() : DiscosKaraoke());
         }
 
@@ -702,7 +702,7 @@ namespace Rocola
                 for (int i = 0; i < atajoRects.Count; i++) DibujaAtajo(g, suave, ajuste, copia, filtro, medio, i, false, 0, 0);   // EN LINUX: con el estado del lienzo
                 for (int f = 0; f < rows.Count; f++)
                     for (int c = 0; c < rows[f].Count; c++) DibujaTeclaNueva(g, suave, ajuste, copia, filtro, medio, f, c, false, 0, 0);   // EN LINUX: con el estado del lienzo
-                DibujaAyudasNuevas(g, suave, ajuste, copia, medio, r);   // EN LINUX: con el estado del lienzo
+                DibujaAyudasNuevas(g, suave, ajuste, copia, medio, r); RocolaOsSugDibuja(g, suave, ajuste, copia, filtro, medio, r);   // ROCOLA OS g691: (XP) DibujaAyudasNuevas(g, suave, ajuste, copia, medio, r);   // EN LINUX: con el estado del lienzo — el panel de sugerencias debajo del teclado y la linea «Resultados de» (RocolaOs/RocolaOs.BuscadorSugerenciasPinta.cs); sin la funcion no dibuja nada (EN LINUX: con el estado del lienzo)
                 if (ToastOn) DrawToast(g, suave, ajuste, copia, medio, hdc, Width, Height);   // EN LINUX: DrawToast (Form1.Buscador.cs, ya traducido), directo, con el lienzo y su estado (y la matriz del HDC, la del texto de GDI)
             }
             // Lo que cambia la imagen grande. Ni la consulta, ni los resultados, ni donde esta la seleccion.
@@ -711,7 +711,7 @@ namespace Rocola
                 long h = SigBase;
                 h = Mix(h, Width); h = Mix(h, Height);
                 Color ac = Accent; h = Mix(h, ac.ToArgb());
-                h = Mix(h, atajosVer);
+                h = Mix(h, atajosVer); if (RocolaOsSugerencias.Activa) h = Mix(h, RocolaOsSugVersion());   // ROCOLA OS g690: (XP) h = Mix(h, atajosVer); — la firma de la imagen quieta lleva la version del panel de sugerencias de debajo del teclado (RocolaOs/RocolaOs.BuscadorSugerencias.cs)
                 return h;
             }
             // Lo que cambia el contenido del buscador nuevo (para el fundido de colores: ver GetPaletteContent).
@@ -789,7 +789,7 @@ namespace Rocola
                 donde = Rectangle.Empty;
                 RepartoBusca r = AseguraReparto();
                 float s = r.S;
-                if (cual == PiezaTecla)
+                if (cual == 3 && RocolaOsAnilloPieza(out donde)) return true; if (cual == PiezaTecla)   // ROCOLA OS g266: (XP) if (cual == PiezaTecla) — con el buscador esperando a Spotify, la pieza 3 (la que no se usa aqui) es el sitio del anillo de carga (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
                 {
                     if (EnChips)
                     {
@@ -829,7 +829,7 @@ namespace Rocola
                 RepartoBusca r = AseguraReparto();
                 AseguraFuentes(r.S);
                 bool suave = true;   // EN LINUX: g.SmoothingMode = SmoothingMode.AntiAlias, en una variable
-                if (cual == PiezaTecla)
+                if (cual == 3) RocolaOsAnilloDibuja(g, ajuste, copia, medio, dx, dy); else if (cual == PiezaTecla)   // ROCOLA OS g267: (XP) if (cual == PiezaTecla) — la pieza 3 dibuja el anillo de carga y «Cargando…» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
                 {
                     if (EnChips) DibujaAtajo(g, suave, ajuste, copia, filtro, medio, SelChip, true, dx, dy);   // EN LINUX: con el estado del lienzo
                     else if (!FocusResults && SelRow >= 0 && SelRow < rows.Count && SelCol >= 0 && SelCol < rows[SelRow].Count)
@@ -859,20 +859,20 @@ namespace Rocola
                 }
                 else if (cual == PiezaEscrito) { h = Mix(h, Escrito); h = Mix(h, ModoAtajo); h = Mix(h, TextoCuenta()); }
                 else if (cual == 2) { h = Mix(h, FocusResults); h = Mix(h, SelResult); h = Mix(h, VersionCartas()); }
-                else if (cual == PiezaCartas) h = Mix(h, VersionCartas());
+                else if (cual == PiezaCartas) h = Mix(h, VersionCartas()); else if (cual == 3) h = Mix(h, RocolaOsAnilloCuadro());   // ROCOLA OS g268: (XP) else if (cual == PiezaCartas) h = Mix(h, VersionCartas()); — el anillo se rehace con su cuadro de giro (30 por segundo) (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
                 return h;
             }
 
             // ---------------- LA CASILLA DE LO ESCRITO ----------------
             internal string TextoCuenta()
             {
-                if (Results != null && Results.Count > 0 && Results[0] != null && Results[0].Kind == 3) return "";   // la de servicio no es un resultado
+                if (RocolaOsBuscando()) return "Buscando\u2026"; if (Results != null && Results.Count > 0 && Results[0] != null && Results[0].Kind == 3) return "";   // la de servicio no es un resultado   // ROCOLA OS g270: (XP) if (Results != null && Results.Count > 0 && Results[0] != null && Results[0].Kind == 3) return "";   // la de servicio no es un resultado — mientras se espera a Spotify la casilla dice «Buscando…» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
                 int n;
                 if (ModoAtajo != null) n = (Results != null) ? Results.Count : 0;
                 else if (string.IsNullOrEmpty(Query) || TotalDe != Query) return "";
                 else n = TotalResultados;
-                if (n <= 0) return "Sin resultados";
-                return (n == 1) ? "1 resultado" : n.ToString("#,0") + " resultados";
+                if (n <= 0) return RocolaOsCuentaEspera("Sin resultados", n);   // ROCOLA OS g681: (XP) if (n <= 0) return "Sin resultados"; — mientras se esperan las casillas reservadas de Spotify no se dice «Sin resultados» sino «Buscando en Spotify…» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, siempre «Sin resultados»)
+                return RocolaOsCuentaEspera((n == 1) ? "1 resultado" : n.ToString("#,0") + " resultados", n);   // ROCOLA OS g682: (XP) return (n == 1) ? "1 resultado" : n.ToString("#,0") + " resultados"; — con casillas reservadas de Spotify la casilla de arriba dice «N resultados · y Spotify…» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, solo «N resultados»)
             }
             private void DibujaCajaNueva(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, int dx, int dy)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa
             {
@@ -1142,7 +1142,7 @@ namespace Rocola
                     using (SKPath gp = ContornoRedondo(new Rectangle(pista.X, y, pista.Width, alto), Math.Max(1, pista.Width / 2))) { pincelS.Color = Color.FromArgb(170, Vivo(Accent)).Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia); }   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs); sbS y g.FillPath (Nativo/Pixel.cs)
                     hornoBarra = Rectangle.Inflate(pista, 1, 1);
                 }
-                if (visibles == 0) DibujaSinCartas(g, ajuste, copia, medio, r, dx, dy);   // EN LINUX: con el estado del lienzo
+                if (visibles == 0 && !RocolaOsBuscando()) DibujaSinCartas(g, ajuste, copia, medio, r, dx, dy);   // EN LINUX: con el estado del lienzo   // ROCOLA OS g269: (XP) if (visibles == 0) DibujaSinCartas(g, ajuste, copia, medio, r, dx, dy);   // EN LINUX: con el estado del lienzo — mientras se espera a Spotify no se dice «Sin resultados» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, siempre)
             }
             // Sin tarjetas: que hacer, dicho en el sitio de las tarjetas. Esta imagen se dibuja entera en ese caso.
             private void DibujaSinCartas(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, RepartoBusca r, int dx, int dy)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa
@@ -1192,7 +1192,7 @@ namespace Rocola
             // Una tarjeta. Devuelve la portada que le falta (la clave, para pedirla) o null.
             private string DibujaCartaNueva(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, int i, Rectangle cr, bool sel, string qn)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa
             {
-                if (Results == null || i < 0 || i >= Results.Count || Results[i] == null) return null;
+                if (Results == null || i < 0 || i >= Results.Count || Results[i] == null) return null; if (RocolaOsEsEspera(Results[i])) return RocolaOsEsperaCarta(g, suave, ajuste, copia, filtro, medio, cr, sel);   // ROCOLA OS g680: (XP) if (Results == null || i < 0 || i >= Results.Count || Results[i] == null) return null; — una casilla reservada «Buscando en Spotify» del buscador nuevo se dibuja aparte, punteada y con barras (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
                 SearchItem it = Results[i];
                 float s = rep.S;
                 Color v = Vivo(Accent);
@@ -1325,7 +1325,7 @@ namespace Rocola
             // Un renglon con lo tecleado resaltado, si se ve entero; si no, sin resaltar y con puntos suspensivos.
             private void LineaResaltada(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, bool medio, string t, Rocola.Nativo.Letra f, Color c, float x, float cy, float ancho, string qn)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa, y una Letra
             {
-                if (string.IsNullOrEmpty(t)) return;
+                if (string.IsNullOrEmpty(t)) return; if (RocolaOsSugLinea(g, suave, ajuste, copia, medio, t, f, c, x, cy, ancho, qn)) return;   // ROCOLA OS g695: (XP) if (string.IsNullOrEmpty(t)) return; — con el buscador nuevo, lo escrito se subraya palabra por palabra (el que empieza una palabra del titulo), no solo si es una subcadena entera
                 int ini, largo;
                 if (qn != null && qn.Length > 0 && BuscaTramo(t, qn, out ini, out largo))
                 {
@@ -1499,7 +1499,7 @@ namespace Rocola
             // ======================================================================================================
             private void MoveSelNuevo(int dx, int dy)
             {
-                AseguraReparto();
+                AseguraReparto(); if (RocolaOsSugMueve(dx, dy)) return;   // ROCOLA OS g692: (XP) AseguraReparto(); — entrar al panel de sugerencias desde ESPACIO/BORRAR, moverse y salir de el
                 int n = CartasTotales();
                 if (EnChips)
                 {
@@ -1631,7 +1631,7 @@ namespace Rocola
             }
             private void PressNuevo()
             {
-                if (EnChips)
+                if (RocolaOsSugPone()) return; if (EnChips)   // ROCOLA OS g693: (XP) if (EnChips) — PONER en un renglon del panel de sugerencias: escribe el nombre, o pide la mas pedida de la semana
                 {
                     if (SelChip >= 0 && SelChip < atajoRects.Count && OnAtajo != null) OnAtajo(SelChip);
                     return;
@@ -1647,7 +1647,7 @@ namespace Rocola
             }
             private void ClickNuevo(Point p)
             {
-                AseguraReparto();
+                AseguraReparto(); if (RocolaOsSugClic(p)) return;   // ROCOLA OS g694: (XP) AseguraReparto(); — clic en un renglon del panel de sugerencias
                 for (int f = 0; f < rows.Count; f++)
                     for (int c = 0; c < rows[f].Count; c++)
                         if (rows[f][c].R.Contains(p.X, p.Y))
