@@ -267,8 +267,14 @@ namespace Rocola
         {
             string t = RocolaOsCalidad.Normaliza(s);
             if (t.Length == 0) return false;
-            foreach (string w in ColasDeEdicion) if (t.IndexOf(w, StringComparison.Ordinal) >= 0) return true;
-            foreach (string w in t.Split(' ')) if (w.Length == 4 && (w.StartsWith("19", StringComparison.Ordinal) || w.StartsWith("20", StringComparison.Ordinal)) && int.TryParse(w, out _)) return true;
+            // por PALABRAS enteras (la sesion, al juntar: por trozos, «(Meditación)» llevaba «edit» y «(Monotonía)» «mono»); solo «remaster» vale
+            // como principio («remastered», «remasterizado»)
+            foreach (string w in t.Split(' '))
+            {
+                if (w.Length == 0) continue;
+                if (w.StartsWith("remaster", StringComparison.Ordinal) || Array.IndexOf(ColasDeEdicion, w) >= 0) return true;
+                if (w.Length == 4 && (w.StartsWith("19", StringComparison.Ordinal) || w.StartsWith("20", StringComparison.Ordinal)) && int.TryParse(w, out _)) return true;
+            }
             return false;
         }
         internal static string TituloLimpio(string titulo)
