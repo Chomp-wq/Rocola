@@ -346,7 +346,7 @@ namespace Rocola
             List<RocolaOsFicha> corregidas = new List<RocolaOsFicha>();
             foreach (RocolaOsFicha f in RocolaOsFichas.Todas)
                 if (f.Alg == RocolaOsFicha.Algoritmo && RocolaOsFichas.InvertidoDudoso(f)) { f.Invertido = false; corregidas.Add(f); }
-            int quitadas = RocolaOsMedidaTabla.QuitaInvertidasSinFicha();
+            int quitadas = RocolaOsMedidaTabla.QuitaInvertidasQueLaFichaNiega();
             foreach (RocolaOsFicha f in corregidas) RocolaOsFichas.Pon(f);
             FichasCorregidas = corregidas.Count; MedidasQuitadas = quitadas;
             if (corregidas.Count > 0 || quitadas > 0)
