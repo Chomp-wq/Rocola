@@ -354,6 +354,7 @@ namespace Rocola
         private const int RocolaOsLetrasMaxL3 = 20;     // cuantas de la letra de tus MP3 se anaden, como mucho
         private int rocolaOsLetrasCuenta = -1;          // cuantas habia en el indice del buscador la ultima vez que se dio la foto
         private long rocolaOsLetrasFotoMs;
+        private List<string> rocolaOsLetrasUltima;      // (2-12-2026, F3) la ultima foto de las rutas, para la pasada de cada hora
         private bool rocolaOsLetrasArmando;              // se vio la biblioteca armandose
         private Dictionary<string, SearchItem> rocolaOsLetrasPorRuta;   // ruta -> su cancion del indice de XP (se rehace con cada foto)
         private static readonly bool RocolaOsLetrasMuestra = Environment.GetEnvironmentVariable("ROCOLA_LETRAS_MUESTRA") == "1";   // (pruebas: los resultados, por la salida)
@@ -396,10 +397,18 @@ namespace Rocola
             if (RocolaOsLetrasMuestra && searchOpen) RocolaOsLetrasEnsena();
             if (libBuilding) { rocolaOsLetrasArmando = true; return; }
             long ahora = Environment.TickCount64;
-            if (!rocolaOsLetrasArmando && searchIndex.Count == rocolaOsLetrasCuenta && ahora - rocolaOsLetrasFotoMs < 3600000) return;
+            // (2-12-2026, F3) la pasada de cada hora la hace el hilo de fondo con la ultima lista (sin rehacerla aqui, en la pantalla); la lista solo
+            // se rehace si la biblioteca cambio, y en su turno (RocolaOs.TomaTurnoDeLista)
+            if (!rocolaOsLetrasArmando && searchIndex.Count == rocolaOsLetrasCuenta && rocolaOsLetrasUltima != null)
+            {
+                if (ahora - rocolaOsLetrasFotoMs >= 3600000) { rocolaOsLetrasFotoMs = ahora; RocolaOsLetrasMp3.Repasa(rocolaOsLetrasUltima); }
+                return;
+            }
+            if (!RocolaOs.TomaTurnoDeLista()) return;
             rocolaOsLetrasArmando = false; rocolaOsLetrasCuenta = searchIndex.Count; rocolaOsLetrasFotoMs = ahora;
             rocolaOsLetrasPorRuta = null;
-            RocolaOsLetrasMp3.Repasa(RocolaOsRutasMp3());
+            rocolaOsLetrasUltima = RocolaOsRutasMp3();
+            RocolaOsLetrasMp3.Repasa(rocolaOsLetrasUltima);
         }
 
         // (30-11-2026, rendimiento) LA FOTO DE LAS RUTAS DE LOS MP3 que comparten letras_mp3 y huecos_mide: una sola lista (solo de lectura) en
