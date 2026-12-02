@@ -51,7 +51,28 @@ El dueno: «Busca codigo muerto en todo el programa». Hecho con una herramienta
 - **Regla que salio de ahi:** antes de dar algo por muerto hay que compilar tambien las pruebas que se compilan aparte (`Pruebas/*/…csproj`, `Pruebas/RocolaOs/atraccion-semana`): usan miembros que el programa no usa.
 - **Sin quitar, a sabiendas:** campos que solo se escriben, constantes de tablas de API, enlaces a bibliotecas, lo de los tres archivos enlazados del programa retirado, y lo de los videos.
 - **Espera la decision del dueno (no se toco):** el paquete `rocola-spotify` del sistema (librespot, sin uso desde Soloist; quitarlo pide la COMPLETA), las carpetas `sistema/rocola/Consola` y `Motor` (el programa retirado; de ahi solo se toman tres archivos), las demos de `herramientas/`, y las pruebas del port que comparan con la referencia congelada (no compilan sin ella).
-- **Falta:** correr las baterias `.sh` enteras con el programa de despues de la limpieza (solo se corrieron las ordenes de prueba).
+- **Falta:** una publicacion NativeAOT con el arbol final (las baterias `.sh` enteras se corrieron el 2-12-2026 con todo junto: ver §3).
+
+## 1e. La revision de Spotify del 2-12-2026: HECHA Y JUNTADA
+
+El dueno: «Busca mejoras y solucion de errores y bugs en todo lo relacionado a Spotify». Todo esta en `sistema/rocola/Xp/REVISION_SPOTIFY_2026-12-02.md` (cada hallazgo, lo que se hizo y la lista del dueno) y en la primera entrada de `AGENTS.md`.
+
+- **Hecho y subido:** los cuatro paquetes (N el nucleo y la sustitucion, C la API y el buscador, P la pared, las letras y la ventana, S el vigilante y el buzon), con tres seguros que puso la sesion en el nucleo (la pregunta de vida solo vale si Soloist ya la contesto; el rechazo de un play se comprueba solo; la red lenta no es un Soloist sordo).
+- **Lo que hay que mirar la primera vez con el Soloist de verdad** (la bitacora `rocola_spotify.txt` lo dice sola): si sale «Soloist contesta a la pregunta de vida» (entonces el aviso de «congelado» esta armado) o «nunca la ha contestado: NO se usa»; si sale algun «OJO: Soloist contesto con error al play … y DESPUES la toco» (entonces lo supuesto de su API esta mal y hay que revisar N4); y los «ms del play» de cada cancion.
+- **Decisiones de la sesion que el dueno puede cambiar:** quien escribe con las flechas pregunta a Spotify a los 1,2 s de la ultima letra (no a los 0,4 s); el freno de las sustituciones (2 seguidas que no empiezan: 10 minutos con tus MP3).
+- **Espera la decision del dueno:** las 8 cosas de la lista del final de `REVISION_SPOTIFY_2026-12-02.md` (cambian lo que se ve o se oye) y quitar el paquete viejo `rocola-spotify`.
+- **Falta:** correr la bateria del vigilante (`sistema/rocola/Pruebas/Soloist/prueba.sh`) con el BusyBox del sistema (con el de la maquina de pruebas 9 casos viejos fallan igual con los guiones de antes); una escena propia para la poda de la memoria del catalogo; NativeAOT.
+- **Sin probar:** NADA con Soloist, Spotify ni LRCLIB de verdad; nada en el A4 ni en el A10.
+
+## 1f. Las mejoras de rendimiento y funcionalidad del 2-12-2026
+
+El dueno: «Busca mejoras en todo el programa, de rendimiento y funcionalidad, también con el modo Spotify busca optimizaciónes de rendimiento y funcionalidad». Todo esta en `sistema/rocola/Xp/REVISION_MEJORAS_2026-12-02.md` (lo que se encontro, lo decidido, **§1b lo hecho y juntado** y §3 la lista del dueno, 13 cosas).
+
+- **Hecho y subido:** L (el arranque: arranque seguro tras 4 caidas, la hora cada 2 min, reintentos de musica, recorte de `rocola.txt`), V (la rocola a distancia: `/run/rocola-vivo.txt`, la orden «ajuste», «cuando este libre», el diagnostico a pedido, los avisos de Rocola en casa, la semana con el reloj mal) y F (el trabajo de fondo y la memoria: copias, huecos, listas, tablas sin basura, bitacora, nebulosas, vidrio, catalogo). Las 26 huellas del sonido y las 3 del cielo, iguales.
+- **Comportamiento nuevo que el dueno debe saber:** (1) si la rocola se cae 4 veces seguidas, se abre SIN lo propio de Rocola OS (suena y se ve como la de XP; vuelve a lo normal al siguiente encendido); (2) el repaso de huecos de los MP3 ya no corre si el mando «Arreglar agudos y huecos de MP3 viejos» esta apagado (de fabrica lo esta); (3) desde casa se puede pedir el diagnostico completo, que ocupa la pantalla unos minutos cuando la rocola esta libre; (4) la orden «ajuste» cambia ajustes de Rocola OS desde casa.
+- **Para probar en el A4 con el diagnostico completo** (no se puede decidir aqui): las variables `DOTNET_gcConcurrent=0` y `DOTNET_GCgen0size=0x2000000` en `/usr/bin/rocola`.
+- **Falta:** la compilacion de «Rocola en casa» (solo si el dueno la pide: sin ella el tablero de casa no ensena los avisos nuevos ni la tarjeta «Cambiar un ajuste»); correr `Pruebas/Lanzador` entero con el BusyBox del sistema o en QEMU.
+- **Sin probar:** nada en el A4 ni en el A10; el diagnostico a pedido de punta a punta; el modo seguro con una rocola de verdad cayendose.
 
 ## 2. Lo que solo puede hacer el dueno (darle los pasos)
 
