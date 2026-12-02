@@ -178,7 +178,8 @@ namespace Rocola
             // (pasado el plazo) una sola prueba por intervalo: quien cambia el plazo es ella; las demas ya lo ven corriendo
             return Interlocked.CompareExchange(ref sinRedHasta, ahora + Math.Max(Volatile.Read(ref sinRedPaso), SinRedMinMs), h) != h;
         }
-        private static void MarcaSinRed()
+        private static string frenoEstado = "sin_red";   // lo que dice el estado mientras dura el plazo: «sin_red», o «falla» (2-12-2026, C4: 5xx seguidos o un 403)
+        private static void MarcaSinRed(string estado = "sin_red", string texto = null)
         {
             long paso = Volatile.Read(ref sinRedPaso);
             paso = paso <= 0 ? SinRedMinMs : Math.Min(SinRedMaxMs, paso * 2);
@@ -196,6 +197,12 @@ namespace Rocola
         private static readonly Queue<long> recientes = new Queue<long>();
         private static long ultimo429Unix, ultimoExitoUnix;
         private static void ApuntaPeticion()
+        // (2-12-2026, C4) 5xx SEGUIDOS: la 1.a vez, como siempre (se vuelve a preguntar al segundo, si alguien espera); a la 2.a seguida, el mismo freno corto con espera creciente
+        // que «sin red» (15 s a 5 min, UNA sonda por plazo): antes cada letra tecleada mandaba otras dos peticiones a un Spotify caido. Lo mismo un 403 de lo publico (search,
+        // albums, artists) con la llave de la app, que no se arregla solo (la app bloqueada, sin Premium): una pregunta por busqueda, para siempre. Un 200 lo levanta todo.
+        private static int cincoSeguidos;
+        // la llave de la app que Spotify no acepta (client_id o client_secret malos): con ella no hay nada que esperar (RocolaOs.BuscadorEspera.cs no ensena las casillas)
+        internal static bool Rechazada { get { Config c = config; return c != null && ReferenceEquals(rechazadaApp, c) && Environment.TickCount64 - rechazadaAppMs < RechazadaVidaMs; } }
         {
             long ahora = Environment.TickCount64;
             lock (recientes)
@@ -828,7 +835,9 @@ namespace Rocola
         }
 
         // 429: nada hasta que pase el Retry-After (sin el, 30 s); se dice en la bitacora y en el estado
-        private static void Frenada(HttpResponseMessage r)
+        // (2-12-2026, C5) con tope de 24 h, el mismo de LeeFrena: un Retry-After enorme (o una fecha lejana mal formada) dejaba la API callada hasta 24 dias en memoria
+        internal const int TopeFrenaSeg = 24 * 3600;
+        internal static void Frenada(HttpResponseMessage r)
         {
             int seg = 30;
             try
@@ -941,6 +950,11 @@ namespace Rocola
             {
                 ultimoCodigo = cod;
                 if (cod == 429) { Frenada(r); error = "Spotify frena"; return null; }
+        // (2-12-2026, C4) la rechazada caduca a los 10 min: un 400 o un 401 PASAJERO del servidor de llaves (un reinicio de accounts.spotify.com) no puede dejar a Spotify muerto
+        // hasta cambiar el archivo o reiniciar la rocola; pasados los 10 min se prueba otra vez (una sola peticion de llave, no una por busqueda)
+        internal static readonly long RechazadaVidaMs = VidaRechazada();
+        private static long VidaRechazada() { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_RECHAZADA_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 1000 ? t : 10 * 60 * 1000L; }   // (las pruebas la acortan)
+        private static long rechazadaAppMs, rechazadaCuentaMs;
                 if (cod != 200)
                 {
                     api = "falla";
@@ -949,6 +963,8 @@ namespace Rocola
                     error = "la llave no se dio (" + cod.ToString(CultureInfo.InvariantCulture) + (rechazada ? (deUsuario ? ": la autorizacion de la cuenta vencio o la quitaron" : ": client_id o client_secret no valen") : "") + ")";
                     ApuntaCallado(error);
                     return null;
+            if (ReferenceEquals(deUsuario ? rechazadaCuenta : rechazadaApp, c) && ahora - (deUsuario ? rechazadaCuentaMs : rechazadaAppMs) >= RechazadaVidaMs)
+            { if (deUsuario) rechazadaCuenta = null; else rechazadaApp = null; }   // (2-12-2026, C4) ya paso el tiempo: se prueba otra vez
                 }
                 try
                 {
@@ -958,7 +974,7 @@ namespace Rocola
                         string t = Texto(d.RootElement, "access_token");
                         int exp = Entero(d.RootElement, "expires_in");
                         if (string.IsNullOrEmpty(t)) { error = "la llave vino vacia"; return null; }
-                        SinRedOk();
+                        if (frenoEstado == "sin_red") SinRedOk();   // (2-12-2026, C4) la llave que llega no levanta el freno de los 5xx o del 403: eso lo levanta un 200 de la API
                         long vence = ahora + Math.Max(120, exp) * 1000L;
                         if (deUsuario)
                         {

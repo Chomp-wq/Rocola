@@ -155,7 +155,8 @@ namespace Rocola
                 RocolaOs.Encarga("spotify_catalogo:resultados", delegate { RocolaOsSpotifyCatalogoLlegoBusqueda(qs, r as RocolaOsSpotifyCatalogoBusqueda, error); });
             }, falta, delegate { return Environment.TickCount64 - (Environment.TickCount - tecleoUltimo); }, qs != q ? q : null, espera, delegate { return searchOpen; });   // (C7: con el buscador cerrado ya no se pregunta)
             // sin red o frenando: lo del disco, sin esperas ni casillas. Con el buscador de siempre (sin portadas) no hay donde dibujarlas: lo de Spotify entra al llegar
-            if (RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.SinRed || !searchOverlay.Nuevo) return RocolaOsSpotifyCatalogoVisto(res, consulta);
+            // (2-12-2026, C4) y con la llave que Spotify rechaza (client_id o client_secret malos): la respuesta no va a llegar y las casillas parpadeaban 400 ms en cada busqueda
+            if (RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.SinRed || RocolaOsSpotifyCatalogoApi.Rechazada || !searchOverlay.Nuevo) return RocolaOsSpotifyCatalogoVisto(res, consulta);
             int sn;
             List<SearchItem> con = RocolaOsSpotifyMezcla2(res, null, consulta, false, out sn);
             RocolaOsSpPonReservando(true);
