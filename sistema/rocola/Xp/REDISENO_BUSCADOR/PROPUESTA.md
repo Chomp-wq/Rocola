@@ -177,8 +177,10 @@ Todo da LO MISMO que antes (lo que se ve, el orden de los resultados y lo que se
   firma no cambia: tras cada respuesta de Spotify (sube la generación del diccionario) ya no se rehace la imagen sin que se vea nada distinto.
 - **R3, lo aprendido de Spotify (`RocolaOs.Buscador2Dic.cs`).** Cada ficha guarda ya normalizados su nombre, su «de» y su disco: la reconstrucción del índice
   (hasta 20 000 nombres, ~5 normalizaciones cada uno) no los vuelve a normalizar; no se rehace antes de 10 s del anterior (la última petición pendiente sí se atiende al
-  vencer); la lista de apoyo se reusa y la tabla «cuáles» solo existe si algún nombre normalizó a vacío. Ordenar y podar ahora desempatan por orden de llegada (antes, a igual
-  edad, el desempate era arbitrario). El índice sale con las mismas cosas, en el mismo orden (54 búsquedas dan el mismo total y la misma lista sobre el de antes y el de ahora).
+  vencer); las fichas no cambian (se pone otra en su sitio) y una sola foto de referencias arma el índice fuera del cerrojo; la tabla «cuáles» solo existe si algún nombre normalizó a
+  vacío. Ordenar y podar ahora desempatan por orden de llegada (antes, a igual edad, el desempate era arbitrario). El índice sale con las mismas cosas, en el mismo orden (54 búsquedas
+  dan el mismo total y la misma lista sobre el de antes y el de ahora). **Medido** con 20 000 nombres como los de Spotify (con mayúsculas y acentos), mediana de 7: rehacer el índice
+  242 ms y 30,5 MB reservados antes (normalizar todo otra vez), 151 ms y 16,0 MB ahora (máquina de pruebas, cargada); con nombres ya en minúsculas y sin acentos casi no cambia (135 y 116 ms).
 - **R4.** `RocolaOsB2Fama`: los cuatro arreglos de apoyo en campos (solo `f`, el que se publica y otro hilo lee, es nuevo); la lista de aciertos del artista con una marca por
   cosa en vez de `Contains` (hasta 40 búsquedas lineales por tecla); `Interpreta` recuerda por el texto recortado en los dos sitios que lo piden (el hilo de las
   sugerencias y la pantalla a los 220 ms) y, si el otro hilo la está calculando, se espera hasta 10 ms a su respuesta en vez de calcularla otra vez. G1-09 no se tocó (esas
@@ -188,7 +190,7 @@ Todo da LO MISMO que antes (lo que se ve, el orden de los resultados y lo que se
   Con la API bien, como siempre. Escena `sugsinred` (catálogo): con la API arriba el panel corrige «los imbentados»; se cae la API y ya no.
 - **R6, las búsquedas guardadas al arrancar.** Se leen, se aprenden y se sueltan de una en una (`BusquedasGuardadas(max, cada)`): de las 1 500 (17,3 MB vivos
   si se leían todas) solo hay una viva a la vez. El índice que queda es el mismo; el diccionario puede guardar de una en una hasta su holgura (2 000) más de lo más viejo antes de podarse.
-- Pruebas: `--prueba-buscador2` 173 bien (159 + 14 nuevas: R2, R3, R4, R5), `--prueba-buscador-spotify` con su carpeta de memoria (R6), escena `quieto` de
+- Pruebas: `--prueba-buscador2` 174 bien (159 + 15 nuevas: R2, R3, R4, R5), `--prueba-buscador-spotify` con su carpeta de memoria (R6), escena `quieto` de
   `sugerencias.sh` (los bytes, a las dos medidas) y escena `sugsinred` de `catalogo`. Sin probar: la subida a la tarjeta (el tiempo ahorrado ahí), nada en el A4 ni en el A10.
 
 ## Sin comprobar
