@@ -48,7 +48,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -817,6 +817,24 @@ PY
     # (la lista de la 2.a vez es la MISMA que la de la 1.a: lo aprendido entre las dos no reordena las tarjetas -la misma eleccion al volver de una pared, escena pared-; el artista
     # de Spotify va primero, B6, cuando ya se conocia antes de ensenar la lista por 1.a vez)
     si "artistaspot: la 2.a vez la lista es la de la 1.a (13 tarjetas, la misma de antes aunque ya se aprendio el artista)" bash -c "grep -qx 'ultima 13 .*' '$o/orden.txt'" ;;
+  sugsinred)
+    # R5 (2-12-2026): SUGERIR Y CORREGIR CON LA API DE SPOTIFY CAIDA. A los 9,5 s «inventad» (se borra a los 13 s) y a los 14 s, con la API arriba, «los imbentados» (con una falta): el panel de abajo dice «¿QUISISTE DECIR?» en ambar (se
+    # corrige con lo que hay en el diccionario: el catalogo abierto y lo que Spotify contesto) y se le pregunta a Spotify «los inventados». A los 18,6 s se cae la API (nada escucha en su
+    # puerto); lo que se teclea despues («zzzqx», que Spotify no tenia) no la encuentra: Spotify no contesta («sin red», recordado 15 s) y a los 27 s «los imbentadoz» (otra falta, otro
+    # texto) ya NO se corrige con lo de Spotify (llevaria a nada): sin ambar en el panel
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
+    r0=$(for i in $(seq 0 7); do printf ',%s:8' "$(echo "13 + $i * 0.1" | bc)"; done)
+    r=$(for i in $(seq 0 13); do printf ',%s:8' "$(echo "19.5 + $i * 0.1" | bc)"; done)
+    r2=$(for i in $(seq 0 4); do printf ',%s:8' "$(echo "25.5 + $i * 0.1" | bc)"; done)
+    ( sleep 18.6; kill $APIPID 2>/dev/null ) &
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad)$r0,$(escribe2 14 'los imbentados')$r,$(escribe2 21.5 'zzzqx')$r2,$(escribe2 27 'los imbentadoz')" 36 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 18.2 S-sugsinred-con-api),$(cap 32 S-sugsinred-sin-api)"
+    espera $e; o="$W/$e"; b="$d/rocola_os_bitacora.txt"
+    amb() { python3 -W ignore -c "import sys;from PIL import Image;a=Image.open(sys.argv[1]).convert('RGB').crop((24,390,478,636));print(sum(1 for r,g,b in a.getdata() if r>200 and g>150 and b<150 and r-b>90))" "$1"; }
+    if [ -n "$CAPTURAS" ]; then ca=$(amb "$CAPTURAS/S-sugsinred-con-api.png"); cs=$(amb "$CAPTURAS/S-sugsinred-sin-api.png"); else ca=$(amb "$W/S-sugsinred-con-api.png"); cs=$(amb "$W/S-sugsinred-sin-api.png"); fi
+    si "sugsinred: sale con 0" test "$(cat $o/salio)" = 0
+    si "sugsinred: con la API arriba el panel corrige «los imbentados» (ambar en el panel: $ca puntos)" bash -c "[ $ca -gt 120 ]"
+    si "sugsinred: Spotify dijo «sin red» al teclear con la API caida (el renglon en la bitacora)" contiene "$b" "sin red"
+    si "sugsinred: con la API caida («sin red») el panel ya no ofrece la correccion con lo de Spotify (ambar en el panel: $cs puntos)" bash -c "[ $cs -lt 20 ]" ;;
   repetidas)
     # SIN REPETIDAS EN EL BUSCADOR (27-11-2026): «cancion 2» (tus dos «Cancion 2» de XP; la API falsa: la de «Disco Uno» (el artista de tu cancion sin etiquetas), de 3,239 s como la tuya, y otra
     # de «Grupo Distinto»): la de Los Ejemplos es la MISMA grabacion de la tuya y no sale; la de otro artista si. Despues «cancion 3» (la de Spotify dice

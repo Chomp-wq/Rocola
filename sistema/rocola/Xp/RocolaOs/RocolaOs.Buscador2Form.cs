@@ -165,6 +165,8 @@ namespace Rocola
         // Una cancion: sus veces (y las de la semana, doble) mas un cuarto de lo de su artista; un artista: sus veces y las de la semana de sus canciones;
         // un disco: la mitad de lo de su artista.
         private static float RocolaOsB2Pop(int n) { return n <= 0 ? 0f : Math.Min(150f, 30f * (float)Math.Log(1.0 + n, 2.0)); }
+        private int[] rocolaOsB2ApoyoC, rocolaOsB2ApoyoS, rocolaOsB2ApoyoA, rocolaOsB2ApoyoAS;   // (R4) apoyo de RocolaOsB2Fama
+        private int[] rocolaOsB2Marca; private int rocolaOsB2Sello;                              // (R4) cuales cosas ya van en la lista de aciertos (sin recorrerla)
         private void RocolaOsB2Fama(B2Indice ix, bool fuerza)
         {
             long ahora = Environment.TickCount64;
@@ -172,7 +174,12 @@ namespace Rocola
             if (!fuerza && ahora - rocolaOsB2FamaMs < 15000 && cuentas == rocolaOsB2FamaCuentas) return;
             rocolaOsB2FamaMs = ahora; rocolaOsB2FamaCuentas = cuentas;
             int N = ix.N;
-            int[] cancion = new int[N], semanaC = new int[N], artistaN = new int[N], artistaSem = new int[N];
+            // (2-12-2026, R4) los cuatro arreglos de apoyo se reusan (con mas de 21 250 cosas cada uno pasa de 85 000 bytes y caia en el monton de objetos grandes en cada refresco, cada
+            // 15 s al teclear); solo `f`, que se publica en ix.Fama y otro hilo lee, es nuevo cada vez
+            if (rocolaOsB2ApoyoC == null || rocolaOsB2ApoyoC.Length < N)
+            { rocolaOsB2ApoyoC = new int[N]; rocolaOsB2ApoyoS = new int[N]; rocolaOsB2ApoyoA = new int[N]; rocolaOsB2ApoyoAS = new int[N]; }
+            else { Array.Clear(rocolaOsB2ApoyoC, 0, N); Array.Clear(rocolaOsB2ApoyoS, 0, N); Array.Clear(rocolaOsB2ApoyoA, 0, N); Array.Clear(rocolaOsB2ApoyoAS, 0, N); }
+            int[] cancion = rocolaOsB2ApoyoC, semanaC = rocolaOsB2ApoyoS, artistaN = rocolaOsB2ApoyoA, artistaSem = rocolaOsB2ApoyoAS;
             foreach (KeyValuePair<string, int> kv in songCounts) { int i; if (rocolaOsB2PorRuta.TryGetValue(kv.Key, out i)) cancion[i] = kv.Value; }
             foreach (KeyValuePair<string, int> kv in artistCounts) { int i; if (rocolaOsB2PorArtista.TryGetValue(kv.Key, out i)) artistaN[i] = kv.Value; }
             Dictionary<string, int> sem = null;
@@ -233,7 +240,15 @@ namespace Rocola
                 if (rocolaOsB2Lista.Capacity < an.NTodos) rocolaOsB2Lista.Capacity = an.NTodos;
                 for (int i = 0; i < an.NTodos; i++) rocolaOsB2Lista.Add(items[an.Todos[i]]);
                 if (artista >= 0)   // (sus canciones y el van aunque no casaran con lo escrito: el total las cuenta)
-                    for (int i = 0; i < orden.Length; i++) { SearchItem s = items[orden[i]]; if (!rocolaOsB2Lista.Contains(s)) rocolaOsB2Lista.Add(s); }
+                {
+                    // (2-12-2026, R4) antes: Contains en la lista de aciertos por cada una de las 40 (hasta ~1-2 ms por tecla con miles de aciertos); ahora, una marca por cosa con el
+                    // numero de esta busqueda (la lista lleva cada cosa una sola vez, asi que «estar en la lista» es «estar marcada»)
+                    if (rocolaOsB2Marca == null || rocolaOsB2Marca.Length < items.Length) { rocolaOsB2Marca = new int[items.Length]; rocolaOsB2Sello = 0; }
+                    if (++rocolaOsB2Sello == int.MaxValue) { Array.Clear(rocolaOsB2Marca, 0, rocolaOsB2Marca.Length); rocolaOsB2Sello = 1; }
+                    int sello = rocolaOsB2Sello;
+                    for (int i = 0; i < an.NTodos; i++) rocolaOsB2Marca[an.Todos[i]] = sello;
+                    for (int i = 0; i < orden.Length; i++) if (rocolaOsB2Marca[orden[i]] != sello) { rocolaOsB2Marca[orden[i]] = sello; rocolaOsB2Lista.Add(items[orden[i]]); }
+                }
                 rocolaOsB2Hizo = true; rocolaOsB2Mando = true;
                 RocolaOsBuscador2.Midio((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency, c.Texto, an.Total);
                 return true;

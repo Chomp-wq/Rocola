@@ -106,6 +106,7 @@ namespace Rocola
             Motor(carpeta);
             Nuevo(carpeta);
             Robusto(carpeta);
+            Ligero(carpeta);
             Tiempos(carpeta, catReal);
             Console.WriteLine();
             Console.WriteLine("RESULTADO: " + bien + " BIEN, " + mal + " MAL");
@@ -553,6 +554,110 @@ namespace Rocola
         }
 
         private static double Mediana(List<double> l) { l.Sort(); return l[l.Count / 2]; }
+        // =============================================================================== 5. MAS LIGERO (2-12-2026, paquete R) ===============================================================================
+        // lo que se hizo para que cada tecla cueste menos DEBE DAR LO MISMO: el indice de lo aprendido con lo ya normalizado (R3), el modelo de sugerencias que no estrena numero
+        // si dice lo mismo (R2), la clave de lo recordado de Interpreta (R4), y lo de la API caida (R5)
+        private static void Ligero(string carpeta)
+        {
+            Console.WriteLine("-- 5. mas ligero");
+            string[] musica = Lee(carpeta, "musica.tsv");
+            Musica disco = Carga(musica, false, true);
+            RocolaOsBuscador2.PonLocal(disco.Ix); RocolaOsBuscador2.PonCatalogo(null); RocolaOsBuscador2Dic.OlvidaAprendido();
+            // ---- R3: el indice de lo aprendido, con lo normalizado al aprender, es el mismo que normalizando todo otra vez ----
+            Sintetica sn = new Sintetica(4000, 1.0);
+            List<B2Aprendido> lista = new List<B2Aprendido>();
+            for (int i = 0; i < 3000; i++)
+            {
+                int t = i % 3; string nom = sn.Nombre(1, 4), de = sn.Nombre(1, 3), dis = sn.Nombre(1, 3);
+                lista.Add(new B2Aprendido { Tipo = t, Nombre = nom, De = t == 0 ? null : de, Disco = t == 2 ? dis : null });
+            }
+            lista.Add(new B2Aprendido { Tipo = 2, Nombre = "  Ángel Díaz  ", De = " Los Ñandúes ", Disco = "  Canción — número 1 " });
+            lista.Add(new B2Aprendido { Tipo = 2, Nombre = "ÁNGEL DÍAZ", De = "los ñandúes", Disco = "otro disco" });        // la misma cosa (gana la ultima)
+            lista.Add(new B2Aprendido { Tipo = 0, Nombre = "¡¡¡???", De = "x" });                                               // no queda nada al normalizarla: no entra
+            lista.Add(new B2Aprendido { Tipo = 1, Nombre = "Disco Sin De", De = null });
+            lista.Add(new B2Aprendido { Tipo = 7, Nombre = "Tipo Fuera De Rango", De = "Alguien" });
+            lista.Add(new B2Aprendido { Tipo = -3, Nombre = "Tipo Negativo", De = "Alguien" });
+            lista.Add(new B2Aprendido { Tipo = 2, Nombre = "Tema Con Disco Vacio", De = "Artista Uno", Disco = "" });
+            lista.Add(new B2Aprendido { Tipo = 2, Nombre = "  ", De = "Artista Uno" });                                          // en blanco: se salta
+            // lo que daria el codigo de antes: todo normalizado otra vez al armar el indice
+            List<string> claves = new List<string>(); Dictionary<string, B2Aprendido> porClave = new Dictionary<string, B2Aprendido>(StringComparer.Ordinal);
+            foreach (B2Aprendido x in lista)
+            {
+                if (string.IsNullOrWhiteSpace(x.Nombre)) continue;
+                int tipo = x.Tipo < 0 ? 0 : x.Tipo > 2 ? 2 : x.Tipo;
+                string k = tipo + "|" + MotorBusqueda.Normaliza(x.Nombre) + "|" + (tipo == 0 ? "" : MotorBusqueda.Normaliza(x.De ?? ""));
+                if (!porClave.ContainsKey(k)) claves.Add(k);
+                porClave[k] = new B2Aprendido { Tipo = tipo, Nombre = x.Nombre.Trim(), De = x.De == null ? null : x.De.Trim(), Disco = x.Disco };
+            }
+            B2Indice.Armador ar = new B2Indice.Armador(); List<B2Aprendido> kept = new List<B2Aprendido>(); List<string> esperado = new List<string>();
+            foreach (string k in claves)
+            {
+                B2Aprendido x = porClave[k]; string f0 = MotorBusqueda.Normaliza(x.Nombre);
+                if (f0.Length == 0) continue;
+                ar.Agrega(x.Tipo, 40f, false, f0, x.Tipo == 0 ? null : MotorBusqueda.Normaliza(x.De ?? ""), x.Tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null, null);
+                kept.Add(x); esperado.Add(x.Tipo + "|" + x.Nombre + "|" + (x.Tipo == 0 ? null : x.De));
+            }
+            B2Indice referencia = ar.Cierra(); referencia.NombreDe = i => kept[i].Nombre; referencia.DeDe = i => referencia.Tipo[i] == 0 ? null : kept[i].De;
+            RocolaOsBuscador2Dic.Aprende(lista.ToArray());
+            List<string> obtenido = RocolaOsBuscador2Dic.VuelcaIndiceAprendido();
+            bool mismos = obtenido.Count == esperado.Count; int primero = -1;
+            for (int i = 0; mismos && i < obtenido.Count; i++) if (obtenido[i] != esperado[i]) { mismos = false; primero = i; }
+            Si("R3: el indice de lo aprendido (" + obtenido.Count + " cosas de " + lista.Count + " nombres, con repetidas, en blanco, con acentos y tipos fuera de rango) tiene las mismas cosas, en el mismo orden, que normalizando todo otra vez" + (mismos ? "" : " (difiere en " + primero + ")"), mismos && obtenido.Count == kept.Count);
+            B2Indice nuevoIx = RocolaOsBuscador2.Aprendido; int igualesBusca = 0, qs = 0; string malQ = null;
+            string[] consultas = { "angel diaz", "ñandu", "los nandues", "disco sin", "tipo fuera", "tipo neg", "tema con", "hola", "canciones", "x", "a", "angel", "diaz los", "numero 1" };
+            List<string> consultas2 = new List<string>(consultas); for (int i = 0; i < 40; i++) consultas2.Add(sn.Nombre(1, 2));
+            foreach (string q in consultas2)
+            {
+                B2Consulta c = RocolaOsBuscador2.Prepara(q);
+                B2Analisis a1 = nuevoIx.Busca(c, 64, true), a2 = referencia.Busca(c, 64, true);
+                int art1, art2; int[] o1 = RocolaOsBuscador2.ListaFinal(nuevoIx, c, a1, 40, out art1), o2 = RocolaOsBuscador2.ListaFinal(referencia, c, a2, 40, out art2);
+                bool ig = a1.Total == a2.Total && art1 == art2 && o1.Length == o2.Length; for (int i = 0; ig && i < o1.Length; i++) ig = o1[i] == o2[i];
+                qs++; if (ig) igualesBusca++; else if (malQ == null) malQ = q;
+            }
+            Si("R3: " + qs + " busquedas sobre los dos indices dan el mismo total y la misma lista" + (malQ == null ? "" : " (falla «" + malQ + "»)"), igualesBusca == qs);
+            Si("R3: el diccionario guarda una ficha por clave distinta (" + RocolaOsBuscador2Dic.VuelcaAprendido().Count + ")", RocolaOsBuscador2Dic.VuelcaAprendido().Count == claves.Count);
+            // el aguardo de 10 s entre indices: la cuenta (1,5 s tras el ultimo cambio y EsperaEntreIndicesMs tras el indice anterior)
+            Si("R3: el indice no se rehace antes de 10 s del anterior: con el ultimo cambio hace 20 s y el indice anterior hace 1 s, faltan 9 000 ms; con el ultimo cambio hace 0,5 s y el indice hace 30 s, faltan 1 000; con las dos esperas cumplidas, nada",
+                RocolaOsBuscador2Dic.FaltaParaReconstruir(21000, 1000, 20000, 10000) == 9000 && RocolaOsBuscador2Dic.FaltaParaReconstruir(100500, 100000, 70000, 10000) == 1000 && RocolaOsBuscador2Dic.FaltaParaReconstruir(1000000, 900000, 800000, 10000) <= 0);
+            RocolaOsBuscador2Dic.OlvidaAprendido();
+            // ---- R2: un modelo de sugerencias igual al publicado no estrena numero ----
+            string r2 = Form1.RocolaOsSugPruebaIds();
+            Si("R2: un modelo de sugerencias que dice lo mismo conserva su numero (tras cada respuesta de Spotify ya no se rehace la imagen del buscador), y uno distinto lo estrena" + (r2 == null ? "" : ": " + r2), r2 == null);
+            // ---- R4: Interpreta recuerda por el texto recortado, igual para quien lo pida con espacios o sin ellos ----
+            bool todo = true; string malT = null;
+            foreach (string q in new[] { "tigres", "jose j", "los tigres del", "tigres jef", "luismi", "bad bunny" })
+            {
+                B2Interpretacion b = RocolaOsBuscador2.Interpreta(q);
+                foreach (string v in new[] { " " + q, q + " ", "  " + q + "   ", q.ToUpperInvariant() })
+                {
+                    B2Interpretacion o = RocolaOsBuscador2.Interpreta(v);
+                    bool ig = o.Limpio == b.Limpio && o.Buscado == b.Buscado && o.Corregido == b.Corregido && o.Artista == b.Artista && o.Apodo == b.Apodo && o.ParaSpotify == b.ParaSpotify && o.Sugerencias.Length == b.Sugerencias.Length;
+                    for (int i = 0; ig && i < o.Sugerencias.Length; i++) ig = o.Sugerencias[i].Texto == b.Sugerencias[i].Texto && o.Sugerencias[i].Tipo == b.Sugerencias[i].Tipo;
+                    if (!ig) { todo = false; if (malT == null) malT = "«" + v + "» contra «" + q + "»"; }
+                }
+            }
+            Si("R4: Interpreta da lo mismo con la consulta recortada o con espacios, y con otras mayusculas (6 consultas x 4 formas)" + (malT == null ? "" : ": falla " + malT), todo);
+            // ---- R5: con la API de Spotify sin red o frenada, sugerir y corregir salen solo de la biblioteca ----
+            List<B2Aprendido> aprender = new List<B2Aprendido>(); Musica entero = Carga(musica, true, false);
+            for (int i = 0; i < entero.Nombre.Count; i++) if (!entero.Disco[i]) aprender.Add(new B2Aprendido { Tipo = entero.Tipo[i], Nombre = entero.Nombre[i], De = entero.De[i] });
+            RocolaOsBuscador2.Aprende(aprender);
+            RocolaOsBuscador2.SoloBibliotecaPrueba = false;
+            int gen0 = RocolaOsBuscador2.Generacion;
+            B2Interpretacion con = RocolaOsBuscador2.Interpreta("bad buny");
+            Si("R5: con la API bien, «bad buny» se corrige a «Bad Bunny» (de lo que Spotify contesto)", con.Corregido == "Bad Bunny");
+            RocolaOsBuscador2.SoloBibliotecaPrueba = true;
+            Si("R5: sin red o frenada, la generacion cambia (lo recordado de Interpreta y los paneles ya no valen)", RocolaOsBuscador2.Generacion != gen0);
+            B2Interpretacion sin = RocolaOsBuscador2.Interpreta("bad buny");
+            bool nada = sin.Corregido == null && sin.Artista == null; foreach (B2Sugerencia x in sin.Sugerencias) if (x.Texto.IndexOf("Bunny", StringComparison.OrdinalIgnoreCase) >= 0) nada = false;
+            Si("R5: sin red o frenada, «bad buny» ya no se corrige ni se sugiere lo de Spotify (no se podria abrir)", nada);
+            B2Interpretacion mio = RocolaOsBuscador2.Interpreta("juan gavriel");
+            Si("R5: y lo de la biblioteca se sigue corrigiendo y sugiriendo («juan gavriel» -> «Juan Gabriel»)", mio.Corregido == "Juan Gabriel" && mio.Sugerencias.Length >= 1);
+            RocolaOsBuscador2.SoloBibliotecaPrueba = false;
+            Si("R5: con la API otra vez bien, vuelve lo de Spotify (la memoria de Interpreta no guardo lo de sin red)", RocolaOsBuscador2.Interpreta("bad buny").Corregido == "Bad Bunny" && RocolaOsBuscador2.Generacion == gen0);
+            RocolaOsBuscador2.SoloBibliotecaPrueba = null;
+            RocolaOsBuscador2Dic.OlvidaAprendido(); RocolaOsBuscador2.PonLocal(null);
+        }
+
         private static void Tiempos(string carpeta, string catReal)
         {
             Console.WriteLine("-- 4. tiempos y memoria");
@@ -693,6 +798,26 @@ namespace Rocola
                     Console.WriteLine("      Interpreta (biblioteca + catalogo) " + ti.Count + " teclas: mediana " + F(med) + " ms, p95 " + F(p95) + " ms, maximo " + F(max) + " ms (comparar con las palabras del catalogo: mediana " + F(Mediana(tCat)) + " ms)");
                     Si("Interpreta con el catalogo entero: mediana <= 10 ms y maximo <= 40 ms por tecla (se llama desde un hilo de fondo)", med <= 10 && max <= 40);
                 }
+            }
+            // R4: si otro hilo esta calculando la MISMA consulta, se espera su respuesta unos ms en vez de calcularla otra vez (aqui se finge al otro hilo: las ordenes corren dentro del
+            // inicializador del modulo y no pueden lanzar hilos)
+            RocolaOsBuscador2.PonCatalogo(dic); RocolaOsBuscador2.PonLocal(ix);
+            {
+                string q = "tigres del no";
+                long esp0 = System.Threading.Interlocked.Read(ref RocolaOsBuscador2.Esperas), cal0 = System.Threading.Interlocked.Read(ref RocolaOsBuscador2.Calculadas);
+                RocolaOsBuscador2.PruebaPonEnCurso(q, false);   // (un hilo que no acaba)
+                Stopwatch sw2 = Stopwatch.StartNew(); B2Interpretacion r = RocolaOsBuscador2.Interpreta(" " + q); double ms = sw2.Elapsed.TotalMilliseconds;
+                Si("R4: si otro hilo esta calculando la misma consulta y no acaba, se espera " + RocolaOsBuscador2.EsperaMaxMs + " ms como mucho (" + F(ms) + " ms) y se calcula aqui (una espera, un calculo)",
+                    ms >= RocolaOsBuscador2.EsperaMaxMs - 2 && ms < 200 && System.Threading.Interlocked.Read(ref RocolaOsBuscador2.Esperas) == esp0 + 1 && System.Threading.Interlocked.Read(ref RocolaOsBuscador2.Calculadas) == cal0 + 1 && r != null);
+                RocolaOsBuscador2.PruebaQuitaEnCurso(q);
+                RocolaOsBuscador2.PonLocal(ix);   // (otra generacion: nada recordado)
+                RocolaOsBuscador2.PruebaPonEnCurso(q, true);   // (un hilo que ya acabo, aunque su respuesta no quedo guardada)
+                sw2.Restart(); r = RocolaOsBuscador2.Interpreta(q); ms = sw2.Elapsed.TotalMilliseconds;
+                Si("R4: si el otro hilo ya acabo no se espera (" + F(ms) + " ms) y la respuesta es la de siempre", ms < RocolaOsBuscador2.EsperaMaxMs && r != null && r.Limpio == "tigres del no");
+                RocolaOsBuscador2.PruebaQuitaEnCurso(q);
+                long cal1 = System.Threading.Interlocked.Read(ref RocolaOsBuscador2.Calculadas);
+                B2Interpretacion r1 = RocolaOsBuscador2.Interpreta(q), r2 = RocolaOsBuscador2.Interpreta(" " + q + "  ");
+                Si("R4: pedida otra vez con espacios la misma consulta sale de lo recordado (la misma respuesta, ningun calculo nuevo)", ReferenceEquals(r1, r2) && System.Threading.Interlocked.Read(ref RocolaOsBuscador2.Calculadas) == cal1);
             }
             RocolaOsBuscador2.PonCatalogo(null); RocolaOsBuscador2.PonLocal(null);
             GC.KeepAlive(dic);

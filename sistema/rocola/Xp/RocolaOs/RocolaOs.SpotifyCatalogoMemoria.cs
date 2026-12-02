@@ -253,17 +253,25 @@ namespace Rocola
         internal static List<RocolaOsSpotifyCatalogoBusqueda> BusquedasGuardadas(int max)
         {
             List<RocolaOsSpotifyCatalogoBusqueda> r = new List<RocolaOsSpotifyCatalogoBusqueda>();
+            BusquedasGuardadas(max, delegate (RocolaOsSpotifyCatalogoBusqueda b) { r.Add(b); });
+            return r;
+        }
+        // (2-12-2026, R6) LO MISMO, DE UNA EN UNA: cada busqueda se lee y se entrega a `cada` (que la aprende) y se suelta antes de leer la siguiente, en vez de tener las 1 500
+        // vivas a la vez; devuelve cuantas entrego (el orden y lo leido son los mismos)
+        internal static int BusquedasGuardadas(int max, Action<RocolaOsSpotifyCatalogoBusqueda> cada)
+        {
+            int entregadas = 0;
             try
             {
-                if (!DatosGrandes.EnDiscoAparte) return r;
+                if (!DatosGrandes.EnDiscoAparte) return 0;
                 string carpeta = DatosGrandes.Ruta(Subcarpeta);
-                if (!Directory.Exists(carpeta)) return r;
+                if (!Directory.Exists(carpeta)) return 0;
                 List<FileInfo> l = new List<FileInfo>();
                 DateTime ya = DateTime.UtcNow; double vale = CaducaHoras(TBusqueda);
                 foreach (FileInfo fi in new DirectoryInfo(carpeta).GetFiles(TBusqueda + "-*.txt"))
                     if ((ya - fi.LastWriteTimeUtc).TotalHours <= vale) l.Add(fi);
                 l.Sort((a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
-                for (int i = 0; i < l.Count && r.Count < max; i++)
+                for (int i = 0; i < l.Count && entregadas < max; i++)
                 {
                     string[] ls;
                     try { ls = File.ReadAllLines(l[i].FullName, Encoding.UTF8); } catch { continue; }
@@ -282,11 +290,12 @@ namespace Rocola
                     }
                     RocolaOsSpotifyCatalogoBusqueda b = BusquedaDe(cuerpo, clave);
                     b.Tomada = Environment.TickCount64 - (long)((ya - l[i].LastWriteTimeUtc).TotalMilliseconds);
-                    r.Add(b);
+                    entregadas++;
+                    cada(b);
                 }
             }
             catch (Exception ex) { RocolaOs.Apunta("spotify_catalogo", "memoria en disco: no se pudieron leer las busquedas guardadas (" + ex.GetType().Name + ")"); }
-            return r;
+            return entregadas;
         }
         internal static void GuardaDisco(string id, RocolaOsSpotifyCatalogoDisco d)
         {

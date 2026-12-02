@@ -123,10 +123,18 @@ namespace Rocola
         }
 
         // ---------- lo aprendido de Spotify ----------
-        private sealed class Ap { internal B2Aprendido A; internal long Ticks; }
+        // (2-12-2026, R3) cada uno lleva ya normalizados su nombre, su «de» y su disco: la reconstruccion del indice no los vuelve a normalizar (hasta 20 000 x 4 cuentas cada vez)
+        // Orden: el numero de orden en que entro (el diccionario no guarda el orden al borrar y volver a meter, y las que se aprenden en el mismo instante tienen la misma edad: para ordenar y podar siempre igual)
+        private sealed class Ap { internal B2Aprendido A; internal long Ticks, Orden; internal string N0, ND, NDisco; }
+        private static long aprOrden;
         private static readonly object cerrojoA = new object();
         private static readonly Dictionary<string, Ap> aprendido = new Dictionary<string, Ap>(StringComparer.Ordinal);
         private static bool aprSucio, aprEnEspera; private static long aprUltimoCambioMs;
+        // (2-12-2026, R3) el indice de lo aprendido no se rehace antes de EsperaEntreIndices desde que se empezo el anterior (la ultima peticion pendiente si se atiende, al vencer)
+        internal static long EsperaEntreIndicesMs = 10000;
+        private static long aprUltimaReconstruccionMs = long.MinValue / 2;
+        // (R3) la lista de apoyo de la reconstruccion, reusada (con 20 000 nombres su arreglo pasa de 85 000 bytes y cae en el monton de objetos grandes: no hay que reservarlo cada vez)
+        private static readonly List<Ap> vivosTmp = new List<Ap>();
         // (2-12-2026, C11) lo que cuenta es lo que entra al indice: como mucho MaxAprendidos (el diccionario aguanta HolguraAprendidos mas antes de podarse)
         internal static long AprendidosCuenta { get { lock (cerrojoA) return Math.Min(aprendido.Count, MaxAprendidos); } }
         internal const int HolguraAprendidos = 2000;
@@ -142,12 +150,13 @@ namespace Rocola
         }
         // VARIOS LOTES DE UNA VEZ (2-12-2026, C11): al arrancar se aprenden hasta 1 500 busquedas guardadas en el disco (unos 25 nombres cada una); una sola pasada, un solo cerrojo
         // y, como mucho, una poda, y no una poda por busqueda
-        internal static void AprendeLotes(IList<KeyValuePair<B2Aprendido[], long>> lotes)
+        internal static void AprendeLotes(IList<KeyValuePair<B2Aprendido[], long>> lotes) { AprendeLotes(lotes, Reloj()); }
+        // (2-12-2026, R6) `ahora` aparte: lo que se aprende de una en una al arrancar (lee, aprende y suelta cada busqueda guardada) usa el mismo instante para todas, como cuando se aprendian de golpe
+        internal static void AprendeLotes(IList<KeyValuePair<B2Aprendido[], long>> lotes, long ahora)
         {
             if (lotes == null || lotes.Count == 0) return;
             try
             {
-                long ahora = Reloj();
                 lock (cerrojoA)
                 {
                     foreach (KeyValuePair<B2Aprendido[], long> lote in lotes)
@@ -158,18 +167,24 @@ namespace Rocola
                         {
                             if (string.IsNullOrWhiteSpace(x.Nombre)) continue;
                             int tipo = x.Tipo < 0 ? 0 : x.Tipo > 2 ? 2 : x.Tipo;
-                            string k = tipo + "|" + MotorBusqueda.Normaliza(x.Nombre) + "|" + (tipo == 0 ? "" : MotorBusqueda.Normaliza(x.De ?? ""));
+                            string nombreN = MotorBusqueda.Normaliza(x.Nombre), deN = tipo == 0 ? "" : MotorBusqueda.Normaliza(x.De ?? "");
+                            string k = tipo + "|" + nombreN + "|" + deN;
                             Ap p;
-                            if (!aprendido.TryGetValue(k, out p)) { p = new Ap(); aprendido[k] = p; }
+                            if (!aprendido.TryGetValue(k, out p)) { p = new Ap { Orden = ++aprOrden }; aprendido[k] = p; }
                             else if (p.Ticks > cuando) continue;   // (lo mas nuevo que se sabe de ese nombre manda)
                             p.A = new B2Aprendido { Tipo = tipo, Nombre = x.Nombre.Trim(), De = x.De == null ? null : x.De.Trim(), Disco = x.Disco }; p.Ticks = cuando;
+                            // (R3) lo normalizado que usa el indice: el de los textos ya recortados (si recortar no cambia nada, la cuenta de la clave vale)
+                            p.N0 = p.A.Nombre.Length == x.Nombre.Length ? nombreN : MotorBusqueda.Normaliza(p.A.Nombre);
+                            p.ND = tipo == 0 ? null : (p.A.De == null ? deN : (p.A.De.Length == (x.De ?? "").Length ? deN : MotorBusqueda.Normaliza(p.A.De)));
+                            p.NDisco = tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null;
                         }
                     }
                     if (aprendido.Count > MaxAprendidos + HolguraAprendidos)
                     {   // (C11) solo al pasar del tope y su holgura: lo mas viejo sale primero, hasta quedar en el tope (antes, con mas de 20 000, CADA Aprende copiaba y ordenaba todo)
                         Podas++;
                         List<KeyValuePair<string, Ap>> l = new List<KeyValuePair<string, Ap>>(aprendido);
-                        l.Sort(delegate (KeyValuePair<string, Ap> a, KeyValuePair<string, Ap> b) { return a.Value.Ticks.CompareTo(b.Value.Ticks); });
+                        // (R6) lo mas viejo primero y, a igual edad, lo que entro despues: siempre salen las mismas, vengan de golpe o de una en una
+                        l.Sort(delegate (KeyValuePair<string, Ap> a, KeyValuePair<string, Ap> b) { int c = a.Value.Ticks.CompareTo(b.Value.Ticks); return c != 0 ? c : b.Value.Orden.CompareTo(a.Value.Orden); });
                         for (int i = 0; i < l.Count - MaxAprendidos; i++) aprendido.Remove(l[i].Key);
                     }
                     aprSucio = true; aprUltimoCambioMs = Environment.TickCount64;
@@ -178,6 +193,11 @@ namespace Rocola
                 ProgramaAprendido();
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "aprender", ex); }
+        }
+        // (R3) cuanto falta (ms) para rehacer el indice: 1,5 s tras el ultimo cambio y `espera` tras el indice anterior (lo que tarde mas)
+        internal static long FaltaParaReconstruir(long ahora, long ultimoCambioMs, long ultimaReconstruccionMs, long espera)
+        {
+            return Math.Max(1500 - (ahora - ultimoCambioMs), espera - (ahora - ultimaReconstruccionMs));
         }
         private static void ProgramaAprendido()
         {
@@ -189,7 +209,7 @@ namespace Rocola
                     while (true)
                     {
                         long falta;
-                        lock (cerrojoA) falta = 1500 - (Environment.TickCount64 - aprUltimoCambioMs);
+                        lock (cerrojoA) falta = FaltaParaReconstruir(Environment.TickCount64, aprUltimoCambioMs, aprUltimaReconstruccionMs, EsperaEntreIndicesMs);
                         if (falta <= 0) break;
                         Thread.Sleep((int)Math.Min(falta, 1500));
                     }
@@ -206,12 +226,13 @@ namespace Rocola
         }
         internal static void ReconstruyeAprendido()
         {
-            List<B2Aprendido> l = new List<B2Aprendido>();
+            B2Aprendido[] copia; string[] n0, nd, ndisco; int cuantos;
             lock (cerrojoA)
             {
+                aprUltimaReconstruccionMs = Environment.TickCount64;
                 long limite = Reloj() - VidaAprendido.Ticks;
                 List<string> viejos = null;
-                List<Ap> vivos = new List<Ap>(aprendido.Count);
+                List<Ap> vivos = vivosTmp; vivos.Clear();
                 foreach (KeyValuePair<string, Ap> kv in aprendido)
                 {
                     if (kv.Value.Ticks < limite) { if (viejos == null) viejos = new List<string>(); viejos.Add(kv.Key); }
@@ -219,27 +240,49 @@ namespace Rocola
                 }
                 if (viejos != null) foreach (string k in viejos) aprendido.Remove(k);
                 // (C11) al indice entran como mucho MaxAprendidos: los mas nuevos (el diccionario puede llevar hasta HolguraAprendidos de mas antes de podarse)
-                if (vivos.Count > MaxAprendidos) { vivos.Sort(delegate (Ap x, Ap y) { return y.Ticks.CompareTo(x.Ticks); }); vivos.RemoveRange(MaxAprendidos, vivos.Count - MaxAprendidos); }
-                foreach (Ap v in vivos) l.Add(v.A);
+                // (R6) en el orden en que entraron (el diccionario, tras borrar, rellena los huecos y ya no lo lleva); y si pasan del tope, las mas nuevas, a igual edad las que entraron antes
+                vivos.Sort(delegate (Ap x, Ap y) { return x.Orden.CompareTo(y.Orden); });
+                if (vivos.Count > MaxAprendidos) { vivos.Sort(delegate (Ap x, Ap y) { int c = y.Ticks.CompareTo(x.Ticks); return c != 0 ? c : x.Orden.CompareTo(y.Orden); }); vivos.RemoveRange(MaxAprendidos, vivos.Count - MaxAprendidos); }
+                cuantos = vivos.Count;
+                copia = new B2Aprendido[cuantos]; n0 = new string[cuantos]; nd = new string[cuantos]; ndisco = new string[cuantos];
+                for (int i = 0; i < cuantos; i++) { Ap v = vivos[i]; copia[i] = v.A; n0[i] = v.N0; nd[i] = v.ND; ndisco[i] = v.NDisco; }
+                vivos.Clear();
                 aprSucio = false;
             }
-            if (l.Count == 0) { RocolaOsBuscador2.PonAprendido(null); return; }
+            if (cuantos == 0) { RocolaOsBuscador2.PonAprendido(null); return; }
             B2Indice.Armador a = new B2Indice.Armador();
-            for (int i = 0; i < l.Count; i++)
+            // (las cosas con nombre vacio no entran: se anota de cual era cada una de las que si, en orden; con todas, no hace falta)
+            int[] cuales = null; int c = 0;
+            for (int i = 0; i < cuantos; i++)
             {
-                B2Aprendido x = l[i];
-                string f0 = MotorBusqueda.Normaliza(x.Nombre);
-                if (f0.Length == 0) continue;
-                a.Agrega(x.Tipo, 40f, false, f0, x.Tipo == 0 ? null : MotorBusqueda.Normaliza(x.De ?? ""), x.Tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null, null);
+                B2Aprendido x = copia[i];
+                string f0 = n0[i];
+                if (f0.Length == 0) { if (cuales == null) { cuales = new int[cuantos]; for (int j = 0; j < i; j++) cuales[j] = j; } continue; }
+                a.Agrega(x.Tipo, 40f, false, f0, x.Tipo == 0 ? null : nd[i], x.Tipo == 2 ? ndisco[i] : null, null);
+                if (cuales != null) cuales[c] = i;
+                c++;
             }
             B2Indice ix = a.Cierra();
-            B2Aprendido[] copia = l.ToArray();
-            // (las cosas con nombre vacio no entraron: se cuentan los que si, en orden)
-            int[] cuales = new int[ix.N]; int c = 0;
-            for (int i = 0; i < copia.Length; i++) if (MotorBusqueda.Normaliza(copia[i].Nombre).Length > 0) cuales[c++] = i;
-            ix.NombreDe = i => copia[cuales[i]].Nombre;
-            ix.DeDe = i => ix.Tipo[i] == 0 ? null : copia[cuales[i]].De;
+            if (cuales == null) { ix.NombreDe = i => copia[i].Nombre; ix.DeDe = i => ix.Tipo[i] == 0 ? null : copia[i].De; }
+            else { ix.NombreDe = i => copia[cuales[i]].Nombre; ix.DeDe = i => ix.Tipo[i] == 0 ? null : copia[cuales[i]].De; }
             RocolaOsBuscador2.PonAprendido(ix);
+        }
+        // (las pruebas) lo aprendido, en el orden del diccionario: «clave TAB nombre TAB de TAB disco TAB N0 TAB ND TAB NDisco TAB cuando»
+        internal static List<string> VuelcaAprendido()
+        {
+            List<string> r = new List<string>();
+            lock (cerrojoA)
+                foreach (KeyValuePair<string, Ap> kv in aprendido)
+                    r.Add(kv.Key + "\t" + kv.Value.A.Nombre + "\t" + kv.Value.A.De + "\t" + kv.Value.A.Disco + "\t" + kv.Value.N0 + "\t" + kv.Value.ND + "\t" + kv.Value.NDisco + "\t" + kv.Value.Ticks);
+            return r;
+        }
+        // (las pruebas) el indice de lo aprendido tal como se armo: «tipo | nombre | de» de cada cosa
+        internal static List<string> VuelcaIndiceAprendido()
+        {
+            List<string> r = new List<string>();
+            B2Indice ix = RocolaOsBuscador2.Aprendido;
+            if (ix != null) for (int i = 0; i < ix.N; i++) r.Add(ix.Tipo[i] + "|" + ix.NombreDe(i) + "|" + ix.DeDe(i));
+            return r;
         }
         // las pruebas: olvida todo lo aprendido
         internal static void OlvidaAprendido() { lock (cerrojoA) { aprendido.Clear(); aprSucio = false; } RocolaOsBuscador2.PonAprendido(null); }

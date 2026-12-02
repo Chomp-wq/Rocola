@@ -158,6 +158,39 @@ fábrica; con `ROCOLA_OS` apagado, XP tal cual.
 - **Queda para una segunda vuelta** (solo si el dueño lo pide): B9, el catálogo con las canciones más escuchadas de cada artista; y del disco
   dorado, el borde dorado del panel de la lista y la fila elegida en dorado.
 
+### Más ligero (2-12-2026, paquete R de las mejoras de rendimiento)
+Todo da LO MISMO que antes (lo que se ve, el orden de los resultados y lo que se sugiere y corrige); solo cuesta menos por tecla. Medido en la máquina de pruebas
+(4 núcleos, JIT, cargada con otros trabajos: tiempos de CPU del hilo con `ROCOLA_SUG_CPU=1`; la rocola es unas 3 veces más lenta; la subida a la tarjeta NO está medida: aquí no hay).
+- **R1, la imagen quieta del buscador (g698 y g699 en `Codigo/Form1.Video.cs`; `RocolaOs.BuscadorSugerenciasQuieto.cs`).** El panel de sugerencias entra en la firma de la
+  imagen quieta (g690): cada tecla que cambiaba el panel borraba la imagen entera, dibujaba otra vez atajos, teclas y ayudas y subía toda la imagen (2,7 MB a 1024x768, 7,4 MB a
+  1920x1080). Ahora, si lo único que cambió desde la hornada anterior es el panel (misma medida, color y atajos; sin aviso flotante, sin la línea «Resultados de…» y sin un
+  renglón elegido), `EnsureUiOverlay` recorta el lienzo al trozo del panel (g698), borra solo ese y `RenderContent` dibuja lo de siempre sin pintar nada fuera del recorte; y a
+  la tarjeta se le dice que solo cambió ese trozo (g699, el mecanismo de `BuscadorLigeroGpu.cs`). Cualquier otra cosa rehace todo como siempre. **Mismos bytes**:
+  con `ROCOLA_SUG_COMPARA=1` cada hornada se compara con la imagen entera de siempre (otro mapa, la entera de verdad) en la hornada siguiente: 0 bytes distintos en 42 y en 42
+  comparaciones (34 parciales cada una) a 1024x768 y a 1920x1080, tecleando una frase, entrando al panel, moviéndose por él y saliendo, con y sin la línea de la corrección
+  (escena `quieto` de `buscador2/sugerencias.sh`). Costo por tecla: rehacer la imagen entera 1,27 ms (1024x768) y 1,87 ms (1920x1080); solo el panel 0,55 y 0,63 ms; y se
+  suben el 16 % y el 10 % de los puntos (un 32 % y un 27 % contando las hornadas enteras de esa escena). **Lo que se probó y no sirvió**: guardar atajos, teclas y ayudas en un mapa
+  y pegarlo (la idea del informe) costaba más (1,2 ms pegar 3 MB) que dibujarlas (0,6 ms): se descartó. **Lo que descubrió la prueba**: un recorte que corta una tecla
+  redondeada deja sus bordes suavizados apenas distintos (50 puntos de diferencia): por eso el trozo es el panel con 2 puntos de respiro y NO pasa por ninguna tecla ni
+  ayuda, y un renglón elegido (cuyo resplandor sí pasa por encima de las teclas de abajo) hace la hornada entera, y la siguiente también para quitarlo.
+- **R2, el modelo de sugerencias.** Uno que dice lo mismo que el publicado (misma consulta, cabecera, línea de la corrección y renglones) conserva su número y la
+  firma no cambia: tras cada respuesta de Spotify (sube la generación del diccionario) ya no se rehace la imagen sin que se vea nada distinto.
+- **R3, lo aprendido de Spotify (`RocolaOs.Buscador2Dic.cs`).** Cada ficha guarda ya normalizados su nombre, su «de» y su disco: la reconstrucción del índice
+  (hasta 20 000 nombres, ~5 normalizaciones cada uno) no los vuelve a normalizar; no se rehace antes de 10 s del anterior (la última petición pendiente sí se atiende al
+  vencer); la lista de apoyo se reusa y la tabla «cuáles» solo existe si algún nombre normalizó a vacío. Ordenar y podar ahora desempatan por orden de llegada (antes, a igual
+  edad, el desempate era arbitrario). El índice sale con las mismas cosas, en el mismo orden (54 búsquedas dan el mismo total y la misma lista sobre el de antes y el de ahora).
+- **R4.** `RocolaOsB2Fama`: los cuatro arreglos de apoyo en campos (solo `f`, el que se publica y otro hilo lee, es nuevo); la lista de aciertos del artista con una marca por
+  cosa en vez de `Contains` (hasta 40 búsquedas lineales por tecla); `Interpreta` recuerda por el texto recortado en los dos sitios que lo piden (el hilo de las
+  sugerencias y la pantalla a los 220 ms) y, si el otro hilo la está calculando, se espera hasta 10 ms a su respuesta en vez de calcularla otra vez. G1-09 no se tocó (esas
+  funciones no se tocaron).
+- **R5, sin red no se sugiere lo que no se va a encontrar.** Con la API de Spotify sin red, frenada (429) o con la llave rechazada, sugerir y corregir salen solo de la
+  biblioteca (no del catálogo abierto ni de lo aprendido de Spotify); la generación de los índices lleva ese estado, así que lo recordado y el panel se rehacen al cambiar.
+  Con la API bien, como siempre. Escena `sugsinred` (catálogo): con la API arriba el panel corrige «los imbentados»; se cae la API y ya no.
+- **R6, las búsquedas guardadas al arrancar.** Se leen, se aprenden y se sueltan de una en una (`BusquedasGuardadas(max, cada)`): de las 1 500 (17,3 MB vivos
+  si se leían todas) solo hay una viva a la vez. El índice que queda es el mismo; el diccionario puede guardar de una en una hasta su holgura (2 000) más de lo más viejo antes de podarse.
+- Pruebas: `--prueba-buscador2` 173 bien (159 + 14 nuevas: R2, R3, R4, R5), `--prueba-buscador-spotify` con su carpeta de memoria (R6), escena `quieto` de
+  `sugerencias.sh` (los bytes, a las dos medidas) y escena `sugsinred` de `catalogo`. Sin probar: la subida a la tarjeta (el tiempo ahorrado ahí), nada en el A4 ni en el A10.
+
 ## Sin comprobar
 Qué tan bien ordena Spotify las canciones de cada artista; las latencias reales; lo que cuesta el índice con el catálogo entero en el A4/A10
 (la maqueta corre sobre 66 artistas y 470 canciones); nada con Spotify ni Soloist reales.

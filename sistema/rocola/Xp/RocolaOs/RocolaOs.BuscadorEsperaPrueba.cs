@@ -132,6 +132,75 @@ namespace Rocola
             RocolaOsSpotifyMemoria.AhoraUtc = () => DateTime.UtcNow;
             RocolaOsSpotifyMemoria.Limpia();
             Si("C13: con la hora buena si (el de hace 40 dias, mas de 2 veces su vida, se borra y la limpieza no gasto su plazo con el reloj malo)", !System.IO.File.Exists(g));
+            LeerDeUna();
+        }
+        // (2-12-2026, R6) las busquedas guardadas al arrancar: leerlas, aprenderlas y soltarlas de una en una deja el MISMO diccionario que leerlas todas y aprenderlas de golpe, y no
+        // tiene las 1 500 vivas a la vez
+        private static void LeerDeUna()
+        {
+            string dir = RocolaOsSpotifyMemoria.CarpetaDePrueba;
+            foreach (string x in System.IO.Directory.GetFiles(dir, "busqueda-*.txt")) System.IO.File.Delete(x);
+            const int N = 1500, POR = 25;
+            for (int k = 0; k < N; k++)
+            {
+                RocolaOsSpotifyCatalogoBusqueda b = new RocolaOsSpotifyCatalogoBusqueda { Consulta = "r6-" + k };
+                for (int i = 0; i < POR; i++)
+                    b.Canciones.Add(new RocolaOsSpotifyCatalogoCancion { Id = "t" + k + "_" + i, Uri = "spotify:track:t" + k + "_" + i, Titulo = "Tema " + (i % 7 == 0 ? "Compartido " + (k % 40) : "Unico " + k + " " + i) + " ñandú", Artista = "Artista " + (k % 97) + " Ángel", Disco = "Disco " + (k % 211), DiscoId = "d" + (k % 211), DiscoUri = "spotify:album:d" + (k % 211), DuracionMs = 1000, Numero = i + 1 });
+                if (k % 5 == 0) b.Artistas.Add(new RocolaOsSpotifyCatalogoArtista { Id = "a" + k, Uri = "spotify:artist:a" + k, Nombre = "Solista " + (k % 300) });
+                RocolaOsSpotifyMemoria.GuardaBusqueda("r6-" + k, b);
+            }
+            string[] archivos = System.IO.Directory.GetFiles(dir, "busqueda-*.txt");
+            Si("R6: se guardaron " + N + " busquedas de " + POR + " canciones para la prueba (" + archivos.Length + " archivos)", archivos.Length == N);
+            for (int i = 0; i < archivos.Length; i++) System.IO.File.SetLastWriteTimeUtc(archivos[i], DateTime.UtcNow.AddMinutes(-(1 + i)));   // (cada una con su hora: el orden de lectura es el de siempre)
+            bool sinc = RocolaOsBuscador2.Sincrono; RocolaOsBuscador2.Sincrono = true;
+            long ahora = DateTime.UtcNow.Ticks;
+            // 1) como antes: todas leidas y vivas, aprendidas de golpe
+            RocolaOsBuscador2Dic.OlvidaAprendido();
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long m0 = GC.GetTotalMemory(true);
+            List<RocolaOsSpotifyCatalogoBusqueda> todas = RocolaOsSpotifyMemoria.BusquedasGuardadas(1500);
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long vivasTodas = GC.GetTotalMemory(true) - m0;
+            List<KeyValuePair<B2Aprendido[], long>> lotes = new List<KeyValuePair<B2Aprendido[], long>>(todas.Count);
+            foreach (RocolaOsSpotifyCatalogoBusqueda b in todas) lotes.Add(new KeyValuePair<B2Aprendido[], long>(RocolaOsSpotifyAprendeNombres.Nombres(b), RocolaOsSpotifyAprendeNombres.EdadTicks(b)));
+            int leidasTodas = todas.Count; todas = null;
+            RocolaOsBuscador2Dic.AprendeLotes(lotes, ahora);
+            lotes = null;
+            List<string> a = RocolaOsBuscador2Dic.VuelcaAprendido(); List<string> ia = RocolaOsBuscador2Dic.VuelcaIndiceAprendido();
+            // 2) como ahora: cada una se lee, se aprende y se suelta antes de leer la siguiente
+            RocolaOsBuscador2Dic.OlvidaAprendido();
+            List<WeakReference> vistasRef = new List<WeakReference>(); int vistas = 0, maxVivas = 0;
+            int leidasUna = RocolaOsSpotifyMemoria.BusquedasGuardadas(1500, delegate (RocolaOsSpotifyCatalogoBusqueda b)
+            {
+                RocolaOsBuscador2Dic.AprendeLotes(new List<KeyValuePair<B2Aprendido[], long>> { new KeyValuePair<B2Aprendido[], long>(RocolaOsSpotifyAprendeNombres.Nombres(b), RocolaOsSpotifyAprendeNombres.EdadTicks(b)) }, ahora);
+                vistasRef.Add(new WeakReference(b));
+                if (++vistas % 150 == 0)
+                {
+                    GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                    int vivas = 0; for (int i = 0; i < vistasRef.Count; i++) if (vistasRef[i].IsAlive) vivas++;
+                    maxVivas = Math.Max(maxVivas, vivas);
+                }
+            });
+            List<string> bb = RocolaOsBuscador2Dic.VuelcaAprendido(); List<string> ib = RocolaOsBuscador2Dic.VuelcaIndiceAprendido();
+            // lo que se ve (sugerir y corregir) sale del indice: tiene que ser el mismo, cosa por cosa y en el mismo orden. El diccionario puede guardar, de una en una, hasta su holgura (2 000) mas de
+            // lo mas viejo antes de podarse: esas no entran al indice (solo las 20 000 mas nuevas)
+            bool igual = ia.Count == ib.Count && ia.Count > 0; int dif = -1;
+            for (int i = 0; igual && i < ia.Count; i++) if (ia[i] != ib[i]) { igual = false; dif = i; }
+            // el diccionario: las mismas fichas (lo normalizado y la edad, esta con un margen: sale de la hora de lectura) para cada una de las que quedaron de golpe (de una en una pueden quedar
+            // hasta 2 000 mas, las mas viejas)
+            Dictionary<string, string> porClaveB = new Dictionary<string, string>();
+            foreach (string f in bb) porClaveB[f.Substring(0, f.IndexOf('\t'))] = f;
+            bool igualDic = a.Count > 0 && bb.Count >= a.Count; int difDic = 0;
+            foreach (string f in a)
+            {
+                string g; if (!porClaveB.TryGetValue(f.Substring(0, f.IndexOf('\t')), out g)) { igualDic = false; difDic++; continue; }
+                int ua = f.LastIndexOf('\t'), ub = g.LastIndexOf('\t'); long ta, tb; long.TryParse(f.Substring(ua + 1), out ta); long.TryParse(g.Substring(ub + 1), out tb);
+                if (f.Substring(0, ua) != g.Substring(0, ub) || Math.Abs(ta - tb) > TimeSpan.FromSeconds(5).Ticks) { igualDic = false; difDic++; }
+            }
+            Si("R6: leidas " + leidasTodas + " de golpe y " + leidasUna + " de una en una, el indice de lo aprendido (" + ia.Count + " nombres) es el mismo, en el mismo orden" + (igual ? "" : " (difiere en " + dif + ")"), igual && leidasTodas == leidasUna && leidasUna == N);
+            Si("R6: y las fichas del diccionario (lo normalizado, el nombre, el de y el disco; " + a.Count + " de golpe y " + bb.Count + " de una en una: sin podar antes de pasar de 22 000) son las mismas" + (igualDic ? "" : " (difieren " + difDic + ")"), igualDic);
+            Console.WriteLine("      memoria viva de las busquedas leidas: todas a la vez " + (vivasTodas / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB; de una en una, como mucho " + maxVivas + " de las " + N + " vivas en las 10 veces que se miro");
+            Si("R6: de una en una no quedan vivas las " + N + " busquedas (como mucho " + maxVivas + " a la vez; de golpe, todas: " + (vivasTodas / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB)", maxVivas <= 2);
+            RocolaOsBuscador2Dic.OlvidaAprendido(); RocolaOsBuscador2.Sincrono = sinc;
+            foreach (string x in System.IO.Directory.GetFiles(dir, "busqueda-*.txt")) System.IO.File.Delete(x);
         }
     }
 }

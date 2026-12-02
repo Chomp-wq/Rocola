@@ -104,11 +104,24 @@ namespace Rocola
         private static B2Indice local, cat, apr;
         internal static B2Indice Local { get { return Volatile.Read(ref local); } }
         internal static B2Indice Catalogo { get { return Volatile.Read(ref cat); } }
+        internal static B2Indice Aprendido { get { return Volatile.Read(ref apr); } }
         private static int generacion;       // sube cada vez que cambia algun indice: lo recordado de Interpreta ya no vale
         internal static void PonLocal(B2Indice ix) { Volatile.Write(ref local, ix); Interlocked.Increment(ref generacion); }
         internal static void PonCatalogo(B2Indice ix) { Volatile.Write(ref cat, ix); Interlocked.Increment(ref generacion); }
         internal static void PonAprendido(B2Indice ix) { Volatile.Write(ref apr, ix); Interlocked.Increment(ref generacion); }
-        internal static int Generacion { get { return Volatile.Read(ref generacion); } }
+        // (2-12-2026, R5) la generacion lleva ademas «lo de Spotify no va a contestar» (sin red o frenada): al cambiar, lo recordado de Interpreta y los paneles de sugerencias ya no valen
+        internal static int Generacion { get { return (Volatile.Read(ref generacion) << 1) | (SoloBiblioteca ? 1 : 0); } }
+        // (2-12-2026, R5) CON LA API DE SPOTIFY SIN RED O FRENADA (el 429), o con la llave rechazada, sugerir y corregir salen SOLO de la biblioteca: el catalogo abierto y lo aprendido de
+        // Spotify llevan a artistas y discos que no se van a poder abrir («¿Quisiste decir? Bronco» y una lista vacia). Con la API bien, como siempre.
+        internal static bool? SoloBibliotecaPrueba;   // (las pruebas: fuerza el estado sin tocar la API)
+        internal static bool SoloBiblioteca
+        {
+            get
+            {
+                bool? f = SoloBibliotecaPrueba; if (f.HasValue) return f.Value;
+                return RocolaOsSpotifyCatalogoApi.SinRed || RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.Rechazada;
+            }
+        }
 
         // lo escrito, ya preparado (limpio y con apodo)
         internal static B2Consulta Prepara(string escrito)
@@ -144,24 +157,68 @@ namespace Rocola
         private static readonly object cerrojoI = new object();
         private static readonly List<KeyValuePair<string, B2Interpretacion>> recientes = new List<KeyValuePair<string, B2Interpretacion>>();
         private static int recientesGen = -1;
+        // (2-12-2026, R4) LO QUE SE ESTA CALCULANDO AHORA: si el hilo de las sugerencias y el de la pantalla piden lo mismo a la vez, el segundo espera (unos ms como mucho) en vez de
+        // calcularlo otra vez; y la clave es el texto recortado en los dos sitios (el hilo recorta lo escrito y el de la pantalla llegaba con el texto tal cual)
+        private sealed class EnCurso { internal int Gen; internal readonly ManualResetEventSlim Fin = new ManualResetEventSlim(false); }
+        private static readonly Dictionary<string, EnCurso> enCurso = new Dictionary<string, EnCurso>(StringComparer.Ordinal);
+        internal const int EsperaMaxMs = 10;   // lo que se espera a que otro hilo acabe lo que se iba a calcular: lo que tardaria en calcularlo (de 0,3 a 8 ms aqui; mas en la rocola)
+        internal static long Esperas, Compartidas, Calculadas;   // (las pruebas y el estado) cuantas veces se espero a otro hilo, cuantas de ellas valio y cuantas consultas se calcularon de verdad
+        // (las pruebas: las ordenes corren dentro del inicializador del modulo y ahi no se pueden lanzar hilos) hace como si otro hilo estuviera calculando esa consulta ahora
+        internal static void PruebaPonEnCurso(string texto, bool terminada)
+        {
+            string clave = (texto ?? "").Trim(); int gen = Generacion;
+            lock (cerrojoI)
+            {
+                if (recientesGen != gen) { recientes.Clear(); enCurso.Clear(); recientesGen = gen; }
+                EnCurso e = new EnCurso { Gen = gen }; if (terminada) e.Fin.Set();
+                enCurso[clave] = e;
+            }
+        }
+        internal static void PruebaQuitaEnCurso(string texto) { lock (cerrojoI) enCurso.Remove((texto ?? "").Trim()); }
         internal static B2Interpretacion Interpreta(string escrito)
         {
             if (escrito == null) escrito = "";
+            string clave = escrito.Trim();
             int gen = Generacion;
+            EnCurso mia = null, ajena = null;
             lock (cerrojoI)
             {
-                if (recientesGen != gen) { recientes.Clear(); recientesGen = gen; }
-                for (int i = recientes.Count - 1; i >= 0; i--) if (recientes[i].Key == escrito) return recientes[i].Value;
+                if (recientesGen != gen) { recientes.Clear(); enCurso.Clear(); recientesGen = gen; }
+                for (int i = recientes.Count - 1; i >= 0; i--) if (recientes[i].Key == clave) return recientes[i].Value;
+                EnCurso otro;
+                if (enCurso.TryGetValue(clave, out otro) && otro.Gen == gen) ajena = otro;
+                else { mia = new EnCurso { Gen = gen }; enCurso[clave] = mia; }
+            }
+            if (ajena != null)
+            {
+                Interlocked.Increment(ref Esperas);
+                if (ajena.Fin.Wait(EsperaMaxMs))
+                {
+                    lock (cerrojoI) for (int i = recientes.Count - 1; i >= 0; i--) if (recientes[i].Key == clave) { Interlocked.Increment(ref Compartidas); return recientes[i].Value; }
+                }
+                // (no acabo a tiempo, o ya cambio la generacion: se calcula aqui, como siempre)
             }
             B2Interpretacion r;
-            try { RocolaOsBuscador2Dic.Mira(); r = InterpretaYa(escrito); }
-            catch (Exception ex) { RocolaOs.Falla(Funcion, "interpretar", ex); r = new B2Interpretacion { Limpio = MotorBusqueda.Normaliza(escrito), Buscado = MotorBusqueda.Normaliza(escrito), ParaSpotify = MotorBusqueda.Normaliza(escrito) }; }
-            lock (cerrojoI)
+            try
             {
-                if (recientesGen == gen)
+                Interlocked.Increment(ref Calculadas);
+                try { RocolaOsBuscador2Dic.Mira(); r = InterpretaYa(clave); }
+                catch (Exception ex) { RocolaOs.Falla(Funcion, "interpretar", ex); r = new B2Interpretacion { Limpio = MotorBusqueda.Normaliza(escrito), Buscado = MotorBusqueda.Normaliza(escrito), ParaSpotify = MotorBusqueda.Normaliza(escrito) }; }
+                lock (cerrojoI)
                 {
-                    recientes.Add(new KeyValuePair<string, B2Interpretacion>(escrito, r));
-                    while (recientes.Count > 16) recientes.RemoveAt(0);
+                    if (recientesGen == gen)
+                    {
+                        recientes.Add(new KeyValuePair<string, B2Interpretacion>(clave, r));
+                        while (recientes.Count > 16) recientes.RemoveAt(0);
+                    }
+                }
+            }
+            finally
+            {
+                if (mia != null)
+                {
+                    lock (cerrojoI) { EnCurso x; if (enCurso.TryGetValue(clave, out x) && ReferenceEquals(x, mia)) enCurso.Remove(clave); }
+                    mia.Fin.Set();
                 }
             }
             return r;
@@ -174,9 +231,11 @@ namespace Rocola
             if (c.Vacio) return r;
             List<B2Analisis> an = new List<B2Analisis>(3);
             B2Indice[] ixs = { Local, Catalogo, Volatile.Read(ref apr) };
+            bool soloBiblioteca = SoloBiblioteca;   // (R5)
             for (int i = 0; i < ixs.Length; i++)
             {
                 if (ixs[i] == null) continue;
+                if (i > 0 && soloBiblioteca) continue;   // (R5) sin la API de Spotify, ni el catalogo abierto ni lo aprendido de Spotify: llevarian a algo que no se puede abrir
                 if (i == 1 && c.Texto.Length < MinCatalogo) continue;   // (una o dos letras en el catalogo entero casan con decenas de miles: no sirve para sugerir y tarda)
                 B2Analisis a = ixs[i].Busca(c, 0, false);
                 if (a.HayMejor) an.Add(a);

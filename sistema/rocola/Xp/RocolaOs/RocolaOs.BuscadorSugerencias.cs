@@ -99,13 +99,14 @@ namespace Rocola
         }
         private static void Apunta()
         {
-            long n = Interlocked.Read(ref dibujos) + Interlocked.Read(ref preguntas) + Interlocked.Read(ref semanas) + Interlocked.Read(ref hornadasEnteras) + Interlocked.Read(ref hornadasParciales);
+            long n = Interlocked.Read(ref dibujos) + Interlocked.Read(ref preguntas) + Interlocked.Read(ref semanas) + Interlocked.Read(ref hornadasEnteras) + Interlocked.Read(ref hornadasParciales) + Interlocked.Read(ref RocolaOsBuscador2.Esperas);
             if (n == 0) return;
             long reus = Interlocked.Read(ref idsReusados), he = Interlocked.Read(ref hornadasEnteras), hp = Interlocked.Read(ref hornadasParciales);
             RocolaOs.Apunta(Funcion, Una("dibujar el panel", Interlocked.Read(ref dibujos), Interlocked.Read(ref dibujoUs), Interlocked.Read(ref dibujoMax))
                 + Una("preguntar al motor (hilo de fondo)", Interlocked.Read(ref preguntas), Interlocked.Read(ref preguntaUs), Interlocked.Read(ref preguntaMax))
                 + Una("armar lo de la semana", Interlocked.Read(ref semanas), Interlocked.Read(ref semanaUs), Interlocked.Read(ref semanaMax))
                 + (reus == 0 ? "" : "modelos que dijeron lo mismo y conservaron su numero " + reus + "; ")
+                + (Interlocked.Read(ref RocolaOsBuscador2.Esperas) == 0 ? "" : "la pantalla espero a que el hilo de las sugerencias acabara la misma consulta " + Interlocked.Read(ref RocolaOsBuscador2.Esperas) + " veces (valio " + Interlocked.Read(ref RocolaOsBuscador2.Compartidas) + "); ")
                 + (he + hp == 0 ? "" : "la imagen quieta: " + he + " hornadas enteras y " + hp + " solo del panel (cada una un " + (Interlocked.Read(ref puntosParcialImagen) == 0 ? 0 : Interlocked.Read(ref puntosParcialZona) * 100 / Interlocked.Read(ref puntosParcialImagen)) + " % de la imagen, " + (Interlocked.Read(ref puntosEnteros) == 0 ? 0 : Interlocked.Read(ref puntosRehechos) * 100 / Interlocked.Read(ref puntosEnteros)) + " % de los puntos en total contra el 100 % de siempre); ")
                 + Una("rehacer la imagen entera (comparacion)", Interlocked.Read(ref enterasN), Interlocked.Read(ref enterasUs), Interlocked.Read(ref enterasMax))
                 + Una("rehacer solo el panel (comparacion)", Interlocked.Read(ref parcialesN), Interlocked.Read(ref parcialesUs), Interlocked.Read(ref parcialesMax))
