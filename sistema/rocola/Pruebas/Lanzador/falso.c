@@ -8,6 +8,9 @@
 //                          propios de Rocola OS), como rocola-xp: cierre ordenado que conserva el estado, sale con 0; con /tmp/falso.usr1
 //                          = «muere» le llega antes de atenderla (el arranque): lo corta, 138; «sordo» = no se cierra (lo cortan a los
 //                          20 s). SIGTERM (el apagado): sale con 0 («borra el estado»).
+//                          (2-12-2026) Cada arranque apunta ademas su ROCOLA_OS (una linea, vacia si va sin Rocola OS) en /tmp/falso.os, y con
+//                          /tmp/falso.escribe = «KB» escribe por su salida estandar (la del lanzador: rocola.txt) esos KB cada 100 ms, en
+//                          lineas «linea N» de 1 KB, para probar el recorte del registro.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,10 +43,15 @@ int main(int c, char **v)
 	snprintf(b, sizeof b, "arranca args=[%s] DATOS=%s LETRAS=%s ALSA=%s PANTALLA=%s IA=%s", c > 1 ? v[1] : "", env("ROCOLA_DATOS"),
 		env("ROCOLA_LETRAS_XP"), env("ROCOLA_ALSA"), env("ROCOLA_PANTALLA"), env("ROCOLA_IA_DATOS"));
 	apunta(b);
+	{ FILE *o = fopen("/tmp/falso.os", "a"); if (o) { const char *w = getenv("ROCOLA_OS"); fprintf(o, "%s\n", w ? w : ""); fclose(o); } }
 	FILE *f = fopen("/tmp/falso.sale", "r"); int sale = 0, dura = 600, cierra = -1;
 	if (f) { fscanf(f, "%d %d", &sale, &dura); fclose(f); }
+	int kb = 0, linea = 0;
+	{ FILE *e = fopen("/tmp/falso.escribe", "r"); if (e) { fscanf(e, "%d", &kb); fclose(e); } }
 	for (int i = 0; i < dura * 10 && !term && !usr1; i++) {
 		usleep(100000);
+		for (int k = 0; k < kb; k++) printf("linea %d %0990d\n", ++linea, 0);
+		if (kb) fflush(stdout);
 		FILE *k = fopen("/tmp/falso.cierra", "r");
 		if (k) { fscanf(k, "%d", &cierra); fclose(k); unlink("/tmp/falso.cierra"); break; }
 	}

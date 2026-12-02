@@ -41,6 +41,39 @@ lanza_con_terminal() {
 	mountpoint -q /dev/pts || { mkdir -p /dev/pts; mount -t devpts -o newinstance,ptmxmode=0666 devpts /dev/pts && ln -sf pts/ptmx /dev/ptmx; }
 	( exec con-terminal rocola ) &
 }
+
+# (2-12-2026, paquete L) los milisegundos desde que prendio el equipo, como los de falso.c (CLOCK_MONOTONIC: «[ms]» de cada linea)
+ahora_ms() { read -r up _ < /proc/uptime; echo "${up%.*}${up#*.}0"; }
+# espera hasta que la condicion (un texto para eval) se cumpla, de 0,2 s en 0,2 s, hasta N vueltas (100 de fabrica = 20 s)
+hasta() { i=0; while ! eval "$1" && [ $i -lt ${2:-100} ]; do sleep 0.2; i=$((i + 1)); done; }
+# espera a que pasen N segundos DE /proc/uptime (el reloj que usa el lanzador: «sleep N» y el uptime no siempre van a la par en la raiz de prueba)
+pasan() { read -r a _ < /proc/uptime; a=${a%.*}; while read -r b _ < /proc/uptime && [ $(( ${b%.*} - a )) -lt "$1" ]; do sleep 0.2; done; }
+# los ROCOLA_OS con que se fueron abriendo las rocolas falsas, en una linea («1» con Rocola OS, «-» sin ella)
+oses() { sed 's/^$/-/' /tmp/falso.os 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
+# S99rocola «start» DE VERDAD, sin las dos lineas que escriben los sysctl de la maquina (/proc/sys/vm es de todo el equipo, no de la raiz de
+# prueba) ni acpid; con /dev/tty1 como archivo para que la rocola falsa se abra. Las variables que lleguen se las ve S99rocola.
+s99_arranca() {
+	sed '/proc\/sys\/vm/d; /^\t\tacpid/d' /etc/init.d/S99rocola > /tmp/s99-start.sh
+	touch /dev/tty1; touch /rocola/datos/prueba_hecha
+	( [ $# -gt 0 ] && export "$@"; sh /tmp/s99-start.sh start >/tmp/s99.out 2>&1 )
+}
+# un rocola-discos de mentira: apunta cada llamada y deja /run/rocola-musica segun /tmp/falso.discos («siempre»; «segunda»: desde la 2.a
+# llamada; «nunca»)
+discos_falso() {
+	cat > /usr/bin/rocola-discos <<'FIN'
+#!/bin/sh
+read -r up _ < /proc/uptime
+n=$(cat /tmp/falso.discos.n 2>/dev/null || echo 0); n=$((n + 1)); echo $n > /tmp/falso.discos.n
+echo "rocola-discos: [${up%.*}${up#*.}0] llamada $n" >> /tmp/falso.log
+: > /run/rocola-musica
+case "$(cat /tmp/falso.discos 2>/dev/null)" in
+	siempre) echo /rocola/disco/musica > /run/rocola-musica ;;
+	segunda) [ $n -ge 2 ] && echo /rocola/disco/musica > /run/rocola-musica ;;
+esac
+exit 0
+FIN
+	chmod 755 /usr/bin/rocola-discos
+}
 limpia
 case "$1" in
 arranque)   # siempre rocola-xp: el importador primero (el contrato), sus datos, la musica, las letras de XP; rocola_programa.txt se ignora
@@ -261,6 +294,135 @@ EOF
 	env $A rocola-actualiza
 	ok "$(cat /rocola/datos/programa/version)/$(ls /rocola/datos/programa | tr '\n' ' ')" "57/rocola-consola.nueva version " "se queda como estaba"
 	ok "$(sed 's/^[0-9:]* //' /run/rocola-actualiza.txt)" "programa rocola-xp 0 (llega con el sistema); sistema nuevo en prueba" "lo que dice" ;;
+seguro)   # (2-12-2026, L1) si se cae en bucle, tras 4 caidas seguidas la siguiente apertura va SIN Rocola OS y sigue tocando
+	echo "  -- 4 caidas seguidas: la 5.a apertura sin ROCOLA_OS"
+	echo "134 0" > /tmp/falso.sale
+	lanza ROCOLA_ESPERAS="1 1 1 1" ROCOLA_SEGUIDA=5 ROCOLA_SOLA=2 ROCOLA_SEGURO_MIN=6; hasta '[ "$(n arranca)" -ge 6 ]' 100
+	ok "$(oses | cut -d' ' -f1-6)" "1 1 1 1 - -" "las cuatro primeras con Rocola OS, de la quinta en adelante sin ella"
+	ok "$(n 'arranque seguro: 4 caidas seguidas' /rocola/datos/rocola_actualizaciones.txt)" 1 "queda en la bitacora (una vez)"
+	ok "$(sed 's/^[0-9-]* [0-9:]* //' /run/rocola-modo-seguro 2>/dev/null)" "4 caidas seguidas" "y /run/rocola-modo-seguro dice cuantas caidas (para que el buzon lo suba)"
+	ok "$(n 'sin ROCOLA_OS' /rocola/datos/rocola.txt | awk '{print ($1 >= 2)}')" 1 "rocola.txt lo dice en cada apertura segura"
+	echo "  -- 3 caidas, un reinicio pedido en medio y 3 caidas mas: nunca llega a 4 seguidas"
+	limpia; echo "134 0" > /tmp/falso.sale
+	lanza ROCOLA_ESPERAS="1 1 1 1" ROCOLA_SEGUIDA=5 ROCOLA_SOLA=2
+	hasta '[ "$(n arranca)" -ge 3 ]' 50; echo "0 600" > /tmp/falso.sale   # (la 4.a se queda abierta)
+	hasta '[ "$(n arranca)" -ge 4 ]' 50; sleep 1; echo pedido > /run/rocola-xp-reinicio; echo 0 > /tmp/falso.cierra   # (el reinicio pedido en medio: contador a 0)
+	hasta '[ "$(n arranca)" -ge 5 ]' 50; echo "134 0" > /tmp/falso.sale; sleep 0.3
+	echo 134 > /tmp/falso.cierra   # (la 5.a se cae: la 1.a seguida de nuevo)
+	hasta '[ "$(n arranca)" -ge 7 ]' 100; echo "0 600" > /tmp/falso.sale
+	hasta '[ "$(n arranca)" -ge 8 ]' 100; sleep 1
+	ok "$(oses)" "1 1 1 1 1 1 1 1" "con el reinicio pedido en medio ninguna apertura va sin Rocola OS"
+	ok "$(si -f /run/rocola-modo-seguro)/$(n 'arranque seguro' /rocola/datos/rocola_actualizaciones.txt)" "no/0" "ni el archivo ni la bitacora del modo seguro"
+	echo "  -- 3 caidas y una vuelta buena: todo normal"
+	limpia; echo "134 0" > /tmp/falso.sale
+	lanza ROCOLA_ESPERAS="1 1 1 1" ROCOLA_SEGUIDA=5 ROCOLA_SOLA=2
+	hasta '[ "$(n arranca)" -ge 3 ]' 50; echo "0 600" > /tmp/falso.sale
+	hasta '[ "$(n arranca)" -ge 4 ]' 50; pasan 4; echo 0 > /tmp/falso.cierra; hasta '[ "$(n arranca)" -ge 5 ]' 50; sleep 1
+	ok "$(oses)" "1 1 1 1 1" "la 5.a (tras una buena) sigue con Rocola OS"
+	echo "  -- sale del modo seguro: tras ROCOLA_SEGURO_MIN s en pie y un cierre por otra causa"
+	limpia; echo "134 0" > /tmp/falso.sale
+	lanza ROCOLA_ESPERAS="1 1 1 1" ROCOLA_SEGUIDA=5 ROCOLA_SOLA=2 ROCOLA_SEGURO_MIN=6
+	hasta '[ "$(n arranca)" -ge 4 ]' 50; echo "0 600" > /tmp/falso.sale   # (la 5.a, ya segura, se queda abierta)
+	hasta '[ "$(n arranca)" -ge 5 ]' 50; pasan 3; echo 0 > /tmp/falso.cierra   # (a los 3 s: menos que SEGURO_MIN: sigue seguro)
+	hasta '[ "$(n arranca)" -ge 6 ]' 50; pasan 8; echo 0 > /tmp/falso.cierra   # (a los 8 s: vuelve a lo normal)
+	hasta '[ "$(n arranca)" -ge 7 ]' 50; sleep 1
+	ok "$(oses | cut -d' ' -f5-7)" "- - 1" "5.a y 6.a sin Rocola OS (la 5.a aguanto menos de 6 s), la 7.a vuelve a lo normal"
+	ok "$(si -f /run/rocola-modo-seguro)/$(n 'arranque seguro terminado' /rocola/datos/rocola_actualizaciones.txt)" "no/1" "se quita el archivo y queda en la bitacora" ;;
+registro)   # (2-12-2026, L4) rocola.txt no crece sin freno con la rocola abierta: pasado el tope, se deja solo el final
+	echo "20" > /tmp/falso.escribe   # (20 KB cada 100 ms = 200 KB/s: aqui el tope es 1,5 MB y se mira cada 5 s)
+	lanza ROCOLA_REGISTRO_TOPE=1500000 ROCOLA_REGISTRO_CADA=1; mx=0; t=0; tope=
+	while [ $t -lt 60 ]; do   # (hasta 2 recortes vistos y 6 vueltas mas, o 60 vueltas)
+		sleep 1; t=$((t + 1)); z=$(wc -c < /rocola/datos/rocola.txt); [ "$z" -gt "$mx" ] && mx=$z
+		[ "$(n 'rocola.txt recortado' /rocola/datos/rocola_actualizaciones.txt)" -ge 2 ] && { [ -n "$tope" ] || tope=$t; [ $t -ge $((tope + 6)) ] && break; }
+	done
+	z=$(wc -c < /rocola/datos/rocola.txt)
+	echo "    tamano maximo visto: $mx bytes; al final: $z bytes"
+	ok "$(si $mx -lt 3500000)" si "el tamano nunca paso de tope + lo que escribe en 5 s + el recorte (maximo $mx)"
+	ok "$(n 'rocola.txt recortado' /rocola/datos/rocola_actualizaciones.txt | awk '{print ($1 >= 2)}')" 1 "se recorto varias veces (queda en la bitacora)"
+	ok "$(n 'recortado: pasaba' /rocola/datos/rocola.txt | awk '{print ($1 >= 1)}')" 1 "y rocola.txt lo dice donde se corto"
+	ok "$(tr -cd '\000' < /rocola/datos/rocola.txt | wc -c)" 0 "sin ceros: el programa sigue escribiendo al final nuevo, no donde iba"
+	ok "$(grep -o '^linea [0-9]*' /rocola/datos/rocola.txt | awk '{if ($2 <= p) m++; p = $2} END {print m + 0}')" 0 "las lineas siguen en orden despues de los recortes"
+	;;
+tarjeta)   # (2-12-2026, L5) la espera de la tarjeta: vueltas de 0,2 s y UNA sola llamada a rocola-tarjeta por apertura
+	mv /usr/bin/rocola-tarjeta /usr/bin/rocola-tarjeta.real
+	printf '#!/bin/sh\necho "rocola-tarjeta: llamada $*" >> /tmp/falso.log\nexec /usr/bin/rocola-tarjeta.real "$@"\n' > /usr/bin/rocola-tarjeta; chmod 755 /usr/bin/rocola-tarjeta
+	datos_xp; lanza; hasta '[ "$(n arranca)" -ge 1 ]' 50; sleep 0.5
+	ok "$(n 'rocola-tarjeta: llamada')" 1 "con tarjeta desde el principio: UNA llamada a rocola-tarjeta en la primera apertura (antes dos)"
+	ok "$(grep arranca /tmp/falso.log | sed 's/.*ALSA=\([^ ]*\).*/\1/')" "$(/usr/bin/rocola-tarjeta.real)" "y la rocola recibe la tarjeta elegida"
+	echo 0 > /tmp/falso.cierra; hasta '[ "$(n arranca)" -ge 2 ]' 100; sleep 0.5
+	ok "$(n 'rocola-tarjeta: llamada')/$(n arranca)" "2/2" "la segunda apertura vuelve a elegir (una llamada mas)"
+	echo "  -- la tarjeta aparece a los 0,3 s"
+	limpia; mkdir -p /asound.off; mv /asound/card0 /asound/card1 /asound/cards /asound.off/
+	t0=$(ahora_ms); lanza ROCOLA_SOLA=2
+	( sleep 0.3; mv /asound.off/card0 /asound.off/card1 /asound.off/cards /asound/ ) &
+	hasta '[ "$(n arranca)" -ge 1 ]' 100
+	a=$(grep arranca /tmp/falso.log | sed 's/^rocola-xp: \[\([0-9]*\)\].*/\1/'); dt=$((a - t0))
+	echo "    de lanzar el lanzador a abrirse la rocola: $dt ms (con vueltas de 1 s eran mas de 1000)"
+	ok "$(si $dt -lt 900)" si "abre en menos de 0,9 s (la tarjeta aparecio a los 0,3 s)"
+	ok "$(grep arranca /tmp/falso.log | sed 's/.*ALSA=\([^ ]*\).*/\1/')" "$(/usr/bin/rocola-tarjeta.real)" "con la tarjeta que aparecio"
+	echo "  -- la tarjeta no aparece: se abre igual a los 20 s (por el reloj, no por contar vueltas)"
+	limpia; mkdir -p /asound.off; mv /asound/card0 /asound/card1 /asound/cards /asound.off/
+	t0=$(ahora_ms); lanza; hasta '[ "$(n arranca)" -ge 1 ]' 150
+	a=$(grep arranca /tmp/falso.log | sed 's/^rocola-xp: \[\([0-9]*\)\].*/\1/'); dt=$((a - t0))
+	echo "    se abrio a los $dt ms"
+	ok "$(si $dt -ge 19000 -a $dt -le 22500)" si "sin tarjeta: unos 20 s de espera, como antes"
+	ok "$(grep arranca /tmp/falso.log | sed 's/.*ALSA=\([^ ]*\).*/\1/')" "default" "y con «default», como antes"
+	mv /asound.off/card0 /asound.off/card1 /asound.off/cards /asound/ ;;
+letras)   # (2-12-2026, L5) con la marca .completo y Tahoma copiada no se busca \WINDOWS\Fonts en cada apertura
+	mkdir -p /rocola/disco/WINDOWS/Fonts; datos_xp
+	lanza; sleep 2.5; ok "$(grep arranca /tmp/falso.log | sed 's/.*LETRAS=\([^ ]*\) ALSA.*/\1/')" /rocola/disco/WINDOWS/Fonts "sin la marca: se busca, como siempre"
+	killall rocola; killall -KILL rocola-xp; sleep 1; rm -f /tmp/falso.log
+	mkdir -p /rocola/datos/letras; : > /rocola/datos/letras/.completo
+	lanza; sleep 2.5; ok "$(grep arranca /tmp/falso.log | sed 's/.*LETRAS=\([^ ]*\) ALSA.*/\1/')" /rocola/disco/WINDOWS/Fonts "con la marca pero sin Tahoma copiada: se busca (Verdana solo la trae el disco de Windows)"
+	killall rocola; killall -KILL rocola-xp; sleep 1; rm -f /tmp/falso.log
+	: > /rocola/datos/letras/tahoma.ttf
+	lanza; sleep 2.5; ok "$(grep arranca /tmp/falso.log | sed 's/.*LETRAS=\([^ ]*\) ALSA.*/\1/')" "" "con la marca y Tahoma: no se busca, ROCOLA_LETRAS_XP va vacia (rocola-xp lee /rocola/datos/letras)"
+	ok "$(n 'letras de XP en copiadas en /rocola/datos/letras' /rocola/datos/rocola.txt)" 1 "y rocola.txt lo dice (no «no hay: las del sistema»)" ;;
+hora)   # (2-12-2026, L2) S99rocola reintenta el NTP cada 2 minutos mientras falte /run/rocola-hora
+	discos_falso; echo siempre > /tmp/falso.discos
+	printf '#!/bin/sh\nn=$(cat /tmp/falso.ntp.n 2>/dev/null || echo 0); n=$((n + 1)); echo $n > /tmp/falso.ntp.n\necho "ntpd: llamada $n: $*" >> /tmp/falso.log\n[ "$n" = "$(cat /tmp/falso.ntp.cuelga 2>/dev/null)" ] && exec sleep 100\n[ "$n" -ge "$(cat /tmp/falso.ntp.ok 2>/dev/null || echo 99)" ]\n' > /usr/bin/ntpd
+	printf '#!/bin/sh\nshift 2\nexec "$@"\n' > /usr/bin/nice   # (la raiz de prueba solo trae el BusyBox; en el sistema nice es /usr/bin/nice)
+	chmod 755 /usr/bin/ntpd /usr/bin/nice
+	echo "  -- falla 2 veces y a la 3.a sale bien (intentos cada 1 s en la prueba)"
+	echo 3 > /tmp/falso.ntp.ok; datos_xp
+	s99_arranca ROCOLA_HORA_INICIO=0 ROCOLA_HORA_CADA=1; hasta '[ -f /run/rocola-hora ]' 100; pasan 3; log | grep 'ntpd'
+	ok "$(n 'ntpd: llamada')/$(si -f /run/rocola-hora)" "3/si" "3 intentos, la marca de la hora y se acabo el bucle (ninguno despues de salir bien). (El hwclock -w -l que sigue lo toma el applet de BusyBox, no un programa falso: no se ve aqui)"
+	ok "$(n 'pool.ntp.org')" 3 "con el mismo servidor que rocola-actualiza"
+	ok "$(si -e /rocola/datos/rocola_actualizaciones.txt)" no "y no escribe en ninguna bitacora"
+	echo "  -- con hora ya puesta no se hace nada"
+	limpia; echo siempre > /tmp/falso.discos; echo 99 > /tmp/falso.ntp.ok; touch /run/rocola-hora
+	s99_arranca ROCOLA_HORA_INICIO=0 ROCOLA_HORA_CADA=1; sleep 3
+	ok "$(n 'ntpd: llamada')" 0 "con /run/rocola-hora: ningun intento"
+	echo "  -- sin hora y con ROCOLA_SIN_HORA: ningun intento"
+	limpia; echo siempre > /tmp/falso.discos; echo 99 > /tmp/falso.ntp.ok
+	s99_arranca ROCOLA_HORA_INICIO=0 ROCOLA_HORA_CADA=1 ROCOLA_SIN_HORA=1; sleep 3
+	ok "$(n 'ntpd: llamada')" 0 "con ROCOLA_SIN_HORA: ninguno"
+	echo "  -- un intento que se cuelga se corta por el tope y se sigue"
+	limpia; echo siempre > /tmp/falso.discos; echo 1 > /tmp/falso.ntp.cuelga; echo 2 > /tmp/falso.ntp.ok
+	s99_arranca ROCOLA_HORA_INICIO=0 ROCOLA_HORA_CADA=1 ROCOLA_HORA_TOPE=2; hasta '[ -f /run/rocola-hora ]' 100; sleep 1
+	ok "$(n 'ntpd: llamada')/$(si -f /run/rocola-hora)" "2/si" "el 1.o se cuelga, el tope lo corta a los 2 s y el 2.o sale bien" ;;
+musica)   # (2-12-2026, L3) S99rocola: sin ninguna carpeta de musica, hasta 2 intentos mas antes de abrir la rocola
+	discos_falso; datos_xp
+	echo "  -- con musica a la primera: ni un segundo de mas"
+	echo siempre > /tmp/falso.discos
+	s99_arranca ROCOLA_DISCOS_REINTENTO=1; hasta '[ "$(n arranca)" -ge 1 ]' 50; log | grep 'rocola-discos'
+	ok "$(n 'rocola-discos: .* llamada')/$(si -e /run/rocola-sin-musica)/$(grep -c 'otro intento' /run/rocola-arranque.txt)" "1/no/0" "una sola llamada, sin aviso ni archivo"
+	echo "    marcas: $(grep 'S99rocola empieza\|rocola-discos acabo' /run/rocola-arranque.txt | awk '{printf "%s ", $1}')"
+	ok "$(awk '/S99rocola empieza/ {a = $1} /rocola-discos acabo/ {b = $1} END {print ((b - a) < 0.25)}' /run/rocola-arranque.txt)" 1 "de «S99rocola empieza» a «rocola-discos acabo»: menos de 0,25 s (sin espera de mas)"
+	limpia; discos_falso; datos_xp
+	echo "  -- la musica aparece en el 2.o intento"
+	echo segunda > /tmp/falso.discos
+	s99_arranca ROCOLA_DISCOS_REINTENTO=1; hasta '[ "$(n arranca)" -ge 1 ]' 50; log | grep 'rocola-discos\|arranca'
+	ok "$(n 'rocola-discos: .* llamada')/$(si -e /run/rocola-sin-musica)/$(grep -c 'otro intento' /run/rocola-arranque.txt)" "2/no/1" "dos llamadas, un aviso, sin archivo de «sin musica»"
+	ok "$(awk '/rocola-discos: / {d = $2} /rocola-xp: .*arranca/ {a = $2} END {gsub(/[^0-9]/, "", d); gsub(/[^0-9]/, "", a); print (a + 0 > d + 0)}' /tmp/falso.log)" 1 "la rocola se abre despues del 2.o intento"
+	limpia; discos_falso; datos_xp
+	echo "  -- nunca hay musica: 3 llamadas, 10 s de espera en la rocola (aqui 1 s), se abre igual y queda apuntado"
+	echo nunca > /tmp/falso.discos; t0=$(ahora_ms)
+	s99_arranca ROCOLA_DISCOS_REINTENTO=1; hasta '[ "$(n arranca)" -ge 1 ]' 50
+	a=$(grep arranca /tmp/falso.log | sed 's/^rocola-xp: \[\([0-9]*\)\].*/\1/'); dt=$((a - t0)); echo "    se abrio a los $dt ms"
+	ok "$(n 'rocola-discos: .* llamada')/$(grep -c 'otro intento' /run/rocola-arranque.txt)/$(si -e /run/rocola-sin-musica)" "3/2/si" "tres llamadas, dos avisos y el archivo /run/rocola-sin-musica"
+	ok "$(n 'ninguna carpeta de musica' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "1/1" "una linea en la bitacora y la rocola se abre igual"
+	ok "$(si $dt -ge 2000 -a $dt -le 3500)" si "espero 2 s (2 reintentos de 1 s) y abrio" ;;
 contrato)   # el contrato con el importador DE VERDAD (prueba.sh con ROCOLA_XP_REAL): el lanzador lo llama, trae lo de XP y sale con 0
 	if [ ! -x /usr/lib/rocola-xp/real/rocola-xp ]; then echo "  (sin ROCOLA_XP_REAL: no se prueba)"
 	else

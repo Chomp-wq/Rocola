@@ -203,3 +203,8 @@ en commits aparte («Rocola OS (sistema-activa, revision): ...»). Sin push y si
 - **Incidente de la revisión**: en un experimento en la máquina (no en la raíz de prueba) se mandó SIGUSR1 por nombre a todos los
   `rocola-xp`, y dos eran de otra prueba (la revisión de xp-datos, `/root/rocola-trabajo/act/xp-datos/revision/aot1`, hacia las 07:07 a
   07:09 UTC): si alguna escena suya salió mal a esa hora, es por esto y hay que repetirla.
+
+## El arranque y los tropiezos (2-12-2026, paquete L)
+- `usr/bin/rocola`: tras 4 caidas seguidas la siguiente apertura va sin `ROCOLA_OS` (bitacora y `/run/rocola-modo-seguro`, una linea «hora N caidas seguidas»); vuelve a lo normal en el siguiente encendido o si aguanta 10 min y se cierra por otra causa. La espera de la tarjeta va en vueltas de 0,2 s (tope de 20 s por `/proc/uptime`) con una sola llamada a `rocola-tarjeta`; con `/rocola/datos/letras/.completo` y `tahoma.ttf` copiada no se busca `\WINDOWS\Fonts` en cada apertura; `rocola.txt` se recorta a 1 MB si pasa de 8 MB con la rocola abierta (se mira cada minuto).
+- `S99rocola`: mientras falte `/run/rocola-hora`, `ntpd -q` cada 2 min; sin ninguna carpeta de musica, hasta 2 intentos mas de `rocola-discos` (10 s) y, si sigue sin, bitacora y `/run/rocola-sin-musica`.
+- Pruebas nuevas en `Pruebas/Lanzador` (casos `seguro registro tarjeta letras hora musica`).

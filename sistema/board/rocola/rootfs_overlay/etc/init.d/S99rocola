@@ -51,6 +51,17 @@ case "$1" in
 			[ -n "$pedida" ] && rm -f /run/rocola-buscar-ya
 			i=0; while [ $i -lt 360 ] && [ ! -f /run/rocola-buscar-ya ]; do sleep 10; i=$((i + 1)); done
 		  done ) &
+		# LA HORA, SIN ESPERAR UNA HORA (2-12-2026): rocola-actualiza solo intenta el NTP al minuto de prender y despues cada hora, y tras un apagon
+		# el router del bar tarda en dar internet: el reloj de la placa (que puede estar mal) quedaba asi una hora entera (modo noche a destiempo,
+		# fiestas y «lo mas pedido de la semana» del dia equivocado). Mientras falte /run/rocola-hora (la marca que pone el NTP al salir bien),
+		# un intento cada 2 minutos (a los 30 s de prender; tope de 30 s por intento y nice 19; sin red falla enseguida o el timeout lo corta, no
+		# deja procesos ni escribe en ninguna bitacora) y, al salir bien, lo mismo que hace rocola-actualiza: la marca y el reloj de la placa en
+		# hora local. En cuanto hay hora se acaba el bucle; rocola-actualiza sigue cada hora con lo suyo. (ROCOLA_HORA_*: para probarlo)
+		[ -n "$ROCOLA_SIN_HORA" ] || ( sleep "${ROCOLA_HORA_INICIO:-30}"
+		  while [ ! -f /run/rocola-hora ]; do
+			timeout "${ROCOLA_HORA_TOPE:-30}" nice -n 19 ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 && { touch /run/rocola-hora; hwclock -w -l 2>/dev/null; break; }
+			sleep "${ROCOLA_HORA_CADA:-120}"
+		  done ) >/dev/null 2>&1 &
 		# EL BUZON (7-11-2026, rocola-buzon): trabajar en la rocola desde casa con «Rocola en casa» (sistema/casa). Sin su llave
 		# (rocola_buzon.txt en una memoria USB) no hace nada.
 		( sleep 90; command -v nice >/dev/null && exec nice -n 15 /usr/bin/rocola-buzon; exec /usr/bin/rocola-buzon ) >/dev/null 2>&1 &   # (prioridad baja: no le quita a la musica ni a la pantalla)
@@ -80,6 +91,24 @@ case "$1" in
 		echo 0 > /sys/class/graphics/fbcon/cursor_blink 2>/dev/null
 		printf "Rocola OS: buscando la musica en los otros discos (solo lectura)\n" >> /run/rocola-arranque.txt
 		/usr/bin/rocola-discos > /run/rocola-discos.txt 2>&1
+		# SIN NINGUNA CARPETA DE MUSICA (2-12-2026): un disco que aun no aparece (una memoria USB lenta, un NTFS que no monto) dejaba la rocola
+		# abierta con la biblioteca vacia hasta el siguiente encendido. Hasta 2 intentos mas, a 10 s uno del otro, ANTES de abrirla; si sigue sin
+		# musica, queda en la bitacora y en /run/rocola-sin-musica (una linea: la hora; rocola-buzon puede subirla). Con musica a la primera (lo
+		# normal) no se espera nada: la comprobacion es un read de /run/rocola-musica, sin procesos. No toca la memoria de discos (rocola-discos
+		# la maneja solo).
+		hay_musica() { while IFS= read -r _l; do [ -n "$_l" ] && return 0; done 2>/dev/null < /run/rocola-musica; return 1; }
+		intento=0
+		while ! hay_musica && [ $intento -lt 2 ]; do
+			intento=$((intento + 1))
+			printf "Rocola OS: ninguna carpeta de musica, otro intento (%s de 2)\n" "$intento" >> /run/rocola-arranque.txt
+			sleep "${ROCOLA_DISCOS_REINTENTO:-10}"
+			/usr/bin/rocola-discos >> /run/rocola-discos.txt 2>&1
+		done
+		if ! hay_musica; then
+			date '+%Y-%m-%d %H:%M  sin musica' > /run/rocola-sin-musica
+			printf '%s  rocola-discos no encontro ninguna carpeta de musica (3 intentos): la rocola se abre sin musica\n' "$(date '+%Y-%m-%d %H:%M')" >> /rocola/datos/rocola_actualizaciones.txt 2>/dev/null
+			echo "rocola-discos: ninguna carpeta de musica tras 3 intentos" >> /run/rocola-discos.txt
+		fi
 		read -r up _ < /proc/uptime; echo "$up rocola-discos acabo" >> /run/rocola-arranque.txt
 		# La prueba de sonido y grafica la primera vez (o si se elige en el menu de GRUB: rocola.prueba); despues, directo a la rocola.
 		if grep -q rocola.prueba /proc/cmdline || [ ! -f /rocola/datos/prueba_hecha ]; then

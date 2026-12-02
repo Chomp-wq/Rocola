@@ -66,7 +66,22 @@ CUAL=${ROCOLA_CUAL:-/rocola/datos/rocola_programa.txt}
 # silenciada; si el volumen se subia antes, la rocola sonaba muda todo el dia. Se espera a que aparezca (hasta 20 s) y el volumen se
 # vuelve a poner cada vez que se abre la rocola. La tarjeta tambien se vuelve a elegir cada vez (rocola-tarjeta): la que se fije con
 # «rocola-sonido usar N» vale desde la siguiente vez que se abre (antes solo al reiniciar el equipo).
-i=0; while [ -z "$(rocola-tarjeta -c)" ] && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
+# (2-12-2026, arranque) vueltas de 0,2 s en vez de 1 s (la HDA que se registra tarde se esperaba hasta 1 s de mas) y UNA sola llamada a
+# rocola-tarjeta por vuelta: lo que contesta se guarda (TJ0) y la primera apertura de abajo lo usa en vez de elegir otra vez (antes:
+# «rocola-tarjeta -c» aqui y «rocola-tarjeta» abajo, la misma eleccion y ~30 procesos cada una). Hay tarjeta cuando contesta «plughw:N,M»
+# (lo que antes era que «-c» dijera un numero; sin ninguna contesta «default»). El tope de 20 s va por /proc/uptime, no por contar vueltas:
+# si un BusyBox sin decimales rechazara «sleep 0.2», se cae a «sleep 1» (como initramfs/init) y el tope sigue siendo de 20 s.
+TJ0=
+espera_tarjeta() {
+	read -r up _ < /proc/uptime; ini=${up%%.*}
+	while :; do
+		TJ0=$(rocola-tarjeta)
+		case "$TJ0" in plughw:*) return 0 ;; esac
+		read -r up _ < /proc/uptime; [ $(( ${up%%.*} - ini )) -lt 20 ] || return 1
+		sleep 0.2 || sleep 1
+	done
+}
+espera_tarjeta
 ALSA_FIJA=$ROCOLA_ALSA   # (puesta desde fuera, para probarlo: manda siempre)
 # ROCOLA OS ENCIMA DE LA DE XP (fase 11; sistema/rocola/Xp/PLAN_FASE11.md, §2.2 y tanda A): rocola-xp recibe ROCOLA_OS=1 y entonces corre lo
 # propio de Rocola OS que este encendido en /rocola/datos/xp/rocola_os.txt (spotify=, ...). EL INTERRUPTOR DE EMERGENCIA (decision 10):
@@ -167,7 +182,7 @@ importa_xp() {
 		[ "$(cat "$RUN/rocola-importa-xp-codigo" 2>/dev/null)" = "$ri" ] || { echo "$ri" > "$RUN/rocola-importa-xp-codigo"; apunta "Traer lo aprendido en XP salio con el codigo $ri (ver rocola.txt): la rocola se abre igual"; }
 	fi
 }
-# LO QUE rocola-xp NECESITA ANTES DE ABRIRSE. Deja XPLETRAS.
+# LO QUE rocola-xp NECESITA ANTES DE ABRIRSE. Deja XPLETRAS (y LETRAS_DICE, para la bitacora).
 #  - LOS DATOS: su carpeta propia en lo aprendido (/rocola/datos/xp): no se mezclan con los de rocola-consola (/rocola/datos, que se
 #    quedan como estan) ni se escribe en la carpeta de la rocola de XP. Lo aprendido de XP llega con el importador (arriba).
 #  - LA MUSICA: XP busca «musica» junto a sus datos o hasta 3 carpetas mas arriba (aqui /rocola/musica) y las de Ctrl+F2 (las lineas
@@ -184,7 +199,17 @@ prepara_xp() {
 		[ -s "$c" ] && [ -n "$(tail -c 1 "$c")" ] && printf '\r\n' >> "$c"   # (que no se pegue a la ultima linea)
 		printf 'dir=%s\r\n' "$m" >> "$c"
 	done < "$RUN/rocola-musica"
-	XPLETRAS=$(find "$DISCO" /rocola/discos/* -maxdepth 2 -type d -iname fonts 2>/dev/null | grep -i '/windows/fonts$' | head -1)
+	# (2-12-2026, arranque) con la marca /rocola/datos/letras/.completo (rocola-discos copio las letras de Windows sin fallos) y con Tahoma
+	# ya copiada se salta el find de cada apertura: rocola-xp busca tambien en /rocola/datos/letras (Nativo/Letras.cs, Carpetas) y alli estan
+	# las que usa (rocola-discos copia Microsoft Sans Serif, Trebuchet, Tahoma, Segoe UI, Arial, Courier New y Times New Roman; la unica de
+	# Letras.cs que no copia es Verdana, que solo se pide si faltaran Segoe UI y Tahoma: por eso se exige Tahoma). Sin marca, o sin Tahoma,
+	# como siempre.
+	XPLETRAS=
+	if [ -e /rocola/datos/letras/.completo ] && [ -e /rocola/datos/letras/tahoma.ttf ]; then LETRAS_DICE="copiadas en /rocola/datos/letras"
+	else
+		XPLETRAS=$(find "$DISCO" /rocola/discos/* -maxdepth 2 -type d -iname fonts 2>/dev/null | grep -i '/windows/fonts$' | head -1)
+		LETRAS_DICE=${XPLETRAS:-(no hay: las del sistema)}
+	fi
 }
 # (30-11-2026, rendimiento) el numero de la tarjeta (T) lo pone quien llama (una sola vez por apertura, con la misma rocola-tarjeta que
 # elige ROCOLA_ALSA); la lista de controles se pide UNA vez (amixer scontrols) y solo se tocan los que existen, con las mismas ordenes de
@@ -247,7 +272,21 @@ FONDO="$FONDO $!"
 # «REINICIAR EL PROGRAMA YA» (rocola-buzon): rocola-xp no mira /run/rocola-reinicia-programa-ya; lo atiende el lanzador, conservando el
 # estado. (Lo de «cuando este libre» -reiniciar, apagar, el sistema nuevo, el diagnostico- espera a la fase 11: el lanzador no sabe si
 # esta libre, y el buzon ya no lo acepta.) Sin rocola-xp abierta no hace nada.
-( while sleep 5; do
+# EL REGISTRO NO CRECE SIN FRENO (2-12-2026): solo se recortaba (a .1, al pasar de 1 MB) antes de cada apertura; con la rocola abierta dias,
+# un bucle de errores en su salida lo llenaria sin que nadie lo viera (datos.img mide 512 MB). Cada minuto (12 vueltas de 5 s) se mira
+# y, si pasa de 8 MB, se deja solo el final (1 MB). Es seguro para rocola-xp, que lo tiene abierto para escribir: el lanzador lo abre con
+# «>>» (O_APPEND, abajo), asi que despues de vaciarlo su siguiente linea cae al final nuevo (no deja un hueco de ceros). Lo unico que se
+# puede perder son las lineas que lleguen en los milisegundos entre leer el final y reescribirlo.
+REGISTRO_TOPE=${ROCOLA_REGISTRO_TOPE:-8388608}; REGISTRO_CADA=${ROCOLA_REGISTRO_CADA:-12}
+recorta_registro() {
+	[ -f "$REGISTRO" ] && [ "$(wc -c < "$REGISTRO")" -gt "$REGISTRO_TOPE" ] || return 0
+	tail -c 1048576 "$REGISTRO" > "$REGISTRO.recorte" 2>/dev/null || { rm -f "$REGISTRO.recorte"; return 0; }
+	{ echo "--- (recortado: pasaba de $REGISTRO_TOPE bytes; solo queda el final)"; cat "$REGISTRO.recorte"; } > "$REGISTRO"
+	rm -f "$REGISTRO.recorte"
+	apunta "rocola.txt recortado: pasaba de $REGISTRO_TOPE bytes y solo se dejo el final"
+}
+( vueltas=0; while sleep 5; do
+	vueltas=$((vueltas + 1)); [ "$vueltas" -ge "$REGISTRO_CADA" ] && { vueltas=0; recorta_registro; }
 	[ -f "$RUN/rocola-reinicia-programa-ya" ] && [ ! -f "$EN_CONSOLA" ] && [ -n "$(xp_abierta)" ] || continue
 	rm -f "$RUN/rocola-reinicia-programa-ya"; echo "pedido desde casa" > "$RUN/rocola-xp-reinicio"; cierra_xp
   done ) &
@@ -258,6 +297,18 @@ FONDO="$FONDO $!"
 set -- ${ROCOLA_ESPERAS:-2 10 30 120}; E1=$1; E2=$2; E3=$3; E4=$4
 SEGUIDA=${ROCOLA_SEGUIDA:-120}; SOLA=${ROCOLA_SOLA:-10}
 seguidas=0
+# SI SE CAE EN BUCLE, QUE SIGA TOCANDO (2-12-2026): tras SEGURO_CAIDAS caidas seguidas (las que ya cuenta «seguidas»; un reinicio pedido, la
+# consola de mantenimiento o una vuelta buena la ponen en 0) la siguiente apertura va SIN Rocola OS (ROCOLA_OS vacia: la rocola de XP traducida,
+# con su sonido, sin cielo vivo, Spotify ni buscador nuevo), queda en la bitacora y en /run/rocola-modo-seguro (una linea: la hora y las caidas;
+# rocola-buzon puede subirla). Vale hasta el siguiente encendido (/run se borra) o hasta que la rocola lleve SEGURO_MIN s en pie sin caerse
+# y se cierre por otra causa (reinicio pedido, una actualizacion, Alt+F4): entonces vuelve a lo normal. Si la caida no era de lo propio de
+# Rocola OS, el modo seguro tampoco la arregla: sigue con las esperas de siempre (2 min).
+SEGURO_CAIDAS=${ROCOLA_SEGURO_CAIDAS:-4}; SEGURO_MIN=${ROCOLA_SEGURO_MIN:-600}; SEGURO=
+sale_del_seguro() {   # (una rocola que aguanto SEGURO_MIN s y se cerro sin caerse: lo normal otra vez)
+	[ -n "$SEGURO" ] && [ "$duro" -ge "$SEGURO_MIN" ] || return 0
+	SEGURO=; rm -f "$RUN/rocola-modo-seguro"
+	apunta "arranque seguro terminado: la rocola aguanto $duro s y se cerro sin caerse; la siguiente apertura vuelve a ir con Rocola OS"
+}
 while :; do
 	# en la consola de mantenimiento: la rocola espera a que se vuelva a la 1
 	while [ -f "$EN_CONSOLA" ]; do
@@ -270,7 +321,7 @@ while :; do
 	echo "--- $(date) arranca la rocola" >> "$REGISTRO"
 	# (30-11-2026, rendimiento) UNA sola llamada a rocola-tarjeta por apertura: de «plughw:N,M» sale el N que antes daba «rocola-tarjeta -c»
 	# (es la misma eleccion; «default» = sin tarjeta, como -c)
-	tj=$(rocola-tarjeta)
+	tj=${TJ0:-$(rocola-tarjeta)}; TJ0=   # (la primera apertura usa lo que dio la espera de arriba; las demas eligen de nuevo, por si cambio con «rocola-sonido usar N»)
 	case "$tj" in plughw:*) T=${tj#plughw:}; T=${T%%,*} ;; *) T= ;; esac
 	volumen
 	export ROCOLA_ALSA="${ALSA_FIJA:-$tj}"
@@ -280,22 +331,23 @@ while :; do
 	[ -f "$EN_CONSOLA" ] && continue   # (se fue a la consola mientras se traia lo de XP)
 	rm -f "$RUN/rocola-xp-reinicio"   # (una marca solo vale para la rocola que se abre ahora)
 	OSV=${OS_FIJA:-1}   # (solo para la rocola, no para el importador: va delante de su orden, abajo)
+	[ -n "$SEGURO" ] && { OSV=; echo "--- arranque seguro (caidas seguidas): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }
 	[ -f "$XPDATOS/rocola_os_apagado" ] && { OSV=; echo "--- Rocola OS apagado de emergencia ($XPDATOS/rocola_os_apagado): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }
 	# la pantalla por KMS (sin ROCOLA_PANTALLA), el sonido por ROCOLA_ALSA, sus datos y las letras de XP
-	echo "--- rocola-xp ($(cat "${XPBIN%/*}/version" 2>/dev/null)): datos en $XPDATOS, letras de XP en ${XPLETRAS:-(no hay: las del sistema)}" >> "$REGISTRO"
+	echo "--- rocola-xp ($(cat "${XPBIN%/*}/version" 2>/dev/null)): datos en $XPDATOS, letras de XP en $LETRAS_DICE" >> "$REGISTRO"
 	t0=$(segundos)
 	marca "rocola-xp lanzada"; PRIMERA=
 	ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS "$XPBIN" >> "$REGISTRO" 2>&1
 	r=$?
 	duro=$(( $(segundos) - t0 ))
-	if [ -f "$EN_CONSOLA" ]; then apunta "La rocola se cerro para la consola de mantenimiento"; seguidas=0; continue; fi   # (no es una caida)
+	if [ -f "$EN_CONSOLA" ]; then sale_del_seguro; apunta "La rocola se cerro para la consola de mantenimiento"; seguidas=0; continue; fi   # (no es una caida)
 	# (cerrada a proposito para reiniciarla -«reiniciar el programa ya», la prueba de sonido-: sale con 0 o por la senal; no es una caida)
 	if [ -f "$RUN/rocola-xp-reinicio" ]; then
 		por=$(cat "$RUN/rocola-xp-reinicio" 2>/dev/null); rm -f "$RUN/rocola-xp-reinicio"
-		apunta "rocola-xp se cerro para reiniciarse (${por:-pedido desde casa})"; seguidas=0; continue
+		sale_del_seguro; apunta "rocola-xp se cerro para reiniciarse (${por:-pedido desde casa})"; seguidas=0; continue
 	fi
 	# los codigos de la fase 11 (los de rocola-consola; rocola-xp hoy no sale con ninguno): se atienden igual
-	if [ "$r" = 42 ]; then seguidas=0; continue; fi   # (salir para ponerse una version nueva: no hay canal del programa; se vuelve a abrir)
+	if [ "$r" = 42 ]; then sale_del_seguro; seguidas=0; continue; fi   # (salir para ponerse una version nueva: no hay canal del programa; se vuelve a abrir)
 	if [ "$r" = 43 ]; then apunta "Reinicio para el sistema nuevo"; sync; reboot; sleep 60; fi
 	if [ "$r" = 44 ]; then apunta "Apagado pedido (desde casa o Ctrl+F3)"; sync; poweroff; sleep 60; fi
 	if [ "$r" = 46 ]; then apunta "Reinicio del equipo pedido en Ctrl+F3"; sync; reboot; sleep 60; fi
@@ -310,6 +362,10 @@ while :; do
 		if [ "$r" = 0 ]; then que="se cerro sola a los $duro s"; else que="se cayo (codigo $r) a los $duro s"; fi
 		[ "$seguidas" -gt 1 ] && que="$que, $seguidas veces seguidas"
 		apunta "rocola-xp $que: se vuelve a abrir en $espera s"
-	else seguidas=0; espera=$E1; fi
+		if [ "$seguidas" -ge "$SEGURO_CAIDAS" ] && [ -z "$SEGURO" ]; then
+			SEGURO=1; echo "$(date '+%Y-%m-%d %H:%M') $seguidas caidas seguidas" > "$RUN/rocola-modo-seguro"
+			apunta "arranque seguro: $seguidas caidas seguidas; la siguiente apertura va sin Rocola OS (lo normal vuelve en el siguiente encendido, o si aguanta $SEGURO_MIN s y se cierra por otra causa)"
+		fi
+	else sale_del_seguro; seguidas=0; espera=$E1; fi
 	sleep "$espera"
 done
