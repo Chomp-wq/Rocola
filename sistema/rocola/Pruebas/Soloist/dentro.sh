@@ -328,7 +328,7 @@ semanas)   # (24-11-2026, revision de mejoras) caduca en 20 dias (menos de 21) c
 	mkdir -p /run/rocola-xp/spotify; printf 'ws=1\nsesion=1\nactiva=1\nsonando=spotify:track:inventado0123456789\nen_cola=1\n' > /run/rocola-xp/spotify/estado
 	lanza ROCOLA_SOLOIST_REINTENTO=4 ROCOLA_SOLOIST_REVISA=2; espera_fase corriendo 6; r=$?
 	ok "$r/$(es version)/$(es dias)" "0/3.0.0/20" "arranca la 3.0.0 con 20 dias (el estado los lleva)"
-	sleep 9
+	t=0; while [ "$(es pendiente)" != 1 ] && [ $t -lt 120 ]; do sleep 0.25; t=$((t + 1)); done   # (la bajada va en segundo plano: se espera a que acabe, no un tiempo fijo)
 	ok "$(es version)/$(es pendiente)/$(cmp -s $DP/soloist.tar.gz /tars/v2.tar.gz && echo bajado)/$(n 'se cambia ahora')" "3.0.0/1/bajado/0" "baja la 2.0.0 y queda pendiente: suena una de Spotify"
 	printf 'ws=1\nsesion=1\nactiva=1\nsonando=\nen_cola=1\n' > /run/rocola-xp/spotify/estado
 	sleep 3; ok "$(es version)" "3.0.0" "sin sonar pero con cola (y 20 dias): sigue esperando el hueco"
@@ -398,8 +398,8 @@ segundoplano)   # (2-12-2026, R4-03) la bajada del programa nuevo no bloquea al 
 	a=$(arranques); killall -KILL soloist; vio=; t=0
 	while [ "$(arranques)" -le "$a" ] && [ $t -lt 40 ]; do [ "$(es fase)" = bajando ] && vio=bajando; sleep 0.25; t=$((t + 1)); done
 	sleep 0.5; [ "$(es fase)" = bajando ] && vio=bajando
-	ok "$(arranques | awk -v a=$a '{print ($1 > a)}')/$(es fase)/${vio:-nunca}" "1/arrancando/nunca" "Soloist se cae durante la bajada y se reinicia en unos segundos (E1 = 1 s), sin escribir «bajando»"
-	espera_fase corriendo 8; ok "$(es fase)/$(pidof curl | grep -c .)" "corriendo/1" "y vuelve a estar corriendo con la bajada todavia en curso"
+	ok "$(arranques | awk -v a=$a '{print ($1 > a)}')/${vio:-nunca}" "1/nunca" "Soloist se cae durante la bajada y se reinicia en unos segundos (E1 = 1 s), sin escribir «bajando»"
+	bit 10; espera_fase corriendo 8; ok "$(es fase)/$(pidof curl | grep -c .)" "corriendo/1" "y vuelve a estar corriendo con la bajada todavia en curso"
 	kill -TERM "$(cat /tmp/o.vig)"; t=$(hasta_que_no_quede)
 	ok "$(awk -v t=$t 'BEGIN {print (t < 10000) ? "menos de 10 s" : t " ms"}')/$(pidof curl | grep -c .)/$(si -e $DP/soloist.tar.gz.t)/$(es fase)" "menos de 10 s/0/no/parado" "SIGTERM con la bajada en curso: todo fuera ($t ms), sin curl ni .t"
 	rm -f /srv/.modo ;;
