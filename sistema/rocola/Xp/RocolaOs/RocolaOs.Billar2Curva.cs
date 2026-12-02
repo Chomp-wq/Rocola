@@ -255,10 +255,15 @@ namespace Rocola
         internal const double ZonaMuerta = 1.0, BajaMax = -6.0, HuecoDb = 3.0, DispersionMax = 4.0;
         internal const double FuerzaUno = 0.7, FuerzaVarios = 0.8;
         internal static readonly double[] SubeMax = { 0, 3, 3, 3, 3, 3, 3, 2 };
-        // lo que la ponderacion de la app le quita a cada banda (dB, IEC 61672): A y C (los mismos de AfinarLocal.cs)
+        // lo que la ponderacion de la app le quita a cada banda (dB, IEC 61672: A y C). (1-12-2026) NO es la curva EN EL CENTRO de la banda (la de
+        // antes: A -26,2 -16,1 -8,6 -3,2 0 +1,2 +1,0 -1,1; C -0,8 -0,2 0 0 0 -0,2 -0,8 -3,0), sino la EFECTIVA para el ruido que suena: el celular
+        // pondera un ruido rosa de UNA octava (PruebaBanda.Generador de Codigo/AfinarLocal.cs: el rosa de Paul Kellet por dos paso-banda RBJ de una
+        // octava en serie) y, como la curva A es muy empinada en el grave, lo que de verdad le quita a la banda es menos (63 Hz: 24,1 y no 26,2).
+        // Cada valor es 10*log10 de la potencia de ese ruido (44,1 kHz) pasada por la curva entre la potencia sin pasar; la prueba
+        // «--prueba-billar2 afinacion» los recalcula con las formulas del generador y exige +-0,15 dB.
         internal static readonly double[][] Ponderacion = {
-            new double[] { -26.2, -16.1, -8.6, -3.2, 0, 1.2, 1.0, -1.1 },
-            new double[] { -0.8, -0.2, 0, 0, 0, -0.2, -0.8, -3.0 } };
+            new double[] { -24.1, -15.1, -8.2, -3.1, -0.1, 1.1, 0.9, -1.0 },
+            new double[] { -0.9, -0.2, 0, 0, 0, -0.2, -0.9, -2.9 } };
         internal readonly double[][] Lecturas = new double[Puntos][];
         internal int Pond = 1;   // 0 = dBA, 1 = dBC (la que se recomienda)
         internal RocolaOsBillar2Afinacion() { for (int p = 0; p < Puntos; p++) { Lecturas[p] = new double[Bandas]; for (int b = 0; b < Bandas; b++) Lecturas[p][b] = double.NaN; } }

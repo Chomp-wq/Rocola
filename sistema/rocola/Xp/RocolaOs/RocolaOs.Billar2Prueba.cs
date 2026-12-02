@@ -725,6 +725,32 @@ namespace Rocola
         }
 
         // ================================================================ afinacion
+        // (1-12-2026, M2) lo que la ponderacion A o C (IEC 61672) le quita al ruido de una octava de PruebaBanda.Generador (Codigo/AfinarLocal.cs), a 44,1 kHz:
+        // 10*log10( integral de P(f) * 10^(W(f)/10) / integral de P(f) ), con P = |rosa de Kellet|^2 * |paso-banda RBJ|^4 (dos en serie), cada 0,5 Hz
+        private static double PonderacionEfectiva(double fc, bool a)
+        {
+            const double fs = 44100.0;
+            double w0 = 2.0 * Math.PI * fc / fs, alfa = Math.Sin(w0) * Math.Sinh(Math.Log(2.0) / 2.0 * w0 / Math.Sin(w0)), a0 = 1.0 + alfa;
+            double c0 = alfa / a0, c2 = -alfa / a0, d1 = -2.0 * Math.Cos(w0) / a0, d2 = (1.0 - alfa) / a0;
+            double[] ap = { 0.99886, 0.99332, 0.96900, 0.86650, 0.55000, -0.7616 }, gp = { 0.0555179, 0.0750759, 0.1538520, 0.3104856, 0.5329522, -0.0168980 };
+            double sumaP = 0, sumaW = 0;
+            for (double f = 0.5; f < fs / 2; f += 0.5)
+            {
+                double w = 2.0 * Math.PI * f / fs;
+                System.Numerics.Complex zi = new System.Numerics.Complex(Math.Cos(w), -Math.Sin(w));   // z^-1
+                System.Numerics.Complex h = 0.5362 + 0.115926 * zi;
+                for (int k = 0; k < ap.Length; k++) h += gp[k] / (1.0 - ap[k] * zi);
+                h *= 0.11;
+                System.Numerics.Complex hb = (c0 + c2 * zi * zi) / (1.0 + d1 * zi + d2 * zi * zi);
+                double hb2 = hb.Magnitude * hb.Magnitude;
+                double p = h.Magnitude * h.Magnitude * hb2 * hb2;
+                double f2 = f * f, r, db;
+                if (a) { r = 12194.0 * 12194.0 * f2 * f2 / ((f2 + 20.6 * 20.6) * (f2 + 12194.0 * 12194.0) * Math.Sqrt((f2 + 107.7 * 107.7) * (f2 + 737.9 * 737.9))); db = 20.0 * Math.Log10(r) + 2.0; }
+                else { r = 12194.0 * 12194.0 * f2 / ((f2 + 20.6 * 20.6) * (f2 + 12194.0 * 12194.0)); db = 20.0 * Math.Log10(r) + 0.06; }
+                sumaP += p; sumaW += p * Math.Pow(10.0, db / 10.0);
+            }
+            return 10.0 * Math.Log10(sumaW / sumaP);
+        }
         private static void Afinacion()
         {
             double[] base1 = { 72, 74, 73, 71, 70, 69, 67, 61 };   // en dBC: un local con grave de mas y agudo de menos
@@ -788,6 +814,20 @@ namespace Rocola
             double[] fa; int[] na; double[] da; a.Forma(out fa, out na, out da);
             double mx = 0; for (int b = 0; b < 8; b++) mx = Math.Max(mx, Math.Abs(fa[b]));
             Si("afinacion: un local plano medido en dBA sale plano (" + N(mx, "0.0000") + " dB)", mx < 1e-9);
+            // (1-12-2026, M2) la tabla de la ponderacion es la EFECTIVA para el ruido de una octava de PruebaBanda.Generador: se recalcula aqui con las
+            // formulas del generador (el rosa de Paul Kellet y dos paso-banda RBJ de una octava en serie: su respuesta al cuadrado por |paso-banda|^4,
+            // integrada con la curva A y la C de IEC 61672) y tiene que dar la de la tabla a +-0,15 dB
+            double peor = 0; string detalle = "";
+            for (int b = 0; b < 8; b++)
+                for (int q = 0; q < 2; q++)
+                {
+                    double calc = PonderacionEfectiva(Form1.AfinaCentros[b], q == 0);
+                    double dif = Math.Abs(calc - RocolaOsBillar2Afinacion.Ponderacion[q][b]);
+                    if (dif > peor) { peor = dif; detalle = (q == 0 ? "A " : "C ") + Form1.AfinaCentros[b] + " Hz: " + N(calc, "0.00") + " contra " + N(RocolaOsBillar2Afinacion.Ponderacion[q][b], "0.0"); }
+                }
+            Si("afinacion: la tabla de la ponderacion A y C es la efectiva del ruido de una octava de la prueba (la peor diferencia " + N(peor, "0.00") + " dB: " + detalle + ")", peor <= 0.15);
+            double centroA = -26.2, tabA = RocolaOsBillar2Afinacion.Ponderacion[0][0], calc63 = PonderacionEfectiva(63f, true);
+            Si("afinacion: en 63 Hz la A efectiva es " + N(calc63, "0.0") + " y no los " + N(centroA, "0.0") + " de la curva en el centro (con la de antes el local salia " + N(calc63 - centroA, "0.0") + " dB de mas)", Math.Abs(calc63 - tabA) <= 0.15 && Math.Abs(calc63 - centroA) > 1.5);
             // el texto de rocola_os.txt, ida y vuelta
             double[] tx = { 71.5, double.NaN, 80, 79.2, 78, 77, 70, 64 };
             string s = RocolaOsBillar2Afinacion.Texto(tx);
