@@ -408,13 +408,30 @@ Prueba: `--prueba-cadena-nueva invertido` (14 comprobaciones; con el criterio de
 **M3. La etiqueta LAME con el CRC malo también vale si todo lo demás cuadra** (`RocolaOsGapless.Lame`, `RocolaOs.CadenaNuevaMp3.cs`). Hay
 programas que retocan la etiqueta (ReplayGain, arreglar la cabecera VBR) sin rehacer su CRC, y mpg123 y ffmpeg ni lo miran; descartarla dejaba la
 canción «sin marca» (con sus 1 105 cuadros de delante y el relleno del final: un hueco de unos 25 ms entre pistas de un disco continuo). Ahora con
-el CRC malo la marca se acepta si el retraso es de 3 000 muestras o menos y los cuadros y la música son mayores que cero, queda señalada
-(`CrcMalo`, y el texto «LAME (CRC malo)») y `Cuadra` (dos cuadros de margen contra el archivo) sigue decidiendo si se usa. Los demás sitios que
-leen la etiqueta en `RocolaOs/` (`RocolaOs.MedidaMp3.cs`) usan esta misma función o no miran su CRC. Prueba: `--prueba-cadena-nueva crcmalo` (8
-comprobaciones con un MP3 de 44,1 kHz y otro MPEG-2: el CRC estropeado a mano sale «LAME (CRC malo)» y con los mismos cuadros que el intacto; con
-la cuenta de cuadros falseada no se usa; con un retraso de 4 000 muestras no se acepta). EFECTO REAL: los MP3 MPEG-2 en mono que escribe ffmpeg
-traen su etiqueta con el CRC malo; con la regla de antes salían con 1 105 muestras de más delante y con la nueva sin ellas (error −80,7 dB contra
-el WAV original y desfase 0; antes, desfase 1 105). Por eso 2 de las 26 huellas de `hashcadena` cambian en ese caso (ver «Lo no comprobado»).
+el CRC malo la marca se acepta solo si el retraso es el de fábrica de LAME (576 muestras; decisión de la sesión al revisar: el agente proponía
+«hasta 3 000») y los cuadros y la música son mayores que cero, queda señalada (`CrcMalo`, y el texto «LAME (CRC malo)») y `Cuadra` (dos cuadros
+de margen contra el archivo) sigue decidiendo si se usa. Los demás sitios que leen la etiqueta en `RocolaOs/` (`RocolaOs.MedidaMp3.cs`) usan esta
+misma función o no miran su CRC.
+
+**El CRC de la etiqueta, bien contado (2-12-2026, al revisar M3).** La causa de fondo de muchos «CRC malo» era nuestra: la cuenta solo estaba
+bien para MPEG-1 estéreo. Hay DOS formas de calcularlo y ahora vale cualquiera de las dos:
+- **LAME** lo calcula de todo lo de ANTES del campo: 190 bytes en MPEG-1 estéreo, 175 en MPEG-1 mono y en MPEG-2/2.5 estéreo, 167 en MPEG-2/2.5
+  mono (el campo cae antes porque la información lateral es más corta).
+- **ffmpeg** lo calcula SIEMPRE de 190 bytes de su cuadro con el campo a cero; si el cuadro de la etiqueta mide menos de 190 (MPEG-2 mono a
+  56 kbps: 182) lo que falta son ceros, no el principio del cuadro siguiente (`LargoDelCuadro`).
+Antes se hacía siempre la de 190 con lo que hubiera en el archivo: un MP3 de LAME de verdad en mono o de 22/24/16/11 kHz, y uno de ffmpeg con
+el cuadro corto, tenían el CRC bueno y salían como malo: hasta el 1-12-2026 se quedaban SIN su marca (1 105 muestras de más delante y el relleno
+del final). Con MPEG-1 estéreo, que es casi toda la biblioteca, las dos cuentas son la misma y nada cambia. «CRC malo» queda solo para las
+etiquetas retocadas de verdad. Las fichas ya hechas de esas canciones siguen diciendo «sin marcas» hasta que se vuelvan a medir (solo es un
+dato de la ficha: la canción ya suena sin el hueco).
+
+Prueba: `--prueba-cadena-nueva crcmalo` (18 comprobaciones con tres MP3: 44,1 kHz estéreo, MPEG-2 estéreo y MPEG-2 mono de 48 kbps, cuyo cuadro
+de etiqueta mide 182 bytes): el intacto es «LAME»; una copia con el CRC puesto a la manera de LAME también es «LAME» sin «CRC malo»; el CRC
+estropeado a mano sale «LAME (CRC malo)» y con los mismos cuadros que el intacto; con la cuenta de cuadros falseada no se usa; con un retraso de
+4 000 muestras, o de 1 152 (que no es el de fábrica), no se acepta. Con el programa de antes el mono de 22 kHz intacto salía «LAME (CRC malo)».
+EFECTO MEDIDO: un MP3 MPEG-2 mono de ffmpeg salía con 1 105 muestras de más delante y ahora sin ellas (error −80,7 dB contra el WAV original y
+desfase 0; antes, desfase 1 105). Por eso, de las 26 huellas de `hashcadena` (13 MP3, dos tamaños de lectura), las 2 de ese MP3 (22 050 Hz mono)
+cambian a propósito (267 264 muestras → 264 600, sus 6 s justos) y las otras 24 son las mismas que antes de este paquete.
 
 ## Lo no comprobado y lo que queda
 

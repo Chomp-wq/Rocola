@@ -47,6 +47,8 @@ enc -i "$M/fuerte.wav" -c:a libmp3lame -q:a 2 "$M/fuerte_vbr.mp3"
 enc -i "$M/medio.wav" -c:a libmp3lame -b:a 192k "$M/medio.mp3"
 enc -i "$M/medio.wav" -ar 22050 "$M/medio22.wav"; enc -i "$M/medio22.wav" -c:a libmp3lame -b:a 64k "$M/mpeg2.mp3"
 enc -i "$M/medio.wav" -ar 11025 "$M/medio11.wav"; enc -i "$M/medio11.wav" -c:a libmp3lame -b:a 32k "$M/mpeg25.mp3"
+# (2-12-2026) MPEG-2 MONO a 48 kbps: el cuadro de su etiqueta mide menos de 190 bytes (la cuenta del CRC de ffmpeg se rellena con ceros): parte crcmalo
+enc -i "$M/medio22.wav" -ac 1 -c:a libmp3lame -b:a 48k "$M/mono22.mp3"
 python3 -I "$G/marcas.py" "$M/fuerte.mp3" "$M/itunes.mp3" "$M/vbri.mp3" > "$W/marcas.txt" || exit 1
 python3 -I "$G/marcas.py" "$M/mpeg2.mp3" "$M/itunes2.mp3" "$M/vbri2.mp3" >> "$W/marcas.txt" || exit 1
 enc -i "$M/disco.wav" -t 15.3 -c:a libmp3lame -b:a 192k "$M/disco1.mp3"; enc -ss 15.3 -i "$M/disco.wav" -c:a libmp3lame -b:a 192k "$M/disco2.mp3"
@@ -157,8 +159,10 @@ fi
 # ---------------------------------------------------------------- crcmalo (1-12-2026, M3: la etiqueta LAME con el CRC malo vale si todo lo demas cuadra)
 if [[ " $partes " == *" crcmalo "* ]]; then
   echo "== crcmalo (la etiqueta LAME con el CRC estropeado sigue valiendo; si la cuenta de cuadros no cuadra, no)"
-  cn crcmalo "$M/fuerte.mp3" "$M/mpeg2.mp3" > "$W/crcmalo.txt"; sed 's/^/   /' "$W/crcmalo.txt"
-  si "crcmalo: las comprobaciones de la orden ($(grep -c '^BIEN' "$W/crcmalo.txt") bien)" py "$(grep -c '^MAL' "$W/crcmalo.txt") == 0 and $(grep -c '^BIEN' "$W/crcmalo.txt") >= 8"
+  cn crcmalo "$M/fuerte.mp3" "$M/mpeg2.mp3" "$M/mono22.mp3" > "$W/crcmalo.txt"; sed 's/^/   /' "$W/crcmalo.txt"
+  si "crcmalo: las comprobaciones de la orden ($(grep -c '^BIEN' "$W/crcmalo.txt") bien)" py "$(grep -c '^MAL' "$W/crcmalo.txt") == 0 and $(grep -c '^BIEN' "$W/crcmalo.txt") >= 18"
+  # (2-12-2026) el CRC bien contado: la etiqueta de un MP3 mono de 22 kHz (cuadro de menos de 190 bytes) ya no sale «CRC malo» estando buena
+  si "crcmalo: el mono de 22 kHz (cuadro de la etiqueta de menos de 190 bytes) intacto es «LAME», no «CRC malo»" grep -q "^BIEN  mono22.mp3: el intacto sale con su marca «LAME» " "$W/crcmalo.txt"
 fi
 
 # ---------------------------------------------------------------- arreglos

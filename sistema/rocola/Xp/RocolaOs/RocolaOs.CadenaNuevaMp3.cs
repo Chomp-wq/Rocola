@@ -163,7 +163,7 @@ namespace Rocola
     internal static class RocolaOsGapless
     {
         internal const int ExtraMaximo = 4608;
-        internal const int CrcMaloRetrasoMax = 3000;   // (1-12-2026) con el CRC de la etiqueta LAME mal, el retraso tiene que ser verosimil
+        internal const int CrcMaloRetraso = 576;   // (1-12-2026) con el CRC de la etiqueta LAME mal solo vale el retraso de fabrica de LAME (576 muestras: el de todas sus versiones, y el que escribe ffmpeg con LAME)
 
         // ¿el cuadro que empieza en b[i] es una cabecera (Xing, Info o VBRI) en vez de musica?
         internal static bool EsCabecera(byte[] b, int i, int n)
@@ -189,6 +189,14 @@ namespace Rocola
             bool mono = ((b[i + 3] >> 6) & 3) == 3;
             side = ver == 3 ? (mono ? 17 : 32) : (mono ? 9 : 17);
             return true;
+        }
+        // lo que mide en bytes el cuadro de capa III que empieza en b[i] (0 si su cabecera no lo dice: formato libre o invalida)
+        private static readonly int[] kbps1 = { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 }, kbps2 = { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160 };
+        internal static int LargoDelCuadro(byte[] b, int i)
+        {
+            int ver = (b[i + 1] >> 3) & 3, br = b[i + 2] >> 4, tasa = TasaDe(b, i), relleno = (b[i + 2] >> 1) & 1;
+            if (ver == 1 || br == 0 || br == 15 || tasa <= 0) return 0;
+            return ver == 3 ? 144000 * kbps1[br] / tasa + relleno : 72000 * kbps2[br] / tasa + relleno;
         }
         private static int TasaDe(byte[] b, int i)
         {
@@ -258,20 +266,35 @@ namespace Rocola
                        || (d[p] == 'L' && d[p + 1] == 'a' && d[p + 2] == 'v' && (d[p + 3] == 'c' || d[p + 3] == 'f'));
             if (!nombre || i + 190 > n) return false;
             int guardado = (d[p + 34] << 8) | d[p + 35];
-            byte[] cab = new byte[190];
-            Array.Copy(d, i, cab, 0, 190);
-            if (p + 34 - i < 190) cab[p + 34 - i] = 0;
-            if (p + 35 - i < 190) cab[p + 35 - i] = 0;
+            // EL CRC-16 DE LA ETIQUETA (2-12-2026, revision): hay DOS formas de calcularlo y vale cualquiera de las dos.
+            //   LAME: de todo lo de ANTES del campo (del principio del cuadro al CRC): 190 bytes solo en MPEG-1 estereo; en mono y en MPEG-2/2.5 el
+            //         campo cae antes (175 o 167) y la cuenta es mas corta.
+            //   ffmpeg: SIEMPRE de 190 bytes de su cuadro con el campo a cero; si el cuadro mide menos de 190 (MPEG-2 mono a 56 kbps: 182), lo que
+            //         falta son ceros (lo que habia en su memoria), no el cuadro siguiente.
+            // Antes solo se hacia la cuenta de 190 con lo que hubiera en el archivo: un LAME de verdad mono o de 22 kHz, y un ffmpeg de cuadro corto,
+            // salian «CRC malo» teniendolo bueno (y, hasta el 1-12-2026, se quedaban sin su marca).
+            int off = p + 34 - i;
+            bool crcBien = RellenoMp3.Crc16(d, i, off) == guardado;
+            if (!crcBien)
+            {
+                int largo = LargoDelCuadro(d, i);
+                byte[] cab = new byte[190];
+                Array.Copy(d, i, cab, 0, Math.Min(190, largo > 0 ? largo : 190));
+                if (off < 190) cab[off] = 0;
+                if (off + 1 < 190) cab[off + 1] = 0;
+                crcBien = RellenoMp3.Crc16(cab, 0, 190) == guardado;
+            }
             // (1-12-2026) CON EL CRC MALO TAMBIEN VALE, si lo demas es verosimil: hay programas que retocan la etiqueta (ReplayGain, arreglar la
             // cabecera VBR) sin rehacer su CRC, y mpg123 y ffmpeg ni lo miran; descartarla dejaba la cancion «sin marca» (con sus 1 105 cuadros de
             // delante y el relleno del final: un hueco de unos 25 ms entre pistas de un disco continuo). Lo que ya se exige (cuadros y musica
-            // mayores que cero) y que el retraso no pase de 3 000 muestras (LAME pone 1 105; 12 bits dan hasta 4 095), y despues Cuadra
+            // mayores que cero) y que el retraso sea EL DE FABRICA DE LAME (576 muestras; 12 bits dan hasta 4 095: con el CRC mal no hay otra cosa
+            // que diga que ese numero no es basura, y uno falso se comeria el principio de la cancion), y despues Cuadra
             // (dos cuadros de margen contra el archivo) sigue decidiendo si se usa.
-            bool crcMalo = RellenoMp3.Crc16(cab, 0, 190) != guardado;
+            bool crcMalo = !crcBien;
             int retraso = (d[p + 21] << 4) | (d[p + 22] >> 4), relleno = ((d[p + 22] & 0x0F) << 8) | d[p + 23];
             long muestras = cuadros * m.PorCuadro - retraso - relleno;
             if (cuadros <= 0 || muestras <= 0) return false;
-            if (crcMalo && retraso > CrcMaloRetrasoMax) return false;
+            if (crcMalo && retraso != CrcMaloRetraso) return false;
             m.Marca = "LAME"; m.Retraso = retraso; m.Relleno = relleno; m.Cuadros = cuadros; m.Muestras = muestras; m.CrcMalo = crcMalo;
             return true;
         }

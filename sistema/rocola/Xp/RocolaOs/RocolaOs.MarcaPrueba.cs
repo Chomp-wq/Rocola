@@ -56,6 +56,17 @@ namespace Rocola
                     string comoA, comoB, comoC;
                     long cuadrosA = Abre(ruta, out comoA);
                     Si(nom + ": el intacto sale con su marca «" + comoA + "» y " + cuadrosA + " cuadros", comoA == "LAME");
+                    // (2-12-2026, revision) LAS DOS CUENTAS DEL CRC: la de ffmpeg (190 bytes con el campo a cero; ceros si el cuadro es mas corto) es la del intacto;
+                    // la de LAME (lo de antes del campo) se le pone a una copia: las dos son «LAME», sin «CRC malo». En MPEG-1 estereo son la misma (el campo va en el 190).
+                    {
+                        int ini = p; while (ini > 0 && !(d[ini] == 0xFF && (d[ini + 1] & 0xE0) == 0xE0 && RocolaOsGapless.EsCabecera(d, ini, d.Length))) ini--;
+                        int off = p + 34 - ini;
+                        byte[] l = (byte[])d.Clone(); int crcLame = RellenoMp3.Crc16(d, ini, off); l[p + 34] = (byte)(crcLame >> 8); l[p + 35] = (byte)crcLame;
+                        string rutaL = Path.Combine(dir, "comolame_" + nom); File.WriteAllBytes(rutaL, l);
+                        RocolaOsMarcaGapless ml; bool leeL = RocolaOsGapless.Lee(rutaL, out ml); string comoL; long cuadrosL = Abre(rutaL, out comoL);
+                        Si(nom + ": con el CRC calculado como LAME (de los " + off + " bytes de antes del campo; el cuadro mide " + RocolaOsGapless.LargoDelCuadro(d, ini) + "): «" + comoL + "», sin «CRC malo», y los mismos cuadros (" + cuadrosL + ")",
+                            leeL && !ml.CrcMalo && comoL == "LAME" && cuadrosL == cuadrosA);
+                    }
                     // el CRC de la etiqueta (p + 34 y p + 35) cambiado a mano
                     byte[] b = (byte[])d.Clone(); b[p + 34] ^= 0xA5; b[p + 35] ^= 0x5A;
                     string rutaB = Path.Combine(dir, "crcmalo_" + nom); File.WriteAllBytes(rutaB, b);
@@ -74,6 +85,11 @@ namespace Rocola
                     string rutaE = Path.Combine(dir, "retraso_" + nom); File.WriteAllBytes(rutaE, e);
                     RocolaOsMarcaGapless me; bool leeE = RocolaOsGapless.Lee(rutaE, out me);
                     Si(nom + ": con el CRC malo y un retraso de 4 000 muestras (no verosimil): la marca de LAME no se acepta" + (leeE ? " (queda «" + me.Marca + "»)" : ""), !leeE || me.Marca != "LAME");
+                    // (revision) ni uno que no sea el de fabrica de LAME (1 152 en vez de 576): con el CRC mal no hay como saber que no es basura
+                    byte[] g = (byte[])b.Clone(); g[p + 21] = (byte)(1152 >> 4); g[p + 22] = (byte)(((1152 & 0x0F) << 4) | (g[p + 22] & 0x0F));
+                    string rutaG = Path.Combine(dir, "retraso1152_" + nom); File.WriteAllBytes(rutaG, g);
+                    RocolaOsMarcaGapless mg; bool leeG = RocolaOsGapless.Lee(rutaG, out mg);
+                    Si(nom + ": con el CRC malo y un retraso de 1 152 muestras (no es el de fabrica de LAME, 576): la marca de LAME no se acepta" + (leeG ? " (queda «" + mg.Marca + "»)" : ""), !leeG || mg.Marca != "LAME");
                 }
                 try { Directory.Delete(dir, true); } catch { }
                 Console.WriteLine(mal == 0 ? "TODO BIEN (" + bien + " comprobaciones)" : mal + " MAL de " + (bien + mal));
