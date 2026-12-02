@@ -616,6 +616,41 @@ namespace Rocola
             }
             Si("R3: " + qs + " busquedas sobre los dos indices dan el mismo total y la misma lista" + (malQ == null ? "" : " (falla «" + malQ + "»)"), igualesBusca == qs);
             Si("R3: el diccionario guarda una ficha por clave distinta (" + RocolaOsBuscador2Dic.VuelcaAprendido().Count + ")", RocolaOsBuscador2Dic.VuelcaAprendido().Count == claves.Count);
+            // lo que cuesta rehacer el indice con 20 000 nombres: el de antes (normalizar todo otra vez al armarlo) contra el de ahora (lo normalizado al aprender); medianas de 7 y lo que reserva
+            {
+                Sintetica sg = new Sintetica(9000, 1.0); List<B2Aprendido> grande = new List<B2Aprendido>();
+                // (nombres como los de Spotify: con mayusculas y, uno de cada cuatro, con acentos; los que ya vienen en minusculas sin acentos no cuestan nada de normalizar)
+                Func<string, int, string> real = (x, i) => { string r = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(x); return i % 4 == 0 ? r.Replace('a', 'á').Replace('o', 'ó') : r; };
+                for (int i = 0; i < 20000; i++) { int t = i % 3; grande.Add(new B2Aprendido { Tipo = t, Nombre = real(sg.Nombre(1, 4), i) + " " + i, De = t == 0 ? null : real(sg.Nombre(1, 3), i + 1), Disco = t == 2 ? real(sg.Nombre(1, 3), i + 2) : null }); }
+                RocolaOsBuscador2Dic.OlvidaAprendido(); RocolaOsBuscador2Dic.Aprende(grande.ToArray());
+                List<double> msNuevo = new List<double>(), msViejo = new List<double>(); long bytesNuevo = 0, bytesViejo = 0; int gc2n = 0, gc2v = 0;
+                for (int v = 0; v < 8; v++)
+                {
+                    int g0 = GC.CollectionCount(2); long b0 = GC.GetAllocatedBytesForCurrentThread(); long t0 = Stopwatch.GetTimestamp();
+                    RocolaOsBuscador2Dic.ReconstruyeAprendido();
+                    double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; long by = GC.GetAllocatedBytesForCurrentThread() - b0;
+                    if (v > 0) { msNuevo.Add(ms); bytesNuevo = by; gc2n += GC.CollectionCount(2) - g0; }
+                    g0 = GC.CollectionCount(2); b0 = GC.GetAllocatedBytesForCurrentThread(); t0 = Stopwatch.GetTimestamp();
+                    B2Indice.Armador ab = new B2Indice.Armador(); List<B2Aprendido> lv = new List<B2Aprendido>(grande.Count);
+                    foreach (B2Aprendido x in grande) lv.Add(new B2Aprendido { Tipo = x.Tipo, Nombre = x.Nombre.Trim(), De = x.De == null ? null : x.De.Trim(), Disco = x.Disco });
+                    for (int i = 0; i < lv.Count; i++)
+                    {
+                        B2Aprendido x = lv[i]; string f0 = MotorBusqueda.Normaliza(x.Nombre);
+                        if (f0.Length == 0) continue;
+                        ab.Agrega(x.Tipo, 40f, false, f0, x.Tipo == 0 ? null : MotorBusqueda.Normaliza(x.De ?? ""), x.Tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null, null);
+                    }
+                    B2Indice ixv = ab.Cierra(); B2Aprendido[] cv = lv.ToArray(); int[] cu = new int[ixv.N]; int cc = 0;
+                    for (int i = 0; i < cv.Length; i++) if (MotorBusqueda.Normaliza(cv[i].Nombre).Length > 0) cu[cc++] = i;
+                    ixv.NombreDe = i => cv[cu[i]].Nombre; GC.KeepAlive(ixv);
+                    double msv = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; long byv = GC.GetAllocatedBytesForCurrentThread() - b0;
+                    if (v > 0) { msViejo.Add(msv); bytesViejo = byv; gc2v += GC.CollectionCount(2) - g0; }
+                }
+                double mn = Mediana(msNuevo), mv = Mediana(msViejo);
+                Console.WriteLine("      rehacer el indice de 20 000 nombres aprendidos: antes (normalizar todo otra vez) " + F(mv) + " ms y " + (bytesViejo / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB reservados; ahora " + F(mn) + " ms y "
+                    + (bytesNuevo / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB (recolecciones de la generacion 2 en las 7 pasadas: antes " + gc2v + ", ahora " + gc2n + ")");
+                Si("R3: rehacer el indice de 20 000 nombres aprendidos cuesta menos que normalizar todo otra vez (" + F(mn) + " ms contra " + F(mv) + " ms) y reserva menos (" + (bytesNuevo / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB contra " + (bytesViejo / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB)", mn < mv && bytesNuevo < bytesViejo);
+                RocolaOsBuscador2Dic.OlvidaAprendido();
+            }
             // el aguardo de 10 s entre indices: la cuenta (1,5 s tras el ultimo cambio y EsperaEntreIndicesMs tras el indice anterior)
             Si("R3: el indice no se rehace antes de 10 s del anterior: con el ultimo cambio hace 20 s y el indice anterior hace 1 s, faltan 9 000 ms; con el ultimo cambio hace 0,5 s y el indice hace 30 s, faltan 1 000; con las dos esperas cumplidas, nada",
                 RocolaOsBuscador2Dic.FaltaParaReconstruir(21000, 1000, 20000, 10000) == 9000 && RocolaOsBuscador2Dic.FaltaParaReconstruir(100500, 100000, 70000, 10000) == 1000 && RocolaOsBuscador2Dic.FaltaParaReconstruir(1000000, 900000, 800000, 10000) <= 0);

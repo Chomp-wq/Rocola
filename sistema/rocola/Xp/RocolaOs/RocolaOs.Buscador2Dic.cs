@@ -125,6 +125,7 @@ namespace Rocola
         // ---------- lo aprendido de Spotify ----------
         // (2-12-2026, R3) cada uno lleva ya normalizados su nombre, su «de» y su disco: la reconstruccion del indice no los vuelve a normalizar (hasta 20 000 x 4 cuentas cada vez)
         // Orden: el numero de orden en que entro (el diccionario no guarda el orden al borrar y volver a meter, y las que se aprenden en el mismo instante tienen la misma edad: para ordenar y podar siempre igual)
+        // (no cambia una vez hecho: al aprender de nuevo lo mismo se pone otro en su sitio, asi el indice se arma fuera del cerrojo con una foto de referencias)
         private sealed class Ap { internal B2Aprendido A; internal long Ticks, Orden; internal string N0, ND, NDisco; }
         private static long aprOrden;
         private static readonly object cerrojoA = new object();
@@ -169,14 +170,14 @@ namespace Rocola
                             int tipo = x.Tipo < 0 ? 0 : x.Tipo > 2 ? 2 : x.Tipo;
                             string nombreN = MotorBusqueda.Normaliza(x.Nombre), deN = tipo == 0 ? "" : MotorBusqueda.Normaliza(x.De ?? "");
                             string k = tipo + "|" + nombreN + "|" + deN;
-                            Ap p;
-                            if (!aprendido.TryGetValue(k, out p)) { p = new Ap { Orden = ++aprOrden }; aprendido[k] = p; }
-                            else if (p.Ticks > cuando) continue;   // (lo mas nuevo que se sabe de ese nombre manda)
-                            p.A = new B2Aprendido { Tipo = tipo, Nombre = x.Nombre.Trim(), De = x.De == null ? null : x.De.Trim(), Disco = x.Disco }; p.Ticks = cuando;
+                            Ap p; bool existe = aprendido.TryGetValue(k, out p);
+                            if (existe && p.Ticks > cuando) continue;   // (lo mas nuevo que se sabe de ese nombre manda)
+                            Ap q = new Ap { Orden = existe ? p.Orden : ++aprOrden, Ticks = cuando, A = new B2Aprendido { Tipo = tipo, Nombre = x.Nombre.Trim(), De = x.De == null ? null : x.De.Trim(), Disco = x.Disco } };
                             // (R3) lo normalizado que usa el indice: el de los textos ya recortados (si recortar no cambia nada, la cuenta de la clave vale)
-                            p.N0 = p.A.Nombre.Length == x.Nombre.Length ? nombreN : MotorBusqueda.Normaliza(p.A.Nombre);
-                            p.ND = tipo == 0 ? null : (p.A.De == null ? deN : (p.A.De.Length == (x.De ?? "").Length ? deN : MotorBusqueda.Normaliza(p.A.De)));
-                            p.NDisco = tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null;
+                            q.N0 = q.A.Nombre.Length == x.Nombre.Length ? nombreN : MotorBusqueda.Normaliza(q.A.Nombre);
+                            q.ND = tipo == 0 ? null : (q.A.De == null ? deN : (q.A.De.Length == (x.De ?? "").Length ? deN : MotorBusqueda.Normaliza(q.A.De)));
+                            q.NDisco = tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null;
+                            aprendido[k] = q;
                         }
                     }
                     if (aprendido.Count > MaxAprendidos + HolguraAprendidos)
@@ -226,7 +227,7 @@ namespace Rocola
         }
         internal static void ReconstruyeAprendido()
         {
-            B2Aprendido[] copia; string[] n0, nd, ndisco; int cuantos;
+            Ap[] foto;
             lock (cerrojoA)
             {
                 aprUltimaReconstruccionMs = Environment.TickCount64;
@@ -243,28 +244,25 @@ namespace Rocola
                 // (R6) en el orden en que entraron (el diccionario, tras borrar, rellena los huecos y ya no lo lleva); y si pasan del tope, las mas nuevas, a igual edad las que entraron antes
                 vivos.Sort(delegate (Ap x, Ap y) { return x.Orden.CompareTo(y.Orden); });
                 if (vivos.Count > MaxAprendidos) { vivos.Sort(delegate (Ap x, Ap y) { int c = y.Ticks.CompareTo(x.Ticks); return c != 0 ? c : x.Orden.CompareTo(y.Orden); }); vivos.RemoveRange(MaxAprendidos, vivos.Count - MaxAprendidos); }
-                cuantos = vivos.Count;
-                copia = new B2Aprendido[cuantos]; n0 = new string[cuantos]; nd = new string[cuantos]; ndisco = new string[cuantos];
-                for (int i = 0; i < cuantos; i++) { Ap v = vivos[i]; copia[i] = v.A; n0[i] = v.N0; nd[i] = v.ND; ndisco[i] = v.NDisco; }
+                foto = vivos.ToArray();   // (R3) el unico arreglo grande que se reserva: lo usan los nombres del indice mientras viva
                 vivos.Clear();
                 aprSucio = false;
             }
-            if (cuantos == 0) { RocolaOsBuscador2.PonAprendido(null); return; }
+            if (foto.Length == 0) { RocolaOsBuscador2.PonAprendido(null); return; }
             B2Indice.Armador a = new B2Indice.Armador();
             // (las cosas con nombre vacio no entran: se anota de cual era cada una de las que si, en orden; con todas, no hace falta)
             int[] cuales = null; int c = 0;
-            for (int i = 0; i < cuantos; i++)
+            for (int i = 0; i < foto.Length; i++)
             {
-                B2Aprendido x = copia[i];
-                string f0 = n0[i];
-                if (f0.Length == 0) { if (cuales == null) { cuales = new int[cuantos]; for (int j = 0; j < i; j++) cuales[j] = j; } continue; }
-                a.Agrega(x.Tipo, 40f, false, f0, x.Tipo == 0 ? null : nd[i], x.Tipo == 2 ? ndisco[i] : null, null);
+                Ap v = foto[i];
+                if (v.N0.Length == 0) { if (cuales == null) { cuales = new int[foto.Length]; for (int j = 0; j < i; j++) cuales[j] = j; } continue; }
+                a.Agrega(v.A.Tipo, 40f, false, v.N0, v.A.Tipo == 0 ? null : v.ND, v.A.Tipo == 2 ? v.NDisco : null, null);
                 if (cuales != null) cuales[c] = i;
                 c++;
             }
             B2Indice ix = a.Cierra();
-            if (cuales == null) { ix.NombreDe = i => copia[i].Nombre; ix.DeDe = i => ix.Tipo[i] == 0 ? null : copia[i].De; }
-            else { ix.NombreDe = i => copia[cuales[i]].Nombre; ix.DeDe = i => ix.Tipo[i] == 0 ? null : copia[cuales[i]].De; }
+            if (cuales == null) { ix.NombreDe = i => foto[i].A.Nombre; ix.DeDe = i => ix.Tipo[i] == 0 ? null : foto[i].A.De; }
+            else { ix.NombreDe = i => foto[cuales[i]].A.Nombre; ix.DeDe = i => ix.Tipo[i] == 0 ? null : foto[cuales[i]].A.De; }
             RocolaOsBuscador2.PonAprendido(ix);
         }
         // (las pruebas) lo aprendido, en el orden del diccionario: «clave TAB nombre TAB de TAB disco TAB N0 TAB ND TAB NDisco TAB cuando»
