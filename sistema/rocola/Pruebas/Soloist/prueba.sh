@@ -26,6 +26,13 @@ cp "$T/bin/busybox" "$R/bin/"
 for l in ld-linux-x86-64.so.2 libc.so.6 libm.so.6 libresolv.so.2 libatomic.so.1; do cp -L "$T/lib/$l" "$R/lib/"; done
 for l in libcurl.so.4 libssl.so.3 libcrypto.so.3 libz.so.1 libjq.so.1; do cp -L "$T/usr/lib/$l" "$R/lib/"; done
 cp "$T/usr/bin/curl" "$T/usr/bin/jq" "$R/usr/bin/"
+# (2-12-2026) un curl y un jq de la maquina de pruebas necesitan mas bibliotecas que los del sistema: ROCOLA_PRUEBA_LIBS_TODAS=1 copia todas
+# las de $T/lib (la carpeta de prueba que se arma con ldd de curl y jq); con el sistema compilado de verdad no hace falta
+[ -n "$ROCOLA_PRUEBA_LIBS_TODAS" ] && cp -L "$T"/lib/*.so* "$R/lib/" 2>/dev/null
+# (y un flock aparte: el BusyBox de Ubuntu de la maquina de pruebas no trae ese applet; el del sistema si, y alli no se copia nada)
+[ -x "$T/usr/bin/flock" ] && ! chroot "$R" /bin/busybox --list | grep -qx flock && cp "$T/usr/bin/flock" "$R/usr/bin/"
+# (y el timeout de coreutils: el applet del BusyBox de Ubuntu 1.36 se queda 10 s como huerfano tras acabar su hijo, sujetando el candado)
+[ -x "$T/usr/bin/timeout" ] && [ -n "$ROCOLA_PRUEBA_LIBS_TODAS" ] && cp "$T/usr/bin/timeout" "$R/usr/bin/"
 ln -s lib "$R/lib64"
 mknod "$R/dev/null" c 1 3
 chroot "$R" /bin/busybox --install -s /bin
