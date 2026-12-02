@@ -1,9 +1,11 @@
-// ROCOLA OS (ventana unica de ajustes): LA SECCION «EQUIPO» (la maqueta, S[6]; REDISENO_AJUSTES/PROPUESTA.md). Dos pestanas:
+// ROCOLA OS (ventana unica de ajustes): LA SECCION «EQUIPO» (la maqueta, S[6]; REDISENO_AJUSTES/PROPUESTA.md). Tres pestanas (la tercera, 2-12-2026, «El sistema»; las dos primeras son las de abajo):
 //   EL MONITOR  (sale de Ctrl+F4 > Pantalla, RocolaOs.VentanaPantalla.cs y rocola_pantalla.txt): «Resolucion» (el tamano y los hercios que da el monitor
 //     por KMS; «Probar 15 segundos» con su «¿Se ve bien?» y la vuelta sola a la de antes; «Volver a lo automatico») y «Colores del monitor» (brillo,
 //     contraste, gamma, temperatura y saturacion; la saturacion en gris sin CTM; «Colores de fabrica»). TODA la seguridad de hoy se conserva: la prueba
 //     de 15 s, un modo malo vuelve a lo automatico (lo hace la funcion «pantalla»), los colores se ponen al instante (uno cada 50 ms) y se guardan al dejarlos
 //     quietos medio segundo y al cerrar. Si hay mas de tres tamanos, «Mas tamanos…» abre la hoja «Elegir el tamano».
+//   EL SISTEMA  (2-12-2026) «Fecha y hora» (la de ahora, de donde vino, la de internet o a mano) y «Actualizaciones» (reiniciar sola de madrugada para instalar un
+//     sistema nuevo): RocolaOs.UnicaEquipoHora.cs. Y en «La rocola», «Reabrir la rocola ahora».
 //   LA ROCOLA   «Calidad de la imagen» (UNA eleccion Alta / Media / Baja / Ligera = AplicaPresetGrafico de Ctrl+F3 > Imagen: Alto, Medio, Bajo y Performance),
 //     la recomendacion de la ultima medida y «Medir este equipo» / «Diagnostico completo» (como hoy: la ventana se cierra, se mide con la pantalla libre y
 //     VUELVE esta misma ventana, en esta pestana); «Tipo de disco» (disco=); «Estado» (sonido, internet, Spotify, clima y sistema, con luz); y «Dejar todo
@@ -41,10 +43,10 @@ namespace Rocola
             {
                 Id = "equipo", Nombre = "Equipo", Orden = 70, Color = unicaEqRosa,
                 Subtitulo = "El monitor, el rendimiento y el estado de la rocola.",
-                Pestanas = new[] { "El monitor", "La rocola" },
-                Hojas = new[] { "tamano" },
-                Tarjetas = (f, u, p) => p == 0 ? f.UnicaMonitorTarjetas(u) : f.UnicaRocolaTarjetas(u),
-                Hoja = (f, u, n) => n == "tamano" ? f.UnicaMonitorHojaTamano(u) : null,
+                Pestanas = new[] { "El monitor", "La rocola", "El sistema" },   // (2-12-2026) «El sistema»: la fecha y la hora y las actualizaciones de madrugada (RocolaOs.UnicaEquipoHora.cs)
+                Hojas = new[] { "tamano", "hora" },
+                Tarjetas = (f, u, p) => p == 0 ? f.UnicaMonitorTarjetas(u) : p == 1 ? f.UnicaRocolaTarjetas(u) : f.UnicaSistemaTarjetas(u),
+                Hoja = (f, u, n) => n == "tamano" ? f.UnicaMonitorHojaTamano(u) : n == "hora" ? f.UnicaHoraHoja(u) : null,
                 AlCerrar = f => f.UnicaEquipoAlCerrar(),
             });
         }
@@ -408,6 +410,7 @@ namespace Rocola
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoSpotify(out l); }, () => { UnicaLuz l; UnicaEstadoSpotify(out l); return l; }),
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoClima(out l); }, () => { UnicaLuz l; UnicaEstadoClima(out l); return l; }),
                     UnicaFilas.Texto(() => UnicaEstadoSistema())),
+                f.UnicaTarjetaReabrir(u),   // (2-12-2026) «Reabrir la rocola ahora»
                 UnicaTarjeta.Nueva("VOLVER A EMPEZAR", unicaEqRosa, 1,
                     UnicaFilas.Botones(UnicaFilas.Boton("Dejar todo como de fábrica…", () => f.UnicaDejaDeFabrica(u))),
                     UnicaFilas.Texto(() => "Pregunta antes. No toca tu música, los créditos ni lo que la rocola ha aprendido."),

@@ -24,7 +24,8 @@
 //        pantalla=<ancho>x<alto>        la medida de la pantalla de la rocola (la lee rocola-pantalla)
 //        ultimo_boton_min=<n>           minutos desde que alguien toco algo
 //        libre=1|0                      la misma regla que XP usa para cambiar de dia (CheckBusinessDayReset): sin musica, sin cola, creditos
-//                                       en 0 y 10 minutos sin botones; ademas, sin la ventana de ajustes ni un diagnostico en marcha
+//                                       en 0 y 10 minutos sin botones; ademas, sin la ventana de ajustes, un diagnostico ni una medida del
+//                                       convertidor en marcha (2-12-2026: tambien lo mira el reinicio solo de madrugada, RocolaOs.ActualizaMadrugada.cs)
 //      y detras los renglones de cada funcion encendida (RocolaOs.RenglonesVivos: «nombre=...»), que hasta hoy se calculaban y se tiraban.
 //      Nada de llaves ni de la cuenta de Spotify: lo de cada funcion es contadores y estados (la prueba lo mira).
 //
@@ -76,6 +77,7 @@ namespace Rocola
         {
             if (nowPlaying != null || queue.Count > 0 || credits > 0) return false;
             if (ajustesAbiertos || diagEnMarcha) return false;
+            if (SalidaNuevaMide.Midiendo) return false;   // (2-12-2026) una medida del convertidor o de la placa en marcha tambien ocupa la rocola: no se reinicia (sola, de madrugada) ni se corre el diagnostico encima
             return (DateTime.Now - lastInput).TotalMinutes >= RocolaOsVida.MinutosLibre(DayResetIdleMins);
         }
 
@@ -206,6 +208,7 @@ namespace Rocola
             if (!RocolaOs.Activo) return;
             long ahora = Environment.TickCount64;
             if (arranqueMs < 0) arranqueMs = ahora;
+            try { RocolaOsHora.Mira(r); } catch (Exception ex) { RocolaOs.Falla(Nombre, "mirar si el reloj salto", ex); }   // (2-12-2026) si la hora salto (NTP, a mano), la rocola cuenta de nuevo su inactividad y conserva creditos y cola (RocolaOs.Hora.cs)
             try { AtiendeAjuste(); } catch (Exception ex) { RocolaOs.Falla(Nombre, "la orden ajuste", ex); }
             try { AtiendeDiagnostico(r); } catch (Exception ex) { RocolaOs.Falla(Nombre, "el diagnostico pedido", ex); }
             string firma = r.RocolaOsVidaFirma();
