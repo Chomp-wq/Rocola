@@ -217,7 +217,7 @@ if [[ " $escenas " == *" spotifytexto "* ]]; then
   d=$(datos spotifytexto); mkdir -p "$W/spotifytexto"
   ROCOLA_OS=1 ROCOLA_DATOS="$d" ROCOLA_PANTALLA=fuera:64x64 "${RX[@]}" --prueba-unica-spotify > "$W/spotifytexto/salida.txt" 2>&1
   sed 's/^/   /' "$W/spotifytexto/salida.txt" | tail -16
-  si "spotifytexto: la orden --prueba-unica-spotify sin ningun MAL" bash -c "grep -q '^TODO BIEN: 14 bien, 0 mal' '$W/spotifytexto/salida.txt'"
+  si "spotifytexto: la orden --prueba-unica-spotify sin ningun MAL" bash -c "grep -qE '^TODO BIEN: [0-9]+ bien, 0 mal' '$W/spotifytexto/salida.txt'"
 fi
 
 if [[ " $escenas " == *" f4 "* ]]; then

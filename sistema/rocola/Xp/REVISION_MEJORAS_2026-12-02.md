@@ -181,6 +181,17 @@ Todo da LO MISMO que antes (lo que se ve, el orden de los resultados, lo que se 
   `--prueba-buscador-spotify` 30 con su carpeta de memoria, escena `quieto` de `buscador2/sugerencias.sh` y `sugsinred` de `catalogo`.
   Los números de las baterías enteras con todo junto: `PENDIENTE.md` §3.
 
+### Al correr las baterías con todo junto (2-12-2026, por la tarde)
+- **Un seguro nuevo en la salida de sonido** (`RocolaOs.SalidaNuevaMotor.cs`; `CADENA_NUEVA_salida.md`, «Retoque del 2-12-2026: la tarjeta
+  atascada»): una tarjeta que DICE que hay sitio y no da ninguno dejaba el hilo del sonido dando vueltas con un núcleo entero y la rocola
+  muda para siempre. Ahora, a los 3 s así, se da por perdida y se vuelve a abrir, y la canción sigue. Con una tarjeta sana no actúa
+  nunca (las 26 huellas del sonido, iguales). Escena nueva `atascada` de `salida-nueva` (8 de 8; con el programa de antes, 6 mal de 8).
+- **La tarjeta de las pruebas se tragaba un corte** (`Pruebas/Windows/alsa/reloj.c`): de ahí salió lo de arriba y muchos «0.00 s» de las
+  baterías corridas con la máquina cargada. Arreglada (hay que borrar las `.so` viejas de las carpetas de trabajo).
+- **NativeAOT con el árbol final:** 16,9 MB, sin avisos de IL ni de AOT; las 26 huellas del sonido y las 3 del cielo iguales a las de
+  antes de las mejoras y a las de JIT; las órdenes de prueba, bien en los dos.
+- **Las baterías** (lo que dio cada una y cada fallo mirado): `PENDIENTE.md` §3, «Corrido el 2-12-2026».
+
 ## 2. Lo que se miró y NO se hace (con el motivo)
 - Abrir el lanzador sin esperar a `rocola-discos`, poner el volumen una sola vez, repasar los discos solo cada día, no esperar los 2 s de
   la salida de sonido: ganan de 0,3 a 1 s de arranque y arriesgan dejar la rocola sin música o sin sonido.

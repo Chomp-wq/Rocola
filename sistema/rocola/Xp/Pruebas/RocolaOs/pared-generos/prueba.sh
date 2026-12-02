@@ -557,7 +557,11 @@ PY
     si "paginascaliente: sale con 0" test "$(cat $o/salio)" = 0
     si "paginascaliente: la A se armo de nuevo con las 10 paginas (la bitacora lo dice)" bash -c "grep -E 'pared_generos\] letra A:' '$b' | tail -1 | grep -qE ' 10 paginas,'"
     si "paginascaliente: el estado dice 10 paginas" test "$(est $o paginas)" = 10
-    si "paginascaliente: la eleccion se quedo en el ultimo disco que queda (pagina $(est $o pagina), disco $(est $o elegido) de $(( $(est $o paginas) * 18 )))" bash -c "[ '$(est $o pagina)' = 9 ] && [ '$(est $o elegido)' -ge 162 ]" ;;
+    # (2-12-2026) LA ELECCION SIGUE AL MISMO DISCO SI SIGUE EN LA LISTA y, si no, se queda en el ultimo que queda (RocolaOsPgToma): las dos valen.
+    # Antes la escena solo aceptaba «el ultimo» (pagina 9); desde que la letra no se rearma por portadas nuevas mientras alguien elige (P4, 2-12-2026)
+    # el disco elegido tras los 60 ARRIBA es otro, uno que SI queda entre los 180 (pagina 6, disco 111, igual en cada corrida), y la escena fallaba
+    # sin que el programa hiciera nada mal. Lo que no puede pasar: que la eleccion vuelva a la pagina 0 o apunte fuera de la lista.
+    si "paginascaliente: la eleccion sigue en un disco de la lista nueva y no vuelve a la pagina 0 (pagina $(est $o pagina), disco $(est $o elegido) de $(( $(est $o paginas) * 18 )))" bash -c "e='$(est $o elegido)'; g='$(est $o pagina)'; [ -n \"\$e\" ] && [ -n \"\$g\" ] && [ \"\$e\" -ge 18 ] && [ \"\$e\" -lt 180 ] && [ \"\$g\" = \$(( e / 18 )) ]" ;;
   relleno404)
     # (revision 27-11-2026) EL RELLENO NO SE ATASCA CON LOS 404: ROCOLA_PARED_FALTAN=20 y las primeras 20 portadas del Cover Art Archive dan 404
     # (/control/caa404): el relleno aprende que no tienen, no las cuenta para su tope, y al vaciarse la cola la pared se rearma y le da las 20 siguientes
