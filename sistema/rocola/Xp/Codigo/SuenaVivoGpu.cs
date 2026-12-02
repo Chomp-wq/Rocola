@@ -229,7 +229,7 @@ namespace Rocola
                 RectangleF caja = new RectangleF(AvisoAire, AvisoAire, w - 2 * AvisoAire - .5f, h - 2 * AvisoAire - .5f);
                 using (SKPath p = RutaRedonda(caja, RadioAviso(h)))   // EN LINUX: GraphicsPath p = Redondo(...): RutaRedonda (PantallaVivaGpu.cs, ya traducido) da el mismo trazo que Redondo como SKPath (el mismo relleno par-impar y la figura cerrada), que se suelta como en XP
                 {
-                    using (SKPaint b = new SKPaint { Color = RocolaOsVidrio.Con(RocolaOsVidrio.Buscador, FondoAviso(tipo)).Sk() }) Pixel.Rellena(g, p, b, suave);   // EN LINUX: SolidBrush y g.FillPath (Nativo/Pixel.cs)   // ROCOLA OS g366: (XP) using (SKPaint b = new SKPaint { Color = FondoAviso(tipo).Sk() }) Pixel.Rellena(g, p, b, suave);   // EN LINUX: SolidBrush y g.FillPath (Nativo/Pixel.cs) — VI6: el relleno del aviso claro baja a 0,82 de su alfa para dejar ver lo de detras desenfocado (RocolaOs/RocolaOs.CieloVidrio.cs); apagado o sin ROCOLA_OS, el color tal cual
+                    using (SKPaint b = new SKPaint { Color = FondoAviso(tipo).Sk() }) Pixel.Rellena(g, p, b, suave);   // EN LINUX: SolidBrush y g.FillPath (Nativo/Pixel.cs)
                     using (SKPaint pe = new SKPaint { Color = col.Sk(), StrokeWidth = 1.5f }) Pixel.Traza(g, p, pe, suave);   // EN LINUX: Pen(col, 1.5) y g.DrawPath
                 }
                 float alto = caja.Height;
@@ -484,18 +484,6 @@ namespace Rocola
             x.Minutos = new int[enCola];
             for (int i = 0; i < enCola; i++) x.Minutos[i] = EsperaDePuesto(i + 1);
             return x;
-        }
-        // El reloj del panel grande: transcurrido / duracion total. De lo que suena, no de la etiqueta de abajo, para que
-        // los dos numeros salgan del mismo instante.
-        // 'r' es la fuente de lo que suena: la pasan los dos caminos del reloj del panel (el parche de cada segundo y el
-        // panel entero), que es donde se lee.
-        private string TextoRelojReposo(IAudioSource r)
-        {
-            string corto = (lblTime != null) ? lblTime.Text : "";
-            if (!suenaGrande || r == null || nowPlaying == null || nowPlaying.IsVideo) return corto;
-            TimeSpan cur, tot;
-            try { cur = r.CurrentTime; tot = r.TotalTime; } catch { return corto; }
-            return TextoFaltan(cur, tot, corto);
         }
         internal static string TextoFaltan(TimeSpan cur, TimeSpan tot, string siNo)
         {

@@ -271,7 +271,6 @@ namespace Rocola
         internal static readonly byte[] Slen2 = { 0, 1, 2, 3, 0, 1, 2, 3, 1, 2, 3, 1, 2, 3, 2, 3 };
         internal static readonly byte[] Pretab = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 2, 0 };
         internal static readonly int[] KbpsMpeg1 = { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0 };
-        internal static readonly int[] TasaMpeg1 = { 44100, 48000, 32000, 0 };
         // (28-11-2026) las nueve tasas en el orden de las bandas de arriba (como «sfreq» de libmpg123): MPEG-1, MPEG-2 y MPEG-2.5
         internal static readonly int[] Tasa9 = { 44100, 48000, 32000, 22050, 24000, 16000, 11025, 12000, 8000 };
         internal static readonly int[] KbpsMpeg2 = { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0 };

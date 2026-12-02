@@ -228,26 +228,6 @@ namespace Rocola
             RocolaOs.Apunta("spotify_catalogo", "disco tuyo abierto desde el buscador (REGRESAR vuelve a el)");
             return true;
         }
-        // (23-11-2026) LA PARED DE VERDAD (SIN USO desde la peticion del dueno del 23-11-2026 «siempre [...] una pared de discos temporal»: el
-        // buscador ya no lleva a la pared de verdad; se deja por si el dueno vuelve a pedirlo, ver FASE11_paredes-buscador.md): con la funcion «pared» encendida (el catalogo en la pared de XP) y la letra ya armada, el primer disco
-        // de ese artista en ella si alli hay discos suyos del catalogo; null si no (sin la funcion, sin armar la letra o sin discos suyos del
-        // catalogo: entonces su pared del buscador). Solo mira la memoria, no pide nada.
-        private Album RocolaOsSpotifyEnLaParedReal(string nn, char letra)
-        {
-            if (nn.Length == 0 || !rocolaOsPgArrancada || !RocolaOsPgVa || !RocolaOsPgLetraSuya(letra) || rocolaOsPgListas == null) return null;
-            if (!ReferenceEquals(albums, rocolaOsPgAlbumsXp) || libBuilding) return null;
-            RocolaOsPgLetra e = null;
-            for (int i = rocolaOsPgListas.Count - 1; i >= 0; i--) if (rocolaOsPgListas[i].Letra == letra) { e = rocolaOsPgListas[i]; break; }
-            if (e == null || e.Lista == null || e.Catalogo == null || !ReferenceEquals(e.De, rocolaOsPgCat)) return null;
-            Album primero = null;
-            foreach (Album a in e.Lista)
-            {
-                if (a == null || MotorBusqueda.Normaliza(a.Artist ?? "") != nn) continue;
-                if (primero == null) primero = a;
-                if (e.Catalogo.ContainsKey(a)) return primero;
-            }
-            return null;
-        }
         // «Todos los discos de «lo escrito»»: una tarjeta de disco de XP (su portada, la del primer disco de la busqueda), si hubo discos
         private SearchItem RocolaOsSpotifyParedesTodosTarjeta(RocolaOsSpotifyCatalogoBusqueda b)
         {

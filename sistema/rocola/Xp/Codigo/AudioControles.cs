@@ -226,18 +226,10 @@ namespace Rocola
         private sealed class FuenteOriginal : NAudio.Wave.ISampleProvider
         {
             private readonly NAudio.Wave.ISampleProvider src;
-            private readonly Form1 owner;
             private float[] corteAnillo;
             private int corteEscribe;
             private long corteMuestras;
             internal long CuadrosOriginales { get { return corteMuestras / Math.Max(1, WaveFormat.Channels); } }
-            // Solo si Declip esta delante del DSEE: dos ventanas bastan para el
-            // Hop pedido por SpectralTap y el retardo real de Declip. No relee PCM.
-            internal void PreparaCorte(int ventana, int retardo)
-            {
-                corteAnillo = new float[checked((2 * ventana + retardo) * WaveFormat.Channels)];
-                corteEscribe = 0; corteMuestras = 0;
-            }
             internal bool CuadroOriginal(long fin, int canal, float[] real, float[] imaginaria, float[] ventana)
             {
                 if (corteAnillo == null || fin < ventana.Length) return false;
@@ -255,7 +247,6 @@ namespace Rocola
                 }
                 return true;
             }
-            internal FuenteOriginal(NAudio.Wave.ISampleProvider src, Form1 owner) { this.src = src; this.owner = owner; }
             public NAudio.Wave.WaveFormat WaveFormat { get { return src.WaveFormat; } }
             public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
             public int Read(float[] buffer, int offset, int count)

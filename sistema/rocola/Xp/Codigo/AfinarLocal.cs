@@ -38,48 +38,10 @@ namespace Rocola
             internal const int Tasa = 44100;
             internal const double NivelDb = -20.0, Segundos = 8.0, PausaSeg = 1.5, FundidoSeg = 0.05;
             private readonly WaveFormat formato = WaveFormat.CreateIeeeFloatWaveFormat(Tasa, 2);
-            private readonly int desde, cuantas;
             private readonly long porBanda, suena, total;
             private long pos;
             private readonly Generador[] gl, gr;
             private readonly double[] nivel;
-            internal PruebaBanda(int b) : this(b, b) { }
-            internal PruebaBanda(int desdeB, int hastaB)
-            {
-                desde = desdeB; cuantas = hastaB - desdeB + 1;
-                suena = (long)(Tasa * Segundos);
-                porBanda = cuantas > 1 ? suena + (long)(Tasa * PausaSeg) : suena;
-                total = porBanda * (cuantas - 1) + suena;
-                gl = new Generador[cuantas]; gr = new Generador[cuantas]; nivel = new double[cuantas];
-                for (int k = 0; k < cuantas; k++)
-                {
-                    float fc = AfinaCentros[desde + k];
-                    gl[k] = new Generador(fc, 31337u + (uint)k); gr[k] = new Generador(fc, 4242u + (uint)k);
-                    Generador cal = new Generador(fc, 777u);
-                    for (int i = 0; i < Tasa / 2; i++) cal.Siguiente();   // que se asiente
-                    double s = 0; for (int i = 0; i < Tasa; i++) { double v = cal.Siguiente(); s += v * v; }
-                    double ef = Math.Sqrt(s / Tasa);
-                    nivel[k] = ef > 1e-12 ? Math.Pow(10.0, NivelDb / 20.0) / ef : 0.0;
-                    for (int i = 0; i < Tasa / 2; i++) { gl[k].Siguiente(); gr[k].Siguiente(); }
-                }
-            }
-            internal int Banda { get { return desde; } }
-            internal int Desde { get { return desde; } }
-            internal int Cuantas { get { return cuantas; } }
-            internal bool Varias { get { return cuantas > 1; } }
-            internal double Nivel { get { return nivel[0]; } }
-            internal double NivelDe(int k) { return nivel[k]; }
-            internal long Total { get { return total; } }
-            // La banda que se oye con 'retrasoMs' de salida por delante (-1: en un silencio entre bandas o antes de empezar).
-            internal int BandaOida(int retrasoMs)
-            {
-                long oido = pos - (long)Math.Max(0, retrasoMs) * Tasa / 1000;
-                if (oido < 0) return -1;
-                long k = oido / porBanda;
-                if (k >= cuantas) k = cuantas - 1;
-                if (oido - k * porBanda >= suena) return -1;
-                return desde + (int)k;
-            }
             public WaveFormat WaveFormat { get { return formato; } }
             public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
             public int Read(float[] buffer, int offset, int count)

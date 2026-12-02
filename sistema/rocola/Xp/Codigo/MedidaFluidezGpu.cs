@@ -31,7 +31,6 @@ namespace Rocola
         internal double MaximoSesion;
         internal Episodio PeorIntervaloSesion;
         internal int Version;
-        internal int EpisodiosPendientes { get { return episodioN; } }
         // Un intento no presentado no tiene las fases del ultimo cuadro exitoso. Conservar
         // su historial, pero no atribuirle el trabajo del intento fallido al hueco del anterior.
         internal void DescartaContinuidad() { CortaIntervalo(); }
@@ -45,14 +44,6 @@ namespace Rocola
             IntervalosSesion = EpisodiosSesion = EpisodiosGcSesion = 0;
             GeneracionSesion++;
             MaximoSesion = 0; PeorIntervaloSesion = new Episodio();
-        }
-        // Compatibilidad con fixtures anteriores. Sin un End medido, el fin es una aproximacion
-        // por suma de fases; no atribuir esa aproximacion a bloqueos del scheduler o del driver.
-        internal void Toma(double inicio, double prep, double dibujo, double present)
-        {
-            if (!Finito(prep) || !Finito(dibujo) || !Finito(present)) { CortaIntervalo(); return; }
-            prep = Math.Max(0, prep); dibujo = Math.Max(0, dibujo); present = Math.Max(0, present);
-            TomaInterna(inicio, inicio + prep + dibujo + present, prep, dibujo, present, 1000d / 60d, 0, -1, -1, -1, false);
         }
         // GC se captura AL INICIO del cuadro actual. Agenda representa trabajo medido desde
         // el End anterior hasta este Start, no las tareas que todavia faltan del cuadro actual.
@@ -144,7 +135,6 @@ namespace Rocola
             Array.Copy(datos, ordenados, n); Array.Sort(ordenados, 0, n);
             return ordenados[Math.Max(0, Math.Min(n - 1, (int)Math.Ceiling(n * f) - 1))];
         }
-        internal int Muestras { get { return n; } }
         internal string Resumen()
         {
             return "fluidez GPU: p95=" + Numero(P95) + " p99=" + Numero(P99) + " max=" + Numero(Maximo)
@@ -221,9 +211,6 @@ namespace Rocola
         internal int Banderas, Celdas, Subidas, Modo;
         internal LibroDeCuadros() { for (int i = 0; i < Plazas; i++) plazas[i] = new Plaza(); }
 
-        internal int Ocupadas { get { int n = 0; for (int i = 0; i < Plazas; i++) if (plazas[i].Ocupada) n++; return n; } }
-        internal int Cuadros { get { return cuadros; } }
-        internal Plaza De(int i) { return plazas[i]; }
         internal double[] Fases { get { return actual; } }   // las fases del cuadro que acaba de terminar (el diagnostico completo las lee sin copiar)
 
         internal void Empieza(double ahora)
@@ -309,7 +296,6 @@ namespace Rocola
         private bool libroOn;
         internal Action<string> ReportPeores;
         internal bool LibroActivo { get { return libroOn; } set { libroOn = value; } }
-        internal LibroDeCuadros Libro { get { return libro; } }
         private void LM(int fase) { if (libroOn) libro.Marca(fase, AhoraMs()); }
         private void LB(int bandera) { if (libroOn) libro.Banderas |= bandera; }
         private void LibroTermina(double terminado, double periodoObjetivo)

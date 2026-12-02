@@ -309,7 +309,6 @@ namespace Rocola
         private double finPrevio = -1, t0, periodo = 1000.0 / 60.0, sumaHuecos, ociosoAcum;
         private int gcPrev0, gcPrev1, gcPrev2;
         internal volatile bool Activo;
-        internal int CuadrosVistos { get { return cuadros; } }
 
         internal DiagCaptura() { for (int i = 0; i < MaxPeores; i++) peores[i] = new DiagTiron(); }
 

@@ -211,14 +211,6 @@ namespace Rocola
             return re;   // (im: restos de redondeo de 1e-17)
         }
 
-        // LO QUE HACE EL FILTRO HECHO en una frecuencia (la suma de sus coeficientes con el coseno): para la prueba y el dibujo
-        internal static double Respuesta(double[] taps, int tasa, double f)
-        {
-            double w = 2.0 * Math.PI * f / tasa, s = taps[0];
-            for (int i = 1; i < taps.Length; i++) s += 2.0 * taps[i] * Math.Cos(w * i);
-            return s;
-        }
-
         // ---------- LOS HECHOS (por huella y tasa) ----------
         private static readonly List<RocolaOsBillar2Diseno> hechos = new List<RocolaOsBillar2Diseno>();
         private static readonly object cerrojo = new object();
@@ -235,12 +227,6 @@ namespace Rocola
                 if (hechos.Count > 8) hechos.RemoveAt(hechos.Count - 1);
             }
             return nuevo;
-        }
-        internal static bool YaHecho(int tasa, RocolaOsBillar2Params p)
-        {
-            string h = p.Clave();
-            lock (cerrojo) foreach (RocolaOsBillar2Diseno d in hechos) if (d.Tasa == tasa && d.Clave == h) return true;
-            return false;
         }
     }
 

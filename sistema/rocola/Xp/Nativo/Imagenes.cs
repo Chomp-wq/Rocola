@@ -288,7 +288,6 @@ namespace Rocola.Nativo
         // GUARDAR (Image.Save de XP): en JPEG con su calidad (75 la de fabrica del codificador de GDI+) o en PNG
         public static void GuardaJpeg(SKBitmap b, string ruta, int calidad = 75) { using (FileStream fs = File.Create(ruta)) Guarda(b, fs, true, calidad); }
         public static void GuardaPng(SKBitmap b, string ruta) { using (FileStream fs = File.Create(ruta)) Guarda(b, fs, false, 92); }
-        public static void GuardaPng(SKBitmap b, Stream s) { Guarda(b, s, false, 92); }
         internal static void Guarda(SKBitmap b, Stream s, bool jpeg, int calidad)
         {
             using (SKImage i = SKImage.FromBitmap(b))

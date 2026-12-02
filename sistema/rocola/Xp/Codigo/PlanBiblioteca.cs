@@ -230,12 +230,6 @@ namespace Rocola
             }
             return null;
         }
-        private static bool RepasoEnDiscoLento()
-        {
-            if (perfilDisco != 0) return perfilDisco == 2;
-            lock (discoLock) foreach (bool lento in discoLento.Values) if (!lento) return false;
-            return diskSlow;
-        }
 
         private sealed class OrigenTop
         {

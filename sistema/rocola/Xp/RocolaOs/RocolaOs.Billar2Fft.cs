@@ -63,9 +63,6 @@ namespace Rocola
 
         // LA COMPLEJA DE H, en su sitio (sin escalar; inversa: con el giro conjugado y dividida entre H)
         private void Compleja(bool inversa) { Compleja(zr, zi, inversa, true); }
-        // (28-11-2026) LA COMPLEJA DE H SOBRE OTROS ARREGLOS (de H cada uno), SIN DIVIDIR: el bajo virtual por bandas (RocolaOs.Billar2Bajo.cs) la
-        // usa para la senal analitica de cada banda a la tasa baja (una instancia de N = 2·M para una compleja de M puntos)
-        internal int H { get { return t.H; } }
         internal void ComplejaSinEscala(double[] r, double[] m, bool inversa) { Compleja(r, m, inversa, false); }
         private void Compleja(double[] r, double[] m, bool inversa, bool escala)
         {

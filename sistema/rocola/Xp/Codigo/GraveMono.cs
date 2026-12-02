@@ -116,9 +116,7 @@ namespace Rocola
 
         private sealed class GraveMono : NAudio.Wave.ISampleProvider
         {
-            internal const float HzDeFabrica = 120f, HzMinimo = 40f, HzMaximo = 250f;
             internal const double VigilaSeg = 0.3, VueltaSeg = 0.5;   // ventana de la vigilancia y lo que tarda en dar la vuelta
-            internal const float AnchoDeFabrica = .6f, SubDeFabrica = 30f, SubMinimo = 15f, SubMaximo = 60f;
             private readonly NAudio.Wave.ISampleProvider src;
             private readonly bool activo;                 // hay algo que hacer (si no, pasa tal cual)
             private readonly bool cruce;                  // estereo, con un corte que tenga sentido a esta frecuencia
@@ -199,13 +197,6 @@ namespace Rocola
         private double anRampa, subMezcla;
         private bool anListo, subListo;
         private readonly double pasoAncho, pasoSub;
-
-            // Como siempre: solo el grave en mono (sin tocar el ancho ni el subgrave).
-            public GraveMono(NAudio.Wave.ISampleProvider s, float corteHz) : this(s, corteHz, 1f, 0f, false) { }
-
-            // Con el ancho y el subgrave encendidos (las pruebas).
-            public GraveMono(NAudio.Wave.ISampleProvider s, float corteHz, float anchoEstereo, float subgraveHz)
-                : this(s, corteHz, anchoEstereo, subgraveHz, true, true) { }
 
             public GraveMono(NAudio.Wave.ISampleProvider s, float corteHz, float anchoEstereo, float subgraveHz, bool conAncho, bool conSubgrave)
                 : this(s, corteHz, anchoEstereo, subgraveHz, true) { anchoOn = conAncho; subOn = conSubgrave; }
@@ -434,17 +425,6 @@ namespace Rocola
                 if (inversa) { float sc = 1f / n; for (int i = 0; i < n; i++) { r[i] *= sc; m[i] *= sc; } }
             }
             public NAudio.Wave.WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            internal bool Activo { get { return activo; } }
-            internal float Ancho { get { return (ajustable && anchoOn) ? ancho : 1f; } }
-            internal bool ConSubgrave { get { return sub && subOn; } }
-            // Los interruptores de Ctrl+F3, en vivo: el hilo del sonido los toma en su siguiente lectura.
-            internal void Ajusta(bool conAncho, bool conSubgrave)
-            {
-                if (!ajustable) return;
-                anchoOn = conAncho; subOn = conSubgrave;
-            }
-            // S3: el estrecho, solo en las canciones que lo necesitan (necesita el estrecho encendido).
-            internal void SoloSiHaceFalta(bool on) { if (ajustable) autoOn = on; }
             // Cuanto estrechar en este cuadro (S3), con las energias de lado y medio por encima del corte.
             private double PasoAuto(double lado2, double medio2)
             {

@@ -99,8 +99,6 @@ namespace Rocola
             catch { return null; }
         }
 
-        // ---------- el hilo (solo con la ventana abierta) ----------
-        internal static bool Corriendo { get { lock (cerrojo) return hilo != null && !parar; } }
         internal static void Arranca()
         {
             string p = null;

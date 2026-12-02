@@ -279,9 +279,6 @@ namespace Rocola
         // Textura exclusiva GPU: sus textos no se escalan durante la animacion.
         // El cubo actual se dibuja aparte como geometria y crece con el panel.
 
-        internal static Rectangle IdleQueueCell(int w, int h, int index, bool dozen)
-        { return IdleQueueCellCount(w, h, index, dozen ? 12 : 3, dozen); }
-
         internal static Rectangle IdleQueueCellCount(int w, int h, int index, int count, bool dozen)
         {
             int split = (int)(w * .52f), visible = Math.Max(1, Math.Min(count, 12));
@@ -320,28 +317,12 @@ namespace Rocola
             return new RectangleF(thumb.Left, thumb.Bottom - height, thumb.Width, height);
         }
 
-        internal static SKBitmap RenderIdlePanelQueue(int w, int h, string title, string artist, string time,   // EN LINUX: un SKBitmap
-            string[] qt, string[] qa, SKBitmap[] covers, int count, Color accent, bool transparent, int badgeKind, bool dozen)   // EN LINUX: las portadas, SKBitmap
-        {
-            int progressStart;
-            return RenderIdlePanelLayout(w, h, title, artist, time, qt, qa, covers, count, accent, transparent, badgeKind, dozen, out progressStart);
-        }
-
-        internal static SKBitmap RenderIdlePanelLayout(int w, int h, string title, string artist, string time,   // EN LINUX: un SKBitmap
-            string[] qt, string[] qa, SKBitmap[] covers, int count, Color accent, bool transparent, int badgeKind, bool dozen, out int progressStart)   // EN LINUX: las portadas, SKBitmap
-        { return RenderIdlePanelGrande(w, h, title, artist, time, qt, qa, covers, count, accent, transparent, badgeKind, dozen, null, out progressStart); }
-
         // La letra del titulo del panel (tambien la del titulo que se desliza, SuenaVivoGpu.cs).
         internal static Rocola.Nativo.Letra LetraTituloReposo(int w, int h)   // EN LINUX: FuenteTituloReposo, con una Letra (Nativo/Letras.cs) en lugar de la Font; la llaman directo este archivo y SuenaVivoGpu.cs (ya traducido), que se hace dueno de la que pide
         {
             float scale = Math.Max(.8f, Math.Min(1.3f, h / 260f));
             return Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), Math.Max(22, Math.Min(36 * scale, w / 30f)), true);   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel)
         }
-
-        // 'extra' es lo de "Lo que suena, en grande" (SuenaVivoGpu.cs); con null, el panel de siempre.
-        internal static SKBitmap RenderIdlePanelGrande(int w, int h, string title, string artist, string time,   // EN LINUX: un SKBitmap
-            string[] qt, string[] qa, SKBitmap[] covers, int count, Color accent, bool transparent, int badgeKind, bool dozen, ReposoGrande extra, out int progressStart)   // EN LINUX: las portadas, SKBitmap
-        { return RenderIdlePanelEn(null, w, h, title, artist, time, qt, qa, covers, count, accent, transparent, badgeKind, dozen, extra, false, out progressStart); }
 
         internal static SKBitmap RenderIdlePanelEn(SKBitmap bitmap, int w, int h, string title, string artist, string time,   // EN LINUX: un SKBitmap; PrecargaPaginaGpu.cs, ya traducido, la llama directo
             string[] qt, string[] qa, SKBitmap[] covers, int count, Color accent, bool transparent, int badgeKind, bool dozen,   // EN LINUX: las portadas, SKBitmap
@@ -351,7 +332,7 @@ namespace Rocola
             if (bitmap == null || bitmap.Width != w || bitmap.Height != h) bitmap = Mapas.Nuevo(w, h);   // EN LINUX: new Bitmap(w, h, Format32bppPArgb): un SKBitmap premultiplicado y transparente (Nativo/Mapas.cs)
             using (SKCanvas g = new SKCanvas(bitmap))   // EN LINUX: Graphics.FromImage
             using (SKShader degradado = DegradadoV(new Rectangle(0, 0, w, h),   // EN LINUX: using (Brush bg = DegradadoV(...)): DegradadoV (PulidoGpu.cs, ya traducido) da el shader del pincel, con el medio pixel de este lienzo (el de fabrica: false), y se suelta como el Brush en XP...
-                Color.FromArgb(opaque ? 255 : transparent ? 0 : RocolaOsVidrio.Alfa(RocolaOsVidrio.Franja, 232), 12, 19, 42), Color.FromArgb(opaque ? 255 : transparent ? 0 : RocolaOsVidrio.Alfa(RocolaOsVidrio.Franja, 248), 7, 12, 29), false)) using (SKPaint bg = new SKPaint { Shader = degradado })   // C4 (PulidoGpu.cs)   // EN LINUX: ...en un SKPaint (el color de fabrica, negro opaco, como el que le ponia el pincel de GDI+: el shader manda)   // ROCOLA OS g362: (XP) Color.FromArgb(opaque ? 255 : transparent ? 0 : 232, 12, 19, 42), Color.FromArgb(opaque ? 255 : transparent ? 0 : 248, 7, 12, 29), false)) using (SKPaint bg = new SKPaint { Shader = degradado })   // C4 (PulidoGpu.cs)   // EN LINUX: ...en un SKPaint (el color de fabrica, negro opaco, como el que le ponia el pincel de GDI+: el shader manda) — VI2: el relleno de la franja AHORA SUENA baja a 0,82 de su alfa (232 y 248) para dejar ver lo de detras desenfocado (RocolaOs/RocolaOs.CieloVidrio.cs); apagado o sin ROCOLA_OS, los de XP
+                Color.FromArgb(opaque ? 255 : transparent ? 0 : 232, 12, 19, 42), Color.FromArgb(opaque ? 255 : transparent ? 0 : 248, 7, 12, 29), false)) using (SKPaint bg = new SKPaint { Shader = degradado })   // C4 (PulidoGpu.cs)   // EN LINUX: ...en un SKPaint (el color de fabrica, negro opaco, como el que le ponia el pincel de GDI+: el shader manda)
             using (SKPaint top = new SKPaint { Color = Color.FromArgb(155, Lighten(accent, .45)).Sk(), StrokeWidth = 2 })   // EN LINUX: Pen(color, 2)
             using (Rocola.Nativo.Letra small = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), 15 * scale, true))   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel) (Nativo/Letras.cs)
             using (Rocola.Nativo.Letra normal = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), 20 * scale, true))   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel)

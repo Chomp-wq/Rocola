@@ -82,7 +82,6 @@ namespace Rocola
         internal bool Heredo { get; private set; }
         internal double EmpalmeDia { get { return eD; } }
         internal double EmpalmeBajo { get { return eB; } }
-        internal int LeePorDelante { get { return pasa ? 0 : K; } }
 
         internal RocolaOsBillar2Tramo(NAudio.Wave.ISampleProvider s, RocolaOsBillar2Diseno d, bool voltearDerecho, Func<double> mezcla, Func<double> gravesDeNoche = null)
         {
@@ -112,7 +111,6 @@ namespace Rocola
             anterior = previa;
             previa.siguiente = this;   // (para el modo exacto: si aun no acaba, al acabar lee los primeros K cuadros de esta)
         }
-        internal bool Acabo { get { return acabo && emitidos >= leidos; } }
 
         private void Hereda()
         {

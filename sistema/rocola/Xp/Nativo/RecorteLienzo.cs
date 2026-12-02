@@ -20,12 +20,5 @@ namespace Rocola.Nativo
             SKRect b = inv.MapRect(new SKRect(d.Left, d.Top, d.Right, d.Bottom));
             return RectangleF.FromLTRB(b.Left, b.Top, b.Right, b.Bottom);
         }
-        // quita los recortes puestos despues del Save que dio 'cuenta' (ResetClip, o SetClip que reemplaza): el recorte se va, la posicion
-        // (la matriz de ahora) se queda
-        public static void Quita(SKCanvas c, int cuenta)
-        {
-            SKMatrix m = c.TotalMatrix;
-            c.RestoreToCount(cuenta); c.SetMatrix(m);
-        }
     }
 }

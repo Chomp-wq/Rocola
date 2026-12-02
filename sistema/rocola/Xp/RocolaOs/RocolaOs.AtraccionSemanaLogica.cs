@@ -20,9 +20,6 @@ namespace Rocola
         internal long Seq;
         internal int Version;   // sube con cada cambio (para recordar la suma)
 
-        // el dia (como ClaveNoche de XP) de un momento: antes de las 8 de la manana todavia es el de ayer
-        internal static string ClaveDia(DateTime t) { return t.AddHours(-8).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); }
-
         // los dias de la ventana que acaba en «hoy»; vacio si «hoy» no es una fecha
         internal static List<string> Ventana(string hoy)
         {
@@ -32,7 +29,6 @@ namespace Rocola
             for (int i = 0; i < Dias; i++) r.Add(d.AddDays(-i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             return r;
         }
-        private static bool EnVentana(string dia, string hoy) { return Ventana(hoy).Contains(dia); }
 
         // suma 1 a la ruta en ese dia (con el tope de rutas distintas por dia); false si no cuenta
         internal bool Cuenta(string ruta, string dia)

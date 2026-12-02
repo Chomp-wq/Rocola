@@ -515,7 +515,6 @@ namespace Rocola
 
         // LO QUE SUENA (para la hoja y vivo.txt): la receta de la cancion que suena, si es de la cadena nueva
         internal RocolaOsReceta RocolaOsRecetaSonando { get { RocolaOsArmada a = RocolaOsArmadaDe(cadenaSonando); return a != null ? a.Receta : null; } }
-        internal string RocolaOsFuenteSonando { get { RocolaOsArmada a = RocolaOsArmadaDe(cadenaSonando); return a != null ? a.Fuente : null; } }
         private void RocolaOsVivoCadenaNueva(StringBuilder sb)
         {
             RocolaOsReceta r = RocolaOsRecetaSonando;

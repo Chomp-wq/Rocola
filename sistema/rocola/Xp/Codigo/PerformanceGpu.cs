@@ -35,7 +35,6 @@ namespace Rocola
     {
         [StructLayout(LayoutKind.Sequential)]
         public struct Vtx2 { public float X, Y, Z, Rhw; public uint Color; public float U, V, U2, V2; }
-        public const int Vtx2Size = 36;
     }
 
     internal sealed partial class DispositivoTarjeta
@@ -80,7 +79,6 @@ namespace Rocola
         private GCHandle juntaPin;
         private IntPtr juntaDir;
         private int juntaN;
-        internal bool Juntar { get { return juntar; } set { if (!value) Junta(); juntar = value; } }
         private bool Encola(Tarjeta.Vtx[] verts, int tris)
         {
             if (!juntar) return false;
@@ -132,16 +130,12 @@ namespace Rocola
         private bool mediaSinSoporte, enMedia;
         // J2 (14-10-2026): la imagen va a la mitad (2) o a un cuarto (4) de la pantalla en cada lado.
         private int mediaDiv = 2;
-        internal int MediaDiv { get { return mediaDiv; } }
         private Tarjeta.Vtx[] mediaVerts;
-        internal bool EnMedia { get { return enMedia; } }
         internal int MediaTW { get { return mediaTW; } }
         internal int MediaTH { get { return mediaTH; } }
         internal bool MediaSinSoporte { get { return mediaSinSoporte; } }
-        internal static int MediaLado(int lado) { return MediaLado(lado, 2); }
         internal static int MediaLado(int lado, int div) { return (lado + div - 1) / div + 2; }
 
-        internal bool EmpiezaMedia(int w, int h) { return EmpiezaMedia(w, h, 2); }
         internal bool EmpiezaMedia(int w, int h, int div)
         {
             if (CintaTarjeta.Graba && CintaTarjeta.Fuera) return CintaTarjeta.EmpiezaMedia(this, w, h, div);   // (pruebas: ROCOLA_CINTA, Nativo/CintaTarjeta.cs)
@@ -386,7 +380,7 @@ namespace Rocola
         internal void CieloAmplio(int w, int h, float midY, uint top, uint mid, uint bot)
         {
             if (gpu == null) return;
-            if (RocolaOsPintaCielo(w + 8f, h, midY, top, mid, bot, 8f, false)) return; if (CieloSuave) { DibujaCieloSuave(ArmaCieloSuave(w + 8f, h, midY, top, mid, bot, 8f)); return; }   // ROCOLA OS g122: (XP) if (CieloSuave) { DibujaCieloSuave(ArmaCieloSuave(w + 8f, h, midY, top, mid, bot, 8f)); return; }   // C1 (PulidoGpu.cs) — los colores del cielo (la imagen intermedia del cielo a media resolucion): el mismo cielo que g121; false y XP pinta el suyo
+            if (CieloSuave) { DibujaCieloSuave(ArmaCieloSuave(w + 8f, h, midY, top, mid, bot, 8f)); return; }   // C1 (PulidoGpu.cs)
             if (skyAmplio == null) skyAmplio = new Tarjeta.Vtx[18];
             float ancho = w + 8f;
             SetQuad(skyAmplio, 0, 0, 0, ancho, midY, top, top, mid, mid);
@@ -394,9 +388,7 @@ namespace Rocola
             SetQuad(skyAmplio, 12, 0, h, ancho, h + 8f, bot, bot, bot, bot);
             gpu.DrawSkyN(skyAmplio, 6);
         }
-        internal bool EmpiezaMedia(int w, int h) { return Ok && gpu.EmpiezaMedia(w, h); }
         internal bool EmpiezaMedia(int w, int h, int div) { return Ok && gpu.EmpiezaMedia(w, h, div); }
-        internal int MediaDiv { get { return gpu != null ? gpu.MediaDiv : 2; } }
         internal int MediaGen { get { return gpu != null ? gpu.MediaGen : 0; } }
         internal bool VinetaPuntos { get { return gpu != null && gpu.VinetaPuntos; } set { if (gpu != null) gpu.VinetaPuntos = value; } }
         internal bool TerminaMedia() { return Ok && gpu.TerminaMedia(); }
@@ -411,7 +403,6 @@ namespace Rocola
         internal int Envios { get { return gpu != null ? gpu.Envios : 0; } }
         internal int Cambios { get { return gpu != null ? gpu.Cambios : 0; } }
         internal double AreaPx { get { return gpu != null ? gpu.AreaPx : 0; } }
-        internal bool PuedeSinEspera { get { return Ok && gpu.CapsSinEspera; } }
         internal bool SinEspera { get { return Ok && gpu.SinEspera; } }
         internal bool PideSinEspera(bool sinEspera) { return Ok && gpu.PideSinEspera(sinEspera); }
     }
@@ -482,7 +473,6 @@ namespace Rocola
         private bool firmaValida;
         private int nieblasVer;                      // sube cada vez que se sube una imagen del cielo (EnsureNieblas)
         internal int CieloRepintes, CieloReusos;     // cuantas veces se pinto y cuantas se reuso (pruebas y medidor)
-        internal void OlvidaCielo() { firmaValida = false; }
 
         // EL CIELO A MEDIA RESOLUCION (lo llama GpuStarfield.Begin en lugar del degradado). El degradado, las nebulosas y la
         // via lactea van a la imagen intermedia, enteras (sin los huecos de las portadas: el estirado leeria su borde), y
@@ -502,7 +492,7 @@ namespace Rocola
             f.W = w; f.H = h; f.Div = div; f.Nieblas = Nieblas; f.Ver = nieblasVer; f.MidY = midY; f.NebFase = NebFase; f.HazFase = HazFase;
             f.NebEmpuje = nebEmpuje; f.HazEmpuje = hazEmpuje; f.Top = top; f.Mid = mid; f.Bot = bot; f.Neb1 = NebColor; f.Neb2 = NebColor2;
             f.Cine = NebulosasCine; f.Capa = capa; f.Suave = stars.CieloSuave; f.Prof = stars.ColoresProfundos; f.NebTex = nebTex; f.HazTex = hazTex; f.RuidoTex = ruido; f.VinetaTex = vineta;
-            bool repinta = RocolaOsCieloRepinta() | !firmaValida || !f.Igual(firmaHecha) || firmaHecha.Gen != stars.MediaGen || stars.MediaTW <= 0;   // ROCOLA OS g123: (XP) bool repinta = !firmaValida || !f.Igual(firmaHecha) || firmaHecha.Gen != stars.MediaGen || stars.MediaTW <= 0; — la imagen intermedia del cielo se vuelve a pintar si cambio lo de Rocola OS (DN1, el velo, los tintes); sin ROCOLA_OS, false
+            bool repinta = !firmaValida || !f.Igual(firmaHecha) || firmaHecha.Gen != stars.MediaGen || stars.MediaTW <= 0;
             if (repinta)
             {
                 firmaValida = false;
@@ -618,25 +608,6 @@ namespace Rocola
             return ruidoMediaN;
         }
 
-        // EL ESTIRADO. El pixel p de la pantalla cae en (p + 0.5) / 2 de la imagen intermedia (en texeles): la textura va de 0
-        // a la mitad del ancho de la pantalla. Pero el filtro lee tambien el texel de al lado, y en la ultima columna (las dos
-        // ultimas si el ancho es impar) ese texel ya es de FUERA de la pantalla: donde una nebulosa, en su punto mas corrido,
-        // acaba justo en el borde, alli no hay nebulosa y el borde salia hasta 19 niveles mas oscuro. Asi que la pantalla se
-        // estira en cuatro trozos: lo de dentro, como se dijo; la tira de la derecha lee solo la ultima columna buena de la
-        // imagen (la que cubre los ultimos pixeles de dentro), la de abajo la ultima fila buena, y la esquina las dos.
-        // Mismo dibujo y misma textura: una sola orden de 8 triangulos. Con el cielo a un cuarto (J2), lo mismo con 4: el
-        // pixel p cae en (p + 0.5) / 4, y la ultima columna buena es la que cubre cuatro pixeles enteros de dentro.
-        internal static void ArmaEstirado(Tarjeta.Vtx[] q, int w, int h, int tw, int th) { ArmaEstirado(q, w, h, tw, th, 2); }
-        internal static void ArmaEstirado(Tarjeta.Vtx[] q, int w, int h, int tw, int th, int div)
-        {
-            float[] p = new float[32];
-            PiezasEstirado(p, w, h, tw, th, div);
-            for (int k = 0; k < 4; k++)
-            {
-                int o = k * 8;
-                Trozo(q, k * 6, p[o], p[o + 1], p[o + 2], p[o + 3], p[o + 4], p[o + 5], p[o + 6], p[o + 7]);
-            }
-        }
         // Los cuatro trozos del estirado: x0, y0, x1, y1 (pixeles de pantalla) y u0, v0, u1, v1, de 8 en 8.
         private readonly float[] piezasEstirado = new float[32];
         internal static void PiezasEstirado(float[] p, int w, int h, int tw, int th, int div)
@@ -694,7 +665,6 @@ namespace Rocola
         }
         internal double PedidosPorCuadro { get { return cuentaN > 0 ? (double)cuentaPedidos / cuentaN : 0; } }
         internal double EnviosPorCuadro { get { return cuentaN > 0 ? (double)cuentaEnvios / cuentaN : 0; } }
-        internal double CambiosPorCuadro { get { return cuentaN > 0 ? (double)cuentaCambios / cuentaN : 0; } }
         // Pantallas pintadas por cuadro (pixeles pintados / pixeles de la pantalla). Solo con CuentaArea.
         internal double PantallasPorCuadro
         { get { return cuentaN > 0 && Width > 0 && Height > 0 ? cuentaArea / cuentaN / ((double)Width * Height) : 0; } }
@@ -702,7 +672,6 @@ namespace Rocola
         internal void Medianas(out double intervalo, out double preparar, out double dibujar, out double presentar, out double fuera, out double p95)
         { fluidez.Medianas(out intervalo, out preparar, out dibujar, out presentar, out fuera, out p95); }
         internal void ColasDeCuadro(out double p99, out double max) { fluidez.Colas(out p99, out max); }
-        internal bool PuedeSinEspera { get { return stars != null && stars.PuedeSinEspera; } }
         internal bool PideSinEspera(bool sinEspera) { return stars != null && stars.PideSinEspera(sinEspera); }
         internal bool SinEspera { get { return stars != null && stars.SinEspera; } }
         internal bool PuedeCieloMedia { get { return stars != null && stars.PuedeMedia; } }

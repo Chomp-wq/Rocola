@@ -72,8 +72,6 @@ namespace Rocola
                     return eficaces;
                 }
             }
-            internal double NivelDe(int k) { return nivel[k]; }
-            internal long Total { get { return total; } }
             // la banda que se oye con 'retrasoMs' de salida por delante (-1: en un silencio o antes de empezar)
             internal int BandaOida(int retrasoMs) { return BandaEn(pos - (long)Math.Max(0, retrasoMs) * Tasa / 1000); }
             // la banda en el cuadro 'oido' (lo que ya se oyo: con la salida nueva lo cuenta ella, con el bufer de la tarjeta descontado)

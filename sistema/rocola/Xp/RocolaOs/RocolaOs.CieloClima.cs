@@ -271,8 +271,6 @@ namespace Rocola
         internal static RocolaOsClima ClimaGuardado { get { return Volatile.Read(ref climaGuardado); } }
         internal static RocolaOsLugar Lugar { get { return Volatile.Read(ref lugar); } }
         internal static RocolaOsFechasArchivo Fechas { get { return Volatile.Read(ref fechas); } }
-        internal static long ClimaPedidos { get { return Interlocked.Read(ref climaPedidos); } }
-        internal static long LugarPedidos { get { return Interlocked.Read(ref lugarPedidos); } }
 
         // ROCOLA_CIUDAD=«lat,lon» (pruebas): el lugar sin red; null sin la variable o si no vale
         private static bool ciudadLeida; private static RocolaOsLugar ciudadForzada;

@@ -40,10 +40,5 @@ namespace Rocola
             if (a == null) return;
             for (int i = 0; i < a.Length; i++) { float v = a[i]; if (v < TopeFloat && v > -TopeFloat) a[i] = 0f; }
         }
-        internal static void Limpia(double[] a)
-        {
-            if (a == null) return;
-            for (int i = 0; i < a.Length; i++) { double v = a[i]; if (v < TopeDouble && v > -TopeDouble) a[i] = 0.0; }
-        }
     }
 }

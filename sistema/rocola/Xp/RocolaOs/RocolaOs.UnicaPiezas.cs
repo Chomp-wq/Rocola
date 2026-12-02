@@ -133,12 +133,8 @@ namespace Rocola
             }
             internal void SetBounds(int x, int y, int w, int h) { caja.SetBounds(x, y, w, h); }
             internal bool Visible { get { return caja.Visible; } set { caja.Visible = value; } }
-            internal string Izq { get { return izq; } }
-            internal string Der { get { return der; } }
-            internal bool Elegido { get { return elegido; } set { if (elegido != value) { elegido = value; caja.Invalidate(); } } }
             internal void Pon(string i, string d, bool sel)
             { i = i ?? ""; d = d ?? ""; if (i == izq && d == der && sel == elegido) return; izq = i; der = d; elegido = sel; caja.Invalidate(); }
-            internal bool Foco { get { return caja.Focused; } }
             void IPieza.RatonAbajo(Raton e) { if (caja.Seleccionable) { caja.Focus(); if (Elige != null) Elige(); } }
             bool IPieza.QuiereTecla(Tecla k) { return caja.Seleccionable && k == Tecla.Space; }
             void IPieza.TeclaAbajo(PulsoTecla e)
@@ -178,7 +174,6 @@ namespace Rocola
                 caja.Seleccionable = false; caja.TabStop = false; caja.Mano = true;
             }
             internal void SetBounds(int x, int y, int w, int h) { caja.SetBounds(x, y, w, h); }
-            internal string Nombre { get { return nombre; } }
             internal bool Activa { get { return activa; } set { if (activa != value) { activa = value; caja.Invalidate(); } } }
             void IPieza.RatonAbajo(Raton e) { if (Elige != null) Elige(); }
             void IPieza.RatonEntra() { encima = true; caja.Invalidate(); }

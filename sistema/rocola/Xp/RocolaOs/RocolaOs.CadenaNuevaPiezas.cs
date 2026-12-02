@@ -159,7 +159,6 @@ namespace Rocola
             private readonly double[] gDb;
             private volatile RocolaOsTonoParejo anterior;
             private bool empezo;
-            internal double[] Ganancias { get { return gDb; } }
             internal RocolaOsTonoParejo(ISampleProvider s, double[] ganancias)
             {
                 src = s; tasa = s.WaveFormat.SampleRate; gDb = ganancias;
@@ -537,8 +536,6 @@ namespace Rocola
                 Array.Copy(a.act, act, act.Length); Array.Copy(a.coPara, coPara, coPara.Length); Array.Copy(a.co, co, co.Length);
                 Array.Copy(a.st, st, st.Length); Array.Copy(a.corre, corre, corre.Length); algo = a.algo || algo;
             }
-            // lo que hace ahora (para la hoja): el maximo que sube
-            internal int[] Pedido { get { return (int[])obj.Clone(); } }
             private void RevisaTope()
             {
                 bool cambio = false, quieto = true;

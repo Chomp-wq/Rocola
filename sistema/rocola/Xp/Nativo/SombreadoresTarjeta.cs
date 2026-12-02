@@ -123,7 +123,6 @@ namespace Rocola
             if (p == Color) TrazaColor(); else if (p == TexturaPorColor) TrazaTexturaPorColor(); else TrazaDosTexturas();
             if (puesto != p) { GL.UseProgram(p.Nombre); puesto = p; }
         }
-        internal Programa Puesto { get { return puesto; } }
         private static void Medida(Programa p, int ancho, int alto)
         {
             if (p.Ancho != ancho || p.Alto != alto) { GL.Uniform2f(p.LugarM, 2f / ancho, 2f / alto); p.Ancho = ancho; p.Alto = alto; }

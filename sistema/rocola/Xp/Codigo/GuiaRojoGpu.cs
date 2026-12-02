@@ -63,9 +63,6 @@ namespace Rocola
                 barra.Top + (barra.Height - alto) / 2, ancho, alto);
         }
 
-        internal static void PintaGuiaRojo(SKCanvas g, bool suave, bool copia, bool medio, Rectangle barra, Rectangle busca)   // EN LINUX: el lienzo de Skia y lo que pesa aqui del estado del Graphics (suavizado, copia y medio pixel), como parametros
-        { PintaGuiaRojoAyuda(g, suave, copia, medio, barra, busca, Rectangle.Empty, Rectangle.Empty, Rectangle.Empty); }   // EN LINUX: con el lienzo y su estado
-
         // LAS FLECHAS DE BUSCAR Y AYUDA, LAS DE SU CASILLA (peticion del 12-10-2026: "en vez de que aparezcan las
         // flechitas feas al presionar el boton rojo, que mejor se resalten las que ya tienen en su contenedor"). Cada
         // casilla ya dibuja su tecla de flecha (arriba en BUSCAR, abajo en AYUDA). Antes, con el rojo mantenido, salia

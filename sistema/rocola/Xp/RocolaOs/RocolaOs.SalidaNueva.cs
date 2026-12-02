@@ -183,12 +183,6 @@ namespace Rocola
         // g440 (Form1.Sonido.cs, StartOpenedTrack): con la salida nueva la cadena entrega coma flotante (la unica cuantizacion es la del motor,
         // a 24 bits); sin ella, lo de XP (FlotanteAdmitido: en XP, no: 16 bits con dither TPDF)
         private static bool RocolaOsSalidaNuevaFlotante(bool deXp) { return SalidaNueva.Va || deXp; }
-        // g441-g443 (Form1.Sonido.cs, AFrecuenciaDeLaTarjeta y CalientaFrecuenciaSalida; Form1.SinPausa.cs, el relevo): con la salida nueva la
-        // cadena NO se convierte de frecuencia (ni con frecuencia_salida= de Ctrl+F3): XP lo haria con ConvierteSalida, que pone su limitador de
-        // pico real detras. La cadena (la de hoy o las nuevas, A y B) sale a la frecuencia de la cancion y el cliente del motor la lleva a
-        // 44 100 Hz con el mismo sinc (RemuestreoContinuo), sin limitador: lo unico que queda detras es la proteccion de 0 dBFS, que cuenta y
-        // apunta. Sin ella, lo guardado (bit a bit como XP).
-        private static int RocolaOsSalidaNuevaHz(int deXp) { return SalidaNueva.Va ? 0 : deXp; }
         // g445 (Form1.SinPausa.cs, PreparaSiguienteSinPausa): con la salida nueva el relevo sin pausa solo encadena una siguiente del MISMO
         // formato (XP convertiria la de otra frecuencia a la de la que suena, con su limitador detras). La de otra frecuencia (un disco con
         // pistas de 44,1 y de 48 kHz, casi nunca) abre su salida al acabar esta: en el motor es un cambio de fuente, con la tarjeta abierta y

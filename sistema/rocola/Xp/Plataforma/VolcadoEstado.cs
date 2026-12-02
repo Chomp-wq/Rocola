@@ -92,7 +92,6 @@ namespace Rocola
                 sb.Append(sangria).Append(TrazaVentanas.Pieza(p)).Append(" @").Append(CajaPrueba(c.Bounds))
                   .Append(c.Visible ? " v" : " -").Append(c.Enabled ? "e" : "-").Append(" t").Append(VolcadoEstado.N(c.TabIndex));
                 // (port nativo, ventanas2 C) las piezas propias de Ctrl+F3, con lo mismo que en la referencia
-                Interruptor i = p as Interruptor; if (i != null) sb.Append(" checked=").Append(VolcadoEstado.B(i.Checked));
                 Deslizador d = p as Deslizador; if (d != null) sb.Append(" value=").Append(VolcadoEstado.N(d.Value));
                 if (Hoja.Foco == (object)p) sb.Append(" FOCO");
                 sb.Append('\n');

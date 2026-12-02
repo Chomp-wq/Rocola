@@ -25,15 +25,12 @@ namespace Rocola
         }
         // ---------- lo que XP usa ----------
         public void SetBounds(int x, int y, int width, int height) { caja.SetBounds(x, y, width, height); }
-        // (Control.Bounds: ponerlo es SetBounds con las cuatro medidas; Ctrl+F3 copia la caja de un rotulo a otro, Rendimiento.cs)
-        public Rectangle Bounds { get { return caja.Bounds; } set { caja.SetBounds(value.X, value.Y, value.Width, value.Height); } }
         public string Name { get { return caja.Name; } set { caja.Name = value; } }
         public string Text { get { return caja.Text; } set { caja.Text = value; } }
         public Color BackColor { get { return caja.BackColor; } set { caja.BackColor = value; } }
         public Color ForeColor { get { return caja.ForeColor; } set { caja.ForeColor = value; } }
         public Letra Font { get { return caja.Font; } set { caja.Font = value; } }
         public bool Visible { get { return caja.Visible; } set { caja.Visible = value; } }
-        public bool Enabled { get { return caja.Enabled; } set { caja.Enabled = value; } }
         public AlineaTexto TextAlign { get { return alin; } set { alin = value; caja.Invalidate(); } }
         public bool AutoEllipsis { get; set; }
         public bool UseMnemonic { get; set; } = true;
@@ -71,25 +68,10 @@ namespace Rocola
         // ---------- lo que XP usa ----------
         public Piezas Controls { get; }
         public void SetBounds(int x, int y, int width, int height) { caja.SetBounds(x, y, width, height); }
-        // (Control.Bounds, Location, Size, Width y Height: ponerlos es SetBounds con lo que no cambia tal cual, Control.cs)
-        public Rectangle Bounds { get { return caja.Bounds; } set { caja.SetBounds(value.X, value.Y, value.Width, value.Height); } }
-        public Point Location { get { return caja.Bounds.Location; } set { Rectangle b = caja.Bounds; caja.SetBounds(value.X, value.Y, b.Width, b.Height); } }
-        public Size Size { get { return caja.Bounds.Size; } set { Rectangle b = caja.Bounds; caja.SetBounds(b.X, b.Y, value.Width, value.Height); } }
         public int Width { get { return caja.Bounds.Width; } }
         public int Height { get { return caja.Bounds.Height; } set { Rectangle b = caja.Bounds; caja.SetBounds(b.X, b.Y, b.Width, value); } }
-        public string Name { get { return caja.Name; } set { caja.Name = value; } }
-        public int TabIndex { get { return caja.TabIndex; } set { caja.TabIndex = value; } }
         public Color BackColor { get { return caja.BackColor; } set { caja.BackColor = value; } }
-        public Color ForeColor { get { return caja.ForeColor; } set { caja.ForeColor = value; } }
         public Letra Font { get { return caja.Font; } set { caja.Font = value; } }
-        public bool Visible { get { return caja.Visible; } set { caja.Visible = value; } }
-        public bool Enabled { get { return caja.Enabled; } set { caja.Enabled = value; } }
-        public BordeXp BorderStyle { get { return borde; } set { borde = value; caja.Invalidate(); } }
-        public void BringToFront() { caja.BringToFront(); }
-        public void Invalidate() { caja.Invalidate(); }
-        public bool IsDisposed { get { return caja.IsDisposed; } }
-        public event EventHandler VisibleChanged { add { caja.VisibleChanged += value; } remove { caja.VisibleChanged -= value; } }
-        public event EventHandler Disposed { add { caja.Disposed += value; } remove { caja.Disposed -= value; } }
         // DESECHARLO (Control.Dispose: Dispose(true); el de la tarjeta suelta su letra y llama a este)
         public void Dispose() { Dispose(true); }
         protected virtual void Dispose(bool disposing) { if (disposing) caja.Desecha(null); }

@@ -72,13 +72,6 @@ namespace Rocola
                     coef[3 * l + 2] = 2.0 * Math.Cos(2.0 * Math.PI * (hz + VecinoHz) / baja);
                 }
         }
-        internal void Reinicia()
-        {
-            Array.Clear(r1, 0, diezmo); Array.Clear(r2, 0, diezmo); Array.Clear(r3, 0, diezmo); s1 = s2 = s3 = 0; rPos = faseDiezmo = fase = 0; sumaCuadro = 0;
-            Array.Clear(g1, 0, Filtros); Array.Clear(g2, 0, Filtros); nVentana = 0; energia = 0; muestras = 0;
-            Array.Clear(cuenta, 0, Casillas); Array.Clear(sumaSobresale, 0, sumaSobresale.Length);
-            Array.Clear(constantes, 0, constantes.Length); Array.Clear(sumaNivel, 0, sumaNivel.Length);
-        }
 
         // Muestras entrelazadas; 'cuantos' no tiene que ser multiplo de los canales (el canal que toca se recuerda).
         internal void Procesa(float[] datos, int desde, int cuantos)
@@ -204,9 +197,6 @@ namespace Rocola
             mezcla = encendida ? rampaN : 0;
         }
         public WaveFormat WaveFormat { get { return fuente.WaveFormat; } }
-        // El interruptor en vivo: entra o sale en 25 ms.
-        internal void Ajusta(bool encendida) { activa = encendida; }
-        internal bool Activa { get { return activa; } }
         // Disco continuo: si la anterior tambien lo quitaba, a la misma frecuencia, se sigue con sus filtros (sin escalon). Lo toma en
         // su primera lectura, cuando la anterior ya acabo (el relevo no lee la siguiente hasta que la anterior se termina).
         internal void Sigue(QuitaZumbido previa) { if (previa != null && !object.ReferenceEquals(previa, this)) anterior = previa; }

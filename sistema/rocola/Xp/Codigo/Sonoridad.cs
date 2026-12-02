@@ -61,7 +61,6 @@ namespace Rocola
         internal const double PuertaAbsoluta = -70.0;   // LKFS
         internal const double PuertaRelativa = -10.0;   // LU respecto de la media de lo que paso la absoluta
         internal const double Desfase = -0.691;         // la constante de la definicion de LKFS
-        internal const double Envolvente = 1.41;        // peso de un altavoz lateral (+1,5 dB)
 
         private readonly int canales;
         private readonly long tasa;
@@ -90,10 +89,6 @@ namespace Rocola
         private readonly long[] lraCuentas = new long[LraSub];
         private readonly int[] lraHist = new int[LraBins];
         private int lraPos, lraLleno;
-        // DONDE EMPIEZA Y ACABA (T3, algoritmo 6): el primer y el ultimo bloque de 400 ms (los que ya se guardan para la integrada, uno
-        // cada 100 ms) a menos de 20 LU de la integrada. Con bloques cortos un final seco sale a menos de 0,4 s de donde acaba la musica
-        // (con las ventanas de 3 s del LRA salia casi 3 s tarde: una ventana con un 1 % de musica ya esta a menos de 20 LU).
-        internal const double UtilBajoIntegradaLu = 20.0;
 
         internal MedidorBs1770(int tasaMuestreo, double[] pesos)
         {
@@ -126,32 +121,6 @@ namespace Rocola
         internal readonly MedidorZumbido Zumbido;
         // Y el pre-eco de los MP3 (R2, PreEco.cs), tambien de paso.
         internal readonly MedidorPreEco PreEco;
-
-        // Solo para memoria exclusiva del trabajador de analisis. No cambia receta ni coeficientes:
-        // otra tasa/disposicion requiere otra instancia. Un retorno false no toca la medida existente.
-        internal bool Reinicia(int tasaMuestreo, double[] pesos)
-        {
-            if (tasaMuestreo != tasa || pesos == null || pesos.Length != canales) return false;
-            for (int c = 0; c < canales; c++)
-                if (BitConverter.DoubleToInt64Bits(peso[c]) != BitConverter.DoubleToInt64Bits(pesos[c])) return false;
-            Array.Clear(estado, 0, estado.Length);
-            Array.Clear(anillo, 0, anillo.Length); Array.Clear(cuentas, 0, cuentas.Length);
-            Array.Clear(bloques, 0, bloques.Length);
-            Array.Clear(lraAnillo, 0, LraSub); Array.Clear(lraCuentas, 0, LraSub); Array.Clear(lraHist, 0, LraBins); lraPos = lraLleno = 0;
-            Zumbido.Reinicia();
-            PreEco.Reinicia();
-            fase = 0; cuadros = 0; indiceSub = inicioSub = 0; finSub = tasa / 10;
-            previos = nBloques = 0;
-            Picos.Reinicia();
-            return true;
-        }
-        internal bool MemoriaRetenible(int maxBloques) { return bloques.Length <= maxBloques; }
-
-        internal int Canales { get { return canales; } }
-        internal double PesoTotal { get { return pesoTotal; } }
-        internal long Cuadros { get { return cuadros; } }
-        internal int Bloques { get { return nBloques; } }
-        internal bool CuadroPartido { get { return fase != 0; } }
 
         // LA PONDERACION K A CUALQUIER FRECUENCIA DE MUESTREO.
         //
@@ -365,22 +334,6 @@ namespace Rocola
             return true;
         }
 
-        // DONDE EMPIEZA Y ACABA DE VERDAD (T3), con la integrada 'lkfs': el principio del primer bloque de 400 ms y el final del ultimo que
-        // estan a menos de 20 LU de ella (y sobre la puerta absoluta), en segundos desde el principio. El bloque k va de k/10 a k/10 + 0,4 s.
-        // Falso si no hay ninguno (cancion muda, o de menos de 400 ms).
-        internal bool Utiles(double lkfs, out double inicioS, out double finS)
-        {
-            inicioS = finS = 0;
-            if (double.IsNaN(lkfs) || double.IsInfinity(lkfs) || nBloques == 0) return false;
-            double umbral = Math.Max(Potencia(lkfs - UtilBajoIntegradaLu), Potencia(PuertaAbsoluta));
-            int primero = -1, ultimo = -1;
-            for (int k = 0; k < nBloques; k++) if (bloques[k] >= umbral) { if (primero < 0) primero = k; ultimo = k; }
-            if (ultimo < 0) return false;
-            inicioS = primero / 10.0;
-            finS = ultimo / 10.0 + 0.4;
-            return true;
-        }
-
         // Sonoridad integrada. Falso si no hubo ni un bloque completo (menos de 400 ms de audio). Verdadero
         // con -infinito si ningun bloque paso la puerta absoluta (silencio). 'usados' = bloques que pasaron
         // las dos puertas.
@@ -419,7 +372,6 @@ namespace Rocola
     {
         internal const float DbMin = -80f, DbMax = 20f, Paso = 0.1f;
         internal const float Sonando = -60f;     // un bloque con el pico por debajo no cuenta para el P99
-        internal const double Fraccion = 0.01;   // el P99: lo supera como mucho el 1 % de los bloques con sonido
         internal const float Nada = -200f;       // dB de "no hubo nada" (silencio digital)
         private readonly int porBloque;          // muestras (todas las de todos los canales) de un bloque
         private int enBloque;
@@ -435,13 +387,6 @@ namespace Rocola
         {
             porBloque = Math.Max(1, tasa / 10) * Math.Max(1, canales);
             this.tasa = Math.Max(1, tasa); cuadrosBloque = Math.Max(1, tasa / 10);
-        }
-
-        internal void Reinicia()
-        {
-            Array.Clear(hist, 0, hist.Length);
-            enBloque = nSonando = nBloques = 0; maxBloque = maxTotal = 0f;
-            primerSonido = ultimoSonido = huecoIni = huecoFin = -1;
         }
 
         internal void Procesa(float[] datos, int desde, int cuantos)
@@ -484,8 +429,6 @@ namespace Rocola
             float db = (float)(20.0 * Math.Log10(lin));
             return db > DbMax ? DbMax : db;
         }
-        // El pico de toda la cancion (con el bloque que quedo a medias al final).
-        internal float PicoDb { get { return Db(Math.Max(maxTotal, maxBloque)); } }
 
         private static void Marca(int i, bool suena, ref int prim, ref int ult, ref int hIni, ref int hFin)
         {
@@ -509,27 +452,6 @@ namespace Rocola
             else { m.HuecoDesde = -1f; m.HuecoHasta = -1f; }
             return m;
         }
-        // El P99, contando tambien el bloque a medias del final. Sin bloques con sonido, el pico.
-        internal float P99Db { get { return PercentilDb(Fraccion); } }
-        // El P90 (desde el algoritmo 5): donde esta el grueso de la cancion. Con el se distingue una cancion con golpes (solo ellos
-        // llegan arriba) de una ya aplastada (todo esta arriba): ver GananciaAlLimite.
-        internal const double FraccionP90 = 0.10;
-        internal float P90Db { get { return PercentilDb(FraccionP90); } }
-        // El pico que superan como mucho 'fraccion' de los bloques con sonido (del mismo histograma de 0,1 dB).
-        internal float PercentilDb(double fraccion)
-        {
-            int extra = (enBloque > 0) ? Casilla(maxBloque) : -1;
-            int n = nSonando + (extra >= 0 ? 1 : 0);
-            if (n == 0) return PicoDb;
-            int permitidos = (int)Math.Floor(n * fraccion);   // cuantos bloques pueden quedar por encima
-            int encima = 0;
-            for (int b = hist.Length - 1; b >= 0; b--)
-            {
-                encima += hist[b] + (b == extra ? 1 : 0);
-                if (encima > permitidos) return Math.Min(PicoDb, DbMin + (b + 1) * Paso);
-            }
-            return PicoDb;
-        }
     }
 
     // DE QUE ALTAVOZ ES CADA CANAL.
@@ -544,56 +466,6 @@ namespace Rocola
         internal const int FL = 0x1, FR = 0x2, FC = 0x4, LFE = 0x8, BL = 0x10, BR = 0x20, FLC = 0x40, FRC = 0x80,
                            BC = 0x100, SL = 0x200, SR = 0x400, TC = 0x800, TFL = 0x1000, TFC = 0x2000, TFR = 0x4000,
                            TBL = 0x8000, TBC = 0x10000, TBR = 0x20000;
-        private const int Conocidos = 0x3FFFF;
-
-        // Pesos segun la regla de posicion de BS.1770-4/-5: 1,41 a los altavoces a menos de 30 grados de
-        // altura y entre 60 y 120 grados de acimut; 1 al resto; el LFE fuera. En una mascara de Windows los
-        // laterales (SL/SR) son los envolventes; si no los hay, los traseros (BL/BR) hacen de envolventes,
-        // como en el 5.1 clasico (KSAUDIO_SPEAKER_5POINT1). En un 7.1 los traseros quedan a 1. Los de arriba
-        // y el trasero central, a 1. Una mascara con bits desconocidos o que no cuadra con los canales: null.
-        internal static double[] DeMascara(int mascara, int canales)
-        {
-            if (canales < 1 || mascara == 0 || (mascara & ~Conocidos) != 0) return null;
-            int bits = 0;
-            for (int m = mascara; m != 0; m &= m - 1) bits++;
-            if (bits != canales) return null;
-            bool laterales = (mascara & (SL | SR)) != 0;
-            double[] p = new double[canales];
-            double suma = 0;
-            int i = 0;
-            for (int bit = 1; bit <= TBR; bit <<= 1)
-            {
-                if ((mascara & bit) == 0) continue;
-                double g = 1.0;
-                if (bit == LFE) g = 0.0;
-                else if (bit == SL || bit == SR) g = MedidorBs1770.Envolvente;
-                else if ((bit == BL || bit == BR) && !laterales) g = MedidorBs1770.Envolvente;
-                p[i++] = g; suma += g;
-            }
-            return suma > 0 ? p : null;   // solo LFE: no hay nada que medir
-        }
-
-        // Lo que dice el formato cuando no trae mascara.
-        internal static double[] PorFormato(int canales)
-        {
-            if (canales == 1) return new double[] { 1.0 };
-            if (canales == 2) return new double[] { 1.0, 1.0 };
-            return null;
-        }
-
-        // Para un archivo concreto. Solo el WAV puede traer mascara; se lee de su cabecera, sin descomprimir.
-        internal static double[] DeArchivo(string ruta, int canales)
-        {
-            if (canales < 1) return null;
-            if (ruta != null && ruta.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
-            {
-                int formato, chArchivo, mascara;
-                if (!LeeFmtWav(ruta, out formato, out chArchivo, out mascara)) return null;   // cabecera ilegible: no se adivina
-                if (chArchivo != canales) return null;
-                if (mascara != 0) return DeMascara(mascara, canales);
-            }
-            return PorFormato(canales);
-        }
 
         // Busca el trozo 'fmt ' de un RIFF/RF64 WAVE y devuelve formato, canales y mascara (0 si no tiene).
         internal static bool LeeFmtWav(string ruta, out int formato, out int canales, out int mascara)
@@ -687,29 +559,10 @@ namespace Rocola
             Algoritmo = algoritmo; Lkfs = lkfs; Pesos = pesos; Bloques = bloques; PicoDb = picoDb; P99Db = p99Db; Silencios = silencios; Lra = lra; P90Db = p90Db;
             InicioUtil = inicioUtil; FinUtil = finUtil; ZumbidoHz = zumbidoHz; ZumbidoDb = zumbidoDb; PreEcoMs = preEcoMs; PreEcoGolpes = preEcoGolpes;
         }
-        // Trae pre-eco: medido con golpes suficientes y subidas de SubidaMinMs o mas (PreEco.cs).
-        internal bool ConPreEco { get { return Algoritmo >= 7 && !float.IsNaN(PreEcoMs) && PreEcoGolpes >= MedidorPreEco.GolpesMin && PreEcoMs >= MedidorPreEco.SubidaMinMs; } }
-        internal bool ConP90 { get { return Algoritmo >= 5 && ConPicos && !float.IsNaN(P90Db); } }
-        internal bool ConUtiles { get { return Algoritmo >= 6 && !float.IsNaN(InicioUtil) && !float.IsNaN(FinUtil); } }
         internal bool ConZumbido { get { return Algoritmo >= 6 && (ZumbidoHz == 50 || ZumbidoHz == 60); } }
-        internal bool ConLra { get { return Algoritmo >= 4 && !float.IsNaN(Lra) && !float.IsInfinity(Lra) && Lra >= 0f; } }
-        internal bool ConSilencios { get { return Algoritmo >= 3 && Silencios.Valido; } }
         internal bool ConPicos { get { return Algoritmo >= 2 && !float.IsNaN(PicoDb) && !float.IsNaN(P99Db); } }
         internal bool Valida { get { return Algoritmo >= 1 && Pesos > 0f && Bloques > 0; } }
         internal bool Muda { get { return float.IsNegativeInfinity(Lkfs); } }
-
-        // LA MISMA ESCALA QUE LA ESTIMACION. El nivelado trabaja con la raiz de la potencia K media POR CANAL
-        // (asi un tema mono y el mismo tema en estereo, que suenan igual por los dos altavoces, reciben la
-        // misma ganancia). BS.1770 suma los canales: aqui se divide entre la suma de sus pesos. Para una
-        // senal estable que pasa todas las puertas, en mono o estereo, da exactamente la cuenta de antes.
-        internal float RmsPorCanal
-        {
-            get
-            {
-                if (!Valida || Muda) return 0f;
-                return (float)Math.Sqrt(MedidorBs1770.Potencia(Lkfs) / Pesos);
-            }
-        }
     }
 
     public partial class Form1
@@ -854,8 +707,6 @@ namespace Rocola
 
 
 
-
-        private static float DbALin(float db) { return (float)Math.Pow(10.0, db / 20.0); }
 
 
 

@@ -60,22 +60,10 @@ namespace Rocola
             FuenteMedida fuente = FuenteDeLector(ruta, lector);
             return fuente != null && fuente.Igual(CapturaFuente(RutaOriginalDe(ruta)));
         }
-        [ThreadStatic] private static FuenteMedida fuenteLeida;
-        private static FuenteMedida TomaFuenteMedida() { return fuenteLeida; }
         private static FuenteMedida CapturaFuente(string ruta)
         {
             try { FileInfo f = new FileInfo(ruta); return f.Exists ? new FuenteMedida(f.Length, f.CreationTimeUtc.Ticks, f.LastWriteTimeUtc.Ticks) : null; }
             catch { return null; }
-        }
-        // El worker conserva el sello que habia ANTES de leer, no el de una edicion
-        // que aparecio durante la medida. Una sustitucion a mitad descarta el resultado.
-        private static bool TerminaFuenteLeida(string ruta, FuenteMedida inicio)
-        {
-            fuenteLeida = null;
-            FuenteMedida fin = CapturaFuente(ruta);
-            if (inicio != null && !inicio.Igual(fin)) return false;
-            fuenteLeida = inicio;
-            return true;
         }
     }
 }

@@ -212,7 +212,6 @@ namespace Rocola
         // lado y centro, y lo de bajo 20 Hz (del centro): por granulo (para no contar lo roto: Excluye) y el total que queda
         private double eM, eS, eSub, gM, gS, gSub;
         private float[] egM = new float[8192], egS = new float[8192], egSub = new float[8192];
-        private readonly double[] sb = new double[10];        // dos biquads de paso bajo (Butterworth de 4.o orden)
         private readonly double[] sbc = new double[10];
         private double s1a, s2a, s1b, s2b;
         // el espectro
@@ -401,12 +400,6 @@ namespace Rocola
             }
             return t;
         }
-        internal float PicoFinal(int granulos)   // lo mas fuerte de los ultimos granulos (una descarga cortada acaba sonando)
-        {
-            float p = picoAhora;
-            for (int k = Math.Max(0, nPicos - granulos); k < nPicos; k++) if (picos[k] > p) p = picos[k];
-            return p;
-        }
     }
 
     // ------------------------------------------------------------------ LA TAPA: los tramos rotos y el corte, al sonar (fija)
@@ -421,7 +414,6 @@ namespace Rocola
         private long pos, histDesde;
         private int k;
         internal long Tapados, Repetidos, ACero;
-        internal long Pos { get { return pos; } }
         internal RocolaOsTapa(List<long> tramos, long finCortada, int tasa, int canales)
         {
             int n = tramos != null ? tramos.Count / 2 : 0;

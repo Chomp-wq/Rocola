@@ -401,76 +401,6 @@ namespace Rocola
                 }
                 if (count <= keepCeldas) gpuPruning = false;
             }
-            internal static GpuCellLayout PlanAtlasGpu(int cw, int side, int labelH, int gap, bool enCola)
-            {
-                GpuCellLayout p = new GpuCellLayout();
-                int x = (cw - side) / 2;
-                int l = Math.Max(0, (int)Math.Round(x + side * .5 - side * .5 / Math.Sqrt(2)) - 2);
-                int r = Math.Min(cw, (int)Math.Round(x + side * .5 + side * .5 / Math.Sqrt(2)) + 3);
-                if (enCola)
-                {
-                    float d = Math.Max(13f, side * .26f), q = x + side - d * .92f;
-                    float margin = Math.Max(1f, d * .07f) * .5f + 2f;
-                    l = Math.Min(l, Math.Max(0, (int)Math.Floor(q - margin)));
-                    r = Math.Max(r, Math.Min(cw, (int)Math.Ceiling(q + d + margin)));
-                }
-                int split = (cw + 1) / 2, width = Math.Max(r - l + 2, split + 2);
-                int faceH = side + 2, height = faceH + 2 + 2 * (labelH + 2);
-                if (cw < 4 || r <= l || GpuAtlasBytes(width, height) >= GpuAtlasBytes(cw, side + gap + labelH)
-                    || (long)width * height >= (long)cw * (side + gap + labelH)) return p;
-                p.FaceAt = new Rectangle(l, 0, r - l, faceH);
-                p.Face = new Rectangle(1, 1, r - l, faceH);
-                p.Text1At = new Rectangle(0, side + gap, split, labelH);
-                p.Text1 = new Rectangle(1, faceH + 3, split, labelH);
-                p.Text2At = new Rectangle(split, side + gap, cw - split, labelH);
-                p.Text2 = new Rectangle(1, faceH + 3 + labelH + 2, cw - split, labelH);
-                p.Width = width; p.Height = height; return p;
-            }
-            private static long GpuAtlasBytes(int w, int h)
-            { long tw = 1, th = 1; while (tw < w) tw <<= 1; while (th < h) th <<= 1; return tw * th * 4; }
-            // Referencia del atlas anterior para comparaciones de regresion. La ruta de produccion
-            // usa BakeSeparatedCell y no vuelve a ampliar una portada al rasterizar su etiqueta.
-            private SKBitmap BakeGpuCell(Album a, int cw, int side, int labelH, int gap, SKBitmap cover, out GpuCellLayout layout)   // EN LINUX: el mapa y los puntos de la portada, SKBitmap
-            {
-                bool q = EnCola != null && EnCola(a);
-                layout = PlanAtlasGpu(cw, side, labelH, gap, q);
-                if (layout.Width == 0)
-                {
-                    SKBitmap whole = BakeCell(a, cw, side, labelH, gap, cover);   // EN LINUX: SKBitmap
-                    if (cover == null && PortadasLod)
-                        using (SKCanvas g = new SKCanvas(whole))   // EN LINUX: Graphics.FromImage
-                        { using (SKPaint transparente = new SKPaint { Color = Color.Transparent.Sk() }) Pixel.Rellena(g, new RectangleF(0, 0, cw, side), transparente, false, false, true); }   // EN LINUX: g.CompositingMode = SourceCopy y g.FillRectangle(Brushes.Transparent, 0, 0, cw, side): el relleno con copia (sin suavizado ni medio pixel, de fabrica) (Nativo/Pixel.cs)
-                    return whole;
-                }
-                SKBitmap bmp = Mapas.Nuevo(layout.Width, layout.Height);   // EN LINUX: new Bitmap(w, h, Format32bppPArgb) (Nativo/Mapas.cs)
-                try
-                {
-                    using (SKCanvas g = new SKCanvas(bmp))   // EN LINUX: Graphics.FromImage
-                    {
-                        g.Clear(Color.Transparent.Sk()); Filtro filtro = Filtro.Bilineal;   // EN LINUX: Graphics.Clear y g.InterpolationMode = Bilinear, en una variable
-                        bool suave = true;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable
-                        g.Save(); g.ClipRect(new SKRect(layout.Face.Left, layout.Face.Top, layout.Face.Right, layout.Face.Bottom), SKClipOperation.Intersect, false);   // EN LINUX: g.SetClip(layout.Face): el recorte de pixeles enteros, sin suavizar, en un Save del lienzo (no se quita: el lienzo se suelta al acabar)
-                        g.Translate(layout.Face.X - layout.FaceAt.X, layout.Face.Y);   // EN LINUX: g.TranslateTransform
-                        Rectangle disco = new Rectangle((cw - side) / 2, 0, side, side);
-                        if (cover != null || !PortadasLod) Cube.Draw(g, suave, false, filtro, false, disco, cover, 0.0);   // EN LINUX: el lienzo y su estado (copia y medio pixel, de fabrica)
-                        if (q) Palomito(g, suave, disco);   // EN LINUX: el lienzo y su suavizado
-                    }
-                    // Texto una sola vez, con las mismas medidas/fuente. Copias PArgb sin recomponer alfa.
-                    using (SKBitmap label = Mapas.Nuevo(cw, labelH + 2))   // EN LINUX: new Bitmap(cw, labelH + 2, Format32bppPArgb)
-                    {
-                        using (SKCanvas g = new SKCanvas(label))   // EN LINUX: Graphics.FromImage
-                        {
-                            g.Clear(Color.Transparent.Sk());   // EN LINUX: Graphics.Clear; g.SmoothingMode = AntiAlias no se lleva a ninguna variable: aqui solo se escribe, y DrawString no mira el suavizado (mira el modo de letra, el de fabrica)
-                            EnsureLabelRes();
-                            TextoGdiPlus.Escribe(g, AlbumLabel(a), lblFont, AjusteLetra.DelSistema, lblBrush, new Rectangle(2, 1, cw - 4, labelH), lblSF);   // EN LINUX: g.DrawString en esa caja con ese formato y el modo de letra de fabrica (SystemDefault) (Nativo/TextoGdiPlus.cs)
-                        }
-                        CopiaEtiquetaGpu(label, bmp, layout.Text1At, layout.Text1);
-                        CopiaEtiquetaGpu(label, bmp, layout.Text2At, layout.Text2);
-                    }
-                    return bmp;
-                }
-                catch { bmp.Dispose(); throw; }
-            }
             private static void CopiaEtiquetaGpu(SKBitmap source, SKBitmap dest, Rectangle at, Rectangle to)   // EN LINUX: los dos mapas, SKBitmap
             {
                 // Un pixel vecino a cada lado evita costuras con filtrado bilineal durante el deslizamiento.
@@ -616,16 +546,6 @@ namespace Rocola
                 int k = haciaIzquierda ? col : (Cols - 1 - col);
                 return vieja ? k : Cols + k;
             }
-            // Cuanto le FALTA a esa columna (1 = aun no salio, 0 = ya llego), y su opacidad: la nueva aparece al
-            // empezar a moverse y la vieja se apaga al final de su camino. La curva es mitad "arranca y frena suave" y
-            // mitad "arranca ya y frena": sola, la primera tardaba 30 ms en moverse algo que se viera (el boton se
-            // sentia lento); sola, la segunda arranca de golpe. Juntas, la primera columna ya se mueve en el primer
-            // cuadro, el paso mas grande es de un 1 % del camino por milisegundo, y la pared nunca queda cubierta menos
-            // de un 75 % a mitad de camino (simulado a 1000 px).
-            internal static float CurvaColumna(int dt, int orden, bool vieja, out float alpha)
-            {
-                return CurvaColumnaFina(dt, orden, vieja, out alpha);   // un entero se pasa a float exacto: la misma cuenta
-            }
             internal static float CurvaColumnaFina(float dt, int orden, bool vieja, out float alpha)
             {
                 float u = (dt - orden * DesfaseCol) / (float)ViajeCol;
@@ -652,13 +572,6 @@ namespace Rocola
             private readonly int[] empujeDirN = new int[EmpujesVivos];
             private readonly double[] empujeDesdeN = new double[EmpujesVivos];
             private int empujeSig;
-            internal static float CurvaCielo(int dt)
-            {
-                if (dt <= 0) return 0f;
-                if (dt >= SlideMs) return 1f;
-                float u = dt / (float)SlideMs;
-                return u * u * (3f - 2f * u);
-            }
             // Las tres curvas con el tiempo en fraccion de milisegundo (el reloj fino de la tarjeta): la misma cuenta.
             internal static float CurvaCieloFina(float dt)
             {
@@ -731,17 +644,6 @@ namespace Rocola
                 return n;
             }
             public bool Sliding { get { return slideTick != -1 && Environment.TickCount - slideTick < SlideMs; } }
-            // CURVA del hojeo (funcion pura, para poder comprobarla): devuelve cuanto FALTA por recorrer
-            // (1 = recien empieza, 0 = ya llego) y la opacidad de entrada.
-            internal static float CurvaHojeo(int dt, out float alpha)
-            {
-                alpha = 1f;
-                if (dt < 0 || dt >= SlideMs) return 0f;
-                float t = dt / (float)SlideMs;
-                float e = 1f - (1f - t) * (1f - t) * (1f - t);   // frenado suave al llegar (cubico)
-                alpha = t < 0.45f ? (t / 0.45f) : 1f;
-                return 1f - e;
-            }
             internal static float CurvaHojeoFina(float dt, out float alpha)
             {
                 alpha = 1f;
@@ -1215,7 +1117,7 @@ namespace Rocola
             // cuadro -dieciocho, sesenta veces por segundo-, y pegar cadenas ahi seria basura sin fin.
             private string ClaveCasilla(Album a)
             {
-                string k = RocolaOsParedGenerosClave(a, CellKey(a));   // ROCOLA OS g91: (XP) string k = CellKey(a); — con el modo Spotify y el catalogo, la casilla con la pastilla del genero es otro mapa: su clave lleva la pastilla (RocolaOs/RocolaOs.ParedGeneros.cs; sin pastilla, la de XP)
+                string k = CellKey(a);
                 if (k == null || EnCola == null || !EnCola(a)) return k;
                 if (a.KeyQ == null || !object.ReferenceEquals(a.KeyQDe, k)) { a.KeyQDe = k; a.KeyQ = k + "#q"; }
                 return a.KeyQ;
@@ -1251,7 +1153,7 @@ namespace Rocola
                     bool suave = true;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable
                     Rectangle rDisco = new Rectangle((cw - side) / 2, 0, side, side);
                     Cube.Draw(g, suave, false, filtro, false, rDisco, cover, 0.0);   // disco centrado (mismo x que Geometry)   // EN LINUX: el lienzo y su estado (copia y medio pixel, de fabrica)
-                    if (EnCola != null && EnCola(a)) Palomito(g, suave, rDisco); RocolaOsParedGenerosPinta(g, RocolaOsParedGenerosPastillaCasilla(a, side, this.Font.Familia), cw, side);   // ROCOLA OS g92: (XP) if (EnCola != null && EnCola(a)) Palomito(g, suave, rDisco); — la pastilla del genero de XP del disco, abajo a la izquierda de la portada (RocolaOs/RocolaOs.ParedGeneros.cs; sin pastilla, nada)
+                    if (EnCola != null && EnCola(a)) Palomito(g, suave, rDisco);   // EN LINUX: el lienzo y su suavizado
                     EnsureLabelRes();
                     TextoGdiPlus.Escribe(g, AlbumLabel(a), lblFont, AjusteLetra.DelSistema, lblBrush, new Rectangle(2, side + gap, cw - 4, labelH), lblSF);   // etiqueta pegada al disco   // EN LINUX: g.DrawString en esa caja con ese formato y el modo de letra de fabrica (SystemDefault) (Nativo/TextoGdiPlus.cs)
                 }

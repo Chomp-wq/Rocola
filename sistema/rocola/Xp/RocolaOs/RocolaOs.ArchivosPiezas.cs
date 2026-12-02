@@ -30,7 +30,6 @@ namespace Rocola
         internal event Action Sube;        // Retroceso
         internal RocolaOsListaArchivos() { caja = new CajaPieza(this, 0, 0); caja.RepintaConMedida = true; caja.Seleccionable = true; caja.Transparente = true; caja.BackColor = Color.Transparent; }
         public void Dispose() { caja.Desecha(null); }
-        internal void SetBounds(int x, int y, int w, int h) { caja.SetBounds(x, y, w, h); }
         internal bool Focus() { return caja.Focus(); }
         internal int Elegida { get { return sel; } set { sel = Math.Max(-1, Math.Min(value, Renglones.Count - 1)); AVista(); caja.Invalidate(); } }
         internal RocolaOsEntrada LaElegida { get { return sel >= 0 && sel < Renglones.Count ? Renglones[sel] : null; } }

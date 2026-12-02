@@ -67,7 +67,6 @@ namespace Rocola
         internal readonly long Id = Interlocked.Increment(ref ultimoId);
         internal readonly string Uri;
         internal readonly string Titulo;
-        internal readonly long CreadaMs = Environment.TickCount64;
         internal int Fase;                         // Nueva, Mandada, Suena, Acabada (Volatile)
         internal long EscritoAlPedir = -1;         // el «escrito» del anillo justo antes de mandar play (lo de antes no es de esta)
         internal long Frontera = long.MaxValue;    // el cuadro del anillo donde acaba (lo pone el hilo de Spotify al ver que Soloist paso a otra)

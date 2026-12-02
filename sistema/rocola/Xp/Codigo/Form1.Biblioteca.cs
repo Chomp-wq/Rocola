@@ -425,7 +425,7 @@ namespace Rocola
                 char c = LetrasOrden[i];
                 if (letterAvailable == null || letterAvailable.Contains(c)) sb.Append(c);
             }
-            return RocolaOsSpotifyCatalogoLetras((sb.Length > 0) ? sb.ToString() : "#");   // ROCOLA OS g45: (XP) return (sb.Length > 0) ? sb.ToString() : "#"; — con el modo Spotify y discos suyos, su letra al final de la barra (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, lo de XP)
+            return (sb.Length > 0) ? sb.ToString() : "#";
         }
 
         // LO ALTA QUE ES LA CAPSULA DE CREDITOS / EN COLA, que es lo mismo que decir LO GRANDE QUE SALE SU
@@ -471,7 +471,7 @@ namespace Rocola
             }
             Dictionary<char, Color> tinte = new Dictionary<char, Color>();
             foreach (KeyValuePair<char, string> kv in letterTag) tinte[kv.Key] = ColorDeEtiqueta(kv.Value);
-            letterBar.Counts = RocolaOsSpotifyCatalogoCuentas(cuenta);   // ROCOLA OS g51: (XP) letterBar.Counts = cuenta; — la letra de Spotify lleva su numero de canciones y su rayita como las demas letras (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, el mismo diccionario de XP)
+            letterBar.Counts = cuenta;
             letterBar.Tints = tinte;
             // LAS LETRAS VACIAS NI SE DIBUJAN. Antes salian las 29 casillas siempre y las que no tenian nada
             // se pintaban apagadas: ocupaban su sitio para no decir nada. Ahora la barra solo lleva las que
@@ -581,7 +581,7 @@ namespace Rocola
         private void RecalculaGenerosArtista()
         {
             artistTag.Clear();
-            if (libBuilding || discTag.Count == 0 || albums == null) return;   // 'albums' es del worker mientras se re-escanea   // ROCOLA OS g593: (XP) if (libBuilding || discTag.Count == 0 || albums == null) { ActualizaGenerosIa(false); return; }   // 'albums' es del worker mientras se re-escanea — sin los generos interpretados para la IA (la IA se borro el 28-11-2026)
+            if (libBuilding || discTag.Count == 0 || albums == null) { ActualizaGenerosIa(false); return; }   // 'albums' es del worker mientras se re-escanea
             Dictionary<string, Dictionary<string, int>> votos = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < albums.Count; i++)
             {
@@ -1589,7 +1589,7 @@ namespace Rocola
         private static string AlbumLabel(Album a)
         {
             if (a == null) return "";
-            return RocolaOsDoradoRotulo(a) ?? ((a.Name != null && a.Name.Length > 0) ? (a.Artist + " - " + a.Name) : a.Artist);   // ROCOLA OS g670: (XP) return (a.Name != null && a.Name.Length > 0) ? (a.Artist + " - " + a.Name) : a.Artist; — el disco dorado de la pared de un artista del buscador se rotula «LO MEJOR DE ARTISTA» (RocolaOs/RocolaOs.DiscoDorado.cs; los demas discos, el rotulo de XP)
+            return (a.Name != null && a.Name.Length > 0) ? (a.Artist + " - " + a.Name) : a.Artist;
         }
 
         // Solo listas selectivas y completas, en el orden original. Como maximo
@@ -1598,7 +1598,7 @@ namespace Rocola
 
         private void BuildSearchIndex()
         {
-            RocolaOsBuscador2Invalida(); ClearRecentQueries();   // ROCOLA OS g662: (XP) ClearRecentQueries(); — el buscador nuevo: el indice de su motor ya no vale, XP rehace el suyo (RocolaOs/RocolaOs.Buscador2Form.cs; sin ROCOLA_OS no hace nada)
+            ClearRecentQueries();
             lastQuery = null; lastMatches = null;
             if (bolsaLetra != null) bolsaLetra.Clear();
             searchPostings = null;
@@ -1639,7 +1639,7 @@ namespace Rocola
             // por entrada, y cada entrada solo depende de su propio texto: se puede repartir. Va aparte del
             // bucle de arriba a proposito, para que el indice quede armado y en orden ANTES de repartir.
             ClavesDelIndice();
-            BuildSearchPostings(); RocolaOsBuscador2Arma();   // ROCOLA OS g663: (XP) BuildSearchPostings(); — el buscador nuevo arma el indice de su motor en un hilo de fondo con el de XP ya hecho (RocolaOs/RocolaOs.Buscador2Form.cs; sin ROCOLA_OS o con buscador2 apagada no hace nada)
+            BuildSearchPostings();
         }
 
         // LAS CLAVES DEL BUSCADOR, REPARTIDAS ENTRE LOS NUCLEOS.
@@ -1727,13 +1727,13 @@ namespace Rocola
             if (currentLetter == VideoMark) return videoAlbums ?? new List<Album>();
             if (currentLetter == TopMark) return topDiscs ?? new List<Album>();
             List<Album> list;
-            if (!byLetter.TryGetValue(currentLetter, out list)) list = RocolaOsSpotifyCatalogoLista(currentLetter);   // ROCOLA OS g44: (XP) if (!byLetter.TryGetValue(currentLetter, out list)) list = new List<Album>(); — los discos de la letra de Spotify (RocolaOs/RocolaOs.SpotifyCatalogo.cs; de cualquier otra, una lista vacia, como XP)
-            return RocolaOsParedGenerosLista(list);   // ROCOLA OS g90: (XP) return list; — con el modo Spotify y el catalogo, la letra con los discos del catalogo intercalados en el orden de XP (artista y disco), hasta 500 paginas, primero los de los artistas mas famosos (RocolaOs/RocolaOs.ParedGeneros.cs; sin ellos, la lista de XP)
+            if (!byLetter.TryGetValue(currentLetter, out list)) list = new List<Album>();
+            return list;
         }
 
         private void RefreshAlbums()
         {
-            RocolaOsParedCasillasAlDia(); if (currentLetter == TopMark) BuildTopDiscs();   // discos TOP siempre al dia   // ROCOLA OS g263: (XP) if (currentLetter == TopMark) BuildTopDiscs();   // discos TOP siempre al dia — al entrar o salir de una pared del buscador, la fila de arriba se acomoda otra vez (sin o con BUSCAR y AYUDA; RocolaOs/RocolaOs.ParedLetrero.cs; de XP, nada)
+            if (currentLetter == TopMark) BuildTopDiscs();   // discos TOP siempre al dia
             List<Album> list = CurrentList();
             int totalPages = Math.Max(1, (list.Count + PageSize - 1) / PageSize);
             if (page < 0) page = 0;
@@ -1784,7 +1784,7 @@ namespace Rocola
             albumView.CancelHandoff();   // cambio de pagina/letra: cancela cualquier giro de relevo en curso
             albumView.Invalidate();
 
-            headerView.Section = RocolaOsSpotifyCatalogoSeccion(currentLetter, (currentLetter == VideoMark) ? "VIDEOS" : (currentLetter == TopMark) ? "LO MAS SONADO" : ("LETRA " + currentLetter));   // ROCOLA OS g47: (XP) headerView.Section = (currentLetter == VideoMark) ? "VIDEOS" : (currentLetter == TopMark) ? "LO MAS SONADO" : ("LETRA " + currentLetter); — la cabecera de la letra de Spotify dice SPOTIFY, como VIDEOS o LO MAS SONADO (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, lo de XP)
+            headerView.Section = (currentLetter == VideoMark) ? "VIDEOS" : (currentLetter == TopMark) ? "LO MAS SONADO" : ("LETRA " + currentLetter);
             headerView.Page = page; headerView.Total = totalPages;
             headerView.Accent = AcentoSeccion();
             headerView.Invalidate();
@@ -1929,8 +1929,6 @@ namespace Rocola
             }
             return null;
         }
-        private static int BarreMiniaturas()
-        { return BarreMiniaturasConPausas(null); }
 
         private static int BarreMiniaturasConPausas(Func<bool> sigue)
         {
@@ -2012,7 +2010,7 @@ namespace Rocola
                             long calidad = MiniaturaCalidadJpeg;   // EN LINUX: ep.Param[0] = new EncoderParameter(Encoder.Quality, MiniaturaCalidadJpeg)
                             Imagenes.GuardaJpeg(thumb, tmp, (int)calidad);   // EN LINUX: thumb.Save(tmp, jpeg, ep): en JPEG con esa calidad (Nativo/Imagenes.cs)
                         }
-                    else RocolaOsGuardaMiniaturaPng(thumb, tmp);   // ROCOLA OS g220: (XP) else thumb.Save(tmp, ImageFormat.Png); // Sin perdida; mismo alfa/aspecto en primera carga y cache. — con Rocola OS la PNG sale con zlib 1 (3 ms en vez de 38, los mismos puntos: RocolaOs/RocolaOs.Caratulas.cs); sin el, Imagenes.GuardaPng como siempre
+                    else Imagenes.GuardaPng(thumb, tmp); // Sin perdida; mismo alfa/aspecto en primera carga y cache.   // EN LINUX: thumb.Save(tmp, ImageFormat.Png)
                     if (File.Exists(destino))
                     {
                         try
@@ -2214,7 +2212,7 @@ namespace Rocola
         // lado (VIDEO -> TOP/#/A... y viceversa): el abecedario es una rueda, nunca se atasca.
         private bool GotoLetter(int dir, bool wrap)
         {
-            string order = RocolaOsSpotifyCatalogoOrden(LetrasOrden);   // ROCOLA OS g46: (XP) string order = LetrasOrden; — REGRESAR+izquierda/derecha tambien llega a la letra de Spotify (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, LetrasOrden)
+            string order = LetrasOrden;
             int n = order.Length;
             int idx = order.IndexOf(currentLetter);
             if (idx < 0) idx = 0;
@@ -2266,10 +2264,10 @@ namespace Rocola
             else desde = SelectedDiscRect(out angDesde);
             transNextFrom = RectangleF.Empty;
 #endif
-            currentAlbum = RocolaOsSpotifyCatalogoEntra(a);   // ROCOLA OS g49: (XP) currentAlbum = a; — entrar a un disco de Spotify sin sus canciones las pide y entran al llegar (RocolaOs/RocolaOs.SpotifyCatalogo.cs; devuelve el mismo disco)
+            currentAlbum = a;
             browsingVideo = (currentLetter == VideoMark);
             bool showVideos = browsingVideo || (a != null && a.TopIsVideo);   // seccion VIDEOS o disco TOP de videos
-            lblAlbum.Text = browsingVideo ? RocolaOsDoradoTitulo(null, AlbumLabel(a) + "   (video)") : RocolaOsDoradoTitulo(a, AlbumLabel(a));   // ROCOLA OS g671: (XP) lblAlbum.Text = browsingVideo ? (AlbumLabel(a) + "   (video)") : AlbumLabel(a); — el disco dorado abierto se titula «★ Lo mejor de ARTISTA» (RocolaOs/RocolaOs.DiscoDorado.cs; los demas, AlbumLabel de XP)
+            lblAlbum.Text = browsingVideo ? (AlbumLabel(a) + "   (video)") : AlbumLabel(a);
             songItems.Clear();
             if (showVideos)
             {
@@ -2764,7 +2762,7 @@ namespace Rocola
             }
             string q = MotorBusqueda.Normaliza(query);
             List<SearchItem> res = new List<SearchItem>();
-            if (q.Length > 0 && !RocolaOsBuscador2Calcula(query, res))   // ROCOLA OS g660: (XP) if (q.Length > 0) — con el buscador nuevo encendido y su indice listo, el motor de RocolaOs/RocolaOs.Buscador2*.cs deja las 40 mejores en res y lo de XP no corre (faltas, como suena, apodos, orden por lo pedido); si no, false y XP bit a bit
+            if (q.Length > 0)
             {
                 // OPTIMIZACION (busqueda): partes derivadas de la consulta calculadas UNA vez por tecla,
                 // no por cada candidato del indice.
@@ -2852,10 +2850,10 @@ namespace Rocola
                 // La tecla siguiente sigue teniendo TODAS las coincidencias para acotar,
                 // no solo las visibles; sus puntos se calculan con la nueva consulta.
             }
-            else { lastMatches = RocolaOsBuscador2Aciertos(); lastQuery = null; lastMatchesApproximate = false; }   // ROCOLA OS g661: (XP) else { lastMatches = null; lastQuery = null; lastMatchesApproximate = false; } — con el motor nuevo, lastMatches queda con todos los aciertos (su Count es el total de la casilla) y lastQuery en null; sin el, null como XP (RocolaOs/RocolaOs.Buscador2Form.cs)
-            CuentaResultados(query, (lastMatches != null ? lastMatches.Count : 0) + RocolaOsLetrasResultados(query, res));   // la casilla del buscador con portadas lo dice   // ROCOLA OS g114: (XP) CuentaResultados(query, lastMatches != null ? lastMatches.Count : 0);   // la casilla del buscador con portadas lo dice — buscar por la letra: lo de Genius delante y lo de la letra de tus MP3 detras, en la misma lista de XP y antes de g40, y la casilla los cuenta (RocolaOs/RocolaOs.Letras.cs; sin ROCOLA_OS o con las dos apagadas, 0 sin tocar res)
-            searchOverlay.Results = RocolaOsSpotifyCatalogoResultados(query, res);   // ROCOLA OS g40: (XP) searchOverlay.Results = res; — con el modo Spotify, sus canciones, discos y artistas como resultados mas de la misma lista, debajo de las primeras de XP (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, res tal cual)
-            RocolaOsBuscador2Vuelca(query); searchOverlay.Invalidate();   // ROCOLA OS g664: (XP) searchOverlay.Invalidate(); — para las pruebas: con ROCOLA_BUSCADOR2_VUELCA=archivo, apunta lo que quedo en la lista de resultados de cada busqueda (tambien sin ROCOLA_OS: la prueba compara la de XP con la del buscador apagado); sin esa variable no hace nada (RocolaOs/RocolaOs.Buscador2Form.cs)
+            else { lastMatches = null; lastQuery = null; lastMatchesApproximate = false; }
+            CuentaResultados(query, lastMatches != null ? lastMatches.Count : 0);   // la casilla del buscador con portadas lo dice
+            searchOverlay.Results = res;
+            searchOverlay.Invalidate();
         }
 
         // El orden en que se ensenan los resultados: primero el que mejor casa, a igualdad antes el artista
@@ -2898,8 +2896,8 @@ namespace Rocola
 
         private void ChooseSearchResult(SearchItem it)
         {
-            if (it == null || RocolaOsSpotifyCatalogoElige(it)) return;   // ROCOLA OS g41: (XP) if (it == null) return; — elegir un resultado de Spotify: la cancion se pide por I6, el disco se abre en la vista de disco, el artista lleva a sus discos (RocolaOs/RocolaOs.SpotifyCatalogo.cs; sin el modo, false)
-            if (RocolaOsLetrasElige(it)) return; MarkSearchActivity();   // ROCOLA OS g115: (XP) MarkSearchActivity(); — la tarjeta «NO ESTA EN LA ROCOLA» de Genius solo lo dice con el aviso del buscador de XP (RocolaOs/RocolaOs.Letras.cs; sin ROCOLA_OS, false)
+            if (it == null) return;
+            MarkSearchActivity();
             if (it.Kind == 3) { GrantSecretCredits(it); return; }
             ApuntaBusqueda(it);   // lo buscado pasa a los atajos del buscador con portadas ("Buscaste: ...")
             if (it.Kind == 2 && it.TrackRef != null)
@@ -2922,7 +2920,6 @@ namespace Rocola
             else if (it.Kind == 0 && it.AlbumRef != null) { CloseSearch(); NavigateToAlbum(it.AlbumRef); }
         }
 
-        private void ShowSearchToast(string msg) { ShowSearchToast(msg, true); }
         private void ShowSearchToast(string msg, bool ok)
         {
             toastKind = ToastKind.Other;   // por defecto NO acumulable; cancion lo re-marca tras llamar

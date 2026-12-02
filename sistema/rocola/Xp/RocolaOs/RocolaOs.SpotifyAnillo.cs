@@ -146,12 +146,6 @@ namespace Rocola
             if (m != null) { try { Volatile.Write(ref *(uint*)(m.Base + OLectorPresente), 0u); } catch { } m.SueltoTick = Environment.TickCount64; retirados.Add(m); }
             // (los retirados se sueltan en el siguiente Mira o al soltar todo)
         }
-        internal void SueltaTodo()
-        {
-            Cierra();
-            foreach (Mapa r in retirados) r.Suelta();
-            retirados.Clear();
-        }
 
         private static void CreaCarpetas(string carpeta)
         {
@@ -222,10 +216,6 @@ namespace Rocola
         internal long Escrito { get { Mapa m = actual; return m == null ? 0 : Volatile.Read(ref L(m.Base, OEscrito)); } }
         internal long Leido { get { Mapa m = actual; return m == null ? 0 : Volatile.Read(ref L(m.Base, OLeido)); } }
         internal int Frecuencia { get { Mapa m = actual; return m == null ? 0 : (int)Volatile.Read(ref U(m.Base, OFrecuencia)); } }
-        internal uint GenFlujo { get { Mapa m = actual; return m == null ? 0 : Volatile.Read(ref U(m.Base, OGenFlujo)); } }
-        internal bool Tapado { get { Mapa m = actual; return m == null || Volatile.Read(ref U(m.Base, OTapado)) != 0; } }
-        internal long LatidoEscritorNs { get { Mapa m = actual; return m == null ? 0 : Volatile.Read(ref L(m.Base, OLatidoEscritor)); } }
-        internal int PidEscritor { get { Mapa m = actual; return m == null ? 0 : (int)Volatile.Read(ref U(m.Base, OPidEscritor)); } }
         internal uint VolumenPedido { get { Mapa m = actual; return m == null ? 0 : Volatile.Read(ref U(m.Base, OVolumenPedido)); } }
         internal long Subdesbordes { get { Mapa m = actual; return m == null ? 0 : Volatile.Read(ref L(m.Base, OSubdesbordes)); } }
         // lo pendiente (sin contar lo que un vaciado ya tiro)

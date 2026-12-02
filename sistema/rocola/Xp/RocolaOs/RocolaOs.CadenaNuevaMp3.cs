@@ -40,7 +40,6 @@ namespace Rocola
         private static int estado;   // 0 sin probar, 1 libmpg123 en coma flotante, -1 NLayer
         private static readonly object candado = new object();
         internal static string Motor { get { return Lista() ? "libmpg123 (coma flotante)" : "NLayer (coma flotante)"; } }
-        internal static bool ConMpg123 { get { return Lista(); } }
         private static bool Lista()
         {
             if (estado != 0) return estado > 0;
@@ -162,7 +161,6 @@ namespace Rocola
 
     internal static class RocolaOsGapless
     {
-        internal const int ExtraMaximo = 4608;
         internal const int CrcMaloRetraso = 576;   // (1-12-2026) con el CRC de la etiqueta LAME mal solo vale el retraso de fabrica de LAME (576 muestras: el de todas sus versiones, y el que escribe ffmpeg con LAME)
 
         // ¿el cuadro que empieza en b[i] es una cabecera (Xing, Info o VBRI) en vez de musica?

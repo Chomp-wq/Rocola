@@ -30,12 +30,10 @@ namespace Rocola
         private static readonly int[] eqDuenoBillar = new int[EcualizadorDueno.Bandas];
 
         // El modo del ecualizador: el billar guardado (no el que «Comparar a ciegas» cambia en vivo).
-        internal bool EqDuenoModoBillar { get { return localAuto; } }   // ROCOLA OS g603: (XP) internal bool EqDuenoModoBillar { get { return LocalAutoAGuardar; } } — el ecualizador del dueno con la cadena nueva (la etapa de la cadena de XP, su margen por cancion y lo fijo del local y del billar viejo se borraron el 28-11-2026)
+        internal bool EqDuenoModoBillar { get { return LocalAutoAGuardar; } }
         private int[] EqDuenoArreglo(bool billar) { return billar ? eqDuenoBillar : eqDuenoNormal; }
 
         internal int[] EqDuenoMedios(bool billar) { return (int[])EqDuenoArreglo(billar).Clone(); }
-        // Con «Escuchar sin el ecualizador» puesto, lo que se pide a la cadena es todo en 0 (las memorias no se tocan).
-        internal int[] EqDuenoPuesto() { return EqDuenoSinPuesto ? new int[EcualizadorDueno.Bandas] : EqDuenoMedios(EqDuenoModoBillar); }
         internal double EqDuenoDb(bool billar, int banda) { return banda < 0 || banda >= EcualizadorDueno.Bandas ? 0.0 : EqDuenoArreglo(billar)[banda] * 0.5; }
 
         // ---- ESCUCHAR SIN EL ECUALIZADOR (E1, 17-11-2026): una herramienta de la hoja, no se guarda ----
@@ -76,7 +74,7 @@ namespace Rocola
         // La frecuencia de muestreo con la que se calculan las curvas: la de la salida, o 44,1 kHz si aun no suena nada.
         private int EqDuenoTasa()
         {
-            return 44100;   // la cadena nueva sale siempre a 44,1 kHz   // ROCOLA OS g604: (XP) return frecuenciaSalida > 0 ? frecuenciaSalida : 44100; — el ecualizador del dueno con la cadena nueva (la etapa de la cadena de XP, su margen por cancion y lo fijo del local y del billar viejo se borraron el 28-11-2026)
+            return frecuenciaSalida > 0 ? frecuenciaSalida : 44100;
         }
 
         internal double[] EqDuenoRespuesta(bool billar, double[] hz) { return EcualizadorDueno.Respuesta(EqDuenoArreglo(billar), EqDuenoTasa(), hz); }

@@ -348,8 +348,6 @@ namespace Rocola
         // si); sin ROCOLA_OS o con el cielo apagado, false: las de XP
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool RocolaOsSinNebulosas() { return RocolaOs.Activo && RocolaOsCielo.Va && RocolaOsCielo.SinNebulosas; }
-        // (para los grupos) lo de XP que suelen necesitar
-        internal float RocolaOsHorizonteXp { get { return auCuadro.BaseY - AurLineaAlza; } }
         internal GpuStarfield RocolaOsEstrellas { get { return stars; } }
     }
 

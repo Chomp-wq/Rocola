@@ -254,11 +254,6 @@ namespace Rocola
         private double uiSubidaMs, uiBotSubidaMs;
         internal const double TeselasQuieta = 300;           // ms sin cambios antes de sacar las teselas de la interfaz
         internal const int LadoTeselaUi = 16;                // la interfaz va texel a pixel: teselas de 16 x 16 pixeles
-        private static TeselasVisibles TeselasQuietas(SKBitmap b, int w, int h, double subidaMs)   // EN LINUX: un SKBitmap (la interfaz)
-        {
-            if (b == null || b.Width != w || b.Height != h || AhoraMs() - subidaMs < TeselasQuieta) return null;
-            return TeselasVisibles.De(b, LadoTeselaUi, false);
-        }
 
         private TeselasVisibles TeselasEnPasos(ref TrabajoTeselas trabajo, SKBitmap b, int w, int h, double subidaMs)   // EN LINUX: un SKBitmap (el de GetUi y GetUiBot de D3D9Star.cs)
         {

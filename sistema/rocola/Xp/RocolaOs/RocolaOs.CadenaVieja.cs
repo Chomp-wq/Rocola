@@ -26,7 +26,6 @@ namespace Rocola
         internal const string Archivo = "rocola_cadena_vieja.txt";
         internal const int ListaPapelera = 2;   // la version de las listas de abajo (1: fase 1; 2: fase 2, lo del repaso de XP borrado)
         internal const string CarpetaIa = "papelera-cadena-vieja";
-        internal const int DiasIa = 30;
         // LISTA 1 (fase 1): de la carpeta de datos de rocola-xp, lo que la cadena nueva ya no lee (los patrones con «*» van dentro de su carpeta)
         internal static readonly string[] Lista1 =
         {

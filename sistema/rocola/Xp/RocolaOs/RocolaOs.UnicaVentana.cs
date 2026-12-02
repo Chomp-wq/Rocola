@@ -121,7 +121,6 @@ namespace Rocola
             internal List<UnicaTarjeta> Tarjetas = new List<UnicaTarjeta>();
             internal UnicaVisor Visor { get { return visor; } }
             internal Grupo Cont { get { return cont; } }
-            internal int Seccion { get { return sec; } }
             internal string HojaAbierta { get { return pila.Count > 0 ? pila[pila.Count - 1] : null; } }
             internal List<string> LucesTexto = new List<string>();
             internal string TituloActual { get { return lTit.Text; } }

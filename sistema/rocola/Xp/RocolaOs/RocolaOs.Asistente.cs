@@ -132,7 +132,6 @@ namespace Rocola
 
         private bool RocolaOsAsEnPared { get { return currentLetter == RocolaOsSpotifyParedMarca && rocolaOsSpPared != null && !EnDisco && !searchOpen; } }
         private bool RocolaOsAsEnDiscoSpotify { get { return EnDisco && !searchOpen && RocolaOsEsSpotify(currentAlbum); } }
-        private bool RocolaOsAsEnLetra { get { return currentLetter == RocolaOsSpotifyMarca && !EnDisco && !searchOpen; } }
         // el disco elegido en la pared que se mira (sin pedir nada: g52 pide, esto solo mira)
         private Album RocolaOsAsElegidoEnPared()
         {

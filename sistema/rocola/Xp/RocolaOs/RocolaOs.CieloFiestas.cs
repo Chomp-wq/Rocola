@@ -153,8 +153,6 @@ namespace Rocola
         internal static readonly RocolaOsFiesta Guadalupana = F("guadalupana", "Guadalupana", new[] { Azul, Rosa }, "rosas", "horizonte", "12 de diciembre: las mañanitas a la Virgen");
         internal static readonly RocolaOsFiesta Posadas = F("posadas", "Posadas", new[] { Naranja, Oro }, "farolitos_luces", "horizonte", "Posadas: ¡pon la canción de la fiesta!");
         internal static readonly RocolaOsFiesta Navidad = F("navidad", "Navidad", new[] { Rojo, Verde, Oro }, "luces", "horizonte", "Feliz Navidad: pon tu canción favorita");
-        internal static readonly RocolaOsFiesta[] Todas = { AnioNuevo, Reyes, Candelaria, Amor, Bandera, Mujer, Nino, Madres, Padre, Independencia, Muertos,
-            Revolucion, SantaCecilia, Guadalupana, Posadas, Navidad };
         internal static readonly TimeSpan GritoHora = new TimeSpan(23, 0, 0);   // los fuegos del Grito: el 15-9 a las 23:00
         internal const int CuentaAnioNuevo = 10;                                // y los de Ano Nuevo: el 1-1 a las 00:00, tras 10 s de cuenta
         internal const int FuegosMinutos = 4;                                   // los fuegos duran 4 minutos (§6)

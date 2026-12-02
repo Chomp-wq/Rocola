@@ -259,7 +259,6 @@ namespace Rocola
         private static string metarFallo = "";
         private static RocolaOsClima climaOm;                         // el ultimo de Open-Meteo (el relleno del METAR)
         private static long metarPedidos;
-        internal static long MetarPedidos { get { return Interlocked.Read(ref metarPedidos); } }
 
         // LAS COORDENADAS EXACTAS DEL BAR (bar_lat= y bar_lon= de rocola_os.txt): las dos y validas, o no hay
         internal static bool CoordenadasDelBar(out double lat, out double lon)
@@ -267,18 +266,6 @@ namespace Rocola
             lat = lon = 0;
             return RocolaOsMetar.Coordenada(RocolaOs.Ajuste("bar_lat"), 90, out lat) && RocolaOsMetar.Coordenada(RocolaOs.Ajuste("bar_lon"), 180, out lon) && !(lat == 0 && lon == 0)
                 && (RocolaOs.Ajuste("bar_lat") ?? "").Trim().Length > 0 && (RocolaOs.Ajuste("bar_lon") ?? "").Trim().Length > 0;
-        }
-        // DE DONDE SALE EL LUGAR, para la hoja
-        internal static string FuenteLugar()
-        {
-            double la, lo;
-            if (CiudadForzada != null) return "variable de prueba ROCOLA_CIUDAD";
-            if (CoordenadasDelBar(out la, out lo)) return "coordenadas del bar";
-            int c = CiudadElegida;
-            if (c > 0) return "ciudad de la lista: " + RocolaOsCiudades.Nombres[c] + " (el centro de la ciudad)";
-            RocolaOsLugar g = Lugar;
-            if (g != null) return "por internet: " + (g.Ciudad.Length > 0 ? g.Ciudad : "?") + " (aproximado)";
-            return "todavía no se sabe (se usa la Ciudad de México)";
         }
         // DE DONDE SALE EL CLIMA QUE SE VE y que tan viejo es, para la hoja
         internal static string FuenteClima(RocolaOsClima c, DateTime utcAhora)

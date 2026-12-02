@@ -114,7 +114,7 @@ namespace Rocola
         // Abre y reproduce un video en el reproductor de la derecha (lo llama PlayNext).
         private int VideoVolumeFor(string path)
         {
-            double v = videoVol;   // ROCOLA OS g605: (XP) double v = VideoBase(); — los videos sin la regla del nivelado de XP (se borro el 28-11-2026): los mide ffmpeg y los nivela la salida nueva; sin medir, la perilla fija de XP con la noche
+            double v = VideoBase();
             // EL MODO NOCHE, AQUI FUERA (y no en MasterLin): la rama del video medido se salta la ganancia general, y esos videos -la
             // mayoria- seguirian a todo volumen a las tres de la manana. Desde el 20-11-2026 (NV5a) a la perilla del reproductor se le aplican
             // los MISMOS dB que a la musica (FactorVideoNoche: antes, el % del deslizador tal cual), siguiendo la rampa, y de madrugada la
@@ -171,7 +171,7 @@ namespace Rocola
                 int vol0 = VideoVolumeFor(path);
                 video.Volumen = vol0;   // EN LINUX: settings.volume (y settings.autoStart = true: Carga empieza a tocar en cuanto abre, como el WMP con autoStart)
                 videoVolSet = vol0;
-                RocolaOsNocheVideo(video); video.Carga(path);   // con autoStart=true deberia arrancar solo   // EN LINUX: URL = path   // ROCOLA OS g102: (XP) video.Carga(path); — de noche, a mpv el mismo estante de graves y el mismo corte del grave que a la musica, con el avance del momento, al empezar cada video (NV5b; RocolaOs/RocolaOs.NocheVideo.cs); sin Rocola OS o con «noche_video» apagada, lo de XP
+                video.Carga(path);   // con autoStart=true deberia arrancar solo   // EN LINUX: URL = path
                 try { video.Toca(); } catch { }   // empujon explicito: autoStart no siempre engancha al instanciar el ActiveX   // EN LINUX: controls.play()
 
                 videoOn = true;
@@ -573,7 +573,7 @@ namespace Rocola
         // actual reconstruyendo de verdad (su puerta interna deja intactos los archivos ya completos).
         private bool MejActivo()
         {
-            return false;   // (el DSEE que reconstruia en la cadena de XP se borro el 28-11-2026: el letrero ya no sale)   // ROCOLA OS g606: (XP) return DseeEfectivo && nowPlaying != null && !nowPlaying.IsVideo && sp != null && sp.Mejorando; — sin el letrero MEJORADA de la cadena de XP (se borro el 28-11-2026)
+            return DseeEfectivo && nowPlaying != null && !nowPlaying.IsVideo && sp != null && sp.Mejorando;
         }
 
         // Parte "Reproduciendo: <titulo>" en HASTA DOS lineas y coloca el letrero "MEJORADA" justo despues de
@@ -742,7 +742,7 @@ namespace Rocola
                 Point ultimoMouseGpu = new Point(-10000, -10000);
                 PantallaRocola.OyeRaton(gpuPanel, AvisoRaton.Mueve, delegate(Raton mouse) {   // EN LINUX: gpuPanel.MouseMove += delegate(object senderMouse, MouseEventArgs mouse): el evento MouseMove del panel, por la pantalla (Nativo/PantallaRocola.Vistas.cs: lo avisa la pantalla despues de su Raton, donde WinForms lanza el evento: Control.OnMouseMove)
                     if (Math.Abs(mouse.X - ultimoMouseGpu.X) + Math.Abs(mouse.Y - ultimoMouseGpu.Y) < 4) return;
-                    ultimoMouseGpu = new Point(mouse.X, mouse.Y); RocolaOsRatonMueve(lastInput, lastInput = DateTime.Now); gpuPanel.IdleExpandTarget = false;   // EN LINUX: mouse.Location (MouseEventArgs.Location: new Point(X, Y))   // ROCOLA OS g438: (XP) ultimoMouseGpu = new Point(mouse.X, mouse.Y); lastInput = DateTime.Now; gpuPanel.IdleExpandTarget = false; — el raton que solo se mueve no quita «Ver como se veria» del cielo (RocolaOs/RocolaOs.Cielo.cs, RocolaOsRatonMueve); lastInput se pone igual que en XP
+                    ultimoMouseGpu = new Point(mouse.X, mouse.Y); lastInput = DateTime.Now; gpuPanel.IdleExpandTarget = false;   // EN LINUX: mouse.Location (MouseEventArgs.Location: new Point(X, Y))
                     AsistenteMueveRaton(new Point(mouse.X, mouse.Y));   // EN LINUX: mouse.Location
                 });   // EN LINUX: }; (el cierre de PantallaRocola.OyeRaton)
                 PantallaRocola.OyeRaton(gpuPanel, AvisoRaton.Abajo, delegate {   // EN LINUX: gpuPanel.MouseDown += delegate {...}: el evento MouseDown del panel, por la pantalla (Control.OnMouseDown)
@@ -1189,7 +1189,7 @@ namespace Rocola
                     DrawCtrlOverlay(g, suave, ajuste, copia, filtro, medio, helpBar);   // instrucciones ARRIBA tambien dentro del disco (guian al usuario, como en software)   // EN LINUX: con el lienzo y su estado
                     int gs = g.Save();   // INTERIOR DE DISCO: etiqueta + lista + barra de paginas (el cubo grande lo pone la GPU)   // EN LINUX: GraphicsState gs = g.Save(): la cuenta del lienzo
                     g.Translate(panelSongs.Left, panelSongs.Top);   // los controles del disco son hijos de panelSongs   // EN LINUX: g.TranslateTransform
-                    DrawLabelOverlay(g, ajuste, copia, medio, lblAlbum); RocolaOsDoradoSubtitulo(g, ajuste, copia, medio);   // EN LINUX: con el lienzo y lo que pesa del estado en el texto   // ROCOLA OS g678: (XP) DrawLabelOverlay(g, ajuste, copia, medio, lblAlbum);   // EN LINUX: con el lienzo y lo que pesa del estado en el texto — el renglon de debajo del titulo del disco dorado abierto (RocolaOs/RocolaOs.DiscoDorado.cs; los demas discos, nada)
+                    DrawLabelOverlay(g, ajuste, copia, medio, lblAlbum);   // EN LINUX: con el lienzo y lo que pesa del estado en el texto
                     if (FastSongGlass) { /* vidrio, pagina y fila: texturas independientes */ }
                     else if (cancionesTransparentes && songList != null)
                     {
@@ -1488,7 +1488,7 @@ namespace Rocola
                     }
                 }
             }
-            n = FillGuiaRojoGlows(buf, RocolaOsDoradoHalos(buf, n));   // ROCOLA OS g672: (XP) n = FillGuiaRojoGlows(buf, n); — los halos del disco dorado: un resplandor que late y un destello que cruza la primera casilla de la pared de un artista del buscador (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; sin el disco dorado, n tal cual)
+            n = FillGuiaRojoGlows(buf, n);
             // Atenuar tambien los halos de los controles, no los de la cancion
             // actual. Se aplica al alfa, sin invalidar ni rehornear la interfaz.
             if (gpuPanel != null)
@@ -1612,7 +1612,7 @@ namespace Rocola
                 if (headerView != null)
                 {
                     Color acCab = headerView.Accent;   // a una local: es un tipo por valor dentro de un Control
-                    sb = Mix(sb, RocolaOsParedGenerosFirma(headerView.Section)); sb = Mix(sb, headerView.Page);   // ROCOLA OS g93: (XP) sb = Mix(sb, headerView.Section); sb = Mix(sb, headerView.Page); — devuelve la misma cadena; solo mide lo que tarda cada cuadro con la pared delante (RocolaOs/RocolaOs.ParedGeneros.cs)
+                    sb = Mix(sb, headerView.Section); sb = Mix(sb, headerView.Page);
                     sb = Mix(sb, headerView.Total); sb = Mix(sb, acCab.ToArgb());
                 }
                 sb = Mix(sb, lblStatus != null ? lblStatus.Text : "");
@@ -1776,7 +1776,7 @@ namespace Rocola
             StopCoverReaders();
 #endif
             preScanStop = true;   // que el pre-analisis suelte el archivo y termine
-            unchecked { durScanGen++; }   // ROCOLA OS g607: (XP) unchecked { preScanGen++; durScanGen++; } — sin el repaso de fondo de XP (se borro el 28-11-2026)
+            unchecked { preScanGen++; durScanGen++; }
             DisposePlaybackNow();
             SueltaLookahead();   // el lector que esperaba a la siguiente: se suelta el archivo al cerrar
             GuardaTodoAlCerrar();

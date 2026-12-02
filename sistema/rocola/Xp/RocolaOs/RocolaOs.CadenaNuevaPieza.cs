@@ -40,7 +40,6 @@ namespace Rocola
         internal char Cadena = 'A';                 // 'A' (la normal) o 'B' (la del billar)
         internal string Ruta;                       // la de la cancion (o «spotify:track:ID»)
         internal int Tasa;                          // la de lo que entra a las piezas (la de la cancion)
-        internal const int Canales = 2;             // siempre dos (un MP3 mono llega como dos canales iguales)
         internal bool Midiendo;                     // en la medida (hilo de fondo, sin la pantalla): ni el estado de XP ni nada de la pantalla
         internal RocolaOsMedidaNueva Medida;        // lo medido de esta cancion con esta cadena (null: aun no; suena con la estimacion)
         // LOS ARREGLOS FIJOS (decididos por la medida: RocolaOsMedidaNueva.Arreglos; sin medida, ninguno)

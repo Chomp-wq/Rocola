@@ -44,36 +44,6 @@ namespace Rocola
         // (Es la regla de siempre; en pruebas/buscacosto.cs esta escrita como "Se midio, y NO PAGA".)
         private const double RuidoMs = 0.20;
 
-        // ---------------------------------------------------------------------------------------------
-        //  QUE BAJAR DE NIVEL, Y CUANDO PARAR
-        // ---------------------------------------------------------------------------------------------
-        //  Esta funcion es la que decide, y esta aparte del resto A PROPOSITO: no toca pantalla, no toca
-        //  ajustes y no sabe que es una estrella. Recibe numeros -lo que ahorra cada escalon de cada
-        //  efecto y lo que cuesta un cuadro del peor escenario- y devuelve en que NIVEL queda cada uno.
-        //  Asi se puede comprobar de verdad (pruebas/banco.cs le da costes de mentira y mira si decide
-        //  bien), que con algo que solo se pudiera probar delante de una tarjeta grafica no habria manera.
-        //
-        //  DOS REGLAS, Y LAS DOS IMPORTAN:
-        //   - El orden lo manda el NUMERO: en cada vuelta se da el escalon que mas ahorra de los que
-        //     quedan disponibles.
-        //   - NO SE SALTA EL ESCALON DE EN MEDIO. Aunque el segundo escalon de una cosa ahorrase muchisimo,
-        //     para llegar a el hay que dar antes el primero. Ir de alto a bajo de una es afear la rocola el
-        //     doble de lo que hacia falta.
-        //
-        //  Y se para en cuanto la cuenta pasa de la meta: bajar de mas es tan malo como no bajar.
-        // ---------------------------------------------------------------------------------------------
-        private static int[] ProponeEscalones(double[] aMedio, double[] aBajo, double msPeor, int meta, out double msFinal)
-        {
-            if (meta <= 0)
-            {
-                msFinal = msPeor;
-                int n0 = (aMedio == null) ? 0 : aMedio.Length;
-                int[] todos = new int[n0];
-                for (int i = 0; i < n0; i++) todos[i] = NivAlto;
-                return todos;
-            }
-            return ProponeEscalonesMs(aMedio, aBajo, msPeor, 1000.0 / meta, out msFinal);   // los ms por cuadro de la meta
-        }
         // Lo mismo con la meta ya en ms por cuadro (el medidor la pide con margen: ver ObjetivoMs).
         private static int[] ProponeEscalonesMs(double[] aMedio, double[] aBajo, double msPeor, double objetivo, out double msFinal)
         {
@@ -667,7 +637,7 @@ namespace Rocola
             m.Pedidos = gpuPanel.PedidosPorCuadro; m.Envios = gpuPanel.EnviosPorCuadro; m.Pantallas = gpuPanel.PantallasPorCuadro;
             m.SinEspera = gpuPanel.SinEspera;
             Diag("medida " + m.Nombre + ": p95=" + m.P95Cuadro.ToString("0.0") + " p99=" + m.P99Cuadro.ToString("0.0")
-                + " max=" + m.MaxCuadro.ToString("0.0") + " ms"   // ROCOLA OS g608: (XP) + " max=" + m.MaxCuadro.ToString("0.0") + " ms; repaso_pendiente=" + System.Threading.Thread.VolatileRead(ref preScanLeft) — sin el repaso de fondo de XP (se borro el 28-11-2026)
+                + " max=" + m.MaxCuadro.ToString("0.0") + " ms; repaso_pendiente=" + System.Threading.Thread.VolatileRead(ref preScanLeft)
                 + "; miniaturas_pendientes=" + minisPendientes);
             return m;
         }

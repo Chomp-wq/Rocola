@@ -72,7 +72,6 @@ namespace Rocola
         private IntPtr verticesGpu;
         private int verticesCap, verticesPos;
         private bool verticesSinSoporte;
-        private bool verticesSoftware;
         // Calibracion sobre dibujos reales, sin dibujos extra ni limite de FPS/CPU.
         private int verticesModo, verticesPruebaTris, verticesPruebas;
         private long verticesUpTicks, verticesVbTicks;
@@ -129,7 +128,6 @@ namespace Rocola
         // imitada la ranura 9 puede no existir). Si falla alguna vez, se apaga. 20-10-2026: no se ha medido en una tarjeta de verdad.
         private bool preLoadOk;
         internal int PreCargas;
-        internal bool PreLoadHabilitado { get { return preLoadOk; } set { preLoadOk = value; } }   // las pruebas
         public bool PreloadTexture(IntPtr tex)
         {
             if (CintaTarjeta.Graba && CintaTarjeta.Fuera) return CintaTarjeta.PreloadTexture(this, tex);   // (pruebas: ROCOLA_CINTA, Nativo/CintaTarjeta.cs)
@@ -151,10 +149,6 @@ namespace Rocola
 
         public int BufAncho { get { return bufAncho; } }   // EN LINUX: (antes BackBufferWidth)
         public int BufAlto { get { return bufAlto; } }   // EN LINUX: (antes BackBufferHeight)
-        // Quien esta dibujando, para el diagnostico y para las pruebas. El gemelo de Linux contesta aqui el
-        // nombre de la tarjeta y la version de OpenGL, que alli hace falta para saber si esta dibujando la
-        // tarjeta de verdad o el procesador haciendose pasar por ella.
-        public string Quien { get { return "Direct3D 9"; } }
 
         // REHACE EL BUFFER DE DIBUJO al tamano nuevo de la ventana.
         //
@@ -1223,7 +1217,7 @@ namespace Rocola
         // El degradado del cielo tal cual, a la pantalla (o, a tamano completo, a la imagen que lo guarda: PerformanceGpu.cs).
         internal void CieloDirecto(int w, int h, float midY, uint cTop, uint cMid, uint cBot, bool sinLoTapado)
         {
-            if (RocolaOsPintaCielo(w, h, midY, cTop, cMid, cBot, 0f, sinLoTapado)) { } else if (CieloSuave)   // ROCOLA OS g121: (XP) if (CieloSuave)   // C1: doce franjas; las que quedan bajo el estado opaco no se mandan (PulidoGpu.cs) — los colores del cielo (directo): con DN1 de dia (o un tinte de otro grupo) el degradado lo pinta Rocola OS; si no, false y XP pinta el suyo (RocolaOs.CieloEnchufes.cs, RocolaOs.CieloDia.cs)
+            if (CieloSuave)   // C1: doce franjas; las que quedan bajo el estado opaco no se mandan (PulidoGpu.cs)
                 DibujaCieloSuave(CieloSuaveVisible(ArmaCieloSuave(w, h, midY, cTop, cMid, cBot, 0f), sinLoTapado ? EstrellasTapadasDesde : 0f));
             else
             {
@@ -1330,10 +1324,10 @@ namespace Rocola
         internal int EstrellasEnviadas, EstrellasOmitidas;
         private int BuildStarVerts(Tarjeta.Vtx[] buf, float[] xs, float[] ys, float[] ph, float[] spd, float[] sz, int[] kd, int[] fm, uint[] col, int n, double t, float fade, float pulse, float[] dx, float[] dy, float w, float h)
         {
-            int vi = 0; if (RocolaOsEstrellasAlfa0()) return 0;   // ROCOLA OS g612: (XP) int vi = 0; — con DN4 de dia (la luz de estrellas en 0) todas las estrellas salen con alfa 0: no se arma ni se manda nada (como XP con el patron que ya se desvanecio, FadeMinimo); false sin ROCOLA_OS
+            int vi = 0;
             HazAire();   // se rehace SOLO si se toco la perilla; si no, es comparar dos numeros
             float aireEsc = (h > 0f) ? (AireN / h) : 0f;   // de altura en pixeles a banda de la tabla del aire
-            float f255 = fade * RocolaOsBrilloEstrellas() * 255f;   // ROCOLA OS g126: (XP) float f255 = fade * 255f;                      // el entrecruzado y el paso a niveles, de una vez — el brillo de las estrellas de XP por la fase del dia (DN1; con DN4, 1); sin ROCOLA_OS o de noche, por 1f (el mismo numero)
+            float f255 = fade * 255f;                      // el entrecruzado y el paso a niveles, de una vez
             for (int i = 0; i < n; i++)
             {
                 int k = kd[i];   // 0 polvo, 1 mediana, 2 grande: manda la deriva Y el latido
@@ -1361,7 +1355,7 @@ namespace Rocola
                 // que guardarlo en double no gana ni un decimal y arrastra toda la cuenta a double para nada.
                 // El double que importa es el del RELOJ, que es lo que entra ahi dentro.
                 float tw = Titileo(t * spd[i] + ph[i]);
-                float br = (AireP[b] + tw * AireQ[b]) * f255 * RocolaOsBrilloEstrella(xs, i, x, y, k);   // ROCOLA OS g127: (XP) float br = (AireP[b] + tw * AireQ[b]) * f255; — el brillo de cada estrella (DN4 se encienden de una en una, DN6 y CL1 tras las nubes: clientes RocolaOsCieloEstrella); sin ROCOLA_OS o sin clientes, por 1f
+                float br = (AireP[b] + tw * AireQ[b]) * f255;
                 if (!(br > 0f)) br = 0f;   // con el titileo muy agrandado el valle se pasaria de rosca; y el "!" atrapa el NaN
                 uint a = (uint)(int)br; if (a > 255) a = 255;   // por entero: el mismo numero sin la conversion lenta
                 uint rgb = col[i], gb = AireGB[b];
@@ -1402,7 +1396,7 @@ namespace Rocola
                 if (libre < 0) { libre = 0; for (int i = 1; i < ranuras; i++) if (shoots[i].Life < shoots[libre].Life) libre = i; }
                 Form1.TiraFugazFestejo(srnd, w, h, out shoots[libre].X, out shoots[libre].Y, out shoots[libre].VX, out shoots[libre].VY,
                                        out shoots[libre].MaxLife, out shoots[libre].Wdt, out shoots[libre].Tail);
-                shoots[libre].Life = shoots[libre].MaxLife; shoots[libre].Col = RocolaOsColorFestejo(Form1.FestejoColor);   // ROCOLA OS g139: (XP) shoots[libre].Life = shoots[libre].MaxLife; shoots[libre].Col = Form1.FestejoColor; — el color de la fugaz de festejo de XP: el de la fecha (FI3), confeti (FI6) (clientes RocolaOsCieloFugaz); sin ROCOLA_OS, el dorado de XP
+                shoots[libre].Life = shoots[libre].MaxLife; shoots[libre].Col = Form1.FestejoColor;
                 shoots[libre].Nace = false; shoots[libre].On = true;
             }
             float lluvia = LluviaAhora;   // 0 fuera de las fechas: todo como siempre
@@ -1432,7 +1426,7 @@ namespace Rocola
                         // paleta de siempre.
                         shoots[i].Col = gorda ? ((srnd.Next(2) == 0) ? 0x00FFFFFFu : 0x00FFE6A0u)
                                               : shootPal[srnd.Next(shootPal.Length)];
-                        shoots[i].Col |= RocolaOsMarcaAzar(); break;   // ROCOLA OS g301: (XP) break; — marca la fugaz al azar en el bit 31 de su color (XP solo mira los 24 de abajo) para que g300 la distinga de la de festejo; 0 sin ROCOLA_OS
+                        break;
                     }
             }
             int vi = 0;
@@ -1442,17 +1436,17 @@ namespace Rocola
                 Shoot s = shoots[i];
                 float k = s.Life / s.MaxLife; if (k < 0f) k = 0f;
                 if (s.Nace) { float edad = s.MaxLife - s.Life; if (edad < 0.15f) k *= Math.Max(0f, edad / 0.15f); }   // la de la lluvia entra suave
-                uint la = (uint)(230 * k * dim * RocolaOsFugazAzar(s.Col)); if (la > 255) la = 255;   // fugaz atenuada mientras se navega con musica   // ROCOLA OS g300: (XP) uint la = (uint)(230 * k * dim); if (la > 255) la = 255;   // fugaz atenuada mientras se navega con musica — DN4: las fugaces al azar de XP se atenuan con la luz de estrellas (de dia no se ven); la de festejo y todo sin ROCOLA_OS, por 1f (el mismo numero)
+                uint la = (uint)(230 * k * dim); if (la > 255) la = 255;   // fugaz atenuada mientras se navega con musica
                 float tailX = s.X - s.VX * s.Tail, tailY = s.Y - s.VY * s.Tail;   // estela de largo variado
                 float len = (float)Math.Sqrt(s.VX * s.VX + s.VY * s.VY);
                 float nx = (len > 0.001f) ? s.VX / len : 1f, ny = (len > 0.001f) ? s.VY / len : 0f;
                 float ox = -ny * s.Wdt, oy = nx * s.Wdt;   // perpendicular (medio ancho variado)
                 uint rgb = s.Col & 0x00FFFFFF;
-                uint headC = (la << 24) | rgb, tailC = RocolaOsColaFugaz(s.Col, rgb, 0), tailD = RocolaOsColaFugaz(s.Col, rgb, 1);   // estela: brillante en cabeza -> transparente en cola   // ROCOLA OS g340: (XP) uint headC = (la << 24) | rgb, tailC = rgb;   // estela: brillante en cabeza -> transparente en cola — la estela de la fugaz de festejo parte de la cabeza (su color) y se abre hacia dos colores de la fecha (FI3, RocolaOs.CieloFiesta.cs); sin ROCOLA_OS o sin marca, el mismo color
+                uint headC = (la << 24) | rgb, tailC = rgb;   // estela: brillante en cabeza -> transparente en cola
                 VShoot(shootV, vi + 0, s.X + ox, s.Y + oy, headC); VShoot(shootV, vi + 1, s.X - ox, s.Y - oy, headC); VShoot(shootV, vi + 2, tailX - ox, tailY - oy, tailC);
-                VShoot(shootV, vi + 3, s.X + ox, s.Y + oy, headC); VShoot(shootV, vi + 4, tailX - ox, tailY - oy, tailC); VShoot(shootV, vi + 5, tailX + ox, tailY + oy, tailD);   // ROCOLA OS g341: (XP) VShoot(shootV, vi + 3, s.X + ox, s.Y + oy, headC); VShoot(shootV, vi + 4, tailX - ox, tailY - oy, tailC); VShoot(shootV, vi + 5, tailX + ox, tailY + oy, tailC); — el otro lado de la estela lleva el segundo color de la fecha (FI3); sin ROCOLA_OS o sin marca, tailD es tailC
+                VShoot(shootV, vi + 3, s.X + ox, s.Y + oy, headC); VShoot(shootV, vi + 4, tailX - ox, tailY - oy, tailC); VShoot(shootV, vi + 5, tailX + ox, tailY + oy, tailC);
                 vi += 6;
-                uint hc = (Math.Min(255u, la + (uint)(40f * RocolaOsFugazAzar(s.Col))) << 24) | rgb; float hs = 0.9f + s.Wdt;   // cabeza brillante, tamaño segun grosor   // ROCOLA OS g303: (XP) uint hc = (Math.Min(255u, la + 40u) << 24) | rgb; float hs = 0.9f + s.Wdt;   // cabeza brillante, tamaño segun grosor — DN4: el punto de la cabeza de la fugaz (alfa +40) tambien baja con la luz de estrellas; con 1f, 40u exacto
+                uint hc = (Math.Min(255u, la + 40u) << 24) | rgb; float hs = 0.9f + s.Wdt;   // cabeza brillante, tamaño segun grosor
                 VShoot(shootV, vi + 0, s.X - hs, s.Y - hs, hc); VShoot(shootV, vi + 1, s.X + hs, s.Y - hs, hc); VShoot(shootV, vi + 2, s.X + hs, s.Y + hs, hc);
                 VShoot(shootV, vi + 3, s.X - hs, s.Y - hs, hc); VShoot(shootV, vi + 4, s.X + hs, s.Y + hs, hc); VShoot(shootV, vi + 5, s.X - hs, s.Y + hs, hc);
                 vi += 6;
@@ -2245,12 +2239,12 @@ namespace Rocola
             trasCielo = delegate
             {
                 aurDibujada = false;
-                if (!cieloMedioEsteCuadro) DibujaNieblas(); RocolaOsCapa(RocolaOsCieloCapa.TrasNieblas);   // ROCOLA OS g130: (XP) if (!cieloMedioEsteCuadro) DibujaNieblas();   // si no, ya van en la imagen intermedia (PerformanceGpu.cs) — la capa entre el cielo (con sus nebulosas) y la aurora: el sol (DN2), las nubes (DN6/CL1); sin ROCOLA_OS no hace nada
-                if (auCuadro.Has) { DrawAurora(auCuadro); DibujaReflejoAurora(); } RocolaOsCapa(RocolaOsCieloCapa.TrasAurora);   // ROCOLA OS g131: (XP) if (auCuadro.Has) { DrawAurora(auCuadro); DibujaReflejoAurora(); } — la capa delante de la raya del horizonte, bajo todo lo demas: adornos de fiesta (FI2), neblina (CL4); sin ROCOLA_OS no hace nada
+                if (!cieloMedioEsteCuadro) DibujaNieblas();   // si no, ya van en la imagen intermedia (PerformanceGpu.cs)
+                if (auCuadro.Has) { DrawAurora(auCuadro); DibujaReflejoAurora(); }
                 if (!granoUnidoEsteCuadro && !capaUnicaEsteCuadro) DibujaRuido();   // si no, va con la vineta: en una pasada, o en el cielo (G2)
             };
             cieloBase = CieloMedioBase;
-            trasEstrellas = delegate { if (!RocolaOsLuna()) DibujaLunaCielo(); DibujaLuna(); };   // ROCOLA OS g132: (XP) trasEstrellas = delegate { DibujaLunaCielo(); DibujaLuna(); };   // la luna del cielo, lejos; la estrella, delante — la luna: la de XP o la de quien la tome (DN3), y la capa con la luna (las nubes delante de ella, CL1); sin ROCOLA_OS, false y XP pinta su luna
+            trasEstrellas = delegate { DibujaLunaCielo(); DibujaLuna(); };   // la luna del cielo, lejos; la estrella, delante
         }
 
         private static int MilisegundosEspera(double restante)
@@ -2591,7 +2585,7 @@ namespace Rocola
             }
             LM(LibroDeCuadros.FEstado);
             if (libroOn) { if (IdleExpandTarget) libro.Banderas |= LibroDeCuadros.BReposo; if (idleBlend > 0f && idleBlend < 1f) libro.Banderas |= LibroDeCuadros.BTransicion; libro.Modo = sceneMode; }
-            idleBlend = StepIdle(idleBlend, IdleExpandTarget && idleTex != IntPtr.Zero, idleDt); RocolaOsLetraPrepara();   // ROCOLA OS g381: (XP) idleBlend = StepIdle(idleBlend, IdleExpandTarget && idleTex != IntPtr.Zero, idleDt); — la letra de lo que suena en el cielo del reposo (K6): su estado, sus horneados y su posicion, antes de abrir el cuadro (RocolaOs/RocolaOs.LetraCielo.cs; sin ROCOLA_OS o con letra_cielo=0 no hace nada)
+            idleBlend = StepIdle(idleBlend, IdleExpandTarget && idleTex != IntPtr.Zero, idleDt);
             // ANIMACIONES: sus texturas TAMBIEN se aseguran AQUI, antes de Begin. Crear o bloquear una textura
             // con la escena ya abierta no es valido en Direct3D 9: fallaba en silencio y la portada que viajaba
             // entre cubos no llegaba a dibujarse NUNCA (la del buscador al abrir si, porque esa reusa la textura
@@ -2725,7 +2719,7 @@ namespace Rocola
             AvanzaAsistente(); // reloj fino de ESTE cuadro, independiente del timer de la UI
             double antesDibujo = AhoraMs();
             HuecosDePortadas();   // donde las portadas opacas tapan el cielo: ahi no se pinta (DibujoLigeroGpu.cs)
-            DecideAhorros(); RocolaOsCieloCuadro();   // ROCOLA OS g120: (XP) DecideAhorros();      // cielo a media resolucion y grano con vineta en una pasada (PerformanceGpu.cs) — el cuadro del cielo vivo: la escena (horizonte, pantalla, reposo), la calma y lo interpolado de la foto, antes de abrir el cuadro (RocolaOs/RocolaOs.CieloEnchufes.cs; sin ROCOLA_OS no hace nada)
+            DecideAhorros();      // cielo a media resolucion y grano con vineta en una pasada (PerformanceGpu.cs)
             VigiaPantalla.Hace("dibujar fondo, aurora y estrella");
             bool fondoOk = stars.Begin(Width, Height, pulse, pulseCrudo);
             VigiaPantalla.Hace("dibujar portadas e interfaz");
@@ -2743,7 +2737,7 @@ namespace Rocola
                     DibujaTeselasFondo(vinetaTex, vinetaTeselas, 0, 0, Width, Height, vinetaU, vinetaV, 0xFFFFFFFFu, adornoQuad);   // sin pintar su centro transparente ni bajo las portadas (DibujoLigeroGpu.cs)
                 }
             }
-            RocolaOsCapa(RocolaOsCieloCapa.TrasFondo); if (HaloSeleccion && ShowAlbum && GetContourRect != null)   // ROCOLA OS g133: (XP) if (HaloSeleccion && ShowAlbum && GetContourRect != null) — la capa detras de la interfaz y delante de todo el cielo: lluvia (CL2), fuegos (FI4); sin ROCOLA_OS no hace nada
+            if (HaloSeleccion && ShowAlbum && GetContourRect != null)
             {
                 Rectangle hr = GetContourRect();
                 if (hr.Width > 0 && hr.Height > 0)
@@ -2756,7 +2750,7 @@ namespace Rocola
             }
             // Rejilla de discos: un quad por celda (textura ya resuelta arriba). Las celdas aun sin textura (recien
             // horneadas o sin presupuesto de subida este cuadro) se saltan y aparecen en los cuadros siguientes.
-            RocolaOsDoradoAuraPinta(); if (ShowAlbum) DrawLod(true); // previews con marca: detras de la marca horneada   // ROCOLA OS g674: (XP) if (ShowAlbum) DrawLod(true); // previews con marca: detras de la marca horneada — el aura dorada del disco de la primera casilla de la pared de un artista del buscador, detras de la rejilla (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; sin el disco dorado, nada)
+            if (ShowAlbum) DrawLod(true); // previews con marca: detras de la marca horneada
             if (ShowAlbum)
                 for (int i = 0; i < gridN; i++)
                     if (gridTex[i] != IntPtr.Zero || (gridBuf[i].Direct && nativeGridTex[i] != IntPtr.Zero))
@@ -2794,7 +2788,7 @@ namespace Rocola
                 {
                     float rx = r.X, ry = r.Y, rw = r.Width, rh = r.Height;
                     EnfocaCaja(ref rx, ref ry, ref rw, ref rh);   // el contorno crece con la portada enfocada
-                    SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | RocolaOsDoradoTinte());   // ROCOLA OS g675: (XP) SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | 0x00FFFFFFu); — el contorno de la casilla elegida, dorado si es el disco dorado (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas, el blanco de XP)
+                    SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | 0x00FFFFFFu);
                     stars.DrawQuad(contourTex, contourQuad);
                 }
             }
@@ -2814,14 +2808,14 @@ namespace Rocola
             // UI ENCIMA del fondo y los cubos: la textura principal anclada ARRIBA (a su tamano real: en
             // navegacion es solo la franja superior) y la franja de estado anclada ABAJO.
             bool uiPropia = gw.Has && gw.Bmp == null && !gw.Robada;   // se anima la PROPIA textura de UI (abriendo el buscador)
-            RocolaOsCapa(RocolaOsCieloCapa.AntesDeLaInterfaz); if (!(gw.Has && gw.HideUi)) DrawPaletteOld();   // ROCOLA OS g134: (XP) if (!(gw.Has && gw.HideUi)) DrawPaletteOld(); — la capa encima de las portadas y debajo de la interfaz de XP (barras, pastillas, letras): el vidrio de las pastillas (VI3); sin ROCOLA_OS no hace nada
+            if (!(gw.Has && gw.HideUi)) DrawPaletteOld();
             if (((uiTex != IntPtr.Zero && uiBmpW > 0 && uiBmpH > 0) || uiVacia) && !(gw.Has && gw.HideUi))
             {
                 uint uiAlfa = (uint)(SceneAlpha() * PaletteAlpha() * ControlsOpacity * AtrUiAlfa * 255);
                 if (uiAlfa > 0 && !uiVacia) DibujaTeselas(uiTex, uiTeselas, 0, 0, uiBmpW, uiBmpH, uiU, uiV, (uiAlfa << 24) | 0xFFFFFFu, uiQuad);   // sin lo transparente ni lo invisible (DibujoLigeroGpu.cs)
                 if (uiAlfa > 0) DibujaInterrogacion(uiAlfa / 255f);   // la interrogacion dorada de AYUDA, animada (AyudaCasillaGpu.cs)
             }
-            DibujaAtraccion(); RocolaOsCapa(RocolaOsCieloCapa.Escaparate);   // ROCOLA OS g135: (XP) DibujaAtraccion();   // el escaparate y lo mas pedido esta noche (AtraccionGpu.cs); fuera de la atraccion, nada — la capa del escaparate: papel picado y globos (FI5, FI6), la pastilla del clima (CL5); sin ROCOLA_OS no hace nada
+            DibujaAtraccion();   // el escaparate y lo mas pedido esta noche (AtraccionGpu.cs); fuera de la atraccion, nada
             // Y ENCIMA las piezas vivas (la tarjeta y la tecla elegidas). Van despues de la textura de UI a
             // proposito: en ella estan las versiones SIN elegir, y estas las tapan. Se rellenan opacas, asi que
             // el resultado es identico a tenerlas horneadas dentro (comprobado pixel a pixel: pruebas/mover.cs).
@@ -2864,13 +2858,13 @@ namespace Rocola
                     stars.DrawQuad(wt, winQuad);
                 }
             }
-            PiezasConLaVentana(gw, uiPropia); RocolaOsLetraPinta();   // ROCOLA OS g380: (XP) PiezasConLaVentana(gw, uiPropia); — la letra de lo que suena en el cielo del reposo (K6, como la de Apple Music): la columna de versos sobre la raya del horizonte, bajo el panel del reposo y los textos de XP (RocolaOs/RocolaOs.LetraCielo.cs; sin ROCOLA_OS o con letra_cielo=0 no hace nada)   // el buscador con portadas: su casilla, lo elegido y sus tarjetas van con la ventana (BuscadorPortadasGpu.cs)
+            PiezasConLaVentana(gw, uiPropia);   // el buscador con portadas: su casilla, lo elegido y sus tarjetas van con la ventana (BuscadorPortadasGpu.cs)
             if (uiBotTex != IntPtr.Zero && uiBotW > 0 && uiBotH > 0)
             {
                 uint botAlfa = (uint)((1-idleBlend)*255);   // con el reposo del todo abierto va a opacidad cero: no se manda
                 if (botAlfa > 0) DibujaTeselas(uiBotTex, uiBotTeselas, 0, Height - uiBotH, uiBotW, Height, uiBotU, uiBotV, (botAlfa << 24) | 0x00FFFFFFu, uiBotQuad);   // (DibujoLigeroGpu.cs)
             }
-            RocolaOsCapa(RocolaOsCieloCapa.AntesDelEstado); if (idleBlend > 0 && idleTex != IntPtr.Zero)   // ROCOLA OS g138: (XP) if (idleBlend > 0 && idleTex != IntPtr.Zero) — la capa antes del panel del reposo con musica: el vidrio de la franja AHORA SUENA (VI2); sin ROCOLA_OS no hace nada
+            if (idleBlend > 0 && idleTex != IntPtr.Zero)
             {
                 float py = StatusTopY;
                 SetTexQuadA(adornoQuad, 0, py, Width, py + idleH, idleU, idleV, ((uint)(idleBlend*255) << 24) | 0x00FFFFFFu);
@@ -2907,7 +2901,7 @@ namespace Rocola
                 DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs)
                 stars.DrawCube(miniTex, miniU, miniV, cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, cs.Mini.Angle, 1f, cs.Mini.Tilt);
             }
-            RocolaOsCapa(RocolaOsCieloCapa.AntesDeLaFicha); DibujaFicha();   // ROCOLA OS g137: (XP) DibujaFicha();   // la ficha rapida del disco: encima de la pared y las barras, debajo del viaje y de los avisos — la capa antes de la ficha rapida del disco: el vidrio de la ficha (VI1); sin ROCOLA_OS no hace nada
+            DibujaFicha();   // la ficha rapida del disco: encima de la pared y las barras, debajo del viaje y de los avisos
             // TRANSICION entre cubos (viaje + giro + bamboleo + destello) ENCIMA de todo. Solo mientras vive.
             if (tr.Has && tr.Bmp != null && transTex != IntPtr.Zero && tr.Alpha > 0.004f && tr.W > 1f && tr.H > 1f)
             {
@@ -2918,18 +2912,18 @@ namespace Rocola
                 }
                 stars.DrawCube(transTex, transU, transV, tr.X, tr.Y, tr.W, tr.H, tr.Angle, tr.Alpha, tr.Tilt);
             }
-            RocolaOsVidrioEncima(); DibujaBoleto();   // la cancion pedida volando de su fila a la cola: tambien encima de todo, menos los avisos   // ROCOLA OS g360: (XP) DibujaBoleto();   // la cancion pedida volando de su fila a la cola: tambien encima de todo, menos los avisos — el brillo de luz y el filo de luz (VI5) de las piezas de vidrio de este cuadro, encima de ellas y de la ficha (RocolaOs/RocolaOs.CieloVidrio.cs); sin ROCOLA_OS o con el vidrio apagado no hace nada
+            DibujaBoleto();   // la cancion pedida volando de su fila a la cola: tambien encima de todo, menos los avisos
             DibujaMoneda();   // la moneda que cae en la capsula de creditos y su "+4 creditos"
             DibujaInvita();   // sin creditos: la tarjeta que invita a meter una moneda
             // AVISO flotante (moneda, cancion agregada...) por ENCIMA de todo menos el contador de FPS.
-            RocolaOsVidrioToast(tt); if (tt.Has && toastTex != IntPtr.Zero && tt.Alpha > 0.004f && tt.Bmp != null)   // ROCOLA OS g367: (XP) if (tt.Has && toastTex != IntPtr.Zero && tt.Alpha > 0.004f && tt.Bmp != null) — VI6: lo de detras de la pastilla del aviso, desenfocado, antes de pintarla (RocolaOs/RocolaOs.CieloVidrio.cs); sin ROCOLA_OS o con el vidrio apagado no hace nada
+            if (tt.Has && toastTex != IntPtr.Zero && tt.Alpha > 0.004f && tt.Bmp != null)
             {
                 int ta = (int)(tt.Alpha * 255f + 0.5f); if (ta > 255) ta = 255;
                 SetTexQuadA(toastQuad, tt.X, tt.Y, tt.X + tt.Bmp.Width, tt.Y + tt.Bmp.Height,
                             toastU, toastV, ((uint)ta << 24) | 0x00FFFFFFu);
                 stars.DrawQuad(toastTex, toastQuad);
             }
-            RocolaOsVidrioAviso(); DibujaAviso(); RocolaOsVidrioFiloAviso();   // el aviso claro (SuenaVivoGpu.cs): en el sitio del de siempre, encima de todo   // ROCOLA OS g368: (XP) DibujaAviso();   // el aviso claro (SuenaVivoGpu.cs): en el sitio del de siempre, encima de todo — VI6: lo de detras del aviso claro, desenfocado, antes de pintarlo, y despues el filo de luz del aviso y de la pastilla (RocolaOs/RocolaOs.CieloVidrio.cs); sin ROCOLA_OS o con el vidrio apagado no hace nada
+            DibujaAviso();   // el aviso claro (SuenaVivoGpu.cs): en el sitio del de siempre, encima de todo
             DibujaAsistente(); // personaje y ayuda delante de todas las vistas; musica sigue intacta
             // Contador de FPS (diagnostico) encima de todo, en su textura pequeña. Oculto por defecto (Ctrl+F1).
             if (ShowFps && fpsTex != IntPtr.Zero) { SetTexQuadA(fpsQuad, Width - fpsTW - 10, 6, Width - 10, 6 + fpsTH, fpsU, fpsV, 0xFFFFFFFFu); stars.DrawQuad(fpsTex, fpsQuad); }
@@ -3819,7 +3813,7 @@ namespace Rocola
         {
             if (Nieblas == GpuStarfield.Bajo) return;   // perilla de Ctrl+F3
             if (hazTex == IntPtr.Zero && nebTex == IntPtr.Zero) return;
-            if (nebTex != IntPtr.Zero && !RocolaOsSinNebulosas())   // ROCOLA OS g320: (XP) if (nebTex != IntPtr.Zero) — con el cielo vivo y nebulosas=0 (de fabrica) no se dibujan las nebulosas de XP (RocolaOs/RocolaOs.CieloEnchufes.cs); sin ROCOLA_OS o con el cielo apagado, false
+            if (nebTex != IntPtr.Zero)
             {
                 // El color va en el VERTICE: la tarjeta multiplica la textura por el y las nebulosas cambian
                 // de color con la cancion sin volver a subir nada.
@@ -3842,7 +3836,7 @@ namespace Rocola
                 // por mucho que se mueva su borde nunca asoma. Es lo mismo que hace NieblaDeriva.
                 float mx = Width * HazDeriva, my = Height * HazDeriva;
                 float ox = EnMargen((float)Math.Sin(HazFase) * mx + hazEmpuje, mx), oy = (float)Math.Cos(HazFase) * my;
-                DibujaTeselasFondo(hazTex, hazTeselas, -mx + ox, -my + oy, Width + mx + ox, Height + my + oy, hazU, hazV, RocolaOsNiebla(0xFFFFFFFFu), nieblaQuad);   // ROCOLA OS g125: (XP) DibujaTeselasFondo(hazTex, hazTeselas, -mx + ox, -my + oy, Width + mx + ox, Height + my + oy, hazU, hazV, 0xFFFFFFFFu, nieblaQuad);   // solo lo que no es transparente ni queda bajo una portada (DibujoLigeroGpu.cs) — el color de la via lactea: como la nebulosa (DN1); sin ROCOLA_OS o de noche, 0xFFFFFFFF
+                DibujaTeselasFondo(hazTex, hazTeselas, -mx + ox, -my + oy, Width + mx + ox, Height + my + oy, hazU, hazV, 0xFFFFFFFFu, nieblaQuad);   // solo lo que no es transparente ni queda bajo una portada (DibujoLigeroGpu.cs)
             }
         }
 
@@ -3852,7 +3846,7 @@ namespace Rocola
         // Solo lo que no es transparente (DibujoLigeroGpu.cs): sin teselas, el cuadrilatero entero de siempre.
         private void NieblaDeriva(float mx, float my, float dx, float dy, uint argb)
         {
-            DibujaTeselasFondo(nebTex, nebTeselas, -mx + dx, -my + dy, Width + mx + dx, Height + my + dy, nebU, nebV, RocolaOsNiebla(argb), nieblaQuad);   // ROCOLA OS g124: (XP) DibujaTeselasFondo(nebTex, nebTeselas, -mx + dx, -my + dy, Width + mx + dx, Height + my + dy, nebU, nebV, argb, nieblaQuad);   // sin pintar debajo de las portadas — el color de la nebulosa: de dia mas tenue y hecha velo (DN1); sin ROCOLA_OS o de noche, el mismo argb
+            DibujaTeselasFondo(nebTex, nebTeselas, -mx + dx, -my + dy, Width + mx + dx, Height + my + dy, nebU, nebV, argb, nieblaQuad);   // sin pintar debajo de las portadas
         }
 
         // ESCALERA DE TONOS: aqui esta lo que hace que se lea la intensidad. NO se dibuja subiendo el brillo
@@ -3957,22 +3951,6 @@ namespace Rocola
             return (float)Math.Sqrt(Math.Sqrt(suma));
         }
 
-        // CORTINAS. El multiplicador de altura de la columna que esta en fx (0..1) en el segundo t. Son tres
-        // ondas de periodos que no encajan entre si, cada una deslizandose a su ritmo: por eso el dibujo NUNCA
-        // se repite igual y no se ve un patron. Las de periodo corto hacen las vetas finas de luz y la larga
-        // mece la cortina entera de un lado a otro. Va acotado para que ninguna columna se dispare ni se apague.
-        internal static float AurRayo(float fx, float t)
-        {
-            double x = fx * 6.2831853;
-            float a = (float)Math.Sin(x * 17.9 + t * 0.44);   // vetas finas (las que dan el aire de cortina)
-            float b = (float)Math.Sin(x * 9.3 - t * 0.31);    // vetas anchas
-            float c = (float)Math.Sin(x * 3.7 + t * 0.55);    // ondas medianas
-            float d = (float)Math.Sin(x * 1.3 + t * 0.13);    // el meneo lento de toda la cortina
-            float v = 1f + 0.09f * a + 0.11f * b + 0.09f * c + 0.07f * d;
-            if (!(v > 0.64f)) v = 0.64f; else if (v > 1.36f) v = 1.36f;   // el "no es mayor que" atrapa tambien NaN
-            return v;
-        }
-
         // Mismas operaciones y precision que AurRayo/AurOndaAlto; solo se comparten los dos senos
         // identicos. Cinco senos por columna en lugar de siete, sin tabla ni cambio de cadencia.
         internal static void AurOndas(float fx, float t, out float rayo, out float altura)
@@ -4024,26 +4002,6 @@ namespace Rocola
             float b = (float)Math.Sin(x * 2.9 - t * 0.07);   // otras que no encajan con las primeras
             float v = 0.30f + 0.13f * a + 0.09f * b;
             if (!(v > 0.05f)) v = 0.05f; else if (v > 0.55f) v = 0.55f;   // acotada como las demas (y atrapa NaN)
-            return v;
-        }
-        // LO QUE ONDULA LA ALTURA de la cortina. Antes era el mismo AurRayo que pone las vetas, y ahi
-        // estaba el problema: la veta fina va y viene casi dieciocho veces de lado a lado de la pantalla
-        // -un diente cada 39 pixeles- y, metida en la ALTURA, dejaba la silueta hecha un serrucho. Un
-        // diente asi tiene el radio de una aguja: por muchos puntos que se le echen encima, en el filo
-        // se ve como una sierra. Mientras el relleno se desvanecia arriba sin dejar borde no se notaba;
-        // con el filo de neon dibujando la silueta, se veia entero.
-        //
-        // Asi que la altura se queda solo con las ondas LARGAS, las que mecen la cortina de un lado a
-        // otro, y las vetas finas se quedan donde de verdad se ven: en el BRILLO (ver AurRayo). Que es
-        // ademas como es una aurora de verdad: el borde va limpio y lo que titila es la luz.
-        internal static float AurOndaAlto(float fx, float t)
-        {
-            double x = fx * 6.2831853;
-            float a = (float)Math.Sin(x * 3.7 + t * 0.55);    // el ondeo mediano
-            float b = (float)Math.Sin(x * 2.3 - t * 0.29);    // otro que no encaja con el anterior
-            float c = (float)Math.Sin(x * 1.3 + t * 0.13);    // el meneo lento de toda la cortina
-            float v = 1f + 0.11f * a + 0.08f * b + 0.09f * c;
-            if (!(v > 0.72f)) v = 0.72f; else if (v > 1.28f) v = 1.28f;   // idem
             return v;
         }
         // DESVANECIDO a lo alto: cuanta opacidad le queda al color a la altura f (0 = donde nace, 1 = la
@@ -4162,17 +4120,6 @@ namespace Rocola
         private static void AurV3(ref Tarjeta.Vtx a, float x, float y, uint c)
         { a.X = x - 0.5f; a.Y = y - 0.5f; a.Z = 0f; a.Rhw = 1f; a.Color = c; a.U = 0f; a.V = 0f; }
 
-        // Arma la malla entera y devuelve cuantos vertices escribio. Aparte del dibujo para poder comprobarla
-        // sin tarjeta. 'alturaPanel' es el borde de abajo de la PANTALLA: el color baja hasta ahi (por detras
-        // de la franja de estado) hundiendose al tono profundo, para que no quede ninguna raya donde se acaba.
-        internal static int AurMalla(Tarjeta.Vtx[] v, float[] hCol, uint[] cCortina, uint[] cSuelo, float[] aCol, float[] rCol,
-                                     float ancho, float baseY, float alturaPanel)
-        { return AurMallaLigera(v, hCol, cCortina, cSuelo, aCol, rCol, ancho, baseY, alturaPanel, 1); }
-
-        internal static int AurMallaLigera(Tarjeta.Vtx[] v, float[] hCol, uint[] cCortina, uint[] cSuelo, float[] aCol, float[] rCol,
-                                     float ancho, float baseY, float alturaPanel, int saltoCols)
-        { return AurMallaVisible(v, hCol, cCortina, cSuelo, aCol, rCol, ancho, baseY, alturaPanel, saltoCols, true); }
-
         internal static int AurMallaVisible(Tarjeta.Vtx[] v, float[] hCol, uint[] cCortina, uint[] cSuelo, float[] aCol, float[] rCol,
                                      float ancho, float baseY, float alturaPanel, int saltoCols, bool suelo)
         {
@@ -4282,21 +4229,6 @@ namespace Rocola
             return n + 6;
         }
 
-        // EL BRILLO: el contorno de neon que sigue la silueta de la cortina y la linea encendida del
-        // horizonte sobre la que la aurora esta parada. Va en su propia malla porque se dibuja SUMANDO luz,
-        // no tapando (ver DrawMeshAdd). Aparte del dibujo, como AurMalla, para poder comprobarla sin tarjeta.
-        //   hCol  = altura de la cortina en cada punto (el filo la sigue)
-        //   cNeon = color del filo en cada punto (el de la PUNTA de esa columna)
-        //   nCol  = brillo del filo en cada punto (0..1)
-        //   cLinea/gCol = lo mismo para la linea del horizonte (color del PIE y su brillo)
-        internal static int AurBrillo(Tarjeta.Vtx[] v, float[] hCol, uint[] cNeon, float[] nCol,
-                                      uint[] cLinea, float[] gCol, float ancho, float baseY)
-        { return AurBrilloLigero(v, hCol, cNeon, nCol, cLinea, gCol, ancho, baseY, 1); }
-
-        internal static int AurBrilloLigero(Tarjeta.Vtx[] v, float[] hCol, uint[] cNeon, float[] nCol,
-                                      uint[] cLinea, float[] gCol, float ancho, float baseY, int saltoCols)
-        { return AurBrilloConHalo(v, hCol, cNeon, nCol, cLinea, gCol, ancho, baseY, saltoCols, false); }
-
         // El ahorro visual solo estrecha el halo de la cresta. Su nucleo y el horizonte son los mismos.
         internal static int AurBrilloConHalo(Tarjeta.Vtx[] v, float[] hCol, uint[] cNeon, float[] nCol,
                                       uint[] cLinea, float[] gCol, float ancho, float baseY, int saltoCols, bool compacto)
@@ -4388,7 +4320,7 @@ namespace Rocola
         private int aurMallaN, aurBrilloN, aurMallaAncho, aurMallaAlto; private float aurMallaBase; private bool aurMallaOk; private int aurMallaSalto; private bool aurMallaSuelo;   // la ultima malla armada
         private void DrawAurora(GpuAurora au)
         {
-            bool updateWave = SampleWave(ref au) | RocolaOsAuroraCambia();   // ROCOLA OS g129: (XP) bool updateWave = SampleWave(ref au); — la aurora se rehace tambien si cambio la luz de la raya (DN5) o los colores de la fecha (FI1); sin ROCOLA_OS, false
+            bool updateWave = SampleWave(ref au);
             // au es una copia: no modificar el espectro ni el renderizador CPU.
             if (OndasSuaves) { au.Alto *= 0.78f; au.Dim *= 0.85f; au.DimFilo *= 0.65f; }
             if (au.Alto < 2f || au.Dim <= 0.02f) return;
@@ -4466,7 +4398,7 @@ namespace Rocola
                 aurLc[i] = cPie;
                 float li = (AurLineaBase + AurLineaPico * v) * au.Dim * au.DimFilo;
                 if (li < 0f) li = 0f; else if (li > 1f) li = 1f;
-                aurLi[i] = li; RocolaOsAuroraColumna(i, fx, v, suelo, puntos);   // ROCOLA OS g128: (XP) aurLi[i] = li; — la columna de la aurora recien calculada: sus colores (FI1, clientes RocolaOsCieloAurora) y la raya del horizonte con la luz de la hora (DN5); sin ROCOLA_OS no hace nada
+                aurLi[i] = li;
             }
             // TRES pasadas, de ida y vuelta entre los dos arreglos: una sola no basta para el fondo de los
             // valles, que es lo mas puntiagudo que hay en la silueta. Se dibuja el resultado -el mismo para el
@@ -4484,11 +4416,11 @@ namespace Rocola
             if (n >= 3) stars.DrawMesh(aurV, n / 3);   // TODO el relleno en UNA sola llamada de dibujo
             // Y encima el BRILLO -el filo de neon y la linea del horizonte- en otra sola llamada, esta
             // sumando luz en vez de tapar. Dos llamadas de dibujo para toda la aurora.
-            int nb2 = RocolaOsVibraToma() ? 0 : mismaMalla && aurHaloCompactoDe == AuroraHaloCompacto ? aurBrilloN   // ROCOLA OS g500: (XP) int nb2 = mismaMalla && aurHaloCompactoDe == AuroraHaloCompacto ? aurBrilloN — con la aurora que vibra (aurora_vibra) el filo de neon y la raya de XP no se arman: las lineas de luz de G (RocolaOs/RocolaOs.AuroraVibra.cs) los sustituyen; sin ROCOLA_OS o con ella apagada, lo de XP
+            int nb2 = mismaMalla && aurHaloCompactoDe == AuroraHaloCompacto ? aurBrilloN
                 : AurBrilloConHalo(aurVb, aurHs, aurNc, aurNi, aurLc, aurLi, Width, au.BaseY, salto, AuroraHaloCompacto);
             aurHaloCompactoDe = AuroraHaloCompacto;
             aurMallaSuelo = suelo; aurMallaSalto = salto; aurMallaN = n; aurBrilloN = nb2; aurMallaBase = au.BaseY; aurMallaAncho = Width; aurMallaAlto = Height; aurMallaOk = true;
-            if (nb2 >= 3) stars.DrawMeshAdd(aurVb, nb2 / 3); RocolaOsVibraPinta(au, !mismaMalla);   // ROCOLA OS g501: (XP) if (nb2 >= 3) stars.DrawMeshAdd(aurVb, nb2 / 3); — la bruma de la raya y las siete lineas de la aurora que vibra, sumando luz (RocolaOs/RocolaOs.AuroraVibra.cs); sin ROCOLA_OS o con ella apagada, nada
+            if (nb2 >= 3) stars.DrawMeshAdd(aurVb, nb2 / 3);
             aurDibujada = n >= 3; aurDibujadaBase = au.BaseY;   // para su reflejo (CieloVivoGpu.cs)
         }
 

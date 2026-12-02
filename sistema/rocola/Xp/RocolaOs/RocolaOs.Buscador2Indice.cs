@@ -66,7 +66,6 @@ namespace Rocola
         private int[] pegIt;   // las cosas de nombre de varias palabras, por orden de su nombre pegado (sin espacios): no se guarda la cadena
         // quien le pone nombre a una cosa (para desempatar, sugerir y corregir): lo da quien arma el indice
         internal Func<int, string> NombreDe, DeDe;
-        internal int Version;
 
         // ---------- lo que se recuerda de una busqueda a la otra ----------
         private byte[][] slot; private string[] slotQ; private bool[] slotUlt; private int[][] slotTocadas; private int[] slotN;
@@ -87,8 +86,6 @@ namespace Rocola
             private int[] off = new int[256]; private uint[] cnt = new uint[256]; private byte[] tipo = new byte[256]; private float[] fama = new float[256]; private bool[] tuyo = new bool[256];
             private int[] dueno = new int[256];
             private int n;
-            internal int N { get { return n; } }
-            internal int Palabras { get { return palabras.Count; } }
             // f0 a f3: ya limpios (palabras con un espacio); null o "" si no hay
             internal int Agrega(int tipoCosa, float famaCosa, bool esTuyo, string f0, string f1, string f2, string f3)
             {

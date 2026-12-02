@@ -70,7 +70,6 @@ namespace Rocola
         private readonly Empuje empuje;
         private readonly RemuestreoContinuo conv;
         private long real, emitidos;   // cuadros de verdad que entraron; cuadros que salieron
-        private float[] salida = new float[8192];
 
         internal SalidaNuevaEtapa(int tasaIn, int tasaOut)
         {
@@ -81,7 +80,6 @@ namespace Rocola
         }
         internal static bool SePuede(int a, int b)
         { return RemuestreoContinuo.SePuede(WaveFormat.CreateIeeeFloatWaveFormat(a, 2), WaveFormat.CreateIeeeFloatWaveFormat(b, 2)); }
-        internal long Entraron { get { return real; } }
         // Lo que ya se puede calcular entero (la ventana de cada cuadro de salida con todo lo de delante): ceil((K + 1) * out / in) con
         // K = entraron - mitad - 1
         private long Calculables(long entrada)
@@ -152,10 +150,8 @@ namespace Rocola
         private int marcaSig, marcaN;
         // el estado
         private volatile bool pausada, cerrada, apagando;
-        private int apagado;                       // cuadros de la cola que se apagan (Vacia): los ultimos que quedan en el anillo
         internal volatile float Ganancia = 1f;     // la que pone quien la usa (el video, el tono); se sigue con una rampa de 20 ms
         internal float GananciaActual = 1f;        // (la del motor)
-        internal volatile bool SinVolumenDelDueno; // (el tono de la medida: tal cual, sin el volumen del dueno)
         internal volatile bool Termina;            // (el video: quien escribe ya no dara mas; lo ultimo se apaga en 5 ms)
         internal bool CanalesAvisados;
         internal long CuadrosRellenados, Tramos;   // cuantas veces se saco la media ventana (para la hoja)

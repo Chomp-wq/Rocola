@@ -283,17 +283,6 @@ namespace Rocola
             int n = s.Count;
             return n % 2 == 1 ? s[n / 2] : 0.5 * (s[n / 2 - 1] + s[n / 2]);
         }
-        // LA DISPERSION de las L de Spotify medidas (desviacion tipica, LU) y cuantas: si es muy chica, Soloist ya las entrega normalizadas
-        internal static double RocolaOsDispersionSpotify(char cadena, out int n, out double media)
-        {
-            List<double> ls = new List<double>();
-            foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.DeSpotify(cadena)) if (!m.Muda) ls.Add(m.Lufs);
-            n = ls.Count; media = double.NaN;
-            if (n < 2) return double.NaN;
-            double s = 0; foreach (double v in ls) s += v; media = s / n;
-            double q = 0; foreach (double v in ls) q += (v - media) * (v - media);
-            return Math.Sqrt(q / (n - 1));
-        }
 
         // EL DISCO: la ganancia unica de la racha (como GananciaDeDisco, con las medidas nuevas)
         private bool RocolaOsGananciaDisco(RocolaOsReceta r, List<Track> pistas, string ruta, bool recopilatorio, out double g)

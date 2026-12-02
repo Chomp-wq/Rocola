@@ -89,8 +89,6 @@ namespace Rocola
                 return d;
             }
         }
-        // una nota de 0 a 100 (para comparar dos copias de la misma cancion: la de mas puntos suena mejor)
-        internal double Puntos { get { return Math.Max(0.0, 100.0 - 10.0 * Defecto + Math.Min(10.0, Math.Max(0.0, (CorteHz - 15000) / 500.0))); } }
         internal string Que()
         {
             List<string> l = new List<string>();
@@ -257,7 +255,6 @@ namespace Rocola
             if (ruta == null) return null;
             RocolaOsFicha f; return tabla.TryGetValue(ruta, out f) ? f : null;
         }
-        internal static bool Tiene(string ruta) { RocolaOsFicha f = Busca(ruta); return f != null && f.Alg == RocolaOsFicha.Algoritmo; }
         // LA QUE VALE: la del mismo archivo (su sello) y del algoritmo de hoy
         internal static RocolaOsFicha Valida(string ruta)
         {
@@ -267,9 +264,6 @@ namespace Rocola
             if (!RocolaOsMedidaTabla.Sello(ruta, out l, out c, out e) || l != f.Largo || c != f.Creada || e != f.Escrita) return null;
             return f;
         }
-        // P11: EL MISMO CONTENIDO CON OTRO NOMBRE (se movio, se copio, o se le cambiaron las etiquetas o la portada): la ficha y las medidas de
-        // la A y de la B (las que valgan) se pasan a esta ruta con su sello, sin medir. true si se paso algo. En el hilo de la medida.
-        internal static bool Reubica(string ruta, out string porQue) { string clave; return Reubica(ruta, out porQue, out clave); }
         // 'clave': la del contenido de este archivo (null si no es MP3 o no se pudo leer), para no medir a la vez dos con el mismo contenido
         internal static bool Reubica(string ruta, out string porQue, out string clave)
         {
@@ -312,7 +306,6 @@ namespace Rocola
             if (f.CorteHz > 100 && f.CorteHz < RocolaOsCalidad.CorteMalHz) { motivo = "la ficha: agudos cortados en " + ((int)f.CorteHz).ToString(CultureInfo.InvariantCulture) + " Hz"; return true; }
             return false;
         }
-        internal static float CorteHz(string ruta) { RocolaOsFicha f = Valida(ruta); return f != null ? f.CorteHz : 0f; }
 
         // (1-12-2026, M1) UNA MARCA DE «CANAL INVERTIDO» PUESTA SOLO POR EL GRAVE: de un MP3 con analisis cuyo lado no gana al centro
         // (LadoDb <= 0, o sea la suma de l*r de la cancion entera NO es negativa): con el criterio de hoy no se voltearia, y voltear el derecho en

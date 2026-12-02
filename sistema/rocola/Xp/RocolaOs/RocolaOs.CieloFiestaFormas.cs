@@ -43,16 +43,11 @@ namespace Rocola
             return ((uint)Math.Min(255, (int)(r + 0.5f)) << 16) | ((uint)Math.Min(255, (int)(g + 0.5f)) << 8) | (uint)Math.Min(255, (int)(b + 0.5f));
         }
 
-        internal static uint Op(uint c) { return (c >> 24) == 0 ? c | 0xFF000000u : c; }
-
         // ---- lo basico
         internal void Tri(float x0, float y0, float x1, float y1, float x2, float y2, uint c) { Hay(3); P(x0, y0, c); P(x1, y1, c); P(x2, y2, c); }
         internal void Cuadro4(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, uint c)
         { Hay(6); P(x0, y0, c); P(x1, y1, c); P(x2, y2, c); P(x0, y0, c); P(x2, y2, c); P(x3, y3, c); }
         internal void Rect(float x, float y, float w, float h, uint c) { Cuadro4(x, y, x + w, y, x + w, y + h, x, y + h, c); }
-        // un rectangulo con un color arriba y otro abajo
-        internal void RectDeg(float x, float y, float w, float h, uint arriba, uint abajo)
-        { Hay(6); P(x, y, arriba); P(x + w, y, arriba); P(x + w, y + h, abajo); P(x, y, arriba); P(x + w, y + h, abajo); P(x, y + h, abajo); }
         // una linea con grosor (de punta a punta)
         internal void Linea(float x0, float y0, float x1, float y1, float grosor, uint c)
         {
@@ -86,7 +81,6 @@ namespace Rocola
                 px = x; py = y;
             }
         }
-        internal void Disco(float cx, float cy, float r, uint c) { Elipse(cx, cy, r, r, c, r > 6f ? 16 : 10, 0.9f); }
 
         // una estrella de 'puntas' puntas (radio de fuera R, de dentro r) girada 'rot' radianes
         internal void Estrella(float cx, float cy, float R, float r, int puntas, float rot, uint c)
@@ -110,19 +104,6 @@ namespace Rocola
             Elipse(cx + s * 0.23f, cy - s * 0.14f, r, r, c, 10, 0.7f);
             Tri(cx - s * 0.49f, cy - s * 0.06f, cx + s * 0.49f, cy - s * 0.06f, cx, cy + s * 0.46f, c);
             Tri(cx - s * 0.23f, cy - s * 0.12f, cx + s * 0.23f, cy - s * 0.12f, cx, cy + s * 0.2f, c);
-        }
-        // una flor de cabeza (cx, cy), radio r, con tallo hasta y0
-        internal void Flor(float cx, float cy, float r, int petalos, uint petalo, uint centro, float y0, uint tallo)
-        {
-            petalo = Op(petalo); centro = Op(centro); tallo = Op(tallo);   // (un color sin alfa se toma opaco)
-            if (y0 > cy + r * 0.6f) Linea(cx, cy, cx, y0, Math.Max(0.9f, r * 0.22f), tallo);
-            float pr = r * (petalos <= 5 ? 0.52f : 0.4f), d = r * (petalos <= 5 ? 0.56f : 0.62f);
-            for (int i = 0; i < petalos; i++)
-            {
-                float a = (float)(i * 2 * Math.PI / petalos - Math.PI / 2);
-                Elipse(cx + d * (float)Math.Cos(a), cy + d * (float)Math.Sin(a), pr, pr, petalo, 8, 0.6f);
-            }
-            Elipse(cx, cy, r * 0.36f, r * 0.36f, centro, 8, 0.6f);
         }
         // una nota musical (corchea) de alto 'h': cabeza, plica y bandera
         internal void Nota(float cx, float cy, float h, uint c)

@@ -123,7 +123,6 @@ namespace Rocola
         private int turno;
         private byte[] cabecera = new byte[4];
         internal long CuadrosLeidos;   // las pruebas
-        internal bool IndiceEsPropio { get { return propio; } }   // las pruebas
 
         internal LectorMp3Ligero(Stream entrada, FrameDecompressorBuilder armador) : base(entrada, armador)
         {

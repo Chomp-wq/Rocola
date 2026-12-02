@@ -37,32 +37,12 @@ namespace Rocola
         {
             private readonly CajaPieza caja;
             CajaPieza IPieza.Caja { get { return caja; } }
-            public void SetBounds(int x, int y, int width, int height) { caja.SetBounds(x, y, width, height); }
             public Color BackColor { get { return caja.BackColor; } set { caja.BackColor = value; } }
             public Rocola.Nativo.Letra Font { get { return caja.Font; } set { caja.Font = value; } }
             public bool TabStop { get { return caja.TabStop; } set { caja.TabStop = value; } }
             public int Width { get { return caja.Bounds.Width; } }
             public int Height { get { return caja.Bounds.Height; } }
             public string Name { get { return caja.Name; } set { caja.Name = value; } }
-            public void Invalidate() { caja.Invalidate(); }
-        }
-
-        // EL INTERRUPTOR (Control en XP)
-        private sealed partial class Interruptor
-        {
-            private readonly CajaPieza caja;
-            CajaPieza IPieza.Caja { get { return caja; } }
-            public void SetBounds(int x, int y, int width, int height) { caja.SetBounds(x, y, width, height); }
-            public Color BackColor { get { return caja.BackColor; } set { caja.BackColor = value; } }
-            public Color ForeColor { get { return caja.ForeColor; } set { caja.ForeColor = value; } }
-            public Rocola.Nativo.Letra Font { get { return caja.Font; } set { caja.Font = value; } }
-            public string Text { get { return caja.Text; } set { caja.Text = value; } }
-            public bool TabStop { get { return caja.TabStop; } set { caja.TabStop = value; } }
-            public int Height { get { return caja.Bounds.Height; } set { Rectangle b = caja.Bounds; caja.SetBounds(b.X, b.Y, b.Width, value); } }
-            public bool Enabled { get { return caja.Enabled; } set { caja.Enabled = value; } }
-            public string Name { get { return caja.Name; } set { caja.Name = value; } }
-            public bool Focused { get { return caja.Focused; } }
-            public bool Focus() { return caja.Focus(); }
             public void Invalidate() { caja.Invalidate(); }
         }
 
@@ -85,7 +65,6 @@ namespace Rocola
             public bool Focused { get { return caja.Focused; } }
             public bool Focus() { return caja.Focus(); }
             public void Invalidate() { caja.Invalidate(); }
-            public void BringToFront() { caja.BringToFront(); }
             // EL AVISO CLICK (Control.Click y Control.OnClick, que lo lanza: Control.cs). El de raton: soltar encima del mismo control, con
             // cualquier boton, si no es el segundo de un doble clic (Control.WmMouseUp con StandardClick: OnClick y OnMouseClick; el segundo es
             // DoubleClick y no Click); la hoja lo decide y llama a Clic (Nativo/Hoja.Entrada.cs). El de teclado lo lanza su KeyDown (Espacio o

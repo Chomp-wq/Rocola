@@ -186,7 +186,6 @@ namespace Rocola
             if (r < 0) return -1;
             return Math.Max(0, (long)d);
         }
-        internal bool EnXrun { get { return snd_pcm_state(pcm) == EstadoXrun; } }
         internal bool Corriendo { get { return snd_pcm_state(pcm) == EstadoCorriendo; } }
 
 

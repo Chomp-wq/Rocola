@@ -152,7 +152,6 @@ namespace Rocola
             private readonly WaveFormat f; internal Nada(int t) { f = WaveFormat.CreateIeeeFloatWaveFormat(t, 2); }
             public WaveFormat WaveFormat { get { return f; } }
             public int Read(Span<float> d) { return 0; }
-            public int Read(float[] b, int o, int n) { return 0; }
         }
         public WaveFormat WaveFormat { get { return src.WaveFormat; } }
         System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura

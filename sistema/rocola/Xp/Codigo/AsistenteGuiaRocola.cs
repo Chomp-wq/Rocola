@@ -92,7 +92,7 @@ namespace Rocola
                 if (unchecked(Environment.TickCount - asistenteLogroTick) >= GuiaLogroMs) CierraAsistente();   // se guarda sola
                 return;
             }
-            if (RocolaOsAsistenteEvalua()) return; if (asistenteMision == MisionCancion || asistenteMision == MisionBuscar)   // ROCOLA OS g81: (XP) if (asistenteMision == MisionCancion || asistenteMision == MisionBuscar) — el latido de una guia de Spotify: el paso que toca, mirando lo que pasa de verdad (RocolaOs/RocolaOs.Asistente.cs; las de XP, false)
+            if (asistenteMision == MisionCancion || asistenteMision == MisionBuscar)
             {
                 if (asistentePedidos != asistentePedidosBase) { Logro(); return; }
                 PonPaso(PasoParaCancion(asistenteMision, searchOpen, EnResultados, EnDisco, credits));
@@ -157,7 +157,7 @@ namespace Rocola
         // Lo que hay que senalar en la pantalla para el paso de ahora (coordenadas del formulario).
         private RectangleF ObjetivoGuia(int paso)
         {
-            switch (RocolaOsAsistenteObjetivo(paso))   // ROCOLA OS g82: (XP) switch (paso) — un paso de Spotify senala lo mismo que el paso de XP que senala esa pieza (RocolaOs/RocolaOs.Asistente.cs; los de XP, el mismo paso)
+            switch (paso)
             {
                 case PasoDisco: case PasoMover: case PasoEntrar: return DiscoElegidoRect();
                 case PasoPagina: return headerView != null && headerView.Visible && headerView.Width > 40 ? (RectangleF)headerView.Bounds : DiscoElegidoRect();
@@ -208,7 +208,7 @@ namespace Rocola
                 {
                     RepartoBusca r = AseguraReparto();
                     if (que == 0) return r.Caja;
-                    if (que == 1) return RocolaOsSugZona(r.Teclado);   // ROCOLA OS g696: (XP) if (que == 1) return r.Teclado; — la estrella senala el teclado y, si esta, el panel de sugerencias de debajo
+                    if (que == 1) return r.Teclado;
                     Rectangle c = FocusResults ? CartaRect(SelResult) : Rectangle.Empty;
                     return c.Width > 0 ? c : r.Resultados;
                 }
@@ -230,7 +230,7 @@ namespace Rocola
                 case PasoMoneda: titulo = "Mete una moneda"; texto = "Cada canción cuesta 1 crédito. Inserta una moneda y seguimos."; teclas = "M"; break;
                 case PasoCancion: titulo = "Elige tu canción"; texto = "Sube o baja con las flechas y pulsa VERDE para ponerla."; teclas = "U/D V"; break;
                 case PasoAbreBuscador: titulo = "Abre el buscador"; texto = "Mantén el botón ROJO y pulsa la flecha de ARRIBA."; teclas = "B+U"; break;
-                case PasoEscribe: titulo = "Escribe el nombre"; texto = RocolaOsSugerencias.Guia("Elige cada letra con las flechas y VERDE (o escribe con el teclado). Luego ve con las flechas hasta tu canción.", "Elige las letras con las flechas y VERDE. Si sale abajo lo que buscas, baja y elígelo."); teclas = "L/R U/D V"; break;   // ROCOLA OS g697: (XP) case PasoEscribe: titulo = "Escribe el nombre"; texto = "Elige cada letra con las flechas y VERDE (o escribe con el teclado). Luego ve con las flechas hasta tu canción."; teclas = "L/R U/D V"; break; — con las sugerencias de debajo del teclado, el texto de la guia de buscar dice que se puede bajar a elegir (cabe en los dos renglones del globo)
+                case PasoEscribe: titulo = "Escribe el nombre"; texto = "Elige cada letra con las flechas y VERDE (o escribe con el teclado). Luego ve con las flechas hasta tu canción."; teclas = "L/R U/D V"; break;
                 case PasoResultado: titulo = "Elige tu canción"; texto = "Muévete hasta ella con las flechas y pulsa VERDE para ponerla."; teclas = "L/R U/D V"; break;
                 case PasoMover: titulo = "Muévete entre los discos"; texto = "Pulsa la flecha IZQUIERDA o la DERECHA."; teclas = "L/R"; break;
                 case PasoPagina: titulo = "Cambia de página"; texto = "Pulsa la flecha de ARRIBA o la de ABAJO para ver más discos."; teclas = "U/D"; break;
@@ -244,7 +244,7 @@ namespace Rocola
 
         private SKBitmap PintaGuiaActual(int w, int h)   // EN LINUX: un SKBitmap
         {
-            SKBitmap rocolaOsGuia = RocolaOsAsistenteGuiaPinta(w, h); if (rocolaOsGuia != null) return rocolaOsGuia; string arriba, titulo, texto, teclas;   // ROCOLA OS g83: (XP) string arriba, titulo, texto, teclas; — el globo de una guia de Spotify, con PintaGuiaAsistente de XP y sus textos (RocolaOs/RocolaOs.AsistentePinta.cs; las de XP, null)
+            string arriba, titulo, texto, teclas;
             if (asistenteLogroTick != 0)
             {
                 arriba = "¡LO LOGRASTE!";

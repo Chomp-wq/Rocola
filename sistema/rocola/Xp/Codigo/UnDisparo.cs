@@ -56,7 +56,5 @@ namespace Rocola
             tomado = true; sueltoTick = 0;
             return true;
         }
-
-        internal bool Tomado { get { return tomado; } }
     }
 }

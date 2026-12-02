@@ -59,8 +59,6 @@ namespace Rocola
 
         public Mp3FileReader(string mp3FileName) : this(File.OpenRead(mp3FileName), DescompresorMp3.Crea, true) { }
         public Mp3FileReader(string mp3FileName, FrameDecompressorBuilder frameDecompressorBuilder) : this(File.OpenRead(mp3FileName), frameDecompressorBuilder, true) { }
-        // Desde un flujo: NO lo cierra al acabar
-        public Mp3FileReader(Stream inputStream) : this(inputStream, DescompresorMp3.Crea, false) { }
         public Mp3FileReader(Stream inputStream, FrameDecompressorBuilder frameDecompressorBuilder) : this(inputStream, frameDecompressorBuilder, false) { }
 
         private Mp3FileReader(Stream inputStream, FrameDecompressorBuilder frameDecompressorBuilder, bool ownInputStream)

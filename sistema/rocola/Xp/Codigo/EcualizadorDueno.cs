@@ -36,16 +36,13 @@ using NAudio.Wave;
 
 namespace Rocola
 {
-    internal static class EcualizadorDueno   // ROCOLA OS g561: (XP) internal sealed class EcualizadorDueno : EtapaPorCuadros — solo las cuentas de la curva del dueno (las usan las cadenas nuevas: RocolaOs/RocolaOs.CadenaNueva*.cs); la etapa de la cadena de XP se borro el 28-11-2026
+    internal sealed class EcualizadorDueno : EtapaPorCuadros
     {
         internal const int Bandas = 10;
         internal static readonly double[] Hz = { 31.0, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0 };
         internal const int MediosMax = 24;                  // +-12 dB en pasos de medio dB
         internal const double Q = 1.41, QEstante = 0.7071;  // campana de una octava; los estantes como los del local (SalaLocal.TonoQ)
         internal const double RampaDb = 12.0, RampaSeg = 0.05, ColaSeg = 0.35;
-        internal const double RampaPreLentaDbSeg = 2.0;      // la preganancia heredada de la pista anterior de un disco continuo: dB por segundo
-        internal const double SeguridadPre = 0.25;           // de lo que falta hasta el maximo, cuanto se baja de mas
-        internal const int Bloque = 32;                     // cuadros entre recalculos de coeficientes
         internal const int PuntosCurva = 200;
         internal const double CurvaMinHz = 20.0, CurvaMaxHz = 20000.0;
 
@@ -130,34 +127,6 @@ namespace Rocola
             double max = r[0];
             for (int i = 1; i < r.Length; i++) if (r[i] > max) max = r[i];
             return max > 0.0 ? -max : 0.0;
-        }
-
-        // La preganancia de ESTA cancion, en dB (0 o negativa). 'pesos' son las ocho amplitudes de su huella de tono (una por banda de
-        // Form1.EqCentros, ya con la correccion del EQ automatico); null (o algo que no sirve) = sin huella: el maximo de siempre (PreganDb).
-        internal static double PreganCancionDb(int[] medios, int tasa, float[] pesos)
-        {
-            double pm = PreganDb(medios, tasa);
-            if (pesos == null || pesos.Length < 8) return pm;
-            double suma = 0.0;
-            for (int b = 0; b < 8; b++)
-            {
-                float a = pesos[b];
-                if (float.IsNaN(a) || float.IsInfinity(a) || a < 0f) return pm;
-                suma += a;
-            }
-            if (!(suma > 0.0)) return pm;
-            double max = -pm;
-            if (!(max > 0.0)) return 0.0;
-            float[] cen = Form1.EqCentros;
-            double[] hz = new double[8];
-            for (int b = 0; b < 8; b++) hz[b] = cen[b];
-            double[] g = Respuesta(medios, tasa, hz);
-            double con = 0.0;
-            for (int b = 0; b < 8; b++) con += pesos[b] * Math.Pow(10.0, g[b] / 20.0);
-            double sube = 20.0 * Math.Log10(con / suma);
-            if (double.IsNaN(sube) || sube < 0.0) sube = 0.0; else if (sube > max) sube = max;
-            double s = sube + SeguridadPre * (max - sube);
-            return -s;
         }
     }
 }

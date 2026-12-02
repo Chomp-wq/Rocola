@@ -509,7 +509,6 @@ namespace Rocola
             int hz; float sob;
             m.ZumbidoMedido = zumbido.Resultado(out hz, out sob) ? hz : 0;
         }
-        internal long Cuadros { get { return n; } }
         // los arreglos que necesita
         internal void Arreglos(RocolaOsMedidaNueva m)
         {

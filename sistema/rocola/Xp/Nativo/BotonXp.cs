@@ -30,7 +30,6 @@ namespace Rocola
         }
         // ---------- lo que XP usa ----------
         public void SetBounds(int x, int y, int width, int height) { caja.SetBounds(x, y, width, height); }
-        internal Rectangle Bounds { get { return caja.Bounds; } }
         public string Text { get { return caja.Text; } set { caja.Text = value; } }
         public Color BackColor { get { return caja.BackColor; } set { caja.BackColor = value; } }
         public Color ForeColor { get { return caja.ForeColor; } set { caja.ForeColor = value; } }

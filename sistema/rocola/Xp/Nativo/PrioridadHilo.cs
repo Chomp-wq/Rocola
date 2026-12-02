@@ -83,10 +83,6 @@ namespace Rocola
         {
             return delegate { AlArrancar(); cuerpo(); };
         }
-        internal static ParameterizedThreadStart Con(ParameterizedThreadStart cuerpo)
-        {
-            return delegate (object o) { AlArrancar(); cuerpo(o); };
-        }
 
         // LA CLASE DEL PROGRAMA (en XP, Process.PriorityClass = AboveNormal; SetPriorityClass). En Windows es de TODO el proceso: sube o baja la
         // base de todos sus hilos, los de ahora y los que nazcan, y cada uno conserva su diferencia. Aqui el hilo principal va al nice de la

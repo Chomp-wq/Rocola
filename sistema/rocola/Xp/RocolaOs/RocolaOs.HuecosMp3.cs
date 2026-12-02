@@ -91,7 +91,6 @@ namespace Rocola
         private readonly int[] vPos = new int[2];
         private readonly int[] quieto = { 99, 99 };     // franjas de 32 sin nada que sintetizar (desde 16 la salida es cero sin calcular)
         private readonly float[][] tiempo = { new float[576], new float[576] };   // la salida de la IMDCT: [sb*18 + t]
-        private readonly bool[] algoEnGranulo = new bool[2];
         private readonly bool[] solapeConAlgo = new bool[2];
 
         // tablas que se calculan una vez

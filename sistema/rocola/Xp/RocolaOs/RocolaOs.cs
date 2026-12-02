@@ -274,7 +274,6 @@ namespace Rocola
         private static double latidoUltimoMs, latidoMaxMs;
         private static long lentoApuntado = long.MinValue / 2;
         internal static long Latidos { get { return Interlocked.Read(ref latidos); } }
-        internal static double LatidoUltimoMs { get { return latidoUltimoMs; } }
         internal static double LatidoMaxMs { get { return latidoMaxMs; } }
         private static void Late(object remitente, EventArgs e)
         {

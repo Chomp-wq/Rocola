@@ -69,7 +69,6 @@ namespace Rocola
         // y Cursor.Show es ShowCursor(TRUE): Cursor.cs:483-486 y 611-614). Donde esta: la mueve el raton (TeclasLinux) y la rocola
         // (Cursor.Position = SetCursorPos, Cursor.cs:234-242), sin avisar a nadie, como en la referencia.
         private static int cuentaFlecha;
-        internal static int CuentaFlecha { get { return cuentaFlecha; } }
         internal static bool FlechaVisible { get { return cuentaFlecha >= 0; } }
         internal static void EscondeFlecha() { cuentaFlecha--; }
         internal static void EnsenaFlecha() { cuentaFlecha++; }

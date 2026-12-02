@@ -236,15 +236,6 @@ namespace Rocola
         {
             IndexedLoad();
         }
-        internal SKBitmap Get(string identity)   // EN LINUX: Bitmap: la previa para gpuPreviewCache, un SKBitmap (FromBytes)
-        {
-            lock (sync)
-            {
-                Load(); byte[] bytes = ReadPixels(Key(identity), null);
-                if (bytes == null) return null;
-                return FromBytes(bytes);
-            }
-        }
         internal bool Contains(string identity) { lock (sync) { Load(); return ReadPixels(Key(identity), null) != null; } }
         internal static SKBitmap Small(SKBitmap source)   // EN LINUX: Image source y Bitmap: SKBitmap (la portada de la cache, el mismo objeto, y la previa nueva)
         {
@@ -339,7 +330,7 @@ namespace Rocola
             }
         }
         private int AdaptiveCoverReaders()
-        { return RocolaOsLectoresPortadas(gpuEnabled ? Math.Max(1, Math.Min(coverCarriles, coverGovernor.ProfileReaders)) : coverCarriles); }   // ROCOLA OS g223: (XP) { return gpuEnabled ? Math.Max(1, Math.Min(coverCarriles, coverGovernor.ProfileReaders)) : coverCarriles; } — con Rocola OS y portadas_dos_lectores=1, un lector mas que los de XP mientras la pagina que se ve tiene portadas sin miniatura (RocolaOs/RocolaOs.Caratulas.cs); si no, lo de XP
+        { return gpuEnabled ? Math.Max(1, Math.Min(coverCarriles, coverGovernor.ProfileReaders)) : coverCarriles; }
 
         // Solo GPU. Bajo coverLock: el cupo global incluye las lecturas antiguas
         // en vuelo; cambiar de perfil o F5 no permite duplicarlas ni las cancela.
@@ -388,11 +379,6 @@ namespace Rocola
                 coverQHi.Clear(); coverQLo.Clear(); coverLoading.Clear();
                 System.Threading.Monitor.PulseAll(coverLock);
             }
-        }
-        private bool NeedsGpuPreview(Album a)
-        {
-            if (!gpuEnabled || !caratulasLod) return false;
-            try { return !PreviewStore().Contains(ThumbCachePath(a.CoverPath)); } catch { return false; }
         }
         private void WarmGpuPreview(Album a, SKBitmap im, string identity)   // EN LINUX: Image: la miniatura que da el calentador (Form1.cs), un SKBitmap
         {

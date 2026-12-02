@@ -44,7 +44,7 @@ namespace Rocola
     {
         private readonly ISuperficie sup;
         private readonly uint fboPantalla;
-        private int ancho { get { return sup.Ancho; } set { } } private int alto { get { return sup.Alto; } set { } }   // ROCOLA OS g87: (antes) private readonly int ancho, alto; — la medida de la pantalla en cada cuadro: con Rocola OS el modo puede cambiar con la rocola andando (la hoja Pantalla de Ctrl+F4); sin el, la de siempre (nunca cambia)
+        private readonly int ancho, alto;
         private uint programa; private int lugarM, lugarA, lugarS, lugarRgba;
         private sealed class CapaGl { internal uint Tex; internal int Version = -1, W, H; internal bool Vista;
 #if RAPIDO_GENERAL_PRUEBA
@@ -460,15 +460,6 @@ namespace Rocola
                 using (SKData data = b.Encode(SKEncodedImageFormat.Png, 100))
                 using (System.IO.FileStream f = System.IO.File.Create(ruta)) data.SaveTo(f);
             }
-        }
-        // (pruebas) lee un punto de lo que quedo compuesto en la pantalla, como 0xAARRGGBB
-        internal uint PuntoEn(int x, int y)
-        {
-            byte* p = stackalloc byte[4];
-            GL.BindFramebuffer(GL.FRAMEBUFFER, fboPantalla);
-            GL.PixelStorei(GL.PACK_ALIGNMENT, 4);
-            GL.ReadPixels(x, alto - 1 - y, 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, p);
-            return (uint)(p[2] | (p[1] << 8) | (p[0] << 16)) | ((uint)p[3] << 24);
         }
     }
 }

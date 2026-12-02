@@ -38,11 +38,6 @@ namespace Rocola
         internal bool ColoresDeFabrica { get { return Brillo == 0 && Contraste == 100 && Gamma == 100 && Temperatura == 0 && Saturacion == 100; } }
         internal bool GammaDeFabrica { get { return Brillo == 0 && Contraste == 100 && Gamma == 100 && Temperatura == 0; } }
         internal void ColoresAFabrica() { Brillo = 0; Contraste = 100; Gamma = 100; Temperatura = 0; Saturacion = 100; }
-        internal RocolaOsAjustesPantalla Copia()
-        {
-            RocolaOsAjustesPantalla c = (RocolaOsAjustesPantalla)MemberwiseClone();
-            return c;
-        }
 
         internal static RocolaOsAjustesPantalla Lee(string[] lineas)
         {
@@ -207,7 +202,6 @@ namespace Rocola
             for (int i = 0; i < modos.Length; i++) if (modos[i].Clave == clave) return i;
             return -1;
         }
-        internal static int IndiceAutomatico { get { IModosPantalla m = ModosDeLaPantalla; return m == null ? -1 : m.Automatico; } }
         internal static string DiceColores(RocolaOsAjustesPantalla a)
         {
             return "brillo " + a.Brillo + ", contraste " + a.Contraste + " %, gamma " + (a.Gamma / 100.0).ToString("0.00", CultureInfo.InvariantCulture)

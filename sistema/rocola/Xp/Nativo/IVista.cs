@@ -44,12 +44,9 @@ namespace Rocola
         int Top { get; set; }
         int Width { get; set; }
         int Height { get; set; }
-        void SetBounds(int x, int y, int width, int height);
         // SI SE VE: la suya y la de su dueno (Control.Visible: GetVisibleCore, «GetState(STATE_VISIBLE) && (ParentInternal == null ||
         // ParentInternal.GetVisibleCore())»)
         bool Visible { get; set; }
-        // HAY QUE PINTARLA OTRA VEZ (Control.Invalidate: el WM_PAINT llega despues, cuando no hay encargos ni entrada)
-        void Invalidate();
         // PINTARSE (OnPaintBackground y OnPaint) en g, con el origen en su esquina y recortada a lo suyo que se ve.
         void Pinta(SKCanvas g);
         // EL RATON (los On* del raton de Control, en el orden de WinForms: WmMouseDown, WmMouseUp -Click, MouseClick o DoubleClick,
@@ -101,7 +98,6 @@ namespace Rocola
         }
         // la suya y la de su dueno (GetVisibleCore)
         public bool Visible { get { return visible && PantallaRocola.DuenoVisible(duena); } set { if (visible == value) return; if (!value && Visible) PantallaRocola.SeEsconde(duena); visible = value; PantallaRocola.VistaCambio(duena, false); } }
-        internal bool VisiblePropio { get { return visible; } }
         public void Invalidate() { PantallaRocola.VistaCambio(duena, true); }
     }
 }

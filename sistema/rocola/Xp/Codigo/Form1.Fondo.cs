@@ -123,43 +123,6 @@ namespace Rocola
         // donde los filtros simples de un polo se desmoronan). Medir usa BANDPASS de 0 dB con Q=2 (campana
         // angosta = poco sangrado entre bandas); corregir usa PEAKING con Q=1.1 (campana musical, ancha).
         internal static readonly float[] EqCentros = { 50f, 158f, 400f, 1000f, 2500f, 5600f, 10000f, 15800f };
-        internal static float[] EqBpf(float fc, int rate)
-        {
-            double w = 2.0 * Math.PI * fc / Math.Max(8000, rate);
-            if (w >= Math.PI * 0.95) return null;                       // el centro no cabe en este samplerate
-            double al = Math.Sin(w) / 4.0, cw = Math.Cos(w), a0 = 1.0 + al;   // Q = 2
-            return new float[] { (float)(al / a0), 0f, (float)(-al / a0), (float)(-2.0 * cw / a0), (float)((1.0 - al) / a0) };
-        }
-        internal static float[] EqPeak(float fc, int rate, float dB)
-        {
-            double w = 2.0 * Math.PI * fc / Math.Max(8000, rate);
-            if (w >= Math.PI * 0.95 || (dB > -0.1f && dB < 0.1f)) return null;   // sin correccion = ni se crea (identidad exacta)
-            double A = Math.Pow(10.0, dB / 40.0), al = Math.Sin(w) / 2.2, cw = Math.Cos(w);   // Q = 1.1
-            double a0 = 1.0 + al / A;
-            return new float[] { (float)((1.0 + al * A) / a0), (float)(-2.0 * cw / a0), (float)((1.0 - al * A) / a0), (float)(-2.0 * cw / a0), (float)((1.0 - al / A) / a0) };
-        }
-        // Biquads del K-weighting (BS.1770 / LUFS): un high-shelf que realza agudos (+4 dB) y un high-pass
-        // que quita sub-graves. Con ellos, la sonoridad se mide como la OYE el humano. RBJ, a0-normalizado.
-        internal static float[] EqShelfHi(float f0, int rate, float dB, float Q)
-        {
-            double w = 2.0 * Math.PI * f0 / Math.Max(8000, rate);
-            double A = Math.Pow(10.0, dB / 40.0), cw = Math.Cos(w), al = Math.Sin(w) / (2.0 * Q), tsa = 2.0 * Math.Sqrt(A) * al;
-            double a0 = (A + 1) - (A - 1) * cw + tsa;
-            return new float[] {
-                (float)(A * ((A + 1) + (A - 1) * cw + tsa) / a0),
-                (float)(-2.0 * A * ((A - 1) + (A + 1) * cw) / a0),
-                (float)(A * ((A + 1) + (A - 1) * cw - tsa) / a0),
-                (float)(2.0 * ((A - 1) - (A + 1) * cw) / a0),
-                (float)(((A + 1) - (A - 1) * cw - tsa) / a0) };
-        }
-        internal static float[] EqHighPass(float f0, int rate, float Q)
-        {
-            double w = 2.0 * Math.PI * f0 / Math.Max(8000, rate);
-            double cw = Math.Cos(w), al = Math.Sin(w) / (2.0 * Q), a0 = 1.0 + al;
-            return new float[] {
-                (float)(((1 + cw) / 2.0) / a0), (float)((-(1 + cw)) / a0), (float)(((1 + cw) / 2.0) / a0),
-                (float)((-2.0 * cw) / a0), (float)((1 - al) / a0) };
-        }
         // FICHA de cada cancion: 8 bandas de huella tonal en dB (relativas a la mediana de su cuerpo) y tres
         // datos de CALIDAD que salen del mismo analisis y antes se tiraban:
         //   [8] corte de ARRIBA (Hz): donde el codec le talo los agudos. Distingue una cancion sana de una
@@ -926,25 +889,6 @@ namespace Rocola
         private const float TonoMinBrillo = 0.14f;   // y por debajo de esto es negro
         private const float TonoMinAcuerdo = 0.35f;  // cuanto tienen que coincidir los colores para que uno mande
 
-        // DE QUE COLOR ES UNA PORTADA. Devuelve un color del que solo importa el TONO; si la portada no
-        // tiene ninguno -blanco y negro, o un revoltijo donde no manda nadie- devuelve A=0, "no se sabe",
-        // y entonces manda el genero como hasta ahora.
-        //
-        // Se muestrea con paso fijo: como mucho 32x32 puntos, sea la portada de 300 pixeles de lado o de
-        // 1400. Asi lo que cuesta NO depende del tamaño de la imagen, que es lo que haria que un disco con
-        // una portada enorme trabara la rocola justo al empezar la cancion.
-        //
-        // Y se descarta lo que no es color: los puntos casi grises y los casi negros. Casi todas las
-        // portadas traen marco oscuro y letras blancas, y contandolos el promedio se iria siempre al gris.
-        //
-        // El promedio de tonos se hace con seno y coseno, no sumando grados: el rojo esta en 0 y en 360 a
-        // la vez, asi que sumando, dos rojos darian verde.
-        private static Color ColorDePortada(SKBitmap b)   // EN LINUX: los puntos de la portada en un SKBitmap (no la llama nadie, tampoco en XP)
-        {
-            Color uno, dos;
-            return ColoresDePortada(b, out uno, out dos);
-        }
-
         // Y LOS COLORES -EN PLURAL- DE UNA PORTADA. Del mismo recorrido salen las dos cosas.
         //
         // El promedio de arriba tiene un limite que se nota: cuando una portada trae DOS colores fuertes
@@ -1202,13 +1146,6 @@ namespace Rocola
             }
         }
 
-        // EL COLOR DE UN GENERO CRUDO (el que trae el ID3). Antes esto era una segunda lista de palabras,
-        // copia de la de GenreLabel, y las dos ya se habian desparejado: una cancion marcada "Balada" salia
-        // con el color del Bolero en un sitio y con el azul de por defecto en otro. Ahora se traduce a
-        // etiqueta y se le pide su color, asi que hay UN SOLO sitio donde vive el color de cada genero y no
-        // se pueden volver a desparejar.
-        private static Color GenreToColor(string genre) { return ColorDeEtiqueta(GenreLabel(genre)); }
-
         private Rocola.Nativo.Letra Bold(float size) { return Rocola.Nativo.Letra.EnPuntos(this.Font.Familia, size, true); }   // EN LINUX: Font -> Letra (Nativo/Letras.cs): new Font(familia, size, Bold) es la letra nativa en puntos y negrita, para los rotulos (Nativo/RotuloVista.cs) y la lista del disco; la familia es la de la Font del formulario (una Letra, Nativo/Form1.Ventana.cs; FontFamily.Name -> Familia), por su nombre
 
         private void TransLabel(RotuloVista l, float size)   // EN LINUX: Label -> RotuloVista (Nativo/RotuloVista.cs)
@@ -1251,11 +1188,6 @@ namespace Rocola
             private static bool EnFranja(float y) { return y < FranjaArriba || y > FranjaAbajo; }
             public float Dim = 1f;        // atenuacion del starfield (1 = normal; ~0.45 mientras se navega con musica). Solo estrellas/brillos, no el cielo
 
-            // QUE SE DIBUJA. Solo hay dos cosas en el cielo, las mismas por CPU y por tarjeta grafica para
-            // que se vea igual por los dos caminos: la ESTRELLA de cinco puntas -las medianas y las grandes-
-            // y el PUNTO redondo del polvo del fondo, que mide dos o tres pixeles y ahi una silueta no seria
-            // una silueta, seria una mancha con pelusa. Quien es quien lo dice 'Kind', que ya lo decia.
-            internal const int FormaEstrella = 0, FormaPunto = 1;
             // Bri: lo brillante que es, de 0 a 255, en una escala CONTINUA. Antes solo habia tres escalones
             // -grande, mediana, polvo- y por eso el cielo se veia hecho de tres cosas repetidas; un cielo de
             // verdad tiene un punado de estrellas fuertes y cientos que apenas se adivinan.

@@ -105,7 +105,7 @@ namespace Rocola
         private static float MadLin() { int p = nocheMadPct, n = nochePct; if (p != madDeP || n != madDeN) { madVal = (float)Math.Pow(10.0, MadDb() / 20.0); madDeP = p; madDeN = n; } return madVal; }
 
         // El rango CRUZA LA MEDIANOCHE: «hora >= 23 && hora < 7» es siempre falso. Va un O, no un Y (con su prueba: pruebas/noche.cs).
-        private static bool EsDeNoche(DateTime t) { return RocolaOsNocheEnRango(t, nocheDesde, nocheHasta) ?? EnRango(t.Hour, nocheDesde, nocheHasta); }   // ROCOLA OS g235: (XP) private static bool EsDeNoche(DateTime t) { return EnRango(t.Hour, nocheDesde, nocheHasta); } — con Rocola OS la noche empieza a los minutos de noche_desde_min= (30 de fabrica: 22:30, y con la bajada de una hora llega a su nivel a las 23:30; RocolaOs/RocolaOs.Noche2230.cs); sin Rocola OS, null: lo de XP
+        private static bool EsDeNoche(DateTime t) { return EnRango(t.Hour, nocheDesde, nocheHasta); }
         private static bool EnRango(int h, int a, int b)
         {
             if (a == b) return false;              // rango vacio
@@ -266,7 +266,7 @@ namespace Rocola
         }
 
         // Lo que van AHORA el grave de noche y el corte, a las cadenas (las que suenan y las que se arman).
-        private void PublicaNoche() { SalaLocal.GravesNocheDb = gravesAhora; GraveMono.NocheMezcla = MezclaDeCorte(corteAhora); RocolaOsPublicaNoche(nocheFactor); }   // ROCOLA OS g466: (XP) private void PublicaNoche() { SalaLocal.GravesNocheDb = gravesAhora; GraveMono.NocheMezcla = MezclaDeCorte(corteAhora); } — el reloj de la pantalla publica tambien el volumen de la noche para la cadena de sonido nueva, que lo lee en el hilo del sonido sin llamar a FactorNoche (RocolaOs/RocolaOs.CadenaNueva.cs); sin ella nadie lo lee
+        private void PublicaNoche() { SalaLocal.GravesNocheDb = gravesAhora; GraveMono.NocheMezcla = MezclaDeCorte(corteAhora); }
         private static float SigueMeta(float actual, float meta, float paso)
         {
             if (actual == meta) return meta;
@@ -286,7 +286,6 @@ namespace Rocola
 
         private float crossfadeSec = 0.5f;   // FUNDIDO de salida entre canciones: segundos de rampa al terminar ("fundido=" en config; 0 = corte seco)
         private bool sbrAllowed = false;     // la maquina cumple los requisitos (se mide al arrancar)
-        private bool sbrForce = false;       // dsee_forzar=1 en config: salta la puerta (para pruebas)
         private string sbrReason = "";       // por que NO esta disponible (se muestra en Ctrl+F3)
 
         private string LoudFile() { return RutaDatos("rocola_volumen.txt"); }
@@ -362,7 +361,7 @@ namespace Rocola
             Mp3FileReader.FrameDecompressorBuilder armador = delegate(NAudio.Wave.WaveFormat wf)
             {
                 hecho = DescompresorMp3.Crea(wf);   // EN LINUX: (Mp3FileReader.CreateAcmFrameDecompressor, el ACM de Windows) el descompresor nativo (Nativo/DescompresorMp3.cs: libmpg123)
-                hecho = RocolaOsRellenoHuecos(DecodificacionFlotante.Envuelve(wf, hecho, ruta, otroAcm), ruta);   // ROCOLA OS g260: (XP) hecho = DecodificacionFlotante.Envuelve(wf, hecho, ruta, otroAcm);   // coma flotante con NLayer si la cancion llega al maximo (FlotanteNLayer.cs) — con relleno_huecos y una cancion medida con huecos, el descompresor de la que va a sonar va envuelto: se le suma el relleno de los huecos del MP3 (R1; RocolaOs/RocolaOs.Huecos.cs); si no, el mismo
+                hecho = DecodificacionFlotante.Envuelve(wf, hecho, ruta, otroAcm);   // coma flotante con NLayer si la cancion llega al maximo (FlotanteNLayer.cs)
                 return hecho;
             };
             try { return new Mp3FileReader(ruta, armador); }
@@ -547,7 +546,7 @@ namespace Rocola
             }
             public LectorMedida(string ruta)
             {
-                ruta = RocolaOsConvertidaMide(ruta); NoEsMp3.Rechaza(ruta);   // ROCOLA OS g111: (XP) NoEsMp3.Rechaza(ruta); — un «MP3» que es otro formato y ya esta convertido a WAV (funcion «convierte») se mide del WAV, bajo la ruta del original (RocolaOs/RocolaOs.Convierte.cs; sin ella, la misma ruta). un M4A/OGG/FLAC/WMA/WAV con nombre .mp3 no se mide (seria medir basura); ver NoEsMp3.cs
+                NoEsMp3.Rechaza(ruta);   // un M4A/OGG/FLAC/WMA/WAV con nombre .mp3 no se mide (seria medir basura); ver NoEsMp3.cs
                 try
                 {
                     if (ruta != null && ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
@@ -586,7 +585,6 @@ namespace Rocola
             private WaveStream Lector { get { return (mp3 != null) ? (WaveStream)mp3 : wav; } }
             public NAudio.Wave.WaveFormat WaveFormat { get { return formato; } }
             public TimeSpan TotalTime { get { return (otro == null) ? Lector.TotalTime : otro.TotalTime; } }
-            public TimeSpan CurrentTime { set { if (otro == null) Lector.CurrentTime = value; else otro.CurrentTime = value; } }
             public float Volume { set { if (otro != null) otro.Volume = value; else if (directo != null) directo.Volumen = value; else canal.Volume = value; } }
             // UNA MUESTRA QUE NO ES UN NUMERO (NaN o infinito: un WAV en coma flotante estropeado, por ejemplo) cuenta como
             // silencio, que es lo que llega a oirse. Antes la medida entera salia NaN y se daba por buena: la huella del EQ
@@ -923,7 +921,7 @@ namespace Rocola
                 // WaveOut (callback por ventana, 1 segundo de colchon en bloques de 50 ms): en XP, 16 bits con dither
                 // TPDF como siempre; en Vista o posterior, coma flotante, y 16 bits si el sistema la rechaza
                 // (SalidaSonido.cs).
-                try { AbreSalidaClasica(outChain, RocolaOsSalidaNuevaFlotante(FlotanteAdmitido())); }   // ROCOLA OS g440: (XP) try { AbreSalidaClasica(outChain, FlotanteAdmitido()); } — con la salida nueva (salida_nueva=1) la cadena entrega coma flotante y la unica cuantizacion, a 24 bits, es la del motor de Rocola OS (RocolaOs/RocolaOs.SalidaNueva.cs; sin ella, lo de XP: 16 bits con dither TPDF)
+                try { AbreSalidaClasica(outChain, FlotanteAdmitido()); }
                 catch (Exception sex)
                 {
                     // EL APARATO, NO LA CANCION: se espera y se retoma la misma (SalidaSonido.cs).
@@ -952,7 +950,7 @@ namespace Rocola
         // 'saltadoSeg': la cancion se retoma desde ahi (volvio el aparato de sonido; SalidaSonido.cs); 0 = entera.
         private CadenaCancion ArmaCadena(Track t, IAudioSource source, bool iaMejorada, double saltadoSeg)
         {
-            return RocolaOsCadenaNueva(t, source, iaMejorada, saltadoSeg);   // ROCOLA OS g460: (XP) if (ciegoActivo) TerminaCiego("Se acaba la cancion: comparacion cortada. "); — la cadena de cada cancion la arma Rocola OS, siempre (la A; con el modo billar, la B; si falla, la nueva minima: RocolaOs/RocolaOs.CadenaNueva.cs); la de XP se borro el 28-11-2026
+            if (ciegoActivo) TerminaCiego("Se acaba la cancion: comparacion cortada. ");
         }
 
         // Abre el audio. Camino NORMAL: FileAudioSource (rapido, para el 99.99% de los archivos). Si NAudio lo
@@ -965,9 +963,9 @@ namespace Rocola
             // LOS «MP3» QUE NO LO SON (17-11-2026): un M4A/OGG/FLAC/WMA/WAV con nombre .mp3 se rechaza por su cabecera, ANTES de abrir nada y sin
             // pasar por BuildCleanMp3 (sus cuadros falsos sonaban a ruido). AudioStartFailed devuelve el credito, la marca danada y la anota en
             // rocola_incompatibles.txt. Los MP3 de verdad (y el MP3 dentro de un WAV) pasan igual que antes. Ver NoEsMp3.cs.
-            { IAudioSource rocolaOsConvertida = RocolaOsConvertidaAbre(path); if (rocolaOsConvertida != null) return rocolaOsConvertida; } NoEsMp3.Rechaza(path);   // ROCOLA OS g110: (XP) NoEsMp3.Rechaza(path); — un «MP3» que es otro formato suena desde su copia en WAV hecha con ffmpeg (funcion «convierte», RocolaOs/RocolaOs.Convierte.cs): si aun no esta, se espera hasta 20 s y si tarda mas se devuelve el credito sin marcarla danada; sin ffmpeg, sin sitio o si no se pudo, null y lo de XP
-            { IAudioSource rocolaOsSpotify = RocolaOsSpotifyAbre(path); if (rocolaOsSpotify != null) return rocolaOsSpotify; } string original = RutaOriginalDe(path);   // ROCOLA OS g13: (XP) string original = RutaOriginalDe(path); — con el modo Spotify (spotify=1), una ruta «spotify:track:» se abre con la fuente de Spotify, que lee el anillo de Soloist (RocolaOs/RocolaOs.SpotifyFuente.cs); apagado, null y lo de XP
-            FuenteMedida inicio = CapturaFuente(original); { IAudioSource rocolaOsFlotante = RocolaOsCadenaNuevaAbre(path, original, inicio); if (rocolaOsFlotante != null) return rocolaOsFlotante; }   // ROCOLA OS g462: (XP) FuenteMedida inicio = CapturaFuente(original); — con la cadena de sonido nueva, un MP3 se abre en coma flotante (libmpg123 ENC_FLOAT_32) y sin huecos con las tres marcas (RocolaOs/RocolaOs.CadenaNuevaMp3.cs), con saltar los silencios de XP por fuera; si no, null y lo de XP
+            NoEsMp3.Rechaza(path);
+            string original = RutaOriginalDe(path);
+            FuenteMedida inicio = CapturaFuente(original);
             try { return SinSilencios(path, SinRelleno(path, SellaFuenteAudio(original, inicio, ComoEstereo(new FileAudioSource(path))))); }   // sin el hueco del codificador ni los silencios largos
             catch
             {
@@ -1215,7 +1213,6 @@ namespace Rocola
             private readonly SampleChannel canal;
             private readonly LectorAudio r;   // EN LINUX: (el AudioFileReader de NAudio 1.9, que en Windows usa el ACM y Media Foundation) el de Nativo/LectorAudio.cs
             private MemoryStream enMemoria;   // la cancion entera, si se abrio desde la memoria (CancionEnMemoria.cs)
-            internal bool EnMemoria { get { return enMemoria != null; } }
             public FileAudioSource(string path)
             {
                 if (path != null && path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
@@ -1355,15 +1352,6 @@ namespace Rocola
             private float[] originalRe, originalIm, originalReB, originalImB;
             private long inicioOriginal;
             internal long VentanasOriginales;
-            internal void ConectaOriginal(FuenteOriginal original, int retardo)
-            {
-                // Sin etapa que cambie PCM, su FFT YA es original: no duplicar.
-                if (retardo <= 0 || !disposicionSegura) return;
-                corteOriginal = original; retardoOriginal = retardo;
-                original.PreparaCorte(Frame, retardo);
-                originalRe = new float[Frame]; originalIm = new float[Frame];
-                if (ch > 1) { originalReB = new float[Frame]; originalImB = new float[Frame]; }
-            }
             private readonly float binHz;
             public volatile bool Active;                   // false = pase directo (costo ~cero)
             // ENCENDER Y APAGAR EN VIVO SIN SALTOS (Ctrl+F3, A/B). Antes, al alternar se tiraba el colchon del
@@ -1424,11 +1412,6 @@ namespace Rocola
             private const float PotenciaDeAntes = 0.375f;  // 3/8, en potencia
 
             private volatile bool mejoro;                  // ya reconstruyo al menos UNA vez en esta cancion
-            // La cancion FUE mejorada en esta reproduccion: en cuanto Regenerate() actua un cuadro, esto
-            // queda prendido hasta que la cancion cambie (cada cancion estrena su propio SpectralTap).
-            // Es un SEGURO, no un termometro: el letrero MEJORADA no parpadea aunque la medicion del
-            // acantilado vaya y venga; una cancion ya completa (que nunca se reconstruye) jamas lo prende.
-            public bool Mejorando { get { return Active && mejoro; } }
 
             public SpectralTap(NAudio.Wave.ISampleProvider s)
             {
@@ -1578,57 +1561,6 @@ namespace Rocola
                 { Array.Clear(outAcc[c], 0, Frame); Array.Clear(inBuf[c], 0, Frame); }
             }
 
-            // Procesa UNA ventana completa: FFT -> (detector + regeneracion) -> iFFT -> solape-y-suma.
-            // Emite Hop muestras por canal al FIFO y desliza entrada/salida media ventana.
-            // ---------- COSECHA DE MATERIAL PARA LA IA ----------
-            // Para ENSEÑARLE a la red hacen falta pares "esto queda / estos eran los agudos reales". En un MP3
-            // dañado los agudos reales YA NO EXISTEN, asi que solo sirven las canciones que aun los conservan:
-            // a esas se les corta el agudo A PROPOSITO y se guarda lo que habia arriba. Todo esto usa las MISMAS
-            // funciones que la reproduccion (BuildIaFeatures, Hz, la FFT), asi que el material de entrenamiento
-            // coincide EXACTAMENTE con lo que la red vera en vivo: si no, lo aprendido no serviria de nada.
-            public SpectralTap(int rateHz, int channels)   // solo analisis: no reproduce, no lee de ninguna fuente
-            {
-                src = null; ch = channels < 1 ? 1 : channels; rate = rateHz < 8000 ? 44100 : rateHz;
-                musicales = new bool[ch]; for (int c = 0; c < ch; c++) musicales[c] = true;
-                binHz = (float)rate / Frame;
-                re = new float[Frame]; im = new float[Frame];
-                ganHoy = new float[Frame / 2];
-                fuenteSuave = new float[Frame / 2];
-                AudioFftPlan plan = GetAudioFftPlan(Frame);
-                win = plan.Window; bitrev = plan.Reverse;
-                twCos = plan.Cos; twSin = plan.Sin; twSinNeg = plan.SinNeg;
-            }
-            public int FrameLen { get { return Frame; } }
-            internal bool ReiniciaAnalisis(int rateHz)
-            {
-                // Solo el constructor de medidas. Jamás resetear aqui el STFT de reproduccion.
-                int normal = rateHz < 8000 ? 44100 : rateHz;
-                if (src != null || inBuf != null || cortesGrupo != null || corteOriginal != null ||
-                    ch != 1 || rate != normal || FrameLen != 2048) return false;
-                cutHz = cutLoHz = 0f;
-                // AnalyzeFrame sobrescribe re/im completos; las caches de bins son pura geometria.
-                return true;
-            }
-            public float CutHz { get {
-                if (cortesGrupo == null) return cutHz; // analizador de cosecha, un canal
-                float mayor = 0; for (int i = 0; i < cortesGrupo.Length; i++) mayor = Math.Max(mayor, cortesGrupo[i]);
-                return mayor;
-            } }
-            public float CutLoHz { get {
-                if (gravesGrupo == null) return cutLoHz;
-                float menor = 0; for (int i = 0; i < gravesGrupo.Length; i++)
-                    if (gravesGrupo[i] > 0 && (menor == 0 || gravesGrupo[i] < menor)) menor = gravesGrupo[i];
-                return menor;
-            } }
-
-            // Analiza UN cuadro (Frame muestras de UN canal) y actualiza el acantilado. Igual que en vivo.
-            public void AnalyzeFrame(float[] mono, int off)
-            {
-                for (int i = 0; i < Frame; i++) { re[i] = mono[off + i] * win[i]; im[i] = 0f; }
-                Fft(false);
-                DetectCliff();
-            }
-
             // DOS CANALES POR EL PRECIO DE UNA FFT.
             //
             // Esto era, con diferencia, lo mas caro de toda la cadena de sonido: cuatro FFT de 2048 puntos por
@@ -1737,7 +1669,7 @@ namespace Rocola
                 canalDeteccion = canal; detectPair = pareja;
                 if (!firstFrame && !srcEnded && (musicales[canal] || (pareja && musicales[canal + 1])))
                 {
-                    if (corteOriginal == null) { if (!RocolaOsDseeCorteFijo(this, ref cutHz, ref corteRecreado, binHz)) { DetectCliff(); ActualizaCorte(); } }   // ROCOLA OS g467: (XP) if (corteOriginal == null) { DetectCliff(); ActualizaCorte(); } — el DSEE de agudos_mp3 de la cadena de sonido nueva recrea desde el corte FIJO medido de la cancion, no desde el que sigue a la musica ventana a ventana (RocolaOs/RocolaOs.CadenaNueva.cs); los de XP no tienen corte fijo: false y lo de XP
+                    if (corteOriginal == null) { DetectCliff(); ActualizaCorte(); }
                     else if ((cutHz <= 0 || (ventanasCorte & 3) == 1) &&
                         corteOriginal.CuadroOriginal(inicioOriginal + sourceFrames, canal, originalRe, originalIm, win))
                     {
@@ -1858,7 +1790,7 @@ namespace Rocola
                 if (topBin <= cut + 4) return;
                 FuenteSuave(cut);                                 // cuanto suena la fuente, sin picos ni huecos: lo usan las dos de abajo
                 // La envolvente: la IA propia (aprendida) o, si no hay modelo o no puede, la curva clasica.
-                if (!EnvolventeClasica(cut, topBin)) return; RocolaOsDseeEscala(this, ganHoy, cut, topBin);   // ROCOLA OS g562: (XP) if (!((Red ?? NeuralEnv).Loaded && RegenNeural(cut, topBin)) && !EnvolventeClasica(cut, topBin)) return; — el DSEE de agudos_mp3 va solo con su curva fija (sin IA, 28-11-2026) y la escala fija de B3 (29-11-2026)
+                if (!((Red ?? NeuralEnv).Loaded && RegenNeural(cut, topBin)) && !EnvolventeClasica(cut, topBin)) return;
                 CopiaPorBloques(cut, topBin);
             }
 
@@ -2164,7 +2096,6 @@ namespace Rocola
             // true: la cancion acaba entera, quitado ahora o ya antes (si la siguiente se retiro y se vuelve a preparar,
             // SiguienteConElInterruptor). false: el fundido ya empezo y se termina.
             internal bool Quita() { return System.Threading.Interlocked.CompareExchange(ref estadoFundido, 1, 0) != 2; }
-            public FadeProvider(NAudio.Wave.ISampleProvider s, long total, double fadeSec) : this(s, total, fadeSec, 0, 0) { }
             public FadeProvider(NAudio.Wave.ISampleProvider s, long total, double fadeSec, long musicaDesde, double entradaSec)
             {
                 src = s; ch = Math.Max(1, s.WaveFormat.Channels);

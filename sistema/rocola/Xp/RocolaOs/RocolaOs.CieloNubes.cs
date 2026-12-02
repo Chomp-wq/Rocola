@@ -148,7 +148,6 @@ namespace Rocola
         }
         private static double Lin(float v) { double x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
         private static float Srgb(double l) { double x = l <= 0.0031308 ? l * 12.92 : 1.055 * Math.Pow(Math.Max(0.0, l), 1.0 / 2.4) - 0.055; return (float)Math.Max(0.0, Math.Min(255.0, x * 255.0)); }
-        internal static double Luz(float r, float g, float b) { return RocolaOsCieloDia.Luminancia(r, g, b); }
     }
 
     // DN6: LAS NUBES (y CL1)

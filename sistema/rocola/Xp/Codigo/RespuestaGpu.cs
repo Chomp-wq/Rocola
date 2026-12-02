@@ -205,11 +205,6 @@ namespace Rocola
         private double lunaClock;
         internal static float SafeMoonLevel(float level)
         { return float.IsNaN(level) || float.IsInfinity(level) ? 0 : Math.Max(0, Math.Min(1, level)); }
-        internal static PointF MoonCenter(int w, int h, double seconds, float rise)
-        {
-            return new PointF(w * (.79f + .045f * (float)Math.Sin(seconds * .13)),
-                h * (.57f + .038f * (float)Math.Cos(seconds * .17)) - Math.Max(0, rise) * .50f);
-        }
         private void UpdateMoonMusic(float pulse)
         {
             // La estrella se mueve para el momento en que se va a VER el cuadro, no para el de dibujarlo: asi cada

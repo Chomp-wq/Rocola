@@ -72,7 +72,6 @@ namespace Rocola
         internal static long SobreTechoMuestras, SobreTechoVeces;
         internal static double PicoMusicaMax;      // el mayor valor absoluto de lo que dan las fuentes, antes del volumen del dueno (sin las pruebas)
         private static long sobreTechoUltima = long.MinValue / 2;
-        internal static long EscritosTarjeta { get { lock (cerrojoSonado) return escritosTarjeta; } }
 
         // ---------- lo sonado en la tarjeta ----------
         private static readonly object cerrojoSonado = new object();

@@ -371,12 +371,6 @@ namespace Rocola
             }
             catch { return 0; }
         }
-        internal static long Ocupa()
-        {
-            long t = 0;
-            foreach (RocolaOsTirado x in Lista()) t += Mide(x.Cosa);
-            return t;
-        }
         // VACIARSE SOLA, en un hilo (al arrancar, cada hora y despues de tirar algo)
         private static int purgando;
         internal static void PurgaDeFondo(string por)

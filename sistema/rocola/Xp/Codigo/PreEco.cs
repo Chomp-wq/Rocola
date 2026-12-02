@@ -58,8 +58,6 @@ namespace Rocola
     {
         internal const double CorteHz = 3000.0, CaidaDb = 12.0;
         internal const int SubidaMax = 40;          // ms que se mira hacia atras
-        internal const int GolpesMin = 8;
-        internal const float SubidaMinMs = 7f;      // desde aqui, la cancion trae pre-eco
         private const int Anillo = 128;
         private readonly int canales, largoBloque;
         private readonly double b0, b1, b2, a1, a2;
@@ -78,11 +76,6 @@ namespace Rocola
             largoBloque = Math.Max(8, (int)Math.Round(tasa / 1000.0));
             double[] c = PreEcoComun.PasoAlto(CorteHz, tasa);
             b0 = c[0]; b1 = c[1]; b2 = c[2]; a1 = c[3]; a2 = c[4];
-        }
-        internal void Reinicia()
-        {
-            x1 = x2 = y1 = y2 = 0.0; fase = enBloque = 0; sumaCuadro = sumaBloque = 0.0;
-            Array.Clear(edb, 0, Anillo); bloques = 0; ultimoGolpe = long.MinValue / 2; Array.Clear(subidas, 0, subidas.Length); golpes = 0;
         }
         // Muestras entrelazadas; 'cuantos' no tiene que ser multiplo de los canales (el canal que toca se recuerda).
         internal void Procesa(float[] datos, int desde, int cuantos)
@@ -118,16 +111,6 @@ namespace Rocola
             long j = k;
             while (j > k - SubidaMax && edb[(int)(j % Anillo)] > e - CaidaDb) j--;
             subidas[(int)(k - j)]++; golpes++; ultimoGolpe = k;
-        }
-        internal int Golpes { get { return golpes; } }
-        // La mediana de las subidas (ms) si hubo golpes suficientes.
-        internal bool Resultado(out float subidaMs, out int cuantos)
-        {
-            subidaMs = float.NaN; cuantos = golpes;
-            if (golpes < GolpesMin) return false;
-            int mitad = (golpes + 1) / 2, acum = 0;
-            for (int s = 0; s <= SubidaMax; s++) { acum += subidas[s]; if (acum >= mitad) { subidaMs = s; return true; } }
-            return false;
         }
     }
 }

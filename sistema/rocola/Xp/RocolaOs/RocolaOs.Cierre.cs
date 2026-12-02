@@ -41,7 +41,6 @@ namespace Rocola
         // la razon del cierre (None hasta que se cierra)
         internal static RazonCierre RazonDelCierre { get { int r = Volatile.Read(ref razonDelCierre); return r < 0 ? RazonCierre.None : (RazonCierre)r; } }
         private static double cierreMs;
-        internal static double CierreMs { get { return cierreMs; } }   // (pruebas) cuanto tardo lo de Rocola OS en cerrarse
 
         // LA ROCOLA SE CIERRA (el envoltorio del cierre, antes de que XP guarde). En el hilo de la pantalla. Nunca lanza.
         internal static void SeCierra(Form1 r, RazonCierre razon)

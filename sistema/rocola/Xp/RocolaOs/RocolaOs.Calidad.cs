@@ -90,7 +90,6 @@ namespace Rocola
         // (27-11-2026, revision) la uri se abre como pedida directa de Spotify (el buscador): ya no es la sombra de ningun MP3 tuyo, y no debe usar su EQ,
         // su duracion, su volumen parejo ni su bajo (RocolaOsSpotifyAbre)
         internal static bool QuitaSombra(string uri, out string mp3) { mp3 = null; return uri != null && sombraDe.TryRemove(uri, out mp3); }
-        internal static string Mp3DeSombra(string uri) { string r; return uri != null && sombraDe.TryGetValue(uri, out r) ? r : null; }
         internal static long Vistas_, Peores, Buenas, Pedidas, Parejas, SinPareja, DesdeSpotify, AlMp3, Confirmadas, Descartadas, Medidas;
 
         // ---------- el hilo ----------
@@ -265,7 +264,6 @@ namespace Rocola
             if (cambia) { pares[r.Ruta] = n; Cambio(); }
             return cambia;
         }
-        private static string F1(float x) { return x.ToString("0.0", CultureInfo.InvariantCulture); }
 
         // ---------- la tabla ----------
         internal static string RutaTabla { get { return RocolaOs.Datos(Archivo); } }

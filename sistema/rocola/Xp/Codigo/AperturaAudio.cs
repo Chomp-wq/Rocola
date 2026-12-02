@@ -119,7 +119,6 @@ namespace Rocola
         internal Func<string, string> Signature;
         private string firma;
         internal string Para { get { lock (gate) return para; } }
-        internal bool Listo { get { lock (gate) return listo != null; } }
         // ¿Lo ya abierto para 'ruta' cumple 'condicion'? Sin entregarlo: el relevo sin pausa mira su formato
         // antes de llevarselo, y si no le sirve lo deja para el camino de siempre.
         internal bool Cumple(string ruta, Func<T, bool> condicion)
@@ -235,7 +234,7 @@ namespace Rocola
         // del original. Existe igual, y con el mismo nombre que alla, porque quien mira por delante tiene
         // que preguntarlo SIEMPRE: el dia que esta rocola tenga otra fuente, se cambia aqui y en un solo
         // sitio. Lo que no puede hacer nunca es tener efectos secundarios: esta cancion todavia no suena.
-        private string RutaQueSonaria(string path) { return RocolaOsCalidadRuta(path); }   // ROCOLA OS g60: (XP) private string RutaQueSonaria(string path) { return path; } — con la sustitucion invisible (calidad_spotify), una cancion tuya que suena desde Spotify se ve por la ruta de Spotify: el calentador y el relevo sin pausa no la abren por delante como MP3 y entra por PlayNext (RocolaOs/RocolaOs.Calidad.cs; sin el modo, path)
+        private string RutaQueSonaria(string path) { return path; }
         private string RutaOriginalDe(string ruta) { return ruta; }   // sin Apollo, el archivo que suena es la cancion
         private void PideLookahead(string songPath)
         {
@@ -318,7 +317,7 @@ namespace Rocola
             EstadoPasajero("No se pudo reproducir: " + MotivoFallo(ex) + "  (" + System.IO.Path.GetFileName(t.Path) + ")", EstadoPasajeroMs);   // el motivo primero: un nombre largo se corta por la orilla y se llevaria el motivo; el detalle, en rocola_error.txt
             MarcaDanada(t.Path, ex);   // si es el archivo (no el disco), no se vuelve a dejar poner hasta que lo cambien
             LogError("PlayTrack " + System.IO.Path.GetFileName(t.Path), ex);
-            if (!RocolaOsNoAnota(ex)) NoteIncompatible(t.Path, ex);   // ROCOLA OS g112: (XP) NoteIncompatible(t.Path, ex); — la pedida que aun se esta convirtiendo a WAV (funcion «convierte», RocolaOs/RocolaOs.Convierte.cs) no se anota en rocola_incompatibles.txt: XP la anotaria una vez para siempre con ese motivo
+            NoteIncompatible(t.Path, ex);
             RefundCredit();
             ShowToast("No se pudo reproducir: credito devuelto", System.Drawing.Color.FromArgb(200, 80, 70));
             DisposePlaybackNow();

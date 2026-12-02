@@ -17,7 +17,6 @@ namespace Rocola
     {
         internal static Anfitrion Actual;
         private readonly CompositorPantalla compositor;
-        internal int Composiciones { get { return compositor.Composiciones; } }
 
         // Al empezar (antes del Main de XP, en el mismo hilo): la pantalla y el contexto de OpenGL.
         internal static void Arranca()
@@ -27,7 +26,7 @@ namespace Rocola
             ISuperficie s = null;
             if (!p.StartsWith("fuera"))
             {
-                try { s = RocolaOs.AbreLaPantalla(); }   // ROCOLA OS g86: (antes) try { s = new Kms(); } — con la hoja Pantalla de Ctrl+F4, el modo guardado y los colores del monitor antes de pintar, o la pantalla simulada de las pruebas (RocolaOs/RocolaOs.Pantalla.cs; sin ROCOLA_OS, new Kms() como siempre)
+                try { s = new Kms(); }
                 catch (Exception ex) { Console.Error.WriteLine("Pantalla: sin KMS (" + ex.Message + "): fuera de pantalla"); }
             }
             if (s == null)
@@ -67,8 +66,6 @@ namespace Rocola
 
         // ---- un cuadro: el compositor nativo con las capas de abajo arriba ----
         public void Compone() { compositor.Compone(Capas); }
-        internal void GuardaPng(string ruta) { compositor.GuardaPng(ruta); }
-        internal uint PuntoEn(int x, int y) { return compositor.PuntoEn(x, y); }   // (pruebas)
         // LAS CAPAS, de abajo arriba: las hojas que quedaron detras de la ventana de la rocola (Hoja.DetrasDeLaVentana: la ventana de prueba F12
         // tras activarse la rocola), la ventana de la rocola (PantallaRocola.CapasDeLaVentana: sus tramos por procesador partidos por lo de la
         // tarjeta y el video) y las demas hojas encima, en su orden; la tarjeta que pinta en el cliente de una hoja (F12), justo despues de la

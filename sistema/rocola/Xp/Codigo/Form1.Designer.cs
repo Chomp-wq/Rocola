@@ -23,18 +23,6 @@
 
         #region Código generado por el Diseñador de Windows Forms
 
-        /// <summary>
-        /// Método necesario para admitir el Diseñador. No se puede modificar
-        /// el contenido de este método con el editor de código.
-        /// </summary>
-        private void InitializeComponent()
-        {
-            this.components = new System.ComponentModel.Container();
-            // EN LINUX: (XP) this.AutoScaleMode = AutoScaleMode.Font; (nadie llama a InitializeComponent; la pantalla de Rocola OS va a 96 puntos por pulgada, como la del A4)
-            this.ClientSize = new System.Drawing.Size(800, 450);
-            this.Text = "Form1";
-        }
-
         #endregion
     }
 }

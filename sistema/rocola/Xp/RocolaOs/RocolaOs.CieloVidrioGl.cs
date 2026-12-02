@@ -161,8 +161,6 @@ namespace Rocola
                 }
             RocolaOsSueltaPar(ref rocolaOsMitadT, ref rocolaOsMitadF);
         }
-        // (pruebas) lo que cuesta cada desenfoque
-        internal bool RocolaOsVidrioHecha(int n) { return rocolaOsRanuras != null && n >= 0 && n < rocolaOsRanuras.Length && rocolaOsRanuras[n] != null && rocolaOsRanuras[n].Hecha; }
     }
 
     internal sealed partial class GpuStarfield
@@ -173,9 +171,6 @@ namespace Rocola
             tex = IntPtr.Zero;
             return Ok && gpu.RocolaOsVidrioDesenfoca(n, x, y, w, h, ahoraMs, cadaMs, out tex);
         }
-        internal void RocolaOsVidrioSuelta() { if (gpu != null) gpu.RocolaOsVidrioSuelta(); }
-        internal int RocolaOsVidrioHechos { get { return gpu != null ? gpu.RocolaOsVidrioHechos : 0; } }
-        internal int RocolaOsVidrioReusados { get { return gpu != null ? gpu.RocolaOsVidrioReusados : 0; } }
         internal bool RocolaOsVidrioNoPuede { get { return gpu != null && gpu.RocolaOsVidrioNoPuede; } }
     }
 }

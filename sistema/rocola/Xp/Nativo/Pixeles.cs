@@ -133,7 +133,6 @@ namespace Rocola.Nativo
         }
         // lo de siempre de XP: LockBits(ReadOnly o WriteOnly, Format32bppArgb)
         public static void LeeSinPremultiplicar(SKBitmap b, Rectangle zona, IntPtr destino, int paso) { Lee(b, zona, FormatoPuntos.Argb32, destino, paso); }
-        public static void EscribeSinPremultiplicar(SKBitmap b, Rectangle zona, IntPtr origen, int paso) { Escribe(b, zona, FormatoPuntos.Argb32, origen, paso); }
         // el mapa entero desde enteros ARGB (como XP los copia con Marshal.Copy a un LockBits(WriteOnly, Format32bppArgb))
         public static void EscribeSinPremultiplicar(SKBitmap b, int[] puntos, int ancho)
         {

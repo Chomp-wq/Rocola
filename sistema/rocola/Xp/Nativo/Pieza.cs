@@ -128,9 +128,6 @@ namespace Rocola
             dueno.Ensucia();
             if (conFoco) h.FocoSeVaCon(p);
         }
-        public bool Contains(IPieza p) { return Lista.Contains(p); }
-        public int IndexOf(IPieza p) { return Lista.IndexOf(p); }
-        internal void AlFrente(IPieza p) { if (Lista.Remove(p)) Lista.Insert(0, p); }
         public IEnumerator GetEnumerator() { return Lista.ToArray().GetEnumerator(); }
     }
 
@@ -261,9 +258,6 @@ namespace Rocola
             EventHandler e = VisibleChanged; if (e != null) e(Pieza, EventArgs.Empty);
             if (Hijas != null) foreach (IPieza x in Hijas.Lista.ToArray()) if (x.Caja.Visible && x.Caja.visible) x.Caja.AvisaVisible();
         }
-        // Enabled (Control.Enabled, Control.cs:2180-2213): avisa si el valor nuevo no es el que se veia; al apagarla, el foco pasa a la
-        // siguiente (SelectNextIfFocused); y se repinta (OnEnabledChanged con UserPaint, Control.cs:7478-7513)
-        public bool EnabledPropio { get { return enabled; } }
         public bool Enabled
         {
             get { return enabled && (padre == null || padre.EnabledDe); }
@@ -320,12 +314,8 @@ namespace Rocola
             PinturaXp.Rellena(g, c.ClientRectangle, f);
         }
 
-        // ---------- delante de sus hermanas (Control.BringToFront con padre: Controls.SetChildIndex(this, 0), Control.cs:4881-4894) ----------
-        internal void BringToFront() { if (padre != null) { padre.Controls.AlFrente(Pieza); padre.Ensucia(); } }
-
         // ---------- desecharla (Control.Dispose, Control.cs:5296-5395): sale de su padre, se desechan sus hijas y al final Disposed ----------
         public bool IsDisposed { get { return disposed; } }
-        public bool Disposing { get { return disposing; } }
         internal event EventHandler Disposed;
         internal void Desecha(Action propio)
         {

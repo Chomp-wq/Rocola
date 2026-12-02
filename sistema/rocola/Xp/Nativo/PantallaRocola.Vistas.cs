@@ -86,8 +86,6 @@ namespace Rocola
             for (IVista a = v; a != null; a = PadreDe(a)) { Rectangle r = a.Bounds; x += r.X; y += r.Y; }
             return new Point(x, y);
         }
-        // el orden de una dentro de su dueno (0 arriba), o -1 si no es hija de ninguno de la pantalla nativa
-        internal static int IndiceEnElDueno(IVista v) { IVista p = PadreDe(v); return p == null ? -1 : hijas[p].IndexOf(v); }
         // Parent.ClientSize (el tamano del cliente de su dueno, que en el panel y la ventana de XP es su medida: sin borde ni barras): el
         // de la vista dueno o el de la ventana (la pantalla) si esta en la lista; false si no tiene dueno
         internal static bool ClienteDelDueno(IVista v, out Size cliente)
@@ -149,8 +147,6 @@ namespace Rocola
             if (EnLaRama(foco, v)) foco = null;
             if (EnLaRama(activo, v)) activo = null;   // (form1-sin-form: tampoco es ya la vista activa de la ventana)
         }
-        // el orden de una (0 arriba), o -1 si no esta en la lista nativa
-        internal static int IndiceDe(object v) { return lista.IndexOf(v); }
         internal static object[] ListaDeLaVentana { get { return lista.ToArray(); } }
         // lo que avisa una vista (CajaVista): si esta en la ventana, volver a componer
         internal static void VistaCambio(IVista v, bool repintar)
@@ -548,7 +544,6 @@ namespace Rocola
         // Control.cs:12748-12764): la ventana (RuedaDeLaVentana). Con una hoja nativa activa, a la pieza con el foco de la hoja.
         internal static Action<Raton> RuedaDeLaVentana;
         private static object foco;
-        internal static object FocoDeLaVentana { get { return foco; } set { foco = value; activo = value == LaVentana ? null : value; } }
         internal static void RatonRueda(int muescas)
         {
             if (Hoja.Activa != null) { Hoja.RatonRueda(muescas); return; }
@@ -671,7 +666,6 @@ namespace Rocola
         {
             internal readonly IVista Vista; internal readonly IntPtr Id;
             internal uint Textura; internal int AnchoGl, AltoGl;
-            internal bool Ensenada;   // (si se veia la ultima vez que cambio: al ensenarse recibe su WM_PAINT)
             internal Superficie(IVista v, IntPtr id) { Vista = v; Id = id; }
         }
         private static readonly Dictionary<IVista, Superficie> superficies = new Dictionary<IVista, Superficie>();

@@ -233,8 +233,6 @@ namespace Rocola
     {
         // el escaparate del disco a la vista (con su ficha): la pastilla solo sale con el (no en la atraccion de siempre)
         internal bool RocolaOsEscaparateConFicha { get { return atrCuadro.Has && atrCuadro.Vitrina; } }
-        // lo visible que esta el escaparate (como los textos de XP: la escena, los controles, la lista de lo mas pedido que lo quita)
-        internal float RocolaOsEscaparateAlfa() { return RocolaOsEscaparateAlfa(false); }
         // siempre: la pastilla del clima no se apaga cuando sale la lista de lo mas pedido (UiAlfa): abajo a la izquierda no tapa nada
         internal float RocolaOsEscaparateAlfa(bool siempre)
         {

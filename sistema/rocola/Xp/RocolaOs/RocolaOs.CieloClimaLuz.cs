@@ -156,13 +156,6 @@ namespace Rocola
         private bool hay;
         private double ultimoMs = -1, tm;  // el reloj propio (s), frenado por la calma
 
-        internal static Tarjeta.Vtx[] MallaPiso { get { return bufPiso; } }
-        internal static Tarjeta.Vtx[] MallaGotas { get { return bufGotas; } }
-        internal static Tarjeta.Vtx[] MallaFilo { get { return bufFilo; } }
-        internal static int TrisPiso { get { return nPiso / 3; } }
-        internal static int TrisGotas { get { return nGotas / 3; } }
-        internal static int TrisFilo { get { return nFilo / 3; } }
-
         internal override void Prepara(GpuPanel p)
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;

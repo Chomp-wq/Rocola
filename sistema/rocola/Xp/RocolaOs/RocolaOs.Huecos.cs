@@ -231,7 +231,6 @@ namespace Rocola
             if (kb == 0 || tasa == 0) return 0;
             return (lsf ? 72000 : 144000) * kb / tasa + ((b[i + 2] >> 1) & 1);
         }
-        private static readonly byte[] cuadroVacio = new byte[0];
         private static void Recorre(RocolaOsHuecosMp3 m, byte[] b, int n)
         {
             int i = 0;

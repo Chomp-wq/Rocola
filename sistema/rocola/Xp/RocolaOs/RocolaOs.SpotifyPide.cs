@@ -159,8 +159,6 @@ namespace Rocola
         // SOLOIST CON SESION (si no, el catalogo no pide)
         // (27-11-2026) tambien que Soloist responda (RocolaOsSpotify.PuedePedir): el catalogo, con esto, no cobra con Soloist sordo y dice el aviso de XP
         internal bool RocolaOsSpotifyListo { get { string m; return RocolaOsSpotify.PuedePedir(out m); } }
-        // PIDE UNA CANCION DE SPOTIFY con PONER, como una de XP desde un disco. En el hilo de la pantalla. Devuelve si entro en la cola.
-        internal bool RocolaOsSpotifyPide(RocolaOsSpotifyPista p) { return RocolaOsSpotifyPide(p, false); }
         internal bool RocolaOsSpotifyPide(RocolaOsSpotifyPista p, bool desdeBuscador)
         {
             if (p == null || !RocolaOsSpotify.Encendido || !RocolaOsSpotify.EsUriDeCancion(p.Uri)) return false;
@@ -242,12 +240,6 @@ namespace Rocola
         private bool RocolaOsSpotifyNoCuenta(PlayItem it)
         {
             return RocolaOs.Activo && it != null && !it.IsVideo && it.Song != null && RocolaOs.Encendida(RocolaOsSpotify.Nombre) && RocolaOsSpotify.EsUriDeCancion(it.Song.Path);
-        }
-        // g23 (Codigo/Form1.Sonido.cs, ArmaCadena) y g24 (Codigo/VolumenParejo.cs, AprendeParejo): de lo de Spotify no se aprende nada (R7). true =
-        // lo de XP (se aprende).
-        private bool RocolaOsSpotifyAprende(string path)
-        {
-            return !RocolaOs.Activo || path == null || !path.StartsWith("spotify:", StringComparison.Ordinal);
         }
     }
 

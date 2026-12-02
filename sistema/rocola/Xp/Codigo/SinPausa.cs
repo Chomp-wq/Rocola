@@ -299,7 +299,7 @@ namespace Rocola
                 // y no hace falta mirarlo en cada coeficiente.
                 int q = (int)((num % tasaOut) / paso) * taps;
                 double[] fl = filas, an = anillo;
-                double izquierda, derecha; RocolaOsSumaPar.Suma(fl, q, an, ring, desde, hasta, out izquierda, out derecha); hasta = desde;   // ROCOLA OS g651: (XP) double izquierda = 0, derecha = 0; — (30-11-2026, rendimiento) la suma de los taps con cuatro acumuladores en RocolaOs/RocolaOs.SumaPar.cs (hasta = desde: el bucle de abajo ya no corre); casi igual al bucle de antes, no bit a bit
+                double izquierda = 0, derecha = 0;
                 for (int j = desde; j < hasta; j++, ring += 2)
                 {
                     double h = fl[q + j];
@@ -395,7 +395,6 @@ namespace Rocola
         public WaveFormat WaveFormat { get { return formato; } }
         internal long CuadrosEntregados { get { return Interlocked.Read(ref muestras) / ch; } }
         internal bool Terminado { get { lock (cerrojo) return terminado; } }
-        internal bool HayPreparada { get { lock (cerrojo) return siguiente != null; } }
         internal bool HayRelevoPendiente { get { lock (cerrojo) return relevoPendiente != null; } }
 
         // Mismo formato de muestras: la salida no cambia de frecuencia ni de canales a media lectura.
@@ -531,31 +530,5 @@ namespace Rocola
                 siguiente = null; fichaSiguiente = null; relevoSiguiente = null; basuraSiguiente = null;
             }
         }
-    }
-
-    // ==============================================================================================
-    //  LA MEDIDA EN VIVO DE UNA CANCION QUE ENTRA POR RELEVO
-    //
-    //  La sonoridad y la huella tonal se aprenden oyendo, bloque a bloque, en campos de la rocola que son de
-    //  "la cancion que se esta leyendo". Con dos canciones seguidas por la misma salida, la de detras empieza
-    //  a leerse en el hilo del sonido antes de que la pantalla se entere. Lo que cada una debe medir va aqui,
-    //  preparado de antemano (con su memoria ya reservada): en el PRIMER bloque de la nueva se guarda lo medido
-    //  de la anterior en 'Cierre' y se estrena lo de esta. La pantalla cierra 'Cierre' cuando llega el relevo.
-    // ==============================================================================================
-    internal sealed class MedidaCancion
-    {
-        internal sealed class Cierre
-        {
-            internal volatile bool Listo;         // lo lleno el hilo del sonido: ya se puede cerrar
-            internal object Fuente;
-            internal string Ruta; internal double SumSq; internal long Muestras; internal int Tasa, Canales;
-            internal string EqRuta; internal double[] EqSumas; internal long EqN; internal int EqTasa;
-        }
-        internal readonly string Ruta;            // sonoridad que se aprende (null = ninguna)
-        internal object Fuente;
-        internal readonly string EqRuta;          // huella tonal que se aprende (null = ninguna)
-        internal readonly double[] EqSumas = new double[8];
-        internal readonly Cierre CierreAnterior = new Cierre();
-        internal MedidaCancion(string ruta, string eqRuta) { Ruta = ruta; EqRuta = eqRuta; }
     }
 }

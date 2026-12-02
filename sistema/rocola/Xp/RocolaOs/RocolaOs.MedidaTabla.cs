@@ -311,7 +311,6 @@ namespace Rocola
             lock (cerrojo) { if (generacion != gen) return; fondo = faltan; fondoI = 0; }
             RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "repaso de fondo (cadena " + cadena + "): " + faltan.Count + " de " + todas.Count + " canciones por medir");
         }
-        internal static bool EnCurso(string ruta, char cadena) { lock (enCurso) return enCurso.Contains(cadena + "|" + ruta); }
 
         private static void Cola()
         {

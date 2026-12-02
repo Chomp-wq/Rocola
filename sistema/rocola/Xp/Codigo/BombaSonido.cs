@@ -62,7 +62,6 @@ namespace Rocola
         internal readonly int AdelantoMs;        // cuanto antes de oirse se lee cada trozo, de media
         internal readonly int ArranqueObjetivoMs, EsperaLecturaMs;
 
-        internal BombaSonido(ISampleProvider s) : this(s, ArranqueMs, EsperaMaxMs) { }
         internal BombaSonido(ISampleProvider s, int arranqueMs, int esperaMs)
         {
             if (s == null) throw new ArgumentNullException("s");
@@ -87,10 +86,6 @@ namespace Rocola
         public WaveFormat WaveFormat { get { return src.WaveFormat; } }
         internal long Huecos { get { lock (cerrojo) return huecos; } }
         internal bool SinMusicaTemporal { get { lock (cerrojo) return atascada; } }
-        internal int HiloLector { get { lock (cerrojo) return hiloLector; } }
-        internal bool Viva { get { Thread h; lock (cerrojo) h = hilo; return h != null && h.IsAlive; } }
-        internal bool Lista { get { lock (cerrojo) return fin || lleno >= arranqueN; } }   // el primer segundo ya esta hecho
-        internal int Hecho { get { lock (cerrojo) return lleno; } }                         // muestras en el anillo (pruebas)
 
         // EL AVISO DEL ARRANQUE. Pone el hilo a trabajar YA (sin esperar a que la salida pida) y avisa, una vez y desde el
         // hilo de la musica, cuando el primer segundo esta hecho, o antes si la cancion se acabo o fallo: entonces la

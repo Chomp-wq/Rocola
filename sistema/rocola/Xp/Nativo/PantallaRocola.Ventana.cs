@@ -30,8 +30,6 @@ namespace Rocola
         internal static string NombreDeLaVentana;   // (trazas) null: «ventana»
         private static string NombreVentana { get { return NombreDeLaVentana ?? "ventana"; } }
         private static string NombreDe(object c) { return c == LaVentana ? NombreVentana : c.GetType().Name; }
-        // (pruebas: VolcadoEstado) quien tiene el foco y cual es la activa, con el nombre de las trazas; null si no hay ventana nativa
-        internal static bool HayVentanaNativa { get { return ventana != null; } }
         internal static string NombreDelFoco { get { return foco == null ? "nadie" : foco == LaVentana ? NombreVentana : TrazaVentanas.Pieza(foco); } }
         internal static string NombreDeLaActiva { get { VentanaNativa w = ventana; return w != null && w.Activa && !w.Desechada ? NombreVentana : "nadie"; } }
 

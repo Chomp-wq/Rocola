@@ -102,9 +102,9 @@ namespace Rocola
             internal int Cebado;
             private int cebadoPorPasar;
 
-            public SalaLocal(ISampleProvider s, object volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb, int graves, int agudos)   // ROCOLA OS g591: (XP) public SalaLocal(ISampleProvider s, LevelTap volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb, int graves, int agudos) — sin el LevelTap de la cadena de XP (se borro el 28-11-2026): la cadena nueva la usa solo para los graves de noche, con todo lo demas en 0
+            public SalaLocal(ISampleProvider s, LevelTap volumen, float objetivo, bool conClaridad, bool conSuaves, int balanceDb, int graves, int agudos)
             {
-                src = s;   // ROCOLA OS g592: (XP) src = s; tap = volumen; — sin el LevelTap de la cadena de XP (se borro el 28-11-2026): el volumen general ya no se lee de ahi
+                src = s; tap = volumen;
                 tasa = s.WaveFormat.SampleRate; canales = s.WaveFormat.Channels;
                 vale = (canales == 1 || canales == 2) && tasa >= 8000;
                 claridadOn = conClaridad; suavesOn = conSuaves;
@@ -151,31 +151,6 @@ namespace Rocola
             }
 
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
-            internal bool ConClaridad { get { return claridadOn; } }
-            internal int Graves { get { return gravesObj; } }
-            internal int Agudos { get { return agudosObj; } }
-            internal double GravesAhora { get { return gravesDb; } }
-            internal double AgudosAhora { get { return agudosDb; } }
-            internal bool ConSuaves { get { return suavesOn; } }
-            internal int Balance { get { return balance; } }
-            internal double Subida { get { return sube; } }   // lo que sube ahora (1 = nada); para las pruebas
-
-            // Los mandos, en vivo (desde la ventana). Al encender la claridad sus filtros empiezan de cero: la rampa
-            // de entrada tapa ese arranque.
-            internal void Ajusta(bool conClaridad, bool conSuaves, int balanceDb)
-            {
-                if (!vale) return;
-                claridadOn = conClaridad; suavesOn = conSuaves;
-                balance = Math.Max(-BalanceMax, Math.Min(BalanceMax, balanceDb));
-            }
-
-            // Graves y agudos del local, en vivo (desde la ventana): de -6 a 6 dB; la rampa de 50 ms hace el resto.
-            internal void AjustaTono(int graves, int agudos)
-            {
-                if (!vale) return;
-                gravesObj = Math.Max(-TonoMax, Math.Min(TonoMax, graves));
-                agudosObj = conAgudos ? Math.Max(-TonoMax, Math.Min(TonoMax, agudos)) : 0;
-            }
 
             internal void Sigue(SalaLocal previa) { if (previa != null && !object.ReferenceEquals(previa, this)) anterior = previa; }
             private void Hereda()
@@ -387,7 +362,6 @@ namespace Rocola
                 if (puerta < 1.0) sub *= puerta;
                 return Math.Pow(10.0, sub / 20.0);
             }
-            internal double UmbralDb { get { return umbralDb; } }
         }
 
         // ---------------------------------------------------------------- LA PRUEBA DE BOCINAS
@@ -434,7 +408,7 @@ namespace Rocola
             if (w == null) return;
             Action suelta = delegate   // EN LINUX: Action (en XP, MethodInvoker de WinForms: el mismo delegado sin argumentos)
             {
-                if (object.ReferenceEquals(pruebaSalida, w)) { pruebaSalida = null; pruebaSonando = null; }   // ROCOLA OS g609: (XP) if (object.ReferenceEquals(pruebaSalida, w)) { pruebaSalida = null; pruebaSonando = null; bandaSonando = null; } — sin el ruido por bandas de afinar el local de Ctrl+F3 (se borro el 28-11-2026; el de la B esta en Ctrl+F4 -> Billar)
+                if (object.ReferenceEquals(pruebaSalida, w)) { pruebaSalida = null; pruebaSonando = null; bandaSonando = null; }
                 try { w.PlaybackStopped -= PruebaAcabo; } catch { }
                 try { w.Dispose(); } catch { }
             };
@@ -446,7 +420,7 @@ namespace Rocola
         internal void ParaPruebaBocinas()
         {
             IWavePlayer w = pruebaSalida;
-            pruebaSalida = null; pruebaSonando = null;   // ROCOLA OS g610: (XP) pruebaSalida = null; pruebaSonando = null; bandaSonando = null;   // (y el ruido por bandas de afinar el local) — sin el ruido por bandas de afinar el local de Ctrl+F3 (se borro el 28-11-2026)
+            pruebaSalida = null; pruebaSonando = null; bandaSonando = null;   // (y el ruido por bandas de afinar el local)
             if (w == null) return;
             try { w.PlaybackStopped -= PruebaAcabo; } catch { }
             try { w.Stop(); } catch { }
@@ -489,7 +463,6 @@ namespace Rocola
             }
             public WaveFormat WaveFormat { get { return formato; } }
             internal PruebaModo Modo { get { return modo; } }
-            internal long Total { get { return total; } }
             // Lo que hay que decir mientras suena: "igual" o "al reves" en la de polaridad. Lo leido va por delante de lo que
             // se oye lo que guarda la salida (hasta un segundo): se cuenta con ese retraso, para que el letrero diga lo que
             // suena y no lo que viene.

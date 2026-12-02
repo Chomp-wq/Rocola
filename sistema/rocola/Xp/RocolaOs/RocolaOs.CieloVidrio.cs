@@ -151,10 +151,7 @@ namespace Rocola
     {
         private Tarjeta.Vtx[] RocolaOsVidrioV = new Tarjeta.Vtx[(RocolaOsVidrio.MaxPuntos + 2) * 3 * 2 + 64];
         private readonly float[] RocolaOsVidrioX = new float[RocolaOsVidrio.MaxPuntos], RocolaOsVidrioY = new float[RocolaOsVidrio.MaxPuntos];
-        private readonly float[] RocolaOsVidrioX2 = new float[RocolaOsVidrio.MaxPuntos], RocolaOsVidrioY2 = new float[RocolaOsVidrio.MaxPuntos];
-        private int RocolaOsVidrioRanuraSig;
 
-        private static uint VidrioColor(int a, uint rgb) { return ((uint)Math.Max(0, Math.Min(255, a)) << 24) | (rgb & 0x00FFFFFFu); }
         private static uint VidrioGris(float k, float acento, uint acentoRgb, int a)
         {
             // el brillo del fondo desenfocado (gris), mezclado un poco con el color de la portada si lo hay
