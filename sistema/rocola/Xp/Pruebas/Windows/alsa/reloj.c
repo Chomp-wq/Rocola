@@ -2,6 +2,11 @@
  * Plugin externo de ALSA (ioplug): suena a su ritmo, como una tarjeta de verdad (el puntero avanza con el reloj del sistema a la frecuencia
  * puesta), y guarda en un archivo crudo lo que de verdad SONO (lo que se tira con drop no se guarda). Si el programa no le da a tiempo, se
  * queda sin nada (XRUN) como una tarjeta. En otro archivo (registro) apunta cada arranque, parada, pausa y XRUN con la hora y lo sonado.
+ * (2-12-2026) UN XRUN VISTO DENTRO DE poll SE PERDIA: avanza() paraba el reloj y lo apuntaba, pero ahi nadie le devuelve el -EPIPE a ALSA; para
+ * ALSA la tarjeta seguia «corriendo», decia que habia sitio y no daba ninguno, y el programa se quedaba sin sonar para siempre (con la maquina
+ * cargada, una escena de cada tantas salia muda). Ahora el corte se recuerda (xrun) y el puntero lo dice hasta el siguiente prepare, como una
+ * tarjeta de verdad. RELOJ_ATASCA_MS=N hace A PROPOSITO lo de antes una vez por proceso (a los N ms de sonar): la tarjeta atascada que dice que
+ * hay sitio y no lo da, para probar el seguro del motor de la salida (escena «atascada» de salida-nueva).
  *   pcm_type.reloj { lib "/ruta/libasound_module_pcm_reloj.so" }
  *   pcm.reloj { type reloj  file "/ruta/sonado.raw"  registro "/ruta/registro.txt" }
  * gcc -shared -fPIC -O2 -o libasound_module_pcm_reloj.so reloj.c -lasound
@@ -29,6 +34,7 @@ typedef struct {
 	struct timespec t0;             /* cuando empezo (o siguio tras la pausa) */
 	uint64_t sonados_t0;            /* lo sonado hasta t0 */
 	int corriendo, pausa;
+	int xrun;                       /* se quedo sin nada: el puntero lo dice hasta el siguiente prepare */
 } reloj_t;
 
 static void apunta(reloj_t *r, const char *que)
@@ -44,6 +50,9 @@ static void apunta(reloj_t *r, const char *que)
 static int avanza(reloj_t *r)
 {
 	if (!r->corriendo || r->pausa) return 0;
+	static int atascada = 0;
+	const char *at = getenv("RELOJ_ATASCA_MS");
+	if (!atascada && at && atoi(at) > 0 && r->total_sonados >= (uint64_t)atoi(at) * r->io.rate / 1000) { atascada = 1; apunta(r, "ATASCA"); r->corriendo = 0; return 0; }
 	struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
 	double dt = (t.tv_sec - r->t0.tv_sec) + (t.tv_nsec - r->t0.tv_nsec) / 1e9;
 	uint64_t debe = r->sonados_t0 + (uint64_t)(dt * r->io.rate);
@@ -56,13 +65,13 @@ static int avanza(reloj_t *r)
 		if (r->salida) fwrite(r->anillo + i * r->bpc, r->bpc, n, r->salida);
 		r->sonados += n; r->total_sonados += n;
 	}
-	if (xrun) { apunta(r, "XRUN"); r->corriendo = 0; return -EPIPE; }
+	if (xrun) { apunta(r, "XRUN"); r->corriendo = 0; r->xrun = 1; return -EPIPE; }
 	return 0;
 }
 static snd_pcm_sframes_t r_pointer(snd_pcm_ioplug_t *io)
 {
 	reloj_t *r = io->private_data;
-	if (avanza(r) < 0) return -EPIPE;
+	if (avanza(r) < 0 || r->xrun) return -EPIPE;   /* (tambien el corte que se vio dentro de poll) */
 	return (snd_pcm_sframes_t)(r->sonados % io->buffer_size);
 }
 static snd_pcm_sframes_t r_transfer(snd_pcm_ioplug_t *io, const snd_pcm_channel_area_t *areas, snd_pcm_uframes_t offset, snd_pcm_uframes_t size)
@@ -83,7 +92,7 @@ static int r_start(snd_pcm_ioplug_t *io)
 	 * mientras, nadie lee lo que llega: la escena «lento» de spotify-xp, sistema/ACT_qemu_spotify.md) */
 	const char *lento = getenv("RELOJ_ARRANQUE_LENTO_MS");
 	if (lento && atoi(lento) > 0) { struct timespec z = { atoi(lento) / 1000, (atoi(lento) % 1000) * 1000000L }; apunta(r, "ARRANCA-LENTO"); nanosleep(&z, NULL); }
-	clock_gettime(CLOCK_MONOTONIC, &r->t0); r->sonados_t0 = r->sonados; r->corriendo = 1; r->pausa = 0;
+	clock_gettime(CLOCK_MONOTONIC, &r->t0); r->sonados_t0 = r->sonados; r->corriendo = 1; r->pausa = 0; r->xrun = 0;
 	apunta(r, "ARRANCA");
 	return 0;
 }
@@ -105,7 +114,7 @@ static int r_pause(snd_pcm_ioplug_t *io, int enable)
 static int r_prepare(snd_pcm_ioplug_t *io)
 {
 	reloj_t *r = io->private_data;
-	r->dados = r->sonados = 0; r->corriendo = 0; r->pausa = 0;
+	r->dados = r->sonados = 0; r->corriendo = 0; r->pausa = 0; r->xrun = 0;
 	apunta(r, "PREPARA");
 	return 0;
 }

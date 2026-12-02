@@ -188,6 +188,7 @@ namespace Rocola
             int intentos = 0;
             long ultimaMirada = 0;
             int sinSitio = 0;
+            long haySinDarDesde = 0;   // (2-12-2026) desde cuando la tarjeta dice que hay sitio y no da ninguno (0 = no pasa)
             while (!parar)
             {
                 try
@@ -201,7 +202,7 @@ namespace Rocola
                     if (pcm == null)
                     {
                         bool primera = !primeraVez.IsSet;
-                        if (AbreLaTarjeta(primera)) { intentos = 0; sinSitio = 0; ritmoDesde = 0; primeraVez.Set(); continue; }
+                        if (AbreLaTarjeta(primera)) { intentos = 0; sinSitio = 0; haySinDarDesde = 0; ritmoDesde = 0; primeraVez.Set(); continue; }
                         // (28-11-2026) ya no se rinde al camino de XP: AbreLaTarjeta probo sus respaldos (plughw, la del lanzador, default); si
                         // ninguno abre, se espera y se reintenta (Rendida se queda en false: CADENA_NUEVA.md, «La cadena vieja borrada»)
                         if (primera) primeraVez.Set();
@@ -229,9 +230,21 @@ namespace Rocola
                         if (w < 0) { Pierde(w, "snd_pcm_wait"); continue; }
                         if (w == 0 && pcm.Corriendo) { if (++sinSitio >= 30) { Pierde(-SalidaNuevaPcm.EIO, "la tarjeta dejo de pedir sonido (3 s)"); sinSitio = 0; } }
                         else sinSitio = 0;
+                        // (2-12-2026) UNA TARJETA QUE DICE QUE HAY SITIO Y NO DA NINGUNO: la espera vuelve al momento (w > 0) y no cabe ni un
+                        // periodo, una y otra vez. El seguro de arriba no la veia (solo cuenta las esperas que se acaban) y el hilo se quedaba
+                        // dando vueltas con un nucleo entero y la rocola MUDA para siempre (visto con la tarjeta de las pruebas, que se tragaba
+                        // un corte: Pruebas/Windows/alsa/reloj.c). Una tarjeta sana da un periodo de sitio cada 20 ms: a los 3 s seguidos asi
+                        // se da por perdida y se vuelve a abrir, como la que deja de pedir. Mientras, a los 50 ms ya no se gira en vacio.
+                        if (w > 0)
+                        {
+                            if (haySinDarDesde == 0) haySinDarDesde = ahora;
+                            else if (ahora - haySinDarDesde >= 3000) { Pierde(-SalidaNuevaPcm.EIO, "la tarjeta dice que hay sitio y no da ninguno (3 s)"); haySinDarDesde = 0; }
+                            else if (ahora - haySinDarDesde >= 50) Thread.Sleep(1);
+                        }
+                        else haySinDarDesde = 0;
                         continue;
                     }
-                    sinSitio = 0;
+                    sinSitio = 0; haySinDarDesde = 0;
                     int n = PeriodoAbierto;
                     long tarjeta;
                     lock (cerrojoSonado) tarjeta = escritosTarjeta;

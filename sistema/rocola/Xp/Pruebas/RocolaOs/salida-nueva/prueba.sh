@@ -6,7 +6,7 @@
 # (32 kHz) en MP3 y un video con 3 kHz (48 kHz, AAC).
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   partes (de fabrica todas): guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen proteccion xrun hoja sin
+#   partes (de fabrica todas): guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen proteccion xrun atascada hoja sin
 #   (y volumen-hoja, el mismo del volumen con el deslizador y el interruptor de la ventana unica)
 #   W (/root/rocola-trabajo/fase11/salida-nueva/prueba; se rehace)
 # Las partes:
@@ -44,6 +44,9 @@
 #               un tono de 440 Hz: la bitacora trae el renglon («CORTE DE LA TARJETA número 1», con los ms sin escribir), y ese periodo entra con 441
 #               cuadros de media curva de coseno (empieza en cero y sigue 0,5·(1-cos) contra un seno ajustado a lo de antes y a lo de despues); lo
 #               demas del tono no cambia; sin la variable no hay renglon (rampa.py)
+#   atascada    (2-12-2026) la tarjeta de prueba se queda parada a media cancion SIN decirlo (RELOJ_ATASCA_MS: para ALSA sigue corriendo, dice que hay
+#               sitio y no da ninguno): el motor la da por perdida a los 3 s («la tarjeta dice que hay sitio y no da ninguno»), la vuelve a abrir y
+#               la musica vuelve; antes se quedaba muda para siempre con un nucleo entero dando vueltas
 #   bitabit     (solo si se nombra, con BASE=carpeta del programa de antes) con salida_nueva=0, lo sonado igual que con el de antes
 #   hoja        Ctrl+F3 -> Bocinas con ROCOLA_OS=1 (la ventana unica; antes Ctrl+F4 -> Sonido): la salida nueva siempre encendida (sin «Encender» ni
 #               «¿Se oye bien?»: una prueba vieja se borra sin preguntar) y las hojas «Medir el convertidor…» y «Ajustar el amplificador…»
@@ -52,7 +55,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../../board/rocola/rootfs_overlay/usr/bin" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen volumen-hoja proteccion xrun hoja sin}"
+partes="${*:-guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen volumen-hoja proteccion xrun atascada hoja sin}"
 W=${W:-/root/rocola-trabajo/fase11/salida-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -637,6 +640,38 @@ if [[ " $partes " == *" xrun "* ]]; then
   si "xrun: los 441 cuadros siguen 0,5·(1-cos) (error $(sed -n 's/^ERR_RAMPA //p' $o/rampa.txt) de la amplitud) y NO son el seno tal cual (error $(sed -n 's/^ERR_SIN //p' $o/rampa.txt))" \
     py "$(sed -n 's/^ERR_RAMPA //p' $o/rampa.txt) < 0.01 and $(sed -n 's/^ERR_SIN //p' $o/rampa.txt) > 0.2"
   si "xrun: fuera de la rampa lo sonado es el seno de antes (error $(sed -n 's/^ERR_FUERA //p' $o/rampa.txt))" py "$(sed -n 's/^ERR_FUERA //p' $o/rampa.txt) < 0.005"
+fi
+
+# ---------------------------------------------------------------- atascada (2-12-2026)
+if [[ " $partes " == *" atascada "* ]]; then
+  echo "== atascada (a los 9 s de sonar la tarjeta de prueba se queda parada sin decirlo: el motor la da por perdida a los 3 s, la reabre y la musica vuelve)"
+  d=$(datos atascada 'salida_nueva=1\n')
+  escena atascada "$d" 30 "7:pon 01 tono 440.mp3;28:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj RELOJ_ATASCA_MS=9000
+  o=$W/atascada
+  bit "$d" | grep -iE 'sitio|perdio|abierta' | sed 's/^/   bit: /' | cut -c1-230
+  grep -E 'ATASCA|ARRANCA|XRUN' "$o/registro.txt" | sed 's/^/   reg: /' | cut -c1-110
+  si "atascada: sale con 0" test "$(cat $o/salio)" = 0
+  si "atascada: la tarjeta de prueba se atasco una vez" bash -c "[ \$(grep -c ' ATASCA ' '$o/registro.txt') = 1 ]"
+  si "atascada: la bitacora lo dice (la tarjeta dice que hay sitio y no da ninguno, 3 s) y la da por perdida" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'se perdio la tarjeta .*la tarjeta dice que hay sitio y no da ninguno (3 s)'"
+  si "atascada: una sola vez (no se pierde otra vez despues)" bash -c "[ \$(grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -c 'se perdio la tarjeta') = 1 ]"
+  si "atascada: se volvio a abrir (apertura 2)" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'apertura 2'"
+  si "atascada: y la tarjeta volvio a arrancar despues de atascarse" bash -c "awk '/ ATASCA /{a=1} a && / ARRANCA /{ok=1} END{exit !ok}' '$o/registro.txt'"
+  # lo que sono DESPUES de atascarse (el registro dice cuantos cuadros iban: «total=»): cuantos segundos de tono (tramos de 100 ms con sonido)
+  tot=$(sed -n 's/.* ATASCA .* total=\([0-9]*\) .*/\1/p' "$o/registro.txt" | head -1)
+  desp=$(python3 -c "
+import sys, array, math
+tot = int(sys.argv[2] or 0); a = array.array('i')
+with open(sys.argv[1], 'rb') as f:
+    f.seek(tot * 8); b = f.read(); a.frombytes(b[:len(b) // 8 * 8])
+n = 0; paso = 4410 * 2
+for i in range(0, len(a) - paso + 1, paso):
+    t = a[i:i + paso:2]; r = math.sqrt(sum((x / 2147483648.0) ** 2 for x in t) / len(t))
+    if r > 0.001: n += 1   # (el tono va a -12 dB y la cadena lo deja en unos 0,005 de la escala)
+print('%.1f' % (n / 10.0))" "$o/sonado.raw" "${tot:-0}")
+  si "atascada: la musica vuelve despues de la reapertura y la cancion sigue ($desp s de tono tras atascarse; de sus 9 s quedaban unos 7,5)" py "${desp:-0} >= 6.0"
+  si "atascada: rocola-xp no se queda con un nucleo entero (el hilo ya no gira en vacio: lo dice la bitacora en menos de 5 s desde que se atasco)" bash -c "
+    ta=\$(sed -n 's/^\([0-9.]*\) ATASCA .*/\1/p' '$o/registro.txt' | head -1); tp=\$(grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep 'se perdio la tarjeta' | head -1 | cut -c1-19)
+    [ -n \"\$ta\" ] && [ -n \"\$tp\" ] && python3 -c \"import sys,time,datetime; ta=float(sys.argv[1]); tp=datetime.datetime.strptime(sys.argv[2], '%Y-%m-%d %H:%M:%S').timestamp(); sys.exit(0 if 2.0 <= tp - ta <= 5.5 else 1)\" \"\$ta\" \"\$tp\""
 fi
 
 # ---------------------------------------------------------------- sin
