@@ -109,7 +109,8 @@ chmod +x "$W/bin/aplay"
 if [[ " $partes " == *" guiones "* ]]; then
   # con BusyBox si esta (sus applets delante en el PATH, como en el sistema; aqui el de Ubuntu, no el de Buildroot); si no, el sh de la maquina
   if command -v busybox > /dev/null; then
-    mkdir -p "$W/bb"; for a in sh sed grep ls cat head tail sort cut date tr awk pidof killall sleep echo printf rm sync test tee; do ln -sf "$(command -v busybox)" "$W/bb/$a"; done
+    # (2-12-2026: con mv, que rocola-sonido usa desde el 30-11: el BusyBox de Ubuntu lo encontraba solo, el del sistema necesita su enlace como en /bin)
+    mkdir -p "$W/bb"; for a in sh sed grep ls cat head tail sort cut date tr awk pidof killall sleep echo printf rm sync test tee mv; do ln -sf "$(command -v busybox)" "$W/bb/$a"; done
     SH="$W/bb/sh"; RUTA="$W/bin:$W/bb"
   else SH=sh; RUTA="$W/bin:$PATH"; fi
   echo "== guiones (rocola-tarjeta y rocola-sonido con $( [ "$SH" = sh ] && readlink -f /bin/sh || busybox | head -1 | cut -d' ' -f1-2))"

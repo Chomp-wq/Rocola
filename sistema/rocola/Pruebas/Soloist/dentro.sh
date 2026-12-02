@@ -279,7 +279,9 @@ entorno)   # como arranca Soloist: sus argumentos, su entorno, su grupo, su prio
 	llave llaveOTRA_9999999999; sleep 4
 	ok "$(grep -c 'args: -n Rocola Bar -k llaveOTRA_9999999999' /tmp/soloist.log)/$(n 'La llave de Soloist cambio')/$(n llaveOTRA)" "1/1/0" "la llave cambia: se vuelve a arrancar con la nueva (y no se apunta)"
 	kill -TERM "$(cat /tmp/o.vig)"; hasta_que_no_quede >/dev/null
-	( exec $AQ/bin/soloist -n huerfano -k x -D "$SD" ) >/dev/null 2>&1 & sleep 0.5
+	( exec $AQ/bin/soloist -n huerfano -k x -D "$SD" ) >/dev/null 2>&1 & echo $! > "$AQ/soloist.pid"; sleep 0.5
+	# (2-12-2026) desde el 24-11-2026 el vigilante solo busca huerfanos si el de antes dejo sus pid (murio sin cerrar: un SIGKILL o un
+	# apagon); uno que se cierra bien cierra su Soloist. La escena deja el soloist.pid como lo dejaria un vigilante muerto con SIGKILL
 	lanza; espera_fase corriendo 8
 	ok "$(n 'Habia un Soloist de antes')/$(soloists)/$(grep -c 'soloist 2.0.0.*SIGTERM: sale con 0' /tmp/soloist.log)" "1/1/3" "un Soloist huerfano de antes: se cierra (su SIGTERM, el 3o: los otros dos, al cambiar la llave y al cerrar) y queda solo el nuevo" ;;
 lanzador)   # ROCOLA_OS en el lanzador: =1 para la rocola (no para el importador); vacia con rocola_os_apagado

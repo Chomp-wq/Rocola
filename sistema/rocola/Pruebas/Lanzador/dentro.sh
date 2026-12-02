@@ -83,7 +83,7 @@ arranque)   # siempre rocola-xp: el importador primero (el contrato), sus datos,
 	lanza ROCOLA_SOLA=2; sleep 3; log
 	ok "$(linea 1)" "rocola-xp: importa args=[--importa-xp /run/rocola-datos-xp] DATOS=$XPD IA=-" "primero el importador, con el contrato"
 	ok "$(linea 2)" "rocola-xp: importa sale con 0" "el importador acaba antes de abrir la rocola"
-	ok "$(linea 3)" "rocola-xp: arranca args=[] DATOS=$XPD LETRAS=/rocola/disco/WINDOWS/Fonts ALSA=plughw:0,0 PANTALLA=- IA=-" "despues la rocola, con su entorno"
+	ok "$(linea 3)" "rocola-xp: arranca args=[] DATOS=$XPD LETRAS=/rocola/disco/WINDOWS/Fonts ALSA=plughw:1,0 PANTALLA=- IA=-" "despues la rocola, con su entorno (2-12-2026: la tarjeta USB primero, desde el 28-11-2026)"
 	ok "$(tr -d '\r' < $XPD/rocola_config.txt | tr '\n' '|')" "dir=/rocola/disco/Rocola/musica|dir=/rocola/discos/sdb1/Mi musica|" "las carpetas de /run/rocola-musica como dir= (sin la que no esta)"
 	ok "$(cat /rocola/datos/rocola_programa.txt)" "programa=consola" "rocola_programa.txt no se borra"
 	ok "$(n 'ya no se usa' /rocola/datos/rocola.txt)" 1 "y rocola.txt dice que ya no se usa"
@@ -207,9 +207,9 @@ sonido)   # rocola-sonido: para el lanzador mientras suena; si la rocola estaba 
 	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)" "1/0/2" "con la rocola abierta: SIGUSR1 y se abre al acabar"
 	ok "$(n 'reiniciarse (la prueba de sonido (rocola-sonido))' /rocola/datos/rocola_actualizaciones.txt)/$(n 'se cayo' /rocola/datos/rocola_actualizaciones.txt)" "1/0" "apuntado, no es una caida"
 	limpia; lanza; sleep 3; rocola-sonido usar 2 > /dev/null; sleep 4
-	ok "$(cat /rocola/datos/rocola_tarjeta.txt)/$(grep arranca /tmp/falso.log | tail -1 | sed 's/.*ALSA=\([^ ]*\).*/\1/')" "plughw:1,0/plughw:1,0" "usar 2: se abre otra vez con esa salida"
+	ok "$(cat /rocola/datos/rocola_tarjeta.txt)/$(grep arranca /tmp/falso.log | tail -1 | sed 's/.*ALSA=\([^ ]*\).*/\1/')" "plughw:CARD=Device,DEV=0/plughw:1,0" "usar 2: se abre otra vez con esa salida (guardada por su nombre desde el 28-11-2026)"
 	rocola-sonido auto > /dev/null; sleep 4
-	ok "$(si -f /rocola/datos/rocola_tarjeta.txt)/$(grep arranca /tmp/falso.log | tail -1 | sed 's/.*ALSA=\([^ ]*\).*/\1/')" "no/plughw:0,0" "auto: otra vez la de la placa"
+	ok "$(si -f /rocola/datos/rocola_tarjeta.txt)/$(grep arranca /tmp/falso.log | tail -1 | sed 's/.*ALSA=\([^ ]*\).*/\1/')" "no/plughw:1,0" "auto: otra vez la automatica (la USB primero)"
 	ok "$(n 'se cayo' /rocola/datos/rocola_actualizaciones.txt)" 0 "ninguna caida"
 	limpia; lanza; sleep 3; echo tty2 > /run/vt; sleep 3
 	# (SIGTERM solo al guion: el trap corre cuando acaba lo que esta haciendo, hasta 4 s; con Ctrl+C en la consola, al momento)
@@ -218,8 +218,8 @@ sonido)   # rocola-sonido: para el lanzador mientras suena; si la rocola estaba 
 prueba)   # rocola-prueba: la cancion de prueba con mpg123 y la pantalla con rocola-xp 20 s (SIGUSR1, datos de prueba que se borran)
 	mkdir -p /rocola/disco/WINDOWS/Fonts
 	setsid rocola-prueba </dev/null >/tmp/tty1 2>&1 & sleep 29; log
-	ok "$(n 'mpg123: -q -o alsa -a plughw:0,0 /usr/share/rocola/prueba.mp3')/$(n 'Rocola: toco la cancion de prueba' /root/rocola-prueba.txt)" "1/1" "la cancion de prueba"
-	ok "$(grep arranca /tmp/falso.log | sed 's/.*arranca //')" "args=[] DATOS=/tmp/rocola-prueba-xp LETRAS=/rocola/disco/WINDOWS/Fonts ALSA=plughw:0,0 PANTALLA=- IA=-" "rocola-xp con datos de prueba"
+	ok "$(n 'mpg123: -q -o alsa -a plughw:1,0 /usr/share/rocola/prueba.mp3')/$(n 'Rocola: toco la cancion de prueba' /root/rocola-prueba.txt)" "1/1" "la cancion de prueba"
+	ok "$(grep arranca /tmp/falso.log | sed 's/.*arranca //')" "args=[] DATOS=/tmp/rocola-prueba-xp LETRAS=/rocola/disco/WINDOWS/Fonts ALSA=plughw:1,0 PANTALLA=- IA=-" "rocola-xp con datos de prueba"
 	ok "$(n SIGUSR1)/$(n SIGTERM)" "1/0" "a los 20 s, SIGUSR1 (nunca SIGTERM)"
 	ok "$(n 'Pantalla de la rocola: se dibujo 20 s (y se cerro bien)' /root/rocola-prueba.txt)" 1 "lo que apunta"
 	ok "$(si -e /tmp/rocola-prueba-xp)/$(si -e $XPD)/$(si -f /rocola/datos/prueba_hecha)" "no/no/si" "los datos de prueba se borran y los de verdad no se tocan"
@@ -235,7 +235,7 @@ s99)   # S99rocola, un sistema nuevo en prueba (con 2 vueltas de 1 s en lugar de
 	limpia; mkdir -p /rocola/disco/rocola-os; touch /rocola/disco/rocola-os/probando /run/rocola-confirmado; echo 7 > /etc/rocola-sistema-version
 	sh /tmp/s99.sh; sleep 2
 	ok "$(si -f /rocola/disco/rocola-os/probando)/$(n 'el sistema 7 quedo bien' /rocola/disco/rocola-os/sistema.txt)/$(n 'reboot:')" "no/1/0" "confirmado: queda bien" ;;
-buzon)   # rocola-buzon con un GitHub de mentira: lo «cuando este libre» no se acepta; los archivos de rocola-xp; el estado; las «ya»
+buzon)   # rocola-buzon con un GitHub de mentira: lo «cuando este libre» espera (desde el 2-12-2026); los archivos de rocola-xp; el estado; las «ya»
 	B="ROCOLA_API=$API ROCOLA_RUN=/run ROCOLA_DATOS=/rocola/datos ROCOLA_DISCO=/rocola/disco"
 	rm -rf /gh/repo /gh/api.log
 	printf 'llave-de-prueba\nprueba/buzon\n' > /rocola/datos/rocola_buzon.txt; echo secreto > /rocola/datos/rocola_github.txt
@@ -249,7 +249,9 @@ EOF
 	lanza; sleep 3; env $B rocola-buzon una
 	r() { jq -r --arg i "$1" '.[] | select(.id == $i) | .respuesta' /gh/repo/rocola/respuestas.json; }
 	for i in 1 2 3 4 5 6 7 8 9; do echo "    respuesta $i: $(r $i)"; done
-	ok "$(r 1 | grep -c 'cuando este libre')/$(r 2 | grep -c 'apagar ya')/$(r 3 | grep -c 'reiniciar_equipo ya')/$(r 4 | grep -c 'todavia no')" "1/1/1/1" "lo «cuando este libre» y el diagnostico: no se aceptan y se dice por que"
+	# (2-12-2026, paquete V) lo «cuando este libre» y el diagnostico ya se aceptan: esperan a que la rocola diga libre=1 (hasta 6 h); como esta
+	# rocola de prueba no escribe /run/rocola-vivo.txt, se quedan esperando y no dejan nada en /run (lo de punta a punta: Xp/Pruebas/RocolaOs/vida)
+	ok "$(r 1 | grep -c 'esperando a que la rocola este libre')/$(r 2 | grep -c 'esperando a que la rocola este libre')/$(r 3 | grep -c 'esperando a que la rocola este libre')/$(r 4 | grep -c 'esperando a que la rocola este libre')" "1/1/1/1" "lo «cuando este libre» y el diagnostico: esperan a que la rocola este libre y lo dicen"
 	ok "$(ls /run | grep -c 'rocola-reinicia-programa\|rocola-apaga-equipo\|rocola-reinicia-equipo\|rocola-pide-diagnostico')" 0 "y no se deja nada pendiente"
 	ok "$(tr -d '\r' < /gh/repo/rocola/archivos/rocola_error.txt | tail -1)/$(head -1 /gh/repo/rocola/archivos/rocola.txt)" "error de xp 2/lo que dijo la rocola" "archivo: el de rocola-xp primero; si no, el de /rocola/datos"
 	ok "$(r 7 | grep -c 'no se puede pedir')/$(si -e /gh/repo/rocola/archivos/rocola_github.txt)" "1/no" "las llaves no (tampoco la de la carpeta de rocola-xp)"
