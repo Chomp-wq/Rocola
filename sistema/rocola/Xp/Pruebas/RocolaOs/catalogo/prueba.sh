@@ -548,9 +548,11 @@ PY
     # ultima (off=280 y 290) si, una vez. Despues un 503 a media pared (2 seguidos: la peticion y su reintento): ABAJO pide lo que le falta
     # a la 16a (off=260 y 270, o solo uno si el otro llego al pasar) y el primero da 503; ARRIBA y ABAJO otra vez: se pide de nuevo y llega.
     # Lo que se dejo no se apunta como fallo.
+    # (2-12-2026: desde C4 dos 5xx seguidos frenan la API 15 s -una sonda por plazo-: el ABAJO que vuelve a mirar la pagina va a los 45 s, pasado
+    # el freno del 503 de los 26-28 s; antes iba a los 30 s y ya no pedia nada)
     apifalsa $e; d=$(datos $e encendido); control muchos; control "lento?ms=400"
-    abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,20:38~2500,26:40,29:38,30:40" 34 ROCOLA_OS=1 \
-      ROCOLA_CAPTURA="$(cap 19.5 pared-hojea-al-abrir),$(cap 25.5 pared-hojea-ultima),$(cap 28.5 pared-hojea-503),$(cap 33 pared-hojea-tras-el-503)"
+    abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,20:38~2500,26:40,29:38,45:40" 50 ROCOLA_OS=1 \
+      ROCOLA_CAPTURA="$(cap 19.5 pared-hojea-al-abrir),$(cap 25.5 pared-hojea-ultima),$(cap 28.5 pared-hojea-503),$(cap 49 pared-hojea-tras-el-503)"
     ( sleep 25.7; control "5xx?n=2" ) &
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"
     grep '/v1/artists/' "$a" | sed 's/^/   /' | tr '\n' ';' | cut -c1-900; echo
@@ -1138,7 +1140,9 @@ PY
     # (la peticion y su reintento): el disco se abre con las 50 que llegaron, pero NO se queda en memoria como completo ni se guarda. REGRESAR y abrirlo otra vez (a los 17 s, pasado el
     # freno de los 5xx): se vuelve a pedir el disco y su 2.a pagina, que ahora llega
     apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "tracks503?n=2"
-    abre $e "$d" "$BASE,$(escribe 9.5 sesenta),$(derechas 13.5 14),16:37,16.5:13,17.5:27,35:13" 42 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 21 discolargo-50),$(cap 40 discolargo-60)"
+    # (2-12-2026: REGRESAR iba 1 s despues de PONER y el disco tarda algo mas de 1 s en abrir -el reintento del 503 espera un segundo-: llegaba con
+    # el buscador aun delante, borraba la ultima letra y el disco ya no se abria. Ahora va a los 3 s, y la reapertura a los 38 s, 4 s pasado el freno.)
+    abre $e "$d" "$BASE,$(escribe 9.5 sesenta),$(derechas 13.5 14),16:37,16.5:13,19.5:27,38:13" 46 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 18.8 discolargo-50),$(cap 44 discolargo-60)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
     grep -E 'albums' "$a" | sed 's/^/   /'
     si "discolargo: sale con 0" test "$(cat $o/salio)" = 0

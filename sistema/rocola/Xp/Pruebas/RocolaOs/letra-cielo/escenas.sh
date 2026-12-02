@@ -116,7 +116,9 @@ if [[ " $escenas " == *" apagado "* ]]; then
   echo "== apagado"
   cinta() { local n="$1" p="$2" d="$3"; shift 3; NOMBRE=$n; falso $n; PROG=$p abre $n "$d" "$(pide 'rio dorado')" 56 ROCOLA_CINTA="$W/$n.cinta" ROCOLA_CINTA_CUADROS=44-45.5 "$@"; espera $n; para_falso; }
   # (27-11-2026: las cuatro funciones del cielo vienen encendidas de fabrica; aqui van en 0 en las tres para que lo unico que cambie sea la letra)
-  cinta base "$BASE" "$(datos base cielo=0 fiestas=0 clima=0 vidrio=0)" ROCOLA_OS=1
+  # (2-12-2026: BASE va tambien con letra_cielo=0. Un programa de antes de la letra no conoce la clave y da lo mismo; con uno que ya la tiene
+  # -sistema-47, o el de antes de un cambio- sin esto BASE dibujaba la letra y la comparacion fallaba siempre: asi sirve cualquier programa de antes)
+  cinta base "$BASE" "$(datos base letra_cielo=0 cielo=0 fiestas=0 clima=0 vidrio=0)" ROCOLA_OS=1
   cinta cero "$prog" "$(datos cero letra_cielo=0 cielo=0 fiestas=0 clima=0 vidrio=0)" ROCOLA_OS=1
   cinta uno "$prog" "$(datos uno cielo=0 fiestas=0 clima=0 vidrio=0)" ROCOLA_OS=1
   cinta sin "$prog" "$(datos sin)"
