@@ -301,10 +301,13 @@ El andamio no dibuja nada. Lo que deja listo para la ventana de Ctrl+F4 (K11) y 
 
 ## Lo que queda
 
-- **1a (vida)**: escribir `/run/rocola-vivo.txt` (con `RenglonesVivos`), `/run/rocola-xp-sabe`, atender `/run/rocola-ajuste` con
-  `AjusteDeFuera`, «libre» y las salidas 42 a 46 (`Environment.ExitCode` y `CierreDeFuera`/`FinDeSesion`).
+- **1a (vida)**: HECHO el 2-12-2026 (paquete V) en `RocolaOs/RocolaOs.Vida.cs`, funcion `vida` (siempre encendida con `ROCOLA_OS=1`): escribe
+  `/run/rocola-vivo.txt` cada 15 s y al cambiar lo que suena, la cola o los creditos (con `RenglonesVivos`), atiende `/run/rocola-ajuste`
+  con `AjusteDeFuera` (respuesta en `/run/rocola-ajuste-respuesta`), dice `libre=` con la regla de `CheckBusinessDayReset` y corre el
+  diagnostico completo cuando se lo pide `/run/rocola-pide-diagnostico` y la rocola esta libre. Quedan sin hacer `/run/rocola-xp-sabe` y
+  las salidas 42 a 46 (el reinicio del programa «ya» lo sigue atendiendo el lanzador). Prueba: `Pruebas/RocolaOs/vida`.
 - **1b (guiones)**: que el lanzador ponga `ROCOLA_OS=1` (salvo con `/rocola/datos/xp/rocola_os_apagado`); la orden «ajuste» del buzón
-  (deja `/run/rocola-ajuste`); `rocola-actualiza` lee `actualizar_solo=` de `rocola_os.txt`.
+  (hecha el 2-12-2026: deja `/run/rocola-ajuste`); `rocola-actualiza` lee `actualizar_solo=` de `rocola_os.txt`.
 - **nivel0 (0b)**: la batería; tiene que llevar `ganchos.py`, `diff-xp.py --sin-ganchos` y, para el nivel 1, `TRAZAS_IGNORA=RocolaOs:`.
 - **2e** (`--prueba-spotify`): si necesita correr sin la pantalla o con hilos, el gancho en `Plataforma/PruebasLinux.cs` (§11).
 - La prueba propia, en «uno» (`ROCOLA_OS=1`), supone que ninguna función va encendida de fábrica (lo dice dentro); cuando las haya, lo que

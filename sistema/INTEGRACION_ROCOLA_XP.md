@@ -178,7 +178,7 @@ créditos y la cola (antes igual).
 - El estado (`rocola/estado.json`): `versiones.programa` = el número de `rocola-xp --version`, y además `programa_linea` (la línea
   entera) y `programa_cual` («rocola-xp»); `programa_nueva` y `programa_malas`, vacíos (no hay canal del programa); `rocola.corriendo`
   y `segundos_abierta` de `rocola-xp` (no del importador); los errores, de `/rocola/datos/xp/rocola_error.txt`.
-- **Lo «cuando esté libre» ya no se acepta** (reiniciar_programa, reiniciar_equipo y apagar sin «ya», y el diagnóstico): dependía de
+- **(Hasta el 2-12-2026) lo «cuando esté libre» no se aceptaba; desde el paquete V sí: espera a `libre=1` de `/run/rocola-vivo.txt`, hasta 6 horas, y la orden «ajuste» y el diagnóstico a pedido funcionan.** Lo que sigue es lo de antes: (reiniciar_programa, reiniciar_equipo y apagar sin «ya», y el diagnóstico): dependía de
   que el programa mirara `/run/rocola-reinicia-programa` y compañía, y `rocola-xp` no lo hace (fase 11). Antes se quedaba pendiente
   para siempre; ahora contesta por qué y qué mandar («manda «reiniciar_programa ya»...»; el diagnóstico, en la rocola: Ctrl+F3 ->
   Imagen -> Diagnóstico completo, y después «archivo rocola_diagnostico.txt»). Las «ya», como antes; además el lanzador se para
@@ -208,7 +208,7 @@ créditos y la cola (antes igual).
 - La hoja de Internet y el estado de la conexión; «Actualizarse sola» y «Buscar actualización ahora» en Ctrl+F3.
 - Las actualizaciones del programa por su canal (apagado: llega con el sistema) y reiniciar «cuando esté libre» (un sistema nuevo
   entra al siguiente encendido).
-- Del buzón, las órdenes «cuando esté libre» y el diagnóstico; `/run/rocola-vivo.txt` (lo que suena ahora).
+- (Hecho el 2-12-2026, paquete V: del buzón, las órdenes «cuando esté libre», el diagnóstico y la orden «ajuste»; `/run/rocola-vivo.txt`, lo que suena ahora.)
 - Ctrl+F3 -> Detalles -> «La rocola» (reiniciar, apagar, volver a Windows XP, reimportar), el ratón propio de Rocola OS (el de XP sí
   está), el cielo por hora y el clima, color vivo, movimiento, vidrio y letra, las mejoras visuales V.
 - Devolver el crédito de un archivo dañado, convertir los «MP3» que no lo son, entrenar la IA en reposo.
