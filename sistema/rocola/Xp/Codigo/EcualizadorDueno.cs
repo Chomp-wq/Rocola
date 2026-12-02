@@ -36,7 +36,7 @@ using NAudio.Wave;
 
 namespace Rocola
 {
-    internal static class EcualizadorDueno   // ROCOLA OS g561: (XP) internal sealed class EcualizadorDueno : EtapaPorCuadros — solo las cuentas de la curva del dueno (las usan las cadenas nuevas: RocolaOs/RocolaOs.CadenaNueva*.cs); la etapa de la cadena de XP se borro el 28-11-2026
+    internal sealed class EcualizadorDueno : EtapaPorCuadros
     {
         internal const int Bandas = 10;
         internal static readonly double[] Hz = { 31.0, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0 };

@@ -299,7 +299,7 @@ namespace Rocola
                 // y no hace falta mirarlo en cada coeficiente.
                 int q = (int)((num % tasaOut) / paso) * taps;
                 double[] fl = filas, an = anillo;
-                double izquierda, derecha; RocolaOsSumaPar.Suma(fl, q, an, ring, desde, hasta, out izquierda, out derecha); hasta = desde;   // ROCOLA OS g651: (XP) double izquierda = 0, derecha = 0; — (30-11-2026, rendimiento) la suma de los taps con cuatro acumuladores en RocolaOs/RocolaOs.SumaPar.cs (hasta = desde: el bucle de abajo ya no corre); casi igual al bucle de antes, no bit a bit
+                double izquierda = 0, derecha = 0;
                 for (int j = desde; j < hasta; j++, ring += 2)
                 {
                     double h = fl[q + j];

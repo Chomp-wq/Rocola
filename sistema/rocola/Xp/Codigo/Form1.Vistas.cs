@@ -214,7 +214,7 @@ namespace Rocola
             public void Raton(AvisoRaton que, Raton e)   // EN LINUX: protected override void OnMouseClick(MouseEventArgs e): el raton de la vista (IVista.Raton), que la pantalla le da como WinForms al control; solo el clic (MouseClick)
             { if (que != AvisoRaton.Clic) return;   // EN LINUX: los demas avisos del raton, los de fabrica de Control (no hacen nada)
                 int n = Letters.Length;
-                if (n == 0 || Width <= 0 || RocolaOsParedSinLetras(Current)) { return; }   // ROCOLA OS g242: (XP) if (n == 0 || Width <= 0) { return; } — en una pared del buscador la franja no elige letra (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)   // EN LINUX: base.OnMouseClick(e) (el aviso MouseClick a los que escuchan) lo da la pantalla despues de Raton (PantallaRocola.AvisaOyentes), como el On* de fabrica
+                if (n == 0 || Width <= 0) { return; }   // EN LINUX: base.OnMouseClick(e) (el aviso MouseClick a los que escuchan) lo da la pantalla despues de Raton (PantallaRocola.AvisaOyentes), como el On* de fabrica
                 // CON DECIMALES, igual que se DIBUJA. Con division entera la casilla en la que crees pinchar y
                 // la que la barra dibuja se iban separando hacia la derecha -en 1024 casi un tercio de casilla
                 // al final, y con un video al lado MAS DE UNA CASILLA ENTERA-: pinchabas una letra y te llevaba
@@ -444,7 +444,7 @@ namespace Rocola
             // Una letra con RELIEVE: sombra debajo y filo claro arriba, como grabada en cristal.
             private void Grabada(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, SKPaint b, string txt, Rocola.Nativo.Letra f, RectangleF r, Color tono, bool hay)   // EN LINUX: el lienzo de Skia, el estado del que llama que pesa en el texto (modo de letra, copia y medio pixel), el pincel (SKPaint) y la Letra
             {
-                if (RocolaOsLetraIcono(g, txt, r, hay ? 255 : 110, copia, medio)) return; b.Color = Color.FromArgb(hay ? 150 : 70, 0, 0, 0).Sk();   // ROCOLA OS g390: (XP) b.Color = Color.FromArgb(hay ? 150 : 70, 0, 0, 0).Sk(); — la letra ♫ de Spotify va con su icono, no escrita: aqui la letra de la tira, la que se desliza y la de la lupa (RocolaOs/RocolaOs.ParedIcono.cs; en cualquier otra letra, o sin el modo, false: la de XP)   // EN LINUX: el color del pincel, en Skia
+                b.Color = Color.FromArgb(hay ? 150 : 70, 0, 0, 0).Sk();   // EN LINUX: el color del pincel, en Skia
                 TextoGdiPlus.Escribe(g, txt, f, ajuste, b, new RectangleF(r.X, r.Y + 1.4f, r.Width, r.Height), sfCen, copia, medio);   // EN LINUX: g.DrawString(texto, letra, pincel, caja, formato) (Nativo/TextoGdiPlus.cs)
                 b.Color = (hay ? Color.FromArgb(66, 190, 215, 255) : Color.FromArgb(26, 150, 170, 210)).Sk();   // EN LINUX: el color del pincel, en Skia
                 TextoGdiPlus.Escribe(g, txt, f, ajuste, b, new RectangleF(r.X, r.Y - 1.1f, r.Width, r.Height), sfCen, copia, medio);   // EN LINUX: g.DrawString(...)
@@ -539,7 +539,7 @@ namespace Rocola
             {
                 cx = cy = r = 0f;
                 int n = Letters.Length; if (n == 0 || Width < 4 || Height < 4) return false;
-                if (Available == null || !Available.Contains(TopMark) || RocolaOsParedSinLetras(Current)) return false;   // ROCOLA OS g241: (XP) if (Available == null || !Available.Contains(TopMark)) return false; — en una pared del buscador no hay barra: ni el dorado de TOP (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)
+                if (Available == null || !Available.Contains(TopMark)) return false;
                 int i = Letters.IndexOf(TopMark); if (i < 0) return false;
                 float slot = (float)Width / n;
                 float altoL = Height - AltoCuenta(slot, Height);
@@ -591,7 +591,7 @@ namespace Rocola
             public void RenderContent(SKCanvas g, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, bool forGpu)   // EN LINUX: el lienzo de Skia (con su matriz y su recorte) y el estado del Graphics del que llama que aqui no se pone: el modo de letra, la copia, el filtro (el de la tira, DrawImageUnscaled) y el medio pixel. El suavizado se pone aqui (AntiAlias) y XP lo deja puesto en el Graphics (si la barra tiene medida y letras): quien la llama lo pone despues; la llaman directo su Pinta (el OnPaint de XP) y DrawCtrlOverlay (Form1.Video.cs)
             {
                 int w = Width, h = Height, n = (Letters == null) ? 0 : Letters.Length;
-                if (w < 4 || h < 4 || n == 0 || RocolaOsParedLetrero(Current, g, ajuste, copia, medio, w, h)) return;   // ROCOLA OS g240: (XP) if (w < 4 || h < 4 || n == 0) return; — en una pared del buscador (Spotify) no va el abecedario: el letrero «REGRESAR AL BUSCADOR» con el boton rojo (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)
+                if (w < 4 || h < 4 || n == 0) return;
                 bool suave = true;   // EN LINUX: g.SmoothingMode = SmoothingMode.AntiAlias: el estado del dibujo en variables
                 float slot = (float)w / n;
                 double pulse = forGpu ? 0.45 : 0.5 + 0.5 * Math.Sin(Phase * 2.2);
@@ -660,7 +660,7 @@ namespace Rocola
                     pulsePen.Color = Color.FromArgb(215 + (int)(pulse * 40), 225, 242, 255).Sk(); pulsePen.StrokeWidth = 1.1f;   // EN LINUX: el color y el ancho de la pluma
                     Pixel.Traza(g, pulsePath, pulsePen, suave, medio, copia);   // EN LINUX: g.DrawPath
                     whiteB.Color = ((paso >= 1f) ? Color.White : Color.FromArgb((int)(255 * paso), 255, 255, 255)).Sk();   // EN LINUX: el color del pincel, en Skia
-                    if (!RocolaOsLetraIcono(g, lbl, slotRect, (int)(255 * paso), copia, medio)) TextoGdiPlus.Escribe(g, lbl, useF, ajuste, whiteB, slotRect, sfCen, copia, medio);   // ROCOLA OS g391: (XP) TextoGdiPlus.Escribe(g, lbl, useF, ajuste, whiteB, slotRect, sfCen, copia, medio); — la letra ♫ elegida, en su capsula, con su icono (RocolaOs/RocolaOs.ParedIcono.cs; en cualquier otra letra, o sin el modo, la de XP)   // EN LINUX: g.DrawString(texto, letra, pincel, caja, formato) (Nativo/TextoGdiPlus.cs)
+                    TextoGdiPlus.Escribe(g, lbl, useF, ajuste, whiteB, slotRect, sfCen, copia, medio);   // EN LINUX: g.DrawString(texto, letra, pincel, caja, formato) (Nativo/TextoGdiPlus.cs)
                     break;
                 }
 
@@ -836,7 +836,7 @@ namespace Rocola
                     pulsePen.Color = Color.FromArgb(215 + (int)(pulse * 40), 225, 242, 255).Sk(); pulsePen.StrokeWidth = 1.1f;   // EN LINUX: el color y el ancho de la pluma
                     Pixel.Traza(g, pulsePath, pulsePen, suave, medio, copia);   // EN LINUX: g.DrawPath
                     whiteB.Color = ((paso >= 1f) ? Color.White : Color.FromArgb((int)(255 * paso), 255, 255, 255)).Sk();   // EN LINUX: el color del pincel, en Skia
-                    Agrandado(g, slotRect, s, delegate { if (!RocolaOsLetraIcono(g, lbl, slotRect, 255, copia, medio, s)) TextoGdiPlus.Escribe(g, lbl, useF, ajuste, whiteB, slotRect, sfCen, copia, medio); });   // ROCOLA OS g392: (XP) Agrandado(g, slotRect, s, delegate { TextoGdiPlus.Escribe(g, lbl, useF, ajuste, whiteB, slotRect, sfCen, copia, medio); }); — la letra ♫ elegida bajo la lupa, con su icono (RocolaOs/RocolaOs.ParedIcono.cs; en cualquier otra letra, o sin el modo, la de XP)   // EN LINUX: g.DrawString(texto, letra, pincel, caja, formato) (Nativo/TextoGdiPlus.cs)
+                    Agrandado(g, slotRect, s, delegate { TextoGdiPlus.Escribe(g, lbl, useF, ajuste, whiteB, slotRect, sfCen, copia, medio); });   // EN LINUX: g.DrawString(texto, letra, pincel, caja, formato) (Nativo/TextoGdiPlus.cs)
                     break;
                 }
 
@@ -1043,7 +1043,7 @@ namespace Rocola
                 // que el sitio que le toca cambia con la pantalla. Y lo que quepa se pega a la DERECHA, para
                 // que no quede colgando en medio de un hueco.
                 float pw0 = Math.Max(3f, h * 0.13f);
-                float anchoNombre = pw0 + h * 0.32f + AnchoTexto(ajuste, Section, fSec) + 4f + RocolaOsParedIconoAncho(Section, h);   // ROCOLA OS g243: (XP) float anchoNombre = pw0 + h * 0.32f + AnchoTexto(ajuste, Section, fSec) + 4f;   // EN LINUX: AnchoTexto(g, t, f) (Form1.Ajustes.cs, ya traducida), directo: del Graphics solo mira su modo de letra, el del que llama; la Letra en vez de la Font — junto a la cabecera de una pared del buscador va el icono de Spotify: su sitio (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, 0)
+                float anchoNombre = pw0 + h * 0.32f + AnchoTexto(ajuste, Section, fSec) + 4f;   // EN LINUX: AnchoTexto(g, t, f) (Form1.Ajustes.cs, ya traducida), directo: del Graphics solo mira su modo de letra, el del que llama; la Letra en vez de la Font
                 int pag0 = Page; if (pag0 < 0) pag0 = 0; else if (Total > 0 && pag0 >= Total) pag0 = Total - 1;
 
                 // LA RAYITA SEPARADORA se dibuja SIEMPRE que detras del nombre venga algo, lleve puntitos o no.
@@ -1106,7 +1106,7 @@ namespace Rocola
                 // medias" ni se sale por la derecha.
                 string sec = Section ?? "";
                 Rocola.Nativo.Letra fUsar = fSec; Rocola.Nativo.Letra fApreta = null;   // EN LINUX: Font: Letra
-                float tope = Math.Max(10f, w - x - RocolaOsParedIconoAncho(sec, h));   // ROCOLA OS g245: (XP) float tope = Math.Max(10f, w - x); — el texto de la cabecera de una pared del buscador deja sitio al icono de Spotify que va detras (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, 0)
+                float tope = Math.Max(10f, w - x);
                 float anchoSec = AnchoTexto(ajuste, sec, fUsar);   // EN LINUX: AnchoTexto, directo, con el modo de letra del que llama
                 if (anchoSec > tope)
                 {
@@ -1126,7 +1126,7 @@ namespace Rocola
                 brocha.Color = ac.Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia
                 TextoGdiPlus.Escribe(g, sec, fUsar, ajuste, brocha, new RectangleF(x, 0, tope, h), sfIzq, copia, medio);   // EN LINUX: g.DrawString
                 if (fApreta != null) fApreta.Dispose();
-                x += anchoSec + RocolaOsParedIcono(g, sec, x + anchoSec, h, copia, medio);   // ROCOLA OS g244: (XP) x += anchoSec; — el icono de Spotify despues del texto de la cabecera de una pared del buscador (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, 0)
+                x += anchoSec;
 
                 if (!algoDetras) return;   // una sola pagina, o no cabe nada mas
                 int pag = pag0;
@@ -1771,7 +1771,7 @@ namespace Rocola
             // marca: 0 = normal, 1 = pedida (verde), 2 = sonando ahora (ambar)
             private void PintaNumero(SKCanvas g, bool copia, Filtro filtro, bool medio, int v, float cx, float cy, int marca)   // EN LINUX: el lienzo de Skia y lo que pesa aqui del estado del que llama (copia, filtro y medio pixel)
             {
-                SKBitmap[] set = RocolaOsDoradoCifras((marca == 2) ? bmpDigSon : (marca == 1) ? bmpDigCola : bmpDig, marca);   // EN LINUX: SKBitmap   // ROCOLA OS g665: (XP) SKBitmap[] set = (marca == 2) ? bmpDigSon : (marca == 1) ? bmpDigCola : bmpDig;   // EN LINUX: SKBitmap — en el disco dorado abierto, las cifras van oscuras sobre su circulo de oro, como en la maqueta (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas discos y las pedidas o la que suena, las de XP)
+                SKBitmap[] set = (marca == 2) ? bmpDigSon : (marca == 1) ? bmpDigCola : bmpDig;   // EN LINUX: SKBitmap
                 if (set == null) return;
                 if (v < 0) v = 0;
                 int cifras = (v < 10) ? 1 : (v < 100) ? 2 : (v < 1000) ? 3 : 4;
@@ -2126,7 +2126,7 @@ namespace Rocola
                     bool enCola = pos > 0;
                     int marca = suena ? 2 : (enCola ? 1 : 0);   // el circulito manda lo mas urgente: que SUENA
                     float cy = r.Y + RowH * 0.5f;
-                    { SKBitmap im = (marca == 2) ? bmpCircSon : (marca == 1) ? bmpCircCola : RocolaOsDoradoCirculo(bmpCirc); if (im != null) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect(16, (int)(cy - rad), 16 + im.Width, (int)(cy - rad) + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+   // ROCOLA OS g679: (XP) { SKBitmap im = (marca == 2) ? bmpCircSon : (marca == 1) ? bmpCircCola : bmpCirc; if (im != null) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect(16, (int)(cy - rad), 16 + im.Width, (int)(cy - rad) + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+ — el circulo del numero de cada fila del disco dorado, de oro (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas discos, el de XP)
+                    { SKBitmap im = (marca == 2) ? bmpCircSon : (marca == 1) ? bmpCircCola : bmpCirc; if (im != null) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect(16, (int)(cy - rad), 16 + im.Width, (int)(cy - rad) + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+
                     PintaNumero(g, copia, filtro, medio, idx + 1, 16 + rad, cy, marca);   // EN LINUX: el lienzo y su estado
                     // DURACION a la derecha (m:ss). Se dibuja primero para saber cuanto ancho quitarle al
                     // titulo: asi un nombre largo se corta con "..." ANTES de encimarse con la duracion.
@@ -2255,7 +2255,7 @@ namespace Rocola
             // "Sonando:", el color por genero y el buscador.
             public override string ToString()
             {
-                try { return RocolaOsSpotifyCatalogoNombre(Path) ?? System.IO.Path.GetFileNameWithoutExtension(Path); }   // ROCOLA OS g48: (XP) try { return System.IO.Path.GetFileNameWithoutExtension(Path); } — una cancion de Spotify se ve en la lista del disco con su numero y su titulo, como el archivo de una de XP (RocolaOs/RocolaOs.SpotifyCatalogo.cs; de XP, null)
+                try { return System.IO.Path.GetFileNameWithoutExtension(Path); }
                 catch { return Title; }
             }
 

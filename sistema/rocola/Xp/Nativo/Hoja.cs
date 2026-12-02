@@ -99,6 +99,8 @@ namespace Rocola
         void IContenedor.Ensucia() { Invalidate(); }
         internal bool Visible { get { return visible; } }
         internal bool IsDisposed { get { return disposed; } }
+        // con su ventana creada (IsHandleCreated): desde que se ensena hasta que se acaba su modal
+        internal bool IsHandleCreated { get { return vida != 0; } }
         long IDuenoDeEncargos.Vida { get { return vida; } }
         internal Rectangle Bounds { get { return bounds; } }
         internal Point Location { get { return bounds.Location; } }

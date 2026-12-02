@@ -69,6 +69,7 @@ namespace Rocola
             private volatile bool hecho;
             private ManualResetEvent senalHecho;
             private readonly object c = new object();
+            internal bool Hecho { get { return hecho; } }
             internal void Termina() { lock (c) { hecho = true; if (senalHecho != null) senalHecho.Set(); } }
             internal WaitHandle SenalHecho { get { lock (c) { if (senalHecho == null) senalHecho = new ManualResetEvent(hecho); return senalHecho; } } }
         }

@@ -100,6 +100,7 @@ namespace Rocola
         }
         internal void SetBounds(int x, int y, int w, int h) { caja.SetBounds(x, y, w, h); }
         internal string Elegida { get { return elegido != null ? elegido.Ruta : null; } }
+        internal int TopIndex { get { return top; } }   // (las pruebas: el primer renglon que se ve)
         public void Dispose() { caja.Desecha(null); }
 
         // las carpetas de una carpeta, una vez (sin las escondidas ni las de la papelera y el sistema de Windows), en orden

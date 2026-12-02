@@ -128,6 +128,9 @@ namespace Rocola
             dueno.Ensucia();
             if (conFoco) h.FocoSeVaCon(p);
         }
+        public bool Contains(IPieza p) { return Lista.Contains(p); }
+        public int IndexOf(IPieza p) { return Lista.IndexOf(p); }
+        internal void AlFrente(IPieza p) { if (Lista.Remove(p)) Lista.Insert(0, p); }
         public IEnumerator GetEnumerator() { return Lista.ToArray().GetEnumerator(); }
     }
 
@@ -314,8 +317,12 @@ namespace Rocola
             PinturaXp.Rellena(g, c.ClientRectangle, f);
         }
 
+        // ---------- delante de sus hermanas (Control.BringToFront con padre: Controls.SetChildIndex(this, 0), Control.cs:4881-4894) ----------
+        internal void BringToFront() { if (padre != null) { padre.Controls.AlFrente(Pieza); padre.Ensucia(); } }
+
         // ---------- desecharla (Control.Dispose, Control.cs:5296-5395): sale de su padre, se desechan sus hijas y al final Disposed ----------
         public bool IsDisposed { get { return disposed; } }
+        public bool Disposing { get { return disposing; } }
         internal event EventHandler Disposed;
         internal void Desecha(Action propio)
         {

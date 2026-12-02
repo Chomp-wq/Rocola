@@ -26,6 +26,7 @@ namespace Rocola.Nativo
         public CorteTexto Corte = CorteTexto.PorLetra;
         public bool SinMargen;   // los tipograficos (GenericTypographic y sus copias): sin el margen de 1/6 de letra
         public FormatoTexto() { }
+        public FormatoTexto(BanderasTexto b) { Banderas = b; }
         // new StringFormat(otro): copia todo, tambien que sea tipografico
         public FormatoTexto(FormatoTexto o) { Horizontal = o.Horizontal; Vertical = o.Vertical; Banderas = o.Banderas; Corte = o.Corte; SinMargen = o.SinMargen; }
         // LOS DOS FORMATOS GENERICOS DE GDI+ SON UN SOLO OBJETO CADA UNO, COMPARTIDO (revision del 8-11-2026). En GDI+,

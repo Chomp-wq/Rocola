@@ -40,6 +40,12 @@ namespace Rocola.Nativo
     public static class TextoGdi
     {
         private static readonly Size SinFin = new Size(int.MaxValue, int.MaxValue);
+        // TextRenderer.DrawText(g, s, letra, caja, color, banderas). GDI pinta con la matriz del HDC, no con la traslacion que el codigo le
+        // puso al lienzo (XP cuenta con eso: Form1.Buscador.cs, DrawOneKey mueve la caja con kr.Offset): en un mapa de bits es la identidad;
+        // en un lienzo que no empieza en el origen, la de su sitio ('hdc'). 'sinSuavizar': el modo de letra es SingleBitPerPixel(GridFit).
+        // (Sin banderas, DrawText con caja es Centrado | EnMedio y con un punto Izquierda | Arriba.)
+        public static void Escribe(SKCanvas c, string s, Letra f, Rectangle r, Color color, BanderasGdi banderas, bool sinSuavizar = false) { Escribe(c, SKMatrix.Identity, s, f, r, color, banderas, sinSuavizar); }
+        public static void Escribe(SKCanvas c, string s, Letra f, Point p, Color color, BanderasGdi banderas, bool sinSuavizar = false) { Escribe(c, SKMatrix.Identity, s, f, new Rectangle(p, SinFin), color, banderas, sinSuavizar); }
         public static void Escribe(SKCanvas c, SKMatrix hdc, string s, Letra f, Rectangle r, Color color, BanderasGdi banderas, bool sinSuavizar)
         {
             if (c == null) throw new ArgumentNullException("dc");
@@ -57,6 +63,7 @@ namespace Rocola.Nativo
         }
         // TextRenderer.MeasureText(s, letra): sin banderas es Abajo; con una caja y banderas, TextExtensions.MeasureText
         public static Size Mide(string s, Letra f) { return Mide(s, f, SinFin, BanderasGdi.Abajo); }
+        public static Size Mide(string s, Letra f, Size caja) { return Mide(s, f, caja, BanderasGdi.Abajo); }
         public static Size Mide(string s, Letra f, Size caja, BanderasGdi banderas)
         {
             if (string.IsNullOrEmpty(s) || f == null) return Size.Empty;

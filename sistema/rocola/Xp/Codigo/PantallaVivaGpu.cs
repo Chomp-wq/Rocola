@@ -74,7 +74,7 @@ namespace Rocola
             if (albumView.Sliding || albumView.Page == null) return null;
             int i = albumView.Selected;
             if (i < 0 || i >= albumView.Page.Count) return null;
-            return RocolaOsSpotifyCatalogoElegido(albumView.Page[i]);   // ROCOLA OS g52: (XP) return albumView.Page[i]; — un disco de Spotify aun sin sus canciones que se queda elegido en la pared las pide (para que la ficha y el letrero de XP digan cuantas trae; RocolaOs/RocolaOs.SpotifyCatalogo.cs; devuelve el mismo disco)
+            return albumView.Page[i];
         }
 
         // Cuantas canciones, cuantos videos y cuanto dura el disco (-1 si falta la duracion de alguna). Las
@@ -357,7 +357,7 @@ namespace Rocola
                 Color filo = Color.FromArgb(150, Mezcla(colGenero, Color.White, .45f));
                 using (SKPath p = RutaRedonda(caja, 16f * u))   // EN LINUX: GraphicsPath de Redondo: el SKPath de RutaRedonda (abajo)
                 {
-                    using (SKPaint b = new SKPaint { Color = Color.FromArgb(RocolaOsVidrio.Alfa(RocolaOsVidrio.Ficha, 232), 12, 18, 42).Sk() }) Pixel.Rellena(g, p, b, suave);   // EN LINUX: SolidBrush y g.FillPath (Nativo/Pixel.cs)   // ROCOLA OS g361: (XP) using (SKPaint b = new SKPaint { Color = Color.FromArgb(232, 12, 18, 42).Sk() }) Pixel.Rellena(g, p, b, suave);   // EN LINUX: SolidBrush y g.FillPath (Nativo/Pixel.cs) — VI1: el relleno de la ficha baja a 0,82 de su alfa para dejar ver lo de detras desenfocado (RocolaOs/RocolaOs.CieloVidrio.cs); apagado o sin ROCOLA_OS, 232
+                    using (SKPaint b = new SKPaint { Color = Color.FromArgb(232, 12, 18, 42).Sk() }) Pixel.Rellena(g, p, b, suave);   // EN LINUX: SolidBrush y g.FillPath (Nativo/Pixel.cs)
                     using (SKPaint pe = new SKPaint { Color = filo.Sk(), StrokeWidth = 1.5f }) Pixel.Traza(g, p, pe, suave);   // EN LINUX: Pen(filo, 1.5) y g.DrawPath
                 }
                 float pad = 16f * u, lado = 64f * u;
@@ -382,7 +382,7 @@ namespace Rocola
                     using (SKPath pt = RutaRedonda(rT, 7f * u)) Pixel.Rellena(g, pt, b, suave);   // EN LINUX: GraphicsPath de Redondo (el SKPath de RutaRedonda) y g.FillPath
                 // LA CABECERA: artista, disco, cuantas y cuanto duran, y las pastillas del genero y de la cola.
                 float x = rT.Right + 12f * u, anchoTexto = w - x - pad, y = pad - 2f * u;
-                br.Color = RocolaOsDoradoFichaColor(artista, disco, Color.White).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color)   // ROCOLA OS g677: (XP) br.Color = Color.White.Sk();   // EN LINUX: el color del pincel (SolidBrush.Color) — el titulo de la ficha del disco dorado, en dorado claro (RocolaOs/RocolaOs.DiscoDorado.cs; los demas, blanco)
+                br.Color = Color.White.Sk();   // EN LINUX: el color del pincel (SolidBrush.Color)
                 TextoGdiPlus.Escribe(g, artista ?? "", fTit, ajuste, br, new RectangleF(x, y, anchoTexto, 23f * u), izq);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs), con el modo de letra del lienzo
                 y += 22f * u;
                 if (!string.IsNullOrEmpty(disco))
