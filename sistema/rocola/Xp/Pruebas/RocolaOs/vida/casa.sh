@@ -13,7 +13,7 @@ python3 -I "$(cd "$(dirname "$0")" && pwd)/buzon_falso.py" $T/gh $T/puerto >/dev
 FP=$!
 sleep 1
 export XDG_CONFIG_HOME=$T/cfg ROCOLA_CASA_API=http://127.0.0.1:$(cat $T/puerto)
-C=${1:-/root/rocola-trabajo/mjV-w/casa}/RocolaCasa
+D=${1:-/root/rocola-trabajo/mjV-w/casa}; C=$D/RocolaCasa; [ -x "$C" ] || C=$D/rocola-casa
 
 $C --estado 2>&1 | head -20
 echo "--- orden ajuste"
