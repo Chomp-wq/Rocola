@@ -24,6 +24,9 @@ cp "$T/bin/busybox" "$R/bin/"
 for l in ld-linux-x86-64.so.2 libc.so.6 libm.so.6 libresolv.so.2 libatomic.so.1; do cp -L "$T/lib/$l" "$R/lib/"; done
 for l in libcurl.so.4 libssl.so.3 libcrypto.so.3 libz.so.1 libjq.so.1; do cp -L "$T/usr/lib/$l" "$R/lib/"; done
 cp "$T/usr/bin/curl" "$T/usr/bin/jq" "$R/usr/bin/"
+# (2-12-2026, como Pruebas/Soloist) ROCOLA_PRUEBA_LIBS_TODAS=1 copia todas las bibliotecas de $T/lib: para correr con el BusyBox del sistema
+# compilado para la maquina de pruebas (la misma version, parches y configuracion) y el curl y el jq de esa maquina, que piden mas
+[ -n "$ROCOLA_PRUEBA_LIBS_TODAS" ] && cp -L "$T"/lib/*.so* "$R/lib/" 2>/dev/null
 ln -s lib "$R/lib64"
 mknod "$R/dev/null" c 1 3; : > "$R/dev/dri/card0"; mkdir -p "$R/dev/pts"
 chroot "$R" /bin/busybox --install -s /bin
