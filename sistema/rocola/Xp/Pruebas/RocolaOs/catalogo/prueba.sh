@@ -32,6 +32,7 @@
 #   los 400 ms de la ultima tecla y ya corregida, las casillas «Buscando en Spotify» reservadas, lo de arriba que no se mueve al llegar y la 2.a vez sin pregunta ni casillas;
 #   tambien a 1920x1080 en espera1080) y viejo (con buscador2=0, lo de hoy: lo de Spotify tras las 8 primeras y la lista escondida mientras se espera); busca, suena, teclea,
 #   cargando (ahora con buscador2=0: la tarjeta «BUSCANDO / Cargando…» es de antes) y memoria (la 2.a vez ya completa lo escrito) estan puestas al dia
+# (2-12-2026, paquete R de las mejoras de rendimiento) la escena sugsinred: con la API de Spotify caida («sin red») el panel de sugerencias ya no corrige con el catalogo ni con lo aprendido
 # (2-12-2026, paquete C de la revision de Spotify: la API web, el catalogo en memoria y el buscador) las escenas unidades (las cuentas de --prueba-buscador-spotify con su carpeta de memoria),
 #   lenta (quien teclea despacio no pregunta por cada letra, C12), tardia, tardia2 y tardia3 (una respuesta tardia no pisa un atajo ni un buscador cerrado y vuelto a abrir, y al cerrar no sale lo que faltaba, C2 y C7),
 #   fallos2 (401, 503 y 429 CON EL MOTOR NUEVO), prohibido (un 403 fijo, C4), llaverechazada (el 400 de las llaves: sin casillas y caduca, C4), discolargo (un disco de 60 canciones sin su 2.a pagina, C6),
