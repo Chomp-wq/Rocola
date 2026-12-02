@@ -63,66 +63,38 @@ mira_llave() {
 		nueva=$(tr -d '\r' < "$f" | sed 's/[ \t]//g' | grep -v '^$' | head -2)
 		rm -f "$TMP/llave.txt"
 		if [ -n "$nueva" ] && [ "$nueva" != "$(cat "$DATOS/rocola_buzon.txt" 2>/dev/null)" ]; then
-			printf '%s\n' "$nueva" > "$DATOS/rocola_buzon.txt"; chmod 600 "$DATOS/rocola_buzon.txt"; sync
+			# (2-12-2026, R4-16) con umask 077 desde el primer byte y el cambio de nombre atomico: antes habia una ventana con la llave legible
+			( umask 077; printf '%s\n' "$nueva" > "$DATOS/.rocola_buzon.txt.n" ) && mv -f "$DATOS/.rocola_buzon.txt.n" "$DATOS/rocola_buzon.txt" && sync
 			printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "Llave del buzon puesta (de $f)" >> "$DATOS/rocola_actualizaciones.txt"
 		fi
 	fi
 	# la de Genius (buscar por la letra): solo si falta, en la misma vuelta de cada 15 minutos
 	if [ -n "$ahoraB" ] && [ "$(leer "$TMP/busco_llave")" = "$ahoraB" ] && [ ! -s "$DATOS/rocola_genius.txt" ]; then
 		g=$(busca_llave rocola_genius.txt)
-		if [ -n "$g" ]; then tr -d ' \r\n\t' < "$g" > "$DATOS/rocola_genius.txt"; chmod 600 "$DATOS/rocola_genius.txt"; rm -f "$TMP/llave.txt"; sync
+		if [ -n "$g" ]; then ( umask 077; tr -d ' \r\n\t' < "$g" > "$DATOS/.rocola_genius.txt.n" ) && mv -f "$DATOS/.rocola_genius.txt.n" "$DATOS/rocola_genius.txt"; rm -f "$TMP/llave.txt"; sync
 			printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "Llave de Genius puesta (de $g)" >> "$DATOS/rocola_actualizaciones.txt"; fi
 	fi
-	# LAS DE SPOTIFY (14-11-2026; sistema/SPOTIFY_SOLOIST.md): la de Soloist (rocola_spotify.txt en la memoria USB -> rocola_spotify_llave.txt)
-	# y la de la API web (rocola_spotify_api.txt -> rocola_spotify_api.txt), en /rocola/datos/xp (0600). En la misma vuelta de cada 15
-	# minutos; a diferencia de la de Genius, si la de la USB es OTRA se cambia (el dueno renueva su llave). Nunca se ensenan, ni se apuntan
-	# (solo que se pusieron), ni se suben (permitido, abajo). El vigilante (rocola-soloist) y «spotify llave» las traen igual.
-	if [ -n "$ahoraB" ] && [ "$(leer "$TMP/busco_llave")" = "$ahoraB" ]; then
-		s=$(busca_llave rocola_spotify.txt)
-		if [ -n "$s" ]; then
-			v=$(tr -d '\r' < "$s" | awk 'NR == 1 { sub(/^\357\273\277/, "") } 1' | tr -d ' \t' | grep -v '^$' | head -n 1); rm -f "$TMP/llave.txt"
-			case "$v" in *[!A-Za-z0-9._~+/=:-]*) v= ;; esac; [ ${#v} -ge 8 ] && [ ${#v} -le 1024 ] || v=
-			if [ -n "$v" ] && [ "$v" != "$(head -n 1 "$XPD/rocola_spotify_llave.txt" 2>/dev/null | tr -d ' \t\r\n')" ]; then
-				if mkdir -p "$XPD" && ( umask 077; printf '%s\n' "$v" > "$XPD/.rocola_spotify_llave.txt.n" ) && mv -f "$XPD/.rocola_spotify_llave.txt.n" "$XPD/rocola_spotify_llave.txt" && sync; then
-					printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "Llave de Spotify puesta (de USB)" >> "$DATOS/rocola_actualizaciones.txt"
-				else rm -f "$XPD/.rocola_spotify_llave.txt.n"; fi   # (sin sitio: no queda un trozo de la llave)
-			fi
-			v=
-		fi
-		s=$(busca_llave rocola_spotify_api.txt)
-		if [ -n "$s" ]; then
-			( umask 077; tr -d '\r' < "$s" | awk 'NR == 1 { sub(/^\357\273\277/, "") } 1' \
-				| sed -n -E 's/^[[:space:]]*(client_id|client_secret|refresh_token)[[:space:]]*=[[:space:]]*([A-Za-z0-9._~+\/=:-]+)[[:space:]]*$/\1=\2/p' \
-				| awk -F= '!visto[$1]++' > "$TMP/.api.v" )
-			rm -f "$TMP/llave.txt"
-			if grep -q '^client_id=' "$TMP/.api.v" && grep -q '^client_secret=' "$TMP/.api.v"; then
-				( umask 077; { grep '^client_id=' "$TMP/.api.v"; grep '^client_secret=' "$TMP/.api.v"; grep '^refresh_token=' "$TMP/.api.v"; } > "$TMP/.api.o" )
-				if ! cmp -s "$TMP/.api.o" "$XPD/rocola_spotify_api.txt"; then
-					# (el de paso en la MISMA carpeta y despues el cambio de nombre: de /run a los datos, mv copiaria encima y un apagon lo
-					# dejaria a medias)
-					n=$XPD/.rocola_spotify_api.txt.n
-					if mkdir -p "$XPD" && ( umask 077; cat "$TMP/.api.o" > "$n" ) && mv -f "$n" "$XPD/rocola_spotify_api.txt" && sync; then
-						printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "Llave de la API web de Spotify puesta (de USB)" >> "$DATOS/rocola_actualizaciones.txt"
-					else rm -f "$n"; fi
-				fi
-			fi
-			rm -f "$TMP/.api.v" "$TMP/.api.o"
-		fi
-	fi
+	# LAS LLAVES DE SPOTIFY (la de Soloist y la de la API web) YA NO LAS TOCA EL BUZON (2-12-2026, revision R4-11): tenia otra regla que el
+	# vigilante (rocola-soloist: las trae solo si FALTAN; «spotify llave» las cambia a mano) y, cada 15 minutos, cambiaba la llave si la memoria
+	# USB conectada traia otra: quien la cambiaba con «spotify llave» y dejaba puesta la USB vieja la veia volver a la vieja (y su cambio reiniciaba
+	# a Soloist al momento). Ahora las trae solo el vigilante (cada 15-30 min mientras falten) o la orden «spotify llave».
 	LLAVE=$(sed -n 1p "$DATOS/rocola_buzon.txt" 2>/dev/null)
 	# (7-11-2026: el dueno, «me pide muchisimas llaves») sin la suya, la de GitHub: una sola llave para todo, si tiene permiso tambien
 	# para el repositorio del buzon
 	PRESTADA=; [ -n "$LLAVE" ] || { LLAVE=$(tr -d ' \r\n\t' < "$DATOS/rocola_github.txt" 2>/dev/null); [ -n "$LLAVE" ] && PRESTADA=1; }
 	REPO=${ROCOLA_BUZON:-$(sed -n 2p "$DATOS/rocola_buzon.txt" 2>/dev/null)}; REPO=${REPO:-Chomp-wq/rocola-buzon}
+	# (2-12-2026, R4-16) el encabezado con la llave de GitHub, en un archivo (0600, en /run) y «-H @archivo»: en la linea de ordenes de curl la
+	# veria cualquiera con «ps»
+	rm -f "$TMP/auth.txt"; [ -n "$LLAVE" ] && ( umask 077; printf 'Authorization: Bearer %s\n' "$LLAVE" > "$TMP/auth.txt" )
 }
 
 # ---- GitHub ----
 gh() {   # gh METODO RUTA [ARCHIVO_JSON] -> la respuesta en $TMP/r.json; devuelve el codigo HTTP
 	if [ -n "$3" ]; then
-		curl -s -o "$TMP/r.json" -w '%{http_code}' --connect-timeout 20 --max-time 300 -X "$1" -H "Authorization: Bearer $LLAVE" \
+		curl -s -o "$TMP/r.json" -w '%{http_code}' --connect-timeout 20 --max-time 300 -X "$1" -H @"$TMP/auth.txt" \
 			-H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: rocola" --data-binary "@$3" "$API$2"
 	else
-		curl -s -o "$TMP/r.json" -w '%{http_code}' --connect-timeout 20 --max-time 120 -X "$1" -H "Authorization: Bearer $LLAVE" \
+		curl -s -o "$TMP/r.json" -w '%{http_code}' --connect-timeout 20 --max-time 120 -X "$1" -H @"$TMP/auth.txt" \
 			-H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: rocola" "$API$2"
 	fi
 }
@@ -153,6 +125,20 @@ rocola_pid() {
 		tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -qx -- --importa-xp && continue
 		echo "$p"; return
 	done
+}
+# (2-12-2026, R4-13) el modo Spotify como lo lee la rocola: «de fabrica va encendido» (solo spotify=0 lo apaga): sin la clave, antes salia vacio
+# y Rocola en casa decia «Modo: ?»
+modo_spotify() {
+	v=$(tr -d '\r' 2>/dev/null < "$XPD/rocola_os.txt" | sed -n 's/^[ \t]*spotify[ \t]*=[ \t]*//p' | tail -1 | tr -d ' \t')
+	case "$v" in 0|1) echo "$v" ;; "") echo "1 (de fabrica)" ;; *) echo "$v (no vale: se toma el de fabrica, encendido)" ;; esac
+}
+# (2-12-2026, R4-13) lo que dice el vigilante de Soloist; si murio (SIGKILL) y su estado se quedo como estaba, se dice «muerto» en vez de sus
+# mismos dias de hace horas. El estado de un vigilante que acabo bien (fase=parado) se manda tal cual.
+vigilante_spotify() {
+	e=$RUN/rocola-soloist/estado; [ -f "$e" ] || return 0
+	v=$(sed -n 's/^vigilante=//p' "$e" 2>/dev/null | head -n 1); f=$(sed -n 's/^fase=//p' "$e" 2>/dev/null | head -n 1)
+	if [ -n "$v" ] && [ "$f" != parado ] && [ ! -d "/proc/$v" ]; then grep -v -e '^cambio=' -e '^fase=' "$e"; echo "fase=muerto"
+	else grep -v '^cambio=' "$e"; fi
 }
 estado_json() {
 	ip=$(ip -4 addr show eth0 2>/dev/null | awk '/inet / {print $2; exit}')
@@ -192,9 +178,9 @@ estado_json() {
 		--arg registro "$(cola 60 "$DATOS/rocola.txt")" \
 		--arg spotify "$(if [ -f "$XPD/rocola_spotify.txt" ]; then cola 15 "$XPD/rocola_spotify.txt"; else cola 15 "$DATOS/rocola_spotify.txt"; fi)" \
 		--arg soloist "$(cola 15 "$XPD/rocola_soloist.txt")" \
-		--arg sp_modo "$(tr -d '\r' 2>/dev/null < "$XPD/rocola_os.txt" | sed -n 's/^[ \t]*spotify[ \t]*=[ \t]*//p' | tail -1)" \
+		--arg sp_modo "$(modo_spotify)" \
 		--arg sp_llave "$([ -s "$XPD/rocola_spotify_llave.txt" ] && echo si)" --arg sp_api "$([ -s "$XPD/rocola_spotify_api.txt" ] && echo si)" \
-		--arg sp_vigilante "$(grep -v '^cambio=' "$RUN/rocola-soloist/estado" 2>/dev/null)" --arg sp_rocola "$(leer "$RUN/rocola-xp/spotify/estado")" \
+		--arg sp_vigilante "$(vigilante_spotify)" --arg sp_rocola "$(leer "$RUN/rocola-xp/spotify/estado")" \
 		--arg sp_catalogo "$(leer "$RUN/rocola-xp/spotify/catalogo")" \
 		--arg nucleo "$(dmesg 2>/dev/null | grep -iE 'error|fail|warn|oops|bug|i/o' | tail -n 25)" \
 		--arg discos "$(leer "$RUN/rocola-discos.txt" | tail -n 15)" \
@@ -271,7 +257,7 @@ responde() {   # responde ID ORDEN TEXTO
 atiende_ordenes() {
 	et=$(leer "$TMP/ordenes.etag")
 	if [ -n "$et" ]; then printf 'If-None-Match: %s\n' "$et" > "$TMP/si.txt"; else : > "$TMP/si.txt"; fi   # (la etiqueta lleva comillas: va en un archivo)
-	c=$(curl -s -o "$TMP/r.json" -D "$TMP/cab.txt" -w '%{http_code}' --connect-timeout 20 --max-time 60 -H "Authorization: Bearer $LLAVE" \
+	c=$(curl -s -o "$TMP/r.json" -D "$TMP/cab.txt" -w '%{http_code}' --connect-timeout 20 --max-time 60 -H @"$TMP/auth.txt" \
 		-H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: rocola" -H @"$TMP/si.txt" \
 		"$API/repos/$REPO/contents/casa/ordenes.json")
 	ULTIMO_CODIGO=$c
@@ -313,7 +299,7 @@ atiende_ordenes() {
 			llave_genius)
 				v=$(printf '%s' "$arg" | tr -d ' \r\n\t')
 				if [ ${#v} -lt 10 ]; then responde "$id" "$orden" "la llave de Genius parece incompleta"
-				else printf '%s' "$v" > "$DATOS/rocola_genius.txt"; chmod 600 "$DATOS/rocola_genius.txt"; sync; responde "$id" "$orden" "llave de Genius puesta: ya se puede buscar por la letra"; fi ;;
+				else ( umask 077; printf '%s' "$v" > "$DATOS/.rocola_genius.txt.n" ) && mv -f "$DATOS/.rocola_genius.txt.n" "$DATOS/rocola_genius.txt"; sync; responde "$id" "$orden" "llave de Genius puesta: ya se puede buscar por la letra"; fi ;;
 			cancelar)
 				rm -f "$RUN/rocola-apaga-equipo" "$RUN/rocola-reinicia-equipo" "$RUN/rocola-reinicia-programa"
 				responde "$id" "$orden" "no habia nada pendiente: con el programa traducido de XP no se aceptan ordenes «cuando este libre» (las «ya» no se pueden cancelar)" ;;
