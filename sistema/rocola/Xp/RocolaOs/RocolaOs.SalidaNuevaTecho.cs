@@ -53,6 +53,34 @@ namespace Rocola
             if (bajas.Count > 0) { bajas.Sort(); k.HastaDb = bajas[bajas.Count - 1]; k.MedianaDb = bajas[bajas.Count / 2]; }
             return k;
         }
+        // ---------- LO QUE DICE LA HOJA «LA BIBLIOTECA» (1-12-2026, paquete S2): cuantas canciones suenan a su volumen, cuanto mas bajas quedan las que no
+        // caben y, si otro nivel emparejaria a casi todas, cual. Puro sobre la cuenta: la prueba lo mira con tablas inventadas.
+        internal static Cuenta CuentaDePrueba;   // (solo pruebas: --prueba-salida-nueva techo y --prueba-unica la ponen para no depender de la biblioteca)
+        internal static string Miles(int n) { return n.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' '); }
+        internal static string Menos(int v) { return v < 0 ? "−" + (-v).ToString(CultureInfo.InvariantCulture) : v.ToString(CultureInfo.InvariantCulture); }
+        internal static string TextoCuantasCaben(Cuenta k)
+        {
+            if (k == null) return "Contando…";
+            if (k.N < MinimoMedidas) return "Aún no hay bastantes canciones medidas para saberlo.";
+            string a = k.NoCaben == 0 ? "Todas suenan a su volumen." : "El " + (int)Math.Min(99, Math.Round(k.CabePct)) + " % suena a su volumen.";
+            if (k.NoCaben == 0) return a;
+            string b = k.NoCaben == 1
+                ? "La otra queda " + SalidaNuevaMide.D1(k.HastaDb) + " dB más baja."
+                : "Las otras " + Miles(k.NoCaben) + " quedan hasta " + SalidaNuevaMide.D1(k.HastaDb) + " dB más bajas (la mitad, menos de " + SalidaNuevaMide.D1(k.MedianaDb) + ").";
+            return a + "\n" + b;
+        }
+        // ¿EMPAREJARIA OTRO NIVEL? Solo con 20 medidas o mas y si el nivel con el que cabe el 95 % es MAS BAJO que el de ahora (nunca propone mas alto)
+        internal static bool OtroNivel(Cuenta k, double tAhora, out int nivel)
+        {
+            nivel = (int)tAhora;
+            if (k == null || k.Tipico || k.N < MinimoMedidas) return false;
+            int p = Propone(k.C, k.Plr95);
+            if (p >= tAhora) return false;
+            nivel = p; return true;
+        }
+        internal static string TextoOtroNivel(int nivel, double tAhora)
+        { return "Para que casi todas suenen igual de fuerte, el nivel tendría que ser " + Menos(nivel) + " (ahora " + Menos((int)tAhora) + ")."; }
+
         internal static string Texto(Cuenta k)
         {
             if (k == null) return "Contando tus canciones medidas...";
@@ -99,6 +127,7 @@ namespace Rocola
         }
         internal RocolaOsTechoNivel.Cuenta RocolaOsTechoCuentaAhora()
         {
+            if (RocolaOsTechoNivel.CuentaDePrueba != null) return RocolaOsTechoNivel.CuentaDePrueba;
             char cadena = localAuto ? 'B' : 'A';
             double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C;
             int[] eq = EqDuenoMedios(cadena == 'B'); bool agudos = RocolaOsCadenasNuevas.Agudos;
@@ -119,6 +148,18 @@ namespace Rocola
             }
             // (mientras se rehace, la de antes si es de la misma cadena y el mismo techo y nivel: el texto no parpadea)
             return k != null && k.Cadena == cadena && k.T == t && k.C == c ? k : null;
+        }
+        // «Poner el nivel en N» de la hoja La biblioteca: guarda nivel_lufs con el que cabe el 95 % (desde la siguiente cancion; el techo no se toca).
+        // Devuelve el nivel puesto, o null si no hacia falta o no se pudo guardar.
+        internal int? RocolaOsPonNivelPropuesto()
+        {
+            RocolaOsTechoNivel.Cuenta k = RocolaOsTechoCuentaAhora();
+            int n;
+            if (!RocolaOsTechoNivel.OtroNivel(k, RocolaOsCadenasNuevas.T, out n)) return null;
+            if (!RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, n.ToString(CultureInfo.InvariantCulture))) return null;
+            RocolaOsCadenasNuevas.Apunta("Ctrl+F3 (ventana única, La biblioteca): nivel_lufs=" + n + " (con el que cabe el 95 % de las canciones: PLR del 95 % " + k.Plr95.ToString("0.0", CultureInfo.InvariantCulture)
+                + " dB con el techo " + (int)k.C + " dBTP, de " + k.N + " medidas)");
+            return n;
         }
         internal string RocolaOsTechoTexto() { return RocolaOsTechoNivel.Texto(RocolaOsTechoCuentaAhora()); }
 

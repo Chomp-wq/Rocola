@@ -18,6 +18,12 @@ namespace Rocola
             public string Nombre, Clave, ClaveConfig;
             public bool Nuevo, NoDeFabrica;
             public int Separacion = 11;
+            // (1-12-2026) una fila que a veces no hay (por ejemplo, el renglon y el boton que proponen otro nivel solo si hace falta): mientras esta oculta
+            // no ocupa alto ni separacion y sus piezas no se ven. Solo la entienden el texto y los botones (Esconde); el marco la mira cada 0,5 s.
+            public Func<bool> OcultaFn;
+            internal bool OcultaVista;
+            internal bool Oculta { get { try { return OcultaFn != null && OcultaFn(); } catch { return false; } } }
+            internal virtual void Esconde(bool si) { }
             internal UnicaCtx U;
             internal Color Acento;
             internal abstract void Crea(UnicaCtx u, Grupo padre, Color acento);
@@ -330,7 +336,8 @@ namespace Rocola
                     if (bs[i].Enabled == gris) bs[i].Enabled = !gris;
                 }
             }
-            internal override int AltoPara(int w) { ancho = w; return 32; }
+            internal override int AltoPara(int w) { ancho = w; return OcultaVista ? 0 : 32; }
+            internal override void Esconde(bool si) { OcultaVista = si; if (bs != null) foreach (BotonPlano b in bs) ((IPieza)b).Caja.Visible = !si; }
             // anchos: cada boton lo que pide su texto, y lo que sobra, repartido igual (si no alcanza, todos iguales)
             private int[] Anchos(int w)
             {
@@ -345,6 +352,7 @@ namespace Rocola
             internal override void Coloca(int x, int y, int w)
             {
                 ancho = w; int[] a = Anchos(w); int px = x;
+                if (OcultaVista) return;
                 for (int i = 0; i < a.Length; i++) { bs[i].SetBounds(px, y, a[i], 32); px += a[i] + 8; }
             }
             internal override bool Refresca() { Lee(); return false; }
@@ -352,6 +360,7 @@ namespace Rocola
             internal override List<string> Problemas()
             {
                 List<string> p = new List<string>();
+                if (OcultaVista) return p;
                 int[] a = Anchos(ancho);
                 for (int i = 0; i < Botones.Length; i++)
                     if (TextoGdi.Mide(Botones[i].Ahora ?? "", U.FBot).Width + 12 > a[i]) p.Add("el boton «" + Botones[i].Ahora + "» no cabe (" + a[i] + " px)");
@@ -379,10 +388,12 @@ namespace Rocola
                 if (r.Text != t) r.Text = t;
                 if (luz != null) { UnicaLuz l = UnicaLuz.Ninguna; try { l = Luz(); } catch { } luz.Luz = l; r.ForeColor = l == UnicaLuz.Aviso ? U.CAviso : U.CCorrido; }
             }
-            internal override int AltoPara(int w) { ancho = w; alto = Math.Max(16, AltoTexto(visto ?? Ahora(), U.FDes, w - Sangria)); return alto; }
+            internal override int AltoPara(int w) { ancho = w; alto = OcultaVista ? 0 : Math.Max(16, AltoTexto(visto ?? Ahora(), U.FDes, w - Sangria)); return alto; }
+            internal override void Esconde(bool si) { OcultaVista = si; if (r != null) r.Visible = !si; if (luz != null) ((IPieza)luz).Caja.Visible = !si; }
             internal override void Coloca(int x0, int y0, int w)
             {
                 x = x0; y = y0; AltoPara(w);
+                if (OcultaVista) return;
                 if (luz != null) luz.SetBounds(x, y + 4, 8, 8);
                 r.SetBounds(x + Sangria, y, w - Sangria, alto);
             }
@@ -397,7 +408,7 @@ namespace Rocola
             internal override List<string> Problemas()
             {
                 List<string> p = new List<string>();
-                PalabrasAnchas(p, "texto", visto, U.FDes, ancho - Sangria);
+                if (!OcultaVista) PalabrasAnchas(p, "texto", visto, U.FDes, ancho - Sangria);
                 return p;
             }
         }
@@ -496,6 +507,8 @@ namespace Rocola
             public static UnicaBoton Boton(Func<string> texto, Action accion, Func<bool> gris = null) { return new UnicaBoton { TextoFn = texto, Texto = texto(), Accion = accion, Gris = gris }; }
             public static UnicaFila Botones(params UnicaBoton[] botones) { return new UnicaFilaBotones { Nombre = botones.Length > 0 ? botones[0].Texto : "", Botones = botones }; }
             public static UnicaFila Texto(Func<string> texto, Func<UnicaLuz> luz = null) { return new UnicaFilaTexto { Nombre = "texto", Texto = texto, Luz = luz }; }
+            // (1-12-2026) la misma fila, pero que solo se ve mientras «oculta» da false (no ocupa sitio cuando no se ve)
+            public static UnicaFila ConCondicion(UnicaFila fila, Func<bool> oculta) { fila.OcultaFn = oculta; return fila; }
             public static UnicaFila Lista(int filas, Func<List<string[]>> items, Func<int> lee = null, Action<int> pon = null)
             { return new UnicaFilaLista { Nombre = "lista", Filas = filas, Items = items, Lee = lee, Pon = pon }; }
             public static UnicaFila Pieza(int alto, Func<int, UnicaPiezaViva> crea, int separacion = 11)

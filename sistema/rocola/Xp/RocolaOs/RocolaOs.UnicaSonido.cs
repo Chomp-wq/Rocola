@@ -13,7 +13,6 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
 using Rocola.Nativo;
 
 namespace Rocola
@@ -239,12 +238,10 @@ namespace Rocola
             };
         }
 
-        private static readonly Regex unicaCaben = new Regex(@": (\d+) de (\d+) medidas", RegexOptions.CultureInvariant);
-
         private UnicaHoja UnicaHojaBiblioteca(UnicaCtx u)
         {
             Form1 f = this;
-            long ultimo = long.MinValue / 2; string caben = ""; List<string[]> peor = new List<string[]>();
+            long ultimo = long.MinValue / 2; List<string[]> peor = new List<string[]>();
             Action<bool> recalcula = delegate (bool ya)
             {
                 long ahora = Environment.TickCount64;
@@ -253,11 +250,6 @@ namespace Rocola
                 try
                 {
                     ICollection<RocolaOsFicha> todas = RocolaOsFichas.Todas;
-                    char cad = f.EqDuenoModoBillar ? 'B' : 'A';
-                    Match m = unicaCaben.Match(RocolaOsBibliotecaResumen(todas, cad, RocolaOsCadenasNuevas.T, RocolaOsCadenasNuevas.C));
-                    int a, b;
-                    caben = m.Success && int.TryParse(m.Groups[1].Value, out a) && int.TryParse(m.Groups[2].Value, out b) && b > 0
-                        ? "El " + (int)Math.Round(100.0 * a / b) + " % suena a su volumen sin tener que bajarla." : "Aún no hay medidas para saber cuántas caben enteras.";
                     peor = new List<string[]>();
                     foreach (KeyValuePair<RocolaOsFicha, int> kv in RocolaOsPeorSuenan(todas, songCounts, 6))
                         peor.Add(new[] { Path.GetFileNameWithoutExtension(kv.Key.Ruta), kv.Key.Que() });
@@ -265,6 +257,10 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla("ventana-unica", "la biblioteca", ex); }
             };
             recalcula(true);
+            // (1-12-2026, paquete S2) cuantas suenan a su volumen y cuanto mas bajas quedan las que no caben: la cuenta de la cadena que suena (con el ecualizador del
+            // dueno), la misma que decide la ganancia; y, si otro nivel emparejaria a casi todas, el renglon y el boton para ponerlo
+            Func<bool> sinOtro = delegate { try { int n; return !RocolaOsTechoNivel.OtroNivel(f.RocolaOsTechoCuentaAhora(), RocolaOsCadenasNuevas.T, out n); } catch { return true; } };
+            Func<int> otro = delegate { try { int n; return RocolaOsTechoNivel.OtroNivel(f.RocolaOsTechoCuentaAhora(), RocolaOsCadenasNuevas.T, out n) ? n : (int)RocolaOsCadenasNuevas.T; } catch { return (int)RocolaOsCadenasNuevas.T; } };
             return new UnicaHoja
             {
                 Titulo = "La biblioteca",
@@ -274,7 +270,11 @@ namespace Rocola
                         UnicaFilas.Texto(() => { int n = RocolaOsMedidaTabla.Cuantas, falta = RocolaOsMedidaTrabajo.Pendientes;
                             return n == 0 ? "Aún no hay canciones medidas." : UnicaMiles(n) + " de " + UnicaMiles(n + falta) + " canciones medidas." + (falta > 0 ? " Las " + UnicaMiles(falta) + " que faltan van de fondo." : ""); },
                             () => RocolaOsMedidaTabla.Cuantas > 0 ? UnicaLuz.Bien : UnicaLuz.Aviso),
-                        UnicaFilas.Texto(() => { recalcula(false); return caben; })),
+                        UnicaFilas.Texto(() => RocolaOsTechoNivel.TextoCuantasCaben(f.RocolaOsTechoCuentaAhora())),
+                        UnicaFilas.ConCondicion(UnicaFilas.Texto(() => RocolaOsTechoNivel.TextoOtroNivel(otro(), RocolaOsCadenasNuevas.T)), sinOtro),
+                        UnicaFilas.ConCondicion(UnicaFilas.Botones(UnicaFilas.Boton(() => "Poner el nivel en " + RocolaOsTechoNivel.Menos(otro()),
+                            () => { f.RocolaOsPonNivelPropuesto(); }, () => !RocolaOs.Activo)), sinOtro),   // (guarda nivel_lufs: sin Rocola OS no hay donde)
+                        UnicaFilas.ConCondicion(UnicaFilas.Texto(() => "Después sube la perilla del amplificador para compensar."), sinOtro)),
                     UnicaTarjeta.Nueva("COPIAS REPETIDAS", unicaAzul, 0,
                         UnicaFilas.Texto(() => RocolaOsCopias.Pares.Count + " parejas. De cada una suena sola la mejor."),
                         UnicaFilas.Botones(UnicaFilas.Boton("Ver la lista", () => { RocolaOsCopias.Despierta(); u.Abre("copias"); }))),

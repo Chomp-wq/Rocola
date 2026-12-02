@@ -236,10 +236,12 @@ namespace Rocola
                 AlSalir = ff => ff.RocolaOsAjustePara(),
                 Tarjetas = new[]
                 {
-                    UnicaTarjeta.Nueva("TRES PASOS", Color.FromArgb(255, 196, 120), 0,
-                        UnicaFilas.Texto(() => "1. Baja la perilla del amplificador."),
-                        UnicaFilas.Texto(() => "2. Toca la señal y súbela hasta que el local suene tan fuerte como quieras como máximo."),
-                        UnicaFilas.Texto(() => "3. Deja la perilla ahí. La rocola ya no pasa de ese volumen."),
+                    // (1-12-2026, paquete S3) los pasos para el amplificador del bar: de perifoneo, con dos entradas de la rocola (A y B) y perillas de microfono
+                    UnicaTarjeta.Nueva("CUATRO PASOS", Color.FromArgb(255, 196, 120), 0,
+                        UnicaFilas.Texto(() => "1. Baja a cero las perillas del amplificador: las de la rocola y las de micrófono."),
+                        UnicaFilas.Texto(() => "2. Toca la señal y sube las perillas de la rocola (las dos por igual) hasta lo más fuerte que quieras oír el local."),
+                        UnicaFilas.Texto(() => "3. Si el amplificador tiene luz de recorte (CLIP o PEAK), que no se prenda con los golpes fuertes de la señal."),
+                        UnicaFilas.Texto(() => "4. Déjalas ahí. Las de micrófono, en cero si no se usan. El día a día, con los botones de volumen de la rocola."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsAjusteSonando ? "Parar la señal" : "Tocar la señal de ajuste (3 min)",
                             () => { if (f.RocolaOsAjusteSonando) { f.RocolaOsAjustePara(); dice = "Parada."; } else dice = f.RocolaOsAjusteEmpieza(); },
                             () => !RocolaOs.Activo || !SalidaNueva.Va || !SalidaNueva.Abierta)),   // (lo que se ajusta se guarda en rocola_os.txt: sin Rocola OS no hay donde)

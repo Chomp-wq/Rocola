@@ -323,6 +323,8 @@ namespace Rocola
                     foreach (UnicaFila fila in t.Filas)
                     {
                         if (fila == null) continue;
+                        bool oculta = fila.Oculta; if (oculta != fila.OcultaVista) fila.Esconde(oculta);   // (1-12-2026) una fila condicional que hoy no hay: sin alto ni separacion
+                        if (oculta) continue;
                         if (!primera) y += fila.Separacion;
                         primera = false;
                         int h = fila.AltoPara(inner);
@@ -400,7 +402,7 @@ namespace Rocola
                     foreach (UnicaFila fila in t.Filas)
                     {
                         if (fila == null) continue;
-                        try { if (fila.Refresca()) relayout = true; }
+                        try { if (fila.Refresca() || fila.Oculta != fila.OcultaVista) relayout = true; }
                         catch (Exception ex) { RocolaOs.Falla("ventana-unica", "refrescar «" + fila.Nombre + "»", ex); }
                     }
                 if (relayout) Acomoda();

@@ -36,6 +36,9 @@ namespace Rocola
             Si("Rocola OS encendido (hay que correr con ROCOLA_OS=1: sin el no se guardan las claves de rocola_os.txt)", RocolaOs.Activo);
             Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
             Form1.UnicaVentana v = new Form1.UnicaVentana(f);
+            // (1-12-2026, paquete S2) la hoja «La biblioteca» con una cuenta inventada de las peores (20 010 medidas, 1 578 que no caben, hasta 12,3 dB mas bajas y
+            // otro nivel mas bajo que el de ahora): los renglones mas largos y el boton nuevo a la vista
+            RocolaOsTechoNivel.CuentaDePrueba = new RocolaOsTechoNivel.Cuenta { N = 20010, NoCaben = 1578, HastaDb = 12.3, MedianaDb = 3.1, Plr95 = 19.2, Tipico = false, T = RocolaOsCadenasNuevas.T, C = RocolaOsCadenasNuevas.C, Cadena = 'A', CabePct = 100.0 * (20010 - 1578) / 20010 };
             try
             {
                 Form1.UnicaSeccion[] secs = v.Secs;
@@ -68,6 +71,9 @@ namespace Rocola
                         }
                     v.VaASeccion(i);
                 }
+
+                // ---- 1b) «La biblioteca» (S2): lo que dice, el renglon y el boton que solo salen si otro nivel emparejaria, y que el boton pone nivel_lufs
+                Biblioteca(v, f, secs, arbol, cfg, antes, todos);
 
                 // ---- 2) PONER y LEER, mando por mando
                 int probados = 0;
@@ -116,7 +122,7 @@ namespace Rocola
                 Si("se restauro lo de antes de la prueba (todos los mandos)", vuelto);
                 v.AlCerrar();
             }
-            finally { v.Dispose(); }
+            finally { RocolaOsTechoNivel.CuentaDePrueba = null; v.Dispose(); }
             Console.WriteLine();
             Console.WriteLine((mal == 0 ? "TODO BIEN: " : "FALLAN: ") + bien + " bien, " + mal + " mal, " + avisos + " avisos");
             if (a.Length > 0)
@@ -125,6 +131,62 @@ namespace Rocola
                 catch (Exception ex) { Console.WriteLine("no se pudo escribir " + a[0] + ": " + ex.Message); }
             }
             return mal == 0 ? 0 : 1;
+        }
+
+        private static Form1.UnicaFilaBotones BuscaBoton(Form1.UnicaVentana v, string empieza)
+        {
+            foreach (Form1.UnicaTarjeta t in v.Tarjetas)
+                foreach (Form1.UnicaFila fila in t.Filas)
+                {
+                    Form1.UnicaFilaBotones b = fila as Form1.UnicaFilaBotones;
+                    if (b != null && b.Botones.Length > 0 && b.Botones[0].Ahora.StartsWith(empieza, StringComparison.Ordinal)) return b;
+                }
+            return null;
+        }
+        private static string TextosDeLaPagina(Form1.UnicaVentana v)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (Form1.UnicaTarjeta t in v.Tarjetas) foreach (Form1.UnicaFila fila in t.Filas) if (fila != null && !fila.OcultaVista) sb.Append(fila.Describe()).Append('\n');
+            return sb.ToString();
+        }
+        private static void Biblioteca(Form1.UnicaVentana v, Form1 f, Form1.UnicaSeccion[] secs, StringBuilder arbol, string cfg, Dictionary<Form1.UnicaMando, int> antes, List<Form1.UnicaMando> todos)
+        {
+            int si = Array.FindIndex(secs, s => s.Id == "sonido");
+            if (si < 0) { Si("la seccion Sonido esta para probar «La biblioteca»", false); return; }
+            string nivel0 = RocolaOs.Ajuste(RocolaOsCadenasNuevas.ClaveNivel); double t0 = RocolaOsCadenasNuevas.T;
+            // 1) con otro nivel mas bajo: el renglon, el boton y el aviso de la perilla; nada cortado (Pagina lo comprueba)
+            v.VaASeccion(si); v.VaAPestana(0); v.Abre("bib");
+            Pagina(v, "Sonido > [bib] con la cuenta mala (otro nivel emparejaria)", arbol, cfg, antes, todos);
+            string tx = TextosDeLaPagina(v);
+            Form1.UnicaFilaBotones bt = BuscaBoton(v, "Poner el nivel en");
+            Si("La biblioteca: dice «El 92 % suena a su volumen» y las otras 1 578 hasta 12,3 dB mas bajas", tx.Contains("El 92 % suena a su volumen.") && tx.Contains("Las otras 1 578 quedan hasta 12,3 dB más bajas (la mitad, menos de 3,1)."));
+            Si("La biblioteca: sale el renglon del nivel de −21 (ahora " + RocolaOsTechoNivel.Menos((int)t0) + ") y el aviso de la perilla", tx.Contains("el nivel tendría que ser −21 (ahora " + RocolaOsTechoNivel.Menos((int)t0) + ")") && tx.Contains("sube la perilla del amplificador"));
+            Si("La biblioteca: sale el boton «Poner el nivel en −21» a la vista", bt != null && !bt.OcultaVista && bt.Botones[0].Ahora == "Poner el nivel en −21");
+            if (bt != null)
+            {
+                bt.Botones[0].Accion();
+                Si("el boton guarda nivel_lufs=-21 (T ahora " + RocolaOsCadenasNuevas.T + ")", RocolaOsCadenasNuevas.T == -21);
+                RocolaOsTechoNivel.CuentaDePrueba.T = RocolaOsCadenasNuevas.T;
+                v.Latido(true);
+                Si("y con ese nivel el renglon, el boton y el aviso desaparecen (sin alto ni hueco)", bt.OcultaVista && !TextosDeLaPagina(v).Contains("tendría que ser") && !TextosDeLaPagina(v).Contains("sube la perilla"));
+                RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, nivel0 ?? ((int)t0).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                RocolaOsTechoNivel.CuentaDePrueba.T = RocolaOsCadenasNuevas.T;
+                Si("se deja el nivel como estaba (" + RocolaOsCadenasNuevas.T + ")", RocolaOsCadenasNuevas.T == t0);
+            }
+            // 2) con menos de 20 medidas: ni renglon ni boton
+            RocolaOsTechoNivel.CuentaDePrueba = new RocolaOsTechoNivel.Cuenta { N = 12, Tipico = true, T = RocolaOsCadenasNuevas.T, C = RocolaOsCadenasNuevas.C, Cadena = 'A', CabePct = 100 };
+            v.Vuelve(); v.Abre("bib");
+            Pagina(v, "Sonido > [bib] con menos de 20 medidas", arbol, cfg, antes, todos);
+            tx = TextosDeLaPagina(v);
+            Si("La biblioteca con menos de 20 medidas: «Aún no hay bastantes canciones medidas para saberlo.» y nada que proponer", tx.Contains("Aún no hay bastantes canciones medidas para saberlo.") && BuscaBoton(v, "Poner el nivel en").OcultaVista && !tx.Contains("tendría que ser"));
+            // 3) con otro nivel igual al de ahora (el que cabe es -18 o mas alto): tampoco
+            RocolaOsTechoNivel.CuentaDePrueba = new RocolaOsTechoNivel.Cuenta { N = 20010, NoCaben = 100, HastaDb = 2.0, MedianaDb = 1.0, Plr95 = 16.0, Tipico = false, T = RocolaOsCadenasNuevas.T, C = RocolaOsCadenasNuevas.C, Cadena = 'A', CabePct = 99.5 };
+            v.Vuelve(); v.Abre("bib");
+            Pagina(v, "Sonido > [bib] con el nivel que ya cabe", arbol, cfg, antes, todos);
+            tx = TextosDeLaPagina(v);
+            Si("La biblioteca con el nivel de ahora ya bien: no sale el renglon ni el boton", BuscaBoton(v, "Poner el nivel en").OcultaVista && !tx.Contains("tendría que ser"));
+            v.Vuelve();
+            RocolaOsTechoNivel.CuentaDePrueba = new RocolaOsTechoNivel.Cuenta { N = 20010, NoCaben = 1578, HastaDb = 12.3, MedianaDb = 3.1, Plr95 = 19.2, Tipico = false, T = RocolaOsCadenasNuevas.T, C = RocolaOsCadenasNuevas.C, Cadena = 'A', CabePct = 100.0 * (20010 - 1578) / 20010 };
         }
 
         // las comprobaciones de una pagina armada (con su visor, sus tarjetas y sus filas)
