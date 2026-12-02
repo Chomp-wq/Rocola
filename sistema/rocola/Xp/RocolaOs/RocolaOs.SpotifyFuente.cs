@@ -88,6 +88,8 @@ namespace Rocola
             internal long CuadrosSonido { get { return Interlocked.Read(ref cuadrosSonido); } }   // lo que de verdad llego de Soloist
             internal bool Terminada { get { return acabada; } }                                    // (la lee el mismo hilo que lee)
             internal int FinMotivo { get { RocolaOsSpotifyPeticion q = p; return q != null ? q.FinMotivo : 0; } }
+            // (2-12-2026, N3) la fase de su pedida a Soloist (-1: aun sin pedida): la sustitucion mira si llego a «Suena» antes de rendirse a los 6 s
+            internal int FasePedida { get { RocolaOsSpotifyPeticion q = p; return q != null ? Volatile.Read(ref q.Fase) : -1; } }
 
             internal RocolaOsFuenteSpotify(string uri, string titulo, int duracionMs)
             {
@@ -344,8 +346,9 @@ namespace Rocola
                 if (motivo == RocolaOsSpotifyPeticion.SinMotivo) motivo = RocolaOsSpotifyPeticion.Termino;
                 int durRefMs = durMs > 0 ? durMs : duracionCatalogoMs;
                 bool antesDeLaMitad = durRefMs > 0 && enCancion * 1000 < durRefMs * MitadDeLaCancion;   // (27-11-2026)
-                bool devolver = !SinDevolver && (motivo == RocolaOsSpotifyPeticion.NoEmpezo || (!natural && motivo != RocolaOsSpotifyPeticion.Cierre && (enCancion < PocoSonidoSeg || antesDeLaMitad)));
-                p.DevueltaPorMitad = devolver && motivo != RocolaOsSpotifyPeticion.NoEmpezo && enCancion >= PocoSonidoSeg;
+                // (2-12-2026, N4) Rechazada: Soloist contesto con error al play (no se puede tocar): el credito vuelve, como un «no empezo» pero sin esperar 15 s
+                bool devolver = !SinDevolver && (motivo == RocolaOsSpotifyPeticion.NoEmpezo || motivo == RocolaOsSpotifyPeticion.Rechazada || (!natural && motivo != RocolaOsSpotifyPeticion.Cierre && (enCancion < PocoSonidoSeg || antesDeLaMitad)));
+                p.DevueltaPorMitad = devolver && motivo != RocolaOsSpotifyPeticion.NoEmpezo && motivo != RocolaOsSpotifyPeticion.Rechazada && enCancion >= PocoSonidoSeg;
                 p.EnCancionMs = (int)Math.Min(int.MaxValue, enCancion * 1000);
                 if (motivo == RocolaOsSpotifyPeticion.NoEmpezo) RocolaOsSpotify.NotaNoEmpezo();   // (30-11-2026, revision) Soloist con sesion que no toca
                 p.FinMotivo = natural ? RocolaOsSpotifyPeticion.Termino : motivo;

@@ -96,7 +96,7 @@ namespace Rocola
                 Arranca = f => f.RocolaOsArrancaSpotify(),
                 Latido = f => f.RocolaOsLatidoSpotify(),
                 Vivo = (f, sb) => RocolaOsSpotify.Vivo(sb),
-                AlCerrar = (f, razon) => { RocolaOsSpotify.CerrandoLaRocola = true; },
+                AlCerrar = (f, razon) => { RocolaOsSpotify.CerrandoLaRocola = true; f.RocolaOsSpotifyDevuelvePendientes(false); },   // (2-12-2026, N5) los creditos que no se pudieron devolver, antes de que XP guarde el estado
                 ParaAlCerrar = razon => RocolaOsSpotify.Para(razon.ToString()),
             });
         }
@@ -123,6 +123,8 @@ namespace Rocola
             Volatile.Write(ref RocolaOsSpotify.EnCola, n);
             RocolaOsSpotifyPublicaSiguiente();
             RocolaOsSpotifyAdelantaDesdeXp();
+            RocolaOsSpotifyDevuelvePendientes(true);   // (2-12-2026, N5)
+            RocolaOsSpotifyPodaEstaticos();            // (2-12-2026, N6)
             RocolaOsSpotifyCatalogoLatido();   // (rapido-spotify: al abrirse el buscador, la llave y las conexiones de la API ya calientes)
         }
 
@@ -218,6 +220,31 @@ namespace Rocola
         {
             RefundCredit();
             ShowToast("No se pudo reproducir: credito devuelto", Color.FromArgb(200, 80, 70));
+        }
+
+        // (2-12-2026, N5) LOS CREDITOS QUE EL ENCARGO NO PUDO DEVOLVER (Remata: la ventana no estaba lista). En la pantalla: cada latido, y al cerrarse
+        // (antes de que XP guarde el estado, para que el credito no se pierda con un reinicio por SIGUSR1). Se toman una sola vez (Exchange).
+        private void RocolaOsSpotifyDevuelvePendientes(bool conAviso)
+        {
+            if (RocolaOsSpotify.DevolucionesPendientes <= 0) return;
+            int n = RocolaOsSpotify.TomaDevolucionesPendientes();
+            for (int i = 0; i < n; i++) { if (conAviso) RocolaOsSpotifyDevuelve(); else RefundCredit(); }
+            if (n > 0) RocolaOsSpotify.Apunta("se devolvieron " + n.ToString(CultureInfo.InvariantCulture) + " creditos que estaban pendientes" + (conAviso ? "" : " (al cerrarse)"));
+        }
+
+        // (2-12-2026, N6) una vez por minuto, y solo si algo paso del tope: lo que suena, la cola y la que sigue se conservan
+        private long podaEstaticosMs;
+        private void RocolaOsSpotifyPodaEstaticos()
+        {
+            long ahora = Environment.TickCount64;
+            if (ahora - podaEstaticosMs < 60000) return;
+            podaEstaticosMs = ahora;
+            if (RocolaOsSpotify.Pistas.Count <= RocolaOsSpotify.TopePistas) { RocolaOsSpotify.PodaEstaticos(null); return; }
+            HashSet<string> vivas = new HashSet<string>(StringComparer.Ordinal);
+            if (nowPlaying != null && nowPlaying.Song != null && nowPlaying.Song.Path != null) vivas.Add(nowPlaying.Song.Path);
+            for (int i = 0; i < queue.Count; i++) { PlayItem it = queue[i]; if (it != null && it.Song != null && it.Song.Path != null) vivas.Add(it.Song.Path); }
+            int n = RocolaOsSpotify.PodaEstaticos(vivas);
+            if (n > 0) RocolaOsSpotify.Apunta("se podaron " + n.ToString(CultureInfo.InvariantCulture) + " entradas viejas de la memoria (pistas pedidas y portadas ya bajadas)");
         }
 
         // ================================================================== LOS GANCHOS

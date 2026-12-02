@@ -62,7 +62,14 @@ static unsafe class SoloistFalso
     static string repeat = "off";
     static string status = "idle";
     static string item = "";           // la uri que suena
-    static readonly bool Sordo = Environment.GetEnvironmentVariable("SOLOIST_FALSO_SORDO") == "1";
+    static readonly bool SordoDeSiempre = Environment.GetEnvironmentVariable("SOLOIST_FALSO_SORDO") == "1";
+    // (2-12-2026, revision de Spotify) SOLOIST_FALSO_CALLA_TRAS=SEG: a los SEG segundos de arrancar deja de contestar a TODA orden (un Soloist que
+    // se congela despues de contestar); SOLOIST_FALSO_NOTOCA=1: con sesion y contestando, pero un «play» no empieza nunca (lo contesta bien y no toca
+    // nada); SOLOIST_FALSO_RECHAZA=URI[,URI...]: el «play» de esas uris se contesta con un command_result con error y no toca
+    static readonly double CallaTras = double.TryParse(Environment.GetEnvironmentVariable("SOLOIST_FALSO_CALLA_TRAS") ?? "", NumberStyles.Float, CultureInfo.InvariantCulture, out double ct) && ct > 0 ? ct : 0;
+    static readonly bool NoToca = Environment.GetEnvironmentVariable("SOLOIST_FALSO_NOTOCA") == "1";
+    static readonly string Rechaza = Environment.GetEnvironmentVariable("SOLOIST_FALSO_RECHAZA") ?? "";
+    static bool Sordo { get { return SordoDeSiempre || (CallaTras > 0 && Environment.TickCount64 - t0 > (long)(CallaTras * 1000)); } }
     static int genPlay;                // (SOLOIST_FALSO_LENTO: cada play o celular nuevo cancela el play lento de antes)
     static int carreraHecha;           // (SOLOIST_FALSO_CELULAR_TRAS_PLAY: una vez)
     static int volumen = 100;
@@ -449,7 +456,14 @@ static unsafe class SoloistFalso
             case "get_state": MandaA(c, Estado()); return;
             case "get_queue": MandaA(c, "{\"type\":\"queue_changed\",\"previous\":[],\"upcoming\":[]}"); return;
             case "play":
+                if (uri != null && Rechaza.Length > 0 && Array.IndexOf(Rechaza.Split(','), uri) >= 0)
+                {
+                    Apunta("soloist", "rechaza el play de " + uri);
+                    MandaA(c, "{\"type\":\"command_result\",\"command\":\"play\",\"error\":\"Track is not available in this market\"}");
+                    return;
+                }
                 MandaA(c, "{\"type\":\"command_result\",\"command\":\"play\"}");
+                if (uri != null && NoToca) { Apunta("soloist", "play " + uri + ": con sesion pero no toca (SOLOIST_FALSO_NOTOCA)"); return; }
                 if (uri != null)
                 {
                     bool act; lock (cerrojo) act = activa;
@@ -558,6 +572,18 @@ static unsafe class SoloistFalso
                 case "cola": lock (cerrojo) colaSpotify.Add(arg); Manda("{\"type\":\"queue_changed\",\"previous\":[],\"upcoming\":[{\"uid\":\"" + arg + "\",\"source\":\"queue\",\"item\":" + Entidad(arg) + "}]}"); break;
                 case "cierraws":
                     { Cliente[] cs; lock (clientes) cs = clientes.ToArray(); foreach (Cliente c in cs) try { c.Ws.Abort(); } catch { } }
+                    break;
+                // (2-12-2026, N1) un REBOTE: Soloist se reinicia o reconecta en menos de lo que tarda la rocola en darlo por caido (ARG ms): cierra las
+                // conexiones, pierde la sesion, y a los ARG ms la recupera; la conexion nueva ve primero auth_state con logged_in:false
+                case "rebote":
+                    {
+                        int ms2 = 3000; if (arg != null) int.TryParse(arg, out ms2);
+                        lock (cerrojo) { sesion = false; }
+                        Cliente[] cs; lock (clientes) cs = clientes.ToArray(); foreach (Cliente c in cs) try { c.Ws.Abort(); } catch { }
+                        Thread.Sleep(ms2);
+                        lock (cerrojo) { sesion = true; }
+                        Manda(Auth()); Manda(Estado());
+                    }
                     break;
                 // (24-11-2026, revision de mejoras) un evento que la rocola no conoce, y un command_result con error
                 case "raro": Manda("{\"type\":\"zz_evento_raro\",\"campo_a\":1,\"campo_b\":\"x\"}"); break;

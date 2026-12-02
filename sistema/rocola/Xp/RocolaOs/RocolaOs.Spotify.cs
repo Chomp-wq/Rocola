@@ -60,9 +60,9 @@ namespace Rocola
     {
         internal const int Nueva = 0, Mandada = 1, Suena = 2, Acabada = 3;
         internal const int SinMotivo = 0, Termino = 1, OtraCancion = 2, Parada = 3, Inactiva = 4, SinSesion = 5, WsCaido = 6, SinSonido = 7,
-            NoEmpezo = 8, Cortada = 9, Cierre = 10;
+            NoEmpezo = 8, Cortada = 9, Cierre = 10, Rechazada = 11;
         internal static readonly string[] Motivos = { "", "termino", "Soloist paso a otra", "se paro", "dejo de ser la bocina activa",
-            "perdio la sesion", "el WebSocket se cayo mas de 10 s", "el anillo sin sonido mas de 5 s", "no empezo en 15 s", "la rocola la corto", "se cerro" };
+            "perdio la sesion", "el WebSocket se cayo mas de 10 s", "el anillo sin sonido mas de 5 s", "no empezo en 15 s", "la rocola la corto", "se cerro", "Soloist rechazo el play" };
         private static long ultimoId;
         internal readonly long Id = Interlocked.Increment(ref ultimoId);
         internal readonly string Uri;
@@ -151,12 +151,23 @@ namespace Rocola
             else if (!e.Sesion) motivo = "Soloist sin sesion";
             else if (authRespondidoGen != wsGen && Environment.TickCount64 - e.WsCambioMs > 10000) motivo = "Soloist conectado pero sin contestar (sordo)";
             else if (Volatile.Read(ref NoEmpezoSeguidas) >= NoEmpezoParaSordo && Environment.TickCount64 - Volatile.Read(ref ultimoNoEmpezoMs) < NoEmpezoBloqueaMs) motivo = "Soloist con sesion pero no toca (sordo)";   // (30-11-2026, revision) con la sesion dentro y sin tocar; como mucho 2 min sin pedir desde la ultima que no empezo (si el reinicio no llega -topes del dia-, se vuelve a probar)
+            else if (Volatile.Read(ref vidaGen) == wsGen && vidaSinRespuesta) motivo = "Soloist conectado pero se quedo sin contestar (congelado)";   // (2-12-2026, N7)
             else if (SoloistReiniciandose) motivo = "Soloist reiniciandose (vigilante " + FaseVigilante + ")";
-            else
-            {
-                try { if (File.Exists(ArchivoReinicia)) motivo = "Soloist sordo, con el reinicio pedido"; } catch { }
-            }
+            else if (ReiniciaPuesto()) motivo = "Soloist sordo, con el reinicio pedido";
             return motivo == null;
+        }
+        // (2-12-2026, R1-09, por N3: las sustituciones lo preguntan desde el hilo de la pantalla) el archivo «reinicia» se mira como mucho una vez por
+        // segundo; Sordo() lo avisa al ponerlo (ReiniciaPuesto se actualiza al momento)
+        private static long reiniciaMiradoMs; private static volatile bool reiniciaHay;
+        private static bool ReiniciaPuesto()
+        {
+            long ahora = Environment.TickCount64;
+            if (ahora - Volatile.Read(ref reiniciaMiradoMs) >= 1000)
+            {
+                Volatile.Write(ref reiniciaMiradoMs, ahora);
+                try { reiniciaHay = File.Exists(ArchivoReinicia); } catch { reiniciaHay = false; }
+            }
+            return reiniciaHay;
         }
         // (30-11-2026, revision) pedidas seguidas que acabaron por «no empezo» con el WebSocket y la sesion dentro (Soloist trabado con sesion).
         // Las suma la fuente (hilo del sonido, NotaNoEmpezo); vuelve a 0 al sonar una (fase Suena) o al reconectar el WebSocket (wsGen).
@@ -344,6 +355,8 @@ namespace Rocola
             try { hiloControl?.Join(1200); } catch { }
             double ms1 = RocolaOs.Ms(t0);
             ParaVigilante(2500);
+            lock (apuntadasUnaVez) foreach (Repetida r in apuntadasUnaVez.Values) if (r.N > 1) Apunta(r.Que + " ×" + r.N.ToString(CultureInfo.InvariantCulture) + " en la sesion");   // (2-12-2026, N8)
+            { int sin = DevolucionesPendientes; if (sin > 0) Apunta("NO SE PUDO DEVOLVER: " + sin.ToString(CultureInfo.InvariantCulture) + " creditos de Spotify quedaron sin devolver al cerrarse (la rocola no estaba lista para recibirlos)"); }   // (2-12-2026, N5)
             Apunta("se cierra (" + razon + "): el hilo de Spotify en " + ms1.ToString("0", CultureInfo.InvariantCulture) + " ms, en total "
                 + RocolaOs.Ms(t0).ToString("0", CultureInfo.InvariantCulture) + " ms");
             VaciaBitacora();
@@ -434,19 +447,25 @@ namespace Rocola
                     string[] x = string.IsNullOrWhiteSpace(v) ? null : v.Split(',');
                     int a, b, c;
                     if (x != null && x.Length == 3 && int.TryParse(x[0], out a) && int.TryParse(x[1], out b) && int.TryParse(x[2], out c) && a > 0 && b > 0 && c > 0) { SordoSinSesionMs = a; SordoSinAuthMs = b; SordoEntreMs = c; }
+                    // (2-12-2026, N7; pruebas) ROCOLA_SPOTIFY_VIDA_MS=entre,espera: cada cuanto se le pregunta a Soloist si vive y cuanto se le espera
+                    v = Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_VIDA_MS");
+                    x = string.IsNullOrWhiteSpace(v) ? null : v.Split(',');
+                    if (x != null && x.Length == 2 && int.TryParse(x[0], out a) && int.TryParse(x[1], out b) && a > 0 && b > 0) { VidaEntreMs = a; VidaEsperaMs = b; }
                 }
                 catch { }
             }
             RocolaOsSpotifyEstado st = Estado;
             // (30-11-2026, revision) con la sesion dentro pero 2 pedidas seguidas sin empezar (Soloist trabado): tambien es sordo
             bool noToca = st.Ws && st.Sesion && Volatile.Read(ref NoEmpezoSeguidas) >= NoEmpezoParaSordo;
-            if (!st.Ws || (st.Sesion && !noToca)) { sinSesionDesdeMs = 0; return; }
+            Vida(st, ahora);
+            bool congelado = st.Ws && st.Sesion && Volatile.Read(ref vidaGen) == wsGen && vidaSinRespuesta;   // (2-12-2026, N7)
+            if (!st.Ws || (st.Sesion && !noToca && !congelado)) { sinSesionDesdeMs = 0; return; }
             if (!st.Sesion && sinSesionDesdeMs == 0) sinSesionDesdeMs = Math.Max(1, ahora);
             bool sinAuth = authRespondidoGen != wsGen && ahora - st.WsCambioMs > SordoSinAuthMs;
             bool sinSesion = !st.Sesion && ahora - sinSesionDesdeMs > SordoSinSesionMs;
             // sin respuesta, se le vuelve a preguntar cada 10 s (puede que la primera se perdiera)
             if (authRespondidoGen != wsGen && ahora - st.WsCambioMs > 5000 && ahora - ultimoAuthPedidoMs >= 10000) { ultimoAuthPedidoMs = ahora; Manda(Orden("get_auth_state")); }
-            if (!sinAuth && !sinSesion && !noToca) return;
+            if (!sinAuth && !sinSesion && !noToca && !congelado) return;
             if (FaseVigilante != "corriendo") return;   // sin llave, sin programa, caducado, bajando o reiniciandose ya: no hay nada que pedir
             foreach (RocolaOsSpotifyPeticion v in vivas)
                 if (Volatile.Read(ref v.Fase) == RocolaOsSpotifyPeticion.Suena && Volatile.Read(ref v.Motivo) == 0) return;   // (nunca con una pedida sonando)
@@ -458,7 +477,8 @@ namespace Rocola
                 if (!topeAvisado) { topeAvisado = true; Apunta("Soloist sigue sordo pero ya se pidieron " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " reinicios hoy: no se pide otro hasta manana"); }
                 return;
             }
-            string motivo = noToca ? "el WebSocket y la sesion estan dentro pero " + Volatile.Read(ref NoEmpezoSeguidas).ToString(CultureInfo.InvariantCulture) + " pedidas seguidas no empezaron a sonar"
+            string motivo = congelado ? "el WebSocket y la sesion estan dentro pero Soloist no contesto a get_auth_state en " + (VidaEsperaMs / 1000).ToString(CultureInfo.InvariantCulture) + " s (se quedo congelado)"
+                          : noToca ? "el WebSocket y la sesion estan dentro pero " + Volatile.Read(ref NoEmpezoSeguidas).ToString(CultureInfo.InvariantCulture) + " pedidas seguidas no empezaron a sonar"
                           : sinAuth ? "el WebSocket lleva " + ((ahora - st.WsCambioMs) / 1000).ToString(CultureInfo.InvariantCulture) + " s conectado sin contestar a get_auth_state"
                                     : "el WebSocket lleva " + ((ahora - sinSesionDesdeMs) / 1000).ToString(CultureInfo.InvariantCulture) + " s conectado sin sesion de Spotify";
             try
@@ -471,7 +491,36 @@ namespace Rocola
             }
             catch (Exception ex) { UltimoError = "no se pudo pedir el reinicio de Soloist: " + ex.GetType().Name; Apunta(UltimoError); ultimoReiniciaMs = ahora; reiniciaPedido = true; return; }
             reiniciaPedido = true; ultimoReiniciaMs = ahora; reiniciosHoy++; sinSesionDesdeMs = 0; Volatile.Write(ref NoEmpezoSeguidas, 0);
+            reiniciaHay = true; Volatile.Write(ref reiniciaMiradoMs, ahora);   // (2-12-2026: PuedePedir ve el archivo al momento; lo de «congelado» sigue hasta que conteste o se reconecte)
             Apunta("SOLOIST VIVO PERO SORDO: " + motivo + "; se pide al vigilante reiniciarlo (archivo reinicia; " + reiniciosHoy.ToString(CultureInfo.InvariantCulture) + " de " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " hoy)");
+        }
+
+        // ---------- (2-12-2026, N7) SOLOIST CONGELADO DESPUES DE CONTESTAR ----------
+        // Sordo() solo veia a un Soloist que NUNCA contesto o que no empezaba las pedidas (2 seguidas, con 2 pedidas pagadas colgadas 15 s). Uno que
+        // contesto una vez y despues se congela (un deadlock, SIGSTOP, la red de Spotify colgada) no se notaba hasta entonces. Con el WebSocket y la
+        // sesion dentro, sin ninguna pedida viva y fuera de la primera espera (la de arriba), cada VidaEntreMs se le pregunta get_auth_state (la
+        // misma orden inofensiva que ya se usa: solo contesta el estado de la sesion, un mensaje a 127.0.0.1); si en VidaEsperaMs no contesta
+        // (ni auth_state ni el resultado de la orden), cuenta como sordo por el mismo camino (no se deja pedir y se pide el reinicio al vigilante).
+        internal static int VidaEntreMs = 30000, VidaEsperaMs = 10000;
+        private static long vidaPedidoMs; private static bool vidaPendiente;
+        private static int vidaGen = -1; private static volatile bool vidaSinRespuesta;
+        private static void VidaRespondio() { vidaPendiente = false; if (vidaSinRespuesta) { Apunta("Soloist volvio a contestar"); } vidaSinRespuesta = false; }
+        private static void Vida(RocolaOsSpotifyEstado st, long ahora)
+        {
+            if (!st.Ws || !st.Sesion || authRespondidoGen != wsGen) { vidaPendiente = false; return; }
+            if (vidaPendiente)
+            {
+                if (ahora - vidaPedidoMs > VidaEsperaMs && !vidaSinRespuesta)
+                {
+                    Volatile.Write(ref vidaGen, wsGen); vidaSinRespuesta = true;
+                    Apunta("Soloist no contesto a get_auth_state en " + (VidaEsperaMs / 1000).ToString(CultureInfo.InvariantCulture) + " s con el WebSocket y la sesion dentro: se cuenta como sordo");
+                }
+                return;
+            }
+            if (ahora - Math.Max(vidaPedidoMs, st.WsCambioMs) < VidaEntreMs) return;
+            foreach (RocolaOsSpotifyPeticion v in vivas) if (Volatile.Read(ref v.Fase) != RocolaOsSpotifyPeticion.Acabada) return;   // (con una pedida viva, ella misma lo dice)
+            vidaPedidoMs = ahora;
+            if (Manda(Orden("get_auth_state"))) vidaPendiente = true;
         }
 
         // ---------- la conexion (I2) ----------
@@ -541,6 +590,7 @@ namespace Rocola
                 return;
             }
             conectadoMs = ahora;   // (23-11-2026: la espera vuelve a 500 ms solo si la conexion duro; CierraWs)
+            vidaPendiente = false; vidaSinRespuesta = false;   // (2-12-2026, N7)
             ws = w; puertoVisto = puerto; Ws0 = puerto;
             int gen = ++wsGen;
             Volatile.Write(ref NoEmpezoSeguidas, 0);   // (30-11-2026, revision) conexion nueva: la cuenta vuelve a 0
@@ -561,6 +611,8 @@ namespace Rocola
             if (ahoraC - conectadoMs > 10000) esperaConexionMs = 500;
             else { esperaConexionMs = Math.Min(5000, esperaConexionMs * 2); proximoIntentoMs = Math.Max(proximoIntentoMs, ahoraC + esperaConexionMs); }
             volumenAvisado = -1;
+            vidaPendiente = false; vidaSinRespuesta = false;   // (2-12-2026, N7)
+            playsEnCamino.Clear();   // (2-12-2026, N4) lo que no contesto una conexion no lo contestara la siguiente
             try
             {
                 if (w.State == WebSocketState.Open)
@@ -589,6 +641,39 @@ namespace Rocola
             catch (Exception ex) { UltimoError = "no se pudo mandar a Soloist: " + ex.GetType().Name; CierraWs("fallo al mandar"); return false; }
         }
         private static string Orden(string comando) { return "{\"type\":\"command\",\"command\":\"" + comando + "\"}"; }
+        // (2-12-2026, N4) LOS PLAY QUE SE MANDARON Y AUN NO CONTESTO SOLOIST (solo el hilo de Spotify). La respuesta de Soloist a «play»
+        // («command_result», command «play», con o sin error) NO trae la uri ni ningun id de la orden (lo que se sabe de su API, y lo que imita el Soloist falso: ni «uri» ni «id»); se ata al play por
+        // ORDEN y por tiempo: Soloist contesta en orden y al momento. Un play sin contestar se olvida a los PlayContestaMs. Un error solo se atribuye a
+        // una pedida si hay UN solo play en camino; con varios no se sabe cual fue y se espera como siempre (los 15 s de NoEmpezo).
+        internal const int PlayContestaMs = 5000;
+        private static readonly List<KeyValuePair<string, long>> playsEnCamino = new List<KeyValuePair<string, long>>();
+        private static bool MandaPlay(string uri)
+        {
+            if (!Manda("{\"type\":\"command\",\"command\":\"play\",\"uri\":" + Json(uri) + "}")) return false;
+            playsEnCamino.Add(new KeyValuePair<string, long>(uri, Environment.TickCount64));
+            if (playsEnCamino.Count > 8) playsEnCamino.RemoveAt(0);
+            return true;
+        }
+        private static void ResultadoDePlay(Evento e, long ahora)
+        {
+            playsEnCamino.RemoveAll(x => ahora - x.Value > PlayContestaMs);
+            if (playsEnCamino.Count == 0) return;
+            KeyValuePair<string, long> cual = playsEnCamino[0];
+            bool varios = playsEnCamino.Count > 1;
+            playsEnCamino.RemoveAt(0);
+            if (!e.ConError) return;
+            if (varios) { Apunta("Soloist rechazo un play (" + (e.Mensaje ?? "") + ") con varios en camino: no se sabe cual fue; se espera como siempre"); return; }
+            foreach (RocolaOsSpotifyPeticion p in vivas)
+            {
+                if (p.Uri != cual.Key || Volatile.Read(ref p.Motivo) != 0 || Volatile.Read(ref p.Fase) != RocolaOsSpotifyPeticion.Mandada) continue;
+                if (p.Adelantada && !p.Adoptada) { Apunta("Soloist RECHAZO el play adelantado de " + p.Uri + ": «" + (e.Mensaje ?? "") + "»"); }
+                else Apunta("Soloist RECHAZO el play de " + p.Uri + " (" + p.Titulo + "): «" + (e.Mensaje ?? "") + "»: acaba ya y el credito vuelve (sin contar como Soloist sordo)");
+                // una cortada que se intentaba seguir: acaba con el motivo del corte (como a los 15 s); una pedida: con el motivo nuevo (devuelve, sin NotaNoEmpezo)
+                Termina(p, p.Continuada ? p.ContinuaMotivo : RocolaOsSpotifyPeticion.Rechazada);
+                return;
+            }
+            Apunta("Soloist rechazo el play de " + cual.Key + " (" + (e.Mensaje ?? "") + "): ya no hay pedida que espere esa uri");
+        }
         private static string OrdenSiNo(string comando, bool v) { return "{\"type\":\"command\",\"command\":\"" + comando + "\",\"enabled\":" + (v ? "true" : "false") + "}"; }
         internal static string Json(string s)
         {
@@ -763,12 +848,25 @@ namespace Rocola
 
         // ---------- lo que se hace con cada evento ----------
         private static int colaAvisada = -1;
-        private static readonly HashSet<string> apuntadasUnaVez = new HashSet<string>(StringComparer.Ordinal);
+        // (2-12-2026, N8) lo que se apunta una vez por sesion tambien se CUENTA: las repeticiones («×N») se apuntan al llegar a 10, 100 y 1000 y al cerrarse
+        private sealed class Repetida { internal string Que; internal int N; }
+        private static readonly Dictionary<string, Repetida> apuntadasUnaVez = new Dictionary<string, Repetida>(StringComparer.Ordinal);
         private static int authRespondidoGen = -1;
         // (24-11-2026, revision de mejoras) solo el hilo de Spotify; tope de 64 para que un Soloist raro no llene la memoria
         private static void ApuntaUnaVez(string clave, string que)
         {
-            if (apuntadasUnaVez.Count >= 64 || !apuntadasUnaVez.Add(clave)) return;
+            lock (apuntadasUnaVez)
+            {
+                Repetida r;
+                if (apuntadasUnaVez.TryGetValue(clave, out r))
+                {
+                    r.N++;
+                    if (r.N == 10 || r.N == 100 || r.N == 1000) Apunta(r.Que + " ×" + r.N.ToString(CultureInfo.InvariantCulture) + " hasta ahora");
+                    return;
+                }
+                if (apuntadasUnaVez.Count >= 64) return;
+                apuntadasUnaVez[clave] = new Repetida { Que = que, N = 1 };
+            }
             Apunta(que + " (se apunta una vez por sesion)");
         }
         private static void Atiende(Evento e, long ahora)
@@ -782,7 +880,7 @@ namespace Rocola
                     proximoIntentoMs = Math.Max(proximoIntentoMs, ahora + 500);
                     return;
                 case "auth_state":
-                    authRespondidoGen = wsGen;
+                    authRespondidoGen = wsGen; VidaRespondio();
                     CambiaEstado(s => { if (e.LoggedIn.HasValue) s.Sesion = e.LoggedIn.Value; if (e.IsActive.HasValue) s.Activa = e.IsActive.Value; if (e.DeviceName != null) s.Dispositivo = LimpiaTexto(e.DeviceName, 80); });
                     break;
                 case "playback_state":
@@ -832,7 +930,8 @@ namespace Rocola
                 case "command_result":
                     // (24-11-2026, revision de mejoras) la respuesta a get_auth_state cuenta como que Soloist oye; un resultado con error se
                     // apunta UNA vez por orden y sesion
-                    if (e.Comando == "get_auth_state") authRespondidoGen = wsGen;
+                    if (e.Comando == "get_auth_state") { authRespondidoGen = wsGen; VidaRespondio(); }
+                    if (e.Comando == "play") ResultadoDePlay(e, ahora);
                     if (e.ConError) ApuntaUnaVez("cr:" + LimpiaTexto(e.Comando ?? "", 32), "Soloist contesto con error a «" + LimpiaTexto(e.Comando ?? "?", 32) + "»: " + (e.Mensaje ?? ""));
                     return;
                 default:
@@ -991,7 +1090,9 @@ namespace Rocola
                         Interlocked.Exchange(ref p.Ancla, Interlocked.Read(ref p.EscritoAlPedir));
                         p.AnclaPendienteMs = -1;
                     }
-                    Volatile.Write(ref p.Fase, RocolaOsSpotifyPeticion.Suena);
+                    // (2-12-2026, N2) Mandada -> Suena solo si sigue Mandada: si la fuente la dio por Acabada (Acaba, Dispose) en este rato, Acabada es
+                    // terminal y nadie la pisa (antes quedaba «Suena» sin fuente: la pedida zombi que luego pausaba a la siguiente)
+                    if (Interlocked.CompareExchange(ref p.Fase, RocolaOsSpotifyPeticion.Suena, RocolaOsSpotifyPeticion.Mandada) != RocolaOsSpotifyPeticion.Mandada) continue;
                     Volatile.Write(ref NoEmpezoSeguidas, 0);   // (30-11-2026, revision) llego a sonar
                     if (st.ItemDuracionMs > 0) Volatile.Write(ref p.DuracionMs, st.ItemDuracionMs);
                     Apunta("suena " + p.Uri + " (" + p.Titulo + "), a " + (ahora - Volatile.Read(ref p.MandadaMs)).ToString(CultureInfo.InvariantCulture) + " ms del play" + HuecoDesdeLaAnterior(ahora, false));
@@ -999,7 +1100,11 @@ namespace Rocola
                 }
                 if (f != RocolaOsSpotifyPeticion.Suena || Volatile.Read(ref p.Motivo) != 0) continue;
                 if (p.Continuada && ahora - p.ContinuaDesdeMs < ContinuaGraciaMs) continue;   // (recien seguida: Soloist aun se acomoda)
-                if (!st.Sesion) Termina(p, RocolaOsSpotifyPeticion.SinSesion);
+                // (2-12-2026, N1) sin sesion: por Corta, como el WebSocket caido o la bocina inactiva. Un Soloist que se reinicia o reconecta en menos de
+                // 10 s manda primero «auth_state» con logged_in:false (o un playback_state) y antes la daba por acabada al instante, sin intentar seguirla;
+                // Corta decide sola: con menos de 10 s sonados, adelantada sin adoptar o cerca del final acaba (Termina) y si no se intenta seguir
+                // (MandaSeguir espera a que vuelva la sesion y no manda nada a un Soloist sin ella; a los 15 s, o 60 reiniciandose, acaba)
+                if (!st.Sesion) Corta(p, RocolaOsSpotifyPeticion.SinSesion, ahora);
                 else if (!st.Activa) Corta(p, RocolaOsSpotifyPeticion.Inactiva, ahora);
                 else if (vacia && ahora - st.ItemVacioDesdeMs < VaciaMs) continue;   // (pasajera: se espera; si de verdad no suena, SinSonido)
                 else if (!suya && !vacia) Termina(p, RocolaOsSpotifyPeticion.OtraCancion);
@@ -1014,7 +1119,7 @@ namespace Rocola
         internal const int ContinuaLargaMs = 60000;
         internal static bool SoloistReiniciandose { get { string f = FaseVigilante; return f == "esperando" || f == "arrancando"; } }
         internal const double PocoSonidoSeg = 10.0;   // (= RocolaOsFuenteSpotify.PocoSonidoSeg)
-        private static void Corta(RocolaOsSpotifyPeticion p, int motivo, long ahora)
+        internal static void Corta(RocolaOsSpotifyPeticion p, int motivo, long ahora)   // (internal: --prueba-spotify-nucleo)
         {
             int pos = Volatile.Read(ref p.PosicionMs);
             int dur = Volatile.Read(ref p.DuracionMs);
@@ -1026,7 +1131,8 @@ namespace Rocola
             }
             p.Continuada = true; p.ContinuaMotivo = motivo; p.ContinuaDesdeMs = ahora; p.ContinuaMandada = false;
             p.ContinuaLarga = SoloistReiniciandose;
-            Volatile.Write(ref p.Fase, RocolaOsSpotifyPeticion.Mandada);
+            // (2-12-2026, N2) Suena -> Mandada solo si sigue Suena (si la fuente ya la dio por Acabada, ahi se queda y no se manda nada)
+            if (Interlocked.CompareExchange(ref p.Fase, RocolaOsSpotifyPeticion.Mandada, RocolaOsSpotifyPeticion.Suena) != RocolaOsSpotifyPeticion.Suena) { p.Continuada = false; return; }
             Apunta("se corto " + p.Uri + " (" + p.Titulo + ") a los " + Seg(pos) + " s: " + RocolaOsSpotifyPeticion.Motivos[motivo] + "; se intenta seguir desde ahi (una vez)" + (p.ContinuaLarga ? "; Soloist se esta reiniciando (vigilante " + FaseVigilante + "): seguir tiene " + (ContinuaLargaMs / 1000).ToString(CultureInfo.InvariantCulture) + " s en vez de " + (ContinuaMaxMs / 1000).ToString(CultureInfo.InvariantCulture) : ""));
             MandaSeguir(p, ahora);
         }
@@ -1042,7 +1148,7 @@ namespace Rocola
             p.Contaminada = false;
             pausaNuestra = false;
             int pos = Volatile.Read(ref p.PosicionMs);
-            if (!Manda("{\"type\":\"command\",\"command\":\"play\",\"uri\":" + Json(p.Uri) + "}")) return;
+            if (!MandaPlay(p.Uri)) return;
             Manda(OrdenSeek(pos));
             p.AnclaPendienteMs = pos;
             p.ContinuaMandada = true;
@@ -1060,7 +1166,10 @@ namespace Rocola
             long e = Anillo.Escrito;
             long f;
             do { f = Interlocked.Read(ref p.Frontera); if (e >= f) break; } while (Interlocked.CompareExchange(ref p.Frontera, e, f) != f);
-            Apunta("acaba " + p.Uri + ": " + RocolaOsSpotifyPeticion.Motivos[motivo]);
+            // (2-12-2026, N8) siempre con donde iba, lo que dura y lo que decia Soloist, para diagnosticar a distancia (antes solo lo hacia Corta)
+            RocolaOsSpotifyEstado sd = Estado;
+            Apunta("acaba " + p.Uri + ": " + RocolaOsSpotifyPeticion.Motivos[motivo] + " (iba en el s " + Seg(Volatile.Read(ref p.PosicionMs)) + " de " + Seg(Volatile.Read(ref p.DuracionMs))
+                + "; Soloist: " + (sd.Status.Length > 0 ? sd.Status : "-") + (sd.ItemUri.Length > 0 ? " «" + LimpiaTexto(sd.ItemUri, 80) + "»" : "") + ")");
             string s = Estado.Status;
             if (motivo == RocolaOsSpotifyPeticion.OtraCancion && (s == "playing" || s == "buffering") && !string.IsNullOrEmpty(Estado.ItemUri))
             {   // lo que empezo en su lugar no lo pidio la rocola (un celular, autoplay, la cola de Spotify): la pausa de abajo lo calla
@@ -1141,27 +1250,30 @@ namespace Rocola
                 if (f == RocolaOsSpotifyPeticion.Nueva && ReferenceEquals(p, Actual) && st.Ws && st.Sesion)
                 {
                     // PLAY (R3): la bocina activa, shuffle y repeat apagados, y la que pidio la rocola
+                    // (2-12-2026, N2) Nueva -> Mandada ANTES de mandar nada y solo si sigue Nueva: una que la fuente ya cerro (Dispose) no recibe play
+                    // (Soloist tocaria algo que nadie lee y a los 4 s se le mandaria otra vez); si el play no sale, vuelve a Nueva
+                    Volatile.Write(ref p.MandadaMs, ahora);
+                    if (Interlocked.CompareExchange(ref p.Fase, RocolaOsSpotifyPeticion.Mandada, RocolaOsSpotifyPeticion.Nueva) != RocolaOsSpotifyPeticion.Nueva) continue;
                     if (!st.Activa) { ultimaActivacionMs = 0; Activa(ahora, "para tocar"); }
                     ArreglaOpciones(ahora, true);
                     Interlocked.Exchange(ref p.EscritoAlPedir, Anillo.Escrito);
                     p.ItemAlPedir = st.ItemUri ?? "";
                     p.Contaminada = st.ItemUri != p.Uri && (st.Status == "playing" || st.Status == "buffering");
                     pausaNuestra = false;
-                    if (Manda("{\"type\":\"command\",\"command\":\"play\",\"uri\":" + Json(p.Uri) + "}"))
+                    if (MandaPlay(p.Uri))
                     {
                         if (p.SeekMs > 0) { Manda(OrdenSeek(p.SeekMs)); p.AnclaPendienteMs = p.SeekMs; }   // (22-11-2026: la retomada, desde donde iba)
-                        Volatile.Write(ref p.MandadaMs, ahora);
-                        Volatile.Write(ref p.Fase, RocolaOsSpotifyPeticion.Mandada);
                         Apunta("play " + p.Uri + " (" + p.Titulo + ")" + (p.SeekMs > 0 ? ": retomada, seek a " + Seg(p.SeekMs) + " s" : "") + HuecoDesdeLaAnterior(ahora, true));
                         Evalua(ahora);
                     }
+                    else Interlocked.CompareExchange(ref p.Fase, RocolaOsSpotifyPeticion.Nueva, RocolaOsSpotifyPeticion.Mandada);
                 }
                 else if (f == RocolaOsSpotifyPeticion.Mandada && Volatile.Read(ref p.Motivo) == 0 && !p.Reintentada && !(p.Adelantada && !p.Adoptada) && ahora - Volatile.Read(ref p.MandadaMs) > 4000 && st.Ws && st.Sesion)
                 {   // a los 4 s Soloist aun no la toca: se le pide otra vez (una vez)
                     p.Reintentada = true;
                     Apunta("play otra vez " + p.Uri + " (a los 4 s seguia «" + LimpiaTexto(st.ItemUri, 80) + "» " + st.Status + ")");
                     Interlocked.Exchange(ref p.EscritoAlPedir, Anillo.Escrito);
-                    Manda("{\"type\":\"command\",\"command\":\"play\",\"uri\":" + Json(p.Uri) + "}");
+                    MandaPlay(p.Uri);
                     if (p.SeekMs > 0) Manda(OrdenSeek(p.SeekMs));   // (22-11-2026: la retomada)
                 }
                 else if (f == RocolaOsSpotifyPeticion.Mandada && Volatile.Read(ref p.Motivo) == 0 && p.Reintentada && !p.UltimoIntento && !(p.Adelantada && !p.Adoptada) && ahora - Volatile.Read(ref p.MandadaMs) > UltimoIntentoMs && st.Ws && st.Sesion && !EsLaSuya(p, st))
@@ -1173,7 +1285,7 @@ namespace Rocola
                     ArreglaOpciones(ahora, true);
                     Interlocked.Exchange(ref p.EscritoAlPedir, Anillo.Escrito);
                     pausaNuestra = false;
-                    Manda("{\"type\":\"command\",\"command\":\"play\",\"uri\":" + Json(p.Uri) + "}");
+                    MandaPlay(p.Uri);
                     if (p.SeekMs > 0) Manda(OrdenSeek(p.SeekMs));   // (22-11-2026: la retomada)
                 }
                 else if (f == RocolaOsSpotifyPeticion.Suena && Volatile.Read(ref p.Motivo) == 0)
@@ -1196,8 +1308,35 @@ namespace Rocola
                 }
             }
         }
+        // (2-12-2026, N5) LOS CREDITOS QUE AUN NO SE PUDIERON DEVOLVER (el encargo a la pantalla fallo). Los toma una sola vez, con Exchange, quien
+        // los devuelva (el latido, que muestra el aviso; o el cierre antes de guardar el estado, sin aviso).
+        private static int devolucionesPendientes;
+        internal static int DevolucionesPendientes { get { return Volatile.Read(ref devolucionesPendientes); } }
+        internal static int TomaDevolucionesPendientes() { return Interlocked.Exchange(ref devolucionesPendientes, 0); }
+        // (2-12-2026, N6) LOS ESTATICOS QUE VIVEN TODA LA SESION: Pistas (cada cancion de Spotify que se pidio, tambien las que no entraron a la cola:
+        // sin credito, repetida) y portadasPedidas (solo se quita en un fallo). Cuestan cientos de bytes cada una; en dias de uso son unos MB. Pasado
+        // el tope se podan (lo llama el latido de la pantalla, una vez por minuto): de Pistas todo lo que no sea lo que suena, la cola de XP ni la
+        // pedida de ahora (una pista que luego se necesite se vuelve a poner al pedirla); de portadasPedidas, todo (si la portada ya esta bajada
+        // PidePortada la ve en /run antes de mirarla; si LimpiaPortadas la borro, se vuelve a pedir, que es lo que debe pasar).
+        internal const int TopePistas = 2000;
+        internal static int PodaEstaticos(HashSet<string> vivas)
+        {
+            int quitadas = 0;
+            if (Pistas.Count > TopePistas)
+            {
+                RocolaOsSpotifyPeticion act = Actual;
+                foreach (string k in new List<string>(Pistas.Keys))
+                {
+                    if (vivas.Contains(k) || (act != null && act.Uri == k)) continue;
+                    RocolaOsSpotifyPista x;
+                    if (Pistas.TryRemove(k, out x)) quitadas++;
+                }
+            }
+            if (portadasPedidas.Count > TopePistas) { quitadas += portadasPedidas.Count; portadasPedidas.Clear(); }
+            return quitadas;
+        }
         // LA REMATA (la fuente ya acabo): que Soloist no siga solo, el credito si toca, la bitacora
-        private static void Remata(RocolaOsSpotifyPeticion p)
+        internal static void Remata(RocolaOsSpotifyPeticion p)   // (internal: --prueba-spotify-nucleo)
         {
             if (p.Rematada) return;
             p.Rematada = true;
@@ -1228,7 +1367,13 @@ namespace Rocola
                 Interlocked.Increment(ref Devueltas);
                 Apunta("DEVUELTA " + p.Uri + " (" + p.Titulo + "): " + RocolaOsSpotifyPeticion.Motivos[p.FinMotivo] + ", sono " + seg + " s" + extra
                     + (p.DevueltaPorMitad ? ": NO LLEGO A LA MITAD (iba en el s " + Seg(p.EnCancionMs) + " de " + Seg(Volatile.Read(ref p.DuracionMs)) + ")" : "") + ": se devuelve el credito");
-                RocolaOs.Encarga("spotify-devuelve", delegate { Form1 r = RocolaOs.LaRocola; if (r != null) r.RocolaOsSpotifyDevuelve(); });
+                // (2-12-2026, N5) si el encargo no se pudo hacer (la rocola ya sin ventana: un cierre, un reinicio por SIGUSR1) el credito NO se pierde en
+                // silencio: queda pendiente y lo devuelven el latido de la pantalla o el cierre (RocolaOsSpotifyDevuelvePendientes), una sola vez
+                if (!RocolaOs.Encarga("spotify-devuelve", delegate { Form1 r = RocolaOs.LaRocola; if (r != null) r.RocolaOsSpotifyDevuelve(); }))
+                {
+                    int pend = Interlocked.Increment(ref devolucionesPendientes);
+                    Apunta("el credito de " + p.Uri + " no se pudo devolver al momento (la rocola no esta lista): queda pendiente (" + pend.ToString(CultureInfo.InvariantCulture) + "); lo devuelve el latido o el cierre");
+                }
             }
             else
             {
@@ -1257,7 +1402,7 @@ namespace Rocola
             q.ItemAlPedir = st.ItemUri ?? "";
             q.Contaminada = st.ItemUri != q.Uri && (st.Status == "playing" || st.Status == "buffering");
             pausaNuestra = false;
-            if (!Manda("{\"type\":\"command\",\"command\":\"play\",\"uri\":" + Json(q.Uri) + "}")) return false;
+            if (!MandaPlay(q.Uri)) return false;
             Volatile.Write(ref q.MandadaMs, ahora);
             Volatile.Write(ref q.Fase, RocolaOsSpotifyPeticion.Mandada);
             vivas.Add(q);
@@ -1303,7 +1448,7 @@ namespace Rocola
                 Interlocked.Exchange(ref esperando.EscritoAlPedir, Anillo.Escrito);
                 Apunta("NO PEDIDO: mientras se esperaba " + esperando.Uri + ", Soloist toco «" + LimpiaTexto(st.ItemUri, 80) + "» (" + LimpiaTexto(st.ItemNombre, 80) + ") sin que la rocola lo pidiera: no suena ni se cobra; play otra vez a la pedida");
                 pausaNuestra = false;
-                Manda("{\"type\":\"command\",\"command\":\"play\",\"uri\":" + Json(esperando.Uri) + "}");
+                MandaPlay(esperando.Uri);
                 return;
             }
             Apunta("NO PEDIDO: Soloist tocaba «" + LimpiaTexto(st.ItemUri, 80) + "» (" + LimpiaTexto(st.ItemNombre, 80) + ") sin que la rocola lo pidiera (un celular, autoplay o la cola de Spotify): pausa, no suena ni se cobra");

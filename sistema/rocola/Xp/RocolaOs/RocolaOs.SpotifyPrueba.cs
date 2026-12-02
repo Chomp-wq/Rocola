@@ -10,10 +10,12 @@
 // y apunta lo que paso en prueba-pide.log (con RocolaOsSpotifyListo y los creditos de XP antes y despues; y, al final, «t=» los ms de Unix en
 // que se atendio: rapido-spotify mide desde ahi hasta que se oye).
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
 
 namespace Rocola
 {
@@ -24,6 +26,7 @@ namespace Rocola
 #pragma warning restore CA2255
         internal static void RocolaOsRegistraSpotifyPrueba()
         {
+            RocolaOsOrdenes.Si("--prueba-spotify-nucleo", RocolaOsSpotify.PruebaNucleo);
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = "spotify-prueba",
@@ -71,6 +74,70 @@ namespace Rocola
                    .Append(" t=").Append(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture)).Append('\n');   // (rapido-spotify: cuando se atendio, para medir del pedido al sonido)
             }
             try { File.AppendAllText(ruta + ".log", log.ToString()); } catch { }
+        }
+    }
+
+    // (2-12-2026, revision de Spotify: N2, N4, N5, N6) LA ORDEN --prueba-spotify-nucleo: cuentas del nucleo sin rocola ni Soloist (la pantalla no existe:
+    // RocolaOs.Encarga da false). Lo que necesita un Soloist (el rebote, el play rechazado, el congelado) lo prueban las escenas de
+    // Pruebas/RocolaOs/spotify-xp/prueba.sh.
+    internal static partial class RocolaOsSpotify
+    {
+        internal static int PruebaNucleo(string[] args)
+        {
+            int mal = 0;
+            Action<bool, string> ok = (c, que) => { Console.WriteLine((c ? "BIEN  " : "MAL   ") + que); if (!c) mal++; };
+            // N2: Acabada es terminal: Corta (Suena -> Mandada) no la pisa; con Suena si pasa a Mandada
+            RocolaOsSpotifyPeticion a = new RocolaOsSpotifyPeticion("spotify:track:f440d030aa", "Prueba", 100000);
+            Volatile.Write(ref a.Fase, RocolaOsSpotifyPeticion.Acabada);
+            Volatile.Write(ref a.PosicionMs, 20000);
+            Corta(a, RocolaOsSpotifyPeticion.WsCaido, Environment.TickCount64);
+            ok(Volatile.Read(ref a.Fase) == RocolaOsSpotifyPeticion.Acabada && !a.Continuada, "N2: una pedida Acabada no la pisa Corta (sigue Acabada y no queda «continuada»)");
+            RocolaOsSpotifyPeticion b = new RocolaOsSpotifyPeticion("spotify:track:f440d030bb", "Prueba", 100000);
+            Volatile.Write(ref b.Fase, RocolaOsSpotifyPeticion.Suena);
+            Volatile.Write(ref b.PosicionMs, 20000);
+            Corta(b, RocolaOsSpotifyPeticion.WsCaido, Environment.TickCount64);
+            ok(Volatile.Read(ref b.Fase) == RocolaOsSpotifyPeticion.Mandada && b.Continuada && b.ContinuaMotivo == RocolaOsSpotifyPeticion.WsCaido, "N2: una que Suena con 20 s sonados pasa a Mandada y se intenta seguir");
+            // N2: la carrera de verdad: dos hilos, uno escribe Acabada (la fuente) y otro hace la transicion del hilo de Spotify
+            int zombis = 0;
+            for (int i = 0; i < 20000; i++)
+            {
+                RocolaOsSpotifyPeticion c = new RocolaOsSpotifyPeticion("spotify:track:f440d030cc", "Prueba", 100000);
+                Volatile.Write(ref c.Fase, RocolaOsSpotifyPeticion.Mandada);
+                using (System.Threading.ManualResetEventSlim sale = new System.Threading.ManualResetEventSlim(false))
+                {
+                    Thread t = new Thread(() => { sale.Wait(); Volatile.Write(ref c.Fase, RocolaOsSpotifyPeticion.Acabada); });
+                    t.Start(); sale.Set();
+                    Interlocked.CompareExchange(ref c.Fase, RocolaOsSpotifyPeticion.Suena, RocolaOsSpotifyPeticion.Mandada);   // (lo que ahora hace Evalua)
+                    t.Join();
+                }
+                if (Volatile.Read(ref c.Fase) != RocolaOsSpotifyPeticion.Acabada) zombis++;
+            }
+            ok(zombis == 0, "N2: en 20 000 carreras Mandada->Suena contra Acabada, ninguna pedida zombi (" + zombis + ")");
+            // N5: el credito que el encargo no pudo devolver (sin ventana) queda pendiente, una sola vez, y se toma una sola vez
+            Volatile.Write(ref devolucionesPendientes, 0);
+            RocolaOsSpotifyPeticion d = new RocolaOsSpotifyPeticion("spotify:track:f440d030dd", "Prueba", 100000) { Devolver = true, FinMotivo = RocolaOsSpotifyPeticion.NoEmpezo };
+            Volatile.Write(ref d.Fase, RocolaOsSpotifyPeticion.Acabada);
+            Remata(d); Remata(d);
+            ok(DevolucionesPendientes == 1, "N5: con la rocola sin ventana el credito devuelto queda pendiente, una sola vez aunque se remate dos veces (" + DevolucionesPendientes + ")");
+            ok(TomaDevolucionesPendientes() == 1 && TomaDevolucionesPendientes() == 0 && DevolucionesPendientes == 0, "N5: quien los toma los toma una sola vez (la segunda toma da 0)");
+            RocolaOsSpotifyPeticion e2 = new RocolaOsSpotifyPeticion("spotify:track:f440d030ee", "Prueba", 100000) { Devolver = false, FinMotivo = RocolaOsSpotifyPeticion.Termino };
+            Volatile.Write(ref e2.Fase, RocolaOsSpotifyPeticion.Acabada);
+            Remata(e2);
+            ok(DevolucionesPendientes == 0, "N5: una que acabo bien no deja nada pendiente");
+            // N6: la poda deja lo vivo y quita el resto; portadasPedidas se vacia pasado el tope
+            Pistas.Clear();
+            for (int i = 0; i < TopePistas + 500; i++) Pistas["spotify:track:p" + i.ToString(CultureInfo.InvariantCulture)] = new RocolaOsSpotifyPista { Uri = "spotify:track:p" + i.ToString(CultureInfo.InvariantCulture) };
+            for (int i = 0; i < TopePistas + 10; i++) portadasPedidas["/run/x" + i.ToString(CultureInfo.InvariantCulture) + ".jpg"] = 0;
+            HashSet<string> vivas = new HashSet<string>(StringComparer.Ordinal) { "spotify:track:p3", "spotify:track:p2400" };
+            PodaEstaticos(vivas);
+            ok(Pistas.Count == 2 && Pistas.ContainsKey("spotify:track:p3") && Pistas.ContainsKey("spotify:track:p2400"), "N6: pasado el tope Pistas se poda y solo quedan las de la cola y la que suena (" + Pistas.Count + ")");
+            ok(portadasPedidas.Count == 0, "N6: portadasPedidas se vacia pasado el tope");
+            for (int i = 0; i < 100; i++) Pistas["spotify:track:q" + i.ToString(CultureInfo.InvariantCulture)] = new RocolaOsSpotifyPista { Uri = "x" };
+            PodaEstaticos(vivas);
+            ok(Pistas.Count == 102, "N6: bajo el tope no se poda nada (" + Pistas.Count + ")");
+            Pistas.Clear();
+            Console.WriteLine(mal == 0 ? "TODO BIEN" : mal + " MAL");
+            return mal == 0 ? 0 : 1;
         }
     }
 }

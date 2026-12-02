@@ -379,3 +379,51 @@ modo encendido) y ni Codigo/ ni los ganchos cambiaron.
   empezar («acaba ...: se paro» con «sono 0.0 s» en la bitácora).
 - Para el A4: la frecuencia con que Soloist abre su flujo (`/run/rocola-xp/spotify/sonido.anillo`, la cabecera en 16) y si lo abre al
   arrancar o con la primera canción; y que la primera canción tras abrir Soloist suene sin chasquidos.
+
+## Revisión del 2-12-2026 (paquete N: el núcleo, N1, N2, N4 a N8)
+
+Pedida del dueño: «Busca mejoras y solución de errores y bugs en todo lo relacionado a Spotify». Un revisor de solo lectura (R1) leyó el núcleo y un
+programador arregló lo de abajo, cada hallazgo comprobado en el código antes de tocarlo. Nada de esto cambia lo que el cliente ve u oye, salvo que
+una canción pagada ya no se pierde en un reinicio rápido de Soloist ni espera 15 s en silencio si Soloist rechaza su uri. Prueba corta, sin Soloist
+ni cuenta: `rocola-xp --prueba-spotify-nucleo` (9 comprobaciones de N2, N5 y N6) y las escenas `rebote`, `rechaza` y `congelado` de
+`Pruebas/RocolaOs/spotify-xp/prueba.sh`.
+
+- **N1 (R1-01) Un rebote de Soloist de menos de 10 s ya no mata la canción.** `Evalua`, con la pedida en «Suena» y `!st.Sesion`, daba la pedida por
+  acabada al instante (`Termina(SinSesion)`): un Soloist que se reinicia o reconecta manda primero `auth_state` con `logged_in:false`. Ahora va por
+  `Corta`, como el WebSocket caído o la bocina inactiva: con 10 s o más sonados se intenta seguir una vez (`MandaSeguir` espera sin mandar nada a un
+  Soloist sin sesión y, al volver, activate, play y seek a donde iba); con menos, adelantada sin adoptar o a menos de 5 s del final, acaba como antes. La
+  regla del crédito no cambia (10 s o más sonados y no se pudo seguir: se devuelve solo si no llegó a la mitad). Escena `rebote` (el guion
+  `rebote:3000` del Soloist falso: cierra las conexiones, pierde la sesión 3 s y la recupera): a los 15,6 s de 40 se corta, se sigue y acaba entera
+  sin devolver (antes: «acaba …: perdio la sesion» y DEVUELTA).
+- **N2 (R1-02) `Fase` solo cambia con comparación.** `Mandada→Suena` (en `Evalua`), `Suena→Mandada` (en `Corta`) y `Nueva→Mandada` (en
+  `Peticiones`) son `Interlocked.CompareExchange`; si falla porque la fuente ya la dejó «Acabada» (`Acaba`, `Dispose`), ahí se queda (terminal) y el
+  hilo de Spotify no sigue. La de `Nueva→Mandada` va ANTES de mandar el play (antes se mandaba y luego se escribía la fase: una pedida cerrada en
+  ese rato recibía un play que nadie leía y a los 4 s otro) y vuelve a «Nueva» si el play no sale. Sin la pedida zombi que luego pausaba a la
+  siguiente (`NoPedido`). Probado con las cuentas de `--prueba-spotify-nucleo` (la fase Acabada sobrevive a `Corta`; 20 000 carreras sin una zombi);
+  no se pudo provocar con el Soloist falso (la ventana es de microsegundos).
+- **N4 (R1-04) Un play que Soloist RECHAZA ya no espera 15 s ni cuenta como «sordo».** El `command_result` de Soloist a `play` (con error) no trae la
+  uri ni ningún id de la orden (lo que se sabe de su API; el Soloist falso lo imita), así que se ata al play por ORDEN y por tiempo: cada play que se
+  manda se anota (`MandaPlay`: todos los sitios que mandaban `play`), Soloist contesta en orden y al momento, y un play sin respuesta se olvida a
+  los 5 s. Un error se atribuye a la pedida solo si hay UN play en camino (con varios, no se sabe cuál fue y se espera como siempre: un renglón en la
+  bitácora). La pedida acaba YA con el motivo nuevo `Rechazada` («Soloist rechazo el play»): el crédito vuelve como un «no empezó», **sin** sumar a
+  `NoEmpezoSeguidas` (Soloist no está sordo, esa uri no se puede tocar) y se apunta cada vez la uri y el mensaje limpio. Si el play rechazado era el
+  de seguir una cortada, acaba con el motivo de la cortada. Escena `rechaza` (`SOLOIST_FALSO_RECHAZA=URI,URI`).
+- **N5 (R1-05) El crédito devuelto ya no se pierde si el encargo a la pantalla falla.** `Remata` miraba solo «DEVUELTA» y daba el encargo por
+  hecho; `RocolaOs.Encarga` da false con la rocola sin ventana (un cierre, un reinicio por SIGUSR1). Ahora queda un contador pendiente que descuenta
+  una sola vez (`Exchange`) el latido de la pantalla (con su aviso) o el cierre (`AlCerrar`, antes de que XP guarde el estado, sin aviso); si al
+  cerrarse aún queda algo, la bitácora dice «NO SE PUDO DEVOLVER». Nunca dos veces: `Remata` ya es de una sola vez por pedida.
+- **N6 (R1-06) Poda de lo que vive toda la sesión.** `Pistas` (cada canción pedida, también las que no entraron) y `portadasPedidas`: pasado un tope de
+  2000 entradas, el latido (como mucho una vez por minuto) poda `Pistas` hasta lo que suena y lo que hay en la cola de XP, y vacía `portadasPedidas`
+  (si la portada ya está en /run, `PidePortada` la ve antes de mirar el conjunto). Bajo el tope no hace nada.
+- **N7 (R1-07) Soloist que contestó y se congela.** El protocolo tiene una orden inofensiva: `get_auth_state` (solo contesta el estado de la sesión;
+  la rocola ya la usa para el sordo desde el arranque). Con el WebSocket y la sesión dentro, ya contestado una vez, sin ninguna pedida viva, cada 30 s
+  se le pregunta; si en 10 s no llega ni `auth_state` ni el `command_result` de la orden, cuenta como sordo por el camino que ya había
+  (`PuedePedir` dice «congelado», no se deja pedir, y `Sordo` pide el reinicio al vigilante, con sus topes de 1 cada 10 min y 6 al día). Un solo
+  mensaje a 127.0.0.1 cada 30 s. Se apunta una vez, y «Soloist volvio a contestar» si vuelve. Escena `congelado` (`SOLOIST_FALSO_CALLA_TRAS=SEG`;
+  `ROCOLA_SPOTIFY_VIDA_MS=entre,espera` achica los plazos en las pruebas).
+- **N8 (R1-08) Bitácora.** Lo que se apuntaba «una vez por sesión» ahora también se cuenta: se apunta «×N» al llegar a 10, 100 y 1000 y, de las
+  repetidas, al cerrarse («×N en la sesión»). `acaba …` lleva siempre donde iba (s de s), lo que dice Soloist y su canción (antes solo `Corta`).
+- Además (R1-09, por N3): el archivo `reinicia` se mira como mucho una vez por segundo (`PuedePedir` lo preguntaba en cada llamada, y ahora la sustitución
+  lo pregunta desde la pantalla).
+
+No se tocó (lista del dueño): R1-11 (`activate` sin que nadie pida nada), R1-12 (el último cuarto de segundo de la canción).
