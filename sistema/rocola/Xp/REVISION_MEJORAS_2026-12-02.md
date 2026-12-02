@@ -4,10 +4,10 @@ Petición del dueño (2-12-2026): «Busca mejoras en todo el programa, de rendim
 optimizaciones de rendimiento y funcionalidad.» Solo Rocola OS (`rocola-xp` y los guiones del sistema; `Rocola/` no se toca; los videos,
 congelados, tampoco).
 
-**Estado: EN CURSO.** Hecho: cuatro revisores de solo lectura (G1 dibujo y pantalla; G2 arranque, trabajo de fondo, memoria y disco; G3
-funcionalidad; G4 Spotify) y la comprobación de la sesión de lo que dicen (abajo, «CIERTO» = visto en el código por la sesión). Falta:
-programarlo (cuatro paquetes: R, F, V y L), revisarlo, probarlo y juntarlo. Lo que cambia lo que se VE o se OYE no se hace: va en la
-lista del dueño (§3).
+**Estado: L, V y F HECHOS Y JUNTADOS (§1b); R (el buscador más ligero) y D (el diario de Spotify), en curso.** Cuatro revisores de solo
+lectura (G1 dibujo y pantalla; G2 arranque, trabajo de fondo, memoria y disco; G3 funcionalidad; G4 Spotify), la comprobación de la sesión de
+lo que dicen (abajo, «CIERTO» = visto en el código por la sesión) y cinco programadores (R, F, V, L y D), cada entrega revisada línea por
+línea, probada y juntada por la sesión. Lo que cambia lo que se VE o se OYE no se hace: va en la lista del dueño (§3).
 
 ## 1. Lo que se encontró y lo que se decidió
 
@@ -74,6 +74,71 @@ lista del dueño (§3).
   la primera, ni un segundo más).
 - `/rocola/datos/rocola.txt` solo se recorta al reabrir: SE HACE (también con la rocola abierta, al pasar de 8 MB).
 - La espera de la tarjeta de sonido (`sleep 1`, y se elige dos veces) y el `find` de las letras de XP en cada apertura: SE HACEN.
+
+## 1b. Lo hecho y juntado (2-12-2026)
+
+### Paquete L: el arranque y los tropiezos (solo guiones; `sistema/ACT_sistema-activa.md`, último apartado)
+- **Arranque seguro** (`usr/bin/rocola`): tras 4 caídas seguidas (las que ya contaba el lanzador: una vuelta buena, un reinicio pedido o la
+  consola de mantenimiento ponen la cuenta en 0) la siguiente apertura va SIN `ROCOLA_OS` (la rocola de siempre, con su sonido; sin cielo
+  vivo, Spotify ni buscador nuevo). Queda en la bitácora y en `/run/rocola-modo-seguro`. Vuelve a lo normal al siguiente encendido, o si
+  aguanta 10 minutos en pie y se cierra por otra causa.
+- **La hora**: mientras falte `/run/rocola-hora`, un intento de NTP cada 2 minutos (antes, uno por hora); al salir bien, la marca y el
+  reloj de la placa, y el bucle se acaba.
+- **Sin música**: si `rocola-discos` no encuentra ninguna carpeta, hasta 2 intentos más (10 s) antes de abrir; si sigue sin, bitácora y
+  `/run/rocola-sin-musica`. Con música a la primera, ni un segundo más (comprobado que `rocola-discos` se puede correr otra vez: mira lo ya
+  montado).
+- **`rocola.txt`** se recorta también con la rocola abierta (cada minuto se mira; al pasar de 8 MB queda el último 1 MB).
+- **La espera de la tarjeta** de sonido en vueltas de 0,2 s (con respaldo a 1 s) y una sola elección de tarjeta por apertura; y con las
+  letras de XP ya copiadas (`.completo` y Tahoma) no se recorre el disco de Windows en cada apertura.
+- Pruebas (`Pruebas/Lanzador`, casos nuevos `seguro registro tarjeta letras hora musica`, repetidos por la sesión con todo juntado): 38
+  bien, 0 mal (con los guiones de antes fallan 21 de esas 38: sí distinguen). Comprobado en la imagen de sistema-47 que `nice`, `timeout`,
+  `ntpd` y `hwclock` están (BusyBox). Sin probar: el sistema entero (QEMU), el A4, un NTFS de verdad.
+
+### Paquete V: la rocola se deja ver y mandar desde casa (`FASE11_andamio.md`, `sistema/casa/LEEME.md`)
+- **`/run/rocola-vivo.txt`** vuelve a existir (`RocolaOs/RocolaOs.Vida.cs`, función «vida», siempre encendida con Rocola OS): cada 15 s, y
+  al momento si cambia lo que suena, la cola o los créditos. Dice lo que suena, la cola, los créditos, la biblioteca, la noche, la vista, la
+  medida de la pantalla (lo que necesitaba `rocola-pantalla`), si la rocola está **libre** (la regla de XP para cambiar de día: sin música,
+  sin cola, créditos en 0 y 10 minutos sin botones; además, sin la ventana de ajustes ni un diagnóstico en marcha) y lo que cada función
+  cuenta de sí misma. Nunca llaves. Se borra al cerrarse la rocola y el buzón no se fía de uno de más de 60 s.
+- **La orden «ajuste CLAVE=VALOR»** del buzón (decisión del dueño del 14-11-2026), conectada: solo las claves declaradas de `rocola_os.txt`,
+  con su validación; un nombre que huela a llave se rechaza; la respuesta («bien: …» o «mal: …») sube tal cual. «Rocola en casa» tiene su
+  tarjeta «Cambiar un ajuste de la rocola».
+- **«Cuando esté libre»**: `reiniciar_programa`, `reiniciar_equipo`, `apagar` y `diagnostico` sin «ya» esperan (hasta 6 horas) a que la
+  rocola diga `libre=1`; «cancelar» los quita; con «ya», al momento como siempre. El **diagnóstico a pedido** corre el mismo de Ctrl+F3 →
+  Equipo cuando la rocola está libre (ocupa la pantalla unos minutos; un toque lo corta) y su informe se sube solo.
+- **«Rocola en casa» avisa en rojo** de: un sistema que falló y volvió al anterior, el disco de la música sin revisar, los datos casi llenos
+  (menos de 64 MB), el arranque seguro, la rocola sin música; y cuenta los errores de las últimas 24 horas, no el archivo entero. (Su
+  compilación de GitHub NO se lanzó: la pide el dueño.)
+- **La semana de «Lo más pedido»** no se borra con el reloj de la placa mal puesto (un «hoy» anterior a lo guardado y anterior a la fecha
+  del programa: no se poda ni se guarda, y se cuenta en el día más nuevo del archivo).
+- El buzón busca su llave cada 15 minutos (antes cada minuto mientras faltaba) y sube `modo-seguro` y `sin-musica`.
+- Al juntar (la sesión): la espera de la respuesta de «ajuste» no depende de que `sleep` sepa de decimales; `andamio/prueba.sh` con la base
+  de los ganchos de hoy.
+- Pruebas: `vida/prueba.sh` (nueva; corre en un espacio de procesos aparte porque el buzón llama a `killall`, `reboot` y `poweroff`),
+  `atraccion-semana` (36, eran 22) y `casa.sh`. **Sin probar:** correr el diagnóstico completo desde el pedido (fuera de pantalla no hay
+  tarjeta que medir), nada con GitHub de verdad, ni en el A4.
+
+### Paquete F: el trabajo de fondo y la memoria (`CADENA_NUEVA_A.md`, «Menos trabajo de fondo»)
+- **Las copias** ya no miran toda la biblioteca cada 15 s (ni cada 2 s con parejas por medir): la pasada completa solo con una lista nueva
+  (la biblioteca cambió, la de cada hora, o al abrir «Copias repetidas»); entre tanto solo se mira si la medida cambió. Medido en la máquina
+  de pruebas con 2 100 archivos, un minuto de reposo: de 9 549 consultas de archivo a 383.
+- **El repaso de los huecos** solo corre si sirve (el mando «Arreglar agudos y huecos de MP3 viejos» o `relleno_huecos`); apagado, la regla
+  de las copias mide a demanda el archivo que pregunta. Al encender el mando, primero lo que suena y la cola. `rocola_huecos.txt` se
+  conserva.
+- **Las cuatro listas de la biblioteca** (medida, copias, letras, huecos) solo se rehacen en la pantalla si la biblioteca cambió, y de una
+  en una; la pasada de cada hora la hace el hilo de fondo con la lista que ya tenía.
+- **Leer las tablas al arrancar sin basura** (`RocolaOs.TextoSpan.cs`): comprobado igual al lector de antes en 36 006 renglones de cada
+  tabla; reservado de 118,8 a 19,6 MB (medida), de 76,9 a 19,2 (ficha) y de 340,6 a 20,8 (copias). El tiempo, parecido.
+- **`pared/estado`** ya no se reescribe cada 2 s; **la bitácora** ya no se llena con los renglones «ficha de …» (uno por canción solo para
+  dañadas y falsas; mono, retumbe y énfasis, contados y en un resumen).
+- **Nebulosas**: las dos cuentas por cuadro, con memoria (idénticas bit a bit con y sin ella en 2 400 cuadros; de 105 a 46 µs). Al juntar,
+  la memoria del golpe fuerte va por sus cuatro pesos (lo mismo por construcción).
+- **Vidrio**: los cuatro desenfoques ya no caen en el mismo cuadro, y si el desenfoque se da por imposible queda un renglón con el motivo.
+- **El catálogo abierto** se descomprime sin dos copias de más (de 53 a 24 MB reservados; idéntico).
+- Las 26 huellas del sonido y las 3 del cielo, IGUALES a las de antes (repetido por la sesión con todo juntado).
+- **A sabiendas:** el orden «lo más pedido primero» del repaso de la medida se pone al día al cambiar la biblioteca o al reabrir, no cada
+  hora; un archivo cambiado en su sitio (misma cuenta de canciones) lo notan las copias en la pasada de cada hora, no a los 15 s.
+- **Sin probar:** el cambio del mando de agudos en vivo de punta a punta; lo que gana el vidrio en una tarjeta de verdad; NativeAOT.
 
 ## 2. Lo que se miró y NO se hace (con el motivo)
 - Abrir el lanzador sin esperar a `rocola-discos`, poner el volumen una sola vez, repasar los discos solo cada día, no esperar los 2 s de

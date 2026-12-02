@@ -10,7 +10,8 @@ camino. Sí salieron los fallos y mejoras de abajo. La sesión decidió qué se 
 uno con sus archivos; cada hallazgo se comprueba en el código antes de arreglarlo, cada arreglo lleva su prueba, y la sesión revisa, prueba
 y junta cada entrega. Lo que cambiaría lo que el cliente ve u oye NO se hace: va en la lista del final, para que el dueño elija.
 
-**Estado: EN CURSO** (los cuatro programadores trabajando; este documento se pone al día al juntar cada entrega).
+**Estado: LOS CUATRO PAQUETES HECHOS Y JUNTADOS** (S, P, C y N; cada uno con su apartado «HECHO Y JUNTADO» abajo). Lo que cambia lo que el
+cliente ve u oye sigue en la lista del final, para el dueño.
 
 ## Paquete N: el núcleo (tocar) y la sustitución invisible
 - **N1 = R1-01.** Soloist que se reinicia o reconecta en menos de 10 s mata la canción sin intentar seguirla: en `Evalua`, con la pedida en
@@ -55,6 +56,25 @@ y junta cada entrega. Lo que cambiaría lo que el cliente ve u oye NO se hace: v
   dice y ya no es); las columnas muertas de la bitácora «sin medir». Y comprueba D-2: `sombraDe[uri]` guarda UNA ruta por uri: dos MP3 tuyos
   con la misma pareja a la vez ¿pueden leer el uno lo del otro? Si es real, arréglalo; si no, dilo.
 
+**HECHO Y JUNTADO el 2-12-2026 (`FASE11_spotify-xp.md` y `FASE11_sustitucion.md`, «Revisión del 2-12-2026»):** los trece, tal como se
+describen; ninguno resultó falso. Lo que hay que saber:
+- **N4** el resultado de `play` de Soloist no trae la uri ni un id: se ata al `play` por orden y por tiempo (5 s) y solo se actúa si hay UNO
+  en camino. Motivo nuevo «Soloist rechazó el play»: crédito devuelto al momento, sin contar como «sordo».
+- **N7** el protocolo sí tiene una orden inofensiva (`get_auth_state`): cada 30 s sin pedida viva; sin respuesta en 10 s, «congelado».
+- **N13 / D-2:** `sombraDe` solo se escribe (nadie lo lee): dos MP3 con la misma pareja no se leen entre sí; no era real.
+- **TRES SEGUROS QUE PUSO LA SESIÓN AL JUNTAR**, porque nada de esto se ha probado con el Soloist de verdad y equivocarse dejaría la rocola
+  sin Spotify o devolviendo créditos de más:
+  1. *La pregunta de vida solo vale si Soloist ya la contestó* en esa conexión (al conectar manda `auth_state` por su cuenta, y eso no prueba
+     que conteste a la orden). Si nunca la contestó: se apunta, no se bloquea nada y a las 3 ya no se pregunta. Y el reinicio al vigilante solo
+     se pide si tampoco contesta una segunda pregunta.
+  2. *El rechazo se comprueba solo*: un campo `error` vacío no es un error; y si después de un «rechazo» Soloist toca esa misma canción, se
+     apunta un «OJO» y en el resto de la sesión un error al `play` ya no acaba ninguna pedida (se devuelve UNA de más, no todas).
+  3. *La red lenta no es un Soloist sordo*: si a los 6 s de una sustitución Soloist ya tiene puesta esa canción y la está cargando, vuelve tu
+     MP3 igual, pero no cuenta para «sordo» (no se reinicia a Soloist) ni contra la pareja (no deja de sustituirse a las 3 sesiones).
+  Escenas nuevas `congelado` c, `errortoca` (spotify-xp) y `redlenta` (sustitucion); el Soloist falso aprendió `SOLOIST_FALSO_SIN_GET_AUTH`,
+  `SOLOIST_FALSO_ERROR_Y_TOCA` y `SOLOIST_FALSO_SOLO_CARGA`.
+- **Sin verificar (D-3):** dónde guarda la cadena nueva la medida en vivo de una «sombra»; se verá al sonar una de verdad.
+
 ## Paquete C: la API web, el catálogo en memoria y el buscador
 - **C1 = R2-01.** En una pared del buscador, cada disco que se queda elegido 600 ms pide `/albums/{id}` (gancho g52,
   `RocolaOsSpotifyCatalogoElegido`) sin espacio mínimo ni tope: recorrer la pared son unas 60 peticiones por minuto. Ponle el mismo freno que
@@ -92,6 +112,21 @@ y junta cada entrega. Lo que cambiaría lo que el cliente ve u oye NO se hace: v
   primera petición (enumera hasta 6 000 archivos); y con el reloj del equipo mal al arrancar (año anterior a 2026) NO borrar la caché.
 - **C14 = R2-14.** Un tope (unas 8) a las fusiones de pedidos iguales en `Encola`.
 
+**HECHO Y JUNTADO el 2-12-2026 (`FASE11_catalogo.md` §13 y `REDISENO_BUSCADOR/PROPUESTA.md`):** los catorce. Lo que hay que saber:
+- **C12, decisión de la sesión (el dueño puede cambiarla):** si las dos últimas teclas distan más de 500 ms (alguien escribiendo con las
+  flechas), a Spotify se le pregunta a los 1 200 ms de la última; tecleando deprisa, a los 400 ms de siempre. Lo del disco sale al instante
+  en los dos casos. El estado cuenta las preguntas ahorradas (`busquedas_ahorradas_teclas`).
+- **C4:** el freno por fallos (2 respuestas 5xx seguidas o un 403 de la app) es el mismo de «sin red»: de 15 s a 5 min, con una sonda por
+  plazo; la llave rechazada caduca a los 10 min y mientras tanto no se enseñan las casillas «BUSCANDO EN SPOTIFY».
+- **C9, corregido por la sesión al juntar:** la poda de la memoria (al cerrarse el buscador, solo si pasa de 1 500 discos u 8 000 canciones)
+  no guardaba las canciones de los discos del catálogo abiertos desde la pared ni las del disco dorado; podadas, pedir una ya no hacía nada.
+  Ahora las canciones de todo disco que sigue conocido se quedan, y pedir una canción sin registro da el aviso de XP y queda apuntado.
+- **C10:** la memoria de Spotify es temporal de verdad: lo leído del disco ya no estrena vida y lo vencido solo se sirve hasta 2 veces su
+  caducidad (búsquedas 14 días, discos 60), no 7.
+- Probados por fin los fallos de Spotify con el motor nuevo (401, 503 y 429: escena `fallos2`).
+- **No hecho (lista del dueño):** quitar solas las casillas a los 4-5 s, «Cargando…» en la ficha, el aviso de la llave rechazada.
+- **Sin escena propia:** la poda de la memoria (solo sus cuentas y una corrida con los topes bajados).
+
 ## Paquete P: la pared con el catálogo, las letras y la ventana
 - **P1 = R3-02.** La letra de una canción de Spotify casi nunca se encuentra (`RocolaOsLetraLatido`, `DeLrclib`): (a) la duración que se
   manda a LRCLIB sale de `reader.TotalTime`, que en Spotify incluye la espera de Soloist (LRCLIB solo admite ±2 s): usar la duración del
@@ -122,6 +157,18 @@ y junta cada entrega. Lo que cambiaría lo que el cliente ve u oye NO se hace: v
 - **P8 = R3-12.** `TituloSinPista` se aplica también a títulos de Spotify y corta «1-800-273-8255»: no aplicarlo a rutas `spotify:`.
 - **P9 = R3-15.** `rocola_letras_mp3.txt`: tras un apagón a media escritura la última línea queda cortada y se da por buena: descartarla si
   el archivo no acaba en salto de línea.
+
+**HECHO Y JUNTADO el 2-12-2026 (`FASE11_letras.md`, `FASE11_pared-generos.md`, `REDISENO_AJUSTES/PROPUESTA.md`):** los nueve. Lo que hay
+que saber:
+- **P1:** la letra de una de Spotify se pide a LRCLIB con la duración del catálogo (no la del lector, que lleva el silencio del arranque), el
+  primer artista y el título sin la cola de edición ni los invitados; tras cualquier 404, siempre la búsqueda. Al juntar (la sesión): las
+  colas de edición cuentan por palabras enteras («(Meditación)» llevaba «edit» y se quitaba).
+- **P5:** la ventana (Ctrl+F3 → Spotify) solo dice «Lista.» si de verdad puede tocar; si no, el motivo en español sencillo (también el
+  nuevo «congelado») y, cuando la consulta de discos va mal, un renglón ámbar.
+- **P6:** un disco del catálogo que Spotify no tiene se recuerda 30 días (`rocola_pared_sin_spotify.txt`: solo la clave y la fecha) y el
+  aviso dice «Ese disco no está en Spotify».
+- **P4:** la pared no se rearma por portadas nuevas mientras alguien elige.
+- **Sin probar:** nada con LRCLIB ni Spotify de verdad.
 
 ## Paquete S: el sistema (el vigilante de Soloist, el buzón, Rocola en casa)
 - **S1 = R4-01 (el más importante).** La guarda del «estreno» de una build nueva de Soloist (3 arranques sin WebSocket en 10 min → vuelve a
