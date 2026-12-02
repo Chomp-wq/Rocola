@@ -277,7 +277,8 @@ orden_ajuste() {   # orden_ajuste ARG -> el texto de la respuesta
 	[ -n "$(rocola_pid)" ] || { echo "la rocola no esta abierta: el ajuste no se aplico"; return; }
 	rm -f "$RUN/rocola-ajuste-respuesta" "$RUN/rocola-ajuste.n"
 	printf '%s\n' "$a" > "$RUN/rocola-ajuste.n" && mv -f "$RUN/rocola-ajuste.n" "$RUN/rocola-ajuste"
-	i=0; while [ ! -f "$RUN/rocola-ajuste-respuesta" ] && [ $i -lt 16 ]; do sleep 0.5; i=$((i + 1)); done
+	# (medio segundo por vuelta; si este BusyBox no supiera de decimales, un segundo: que no de por «no contesto» sin haber esperado)
+	i=0; while [ ! -f "$RUN/rocola-ajuste-respuesta" ] && [ $i -lt 16 ]; do sleep 0.5 2>/dev/null || { sleep 1; i=$((i + 1)); }; i=$((i + 1)); done
 	if [ -f "$RUN/rocola-ajuste-respuesta" ]; then head -n 1 "$RUN/rocola-ajuste-respuesta" | tr -d '\r'; rm -f "$RUN/rocola-ajuste-respuesta"
 	else rm -f "$RUN/rocola-ajuste"; echo "la rocola no contesto en 8 s (¿se esta reiniciando?): no se aplico"; fi
 }

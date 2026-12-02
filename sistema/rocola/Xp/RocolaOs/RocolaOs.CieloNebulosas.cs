@@ -296,7 +296,7 @@ namespace Rocola
         internal bool Memoria = true;   // (la prueba lo apaga para comparar)
         internal long Cuentas, Reusos;
         private bool memoSuma, memoMax; private RocolaOsNebulosasMapas memoMapas, memoMaxMapas;
-        private float memoW0, memoW1, memoW2, memoW3, memoSumaV, memoCl0, memoCl1, memoMaxV; private int memoReac;
+        private float memoW0, memoW1, memoW2, memoW3, memoSumaV, memoM0, memoM1, memoM2, memoM3, memoMaxV;
         internal float Suma(RocolaOsNebulosasMapas mapas, float w0, float w1, float w2, float w3)
         {
             if (Memoria && memoSuma && ReferenceEquals(memoMapas, mapas) && memoW0 == w0 && memoW1 == w1 && memoW2 == w2 && memoW3 == w3) { Reusos++; return memoSumaV; }
@@ -304,12 +304,13 @@ namespace Rocola
             memoSuma = true; memoMapas = mapas; memoW0 = w0; memoW1 = w1; memoW2 = w2; memoW3 = w3; memoSumaV = v;
             return v;
         }
-        // 'reac' y las lumas de los tintes son lo que decide los pesos w0..w3 del golpe fuerte (quien llama los saca de ellos)
+        // (la sesion al juntar) la memoria del golpe fuerte va por SUS CUATRO PESOS, como la de «suma» (antes por la reaccion y las lumas de los tintes, de las
+        // que salen: lo mismo mientras nadie cambie como se calculan los pesos; por los pesos es lo mismo por construccion). 'reac' y las lumas ya no se usan
         internal float Mayor(RocolaOsNebulosasMapas mapas, int reac, float cl0, float cl1, float w0, float w1, float w2, float w3)
         {
-            if (Memoria && memoMax && ReferenceEquals(memoMaxMapas, mapas) && memoReac == reac && memoCl0 == cl0 && memoCl1 == cl1) { Reusos++; return memoMaxV; }
+            if (Memoria && memoMax && ReferenceEquals(memoMaxMapas, mapas) && memoM0 == w0 && memoM1 == w1 && memoM2 == w2 && memoM3 == w3) { Reusos++; return memoMaxV; }
             float v = mapas.Pico(w0, w1, w2, w3); Cuentas++;
-            memoMax = true; memoMaxMapas = mapas; memoReac = reac; memoCl0 = cl0; memoCl1 = cl1; memoMaxV = v;
+            memoMax = true; memoMaxMapas = mapas; memoM0 = w0; memoM1 = w1; memoM2 = w2; memoM3 = w3; memoMaxV = v;
             return v;
         }
         internal void Olvida() { memoSuma = memoMax = false; memoMapas = memoMaxMapas = null; }
