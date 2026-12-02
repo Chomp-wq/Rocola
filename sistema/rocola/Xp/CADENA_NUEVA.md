@@ -436,3 +436,90 @@ fabrica. Como 8c8cba0, la base no compila sola (sus lineas de antes llaman a lo 
 `ganchos.py`. Las trazas por «archivo:linea» de los archivos partidos cambian de numero (la referencia congelada aef2211 ya no vale para ellos).
 
 QUEDA (no se hizo en esta fase): ~~`Plataforma/VolumenTeclas.cs` conserva el 2 % por amixer como respaldo~~ (retirado el 29-11-2026: solo queda `Desvio` al volumen digital); `RocolaOs.NocheVideo.cs` sigue activo (filtro de graves de noche en mpv junto a `SalidaNuevaVideo`); `SpectralTap` conserva `FuenteOriginal` y `GraveMono`/`SalaLocal` sus cuentas internas en `Codigo/` (base `966740d`); `sistema/rocola/Motor` y `Consola` (solo de referencia) no se tocaron. Pruebas actualizadas el 29-11-2026: `volumen/prueba.sh`, `salida-audio/prueba.sh`, `noche-video/prueba.sh`, `sustitucion/prueba.sh`, `salida-nueva/prueba.sh` (`salud` determinista) y `cielo/prueba.sh` + `sol_y_calendario.py`; retiradas de `spotify-xp/prueba.sh` las escenas `nivela` (reemplazada por D4 en `cadena-nueva/prueba.sh`) y `speq` (`RocolaOs.SpotifyEq.cs` borrado con la cadena vieja). Quedan por correr en Linux y por rehacer `Pruebas/Windows` (`sonido.sh`, `difsonido.py`, `variantes.sh`) y las escenas de `nivel0` contra la referencia congelada.
+
+## La revisión del 1/2-12-2026
+
+Petición del dueño (1-12-2026): «revisa la cadena de sonido para ver si está hecha de la mejor manera o se le pueden hacer mejoras, o si ya
+está bien hecha busca si se puede mejorar aún más». La hicieron cuatro revisores de solo lectura (la entrada y las piezas de la A; el billar y
+la noche; la medida y la ganancia; la salida), con cuentas propias (numpy, ffmpeg), y después la sesión comprobó cada hallazgo en el código
+antes de decidir. Las reglas de la cadena (§1) no se tocaron.
+
+### El equipo del bar (visto en las fotos del dueño del 1-12-2026; las fotos no están en el repositorio)
+- **El local:** una nave de billar grande, de piso de loseta, paredes y arcos de ladrillo, techo de lámina y un tapanco medio abierto: muy
+  reverberante y con fugas hacia afuera.
+- **Las bocinas:** cajas de perifoneo colgadas en alto (de 8 a 15 pulgadas con corneta) y las del mueble de la rocola (dos de 6,5 pulgadas en
+  mueble abierto por detrás, cada una con su tweeter y su condensador). Cable dúplex delgado.
+- **El amplificador:** de perifoneo, dos canales; entradas RCA «IN A» e «IN B», cada una con su perilla LEVEL, y dos de micrófono con su perilla
+  (una estaba abierta sin micrófono: mete ruido). Marca ilegible. Varios pares de cable en un mismo borne (carga baja). No se sabe qué cajas van
+  en cada canal: por eso en el bar conviene el modo billar (mono: lo mismo por los dos canales).
+- **El convertidor:** SMSL SU-1 (AK4493S, 2 Vrms) por óptico desde el SMSL PO100 (USB); el dueño lo instala con sistema-48 (el PROZOR se va).
+- **La PC:** A4-6300, que pasa a A10-7870K.
+- El dueño aún no ha oído la cadena nueva.
+
+### El veredicto: la cadena está bien hecha
+Comprobado con cuentas independientes: el filtro K por frecuencia (error ≤ 0,005 dB a 44,1 kHz), las puertas y el pico real 8x (lo mismo que
+`ffmpeg ebur128`: −13,9 LUFS en las cuatro frecuencias y el pico a 0,1 dB); el convertidor sinc (192 coeficientes Blackman-Harris, 512 fases:
+−0,005 dB a 20 kHz, rechazo ≥ 100 dB, de fase lineal) y el pico medido DESPUÉS de él; libmpg123 en coma flotante sin recorte y el retardo de
+1 105 cuadros; los graves al centro (FIR de 1 333 coeficientes) y el paso alto y la curva del billar (un FIR de fase lineal que es un
+Butterworth de 24 dB por octava con error < 0,04 dB); el bajo virtual por bandas (homogéneo, sin aliasing); la trama TPDF y el volumen digital
+sin escalones; el motor de la salida sin reservas por periodo; la estimación del ecualizador del dueño (0,16 LU de error medio; el pico,
+prudente). Con T = −18 LUFS y C = −1 dBTP el pico solo manda en las canciones con más de 17 dB entre su pico y su sonoridad. La salida
+automática ya prefiere el convertidor USB (el PO100) y pone su mezclador al 100 % una vez.
+
+### Lo que se cambió (dos paquetes juntados; programadores Sonnet, cada entrega revisada, compilada y probada por la sesión)
+**La salida y la ventana** (detalle en `CADENA_NUEVA_salida.md`, «Retoques del 1-12-2026»):
+- **Un corte de la tarjeta (XRUN) deja rastro y vuelve sin chasquido** (`RocolaOs.SalidaNuevaCortes.cs`): antes solo se contaba. Ahora cada
+  corte queda en la bitácora de la salida con su número y los milisegundos que el motor llevaba sin escribir (los 10 primeros de la sesión uno
+  por uno; después, un renglón por minuto), sin que el hilo del sonido escriba nada (un anillo fijo de 32 sucesos que apunta el hilo de la
+  salud); y el primer periodo después de un corte recuperado entra con 10 ms de media curva de coseno (solo si el corte se vio antes de
+  mezclarlo). Sin cortes no cambia ni un bit.
+- **«La biblioteca» dice cuántas canciones no caben** (Ctrl+F3 → Sonido): «El 96 % suena a su volumen», cuántas quedan más bajas y hasta
+  cuánto (con el ecualizador del dueño contado), y, solo si con otro nivel cabría el 95 %, el renglón «Para que casi todas suenen igual de
+  fuerte, el nivel tendría que ser −N» con su botón «Poner el nivel en −N» (y «Después sube la perilla del amplificador para compensar»).
+- **«Ajustar el amplificador»** (Ctrl+F3 → Bocinas) con cuatro pasos para ESTE amplificador: perillas de la rocola y de micrófono a cero, subir
+  las dos de la rocola por igual con la señal, que no se prenda la luz de recorte, y las de micrófono en cero si no se usan.
+
+**La medida y el billar** (detalle en `CADENA_NUEVA_A.md` y `CADENA_NUEVA_B.md`, «Retoques del 1-12-2026»):
+- **El «canal invertido» se decide con más cuidado:** con el modo billar (mono) equivocarse borra la voz. Antes bastaba el grave en
+  contrafase; ahora hace falta ADEMÁS que el lado gane al centro en toda la banda. Lo ya medido con el criterio viejo se revisa solo al
+  arrancar (las fichas marcadas solo por el grave se corrigen y sus medidas se vuelven a pedir).
+- **La afinación con el celular en dBA** usa la ponderación que de verdad sufre el ruido de una octava de la prueba (63 Hz: −24,1 en vez de
+  −26,2; 125 Hz: −15,1 en vez de −16,1): con dBA el grave del local salía 2 dB de más.
+- **La etiqueta LAME de «sin huecos»:** con el CRC malo también vale si su retraso es el de fábrica (576) y cuadra con el archivo; y, al
+  revisarlo, **el CRC bien contado**: la cuenta solo estaba bien para MPEG-1 estéreo, y los MP3 en mono o de 22 kHz hechos con LAME (y los de
+  ffmpeg con el cuadro corto) se quedaban sin su marca teniéndola buena (1 105 muestras de más delante y el relleno del final).
+- **De noche, el bajo virtual del billar baja lo mismo que los graves** (8 dB de noche, 12 de madrugada): sus armónicos van de 100 a 320 Hz y el
+  estante de noche (120 Hz) casi no los tocaba. De día, bit a bit como antes; la medida de la canción no cambia.
+
+**Los videos: nada.** El tercer paquete (un video sin medir con ganancia estimada, los videos en mono con la curva del billar y su entrada
+suave) quedó programado y **no se juntó**: el 2-12-2026 el dueño decidió que los videos ya no reciben soporte (`AGENTS.md`). Su parche, sin
+aplicar, está en `VIDEOS_SIN_SOPORTE/`.
+
+**Comprobado por la sesión con los dos paquetes juntos** (JIT, 4 núcleos; y repetido en NativeAOT como va en la rocola, 15,7 MB y sin avisos de IL ni de AOT: las mismas órdenes bien y las 26 huellas iguales a las de JIT): `--prueba-billar2` 98 comprobaciones en sus 11 partes,
+`--prueba-cadena-nueva invertido` 14 y `crcmalo` 18, `--prueba-salida-nueva techo` 16 y `xrun` 7, `--prueba-unica` 398 (eran 381); las 26
+huellas de la cadena A (`hashcadena`): 24 iguales a las de antes y las 2 del MP3 mono de 22 kHz cambian a propósito (ahora sale sin sus 1 105
+muestras de más). Baterías: cadena-nueva 128 bien y 0 mal, `mp3.sh` 100/0, billar-nuevo 118/0, unica 130/0 (la lista de fábrica), huecos 65/0, volumen 16/0 y salida-nueva 145 bien y 1 mal (la escena `volumen-hoja`, que mide mesetas a tiempo fijo y corrió con la máquina muy cargada: falta repetirla con la máquina libre; con esa misma carga la batería `noche-video` dio 3 bien y 6 mal IGUAL con el programa de antes de la revisión: es la carga). Nada oído, ni en el A4 ni en el A10, ni con el SU-1.
+
+### Lo que se miró y NO se hace (con el motivo, para no volver a mirarlo)
+- **Paso alto del billar de fase mínima** (B7): el pre-eco del de fase lineal queda a −14…−25 dB y a 5-10 ms (no se oye) y la ventaja de pico no
+  sirve con canciones de menos de 17 dB de pico a sonoridad.
+- **Giro de fase fijo o pasa-todo para bajar picos** (B7): la polaridad no cambia el pico; un pasa-todo fijo lo EMPEORA en lo ya recortado
+  (+7 dB en un rock aplastado).
+- **Otro convertidor de frecuencia, trama con forma de ruido, sobremuestreo 16x, declip, quitar el pre-eco:** sin ganancia medible o piden
+  ganancia que sigue a la música.
+- **Subir el techo a −0,5 dBTP:** medio dB solo en las que no caben, a costa del margen del convertidor.
+- **Estante de noche a 160 Hz de madrugada:** −1,6 dB(C) afuera en el modelo; solo si vuelve a haber quejas.
+- **Hilo del sonido en tiempo real (SCHED_FIFO) y memoria fija:** con 200 ms de colchón sobra; solo si en el bar aparecen cortes (ahora quedan
+  apuntados).
+- **Un ecualizador del dueño que solo baja puede subir el pico real** (hasta +2 dB en un rock recortado): solo importaría en una canción justo en
+  el techo, y esas (muy dinámicas) no lo hacen; el margen de 1 dB lo cubre.
+
+### Lo que quedó apuntado para después (PENDIENTE.md §4)
+El «tono parejo» con la medida nueva (hoy lee la huella de tono de XP, que ya nadie actualiza: las canciones nuevas no lo tendrían; la pieza va
+apagada), el des-énfasis comprobado con el espectro, quitar el silencio digital exacto en MP3 sin marcas (B5), una medida rápida para la espera
+P10 en el A4, el puente de la tabla B por espectro al cambiar un ajuste del billar, y el sinc en Spotify si un día no llegara a 44,1 kHz.
+
+### Lo que le toca al dueño (de oído y de instalación)
+Comprobar que «Modo billar» está encendido en el bar; las perillas de micrófono en cero; con el SU-1 puesto, repetir «Ajustar el
+amplificador» y, si quiere, «Medir el convertidor» (la entrada de línea de la placa se satura con los 2 Vrms del SU-1: bajar la captura);
+la afinación con el celular, mejor en dBC; y probar de oído, uno por uno, «agudos», «rellenar huecos» y «tono parejo» (vienen apagados).
