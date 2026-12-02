@@ -459,13 +459,15 @@ namespace Rocola
             bool noToca = st.Ws && st.Sesion && Volatile.Read(ref NoEmpezoSeguidas) >= NoEmpezoParaSordo;
             Vida(st, ahora);
             bool congelado = st.Ws && st.Sesion && Volatile.Read(ref vidaGen) == wsGen && vidaSinRespuesta;   // (2-12-2026, N7)
+            // (la sesion al juntar) el reinicio solo si tampoco contesto a la SEGUNDA pregunta (otros VidaEsperaMs); pedir ya esta bloqueado desde la primera
+            bool congeladoFirme = congelado && ahora - vidaSinRespuestaDesdeMs > VidaEsperaMs;
             if (!st.Ws || (st.Sesion && !noToca && !congelado)) { sinSesionDesdeMs = 0; return; }
             if (!st.Sesion && sinSesionDesdeMs == 0) sinSesionDesdeMs = Math.Max(1, ahora);
             bool sinAuth = authRespondidoGen != wsGen && ahora - st.WsCambioMs > SordoSinAuthMs;
             bool sinSesion = !st.Sesion && ahora - sinSesionDesdeMs > SordoSinSesionMs;
             // sin respuesta, se le vuelve a preguntar cada 10 s (puede que la primera se perdiera)
             if (authRespondidoGen != wsGen && ahora - st.WsCambioMs > 5000 && ahora - ultimoAuthPedidoMs >= 10000) { ultimoAuthPedidoMs = ahora; Manda(Orden("get_auth_state")); }
-            if (!sinAuth && !sinSesion && !noToca && !congelado) return;
+            if (!sinAuth && !sinSesion && !noToca && !congeladoFirme) return;
             if (FaseVigilante != "corriendo") return;   // sin llave, sin programa, caducado, bajando o reiniciandose ya: no hay nada que pedir
             foreach (RocolaOsSpotifyPeticion v in vivas)
                 if (Volatile.Read(ref v.Fase) == RocolaOsSpotifyPeticion.Suena && Volatile.Read(ref v.Motivo) == 0) return;   // (nunca con una pedida sonando)
@@ -477,7 +479,7 @@ namespace Rocola
                 if (!topeAvisado) { topeAvisado = true; Apunta("Soloist sigue sordo pero ya se pidieron " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " reinicios hoy: no se pide otro hasta manana"); }
                 return;
             }
-            string motivo = congelado ? "el WebSocket y la sesion estan dentro pero Soloist no contesto a get_auth_state en " + (VidaEsperaMs / 1000).ToString(CultureInfo.InvariantCulture) + " s (se quedo congelado)"
+            string motivo = congeladoFirme ? "el WebSocket y la sesion estan dentro pero Soloist no contesto a get_auth_state en " + (2 * VidaEsperaMs / 1000).ToString(CultureInfo.InvariantCulture) + " s, dos preguntas (se quedo congelado)"
                           : noToca ? "el WebSocket y la sesion estan dentro pero " + Volatile.Read(ref NoEmpezoSeguidas).ToString(CultureInfo.InvariantCulture) + " pedidas seguidas no empezaron a sonar"
                           : sinAuth ? "el WebSocket lleva " + ((ahora - st.WsCambioMs) / 1000).ToString(CultureInfo.InvariantCulture) + " s conectado sin contestar a get_auth_state"
                                     : "el WebSocket lleva " + ((ahora - sinSesionDesdeMs) / 1000).ToString(CultureInfo.InvariantCulture) + " s conectado sin sesion de Spotify";
@@ -501,22 +503,50 @@ namespace Rocola
         // sesion dentro, sin ninguna pedida viva y fuera de la primera espera (la de arriba), cada VidaEntreMs se le pregunta get_auth_state (la
         // misma orden inofensiva que ya se usa: solo contesta el estado de la sesion, un mensaje a 127.0.0.1); si en VidaEsperaMs no contesta
         // (ni auth_state ni el resultado de la orden), cuenta como sordo por el mismo camino (no se deja pedir y se pide el reinicio al vigilante).
+        //
+        // (2-12-2026, LA SESION AL JUNTAR) DOS SEGUROS, porque nada de esto se ha probado con el Soloist de verdad y un falso «congelado» dejaria la
+        // rocola sin Spotify (no se deja pedir) y reiniciando a Soloist:
+        //   1. LA PREGUNTA SOLO VALE SI SOLOIST YA DEMOSTRO QUE LA CONTESTA. Al conectar Soloist manda «auth_state» por su cuenta, asi que el que
+        //      authRespondidoGen valga no prueba que conteste a get_auth_state. Hasta que conteste UNA pregunta de vida en esta conexion con
+        //      «auth_state» o con el resultado de get_auth_state (vidaProbadaGen), no contestar NO cuenta como congelado: se apunta una vez por
+        //      conexion y, a las VidaSinProbarMax preguntas sin probar, ya no se le pregunta mas en esa conexion.
+        //   2. No contestar UNA vez bloquea pedir (se quita solo con el primer mensaje que llegue), pero el REINICIO solo se pide si tampoco contesta
+        //      una segunda pregunta, otros VidaEsperaMs despues (Sordo: congeladoFirme).
         internal static int VidaEntreMs = 30000, VidaEsperaMs = 10000;
-        private static long vidaPedidoMs; private static bool vidaPendiente;
-        private static int vidaGen = -1; private static volatile bool vidaSinRespuesta;
+        internal const int VidaSinProbarMax = 3;
+        private static long vidaPedidoMs, vidaSinRespuestaDesdeMs; private static bool vidaPendiente, vidaSegundaMandada;
+        private static int vidaGen = -1, vidaProbadaGen = -1, vidaSinProbarGen = -1, vidaSinProbar; private static volatile bool vidaSinRespuesta;
         private static void VidaRespondio() { vidaPendiente = false; if (vidaSinRespuesta) { Apunta("Soloist volvio a contestar"); } vidaSinRespuesta = false; }
+        // la respuesta propia de la pregunta («auth_state» o el resultado de get_auth_state) mientras se esperaba: Soloist la contesta
+        private static void VidaProbada()
+        {
+            if (vidaProbadaGen == wsGen) return;
+            vidaProbadaGen = wsGen;
+            Apunta("Soloist contesta a la pregunta de vida (get_auth_state): desde ahora, si deja de contestar " + (VidaEsperaMs / 1000).ToString(CultureInfo.InvariantCulture) + " s, cuenta como congelado");
+        }
         private static void Vida(RocolaOsSpotifyEstado st, long ahora)
         {
             if (!st.Ws || !st.Sesion || authRespondidoGen != wsGen) { vidaPendiente = false; return; }
+            if (vidaSinProbarGen != wsGen) { vidaSinProbarGen = wsGen; vidaSinProbar = 0; }
             if (vidaPendiente)
             {
                 if (ahora - vidaPedidoMs > VidaEsperaMs && !vidaSinRespuesta)
                 {
-                    Volatile.Write(ref vidaGen, wsGen); vidaSinRespuesta = true;
+                    if (vidaProbadaGen != wsGen)
+                    {   // (seguro 1) nunca la ha contestado en esta conexion: no dice nada de si esta congelado
+                        vidaPendiente = false;
+                        if (++vidaSinProbar == 1) Apunta("Soloist no contesto a la pregunta de vida (get_auth_state) y en esta conexion nunca la ha contestado: NO se usa para darlo por congelado");
+                        else if (vidaSinProbar == VidaSinProbarMax) Apunta("Soloist no contesto a " + VidaSinProbarMax.ToString(CultureInfo.InvariantCulture) + " preguntas de vida: ya no se le pregunta en esta conexion");
+                        return;
+                    }
+                    Volatile.Write(ref vidaGen, wsGen); vidaSinRespuesta = true; vidaSinRespuestaDesdeMs = ahora; vidaSegundaMandada = false;
                     Apunta("Soloist no contesto a get_auth_state en " + (VidaEsperaMs / 1000).ToString(CultureInfo.InvariantCulture) + " s con el WebSocket y la sesion dentro: se cuenta como sordo");
                 }
+                // (seguro 2) la segunda pregunta, por si la primera se perdio; el reinicio espera a que tampoco la conteste
+                if (vidaSinRespuesta && !vidaSegundaMandada) { vidaSegundaMandada = true; Manda(Orden("get_auth_state")); }
                 return;
             }
+            if (vidaProbadaGen != wsGen && vidaSinProbar >= VidaSinProbarMax) return;
             if (ahora - Math.Max(vidaPedidoMs, st.WsCambioMs) < VidaEntreMs) return;
             foreach (RocolaOsSpotifyPeticion v in vivas) if (Volatile.Read(ref v.Fase) != RocolaOsSpotifyPeticion.Acabada) return;   // (con una pedida viva, ella misma lo dice)
             vidaPedidoMs = ahora;
@@ -650,6 +680,7 @@ namespace Rocola
         private static bool MandaPlay(string uri)
         {
             if (!Manda("{\"type\":\"command\",\"command\":\"play\",\"uri\":" + Json(uri) + "}")) return false;
+            if (uri == rechazadaUri) rechazadaUri = null;   // (se vuelve a pedir la misma: que ahora suene no dice nada del rechazo de antes)
             playsEnCamino.Add(new KeyValuePair<string, long>(uri, Environment.TickCount64));
             if (playsEnCamino.Count > 8) playsEnCamino.RemoveAt(0);
             return true;
@@ -663,16 +694,34 @@ namespace Rocola
             playsEnCamino.RemoveAt(0);
             if (!e.ConError) return;
             if (varios) { Apunta("Soloist rechazo un play (" + (e.Mensaje ?? "") + ") con varios en camino: no se sabe cual fue; se espera como siempre"); return; }
+            if (!rechazoFiable) { ApuntaUnaVez("rechazo-no-fiable", "Soloist contesto con error a un play (" + (e.Mensaje ?? "") + "), pero ya se vio que despues la toca: se espera como siempre"); return; }
             foreach (RocolaOsSpotifyPeticion p in vivas)
             {
                 if (p.Uri != cual.Key || Volatile.Read(ref p.Motivo) != 0 || Volatile.Read(ref p.Fase) != RocolaOsSpotifyPeticion.Mandada) continue;
                 if (p.Adelantada && !p.Adoptada) { Apunta("Soloist RECHAZO el play adelantado de " + p.Uri + ": «" + (e.Mensaje ?? "") + "»"); }
                 else Apunta("Soloist RECHAZO el play de " + p.Uri + " (" + p.Titulo + "): «" + (e.Mensaje ?? "") + "»: acaba ya y el credito vuelve (sin contar como Soloist sordo)");
                 // una cortada que se intentaba seguir: acaba con el motivo del corte (como a los 15 s); una pedida: con el motivo nuevo (devuelve, sin NotaNoEmpezo)
+                rechazadaUri = p.Uri; rechazadaMs = ahora;
                 Termina(p, p.Continuada ? p.ContinuaMotivo : RocolaOsSpotifyPeticion.Rechazada);
                 return;
             }
             Apunta("Soloist rechazo el play de " + cual.Key + " (" + (e.Mensaje ?? "") + "): ya no hay pedida que espere esa uri");
+        }
+        // (2-12-2026, LA SESION AL JUNTAR N4) EL RECHAZO SE COMPRUEBA SOLO, porque no se ha visto con el Soloist de verdad que un resultado «con error»
+        // de play quiera decir que no la va a tocar: si en los RechazoMiraMs siguientes Soloist dice que esta tocando (o cargando) justo esa uri, su
+        // «error» no era un rechazo: se apunta bien claro y en el resto de la sesion un error al play ya no acaba ninguna pedida (se espera como
+        // antes de N4: los 15 s de «no empezo»). Asi, si lo que se supuso de su API esta mal, se devuelve de mas UNA cancion por sesion, no todas.
+        internal const int RechazoMiraMs = 8000;
+        private static bool rechazoFiable = true; private static string rechazadaUri; private static long rechazadaMs;
+        private static void MiraRechazada(long ahora)
+        {
+            string u = rechazadaUri;
+            if (u == null) return;
+            if (ahora - rechazadaMs > RechazoMiraMs) { rechazadaUri = null; return; }
+            RocolaOsSpotifyEstado st = Estado;
+            if (st.ItemUri != u || (st.Status != "playing" && st.Status != "buffering")) return;
+            rechazoFiable = false; rechazadaUri = null;
+            Apunta("OJO: Soloist contesto con error al play de " + u + " y DESPUES la toco (" + st.Status + "): su «error» no es un rechazo. En lo que queda de la sesion un error al play ya no acaba la pedida (se espera como siempre). Avisar para revisarlo");
         }
         private static string OrdenSiNo(string comando, bool v) { return "{\"type\":\"command\",\"command\":\"" + comando + "\",\"enabled\":" + (v ? "true" : "false") + "}"; }
         internal static string Json(string s)
@@ -780,11 +829,25 @@ namespace Rocola
             foreach (char c in t) { if (b.Length >= max) { b.Append('…'); break; } b.Append(c < 0x20 ? ' ' : c); }
             return b.ToString();
         }
+        // (2-12-2026, la sesion al juntar N4) un campo «error» VACIO no es un error: "", 0, {}, [] (antes valia cualquiera que no fuera null o false;
+        // entonces solo servia para la bitacora y ahora decide un credito: ResultadoDePlay)
+        private static bool ErrorDeVerdad(JsonElement v)
+        {
+            switch (v.ValueKind)
+            {
+                case JsonValueKind.String: return !string.IsNullOrWhiteSpace(v.GetString());
+                case JsonValueKind.True: return true;
+                case JsonValueKind.Number: { double d; return v.TryGetDouble(out d) && d != 0; }
+                case JsonValueKind.Object: foreach (JsonProperty x in v.EnumerateObject()) return true; return false;
+                case JsonValueKind.Array: return v.GetArrayLength() > 0;
+                default: return false;
+            }
+        }
         private static void LeeResultado(JsonElement r, Evento e)
         {
             JsonElement v;
             bool malo = false; string que = "";
-            if (r.TryGetProperty("error", out v) && v.ValueKind != JsonValueKind.Null && v.ValueKind != JsonValueKind.False) { malo = true; que = v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText(); }
+            if (r.TryGetProperty("error", out v) && ErrorDeVerdad(v)) { malo = true; que = v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText(); }
             if (r.TryGetProperty("success", out v) && v.ValueKind == JsonValueKind.False) malo = true;
             if (r.TryGetProperty("ok", out v) && v.ValueKind == JsonValueKind.False) malo = true;
             if (r.TryGetProperty("status", out v) && v.ValueKind == JsonValueKind.String && (v.GetString() ?? "").IndexOf("err", StringComparison.OrdinalIgnoreCase) >= 0) malo = true;
@@ -874,6 +937,7 @@ namespace Rocola
             if (e.Gen != wsGen) return;   // (de una conexion vieja)
             // (2-12-2026, N7) CUALQUIER mensaje de Soloist despues de preguntarle es senal de vida (un congelado no manda nada); asi no se depende de
             // como conteste exactamente a get_auth_state (auth_state, command_result o un error)
+            bool vidaPreguntada = vidaPendiente;   // (la sesion: para saber si la respuesta propia llego mientras se esperaba)
             if (e.Tipo != "_cerrado" && (vidaPendiente || vidaSinRespuesta)) VidaRespondio();
             switch (e.Tipo)
             {
@@ -883,7 +947,7 @@ namespace Rocola
                     proximoIntentoMs = Math.Max(proximoIntentoMs, ahora + 500);
                     return;
                 case "auth_state":
-                    authRespondidoGen = wsGen; VidaRespondio();
+                    authRespondidoGen = wsGen; VidaRespondio(); if (vidaPreguntada) VidaProbada();
                     CambiaEstado(s => { if (e.LoggedIn.HasValue) s.Sesion = e.LoggedIn.Value; if (e.IsActive.HasValue) s.Activa = e.IsActive.Value; if (e.DeviceName != null) s.Dispositivo = LimpiaTexto(e.DeviceName, 80); });
                     break;
                 case "playback_state":
@@ -898,13 +962,16 @@ namespace Rocola
                         if (e.ContextoUri != null) s.ContextoUri = e.ContextoUri;
                         PonItem(s, e.Item);
                     });
+                    MiraRechazada(ahora);
                     break;
                 case "track_changed":
                     CambiaEstado(s => PonItem(s, e.Item));
+                    MiraRechazada(ahora);
                     break;
                 case "playback_changed":
                     CambiaEstado(s => { if (e.Status != null) s.Status = e.Status; });
                     if (e.Status == "playing") pausaNuestra = false;
+                    MiraRechazada(ahora);
                     break;
                 case "volume_changed":
                     CambiaEstado(s => { if (e.Volumen >= 0) s.Volumen = e.Volumen; });
@@ -933,7 +1000,7 @@ namespace Rocola
                 case "command_result":
                     // (24-11-2026, revision de mejoras) la respuesta a get_auth_state cuenta como que Soloist oye; un resultado con error se
                     // apunta UNA vez por orden y sesion
-                    if (e.Comando == "get_auth_state") { authRespondidoGen = wsGen; VidaRespondio(); }
+                    if (e.Comando == "get_auth_state") { authRespondidoGen = wsGen; VidaRespondio(); if (vidaPreguntada && !e.ConError) VidaProbada(); }
                     if (e.Comando == "play") ResultadoDePlay(e, ahora);
                     if (e.ConError) ApuntaUnaVez("cr:" + LimpiaTexto(e.Comando ?? "", 32), "Soloist contesto con error a «" + LimpiaTexto(e.Comando ?? "?", 32) + "»: " + (e.Mensaje ?? ""));
                     return;
@@ -1325,7 +1392,7 @@ namespace Rocola
         internal static int PodaEstaticos(HashSet<string> vivas)
         {
             int quitadas = 0;
-            if (Pistas.Count > TopePistas)
+            if (vivas != null && Pistas.Count > TopePistas)
             {
                 RocolaOsSpotifyPeticion act = Actual;
                 foreach (string k in new List<string>(Pistas.Keys))

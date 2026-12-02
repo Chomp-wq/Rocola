@@ -69,6 +69,11 @@ static unsafe class SoloistFalso
     static readonly double CallaTras = double.TryParse(Environment.GetEnvironmentVariable("SOLOIST_FALSO_CALLA_TRAS") ?? "", NumberStyles.Float, CultureInfo.InvariantCulture, out double ct) && ct > 0 ? ct : 0;
     static readonly bool NoToca = Environment.GetEnvironmentVariable("SOLOIST_FALSO_NOTOCA") == "1";
     static readonly string Rechaza = Environment.GetEnvironmentVariable("SOLOIST_FALSO_RECHAZA") ?? "";
+    // (2-12-2026, la sesion al juntar N4 y N7: lo que NO se sabe del Soloist de verdad) SOLOIST_FALSO_ERROR_Y_TOCA=URI[,URI...]: el «play» de esas uris se
+    // contesta con un command_result con error y AUN ASI la toca (un «error» que no es un rechazo); SOLOIST_FALSO_SIN_GET_AUTH=1: manda auth_state al
+    // conectar pero no contesta nunca a get_auth_state (lo demas, como siempre)
+    static readonly string ErrorYToca = Environment.GetEnvironmentVariable("SOLOIST_FALSO_ERROR_Y_TOCA") ?? "";
+    static readonly bool SinGetAuth = Environment.GetEnvironmentVariable("SOLOIST_FALSO_SIN_GET_AUTH") == "1";
     static bool Sordo { get { return SordoDeSiempre || (CallaTras > 0 && Environment.TickCount64 - t0 > (long)(CallaTras * 1000)); } }
     static int genPlay;                // (SOLOIST_FALSO_LENTO: cada play o celular nuevo cancela el play lento de antes)
     static int carreraHecha;           // (SOLOIST_FALSO_CELULAR_TRAS_PLAY: una vez)
@@ -449,7 +454,7 @@ static unsafe class SoloistFalso
         if (tipo != "command") { MandaA(c, "{\"type\":\"error\",\"message\":\"unknown message type\"}"); return; }
         bool s; lock (cerrojo) s = sesion;
         if (Sordo) return;   // (SOLOIST_FALSO_SORDO=1: no contesta a nada)
-        if (cmd == "get_auth_state") { MandaA(c, Auth()); return; }
+        if (cmd == "get_auth_state") { if (SinGetAuth) { Apunta("soloist", "get_auth_state sin contestar (SOLOIST_FALSO_SIN_GET_AUTH)"); return; } MandaA(c, Auth()); return; }
         if (!s) { MandaA(c, "{\"type\":\"error\",\"message\":\"command requires authentication\"}"); return; }
         switch (cmd)
         {
@@ -462,7 +467,12 @@ static unsafe class SoloistFalso
                     MandaA(c, "{\"type\":\"command_result\",\"command\":\"play\",\"error\":\"Track is not available in this market\"}");
                     return;
                 }
-                MandaA(c, "{\"type\":\"command_result\",\"command\":\"play\"}");
+                if (uri != null && ErrorYToca.Length > 0 && Array.IndexOf(ErrorYToca.Split(','), uri) >= 0)
+                {
+                    Apunta("soloist", "contesta con error al play de " + uri + " y la toca (SOLOIST_FALSO_ERROR_Y_TOCA)");
+                    MandaA(c, "{\"type\":\"command_result\",\"command\":\"play\",\"error\":\"Device was not active\"}");
+                }
+                else MandaA(c, "{\"type\":\"command_result\",\"command\":\"play\"}");
                 if (uri != null && NoToca) { Apunta("soloist", "play " + uri + ": con sesion pero no toca (SOLOIST_FALSO_NOTOCA)"); return; }
                 if (uri != null)
                 {

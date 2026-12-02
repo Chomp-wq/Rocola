@@ -30,7 +30,7 @@ set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
 # (29-11-2026) nivela y speq retiradas de las partes por defecto: spotify_nivela (rampa en vivo 30 s) fue sustituido por D4 (ganancia fija en la cadena nueva, probado en cadena-nueva/prueba.sh), y RocolaOs.SpotifyEq.cs (spotify_eq/spotify_brillo) se borro con la cadena vieja el 28-11-2026 (ver CADENA_NUEVA.md).
-partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado}"
+partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca}"
 PULSO=${PULSO:-/root/rocola-trabajo/fase11/spotify-xp/pulso/libpulse.so.0}
 VIGILANTE=${VIGILANTE:-$XP/../../board/rocola/rootfs_overlay/usr/bin/rocola-soloist}
 W=${W:-/root/rocola-trabajo/fase11/spotify-xp/prueba}
@@ -1249,10 +1249,41 @@ if [[ " $partes " == *" congelado "* ]]; then
   si "congelado-a: sale con 0" test "$(cat $o/salio)" = 0
   si "congelado-a: sin respuesta a get_auth_state: se cuenta como sordo y se apunta" contiene "$b" "Soloist no contesto a get_auth_state en 3 s con el WebSocket y la sesion dentro: se cuenta como sordo"
   si "congelado-a: se pidio UN reinicio al vigilante, con su motivo" bash -c "[ \$(grep -c 'rocola-xp: ' '$o/reinicias.txt') = 1 ] && grep -q 'se quedo congelado' '$o/reinicias.txt'"
+  si "congelado-a: antes de darlo por congelado Soloist habia contestado la pregunta (se apunta que la contesta)" contiene "$b" "Soloist contesta a la pregunta de vida (get_auth_state)"
+  si "congelado-a: el reinicio solo tras la SEGUNDA pregunta sin respuesta (6 s, dos preguntas)" bash -c "grep -q 'no contesto a get_auth_state en 6 s, dos preguntas' '$o/reinicias.txt'"
   si "congelado-a: antes de que se callara contesto (a los 10 s) y no se apunto nada de sordo" bash -c "[ \$(grep -c 'Soloist no contesto a get_auth_state en 3 s con el WebSocket y la sesion dentro' '$b') = 1 ]"
   T0=$(date +%s.%N); sordo congelado-b corriendo 600000,600000,600000 26 ROCOLA_SPOTIFY_VIDA_MS=4000,3000
   o="$W/congelado-b"; b="$W/datos-congelado-b/rocola_spotify.txt"
   si "congelado-b: un Soloist que contesta (se le pregunta cada 4 s) nunca se da por congelado ni se reinicia" bash -c "[ ! -e '$o/reinicias.txt' ] && ! grep -qE 'SORDO|no contesto' '$b' && [ \$(grep -c 'get_auth_state' '$o/falso.txt') -ge 4 ]"
+  # (la sesion al juntar: el seguro 1) UN SOLOIST QUE NUNCA CONTESTA A get_auth_state (manda auth_state al conectar y todo lo demas va): lo que no se sabe del
+  # Soloist de verdad. No puede pasar por congelado: ni se bloquea pedir, ni se pide el reinicio; se apunta y a las 3 preguntas ya no se le pregunta
+  d=$(datos congelado-c); T0=$(date +%s.%N); mkdir -p "$W/congelado-c/run/rocola-soloist"; echo "fase=corriendo" > "$W/congelado-c/run/rocola-soloist/estado"
+  abre congelado-c "$d" "7:67" "24:pide spotify:track:f440d006cc|$P|6000;34:copia" 35 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_SIN_GET_AUTH=1 ROCOLA_SPOTIFY_VIDA_MS=4000,3000
+  o="$W/congelado-c"; b="$d/rocola_spotify.txt"; grep -E 'SORDO|contest|pregunta' "$b" | sed 's/^/   /'
+  si "congelado-c: sale con 0" test "$(cat $o/salio)" = 0
+  si "congelado-c: sin respuesta y sin haberla contestado nunca: se apunta que NO se usa" contiene "$b" "nunca la ha contestado: NO se usa para darlo por congelado"
+  si "congelado-c: ni congelado, ni sordo, ni reinicio" bash -c "[ ! -e '$o/reinicias.txt' ] && ! grep -qE 'SORDO|se cuenta como sordo|congelado\)' '$b'"
+  si "congelado-c: a las 3 preguntas sin respuesta ya no se le pregunta (3 de vida y la del principio; no una cada 4 s)" bash -c "grep -q 'ya no se le pregunta en esta conexion' '$b' && [ \$(grep -c 'get_auth_state sin contestar' '$o/falso.txt') -le 5 ]"
+  si "congelado-c: se puede pedir (a los 24 s): listo=1 entro=1, y suena: $(oye "$o/frec.txt" 440) s de 6" bash -c "grep -q 'pide spotify:track:f440d006cc listo=1 entro=1' '$(log $o)'"
+fi
+
+# ---------------------------------------------------------------- errortoca (2-12-2026, la sesion al juntar N4): un «error» al play que NO es un rechazo
+# Lo que no se sabe del Soloist de verdad: SOLOIST_FALSO_ERROR_Y_TOCA contesta command_result con error al play y aun asi la toca. La primera (A) se da por
+# rechazada (credito devuelto: una de mas), pero al ver que Soloist la toca se apunta el OJO y en el resto de la sesion un error al play ya no acaba la
+# pedida: la segunda (B) suena entera y no se devuelve.
+if [[ " $partes " == *" errortoca "* ]]; then
+  echo "== errortoca (Soloist contesta con error al play y la toca: se devuelve UNA de mas, no todas)"
+  UA=spotify:track:f770d010ea; UB=spotify:track:f550d008eb; d=$(datos errortoca); T0=$(date +%s.%N); mkdir -p "$W/errortoca/run/rocola-soloist"; echo "fase=corriendo" > "$W/errortoca/run/rocola-soloist/estado"
+  abre errortoca "$d" "7:67" "9:pide $UA|$P|10000;16:pide $UB|$P|8000;31:copia" 32 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_ERROR_Y_TOCA="$UA,$UB"
+  o="$W/errortoca"; b="$d/rocola_spotify.txt"; f="$o/frec.txt"
+  grep -E 'RECHAZO|DEVUELTA|OJO|ya se vio|acabo|SORDO' "$b" | sed 's/^/   /'
+  si "errortoca: sale con 0" test "$(cat $o/salio)" = 0
+  si "errortoca: la primera se dio por rechazada y su credito volvio" bash -c "grep -q 'DEVUELTA $UA (Prueba): Soloist rechazo el play' '$b'"
+  si "errortoca: al ver que Soloist la toca, se apunta el OJO" contiene "$b" "OJO: Soloist contesto con error al play de $UA y DESPUES la toco"
+  si "errortoca: la segunda ya no se da por rechazada (se espera como siempre)" bash -c "grep -q 'pero ya se vio que despues la toca' '$b' && ! grep -q 'DEVUELTA $UB' '$b'"
+  si "errortoca: la segunda suena entera: $(oye "$f" 550) s de 8" entre "$(oye "$f" 550)" 7 9
+  si "errortoca: cobradas=2 devueltas=1 (una de mas, no todas)" bash -c "[ '$(estado $o cobradas)$(estado $o devueltas)' = 21 ]"
+  si "errortoca: no cuenta como Soloist sordo" bash -c "! grep -qE 'SORDO|no se pide' '$b'"
 fi
 
 echo
