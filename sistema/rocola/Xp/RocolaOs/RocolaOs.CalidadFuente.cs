@@ -122,10 +122,16 @@ namespace Rocola
                     // seguidas bloquean pedir y piden el reinicio al vigilante: antes un bar donde solo suenan sustituidas nunca lo detectaba, el corte
                     // llegaba a los 6 s y los 15 s del nucleo no se cumplian) y al freno de las sustituciones; y cuenta contra la pareja
                     bool noLlego = sp.FasePedida < RocolaOsSpotifyPeticion.Suena;
-                    bool soloistSano = noLlego && RocolaOsSpotify.PuedePedir(out _);   // (antes de contarla: la segunda seguida ya bloquearia pedir)
+                    // (2-12-2026, la sesion al juntar) SI SOLOIST YA TIENE PUESTA ESA CANCION Y LA ESTA CARGANDO (o dice que la toca), no esta sordo ni
+                    // la pareja es mala: es la red, que va lenta. Entonces NO cuenta para «Soloist sordo» (2 seguidas bloquearian pedir 2 min y
+                    // reiniciarian a Soloist sin motivo) ni contra la pareja (3 sesiones asi y dejaria de sustituirse); si cuenta para el freno de
+                    // las sustituciones, que solo hace que suenen tus MP3 al instante 10 min
+                    RocolaOsSpotifyEstado st6 = RocolaOsSpotify.Estado;
+                    bool cargando = Par != null && Par.Uri != null && st6.ItemUri == Par.Uri && (st6.Status == "buffering" || st6.Status == "playing");
+                    bool soloistSano = noLlego && !cargando && RocolaOsSpotify.PuedePedir(out _);   // (antes de contarla: la segunda seguida ya bloquearia pedir)
                     sp.Dispose();   // (Cortada, sin devolver: el nucleo la remata con su pausa)
-                    if (noLlego) { RocolaOsSpotify.NotaNoEmpezo(); RocolaOsCalidad.NotaNoEmpezo(Ruta); }
-                    Vuelve(0, "Spotify no empezo a sonar en 6 s", soloistSano);
+                    if (noLlego) { if (!cargando) RocolaOsSpotify.NotaNoEmpezo(); RocolaOsCalidad.NotaNoEmpezo(Ruta); }
+                    Vuelve(0, cargando ? "Spotify no empezo a sonar en 6 s (Soloist la tenia cargando: la red va lenta)" : "Spotify no empezo a sonar en 6 s", soloistSano);
                     Array.Clear(buf, off, count);
                     return count;
                 }

@@ -74,6 +74,8 @@ static unsafe class SoloistFalso
     // conectar pero no contesta nunca a get_auth_state (lo demas, como siempre)
     static readonly string ErrorYToca = Environment.GetEnvironmentVariable("SOLOIST_FALSO_ERROR_Y_TOCA") ?? "";
     static readonly bool SinGetAuth = Environment.GetEnvironmentVariable("SOLOIST_FALSO_SIN_GET_AUTH") == "1";
+    // SOLOIST_FALSO_SOLO_CARGA=1: la red lenta: pone la cancion, avisa «buffering» y no manda sonido (no es un Soloist sordo: esta cargando)
+    static readonly bool SoloCarga = Environment.GetEnvironmentVariable("SOLOIST_FALSO_SOLO_CARGA") == "1";
     static bool Sordo { get { return SordoDeSiempre || (CallaTras > 0 && Environment.TickCount64 - t0 > (long)(CallaTras * 1000)); } }
     static int genPlay;                // (SOLOIST_FALSO_LENTO: cada play o celular nuevo cancela el play lento de antes)
     static int carreraHecha;           // (SOLOIST_FALSO_CELULAR_TRAS_PLAY: una vez)
@@ -474,6 +476,15 @@ static unsafe class SoloistFalso
                 }
                 else MandaA(c, "{\"type\":\"command_result\",\"command\":\"play\"}");
                 if (uri != null && NoToca) { Apunta("soloist", "play " + uri + ": con sesion pero no toca (SOLOIST_FALSO_NOTOCA)"); return; }
+                if (uri != null && SoloCarga)
+                {
+                    Apunta("soloist", "play " + uri + ": la pone y se queda cargando (SOLOIST_FALSO_SOLO_CARGA)");
+                    Interlocked.Increment(ref genPlay);
+                    Pon(uri, true); Manda(TrackChanged());
+                    lock (cerrojo) status = "buffering";
+                    Manda("{\"type\":\"playback_changed\",\"status\":\"buffering\"}");
+                    return;
+                }
                 if (uri != null)
                 {
                     bool act; lock (cerrojo) act = activa;

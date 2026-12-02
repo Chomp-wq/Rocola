@@ -19,7 +19,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SX="$G/../spotify-xp"; CA="$G/../catalogo"
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3}"
+partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3 redlenta}"
 W=${W:-/root/rocola-trabajo/fase11/sustitucion/prueba}
 API=${API:-/root/rocola-trabajo/fase11/sustitucion/api-falsa}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/sustitucion/falso}
@@ -531,6 +531,32 @@ if [[ " $partes " == *" fallo3 "* ]]; then
   abre fallo3-5 "$d" "7:67" "9:pon 07 fallo.mp3;30:mira" 32 TERM $ROS
   fin; b=$(bit "$d")
   si "fallo3: pasados 30 dias de su ultimo fallo se vuelve a preguntar por su pareja (una busqueda a la API y la bitacora lo dice)" bash -c "grep -q 'fallo en 3 sesiones hace mas de 30 dias: se vuelve a preguntar su pareja' '$b' && [ $(v1 fallo3) -ge 1 ]"
+fi
+
+# ---------------------------------------------------------------- redlenta (2-12-2026, la sesion al juntar N3 y N9): la red lenta no es un Soloist sordo
+# Lo mismo que «mudo», pero Soloist PONE la cancion y avisa «buffering» sin mandar sonido (SOLOIST_FALSO_SOLO_CARGA=1: lo que hace el de verdad con la red
+# lenta o caida). A los 6 s vuelve tu MP3 igual, pero NO cuenta como «Soloist sordo» (ni se bloquea pedir ni se pide el reinicio) ni contra la pareja
+# (columna 15 en 0); el freno de las sustituciones si se pone (la tercera, de tu MP3 al instante).
+if [[ " $partes " == *" redlenta "* ]]; then
+  sec "redlenta (Soloist cargando sin sonar: tu MP3 a los 6 s, sin contarlo como sordo ni contra la pareja)"
+  d=$(datos redlenta); apifalsa redlenta
+  mp3 mudo1 120 10 96 1 "Mudo Uno" "Trio Calidad" "Joyas de Prueba" MXA112600021; mp3 mudo2 160 10 96 1 "Mudo Dos" "Trio Calidad" "Joyas de Prueba" MXA112600022
+  mp3 mudo3 200 10 96 1 "Mudo Tres" "Trio Calidad" "Joyas de Prueba" MXA112600023
+  for k in 1 2 3; do cp "$M/mudo$k.mp3" "$d/musica/Trio Calidad/Joyas de Prueba/0$((k + 6)) mudo$k.mp3"; done
+  siembra "$d" "MP3:07 mudo1.mp3	0	0	f440d010mu1	MXA112600021	10000	10000	1	1	-3	-5	-8	0.95	isrc" "MP3:08 mudo2.mp3	0	0	f550d010mu2	MXA112600022	10000	10000	1	1	-3	-5	-8	0.95	isrc" \
+    "MP3:09 mudo3.mp3	0	0	f660d010mu3	MXA112600023	10000	10000	1	1	-3	-5	-8	0.95	isrc"
+  o="$W/redlenta"; mkdir -p "$o/run/rocola-soloist" "$o/soloist"; echo "fase=corriendo" > "$o/run/rocola-soloist/estado"
+  ( for i in $(seq 1 300); do if [ -e "$o/soloist/reinicia" ]; then { date +%s; cat "$o/soloist/reinicia"; } >> "$o/reinicias.txt"; rm -f "$o/soloist/reinicia"; fi; sleep 0.2; done ) & vig=$!
+  abre redlenta "$d" "7:67" "9:pon 07 mudo1.mp3;9.3:pon 08 mudo2.mp3;9.6:pon 09 mudo3.mp3;55:copia" 56 TERM $ROS SOLOIST_FALSO_SOLO_CARGA=1
+  fin; kill $vig 2>/dev/null; wait $vig 2>/dev/null; f="$o/frec.txt"; b=$(bit "$d")
+  grep -F '[calidad_spotify]' "$b" | sed 's/^[0-9-]* [0-9:]*  /   /'; grep -E 'SORDO|acaba|no se pide' "$d/rocola_spotify.txt" | sed 's/^/   /'
+  p3=$(primero "$f" 200); u2=$(ultimo "$f" 160)
+  si "redlenta: sale con 0" test "$(cat $o/salio)" = 0
+  si "redlenta: la 1.a y la 2.a vuelven a tu MP3 a los 6 s diciendo que Soloist la tenia cargando" bash -c "[ \$(grep -c 'vuelve a tu MP3: 0[78] mudo[12].mp3 (Spotify no empezo a sonar en 6 s (Soloist la tenia cargando: la red va lenta))' '$b') = 2 ]"
+  si "redlenta: NO cuenta como Soloist sordo: ni reinicio pedido ni SORDO en la bitacora" bash -c "[ ! -e '$o/reinicias.txt' ] && ! grep -q 'SORDO' '$d/rocola_spotify.txt'"
+  si "redlenta: NO cuenta contra las parejas (columna 15 = 0 en las tres)" bash -c "for m in '07 mudo1.mp3' '08 mudo2.mp3' '09 mudo3.mp3'; do par '$d' \"\$m\" | awk -F'\t' '\$15==0 {ok=1} END {exit !ok}' || exit 1; done"
+  si "redlenta: el freno de las sustituciones si se pone y la 3.a suena de tu MP3 al instante" bash -c "[ \$(grep -c 'FRENO: 2 sustituciones seguidas no empezaron a sonar en 6 s' '$b') = 1 ] && ! grep -q 'suena desde Spotify: 09 mudo3.mp3' '$b' && [ -n '$p3' ] && [ -n '$u2' ] && python3 -c 'import sys; sys.exit(0 if $p3 - $u2 < 2.5 else 1)'"
+  si "redlenta: el MP3 de cada una se oyo entero (10 s: $(oye "$f" 120) $(oye "$f" 160) $(oye "$f" 200))" bash -c "python3 -c 'import sys; sys.exit(0 if min($(oye "$f" 120), $(oye "$f" 160), $(oye "$f" 200)) >= 8.5 else 1)'"
 fi
 
 echo
