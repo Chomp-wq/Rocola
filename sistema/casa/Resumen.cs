@@ -1,5 +1,6 @@
 // Lo esencial en pocas palabras: si la rocola esta en linea, si la actualizacion ya esta, los errores... (para el tablero y la terminal).
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -27,6 +28,40 @@ namespace RocolaCasa
             if (t.TotalMinutes < 60) return "hace " + (int)t.TotalMinutes + " min";
             if (t.TotalHours < 48) return "hace " + (int)t.TotalHours + " h " + t.Minutes + " min";
             return "hace " + (int)t.TotalDays + " dias";
+        }
+
+        // "clave=valor" por linea (lo que sube el buzon del vigilante de Soloist y de la rocola)
+        private static System.Collections.Generic.Dictionary<string, string> Kv(string t)
+        {
+            var d = new System.Collections.Generic.Dictionary<string, string>();
+            foreach (string l in (t ?? "").Split('\n')) { int i = l.IndexOf('='); if (i > 0) d[l.Substring(0, i).Trim()] = l.Substring(i + 1).Trim(); }
+            return d;
+        }
+        // Los dias de vida de Soloist que el vigilante (rocola-soloist, UMBRAL) toma por «caduca pronto»: con menos de 21 baja el nuevo
+        internal const int UmbralSoloist = 21;
+        // (2-12-2026, revision R4-13) lo de Spotify que le interesa al dueno desde casa: Soloist caduca, sin llave, sin programa, sin cuenta
+        private static void Spotify(JsonNode e, JsonArray l)
+        {
+            JsonNode sp = e["spotify"];
+            if (sp == null) return;
+            string modo = S(sp["modo"]).Trim();
+            if (modo.StartsWith("0")) return;   // modo apagado a proposito: nada que avisar (de fabrica va encendido: «1 (de fabrica)»)
+            var vg = Kv(S(sp["vigilante"])); var ro = Kv(S(sp["rocola"]));
+            string fase = vg.TryGetValue("fase", out string f0) ? f0 : "";
+            // los dias de vida: null si el vigilante no los sabe (todavia no arranco el programa, o no lo dice)
+            int? dias = vg.TryGetValue("dias", out string d0) && int.TryParse(d0, out int dn) ? dn : (int?)null;
+            if (S(sp["llave"]) != "si") { l.Add((JsonNode)V("mal", "Spotify", "Sin llave de Soloist: Spotify no suena (rocola_spotify.txt en una memoria USB, o «spotify llave» en la consola).")); return; }
+            if (fase == "muerto") { l.Add((JsonNode)V("mal", "Spotify", "El vigilante de Soloist ya no corre (murio): Spotify no suena hasta que se reinicie el programa de la rocola.")); return; }
+            if (fase == "sin_programa") { l.Add((JsonNode)V("mal", "Spotify", "Sin programa de Soloist: no se pudo bajar de Spotify (internet, o el servidor). " + vg.GetValueOrDefault("error", ""))); return; }
+            if (fase == "caducado" || dias < 0) { l.Add((JsonNode)V("mal", "Spotify", "Soloist CADUCADO: Spotify no suena hasta bajar uno nuevo (la rocola lo reintenta sola; hace falta internet).")); return; }
+            if (fase == "sin_llave") { l.Add((JsonNode)V("mal", "Spotify", "Sin llave de Soloist (el vigilante la espera).")); return; }
+            if (dias != null && dias < UmbralSoloist)
+                l.Add((JsonNode)V(dias < 7 ? "mal" : "aviso", "Spotify", "Soloist caduca en " + dias + " dias" + (vg.GetValueOrDefault("caduca", "").Length > 0 ? " (" + vg.GetValueOrDefault("caduca", "") + ")" : "") + ": la rocola baja uno nuevo sola" + (vg.GetValueOrDefault("pendiente", "") == "1" ? " (ya bajado: se cambia cuando no suene nada de Spotify)." : "; si no lo logra, mira el buzon.")));
+            else if (fase == "corriendo") l.Add((JsonNode)V("ok", "Spotify", "Soloist en marcha" + (dias != null ? " (le quedan " + dias + " dias)." : ".")));
+            if (fase == "corriendo" && ro.TryGetValue("sesion", out string ses) && (ses == "0" || ses == "no"))
+                l.Add((JsonNode)V("aviso", "Spotify", "Soloist no tiene cuenta (sin emparejar): hace falta elegir la bocina de la rocola una vez desde la app de Spotify, o «spotify emparejar» en la consola."));
+            string err = vg.GetValueOrDefault("error", "");
+            if (err.Length > 0 && fase != "corriendo" && fase != "sin_programa") l.Add((JsonNode)V("aviso", "Spotify", "Ultimo problema del vigilante de Soloist: " + err));
         }
 
         internal static JsonArray Veredictos(JsonObject r)
@@ -68,6 +103,7 @@ namespace RocolaCasa
                 if (nerr > 0) l.Add((JsonNode)V("aviso", "Errores", nerr + " lineas en rocola_error.txt. Mira la pestaña Errores."));
                 int temp = I(S(e["equipo"]?["temperatura_c"]));
                 if (temp >= 75) l.Add((JsonNode)V("mal", "Equipo", "Temperatura alta: " + temp + " °C."));
+                Spotify(e, l);
             }
             // las compilaciones en curso o fallidas
             if (r["compilaciones"] is JsonArray comp)

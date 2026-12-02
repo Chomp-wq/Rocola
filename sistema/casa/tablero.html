@@ -222,13 +222,14 @@ function pintaTarjetas(e){
    `<div class="tarjeta"><h3>rocola.txt (lo último)</h3><pre>${esc((e.bitacoras||{}).rocola||"—")}</pre></div>`+
    `<div class="tarjeta"><h3>Discos de música</h3><pre>${esc((e.bitacoras||{}).discos||"—")}</pre></div>`;
 }
+// (2-12-2026) el rojo con menos de 21 dias: el mismo umbral con el que el vigilante (rocola-soloist, UMBRAL) baja el nuevo
 // (24-11-2026, revision de mejoras) la tarjeta «Spotify»: el vigilante de Soloist (fase, dias de vida), la rocola (sesion, cobradas) y la API web
 function kvTxt(t){const o={};String(t||"").split("\n").forEach(l=>{const i=l.indexOf("=");if(i>0)o[l.slice(0,i).trim()]=l.slice(i+1).trim()});return o}
 function tarjetaSpotify(e){
   const sp=e.spotify||{},vg=kvTxt(sp.vigilante),ro=kvTxt(sp.rocola),ca=kvTxt(sp.catalogo);
   const sinVig=!sp.vigilante;
   const dias=vg.dias===undefined||vg.dias===""?null:+vg.dias;
-  const diasTxt=dias===null?"?":dias<0?"<b class=mal-t>CADUCADO</b>":dias<14?`<b class=mal-t>${dias} días</b>`:dias+" días";
+  const diasTxt=dias===null?"?":dias<0?"<b class=mal-t>CADUCADO</b>":dias<21?`<b class=mal-t>${dias} días</b>`:dias+" días";
   const si=x=>x=="1"?"sí":x=="0"?"no":(x||"—");
   const fila=(n,t)=>`<span>${esc(n)}</span><span>${t}</span>`;
   const nombres={api:"API web",peticiones_60min:"Peticiones (60 min)",peticiones:"Peticiones",ultimo_429:"Último 429",ultimo_exito:"Último éxito",error:"Error de la API"};
