@@ -123,7 +123,7 @@ namespace Rocola
                     catch (Exception ex) { RocolaOs.Falla("pared_generos", "al mirar el paquete de portadas de la red", ex); }
                     if (bien) { try { RocolaOsPgDescarga.EscribeAtomico(Path.Combine(dir, Mirado), Encoding.ASCII.GetBytes(ahora.ToString(CultureInfo.InvariantCulture) + "\n")); } catch { } }
                     else Interlocked.Increment(ref Fallidos);
-                    Thread.Sleep(3600 * 1000);
+                    Thread.Sleep(RocolaOsPgRechazadas.VueltaMs);
                 }
             }
             private static long LeeMirado(string ruta)
@@ -172,6 +172,7 @@ namespace Rocola
                 {
                     string ruta = Path.Combine(dir, p.Nombre), ok = ruta + ".ok";
                     if (EstaBien(ruta, ok, p)) continue;
+                    if (RocolaOsPgRechazadas.Esta("parte|" + p.Nombre + "|" + p.Sha.ToLowerInvariant())) { todo = false; continue; }   // (2-12-2026) ya se bajo y se rechazo: no otra vez (hasta 150 MB por hora)
                     // el sitio: la parte mas 256 MB de reserva (como la cosecha de la IA)
                     try
                     {
@@ -260,14 +261,14 @@ namespace Rocola
                                     long debeTardar = suma * 1000 / (kbs * 1024L), tarda = reloj.ElapsedMilliseconds;
                                     if (debeTardar > tarda) Thread.Sleep((int)Math.Min(debeTardar - tarda, 2000));
                                 }
-                                if (suma > p.Bytes) { RocolaOs.Apunta("pared_generos", "la parte " + p.Nombre + " mide de mas: no se usa"); f.Dispose(); try { File.Delete(t); } catch { } return false; }
+                                if (suma > p.Bytes) { RocolaOsPgRechazadas.Rechaza("parte|" + p.Nombre + "|" + p.Sha.ToLowerInvariant(), "la parte " + p.Nombre + " mide de mas: no se usa"); f.Dispose(); try { File.Delete(t); } catch { } return false; }
                                 f.Write(buf, 0, n); sha.TransformBlock(buf, 0, n, null, 0);
                             }
                             sha.TransformFinalBlock(buf, 0, 0);
                             f.Flush(true);
-                            if (suma != p.Bytes) { RocolaOs.Apunta("pared_generos", "la parte " + p.Nombre + " no mide lo que dice (" + suma.ToString(CultureInfo.InvariantCulture) + " de " + p.Bytes.ToString(CultureInfo.InvariantCulture) + " bytes): no se usa"); f.Dispose(); try { File.Delete(t); } catch { } return false; }
+                            if (suma != p.Bytes) { RocolaOsPgRechazadas.Rechaza("parte|" + p.Nombre + "|" + p.Sha.ToLowerInvariant(), "la parte " + p.Nombre + " no mide lo que dice (" + suma.ToString(CultureInfo.InvariantCulture) + " de " + p.Bytes.ToString(CultureInfo.InvariantCulture) + " bytes): no se usa"); f.Dispose(); try { File.Delete(t); } catch { } return false; }
                             string tiene = Convert.ToHexString(sha.Hash).ToLowerInvariant();
-                            if (!string.Equals(tiene, p.Sha, StringComparison.OrdinalIgnoreCase)) { RocolaOs.Apunta("pared_generos", "la parte " + p.Nombre + " no es la que dice su sha256: no se usa"); f.Dispose(); try { File.Delete(t); } catch { } return false; }
+                            if (!string.Equals(tiene, p.Sha, StringComparison.OrdinalIgnoreCase)) { RocolaOsPgRechazadas.Rechaza("parte|" + p.Nombre + "|" + p.Sha.ToLowerInvariant(), "la parte " + p.Nombre + " no es la que dice su sha256: no se usa"); f.Dispose(); try { File.Delete(t); } catch { } return false; }
                         }
                     }
                     if (File.Exists(ok)) File.Delete(ok);

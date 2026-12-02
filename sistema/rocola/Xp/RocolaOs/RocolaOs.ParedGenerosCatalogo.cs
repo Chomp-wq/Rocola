@@ -208,6 +208,52 @@ namespace Rocola
             return true;
         }
 
+        // (2-12-2026) LO QUE SE BAJO Y SE RECHAZO NO SE VUELVE A BAJAR: un catalogo (o una parte del paquete de portadas) que la comprobacion
+        // rechaza (cabecera de otra version, gzip roto, tamano o sha256 que no cuadran) se bajaba otra vez CADA HORA para rechazarlo igual (10 MB por
+        // hora el catalogo, hasta 150 MB por hora una parte del paquete, a la vez que Soloist usa la red del bar). Se recuerda su sha256 (el que
+        // dice la publicacion) y no se vuelve a pedir hasta que la publicacion cambie (otro sha256) o pasen 24 horas. Solo en memoria: al
+        // reiniciar la rocola se intenta una vez mas
+        internal static class RocolaOsPgRechazadas
+        {
+            private static readonly Dictionary<string, long> hasta = new Dictionary<string, long>(StringComparer.Ordinal);
+            internal static long Dura
+            {
+                get
+                {
+                    string s = null; int v;
+                    try { s = Environment.GetEnvironmentVariable("ROCOLA_RECHAZO_S"); } catch { }
+                    return !string.IsNullOrEmpty(s) && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) && v >= 0 ? v * 1000L : 24L * 3600 * 1000;
+                }
+            }
+            // clave: «catalogo|SHA» o «parte|NOMBRE|SHA»
+            internal static bool Esta(string clave)
+            {
+                lock (hasta)
+                {
+                    long h;
+                    if (!hasta.TryGetValue(clave, out h)) return false;
+                    if (Environment.TickCount64 < h) return true;
+                    hasta.Remove(clave);
+                    return false;
+                }
+            }
+            internal static void Rechaza(string clave, string que)
+            {
+                lock (hasta) hasta[clave] = Environment.TickCount64 + Dura;
+                RocolaOs.Apunta("pared_generos", que + "; no se vuelve a bajar hasta que la publicacion cambie o pasen 24 h");
+            }
+            // la espera entre una vuelta y otra (una hora; ROCOLA_PARED_VUELTA_S en las pruebas)
+            internal static int VueltaMs
+            {
+                get
+                {
+                    string s = null; int v;
+                    try { s = Environment.GetEnvironmentVariable("ROCOLA_PARED_VUELTA_S"); } catch { }
+                    return !string.IsNullOrEmpty(s) && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) && v > 0 ? v * 1000 : 3600 * 1000;
+                }
+            }
+        }
+
         // ================================================================= bajar el catalogo ============================================
         internal static class RocolaOsPgDescarga
         {
@@ -275,6 +321,14 @@ namespace Rocola
                 string dir = Carpeta;
                 try { Directory.CreateDirectory(dir); }
                 catch (Exception ex) { RocolaOs.Apunta("pared_generos", "no se pudo crear la carpeta del catalogo (" + ex.GetType().Name + "): sin catalogo"); Volatile.Write(ref estado, "sin carpeta"); return; }
+                // (2-12-2026) los temporales que un corte dejo en esta carpeta («x.t.<hilo>», unos 10 MB cada uno): los de mas de 10 minutos (otro hilo
+                // puede estar escribiendo uno ahora, como el del manifiesto del paquete de portadas)
+                try
+                {
+                    foreach (string f in Directory.GetFiles(dir))
+                        if (EsTemporal(Path.GetFileName(f)) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(f)).TotalMinutes > 10) try { File.Delete(f); } catch { }
+                }
+                catch { }
                 // 1) EL QUE YA HAY (sin red)
                 string sha = "";
                 try
@@ -286,14 +340,18 @@ namespace Rocola
                         string esperado, err; long bytes;
                         LeeTxt(Path.Combine(dir, Txt), out esperado, out bytes);
                         string tiene = Sha(b);
-                        if (esperado != null && !string.Equals(esperado, tiene, StringComparison.OrdinalIgnoreCase))
-                            RocolaOs.Apunta("pared_generos", "el catalogo guardado no es el que dice su " + Txt + ": no se usa");
-                        else
+                        // (2-12-2026) el par .gz/.txt no se escribe de una pieza: un apagon entre los dos deja el .gz nuevo con el .txt viejo (o sin
+                        // .txt) y antes «no se usa» dejaba la pared sin catalogo si no habia internet. Se prueba el .gz: si descomprime y se indexa, vale
+                        // (lo escribio un cambio de nombre atomico, no puede estar a medias) y el .txt se arregla
+                        bool txtDistinto = esperado == null || !string.Equals(esperado, tiene, StringComparison.OrdinalIgnoreCase);
+                        if (txtDistinto && esperado != null) RocolaOs.Apunta("pared_generos", "el catalogo guardado no es el que dice su " + Txt + " (un corte entre los dos?): se prueba el " + Gz);
+                        RocolaOsPgCatalogo c = Abre(b, tiene, out err);
+                        if (c != null)
                         {
-                            RocolaOsPgCatalogo c = Abre(b, tiene, out err);
-                            if (c != null) { Publica(c, "guardado"); sha = tiene; }
-                            else RocolaOs.Apunta("pared_generos", "el catalogo guardado no se pudo leer (" + err + ")");
+                            Publica(c, "guardado"); sha = tiene;
+                            if (txtDistinto) { try { EscribeTxt(dir, tiene, b.Length); } catch { } }
                         }
+                        else RocolaOs.Apunta("pared_generos", "el catalogo guardado no se pudo leer (" + err + ")");
                     }
                 }
                 catch (Exception ex) { RocolaOs.Falla("pared_generos", "al leer el catalogo guardado", ex); }
@@ -311,8 +369,30 @@ namespace Rocola
                     Interlocked.Increment(ref Mirados);
                     if (bien) { try { EscribeAtomico(Path.Combine(dir, Mirado), Encoding.ASCII.GetBytes(ahora.ToString(CultureInfo.InvariantCulture) + "\n")); } catch { } }
                     else Interlocked.Increment(ref Fallidos);
-                    Thread.Sleep(bien ? 3600 * 1000 : 3600 * 1000);
+                    Thread.Sleep(RocolaOsPgRechazadas.VueltaMs);
                 }
+            }
+            // (2-12-2026) el catalogo bajado que no se pudo escribir al disco (lleno, de solo lectura): se sigue usando de memoria y se intenta guardar en cada vuelta
+            private static byte[] porGuardar;
+            private static bool Guarda(string dir, byte[] gz, string tiene)
+            {
+                try
+                {
+                    EscribeAtomico(Path.Combine(dir, Gz), gz);
+                    EscribeTxt(dir, tiene, gz.Length);
+                    porGuardar = null;
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    porGuardar = gz;
+                    RocolaOsSpotifyCatalogoApi.ApuntaCallado("el catalogo bajado no se pudo guardar en el disco (" + ex.GetType().Name + "): se usa de memoria y se intenta otra vez en la siguiente vuelta");
+                    return false;
+                }
+            }
+            private static void EscribeTxt(string dir, string tiene, long bytes)
+            {
+                EscribeAtomico(Path.Combine(dir, Txt), Encoding.ASCII.GetBytes("sha256=" + tiene + "\nbytes=" + bytes.ToString(CultureInfo.InvariantCulture) + "\n"));
             }
 
             // MIRAR: el .txt de la version (unos bytes); si su sha256 es otro, el .tsv.gz, comprobado, y se cambia de una pieza
@@ -323,21 +403,29 @@ namespace Rocola
                 if (txt == null) return false;
                 LeeTexto(Encoding.UTF8.GetString(txt), out esperado, out bytes);
                 if (esperado == null) { RocolaOs.Apunta("pared_generos", "el " + Txt + " de la red no dice su sha256"); return false; }
-                if (string.Equals(esperado, sha, StringComparison.OrdinalIgnoreCase)) { Volatile.Write(ref estado, "al dia"); return true; }
+                if (string.Equals(esperado, sha, StringComparison.OrdinalIgnoreCase))
+                {
+                    // (2-12-2026) al dia, salvo que el que se usa no se haya podido guardar: otro intento (sin bajar nada)
+                    byte[] pendiente = porGuardar;
+                    if (pendiente != null) { if (!Guarda(dir, pendiente, sha)) return false; }
+                    Volatile.Write(ref estado, "al dia"); return true;
+                }
+                string clave = "catalogo|" + esperado.ToLowerInvariant();
+                if (RocolaOsPgRechazadas.Esta(clave)) return false;   // (2-12-2026) ya se bajo y se rechazo: no otra vez
                 byte[] gz = Baja(Url + "/" + Gz, bytes > 0 && bytes < TopeBytes ? bytes + 1 : TopeBytes);
                 if (gz == null) return false;
-                if (bytes > 0 && gz.Length != bytes) { RocolaOs.Apunta("pared_generos", "el catalogo bajado no mide lo que dice (" + gz.Length + " de " + bytes + " bytes): no se usa"); return false; }
+                if (bytes > 0 && gz.Length != bytes) { RocolaOsPgRechazadas.Rechaza(clave, "el catalogo bajado no mide lo que dice (" + gz.Length + " de " + bytes + " bytes): no se usa"); return false; }
                 string tiene = Sha(gz);
-                if (!string.Equals(tiene, esperado, StringComparison.OrdinalIgnoreCase)) { RocolaOs.Apunta("pared_generos", "el catalogo bajado no es el que dice su sha256: no se usa"); return false; }
+                if (!string.Equals(tiene, esperado, StringComparison.OrdinalIgnoreCase)) { RocolaOsPgRechazadas.Rechaza(clave, "el catalogo bajado no es el que dice su sha256: no se usa"); return false; }
                 string err;
                 RocolaOsPgCatalogo c = Abre(gz, tiene, out err);
-                if (c == null) { RocolaOs.Apunta("pared_generos", "el catalogo bajado no se pudo leer (" + err + "): no se usa"); return false; }
-                EscribeAtomico(Path.Combine(dir, Gz), gz);
-                EscribeAtomico(Path.Combine(dir, Txt), Encoding.ASCII.GetBytes("sha256=" + tiene + "\nbytes=" + gz.Length.ToString(CultureInfo.InvariantCulture) + "\n"));
+                if (c == null) { RocolaOsPgRechazadas.Rechaza(clave, "el catalogo bajado no se pudo leer (" + err + "): no se usa"); return false; }
+                // (2-12-2026) PRIMERO se da por bueno (en memoria) y DESPUES se guarda: con el disco lleno o de solo lectura antes se tiraba un catalogo
+                // verificado (y se bajaba otra vez cada hora). Si no se puede guardar, se sigue con el de memoria
                 Interlocked.Increment(ref Bajados);
                 sha = tiene;
                 Publica(c, "bajado");
-                return true;
+                return Guarda(dir, gz, tiene);
             }
             private static void Publica(RocolaOsPgCatalogo c, string de)
             {
