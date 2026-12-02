@@ -435,11 +435,31 @@ namespace Rocola
                 RocolaOs.Apunta("pared_generos", "catalogo " + de + " (" + c.Fecha + "): " + c.Artistas.ToString(CultureInfo.InvariantCulture) + " artistas, "
                     + c.Discos.ToString(CultureInfo.InvariantCulture) + " discos, letras " + new string(l.ToArray()) + ", " + (c.Datos.Length / 1024).ToString(CultureInfo.InvariantCulture) + " KB en memoria");
             }
-            private static RocolaOsPgCatalogo Abre(byte[] gz, string sha, out string error)
+            // (2-12-2026, F8) la descompresion sola (la usa tambien la prueba --prueba-trabajo-fondo catalogo); null y el motivo en 'error' si no se pudo
+            internal static byte[] Descomprime(byte[] gz, out string error)
             {
-                byte[] datos;
+                error = null;
+                byte[] datos = null;
                 try
                 {
+                    // (2-12-2026, F8) SIN DOS COPIAS DE MAS: el final de un gzip dice cuanto mide lo descomprimido (ISIZE: los ultimos 4 bytes, modulo 2^32). Con ese
+                    // tamano (si es sensato) se reserva el arreglo exacto y se lee directo; el camino de antes (un MemoryStream que crece y un ToArray: con 24 MB, ~70 MB de
+                    // pico y dos copias de 24 MB de basura en el monton de objetos grandes) queda de respaldo si el tamano no cuadra (varios miembros, mas de 4 GB, truncado).
+                    if (gz.Length >= 18)
+                    {
+                        long isize = BitConverter.ToUInt32(gz, gz.Length - 4);
+                        if (isize > 0 && isize <= TopeBytes && isize <= (long)gz.Length * 1100)   // (deflate no pasa de ~1032:1: un tamano mayor es basura, no se reserva)
+                        {
+                            using (MemoryStream m = new MemoryStream(gz))
+                            using (GZipStream z = new GZipStream(m, CompressionMode.Decompress))
+                            {
+                                byte[] exacto = new byte[isize]; int hecho = 0, k;
+                                while (hecho < exacto.Length && (k = z.Read(exacto, hecho, exacto.Length - hecho)) > 0) hecho += k;
+                                if (hecho == exacto.Length && z.ReadByte() < 0) datos = exacto;   // (justo ese tamano y ni un byte mas)
+                            }
+                        }
+                    }
+                    if (datos == null)
                     using (MemoryStream m = new MemoryStream(gz))
                     using (GZipStream z = new GZipStream(m, CompressionMode.Decompress))
                     using (MemoryStream o = new MemoryStream(gz.Length * 4))
@@ -450,6 +470,12 @@ namespace Rocola
                     }
                 }
                 catch (Exception ex) { error = "gzip: " + ex.GetType().Name; return null; }
+                return datos;
+            }
+            private static RocolaOsPgCatalogo Abre(byte[] gz, string sha, out string error)
+            {
+                byte[] datos = Descomprime(gz, out error);
+                if (datos == null) return null;
                 RocolaOsPgCatalogo c = RocolaOsPgIndexa(datos, out error);
                 if (c != null) c.Sha = sha;
                 return c;
