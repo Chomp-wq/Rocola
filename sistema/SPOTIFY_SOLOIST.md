@@ -435,6 +435,9 @@ estaban. Solo guiones del sistema (`rootfs_overlay`) y `casa/`: entra en una com
 - **`spotify nombre`** (R4-15): clave y valor por `ENVIRON` (una barra invertida ya no es un salto de línea). **`rocola-buzon`** (R4-16): la
   llave de GitHub en `-H @archivo` (no en la línea de órdenes de `curl`) y `rocola_buzon.txt`/`rocola_genius.txt` con `umask 077` y cambio de
   nombre atómico. **Comentario de `/proc`** (R4-08): corregido (es legible); `/proc` no se monta con `hidepid` (sin probar).
+- **Una carrera que ya estaba** (salió con la bajada en segundo plano): `arranca` leía la tubería de la bitácora de Soloist recién lanzada, cuando
+  aún era la entrada del propio vigilante (con la máquina cargada, p. ej. `/dev/null`), y `quita_restos` cerraba «lo que sigue escribiendo en la
+  tubería»: todos los procesos del vigilante, el `curl` de la bajada incluido. Ahora espera a que sea una tubería distinta de la del vigilante.
 
 Cómo se prueba: `sistema/rocola/Pruebas/Soloist/prueba.sh` (casos nuevos `estreno build segundoplano candado mv https pulso-lista pulso sordo
 expira llavehueco nombre buzon`; el caso `usb` ahora comprueba que el buzón NO cambia las llaves). Sin el sistema compilado: `ROCOLA_TRABAJO`
