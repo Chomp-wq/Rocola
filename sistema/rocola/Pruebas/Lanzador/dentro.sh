@@ -425,6 +425,27 @@ musica)   # (2-12-2026, L3) S99rocola: sin ninguna carpeta de musica, hasta 2 in
 	ok "$(n 'rocola-discos: .* llamada')/$(grep -c 'otro intento' /run/rocola-arranque.txt)/$(si -e /run/rocola-sin-musica)" "3/2/si" "tres llamadas, dos avisos y el archivo /run/rocola-sin-musica"
 	ok "$(n 'ninguna carpeta de musica' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "1/1" "una linea en la bitacora y la rocola se abre igual"
 	ok "$(si $dt -ge 2000 -a $dt -le 3500)" si "espero 2 s (2 reintentos de 1 s) y abrio" ;;
+equipo)   # (2-12-2026, U1) lo que el lanzador le da a la rocola para «Reabrir la rocola ahora» y «instalar el sistema nuevo de madrugada»
+	echo "  -- el lanzador le dice a rocola-xp que la vigila (ROCOLA_LANZADOR=1): sin eso, sus botones de reabrir y de reiniciar van en gris"
+	lanza; sleep 3
+	ok "$(tr '\n' ' ' < /tmp/falso.lanzador | sed 's/ $//')" "1" "la rocola se abre con ROCOLA_LANZADOR=1"
+	echo "  -- «reabrir la rocola ahora»: la marca rocola-xp-reinicio y SIGUSR1 (lo que hace RocolaOs.ReabreConservando): se cierra en orden y se abre otra vez"
+	echo "reabrir de prueba" > /run/rocola-xp-reinicio; killall -USR1 rocola-xp; sleep 5
+	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(n 'poweroff:')$(n 'reboot:')" "1/0/2/00" "se cerro con SIGUSR1 y se abrio otra vez, sin reiniciar nada"
+	ok "$(n 'se cerro para reiniciarse (reabrir de prueba)' /rocola/datos/rocola_actualizaciones.txt)/$(n 'se cayo' /rocola/datos/rocola_actualizaciones.txt)" "1/0" "apuntado con el motivo, y no es una caida"
+	echo "  -- el sistema nuevo de madrugada: rocola-xp deja /run/rocola-reinicia-equipo-ya (y se cierra con SIGUSR1); el lanzador reinicia con ella cerrada"
+	limpia; lanza; sleep 3
+	echo "sistema nuevo 49 (de madrugada)" > /run/rocola-reinicia-equipo-ya; killall -USR1 rocola-xp; sleep 3; log
+	# (el reboot lo corre el applet del BusyBox de la raiz, que no pasa por el PATH: no se cuenta como «reboot:» en falso.log; dentro de este espacio
+	# de procesos solo cierra a quien lo llama. Lo que se ve es que el lanzador lo pidio, apuntandolo justo antes, y que ya no abrio la rocola)
+	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(pidof rocola-xp | wc -w)" "1/0/1/0" "cerrada con SIGUSR1 (nunca SIGTERM) y NO se abre otra vez"
+	ok "$(n 'Reinicio del equipo pedido por la rocola (sistema nuevo 49 (de madrugada))' /rocola/datos/rocola_actualizaciones.txt)/$(si -f /run/rocola-reinicia-equipo-ya)" "1/no" "queda apuntado con el motivo y el pedido se consume"
+	echo "  -- si el archivo lo deja otro y la rocola sigue abierta (el vigilante de 5 s la cierra en orden)"
+	limpia; lanza; sleep 3; echo "pedido de prueba" > /run/rocola-reinicia-equipo-ya; sleep 8; log
+	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(pidof rocola-xp | wc -w)/$(n 'Reinicio del equipo pedido por la rocola (pedido de prueba)' /rocola/datos/rocola_actualizaciones.txt)" "1/0/1/0/1" "el vigilante la cierra con SIGUSR1 y el lanzador pide el reinicio del equipo"
+	echo "  -- sin el archivo no pasa nada"
+	limpia; lanza; sleep 8
+	ok "$(n SIGUSR1)/$(n 'Reinicio del equipo' /rocola/datos/rocola_actualizaciones.txt)/$(pidof rocola-xp | wc -w)" "0/0/1" "la rocola sigue abierta y no se reinicia nada" ;;
 contrato)   # el contrato con el importador DE VERDAD (prueba.sh con ROCOLA_XP_REAL): el lanzador lo llama, trae lo de XP y sale con 0
 	if [ ! -x /usr/lib/rocola-xp/real/rocola-xp ]; then echo "  (sin ROCOLA_XP_REAL: no se prueba)"
 	else

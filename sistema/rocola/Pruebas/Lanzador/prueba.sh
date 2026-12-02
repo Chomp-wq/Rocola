@@ -22,8 +22,9 @@ mkdir -p "$R/bin" "$R/lib" "$R/usr/bin" "$R/usr/lib/rocola-xp" "$R/usr/share/roc
 	"$R/root" "$R/tmp" "$R/rocola/datos" "$R/asound/card0/pcm0p" "$R/asound/card1/pcm0p" "$R/dev/dri" "$R/gh"
 cp "$T/bin/busybox" "$R/bin/"
 for l in ld-linux-x86-64.so.2 libc.so.6 libm.so.6 libresolv.so.2 libatomic.so.1; do cp -L "$T/lib/$l" "$R/lib/"; done
-for l in libcurl.so.4 libssl.so.3 libcrypto.so.3 libz.so.1 libjq.so.1; do cp -L "$T/usr/lib/$l" "$R/lib/"; done
-cp "$T/usr/bin/curl" "$T/usr/bin/jq" "$R/usr/bin/"
+# (2-12-2026) sin el curl y el jq del sistema (un ROCOLA_TRABAJO a medias) se siguen armando la raiz y los casos que no los usan (los del lanzador y S99rocola)
+for l in libcurl.so.4 libssl.so.3 libcrypto.so.3 libz.so.1 libjq.so.1; do [ -e "$T/usr/lib/$l" ] && cp -L "$T/usr/lib/$l" "$R/lib/"; done
+for b in curl jq; do [ -e "$T/usr/bin/$b" ] && cp "$T/usr/bin/$b" "$R/usr/bin/"; done
 # (2-12-2026, como Pruebas/Soloist) ROCOLA_PRUEBA_LIBS_TODAS=1 copia todas las bibliotecas de $T/lib: para correr con el BusyBox del sistema
 # compilado para la maquina de pruebas (la misma version, parches y configuracion) y el curl y el jq de esa maquina, que piden mas
 [ -n "$ROCOLA_PRUEBA_LIBS_TODAS" ] && cp -L "$T"/lib/*.so* "$R/lib/" 2>/dev/null
@@ -56,6 +57,6 @@ done
 # el GitHub de mentira (fuera de la raiz; escucha en 127.0.0.1, que se ve igual desde dentro)
 python3 -I "$AQUI/gh_falso.py" "$R/gh" "$R/tmp/gh.puerto" & GH=$!
 for i in $(seq 30); do [ -s "$R/tmp/gh.puerto" ] && break; sleep 0.2; done
-[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton colgar sinprograma sonido prueba s99 buzon actualiza seguro registro tarjeta letras hora musica contrato
+[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton colgar sinprograma sonido prueba s99 buzon actualiza seguro registro tarjeta letras hora musica equipo contrato
 for t in "$@"; do echo "=== $t"; unshare --pid --fork --mount chroot "$R" /prueba.sh "$t" | tee -a "$R/tmp/resumen.txt"; done
 echo "=== RESUMEN: $(grep -c '^  BIEN' "$R/tmp/resumen.txt") BIEN, $(grep -c '^  MAL' "$R/tmp/resumen.txt") MAL"
