@@ -147,6 +147,14 @@ fábrica; con `ROCOLA_OS` apagado, XP tal cual.
   `--prueba-buscador-spotify` 10. Ojo: con la máquina muy cargada las escenas que comparan capturas dan fallos falsos (el cielo animado de
   detrás cae en otro instante). Sin probar: un fallo de Spotify (401, 503, 429) con el motor nuevo en una escena propia; nada con Spotify ni
   Soloist reales; nada en el A4 ni en el A10.
+- **Revisión del 2-12-2026 (paquete C de la revisión de Spotify; detalle en `FASE11_catalogo.md`, §13), sin cambiar lo que se ve**: (C12) con el motor nuevo, a
+  Spotify se le pregunta a los 400 ms de la última tecla **si se teclea deprisa** y a los **1 200 ms si las dos últimas teclas distan más de 500 ms** (en la
+  rocola las letras se eligen con las flechas, casi 1 s cada una: antes salía una pregunta por letra desde la tercera); lo local sigue al instante y el estado
+  cuenta las preguntas que se ahorró (`busquedas_ahorradas_teclas`). (C2) una respuesta de Spotify que llega tarde ya no pisa un atajo elegido ni un buscador
+  cerrado y vuelto a abrir, y las casillas «Buscando en Spotify» no se quedan puestas en la bandera. (C7) al cerrar el buscador la pregunta que faltaba por salir
+  no sale. (C4b) con la llave rechazada (o 5xx o un 403 fijo, que ponen un freno corto) no se enseñan las casillas. (C8) el plazo de un 429 guardado se lee antes de
+  la primera búsqueda y una excepción en la mezcla no deja las casillas. Probado: 401, 503 y 429 con el motor nuevo (escena `fallos2`), y `lenta`, `tardia`,
+  `tardia2`, `tardia3`, `prohibido` y `llaverechazada`. Sigue sin probarse con Spotify ni Soloist reales, ni en el A4 ni en el A10.
 - **Queda para una segunda vuelta** (solo si el dueño lo pide): B9, el catálogo con las canciones más escuchadas de cada artista; y del disco
   dorado, el borde dorado del panel de la lista y la fila elegida en dorado.
 

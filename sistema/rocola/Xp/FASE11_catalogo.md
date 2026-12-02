@@ -347,3 +347,34 @@ Sin el modo nada de esto corre (escenas `apagado` y `cero`: 0 peticiones, nada e
 cambiaron, así que el nivel 0 y el nivel 1 de §11 siguen valiendo. Las capturas de `/root/rocola-trabajo/fase11/catalogo/capturas` se
 rehicieron con el programa NativeAOT de 71cfb4a (14 PNG; nueva: `buscador-sin-red`, el buscador de XP sin red: «Sin resultados», sin trabarse).
 
+
+## 13. Revisión del 2-12-2026 (paquete C: la API web, el catálogo en memoria y el buscador)
+
+El dueño pidió «busca mejoras y solución de errores y bugs en todo lo relacionado a Spotify». Un revisor de solo lectura leyó la API web, el
+catálogo, el buscador nuevo y el disco dorado (R2-01 a R2-15); cada hallazgo se comprobó en el código antes de arreglarlo. **No cambia nada de lo que
+ve u oye el cliente**, salvo los dos casos que corrigen algo que hoy se ve mal (las respuestas tardías que pisaban la lista y las casillas «Buscando en
+Spotify» que parpadeaban con la llave rechazada). Lo que sí cambiaría lo que se ve (que las casillas se quiten solas a los 4-5 s, «Cargando…» en vez de
+«0 canciones» en la ficha, un aviso de la llave rechazada) **no se hizo**: va en la lista del dueño.
+
+| # | Qué pasaba | Qué se hizo |
+|---|---|---|
+| C1 | En una pared del buscador cada disco que se quedaba elegido 0,6 s pedía `/albums/{id}` (g52), sin espacio ni tope: recorrerla era una petición por segundo | `RocolaOsSpotifyCatalogoElegido`: 3 s entre una y otra y 6 por pared abierta (el mismo freno que `MiraTarjeta`), nada con 429, sin red o sin llave; PONER sigue pidiendo al momento |
+| C2 | Una respuesta tardía de Spotify pisaba la lista del atajo elegido, salía como resultados fantasma tras cerrar y reabrir el buscador y dejaba `RocolaOsReservando` en `true` (el atajo de después decía «N resultados · y Spotify…») | Se ignora si `Escrito` está vacío o hay un atajo (`BuscadorEspera.cs` y el camino viejo); con el buscador cerrado el latido olvida la consulta y baja las banderas; la bitácora lo dice («llegó tarde») |
+| C3 | El cuerpo de una portada se leía sin tiempo límite: un corte a medio cuerpo colgaba uno de los 6 hilos para siempre | Tiempo para la bajada ENTERA (15 s; `ROCOLA_SPOTIFY_PORTADA_TOPE_MS` en las pruebas) con la señal en `ReadAsync` y el flujo soltado al vencer; cuenta como fallo de red (otra vez a los 15 y 60 s) |
+| C4 | Solo había espera para «sin red» y 429: con 5xx o un 403 fijo cada letra mandaba otras peticiones; con la llave rechazada las casillas parpadeaban 400 ms; `rechazada*` no caducaba | Tras 2 respuestas 5xx seguidas (sin reintento, ya no se manda dos veces) o un 403 de `/search`, `/albums` o `/artists` con la llave de la app: el mismo freno que «sin red» (15 s a 5 min, una sonda por plazo; el estado dice `api=falla`); con `Rechazada` no se enseñan las casillas; la rechazada caduca a los 10 min (`ROCOLA_SPOTIFY_RECHAZADA_MS` en las pruebas) |
+| C5 | Un `Retry-After` enorme callaba la API hasta 24 días en memoria | Tope de 24 h (el de `LeeFrena`); con más de 1 h, un aviso en la bitácora |
+| C6 | Un disco de más de 50 canciones con la 2.ª página caída quedaba en memoria como completo toda la sesión | No se guarda en memoria ni en disco; se marca `Incompleto` y la pantalla lo vuelve a pedir al abrirlo (si falla otra vez, se abre con las que tiene, sin aviso) |
+| C7 | Al cerrar el buscador la búsqueda pendiente salía igual (cuota que nadie mira) | `Busca(..., sigue)`: con el buscador cerrado se deja sin preguntar (`Dejada`); y el latido la olvida |
+| C8 | (a) una excepción en la mezcla dejaba las casillas puestas; (c) la primera búsqueda tras abrir con un 429 guardado enseñaba casillas que no se llenaban | (a) `try/catch` que las baja y deja lo del disco; (c) el plazo guardado se lee una vez (`LeePlazo`) al encender el modo, antes de la primera búsqueda. (b) el tope visual de las casillas no se hizo (cambia lo que se ve) |
+| C9 | Los diccionarios de `Form1` y `callados` crecían sin tope | `callados` a 200; al cerrarse el buscador, y solo si se pasa de 1 500 discos o 8 000 canciones, se sueltan los más viejos hasta el 80 %, sin tocar lo que está a la vista, en la cola, sonando ni lo de la cuenta |
+| C10 | Lo leído del disco estrenaba vida (una búsqueda de 6,9 días vivía otros 7), lo aprendido rejuvenecía en cada arranque y lo vencido se servía hasta 7 veces su caducidad (49 y 210 días) | `Tomada` y los `Ticks` del diccionario salen de la fecha del archivo; `VencidoVecesMax` de 7 a 2 (búsquedas 14 días, discos 60). Es la regla del dueño: la memoria de Spotify es temporal |
+| C11 | Con más de 20 000 nombres cada `Aprende` copiaba y ordenaba el diccionario entero (y el arranque lo llama hasta 1 500 veces) | Se poda solo al pasar de 22 000 y el arranque aprende todas las búsquedas guardadas en una sola pasada |
+| C12 | Se escribe con las flechas (casi 1 s por letra): con 400 ms fijos salía una pregunta POR LETRA desde la tercera | Si las dos últimas teclas distan más de 500 ms se espera 1 200 ms desde la última (si no, los 400 ms de siempre); lo local sigue al instante; el estado cuenta `busquedas_ahorradas_teclas` |
+| C13 | Cada fallo de escritura de la memoria era un renglón de bitácora; `Limpia()` corría antes de la primera petición; con el reloj mal se borraba la caché | `ApuntaCallado`; la limpieza va en su hilo 60 s después de abrir; con el año del reloj antes de 2026 no limpia (y no gasta su plazo de 6 h) |
+| C14 | Las fusiones de pedidos iguales no tenían tope (un delegado dentro de otro) | Tope de 8 por pedido; el siguiente va aparte y sale de la memoria |
+
+**Pruebas** (`Pruebas/RocolaOs/catalogo/prueba.sh`; la API falsa ganó `/control/prohibido`, `/token400`, `/tracks503` e `/imgcalla`): `unidades` (la orden
+`--prueba-buscador-spotify`, ahora con 26 comprobaciones: C5, C10, C11, C12, C13 y C14), `lenta` (C12), `tardia`, `tardia2` y `tardia3` (C2 y C7), `fallos2`
+(**401, 503 y 429 con el motor nuevo**, lo que estaba anotado como sin probar), `prohibido` y `llaverechazada` (C4), `discolargo` (C6), `portadacalla` (C3) y
+`paredrapida` (C1). Sin probar: nada con Spotify ni Soloist reales, ni en el A4 ni en el A10. Ojo: con la máquina muy cargada las teclas de `ROCOLA_PULSA`
+se atrasan y alguna pregunta sale con una letra menos («tem» y no «tema»): las escenas de fallos comparan la pregunta que dio el error con la que se repite.

@@ -32,6 +32,10 @@
 #   los 400 ms de la ultima tecla y ya corregida, las casillas «Buscando en Spotify» reservadas, lo de arriba que no se mueve al llegar y la 2.a vez sin pregunta ni casillas;
 #   tambien a 1920x1080 en espera1080) y viejo (con buscador2=0, lo de hoy: lo de Spotify tras las 8 primeras y la lista escondida mientras se espera); busca, suena, teclea,
 #   cargando (ahora con buscador2=0: la tarjeta «BUSCANDO / Cargando…» es de antes) y memoria (la 2.a vez ya completa lo escrito) estan puestas al dia
+# (2-12-2026, paquete C de la revision de Spotify: la API web, el catalogo en memoria y el buscador) las escenas unidades (las cuentas de --prueba-buscador-spotify con su carpeta de memoria),
+#   lenta (quien teclea despacio no pregunta por cada letra, C12), tardia, tardia2 y tardia3 (una respuesta tardia no pisa un atajo ni un buscador cerrado y vuelto a abrir, y al cerrar no sale lo que faltaba, C2 y C7),
+#   fallos2 (401, 503 y 429 CON EL MOTOR NUEVO), prohibido (un 403 fijo, C4), llaverechazada (el 400 de las llaves: sin casillas y caduca, C4), discolargo (un disco de 60 canciones sin su 2.a pagina, C6),
+#   portadacalla (una portada callada a medio cuerpo, C3) y paredrapida (la pared recorrida pide pocos discos, C1)
 # I6 es el NUCLEO de verdad (grupo spotify-xp, juntado: RocolaOs/RocolaOs.SpotifyPide.cs): las pedidas se cuentan por sus lineas «COBRADA» en
 # su bitacora (rocola_spotify.txt) y por los «play» que le llegan al Soloist FALSO del nucleo (Pruebas/RocolaOs/spotify-xp/SoloistFalso, abierto
 # por su vigilante falso; NUNCA el Soloist de verdad). FALSO: la carpeta del Soloist falso compilado (se compila si falta, con el candado).
@@ -44,7 +48,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -145,6 +149,9 @@ BASE="7:67,8:27+38"
 cuota() { local a="$1"; echo "   cuota: $(grep -c ' /v1/' "$a") a /v1 = $(grep -c '/v1/search app [0-9]* q=[^ ]*$' "$a") busquedas, $(grep -c '/v1/search.* off=' "$a") paginas de busqueda, $(grep -c '/v1/artists/' "$a") de artista, $(grep -c '/v1/albums/' "$a") discos, $(grep -c '/v1/me/' "$a") de la cuenta; $(grep -c '/api/token' "$a") llaves"; }
 # (27-11-2026) como «escribe», pero con espacios y cifras (sus teclas son las de Windows: letras = ASCII - 32, el resto igual)
 escribe2() { local s="$1" pal="$2" r="" i ch c; for ((i = 0; i < ${#pal}; i++)); do ch="${pal:$i:1}"; c=$(printf '%d' "'$ch"); case "$ch" in [a-z]) c=$((c - 32)) ;; esac; r="$r,$(echo "$s + $i * 0.25" | bc):$c"; done; echo "${r#,}"; }
+# (2-12-2026) como «escribe», pero con el paso que se diga (las flechas de la rocola: casi 1 s por letra), y N veces BORRAR desde S, una cada 0,1 s
+escribeV() { local s="$1" pal="$2" paso="$3" r="" i c; for ((i = 0; i < ${#pal}; i++)); do c=$(printf '%d' "'${pal:$i:1}"); c=$((c - 32)); r="$r,$(echo "$s + $i * $paso" | bc):$c"; done; echo "${r#,}"; }
+borra() { local s="$1" n="$2" r="" i; for ((i = 0; i < n; i++)); do r="$r,$(echo "$s + $i * 0.1" | bc):8"; done; echo "${r#,}"; }
 # una sola vez cada pagina (PATRON), y ninguna otra de esa clase
 una() { [ "$(grep -c -- "$2" "$1")" = 1 ]; }
 
@@ -992,6 +999,158 @@ PY
       si "sinmejores $m: nada de «LAS MEJORES» en la bitacora ni en la traza" bash -c "! grep -q 'MEJORES' '$d/rocola_os_bitacora.txt' 2>/dev/null && ! grep -q 'Mejores' '$o/traza.txt' 2>/dev/null"
       [ $m = encendido ] || si "sinmejores $m: ninguna peticion a la API falsa" test "$(wc -l < $o/api/peticiones.txt)" = 0
     done ;;
+  unidades)
+    # (2-12-2026, paquete C de la revision de Spotify) LAS CUENTAS SIN LA ROCOLA ENTERA: la orden --prueba-buscador-spotify con una carpeta aparte para la memoria en disco
+    # (ROCOLA_IA_DATOS) y la de /run: la espera segun el ritmo con que se teclea (C12), las fusiones con tope (C14), el diccionario que no se ordena entero en cada Aprende (C11) ni
+    # rejuvenece lo del disco (C10), la memoria con la fecha de su archivo y lo vencido solo 2 veces (C10), la limpieza que no borra con el reloj mal (C13) y el tope de 24 h del 429 (C5)
+    mkdir -p "$W/$e/datos" "$W/$e/grande" "$W/$e/run"
+    ROCOLA_OS=1 ROCOLA_DATOS="$W/$e/datos" ROCOLA_IA_DATOS="$W/$e/grande" ROCOLA_RUN="$W/$e/run" ROCOLA_PANTALLA=fuera:64x64 "${RX[@]}" --prueba-buscador-spotify > "$W/$e/salida.txt" 2>&1
+    grep -E '^(BIEN|MAL)' "$W/$e/salida.txt" | grep -E 'C[0-9]+:|MAL' | sed 's/^/   /'
+    si "unidades: la orden da 0 MAL" bash -c "grep -qE '^RESULTADO: [0-9]+ BIEN, 0 MAL' '$W/$e/salida.txt'"
+    si "unidades: y las de la revision corrieron (C5, C10, C11, C12, C13 y C14; al menos 16 BIEN)" bash -c "[ \$(grep -cE '^BIEN  C[0-9]+:' '$W/$e/salida.txt') -ge 16 ]" ;;
+  lenta)
+    # C12, QUIEN TECLEA DESPACIO NO PREGUNTA POR CADA LETRA (2-12-2026; el dueno: «nada de preguntar a Spotify en cada tecla»): en la rocola las letras se eligen con las flechas, casi
+    # 1 s por letra. «inventad» a una letra por segundo: antes (400 ms tras cada tecla) salian SEIS preguntas (de la 3.a letra a la 8.a); ahora UNA, 1,2 s despues de la ultima letra.
+    # Lo del disco sigue saliendo al instante (el buscador nuevo). El estado dice cuantas se ahorro
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
+    abre $e "$d" "$BASE,$(escribeV 9.5 inventad 1.0)" 24 ROCOLA_OS=1
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; est="$o/run/rocola-xp/spotify/catalogo"
+    grep '/v1/search' "$a" | sed 's/^/   /'
+    ms=$(grep '^busqueda_desde_tecla_ms=' "$est" 2>/dev/null | cut -d= -f2); ah=$(grep '^busquedas_ahorradas_teclas=' "$est" 2>/dev/null | cut -d= -f2)
+    echo "   la pregunta salio a $ms ms de la ultima tecla; preguntas ahorradas: $ah"
+    si "lenta: sale con 0" test "$(cat $o/salio)" = 0
+    si "lenta: UNA sola pregunta a Spotify, con todo lo escrito ($(grep -c '/v1/search' $a) busquedas)" bash -c "[ \$(grep -c '/v1/search' '$a') = 1 ] && grep '/v1/search' '$a' | grep -q ' q=inventad\$'"
+    si "lenta: salio a 1,2 s de la ultima letra ($ms ms)" bash -c "[ '${ms:--1}' -ge 1150 ] && [ '${ms:--1}' -le 1700 ]"
+    si "lenta: el estado cuenta las preguntas que se ahorro (busquedas_ahorradas_teclas=$ah: la 3.a letra a la 7.a)" bash -c "[ '${ah:-0}' -ge 4 ]"
+    si "lenta: la bitacora dice que se teclea despacio, una vez" bash -c "[ \$(grep -c 'se teclea despacio' '$d/rocola_os_bitacora.txt') = 1 ]" ;;
+  tardia)
+    # C2 (a), UNA RESPUESTA TARDIA DE SPOTIFY NO PISA LO QUE SE VE (2-12-2026): «tema» escrito con Spotify 3,5 s mas lento; antes de que conteste se sube a los atajos y se elige el
+    # primero («Tus mas escuchadas»: sus canciones, sin nada escrito). Al llegar la respuesta de «tema» (a los 3,5 s) NO se mezcla en la lista del atajo (antes la pisaba con las
+    # tarjetas de «tema» y la casilla dejaba el rotulo del atajo). Las capturas de antes y despues de que llegue deben ser iguales en la zona de resultados
+    apifalsa $e; d=$(datos $e cuenta); cieloquieto "$d"
+    ( t=0; until grep -q 'recently-played' "$W/$e/api/peticiones.txt" 2>/dev/null || [ $t -gt 200 ]; do sleep 0.1; t=$((t + 1)); done; control "lento?ms=3500" ) &
+    abre $e "$d" "$BASE,$(escribe 11 tema),12.9:38,13.4:38,13.9:13" 24 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 15.0 tardia-1-atajo),$(cap 18.5 tardia-2-despues)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; ca="${CAPTURAS:-$W}"; b="$d/rocola_os_bitacora.txt"
+    grep -v '/img/' "$a" | grep -E 'search|top|recently' | sed 's/^/   /'
+    ZX=524; ZY=152; ZW=478; ZH=465
+    dif=$(distintos "$ca/tardia-1-atajo.png" "$ca/tardia-2-despues.png" $ZX $ZY $ZW $ZH 40)
+    echo "   la zona de resultados antes y despues de llegar «tema»: $dif puntos distintos"
+    si "tardia: sale con 0" test "$(cat $o/salio)" = 0
+    si "tardia: «tema» se pregunto y Spotify contesto despues de elegir el atajo" bash -c "grep '/v1/search' '$a' | grep -q ' 200 q=tema\$'"
+    si "tardia: lo que llego tarde NO se mezclo: la zona de resultados no cambio ($dif puntos distintos)" test "$dif" -lt 2500
+    si "tardia: la bitacora dice que llego tarde y no se mezcla" contiene "$b" "llego tarde lo de Spotify"
+    si "tardia: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
+  tardia2)
+    # C2 (b) y (c), EL BUSCADOR CERRADO Y VUELTO A ABRIR NO RECIBE RESULTADOS FANTASMA (2-12-2026): «tema» con Spotify 3,5 s mas lento; a los 0,5 s de preguntar se cierra el buscador
+    # (ROJO+ARRIBA) y se vuelve a abrir (otra vez ROJO+ARRIBA), vacio. Cuando llega la respuesta (a los 3,5 s) el buscador sigue vacio: sin tarjetas y sin las casillas «Buscando en Spotify»
+    # ni «y Spotify…» en la casilla de arriba. La que estaba por salir al cerrarse ya no se pregunta (C7), cosa que se mira en tardia3
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "lento?ms=3500"
+    abre $e "$d" "$BASE,$(escribe 11 tema),12.6:27+38,13.4:27+38" 22 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 14.5 tardia2-reabierto),$(cap 18 tardia2-despues)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; ca="${CAPTURAS:-$W}"
+    ZX=524; ZY=152; ZW=478; ZH=465
+    t1=$(colores "$ca/tardia2-reabierto.png" 25 32 67 $ZX $ZY $ZW $ZH); t2=$(colores "$ca/tardia2-despues.png" 25 32 67 $ZX $ZY $ZW $ZH)
+    v2=$(colores "$ca/tardia2-despues.png" 47 124 97 $ZX $ZY $ZW $ZH); dif=$(distintos "$ca/tardia2-reabierto.png" "$ca/tardia2-despues.png" $ZX $ZY $ZW $ZH 40)
+    echo "   puntos de tarjeta: reabierto $t1, despues de la respuesta $t2; verdes de las casillas $v2; zona distinta: $dif"
+    si "tardia2: sale con 0" test "$(cat $o/salio)" = 0
+    si "tardia2: la pregunta salio y Spotify la contesto con el buscador ya vuelto a abrir" bash -c "grep '/v1/search' '$a' | grep -q ' 200 q=tema\$'"
+    si "tardia2: el buscador reabierto sigue sin tarjetas despues de la respuesta tardia ($t2 puntos de tarjeta, ni casillas: $v2 verdes)" bash -c "[ $t2 -lt 15000 ] && [ $v2 -lt 600 ]"
+    si "tardia2: la zona de resultados es la misma antes y despues de llegar la respuesta ($dif puntos distintos)" test "$dif" -lt 2500 ;;
+  tardia3)
+    # C7, AL CERRAR EL BUSCADOR LA PREGUNTA QUE FALTABA POR SALIR NO SALE (2-12-2026): «tema» y, a los 0,2 s de la ultima letra (faltan 200 ms para preguntar), se cierra el buscador (ROJO+ARRIBA): la pregunta
+    # ya no sale (antes salia y gastaba cuota que nadie miraba). Se vuelve a abrir y a escribir «tema» a los 3 s: esa si
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
+    abre $e "$d" "$BASE,$(escribe 10 tema),10.95:27+38,15:27+38,$(escribe 16 prueba)" 24 ROCOLA_OS=1
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
+    grep '/v1/search' "$a" | sed 's/^/   /'
+    si "tardia3: sale con 0" test "$(cat $o/salio)" = 0
+    si "tardia3: «tema» NO se pregunto (el buscador se cerro antes de los 400 ms)" bash -c "! grep '/v1/search' '$a' | grep -q ' q=tema\$'"
+    si "tardia3: lo que se escribio despues de reabrir si («prueba»)" bash -c "grep '/v1/search' '$a' | grep -q ' q=prueba\$'" ;;
+  fallos2)
+    # 401, 503 Y 429 CON EL MOTOR NUEVO (2-12-2026; la escena fallos los prueba con buscador2=0): palabras distintas una tras otra (con el buscador nuevo, lo que ya se aprendio de
+    # Spotify cambia lo que se pregunta: «inventad» se completa solo al artista y no vuelve a preguntar; por eso cada paso usa una palabra nueva). «inventad» (200) y la llave
+    # vence: «tema» -> 401, otra llave y la misma otra vez (200). «prueba» con UN 503: la misma al segundo (200). «tonada» -> 429 (60 s, con la cuota): despues, NINGUNA peticion mas
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(borra 13 8),$(escribe 14.5 tema),$(borra 19 4),$(escribe 20 prueba),$(borra 25 6),$(escribe 26 tonada),$(borra 31 7),$(escribe 32 mentira)" 38 ROCOLA_OS=1
+    a="$W/$e/api/peticiones.txt"
+    ( t=0; paso() { until grep -q "$1" "$a" 2>/dev/null || [ $t -gt 450 ]; do sleep 0.1; t=$((t + 1)); done; }
+      paso ' 200 q=inventad$'; control vence; paso ' 200 q=tema$'; control 5xx?n=1; paso ' 200 q=prueba$'; control "429?seg=60&cuota=1" ) &
+    espera $e; o="$W/$e"
+    grep -v '/img/' "$a" | sed 's/^/   /' | head -24
+    si "fallos2: sale con 0" test "$(cat $o/salio)" = 0
+    # (con la maquina cargada las teclas se atrasan y la pregunta puede salir con «tem» y no «tema»: se compara la pregunta que dio 401 con la que se repite, sin atar el nombre)
+    q401=$(grep -v '/img/' "$a" | grep ' 401 q=' | head -1 | sed 's/.* q=//')
+    si "fallos2: 401 con la llave vencida ($q401) -> otra llave -> la misma otra vez, 200" bash -c "[ -n '$q401' ] && grep -v '/img/' '$a' | grep -A2 ' 401 q=$q401\$' | tr '\n' '|' | grep -q \"POST /api/token basic 200|GET /v1/search app 200 q=$q401|\" && [ \$(grep -c 'POST /api/token basic 200' '$a') = 2 ]"
+    q503=$(grep -v '/img/' "$a" | grep ' 503 q=' | head -1 | sed 's/.* q=//')
+    si "fallos2: 503 ($q503) -> la misma otra vez al segundo, 200" bash -c "[ -n '$q503' ] && grep -v '/img/' '$a' | grep -A1 ' 503 q=$q503\$' | tail -1 | grep -q ' 200 q=$q503\$'"
+    si "fallos2: 429 una vez (tonada), y despues NINGUNA peticion mas a /v1 (mentira no pregunta)" bash -c "[ \$(grep -c ' 429 ' '$a') = 1 ] && grep ' /v1/' '$a' | tail -1 | grep -q ' 429 q=tonada\$'"
+    si "fallos2: «Spotify frena» en la bitacora, con la cuota" bash -c "grep -q 'Spotify frena (429): no se le pregunta nada en 60 s (QUOTA_EXCEEDED' '$d/rocola_os_bitacora.txt'"
+    si "fallos2: el estado dice api=frena (y frena_s con la cuota)" bash -c "grep -qx 'api=frena' '$o/run/rocola-xp/spotify/catalogo' && grep -qE '^frena_s=[0-9]+ cuota\$' '$o/run/rocola-xp/spotify/catalogo'"
+    si "fallos2: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
+  prohibido)
+    # C4 (a), UN 403 FIJO EN /v1/search NO SE PREGUNTA UNA Y OTRA VEZ (2-12-2026): la app bloqueada (o sin permiso) contesta 403 a toda busqueda, siempre. Antes cada busqueda mandaba otra
+    # peticion, para siempre; ahora el primer 403 pone el freno corto (15 s, creciente: 30 s, 1 min... hasta 5), el estado dice api=falla y lo que se escribe mientras dura no pregunta nada.
+    # Pasado el plazo sale UNA de prueba (otra vez 403: el plazo se duplica). «inventad» (403, freno), «tema» y «prueba» a los 4 y 8 s (nada), «tonada» a los 30 s (la prueba)
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "prohibido?ruta=search"
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(borra 14 8),$(escribe 15 tema),$(borra 19 4),$(escribe 20 prueba),$(borra 31 6),$(escribe 32 tonada),$(borra 36 7),$(escribe 37 mentira)" 44 ROCOLA_OS=1
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; est="$o/run/rocola-xp/spotify/catalogo"
+    grep '/v1/search' "$a" | sed 's/^/   /'
+    si "prohibido: sale con 0" test "$(cat $o/salio)" = 0
+    si "prohibido: el primer 403 (de lo que se alcanzo a preguntar de «inventad») y NADA mas mientras dura el freno: «tema» y «prueba» no preguntaron" bash -c "grep '/v1/search' '$a' | head -1 | grep -qE ' 403 q=inv' && ! grep -q ' q=tem' '$a' && ! grep -q ' q=prue' '$a'"
+    si "prohibido: pasado el plazo sale UNA de prueba (tonada: tambien 403), y la siguiente (mentira) ya no ($(grep -c '/v1/search' $a) preguntas en total)" bash -c "[ \$(grep -c '/v1/search' '$a') = 2 ] && grep '/v1/search' '$a' | tail -1 | grep -q ' 403 q=tonada\$'"
+    si "prohibido: el estado dice api=falla" bash -c "grep -qx 'api=falla' '$est' || grep -qx 'api=sin_red' '$est' && grep -q '403' '$d/rocola_os_bitacora.txt'"
+    si "prohibido: la bitacora dice el 403 y el freno, una sola vez cada uno" bash -c "[ \$(grep -c 'Spotify contesta 403 a lo publico' '$d/rocola_os_bitacora.txt') = 1 ]" ;;
+  llaverechazada)
+    # C4 (b) y (c), LA LLAVE RECHAZADA NO PARPADEA Y CADUCA (2-12-2026): el servidor de llaves contesta 400 (un fallo pasajero: invalid_client) a la primera. «inventad» -> sin llave
+    # (400): la llave queda como rechazada; «tema» a los 4 s: ni otra peticion de llave (antes tampoco) ni las casillas «Buscando en Spotify» (antes parpadeaban 400 ms en cada
+    # busqueda). A los 10 s (aqui acortado: ROCOLA_SPOTIFY_RECHAZADA_MS=8000) la rocola vuelve a probar: el servidor ya contesta bien y Spotify vuelve a funcionar («tonada» a los 22 s)
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "token400?n=1"
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(borra 14 8),$(escribe 15 tema),$(borra 22 4),$(escribe 23 tonada)" 32 ROCOLA_OS=1 ROCOLA_SPOTIFY_RECHAZADA_MS=8000 ROCOLA_CAPTURA="$(cap 16.3 llave-rechazada-sin-casillas)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; ca="${CAPTURAS:-$W}"
+    ZX=524; ZY=152; ZW=478; ZH=465
+    grep -v '/img/' "$a" | sed 's/^/   /' | head
+    v=$(colores "$ca/llave-rechazada-sin-casillas.png" 47 124 97 $ZX $ZY $ZW $ZH)
+    echo "   puntos verdes de casillas con la llave rechazada: $v"
+    si "llaverechazada: sale con 0" test "$(cat $o/salio)" = 0
+    si "llaverechazada: UNA llave rechazada (400) y ninguna otra peticion de llave ni busqueda mientras dura" bash -c "grep -v '/img/' '$a' | head -1 | grep -q 'POST /api/token basic 400' && ! grep -q ' q=tema\$' '$a'"
+    si "llaverechazada: con la llave rechazada no se ensenan las casillas «Buscando en Spotify» ($v puntos verdes)" test "$v" -lt 600
+    si "llaverechazada: pasado el plazo se vuelve a probar y Spotify funciona (tonada, 200)" bash -c "grep '/v1/search' '$a' | tail -1 | grep -q ' 200 q=tonada\$'" ;;
+  discolargo)
+    # C6, UN DISCO LARGO SIN SU 2.a PAGINA NO QUEDA COMO COMPLETO (2-12-2026): «sesenta» da el disco de 60 canciones (la API da 50 y la 2.a pagina aparte). Dos 503 seguidos en la 2.a pagina
+    # (la peticion y su reintento): el disco se abre con las 50 que llegaron, pero NO se queda en memoria como completo ni se guarda. REGRESAR y abrirlo otra vez (a los 17 s, pasado el
+    # freno de los 5xx): se vuelve a pedir el disco y su 2.a pagina, que ahora llega
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "tracks503?n=2"
+    abre $e "$d" "$BASE,$(escribe 9.5 sesenta),$(derechas 13.5 14),16:37,16.5:13,17.5:27,35:13" 42 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 21 discolargo-50),$(cap 40 discolargo-60)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
+    grep -E 'albums' "$a" | sed 's/^/   /'
+    si "discolargo: sale con 0" test "$(cat $o/salio)" = 0
+    si "discolargo: la 2.a pagina (/tracks) dio 503 dos veces y despues llego (200): se volvio a pedir al abrirlo otra vez" bash -c "[ \$(grep -c 'albums/dis999/tracks app 503' '$a') = 2 ] && [ \$(grep -c 'albums/dis999/tracks app 200' '$a') = 1 ]"
+    si "discolargo: el disco se pidio dos veces (la 1.a quedo marcada incompleta; la 2.a llego entera)" test "$(grep -c 'GET /v1/albums/dis999 app 200' $a)" = 2
+    si "discolargo: la bitacora dice que llego sin su segunda pagina" contiene "$d/rocola_os_bitacora.txt" "llego sin su segunda pagina" ;;
+  portadacalla)
+    # C3, UNA PORTADA QUE SE QUEDA CALLADA A MEDIO CUERPO NO CUELGA UN HILO PARA SIEMPRE (2-12-2026): las primeras 6 portadas que pide la rocola mandan sus cabeceras y 1 KB y se
+    # quedan calladas 40 s (la red que se cae a medio cuerpo). Antes los 6 hilos de portadas se quedaban esperando (el Read no tenia tiempo) y ninguna otra se bajaba; ahora la bajada
+    # entera tiene su tiempo (aqui 2,5 s: ROCOLA_SPOTIFY_PORTADA_TOPE_MS) y se cuenta como fallo de red (otra vez a los 15 s). «tema»: las portadas de sus tarjetas
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "imgcalla?n=6"
+    abre $e "$d" "$BASE,$(escribe 9.5 tema)" 34 ROCOLA_OS=1 ROCOLA_SPOTIFY_PORTADA_TOPE_MS=2500
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
+    n=$(grep ' /img/' "$a" | awk '{print $2}' | sort -u | wc -l); f=$(ls $o/run/rocola-xp/spotify/portadas 2>/dev/null | grep -c 'jpg$')
+    echo "   portadas pedidas distintas: $n; en /run: $f"
+    si "portadacalla: sale con 0" test "$(cat $o/salio)" = 0
+    si "portadacalla: las primeras 6 se quedaron calladas y los hilos SE LIBERARON: se pidieron mas de 6 portadas distintas ($n) y estan en /run ($f)" bash -c "[ $n -gt 6 ] && [ $f -ge $n ]"
+    si "portadacalla: la bitacora dice que una portada no se bajo (una sola vez el mismo renglon)" bash -c "[ \$(grep -c 'una portada no se bajo' '$d/rocola_os_bitacora.txt') -ge 1 ]" ;;
+  paredrapida)
+    # C1, RECORRER UNA PARED NO PIDE UN DISCO POR CADA CASILLA (2-12-2026): la de Banda Interminable (40 discos) recorrida con la eleccion cada 700 ms (cada disco se queda elegido mas de
+    # los 0,6 s de g52): antes cada uno pedia su /v1/albums (unas 60 por minuto); ahora, como mucho una cada 3 s y 6 por pared. Abrir un disco de verdad (PONER) sigue pidiendolo al
+    # momento: al final se abre el que quede elegido
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
+    r=$(for i in $(seq 0 19); do printf ',%s:39' "$(echo "21 + $i * 0.7" | bc)"; done)
+    abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13$r,36:13" 42 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 40 pared-recorrida-disco-abierto)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
+    na=$(grep -c 'GET /v1/albums/dis5' "$a"); echo "   discos pedidos (/v1/albums/dis5xx): $na"; grep 'GET /v1/albums/' "$a" | sed 's/^/   /' | head -12
+    si "paredrapida: sale con 0" test "$(cat $o/salio)" = 0
+    si "paredrapida: recorrida 14 s a 0,7 s por casilla, se pidieron pocos discos ($na; antes unos 19), no mas de 6 por pared mas el que se abrio con PONER" test "$na" -le 7
+    si "paredrapida: pero se pidio alguno (la ficha no se quedo siempre en «0 canciones»: $na)" test "$na" -ge 2
+    ;;
   esac
 done
 

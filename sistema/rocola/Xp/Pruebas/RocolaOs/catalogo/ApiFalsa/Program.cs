@@ -35,6 +35,10 @@
 //   (pared-generos) search con q=album:"NOMBRE" artist:"ARTISTA" (type=album): un disco con ese nombre (id «catb...»); si el nombre dice
 //                                            «Sin Spotify», ninguno
 //   (27-11-2026) GET /control/nuevas   datos aparte para las mejoras de Spotify del 27-11 (repetidas, ediciones, «Canciones de» filtrado): ver InventaNuevas
+//   (2-12-2026, paquete C de la revision de Spotify) GET /control/prohibido?ruta=search   todo lo de /v1/search (o la ruta que se diga) da 403 hasta /control/permitido
+//   (2-12-2026) GET /control/token400?n=N      los siguientes N POST /api/token dan 400 (invalid_client: el servidor de llaves, un 400 pasajero)
+//   (2-12-2026) GET /control/tracks503?n=N     las siguientes N peticiones a /v1/albums/ID/tracks (la 2.a pagina de un disco largo) dan 503; lo demas bien
+//   (2-12-2026) GET /control/imgcalla?n=N      las siguientes N portadas (/img/) mandan las cabeceras y 1 KB del cuerpo y se quedan calladas (40 s): la red que se cae a medio cuerpo
 //   (rapido-spotify, para MEDIR) GET /control/imglento?ms=N    cada portada de Spotify (/img/) tarda N ms mas
 //   (rapido-spotify) GET /control/llavelento?ms=N               cada POST /api/token tarda N ms mas
 //   (rapido-spotify) GET /control/conexion?ms=N                 la PRIMERA peticion de cada conexion nueva (otro puerto de origen) tarda
@@ -73,6 +77,7 @@ internal static class ApiFalsa
     static readonly object cerrojo = new object();
     // (rapido-spotify) la latencia de las portadas de Spotify, de las llaves y de abrir una conexion; y cuando llego cada peticion
     static int imgLento, llaveLento, conexionMs;
+    static int token400, tracks503, imgCalla; static string prohibido = "";   // (2-12-2026, paquete C)
     static readonly HashSet<string> conexiones = new HashSet<string>(StringComparer.Ordinal);
     [ThreadStatic] static long llegoMs;
     [ThreadStatic] static bool nuevaConexion;
@@ -251,6 +256,11 @@ internal static class ApiFalsa
                 else if (ruta == "/control/imglento") imgLento = int.Parse(q["ms"] ?? "0", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/llavelento") llaveLento = int.Parse(q["ms"] ?? "0", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/conexion") conexionMs = int.Parse(q["ms"] ?? "0", CultureInfo.InvariantCulture);
+                else if (ruta == "/control/prohibido") prohibido = q["ruta"] ?? "search";
+                else if (ruta == "/control/permitido") prohibido = "";
+                else if (ruta == "/control/token400") token400 = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
+                else if (ruta == "/control/tracks503") tracks503 = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
+                else if (ruta == "/control/imgcalla") imgCalla = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
             }
             Contesta(c, 200, "{}", ctype, null, extra); return;
         }
@@ -260,7 +270,21 @@ internal static class ApiFalsa
             if (falla) { Apunta(c, ruta, "img", 503); Contesta(c, 503, "{}", ctype, null, extra); return; }
         }
         if (ruta.StartsWith("/img/", StringComparison.Ordinal)) { int il; lock (cerrojo) il = imgLento; if (il > 0) Thread.Sleep(il); }
-        if (ruta.StartsWith("/img/", StringComparison.Ordinal)) { binario = Portada(Path.GetFileNameWithoutExtension(ruta)); ctype = "image/jpeg"; cuerpo = null; Apunta(c, ruta, "img", 200); Contesta(c, 200, null, ctype, binario, extra); return; }
+        if (ruta.StartsWith("/img/", StringComparison.Ordinal))
+        {
+            binario = Portada(Path.GetFileNameWithoutExtension(ruta)); ctype = "image/jpeg"; cuerpo = null;
+            bool calla; lock (cerrojo) { calla = imgCalla > 0; if (calla) imgCalla--; }
+            if (calla)
+            {   // (2-12-2026) dice que manda todo el JPEG, manda 1 KB y se queda callado 40 s (la conexion que se cae a medio cuerpo)
+                Apunta(c, ruta, "img", 200);
+                c.Response.StatusCode = 200; c.Response.ContentType = ctype; c.Response.ContentLength64 = binario.Length;
+                c.Response.OutputStream.Write(binario, 0, Math.Min(1024, binario.Length)); c.Response.OutputStream.Flush();
+                Thread.Sleep(40000);
+                try { c.Response.Abort(); } catch { }
+                return;
+            }
+            Apunta(c, ruta, "img", 200); Contesta(c, 200, null, ctype, binario, extra); return;
+        }
         if (ruta.StartsWith("/catalogo/", StringComparison.Ordinal))
         {
             string dir = Environment.GetEnvironmentVariable("API_CATALOGO");
@@ -284,6 +308,8 @@ internal static class ApiFalsa
             { int ll; lock (cerrojo) ll = llaveLento; if (ll > 0) Thread.Sleep(ll); }
             string form; using (StreamReader r = new StreamReader(c.Request.InputStream)) form = r.ReadToEnd();
             var f = System.Web.HttpUtility.ParseQueryString(form);
+            bool de400; lock (cerrojo) { de400 = token400 > 0; if (de400) token400--; }
+            if (de400) { Apunta(c, ruta, "basic", 400); Contesta(c, 400, "{\"error\":\"invalid_client\",\"error_description\":\"Invalid client\"}", ctype, null, extra); return; }
             string esperado = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(clientId + ":" + secreto));
             // (la de la cuenta se renueva como PKCE: sin Authorization y con client_id en el cuerpo; o como Authorization Code, con el secreto)
             bool pkce = auth.Length == 0 && f["grant_type"] == "refresh_token" && f["client_id"] == clientId;
@@ -313,6 +339,8 @@ internal static class ApiFalsa
                 return;
             }
             if (n5xx > 0) { n5xx--; Apunta(c, ruta, tipoLlave, 503); Contesta(c, 503, "{\"error\":{\"status\":503,\"message\":\"Service unavailable\"}}", ctype, null, extra); return; }
+            if (prohibido.Length > 0 && ruta.StartsWith("/v1/" + prohibido, StringComparison.Ordinal)) { Apunta(c, ruta, tipoLlave, 403); Contesta(c, 403, "{\"error\":{\"status\":403,\"message\":\"Forbidden\"}}", ctype, null, extra); return; }
+            if (tracks503 > 0 && ruta.StartsWith("/v1/albums/", StringComparison.Ordinal) && ruta.EndsWith("/tracks", StringComparison.Ordinal)) { tracks503--; Apunta(c, ruta, tipoLlave, 503); Contesta(c, 503, "{\"error\":{\"status\":503,\"message\":\"Service unavailable\"}}", ctype, null, extra); return; }
         }
         int espera; lock (cerrojo) espera = lento;
         if (espera > 0) Thread.Sleep(espera);
