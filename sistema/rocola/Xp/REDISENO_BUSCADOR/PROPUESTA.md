@@ -190,6 +190,15 @@ Todo da LO MISMO que antes (lo que se ve, el orden de los resultados y lo que se
   Con la API bien, como siempre. Escena `sugsinred` (catálogo): con la API arriba el panel corrige «los imbentados»; se cae la API y ya no.
 - **R6, las búsquedas guardadas al arrancar.** Se leen, se aprenden y se sueltan de una en una (`BusquedasGuardadas(max, cada)`): de las 1 500 (17,3 MB vivos
   si se leían todas) solo hay una viva a la vez. El índice que queda es el mismo; el diccionario puede guardar de una en una hasta su holgura (2 000) más de lo más viejo antes de podarse.
+- En NativeAOT (16,7 MB, sin avisos de IL ni de AOT): `--prueba-buscador2` 174 y `--prueba-buscador-spotify` 30 (con su carpeta de memoria) bien, y la escena `quieto` da los mismos bytes
+  (0 diferencias en 42 y 39 comparaciones) con la imagen entera en 1,15 ms (1024x768) y 1,60 ms (1920x1080) contra el panel solo en 0,49 y 0,51 ms.
+- Baterías con el programa final (JIT, 4 núcleos, máquina cargada): `sugerencias.sh` 40 bien (32 de antes y 8 de `quieto`), `buscador2/prueba.sh` 219 (174 de la orden y 45 de las escenas),
+  `catalogo` `espera espera1080 viejo artistaspot` 30, `sugsinred` 4 (con el programa de antes falla la última: sigue corrigiendo con la API caída), `asistente` 29, `--prueba-unica` 398.
+  `catalogo cargando`: 6 de 7; la que falla (`tarjetas`, puntos oscuros de la espera por 6 contra los de los resultados) cae por 100 puntos de 105 000 y también falla 2 de 3
+  veces con el programa de antes. Capturas de las escenas semana, completa, corrige, ratón y grande comparadas con las del programa de antes: lo que difiere (el cielo animado y la
+  pieza de la tecla elegida, que respira) es del mismo tamaño que entre dos corridas del programa de antes. Sin probar: la subida a la tarjeta (el tiempo que ahorra), el arnés
+  `VistasBuscadorPortadas` (necesita la referencia congelada, que no está en esta máquina; con el código de antes y el de ahora salen las mismas 62 líneas antes de que falle igual),
+  nada en el A4 ni en el A10.
 - Pruebas: `--prueba-buscador2` 174 bien (159 + 15 nuevas: R2, R3, R4, R5), `--prueba-buscador-spotify` con su carpeta de memoria (R6), escena `quieto` de
   `sugerencias.sh` (los bytes, a las dos medidas) y escena `sugsinred` de `catalogo`. Sin probar: la subida a la tarjeta (el tiempo ahorrado ahí), nada en el A4 ni en el A10.
 
