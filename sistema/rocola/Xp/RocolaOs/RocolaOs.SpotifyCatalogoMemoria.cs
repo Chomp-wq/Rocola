@@ -73,6 +73,9 @@ namespace Rocola
             return DatosGrandes.Ruta(Subcarpeta);
         }
         internal static bool Activa { get { return DatosGrandes.EnDiscoAparte; } }
+        internal static string CarpetaDePrueba { get { return DatosGrandes.Ruta(Subcarpeta); } }
+        internal static Func<DateTime> AhoraUtc = delegate { return DateTime.UtcNow; };   // (las pruebas ponen un reloj malo)
+        internal static bool RelojBueno { get { return AhoraUtc().Year >= 2026; } }
 
         private static string Archivo(string carpeta, string tipo, string clave)
         {
@@ -170,6 +173,7 @@ namespace Rocola
         private static List<string[]> Lee(string tipo, string clave, bool viejo) { double h; return Lee(tipo, clave, viejo, out h); }
         private static List<string[]> Lee(string tipo, string clave, bool viejo, out double horasDeVida)
         {
+            horasDeVida = 0;
             try
             {
                 string carpeta = Carpeta();
@@ -179,6 +183,7 @@ namespace Rocola
                 if (!fi.Exists) { lock (cerrojo) fallos++; return null; }
                 double horas = (DateTime.UtcNow - fi.LastWriteTimeUtc).TotalHours, vale = CaducaHoras(tipo);
                 if (horas < 0) horas = 0;
+                horasDeVida = horas;
                 if (horas > vale && (!viejo || horas > vale * VencidoVecesMax)) { lock (cerrojo) fallos++; return null; }
                 string[] ls = File.ReadAllLines(ruta, Encoding.UTF8);
                 if (ls.Length < 1 || ls[0] != "v1\t" + Esc(clave)) { lock (cerrojo) fallos++; if (ls.Length < 1 || !ls[0].StartsWith("v1\t", StringComparison.Ordinal)) TryBorra(ruta); return null; }
@@ -198,7 +203,7 @@ namespace Rocola
                 lock (cerrojo) { if (horas > vale) aciertosVencidos++; else aciertos++; }
                 return r;
             }
-            catch (Exception ex) { RocolaOs.Apunta("spotify_catalogo", "memoria en disco: no se pudo leer (" + ex.GetType().Name + ")"); return null; }
+            catch (Exception ex) { RocolaOsSpotifyCatalogoApi.ApuntaCallado("memoria en disco: no se pudo leer (" + ex.GetType().Name + ")"); return null; }
         }
         private static void TryBorra(string ruta) { try { File.Delete(ruta); } catch { } }
 
@@ -334,14 +339,14 @@ namespace Rocola
         internal static void Limpia()
         {
             long ahora = Environment.TickCount64;
+            // (2-12-2026, C13) con el reloj del equipo mal (sin pila, 1970) las fechas de los archivos parecen otras y Limpia borraria todo lo guardado: sin hora de verdad no se limpia
+            // (no gasta el plazo de 6 h: en cuanto el reloj este bien, la siguiente vez limpia; la cache es solo cache, pero cada busqueda guardada ahorra cuota)
+            if (!RelojBueno) { RocolaOsSpotifyCatalogoApi.ApuntaCallado("memoria en disco: el reloj del equipo esta mal (antes de 2026): no se limpia la cache"); return; }
             lock (cerrojo) { if (ahora - ultimaLimpieza < LimpiaCadaMs) return; ultimaLimpieza = ahora; }
             try
             {
                 if (!DatosGrandes.EnDiscoAparte) return;
                 string carpeta = DatosGrandes.Ruta(Subcarpeta);
-            // (2-12-2026, C13) con el reloj del equipo mal (sin pila, 1970) las fechas de los archivos parecen otras y Limpia borraria todo lo guardado: sin hora de verdad no se limpia
-            // (no gasta el plazo de 6 h: en cuanto el reloj este bien, la siguiente vez limpia; la cache es solo cache, pero cada busqueda guardada ahorra cuota)
-            if (!RelojBueno) { RocolaOsSpotifyCatalogoApi.ApuntaCallado("memoria en disco: el reloj del equipo esta mal (antes de 2026): no se limpia la cache"); return; }
                 if (!Directory.Exists(carpeta)) { lock (cerrojo) { totalBytes = 0; totalArchivos = 0; } return; }
                 List<FileInfo> l = new List<FileInfo>();
                 long suma = 0; int quitadas = 0;

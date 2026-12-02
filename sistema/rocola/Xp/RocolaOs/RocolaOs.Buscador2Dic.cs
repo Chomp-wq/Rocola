@@ -150,14 +150,20 @@ namespace Rocola
                 long ahora = Reloj();
                 lock (cerrojoA)
                 {
-                    foreach (B2Aprendido x in nombres)
+                    foreach (KeyValuePair<B2Aprendido[], long> lote in lotes)
                     {
-                        if (string.IsNullOrWhiteSpace(x.Nombre)) continue;
-                        int tipo = x.Tipo < 0 ? 0 : x.Tipo > 2 ? 2 : x.Tipo;
-                        string k = tipo + "|" + MotorBusqueda.Normaliza(x.Nombre) + "|" + (tipo == 0 ? "" : MotorBusqueda.Normaliza(x.De ?? ""));
-                        Ap p;
-                        if (!aprendido.TryGetValue(k, out p)) { p = new Ap(); aprendido[k] = p; }
-                        p.A = new B2Aprendido { Tipo = tipo, Nombre = x.Nombre.Trim(), De = x.De == null ? null : x.De.Trim(), Disco = x.Disco }; p.Ticks = ahora;
+                        if (lote.Key == null) continue;
+                        long cuando = ahora - Math.Max(0L, lote.Value);
+                        foreach (B2Aprendido x in lote.Key)
+                        {
+                            if (string.IsNullOrWhiteSpace(x.Nombre)) continue;
+                            int tipo = x.Tipo < 0 ? 0 : x.Tipo > 2 ? 2 : x.Tipo;
+                            string k = tipo + "|" + MotorBusqueda.Normaliza(x.Nombre) + "|" + (tipo == 0 ? "" : MotorBusqueda.Normaliza(x.De ?? ""));
+                            Ap p;
+                            if (!aprendido.TryGetValue(k, out p)) { p = new Ap(); aprendido[k] = p; }
+                            else if (p.Ticks > cuando) continue;   // (lo mas nuevo que se sabe de ese nombre manda)
+                            p.A = new B2Aprendido { Tipo = tipo, Nombre = x.Nombre.Trim(), De = x.De == null ? null : x.De.Trim(), Disco = x.Disco }; p.Ticks = cuando;
+                        }
                     }
                     if (aprendido.Count > MaxAprendidos + HolguraAprendidos)
                     {   // (C11) solo al pasar del tope y su holgura: lo mas viejo sale primero, hasta quedar en el tope (antes, con mas de 20 000, CADA Aprende copiaba y ordenaba todo)
@@ -205,12 +211,16 @@ namespace Rocola
             {
                 long limite = Reloj() - VidaAprendido.Ticks;
                 List<string> viejos = null;
+                List<Ap> vivos = new List<Ap>(aprendido.Count);
                 foreach (KeyValuePair<string, Ap> kv in aprendido)
                 {
                     if (kv.Value.Ticks < limite) { if (viejos == null) viejos = new List<string>(); viejos.Add(kv.Key); }
-                    else l.Add(kv.Value.A);
+                    else vivos.Add(kv.Value);
                 }
                 if (viejos != null) foreach (string k in viejos) aprendido.Remove(k);
+                // (C11) al indice entran como mucho MaxAprendidos: los mas nuevos (el diccionario puede llevar hasta HolguraAprendidos de mas antes de podarse)
+                if (vivos.Count > MaxAprendidos) { vivos.Sort(delegate (Ap x, Ap y) { return y.Ticks.CompareTo(x.Ticks); }); vivos.RemoveRange(MaxAprendidos, vivos.Count - MaxAprendidos); }
+                foreach (Ap v in vivos) l.Add(v.A);
                 aprSucio = false;
             }
             if (l.Count == 0) { RocolaOsBuscador2.PonAprendido(null); return; }
@@ -218,9 +228,6 @@ namespace Rocola
             for (int i = 0; i < l.Count; i++)
             {
                 B2Aprendido x = l[i];
-                // (C11) al indice entran como mucho MaxAprendidos: los mas nuevos (el diccionario puede llevar hasta HolguraAprendidos de mas antes de podarse)
-                if (vivos.Count > MaxAprendidos) { vivos.Sort(delegate (Ap x, Ap y) { return y.Ticks.CompareTo(x.Ticks); }); vivos.RemoveRange(MaxAprendidos, vivos.Count - MaxAprendidos); }
-                foreach (Ap v in vivos) l.Add(v.A);
                 string f0 = MotorBusqueda.Normaliza(x.Nombre);
                 if (f0.Length == 0) continue;
                 a.Agrega(x.Tipo, 40f, false, f0, x.Tipo == 0 ? null : MotorBusqueda.Normaliza(x.De ?? ""), x.Tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null, null);

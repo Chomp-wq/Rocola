@@ -101,8 +101,6 @@ namespace Rocola
             if (abierto && !rocolaOsSpBuscadorAntes && RocolaOsSpotifyCatalogoVa) RocolaOsSpotifyCatalogoRecorta();   // (A8: como mucho una vez por hora)
             if (!abierto && rocolaOsSpBuscadorAntes) RocolaOsSpotifyCatalogoPoda();   // (C9) a la hora de cerrarse el buscador tras estar abierto, y con su propio plazo de una hora
             rocolaOsSpBuscadorAntes = abierto;
-            RocolaOsSpotifyCatalogoMiraTarjeta(abierto);
-            RocolaOsParedCasillasAlDia();   // (BUSCAR y AYUDA fuera de las paredes del buscador: RocolaOs.ParedLetrero.cs)
             // (2-12-2026, C2 y C7) con el buscador CERRADO: lo pendiente no se pregunta (la busqueda que faltaba por salir gastaba cuota que nadie mira), una respuesta que llegue ya no
             // pisa nada (la consulta se olvida: si se reabre el buscador, o se elige un atajo, no salen resultados fantasma) y las casillas «Buscando en Spotify» no se quedan
             // puestas en la bandera (el atajo de despues decia «N resultados · y Spotify…»). Abierto, con un atajo puesto o sin nada escrito, las casillas tampoco tienen que seguir
@@ -112,6 +110,8 @@ namespace Rocola
                 rocolaOsSpTeclaUlt = int.MinValue;   // (C12) la proxima tecla es la primera del buscador: sin otra de la que medir el ritmo
             }
             else if (rocolaOsSpReservando && searchOverlay != null && (searchOverlay.ModoAtajo != null || string.IsNullOrEmpty(searchOverlay.Escrito))) RocolaOsSpPonReservando(false);
+            RocolaOsSpotifyCatalogoMiraTarjeta(abierto);
+            RocolaOsParedCasillasAlDia();   // (BUSCAR y AYUDA fuera de las paredes del buscador: RocolaOs.ParedLetrero.cs)
         }
         // (rapido-spotify) LA TARJETA DE SPOTIFY EN QUE SE QUEDA EL BUSCADOR (dos latidos seguidos en la misma: 1 a 2 s), como g52 en la pared: lo
         // que abriria PONER se pide ya, para que al pulsarlo se abra al momento. Un disco: sus canciones (1 peticion, la misma que haria al
@@ -119,12 +119,12 @@ namespace Rocola
         // la 2a: las mismas que al abrirla).
         // Lo contestado se queda en la memoria de la sesion como siempre (abrirlo despues: 0 peticiones). Para la cuota: solo lo que alguien esta
         // mirando, una tarjeta como mucho cada 3 s, cada una una vez, nada con 429 ni sin la llave.
-        private SearchItem rocolaOsSpTarjetaMirada;
         // (2-12-2026, C1) el freno de los discos que se quedan elegidos en una pared (g52): separacion y tope por pared abierta
         internal const int RocolaOsSpElegidoSeparacionMs = 3000, RocolaOsSpElegidoTope = 6;
         internal static long RocolaOsSpElegidosPedidos;   // (las pruebas y el estado) cuantas veces se pidio un disco por quedarse elegido
         private long rocolaOsSpUltimoElegidoMs = long.MinValue / 2;
         private object rocolaOsSpPrevistosDe; private int rocolaOsSpPrevistosEnPared;
+        private SearchItem rocolaOsSpTarjetaMirada;
         private HashSet<Album> rocolaOsSpTarjetasAdelantadas;
         private long rocolaOsSpUltimoAdelantoMs = long.MinValue / 2;
         internal static long RocolaOsSpAdelantadas;
@@ -251,13 +251,13 @@ namespace Rocola
             if (!rocolaOsSpEspera || gen != rocolaOsSpGen) return;
             rocolaOsSpEspera = false;
             if (!searchOpen || rocolaOsSpXp == null) return;
+            if (searchOverlay == null || string.IsNullOrEmpty(searchOverlay.Escrito) || searchOverlay.ModoAtajo != null) return;   // (2-12-2026, C2) un atajo o el buscador vacio: no se les pisa la lista
             RocolaOsSpotifyCatalogoPoneResultados(rocolaOsSpXp, (lastMatches != null ? lastMatches.Count : 0) + rocolaOsLetrasMetidas);
         }
         // cambia la lista del buscador sin perder la tarjeta elegida si alguien andaba entre los resultados
         private void RocolaOsSpotifyCatalogoPoneResultados(List<SearchItem> m, int cuenta)
         {
             List<SearchItem> antes = searchOverlay.Results;
-            if (searchOverlay == null || string.IsNullOrEmpty(searchOverlay.Escrito) || searchOverlay.ModoAtajo != null) return;   // (2-12-2026, C2) un atajo o el buscador vacio: no se les pisa la lista
             if (searchOverlay.FocusResults && antes != null && searchOverlay.SelResult >= 0 && searchOverlay.SelResult < antes.Count)
             {
                 int n = m.IndexOf(antes[searchOverlay.SelResult]);
@@ -288,27 +288,27 @@ namespace Rocola
         {
             if (rocolaOsSpNuevo)   // (buscador nuevo: RocolaOs.BuscadorEspera.cs) las casillas reservadas se llenan, o se van si Spotify fallo
             {
-                if (b == null && error != null && error != "sin_llave" && error != RocolaOsSpotifyCatalogoApi.ErrorSinRedEspera) RocolaOsSpotifyCatalogoApi.ApuntaCallado("busqueda sin respuesta: " + error);
+                if (b == null && error != null && error != "sin_llave" && error != RocolaOsSpotifyCatalogoApi.ErrorSinRedEspera && error != RocolaOsSpotifyCatalogoApi.Dejada) RocolaOsSpotifyCatalogoApi.ApuntaCallado("busqueda sin respuesta: " + error);
                 RocolaOsSpLlego2(q, b, error);
                 return;
             }
             if (b == null)
             {
                 // (sin red, la API caida o frenando, esto saldria en cada cosa escrita: el mismo renglon, una vez cada 10 minutos)
-                if (error != null && error != "sin_llave" && error != RocolaOsSpotifyCatalogoApi.ErrorSinRedEspera) RocolaOsSpotifyCatalogoApi.ApuntaCallado("busqueda sin respuesta: " + error);   // (A3: la espera de «sin red» ya se apunto con su primer fallo)
+                if (error != null && error != "sin_llave" && error != RocolaOsSpotifyCatalogoApi.ErrorSinRedEspera && error != RocolaOsSpotifyCatalogoApi.Dejada) RocolaOsSpotifyCatalogoApi.ApuntaCallado("busqueda sin respuesta: " + error);   // (A3: la espera de «sin red» ya se apunto con su primer fallo)
                 if (rocolaOsSpConsulta == q) RocolaOsSpotifyCatalogoSueltaLocal(rocolaOsSpGen);   // (23-11-2026) fallo: lo local ya, sin esperar los 2 s
                 return;
             }
             if (!searchOpen || rocolaOsSpConsulta != q || rocolaOsSpXp == null) return;   // ya se escribio otra cosa (o se cerro)
+            // (2-12-2026, C2) ni con un atajo puesto («Lo mas pedido hoy»...: no pasa por RecomputeResults, la consulta sigue siendo la de antes) ni con el buscador vacio
+            // (cerrado y vuelto a abrir): lo que llega tarde no pisa la lista de otra cosa
+            if (searchOverlay == null || string.IsNullOrEmpty(searchOverlay.Escrito) || searchOverlay.ModoAtajo != null) { rocolaOsSpEspera = false; return; }
             rocolaOsSpEspera = false;
             List<SearchItem> m = RocolaOsSpotifyCatalogoMezcla(rocolaOsSpXp, b);
             // quien ya andaba entre los resultados no pierde su sitio: lo de Spotify entra debajo de las primeras de XP
             RocolaOsSpotifyCatalogoPoneResultados(m, (lastMatches != null ? lastMatches.Count : 0) + rocolaOsLetrasMetidas + m.Count - rocolaOsSpXp.Count);   // (la casilla dice cuantos hay, con los de Spotify)
             RocolaOsSpotifyCatalogoApi.PideEstado();
         }
-            // (2-12-2026, C2) ni con un atajo puesto («Lo mas pedido hoy»...: no pasa por RecomputeResults, la consulta sigue siendo la de antes) ni con el buscador vacio
-            // (cerrado y vuelto a abrir): lo que llega tarde no pisa la lista de otra cosa
-            if (searchOverlay == null || string.IsNullOrEmpty(searchOverlay.Escrito) || searchOverlay.ModoAtajo != null) { rocolaOsSpEspera = false; return; }
         // (27-11-2026, «sin repetidas en el buscador») ¿la cancion de Spotify es la MISMA GRABACION de alguna TUYA que XP ya puso en los resultados?
         // Entonces sale una sola vez, la tuya. La misma idea que el «no repetir» de la cola (RocolaOs.SpotifyRepetida.cs): la pareja de la sustitucion
         // invisible, o titulo base, marcas de version, artista principal y duracion a 3 s. Solo se miran las tuyas que ya estan en la lista de XP.
@@ -651,6 +651,13 @@ namespace Rocola
             if (d == null || d.Canciones == null)
             {
                 RocolaOsSpotifyCatalogoApi.ApuntaCallado("no se pudo abrir el disco: " + (error ?? "sin respuesta"));
+                // (2-12-2026, C6) uno que ya se tenia a medias (50 de 80) y al volver a pedirlo no llego: se abre con las que tiene, sin el aviso de «espera un momento»
+                RocolaOsSpotifyCatalogoDisco medio;
+                if (a.Tracks.Count > 0 && rocolaOsSpDeDisco.TryGetValue(a, out medio) && medio.Incompleto)
+                {
+                    if (yo == rocolaOsSpAbriendo && desdeBuscador && searchOpen && (searchOverlay.Escrito ?? "") == escritoAl) RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
+                    return;
+                }
                 if (yo == rocolaOsSpAbriendo && (desdeBuscador ? searchOpen : (panelSongs.Visible && currentAlbum == a))) RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");
                 return;
             }
@@ -668,13 +675,6 @@ namespace Rocola
                 for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
                 songSel = 0;
                 songList.OlvidaPagina();
-                // (2-12-2026, C6) uno que ya se tenia a medias (50 de 80) y al volver a pedirlo no llego: se abre con las que tiene, sin el aviso de «espera un momento»
-                RocolaOsSpotifyCatalogoDisco medio;
-                if (a.Tracks.Count > 0 && rocolaOsSpDeDisco.TryGetValue(a, out medio) && medio.Incompleto)
-                {
-                    if (yo == rocolaOsSpAbriendo && desdeBuscador && searchOpen && (searchOverlay.Escrito ?? "") == escritoAl) RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
-                    return;
-                }
                 if (songPager != null) songPager.PonSinAnimar(0);
                 FillSongPage();
                 songList.Invalidate();
@@ -1018,6 +1018,9 @@ namespace Rocola
     internal static class RocolaOsSpotifyCatalogoPortadas
     {
         internal const int Hilos = 6;
+        // (2-12-2026, C3) lo que puede tardar la bajada ENTERA de una portada (cabeceras y cuerpo); ROCOLA_SPOTIFY_PORTADA_TOPE_MS lo acorta en las pruebas
+        private static readonly int TopeBajadaMs = TopeDeLaBajada();
+        private static int TopeDeLaBajada() { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_PORTADA_TOPE_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 500 ? t : 15000; }
         private sealed class Pedido { internal string Url, Ruta; internal long Lote, Orden; }
         private static readonly object cerrojo = new object();
         private static readonly List<Pedido> cola = new List<Pedido>();
@@ -1102,11 +1105,12 @@ namespace Rocola
                         long cl = r.Content.Headers.ContentLength ?? 0;
                         if (cl > 4 * 1024 * 1024) throw new InvalidDataException("portada de mas de 4 MB");
                         byte[] b;
-                        using (Stream s = r.Content.ReadAsStream())
+                        using (Stream s = r.Content.ReadAsStream(tope.Token))
+                        using (tope.Token.Register(delegate { try { s.Dispose(); } catch { } }))   // (por si un Read sincrono no atiende la senal: soltar el flujo lo despierta con una excepcion)
                         using (MemoryStream m = new MemoryStream())
                         {
                             byte[] buf = new byte[16384]; int n;
-                            while ((n = s.Read(buf, 0, buf.Length)) > 0) { m.Write(buf, 0, n); if (m.Length > 4 * 1024 * 1024) throw new InvalidDataException("portada de mas de 4 MB"); }
+                            while ((n = s.ReadAsync(buf, 0, buf.Length, tope.Token).GetAwaiter().GetResult()) > 0) { m.Write(buf, 0, n); if (m.Length > 4 * 1024 * 1024) throw new InvalidDataException("portada de mas de 4 MB"); }
                             b = m.ToArray();
                         }
                         // (cada hilo con su archivo de paso: dos pedidos de la misma ruta -un reintento y uno nuevo- no se pisan)
@@ -1121,9 +1125,6 @@ namespace Rocola
                         int cod = (int)r.StatusCode;
                         otraVez = cod >= 500 || cod == 429;
                         // (revision: como mucho un renglon igual cada 10 min; sin red, cada disco que llega diria lo mismo)
-        // (2-12-2026, C3) lo que puede tardar la bajada ENTERA de una portada (cabeceras y cuerpo); ROCOLA_SPOTIFY_PORTADA_TOPE_MS lo acorta en las pruebas
-        private static readonly int TopeBajadaMs = TopeDeLaBajada();
-        private static int TopeDeLaBajada() { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_PORTADA_TOPE_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 500 ? t : 15000; }
                         RocolaOsSpotifyCatalogoApi.ApuntaCallado("una portada no se bajo (" + cod.ToString(CultureInfo.InvariantCulture) + ")");
                     }
                 }

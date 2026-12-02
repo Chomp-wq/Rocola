@@ -115,10 +115,10 @@ namespace Rocola
             internal int Reintentos;          // (23-11-2026) lo de la cuenta: cuantas veces se volvio a intentar solo (la espera crece)
             internal Func<bool> Sigue;        // (revision cuota-hilos-y-fallos; las paginas de las paredes) null = siempre; si no, se pregunta en
                                               // este hilo al tocarle: false = ya nadie mira esa pagina, y se deja sin preguntar a la red
-        }
             internal int EsperaTecla;         // (2-12-2026, C12) lo que se espera tras la ULTIMA tecla (0 = EsperaBuscadorNuevoMs): quien teclea despacio, mas
             internal long CreadoMs;           // (2-12-2026, C12) cuando se pidio (TickCount64): para contar las preguntas que la espera larga se ahorro
             internal int Fusiones;            // (2-12-2026, C14) cuantos pedidos iguales se juntaron en este (tope RocolaOsSpotifyCatalogoApi.TopeFusiones)
+        }
         private static readonly object cerrojo = new object();
         private static readonly List<Pedido> cola = new List<Pedido>();
         private static Pedido busquedaPendiente;   // solo la ultima busqueda
@@ -161,6 +161,7 @@ namespace Rocola
         private static string api = "sin_llave";   // sin_llave, bien, frena, falla
         internal static long Peticiones { get { return Interlocked.Read(ref peticiones); } }
         internal static bool Frena { get { return Environment.TickCount64 < Volatile.Read(ref frenaHastaMs); } }
+        internal static long FrenaRestanteMs { get { return Math.Max(0L, Volatile.Read(ref frenaHastaMs) - Environment.TickCount64); } }   // (la prueba del tope de 24 h)
         // (revision de mejoras del 24-11-2026, A3) SIN RED RECORDADO: tras una excepcion de red o un tiempo agotado (no un 4xx ni un 5xx: esos
         // contestaron) no se vuelve a preguntar en 15 s, 30, 60... hasta 5 min (0 al primer exito). Mientras dura, Pide contesta «sin red» al
         // instante; pasado el plazo deja pasar UNA peticion de prueba (la que lo reclama cierra otra vez el plazo hasta que acabe) y, si sale
@@ -186,24 +187,26 @@ namespace Rocola
             paso = paso <= 0 ? SinRedMinMs : Math.Min(SinRedMaxMs, paso * 2);
             Volatile.Write(ref sinRedPaso, paso);
             Volatile.Write(ref sinRedHasta, Environment.TickCount64 + paso);
-            api = "sin_red";
-            ApuntaCallado("sin red: Spotify no contesta; no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");   // (el mismo renglon, a lo mas uno cada 10 min)
+            frenoEstado = estado;
+            api = estado;
+            ApuntaCallado(texto ?? "sin red: Spotify no contesta; no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");   // (el mismo renglon, a lo mas uno cada 10 min)
         }
         private static void SinRedOk()
         {
+            Volatile.Write(ref cincoSeguidos, 0);
             if (Volatile.Read(ref sinRedHasta) == 0) return;
             Volatile.Write(ref sinRedPaso, 0); Volatile.Write(ref sinRedHasta, 0);
         }
-        // (A9) cuando pasaron las peticiones a /v1 (ultimos 60 min), el ultimo 429 y el ultimo exito (hora de reloj en milisegundos Unix; 0 = nunca)
-        private static readonly Queue<long> recientes = new Queue<long>();
-        private static long ultimo429Unix, ultimoExitoUnix;
-        private static void ApuntaPeticion()
         // (2-12-2026, C4) 5xx SEGUIDOS: la 1.a vez, como siempre (se vuelve a preguntar al segundo, si alguien espera); a la 2.a seguida, el mismo freno corto con espera creciente
         // que «sin red» (15 s a 5 min, UNA sonda por plazo): antes cada letra tecleada mandaba otras dos peticiones a un Spotify caido. Lo mismo un 403 de lo publico (search,
         // albums, artists) con la llave de la app, que no se arregla solo (la app bloqueada, sin Premium): una pregunta por busqueda, para siempre. Un 200 lo levanta todo.
         private static int cincoSeguidos;
         // la llave de la app que Spotify no acepta (client_id o client_secret malos): con ella no hay nada que esperar (RocolaOs.BuscadorEspera.cs no ensena las casillas)
         internal static bool Rechazada { get { Config c = config; return c != null && ReferenceEquals(rechazadaApp, c) && Environment.TickCount64 - rechazadaAppMs < RechazadaVidaMs; } }
+        // (A9) cuando pasaron las peticiones a /v1 (ultimos 60 min), el ultimo 429 y el ultimo exito (hora de reloj en milisegundos Unix; 0 = nunca)
+        private static readonly Queue<long> recientes = new Queue<long>();
+        private static long ultimo429Unix, ultimoExitoUnix;
+        private static void ApuntaPeticion()
         {
             long ahora = Environment.TickCount64;
             lock (recientes)
@@ -257,6 +260,13 @@ namespace Rocola
             Despierta();
         }
         internal static void OlvidaBusqueda() { lock (cerrojo) { busquedaPendiente = null; } }
+        // (2-12-2026, C12) LA ESPERA SEGUN COMO SE TECLEA: en la rocola las letras se eligen con las flechas (casi 1 s cada una, Form1.Biblioteca.cs, PosarMs) y con 400 ms tras
+        // cada tecla salia UNA pregunta POR LETRA desde la tercera (ocho letras, seis peticiones): lo contrario de lo que pidio el dueno («nada de preguntar a Spotify en cada
+        // tecla»). Si las dos ultimas teclas distan mas de 500 ms es alguien que teclea despacio: se espera 1 200 ms desde la ultima antes de preguntar (lo local sigue saliendo al
+        // instante); si teclea deprisa, o no hay otra tecla antes, los 400 ms de siempre. Con teclear a un ritmo y parar, la pregunta sale 1,2 s despues de la ultima letra.
+        internal const int EsperaTeclaLentaMs = 1200, TeclaLentaUmbralMs = 500;
+        internal static int EsperaTrasTeclaMs(long msEntreLasUltimasTeclas) { return msEntreLasUltimasTeclas > TeclaLentaUmbralMs ? EsperaTeclaLentaMs : EsperaBuscadorNuevoMs; }
+        private static long ahorradasPorTeclaLenta;
         // (letras, revision) UNA BUSQUEDA APARTE (la de Genius: «titulo artista»): va en la cola como un pedido propio, NO en busquedaPendiente,
         // asi ni la reemplaza lo que se escribe despues ni ella reemplaza lo escrito; siempre se contesta (Listo con la busqueda o con el error)
         internal static void BuscaAparte(string consulta, Action<object, string> listo) { Encola(new Pedido { Que = "busca", Clave = consulta, Alguien = true, Listo = listo }); }
@@ -268,13 +278,6 @@ namespace Rocola
         internal static void AbreLista(string id, Action<object, string> listo) { Encola(new Pedido { Que = "lista", Clave = id, Alguien = true, Listo = listo }); }
         // (pared-generos) UN DISCO DEL CATALOGO SIN ID DE SPOTIFY: 1 busqueda por su nombre y su artista (type=album); contesta el disco (sin sus
         // canciones: luego AbreDisco) o NoEsta si Spotify no da ninguno que se llame asi
-        // (2-12-2026, C12) LA ESPERA SEGUN COMO SE TECLEA: en la rocola las letras se eligen con las flechas (casi 1 s cada una, Form1.Biblioteca.cs, PosarMs) y con 400 ms tras
-        // cada tecla salia UNA pregunta POR LETRA desde la tercera (ocho letras, seis peticiones): lo contrario de lo que pidio el dueno («nada de preguntar a Spotify en cada
-        // tecla»). Si las dos ultimas teclas distan mas de 500 ms es alguien que teclea despacio: se espera 1 200 ms desde la ultima antes de preguntar (lo local sigue saliendo al
-        // instante); si teclea deprisa, o no hay otra tecla antes, los 400 ms de siempre. Con teclear a un ritmo y parar, la pregunta sale 1,2 s despues de la ultima letra.
-        internal const int EsperaTeclaLentaMs = 1200, TeclaLentaUmbralMs = 500;
-        internal static int EsperaTrasTeclaMs(long msEntreLasUltimasTeclas) { return msEntreLasUltimasTeclas > TeclaLentaUmbralMs ? EsperaTeclaLentaMs : EsperaBuscadorNuevoMs; }
-        private static long ahorradasPorTeclaLenta;
         internal const string CatalogoBusca = "catalogo_busca", NoEsta = "Spotify no lo tiene";
         internal static void BuscaDiscoDelCatalogo(string artista, string nombre, Action<object, string> listo) { Encola(new Pedido { Que = CatalogoBusca, Clave = (artista ?? "") + "\n" + (nombre ?? ""), Alguien = true, Listo = listo }); }
         // UNA PAGINA DE UNA PARED (que: ParedArtista, ParedTodos o ParedCanciones; de: el id del artista, lo escrito o el nombre del artista;
@@ -345,14 +348,11 @@ namespace Rocola
         {
             lock (cerrojo)
             {
-                foreach (Pedido q in cola) if (q.Que == p.Que && q.Clave == p.Clave)
-                {
-                    Action<object, string> a = q.Listo, b = p.Listo; q.Listo = delegate (object r, string e)
-                    {   // (23-11-2026, revision) si el primero truena, el segundo igual recibe su respuesta (si no, su pantalla esperaba para siempre)
-                        try { if (a != null) a(r, e); } catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "al contestar (1)", ex); }
-                        if (b != null) b(r, e);
-                    };
-                    Func<bool> sa = q.Sigue, sb = p.Sigue; q.Sigue = sa == null || sb == null ? null : (() => sa() || sb());   // (lo quiere cualquiera de los dos)
+                if (Junta(cola, p)) return;
+                cola.Add(p);
+            }
+            Despierta();
+        }
         // (con cerrojo) mete p en un pedido igual que ya espera (misma clase y clave) si ese aun tiene sitio; false = va aparte
         private static bool Junta(List<Pedido> cola, Pedido p)
         {
@@ -380,12 +380,6 @@ namespace Rocola
             pedidos = l.Count; respuestas = resp;
         }
         internal const int TopeFusiones = 8;
-                    return;
-                }
-                cola.Add(p);
-            }
-            Despierta();
-        }
         private static void Despierta()
         {
             lock (cerrojo)
@@ -393,6 +387,12 @@ namespace Rocola
                 if (hilo == null) hilo = RocolaOs.Hilo("spotify_catalogo", Corre);
             }
             hayAlgo.Set();
+        }
+
+        // ---------- el hilo: una peticion a la vez ----------
+        private static void Corre()
+        {
+            try { Prepara(); } catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "al preparar", ex); }   // (antes de nada: el plazo de un 429 de antes de abrir)
             // (2-12-2026, C13) la limpieza de la memoria en disco (enumera hasta 6 000 archivos del disco de la musica) va en su hilo de fondo, 60 s despues de abrir:
             // antes corria en la primera vuelta de ESTE hilo y la primera busqueda de la sesion esperaba eso
             RocolaOs.Hilo("spotify_catalogo:limpia", delegate
@@ -404,16 +404,10 @@ namespace Rocola
                     Thread.Sleep(30 * 60 * 1000);   // (Limpia sola mira que hayan pasado 6 h)
                 }
             });
-        }
-
-        // ---------- el hilo: una peticion a la vez ----------
-        private static void Corre()
-        {
-            try { Prepara(); } catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "al preparar", ex); }   // (antes de nada: el plazo de un 429 de antes de abrir)
             // (23-11-2026, revision) una excepcion fuera de lo que ya se atrapa ya no mata el hilo (la API quedaba muerta hasta reiniciar)
             while (true)
             {
-                try { RocolaOsSpotifyMemoria.Limpia(); CorreUna(); }
+                try { CorreUna(); }
                 catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "vuelta del hilo", ex); Thread.Sleep(1000); }
             }
         }
@@ -438,7 +432,7 @@ namespace Rocola
         private static long Efectiva(Pedido b)
         {
             long t = b.NoAntesDe;
-            if (t > 0 && b.UltimaTecla != null) { try { t = Math.Max(t, b.UltimaTecla() + EsperaBuscadorNuevoMs); } catch { } }
+            if (t > 0 && b.UltimaTecla != null) { try { t = Math.Max(t, b.UltimaTecla() + (b.EsperaTecla > 0 ? b.EsperaTecla : EsperaBuscadorNuevoMs)); } catch { } }
             return t;
         }
         private static void CorreUna()
@@ -798,7 +792,7 @@ namespace Rocola
             SocketsHttpHandler h = new SocketsHttpHandler { UseProxy = !local, PooledConnectionLifetime = TimeSpan.FromMinutes(5), ConnectTimeout = TimeSpan.FromSeconds(8), AutomaticDecompression = DecompressionMethods.All };
             HttpClient c = new HttpClient(h) { Timeout = TimeSpan.FromSeconds(15) };
             c.DefaultRequestHeaders.UserAgent.ParseAdd("rocola-xp/1");
-            LeeFrena();
+            LeePlazo();
             Volatile.Write(ref http, c);
         }
         internal static HttpClient Http { get { Prepara(); return http; } }
@@ -842,16 +836,21 @@ namespace Rocola
                     }
                     if (cod == 429) { Frenada(r); error = "Spotify frena"; return null; }
                     if (cod == 401 && intento == 0) { OlvidaLlave(deUsuario); continue; }
-                    if (cod >= 500 && intento == 0 && reintenta) { Thread.Sleep(1000); continue; }
+                    bool seguido5xx = false;
+                    if (cod >= 500) seguido5xx = Interlocked.Increment(ref cincoSeguidos) >= 2;
+                    if (cod >= 500 && intento == 0 && reintenta && !seguido5xx) { Thread.Sleep(1000); continue; }
                     Interlocked.Increment(ref fallos);
                     if (cod >= 500 || cod == 401 || cod == 403) api = "falla";
                     error = "la API contesto " + cod.ToString(CultureInfo.InvariantCulture);
                     ApuntaCallado(error + " (" + RutaSinConsulta(ruta) + ")");
+                    if (seguido5xx) MarcaSinRed("falla", "Spotify contesta " + cod.ToString(CultureInfo.InvariantCulture) + " seguido: no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");
+                    else if (cod == 403 && !deUsuario && EsDeLoPublico(ruta)) MarcaSinRed("falla", "Spotify contesta 403 a lo publico (la app sin permiso): no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");
                     return null;
                 }
             }
             return null;
         }
+        private static bool EsDeLoPublico(string ruta) { return ruta.StartsWith("/search", StringComparison.Ordinal) || ruta.StartsWith("/albums", StringComparison.Ordinal) || ruta.StartsWith("/artists", StringComparison.Ordinal); }
         private static string RutaSinConsulta(string ruta) { int i = ruta.IndexOf('?'); return i < 0 ? ruta : ruta.Substring(0, i); }
         // un error que se arregla solo (la red, Spotify caido o frenando), no una llave mala ni un 4xx
         internal static bool Pasajero(string error)
@@ -870,6 +869,7 @@ namespace Rocola
                 KeyValuePair<long, int> c;
                 if (callados.TryGetValue(que, out c) && ahora - c.Key < RocolaOs.SilencioDeFallosMs) { callados[que] = new KeyValuePair<long, int>(c.Key, c.Value + 1); return; }
                 veces = callados.TryGetValue(que, out c) ? c.Value : 0;
+                if (callados.Count >= 200) callados.Clear();   // (2-12-2026, C9) un renglon por cada ruta distinta con error (el id del disco va en ella): sin tope crecia toda la sesion
                 callados[que] = new KeyValuePair<long, int>(ahora, 0);
             }
             RocolaOs.Apunta("spotify_catalogo", que + (veces > 0 ? " (y " + veces.ToString(CultureInfo.InvariantCulture) + " veces mas, calladas)" : ""));
@@ -885,8 +885,8 @@ namespace Rocola
             {
                 // (Retry-After en segundos o como fecha, RFC 9110; sin el, 30 s)
                 System.Net.Http.Headers.RetryConditionHeaderValue ra = r.Headers.RetryAfter;
-                if (ra != null && ra.Delta.HasValue) seg = (int)Math.Max(1, Math.Min(int.MaxValue / 1000 - 1, ra.Delta.Value.TotalSeconds));
-                else if (ra != null && ra.Date.HasValue) seg = (int)Math.Max(1, Math.Min(int.MaxValue / 1000 - 1, Math.Ceiling((ra.Date.Value - DateTimeOffset.UtcNow).TotalSeconds)));
+                if (ra != null && ra.Delta.HasValue) seg = (int)Math.Max(1, Math.Min(TopeFrenaSeg, ra.Delta.Value.TotalSeconds));
+                else if (ra != null && ra.Date.HasValue) seg = (int)Math.Max(1, Math.Min(TopeFrenaSeg, Math.Ceiling((ra.Date.Value - DateTimeOffset.UtcNow).TotalSeconds)));
             }
             catch { }
             string razon = "";
@@ -901,13 +901,13 @@ namespace Rocola
             GuardaFrena(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + seg * 1000L, razon.Length > 0);
             Interlocked.Increment(ref frenadas);
             api = "frena";
-            RocolaOs.Apunta("spotify_catalogo", "Spotify frena (429): no se le pregunta nada en " + seg.ToString(CultureInfo.InvariantCulture) + " s" + razon);
+            RocolaOs.Apunta("spotify_catalogo", "Spotify frena (429): no se le pregunta nada en " + seg.ToString(CultureInfo.InvariantCulture) + " s" + razon
+                + (seg > 3600 ? " (MAS DE UNA HORA: revisar la cuota de la cuenta de desarrollador)" : ""));
         }
 
         // EL PLAZO DEL 429 EN /run (/run/rocola-xp/spotify/catalogo.frena: «HASTA_MS_UNIX [cuota]»): si rocola-xp se vuelve a abrir (se cayo
         // y el lanzador la abrio, o un reinicio propio), sigue sin preguntar hasta que pase; con el equipo apagado, /run se borra
         private static string RutaFrena { get { return RocolaOs.Run("rocola-xp/spotify/catalogo.frena"); } }
-                if (callados.Count >= 200) callados.Clear();   // (2-12-2026, C9) un renglon por cada ruta distinta con error (el id del disco va en ella): sin tope crecia toda la sesion
         private static void GuardaFrena(long hastaUnixMs, bool cuota)
         {
             try
@@ -919,6 +919,11 @@ namespace Rocola
             }
             catch { }
         }
+        // (2-12-2026, C8) el plazo de un 429 de antes de abrir, leido UNA vez y ANTES de la primera busqueda (lo llama RocolaOsSpotifyCatalogoPrepara, en la pantalla, al encender
+        // el modo, y el cliente al prepararse): antes lo leia el hilo de la API al arrancar y la primera busqueda tras abrir la rocola ensenaba casillas «BUSCANDO EN SPOTIFY»
+        // que no se iban a llenar (el hilo aun no habia leido el plazo)
+        private static int plazoLeido;
+        internal static void LeePlazo() { if (Interlocked.Exchange(ref plazoLeido, 1) == 0) LeeFrena(); }
         private static void LeeFrena()
         {
             try
@@ -945,6 +950,11 @@ namespace Rocola
         // la llave que Spotify RECHAZO (400/401 del /api/token): no se vuelve a pedir con el mismo archivo (cada busqueda la pediria otra vez:
         // peticiones de mas y la bitacora llena); al cambiar el archivo (otro client_secret, otra autorizacion) se intenta de nuevo
         private static Config rechazadaApp, rechazadaCuenta;
+        // (2-12-2026, C4) la rechazada caduca a los 10 min: un 400 o un 401 PASAJERO del servidor de llaves (un reinicio de accounts.spotify.com) no puede dejar a Spotify muerto
+        // hasta cambiar el archivo o reiniciar la rocola; pasados los 10 min se prueba otra vez (una sola peticion de llave, no una por busqueda)
+        internal static readonly long RechazadaVidaMs = VidaRechazada();
+        private static long VidaRechazada() { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_RECHAZADA_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 1000 ? t : 10 * 60 * 1000L; }   // (las pruebas la acortan)
+        private static long rechazadaAppMs, rechazadaCuentaMs;
         private static void OlvidaLlave(bool deUsuario) { if (deUsuario) llaveCuenta = null; else llaveApp = null; }
                 // (rapido-spotify) margenMs: cuanto antes de vencer se pide otra (60 s al preguntar; 5 min al calentar: Calienta)
         private static string Llave(Config c, bool deUsuario, long margenMs, bool rapido, out string error)
@@ -953,6 +963,8 @@ namespace Rocola
             long ahora = Environment.TickCount64;
             string ya = deUsuario ? llaveCuenta : llaveApp;   // (23-11-2026, revision) una sola lectura: la pantalla puede borrarla entre medias
             if (ya != null && ahora < (deUsuario ? venceCuenta : venceApp) - margenMs) return ya;
+            if (ReferenceEquals(deUsuario ? rechazadaCuenta : rechazadaApp, c) && ahora - (deUsuario ? rechazadaCuentaMs : rechazadaAppMs) >= RechazadaVidaMs)
+            { if (deUsuario) rechazadaCuenta = null; else rechazadaApp = null; }   // (2-12-2026, C4) ya paso el tiempo: se prueba otra vez
             if (ReferenceEquals(deUsuario ? rechazadaCuenta : rechazadaApp, c))
             {
                 api = "falla";
@@ -970,11 +982,6 @@ namespace Rocola
                     : "grant_type=client_credentials";
                 try
                 {
-        // (2-12-2026, C8) el plazo de un 429 de antes de abrir, leido UNA vez y ANTES de la primera busqueda (lo llama RocolaOsSpotifyCatalogoPrepara, en la pantalla, al encender
-        // el modo, y el cliente al prepararse): antes lo leia el hilo de la API al arrancar y la primera busqueda tras abrir la rocola ensenaba casillas «BUSCANDO EN SPOTIFY»
-        // que no se iban a llenar (el hilo aun no habia leido el plazo)
-        private static int plazoLeido;
-        internal static void LeePlazo() { if (Interlocked.Exchange(ref plazoLeido, 1) == 0) LeeFrena(); }
                     Prepara();
                     HttpRequestMessage q = new HttpRequestMessage(HttpMethod.Post, cuentas + "/api/token");
                     if (modo == 1) q.Headers.TryAddWithoutValidation("Authorization", "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(c.Id + ":" + c.Secreto)));
@@ -992,21 +999,14 @@ namespace Rocola
             {
                 ultimoCodigo = cod;
                 if (cod == 429) { Frenada(r); error = "Spotify frena"; return null; }
-        // (2-12-2026, C4) la rechazada caduca a los 10 min: un 400 o un 401 PASAJERO del servidor de llaves (un reinicio de accounts.spotify.com) no puede dejar a Spotify muerto
-        // hasta cambiar el archivo o reiniciar la rocola; pasados los 10 min se prueba otra vez (una sola peticion de llave, no una por busqueda)
-        internal static readonly long RechazadaVidaMs = VidaRechazada();
-        private static long VidaRechazada() { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_RECHAZADA_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 1000 ? t : 10 * 60 * 1000L; }   // (las pruebas la acortan)
-        private static long rechazadaAppMs, rechazadaCuentaMs;
                 if (cod != 200)
                 {
                     api = "falla";
                     bool rechazada = cod == 400 || cod == 401;
-                    if (rechazada) { if (deUsuario) rechazadaCuenta = c; else rechazadaApp = c; }
+                    if (rechazada) { if (deUsuario) { rechazadaCuenta = c; rechazadaCuentaMs = ahora; } else { rechazadaApp = c; rechazadaAppMs = ahora; } }
                     error = "la llave no se dio (" + cod.ToString(CultureInfo.InvariantCulture) + (rechazada ? (deUsuario ? ": la autorizacion de la cuenta vencio o la quitaron" : ": client_id o client_secret no valen") : "") + ")";
                     ApuntaCallado(error);
                     return null;
-            if (ReferenceEquals(deUsuario ? rechazadaCuenta : rechazadaApp, c) && ahora - (deUsuario ? rechazadaCuentaMs : rechazadaAppMs) >= RechazadaVidaMs)
-            { if (deUsuario) rechazadaCuenta = null; else rechazadaApp = null; }   // (2-12-2026, C4) ya paso el tiempo: se prueba otra vez
                 }
                 try
                 {
@@ -1259,7 +1259,7 @@ namespace Rocola
                 long ahora = Environment.TickCount64;
                 long hasta = Volatile.Read(ref frenaHastaMs);
                 StringBuilder sb = new StringBuilder();
-                sb.Append("api=").Append(Frena ? "frena" : SinRed ? "sin_red" : api).Append('\n');
+                sb.Append("api=").Append(Frena ? "frena" : SinRed ? frenoEstado : api).Append('\n');
                 sb.Append("llave=").Append(HayLlave ? "si" : "no").Append('\n');
                 sb.Append("cuenta=").Append(HayCuenta ? "si" : "no").Append('\n');
                 sb.Append("peticiones=").Append(Peticiones.ToString(CultureInfo.InvariantCulture)).Append('\n');
@@ -1270,6 +1270,7 @@ namespace Rocola
                 sb.Append("atajos=").Append(Interlocked.Read(ref peticionesAtajos).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("busqueda_desde_tecla_ms=").Append(Interlocked.Read(ref ultimaBusquedaTeclaMs).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (buscador nuevo) la ultima pregunta a Spotify: ms desde la ultima tecla (-1: ninguna)
                 sb.Append("dejadas=").Append(Interlocked.Read(ref dejadas).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (paginas que ya nadie miraba: sin peticion)
+                sb.Append("busquedas_ahorradas_teclas=").Append(Interlocked.Read(ref ahorradasPorTeclaLenta).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (2-12-2026, C12) preguntas a Spotify que la espera larga de quien teclea despacio se ahorro
                 sb.Append("cuenta_peticiones=").Append(Interlocked.Read(ref peticionesCuenta).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("llaves=").Append(Interlocked.Read(ref peticionesLlave).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("frenadas=").Append(Interlocked.Read(ref frenadas).ToString(CultureInfo.InvariantCulture)).Append('\n');
@@ -1286,4 +1287,3 @@ namespace Rocola
         }
     }
 }
-                sb.Append("busquedas_ahorradas_teclas=").Append(Interlocked.Read(ref ahorradasPorTeclaLenta).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (2-12-2026, C12) preguntas a Spotify que la espera larga de quien teclea despacio se ahorro

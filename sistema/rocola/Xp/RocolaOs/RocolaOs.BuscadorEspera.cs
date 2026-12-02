@@ -41,7 +41,7 @@ namespace Rocola
         internal static void Llego(RocolaOsSpotifyCatalogoBusqueda b)
         {
             if (b == null || !RocolaOsBuscador2.Activa) return;
-            try { RocolaOsBuscador2.Aprende(Nombres(b)); }
+            try { RocolaOsBuscador2Dic.Aprende(Nombres(b), EdadTicks(b)); }
             catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "aprender lo de Spotify", ex); }
         }
         // (2-12-2026, C10) cuanto hace que se contesto (b.Tomada), en ticks: lo guardado en el disco aprende con su fecha, no con la de hoy
@@ -89,12 +89,12 @@ namespace Rocola
         private const int RocolaOsSpCancionesMax = 8, RocolaOsSpDiscosMax = 3;   // (los de siempre; los artistas, RocolaOsSpotifyArtistasMax)
 
         private bool rocolaOsSpNuevo;        // la busqueda de ahora la lleva el buscador nuevo (si no, todo como antes)
+        private int rocolaOsSpTeclaUlt = int.MinValue, rocolaOsSpEsperaVigente = RocolaOsSpotifyCatalogoApi.EsperaBuscadorNuevoMs;   // (C12) la tecla de la busqueda anterior (tecleoUltimo de entonces; int.MinValue = ninguna: se olvida con el buscador cerrado) y la espera que se decidio para la tecla de ahora
         private bool rocolaOsSpReservando;   // lo que se ensena lleva las casillas reservadas (falta la respuesta de Spotify)
         internal static long RocolaOsSpReservasMostradas, RocolaOsSpMezclas;   // (las pruebas y el estado)
 
         // la tarjeta de espera: cuatro fijas (la misma en cada busqueda: la que ya estaba no vuelve a «entrar» ni cambia de sitio al teclear otra letra)
         private static readonly SearchItem[] rocolaOsEsperas = CreaEsperas();
-        private int rocolaOsSpTeclaUlt = int.MinValue, rocolaOsSpEsperaVigente = RocolaOsSpotifyCatalogoApi.EsperaBuscadorNuevoMs;   // (C12) la tecla de la busqueda anterior (tecleoUltimo de entonces; int.MinValue = ninguna: se olvida con el buscador cerrado) y la espera que se decidio para la tecla de ahora
         private static SearchItem[] CreaEsperas()
         {
             SearchItem[] a = new SearchItem[RocolaOsSpReservadas];
@@ -115,11 +115,6 @@ namespace Rocola
             rocolaOsSpEspera = false; rocolaOsSpGen++;
             if (rocolaOsSpReloj != null) { try { rocolaOsSpReloj.Dispose(); } catch { } rocolaOsSpReloj = null; }
             RocolaOsSpPonReservando(false);
-            if (q.Length < 3 || !RocolaOsSpotifyCatalogoApi.HayLlave) { RocolaOsSpotifyCatalogoApi.OlvidaBusqueda(); return RocolaOsSpotifyCatalogoVisto(res, consulta); }
-            // lo que se le pregunta a Spotify: lo escrito ya completado y corregido cuando el diccionario esta seguro (con apodos: «el buki» -> «los bukis»)
-            string qs = q;
-            try
-            {
             // (2-12-2026, C12) el ritmo con que se teclea se mide en TODAS las teclas, tambien en las dos primeras letras (que no preguntan nada): si no, la 3.a no sabria a que ritmo venia
             // y la primera pregunta de cada palabra saldria a los 400 ms de siempre
             int desdeTecla = Environment.TickCount - tecleoUltimo, ultima = tecleoUltimo;
@@ -130,6 +125,11 @@ namespace Rocola
                 rocolaOsSpTeclaUlt = ultima;
                 if (rocolaOsSpEsperaVigente > RocolaOsSpotifyCatalogoApi.EsperaBuscadorNuevoMs) RocolaOsSpotifyCatalogoApi.ApuntaCallado("buscador: se teclea despacio (mas de " + RocolaOsSpotifyCatalogoApi.TeclaLentaUmbralMs + " ms entre letras): se espera " + rocolaOsSpEsperaVigente + " ms desde la ultima letra antes de preguntar a Spotify");
             }
+            if (q.Length < 3 || !RocolaOsSpotifyCatalogoApi.HayLlave) { RocolaOsSpotifyCatalogoApi.OlvidaBusqueda(); return RocolaOsSpotifyCatalogoVisto(res, consulta); }
+            // lo que se le pregunta a Spotify: lo escrito ya completado y corregido cuando el diccionario esta seguro (con apodos: «el buki» -> «los bukis»)
+            string qs = q;
+            try
+            {
                 B2Interpretacion ia = RocolaOsBuscador2.Interpreta(consulta);
                 string para = RocolaOsSpotifyCatalogoClave(ia.ParaSpotify);
                 if (para.Length >= 3) qs = para;
@@ -184,12 +184,6 @@ namespace Rocola
         {
             if (!rocolaOsSpNuevo) return false;
             if (!searchOpen || rocolaOsSpConsulta != q || rocolaOsSpXp == null) return true;   // ya se escribio otra cosa (o se cerro)
-            if (b == null)
-            {   // fallo: las casillas se van y lo flojo sube (lo del disco, tal cual)
-                if (rocolaOsSpReservando) { RocolaOsSpPonReservando(false); RocolaOsSpotifyCatalogoPoneResultados(rocolaOsSpXp, RocolaOsSpLocales()); }
-                return true;
-            }
-            bool habiaCasillas = rocolaOsSpReservando;
             // (2-12-2026, C2) tampoco si lo escrito ya no es lo que se esperaba: con un atajo puesto («Lo mas pedido hoy»: no pasa por RecomputeResults y la consulta sigue siendo la
             // de antes) o con el buscador vacio (cerrado y vuelto a abrir antes de que llegara) lo que llega tarde pisaba la lista y dejaba las casillas en la bandera
             if (searchOverlay == null || string.IsNullOrEmpty(searchOverlay.Escrito) || searchOverlay.ModoAtajo != null)
@@ -208,6 +202,12 @@ namespace Rocola
         }
         private bool RocolaOsSpLlego2Pone(string q, RocolaOsSpotifyCatalogoBusqueda b)
         {
+            if (b == null)
+            {   // fallo: las casillas se van y lo flojo sube (lo del disco, tal cual)
+                if (rocolaOsSpReservando) { RocolaOsSpPonReservando(false); RocolaOsSpotifyCatalogoPoneResultados(rocolaOsSpXp, RocolaOsSpLocales()); }
+                return true;
+            }
+            bool habiaCasillas = rocolaOsSpReservando;
             int nSp;
             List<SearchItem> m = RocolaOsSpotifyMezcla2Estable(rocolaOsSpXp, b, rocolaOsSpEscrito, habiaCasillas, out nSp);
             RocolaOsSpPonReservando(false);
