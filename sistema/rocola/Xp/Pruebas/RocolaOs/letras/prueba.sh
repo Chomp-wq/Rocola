@@ -137,7 +137,7 @@ for e in $escenas; do
     # LRCLIB no la tiene: la USLT del MP3 (sin tiempos)
     orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "Solo del MP3" "Los Probados" "Disco Letras" 2 "$o/mp3/solo.mp3" 1 > "$o/mp3.txt" 2>&1
     sed 's/^/   /' "$o/mp3.txt"
-    si "orden: LRCLIB 404 -> la USLT del MP3, sin tiempos, 3 renglones" contiene "$o/mp3.txt" "vuelta=1 letra=sin_tiempos proveedor=el MP3 versos=3 peticiones=1 fallidas=1"
+    si "orden: LRCLIB 404 -> la USLT del MP3, sin tiempos, 3 renglones" contiene "$o/mp3.txt" "vuelta=1 letra=sin_tiempos proveedor=el MP3 versos=3 peticiones=2 fallidas=1"
     si "orden: sin tiempos no hay verso de ahora" contiene "$o/mp3.txt" "pos=1 verso=-1 «» siguiente=-1"
     # LRCLIB solo sin tiempos y el MP3 sin letra
     orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "Solo Texto" "Los Probados" "Disco Letras" 2 "$o/mp3/nada.mp3" > "$o/texto.txt" 2>&1
@@ -145,7 +145,7 @@ for e in $escenas; do
     # ninguna en ningun lado, tres veces: una sola peticion (otro MP3: /run va por la ruta de la cancion)
     cp "$o/mp3/nada.mp3" "$o/mp3/nada2.mp3"
     orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "No La Tiene Nadie" "Los Probados" "Disco Letras" 2 "$o/mp3/nada2.mp3" otra otra > "$o/ninguna.txt" 2>&1
-    si "orden: ninguna en ningun lado, tres veces: UNA peticion" bash -c "grep -q 'vuelta=3 letra=ninguna proveedor= versos=0 peticiones=1 fallidas=1' '$o/ninguna.txt' && [ \$(grep -c 'track_name=No La Tiene Nadie' '$f') = 1 ]"
+    si "orden: ninguna en ningun lado, tres veces: una sola ronda (el /api/get y su busqueda: 2 peticiones, no 6)" bash -c "grep -q 'vuelta=3 letra=ninguna proveedor= versos=0 peticiones=2 fallidas=1' '$o/ninguna.txt' && [ \$(grep -c 'track_name=No La Tiene Nadie' '$f') = 2 ]"
     # EL FRENO (acortado a 1,5 s con ROCOLA_LETRA_FRENO_MS) en UNA sola corrida: «Cae Con 503» (el falso contesta 503) frena; otra cancion
     # en el freno no pregunta; pasado el freno, la otra SI pregunta (y sale), y la del 503 se vuelve a intentar (no queda sin letra la sesion)
     orden "$o" env $L ROCOLA_LETRA_FRENO_MS=1500 "${RX[@]}" --prueba-letra-cielo "Cae Con 503" "Los Probados" "Disco Letras" 2 - "cancion=Solo Texto" "cancion=Cae Con 503" pausa=1800 "cancion=Solo Texto" "cancion=Cae Con 503" > "$o/freno.txt" 2>&1
@@ -155,6 +155,26 @@ for e in $escenas; do
     si "orden: la del 503 otra vez en el freno: sin peticion" contiene "$o/freno.txt" "vuelta=3 letra=ninguna proveedor= versos=0 peticiones=1 fallidas=1 cancion=Cae Con 503"
     si "orden: pasado el freno, la otra SI pregunta y sale (no se quedo sin letra la sesion)" contiene "$o/freno.txt" "vuelta=4 letra=sin_tiempos proveedor=LRCLIB versos=2 peticiones=2 fallidas=1 cancion=Solo Texto"
     si "orden: y la del 503 se vuelve a intentar (una peticion mas, nunca en bucle)" contiene "$o/freno.txt" "vuelta=5 letra=ninguna proveedor= versos=0 peticiones=3 fallidas=2 cancion=Cae Con 503"
+    # (2-12-2026) UNA DE SPOTIFY (P1): la duracion que se manda es la del catalogo (200 s) y no la del lector con la espera de Soloist (201,6 s);
+    # el primer artista de «A, B» y el titulo sin « - Remastered 2011»
+    : > "$f"
+    orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "Cancion Spotify - Remastered 2011" "Ana Prueba, Beto Prueba" "Disco Spot" 0 - "spotify=spotify:track:abc|200000|201.6" 1 > "$o/spot.txt" 2>&1
+    sed 's/^/   /' "$o/spot.txt"
+    si "orden P1: de Spotify, la duracion enviada es la del catalogo (200), no la del lector con la espera (202)" contiene "$o/spot.txt" "duracion_enviada=200"
+    si "orden P1: de Spotify, titulo sin « - Remastered 2011» y el primer artista (y la letra sale)" bash -c "grep -q '^/api/get track_name=Cancion Spotify&artist_name=Ana Prueba&album_name=Disco Spot&duration=200 | ' '$f' && grep -q 'vuelta=1 letra=sincronizada proveedor=LRCLIB' '$o/spot.txt'"
+    # un 404 CON disco y duracion cae a /api/search (antes quedaba sin letra la sesion): «Solo Busqueda» solo sale por la busqueda (30 s)
+    : > "$f"
+    orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "Solo Busqueda" "Los Probados" "Disco Letras" 30 - > "$o/busca404.txt" 2>&1
+    sed 's/^/   /' "$o/busca404.txt"
+    si "orden P1: un 404 con disco y duracion cae a /api/search y sale la letra" bash -c "grep -q '^/api/get ' '$f' && grep -q '^/api/search track_name=Solo Busqueda&artist_name=Los Probados' '$f' && grep -q 'vuelta=1 letra=sincronizada proveedor=LRCLIB' '$o/busca404.txt'"
+    # el artista entero cuando el primero no da nada («Earth, Wind & Fire» no es Earth y Wind)
+    : > "$f"
+    orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "Cancion Nombre Largo" "Earth, Wind & Fire" "Disco Letras" 30 - "spotify=spotify:track:def|30000|31" > "$o/entero.txt" 2>&1
+    si "orden P1: de Spotify, si el primer artista no da nada, la busqueda prueba con el nombre entero" bash -c "grep -q 'artist_name=Earth | ' '$f' && grep -q 'artist_name=Earth, Wind & Fire' '$f' && grep -q 'vuelta=1 letra=sincronizada' '$o/entero.txt'"
+    # un titulo de Spotify con numero («1-800-273-8255») no se corta: se pregunta tal cual (TituloSinPista solo va en los MP3)
+    : > "$f"
+    orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "1-800-273-8255" "Logic, Alessia Cara, Khalid" "Disco" 0 - "spotify=spotify:track:ghi|250000|251" > "$o/numero.txt" 2>&1
+    si "orden P1/P8: «1-800-273-8255» llega entero a LRCLIB y con el primer artista (y su letra sale)" bash -c "grep -q '^/api/get track_name=1-800-273-8255&artist_name=Logic&album_name=Disco&duration=250 | ' '$f' && grep -q 'letra=sincronizada' '$o/numero.txt'"
     para_falso
     # sin red: nada, y en el freno de 2 minutos ni una peticion mas (las tres vueltas son la misma cancion; el freno con otra, arriba)
     orden "$o" env ROCOLA_LETRA_API=http://127.0.0.1:9 "${RX[@]}" --prueba-letra-cielo "Amor Sin Red" "Los Probados" "Disco Letras" 20 - otra otra > "$o/sinred.txt" 2>&1

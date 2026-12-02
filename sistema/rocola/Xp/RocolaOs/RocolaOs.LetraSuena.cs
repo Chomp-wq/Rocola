@@ -67,7 +67,7 @@ namespace Rocola
         internal static readonly int FrenoRedMs = FrenoDe(Environment.GetEnvironmentVariable("ROCOLA_LETRA_FRENO_MS"));   // (2 min; las pruebas lo acortan)
         private static int FrenoDe(string e) { int ms; return int.TryParse(e, NumberStyles.None, CultureInfo.InvariantCulture, out ms) && ms > 0 ? ms : 120000; }
         internal const int RunMax = 400, RunQueda = 300;   // (/run es memoria: con mas de 400 letras se borran las mas viejas hasta 300)
-        internal sealed class Pedido { internal string Ruta, Titulo, Artista, Disco, Mp3; internal int Duracion; }
+        internal sealed class Pedido { internal string Ruta, Titulo, Artista, Disco, Mp3; internal int Duracion; internal bool DeSpotify; }
         private static readonly Dictionary<string, RocolaOsLetra> cache = new Dictionary<string, RocolaOsLetra>(StringComparer.Ordinal);
         private static readonly Queue<string> orden = new Queue<string>();
         private static readonly HashSet<string> sinLetra = new HashSet<string>(StringComparer.Ordinal);   // (la sesion: LRCLIB contesto que no y el MP3 tampoco)
@@ -211,22 +211,31 @@ namespace Rocola
             if (string.IsNullOrWhiteSpace(p.Titulo) || string.IsNullOrWhiteSpace(p.Artista)) return null;
             if (Environment.TickCount64 < Interlocked.Read(ref frenoHasta)) { contesto = false; return null; }   // (la red fallo hace poco: nada)
             string api = Api;
-            StringBuilder u = new StringBuilder(api).Append("/api/get?track_name=").Append(Uri.EscapeDataString(p.Titulo.Trim()))
-                .Append("&artist_name=").Append(Uri.EscapeDataString(p.Artista.Trim()));
-            bool completa = !string.IsNullOrWhiteSpace(p.Disco) && p.Duracion > 0;
+            // (2-12-2026) una de Spotify trae el artista como «A, B, C» y el titulo con « - Remastered 2011»: LRCLIB pide el nombre tal cual lo tiene,
+            // asi que se pregunta con el primer artista y el titulo limpio (si ese no esta, la busqueda prueba tambien con el artista entero)
+            string titulo = p.DeSpotify ? TituloLimpio(p.Titulo) : p.Titulo.Trim();
+            string artista = p.DeSpotify ? ArtistaPrimero(p.Artista) : p.Artista.Trim();
+            StringBuilder u = new StringBuilder(api).Append("/api/get?track_name=").Append(Uri.EscapeDataString(titulo))
+                .Append("&artist_name=").Append(Uri.EscapeDataString(artista));
             if (!string.IsNullOrWhiteSpace(p.Disco)) u.Append("&album_name=").Append(Uri.EscapeDataString(p.Disco.Trim()));
             if (p.Duracion > 0) u.Append("&duration=").Append(p.Duracion.ToString(CultureInfo.InvariantCulture));
             int cod;
             string cuerpo = Pide(api, u.ToString(), out cod);
             if (cuerpo == null && cod == 0) { contesto = false; return null; }
-            // sin disco o sin duracion, /api/get puede no encontrarla (o no aceptarla: 400): una busqueda por titulo y artista
-            if (cuerpo == null && (cod == 400 || (cod == 404 && !completa)))
+            // (2-12-2026) tras un 404 (o un 400) SIEMPRE una busqueda por titulo y artista, tambien con disco y duracion: /api/get solo acepta la
+            // duracion a 2 s y el disco tal cual, y antes un 404 con los dos dejaba la cancion «sin letra» toda la sesion. Es una peticion a LRCLIB
+            if (cuerpo == null && (cod == 400 || cod == 404))
             {
-                StringBuilder b = new StringBuilder(api).Append("/api/search?track_name=").Append(Uri.EscapeDataString(p.Titulo.Trim()))
-                    .Append("&artist_name=").Append(Uri.EscapeDataString(p.Artista.Trim()));
-                string lista = Pide(api, b.ToString(), out cod);
-                if (lista == null) { contesto = cod != 0; return null; }
-                cuerpo = DeLaLista(lista, p.Duracion);
+                string[] artistas = artista.Equals(p.Artista.Trim(), StringComparison.Ordinal) ? new[] { artista } : new[] { artista, p.Artista.Trim() };
+                foreach (string ar in artistas)
+                {
+                    StringBuilder b = new StringBuilder(api).Append("/api/search?track_name=").Append(Uri.EscapeDataString(titulo))
+                        .Append("&artist_name=").Append(Uri.EscapeDataString(ar));
+                    string lista = Pide(api, b.ToString(), out cod);
+                    if (lista == null) { contesto = cod != 0; return null; }
+                    cuerpo = DeLaLista(lista, p.Duracion);
+                    if (cuerpo != null) break;
+                }
                 if (cuerpo == null) return null;   // (el 404 o 400 de antes ya conto como fallida)
             }
             if (cuerpo == null) return null;
@@ -243,6 +252,65 @@ namespace Rocola
                 }
             }
             catch (Exception ex) { Interlocked.Increment(ref fallidas); RocolaOs.Apunta("letra_cielo", "LRCLIB contesto algo raro (" + ex.GetType().Name + ")"); return null; }
+        }
+        // (2-12-2026) EL ARTISTA Y EL TITULO DE UNA DE SPOTIFY COMO LOS TIENE LRCLIB: el primer artista (la API los junta con «, ») y el titulo sin
+        // la cola « - Remastered 2011», « - Single Version», « - Mono»... ni los parentesis de invitados o remasterizacion («(feat. X)», «(Remastered)»).
+        // Lo demas del titulo («(En vivo)», «- Acoustic») se queda: es otra grabacion
+        internal static string ArtistaPrimero(string a)
+        {
+            if (string.IsNullOrWhiteSpace(a)) return "";
+            int k = a.IndexOf(", ", StringComparison.Ordinal);
+            return (k > 0 ? a.Substring(0, k) : a).Trim();
+        }
+        private static readonly string[] ColasDeEdicion = { "remaster", "version", "mono", "stereo", "estereo", "edit", "single", "deluxe", "bonus", "original", "radio" };
+        private static bool EsCola(string s)
+        {
+            string t = RocolaOsCalidad.Normaliza(s);
+            if (t.Length == 0) return false;
+            foreach (string w in ColasDeEdicion) if (t.IndexOf(w, StringComparison.Ordinal) >= 0) return true;
+            foreach (string w in t.Split(' ')) if (w.Length == 4 && (w.StartsWith("19", StringComparison.Ordinal) || w.StartsWith("20", StringComparison.Ordinal)) && int.TryParse(w, out _)) return true;
+            return false;
+        }
+        internal static string TituloLimpio(string titulo)
+        {
+            string s = (titulo ?? "").Trim();
+            if (s.Length == 0) return s;
+            // los parentesis y corchetes de invitados o de edicion
+            StringBuilder b = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c == '(' || c == '[')
+                {
+                    int f = s.IndexOf(c == '(' ? ')' : ']', i + 1);
+                    if (f > i)
+                    {
+                        string dentro = s.Substring(i + 1, f - i - 1);
+                        string n = " " + RocolaOsCalidad.Normaliza(dentro) + " ";
+                        bool invitado = n.StartsWith(" feat ", StringComparison.Ordinal) || n.StartsWith(" ft ", StringComparison.Ordinal) || n.StartsWith(" featuring ", StringComparison.Ordinal) || n.StartsWith(" with ", StringComparison.Ordinal) || n.StartsWith(" con ", StringComparison.Ordinal);
+                        if (invitado || EsCola(dentro)) { i = f; continue; }
+                    }
+                }
+                b.Append(c);
+            }
+            s = b.ToString().Trim();
+            int g = s.LastIndexOf(" - ", StringComparison.Ordinal);
+            if (g > 0 && EsCola(s.Substring(g + 3))) s = s.Substring(0, g);
+            s = s.Trim();
+            return s.Length > 0 ? s : titulo.Trim();
+        }
+        // (2-12-2026) LA DURACION QUE SE MANDA A LRCLIB (solo admite 2 s de diferencia): lo que dura la grabacion. reader.TotalTime de una de
+        // Spotify es esa duracion MAS el silencio que se entrego mientras Soloist arrancaba (de 0,3 a 3 s), asi que de una de Spotify sale la del
+        // catalogo (0 si no se sabe: sin duracion, la busqueda por titulo y artista) y de una tuya que suena sustituida, la de su pareja
+        internal static int DuracionDe(string ruta, double lectorSeg, int duracionParejaMs)
+        {
+            if (ruta != null && ruta.StartsWith("spotify:", StringComparison.Ordinal))
+            {
+                RocolaOsSpotifyPista pi;
+                return RocolaOsSpotify.Pistas.TryGetValue(ruta, out pi) && pi != null && pi.DuracionMs >= 1000 ? (int)Math.Round(pi.DuracionMs / 1000.0) : 0;
+            }
+            if (duracionParejaMs >= 1000) return (int)Math.Round(duracionParejaMs / 1000.0);
+            return lectorSeg >= 1 ? (int)Math.Round(lectorSeg) : 0;
         }
         // UNA PETICION: el cuerpo (200) o null; cod = el codigo, 0 si no contesto (y entonces, 5xx y 429 tambien, el freno de 2 minutos)
         private static string Pide(string api, string url, out int cod)
@@ -449,6 +517,19 @@ namespace Rocola
             for (int i = 5; i < a.Length; i++)
             {
                 if (a[i] == "otra") { vueltas.Add(p); pausas.Add(0); continue; }
+                // spotify=URI|DURMS|LECTORSEG: es una de Spotify (el catalogo dice que dura DURMS y el lector, con la espera de Soloist, LECTORSEG):
+                // la duracion que se manda sale de DuracionDe, como en el latido de la rocola (2-12-2026)
+                if (a[i].StartsWith("spotify=", StringComparison.Ordinal))
+                {
+                    string[] f = a[i].Substring(8).Split('|'); int dms = 0; double lec = 0;
+                    if (f.Length >= 2) int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out dms);
+                    if (f.Length >= 3) double.TryParse(f[2], NumberStyles.Float, CultureInfo.InvariantCulture, out lec);
+                    p.Ruta = f[0]; p.Mp3 = null; p.DeSpotify = true;
+                    RocolaOsSpotify.Pistas[f[0]] = new RocolaOsSpotifyPista { Uri = f[0], Titulo = a[0], Artista = a[1], Disco = a[2], DuracionMs = dms };
+                    p.Duracion = DuracionDe(f[0], lec, 0);
+                    Console.WriteLine("duracion_enviada=" + p.Duracion.ToString(CultureInfo.InvariantCulture));
+                    continue;
+                }
                 if (a[i].StartsWith("cancion=", StringComparison.Ordinal))
                 {
                     string t = a[i].Substring(8);
@@ -520,9 +601,20 @@ namespace Rocola
             if (ruta != rocolaOsLetraRuta) { rocolaOsLetraRuta = ruta; rocolaOsLetraDesdeMs = ahora; rocolaOsLetraPedida = false; RocolaOsLetraSuena.Quita(); }
             if (!rocolaOsLetraPedida)
             {
-                double total = 0;
-                try { IAudioSource r = reader; if (r != null) total = r.TotalTime.TotalSeconds; } catch { }
-                if (total < 1 && ahora - rocolaOsLetraDesdeMs < 5000) return;   // (la duracion aun no se sabe: hasta 5 s, y si no, sin ella)
+                // (2-12-2026) la duracion de la GRABACION (RocolaOsLetraSuena.DuracionDe): la del catalogo si es de Spotify, la de su pareja si es una
+                // tuya que suena desde Spotify; reader.TotalTime solo para una tuya de siempre
+                bool deSp = ruta.StartsWith("spotify:", StringComparison.Ordinal);
+                double total = 0; int durPar = 0;
+                try
+                {
+                    IAudioSource r = reader;
+                    RocolaOsFuenteCalidad fc = r as RocolaOsFuenteCalidad;
+                    if (fc != null && fc.Par != null) durPar = fc.Par.DurSpMs > 0 ? fc.Par.DurSpMs : fc.Par.DurMp3Ms;
+                    else if (!deSp && r != null) total = r.TotalTime.TotalSeconds;
+                }
+                catch { }
+                int dur = RocolaOsLetraSuena.DuracionDe(ruta, total, durPar);
+                if (dur < 1 && !deSp && ahora - rocolaOsLetraDesdeMs < 5000) return;   // (la duracion aun no se sabe: hasta 5 s, y si no, sin ella)
                 rocolaOsLetraPedida = true;
                 Track t = np.Song;
                 string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : np.Disc != null ? np.Disc.Artist ?? "" : "";
@@ -531,8 +623,8 @@ namespace Rocola
                 bool mp3 = ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && !ruta.StartsWith("spotify:", StringComparison.Ordinal);
                 RocolaOsLetraSuena.Pide(new RocolaOsLetraSuena.Pedido
                 {
-                    Ruta = ruta, Titulo = TituloSinPista(t.Title ?? ""), Artista = artista, Disco = disco,
-                    Duracion = total >= 1 ? (int)Math.Round(total) : 0, Mp3 = mp3 ? ruta : null,
+                    Ruta = ruta, Titulo = deSp ? (t.Title ?? "") : TituloSinPista(t.Title ?? ""), Artista = artista, Disco = disco,
+                    Duracion = dur, Mp3 = mp3 ? ruta : null, DeSpotify = deSp,
                 });
             }
             RocolaOsLetraSuena.Mira(ruta, PosicionActual());

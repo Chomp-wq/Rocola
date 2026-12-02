@@ -12,6 +12,24 @@
   "Doble Tiempo|Los Probados": {
    "synced": "[offset:+500]\n[00:01.00][00:09.00]estribillo repetido\n[00:05.00]verso del medio\n",
    "plain": null
+  },
+  "Cancion Spotify|Ana Prueba": {
+   "synced": "[00:00.00]primer verso de spotify\n[00:03.00]segundo verso de spotify\n",
+   "plain": null
+  },
+  "Solo Busqueda|Los Probados": {
+   "synced": "[00:00.00]se encuentra solo buscando\n",
+   "plain": null,
+   "solo_search": true
+  },
+  "Cancion Nombre Largo|Earth, Wind & Fire": {
+   "synced": "[00:00.00]el artista entero\n",
+   "plain": null,
+   "solo_search": true
+  },
+  "1-800-273-8255|Logic": {
+   "synced": "[00:00.00]numero entero\n",
+   "plain": null
   }
  },
  "genius": {

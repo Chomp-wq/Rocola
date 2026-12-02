@@ -42,7 +42,7 @@ class H(BaseHTTPRequestHandler):
                 return self.manda(400, {"code": 400, "name": "QueryError", "message": "inventado: faltan album_name o duration"})
             k = q.get("track_name", [""])[0] + "|" + q.get("artist_name", [""])[0]
             x = datos.get("lrclib", {}).get(k)
-            if x is None: return self.manda(404, {"code": 404, "name": "TrackNotFound", "message": "Failed to find specified track"})
+            if x is None or x.get("solo_search"): return self.manda(404, {"code": 404, "name": "TrackNotFound", "message": "Failed to find specified track"})
             return self.manda(200, {"id": 1, "trackName": k.split("|")[0], "artistName": k.split("|")[1], "instrumental": False,
                                     "plainLyrics": x.get("plain"), "syncedLyrics": x.get("synced")})
         self.manda(404, {})
