@@ -869,6 +869,7 @@ namespace Rocola
         // EL PLAZO DEL 429 EN /run (/run/rocola-xp/spotify/catalogo.frena: «HASTA_MS_UNIX [cuota]»): si rocola-xp se vuelve a abrir (se cayo
         // y el lanzador la abrio, o un reinicio propio), sigue sin preguntar hasta que pase; con el equipo apagado, /run se borra
         private static string RutaFrena { get { return RocolaOs.Run("rocola-xp/spotify/catalogo.frena"); } }
+                if (callados.Count >= 200) callados.Clear();   // (2-12-2026, C9) un renglon por cada ruta distinta con error (el id del disco va en ella): sin tope crecia toda la sesion
         private static void GuardaFrena(long hastaUnixMs, bool cuota)
         {
             try

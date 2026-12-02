@@ -99,6 +99,7 @@ namespace Rocola
             bool abierto = searchOpen;
             if (abierto && !rocolaOsSpBuscadorAntes && RocolaOsSpotifyCatalogoVa && RocolaOsSpotifyCatalogoApi.HayLlave) RocolaOsSpotifyCatalogoApi.Calienta();
             if (abierto && !rocolaOsSpBuscadorAntes && RocolaOsSpotifyCatalogoVa) RocolaOsSpotifyCatalogoRecorta();   // (A8: como mucho una vez por hora)
+            if (!abierto && rocolaOsSpBuscadorAntes) RocolaOsSpotifyCatalogoPoda();   // (C9) a la hora de cerrarse el buscador tras estar abierto, y con su propio plazo de una hora
             rocolaOsSpBuscadorAntes = abierto;
             RocolaOsSpotifyCatalogoMiraTarjeta(abierto);
             RocolaOsParedCasillasAlDia();   // (BUSCAR y AYUDA fuera de las paredes del buscador: RocolaOs.ParedLetrero.cs)
@@ -839,6 +840,88 @@ namespace Rocola
                 });
             });
         }
+        // ================================================================= la poda de la memoria (C9) =================================================
+        // (2-12-2026, C9) El cliente de la API tiene topes (300 busquedas, 500 discos, 500 paginas), pero lo que se vuelve Album y Track en la pantalla no: cada respuesta mete hasta
+        // 8 canciones, 3 discos y 3 artistas (con su portada) y nada se borraba. Una rocola prendida semanas con cientos de busquedas por noche acumulaba decenas de miles de objetos.
+        // Al CERRARSE el buscador (como mucho una vez cada 10 min) y solo si pasa de sus topes, se sueltan los mas viejos (el orden en que entraron) hasta quedar al 80 %: NUNCA lo que
+        // esta a la vista (los resultados, la pila de paredes, el disco abierto), en la cola, sonando ni lo de la cuenta, y de cada cancion que se queda su nombre y su registro.
+        internal const int RocolaOsSpTopeAlbumes = 1500, RocolaOsSpTopeCanciones = 8000;
+        internal static long RocolaOsSpPodados, RocolaOsSpPodadasCanciones;   // (las pruebas y el estado)
+        private long rocolaOsSpPodaUltima = long.MinValue / 2;
+        private static int RocolaOsSpTope(int def) { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_TOPE_MEMORIA"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 4 ? (def == RocolaOsSpTopeAlbumes ? t : t * 5) : def; }   // (las pruebas bajan los topes)
+        private void RocolaOsSpotifyCatalogoPoda()
+        {
+            if (rocolaOsSpDiscos == null || rocolaOsSpCanciones == null) return;
+            int topeA = RocolaOsSpTope(RocolaOsSpTopeAlbumes), topeC = RocolaOsSpTope(RocolaOsSpTopeCanciones);
+            if (rocolaOsSpDiscos.Count <= topeA && rocolaOsSpCanciones.Count <= topeC) return;
+            long ahora = Environment.TickCount64;
+            if (ahora - rocolaOsSpPodaUltima < 10 * 60 * 1000 && Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_TOPE_MEMORIA") == null) return;
+            rocolaOsSpPodaUltima = ahora;
+            try
+            {
+                HashSet<Album> vivos = new HashSet<Album>();
+                HashSet<string> uris = new HashSet<string>(StringComparer.Ordinal);
+                Action<Album> guarda = delegate (Album a) { if (a != null && vivos.Add(a)) foreach (Track t in a.Tracks) if (t != null && t.Path != null) uris.Add(t.Path); };
+                Action<Track> guardaT = delegate (Track t) { if (t != null && t.Path != null) uris.Add(t.Path); };
+                if (nowPlaying != null) { guarda(nowPlaying.Disc); guardaT(nowPlaying.Song); }
+                foreach (PlayItem it in queue) if (it != null) { guarda(it.Disc); guardaT(it.Song); }
+                guarda(currentAlbum); guarda(rocolaOsSpVueltaAlbum); guarda(rocolaOsSpMirado); guarda(rocolaOsSpEntrandoHueco);
+                for (RocolaOsSpotifyPared pa = rocolaOsSpPared; pa != null; pa = pa.Vuelta != null ? pa.Vuelta.Pared : null)
+                {
+                    foreach (Album a in pa.Lista) guarda(a);
+                    guarda(pa.Canciones);
+                    if (pa.Tuyos != null) foreach (Album a in pa.Tuyos) guarda(a);
+                }
+                for (RocolaOsSpotifyVuelta v = rocolaOsSpVueltaDisco; v != null; v = v.Pared != null ? v.Pared.Vuelta : null) { if (v.Pared != null) { foreach (Album a in v.Pared.Lista) guarda(a); guarda(v.Pared.Canciones); } }
+                List<SearchItem> res = searchOverlay != null ? searchOverlay.Results : null;
+                if (res != null) foreach (SearchItem it in res) if (it != null) { guarda(it.AlbumRef); guardaT(it.TrackRef); if (it.Albums != null) foreach (Album a in it.Albums) guarda(a); }
+                foreach (Album a in rocolaOsSpCuenta) guarda(a);
+                foreach (Album a in rocolaOsSpRecientes) guarda(a);
+                foreach (Album a in rocolaOsSpLetra) guarda(a);
+                // los discos, del mas viejo al mas nuevo (el orden en que entraron: el diccionario no se ha borrado nunca, se reconstruye al podar)
+                int meta = topeA * 4 / 5, quitar = rocolaOsSpDiscos.Count - meta, quitados = 0;
+                Dictionary<string, Album> nuevo = new Dictionary<string, Album>(StringComparer.Ordinal);
+                foreach (KeyValuePair<string, Album> kv in rocolaOsSpDiscos)
+                {
+                    if (quitados < quitar && !vivos.Contains(kv.Value)) { SueltaAlbum(kv.Value); quitados++; continue; }
+                    nuevo[kv.Key] = kv.Value;
+                    foreach (Track t in kv.Value.Tracks) if (t != null && t.Path != null) uris.Add(t.Path);   // (las canciones de los discos que se quedan se quedan)
+                }
+                if (quitados > 0) rocolaOsSpDiscos = nuevo;
+                // las canciones sueltas (las de las busquedas), igual, y su nombre de la lista
+                int metaC = topeC * 4 / 5, quitarC = rocolaOsSpCanciones.Count - metaC, quitadasC = 0;
+                if (quitarC > 0)
+                {
+                    Dictionary<string, RocolaOsSpotifyCatalogoCancion> nuevaC = new Dictionary<string, RocolaOsSpotifyCatalogoCancion>(StringComparer.Ordinal);
+                    List<string> fuera = new List<string>();
+                    foreach (KeyValuePair<string, RocolaOsSpotifyCatalogoCancion> kv in rocolaOsSpCanciones)
+                    {
+                        if (quitadasC < quitarC && !uris.Contains(kv.Key)) { fuera.Add(kv.Key); quitadasC++; continue; }
+                        nuevaC[kv.Key] = kv.Value;
+                    }
+                    rocolaOsSpCanciones = nuevaC;
+                    lock (RocolaOsSpotifyCatalogoNombres.PorRuta) foreach (string u in fuera) RocolaOsSpotifyCatalogoNombres.PorRuta.Remove(u);
+                }
+                if (quitados > 0 || quitadasC > 0)
+                {
+                    RocolaOsSpPodados += quitados; RocolaOsSpPodadasCanciones += quitadasC;
+                    RocolaOs.Apunta("spotify_catalogo", "memoria: se soltaron " + quitados.ToString(CultureInfo.InvariantCulture) + " discos y " + quitadasC.ToString(CultureInfo.InvariantCulture) + " canciones de lo que se vio antes (quedan "
+                        + rocolaOsSpDiscos.Count.ToString(CultureInfo.InvariantCulture) + " y " + rocolaOsSpCanciones.Count.ToString(CultureInfo.InvariantCulture) + ")");
+                }
+            }
+            catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "podar la memoria", ex); }
+        }
+        // el Album se va de todo lo que lo nombraba (sus canciones ya las saca la poda de canciones, si nadie mas las usa)
+        private void SueltaAlbum(Album a)
+        {
+            rocolaOsSpDeDisco.Remove(a); rocolaOsSpDeArtista.Remove(a);
+            if (rocolaOsSpPortadaDe != null) rocolaOsSpPortadaDe.Remove(a);
+            if (rocolaOsSpPortadaBorrada != null) rocolaOsSpPortadaBorrada.Remove(a);
+            if (rocolaOsSpPrevistos != null) rocolaOsSpPrevistos.Remove(a);
+            if (rocolaOsSpTarjetasAdelantadas != null) rocolaOsSpTarjetasAdelantadas.Remove(a);
+            if (rocolaOsSpParedDe != null) rocolaOsSpParedDe.Remove(a);
+        }
+
         // un disco que ya se conocia vuelve a aparecer y su portada se borro: otra vez (se baja de nuevo; los discos no cambian)
         private void RocolaOsSpotifyCatalogoPortadaPerdida(Album a)
         {
