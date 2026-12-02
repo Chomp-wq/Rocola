@@ -222,6 +222,7 @@ namespace Rocola
                     }
                     long libres = pcm.Libres();
                     if (libres < 0) { Pierde((int)libres, "snd_pcm_avail"); continue; }
+                    CortesAntesDeMezclar();   // (1-12-2026, S1) un corte recuperado en Libres o en Espera: se anota y el periodo que viene entra con rampa
                     AlRitmo();
                     if (libres < PeriodoAbierto)
                     {
@@ -235,6 +236,7 @@ namespace Rocola
                     int n = PeriodoAbierto;
                     long tarjeta;
                     lock (cerrojoSonado) tarjeta = escritosTarjeta;
+                    CortesPeriodo();
                     Mezcla(n, tarjeta);
                     long escritos = 0; int esperaSinSitio = 0; bool falloWrite = false;
                     unsafe
@@ -259,6 +261,7 @@ namespace Rocola
                         }
                     }
                     if (falloWrite) continue;
+                    CortesDespuesDeEscribir();   // (un corte dentro de Escribe: se anota; lo escrito ya iba mezclado)
                     long d = pcm.Retraso();
                     lock (cerrojoSonado)
                     {
@@ -267,7 +270,7 @@ namespace Rocola
                         sonadoTs = Stopwatch.GetTimestamp();
                         sonando = pcm.Corriendo;
                     }
-                    Xruns = pcm.Xruns + xrunsAntes;
+                    Xruns = pcm.Xruns + xrunsAntes + xrunsFingidos;
                 }
                 catch (Exception ex)
                 {
@@ -363,6 +366,7 @@ namespace Rocola
                 }
                 fundePos += n;
             }
+            CortesRampa(n);   // (1-12-2026, S1) tras un corte recuperado, el primer periodo entra en 10 ms con media curva de coseno
             Cuantiza(n);
         }
         // la proteccion actuo: se cuenta (una «vez» nueva si la anterior fue hace mas de 1 s) y se apunta (como mucho cada 10 s)

@@ -84,6 +84,7 @@ namespace Rocola
             string gp = null; try { gp = Environment.GetEnvironmentVariable("ROCOLA_SALIDA_NUEVA_GANANCIA_DB"); } catch { }
             double gdb;
             if (double.TryParse(gp, NumberStyles.Float, CultureInfo.InvariantCulture, out gdb)) GananciaPrueba = (float)Math.Pow(10.0, gdb / 20.0);
+            CortesLeeFingidos();    // (solo pruebas: ROCOLA_SN_FINGE_XRUN; RocolaOs.SalidaNuevaCortes.cs)
             PonTechoDeLaCadena();   // (la salud: el techo de la cadena para contar lo que pase de el; RocolaOs.SalidaNuevaSalud.cs)
             // las tablas del convertidor que mas se usan, de fondo (la primera cancion de 48 kHz ya sale convertida)
             CalientaTablas();

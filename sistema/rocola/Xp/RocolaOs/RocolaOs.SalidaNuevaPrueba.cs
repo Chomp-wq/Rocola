@@ -49,8 +49,95 @@ namespace Rocola
                 return 0;
             }
             if (a.Length > 0 && a[0] == "verde") { int t; Console.WriteLine("VERDE salida=" + (SalidaNuevaMide.SalidaVerde() ?? "ninguna") + " entrada=" + (SalidaNuevaMide.EntradaAutomatica(out t) ?? "ninguna")); return 0; }
-            Console.Error.WriteLine("uso: rocola-xp --prueba-salida-nueva elige|verde");
+            if (a.Length > 0 && a[0] == "techo") return RocolaOsPruebaTechoTextos();
+            if (a.Length > 0 && a[0] == "xrun") return RocolaOsPruebaRampaCorte();
+            Console.Error.WriteLine("uso: rocola-xp --prueba-salida-nueva elige|verde|techo|xrun");
             return 2;
+        }
+        // ---------- (1-12-2026, paquete S) lo que dicen la hoja «La biblioteca» (S2) y la rampa tras un corte de la tarjeta (S1), con cuentas inventadas
+        private static int pruebaBien, pruebaMal;
+        private static void PruebaSi(string que, bool ok) { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) pruebaBien++; else pruebaMal++; }
+        private static RocolaOsTechoNivel.Cuenta CuentaInventada(int n, int noCaben, double hasta, double mediana, double plr95, double t, double c, bool tipico)
+        {
+            return new RocolaOsTechoNivel.Cuenta { N = n, NoCaben = noCaben, HastaDb = hasta, MedianaDb = mediana, Plr95 = plr95, Tipico = tipico, T = t, C = c, Cadena = 'A',
+                CabePct = n == 0 ? double.NaN : 100.0 * (n - noCaben) / n };
+        }
+        private static int RocolaOsPruebaTechoTextos()
+        {
+            pruebaBien = pruebaMal = 0;
+            RocolaOsTechoNivel.Cuenta k;
+            PruebaSi("sin cuenta todavia: «Contando…»", RocolaOsTechoNivel.TextoCuantasCaben(null) == "Contando…");
+            k = CuentaInventada(10, 0, 0, 0, 17, -18, -1, true);
+            PruebaSi("con menos de 20 medidas: «Aún no hay bastantes canciones medidas para saberlo.»", RocolaOsTechoNivel.TextoCuantasCaben(k) == "Aún no hay bastantes canciones medidas para saberlo.");
+            int n0;
+            PruebaSi("con menos de 20 medidas no propone otro nivel", !RocolaOsTechoNivel.OtroNivel(k, -18, out n0));
+            k = CuentaInventada(20010, 0, 0, 0, 16.5, -18, -1, false);
+            string t = RocolaOsTechoNivel.TextoCuantasCaben(k);
+            PruebaSi("todas caben: «Todas suenan a su volumen.» (" + t + ")", t == "Todas suenan a su volumen.");
+            PruebaSi("todas caben y el nivel de ahora (-18) ya es el que cabe (-17,5 redondea a -18): no propone otro", !RocolaOsTechoNivel.OtroNivel(k, -18, out n0));
+            k = CuentaInventada(20010, 737, 3.14, 1.15, 16.5, -18, -1, false);
+            t = RocolaOsTechoNivel.TextoCuantasCaben(k).Replace("\n", " | ");
+            PruebaSi("4 % no caben: «El 96 % suena a su volumen.» y «Las otras 737 quedan hasta 3,1 dB más bajas (la mitad, menos de 1,2).» (" + t + ")",
+                t == "El 96 % suena a su volumen. | Las otras 737 quedan hasta 3,1 dB más bajas (la mitad, menos de 1,2).");
+            k = CuentaInventada(20010, 1578, 4.0, 1.0, 19.2, -18, -1, false);
+            t = RocolaOsTechoNivel.TextoCuantasCaben(k).Replace("\n", " | ");
+            PruebaSi("las que no caben con miles se escriben con espacio («1 578»): " + t, t.Contains("Las otras 1 578 quedan hasta 4,0 dB"));
+            k = CuentaInventada(20010, 20009, 4.0, 1.0, 19.2, -18, -1, false);
+            t = RocolaOsTechoNivel.TextoCuantasCaben(k);
+            PruebaSi("casi ninguna cabe: nunca dice «100 %» ni «0 %» de mas (" + t.Replace("\n", " | ") + ")", t.StartsWith("El 0 % suena", StringComparison.Ordinal));
+            k = CuentaInventada(20010, 1, 0.8, 0.8, 17.0, -18, -1, false);
+            t = RocolaOsTechoNivel.TextoCuantasCaben(k).Replace("\n", " | ");
+            PruebaSi("una sola que no cabe: «La otra queda 0,8 dB más baja.» y el porcentaje no llega a 100 (" + t + ")", t == "El 99 % suena a su volumen. | La otra queda 0,8 dB más baja.");
+            // el nivel que empareja (Propone: el nivel con el que cabe el 95 %, nunca mas alto que -18)
+            k = CuentaInventada(20010, 737, 3.14, 1.15, 19.2, -18, -1, false);
+            int nivel;
+            PruebaSi("con el 95 % entre pico y sonoridad a 19,2 dB y techo -1: el nivel propuesto es -21 y es mas bajo que -18, asi que SALE el boton", RocolaOsTechoNivel.OtroNivel(k, -18, out nivel) && nivel == -21);
+            PruebaSi("el renglon dice «el nivel tendría que ser −21 (ahora −18).»", RocolaOsTechoNivel.TextoOtroNivel(nivel, -18) == "Para que casi todas suenen igual de fuerte, el nivel tendría que ser −21 (ahora −18).");
+            PruebaSi("si el dueno ya lo puso en -21, igual: ya no sale (nada de renglon ni boton)", !RocolaOsTechoNivel.OtroNivel(k, -21, out nivel));
+            PruebaSi("si el dueno lo puso mas bajo (-24), tampoco sale (nunca propone subirlo)", !RocolaOsTechoNivel.OtroNivel(k, -24, out nivel));
+            k = CuentaInventada(20010, 737, 3.14, 1.15, 14.0, -18, -1, false);
+            PruebaSi("con un convertidor limpio (el 95 % a 14 dB): el nivel que cabe saldria -15 pero Propone nunca pasa de -18: no es mas bajo que el de ahora, no sale", !RocolaOsTechoNivel.OtroNivel(k, -18, out nivel));
+            k = CuentaInventada(20010, 737, 3.14, 1.15, 19.2, -18, -1, true);
+            PruebaSi("con la cuenta de lo tipico (Tipico, aunque haya N de sobra): no sale", !RocolaOsTechoNivel.OtroNivel(k, -18, out nivel));
+            PruebaSi("los textos nuevos no pasan de 2 renglones razonables (cada frase menos de 100 letras)", RocolaOsTechoNivel.TextoOtroNivel(-30, -6).Length < 100);
+            Console.WriteLine();
+            Console.WriteLine((pruebaMal == 0 ? "TODO BIEN: " : "FALLAN: ") + pruebaBien + " bien, " + pruebaMal + " mal");
+            return pruebaMal == 0 ? 0 : 1;
+        }
+        private static int RocolaOsPruebaRampaCorte()
+        {
+            pruebaBien = pruebaMal = 0;
+            const int R = SalidaNueva.RampaCorteCuadros;
+            PruebaSi("la rampa dura 441 cuadros (10 ms a 44 100 Hz)", R == 441 && R * 1000 / SalidaNueva.Tasa == 10);
+            // una senal constante de 1: tras la rampa sale la media curva de coseno exacta; en dos periodos de 300 cuadros seguidos (la rampa cruza el limite)
+            float[] a = new float[600], b = new float[600];
+            for (int i = 0; i < a.Length; i++) { a[i] = 1f; b[i] = 1f; }
+            int pos = 0;
+            SalidaNueva.RampaDeEntrada(a, 300, ref pos);
+            PruebaSi("tras el primer periodo de 300 cuadros la rampa va por 300", pos == 300);
+            SalidaNueva.RampaDeEntrada(b, 300, ref pos);
+            PruebaSi("tras el segundo periodo, por 441 (no pasa de ahi)", pos == R);
+            bool exacta = true; double peor = 0;
+            for (int i = 0; i < 600; i++)
+            {
+                float v = i < 300 ? a[2 * i] : b[2 * (i - 300)];
+                double esperado = i >= R ? 1.0 : 0.5 * (1.0 - Math.Cos(Math.PI * i / R));
+                double e = Math.Abs(v - esperado); if (e > peor) peor = e;
+                if (e > 1e-6) exacta = false;
+            }
+            PruebaSi("cuadro a cuadro es 0,5·(1−cos(π·i/441)): el primero es 0, el 441 es 1 y despues no cambia nada (error mayor " + peor.ToString("0.0e+0", System.Globalization.CultureInfo.InvariantCulture) + ")", exacta && a[0] == 0f);
+            PruebaSi("los dos canales llevan lo mismo", a[0] == a[1] && a[100] == a[101] && b[250] == b[251]);
+            float[] c = new float[200];
+            for (int i = 0; i < c.Length; i++) c[i] = 0.25f;
+            int p2 = R;
+            SalidaNueva.RampaDeEntrada(c, 100, ref p2);
+            bool intacto = true; for (int i = 0; i < c.Length; i++) if (c[i] != 0.25f) intacto = false;
+            PruebaSi("con la rampa ya cumplida no toca ni una muestra", intacto && p2 == R);
+            float sube = a[2 * 100], mitad = a[2 * 220];
+            PruebaSi("sube sin escalones: en el cuadro 220 (mitad de la rampa) vale 0,5 (" + a[2 * 220].ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + ")", Math.Abs(mitad - 0.5f) < 0.01f && sube < mitad);
+            Console.WriteLine();
+            Console.WriteLine((pruebaMal == 0 ? "TODO BIEN: " : "FALLAN: ") + pruebaBien + " bien, " + pruebaMal + " mal");
+            return pruebaMal == 0 ? 0 : 1;
         }
         private SalidaNuevaPruebaSonido rocolaOsPruebaSonido;
         private void RocolaOsLatidoSalidaNuevaPrueba()
