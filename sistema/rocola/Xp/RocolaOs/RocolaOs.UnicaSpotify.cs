@@ -58,6 +58,7 @@ namespace Rocola
             si("motivo: sordo sin contestar", UnicaSpMotivo("Soloist conectado pero sin contestar (sordo)") == "Soloist no contesta: se reinicia solo.");
             si("motivo: con sesion y sin tocar", UnicaSpMotivo("Soloist con sesion pero no toca (sordo)") == "Soloist no toca: se reinicia solo.");
             si("motivo: reinicio ya pedido", UnicaSpMotivo("Soloist sordo, con el reinicio pedido") == "Soloist no contesta: ya se pidió reiniciarlo.");
+            si("motivo: congelado (N7)", UnicaSpMotivo("Soloist conectado pero se quedo sin contestar (congelado)") == "Soloist no contesta: se reinicia solo.");
             si("motivo: desconocido o nulo, nunca vacio", UnicaSpMotivo("otra cosa").Length > 0 && UnicaSpMotivo(null).Length > 0);
             RocolaOsSpotifyVista v = new RocolaOsSpotifyVista { Encendido = true, Ws = true, Sesion = true, Fase = "corriendo", Dispositivo = "Rocola", Llave = true, Cuenta = true, Api = "bien" };
             unicaSpVista = v; unicaSpVistaMs = Environment.TickCount64;
@@ -115,7 +116,7 @@ namespace Rocola
             if (m.IndexOf("reiniciandose", StringComparison.Ordinal) >= 0) return "Soloist se está reiniciando…";
             if (m.IndexOf("reinicio pedido", StringComparison.Ordinal) >= 0) return "Soloist no contesta: ya se pidió reiniciarlo.";
             if (m.IndexOf("no toca", StringComparison.Ordinal) >= 0) return "Soloist no toca: se reinicia solo.";
-            if (m.IndexOf("sordo", StringComparison.Ordinal) >= 0) return "Soloist no contesta: se reinicia solo.";
+            if (m.IndexOf("sordo", StringComparison.Ordinal) >= 0 || m.IndexOf("congelado", StringComparison.Ordinal) >= 0) return "Soloist no contesta: se reinicia solo.";   // («congelado»: el motivo nuevo del nucleo, N7)
             if (m.IndexOf("sin sesion", StringComparison.Ordinal) >= 0) return "Sin sesión: emparéjala desde el celular.";
             return "Soloist no puede tocar ahora.";
         }

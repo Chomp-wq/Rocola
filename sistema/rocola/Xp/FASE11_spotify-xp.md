@@ -426,4 +426,20 @@ ni cuenta: `rocola-xp --prueba-spotify-nucleo` (9 comprobaciones de N2, N5 y N6)
 - Además (R1-09, por N3): el archivo `reinicia` se mira como mucho una vez por segundo (`PuedePedir` lo preguntaba en cada llamada, y ahora la sustitución
   lo pregunta desde la pantalla).
 
+**Dos seguros que puso la sesión al juntar (2-12-2026), porque ni N4 ni N7 se han probado con el Soloist de verdad** y equivocarse en lo que se supone
+de su API dejaría la rocola sin Spotify o devolviendo créditos de más:
+- **N7, la pregunta de vida solo vale si Soloist ya la contestó.** Al conectar, Soloist manda `auth_state` por su cuenta: eso no prueba que conteste a
+  `get_auth_state`. Hasta que conteste UNA pregunta de vida en esa conexión (con `auth_state` o con el resultado de la orden: «Soloist contesta a la
+  pregunta de vida»), no contestar NO cuenta como congelado: se apunta una vez («nunca la ha contestado: NO se usa para darlo por congelado»), no se
+  bloquea nada y a las 3 preguntas sin respuesta ya no se le pregunta en esa conexión. Y con la pregunta ya probada: no contestar una vez (10 s) bloquea
+  pedir (se quita con el primer mensaje que llegue), pero el **reinicio** al vigilante solo se pide si tampoco contesta una segunda pregunta (otros 10 s).
+  Escenas `congelado` a (se calla tras contestar: reinicio tras «dos preguntas»), b (contesta siempre: nada) y c (`SOLOIST_FALSO_SIN_GET_AUTH=1`: nunca
+  contesta esa orden y todo lo demás va: ni congelado ni reinicio, y se puede pedir).
+- **N4, el rechazo se comprueba solo.** Un campo `error` vacío (`""`, `0`, `{}`, `[]`) ya no es un error. Y si en los 8 s siguientes a un «rechazo»
+  Soloist dice que está tocando (o cargando) justo esa canción, su «error» no era un rechazo: se apunta un «OJO» bien claro y en el resto de la sesión un
+  error al `play` ya no acaba ninguna pedida (se espera como antes de N4). Así, si lo supuesto está mal, se devuelve de más UNA canción por sesión y no
+  todas. Escena `errortoca` (`SOLOIST_FALSO_ERROR_Y_TOCA=URI,URI`).
+- N6: la poda sin lista de vivas ya no puede tronar si el tope se pasa justo en ese momento. Y la ventana (Ctrl+F3 → Spotify) traduce el motivo nuevo
+  «congelado» como «Soloist no contesta: se reinicia solo.».
+
 No se tocó (lista del dueño): R1-11 (`activate` sin que nadie pida nada), R1-12 (el último cuarto de segundo de la canción).
