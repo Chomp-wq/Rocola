@@ -595,7 +595,12 @@ namespace Rocola
         private void RocolaOsSpotifyCatalogoPide(Track t, Album disco)
         {
             RocolaOsSpotifyCatalogoCancion c;
-            if (!rocolaOsSpCanciones.TryGetValue(t.Path, out c)) return;
+            if (!rocolaOsSpCanciones.TryGetValue(t.Path, out c))
+            {   // (2-12-2026, la sesion al juntar C9) una cancion de Spotify a la vista cuyo registro ya no esta: antes no pasaba NADA al pedirla (ni aviso ni bitacora)
+                RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");
+                RocolaOs.Apunta("spotify_catalogo", "no se pidio «" + RocolaOsSpotify.LimpiaTexto(t.Path ?? "", 80) + "»: su registro ya no esta en la memoria (no deberia pasar: avisar)");
+                return;
+            }
             string noPuede;   // (revision 27-11-2026) el motivo real que da el nucleo (sordo, reiniciandose, sin sesion...), no siempre «sin sesion»
             if (!RocolaOsSpotify.PuedePedir(out noPuede))
             {
@@ -888,6 +893,10 @@ namespace Rocola
                     foreach (Track t in kv.Value.Tracks) if (t != null && t.Path != null) uris.Add(t.Path);   // (las canciones de los discos que se quedan se quedan)
                 }
                 if (quitados > 0) rocolaOsSpDiscos = nuevo;
+                // (2-12-2026, la sesion al juntar) LAS CANCIONES DE TODO DISCO QUE SIGUE CONOCIDO SE QUEDAN: los discos del catalogo abiertos desde la pared (pared-generos) y el
+                // disco dorado estan en rocolaOsSpDeDisco pero NO en rocolaOsSpDiscos, asi que arriba nadie guardaba sus canciones; podadas, pedir una de esas ya no hacia nada
+                // (Pide no encontraba su registro). Los discos soltados arriba ya no estan en rocolaOsSpDeDisco (SueltaAlbum)
+                foreach (Album a in rocolaOsSpDeDisco.Keys) if (a != null) foreach (Track t in a.Tracks) if (t != null && t.Path != null) uris.Add(t.Path);
                 // las canciones sueltas (las de las busquedas), igual, y su nombre de la lista
                 int metaC = topeC * 4 / 5, quitarC = rocolaOsSpCanciones.Count - metaC, quitadasC = 0;
                 if (quitarC > 0)
