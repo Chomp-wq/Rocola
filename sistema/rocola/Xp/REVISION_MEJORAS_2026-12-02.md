@@ -4,7 +4,7 @@ Petición del dueño (2-12-2026): «Busca mejoras en todo el programa, de rendim
 optimizaciones de rendimiento y funcionalidad.» Solo Rocola OS (`rocola-xp` y los guiones del sistema; `Rocola/` no se toca; los videos,
 congelados, tampoco).
 
-**Estado: L, V y F HECHOS Y JUNTADOS (§1b); R (el buscador más ligero) y D (el diario de Spotify), en curso.** Cuatro revisores de solo
+**Estado: L, V, F y D HECHOS Y JUNTADOS (§1b); R (el buscador más ligero), en curso.** Cuatro revisores de solo
 lectura (G1 dibujo y pantalla; G2 arranque, trabajo de fondo, memoria y disco; G3 funcionalidad; G4 Spotify), la comprobación de la sesión de
 lo que dicen (abajo, «CIERTO» = visto en el código por la sesión) y cinco programadores (R, F, V, L y D), cada entrega revisada línea por
 línea, probada y juntada por la sesión. Lo que cambia lo que se VE o se OYE no se hace: va en la lista del dueño (§3).
@@ -139,6 +139,23 @@ línea, probada y juntada por la sesión. Lo que cambia lo que se VE o se OYE no
 - **A sabiendas:** el orden «lo más pedido primero» del repaso de la medida se pone al día al cambiar la biblioteca o al reabrir, no cada
   hora; un archivo cambiado en su sitio (misma cuenta de canciones) lo notan las copias en la pasada de cada hora, no a los 15 s.
 - **Sin probar:** el cambio del mando de agudos en vivo de punta a punta; lo que gana el vidrio en una tarjeta de verdad; NativeAOT.
+
+### Paquete D: el diario de Spotify (`FASE11_spotify-xp.md`, «El diario (2-12-2026)»)
+- **`rocola_spotify_dias.txt`** en los datos: una línea por día (el día cambia a las 8 de la mañana, como la noche de XP), los últimos 30:
+  pedidas, las que sonaron enteras, las devueltas en total y POR MOTIVO, las que Soloist puso solo y se pausaron, las tuyas que sonaron
+  desde Spotify y las que volvieron a tu MP3, las peticiones a la API y sus 429, el silencio antes del primer sonido y lo que tardó en sonar
+  (cuántas, mediana y máximo) y los reinicios de Soloist pedidos. Solo números y nombres de motivo.
+- **Solo cuenta:** nada cambia lo que se ve, lo que se oye ni cómo se toca, se cobra o se devuelve. En el hilo del sonido, dos números por
+  canción; el archivo lo escribe el hilo de Spotify como mucho una vez por minuto y al cerrarse. Con el reloj mal (antes de 2026) no cuenta
+  ni escribe. Lo de hoy sale también en el estado de `/run` (`dia=`, `dia_*`), que el buzón ya sube sin cambiarlo.
+- Al juntar (la sesión): un play ADELANTADO que ninguna fuente llegó a tomar (cancelado, o rechazado antes de que la canción se abriera) no
+  se cuenta como el final de una pedida (salía como «otra» y descuadraba la línea).
+- **Lo que mide de verdad:** el «silencio» es el que la fuente entregó antes del primer sonido (con el Soloist falso, 1 331 ms: el arranque
+  de 1,3 s); no incluye la latencia de la tarjeta. «Suena» va desde que la rocola abre la canción hasta su primer sonido.
+- **Para verlo cómodo en «Rocola en casa»** haría falta una tarjeta «Spotify hoy» (no hecha: su compilación la pide el dueño); mientras,
+  se ve en el estado de Spotify que sube el buzón o pidiendo el archivo.
+- Pruebas: `--prueba-spotify-diario` 26 bien; escena nueva `diario` de `spotify-xp`. **Sin probar:** las cuentas de la API, de las
+  sustituidas y de los reinicios en una escena de punta a punta (solo en las cuentas); nada con Soloist de verdad.
 
 ## 2. Lo que se miró y NO se hace (con el motivo)
 - Abrir el lanzador sin esperar a `rocola-discos`, poner el volumen una sola vez, repasar los discos solo cada día, no esperar los 2 s de

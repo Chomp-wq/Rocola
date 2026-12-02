@@ -1438,13 +1438,16 @@ namespace Rocola
             if (ReferenceEquals(p, Actual) && p.FinMotivo == RocolaOsSpotifyPeticion.Termino && !p.Devolver && Adelanta(p)) { }   // (rapido-spotify)
             else if (ReferenceEquals(p, Actual) && (s == "playing" || s == "buffering")) { PausaNuestra(); }
             ultimoAcaboMs = Environment.TickCount64;
+            // (2-12-2026, la sesion al juntar el diario) un play ADELANTADO que ninguna fuente llego a tomar (se cancelo, o Soloist lo rechazo antes de que XP abriera la cancion) no es
+            // el final de una pedida: no se cuenta en el diario (la pedida de verdad se cuenta cuando su fuente acaba)
+            bool sinFuente = p.Adelantada && !p.Adoptada;
             string seg = p.SegundosSonados.ToString("0.0", CultureInfo.InvariantCulture);
             string extra = " [huecos a media cancion " + p.HuecoMs.ToString(CultureInfo.InvariantCulture) + " ms, subdesbordes del anillo " + p.Subdesb.ToString(CultureInfo.InvariantCulture) + "]"
                 + (p.DesdeMs > 0 ? " (retomada desde " + Seg(p.DesdeMs) + " s)" : "") + (p.Continuada ? " (siguio tras un corte: " + RocolaOsSpotifyPeticion.Motivos[p.ContinuaMotivo] + ")" : "");
             if (p.Devolver)
             {
                 Interlocked.Increment(ref Devueltas);
-                if (!p.Sustituida) RocolaOsSpotifyDiario.Remata(true, p.FinMotivo, false, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);   // (2-12-2026, el diario)
+                if (!p.Sustituida && !sinFuente) RocolaOsSpotifyDiario.Remata(true, p.FinMotivo, false, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);   // (2-12-2026, el diario)
                 Apunta("DEVUELTA " + p.Uri + " (" + p.Titulo + "): " + RocolaOsSpotifyPeticion.Motivos[p.FinMotivo] + ", sono " + seg + " s" + extra
                     + (p.DevueltaPorMitad ? ": NO LLEGO A LA MITAD (iba en el s " + Seg(p.EnCancionMs) + " de " + Seg(Volatile.Read(ref p.DuracionMs)) + ")" : "") + ": se devuelve el credito");
                 // (2-12-2026, N5) si el encargo no se pudo hacer (la rocola ya sin ventana: un cierre, un reinicio por SIGUSR1) el credito NO se pierde en
@@ -1459,7 +1462,7 @@ namespace Rocola
             {
                 if (p.SegundosSonados > 0) Interlocked.Increment(ref Sonadas);
                 // (2-12-2026, el diario) entera = acabo bien; si no, «otra» (saltada, cierre, un corte ya pasada la mitad). Una retomada no mide el arranque
-                if (!p.Sustituida) RocolaOsSpotifyDiario.Remata(false, p.FinMotivo, p.FinMotivo == RocolaOsSpotifyPeticion.Termino, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);
+                if (!p.Sustituida && !sinFuente) RocolaOsSpotifyDiario.Remata(false, p.FinMotivo, p.FinMotivo == RocolaOsSpotifyPeticion.Termino, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);
                 Apunta("acabo " + p.Uri + " (" + p.Titulo + "): " + RocolaOsSpotifyPeticion.Motivos[p.FinMotivo] + ", sono " + seg + " s" + extra);
             }
         }
