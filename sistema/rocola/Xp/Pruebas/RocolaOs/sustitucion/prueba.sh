@@ -140,7 +140,7 @@ bit() { echo "$1/rocola_os_bitacora.txt"; }
 par() { awk -F'\t' -v r="$2" 'index($1, r) > 0 {print}' "$1/rocola_spotify_pares.txt" 2>/dev/null; }   # el renglon de la tabla de esa cancion
 # los renglones de la tabla, sin la ruta: solo ids de Spotify, ISRC, numeros y «isrc»/«titulo»
 solo_numeros() { awk -F'\t' 'NR > 1 && $0 !~ /^#/ { for (i = 2; i <= NF; i++) if ($i !~ /^(-|-?[0-9.]+|[0-9A-Za-z]+|isrc|titulo)$/) { print "raro: " $i; bad=1 } } END { exit bad }' "$1/rocola_spotify_pares.txt"; }
-ROS="ROCOLA_OS=spotify,calidad_spotify,calidad-prueba"
+ROS=${ROS:-"ROCOLA_OS=spotify,calidad_spotify,calidad-prueba"}   # (2-12-2026: se puede dar desde fuera, p. ej. con medida_nueva para probar la medida de la sustituida)
 sec() { echo "== $1"; }
 cuota() { local b k; b=$(grep -c ' /v1/search ' "$W/$1/api/peticiones.txt" 2>/dev/null); k=$(grep -c '/api/token' "$W/$1/api/peticiones.txt" 2>/dev/null)
   echo "   cuota de la escena $1: $(v1 $1) peticiones a /v1 (${b:-0} busquedas) y ${k:-0} de la llave"; }
@@ -198,7 +198,7 @@ if [[ " $partes " == *" titulo "* ]]; then
   si "titulo: UNA peticion, la de titulo y artista" bash -c "[ $(v1 titulo) = 1 ] && grep -q 'q=track:\"Vals Sin Codigo\" artist:\"Trio Calidad\"' '$o/api/peticiones.txt'"
   si "titulo: la de su disco (con acento en Spotify), ni la del recopilatorio, ni la en vivo, ni la de otro artista" contiene "$b" "02 vals.mp3: pareja por titulo y artista -> spotify:track:f550d032m1va"
   si "titulo: se oyo la de su disco (550 Hz: $(oye "$f" 550) s) y nada de las otras (560/570/580: $(oye "$f" 560) $(oye "$f" 570) $(oye "$f" 580)) ni del MP3 (360: $(oye "$f" 360))" bash -c "python3 -c 'import sys; sys.exit(0 if 31.5 <= $(oye "$f" 550) <= 32.5 and $(oye "$f" 360) + $(oye "$f" 570) + $(oye "$f" 580) <= 0.1 else 1)'"
-  si "titulo: la buena (320 kbps) suena como siempre (210 Hz: $(oye "$f" 210) s) y ni se busca (ni la de relleno: buenas=2)" bash -c "python3 -c 'import sys; sys.exit(0 if 9.5 <= $(oye "$f" 210) <= 10.5 else 1)' && ! grep -q '01 buena.mp3' '$b' && [ '$(cal titulo buenas)' = 2 ]"
+  si "titulo: la buena (320 kbps) suena como siempre (210 Hz: $(oye "$f" 210) s) y ni se busca (ni la de relleno: buenas=2)" bash -c "python3 -c 'import sys; sys.exit(0 if 9.5 <= $(oye "$f" 210) <= 10.5 else 1)' && ! grep -F '[calidad_spotify]' '$b' | grep -q '01 buena.mp3' && [ '$(cal titulo buenas)' = 2 ]"   # (2-12-2026: solo los renglones de la sustitucion; la cadena nueva nombra cada cancion al armarla)
   si "titulo: la primera vez sin medidas de Spotify: igual que tu MP3 (27-11-2026: con el nivel de tu MP3)" contiene "$b" "lo de Spotify: sin medir: igual que tu MP3)"
 fi
 
@@ -327,7 +327,7 @@ if [[ " $partes " == *" sinsesion "* ]]; then
   fin; o="$W/sinsesion"; f="$o/frec.txt"; b=$(bit "$d")
   t330=$(primero "$f" 330)
   si "sinsesion: sale con 0, ni una peticion" bash -c "[ '$(cat $o/salio)' = 0 ] && [ $(v1 sinsesion) = 0 ]"
-  si "sinsesion: tu MP3 suena (330 Hz: $(oye "$f" 330) s, desde ${t330:-?} s del sonado: sin esperar los 6 s) y nada de Spotify" bash -c "grep -q '^mira .*01 bolero.mp3 .* lector=xp' '$(log sinsesion)' && [ -n '$t330' ] && python3 -c 'import sys; sys.exit(0 if $(oye "$f" 330) >= 8 and $t330 < 3 and $(oye "$f" 440) <= 0.1 else 1)'"
+  si "sinsesion: tu MP3 suena (330 Hz: $(oye "$f" 330) s, desde ${t330:-?} s del sonado: sin esperar los 6 s) y nada de Spotify" bash -c "grep -q '^mira .*01 bolero.mp3 .* lector=xp' '$(log sinsesion)' && [ -n '$t330' ] && python3 -c 'import sys; sys.exit(0 if $(oye "$f" 330) >= 8 and $t330 < 10.8 and $(oye "$f" 440) <= 0.1 else 1)'"   # (2-12-2026: la salida nueva tiene la tarjeta abierta desde el arranque y lo sonado empieza ahi: la cancion se pide a los 9 s; con los 6 s de espera saldria a los 15)
   si "sinsesion: no se sustituye ni se busca (Soloist sin sesion)" bash -c "! grep -q 'suena desde Spotify' '$b' && ! grep -q 'se busca su pareja' '$b'"
 fi
 
@@ -554,7 +554,7 @@ if [[ " $partes " == *" redlenta "* ]]; then
   si "redlenta: sale con 0" test "$(cat $o/salio)" = 0
   si "redlenta: la 1.a y la 2.a vuelven a tu MP3 a los 6 s diciendo que Soloist la tenia cargando" bash -c "[ \$(grep -c 'vuelve a tu MP3: 0[78] mudo[12].mp3 (Spotify no empezo a sonar en 6 s (Soloist la tenia cargando: la red va lenta))' '$b') = 2 ]"
   si "redlenta: NO cuenta como Soloist sordo: ni reinicio pedido ni SORDO en la bitacora" bash -c "[ ! -e '$o/reinicias.txt' ] && ! grep -q 'SORDO' '$d/rocola_spotify.txt'"
-  si "redlenta: NO cuenta contra las parejas (columna 15 = 0 en las tres)" bash -c "for m in '07 mudo1.mp3' '08 mudo2.mp3' '09 mudo3.mp3'; do par '$d' \"\$m\" | awk -F'\t' '\$15==0 {ok=1} END {exit !ok}' || exit 1; done"
+  si "redlenta: NO cuenta contra las parejas (columna 15 = 0 en las tres)" bash -c "for m in '07 mudo1.mp3' '08 mudo2.mp3' '09 mudo3.mp3'; do par '$d' \"\$m\" | awk -F'\t' '(\$15 + 0) == 0 {ok=1} END {exit !ok}' || exit 1; done"   # (sin tocar, el renglon no trae la columna 15: cuenta como 0)
   si "redlenta: el freno de las sustituciones si se pone y la 3.a suena de tu MP3 al instante" bash -c "[ \$(grep -c 'FRENO: 2 sustituciones seguidas no empezaron a sonar en 6 s' '$b') = 1 ] && ! grep -q 'suena desde Spotify: 09 mudo3.mp3' '$b' && [ -n '$p3' ] && [ -n '$u2' ] && python3 -c 'import sys; sys.exit(0 if $p3 - $u2 < 2.5 else 1)'"
   si "redlenta: el MP3 de cada una se oyo entero (10 s: $(oye "$f" 120) $(oye "$f" 160) $(oye "$f" 200))" bash -c "python3 -c 'import sys; sys.exit(0 if min($(oye "$f" 120), $(oye "$f" 160), $(oye "$f" 200)) >= 8.5 else 1)'"
 fi

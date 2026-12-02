@@ -130,7 +130,11 @@ namespace Rocola
                     bool cargando = Par != null && Par.Uri != null && st6.ItemUri == Par.Uri && (st6.Status == "buffering" || st6.Status == "playing");
                     bool soloistSano = noLlego && !cargando && RocolaOsSpotify.PuedePedir(out _);   // (antes de contarla: la segunda seguida ya bloquearia pedir)
                     sp.Dispose();   // (Cortada, sin devolver: el nucleo la remata con su pausa)
-                    if (noLlego) { if (!cargando) RocolaOsSpotify.NotaNoEmpezo(); RocolaOsCalidad.NotaNoEmpezo(Ruta); }
+                    if (noLlego && !cargando) RocolaOsSpotify.NotaNoEmpezo();
+                    // (2-12-2026, al correr las baterias) EL FRENO CUENTA SIEMPRE que se llega aqui (6 s sin un solo sonido), tambien si la pedida
+                    // ya estaba en «Suena»: el nucleo la pasa a «Suena» en cuanto Soloist dice que la tiene puesta («buffering»), asi que con la
+                    // red lenta noLlego es falso y el freno no contaba nada: cada sustituible esperaba sus 6 s de silencio, una tras otra.
+                    RocolaOsCalidad.NotaNoEmpezo(Ruta);
                     Vuelve(0, cargando ? "Spotify no empezo a sonar en 6 s (Soloist la tenia cargando: la red va lenta)" : "Spotify no empezo a sonar en 6 s", soloistSano);
                     Array.Clear(buf, off, count);
                     return count;
