@@ -170,6 +170,25 @@ y junta cada entrega. Lo que cambiaría lo que el cliente ve u oye NO se hace: v
 - **S14 = R4-08 (solo el comentario).** La cabecera de `rocola-soloist` dice que `/proc/PID/cmdline` «solo lo ve root»: no es verdad (es
   legible; hoy no importa porque solo corren procesos de root). Corrige el comentario; NO montes `/proc` con `hidepid` (no está probado).
 
+**HECHO Y JUNTADO el 2-12-2026 (commits 6046d7fe a 8157e306; `sistema/SPOTIFY_SOLOIST.md`, «Revisión del 2-12-2026»):** los catorce, tal como
+se describen arriba; ninguno resultó falso. Además de lo pedido:
+- **S6, parte 2:** si `rocola-xp` pide reiniciar a Soloist porque «pedidas seguidas no empezaron a sonar» a menos de 24 h de haber puesto una
+  build nueva, y hay una anterior sin caducar, el vigilante VUELVE A LA ANTERIOR (`soloist.desde` guarda la hora del cambio).
+- **Una carrera que ya estaba:** al arrancar, el vigilante leía la tubería de la bitácora cuando el proceso recién lanzado aún tenía la
+  entrada del propio vigilante, y al cerrar «lo que siguiera escribiendo en esa tubería» podía cerrar sus propios procesos (también la
+  bajada en segundo plano). Ahora espera hasta 1 s a que la tubería sea la del proceso de la bitácora.
+- `rocola_genius.txt` se escribe igual que la del buzón (con permisos desde el primer byte y cambio de nombre de una pieza).
+- **A sabiendas:** con solo la build anterior disponible el vigilante arranca con ella hasta que caduque; el aviso `error=` de las
+  funciones de libpulse o de «sordo» dura hasta sacar otra build o reiniciar el vigilante; una cadena nueva `pa_…` que no sea una función
+  haría volver a la anterior cada 24 h hasta que caduque (queda dicho en `error=`, que el buzón sube).
+- **Pruebas** (`sistema/rocola/Pruebas/Soloist/prueba.sh`, con el BusyBox de esta máquina, que NO es el del sistema; repetida por la sesión con
+  todo juntado): 155 bien y 9 mal. Los 13 casos nuevos pasan todos (con los guiones de antes dan 36 mal: sí distinguen). Los 9 mal son de
+  casos viejos (`caidas`, `dos`, `lento`, `sindisco`, `entorno`, `lanzador`) y fallan IGUAL con los guiones de antes: con este BusyBox el
+  Soloist de mentira deja un proceso hijo y se cuenta dos veces, y no llega a «caerse». **Falta correr esta batería con el BusyBox del
+  sistema** (la compilación del sistema o QEMU). «Rocola en casa» compila (su compilación de GitHub no se lanzó).
+- **Sin probar:** nada con el Soloist ni el Spotify de verdad, ni con el `curl` del sistema (`--proto`, `--max-filesize`, `-H @archivo`), ni
+  en el A4.
+
 ## Lo que NO se hace sin que el dueño lo elija (cambia lo que se ve o se oye)
 1. **El asistente todavía ofrece «La letra ♫ de Spotify»**, que ya no existe (R3-09): quitar esa opción de su menú (de 3 a 2).
 2. **Un disco del catálogo que Spotify no tiene** (R3-10): hoy la casilla desaparece tras el aviso; dejarla con un velo «No disponible».
