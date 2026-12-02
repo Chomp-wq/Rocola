@@ -23,7 +23,7 @@ export ROCOLA_PAQUETE_KBS="${ROCOLA_PAQUETE_KBS:-0}"
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-orden pastilla hojea hojeaxp abre portadas tope descarga contrato real sincatalogo quitallave apagado cero sinllave exclusiones nombres mano paquete letra paginascaliente relleno404 cuelga ritmo}"
+escenas="${*:-orden pastilla hojea hojeaxp abre portadas tope descarga contrato real sincatalogo quitallave apagado cero sinllave exclusiones nombres mano eligiendo rechazado disconoguarda sintxt ocultos paquete letra paginascaliente relleno404 cuelga ritmo}"
 T=${T:-/root/rocola-trabajo/fase11/pared-generos}
 API=${API:-$T/api-falsa}
 REAL=${REAL:-$T/catalogo-real}   # el catalogo de verdad (escena real), bajado aparte de la version «catalogo»
@@ -270,6 +270,7 @@ PY
     si "abre: «Disco Sin Spotify»: 1 busqueda, ninguno, escondido" bash -c "[ \$(grep -c 'q=album:\"Disco Sin Spotify\"' '$a') = 1 ] && grep -q 'Disco Sin Spotify» no llego (Spotify no lo tiene' '$b'"
     si "abre: «Disco Uno Por Nombre»: 1 busqueda y el disco (catb...)" bash -c "[ \$(grep -c 'q=album:\"Disco Uno Por Nombre\"' '$a') = 1 ] && [ \$(grep -c 'GET /v1/albums/catb' '$a') = 1 ]"
     si "abre: dos escondidos y la eleccion en su sitio (casilla $R: $(est $o elegido))" bash -c "[ '$(est $o ocultos)' = 2 ] && [ '$(est $o elegido)' = $R ]"
+    si "abre: lo que Spotify no tiene se guardo 30 dias (rocola_pared_sin_spotify.txt: 2 claves con su fecha de hoy)" bash -c "[ \$(grep -vc '^#' '$d/rocola_pared_sin_spotify.txt') = 2 ] && awk -F'\t' '!/^#/ && \$2 > 1700000000 {n++} END {exit n != 2}' '$d/rocola_pared_sin_spotify.txt'"
     si "abre: en total 5 peticiones a /v1 ($(v1 $a))" test "$(v1 $a)" = 5 ;;
   portadas)
     # LAS PORTADAS DEL CATALOGO, A LA MANO (27-11-2026; antes se bajaban del Cover Art Archive al verse): solo entran en la pared los discos cuya
@@ -438,6 +439,83 @@ PY
     si "mano: la 1.a vez que se armo la A no traia nada del catalogo (sin portadas a la mano) y esperaba portadas" bash -c "grep -E 'pared_generos\] letra A:' '$b' | head -1 | grep -qE ' 0 del catalogo.* [1-9][0-9]* esperando su portada'"
     si "mano: despues se armo con discos del catalogo (el relleno: $(est $o relleno_bajadas) bajadas de $(est $o relleno_encargadas) encargadas)" bash -c "grep -E 'pared_generos\] letra A:' '$b' | tail -1 | grep -qvE ' 0 del catalogo' && [ '$(est $o relleno_bajadas)' -ge 25 ]"
     si "mano: el relleno respeto su tope (500): $(est $o relleno_encargadas) encargadas, $(grep -c 'GET /release-group/' $a) pedidas al Cover Art Archive" bash -c "[ '$(est $o relleno_encargadas)' -le 500 ] && [ \$(grep -c 'GET /release-group/' '$a') -le 520 ]" ;;
+  eligiendo)
+    # (2-12-2026, P4) LA PARED NO SE REARMA BAJO LOS DEDOS: como «mano» (sin paquete: el relleno trae portadas de fondo y cada 25 sube ManoSig), pero en
+    # una vuelta alguien aprieta una tecla cada segundo desde los 9 s (eligiendo: lastInput de menos de 15 s) y en la otra nadie toca nada. Con
+    # alguien eligiendo, lo unico que cambio son portadas nuevas: no se rearma (la A se arma una vez, al principio); sin nadie, se rearma como siempre
+    MS="$W/catalogo-sinpaquete"; mkdir -p "$MS"; cp "$CAT"/rocola_catalogo.tsv.gz "$CAT"/rocola_catalogo.txt "$MS/"
+    armadas_quieto=0; armadas_toca=0
+    apifalsa ${e}quieto "$MS"; d=$(datos ${e}quieto encendido)
+    SIN_PAQUETE=1 abre ${e}quieto "$d" "$BASE" 60 ROCOLA_OS=1 ROCOLA_PARED_RELLENO=500; espera ${e}quieto
+    L=$(grep -m1 -oE 'pared_generos\] letra .:' "$d/rocola_os_bitacora.txt" | sed 's/.*letra \(.\):/\1/')
+    armadas_quieto=$(grep -cE "pared_generos\] letra $L:" "$d/rocola_os_bitacora.txt")
+    apifalsa ${e}toca "$MS"; d=$(datos ${e}toca encendido)
+    SIN_PAQUETE=1 abre ${e}toca "$d" "$BASE,$(veces 9 25 39 2.0),$(veces 10 25 37 2.0)" 60 ROCOLA_OS=1 ROCOLA_PARED_RELLENO=500; espera ${e}toca
+    armadas_toca=$(grep -cE "pared_generos\] letra $L:" "$d/rocola_os_bitacora.txt")
+    echo "   la letra $L se armo: quieto $armadas_quieto veces, tocando $armadas_toca veces"
+    si "eligiendo: sale con 0 (las dos vueltas)" bash -c "[ '$(cat $W/${e}quieto/salio)' = 0 ] && [ '$(cat $W/${e}toca/salio)' = 0 ]"
+    si "eligiendo: sin nadie, la letra de salida se rearma mientras llegan portadas ($armadas_quieto veces, al menos 3)" test "$armadas_quieto" -ge 3
+    si "eligiendo: con alguien eligiendo no se rearma por portadas ($armadas_toca veces, como mucho 2: la de antes de tocar y una)" test "$armadas_toca" -le 2 ;;
+  rechazado)
+    # (2-12-2026, P2) UN CATALOGO RECHAZADO SE BAJA UNA VEZ: la publicacion trae un .tsv.gz que NO es un gzip (pero su .txt dice su sha256 de verdad: la
+    # comprobacion de tamano y sha pasa y Abre lo rechaza). Con la vuelta en 3 s (ROCOLA_PARED_VUELTA_S; de fabrica 1 hora) el .txt se mira varias
+    # veces y el .tsv.gz UNA (antes cada hora, 10 MB cada vez). A los 9 s la publicacion cambia (el catalogo bueno, otro sha256): se baja y se usa
+    R="$W/catalogo-malo-gz"; rm -rf "$R"; mkdir -p "$R"; printf 'esto no es un gzip' > "$R/rocola_catalogo.tsv.gz"
+    printf 'sha256=%s\nbytes=%s\n' "$(sha256sum "$R/rocola_catalogo.tsv.gz" | cut -d' ' -f1)" "$(stat -c %s "$R/rocola_catalogo.tsv.gz")" > "$R/rocola_catalogo.txt"
+    apifalsa $e "$R"; d=$(datos $e encendido)
+    ( sleep 14; cp "$CAT"/rocola_catalogo.tsv.gz "$CAT"/rocola_catalogo.txt "$R/" ) &
+    abre $e "$d" "$BASE" 30 ROCOLA_OS=1 ROCOLA_PARED_VUELTA_S=3
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"
+    echo "   .txt pedido $(grep -c 'GET /catalogo/rocola_catalogo.txt ' $a) veces, .tsv.gz $(grep -c 'GET /catalogo/rocola_catalogo.tsv.gz ' $a); catalogo: $(est $o catalogo)"
+    si "rechazado: sale con 0" test "$(cat $o/salio)" = 0
+    si "rechazado: el catalogo malo se bajo UNA vez y la bitacora dice que no se vuelve a bajar" bash -c "grep -q 'no se pudo leer (gzip' '$b' && grep -q 'no se vuelve a bajar' '$b'"
+    si "rechazado: mientras tanto el .txt se siguio mirando (al menos 3 veces: de fabrica una por hora)" test "$(grep -c 'GET /catalogo/rocola_catalogo.txt ' $a)" -ge 3
+    si "rechazado: cuando la publicacion cambio (otro sha256) se bajo el bueno: 2 descargas en total y el catalogo en uso" bash -c "[ \$(grep -c 'GET /catalogo/rocola_catalogo.tsv.gz ' '$a') = 2 ] && grep -q 'catalogo bajado (' '$b' && [ '$(est $o catalogo)' != 'sin catalogo' ]" ;;
+  disconoguarda)
+    # (2-12-2026, P3) EL CATALOGO BAJADO SE USA AUNQUE NO SE PUEDA GUARDAR (el disco lleno o de solo lectura): en el sitio del .tsv.gz hay una carpeta
+    # (el cambio de nombre falla). Antes se tiraba el catalogo verificado y no habia pared con Spotify; ahora se publica y se intenta guardar despues
+    apifalsa $e "$CAT"; d=$(datos $e encendido); o="$W/$e"
+    mkdir -p "$o/disco/catalogo/rocola_catalogo.tsv.gz/estorbo"
+    abre $e "$d" "$BASE" 24 ROCOLA_OS=1 ROCOLA_PARED_VUELTA_S=4
+    espera $e; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"
+    si "disconoguarda: sale con 0" test "$(cat $o/salio)" = 0
+    si "disconoguarda: el catalogo bajado se uso (catalogo bajado, estado «$(est $o catalogo)», va=$(est $o va))" bash -c "grep -q 'catalogo bajado (' '$b' && [ '$(est $o va)' = si ]"
+    si "disconoguarda: la bitacora dice que no se pudo guardar" bash -c "grep -rq 'no se pudo guardar' '$d' '$o/run' 2>/dev/null || grep -q 'no se pudo guardar' '$o/salida.txt'"
+    si "disconoguarda: sin otra bajada en cada vuelta (el .tsv.gz pedido $(grep -c 'GET /catalogo/rocola_catalogo.tsv.gz ' $a) vez)" test "$(grep -c 'GET /catalogo/rocola_catalogo.tsv.gz ' $a)" = 1 ;;
+  sintxt)
+    # (2-12-2026, P3) EL PAR .gz/.txt SIN INTERNET: un apagon entre los dos deja el .gz nuevo sin .txt (o con el viejo): se usa si descomprime e indexa,
+    # y el .txt se arregla. Los temporales viejos «x.t.<hilo>» de la carpeta se limpian (los de menos de 10 minutos se respetan: pueden estar escribiendose)
+    for v in sintxt txtviejo; do
+      apifalsa $e$v ""; d=$(datos $e$v encendido); o="$W/$e$v"; cd1="$o/disco/catalogo"; mkdir -p "$cd1"; cp "$CAT/rocola_catalogo.tsv.gz" "$cd1/"
+      [ $v = txtviejo ] && printf 'sha256=%064d\nbytes=5\n' 7 > "$cd1/rocola_catalogo.txt"
+      echo x > "$cd1/rocola_catalogo.tsv.gz.t.77"; touch -d '3 hours ago' "$cd1/rocola_catalogo.tsv.gz.t.77"; echo x > "$cd1/rocola_catalogo.txt.t.99999"
+      abre $e$v "$d" "$BASE" 14 ROCOLA_OS=1 ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo; espera $e$v
+      b="$d/rocola_os_bitacora.txt"; esp=$(sha256sum "$CAT/rocola_catalogo.tsv.gz" | cut -d' ' -f1)
+      si "sintxt $v: sale con 0 y el catalogo guardado se usa sin internet (va=$(est $o va))" bash -c "[ '$(cat $o/salio)' = 0 ] && grep -q 'catalogo guardado (' '$b' && [ '$(est $o va)' = si ]"
+      si "sintxt $v: el .txt quedo arreglado con el sha256 del .gz" bash -c "grep -q 'sha256=$esp' '$cd1/rocola_catalogo.txt'"
+      si "sintxt $v: el temporal de hace 3 horas se limpio y el recien escrito no" bash -c "[ ! -e '$cd1/rocola_catalogo.tsv.gz.t.77' ] && [ -e '$cd1/rocola_catalogo.txt.t.99999' ]"
+    done ;;
+  ocultos)
+    # (2-12-2026, P6) LOS DISCOS QUE SPOTIFY NO TIENE SE RECUERDAN 30 DIAS: rocola_pared_sin_spotify.txt de los datos (la clave del disco y la fecha).
+    # Se siembra con «Disco Que No Esta» (de hoy), «Disco Sin Spotify» (de hace 31 dias: ya caduco) y una linea rota: al abrir, la pared lleva UN
+    # disco escondido (ocultos=1) sin haber preguntado a Spotify por el, y la bitacora lo dice; el caducado y la linea rota no cuentan. Luego se
+    # abre el disco que Spotify tampoco tiene (a mano: ROCOLA_PARED_ABRE no existe; lo prueba la escena «abre», que ademas comprueba que la clave se
+    # guardo con su fecha)
+    mbid() { python3 - "$CAT/rocola_catalogo.tsv.gz" "$1" <<'PY'
+import sys, gzip
+for l in gzip.open(sys.argv[1], "rt", encoding="utf-8"):
+    c = l.rstrip("\n").split("\t")
+    if c[0] == "D" and c[1] == sys.argv[2]: print(c[4]); break
+PY
+}
+    m1=$(mbid "Disco Que No Esta"); m2=$(mbid "Disco Sin Spotify"); hoy=$(date +%s); viejo=$((hoy - 31 * 86400))
+    apifalsa $e "$CAT"; d=$(datos $e encendido)
+    printf '# prueba\n%s\t%s\n%s\t%s\nroto sin fecha\n' "$m1" "$hoy" "$m2" "$viejo" > "$d/rocola_pared_sin_spotify.txt"
+    abre $e "$d" "$BASE" 30 ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"
+    si "ocultos: sale con 0" test "$(cat $o/salio)" = 0
+    si "ocultos: la pared arranco con 1 disco escondido de antes (ocultos=$(est $o ocultos); el de 31 dias y la linea rota no cuentan)" bash -c "[ '$(est $o ocultos)' = 1 ] && grep -q '1 discos del catalogo que Spotify no tiene' '$b'"
+    si "ocultos: ni una peticion a la API de Spotify por el (/v1: $(v1 $a))" test "$(v1 $a)" = 0 ;;
   paquete)
     # LA DESCARGA DEL PAQUETE DE PORTADAS (sin llave, como el catalogo): el manifiesto (rocola_portadas.txt) y cada parte, comprobadas por bytes y sha256,
     # al disco de la rocola; se leen al momento (el indice); una vez al dia (la 2.a vez, del disco, sin pedir las partes); una parte que no es la que dice

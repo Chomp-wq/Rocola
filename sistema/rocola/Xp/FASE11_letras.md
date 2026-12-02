@@ -380,3 +380,16 @@ desenfoca una vez en vez de dos).
 ## Letra mas arriba y mas ancha (28-11-2026, peticion del dueno: «que tape lo menos posible la aurora boreal, mas arriba y mas anchos»)
 
 Solo geometria de `RocolaOs.LetraCielo.cs` (mismo tamano, estilo, animacion y colores): la columna pasa de x 224-978, y 108-488 a **x 192-1009 (817 px), y 81-369**. El borde izquierdo roza la estrella en su extremo (centro minimo + 1,05 radios), el derecho queda a 0,015 del ancho, la cima a 0,105 y el fondo a 0,50 del alto (o 0,045 sobre el panel). El verso que se canta empieza justo bajo la luna de XP (`Form1.SitioLuna`; 207 px en 1024x768) y la luna tambien atenua la letra como la estrella (0,2 a 1 entre 1 y 1,5 radios). Con 817 px un verso largo cabe en 2 o 3 renglones (antes 3 o 4) y la columna ya no baja de 369: la aurora que sube de la raya (523) queda libre. Los degradados de arriba y abajo de la columna ahora llegan a su fin real (antes la ultima tira iba de un 0,84 a otro 0,84 y apagaba los versos de en medio). Se ajustaron la zona que esquivan los adornos de fiesta (`CieloFiestaAmbiente`) y la de lluvia y nieve (`CieloClimaLuz.ZonasDe`, 185,72 835x308). Escena `columna` de `Pruebas/RocolaOs/letra-cielo` con los limites nuevos.
+
+## Revisión del 2-12-2026 (la letra de las canciones de Spotify y las letras de tus MP3)
+
+- **P1, la letra de una de Spotify casi nunca salía** (`RocolaOs.LetraSuena.cs`). A LRCLIB (que solo admite 2 s de diferencia en la duración) se le mandaba
+  `reader.TotalTime`, que en Spotify incluye el silencio mientras Soloist arrancaba; el artista como «A, B, C»; el título con « - Remastered 2011»; y con
+  disco y duración un 404 no caía a `/api/search`, así que la canción se quedaba «sin letra» toda la sesión. Ahora: la duración sale del catálogo de
+  Spotify de esa canción (`RocolaOsLetraSuena.DuracionDe`; la de la pareja si es una tuya que suena desde Spotify; sin duración conocida, sin ella),
+  solo el primer artista (si con él no sale, la búsqueda prueba con el nombre entero: «Earth, Wind & Fire»), el título sin la cola de edición
+  (remaster, versión, mono, año…) ni los paréntesis de invitados, y tras cualquier 404 o 400 siempre una búsqueda. Son peticiones a LRCLIB (con su freno de
+  2 min ante 429 y 5xx), no a Spotify. Lo que sale de más es una letra que antes no salía. La orden `--prueba-letra-cielo` admite `spotify=URI|DURMS|LECTORSEG`.
+- **P8**: `TituloSinPista` ya no se aplica a los títulos de Spotify (cortaba «1-800-273-8255»); en los MP3 sigue.
+- **P9, `rocola_letras_mp3.txt` tras un apagón** (`RocolaOs.Letras.cs`): si el archivo no acaba en salto de línea su última línea (cortada) se descarta, se
+  vuelve a mirar ese MP3 y el archivo se corta ahí (si no, el siguiente renglón se pegaba a la línea cortada). Orden `--prueba-letras-cortada`.

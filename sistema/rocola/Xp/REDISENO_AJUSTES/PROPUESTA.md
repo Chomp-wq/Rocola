@@ -158,3 +158,11 @@ Por etapas, cada una con su revision, sus pruebas y sus capturas:
 | Ctrl+F4 · Cadena | Sonido › Las canciones (agudos y huecos, tono parejo) y «La biblioteca…» (con las copias) · Bocinas › Calibrar (nivel y tope) |
 | Ctrl+F4 · Billar | Billar (y «Afinar con el celular…») |
 | Ctrl+F4 · Archivos | Archivos |
+
+### Revisión de Spotify del 2-12-2026
+
+En la sección Spotify de la ventana única (`RocolaOs.UnicaSpotify.cs`): el primer renglón de estado ya no dice «Lista.» con luz verde si Soloist no puede
+tocar (sordo, sin tocar, reiniciándose: lo mismo que `RocolaOsSpotify.PuedePedir` decide para aceptar una pedida) y, cuando la consulta de discos va mal
+(Spotify frena, sin internet, falla, sin la llave de la app), sale un renglón ámbar de la API bajo los de la llave (P5); el texto de la memoria de búsquedas
+usa los tiempos de verdad de `RocolaOsSpotifyMemoria.CaducaHoras` (con el buscador nuevo las búsquedas guardan 7 días) y su tope real (P7). Orden
+`--prueba-unica-spotify`.

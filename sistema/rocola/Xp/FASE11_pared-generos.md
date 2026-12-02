@@ -304,3 +304,26 @@ Unos revisores de solo lectura encontraron fallos en lo hecho desde `e759e3f`; c
    tomar la última; antes `actions/cache@v4` solo guardaba al acabar bien); `arma_portadas.py arma --max-minutos N` para con gracia al acabar el bloque
    en que se pasa el tope, cierra la parte en curso y publica un paquete parcial válido (el workflow usa 270 de los 330 minutos del trabajo); y la
    entrada `solo_portadas` lanza solo el trabajo de portadas sobre el último catálogo publicado (salta «armar»).
+
+## Revisión del 2-12-2026 (la pared con el catálogo, de la revisión de Spotify)
+
+Cinco arreglos que no cambian lo que ve el cliente (salvo el texto del aviso de P6):
+
+- **P2, lo rechazado no se baja otra vez** (`RocolaOsPgRechazadas`, en `RocolaOs.ParedGenerosCatalogo.cs`). Un catálogo (o una parte del paquete de
+  portadas) que la comprobación rechaza (gzip roto, cabecera de otra versión, tamaño o sha256 que no cuadran) se bajaba cada hora para rechazarlo igual:
+  10 MB/h el catálogo y hasta 150 MB/h una parte. Ahora se recuerda en memoria el sha256 de la publicación y no se vuelve a pedir hasta que cambie el
+  `.txt` o pasen 24 h (en la bitácora, una sola vez: «no se vuelve a bajar hasta que la publicación cambie o pasen 24 h»). Los fallos de red (sin
+  respuesta, tiempo agotado, 404) no se recuerdan: esos sí se reintentan cada hora. `ROCOLA_PARED_VUELTA_S` (de fábrica 3600) acorta la vuelta en las
+  pruebas y `ROCOLA_RECHAZO_S` (86400) lo que se recuerda. Escena `rechazado`.
+- **P3, el catálogo bajado se usa aunque no se pueda guardar** (`Mira`, `Guarda`, `Corre`). Se publica en memoria primero y se escribe después: con el
+  disco lleno o de solo lectura antes se tiraba un catálogo ya verificado. Si no se pudo guardar, se sigue con el de memoria y se intenta guardar en
+  cada vuelta sin volver a bajarlo. Al arrancar, un `.gz` guardado que descomprime e indexa vale aunque su `.txt` falte o no cuadre (un apagón entre
+  los dos archivos; el `.txt` se arregla), y los temporales `x.t.<hilo>` de la carpeta de más de 10 minutos se borran. Escenas `disconoguarda` y `sintxt`.
+- **P4, la pared no se rearma bajo los dedos** (`RocolaOsParedGenerosLista`). Si lo único que cambió son portadas nuevas a la mano (el relleno trae
+  varias por segundo mientras baja el paquete), la letra en memoria no se rearma mientras `RocolaOsCieloEligiendo()`; se rearma en el siguiente reposo.
+  Los cambios de `pared_paginas` y de los géneros que sabe XP (las pastillas) siguen como antes. `RocolaOsPgLetra.Mano` guarda las portadas a la mano
+  con que se armó. Escena `eligiendo` (la letra de salida se arma 3 veces sin nadie y 2 con una tecla por segundo).
+- **P6, lo que Spotify no tiene se recuerda 30 días** (`rocola_pared_sin_spotify.txt` en los datos: la clave del disco, el mbid, y la fecha; nada de
+  Spotify). Antes se escondía solo la sesión y cada día el mismo disco volvía a gastar 1 o 2 peticiones. El aviso dice ya «Ese disco no está en
+  Spotify» (antes «Espera un momento y vuelve a intentarlo», que decía lo contrario de lo que pasaba); la casilla sigue desapareciendo como hoy.
+  Escenas `ocultos` y `abre`.
