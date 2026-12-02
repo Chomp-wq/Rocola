@@ -1097,7 +1097,20 @@ namespace Rocola
             sb.Append(nombre).Append("_de_mas_de_50ms=").Append(lentos50.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append(nombre).Append("_de_mas_de_100ms=").Append(lentos100.ToString(CultureInfo.InvariantCulture)).Append('\n');
         }
-        private string rocolaOsPgUltimoEstado;   // (30-11-2026, rendimiento) lo ultimo escrito en el estado
+        private string rocolaOsPgUltimoEstado;   // (30-11-2026, rendimiento) lo ultimo escrito en el estado (2-12-2026: sin sus lineas que siempre cambian)
+        private long rocolaOsPgUltimaEscrituraMs;
+        private static string RocolaOsPgSinLineas(string texto, string a, string b)
+        {
+            StringBuilder o = new StringBuilder(texto.Length);
+            int i = 0;
+            while (i < texto.Length)
+            {
+                int f = texto.IndexOf('\n', i); if (f < 0) f = texto.Length - 1;
+                if (string.CompareOrdinal(texto, i, a, 0, a.Length) != 0 && string.CompareOrdinal(texto, i, b, 0, b.Length) != 0) o.Append(texto, i, f - i + 1);
+                i = f + 1;
+            }
+            return o.ToString();
+        }
         private void RocolaOsPgEscribeEstado()
         {
             try
@@ -1150,13 +1163,16 @@ namespace Rocola
                 if (rocolaOsPgCuadros != null) { RocolaOsPgPercentiles(sb, "todos", rocolaOsPgCuadros); RocolaOsPgPercentiles(sb, "hojeo", rocolaOsPgCuadrosHojeo); }
                 // (30-11-2026, rendimiento) solo se escribe si el texto cambio desde lo ultimo escrito (mismas claves; sigue como mucho cada 2 s)
                 string texto = sb.ToString();
-                if (string.Equals(texto, rocolaOsPgUltimoEstado, StringComparison.Ordinal)) return;
+                // (2-12-2026, F5) «memoria_mb» y «gc_mb» cambian siempre: la comparacion de arriba nunca saltaba (una escritura cada 2 s sin que nadie la lea:
+                // es del arnes de pruebas). Se comparan SIN esas dos lineas y se escribe con ellas al menos cada 60 s (con las medidas de cuadros de las pruebas, todo como antes).
+                string estable = rocolaOsPgCuadros != null ? texto : RocolaOsPgSinLineas(texto, "memoria_mb=", "gc_mb=");
+                if (string.Equals(estable, rocolaOsPgUltimoEstado, StringComparison.Ordinal) && Environment.TickCount64 - rocolaOsPgUltimaEscrituraMs < 60000) return;
                 string dir = RocolaOs.Run("rocola-xp/pared");
                 Directory.CreateDirectory(dir);
                 string ruta = Path.Combine(dir, "estado"), t = ruta + ".t";
                 File.WriteAllText(t, texto);
                 File.Move(t, ruta, true);
-                rocolaOsPgUltimoEstado = texto;
+                rocolaOsPgUltimoEstado = estable; rocolaOsPgUltimaEscrituraMs = Environment.TickCount64;
             }
             catch (Exception ex) { RocolaOs.Falla("pared_generos", "al escribir el estado", ex); }
         }
