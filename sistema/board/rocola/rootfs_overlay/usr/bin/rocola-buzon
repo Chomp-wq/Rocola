@@ -13,9 +13,11 @@
 # Ordenes: ping, informe, registros, archivo NOMBRE, buscar_actualizacion (lo que hacia «Buscar actualizacion ahora»), y reiniciar_programa,
 # reiniciar_equipo y apagar con «ya» (al momento). Apagada se vuelve a prender con el boton o con el encendido remoto (Wake on LAN), que
 # queda escuchando.
-# CON rocola-xp (el unico programa desde el 14-11-2026; la rocola de XP traducida): lo «cuando este libre» (reiniciar_programa,
-# reiniciar_equipo y apagar sin «ya», y el diagnostico) dependia de que el programa mirara /run/rocola-reinicia-programa y compania, y
-# rocola-xp no lo hace (fase 11): esas ordenes no se aceptan y se contesta por que (antes se quedaban pendientes para siempre).
+# LO «CUANDO ESTE LIBRE» (2-12-2026, paquete V): reiniciar_programa, reiniciar_equipo y apagar SIN «ya», y el diagnostico, esperan a que la
+# rocola diga libre=1 en /run/rocola-vivo.txt (lo escribe rocola-xp cada 15 s: sin musica, sin cola, creditos en 0 y 10 minutos sin botones, la
+# misma regla con la que XP cambia de dia); se miran cada minuto y, si en 6 horas no hubo un momento libre, se dice y no se hace nada. «cancelar»
+# quita lo que espera. Con «ya», al momento, como siempre. La orden «ajuste CLAVE=VALOR» la atiende el programa (/run/rocola-ajuste: solo las
+# claves declaradas de rocola_os.txt; nunca llaves) y la respuesta sube tal cual.
 #
 # LA LLAVE: rocola_buzon.txt en una memoria USB (o en la carpeta de XP, o en los datos de rocola-xp, donde la deja Ctrl+F3 -> Archivos), como rocola_github.txt: la llave en la primera linea y, si el
 # buzon no es Chomp-wq/rocola-buzon, el repositorio en la segunda. Se copia a /rocola/datos/rocola_buzon.txt. Sin llave no hace nada.
@@ -32,7 +34,8 @@ DICE=$RUN/rocola-buzon.txt
 HECHAS=$DATOS/rocola_buzon_hechas.txt
 mkdir -p "$TMP"
 dice() { echo "$(date '+%H:%M') $*" > "$DICE"; }
-LIBRE="con el programa traducido de XP todavia no se puede «cuando este libre» (llega en la fase 11)"
+PENDIENTES=$TMP/pendientes   # una orden por linea: ID<TAB>ORDEN<TAB>segundos (de epoca) en que se pidio
+ESPERA_LIBRE=21600           # (6 horas)
 
 # ---- la llave (de una memoria USB, como rocola-actualiza) ----
 # busca_llave [NOMBRE]: rocola_buzon.txt (de fabrica) o rocola_genius.txt (la llave para buscar canciones por su letra, BuscaLetras.cs)
@@ -58,7 +61,9 @@ busca_llave() {
 mira_llave() {
 	f=
 	ultimaB=$(leer "$TMP/busco_llave"); ahoraB=$(date +%s)
-	if [ ! -s "$DATOS/rocola_buzon.txt" ] || [ $(( ahoraB - ${ultimaB:-0} )) -ge 900 ]; then echo "$ahoraB" > "$TMP/busco_llave"; f=$(busca_llave); fi
+	# (2-12-2026, G2-07) buscar al empezar y cada 15 minutos, tambien si falta rocola_buzon.txt (antes, sin ella, cada minuto: unos 15 a 20
+	# procesos por busqueda, y las de Genius colgaban de la misma marca)
+	if [ -z "$ultimaB" ] || [ $(( ahoraB - ultimaB )) -ge 900 ]; then echo "$ahoraB" > "$TMP/busco_llave"; f=$(busca_llave); fi
 	if [ -n "$f" ]; then
 		nueva=$(tr -d '\r' < "$f" | sed 's/[ \t]//g' | grep -v '^$' | head -2)
 		rm -f "$TMP/llave.txt"
@@ -140,6 +145,26 @@ vigilante_spotify() {
 	if [ -n "$v" ] && [ "$f" != parado ] && [ ! -d "/proc/$v" ]; then grep -v -e '^cambio=' -e '^fase=' "$e"; echo "fase=muerto"
 	else grep -v '^cambio=' "$e"; fi
 }
+# (2-12-2026, paquete V) lo que dice la rocola de lo que pasa ahora: solo si el programa esta abierto y el archivo es de hace menos de 60 s
+vivo_texto() {
+	[ -n "$(rocola_pid)" ] || return 0
+	v=$RUN/rocola-vivo.txt; [ -f "$v" ] || return 0
+	[ $(( $(date +%s) - $(date -r "$v" +%s) )) -le 60 ] || return 0
+	leer "$v"
+}
+# (2-12-2026, G3-02) los errores de las ultimas 24 horas (cada uno empieza con «AAAA-MM-DD HH:MM:SS  [»), no el archivo entero, que nunca baja de cero
+errores_24h() {
+	f=$XPD/rocola_error.txt; [ -f "$f" ] || { echo 0; return; }
+	desde=$(date -d "@$(( $(date +%s) - 86400 ))" '+%Y-%m-%d %H:%M:%S' 2>/dev/null) || { echo 0; return; }
+	tr -d '\r' < "$f" | awk -v d="$desde" '/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]  \[/ { if (substr($0, 1, 19) >= d) n++ } END { print n + 0 }'
+}
+# (2-12-2026, paquete V) true si la rocola dice «libre»: abierta, con su archivo fresco y libre=1; sin la rocola abierta no hay a quien molestar
+rocola_libre() {
+	[ -n "$(rocola_pid)" ] || return 0
+	v=$RUN/rocola-vivo.txt; [ -f "$v" ] || return 1
+	[ $(( $(date +%s) - $(date -r "$v" +%s) )) -le 60 ] || return 1
+	[ "$(sed -n 's/^libre=//p' "$v" | tail -n 1)" = 1 ]
+}
 estado_json() {
 	ip=$(ip -4 addr show eth0 2>/dev/null | awk '/inet / {print $2; exit}')
 	mac=$(cat /sys/class/net/eth0/address 2>/dev/null)
@@ -171,7 +196,8 @@ estado_json() {
 		--arg disco_datos "$(df -h "$DATOS" 2>/dev/null | awk 'NR==2 {print $4" libres de "$2}')" \
 		--arg disco_rocola "$(df -h "$OS" 2>/dev/null | awk 'NR==2 {print $4" libres de "$2}')$([ -f "$RUN/rocola-disco-revisar" ] && echo '; SIN REVISAR (un apagon lo dejo marcado): prende en Windows XP y no toques nada mientras lo revisa')" \
 		--arg rocola_corre "$([ -n "$pid" ] && echo si)" --arg rocola_desde "$desde" \
-		--arg vivo "$(leer "$RUN/rocola-vivo.txt")" \
+		--arg vivo "$(vivo_texto)" --arg modo_seguro "$(leer "$RUN/rocola-modo-seguro" | head -n 3)" --arg sin_musica "$(leer "$RUN/rocola-sin-musica" | head -n 3)" \
+		--arg datos_libres_mb "$(df -m "$DATOS" 2>/dev/null | awk 'NR==2 {print $4}')" --arg n_errores_24h "$(errores_24h)" \
 		--arg errores "$(cola 40 "$XPD/rocola_error.txt")" --arg n_errores "$(grep -c '' "$XPD/rocola_error.txt" 2>/dev/null)" \
 		--arg actualizaciones "$(cola 30 "$DATOS/rocola_actualizaciones.txt")" \
 		--arg sistema_txt "$(cola 20 "$OS/sistema.txt")" \
@@ -191,14 +217,14 @@ estado_json() {
 		  programa_malas:"", programa_cual:"rocola-xp", programa_linea:$programa_linea, sistema_malas:$sistema_malas, copia:$slot,
 		  sistema_en_prueba:$probando, reinicio_pendiente:$reinicio_pendiente},
 		  actualizacion:{estado:$actualiza, buscando:$buscando, llave_github:$llave_github}, red:{ip:$ip, mac:$mac, puerta:$gw, wake_on_lan:$wol},
-		  equipo:{carga:$carga, temperatura_c:$temp, memoria:$mem, disco_datos:$disco_datos, disco_rocola:$disco_rocola, tarjeta:$tarjeta},
-		  rocola:{corriendo:$rocola_corre, segundos_abierta:$rocola_desde, vivo:$vivo},
-		  errores:{total_lineas:($n_errores|tonumber? // 0), ultimos:$errores}, bitacoras:{actualizaciones:$actualizaciones, sistema:$sistema_txt,
+		  equipo:{carga:$carga, temperatura_c:$temp, memoria:$mem, disco_datos:$disco_datos, datos_libres_mb:($datos_libres_mb|tonumber? // -1), disco_rocola:$disco_rocola, tarjeta:$tarjeta},
+		  rocola:{corriendo:$rocola_corre, segundos_abierta:$rocola_desde, vivo:$vivo, modo_seguro:$modo_seguro, sin_musica:$sin_musica},
+		  errores:{total_lineas:($n_errores|tonumber? // 0), ultimas_24h:($n_errores_24h|tonumber? // 0), ultimos:$errores}, bitacoras:{actualizaciones:$actualizaciones, sistema:$sistema_txt,
 		  rocola:$registro, spotify:$spotify, soloist:$soloist, nucleo:$nucleo, discos:$discos, arranque:$arranque},
 		  spotify:{modo:$sp_modo, llave:$sp_llave, llave_api:$sp_api, vigilante:$sp_vigilante, rocola:$sp_rocola, catalogo:$sp_catalogo}, buzon:$buzon}'
 }
 # Lo que cambia de verdad (sin la hora ni lo que dura encendida): para no subir lo mismo una y otra vez.
-huella() { jq -c 'del(.fecha, .arriba_s, .rocola.segundos_abierta, .equipo.carga, .equipo.temperatura_c, .equipo.memoria, .buzon, .rocola.vivo)' "$1" | md5sum | cut -c1-32; }
+huella() { jq -c 'del(.fecha, .arriba_s, .rocola.segundos_abierta, .equipo.carga, .equipo.temperatura_c, .equipo.memoria, .equipo.datos_libres_mb, .buzon, .rocola.vivo)' "$1" | md5sum | cut -c1-32; }
 manda_estado() {   # manda_estado [forzado]
 	ahora=$(date +%s); ult=$(leer "$TMP/ultimo")
 	[ -z "$1" ] && [ $(( ahora - ${ult:-0} )) -lt 120 ] && return 0   # (armarlo cuesta unos 30 programas: no antes de poder subirlo)
@@ -210,6 +236,52 @@ manda_estado() {   # manda_estado [forzado]
 	sube rocola/estado.json "$TMP/estado.json" "estado $(date '+%Y-%m-%d %H:%M')" || return 1
 	echo "$ahora" > "$TMP/ultimo"; echo "$h" > "$TMP/ultima_huella"
 }
+# (2-12-2026, paquete V) lo que hace cada orden de reinicio o apagado; con «ya» al momento, y sin «ya» cuando la rocola diga libre
+hace_orden() {   # hace_orden ID ORDEN
+	case "$2" in
+		reiniciar_programa) touch "$RUN/rocola-reinicia-programa-ya"; responde "$1" "$2" "el programa se reinicia ahora (conserva los creditos y la cola)" ;;
+		reiniciar_equipo) responde "$1" "$2" "reiniciando el equipo ahora (conserva los creditos y la cola)"; echo ya > "$TMP/reiniciar" ;;
+		apagar) responde "$1" "$2" "apagando el equipo ahora (como el boton de encendido: los creditos y la cola del dia se borran)"; echo apaga > "$TMP/reiniciar" ;;
+		diagnostico) date +%s > "$TMP/diag_pedido"; : > "$RUN/rocola-pide-diagnostico"
+			responde "$1" "$2" "pedido a la rocola: corre el diagnostico completo cuando este libre (tarda unos minutos y ocupa la pantalla; un toque lo corta); despues se sube solo (rocola/archivos/rocola_diagnostico.txt)" ;;
+	esac
+}
+# deja una orden esperando a que la rocola este libre (una sola de cada clase)
+espera_libre() {   # espera_libre ID ORDEN
+	tab=$(printf '\t')
+	if [ -f "$PENDIENTES" ]; then grep -v "$tab$2$tab" "$PENDIENTES" > "$PENDIENTES.n"; mv -f "$PENDIENTES.n" "$PENDIENTES"; fi
+	printf '%s\t%s\t%s\n' "$1" "$2" "$(date +%s)" >> "$PENDIENTES"
+	responde "$1" "$2" "esperando a que la rocola este libre (sin musica, sin cola, creditos en 0 y 10 minutos sin botones; hasta 6 horas). «cancelar» lo quita; con «ya» se hace al momento"
+}
+# lo que espera: cada minuto; si la rocola esta libre se hace, y si pasaron 6 horas se dice y se olvida
+atiende_pendientes() {
+	[ -s "$PENDIENTES" ] || return 0
+	: > "$PENDIENTES.n"; tab=$(printf '\t'); ahoraP=$(date +%s)
+	while IFS="$tab" read -r pid porden pdesde; do
+		[ -n "$pid" ] || continue
+		if [ $(( ahoraP - ${pdesde:-0} )) -gt $ESPERA_LIBRE ]; then responde "$pid" "$porden" "en 6 horas la rocola no estuvo libre: no se hizo nada (vuelve a mandar la orden, o «$porden ya»)"
+		elif rocola_libre; then hace_orden "$pid" "$porden"
+		else printf '%s\t%s\t%s\n' "$pid" "$porden" "$pdesde" >> "$PENDIENTES.n"; fi
+	done < "$PENDIENTES"
+	mv -f "$PENDIENTES.n" "$PENDIENTES"
+}
+# la orden «ajuste CLAVE=VALOR»: una linea sin caracteres de control; la atiende rocola-xp en su latido (1 s) con sus claves declaradas
+orden_ajuste() {   # orden_ajuste ARG -> el texto de la respuesta
+	a=$1
+	case "$a" in
+		"") echo "ajuste necesita «clave=valor» (valor vacio: el de fabrica)"; return ;;
+		*[[:cntrl:]]*) echo "ajuste: una sola linea, sin caracteres de control"; return ;;
+	esac
+	[ ${#a} -le 300 ] || { echo "ajuste: demasiado largo (mas de 300 caracteres)"; return; }
+	case "$a" in [a-z0-9_.-]*=*) ;; *) echo "ajuste: se espera «clave=valor» con la clave en minusculas"; return ;; esac
+	[ -n "$(rocola_pid)" ] || { echo "la rocola no esta abierta: el ajuste no se aplico"; return; }
+	rm -f "$RUN/rocola-ajuste-respuesta" "$RUN/rocola-ajuste.n"
+	printf '%s\n' "$a" > "$RUN/rocola-ajuste.n" && mv -f "$RUN/rocola-ajuste.n" "$RUN/rocola-ajuste"
+	i=0; while [ ! -f "$RUN/rocola-ajuste-respuesta" ] && [ $i -lt 16 ]; do sleep 0.5; i=$((i + 1)); done
+	if [ -f "$RUN/rocola-ajuste-respuesta" ]; then head -n 1 "$RUN/rocola-ajuste-respuesta" | tr -d '\r'; rm -f "$RUN/rocola-ajuste-respuesta"
+	else rm -f "$RUN/rocola-ajuste"; echo "la rocola no contesto en 8 s (¿se esta reiniciando?): no se aplico"; fi
+}
+
 # Los archivos que se pueden pedir enteros (nada con llaves ni la cuenta de Spotify). Un nombre, sin carpetas: los de rocola-xp
 # (/rocola/datos/xp) primero, que es el programa; si alli no esta, el de /rocola/datos (los del sistema: rocola.txt,
 # rocola_actualizaciones.txt...; y los que dejo rocola-consola, que se quedan donde estaban).
@@ -261,10 +333,15 @@ atiende_ordenes() {
 		-H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: rocola" -H @"$TMP/si.txt" \
 		"$API/repos/$REPO/contents/casa/ordenes.json")
 	ULTIMO_CODIGO=$c
-	[ "$c" = 200 ] || return 0
+	case "$c" in 200|304|404) ;; *) return 0 ;; esac
+	: > "$TMP/respuestas.nuevas"
+	[ "$c" = 200 ] && lee_ordenes
+	atiende_pendientes
+	sube_respuestas_y_reinicia
+}
+lee_ordenes() {
 	sed -n 's/^[Ee][Tt][Aa][Gg]: *//p' "$TMP/cab.txt" | tr -d '\r' > "$TMP/ordenes.etag"
 	jq -r '.content' "$TMP/r.json" | tr -d '\n' | jq -Rr '@base64d' > "$TMP/ordenes.json" 2>/dev/null || return 0
-	: > "$TMP/respuestas.nuevas"
 	# (las tres partes de cada orden en una sola pasada de jq: antes, tres jq por orden cada vez que cambiaban)
 	tab=$(printf '\t')
 	jq -r '.[]? | [(.id // "" | tostring), (.orden // ""), (.arg // "")] | @tsv' "$TMP/ordenes.json" 2>/dev/null | while IFS="$tab" read -r id orden arg; do
@@ -285,27 +362,24 @@ atiende_ordenes() {
 					else responde "$id" "$orden" "no se pudo subir: $arg"; fi
 				fi ;;
 			buscar_actualizacion) touch "$RUN/rocola-buscar-ya"; responde "$id" "$orden" "buscando actualizacion ahora (el estado dira como acabo)" ;;
-			# (lo «cuando este libre» no se acepta con rocola-xp: arriba)
-			diagnostico) responde "$id" "$orden" "el diagnostico desde casa todavia no se puede con el programa traducido de XP (fase 11): en la rocola, Ctrl+F3 -> Imagen -> Diagnostico completo; despues se puede pedir «archivo rocola_diagnostico.txt»" ;;
-			reiniciar_programa)
-				if [ "$arg" = ya ]; then touch "$RUN/rocola-reinicia-programa-ya"; responde "$id" "$orden" "el programa se reinicia ahora (conserva los creditos y la cola)"
-				else responde "$id" "$orden" "$LIBRE: manda «reiniciar_programa ya» (se reinicia al momento; conserva los creditos y la cola)"; fi ;;
-			reiniciar_equipo)
-				if [ "$arg" = ya ]; then responde "$id" "$orden" "reiniciando el equipo ahora (conserva los creditos y la cola)"; echo ya > "$TMP/reiniciar"
-				else responde "$id" "$orden" "$LIBRE: manda «reiniciar_equipo ya» (al momento; conserva los creditos y la cola)"; fi ;;
-			apagar)
-				if [ "$arg" = ya ]; then responde "$id" "$orden" "apagando el equipo ahora (como el boton de encendido: los creditos y la cola del dia se borran)"; echo apaga > "$TMP/reiniciar"
-				else responde "$id" "$orden" "$LIBRE: manda «apagar ya» (al momento, como el boton de encendido: los creditos y la cola del dia se borran)"; fi ;;
+			diagnostico|reiniciar_programa|reiniciar_equipo|apagar)
+				# (2-12-2026, paquete V) con «ya», al momento (el diagnostico lo corre el programa cuando este libre); sin «ya», cuando la rocola diga libre
+				if [ "$arg" = ya ]; then hace_orden "$id" "$orden"; else espera_libre "$id" "$orden"; fi ;;
+			ajuste) responde "$id" "$orden" "$(orden_ajuste "$arg")" ;;
 			llave_genius)
 				v=$(printf '%s' "$arg" | tr -d ' \r\n\t')
 				if [ ${#v} -lt 10 ]; then responde "$id" "$orden" "la llave de Genius parece incompleta"
 				else ( umask 077; printf '%s' "$v" > "$DATOS/.rocola_genius.txt.n" ) && mv -f "$DATOS/.rocola_genius.txt.n" "$DATOS/rocola_genius.txt"; sync; responde "$id" "$orden" "llave de Genius puesta: ya se puede buscar por la letra"; fi ;;
 			cancelar)
-				rm -f "$RUN/rocola-apaga-equipo" "$RUN/rocola-reinicia-equipo" "$RUN/rocola-reinicia-programa"
-				responde "$id" "$orden" "no habia nada pendiente: con el programa traducido de XP no se aceptan ordenes «cuando este libre» (las «ya» no se pueden cancelar)" ;;
+				n=0; [ -s "$PENDIENTES" ] && n=$(grep -c '' "$PENDIENTES"); : > "$PENDIENTES"
+				rm -f "$RUN/rocola-apaga-equipo" "$RUN/rocola-reinicia-equipo" "$RUN/rocola-reinicia-programa" "$RUN/rocola-pide-diagnostico"
+				if [ "$n" -gt 0 ]; then responde "$id" "$orden" "quitado lo que esperaba a que la rocola estuviera libre ($n)"
+				else responde "$id" "$orden" "no habia nada esperando (las ordenes «ya» ya se hicieron y no se pueden cancelar)"; fi ;;
 			*) responde "$id" "$orden" "orden desconocida" ;;
 		esac
 	done
+}
+sube_respuestas_y_reinicia() {
 	if [ -s "$TMP/respuestas.nuevas" ]; then
 		c=$(gh GET "/repos/$REPO/contents/rocola/respuestas.json"); viejas='[]'
 		[ "$c" = 200 ] && { viejas=$(jq -r '.content' "$TMP/r.json" | tr -d '\n' | jq -Rr '@base64d' 2>/dev/null); jq -r '.sha // empty' "$TMP/r.json" > "$TMP/sha_rocola_respuestas.json"; }   # (y su sha: sube no vuelve a preguntar)
@@ -336,8 +410,10 @@ atiende_ordenes() {
 # acepta la orden -fase 11-: sin diag_pedido no hace nada.)
 mira_diagnostico() {
 	[ -f "$TMP/diag_pedido" ] || return 0
-	p=$(cat "$TMP/diag_pedido"); f=$DATOS/rocola_diagnostico.txt
-	if [ -f "$f" ] && [ "$(date -r "$f" +%s)" -gt "$p" ]; then sube rocola/archivos/rocola_diagnostico.txt "$f" "diagnostico" && rm -f "$TMP/diag_pedido"
+	p=$(cat "$TMP/diag_pedido")
+	# (2-12-2026) el programa deja rocola_diagnostico_AAAA-MM-DD_HHMM.txt en sus datos: el mas nuevo, si es posterior al pedido
+	f=; for g in "$XPD"/rocola_diagnostico_*.txt; do [ -f "$g" ] || continue; [ -z "$f" ] || [ "$g" -nt "$f" ] && f=$g; done
+	if [ -n "$f" ] && [ "$(date -r "$f" +%s)" -gt "$p" ]; then sube rocola/archivos/rocola_diagnostico.txt "$f" "diagnostico" && rm -f "$TMP/diag_pedido"
 	elif [ $(( $(date +%s) - p )) -gt 86400 ]; then rm -f "$TMP/diag_pedido"; fi
 }
 
