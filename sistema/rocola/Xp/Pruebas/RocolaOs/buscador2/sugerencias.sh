@@ -8,7 +8,8 @@
 #   ARRIBA vuelve a las teclas), completa (se teclea medio nombre: salen las sugerencias; ABAJO + PONER escribe el nombre entero y la eleccion queda en la primera tarjeta; DERECHA pasa
 #   a las tarjetas; el subrayado por palabra), raton (un clic en un renglon es PONER), corrige (con una falta: «¿QUISISTE DECIR?», el renglon de la correccion y «Resultados de...»; con un apodo la linea sin la cabecera ambar),
 #   apagado (con sugerencias=0: nada de eso y ABAJO desde ESPACIO no hace nada), xp (sin ROCOLA_OS: el buscador de XP), grande (una captura a 1920x1080), vacia (sin pedidas no hay panel;
-#   «Nada parecido»)
+#   «Nada parecido»), quieto (paquete R de las mejoras, 2-12-2026: teclear una frase a 1024x768 y a 1920x1080 con ROCOLA_SUG_COMPARA=1: en cada horneado de la imagen quieta se hace ademas
+#   el camino de siempre y se comparan los bytes, que NO deben diferir ni uno; las teclas, atajos y ayudas se hornean pocas veces y el resto se pega; sus tiempos de CPU salen en la bitacora)
 # Las escenas corren la rocola entera fuera de pantalla con datos INVENTADOS (biblioteca.py, como prueba.sh): ojo, en estas escenas la tecla «c» es la moneda y no escribe.
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
@@ -156,6 +157,24 @@ for e in $escenas; do
     PANTALLA=fuera:1920x1080 abre grande "$d" "$P" 20 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 13 S-grande-0)"; espera grande; o="$W/grande"
     si "grande: sale con 0" test "$(cat $o/salio)" = 0
     si "grande: la captura existe y el panel se ve bajo el teclado" bash -c "[ -s '$(pic S-grande-0)' ] && [ $(blanco "$(pic S-grande-0)" 41 670 789 240) -gt 1500 ]" ;;
+  quieto)
+    # LA IMAGEN QUIETA, CADA TECLA SIN REHACER LAS TECLAS (R1): una frase tecleada letra a letra, con los dos caminos comparados byte a byte en cada horneado
+    for med in 1024x768 1920x1080; do
+      n="quieto-$med"; d=$(datos "$n") || exit 1; semana "$d"
+      P="$BASE,$(escribe 9.5 'los tigres del norte puerta negra'),$(pulsa 19 $ABAJO 6),$(pulsa 22 $ARRIBA 5),$(escribe 25 'a'),$(escribe 27 'jose josr')"
+      PANTALLA=fuera:$med abre "$n" "$d" "$P" 36 ROCOLA_OS=1 ROCOLA_SUG_COMPARA=1 ROCOLA_SUG_CPU=1; espera "$n"; o="$W/$n"
+      b="$d/rocola_os_bitacora.txt"
+      si "quieto $med: sale con 0" test "$(cat $o/salio)" = 0
+      lin=$(grep -h '\[sugerencias\]' "$b" | tail -1)
+      cmp=$(echo "$lin" | sed -n 's/.*comparadas con la entera de siempre \([0-9]*\) (\([0-9]*\) parciales), distintas \([0-9]*\) .*sin poder comparar \([0-9]*\).*/\1 \2 \3 \4/p')
+      sim=$(echo "$lin" | sed -n 's/.*sobre una copia: \([0-9]*\), distintas de la entera \([0-9]*\).*/\1 \2/p')
+      enteras=$(echo "$lin" | sed -n 's/.*la imagen quieta: \([0-9]*\) hornadas enteras y \([0-9]*\) solo del panel.*/\1/p')
+      parc=$(echo "$lin" | sed -n 's/.*la imagen quieta: \([0-9]*\) hornadas enteras y \([0-9]*\) solo del panel.*/\2/p')
+      si "quieto $med: lo que queda en la imagen tras rehacer solo el panel es lo MISMO, byte a byte, que rehacerla entera (comparaciones, parciales, distintas, sin comparar: $cmp)" bash -c "set -- $cmp; [ \"\${1:-0}\" -ge 20 ] && [ \"\${2:-0}\" -ge 15 ] && [ \"\${3:-1}\" = 0 ] && [ \"\${4:-1}\" = 0 ]"
+      si "quieto $med: y sobre una copia de la hornada anterior tambien (parciales y distintas: $sim)" bash -c "set -- $sim; [ \"\${1:-0}\" -ge 15 ] && [ \"\${2:-1}\" = 0 ]"
+      si "quieto $med: pocas hornadas son enteras (las del principio y las de un renglon elegido) ($enteras) y las demas teclas rehacen solo el panel ($parc)" bash -c "[ \"${enteras:-99}\" -le 12 ] && [ \"${parc:-0}\" -ge 15 ]"
+      grep -h '\[sugerencias\]' "$b" | tail -1 | sed 's/^/      /' | cut -c1-900
+    done ;;
   *) echo "no conozco la escena $e" ;;
   esac
 done

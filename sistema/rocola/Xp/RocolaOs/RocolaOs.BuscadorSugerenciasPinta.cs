@@ -337,6 +337,15 @@ namespace Rocola
                 }
             }
             // «Resultados de «Nombre»  (escribiste «texto»)»: entre la fila de atajos y las tarjetas, solo si el motor corrigio o aplico un apodo
+            // si la linea «Resultados de «Nombre»...» sale ahora (la hornada de la imagen quieta mira esto para saber si el panel es lo unico que cambia)
+            internal bool RocolaOsSugLineaVisible()
+            {
+                SugModelo m = sugM;
+                if (m == null || m.Semana || m.Nombre == null) return false;
+                string q = ModoAtajo != null ? "" : (Query ?? "").Trim();
+                Form1 f = RocolaOs.LaRocola;
+                return q.Length > 0 && q == m.Para && f != null && f.RocolaOsBuscador2Mando;
+            }
             private void DibujaSugCorr(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, SugModelo m, RepartoBusca r, float k)
             {
                 if (m.Semana || m.Nombre == null) return;

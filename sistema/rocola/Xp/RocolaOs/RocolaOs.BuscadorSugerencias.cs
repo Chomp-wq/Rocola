@@ -42,19 +42,56 @@ namespace Rocola
                 Que = "sugerencias y correccion debajo del teclado del buscador, «¿quisiste decir?», lo mas pedido de la semana y el subrayado por palabra (rediseno del 1-12-2026)",
                 DeFabrica = true,
                 AlCerrar = (f, razon) => Apunta(),
+                Latido = f => f.RocolaOsSugSuelta(),   // (2-12-2026) la imagen quieta guardada se suelta con el buscador cerrado
             });
         }
         // LO QUE CUESTA (se apunta en la bitacora al cerrar): cuantas veces y cuanto tardo, de media y lo peor, cada cosa
         private static long dibujos, dibujoUs, dibujoMax, preguntas, preguntaUs, preguntaMax, semanas, semanaUs, semanaMax;
+        // (2-12-2026, paquete R) la imagen quieta: cuantas hornadas fueron enteras y cuantas solo del panel, los puntos que se rehicieron y los que habria rehecho la entera, y, solo con
+        // ROCOLA_SUG_COMPARA=1, la comparacion byte a byte con la entera de siempre y lo que costo cada una (de CPU con ROCOLA_SUG_CPU=1)
+        private static long hornadasEnteras, hornadasParciales, puntosRehechos, puntosEnteros, puntosParcialZona, puntosParcialImagen, enterasUs, enterasN, enterasMax, parcialesUs, parcialesN, parcialesMax;
+        private static long comparados, comparadosParciales, comparadosMal, comparadosBytes, compararSinMapa, idsReusados, simuladas, simuladasMal, simuladasBytes;
+        internal static readonly bool Compara = Environment.GetEnvironmentVariable("ROCOLA_SUG_COMPARA") == "1";
+        internal static readonly bool SinParcial = Environment.GetEnvironmentVariable("ROCOLA_SUG_SIN_PARCIAL") == "1";
         private static void Cuenta(ref long n, ref long suma, ref long max, long t0)
         {
-            long us = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000000L / System.Diagnostics.Stopwatch.Frequency, m;
+            long us = (Ahora() - t0) * 1000000L / FrecuenciaReloj, m;
             Interlocked.Increment(ref n); Interlocked.Add(ref suma, us);
             while (us > (m = Interlocked.Read(ref max))) if (Interlocked.CompareExchange(ref max, us, m) == m) break;
         }
-        internal static long Ahora() { return System.Diagnostics.Stopwatch.GetTimestamp(); }
+        // (2-12-2026, paquete R) con ROCOLA_SUG_CPU=1 (las pruebas, con la maquina cargada) los tiempos son de CPU del hilo que mide y no de reloj de pared: no cuentan lo que el hilo espero
+        private static readonly bool relojDeCpu = Environment.GetEnvironmentVariable("ROCOLA_SUG_CPU") == "1";
+        private static readonly long FrecuenciaReloj = relojDeCpu ? 1000000000L : System.Diagnostics.Stopwatch.Frequency;
+        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "clock_gettime")] private static extern unsafe int ClockGetTime(int reloj, long* ts);
+        private static unsafe long CpuNs() { long* ts = stackalloc long[2]; return ClockGetTime(3, ts) == 0 ? ts[0] * 1000000000L + ts[1] : System.Diagnostics.Stopwatch.GetTimestamp(); }   // 3 = CLOCK_THREAD_CPUTIME_ID
+        internal static long Ahora() { return relojDeCpu ? CpuNs() : System.Diagnostics.Stopwatch.GetTimestamp(); }
         internal static void MideDibujo(long t0) { Cuenta(ref dibujos, ref dibujoUs, ref dibujoMax, t0); }      // en el hilo de la pantalla: dibujar el panel en la imagen quieta
         internal static void MidePregunta(long t0) { Cuenta(ref preguntas, ref preguntaUs, ref preguntaMax, t0); }   // en el hilo de fondo: preguntar al motor
+        internal static void CuentaHornada(bool parcial, long puntosZona, long puntosImagen)
+        {
+            if (parcial) { Interlocked.Increment(ref hornadasParciales); Interlocked.Add(ref puntosRehechos, puntosZona); Interlocked.Add(ref puntosParcialZona, puntosZona); Interlocked.Add(ref puntosParcialImagen, puntosImagen); }
+            else { Interlocked.Increment(ref hornadasEnteras); Interlocked.Add(ref puntosRehechos, puntosImagen); }
+            Interlocked.Add(ref puntosEnteros, puntosImagen);
+        }
+        internal static void ApuntaSimulada(long bytesDistintos)
+        {
+            if (bytesDistintos < 0) return;
+            Interlocked.Increment(ref simuladas);
+            if (bytesDistintos > 0) { Interlocked.Increment(ref simuladasMal); Interlocked.Add(ref simuladasBytes, bytesDistintos); }
+        }
+        internal static void CuentaIdReusado() { Interlocked.Increment(ref idsReusados); }
+        internal static long IdsReusados { get { return Interlocked.Read(ref idsReusados); } }
+        internal static void MideComparado(bool entera, long t0)
+        {
+            if (entera) Cuenta(ref enterasN, ref enterasUs, ref enterasMax, t0); else Cuenta(ref parcialesN, ref parcialesUs, ref parcialesMax, t0);
+        }
+        internal static void ApuntaComparacion(long bytesDistintos, bool parcial)
+        {
+            if (bytesDistintos < 0) { Interlocked.Increment(ref compararSinMapa); return; }
+            Interlocked.Increment(ref comparados);
+            if (parcial) Interlocked.Increment(ref comparadosParciales);
+            if (bytesDistintos > 0) { Interlocked.Increment(ref comparadosMal); Interlocked.Add(ref comparadosBytes, bytesDistintos); }
+        }
         internal static void MideSemana(long t0) { Cuenta(ref semanas, ref semanaUs, ref semanaMax, t0); }      // en el hilo de la pantalla: armar lo mas pedido de la semana
         private static string Una(string que, long n, long us, long max)
         {
@@ -62,11 +99,18 @@ namespace Rocola
         }
         private static void Apunta()
         {
-            long n = Interlocked.Read(ref dibujos) + Interlocked.Read(ref preguntas) + Interlocked.Read(ref semanas);
+            long n = Interlocked.Read(ref dibujos) + Interlocked.Read(ref preguntas) + Interlocked.Read(ref semanas) + Interlocked.Read(ref hornadasEnteras) + Interlocked.Read(ref hornadasParciales);
             if (n == 0) return;
+            long reus = Interlocked.Read(ref idsReusados), he = Interlocked.Read(ref hornadasEnteras), hp = Interlocked.Read(ref hornadasParciales);
             RocolaOs.Apunta(Funcion, Una("dibujar el panel", Interlocked.Read(ref dibujos), Interlocked.Read(ref dibujoUs), Interlocked.Read(ref dibujoMax))
                 + Una("preguntar al motor (hilo de fondo)", Interlocked.Read(ref preguntas), Interlocked.Read(ref preguntaUs), Interlocked.Read(ref preguntaMax))
-                + Una("armar lo de la semana", Interlocked.Read(ref semanas), Interlocked.Read(ref semanaUs), Interlocked.Read(ref semanaMax)));
+                + Una("armar lo de la semana", Interlocked.Read(ref semanas), Interlocked.Read(ref semanaUs), Interlocked.Read(ref semanaMax))
+                + (reus == 0 ? "" : "modelos que dijeron lo mismo y conservaron su numero " + reus + "; ")
+                + (he + hp == 0 ? "" : "la imagen quieta: " + he + " hornadas enteras y " + hp + " solo del panel (cada una un " + (Interlocked.Read(ref puntosParcialImagen) == 0 ? 0 : Interlocked.Read(ref puntosParcialZona) * 100 / Interlocked.Read(ref puntosParcialImagen)) + " % de la imagen, " + (Interlocked.Read(ref puntosEnteros) == 0 ? 0 : Interlocked.Read(ref puntosRehechos) * 100 / Interlocked.Read(ref puntosEnteros)) + " % de los puntos en total contra el 100 % de siempre); ")
+                + Una("rehacer la imagen entera (comparacion)", Interlocked.Read(ref enterasN), Interlocked.Read(ref enterasUs), Interlocked.Read(ref enterasMax))
+                + Una("rehacer solo el panel (comparacion)", Interlocked.Read(ref parcialesN), Interlocked.Read(ref parcialesUs), Interlocked.Read(ref parcialesMax))
+                + (Interlocked.Read(ref comparados) + Interlocked.Read(ref compararSinMapa) == 0 ? "" : "comparadas con la entera de siempre " + Interlocked.Read(ref comparados) + " (" + Interlocked.Read(ref comparadosParciales) + " parciales), distintas " + Interlocked.Read(ref comparadosMal) + " (" + Interlocked.Read(ref comparadosBytes) + " bytes), sin poder comparar " + Interlocked.Read(ref compararSinMapa) + "; ")
+                + (Interlocked.Read(ref simuladas) == 0 ? "" : "rehacer solo el panel sobre una copia: " + Interlocked.Read(ref simuladas) + ", distintas de la entera " + Interlocked.Read(ref simuladasMal) + " (" + Interlocked.Read(ref simuladasBytes) + " bytes); "));
         }
 
         // Si el panel manda en esta sesion: la funcion encendida con ROCOLA_OS, y el motor nuevo del buscador (que es quien sugiere y corrige). Barato (dos busquedas en un diccionario).
@@ -122,9 +166,59 @@ namespace Rocola
                     long t0 = RocolaOsSugerencias.Ahora();
                     try { m = RocolaOsSugConstruye(q); RocolaOsSugerencias.MidePregunta(t0); }
                     catch (Exception ex) { RocolaOs.Falla(RocolaOsSugerencias.Funcion, "interpretar", ex); m = new SugModelo { Para = q, Oculto = true, Id = Interlocked.Increment(ref sugIds) }; }
+                    // (2-12-2026, R2) un modelo que dice LO MISMO que el publicado no estrena numero: el numero entra en la firma de la imagen quieta y uno nuevo la haria
+                    // rehacer sin que se viera nada distinto (pasa tras cada respuesta de Spotify: sube la generacion del diccionario y el panel se vuelve a preguntar)
+                    RocolaOsSugReusaId(Volatile.Read(ref listo), m);
                     Volatile.Write(ref listo, m);
                 }
             }
+        }
+
+        // si el modelo nuevo dice lo mismo que el publicado, conserva su numero (true)
+        private static bool RocolaOsSugReusaId(SugModelo antes, SugModelo nuevo)
+        {
+            if (antes == null || !RocolaOsSugIguales(antes, nuevo)) return false;
+            nuevo.Id = antes.Id; RocolaOsSugerencias.CuentaIdReusado();
+            return true;
+        }
+        // (las pruebas, R2) null si todo bien, o lo que fallo; pide el motor con el indice del disco puesto (RocolaOsBuscador2.PonLocal)
+        internal static string RocolaOsSugPruebaIds()
+        {
+            SugModelo a = RocolaOsSugConstruye("tigres"), b = RocolaOsSugConstruye("tigres");
+            if (a.Id == b.Id) return "dos modelos pedidos aparte salieron con el mismo numero";
+            if (!RocolaOsSugIguales(a, b)) return "la misma consulta dio dos modelos distintos";
+            int idA = a.Id;
+            if (!RocolaOsSugReusaId(a, b) || b.Id != idA) return "un modelo igual al publicado no conservo su numero";
+            SugModelo c = RocolaOsSugConstruye("tigre");
+            if (RocolaOsSugReusaId(b, c) || c.Id == idA) return "otra consulta (aunque diga casi lo mismo) conservo el numero";
+            // la generacion sube (lo aprendido de Spotify cambia) y el panel de la misma consulta dice lo mismo: conserva el numero y la generacion nueva
+            RocolaOsBuscador2Dic.OlvidaAprendido();
+            RocolaOsBuscador2.Aprende(new List<B2Aprendido> { new B2Aprendido { Tipo = 2, Nombre = "Cancion de Fuera Sin Parecido", De = "Otro Artista Lejano" } });
+            SugModelo d = RocolaOsSugConstruye("tigres");
+            if (d.Gen == a.Gen) return "la generacion no subio al aprender";
+            if (!RocolaOsSugReusaId(a, d) || d.Id != idA) return "con otra generacion y los mismos renglones no conservo el numero";
+            // un renglon distinto (lo aprendido da una sugerencia nueva para la consulta) estrena numero
+            RocolaOsBuscador2.Aprende(new List<B2Aprendido> { new B2Aprendido { Tipo = 0, Nombre = "Los Tigres de Otro Lado", De = null } });
+            SugModelo e = RocolaOsSugConstruye("tigres");
+            if (RocolaOsSugIguales(d, e)) return "se esperaba un renglon nuevo con lo aprendido (la prueba no sirve)";
+            if (RocolaOsSugReusaId(d, e) || e.Id == d.Id) return "un modelo con otros renglones conservo el numero";
+            RocolaOsBuscador2Dic.OlvidaAprendido();
+            return null;
+        }
+
+        // dos modelos que se ven igual: la misma consulta y todo lo que se dibuja de ellos (la cabecera, el tipo de panel, la linea de la correccion y cada renglon)
+        // (la generacion y el numero no cuentan: son lo que se quiere dejar de cambiar sin motivo)
+        private static bool RocolaOsSugIguales(SugModelo a, SugModelo b)
+        {
+            if (a == null || b == null) return false;
+            if (a.Para != b.Para || a.Semana != b.Semana || a.Amb != b.Amb || a.Oculto != b.Oculto || a.Cab != b.Cab || a.Nombre != b.Nombre || a.Escribiste != b.Escribiste) return false;
+            if (a.Filas.Length != b.Filas.Length) return false;
+            for (int i = 0; i < a.Filas.Length; i++)
+            {
+                SugFila x = a.Filas[i], y = b.Filas[i];
+                if (x.Texto != y.Texto || x.De != y.De || x.Tipo != y.Tipo || x.Corr != y.Corr || !ReferenceEquals(x.Item, y.Item)) return false;
+            }
+            return true;
         }
 
         // el modelo de una consulta (en el hilo de fondo): lo que dice el motor, con la correccion a la cabeza

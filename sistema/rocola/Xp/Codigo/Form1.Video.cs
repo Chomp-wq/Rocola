@@ -1102,7 +1102,7 @@ namespace Rocola
         // Que trozo de la imagen cambio desde la version 'desde', que es la que tiene la tarjeta. Solo se sabe de la version
         // de justo antes; de cualquier otra, nada (vacio: se sube entera).
         private Rectangle UiCambioDesde(int desde)
-        { return (desde == uiOverlayVer - 1 && uiOverlayZonaVer == uiOverlayVer) ? uiOverlayZona : Rectangle.Empty; }
+        { Rectangle zp; if (RocolaOsSugSubida(desde, out zp)) return zp; return (desde == uiOverlayVer - 1 && uiOverlayZonaVer == uiOverlayVer) ? uiOverlayZona : Rectangle.Empty; }   // ROCOLA OS g699: (XP) { return (desde == uiOverlayVer - 1 && uiOverlayZonaVer == uiOverlayVer) ? uiOverlayZona : Rectangle.Empty; } — tras rehacer solo el panel de sugerencias, a la tarjeta solo se le sube ese trozo
         // El trozo de la imagen (w x mainH) que hay que volver a subir. Vacio: entera.
         private Rectangle ZonaBuscador(int w, int mainH, long fija, long res, long aviso)
         {
@@ -1174,7 +1174,7 @@ namespace Rocola
             }
             using (SKCanvas g = new SKCanvas(uiOverlay))   // EN LINUX: Graphics.FromImage(uiOverlay): un lienzo de Skia sobre sus puntos
             {
-                g.Clear(Color.Transparent.Sk());   // EN LINUX: Graphics.Clear: lo mismo, el color de .NET en el de Skia
+                if (!RocolaOsSugLimpia(g)) g.Clear(Color.Transparent.Sk());   // ROCOLA OS g698: (XP) g.Clear(Color.Transparent.Sk());   // EN LINUX: Graphics.Clear: lo mismo, el color de .NET en el de Skia — con el buscador nuevo y solo el panel de sugerencias cambiado, se borra y se rehace solo su trozo (RocolaOs/RocolaOs.BuscadorSugerenciasQuieto.cs)
                 bool suave = true, copia = false, medio = false; Filtro filtro = Filtro.Bilineal;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable; la copia, el medio pixel y el filtro, los de fabrica de un Graphics (SourceOver, Default, Bilinear): esta imagen no los cambia
                 AjusteLetra ajuste = AjusteLetra.SuaveAjustada;   // gris (ClearType deja flecos sobre transparente), ajustado a los pixeles: la letra chica sale mas nitida en pantallas bajas (T1, 12-10-2026; tambien la franja, las piezas y las cintas)   // EN LINUX: g.TextRenderingHint = AntiAliasGridFit, en una variable
                 if (searchOpen && searchOverlay != null)
