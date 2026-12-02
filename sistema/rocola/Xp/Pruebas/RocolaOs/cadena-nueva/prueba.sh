@@ -19,7 +19,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SP="$G/../spotify-xp"
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos invertido costo eqdueno eqvivo convierte dsee noche escena billar sinros spotify relevo respaldo opciones a441 nochepareja copias a441e noche2 espera copiase}"
+partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos invertido crcmalo costo eqdueno eqvivo convierte dsee noche escena billar sinros spotify relevo respaldo opciones a441 nochepareja copias a441e noche2 espera copiase}"
 W=${W:-/root/rocola-trabajo/fase11/cadena-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/spotify-xp/falso}
@@ -152,6 +152,13 @@ if [[ " $partes " == *" invertido "* ]]; then
   echo "== invertido (el grave en contrafase con la voz en fase no se voltea; lo ya medido con el criterio viejo se revisa)"
   cn invertido > "$W/invertido.txt"; sed 's/^/   /' "$W/invertido.txt"
   si "invertido: las comprobaciones de la orden ($(grep -c '^BIEN' "$W/invertido.txt") bien)" py "$(grep -c '^MAL' "$W/invertido.txt") == 0 and $(grep -c '^BIEN' "$W/invertido.txt") >= 14"
+fi
+
+# ---------------------------------------------------------------- crcmalo (1-12-2026, M3: la etiqueta LAME con el CRC malo vale si todo lo demas cuadra)
+if [[ " $partes " == *" crcmalo "* ]]; then
+  echo "== crcmalo (la etiqueta LAME con el CRC estropeado sigue valiendo; si la cuenta de cuadros no cuadra, no)"
+  cn crcmalo "$M/fuerte.mp3" "$M/mpeg2.mp3" > "$W/crcmalo.txt"; sed 's/^/   /' "$W/crcmalo.txt"
+  si "crcmalo: las comprobaciones de la orden ($(grep -c '^BIEN' "$W/crcmalo.txt") bien)" py "$(grep -c '^MAL' "$W/crcmalo.txt") == 0 and $(grep -c '^BIEN' "$W/crcmalo.txt") >= 8"
 fi
 
 # ---------------------------------------------------------------- arreglos

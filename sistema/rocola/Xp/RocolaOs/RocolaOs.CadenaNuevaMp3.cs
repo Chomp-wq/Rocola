@@ -157,11 +157,13 @@ namespace Rocola
         internal long Cuadros;          // los cuadros que dice la marca (-1: no lo dice)
         internal int Tasa, PorCuadro;   // del primer cuadro
         internal int Version;           // 1, 2 o 25
+        internal bool CrcMalo;          // (1-12-2026) la etiqueta LAME trae el CRC-16 mal pero todo lo demas cuadra (se acepta; ver Lame)
     }
 
     internal static class RocolaOsGapless
     {
         internal const int ExtraMaximo = 4608;
+        internal const int CrcMaloRetrasoMax = 3000;   // (1-12-2026) con el CRC de la etiqueta LAME mal, el retraso tiene que ser verosimil
 
         // ¿el cuadro que empieza en b[i] es una cabecera (Xing, Info o VBRI) en vez de musica?
         internal static bool EsCabecera(byte[] b, int i, int n)
@@ -260,11 +262,17 @@ namespace Rocola
             Array.Copy(d, i, cab, 0, 190);
             if (p + 34 - i < 190) cab[p + 34 - i] = 0;
             if (p + 35 - i < 190) cab[p + 35 - i] = 0;
-            if (RellenoMp3.Crc16(cab, 0, 190) != guardado) return false;
+            // (1-12-2026) CON EL CRC MALO TAMBIEN VALE, si lo demas es verosimil: hay programas que retocan la etiqueta (ReplayGain, arreglar la
+            // cabecera VBR) sin rehacer su CRC, y mpg123 y ffmpeg ni lo miran; descartarla dejaba la cancion «sin marca» (con sus 1 105 cuadros de
+            // delante y el relleno del final: un hueco de unos 25 ms entre pistas de un disco continuo). Lo que ya se exige (cuadros y musica
+            // mayores que cero) y que el retraso no pase de 3 000 muestras (LAME pone 1 105; 12 bits dan hasta 4 095), y despues Cuadra
+            // (dos cuadros de margen contra el archivo) sigue decidiendo si se usa.
+            bool crcMalo = RellenoMp3.Crc16(cab, 0, 190) != guardado;
             int retraso = (d[p + 21] << 4) | (d[p + 22] >> 4), relleno = ((d[p + 22] & 0x0F) << 8) | d[p + 23];
             long muestras = cuadros * m.PorCuadro - retraso - relleno;
             if (cuadros <= 0 || muestras <= 0) return false;
-            m.Marca = "LAME"; m.Retraso = retraso; m.Relleno = relleno; m.Cuadros = cuadros; m.Muestras = muestras;
+            if (crcMalo && retraso > CrcMaloRetrasoMax) return false;
+            m.Marca = "LAME"; m.Retraso = retraso; m.Relleno = relleno; m.Cuadros = cuadros; m.Muestras = muestras; m.CrcMalo = crcMalo;
             return true;
         }
         // LA CABECERA VBRI DE FRAUNHOFER: 32 bytes detras de la cabecera del cuadro; version, retraso, calidad, bytes y cuadros. Sin relleno.
@@ -509,7 +517,7 @@ namespace Rocola
             {
                 RocolaOsMarcaGapless m;
                 if (!RocolaOsGapless.Lee(path, out m)) return s;
-                como = m.Marca;
+                como = m.CrcMalo ? m.Marca + " (CRC malo)" : m.Marca;
                 if (m.Tasa != s.WaveFormat.SampleRate) { como += " (otra tasa: no)"; return s; }
                 long cuadros = (long)Math.Round(s.TotalTime.TotalSeconds * m.Tasa / m.PorCuadro);
                 if (!RocolaOsGapless.Cuadra(m, cuadros)) { como += " (no cuadra con el archivo: no)"; return s; }
