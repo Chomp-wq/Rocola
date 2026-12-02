@@ -101,6 +101,15 @@ namespace Rocola
             rocolaOsSpBuscadorAntes = abierto;
             RocolaOsSpotifyCatalogoMiraTarjeta(abierto);
             RocolaOsParedCasillasAlDia();   // (BUSCAR y AYUDA fuera de las paredes del buscador: RocolaOs.ParedLetrero.cs)
+            // (2-12-2026, C2 y C7) con el buscador CERRADO: lo pendiente no se pregunta (la busqueda que faltaba por salir gastaba cuota que nadie mira), una respuesta que llegue ya no
+            // pisa nada (la consulta se olvida: si se reabre el buscador, o se elige un atajo, no salen resultados fantasma) y las casillas «Buscando en Spotify» no se quedan
+            // puestas en la bandera (el atajo de despues decia «N resultados · y Spotify…»). Abierto, con un atajo puesto o sin nada escrito, las casillas tampoco tienen que seguir
+            if (!abierto)
+            {
+                if (rocolaOsSpConsulta != null || rocolaOsSpReservando) { RocolaOsSpotifyCatalogoApi.OlvidaBusqueda(); rocolaOsSpConsulta = null; RocolaOsSpPonReservando(false); }
+                rocolaOsSpTeclaUlt = int.MinValue;   // (C12) la proxima tecla es la primera del buscador: sin otra de la que medir el ritmo
+            }
+            else if (rocolaOsSpReservando && searchOverlay != null && (searchOverlay.ModoAtajo != null || string.IsNullOrEmpty(searchOverlay.Escrito))) RocolaOsSpPonReservando(false);
         }
         // (rapido-spotify) LA TARJETA DE SPOTIFY EN QUE SE QUEDA EL BUSCADOR (dos latidos seguidos en la misma: 1 a 2 s), como g52 en la pared: lo
         // que abriria PONER se pide ya, para que al pulsarlo se abra al momento. Un disco: sus canciones (1 peticion, la misma que haria al

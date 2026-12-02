@@ -89,6 +89,7 @@ namespace Rocola
 
         // la tarjeta de espera: cuatro fijas (la misma en cada busqueda: la que ya estaba no vuelve a «entrar» ni cambia de sitio al teclear otra letra)
         private static readonly SearchItem[] rocolaOsEsperas = CreaEsperas();
+        private int rocolaOsSpTeclaUlt = int.MinValue, rocolaOsSpEsperaVigente = RocolaOsSpotifyCatalogoApi.EsperaBuscadorNuevoMs;   // (C12) la tecla de la busqueda anterior (tecleoUltimo de entonces; int.MinValue = ninguna: se olvida con el buscador cerrado) y la espera que se decidio para la tecla de ahora
         private static SearchItem[] CreaEsperas()
         {
             SearchItem[] a = new SearchItem[RocolaOsSpReservadas];
@@ -114,6 +115,16 @@ namespace Rocola
             string qs = q;
             try
             {
+            // (2-12-2026, C12) el ritmo con que se teclea se mide en TODAS las teclas, tambien en las dos primeras letras (que no preguntan nada): si no, la 3.a no sabria a que ritmo venia
+            // y la primera pregunta de cada palabra saldria a los 400 ms de siempre
+            int desdeTecla = Environment.TickCount - tecleoUltimo, ultima = tecleoUltimo;
+            if (ultima != rocolaOsSpTeclaUlt)
+            {   // (una tecla nueva desde la ultima vez que se pregunto; RecomputeResults puede correr dos veces por la misma tecla: la 2.a hereda la espera)
+                bool suelta = desdeTecla >= 0 && desdeTecla < 150;   // (una tecla tras una pausa de 220 ms o mas pasa por Posar en el acto; la ultima de una tanda deprisa llega a los 220 ms)
+                rocolaOsSpEsperaVigente = suelta && rocolaOsSpTeclaUlt != int.MinValue ? RocolaOsSpotifyCatalogoApi.EsperaTrasTeclaMs((long)unchecked(ultima - rocolaOsSpTeclaUlt)) : RocolaOsSpotifyCatalogoApi.EsperaBuscadorNuevoMs;
+                rocolaOsSpTeclaUlt = ultima;
+                if (rocolaOsSpEsperaVigente > RocolaOsSpotifyCatalogoApi.EsperaBuscadorNuevoMs) RocolaOsSpotifyCatalogoApi.ApuntaCallado("buscador: se teclea despacio (mas de " + RocolaOsSpotifyCatalogoApi.TeclaLentaUmbralMs + " ms entre letras): se espera " + rocolaOsSpEsperaVigente + " ms desde la ultima letra antes de preguntar a Spotify");
+            }
                 B2Interpretacion ia = RocolaOsBuscador2.Interpreta(consulta);
                 string para = RocolaOsSpotifyCatalogoClave(ia.ParaSpotify);
                 if (para.Length >= 3) qs = para;
@@ -134,8 +145,11 @@ namespace Rocola
                 return RocolaOsSpotifyCatalogoVisto(m, consulta);
             }
             // a los 400 ms de la ULTIMA tecla (esto corre a los 220 ms de ella, tras posarse lo escrito: faltan unos 180); sin teclear (volver de una pared), ya
-            int falta = RocolaOsSpotifyCatalogoApi.EsperaBuscadorNuevoMs - (Environment.TickCount - tecleoUltimo);
-            if (falta < 0) falta = 0; else if (falta > RocolaOsSpotifyCatalogoApi.EsperaBuscadorNuevoMs) falta = RocolaOsSpotifyCatalogoApi.EsperaBuscadorNuevoMs;
+            // (2-12-2026, C12) y a los 1 200 si quien teclea lo hace despacio (las dos ultimas teclas a mas de 500 ms: las flechas de la rocola, casi 1 s por letra): una pregunta por
+            // letra desde la tercera era justo lo que el dueno no queria («nada de preguntar a Spotify en cada tecla»)
+            int espera = rocolaOsSpEsperaVigente;
+            int falta = espera - desdeTecla;
+            if (falta < 0) falta = 0; else if (falta > espera) falta = espera;
             RocolaOsSpotifyCatalogoApi.Busca(qs, delegate (object r, string error)
             {
                 RocolaOs.Encarga("spotify_catalogo:resultados", delegate { RocolaOsSpotifyCatalogoLlegoBusqueda(qs, r as RocolaOsSpotifyCatalogoBusqueda, error); });

@@ -115,6 +115,9 @@ namespace Rocola
             internal Func<bool> Sigue;        // (revision cuota-hilos-y-fallos; las paginas de las paredes) null = siempre; si no, se pregunta en
                                               // este hilo al tocarle: false = ya nadie mira esa pagina, y se deja sin preguntar a la red
         }
+            internal int EsperaTecla;         // (2-12-2026, C12) lo que se espera tras la ULTIMA tecla (0 = EsperaBuscadorNuevoMs): quien teclea despacio, mas
+            internal long CreadoMs;           // (2-12-2026, C12) cuando se pidio (TickCount64): para contar las preguntas que la espera larga se ahorro
+            internal int Fusiones;            // (2-12-2026, C14) cuantos pedidos iguales se juntaron en este (tope RocolaOsSpotifyCatalogoApi.TopeFusiones)
         private static readonly object cerrojo = new object();
         private static readonly List<Pedido> cola = new List<Pedido>();
         private static Pedido busquedaPendiente;   // solo la ultima busqueda
@@ -228,12 +231,21 @@ namespace Rocola
             }
         }
         // esperaMs: lo que se espera antes de preguntar (menos de 0: la de siempre, EsperaBusquedaMs; con el buscador nuevo, lo que falte para los 400 ms de la ultima tecla)
-        internal static void Busca(string consulta, Action<object, string> listo, int esperaMs = -1, Func<long> ultimaTecla = null, string alterna = null)
+        // (2-12-2026, C12) esperaTeclaMs: lo que se espera tras la ULTIMA tecla (el buscador nuevo; 0 = EsperaBuscadorNuevoMs). (C7) sigue: si el buscador ya no esta abierto
+        // cuando le toca, la pregunta sale sin preguntar a la red (Dejada): una busqueda que nadie mira no gasta cuota
+        internal static void Busca(string consulta, Action<object, string> listo, int esperaMs = -1, Func<long> ultimaTecla = null, string alterna = null, int esperaTeclaMs = 0, Func<bool> sigue = null)
         {
             // (27-11-2026, revision) Busca corre en el hilo de la pantalla, en cada tecla: nada de disco aqui. Se pone la espera entera y el hilo del
             // catalogo, al ir a tomarla, la quita si lo escrito ya esta guardado en el disco (CorreUna, DecideBusqueda)
-            Pedido p = new Pedido { Que = "busca", Clave = consulta, Alguien = true, NoAntesDe = Environment.TickCount64 + (esperaMs >= 0 ? esperaMs : EsperaBusquedaMs), Perezosa = true, Listo = listo, UltimaTecla = ultimaTecla, Alterna = alterna };
-            lock (cerrojo) { busquedaPendiente = p; }
+            long ahora = Environment.TickCount64;
+            Pedido p = new Pedido { Que = "busca", Clave = consulta, Alguien = true, NoAntesDe = ahora + (esperaMs >= 0 ? esperaMs : EsperaBusquedaMs), Perezosa = true, Listo = listo, UltimaTecla = ultimaTecla, Alterna = alterna, EsperaTecla = esperaTeclaMs, CreadoMs = ahora, Sigue = sigue };
+            lock (cerrojo)
+            {
+                // (C12) la que se reemplaza sin haber salido, siendo de las de espera larga, y que con los 400 ms de siempre YA habria salido: una pregunta que se ahorro
+                Pedido ant = busquedaPendiente;
+                if (ant != null && ant.EsperaTecla > EsperaBuscadorNuevoMs && ahora - ant.CreadoMs >= EsperaBuscadorNuevoMs) ahorradasPorTeclaLenta++;
+                busquedaPendiente = p;
+            }
             Despierta();
         }
         internal static void OlvidaBusqueda() { lock (cerrojo) { busquedaPendiente = null; } }
@@ -248,6 +260,13 @@ namespace Rocola
         internal static void AbreLista(string id, Action<object, string> listo) { Encola(new Pedido { Que = "lista", Clave = id, Alguien = true, Listo = listo }); }
         // (pared-generos) UN DISCO DEL CATALOGO SIN ID DE SPOTIFY: 1 busqueda por su nombre y su artista (type=album); contesta el disco (sin sus
         // canciones: luego AbreDisco) o NoEsta si Spotify no da ninguno que se llame asi
+        // (2-12-2026, C12) LA ESPERA SEGUN COMO SE TECLEA: en la rocola las letras se eligen con las flechas (casi 1 s cada una, Form1.Biblioteca.cs, PosarMs) y con 400 ms tras
+        // cada tecla salia UNA pregunta POR LETRA desde la tercera (ocho letras, seis peticiones): lo contrario de lo que pidio el dueno («nada de preguntar a Spotify en cada
+        // tecla»). Si las dos ultimas teclas distan mas de 500 ms es alguien que teclea despacio: se espera 1 200 ms desde la ultima antes de preguntar (lo local sigue saliendo al
+        // instante); si teclea deprisa, o no hay otra tecla antes, los 400 ms de siempre. Con teclear a un ritmo y parar, la pregunta sale 1,2 s despues de la ultima letra.
+        internal const int EsperaTeclaLentaMs = 1200, TeclaLentaUmbralMs = 500;
+        internal static int EsperaTrasTeclaMs(long msEntreLasUltimasTeclas) { return msEntreLasUltimasTeclas > TeclaLentaUmbralMs ? EsperaTeclaLentaMs : EsperaBuscadorNuevoMs; }
+        private static long ahorradasPorTeclaLenta;
         internal const string CatalogoBusca = "catalogo_busca", NoEsta = "Spotify no lo tiene";
         internal static void BuscaDiscoDelCatalogo(string artista, string nombre, Action<object, string> listo) { Encola(new Pedido { Que = CatalogoBusca, Clave = (artista ?? "") + "\n" + (nombre ?? ""), Alguien = true, Listo = listo }); }
         // UNA PAGINA DE UNA PARED (que: ParedArtista, ParedTodos o ParedCanciones; de: el id del artista, lo escrito o el nombre del artista;
@@ -1204,3 +1223,4 @@ namespace Rocola
         }
     }
 }
+                sb.Append("busquedas_ahorradas_teclas=").Append(Interlocked.Read(ref ahorradasPorTeclaLenta).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (2-12-2026, C12) preguntas a Spotify que la espera larga de quien teclea despacio se ahorro
