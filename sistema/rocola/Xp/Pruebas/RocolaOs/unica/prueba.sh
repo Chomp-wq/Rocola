@@ -33,7 +33,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir}"
+escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir spotifytexto}"
 W=${W:-/root/rocola-trabajo/fase11/unica-e4b/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -212,6 +212,14 @@ if [[ " $escenas " == *" teclado "* ]]; then
 fi
 
 # ====================================================================================================================================
+if [[ " $escenas " == *" spotifytexto "* ]]; then
+  echo "== spotifytexto (2-12-2026: la seccion Spotify no dice «Lista.» si Soloist no puede tocar; el renglon de la API; los tiempos de la memoria)"
+  d=$(datos spotifytexto); mkdir -p "$W/spotifytexto"
+  ROCOLA_OS=1 ROCOLA_DATOS="$d" ROCOLA_PANTALLA=fuera:64x64 "${RX[@]}" --prueba-unica-spotify > "$W/spotifytexto/salida.txt" 2>&1
+  sed 's/^/   /' "$W/spotifytexto/salida.txt" | tail -16
+  si "spotifytexto: la orden --prueba-unica-spotify sin ningun MAL" bash -c "grep -q '^TODO BIEN: 14 bien, 0 mal' '$W/spotifytexto/salida.txt'"
+fi
+
 if [[ " $escenas " == *" f4 "* ]]; then
   echo "== f4 (Ctrl+F4 ya no abre nada)"
   d=$(datos f4); nueva

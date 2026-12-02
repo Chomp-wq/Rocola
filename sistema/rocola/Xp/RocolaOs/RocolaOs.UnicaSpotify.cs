@@ -44,6 +44,41 @@ namespace Rocola
                 Tarjetas = (f, u, p) => f.UnicaSpotifyTarjetas(u),
                 Hoja = (f, u, n) => f.UnicaSpotifyHoja(u, n),
             });
+            RocolaOsOrdenes.Si("--prueba-unica-spotify", UnicaSpotifyPrueba);
+        }
+
+        // (2-12-2026) LA PRUEBA DE LO QUE DICE LA SECCION: rocola-xp --prueba-unica-spotify. Con una vista inventada (la que arma la ventana desde el
+        // estado del vigilante y de la API), el renglon de estado no dice «Lista.» si Soloist no puede tocar, el de la API sale solo cuando va mal,
+        // y los tiempos de la memoria son los de verdad
+        private static int UnicaSpotifyPrueba(string[] a)
+        {
+            int bien = 0, mal = 0;
+            Action<string, bool> si = (q, ok) => { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + q); if (ok) bien++; else mal++; };
+            si("motivo: reiniciandose", UnicaSpMotivo("Soloist reiniciandose (vigilante arrancando)") == "Soloist se está reiniciando…");
+            si("motivo: sordo sin contestar", UnicaSpMotivo("Soloist conectado pero sin contestar (sordo)") == "Soloist no contesta: se reinicia solo.");
+            si("motivo: con sesion y sin tocar", UnicaSpMotivo("Soloist con sesion pero no toca (sordo)") == "Soloist no toca: se reinicia solo.");
+            si("motivo: reinicio ya pedido", UnicaSpMotivo("Soloist sordo, con el reinicio pedido") == "Soloist no contesta: ya se pidió reiniciarlo.");
+            si("motivo: desconocido o nulo, nunca vacio", UnicaSpMotivo("otra cosa").Length > 0 && UnicaSpMotivo(null).Length > 0);
+            RocolaOsSpotifyVista v = new RocolaOsSpotifyVista { Encendido = true, Ws = true, Sesion = true, Fase = "corriendo", Dispositivo = "Rocola", Llave = true, Cuenta = true, Api = "bien" };
+            unicaSpVista = v; unicaSpVistaMs = Environment.TickCount64;
+            UnicaLuz luz; string t1 = UnicaSpEstado1(out luz);
+            string motivo; bool puede = RocolaOsSpotify.PuedePedir(out motivo);
+            si("estado: con el WebSocket y la sesion, «Lista» solo si PuedePedir (aqui " + puede + ", motivo «" + motivo + "»): dice «" + t1 + "»",
+                puede ? t1.StartsWith("Lista.", StringComparison.Ordinal) && luz == UnicaLuz.Bien : !t1.StartsWith("Lista.", StringComparison.Ordinal) && luz == UnicaLuz.Aviso);
+            si("api bien: ningun renglon", UnicaSpApiAviso() == null);
+            v.Api = "frena"; unicaSpVistaMs = Environment.TickCount64;
+            si("api frenada: dice que Spotify frena", (UnicaSpApiAviso() ?? "").Contains("frena"));
+            v.Api = "sin_red"; si("api sin red: lo dice", (UnicaSpApiAviso() ?? "").Contains("sin internet"));
+            v.Api = "falla"; si("api falla: lo dice", (UnicaSpApiAviso() ?? "").Contains("falla"));
+            v.Api = "sin_llave"; v.Llave = false; si("api sin llave de la app: lo dice", (UnicaSpApiAviso() ?? "").Contains("falta la llave"));
+            v.Llave = true; si("api sin_llave pero con llave (aun sin preguntar): ningun renglon", UnicaSpApiAviso() == null);
+            v.Api = "frena"; v.Encendido = false; si("apagado: ningun renglon", UnicaSpApiAviso() == null);
+            string disco = UnicaSpTiempo(RocolaOsSpotifyMemoria.TDisco), art = UnicaSpTiempo(RocolaOsSpotifyCatalogoApi.ParedArtista), bus = UnicaSpTiempo(RocolaOsSpotifyMemoria.TBusqueda);
+            si("tiempos: discos " + disco + ", artistas " + art + ", busquedas " + bus + " (los de CaducaHoras)",
+                disco == "30 días" && art == "3 días" && bus == (RocolaOsBuscador2.Activa ? "7 días" : "12 h"));
+            unicaSpVista = null;
+            Console.WriteLine((mal == 0 ? "TODO BIEN: " : "FALLAN: ") + bien + " bien, " + mal + " mal");
+            return mal == 0 ? 0 : 1;
         }
 
         // ---------------------------------------------------------------- los dos renglones de estado de la tarjeta de arriba
@@ -64,10 +99,39 @@ namespace Rocola
             if (v.Fase == "arrancando" || v.Fase == "esperando") return "Soloist está arrancando…";
             if (!v.Ws) return "Soloist todavía no contesta.";
             if (!v.Sesion) return "Sin sesión: emparéjala desde el celular.";
+            // (2-12-2026) «Lista» solo si de verdad puede tocar: con el WebSocket y la sesion dentro, Soloist aun puede estar sordo, sin tocar o
+            // reiniciandose (RocolaOsSpotify.PuedePedir, lo mismo que decide si se acepta una pedida de Spotify) y antes decia «Lista.» con luz verde
+            string motivo;
+            if (!RocolaOsSpotify.PuedePedir(out motivo)) return UnicaSpMotivo(motivo);
             luz = UnicaLuz.Bien;
             string nombre = RocolaOsSpotifyCorta(v.Dispositivo, 28);
             if (nombre.Length == 0 || nombre == "-") { try { nombre = RocolaOs.Ajuste(RocolaOsSpotify.ClaveNombre) ?? "Rocola"; } catch { nombre = "Rocola"; } }
             return "Lista. La bocina se llama «" + nombre + "».";
+        }
+        // el motivo de PuedePedir (escrito para la bitacora, sin tildes) en el espanol de la ventana
+        private static string UnicaSpMotivo(string m)
+        {
+            if (m == null) return "Soloist no puede tocar ahora.";
+            if (m.IndexOf("reiniciandose", StringComparison.Ordinal) >= 0) return "Soloist se está reiniciando…";
+            if (m.IndexOf("reinicio pedido", StringComparison.Ordinal) >= 0) return "Soloist no contesta: ya se pidió reiniciarlo.";
+            if (m.IndexOf("no toca", StringComparison.Ordinal) >= 0) return "Soloist no toca: se reinicia solo.";
+            if (m.IndexOf("sordo", StringComparison.Ordinal) >= 0) return "Soloist no contesta: se reinicia solo.";
+            if (m.IndexOf("sin sesion", StringComparison.Ordinal) >= 0) return "Sin sesión: emparéjala desde el celular.";
+            return "Soloist no puede tocar ahora.";
+        }
+        // (2-12-2026) la consulta de discos y canciones (la API web): un renglon solo cuando NO va bien (si va bien, o aun no se ha preguntado, no sale)
+        private static string UnicaSpApiAviso()
+        {
+            RocolaOsSpotifyVista v = UnicaSpVista();
+            if (!v.Encendido) return null;
+            switch (v.Api)
+            {
+                case "frena": return "Búsquedas: Spotify las frena, se prueba más tarde.";
+                case "sin_red": return "Búsquedas: sin internet, se prueba sola.";
+                case "falla": return "Búsquedas: Spotify falla ahora.";
+                case "sin_llave": return v.Llave ? null : "Búsquedas: falta la llave de la app de Spotify.";
+                default: return null;
+            }
         }
         private static string UnicaSpEstado2(out UnicaLuz luz)
         {
@@ -93,6 +157,7 @@ namespace Rocola
                     UnicaB.Funcion("Spotify en la rocola", "Apagado, la rocola queda solo con tu música.", "spotify", nuevo: true),
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaSpEstado1(out l); }, () => { UnicaLuz l; UnicaSpEstado1(out l); return l; }),
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaSpEstado2(out l); }, () => { UnicaLuz l; UnicaSpEstado2(out l); return l; }),
+                    UnicaAviso(UnicaSpApiAviso, () => false),
                     UnicaFilas.Botones(UnicaFilas.Boton("Ver detalles…", () => u.Abre("det")))),
                 UnicaTarjeta.Nueva("MEMORIA DE BÚSQUEDAS", unicaSpOro, 0,
                     UnicaFilas.Texto(() =>
@@ -117,6 +182,14 @@ namespace Rocola
                         v => RocolaOs.PonAjuste(SpotifyClavePaginas, Math.Max(RocolaOsPgPaginasMin, Math.Min(RocolaOsPgPaginasTope, v)).ToString(CultureInfo.InvariantCulture)),
                         v => v.ToString(CultureInfo.InvariantCulture), fabrica: RocolaOsPgPaginasFabrica, clave: SpotifyClavePaginas, paso: 10)),
             };
+        }
+
+        // lo que vale lo guardado de cada tipo, en la ventana: «12 h», «3 días»
+        private static string UnicaSpTiempo(string tipo)
+        {
+            double h = RocolaOsSpotifyMemoria.CaducaHoras(tipo);
+            if (h >= 24 && Math.Abs(h / 24 - Math.Round(h / 24)) < 0.001) { int d = (int)Math.Round(h / 24); return d.ToString(CultureInfo.InvariantCulture) + (d == 1 ? " día" : " días"); }
+            return ((int)Math.Round(h)).ToString(CultureInfo.InvariantCulture) + " h";
         }
 
         // ---------------------------------------------------------------- la hoja interior: todo lo demas de la hoja de hoy
@@ -208,14 +281,16 @@ namespace Rocola
                         UnicaFilas.Texto(() =>
                         {
                             RocolaOsSpotifyVista v = UnicaSpVista();
-                            return v.CacheDisco ? v.CacheArchivos + " archivos, " + RocolaOsSpotifyComa(RocolaOsSpotifyPeso(v.CacheBytes)) + " en el disco de la rocola (tope 48 MB)." : "Sin disco aparte: no se guarda nada en disco.";
+                            return v.CacheDisco ? v.CacheArchivos + " archivos, " + RocolaOsSpotifyComa(RocolaOsSpotifyPeso(v.CacheBytes)) + " en el disco de la rocola (tope " + (RocolaOsSpotifyMemoria.TopeBytes / 1048576).ToString(CultureInfo.InvariantCulture) + " MB)." : "Sin disco aparte: no se guarda nada en disco.";
                         }),
                         UnicaFilas.Texto(() =>
                         {
                             RocolaOsSpotifyVista v = UnicaSpVista();
                             return "Aciertos " + v.CacheAciertos + " · vencidas servidas " + v.CacheVencidas + " · guardadas " + v.CacheGuardadas + ".";
                         }),
-                        UnicaFilas.Texto(() => "Búsquedas 12 h, discos 30 días, artistas 3 días.")),
+                        // (2-12-2026) los tiempos de verdad (RocolaOsSpotifyMemoria.CaducaHoras: con el buscador nuevo las busquedas guardan 7 dias, no 12 h)
+                        UnicaFilas.Texto(() => "Búsquedas " + UnicaSpTiempo(RocolaOsSpotifyMemoria.TBusqueda) + ", discos " + UnicaSpTiempo(RocolaOsSpotifyMemoria.TDisco)
+                            + ", artistas " + UnicaSpTiempo(RocolaOsSpotifyCatalogoApi.ParedArtista) + ".")),
                 },
             };
         }
