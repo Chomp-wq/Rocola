@@ -872,6 +872,9 @@ namespace Rocola
         private static void Atiende(Evento e, long ahora)
         {
             if (e.Gen != wsGen) return;   // (de una conexion vieja)
+            // (2-12-2026, N7) CUALQUIER mensaje de Soloist despues de preguntarle es senal de vida (un congelado no manda nada); asi no se depende de
+            // como conteste exactamente a get_auth_state (auth_state, command_result o un error)
+            if (e.Tipo != "_cerrado" && (vidaPendiente || vidaSinRespuesta)) VidaRespondio();
             switch (e.Tipo)
             {
                 case "_cerrado":

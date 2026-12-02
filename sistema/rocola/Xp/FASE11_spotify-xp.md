@@ -417,7 +417,7 @@ ni cuenta: `rocola-xp --prueba-spotify-nucleo` (9 comprobaciones de N2, N5 y N6)
   (si la portada ya está en /run, `PidePortada` la ve antes de mirar el conjunto). Bajo el tope no hace nada.
 - **N7 (R1-07) Soloist que contestó y se congela.** El protocolo tiene una orden inofensiva: `get_auth_state` (solo contesta el estado de la sesión;
   la rocola ya la usa para el sordo desde el arranque). Con el WebSocket y la sesión dentro, ya contestado una vez, sin ninguna pedida viva, cada 30 s
-  se le pregunta; si en 10 s no llega ni `auth_state` ni el `command_result` de la orden, cuenta como sordo por el camino que ya había
+  se le pregunta; si en 10 s no llega NINGÚN mensaje de Soloist (ni `auth_state`, ni el `command_result`, ni un error: un congelado no manda nada, y así no se depende de cómo conteste exactamente), cuenta como sordo por el camino que ya había
   (`PuedePedir` dice «congelado», no se deja pedir, y `Sordo` pide el reinicio al vigilante, con sus topes de 1 cada 10 min y 6 al día). Un solo
   mensaje a 127.0.0.1 cada 30 s. Se apunta una vez, y «Soloist volvio a contestar» si vuelve. Escena `congelado` (`SOLOIST_FALSO_CALLA_TRAS=SEG`;
   `ROCOLA_SPOTIFY_VIDA_MS=entre,espera` achica los plazos en las pruebas).
