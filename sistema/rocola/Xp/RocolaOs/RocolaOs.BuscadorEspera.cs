@@ -44,6 +44,8 @@ namespace Rocola
             try { RocolaOsBuscador2.Aprende(Nombres(b)); }
             catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "aprender lo de Spotify", ex); }
         }
+        // (2-12-2026, C10) cuanto hace que se contesto (b.Tomada), en ticks: lo guardado en el disco aprende con su fecha, no con la de hoy
+        private static long EdadTicks(RocolaOsSpotifyCatalogoBusqueda b) { return Math.Max(0L, Environment.TickCount64 - b.Tomada) * TimeSpan.TicksPerMillisecond; }
         private static B2Aprendido[] Nombres(RocolaOsSpotifyCatalogoBusqueda b)
         {
             List<B2Aprendido> l = new List<B2Aprendido>(b.Artistas.Count + b.Discos.Count + b.Canciones.Count);
@@ -65,7 +67,10 @@ namespace Rocola
                     long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     List<RocolaOsSpotifyCatalogoBusqueda> l = RocolaOsSpotifyMemoria.BusquedasGuardadas(1500);
                     int n = 0;
-                    foreach (RocolaOsSpotifyCatalogoBusqueda b in l) { Llego(b); n++; }
+                    // (2-12-2026, C11) todas en UNA pasada (antes, una llamada por busqueda: hasta 1 500 poda-y-ordena de 20 000 nombres en un hilo nice 19)
+                    List<KeyValuePair<B2Aprendido[], long>> lotes = new List<KeyValuePair<B2Aprendido[], long>>(l.Count);
+                    foreach (RocolaOsSpotifyCatalogoBusqueda b in l) { if (b == null) continue; lotes.Add(new KeyValuePair<B2Aprendido[], long>(Nombres(b), EdadTicks(b))); n++; }
+                    if (RocolaOsBuscador2.Activa) RocolaOsBuscador2Dic.AprendeLotes(lotes);
                     if (n > 0) RocolaOs.Apunta("spotify_catalogo", "buscador: " + n + " busquedas guardadas en el disco, sus nombres al diccionario (" + (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency) + " ms)");
                 }
                 catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "aprender lo guardado", ex); }

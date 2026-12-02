@@ -127,12 +127,24 @@ namespace Rocola
         private static readonly object cerrojoA = new object();
         private static readonly Dictionary<string, Ap> aprendido = new Dictionary<string, Ap>(StringComparer.Ordinal);
         private static bool aprSucio, aprEnEspera; private static long aprUltimoCambioMs;
-        internal static long AprendidosCuenta { get { lock (cerrojoA) return aprendido.Count; } }
+        // (2-12-2026, C11) lo que cuenta es lo que entra al indice: como mucho MaxAprendidos (el diccionario aguanta HolguraAprendidos mas antes de podarse)
+        internal static long AprendidosCuenta { get { lock (cerrojoA) return Math.Min(aprendido.Count, MaxAprendidos); } }
+        internal const int HolguraAprendidos = 2000;
+        internal static long Podas;   // (las pruebas) cuantas veces se ordeno el diccionario entero para podarlo
         internal static Func<long> Reloj = delegate { return DateTime.UtcNow.Ticks; };   // (las pruebas lo adelantan para ver caducar lo aprendido)
 
-        internal static void Aprende(B2Aprendido[] nombres)
+        internal static void Aprende(B2Aprendido[] nombres) { Aprende(nombres, 0); }
+        // edadTicks: cuanto hace que Spotify contesto esos nombres (lo guardado en el disco no rejuvenece al arrancar: su vida de 7 dias cuenta desde que se contesto; C10)
+        internal static void Aprende(B2Aprendido[] nombres, long edadTicks)
         {
             if (nombres == null || nombres.Length == 0) return;
+            AprendeLotes(new List<KeyValuePair<B2Aprendido[], long>> { new KeyValuePair<B2Aprendido[], long>(nombres, edadTicks) });
+        }
+        // VARIOS LOTES DE UNA VEZ (2-12-2026, C11): al arrancar se aprenden hasta 1 500 busquedas guardadas en el disco (unos 25 nombres cada una); una sola pasada, un solo cerrojo
+        // y, como mucho, una poda, y no una poda por busqueda
+        internal static void AprendeLotes(IList<KeyValuePair<B2Aprendido[], long>> lotes)
+        {
+            if (lotes == null || lotes.Count == 0) return;
             try
             {
                 long ahora = Reloj();
@@ -147,8 +159,9 @@ namespace Rocola
                         if (!aprendido.TryGetValue(k, out p)) { p = new Ap(); aprendido[k] = p; }
                         p.A = new B2Aprendido { Tipo = tipo, Nombre = x.Nombre.Trim(), De = x.De == null ? null : x.De.Trim(), Disco = x.Disco }; p.Ticks = ahora;
                     }
-                    if (aprendido.Count > MaxAprendidos)
-                    {   // lo mas viejo sale primero
+                    if (aprendido.Count > MaxAprendidos + HolguraAprendidos)
+                    {   // (C11) solo al pasar del tope y su holgura: lo mas viejo sale primero, hasta quedar en el tope (antes, con mas de 20 000, CADA Aprende copiaba y ordenaba todo)
+                        Podas++;
                         List<KeyValuePair<string, Ap>> l = new List<KeyValuePair<string, Ap>>(aprendido);
                         l.Sort(delegate (KeyValuePair<string, Ap> a, KeyValuePair<string, Ap> b) { return a.Value.Ticks.CompareTo(b.Value.Ticks); });
                         for (int i = 0; i < l.Count - MaxAprendidos; i++) aprendido.Remove(l[i].Key);
@@ -205,6 +218,9 @@ namespace Rocola
             for (int i = 0; i < l.Count; i++)
             {
                 B2Aprendido x = l[i];
+                // (C11) al indice entran como mucho MaxAprendidos: los mas nuevos (el diccionario puede llevar hasta HolguraAprendidos de mas antes de podarse)
+                if (vivos.Count > MaxAprendidos) { vivos.Sort(delegate (Ap x, Ap y) { return y.Ticks.CompareTo(x.Ticks); }); vivos.RemoveRange(MaxAprendidos, vivos.Count - MaxAprendidos); }
+                foreach (Ap v in vivos) l.Add(v.A);
                 string f0 = MotorBusqueda.Normaliza(x.Nombre);
                 if (f0.Length == 0) continue;
                 a.Agrega(x.Tipo, 40f, false, f0, x.Tipo == 0 ? null : MotorBusqueda.Normaliza(x.De ?? ""), x.Tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null, null);

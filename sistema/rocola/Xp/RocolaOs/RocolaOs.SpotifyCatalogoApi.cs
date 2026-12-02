@@ -353,6 +353,33 @@ namespace Rocola
                         if (b != null) b(r, e);
                     };
                     Func<bool> sa = q.Sigue, sb = p.Sigue; q.Sigue = sa == null || sb == null ? null : (() => sa() || sb());   // (lo quiere cualquiera de los dos)
+        // (con cerrojo) mete p en un pedido igual que ya espera (misma clase y clave) si ese aun tiene sitio; false = va aparte
+        private static bool Junta(List<Pedido> cola, Pedido p)
+        {
+            foreach (Pedido q in cola) if (q.Que == p.Que && q.Clave == p.Clave && q.Fusiones < TopeFusiones)
+            {
+                // (2-12-2026, C14) tope a lo que se junta en un mismo pedido (cada union mete un delegado dentro de otro): pasado el tope, el pedido va aparte y,
+                // cuando le toca, sale de la memoria sin preguntar a la red (lo ya contestado)
+                q.Fusiones++;
+                Action<object, string> a = q.Listo, b = p.Listo; q.Listo = delegate (object r, string e)
+                {   // (23-11-2026, revision) si el primero truena, el segundo igual recibe su respuesta (si no, su pantalla esperaba para siempre)
+                    try { if (a != null) a(r, e); } catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "al contestar (1)", ex); }
+                    if (b != null) b(r, e);
+                };
+                Func<bool> sa = q.Sigue, sb = p.Sigue; q.Sigue = sa == null || sb == null ? null : (() => sa() || sb());   // (lo quiere cualquiera de los dos)
+                return true;
+            }
+            return false;
+        }
+        // (la prueba) n pedidos iguales llegan mientras el hilo esta ocupado: cuantos pedidos quedan en la cola y cuantas veces contesta cada quien al contestarlos todos
+        internal static void PruebaJunta(int n, out int pedidos, out int respuestas)
+        {
+            List<Pedido> l = new List<Pedido>(); int resp = 0;
+            for (int i = 0; i < n; i++) { Pedido p = new Pedido { Que = "prueba", Clave = "x", Listo = delegate (object r, string e) { resp++; } }; if (!Junta(l, p)) l.Add(p); }
+            foreach (Pedido q in l) q.Listo(null, null);
+            pedidos = l.Count; respuestas = resp;
+        }
+        internal const int TopeFusiones = 8;
                     return;
                 }
                 cola.Add(p);
@@ -366,6 +393,17 @@ namespace Rocola
                 if (hilo == null) hilo = RocolaOs.Hilo("spotify_catalogo", Corre);
             }
             hayAlgo.Set();
+            // (2-12-2026, C13) la limpieza de la memoria en disco (enumera hasta 6 000 archivos del disco de la musica) va en su hilo de fondo, 60 s despues de abrir:
+            // antes corria en la primera vuelta de ESTE hilo y la primera busqueda de la sesion esperaba eso
+            RocolaOs.Hilo("spotify_catalogo:limpia", delegate
+            {
+                Thread.Sleep(60000);
+                while (true)
+                {
+                    try { RocolaOsSpotifyMemoria.Limpia(); } catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "limpiar la memoria", ex); }
+                    Thread.Sleep(30 * 60 * 1000);   // (Limpia sola mira que hayan pasado 6 h)
+                }
+            });
         }
 
         // ---------- el hilo: una peticion a la vez ----------

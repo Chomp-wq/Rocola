@@ -36,7 +36,9 @@ namespace Rocola
         internal const string Subcarpeta = "rocola_spotify_cache";
         internal const long TopeBytes = 48L * 1024 * 1024;
         internal const int TopeArchivos = 6000;
-        internal const int VencidoVecesMax = 7;       // servido aun vencido, hasta tantas veces su caducidad (sin red o frenada)
+        // (2-12-2026, C10) 2 y no 7: la memoria de Spotify es TEMPORAL (los terminos de Spotify; la regla del dueno del 1-12-2026), y con 7 lo vencido se servia sin red hasta 49
+        // dias (busquedas) y 210 (discos). Con 2: busquedas 14 dias, discos 60, paginas de «Todos los discos» 1 dia, de canciones 4, de artista 6. Sin red, Spotify tampoco puede tocar
+        internal const int VencidoVecesMax = 2;       // servido aun vencido, hasta tantas veces su caducidad (sin red o frenada)
         private const long LimpiaCadaMs = 6L * 3600 * 1000;
         internal const string TBusqueda = "busqueda", TDisco = "disco";
 
@@ -161,10 +163,12 @@ namespace Rocola
                     if (totalBytes >= 0) { totalBytes += new UTF8Encoding(false).GetByteCount(texto) - antes; if (antes == 0) totalArchivos++; }   // (30-11-2026, revision) bytes, no caracteres
                 }
             }
-            catch (Exception ex) { RocolaOs.Apunta("spotify_catalogo", "memoria en disco: no se pudo guardar (" + ex.GetType().Name + ")"); }
+            catch (Exception ex) { RocolaOsSpotifyCatalogoApi.ApuntaCallado("memoria en disco: no se pudo guardar (" + ex.GetType().Name + ")"); }   // (2-12-2026, C13) un renglon cada 10 min: con el disco lleno saldria uno por busqueda
         }
         // las lineas de la entrada (sin la de la clave), o null: sin archivo, vencido (y no «viejo»), de otra clave o que no se entiende
-        private static List<string[]> Lee(string tipo, string clave, bool viejo)
+        // (2-12-2026, C10) horasDeVida: la edad del archivo (la fecha con la que se guardo), para que lo leido del disco NO estrene vida en memoria
+        private static List<string[]> Lee(string tipo, string clave, bool viejo) { double h; return Lee(tipo, clave, viejo, out h); }
+        private static List<string[]> Lee(string tipo, string clave, bool viejo, out double horasDeVida)
         {
             try
             {
@@ -221,8 +225,12 @@ namespace Rocola
         }
         internal static RocolaOsSpotifyCatalogoBusqueda Busqueda(string clave, string consulta, bool viejo)
         {
-            List<string[]> ls = Lee(TBusqueda, clave, viejo);
-            return ls == null ? null : BusquedaDe(ls, consulta);
+            double horas;
+            List<string[]> ls = Lee(TBusqueda, clave, viejo, out horas);
+            if (ls == null) return null;
+            RocolaOsSpotifyCatalogoBusqueda b = BusquedaDe(ls, consulta);
+            b.Tomada = Environment.TickCount64 - (long)(horas * 3600000.0);   // (2-12-2026, C10) con la fecha con la que se guardo: una de 6,9 dias vivia otros 7 en memoria (hasta 14)
+            return b;
         }
         private static RocolaOsSpotifyCatalogoBusqueda BusquedaDe(List<string[]> ls, string consulta)
         {
@@ -331,6 +339,9 @@ namespace Rocola
             {
                 if (!DatosGrandes.EnDiscoAparte) return;
                 string carpeta = DatosGrandes.Ruta(Subcarpeta);
+            // (2-12-2026, C13) con el reloj del equipo mal (sin pila, 1970) las fechas de los archivos parecen otras y Limpia borraria todo lo guardado: sin hora de verdad no se limpia
+            // (no gasta el plazo de 6 h: en cuanto el reloj este bien, la siguiente vez limpia; la cache es solo cache, pero cada busqueda guardada ahorra cuota)
+            if (!RelojBueno) { RocolaOsSpotifyCatalogoApi.ApuntaCallado("memoria en disco: el reloj del equipo esta mal (antes de 2026): no se limpia la cache"); return; }
                 if (!Directory.Exists(carpeta)) { lock (cerrojo) { totalBytes = 0; totalArchivos = 0; } return; }
                 List<FileInfo> l = new List<FileInfo>();
                 long suma = 0; int quitadas = 0;
