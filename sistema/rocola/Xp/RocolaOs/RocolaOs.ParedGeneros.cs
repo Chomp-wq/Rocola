@@ -108,6 +108,7 @@ namespace Rocola
             internal RocolaOsPgCatalogo De;
             internal List<Album> AlbumsDeXp;
             internal int GenSig;                                        // lo que XP sabia de los generos al armarla (RocolaOsPgGenSig)
+            internal long Mano;                                         // (2-12-2026) y las portadas a la mano al armarla (RocolaOsPgPortadas.ManoSig): si solo cambia esto, no se rearma mientras alguien elige
             internal int Paginas;                                       // (revision 27-11-2026) pared_paginas con que se armo: si cambia, se rearma sin esperar
         }
         // lo que la pantalla le da al hilo que arma (una copia: el hilo no toca nada de XP)
@@ -121,6 +122,7 @@ namespace Rocola
             internal List<Album> AlbumsDeXp;
             internal string Volcado;
             internal int Numero, GenSig, Paginas;
+            internal long Mano;
             internal RocolaOsPgLetra Previa;                            // (revision) la de antes de esta letra: sus discos del catalogo se reusan
         }
 
@@ -129,6 +131,45 @@ namespace Rocola
         private Dictionary<char, int> rocolaOsPgPedidas;                  // letra -> el numero del pedido en camino (el ultimo vale)
         private int rocolaOsPgPedidoN;
         private HashSet<string> rocolaOsPgOcultos;
+        // (2-12-2026) UN DISCO QUE SPOTIFY NO TIENE SE RECUERDA 30 DIAS: antes se escondia solo la sesion y cada dia, al volver a salir en la pared, gastaba
+        // 1 o 2 peticiones de la cuota (la busqueda y el disco) y la paciencia del cliente. Se guarda solo su clave (el mbid del catalogo o su
+        // nombre normalizado: nada de Spotify) y la fecha, en rocola_pared_sin_spotify.txt de los datos
+        internal const string ArchivoOcultos = "rocola_pared_sin_spotify.txt";
+        internal const long OcultosDiasSeg = 30L * 24 * 3600;
+        private Dictionary<string, long> rocolaOsPgOcultosFecha = new Dictionary<string, long>(StringComparer.Ordinal);
+        private void RocolaOsPgCargaOcultos()
+        {
+            try
+            {
+                string[] ls = RocolaOsLeeLineas(RocolaOs.Datos(ArchivoOcultos));
+                if (ls == null) return;
+                long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                int n = 0;
+                foreach (string l in ls)
+                {
+                    if (string.IsNullOrEmpty(l) || l[0] == '#') continue;
+                    string[] c = l.Split('\t'); long t;
+                    if (c.Length < 2 || c[0].Length == 0 || !long.TryParse(c[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out t)) continue;
+                    if (t > ahora) t = ahora;   // (una fecha del futuro, el reloj mal puesto una vez: cuenta desde hoy)
+                    if (ahora - t >= OcultosDiasSeg) continue;
+                    rocolaOsPgOcultosFecha[c[0]] = t; rocolaOsPgOcultos.Add(c[0]); n++;
+                }
+                if (n > 0) RocolaOs.Apunta("pared_generos", n.ToString(CultureInfo.InvariantCulture) + " discos del catalogo que Spotify no tiene (de sesiones de antes) no se ensenan ni se vuelven a buscar");
+            }
+            catch (Exception ex) { RocolaOs.Falla("pared_generos", "al leer " + ArchivoOcultos, ex); }
+        }
+        private void RocolaOsPgGuardaOcultos()
+        {
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.Append("# clave del disco del catalogo que Spotify no tiene\tfecha (unix); se olvida a los 30 dias\n");
+                foreach (KeyValuePair<string, long> kv in rocolaOsPgOcultosFecha)
+                    if (kv.Key.IndexOf('\t') < 0 && kv.Key.IndexOf('\n') < 0) sb.Append(kv.Key).Append('\t').Append(kv.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                RocolaOsEscribeSeguro(RocolaOs.Datos(ArchivoOcultos), sb.ToString());
+            }
+            catch (Exception ex) { RocolaOs.Falla("pared_generos", "al guardar " + ArchivoOcultos, ex); }
+        }
         private Dictionary<string, List<Album>> rocolaOsPgEsperan;        // mbid -> los discos que esperan su portada
         // (rapido-spotify) los de las paginas de al lado que se bajan por adelantado: mbid -> los discos y la pagina (con su letra) donde estan
         private Dictionary<string, List<KeyValuePair<Album, int>>> rocolaOsPgEsperanVecinas;
@@ -180,6 +221,7 @@ namespace Rocola
             rocolaOsPgListas = new List<RocolaOsPgLetra>();
             rocolaOsPgPedidas = new Dictionary<char, int>();
             rocolaOsPgOcultos = new HashSet<string>(StringComparer.Ordinal);
+            RocolaOsPgCargaOcultos();   // (2-12-2026) los que Spotify no tiene, de las sesiones de antes (30 dias)
             rocolaOsPgEsperan = new Dictionary<string, List<Album>>(StringComparer.OrdinalIgnoreCase);
             rocolaOsPgEsperanVecinas = new Dictionary<string, List<KeyValuePair<Album, int>>>(StringComparer.OrdinalIgnoreCase);
             rocolaOsPgAbriendo = new HashSet<Album>();
@@ -276,7 +318,12 @@ namespace Rocola
             if (e != null)
             {
                 if (!ReferenceEquals(e.De, rocolaOsPgCat)) RocolaOsPgPide(l);   // (de un catalogo de antes: se ve hasta que llegue la nueva)
-                else if (e.GenSig != RocolaOsPgGenSig() && (e.Paginas != RocolaOsPgPaginasMax || Environment.TickCount64 - rocolaOsPgRearmada >= 30000))
+                else if ((e.GenSig != RocolaOsPgGenSig() || e.Mano != RocolaOsPgPortadas.ManoSig)
+                    && (e.Paginas != RocolaOsPgPaginasMax || Environment.TickCount64 - rocolaOsPgRearmada >= 30000)
+                    // (2-12-2026) si lo unico que cambio son portadas nuevas a la mano (el relleno trae 4 por segundo mientras baja el paquete), entran
+                    // discos del catalogo en medio de la lista y la pagina se corre bajo los dedos de quien elige: se espera a que nadie elija. Los
+                    // cambios de pared_paginas y de lo que XP sabe de los generos (pastillas) siguen como antes
+                    && (e.Paginas != RocolaOsPgPaginasMax || e.GenSig != RocolaOsPgGenSig() || !RocolaOsCieloEligiendo()))
                 {
                     // (revision) XP aprendio generos despues de armarla (el paseo de fondo): otra vez, para que las pastillas digan lo de ahora;
                     // como mucho cada 30 s. El orden no cambia (no depende del genero) y los discos del catalogo se reusan: la eleccion no salta.
@@ -327,14 +374,14 @@ namespace Rocola
         private long rocolaOsPgRearmada;
         // (27-11-2026) y lo que hay a la mano de portadas (llego una parte del paquete, el relleno bajo otras): entran discos nuevos
         // (revision 27-11-2026) y las paginas por letra (pared_paginas=): al cambiarlas, las letras en memoria se arman otra vez
-        private int RocolaOsPgGenSig() { return unchecked(discTag.Count * 65599 + artistTag.Count + (int)(RocolaOsPgPortadas.ManoSig * 7919) + RocolaOsPgPaginasMax * 104729); }
+        private int RocolaOsPgGenSig() { return unchecked(discTag.Count * 65599 + artistTag.Count + RocolaOsPgPaginasMax * 104729); }
         private void RocolaOsPgPide(char l) { RocolaOsPgPide(l, false); }
         private void RocolaOsPgPide(char l, bool generos)
         {
             if (rocolaOsPgCat == null || libBuilding || albums == null || rocolaOsPgPedidas.ContainsKey(l)) return;
             RocolaOsPgLetra ya = RocolaOsPgEnMemoria(l);
             if (ya != null && ReferenceEquals(ya.De, rocolaOsPgCat) && !generos) return;
-            int sig = RocolaOsPgGenSig(), paginas = RocolaOsPgPaginasMax;
+            int sig = RocolaOsPgGenSig(), paginas = RocolaOsPgPaginasMax; long mano = RocolaOsPgPortadas.ManoSig;
             List<Album> loc;
             if (!byLetter.TryGetValue(l, out loc) || loc == null) loc = new List<Album>();
             loc = new List<Album>(loc);
@@ -344,7 +391,7 @@ namespace Rocola
             try { vol = Environment.GetEnvironmentVariable("ROCOLA_PARED_VOLCADO"); } catch { }
             RocolaOsPgEncargo e = new RocolaOsPgEncargo
             {
-                Letra = l, Cat = rocolaOsPgCat, Locales = loc, GenerosLocales = gen, GenSig = sig, Paginas = paginas, Previa = ya,
+                Letra = l, Cat = rocolaOsPgCat, Locales = loc, GenerosLocales = gen, GenSig = sig, Mano = mano, Paginas = paginas, Previa = ya,
                 Ocultos = new HashSet<string>(rocolaOsPgOcultos, StringComparer.Ordinal), AlbumsDeXp = albums, Volcado = string.IsNullOrEmpty(vol) ? null : vol,
             };
             e.Numero = ++rocolaOsPgPedidoN;
@@ -463,7 +510,7 @@ namespace Rocola
                 return c != 0 ? c : x.N.CompareTo(y.N);
             });
             // INTERCALADOS con los tuyos (que ya vienen en el orden de XP): a igualdad, lo tuyo antes
-            RocolaOsPgLetra r = new RocolaOsPgLetra { Letra = e.Letra, De = e.Cat, AlbumsDeXp = e.AlbumsDeXp, GenSig = e.GenSig, Paginas = e.Paginas, Catalogo = new Dictionary<Album, RocolaOsPgDisco>(entran.Count) };
+            RocolaOsPgLetra r = new RocolaOsPgLetra { Letra = e.Letra, De = e.Cat, AlbumsDeXp = e.AlbumsDeXp, GenSig = e.GenSig, Mano = e.Mano, Paginas = e.Paginas, Catalogo = new Dictionary<Album, RocolaOsPgDisco>(entran.Count) };
             // (revision) los discos del catalogo de la de antes, por su clave: el mismo objeto (sus canciones ya pedidas, su portada, la eleccion)
             Dictionary<string, Album> previos = null;
             if (e.Previa != null && e.Previa.Catalogo != null)
@@ -928,7 +975,8 @@ namespace Rocola
                 bool noEsta = (x != null && x.Canciones != null) || error == RocolaOsSpotifyCatalogoApi.NoEsta
                     || (error != null && (error.StartsWith("la API contesto 404", StringComparison.Ordinal) || error.StartsWith("la API contesto 400", StringComparison.Ordinal)));
                 RocolaOs.Apunta("pared_generos", "el disco del catalogo «" + d.Art.Nombre + " - " + d.Nombre + "» no llego (" + (noEsta ? "Spotify no lo tiene: se esconde la sesion" : error ?? "sin respuesta") + ")");
-                if (dentro) RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");   // (el aviso de XP)
+                // (2-12-2026) el aviso dice lo que paso: si Spotify ya contesto que no lo tiene, no «espera y vuelve a intentarlo» (la casilla se va)
+                if (dentro) RocolaOsSpotifyCatalogoAviso(noEsta ? "Ese disco no está en Spotify" : "Espera un momento y vuelve a intentarlo");   // (el aviso de XP)
                 if (noEsta) { RocolaOsPgEsconde(a, d); if (dentro) BackToAlbums(); }
                 return;
             }
@@ -977,6 +1025,8 @@ namespace Rocola
         private void RocolaOsPgEsconde(Album a, RocolaOsPgDisco d)
         {
             rocolaOsPgOcultos.Add(d.Clave);
+            rocolaOsPgOcultosFecha[d.Clave] = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            RocolaOsPgGuardaOcultos();
             for (int k = 0; k < rocolaOsPgListas.Count; k++)
             {
                 RocolaOsPgLetra e = rocolaOsPgListas[k];
@@ -986,7 +1036,7 @@ namespace Rocola
                 List<string> g = new List<string>(e.Generos); g.RemoveAt(i);
                 Dictionary<Album, RocolaOsPgDisco> c = new Dictionary<Album, RocolaOsPgDisco>(e.Catalogo); c.Remove(a);
                 Dictionary<Album, string> ps = new Dictionary<Album, string>(e.Pastillas); ps.Remove(a);
-                RocolaOsPgLetra n = new RocolaOsPgLetra { Letra = e.Letra, Lista = l, Generos = g.ToArray(), Pastillas = ps, Catalogo = c, Locales = e.Locales, DelCatalogo = e.DelCatalogo - 1, Ms = e.Ms, De = e.De, AlbumsDeXp = e.AlbumsDeXp, GenSig = e.GenSig, Paginas = e.Paginas, OcultosN = rocolaOsPgOcultos.Count, Excluidos = e.Excluidos, SinPortada = e.SinPortada, Faltan = e.Faltan };
+                RocolaOsPgLetra n = new RocolaOsPgLetra { Letra = e.Letra, Lista = l, Generos = g.ToArray(), Pastillas = ps, Catalogo = c, Locales = e.Locales, DelCatalogo = e.DelCatalogo - 1, Ms = e.Ms, De = e.De, AlbumsDeXp = e.AlbumsDeXp, GenSig = e.GenSig, Mano = e.Mano, Paginas = e.Paginas, OcultosN = rocolaOsPgOcultos.Count, Excluidos = e.Excluidos, SinPortada = e.SinPortada, Faltan = e.Faltan };
                 rocolaOsPgListas[k] = n;
                 // (revision) el elegido sigue en el mismo disco, salvo que eso lo saque de la pagina que se ve (entonces, la misma casilla)
                 if (e.Letra == currentLetter && selAlbumIndex > i && (selAlbumIndex - 1) / PageSize == page) selAlbumIndex--;
