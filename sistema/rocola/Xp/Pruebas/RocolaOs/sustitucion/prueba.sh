@@ -7,7 +7,7 @@
 # volumen (la 1 o la 2 de RocolaOsCalidad.Envolvente, para la forma). Las canciones se piden con el doble «calidad-prueba» (AddSong de XP).
 #   bash prueba.sh PROGRAMA [escenas...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   escenas (de fabrica todas): reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra
+#   escenas (de fabrica todas): reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3
 #   W (/root/rocola-trabajo/fase11/sustitucion/prueba; se rehace), API y FALSO (la API falsa y el Soloist falso compilados; se compilan si
 #   faltan o cambiaron, con el candado de lo pesado)
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
@@ -19,7 +19,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SX="$G/../spotify-xp"; CA="$G/../catalogo"
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra}"
+partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3}"
 W=${W:-/root/rocola-trabajo/fase11/sustitucion/prueba}
 API=${API:-/root/rocola-trabajo/fase11/sustitucion/api-falsa}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/sustitucion/falso}
@@ -475,6 +475,62 @@ if [[ " $partes " == *" sombra "* ]]; then
   si "sombra: sale con 0" test "$(cat $W/$n/salio)" = 0
   si "sombra: la 1.a suena como sombra de tu MP3 en la cadena nueva («A 01 bolero.mp3 (desde Spotify): ganancia»)" bash -c "grep -qF 'A 01 bolero.mp3 (desde Spotify): ganancia ' '$b'"
   si "sombra: la pedida directa de la misma uri le quita la asociacion (y lo apunta)" bash -c "grep -qF 'pedida directa de spotify:track:f440d032: ya no es la sombra de 01 bolero.mp3' '$b'"
+fi
+
+# ---------------------------------------------------------------- mudo (2-12-2026, N3): Soloist con sesion que NO toca (contesta bien y nunca empieza)
+# SOLOIST_FALSO_NOTOCA=1. Tres canciones tuyas de 10 s con pareja (confirmada) seguidas. Antes, CADA una gastaba 6 s de silencio antes de volver a
+# tu MP3 y la cuenta de «Soloist sordo» nunca se enteraba (el corte llegaba a los 6 s, antes de los 15 s del nucleo). Ahora: la 1.a y la 2.a gastan sus
+# 6 s (se avisa al nucleo: 2 seguidas = sordo, se pide el reinicio al vigilante y se pone el freno global de 10 min) y la 3.a suena de tu MP3 AL INSTANTE,
+# sin intentarlo. Y a cada pareja que no empezo (con Soloist sano) se le cuenta una sesion con fallo en la tabla.
+if [[ " $partes " == *" mudo "* ]]; then
+  sec "mudo (Soloist con sesion que no toca: dos sustituciones gastan 6 s, la tercera suena de tu MP3 al instante; se pide el reinicio y se pone el freno)"
+  d=$(datos mudo); apifalsa mudo
+  mp3 mudo1 120 10 96 1 "Mudo Uno" "Trio Calidad" "Joyas de Prueba" MXA112600021; mp3 mudo2 160 10 96 1 "Mudo Dos" "Trio Calidad" "Joyas de Prueba" MXA112600022
+  mp3 mudo3 200 10 96 1 "Mudo Tres" "Trio Calidad" "Joyas de Prueba" MXA112600023
+  for k in 1 2 3; do cp "$M/mudo$k.mp3" "$d/musica/Trio Calidad/Joyas de Prueba/0$((k + 6)) mudo$k.mp3"; done
+  siembra "$d" "MP3:07 mudo1.mp3	0	0	f440d010mu1	MXA112600021	10000	10000	1	1	-3	-5	-8	0.95	isrc" "MP3:08 mudo2.mp3	0	0	f550d010mu2	MXA112600022	10000	10000	1	1	-3	-5	-8	0.95	isrc" \
+    "MP3:09 mudo3.mp3	0	0	f660d010mu3	MXA112600023	10000	10000	1	1	-3	-5	-8	0.95	isrc"
+  o="$W/mudo"; mkdir -p "$o/run/rocola-soloist" "$o/soloist"; echo "fase=corriendo" > "$o/run/rocola-soloist/estado"
+  ( for i in $(seq 1 300); do if [ -e "$o/soloist/reinicia" ]; then { date +%s; cat "$o/soloist/reinicia"; } >> "$o/reinicias.txt"; rm -f "$o/soloist/reinicia"; fi; sleep 0.2; done ) & vig=$!
+  abre mudo "$d" "7:67" "9:pon 07 mudo1.mp3;9.3:pon 08 mudo2.mp3;9.6:pon 09 mudo3.mp3;55:copia" 56 TERM $ROS SOLOIST_FALSO_NOTOCA=1
+  fin; kill $vig 2>/dev/null; wait $vig 2>/dev/null; f="$o/frec.txt"; b=$(bit "$d")
+  grep -F '[calidad_spotify]' "$b" | sed 's/^[0-9-]* [0-9:]*  /   /'; grep -E 'SORDO|acaba|no se pide' "$d/rocola_spotify.txt" | sed 's/^/   /'
+  p1=$(primero "$f" 120); p2=$(primero "$f" 160); p3=$(primero "$f" 200); u2=$(ultimo "$f" 160)
+  echo "   el MP3 1 empieza a oirse a ${p1:-?} s, el 2 a ${p2:-?} s (acaba ${u2:-?}) y el 3 a ${p3:-?} s"
+  si "mudo: sale con 0" test "$(cat $o/salio)" = 0
+  si "mudo: la 1.a y la 2.a se intentaron desde Spotify y volvieron a tu MP3 a los 6 s" bash -c "[ \$(grep -c 'vuelve a tu MP3: 0[78] mudo[12].mp3 (Spotify no empezo a sonar en 6 s)' '$b') = 2 ] && grep -q 'suena desde Spotify: 07 mudo1.mp3' '$b' && grep -q 'suena desde Spotify: 08 mudo2.mp3' '$b'"
+  si "mudo: la 3.a NO se intento desde Spotify (el freno): tu MP3 sin los 6 s de silencio" bash -c "! grep -q 'suena desde Spotify: 09 mudo3.mp3' '$b' && [ -n '$p3' ] && [ -n '$u2' ] && python3 -c 'import sys; sys.exit(0 if $p3 - $u2 < 2.5 else 1)'"
+  si "mudo: se apunta el freno una vez (2 seguidas que no empezaron: 10 min sin sustituir)" bash -c "[ \$(grep -c 'FRENO: 2 sustituciones seguidas no empezaron a sonar en 6 s' '$b') = 1 ] && grep -q '10 min sin sustituir' '$b'"
+  si "mudo: las dos de Spotify cuentan en la cuenta de Soloist sordo: se pidio UN reinicio al vigilante" bash -c "[ \$(grep -c 'rocola-xp: ' '$o/reinicias.txt') = 1 ] && grep -q 'pedidas seguidas no empezaron a sonar' '$o/reinicias.txt'"
+  si "mudo: cada una de las dos parejas suma una sesion con fallo en la tabla (columna 15 = 1), la tercera ninguna" bash -c "par '$d' '07 mudo1.mp3' | awk -F'\t' '\$15==1 {ok=1} END {exit !ok}' && par '$d' '08 mudo2.mp3' | awk -F'\t' '\$15==1 {ok=1} END {exit !ok}' && par '$d' '09 mudo3.mp3' | awk -F'\t' '\$15==0 {ok=1} END {exit !ok}'"
+  si "mudo: sin COBRADA ni DEVUELTA de Spotify (el credito es de tu cancion) y el MP3 de cada una se oyo entero (10 s: $(oye "$f" 120) $(oye "$f" 160) $(oye "$f" 200))" bash -c "! grep -qE 'COBRADA|DEVUELTA' '$d/rocola_spotify.txt' && python3 -c 'import sys; sys.exit(0 if min($(oye "$f" 120), $(oye "$f" 160), $(oye "$f" 200)) >= 8.5 else 1)'"
+fi
+
+# ---------------------------------------------------------------- fallo3 (2-12-2026, N9): una pareja que no suena en 3 sesiones ya no se sustituye
+# El id de la pareja es una «nx» (el Soloist falso nunca la empieza: Spotify ya no la tiene). Cada ARRANQUE de la rocola con los mismos datos es una
+# sesion: en las tres primeras se gastan 6 s y se suma una sesion con fallo (se guarda con la pareja); en la cuarta ya no se intenta (tu MP3 al instante)
+# y a los 30 dias (se envejece la fecha a mano) se vuelve a preguntar por su pareja.
+if [[ " $partes " == *" fallo3 "* ]]; then
+  sec "fallo3 (una pareja que no suena en 3 sesiones: a la cuarta tu MP3 al instante; a los 30 dias se vuelve a preguntar)"
+  d=$(datos fallo3); apifalsa fallo3
+  mp3 fallo 285 10 96 1 "Fallo Tres" "Trio Calidad" "Joyas de Prueba" MXA112600031; cp "$M/fallo.mp3" "$d/musica/Trio Calidad/Joyas de Prueba/07 fallo.mp3"
+  siembra "$d" "MP3:07 fallo.mp3	0	0	nxfallo3pru	MXA112600031	10000	10000	1	1	-3	-5	-8	0.95	isrc"
+  for v in 1 2 3 4; do
+    abre fallo3-$v "$d" "7:67" "9:pon 07 fallo.mp3;30:mira" 32 TERM $ROS
+    sed "s/^/   $v: /" "$(log fallo3-$v)" | head -2; par "$d" "07 fallo.mp3" | awk -F'\t' -v v=$v '{print "   tras la sesion " v ": sesiones_con_fallo=" $15 " ultimo_fallo=" $16}'
+  done
+  f4="$W/fallo3-4/frec.txt"; f1="$W/fallo3-1/frec.txt"; b=$(bit "$d")
+  p1=$(primero "$f1" 285); p4=$(primero "$f4" 285)
+  si "fallo3: salen con 0 las cuatro sesiones" bash -c "[ \$(cat $W/fallo3-1/salio)\$(cat $W/fallo3-2/salio)\$(cat $W/fallo3-3/salio)\$(cat $W/fallo3-4/salio) = 0000 ]"
+  si "fallo3: la cuenta se guarda con la pareja y sube una por sesion (la columna 15 de la tabla = 3 tras la tercera)" bash -c "par '$d' '07 fallo.mp3' | awk -F'\t' '\$15==3 && \$16>0 {ok=1} END {exit !ok}'"
+  si "fallo3: las tres primeras se intentaron desde Spotify y la cuarta NO (3 «suena desde Spotify» en total)" bash -c "[ \$(grep -c 'suena desde Spotify: 07 fallo.mp3' '$b') = 3 ]"
+  si "fallo3: la 1.a espero los 6 s de silencio (el MP3 empezo a ${p1:-?} s) y la 4.a no (${p4:-?} s): mas de 2,5 s de diferencia (los 6 s menos lo que varia abrir la salida)" bash -c "[ -n '$p1' ] && [ -n '$p4' ] && python3 -c 'import sys; sys.exit(0 if $p1 - $p4 > 2.5 else 1)'"
+  si "fallo3: la bitacora dice que fallo en 3 sesiones, que ya no se sustituye y cuando se vuelve a preguntar" bash -c "grep -q 'su pareja spotify:track:nxfallo3pru fallo en esta sesion (lleva 3 de 3): YA NO SE SUSTITUYE' '$b' && grep -q 'fallo en 3 sesiones: no se sustituye; se vuelve a preguntar su pareja en' '$b'"
+  # a los 30 dias: se vuelve a preguntar por su pareja (el ultimo fallo, de hace 31 dias)
+  python3 "$G/envejece-fallo.py" "$d/rocola_spotify_pares.txt" nxfallo3pru
+  abre fallo3-5 "$d" "7:67" "9:pon 07 fallo.mp3;30:mira" 32 TERM $ROS
+  fin; b=$(bit "$d")
+  si "fallo3: pasados 30 dias de su ultimo fallo se vuelve a preguntar por su pareja (una busqueda a la API y la bitacora lo dice)" bash -c "grep -q 'fallo en 3 sesiones hace mas de 30 dias: se vuelve a preguntar su pareja' '$b' && [ $(v1 fallo3) -ge 1 ]"
 fi
 
 echo

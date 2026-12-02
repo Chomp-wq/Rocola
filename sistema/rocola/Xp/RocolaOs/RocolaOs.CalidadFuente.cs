@@ -12,7 +12,7 @@
 //     media cancion) es un fallo y vuelve tu MP3 desde donde iba. El nucleo solo lo ve con Soloist en «playing» (5 s) o sin WebSocket (10
 //     s); con Soloist en «buffering» (lo que hace al quedarse sin red) esperaba 30 s de silencio (SeguridadMs). Se cuenta en lo entregado, no
 //     en el reloj: si la salida no lee, no cuenta. A 5 s o menos de lo que dura en Spotify, se da por acabada (sigue la siguiente).
-//   - V1: lo que llega de Spotify (antes de la cadena) pasa por el medidor del repaso (MedidorBs1770) si la pareja aun no tiene medida.
+//   - (V1, la medida de lo que llegaba de Spotify con MedidorBs1770, se fue el 30-11-2026: ahora la hace la cadena nueva; 2-12-2026, N13)
 //   - C: su volumen por tramos de 0,5 s, para compararlo con la forma de tu MP3 (que mide otro hilo) la primera vez.
 using System;
 using System.Threading;
@@ -46,7 +46,8 @@ namespace Rocola
                 sp.SinDevolver = true;
                 hz = sp.WaveFormat.SampleRate;
                 // (30-11-2026, revision) sin MedidorBs1770: su resultado ya no lo lee nadie (la medida nueva de la V1)
-                if (p.Verif == 0)
+                // (2-12-2026, N12) con 3 intentos sin decidir (la forma de tu MP3 no se pudo medir o no dio para decidir) ya no se vuelve a leer el MP3 entero
+                if (p.Verif == 0 && p.FormaIntentos < RocolaOsCalidad.MaxFormaIntentos)
                 {
                     int ms = Math.Max(p.DurSpMs, p.DurMp3Ms);
                     int T = (int)Math.Min(4000, Math.Max(80, ms / 1000.0 / RocolaOsCalidad.TramoSeg + 2 * RocolaOsCalidad.LagMax + 20));
@@ -87,7 +88,7 @@ namespace Rocola
                 int r = sp.Read(buf, off, count);
                 long s = sp.CuadrosSonido;
                 int nuevos = (int)Math.Max(0, Math.Min(r / 2, s - sonidoAntes));
-                if (nuevos > 0) { Mide(buf, off, nuevos); sonidoAntes += nuevos; sinLlegar = 0; if (estado == Esperando) estado = Sonando; }
+                if (nuevos > 0) { Mide(buf, off, nuevos); sonidoAntes += nuevos; sinLlegar = 0; if (estado == Esperando) { estado = Sonando; RocolaOsCalidad.NotaEmpezo(); } }
                 else if (estado == Sonando) sinLlegar += Math.Max(0, r / 2);
                 if (sp.Terminada)
                 {
@@ -96,7 +97,9 @@ namespace Rocola
                     int durSp = Par.DurSpMs > 0 ? Par.DurSpMs : Par.DurMp3Ms;
                     bool poco = s == 0 || (durSp > 0 && s * 1000.0 / hz < durSp * 0.5);
                     if (sp.FinMotivo == RocolaOsSpotifyPeticion.Termino && !poco) { estado = Acabo; Resultado(true); return r; }
-                    Vuelve(s / (double)hz, RocolaOsSpotifyPeticion.Motivos[Math.Max(0, Math.Min(RocolaOsSpotifyPeticion.Motivos.Length - 1, sp.FinMotivo))]);
+                    // (2-12-2026, N9) que Soloist rechace la uri (no se puede tocar) es de la pareja: cuenta para la tabla. Lo demas (se corto, la red, la
+                    // bocina) no dice nada de la pareja
+                    Vuelve(s / (double)hz, RocolaOsSpotifyPeticion.Motivos[Math.Max(0, Math.Min(RocolaOsSpotifyPeticion.Motivos.Length - 1, sp.FinMotivo))], sp.FinMotivo == RocolaOsSpotifyPeticion.Rechazada);
                     if (r < count) Array.Clear(buf, off + r, count - r);
                     return count;
                 }
@@ -115,8 +118,14 @@ namespace Rocola
                 }
                 if (s == 0 && ahora - t0 > RocolaOsCalidad.EsperaMs)
                 {
+                    // (2-12-2026, N3 y N9) si su pedida ni llego a «Suena» (Soloist no la toco en 6 s) se le avisa al nucleo (la cuenta de «Soloist sordo»: 2
+                    // seguidas bloquean pedir y piden el reinicio al vigilante: antes un bar donde solo suenan sustituidas nunca lo detectaba, el corte
+                    // llegaba a los 6 s y los 15 s del nucleo no se cumplian) y al freno de las sustituciones; y cuenta contra la pareja
+                    bool noLlego = sp.FasePedida < RocolaOsSpotifyPeticion.Suena;
+                    bool soloistSano = noLlego && RocolaOsSpotify.PuedePedir(out _);   // (antes de contarla: la segunda seguida ya bloquearia pedir)
                     sp.Dispose();   // (Cortada, sin devolver: el nucleo la remata con su pausa)
-                    Vuelve(0, "Spotify no empezo a sonar en 6 s");
+                    if (noLlego) { RocolaOsSpotify.NotaNoEmpezo(); RocolaOsCalidad.NotaNoEmpezo(Ruta); }
+                    Vuelve(0, "Spotify no empezo a sonar en 6 s", soloistSano);
                     Array.Clear(buf, off, count);
                     return count;
                 }
@@ -139,12 +148,12 @@ namespace Rocola
                     e[k] += x * x; n[k]++;
                 }
             }
-            private void Vuelve(double sonoSeg, string motivo)
+            private void Vuelve(double sonoSeg, string motivo, bool dePareja = false)
             {
                 estado = Volviendo;
                 Resultado(false);
-                RocolaOsFuenteCalidad yo = this; double s = sonoSeg; string m = motivo;
-                if (!RocolaOs.Encarga("calidad-vuelve", delegate { rocola.RocolaOsCalidadVuelve(yo, s, m); })) abandona = true;
+                RocolaOsFuenteCalidad yo = this; double s = sonoSeg; string m = motivo; bool dp = dePareja;
+                if (!RocolaOs.Encarga("calidad-vuelve", delegate { rocola.RocolaOsCalidadVuelve(yo, s, m, dp); })) abandona = true;
             }
             internal void Abandona() { abandona = true; }
             private void Resultado(bool natural)

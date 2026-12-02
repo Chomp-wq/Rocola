@@ -217,6 +217,21 @@ namespace Rocola
             m.Sort(StringComparer.Ordinal);
             return string.Join(",", m);
         }
+        // (2-12-2026, N11) LAS MARCAS DEL NOMBRE DEL DISCO DE SPOTIFY. Un tema de estudio con el mismo titulo, artista y duracion a 2 s dentro de un disco
+        // «MTV Unplugged», «En Vivo» o «Live at...» pasaba la regla 2 (el titulo no lleva la marca); la forma (C) lo descartaba, pero ya despues de oirlo
+        // una vez. Solo las marcas que de verdad hacen otra grabacion y que no andan sueltas en nombres de discos (vivo, acustica, karaoke, instrumental,
+        // regrabada): si el disco de Spotify trae una que ni el titulo ni el disco de tu MP3 traen, no es la pareja. null = pasa.
+        private static readonly string[] MarcasDeDisco = { "vivo", "acustica", "karaoke", "instrumental", "regrabada" };
+        internal static string MarcaDelDisco(string discoSpotify, string marcasTitulo, string discoMp3)
+        {
+            if (string.IsNullOrEmpty(discoSpotify)) return null;
+            string md = MarcasDe(discoSpotify);
+            if (md.Length == 0) return null;
+            string propias = "," + marcasTitulo + "," + MarcasDe(discoMp3) + ",";
+            foreach (string m in md.Split(','))
+                if (Array.IndexOf(MarcasDeDisco, m) >= 0 && propias.IndexOf("," + m + ",", StringComparison.Ordinal) < 0) return m;
+            return null;
+        }
         // las palabras que en una cola « - ...» o entre parentesis dicen que es una version, una remasterizacion o una edicion (se quita del titulo base)
         private static readonly string[] Colas = { "remaster", "remasterizado", "remasterizada", "remastered", "version", "edit", "edicion", "mono", "stereo", "estereo",
             "vivo", "live", "directo", "concierto", "mix", "remix", "acustica", "acustico", "acoustic", "unplugged", "karaoke", "instrumental", "demo", "original", "radio", "single", "album" };
@@ -290,6 +305,8 @@ namespace Rocola
                 {
                     if (TituloBase(c.Titulo) != base0 || base0.Length == 0) { porQue = porQue ?? "otro titulo"; continue; }
                     if (MarcasDe(c.Titulo) != marcas0) { porQue = "otra version (" + (MarcasDe(c.Titulo).Length > 0 ? MarcasDe(c.Titulo) : "sin marcas") + ")"; continue; }
+                    string delDisco = MarcaDelDisco(c.Disco, marcas0, disco);
+                    if (delDisco != null) { porQue = "otra version (su disco de Spotify, «" + c.Disco + "», es " + delDisco + ")"; continue; }
                     if (!MismoArtista(artista, c.Artistas)) { porQue = "otro artista"; continue; }
                     if (dif > DuracionTolMs) { porQue = "dura distinto"; continue; }
                 }
@@ -410,6 +427,58 @@ namespace Rocola
             ok(e != null && e.Id == "isrcbien", "B: por el ISRC, el mismo ISRC a 2,5 s: si, aunque el titulo sea otro (" + (e != null ? e.Id : pq) + ")");
             e = Elige(conIsrc, "Bolero de Prueba", "Trio Calidad", "", 0, ci, true, out pq);
             ok(e != null && (e.Id == "isrcbien" || e.Id == "isrclargo"), "B: por el ISRC sin la duracion del MP3: el ISRC basta");
+            // (2-12-2026, N11) las marcas del nombre del DISCO de Spotify: un tema de estudio dentro de «MTV Unplugged» o «En Vivo» no es la pareja
+            List<RocolaOsCalidadCandidata> cd = new List<RocolaOsCalidadCandidata>
+            {
+                new RocolaOsCalidadCandidata { Id = "enunplugged", Titulo = "Vals Sin Codigo", Artistas = { "Trio Calidad" }, Disco = "MTV Unplugged", TipoDisco = "album", DuracionMs = 32000 },
+                new RocolaOsCalidadCandidata { Id = "envivodisco", Titulo = "Vals Sin Codigo", Artistas = { "Trio Calidad" }, Disco = "En Vivo Desde Bellas Artes", TipoDisco = "album", DuracionMs = 32000 },
+            };
+            e = Elige(new RocolaOsCalidadMp3(), "Vals Sin Codigo", "Trio Calidad", "Joyas de Prueba", 32000, cd, false, out pq);
+            ok(e == null && pq != null && pq.Contains("otra version"), "B (N11): el mismo titulo dentro de un disco «Unplugged» o «En Vivo» no es la pareja de un MP3 de estudio (" + (e != null ? e.Id : pq) + ")");
+            e = Elige(new RocolaOsCalidadMp3(), "Vals Sin Codigo", "Trio Calidad", "MTV Unplugged", 32000, cd, false, out pq);
+            ok(e != null && e.Id == "enunplugged", "B (N11): si tu MP3 tambien es del disco «Unplugged», si lo es (" + (e != null ? e.Id : pq) + ")");
+            e = Elige(new RocolaOsCalidadMp3(), "Vals Sin Codigo (En Vivo)", "Trio Calidad", "Joyas de Prueba", 32000, cd, false, out pq);
+            ok(e == null || e.Id != "enunplugged", "B (N11): con la marca «vivo» en el titulo y un disco «Unplugged» (otra marca) tampoco");
+            ok(MarcaDelDisco("Greatest Hits Remastered", "", "") == null && MarcaDelDisco("Orquesta de Camara", "", "") == null && MarcaDelDisco("Joyas de Prueba (Live)", "", "Joyas de Prueba (Live)") == null && MarcaDelDisco("Joyas (Live)", "", "") == "vivo",
+                "B (N11): solo las marcas de vivo, acustica, karaoke, instrumental y regrabada del disco cuentan, y no si tu MP3 las trae");
+            // (2-12-2026, N10) un artista con «&» o «,» se vuelve a consultar con el nombre entero; uno sin ellos, no
+            ok(LlevaVariosNombres("Simon & Garfunkel") && LlevaVariosNombres("Earth, Wind & Fire") && !LlevaVariosNombres("Los Angeles Azules") && !LlevaVariosNombres("Natalia feat. Alguien") && !LlevaVariosNombres("") && !LlevaVariosNombres(null),
+                "B (N10): «Simon & Garfunkel» y «Earth, Wind & Fire» llevan varios nombres; «Los Angeles Azules» y un «feat.» solo, no");
+            ok(ArtistaPrincipal("Simon & Garfunkel") == "Simon" && MismoArtista("Simon & Garfunkel", new List<string> { "Simon & Garfunkel" }), "B (N10): la consulta de siempre cortaba en «Simon»; lo que se compara es el nombre entero");
+            // (2-12-2026, N9) la pareja que fallo en 3 sesiones: la cuenta se guarda con la pareja y un programa de antes lee el archivo sin romperse
+            {
+                pares.Clear();
+                Pareja pf = new Pareja { Ruta = "/musica/prueba-n9.mp3", Bytes = 123, FechaTicks = 456, Id = "f440d012pru", Isrc = "MXA112600001", DurSpMs = 12000, DurMp3Ms = 12100, Verif = 0, BuscadaUnix = 1700000000, Por = "isrc", SesionesFallo = 2, FalloUnix = 1700001234, FormaIntentos = 3 };
+                Pareja ps = new Pareja { Ruta = "/musica/prueba-n9-sin.mp3", Bytes = 1, FechaTicks = 2, BuscadaUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds() };
+                pares[pf.Ruta] = pf; pares[ps.Ruta] = ps;
+                Guarda();
+                string txt = File.ReadAllText(RutaTabla);
+                string lin = null; foreach (string x in txt.Split('\n')) if (x.StartsWith(pf.Ruta + "\t", StringComparison.Ordinal)) lin = x;
+                string[] cols = lin == null ? new string[0] : lin.Split('\t');
+                ok(cols.Length == 17 && cols[13] == "isrc" && cols[3] == "f440d012pru", "B (N9): el renglon nuevo lleva 17 columnas y las 14 de antes en su sitio (" + cols.Length + ")");
+                ok(cols.Length == 17 && cols[14] == "2" && cols[15] == "1700001234" && cols[16] == "3", "B (N9): sesiones con fallo, cuando fue la ultima y los intentos de la forma van al final");
+                // un renglon de antes (14 columnas) se lee con las cuentas en 0
+                pares.Clear();
+                File.WriteAllText(RutaTabla, Cabecera + "\n" + string.Join("\t", new[] { "/musica/vieja.mp3", "9", "8", "idviejo", "-", "100", "101", "0", "1700000000", "-", "-", "-", "-", "titulo" }) + "\n" + lin + "\n");
+                Carga();
+                Pareja pv, pn;
+                ok(pares.TryGetValue("/musica/vieja.mp3", out pv) && pv.Id == "idviejo" && pv.Por == "titulo" && pv.SesionesFallo == 0 && pv.FormaIntentos == 0 && pv.FalloUnix == 0, "B (N9): un renglon de antes (14 columnas) se lee sin romperse y con las cuentas en 0");
+                ok(pares.TryGetValue(pf.Ruta, out pn) && pn.SesionesFallo == 2 && pn.FalloUnix == 1700001234 && pn.FormaIntentos == 3 && pn.Verif == 0, "B (N9): lo guardado se lee de vuelta tal cual");
+                // AnotaFallo: una sesion mas por vez, y a la tercera ya no es elegible
+                FalloDePareja fp = new FalloDePareja { Ruta = pf.Ruta, Id = "f440d012pru" };
+                AnotaFallo(fp);
+                ok(pares[pf.Ruta].SesionesFallo == 3 && pares[pf.Ruta].SesionesFallo >= MaxSesionesFallo, "B (N9): la tercera sesion con fallo la deja sin sustituir (" + pares[pf.Ruta].SesionesFallo + ")");
+                AnotaFallo(new FalloDePareja { Ruta = pf.Ruta, Id = "otroid" });
+                ok(pares[pf.Ruta].SesionesFallo == 3, "B (N9): un fallo de otra pareja (otro id) no cuenta");
+                pares.Clear(); try { File.Delete(RutaTabla); } catch { }
+            }
+            // (2-12-2026, N3) el freno global: dos que no empezaron en 5 min = 10 min sin sustituir; una que si empieza pone la cuenta a 0
+            NotaNoEmpezo("/musica/a.mp3");
+            ok(!Frenada, "N3: una sola que no empezo: sin freno");
+            NotaEmpezo(); NotaNoEmpezo("/musica/b.mp3");
+            ok(!Frenada, "N3: una que no empezo, otra que si y otra que no: sin freno (la cuenta vuelve a 0)");
+            NotaNoEmpezo("/musica/c.mp3");
+            ok(Frenada, "N3: dos seguidas que no empezaron: el freno se pone (10 min sin sustituir)");
             // C: la misma forma con otro nivel y algo de diferencia (misma), otra forma (otra), plana (no se sabe), poca (no se sabe)
             int T = 120; Random rr = new Random(7);
             double[] em = new double[T], es = new double[T], eo = new double[T], ep = new double[T]; long[] nm = new long[T], ns = new long[T], np = new long[T];

@@ -300,3 +300,40 @@ falsa, tarjeta con reloj; **nunca el Soloist de verdad**, ni la cuenta del dueñ
 | `ganchos.py` | TODO BIEN (`Codigo/` sin tocar) |
 
 Las escenas nuevas del otro revisor (`caida`, `atasca`, `seguida`) no se corrieron en esta revisión: son suyas.
+
+## Revisión del 2-12-2026 (paquete N: la sustitución invisible, N3 y N9 a N13)
+
+Un revisor de solo lectura (R3) y R1 leyeron la sustitución; cada hallazgo se comprobó antes de arreglarlo. Nada cambia lo que se ve; lo que se oye
+mejora (menos silencios). Cuentas: `rocola-xp --prueba-calidad` (ahora 55 comprobaciones) y las escenas `mudo` y `fallo3` de
+`Pruebas/RocolaOs/sustitucion/prueba.sh` (`envejece-fallo.py` la ayuda).
+
+- **N3 (R1-03 y R3-01) Con Soloist sordo, sin red o reiniciándose, tu MP3 al instante.** `Elegible` (que usan la apertura y g60) ahora mira
+  `RocolaOsSpotify.PuedePedir` (sordo, sin sesión, reiniciándose, `reinicia` puesto) y el «sin red» que recuerda la API del catálogo, no solo `Listo`; antes
+  cada canción tuya sustituible gastaba 6 s de silencio. Además: (b) en el corte de 6 s, si la pedida ni llegó a «Suena», se avisa a
+  `RocolaOsSpotify.NotaNoEmpezo` (antes el corte llegaba a los 6 s y los 15 s del núcleo nunca se cumplían: en un bar donde solo suenan sustituidas Soloist
+  sordo no se detectaba nunca; 2 seguidas bloquean pedir 2 min y piden el reinicio al vigilante); y (c) un FRENO global: 2 sustituciones seguidas que no
+  empezaron en 5 min = 10 min sin sustituir, apuntado una vez; una que sí empieza pone la cuenta a 0. Escena `mudo` (`SOLOIST_FALSO_NOTOCA=1`): las dos
+  primeras gastan sus 6 s, se pide el reinicio, y la tercera suena de tu MP3 sin esperar.
+- **N9 (R3-06) Una pareja que ya no suena en Spotify deja de intentarse.** `Fallos` era solo de memoria: 6 s de silencio dos veces en cada arranque,
+  siempre. Ahora, si la pareja no empieza a sonar en 6 s con Soloist sano, o Soloist rechaza su uri (N4), se suma UNA sesión con fallo (solo una por
+  arranque) en la propia pareja de `rocola_spotify_pares.txt`; con 3 sesiones ya no se sustituye, y a los 30 días del último fallo se vuelve a preguntar su
+  pareja (como el «sin pareja»). Si suena bien (entera o 30 s o más), la cuenta vuelve a 0. **Formato**: tres columnas nuevas al final del renglón
+  (15 `sesiones_con_fallo`, 16 `ultimo_fallo_unix`, 17 `intentos_de_forma`): un programa de antes lee solo las 14 que conoce y no se rompe, y uno nuevo
+  lee un archivo de antes (14 columnas) con las cuentas en 0 (`--prueba-calidad` lo comprueba). Escena `fallo3`.
+- **N10 (R3-13)** «Simon & Garfunkel»: la consulta llevaba solo el primer nombre (`artist:"Simon"`) y la pareja quedaba «sin pareja» 30 días. Si el artista
+  lleva «&» o «,» y la primera no dio pareja, UNA petición más con el nombre completo (solo en esos casos; la comparación ya era con el nombre entero).
+  Probada la decisión en `--prueba-calidad`; la API falsa del catálogo (de otro paquete) no trae esos nombres, así que no hay escena de punta a punta.
+- **N11 (R3-14)** La regla 2 mira también las marcas del nombre del DISCO del candidato: si el disco de Spotify es «MTV Unplugged», «En Vivo», «Live at…»,
+  karaoke, instrumental o regrabada y ni el título ni el disco de tu MP3 lo son, no es la pareja (más estricta: menos sustituciones equivocadas). Solo esas
+  cinco marcas (otras, como «orquesta» o «mix», andan sueltas en nombres de discos de estudio).
+- **N12 (R3-16)** Cada reproducción con la forma sin decidir leía tu MP3 entero en un hilo, para siempre si la medida fallaba: ahora la cuenta de intentos
+  sin decidir se guarda en la pareja (columna 17) y con 3 ya no se mide (se sigue sustituyendo, sin decidir).
+- **N13 (R3-17 y D-2, D-3)** Poner al día lo que quedó viejo. Ya no existen: **g62** y `RocolaOsCalidadGanancia` (se borraron con la cadena vieja el
+  28-11-2026), V1 con `MedidorBs1770` (la medida de lo que suena la hace la cadena nueva) ni «Ctrl+F3 que vuelve a nivelar en vivo» (§8: la cadena nueva
+  no tiene `ApplyNormNow`); y las columnas `pico_db`, `p99_db`, `p90_db` de la tabla ya no se llenan (siguen en el archivo, con «-», por compatibilidad). El
+  nivel de la sustituida lo da `RocolaOsGananciaSuya` (`RocolaOs.CadenaNuevaGanancia.cs`): la medida de la versión de Spotify si ya sonó entera o, sin ella,
+  la de tu MP3 (V2, «la mediana de las de Spotify», es solo para las pedidas directas de Spotify). La bitácora ya no dice «sin medir». **D-2**: `sombraDe`
+  solo se escribe (nadie lo lee: sus lectores se fueron con la cadena vieja) y la sombra de cada canción es su propia `Track`, así que dos MP3 con la misma
+  pareja a la vez no se leen entre sí: no es real. **D-3**: sin verificar a fondo (la cadena nueva prepara la medida en vivo con el aviso de que es una sombra, `RocolaOsMedidaVivoPrepara(..., sombra)`, pero no se siguió hasta dónde la guarda); queda para probarlo con una de verdad.
+
+No se tocó (lista del dueño): R3-03 (con qué volumen suena la primera vez una sustituida: hoy con la medida de tu MP3).
