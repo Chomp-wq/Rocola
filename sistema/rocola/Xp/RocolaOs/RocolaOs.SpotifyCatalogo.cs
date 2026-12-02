@@ -86,6 +86,7 @@ namespace Rocola
             rocolaOsSpCuenta = new List<Album>(); rocolaOsSpRecientes = new List<Album>(); rocolaOsSpLetra = new List<Album>();
             RocolaOs.Apunta("spotify_catalogo", "encendido: la API web con la app del dueno (" + (RocolaOsSpotifyCatalogoApi.HayLlave ? "con llave" : "SIN llave: " + RocolaOsSpotifyCatalogoApi.Archivo + " sin client_id o client_secret")
                 + (RocolaOsSpotifyCatalogoApi.HayCuenta ? ", con la cuenta" : ", sin la cuenta") + ")");
+            RocolaOsSpotifyCatalogoApi.LeePlazo();   // (2-12-2026, C8) el plazo de un 429 de antes de abrir, ANTES de la primera busqueda (un archivo chico de /run): sin el, esa primera ensenaba casillas que no se iban a llenar
             RocolaOsSpotifyCatalogoApi.PideEstado();   // (lo escribe el hilo del catalogo: en la pantalla, nada de archivos)
             RocolaOsSpotifyAprendeNombres.ArrancaDeDisco();   // (buscador nuevo, B8) lo que Spotify contesto los ultimos dias y esta en el disco, al diccionario (hilo de fondo, una vez)
         }
@@ -215,7 +216,7 @@ namespace Rocola
             RocolaOsSpotifyCatalogoApi.Busca(q, delegate (object r, string error)
             {
                 RocolaOs.Encarga("spotify_catalogo:resultados", delegate { RocolaOsSpotifyCatalogoLlegoBusqueda(q, r as RocolaOsSpotifyCatalogoBusqueda, error); });
-            });
+            }, sigue: delegate { return searchOpen; });   // (2-12-2026, C7) con el buscador cerrado ya no se pregunta
             // (23-11-2026, «saldra cargando... y un anillo de carga») con el buscador de portadas la espera NO ensena lo de antes: una lista vacia, el
             // anillo y «Buscando…» en la casilla (RocolaOs.BuscadorCargando.cs); con el otro buscador, lo de antes como siempre
             bool anillo = searchOverlay.Nuevo;
@@ -250,6 +251,7 @@ namespace Rocola
         private void RocolaOsSpotifyCatalogoPoneResultados(List<SearchItem> m, int cuenta)
         {
             List<SearchItem> antes = searchOverlay.Results;
+            if (searchOverlay == null || string.IsNullOrEmpty(searchOverlay.Escrito) || searchOverlay.ModoAtajo != null) return;   // (2-12-2026, C2) un atajo o el buscador vacio: no se les pisa la lista
             if (searchOverlay.FocusResults && antes != null && searchOverlay.SelResult >= 0 && searchOverlay.SelResult < antes.Count)
             {
                 int n = m.IndexOf(antes[searchOverlay.SelResult]);
@@ -298,6 +300,9 @@ namespace Rocola
             RocolaOsSpotifyCatalogoPoneResultados(m, (lastMatches != null ? lastMatches.Count : 0) + rocolaOsLetrasMetidas + m.Count - rocolaOsSpXp.Count);   // (la casilla dice cuantos hay, con los de Spotify)
             RocolaOsSpotifyCatalogoApi.PideEstado();
         }
+            // (2-12-2026, C2) ni con un atajo puesto («Lo mas pedido hoy»...: no pasa por RecomputeResults, la consulta sigue siendo la de antes) ni con el buscador vacio
+            // (cerrado y vuelto a abrir): lo que llega tarde no pisa la lista de otra cosa
+            if (searchOverlay == null || string.IsNullOrEmpty(searchOverlay.Escrito) || searchOverlay.ModoAtajo != null) { rocolaOsSpEspera = false; return; }
         // (27-11-2026, «sin repetidas en el buscador») ¿la cancion de Spotify es la MISMA GRABACION de alguna TUYA que XP ya puso en los resultados?
         // Entonces sale una sola vez, la tuya. La misma idea que el «no repetir» de la cola (RocolaOs.SpotifyRepetida.cs): la pareja de la sustitucion
         // invisible, o titulo base, marcas de version, artista principal y duracion a 3 s. Solo se miran las tuyas que ya estan en la lista de XP.

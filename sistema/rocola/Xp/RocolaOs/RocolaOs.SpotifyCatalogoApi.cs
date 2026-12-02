@@ -919,6 +919,11 @@ namespace Rocola
                     : "grant_type=client_credentials";
                 try
                 {
+        // (2-12-2026, C8) el plazo de un 429 de antes de abrir, leido UNA vez y ANTES de la primera busqueda (lo llama RocolaOsSpotifyCatalogoPrepara, en la pantalla, al encender
+        // el modo, y el cliente al prepararse): antes lo leia el hilo de la API al arrancar y la primera busqueda tras abrir la rocola ensenaba casillas «BUSCANDO EN SPOTIFY»
+        // que no se iban a llenar (el hilo aun no habia leido el plazo)
+        private static int plazoLeido;
+        internal static void LeePlazo() { if (Interlocked.Exchange(ref plazoLeido, 1) == 0) LeeFrena(); }
                     Prepara();
                     HttpRequestMessage q = new HttpRequestMessage(HttpMethod.Post, cuentas + "/api/token");
                     if (modo == 1) q.Headers.TryAddWithoutValidation("Authorization", "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(c.Id + ":" + c.Secreto)));

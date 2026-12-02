@@ -153,7 +153,7 @@ namespace Rocola
             RocolaOsSpotifyCatalogoApi.Busca(qs, delegate (object r, string error)
             {
                 RocolaOs.Encarga("spotify_catalogo:resultados", delegate { RocolaOsSpotifyCatalogoLlegoBusqueda(qs, r as RocolaOsSpotifyCatalogoBusqueda, error); });
-            }, falta, delegate { return Environment.TickCount64 - (Environment.TickCount - tecleoUltimo); }, qs != q ? q : null);
+            }, falta, delegate { return Environment.TickCount64 - (Environment.TickCount - tecleoUltimo); }, qs != q ? q : null, espera, delegate { return searchOpen; });   // (C7: con el buscador cerrado ya no se pregunta)
             // sin red o frenando: lo del disco, sin esperas ni casillas. Con el buscador de siempre (sin portadas) no hay donde dibujarlas: lo de Spotify entra al llegar
             if (RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.SinRed || !searchOverlay.Nuevo) return RocolaOsSpotifyCatalogoVisto(res, consulta);
             int sn;
@@ -184,6 +184,24 @@ namespace Rocola
                 return true;
             }
             bool habiaCasillas = rocolaOsSpReservando;
+            // (2-12-2026, C2) tampoco si lo escrito ya no es lo que se esperaba: con un atajo puesto («Lo mas pedido hoy»: no pasa por RecomputeResults y la consulta sigue siendo la
+            // de antes) o con el buscador vacio (cerrado y vuelto a abrir antes de que llegara) lo que llega tarde pisaba la lista y dejaba las casillas en la bandera
+            if (searchOverlay == null || string.IsNullOrEmpty(searchOverlay.Escrito) || searchOverlay.ModoAtajo != null)
+            {
+                RocolaOsSpPonReservando(false);
+                RocolaOsSpotifyCatalogoApi.ApuntaCallado("buscador: llego tarde lo de Spotify (el buscador ya muestra otra cosa: un atajo o esta vacio): no se mezcla");
+                return true;
+            }
+            try { return RocolaOsSpLlego2Pone(q, b); }
+            catch (Exception ex)
+            {   // (2-12-2026, C8) una excepcion dentro de la mezcla ya no deja las casillas reservadas puestas (el pedido ya se dio por contestado): se van y queda lo del disco
+                RocolaOs.Falla("spotify_catalogo", "mezclar lo de Spotify", ex);
+                try { RocolaOsSpPonReservando(false); RocolaOsSpotifyCatalogoPoneResultados(rocolaOsSpXp, RocolaOsSpLocales()); } catch (Exception ex2) { RocolaOs.Falla("spotify_catalogo", "volver a lo del disco", ex2); }
+                return true;
+            }
+        }
+        private bool RocolaOsSpLlego2Pone(string q, RocolaOsSpotifyCatalogoBusqueda b)
+        {
             int nSp;
             List<SearchItem> m = RocolaOsSpotifyMezcla2Estable(rocolaOsSpXp, b, rocolaOsSpEscrito, habiaCasillas, out nSp);
             RocolaOsSpPonReservando(false);
