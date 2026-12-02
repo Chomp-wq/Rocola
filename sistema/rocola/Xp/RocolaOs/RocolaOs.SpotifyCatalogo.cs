@@ -991,7 +991,11 @@ namespace Rocola
                 string mini = Path.Combine(Path.GetDirectoryName(dir), "miniaturas");
                 if (!Directory.Exists(mini)) Directory.CreateDirectory(mini);
                 Volatile.Write(ref carpeta, dir.TrimEnd('/') + "/");
-                using (HttpResponseMessage r = RocolaOsSpotifyCatalogoApi.Http.Send(new HttpRequestMessage(HttpMethod.Get, p.Url), HttpCompletionOption.ResponseHeadersRead))   // (30-11-2026, revision) sin leer el cuerpo entero antes del tope
+                // (2-12-2026, C3) EL CUERPO TAMBIEN CON TIEMPO: HttpClient.Timeout (15 s) solo vale hasta las cabeceras; despues el Read esperaba sin limite, y una red que se cae a mitad del
+                // cuerpo (el wifi del bar) dejaba colgado para siempre uno de los 6 hilos (con 6 asi, ninguna portada mas en toda la sesion). Un limite de 15 s para TODA la bajada (la
+                // senal corta tambien la lectura: ReadAsync con ella), y el que se pasa cuenta como fallo de red (otra vez a los 15 y 60 s)
+                using (CancellationTokenSource tope = new CancellationTokenSource(TopeBajadaMs))
+                using (HttpResponseMessage r = RocolaOsSpotifyCatalogoApi.Http.Send(new HttpRequestMessage(HttpMethod.Get, p.Url), HttpCompletionOption.ResponseHeadersRead, tope.Token))   // (30-11-2026, revision) sin leer el cuerpo entero antes del tope
                 {
                     RocolaOsSpotifyCatalogoApi.PortadaDe(p.Url);   // (el servidor de las portadas: Calienta abre su conexion al abrir el buscador)
                     if ((int)r.StatusCode == 200)
@@ -1018,6 +1022,9 @@ namespace Rocola
                         int cod = (int)r.StatusCode;
                         otraVez = cod >= 500 || cod == 429;
                         // (revision: como mucho un renglon igual cada 10 min; sin red, cada disco que llega diria lo mismo)
+        // (2-12-2026, C3) lo que puede tardar la bajada ENTERA de una portada (cabeceras y cuerpo); ROCOLA_SPOTIFY_PORTADA_TOPE_MS lo acorta en las pruebas
+        private static readonly int TopeBajadaMs = TopeDeLaBajada();
+        private static int TopeDeLaBajada() { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_PORTADA_TOPE_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 500 ? t : 15000; }
                         RocolaOsSpotifyCatalogoApi.ApuntaCallado("una portada no se bajo (" + cod.ToString(CultureInfo.InvariantCulture) + ")");
                     }
                 }
