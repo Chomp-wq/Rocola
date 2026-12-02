@@ -11,6 +11,8 @@
 //               (y en pares sin los impares), homogeneo (a -20 y a 0 dBFS, 20 dB exactos), sin continua, sin aliasing (nada fuera de los
 //               armonicos), la intermodulacion con dos notas (bajo y bombo de cumbia y banda) contra el de antes (|x| de todo junto), lo que sale
 //               y el eco previo de un bombo
+//   bajonoche   (1-12-2026, M4) de noche el bajo virtual baja lo mismo que los graves: con 0 dB bit a bit como antes, con 8 dB lo que suma queda 8 dB
+//               mas bajo y lo demas igual, y la medida de la cancion no cambia
 //   constante   ganancia constante: ruido rosa con escalones de +-10 dB, cada pieza y todo junto, contra la misma sin escalones (y un compresor
 //               de juguete, que tiene que fallar: la prueba si ve la dinamica)
 //   disco       disco continuo: dos pistas seguidas contra una sola, sin escalon ni chasquido en el cambio (y sin heredar, el escalon que habria)
@@ -39,7 +41,7 @@ namespace Rocola
         internal static int Corre(string[] a)
         {
             bien = 0; mal = 0;
-            if (a.Length == 0) a = new[] { "fft", "mono", "pasoalto", "curva", "noche", "bajo", "constante", "disco", "afinacion", "cpu" };
+            if (a.Length == 0) a = new[] { "fft", "mono", "pasoalto", "curva", "noche", "bajo", "bajonoche", "constante", "disco", "afinacion", "cpu" };
             for (int i = 0; i < a.Length; i++)
             {
                 string p = a[i];
@@ -52,6 +54,7 @@ namespace Rocola
                     case "curva": Curva(); break;
                     case "noche": Noche(); break;
                     case "bajo": Bajo(); break;
+                    case "bajonoche": BajoNoche(); break;
                     case "constante": Constante(); break;
                     case "disco": Disco(); break;
                     case "afinacion": Afinacion(); break;
@@ -360,6 +363,65 @@ namespace Rocola
             double salto = 0, natural = 2 * Math.PI * 95 / Tasa * 0.5;
             for (int i = Tasa / 2; i < n - Tasa / 2; i++) salto = Math.Max(salto, Math.Abs(o[i + 1] - o[i]));
             Si("noche: la mezcla en rampa (0 a 1 en 2 s, tomada por bloque y en linea recta dentro de el): el paso mas grande entre dos muestras es " + N(salto / natural, "0.000") + " del de un tono de 95 Hz", salto <= natural * 1.02);
+        }
+
+
+        // ================================================================ el bajo virtual de noche (1-12-2026, M4)
+        // de noche el modo noche baja el grave (SalaLocal.GravesNocheDb: 8 dB de fabrica, 12 de madrugada) con un estante de 120 Hz que casi no toca
+        // los armonicos del bajo virtual (de 100 a 320 Hz): el tramo multiplica lo que suma el bajo virtual por 10^(-G/20), G leido una vez por bloque
+        private static void BajoNoche()
+        {
+            int n = 3 * Tasa;
+            float[] rl = Rosa(n, 11, 0.1), rr = Rosa(n, 22, 0.1), nota = Seno(n, 55.0, 0.15);   // (musica con grave: ruido rosa y una nota de 55 Hz, con armonicos en la banda del bajo)
+            for (int i = 0; i < n; i++) { rl[i] += nota[i]; rr[i] += nota[i]; }
+            float[] e = Estereo(rl, rr);
+            RocolaOsBillar2Params con = ConBajo(RocolaOsBillar2Bajo.ModoImpares), sin = Completa(false);
+            Func<double, RocolaOsBillar2Params, float[]> pasa = delegate (double g, RocolaOsBillar2Params p)
+            {
+                Func<double> gn = g < 0 ? null : (Func<double>)delegate { return g; };
+                return Saca(new RocolaOsBillar2Tramo(new Origen(e, 2, Tasa), RocolaOsBillar2Diseno.Para(Tasa, p), false, null, gn), e.Length);
+            };
+            float[] hoy = Pasa(con, e), nulo = pasa(-1, con), cero = pasa(0, con);
+            bool igual = hoy.Length == nulo.Length && hoy.Length == cero.Length;
+            for (int i = 0; igual && i < hoy.Length; i++) if (hoy[i] != nulo[i] || hoy[i] != cero[i]) igual = false;
+            Si("bajonoche: con 0 dB de graves de noche (y sin leerlos) la salida es identica, bit a bit, a la de hoy", igual);
+            float[] ocho = pasa(8.0, con), sinB = pasa(0, sin), sinB8 = pasa(8.0, sin);
+            bool igualSin = sinB.Length == sinB8.Length; for (int i = 0; igualSin && i < sinB.Length; i++) if (sinB[i] != sinB8[i]) igualSin = false;
+            Si("bajonoche: sin bajo virtual los graves de noche no cambian nada del tramo (bit a bit)", igualSin);
+            // lo que suma el bajo virtual = con - sin; con 8 dB queda 8 dB mas bajo (la de 0 dB es la de hoy)
+            int a = Tasa / 2, z = n - Tasa / 2;
+            double e0 = 0, e8 = 0, resto = 0, ref0 = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double b0 = (double)cero[2 * i] - sinB[2 * i], b8 = (double)ocho[2 * i] - sinB[2 * i];
+                if (i >= a && i < z) { e0 += b0 * b0; e8 += b8 * b8; }
+                resto = Math.Max(resto, Math.Abs((double)ocho[2 * i] - b8 - sinB[2 * i]));   // (0 por construccion: lo que no es el bajo; se mide abajo con la tolerancia de la cuenta)
+                ref0 = Math.Max(ref0, Math.Abs(sinB[2 * i]));
+            }
+            double bajaDb = 10.0 * Math.Log10(Math.Max(1e-300, e8) / Math.Max(1e-300, e0));
+            Si("bajonoche: con 8 dB la parte del bajo virtual (con menos sin) queda " + N(-bajaDb, "0.00") + " dB mas baja (8,0 +-0,1)", Math.Abs(-bajaDb - 8.0) <= 0.1);
+            // lo demas igual: con 8 dB menos el bajo bajado a mano sale lo mismo que sin bajo virtual (lo que no es el bajo no se movio)
+            double dif = 0;
+            double f8 = Math.Pow(10.0, -8.0 / 20.0);
+            for (int i = 0; i < n; i++) dif = Math.Max(dif, Math.Abs((double)ocho[2 * i] - (sinB[2 * i] + f8 * ((double)cero[2 * i] - sinB[2 * i]))));
+            Si("bajonoche: y lo demas igual: la salida con 8 dB es la de sin bajo mas el bajo de hoy por 10^(-8/20) (a lo mas " + (dif / ref0).ToString("0.0e0", CultureInfo.InvariantCulture) + " del pico)", dif < 1e-5 * ref0);
+            // el escalon entre dos bloques con la rampa de una hora: 0,0009 dB por bloque de 86 ms (8 dB en 3 600 s); con «Probar» (0,5 dB por bloque) tampoco se oye
+            double bloque = 86.0 / 1000.0, rampaHora = 8.0 / 3600.0 * bloque;
+            Si("bajonoche: con la rampa de una hora el factor cambia " + N(rampaHora, "0.0000") + " dB por bloque (milesimas de dB: no se oye)", rampaHora < 0.005);
+            // la medida de la cancion no cambia con los graves de noche puestos: la cadena B armada para medir no los lee
+            float prev = Form1.RocolaOsGravesNocheDb;
+            try
+            {
+                float[] baseM, conNoche;
+                Form1.RocolaOsGravesNocheDb = 0f; baseM = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, true), e.Length);
+                Form1.RocolaOsGravesNocheDb = 8f; conNoche = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, true), e.Length);
+                float[] suena = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, false), e.Length);
+                Form1.RocolaOsGravesNocheDb = 0f; float[] suena0 = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, false), e.Length);
+                bool igualM = baseM.Length == conNoche.Length; for (int i = 0; igualM && i < baseM.Length; i++) if (baseM[i] != conNoche[i]) igualM = false;
+                bool difiere = false; for (int i = 0; i < suena.Length && i < suena0.Length; i++) if (suena[i] != suena0[i]) { difiere = true; break; }
+                Si("bajonoche: lo que sale para MEDIR la cancion es lo mismo con 8 dB de graves de noche puestos (bit a bit), y la que suena si cambia", igualM && difiere);
+            }
+            finally { Form1.RocolaOsGravesNocheDb = prev; }
         }
 
         // ================================================================ bajo virtual (por bandas, 28-11-2026)

@@ -45,6 +45,11 @@ namespace Rocola
         internal readonly RocolaOsBillar2Diseno D;
         private readonly bool voltear;
         private readonly Func<double> mezclaNoche;   // null: siempre de dia (la medida de la cancion)
+        // (1-12-2026, M4) LOS GRAVES DE NOCHE (dB que baja el modo noche; 0 de dia): lo que suma el bajo virtual se multiplica por 10^(-G/20), leido UNA
+        // vez por bloque (~86 ms: con la rampa de una hora el escalon es de milesimas de dB). Null (la medida, de dia, y las pruebas de siempre): nada. El
+        // estado del bajo virtual y lo que entrega a sus filtros siguen siendo los sin bajar; solo lo que se SUMA al espectro del bloque se escala.
+        private readonly Func<double> gravesNoche;
+        internal double BajoNocheFactor { get; private set; } = 1.0;   // el ultimo factor aplicado (para la prueba)
         private readonly RocolaOsBillar2Fft fft;
         private readonly int K, N, B;
         private readonly double[] win, re, im, pr, pi, yd, yn;
@@ -79,9 +84,9 @@ namespace Rocola
         internal double EmpalmeBajo { get { return eB; } }
         internal int LeePorDelante { get { return pasa ? 0 : K; } }
 
-        internal RocolaOsBillar2Tramo(NAudio.Wave.ISampleProvider s, RocolaOsBillar2Diseno d, bool voltearDerecho, Func<double> mezcla)
+        internal RocolaOsBillar2Tramo(NAudio.Wave.ISampleProvider s, RocolaOsBillar2Diseno d, bool voltearDerecho, Func<double> mezcla, Func<double> gravesDeNoche = null)
         {
-            src = s;
+            src = s; gravesNoche = gravesDeNoche;
             canales = s.WaveFormat.Channels; tasa = s.WaveFormat.SampleRate;
             pasa = d == null || d.Tasa != tasa || (canales != 1 && canales != 2) || tasa < 8000;
             D = d; voltear = voltearDerecho && canales == 2; mezclaNoche = d != null && d.Noche != null ? mezcla : null;
@@ -250,7 +255,18 @@ namespace Rocola
             else if (!fuePrimero) unionN = 0;
 
             // EL BAJO VIRTUAL: de esta misma FFT, a la tasa baja; lo que suma vuelve a este espectro (Ar, Ai) y sale con la inversa de abajo
-            if (bajo != null) bajo.Bloque(re, im, p, salen, unionN, eBr, eBi);
+            if (bajo != null)
+            {
+                bajo.Bloque(re, im, p, salen, unionN, eBr, eBi);
+                if (gravesNoche != null)
+                {   // (1-12-2026, M4) de noche el bajo virtual baja lo mismo que los graves: el estante de noche (120 Hz) casi no toca sus armonicos de 100 a 320 Hz
+                    double g = 0.0;
+                    try { g = gravesNoche(); } catch { }
+                    double f = g > 0.0 && g <= 60.0 ? Math.Pow(10.0, -g / 20.0) : 1.0;   // (NaN, negativo o fuera de rango: sin tocar)
+                    BajoNocheFactor = f;
+                    if (f != 1.0) { double[] ar = bajo.Ar, ai = bajo.Ai; for (int k = 0; k < ar.Length; k++) { ar[k] *= f; ai[k] *= f; } }
+                }
+            }
             if (conDia) Producto(D.Dia, yd);
             if (conNoche) Producto(D.Noche, yn);
 

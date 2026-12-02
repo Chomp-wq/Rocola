@@ -3,7 +3,7 @@
 # SINTETICAS (ruido rosa, tonos, un bombo, un bajo que cambia de nota): nada se oyo ni se midio en el billar ni en el A4.
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   partes (de fabrica todas): fft mono pasoalto curva noche bajo constante disco afinacion guarda cpu hoja
+#   partes (de fabrica todas): fft mono pasoalto curva noche bajo bajonoche constante disco afinacion guarda cpu hoja
 #   W (/root/rocola-trabajo/fase11/billar-nuevo/prueba; se rehace), DATOS0 (los datos de partida de las escenas de ventanas), CAPTURAS (donde
 #   se copian las capturas de la hoja, si se pide)
 # Las partes de cuentas las hace la orden `rocola-xp --prueba-billar2 PARTE` (RocolaOs/RocolaOs.Billar2Prueba.cs: lo que comprueba cada una, en
@@ -21,7 +21,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-fft mono pasoalto curva noche bajo constante disco afinacion guarda cpu hoja}"
+partes="${*:-fft mono pasoalto curva noche bajo bajonoche constante disco afinacion guarda cpu hoja}"
 W=${W:-/root/rocola-trabajo/fase11/billar-nuevo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -41,7 +41,7 @@ cuentas() {
   bien=$((bien + b)); mal=$((mal + m))
   grep -qE '^(TODO BIEN|[0-9]+ MAL)' "$o" || { echo "MAL   $1: la orden no acabo ($(tail -3 "$o" | tr '\n' ' '))"; mal=$((mal + 1)); }
 }
-for p in fft mono pasoalto curva noche bajo constante disco afinacion cpu; do
+for p in fft mono pasoalto curva noche bajo bajonoche constante disco afinacion cpu; do
   [[ " $partes " == *" $p "* ]] && { echo "== $p"; cuentas $p; }
 done
 if [[ " $partes " == *" guarda "* ]]; then
