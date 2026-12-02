@@ -55,6 +55,7 @@ namespace Rocola
         internal string Id, Uri, Nombre, Artista, PortadaUrl, Tipo;   // Tipo: «album», «playlist» o «favoritas»
         internal List<RocolaOsSpotifyCatalogoCancion> Canciones;       // null = aun sin abrir
         internal int NumCanciones;                                     // (27-11-2026) total_tracks (0 = no lo dijo): entre dos ediciones, la de mas canciones
+        internal bool Incompleto;                                      // (2-12-2026, C6) un disco de mas de 50 canciones al que le falto su 2.a pagina: la pantalla lo vuelve a pedir al abrirlo
     }
     internal sealed class RocolaOsSpotifyCatalogoArtista
     {
@@ -677,8 +678,10 @@ namespace Rocola
                 JsonDocument d2 = Pide(c, false, "/albums/" + Uri.EscapeDataString(p.Clave) + "/tracks?limit=50&offset=" + leidas.ToString(CultureInfo.InvariantCulture) + "&market=" + m, ref peticionesDisco, true, out e2);
                 if (d2 != null) using (d2) LeeCancionesDeDisco(d2.RootElement, disco); else completo = false;
             }
-            lock (cerrojo) { Pon(discos, ordenDiscos, disco.Id, disco, TopeDiscos, false); }
-            if (completo) RocolaOsSpotifyMemoria.GuardaDisco(p.Clave, disco);   // (con la segunda pagina caida no: se pediria mal la proxima vez)
+            // (2-12-2026, C6) con la segunda pagina caida el disco NO se queda en memoria como completo (DiscoYa lo habria dado asi toda la sesion: un disco de 80 con 50): se le
+            // da a quien lo espera (lo que llego, como antes), marcado Incompleto para que la pantalla lo vuelva a pedir al abrirlo, y la memoria sigue con lo de antes
+            if (completo) { lock (cerrojo) { Pon(discos, ordenDiscos, disco.Id, disco, TopeDiscos, false); } RocolaOsSpotifyMemoria.GuardaDisco(p.Clave, disco); }
+            else { disco.Incompleto = true; RocolaOsSpotifyCatalogoApi.ApuntaCallado("un disco de " + total.ToString(CultureInfo.InvariantCulture) + " canciones llego sin su segunda pagina: se vuelve a pedir al abrirlo"); }
             return disco;
         }
 

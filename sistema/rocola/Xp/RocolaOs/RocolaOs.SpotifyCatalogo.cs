@@ -503,7 +503,8 @@ namespace Rocola
             if (RocolaOsSpotifyParedesEntra(a)) return a;   // «Canciones de ARTISTA» o una casilla de una pared que aun no llega
             if (RocolaOsPgEntra(a)) return a;               // (pared-generos) un disco del catalogo de las letras
             RocolaOsSpotifyCatalogoDisco d;
-            if (a.Tracks.Count == 0 && rocolaOsSpDeDisco.TryGetValue(a, out d)) RocolaOsSpotifyCatalogoAbre(a, false);
+            // (2-12-2026, C6) tambien el disco que llego sin su 2.a pagina (80 canciones con 50): se vuelve a pedir al entrar
+            if (rocolaOsSpDeDisco.TryGetValue(a, out d) && (a.Tracks.Count == 0 || d.Incompleto)) RocolaOsSpotifyCatalogoAbre(a, false);
             return a;
         }
 
@@ -614,7 +615,7 @@ namespace Rocola
             RocolaOsSpotifyCatalogoDisco d;
             if (!rocolaOsSpDeDisco.TryGetValue(a, out d)) return;
             bool enPared = rocolaOsSpLetra.Contains(a);   // (ya en la letra de Spotify: REGRESAR vuelve a ella, como XP; si no, al buscador)
-            if (d.Canciones != null && a.Tracks.Count > 0)
+            if (d.Canciones != null && a.Tracks.Count > 0 && !d.Incompleto)   // (C6: uno que llego sin su 2.a pagina se vuelve a pedir; entra con las que ya tiene si falla)
             {
                 if (desdeBuscador) RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
                 return;
@@ -650,6 +651,13 @@ namespace Rocola
                 for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
                 songSel = 0;
                 songList.OlvidaPagina();
+                // (2-12-2026, C6) uno que ya se tenia a medias (50 de 80) y al volver a pedirlo no llego: se abre con las que tiene, sin el aviso de «espera un momento»
+                RocolaOsSpotifyCatalogoDisco medio;
+                if (a.Tracks.Count > 0 && rocolaOsSpDeDisco.TryGetValue(a, out medio) && medio.Incompleto)
+                {
+                    if (yo == rocolaOsSpAbriendo && desdeBuscador && searchOpen && (searchOverlay.Escrito ?? "") == escritoAl) RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
+                    return;
+                }
                 if (songPager != null) songPager.PonSinAnimar(0);
                 FillSongPage();
                 songList.Invalidate();
