@@ -289,6 +289,51 @@ namespace Rocola
                 Es(cerca, "(f) el pico por los " + m1.CLnf.Length + " puntos de la rejilla da lo mismo (a 0,02 de luma) que el de todos los puntos del mapa en 12 combinaciones", "diferencia mayor " + N(peorDif));
             }
 
+            // ---- (g) F6 (2-12-2026): la memoria de los dos picos del cuadro da LO MISMO que recalcularlos, cuadro a cuadro ----
+            {
+                RocolaOsNebulosasPicos con = new RocolaOsNebulosasPicos(), sin = new RocolaOsNebulosasPicos { Memoria = false };
+                RocolaOsNebulosasMusica mu2 = new RocolaOsNebulosasMusica(); Random rr = new Random(5);
+                float[] bandas = new float[8], al2 = new float[2], k2 = new float[2], cl2 = new float[2], alM2 = new float[2], kM3 = new float[2];
+                int distintos = 0, cuadros = 2400, reac2 = 2; float peorFactorDif = 0f; long tCon = 0, tSin = 0;
+                for (int fr = 0; fr < cuadros; fr++)
+                {
+                    // 0-299 callado; 300-799 con musica que se mueve; 800-1099 con la musica QUIETA (mismas bandas); 1100-1399 callado; la cancion cambia de color en 1500 (otra luma) y llega la
+                    // luna de sangre en 1800; en 2000 cambia el grado de reaccion; de 2100 a 2399 callado otra vez
+                    bool hay = (fr >= 300 && fr < 1100) || (fr >= 1400 && fr < 2100);
+                    bool quieta = fr >= 800 && fr < 1100;
+                    for (int b = 0; b < 8; b++) bandas[b] = !hay ? 0f : quieta ? 0.5f - 0.04f * b : (float)(0.2 + 0.7 * rr.NextDouble());
+                    mu2.Paso(hay ? bandas : null, hay, hay ? 0f : 1f, 1.0 / 60);
+                    uint c0 = fr < 1500 ? 0x4060FFu : 0xE0A030u, c1 = fr < 1500 ? 0x30C080u : 0x9030D0u;
+                    float rojo = fr >= 1800 ? 0.45f * 0.7f : 0f;
+                    cl2[0] = RocolaOsNebulosasCuenta.LumaDe(RocolaOsCieloNebulosas.AlRojo(RocolaOsCieloNebulosas.Tinte(c0), rojo)); cl2[1] = RocolaOsNebulosasCuenta.LumaDe(RocolaOsCieloNebulosas.AlRojo(RocolaOsCieloNebulosas.Tinte(c1), rojo));
+                    int reac = fr < 2000 ? 2 : 1; reac2 = reac;
+                    for (int l = 0; l < 2; l++) { float i, k; RocolaOsNebulosasCuenta.Capa(1f, l, mu2.W, mu2.Fz, mu2.Golpe, reac, 1f, out i, out k); al2[l] = RocolaOsNebulosasCuenta.Alfa(i); k2[l] = k; }
+                    float w0, w1, w2, w3; RocolaOsNebulosasCuenta.Pesos(al2, k2, cl2, out w0, out w1, out w2, out w3);
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    float s1 = con.Suma(m1, w0, w1, w2, w3); long t1 = System.Diagnostics.Stopwatch.GetTimestamp(); float s2 = sin.Suma(m1, w0, w1, w2, w3); long t2 = System.Diagnostics.Stopwatch.GetTimestamp(); float s3 = m1.Pico(w0, w1, w2, w3);
+                    tCon += t1 - t0; tSin += t2 - t1;
+                    for (int l = 0; l < 2; l++) { float iM, kM; RocolaOsNebulosasCuenta.Capa(1f, l, 1f, 0.75f, 0.6f, reac, 1f, out iM, out kM); alM2[l] = RocolaOsNebulosasCuenta.Alfa(iM); kM3[l] = kM; }
+                    RocolaOsNebulosasCuenta.Pesos(alM2, kM3, cl2, out w0, out w1, out w2, out w3);
+                    long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    float p1 = con.Mayor(m1, reac, cl2[0], cl2[1], w0, w1, w2, w3); long u1 = System.Diagnostics.Stopwatch.GetTimestamp(); float p2 = sin.Mayor(m1, reac, cl2[0], cl2[1], w0, w1, w2, w3); long u2 = System.Diagnostics.Stopwatch.GetTimestamp(); float p3 = m1.Pico(w0, w1, w2, w3);
+                    tCon += u1 - u0; tSin += u2 - u1;
+                    float f1 = RocolaOsNebulosasCuenta.Factor(p1, s1, 0.3f), f3 = RocolaOsNebulosasCuenta.Factor(p3, s3, 0.3f);
+                    if (BitConverter.SingleToInt32Bits(s1) != BitConverter.SingleToInt32Bits(s3) || BitConverter.SingleToInt32Bits(s2) != BitConverter.SingleToInt32Bits(s3)
+                        || BitConverter.SingleToInt32Bits(p1) != BitConverter.SingleToInt32Bits(p3) || BitConverter.SingleToInt32Bits(p2) != BitConverter.SingleToInt32Bits(p3)
+                        || BitConverter.SingleToInt32Bits(f1) != BitConverter.SingleToInt32Bits(f3)) distintos++;
+                    peorFactorDif = Math.Max(peorFactorDif, Math.Abs(f1 - f3));
+                }
+                Es(distintos == 0 && peorFactorDif == 0f, "(g) F6 el pico, el mayor golpe y el factor son identicos bit a bit con y sin la memoria en " + cuadros + " cuadros de una secuencia con musica inventada (callado, musica que se mueve, musica quieta, cambio de cancion, luna de sangre y cambio de reaccion)", distintos + " cuadros distintos");
+                Console.WriteLine("     las dos cuentas del pico por cuadro: sin la memoria " + (tSin * 1e6 / System.Diagnostics.Stopwatch.Frequency / cuadros).ToString("0.0", CultureInfo.InvariantCulture) + " us; con ella " + (tCon * 1e6 / System.Diagnostics.Stopwatch.Frequency / cuadros).ToString("0.0", CultureInfo.InvariantCulture) + " us (en esta maquina cargada y sin la rejilla caliente)");
+                Es(sin.Cuentas == 2L * cuadros && sin.Reusos == 0, "(g) F6 sin la memoria son 2 cuentas del pico por cuadro (como antes)", sin.Cuentas + " cuentas en " + cuadros + " cuadros");
+                Es(con.Cuentas < sin.Cuentas * 0.45 && con.Reusos > 0, "(g) F6 con la memoria son bastantes menos (el mayor golpe solo se rehace al cambiar la cancion, la luna o el grado; la suma solo si cambian los pesos)", con.Cuentas + " cuentas contra " + sin.Cuentas + "; " + con.Reusos + " reusadas");
+                // y los mapas nuevos invalidan la memoria
+                RocolaOsNebulosasMapas m4 = RocolaOsNebulosasMapas.Hornea(1024, 768);
+                long antesC = con.Cuentas; con.Suma(m4, 0.1f, 0.1f, 0.1f, 0.1f); con.Mayor(m4, reac2, cl2[0], cl2[1], 0.1f, 0.1f, 0.1f, 0.1f);
+                Es(con.Cuentas == antesC + 2, "(g) F6 con otros mapas (otra medida de pantalla) la memoria no vale: se vuelve a contar", (con.Cuentas - antesC) + " cuentas");
+                m4.Dispose();
+            }
+
             // ---- las capas en PNG ----
             if (a != null && a.Length > 0 && a[0].Length > 0) GuardaPng(a[0], m1);
             m1.Dispose(); m2.Dispose();

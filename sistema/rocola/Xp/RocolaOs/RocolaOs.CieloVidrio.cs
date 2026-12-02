@@ -173,7 +173,15 @@ namespace Rocola
             int zx = (int)Math.Floor(x), zy = (int)Math.Floor(y), zw = (int)Math.Ceiling(x + w) - zx, zh = (int)Math.Ceiling(y + h) - zy;
             IntPtr tex;
             if (!st.RocolaOsVidrioDesenfoca(ranura, zx, zy, zw, zh, AhoraMs(), RocolaOsVidrio.CadaMs, out tex))
-            { if (st.RocolaOsVidrioNoPuede) RocolaOsVidrio.SinDesenfoque = true; return false; }
+            {
+                if (st.RocolaOsVidrioNoPuede)
+                {
+                    // (2-12-2026, F7) un renglon en la bitacora con el motivo (antes no se sabia a distancia por que las piezas de vidrio quedaban como las de XP)
+                    if (!RocolaOsVidrio.SinDesenfoque) RocolaOs.Apunta("cielo", "vidrio: el desenfoque se da por imposible en esta sesion (" + st.RocolaOsVidrioMotivo + "); las piezas quedan como las de XP");
+                    RocolaOsVidrio.SinDesenfoque = true;
+                }
+                return false;
+            }
             // la zona entera SIN recortar es la que mide la textura (U, V de 0 a 1); el contorno que se dibuja se recorta con las coordenadas (VidrioVtx
             // sujeta U, V) y lo de fuera de la pantalla no se ve
             float fx0 = zx, fy0 = zy, zW = zw, zH = zh;

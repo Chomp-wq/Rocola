@@ -285,6 +285,36 @@ namespace Rocola
         internal static float LumaDe(uint rgb) { return (0.2126f * ((rgb >> 16) & 255) + 0.7152f * ((rgb >> 8) & 255) + 0.0722f * (rgb & 255)) / 255f; }
     }
 
+    // LOS DOS PICOS DE CADA CUADRO, CON MEMORIA (2-12-2026, F6; G1-03 de la revision). Pico es una cuenta pura de los mapas y de los cuatro pesos (un recorrido de la rejilla,
+    // unos 90 us a 1024x768, el doble a 1080p, el triple en la rocola), y Pinta la hacia dos veces por cuadro aunque casi nunca cambie:
+    //  - «suma» (con los pesos de ahora): si los cuatro pesos y los mapas son los del cuadro de antes (sin musica o con la musica quieta), es el mismo valor, bit a bit;
+    //  - «mayor» (el golpe fuerte que fija el factor): sus pesos salen de la reaccion y de la luma de los dos tintes y de constantes (fuerza 1, fz 0,75, golpe 0,6, sin calma),
+    //    asi que solo cambia si cambia alguno de ellos (la cancion, la luna de sangre, el mando) o los mapas.
+    // Lo que se calcula es lo mismo (la prueba compara con y sin la memoria cuadro a cuadro en una secuencia de musica inventada); solo se salta repetirlo.
+    internal sealed class RocolaOsNebulosasPicos
+    {
+        internal bool Memoria = true;   // (la prueba lo apaga para comparar)
+        internal long Cuentas, Reusos;
+        private bool memoSuma, memoMax; private RocolaOsNebulosasMapas memoMapas, memoMaxMapas;
+        private float memoW0, memoW1, memoW2, memoW3, memoSumaV, memoCl0, memoCl1, memoMaxV; private int memoReac;
+        internal float Suma(RocolaOsNebulosasMapas mapas, float w0, float w1, float w2, float w3)
+        {
+            if (Memoria && memoSuma && ReferenceEquals(memoMapas, mapas) && memoW0 == w0 && memoW1 == w1 && memoW2 == w2 && memoW3 == w3) { Reusos++; return memoSumaV; }
+            float v = mapas.Pico(w0, w1, w2, w3); Cuentas++;
+            memoSuma = true; memoMapas = mapas; memoW0 = w0; memoW1 = w1; memoW2 = w2; memoW3 = w3; memoSumaV = v;
+            return v;
+        }
+        // 'reac' y las lumas de los tintes son lo que decide los pesos w0..w3 del golpe fuerte (quien llama los saca de ellos)
+        internal float Mayor(RocolaOsNebulosasMapas mapas, int reac, float cl0, float cl1, float w0, float w1, float w2, float w3)
+        {
+            if (Memoria && memoMax && ReferenceEquals(memoMaxMapas, mapas) && memoReac == reac && memoCl0 == cl0 && memoCl1 == cl1) { Reusos++; return memoMaxV; }
+            float v = mapas.Pico(w0, w1, w2, w3); Cuentas++;
+            memoMax = true; memoMaxMapas = mapas; memoReac = reac; memoCl0 = cl0; memoCl1 = cl1; memoMaxV = v;
+            return v;
+        }
+        internal void Olvida() { memoSuma = memoMax = false; memoMapas = memoMaxMapas = null; }
+    }
+
     // LA MUSICA QUE SIGUEN (fz y golpe, de las ocho bandas de la aurora): sin tarjeta, la prueba la recorre
     internal sealed class RocolaOsNebulosasMusica
     {
@@ -360,6 +390,7 @@ namespace Rocola
         private readonly Tarjeta.Vtx[] quad = new Tarjeta.Vtx[6];
         // lo que dice vivo.txt y la prueba
         internal static string UltimoEstado = "";
+        private readonly RocolaOsNebulosasPicos picos = new RocolaOsNebulosasPicos();   // (2-12-2026, F6) los dos picos del cuadro, con memoria
 
         // ---------- antes del cuadro (fuera de Begin): hornear (hilo de fondo), subir y soltar ----------
         internal override void Prepara(GpuPanel p)
@@ -417,6 +448,7 @@ namespace Rocola
             if (mapas != null) { mapas.Dispose(); mapas = null; }
             RocolaOsNebulosasMapas r = listo; if (r != null) { listo = null; r.Dispose(); }
             entrada = 0f; msAvance = -1; UltimoEstado = "";
+            picos.Olvida();
         }
 
         // ---------- dentro del cuadro: la capa TrasNieblas ----------
@@ -450,12 +482,12 @@ namespace Rocola
                 al[l] = RocolaOsNebulosasCuenta.Alfa(i); kk[l] = k;
             }
             float w0, w1, w2, w3; RocolaOsNebulosasCuenta.Pesos(al, kk, cl, out w0, out w1, out w2, out w3);
-            float suma = mapas.Pico(w0, w1, w2, w3);
+            float suma = picos.Suma(mapas, w0, w1, w2, w3);
             // un golpe FUERTE de los de siempre con la fuerza al 100 % (fz 0,75 y golpe 0,6, con musica y sin calma): lo que fija el factor. (1-12-2026, al juntar: antes era el mayor golpe posible, fz y golpe en 1, y
             // el reposo quedaba a la mitad del brillo de la maqueta aprobada; los golpes que pasen de este se aplastan contra el tope cuadro a cuadro, como ya hacia Factor)
             for (int l = 0; l < 2; l++) { float iM, kM; RocolaOsNebulosasCuenta.Capa(1f, l, 1f, 0.75f, 0.6f, reac, 1f, out iM, out kM); alM[l] = RocolaOsNebulosasCuenta.Alfa(iM); kM2[l] = kM; }
             RocolaOsNebulosasCuenta.Pesos(alM, kM2, cl, out w0, out w1, out w2, out w3);
-            float picoMax = mapas.Pico(w0, w1, w2, w3);
+            float picoMax = picos.Mayor(mapas, reac, cl[0], cl[1], w0, w1, w2, w3);
             float cielo = RocolaOsNebulosasCuenta.CieloLuma(RocolaOsNebulosasCuenta.LumaDe(p.SkyTop), RocolaOsNebulosasCuenta.LumaDe(p.SkyMid), RocolaOsNebulosasCuenta.LumaDe(p.SkyBot));
             float topeLuma = RocolaOsNebulosasCuenta.TopeLuma(cielo), tope = RocolaOsNebulosasCuenta.Factor(picoMax, suma, topeLuma);
             // el sitio: el mapa ocupa de -margen a ancho+margen (y lo mismo arriba) y se mueve dentro de su margen

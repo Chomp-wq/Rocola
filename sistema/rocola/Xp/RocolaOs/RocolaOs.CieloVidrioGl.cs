@@ -38,6 +38,8 @@ namespace Rocola
         private bool rocolaOsVidrioSinSoporte;
         internal int RocolaOsVidrioHechos, RocolaOsVidrioReusados;   // (pruebas: cuantos desenfoques se hicieron y cuantos se reusaron)
         internal bool RocolaOsVidrioNoPuede { get { return rocolaOsVidrioSinSoporte; } }
+        internal static bool RocolaOsVidrioFases = true;   // (la prueba lo apaga para comparar con el reparto de antes)
+        internal string RocolaOsVidrioMotivo = "";   // (2-12-2026, F7) por que se dio por imposible el desenfoque: la bitacora lo apunta una vez (RocolaOs.CieloVidrio.cs)
 
         // el dibujo de un cuadrado con la textura puesta (X, Y y U, V a los cuatro vertices; el centro del punto en el entero: -0,5 a los bordes)
         private readonly Tarjeta.Vtx[] rocolaOsQuad = new Tarjeta.Vtx[6];
@@ -117,15 +119,16 @@ namespace Rocola
             if (w > 2 * fondoAncho || h > 2 * fondoAlto) return false;
             int hw = (w + 1) / 2, hh = (h + 1) / 2, qw = (hw + 1) / 2, qh = (hh + 1) / 2;
             RocolaOsRanura r = RocolaOsDaRanura(n, qw, qh);
-            if (r == null) { rocolaOsVidrioSinSoporte = true; return false; }
+            if (r == null) { rocolaOsVidrioSinSoporte = true; RocolaOsVidrioMotivo = "no hubo memoria de la tarjeta para las texturas de la ranura " + n + " (" + qw + "x" + qh + ")"; return false; }
             if (r.Hecha && r.ZX == x && r.ZY == y && r.ZW == w && r.ZH == h && ahoraMs - r.Ms >= 0 && ahoraMs - r.Ms < cadaMs)
             { RocolaOsVidrioReusados++; tex = (IntPtr)r.T0; return true; }
+            bool primera = !r.Hecha;
             // la mitad (compartida; se rehace si hace falta mas grande)
             if (rocolaOsMitadT == 0 || rocolaOsMitadW < hw || rocolaOsMitadH < hh)
             {
                 RocolaOsSueltaPar(ref rocolaOsMitadT, ref rocolaOsMitadF);
                 int mw = Math.Max(hw, (fondoAncho + 1) / 2), mh = Math.Max(hh, (fondoAlto + 1) / 2);
-                if (!RocolaOsTextura(ref rocolaOsMitadT, ref rocolaOsMitadF, mw, mh)) { rocolaOsVidrioSinSoporte = true; return false; }
+                if (!RocolaOsTextura(ref rocolaOsMitadT, ref rocolaOsMitadF, mw, mh)) { rocolaOsVidrioSinSoporte = true; RocolaOsVidrioMotivo = "no hubo memoria de la tarjeta para la textura de la mitad (" + mw + "x" + mh + ")"; return false; }
                 rocolaOsMitadW = mw; rocolaOsMitadH = mh;
             }
             // 1: fondo -> mitad. La zona entera al (0,0)-(hw,hh) de la mitad.
@@ -144,6 +147,12 @@ namespace Rocola
             Junta();
             PonDestino(fondoFbo, fondoAncho, fondoAlto);
             r.ZX = x; r.ZY = y; r.ZW = w; r.ZH = h; r.Ms = ahoraMs; r.Hecha = true;
+            // (2-12-2026, F7) LAS FASES REPARTIDAS: las piezas de vidrio nacen en el mismo cuadro (la ficha, la lista del disco, la franja, un aviso) y, con el mismo
+            // periodo, rehacian TODAS su desenfoque en el mismo cuadro de cada cuatro (y los otros tres, nada: un pico periodico de 3 o 4 piezas juntas, y en Mesa un
+            // cambio de framebuffer vacia la cola). La primera vez de cada ranura se hace como siempre y se le anota un reloj atrasado de (n mod 4)/4 del periodo: su
+            // siguiente desenfoque llega antes, y asi las cuatro quedan en cuadros distintos. El promedio no cambia (el mismo periodo), y lo de detras se ve a lo mas
+            // un cuarto de periodo (16 ms) mas viejo en una pieza que otra, como ya pasaba entre cuadros.
+            if (primera && RocolaOsVidrioFases) r.Ms = ahoraMs - (n & 3) * cadaMs / 4.0;
             RocolaOsVidrioHechos++;
             tex = (IntPtr)r.T0;
             return true;
@@ -172,6 +181,7 @@ namespace Rocola
             return Ok && gpu.RocolaOsVidrioDesenfoca(n, x, y, w, h, ahoraMs, cadaMs, out tex);
         }
         internal bool RocolaOsVidrioNoPuede { get { return gpu != null && gpu.RocolaOsVidrioNoPuede; } }
+        internal string RocolaOsVidrioMotivo { get { return gpu != null ? gpu.RocolaOsVidrioMotivo : ""; } }
     }
 }
 #endif
