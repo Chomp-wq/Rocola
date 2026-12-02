@@ -19,7 +19,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SX="$G/../spotify-xp"; CA="$G/../catalogo"
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3 redlenta}"
+partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3 redlenta medida}"
 W=${W:-/root/rocola-trabajo/fase11/sustitucion/prueba}
 API=${API:-/root/rocola-trabajo/fase11/sustitucion/api-falsa}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/sustitucion/falso}
@@ -176,15 +176,19 @@ if [[ " $partes " == *" isrc "* ]]; then
   # (27-11-2026, la sustituida suena con el nivel de tu MP3) con la medida de tu MP3, la primera vez se nivela con tu MP3 mas la mediana de lo que las
   # de Spotify se apartan de las suyas, y solo con 3 o mas parejas con las DOS medidas; las 5 sembradas son de otras rutas, sin medida de tu MP3 (la
   # mediana de las de Spotify, V2, solo vale para un MP3 aun sin medir): la primera vez queda «igual que tu MP3»
-  si "isrc: la primera vez, con el nivel de tu MP3 y sin medir lo de Spotify (las 5 sembradas no tienen medida de tu MP3)" contiene "$b" "(el nivel de tu MP3 +12.2 dB y lo de Spotify: sin medir: igual que tu MP3)"
-  si "isrc: se midio al limite (V1) y la forma salio la misma (C)" bash -c "grep -q '01 bolero.mp3: la de Spotify medida al limite' '$b' && grep -q '01 bolero.mp3: la forma -> misma' '$b'"
-  si "isrc: la segunda vez, con su medida y sin preguntar" bash -c "[ \$(grep -c 'la cadena de 01 bolero.mp3 con spotify:track:f440d032m1bo: nivelado .*Spotify: su medida)' '$b') = 1 ]"
-  si "isrc: la tabla: su renglon con el id, el ISRC, confirmada (1) y su medida" bash -c "par '$d' '01 bolero.mp3' | awk -F'\t' '\$4==\"f440d032m1bo\" && \$5==\"MXA112600001\" && \$8==1 && \$10!=\"-\" && \$12!=\"-\" {ok=1} END {exit !ok}'"
+  # (2-12-2026: puesta al dia con la cadena nueva. Esta escena corre SIN la medida de canciones -su lista de funciones no la nombra-: las dos
+  # veces la de Spotify sale «sin medir», con la ganancia fija estimada. La medida de la de Spotify, su guardado por id y la segunda vez «con su
+  # medida» se comprueban en la escena «medida», que la enciende como va en la rocola. Lo de V1 -«medida al limite», la medida en la tabla de
+  # parejas y la cuenta «medidas»- era de la cadena vieja.)
+  si "isrc: la primera vez, como sombra de tu MP3 en la cadena nueva y sin medir lo de Spotify (ganancia fija estimada)" bash -c "grep -qE 'A 01 bolero.mp3 \(desde Spotify\): ganancia [-+0-9.]+ dB \(sin medir' '$b'"
+  si "isrc: la forma salio la misma (C)" bash -c "grep -q '01 bolero.mp3: la forma -> misma' '$b'"
+  si "isrc: la segunda vez, otra vez por la cadena nueva y sin preguntar (una sola busqueda de su pareja)" bash -c "[ \$(grep -c 'A 01 bolero.mp3 (desde Spotify): ganancia ' '$b') = 2 ] && [ \$(grep -c '01 bolero.mp3 suena peor' '$b') = 1 ]"
+  si "isrc: la tabla: su renglon con el id, el ISRC y confirmada (1)" bash -c "par '$d' '01 bolero.mp3' | awk -F'\t' '\$4==\"f440d032m1bo\" && \$5==\"MXA112600001\" && \$8==1 {ok=1} END {exit !ok}'"
   si "isrc: la tabla solo lleva rutas, ids y numeros" solo_numeros "$d"
   si "isrc: lo mas sonado y las estadisticas son las de tu cancion (rocola_stats.txt la cuenta; nada de spotify:)" bash -c "grep -q '01 bolero.mp3' '$d/rocola_stats.txt' && ! grep -q 'spotify:' '$d/rocola_stats.txt'"
   si "isrc: ni cobrada ni devuelta como de Spotify (rocola_spotify.txt sin COBRADA ni DEVUELTA)" bash -c "! grep -qE 'COBRADA|DEVUELTA' '$d/rocola_spotify.txt'"
   si "isrc: ninguna tabla de lo aprendido de XP con «spotify:» (R7)" bash -c "! grep -rlsF 'spotify:' '$d' --include='rocola_*.txt' | grep -vE 'rocola_spotify.txt|rocola_os_bitacora.txt|rocola_error.txt|rocola_estado.txt' | grep -q ."
-  si "isrc: el estado: 2 desde Spotify, 1 confirmada, 1 medida, 0 al MP3" bash -c "[ '$(cal isrc desde_spotify)/$(cal isrc confirmadas)/$(cal isrc medidas)/$(cal isrc al_mp3)' = '2/1/1/0' ]"
+  si "isrc: el estado: 2 desde Spotify, 1 confirmada, 0 al MP3" bash -c "[ '$(cal isrc desde_spotify)/$(cal isrc confirmadas)/$(cal isrc al_mp3)' = '2/1/0' ]"
 fi
 
 # ---------------------------------------------------------------- titulo: sin ISRC, la regla 2 (y una buena no se toca)
@@ -199,7 +203,7 @@ if [[ " $partes " == *" titulo "* ]]; then
   si "titulo: la de su disco (con acento en Spotify), ni la del recopilatorio, ni la en vivo, ni la de otro artista" contiene "$b" "02 vals.mp3: pareja por titulo y artista -> spotify:track:f550d032m1va"
   si "titulo: se oyo la de su disco (550 Hz: $(oye "$f" 550) s) y nada de las otras (560/570/580: $(oye "$f" 560) $(oye "$f" 570) $(oye "$f" 580)) ni del MP3 (360: $(oye "$f" 360))" bash -c "python3 -c 'import sys; sys.exit(0 if 31.5 <= $(oye "$f" 550) <= 32.5 and $(oye "$f" 360) + $(oye "$f" 570) + $(oye "$f" 580) <= 0.1 else 1)'"
   si "titulo: la buena (320 kbps) suena como siempre (210 Hz: $(oye "$f" 210) s) y ni se busca (ni la de relleno: buenas=2)" bash -c "python3 -c 'import sys; sys.exit(0 if 9.5 <= $(oye "$f" 210) <= 10.5 else 1)' && ! grep -F '[calidad_spotify]' '$b' | grep -q '01 buena.mp3' && [ '$(cal titulo buenas)' = 2 ]"   # (2-12-2026: solo los renglones de la sustitucion; la cadena nueva nombra cada cancion al armarla)
-  si "titulo: la primera vez sin medidas de Spotify: igual que tu MP3 (27-11-2026: con el nivel de tu MP3)" contiene "$b" "lo de Spotify: sin medir: igual que tu MP3)"
+  si "titulo: la primera vez, como sombra de tu MP3 en la cadena nueva y sin medir lo de Spotify (2-12-2026: el renglon de la cadena nueva)" bash -c "grep -qE 'A 02 vals.mp3 \(desde Spotify\): ganancia [-+0-9.]+ dB \(sin medir' '$b'"
 fi
 
 # ---------------------------------------------------------------- sinpareja: suena el MP3 y no se vuelve a preguntar (en la sesion ni en la siguiente)
@@ -372,12 +376,15 @@ if [[ " $partes " == *" seguida "* ]]; then
   sec "seguida (la pista que sigue del mismo disco y empalma con musica: suena su MP3 por el relevo sin pausa de XP, sin hueco, aunque tenga pareja)"
   d=$(datos seguida); apifalsa seguida
   siembra "$d" "MP3:02 vals.mp3	0	0	f550d032m1va	-	32000	32000	1	1	-3	-5	-8	0.95	titulo"
-  abre seguida "$d" "7:67" "9:pon relleno.mp3;9.5:pon 01 bolero.mp3;10:pon 02 vals.mp3;75:mira;96:copia" 97 TERM $ROS
+  # (2-12-2026: con la medida de canciones encendida, como va en la rocola: sin la medida de la que suena no se sabe si la frontera es continua
+  # -RocolaOsCalidadFronteraContinua- y el vals se sustituia. Con ella el relleno, un tono puro a 320 kbps, sale en la ficha como «falso 320» y
+  # tambien se busca su pareja: son 2 peticiones y no 1.)
+  abre seguida "$d" "7:67" "9:pon relleno.mp3;9.5:pon 01 bolero.mp3;10:pon 02 vals.mp3;75:mira;96:copia" 97 TERM $ROS,medida_nueva
   fin; o="$W/seguida"; f="$o/frec.txt"; b=$(bit "$d")
   grep -F '[calidad_spotify]' "$b" | sed 's/^[0-9-]* [0-9:]*  /   /'; cuota seguida
   u440=$(ultimo "$f" 440); p360=$(primero "$f" 360)
   si "seguida: sale con 0" test "$(cat $o/salio)" = 0
-  si "seguida: el bolero (su pareja por ISRC, 1 peticion) suena desde Spotify (440 Hz: $(oye "$f" 440) s)" bash -c "[ $(v1 seguida) = 1 ] && grep -q 'suena desde Spotify: 01 bolero.mp3' '$b' && python3 -c 'import sys; sys.exit(0 if 31 <= $(oye "$f" 440) <= 33 else 1)'"
+  si "seguida: el bolero (su pareja por ISRC) suena desde Spotify (440 Hz: $(oye "$f" 440) s)" bash -c "[ $(v1 seguida) -le 2 ] && grep -q 'pareja por ISRC -> spotify:track:f440d032m1bo' '$b' && grep -q 'suena desde Spotify: 01 bolero.mp3' '$b' && python3 -c 'import sys; sys.exit(0 if 31 <= $(oye "$f" 440) <= 33 else 1)'"
   si "seguida: el vals, con pareja, suena de su MP3 (360 Hz: $(oye "$f" 360) s; 550: $(oye "$f" 550); lector=xp)" bash -c "! grep -q 'suena desde Spotify: 02 vals.mp3' '$b' && grep -q '^mira .*02 vals.mp3 .* lector=xp' '$(log seguida)' && python3 -c 'import sys; sys.exit(0 if $(oye "$f" 360) >= 30 and $(oye "$f" 550) <= 0.1 else 1)'"
   si "seguida: sin hueco entre las dos (${u440:-?} -> ${p360:-?})" entre "$(echo "${p360:-0} - ${u440:-0}" | bc)" -0.3 0.4
 fi
@@ -557,6 +564,27 @@ if [[ " $partes " == *" redlenta "* ]]; then
   si "redlenta: NO cuenta contra las parejas (columna 15 = 0 en las tres)" bash -c "for m in '07 mudo1.mp3' '08 mudo2.mp3' '09 mudo3.mp3'; do par '$d' \"\$m\" | awk -F'\t' '(\$15 + 0) == 0 {ok=1} END {exit !ok}' || exit 1; done"   # (sin tocar, el renglon no trae la columna 15: cuenta como 0)
   si "redlenta: el freno de las sustituciones si se pone y la 3.a suena de tu MP3 al instante" bash -c "[ \$(grep -c 'FRENO: 2 sustituciones seguidas no empezaron a sonar en 6 s' '$b') = 1 ] && ! grep -q 'suena desde Spotify: 09 mudo3.mp3' '$b' && [ -n '$p3' ] && [ -n '$u2' ] && python3 -c 'import sys; sys.exit(0 if $p3 - $u2 < 2.5 else 1)'"
   si "redlenta: el MP3 de cada una se oyo entero (10 s: $(oye "$f" 120) $(oye "$f" 160) $(oye "$f" 200))" bash -c "python3 -c 'import sys; sys.exit(0 if min($(oye "$f" 120), $(oye "$f" 160), $(oye "$f" 200)) >= 8.5 else 1)'"
+fi
+
+# ---------------------------------------------------------------- medida (2-12-2026): la medida de la sustituida, con la medida de canciones encendida
+# Como «isrc» (el bolero dos veces, desde Spotify), pero con medida_nueva en la lista, como va en la rocola. La primera vez la de Spotify aun no
+# tiene medida: suena con la de tu MP3. Al sonar entera, su medida se guarda POR SU ID en rocola_medida_nueva.txt (solo numeros; el renglon de tu
+# MP3 no se toca). La segunda vez suena con su medida. (La pregunta del 30-11-2026 -«la sustituida vuelve a salir sin medir la segunda vez»- era de
+# las escenas, que corrian con la medida apagada.)
+if [[ " $partes " == *" medida "* ]]; then
+  sec "medida (con la medida de canciones encendida: la sustituida, la 1.a vez con la medida de tu MP3; al sonar entera se guarda la suya; la 2.a, con su medida)"
+  d=$(datos medida); apifalsa medida
+  abre medida "$d" "7:67" "9:pon relleno.mp3;9.5:pon 01 bolero.mp3;45:mira;64:pon relleno.mp3;64.6:pon 01 bolero.mp3;90:mira;90.5:copia" 91 USR1 $ROS,medida_nueva
+  fin; o="$W/medida"; b=$(bit "$d"); t="$d/rocola_medida_nueva.txt"
+  grep -F '[cadena_nueva] A 01 bolero.mp3' "$b" | sed 's/^[0-9-]* [0-9:]*  /   /' | cut -c1-200
+  si "medida: sale con 0" test "$(cat $o/salio)" = 0
+  si "medida: las dos veces suena desde Spotify (2 «suena desde Spotify»; lector=spotify)" bash -c "[ \$(grep -c 'suena desde Spotify: 01 bolero.mp3' '$b') = 2 ] && grep -q '^mira .*01 bolero.mp3 .* lector=spotify' '$(log medida)'"
+  si "medida: la 1.a vez, con la medida de tu MP3 (la de Spotify aun sin medir)" bash -c "grep -qE 'A 01 bolero.mp3 \(desde Spotify\): ganancia [-+0-9.]+ dB \(la de Spotify sin medir: con la medida de tu MP3 \(' '$b'"
+  si "medida: al sonar entera, su medida queda por su id en rocola_medida_nueva.txt" bash -c "awk -F'\t' '\$1==\"A\" && \$2==\"spotify:track:f440d032m1bo\" && \$9+0 < -5 && \$9+0 > -40 {ok=1} END {exit !ok}' '$t'"
+  si "medida: y el renglon de tu MP3 sigue siendo el de tu archivo (uno solo, con su tamano)" bash -c "[ \$(awk -F'\t' 'index(\$2, \"01 bolero.mp3\") > 0 && \$3+0 > 0' '$t' | wc -l) = 1 ]"
+  si "medida: la 2.a vez, con su medida" bash -c "grep -qE 'A 01 bolero.mp3 \(desde Spotify\): ganancia [-+0-9.]+ dB \(medida ' '$b'"
+  si "medida: una sola vez con cada una (1.a estimada, 2.a medida)" bash -c "[ \$(grep -c 'A 01 bolero.mp3 (desde Spotify): ganancia ' '$b') = 2 ]"
+  si "medida: ninguna tabla de XP con «spotify:» (solo la medida nueva, la bitacora y lo de Spotify)" bash -c "! grep -rlsF 'spotify:' '$d' --include='rocola_*.txt' | grep -vE 'rocola_spotify|rocola_os_bitacora.txt|rocola_error.txt|rocola_estado.txt|rocola_medida_nueva.txt' | grep -q ."
 fi
 
 echo

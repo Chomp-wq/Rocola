@@ -388,7 +388,7 @@ for a,b,f in s:
 print('   orden:', o)
 sys.exit(0 if o[:4]==['XP','S440','XP','S550'] else 1)
 EOP
-  si "mezcla: con SIGUSR1 (se conserva el estado) rocola_stats.txt cuenta lo de XP y nada de Spotify (R6)" bash -c "grep -qs 'Cancion' '$d/rocola_stats.txt' && ! grep -qs 'spotify:' '$d/rocola_stats.txt'"
+  si "mezcla: con SIGUSR1 (se conserva el estado) rocola_stats.txt cuenta lo de XP y nada de Spotify (R6)" bash -c "[ \$(grep -cs 'Corta [12].mp3' '$d/rocola_stats.txt') = 2 ] && ! grep -qs 'spotify:' '$d/rocola_stats.txt'"   # (2-12-2026: las dos de XP son las cortas de datoscorta)
 fi
 
 # ---------------------------------------------------------------- celular: lo no pedido no suena ni se cobra; inactiva; sin sesion
