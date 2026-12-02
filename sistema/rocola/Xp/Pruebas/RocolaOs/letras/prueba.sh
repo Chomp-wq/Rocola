@@ -17,7 +17,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-orden apagado cero l3 tres genius choque sinllave suena}"
+escenas="${*:-orden apagado cero l3 tres genius choque sinllave cortada suena}"
 W=${W:-/root/rocola-trabajo/fase11/letras/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAT="$G/../catalogo"; SX="$G/../spotify-xp"
@@ -277,6 +277,12 @@ for e in $escenas; do
     si "sinllave: ni una peticion a Genius" test "$(grep -c '^/search' $o/falso/peticiones.txt)" = 0
     si "sinllave: la bitacora lo dice" contiene "$d/rocola_os_bitacora.txt" "sin la llave de Genius"
     si "sinllave: la letra de tus MP3 si (la 01 por «bajo lluvia avenida»), sin tarjetas de Genius" bash -c "[ $(lugar "$u1" "01 Lluvia Inventada") -ge 1 ] && ! echo '$u1' | grep -q noesta:" ;;
+  cortada)
+    # (2-12-2026, P9) rocola_letras_mp3.txt tras un apagon a media escritura: la ultima linea cortada no se da por buena y el archivo se corta ahi
+    d=$(datos $e spotify=0); mkdir -p "$W/$e"
+    ROCOLA_OS=1 ROCOLA_DATOS="$d" ROCOLA_PANTALLA=fuera:64x64 "${RX[@]}" --prueba-letras-cortada > "$W/$e/salida.txt" 2>&1
+    sed 's/^/   /' "$W/$e/salida.txt"
+    si "cortada: la orden --prueba-letras-cortada sin ningun MAL (6 comprobaciones)" bash -c "grep -q '^TODO BIEN' '$W/$e/salida.txt' && [ \$(grep -c '^BIEN' '$W/$e/salida.txt') = 6 ]" ;;
   suena)
     # LA LETRA DE LO QUE SUENA (letra_cielo, encendida de fabrica): se pide «amor de prueba» (21 s; el LRCLIB falso tiene su LRC de 10 versos,
     # uno cada 2 s) y suena por la tarjeta con reloj. El estado (/run/rocola-xp/letras/estado) se mira cada 0,5 s: sus versos avanzan

@@ -79,15 +79,55 @@ namespace Rocola
             }
         }
 
+        internal static int Cortadas;   // (cuantas veces se descarto una ultima linea cortada)
         private static string Ruta { get { return RocolaOs.Datos(Archivo); } }
+        // rocola-xp --prueba-letras-cortada: un archivo con tres renglones, el ultimo cortado a media escritura (sin salto de linea): se leen los dos
+        // buenos, el cortado se descarta y el archivo se queda sin el; y con el archivo bien acabado no se descarta nada (2-12-2026)
+        internal static int PruebaCortada(string[] a)
+        {
+            int mal = 0;
+            Action<string, bool> si = (q, ok) => { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + q); if (!ok) mal++; };
+            string r = Ruta;
+            File.WriteAllText(r, "/m/uno.mp3\t10\t100\talma luna sol\n/m/dos.mp3\t20\t200\tcielo mar\n/m/tres.mp3\t30\t300\tfuego vi", new UTF8Encoding(false));
+            porRuta.Clear(); Lee();
+            si("leidos: dos renglones buenos (hay " + porRuta.Count + ")", porRuta.Count == 2 && porRuta.ContainsKey("/m/uno.mp3") && porRuta.ContainsKey("/m/dos.mp3"));
+            si("el renglon cortado no se dio por bueno", !porRuta.ContainsKey("/m/tres.mp3"));
+            string despues = File.ReadAllText(r, Encoding.UTF8);
+            si("el archivo se corto en el ultimo salto de linea (el siguiente renglon no se pega al cortado)", despues.EndsWith("cielo mar\n", StringComparison.Ordinal) && despues.IndexOf("fuego", StringComparison.Ordinal) < 0);
+            si("se conto una cortada", Cortadas == 1);
+            File.WriteAllText(r, "/m/uno.mp3\t10\t100\talma luna sol\n/m/dos.mp3\t20\t200\tcielo mar\n", new UTF8Encoding(false));
+            porRuta.Clear(); Lee();
+            si("un archivo bien acabado: los dos renglones y nada descartado", porRuta.Count == 2 && Cortadas == 1);
+            File.WriteAllText(r, "/m/solo.mp3\t10\t100\talma lu", new UTF8Encoding(false));
+            porRuta.Clear(); Lee();
+            si("un archivo de un solo renglon cortado: queda vacio y nada se da por bueno", porRuta.Count == 0 && File.ReadAllText(r).Length == 0);
+            Console.WriteLine(mal == 0 ? "TODO BIEN" : "FALLAN: " + mal + " mal");
+            return mal == 0 ? 0 : 1;
+        }
         private static void Lee()
         {
             int lineas = 0;
             try
             {
                 if (!File.Exists(Ruta)) return;
-                foreach (string l in File.ReadAllLines(Ruta, Encoding.UTF8))
+                // (2-12-2026) UN APAGON A MEDIA ESCRITURA deja la ultima linea cortada (el archivo no acaba en salto de linea) y con 4 columnas o mas se
+                // daba por buena: esa cancion se quedaba para siempre con la mitad de sus palabras (mismos tamano y fecha: nunca se volvia a mirar). Si
+                // no acaba en salto de linea, la ultima linea se descarta (se vuelve a mirar ese MP3) y el archivo se corta ahi: si no, el siguiente
+                // renglon se pegaria a la linea cortada
+                string texto = File.ReadAllText(Ruta, Encoding.UTF8);
+                string[] todas = texto.Split('\n');   // (la ultima pieza es lo que sigue al ultimo salto: vacia si el archivo acabo bien, la cortada si no)
+                if (texto.Length > 0 && texto[texto.Length - 1] != '\n')
                 {
+                    int ult = texto.LastIndexOf('\n');
+                    string t0 = Ruta + ".nuevo";
+                    File.WriteAllText(t0, ult >= 0 ? texto.Substring(0, ult + 1) : "", new UTF8Encoding(false));
+                    File.Move(t0, Ruta, true);
+                    RocolaOs.Apunta("letras_mp3", Archivo + " acababa a medias (un corte de luz): se descarto su ultima linea y ese MP3 se vuelve a mirar");
+                    Interlocked.Increment(ref Cortadas);
+                }
+                for (int k = 0; k < todas.Length - 1; k++)
+                {
+                    string l = todas[k].TrimEnd('\r');
                     lineas++;
                     string[] c = l.Split('\t');
                     if (c.Length < 4) continue;
@@ -326,6 +366,7 @@ namespace Rocola
 #pragma warning restore CA2255
         internal static void RocolaOsRegistraLetras()
         {
+            RocolaOsOrdenes.Si("--prueba-letras-cortada", RocolaOsLetrasMp3.PruebaCortada);
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = "letras_mp3",
