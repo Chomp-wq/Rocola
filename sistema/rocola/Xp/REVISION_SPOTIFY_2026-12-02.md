@@ -125,7 +125,9 @@ describen; ninguno resultó falso. Lo que hay que saber:
   caducidad (búsquedas 14 días, discos 60), no 7.
 - Probados por fin los fallos de Spotify con el motor nuevo (401, 503 y 429: escena `fallos2`).
 - **No hecho (lista del dueño):** quitar solas las casillas a los 4-5 s, «Cargando…» en la ficha, el aviso de la llave rechazada.
-- **Sin escena propia:** la poda de la memoria (solo sus cuentas y una corrida con los topes bajados).
+- **La poda de la memoria** no tiene escena propia; comprobada por la sesión corriendo las escenas `pared dorado unida siempre espera` de
+  `catalogo` con los topes bajados (`ROCOLA_SPOTIFY_TOPE_MEMORIA=4`): la poda corrió dos veces (soltó 42 discos y 5 canciones) y las 60
+  comprobaciones siguieron bien, sin ninguna canción «sin registro».
 
 ## Paquete P: la pared con el catálogo, las letras y la ventana
 - **P1 = R3-02.** La letra de una canción de Spotify casi nunca se encuentra (`RocolaOsLetraLatido`, `DeLrclib`): (a) la duración que se
