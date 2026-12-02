@@ -337,3 +337,25 @@ mejora (menos silencios). Cuentas: `rocola-xp --prueba-calidad` (ahora 55 compro
   pareja a la vez no se leen entre sí: no es real. **D-3**: sin verificar a fondo (la cadena nueva prepara la medida en vivo con el aviso de que es una sombra, `RocolaOsMedidaVivoPrepara(..., sombra)`, pero no se siguió hasta dónde la guarda); queda para probarlo con una de verdad.
 
 No se tocó (lista del dueño): R3-03 (con qué volumen suena la primera vez una sustituida: hoy con la medida de tu MP3).
+
+### Al correr las baterías con todo junto (2-12-2026, la sesión)
+
+- **El freno cuenta también con Soloist «cargando» (la red lenta).** El núcleo pasa la pedida a «Suena» en cuanto Soloist dice que la tiene puesta
+  (`buffering`), así que en el corte de 6 s `noLlego` era falso y el freno (N3 c) no contaba nada: con la red lenta cada canción sustituible esperaba sus
+  6 s de silencio, una tras otra. Ahora `RocolaOsCalidad.NotaNoEmpezo` se llama SIEMPRE que se llega a los 6 s sin un solo sonido
+  (`RocolaOs.CalidadFuente.cs`): 2 seguidas en 5 min = 10 min con tus MP3 al instante. Lo de «Soloist sordo» y lo de la pareja no cambian (la red lenta no
+  cuenta para ninguno de los dos). Escena `redlenta` (`SOLOIST_FALSO_SOLO_CARGA=1`): las dos primeras vuelven a tu MP3 a los 6 s, sale «FRENO» una vez y
+  la tercera suena de tu MP3 sin esperar; ni «SORDO», ni reinicio pedido, ni fallo en las parejas.
+- **D-3, comprobado: la medida de la sustituida.** Escena nueva `medida` (con `medida_nueva` en la lista, como va en la rocola): la primera vez la
+  versión de Spotify aún no tiene medida y suena con la de tu MP3 («la de Spotify sin medir: con la medida de tu MP3»); al sonar entera su medida se
+  guarda POR SU ID (`A  spotify:track:…`) en `rocola_medida_nueva.txt` (solo números; el renglón de tu MP3 no se toca) y la segunda vez suena con su
+  medida. En la corrida: −1,9 dB estimada (salió a −14,5 LUFS: la de Spotify del falso es más fuerte que el MP3) y −5,3 dB medida.
+- **Las escenas que esperaban la cadena vieja, al día.** `isrc` y `titulo` miran el renglón de la cadena nueva («A … (desde Spotify): ganancia»); lo de
+  V1 («medida al límite», la medida en la tabla de parejas, la cuenta «medidas») se quitó. `seguida` corre con la medida de canciones encendida: sin la
+  medida de la que suena no se sabe si la frontera entre dos pistas es continua (`RocolaOsCalidadFronteraContinua`) y el vals se sustituía; con ella
+  suena de su MP3, sin hueco. `sinsesion` cuenta desde que se pide la canción (la salida nueva tiene la tarjeta abierta desde el arranque).
+- **OJO al escribir escenas:** con una LISTA de funciones en `ROCOLA_OS` solo van las nombradas y las del sonido que van «siempre» (`cadena_nueva`,
+  `salida_nueva`); `medida_nueva`, `copias` y `huecos_mide` NO, aunque en la rocola (`ROCOLA_OS=1`) van siempre. Una escena que dependa de la medida debe
+  nombrarla. Y con la medida encendida un tono puro a 320 kbps sale en la ficha como «falso 320» y se busca su pareja (una petición más).
+- Corrido con el programa final (JIT, 4 núcleos): `isrc titulo sinsesion seguida medida redlenta` 43 bien y 0 mal; `redlenta mudo nx fallo3 frena` 34 y 0.
+

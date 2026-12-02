@@ -238,6 +238,28 @@ se describen arriba; ninguno resultó falso. Además de lo pedido:
 - **Sin probar:** nada con el Soloist ni el Spotify de verdad, ni con el `curl` del sistema (`--proto`, `--max-filesize`, `-H @archivo`), ni
   en el A4.
 
+## Al correr las baterías con todo junto (2-12-2026, por la tarde)
+
+Con la máquina libre y el programa final. Lo que salió, mirado fallo por fallo:
+
+- **Un arreglo más en el programa: el freno con la red lenta** (`RocolaOs.CalidadFuente.cs`; `FASE11_sustitucion.md`, «Al correr las baterías»): si
+  Soloist tiene la canción puesta y «cargando» pero no llega a sonar, el corte de 6 s no contaba para el freno de las sustituciones y cada canción
+  sustituible esperaba sus 6 s de silencio. Ahora, tras 2 seguidas así, tus MP3 suenan al instante 10 minutos.
+- **La medida de la sustituida, comprobada** (escena nueva `medida` de `sustitucion`): la primera vez con la medida de tu MP3; al sonar entera se
+  guarda la suya por su id; la segunda, con su medida.
+- **Las escenas viejas de `spotify-xp`, al día** (fallaban desde que se rehicieron los datos de partida, el 23-11-2026, y desde que la salida nueva es la
+  única, el 28-11-2026; ninguna por el programa): `saltos.py` y la medida del chasquido de `arranque` leían lo sonado como 16 bits (va en S32_LE: una
+  fallaba siempre y la otra daba «bien» sin ver nada); `adelantoxp`, `adelantoreloj`, `adelantosilencio` y `mezcla` pedían con los botones una canción de
+  XP de 3,24 s que ya no existe (`datoscorta` pone delante un disco con dos cortas); `repetida` y `repetidad` (la regla de no repetir una de Spotify y tu
+  MP3 de la misma grabación) apuntaban a una carpeta, una duración y un sitio en la pared que cambiaron; `noche` usaba un molde de carpetas de dos niveles
+  (la mitad «xp» salía vacía) y pedía una de Spotify de 75 s con un id de 50 (su final caía dentro del tramo medido y parecía un «escalón»: la bajada de
+  las 22 h es suave y va a −0,054 dB por minuto, como debe); `diag` contaba dos veces el aviso de «una vez por sesión» por el resumen que N8 escribe al
+  cerrar. Con ellas: `dos frecuencia adelantoxp adelantoreloj mezcla noche repetida repetidad arranque diag fabrica`, 165 comprobaciones bien.
+- **La tarjeta de sonido de las pruebas se tragaba un corte** (no es de Spotify, pero de ahí salían muchos «0.00 s» de estas baterías con la máquina
+  cargada): `CADENA_NUEVA_salida.md`, «Retoque del 2-12-2026: la tarjeta atascada».
+- **Números** (JIT, 4 núcleos): `spotify-xp` entera, antes de poner al día las escenas, 328 bien y 44 mal (las 44, de las escenas de arriba);
+  `sustitucion` entera 167 y 13 (10 de escenas viejas y 3 del freno). Las dos enteras con todo ya corregido: `PENDIENTE.md` §3.
+
 ## Lo que NO se hace sin que el dueño lo elija (cambia lo que se ve o se oye)
 1. **El asistente todavía ofrece «La letra ♫ de Spotify»**, que ya no existe (R3-09): quitar esa opción de su menú (de 3 a 2).
 2. **Un disco del catálogo que Spotify no tiene** (R3-10): hoy la casilla desaparece tras el aviso; dejarla con un velo «No disponible».
