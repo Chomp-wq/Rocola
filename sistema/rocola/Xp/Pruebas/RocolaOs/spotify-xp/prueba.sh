@@ -1047,8 +1047,10 @@ if [[ " $partes " == *" diag "* ]]; then
   si "diag: la segunda dice el hueco desde que acabo la anterior" bash -c "grep -qE 'suena spotify:track:f550d006dj .*, hueco [0-9]+ ms desde que acabo la anterior' '$b'"
   si "diag: «acabo» dice los huecos a media cancion y los subdesbordes" bash -c "[ \$(grep -cE 'acabo spotify:track:f[45]{2}0d006d[ij] .*\[huecos a media cancion [0-9]+ ms, subdesbordes del anillo [0-9]+\]' '$b') = 2 ]"
   si "diag: el adelanto usado se apunta (con su cuenta)" bash -c "grep -qE 'play adelantado usado: spotify:track:f550d006dj .*usadas 1 de 1' '$b'"
-  si "diag: el evento raro se apunta UNA vez (mandado 2) y solo con los nombres de sus campos" bash -c "[ \$(grep -c 'evento que no se conoce: «zz_evento_raro» con los campos type,campo_a,campo_b' '$b') = 1 ]"
-  si "diag: el command_result con error, una vez (mandado 2)" bash -c "[ \$(grep -c 'Soloist contesto con error a «play»: fallo de prueba' '$b') = 1 ]"
+  # (2-12-2026, N8: al cerrarse la sesion un renglon mas dice cuantas veces fue, «×2 en la sesion»: la primera vez sigue apuntandose UNA vez)
+  si "diag: el evento raro se apunta UNA vez (mandado 2) y solo con los nombres de sus campos" bash -c "[ \$(grep -c 'evento que no se conoce: «zz_evento_raro» con los campos type,campo_a,campo_b (se apunta una vez por sesion)' '$b') = 1 ]"
+  si "diag: el command_result con error, una vez (mandado 2)" bash -c "[ \$(grep -c 'Soloist contesto con error a «play»: fallo de prueba (se apunta una vez por sesion)' '$b') = 1 ]"
+  si "diag: y al cerrarse, cuantas veces fue cada uno (×2 en la sesion)" bash -c "[ \$(grep -c '×2 en la sesion' '$b') = 2 ]"
   si "diag: set_shuffle una sola vez (al entrar la sesion: las opciones ya sabidas no se repiten antes de cada play)" bash -c "[ \$(grep -c 'set_shuffle' '$o/falso.txt') = 1 ]"
 fi
 
