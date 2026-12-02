@@ -159,12 +159,19 @@ namespace RocolaCasa
         internal string UltimoError = "";
         internal Buzon(Config cfg) { this.cfg = cfg; gh = new GitHub(cfg.Llave); }
 
-        internal static readonly string[] Ordenes = { "ping", "informe", "registros", "archivo", "buscar_actualizacion", "diagnostico", "reiniciar_programa", "reiniciar_equipo", "apagar", "cancelar", "llave_genius" };
+        internal static readonly string[] Ordenes = { "ping", "informe", "registros", "archivo", "buscar_actualizacion", "diagnostico", "reiniciar_programa", "reiniciar_equipo", "apagar", "cancelar", "llave_genius", "ajuste" };
 
         // Deja una orden en casa/ordenes.json (se guardan las ultimas 40). Devuelve su id, o null.
         internal async Task<string> Ordena(string orden, string arg)
         {
             if (Array.IndexOf(Ordenes, orden) < 0) { UltimoError = "orden desconocida: " + orden; return null; }
+            // (2-12-2026, paquete V) «ajuste» lleva «clave=valor» (valor vacio: el de fabrica): una sola linea corta; la rocola decide si la clave existe y si el valor vale
+            if (orden == "ajuste")
+            {
+                string av = (arg ?? "").Trim();
+                if (av.Length == 0 || av.Length > 300 || av.IndexOf('=') <= 0 || av.IndexOfAny(new[] { '\r', '\n', '\t', '\0' }) >= 0) { UltimoError = "ajuste: se espera una sola linea «clave=valor» (hasta 300 caracteres)"; return null; }
+                arg = av;
+            }
             var (texto, _) = await gh.ArchivoConSha(cfg.Buzon, "casa/ordenes.json");
             JsonArray l;
             try { l = texto != null ? (JsonNode.Parse(texto) as JsonArray ?? new JsonArray()) : new JsonArray(); } catch { l = new JsonArray(); }

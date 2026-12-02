@@ -64,6 +64,21 @@ namespace RocolaCasa
             if (err.Length > 0 && fase != "corriendo" && fase != "sin_programa") l.Add((JsonNode)V("aviso", "Spotify", "Ultimo problema del vigilante de Soloist: " + err));
         }
 
+        // (2-12-2026, paquete V) lo que la rocola dice de si misma: el arranque seguro y la falta de musica (los deja el lanzador en /run), y la biblioteca vacia
+        private static void Rocola(JsonNode e, JsonArray l)
+        {
+            JsonNode ro = e["rocola"];
+            if (ro == null) return;
+            string seguro = S(ro["modo_seguro"]).Trim(), sinMusica = S(ro["sin_musica"]).Trim();
+            if (seguro.Length > 0) l.Add((JsonNode)V("mal", "Arranque seguro", "La rocola se cayo varias veces seguidas y se abrio sin lo propio de Rocola OS (cielo, Spotify, buscador nuevo). Revisa rocola_error.txt y rocola.txt. " + seguro));
+            if (sinMusica.Length > 0) l.Add((JsonNode)V("mal", "Musica", "La rocola no encontro ninguna carpeta de musica. " + sinMusica));
+            if (S(ro["corriendo"]) != "si") return;
+            var vivo = Kv(S(ro["vivo"]));
+            // con la biblioteca ya armada (no mientras escanea) y ninguna cancion: abierta y muda
+            if (vivo.TryGetValue("biblioteca", out string b) && b == "listo" && vivo.TryGetValue("canciones", out string c) && I(c) == 0 && sinMusica.Length == 0)
+                l.Add((JsonNode)V("mal", "Musica", "La rocola esta abierta y no tiene ninguna cancion (¿falta el disco de la musica?)."));
+        }
+
         internal static JsonArray Veredictos(JsonObject r)
         {
             JsonArray l = new JsonArray();
@@ -82,25 +97,31 @@ namespace RocolaCasa
             int ultP = I(S(ver?["programa"]?["n"])), ultS = I(S(ver?["sistema"]?["n"]));
             if (e != null)
             {
-                int p = I(S(e["versiones"]?["programa"])), pn = I(S(e["versiones"]?["programa_nueva"])), s = I(S(e["versiones"]?["sistema"]));
-                string malas = S(e["versiones"]?["programa_malas"]);
-                if (ultP < 0) l.Add((JsonNode)V("aviso", "Programa", "Tiene la version " + p + " (no se pudo ver la ultima publicada)."));
-                else if (p >= ultP) l.Add((JsonNode)V("ok", "Programa", "Al dia: version " + p + "."));
-                else if (pn == ultP) l.Add((JsonNode)V("aviso", "Programa", "La " + ultP + " ya esta bajada; se pone sola cuando la rocola este libre (tiene la " + p + "). Para ponerla ya: Ordenes -> reiniciar el programa ya."));
-                else if ((" " + malas + " ").Contains(" " + ultP + " ")) l.Add((JsonNode)V("mal", "Programa", "La " + ultP + " se aparto como mala (no arranco en la rocola). Sigue con la " + p + ". Revisa los errores y rocola.txt."));
-                else l.Add((JsonNode)V("aviso", "Programa", "Tiene la " + p + "; la ultima es la " + ultP + ". La buscara en su revision (cada hora) o al momento con «Buscar actualizacion»."));
+                int p = I(S(e["versiones"]?["programa"])), s = I(S(e["versiones"]?["sistema"]));
+                // (2-12-2026, G3-02) el canal del programa esta apagado desde el 14-11-2026: rocola-xp llega con el sistema; ya no se compara con «programa-N»
+                if (p >= 0) l.Add((JsonNode)V("ok", "Programa", "Version " + p + " (llega junto con el sistema)."));
                 if (ultS >= 0 && s >= 0)
                 {
-                    string prueba = S(e["versiones"]?["sistema_en_prueba"]), pend = S(e["versiones"]?["reinicio_pendiente"]);
-                    if (s >= ultS) l.Add((JsonNode)V("ok", "Sistema", "Al dia: sistema " + s + (prueba == "si" ? " (en prueba: se confirma a los 3 min)" : "") + "."));
-                    else if (pend.Contains("sistema")) l.Add((JsonNode)V("aviso", "Sistema", "El sistema " + ultS + " ya esta bajado: se reinicia cuando la rocola este libre (tiene el " + s + ")."));
+                    string prueba = S(e["versiones"]?["sistema_en_prueba"]), pend = S(e["versiones"]?["reinicio_pendiente"]), malas = S(e["versiones"]?["sistema_malas"]);
+                    if ((" " + malas.Replace('\n', ' ') + " ").Contains(" " + ultS + " ") || (" " + malas.Replace('\n', ' ') + " ").Contains(" sistema-" + ultS + " "))
+                        l.Add((JsonNode)V("mal", "Sistema", "El sistema " + ultS + " no arranco bien y la rocola volvio al " + s + ": no se vuelve a bajar solo. Revisa los registros (sistema.txt) o espera uno nuevo."));
+                    else if (s >= ultS) l.Add((JsonNode)V("ok", "Sistema", "Al dia: sistema " + s + (prueba == "si" ? " (en prueba: se confirma a los 3 min)" : "") + "."));
+                    else if (pend.Contains("sistema")) l.Add((JsonNode)V("aviso", "Sistema", "El sistema " + ultS + " ya esta bajado: se pone cuando la rocola se reinicie (tiene el " + s + ")."));
                     else l.Add((JsonNode)V("aviso", "Sistema", "Tiene el sistema " + s + "; el ultimo es el " + ultS + ". Se baja en su revision (cada hora) o con «Buscar actualizacion»."));
                 }
                 string act = S(e["actualizacion"]?["estado"]);
                 if (act.Length > 0) l.Add((JsonNode)V(act.Contains("no ") || act.Contains("falta") || act.Contains("sin internet") ? "aviso" : "ok", "Actualizacion", act));
+                // (2-12-2026, G3-02) el disco de la musica marcado «sin revisar» (un apagon lo dejo asi: no se instala nada nuevo hasta revisarlo con Windows XP)
+                if (S(e["equipo"]?["disco_rocola"]).Contains("SIN REVISAR"))
+                    l.Add((JsonNode)V("mal", "Disco", "El disco de la musica quedo SIN REVISAR por un apagon: prende en Windows XP y deja que lo revise (no toques botones). Mientras, no se instalan versiones nuevas."));
+                // (2-12-2026, G3-02) los datos de la rocola (la imagen de 512 MB) casi llenos
+                int libresMb = I(S(e["equipo"]?["datos_libres_mb"]));
+                if (libresMb >= 0 && libresMb < 64) l.Add((JsonNode)V("mal", "Datos", "Los datos de la rocola casi no tienen espacio (" + libresMb + " MB libres): se pueden perder ajustes y bitacoras. Mira Archivos -> Papelera."));
                 if (S(e["rocola"]?["corriendo"]) != "si") l.Add((JsonNode)V("mal", "Rocola", "El programa de la rocola no esta corriendo (¿se esta reiniciando o se cae al arrancar?). Mira Registros -> rocola.txt."));
-                int nerr = I(S(e["errores"]?["total_lineas"]));
-                if (nerr > 0) l.Add((JsonNode)V("aviso", "Errores", nerr + " lineas en rocola_error.txt. Mira la pestaña Errores."));
+                // (2-12-2026, G3-02) los de las ultimas 24 horas, no el archivo entero (que nunca baja de cero)
+                int nerr = I(S(e["errores"]?["ultimas_24h"]));
+                if (nerr > 0) l.Add((JsonNode)V("aviso", "Errores", nerr + " errores en las ultimas 24 horas (rocola_error.txt). Mira la pestaña Errores."));
+                Rocola(e, l);
                 int temp = I(S(e["equipo"]?["temperatura_c"]));
                 if (temp >= 75) l.Add((JsonNode)V("mal", "Equipo", "Temperatura alta: " + temp + " °C."));
                 Spotify(e, l);

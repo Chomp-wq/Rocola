@@ -9,7 +9,8 @@ abre el **tablero** en el navegador (solo se puede abrir desde esa misma computa
 - **Resumen**: si la rocola está en línea (y desde cuándo no escribe), si la actualización ya está (versión en la rocola contra la
   última publicada, si ya la bajó y si se pone sola), si el programa corre, los errores, las compilaciones de GitHub en curso o
   fallidas, lo que suena, la cola y los créditos, el equipo (carga, temperatura, memoria, discos), la red (IP, MAC, Wake on LAN),
-  Spotify, el núcleo (dmesg) y los discos de música.
+  Spotify, el núcleo (dmesg) y los discos de música. Avisa en rojo de lo que importa: un sistema que falló y volvió al anterior, el disco
+  de la música sin revisar, los datos casi llenos (menos de 64 MB), la rocola abierta sin canciones, el arranque seguro y los errores de las últimas 24 horas.
 - **Errores**: los últimos y los que más se repiten (agrupados sin la hora ni los números); traer `rocola_error.txt` entero.
 - **Registros**: todas las bitácoras de la rocola (lo último de cada una, hasta 256 KB), con buscador y «solo errores».
 - **Archivos**: pedir un archivo entero de los datos (las bitácoras y las tablas: sonoridad, EQ, lo más sonado, la bitácora del billar,
@@ -17,10 +18,12 @@ abre el **tablero** en el navegador (solo se puede abrir desde esa misma computa
 - **Actualizaciones**: versiones, compilar el programa o el sistema en GitHub, «Buscar actualización ahora» y «Poner la versión
   nueva ya».
 - **Órdenes**: ping, estado, registros, archivo, buscar actualización, diagnóstico completo de la pantalla (cuando la rocola esté
-  libre), reiniciar el programa o el equipo (cuando esté libre, o «ya»), con lo que contestó la rocola.
+  libre), reiniciar el programa o el equipo (cuando esté libre, o «ya»), y **cambiar un ajuste** de Rocola OS (`ajuste clave=valor`: la rocola lo
+  valida, lo aplica y lo guarda al momento; nunca llaves), con lo que contestó la rocola. «Cuando esté libre» es la regla de la rocola
+  (`libre=1` en lo que pasa ahora: sin música, sin cola, créditos en 0 y 10 minutos sin botones) y espera hasta 6 horas.
 - **Encender y apagar**: si está prendida, «despertar» la hace buscar actualización al momento; si está apagada, manda el paquete
-  mágico de Wake on LAN al router del bar (si el router lo reenvía). Y **apagarla** al terminar de trabajar: «cuando esté libre» (nada
-  sonando ni en la cola, 2 minutos sin botones) o «ya»; los créditos y la cola se guardan y vuelven al prender. «Cancelar lo pendiente»
+  mágico de Wake on LAN al router del bar (si el router lo reenvía). Y **apagarla** al terminar de trabajar: «cuando esté libre» (libre=1, como arriba)
+  o «ya»; apagar es como el botón de encendido: los créditos y la cola del día se borran. «Cancelar lo pendiente»
   quita un apagado o reinicio que aún espera.
 - En la terminal: `rocola-casa --estado` (lo esencial) y `rocola-casa --orden buscar_actualizacion` (cualquier orden).
 

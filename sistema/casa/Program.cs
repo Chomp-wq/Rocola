@@ -5,7 +5,7 @@
 //   rocola-casa                  abre el tablero en el navegador (un servidor solo para esta computadora: 127.0.0.1)
 //   rocola-casa --estado         lo esencial, en la terminal
 //   rocola-casa --orden ORDEN [ARG]   deja una orden a la rocola (ping, informe, registros, archivo NOMBRE, buscar_actualizacion,
-//                                diagnostico, reiniciar_programa [ya], reiniciar_equipo [ya])
+//                                diagnostico, reiniciar_programa [ya], reiniciar_equipo [ya], ajuste CLAVE=VALOR)
 //   rocola-casa --sin-navegador  el tablero sin abrir el navegador (para abrirlo a mano: lo dice la terminal)
 // La configuracion (la llave de GitHub, los repositorios, el encendido remoto) va en ~/.config/rocola-casa/config.json (Linux) o
 // %APPDATA%\RocolaCasa\config.json (Windows); lo que se baja, en ~/RocolaCasa.

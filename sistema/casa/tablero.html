@@ -119,6 +119,10 @@ th{color:var(--tenue);font-weight:500}
     <div class="fila"><select id="ordSel"></select><input id="ordArg" placeholder="argumento (archivo, «ya»...)"><button class="b" onclick="orden(document.getElementById('ordSel').value,document.getElementById('ordArg').value)">Mandar</button></div>
     <div class="tenue">La rocola lee el buzón cada minuto.</div>
   </div>
+  <div class="tarjeta" style="margin-top:14px"><h3>Cambiar un ajuste de la rocola</h3>
+    <div class="fila"><input id="ajClave" placeholder="clave (por ejemplo pared_paginas)" style="flex:1"><input id="ajValor" placeholder="valor (vacío: el de fábrica)" style="flex:1"><button class="b" onclick="ajusta()">Mandar</button></div>
+    <div class="tenue">Solo los ajustes de Rocola OS (rocola_os.txt); la rocola contesta si la clave existe y si el valor vale (si te equivocas de clave, dice cuáles hay). Nunca llaves. Se aplica y se guarda al momento; algunos valen hasta reiniciar el programa y lo dice.</div>
+  </div>
   <div class="tarjeta" style="margin-top:14px"><h3>Historial</h3><table id="ordTabla"></table></div>
 </section>
 
@@ -132,7 +136,7 @@ th{color:var(--tenue);font-weight:500}
       <div class="kv" id="wolDatos"></div>
       <button class="b" onclick="despierta()">Mandar el paquete mágico</button></div>
     <div class="tarjeta"><h3>Apagarla al terminar</h3>
-      <p>«Cuando esté libre» espera a que no suene nada, no haya nada en la cola y nadie la toque en 2 minutos. «Ya» la apaga al momento, aunque esté sonando. Los créditos y la cola se guardan y vuelven al prender.</p>
+      <p>«Cuando esté libre» espera (hasta 6 horas) a que no suene nada, no haya nada en la cola, no queden créditos y nadie la toque en 10 minutos (la misma regla con la que la rocola cambia de día). «Ya» la apaga al momento, aunque esté sonando. Apagar es como el botón de encendido: los créditos y la cola del día se borran.</p>
       <p class="tenue">Para volver a prenderla: el botón de la rocola, o el encendido remoto de aquí arriba (la tarjeta de red sigue escuchando apagada).</p>
       <div class="tenue" id="apagaPend"></div>
       <button class="b" onclick="if(confirm('¿Apagar la rocola cuando esté libre?'))orden('apagar')">Apagar cuando esté libre</button>
@@ -191,6 +195,7 @@ async function orden(o,a){const r=await api("/api/orden",{orden:o,arg:a||""});if
 async function compila(c){if(!confirm("¿Compilar el "+c+" en GitHub? Gasta minutos de Actions ("+(c=="sistema"?"cerca de una hora":"unos 5")+")."))return;const r=await api("/api/compila",{cual:c});aviso(r.ok?r.texto:"No se pudo: "+r.error);setTimeout(carga,8000)}
 async function despierta(){const mac=T&&T.estado&&T.estado.red?T.estado.red.mac:"";const r=await api("/api/despierta",{mac});aviso(r.ok?r.texto:"No se pudo: "+r.error)}
 async function guarda(n){const r=await api("/api/guarda",{nombre:n});aviso(r.ok?r.texto:"No se pudo: "+r.error)}
+function ajusta(){const k=$("ajClave").value.trim().toLowerCase(),v=$("ajValor").value.trim();if(!/^[a-z0-9_.-]+$/.test(k)){aviso("Escribe la clave del ajuste (minúsculas, cifras y _)");return}if(/key|llave|token|secret|password/.test(k)){aviso("Las llaves no se cambian desde aquí");return}orden("ajuste",k+"="+v);$("ajValor").value=""}
 function traerArchivo(n){if(!n)return;orden("archivo",n.trim());aviso("Pedido «"+n+"»: en un minuto o dos aparece en Archivos.")}
 
 async function carga(){
