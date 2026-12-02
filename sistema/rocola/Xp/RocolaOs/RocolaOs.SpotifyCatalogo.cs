@@ -87,6 +87,7 @@ namespace Rocola
             RocolaOs.Apunta("spotify_catalogo", "encendido: la API web con la app del dueno (" + (RocolaOsSpotifyCatalogoApi.HayLlave ? "con llave" : "SIN llave: " + RocolaOsSpotifyCatalogoApi.Archivo + " sin client_id o client_secret")
                 + (RocolaOsSpotifyCatalogoApi.HayCuenta ? ", con la cuenta" : ", sin la cuenta") + ")");
             RocolaOsSpotifyCatalogoApi.PideEstado();   // (lo escribe el hilo del catalogo: en la pantalla, nada de archivos)
+            RocolaOsSpotifyAprendeNombres.ArrancaDeDisco();   // (buscador nuevo, B8) lo que Spotify contesto los ultimos dias y esta en el disco, al diccionario (hilo de fondo, una vez)
         }
         private static bool RocolaOsEsSpotify(Album a) { return a != null && a.Folder != null && a.Folder.StartsWith(RocolaOsSpotifyCarpeta, StringComparison.Ordinal); }
         // (rapido-spotify) EN EL LATIDO DEL NUCLEO (cada segundo, en la pantalla): al abrirse el buscador, calentar la llave y las conexiones
@@ -184,6 +185,10 @@ namespace Rocola
         private List<SearchItem> RocolaOsSpotifyCatalogoResultados(string consulta, List<SearchItem> res)
         {
             if (!RocolaOsSpotifyCatalogoVa) return res;
+            // (buscador nuevo, 1-12-2026) con el motor nuevo mandando: lo del disco al instante, Spotify a los 400 ms y ya corregido, casillas reservadas y un solo
+            // orden (RocolaOs.BuscadorEspera.cs). Si no manda (apagado, o su indice aun no esta listo), todo lo de abajo, como antes
+            if (RocolaOsSpBuscadorNuevoManda()) return RocolaOsSpotifyResultados2(consulta, res);
+            rocolaOsSpNuevo = false; RocolaOsSpPonReservando(false);
             string q = RocolaOsSpotifyCatalogoClave(consulta);
             rocolaOsSpXp = res; rocolaOsSpConsulta = q; rocolaOsSpEscrito = consulta;
             rocolaOsSpEspera = false; rocolaOsSpGen++;
@@ -240,6 +245,7 @@ namespace Rocola
             {
                 int n = m.IndexOf(antes[searchOverlay.SelResult]);
                 if (n >= 0) searchOverlay.SelResult = n;
+                else if (searchOverlay.SelResult >= m.Count) searchOverlay.SelResult = Math.Max(0, m.Count - 1);   // (una casilla reservada que se fue: en su sitio queda lo que llego, o lo ultimo si ya no hay tantas)
             }
             searchOverlay.Results = m;
             CuentaResultados(rocolaOsSpEscrito, cuenta);
@@ -263,6 +269,12 @@ namespace Rocola
         }
         private void RocolaOsSpotifyCatalogoLlegoBusqueda(string q, RocolaOsSpotifyCatalogoBusqueda b, string error)
         {
+            if (rocolaOsSpNuevo)   // (buscador nuevo: RocolaOs.BuscadorEspera.cs) las casillas reservadas se llenan, o se van si Spotify fallo
+            {
+                if (b == null && error != null && error != "sin_llave" && error != RocolaOsSpotifyCatalogoApi.ErrorSinRedEspera) RocolaOsSpotifyCatalogoApi.ApuntaCallado("busqueda sin respuesta: " + error);
+                RocolaOsSpLlego2(q, b, error);
+                return;
+            }
             if (b == null)
             {
                 // (sin red, la API caida o frenando, esto saldria en cada cosa escrita: el mismo renglon, una vez cada 10 minutos)
@@ -363,6 +375,7 @@ namespace Rocola
             // (23-11-2026, el dueno: «siempre si se escoge la opcion de artista o album en el buscador, se abra ya sea una pared de discos
             // temporal, o el disco dentro del buscador») un artista tuyo: SIEMPRE una pared del buscador (la unida si Spotify lo tiene, si no
             // solo con tus discos); un disco tuyo: dentro del buscador (REGRESAR vuelve a el). Nunca la pared de verdad.
+            if (RocolaOsEsEspera(it)) return true;   // (buscador nuevo) una casilla «Buscando en Spotify» no hace nada al pulsarla
             if (it != null && (RocolaOsSpotifyArtistaTuyoElige(it) || RocolaOsSpotifyDiscoTuyoElige(it))) return true;
             if (it == null || !RocolaOsEsSpotify(it.AlbumRef) || !RocolaOsSpotifyCatalogoVa) return false;
             MarkSearchActivity();

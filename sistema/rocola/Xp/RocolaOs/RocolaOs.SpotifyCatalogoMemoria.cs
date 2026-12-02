@@ -45,7 +45,7 @@ namespace Rocola
         {
             switch (tipo)
             {
-                case TBusqueda: return 12;
+                case TBusqueda: return RocolaOsBuscador2.Activa ? 7 * 24 : 12;   // (buscador nuevo, 1-12-2026: 7 dias, con la clave del texto ya corregido)
                 case RocolaOsSpotifyCatalogoApi.ParedTodos: return 12;
                 case RocolaOsSpotifyCatalogoApi.ParedCanciones: return 48;
                 case RocolaOsSpotifyCatalogoApi.ParedArtista: return 72;
@@ -222,7 +222,10 @@ namespace Rocola
         internal static RocolaOsSpotifyCatalogoBusqueda Busqueda(string clave, string consulta, bool viejo)
         {
             List<string[]> ls = Lee(TBusqueda, clave, viejo);
-            if (ls == null) return null;
+            return ls == null ? null : BusquedaDe(ls, consulta);
+        }
+        private static RocolaOsSpotifyCatalogoBusqueda BusquedaDe(List<string[]> ls, string consulta)
+        {
             RocolaOsSpotifyCatalogoBusqueda b = new RocolaOsSpotifyCatalogoBusqueda { Consulta = consulta };
             foreach (string[] f in ls)
             {
@@ -231,6 +234,46 @@ namespace Rocola
                 else if (f[0] == "a" && f.Length >= 5 && f[1].Length > 0) b.Artistas.Add(new RocolaOsSpotifyCatalogoArtista { Id = f[1], Uri = f[2], Nombre = f[3], PortadaUrl = NuloSiVacio(f[4]) });
             }
             return b;
+        }
+        // (buscador nuevo, B8; en un hilo de fondo, al arrancar) LAS BUSQUEDAS GUARDADAS Y AUN VIGENTES, las mas nuevas primero, hasta `max`: cada una con
+        // la consulta con que se pidio (la clave de su primera linea). Solo lee: no cuenta aciertos, no borra, no toca lo demas. Sin disco aparte, nada.
+        internal static List<RocolaOsSpotifyCatalogoBusqueda> BusquedasGuardadas(int max)
+        {
+            List<RocolaOsSpotifyCatalogoBusqueda> r = new List<RocolaOsSpotifyCatalogoBusqueda>();
+            try
+            {
+                if (!DatosGrandes.EnDiscoAparte) return r;
+                string carpeta = DatosGrandes.Ruta(Subcarpeta);
+                if (!Directory.Exists(carpeta)) return r;
+                List<FileInfo> l = new List<FileInfo>();
+                DateTime ya = DateTime.UtcNow; double vale = CaducaHoras(TBusqueda);
+                foreach (FileInfo fi in new DirectoryInfo(carpeta).GetFiles(TBusqueda + "-*.txt"))
+                    if ((ya - fi.LastWriteTimeUtc).TotalHours <= vale) l.Add(fi);
+                l.Sort((a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+                for (int i = 0; i < l.Count && r.Count < max; i++)
+                {
+                    string[] ls;
+                    try { ls = File.ReadAllLines(l[i].FullName, Encoding.UTF8); } catch { continue; }
+                    // el mismo cierre que Lee: «v1<TAB>clave» al principio y «fin<TAB>N» al final con las lineas de en medio
+                    int cierre;
+                    if (ls.Length < 3 || !ls[0].StartsWith("v1\t", StringComparison.Ordinal) || !ls[ls.Length - 1].StartsWith("fin\t", StringComparison.Ordinal)
+                        || !int.TryParse(ls[ls.Length - 1].Substring(4), NumberStyles.Integer, CultureInfo.InvariantCulture, out cierre) || cierre != ls.Length - 2) continue;
+                    string clave = Des(ls[0].Substring(3));
+                    List<string[]> cuerpo = new List<string[]>(ls.Length);
+                    for (int k = 1; k < ls.Length - 1; k++)
+                    {
+                        if (ls[k].Length == 0) continue;
+                        string[] f = ls[k].Split('\t');
+                        for (int q = 0; q < f.Length; q++) f[q] = Des(f[q]);
+                        cuerpo.Add(f);
+                    }
+                    RocolaOsSpotifyCatalogoBusqueda b = BusquedaDe(cuerpo, clave);
+                    b.Tomada = Environment.TickCount64 - (long)((ya - l[i].LastWriteTimeUtc).TotalMilliseconds);
+                    r.Add(b);
+                }
+            }
+            catch (Exception ex) { RocolaOs.Apunta("spotify_catalogo", "memoria en disco: no se pudieron leer las busquedas guardadas (" + ex.GetType().Name + ")"); }
+            return r;
         }
         internal static void GuardaDisco(string id, RocolaOsSpotifyCatalogoDisco d)
         {

@@ -73,6 +73,7 @@ namespace Rocola
     internal sealed class RocolaOsSpotifyCatalogoBusqueda
     {
         internal string Consulta;
+        internal long Tomada = Environment.TickCount64;   // (buscador nuevo, 1-12-2026) cuando se contesto o se leyo: lo de memoria vale 7 dias (BuscaYa)
         internal List<RocolaOsSpotifyCatalogoCancion> Canciones = new List<RocolaOsSpotifyCatalogoCancion>();
         internal List<RocolaOsSpotifyCatalogoDisco> Discos = new List<RocolaOsSpotifyCatalogoDisco>();
         internal List<RocolaOsSpotifyCatalogoArtista> Artistas = new List<RocolaOsSpotifyCatalogoArtista>();
@@ -85,6 +86,11 @@ namespace Rocola
         // palabra tecleada a ritmo normal (150-250 ms entre letras) o con una pausa corta son UNA busqueda, no tres o cuatro. Lo que ya se sabe
         // (memoria o disco: RocolaOs.SpotifyCatalogoMemoria.cs) no espera nada.
         internal const int EsperaBusquedaMs = 650;
+        // (buscador nuevo, 1-12-2026, B7) con la funcion buscador2: a Spotify se le pregunta a los 400 ms de la ULTIMA tecla (y con lo escrito ya corregido:
+        // RocolaOs.BuscadorEspera.cs), no a los 220 + 650 ms de antes; y lo contestado vale 7 dias, en memoria y en el disco (RocolaOs.SpotifyCatalogoMemoria.cs)
+        internal const int EsperaBuscadorNuevoMs = 400;
+        private static long ultimaBusquedaTeclaMs = -1;
+        internal static readonly long VidaBusquedaNuevaMs = 7L * 24 * 3600 * 1000;
         internal const int ReintentoCuentaMs = 30000;
         internal const int PorPaginaPared = 10;      // lo que da Spotify por peticion (el tope de hoy en search y artists/{id}/albums)
         internal const int TopeTodos = 1000;         // search: offset de 0 a 1000 (documentacion de search del 14-11-2026)
@@ -99,6 +105,9 @@ namespace Rocola
             internal string Clave;            // la consulta o el id
             internal bool Alguien;            // lo espera alguien (va antes que lo de la cuenta)
             internal long NoAntesDe;          // (las busquedas: a los 300 ms de la ultima tecla)
+            internal string Alterna;          // (buscador nuevo) lo escrito tal cual, cuando se pregunta por lo corregido: si ESO ya estaba guardado, se usa (no se vuelve a preguntar)
+            internal Func<long> UltimaTecla;  // (buscador nuevo) cuando fue la ultima tecla (TickCount64): la pregunta no sale hasta 400 ms despues de ella, aunque hubiera otra tecla despues
+                                              // de que se pidio (lo escrito aun no se «poso»: eso pasa 220 ms despues de la tecla); null = la espera de siempre
             internal bool Perezosa;           // (27-11-2026, revision) una busqueda cuyo NoAntesDe aun no se decide: si su respuesta esta en el disco de la
                                               // rocola no espera; eso lo mira el HILO DEL CATALOGO (CorreUna), nunca el de la pantalla (que llama a Busca en cada tecla)
             internal Action<object, string> Listo;   // (resultado o null, error o null), en ESTE hilo: quien lo pide lo encarga a la pantalla
@@ -208,14 +217,22 @@ namespace Rocola
         // ---------- pedir (desde cualquier hilo; Listo corre en el hilo del catalogo) ----------
         // BUSCAR: la contestada se da al momento (Listo en el hilo que llama); si no, se pide a los 300 ms (solo la ultima)
         internal static RocolaOsSpotifyCatalogoBusqueda BuscaYa(string consulta)
-        {
-            lock (cerrojo) { RocolaOsSpotifyCatalogoBusqueda b; return busquedas.TryGetValue(ClaveCache(consulta), out b) ? b : null; }
+        {   // (buscador nuevo: BuscaYa(corregido) ?? BuscaYa(escrito), mira RocolaOs.BuscadorEspera.cs)
+            lock (cerrojo)
+            {
+                RocolaOsSpotifyCatalogoBusqueda b;
+                if (!busquedas.TryGetValue(ClaveCache(consulta), out b)) return null;
+                // (buscador nuevo) en memoria, como mucho 7 dias (una rocola prendida semanas no sirve lo de la primera noche); sin la funcion, como siempre
+                if (RocolaOsBuscador2.Activa && Environment.TickCount64 - b.Tomada > VidaBusquedaNuevaMs) { busquedas.Remove(ClaveCache(consulta)); return null; }
+                return b;
+            }
         }
-        internal static void Busca(string consulta, Action<object, string> listo)
+        // esperaMs: lo que se espera antes de preguntar (menos de 0: la de siempre, EsperaBusquedaMs; con el buscador nuevo, lo que falte para los 400 ms de la ultima tecla)
+        internal static void Busca(string consulta, Action<object, string> listo, int esperaMs = -1, Func<long> ultimaTecla = null, string alterna = null)
         {
             // (27-11-2026, revision) Busca corre en el hilo de la pantalla, en cada tecla: nada de disco aqui. Se pone la espera entera y el hilo del
             // catalogo, al ir a tomarla, la quita si lo escrito ya esta guardado en el disco (CorreUna, DecideBusqueda)
-            Pedido p = new Pedido { Que = "busca", Clave = consulta, Alguien = true, NoAntesDe = Environment.TickCount64 + EsperaBusquedaMs, Perezosa = true, Listo = listo };
+            Pedido p = new Pedido { Que = "busca", Clave = consulta, Alguien = true, NoAntesDe = Environment.TickCount64 + (esperaMs >= 0 ? esperaMs : EsperaBusquedaMs), Perezosa = true, Listo = listo, UltimaTecla = ultimaTecla, Alterna = alterna };
             lock (cerrojo) { busquedaPendiente = p; }
             Despierta();
         }
@@ -343,13 +360,21 @@ namespace Rocola
             lock (cerrojo) { b = busquedaPendiente; }
             if (b == null || !b.Perezosa) return;
             bool sabida = false;
-            try { sabida = RocolaOsSpotifyMemoria.TieneBusqueda(ClaveCache(b.Clave)); } catch { }
+            try { sabida = RocolaOsSpotifyMemoria.TieneBusqueda(ClaveCache(b.Clave)) || (b.Alterna != null && RocolaOsSpotifyMemoria.TieneBusqueda(ClaveCache(b.Alterna))); } catch { }
             lock (cerrojo)
             {
                 if (!b.Perezosa) return;
                 b.Perezosa = false;
                 if (sabida) b.NoAntesDe = 0;   // (un pedido ya reemplazado por otro: no importa, lo decide el suyo)
             }
+        }
+        // cuando le toca de verdad a una busqueda pendiente: su NoAntesDe y, con el buscador nuevo, 400 ms despues de la ULTIMA tecla (que puede ser posterior
+        // al momento en que se pidio: la tecla de 250 ms despues aun no se «poso»); una ya sabida en el disco (NoAntesDe = 0) sale al momento
+        private static long Efectiva(Pedido b)
+        {
+            long t = b.NoAntesDe;
+            if (t > 0 && b.UltimaTecla != null) { try { t = Math.Max(t, b.UltimaTecla() + EsperaBuscadorNuevoMs); } catch { } }
+            return t;
         }
         private static void CorreUna()
         {
@@ -360,7 +385,7 @@ namespace Rocola
                 {
                     long ahora = Environment.TickCount64;
                     Pedido b = busquedaPendiente;
-                    if (b != null && b.NoAntesDe <= ahora) { p = b; busquedaPendiente = null; }
+                    if (b != null && Efectiva(b) <= ahora) { p = b; busquedaPendiente = null; }
                     else
                     {
                         int i = cola.FindIndex(x => x.Alguien && x.NoAntesDe <= ahora);
@@ -368,7 +393,7 @@ namespace Rocola
                         if (i >= 0) { p = cola[i]; cola.RemoveAt(i); }
                         else
                         {
-                            if (b != null) espera = (int)Math.Max(1, b.NoAntesDe - ahora);
+                            if (b != null) espera = (int)Math.Max(1, Efectiva(b) - ahora);
                             foreach (Pedido x in cola) if (x.NoAntesDe > ahora) espera = (int)Math.Max(1, Math.Min(espera, x.NoAntesDe - ahora));   // (lo que ya toca espera a la busqueda)
                         }
                     }
@@ -422,8 +447,10 @@ namespace Rocola
                 if (ya != null) return ya;
                 // (27-11-2026) lo que Spotify contesto antes (aunque se apagara la rocola): del disco, sin peticion; y sin red o frenada, aun vencido
                 RocolaOsSpotifyCatalogoBusqueda b = RocolaOsSpotifyMemoria.Busqueda(ClaveCache(p.Clave), p.Clave, false);
+                if (b == null && p.Alterna != null) b = RocolaOsSpotifyMemoria.Busqueda(ClaveCache(p.Alterna), p.Alterna, false);   // (buscador nuevo) lo escrito tal cual, si ya se pregunto
                 if (b == null)
                 {
+                    if (p.UltimaTecla != null) { try { Interlocked.Exchange(ref ultimaBusquedaTeclaMs, Environment.TickCount64 - p.UltimaTecla()); } catch { } }   // (buscador nuevo) a cuantos ms de la ultima tecla sale la pregunta (el estado lo dice)
                     JsonDocument d = Pide(c, false, "/search?q=" + Uri.EscapeDataString(p.Clave) + "&type=track,album,artist&limit=10&market=" + m, ref peticionesBusqueda, true, out error);
                     if (d == null)
                     {
@@ -434,6 +461,7 @@ namespace Rocola
                     else { using (d) b = LeeBusqueda(p.Clave, d.RootElement); RocolaOsSpotifyMemoria.GuardaBusqueda(ClaveCache(p.Clave), b); }
                 }
                 lock (cerrojo) { Pon(busquedas, ordenBusquedas, ClaveCache(p.Clave), b, TopeBusquedas, false); foreach (RocolaOsSpotifyCatalogoDisco x in b.Discos) if (!discos.ContainsKey(x.Id)) Pon(discos, ordenDiscos, x.Id, x, TopeDiscos, false); }
+                RocolaOsSpotifyAprendeNombres.Llego(b);   // (buscador nuevo, B8) los nombres que contesto Spotify van al diccionario del buscador: sugerir y corregir sin internet
                 return b;
             }
             if (p.Que == "disco")
@@ -1158,6 +1186,7 @@ namespace Rocola
                 sb.Append("artistas=").Append(Interlocked.Read(ref peticionesArtista).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("paredes=").Append(Interlocked.Read(ref peticionesPared).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("atajos=").Append(Interlocked.Read(ref peticionesAtajos).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("busqueda_desde_tecla_ms=").Append(Interlocked.Read(ref ultimaBusquedaTeclaMs).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (buscador nuevo) la ultima pregunta a Spotify: ms desde la ultima tecla (-1: ninguna)
                 sb.Append("dejadas=").Append(Interlocked.Read(ref dejadas).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (paginas que ya nadie miraba: sin peticion)
                 sb.Append("cuenta_peticiones=").Append(Interlocked.Read(ref peticionesCuenta).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("llaves=").Append(Interlocked.Read(ref peticionesLlave).ToString(CultureInfo.InvariantCulture)).Append('\n');

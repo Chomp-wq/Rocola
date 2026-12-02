@@ -872,8 +872,8 @@ namespace Rocola
                 if (ModoAtajo != null) n = (Results != null) ? Results.Count : 0;
                 else if (string.IsNullOrEmpty(Query) || TotalDe != Query) return "";
                 else n = TotalResultados;
-                if (n <= 0) return "Sin resultados";
-                return (n == 1) ? "1 resultado" : n.ToString("#,0") + " resultados";
+                if (n <= 0) return RocolaOsCuentaEspera("Sin resultados", n);   // ROCOLA OS g681: (XP) if (n <= 0) return "Sin resultados"; — mientras se esperan las casillas reservadas de Spotify no se dice «Sin resultados» sino «Buscando en Spotify…» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, siempre «Sin resultados»)
+                return RocolaOsCuentaEspera((n == 1) ? "1 resultado" : n.ToString("#,0") + " resultados", n);   // ROCOLA OS g682: (XP) return (n == 1) ? "1 resultado" : n.ToString("#,0") + " resultados"; — con casillas reservadas de Spotify la casilla de arriba dice «N resultados · y Spotify…» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, solo «N resultados»)
             }
             private void DibujaCajaNueva(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, int dx, int dy)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa
             {
@@ -1193,7 +1193,7 @@ namespace Rocola
             // Una tarjeta. Devuelve la portada que le falta (la clave, para pedirla) o null.
             private string DibujaCartaNueva(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, int i, Rectangle cr, bool sel, string qn)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa
             {
-                if (Results == null || i < 0 || i >= Results.Count || Results[i] == null) return null;
+                if (Results == null || i < 0 || i >= Results.Count || Results[i] == null) return null; if (RocolaOsEsEspera(Results[i])) return RocolaOsEsperaCarta(g, suave, ajuste, copia, filtro, medio, cr, sel);   // ROCOLA OS g680: (XP) if (Results == null || i < 0 || i >= Results.Count || Results[i] == null) return null; — una casilla reservada «Buscando en Spotify» del buscador nuevo se dibuja aparte, punteada y con barras (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
                 SearchItem it = Results[i];
                 float s = rep.S;
                 Color v = Vivo(Accent);

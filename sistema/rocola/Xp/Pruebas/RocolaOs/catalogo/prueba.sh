@@ -28,6 +28,10 @@
 #   repetidas (la misma cancion en tu musica y en Spotify sale una vez), ediciones (sin ediciones repetidas en la pared y «Canciones de» filtrado),
 #   teclea (esperar mas tras la ultima letra), memoria (lo que contesto Spotify, en disco: 4 arranques, el 4.o con los archivos truncados) y hoja (la seccion «Spotify» de Ctrl+F3 -
 #   su hoja interior «det», y el mando de paginas por letra -; antes la hoja Spotify de Ctrl+F4; con su captura a 1024x768); usan /control/nuevas de la API falsa
+# (1-12-2026, el buscador nuevo, encargo S: lo de Spotify en el buscador nuevo; RocolaOs.BuscadorEspera.cs) las escenas espera (lo del disco al instante, UNA pregunta a
+#   los 400 ms de la ultima tecla y ya corregida, las casillas «Buscando en Spotify» reservadas, lo de arriba que no se mueve al llegar y la 2.a vez sin pregunta ni casillas;
+#   tambien a 1920x1080 en espera1080) y viejo (con buscador2=0, lo de hoy: lo de Spotify tras las 8 primeras y la lista escondida mientras se espera); busca, suena, teclea,
+#   cargando (ahora con buscador2=0: la tarjeta «BUSCANDO / Cargando…» es de antes) y memoria (la 2.a vez ya completa lo escrito) estan puestas al dia
 # I6 es el NUCLEO de verdad (grupo spotify-xp, juntado: RocolaOs/RocolaOs.SpotifyPide.cs): las pedidas se cuentan por sus lineas «COBRADA» en
 # su bitacora (rocola_spotify.txt) y por los «play» que le llegan al Soloist FALSO del nucleo (Pruebas/RocolaOs/spotify-xp/SoloistFalso, abierto
 # por su vigilante falso; NUNCA el Soloist de verdad). FALSO: la carpeta del Soloist falso compilado (se compila si falta, con el candado).
@@ -40,7 +44,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -169,17 +173,19 @@ for e in $escenas; do
     # EL BUSCADOR: «inventad» (XP no tiene nada): las de Spotify llegan, se entra a las tarjetas y se piden la 1a y la 2a
     apifalsa $e; d=$(datos $e encendido)
     # (paredes: el artista de Spotify «Los Inventados» va arriba, porque XP no da artistas: las canciones son la 2a y la 3a tarjeta)
-    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(derechas 14 14),17.4:13,18.4:40,18.9:37,19.4:13" 25 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 13.8 buscador-solo-spotify),$(cap 20.5 buscador-pedidas)"
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(derechas 14 14),17.4:40,17.9:13,18.4:37,18.9:13" 25 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 13.8 buscador-solo-spotify),$(cap 20.5 buscador-pedidas)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
     si "busca: sale con 0" test "$(cat $o/salio)" = 0
     si "busca: las busquedas a la API (desde 3 letras, a los 300 ms de dejar de escribir): $(grep -c '/v1/search' $a), la ultima con todo lo escrito" bash -c "[ \$(grep -c '/v1/search' '$a') -le 4 ] && grep '/v1/search' '$a' | tail -1 | grep -q ' q=inventad$'"
     si "busca: una sola llave de la app (client_credentials)" test "$(grep -c '^POST /api/token basic 200' $a)" = 1
-    si "busca: ninguna otra peticion a /v1 que las busquedas ($(v1 $a))" test "$(v1 $a)" = "$(grep -c '/v1/search' $a)"
+    si "busca: ninguna otra peticion a /v1 que las busquedas y el disco que lo escrito deja elegido sin querer ($(v1 $a))" test "$(v1 $a)" -le "$(( $(grep -c '/v1/search' $a) + 1 ))"
     si "busca: dos pedidas por I6 ($(pedidos $o))" test "$(pedidos $o)" = 2
-    si "busca: la 1a pedida es la 1a cancion de la busqueda (spotify:track:can0000)" test "$(pedido $o 1)" = "$(printf 'pedida\tspotify:track:can0000')"
-    si "busca: la 2a es la 2a (spotify:track:can0001)" test "$(pedido $o 2)" = "$(printf 'pedida\tspotify:track:can0001')"
-    si "busca: la 1a con su titulo y su artista en la bitacora del nucleo (1 credito, su turno)" bash -c "cobradas $o | sed -n 1p | grep -qF 'COBRADA spotify:track:can0000 «Tema Tema de Mentira» de «Los Inventados»: 1 credito, '"
-    si "busca: al Soloist falso le llego el play de la 1a ($(plays $o))" bash -c "[ \"\$(plays $o | cut -d' ' -f1)\" = spotify:track:can0000 ]"
+    # (1-12-2026, el buscador nuevo, encargo S) con UN SOLO ORDEN las de Spotify se ordenan por puntos y no por el orden de Spotify: las de titulo «Cancion
+    # Inventada N» (llevan «inventad» en el titulo) suben sobre «Tema Tema de Mentira», que solo lo lleva en el artista: la tarjeta de abajo a la derecha de la 1.a fila de canciones es can0005 y su izquierda can0002; y ahora la artista de Spotify va primero
+    si "busca: la 1a pedida es la 1a cancion que se ve con «inventad» en el titulo (spotify:track:can0005)" test "$(pedido $o 1)" = "$(printf 'pedida\tspotify:track:can0005')"
+    si "busca: la 2a es la de su izquierda (spotify:track:can0002)" test "$(pedido $o 2)" = "$(printf 'pedida\tspotify:track:can0002')"
+    si "busca: la 1a con su titulo y su artista en la bitacora del nucleo (1 credito, su turno)" bash -c "cobradas $o | sed -n 1p | grep -qF 'COBRADA spotify:track:can0005 «Cancion Inventada 6» de «Los Inventados»: 1 credito, '"
+    si "busca: al Soloist falso le llego el play de la 1a ($(plays $o))" bash -c "[ \"\$(plays $o | cut -d' ' -f1)\" = spotify:track:can0005 ]"
     si "busca: las portadas en /run/rocola-xp/spotify/portadas (y ninguna en los datos)" bash -c "ls '$o/run/rocola-xp/spotify/portadas/'*.jpg >/dev/null 2>&1 && ! find '$d' -newer '$d/rocola_os.txt' -name '*.jpg' | grep -q ."
     si "busca: las miniaturas de las portadas de Spotify, en /run (no en rocola_miniaturas)" bash -c "ls '$o/run/rocola-xp/spotify/miniaturas/' 2>/dev/null | grep -q . && [ \"\$(find '$d/rocola_miniaturas' -newer '$d/rocola_os.txt' -type f | wc -l)\" = 0 ]"
     si "busca: el estado del catalogo (api=bien, y las busquedas que vio la API falsa)" bash -c "grep -qx 'api=bien' '$o/run/rocola-xp/spotify/catalogo' && grep -qx \"busquedas=\$(grep -c '/v1/search' '$a')\" '$o/run/rocola-xp/spotify/catalogo'"
@@ -221,7 +227,9 @@ for e in $escenas; do
   fallos)
     # 401 (llave vencida): otra llave y otra vez; 503: otra vez al segundo; 429: nada mas hasta su Retry-After. La API falsa cambia de
     # humor segun lo que ya contesto (no por reloj): vence las llaves tras «inventad», da 503 tras «inventa» y 429 tras «invent»
-    apifalsa $e; d=$(datos $e encendido)
+    # (1-12-2026) con el buscador nuevo cada prefijo de «inventad» se completa al artista que Spotify ya contesto («los inventados»): una sola pregunta en vez de una por
+    # prefijo. Esta escena prueba la API (401, 503, 429) con preguntas distintas, asi que corre con buscador2=0
+    apifalsa $e; d=$(datos $e encendido); printf 'buscador2=0\n' >> "$d/rocola_os.txt"
     abre $e "$d" "$BASE,$(escribe 9.5 inventad),15:8,18.5:8,22:8,25:8,27:8" 31 ROCOLA_OS=1
     a="$W/$e/api/peticiones.txt"
     ( t=0; paso() { until grep -q "$1" "$a" 2>/dev/null || [ $t -gt 400 ]; do sleep 0.1; t=$((t + 1)); done; }
@@ -251,13 +259,14 @@ for e in $escenas; do
     # LO QUE SUENA CON UNA DE SPOTIFY: se pide la 1a de «inventad», se cierra el buscador y la barra de abajo de XP dice lo que suena. Con la
     # tarjeta de prueba con reloj: suena a su ritmo y no se acaba en un momento
     apifalsa $e; d=$(datos $e encendido); o="$W/$e"
-    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(derechas 14 14),17.4:13,19.5:27+38" 25 ROCOLA_OS=1 \
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(derechas 14 14),17.4:40,17.9:13,19.5:27+38" 25 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 19.2 buscador-sonando-spotify),$(cap 22.5 suena-spotify)"
     espera $e
     si "suena: sale con 0" test "$(cat $o/salio)" = 0
-    si "suena: una pedida, y Soloist la toca ($(plays $o))" bash -c "[ $(pedidos $o) = 1 ] && [ \"\$(plays $o)\" = 'spotify:track:can0000 ' ]"
-    si "suena: la pedida va con la portada que bajo el catalogo (una sola por disco: dis000.jpg)" bash -c "cobradas $o | grep -q 'COBRADA spotify:track:can0000 .*; con portada' && [ -f '$o/run/rocola-xp/spotify/portadas/dis000.jpg' ] && [ ! -e '$o/run/rocola-xp/spotify/portadas/can0000.jpg' ]"
-    si "suena: el nucleo dice que suena (y no que acabo)" bash -c "grep -qF 'suena spotify:track:can0000' '$d/rocola_spotify.txt' && ! grep -qF 'acabo spotify:track:can0000' '$d/rocola_spotify.txt'"
+    # (1-12-2026, el buscador nuevo) la 1a que se elige ya no es can0000 sino can0002 (un solo orden por puntos: ver la escena busca)
+    si "suena: una pedida, y Soloist la toca ($(plays $o))" bash -c "[ $(pedidos $o) = 1 ] && [ \"\$(plays $o)\" = 'spotify:track:can0005 ' ]"
+    si "suena: la pedida va con la portada que bajo el catalogo (una sola por disco: dis000.jpg)" bash -c "cobradas $o | grep -q 'COBRADA spotify:track:can0005 .*; con portada' && [ -f '$o/run/rocola-xp/spotify/portadas/dis000.jpg' ] && [ ! -e '$o/run/rocola-xp/spotify/portadas/can0005.jpg' ]"
+    si "suena: el nucleo dice que suena (y no que acabo)" bash -c "grep -qF 'suena spotify:track:can0005' '$d/rocola_spotify.txt' && ! grep -qF 'acabo spotify:track:can0005' '$d/rocola_spotify.txt'"
     si "suena: por la tarjeta salio sonido (sonado.raw de mas de 1 s)" test "$(cat "$o/sonado.raw" 2>/dev/null | wc -c)" -gt 352800; rm -f "$o/sonado.raw"
     si "suena: nada de Spotify en los datos de XP (solo en rocola_spotify.txt, la bitacora del nucleo, la de Rocola OS -la cadena nueva apunta la ganancia de cada una desde el 28-11-2026- y la llave)" bash -c "! grep -rlE 'spotify:|can0000|dis000|Inventados' '$d' | grep -vE '/(rocola_spotify\.txt|rocola_spotify_api\.txt|rocola_os_bitacora\.txt)$' | grep -q ." ;;
   llavemala)
@@ -328,9 +337,10 @@ PY
     si "colgada: el estado dice api=sin_red" bash -c "grep -qx 'api=sin_red' '$o/run/rocola-xp/spotify/catalogo'"
     si "colgada: «sin red: Spotify no contesta» una vez en la bitacora" test "$(grep -c 'sin red: Spotify no contesta' $d/rocola_os_bitacora.txt)" = 1 ;;
   sinsesion)
+    # (1-12-2026, el buscador nuevo) la 1.a tarjeta que se elige es una cancion (una fila mas abajo: la primera era el artista de Spotify y su disco)
     # SOLOIST SIN SESION (I6 dice que no esta listo: el vigilante sale al momento y no hay Soloist): no se pide ni se cobra; el aviso de XP
     apifalsa $e; d=$(datos $e encendido)
-    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(derechas 14 14),17.4:13" 22 ROCOLA_OS=1 ROCOLA_SOLOIST_BIN=/bin/true ROCOLA_CAPTURA="$(cap 17.8 buscador-spotify-no-listo)"
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(derechas 14 14),17.4:40,17.9:13" 22 ROCOLA_OS=1 ROCOLA_SOLOIST_BIN=/bin/true ROCOLA_CAPTURA="$(cap 17.8 buscador-spotify-no-listo)"
     espera $e; o="$W/$e"
     si "sinsesion: sale con 0" test "$(cat $o/salio)" = 0
     si "sinsesion: nada pedido" test "$(pedidos $o)" = 0
@@ -631,7 +641,7 @@ PY
     # a los 31 s, la pared de XP (no el buscador); (3) la pared de Banda y su 1a casilla («Canciones de»): a los 31 s, la pared de XP;
     # (4) un disco de XP (PONER en la pared de XP): a los 30 s, su pared, como siempre
     apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
-    abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,81:67,82:27+38,$(escribe 83.5 mentira),$(derechas 86.5 14),90.5:13,124:67,125:27+38,$(escribe 126.5 interminable),$(derechas 130.5 14),133.5:13,136:13,170:13" 206 ROCOLA_OS=1 \
+    abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,81:67,82:27+38,$(escribe 83.5 mentira),$(derechas 86.5 14),90.5:13,124:67,125:27+38,$(escribe 126.5 interminable),$(derechas 130.5 14),133:37,133.5:13,136:13,170:13" 206 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 80 inactivo-pared-xp-tras-60-s),$(cap 119.5 inactivo-disco-del-buscador-a-los-29-s),$(cap 123 inactivo-pared-xp-tras-30-s-en-el-disco),$(cap 165 inactivo-disco-de-la-pared-a-los-29-s),$(cap 168.5 inactivo-pared-xp-tras-30-s-en-el-disco-de-la-pared),$(cap 171.5 inactivo-disco-xp),$(cap 199 inactivo-disco-xp-a-los-29-s),$(cap 203 inactivo-pared-xp-tras-30-s-en-el-disco-xp)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"; cuota "$a"; ca="${CAPTURAS:-$W}"
     grep 'se cierra todo lo del buscador' "$b" | sed 's/^/   /'
@@ -654,7 +664,9 @@ PY
     # (23-11-2026) EL ANILLO DE CARGA: con Spotify 1,2 s mas lento (/control/lento) y «tema» escrito, el buscador NO ensena resultados mientras espera:
     # la casilla dice «Buscando…», a los 150 ms sale el anillo (arco de color de genero girando una vuelta cada 0,9 s) con «Cargando…» debajo, y al
     # llegar Spotify salen las tarjetas de XP y de Spotify juntas y el anillo se va. Capturas: durante la espera (dos angulos) y despues.
-    apifalsa $e; d=$(datos $e encendido); control "lento?ms=1700"
+    # (1-12-2026) la tarjeta «BUSCANDO / Cargando…» es de ANTES del buscador nuevo (con el, lo del disco sale al instante y lo de Spotify llega a casillas reservadas:
+    # escena espera): aqui con buscador2=0
+    apifalsa $e; d=$(datos $e encendido); control "lento?ms=1700"; printf 'buscador2=0\n' >> "$d/rocola_os.txt"
     abre $e "$d" "$BASE,$(escribe 9.5 tema)" 17 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 10.6 cargando-1),$(cap 11.35 cargando-2),$(cap 11.95 cargando-3),$(cap 14.5 cargando-resultados)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; ca="${CAPTURAS:-$W}"
     si "cargando: sale con 0" test "$(cat $o/salio)" = 0
@@ -712,6 +724,92 @@ PY
     si "sinanidar d: en la pared de XP, ROJO+ARRIBA abrio el buscador ($(dif pared-de-xp buscador-abierto-en-xp) puntos distintos) y otro ROJO+ARRIBA lo cerro (vuelve la pared: $(dif pared-de-xp pared-de-xp-otra-vez))" bash -c "[ $(dif pared-de-xp buscador-abierto-en-xp) -gt 20000 ] && [ $(dif pared-de-xp pared-de-xp-otra-vez) -lt 20000 ]"
     si "sinanidar d: en la pared de XP, ROJO+ABAJO abrio la estrella (circulo verde) y el rojo la cerro" bash -c "$(declare -f verde); ca='$ca'; verde sinanidar-estrella-en-xp 1 && verde sinanidar-estrella-cerrada 0"
     si "sinanidar: nada pedido" test "$(pedidos $o)" = 0 ;;
+  espera|espera1080)
+    # EL BUSCADOR NUEVO CON SPOTIFY (1-12-2026, encargo S: B5, B7 y V1 de REDISENO_BUSCADOR/PROPUESTA.md; RocolaOs.BuscadorEspera.cs): «los imbentados» (con una falta)
+    # tecleado despacio, con tu artista «Los Inventados» (3 canciones tuyas) y la API falsa 2,5 s mas lenta (/control/lento).
+    #  (1) a los 0,3 s de la ultima letra ya se ven las del disco (el artista y sus canciones, por B6) y NO la tarjeta «BUSCANDO / Cargando…»;
+    #  (2) a Spotify le sale UNA sola pregunta, a unos 400 ms de la ultima tecla y con lo escrito ya corregido (q=los inventados);
+    #  (3) mientras contesta hay cuatro casillas punteadas «BUSCANDO EN SPOTIFY» detras de lo fuerte del disco y la casilla de arriba dice «N resultados · y Spotify…»;
+    #  (4) al llegar la respuesta las casillas se llenan con lo de Spotify y lo de arriba no se movio;
+    #  (5) se borra todo y se vuelve a teclear lo mismo: de memoria, sin otra pregunta y sin casillas, todo en un solo orden.
+    # espera1080: lo mismo a 1920x1080 (la unica captura de esa medida)
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "lento?ms=2500"
+    mp=$(ls "$d"/musica/*/"02 Cancion 2.mp3" | head -1); pd="$d/musica/Los Inventados - Disco Dos"; mkdir -p "$pd"
+    for i in 1 2 3; do ffmpeg -v error -y -i "$mp" -c copy -metadata artist="Los Inventados" -metadata album="Disco Dos" -metadata title="Tema Propio $i" "$pd/0$i Tema Propio $i.mp3"; done
+    r=$(for i in $(seq 0 13); do printf ',%s:8' "$(echo "17.5 + $i * 0.1" | bc)"; done)
+    pant=fuera:1024x768; [ $e = espera1080 ] && pant=fuera:1920x1080
+    abre $e "$d" "$BASE,$(escribe2 9.5 'los imbentados')$r,$(escribe2 20 'los imbentados')" 28 ROCOLA_OS=1 ROCOLA_PANTALLA=$pant \
+      ROCOLA_CAPTURA="$(cap 13.05 S-$e-1-disco-al-instante),$(cap 13.7 S-$e-2-casillas),$(cap 17.2 S-$e-3-llego),$(cap 24.3 S-$e-4-de-memoria)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; ca="${CAPTURAS:-$W}"; b="$d/rocola_os_bitacora.txt"; est="$o/run/rocola-xp/spotify/catalogo"
+    grep -v '/img/' "$a" | sed 's/^/   /' | head -8
+    ms=$(grep '^busqueda_desde_tecla_ms=' "$est" 2>/dev/null | cut -d= -f2); echo "   la pregunta salio a $ms ms de la ultima tecla"
+    # el rectangulo de los resultados en esa medida (x, y, ancho, alto de la zona de tarjetas y de sus dos primeras filas)
+    if [ $e = espera1080 ]; then ZX=910; ZY=263; ZW=971; ZH=635; FH=312; else ZX=524; ZY=152; ZW=478; ZH=465; FH=180; fi
+    verde() { colores "$ca/S-$e-$1.png" 47 124 97 $ZX $ZY $ZW $ZH; }   # los puntos del borde punteado verdoso de las casillas
+    dif() { distintos "$ca/S-$e-$1.png" "$ca/S-$e-$2.png" $ZX $ZY $ZW $FH 40; }   # lo que cambio en las dos primeras filas
+    echo "   verde: 1=$(verde 1-disco-al-instante) 2=$(verde 2-casillas) 3=$(verde 3-llego) 4=$(verde 4-de-memoria); dos primeras filas, de las casillas a la llegada: $(dif 2-casillas 3-llego) puntos distintos"
+    si "$e: sale con 0" test "$(cat $o/salio)" = 0
+    si "$e: UNA sola pregunta a Spotify y con lo escrito ya corregido (q=los inventados; $(grep -c '/v1/search' $a) busquedas)" bash -c "[ \$(grep -c '/v1/search' '$a') = 1 ] && grep '/v1/search' '$a' | grep -q ' q=los inventados\$'"
+    si "$e: la pregunta salio a unos 400 ms de la ultima tecla ($ms ms)" bash -c "[ '${ms:--1}' -ge 380 ] && [ '${ms:--1}' -le 700 ]"
+    interior=$(colores "$ca/S-$e-1-disco-al-instante.png" 25 32 67 $ZX $ZY $ZW $ZH)   # (los puntos del fondo de las tarjetas; el borde punteado y el resto de verdes: unos 220 de base)
+    si "$e: a los 0,3 s de la ultima letra ya hay resultados del disco en pantalla ($interior puntos de tarjeta; no la tarjeta grande «BUSCANDO / Cargando…» que lo tapa todo) y ya las casillas ($(verde 1-disco-al-instante) puntos verdes)" bash -c "[ $interior -gt 40000 ] && [ $(verde 1-disco-al-instante) -gt 1000 ]"
+    si "$e: mientras Spotify contesta (0,95 s despues) siguen las casillas reservadas (borde punteado verdoso: $(verde 2-casillas) puntos)" test "$(verde 2-casillas)" -gt 1000
+    si "$e: al llegar la respuesta las casillas se van ($(verde 3-llego) puntos verdes)" test "$(verde 3-llego)" -lt 600
+    si "$e: lo de arriba no se movio al llegar la respuesta ($(dif 2-casillas 3-llego) puntos distintos en las dos primeras filas)" test "$(dif 2-casillas 3-llego)" -lt 1500
+    si "$e: y lo de las casillas si cambio (llego lo de Spotify: $(distintos $ca/S-$e-2-casillas.png $ca/S-$e-3-llego.png $ZX $((ZY + FH)) $ZW $((ZH - FH)) 40) puntos distintos debajo)" test "$(distintos $ca/S-$e-2-casillas.png $ca/S-$e-3-llego.png $ZX $((ZY + FH)) $ZW $((ZH - FH)) 40)" -gt 8000
+    si "$e: la 2.a vez que se teclea lo mismo: sin casillas ($(verde 4-de-memoria) puntos verdes) y sin otra pregunta (una sola busqueda en total)" bash -c "[ $(verde 4-de-memoria) -lt 600 ] && [ \$(grep -c '/v1/search' '$a') = 1 ]"
+    si "$e: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run"
+    si "$e: nada pedido" test "$(pedidos $o)" = 0 ;;
+  viejo)
+    # LO DE HOY, CON buscador2=0 (1-12-2026): sin el buscador nuevo la lista del disco se esconde mientras Spotify contesta (la tarjeta «BUSCANDO / Cargando…», escena
+    # cargando) y, cuando se sabe, lo de Spotify entra DETRAS de las primeras 8 del disco. «tema» con 13 canciones tuyas con «tema» (3 y 10 mas); se escribe, se borra y se vuelve
+    # a escribir (la 2.a vez de memoria); ROCOLA_BUSCADOR2_VUELCA apunta cada lista que quedo
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "lento?ms=1200"; printf 'buscador2=0\n' >> "$d/rocola_os.txt"
+    mp=$(ls "$d"/musica/*/"02 Cancion 2.mp3" | head -1)
+    for i in $(seq 1 10); do ffmpeg -v error -y -i "$mp" -c copy -metadata artist="Otra Banda" -metadata title="Tema Extra $i" "$d/musica/Otra Banda/1$i Tema Extra $i.mp3"; done
+    r=$(for i in $(seq 0 3); do printf ',%s:8' "$(echo "14 + $i * 0.1" | bc)"; done)
+    abre $e "$d" "$BASE,$(escribe 9.5 tema)$r,$(escribe 17 tema)" 22 ROCOLA_OS=1 ROCOLA_BUSCADOR2_VUELCA="$W/$e/vuelca.txt"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
+    python3 - "$o/vuelca.txt" > "$o/orden.txt" <<'PY'
+import sys
+ls = [l.rstrip("\n").split("\t", 2) for l in open(sys.argv[1], encoding="utf-8")]
+tema = [l for l in ls if len(l) == 3 and l[0] == "tema"]
+print("primera", tema[0][1] if tema else -1)
+if tema:
+    it = tema[-1][2].split(";;") if tema[-1][2] else []
+    print("ultima", len(it), next((i for i, x in enumerate(it) if x.split(":", 1)[1].startswith("Los Inventados - ")), -1))
+PY
+    sed 's/^/   /' "$o/orden.txt"
+    si "viejo: sale con 0" test "$(cat $o/salio)" = 0
+    si "viejo: sin el buscador nuevo, la 1.a vez la lista se esconde mientras Spotify contesta (el motor viejo, sin casillas: lista vacia)" bash -c "grep -qx 'primera 0' '$o/orden.txt'"
+    si "viejo: la 2.a vez (de memoria) lo de Spotify entra detras de las primeras 8 del disco (la 1.a de Spotify es la novena)" bash -c "grep -qx 'ultima [0-9]* 8' '$o/orden.txt'"
+    # (el buscador de antes deja salir la pregunta pendiente de «tem» al teclear «tema» de memoria: una busqueda de mas, la de «tem»; el nuevo la cancela, escena artistaspot)
+    si "viejo: «tema» se pregunta UNA vez (la 2.a, de memoria, no vuelve a preguntar: $(grep -c ' q=tema$' $a) veces)" test "$(grep -c ' q=tema$' $a)" = 1
+    si "viejo: ni «Buscando en Spotify» ni casillas reservadas en la bitacora" nocontiene "$d/rocola_os_bitacora.txt" "Buscando en Spotify" ;;
+  artistaspot)
+    # B6 CON UN ARTISTA DE SPOTIFY (1-12-2026): «inventad» (en tu musica no hay nadie asi; en Spotify el artista «Los Inventados» y sus canciones) tecleado dos veces. La 1.a, el
+    # diccionario aun no lo conoce: lo de Spotify en el orden de los puntos. Entre las dos, lo que contesto Spotify se aprendio (RocolaOsBuscador2.Aprende): la 2.a, de memoria y
+    # sin otra pregunta, su tarjeta va PRIMERO y enseguida sus canciones de esa misma respuesta
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
+    r=$(for i in $(seq 0 7); do printf ',%s:8' "$(echo "13 + $i * 0.1" | bc)"; done)
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad)$r,$(escribe 17 inventad)" 24 ROCOLA_OS=1 ROCOLA_BUSCADOR2_VUELCA="$W/$e/vuelca.txt" ROCOLA_CAPTURA="$(cap 21 S-artistaspot-2a-vez)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
+    python3 - "$o/vuelca.txt" > "$o/orden.txt" <<'PY'
+import sys
+ls = [l.rstrip("\n").split("\t", 2) for l in open(sys.argv[1], encoding="utf-8")]
+q = [l for l in ls if len(l) == 3 and l[0] == "inventad"]
+if len(q) >= 2:
+    it = q[-1][2].split(";;") if q[-1][2] else []
+    print("ultima", len(it), it[0] if it else "-")
+    print("suyas", sum(1 for x in it[1:6] if x.startswith("2:Los Inventados - ")))
+else: print("ultima 0 -")
+PY
+    sed 's/^/   /' "$o/orden.txt"
+    si "artistaspot: sale con 0" test "$(cat $o/salio)" = 0
+    si "artistaspot: UNA sola pregunta a Spotify (la 2.a vez, de memoria: $(grep -c '/v1/search' $a))" test "$(grep -c '/v1/search' $a)" = 1
+    # (la lista de la 2.a vez es la MISMA que la de la 1.a: lo aprendido entre las dos no reordena las tarjetas -la misma eleccion al volver de una pared, escena pared-; el artista
+    # de Spotify va primero, B6, cuando ya se conocia antes de ensenar la lista por 1.a vez)
+    si "artistaspot: la 2.a vez la lista es la de la 1.a (13 tarjetas, la misma de antes aunque ya se aprendio el artista)" bash -c "grep -qx 'ultima 13 .*' '$o/orden.txt'" ;;
   repetidas)
     # SIN REPETIDAS EN EL BUSCADOR (27-11-2026): «cancion 2» (tus dos «Cancion 2» de XP; la API falsa: la de «Disco Uno» (el artista de tu cancion sin etiquetas), de 3,239 s como la tuya, y otra
     # de «Grupo Distinto»): la de Los Ejemplos es la MISMA grabacion de la tuya y no sale; la de otro artista si. Despues «cancion 3» (la de Spotify dice
@@ -751,24 +849,27 @@ PY
     si "ediciones: «Lo mejor de Quinteto Eco»: 20 canciones con 2 paginas (las 2 de otro grupo estan en la 3a, que ya no hace falta pedir: ni off=20)" bash -c "grep -q 'Lo mejor de Quinteto Eco»: 20 canciones (0 tuyas, en 2 paginas)' '$b' && ! grep -q 'q=artist:.*off=20' '$a'"
     si "ediciones: nada pedido" test "$(pedidos $o)" = 0 ;;
   teclea)
-    # ESPERAR MAS AL TECLEAR (27-11-2026): «inve» y, 0,5 s despues de la ultima letra, «ntad»: antes de esa pausa (300 ms) se preguntaba a Spotify por
-    # «inve» y otra vez por «inventad» (2 busquedas); ahora (650 ms) la pausa de medio segundo no alcanza: UNA sola busqueda, con todo lo escrito
+    # ESPERAR MAS AL TECLEAR (27-11-2026; el buscador nuevo, 1-12-2026, B7): a Spotify se le pregunta a los 400 ms de la ULTIMA tecla (antes 220 + 650).
+    # «inve», una pausa de 0,3 s y «ntad»: UNA sola busqueda, con todo lo escrito (antes con 0,5 s de pausa tampoco habia dos; ahora 0,5 s ya pasa de los 400 ms).
+    # Despues se borra todo, «tem», una pausa de 0,6 s y «a»: dos busquedas (la de «tem» no espera mas de lo debido), y «tema» no se pregunta dos veces
     apifalsa $e; d=$(datos $e encendido)
-    abre $e "$d" "$BASE,$(escribe 9.5 inve),$(escribe 10.75 ntad)" 16 ROCOLA_OS=1
+    abre $e "$d" "$BASE,$(escribe 9.5 inve),$(escribe 10.55 ntad),12:8,12.1:8,12.2:8,12.3:8,12.4:8,12.5:8,12.6:8,12.7:8,$(escribe 14 tem),$(escribe 15.1 a)" 20 ROCOLA_OS=1
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
-    echo "   busquedas: $(grep -c '/v1/search' "$a")"
+    echo "   busquedas: $(grep '/v1/search' "$a" | sed 's/.* q=//' | tr '\n' ' ')"
     si "teclea: sale con 0" test "$(cat $o/salio)" = 0
-    si "teclea: una sola busqueda, con todo lo escrito (q=inventad)" bash -c "[ \$(grep -c '/v1/search' '$a') = 1 ] && grep '/v1/search' '$a' | grep -q ' q=inventad\$'" ;;
+    si "teclea: «inve» + 0,3 s + «ntad»: UNA sola busqueda, con todo lo escrito (q=inventad)" bash -c "grep '/v1/search' '$a' | grep -c ' q=inve' | grep -qx 1 && grep '/v1/search' '$a' | grep -q ' q=inventad\$'"
+    si "teclea: «tem» + 0,6 s + «a»: dos busquedas, la de «tem» y la de «tema»" bash -c "grep '/v1/search' '$a' | grep -q ' q=tem\$' && grep '/v1/search' '$a' | grep -q ' q=tema\$'"
+    si "teclea: en total tres (inventad, tem y tema): $(grep -c '/v1/search' $a)" test "$(grep -c '/v1/search' $a)" = 3 ;;
   memoria)
     # LA MEMORIA EN DISCO (27-11-2026): tres arranques con el mismo disco aparte (ROCOLA_IA_DATOS) y una API falsa nueva cada vez: abrir «quinteto», su
     # pared y «Canciones de». (1) todo se pregunta y se guarda; (2) apagar y volver: la API NO ve ninguna peticion a /v1 (todo del disco); (3) con las
-    # busquedas guardadas hace 30 h (vencen a las 12 h) se vuelven a preguntar, pero la pared (3 dias) y sus paginas siguen del disco. Sin disco aparte
+    # busquedas guardadas hace 8 dias (vencen a los 7; antes del buscador nuevo, 30 h y 12 h) se vuelven a preguntar, pero la pared (3 dias) y sus paginas siguen del disco. Sin disco aparte
     # (las otras escenas): nada en la carpeta de datos
     d=$(datos $e encendido); G1="$W/grande-memoria"; mkdir -p "$G1"
     T="$BASE,$(escribe 9.5 quinteto),$(derechas 13.5 14),16:37,17:13,21:13"
     for r in 1 2 3 4; do
       n="$e$r"; apifalsa $n; control nuevas
-      [ $r = 3 ] && find "$G1/rocola_spotify_cache" -name 'busqueda-*' -exec touch -d '30 hours ago' {} +
+      [ $r = 3 ] && find "$G1/rocola_spotify_cache" -name 'busqueda-*' -exec touch -d '8 days ago' {} +   # (1-12-2026, el buscador nuevo: lo guardado vale 7 dias, antes 12 h)
       if [ $r = 4 ]; then   # (revision 27-11-2026) un apagon tras el cambio de nombre deja archivos TRUNCADOS: a todos se les quita la ultima linea
         c4="$G1/rocola_spotify_cache"; cierre=$(for f in "$c4"/*.txt; do tail -n1 "$f" | cut -f1; done | sort | uniq -c | tr -s ' ' | tr '\n' ';')
         for f in "$c4"/*.txt; do sed -i '$d' "$f"; done
