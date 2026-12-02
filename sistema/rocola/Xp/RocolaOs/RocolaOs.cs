@@ -274,6 +274,16 @@ namespace Rocola
         private static double latidoUltimoMs, latidoMaxMs;
         private static long lentoApuntado = long.MinValue / 2;
         internal static long Latidos { get { return Interlocked.Read(ref latidos); } }
+        // (2-12-2026, F3) UN TURNO POR LATIDO para rehacer una lista de la biblioteca en el hilo de la pantalla: la de la medida, la de las copias,
+        // la de las letras y la de los huecos recorren los mismos miles de canciones (de 30 a 50 ms con 30 000, el triple en la rocola); si
+        // varias se arman en el mismo latido, la primera la hace y las demas esperan al siguiente (sin cambiar su estado: lo reintentan)
+        private static long turnoDeLista = -1;
+        internal static bool TomaTurnoDeLista()
+        {
+            long n = Interlocked.Read(ref latidos);
+            if (turnoDeLista == n) return false;
+            turnoDeLista = n; return true;
+        }
         internal static double LatidoMaxMs { get { return latidoMaxMs; } }
         private static void Late(object remitente, EventArgs e)
         {

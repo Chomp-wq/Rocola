@@ -65,14 +65,43 @@ namespace Rocola
         internal static bool Veredicto(long candidatas, double rellenoDb) { return candidatas >= CandidatasMin && rellenoDb >= UmbralDb; }
         internal static int Decimas(double db) { return (int)Math.Round(Math.Max(-99.0, Math.Min(99.0, db)) * 10); }
 
-        internal static void Repasa(List<string> rutas)
+        // (2-12-2026, F2) ¿SIRVE REPASAR? Lo que sale de rocola_huecos.txt solo lo usa el relleno de huecos (que va con el mando «Arreglar agudos y
+        // huecos de MP3 viejos», agudos_mp3, apagado de fabrica, o con la funcion relleno_huecos) y, sin ficha, un punto de la regla de las copias.
+        // Con eso apagado no se lee 1,15 MB de cada MP3 de la biblioteca (30 000 canciones: unas 2 h de un nucleo en la rocola y 34 GB leidos);
+        // para las copias se mide a demanda, solo la pareja que lo pide (TraeHuecosParaCopias). Lo ya medido se conserva.
+        internal static bool Sirve { get { return RocolaOsCadenasNuevas.Agudos || RocolaOs.Encendida(Rellena); } }
+        internal static volatile bool Repaso;            // el latido lo pone: el repaso de toda la biblioteca esta en marcha
+        private static List<string> primeras;            // (con el repaso) lo que suena y lo que espera en la cola: se miden antes y se publican al momento
+        internal static void Repasa(List<string> rutas) { Repasa(rutas, null); }
+        internal static void Repasa(List<string> rutas, List<string> primero)
         {
             lock (cerrojo)
             {
-                pendiente = rutas;
+                pendiente = rutas; if (primero != null && primero.Count > 0) primeras = primero;
                 if (hilo == null) hilo = RocolaOs.Hilo(Mide, Bucle);
             }
             despierta.Set();
+        }
+        // LA REGLA DE LAS COPIAS pregunta «¿trae huecos?» cuando la ficha no lo dice. Con el repaso en marcha, lo de siempre (lo publicado); sin
+        // el, se mide ESE archivo ahora (desde el hilo de las copias; 85 ms, una vez por archivo y sello) y el veredicto es el mismo que daria el repaso.
+        private sealed class DeDemanda { internal long Tam, Fecha; internal bool Trae; }
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DeDemanda> aDemanda = new System.Collections.Concurrent.ConcurrentDictionary<string, DeDemanda>(StringComparer.Ordinal);
+        internal static long MedidasAlMomento;
+        internal static bool TraeHuecosParaCopias(string ruta)
+        {
+            if (TraeHuecos(ruta)) return true;
+            if (Repaso || ruta == null) return false;
+            long tam, fecha;
+            try { FileInfo fi = new FileInfo(ruta); if (!fi.Exists) return false; tam = fi.Length; fecha = fi.LastWriteTimeUtc.Ticks; }
+            catch { return false; }
+            DeDemanda d;
+            if (aDemanda.TryGetValue(ruta, out d) && d.Tam == tam && d.Fecha == fecha) return d.Trae;
+            RocolaOsHuecosMp3 m = null;
+            try { m = MideArchivo(ruta); } catch { }
+            bool trae = m != null && Veredicto(m.Candidatas, Decimas(m.RellenoDb) / 10.0);
+            aDemanda[ruta] = new DeDemanda { Tam = tam, Fecha = fecha, Trae = trae };
+            Interlocked.Increment(ref MedidasAlMomento);
+            return trae;
         }
         internal static void Para() { parar = true; despierta.Set(); }
 
@@ -80,10 +109,12 @@ namespace Rocola
         {
             while (!parar)
             {
-                List<string> rutas;
-                lock (cerrojo) { rutas = pendiente; pendiente = null; }
+                List<string> rutas, primero;
+                lock (cerrojo) { rutas = pendiente; pendiente = null; primero = primeras; primeras = null; }
                 if (rutas == null) { despierta.WaitOne(60000); continue; }
                 if (!leido) { leido = true; Lee(); Publica(); }
+                // (2-12-2026, F2) lo que suena y lo que espera en la cola, antes y publicado al momento (si no, hasta unos 650 archivos despues)
+                if (primero != null && Pasa(primero) > 0) Publica();
                 // (30-11-2026, rendimiento) si el repaso no midio ninguno nuevo o cambiado, el diccionario publicado ya es el mismo: no se rehace
                 if (Pasa(rutas) > 0) Publica();
                 Listo = true;
@@ -97,21 +128,23 @@ namespace Rocola
             try
             {
                 if (!File.Exists(Ruta)) return;
-                foreach (string l in File.ReadAllLines(Ruta, Encoding.UTF8))
+                // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
+                RocolaOsTexto.LeeRenglones(Ruta, delegate (ReadOnlySpan<char> l)
                 {
                     lineas++;
-                    string[] c = l.Split('\t');
-                    if (c.Length < 8) continue;
+                    Span<int> ini = stackalloc int[16], fin = stackalloc int[16];
+                    int nc = RocolaOsTexto.Campos(l, '\t', ini, fin);
+                    if (nc < 8) return;
                     Entrada x = new Entrada();
-                    long.TryParse(c[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Tam);
-                    long.TryParse(c[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Fecha);
-                    int.TryParse(c[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Alg);
-                    long.TryParse(c[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Cuadros);
-                    long.TryParse(c[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Candidatas);
-                    long.TryParse(c[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Huecos);
-                    int.TryParse(c[7], NumberStyles.Integer, CultureInfo.InvariantCulture, out x.DecimasDb);
-                    porRuta[c[0]] = x;
-                }
+                    long.TryParse(l.Slice(ini[1], fin[1] - ini[1]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Tam);
+                    long.TryParse(l.Slice(ini[2], fin[2] - ini[2]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Fecha);
+                    int.TryParse(l.Slice(ini[3], fin[3] - ini[3]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Alg);
+                    long.TryParse(l.Slice(ini[4], fin[4] - ini[4]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Cuadros);
+                    long.TryParse(l.Slice(ini[5], fin[5] - ini[5]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Candidatas);
+                    long.TryParse(l.Slice(ini[6], fin[6] - ini[6]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Huecos);
+                    int.TryParse(l.Slice(ini[7], fin[7] - ini[7]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.DecimasDb);
+                    porRuta[l.Slice(ini[0], fin[0] - ini[0]).ToString()] = x;
+                });
                 // (como rocola_letras_mp3.txt) solo se anaden renglones: si sobra mas de un tercio (y al menos 200), se reescribe con el ultimo de cada uno
                 if (lineas - porRuta.Count >= 200 && lineas > porRuta.Count * 3 / 2)
                 {
@@ -370,7 +403,7 @@ namespace Rocola
                 Que = "medir los huecos de los MP3 (R1; solo mide: rocola_huecos.txt)",
                 DeFabrica = true, Sonido = true,
                 Latido = f => f.RocolaOsHuecosLatido(),
-                Vivo = (f, sb) => sb.Append("huecos_mide=").Append(RocolaOsHuecos.Listo ? "listo" : "repasando").Append(' ')
+                Vivo = (f, sb) => sb.Append("huecos_mide=").Append(!RocolaOsHuecos.Repaso && !RocolaOsHuecos.Listo ? "sin repaso (agudos_mp3 apagado)" : RocolaOsHuecos.Listo ? "listo" : "repasando").Append(' ')
                     .Append(RocolaOsHuecos.Medidas.ToString(CultureInfo.InvariantCulture)).Append(" medidas, ")
                     .Append(RocolaOsHuecos.ConHuecosN.ToString(CultureInfo.InvariantCulture)).Append(" con huecos, ultima ")
                     .Append(RocolaOsHuecos.MsMedida.ToString("0", CultureInfo.InvariantCulture)).Append(" ms\n"),
@@ -398,17 +431,43 @@ namespace Rocola
         }
 
         // EL LATIDO de huecos_mide (como el de letras_mp3): la foto de las rutas de los MP3 al repaso cuando la biblioteca termina de armarse o
-        // cambia, y una vez por hora
-        private bool rocolaOsHuecosArmando;
+        // cambia. (2-12-2026, F2) Solo si sirve (RocolaOsHuecos.Sirve): al encender el mando arranca el repaso, con lo que suena y lo que espera
+        // en la cola primero. (F3) La pasada de cada hora la hace el hilo de fondo con la ultima lista; la lista solo se rehace si la biblioteca
+        // cambio, y en su turno.
+        private bool rocolaOsHuecosArmando, rocolaOsHuecosActivo;
         private int rocolaOsHuecosCuenta = -1;
         private long rocolaOsHuecosFotoMs;
+        private List<string> rocolaOsHuecosUltima;
         private void RocolaOsHuecosLatido()
         {
+            bool sirve = RocolaOsHuecos.Sirve;
+            RocolaOsHuecos.Repaso = sirve;
+            if (!sirve) { rocolaOsHuecosActivo = false; return; }
             if (libBuilding) { rocolaOsHuecosArmando = true; return; }
             long ahora = Environment.TickCount64;
-            if (!rocolaOsHuecosArmando && searchIndex.Count == rocolaOsHuecosCuenta && ahora - rocolaOsHuecosFotoMs < 3600000) return;
-            rocolaOsHuecosArmando = false; rocolaOsHuecosCuenta = searchIndex.Count; rocolaOsHuecosFotoMs = ahora;
-            RocolaOsHuecos.Repasa(RocolaOsRutasMp3());
+            if (rocolaOsHuecosActivo && !rocolaOsHuecosArmando && searchIndex.Count == rocolaOsHuecosCuenta && rocolaOsHuecosUltima != null)
+            {
+                if (ahora - rocolaOsHuecosFotoMs >= 3600000) { rocolaOsHuecosFotoMs = ahora; RocolaOsHuecos.Repasa(rocolaOsHuecosUltima); }
+                return;
+            }
+            if (!RocolaOs.TomaTurnoDeLista()) return;
+            bool arranca = !rocolaOsHuecosActivo;
+            rocolaOsHuecosActivo = true; rocolaOsHuecosArmando = false; rocolaOsHuecosCuenta = searchIndex.Count; rocolaOsHuecosFotoMs = ahora;
+            rocolaOsHuecosUltima = RocolaOsRutasMp3();
+            List<string> primero = null;
+            if (arranca)
+            {
+                primero = new List<string>(); HashSet<string> vistas = new HashSet<string>(StringComparer.Ordinal);
+                PlayItem np = nowPlaying;
+                if (np != null && !np.IsVideo && np.Song != null && np.Song.Path != null && np.Song.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && vistas.Add(np.Song.Path)) primero.Add(np.Song.Path);
+                for (int i = 0; i < queue.Count && i < 16; i++)
+                {
+                    PlayItem it = queue[i];
+                    if (it == null || it.IsVideo || it.Song == null || it.Song.Path == null || !it.Song.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (vistas.Add(it.Song.Path)) primero.Add(it.Song.Path);
+                }
+            }
+            RocolaOsHuecos.Repasa(rocolaOsHuecosUltima, primero);
         }
     }
 }

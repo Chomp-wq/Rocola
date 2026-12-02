@@ -535,7 +535,9 @@ namespace Rocola
               .Append(" cola=").Append(RocolaOsMedidaTrabajo.EnCola.ToString(CultureInfo.InvariantCulture))
               .Append(" fondo=").Append(RocolaOsMedidaTrabajo.Pendientes.ToString(CultureInfo.InvariantCulture))
               .Append(" ultima_ms=").Append(RocolaOsMedidaTrabajo.UltimaMs.ToString("0", CultureInfo.InvariantCulture))
-              .Append(" fichas=").Append(RocolaOsFichas.Cuantas.ToString(CultureInfo.InvariantCulture)).Append(" reubicadas=").Append(Interlocked.Read(ref RocolaOsFichas.Reubicadas).ToString(CultureInfo.InvariantCulture))
+              .Append(" fichas=").Append(RocolaOsFichas.Cuantas.ToString(CultureInfo.InvariantCulture))
+              .Append(" fichas_mono=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.FichasMono)).Append(" fichas_retumbe=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.FichasRetumbe)).Append(" fichas_enfasis=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.FichasEnfasis))
+              .Append(" reubicadas=").Append(Interlocked.Read(ref RocolaOsFichas.Reubicadas).ToString(CultureInfo.InvariantCulture))
               .Append(" deprisa=").Append(RocolaOsMedidaTrabajo.Deprisa ? 1 : 0).Append(" hilos=").Append(RocolaOsMedidaTrabajo.Permitidos).Append(" frenos=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.Frenos)).Append('\n');
         }
     }

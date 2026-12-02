@@ -126,8 +126,12 @@ namespace Rocola
         private static List<Pista> foto;
         private static readonly AutoResetEvent despierta = new AutoResetEvent(false);
         private static volatile bool parar, arrancado;
-        internal static void Foto(List<Pista> l) { Volatile.Write(ref foto, l); despierta.Set(); }
-        internal static void Despierta() { despierta.Set(); }
+        // (2-12-2026, F1) cada foto (nueva o la de la ultima hora, que el latido da otra vez sin rehacerla) pide UNA pasada completa: los archivos
+        // (un stat por cancion), los grupos de nombre y las formas; entre foto y foto el hilo solo mira si la medida cambio (ver Corre)
+        private static int fotoNueva;
+        internal static long Pasadas;   // pasadas completas (para vivo.txt y las pruebas)
+        internal static void Foto(List<Pista> l) { Volatile.Write(ref foto, l); Volatile.Write(ref fotoNueva, 1); despierta.Set(); }
+        internal static void Despierta() { Volatile.Write(ref fotoNueva, 1); despierta.Set(); }   // (la hoja de las copias lo pide al abrirse: una pasada completa, como cuando se miraba todo cada 15 s)
         internal static void Arranca() { if (arrancado) return; arrancado = true; RocolaOs.Hilo(Nombre, Corre); }
         internal static void Para() { parar = true; despierta.Set(); }
 
@@ -137,56 +141,67 @@ namespace Rocola
         private static void Corre()
         {
             Carga();
-            int version = -1; char cadAntes = ' '; List<Pista> vista = null; bool algo = true; int espera = 15000;
+            int version = -1; char cadAntes = ' '; bool algo = true; int espera = EsperaSinTrabajoMs;
+            List<List<Rec>> grupos = null; int archivos = 0;
             while (!parar)
             {
                 if (!algo) despierta.WaitOne(espera);
-                algo = false; espera = 15000;
+                algo = false; espera = EsperaSinTrabajoMs;
                 if (parar) break;
                 if (!Va) continue;
                 List<Pista> l = Volatile.Read(ref foto);
                 if (l == null) continue;
-                bool cambio = !ReferenceEquals(l, vista); vista = l;
                 try
                 {
-                    // 1) LOS NOMBRES de cada archivo (una vez, y otra si cambia su sello)
-                    foreach (Pista p in l)
+                    // (2-12-2026, F1) ANTES cada vuelta (cada 15 s, y cada 2 s mientras hubiera una pareja por medir: todas las semanas del primer
+                    // repaso) volvia a mirar TODA la biblioteca: un stat por cancion, los grupos de nombre y la forma de las parejas; en una
+                    // biblioteca de 30 000, unos 100 ms de procesador y 8 MB de basura por vuelta, para llegar casi siempre a lo mismo. Ahora eso
+                    // se hace solo con una foto (la biblioteca cambio, o paso la hora: RocolaOsLatidoCopias); entre foto y foto solo se mira si
+                    // la medida cambio (su Version) o la cadena, y entonces se publica con los grupos de la ultima pasada. Lo que se decide es lo mismo.
+                    bool nueva = Interlocked.Exchange(ref fotoNueva, 0) == 1, completa = grupos == null || nueva;
+                    if (completa)
                     {
-                        if (parar) return;
-                        Rec r; long lg, cr, es;
-                        if (!RocolaOsMedidaTabla.Sello(p.Ruta, out lg, out cr, out es)) continue;
-                        if (recs.TryGetValue(p.Ruta, out r) && r.Largo == lg && r.Creada == cr && r.Escrita == es) continue;
-                        r = Lee(p, lg, cr, es);
-                        recs[p.Ruta] = r; Escribe(r); cambio = true;
-                        Thread.Sleep(PausaMs);
-                    }
-                    // 2) LOS GRUPOS DE NOMBRE (y de ISRC)
-                    List<List<Rec>> grupos = Grupos(l);
-                    // 3) LA FORMA de las que tienen pareja de nombre
-                    foreach (List<Rec> g in grupos)
-                        foreach (Rec r in g)
+                        // 1) LOS NOMBRES de cada archivo (una vez, y otra si cambia su sello)
+                        foreach (Pista p in l)
                         {
                             if (parar) return;
-                            if (r.Forma != null) continue;
-                            short[] f = Form1.RocolaOsFormaDe(r.Ruta, delegate { return parar; });
-                            if (f == null) { r.Forma = new short[0]; continue; }   // (no se pudo leer: sin forma, no se junta)
-                            r.Forma = f; Escribe(r); cambio = true;
-                            Thread.Sleep(PausaFormaMs);
+                            Rec r; long lg, cr, es;
+                            if (!RocolaOsMedidaTabla.Sello(p.Ruta, out lg, out cr, out es)) continue;
+                            if (recs.TryGetValue(p.Ruta, out r) && r.Largo == lg && r.Creada == cr && r.Escrita == es) continue;
+                            r = Lee(p, lg, cr, es);
+                            recs[p.Ruta] = r; Escribe(r);
+                            Thread.Sleep(PausaMs);
                         }
-                    // 4) LAS PAREJAS (si algo cambio: los archivos, las medidas, la cadena)
+                        // 2) LOS GRUPOS DE NOMBRE (y de ISRC)
+                        grupos = Grupos(l); archivos = l.Count;
+                        // 3) LA FORMA de las que tienen pareja de nombre
+                        foreach (List<Rec> g in grupos)
+                            foreach (Rec r in g)
+                            {
+                                if (parar) return;
+                                if (r.Forma != null) continue;
+                                short[] f = Form1.RocolaOsFormaDe(r.Ruta, delegate { return parar; });
+                                if (f == null) { r.Forma = new short[0]; continue; }   // (no se pudo leer: sin forma, no se junta)
+                                r.Forma = f; Escribe(r);
+                                Thread.Sleep(PausaFormaMs);
+                            }
+                        Interlocked.Increment(ref Pasadas);
+                    }
+                    // 4) LAS PAREJAS (si algo cambio: los archivos y las formas de una pasada completa, las medidas, la cadena)
                     char cad = (char)Cadena;
                     int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
-                    if (cambio || v != version || cad != cadAntes)
+                    if (completa || v != version || cad != cadAntes)
                     {
                         version = v; cadAntes = cad;
-                        Publica(grupos, cad, l.Count);
+                        Publica(grupos, cad, archivos);
                     }
-                    foreach (Par p in Volatile.Read(ref estado).Pares) if (p.Estado == 0) { espera = 2000; break; }   // (alguna por medir: se mira otra vez pronto)
-                    if (renglones > 200 && renglones > recs.Count * 3 / 2) Compacta();
+                    foreach (Par p in Volatile.Read(ref estado).Pares) if (p.Estado == 0) { espera = 2000; break; }   // (alguna por medir: se mira otra vez pronto, pero solo si la medida cambio)
+                    if (completa && renglones > 200 && renglones > recs.Count * 3 / 2) Compacta();
                 }
-                catch (Exception ex) { RocolaOs.Falla(Nombre, "las copias repetidas", ex); Thread.Sleep(5000); }
+                catch (Exception ex) { RocolaOs.Falla(Nombre, "las copias repetidas", ex); Thread.Sleep(5000); Volatile.Write(ref fotoNueva, 1); algo = true; }   // (reintenta la pasada entera, como la vuelta de antes)
             }
         }
+        private const int EsperaSinTrabajoMs = 60000;
 
         internal static Rec Lee(Pista p, long lg, long cr, long es)
         {
@@ -302,7 +317,7 @@ namespace Rocola
             if (h != null) { try { f = h(r.Ruta); } catch { f = null; } }
             if (f == null) f = new RocolaOsCopiaFicha();
             if (!(f.CorteHz > 100f) && m != null && m.CorteHz > 100f) f.CorteHz = m.CorteHz;
-            if (f.Huecos < 0 && r.Ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && r.Hz >= 32000) f.Huecos = RocolaOsHuecos.TraeHuecos(r.Ruta) ? 1 : 0;
+            if (f.Huecos < 0 && r.Ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && r.Hz >= 32000) f.Huecos = RocolaOsHuecos.TraeHuecosParaCopias(r.Ruta) ? 1 : 0;   // (2-12-2026, F2: sin el repaso de los huecos, se mide ese archivo ahora)
             return f;
         }
 
@@ -395,15 +410,14 @@ namespace Rocola
             try
             {
                 if (!File.Exists(RutaArchivo)) return;
-                string[] ls = Form1.RocolaOsLeeLineas(RutaArchivo);
-                if (ls == null) return;
-                foreach (string l in ls)
+                // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
+                RocolaOsTexto.LeeRenglones(RutaArchivo, delegate (ReadOnlySpan<char> l)
                 {
-                    if (string.IsNullOrEmpty(l) || l[0] == '#' || l == Cabecera) continue;
+                    if (l.Length == 0 || l[0] == '#' || l.SequenceEqual(Cabecera)) return;
                     renglones++;
                     Rec r = DeRenglon(l);
                     if (r != null) recs[r.Ruta] = r;
-                }
+                });
             }
             catch (Exception ex) { RocolaOs.Falla(Nombre, "leer " + Archivo, ex); }
         }
@@ -436,24 +450,30 @@ namespace Rocola
             else for (int i = 0; i < r.Forma.Length; i++) { if (i > 0) sb.Append(';'); sb.Append(r.Forma[i].ToString(c)); }
             sb.Append('\n');
         }
-        internal static Rec DeRenglon(string l)
+        internal static Rec DeRenglon(string l) { return DeRenglon(l.AsSpan()); }
+        private static ReadOnlySpan<char> Campo(ReadOnlySpan<char> l, Span<int> ini, Span<int> fin, int k) { return l.Slice(ini[k], fin[k] - ini[k]); }
+        // (2-12-2026, F4) los campos por posiciones, sin Split; la forma (decimas de dB por medio segundo, hasta 20 000) sin cadenas por numero
+        internal static Rec DeRenglon(ReadOnlySpan<char> l)
         {
-            string[] c = l.Split('\t');
-            if (c.Length != 12 || c[0].Length == 0) return null;
-            Rec r = new Rec { Ruta = c[0], Base = c[4], Marcas = c[5], Artista = c[6], Isrc = c[7] };
+            Span<int> ini = stackalloc int[16], fin = stackalloc int[16];
+            int nc = RocolaOsTexto.Campos(l, '\t', ini, fin);
+            if (nc != 12 || fin[0] == ini[0]) return null;
+            Rec r = new Rec { Ruta = Campo(l, ini, fin, 0).ToString(), Base = RocolaOsTexto.Cad(Campo(l, ini, fin, 4)), Marcas = RocolaOsTexto.Cad(Campo(l, ini, fin, 5)), Artista = RocolaOsTexto.Cad(Campo(l, ini, fin, 6)), Isrc = RocolaOsTexto.Cad(Campo(l, ini, fin, 7)) };
             long v;
-            if (!long.TryParse(c[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return null; r.Largo = v;
-            if (!long.TryParse(c[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return null; r.Creada = v;
-            if (!long.TryParse(c[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return null; r.Escrita = v;
+            if (!long.TryParse(Campo(l, ini, fin, 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return null; r.Largo = v;
+            if (!long.TryParse(Campo(l, ini, fin, 2), NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return null; r.Creada = v;
+            if (!long.TryParse(Campo(l, ini, fin, 3), NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return null; r.Escrita = v;
             int n;
-            if (int.TryParse(c[8], NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) r.Hz = n;
-            if (int.TryParse(c[9], NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) r.Kbps = n;
-            r.Vbr = c[10] == "1";
-            if (c[11] == "x") r.Forma = new short[0];
-            else if (c[11] != "-")
+            if (int.TryParse(Campo(l, ini, fin, 8), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) r.Hz = n;
+            if (int.TryParse(Campo(l, ini, fin, 9), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) r.Kbps = n;
+            r.Vbr = Campo(l, ini, fin, 10).SequenceEqual("1");
+            ReadOnlySpan<char> c11 = Campo(l, ini, fin, 11);
+            if (c11.SequenceEqual("x")) r.Forma = new short[0];
+            else if (!c11.SequenceEqual("-"))
             {
-                string[] t = c[11].Split(';'); short[] f = new short[t.Length];
-                for (int i = 0; i < t.Length; i++) { short s; if (!short.TryParse(t[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out s)) return null; f[i] = s; }
+                int partes = RocolaOsTexto.Cuantos(c11, ';'); short[] f = new short[partes];
+                ReadOnlySpan<char> resto = c11;
+                for (int i = 0; i < partes; i++) { short s; if (!short.TryParse(RocolaOsTexto.Siguiente(resto, ';', out resto), NumberStyles.Integer, CultureInfo.InvariantCulture, out s)) return null; f[i] = s; }
                 r.Forma = f;
             }
             return r;
@@ -479,15 +499,24 @@ namespace Rocola
             });
         }
 
-        // EL LATIDO: la foto de la biblioteca (al empezar, al acabar de armarse o cambiar, y cada hora)
+        // EL LATIDO: la foto de la biblioteca (al empezar, al acabar de armarse o cambiar). (2-12-2026, F3) La de cada hora ya no se rehace aqui,
+        // en el hilo de la pantalla (recorrer 30 000 canciones): se le da otra vez al hilo de las copias la ultima lista, y la pasada (los
+        // archivos, los grupos) la hace el de fondo; la lista solo se rehace si la biblioteca cambio, y en su turno (RocolaOs.TomaTurnoDeLista).
         private int rocolaOsCopiasCuenta = -1; private long rocolaOsCopiasFotoMs; private bool rocolaOsCopiasArmando, rocolaOsCopiasTrabajaba;
+        private List<RocolaOsCopias.Pista> rocolaOsCopiasUltima;
         private void RocolaOsLatidoCopias()
         {
             if (!RocolaOsCopias.Va) { rocolaOsCopiasTrabajaba = false; return; }
             RocolaOsCopias.Cadena = localAuto ? 'B' : 'A';   // (la medida que vale: con el modo billar guardado, la de la B)
             if (libBuilding) { rocolaOsCopiasArmando = true; return; }
             long ahora = Environment.TickCount64;
-            if (rocolaOsCopiasTrabajaba && !rocolaOsCopiasArmando && searchIndex.Count == rocolaOsCopiasCuenta && ahora - rocolaOsCopiasFotoMs < 3600000) return;
+            bool cambio = !rocolaOsCopiasTrabajaba || rocolaOsCopiasArmando || searchIndex.Count != rocolaOsCopiasCuenta || rocolaOsCopiasUltima == null;
+            if (!cambio)
+            {
+                if (ahora - rocolaOsCopiasFotoMs >= 3600000) { rocolaOsCopiasFotoMs = ahora; RocolaOsCopias.Foto(rocolaOsCopiasUltima); }   // (la de cada hora: la misma lista, sin rehacerla)
+                return;
+            }
+            if (!RocolaOs.TomaTurnoDeLista()) return;
             rocolaOsCopiasTrabajaba = true; rocolaOsCopiasArmando = false; rocolaOsCopiasCuenta = searchIndex.Count; rocolaOsCopiasFotoMs = ahora;
             List<RocolaOsCopias.Pista> l = new List<RocolaOsCopias.Pista>();
             HashSet<string> vistas = new HashSet<string>(StringComparer.Ordinal);
@@ -499,6 +528,7 @@ namespace Rocola
                 if (p.StartsWith("spotify:", StringComparison.Ordinal) || !vistas.Add(p)) continue;
                 l.Add(new RocolaOsCopias.Pista { Ruta = p, Titulo = si.TrackRef.Title, Artista = si.TrackRef.Artist });
             }
+            rocolaOsCopiasUltima = l;
             RocolaOsCopias.Foto(l);
         }
 

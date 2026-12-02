@@ -19,7 +19,8 @@
 #   costo       lo que cuesta (ms por segundo de cancion, la mejor de 7 vueltas) y que no pasa de 15 ms por segundo aqui
 #   escena      la rocola de verdad (fuera de pantalla, la tarjeta con reloj): con ROCOLA_OS=huecos_mide,relleno_huecos el repaso mide la
 #               biblioteca (rocola_huecos.txt: solo numeros) y la vieja que se pide suena envuelta y con relleno; con relleno_huecos apagada,
-#               nada se envuelve; y sin ROCOLA_OS ni se mide
+#               nada se envuelve; (2-12-2026, F2) sin agudos_mp3 ni relleno_huecos (lo de fabrica, tambien sin ROCOLA_OS) no hay repaso de
+#               los huecos, y con agudos_mp3=1 si
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
@@ -170,10 +171,15 @@ if [[ " $partes " == *" escena "* ]]; then
   si "escena con: ningun fallo de Rocola OS apuntado (rocola_error.txt)" bash -c "! grep -q 'Rocola OS: relleno_huecos\|Rocola OS: huecos_mide' '$d/rocola_error.txt' 2>/dev/null"
   d=$(datos apagado); escena apagado "$d" ROCOLA_OS=huecos_mide,calidad-prueba,prueba-andamio
   o=$W/apagado; sed 's/^/   vivo: /' "$o/vivo.txt" 2>/dev/null | grep -E 'huecos|relleno'
-  si "escena apagado: sale con 0, mide igual y no envuelve nada (sin renglon de relleno_huecos)" bash -c "[ \$(cat $o/salio) = 0 ] && grep -q '^huecos_mide=listo 2 medidas, 1 con huecos' '$o/vivo.txt' && ! grep -q '^relleno_huecos' '$o/vivo.txt' && grep -q '^calidad-prueba\|^prueba-andamio' '$o/vivo.txt'"
+  # (2-12-2026, F2) sin el mando «Arreglar agudos y huecos de MP3 viejos» (agudos_mp3, apagado de fabrica) ni relleno_huecos, NO hay repaso de los huecos de toda la
+  # biblioteca (rocola_huecos.txt solo lo usan el relleno y un punto de la regla de las copias, que mide a demanda); con el mando encendido, el repaso de siempre
+  si "escena apagado (F2): sale con 0, NO repasa los huecos (sin agudos_mp3 ni relleno_huecos), no envuelve nada y no escribe rocola_huecos.txt" bash -c "[ \$(cat $o/salio) = 0 ] && grep -q '^huecos_mide=sin repaso' '$o/vivo.txt' && ! grep -q '^relleno_huecos' '$o/vivo.txt' && [ ! -s '$d/rocola_huecos.txt' ] && grep -q '^calidad-prueba\|^prueba-andamio' '$o/vivo.txt'"
+  d=$(datos agudos); printf 'agudos_mp3=1\n' > "$d/rocola_os.txt"; escena agudos "$d" ROCOLA_OS=huecos_mide,calidad-prueba,prueba-andamio
+  o=$W/agudos; sed 's/^/   vivo: /' "$o/vivo.txt" 2>/dev/null | grep -E 'huecos|relleno'
+  si "escena agudos (F2): con agudos_mp3 encendido el repaso mide igual que antes (las dos, una con huecos), sin envolver nada" bash -c "[ \$(cat $o/salio) = 0 ] && grep -q '^huecos_mide=listo 2 medidas, 1 con huecos' '$o/vivo.txt' && ! grep -q '^relleno_huecos' '$o/vivo.txt' && [ \$(wc -l < '$d/rocola_huecos.txt') = 2 ]"
   d=$(datos sinros); escena sinros "$d"
   o=$W/sinros
-  si "escena sin ROCOLA_OS: sale con 0 y SI se mide (huecos_mide es del sonido: va sin ROCOLA_OS desde el 28-11-2026), sin rocola_os.txt" bash -c "[ \$(cat $o/salio) = 0 ] && [ \$(wc -l < '$d/rocola_huecos.txt') = 2 ] && [ ! -e '$d/rocola_os.txt' ]"
+  si "escena sin ROCOLA_OS (F2): sale con 0, no hay repaso de los huecos (agudos_mp3 apagado de fabrica) y no hay rocola_os.txt" bash -c "[ \$(cat $o/salio) = 0 ] && [ ! -s '$d/rocola_huecos.txt' ] && [ ! -e '$d/rocola_os.txt' ]"
 fi
 
 echo

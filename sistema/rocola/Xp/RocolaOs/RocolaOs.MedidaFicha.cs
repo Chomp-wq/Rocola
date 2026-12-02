@@ -141,36 +141,45 @@ namespace Rocola
         }
         internal const int Campos = 34;   // (y dos mas desde el 28-11-2026: el mapa de silencios y el zumbido; uno de 34 va sin ellos)
         private static string Limpio(string s) { if (string.IsNullOrEmpty(s)) return "-"; return s.Replace('\t', ' ').Replace('\n', ' '); }
-        private static long L(string s) { long v; return long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) ? v : 0; }
-        private static float F(string s) { float v; return float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0f; }
-        internal static RocolaOsFicha DeRenglon(string l)
+        private static long L(ReadOnlySpan<char> s) { return RocolaOsTexto.L(s); }
+        private static float F(ReadOnlySpan<char> s) { return RocolaOsTexto.F(s); }
+        internal static RocolaOsFicha DeRenglon(string l) { return DeRenglon(l.AsSpan()); }
+        private static ReadOnlySpan<char> Campo(ReadOnlySpan<char> l, Span<int> ini, Span<int> fin, int k) { return l.Slice(ini[k], fin[k] - ini[k]); }
+        // (2-12-2026, F4) los campos por posiciones, sin Split: solo se crean las cadenas que se guardan
+        internal static RocolaOsFicha DeRenglon(ReadOnlySpan<char> l)
         {
-            string[] c = l.Split('\t');
-            if (c.Length < Campos || c[0].Length == 0) return null;
+            Span<int> ini = stackalloc int[48], fin = stackalloc int[48];
+            int nc = RocolaOsTexto.Campos(l, '\t', ini, fin);
+            if (nc > 48) nc = 48;
+            if (nc < Campos || fin[0] == ini[0]) return null;
             RocolaOsFicha f = new RocolaOsFicha();
             int i = 0;
-            f.Ruta = c[i++]; f.Largo = L(c[i++]); f.Creada = L(c[i++]); f.Escrita = L(c[i++]); f.Alg = (int)L(c[i++]); f.Clave = c[i++];
-            f.Codificador = c[i++]; f.Ajuste = c[i++]; f.Version = (int)L(c[i++]); f.Tasa = (int)L(c[i++]); f.Kbps = (int)L(c[i++]); f.Canales = (int)L(c[i++]);
-            long b = L(c[i++]);
+            f.Ruta = Campo(l, ini, fin, i++).ToString(); f.Largo = L(Campo(l, ini, fin, i++)); f.Creada = L(Campo(l, ini, fin, i++)); f.Escrita = L(Campo(l, ini, fin, i++)); f.Alg = (int)L(Campo(l, ini, fin, i++)); f.Clave = RocolaOsTexto.Cad(Campo(l, ini, fin, i++));
+            f.Codificador = RocolaOsTexto.Cad(Campo(l, ini, fin, i++)); f.Ajuste = RocolaOsTexto.Cad(Campo(l, ini, fin, i++)); f.Version = (int)L(Campo(l, ini, fin, i++)); f.Tasa = (int)L(Campo(l, ini, fin, i++)); f.Kbps = (int)L(Campo(l, ini, fin, i++)); f.Canales = (int)L(Campo(l, ini, fin, i++));
+            long b = L(Campo(l, ini, fin, i++));
             f.Vbr = (b & 1) != 0; f.SinCortos = (b & 2) != 0; f.SinMarcas = (b & 4) != 0; f.Mp3 = (b & 8) != 0; f.Falso = (b & 16) != 0; f.PreEco = (b & 32) != 0;
             f.Cortada = (b & 64) != 0; f.Mono = (b & 128) != 0; f.Subsonico = (b & 256) != 0; f.Invertido = (b & 512) != 0; f.ConAna = (b & 1024) != 0;
-            f.Modos = (int)L(c[i++]); f.CorteHz = F(c[i++]); f.CorteMp3Hz = F(c[i++]); f.ParpadeoPct = F(c[i++]); f.HuecosPct = F(c[i++]); f.HuecosDb = F(c[i++]); f.PreEcoMs = F(c[i++]);
-            f.CuadrosMalos = (int)L(c[i++]); f.CrcCon = (int)L(c[i++]); f.CrcMal = (int)L(c[i++]); f.CrcMusica = (int)L(c[i++]); f.Enfasis = (int)L(c[i++]);
-            f.LadoDb = F(c[i++]); f.SubDb = F(c[i++]); f.Plr = F(c[i++]);
-            f.CanalMudo = (int)L(c[i++]); f.ContinuaL = F(c[i++]); f.ContinuaR = F(c[i++]); f.Fin = L(c[i++]);
-            string t = c[i++];
-            if (t != "-")
-                foreach (string par in t.Split(';'))
+            f.Modos = (int)L(Campo(l, ini, fin, i++)); f.CorteHz = F(Campo(l, ini, fin, i++)); f.CorteMp3Hz = F(Campo(l, ini, fin, i++)); f.ParpadeoPct = F(Campo(l, ini, fin, i++)); f.HuecosPct = F(Campo(l, ini, fin, i++)); f.HuecosDb = F(Campo(l, ini, fin, i++)); f.PreEcoMs = F(Campo(l, ini, fin, i++));
+            f.CuadrosMalos = (int)L(Campo(l, ini, fin, i++)); f.CrcCon = (int)L(Campo(l, ini, fin, i++)); f.CrcMal = (int)L(Campo(l, ini, fin, i++)); f.CrcMusica = (int)L(Campo(l, ini, fin, i++)); f.Enfasis = (int)L(Campo(l, ini, fin, i++));
+            f.LadoDb = F(Campo(l, ini, fin, i++)); f.SubDb = F(Campo(l, ini, fin, i++)); f.Plr = F(Campo(l, ini, fin, i++));
+            f.CanalMudo = (int)L(Campo(l, ini, fin, i++)); f.ContinuaL = F(Campo(l, ini, fin, i++)); f.ContinuaR = F(Campo(l, ini, fin, i++)); f.Fin = L(Campo(l, ini, fin, i++));
+            ReadOnlySpan<char> t = Campo(l, ini, fin, i++);
+            if (!t.SequenceEqual("-"))
+            {
+                ReadOnlySpan<char> resto = t; int partes = RocolaOsTexto.Cuantos(t, ';');
+                for (int k = 0; k < partes; k++)
                 {
+                    ReadOnlySpan<char> par = RocolaOsTexto.Siguiente(resto, ';', out resto);
                     int g = par.IndexOf('-'); if (g <= 0) continue;
-                    long a = L(par.Substring(0, g)), z = L(par.Substring(g + 1));
+                    long a = L(par.Slice(0, g)), z = L(par.Slice(g + 1));
                     if (z > a && a >= 0) { f.Tramos.Add(a); f.Tramos.Add(z); }
                 }
-            f.Unix = L(c[i++]);
-            if (c.Length >= Campos + 2)
+            }
+            f.Unix = L(Campo(l, ini, fin, i++));
+            if (nc >= Campos + 2)
             {
-                f.ConSilencios = RocolaOsMedidaNueva.LeeSilencios(c[i++], out f.Silencios);
-                long z = L(c[i++]); f.ZumbidoHz = z == 0 || z == 50 || z == 60 ? (int)z : -1;
+                f.ConSilencios = RocolaOsMedidaNueva.LeeSilencios(RocolaOsTexto.Cad(Campo(l, ini, fin, i++)), out f.Silencios);
+                long z = L(Campo(l, ini, fin, i++)); f.ZumbidoHz = z == 0 || z == 50 || z == 60 ? (int)z : -1;
             }
             if (f.CanalMudo < -1 || f.CanalMudo > 1) f.CanalMudo = -1;
             if (!f.ConAna && f.Mp3 && (f.CorteHz > 0 || f.SubDb > -98f || f.PreEcoMs >= 0 || f.HuecosPct >= 0)) f.ConAna = true;   // (un renglon de antes del bit: su analisis dejo algo)
@@ -206,15 +215,14 @@ namespace Rocola
                 int lineas = 0;
                 try
                 {
-                    string[] ls = File.Exists(Ruta) ? Form1.RocolaOsLeeLineas(Ruta) : null;
-                    if (ls != null)
-                        foreach (string l in ls)
-                        {
-                            if (string.IsNullOrEmpty(l) || l[0] == '#' || l == Cabecera) continue;
-                            lineas++;
-                            RocolaOsFicha f = RocolaOsFicha.DeRenglon(l);
-                            if (f != null) { tabla[f.Ruta] = f; if (f.Clave != null && f.Clave != "-") porClave[f.Clave] = f; }
-                        }
+                    // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
+                    RocolaOsTexto.LeeRenglones(Ruta, delegate (ReadOnlySpan<char> l)
+                    {
+                        if (l.Length == 0 || l[0] == '#' || l.SequenceEqual(Cabecera)) return;
+                        lineas++;
+                        RocolaOsFicha f = RocolaOsFicha.DeRenglon(l);
+                        if (f != null) { tabla[f.Ruta] = f; if (f.Clave != null && f.Clave != "-") porClave[f.Clave] = f; }
+                    });
                     if (lineas - tabla.Count >= 200 && lineas > tabla.Count * 3 / 2)
                     {
                         StringBuilder sb = new StringBuilder(Cabecera + "\n");

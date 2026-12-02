@@ -115,15 +115,14 @@ namespace Rocola
                 int lineas = 0;
                 try
                 {
-                    string[] ls = File.Exists(Ruta) ? Form1.RocolaOsLeeLineas(Ruta) : null;
-                    if (ls != null)
-                        foreach (string l in ls)
-                        {
-                            if (string.IsNullOrEmpty(l) || l[0] == '#' || l == Cabecera) continue;
-                            lineas++;
-                            RocolaOsMedidaNueva m = DeRenglon(l);
-                            if (m != null) tabla[Clave(m.Ruta, m.Cadena)] = m;
-                        }
+                    // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
+                    RocolaOsTexto.LeeRenglones(Ruta, delegate (ReadOnlySpan<char> l)
+                    {
+                        if (l.Length == 0 || l[0] == '#' || l.SequenceEqual(Cabecera)) return;
+                        lineas++;
+                        RocolaOsMedidaNueva m = DeRenglon(l);
+                        if (m != null) tabla[Clave(m.Ruta, m.Cadena)] = m;
+                    });
                     if (lineas - tabla.Count >= 200 && lineas > tabla.Count * 3 / 2)
                     {
                         StringBuilder sb = new StringBuilder(Cabecera + "\n");
@@ -203,37 +202,57 @@ namespace Rocola
               .Append('\t').Append(RocolaOsMedidaNueva.SilenciosTexto(m.ConSilencios, m.Silencios)).Append('\t').Append(m.ZumbidoMedido.ToString(CultureInfo.InvariantCulture))
               .Append('\t').Append(float.IsNaN(m.InicioUtil) || float.IsNaN(m.FinUtil) ? "-" : N(m.InicioUtil, "0.0") + ";" + N(m.FinUtil, "0.0")).Append('\n');
         }
-        private static double D(string s) { if (s == "-inf") return double.NegativeInfinity; double v; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : double.NaN; }
-        private static long L(string s) { long v; return long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) ? v : 0; }
-        internal static RocolaOsMedidaNueva DeRenglon(string l)
+        private static double D(ReadOnlySpan<char> s) { return RocolaOsTexto.D(s); }
+        private static long L(ReadOnlySpan<char> s) { return RocolaOsTexto.L(s); }
+        internal static RocolaOsMedidaNueva DeRenglon(string l) { return DeRenglon(l.AsSpan()); }
+        // (2-12-2026, F4) los campos por posiciones, sin Split: solo se crean las cadenas que se guardan (la ruta y la huella de la B)
+        private static ReadOnlySpan<char> Campo(ReadOnlySpan<char> l, Span<int> ini, Span<int> fin, int k) { return l.Slice(ini[k], fin[k] - ini[k]); }
+        internal static RocolaOsMedidaNueva DeRenglon(ReadOnlySpan<char> l)
         {
-            string[] c = l.Split('\t');
-            if (c.Length < 19 || c[0].Length != 1 || (c[0][0] != 'A' && c[0][0] != 'B') || c[1].Length == 0) return null;
+            Span<int> ini = stackalloc int[32], fin = stackalloc int[32];
+            int nc = RocolaOsTexto.Campos(l, '\t', ini, fin);
+            if (nc > 32) nc = 32;   // (los de mas no se leen: solo se pregunta si hay 19, 21, 23 o 24)
+            ReadOnlySpan<char> c0 = l.Slice(ini[0], fin[0] - ini[0]);
+            if (nc < 19 || c0.Length != 1 || (c0[0] != 'A' && c0[0] != 'B') || fin[1] == ini[1]) return null;
             RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
-            m.Cadena = c[0][0]; m.Ruta = c[1]; m.Largo = L(c[2]); m.Creada = L(c[3]); m.Escrita = L(c[4]); m.Alg = (int)L(c[5]); m.HuellaB = c[6];
-            m.Segundos = D(c[7]); m.Lufs = D(c[8]); m.TpDb = D(c[9]); m.PicoDb = D(c[10]); m.Lra = D(c[11]);
-            m.CanalMudo = (int)L(c[12]); m.Invertido = c[13] == "1"; m.ContinuaL = (float)D(c[14]); m.ContinuaR = (float)D(c[15]); m.ZumbidoHz = (int)L(c[16]);
-            if (c[17] != "-")
+            m.Cadena = c0[0]; m.Ruta = Campo(l, ini, fin, 1).ToString(); m.Largo = L(Campo(l, ini, fin, 2)); m.Creada = L(Campo(l, ini, fin, 3)); m.Escrita = L(Campo(l, ini, fin, 4)); m.Alg = (int)L(Campo(l, ini, fin, 5)); m.HuellaB = RocolaOsTexto.Cad(Campo(l, ini, fin, 6));
+            m.Segundos = D(Campo(l, ini, fin, 7)); m.Lufs = D(Campo(l, ini, fin, 8)); m.TpDb = D(Campo(l, ini, fin, 9)); m.PicoDb = D(Campo(l, ini, fin, 10)); m.Lra = D(Campo(l, ini, fin, 11));
+            m.CanalMudo = (int)L(Campo(l, ini, fin, 12)); m.Invertido = Campo(l, ini, fin, 13).SequenceEqual("1"); m.ContinuaL = (float)D(Campo(l, ini, fin, 14)); m.ContinuaR = (float)D(Campo(l, ini, fin, 15)); m.ZumbidoHz = (int)L(Campo(l, ini, fin, 16));
+            ReadOnlySpan<char> c17 = Campo(l, ini, fin, 17);
+            if (!c17.SequenceEqual("-"))
             {
-                string[] t = c[17].Split(';');
-                if (t.Length == RocolaOsMedidaNueva.Bandas) { m.Tercios = new float[t.Length]; for (int b = 0; b < t.Length; b++) m.Tercios[b] = L(t[b]) / 10f; }
+                if (RocolaOsTexto.Cuantos(c17, ';') == RocolaOsMedidaNueva.Bandas)
+                {
+                    m.Tercios = new float[RocolaOsMedidaNueva.Bandas];
+                    ReadOnlySpan<char> resto = c17;
+                    for (int b = 0; b < m.Tercios.Length; b++) { ReadOnlySpan<char> t = RocolaOsTexto.Siguiente(resto, ';', out resto); m.Tercios[b] = L(t) / 10f; }
+                }
             }
-            m.Unix = L(c[18]);
-            if (c.Length >= 21)
+            m.Unix = L(Campo(l, ini, fin, 18));
+            if (nc >= 21)
             {   // (28-11-2026) los picos de las sondas del EQ del dueno y el corte de agudos; un renglon de antes (19 campos) va sin ellos
-                if (c[19] != "-") { string[] t = c[19].Split(';'); if (t.Length == EcualizadorDueno.Bandas) { m.PicosEq = new float[t.Length]; for (int b = 0; b < t.Length; b++) m.PicosEq[b] = L(t[b]) / 10f; } }
-                m.CorteHz = Math.Max(0f, (float)L(c[20]));
+                ReadOnlySpan<char> c19 = Campo(l, ini, fin, 19);
+                if (!c19.SequenceEqual("-") && RocolaOsTexto.Cuantos(c19, ';') == EcualizadorDueno.Bandas)
+                {
+                    m.PicosEq = new float[EcualizadorDueno.Bandas];
+                    ReadOnlySpan<char> resto = c19;
+                    for (int b = 0; b < m.PicosEq.Length; b++) { ReadOnlySpan<char> t = RocolaOsTexto.Siguiente(resto, ';', out resto); m.PicosEq[b] = L(t) / 10f; }
+                }
+                m.CorteHz = Math.Max(0f, (float)L(Campo(l, ini, fin, 20)));
             }
-            if (c.Length >= 23)
+            if (nc >= 23)
             {   // (28-11-2026) el mapa de silencios y el zumbido de la medida nueva; uno de antes (21 campos): sin mapa y el zumbido de XP
-                m.ConSilencios = RocolaOsMedidaNueva.LeeSilencios(c[21], out m.Silencios);
-                long z = L(c[22]); m.ZumbidoMedido = z == 0 || z == 50 || z == 60 ? (int)z : -1;
+                m.ConSilencios = RocolaOsMedidaNueva.LeeSilencios(RocolaOsTexto.Cad(Campo(l, ini, fin, 21)), out m.Silencios);
+                long z = L(Campo(l, ini, fin, 22)); m.ZumbidoMedido = z == 0 || z == 50 || z == 60 ? (int)z : -1;
             }
-            if (c.Length >= 24 && c[23] != "-")
+            ReadOnlySpan<char> c23 = nc >= 24 ? Campo(l, ini, fin, 23) : default;
+            if (nc >= 24 && !c23.SequenceEqual("-"))
             {
-                string[] u = c[23].Split(';');
-                double ui, uf;
-                if (u.Length == 2 && !double.IsNaN(ui = D(u[0])) && !double.IsNaN(uf = D(u[1])) && ui >= 0 && uf > ui && uf < 36000) { m.InicioUtil = (float)ui; m.FinUtil = (float)uf; }
+                if (RocolaOsTexto.Cuantos(c23, ';') == 2)
+                {
+                    ReadOnlySpan<char> resto = c23; double ui = D(RocolaOsTexto.Siguiente(resto, ';', out resto)), uf;
+                    if (!double.IsNaN(ui) && !double.IsNaN(uf = D(resto)) && ui >= 0 && uf > ui && uf < 36000) { m.InicioUtil = (float)ui; m.FinUtil = (float)uf; }
+                }
             }
             if (double.IsNaN(m.Lufs) || double.IsNaN(m.TpDb) || float.IsNaN(m.ContinuaL) || float.IsNaN(m.ContinuaR)) return null;
             if (m.CanalMudo < -1 || m.CanalMudo > 1) m.CanalMudo = -1;
@@ -306,6 +325,8 @@ namespace Rocola
             {
                 if (parar || ((++k & 63) == 0 && Volatile.Read(ref generacion) != gen)) return;
                 if (RocolaOsMedidaTabla.Valida(q.Ruta, q.Cadena) is RocolaOsMedidaNueva v && v.Alg == RocolaOsMedidaNueva.Algoritmo && RocolaOsFichas.Valida(q.Ruta) != null) continue;
+                // (2-12-2026, F3) la lista de la ultima hora se reusa: con la B, los arreglos de la medida de la A que ya haya (antes la hora rehacia el pedido)
+                if (q.Cadena == 'B' && q.Arreglos == null) q.Arreglos = RocolaOsMedidaTabla.Busca(q.Ruta, 'A');
                 faltan.Add(q);
             }
             lock (cerrojo) { if (generacion != gen) return; fondo = faltan; fondoI = 0; }
@@ -358,6 +379,28 @@ namespace Rocola
         private static readonly HashSet<string> clavesEnCurso = new HashSet<string>(StringComparer.Ordinal);
         private static bool ClaveToma(string clave) { lock (clavesEnCurso) return clavesEnCurso.Add(clave); }
         private static void ClaveSuelta(string clave) { lock (clavesEnCurso) clavesEnCurso.Remove(clave); }
+        // (2-12-2026, F5) las fichas con un aviso menor (mono en estereo, retumbe bajo 20 Hz, enfasis): contadas, y un renglon resumen cada 500 o cada hora
+        internal static long FichasMono, FichasRetumbe, FichasEnfasis;
+        private static int resumenN, resumenMono, resumenRetumbe, resumenEnfasis; private static long resumenMs = Environment.TickCount64;
+        private static readonly object cerrojoResumen = new object();
+        private static void ResumenFichas(RocolaOsFicha f)
+        {
+            if (f.Mono) Interlocked.Increment(ref FichasMono);
+            if (f.Subsonico) Interlocked.Increment(ref FichasRetumbe);
+            if (f.Enfasis == 1) Interlocked.Increment(ref FichasEnfasis);
+            string texto = null;
+            lock (cerrojoResumen)
+            {
+                resumenN++; if (f.Mono) resumenMono++; if (f.Subsonico) resumenRetumbe++; if (f.Enfasis == 1) resumenEnfasis++;
+                long ahora = Environment.TickCount64;
+                if (resumenN >= 500 || ahora - resumenMs >= 3600000)
+                {
+                    texto = resumenN + " fichas con un aviso menor desde el ultimo resumen (mono en estereo " + resumenMono + ", retumbe bajo 20 Hz " + resumenRetumbe + ", con enfasis " + resumenEnfasis + "); la hoja «La biblioteca» las cuenta todas";
+                    resumenN = resumenMono = resumenRetumbe = resumenEnfasis = 0; resumenMs = ahora;
+                }
+            }
+            if (texto != null) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, texto);
+        }
         private static bool Uno(Pedido p, bool deLaCola)
         {
             bool spotify = p.Ruta.StartsWith("spotify:", StringComparison.Ordinal);
@@ -407,8 +450,13 @@ namespace Rocola
                     if (ficha != null)
                     {
                         RocolaOsFichas.Pon(ficha);
-                        if (ficha.Danada || ficha.Mono || ficha.Subsonico || ficha.Enfasis == 1 || ficha.Falso)
+                        // (2-12-2026, F5) UN RENGLON POR CANCION solo para lo que el dueno puede actuar (una danada, un falso 320); el mono, el retumbe
+                        // y el enfasis (el 10 al 30 % de una biblioteca vieja) se cuentan y van en un renglon resumen cada 500 o cada hora: con un
+                        // renglon por cancion la bitacora (256 KB) se llenaba en el primer repaso y se BORRABA ENTERA, con el arranque y los fallos.
+                        if (ficha.Danada || ficha.Falso)
                             RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "ficha de " + Path.GetFileName(p.Ruta) + ": " + ficha.Resumen());
+                        else if (ficha.Mono || ficha.Subsonico || ficha.Enfasis == 1)
+                            ResumenFichas(ficha);
                     }
                     RocolaOsMedidaTabla.Pon(m);
                     Interlocked.Increment(ref Hechas);
@@ -627,6 +675,8 @@ namespace Rocola
         private long rocolaOsMedidaLatidoMs, rocolaOsMedidaXruns;
         private long rocolaOsMedidaFotoMs;
         private bool rocolaOsMedidaArmando, rocolaOsMedidaTrabajaba;
+        private char rocolaOsMedidaCadena = ' ';
+        private List<RocolaOsMedidaTrabajo.Pedido> rocolaOsMedidaUltima;
         private readonly HashSet<string> rocolaOsMedidaPedidas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private void RocolaOsLatidoMedida()
         {
@@ -652,11 +702,21 @@ namespace Rocola
             PlayItem np = nowPlaying;
             if (np != null) RocolaOsMedidaMira(np, cadena);
             for (int i = 0; i < queue.Count && i < 16; i++) RocolaOsMedidaMira(queue[i], cadena);
-            // EL REPASO: la foto de la biblioteca (al empezar a trabajar, al acabar de armarse o cambiar, y cada hora)
+            // EL REPASO: la foto de la biblioteca (al empezar a trabajar, al acabar de armarse o cambiar, o si cambia la cadena). (2-12-2026, F3) La de
+            // cada hora ya no se rehace aqui, en el hilo de la pantalla (recorrer y ordenar 30 000 canciones, de 30 a 50 ms con la biblioteca
+            // llena): se le da otra vez al repaso la ultima lista y la pasada (mirar cada archivo) la hace el hilo de fondo; la lista solo se rehace
+            // si la biblioteca o la cadena cambiaron, y en su turno (RocolaOs.TomaTurnoDeLista). Lo unico que ya no se pone al dia cada hora es el
+            // orden por «lo mas pedido» de esa lista (se pone al dia al cambiar la biblioteca y al reabrir; las que se piden van por la cola).
             if (libBuilding) { rocolaOsMedidaArmando = true; return; }
             long ahora = Environment.TickCount64;
-            if (rocolaOsMedidaTrabajaba && !rocolaOsMedidaArmando && searchIndex.Count == rocolaOsMedidaCuenta && ahora - rocolaOsMedidaFotoMs < 3600000) return;
-            rocolaOsMedidaTrabajaba = true; rocolaOsMedidaArmando = false; rocolaOsMedidaCuenta = searchIndex.Count; rocolaOsMedidaFotoMs = ahora;
+            bool cambio = !rocolaOsMedidaTrabajaba || rocolaOsMedidaArmando || searchIndex.Count != rocolaOsMedidaCuenta || rocolaOsMedidaUltima == null || cadena != rocolaOsMedidaCadena;
+            if (!cambio)
+            {
+                if (ahora - rocolaOsMedidaFotoMs >= 3600000) { rocolaOsMedidaFotoMs = ahora; RocolaOsMedidaTrabajo.Repasa(rocolaOsMedidaUltima); }
+                return;
+            }
+            if (!RocolaOs.TomaTurnoDeLista()) return;
+            rocolaOsMedidaTrabajaba = true; rocolaOsMedidaArmando = false; rocolaOsMedidaCuenta = searchIndex.Count; rocolaOsMedidaFotoMs = ahora; rocolaOsMedidaCadena = cadena;
             List<KeyValuePair<string, long>> rutas = new List<KeyValuePair<string, long>>();
             HashSet<string> vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < searchIndex.Count; i++)
@@ -676,6 +736,7 @@ namespace Rocola
             // la medida usa el suyo.
             foreach (KeyValuePair<string, long> kv in rutas)
                 l.Add(new RocolaOsMedidaTrabajo.Pedido { Ruta = kv.Key, Cadena = cadena, ZumbidoHz = ZumbidoDe(kv.Key), Arreglos = cadena == 'B' ? RocolaOsMedidaTabla.Busca(kv.Key, 'A') : null });
+            rocolaOsMedidaUltima = l;
             RocolaOsMedidaTrabajo.Repasa(l);   // (el renglon «repaso de fondo: N de M por medir» lo apunta el fondo al acabar de filtrar)
         }
         // (P10, 28-11-2026) la medida de esa ruta YA, por la cola (la pide quien espera la medida al abrir: RocolaOs.CadenaNuevaEspera.cs)
