@@ -1,7 +1,7 @@
 // LAS CADENAS DE SONIDO NUEVAS: EL MARCO (plan aprobado por el dueno el 27-11-2026, CADENA_NUEVA.md; lo hecho, CADENA_NUEVA_A.md).
 // «Vamos a disenar una nueva cadena de audio [...] Las nuevas tendras como meta exprimir al maximo el formato mp3, que suenen lo mejor posible y
-// con volumen constante, no quiero ninguna tecnica de procesamiento si esta hace que el volumen fluctue en tiempo real». Conviven con la de hoy:
-// el dueno elige cual suena y solo la reemplazan si ganan a ciegas.
+// con volumen constante, no quiero ninguna tecnica de procesamiento si esta hace que el volumen fluctue en tiempo real». (Conviveron con la de
+// XP hasta el 28-11-2026; desde entonces SON LAS UNICAS: la cadena vieja se borro y nadie elige cual suena, ver abajo.)
 //
 // LAS FUNCIONES DE ROCOLA OS:
 //   cadena_nueva  (28-11-2026, el dueno: «Elimina la cadena de sonido anterior y tambien el modo billar anterior, yo se que esta cadena de sonido

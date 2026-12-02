@@ -19,7 +19,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SP="$G/../spotify-xp"
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos costo eqdueno eqvivo convierte dsee noche escena billar sinros spotify relevo respaldo opciones a441 nochepareja copias a441e noche2 espera copiase}"
+partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos invertido costo eqdueno eqvivo convierte dsee noche escena billar sinros spotify relevo respaldo opciones a441 nochepareja copias a441e noche2 espera copiase}"
 W=${W:-/root/rocola-trabajo/fase11/cadena-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/spotify-xp/falso}
@@ -145,6 +145,13 @@ if [[ " $partes " == *" disco "* ]]; then
   si "disco: sin hueco (las dos pistas miden lo que el WAV entero: $(num "$W/disco.txt" largo)/$(num "$W/disco.txt" largo_wav))" py "$(num "$W/disco.txt" largo) == $(num "$W/disco.txt" largo_wav)"
   si "disco: fuera de la union, lo mismo que una sola cadena ($(num "$W/disco.txt" err_resto_db) dB)" py "$(num "$W/disco.txt" err_resto_db) <= -150"
   si "disco: en la union solo el empalme del grave del lado, sin escalon (el mayor, $(num "$W/disco.txt" err_union_max_db) dB del nivel)" py "$(num "$W/disco.txt" err_union_max_db) <= -20"
+fi
+
+# ---------------------------------------------------------------- invertido (1-12-2026, M1: el canal invertido se decide con mas cuidado)
+if [[ " $partes " == *" invertido "* ]]; then
+  echo "== invertido (el grave en contrafase con la voz en fase no se voltea; lo ya medido con el criterio viejo se revisa)"
+  cn invertido > "$W/invertido.txt"; sed 's/^/   /' "$W/invertido.txt"
+  si "invertido: las comprobaciones de la orden ($(grep -c '^BIEN' "$W/invertido.txt") bien)" py "$(grep -c '^MAL' "$W/invertido.txt") == 0 and $(grep -c '^BIEN' "$W/invertido.txt") >= 14"
 fi
 
 # ---------------------------------------------------------------- arreglos

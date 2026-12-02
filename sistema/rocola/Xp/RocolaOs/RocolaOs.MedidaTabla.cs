@@ -136,6 +136,16 @@ namespace Rocola
                 Interlocked.Increment(ref Version);
                 cargada = true;
             }
+            RocolaOsInvertidoRevisa.Intenta();   // (1-12-2026, M1) si la tabla de fichas ya esta, a revisar lo marcado «invertido» con el criterio viejo
+        }
+        // (1-12-2026, M1) quita las medidas que dicen «canal invertido» y cuya ficha dice que no (ver RocolaOsInvertidoRevisa); cuantas
+        internal static int QuitaInvertidasSinFicha()
+        {
+            int n = 0;
+            foreach (KeyValuePair<string, RocolaOsMedidaNueva> kv in tabla)
+                if (kv.Value.Invertido && kv.Value.Ruta != null && RocolaOsFichas.NoEsInvertida(kv.Value.Ruta) && tabla.TryRemove(kv.Key, out _)) n++;
+            if (n > 0) Interlocked.Increment(ref Version);
+            return n;
         }
         internal static void Pon(RocolaOsMedidaNueva m)
         {

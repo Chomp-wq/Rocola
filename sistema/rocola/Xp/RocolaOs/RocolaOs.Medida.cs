@@ -461,13 +461,20 @@ namespace Rocola
     }
 
     // LO QUE SALE DEL DECODIFICADOR, PARA LOS ARREGLOS FIJOS
+    // EL CANAL INVERTIDO (1-12-2026): con el modo billar la cancion se hace mono, (L + R)/2, y equivocarse en CUALQUIERA de los dos sentidos
+    // cancela lo que va al centro (la voz). Hay grabaciones raras (falso estereo, masters con el grave desfasado) con el grave en contrafase y
+    // la voz en fase: ahi voltear el derecho es justo lo que NO hay que hacer. Por eso se voltea solo si se cumplen LAS DOS cosas: (1) la
+    // correlacion del GRAVE (bajo 150 Hz) entre izquierda y derecha es de -0,6 o menos y hay grave de verdad (lo de antes), y (2) en TODA LA
+    // BANDA el lado gana al centro: la suma de l*r de la cancion entera es NEGATIVA (E_lado > E_centro <=> eLR < 0, porque lado = (l - r)/2
+    // y centro = (l + r)/2). La ficha guarda lo mismo como LadoDb (> 0 <=> eLR < 0): una marca vieja con LadoDb <= 0 se revisa
+    // (RocolaOsInvertidoRevisa).
     internal sealed class RocolaOsCrudo
     {
         internal const double MudoDb = 30.0;            // un canal 30 dB o mas por debajo de la cancion entera
         internal const double InvertidoR = -0.6;        // la correlacion del grave, de -0,6 o menos
         internal const double GraveMinimo = 1e-5;       // (-50 dBFS) con grave de verdad
         internal const double ContinuaMinima = 0.00316; // (-50 dBFS, como DcHay de ArreglaGrabacion) menos no se resta (no se oye y costaria una segunda pasada)
-        private double sL, sR, eL, eR, bLR, bLL, bRR;
+        private double sL, sR, eL, eR, eLR, bLR, bLL, bRR;
         private long n;
         private readonly double c0, c1, c2, d1, d2;
         private double l1, l2, ly1, ly2, r1, r2, ry1, ry2;
@@ -486,7 +493,7 @@ namespace Rocola
             for (int i = o; i < fin; i += 2)
             {
                 double l = x[i], r = x[i + 1];
-                sL += l; sR += r; eL += l * l; eR += r * r;
+                sL += l; sR += r; eL += l * l; eR += r * r; eLR += l * r;
                 double yl = c0 * l + c1 * l1 + c2 * l2 - d1 * ly1 - d2 * ly2; l2 = l1; l1 = l; ly2 = ly1; ly1 = yl;
                 double yr = c0 * r + c1 * r1 + c2 * r2 - d1 * ry1 - d2 * ry2; r2 = r1; r1 = r; ry2 = ry1; ry1 = yr;
                 bLR += yl * yr; bLL += yl * yl; bRR += yr * yr;
@@ -521,7 +528,7 @@ namespace Rocola
             if (m.CanalMudo < 0 && (bLL + bRR) / (2.0 * n) > GraveMinimo)
             {
                 double rr = bLR / Math.Sqrt(Math.Max(1e-30, bLL * bRR));
-                if (rr <= InvertidoR) m.Invertido = true;
+                if (rr <= InvertidoR && eLR < 0.0) m.Invertido = true;   // (1-12-2026: y que en toda la banda el lado gane al centro)
             }
             if (m.CanalMudo == 0) m.ContinuaL = 0f;   // (lo de un canal mudo no se resta: se copia el otro)
             if (m.CanalMudo == 1) m.ContinuaR = 0f;

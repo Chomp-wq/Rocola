@@ -54,6 +54,9 @@ namespace Rocola
         internal bool Cortada;
         internal int Enfasis;                    // el de la cabecera: 0 ninguno, 1 50/15 us, 3 CCITT J.17
         internal float LadoDb = 0, SubDb = -99, Plr = -1;
+        // (1-12-2026) ¿el analisis de lo que sale del descompresor existio? LadoDb vale 0 de fabrica: sin esto, «sin LadoDb» se confundiria con
+        // «LadoDb = 0». Se escribe como un bit mas del renglon; en uno de antes (sin el bit) se deduce de que el analisis dejo algo de lo suyo.
+        internal bool ConAna;
         internal int CanalMudo = -1; internal bool Invertido; internal float ContinuaL, ContinuaR;   // (los arreglos de XP, para no depender de la medida A)
         internal bool Mono, Subsonico;           // lo que la cadena hace con ella (P5, P11)
         internal long Fin = -1;                  // con Cortada: el final de lo que sale del descompresor (el fundido de 50 ms acaba ahi)
@@ -128,7 +131,7 @@ namespace Rocola
             sb.Append(Ruta.Replace('\t', ' ').Replace('\n', ' ')).Append('\t').Append(Largo).Append('\t').Append(Creada).Append('\t').Append(Escrita).Append('\t')
               .Append(Alg).Append('\t').Append(Clave ?? "-").Append('\t').Append(Limpio(Codificador)).Append('\t').Append(Limpio(Ajuste)).Append('\t')
               .Append(Version).Append('\t').Append(Tasa).Append('\t').Append(Kbps).Append('\t').Append(Canales).Append('\t')
-              .Append((Vbr ? 1 : 0) | (SinCortos ? 2 : 0) | (SinMarcas ? 4 : 0) | (Mp3 ? 8 : 0) | (Falso ? 16 : 0) | (PreEco ? 32 : 0) | (Cortada ? 64 : 0) | (Mono ? 128 : 0) | (Subsonico ? 256 : 0) | (Invertido ? 512 : 0)).Append('\t')
+              .Append((Vbr ? 1 : 0) | (SinCortos ? 2 : 0) | (SinMarcas ? 4 : 0) | (Mp3 ? 8 : 0) | (Falso ? 16 : 0) | (PreEco ? 32 : 0) | (Cortada ? 64 : 0) | (Mono ? 128 : 0) | (Subsonico ? 256 : 0) | (Invertido ? 512 : 0) | (ConAna ? 1024 : 0)).Append('\t')
               .Append(Modos).Append('\t').Append(N(CorteHz, "0")).Append('\t').Append(N(CorteMp3Hz, "0")).Append('\t').Append(N(ParpadeoPct, "0.0")).Append('\t')
               .Append(N(HuecosPct, "0.00")).Append('\t').Append(N(HuecosDb, "0.0")).Append('\t').Append(N(PreEcoMs, "0")).Append('\t')
               .Append(CuadrosMalos).Append('\t').Append(CrcCon).Append('\t').Append(CrcMal).Append('\t').Append(CrcMusica).Append('\t').Append(Enfasis).Append('\t')
@@ -152,7 +155,7 @@ namespace Rocola
             f.Codificador = c[i++]; f.Ajuste = c[i++]; f.Version = (int)L(c[i++]); f.Tasa = (int)L(c[i++]); f.Kbps = (int)L(c[i++]); f.Canales = (int)L(c[i++]);
             long b = L(c[i++]);
             f.Vbr = (b & 1) != 0; f.SinCortos = (b & 2) != 0; f.SinMarcas = (b & 4) != 0; f.Mp3 = (b & 8) != 0; f.Falso = (b & 16) != 0; f.PreEco = (b & 32) != 0;
-            f.Cortada = (b & 64) != 0; f.Mono = (b & 128) != 0; f.Subsonico = (b & 256) != 0; f.Invertido = (b & 512) != 0;
+            f.Cortada = (b & 64) != 0; f.Mono = (b & 128) != 0; f.Subsonico = (b & 256) != 0; f.Invertido = (b & 512) != 0; f.ConAna = (b & 1024) != 0;
             f.Modos = (int)L(c[i++]); f.CorteHz = F(c[i++]); f.CorteMp3Hz = F(c[i++]); f.ParpadeoPct = F(c[i++]); f.HuecosPct = F(c[i++]); f.HuecosDb = F(c[i++]); f.PreEcoMs = F(c[i++]);
             f.CuadrosMalos = (int)L(c[i++]); f.CrcCon = (int)L(c[i++]); f.CrcMal = (int)L(c[i++]); f.CrcMusica = (int)L(c[i++]); f.Enfasis = (int)L(c[i++]);
             f.LadoDb = F(c[i++]); f.SubDb = F(c[i++]); f.Plr = F(c[i++]);
@@ -172,6 +175,7 @@ namespace Rocola
                 long z = L(c[i++]); f.ZumbidoHz = z == 0 || z == 50 || z == 60 ? (int)z : -1;
             }
             if (f.CanalMudo < -1 || f.CanalMudo > 1) f.CanalMudo = -1;
+            if (!f.ConAna && f.Mp3 && (f.CorteHz > 0 || f.SubDb > -98f || f.PreEcoMs >= 0 || f.HuecosPct >= 0)) f.ConAna = true;   // (un renglon de antes del bit: su analisis dejo algo)
             return f;
         }
         internal RocolaOsFicha Copia(string ruta, long largo, long creada, long escrita)
@@ -224,6 +228,7 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "leer " + Archivo, ex); }
                 cargada = true;
             }
+            RocolaOsInvertidoRevisa.Intenta();   // (1-12-2026, M1) si la tabla de medidas ya esta, a revisar lo marcado «invertido» con el criterio viejo
         }
         internal static void Pon(RocolaOsFicha f)
         {
@@ -308,5 +313,45 @@ namespace Rocola
             return false;
         }
         internal static float CorteHz(string ruta) { RocolaOsFicha f = Valida(ruta); return f != null ? f.CorteHz : 0f; }
+
+        // (1-12-2026, M1) UNA MARCA DE «CANAL INVERTIDO» PUESTA SOLO POR EL GRAVE: de un MP3 con analisis cuyo lado no gana al centro
+        // (LadoDb <= 0, o sea la suma de l*r de la cancion entera NO es negativa): con el criterio de hoy no se voltearia, y voltear el derecho en
+        // el billar (mono) borra la voz. Sin analisis (ConAna) o sin ser MP3, no hay con que decidir y se deja como esta.
+        internal static bool InvertidoDudoso(RocolaOsFicha f) { return f != null && f.Mp3 && f.ConAna && f.Invertido && f.LadoDb <= 0f; }
+        // lo que la ficha dice ahora de una cancion que su medida marca invertida: ¿se contradicen? (la ficha ya corregida, sin invertido)
+        internal static bool NoEsInvertida(string ruta) { RocolaOsFicha f = Busca(ruta); return f != null && f.Alg == RocolaOsFicha.Algoritmo && f.Mp3 && f.ConAna && !f.Invertido; }
+    }
+
+    // (1-12-2026, M1) LO YA MEDIDO CON EL CRITERIO VIEJO DEL CANAL INVERTIDO. Una pasada unica cuando la tabla de fichas y la de medidas ya estan
+    // leidas (la carga la acaba el hilo de la medida que llegue ultimo): (1) a cada ficha dudosa (RocolaOsFichas.InvertidoDudoso) se le quita el
+    // «invertido» y se escribe corregida (el renglon de despues manda); (2) a cada medida (A y B: la B se midio con el canal volteado) que dice
+    // invertida y cuya ficha dice que no, se le quita de la tabla: sin medida valida la cancion se vuelve a pedir (el repaso de fondo y la medida al
+    // entrar a la cola), y como la ficha ya no marca invertido, la nueva sale sin voltear. No hay bucle: la medida nueva trae Invertido = false y la
+    // regla solo mira a las que dicen que si. Lo de (2) se repite en cada arranque mientras el renglon viejo siga en el archivo (en memoria), sin
+    // escribir nada; el renglon nuevo lo deja atras.
+    internal static class RocolaOsInvertidoRevisa
+    {
+        private static readonly object cerrojo = new object();
+        private static bool hecha;
+        internal static int FichasCorregidas, MedidasQuitadas;
+        // la llaman al acabar de cargar las dos tablas (cada una al suyo); la segunda en llegar hace el trabajo
+        internal static void Intenta()
+        {
+            if (!RocolaOsFichas.Cargada || !RocolaOsMedidaTabla.Cargada) return;
+            lock (cerrojo) { if (hecha) return; hecha = true; }
+            Hace();
+        }
+        internal static void Hace()
+        {
+            List<RocolaOsFicha> corregidas = new List<RocolaOsFicha>();
+            foreach (RocolaOsFicha f in RocolaOsFichas.Todas)
+                if (f.Alg == RocolaOsFicha.Algoritmo && RocolaOsFichas.InvertidoDudoso(f)) { f.Invertido = false; corregidas.Add(f); }
+            int quitadas = RocolaOsMedidaTabla.QuitaInvertidasSinFicha();
+            foreach (RocolaOsFicha f in corregidas) RocolaOsFichas.Pon(f);
+            FichasCorregidas = corregidas.Count; MedidasQuitadas = quitadas;
+            if (corregidas.Count > 0 || quitadas > 0)
+                RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "canal invertido dudoso (el grave en contrafase pero la cancion en fase): " + corregidas.Count + " fichas corregidas y "
+                    + quitadas + " medidas por repetir (sin voltear)");
+        }
     }
 }

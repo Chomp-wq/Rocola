@@ -418,7 +418,7 @@ namespace Rocola
                 ana.Excluye(todos);
                 f.CorteHz = (float)ana.CorteHz; f.HuecosPct = (float)ana.HuecosPct;
                 float pe; f.PreEco = ana.PreEco(out pe); f.PreEcoMs = float.IsNaN(pe) ? -1 : pe;
-                f.LadoDb = (float)ana.LadoDb; f.SubDb = (float)ana.SubDb;
+                f.LadoDb = (float)ana.LadoDb; f.SubDb = (float)ana.SubDb; f.ConAna = true;
                 bool suena = ana.EnergiaCentro > 1e-9;
                 f.Mono = ana.Canales == 2 && suena && f.LadoDb <= RocolaOsFicha.MonoLadoDb && f.CanalMudo < 0 && !f.Invertido;
                 f.Subsonico = suena && f.SubDb >= RocolaOsFicha.SubDbMin;

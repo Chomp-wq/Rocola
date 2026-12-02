@@ -6,13 +6,15 @@
 // del dueno y de la ganancia. De ahi:
 //   Lufs       la sonoridad integrada de ITU-R BS.1770-4 (ponderacion K, bloques de 400 ms con 75 % de solape, puertas de -70 LUFS y de
 //              -10 LU), en LUFS
-//   TpDb       el pico real (anexo 2 de BS.1770: sobremuestreo 4x con un FIR de fase lineal), en dBTP
+//   TpDb       el pico real (anexo 2 de BS.1770: sobremuestreo 8x con un FIR de fase lineal), en dBTP
 //   PicoDb     el pico de muestra, en dBFS
 //   Lra        el rango de sonoridad (EBU Tech 3342: ventanas de 3 s, puertas de -70 LUFS y -20 LU, del percentil 10 al 95), en LU
 //   Tercios    el espectro de potencia en tercios de octava (30 bandas, de 20 Hz a 20 kHz: Hz(k)), en dB respecto del total: con el se estima
 //              cuanto cambia la sonoridad el ecualizador del dueno y el tono parejo (RocolaOs.CadenaNuevaGanancia.cs)
 //   y los ARREGLOS FIJOS, de lo que sale del decodificador (antes de la cadena): CanalMudo (un canal 30 dB o mas por debajo de la cancion entera),
-//   Invertido (la correlacion del grave, por debajo de 150 Hz, de -0,6 o menos con grave de verdad), ContinuaL/R (la media de cada canal) y
+//   Invertido (la correlacion del grave, por debajo de 150 Hz, de -0,6 o menos con grave de verdad Y, desde el 1-12-2026, que en toda la
+//   banda el lado gane al centro: la suma de izquierda por derecha de la cancion entera, negativa; si no, el grave en contrafase con la voz en fase
+//   NO se voltea: en el billar, mono, voltear ahi borraria la voz), ContinuaL/R (la media de cada canal) y
 //   ZumbidoHz (el que mide el repaso de XP, T6: se usa el de su tabla al medir, y se guarda con la medida).
 //   (28-11-2026) PicosEq: el pico de muestra de lo que deja pasar la sonda de cada banda del ecualizador del dueno (RocolaOsSondasEq), para
 //   estimar cuanto sube el pico real con su curva sin suponer lo maximo (RocolaOsPicosEq); CorteHz: el corte de agudos de la cancion (el

@@ -42,6 +42,7 @@ namespace Rocola
                     if (a.Length == 1 && a[0] == "constante") return Constante();
                     if (a.Length == 4 && a[0] == "disco") return Disco(a[1], a[2], a[3]);
                     if (a.Length == 2 && a[0] == "arreglos") return Arreglos(a[1]);
+                    if (a.Length == 1 && a[0] == "invertido") return RocolaOsInvertidoPrueba.Corre();   // (1-12-2026, M1)
                     if (a.Length == 2 && a[0] == "costo") return Costo(a[1]);
                     if (a.Length >= 2 && a[0] == "eqdueno") { for (int i = 1; i < a.Length; i++) EqDueno(a[i]); return 0; }
                     if (a.Length >= 2 && a[0] == "eqvivo") { for (int i = 1; i < a.Length; i++) EqVivo(a[i]); return 0; }
