@@ -452,7 +452,7 @@ antes de decidir. Las reglas de la cadena (§1) no se tocaron.
 - **El amplificador:** de perifoneo, dos canales; entradas RCA «IN A» e «IN B», cada una con su perilla LEVEL, y dos de micrófono con su perilla
   (una estaba abierta sin micrófono: mete ruido). Marca ilegible. Varios pares de cable en un mismo borne (carga baja). No se sabe qué cajas van
   en cada canal: por eso en el bar conviene el modo billar (mono: lo mismo por los dos canales).
-- **El convertidor:** SMSL SU-1 (AK4493S, 2 Vrms) por óptico desde el SMSL PO100 (USB); el dueño lo instala con sistema-48 (el PROZOR se va).
+- **El convertidor:** SMSL SU-1 (AK4493S, 2 Vrms). CORREGIDO el 3-12-2026: el dueño nunca compró el PO100 (fue un error de la sesión); el SU-1 va por USB directo a la rocola y su salida RCA al amplificador con un adaptador (el cable del amplificador es uno solo con los dos canales).
 - **La PC:** A4-6300, que pasa a A10-7870K.
 - El dueño aún no ha oído la cadena nueva.
 
