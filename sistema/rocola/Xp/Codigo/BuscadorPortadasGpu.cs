@@ -1170,7 +1170,7 @@ namespace Rocola
                     buf[m].X0 = rr.Left; buf[m].Y0 = rr.Top; buf[m].X1 = rr.Right; buf[m].Y1 = rr.Bottom;
                     buf[m].Alfa = e * RocolaOsCartaAlfa(hornoItem[j], this); buf[m].Dy = (1f - e) * sube;   // ROCOLA OS g852: (XP) buf[m].Alfa = e; buf[m].Dy = (1f - e) * sube; — las tarjetas de Spotify se ven tenues, en su sitio, con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
                     m++;
-                    if (FocusResults && hornoIndice0 + j == SelResult) elegida = e * RocolaOsCartaAlfa(hornoItem[j], this);   // ROCOLA OS g860: (XP) if (FocusResults && hornoIndice0 + j == SelResult) elegida = e; — la tarjeta elegida de Spotify tambien se ve tenue con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
+                    if (FocusResults && hornoIndice0 + j == SelResult) elegida = e * RocolaOsCartaAlfa(hornoItem[j], this);   // ROCOLA OS g880: (XP) if (FocusResults && hornoIndice0 + j == SelResult) elegida = e; — la tarjeta elegida de Spotify tambien se ve tenue con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
                 }
                 if (!hornoBarra.IsEmpty && m < buf.Length)
                 {

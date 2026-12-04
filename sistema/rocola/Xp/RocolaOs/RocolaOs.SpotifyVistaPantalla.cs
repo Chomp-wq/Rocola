@@ -94,7 +94,7 @@ namespace Rocola
         }
         // g854 (Form1.Pared.cs, BuildGpuGrid): el alfa de la casilla
         private static float RocolaOsParedAlfa(Album a) { return RocolaOsParedApagable(a) ? RocolaOsSpDisp.Alfa : 1f; }
-        // g861 (D3D9Star.cs): el alfa de la portada ELEGIDA (el cubo) de la pared: la casilla elegida de Spotify (el disco dorado) tambien se apaga
+        // g881 (D3D9Star.cs): el alfa de la portada ELEGIDA (el cubo) de la pared: la casilla elegida de Spotify (el disco dorado) tambien se apaga
         internal static float RocolaOsParedSelAlfa()
         {
             if (!RocolaOs.Activo || RocolaOsSpDisp.Disponible) return 1f;
