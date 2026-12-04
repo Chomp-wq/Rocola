@@ -175,7 +175,7 @@ namespace Rocola
                 for (int i = 0; i < Secs.Length; i++)
                 {
                     int k = i;
-                    UnicaBotonSeccion b = new UnicaBotonSeccion(Secs[i].Nombre, Secs[i].Color, Secs[i].Falta, fNom);
+                    UnicaBotonSeccion b = new UnicaBotonSeccion(Secs[i].NombreCorto ?? Secs[i].Nombre, Secs[i].Color, Secs[i].Falta, fNom);
                     b.SetBounds(10, 58 + i * 43, 148, 38);
                     ((IPieza)b).Caja.Name = "UnicaSeccion:" + Secs[i].Id;   // (para las pruebas: ROCOLA_PULSA «toca:UnicaSeccion:cielo»)
                     b.Elige += delegate { VaASeccion(k); };

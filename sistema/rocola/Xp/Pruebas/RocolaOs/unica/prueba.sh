@@ -563,7 +563,7 @@ if [[ " $escenas " == *" actualiza-sistema "* ]]; then
   paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2; mira sinmirar; foto sinmirar
   toca "Unica:Buscar ahora" 4.5; mira nueva; foto nueva
   toca "Unica:Descargar" 3.2; mira bajando; foto bajando
-  sube 11; mira lista; foto lista
+  sube 14; mira lista; foto lista
   toca "Unica:Reiniciar ahora" 1.5; mira pregunta; foto pregunta
   toca ConfirmaNo 1.5; mira no
   toca "Unica:Más tarde" 1.5; mira mastarde; foto mastarde

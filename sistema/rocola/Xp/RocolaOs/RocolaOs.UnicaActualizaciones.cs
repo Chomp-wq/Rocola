@@ -69,7 +69,7 @@ namespace Rocola
         {
             UnicaRegistra(new UnicaSeccion
             {
-                Id = "actualizaciones", Nombre = "Actualizaciones", Orden = 75, Color = unicaActColor,
+                Id = "actualizaciones", Nombre = "Actualizaciones", NombreCorto = "Actualizar", Orden = 75, Color = unicaActColor,
                 Subtitulo = "El sistema de la rocola y el paquete de portadas: buscar, bajar y ver el avance.",
                 Pestanas = new[] { "El sistema", "Las portadas" },
                 ColorVivo = () => { int l = RocolaOsActualiza.Luz(); return l == 2 ? unicaActRojo : l == 1 ? Color.FromArgb(255, 196, 96) : Color.FromArgb(120, 230, 165); },
