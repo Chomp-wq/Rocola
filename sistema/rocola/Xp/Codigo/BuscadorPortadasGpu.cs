@@ -886,7 +886,7 @@ namespace Rocola
                 float wc = Mide(ajuste, cuenta, fnCuenta);   // EN LINUX: con el modo de letra del lienzo
                 if (wc > 0f)
                 {
-                    pincelS.Color = TextoCuentaColor.Sk();   // EN LINUX: sbS.Color
+                    pincelS.Color = RocolaOsColorCuenta(TextoCuentaColor).Sk();   // EN LINUX: sbS.Color   // ROCOLA OS g859: (XP) pincelS.Color = TextoCuentaColor.Sk();   // EN LINUX: sbS.Color — el aviso «Spotify no disponible ahora» va en ambar (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); lo demas, el color de siempre
                     float xc = qb.Right - pad - wc;
                     TextoGdiPlus.Escribe(g, cuenta, fnCuenta, ajuste, pincelS, new RectangleF(xc, qb.Y, wc + 2, qb.Height), sfIzq, copia, medio);   // EN LINUX: g.DrawString(cuenta, fnCuenta, sbS, caja, sfIzq) (Nativo/TextoGdiPlus.cs)
                 }

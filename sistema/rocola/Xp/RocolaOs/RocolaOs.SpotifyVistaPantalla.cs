@@ -47,6 +47,12 @@ namespace Rocola
             return RocolaOsSpDisp.Disponible ? deXp : RocolaOsSpDisp.Aviso;
         }
 
+        // g859: el aviso de arriba en ambar (el mismo de la pastilla de la pared); el conteo normal, como siempre
+        private static Color RocolaOsColorCuenta(Color deXp)
+        {
+            return RocolaOs.Activo && !RocolaOsSpDisp.Disponible ? Color.FromArgb(255, 226, 150) : deXp;
+        }
+
         // g852 (BuscadorPortadasGpu.cs, LlenaCartas): el alfa de la tarjeta (se multiplica con el de su entrada); ademas, si lo disponible cambio,
         // la imagen de las tarjetas se rehace una vez (la marca de Spotify solo va con Spotify no disponible)
         private static float RocolaOsCartaAlfa(SearchItem it, SearchOverlay so)
