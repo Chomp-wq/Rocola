@@ -105,6 +105,9 @@ namespace Rocola
                 apretadas.Remove(ya);
                 if (rep == ya) rep = null;
                 Apunta("perdido", "tecla " + vk.ToString(CultureInfo.InvariantCulture) + " (Linux " + codigo.ToString(CultureInfo.InvariantCulture) + ") apretada otra vez sin que se viera soltar la anterior: se perdio un soltar; cuenta como pulsacion nueva");
+                // el soltar que falto se entrega antes (la rocola y su tabla quedan en orden y el pulso anterior de la moneda deja su renglon)
+                if (ya.Pulso != null) { ya.Pulso.Corregido = true; ya.Pulso.DuroMs = ahora - ya.DownMs; }
+                Entrega((Tecla)vk, false, null, ya.Pulso);
             }
             Apretada p = new Apretada(); p.Ap = a; p.Codigo = codigo; p.Vk = vk; p.DownUs = us; p.DownMs = ahora;
             if (EsMoneda(vk)) p.Pulso = new PulsoMoneda();
