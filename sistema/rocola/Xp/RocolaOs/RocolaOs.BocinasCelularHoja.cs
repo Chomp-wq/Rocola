@@ -71,6 +71,7 @@ namespace Rocola
                     {
                         float y = Y(a, db);
                         using (SKPaint p = PinturaXp.Pluma(db == 0 ? Color.FromArgb(120, 130, 170) : Color.FromArgb(40, 50, 86), 1f)) Pixel.Linea(g, a.Left, y, a.Right, y, p, true);
+                        if (db == 12 || db == -12) continue;
                         string t = db > 0 ? "+" + db : db < 0 ? "−" + (-db) : "0";
                         SizeF sz = TextoGdiPlus.Mide(t, f, modo, new SizeF(0, 0), FormatoTexto.SinFormato);
                         TextoGdiPlus.Escribe(g, t, f, modo, tx, new RectangleF(a.Left - sz.Width - 2, y - sz.Height / 2f, 0, 0), FormatoTexto.SinFormato);
@@ -81,7 +82,7 @@ namespace Rocola
                         float x = X(a, marcas[i]);
                         using (SKPaint p = PinturaXp.Pluma(Color.FromArgb(60, 72, 118), 1f)) Pixel.Linea(g, x, a.Top, x, a.Bottom, p, true);
                         SizeF sz = TextoGdiPlus.Mide(nom[i], f, modo, new SizeF(0, 0), FormatoTexto.SinFormato);
-                        TextoGdiPlus.Escribe(g, nom[i], f, modo, tx, new RectangleF(x - sz.Width / 2f, a.Bottom + 1, 0, 0), FormatoTexto.SinFormato);
+                        TextoGdiPlus.Escribe(g, nom[i], f, modo, tx, new RectangleF(i == 0 ? x + 2 : x - sz.Width / 2f, a.Bottom + 1, 0, 0), FormatoTexto.SinFormato);
                     }
                 }
                 RocolaOsBocinasResultado q = r;
@@ -96,7 +97,7 @@ namespace Rocola
                     return;
                 }
                 int recorte = g.Save(); g.ClipRect(new SKRect(a.Left, a.Top, a.Right, a.Bottom), SKClipOperation.Intersect, false);
-                Color cLugar = Color.FromArgb(90, 110, 165, 255), cProm = Color.FromArgb(235, 240, 255), cObj = Color.FromArgb(255, 206, 120), cCorr = Color.FromArgb(120, 230, 165), cQuedara = Color.FromArgb(255, 150, 210);
+                Color cLugar = Color.FromArgb(45, 110, 165, 255), cProm = Color.FromArgb(235, 240, 255), cObj = Color.FromArgb(255, 206, 120), cCorr = Color.FromArgb(120, 230, 165), cQuedara = Color.FromArgb(255, 150, 210);
                 foreach (double[] l in q.PorLugar) Linea(g, a, q.Hz, l, cLugar, 1.25f);
                 Linea(g, a, q.Hz, q.Objetivo, cObj, 1.5f);
                 Linea(g, a, q.Hz, q.Respuesta, cProm, 1.5f);
@@ -156,7 +157,7 @@ namespace Rocola
                             return (a2.Length > 0 ? a2 + "\n" : "") + string.Join("\n", rr);
                         })),
                     UnicaTarjeta.Nueva("3 · LO QUE SE MIDIÓ", cMide, 1,
-                        UnicaFilas.Pieza(90, ancho =>
+                        UnicaFilas.Pieza(106, ancho =>
                         {
                             BocinasGrafica g = new BocinasGrafica(); g.Font = u.FDes; g.Name = "UnicaBocinasGrafica";
                             int visto = -1;
@@ -178,7 +179,7 @@ namespace Rocola
                         })),
                     UnicaTarjeta.Nueva("4 · DECIDIR DE OÍDO", cOido, 0,
                         UnicaFilas.Texto(() => localAuto ? "Compara sin cortar la música. Nada se guarda hasta «Quedarme con la corrección»."
-                                                         : "Para oírla, enciende el «Modo billar» (arriba): la corrección va dentro de su curva."),
+                                                         : "Para oírla, enciende el «Modo billar» (en la página Billar): la corrección va dentro de su curva."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasEscucha.Activa && !RocolaOsBocinasEscucha.Sin ? "● Con la corrección" : "Escuchar con la corrección",
                                 () => RocolaOsBocinasEscucha.Pide(false), () => !RocolaOs.Activo || RocolaOsBocinasEscucha.Candidata == null)),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasEscucha.Activa && RocolaOsBocinasEscucha.Sin ? "● Sin ella" : "Escuchar sin ella",
