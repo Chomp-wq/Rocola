@@ -218,6 +218,8 @@ namespace Rocola
                 if (lista.Count >= Maximo) { motivo = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno para enlazar otro."; return null; }
                 string k = LlaveNueva();
                 provisionalHash = Hash(k); provisionalPlana = k; provisionalHasta = Environment.TickCount64 + (long)ProvisionalSeg * 1000; yaHuboQr = true;
+                // (solo con ROCOLA_TELEFONO_PRUEBA=1: la prueba de la pagina lee de aqui la provisional, como si leyera el QR; nunca en la rocola de verdad)
+                if (Prueba) { string f = Env("ROCOLA_TELEFONO_PROV_ARCHIVO"); if (!string.IsNullOrEmpty(f)) { try { File.WriteAllText(f, k); } catch { } } }
                 return k;
             }
         }
