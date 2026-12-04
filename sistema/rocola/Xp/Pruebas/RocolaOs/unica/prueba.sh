@@ -23,6 +23,11 @@
 #                 la rocola muere (SIGKILL) con la ventana abierta y esta en rocola_config.txt / rocola_os.txt
 #     ecualizador Sonido > «Ecualizador…»: una banda movida con las flechas se guarda al momento (eq_dueno=) y «Todo en 0» la deja en 0
 #     medir       «Medir este equipo»: la ventana se cierra, se mide con la pantalla libre y vuelve sola (Equipo > La rocola)
+#     equipo-hora «El sistema» > «Fecha y hora» (U1, 4-12-2026): un rocola-hora DE MENTIRA delante en el PATH (nunca se cambia la hora): «Poner la
+#                 hora de internet ahora» le llega como «internet»; «Poner a mano…» abre su hojita, «No» no llama a nada y «Sí» le llega «poner AAAA-MM-DD HH:MM»
+#     equipo-reabre  «Reabrir la rocola ahora»: sin el lanzador va en gris (no hace nada); con ROCOLA_LANZADOR=1 pregunta, «No» no hace nada y «Sí» deja la
+#                 marca rocola-xp-reinicio, cierra con 0 y CONSERVA los creditos
+#     equipo-madrugada  «Instalar las actualizaciones de madrugada»: el interruptor se guarda (actualiza_madrugada=0) y el aviso de que hay un sistema nuevo
 #     diag        «Diagnóstico completo»: la ventana se cierra, empieza el diagnostico y una tecla lo corta (la ventana no vuelve)
 #   W (/root/rocola-trabajo/fase11/unica-e4b/prueba), DATOS0 (los de partida de las escenas de ventanas), CAPTURAS (donde se copian las capturas
 #   de cada escena, si se pide), MEDIR_TOPE (segundos que se espera a que vuelva la ventana tras medir; 300)
@@ -33,7 +38,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir spotifytexto}"
+escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir spotifytexto equipo-hora equipo-reabre equipo-madrugada}"
 W=${W:-/root/rocola-trabajo/fase11/unica-e4b/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -49,6 +54,18 @@ creditos() { sed -n 's/^creditos=//p' "$1" 2>/dev/null | tr -d '\r' | head -1; }
 valor() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tr -d '\r' | head -1; }   # valor ARCHIVO CLAVE: lo de «CLAVE=...» (rocola_config.txt, rocola_os.txt)
 guarda_captura() { [ -n "$CAPTURAS" ] && [ -f "$1" ] && { mkdir -p "$CAPTURAS"; cp "$1" "$CAPTURAS/$2"; }; return 0; }
 datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/; echo "$d"; }
+# (U1, 4-12-2026) un «rocola-hora» DE MENTIRA (la hora de ESTA maquina no se cambia nunca): apunta sus argumentos en $HORA_LOG y dice «bien: ...»,
+# o «mal: ...» si existe $HORA_FALLA; va delante en el PATH de las escenas que lo usan (FALSO_PATH)
+FALSO="$W/falso-bin"; mkdir -p "$FALSO"
+cat > "$FALSO/rocola-hora" <<'FIN'
+#!/bin/sh
+echo "$#:$*" >> "${HORA_LOG:-/dev/null}"
+[ -n "$HORA_FALLA" ] && { echo "mal: no se pudo poner la hora del sistema"; exit 1; }
+[ "$1" = internet ] && { echo "bien: la hora salio de internet"; exit 0; }
+echo "bien: la hora quedo en $2 $3"
+exit 0
+FIN
+chmod 755 "$FALSO/rocola-hora"; FALSO_PATH="$FALSO:$PATH"
 
 # ---- el constructor de pasos: PUL (ROCOLA_PULSA), EST (ROCOLA_ESTADO_EN) y CAP (ROCOLA_CAPTURA), todos por el reloj de la pantalla ----
 T=7.0; PUL=""; EST=""; CAP=""
@@ -68,6 +85,7 @@ F3=17+114; F4=17+115
 corre() {
   local n="$1" d="$2" sen="$3" tope="$4"; shift 4
   local o="$W/$n"; rm -rf "$o"; mkdir -p "$o/run"
+  [ -n "${ANTES_RUN:-}" ] && ( cd "$o/run" && eval "$ANTES_RUN" )   # (U1, 4-12-2026) lo que hace falta en /run ANTES de abrir la rocola (un sistema nuevo esperando...)
   local c="" e="" x L
   IFS=',' read -ra L <<< "${CAP#,}"; for x in "${L[@]}"; do [ -z "$x" ] && continue; c="$c,${x%%:*}:$o/${x#*:}.png"; done; c="${c#,}"
   IFS=',' read -ra L <<< "${EST#,}"; for x in "${L[@]}"; do [ -z "$x" ] && continue; e="$e,${x%%:*}:$o/estado-${x#*:}.txt"; done; e="${e#,}"
@@ -139,14 +157,17 @@ if [[ " $escenas " == *" secciones "* ]]; then
   toca UnicaPestana1; mira pa-p1; espera pa-p1 "${TIT}Pantalla'"; toca UnicaPestana0
   # Equipo: sus dos pestanas
   toca UnicaSeccion:equipo; mira equipo; espera equipo "${TIT}Equipo'"
-  toca UnicaPestana1; mira e-p1; espera e-p1 "${TIT}Equipo'"; toca UnicaPestana0
+  toca UnicaPestana1; mira e-p1; espera e-p1 "${TIT}Equipo'"
+  toca UnicaPestana2; mira e-p2; espera e-p2 "${TIT}Equipo'"                                       # (U1) «El sistema»: fecha y hora, actualizaciones
+  toca "Unica:Poner a mano…" 1.2; mira e-hora; espera e-hora "${TIT}Equipo · "; toca UnicaVolver   # (U1) la hojita de la hora
+  toca UnicaPestana0
   # Archivos: sus tres pestanas
   toca UnicaSeccion:archivos; mira archivos; espera archivos "${TIT}Archivos'"
   toca UnicaPestana1; mira ar-p1; espera ar-p1 "${TIT}Archivos'"
   toca UnicaPestana2; mira ar-p2; espera ar-p2 "${TIT}Archivos'"
   foto fin; toca UnicaListo 1.5; mira cerrada; espera cerrada "^activa=Form1'Rocola'"
   paso 27 1.0; mira listo
-  corre secciones "$d" TERM 150
+  corre secciones "$d" TERM 150 PATH="$FALSO_PATH" ROCOLA_LANZADOR=1
   b="$d/rocola_os_bitacora.txt"
   si "secciones: la ventana unica se abrio una vez (Ctrl+F3 -> «abierta» en la bitacora)" test "$(abierta "$d")" = 1
   revisa_espera secciones
@@ -389,6 +410,102 @@ if [[ " $escenas " == *" diag "* ]]; then
   si "diag: la ventana abrio UNA sola vez (cortado el diagnostico no vuelve)" test "$(abierta "$d")" = 1
   si "diag: sale con 0" test "$(cat $e/salio)" = 0
   limpia diag "$d"
+fi
+
+# ====================================================================================================================================
+# (U1, 4-12-2026) Equipo > «El sistema» y «La rocola»: la fecha y la hora, reabrir la rocola y reiniciar de madrugada. Llamar al guion y cerrar la rocola
+# necesitan la rocola entera (una orden --prueba-... corre dentro de un inicializador, sin otros hilos): por eso estas escenas y no la orden.
+if [[ " $escenas " == *" equipo-hora "* ]]; then
+  echo "== equipo-hora (Equipo > El sistema > «Fecha y hora»: internet, a mano con su pregunta, un guion que falla)"
+  d=$(datos equipo-hora); nueva
+  paso $F3 2.5; mira abierta
+  toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira antes; espera antes "${TIT}Equipo'"
+  toca "Unica:Poner la hora de internet ahora" 2.5; mira internet
+  toca "Unica:Poner a mano…" 1.2; mira hoja; espera hoja "${TIT}Equipo · "
+  toca "Unica:Poner esta fecha y hora…" 1.2; mira pregunta
+  toca ConfirmaNo 1.5; mira no                                    # «No»: no se llama a nada
+  toca "Unica:Poner esta fecha y hora…" 1.2; toca ConfirmaSi 3.0  # «Sí»: se llama «poner AAAA-MM-DD HH:MM»
+  mira despues; espera despues "${TIT}Equipo'"
+  foto fin; mira listo
+  HORA_LOG="$W/hora-1.log"; export HORA_LOG; rm -f "$HORA_LOG"
+  corre equipo-hora "$d" TERM 120 PATH="$FALSO_PATH" HORA_LOG="$HORA_LOG"
+  e=$W/equipo-hora; b="$d/rocola_os_bitacora.txt"
+  revisa_espera equipo-hora
+  si "equipo-hora: al guion le llego solo «internet» (un argumento) y despues exactamente «poner AAAA-MM-DD HH:MM» (tres argumentos, con ceros)" bash -c "[ \"\$(sed -n 1p '$HORA_LOG')\" = '1:internet' ] && sed -n 2p '$HORA_LOG' | grep -qE '^3:poner [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}\$'"
+  si "equipo-hora: con «No» no se llamo a nada (solo dos llamadas en total: internet y el «Sí»)" test "$(wc -l < "$HORA_LOG")" = 2
+  si "equipo-hora: la bitacora dice lo que salio de «internet» y de «poner»" bash -c "grep -q 'rocola-hora internet: bien:' '$b' && grep -q 'rocola-hora poner .*: bien: la hora quedo en' '$b'"
+  si "equipo-hora: la pregunta mostro la fecha con palabras (« de 20.. a las »)" tiene "$e/estado-pregunta.txt" "a las [0-9]{2}:[0-9]{2}\?"
+  si "equipo-hora: sale con 0 y los creditos no se tocaron" test "$(cat $e/salio)" = 0
+  limpia equipo-hora "$d"
+  # un guion que FALLA: lo dice y no se queda esperando
+  d=$(datos equipo-hora2); nueva
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2
+  toca "Unica:Poner la hora de internet ahora" 3.0; mira falla; espera falla "${TIT}Equipo'"
+  toca "Unica:Poner la hora de internet ahora" 3.0     # (otra vez: ya no esta corriendo, se puede lanzar)
+  mira listo
+  HORA_LOG="$W/hora-2.log"; export HORA_LOG; rm -f "$HORA_LOG"
+  corre equipo-hora2 "$d" TERM 120 PATH="$FALSO_PATH" HORA_LOG="$HORA_LOG" HORA_FALLA=1
+  e=$W/equipo-hora2
+  revisa_espera equipo-hora2
+  si "equipo-hora2: con un guion que falla se lanzo dos veces (no se quedo esperando)" test "$(wc -l < "$HORA_LOG")" = 2
+  si "equipo-hora2: lo dice en la ventana («No se pudo traer la hora de internet»)" bash -c "grep -rqF 'No se pudo traer la hora de internet' '$e'/estado-*.txt"
+  si "equipo-hora2: sale con 0" test "$(cat $e/salio)" = 0
+  limpia equipo-hora2 "$d"
+  # SIN el guion en el PATH: el boton va en gris con el motivo
+  d=$(datos equipo-hora3); nueva
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira singuion; foto singuion
+  corre equipo-hora3 "$d" NADA 60
+  e=$W/equipo-hora3
+  si "equipo-hora3: sin el guion en el PATH, la ventana dice que falta (en gris)" bash -c "grep -rqF 'Falta el guion' '$e'/estado-singuion.txt"
+  limpia equipo-hora3 "$d"
+fi
+
+if [[ " $escenas " == *" equipo-reabre "* ]]; then
+  echo "== equipo-reabre (Equipo > La rocola > «Reabrir la rocola ahora»: en gris sin el lanzador; con el, pregunta y conserva creditos y cola)"
+  # sin el lanzador: en gris, no hace nada
+  d=$(datos equipo-reabre0); nueva
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana1 1.2; mira gris; foto gris
+  mira listo; foto fin
+  corre equipo-reabre0 "$d" NADA 90 ROCOLA_LANZADOR=
+  e=$W/equipo-reabre0
+  si "equipo-reabre0: sin el lanzador la ventana lo dice («Solo con el lanzador de Rocola OS»)" bash -c "grep -rqF 'Solo con el lanzador de Rocola OS' '$e'/estado-gris.txt"
+  si "equipo-reabre0: y no deja ninguna marca de reinicio" test ! -f "$e/run/rocola-xp-reinicio"
+  limpia equipo-reabre0 "$d"
+  # con el lanzador: una moneda, el boton, «No» (nada) y «Sí» (la rocola se cierra con 0 y conserva los creditos)
+  d=$(datos equipo-reabre); nueva
+  paso $F3 2.5; paso 67 1.2; mira moneda
+  toca UnicaSeccion:equipo; toca UnicaPestana1 1.2; foto boton
+  toca "Unica:Reabrir la rocola ahora" 1.5; foto pregunta; toca ConfirmaNo 1.5; mira no
+  toca "Unica:Reabrir la rocola ahora" 1.5; toca ConfirmaSi 1.0
+  mira listo; foto fin   # (con «Sí» la rocola se cierra sola; la foto final es solo para que NO salga antes de la pregunta: ROCOLA_CAPTURA_SALE)
+  corre equipo-reabre "$d" NADA 90 ROCOLA_LANZADOR=1
+  e=$W/equipo-reabre; b="$d/rocola_os_bitacora.txt"
+  si "equipo-reabre: con «No» la rocola siguio abierta (el volcado de despues la ve, con la ventana)" tiene "$e/estado-no.txt" "^activa=Hoja'Rocola · Ajustes · Equipo'"
+  si "equipo-reabre: con «Sí» se cierra SOLA (SIGUSR1 a si misma) y sale con 0" test "$(cat $e/salio)" = 0
+  si "equipo-reabre: deja la marca para el lanzador (rocola-xp-reinicio con el motivo)" bash -c "grep -qF 'Reabrir la rocola ahora' '$e/run/rocola-xp-reinicio'"
+  si "equipo-reabre: rocola_estado.txt se CONSERVA con los creditos ($(creditos $e/estado-moneda.txt))" test -f "$d/rocola_estado.txt" -a -n "$(creditos $e/estado-moneda.txt)" -a "$(creditos $d/rocola_estado.txt)" = "$(creditos $e/estado-moneda.txt)"
+  si "equipo-reabre: se cierra por la via que conserva (TaskManagerClosing), nunca WindowsShutDown" bash -c "grep -qF \"closed Form1'Rocola' TaskManagerClosing\" '$e/traza.txt' && ! grep -qF WindowsShutDown '$e/traza.txt'"
+  si "equipo-reabre: la bitacora lo apunta" contiene "$b" "Reabrir la rocola ahora"
+  limpia equipo-reabre "$d"
+fi
+
+if [[ " $escenas " == *" equipo-madrugada "* ]]; then
+  echo "== equipo-madrugada (Equipo > El sistema > «Instalar las actualizaciones de madrugada» y el aviso del sistema nuevo)"
+  d=$(datos equipo-madrugada); nueva
+  rm -f "$d/rocola_os.txt"
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira antes; foto con
+  toca "Unica:Instalar las actualizaciones de madrugada" 1.2; mira apagado; foto apagado; mira listo
+  ANTES_RUN='echo 49 > rocola-reinicio-sistema' corre equipo-madrugada "$d" KILL 90 PATH="$FALSO_PATH"
+  e=$W/equipo-madrugada
+  si "equipo-madrugada: con un sistema nuevo esperando la ventana lo dice" bash -c "grep -rqF 'Hay un sistema nuevo esperando' '$e'/estado-antes.txt"
+  si "equipo-madrugada: el interruptor quedo guardado al momento (actualiza_madrugada=0 en rocola_os.txt; de fabrica es 1)" test "$(valor "$d/rocola_os.txt" actualiza_madrugada)" = 0
+  si "equipo-madrugada: la rocola murio de golpe (137) con la ventana abierta" test "$(cat $e/salio)" = 137
+  # sin sistema esperando
+  d=$(datos equipo-madrugada2); nueva
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira sin
+  corre equipo-madrugada2 "$d" NADA 60 PATH="$FALSO_PATH"
+  si "equipo-madrugada2: sin sistema esperando dice que no hay ninguno" bash -c "grep -rqF 'No hay ningún sistema nuevo esperando' '$W/equipo-madrugada2'/estado-sin.txt"
+  limpia equipo-madrugada "$d"
 fi
 
 echo
