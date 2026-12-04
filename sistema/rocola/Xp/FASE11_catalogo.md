@@ -405,13 +405,15 @@ ahorre dependerá del repertorio del bar: no se midió allí.
   Vale al momento: la siguiente búsqueda, el siguiente disco que se abre y la siguiente pared ya salen sin ellas. **Lo que ya está en pantalla no se rehace** (una lista que se
   veía antes de encenderlo puede traer todavía una explícita; por eso el segundo seguro de abajo).
 - **Dónde se lee `explicit`**: en `LeeCancion` de la API (la búsqueda, las canciones de un disco, las páginas de «Lo mejor de», los atajos y las listas de la cuenta pasan todos por
-  ahí): la canción guarda `Explicita` = 1, 0 o −1 («no se sabe»). La memoria de la pantalla ya lo lleva (es el mismo objeto) y la memoria de disco lo guarda como **un 13.º campo al
+  ahí): la canción guarda `Explicita` = 1, 0, −1 («no se sabe»: lo guardado en el disco de antes, que no traía el dato) o −2 («Spotify no lo dijo en esta respuesta»). La memoria de la pantalla ya lo lleva (es el mismo objeto) y la memoria de disco lo guarda como **un 13.º campo al
   final de la línea de la canción** (vacío = no se sabe; el lector de antes ignora campos de más y el de ahora lee las líneas viejas como «no se sabe»).
 - **Lo guardado de antes no trae el dato → se vuelve a pedir, no se enseña ni se esconde a ciegas.** La memoria de disco guardaba un resumen sin `explicit`. Con el interruptor
   **encendido**, una búsqueda, un disco o una página guardados con alguna canción «sin saber» **no se sirven ni del disco ni de la memoria de la pantalla** (se vuelven a pedir:
   una petición más, una sola vez por cosa; la respuesta nueva ya lo trae y se guarda así). Sin red o con Spotify frenando se sirve la vieja y esas canciones **no salen** (una
   canción −1 nunca sale con el interruptor encendido). **Apagado no se mira nada de esto**: ni se compara ni se vuelve a pedir. Si Spotify dejara de mandar el campo, con el
-  interruptor encendido no saldría ninguna canción de Spotify (lo seguro; se apunta una vez en la bitácora).
+  interruptor encendido no saldría ninguna canción de Spotify (lo seguro; se apunta una vez en la bitácora). **−1 y −2 se esconden los dos, pero solo −1 se vuelve a pedir**: el
+  primer arreglo de esta entrega (revisando el parche a medias) distinguió los dos casos, porque con un solo «no se sabe» una respuesta de Spotify sin el campo se habría vuelto a
+  pedir en cada búsqueda para siempre (la respuesta nueva tampoco lo trae).
 - **Qué se esconde**: (a) el buscador, en sus dos caminos (`RocolaOsSpotifyMezcla2` del buscador nuevo y la mezcla de antes), **antes de puntuar y de contar el tope**: lo que entra en
   el sitio de una escondida es lo siguiente de la lista de siempre y el orden de lo demás no cambia; (b) la lista de un disco o lista de Spotify (`RocolaOsSpotifyCatalogoLlena`): el
   disco sale con las demás; **si todas son explícitas el disco no se abre** y avisa «Este disco solo tiene canciones explícitas» (desde el buscador no se entra; desde una pared entra
@@ -426,7 +428,11 @@ ahorre dependerá del repertorio del bar: no se midió allí.
   el interruptor no rehace lo ya dibujado.
 
 ### 14.3 Pruebas
-`--prueba-buscador-spotify` (con su carpeta de memoria: 20 comprobaciones `S2:` nuevas: los tiempos, el campo, la memoria de disco con y sin él, apagado y encendido, con y sin red, la
-fecha de 5, 8 y 15 días de una pared) y `--prueba-unica-spotify` (los tiempos y la clave). La API falsa de `catalogo` dice `explicit=true` en las pistas pares de «Los Inventados», en
-«Tonada del Eco N» con N múltiplo de 3 y en el dueto de «Duetos» (disco explícito entero), escribe `explicitas.txt` con sus ids y `/control/sinexplicit` quita el campo. Escenas
-nuevas de `catalogo/prueba.sh`: `explicitas` y `explicitaspide` (resultados abajo).
+`--prueba-buscador-spotify` (con su carpeta de memoria: 20 comprobaciones `S2:` nuevas: los tiempos, el campo con sus tres valores 1/0/−1/−2, la memoria de disco con y sin él, apagado y
+encendido, con y sin red, la fecha de 5, 8 y 15 días de una pared; con el programa final 50 bien y 0 mal) y `--prueba-unica-spotify` (los tiempos y la clave; 17 bien y 0 mal).
+La API falsa de `catalogo` dice `explicit=true` en las pistas pares de «Los Inventados», en «Tonada del Eco N» con N múltiplo de 3, en el dueto de «Duetos» (disco explícito
+entero) y en la «Cancion Lejana 1» de la primera edición de «Otra Banda»; escribe `explicitas.txt` con sus ids y `/control/sinexplicit` quita el campo. Escenas nuevas de
+`catalogo/prueba.sh` (todas dos arranques, apagado y encendido, con captura): `explicitas` (el buscador), `explicitasdisco` (la lista de un disco), `explicitasdorado` (el disco
+dorado: la explícita no gasta el título; en la escena se baja a la 3.ª, la edición limpia, porque la 1.ª es tu MP3) y `explicitaspide` (la guarda: ni entra ni cobra la explícita ni
+la «sin saber»; la limpia cobra 1). Con el interruptor apagado, las mismas escenas dan lo de siempre. Con el programa final: `explicitas` 7 bien, `explicitasdisco` 4,
+`explicitasdorado` 5, `explicitaspide` y `unidades` bien, `memoria` bien (cuatro arranques: 4, 0, 1 y 4 peticiones).

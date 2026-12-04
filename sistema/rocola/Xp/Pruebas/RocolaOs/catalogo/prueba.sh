@@ -1220,7 +1220,9 @@ PY
     for r in apagado encendido; do
       n="$e-$r"; apifalsa $n; d=$(datos $n encendido); [ $r = encendido ] && printf 'spotify_sin_explicitas=1\n' >> "$d/rocola_os.txt"
       mkdir -p "$d/musica/Otra Banda/Primer Disco"; ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=150" -ac 2 -ar 44100 -b:a 48k "$d/musica/Otra Banda/Primer Disco/04 Cancion Lejana 2.mp3"
-      abre $n "$d" "$BASE,$(escribe 9.5 otra),$(derechas 12.5 14),15.2:37,16.5:13,20:13,24:13" 28 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 22.5 explicitasdorado-$r)"
+      # ENCENDIDO: la 1.a de la lista es tu MP3 (no cuesta nada de Spotify); se baja dos veces a la 3.a («Cancion Lejana 1», la edicion limpia) y esa se pide
+      abajo=""; [ $r = encendido ] && abajo="22.6:40,23.2:40,"
+      abre $n "$d" "$BASE,$(escribe 9.5 otra),$(derechas 12.5 14),15.2:37,16.5:13,20:13,${abajo}24:13" 28 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 22.5 explicitasdorado-$r)"
       espera $n
     done
     oa="$W/$e-apagado"; oe="$W/$e-encendido"; ex="$oe/api/explicitas.txt"
