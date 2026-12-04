@@ -453,7 +453,7 @@ namespace Rocola
         {
             x = y = r = 0f;
             if (Width < 64 || Height < 64) return false;
-            float emph = LunaProtagonista ? Math.Max(MoonEmphasis(Dim, true), idleBlend) : 0;
+            float emph = LunaProtagonista ? Math.Max(MoonEmphasis(Form1.RocolaOsDimEstrella(Dim), true), idleBlend) : 0;
             r = DetailedMoonDiameter(Height, emph) * MoonSceneScale(idleBlend, LunaActiva) * .5f;
             PointF sc = LunaActiva ? StarSceneCenter() : DetailedMoonCenter(Width, Height, moonMotionTime, idleBlend, IdleRise, false);
             x = Math.Max(r, Math.Min(Width - r, sc.X)); y = Math.Max(r, Math.Min(StatusTopY - r, sc.Y));

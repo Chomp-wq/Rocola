@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La letra al compás</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600&display=swap">
+<style>
+:root{
+  --fondo:#f6f4ef; --papel:#ffffff; --tinta:#1d1b18; --suave:#5d584f; --linea:#ddd7ca;
+  --acento:#b4600a; --acento-fondo:#fbeedb; --ok:#1f6b3a; --ok-fondo:#e1f3e6;
+  --cielo:#0b1026;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --fondo:#14120f; --papel:#1e1b17; --tinta:#f2eee6; --suave:#b5aea1; --linea:#3a352d;
+    --acento:#f0a85a; --acento-fondo:#3a2a14; --ok:#7fd49a; --ok-fondo:#17301f;
+  }
+}
+:root[data-theme="dark"]{
+  --fondo:#14120f; --papel:#1e1b17; --tinta:#f2eee6; --suave:#b5aea1; --linea:#3a352d;
+  --acento:#f0a85a; --acento-fondo:#3a2a14; --ok:#7fd49a; --ok-fondo:#17301f;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font:700 1.9rem/1.15 Outfit,system-ui,sans-serif;margin:8px 0 6px}
+h2{font:700 1.35rem/1.2 Outfit,system-ui,sans-serif;margin:44px 0 6px}
+h3{font:700 1.05rem/1.25 Outfit,system-ui,sans-serif;margin:0 0 4px}
+p{margin:8px 0}
+.sub{color:var(--suave);margin:0 0 8px}
+.tarjeta{background:var(--papel);border:1px solid var(--linea);border-radius:14px;padding:14px;margin:14px 0}
+.etq{display:inline-block;font-size:.78rem;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--acento-fondo);color:var(--acento);margin-right:6px;vertical-align:middle}
+.etq.rec{background:var(--ok-fondo);color:var(--ok)}
+.rec-linea{color:var(--ok);font-weight:600}
+.marco{position:relative;width:100%;overflow:hidden;border-radius:10px;background:var(--cielo);container-type:inline-size;user-select:none}
+.marco img.fondo{display:block;width:100%;height:auto}
+.marco .pie-etq{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;font:600 12px "Plus Jakarta Sans",sans-serif;padding:2px 9px;border-radius:99px;z-index:5}
+.par{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:760px){.par{grid-template-columns:1fr 1fr}}
+.cap{font-size:.9rem;color:var(--suave);margin:6px 2px 0}
+/* la letra dibujada (la misma de la rocola: negrita, 40 px a 1024 de ancho) */
+.col{position:absolute;font-family:Outfit,"Trebuchet MS",sans-serif;font-weight:700;color:#fff;line-height:1.2}
+.v{margin:0 0 .6em;transform-origin:left center}
+.w{display:inline-block;margin-right:.26em}
+/* la sombra de la rocola: una nube suave y un filo */
+.sombra{text-shadow:0 0 .35em rgba(0,0,0,.55),0 .04em .08em rgba(0,0,0,.7)}
+.sombra-fuerte{text-shadow:0 0 .45em rgba(0,0,0,.9),0 0 .9em rgba(0,0,0,.65),0 .04em .1em rgba(0,0,0,.85)}
+.velo{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(4,8,24,.62),rgba(4,8,24,.38) 55%,rgba(4,8,24,0))}
+.botones{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button,.pill{font:600 .95rem "Plus Jakarta Sans",sans-serif;border:1px solid var(--linea);background:var(--papel);color:var(--tinta);border-radius:99px;padding:9px 16px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--acento)}
+button[aria-pressed="true"]{background:var(--acento);color:#fff;border-color:var(--acento)}
+.forma{margin:22px 0}
+/* la animacion: columna con anclas en px reales del marco */
+.anim .col{left:@COLX@cqw;width:@COLW@cqw;top:@COLTOP@cqw;height:@COLH@cqw;font-size:@FS@cqw;overflow:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12%,#000 82%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 12%,#000 82%,transparent 100%)}
+.anim .pista{position:absolute;left:0;right:0;top:0;transition:transform .55s cubic-bezier(.22,.9,.25,1)}
+.anim .v{opacity:.38;filter:blur(.045em);transform:scale(.96);transition:opacity .55s,filter .55s,transform .55s}
+.anim .v.pasado{opacity:.30}
+.anim .v.ahora{opacity:1;filter:none;transform:none}
+.anim .v.ahora .w{--p:0}
+/* A: de golpe con fundido corto */
+.fA .v.ahora .w{opacity:.42;transition:opacity .16s}
+.fA .v.ahora .w.dicha{opacity:1}
+.fA .v.pasado .w,.fA .v:not(.ahora) .w{opacity:1}
+/* B: se llena de izquierda a derecha */
+.fB .v.ahora .w,.fC .v.ahora .w{background:linear-gradient(90deg,#fff calc(var(--p)*1%),rgba(255,255,255,.42) calc(var(--p)*1%));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.fB .v.ahora,.fC .v.ahora{text-shadow:none;filter:drop-shadow(0 .03em .06em rgba(0,0,0,.75)) drop-shadow(0 0 .3em rgba(0,0,0,.5))}
+.fB .v:not(.ahora) .w,.fC .v:not(.ahora) .w{color:#fff}
+/* C: como B, y la palabra que se dice sube un poquito y brilla */
+.fC .v.ahora .w{transition:transform .22s cubic-bezier(.2,.8,.3,1)}
+.fC .v.ahora .w.sonando{transform:translateY(-.07em)}
+.fC .v.ahora .w.sonando{filter:drop-shadow(0 0 .22em rgba(255,255,255,.75))}
+.tiempos{font-size:.88rem}
+.tiempos .fila{display:flex;align-items:center;gap:8px;margin:5px 0}
+.tiempos .nom{flex:0 0 94px;color:var(--suave);font-size:.8rem;line-height:1.2}
+.tiempos .eje{position:relative;flex:1;height:30px;background:var(--fondo);border:1px solid var(--linea);border-radius:6px}
+.tiempos .pal{position:absolute;top:2px;bottom:2px;border-radius:4px;font:600 11px "Plus Jakarta Sans",sans-serif;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;white-space:nowrap}
+.tiempos .est .pal{background:#3d6fb3}
+.tiempos .rea .pal{background:#a66a1e}
+.tiempos .dif .pal{background:transparent;color:var(--suave);font-weight:600}
+ol.dec{padding-left:1.3em}
+ol.dec li{margin:12px 0}
+.hint{font-size:.88rem;color:var(--suave)}
+.rotulo-demo{position:absolute;font:600 @RFS@cqw "Plus Jakarta Sans",sans-serif;color:rgba(255,255,255,.78);text-shadow:0 0 6px rgba(0,0,0,.8);white-space:nowrap}
+.marca{position:absolute;border:2px dashed #ffc766;border-radius:6px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.anim .pista,.anim .v{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>La letra al compás</h1>
+<p class="sub">Dos cambios a la letra que se ve en el reposo de la rocola: que <b>nada la tape</b> y que se encienda <b>palabra por palabra</b>, como en Apple Music. Aquí lo ves y eliges. Al final hay una lista corta para contestar con números.</p>
+
+<h2>1. La letra, delante de todo</h2>
+<p>Hoy, cuando la estrella pasa por donde está la letra, la letra <b>se apaga casi por completo</b> a su alrededor para no taparla. El resultado es que la estrella la «tapa». La propuesta: <b>la letra va siempre entera y nítida, por encima de la estrella y de todo lo del cielo</b> (nubes, lluvia, adornos de fiestas, nebulosas, la luna).</p>
+<div class="par">
+  <div>
+    <div class="marco"><span class="pie-etq">Hoy</span><img class="fondo" src="@HOY@" alt="La estrella pasa por donde está la letra y la deja casi invisible a su alrededor"></div>
+    <p class="cap"><b>Hoy:</b> captura real de la rocola. Mira el verso de abajo: la estrella le borra el principio («otro»).</p>
+  </div>
+  <div>
+    <div class="marco" id="prop1"><span class="pie-etq">Propuesta</span><img class="fondo" src="@BASE@" alt="La misma escena con la letra entera por encima de la estrella">
+      <div class="col sombra" style="@COLSTYLE@">@VERSOS_FIJOS@</div>
+    </div>
+    <p class="cap"><b>Propuesta:</b> la misma escena con la letra entera y por encima (dibujada). Las letras apagadas (los versos que aún no se cantan) siguen siendo translúcidas, así que sobre la estrella clara se leen peor; el verso que se canta, opaco, se lee bien.</p>
+  </div>
+</div>
+
+<div class="tarjeta">
+<h3>Cómo cuidar que se lea cuando la estrella pasa por detrás</h3>
+<p>La regla de siempre es que todo texto se lea bien. Hay tres formas; mira cómo se ve cada una cuando la estrella pasa justo por detrás del verso que se canta (el peor caso):</p>
+<div class="par">
+  <div><div class="marco"><span class="pie-etq">Opción 1 · sombra más fuerte</span><img class="fondo" src="@BASE@" alt="">
+    <div class="col sombra-fuerte" style="@COLSTYLE2@">@VERSOS_FIJOS@</div></div>
+    <p class="cap"><span class="etq rec">Recomendada</span>La sombra de las letras se hace más oscura y ancha <b>solo donde está la estrella</b>. La estrella se sigue viendo a los lados de cada letra y la letra se lee. No cambia nada más.</p></div>
+  <div><div class="marco"><span class="pie-etq">Opción 2 · estrella más tenue</span><img class="fondo" src="@BASE@" alt="">
+    <div class="velo" style="@VELOSTYLE@"></div>
+    <div class="col sombra" style="@COLSTYLE2@">@VERSOS_FIJOS@</div></div>
+    <p class="cap">La estrella se oscurece un poco, como si pasara por detrás de la letra, mientras cruza la columna. La letra se lee mejor, pero la estrella pierde brillo justo cuando pasa. (Aquí está simulado con un velo oscuro sobre la captura; en la rocola oscurecería la estrella misma.)</p></div>
+</div>
+<div class="par" style="margin-top:14px">
+  <div><div class="marco"><span class="pie-etq">Opción 3 · las dos</span><img class="fondo" src="@BASE@" alt="">
+    <div class="velo" style="@VELOSTYLE3@"></div>
+    <div class="col sombra-fuerte" style="@COLSTYLE2@">@VERSOS_FIJOS@</div></div>
+    <p class="cap">Sombra más fuerte <b>y</b> estrella un poco más tenue. Es la que mejor se lee, a costa de tocar las dos cosas.</p></div>
+  <div><p class="hint" style="margin-top:0">Lo que no cambia con ninguna: el resto del cielo, las nubes, la lluvia, los adornos de las fechas, la luna y las nebulosas siguen donde están y como están; la letra solo pasa a ir encima. Abajo, el panel del reposo y la ficha de lo que suena siguen tapando la letra solo cuando suben (como hoy: la columna termina antes de ellos).</p></div>
+</div>
+</div>
+
+<h2>2. Palabra por palabra</h2>
+<p>En el verso que se canta, las palabras se encienden <b>una a una mientras se dicen</b>, en vez de encenderse todo el renglón de golpe. Hay tres formas; las tres corren a la vez sobre una captura real del reposo (sin letra). Los versos son inventados. Los demás versos se quedan como hoy: más apagados y un poco difuminados.</p>
+<div class="botones">
+  <button type="button" id="reinicia">Volver a empezar</button>
+  <button type="button" id="pausa" aria-pressed="false">Pausa</button>
+  <button type="button" id="lento" aria-pressed="false">Cámara lenta (mitad de velocidad)</button>
+</div>
+@FORMAS@
+
+<h2>3. De dónde sale el tiempo de cada palabra</h2>
+<p>La fuente de las letras (LRCLIB) normalmente solo dice <b>a qué segundo empieza cada renglón</b>, no cada palabra. Entonces la rocola <b>calcula</b> cuándo toca cada palabra: reparte el tiempo del renglón entre sus palabras, dando más tiempo a las palabras más largas (por sílabas). Es una estimación: casi siempre va al compás, pero a veces una palabra se adelanta o se atrasa un poco, sobre todo si el cantante se detiene o alarga una nota.</p>
+<div class="tarjeta tiempos" id="tiempos">
+  <h3>Un verso, el cálculo contra lo que «de verdad» dice el cantante</h3>
+  <p class="hint">Las barras azules son lo que calcula la rocola; las naranjas, lo que el cantante dice en este ejemplo (inventado). Abajo, cuánto se desvía cada palabra.</p>
+  <div id="tiempos-cont"></div>
+</div>
+<p>Si una letra trae el tiempo de cada palabra (algunas letras de LRCLIB ya lo traen), la rocola usa <b>esos</b> tiempos y no calcula nada. Y la letra que viene dentro del <b>MP3</b> no trae tiempos ni de renglones: esa sigue como hoy, todos los versos igual de visibles y subiendo despacio, <b>sin palabra por palabra</b>.</p>
+
+<h2>4. El rótulo «Letra: LRCLIB»</h2>
+<p>Es el letrerito chico que dice de dónde salió la letra. Hoy está abajo a la derecha del cielo y a veces choca con los adornos de la fila del horizonte (en las fechas especiales). Tres sitios posibles (el recuadro punteado marca el rótulo):</p>
+<div class="par">
+@ROTULOS@
+</div>
+
+<h2>Para contestar con números</h2>
+<ol class="dec">
+  <li><b>La letra delante de todo.</b> ¿Sí, la letra siempre por encima de la estrella y de todo lo demás? <span class="rec-linea">Recomendado: sí.</span></li>
+  <li><b>Cuidar que se lea con la estrella detrás.</b> ¿Opción 1 (sombra más fuerte), 2 (estrella más tenue), 3 (las dos) o ninguna? <span class="rec-linea">Recomendado: 1.</span></li>
+  <li><b>Cómo se enciende cada palabra.</b> ¿A (de golpe), B (se llena de izquierda a derecha) o C (se llena y la palabra sube y brilla)? <span class="rec-linea">Recomendado: B.</span> Es la que más se parece a Apple Music y la que menos distrae; en C el movimiento extra se nota más si alguien está eligiendo canciones.</li>
+  <li><b>El reparto del tiempo.</b> ¿De acuerdo en calcular el tiempo de cada palabra cuando la letra no lo trae, y usar el de la letra cuando sí lo trae? <span class="rec-linea">Recomendado: sí.</span></li>
+  <li><b>La letra del MP3</b> (sin tiempos): ¿se queda como hoy, sin palabra por palabra? <span class="rec-linea">Recomendado: sí.</span></li>
+  <li><b>El rótulo «Letra: LRCLIB».</b> ¿Sitio 1 (donde está hoy), 2 (debajo de la columna, alineado con la letra) o 3 (en el panel, junto a «Ahora suena»)? <span class="rec-linea">Recomendado: 2.</span></li>
+  <li><b>Un interruptor.</b> ¿Quieres poder apagar el palabra por palabra en los ajustes (Ctrl+F3) y volver al renglón que se enciende entero? <span class="rec-linea">Recomendado: sí, encendido de fábrica.</span></li>
+</ol>
+<p class="hint">Todo esto solo cambia la letra del reposo con música (la que se ve cuando nadie está eligiendo). Con el buscador, la pared, un disco abierto o la ayuda, la letra no sale, igual que hoy.</p>
+</main>
+<script>
+@SCRIPT@
+</script>
+</body>
+</html>

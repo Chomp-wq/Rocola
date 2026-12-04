@@ -13,15 +13,14 @@ se dibujaron). Lo que programes debe parecerse a la maqueta; donde el programa n
 ## Lo distinto de la base para este encargo
 - Tu letra: **F**. Tu carpeta de trabajo: `/root/rocola-trabajo/obra49-F` (compila a `.../obra49-F/bin`; baterías en `.../obra49-F/w`).
   El candado de las baterías pesadas: `/root/rocola-trabajo/fase11/pesado.lock`.
-- EL PROGRAMA DE REFERENCIA (la rama sin tus cambios) ya está compilado en `/root/rocola-trabajo/ref-e80bfb7`.
+- EL PROGRAMA DE REFERENCIA (la rama sin tus cambios) ya está compilado en `/root/rocola-trabajo/ref-768bf88` (la rama con la calma juntada).
 - La regla «HASTA LAS 19:30 UTC…» de la base NO vale aquí.
 - Tus ganchos libres: **g750 a g759** (lo ideal: ninguno; las fiestas viven en `RocolaOs/`).
 - Commits: en español (qué y por qué), terminando cada mensaje con la línea exacta
   `Claude-Session: https://claude.ai/code/session_01Vz78CueNJw13ZR418LLYtR` y sin ningún nombre de modelo de IA.
 - Tus archivos: `RocolaOs/RocolaOs.CieloFiesta*.cs` y archivos NUEVOS tuyos (`RocolaOs.CieloFiesta*.cs`), sus pruebas
-  (`--prueba-…` de las fiestas, `Pruebas/RocolaOs/cielo-fiestas/`) y `FASE11_cielo-fiestas.md`. Otro programador terminó (o está
-  terminando) la CALMA de los efectos del cielo y pudo tocar algo de las fiestas: si al juntar hay choque, lo resuelve el orquestador;
-  tú no toques `RocolaOs.Cielo.cs`, `RocolaOs.CieloLuna*.cs`, `RocolaOs.CieloNubes.cs`, `RocolaOs.CieloLluvia.cs`,
+  (`--prueba-…` de las fiestas, `Pruebas/RocolaOs/cielo-fiestas/`) y `FASE11_cielo-fiestas.md`. La CALMA de los efectos del cielo ya está juntada en tu rama (encargo C, `RocolaOs.CieloCalma.cs`; AGENTS.md la entrada «encargo C»):
+  respétala. Otro programador hará a la vez la AURORA MÁS SUAVE (encargo AU: la malla de la aurora y las líneas de la G); no toques `RocolaOs.Cielo.cs`, `RocolaOs.CieloLuna*.cs`, `RocolaOs.CieloNubes.cs`, `RocolaOs.CieloLluvia.cs`,
   `RocolaOs.CieloClimaLuz.cs`, `RocolaOs.CieloNebulosas.cs` ni `RocolaOs.AuroraVibra*.cs` salvo lo mínimo, y dilo.
 
 ## Lo que hay que hacer (lo decidido, fecha por fecha: la primera entrada de AGENTS.md)
@@ -50,6 +49,14 @@ se dibujaron). Lo que programes debe parecerse a la maqueta; donde el programa n
    lo mide la batería `cielo-fiestas`), la calma al 35 % mientras alguien elige, nada cambia de lugar, con la función de las fiestas
    apagada o sin `ROCOLA_OS` el cielo de XP exacto, y el costo por cuadro parecido al de hoy (mídelo: cuántos triángulos y resplandores
    pinta cada fecha, `ROCOLA_FIESTAS_TRIS`, contra hoy; nada que haga lenta la tarjeta del A4).
+8. **LA AURORA CON LOS COLORES DE LA FECHA, SOLO SIN MÚSICA** (petición del dueño del 4-12-2026, en `AGENTS.md` la entrada «mas
+   subdivisiónes en la aurora boreal…», su punto (2); sustituye en eso la decisión del 27-11-2026 «la aurora con los colores de la fecha
+   mucho más intensa»): FI1 (`RocolaOs.CieloFiesta.cs`, g128) pinta la aurora con los colores de la fecha SOLO cuando no suena nada; en
+   cuanto suena una canción, la aurora lleva los colores de SIEMPRE de la canción (su disco y su género, los de XP y los de la aurora G), y
+   entre los dos un cambio SUAVE (unos segundos, sin saltos; también al acabar la cola y volver a los de la fecha). Lo demás de la fiesta
+   (lo que cuelga, lo que flota, el horizonte, el escaparate) NO cambia con la música. Con música, la aurora queda IGUAL que con las fiestas
+   apagadas (compruébalo: la huella o la captura de la aurora con música y la fiesta puesta = la de sin fiesta). Lo que mide «hay música»: lo
+   mismo que usa la rocola para «suena algo» (`nowPlaying` y lo que sepa Rocola OS); dilo.
 
 ## Cómo se prueba
 - La orden de prueba de las fiestas (amplíala): el calendario de cada fecha nueva y cambiada (Halloween solo el 31; Muertos 1 y 2; el
@@ -61,3 +68,5 @@ se dibujaron). Lo que programes debe parecerse a la maqueta; donde el programa n
 - Baterías (con el candado, comparando cada MAL con la referencia): `cielo-fiestas` entera (pon al día A PROPÓSITO solo lo que cambió por
   esta decisión, y dilo), `cielo` (lo de «apagado = XP»), `letra-cielo`. ganchos TODO BIEN; 0 errores y 10 avisos.
 - El costo: la tabla de triángulos y resplandores por fecha, hoy y ahora.
+- Lo del punto 8: una escena (o la orden de prueba) con una fecha de fiesta, sin música (la aurora de la fecha) y con una canción sonando
+  (la aurora de la canción, igual que con las fiestas apagadas), y el cambio suave en medio (capturas a 0, a la mitad y al final).

@@ -42,11 +42,11 @@ para_falso() { kill $FPID 2>/dev/null; wait $FPID 2>/dev/null; }
 # LA API DE SPOTIFY FALSA Y EL SOLOIST FALSO (los del grupo catalogo), solo para la escena genius
 prepara_spotify() {
   if [ ! -f "$API/api-falsa.dll" ] || [ "$CAT/ApiFalsa/Program.cs" -nt "$API/api-falsa.dll" ]; then
-    mkdir -p "$API"; flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$CAT/ApiFalsa/ApiFalsa.csproj" -c Release -o "$API" --disable-build-servers \
+    mkdir -p "$API"; flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$CAT/ApiFalsa/ApiFalsa.csproj" -c Release -o "$API" --disable-build-servers \
       -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$API/obj/" > "$API/build.txt" 2>&1 || { cat "$API/build.txt"; return 1; }
   fi
   if [ ! -f "$FALSO/soloist-falso.dll" ] || [ "$SX/SoloistFalso/Program.cs" -nt "$FALSO/soloist-falso.dll" ]; then
-    mkdir -p "$FALSO"; flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$SX/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
+    mkdir -p "$FALSO"; flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$SX/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
       -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$FALSO/obj/" > "$FALSO/build.txt" 2>&1 || { cat "$FALSO/build.txt"; return 1; }
   fi
 }

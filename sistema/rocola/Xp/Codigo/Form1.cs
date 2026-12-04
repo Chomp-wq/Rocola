@@ -2395,7 +2395,7 @@ namespace Rocola
 #endif
 
             // ATENUACION del starfield mientras se navega con musica sonando (ver BgDimLevel); transicion suave.
-            float dimTgt = (nowPlaying != null && !attractOn && (DateTime.Now - lastInput).TotalSeconds < BgDimIdleSecs) ? BgDimLevel : 1f;
+            float dimTgt = RocolaOsDimTgt((nowPlaying != null && !attractOn && (DateTime.Now - lastInput).TotalSeconds < BgDimIdleSecs) ? BgDimLevel : 1f);   // ROCOLA OS g720: (XP) float dimTgt = (nowPlaying != null && !attractOn && (DateTime.Now - lastInput).TotalSeconds < BgDimIdleSecs) ? BgDimLevel : 1f; — la calma de XP baja tambien mientras alguien elige (buscador, ayuda, Ctrl+F3, un disco, las paredes del buscador), con o sin musica (RocolaOs/RocolaOs.CieloCalma.cs)
             bgDim += (dimTgt - bgDim) * 0.12f;
             bool muroQuieto = muroReposo && nowPlaying != null && !videoOn && !attractOn &&
                 !searchOpen && !configMode && (lblConfig == null || !lblConfig.Visible) &&

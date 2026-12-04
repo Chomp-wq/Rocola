@@ -165,7 +165,7 @@ namespace Rocola
             private readonly CajaPieza caja;
             CajaPieza IPieza.Caja { get { return caja; } }
             private readonly Rocola.Nativo.Letra letra;
-            private readonly string nombre; private readonly Color color; private bool activa, falta, encima;
+            private readonly string nombre; private Color color; private bool activa, falta, encima;
             internal event Action Elige;
             internal UnicaBotonSeccion(string n, Color c, bool falta, Rocola.Nativo.Letra l)
             {
@@ -175,6 +175,8 @@ namespace Rocola
             }
             internal void SetBounds(int x, int y, int w, int h) { caja.SetBounds(x, y, w, h); }
             internal bool Activa { get { return activa; } set { if (activa != value) { activa = value; caja.Invalidate(); } } }
+            // (3-12-2026) la barrita de la seccion puede llevar la luz de su estado (Actualizaciones: verde, ambar, roja)
+            internal Color Barrita { get { return color; } set { if (color != value) { color = value; caja.Invalidate(); } } }
             void IPieza.RatonAbajo(Raton e) { if (Elige != null) Elige(); }
             void IPieza.RatonEntra() { encima = true; caja.Invalidate(); }
             void IPieza.RatonSale() { encima = false; caja.Invalidate(); }

@@ -237,7 +237,7 @@ namespace Rocola
 
         private AsistentePoseGpu AsistentePoseFondo()
         {
-            float enfasis = LunaProtagonista ? Math.Max(MoonEmphasis(Dim, true), idleBlend) : 0;
+            float enfasis = LunaProtagonista ? Math.Max(MoonEmphasis(Form1.RocolaOsDimEstrella(Dim), true), idleBlend) : 0;   // ROCOLA OS g722: (XP) float enfasis = LunaProtagonista ? Math.Max(MoonEmphasis(Dim, true), idleBlend) : 0; — lo mismo para la pose del asistente (RocolaOs/RocolaOs.CieloCalma.cs)
             float radio = DetailedMoonDiameter(Height, enfasis) * MoonSceneScale(idleBlend, LunaActiva) * .5f;
             PointF centro = LunaActiva ? StarSceneCenter()
                 : DetailedMoonCenter(Width, Height, moonMotionTime, idleBlend, IdleRise, false);

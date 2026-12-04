@@ -36,7 +36,7 @@ CA="$G/../catalogo"; SX="$G/../spotify-xp"
 # (se rehace si su Program.cs no es el de esta rama: la carpeta la comparten los agentes de varias ramas; antes contaba la fecha)
 if [ ! -f "$API/api-falsa.dll" ] || ! cmp -s "$CA/ApiFalsa/Program.cs" "$API/Program.cs"; then
   echo "(compilando la API falsa en $API)"; mkdir -p "$API"
-  flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$CA/ApiFalsa/ApiFalsa.csproj" -c Release -o "$API" --disable-build-servers \
+  flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$CA/ApiFalsa/ApiFalsa.csproj" -c Release -o "$API" --disable-build-servers \
     -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$API/obj/" > "$API/build.txt" 2>&1 || { cat "$API/build.txt"; exit 1; }
   rm -rf "$API/obj"
   cp "$CA/ApiFalsa/Program.cs" "$API/Program.cs"
@@ -46,7 +46,7 @@ AL=$(dirname "$FALSO")/alsa; mkdir -p "$AL"
 # (se rehace si su Program.cs no es el de esta rama: la carpeta la comparten los agentes de varias ramas; antes contaba la fecha)
 if [ ! -f "$FALSO/soloist-falso.dll" ] || ! cmp -s "$SX/SoloistFalso/Program.cs" "$FALSO/Program.cs"; then
   echo "(compilando el Soloist falso en $FALSO)"; mkdir -p "$FALSO"
-  flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$SX/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
+  flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$SX/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
     -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$FALSO/obj/" > "$FALSO/build.txt" 2>&1 || { cat "$FALSO/build.txt"; exit 1; }
   rm -rf "$FALSO/obj"
   cp "$SX/SoloistFalso/Program.cs" "$FALSO/Program.cs"

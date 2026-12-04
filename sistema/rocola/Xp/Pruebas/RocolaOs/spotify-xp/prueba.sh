@@ -49,7 +49,7 @@ entre() { python3 -c "import sys; v=float(sys.argv[1]); sys.exit(0 if float(sys.
 # (se rehace si su Program.cs no es el de esta rama: la carpeta la comparten los agentes de varias ramas; antes contaba la fecha)
 if [ ! -f "$FALSO/soloist-falso.dll" ] || ! cmp -s "$G/SoloistFalso/Program.cs" "$FALSO/Program.cs"; then
   echo "(compilando el Soloist falso en $FALSO)"
-  flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$G/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
+  flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$G/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
     -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$FALSO/obj/" > "$W/falso-build.txt" 2>&1 || { cat "$W/falso-build.txt"; exit 1; }
   cp "$G/SoloistFalso/Program.cs" "$FALSO/Program.cs"
 fi

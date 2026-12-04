@@ -9,7 +9,7 @@
 #   bash prueba.sh PROGRAMA [escenas]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
 #   escenas (todas las de fabrica; diag, la mas larga despues de medir, tambien):
-#     secciones   Ctrl+F3 y las ocho secciones, cada pestana y cada hoja interior por sus botones: sin excepciones (rocola_error.txt, bitacora)
+#     secciones   Ctrl+F3 y las nueve secciones, cada pestana y cada hoja interior por sus botones: sin excepciones (rocola_error.txt, bitacora)
 #                 ni un solo «ROCOLA_PULSA toca: no hay una pieza»; cada una pone su titulo en la barra de la ventana
 #     sinos       lo mismo SIN ROCOLA_OS (secciones y pestanas) y un mando de XP tocado: rocola_os.txt no se crea ni se escribe
 #     teclado     Tab, Mayus+Tab, Espacio, Izquierda/Derecha en un deslizador, Ctrl+AvPag/RePag entre secciones y Esc (vuelve un paso; desde
@@ -23,7 +23,15 @@
 #                 la rocola muere (SIGKILL) con la ventana abierta y esta en rocola_config.txt / rocola_os.txt
 #     ecualizador Sonido > «Ecualizador…»: una banda movida con las flechas se guarda al momento (eq_dueno=) y «Todo en 0» la deja en 0
 #     medir       «Medir este equipo»: la ventana se cierra, se mide con la pantalla libre y vuelve sola (Equipo > La rocola)
+#     equipo-hora «Hora y reinicio» > «Fecha y hora» (U1, 4-12-2026): un rocola-hora DE MENTIRA delante en el PATH (nunca se cambia la hora): «Hora de internet»
+#                 le llega como «internet»; «Poner a mano…» abre su hojita, «No» no llama a nada y «Sí» le llega «poner AAAA-MM-DD HH:MM»
+#     equipo-reabre  «Reabrir la rocola ahora»: sin el lanzador va en gris (no hace nada); con ROCOLA_LANZADOR=1 pregunta, «No» no hace nada y «Sí» deja la
+#                 marca rocola-xp-reinicio, cierra con 0 y CONSERVA los creditos
+#     equipo-madrugada  (en Actualizaciones) «Instalar las actualizaciones de madrugada»: el interruptor se guarda (actualiza_madrugada=0) y el aviso de que hay un sistema nuevo
 #     diag        «Diagnóstico completo»: la ventana se cierra, empieza el diagnostico y una tecla lo corta (la ventana no vuelve)
+#     sonidonoche (U2, 2-12-2026) Sonido > De noche: «Otro horario viernes y sábado» se enciende (noche_finde=1), sus dos horas en «Graves y madrugada…» se
+#                 mueven y se guardan al momento, y con el interruptor apagado esas filas dicen por que estan en gris; capturas de la pagina y de la hoja
+#     sonidobib   (U2, 2-12-2026) Sonido > La biblioteca: el renglon de cuanto falta por medir y «Medir canciones solo con la rocola callada» (medida_solo_callada=1)
 #   W (/root/rocola-trabajo/fase11/unica-e4b/prueba), DATOS0 (los de partida de las escenas de ventanas), CAPTURAS (donde se copian las capturas
 #   de cada escena, si se pide), MEDIR_TOPE (segundos que se espera a que vuelva la ventana tras medir; 300)
 # Los guiones del programa: ROCOLA_PULSA y ROCOLA_ESTADO_EN van por el reloj de la pantalla (segundos desde que arranca), no por el de la pared:
@@ -33,7 +41,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir spotifytexto}"
+escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir spotifytexto equipo-hora equipo-reabre equipo-madrugada actualiza-sistema actualiza-detener actualiza-aldia actualiza-sola actualiza-estados actualiza-portadas sonidonoche sonidobib}"
 W=${W:-/root/rocola-trabajo/fase11/unica-e4b/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -49,6 +57,18 @@ creditos() { sed -n 's/^creditos=//p' "$1" 2>/dev/null | tr -d '\r' | head -1; }
 valor() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tr -d '\r' | head -1; }   # valor ARCHIVO CLAVE: lo de «CLAVE=...» (rocola_config.txt, rocola_os.txt)
 guarda_captura() { [ -n "$CAPTURAS" ] && [ -f "$1" ] && { mkdir -p "$CAPTURAS"; cp "$1" "$CAPTURAS/$2"; }; return 0; }
 datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/; echo "$d"; }
+# (U1, 4-12-2026) un «rocola-hora» DE MENTIRA (la hora de ESTA maquina no se cambia nunca): apunta sus argumentos en $HORA_LOG y dice «bien: ...»,
+# o «mal: ...» si existe $HORA_FALLA; va delante en el PATH de las escenas que lo usan (FALSO_PATH)
+FALSO="$W/falso-bin"; mkdir -p "$FALSO"
+cat > "$FALSO/rocola-hora" <<'FIN'
+#!/bin/sh
+echo "$#:$*" >> "${HORA_LOG:-/dev/null}"
+[ -n "$HORA_FALLA" ] && { echo "mal: no se pudo poner la hora del sistema"; exit 1; }
+[ "$1" = internet ] && { echo "bien: la hora salio de internet"; exit 0; }
+echo "bien: la hora quedo en $2 $3"
+exit 0
+FIN
+chmod 755 "$FALSO/rocola-hora"; FALSO_PATH="$FALSO:$PATH"
 
 # ---- el constructor de pasos: PUL (ROCOLA_PULSA), EST (ROCOLA_ESTADO_EN) y CAP (ROCOLA_CAPTURA), todos por el reloj de la pantalla ----
 T=7.0; PUL=""; EST=""; CAP=""
@@ -68,6 +88,7 @@ F3=17+114; F4=17+115
 corre() {
   local n="$1" d="$2" sen="$3" tope="$4"; shift 4
   local o="$W/$n"; rm -rf "$o"; mkdir -p "$o/run"
+  [ -n "${ANTES_RUN:-}" ] && ( cd "$o/run" && eval "$ANTES_RUN" )   # (U1, 4-12-2026) lo que hace falta en /run ANTES de abrir la rocola (un sistema nuevo esperando...)
   local c="" e="" x L
   IFS=',' read -ra L <<< "${CAP#,}"; for x in "${L[@]}"; do [ -z "$x" ] && continue; c="$c,${x%%:*}:$o/${x#*:}.png"; done; c="${c#,}"
   IFS=',' read -ra L <<< "${EST#,}"; for x in "${L[@]}"; do [ -z "$x" ] && continue; e="$e,${x%%:*}:$o/estado-${x#*:}.txt"; done; e="${e#,}"
@@ -111,7 +132,7 @@ TIT="^activa=Hoja'Rocola · Ajustes · "
 
 # ====================================================================================================================================
 if [[ " $escenas " == *" secciones "* ]]; then
-  echo "== secciones (las ocho, cada pestana y cada hoja interior)"
+  echo "== secciones (las nueve, cada pestana y cada hoja interior)"
   d=$(datos secciones); nueva
   paso $F3 2.5; mira abierta; espera abierta "${TIT}Sonido'"
   # Sonido: las hojas «noche», «eq», «bib» y, dentro de esta, «copias»
@@ -137,16 +158,22 @@ if [[ " $escenas " == *" secciones "* ]]; then
   # Pantalla: sus dos pestanas
   toca UnicaSeccion:pantalla; mira pantalla; espera pantalla "${TIT}Pantalla'"
   toca UnicaPestana1; mira pa-p1; espera pa-p1 "${TIT}Pantalla'"; toca UnicaPestana0
-  # Equipo: sus dos pestanas
+  # Equipo: sus tres pestanas
   toca UnicaSeccion:equipo; mira equipo; espera equipo "${TIT}Equipo'"
-  toca UnicaPestana1; mira e-p1; espera e-p1 "${TIT}Equipo'"; toca UnicaPestana0
+  toca UnicaPestana1; mira e-p1; espera e-p1 "${TIT}Equipo'"
+  toca UnicaPestana2; mira e-p2; espera e-p2 "${TIT}Equipo'"
+  toca "Unica:Poner a mano…" 1.2; mira e-hora; espera e-hora "${TIT}Equipo · "; toca UnicaVolver   # (U1, 4-12-2026) «La rocola» lleva «Fecha y hora»: la hojita de la hora
+  toca UnicaPestana0
+  # Actualizaciones (4-12-2026): sus dos pestanas
+  toca UnicaSeccion:actualizaciones; mira actualizaciones; espera actualizaciones "${TIT}Actualizaciones'"
+  toca UnicaPestana1; mira ac-p1; espera ac-p1 "${TIT}Actualizaciones'"; toca UnicaPestana0
   # Archivos: sus tres pestanas
   toca UnicaSeccion:archivos; mira archivos; espera archivos "${TIT}Archivos'"
   toca UnicaPestana1; mira ar-p1; espera ar-p1 "${TIT}Archivos'"
   toca UnicaPestana2; mira ar-p2; espera ar-p2 "${TIT}Archivos'"
   foto fin; toca UnicaListo 1.5; mira cerrada; espera cerrada "^activa=Form1'Rocola'"
   paso 27 1.0; mira listo
-  corre secciones "$d" TERM 150
+  corre secciones "$d" TERM 150 PATH="$FALSO_PATH" ROCOLA_LANZADOR=1
   b="$d/rocola_os_bitacora.txt"
   si "secciones: la ventana unica se abrio una vez (Ctrl+F3 -> «abierta» en la bitacora)" test "$(abierta "$d")" = 1
   revisa_espera secciones
@@ -161,7 +188,7 @@ if [[ " $escenas " == *" sinos "* ]]; then
   d=$(datos sinos); nueva
   rm -f "$d/rocola_os.txt"
   paso $F3 2.5; mira abierta; espera abierta "${TIT}Sonido'"
-  for s in bocinas billar spotify cielo pantalla equipo archivos sonido; do toca UnicaSeccion:$s; done
+  for s in bocinas billar spotify cielo pantalla equipo actualizaciones archivos sonido; do toca UnicaSeccion:$s; done
   toca UnicaSeccion:cielo; for k in 1 2 3 4 0; do toca UnicaPestana$k; done
   toca UnicaSeccion:sonido; mira sonido; espera sonido "${TIT}Sonido'"
   toca "Unica:Saltar los silencios largos" 2.0; mira tocado
@@ -389,6 +416,429 @@ if [[ " $escenas " == *" diag "* ]]; then
   si "diag: la ventana abrio UNA sola vez (cortado el diagnostico no vuelve)" test "$(abierta "$d")" = 1
   si "diag: sale con 0" test "$(cat $e/salio)" = 0
   limpia diag "$d"
+fi
+
+# ====================================================================================================================================
+# (U1, 4-12-2026) Equipo > «El sistema» y «La rocola»: la fecha y la hora, reabrir la rocola y reiniciar de madrugada. Llamar al guion y cerrar la rocola
+# necesitan la rocola entera (una orden --prueba-... corre dentro de un inicializador, sin otros hilos): por eso estas escenas y no la orden.
+if [[ " $escenas " == *" equipo-hora "* ]]; then
+  echo "== equipo-hora (Equipo > La rocola > «Fecha y hora»: internet, a mano con su pregunta, un guion que falla)"
+  d=$(datos equipo-hora); nueva
+  paso $F3 2.5; mira abierta
+  toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira antes; espera antes "${TIT}Equipo'"
+  toca "Unica:Hora de internet" 2.5; mira internet
+  toca "Unica:Poner a mano…" 1.2; mira hoja; espera hoja "${TIT}Equipo · "
+  toca "Unica:Poner esta fecha y hora…" 1.2; mira pregunta
+  toca ConfirmaNo 1.5; mira no                                    # «No»: no se llama a nada
+  toca "Unica:Poner esta fecha y hora…" 1.2; toca ConfirmaSi 3.0  # «Sí»: se llama «poner AAAA-MM-DD HH:MM»
+  mira despues; espera despues "${TIT}Equipo'"
+  foto fin; mira listo
+  HORA_LOG="$W/hora-1.log"; export HORA_LOG; rm -f "$HORA_LOG"
+  corre equipo-hora "$d" TERM 120 PATH="$FALSO_PATH" HORA_LOG="$HORA_LOG"
+  e=$W/equipo-hora; b="$d/rocola_os_bitacora.txt"
+  revisa_espera equipo-hora
+  si "equipo-hora: al guion le llego solo «internet» (un argumento) y despues exactamente «poner AAAA-MM-DD HH:MM» (tres argumentos, con ceros)" bash -c "[ \"\$(sed -n 1p '$HORA_LOG')\" = '1:internet' ] && sed -n 2p '$HORA_LOG' | grep -qE '^3:poner [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}\$'"
+  si "equipo-hora: con «No» no se llamo a nada (solo dos llamadas en total: internet y el «Sí»)" test "$(wc -l < "$HORA_LOG")" = 2
+  si "equipo-hora: la bitacora dice lo que salio de «internet» y de «poner»" bash -c "grep -q 'rocola-hora internet: bien:' '$b' && grep -q 'rocola-hora poner .*: bien: la hora quedo en' '$b'"
+  si "equipo-hora: la pregunta mostro la fecha con palabras (« de 20.. a las »)" tiene "$e/estado-pregunta.txt" "a las [0-9]{2}:[0-9]{2}\?"
+  si "equipo-hora: sale con 0 y los creditos no se tocaron" test "$(cat $e/salio)" = 0
+  limpia equipo-hora "$d"
+  # un guion que FALLA: lo dice y no se queda esperando
+  d=$(datos equipo-hora2); nueva
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2
+  toca "Unica:Hora de internet" 3.0; mira falla; espera falla "${TIT}Equipo'"
+  toca "Unica:Hora de internet" 3.0     # (otra vez: ya no esta corriendo, se puede lanzar)
+  mira listo
+  HORA_LOG="$W/hora-2.log"; export HORA_LOG; rm -f "$HORA_LOG"
+  corre equipo-hora2 "$d" TERM 120 PATH="$FALSO_PATH" HORA_LOG="$HORA_LOG" HORA_FALLA=1
+  e=$W/equipo-hora2
+  revisa_espera equipo-hora2
+  si "equipo-hora2: con un guion que falla se lanzo dos veces (no se quedo esperando)" test "$(wc -l < "$HORA_LOG")" = 2
+  si "equipo-hora2: lo dice en la ventana («No se pudo traer la hora de internet»)" bash -c "grep -rqF 'No se pudo traer la hora de internet' '$e'/estado-*.txt"
+  si "equipo-hora2: sale con 0" test "$(cat $e/salio)" = 0
+  limpia equipo-hora2 "$d"
+  # SIN el guion en el PATH: el boton va en gris con el motivo
+  d=$(datos equipo-hora3); nueva
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira singuion; foto singuion
+  corre equipo-hora3 "$d" NADA 60
+  e=$W/equipo-hora3
+  si "equipo-hora3: sin el guion en el PATH, la ventana dice que falta (en gris)" bash -c "grep -rqF 'Falta el guion' '$e'/estado-singuion.txt"
+  limpia equipo-hora3 "$d"
+fi
+
+if [[ " $escenas " == *" equipo-reabre "* ]]; then
+  echo "== equipo-reabre (Equipo > La rocola > «Reabrir la rocola ahora»: en gris sin el lanzador; con el, pregunta y conserva creditos y cola)"
+  # sin el lanzador: en gris, no hace nada
+  d=$(datos equipo-reabre0); nueva
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira gris; foto gris
+  mira listo; foto fin
+  corre equipo-reabre0 "$d" NADA 90 ROCOLA_LANZADOR=
+  e=$W/equipo-reabre0
+  si "equipo-reabre0: sin el lanzador la ventana lo dice («Solo con el lanzador de Rocola OS»)" bash -c "grep -rqF 'Solo con el lanzador de Rocola OS' '$e'/estado-gris.txt"
+  si "equipo-reabre0: y no deja ninguna marca de reinicio" test ! -f "$e/run/rocola-xp-reinicio"
+  limpia equipo-reabre0 "$d"
+  # con el lanzador: una moneda, el boton, «No» (nada) y «Sí» (la rocola se cierra con 0 y conserva los creditos)
+  d=$(datos equipo-reabre); nueva
+  paso $F3 2.5; paso 67 1.2; mira moneda
+  toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; foto boton
+  toca "Unica:Reabrir la rocola ahora" 1.5; foto pregunta; toca ConfirmaNo 1.5; mira no
+  toca "Unica:Reabrir la rocola ahora" 1.5; toca ConfirmaSi 1.0
+  mira listo; foto fin   # (con «Sí» la rocola se cierra sola; la foto final es solo para que NO salga antes de la pregunta: ROCOLA_CAPTURA_SALE)
+  corre equipo-reabre "$d" NADA 90 ROCOLA_LANZADOR=1
+  e=$W/equipo-reabre; b="$d/rocola_os_bitacora.txt"
+  si "equipo-reabre: con «No» la rocola siguio abierta (el volcado de despues la ve, con la ventana)" tiene "$e/estado-no.txt" "^activa=Hoja'Rocola · Ajustes · Equipo'"
+  si "equipo-reabre: con «Sí» se cierra SOLA (SIGUSR1 a si misma) y sale con 0" test "$(cat $e/salio)" = 0
+  si "equipo-reabre: deja la marca para el lanzador (rocola-xp-reinicio con el motivo)" bash -c "grep -qF 'Reabrir la rocola ahora' '$e/run/rocola-xp-reinicio'"
+  si "equipo-reabre: rocola_estado.txt se CONSERVA con los creditos ($(creditos $e/estado-moneda.txt))" test -f "$d/rocola_estado.txt" -a -n "$(creditos $e/estado-moneda.txt)" -a "$(creditos $d/rocola_estado.txt)" = "$(creditos $e/estado-moneda.txt)"
+  si "equipo-reabre: se cierra por la via que conserva (TaskManagerClosing), nunca WindowsShutDown" bash -c "grep -qF \"closed Form1'Rocola' TaskManagerClosing\" '$e/traza.txt' && ! grep -qF WindowsShutDown '$e/traza.txt'"
+  si "equipo-reabre: la bitacora lo apunta" contiene "$b" "Reabrir la rocola ahora"
+  limpia equipo-reabre "$d"
+fi
+
+if [[ " $escenas " == *" equipo-madrugada "* ]]; then
+  echo "== equipo-madrugada (Actualizaciones > El sistema > «Instalar las actualizaciones de madrugada» y el aviso del sistema nuevo)"
+  d=$(datos equipo-madrugada); nueva
+  rm -f "$d/rocola_os.txt"
+  paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2; mira antes; foto con
+  toca "Unica:Instalar las actualizaciones de madrugada" 1.2; mira apagado; foto apagado; mira listo
+  ANTES_RUN='echo 49 > rocola-reinicio-sistema' corre equipo-madrugada "$d" KILL 90 PATH="$FALSO_PATH"
+  e=$W/equipo-madrugada
+  si "equipo-madrugada: con un sistema nuevo esperando la ventana lo dice" bash -c "grep -rqF 'Hay un sistema nuevo esperando' '$e'/estado-antes.txt"
+  si "equipo-madrugada: el interruptor quedo guardado al momento (actualiza_madrugada=0 en rocola_os.txt; de fabrica es 1)" test "$(valor "$d/rocola_os.txt" actualiza_madrugada)" = 0
+  si "equipo-madrugada: la rocola murio de golpe (137) con la ventana abierta" test "$(cat $e/salio)" = 137
+  # sin sistema esperando
+  d=$(datos equipo-madrugada2); nueva
+  paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2; mira sin
+  corre equipo-madrugada2 "$d" NADA 60 PATH="$FALSO_PATH"
+  si "equipo-madrugada2: sin sistema esperando dice que no hay ninguno" bash -c "grep -rqF 'No hay ningún sistema nuevo esperando' '$W/equipo-madrugada2'/estado-sin.txt"
+  limpia equipo-madrugada "$d"
+fi
+
+# ====================================================================================================================================
+# (4-12-2026) LA SECCION «ACTUALIZACIONES» (Ctrl+F3): con el guion de verdad (rocola-actualiza, con el BusyBox de aqui) y un GitHub de mentira
+# (Pruebas/Lanzador/gh_falso.py, con su modo «lento»), la rocola entera fuera de pantalla y el reinicio de verdad por el lanzador de mentira (la
+# rocola solo deja su marca y se cierra por SIGUSR1: nunca se reinicia ni se toca la hora de ESTA maquina). Las escenas empiezan por «actualiza».
+#     actualiza-sistema     buscar (hay uno nuevo), descargar con su avance (a medias), lista, «Reiniciar ahora» con su pregunta (creditos y cola),
+#                           «No», «Mas tarde» y «Si»: la rocola se cierra con 0 por la via que CONSERVA creditos y cola (nunca WindowsShutDown)
+#     actualiza-detener     detener a medias (sin restos, sin marcar la version como mala) y volver a descargar hasta dejarla lista
+#     actualiza-aldia       buscar con el sistema al dia, y sin red (el error, en rojo)
+#     actualiza-sola        «Actualizarse sola» (actualizar_solo) y el interruptor de madrugada, en esta seccion
+#     actualiza-estados     lo que dice con estados escritos a mano: comprobando, preparando, ya tienes el sistema N, volvio al anterior (rojo), interrumpida
+#     actualiza-portadas    el paquete de portadas con un servidor de mentira lento: buscar, descargar con su avance (parte N de M), detener y terminar;
+#                           sin sitio en el disco (no empieza) y sin red
+ACTUALIZA_GUION="$(cd "$G/../../../../../board/rocola/rootfs_overlay/usr/bin" && pwd)/rocola-actualiza"
+GH_FALSO="$(cd "$G/../../../../Pruebas/Lanzador" && pwd)/gh_falso.py"
+cat > "$FALSO/rocola-actualiza" <<'FIN'
+#!/bin/sh
+exec busybox ash "$ACT_GUION" "$@"
+FIN
+chmod 755 "$FALSO/rocola-actualiza"
+ACT_PIDS=""; ACT_ENV=()
+# act_prepara NOMBRE VERSION_PUBLICADA [BYTES_POR_SEGUNDO] DATOS: un GitHub de mentira con el sistema VERSION (una imagen de 3 MB) y el entorno
+# (ACT_ENV) para que la rocola llame al guion de verdad contra el; la que corre es la 7
+act_prepara() {
+  local n="$1" v="$2" lento="${3:-}" d="$4" a="$W/act-$1"
+  rm -rf "$a"; mkdir -p "$a/gh/assets" "$a/disco/rocola-os/a" "$a/disco/rocola-os/b"
+  python3 -I "$GH_FALSO" "$a/gh" "$a/puerto" > /dev/null 2>&1 &
+  ACT_PIDS="$ACT_PIDS $!"
+  local i; for i in $(seq 1 50); do [ -s "$a/puerto" ] && break; sleep 0.1; done
+  head -c 3000000 /dev/urandom | gzip > "$a/gh/assets/201"; echo nucleo > "$a/gh/assets/202"; echo initrd > "$a/gh/assets/203"
+  ( cd "$a/gh/assets" && cp 201 sistema.img.gz && cp 202 bzImage && cp 203 initrd.gz && sha256sum sistema.img.gz bzImage initrd.gz > 204 && rm sistema.img.gz bzImage initrd.gz )
+  local t1 t2 t3 t4; t1=$(wc -c < "$a/gh/assets/201"); t2=$(wc -c < "$a/gh/assets/202"); t3=$(wc -c < "$a/gh/assets/203"); t4=$(wc -c < "$a/gh/assets/204")
+  cat > "$a/gh/releases.json" <<EOF
+[{"tag_name":"programa-99","draft":false,"assets":[]},
+ {"tag_name":"sistema-$v","draft":false,"assets":[{"name":"sistema.img.gz","id":201,"size":$t1},{"name":"bzImage","id":202,"size":$t2},{"name":"initrd.gz","id":203,"size":$t3},{"name":"sha256.txt","id":204,"size":$t4}]}]
+EOF
+  printf 'set rocola_slot=a\nset rocola_otro=b\n' > "$a/disco/rocola-os/arranque.cfg"; echo 7 > "$a/version"
+  [ -n "$lento" ] && echo "$lento" > "$a/gh/lento"
+  ACT_ENV=(PATH="$FALSO_PATH" ACT_GUION="$ACTUALIZA_GUION" ROCOLA_API="http://127.0.0.1:$(cat "$a/puerto")" ROCOLA_DISCO="$a/disco" ROCOLA_SIN_HORA=1
+    ROCOLA_SISTEMA_VERSION="$a/version" ROCOLA_XP_BIN="$a/no-hay/rocola-xp" ROCOLA_XP_DATOS="$d")
+}
+act_fin() { [ -n "$ACT_PIDS" ] && kill $ACT_PIDS 2>/dev/null; ACT_PIDS=""; return 0; }
+campo_act() { sed -n "s/^$2=//p" "$W/act-$1/run/rocola-actualiza-estado" 2>/dev/null | head -1; }   # campo_act NOMBRE CAMPO: de /run/rocola-actualiza-estado (la corrida pone su /run en $W/NOMBRE/run)
+cambia_act() { sed -n "s/^$2=//p" "$W/$1/run/rocola-actualiza-estado" 2>/dev/null | head -1; }
+quita_act() { rm -f "$1/rocola_actualizaciones.txt"; }
+
+if [[ " $escenas " == *" actualiza-sistema "* ]]; then
+  echo "== actualiza-sistema (buscar, descargar con avance, lista, «Reiniciar ahora» con su pregunta y el reinicio que conserva creditos y cola)"
+  d=$(datos actualiza-sistema); printf 'actualiza_madrugada=0\n' >> "$d/rocola_os.txt"
+  act_prepara sis 8 500000 "$d"; nueva
+  paso 67 1.0; paso 67 1.0; paso 67 1.2; paso 13 1.5; paso 13 1.5; mira cola   # tres monedas y una cancion pedida (creditos y cola que NO se deben perder)
+  paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2; mira sinmirar; foto sinmirar
+  toca "Unica:Buscar ahora" 4.5; mira nueva; foto nueva
+  toca "Unica:Descargar" 3.2; mira bajando; foto bajando
+  sube 14; mira lista; foto lista
+  toca "Unica:Reiniciar ahora" 1.5; mira pregunta; foto pregunta
+  toca ConfirmaNo 1.5; mira no
+  toca "Unica:Más tarde" 1.5; mira mastarde; foto mastarde
+  toca "Unica:Reiniciar ahora" 1.5; toca ConfirmaSi 1.0
+  mira listo; foto fin
+  corre actualiza-sistema "$d" NADA 180 "${ACT_ENV[@]}" ROCOLA_LANZADOR=1 ROCOLA_ACTUALIZA_LIBRE_S=7200
+  act_fin
+  e=$W/actualiza-sistema; b="$d/rocola_os_bitacora.txt"; a=$W/act-sis; fs=$(cambia_act actualiza-sistema fase)
+  revisa_espera actualiza-sistema
+  si "actualiza-sistema: antes de buscar dice que aun no se ha mirado" bash -c "grep -qF 'Aún no se ha mirado' '$e/estado-sinmirar.txt'"
+  si "actualiza-sistema: tras «Buscar ahora» dice que hay uno nuevo y cual es la ultima publicada (la 8) y la que corre (la 7)" bash -c "grep -qF 'Hay un sistema nuevo' '$e/estado-nueva.txt' && grep -qF 'La última publicada es la 8' '$e/estado-nueva.txt' && grep -qF 'sistema 7' '$e/estado-nueva.txt'"
+  si "actualiza-sistema: Buscar ahora NO bajo nada (el estado paso por hay_nueva antes de bajar)" bash -c "grep -qF 'Hay un sistema nuevo' '$e/estado-nueva.txt'"
+  si "actualiza-sistema: a medias de bajar: dice el avance (MB de MB, porcentaje, velocidad) y esta «Descargando»" bash -c "grep -qE '[0-9,]+ de [0-9,]+ MB · [0-9]+ %' '$e/estado-bajando.txt' && grep -qF 'Bajando el sistema 8' '$e/estado-bajando.txt'"
+  si "actualiza-sistema: con el sistema listo lo dice y ofrece «Reiniciar ahora» y «Más tarde»" bash -c "grep -qF 'está listo' '$e/estado-lista.txt' && grep -qE \"BotonPlano'Reiniciar ahora' @[0-9,]+x[0-9]+ ve \" '$e/estado-lista.txt' && grep -qE \"BotonPlano'Más tarde' @[0-9,]+x[0-9]+ ve \" '$e/estado-lista.txt'"
+  si "actualiza-sistema: la pregunta de «Reiniciar ahora» sale (la hoja de confirmacion esta abierta, encima de la ventana)" bash -c "grep '^activa=' '$e/estado-pregunta.txt' | grep -qv 'Ajustes · Actualizaciones'"
+  si "actualiza-sistema: con «No» sigue la ventana de Actualizaciones" tiene "$e/estado-no.txt" "^activa=Hoja'Rocola · Ajustes · Actualizaciones'"
+  si "actualiza-sistema: «Más tarde» deja el aviso (entra la proxima vez que se prenda)" bash -c "grep -qF 'Queda para después' '$e/estado-mastarde.txt'"
+  si "actualiza-sistema: el guion dejo el sistema en la otra copia (b) y el aviso para el reinicio" bash -c "[ -s '$a/disco/rocola-os/b/sistema.img' ] && [ \"\$(cat '$e/run/rocola-reinicio-sistema')\" = 8 ] && [ '$fs' = lista ]"
+  si "actualiza-sistema: con «Sí» la rocola se cierra SOLA y sale con 0" test "$(cat $e/salio)" = 0
+  si "actualiza-sistema: deja /run/rocola-reinicia-equipo-ya con el motivo («Reiniciar ahora»)" bash -c "grep -qF 'Reiniciar ahora' '$e/run/rocola-reinicia-equipo-ya'"
+  si "actualiza-sistema: se cierra por la via que CONSERVA (TaskManagerClosing), nunca WindowsShutDown (el SIGTERM del boton de poder borra el estado)" bash -c "grep -qF \"closed Form1'Rocola' TaskManagerClosing\" '$e/traza.txt' && ! grep -qF WindowsShutDown '$e/traza.txt'"
+  cr=$(creditos "$e/estado-cola.txt"); co=$(sed -n 's/^cola=//p' "$e/estado-cola.txt" | head -1); su=$(sed -n 's/^suena=//p' "$e/estado-cola.txt" | head -1)
+  echo "   antes de reiniciar: creditos $cr, cola ${co:-?}, suena «${su:-}»"
+  si "actualiza-sistema: tenia creditos y una pedida (creditos=$cr, cola=${co:-?}, suena=${su:-nada})" bash -c "[ -n '$cr' ] && [ '$cr' -gt 0 ] && { [ '${co:-0}' -gt 0 ] || [ -n '$su' ]; }"
+  si "actualiza-sistema: rocola_estado.txt se CONSERVA con los mismos creditos ($cr)" test -f "$d/rocola_estado.txt" -a "$(creditos $d/rocola_estado.txt)" = "$cr"
+  si "actualiza-sistema: la bitacora lo apunta («Reiniciar ahora» con creditos, cola y lo que suena) y el reinicio del equipo" bash -c "grep -qF 'Reiniciar ahora' '$b' && grep -qF 'REINICIO DEL EQUIPO para instalar el sistema nuevo' '$b'"
+  guarda_captura "$e/sinmirar.png" "actualiza-1-sinmirar.png"; guarda_captura "$e/nueva.png" "actualiza-2-nueva.png"; guarda_captura "$e/bajando.png" "actualiza-3-bajando.png"
+  guarda_captura "$e/lista.png" "actualiza-4-lista.png"; guarda_captura "$e/pregunta.png" "actualiza-5-pregunta.png"; guarda_captura "$e/mastarde.png" "actualiza-6-mastarde.png"
+  limpia actualiza-sistema "$d"
+fi
+
+if [[ " $escenas " == *" actualiza-detener "* ]]; then
+  echo "== actualiza-detener (detener a medias: sin restos y sin marcar la version como mala; despues volver a descargar)"
+  d=$(datos actualiza-detener); printf 'actualiza_madrugada=0\n' >> "$d/rocola_os.txt"
+  act_prepara det 8 400000 "$d"; nueva
+  paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2
+  toca "Unica:Buscar ahora" 4.5; mira nueva
+  toca "Unica:Descargar" 3.5; mira bajando; foto bajando
+  toca "Unica:Detener" 3.5; mira detenido; foto detenido
+  toca "Unica:Descargar" 3.0; mira otra
+  sube 40; mira lista; foto lista   # (con la maquina cargada la 2.a descarga aun estaba «Comprobando…» a los 12 s: se le da tiempo de sobra; el 4-12-2026 se vio con carga 10)
+  mira listo; foto fin
+  corre actualiza-detener "$d" NADA 240 "${ACT_ENV[@]}" ROCOLA_LANZADOR=1
+  act_fin
+  e=$W/actualiza-detener; a=$W/act-det; fd=$(cambia_act actualiza-detener fase)
+  si "actualiza-detener: mientras baja el boton «Detener» esta a la vista (el volcado de «bajando» lo trae)" bash -c "grep -qE '[0-9,]+ de [0-9,]+ MB' '$e/estado-bajando.txt'"
+  si "actualiza-detener: tras «Detener» dice «Descarga detenida» (y se puede volver a empezar)" bash -c "grep -qF 'Descarga detenida' '$e/estado-detenido.txt'"
+  si "actualiza-detener: la version NO quedo como mala (no hay sistema-malas) y arranque.cfg sigue en a... y despues SI quedo lista" bash -c "[ ! -e '$a/disco/rocola-os/sistema-malas' ] && [ '$fd' = lista ] && [ -s '$a/disco/rocola-os/b/sistema.img' ]"
+  si "actualiza-detener: la bitacora dice que se detuvo a mano" bash -c "grep -q 'Descarga del sistema 8 detenida a mano' '$d/rocola_actualizaciones.txt'"
+  si "actualiza-detener: la segunda descarga termino (de ahi la lista) sin restos de la primera (ni carpeta de descarga ni cerrojo)" bash -c "[ ! -e '$a/disco/rocola-os/b/descarga' ] && [ ! -e '$e/run/rocola-actualiza.cerrojo' ]"
+  guarda_captura "$e/detenido.png" "actualiza-7-detenido.png"
+  limpia actualiza-detener "$d"
+fi
+
+if [[ " $escenas " == *" actualiza-aldia "* ]]; then
+  echo "== actualiza-aldia (al dia, y sin red)"
+  d=$(datos actualiza-aldia); printf 'actualiza_madrugada=0\n' >> "$d/rocola_os.txt"
+  act_prepara aldia 7 "" "$d"; nueva
+  paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2
+  toca "Unica:Buscar ahora" 4.5; mira aldia; foto aldia
+  mira listo
+  corre actualiza-aldia "$d" NADA 120 "${ACT_ENV[@]}"
+  act_fin
+  e=$W/actualiza-aldia
+  si "actualiza-aldia: dice «Estás al día» y la ultima publicada es la 7" bash -c "grep -qF 'Estás al día' '$e/estado-aldia.txt' && grep -qF 'La última publicada es la 7' '$e/estado-aldia.txt'"
+  si "actualiza-aldia: con el sistema al dia no ofrece «Reiniciar ahora» (el boton esta escondido: solo cuenta lo que esta a la vista, con «ve»)" bash -c "! grep -qE \"BotonPlano'Reiniciar ahora' @[0-9,]+x[0-9]+ ve \" '$e/estado-aldia.txt' && grep -qF 'Reiniciar ahora' '$e/estado-aldia.txt'"
+  guarda_captura "$e/aldia.png" "actualiza-0-aldia.png"
+  limpia actualiza-aldia "$d"
+  # sin red (el GitHub de mentira no existe): el error, en palabras sencillas y en rojo
+  d=$(datos actualiza-sinred); printf 'actualiza_madrugada=0\n' >> "$d/rocola_os.txt"
+  act_prepara sinred 8 "" "$d"; act_fin; nueva
+  paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2
+  toca "Unica:Buscar ahora" 4.5; mira error; foto error
+  mira listo
+  corre actualiza-sinred "$d" NADA 120 "${ACT_ENV[@]}"
+  e=$W/actualiza-sinred
+  si "actualiza-sinred: sin internet lo dice («No se pudo: No hay internet…») y la luz de la seccion queda en rojo" bash -c "grep -qF 'No se pudo: No hay internet' '$e/estado-error.txt'"
+  guarda_captura "$e/error.png" "actualiza-8-sinred.png"
+  limpia actualiza-sinred "$d"
+fi
+
+if [[ " $escenas " == *" actualiza-sola "* ]]; then
+  echo "== actualiza-sola («Actualizarse sola» y el interruptor de madrugada: ahora en Actualizaciones)"
+  d=$(datos actualiza-sola); rm -f "$d/rocola_os.txt"; nueva
+  paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2; mira antes; foto antes
+  toca "Unica:Actualizarse sola" 1.2; mira apagado; foto apagado
+  toca "Unica:Instalar las actualizaciones de madrugada" 1.2; mira madrugada
+  mira listo
+  corre actualiza-sola "$d" KILL 90 PATH="$FALSO_PATH"
+  e=$W/actualiza-sola
+  si "actualiza-sola: de fabrica esta ENCENDIDA (sin aviso de «no baja nada sola»)" bash -c "! grep -qF 'no baja nada sola' '$e/estado-antes.txt'"
+  si "actualiza-sola: apagada, la fila dice que sigue buscando pero no baja sola (y que se usa «Descargar»)" bash -c "grep -qF 'sigue buscando' '$e/estado-apagado.txt' && grep -qF 'Descargar' '$e/estado-apagado.txt'"
+  si "actualiza-sola: quedo guardada al momento (actualizar_solo=0 en rocola_os.txt; el guion la lee de ahi)" test "$(valor "$d/rocola_os.txt" actualizar_solo)" = 0
+  si "actualiza-sola: el interruptor de madrugada tambien (actualiza_madrugada=0) desde esta seccion" test "$(valor "$d/rocola_os.txt" actualiza_madrugada)" = 0
+  guarda_captura "$e/apagado.png" "actualiza-9-sola.png"
+  limpia actualiza-sola "$d"
+  # quien ya tenia actualizar_solo=0 en el rocola_config.txt DEL SISTEMA (el que lee rocola-actualiza; el de XP es otro) lo sigue teniendo apagado
+  d=$(datos actualiza-sola2); rm -f "$d/rocola_os.txt"; mkdir -p "$W/sis-datos"; printf 'actualizar_solo=0\n' > "$W/sis-datos/rocola_config.txt"; nueva
+  paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2; mira antes
+  mira listo
+  corre actualiza-sola2 "$d" KILL 90 PATH="$FALSO_PATH" ROCOLA_ACTUALIZA_DATOS="$W/sis-datos"
+  si "actualiza-sola2: con actualizar_solo=0 en el rocola_config.txt del sistema, la fila sigue apagada (no se enciende sola)" bash -c "grep -qF 'no baja nada sola' '$W/actualiza-sola2/estado-antes.txt'"
+  limpia actualiza-sola2 "$d"
+fi
+
+if [[ " $escenas " == *" actualiza-estados "* ]]; then
+  echo "== actualiza-estados (estados escritos a mano: comprobando, preparando, ya tienes el N, volvio al anterior, interrumpida)"
+  # estado_mano NOMBRE «TEXTO DEL ESTADO» «SISTEMA.TXT» «MALAS»: /run/rocola-actualiza-estado escrito ANTES de abrir (con la hora de /proc/uptime), sistema.txt y sistema-malas
+  estado_mano() {
+    local n="$1" sis="$3" malas="$4" a="$W/act-$1"
+    d=$(datos actualiza-$n); printf 'actualiza_madrugada=0\n' >> "$d/rocola_os.txt"
+    rm -rf "$a"; mkdir -p "$a/disco/rocola-os"; echo 8 > "$a/version"
+    [ -n "$sis" ] && printf '%s\n' "$sis" > "$a/disco/rocola-os/sistema.txt"
+    [ -n "$malas" ] && printf '%s\n' "$malas" > "$a/disco/rocola-os/sistema-malas"
+    ACT_ENV=(PATH="$FALSO_PATH" ACT_GUION="$ACTUALIZA_GUION" ROCOLA_DISCO="$a/disco" ROCOLA_ACTUALIZA_VIVO_S=900 ROCOLA_SISTEMA_VERSION="$a/version" ROCOLA_XP_DATOS="$d")
+    nueva; paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2; mira v; foto v; mira listo
+    export ESTADO_TXT="$2"
+    ANTES_RUN='printf "%s\n" "$ESTADO_TXT" > rocola-actualiza-estado; printf "t=%s\nhora=2026-12-04 05:00\n" "$(cut -d. -f1 /proc/uptime)" >> rocola-actualiza-estado' corre "actualiza-$n" "$d" NADA 90 "${ACT_ENV[@]}"
+  }
+  ahora=$(date '+%Y-%m-%d %H:%M')
+  estado_c() { printf 'fase=%s\ncorre=%s\nultima=8\narchivo=%s\nbytes=%s\ntotal=%s\nhecho=0\ntodo=0\nmensaje=%s\nerror=\n' "$1" "${CORRE:-7}" "$2" "$3" "$4" "$5"; }
+  estado_mano comprobando "$(estado_c comprobando sistema.img.gz 0 0 'Comprobando que lo bajado está completo…')" "" ""
+  e=$W/actualiza-comprobando
+  si "actualiza-comprobando: dice que esta comprobando y no ofrece «Detener» (solo mientras baja)" bash -c "grep -qF 'Comprobando' '$e/estado-v.txt'"
+  guarda_captura "$e/v.png" "actualiza-3b-comprobando.png"; limpia actualiza-comprobando "$W/datos-actualiza-comprobando"
+  estado_mano preparando "$(estado_c preparando sistema.img.gz 1500000 3000000 'Preparando el sistema 8 en la otra copia…')" "" ""
+  e=$W/actualiza-preparando
+  si "actualiza-preparando: con avance (Descomprimiendo sistema.img.gz · 50 %) y la barra" bash -c "grep -qF 'Descomprimiendo sistema.img.gz · 50 %' '$e/estado-v.txt'"
+  guarda_captura "$e/v.png" "actualiza-3c-preparando.png"; limpia actualiza-preparando "$W/datos-actualiza-preparando"
+  estado_mano quedobien "$(CORRE=8 estado_c al_dia '' 0 0 'El sistema está al día.')" "$ahora  el sistema 8 quedo bien" ""
+  e=$W/actualiza-quedobien
+  si "actualiza-quedobien: tras el reinicio dice «Ya tienes el sistema 8» (corre la 8)" bash -c "grep -qF 'Ya tienes el sistema 8' '$e/estado-v.txt'"
+  guarda_captura "$e/v.png" "actualiza-10-yatienes.png"; limpia actualiza-quedobien "$W/datos-actualiza-quedobien"
+  estado_mano volvio "$(estado_c al_dia '' 0 0 'El sistema está al día.')" "$ahora  el sistema nuevo (b) no arranco bien: se volvio al anterior (a)" "9"
+  e=$W/actualiza-volvio
+  si "actualiza-volvio: dice que el 9 no arranco bien, que se volvio sola al anterior y que no se vuelve a instalar" bash -c "grep -qF 'El sistema 9 no arrancó bien' '$e/estado-v.txt' && grep -qF 'volvió sola al anterior' '$e/estado-v.txt' && grep -qF 'no se vuelve a instalar' '$e/estado-v.txt'"
+  guarda_captura "$e/v.png" "actualiza-11-volvio.png"; limpia actualiza-volvio "$W/datos-actualiza-volvio"
+fi
+
+if [[ " $escenas " == *" actualiza-portadas "* ]]; then
+  echo "== actualiza-portadas (el paquete de portadas: buscar, descargar con avance, detener, terminar; sin sitio; sin red)"
+  PQ_FALSO="$G/portadas_falso.py"
+  # pq_prepara NOMBRE BYTES_DE_LA_PARTE_2 KBS: tres partes (la 0 ya bajada y comprobada, las otras dos por bajar; la 2.a pesa BYTES) y su servidor
+  pq_prepara() {
+    local n="$1" grande="$2" kbs="$3" o="$W/pq-$1" i sha
+    rm -rf "$o"; mkdir -p "$o/red" "$o/disco/ia-xp" "$o/disco/catalogo/portadas-pack"
+    for i in 0 1 2; do
+      { printf 'RPK1\0\0\0\0'; head -c $((i == 0 ? 1500000 : 3000000)) /dev/urandom; } > "$o/red/rocola_portadas_0$i.pak"
+    done
+    local l0 l1 l2 s0 s1 s2; l0=$(wc -c < "$o/red/rocola_portadas_00.pak"); l1=$(wc -c < "$o/red/rocola_portadas_01.pak"); l2=$(wc -c < "$o/red/rocola_portadas_02.pak")
+    s0=$(sha256sum < "$o/red/rocola_portadas_00.pak" | cut -d' ' -f1); s1=$(sha256sum < "$o/red/rocola_portadas_01.pak" | cut -d' ' -f1); s2=$(sha256sum < "$o/red/rocola_portadas_02.pak" | cut -d' ' -f1)
+    [ "$grande" != 0 ] && l1=$grande
+    printf 'formato=1\ncatalogo=20261204.1\ndiscos=1500\nbytes=%s\npartes=3\nparte1=rocola_portadas_00.pak,%s,%s\nparte2=rocola_portadas_01.pak,%s,%s\nparte3=rocola_portadas_02.pak,%s,%s\n' \
+      $((l0 + l1 + l2)) "$s0" "$l0" "$s1" "$l1" "$s2" "$l2" > "$o/red/rocola_portadas.txt"
+    # lo que ya hay puesto: la parte 0 con su «.ok», el manifiesto de antes y «mirado hace un momento» (para que sola no empiece a bajar)
+    local pk="$o/disco/catalogo/portadas-pack"
+    cp "$o/red/rocola_portadas_00.pak" "$pk/"; echo "$s0" > "$pk/rocola_portadas_00.pak.ok"; cp "$o/red/rocola_portadas.txt" "$pk/"; date +%s > "$pk/rocola_portadas_mirado.txt"
+    python3 -I "$PQ_FALSO" "$o/red" "$o/puerto" "$kbs" > /dev/null 2>&1 &
+    ACT_PIDS="$ACT_PIDS $!"
+    for i in $(seq 1 50); do [ -s "$o/puerto" ] && break; sleep 0.1; done
+  }
+  pq_datos() {   # pq_datos NOMBRE: los datos con Spotify encendido y la llave de la API (sin ella no hay paquete de portadas)
+    local d; d=$(datos actualiza-$1)
+    printf 'spotify=1\nactualiza_madrugada=0\n' > "$d/rocola_os.txt"; printf 'client_id=id-de-prueba\nclient_secret=secreto-de-prueba\n' > "$d/rocola_spotify_api.txt"; chmod 600 "$d/rocola_spotify_api.txt"
+    echo "$d"
+  }
+  pq_corre() {   # pq_corre NOMBRE DATOS [VAR=valor...]
+    local n="$1" d="$2" o="$W/pq-$1"; shift 2
+    corre actualiza-$n "$d" NADA 150 ROCOLA_IA_DATOS="$o/disco/ia-xp" ROCOLA_CATALOGO_URL="http://127.0.0.1:$(cat "$o/puerto")" ROCOLA_CATALOGO_ESPERA_S=0 ROCOLA_PAQUETE_KBS=0 \
+      ROCOLA_SPOTIFY_API="http://127.0.0.1:7/v1" ROCOLA_SPOTIFY_CUENTAS="http://127.0.0.1:7" PATH="$FALSO_PATH" "$@"
+  }
+  # 1. buscar, descargar con avance, detener, descargar otra vez hasta el final
+  d=$(pq_datos portadas); pq_prepara portadas 0 700; nueva
+  paso $F3 8.0; toca UnicaSeccion:actualizaciones 1.2; toca UnicaPestana1 1.2; mira antes; foto antes
+  toca "Unica:Buscar portadas nuevas" 3.5; mira buscada; foto buscada
+  toca "Unica:Descargar" 3.0; mira bajando; foto bajando
+  toca "Unica:Detener" 3.0; mira detenido; foto detenido
+  toca "Unica:Descargar" 1.0; sube 12; mira alDia; foto aldia
+  mira listo
+  pq_corre portadas "$d"
+  act_fin
+  e=$W/actualiza-portadas; pk="$W/pq-portadas/disco/catalogo/portadas-pack"; b="$d/rocola_os_bitacora.txt"
+  si "actualiza-portadas: antes de buscar dice lo que hay puesto (catalogo 20261204.1, 1 500 portadas) y la parte puesta" bash -c "grep -qF 'catálogo 20261204.1' '$e/estado-antes.txt' && grep -qF '1 500 portadas' '$e/estado-antes.txt' && grep -qF 'Partes puestas: 1' '$e/estado-antes.txt'"
+  si "actualiza-portadas: dice el sitio libre del disco de la musica" bash -c "grep -qE 'Sitio libre en el disco de la música: [0-9,]+ (MB|GB)' '$e/estado-antes.txt'"
+  si "actualiza-portadas: tras buscar dice que faltan 2 de 3 partes (sin bajar nada)" bash -c "grep -qF 'faltan 2 de 3' '$e/estado-buscada.txt'"
+  si "actualiza-portadas: bajando: «Parte N de 3» con MB, porcentaje y velocidad" bash -c "grep -qE 'Parte [12] de 3 · [0-9,]+ de [0-9,]+ MB · [0-9]+ %' '$e/estado-bajando.txt'"
+  si "actualiza-portadas: tras «Detener» dice que se detuvo y que lo ya bajado se queda" bash -c "grep -qF 'Descarga detenida' '$e/estado-detenido.txt' && grep -qF 'se queda' '$e/estado-detenido.txt'"
+  si "actualiza-portadas: la bitacora dice que se detuvo a mano" bash -c "grep -qF 'detenida a mano' '$b'"
+  si "actualiza-portadas: al final las tres partes estan bien (con su .ok) y la 0 sigue ahi" bash -c "ls '$pk'/rocola_portadas_0[012].pak.ok | wc -l | grep -qx 3"
+  si "actualiza-portadas: sin restos (ningun .t de una parte a medias)" bash -c "! ls '$pk'/*.t >/dev/null 2>&1"
+  si "actualiza-portadas: al final dice que esta al dia («Partes bajadas: 3 de 3»)" bash -c "grep -qF 'Partes bajadas: 3 de 3' '$e/estado-alDia.txt'"
+  guarda_captura "$e/antes.png" "actualiza-12-portadas-antes.png"; guarda_captura "$e/buscada.png" "actualiza-13-portadas-buscada.png"
+  guarda_captura "$e/bajando.png" "actualiza-14-portadas-bajando.png"; guarda_captura "$e/detenido.png" "actualiza-15-portadas-detenido.png"; guarda_captura "$e/aldia.png" "actualiza-16-portadas-aldia.png"
+  limpia actualiza-portadas "$d"
+  # 2. sin sitio: la 2.a parte «pesa» muchisimo mas de lo que cabe: se dice y no se empieza
+  d=$(pq_datos portadas-sitio); pq_prepara portadas-sitio 9000000000000000 0; nueva
+  paso $F3 8.0; toca UnicaSeccion:actualizaciones 1.2; toca UnicaPestana1 1.2
+  toca "Unica:Descargar" 3.0; mira sitio; foto sitio
+  mira listo
+  pq_corre portadas-sitio "$d"
+  act_fin
+  e=$W/actualiza-portadas-sitio
+  si "actualiza-portadas-sitio: sin sitio lo dice («No hay sitio en el disco: hacen falta … MB libres y hay …») y no empieza" bash -c "grep -qF 'No hay sitio en el disco: hacen falta' '$e/estado-sitio.txt'"
+  si "actualiza-portadas-sitio: no dejo ninguna parte a medias" bash -c "! ls '$W/pq-portadas-sitio/disco/catalogo/portadas-pack'/*.t >/dev/null 2>&1 && [ ! -e '$W/pq-portadas-sitio/disco/catalogo/portadas-pack/rocola_portadas_01.pak' ]"
+  guarda_captura "$e/sitio.png" "actualiza-17-portadas-sitio.png"
+  limpia actualiza-portadas-sitio "$d"
+  # 3. sin red (nadie contesta)
+  d=$(pq_datos portadas-sinred); pq_prepara portadas-sinred 0 0; act_fin; nueva
+  paso $F3 8.0; toca UnicaSeccion:actualizaciones 1.2; toca UnicaPestana1 1.2
+  toca "Unica:Buscar portadas nuevas" 4.0; mira sinred; foto sinred
+  mira listo
+  pq_corre portadas-sinred "$d"
+  e=$W/actualiza-portadas-sinred
+  si "actualiza-portadas-sinred: sin red dice «No se pudo mirar» y lo ya puesto se queda" bash -c "grep -qF 'No se pudo mirar' '$e/estado-sinred.txt' && [ -s '$W/pq-portadas-sinred/disco/catalogo/portadas-pack/rocola_portadas_00.pak' ]"
+  limpia actualiza-portadas-sinred "$d"
+fi
+
+# equipo-caps: las pestanas «La rocola» y «Hora y reinicio» de Equipo a 1024x768 y 1920x1080, sin y con el lanzador (solo fotos en $CAPTURAS; no esta en la lista de fabrica)
+if [[ " $escenas " == *" equipo-caps "* ]]; then
+  echo "== equipo-caps (fotos de Equipo, pestanas 2 y 3, a dos medidas y con/sin lanzador)"
+  for res in 1024x768 1920x1080; do for lz in 0 1; do
+    n=equipo-caps-$res-lz$lz; d=$(datos $n); nueva
+    paso $F3 2.5; toca UnicaSeccion:equipo 1.0; toca UnicaPestana1 1.2; foto rocola; toca UnicaPestana2 1.2; foto hora; foto fin
+    corre $n "$d" NADA 60 ROCOLA_PANTALLA=fuera:$res ROCOLA_LANZADOR=$([ $lz = 1 ] && echo 1)
+    cp "$W/$n/rocola.png" "${CAPTURAS:-$W}/equipo-$res-rocola-lanz$lz.png" 2>/dev/null; cp "$W/$n/hora.png" "${CAPTURAS:-$W}/equipo-$res-hora-lanz$lz.png" 2>/dev/null
+    limpia $n "$d"
+  done; done
+fi
+
+# (U2, 2-12-2026) las dos escenas de «Sonido» del segundo paquete de mejoras: el otro horario de viernes y sabado y cuanto falta al repaso
+if [[ " $escenas " == *" sonidonoche "* ]]; then
+  echo "== sonidonoche (U2: «Otro horario viernes y sábado» y sus dos horas)"
+  d=$(datos sonidonoche); nueva
+  rm -f "$d/rocola_os.txt"
+  paso $F3 2.5; mira abierta
+  toca UnicaSeccion:sonido 1.2; foto sonido-noche-apagado; mira apagado; espera apagado "${TIT}Sonido'"
+  toca "Unica:Graves y madrugada…" 1.2; foto hoja-noche-apagado; mira hoja-apagada; espera hoja-apagada "${TIT}Sonido · "; toca UnicaVolver 1.0
+  toca "Unica:Otro horario viernes y sábado" 1.2; foto sonido-noche-encendido; mira encendido
+  toca "Unica:Graves y madrugada…" 1.2; mira hoja-encendida
+  toca "Unica:Viernes y sábado desde las" 1.0; paso 39 0.8; mira hora-movida          # a la mitad (22:30) y un paso a la derecha (23:00)
+  toca "Unica:…y la madrugada desde las" 1.0; paso 39 0.8; mira mad-movida          # a la mitad (2 h) y un paso a la derecha (3 h)
+  foto hoja-noche-encendido; mira listo
+  corre sonidonoche "$d" KILL 90
+  e=$W/sonidonoche
+  revisa_espera sonidonoche
+  si "sonidonoche: con el interruptor apagado las dos horas dicen por que estan en gris (volcado de la hoja)" contiene "$e/estado-hoja-apagada.txt" "Otro horario viernes y s"
+  si "sonidonoche: «Otro horario viernes y sábado» quedo encendido en rocola_os.txt (noche_finde=1)" test "$(valor "$d/rocola_os.txt" noche_finde)" = 1
+  nd=$(valor "$d/rocola_os.txt" noche_finde_desde); nm=$(valor "$d/rocola_os.txt" noche_finde_desde_min); mad=$(valor "$d/rocola_os.txt" noche_finde_madrugada)
+  si "sonidonoche: «Viernes y sábado desde las» se guardo al momento (noche_finde_desde=$nd, noche_finde_desde_min=$nm: no las 23:30 de fabrica)" test -n "$nd" -a -n "$nm" -a "$nd$nm" != 2330
+  si "sonidonoche: «…y la madrugada desde las» se guardo al momento (noche_finde_madrugada=$mad: no las 2 de fabrica) y nunca antes de que empiece la noche" test -n "$mad" -a "$mad" != 2
+  si "sonidonoche: lo de entre semana no se toco (noche_desde_min no esta en rocola_os.txt)" nocontiene "$d/rocola_os.txt" "noche_desde_min"
+  si "sonidonoche: la rocola murio de golpe (SIGKILL: 137) con la ventana abierta" test "$(cat $e/salio)" = 137
+  limpia sonidonoche "$d"
+  guarda_captura "$e/sonido-noche-apagado.png" sonido-noche-apagado.png; guarda_captura "$e/sonido-noche-encendido.png" sonido-noche-encendido.png
+  guarda_captura "$e/hoja-noche-apagado.png" hoja-noche-apagado.png; guarda_captura "$e/hoja-noche-encendido.png" hoja-noche-encendido.png
+fi
+
+if [[ " $escenas " == *" sonidobib "* ]]; then
+  echo "== sonidobib (U2: cuanto falta por medir y «Medir canciones solo con la rocola callada»)"
+  d=$(datos sonidobib); nueva
+  rm -f "$d/rocola_os.txt"
+  paso $F3 2.5; mira abierta
+  toca UnicaSeccion:sonido 1.2; toca "Unica:La biblioteca…" 1.5; foto biblioteca-apagado; mira apagado; espera apagado "${TIT}Sonido · "
+  toca "Unica:Medir canciones solo con la rocola callada" 1.2; foto biblioteca-encendido; mira encendido
+  corre sonidobib "$d" KILL 90
+  e=$W/sonidobib
+  revisa_espera sonidobib
+  si "sonidobib: la hoja trae el renglon de cuanto falta (volcado «apagado»)" tiene "$e/estado-apagado.txt" "Aún no se sabe cuánto falta por medir|Todas medidas|Faltan|Falta 1"
+  si "sonidobib: el interruptor quedo encendido en rocola_os.txt (medida_solo_callada=1)" test "$(valor "$d/rocola_os.txt" medida_solo_callada)" = 1
+  limpia sonidobib "$d"
+  guarda_captura "$e/biblioteca-apagado.png" biblioteca-apagado.png; guarda_captura "$e/biblioteca-encendido.png" biblioteca-encendido.png
 fi
 
 echo

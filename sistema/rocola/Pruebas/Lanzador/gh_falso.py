@@ -6,8 +6,9 @@
 #   repo/RUTA         lo que la rocola sube al buzon (PUT .../contents/RUTA): rocola/estado.json, rocola/respuestas.json...
 #   releases.json     las versiones del repositorio de la rocola (GET .../releases); assets/ID, sus archivos
 #   api.log           cada peticion (METODO RUTA)
+#   lento             (4-12-2026) si existe, los archivos de assets/ se mandan a tantos BYTES POR SEGUNDO como diga (para ver el progreso moverse)
 #   uso: gh_falso.py CARPETA ARCHIVO_DEL_PUERTO
-import base64, hashlib, json, os, sys
+import base64, hashlib, json, os, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 D = sys.argv[1]
@@ -53,7 +54,24 @@ class G(BaseHTTPRequestHandler):
             return self.manda(200, open(f, "rb").read() if os.path.exists(f) else b"[]")
         if "/releases/assets/" in p:
             f = os.path.join(D, "assets", p.rsplit("/", 1)[1])
-            return self.manda(200, open(f, "rb").read()) if os.path.exists(f) else self.manda(404)
+            if not os.path.exists(f):
+                return self.manda(404)
+            datos = open(f, "rb").read()
+            lento = os.path.join(D, "lento")
+            bps = int(open(lento).read().strip() or "0") if os.path.exists(lento) else 0
+            if bps <= 0:
+                return self.manda(200, datos)
+            try:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(datos)))
+                self.end_headers()
+                for i in range(0, len(datos), 16384):
+                    self.wfile.write(datos[i:i + 16384])
+                    self.wfile.flush()
+                    time.sleep(16384.0 / bps)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            return
         if p.count("/") == 3 and p.startswith("/repos/"):
             return self.manda(200, {"full_name": p[7:]})
         return self.manda(404, {"message": "Not Found"})
