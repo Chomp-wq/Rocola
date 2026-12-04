@@ -77,8 +77,8 @@ comprueben, y un informe EXACTO (qué hiciste, qué probaste con sus números, q
 - `python3 Pruebas/RocolaOs/ganchos.py` (desde `sistema/rocola/Xp`): TODO BIEN, siempre, toques ganchos o no.
 - No uses `sleep` largos a ciegas; para esperar algo, un bucle que mire la condición.
 - Tu carpeta para apuntes y cuentas (python3 + numpy disponibles): `el scratchpad de tu sesion`.
-- **HASTA LAS 19:30 UTC (`date -u`) NO CORRAS NINGUNA BATERÍA `.sh`** (hay una larga corriendo sin candado y mide tiempos): hasta entonces lee,
-  programa, compila y usa las órdenes `--prueba-…`.
+- (Quitado el 4-12-2026: la regla vieja del 2-12-2026 «hasta las 19:30 UTC no corras ninguna batería» YA NO VALE. Las baterías se corren cuando
+  hagan falta, de una en una con el candado `/root/rocola-trabajo/fase11/pesado.lock`, como dice tu encargo.)
 - LECCIONES DE HOY (cúmplelas): (a) con `ROCOLA_OS=lista,de,funciones` solo van las nombradas y las del sonido que van «siempre»
   (`cadena_nueva`, `salida_nueva`); `medida_nueva`, `copias` y `huecos_mide` NO: una escena que dependa de la medida de canciones debe
   nombrarla (`ROCOLA_OS=1` las enciende todas). (b) NO edites un guion `.sh` mientras corre. (c) Una prueba de guiones del sistema que

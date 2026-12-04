@@ -61,6 +61,15 @@ namespace Rocola
         private volatile RocolaOsBillar2Tramo anterior, siguiente;
         private bool union; private int unionN; private double eD, eB;
         private readonly double[] eBr, eBi;          // el empalme de cada banda del bajo virtual (lo que le falto a la ultima de la anterior)
+        // (D, 4-12-2026) «ESCUCHAR CON O SIN LA CORRECCION» (RocolaOs.BocinasCelularEscucha.cs): el dueno compara en vivo, con lo que suena, la curva con y
+        // sin la correccion del celular. Mientras nadie compara, RocolaOsBocinasEscucha.Objetivo es null y este tramo no hace NADA de esto (los mismos
+        // bytes de siempre). Si hay un objetivo (otro diseno del mismo largo: solo cambia la curva), el tramo hace con el lo que hace con la noche: calcula
+        // tambien su filtro y pasa de uno a otro en una rampa de 0,3 s (una mezcla lineal de las dos salidas, sin escalon); al llegar, el nuevo es el que sigue.
+        private RocolaOsBillar2Diseno dAct, dHacia;   // el de ahora y, mientras pasa de uno a otro, el de destino
+        private double fadeA;                          // por donde va el paso (0 a 1)
+        private double[] yd2, yn2;
+        internal const double PasoDisenoSeg = 0.3;
+        internal RocolaOsBillar2Diseno DisenoAhora { get { return dAct; } }
         // EL MODO EXACTO: en la de antes, lo que leyo del origen de la siguiente (intercalado, tal cual) y en mono (para su ventana); en la siguiente,
         // eso mismo pendiente de entregar como lo primero de su origen
         internal bool ExactoAlFinal = true;
@@ -88,7 +97,7 @@ namespace Rocola
             src = s; gravesNoche = gravesDeNoche;
             canales = s.WaveFormat.Channels; tasa = s.WaveFormat.SampleRate;
             pasa = d == null || d.Tasa != tasa || (canales != 1 && canales != 2) || tasa < 8000;
-            D = d; voltear = voltearDerecho && canales == 2; mezclaNoche = d != null && d.Noche != null ? mezcla : null;
+            D = d; dAct = d; voltear = voltearDerecho && canales == 2; mezclaNoche = d != null && d.Noche != null ? mezcla : null;
             if (pasa) return;
             K = d.K; N = d.N; B = d.B;
             fft = new RocolaOsBillar2Fft(N);
@@ -265,8 +274,26 @@ namespace Rocola
                     if (f != 1.0) { double[] ar = bajo.Ar, ai = bajo.Ai; for (int k = 0; k < ar.Length; k++) { ar[k] *= f; ai[k] *= f; } }
                 }
             }
-            if (conDia) Producto(D.Dia, yd);
-            if (conNoche) Producto(D.Noche, yn);
+            // (D) ¿hay que pasar a otro diseno? (el dueno compara con o sin la correccion del celular; siempre null si nadie compara)
+            double fa0 = 0.0, fa1 = 0.0;
+            RocolaOsBillar2Diseno hacia = null;
+            {
+                RocolaOsBillar2Diseno obj = RocolaOsBocinasEscucha.Objetivo;
+                if (dHacia == null && obj != null && !object.ReferenceEquals(obj, dAct) && obj.Tasa == tasa && obj.K == K && obj.N == N && (obj.Noche != null) == (D.Noche != null) && !(obj.Noche == null && dAct.Noche != null))
+                { dHacia = obj; fadeA = 0.0; if (yd2 == null) { yd2 = new double[N]; if (yn != null) yn2 = new double[N]; } }
+                if (dHacia != null)
+                {
+                    hacia = dHacia; fa0 = fadeA;
+                    fadeA = Math.Min(1.0, fadeA + (double)salen / (tasa * PasoDisenoSeg)); fa1 = fadeA;
+                }
+            }
+            if (conDia) Producto(dAct.Dia, yd);
+            if (conNoche) Producto(dAct.Noche, yn);
+            if (hacia != null)
+            {
+                if (conDia) Producto(hacia.Dia, yd2);
+                if (conNoche) Producto(hacia.Noche, yn2);
+            }
 
             float[] c = cola;
             double paso = salen > 1 ? (m1 - m0) / salen : 0.0;
@@ -279,11 +306,20 @@ namespace Rocola
                 if (!conNoche) y = yd[i];
                 else if (!conDia) y = yn[i];
                 else { double m = m0 + paso * t; y = yd[i] + m * (yn[i] - yd[i]); }
+                if (hacia != null)
+                {   // (D) la mezcla del diseno de ahora con el de destino, en rampa lineal dentro del bloque
+                    double y2;
+                    if (!conNoche) y2 = yd2[i];
+                    else if (!conDia) y2 = yn2[i];
+                    else { double m = m0 + paso * t; y2 = yd2[i] + m * (yn2[i] - yd2[i]); }
+                    y += (fa0 + (fa1 - fa0) * t / salen) * (y2 - y);
+                }
                 if (t < un) y -= (1.0 - t * iu) * eD;
                 float v = (float)y;
                 if (canales == 2) { c[q] = v; c[q + 1] = v; q += 2; } else c[q++] = v;
             }
             mAntes = m1; mFin = m1;
+            if (hacia != null && fadeA >= 1.0) { dAct = dHacia; dHacia = null; fadeA = 0.0; }   // (D) llego: el nuevo sigue
             // la ventana avanza un bloque: sus ultimos 2K cuadros pasan al principio
             Array.Copy(w, B, w, 0, 2 * K);
             emitidos += salen; colaI = 0; colaN = salen * canales;
