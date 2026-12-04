@@ -523,3 +523,51 @@ P10 en el A4, el puente de la tabla B por espectro al cambiar un ajuste del bill
 Comprobar que «Modo billar» está encendido en el bar; las perillas de micrófono en cero; con el SU-1 puesto, repetir «Ajustar el
 amplificador» y, si quiere, «Medir el convertidor» (la entrada de línea de la placa se satura con los 2 Vrms del SU-1: bajar la captura);
 la afinación con el celular, mejor en dBC; y probar de oído, uno por uno, «agudos», «rellenar huecos» y «tono parejo» (vienen apagados).
+
+## El horario de viernes y sábado y cuánto le falta al repaso (U2, 2-12-2026)
+
+De la lista del dueño de `REVISION_MEJORAS_2026-12-02.md` §3 («Haz todo excepto el 12»), los números 6 y 13. Los dos con su mando en Ctrl+F3 → Sonido; con cada mando
+en su valor de fábrica la rocola hace exactamente lo de antes (la cuenta de la noche, cada minuto de 14 días, sale igual; las 32 huellas de `hashcadena` de los MP3 de la batería iguales
+que con `junta-8`).
+
+### 6. El modo noche con otro horario viernes y sábado (`RocolaOs/RocolaOs.NocheFinde.cs`, `RocolaOs.Noche2230.cs`, `RocolaOs.UnicaSonido.cs`)
+- **Claves de `rocola_os.txt`** (función `noche-horarios`, valen en vivo): `noche_finde` (0 de fábrica), `noche_finde_desde` (23) y `noche_finde_desde_min` (30), `noche_finde_madrugada`
+  (2; de las 22 a las 6, como la de siempre). Con `noche_finde=1`, **la noche del viernes y la noche del sábado** empiezan a las 23:30 y su madrugada a las 2; las demás noches, como siempre
+  (22:30 y la 1). **«La noche del viernes» va del viernes a mediodía al sábado a mediodía** (lo de después de medianoche es de la noche que empezó la víspera): el sábado a la 1:30 sigue
+  la noche del viernes y le toca su horario; el domingo a las 23:00, el de entre semana. Lo demás NO cambia (la bajada de una hora pareja en dB, el final a las 7, los graves, el corte,
+  «Probar», los videos, Spotify).
+- **La cuenta es una función pura** (`RocolaOsNocheHorario`: `EsNocheDeFinde`, `EnNoche`, `EnMadrugada`; la fecha y las horas entran como datos, no se toca el reloj de la máquina). La
+  usan los dos enchufes: **g235** (que ya estaba, `EsDeNoche`: `RocolaOsNocheEnRango` ahora llama a la cuenta pura) y **g710** (nuevo, una línea en `Codigo/Form1.Sonido.cs`,
+  `EsMadrugada`: la hora de la madrugada sale de `RocolaOsMadrugadaDesde`). Todo lo que pregunta la hora de la noche (`EsDeNocheAhora`/`EsMadrugadaAhora`: la rampa, `FactorNoche`,
+  el filtro de noche de los videos, Spotify, la tarjeta de «Rocola en casa») ve el horario del día que toca sin cambiar por dentro. Sin Rocola OS, o con el horario apagado, sale
+  lo de siempre.
+- **Sin escalón de volumen al cambiar de horario.** Los dos horarios cambian a mediodía, de día con cualquier hora que da la ventana (la noche empieza de las 20:00 a la 1:00: la
+  prueba lo comprueba con las 121 parejas de horarios: entre las 11:00 y las 12:59 de cualquier día nunca es de noche). Si el dueño pusiera a mano horas raras en el archivo (una noche de fin
+  de semana que empieza a las 10:00), «es de noche» cambia a mediodía pero el volumen lo mueve el avance de siempre (`AvanzaAvance`: baja en una hora, sube en 20 s): la prueba simula 8 días
+  segundo a segundo y el avance sube como mucho 0,028 % por segundo y baja como mucho 5 % por segundo (la rampa de 20 s), nunca de golpe.
+- **Ventana (Ctrl+F3 → Sonido):** en «De noche», debajo de «Empieza a las», el interruptor **«Otro horario viernes y sábado»** («Las noches de viernes y sábado baja más tarde (las
+  horas, en «Graves y madrugada…»).»); las dos horas, **«La noche empieza a las»** (de las 20:00 a la 1:00 de media en media hora, el mismo tope que «Empieza a las» de entre semana) y
+  **«La madrugada desde las»** (de las 22 a las 6, nunca antes de que empiece la noche: la sube sola como la de entre semana), en la hoja «Graves y madrugada…» (tarjeta «Noches de
+  viernes y sábado»), en gris con el motivo mientras el interruptor está apagado. **Decisión:** las dos horas no van en la página porque con las tres filas nuevas «De noche» pedía
+  665 px de 596 y la página se desplazaba (antes 435); con solo el interruptor la página queda en 511 px y la hoja en 408. La orden «ajuste» del buzón también las cambia (vale al momento).
+- **Pruebas:** `--prueba-noche-finde` (46 comprobaciones: los casos del encargo con y sin el otro horario; cada minuto de 14 días con seis combinaciones de horas igual a la cuenta de antes
+  con el horario apagado, y las demás noches iguales con él encendido; cada viernes y sábado de dos semanas empieza a las 23:30 y su madrugada a las 2; el cambio de mediodía; el horario
+  raro sin escalón; el camino de verdad por `rocola_os.txt`) y la escena `sonidonoche` de `unica/prueba.sh`.
+
+### 13. Cuánto le falta al repaso de la biblioteca y «medir solo con la rocola callada» (`RocolaOs/RocolaOs.MedidaRepaso.cs`, `RocolaOs.MedidaTabla.cs`, `RocolaOs.UnicaSonido.cs`)
+- **«La biblioteca» dice cuánto falta** (renglón nuevo en la tarjeta «La medida»): «Faltan 3 120 canciones por medir: unos 2 días con la rocola como va hoy.», «…unas 5 horas», «Todas
+  medidas.», «Faltan N canciones por medir. Aún no se sabe cuánto tardará.» y «Aún no se sabe cuánto falta por medir.» mientras la lista del repaso se arma o se filtra.
+- **Cómo se cuenta (sin inventar):** `RocolaOsRepasoRitmo` lleva cubos de 10 minutos (las últimas 6 horas, en memoria: al reabrir empieza de cero) con (a) las canciones que midió el
+  repaso de fondo (las de la cola van aparte y siempre) y (b) los segundos con trabajo pendiente (cada latido de 1 s con algo por medir suma el suyo; uno atrasado más de 5 s no cuenta).
+  El ritmo = medidas / horas de trabajo pendiente; **cuenta todo ese tiempo, con música (mide menos: uno o dos medidores y pausa si se atrasa el sonido) y con la rocola callada
+  (todos los núcleos menos uno), y también las horas en que «solo con la rocola callada» lo tuvo esperando**: por eso dice «con la rocola como va hoy» (si el bar queda callado más horas
+  tardará menos, y si suena sin parar, más). No dice nada hasta 5 medidas y 3 minutos de trabajo. Las canciones que el repaso salta por estar ya medidas bajan lo que falta sin contar
+  como medidas: la cuenta sale algo pesimista. «Lo que falta» es `FaltanPorMedir` (−1 mientras el hilo del fondo filtra la lista; antes `Pendientes` contaba entonces la biblioteca
+  entera o ninguna, y la página principal decía «Medidas N de M» con un M falso unos segundos: ahora dice solo «Medidas N canciones.»).
+- **«Medir canciones solo con la rocola callada»** (`medida_solo_callada`, 0 de fábrica = como hoy, vale en vivo; interruptor en «La biblioteca…»): encendido, los medidores del repaso no
+  toman canciones mientras suene algo o alguien elija (la misma «callada» del latido: nada sonando ni en la cola, sin video ni ventanas, 60 s sin tocar un botón); la **cola sigue siempre**
+  (su hilo aparte). Filtrar la lista del repaso (un `stat` por canción) sigue, para saber cuánto falta. La orden «ajuste» también lo cambia. El latido de `/run/rocola-vivo.txt` añade
+  `repaso_faltan=N repaso_por_hora=X solo_callada=0|1`.
+- **Pruebas:** `--prueba-medida-repaso` (44 comprobaciones: las frases; el ritmo con un reloj de mentira —una hora de trabajo con 30 medidas da 30 por hora, dos horas sin trabajo no lo
+  cambian, una hora de trabajo sin medir lo baja a la mitad, lo de hace más de 6 horas se olvida, un equipo dormido no cuenta—; y la clave) y las escenas `repaso` de
+  `cadena-nueva/prueba.sh` (la rocola entera con música sonando y la cola) y `sonidobib` de `unica/prueba.sh`.

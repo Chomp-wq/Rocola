@@ -75,6 +75,7 @@ namespace Rocola
                     RocolaOsClave.Entero(RocolaOsNocheHorario.ClaveDesdeMin, RocolaOsNocheHorario.DesdeMinFabrica, 0, 59, true, "los minutos a los que empieza la noche de viernes y sabado (0 o 30 los pone la ventana)"),
                     RocolaOsClave.Entero(RocolaOsNocheHorario.ClaveMadrugada, RocolaOsNocheHorario.MadrugadaFabrica, 0, 23, true, "la hora desde la que es madrugada en viernes y sabado (de las 22 a las 6)"),
                 },
+                AlCambiar = delegate (Form1 f, string clave) { RocolaOsNocheCfgOlvida(); f.nocheMirada = 0; },   // la orden «ajuste» del buzon: vale ya, sin esperar el minuto
             });
             RocolaOsOrdenes.Si("--prueba-noche-finde", RocolaOsNocheFindePrueba.Corre);
         }

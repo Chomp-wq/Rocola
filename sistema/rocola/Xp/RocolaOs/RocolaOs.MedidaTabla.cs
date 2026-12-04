@@ -362,17 +362,19 @@ namespace Rocola
             while (!parar)
             {
                 if (cual >= Permitidos) { hayFondo.WaitOne(1000); continue; }   // (los demas, solo con la rocola callada o, el segundo, con 4 nucleos o mas)
-                if (SoloCallada && !Callada) { hayFondo.WaitOne(1000); continue; }   // (U2) «medir solo con la rocola callada»: el repaso espera (la cola no: la mide su hilo)
                 if (!cola.IsEmpty) { Thread.Sleep(200); continue; }   // (la cola va primero)
                 Pedido p = null;
+                // (U2) «medir solo con la rocola callada»: el repaso no toma canciones mientras suene algo o alguien elija (la cola no: la mide su hilo); filtrar la
+                // lista (un stat por cancion) si sigue, para que «cuanto falta» se sepa
+                bool espera = SoloCallada && !Callada;
                 if (Trabaja && !SinRepaso)
                 {
                     List<Pedido> porFiltrar = null; int gen = 0;
                     lock (cerrojo) { if (sinFiltrar != null) { porFiltrar = sinFiltrar; sinFiltrar = null; gen = generacion; } }
                     if (porFiltrar != null) FiltraFondo(porFiltrar, gen);
-                    lock (cerrojo) { if (fondoI < fondo.Count) p = fondo[fondoI++]; }
+                    lock (cerrojo) { if (!espera && fondoI < fondo.Count) p = fondo[fondoI++]; }
                 }
-                if (p == null) { hayFondo.WaitOne(cual > 0 ? 5000 : 30000); continue; }
+                if (p == null) { hayFondo.WaitOne(espera ? 1000 : cual > 0 ? 5000 : 30000); continue; }
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Interlocked.Increment(ref Trabajando);
                 bool hecho;
