@@ -583,14 +583,17 @@ namespace Rocola
         // o WM_SYSCHAR con Alt) a KeyPress salvo SuppressKeyPress, y Alt+F4 sin atender por la cola (DefWindowProc de WM_SYSKEYDOWN); al
         // soltar, KeyUp. (vistas-buscador) Tab y las flechas, sin atender por ProcessCmdKey ni por la ventana, mueven el foco entre las vistas
         // (PantallaRocola.Foco.cs); las teclas siguen yendo a la ventana, que en la rocola tiene KeyPreview y ve cada tecla antes que nadie.
-        internal static void LlegaTecla(Tecla tecla, bool abajo)
+        // (4-12-2026, encargo T de sistema-49) repetidaDeOrigen: quien entrega la tecla DECIDE si es una repeticion (el lector de evdev: nunca, un
+        // valor 1 del nucleo es una pulsacion nueva; el motor de las teclas: sus repeticiones). Sin ese dato (las teclas de prueba de
+        // ROCOLA_PULSA y las pruebas), como antes: se deduce de la tabla de lo ya atendido (el bit 30 de WM_KEYDOWN en Windows).
+        internal static void LlegaTecla(Tecla tecla, bool abajo, bool? repetidaDeOrigen = null)
         {
             Tecla mod = tecla == Rocola.Tecla.ShiftKey || tecla == Rocola.Tecla.LShiftKey || tecla == Rocola.Tecla.RShiftKey ? Rocola.Tecla.Shift
                      : tecla == Rocola.Tecla.ControlKey || tecla == Rocola.Tecla.LControlKey || tecla == Rocola.Tecla.RControlKey ? Rocola.Tecla.Control
                      : tecla == Rocola.Tecla.Menu || tecla == Rocola.Tecla.LMenu || tecla == Rocola.Tecla.RMenu ? Rocola.Tecla.Alt : Rocola.Tecla.None;
             if (mod != Rocola.Tecla.None) tecla = mod == Rocola.Tecla.Shift ? Rocola.Tecla.ShiftKey : mod == Rocola.Tecla.Control ? Rocola.Tecla.ControlKey : Rocola.Tecla.Menu;
             if (abajo) Modificadores |= mod;
-            int vk = (int)tecla & 0xFF; bool antes = AnotaTecla(vk, abajo), repetida = abajo && antes;
+            int vk = (int)tecla & 0xFF; bool antes = AnotaTecla(vk, abajo), repetida = abajo && (repetidaDeOrigen ?? antes);
             Tecla datos = tecla | Modificadores;
             if (Hoja.Activa != null) { if (!abajo) Modificadores &= ~mod; Hoja.Tecla(tecla, abajo, Modificadores, repetida); return; }
             TeclasDeLaVentana v = Teclas;
