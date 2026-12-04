@@ -18,8 +18,23 @@
 #     seguida y entre las 4 y las 9 de la manana se reinicia sola para instalarlo (RocolaOs.ActualizaMadrugada.cs; una sola vez por
 #     sistema); si no, entra al siguiente encendido (o con «reiniciar el equipo ya» desde casa). El initramfs vuelve a la anterior si la nueva no se confirma (S99rocola: que
 #     rocola-xp aguante 2 minutos seguidos en pie).
-# Lo que dice: /run/rocola-actualiza.txt (el estado del buzon lo sube; Ctrl+F3 lo enseñaba con rocola-consola: fase 11) y la bitacora
-# /rocola/datos/rocola_actualizaciones.txt.
+# Lo que dice: /run/rocola-actualiza.txt (una frase; el estado del buzon la sube), la bitacora /rocola/datos/rocola_actualizaciones.txt y, desde
+# el 4-12-2026, EL ESTADO PARA LA SECCION «ACTUALIZACIONES» de Ctrl+F3 (/run/rocola-actualiza-estado, claves=valor, escrito de una pieza: a un
+# temporal y mv):
+#   fase    mirando | al_dia | hay_nueva | bajando | comprobando | preparando | lista | probando | detenido | espera | sin_disco | error
+#   corre   el sistema que corre (/etc/rocola-sistema-version)     ultima  el ultimo publicado que no esta en sistema-malas (o el que se esta bajando)
+#   archivo lo que se baja o comprueba ahora    bytes y total  lo hecho y el tamano de ESE archivo (al preparar: lo leido del .gz y su tamano)
+#   hecho   los bytes de los archivos ya bajados    todo  la suma de lo que hay que bajar    mensaje y error  en palabras sencillas
+#   t       los segundos de /proc/uptime al escribirlo (rocola-xp sabe asi si quien lo escribe sigue vivo)    hora  la fecha y hora    modo  como se llamo
+# Como se llama (sin texto del usuario en la linea; rocola-xp lo llama por su nombre y sin interprete):
+#   rocola-actualiza            como siempre (S99rocola: al minuto de prender y cada hora; con «Actualizarse sola» apagado, MIRA pero no baja)
+#   rocola-actualiza mirar      pregunta a GitHub sin bajar nada (el boton «Buscar ahora»)
+#   rocola-actualiza bajar      baja el sistema nuevo ahora, con su progreso, aunque «Actualizarse sola» este apagado (el boton «Descargar»)
+#   rocola-actualiza detener    corta la descarga en curso sin dejar restos y SIN marcar la version como mala (el boton «Detener»): deja
+#                               /run/rocola-actualiza-detener y la que baja lo ve en un segundo; la version detenida no se vuelve a bajar SOLA
+#                               hasta el siguiente encendido (/run/rocola-actualiza-detenida), pero «Descargar» la baja cuando se quiera
+# Un solo rocola-actualiza a la vez (el cerrojo de siempre). El tamano de lo bajado se lee del desplazamiento del archivo en /proc/PID/fdinfo del que lo
+# escribe (nada de stat ni de leer el archivo: un wc -c leeria cientos de MB cada segundo).
 # Para probarlo fuera de la rocola: ROCOLA_API, ROCOLA_DATOS, ROCOLA_DISCO, ROCOLA_RUN, ROCOLA_SIN_HORA=1.
 REPO=${ROCOLA_REPO:-Chomp-wq/Rocola}
 API=${ROCOLA_API:-https://api.github.com}
@@ -30,15 +45,43 @@ OS=${ROCOLA_DISCO:-/rocola/disco}/rocola-os
 XPBIN=${ROCOLA_XP_BIN:-/usr/lib/rocola-xp/rocola-xp}
 BITACORA=$DATOS/rocola_actualizaciones.txt
 ESTADO=$RUN/rocola-actualiza.txt
+EST=$RUN/rocola-actualiza-estado
+DET=$RUN/rocola-actualiza-detener
+DETENIDA=$RUN/rocola-actualiza-detenida
+SISVER=${ROCOLA_SISTEMA_VERSION:-/etc/rocola-sistema-version}
 TMP=$RUN/rocola-actualiza.d
+MODO=${1:-auto}
+case "$MODO" in
+	auto|mirar|bajar) ;;
+	detener) : > "$DET"; exit 0 ;;   # (la que baja lo ve; si no hay ninguna, el aviso se borra al empezar la siguiente)
+	*) echo "uso: rocola-actualiza [auto|mirar|bajar|detener]" >&2; exit 2 ;;
+esac
+# nice 19 (descomprimir y comprobar el sistema no debe cortar el sonido); S99rocola ya lo llama asi, y rocola-xp la abre sin el
+[ -z "$ROCOLA_ACT_NICE" ] && command -v nice >/dev/null 2>&1 && { ROCOLA_ACT_NICE=1; export ROCOLA_ACT_NICE; exec nice -n 19 "$0" "$@"; }
 estado() { echo "$(date '+%H:%M') $*" > "$ESTADO"; }
+# EL ESTADO PARA rocola-xp (arriba): las variables de abajo y una funcion que las escribe de una pieza
+FASE=mirando; MENSAJE=; ERROR=; ULTIMA=; CORRE=; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0; cpid=; zpid=
+ULTIMA=$(sed -n 's/^ultima=//p' "$EST" 2>/dev/null | head -1)   # (lo ultimo que se supo: si GitHub no contesta, la seccion sigue diciendo cual era)
+escribe_estado() {
+	read -r _up _ < /proc/uptime 2>/dev/null
+	{ echo "fase=$FASE"; echo "corre=$CORRE"; echo "ultima=$ULTIMA"; echo "archivo=$ARCHIVO"; echo "bytes=$BYTES"; echo "total=$TOTAL"
+	  echo "hecho=$HECHO"; echo "todo=$TODO"; echo "mensaje=$MENSAJE"; echo "error=$ERROR"; echo "t=${_up%.*}"; echo "hora=$(date '+%Y-%m-%d %H:%M')"; echo "modo=$MODO"
+	} > "$EST.n" 2>/dev/null && mv -f "$EST.n" "$EST" 2>/dev/null
+}
+# un fallo: la fase «error», lo que dice la seccion (en palabras sencillas) y lo de siempre
+falla() { FASE=error; ERROR=$1; estado "$2"; escribe_estado; }
 apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; }
 # una sola a la vez (7-11-2026: un cerrojo de mas de 2 horas es de una busqueda que se mato a la fuerza: se quita; si no, ya no se buscaba
 # hasta reiniciar)
 [ -d "$RUN/rocola-actualiza.cerrojo" ] && [ -n "$(find "$RUN/rocola-actualiza.cerrojo" -maxdepth 0 -mmin +120 2>/dev/null)" ] && rm -rf "$RUN/rocola-actualiza.cerrojo"
 mkdir "$RUN/rocola-actualiza.cerrojo" 2>/dev/null || exit 0
-trap 'rm -rf "$RUN/rocola-actualiza.cerrojo" "$TMP"' EXIT
+trap 'rm -rf "$RUN/rocola-actualiza.cerrojo" "$TMP"; [ -n "$cpid" ] && kill "$cpid" 2>/dev/null; [ -n "$zpid" ] && kill "$zpid" 2>/dev/null' EXIT
+trap 'exit 1' TERM INT HUP
 rm -rf "$TMP"; mkdir -p "$TMP"
+rm -f "$DET"   # (un «detener» de antes, sin nada que detener, no corta la descarga de ahora)
+[ "$MODO" = bajar ] && rm -f "$DETENIDA"
+CORRE=$(cat "$SISVER" 2>/dev/null); CORRE=${CORRE:-0}
+escribe_estado
 
 # LA HORA, lo primero (aunque falte la llave): por NTP hasta que salga bien una vez en este arranque; y al reloj de la placa en hora
 # LOCAL, como lo deja Windows XP (S02hora la lee asi al prender): XP la sigue viendo bien.
@@ -79,10 +122,11 @@ LLAVE=$(cat "$DATOS/rocola_github.txt" 2>/dev/null)
 # SIN LLAVE (7-11-2026: el dueno hizo publico el repositorio): se pregunta sin ella; con un repositorio privado GitHub contesta 404 y
 # se dice que falta. Con llave, como siempre.
 AUT=; [ -n "$LLAVE" ] && AUT="Authorization: Bearer $LLAVE"
-# «Actualizarse sola» apagado (actualizar_solo=0) y no pedida a mano: nada. (Era un interruptor de Ctrl+F3 de rocola-consola, y sigue en
-# su rocola_config.txt de /rocola/datos: lo que el dueno decidio vale; rocola-xp aun no lo tiene en su Ctrl+F3 -fase 11-.)
-if grep -q '^actualizar_solo=0' "$DATOS/rocola_config.txt" 2>/dev/null && [ -z "$ROCOLA_PEDIDA" ]; then
-	estado "apagada («Actualizarse sola»): se busca solo si se pide desde casa (buscar_actualizacion)"; exit 0
+# «Actualizarse sola» apagado (actualizar_solo=0 en rocola_config.txt; desde el 4-12-2026 tiene su mando en Ctrl+F3 -> Actualizaciones) y no pedida a
+# mano (ni «mirar» ni «bajar» ni desde casa): SIGUE MIRANDO si hay una nueva (para decirlo en la seccion) pero no la baja sola.
+BAJAR=1
+if [ "$MODO" = mirar ]; then BAJAR=
+elif [ "$MODO" = auto ] && [ -z "$ROCOLA_PEDIDA" ] && grep -q '^actualizar_solo=0' "$DATOS/rocola_config.txt" 2>/dev/null; then BAJAR=; SOLO_APAGADO=1
 fi
 
 
@@ -90,18 +134,36 @@ pide() {   # pide RUTA_DE_LA_API ARCHIVO
 	curl -fsSL --connect-timeout 20 --max-time 60 ${AUT:+-H "$AUT"} -H "Accept: application/vnd.github+json" \
 		-H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: rocola" "$API$1" -o "$2"
 }
-baja() {   # baja ID_DEL_ARCHIVO DESTINO (los archivos de una version; GitHub manda a otro sitio, que no recibe la llave)
+# baja ID_DEL_ARCHIVO DESTINO (los archivos de una version; GitHub manda a otro sitio, que no recibe la llave): en segundo plano, y mientras baja
+# el estado dice cuantos bytes lleva (el desplazamiento del archivo en fdinfo: sin stat ni leer el archivo). 0 bien, 1 fallo, 2 detenido.
+baja() {
 	curl -fsSL --connect-timeout 20 --max-time 1800 --retry 2 ${AUT:+-H "$AUT"} -H "Accept: application/octet-stream" \
-		-H "User-Agent: rocola" "$API/repos/$REPO/releases/assets/$1" -o "$2"
+		-H "User-Agent: rocola" "$API/repos/$REPO/releases/assets/$1" -o "$2" &
+	cpid=$!
+	while kill -0 "$cpid" 2>/dev/null; do
+		if [ -e "$DET" ]; then kill "$cpid" 2>/dev/null; wait "$cpid" 2>/dev/null; cpid=; return 2; fi
+		b=$(pos_de "$cpid" "$2"); [ -n "$b" ] && BYTES=$b
+		escribe_estado
+		sleep 1
+	done
+	wait "$cpid"; r=$?; cpid=
+	[ "$r" = 0 ]
+}
+# pos_de PID ARCHIVO: hasta donde lleva ese proceso en ese archivo (lo que ha escrito, o leido)
+pos_de() {
+	for fd in /proc/$1/fd/*; do
+		[ "$(readlink "$fd" 2>/dev/null)" = "$2" ] || continue
+		sed -n 's/^pos:[[:space:]]*//p' "/proc/$1/fdinfo/${fd##*/}" 2>/dev/null; return
+	done
 }
 estado "buscando..."
 if ! pide "/repos/$REPO/releases?per_page=50" "$TMP/versiones.json"; then
 	c=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 20 ${AUT:+-H "$AUT"} -H "User-Agent: rocola" "$API/repos/$REPO" 2>/dev/null)
 	case "$c" in
-		401|403|404) if [ -z "$LLAVE" ]; then estado "el repositorio es privado y falta la llave de GitHub (rocola_github.txt en una memoria USB)"
-			else estado "la llave de GitHub no vale (caduco o no tiene permiso): pon otra"; apunta "La llave de GitHub no vale ($c)"; fi ;;
-		000) estado "sin internet (¿el cable?)" ;;
-		*) estado "GitHub no contesto ($c): se reintenta en una hora" ;;
+		401|403|404) if [ -z "$LLAVE" ]; then falla "GitHub no deja ver las versiones (el repositorio es privado y falta la llave)." "el repositorio es privado y falta la llave de GitHub (rocola_github.txt en una memoria USB)"
+			else falla "La llave de GitHub no vale (caducó o no tiene permiso)." "la llave de GitHub no vale (caduco o no tiene permiso): pon otra"; apunta "La llave de GitHub no vale ($c)"; fi ;;
+		000) falla "No hay internet: revisa el cable." "sin internet (¿el cable?)" ;;
+		*) falla "GitHub no contestó ($c). Se vuelve a intentar en una hora." "GitHub no contesto ($c): se reintenta en una hora" ;;
 	esac
 	exit 0
 fi
@@ -109,8 +171,10 @@ fi
 ultima() { jq -r --arg t "$1-" '.[] | select(.draft | not) | .tag_name | select(startswith($t)) | ltrimstr($t)' "$TMP/versiones.json" 2>/dev/null \
 	| grep -E '^[0-9]+$' | while read -r n; do grep -qx "$n" "$2" 2>/dev/null || echo "$n"; done | sort -n | tail -1; }
 archivo() { jq -r --arg t "$1" --arg n "$2" '.[] | select(.tag_name == $t) | .assets[] | select(.name == $n) | .id' "$TMP/versiones.json" | head -1; }
+# el tamano de un archivo de una version (el «size» de la respuesta de GitHub; 0 si no lo dice)
+tamano() { t=$(jq -r --arg t "$1" --arg n "$2" '.[] | select(.tag_name == $t) | .assets[] | select(.name == $n) | .size // 0' "$TMP/versiones.json" | head -1); echo "${t:-0}"; }
 # comprueba DIRECTORIO ARCHIVO...: las sumas de sha256.txt de esos archivos
-comprueba() { d=$1; shift; for a in "$@"; do grep -q " $a\$" "$d/sha256.txt" || return 1; done; (cd "$d" && for a in "$@"; do grep " $a\$" sha256.txt; done | sha256sum -c -s); }
+comprueba() { d=$1; shift; for a in "$@"; do grep -q " $a\$" "$d/sha256.txt" || return 1; done; (cd "$d" && for a in "$@"; do grep " $a\$" sha256.txt; done | sha256sum -c >/dev/null 2>&1); }
 dice=
 
 # 3. EL PROGRAMA: rocola-xp llega con el sistema (el canal «programa-N» esta apagado: arriba). Solo se dice cual corre.
@@ -121,29 +185,71 @@ ahora=$(echo "$xpver" | sed -n 's/.*programa \([0-9]*\).*/\1/p')
 dice="programa rocola-xp ${ahora:-?} (llega con el sistema)"
 
 # 4. EL SISTEMA (instalado en el disco)
+sis=$CORRE
+n=$(ultima sistema "$OS/sistema-malas")
+ULTIMA=${n:-$sis}
 if [ -f "$OS/arranque.cfg" ]; then
-	sis=$(cat /etc/rocola-sistema-version 2>/dev/null); sis=${sis:-0}
 	slot=$(sed -n 's/^set rocola_slot=\([ab]\).*/\1/p' "$OS/arranque.cfg"); otro=a; [ "$slot" = a ] && otro=b
-	n=$(ultima sistema "$OS/sistema-malas")
 	if [ -f "$OS/probando" ] || [ -f "$RUN/rocola-reinicio-sistema" ]; then
 		dice="$dice; sistema nuevo en prueba"
+		if [ -f "$RUN/rocola-reinicio-sistema" ]; then
+			FASE=lista; ULTIMA=$(head -1 "$RUN/rocola-reinicio-sistema" 2>/dev/null); ULTIMA=${ULTIMA:-$n}
+			MENSAJE="El sistema $ULTIMA está listo: entra al reiniciar."
+		else FASE=probando; MENSAJE="Probando el sistema $sis: se da por bueno si la rocola se queda abierta 2 minutos."; fi
 	elif [ -n "$n" ] && [ "$n" -gt "$sis" ] && [ -f "$RUN/rocola-disco-revisar" ]; then
 		# el disco vino marcado «sin revisar» (un apagon; S99rocola): un sistema nuevo son 1,4 GB que caerian en un NTFS sin revisar
 		dice="$dice; sistema $n: espera a que Windows XP revise el disco (un apagon lo dejo marcado: prende en Windows XP y no toques nada mientras lo revisa)"
+		FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."
 	elif [ -n "$n" ] && [ "$n" -gt "$sis" ]; then
+		FASE=hay_nueva; MENSAJE="Hay un sistema nuevo: el $n."
 		libre=$(df -k "$OS" | awk 'NR==2 {print $4}'); ocupa=$(du -sk "$OS/$otro" 2>/dev/null | awk '{print $1}')
+		if [ -n "$BAJAR" ] && [ -z "$ROCOLA_PEDIDA" ] && [ "$MODO" = auto ] && [ "$(cat "$DETENIDA" 2>/dev/null)" = "$n" ]; then BAJAR=; fi   # (la detuvo el dueno: sola no)
 		if [ $(( ${libre:-0} + ${ocupa:-0} )) -lt 1400000 ]; then
 			dice="$dice; sistema $n: no hay sitio en el disco (hacen falta 1,4 GB)"
+			falla "No hay sitio en el disco para el sistema $n: hacen falta 1,4 GB libres." "$dice"
+		elif [ -z "$BAJAR" ]; then
+			if [ -n "$SOLO_APAGADO" ]; then dice="$dice; sistema $n nuevo (no se baja solo: «Actualizarse sola» esta apagado)"
+			else dice="$dice; sistema $n nuevo (sin bajar)"; fi
 		else
 			estado "bajando el sistema $n..."
 			B=$OS/$otro/descarga; rm -rf "$B"; mkdir -p "$B"
-			ok=1
-			for a in sistema.img.gz bzImage initrd.gz sha256.txt; do i=$(archivo "sistema-$n" $a); [ -n "$i" ] && baja "$i" "$B/$a" || { ok=; break; }; done
-			if [ -n "$ok" ] && comprueba "$B" sistema.img.gz bzImage initrd.gz; then
+			FASE=bajando; MENSAJE="Bajando el sistema $n…"; ULTIMA=$n; HECHO=0; BYTES=0
+			TODO=0; for a in sistema.img.gz bzImage initrd.gz sha256.txt; do TODO=$((TODO + $(tamano "sistema-$n" $a))); done
+			escribe_estado
+			ok=1; ret=1
+			for a in sistema.img.gz bzImage initrd.gz sha256.txt; do
+				i=$(archivo "sistema-$n" $a); ARCHIVO=$a; BYTES=0; TOTAL=$(tamano "sistema-$n" $a); escribe_estado
+				if [ -z "$i" ]; then ok=; break; fi
+				baja "$i" "$B/$a"; ret=$?
+				[ "$ret" = 0 ] || { ok=; break; }
+				HECHO=$((HECHO + TOTAL)); BYTES=$TOTAL
+			done
+			if [ "$ret" = 2 ]; then
+				# lo paro el dueno: se borra lo bajado a medias y NADA mas (la version no queda como mala: sistema-malas no se toca)
+				rm -rf "$B"; rm -f "$DET"; echo "$n" > "$DETENIDA"
+				apunta "Descarga del sistema $n detenida a mano: no se marca como mala"
+				dice="$dice; descarga del sistema $n detenida"
+				FASE=detenido; MENSAJE="Descarga detenida. Se puede volver a empezar cuando quieras."; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0
+			else
+			FASE=comprobando; MENSAJE="Comprobando que lo bajado está completo…"
+			bien=
+			if [ -n "$ok" ]; then
+				bien=1
+				for a in sistema.img.gz bzImage initrd.gz; do
+					ARCHIVO=$a; BYTES=0; TOTAL=$(tamano "sistema-$n" $a); estado "comprobando el sistema $n ($a)..."; escribe_estado
+					comprueba "$B" $a || { bien=; break; }
+				done
+			fi
+			if [ -n "$bien" ]; then
 				estado "preparando el sistema $n..."
+				FASE=preparando; MENSAJE="Preparando el sistema $n en la otra copia…"; ARCHIVO=sistema.img.gz; TOTAL=$(tamano "sistema-$n" sistema.img.gz); BYTES=0; escribe_estado
 				# la copia que se rehace deja de servir de vuelta atras mientras tanto: el menu ya no la ofrece (no tiene sistema.img)
 				rm -f "$OS/$otro/sistema.img"
-				if zcat "$B/sistema.img.gz" > "$OS/$otro/sistema.img.nuevo"; then
+				zcat "$B/sistema.img.gz" > "$OS/$otro/sistema.img.nuevo" &
+				zpid=$!
+				while kill -0 "$zpid" 2>/dev/null; do b=$(pos_de "$zpid" "$B/sistema.img.gz"); [ -n "$b" ] && BYTES=$b; escribe_estado; sleep 1; done
+				wait "$zpid"; r=$?; zpid=
+				if [ "$r" = 0 ]; then
 					mv -f "$OS/$otro/sistema.img.nuevo" "$OS/$otro/sistema.img"
 					mv -f "$B/bzImage" "$OS/$otro/bzImage"; mv -f "$B/initrd.gz" "$OS/$otro/initrd.gz"
 					echo "$n" > "$OS/$otro/version"
@@ -157,18 +263,27 @@ if [ -f "$OS/arranque.cfg" ]; then
 					printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"
 					apunta "Bajado el sistema $n: entra al siguiente encendido (o con «reiniciar el equipo ya» desde casa)"
 					dice="$dice; sistema $n listo (entra al siguiente encendido)"
+					FASE=lista; MENSAJE="El sistema $n está listo: entra al reiniciar."; ARCHIVO=; BYTES=0; TOTAL=0
 				else
 					rm -f "$OS/$otro/sistema.img.nuevo"; rm -rf "$B"
 					dice="$dice; no se pudo preparar el sistema $n (¿sitio en el disco?)"
+					falla "No se pudo preparar el sistema $n: ¿se llenó el disco?" "$dice"
 				fi
 			else
 				rm -rf "$B"
 				dice="$dice; no se pudo bajar el sistema $n (se reintenta en una hora)"
+				if [ -n "$ok" ]; then falla "Lo bajado no es el sistema $n completo (no cuadran las sumas): se vuelve a intentar." "$dice"
+				else falla "No se pudo bajar el sistema $n: se cortó la conexión o GitHub no lo dio." "$dice"; fi
+			fi
 			fi
 		fi
 	else
 		dice="$dice; sistema al dia ($sis)"
+		FASE=al_dia; MENSAJE="El sistema está al día."
 	fi
+else
+	FASE=sin_disco; MENSAJE="Este sistema no está instalado en el disco de la rocola: aquí no se actualiza."
 fi
 estado "$dice"
+escribe_estado
 exit 0
