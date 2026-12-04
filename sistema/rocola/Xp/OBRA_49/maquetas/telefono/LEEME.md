@@ -9,7 +9,7 @@
 - Todo lo dibujado encima (la sección «Teléfono», la marquita, los letreros de las opciones A/B/C) es HTML/CSS sobre la captura (`.cap` en el
   `index.html`, posiciones y tamaños en unidades del ancho de la imagen). Es una IMITACIÓN: las formas finales pueden variar.
 - Las pantallas del teléfono son HTML/CSS dentro de la página (marco de teléfono). El QR es un dibujo de mentira (cuadritos al azar, no se puede leer).
-- Se rehace: `bash fuentes/cap.sh` (con `flock -o /root/rocola-trabajo/fase11/pesado.lock`) y convertir los PNG a JPEG calidad 85.
+- Se rehace: `bash fuentes/cap.sh` (con `flock -o /root/rocola-trabajo/fase11/pesado.lock`; guarda en `/root/rocola-trabajo/obra49-MT/capturas`) y `python3 fuentes/arma.py CAPTURAS_DIR .` (hace los JPEG, el QR de mentira `qr-de-mentira.svg` y rellena los bloques `<!--B ...-->` del `index.html`).
 
 ## NOTAS TÉCNICAS para el programador (no van en la página del dueño)
 Marcadas: **[comprobado]** con documentación o con el código del repositorio; **[sin comprobar]** no pude verificarlo aquí.
