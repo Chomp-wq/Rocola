@@ -102,11 +102,11 @@ namespace Rocola
                     UnicaTarjeta.Nueva("FECHA Y HORA", unicaEqAzul, -1,
                         UnicaFilas.Deslizador("Año", null, RocolaOsHora.AnoMin, RocolaOsHora.AnoMax, () => unicaHoraA, v => { unicaHoraA = v; UnicaHoraAcota(); },
                             v => v.ToString(CultureInfo.InvariantCulture), noDeFabrica: true, compacto: true),
-                        UnicaFilas.Deslizador("Mes", null, 1, 12, () => unicaHoraM, v => { unicaHoraM = v; UnicaHoraAcota(); }, v => RocolaOsHora.NombreMes(v), noDeFabrica: true, compacto: true),
+                        UnicaFilas.Deslizador("Mes", null, 1, 12, () => unicaHoraM, v => { unicaHoraM = v; UnicaHoraAcota(); }, v => RocolaOsHora.NombreMes(v).Substring(0, 3), noDeFabrica: true, compacto: true),
                         UnicaFilas.Deslizador("Día", null, 1, 31, () => unicaHoraD, v => { unicaHoraD = v; UnicaHoraAcota(); }, v => v.ToString(CultureInfo.InvariantCulture),
                             noDeFabrica: true, compacto: true, maxFn: () => RocolaOsHora.DiasDelMes(unicaHoraA, unicaHoraM)),
                         UnicaFilas.Deslizador("Hora", null, 0, 23, () => unicaHoraH, v => { unicaHoraH = v; UnicaHoraAcota(); }, v => v.ToString("00", CultureInfo.InvariantCulture), noDeFabrica: true, compacto: true),
-                        UnicaFilas.Deslizador("Minuto", null, 0, 59, () => unicaHoraMi, v => { unicaHoraMi = v; UnicaHoraAcota(); }, v => v.ToString("00", CultureInfo.InvariantCulture), noDeFabrica: true, compacto: true),
+                        UnicaFilas.Deslizador("Min.", null, 0, 59, () => unicaHoraMi, v => { unicaHoraMi = v; UnicaHoraAcota(); }, v => v.ToString("00", CultureInfo.InvariantCulture), noDeFabrica: true, compacto: true),
                         UnicaFilas.Texto(() => "Vas a poner: " + UnicaHoraTexto() + "."),
                         UnicaAviso(() => RocolaOsHora.NoSePuede()),
                         UnicaFilas.Botones(
