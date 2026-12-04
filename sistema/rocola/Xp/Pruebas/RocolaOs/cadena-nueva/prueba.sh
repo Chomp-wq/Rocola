@@ -621,17 +621,18 @@ if [[ " $partes " == *" repaso "* ]]; then
   }
   nuevas() { grep -F ' nuevas=' "$1" 2>/dev/null | sed -n 's/.* nuevas=\([0-9]*\).*/\1/p' | head -1; }
   da=$(armar repasosolo 1); db=$(armar repasolibre 0)
-  corre_repaso repasosolo "$da" 176 "60 110 150"; corre_repaso repasolibre "$db" 62 "40 60"
+  corre_repaso repasosolo "$da" 225 "60 110 205"; corre_repaso repasolibre "$db" 62 "40 60"
   a=$W/repasosolo; b=$W/repasolibre
-  for k in 60 110 150; do echo "   solo callada, a los $k s: nuevas=$(nuevas "$a/vivo-$k.txt") $(grep -o 'repaso_faltan=[0-9-]* [^ ]* solo_callada=[01]' "$a/vivo-$k.txt" 2>/dev/null)"; done
+  for k in 60 110 205; do echo "   solo callada, a los $k s: nuevas=$(nuevas "$a/vivo-$k.txt") $(grep -o 'repaso_faltan=[0-9-]* [^ ]* solo_callada=[01]' "$a/vivo-$k.txt" 2>/dev/null)"; done
   for k in 40 60; do echo "   sin el mando, a los $k s: nuevas=$(nuevas "$b/vivo-$k.txt") $(grep -o 'repaso_faltan=[0-9-]* [^ ]* solo_callada=[01]' "$b/vivo-$k.txt" 2>/dev/null)"; done
   grep -F '[medida_nueva]' "$da/rocola_os_bitacora.txt" 2>/dev/null | grep -i 'medida al entrar a la cola' | sed 's/^/   bitacora (solo callada): /' | cut -c1-200
   si "repaso: las dos salen con 0 (con SIGTERM)" bash -c "[ \$(cat $a/salio) = 0 ] && [ \$(cat $b/salio) = 0 ]"
   si "repaso (sin el mando, como hoy): con la musica sonando el repaso midio las cinco que nadie pidio y la cola las dos pedidas (nuevas=$(nuevas "$b/vivo-60.txt"), 7)" test "$(nuevas "$b/vivo-60.txt")" -ge 7
   si "repaso (con el mando): con la larga sonando (a los 110 s: pasaron mas de 60 s de la ultima tecla, la de los 3,5 s, el repaso SOLO esta frenado por la musica) no midio ninguna de las cinco: nuevas=$(nuevas "$a/vivo-110.txt") (solo las dos de la cola)" test "$(nuevas "$a/vivo-110.txt")" = 2
-  si "repaso (con el mando): la cola SI se midio con la musica sonando: la larga y la corta, «medida al entrar a la cola» en la bitacora" bash -c "[ \$(grep -F '[medida_nueva]' '$da/rocola_os_bitacora.txt' | grep -c 'medida al entrar a la cola') = 2 ]"
+  # (la larga se mide al armarse para sonar: «[cadena_nueva] A 01 larga.mp3 ... medida»; la corta, que espera en la cola mientras la larga suena, al entrar a ella)
+  si "repaso (con el mando): la cola SI se midio con la musica sonando: la que suena (al armarse) y la corta que espera, «medida al entrar a la cola» en la bitacora" bash -c "grep -F '[cadena_nueva] A 01 larga.mp3' '$da/rocola_os_bitacora.txt' | grep -q 'medida -' && [ \$(grep -F '[medida_nueva]' '$da/rocola_os_bitacora.txt' | grep 'medida al entrar a la cola' | grep -c '02 cola.mp3') = 1 ]"
   si "repaso (con el mando): sigue en 2 a los 60 s" test "$(nuevas "$a/vivo-60.txt")" = 2
-  si "repaso (con el mando): cuando acaba la musica y queda callada el repaso corre y mide las cinco (a los 150 s: nuevas=$(nuevas "$a/vivo-150.txt"))" test "$(nuevas "$a/vivo-150.txt")" -ge 7
+  si "repaso (con el mando): cuando acaba la musica y queda callada el repaso corre y mide las cinco (a los 205 s: nuevas=$(nuevas "$a/vivo-205.txt"))" test "$(nuevas "$a/vivo-205.txt")" -ge 7
   si "repaso: ningun fallo de la medida ni de la cadena en rocola_error.txt (las dos)" bash -c "! grep -q 'Rocola OS: cadena_nueva\|Rocola OS: medida_nueva\|Rocola OS: medida-repaso' '$da/rocola_error.txt' '$db/rocola_error.txt' 2>/dev/null"
 fi
 
