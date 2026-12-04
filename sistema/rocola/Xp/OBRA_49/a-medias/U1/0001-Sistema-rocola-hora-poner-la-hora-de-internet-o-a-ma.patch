@@ -1,0 +1,346 @@
+From 7a3f5b77e51954ec4ac1aa1ba3d9bd39ea974224 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 18:41:39 +0000
+Subject: [PATCH 1/2] Sistema: rocola-hora (poner la hora de internet o a
+ mano), el lanzador pide reinicios del equipo a la rocola y rocola-actualiza
+ apunta la version pendiente
+
+- usr/bin/rocola-hora: 'internet' (lo mismo que S99rocola) y 'poner AAAA-MM-DD HH:MM' (valida todo antes de tocar el reloj: 2026 a 2099, dias del mes con bisiesto, cifras exactas); date, hwclock y ntpd se pueden cambiar por la ruta de un falso (ROCOLA_HORA_*) porque una prueba nunca cambia el reloj de la maquina.
+- usr/bin/rocola: ROCOLA_LANZADOR=1 para rocola-xp (sabe que la vigilan) y /run/rocola-reinicia-equipo-ya (la rocola la deja y se cierra con SIGUSR1; el lanzador reinicia con ella cerrada: no le llega SIGTERM, que borraria el estado).
+- usr/bin/rocola-actualiza: /run/rocola-reinicio-sistema lleva el numero del sistema nuevo (una sola vez por version).
+- Pruebas/Lanzador: prueba-hora.sh (38 bien) y el caso 'equipo' (7 bien).
+
+Claude-Session: https://claude.ai/code/session_014BuYFXDLfcMFd7iwTXrf1P
+---
+ .../rocola/rootfs_overlay/usr/bin/rocola      |  18 ++-
+ .../rootfs_overlay/usr/bin/rocola-actualiza   |   9 +-
+ .../rocola/rootfs_overlay/usr/bin/rocola-hora |  55 +++++++++
+ sistema/rocola/Pruebas/Lanzador/dentro.sh     |  21 ++++
+ sistema/rocola/Pruebas/Lanzador/falso.c       |   1 +
+ .../rocola/Pruebas/Lanzador/prueba-hora.sh    | 110 ++++++++++++++++++
+ sistema/rocola/Pruebas/Lanzador/prueba.sh     |   7 +-
+ 7 files changed, 214 insertions(+), 7 deletions(-)
+ create mode 100755 sistema/board/rocola/rootfs_overlay/usr/bin/rocola-hora
+ create mode 100644 sistema/rocola/Pruebas/Lanzador/prueba-hora.sh
+
+diff --git a/sistema/board/rocola/rootfs_overlay/usr/bin/rocola b/sistema/board/rocola/rootfs_overlay/usr/bin/rocola
+index f8d034d8..f06ff3a0 100755
+--- a/sistema/board/rocola/rootfs_overlay/usr/bin/rocola
++++ b/sistema/board/rocola/rootfs_overlay/usr/bin/rocola
+@@ -287,6 +287,7 @@ recorta_registro() {
+ }
+ ( vueltas=0; while sleep 5; do
+ 	vueltas=$((vueltas + 1)); [ "$vueltas" -ge "$REGISTRO_CADA" ] && { vueltas=0; recorta_registro; }
++	[ -f "$RUN/rocola-reinicia-equipo-ya" ] && [ -n "$(xp_abierta)" ] && cierra_xp   # (2-12-2026: la deja la rocola y ella misma se cierra; si la dejo otro, se cierra aqui; el reinicio lo hace reinicia_equipo_pedido)
+ 	[ -f "$RUN/rocola-reinicia-programa-ya" ] && [ ! -f "$EN_CONSOLA" ] && [ -n "$(xp_abierta)" ] || continue
+ 	rm -f "$RUN/rocola-reinicia-programa-ya"; echo "pedido desde casa" > "$RUN/rocola-xp-reinicio"; cierra_xp
+   done ) &
+@@ -309,7 +310,18 @@ sale_del_seguro() {   # (una rocola que aguanto SEGURO_MIN s y se cerro sin caer
+ 	SEGURO=; rm -f "$RUN/rocola-modo-seguro"
+ 	apunta "arranque seguro terminado: la rocola aguanto $duro s y se cerro sin caerse; la siguiente apertura vuelve a ir con Rocola OS"
+ }
++# «REINICIAR EL EQUIPO» PEDIDO POR LA ROCOLA (2-12-2026, mejora «instalar el sistema nuevo de madrugada»; rocola-xp: RocolaOs.ActualizaMadrugada.cs):
++# deja /run/rocola-reinicia-equipo-ya (una linea: el motivo) y se cierra a si misma con SIGUSR1 (el cierre en orden que CONSERVA los creditos y la
++# cola; el bucle de arriba la cierra igual si el archivo lo dejo otro y ella sigue abierta). El lanzador ya la espera (esta funcion se llama justo
++# cuando rocola-xp acaba, y antes de abrirla otra vez): apunta el motivo y reinicia el equipo SIN rocola-xp abierta, asi el apagado del sistema no
++# le manda SIGTERM (que es el boton de encendido y BORRA el estado). Es el mismo reinicio que ya hacia con el codigo de salida 46.
++reinicia_equipo_pedido() {
++	[ -f "$RUN/rocola-reinicia-equipo-ya" ] || return 0
++	por=$(head -n 1 "$RUN/rocola-reinicia-equipo-ya" 2>/dev/null); rm -f "$RUN/rocola-reinicia-equipo-ya"
++	apunta "Reinicio del equipo pedido por la rocola (${por:-sin motivo})"; sync; reboot; sleep 60
++}
+ while :; do
++	reinicia_equipo_pedido
+ 	# en la consola de mantenimiento: la rocola espera a que se vuelva a la 1
+ 	while [ -f "$EN_CONSOLA" ]; do
+ 		vt=; { read -r vt < "$ACTIVA"; } 2>/dev/null   # (30-11-2026, rendimiento) sin proceso
+@@ -337,9 +349,13 @@ while :; do
+ 	echo "--- rocola-xp ($(cat "${XPBIN%/*}/version" 2>/dev/null)): datos en $XPDATOS, letras de XP en $LETRAS_DICE" >> "$REGISTRO"
+ 	t0=$(segundos)
+ 	marca "rocola-xp lanzada"; PRIMERA=
+-	ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS "$XPBIN" >> "$REGISTRO" 2>&1
++	# (2-12-2026) ROCOLA_LANZADOR=1: rocola-xp sabe que este lanzador la vigila y la vuelve a abrir (el boton «Reabrir la rocola ahora» de
++	# Ctrl+F3 -> Equipo: la marca rocola-xp-reinicio y SIGUSR1 a si misma solo sirven con el), y que puede pedirle un reinicio del equipo
++	# (rocola-reinicia-equipo-ya, abajo); sin esta variable esos mandos van en gris
++	ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS ROCOLA_LANZADOR=1 "$XPBIN" >> "$REGISTRO" 2>&1
+ 	r=$?
+ 	duro=$(( $(segundos) - t0 ))
++	reinicia_equipo_pedido
+ 	if [ -f "$EN_CONSOLA" ]; then sale_del_seguro; apunta "La rocola se cerro para la consola de mantenimiento"; seguidas=0; continue; fi   # (no es una caida)
+ 	# (cerrada a proposito para reiniciarla -«reiniciar el programa ya», la prueba de sonido-: sale con 0 o por la senal; no es una caida)
+ 	if [ -f "$RUN/rocola-xp-reinicio" ]; then
+diff --git a/sistema/board/rocola/rootfs_overlay/usr/bin/rocola-actualiza b/sistema/board/rocola/rootfs_overlay/usr/bin/rocola-actualiza
+index 14b3f770..a5ee5c39 100755
+--- a/sistema/board/rocola/rootfs_overlay/usr/bin/rocola-actualiza
++++ b/sistema/board/rocola/rootfs_overlay/usr/bin/rocola-actualiza
+@@ -14,8 +14,9 @@
+ #  4. EL SISTEMA (solo instalado en el disco: \rocola-os\arranque.cfg): el ultimo «sistema-N» mas nuevo que el que corre y no malo
+ #     (\rocola-os\sistema-malas). Se baja a la otra copia (\rocola-os\a o \b), se comprueban las sumas, se descomprime entero (sin
+ #     huecos: escribir en el no cambia el NTFS) y se pone en arranque.cfg con \rocola-os\probando; queda el aviso
+-#     /run/rocola-reinicio-sistema, pero rocola-xp aun no reinicia sola «cuando esta libre» (fase 11): el sistema nuevo entra al siguiente
+-#     encendido (o con «reiniciar el equipo ya» desde casa). El initramfs vuelve a la anterior si la nueva no se confirma (S99rocola: que
++#     /run/rocola-reinicio-sistema (una linea: el numero del sistema nuevo; 2-12-2026), que rocola-xp mira: con la rocola LIBRE media hora
++#     seguida y entre las 4 y las 9 de la manana se reinicia sola para instalarlo (RocolaOs.ActualizaMadrugada.cs; una sola vez por
++#     sistema); si no, entra al siguiente encendido (o con «reiniciar el equipo ya» desde casa). El initramfs vuelve a la anterior si la nueva no se confirma (S99rocola: que
+ #     rocola-xp aguante 2 minutos seguidos en pie).
+ # Lo que dice: /run/rocola-actualiza.txt (el estado del buzon lo sube; Ctrl+F3 lo enseñaba con rocola-consola: fase 11) y la bitacora
+ # /rocola/datos/rocola_actualizaciones.txt.
+@@ -150,7 +151,9 @@ if [ -f "$OS/arranque.cfg" ]; then
+ 					echo 0 > "$OS/probando"
+ 					printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$otro" "$slot" > "$OS/arranque.cfg.nuevo" && mv -f "$OS/arranque.cfg.nuevo" "$OS/arranque.cfg"
+ 					sync
+-					touch "$RUN/rocola-reinicio-sistema"
++					# (2-12-2026) con el numero del sistema nuevo dentro: rocola-xp solo se reinicia UNA vez por cada sistema pendiente (si tras
++					# reiniciar sigue pendiente el mismo, algo fallo y no se vuelve a intentar sola)
++					echo "$n" > "$RUN/rocola-reinicio-sistema"
+ 					printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"
+ 					apunta "Bajado el sistema $n: entra al siguiente encendido (o con «reiniciar el equipo ya» desde casa)"
+ 					dice="$dice; sistema $n listo (entra al siguiente encendido)"
+diff --git a/sistema/board/rocola/rootfs_overlay/usr/bin/rocola-hora b/sistema/board/rocola/rootfs_overlay/usr/bin/rocola-hora
+new file mode 100755
+index 00000000..d9821634
+--- /dev/null
++++ b/sistema/board/rocola/rootfs_overlay/usr/bin/rocola-hora
+@@ -0,0 +1,55 @@
++#!/bin/sh
++# LA FECHA Y LA HORA DE LA ROCOLA (2-12-2026, mejoras elegidas por el dueno: «Poner la fecha y la hora a mano»). Lo llama rocola-xp
++# (Ctrl+F3 -> Equipo, tarjeta «Fecha y hora») por su nombre, sin interprete de ordenes de por medio:
++#   rocola-hora internet                  trae la hora de internet, como S99rocola y rocola-actualiza (ntpd -q, tope de 30 s), y la guarda en
++#                                         el reloj de la placa en hora LOCAL (hwclock -w -l: como lo deja Windows XP; S02hora la lee asi)
++#   rocola-hora poner AAAA-MM-DD HH:MM    pone el reloj del sistema (hora local, la zona de /etc/localtime) y lo guarda en el de la placa IGUAL
++# Dice UNA linea, «bien: ...» o «mal: ...», y sale con 0 o con 1; con argumentos que no son esos, uso y 2. Valida TODO antes de tocar el reloj:
++# la fecha y la hora con sus cifras exactas, el mes, los dias de ese mes (con ano bisiesto), de 2026 a 2099; no acepta nada mas (ningun texto
++# libre llega a un interprete de ordenes: solo cifras ya comprobadas van a «date -s»).
++# Lo que deja en /run: rocola-hora = la hora vino de internet (la misma marca que pone S99rocola: mientras falte, S99rocola y rocola-actualiza
++# siguen intentando internet, y una hora puesta a mano se corrige sola cuando llega); rocola-hora-mano = la hora se puso a mano (una linea:
++# la que se puso). Cada una quita a la otra solo cuando sale bien.
++# Probarlo: ROCOLA_RUN, y ROCOLA_HORA_DATE, ROCOLA_HORA_HWCLOCK y ROCOLA_HORA_NTPD (la RUTA de un programa de mentira: el shell de BusyBox
++# corre date, hwclock y ntpd como applets sin pasar por el PATH, y una prueba NUNCA cambia el reloj de la maquina que la corre).
++RUN=${ROCOLA_RUN:-/run}
++DATE=${ROCOLA_HORA_DATE:-date}; HWCLOCK=${ROCOLA_HORA_HWCLOCK:-hwclock}; NTPD=${ROCOLA_HORA_NTPD:-ntpd}
++mal() { echo "mal: $*"; exit 1; }
++uso() { echo "uso: rocola-hora internet | rocola-hora poner AAAA-MM-DD HH:MM" >&2; exit 2; }
++case "$1" in
++	internet)
++		[ $# -eq 1 ] || uso
++		# lo mismo que S99rocola (el intento cada 2 minutos) y rocola-actualiza: ntpd -q con el tope de 30 s, la marca y el reloj de la placa
++		if timeout "${ROCOLA_HORA_TOPE:-30}" "$NTPD" -n -q -p pool.ntp.org >/dev/null 2>&1; then
++			touch "$RUN/rocola-hora"; rm -f "$RUN/rocola-hora-mano"
++			"$HWCLOCK" -w -l 2>/dev/null
++			echo "bien: la hora salio de internet: $("$DATE" '+%Y-%m-%d %H:%M')"
++			exit 0
++		fi
++		mal "no se pudo traer la hora de internet (sin internet, o no contestaron a tiempo)" ;;
++	poner)
++		[ $# -eq 3 ] || uso
++		f=$2; h=$3
++		case $f in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) mal "la fecha debe ser AAAA-MM-DD, con cifras" ;; esac
++		case $h in [0-9][0-9]:[0-9][0-9]) ;; *) mal "la hora debe ser HH:MM, con cifras" ;; esac
++		a=${f%%-*}; r=${f#*-}; m=${r%%-*}; d=${r#*-}; hh=${h%%:*}; mi=${h#*:}
++		# (sin ceros delante: «08» en una cuenta de ash es un octal malo)
++		m=${m#0}; d=${d#0}; hh=${hh#0}; mi=${mi#0}
++		case $a in 20[2-9][0-9]) ;; *) mal "el ano debe estar entre 2026 y 2099" ;; esac
++		[ "$a" -ge 2026 ] || mal "el ano debe estar entre 2026 y 2099"
++		[ "$m" -ge 1 ] && [ "$m" -le 12 ] || mal "el mes debe estar entre 1 y 12"
++		case $m in
++			1|3|5|7|8|10|12) dm=31 ;;
++			4|6|9|11) dm=30 ;;
++			*) if [ $((a % 4)) -eq 0 ] && { [ $((a % 100)) -ne 0 ] || [ $((a % 400)) -eq 0 ]; }; then dm=29; else dm=28; fi ;;
++		esac
++		[ "$d" -ge 1 ] && [ "$d" -le "$dm" ] || mal "ese mes tiene $dm dias como mucho"
++		[ "$hh" -le 23 ] || mal "la hora debe estar entre 0 y 23"
++		[ "$mi" -le 59 ] || mal "los minutos deben estar entre 0 y 59"
++		if ! "$DATE" -s "$f $h:00" >/dev/null 2>&1; then mal "no se pudo poner la hora del sistema"; fi
++		"$HWCLOCK" -w -l 2>/dev/null
++		printf '%s %s\n' "$f" "$h" > "$RUN/rocola-hora-mano"
++		echo "bien: la hora quedo en $f $h"
++		exit 0 ;;
++	*) uso ;;
++esac
+diff --git a/sistema/rocola/Pruebas/Lanzador/dentro.sh b/sistema/rocola/Pruebas/Lanzador/dentro.sh
+index 301429ca..1ff8c164 100755
+--- a/sistema/rocola/Pruebas/Lanzador/dentro.sh
++++ b/sistema/rocola/Pruebas/Lanzador/dentro.sh
+@@ -423,6 +423,27 @@ musica)   # (2-12-2026, L3) S99rocola: sin ninguna carpeta de musica, hasta 2 in
+ 	ok "$(n 'rocola-discos: .* llamada')/$(grep -c 'otro intento' /run/rocola-arranque.txt)/$(si -e /run/rocola-sin-musica)" "3/2/si" "tres llamadas, dos avisos y el archivo /run/rocola-sin-musica"
+ 	ok "$(n 'ninguna carpeta de musica' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "1/1" "una linea en la bitacora y la rocola se abre igual"
+ 	ok "$(si $dt -ge 2000 -a $dt -le 3500)" si "espero 2 s (2 reintentos de 1 s) y abrio" ;;
++equipo)   # (2-12-2026, U1) lo que el lanzador le da a la rocola para «Reabrir la rocola ahora» y «instalar el sistema nuevo de madrugada»
++	echo "  -- el lanzador le dice a rocola-xp que la vigila (ROCOLA_LANZADOR=1): sin eso, sus botones de reabrir y de reiniciar van en gris"
++	lanza; sleep 3
++	ok "$(tr '\n' ' ' < /tmp/falso.lanzador | sed 's/ $//')" "1" "la rocola se abre con ROCOLA_LANZADOR=1"
++	echo "  -- «reabrir la rocola ahora»: la marca rocola-xp-reinicio y SIGUSR1 (lo que hace RocolaOs.ReabreConservando): se cierra en orden y se abre otra vez"
++	echo "reabrir de prueba" > /run/rocola-xp-reinicio; killall -USR1 rocola-xp; sleep 5
++	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(n 'poweroff:')$(n 'reboot:')" "1/0/2/00" "se cerro con SIGUSR1 y se abrio otra vez, sin reiniciar nada"
++	ok "$(n 'se cerro para reiniciarse (reabrir de prueba)' /rocola/datos/rocola_actualizaciones.txt)/$(n 'se cayo' /rocola/datos/rocola_actualizaciones.txt)" "1/0" "apuntado con el motivo, y no es una caida"
++	echo "  -- el sistema nuevo de madrugada: rocola-xp deja /run/rocola-reinicia-equipo-ya (y se cierra con SIGUSR1); el lanzador reinicia con ella cerrada"
++	limpia; lanza; sleep 3
++	echo "sistema nuevo 49 (de madrugada)" > /run/rocola-reinicia-equipo-ya; killall -USR1 rocola-xp; sleep 3; log
++	# (el reboot lo corre el applet del BusyBox de la raiz, que no pasa por el PATH: no se cuenta como «reboot:» en falso.log; dentro de este espacio
++	# de procesos solo cierra a quien lo llama. Lo que se ve es que el lanzador lo pidio, apuntandolo justo antes, y que ya no abrio la rocola)
++	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(pidof rocola-xp | wc -w)" "1/0/1/0" "cerrada con SIGUSR1 (nunca SIGTERM) y NO se abre otra vez"
++	ok "$(n 'Reinicio del equipo pedido por la rocola (sistema nuevo 49 (de madrugada))' /rocola/datos/rocola_actualizaciones.txt)/$(si -f /run/rocola-reinicia-equipo-ya)" "1/no" "queda apuntado con el motivo y el pedido se consume"
++	echo "  -- si el archivo lo deja otro y la rocola sigue abierta (el vigilante de 5 s la cierra en orden)"
++	limpia; lanza; sleep 3; echo "pedido de prueba" > /run/rocola-reinicia-equipo-ya; sleep 8; log
++	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(pidof rocola-xp | wc -w)/$(n 'Reinicio del equipo pedido por la rocola (pedido de prueba)' /rocola/datos/rocola_actualizaciones.txt)" "1/0/1/0/1" "el vigilante la cierra con SIGUSR1 y el lanzador pide el reinicio del equipo"
++	echo "  -- sin el archivo no pasa nada"
++	limpia; lanza; sleep 8
++	ok "$(n SIGUSR1)/$(n 'Reinicio del equipo' /rocola/datos/rocola_actualizaciones.txt)/$(pidof rocola-xp | wc -w)" "0/0/1" "la rocola sigue abierta y no se reinicia nada" ;;
+ contrato)   # el contrato con el importador DE VERDAD (prueba.sh con ROCOLA_XP_REAL): el lanzador lo llama, trae lo de XP y sale con 0
+ 	if [ ! -x /usr/lib/rocola-xp/real/rocola-xp ]; then echo "  (sin ROCOLA_XP_REAL: no se prueba)"
+ 	else
+diff --git a/sistema/rocola/Pruebas/Lanzador/falso.c b/sistema/rocola/Pruebas/Lanzador/falso.c
+index 3d9f128c..fd85ea21 100644
+--- a/sistema/rocola/Pruebas/Lanzador/falso.c
++++ b/sistema/rocola/Pruebas/Lanzador/falso.c
+@@ -44,6 +44,7 @@ int main(int c, char **v)
+ 		env("ROCOLA_LETRAS_XP"), env("ROCOLA_ALSA"), env("ROCOLA_PANTALLA"), env("ROCOLA_IA_DATOS"));
+ 	apunta(b);
+ 	{ FILE *o = fopen("/tmp/falso.os", "a"); if (o) { const char *w = getenv("ROCOLA_OS"); fprintf(o, "%s\n", w ? w : ""); fclose(o); } }
++	{ FILE *o = fopen("/tmp/falso.lanzador", "a"); if (o) { const char *w = getenv("ROCOLA_LANZADOR"); fprintf(o, "%s\n", w ? w : ""); fclose(o); } }   // (2-12-2026) lo que le dijo el lanzador: ROCOLA_LANZADOR
+ 	FILE *f = fopen("/tmp/falso.sale", "r"); int sale = 0, dura = 600, cierra = -1;
+ 	if (f) { fscanf(f, "%d %d", &sale, &dura); fclose(f); }
+ 	int kb = 0, linea = 0;
+diff --git a/sistema/rocola/Pruebas/Lanzador/prueba-hora.sh b/sistema/rocola/Pruebas/Lanzador/prueba-hora.sh
+new file mode 100644
+index 00000000..8445398c
+--- /dev/null
++++ b/sistema/rocola/Pruebas/Lanzador/prueba-hora.sh
+@@ -0,0 +1,110 @@
++#!/bin/bash
++# LA PRUEBA DE rocola-hora (2-12-2026, mejora «Poner la fecha y la hora a mano»): el guion del sistema que pone la hora de internet o a mano
++# (usr/bin/rocola-hora), con el BusyBox de esta maquina («busybox ash»; nada de bashismos en el guion: sh -n tambien).
++#   bash prueba-hora.sh
++# NUNCA SE CAMBIA LA HORA DE ESTA MAQUINA: el guion toma date, hwclock y ntpd de ROCOLA_HORA_DATE, ROCOLA_HORA_HWCLOCK y ROCOLA_HORA_NTPD (la
++# ruta de un programa de mentira que solo apunta lo que le piden; el shell de BusyBox corre esos tres como applets sin pasar por el PATH, asi
++# que un «falso delante en el PATH» NO sirve) y, por si alguna vez faltara una de las tres, esta prueba se niega a correr el guion sin ellas y
++# lo corre en un espacio de procesos aparte (unshare -p). Cada comprobacion dice BIEN o MAL.
++if [ -z "${HORA_NS:-}" ]; then HORA_NS=1 exec unshare -p -f --mount-proc bash "$0" "$@"; fi
++set -u
++G=$(cd "$(dirname "$0")" && pwd); SIS=$(cd "$G/../../.." && pwd)
++HORA="$SIS/board/rocola/rootfs_overlay/usr/bin/rocola-hora"
++W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
++mkdir -p "$W/run"
++bien=0; mal=0
++si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
++# los tres programas de mentira: apuntan en $W/log lo que les piden; el date de mentira solo contesta la hora de ahora para «+FORMATO»
++cat > "$W/date" <<EOF
++#!/bin/sh
++echo "date: \$*" >> "$W/log"
++[ "\$1" = -s ] && { [ -f "$W/date_falla" ] && exit 1; exit 0; }
++exec /bin/date "\$@"
++EOF
++cat > "$W/hwclock" <<EOF
++#!/bin/sh
++echo "hwclock: \$*" >> "$W/log"
++exit 0
++EOF
++cat > "$W/ntpd" <<EOF
++#!/bin/sh
++echo "ntpd: \$*" >> "$W/log"
++[ -f "$W/ntpd_falla" ] && exit 1
++exit 0
++EOF
++chmod 755 "$W/date" "$W/hwclock" "$W/ntpd"
++export ROCOLA_RUN="$W/run" ROCOLA_HORA_DATE="$W/date" ROCOLA_HORA_HWCLOCK="$W/hwclock" ROCOLA_HORA_NTPD="$W/ntpd"
++# (la guarda: sin los tres falsos no se corre nada)
++[ -x "$ROCOLA_HORA_DATE" ] && [ -x "$ROCOLA_HORA_HWCLOCK" ] && [ -x "$ROCOLA_HORA_NTPD" ] || { echo "MAL   faltan los programas de mentira: no se corre nada"; exit 1; }
++hora() { : > "$W/log"; busybox ash "$HORA" "$@" > "$W/sale" 2>&1; echo $? > "$W/rc"; }
++rc() { cat "$W/rc"; }
++sale() { cat "$W/sale"; }
++llamadas() { grep -c "^$1:" "$W/log"; }
++
++si "sh -n (BusyBox ash) del guion" busybox ash -n "$HORA"
++si "no usa stat ni bashismos ([[ ]], local, arreglos)" bash -c "! grep -nE '\\bstat\\b|\\[\\[|^[[:space:]]*local |\\\$\\{[a-z]+\\[' '$HORA'"
++
++echo "== poner: lo que SI vale"
++hora poner 2026-12-05 21:40
++si "2026-12-05 21:40: sale con 0 y dice «bien»" bash -c "[ $(rc) = 0 ] && grep -q '^bien: la hora quedo en 2026-12-05 21:40' '$W/sale'"
++si "puso el reloj UNA vez, con la hora local y los segundos en 00" bash -c "[ $(llamadas date) = 1 ] && grep -qx 'date: -s 2026-12-05 21:40:00' '$W/log'"
++si "y lo guardo en el reloj de la placa en hora local (hwclock -w -l, como S99rocola)" bash -c "grep -qx 'hwclock: -w -l' '$W/log'"
++si "deja la marca de «a mano» con lo que se puso, y no toca la de internet" bash -c "[ \"\$(cat '$W/run/rocola-hora-mano')\" = '2026-12-05 21:40' ] && [ ! -e '$W/run/rocola-hora' ]"
++hora poner 2028-02-29 00:00
++si "29 de febrero de 2028 (bisiesto), a las 00:00: vale (los ceros del octal no estorban)" bash -c "[ $(rc) = 0 ] && grep -qx 'date: -s 2028-02-29 00:00:00' '$W/log'"
++hora poner 2026-08-09 08:09
++si "mes 08, dia 09, 08:09 (cifras que en una cuenta de ash serian octales malas): vale" bash -c "[ $(rc) = 0 ] && grep -qx 'date: -s 2026-08-09 08:09:00' '$W/log'"
++hora poner 2099-12-31 23:59
++si "el ultimo minuto de 2099: vale" bash -c "[ $(rc) = 0 ]"
++
++echo "== poner: lo que NO vale (el reloj no se toca: ninguna llamada a date -s ni a hwclock)"
++rechaza() {   # rechaza ARG...: sale con 1 y «mal», sin tocar el reloj
++	local d="$1"; shift
++	hora "$@"
++	si "$d" bash -c "[ $(rc) = 1 ] && grep -q '^mal: ' '$W/sale' && [ $(llamadas date) = 0 ] && [ $(llamadas hwclock) = 0 ]"
++}
++rechaza "2025-12-31 23:59 (de antes de 2026)" poner 2025-12-31 23:59
++rechaza "2000-01-01 00:00 (la fecha de una placa sin pila)" poner 2000-01-01 00:00
++rechaza "2100-01-01 00:00 (despues de 2099)" poner 2100-01-01 00:00
++rechaza "0026-01-01 00:00 (un octal disfrazado de ano)" poner 0026-01-01 00:00
++rechaza "2026-02-29 12:00 (2026 no es bisiesto)" poner 2026-02-29 12:00
++rechaza "2027-02-29 12:00" poner 2027-02-29 12:00
++rechaza "2026-04-31 (abril tiene 30)" poner 2026-04-31 12:00
++rechaza "2026-13-01 (mes 13)" poner 2026-13-01 12:00
++rechaza "2026-00-10 (mes 0)" poner 2026-00-10 12:00
++rechaza "2026-05-00 (dia 0)" poner 2026-05-00 12:00
++rechaza "2026-05-32 (dia 32)" poner 2026-05-32 12:00
++rechaza "2026-05-10 24:00 (hora 24)" poner 2026-05-10 24:00
++rechaza "2026-05-10 12:60 (minuto 60)" poner 2026-05-10 12:60
++rechaza "fecha con letras" poner 2026-05-1a 12:00
++rechaza "fecha con una orden pegada (2026-05-10;reboot)" poner '2026-05-10;reboot' 12:00
++rechaza "hora con una orden pegada" poner 2026-05-10 '12:00;reboot'
++rechaza "hora con un comando entre comillas (\$(reboot))" poner 2026-05-10 '$(reboot)'
++rechaza "una sola cifra (2026-5-10)" poner 2026-5-10 12:00
++rechaza "hora sin minutos" poner 2026-05-10 12
++rechaza "numeros negativos" poner -2026-05-10 12:00
++hora poner 2026-05-10
++si "faltan argumentos: uso y 2, sin tocar nada" bash -c "[ $(rc) = 2 ] && grep -q '^uso:' '$W/sale' && [ $(llamadas date) = 0 ]"
++hora poner 2026-05-10 12:00 extra
++si "sobran argumentos: uso y 2, sin tocar nada" bash -c "[ $(rc) = 2 ] && [ $(llamadas date) = 0 ]"
++hora
++si "sin nada: uso y 2" bash -c "[ $(rc) = 2 ] && grep -q '^uso:' '$W/sale'"
++hora apagar
++si "una orden que no es suya (apagar): uso y 2, sin tocar nada" bash -c "[ $(rc) = 2 ] && [ $(llamadas date) = 0 ] && [ $(llamadas hwclock) = 0 ]"
++touch "$W/date_falla"; hora poner 2026-12-06 10:00
++si "si date -s falla, lo dice y no apunta la marca ni toca la placa" bash -c "[ $(rc) = 1 ] && grep -q '^mal: no se pudo poner la hora' '$W/sale' && [ $(llamadas hwclock) = 0 ] && [ \"\$(cat '$W/run/rocola-hora-mano')\" = '2099-12-31 23:59' ]"
++rm -f "$W/date_falla"
++
++echo "== internet"
++hora internet
++si "ntpd sale bien: 0, «bien», la marca de internet, el reloj de la placa, y quita la de «a mano»" bash -c "[ $(rc) = 0 ] && grep -q '^bien: la hora salio de internet' '$W/sale' && [ -e '$W/run/rocola-hora' ] && [ ! -e '$W/run/rocola-hora-mano' ] && grep -qx 'hwclock: -w -l' '$W/log'"
++si "ntpd con los mismos argumentos que S99rocola y rocola-actualiza (-n -q -p pool.ntp.org)" bash -c "grep -qx 'ntpd: -n -q -p pool.ntp.org' '$W/log'"
++rm -f "$W/run/rocola-hora"; touch "$W/ntpd_falla"; printf '2026-12-05 21:40\n' > "$W/run/rocola-hora-mano"
++hora internet
++si "ntpd falla: 1, «mal», sin la marca de internet, sin tocar la placa y SIN quitar la de «a mano»" bash -c "[ $(rc) = 1 ] && grep -q '^mal: no se pudo traer la hora de internet' '$W/sale' && [ ! -e '$W/run/rocola-hora' ] && [ -e '$W/run/rocola-hora-mano' ] && [ $(llamadas hwclock) = 0 ]"
++hora internet ya
++si "«internet» con argumentos de mas: uso y 2" bash -c "[ $(rc) = 2 ]"
++
++echo
++[ $mal = 0 ] && echo "TODO BIEN ($bien comprobaciones)" || echo "$mal MAL de $((bien + mal))"
++[ $mal = 0 ]
+diff --git a/sistema/rocola/Pruebas/Lanzador/prueba.sh b/sistema/rocola/Pruebas/Lanzador/prueba.sh
+index 78c9ddbf..6398aac7 100755
+--- a/sistema/rocola/Pruebas/Lanzador/prueba.sh
++++ b/sistema/rocola/Pruebas/Lanzador/prueba.sh
+@@ -22,8 +22,9 @@ mkdir -p "$R/bin" "$R/lib" "$R/usr/bin" "$R/usr/lib/rocola-xp" "$R/usr/share/roc
+ 	"$R/root" "$R/tmp" "$R/rocola/datos" "$R/asound/card0/pcm0p" "$R/asound/card1/pcm0p" "$R/dev/dri" "$R/gh"
+ cp "$T/bin/busybox" "$R/bin/"
+ for l in ld-linux-x86-64.so.2 libc.so.6 libm.so.6 libresolv.so.2 libatomic.so.1; do cp -L "$T/lib/$l" "$R/lib/"; done
+-for l in libcurl.so.4 libssl.so.3 libcrypto.so.3 libz.so.1 libjq.so.1; do cp -L "$T/usr/lib/$l" "$R/lib/"; done
+-cp "$T/usr/bin/curl" "$T/usr/bin/jq" "$R/usr/bin/"
++# (2-12-2026) sin el curl y el jq del sistema (un ROCOLA_TRABAJO a medias) se siguen armando la raiz y los casos que no los usan (los del lanzador y S99rocola)
++for l in libcurl.so.4 libssl.so.3 libcrypto.so.3 libz.so.1 libjq.so.1; do [ -e "$T/usr/lib/$l" ] && cp -L "$T/usr/lib/$l" "$R/lib/"; done
++for b in curl jq; do [ -e "$T/usr/bin/$b" ] && cp "$T/usr/bin/$b" "$R/usr/bin/"; done
+ ln -s lib "$R/lib64"
+ mknod "$R/dev/null" c 1 3; : > "$R/dev/dri/card0"; mkdir -p "$R/dev/pts"
+ chroot "$R" /bin/busybox --install -s /bin
+@@ -53,6 +54,6 @@ done
+ # el GitHub de mentira (fuera de la raiz; escucha en 127.0.0.1, que se ve igual desde dentro)
+ python3 -I "$AQUI/gh_falso.py" "$R/gh" "$R/tmp/gh.puerto" & GH=$!
+ for i in $(seq 30); do [ -s "$R/tmp/gh.puerto" ] && break; sleep 0.2; done
+-[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton colgar sinprograma sonido prueba s99 buzon actualiza seguro registro tarjeta letras hora musica contrato
++[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton colgar sinprograma sonido prueba s99 buzon actualiza seguro registro tarjeta letras hora musica equipo contrato
+ for t in "$@"; do echo "=== $t"; unshare --pid --fork --mount chroot "$R" /prueba.sh "$t" | tee -a "$R/tmp/resumen.txt"; done
+ echo "=== RESUMEN: $(grep -c '^  BIEN' "$R/tmp/resumen.txt") BIEN, $(grep -c '^  MAL' "$R/tmp/resumen.txt") MAL"
+-- 
+2.43.0
+

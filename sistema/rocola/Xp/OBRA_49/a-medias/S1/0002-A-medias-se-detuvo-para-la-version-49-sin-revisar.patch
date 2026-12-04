@@ -1,0 +1,713 @@
+From e5639dbf569427d3d1cb1d66a682bbf0088ea63e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 18:55:28 +0000
+Subject: [PATCH 2/2] A medias: se detuvo para la version 49 (sin revisar)
+
+Claude-Session: https://claude.ai/code/session_014BuYFXDLfcMFd7iwTXrf1P
+---
+ .../spotify-xp/SoloistFalso/Program.cs        |  28 +++++
+ .../Xp/Pruebas/RocolaOs/spotify-xp/prueba.sh  | 119 +++++++++++++++++-
+ .../rocola/Xp/RocolaOs/RocolaOs.Spotify.cs    |  40 +++++-
+ .../Xp/RocolaOs/RocolaOs.SpotifyAnillo.cs     |  41 +++++-
+ .../Xp/RocolaOs/RocolaOs.SpotifyColchon.cs    | 100 +++++++++++++++
+ .../Xp/RocolaOs/RocolaOs.SpotifyFuente.cs     |  79 +++++++++++-
+ .../Xp/RocolaOs/RocolaOs.SpotifyPrueba.cs     |  72 +++++++++++
+ .../Xp/RocolaOs/RocolaOs.UnicaSpotify.cs      |   5 +-
+ 8 files changed, 476 insertions(+), 8 deletions(-)
+ create mode 100644 sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyColchon.cs
+
+diff --git a/sistema/rocola/Xp/Pruebas/RocolaOs/spotify-xp/SoloistFalso/Program.cs b/sistema/rocola/Xp/Pruebas/RocolaOs/spotify-xp/SoloistFalso/Program.cs
+index 3ab3e32e..112d38ff 100644
+--- a/sistema/rocola/Xp/Pruebas/RocolaOs/spotify-xp/SoloistFalso/Program.cs
++++ b/sistema/rocola/Xp/Pruebas/RocolaOs/spotify-xp/SoloistFalso/Program.cs
+@@ -36,6 +36,8 @@
+ //     conexion al instante (revision de mejoras del 24-11-2026)
+ //   - (27-11-2026) SOLOIST_FALSO_SILENCIO=MS: los primeros MS ms de cada cancion en ceros digitales; SOLOIST_FALSO_INTRO_SUAVE=MS: los primeros MS ms
+ //     con el tono a -40 dBFS (la prueba del silencio del principio: RocolaOs.SpotifyArranque.cs)
++//   - (2-12-2026, S1) SOLOIST_FALSO_COLCHON=1 (el escritor directo deja ~1,4 s por delante cuando la rocola lo pide en la cabecera del anillo, como la pieza
++//     nueva de rocola-pulso), SOLOIST_FALSO_COLA_SILENCIO=MS (los ultimos MS ms de cada cancion en ceros) y SOLOIST_FALSO_HUECO_EN=SEG:MS (MS ms de ceros a media cancion)
+ //   - lo que recibe y lo que pasa, en SOLOIST_FALSO_LOG (un renglon por cosa: «ms  quien  que»)
+ // Variables: SOLOIST_FALSO_SESION (1 de fabrica: ya emparejado), SOLOIST_FALSO_ACTIVA (0 de fabrica: la rocola tiene que mandar activate),
+ // SOLOIST_FALSO_LOG, SOLOIST_FALSO_GUION, SOLOIST_FALSO_FIN, SOLOIST_FALSO_CADUCADO, SOLOIST_FALSO_SEG (la duracion de las que no la dicen en su id; 30 s de fabrica), SOLOIST_FALSO_PULSO, ROCOLA_SPOTIFY_ANILLO (o /run/rocola-xp/spotify/sonido.anillo).
+@@ -99,6 +101,21 @@ static unsafe class SoloistFalso
+     // Soloist a veces entrega); SOLOIST_FALSO_INTRO_SUAVE=MS: los primeros MS ms con el tono a -40 dBFS (un principio suave de verdad, que no se debe comer)
+     static readonly double SilencioInicial = double.TryParse(Environment.GetEnvironmentVariable("SOLOIST_FALSO_SILENCIO") ?? "", NumberStyles.Float, CultureInfo.InvariantCulture, out double sil) && sil > 0 ? sil / 1000.0 : 0.0;
+     static readonly double IntroSuave = double.TryParse(Environment.GetEnvironmentVariable("SOLOIST_FALSO_INTRO_SUAVE") ?? "", NumberStyles.Float, CultureInfo.InvariantCulture, out double intro) && intro > 0 ? intro / 1000.0 : 0.0;
++    // (2-12-2026, S1) EL COLCHON DE LA PIEZA NUEVA (rocola-pulso, sistema/rocola/pulso): con SOLOIST_FALSO_COLCHON=1 el escritor DIRECTO al anillo hace lo que hace la
++    // pieza nueva: deja escribir hasta max(250 ms, lo que pida la rocola en colchon_ms de la cabecera -1 = ninguno, de 2 en adelante = ese minimo en
++    // ms-, o, si no dice nada, ROCOLA_PULSO_COLCHON_MS) por delante; sin ella, el objetivo de siempre (250 ms: la pieza vieja). Por la pieza de verdad
++    // (SOLOIST_FALSO_PULSO) no hace falta: ya lo hace ella.
++    static readonly bool ColchonEmulado = Environment.GetEnvironmentVariable("SOLOIST_FALSO_COLCHON") == "1";
++    // SOLOIST_FALSO_COLA_SILENCIO=MS: los ultimos MS ms de cada cancion en ceros digitales (la cola de silencio del final; spotify_final);
++    // SOLOIST_FALSO_HUECO_EN=SEG:MS: MS ms de ceros a media cancion, desde el segundo SEG (una pausa de la musica, que NO se debe cortar)
++    static readonly double ColaSilencio = double.TryParse(Environment.GetEnvironmentVariable("SOLOIST_FALSO_COLA_SILENCIO") ?? "", NumberStyles.Float, CultureInfo.InvariantCulture, out double cs) && cs > 0 ? cs / 1000.0 : 0.0;
++    static readonly double[] HuecoEn = ParseHueco(Environment.GetEnvironmentVariable("SOLOIST_FALSO_HUECO_EN"));
++    static double[] ParseHueco(string v)
++    {
++        if (string.IsNullOrEmpty(v)) return null;
++        string[] w = v.Split(':');
++        return w.Length == 2 && double.TryParse(w[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double a) && double.TryParse(w[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double b) ? new[] { a, b / 1000.0 } : null;
++    }
+     const string Autoplay = "spotify:track:f990d030autoplay";
+ 
+     sealed class Cliente { internal WebSocket Ws; internal readonly object Envio = new object(); }
+@@ -207,6 +224,8 @@ static unsafe class SoloistFalso
+                     float s = (float)(amp * Math.Sin(2 * Math.PI * hz * t) + (ruido != null ? ruido.Siguiente() : 0.0));
+                     if (t < SilencioInicial) s = 0f;                  // (27-11-2026) SOLOIST_FALSO_SILENCIO: ceros digitales al principio
+                     else if (t < IntroSuave) s *= 0.04f;              // (27-11-2026) SOLOIST_FALSO_INTRO_SUAVE: un principio a -40 dBFS (musica, no silencio)
++                    if (ColaSilencio > 0 && t >= durCuadros / (double)Rate - ColaSilencio) s = 0f;   // (S1) SOLOIST_FALSO_COLA_SILENCIO: la cola de silencio digital
++                    if (HuecoEn != null && t >= HuecoEn[0] && t < HuecoEn[0] + HuecoEn[1]) s = 0f;     // (S1) SOLOIST_FALSO_HUECO_EN: una pausa a media cancion
+                     buf[i * 2] = s; buf[i * 2 + 1] = s;
+                 }
+                 posCuadros += n;
+@@ -711,6 +730,15 @@ static unsafe class SoloistFalso
+             SinLector = !lector;
+             if (!lector) return 0;
+             long objetivo = Rate / 4;   // 250 ms (sin tlength)
++            if (ColchonEmulado)
++            {   // la pieza nueva: lo que pide la rocola en la cabecera (offset 100) o, si no dice nada, la variable; nunca mas de la capacidad
++                uint h = Volatile.Read(ref *(uint*)(b + 100));
++                long ms = 0;
++                if (h >= 2 && h <= 10000) ms = h;
++                else if (h == 0 && int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_PULSO_COLCHON_MS"), out int ev) && ev >= 2 && ev <= 10000) ms = ev;
++                long c = Math.Min(Cap, ms * Rate / 1000);
++                if (c > objetivo) objetivo = c;
++            }
+             long p = Pendientes();
+             return (int)Math.Max(0, objetivo - p);
+         }
+diff --git a/sistema/rocola/Xp/Pruebas/RocolaOs/spotify-xp/prueba.sh b/sistema/rocola/Xp/Pruebas/RocolaOs/spotify-xp/prueba.sh
+index 6ca3ce85..4dc4a8c8 100644
+--- a/sistema/rocola/Xp/Pruebas/RocolaOs/spotify-xp/prueba.sh
++++ b/sistema/rocola/Xp/Pruebas/RocolaOs/spotify-xp/prueba.sh
+@@ -30,7 +30,7 @@ set -u
+ G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
+ prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
+ # (29-11-2026) nivela y speq retiradas de las partes por defecto: spotify_nivela (rampa en vivo 30 s) fue sustituido por D4 (ganancia fija en la cadena nueva, probado en cadena-nueva/prueba.sh), y RocolaOs.SpotifyEq.cs (spotify_eq/spotify_brillo) se borro con la cadena vieja el 28-11-2026 (ver CADENA_NUEVA.md).
+-partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario}"
++partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario colchon colchonpulso colchonxp final finalmedio}"
+ PULSO=${PULSO:-/root/rocola-trabajo/fase11/spotify-xp/pulso/libpulse.so.0}
+ VIGILANTE=${VIGILANTE:-$XP/../../board/rocola/rootfs_overlay/usr/bin/rocola-soloist}
+ W=${W:-/root/rocola-trabajo/fase11/spotify-xp/prueba}
+@@ -1333,6 +1333,123 @@ if [[ " $partes " == *" diario "* ]]; then
+   si "diario: el estado de /run lleva lo de hoy (dia=, dia_pedidas=3, dia_devueltas=2, dia_motivos)" bash -c "grep -qx 'dia=$hoy' '$o/estado.txt' && grep -qx 'dia_pedidas=3' '$o/estado.txt' && grep -qx 'dia_devueltas=2' '$o/estado.txt' && grep -qx 'dia_motivos=rechazada=1,sin_sonido=1' '$o/estado.txt'"
+ fi
+ 
++# ---------------------------------------------------------------- colchon (2-12-2026, S1): las de Spotify empiezan con sonido de verdad
++# Con spotify_colchon la rocola le pide a la pieza (rocola-pulso) ~1,4 s de anillo por delante y la fuente empieza sola con sonido de verdad
++# si ya hay el que pide la rafaga de la salida (adelanto = la referencia de siempre: ~1,3 s de silencio entre cancion y cancion). Tres
++# variantes con el falso escribiendo DIRECTO al anillo (SOLOIST_FALSO_COLCHON=1 es la pieza nueva; sin el, la vieja): «apagado» (la pieza
++# nueva pero el mando apagado: lo de siempre), «viejo» (el mando encendido con la pieza vieja: la fuente se adapta, hace lo de siempre y lo
++# dice) y «nuevo» (los dos: sin el segundo de silencio y ni un hueco dentro de cada una). «colchonpulso»: lo mismo por NUESTRO libpulse.so.0 de verdad.
++colchon_escena() { # colchon_escena NOMBRE LISTA_ROCOLA_OS [VAR=valor...]
++  local n="$1" os="$2"; shift 2
++  local d; d=$(datos "$n"); T0=$(date +%s.%N)
++  abre "$n" "$d" "7:67" "9:pide spotify:track:f440d008aa|$P|8000;9.2:pide spotify:track:f550d006bb|$P|6000;31:copia" 32 TERM ROCOLA_OS="$os" SOLOIST_FALSO_LENTO=1 "$@"
++  local o="$W/$n" f="$W/$n/frec.txt" b="$d/rocola_spotify.txt"
++  sed 's/^/   /' "$f" | head -12
++  hueco=$(echo "$(primero "$f" 550) - $(ultimo "$f" 440)" | bc)
++  si "$n: sale con 0" test "$(cat $o/salio)" = 0
++  si "$n: la primera entera (8 s: $(oye "$f" 440) s) y la segunda entera (6 s: $(oye "$f" 550) s)" bash -c "python3 -c 'import sys; sys.exit(0 if 7.7<=$(oye "$f" 440)<=8.3 and 5.7<=$(oye "$f" 550)<=6.3 else 1)'"
++  si "$n: ni un hueco dentro de cada una (440: $(huecos "$f" 440), 550: $(huecos "$f" 550))" test "$(huecos "$f" 440)$(huecos "$f" 550)" = 00
++  si "$n: la onda de cada una sin saltos (ni un cuadro perdido ni repetido)" bash -c "[ '$(saltos "$f" "$o/sonado.raw" 440 "$(hzde $o)")' = 0 ] && [ '$(saltos "$f" "$o/sonado.raw" 550 "$(hzde $o)")' = 0 ]"
++  si "$n: 2 cobradas y 2 acabadas de verdad, sin devolver" bash -c "[ \$(grep -c 'COBRADA' '$b') = 2 ] && [ \$(grep -c ': termino, sono' '$b') = 2 ] && ! grep -q DEVUELTA '$b'"
++  si "$n: el autoplay del final (990 Hz) no se oye ($(oye "$f" 990) s)" entre "$(oye "$f" 990)" 0 0.15
++  echo "   $n: hueco entre las dos = $hueco s"
++}
++if [[ " $partes " == *" colchon "* ]]; then
++  echo "== colchon (S1: el anillo guarda ~1,4 s por delante y las de Spotify empiezan sin el segundo de silencio)"
++  colchon_escena colchon-apagado spotify,spotify-prueba SOLOIST_FALSO_COLCHON=1
++  b="$W/datos-colchon-apagado/rocola_spotify.txt"
++  si "colchon-apagado: con el mando apagado el hueco es el de siempre (mas de 1,0 s: $hueco s)" entre "$hueco" 1.0 1.9
++  si "colchon-apagado: la bitacora no dice nada del colchon" nocontiene "$b" "colchon:"
++  colchon_escena colchon-viejo spotify,spotify-prueba,spotify_colchon
++  b="$W/datos-colchon-viejo/rocola_spotify.txt"
++  si "colchon-viejo: con la pieza vieja (250 ms por delante) la fuente se adapta: lo de siempre (mas de 1,0 s: $hueco s)" entre "$hueco" 1.0 1.9
++  si "colchon-viejo: la bitacora dice que empezo con los ceros, las dos veces" test "$(grep -c 'empezo con los ceros del arranque' "$b")" = 2
++  si "colchon-viejo: y ninguna con sonido de verdad" nocontiene "$b" "SONIDO DE VERDAD"
++  colchon_escena colchon-nuevo spotify,spotify-prueba,spotify_colchon SOLOIST_FALSO_COLCHON=1
++  b="$W/datos-colchon-nuevo/rocola_spotify.txt"
++  si "colchon-nuevo: SIN el segundo de silencio entre las dos (menos de 0,8 s: $hueco s; con el mando apagado, mas de 1)" entre "$hueco" 0 0.8
++  si "colchon-nuevo: la bitacora dice que la segunda empezo con SONIDO DE VERDAD" bash -c "grep -q 'colchon: spotify:track:f550d006bb empezo con SONIDO DE VERDAD' '$b'"
++  si "colchon-nuevo: ninguna empezo con los ceros" nocontiene "$b" "empezo con los ceros del arranque"
++  si "colchon-nuevo: sin huecos a media cancion en la bitacora (huecos 0 ms, subdesbordes 0)" bash -c "! grep -E 'acabo' '$b' | grep -vq 'huecos a media cancion 0 ms, subdesbordes del anillo 0'"
++fi
++# colchonpulso: lo mismo que colchon-nuevo, con el sonido por NUESTRO libpulse.so.0 (la pieza nueva de verdad: PULSO)
++if [[ " $partes " == *" colchonpulso "* ]]; then
++  echo "== colchonpulso (el Soloist falso escribe por el libpulse.so.0 NUEVO de rocola-pulso: la rocola le pide el colchon en la cabecera del anillo)"
++  if [ ! -f "$PULSO" ]; then echo "(sin $PULSO: no se corre; compila sistema/rocola/pulso con make)"; else
++    colchon_escena colchonpulso spotify,spotify-prueba,spotify_colchon SOLOIST_FALSO_PULSO="$PULSO"
++    b="$W/datos-colchonpulso/rocola_spotify.txt"
++    si "colchonpulso: el Soloist falso conecto por el libpulse.so.0" contiene "$W/colchonpulso/falso.txt" "conectado por $PULSO"
++    si "colchonpulso: SIN el segundo de silencio entre las dos (menos de 0,8 s: $hueco s)" entre "$hueco" 0 0.8
++    si "colchonpulso: la segunda empezo con SONIDO DE VERDAD" bash -c "grep -q 'colchon: spotify:track:f550d006bb empezo con SONIDO DE VERDAD' '$b'"
++    colchon_escena colchonpulso-apagado spotify,spotify-prueba SOLOIST_FALSO_PULSO="$PULSO"
++    b="$W/datos-colchonpulso-apagado/rocola_spotify.txt"
++    si "colchonpulso-apagado: con el mando apagado la pieza nueva deja el hueco de siempre (mas de 1,0 s: $hueco s)" entre "$hueco" 1.0 1.9
++  fi
++fi
++# colchonxp: de una de XP a una de Spotify (adelantoxp con el colchon)
++if [[ " $partes " == *" colchonxp "* ]]; then
++  echo "== colchonxp (una de XP y detras una de Spotify, con el colchon)"
++  d=$(datoscorta colchonxp); T0=$(date +%s.%N)
++  abre colchonxp "$d" "7:67,9.5:13,11:13" "11.6:pide spotify:track:f440d006aa|$P|6000;25:copia" 26 TERM ROCOLA_OS=spotify,spotify-prueba,spotify_colchon SOLOIST_FALSO_LENTO=1 SOLOIST_FALSO_COLCHON=1
++  o="$W/colchonxp"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
++  sed 's/^/   /' "$f" | head -12
++  si "colchonxp: sale con 0" test "$(cat $o/salio)" = 0
++  si "colchonxp: la de Spotify entera (6 s: $(oye "$f" 440) s) y ni un hueco dentro ($(huecos "$f" 440))" bash -c "python3 -c 'import sys; sys.exit(0 if 5.7<=$(oye "$f" 440)<=6.3 else 1)' && [ '$(huecos "$f" 440)' = 0 ]"
++  xp=$(awk -v p="$(primero "$f" 440)" '$1 < p && $3 != 0 && ($3 < 425 || $3 > 455) {u=$2} END {print u+0}' "$f")
++  hueco=$(echo "$(primero "$f" 440) - $xp" | bc)
++  echo "   colchonxp: hueco de la de XP a la de Spotify = $hueco s"
++  si "colchonxp: el hueco de la de XP a la de Spotify, sin el segundo de silencio (menos de 1,0 s: $hueco s; adelantoxp: menos de 1,9)" entre "$hueco" 0 1.0
++  si "colchonxp: con SONIDO DE VERDAD y 1 cobrada y 1 acabada de verdad, sin devolver" bash -c "grep -q 'empezo con SONIDO DE VERDAD' '$b' && [ \$(grep -c 'COBRADA' '$b') = 1 ] && [ \$(grep -c ': termino, sono' '$b') = 1 ] && ! grep -q DEVUELTA '$b'"
++fi
++
++# ---------------------------------------------------------------- final (2-12-2026, S1): spotify_final corta la cola de silencio digital del final
++# El falso con SOLOIST_FALSO_COLA_SILENCIO=3000 (los ultimos 3 s de cada cancion en ceros): con spotify_final la cancion acaba al llevar 1 s de
++# silencio seguido (como una entera: sin devolver, «termino») y la siguiente empieza antes; apagado, el silencio se entrega entero.
++final_escena() { # final_escena NOMBRE LISTA [VAR=valor...]
++  local n="$1" os="$2"; shift 2
++  local d; d=$(datos "$n"); T0=$(date +%s.%N)
++  abre "$n" "$d" "7:67" "9:pide spotify:track:f440d008aa|$P|8000;9.2:pide spotify:track:f550d006bb|$P|6000;31:copia" 32 TERM ROCOLA_OS="$os" SOLOIST_FALSO_LENTO=1 SOLOIST_FALSO_COLA_SILENCIO=3000 "$@"
++  local o="$W/$n" f="$W/$n/frec.txt" b="$d/rocola_spotify.txt"
++  sed 's/^/   /' "$f" | head -12
++  hueco=$(echo "$(primero "$f" 550) - $(ultimo "$f" 440)" | bc)
++  si "$n: sale con 0" test "$(cat $o/salio)" = 0
++  si "$n: la musica de cada una entera (los 5 s de la primera: $(oye "$f" 440) s; los 3 de la segunda: $(oye "$f" 550) s)" bash -c "python3 -c 'import sys; sys.exit(0 if 4.7<=$(oye "$f" 440)<=5.3 and 2.7<=$(oye "$f" 550)<=3.3 else 1)'"
++  si "$n: 2 cobradas, 2 acabadas de verdad («termino»), ninguna devuelta" bash -c "[ \$(grep -c 'COBRADA' '$b') = 2 ] && [ \$(grep -c ': termino, sono' '$b') = 2 ] && ! grep -q DEVUELTA '$b'"
++  si "$n: el estado: cobradas=2 devueltas=0" bash -c "[ '$(estado $o cobradas)$(estado $o devueltas)' = 20 ]"
++  si "$n: el autoplay del final (990 Hz) no se oye ($(oye "$f" 990) s)" entre "$(oye "$f" 990)" 0 0.15
++  echo "   $n: hueco entre las dos = $hueco s"
++}
++if [[ " $partes " == *" final "* ]]; then
++  echo "== final (la cola de silencio digital del final: 3 s de ceros al final de cada cancion)"
++  final_escena final-apagado spotify,spotify-prueba
++  b="$W/datos-final-apagado/rocola_spotify.txt"; hueco_apagado=$hueco
++  si "final-apagado: sin el mando, el silencio se entrega entero (hueco de mas de 4 s: $hueco s)" entre "$hueco" 4.0 6.0
++  si "final-apagado: la bitacora no dice nada del final" nocontiene "$b" "final de spotify"
++  final_escena final-nuevo spotify,spotify-prueba,spotify_final
++  b="$W/datos-final-nuevo/rocola_spotify.txt"
++  si "final-nuevo: la cola se corta: el hueco baja ($hueco s; sin el mando $hueco_apagado s)" bash -c "python3 -c 'import sys; sys.exit(0 if $hueco < $hueco_apagado - 1.5 else 1)'"
++  si "final-nuevo: la bitacora dice cuantos ms quito, de las dos" test "$(grep -c 'final de spotify:track:.*ms de silencio digital al final quitados' "$b")" = 2
++  si "final-nuevo: no cuenta como cortada: ni «DEVUELTA» ni el adelanto apagado" bash -c "! grep -qE 'DEVUELTA|SE APAGA' '$b' && [ ! -f '$W/datos-final-nuevo/rocola_spotify_sin_adelanto.txt' ]"
++  final_escena final-colchon spotify,spotify-prueba,spotify_final,spotify_colchon SOLOIST_FALSO_COLCHON=1
++  b="$W/datos-final-colchon/rocola_spotify.txt"
++  si "final-colchon: con el colchon tambien se corta (hueco $hueco s)" bash -c "python3 -c 'import sys; sys.exit(0 if $hueco < $hueco_apagado - 1.5 else 1)'"
++  si "final-colchon: 2 cortes de cola en la bitacora" test "$(grep -c 'ms de silencio digital al final quitados' "$b")" = 2
++fi
++# finalmedio: lo que NO se debe cortar: una pausa de ceros a media cancion (fuera de los ultimos 20 s, y dentro de ellos si es corta)
++if [[ " $partes " == *" finalmedio "* ]]; then
++  echo "== finalmedio (una pausa digital a media cancion no la corta spotify_final)"
++  d=$(datos finalmedio-a); T0=$(date +%s.%N)
++  abre finalmedio-a "$d" "7:67" "9:pide spotify:track:f440d040aa|$P|40000;50:copia" 51 TERM ROCOLA_OS=spotify,spotify-prueba,spotify_final SOLOIST_FALSO_HUECO_EN=10:3000
++  o="$W/finalmedio-a"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
++  si "finalmedio-a: una pausa de 3 s a los 10 s de una de 40 s (30 s antes del final: fuera de la ventana): suena toda la musica (37 s: $(oye "$f" 440) s)" entre "$(oye "$f" 440)" 36.5 37.5
++  si "finalmedio-a: sin cortes de cola, sin devolver" bash -c "! grep -q 'al final quitados' '$b' && ! grep -q DEVUELTA '$b' && [ \$(grep -c ': termino, sono' '$b') = 1 ]"
++  d=$(datos finalmedio-b); T0=$(date +%s.%N)
++  abre finalmedio-b "$d" "7:67" "9:pide spotify:track:f440d040aa|$P|40000;50:copia" 51 TERM ROCOLA_OS=spotify,spotify-prueba,spotify_final,spotify_colchon SOLOIST_FALSO_COLCHON=1 SOLOIST_FALSO_HUECO_EN=30:1200
++  o="$W/finalmedio-b"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
++  si "finalmedio-b: una pausa de 1,2 s a los 30 s de una de 40 s (dentro de los ultimos 20 s, con la musica detras): se sigue (38,8 s: $(oye "$f" 440) s)" entre "$(oye "$f" 440)" 38.3 39.3
++  si "finalmedio-b: sin cortes de cola, sin devolver" bash -c "! grep -q 'al final quitados' '$b' && ! grep -q DEVUELTA '$b' && [ \$(grep -c ': termino, sono' '$b') = 1 ]"
++fi
++
+ echo
+ if [ $mal = 0 ]; then echo "TODO BIEN ($bien comprobaciones)"; else echo "$mal MAL de $((bien + mal))"; fi
+ [ $mal = 0 ]
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.Spotify.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.Spotify.cs
+index 14b73de6..a8b2df5d 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.Spotify.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.Spotify.cs
+@@ -378,6 +378,33 @@ namespace Rocola
+         private static string estadoEscrito;
+         private static readonly List<RocolaOsSpotifyPeticion> vivas = new List<RocolaOsSpotifyPeticion>();
+         private static bool pausaNuestra;          // la ultima pausa la mandamos nosotros (no cuenta como «se paro»)
++        // (2-12-2026, S1, spotify_colchon) LA PAUSA DE LO QUE SOLOIST TOCA SOLO AL ACABAR UNA CANCION ESPERA A QUE SE OIGA SU ULTIMO CUADRO. Con el anillo
++        // guardando ~1,4 s por delante (antes ~250 ms), cuando Soloist pasa a otra cosa por su cuenta (autoplay) la cancion que acaba aun tiene hasta
++        // 1,4 s sin oirse en el anillo, y la pausa (cork + flush) los tiraria: se oiria cortada. Se espera lo que falta por leer (con holgura) y solo
++        // entonces se pausa, si Soloist sigue tocando eso mismo; NoPedido no pausa antes. Sin el mando (o con la pieza vieja, ~250 ms) no cambia nada.
++        private static long pausaNoAntesDeMs;
++        private static string pausaDiferidaItem;
++        internal const int EsperaPausaTopeMs = 1700, EsperaPausaMinMs = 150;
++        private static long EsperaLaCola(RocolaOsSpotifyPeticion p)
++        {
++            if (!RocolaOsSpotifyColchon.Va) return 0;
++            long f = Interlocked.Read(ref p.Frontera);
++            RocolaOsSpotifyAnillo a = Anillo;
++            if (f == long.MaxValue || a == null) return 0;
++            int fr = a.Frecuencia;
++            if (!(fr >= 8000 && fr <= 192000)) fr = 44100;
++            long falta = f - a.Leido;
++            long ms = falta * 1000 / fr;
++            if (ms < EsperaPausaMinMs) return 0;
++            return Math.Min(EsperaPausaTopeMs, ms + EsperaPausaMinMs);
++        }
++        private static void PausaDiferida(long ahora)
++        {
++            if (pausaDiferidaItem == null || ahora < pausaNoAntesDeMs) return;
++            string item = pausaDiferidaItem; pausaDiferidaItem = null;
++            RocolaOsSpotifyEstado st = Estado;
++            if ((st.Status == "playing" || st.Status == "buffering") && (st.ItemUri ?? "") == item) PausaNuestra();
++        }
+ 
+         private static void Bucle()
+         {
+@@ -396,6 +423,7 @@ namespace Rocola
+                     while (eventos.TryDequeue(out e)) Atiende(e, ahora);
+                     Peticiones(ahora);
+                     NoPedido(ahora);
++                    PausaDiferida(ahora);
+                     Sordo(ahora);
+                     if (ahora - ultimoAnilloMs >= 1000)
+                     {
+@@ -1255,7 +1283,16 @@ namespace Rocola
+                 Interlocked.Increment(ref NoPedidas); RocolaOsSpotifyDiario.NoPedida();   // (2-12-2026, el diario)
+                 Apunta("NO PEDIDO: Soloist paso a «" + LimpiaTexto(Estado.ItemUri, 80) + "» (" + LimpiaTexto(Estado.ItemNombre, 80) + ") sin que la rocola lo pidiera: pausa, no suena ni se cobra");
+             }
+-            if (motivo != RocolaOsSpotifyPeticion.SinSesion && (s == "playing" || s == "buffering")) { PausaNuestra(); }
++            if (motivo != RocolaOsSpotifyPeticion.SinSesion && (s == "playing" || s == "buffering"))
++            {
++                long espera = motivo == RocolaOsSpotifyPeticion.OtraCancion ? EsperaLaCola(p) : 0;   // (S1)
++                if (espera > 0)
++                {
++                    pausaNoAntesDeMs = Environment.TickCount64 + espera; pausaDiferidaItem = Estado.ItemUri ?? "";
++                    Apunta("la pausa de lo que Soloist toca solo espera " + espera.ToString(CultureInfo.InvariantCulture) + " ms: a " + p.Uri + " aun le quedan cuadros por oirse en el anillo");
++                }
++                else PausaNuestra();
++            }
+         }
+         // desde cuando Soloist no esta para tocar (sin el WebSocket o sin sesion; 0 = si esta)
+         private static long fueraDesdeMs;
+@@ -1500,6 +1537,7 @@ namespace Rocola
+         // LO QUE LA ROCOLA NO PIDIO NO SUENA (R3): desde un celular, autoplay, radio o la cola de Spotify: pausa al momento, sin cobrar
+         private static void NoPedido(long ahora)
+         {
++            if (ahora < pausaNoAntesDeMs) return;   // (S1) esperando a que se oiga el final de la cancion que acaba
+             RocolaOsSpotifyEstado st = Estado;
+             if (!st.Ws || !st.Sesion || !(st.Status == "playing" || st.Status == "buffering")) return;
+             if (string.IsNullOrEmpty(st.ItemUri))
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyAnillo.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyAnillo.cs
+index e9ac5ff5..aefa87e3 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyAnillo.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyAnillo.cs
+@@ -39,7 +39,8 @@ namespace Rocola
+         // desplazamientos de la cabecera
+         internal const int OMagia = 0, OVersion = 4, OCapacidad = 8, OCanales = 12, OFrecuencia = 16, OGenFlujo = 20, OTapado = 24,
+             OGenVaciado = 28, OEscrito = 32, OLeido = 40, OVaciadoHasta = 48, OLatidoEscritor = 56, OLatidoLector = 64, OPidEscritor = 72,
+-            OLectorPresente = 76, OVolumenPedido = 80, OFormatoOriginal = 84, OSubdesbordes = 88, OLatenciaLector = 96;
++            OLectorPresente = 76, OVolumenPedido = 80, OFormatoOriginal = 84, OSubdesbordes = 88, OLatenciaLector = 96,
++            OColchon = 100;   // (2-12-2026, S1) [L] ms de sonido por delante que la rocola quiere en el anillo: 0 nada dicho, 1 ninguno, >= 2 ese minimo (anillo.h de rocola-pulso)
+ 
+         // LA RUTA (I1)
+         internal static string Ruta
+@@ -126,6 +127,7 @@ namespace Rocola
+                 actual = m;
+                 if (viejo != null) { viejo.SueltoTick = Environment.TickCount64; retirados.Add(viejo); Reaperturas++; }
+                 UltimoError = null;
++                PideColchon();
+                 return true;
+             }
+             catch (Exception ex) { UltimoError = ex.GetType().Name + ": " + ex.Message; return false; }
+@@ -139,11 +141,20 @@ namespace Rocola
+             Mapa m = actual;
+             ulong dev, ino;
+             if (m == null || !Inodo(ruta, out dev, out ino) || dev != m.Dev || ino != m.Ino || !CabeceraValida(m.Base)) Abre();
++            else PideColchon();
++        }
++        // (2-12-2026, S1: RocolaOs.SpotifyColchon.cs) LO QUE LA ROCOLA LE PIDE A ROCOLA-PULSO: con spotify_colchon, ~1,4 s de sonido por delante; sin el, 1 =
++        // «ninguno» (el objetivo de siempre, aunque el vigilante le ponga la variable). Cada segundo, por si otro rehizo el anillo. Hilo de Spotify.
++        internal void PideColchon()
++        {
++            Mapa m = actual; if (m == null || m.Base == null) return;
++            uint v = RocolaOsSpotifyColchon.Va ? (uint)RocolaOsSpotifyColchon.PideMs : 1u;
++            if (Volatile.Read(ref U(m.Base, OColchon)) != v) Volatile.Write(ref U(m.Base, OColchon), v);
+         }
+         internal void Cierra()
+         {
+             Mapa m = actual; actual = null;
+-            if (m != null) { try { Volatile.Write(ref *(uint*)(m.Base + OLectorPresente), 0u); } catch { } m.SueltoTick = Environment.TickCount64; retirados.Add(m); }
++            if (m != null) { try { Volatile.Write(ref *(uint*)(m.Base + OLectorPresente), 0u); Volatile.Write(ref *(uint*)(m.Base + OColchon), 0u); } catch { } m.SueltoTick = Environment.TickCount64; retirados.Add(m); }
+             // (los retirados se sueltan en el siguiente Mira o al soltar todo)
+         }
+ 
+@@ -269,6 +280,32 @@ namespace Rocola
+             if (vh > Volatile.Read(ref L(b, OLeido))) Volatile.Write(ref L(b, OLeido), vh);
+             genVaciadoVisto = gv; genVaciadoSabido = true;
+         }
++        // (2-12-2026, S1) MIRA SIN CONSUMIR: cuantos cuadros de silencio digital (todo <= umbral en los dos canales) hay seguidos desde el cuadro
++        // absoluto «desde», contando hasta «maximo» (y nunca mas de lo escrito). Para decidir si ya hay sonido por delante (spotify_colchon) o si lo que
++        // viene es todo silencio (spotify_final). Solo lee lo que el escritor ya publico y que nadie ha leido aun; hilo del sonido, sin esperar.
++        internal long SilencioDesde(long desde, long maximo, float umbral)
++        {
++            Mapa m = actual;
++            if (m == null || maximo <= 0) return 0;
++            byte* b = m.Base;
++            long escrito = Volatile.Read(ref L(b, OEscrito));
++            long leido = Volatile.Read(ref L(b, OLeido));
++            if (desde < leido) desde = leido;
++            if (escrito - desde > Capacidad) desde = escrito - Capacidad;
++            long n = Math.Min(maximo, escrito - desde);
++            float* datos = (float*)(b + Cabecera);
++            long k = 0;
++            while (k < n)
++            {
++                long pos = (desde + k) % Capacidad;
++                long trozo = Math.Min(n - k, Capacidad - pos);
++                float* q = datos + pos * Canales;
++                for (long i = 0; i < trozo; i++)
++                    if (Math.Abs(q[i * 2]) > umbral || Math.Abs(q[i * 2 + 1]) > umbral) return k + i;
++                k += trozo;
++            }
++            return k;
++        }
+         // TOMA hasta destino.Length/2 cuadros (float L,R intercalados), sin pasar de «hasta» (el cuadro absoluto donde acaba la cancion;
+         // long.MaxValue: sin limite). Devuelve los CUADROS copiados (puede ser 0). Nunca espera. Hilo del sonido.
+         // Con «paraEnVaciado», un vaciado nuevo (Soloist empezo otra cosa a media cancion: un celular, un salto) no se lee: se tira lo
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyColchon.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyColchon.cs
+new file mode 100644
+index 00000000..efdf81b9
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyColchon.cs
+@@ -0,0 +1,100 @@
++// SPOTIFY EN LA ROCOLA (fase 11; segunda obra de mejoras del 2-12-2026, encargo S1): DOS MANDOS DEL SONIDO DE SPOTIFY. Documento:
++// FASE11_spotify-xp.md, «El sonido de Spotify (S1)».
++//
++// 1) «spotify_colchon» (encendida de fabrica): LAS CANCIONES DE SPOTIFY EMPIEZAN SIN EL SEGUNDO DE SILENCIO. Hasta hoy cada cancion de Spotify
++//    empezaba con unos 1,3 s de silencio puesto a proposito (ArranqueSinHuecoMs de RocolaOs.SpotifyFuente.cs): la salida de XP lee de golpe su
++//    primer segundo y el anillo por el que llega el sonido de Soloist solo guardaba unos 250 ms por delante, asi que, con sonido de verdad en esa
++//    rafaga, el anillo se secaba y quedaba un hueco DENTRO de la cancion. Ahora, con el mando encendido:
++//      - la rocola le pide a rocola-pulso (la pieza por la que entra el sonido de Soloist; sistema/rocola/pulso) que deje a Soloist llenar el
++//        anillo ~1,4 s por delante (colchon_ms de la cabecera del anillo; ver anillo.h);
++//      - la fuente (RocolaOsFuenteSpotify) se adapta SOLA a lo que hay: si al abrirse el anillo ya tiene delante, de ESA cancion, sonido
++//        suficiente para la rafaga, empieza con el; si no (la pieza vieja, Soloist aun cargando, sin play adelantado), hace lo de siempre
++//        (los ceros y la salvaguarda del hueco). Nunca un hueco dentro de la cancion: esa regla manda.
++//    Apagado (spotify_colchon=0 en rocola_os.txt, vale al reabrir la rocola): la cabecera dice «ninguno» y todo es como antes, bit a bit.
++//
++// 2) «spotify_final» (encendida de fabrica): CORTAR EL SILENCIO DEL FINAL. Muchas canciones acaban con una cola de silencio. Si en los ultimos
++//    20 s de la cancion llega silencio DIGITAL seguido de 1 s o mas (lo mismo que mide spotify_arranque: todo cuadro a -80 dBFS o menos) y lo que
++//    ya hay por delante en el anillo tambien lo es, la cancion se da por acabada ahi COMO UNA QUE TERMINO ENTERA (no devuelve credito, cuenta como
++//    entera, el play adelantado de la siguiente sale igual). Solo silencio digital de verdad y solo en el tramo final: una pausa de la musica
++//    (reverberacion, un golpe de silencio a media cancion) no llega a ser silencio digital. LO QUE NO SE PUEDE DISTINGUIR: una «pista oculta»
++//    tras un silencio digital largo dentro de los ultimos 20 s se pierde (una cancion que de verdad vuelve despues de 1 s de ceros). Apagado
++//    (spotify_final=0), como antes.
++using System;
++using System.Globalization;
++using System.Runtime.CompilerServices;
++using System.Threading;
++
++namespace Rocola
++{
++    internal static class RocolaOsSpotifyColchon
++    {
++        internal const string Nombre = "spotify_colchon";
++        // lo que se le pide a rocola-pulso: ~1,4 s por delante (la rafaga de la salida pide 1,2 s: ArranqueMs + ColchonMs de BombaSonido) con 200 ms de
++        // holgura por lo que tarda Soloist en reponer lo que se gasta; el anillo cabe 65 536 cuadros (1,49 s a 44,1 kHz, 1,37 s a 48 kHz)
++        internal const int PideMs = 1400;
++        // el margen sobre lo que aun falta por entregar de la rafaga para empezar ya con sonido de verdad
++        internal const int MargenMs = 50;
++        private static int encendida;
++        internal static bool Va { get { return Volatile.Read(ref encendida) != 0 && RocolaOsSpotify.Encendido; } }
++        internal static void Arranca() { Volatile.Write(ref encendida, 1); }
++        // para la bitacora y el estado: cuantas empezaron con sonido de verdad y cuantas con los ceros, y los ms de silencio que se entregaron
++        internal static long ConSonido, ConCeros, MsConSonido, MsConCeros;
++        internal static void Empezo(string uri, bool conSonido, double silencioMs, double porDelanteMs, long desdeLaLecturaMs)
++        {
++            if (conSonido) { Interlocked.Increment(ref ConSonido); Interlocked.Add(ref MsConSonido, (long)silencioMs); }
++            else { Interlocked.Increment(ref ConCeros); Interlocked.Add(ref MsConCeros, (long)silencioMs); }
++            RocolaOsSpotify.Apunta("colchon: " + uri + " empezo " + (conSonido
++                ? "con SONIDO DE VERDAD del anillo (" + porDelanteMs.ToString("0", CultureInfo.InvariantCulture) + " ms por delante al empezar)"
++                : "con los ceros del arranque (en el anillo hubo hasta " + porDelanteMs.ToString("0", CultureInfo.InvariantCulture) + " ms por delante mientras esperaba: menos de lo que pide la rafaga, o Soloist aun no tocaba)")
++                + "; " + silencioMs.ToString("0", CultureInfo.InvariantCulture) + " ms de silencio entregado antes del primer sonido, a los "
++                + desdeLaLecturaMs.ToString(CultureInfo.InvariantCulture) + " ms de la primera lectura");
++        }
++        // lo que la rafaga de la salida de XP aun pide, en ms: su primer segundo y su colchon, menos lo que ya se entrego
++        internal static long FaltaDeLaRafagaMs(double entregadosMs)
++        {
++            return Math.Max(0L, (long)(BombaSonido.ArranqueMs + BombaSonido.ColchonMs - entregadosMs));
++        }
++    }
++
++    internal static class RocolaOsSpotifyFinal
++    {
++        internal const string Nombre = "spotify_final";
++        internal const float UmbralSilencio = RocolaOsSpotifyArranque.UmbralSilencio;   // -80 dBFS: el mismo criterio que el silencio del principio
++        internal const int SilencioMinMs = 1000;    // silencio digital seguido que da la cancion por acabada (1 s: XP salta los de 2 s o mas al final de tus MP3; mas corto seria arriesgar una pausa de la musica)
++        internal const int VentanaMs = 20000;       // solo en los ultimos 20 s de la cancion
++        private static int encendida;
++        internal static bool Va { get { return Volatile.Read(ref encendida) != 0 && RocolaOsSpotify.Encendido; } }
++        internal static void Arranca() { Volatile.Write(ref encendida, 1); }
++        internal static long Canciones, Milisegundos;
++        internal static void Quitado(string uri, double quitadoMs, double faltabaMs, double silencioMs)
++        {
++            Interlocked.Increment(ref Canciones); Interlocked.Add(ref Milisegundos, (long)quitadoMs);
++            RocolaOsSpotify.Apunta("final de " + uri + ": " + quitadoMs.ToString("0", CultureInfo.InvariantCulture) + " ms de silencio digital al final quitados (la cancion se da por acabada tras "
++                + silencioMs.ToString("0", CultureInfo.InvariantCulture) + " ms de silencio seguido, a " + (faltabaMs / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " s de su duracion)");
++        }
++    }
++
++    public partial class Form1
++    {
++#pragma warning disable CA2255
++        [ModuleInitializer]
++#pragma warning restore CA2255
++        internal static void RocolaOsRegistraSpotifyColchon()
++        {
++            RocolaOs.Registra(new RocolaOsFuncion
++            {
++                Nombre = RocolaOsSpotifyColchon.Nombre,
++                Que = "las canciones de Spotify empiezan sin el segundo de silencio de antes (el anillo guarda ~1,4 s por delante; necesita «spotify»)",
++                DeFabrica = true,
++                Arranca = f => RocolaOsSpotifyColchon.Arranca(),
++            });
++            RocolaOs.Registra(new RocolaOsFuncion
++            {
++                Nombre = RocolaOsSpotifyFinal.Nombre,
++                Que = "corta el silencio digital del final de las canciones de Spotify (1 s o mas en los ultimos 20 s; necesita «spotify»)",
++                DeFabrica = true,
++                Arranca = f => RocolaOsSpotifyFinal.Arranca(),
++            });
++        }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyFuente.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyFuente.cs
+index f1d1ddeb..df762d39 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyFuente.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyFuente.cs
+@@ -68,6 +68,16 @@ namespace Rocola
+             private long inicioCancion = -1;    // el cuadro del anillo donde empieza (EscritoAlPedir)
+             private long silencioAntes;         // cuadros de silencio antes del primer sonido (para TotalTime)
+             private long ultimoSonidoMs;
++            // (2-12-2026, S1: RocolaOs.SpotifyColchon.cs) spotify_colchon: se decide al crear la fuente. «arrancoConSonido»: el anillo ya tenia delante
++            // sonido de esta cancion para la rafaga de la salida, asi que no hizo falta esperar los ceros del arranque (sticky: una vez que se
++            // empezo asi no se vuelve a la espera); colchonAlEmpezarMs: lo que habia por delante en ese momento (-1: no se decidio)
++            private readonly bool colchonVa, finalVa;
++            private bool arrancoConSonido;
++            private double colchonAlEmpezarMs = -1, colchonMaxMs;   // (colchonMaxMs: lo mas que se vio por delante mientras esperaba, para la bitacora)
++            // (S1) spotify_final: el silencio digital seguido que lleva lo entregado (solo se cuenta en los ultimos 20 s), si ya se dio por acabada
++            // por su cola de silencio y los cuadros que se quitaron (para TotalTime)
++            private long silencioSeguido, quitadoFinal;
++            private bool finRecortado;
+             private long huecoCuadros, subdesbAlSonar;   // (24-11-2026) diagnostico: silencio entregado tras el primer sonido, y los subdesbordes del anillo desde entonces
+             private void MideDiagnostico(RocolaOsSpotifyPeticion q)
+             {
+@@ -102,6 +112,7 @@ namespace Rocola
+                 if (!(f >= 8000 && f <= 192000)) f = Volatile.Read(ref RocolaOsSpotify.UltimaFrecuencia);
+                 hz = (f >= 8000 && f <= 192000) ? f : 44100;
+                 formato = NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(hz, 2);
++                colchonVa = RocolaOsSpotifyColchon.Va; finalVa = RocolaOsSpotifyFinal.Va;
+             }
+             public NAudio.Wave.WaveFormat WaveFormat { get { return formato; } }
+             public float Volume { set { volumen = value; } }
+@@ -115,7 +126,7 @@ namespace Rocola
+                     RocolaOsSpotifyPeticion q = p;
+                     int ms = q != null && Volatile.Read(ref q.DuracionMs) > 0 ? Volatile.Read(ref q.DuracionMs) : duracionCatalogoMs;
+                     if (Interlocked.Read(ref cuadrosSonido) == 0 || ms <= 0) return TimeSpan.Zero;
+-                    return TimeSpan.FromSeconds(ms / 1000.0 + (Interlocked.Read(ref silencioAntes) - Interlocked.Read(ref recortados)) / (double)hz);
++                    return TimeSpan.FromSeconds(ms / 1000.0 + (Interlocked.Read(ref silencioAntes) - Interlocked.Read(ref recortados) - Interlocked.Read(ref quitadoFinal)) / (double)hz);   // (S1: menos la cola de silencio que se quito)
+                 }
+             }
+             // (22-11-2026) LA RETOMADA DE XP (volvio el aparato de sonido): sigue desde donde iba (play y seek de Soloist; RocolaOs.Spotify.cs) y,
+@@ -173,7 +184,9 @@ namespace Rocola
+                 long ep = fasePedida >= RocolaOsSpotifyPeticion.Suena ? Interlocked.Read(ref p.EscritoAlPedir) : -1;
+                 long frontera = Interlocked.Read(ref p.Frontera);
+                 bool porDuracion = false;
+-                if (ep >= 0 && a != null && Interlocked.Read(ref cuadrosSonido) == 0 && Interlocked.Read(ref cuadrosEntregados) < (long)hz * ArranqueSinHuecoMs / 1000)
++                bool esperaArranque = ep >= 0 && a != null && Interlocked.Read(ref cuadrosSonido) == 0 && Interlocked.Read(ref cuadrosEntregados) < (long)hz * ArranqueSinHuecoMs / 1000;
++                if (esperaArranque && colchonVa && !arrancoConSonido && PuedeEmpezarYa(a, ep, frontera)) { arrancoConSonido = true; }   // (S1) ya hay sonido por delante: se empieza ya
++                if (esperaArranque && !arrancoConSonido)
+                     a.SaltaVaciado();   // (el arranque sin hueco: aun no; los vaciados si se saltan, como esperando)
+                 else if (ep >= 0 && a != null)
+                 {
+@@ -210,6 +223,8 @@ namespace Rocola
+                             Volatile.Write(ref p.SilencioAntesMs, (int)Math.Min(int.MaxValue, Interlocked.Read(ref cuadrosEntregados) * 1000 / Math.Max(1, hz)));
+                             Volatile.Write(ref p.SuenaTrasMs, (int)Math.Min(int.MaxValue, Math.Max(0, ahora - inicioMs)));
+                             subdesbAlSonar = a.Subdesbordes;
++                            if (colchonVa) RocolaOsSpotifyColchon.Empezo(uri, arrancoConSonido, Interlocked.Read(ref cuadrosEntregados) * 1000.0 / hz,
++                                arrancoConSonido ? colchonAlEmpezarMs : colchonMaxMs, ahora - inicioMs);   // (S1) para saber en la rocola con cual empezo
+                         }
+                         Interlocked.Add(ref cuadrosSonido, n);
+                         ultimoSonidoMs = ahora;
+@@ -218,6 +233,8 @@ namespace Rocola
+                     }
+                     if (n < pedidos && leidoDespues >= hasta && hasta != long.MaxValue)
+                         return Acaba(d, n, porDuracion && hasta != frontera ? RocolaOsSpotifyPeticion.Termino : Volatile.Read(ref p.Motivo));
++                    if (finalVa && n > 0 && CortaElFinal(a, d, n, leidoDespues))
++                        return Acaba(d, n, RocolaOsSpotifyPeticion.Termino);   // (S1) su cola de silencio digital: acabo, como una entera
+                 }
+                 else if (Volatile.Read(ref p.Motivo) != 0 && frontera != long.MaxValue)
+                     return Acaba(d, 0, Volatile.Read(ref p.Motivo));   // (se acabo antes de mandar play: la rocola se cierra, sin sesion...)
+@@ -235,6 +252,62 @@ namespace Rocola
+                 Interlocked.Add(ref cuadrosEntregados, pedidos);
+                 return pedidos * 2;
+             }
++            // (2-12-2026, S1, spotify_colchon) ¿YA SE PUEDE EMPEZAR CON SONIDO DE VERDAD? Si, sin esperar los ceros del arranque, el anillo tiene delante,
++            // de ESTA cancion, el sonido que aun pide la rafaga de la salida de XP (su primer segundo y su colchon, menos lo ya entregado, mas 50 ms) y
++            // la cancion no es una retomada ni esta re-anclada. Cuenta el sonido que hay DESPUES del silencio digital de delante (spotify_arranque lo
++            // quita al leer: no es sonido para la rafaga). Mientras espera, salta lo viejo del anillo hasta donde empieza la cancion (EscritoAlPedir):
++            // asi Soloist tiene sitio para escribir lo nuevo (con un anillo que se llena por delante, lo que quedo de la cancion de antes lo tapaba).
++            // En el hilo del sonido, sin esperar: solo lee la cabecera y mira, sin consumir, lo ya escrito.
++            private bool PuedeEmpezarYa(RocolaOsSpotifyAnillo a, long ep, long frontera)
++            {
++                if (desdeMs > 0 || p.Continuada || Interlocked.Read(ref p.Ancla) >= 0) return false;
++                a.SaltaVaciado();
++                a.SaltaA(ep);
++                int fa = FrecuenciaAnillo(a);
++                double entregadosMs = Interlocked.Read(ref cuadrosEntregados) * 1000.0 / hz;
++                long necesito = (RocolaOsSpotifyColchon.FaltaDeLaRafagaMs(entregadosMs) + RocolaOsSpotifyColchon.MargenMs) * fa / 1000;
++                long desde = Math.Max(a.Leido, ep);
++                long hasta = Math.Min(a.Escrito, frontera);
++                long hay = hasta - desde;
++                colchonMaxMs = Math.Max(colchonMaxMs, Math.Max(0, hay) * 1000.0 / fa);
++                if (hay < necesito) return false;
++                if (recortaSilencio)
++                {   // el silencio digital de delante no cuenta como sonido (la fuente lo quita al leer, hasta TopeSilencioMs)
++                    long tope = (long)fa * RocolaOsSpotifyArranque.TopeSilencioMs / 1000;
++                    long sil = a.SilencioDesde(desde, Math.Min(hay, tope), RocolaOsSpotifyArranque.UmbralSilencio);
++                    if (sil >= tope) return false;   // (todo silencio: lo del tope pasa como sonido, pero aun no se sabe; se espera a ver mas)
++                    hay -= sil;
++                    if (hay < necesito) return false;
++                }
++                colchonAlEmpezarMs = Math.Max(0, hay) * 1000.0 / fa;
++                return true;
++            }
++            // (2-12-2026, S1, spotify_final) ¿LA CANCION ACABA AQUI, EN SU COLA DE SILENCIO? En los ultimos 20 s de su duracion se cuenta el silencio
++            // digital seguido que lleva lo entregado; con 1 s o mas, y si lo que hay por delante en el anillo tambien es todo silencio digital, se da
++            // por acabada. «d» trae los «n» cuadros recien tomados. No se hace nada fuera de los ultimos 20 s ni sin duracion conocida.
++            private bool CortaElFinal(RocolaOsSpotifyAnillo a, Span<float> d, int n, long leidoDespues)
++            {
++                int durMs = Volatile.Read(ref p.DuracionMs);
++                if (durMs <= 0 || finRecortado || desdeMs > 0) return false;
++                int fa = FrecuenciaAnillo(a);
++                double posMs = (leidoDespues - inicioCancion) * 1000.0 / fa;
++                double faltaMs = durMs - posMs;
++                if (faltaMs > RocolaOsSpotifyFinal.VentanaMs) { silencioSeguido = 0; return false; }
++                // el silencio de cola de lo recien tomado: desde el ultimo cuadro que suena hasta el final de «d»
++                float u = RocolaOsSpotifyFinal.UmbralSilencio;
++                int k = n;
++                while (k > 0 && Math.Abs(d[(k - 1) * 2]) <= u && Math.Abs(d[(k - 1) * 2 + 1]) <= u) k--;
++                silencioSeguido = k == 0 ? silencioSeguido + n : n - k;
++                if (silencioSeguido * 1000 < (long)hz * RocolaOsSpotifyFinal.SilencioMinMs) return false;
++                // lo que ya esta por delante tambien debe ser silencio (si no, esto es una pausa y la musica vuelve)
++                long hay = a.Pendientes;
++                if (hay > 0 && a.SilencioDesde(Math.Max(a.Leido, 0), hay, u) < hay) return false;
++                finRecortado = true;
++                long quitado = Math.Max(0L, (long)(faltaMs * hz / 1000.0));
++                Interlocked.Exchange(ref quitadoFinal, quitado);
++                RocolaOsSpotifyFinal.Quitado(uri, faltaMs, faltaMs, silencioSeguido * 1000.0 / hz);
++                return true;
++            }
+             // (27-11-2026, spotify_arranque) EL SILENCIO DEL PRINCIPIO. Lo que llega de Soloist al empezar una cancion trae a veces silencio digital
+             // (ceros: lo que el decodificador entrega antes de la musica) y el anillo lo da a la velocidad del lector: quitarlo es consumirlo sin
+             // entregarlo. Aqui, en el hilo del sonido y sin esperar: mientras lo recien llegado sea silencio (todo <= UmbralSilencio, -80 dBFS: ni
+@@ -347,7 +420,7 @@ namespace Rocola
+                 double enCancion = Math.Max(seg + desdeMs / 1000.0, Volatile.Read(ref p.PosicionMs) / 1000.0);
+                 bool natural = motivo == RocolaOsSpotifyPeticion.Termino
+                     || ((motivo == RocolaOsSpotifyPeticion.OtraCancion || motivo == RocolaOsSpotifyPeticion.Parada) && durMs > 0 && enCancion * 1000 >= durMs - 5000);
+-                p.TerminoReal = motivo == RocolaOsSpotifyPeticion.Termino;   // (23-11-2026: antes de cambiar el motivo; para la salvaguarda del adelanto)
++                p.TerminoReal = motivo == RocolaOsSpotifyPeticion.Termino && !finRecortado;   // (S1: acabar por la cola de silencio no es llegar a su duracion: no cuenta para la salvaguarda del adelanto)   // (23-11-2026: antes de cambiar el motivo; para la salvaguarda del adelanto)
+                 if (motivo == RocolaOsSpotifyPeticion.SinMotivo) motivo = RocolaOsSpotifyPeticion.Termino;
+                 int durRefMs = durMs > 0 ? durMs : duracionCatalogoMs;
+                 bool antesDeLaMitad = durRefMs > 0 && enCancion * 1000 < durRefMs * MitadDeLaCancion;   // (27-11-2026)
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyPrueba.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyPrueba.cs
+index 53a55642..807dd48d 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyPrueba.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.SpotifyPrueba.cs
+@@ -136,8 +136,80 @@ namespace Rocola
+             PodaEstaticos(vivas);
+             ok(Pistas.Count == 102, "N6: bajo el tope no se poda nada (" + Pistas.Count + ")");
+             Pistas.Clear();
++            PruebaColchon(ok);
+             Console.WriteLine(mal == 0 ? "TODO BIEN" : mal + " MAL");
+             return mal == 0 ? 0 : 1;
+         }
++
++        // (2-12-2026, S1: RocolaOs.SpotifyColchon.cs) lo del anillo que no necesita a Soloist: lo que la rocola le pide a la pieza en la cabecera, mirar el
++        // silencio digital sin consumir y cuanto espera la pausa de lo que Soloist toca solo para que se oiga el final de la cancion que acaba.
++        // Un anillo de verdad en una carpeta temporal, escrito aqui como lo escribiria la pieza (los datos y el «escrito» de la cabecera).
++        private static void PruebaColchon(Action<bool, string> ok)
++        {
++            string dir = Path.Combine(Path.GetTempPath(), "s1-" + Guid.NewGuid().ToString("N"));
++            RocolaOsSpotifyAnillo viejoAnillo = Anillo;
++            try
++            {
++                string ruta = Path.Combine(dir, "sonido.anillo");
++                RocolaOsSpotifyAnillo an = new RocolaOsSpotifyAnillo(ruta);
++                ok(an.Abre(), "S1: el anillo de prueba se abre");
++                Anillo = an;
++                Func<int, uint> cab32 = delegate (int o) { using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { byte[] b = new byte[4]; f.Seek(o, SeekOrigin.Begin); f.ReadExactly(b, 0, 4); return BitConverter.ToUInt32(b, 0); } };
++                // lo que la rocola le pide a la pieza: sin el mando, «ninguno» (1); con el, 1400 ms; al cerrar, 0
++                ok(!RocolaOsSpotifyColchon.Va && cab32(RocolaOsSpotifyAnillo.OColchon) == 1u, "S1: sin spotify_colchon la rocola le dice a la pieza «ninguno» (colchon_ms = 1: el objetivo de siempre)");
++                RocolaOsSpotifyColchon.Arranca(); Volatile.Write(ref encendido, 1);
++                an.PideColchon();
++                ok(RocolaOsSpotifyColchon.Va && cab32(RocolaOsSpotifyAnillo.OColchon) == (uint)RocolaOsSpotifyColchon.PideMs, "S1: con spotify_colchon le pide " + RocolaOsSpotifyColchon.PideMs + " ms (colchon_ms de la cabecera)");
++                // el anillo de la pieza: 1000 cuadros de ceros y despues musica (0,2), hasta 1500 cuadros escritos
++                using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
++                {
++                    byte[] datos = new byte[1500 * 8];
++                    for (int i = 1000; i < 1500; i++) { BitConverter.GetBytes(0.2f).CopyTo(datos, i * 8); BitConverter.GetBytes(-0.2f).CopyTo(datos, i * 8 + 4); }
++                    f.Seek(RocolaOsSpotifyAnillo.Cabecera, SeekOrigin.Begin); f.Write(datos, 0, datos.Length);
++                    f.Seek(RocolaOsSpotifyAnillo.OEscrito, SeekOrigin.Begin); f.Write(BitConverter.GetBytes(1500L), 0, 8);
++                    f.Seek(RocolaOsSpotifyAnillo.OFrecuencia, SeekOrigin.Begin); f.Write(BitConverter.GetBytes(44100u), 0, 4);
++                }
++                float u = RocolaOsSpotifyArranque.UmbralSilencio;
++                ok(an.SilencioDesde(0, 1500, u) == 1000, "S1: mirar sin consumir: 1000 cuadros de silencio digital de delante (" + an.SilencioDesde(0, 1500, u) + ")");
++                ok(an.SilencioDesde(1000, 500, u) == 0 && an.SilencioDesde(0, 400, u) == 400 && an.SilencioDesde(0, 0, u) == 0, "S1: donde ya suena no hay silencio; con un maximo menor cuenta hasta el maximo; con maximo 0, 0");
++                ok(an.SilencioDesde(0, 9999, u) == 1000 && an.Leido == 0, "S1: nunca pasa de lo escrito y no mueve «leido» (mirar no consume)");
++                // pasa de la mitad del anillo (la vuelta del buffer): ceros desde 60000 hasta 66000 (6000 cuadros, 464 de la vuelta)
++                using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
++                {
++                    f.Seek(RocolaOsSpotifyAnillo.Cabecera + 60000L * 8, SeekOrigin.Begin);
++                    f.Write(new byte[(RocolaOsSpotifyAnillo.Capacidad - 60000) * 8], 0, (RocolaOsSpotifyAnillo.Capacidad - 60000) * 8);   // hasta el final del anillo, en ceros
++                    f.Seek(RocolaOsSpotifyAnillo.Cabecera, SeekOrigin.Begin); f.Write(new byte[1000 * 8], 0, 1000 * 8);   // y la vuelta, en ceros
++                    f.Seek(RocolaOsSpotifyAnillo.OEscrito, SeekOrigin.Begin); f.Write(BitConverter.GetBytes((long)RocolaOsSpotifyAnillo.Capacidad + 1000), 0, 8);
++                    f.Seek(RocolaOsSpotifyAnillo.OLeido, SeekOrigin.Begin); f.Write(BitConverter.GetBytes(60000L), 0, 8);
++                }
++                long n = RocolaOsSpotifyAnillo.Capacidad - 60000 + 1000;
++                ok(an.SilencioDesde(60000, n, u) == n, "S1: mirar con la vuelta del buffer de por medio: " + n + " cuadros de silencio (" + an.SilencioDesde(60000, n, u) + ")");
++                // lo que espera la pausa: con la cancion que acaba aun sin oirse en el anillo (frontera 20000 cuadros, leido 0 -> 453 ms + 150), con casi nada, y sin el mando
++                using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
++                {
++                    f.Seek(RocolaOsSpotifyAnillo.OLeido, SeekOrigin.Begin); f.Write(BitConverter.GetBytes(0L), 0, 8);
++                }
++                RocolaOsSpotifyPeticion p = new RocolaOsSpotifyPeticion("spotify:track:f440d030ff", "Prueba", 100000);
++                Volatile.Write(ref p.Frontera, 20000L);
++                long e1 = EsperaLaCola(p);
++                ok(e1 >= 590 && e1 <= 610, "S1: la pausa de lo que toca solo espera lo que falta por oirse (20000 cuadros a 44,1 kHz = 453 ms, mas 150): " + e1 + " ms");
++                Volatile.Write(ref p.Frontera, 3L);
++                ok(EsperaLaCola(p) == 0, "S1: si no falta casi nada por oirse, no espera");
++                Volatile.Write(ref p.Frontera, long.MaxValue);
++                ok(EsperaLaCola(p) == 0, "S1: sin frontera no espera");
++                Volatile.Write(ref p.Frontera, 100000L);
++                ok(EsperaLaCola(p) == EsperaPausaTopeMs, "S1: nunca espera mas de " + EsperaPausaTopeMs + " ms (" + EsperaLaCola(p) + ")");
++                Volatile.Write(ref encendido, 0);
++                Volatile.Write(ref p.Frontera, 20000L);
++                ok(!RocolaOsSpotifyColchon.Va && EsperaLaCola(p) == 0, "S1: sin el mando (o sin Spotify) la pausa no espera: como antes");
++                an.Cierra();
++            }
++            catch (Exception ex) { ok(false, "S1: fallo inesperado: " + ex.GetType().Name + ": " + ex.Message); }
++            finally
++            {
++                Anillo = viejoAnillo; Volatile.Write(ref encendido, 0);
++                try { Directory.Delete(dir, true); } catch { }
++            }
++        }
+     }
+ }
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaSpotify.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaSpotify.cs
+index 666ac151..fdd46460 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaSpotify.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaSpotify.cs
+@@ -181,7 +181,10 @@ namespace Rocola
+                     UnicaFilas.Deslizador("Páginas por letra", "Contando tus discos.", RocolaOsPgPaginasMin, RocolaOsPgPaginasTope,
+                         () => Math.Max(RocolaOsPgPaginasMin, Math.Min(RocolaOsPgPaginasTope, RocolaOs.AjusteEntero(SpotifyClavePaginas))),
+                         v => RocolaOs.PonAjuste(SpotifyClavePaginas, Math.Max(RocolaOsPgPaginasMin, Math.Min(RocolaOsPgPaginasTope, v)).ToString(CultureInfo.InvariantCulture)),
+-                        v => v.ToString(CultureInfo.InvariantCulture), fabrica: RocolaOsPgPaginasFabrica, clave: SpotifyClavePaginas, paso: 10)),
++                        v => v.ToString(CultureInfo.InvariantCulture), fabrica: RocolaOsPgPaginasFabrica, clave: SpotifyClavePaginas, paso: 10),
++                    // (2-12-2026, S1: RocolaOs.SpotifyColchon.cs) el sonido de Spotify: sin el segundo de silencio al empezar y sin la cola de silencio del final
++                    UnicaB.Funcion("Empezar sin el segundo de silencio", "Las canciones de Spotify empiezan antes. Si oyes cortes al empezar, apágalo.", RocolaOsSpotifyColchon.Nombre, necesitaSpotify),
++                    UnicaB.Funcion("Cortar el silencio del final", "Si una canción de Spotify acaba en silencio, pasa a la siguiente antes. Una pista oculta tras el silencio se pierde.", RocolaOsSpotifyFinal.Nombre, necesitaSpotify)),
+             };
+         }
+ 
+-- 
+2.43.0
+

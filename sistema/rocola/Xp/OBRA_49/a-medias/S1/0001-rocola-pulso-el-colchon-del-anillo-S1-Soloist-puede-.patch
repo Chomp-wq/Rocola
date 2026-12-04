@@ -1,0 +1,216 @@
+From 2d7ae49f40bfe07de917cfbda56a7c2537167e7b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 18:53:09 +0000
+Subject: [PATCH 1/2] rocola-pulso: el colchon del anillo (S1): Soloist puede
+ llenar ~1,4 s por delante cuando la rocola lo pide
+
+Antes el anillo solo guardaba ~250 ms (el tlength de Soloist) y la rocola tenia que empezar cada cancion de Spotify con ~1,3 s de silencio para que la rafaga de la salida no lo secara. Ahora la cabecera lleva colchon_ms en el desplazamiento 100 (0 nada dicho, 1 ninguno, de 2 en adelante ese minimo en ms; la rocola lo escribe) y, si la rocola no dice nada, vale ROCOLA_PULSO_COLCHON_MS. writable_size usa max(tlength, colchon) acotado a la capacidad; lo que se le dice a Soloist de su flujo no cambia. Sin ninguna de las dos, el objetivo de siempre, exacto. Pruebas: caso colchon de raro.c (7 + 4 comprobaciones; con el codigo de antes fallan 2) y paso (2c) de prueba.sh; sin avisos y glibc 2.34 como mucho (sin strtoull). Pide la compilacion COMPLETA del sistema.
+
+Claude-Session: https://claude.ai/code/session_014BuYFXDLfcMFd7iwTXrf1P
+---
+ sistema/rocola/pulso/anillo.h         |  6 ++-
+ sistema/rocola/pulso/flujo.c          | 49 ++++++++++++++++++-
+ sistema/rocola/pulso/prueba/prueba.sh |  9 ++++
+ sistema/rocola/pulso/prueba/raro.c    | 70 +++++++++++++++++++++++++++
+ 4 files changed, 132 insertions(+), 2 deletions(-)
+
+diff --git a/sistema/rocola/pulso/anillo.h b/sistema/rocola/pulso/anillo.h
+index 026287c1..28fdc307 100644
+--- a/sistema/rocola/pulso/anillo.h
++++ b/sistema/rocola/pulso/anillo.h
+@@ -45,7 +45,10 @@ typedef struct anillo_cabecera {
+     uint32_t formato_original;   /* 84 [E] pa_sample_format_t del flujo */
+     uint64_t subdesbordes;       /* 88 [L] veces sin datos con el flujo sonando */
+     uint32_t latencia_lector_us; /* 96 [L] */
+-    uint8_t reservado[ANILLO_CABECERA - 100];
++    uint32_t colchon_ms;         /* 100 [L] (2-12-2026, S1) ms de sonido que el lector quiere tener POR DELANTE en el anillo
++                                  *   al empezar cada cancion: 0 = no dice nada (vale ROCOLA_PULSO_COLCHON_MS, si esta),
++                                  *   1 = ninguno (como siempre: lo que pide el flujo), de 2 en adelante = ese minimo */
++    uint8_t reservado[ANILLO_CABECERA - 104];
+ } anillo_cabecera;
+ 
+ _Static_assert(sizeof(anillo_cabecera) == ANILLO_CABECERA, "cabecera de 4096");
+@@ -60,6 +63,7 @@ _Static_assert(offsetof(anillo_cabecera, volumen_pedido) == 80, "volumen en 80")
+ _Static_assert(offsetof(anillo_cabecera, formato_original) == 84, "formato en 84");
+ _Static_assert(offsetof(anillo_cabecera, subdesbordes) == 88, "subdesbordes en 88");
+ _Static_assert(offsetof(anillo_cabecera, latencia_lector_us) == 96, "latencia en 96");
++_Static_assert(offsetof(anillo_cabecera, colchon_ms) == 100, "colchon en 100");
+ 
+ /* Un anillo abierto (mapeado) por este proceso. */
+ typedef struct anillo {
+diff --git a/sistema/rocola/pulso/flujo.c b/sistema/rocola/pulso/flujo.c
+index aa720c04..bf9561dd 100644
+--- a/sistema/rocola/pulso/flujo.c
++++ b/sistema/rocola/pulso/flujo.c
+@@ -251,12 +251,59 @@ static void actualiza_tiempos(pa_stream *s)
+     s->ti_valido = 1;
+ }
+ 
++/* (2-12-2026, S1: sin el segundo de silencio al empezar cada cancion de Spotify.) EL COLCHON: cuanto sonido por DELANTE deja escribir el
++ * anillo mientras nadie lo lee. De fabrica es lo que pide el flujo (tlength, unos 250 ms): rocola-xp lee de golpe el primer segundo de cada
++ * cancion y, con tan poco por delante, tenia que empezarlas con silencio para que el anillo no se secara DENTRO de la cancion. Con un colchon
++ * de ~1,4 s por delante la fuente puede empezar con sonido de verdad. Lo pide el lector (colchon_ms de la cabecera, que rocola-xp escribe segun
++ * su mando: 1 = ninguno, de 2 en adelante = ese minimo en ms) o, si el lector no dice nada (0), la variable de entorno
++ * ROCOLA_PULSO_COLCHON_MS que le pone el vigilante a Soloist; sin ninguna de las dos, el objetivo de siempre, EXACTO. Nunca mas de lo que cabe
++ * en el anillo. Solo cambia cuanto deja escribir Soloist (writable_size): lo que se le dice de su flujo (tlength, tiempos) no cambia. */
++static uint64_t colchon_env_ms(void)
++{
++    static int leido;
++    static uint64_t ms;
++    if (!leido) {
++        /* (a mano y no con strtoull: con _GNU_SOURCE la glibc 2.38 lo cambia por __isoc23_strtoull, y el sistema lleva una glibc mas vieja) */
++        const char *v = getenv("ROCOLA_PULSO_COLCHON_MS");
++        uint64_t n = 0;
++        int digitos = 0;
++        for (; v && *v >= '0' && *v <= '9' && digitos < 6; v++, digitos++)
++            n = n * 10 + (uint64_t)(*v - '0');
++        ms = (digitos > 0 && (!v || *v == 0) && n >= 2 && n <= 10000) ? n : 0;
++        leido = 1;
++    }
++    return ms;
++}
++
++static uint64_t objetivo_efectivo(const pa_stream *s)
++{
++    uint64_t ms = colchon_env_ms();
++    const anillo_cabecera *h = cab(s);
++    if (h) {
++        uint32_t pedido = A_CARGA32(&h->colchon_ms);
++        if (pedido == 1)
++            ms = 0;
++        else if (pedido >= 2 && pedido <= 10000)
++            ms = pedido;
++    }
++    uint64_t obj = s->objetivo;
++    if (ms) {
++        uint64_t c = ms * s->ss.rate / 1000;
++        if (c > ANILLO_CAPACIDAD)
++            c = ANILLO_CAPACIDAD;
++        if (c > obj)
++            obj = c;
++    }
++    return obj;
++}
++
+ static size_t escribible(pa_stream *s)
+ {
+     if (!hay_lector(s))
+         return 0;
+     uint64_t pend = pend_anillo(s) + s->cola_n;
+-    return s->objetivo > pend ? (size_t)(s->objetivo - pend) * s->tc : 0;
++    uint64_t obj = objetivo_efectivo(s);
++    return obj > pend ? (size_t)(obj - pend) * s->tc : 0;
+ }
+ 
+ /* ---- el reloj del flujo: latido, inodo, started, underflow, drenar ---- */
+diff --git a/sistema/rocola/pulso/prueba/prueba.sh b/sistema/rocola/pulso/prueba/prueba.sh
+index 3d51796a..6c917226 100755
+--- a/sistema/rocola/pulso/prueba/prueba.sh
++++ b/sistema/rocola/pulso/prueba/prueba.sh
+@@ -112,6 +112,15 @@ else
+ fi
+ sed 's/^/    /' "$TMP/hilos.txt" | grep -v '^    hilos:'
+ 
++echo "== (2c) el colchon (S1, 2-12-2026): la variable del vigilante y lo que pide rocola-xp en la cabecera"
++mkdir -p "$TMP/colchon"
++if ROCOLA_PULSO_COLCHON_MS=1400 PRUEBA_DIR="$TMP/colchon" ./bin/raro colchon >"$TMP/colchon.txt" 2>"$TMP/colchon.err"; then
++    paso colchon-env BIEN "$(tail -1 "$TMP/colchon.txt")"
++else
++    paso colchon-env MAL "$(grep -m3 MAL "$TMP/colchon.err" | tr '\n' ' ') $(tail -1 "$TMP/colchon.txt")"
++fi
++sed 's/^/    /' "$TMP/colchon.txt" | grep -v '^    raro:'
++
+ echo "== (4) clientes de verdad de PulseAudio con nuestra libpulse"
+ real() { # real NOMBRE BITS CUADROS orden...
+     n=$1; b=$2; esperados=$3; shift 3
+diff --git a/sistema/rocola/pulso/prueba/raro.c b/sistema/rocola/pulso/prueba/raro.c
+index 0b71d77a..ae193d75 100644
+--- a/sistema/rocola/pulso/prueba/raro.c
++++ b/sistema/rocola/pulso/prueba/raro.c
+@@ -691,6 +691,75 @@ static void caso_bucle(void)
+     printf("  bucle sin hilo (io, tiempos, defer, quit, destruye) y cerrojo recursivo con wait/signal/accept\n");
+ }
+ 
++
++/* (2-12-2026, S1) EL COLCHON: cuanto sonido por delante deja escribir el anillo cuando nadie lo lee. Sin nada, el objetivo del flujo (tlength 250 ms);
++ * con colchon_ms en la cabecera (lo que escribe rocola-xp: 1 = ninguno, >= 2 = ese minimo en ms) o, si no dice nada (0), con la variable
++ * ROCOLA_PULSO_COLCHON_MS (se lee una vez por proceso: «colchon-env» se corre aparte con ella puesta). Nunca mas de la capacidad del anillo. */
++static uint64_t colchon_mide(const char *nombre, uint32_t rate, uint32_t hdr, uint64_t *escribible_final)
++{
++    ruta_caso(nombre);
++    pid_t l = lanza_lector(rep(), 16, 0, "--no-lee");
++    anillo a;
++    if (anillo_abre(&a, anillo_ruta()) != 0) { COMPRUEBA(0, "colchon: abrir el anillo"); return 0; }
++    A_GUARDA32(&a.cab->colchon_ms, hdr);
++    cli_t c;
++    cli_abre(&c);
++    pa_threaded_mainloop_lock(c.m);
++    c.ss.format = PA_SAMPLE_FLOAT32LE; c.ss.rate = rate; c.ss.channels = 2; c.tc = 8;
++    pa_stream *s = pa_stream_new(c.c, "colchon", &c.ss, NULL);
++    pa_stream_set_state_callback(s, sig_s, &c);
++    pa_buffer_attr at;
++    memset(&at, 0xff, sizeof at);
++    at.tlength = rate / 4 * 8;
++    pa_stream_connect_playback(s, NULL, &at, PA_STREAM_NOFLAGS, NULL, NULL);
++    while (pa_stream_get_state(s) == PA_STREAM_CREATING)
++        pa_threaded_mainloop_wait(c.m);
++    c.s = s;
++    cli_escribe(&c, 200000, 1.0);
++    uint64_t pend = anillo_pendientes(a.cab);
++    if (escribible_final)
++        *escribible_final = pa_stream_writable_size(s) / 8;
++    pa_threaded_mainloop_unlock(c.m);
++    cli_cierra(&c);
++    anillo_cierra(&a);
++    kill(l, SIGTERM);
++    waitpid(l, NULL, 0);
++    return pend;
++}
++
++static void caso_colchon(void)
++{
++    uint64_t w;
++    const char *e = getenv("ROCOLA_PULSO_COLCHON_MS");
++    if (e && *e) {   /* corrida aparte, con la variable puesta */
++        uint64_t esperado = (uint64_t)atoi(e) * 44100 / 1000;
++        if (esperado > ANILLO_CAPACIDAD) esperado = ANILLO_CAPACIDAD;
++        uint64_t q0 = colchon_mide("colchon-env", 44100, 0, &w);
++        COMPRUEBA(q0 == esperado, "ROCOLA_PULSO_COLCHON_MS=%s y la cabecera sin decir nada: %llu cuadros (esperados %llu)", e, (unsigned long long)q0, (unsigned long long)esperado);
++        uint64_t q1 = colchon_mide("colchon-env-ninguno", 44100, 1, &w);
++        COMPRUEBA(q1 == 11025, "con la variable puesta, colchon_ms 1 de la cabecera manda: el objetivo de siempre (%llu)", (unsigned long long)q1);
++        uint64_t q2 = colchon_mide("colchon-env-hdr", 44100, 700, &w);
++        COMPRUEBA(q2 == 30870, "con la variable puesta, colchon_ms 700 de la cabecera manda sobre ella (%llu)", (unsigned long long)q2);
++        printf("  colchon con la variable (%s ms): %llu cuadros; con «ninguno» en la cabecera %llu; con 700 ms en la cabecera %llu\n", e,
++               (unsigned long long)q0, (unsigned long long)q1, (unsigned long long)q2);
++        return;
++    }
++    uint64_t p0 = colchon_mide("colchon-nada", 44100, 0, &w);
++    COMPRUEBA(p0 == 11025 && w == 0, "sin colchon: el objetivo de siempre, 250 ms (%llu cuadros pendientes, %llu por escribir)", (unsigned long long)p0, (unsigned long long)w);
++    uint64_t p1 = colchon_mide("colchon-1400", 44100, 1400, &w);
++    COMPRUEBA(p1 == 61740 && w == 0, "colchon_ms 1400 a 44,1 kHz: 61740 cuadros por delante (%llu)", (unsigned long long)p1);
++    uint64_t p2 = colchon_mide("colchon-48k", 48000, 1400, &w);
++    COMPRUEBA(p2 == ANILLO_CAPACIDAD && w == 0, "colchon_ms 1400 a 48 kHz: lo que cabe en el anillo, %u cuadros (%llu)", ANILLO_CAPACIDAD, (unsigned long long)p2);
++    uint64_t p3 = colchon_mide("colchon-ninguno", 44100, 1, &w);
++    COMPRUEBA(p3 == 11025, "colchon_ms 1 = ninguno: el objetivo de siempre (%llu)", (unsigned long long)p3);
++    uint64_t p4 = colchon_mide("colchon-menor", 44100, 100, &w);
++    COMPRUEBA(p4 == 11025, "colchon_ms 100 (menos que el tlength): manda el tlength, nunca baja el objetivo (%llu)", (unsigned long long)p4);
++    uint64_t p5 = colchon_mide("colchon-absurdo", 44100, 4000000000u, &w);
++    COMPRUEBA(p5 == 11025, "colchon_ms absurdo: se ignora (%llu)", (unsigned long long)p5);
++    printf("  colchon: 250 ms de siempre %llu cuadros, 1400 ms %llu, a 48 kHz %llu (el anillo entero), «ninguno» %llu\n",
++           (unsigned long long)p0, (unsigned long long)p1, (unsigned long long)p2, (unsigned long long)p3);
++}
++
+ int main(int argc, char **argv)
+ {
+     pon_dir_lector(argv[0]);
+@@ -708,6 +777,7 @@ int main(int argc, char **argv)
+     CASO("imposible", caso_anillo_imposible);
+     CASO("nulos", caso_nulos);
+     CASO("bucle", caso_bucle);
++    CASO("colchon", caso_colchon);
+     printf("raro: comprobaciones %d bien, %d mal\n", bien_n, mal_n);
+     return mal_n ? 1 : 0;
+ }
+-- 
+2.43.0
+

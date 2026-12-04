@@ -1,0 +1,888 @@
+From bff9046a9d7345b4dba51ec0043d50fdd52252a0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 18:55:28 +0000
+Subject: [PATCH 2/2] A medias: se detuvo para la version 49 (sin revisar)
+
+Claude-Session: https://claude.ai/code/session_014BuYFXDLfcMFd7iwTXrf1P
+---
+ .../RocolaOs/RocolaOs.ActualizaMadrugada.cs   | 231 ++++++++++++++++++
+ .../RocolaOs.ActualizaMadrugadaPrueba.cs      | 195 +++++++++++++++
+ sistema/rocola/Xp/RocolaOs/RocolaOs.Hora.cs   | 215 ++++++++++++++++
+ .../Xp/RocolaOs/RocolaOs.UnicaEquipo.cs       |  13 +-
+ .../Xp/RocolaOs/RocolaOs.UnicaEquipoHora.cs   | 131 ++++++++++
+ sistema/rocola/Xp/RocolaOs/RocolaOs.Vida.cs   |   5 +-
+ 6 files changed, 784 insertions(+), 6 deletions(-)
+ create mode 100644 sistema/rocola/Xp/RocolaOs/RocolaOs.ActualizaMadrugada.cs
+ create mode 100644 sistema/rocola/Xp/RocolaOs/RocolaOs.ActualizaMadrugadaPrueba.cs
+ create mode 100644 sistema/rocola/Xp/RocolaOs/RocolaOs.Hora.cs
+ create mode 100644 sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaEquipoHora.cs
+
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.ActualizaMadrugada.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.ActualizaMadrugada.cs
+new file mode 100644
+index 00000000..045a7fbf
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.ActualizaMadrugada.cs
+@@ -0,0 +1,231 @@
++// REINICIAR SOLA DE MADRUGADA PARA INSTALAR UN SISTEMA NUEVO (2-12-2026; decision del dueno, tercera de las mejoras elegidas de la revision del
++// 2-12-2026 §3: «Reiniciar sola de madrugada para instalar un sistema nuevo»). Hoy rocola-actualiza baja el sistema nuevo a la otra copia del
++// disco y deja /run/rocola-reinicio-sistema (ahora con el numero del sistema dentro), pero el sistema nuevo solo entraba «al siguiente encendido»:
++// en un bar que casi nunca se apaga, tardaba dias. Ahora, con un sistema nuevo esperando, la rocola se reinicia SOLA cuando:
++//   (1) el interruptor «actualiza_madrugada» esta encendido (de fabrica si: el dueno lo aprobo);
++//   (2) lleva LIBRE media hora seguida (la misma regla «libre» de RocolaOs.Vida.cs, la que escribe libre=1 en /run/rocola-vivo.txt: sin musica,
++//       sin cola, sin creditos, sin botones en 10 minutos, sin la ventana de ajustes, sin un diagnostico ni una medida del convertidor);
++//   (3) es entre las actualiza_desde (4) y las actualiza_hasta (9) de la manana, hora de la rocola (desde incluida, hasta no: a las 4:00 si, a las
++//       8:59 si, a las 9:00 no; con desde mayor que hasta cruza la medianoche; iguales: nunca);
++//   (4) el reloj no esta claramente mal (anos menores de 2026: una placa sin pila arranca en 2000 y las 4 de la manana serian cualquier hora);
++//   (5) no se reinicio ya por ESTE mismo sistema pendiente: si tras reiniciar sigue pendiente (la instalacion fallo, o el sistema volvio al
++//       anterior) NO se vuelve a reiniciar sola por el. La marca va en los datos (rocola_actualiza_madrugada.txt: la version y la hora), y se
++//       escribe ANTES de pedir el reinicio.
++// Fuera de ese horario, o si alguien toca algo (la media hora empieza de nuevo), no hace nada: el sistema nuevo entra al siguiente encendido
++// como siempre. Queda en la bitacora de Rocola OS (hora y motivo) y, por el lanzador, en rocola_actualizaciones.txt.
++//
++// COMO REINICIA (el camino que ya existia en el lanzador, el mismo de «reiniciar el equipo ya» del buzon y del codigo de salida 46): deja
++// /run/rocola-reinicia-equipo-ya (una linea: el motivo) y se cierra con SIGUSR1 (el cierre en orden que CONSERVA creditos y cola: ninguno hay
++// con la rocola libre, pero es la via de todos los reinicios propios de Rocola OS). El lanzador (/usr/bin/rocola) la ve cerrada y reinicia el
++// equipo SIN rocola-xp abierta: asi el apagado del sistema no le manda SIGTERM, que es el boton de encendido y borra el estado. Solo con el
++// lanzador (ROCOLA_LANZADOR=1: sin el nadie reinicia el equipo, y la rocola se quedaria cerrada).
++//
++// LA DECISION ES UNA FUNCION PURA (Decide): el sistema pendiente, la hora, cuanto lleva libre, por que sistema ya se reinicio y los ajustes; la
++// orden --prueba-actualiza-madrugada la recorre con muchos casos (3:59, 4:00, 8:59, 9:00, 29 min libre, 30 min, apagado, ya reiniciado, reloj
++// en 2025...). El latido (1 s) solo lleva la cuenta de «libre desde» con el reloj de milisegundos (Environment.TickCount64: no el de la pared,
++// que puede saltar: RocolaOsHora) y llama a Decide.
++// Para probarlo: ROCOLA_ACTUALIZA_LIBRE_S (los segundos libres que se piden; 1800 de fabrica) y, como siempre, ROCOLA_LIBRE_MIN (los 10 minutos
++// sin botones de «libre»); las horas se cambian con actualiza_desde= y actualiza_hasta= (de 0 a 24 es siempre).
++using System;
++using System.Collections.Generic;
++using System.Globalization;
++using System.IO;
++using System.Runtime.CompilerServices;
++using System.Runtime.InteropServices;
++using System.Text;
++
++namespace Rocola
++{
++    public partial class Form1
++    {
++#pragma warning disable CA2255
++        [ModuleInitializer]
++#pragma warning restore CA2255
++        internal static void RocolaOsRegistraActualizaMadrugada()
++        {
++            RocolaOs.Registra(new RocolaOsFuncion
++            {
++                Nombre = RocolaOsActualizaMadrugada.Nombre,
++                Que = "reinicia sola de madrugada para instalar un sistema nuevo (rocola libre media hora, entre las 4 y las 9)",
++                DeFabrica = true, Siempre = true,
++                Claves = new[]
++                {
++                    RocolaOsClave.SiNo(RocolaOsActualizaMadrugada.ClaveActiva, true, true,
++                        "si hay un sistema nuevo esperando y la rocola lleva media hora libre dentro del horario, se reinicia sola para instalarlo (1) o espera al siguiente encendido (0)"),
++                    RocolaOsClave.Entero(RocolaOsActualizaMadrugada.ClaveDesde, 4, 0, 23, true, "la hora (de 0 a 23) desde la que puede reiniciarse sola para instalar un sistema nuevo"),
++                    RocolaOsClave.Entero(RocolaOsActualizaMadrugada.ClaveHasta, 9, 0, 24, true, "la hora (de 0 a 24) hasta la que puede hacerlo (esa hora ya no entra: 9 es hasta las 8:59)"),
++                },
++                Latido = RocolaOsActualizaMadrugada.Late,
++                Vivo = (f, sb) => RocolaOsActualizaMadrugada.Renglones(sb),
++            });
++        }
++    }
++
++    internal static class RocolaOsActualizaMadrugada
++    {
++        internal const string Nombre = "actualiza_sistema";
++        internal const string ClaveActiva = "actualiza_madrugada", ClaveDesde = "actualiza_desde", ClaveHasta = "actualiza_hasta";
++        internal const string ArchivoMarca = "rocola_actualiza_madrugada.txt";
++        internal const int SegundosLibresDeFabrica = 1800, AnoMinimo = 2026;
++
++        // ================================================================== la decision (pura)
++        internal enum Veredicto { Reinicia, Apagado, NoHayPendiente, RelojMalo, YaSeReinicioPorEste, NoEstaLibre, FaltaLibre, FueraDeHorario }
++
++        // ¿es hora? (hora de la rocola, entera): desde incluida y hasta no; si desde > hasta cruza la medianoche; si son iguales, nunca
++        internal static bool EnHorario(int hora, int desde, int hasta)
++        {
++            if (desde == hasta) return false;
++            if (desde < hasta) return hora >= desde && hora < hasta;
++            return hora >= desde || hora < hasta;
++        }
++
++        // pendiente: la version del sistema que espera (null = ninguno); libreSeg: los segundos que lleva LIBRE sin parar (menos de 0: no esta libre);
++        // yaReiniciadoPor: el sistema por el que ya se reinicio sola alguna vez (null = ninguno); segundosPedidos: cuanto tiene que llevar libre
++        internal static Veredicto Decide(bool encendido, string pendiente, DateTime ahora, double libreSeg, string yaReiniciadoPor, int desde, int hasta, int segundosPedidos)
++        {
++            if (!encendido) return Veredicto.Apagado;
++            if (pendiente == null) return Veredicto.NoHayPendiente;
++            if (ahora.Year < AnoMinimo) return Veredicto.RelojMalo;
++            if (yaReiniciadoPor != null && yaReiniciadoPor == pendiente) return Veredicto.YaSeReinicioPorEste;
++            if (libreSeg < 0) return Veredicto.NoEstaLibre;
++            if (libreSeg < segundosPedidos) return Veredicto.FaltaLibre;
++            if (!EnHorario(ahora.Hour, desde, hasta)) return Veredicto.FueraDeHorario;
++            return Veredicto.Reinicia;
++        }
++
++        // ================================================================== lo que mira del sistema
++        internal static string ArchivoPendiente { get { return RocolaOs.Run("rocola-reinicio-sistema"); } }
++        internal static string ArchivoReinicio { get { return RocolaOs.Run("rocola-reinicia-equipo-ya"); } }
++
++        // el sistema nuevo que espera: null si no hay ninguno; si hay y no dice cual (un rocola-actualiza viejo), «?»; si no, su numero (solo cifras
++        // y letras: va a una marca y a la bitacora)
++        internal static string Pendiente()
++        {
++            try
++            {
++                string f = ArchivoPendiente;
++                if (!File.Exists(f)) return null;
++                string v = "";
++                try { using (StreamReader r = new StreamReader(f)) v = (r.ReadLine() ?? "").Trim(); } catch { }
++                StringBuilder b = new StringBuilder();
++                foreach (char c in v) { if (b.Length >= 24) break; if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-' || c == '_') b.Append(c); }
++                return b.Length == 0 ? "?" : b.ToString();
++            }
++            catch { return null; }
++        }
++
++        // el sistema por el que ya se reinicio sola (la marca de los datos: «version=N»), o null
++        internal static string YaReiniciadoPor()
++        {
++            try
++            {
++                string f = RocolaOs.Datos(ArchivoMarca);
++                if (!File.Exists(f)) return null;
++                foreach (string l in File.ReadAllLines(f))
++                    if (l.StartsWith("version=", StringComparison.Ordinal)) { string v = l.Substring(8).Trim(); return v.Length == 0 ? null : v; }
++            }
++            catch { }
++            return null;
++        }
++        // la marca se escribe ANTES de pedir el reinicio y de una pieza (archivo de paso y cambio de nombre: un apagon no la deja a medias); false si no se pudo
++        private static bool PonMarca(string version, DateTime ahora)
++        {
++            try
++            {
++                string f = RocolaOs.Datos(ArchivoMarca), n = f + ".n";
++                File.WriteAllText(n, "# reiniciada sola de madrugada para instalar un sistema nuevo: por cada sistema pendiente, UNA vez (si sigue pendiente, no se repite)\nversion=" + version
++                    + "\nhora=" + ahora.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "\n");
++                File.Move(n, f, true);
++                return true;
++            }
++            catch (Exception ex) { RocolaOs.Falla(Nombre, "escribir la marca del reinicio", ex); return false; }
++        }
++
++        // ================================================================== el latido
++        private static long libreDesdeMs = -1;       // (Environment.TickCount64 de cuando empezo a estar libre; -1: no lo esta)
++        private static string ultimoMotivo;          // (lo que dijo la ultima vez: para apuntarlo una vez, no cada segundo)
++        private static bool avisoSinLanzador;
++        internal static string UltimaDecision { get; private set; }
++        internal static int Reinicios;               // (pruebas) cuantas veces pidio reiniciar
++
++        internal static bool ConLanzador { get { try { return Environment.GetEnvironmentVariable("ROCOLA_LANZADOR") == "1"; } catch { return false; } } }
++        internal static int SegundosLibres
++        {
++            get
++            {
++                try { int n; string e = Environment.GetEnvironmentVariable("ROCOLA_ACTUALIZA_LIBRE_S"); if (!string.IsNullOrEmpty(e) && int.TryParse(e.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out n) && n <= 7200) return n; } catch { }
++                return SegundosLibresDeFabrica;
++            }
++        }
++        internal static double LibreSegundos(long ahoraMs) { return libreDesdeMs < 0 ? -1 : Math.Max(0, (ahoraMs - libreDesdeMs) / 1000.0); }
++        internal static bool Encendido { get { return RocolaOs.AjusteSiNo(ClaveActiva); } }
++
++        internal static void Late(Form1 r)
++        {
++            if (!RocolaOs.Activo) return;
++            long ahora = Environment.TickCount64;
++            // la cuenta de «libre sin parar» corre siempre (con el interruptor apagado tambien: se puede encender con la rocola ya libre)
++            bool libre = false;
++            try { libre = r.RocolaOsLibre(); } catch { }
++            if (!libre) libreDesdeMs = -1; else if (libreDesdeMs < 0) libreDesdeMs = ahora;
++            if (!Encendido) return;   // (sin leer nada mas: apagado no gasta ni un archivo)
++            // lo barato primero: mientras no lleve libre lo pedido, no se mira ni el archivo del sistema pendiente
++            int desde = RocolaOs.AjusteEntero(ClaveDesde), hasta = RocolaOs.AjusteEntero(ClaveHasta);
++            double libreSeg = LibreSegundos(ahora);
++            if (libreSeg < SegundosLibres) return;
++            DateTime hora = DateTime.Now;
++            string pendiente = Pendiente();
++            if (pendiente == null) { UltimaDecision = Veredicto.NoHayPendiente.ToString(); return; }
++            string ya = YaReiniciadoPor();
++            Veredicto v = Decide(true, pendiente, hora, libreSeg, ya, desde, hasta, SegundosLibres);
++            if (v != Veredicto.Reinicia) { Motivo(v, pendiente, hora, desde, hasta); return; }
++            Reinicia(pendiente, hora, libreSeg, desde, hasta);
++        }
++
++        private static void Motivo(Veredicto v, string pendiente, DateTime hora, int desde, int hasta)
++        {
++            // (se apunta una vez por cambio de motivo, y solo lo que vale la pena: con un sistema pendiente que no se reinicio por algo)
++            if (v == Veredicto.NoHayPendiente || v == Veredicto.Apagado) { UltimaDecision = v.ToString(); return; }
++            string m = v + "|" + pendiente;
++            UltimaDecision = v.ToString();
++            if (m == ultimoMotivo) return;
++            ultimoMotivo = m;
++            string texto = v == Veredicto.RelojMalo ? "el reloj dice " + hora.Year + ": no se reinicia hasta que tenga la hora buena"
++                : v == Veredicto.YaSeReinicioPorEste ? "ya se reinicio sola por el sistema " + pendiente + " y sigue pendiente: no se vuelve a intentar sola"
++                : v == Veredicto.FueraDeHorario ? "son las " + hora.ToString("HH:mm", CultureInfo.InvariantCulture) + ", fuera del horario (de las " + desde + " a las " + hasta + ")"
++                : v.ToString();
++            RocolaOs.Apunta(Nombre, "el sistema " + pendiente + " espera y la rocola esta libre, pero no se reinicia: " + texto);
++        }
++
++        [DllImport("libc", EntryPoint = "kill", SetLastError = true)] private static extern int Mata(int pid, int senal);
++        private static void Reinicia(string pendiente, DateTime hora, double libreSeg, int desde, int hasta)
++        {
++            string motivo = "sistema nuevo " + pendiente + " (de madrugada: libre " + (int)(libreSeg / 60) + " min, son las " + hora.ToString("HH:mm", CultureInfo.InvariantCulture) + ")";
++            if (!ConLanzador)
++            {
++                if (!avisoSinLanzador) { avisoSinLanzador = true; RocolaOs.Apunta(Nombre, "el sistema " + pendiente + " esperaba y era la hora, pero la rocola no corre bajo el lanzador (ROCOLA_LANZADOR): nadie reiniciaria el equipo"); }
++                UltimaDecision = "SinLanzador";
++                return;
++            }
++            // (1) la marca PRIMERO: si no se puede escribir, no se reinicia (sin ella, un sistema que no entra reiniciaria cada noche)
++            if (!PonMarca(pendiente, hora)) { UltimaDecision = "SinMarca"; return; }
++            // (2) el pedido para el lanzador, de una pieza
++            try { string f = ArchivoReinicio; File.WriteAllText(f + ".n", motivo + "\n"); File.Move(f + ".n", f, true); }
++            catch (Exception ex) { RocolaOs.Falla(Nombre, "dejar el pedido de reinicio", ex); UltimaDecision = "SinPedido"; return; }
++            Reinicios++; UltimaDecision = "Reinicia";
++            libreDesdeMs = -1; ultimoMotivo = null;
++            RocolaOs.Apunta(Nombre, "REINICIO DEL EQUIPO para instalar el " + motivo + ": se cierra la rocola en orden y el lanzador reinicia");
++            // (3) el cierre en orden que conserva el estado (SIGUSR1 a si misma, como RocolaOs.ReabreConservando pero SIN la marca de reabrir)
++            try { Mata(Environment.ProcessId, 10); } catch (Exception ex) { RocolaOs.Falla(Nombre, "SIGUSR1", ex); }
++        }
++
++        // lo que sube «Rocola en casa» con lo vivo: si hay un sistema esperando y si la rocola va a reiniciarse sola
++        internal static void Renglones(StringBuilder sb)
++        {
++            string p = Pendiente();
++            sb.Append("sistema_pendiente=").Append(p ?? "").Append('\n');
++            sb.Append("reinicio_madrugada=").Append(Encendido ? 1 : 0).Append('\n');
++            if (p != null) sb.Append("reinicio_madrugada_ya_hecho=").Append(YaReiniciadoPor() == p ? 1 : 0).Append('\n');
++        }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.ActualizaMadrugadaPrueba.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.ActualizaMadrugadaPrueba.cs
+new file mode 100644
+index 00000000..9df4ab41
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.ActualizaMadrugadaPrueba.cs
+@@ -0,0 +1,195 @@
++// LAS ORDENES DE PRUEBA DE «Fecha y hora» Y «REINICIAR SOLA DE MADRUGADA» (2-12-2026; RocolaOs.Hora.cs y RocolaOs.ActualizaMadrugada.cs):
++//   ROCOLA_OS=1 ROCOLA_DATOS=CARPETA ROCOLA_RUN=CARPETA2 ROCOLA_PANTALLA=fuera:64x64 rocola-xp --prueba-actualiza-madrugada
++//   ROCOLA_OS=1 ROCOLA_DATOS=CARPETA ROCOLA_RUN=CARPETA2 ROCOLA_PANTALLA=fuera:64x64 rocola-xp --prueba-hora
++// Cuentas, sin pantalla ni sonido. La de madrugada recorre la funcion pura Decide con muchos casos (3:59, 4:00, 8:59, 9:00, 29 y 30 minutos libres, apagado,
++// ya reiniciado por ese sistema, reloj en 2025, ventanas que cruzan la medianoche...) y lo que lee del sistema pendiente y de la marca de los datos. La de
++// la hora valida fechas (bisiestos, dias de cada mes, de 2026 a 2099), el salto del reloj, el origen de la hora y llama a un rocola-hora DE MENTIRA que la
++// propia orden pone delante en el PATH (nunca se cambia la hora de la maquina): comprueba los argumentos exactos que le llegan y que lo imposible ni siquiera
++// se llama. Y que, ante un salto del reloj, la rocola cuenta de nuevo su inactividad, se queda con el dia del negocio de la hora nueva y no pierde nada.
++// Hace falta ROCOLA_RUN (las marcas de /run van ahi: una carpeta de pruebas).
++using System;
++using System.Collections.Generic;
++using System.Globalization;
++using System.IO;
++using System.Runtime.CompilerServices;
++using System.Text;
++using System.Threading;
++
++namespace Rocola
++{
++    public partial class Form1
++    {
++        // el efecto de un salto del reloj en una rocola sin construir (Form1 vacio: lo que toca RocolaOsHoraSalto son tres campos y un guardado que aqui se salta)
++        internal static string RocolaOsHoraSaltoPrueba()
++        {
++            Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
++            DateTime ahora = DateTime.Now;
++            f.lastInput = ahora.AddDays(-400); f.searchLastActivity = ahora.AddDays(-400); f.stateDay = BusinessDay(ahora.AddDays(-400));
++            f.RocolaOsHoraSalto(400.0 * 86400, false);
++            bool toco = (DateTime.Now - f.lastInput).TotalSeconds < 5 && (DateTime.Now - f.searchLastActivity).TotalSeconds < 5;
++            bool dia = f.stateDay == BusinessDay(DateTime.Now);
++            bool nueve = (DateTime.Now - f.lastInput).TotalMinutes < DayResetIdleMins;   // (cuenta de nuevo sus 10 minutos: no esta «ociosa» por el salto)
++            return (toco ? "t" : "-") + (dia ? "d" : "-") + (nueve ? "n" : "-");
++        }
++    }
++
++    internal static class RocolaOsActualizaMadrugadaPrueba
++    {
++#pragma warning disable CA2255
++        [ModuleInitializer]
++#pragma warning restore CA2255
++        internal static void Registra()
++        {
++            RocolaOsOrdenes.Si("--prueba-actualiza-madrugada", a => Corre());
++            RocolaOsOrdenes.Si("--prueba-hora", a => CorreHora());
++        }
++
++        private static int bien, mal;
++        private static void Si(string que, bool ok) { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; }
++        private static int Cierra(string orden)
++        {
++            Console.WriteLine();
++            Console.WriteLine((mal == 0 ? "TODO BIEN: " : "FALLAN: ") + bien + " bien, " + mal + " mal (" + orden + ")");
++            return mal == 0 ? 0 : 1;
++        }
++        private static DateTime T(int h, int m) { return new DateTime(2026, 12, 5, h, m, 0); }
++        private static RocolaOsActualizaMadrugada.Veredicto D(bool enc, string pend, DateTime t, double libre, string ya, int d, int h, int pide)
++        { return RocolaOsActualizaMadrugada.Decide(enc, pend, t, libre, ya, d, h, pide); }
++        private static string Nombre(RocolaOsActualizaMadrugada.Veredicto v) { return v.ToString(); }
++
++        private static int Corre()
++        {
++            Si("Rocola OS encendido (hay que correr con ROCOLA_OS=1)", RocolaOs.Activo);
++            RocolaOsActualizaMadrugada.Veredicto R = RocolaOsActualizaMadrugada.Veredicto.Reinicia;
++            // ---- 1) la hora: de 4 a 9 (4:00 entra, 9:00 no)
++            Si("3:59 no: fuera de horario", D(true, "49", T(3, 59), 1800, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.FueraDeHorario);
++            Si("4:00 si", D(true, "49", T(4, 0), 1800, null, 4, 9, 1800) == R);
++            Si("6:30 si", D(true, "49", T(6, 30), 1800, null, 4, 9, 1800) == R);
++            Si("8:59 si", D(true, "49", T(8, 59), 1800, null, 4, 9, 1800) == R);
++            Si("9:00 no: la hora de «hasta» ya no entra", D(true, "49", T(9, 0), 1800, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.FueraDeHorario);
++            Si("12:00 y 23:30 y 0:10 no", D(true, "49", T(12, 0), 1800, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.FueraDeHorario
++                && D(true, "49", T(23, 30), 1800, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.FueraDeHorario && D(true, "49", T(0, 10), 1800, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.FueraDeHorario);
++            // ---- 2) cuanto lleva libre (media hora)
++            Si("29 min 59 s libre: todavia falta (1799 s)", D(true, "49", T(5, 0), 1799, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.FaltaLibre);
++            Si("29 minutos libre: falta", D(true, "49", T(5, 0), 29 * 60, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.FaltaLibre);
++            Si("30 minutos libre: si", D(true, "49", T(5, 0), 30 * 60, null, 4, 9, 1800) == R);
++            Si("2 horas libre: si", D(true, "49", T(5, 0), 7200, null, 4, 9, 1800) == R);
++            Si("no esta libre (alguien toco algo: -1): no", D(true, "49", T(5, 0), -1, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.NoEstaLibre);
++            Si("lo pedido cambia (ROCOLA_ACTUALIZA_LIBRE_S=60): con 59 s no, con 60 si", D(true, "49", T(5, 0), 59, null, 4, 9, 60) == RocolaOsActualizaMadrugada.Veredicto.FaltaLibre && D(true, "49", T(5, 0), 60, null, 4, 9, 60) == R);
++            // ---- 3) el interruptor y el sistema pendiente
++            Si("el interruptor apagado: nunca (aunque todo lo demas cuadre)", D(false, "49", T(5, 0), 7200, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.Apagado);
++            Si("sin sistema nuevo esperando: nada", D(true, null, T(5, 0), 7200, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.NoHayPendiente);
++            Si("apagado gana a todo (sin pendiente y fuera de hora: Apagado)", D(false, null, T(12, 0), -1, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.Apagado);
++            // ---- 4) una sola vez por sistema pendiente
++            Si("ya se reinicio por ESTE sistema (49): no se repite", D(true, "49", T(5, 0), 7200, "49", 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.YaSeReinicioPorEste);
++            Si("se reinicio por otro (48) y ahora espera el 50: si", D(true, "50", T(5, 0), 7200, "48", 4, 9, 1800) == R);
++            Si("un pendiente sin numero («?») reiniciado una vez tampoco se repite", D(true, "?", T(5, 0), 7200, "?", 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.YaSeReinicioPorEste);
++            // ---- 5) el reloj
++            Si("el reloj en 2025 (la hora no se sabe): nunca", D(true, "49", new DateTime(2025, 12, 5, 5, 0, 0), 7200, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.RelojMalo);
++            Si("el reloj en 2000 (una placa sin pila): nunca", D(true, "49", new DateTime(2000, 1, 1, 5, 0, 0), 7200, null, 4, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.RelojMalo);
++            Si("el reloj el 1-1-2026 a las 5: si (2026 ya vale)", D(true, "49", new DateTime(2026, 1, 1, 5, 0, 0), 7200, null, 4, 9, 1800) == R);
++            // ---- 6) las horas elegidas
++            Si("de 22 a 6 cruza la medianoche: 23:00, 0:30 y 5:59 si; 6:00 y 12:00 no",
++                D(true, "49", T(23, 0), 1800, null, 22, 6, 1800) == R && D(true, "49", T(0, 30), 1800, null, 22, 6, 1800) == R && D(true, "49", T(5, 59), 1800, null, 22, 6, 1800) == R
++                && D(true, "49", T(6, 0), 1800, null, 22, 6, 1800) != R && D(true, "49", T(12, 0), 1800, null, 22, 6, 1800) != R);
++            Si("de 0 a 24: a toda hora", D(true, "49", T(0, 0), 1800, null, 0, 24, 1800) == R && D(true, "49", T(12, 0), 1800, null, 0, 24, 1800) == R && D(true, "49", T(23, 59), 1800, null, 0, 24, 1800) == R);
++            Si("desde = hasta: nunca", D(true, "49", T(4, 0), 1800, null, 4, 4, 1800) == RocolaOsActualizaMadrugada.Veredicto.FueraDeHorario && D(true, "49", T(12, 0), 1800, null, 9, 9, 1800) == RocolaOsActualizaMadrugada.Veredicto.FueraDeHorario);
++            Si("EnHorario a mano: 4..9", RocolaOsActualizaMadrugada.EnHorario(4, 4, 9) && RocolaOsActualizaMadrugada.EnHorario(8, 4, 9) && !RocolaOsActualizaMadrugada.EnHorario(9, 4, 9) && !RocolaOsActualizaMadrugada.EnHorario(3, 4, 9));
++            // ---- 7) lo que lee del sistema: el sistema pendiente (/run/rocola-reinicio-sistema) y la marca de los datos
++            string run = null; try { run = Environment.GetEnvironmentVariable("ROCOLA_RUN"); } catch { }
++            if (string.IsNullOrEmpty(run) || !Directory.Exists(run)) { Si("ROCOLA_RUN no esta puesta: no se prueba lo que lee de /run", false); return Cierra("actualiza-madrugada"); }
++            string pf = RocolaOsActualizaMadrugada.ArchivoPendiente;
++            try { File.Delete(pf); } catch { }
++            Si("sin /run/rocola-reinicio-sistema: no hay pendiente", RocolaOsActualizaMadrugada.Pendiente() == null);
++            File.WriteAllText(pf, "49\n"); Si("«49» dentro: el pendiente es 49", RocolaOsActualizaMadrugada.Pendiente() == "49");
++            File.WriteAllText(pf, ""); Si("archivo vacio (un rocola-actualiza viejo, que solo lo tocaba): hay pendiente, sin numero («?»)", RocolaOsActualizaMadrugada.Pendiente() == "?");
++            File.WriteAllText(pf, "4;9 $(reboot)\n"); Si("lo raro se filtra a letras, cifras y . - _ (va a una marca y a la bitacora)", RocolaOsActualizaMadrugada.Pendiente() == "49reboot");
++            File.WriteAllText(pf, new string('7', 100) + "\n"); Si("un numero larguisimo se corta a 24", RocolaOsActualizaMadrugada.Pendiente().Length == 24);
++            File.Delete(pf);
++            string marca = RocolaOs.Datos(RocolaOsActualizaMadrugada.ArchivoMarca);
++            try { File.Delete(marca); } catch { }
++            Si("sin marca: no se ha reiniciado por ninguno", RocolaOsActualizaMadrugada.YaReiniciadoPor() == null);
++            File.WriteAllText(marca, "# algo\nversion=48\nhora=2026-12-01 05:00\n"); Si("la marca dice por que sistema ya se reinicio (48)", RocolaOsActualizaMadrugada.YaReiniciadoPor() == "48");
++            File.WriteAllText(marca, "version=\n"); Si("una marca sin version no cuenta", RocolaOsActualizaMadrugada.YaReiniciadoPor() == null);
++            try { File.Delete(marca); } catch { }
++            // ---- 8) las claves: de fabrica y lo que valen
++            RocolaOsClave act = RocolaOs.ClaveDe(RocolaOsActualizaMadrugada.ClaveActiva), de = RocolaOs.ClaveDe(RocolaOsActualizaMadrugada.ClaveDesde), ha = RocolaOs.ClaveDe(RocolaOsActualizaMadrugada.ClaveHasta);
++            Si("las tres claves estan declaradas (actualiza_madrugada=1, actualiza_desde=4, actualiza_hasta=9 de fabrica)", act != null && de != null && ha != null && act.DeFabrica == "1" && de.DeFabrica == "4" && ha.DeFabrica == "9");
++            Si("valen en vivo (sin reabrir) y piden 0-23 y 0-24", act.EnVivo && de.EnVivo && ha.EnVivo && de.Vale("23") && !de.Vale("24") && ha.Vale("24") && !ha.Vale("25") && !de.Vale("-1"));
++            Si("de fabrica el interruptor esta encendido y las horas son las pedidas (4 y 9)", RocolaOs.AjusteSiNo(RocolaOsActualizaMadrugada.ClaveActiva) && RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveDesde) == 4 && RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveHasta) == 9);
++            return Cierra("actualiza-madrugada");
++        }
++
++        // ------------------------------------------------------------------ --prueba-hora
++        private static int CorreHora()
++        {
++            Si("Rocola OS encendido (hay que correr con ROCOLA_OS=1)", RocolaOs.Activo);
++            // ---- 1) validar
++            Si("5 de diciembre de 2026 21:40 vale", RocolaOsHora.Valida(2026, 12, 5, 21, 40) == null);
++            Si("29-2-2028 vale (bisiesto) y 29-2-2026 no", RocolaOsHora.Valida(2028, 2, 29, 0, 0) == null && RocolaOsHora.Valida(2026, 2, 29, 0, 0) != null);
++            Si("2100 queda fuera (hasta 2099) y 2025 tambien (desde 2026)", RocolaOsHora.Valida(2100, 1, 1, 0, 0) != null && RocolaOsHora.Valida(2025, 12, 31, 23, 59) != null && RocolaOsHora.Valida(2099, 12, 31, 23, 59) == null && RocolaOsHora.Valida(2026, 1, 1, 0, 0) == null);
++            Si("abril tiene 30: el 31 no; mes 13 y mes 0 no; dia 0 no; hora 24 y minuto 60 no",
++                RocolaOsHora.Valida(2026, 4, 31, 0, 0) != null && RocolaOsHora.Valida(2026, 13, 1, 0, 0) != null && RocolaOsHora.Valida(2026, 0, 1, 0, 0) != null
++                && RocolaOsHora.Valida(2026, 5, 0, 0, 0) != null && RocolaOsHora.Valida(2026, 5, 1, 24, 0) != null && RocolaOsHora.Valida(2026, 5, 1, 0, 60) != null && RocolaOsHora.Valida(2026, 5, 1, -1, 0) != null);
++            bool dias = true; for (int m = 1; m <= 12; m++) { int esp = m == 2 ? 28 : (m == 4 || m == 6 || m == 9 || m == 11) ? 30 : 31; dias &= RocolaOsHora.DiasDelMes(2026, m) == esp; }
++            Si("los dias de cada mes de 2026 (y 29 en febrero de 2028)", dias && RocolaOsHora.DiasDelMes(2028, 2) == 29);
++            Si("el texto de la pregunta: «5 de diciembre de 2026 a las 21:40»", RocolaOsHora.TextoFecha(2026, 12, 5) == "5 de diciembre de 2026" && RocolaOsHora.TextoHora(21, 40) == "21:40" && RocolaOsHora.TextoHora(7, 5) == "07:05");
++            Si("los argumentos del guion: «2026-12-05» y «21:40» (con ceros)", RocolaOsHora.ArgFecha(2026, 12, 5) == "2026-12-05" && RocolaOsHora.ArgHora(21, 40) == "21:40" && RocolaOsHora.ArgFecha(2028, 2, 9) == "2028-02-09");
++            // ---- 2) el salto del reloj (pura)
++            DateTime u0 = new DateTime(2026, 12, 5, 12, 0, 0, DateTimeKind.Utc);
++            Si("sin salto: 5 s de reloj y 5 s de pared: 0", RocolaOsHora.Salto(1000, u0, 6000, u0.AddSeconds(5)) == 0);
++            Si("una correccion de 60 s (NTP fino): no cuenta (menos de 90 s)", RocolaOsHora.Salto(1000, u0, 6000, u0.AddSeconds(65)) == 0);
++            double a = RocolaOsHora.Salto(1000, u0, 6000, u0.AddDays(400).AddSeconds(5));
++            Si("la hora salto 400 dias hacia delante: ~34 560 000 s", Math.Abs(a - 400 * 86400.0) < 1);
++            double b = RocolaOsHora.Salto(1000, u0, 6000, u0.AddDays(-3).AddSeconds(5));
++            Si("la hora salto 3 dias hacia atras: ~-259 200 s", Math.Abs(b + 3 * 86400.0) < 1);
++            Si("una rocola que estuvo 10 minutos sin latir (tick y pared van parejos): no es salto", RocolaOsHora.Salto(0, u0, 600000, u0.AddMinutes(10)) == 0);
++            // ---- 3) lo que hace la rocola con un salto
++            string e = Form1.RocolaOsHoraSaltoPrueba();
++            Si("un salto de 400 dias: la inactividad se cuenta de nuevo (lastInput, searchLastActivity), el dia del negocio es el de la hora nueva y no queda «ociosa» [" + e + "]", e == "tdn");
++            // ---- 4) de donde vino la hora
++            string run = null; try { run = Environment.GetEnvironmentVariable("ROCOLA_RUN"); } catch { }
++            if (string.IsNullOrEmpty(run) || !Directory.Exists(run)) { Si("ROCOLA_RUN no esta puesta: no se prueba lo que lee de /run ni el guion", false); return Cierra("hora"); }
++            try { File.Delete(RocolaOsHora.MarcaInternet); File.Delete(RocolaOsHora.MarcaMano); } catch { }
++            Form1.UnicaLuz l; string o = RocolaOsHora.Origen(out l);
++            Si("sin marcas: «Todavía no se sabe…» (aviso)", o.StartsWith("Todavía no se sabe") && l == Form1.UnicaLuz.Aviso);
++            File.WriteAllText(RocolaOsHora.MarcaInternet, "");
++            o = RocolaOsHora.Origen(out l); Si("con la marca de internet: «La hora vino de internet.» (bien)", o == "La hora vino de internet." && l == Form1.UnicaLuz.Bien);
++            File.WriteAllText(RocolaOsHora.MarcaMano, "2026-12-05 21:40\n");
++            o = RocolaOsHora.Origen(out l); Si("con la de «a mano» tambien: gana la de a mano", o.StartsWith("La hora se puso a mano") && l == Form1.UnicaLuz.Aviso);
++            File.Delete(RocolaOsHora.MarcaInternet); File.Delete(RocolaOsHora.MarcaMano);
++            // ---- 5) el guion de mentira, por el PATH
++            string d = Path.Combine(run, "hora-falsa"); Directory.CreateDirectory(d);
++            string log = Path.Combine(d, "llamadas.txt"); try { File.Delete(log); } catch { }
++            string viejoPath = Environment.GetEnvironmentVariable("PATH") ?? "";
++            Environment.SetEnvironmentVariable("PATH", viejoPath);   // (el de antes: sin el guion de verdad, que aqui no esta en el PATH)
++            Si("sin guion en el PATH: «no se puede» con el motivo y el boton en gris", RocolaOsHora.NoSePuede() != null && RocolaOsHora.NoSePuede().Contains("rocola-hora") && !RocolaOsHora.PoneInternet() && !RocolaOsHora.PoneAMano(2026, 12, 5, 21, 40));
++            string guion = Path.Combine(d, "rocola-hora");
++            File.WriteAllText(guion, "#!/bin/sh\necho \"$#:$*\" >> \"" + log + "\"\n[ -f \"" + d + "/falla\" ] && { echo 'mal: no se pudo poner la hora del sistema'; exit 1; }\n[ \"$1\" = internet ] && { echo 'bien: la hora salio de internet: 2026-12-05 21:40'; exit 0; }\necho \"bien: la hora quedo en $2 $3\"\nexit 0\n");
++            try { File.SetUnixFileMode(guion, (UnixFileMode)0x1ED); } catch { }
++            Environment.SetEnvironmentVariable("PATH", d + ":" + viejoPath);
++            Si("con el guion en el PATH: se puede", RocolaOsHora.NoSePuede() == null && RocolaOsHora.Hay);
++            Si("una fecha imposible (31 de abril) ni se llama al guion", !RocolaOsHora.PoneAMano(2026, 4, 31, 12, 0) && !File.Exists(log));
++            Si("tampoco el 2025", !RocolaOsHora.PoneAMano(2025, 12, 5, 12, 0) && !File.Exists(log));
++            Si("poner a mano 5-12-2026 21:40: arranca", RocolaOsHora.PoneAMano(2026, 12, 5, 21, 40));
++            Si("mientras corre no deja lanzar otro", RocolaOsHora.Corriendo ? !RocolaOsHora.PoneInternet() : true);
++            Espera();
++            bool bien1; string m1 = RocolaOsHora.Mensaje(out bien1);
++            Console.WriteLine("      (el guion dijo: «" + m1 + "»; salio bien: " + bien1 + ")");
++            Si("le llegaron exactamente tres argumentos: «poner», «2026-12-05» y «21:40» (nada mas)", File.Exists(log) && File.ReadAllText(log).Trim() == "3:poner 2026-12-05 21:40");
++            Si("y dice «Listo: ahora son las 21:40 del 5 de diciembre de 2026.»", bien1 && m1 == "Listo: ahora son las 21:40 del 5 de diciembre de 2026.");
++            File.Delete(log);
++            Si("internet: arranca", RocolaOsHora.PoneInternet()); Espera();
++            string m2 = RocolaOsHora.Mensaje(out bien1);
++            Si("le llega solo «internet» y dice que salio de internet", File.ReadAllText(log).Trim() == "1:internet" && bien1 && m2.StartsWith("Listo: la hora salió de internet"));
++            File.Delete(log); File.WriteAllText(Path.Combine(d, "falla"), "");
++            Si("poner a mano con un guion que falla: arranca", RocolaOsHora.PoneAMano(2026, 12, 6, 10, 0)); Espera();
++            string m3 = RocolaOsHora.Mensaje(out bien1);
++            Si("y lo dice: «No se pudo poner la hora: no se pudo poner la hora del sistema.»", !bien1 && m3 == "No se pudo poner la hora: no se pudo poner la hora del sistema.");
++            Si("la rocola no se queda esperando: ya se puede lanzar otro", !RocolaOsHora.Corriendo);
++            Environment.SetEnvironmentVariable("PATH", viejoPath);
++            return Cierra("hora");
++        }
++        private static void Espera() { for (int i = 0; i < 100 && RocolaOsHora.Corriendo; i++) Thread.Sleep(100); Thread.Sleep(50); }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.Hora.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.Hora.cs
+new file mode 100644
+index 00000000..6fb14506
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.Hora.cs
+@@ -0,0 +1,215 @@
++// LA FECHA Y LA HORA DE LA ROCOLA (2-12-2026; mejora elegida por el dueno: «Poner la fecha y la hora a mano», REVISION_MEJORAS_2026-12-02.md §3 n.o 7).
++// Sin internet y con el reloj de la placa mal puesto (una placa sin pila arranca en el 2000) no habia forma de corregirlo, y de la hora cuelgan el modo
++// noche, las fiestas del cielo, la semana de «Lo mas pedido» y las caducidades. Ctrl+F3 -> Equipo -> «El sistema» -> «Fecha y hora» (RocolaOs.UnicaEquipoHora.cs)
++// dice la fecha y la hora de ahora y de donde vino, trae la hora de internet o la pone a mano. El cambio lo hace un guion del sistema,
++// /usr/bin/rocola-hora (BusyBox ash; ver su cabecera): «rocola-hora internet» y «rocola-hora poner AAAA-MM-DD HH:MM». Aqui se valida (la misma regla del guion,
++// que vuelve a validar: no se fia de nadie), se llama al guion POR SU NOMBRE (Process.Start busca en el PATH; sin interprete de ordenes de por medio, con
++// las cifras ya validadas como unicos argumentos) en un hilo de fondo (la hora de internet puede tardar 30 s) y se dice lo que paso.
++//
++// LO QUE PASA EN EL PROGRAMA CUANDO LA HORA SALTA (comprobado en el codigo de XP, Codigo/Form1.Datos.cs y Form1.Sonido.cs, 2-12-2026):
++//  - EL CAMBIO DE DIA DE XP (CheckBusinessDayReset, a las 7): compara BusinessDay(DateTime.Now) con stateDay y, si la rocola esta ociosa (sin musica ni cola y
++//    sin botones hace DayResetIdleMins = 10 minutos: DateTime.Now - lastInput), pone los CREDITOS en 0 y borra el estado. Un salto hacia adelante (el reloj
++//    de 2009 que se corrige a 2026) deja a DateTime.Now - lastInput en anos: la rocola «lleva ociosa» desde siempre y, si el dia del negocio cambio, se
++//    llevaba los creditos de inmediato aunque el dueno acabara de tocarla; hacia atras, lastInput > ahora lo arregla RelojAtras, pero stateDay seguia
++//    siendo el de «mañana». Tambien la restauracion tras un cierre (RestoreState) descarta el estado si el dia del negocio cambio y su «ts» tiene mas de 30
++//    minutos: tras un salto adelante, un reinicio de la rocola lo tiraria. La COLA no corre peligro (con cola no hay cambio de dia).
++//  - EL MODO NOCHE (AvanzaModoNoche): su avance y su rampa van por milisegundos de reloj (Environment.TickCount), no por la hora de la pared; solo la META
++//    sale de la hora (EsDeNocheAhora). Un salto hacia la noche arranca la bajada de una hora desde donde estaba; hacia el dia, la subida de 20 s. Nunca queda
++//    una rampa «a medias» sin avanzar: sigue sola hasta la meta de la hora nueva.
++//  - LA SEMANA DE «LO MAS PEDIDO» (RocolaOs.AtraccionSemanaLogica.cs): no borra dias por un reloj atrasado (paquete V, 2-12-2026) y la hora buena la deja como estaba.
++//  - LAS CADUCIDADES (clima, Spotify, caches): por antiguedad de archivo o de dato con el reloj; un salto las acorta o las alarga una vez, sin dejar nada roto.
++// LO QUE SE HACE (RocolaOsHoraSalto, desde el latido de RocolaOs.Vida.cs, con CUALQUIER salto del reloj de mas de 90 s: lo haga este mando, el NTP del
++// arranque o un cambio a mano desde la consola): lastInput y searchLastActivity pasan a «ahora» (la rocola cuenta de nuevo sus 10 minutos ociosa, y el cierre
++// por inactividad del buscador y de los discos tambien), stateDay se pone al dia del negocio de la hora nueva (un reloj corregido no es un dia nuevo: los
++// creditos que hay siguen siendo de esta noche; el cambio de dia de XP corre cuando se cruce de verdad el siguiente corte) y se escribe el estado de
++// creditos y cola otra vez (su «ts» ya es de la hora nueva: un cierre en orden y la rocola que vuelve lo restauran). No se toca nada mas.
++using System;
++using System.Diagnostics;
++using System.Globalization;
++using System.IO;
++using System.Text;
++using System.Threading;
++
++namespace Rocola
++{
++    public partial class Form1
++    {
++        // el salto del reloj: lo que cuenta la rocola para que nada se rompa (ver arriba). Desde el hilo de la pantalla.
++        internal void RocolaOsHoraSalto(double segundos, bool guardaEstado = true)
++        {
++            DateTime ahora = DateTime.Now;
++            lastInput = ahora; searchLastActivity = ahora;
++            stateDay = BusinessDay(ahora);
++            RocolaOs.Apunta(RocolaOsHora.Nombre, "el reloj salto " + (segundos >= 0 ? "+" : "") + ((long)segundos).ToString(CultureInfo.InvariantCulture) + " s: ahora son las "
++                + ahora.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " (la rocola cuenta de nuevo su inactividad y conserva creditos y cola)");
++            if (guardaEstado) { try { SaveState(); } catch { } }
++        }
++    }
++
++    internal static class RocolaOsHora
++    {
++        internal const string Nombre = "hora";
++        internal const string Guion = "rocola-hora";
++        internal const int AnoMin = 2026, AnoMax = 2099;
++        internal const double UmbralSaltoSegundos = 90;
++
++        private static readonly string[] meses = { "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre" };
++        internal static string NombreMes(int m) { return m >= 1 && m <= 12 ? meses[m - 1] : "?"; }
++        internal static int DiasDelMes(int a, int m)
++        {
++            if (m < 1 || m > 12) return 31;
++            return DateTime.DaysInMonth(Math.Max(1, Math.Min(9999, a)), m);
++        }
++
++        // null si la fecha y la hora valen; si no, por que (lo que dice el guion rocola-hora, en palabras del dueno)
++        internal static string Valida(int a, int m, int d, int h, int mi)
++        {
++            if (a < AnoMin || a > AnoMax) return "El año tiene que estar entre " + AnoMin + " y " + AnoMax + ".";
++            if (m < 1 || m > 12) return "El mes tiene que estar entre 1 y 12.";
++            int dm = DiasDelMes(a, m);
++            if (d < 1 || d > dm) return NombreMes(m).Substring(0, 1).ToUpperInvariant() + NombreMes(m).Substring(1) + " de " + a + " tiene " + dm + " días como mucho.";
++            if (h < 0 || h > 23) return "La hora tiene que estar entre 0 y 23.";
++            if (mi < 0 || mi > 59) return "Los minutos tienen que estar entre 0 y 59.";
++            return null;
++        }
++        // «5 de diciembre de 2026»
++        internal static string TextoFecha(int a, int m, int d) { return d.ToString(CultureInfo.InvariantCulture) + " de " + NombreMes(m) + " de " + a.ToString(CultureInfo.InvariantCulture); }
++        internal static string TextoHora(int h, int mi) { return h.ToString("00", CultureInfo.InvariantCulture) + ":" + mi.ToString("00", CultureInfo.InvariantCulture); }
++        internal static string TextoAhora(DateTime t) { return TextoFecha(t.Year, t.Month, t.Day) + ", " + TextoHora(t.Hour, t.Minute); }
++        // lo que le toca al guion: dos argumentos, AAAA-MM-DD y HH:MM (solo cifras: ya validadas)
++        internal static string ArgFecha(int a, int m, int d) { return a.ToString("0000", CultureInfo.InvariantCulture) + "-" + m.ToString("00", CultureInfo.InvariantCulture) + "-" + d.ToString("00", CultureInfo.InvariantCulture); }
++        internal static string ArgHora(int h, int mi) { return TextoHora(h, mi); }
++
++        // ================================================================== de donde vino la hora
++        internal static string MarcaInternet { get { return RocolaOs.Run("rocola-hora"); } }
++        internal static string MarcaMano { get { return RocolaOs.Run("rocola-hora-mano"); } }
++        // el renglon de «de donde vino» y su luz: la marca que deja el guion (y S99rocola y rocola-actualiza para internet)
++        internal static string Origen(out Form1.UnicaLuz luz)
++        {
++            luz = Form1.UnicaLuz.Aviso;
++            try
++            {
++                if (File.Exists(MarcaMano)) return "La hora se puso a mano. Si llega internet, se corrige sola.";
++                if (File.Exists(MarcaInternet)) { luz = Form1.UnicaLuz.Bien; return "La hora vino de internet."; }
++            }
++            catch { }
++            return "Todavía no se sabe si la hora es buena: viene del reloj de la placa.";
++        }
++
++        // ================================================================== llamar al guion
++        // ¿esta el guion en el PATH? (las pruebas ponen uno de mentira delante en el PATH)
++        internal static string RutaDelGuion()
++        {
++            try
++            {
++                string path = Environment.GetEnvironmentVariable("PATH") ?? "";
++                foreach (string d in path.Split(':'))
++                {
++                    if (d.Length == 0) continue;
++                    string f = Path.Combine(d, Guion);
++                    if (File.Exists(f)) return f;
++                }
++            }
++            catch { }
++            return null;
++        }
++        internal static bool Hay { get { return RutaDelGuion() != null; } }
++        private static int corriendo;
++        internal static bool Corriendo { get { return Volatile.Read(ref corriendo) != 0; } }
++        private static string mensaje; private static bool mensajeBien; private static long mensajeHastaMs;
++        internal static string Mensaje(out bool bien)
++        {
++            bien = mensajeBien;
++            return mensaje != null && Environment.TickCount64 < mensajeHastaMs ? mensaje : null;
++        }
++        internal static string QueHace { get; private set; }   // «Buscando la hora en internet…» mientras corre el guion
++        // por que no se puede usar (en gris), o null
++        internal static string NoSePuede()
++        {
++            if (!RocolaOs.Activo) return "Necesita Rocola OS encendido.";
++            if (!Hay) return "Falta el guion «rocola-hora» del sistema (hace falta una actualización del sistema).";
++            return null;
++        }
++
++        // «internet» o «poner» en un hilo de fondo; false si ya hay uno corriendo o no se puede. alTerminar (en ese hilo): lo que hay que decir y si salio bien.
++        internal static bool Corre(string[] args, string quehace, Func<bool, string, string> mensajeFinal, int topeMs)
++        {
++            string ruta = RutaDelGuion();
++            if (ruta == null || Interlocked.Exchange(ref corriendo, 1) != 0) return false;
++            QueHace = quehace; mensaje = null;
++            Thread h = new Thread(delegate ()
++            {
++                bool ok = false; string sale = "";
++                try
++                {
++                    ProcessStartInfo psi = new ProcessStartInfo(Guion) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };   // (por su nombre, por el PATH)
++                    foreach (string a in args) psi.ArgumentList.Add(a);
++                    using (Process p = Process.Start(psi))
++                    {
++                        if (p == null) sale = "no arranco";
++                        else
++                        {
++                            StringBuilder o = new StringBuilder();
++                            p.OutputDataReceived += delegate (object s, DataReceivedEventArgs e) { if (e.Data != null) lock (o) if (o.Length < 2000) o.AppendLine(e.Data); };
++                            p.ErrorDataReceived += delegate (object s, DataReceivedEventArgs e) { };
++                            p.BeginOutputReadLine(); p.BeginErrorReadLine();
++                            if (!p.WaitForExit(topeMs)) { try { p.Kill(true); } catch { } sale = "mal: no acabo a tiempo"; }
++                            else
++                            {
++                                p.WaitForExit();
++                                string t; lock (o) t = o.ToString();
++                                string ultima = "";
++                                foreach (string l in t.Split('\n')) if (l.Trim().Length > 0) ultima = l.Trim();
++                                sale = ultima;
++                                ok = p.ExitCode == 0 && ultima.StartsWith("bien:", StringComparison.Ordinal);
++                            }
++                        }
++                    }
++                }
++                catch (Exception ex) { sale = "mal: " + ex.Message; RocolaOs.Falla(Nombre, "llamar a rocola-hora", ex); }
++                Console.Error.WriteLine("DEBUG sale=[" + sale + "] ok=" + ok);
++                RocolaOs.Apunta(Nombre, "rocola-hora " + args[0] + (args.Length > 1 ? " " + args[1] + " " + args[2] : "") + ": " + (sale.Length > 160 ? sale.Substring(0, 160) : sale));
++                mensajeBien = ok; mensaje = mensajeFinal(ok, sale); mensajeHastaMs = Environment.TickCount64 + 20000;
++                QueHace = null;
++                Volatile.Write(ref corriendo, 0);
++            });
++            h.IsBackground = true; h.Name = "rocola-hora";
++            h.Start();
++            return true;
++        }
++
++        internal static bool PoneInternet()
++        {
++            return Corre(new[] { "internet" }, "Buscando la hora en internet…", (ok, sale) => ok
++                ? "Listo: la hora salió de internet (" + TextoAhora(DateTime.Now) + ")."
++                : "No se pudo traer la hora de internet. Revisa el cable o inténtalo más tarde.", 45000);
++        }
++        internal static bool PoneAMano(int a, int m, int d, int h, int mi)
++        {
++            if (Valida(a, m, d, h, mi) != null) return false;
++            return Corre(new[] { "poner", ArgFecha(a, m, d), ArgHora(h, mi) }, "Poniendo la hora…", (ok, sale) => ok
++                ? "Listo: ahora son las " + TextoHora(h, mi) + " del " + TextoFecha(a, m, d) + "."
++                : "No se pudo poner la hora" + (sale.StartsWith("mal: ", StringComparison.Ordinal) ? ": " + sale.Substring(5) + "." : "."), 20000);
++        }
++
++        // ================================================================== el salto del reloj (pura)
++        // los segundos que se movio la hora de la pared entre dos miradas, sacando lo que paso de verdad (el reloj de milisegundos no salta); 0 si menos de 90 s
++        internal static double Salto(long tickAntesMs, DateTime utcAntes, long tickAhoraMs, DateTime utcAhora)
++        {
++            double paso = (tickAhoraMs - tickAntesMs) / 1000.0;
++            double s = (utcAhora - utcAntes).TotalSeconds - paso;
++            return Math.Abs(s) >= UmbralSaltoSegundos ? s : 0;
++        }
++        private static long vistoTick = -1; private static DateTime vistoUtc;
++        // desde el latido de 1 s: si el reloj de la pared salto, avisa a la rocola (una vez por salto)
++        internal static void Mira(Form1 r)
++        {
++            long t = Environment.TickCount64; DateTime u = DateTime.UtcNow;
++            long t0 = vistoTick; DateTime u0 = vistoUtc;
++            vistoTick = t; vistoUtc = u;
++            if (t0 < 0) return;
++            double s = Salto(t0, u0, t, u);
++            if (s != 0) r.RocolaOsHoraSalto(s);
++        }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaEquipo.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaEquipo.cs
+index 984f0a30..4f8077a9 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaEquipo.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaEquipo.cs
+@@ -1,9 +1,11 @@
+-// ROCOLA OS (ventana unica de ajustes): LA SECCION «EQUIPO» (la maqueta, S[6]; REDISENO_AJUSTES/PROPUESTA.md). Dos pestanas:
++// ROCOLA OS (ventana unica de ajustes): LA SECCION «EQUIPO» (la maqueta, S[6]; REDISENO_AJUSTES/PROPUESTA.md). Tres pestanas (la tercera, 2-12-2026, «El sistema»; las dos primeras son las de abajo):
+ //   EL MONITOR  (sale de Ctrl+F4 > Pantalla, RocolaOs.VentanaPantalla.cs y rocola_pantalla.txt): «Resolucion» (el tamano y los hercios que da el monitor
+ //     por KMS; «Probar 15 segundos» con su «¿Se ve bien?» y la vuelta sola a la de antes; «Volver a lo automatico») y «Colores del monitor» (brillo,
+ //     contraste, gamma, temperatura y saturacion; la saturacion en gris sin CTM; «Colores de fabrica»). TODA la seguridad de hoy se conserva: la prueba
+ //     de 15 s, un modo malo vuelve a lo automatico (lo hace la funcion «pantalla»), los colores se ponen al instante (uno cada 50 ms) y se guardan al dejarlos
+ //     quietos medio segundo y al cerrar. Si hay mas de tres tamanos, «Mas tamanos…» abre la hoja «Elegir el tamano».
++//   EL SISTEMA  (2-12-2026) «Fecha y hora» (la de ahora, de donde vino, la de internet o a mano) y «Actualizaciones» (reiniciar sola de madrugada para instalar un
++//     sistema nuevo): RocolaOs.UnicaEquipoHora.cs. Y en «La rocola», «Reabrir la rocola ahora».
+ //   LA ROCOLA   «Calidad de la imagen» (UNA eleccion Alta / Media / Baja / Ligera = AplicaPresetGrafico de Ctrl+F3 > Imagen: Alto, Medio, Bajo y Performance),
+ //     la recomendacion de la ultima medida y «Medir este equipo» / «Diagnostico completo» (como hoy: la ventana se cierra, se mide con la pantalla libre y
+ //     VUELVE esta misma ventana, en esta pestana); «Tipo de disco» (disco=); «Estado» (sonido, internet, Spotify, clima y sistema, con luz); y «Dejar todo
+@@ -41,10 +43,10 @@ namespace Rocola
+             {
+                 Id = "equipo", Nombre = "Equipo", Orden = 70, Color = unicaEqRosa,
+                 Subtitulo = "El monitor, el rendimiento y el estado de la rocola.",
+-                Pestanas = new[] { "El monitor", "La rocola" },
+-                Hojas = new[] { "tamano" },
+-                Tarjetas = (f, u, p) => p == 0 ? f.UnicaMonitorTarjetas(u) : f.UnicaRocolaTarjetas(u),
+-                Hoja = (f, u, n) => n == "tamano" ? f.UnicaMonitorHojaTamano(u) : null,
++                Pestanas = new[] { "El monitor", "La rocola", "El sistema" },   // (2-12-2026) «El sistema»: la fecha y la hora y las actualizaciones de madrugada (RocolaOs.UnicaEquipoHora.cs)
++                Hojas = new[] { "tamano", "hora" },
++                Tarjetas = (f, u, p) => p == 0 ? f.UnicaMonitorTarjetas(u) : p == 1 ? f.UnicaRocolaTarjetas(u) : f.UnicaSistemaTarjetas(u),
++                Hoja = (f, u, n) => n == "tamano" ? f.UnicaMonitorHojaTamano(u) : n == "hora" ? f.UnicaHoraHoja(u) : null,
+                 AlCerrar = f => f.UnicaEquipoAlCerrar(),
+             });
+         }
+@@ -408,6 +410,7 @@ namespace Rocola
+                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoSpotify(out l); }, () => { UnicaLuz l; UnicaEstadoSpotify(out l); return l; }),
+                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoClima(out l); }, () => { UnicaLuz l; UnicaEstadoClima(out l); return l; }),
+                     UnicaFilas.Texto(() => UnicaEstadoSistema())),
++                f.UnicaTarjetaReabrir(u),   // (2-12-2026) «Reabrir la rocola ahora»
+                 UnicaTarjeta.Nueva("VOLVER A EMPEZAR", unicaEqRosa, 1,
+                     UnicaFilas.Botones(UnicaFilas.Boton("Dejar todo como de fábrica…", () => f.UnicaDejaDeFabrica(u))),
+                     UnicaFilas.Texto(() => "Pregunta antes. No toca tu música, los créditos ni lo que la rocola ha aprendido."),
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaEquipoHora.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaEquipoHora.cs
+new file mode 100644
+index 00000000..65e31098
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaEquipoHora.cs
+@@ -0,0 +1,131 @@
++// ROCOLA OS (ventana unica de ajustes, 2-12-2026): LO QUE SE AGREGA A «EQUIPO» DE LAS MEJORAS ELEGIDAS POR EL DUENO (REVISION_MEJORAS_2026-12-02.md §3 n.os 3, 4 y 7):
++//   «La rocola»  -> la tarjeta REABRIR LA ROCOLA: el boton «Reabrir la rocola ahora» (con su pregunta antes), que cierra la rocola en orden y la vuelve a abrir
++//                   conservando creditos, cola y lo que suena (RocolaOs.ReabreConservando: la marca del lanzador y SIGUSR1; solo con el lanzador de Rocola OS)
++//   «El sistema» -> FECHA Y HORA (la de ahora, de donde vino, «Poner la hora de internet ahora» y «Poner a mano…», que abre la hojita «Poner a mano») y
++//                   ACTUALIZACIONES (el interruptor «Instalar las actualizaciones de madrugada» y el aviso de que hay un sistema nuevo esperando)
++// La hojita «Poner a mano»: el ano, el mes, el dia, la hora y los minutos con los deslizadores de siempre (el teclado -flechas-, el raton y los botones de la
++// rocola, que son teclas, los mueven igual que a los demas); el dia nunca pasa de los del mes (con anos bisiestos) ni el ano baja de 2026; lo que se va a poner
++// se dice con palabras («5 de diciembre de 2026 a las 21:40») y «Poner esta fecha y hora…» PREGUNTA antes («¿Poner el 5 de diciembre de 2026 a las 21:40?»).
++// El cambio lo hace el guion del sistema rocola-hora (RocolaOs.Hora.cs). Sin Rocola OS o sin el guion: en gris con el motivo.
++using System;
++using System.Drawing;
++using System.Globalization;
++
++namespace Rocola
++{
++    public partial class Form1
++    {
++        // ================================================================== REABRIR LA ROCOLA (Equipo > La rocola)
++        private static string UnicaReabrirNoSePuede()
++        {
++            if (!RocolaOs.Activo) return "Necesita Rocola OS encendido.";
++            if (!RocolaOsActualizaMadrugada.ConLanzador) return "Solo con el lanzador de Rocola OS: aquí nadie volvería a abrir la rocola.";
++            return null;
++        }
++        private UnicaTarjeta UnicaTarjetaReabrir(UnicaCtx u)
++        {
++            return UnicaTarjeta.Nueva("REABRIR LA ROCOLA", unicaEqLila, 1,
++                UnicaFilas.Botones(UnicaFilas.Boton("Reabrir la rocola ahora", () => UnicaReabreAhora(u), () => UnicaReabrirNoSePuede() != null)),
++                UnicaFilas.Texto(() => "Se cierra y vuelve en unos segundos. Conserva los créditos, la cola y lo que suena."),
++                UnicaAviso(() => UnicaReabrirNoSePuede()));
++        }
++        private void UnicaReabreAhora(UnicaCtx u)
++        {
++            if (UnicaReabrirNoSePuede() != null) return;
++            if (!RocolaOsConfirma(UnicaVentanaCtx(u), "¿Reabrir la rocola ahora?",
++                "Se cierra y vuelve en unos segundos.\nConserva los créditos, la cola y lo que suena.\nSirve para que valgan los ajustes que dicen «vale al reabrir la rocola».",
++                "Sí, reabrir")) return;
++            RocolaOs.Apunta("ventana-unica", "«Reabrir la rocola ahora» (Ctrl+F3 -> Equipo): se reabre conservando creditos, cola y lo que suena");
++            try { if (u.Dlg != null) u.Dlg.Close(); } catch { }   // (la ventana se cierra primero, como al elegir otra salida de sonido)
++            RocolaOs.ReabreConservando("Reabrir la rocola ahora (Ctrl+F3 -> Equipo)");
++        }
++
++        // ================================================================== EL SISTEMA (Equipo > El sistema)
++        private UnicaTarjeta[] UnicaSistemaTarjetas(UnicaCtx u)
++        {
++            Func<string> sinHora = () => RocolaOsHora.NoSePuede();
++            Func<bool> grisHora = () => sinHora() != null || RocolaOsHora.Corriendo;
++            int desde = RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveDesde), hasta = RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveHasta);
++            return new[]
++            {
++                UnicaTarjeta.Nueva("FECHA Y HORA", unicaEqAzul, 0,
++                    UnicaFilas.Texto(() => "Ahora: " + RocolaOsHora.TextoAhora(DateTime.Now) + "."),
++                    UnicaFilas.Texto(() => { UnicaLuz l; return RocolaOsHora.Origen(out l); }, () => { UnicaLuz l; RocolaOsHora.Origen(out l); return l; }),
++                    UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsHora.Corriendo && RocolaOsHora.QueHace != null ? RocolaOsHora.QueHace : "Poner la hora de internet ahora",
++                        () => { RocolaOsHora.PoneInternet(); }, grisHora)),
++                    UnicaFilas.Botones(UnicaFilas.Boton("Poner a mano…", () => { UnicaHoraInicia(); u.Abre("hora"); }, grisHora)),
++                    UnicaAviso(() => { bool b; string m = RocolaOsHora.Mensaje(out b); return m ?? sinHora(); }, () => { bool b; RocolaOsHora.Mensaje(out b); return b; })),
++                UnicaTarjeta.Nueva("ACTUALIZACIONES", unicaEqOro, 1,
++                    UnicaFilas.Interruptor("Instalar las actualizaciones de madrugada",
++                        "Si hay un sistema nuevo y la rocola lleva media hora libre, se reinicia sola entre las " + desde + " y las " + hasta + ".",
++                        () => RocolaOs.AjusteSiNo(RocolaOsActualizaMadrugada.ClaveActiva), v => RocolaOs.PonAjuste(RocolaOsActualizaMadrugada.ClaveActiva, v ? "1" : "0"),
++                        fabrica: UnicaB.Fab(RocolaOsActualizaMadrugada.ClaveActiva), clave: RocolaOsActualizaMadrugada.ClaveActiva, nuevo: true),
++                    UnicaAviso(() => RocolaOsActualizaMadrugada.Pendiente() == null ? null
++                        : RocolaOsActualizaMadrugada.YaReiniciadoPor() == RocolaOsActualizaMadrugada.Pendiente()
++                            ? "Hay un sistema nuevo esperando: entra al reiniciar. Ya se reinició sola por él y no se repite."
++                            : "Hay un sistema nuevo esperando: entra al reiniciar."),
++                    UnicaFilas.Texto(() => RocolaOsActualizaMadrugada.Pendiente() == null ? "No hay ningún sistema nuevo esperando." : "Si no se reinicia sola, entra la próxima vez que se prenda.")),
++            };
++        }
++
++        // ================================================================== LA HOJITA «PONER A MANO»
++        // lo que se esta eligiendo (se arma con la fecha y la hora de ahora cada vez que se abre la hojita)
++        private static int unicaHoraA = 2026, unicaHoraM = 1, unicaHoraD = 1, unicaHoraH = 0, unicaHoraMi = 0;
++        internal static void UnicaHoraInicia()
++        {
++            DateTime t = DateTime.Now;
++            unicaHoraA = Math.Max(RocolaOsHora.AnoMin, Math.Min(RocolaOsHora.AnoMax, t.Year));
++            unicaHoraM = t.Month; unicaHoraD = t.Day; unicaHoraH = t.Hour; unicaHoraMi = t.Minute;
++            UnicaHoraAcota();
++        }
++        private static void UnicaHoraAcota()
++        {
++            unicaHoraA = Math.Max(RocolaOsHora.AnoMin, Math.Min(RocolaOsHora.AnoMax, unicaHoraA));
++            unicaHoraM = Math.Max(1, Math.Min(12, unicaHoraM));
++            unicaHoraD = Math.Max(1, Math.Min(RocolaOsHora.DiasDelMes(unicaHoraA, unicaHoraM), unicaHoraD));
++            unicaHoraH = Math.Max(0, Math.Min(23, unicaHoraH));
++            unicaHoraMi = Math.Max(0, Math.Min(59, unicaHoraMi));
++        }
++        private static string UnicaHoraTexto()
++        {
++            return RocolaOsHora.TextoFecha(unicaHoraA, unicaHoraM, unicaHoraD) + " a las " + RocolaOsHora.TextoHora(unicaHoraH, unicaHoraMi);
++        }
++
++        private UnicaHoja UnicaHoraHoja(UnicaCtx u)
++        {
++            return new UnicaHoja
++            {
++                Titulo = "Poner a mano",
++                Subtitulo = "Elige la fecha y la hora con las flechas o el ratón. Antes de poner nada, la rocola pregunta.",
++                Tarjetas = new[]
++                {
++                    UnicaTarjeta.Nueva("FECHA Y HORA", unicaEqAzul, -1,
++                        UnicaFilas.Deslizador("Año", null, RocolaOsHora.AnoMin, RocolaOsHora.AnoMax, () => unicaHoraA, v => { unicaHoraA = v; UnicaHoraAcota(); },
++                            v => v.ToString(CultureInfo.InvariantCulture), noDeFabrica: true, compacto: true),
++                        UnicaFilas.Deslizador("Mes", null, 1, 12, () => unicaHoraM, v => { unicaHoraM = v; UnicaHoraAcota(); }, v => RocolaOsHora.NombreMes(v), noDeFabrica: true, compacto: true),
++                        UnicaFilas.Deslizador("Día", null, 1, 31, () => unicaHoraD, v => { unicaHoraD = v; UnicaHoraAcota(); }, v => v.ToString(CultureInfo.InvariantCulture),
++                            noDeFabrica: true, compacto: true, maxFn: () => RocolaOsHora.DiasDelMes(unicaHoraA, unicaHoraM)),
++                        UnicaFilas.Deslizador("Hora", null, 0, 23, () => unicaHoraH, v => { unicaHoraH = v; UnicaHoraAcota(); }, v => v.ToString("00", CultureInfo.InvariantCulture), noDeFabrica: true, compacto: true),
++                        UnicaFilas.Deslizador("Minuto", null, 0, 59, () => unicaHoraMi, v => { unicaHoraMi = v; UnicaHoraAcota(); }, v => v.ToString("00", CultureInfo.InvariantCulture), noDeFabrica: true, compacto: true),
++                        UnicaFilas.Texto(() => "Vas a poner: " + UnicaHoraTexto() + "."),
++                        UnicaAviso(() => RocolaOsHora.NoSePuede()),
++                        UnicaFilas.Botones(
++                            UnicaFilas.Boton("Poner esta fecha y hora…", () => UnicaHoraPon(u), () => RocolaOsHora.NoSePuede() != null || RocolaOsHora.Corriendo),
++                            UnicaFilas.Boton("Cancelar", () => u.Vuelve()))),
++                },
++            };
++        }
++        private void UnicaHoraPon(UnicaCtx u)
++        {
++            UnicaHoraAcota();
++            string mal = RocolaOsHora.Valida(unicaHoraA, unicaHoraM, unicaHoraD, unicaHoraH, unicaHoraMi);
++            if (mal != null) return;   // (los deslizadores no dejan llegar aqui con una fecha imposible; por si acaso, no se hace nada)
++            if (!RocolaOsConfirma(UnicaVentanaCtx(u), "¿Poner el " + RocolaOsHora.TextoFecha(unicaHoraA, unicaHoraM, unicaHoraD) + " a las " + RocolaOsHora.TextoHora(unicaHoraH, unicaHoraMi) + "?",
++                "La fecha y la hora de la rocola cambian ahora, y quedan guardadas en el reloj del equipo.\nLos créditos y la cola no se tocan.", "Sí, poner")) return;
++            RocolaOs.Apunta("ventana-unica", "poner la hora a mano: " + RocolaOsHora.ArgFecha(unicaHoraA, unicaHoraM, unicaHoraD) + " " + RocolaOsHora.ArgHora(unicaHoraH, unicaHoraMi));
++            RocolaOsHora.PoneAMano(unicaHoraA, unicaHoraM, unicaHoraD, unicaHoraH, unicaHoraMi);
++            u.Cambio();
++            u.Vuelve();   // (de vuelta en «El sistema»: ahi se ve el «Poniendo la hora…» y luego el «Listo»)
++        }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.Vida.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.Vida.cs
+index d757b57b..6635bff0 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.Vida.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.Vida.cs
+@@ -24,7 +24,8 @@
+ //        pantalla=<ancho>x<alto>        la medida de la pantalla de la rocola (la lee rocola-pantalla)
+ //        ultimo_boton_min=<n>           minutos desde que alguien toco algo
+ //        libre=1|0                      la misma regla que XP usa para cambiar de dia (CheckBusinessDayReset): sin musica, sin cola, creditos
+-//                                       en 0 y 10 minutos sin botones; ademas, sin la ventana de ajustes ni un diagnostico en marcha
++//                                       en 0 y 10 minutos sin botones; ademas, sin la ventana de ajustes, un diagnostico ni una medida del
++//                                       convertidor en marcha (2-12-2026: tambien lo mira el reinicio solo de madrugada, RocolaOs.ActualizaMadrugada.cs)
+ //      y detras los renglones de cada funcion encendida (RocolaOs.RenglonesVivos: «nombre=...»), que hasta hoy se calculaban y se tiraban.
+ //      Nada de llaves ni de la cuenta de Spotify: lo de cada funcion es contadores y estados (la prueba lo mira).
+ //
+@@ -76,6 +77,7 @@ namespace Rocola
+         {
+             if (nowPlaying != null || queue.Count > 0 || credits > 0) return false;
+             if (ajustesAbiertos || diagEnMarcha) return false;
++            if (SalidaNuevaMide.Midiendo) return false;   // (2-12-2026) una medida del convertidor o de la placa en marcha tambien ocupa la rocola: no se reinicia (sola, de madrugada) ni se corre el diagnostico encima
+             return (DateTime.Now - lastInput).TotalMinutes >= RocolaOsVida.MinutosLibre(DayResetIdleMins);
+         }
+ 
+@@ -206,6 +208,7 @@ namespace Rocola
+             if (!RocolaOs.Activo) return;
+             long ahora = Environment.TickCount64;
+             if (arranqueMs < 0) arranqueMs = ahora;
++            try { RocolaOsHora.Mira(r); } catch (Exception ex) { RocolaOs.Falla(Nombre, "mirar si el reloj salto", ex); }   // (2-12-2026) si la hora salto (NTP, a mano), la rocola cuenta de nuevo su inactividad y conserva creditos y cola (RocolaOs.Hora.cs)
+             try { AtiendeAjuste(); } catch (Exception ex) { RocolaOs.Falla(Nombre, "la orden ajuste", ex); }
+             try { AtiendeDiagnostico(r); } catch (Exception ex) { RocolaOs.Falla(Nombre, "el diagnostico pedido", ex); }
+             string firma = r.RocolaOsVidaFirma();
+-- 
+2.43.0
+

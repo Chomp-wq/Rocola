@@ -1,0 +1,520 @@
+From 31d247d6e6f1f560b30c3eecc0448159ffe84dee Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 18:39:06 +0000
+Subject: [PATCH 1/3] Modo noche con otro horario viernes y sabado (U2, numero
+ 6 de la lista del dueno)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Claves noche_finde (0 de fabrica = como hoy), noche_finde_desde(_min) (23:30) y noche_finde_madrugada (2). La noche del viernes va de mediodia a mediodia; la cuenta es una funcion pura (RocolaOsNocheHorario) con su orden --prueba-noche-finde (46 comprobaciones, cada minuto de 14 dias igual que antes con el horario apagado). Dos enchufes: g235 (ya estaba) y g710 nuevo para EsMadrugada. En Ctrl+F3 -> Sonido el interruptor junto a «Empieza a las» y las horas en la hoja «Graves y madrugada».
+
+Claude-Session: https://claude.ai/code/session_014BuYFXDLfcMFd7iwTXrf1P
+---
+ sistema/rocola/Xp/Codigo/Form1.Sonido.cs      |   2 +-
+ sistema/rocola/Xp/RocolaOs/GANCHOS.tsv        |   1 +
+ .../rocola/Xp/RocolaOs/RocolaOs.Noche2230.cs  |  19 +-
+ .../rocola/Xp/RocolaOs/RocolaOs.NocheFinde.cs | 118 ++++++++++
+ .../Xp/RocolaOs/RocolaOs.NocheFindePrueba.cs  | 206 ++++++++++++++++++
+ .../Xp/RocolaOs/RocolaOs.UnicaSonido.cs       |  47 ++++
+ .../RocolaOs/RocolaOs.UnicaVentanaPrueba.cs   |   4 +-
+ 7 files changed, 387 insertions(+), 10 deletions(-)
+ create mode 100644 sistema/rocola/Xp/RocolaOs/RocolaOs.NocheFinde.cs
+ create mode 100644 sistema/rocola/Xp/RocolaOs/RocolaOs.NocheFindePrueba.cs
+
+diff --git a/sistema/rocola/Xp/Codigo/Form1.Sonido.cs b/sistema/rocola/Xp/Codigo/Form1.Sonido.cs
+index e620d8d6..d5225906 100644
+--- a/sistema/rocola/Xp/Codigo/Form1.Sonido.cs
++++ b/sistema/rocola/Xp/Codigo/Form1.Sonido.cs
+@@ -113,7 +113,7 @@ namespace Rocola
+             return h >= a || h < b;                // el que cruza la medianoche
+         }
+         // NV4: la madrugada, de noche_madrugada_desde= a noche_hasta= (la 1 a las 7) y siempre dentro de la noche.
+-        private static bool EsMadrugada(DateTime t) { return EsDeNoche(t) && EnRango(t.Hour, nocheMadDesde, nocheHasta); }
++        private static bool EsMadrugada(DateTime t) { return EsDeNoche(t) && EnRango(t.Hour, RocolaOsMadrugadaDesde(t, nocheMadDesde), nocheHasta); }   // ROCOLA OS g710: (XP) private static bool EsMadrugada(DateTime t) { return EsDeNoche(t) && EnRango(t.Hour, nocheMadDesde, nocheHasta); } — con «Otro horario viernes y sabado» (noche_finde=1) la madrugada de esas noches empieza a la hora de noche_finde_madrugada (RocolaOs/RocolaOs.NocheFinde.cs); sin Rocola OS o con el horario apagado, la de siempre
+         private bool ProbandoNoche { get { return nochePruebaHasta != 0 && unchecked(Environment.TickCount - nochePruebaHasta) < 0; } }
+         // A donde TIENE que llegar la rampa: 1 de dia; de noche (o probando), lo que diga el deslizador.
+         // (la hora se mira una vez por segundo, no en cada vuelta del temporizador de animacion)
+diff --git a/sistema/rocola/Xp/RocolaOs/GANCHOS.tsv b/sistema/rocola/Xp/RocolaOs/GANCHOS.tsv
+index abc98a63..931e5940 100644
+--- a/sistema/rocola/Xp/RocolaOs/GANCHOS.tsv
++++ b/sistema/rocola/Xp/RocolaOs/GANCHOS.tsv
+@@ -89,6 +89,7 @@ g223	Codigo/CaratulasAdaptativas.cs	333	        { return gpuEnabled ? Math.Max(1
+ g224	Codigo/Form1.Portadas.cs	543	                        if (gpuEnabled) thumb = DecodeCoverForPublication(key, identidadAntes, out miniaturaParaGuardar);	                        if (gpuEnabled) thumb = RocolaOsDecodificaPortada(key, identidadAntes, out miniaturaParaGuardar);   // ROCOLA OS g224: (XP) if (gpuEnabled) thumb = DecodeCoverForPublication(key, identidadAntes, out miniaturaParaGuardar); — con Rocola OS y portadas_dos_lectores=1, abre el segundo lector si la portada es de la original y lo que se ve tiene mas esperando, y el lector que pasa de los de XP decodifica a nice 19 (RocolaOs/RocolaOs.Caratulas.cs); si no, DecodeCoverForPublication como siempre
+ g230	Codigo/Form1.Ajustes.cs	365	            if (last != null && string.Equals(last.PathKey(), it.PathKey(), StringComparison.OrdinalIgnoreCase)) return AddResult.Repeat;	            if (last != null && (string.Equals(last.PathKey(), it.PathKey(), StringComparison.OrdinalIgnoreCase) || RocolaOsMismaCancion(last, it))) return AddResult.Repeat;   // ROCOLA OS g230: (XP) if (last != null && string.Equals(last.PathKey(), it.PathKey(), StringComparison.OrdinalIgnoreCase)) return AddResult.Repeat; — con el modo Spotify, una de Spotify y una tuya que son la misma grabacion cuentan como la misma (RocolaOs/RocolaOs.SpotifyRepetida.cs); sin el modo, false
+ g235	Codigo/Form1.Sonido.cs	108	        private static bool EsDeNoche(DateTime t) { return EnRango(t.Hour, nocheDesde, nocheHasta); }	        private static bool EsDeNoche(DateTime t) { return RocolaOsNocheEnRango(t, nocheDesde, nocheHasta) ?? EnRango(t.Hour, nocheDesde, nocheHasta); }   // ROCOLA OS g235: (XP) private static bool EsDeNoche(DateTime t) { return EnRango(t.Hour, nocheDesde, nocheHasta); } — con Rocola OS la noche empieza a los minutos de noche_desde_min= (30 de fabrica: 22:30, y con la bajada de una hora llega a su nivel a las 23:30; RocolaOs/RocolaOs.Noche2230.cs); sin Rocola OS, null: lo de XP
++g710	Codigo/Form1.Sonido.cs	116	        private static bool EsMadrugada(DateTime t) { return EsDeNoche(t) && EnRango(t.Hour, nocheMadDesde, nocheHasta); }	        private static bool EsMadrugada(DateTime t) { return EsDeNoche(t) && EnRango(t.Hour, RocolaOsMadrugadaDesde(t, nocheMadDesde), nocheHasta); }   // ROCOLA OS g710: (XP) private static bool EsMadrugada(DateTime t) { return EsDeNoche(t) && EnRango(t.Hour, nocheMadDesde, nocheHasta); } — con «Otro horario viernes y sabado» (noche_finde=1) la madrugada de esas noches empieza a la hora de noche_finde_madrugada (RocolaOs/RocolaOs.NocheFinde.cs); sin Rocola OS o con el horario apagado, la de siempre
+ g240	Codigo/Form1.Vistas.cs	594	                if (w < 4 || h < 4 || n == 0) return;	                if (w < 4 || h < 4 || n == 0 || RocolaOsParedLetrero(Current, g, ajuste, copia, medio, w, h)) return;   // ROCOLA OS g240: (XP) if (w < 4 || h < 4 || n == 0) return; — en una pared del buscador (Spotify) no va el abecedario: el letrero «REGRESAR AL BUSCADOR» con el boton rojo (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)
+ g241	Codigo/Form1.Vistas.cs	542	                if (Available == null || !Available.Contains(TopMark)) return false;	                if (Available == null || !Available.Contains(TopMark) || RocolaOsParedSinLetras(Current)) return false;   // ROCOLA OS g241: (XP) if (Available == null || !Available.Contains(TopMark)) return false; — en una pared del buscador no hay barra: ni el dorado de TOP (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)
+ g242	Codigo/Form1.Vistas.cs	217	                if (n == 0 || Width <= 0) { return; }   // EN LINUX: base.OnMouseClick(e) (el aviso MouseClick a los que escuchan) lo da la pantalla despues de Raton (PantallaRocola.AvisaOyentes), como el On* de fabrica	                if (n == 0 || Width <= 0 || RocolaOsParedSinLetras(Current)) { return; }   // ROCOLA OS g242: (XP) if (n == 0 || Width <= 0) { return; } — en una pared del buscador la franja no elige letra (RocolaOs/RocolaOs.ParedLetrero.cs; de XP, false)   // EN LINUX: base.OnMouseClick(e) (el aviso MouseClick a los que escuchan) lo da la pantalla despues de Raton (PantallaRocola.AvisaOyentes), como el On* de fabrica
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.Noche2230.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.Noche2230.cs
+index 73c0e456..64e0656c 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.Noche2230.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.Noche2230.cs
+@@ -14,21 +14,26 @@ namespace Rocola
+         private static int rocolaOsNocheMin = -1;       // (se lee una vez del archivo; 0 a 59)
+         private static int rocolaOsNocheMinLeidoMs;
+ 
+-        internal static bool? RocolaOsNocheEnRango(DateTime t, int desdeHora, int hastaHora)
++        // (se relee cada minuto: un cambio con «ajuste» vale sin reabrir; la ventana lo pone a -1 para que valga ya). (2-12-2026, U2) Lee tambien el
++        // horario de viernes y sabado (RocolaOs.NocheFinde.cs).
++        private static void RocolaOsNocheAlDia()
+         {
+-            if (!RocolaOs.Activo) return null;
+             int ahora = Environment.TickCount;
+-            if (rocolaOsNocheMin < 0 || unchecked(ahora - rocolaOsNocheMinLeidoMs) > 60000)   // (se relee cada minuto: un cambio con «ajuste» vale sin reabrir)
++            if (rocolaOsNocheMin < 0 || unchecked(ahora - rocolaOsNocheMinLeidoMs) > 60000)
+             {
+                 int m = RocolaOsNocheMinFabrica;
+                 try { string v = RocolaOs.Ajuste(RocolaOsNocheMinClave); int x; if (v != null && int.TryParse(v.Trim(), out x)) m = x; } catch { }   // (clave sin declarar: lo del archivo o null)
+                 if (m < 0 || m > 59) m = RocolaOsNocheMinFabrica;
++                RocolaOsNocheFindeRelee();
+                 rocolaOsNocheMin = m; rocolaOsNocheMinLeidoMs = ahora;
+             }
+-            int a = desdeHora * 60 + rocolaOsNocheMin, b = hastaHora * 60, h = t.Hour * 60 + t.Minute;
+-            if (a == b) return false;
+-            if (a < b) return h >= a && h < b;
+-            return h >= a || h < b;   // cruza la medianoche
++        }
++
++        internal static bool? RocolaOsNocheEnRango(DateTime t, int desdeHora, int hastaHora)
++        {
++            if (!RocolaOs.Activo) return null;
++            RocolaOsNocheAlDia();
++            return RocolaOsNocheHorario.EnNoche(t, rocolaOsNocheFinde, desdeHora, rocolaOsNocheMin, rocolaOsNocheFindeDesde, rocolaOsNocheFindeMin, hastaHora);
+         }
+     }
+ }
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.NocheFinde.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.NocheFinde.cs
+new file mode 100644
+index 00000000..6b4045e6
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.NocheFinde.cs
+@@ -0,0 +1,118 @@
++// OTRO HORARIO DEL MODO NOCHE VIERNES Y SABADO (U2, 2-12-2026; REVISION_MEJORAS_2026-12-02.md §3 numero 6, «Haz todo excepto el 12»). Un bar
++// cierra mas tarde el fin de semana: con noche_finde=1, en la NOCHE DEL VIERNES y la NOCHE DEL SABADO la noche empieza a
++// noche_finde_desde:noche_finde_desde_min (23:30 de fabrica) y la madrugada a noche_finde_madrugada (las 2 de fabrica). «La noche del viernes»
++// va del viernes a mediodia al sabado a mediodia (las horas de despues de medianoche son de la noche que empezo la vispera); igual la del
++// sabado, hasta el domingo a mediodia. Las demas noches, lo de siempre (noche_desde= y noche_desde_min, noche_madrugada_desde=). Con
++// noche_finde=0 (de fabrica) nada de esto cambia ni un bit.
++//   Lo que NO cambia: la bajada de una hora pareja en dB (NocheBajadaMs), el final (noche_hasta=, las 7), los graves, el corte, «Probar», los
++//   videos y Spotify: todos preguntan a EsDeNocheAhora/EsMadrugadaAhora (Form1.Sonido.cs), que ya ven el horario del dia que toca por dos
++//   enchufes: g235 (EsDeNoche, via RocolaOsNocheEnRango en RocolaOs.Noche2230.cs) y g710 (EsMadrugada, via RocolaOsMadrugadaDesde).
++//   El paso de un horario a otro cae a mediodia (de dia con cualquier hora de la ventana: la noche empieza de las 20:00 a la 1:00): no hay escalon;
++//   si el dueno puso a mano horas raras en el archivo (una noche que empieza antes de mediodia), el cambio de «es de noche» a «no lo es» va por el
++//   avance de siempre (sube en 20 s, baja en una hora), nunca de golpe (la prueba --prueba-noche-finde lo comprueba).
++using System;
++using System.Runtime.CompilerServices;
++
++namespace Rocola
++{
++    // LA CUENTA PURA: la fecha y la hora y los horarios entran como datos; no mira ni el reloj ni el archivo
++    internal static class RocolaOsNocheHorario
++    {
++        internal const string ClaveFinde = "noche_finde", ClaveDesde = "noche_finde_desde", ClaveDesdeMin = "noche_finde_desde_min", ClaveMadrugada = "noche_finde_madrugada";
++        internal const int DesdeFabrica = 23, DesdeMinFabrica = 30, MadrugadaFabrica = 2;
++
++        // ¿el instante es de la noche de un viernes o de un sabado? (de mediodia a mediodia: antes de las 12 cuenta la noche que empezo la vispera)
++        internal static bool EsNocheDeFinde(DateTime t)
++        {
++            DateTime d = t;
++            if (t.Hour < 12) { if (t.Date <= DateTime.MinValue.Date) return false; d = t.Date.AddDays(-1); }
++            return d.DayOfWeek == DayOfWeek.Friday || d.DayOfWeek == DayOfWeek.Saturday;
++        }
++
++        // los minutos desde las 0:00 a los que empieza la noche que toca a 't'
++        internal static int DesdeMin(DateTime t, bool finde, int hora, int min, int horaFinde, int minFinde)
++        { return finde && EsNocheDeFinde(t) ? horaFinde * 60 + minFinde : hora * 60 + min; }
++
++        // la hora a la que empieza la madrugada de la noche que toca a 't'
++        internal static int MadrugadaHora(DateTime t, bool finde, int normal, int deFinde)
++        { return finde && EsNocheDeFinde(t) ? deFinde : normal; }
++
++        // ¿es de noche en 't'? (la misma cuenta de siempre: el rango cruza la medianoche)
++        internal static bool EnNoche(DateTime t, bool finde, int hora, int min, int horaFinde, int minFinde, int hastaHora)
++        {
++            int a = DesdeMin(t, finde, hora, min, horaFinde, minFinde), b = hastaHora * 60, h = t.Hour * 60 + t.Minute;
++            if (a == b) return false;
++            if (a < b) return h >= a && h < b;
++            return h >= a || h < b;   // cruza la medianoche
++        }
++
++        // ¿es madrugada en 't'? (dentro de la noche, de la hora de la madrugada a la hora en que acaba la noche; como EsMadrugada de XP)
++        internal static bool EnMadrugada(DateTime t, bool finde, int hora, int min, int horaFinde, int minFinde, int hastaHora, int madNormal, int madFinde)
++        {
++            if (!EnNoche(t, finde, hora, min, horaFinde, minFinde, hastaHora)) return false;
++            int a = MadrugadaHora(t, finde, madNormal, madFinde), h = t.Hour;
++            if (a == hastaHora) return false;
++            if (a < hastaHora) return h >= a && h < hastaHora;
++            return h >= a || h < hastaHora;
++        }
++    }
++
++    public partial class Form1
++    {
++#pragma warning disable CA2255
++        [ModuleInitializer]
++#pragma warning restore CA2255
++        internal static void RocolaOsRegistraNocheHorarios()
++        {
++            // las claves del otro horario (la ventana unica las pone en Sonido; la orden «ajuste» del buzon tambien). Se releen cada minuto o ya al tocarlas la ventana
++            RocolaOs.Registra(new RocolaOsFuncion
++            {
++                Nombre = "noche-horarios", Que = "el otro horario del modo noche las noches de viernes y sabado (noche_finde=1)", DeFabrica = true, Siempre = true,
++                Claves = new[]
++                {
++                    RocolaOsClave.SiNo(RocolaOsNocheHorario.ClaveFinde, false, true, "otro horario del modo noche las noches de viernes y sabado (1) o el mismo todos los dias (0)"),
++                    RocolaOsClave.Entero(RocolaOsNocheHorario.ClaveDesde, RocolaOsNocheHorario.DesdeFabrica, 0, 23, true, "la hora a la que empieza la noche de viernes y sabado (con noche_finde=1)"),
++                    RocolaOsClave.Entero(RocolaOsNocheHorario.ClaveDesdeMin, RocolaOsNocheHorario.DesdeMinFabrica, 0, 59, true, "los minutos a los que empieza la noche de viernes y sabado (0 o 30 los pone la ventana)"),
++                    RocolaOsClave.Entero(RocolaOsNocheHorario.ClaveMadrugada, RocolaOsNocheHorario.MadrugadaFabrica, 0, 23, true, "la hora desde la que es madrugada en viernes y sabado (de las 22 a las 6)"),
++                },
++            });
++            RocolaOsOrdenes.Si("--prueba-noche-finde", RocolaOsNocheFindePrueba.Corre);
++        }
++
++        // la ventana (y la prueba) piden que se vuelva a leer el horario ya, sin esperar el minuto
++        internal static void RocolaOsNocheCfgOlvida() { rocolaOsNocheMin = -1; }
++
++        // lo que dice rocola_os.txt (se relee cada minuto, o ya si la ventana lo cambia: rocolaOsNocheMin = -1)
++        private static bool rocolaOsNocheFinde;
++        private static int rocolaOsNocheFindeDesde = RocolaOsNocheHorario.DesdeFabrica, rocolaOsNocheFindeMin = RocolaOsNocheHorario.DesdeMinFabrica, rocolaOsNocheFindeMad = RocolaOsNocheHorario.MadrugadaFabrica;
++
++        private static int RocolaOsNocheEntero(string clave, int fabrica, int min, int max)
++        {
++            int x;
++            try { string v = RocolaOs.Ajuste(clave); if (v != null && int.TryParse(v.Trim(), out x) && x >= min && x <= max) return x; } catch { }
++            return fabrica;
++        }
++
++        // el horario de fin de semana al dia (junto al de los minutos de la noche: RocolaOsNocheAlDia, RocolaOs.Noche2230.cs)
++        private static void RocolaOsNocheFindeRelee()
++        {
++            bool f = false;
++            try { f = RocolaOs.Ajuste(RocolaOsNocheHorario.ClaveFinde) == "1"; } catch { }
++            rocolaOsNocheFinde = f;
++            rocolaOsNocheFindeDesde = RocolaOsNocheEntero(RocolaOsNocheHorario.ClaveDesde, RocolaOsNocheHorario.DesdeFabrica, 0, 23);
++            rocolaOsNocheFindeMin = RocolaOsNocheEntero(RocolaOsNocheHorario.ClaveDesdeMin, RocolaOsNocheHorario.DesdeMinFabrica, 0, 59);
++            int m = RocolaOsNocheEntero(RocolaOsNocheHorario.ClaveMadrugada, RocolaOsNocheHorario.MadrugadaFabrica, 0, 23);
++            if (!(m >= 22 || m <= 6)) m = RocolaOsNocheHorario.MadrugadaFabrica;   // (de las 22 a las 6, como la madrugada de siempre)
++            rocolaOsNocheFindeMad = m;
++        }
++
++        // g710 (EsMadrugada en Codigo/Form1.Sonido.cs): la hora desde la que es madrugada en 't'; la de siempre ('normal') salvo en una noche
++        // de viernes o sabado con el otro horario encendido. Sin Rocola OS, 'normal': XP tal cual.
++        internal static int RocolaOsMadrugadaDesde(DateTime t, int normal)
++        {
++            if (!RocolaOs.Activo) return normal;
++            RocolaOsNocheAlDia();
++            return RocolaOsNocheHorario.MadrugadaHora(t, rocolaOsNocheFinde, normal, rocolaOsNocheFindeMad);
++        }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.NocheFindePrueba.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.NocheFindePrueba.cs
+new file mode 100644
+index 00000000..4a635744
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.NocheFindePrueba.cs
+@@ -0,0 +1,206 @@
++// LA PRUEBA DEL OTRO HORARIO DE VIERNES Y SABADO (U2, 2-12-2026): `ROCOLA_OS=1 ROCOLA_DATOS=... ROCOLA_PANTALLA=fuera:64x64 rocola-xp --prueba-noche-finde`.
++// La cuenta es pura (la fecha y las horas entran como datos: no se toca el reloj de la maquina). Comprueba: los casos del encargo (jueves 23:00, viernes
++// 22:45 y 23:45, sabado 01:30 y 12:01, domingo 00:30, 01:30 y 23:00, lunes 02:00...), que con el horario apagado sale EXACTAMENTE la cuenta de antes
++// en cada minuto de una semana, que a mediodia no hay escalon con ninguna hora de la ventana, que un cambio de horario «raro» va por el avance de
++// siempre (sin saltos), y el camino de verdad (rocola_os.txt, EsDeNoche/EsMadrugada por los ganchos g235 y g710).
++using System;
++using System.Collections.Generic;
++using System.Globalization;
++
++namespace Rocola
++{
++    internal static class RocolaOsNocheFindePrueba
++    {
++        private static int bien, mal;
++        private static void Es(bool ok, string que, string dato = "") { if (ok) bien++; else mal++; Console.WriteLine((ok ? "BIEN " : "MAL  ") + que + (dato.Length > 0 ? "  (" + dato + ")" : "")); }
++
++        // la cuenta de ANTES (la de XP + g235: noche_desde y sus minutos; madrugada desde noche_madrugada_desde), copiada aqui para comparar
++        private static bool NocheDeAntes(DateTime t, int desde, int min, int hasta)
++        {
++            int a = desde * 60 + min, b = hasta * 60, h = t.Hour * 60 + t.Minute;
++            if (a == b) return false;
++            if (a < b) return h >= a && h < b;
++            return h >= a || h < b;
++        }
++        private static bool HoraEn(int h, int a, int b) { if (a == b) return false; if (a < b) return h >= a && h < b; return h >= a || h < b; }
++        private static bool MadrugadaDeAntes(DateTime t, int desde, int min, int hasta, int mad) { return NocheDeAntes(t, desde, min, hasta) && HoraEn(t.Hour, mad, hasta); }
++
++        // (22:30 de noche de siempre, madrugada 1; 23:30 y madrugada 2 de viernes y sabado; acaba a las 7)
++        private static bool N(DateTime t, bool finde) { return RocolaOsNocheHorario.EnNoche(t, finde, 22, 30, 23, 30, 7); }
++        private static bool M(DateTime t, bool finde) { return RocolaOsNocheHorario.EnMadrugada(t, finde, 22, 30, 23, 30, 7, 1, 2); }
++        private static DateTime T(int dia, int h, int m) { return new DateTime(2026, 12, dia, h, m, 0); }   // el 2-12-2026 es miercoles: 3 jueves, 4 viernes, 5 sabado, 6 domingo, 7 lunes
++
++        private static void Caso(string nombre, DateTime t, bool nocheCon, bool madCon, bool nocheSin, bool madSin)
++        {
++            Es(N(t, true) == nocheCon && M(t, true) == madCon && N(t, false) == nocheSin && M(t, false) == madSin,
++                nombre + " (" + t.ToString("ddd HH:mm", CultureInfo.InvariantCulture) + "): con el otro horario noche " + (nocheCon ? "si" : "no") + ", madrugada " + (madCon ? "si" : "no") + "; sin el, noche " + (nocheSin ? "si" : "no") + ", madrugada " + (madSin ? "si" : "no"),
++                "da noche " + N(t, true) + "/" + M(t, true) + " y sin el " + N(t, false) + "/" + M(t, false));
++        }
++
++        internal static int Corre(string[] a)
++        {
++            bien = mal = 0;
++            try { Cuentas(); Semana(); Mediodia(); Escalones(); DeVerdad(); }
++            catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
++            Console.WriteLine((mal == 0 ? "TODO BIEN" : "HAY FALLOS") + ": " + bien + " bien, " + mal + " mal");
++            return mal == 0 ? 0 : 1;
++        }
++
++        private static void Cuentas()
++        {
++            Console.WriteLine("== los casos (noche con el otro horario, madrugada con el otro horario, noche y madrugada de siempre)");
++            //   nombre                                   cuando       noche  mad    noche0 mad0
++            Caso("jueves 23:00 (noche de entre semana)",   T(3, 23, 0),  true,  false, true,  false);
++            Caso("jueves 22:15 (aun de dia)",              T(3, 22, 15), false, false, false, false);
++            Caso("viernes 00:30 (noche del jueves)",       T(4, 0, 30),  true,  false, true,  false);
++            Caso("viernes 01:30 (noche del jueves)",       T(4, 1, 30),  true,  true,  true,  true);
++            Caso("viernes 22:45 (aun no: empieza 23:30)",  T(4, 22, 45), false, false, true,  false);
++            Caso("viernes 23:15",                          T(4, 23, 15), false, false, true,  false);
++            Caso("viernes 23:45 (noche del viernes)",      T(4, 23, 45), true,  false, true,  false);
++            Caso("sabado 00:45",                           T(5, 0, 45),  true,  false, true,  false);
++            Caso("sabado 01:30 (aun no es madrugada)",     T(5, 1, 30),  true,  false, true,  true);
++            Caso("sabado 02:00 (madrugada del viernes)",   T(5, 2, 0),   true,  true,  true,  true);
++            Caso("sabado 06:59",                           T(5, 6, 59),  true,  true,  true,  true);
++            Caso("sabado 07:00 (acaba)",                   T(5, 7, 0),   false, false, false, false);
++            Caso("sabado 12:01 (de dia)",                  T(5, 12, 1),  false, false, false, false);
++            Caso("sabado 22:45 (aun no: empieza 23:30)",   T(5, 22, 45), false, false, true,  false);
++            Caso("sabado 23:45 (noche del sabado)",        T(5, 23, 45), true,  false, true,  false);
++            Caso("domingo 00:30",                          T(6, 0, 30),  true,  false, true,  false);
++            Caso("domingo 01:30",                          T(6, 1, 30),  true,  false, true,  true);
++            Caso("domingo 02:30 (madrugada del sabado)",   T(6, 2, 30),  true,  true,  true,  true);
++            Caso("domingo 12:00",                          T(6, 12, 0),  false, false, false, false);
++            Caso("domingo 22:20 (aun de dia)",             T(6, 22, 20), false, false, false, false);
++            Caso("domingo 23:00 (noche de entre semana)",  T(6, 23, 0),  true,  false, true,  false);
++            Caso("lunes 01:30 (noche del domingo)",        T(7, 1, 30),  true,  true,  true,  true);
++            Caso("lunes 02:00 (noche del domingo)",        T(7, 2, 0),   true,  true,  true,  true);
++            Es(RocolaOsNocheHorario.EsNocheDeFinde(T(4, 11, 59)) == false && RocolaOsNocheHorario.EsNocheDeFinde(T(4, 12, 0)) == true
++               && RocolaOsNocheHorario.EsNocheDeFinde(T(6, 11, 59)) == true && RocolaOsNocheHorario.EsNocheDeFinde(T(6, 12, 0)) == false,
++               "la noche del viernes va del viernes a mediodia al sabado a mediodia, la del sabado hasta el domingo a mediodia");
++            Es(!RocolaOsNocheHorario.EsNocheDeFinde(DateTime.MinValue) && RocolaOsNocheHorario.EsNocheDeFinde(DateTime.MaxValue) == (DateTime.MaxValue.DayOfWeek == DayOfWeek.Friday || DateTime.MaxValue.DayOfWeek == DayOfWeek.Saturday),
++               "los extremos del calendario no truenan");
++        }
++
++        // con el horario apagado, cada minuto de dos semanas sale IGUAL que la cuenta de antes (con varias horas de noche y de madrugada)
++        private static void Semana()
++        {
++            Console.WriteLine("== el horario apagado es la cuenta de siempre (cada minuto de 14 dias)");
++            int[][] combos = { new[] { 22, 30, 7, 1 }, new[] { 22, 0, 7, 1 }, new[] { 23, 30, 7, 2 }, new[] { 20, 0, 7, 22 }, new[] { 1, 0, 7, 3 }, new[] { 22, 30, 6, 23 } };
++            DateTime ini = new DateTime(2026, 12, 3, 0, 0, 0);
++            foreach (int[] c in combos)
++            {
++                long distintos = 0, minutos = 0;
++                for (DateTime t = ini; t < ini.AddDays(14); t = t.AddMinutes(1))
++                {
++                    minutos++;
++                    bool n = RocolaOsNocheHorario.EnNoche(t, false, c[0], c[1], 17, 7, c[2]) , n0 = NocheDeAntes(t, c[0], c[1], c[2]);
++                    bool m = RocolaOsNocheHorario.EnMadrugada(t, false, c[0], c[1], 17, 7, c[2], c[3], 5), m0 = MadrugadaDeAntes(t, c[0], c[1], c[2], c[3]);
++                    if (n != n0 || m != m0) distintos++;
++                }
++                Es(distintos == 0, "con noche " + c[0] + ":" + c[1].ToString("00") + " a las " + c[2] + " y madrugada " + c[3] + ": " + minutos + " minutos iguales a la cuenta de antes", distintos + " distintos");
++            }
++            // con el horario encendido, las noches que no son de viernes ni sabado salen igual que sin el
++            long fuera = 0, dentro = 0;
++            for (DateTime t = ini; t < ini.AddDays(14); t = t.AddMinutes(1))
++            {
++                bool de = RocolaOsNocheHorario.EsNocheDeFinde(t);
++                bool igual = N(t, true) == N(t, false) && M(t, true) == M(t, false);
++                if (!de && !igual) fuera++;
++                if (de && !igual) dentro++;
++            }
++            Es(fuera == 0, "con el otro horario, las demas noches (domingo a jueves) salen como siempre", fuera + " minutos distintos");
++            Es(dentro > 0, "con el otro horario, las de viernes y sabado SI cambian", dentro + " minutos distintos en 14 dias");
++            // y cada noche de viernes/sabado empieza a las 23:30 y su madrugada a las 2
++            bool ok = true; string malo = "";
++            for (int dia = 4; dia <= 18; dia++)
++            {
++                DateTime d = new DateTime(2026, 12, dia);
++                bool finde = d.DayOfWeek == DayOfWeek.Friday || d.DayOfWeek == DayOfWeek.Saturday;
++                DateTime n1 = d.AddHours(23).AddMinutes(29), n2 = d.AddHours(23).AddMinutes(30), m1 = d.AddDays(1).AddHours(1).AddMinutes(59), m2 = d.AddDays(1).AddHours(2);
++                bool sale = finde ? (!N(n1, true) && N(n2, true) && N(m1, true) && !M(m1, true) && M(m2, true))
++                                  : (N(n1, true) && N(n2, true) && M(m1, true) && M(m2, true));   // (entre semana ya es de noche a las 23:29 y madrugada a la 1:59)
++                if (!sale) { ok = false; malo += " " + d.ToString("ddd d", CultureInfo.InvariantCulture); }
++            }
++            Es(ok, "cada viernes y sabado de dos semanas: la noche empieza a las 23:30 (23:29 no) y la madrugada a las 2:00 (1:59 no); los demas dias, como siempre", malo);
++        }
++
++        // a mediodia (de dia) no hay escalon con ninguna hora de la ventana (noche de las 20:00 a la 1:00 en media hora, madrugada de las 22 a las 6)
++        private static void Mediodia()
++        {
++            Console.WriteLine("== el cambio de un horario al otro (mediodia) no da escalon");
++            long cambios = 0, probados = 0;
++            for (int hn = 20; hn <= 25; hn++)
++                for (int mn = 0; mn <= 30; mn += 30)
++                {
++                    if (hn == 25 && mn == 30) continue;
++                    for (int hf = 20; hf <= 25; hf++)
++                        for (int mf = 0; mf <= 30; mf += 30)
++                        {
++                            if (hf == 25 && mf == 30) continue;
++                            probados++;
++                            for (int dia = 3; dia <= 9; dia++)
++                                for (int h = 11; h <= 12; h++)
++                                    for (int m = 0; m < 60; m++)
++                                    {
++                                        DateTime t = new DateTime(2026, 12, dia, h, m, 0);
++                                        if (RocolaOsNocheHorario.EnNoche(t, true, hn % 24, mn, hf % 24, mf, 7)) cambios++;
++                                    }
++                        }
++                }
++            Es(cambios == 0, "con " + probados + " parejas de horarios de la ventana (noche 20:00 a 1:00 los dos), entre las 11:00 y las 12:59 de cualquier dia nunca es de noche: el cambio de horario cae de dia", cambios + " minutos de noche");
++        }
++
++        // un horario RARO (a mano en el archivo: la noche del fin de semana empieza a las 10:00): «es de noche» cambia a mediodia; el avance de la noche (el que
++        // mueve el volumen) lo sigue por AvanzaAvance: baja en una hora y sube en 20 s, nunca de golpe
++        private static void Escalones()
++        {
++            Console.WriteLine("== un horario raro no da escalon de volumen (el avance de siempre)");
++            DateTime ini = new DateTime(2026, 12, 3, 0, 0, 0);
++            double av = 0, ant = 0, maxSube = 0, maxBaja = 0; int vueltas = 0, flips = 0; bool antes = false;
++            for (DateTime t = ini; t < ini.AddDays(8); t = t.AddSeconds(1))
++            {
++                bool n = RocolaOsNocheHorario.EnNoche(t, true, 22, 30, 10, 0, 7);
++                if (n != antes && t != ini) flips++;
++                antes = n;
++                av = Form1.AvanzaAvance(av, n, 1000); vueltas++;
++                double d = av - ant; ant = av;
++                if (d > maxSube) maxSube = d; if (-d > maxBaja) maxBaja = -d;
++            }
++            double topeSube = 1000.0 / Form1.NocheBajadaMs + 1e-9, topeBaja = 1000.0 / 20000 /* NocheRampaMs de Form1.Sonido.cs, privada */ + 1e-9;
++            Es(flips > 0, "el horario raro SI cambia «es de noche» a mediodia (" + flips + " cambios en 8 dias)");
++            Es(maxSube <= topeSube && maxBaja <= topeBaja, "el avance de la noche (" + vueltas + " segundos de 8 dias) sube a lo mas " + (maxSube * 100).ToString("0.0000", CultureInfo.InvariantCulture) + " % por segundo (la bajada de una hora) y baja a lo mas " + (maxBaja * 100).ToString("0.00", CultureInfo.InvariantCulture) + " % (la rampa de 20 s): sin escalon");
++        }
++
++        // el camino de verdad: rocola_os.txt -> RocolaOsNocheEnRango (g235) y RocolaOsMadrugadaDesde (g710)
++        private static void DeVerdad()
++        {
++            Console.WriteLine("== el camino de verdad (rocola_os.txt, g235 y g710)");
++            if (!RocolaOs.Activo) { Es(false, "esta prueba necesita ROCOLA_OS=1"); return; }
++            Es(RocolaOs.ClaveDe("noche_finde") != null && RocolaOs.ClaveDe("noche_finde_desde") != null && RocolaOs.ClaveDe("noche_finde_desde_min") != null && RocolaOs.ClaveDe("noche_finde_madrugada") != null,
++                "las cuatro claves estan declaradas");
++            Es(RocolaOs.Ajuste("noche_finde") == "0" && RocolaOs.Ajuste("noche_finde_desde") == "23" && RocolaOs.Ajuste("noche_finde_desde_min") == "30" && RocolaOs.Ajuste("noche_finde_madrugada") == "2",
++                "de fabrica: apagado, 23:30 y las 2");
++            // de fabrica = la cuenta de siempre (22:30, madrugada a la 1)
++            Form1.RocolaOsNocheCfgOlvida();
++            bool? v2245 = Form1.RocolaOsNocheEnRango(T(4, 22, 45), 22, 7), v2200 = Form1.RocolaOsNocheEnRango(T(4, 22, 0), 22, 7);
++            Es(v2245 == true && v2200 == false && Form1.RocolaOsMadrugadaDesde(T(5, 1, 30), 1) == 1, "apagado: el viernes a las 22:45 ya es de noche, a las 22:00 no, y la madrugada es la de siempre (la 1)");
++            // encendido
++            Es(RocolaOs.PonAjuste("noche_finde", "1"), "se enciende con PonAjuste");
++            Form1.RocolaOsNocheCfgOlvida();
++            Es(Form1.RocolaOsNocheEnRango(T(4, 22, 45), 22, 7) == false && Form1.RocolaOsNocheEnRango(T(4, 23, 45), 22, 7) == true && Form1.RocolaOsNocheEnRango(T(5, 1, 30), 22, 7) == true,
++                "encendido: el viernes 22:45 no es de noche, 23:45 si, y el sabado a la 1:30 sigue la noche del viernes");
++            Es(Form1.RocolaOsMadrugadaDesde(T(5, 1, 30), 1) == 2 && Form1.RocolaOsMadrugadaDesde(T(3, 23, 0), 1) == 1 && Form1.RocolaOsMadrugadaDesde(T(7, 1, 30), 1) == 1,
++                "encendido: la madrugada de la noche del viernes empieza a las 2; la de una noche de entre semana, a la 1");
++            Es(Form1.RocolaOsNocheEnRango(T(3, 22, 45), 22, 7) == true, "encendido: el jueves a las 22:45 ya es de noche (22:30 de siempre)");
++            // el horario del dueno cambiado: 0:00 de noche y madrugada a las 4
++            RocolaOs.PonAjuste("noche_finde_desde", "0"); RocolaOs.PonAjuste("noche_finde_desde_min", "0"); RocolaOs.PonAjuste("noche_finde_madrugada", "4");
++            Form1.RocolaOsNocheCfgOlvida();
++            Es(Form1.RocolaOsNocheEnRango(T(4, 23, 59), 22, 7) == false && Form1.RocolaOsNocheEnRango(T(5, 0, 0), 22, 7) == true && Form1.RocolaOsMadrugadaDesde(T(5, 3, 0), 1) == 4,
++                "con noche_finde_desde=0 y madrugada=4: la noche del viernes empieza a las 0:00 y su madrugada a las 4");
++            // un valor que no vale se ignora: la madrugada a las 12 (no es de 22 a 6)
++            RocolaOs.PonAjuste("noche_finde_madrugada", "2");
++            RocolaOs.PonAjuste("noche_finde", "0");
++            Form1.RocolaOsNocheCfgOlvida();
++            Es(Form1.RocolaOsNocheEnRango(T(4, 22, 45), 22, 7) == true && Form1.RocolaOsMadrugadaDesde(T(5, 1, 30), 1) == 1, "apagado otra vez: la cuenta de siempre");
++        }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaSonido.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaSonido.cs
+index a61a7744..552c8f2b 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaSonido.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaSonido.cs
+@@ -82,6 +82,40 @@ namespace Rocola
+         }
+         private static int UnicaMadMin() { return Math.Max(22, (UnicaNocheInicio() + 1) / 2); }
+ 
++        // ---------------------------------------------------------------- las horas de la noche de viernes y sabado (U2, 2-12-2026; RocolaOs.NocheFinde.cs)
++        // «Viernes y sabado empieza a las»: de las 20:00 a la 1:00 de media en media hora, como «Empieza a las» (tope: ni mas temprano que el
++        // horario de entre semana permite, ni mas tarde que la 1:00, para que la madrugada pueda empezar despues y la noche no se coma el dia)
++        private static bool RocolaOsNocheFindeLee() { try { return RocolaOs.Ajuste(RocolaOsNocheHorario.ClaveFinde) == "1"; } catch { return false; } }
++        private static int UnicaFindeInicio()
++        {
++            int h = RocolaOsNocheEntero(RocolaOsNocheHorario.ClaveDesde, RocolaOsNocheHorario.DesdeFabrica, 0, 23), mm = RocolaOsNocheEntero(RocolaOsNocheHorario.ClaveDesdeMin, RocolaOsNocheHorario.DesdeMinFabrica, 0, 59), med = 0;
++            if (mm >= 45) { h = (h + 1) % 24; } else if (mm >= 15) med = 1;
++            return Math.Max(40, Math.Min(50, (h < 12 ? h + 24 : h) * 2 + med));
++        }
++        private static int UnicaFindeMad()
++        {
++            int m = RocolaOsNocheEntero(RocolaOsNocheHorario.ClaveMadrugada, RocolaOsNocheHorario.MadrugadaFabrica, 0, 23);
++            if (!(m >= 22 || m <= 6)) m = RocolaOsNocheHorario.MadrugadaFabrica;
++            return m >= 22 ? m : m + 24;
++        }
++        private static int UnicaFindeMadMin() { return Math.Max(22, (UnicaFindeInicio() + 1) / 2); }
++        private void UnicaFindePonInicio(int v)
++        {
++            v = Math.Max(40, Math.Min(50, v));
++            RocolaOs.PonAjuste(RocolaOsNocheHorario.ClaveDesde, ((v / 2) % 24).ToString(CultureInfo.InvariantCulture));
++            RocolaOs.PonAjuste(RocolaOsNocheHorario.ClaveDesdeMin, ((v % 2) * 30).ToString(CultureInfo.InvariantCulture));
++            RocolaOsNocheCfgOlvida(); nocheMirada = 0;
++            int minM = UnicaFindeMadMin();   // la madrugada no puede empezar antes que la noche: si quedo antes, se sube a la hora entera siguiente
++            if (UnicaFindeMad() < minM) RocolaOs.PonAjuste(RocolaOsNocheHorario.ClaveMadrugada, (minM % 24).ToString(CultureInfo.InvariantCulture));
++            RocolaOsNocheCfgOlvida();
++        }
++        private void UnicaFindePonMad(int v)
++        {
++            v = Math.Max(UnicaFindeMadMin(), Math.Min(30, v));
++            RocolaOs.PonAjuste(RocolaOsNocheHorario.ClaveMadrugada, (v % 24).ToString(CultureInfo.InvariantCulture));
++            RocolaOsNocheCfgOlvida(); nocheMirada = 0;
++        }
++
+         // ---------------------------------------------------------------- la pagina
+         private UnicaTarjeta[] UnicaSonidoTarjetas(UnicaCtx u)
+         {
+@@ -98,6 +132,10 @@ namespace Rocola
+                         fabrica: true, claveConfig: "noche"),
+                     UnicaFilas.Deslizador("Empieza a las", "Tarda una hora en bajar. A las 7 vuelve a subir.", 40, 50, () => UnicaNocheInicio(), v => { f.UnicaNochePonInicio(v); f.UnicaAhora(); },
+                         UnicaHora, fabrica: 45, clave: RocolaOsNocheMinClave, claveConfig: "noche_desde", nuevo: true),
++                    // (U2, 2-12-2026) otro horario las noches de viernes y sabado: la hora y los minutos en sus claves, la fila habla de medias horas como «Empieza a las»
++                    UnicaFilas.Interruptor("Otro horario viernes y sábado", "Las noches de viernes y sábado baja más tarde (las horas, en «Graves y madrugada…»).", () => RocolaOsNocheFindeLee(),
++                        v => { RocolaOs.PonAjuste(RocolaOsNocheHorario.ClaveFinde, v ? "1" : "0"); RocolaOsNocheCfgOlvida(); f.nocheMirada = 0; f.UnicaAhora(); },
++                        fabrica: false, clave: RocolaOsNocheHorario.ClaveFinde, nuevo: true),
+                     UnicaFilas.Deslizador("Cuánto se oye de noche", null, NochePctMin, NochePctMax, () => nochePct, v => { nochePct = Math.Max(NochePctMin, Math.Min(NochePctMax, v)); f.UnicaAhora(); },
+                         v => v + " %", fabrica: 80, claveConfig: "noche_pct"),
+                     UnicaFilas.Botones(
+@@ -161,6 +199,7 @@ namespace Rocola
+         {
+             Form1 f = this;
+             Func<bool> viva = () => nocheOn || f.SegundosPruebaNoche > 0;
++            Func<string> sinFinde = () => RocolaOsNocheFindeLee() ? null : "Se usa cuando enciendes «Otro horario viernes y sábado».";
+             Func<bool> madViva = () => (nocheOn && nocheMadrugada) || (f.SegundosPruebaNoche > 0 && f.ProbandoMadrugada);
+             return new UnicaHoja
+             {
+@@ -176,6 +215,14 @@ namespace Rocola
+                             v => { nocheCorte = v <= 0 ? 0 : Math.Max(NocheCorteMin, Math.Min(NocheCorteMax, 30 + 10 * v)); },
+                             v => v == 0 ? "apagado" : (30 + 10 * v) + " Hz", fabrica: 5, claveConfig: "noche_corte",
+                             motivo: () => viva() ? null : "Con el modo noche apagado no actúa.")),
++                    // (U2, 2-12-2026) las horas del otro horario de viernes y sabado (el interruptor esta en la pagina, junto a «Empieza a las»; con las dos filas en la
++                    // pagina esta pedia 665 px de 596 y se desplazaba: aqui caben sin desplazar)
++                    UnicaTarjeta.Nueva("NOCHES DE VIERNES Y SÁBADO", unicaNaranja, 0,
++                        UnicaFilas.Deslizador("La noche empieza a las", "Con «Otro horario viernes y sábado» encendido.", 40, 50, () => UnicaFindeInicio(), v => { f.UnicaFindePonInicio(v); f.UnicaAhora(); },
++                            UnicaHora, fabrica: 47, clave: RocolaOsNocheHorario.ClaveDesdeMin, motivo: sinFinde),
++                        UnicaFilas.Deslizador("La madrugada desde las", "Nunca antes de que empiece la noche.", 22, 30, () => Math.Max(UnicaFindeMadMin(), UnicaFindeMad()),
++                            v => { f.UnicaFindePonMad(v); f.UnicaAhora(); }, v => (v % 24) + " h", fabrica: 26, clave: RocolaOsNocheHorario.ClaveMadrugada,
++                            minFn: UnicaFindeMadMin, motivo: sinFinde)),
+                     UnicaTarjeta.Nueva("DE MADRUGADA", unicaLila, 1,
+                         UnicaFilas.Interruptor("Más bajo de madrugada", "Otra bajada de una hora, con menos grave todavía.", () => nocheMadrugada, v => { nocheMadrugada = v; },
+                             fabrica: true, claveConfig: "noche_madrugada"),
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaVentanaPrueba.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaVentanaPrueba.cs
+index f8b67b37..f2f14c7e 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaVentanaPrueba.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaVentanaPrueba.cs
+@@ -229,8 +229,8 @@ namespace Rocola
+                     Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " esta en su rango " + mn + ".." + mx, fab >= mn && fab <= mx);
+                     RocolaOsClave c = m.Clave != null ? RocolaOs.ClaveDe(m.Clave) : null;
+                     int dd;
+-                    // (los minutos de la noche valen 30 y la fila habla de medias horas: se comprueba en la hoja del 22:30)
+-                    if (c != null && m.Clave != "noche_desde_min" && int.TryParse(c.DeFabrica, out dd)) Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " es el de la clave " + m.Clave + " (" + c.DeFabrica + ")", dd == fab);
++                    // (los minutos de la noche valen 30 y la fila habla de medias horas: se comprueba en la hoja del 22:30; (U2) lo mismo la noche de viernes y sabado y su madrugada, que van en horas)
++                    if (c != null && m.Clave != "noche_desde_min" && m.Clave != RocolaOsNocheHorario.ClaveDesdeMin && m.Clave != RocolaOsNocheHorario.ClaveMadrugada && int.TryParse(c.DeFabrica, out dd)) Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " es el de la clave " + m.Clave + " (" + c.DeFabrica + ")", dd == fab);
+                 }
+             }
+             Si(que + ": ninguna tarjeta se sale de la zona ni se traslapa" + (dentro && sinTraslape ? "" : dice), dentro && sinTraslape);
+-- 
+2.43.0
+

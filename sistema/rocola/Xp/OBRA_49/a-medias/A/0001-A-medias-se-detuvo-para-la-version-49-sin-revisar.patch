@@ -1,0 +1,1103 @@
+From 9599dadc20d3c085855acdf6f6d915347ab5171f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 18:55:28 +0000
+Subject: [PATCH] A medias: se detuvo para la version 49 (sin revisar)
+
+Claude-Session: https://claude.ai/code/session_014BuYFXDLfcMFd7iwTXrf1P
+---
+ .../Xp/RocolaOs/RocolaOs.ArchivosHoja.cs      |   2 +-
+ .../Xp/RocolaOs/RocolaOs.ArchivosMusica.cs    | 629 ++++++++++++++++++
+ .../RocolaOs/RocolaOs.ArchivosMusicaPrueba.cs | 227 +++++++
+ .../Xp/RocolaOs/RocolaOs.ArchivosPrueba.cs    |   4 +-
+ .../Xp/RocolaOs/RocolaOs.UnicaArchivos.cs     | 119 +++-
+ 5 files changed, 976 insertions(+), 5 deletions(-)
+ create mode 100644 sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosMusica.cs
+ create mode 100644 sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosMusicaPrueba.cs
+
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosHoja.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosHoja.cs
+index ecd0aa51..a4bb3039 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosHoja.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosHoja.cs
+@@ -28,7 +28,7 @@ namespace Rocola
+                 },
+                 // (la papelera se vacia sola: al arrancar y cada hora, en un hilo)
+                 Arranca = f => RocolaOsPapelera.PurgaDeFondo("al arrancar"),
+-                Latido = f => { if (++latidos % 3600 == 0) RocolaOsPapelera.PurgaDeFondo("cada hora"); },
++                Latido = f => { if (++latidos % 3600 == 0) RocolaOsPapelera.PurgaDeFondo("cada hora"); f.RocolaOsMusicaLatido(); },   // (A, 2-12-2026) y la musica copiada de una USB entra en la pared cuando la rocola esta libre
+             });
+         }
+ 
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosMusica.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosMusica.cs
+new file mode 100644
+index 00000000..61420db8
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosMusica.cs
+@@ -0,0 +1,629 @@
++// ROCOLA OS (2-12-2026, la segunda obra de mejoras; peticion del dueno: «agregar musica desde una USB»): COPIAR MUSICA DE UNA MEMORIA USB A LA MUSICA DE LA
++// ROCOLA, desde Ctrl+F3 -> Archivos -> Memoria USB -> «Copiar a la música de la rocola» (RocolaOs.UnicaArchivos.cs es la hoja; REVISION_MEJORAS_2026-12-02.md
++// C-01; FASE11_navegador-archivos.md, el apartado del final). Hasta hoy, para meter canciones nuevas habia que arrancar Windows XP.
++//
++// DONDE VIVE LA MUSICA (lo averiguado): rocola-discos busca carpetas «musica» en cada disco y las apunta en /run/rocola-musica; el lanzador (usr/bin/rocola)
++// las pone como lineas «dir=» en rocola_config.txt; el programa las junta con la «musica» de junto a sus datos (Form1.AllMusicRoots). El disco donde va
++// instalado Rocola OS (el NTFS de Windows XP) lo monta el initramfs CON escritura en /rocola/disco; los demas discos (rocola-discos) y las USB, siempre
++// de solo lectura. Asi que el destino es la primera raiz de musica de AllMusicRoots que cuelga de un montaje con «rw» (si ninguna, el mando sale en gris
++// con el motivo). Si esa raiz es la del disco entero (un punto de montaje), se usa su carpeta «musica» (se crea) para no soltar artistas en la raiz de C:.
++//
++// LO QUE COPIA, Y NADA MAS: la musica que reconoce la biblioteca de XP (.mp3 y .wav), las caratulas (.jpg, .jpeg, .png y .bmp) y las letras (.lrc). Los
++// videos no reciben soporte: no se copian. Nada oculto (los que empiezan por «.»: ._cancion.mp3 de un Mac, .Trashes...), ni carpetas del sistema, ni
++// enlaces, ni archivos vacios.
++//
++// NUNCA SE BORRA NI SE PISA NADA DEL DISCO DE LA MUSICA: una carpeta que ya existe se JUNTA (se busca sin mirar mayusculas, como Windows); un archivo que
++// ya esta (mismo nombre y mismo tamano) se salta; uno con el mismo nombre y otro tamano se copia como «nombre (2).mp3» (y si ese ya esta igual, se
++// salta: repetir la copia no duplica). Cada archivo se escribe a «nombre.rocolaos.parte» y se renombra al acabar SIN pisar (File.Move sin reemplazar):
++// un apagon no deja una cancion cortada con nombre bueno; lo unico que se borra es ese «.parte» propio (el que queda de una copia cortada, y al
++// cancelar). Los nombres se limpian para NTFS (sin < > : " / \ | ? *, sin punto ni espacio al final, sin nombres reservados como CON o NUL, de hasta
++// 120 letras: Windows XP no pasa de 260 en la ruta entera).
++//
++// LA COPIA va en un hilo de fondo (nice y, donde se puede, prioridad de disco baja), en trozos de 256 KB cediendo el procesador, con su progreso a la
++// vista y un «Cancelar». Se para sola, sin romper nada y diciendolo, si se quita la USB, si el disco se llena (se deja 1 GB libre al empezar y 16 MB
++// durante) o si falla todo seguido. Al acabar: fsync de cada archivo y un sync, para que el NTFS no quede marcado «sucio».
++//
++// PARA LAS PRUEBAS (solo existen en las pruebas; sin ellas el programa no las lee a otra cosa): ROCOLA_ARCHIVOS_MONTAJES (un archivo con el formato de
++// /proc/mounts), ROCOLA_ARCHIVOS_MUSICA_LIBRE (los bytes que dice haber libres), ROCOLA_ARCHIVOS_MUSICA_LLENA (tras esos bytes escritos, el disco «se llena») y
++// ROCOLA_ARCHIVOS_MUSICA_PAUSA (ms que se espera por trozo, para poder cancelar a la mitad).
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++using System.Globalization;
++using System.IO;
++using System.Runtime.InteropServices;
++using System.Text;
++using System.Threading;
++using Rocola.Nativo;
++using SkiaSharp;
++
++namespace Rocola
++{
++    // UN ARCHIVO POR COPIAR
++    internal sealed class RocolaOsMusicaItem
++    {
++        internal string Origen;    // la ruta en la USB
++        internal string Rel;       // donde va, desde la carpeta de la musica, con «/» y ya limpio: «Los Bukis/Disco/01 Tema.mp3»
++        internal long Tamano;
++        internal int Tipo;         // 1 cancion, 2 caratula, 3 letra
++    }
++    // LO QUE SE VA A COPIAR (se arma en un hilo, antes de preguntar)
++    internal sealed class RocolaOsMusicaPlan
++    {
++        internal List<RocolaOsMusicaItem> Items = new List<RocolaOsMusicaItem>();
++        internal string UsbRaiz;          // la raiz de la USB (para saber si se quito)
++        internal string Raiz;             // la carpeta de la musica de la rocola donde cae (ya resuelta)
++        internal string Nombre;           // lo que se ve: la carpeta que se copia, o «Música de la USB»
++        internal int Canciones, Otros, Ignorados, Enlaces;
++        internal long Bytes;
++        // despues de mirar lo que ya esta en el destino (Contra)
++        internal int YaEstan, CancionesPorCopiar, OtrosPorCopiar;
++        internal long BytesPorCopiar;
++        internal bool Recortado;          // paso del tope de archivos
++    }
++
++    // LA LISTA DE UNA CARPETA DEL DESTINO (sin mirar mayusculas, como Windows): nombre -> tamano (>= 0 un archivo; -1 una carpeta; -2 un enlace u otra cosa)
++    internal sealed class RocolaOsMusicaListado
++    {
++        internal readonly Dictionary<string, long> Tam = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
++        internal readonly Dictionary<string, string> Real = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
++        internal void Pon(string nombre, long tam) { Tam[nombre] = tam; Real[nombre] = nombre; }
++    }
++
++    internal static class RocolaOsMusicaUsb
++    {
++        internal const long Margen = 1L << 30;             // lo que queda libre al empezar (ademas de lo que pesa)
++        internal const long MargenDurante = 16L << 20;     // y durante la copia, por archivo
++        internal const int Trozo = 256 * 1024;
++        internal const int LargoMax = 120;                 // letras por nombre de carpeta o archivo
++        internal const int Niveles = 10;
++        internal const int TopeArchivos = 100000;
++        internal const string Parte = ".rocolaos.parte";
++
++        // ------------------------------------------------------------------ los nombres
++        private static readonly string[] reservados = { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
++        // UN NOMBRE (de carpeta o de archivo) que NTFS y Windows XP aceptan: lo que no vale pasa a «_»; sin punto, espacio ni letras sueltas de un par al final
++        internal static string Sanea(string n)
++        {
++            if (string.IsNullOrEmpty(n)) return "_";
++            StringBuilder sb = new StringBuilder(n.Length);
++            for (int i = 0; i < n.Length; i++)
++            {
++                char c = n[i];
++                if (char.IsHighSurrogate(c) && i + 1 < n.Length && char.IsLowSurrogate(n[i + 1])) { sb.Append(c).Append(n[i + 1]); i++; continue; }
++                if (char.IsSurrogate(c) || c < ' ' || c == (char)127 || "<>:\"/\\|?*".IndexOf(c) >= 0) sb.Append('_'); else sb.Append(c);
++            }
++            string s = sb.ToString().Trim(' ').TrimEnd('.', ' ');
++            if (s.Length == 0) return "_";
++            // el nombre reservado de Windows (con o sin extension): CON, con.txt, Nul.mp3
++            int p = s.IndexOf('.'); string baseN = (p < 0 ? s : s.Substring(0, p)).TrimEnd(' ');
++            foreach (string r in reservados) if (string.Equals(baseN, r, StringComparison.OrdinalIgnoreCase)) { s = "_" + s; break; }
++            if (s.Length > LargoMax)
++            {
++                string ext = Path.GetExtension(s);
++                if (ext.Length > 10 || ext.Length == s.Length) ext = "";
++                int resto = LargoMax - ext.Length;
++                if (resto > 0 && resto < s.Length - ext.Length && char.IsHighSurrogate(s[resto - 1])) resto--;
++                s = s.Substring(0, resto).TrimEnd(' ', '.') + ext;
++                if (s.Length == 0) s = "_";
++            }
++            return s;
++        }
++        // «cancion.mp3» -> «cancion (2).mp3»
++        internal static string ConNumero(string nombre, int n)
++        {
++            string ext = Path.GetExtension(nombre);
++            if (ext.Length == nombre.Length) ext = "";
++            return nombre.Substring(0, nombre.Length - ext.Length) + " (" + n.ToString(CultureInfo.InvariantCulture) + ")" + ext;
++        }
++        // EL NOMBRE CON QUE QUEDA UN ARCHIVO EN UNA CARPETA: «existentes» (sin mirar mayusculas) dice lo que hay. Libre: ese nombre; ya esta (mismo nombre y
++        // tamano; yaEsta = true): el que ya esta; mismo nombre y otro tamano: «(2)», «(3)»...; sin nombre libre en 99 intentos: null
++        internal static string NombreLibre(IDictionary<string, long> existentes, string nombre, long tam, out bool yaEsta)
++        {
++            yaEsta = false;
++            for (int n = 1; n <= 99; n++)
++            {
++                string c = n == 1 ? nombre : ConNumero(nombre, n);
++                long t;
++                if (!existentes.TryGetValue(c, out t)) return c;
++                if (t == tam && t >= 0) { yaEsta = true; return c; }
++            }
++            return null;
++        }
++        // 1 cancion, 2 caratula, 3 letra, 0 nada de eso
++        internal static int Tipo(string nombre)
++        {
++            string e = Path.GetExtension(nombre).ToLowerInvariant();
++            if (e == ".mp3" || e == ".wav") return 1;
++            if (e == ".jpg" || e == ".jpeg" || e == ".png" || e == ".bmp") return 2;
++            if (e == ".lrc") return 3;
++            return 0;
++        }
++        private static readonly string[] delSistema = { "system volume information", "$recycle.bin", "recycler", "found.000", "lost+found", "windows", "program files", "program files (x86)", "perflogs", "msocache" };
++        internal static bool EsDelSistema(string carpeta)
++        {
++            foreach (string s in delSistema) if (string.Equals(carpeta, s, StringComparison.OrdinalIgnoreCase)) return true;
++            return false;
++        }
++
++        // ------------------------------------------------------------------ armar lo que se copia (en un hilo)
++        // elegida: una carpeta de la USB (con todo lo de dentro, con su forma) o una cancion sola (cae en una carpeta con el nombre de la que la tenia)
++        internal static RocolaOsMusicaPlan ArmaPlan(RocolaOsRaiz usb, string elegida, bool esCarpeta, string raizDestino, out string error)
++        {
++            error = null;
++            if (usb == null || usb.Tipo != RocolaOsArchivos.TUsb || !RocolaOsArchivos.Dentro(usb.Ruta, elegida)) { error = "Eso no es de la memoria USB."; return null; }
++            RocolaOsMusicaPlan p = new RocolaOsMusicaPlan { UsbRaiz = usb.Ruta, Raiz = raizDestino };
++            string real = RocolaOsArchivos.Real(elegida);
++            if (real == null) { error = "No se puede leer."; return null; }
++            try
++            {
++                if (esCarpeta)
++                {
++                    if (real.TrimEnd('/') == usb.Ruta.TrimEnd('/')) { error = "Elige una carpeta de la memoria, no la memoria entera."; return null; }
++                    string n = Sanea(Path.GetFileName(real.TrimEnd('/')));
++                    p.Nombre = n;
++                    Camina(real, n, p, 1);
++                }
++                else
++                {
++                    string dir = Path.GetDirectoryName(real);
++                    string n = dir == null || dir.TrimEnd('/') == usb.Ruta.TrimEnd('/') ? "Música de la USB" : Sanea(Path.GetFileName(dir.TrimEnd('/')));
++                    p.Nombre = n;
++                    string nom = Path.GetFileName(real); int t = Tipo(nom);
++                    long tam = new FileInfo(real).Length;
++                    if (t == 0 || tam <= 0 || nom.StartsWith(".", StringComparison.Ordinal) || !RocolaOsArchivos.EsArchivoNormal(real)) p.Ignorados++;
++                    else Agrega(p, real, n + "/" + Sanea(nom), tam, t);
++                }
++            }
++            catch (Exception ex) { error = "No se pudo leer la memoria: " + ex.Message; return null; }
++            return p;
++        }
++        private static void Agrega(RocolaOsMusicaPlan p, string origen, string rel, long tam, int tipo)
++        {
++            if (p.Items.Count >= TopeArchivos) { p.Recortado = true; return; }
++            p.Items.Add(new RocolaOsMusicaItem { Origen = origen, Rel = rel, Tamano = tam, Tipo = tipo });
++            p.Bytes += tam;
++            if (tipo == 1) p.Canciones++; else p.Otros++;
++        }
++        private static void Camina(string dir, string rel, RocolaOsMusicaPlan p, int nivel)
++        {
++            string[] es;
++            try { es = Directory.GetFileSystemEntries(dir); } catch { return; }   // (una carpeta que no se lee se salta)
++            Array.Sort(es, StringComparer.OrdinalIgnoreCase);
++            foreach (string e in es)
++            {
++                string nom = Path.GetFileName(e);
++                if (nom.Length == 0) continue;
++                if (nom[0] == '.') { p.Ignorados++; continue; }
++                try
++                {
++                    if (RocolaOsArchivos.EsEnlace(e)) { p.Enlaces++; continue; }   // (un enlace puede salir de la USB o dar vueltas: no se sigue)
++                    if (Directory.Exists(e))
++                    {
++                        if (EsDelSistema(nom) || nivel >= Niveles) { p.Ignorados++; continue; }
++                        Camina(e, rel + "/" + Sanea(nom), p, nivel + 1);
++                        continue;
++                    }
++                    int t = Tipo(nom);
++                    if (t == 0 || !RocolaOsArchivos.EsArchivoNormal(e)) { p.Ignorados++; continue; }
++                    long tam = new FileInfo(e).Length;
++                    if (tam <= 0) { p.Ignorados++; continue; }
++                    Agrega(p, e, rel + "/" + Sanea(nom), tam, t);
++                }
++                catch { p.Ignorados++; }
++            }
++        }
++
++        // ------------------------------------------------------------------ mirar el destino
++        // la lista de una carpeta del destino
++        internal static RocolaOsMusicaListado Lista(string dir)
++        {
++            RocolaOsMusicaListado l = new RocolaOsMusicaListado();
++            try
++            {
++                foreach (string e in Directory.EnumerateFileSystemEntries(dir))
++                {
++                    string n = Path.GetFileName(e);
++                    long t = -2;
++                    try
++                    {
++                        if (RocolaOsArchivos.EsEnlace(e)) t = -2;
++                        else if (Directory.Exists(e)) t = -1;
++                        else if (RocolaOsArchivos.EsArchivoNormal(e)) t = new FileInfo(e).Length;
++                    }
++                    catch { }
++                    l.Pon(n, t);
++                }
++            }
++            catch { }
++            return l;
++        }
++        // Va por las carpetas del destino de una en una, sin mirar mayusculas. crear = false: solo mira (null si alguna aun no existe, o hay algo que
++        // no es carpeta con ese nombre: error dice cual). crear = true: las que faltan las crea.
++        internal sealed class Caminante
++        {
++            private readonly string raiz;
++            private readonly bool crear;
++            private readonly Dictionary<string, RocolaOsMusicaListado> listas = new Dictionary<string, RocolaOsMusicaListado>(StringComparer.Ordinal);
++            private readonly Dictionary<string, string> dirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
++            internal Caminante(string raiz, bool crear) { this.raiz = raiz; this.crear = crear; }
++            internal RocolaOsMusicaListado De(string abs)
++            {
++                RocolaOsMusicaListado l;
++                if (!listas.TryGetValue(abs, out l)) { l = Lista(abs); listas[abs] = l; }
++                return l;
++            }
++            // la carpeta (absoluta) de una ruta relativa de carpetas con «/»; null si no esta (y no se crea)
++            internal string Carpeta(string relDir, out string error)
++            {
++                error = null;
++                if (dirs.TryGetValue(relDir, out string ya)) return ya;
++                string cur = raiz;
++                string[] cs = relDir.Length == 0 ? new string[0] : relDir.Split('/');
++                string acumulada = "";
++                foreach (string c in cs)
++                {
++                    acumulada = acumulada.Length == 0 ? c : acumulada + "/" + c;
++                    string conocida;
++                    if (dirs.TryGetValue(acumulada, out conocida)) { cur = conocida; continue; }
++                    RocolaOsMusicaListado l = De(cur);
++                    long t;
++                    if (l.Tam.TryGetValue(c, out t))
++                    {
++                        if (t != -1) { error = "En la música ya hay " + (t == -2 ? "un enlace" : "un archivo") + " que se llama «" + l.Real[c] + "»."; return null; }
++                        cur = Path.Combine(cur, l.Real[c]);
++                    }
++                    else
++                    {
++                        if (!crear) return null;
++                        string nueva = Path.Combine(cur, c);
++                        try { Directory.CreateDirectory(nueva); }
++                        catch (Exception ex) { error = "No se pudo crear la carpeta «" + c + "»: " + ex.Message; return null; }
++                        l.Pon(c, -1);
++                        cur = nueva;
++                    }
++                    dirs[acumulada] = cur;
++                }
++                dirs[relDir] = cur;
++                return cur;
++            }
++        }
++        // LO QUE YA ESTA EN EL DESTINO: cuenta lo que ya esta y lo que falta copiar
++        internal static void Contra(RocolaOsMusicaPlan p)
++        {
++            Caminante c = new Caminante(p.Raiz, false);
++            p.YaEstan = 0; p.CancionesPorCopiar = 0; p.OtrosPorCopiar = 0; p.BytesPorCopiar = 0;
++            foreach (RocolaOsMusicaItem it in p.Items)
++            {
++                string err;
++                int cut = it.Rel.LastIndexOf('/');
++                string relDir = cut < 0 ? "" : it.Rel.Substring(0, cut), nombre = it.Rel.Substring(cut + 1);
++                string dir = c.Carpeta(relDir, out err);
++                bool ya = false;
++                if (dir != null) { string n = NombreLibre(c.De(dir).Tam, nombre, it.Tamano, out ya); if (n == null) ya = false; }
++                if (ya) { if (it.Tipo == 1) p.YaEstan++; continue; }
++                if (it.Tipo == 1) p.CancionesPorCopiar++; else p.OtrosPorCopiar++;
++                p.BytesPorCopiar += it.Tamano;
++            }
++        }
++
++        // ------------------------------------------------------------------ DONDE SE COPIA
++        // los montajes (como /proc/mounts); la prueba pone otro archivo
++        internal static string[] Montajes()
++        {
++            try
++            {
++                string f = Environment.GetEnvironmentVariable("ROCOLA_ARCHIVOS_MONTAJES");
++                return File.ReadAllLines(string.IsNullOrEmpty(f) ? "/proc/mounts" : f);
++            }
++            catch { return new string[0]; }
++        }
++        // el montaje al que pertenece una ruta (el de punto mas largo): su punto y si es de escritura; sin datos de montajes, se supone que si
++        internal static bool EscribibleEn(string ruta, string[] montajes, out string punto)
++        {
++            punto = null; bool rw = true; int largo = -1;
++            foreach (string ln in montajes)
++            {
++                string[] c = ln.Split(' ');
++                if (c.Length < 4) continue;
++                string m = c[1].Replace("\\040", " ").Replace("\\011", "\t");
++                string mm = m.TrimEnd('/');
++                bool cuelga = m == "/" || ruta == mm || ruta.StartsWith(mm + "/", StringComparison.Ordinal);
++                if (!cuelga || m.Length < largo) continue;
++                largo = m.Length; punto = m;
++                bool ro = false, w = false;
++                foreach (string o in c[3].Split(',')) { if (o == "ro") ro = true; else if (o == "rw") w = true; }
++                rw = w && !ro;
++            }
++            return rw;
++        }
++        // EL DESTINO: la primera raiz de musica (en el orden en que la rocola las usa) que esta en un disco con escritura. Sin ninguna: null y el motivo.
++        internal static string Destino(IList<string> raices, string[] montajes, out string motivo)
++        {
++            motivo = null;
++            bool hubo = false;
++            foreach (string r in raices)
++            {
++                string real = RocolaOsArchivos.Real(r);
++                if (real == null) continue;
++                hubo = true;
++                string punto;
++                if (!EscribibleEn(real, montajes, out punto)) continue;
++                // la raiz de un disco entero: su carpeta «musica»
++                if (punto != null && real.TrimEnd('/') == punto.TrimEnd('/')) return Path.Combine(real, "musica");
++                return real;
++            }
++            motivo = hubo ? "La música de la rocola está en un disco de solo lectura: ahí no se puede copiar."
++                : "La rocola no tiene ninguna carpeta de música a la vista: pon una en Windows XP (Ctrl+F2).";
++            return null;
++        }
++        internal const string MotivoSinRevisar = "El disco de la rocola quedó «sin revisar» (se apagó de golpe). Para copiarle música, prende la rocola en Windows XP (ESC al prender), deja que lo revise y no toques ningún botón mientras tanto.";
++        internal static long Libre(string dir)
++        {
++            try { string f = Environment.GetEnvironmentVariable("ROCOLA_ARCHIVOS_MUSICA_LIBRE"); long v; if (!string.IsNullOrEmpty(f) && long.TryParse(f, NumberStyles.None, CultureInfo.InvariantCulture, out v)) return v; } catch { }
++            // (la carpeta puede no existir aun: se mide la primera que si)
++            string d = dir; while (!string.IsNullOrEmpty(d) && !Directory.Exists(d)) d = Path.GetDirectoryName(d);
++            return RocolaOsArchivos.Libre(string.IsNullOrEmpty(d) ? dir : d);
++        }
++        // ¿la memoria sigue ahi? (quitada, su carpeta de montaje contesta con error o no esta)
++        internal static bool UsbVive(string raiz)
++        {
++            try { using (IEnumerator<string> e = Directory.EnumerateFileSystemEntries(raiz).GetEnumerator()) { e.MoveNext(); } return true; }
++            catch { return false; }
++        }
++        internal static string Texto(int n, string uno, string varios) { return n.ToString(CultureInfo.InvariantCulture) + " " + (n == 1 ? uno : varios); }
++    }
++
++    // ============================================================================ LA COPIA
++    internal sealed class RocolaOsMusicaCopia
++    {
++        // La ultima copia (corriendo o ya acabada) y si hay musica copiada que la biblioteca aun no ha visto
++        internal static volatile RocolaOsMusicaCopia Actual;
++        internal static volatile bool PorEscanear;
++
++        internal readonly RocolaOsMusicaPlan Plan;
++        private long bytesHechos;
++        private int cancionesListas, archivosListos;
++        internal volatile bool Cancela, Termino, SeVio;
++        internal volatile string Parada, Resumen, ActualNombre;
++        internal int Copiadas, OtrosCopiados, YaEstaban;
++        internal readonly List<string> Fallos = new List<string>();
++        internal Action<RocolaOsMusicaCopia> PruebaTrozo;   // (solo las pruebas: se llama tras escribir cada trozo; en ellas los hilos de fondo no pueden usar RocolaOs, la orden corre dentro del inicializador del modulo)
++        internal bool Cancelada;
++        private readonly long inicioMs = Environment.TickCount64;
++        private long finMs;
++        private Thread hilo;
++
++        internal RocolaOsMusicaCopia(RocolaOsMusicaPlan plan) { Plan = plan; }
++        internal long BytesHechos { get { return Interlocked.Read(ref bytesHechos); } }
++        internal int CancionesListas { get { return Volatile.Read(ref cancionesListas); } }
++        internal bool Corriendo { get { return !Termino; } }
++
++        internal void Empieza()
++        {
++            Actual = this;
++            hilo = RocolaOs.Hilo("archivos-musica", delegate { Corre(); });
++        }
++        internal void Espera() { Thread t = hilo; if (t != null) t.Join(); }
++
++        // «Copiando canción 12 de 310 · 45 MB de 1,4 GB · faltan unos 3 min»
++        internal string TextoProgreso()
++        {
++            long hechos = BytesHechos, total = Math.Max(1, Plan.BytesPorCopiar);
++            string s = "Copiando " + (Plan.CancionesPorCopiar > 0 ? "canción " + Math.Min(CancionesListas + 1, Plan.CancionesPorCopiar) + " de " + Plan.CancionesPorCopiar + " · " : "")
++                + RocolaOsArchivos.Medida(Math.Min(hechos, total)) + " de " + RocolaOsArchivos.Medida(total);
++            long ms = Environment.TickCount64 - inicioMs;
++            if (ms > 3000 && hechos > (1 << 20) && hechos < total)
++            {
++                double seg = (total - hechos) / (hechos / (ms / 1000.0));
++                s += " · faltan " + (seg < 60 ? "menos de 1 min" : "unos " + Math.Max(1, (int)Math.Round(seg / 60)).ToString(CultureInfo.InvariantCulture) + " min");
++            }
++            string a = ActualNombre;
++            return s + (Cancela ? " · cancelando..." : a != null ? "\n" + a : "");
++        }
++        internal double Fraccion { get { return Math.Max(0.0, Math.Min(1.0, BytesHechos / (double)Math.Max(1, Plan.BytesPorCopiar))); } }
++
++        [DllImport("libc", EntryPoint = "syscall")] private static extern long Llamada3(long numero, long a, long b, long c);
++        [DllImport("libc", EntryPoint = "sync")] private static extern void Sync();
++
++        // EL TRABAJO (en su hilo; las pruebas lo llaman directo): copia, resume, apunta y avisa a la pantalla
++        internal void Corre()
++        {
++            try
++            {
++                // (prioridad de disco baja: «mejor esfuerzo», la mas baja; solo x86-64, el numero de la llamada es el de ahi; si no se puede, no pasa nada)
++                try { if (RuntimeInformation.ProcessArchitecture == Architecture.X64) Llamada3(251, 1, 0, (2L << 13) | 7); } catch { }
++                Copia();
++            }
++            catch (Exception ex) { Parada = "Falló algo inesperado: " + ex.Message; RocolaOs.Falla(RocolaOsArchivos.Nombre, "copiar musica", ex); }
++            finally
++            {
++                try { Sync(); } catch { }   // (que quede escrito en el disco de verdad: ntfs3 marca el NTFS «sucio» al escribir y lo limpia con un sync)
++                finMs = Environment.TickCount64;
++                Resumen = ArmaResumen();
++                if (Copiadas + OtrosCopiados > 0) PorEscanear = true;
++                RocolaOs.Apunta(RocolaOsArchivos.Nombre, "musica copiada de la USB a «" + Plan.Nombre + "»: " + Copiadas + " canciones y " + OtrosCopiados + " de caratulas o letras ("
++                    + RocolaOsArchivos.Medida(BytesHechos) + "), " + YaEstaban + " ya estaban, " + Fallos.Count + " fallos" + (Cancelada ? ", cancelada" : "") + (Parada != null ? ", se paro: " + Parada : ""));
++                Termino = true;
++                try { RocolaOs.Encarga("archivos-musica-fin", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsMusicaAlTerminar(); }); } catch { }
++            }
++        }
++
++        private void Copia()
++        {
++            RocolaOsMusicaUsb.Caminante cam = new RocolaOsMusicaUsb.Caminante(Plan.Raiz, true);
++            try { Directory.CreateDirectory(Plan.Raiz); } catch (Exception ex) { Parada = "No se pudo crear la carpeta de la música: " + ex.Message; return; }
++            string pausaTxt = Environment.GetEnvironmentVariable("ROCOLA_ARCHIVOS_MUSICA_PAUSA"); int pausa = 0; int.TryParse(pausaTxt, NumberStyles.None, CultureInfo.InvariantCulture, out pausa);
++            string llenaTxt = Environment.GetEnvironmentVariable("ROCOLA_ARCHIVOS_MUSICA_LLENA"); long llena = -1; long.TryParse(llenaTxt, NumberStyles.None, CultureInfo.InvariantCulture, out llena); if (string.IsNullOrEmpty(llenaTxt)) llena = -1;
++            int seguidos = 0;
++            byte[] buf = new byte[RocolaOsMusicaUsb.Trozo];
++            foreach (RocolaOsMusicaItem it in Plan.Items)
++            {
++                if (Cancela) { Cancelada = true; return; }
++                string nombre0 = it.Rel.Substring(it.Rel.LastIndexOf('/') + 1);
++                ActualNombre = nombre0;
++                // el sitio, antes de crear nada (para no dejar carpetas vacias si ya no cabe)
++                long libre = RocolaOsMusicaUsb.Libre(Plan.Raiz);
++                if (libre >= 0 && libre < it.Tamano + RocolaOsMusicaUsb.MargenDurante) { Parada = "El disco de la música se está llenando (quedan " + RocolaOsArchivos.Medida(libre) + ")."; return; }
++                string err;
++                int cut = it.Rel.LastIndexOf('/');
++                string dir = cam.Carpeta(it.Rel.Substring(0, cut), out err);
++                if (dir == null) { Falla(nombre0, err ?? "no se pudo crear su carpeta"); if (++seguidos >= 8) { Parada = "Fallaron ocho seguidas."; return; } continue; }
++                RocolaOsMusicaListado lista = cam.De(dir);
++                bool ya;
++                string nombre = RocolaOsMusicaUsb.NombreLibre(lista.Tam, nombre0, it.Tamano, out ya);
++                if (nombre == null) { Falla(nombre0, "ya hay demasiadas con ese nombre"); continue; }
++                if (ya) { YaEstaban += it.Tipo == 1 ? 1 : 0; if (it.Tipo == 1) Interlocked.Increment(ref cancionesListas); seguidos = 0; continue; }
++                string final = Path.Combine(dir, nombre), parte = final + RocolaOsMusicaUsb.Parte;
++                int fin = EscribeUno(it, final, parte, buf, pausa, llena, out string motivo);
++                if (fin == 0)
++                {
++                    lista.Pon(nombre, it.Tamano);
++                    if (it.Tipo == 1) { Copiadas++; Interlocked.Increment(ref cancionesListas); } else OtrosCopiados++;
++                    Interlocked.Increment(ref archivosListos);
++                    seguidos = 0;
++                }
++                else if (fin == 1) { Cancelada = true; return; }                       // cancelada a medias: el .parte ya se quito
++                else if (fin == 3) { Parada = motivo; return; }                        // la USB o el disco: se para
++                else if (fin == 4) { YaEstaban += it.Tipo == 1 ? 1 : 0; seguidos = 0; }  // alguien lo puso mientras tanto: no se pisa
++                else
++                {
++                    Falla(nombre0, motivo);
++                    if (++seguidos >= 8) { Parada = "Fallaron ocho seguidas."; return; }
++                }
++            }
++        }
++        private void Falla(string nombre, string motivo) { lock (Fallos) Fallos.Add("«" + nombre + "» (" + motivo + ")"); }
++
++        // 0 bien, 1 cancelada, 2 fallo de este archivo (motivo), 3 hay que parar (motivo), 4 ya estaba (apareció mientras tanto)
++        private int EscribeUno(RocolaOsMusicaItem it, string final, string parte, byte[] buf, int pausa, long llena, out string motivo)
++        {
++            motivo = null;
++            bool escribiendo = false;
++            long escrito = 0;
++            try
++            {
++                using (FileStream src = new FileStream(it.Origen, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16, FileOptions.SequentialScan))
++                using (FileStream dst = new FileStream(parte, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
++                {
++                    while (true)
++                    {
++                        if (Cancela) { dst.Dispose(); QuitaParte(parte); return 1; }
++                        escribiendo = false;
++                        int n = src.Read(buf, 0, buf.Length);
++                        if (n <= 0) break;
++                        escribiendo = true;
++                        if (llena >= 0 && BytesHechos + n > llena) throw new IOException("No space left on device");
++                        dst.Write(buf, 0, n);
++                        escrito += n;
++                        Interlocked.Add(ref bytesHechos, n);
++                        if (PruebaTrozo != null) PruebaTrozo(this);
++                        if (pausa > 0) Thread.Sleep(pausa); else Thread.Sleep(1);   // (cediendo: la musica que suena y la pantalla primero)
++                    }
++                    escribiendo = true;
++                    dst.Flush(true);
++                }
++                if (new FileInfo(parte).Length != escrito) { QuitaParte(parte); motivo = "quedó incompleto"; return 2; }
++                try { File.Move(parte, final, false); }
++                catch (IOException) when (File.Exists(final)) { QuitaParte(parte); return 4; }
++                return 0;
++            }
++            catch (Exception ex)
++            {
++                QuitaParte(parte);
++                if (!RocolaOsMusicaUsb.UsbVive(Plan.UsbRaiz)) { motivo = "La memoria USB se quitó o dejó de leerse."; return 3; }
++                if (escribiendo)
++                {
++                    long libre = RocolaOsMusicaUsb.Libre(Path.GetDirectoryName(final));
++                    if (ex.Message.IndexOf("No space", StringComparison.OrdinalIgnoreCase) >= 0 || (libre >= 0 && libre < 4L << 20)) { motivo = "El disco de la música se llenó."; return 3; }
++                    motivo = "no se pudo escribir: " + ex.Message; return 2;
++                }
++                motivo = "no se pudo leer: " + ex.Message; return 2;
++            }
++        }
++        private static void QuitaParte(string parte) { try { if (File.Exists(parte)) File.Delete(parte); } catch { } }
++
++        internal string ArmaResumen()
++        {
++            StringBuilder sb = new StringBuilder();
++            if (Cancelada) sb.Append("Cancelada. ");
++            if (Copiadas == 0 && OtrosCopiados == 0 && YaEstaban == 0 && Fallos.Count == 0 && Parada == null && !Cancelada) sb.Append("No había nada que copiar.");
++            else
++            {
++                sb.Append(Copiadas == 1 ? "Copiada 1 canción" : "Copiadas " + Copiadas.ToString(CultureInfo.InvariantCulture) + " canciones");
++                if (OtrosCopiados > 0) sb.Append(" (y ").Append(RocolaOsMusicaUsb.Texto(OtrosCopiados, "carátula o letra", "carátulas y letras")).Append(')');
++                sb.Append('.');
++                if (YaEstaban > 0) sb.Append(' ').Append(YaEstaban == 1 ? "1 ya estaba." : YaEstaban.ToString(CultureInfo.InvariantCulture) + " ya estaban.");
++            }
++            if (Parada != null) sb.Append(" Se paró: ").Append(Parada.TrimEnd('.')).Append('.');
++            lock (Fallos)
++                if (Fallos.Count > 0)
++                {
++                    sb.Append(" No se pudo copiar ").Append(Fallos.Count == 1 ? "1" : Fallos.Count.ToString(CultureInfo.InvariantCulture)).Append(": ");
++                    for (int i = 0; i < Fallos.Count && i < 3; i++) sb.Append(i > 0 ? ", " : "").Append(Fallos[i]);
++                    if (Fallos.Count > 3) sb.Append(" y ").Append(Fallos.Count - 3).Append(" más");
++                    sb.Append('.');
++                }
++            return sb.ToString();
++        }
++    }
++
++    // LA BARRA DE LO QUE LLEVA LA COPIA (una pieza de 10 px bajo los botones; sin copia en marcha no pinta nada)
++    internal sealed class RocolaOsBarraCopia : IPieza
++    {
++        private readonly CajaPieza caja;
++        CajaPieza IPieza.Caja { get { return caja; } }
++        internal Color Acento = Color.FromArgb(150, 190, 255);
++        private int pintada = -2;
++        internal RocolaOsBarraCopia() { caja = new CajaPieza(this, 0, 0); caja.RepintaConMedida = true; caja.Transparente = true; caja.BackColor = Color.Transparent; }
++        // lo que pinta ahora: -1 nada (sin copia), 0 a 1000 la parte hecha
++        private static int Ahora()
++        {
++            RocolaOsMusicaCopia c = RocolaOsMusicaCopia.Actual;
++            return c != null && c.Corriendo ? (int)Math.Round(c.Fraccion * 1000) : -1;
++        }
++        internal void Mira() { int a = Ahora(); if (a != pintada) caja.Invalidate(); }
++        void IPieza.PintaContenido(SKCanvas g)
++        {
++            pintada = Ahora();
++            if (pintada < 0) return;
++            Rectangle b = caja.Bounds; int w = b.Width, h = b.Height;
++            RocolaOsPinta.Caja(g, new Rectangle(0, 0, w - 1, h - 1), Color.FromArgb(22, 28, 56), Color.FromArgb(46, 58, 104), 1f);
++            int ancho = (int)((w - 4) * (pintada / 1000.0));
++            if (ancho > 0) PinturaXp.Rellena(g, new Rectangle(2, 2, ancho, h - 4), Acento);
++        }
++    }
++
++    public partial class Form1
++    {
++        // EL DESTINO DE HOY y por que no se puede, si no se puede (null = se puede)
++        internal string RocolaOsMusicaDestino(out string destino)
++        {
++            destino = null;
++            try { if (File.Exists(RocolaOs.Run("rocola-disco-revisar"))) return RocolaOsMusicaUsb.MotivoSinRevisar; } catch { }
++            string motivo;
++            destino = RocolaOsMusicaUsb.Destino(AllMusicRoots(), RocolaOsMusicaUsb.Montajes(), out motivo);
++            return destino == null ? motivo : null;
++        }
++
++        // LA BIBLIOTECA AL DIA: lo copiado entra en la pared leyendo las carpetas otra vez (lo de F5 y de Ctrl+F2: la firma de las carpetas cambio, asi que
++        // no hace falta borrar el cache). Con la ventana de ajustes abierta no (se hace al cerrarla); si no esta libre la rocola (musica, cola, creditos o
++        // botones hace poco) tampoco: se espera. Se llama cada segundo desde el latido de la funcion «archivos», al cerrar la ventana y al acabar la copia.
++        internal void RocolaOsMusicaLatido()
++        {
++            if (!RocolaOsMusicaCopia.PorEscanear || IsDisposed || Disposing || startupClosing) return;
++            if (ajustesAbiertos) return;
++            if (!RocolaOsLibre()) return;
++            RocolaOsMusicaEscanea("rocola libre");
++        }
++        internal void RocolaOsMusicaEscanea(string cuando)
++        {
++            if (!RocolaOsMusicaCopia.PorEscanear || IsDisposed || Disposing || startupClosing) return;
++            if (scanner != null && scanner.IsBusy) return;   // (otra lectura en curso: se vuelve a mirar)
++            RocolaOsMusicaCopia.PorEscanear = false;
++            RocolaOs.Apunta(RocolaOsArchivos.Nombre, "biblioteca al dia con la musica copiada (" + cuando + ")");
++            ShowToast("Música nueva: buscando canciones...");
++            LoadMusicFolder();
++        }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosMusicaPrueba.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosMusicaPrueba.cs
+new file mode 100644
+index 00000000..591b1955
+--- /dev/null
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosMusicaPrueba.cs
+@@ -0,0 +1,227 @@
++// ROCOLA OS (2-12-2026, la segunda obra de mejoras): LAS CUENTAS DE «COPIAR A LA MUSICA DE LA ROCOLA» (RocolaOs.ArchivosMusica.cs), dentro de la orden
++// rocola-xp --prueba-archivos (la llama RocolaOsArchivosPrueba.Corre). Todo en carpetas de la prueba: «USB» y «disco de la musica» son carpetas dentro de la carpeta
++// de datos de la prueba; lo de FUERA no se toca (la prueba lo comprueba).
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Security.Cryptography;
++using System.Text;
++
++namespace Rocola
++{
++    internal static partial class RocolaOsArchivosPrueba
++    {
++        private static string Hash(string r) { using (SHA256 h = SHA256.Create()) return Convert.ToHexString(h.ComputeHash(File.ReadAllBytes(r))); }
++        private static void Pon(string ruta, int bytes, byte relleno = 7) { Directory.CreateDirectory(Path.GetDirectoryName(ruta)); byte[] b = new byte[bytes]; for (int i = 0; i < bytes; i++) b[i] = (byte)(relleno + i * 31); File.WriteAllBytes(ruta, b); }
++        private static int CuentaParte(string raiz) { int n = 0; foreach (string f in Directory.EnumerateFiles(raiz, "*", SearchOption.AllDirectories)) if (f.EndsWith(RocolaOsMusicaUsb.Parte, StringComparison.Ordinal)) n++; return n; }
++        private static List<string> Rels(RocolaOsMusicaPlan p) { List<string> l = new List<string>(); foreach (RocolaOsMusicaItem i in p.Items) l.Add(i.Rel); return l; }
++        private static long TamanoPlan(RocolaOsMusicaPlan p, string relEnDestino)
++        {
++            foreach (RocolaOsMusicaItem i in p.Items) if (i.Rel.EndsWith(relEnDestino.Replace('\\', '/'), StringComparison.Ordinal)) return i.Tamano;
++            return -1;
++        }
++
++        private static void Musica(string d0, string f0)
++        {
++            string baseM = Path.Combine(d0, "musica-prueba");
++            try { Directory.Delete(baseM, true); } catch { }
++            Directory.CreateDirectory(baseM);
++            string u0 = Path.Combine(baseM, "usb"), m0 = Path.Combine(baseM, "musica");
++            Directory.CreateDirectory(u0); Directory.CreateDirectory(m0);
++            string ur = RocolaOsArchivos.Real(u0), mr = RocolaOsArchivos.Real(m0);
++            RocolaOsRaiz usb = new RocolaOsRaiz { Nombre = "usb", Ruta = ur, Clave = ur };
++            string err;
++
++            // ---- los nombres ----
++            Si("Sanea: «a:b?c*.mp3» -> «a_b_c_.mp3»; «CON» y «nul.txt» se apartan; punto y espacio al final fuera; vacio -> «_»",
++                RocolaOsMusicaUsb.Sanea("a:b?c*.mp3") == "a_b_c_.mp3" && RocolaOsMusicaUsb.Sanea("CON") == "_CON" && RocolaOsMusicaUsb.Sanea("nul.txt") == "_nul.txt" && RocolaOsMusicaUsb.Sanea("Aux .mp3") == "_Aux .mp3"
++                && RocolaOsMusicaUsb.Sanea("Mr. Big. ") == "Mr. Big" && RocolaOsMusicaUsb.Sanea("  x ") == "x" && RocolaOsMusicaUsb.Sanea("") == "_" && RocolaOsMusicaUsb.Sanea("...") == "_" && RocolaOsMusicaUsb.Sanea("a\tb|c\"d") == "a_b_c_d");
++            Si("Sanea: los acentos, la eñe y el emoji se quedan; una mitad de pareja de sustitutos suelta -> «_»", RocolaOsMusicaUsb.Sanea("Canción ñandú 🎵.mp3") == "Canción ñandú 🎵.mp3" && RocolaOsMusicaUsb.Sanea("a\ud800b") == "a_b");
++            string largo = new string('x', 300) + ".mp3", sl = RocolaOsMusicaUsb.Sanea(largo);
++            Si("Sanea: 300 letras -> 120 con su «.mp3» (Windows XP no pasa de 260 en la ruta entera)", sl.Length == RocolaOsMusicaUsb.LargoMax && sl.EndsWith(".mp3", StringComparison.Ordinal));
++            string emojis = string.Concat(System.Linq.Enumerable.Repeat("🎵", 100)) + ".mp3", se = RocolaOsMusicaUsb.Sanea(emojis);
++            Si("Sanea: un corte que cae a mitad de un emoji lo deja entero (sin sustituto huerfano)", se.Length <= RocolaOsMusicaUsb.LargoMax && !char.IsHighSurrogate(se[se.Length - 5]) && se.EndsWith(".mp3", StringComparison.Ordinal));
++            Si("ConNumero: «a.mp3» -> «a (2).mp3»; sin extension y con un solo punto al principio", RocolaOsMusicaUsb.ConNumero("a.mp3", 2) == "a (2).mp3" && RocolaOsMusicaUsb.ConNumero("sin", 3) == "sin (3)" && RocolaOsMusicaUsb.ConNumero(".oculto", 2) == ".oculto (2)");
++            Si("Tipo: mp3 y wav canciones (con mayusculas), jpg jpeg png bmp caratulas, lrc letra; mp4, txt, exe, m4a nada",
++                RocolaOsMusicaUsb.Tipo("A.MP3") == 1 && RocolaOsMusicaUsb.Tipo("a.Wav") == 1 && RocolaOsMusicaUsb.Tipo("cover.JPG") == 2 && RocolaOsMusicaUsb.Tipo("x.jpeg") == 2 && RocolaOsMusicaUsb.Tipo("x.png") == 2
++                && RocolaOsMusicaUsb.Tipo("x.bmp") == 2 && RocolaOsMusicaUsb.Tipo("x.lrc") == 3 && RocolaOsMusicaUsb.Tipo("v.mp4") == 0 && RocolaOsMusicaUsb.Tipo("n.txt") == 0 && RocolaOsMusicaUsb.Tipo("p.exe") == 0 && RocolaOsMusicaUsb.Tipo("a.m4a") == 0 && RocolaOsMusicaUsb.Tipo("mp3") == 0);
++            // el nombre libre
++            Dictionary<string, long> ex = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
++            bool ya; string nl = RocolaOsMusicaUsb.NombreLibre(ex, "a.mp3", 100, out ya);
++            Si("NombreLibre: nada en la carpeta -> el mismo nombre", nl == "a.mp3" && !ya);
++            ex["a.mp3"] = 100; nl = RocolaOsMusicaUsb.NombreLibre(ex, "a.mp3", 100, out ya);
++            Si("NombreLibre: el mismo nombre y el mismo tamano -> ya esta (se salta)", nl == "a.mp3" && ya);
++            nl = RocolaOsMusicaUsb.NombreLibre(ex, "A.MP3", 100, out ya);
++            Si("NombreLibre: sin mirar mayusculas (A.MP3 contra a.mp3) -> ya esta", ya && nl == "a.mp3");
++            nl = RocolaOsMusicaUsb.NombreLibre(ex, "a.mp3", 200, out ya);
++            Si("NombreLibre: mismo nombre y otro tamano -> «a (2).mp3»", nl == "a (2).mp3" && !ya);
++            ex["a (2).mp3"] = 200; nl = RocolaOsMusicaUsb.NombreLibre(ex, "a.mp3", 200, out ya);
++            Si("NombreLibre: y repetir la copia: «a (2).mp3» ya es igual -> se salta, no hay «(3)»", nl == "a (2).mp3" && ya);
++            nl = RocolaOsMusicaUsb.NombreLibre(ex, "a.mp3", 300, out ya);
++            Si("NombreLibre: un tercer tamano -> «a (3).mp3»", nl == "a (3).mp3" && !ya);
++            ex["b.mp3"] = -1; nl = RocolaOsMusicaUsb.NombreLibre(ex, "b.mp3", 5, out ya);
++            Si("NombreLibre: si «b.mp3» es una carpeta -> «b (2).mp3» (nunca se pisa)", nl == "b (2).mp3" && !ya);
++            Dictionary<string, long> lleno = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase); lleno["z.mp3"] = 1;
++            for (int i = 2; i <= 99; i++) lleno["z (" + i + ").mp3"] = 1;
++            Si("NombreLibre: 99 ocupados con otro tamano -> null (no hay nombre)", RocolaOsMusicaUsb.NombreLibre(lleno, "z.mp3", 5, out ya) == null);
++
++            // ---- el destino ----
++            string rwDisco = "x / ext4 rw,relatime 0 0", roDisco = "y " + mr.Replace(" ", "\\040") + " ntfs3 ro,noatime 0 0";
++            string pt;
++            Si("EscribibleEn: un montaje rw si, uno ro no, el de punto mas largo manda; sin datos de montajes se supone que si",
++                RocolaOsMusicaUsb.EscribibleEn(mr, new[] { rwDisco }, out pt) && pt == "/" && !RocolaOsMusicaUsb.EscribibleEn(mr, new[] { rwDisco, roDisco }, out pt) && pt == mr
++                && RocolaOsMusicaUsb.EscribibleEn(mr + "/Los Bukis", new[] { rwDisco, "z " + mr + "/Los\\040Bukis ext4 rw 0 0", roDisco }, out pt) && RocolaOsMusicaUsb.EscribibleEn(mr, new string[0], out pt));
++            string mot;
++            string des = RocolaOsMusicaUsb.Destino(new[] { mr }, new[] { rwDisco }, out mot);
++            Si("Destino: la carpeta de musica en un disco con escritura es ella misma", des == mr && mot == null);
++            des = RocolaOsMusicaUsb.Destino(new[] { mr }, new[] { rwDisco, roDisco }, out mot);
++            Si("Destino: una sola raiz y de solo lectura -> nada y el motivo («solo lectura»)", des == null && mot != null && mot.Contains("solo lectura"));
++            string otro = Path.Combine(baseM, "otro"); Directory.CreateDirectory(otro); string orl = RocolaOsArchivos.Real(otro);
++            des = RocolaOsMusicaUsb.Destino(new[] { mr, orl }, new[] { rwDisco, roDisco }, out mot);
++            Si("Destino: con dos, la primera que se puede escribir (la de solo lectura se salta)", des == orl && mot == null);
++            des = RocolaOsMusicaUsb.Destino(new[] { orl }, new[] { rwDisco, "w " + orl + " ntfs3 rw,noatime 0 0" }, out mot);
++            Si("Destino: si la raiz es un disco entero (un punto de montaje), va a su carpeta «musica»", des == orl + "/musica" && mot == null);
++            des = RocolaOsMusicaUsb.Destino(new string[0], new[] { rwDisco }, out mot);
++            Si("Destino: sin ninguna carpeta de musica -> nada y el motivo", des == null && mot != null && mot.Contains("ninguna carpeta"));
++            Directory.Delete(otro);
++
++            // ---- lo que se copia: una USB con de todo ----
++            string usbm = Path.Combine(u0, "Los Bukis");
++            Pon(Path.Combine(usbm, "Disco Uno", "01 Tema: uno.mp3"), 700000, 1); Pon(Path.Combine(usbm, "Disco Uno", "02 Tema dos.wav"), 400000, 2);
++            Pon(Path.Combine(usbm, "Disco Uno", "portada.jpg"), 3000, 3); Pon(Path.Combine(usbm, "Disco Uno", "01 Tema: uno.lrc"), 500, 4);
++            Pon(Path.Combine(usbm, "Disco Uno", "notas.txt"), 100, 5); Pon(Path.Combine(usbm, "Disco Uno", "video.mp4"), 5000, 6);
++            Pon(Path.Combine(usbm, "Disco Uno", "._01 Tema: uno.mp3"), 4096, 7); Pon(Path.Combine(usbm, "Disco Uno", "vacio.mp3"), 0);
++            Pon(Path.Combine(usbm, ".Trashes", "borrada.mp3"), 1000, 8); Pon(Path.Combine(usbm, "System Volume Information", "x.mp3"), 1000, 9);
++            Pon(Path.Combine(usbm, "Disco Dos", "01 Otra.mp3"), 600000, 10); Pon(Path.Combine(usbm, "01 Suelta.mp3"), 300000, 11);
++            Pon(Path.Combine(u0, "Suelta Raiz.mp3"), 200000, 12);
++            File.CreateSymbolicLink(Path.Combine(usbm, "enlace.mp3"), Path.Combine(f0, "secreto.txt"));
++            File.CreateSymbolicLink(Path.Combine(usbm, "enlace-carpeta"), f0);
++            RocolaOsMusicaPlan plan = RocolaOsMusicaUsb.ArmaPlan(usb, usbm, true, mr, out err);
++            List<string> rels = plan != null ? Rels(plan) : new List<string>();
++            Si("ArmaPlan de «Los Bukis»: 4 canciones y 2 de caratula o letra, con su forma (artista/disco), los nombres limpios y en orden: " + string.Join(" | ", rels),
++                plan != null && plan.Canciones == 4 && plan.Otros == 2 && plan.Nombre == "Los Bukis" && string.Join("|", rels) ==
++                "Los Bukis/01 Suelta.mp3|Los Bukis/Disco Dos/01 Otra.mp3|Los Bukis/Disco Uno/01 Tema_ uno.lrc|Los Bukis/Disco Uno/01 Tema_ uno.mp3|Los Bukis/Disco Uno/02 Tema dos.wav|Los Bukis/Disco Uno/portada.jpg");
++            Si("ArmaPlan: no copia lo oculto (._, .Trashes), ni «System Volume Information», ni vacios, ni txt, ni videos (se cuentan), ni los enlaces (se cuentan: " + (plan != null ? plan.Enlaces : -1) + ")",
++                plan != null && plan.Enlaces == 2 && plan.Ignorados >= 6 && !rels.Exists(x => x.Contains("Trashes") || x.Contains("System") || x.Contains("enlace") || x.Contains("video") || x.Contains("notas") || x.Contains("vacio") || x.Contains("._")));
++            Si("ArmaPlan: los bytes son la suma de lo que se copia (" + (plan != null ? plan.Bytes : -1) + ")", plan != null && plan.Bytes == 700000 + 400000 + 3000 + 500 + 600000 + 300000);
++            RocolaOsMusicaPlan p1 = RocolaOsMusicaUsb.ArmaPlan(usb, Path.Combine(usbm, "Disco Dos", "01 Otra.mp3"), false, mr, out err);
++            Si("ArmaPlan de una cancion sola: cae en una carpeta con el nombre de la que la tenia («Disco Dos»)", p1 != null && p1.Items.Count == 1 && p1.Items[0].Rel == "Disco Dos/01 Otra.mp3" && p1.Nombre == "Disco Dos");
++            RocolaOsMusicaPlan p2 = RocolaOsMusicaUsb.ArmaPlan(usb, Path.Combine(u0, "Suelta Raiz.mp3"), false, mr, out err);
++            Si("ArmaPlan de una cancion de la raiz de la USB: «Música de la USB»", p2 != null && p2.Items.Count == 1 && p2.Items[0].Rel == "Música de la USB/Suelta Raiz.mp3");
++            Si("ArmaPlan: la memoria entera NO; algo de fuera NO; un archivo que no es musica -> plan vacio",
++                RocolaOsMusicaUsb.ArmaPlan(usb, ur, true, mr, out err) == null && err != null && RocolaOsMusicaUsb.ArmaPlan(usb, f0, true, mr, out err) == null
++                && RocolaOsMusicaUsb.ArmaPlan(usb, Path.Combine(usbm, "Disco Uno", "notas.txt"), false, mr, out err).Items.Count == 0);
++            Si("ArmaPlan: por el enlace de la USB que sale a FUERA no se arma nada", RocolaOsMusicaUsb.ArmaPlan(usb, Path.Combine(usbm, "enlace-carpeta"), true, mr, out err) == null);
++
++            // ---- la copia entera: juntar con lo que ya hay ----
++            // en el disco de la musica ya esta «los bukis» (en minusculas) con «Disco UNO» y dos archivos de ahi: uno igual y uno con otro tamano
++            string yaD = Path.Combine(m0, "los bukis", "Disco UNO");
++            Directory.CreateDirectory(yaD);
++            File.Copy(Path.Combine(usbm, "Disco Uno", "02 Tema dos.wav"), Path.Combine(yaD, "02 Tema dos.wav"));
++            Pon(Path.Combine(yaD, "01 Tema_ uno.mp3"), 123456, 99);   // mismo nombre, otro tamano: no se pisa
++            Pon(Path.Combine(m0, "Otro Artista", "01 Mia.mp3"), 5000, 55);
++            string h1 = Hash(Path.Combine(yaD, "01 Tema_ uno.mp3")), h2 = Hash(Path.Combine(yaD, "02 Tema dos.wav")), h3 = Hash(Path.Combine(m0, "Otro Artista", "01 Mia.mp3"));
++            plan = RocolaOsMusicaUsb.ArmaPlan(usb, usbm, true, mr, out err);
++            RocolaOsMusicaUsb.Contra(plan);
++            Si("Contra: de las 4 canciones y 2 de caratula o letra, YA ESTA 1 (la wav igual); faltan 3 y 2 (" + plan.CancionesPorCopiar + "/" + plan.OtrosPorCopiar + ")",
++                plan.YaEstan == 1 && plan.CancionesPorCopiar == 3 && plan.OtrosPorCopiar == 2 && plan.BytesPorCopiar == plan.Bytes - 400000);
++            RocolaOsMusicaCopia c = new RocolaOsMusicaCopia(plan);
++            c.Corre();
++            Si("Copia: copiadas 3 canciones y 2 de caratula o letra, 1 ya estaba, sin fallos ni parada: «" + c.Resumen + "»", c.Copiadas == 3 && c.OtrosCopiados == 2 && c.YaEstaban == 1 && c.Fallos.Count == 0 && c.Parada == null && !c.Cancelada);
++            Si("Copia: el resumen dice «Copiadas 3 canciones (y 2 carátulas y letras). 1 ya estaba.»", c.Resumen == "Copiadas 3 canciones (y 2 carátulas y letras). 1 ya estaba.");
++            string[] raizes = Directory.GetDirectories(m0);
++            Si("Copia: se JUNTO con «los bukis» y «Disco UNO» (sin mirar mayusculas): ni «Los Bukis» ni «Disco Uno» nuevos (carpetas en la musica: " + string.Join(", ", Array.ConvertAll(raizes, Path.GetFileName)) + ")",
++                raizes.Length == 2 && Directory.Exists(Path.Combine(m0, "los bukis")) && !Directory.Exists(Path.Combine(m0, "Los Bukis")) && Directory.GetDirectories(Path.Combine(m0, "los bukis")).Length == 2
++                && !Directory.Exists(Path.Combine(m0, "los bukis", "Disco Uno")));
++            Si("Copia: lo que ya estaba no se toco (el mismo contenido: el de otro tamano y el igual; ni lo de otro artista)",
++                Hash(Path.Combine(yaD, "01 Tema_ uno.mp3")) == h1 && Hash(Path.Combine(yaD, "02 Tema dos.wav")) == h2 && Hash(Path.Combine(m0, "Otro Artista", "01 Mia.mp3")) == h3);
++            Si("Copia: el mismo nombre con otro tamano quedo «(2)» y es igual al de la USB", File.Exists(Path.Combine(yaD, "01 Tema_ uno (2).mp3")) && Hash(Path.Combine(yaD, "01 Tema_ uno (2).mp3")) == Hash(Path.Combine(usbm, "Disco Uno", "01 Tema: uno.mp3")));
++            Si("Copia: las nuevas son iguales a las de la USB (la suelta, el otro disco, la caratula y la letra con el nombre limpio)",
++                Hash(Path.Combine(m0, "los bukis", "01 Suelta.mp3")) == Hash(Path.Combine(usbm, "01 Suelta.mp3")) && Hash(Path.Combine(m0, "los bukis", "Disco Dos", "01 Otra.mp3")) == Hash(Path.Combine(usbm, "Disco Dos", "01 Otra.mp3"))
++                && Hash(Path.Combine(yaD, "portada.jpg")) == Hash(Path.Combine(usbm, "Disco Uno", "portada.jpg")) && Hash(Path.Combine(yaD, "01 Tema_ uno.lrc")) == Hash(Path.Combine(usbm, "Disco Uno", "01 Tema: uno.lrc")));
++            Si("Copia: no quedo ningun «.parte» y no se copio lo que no es musica (notas, video, ._, Trashes, vacio)", CuentaParte(m0) == 0 && !File.Exists(Path.Combine(yaD, "notas.txt")) && !File.Exists(Path.Combine(yaD, "video.mp4"))
++                && !File.Exists(Path.Combine(yaD, "._01 Tema_ uno.mp3")) && !Directory.Exists(Path.Combine(m0, "los bukis", ".Trashes")) && !File.Exists(Path.Combine(yaD, "vacio.mp3")));
++            Si("Copia: avisa a la biblioteca (hay musica copiada por ver)", RocolaOsMusicaCopia.PorEscanear);
++            RocolaOsMusicaCopia.PorEscanear = false;
++            // repetir la copia: nada nuevo, nada duplicado
++            plan = RocolaOsMusicaUsb.ArmaPlan(usb, usbm, true, mr, out err); RocolaOsMusicaUsb.Contra(plan);
++            Si("Contra otra vez: todo ya esta (4 canciones, nada que copiar)", plan.YaEstan == 4 && plan.CancionesPorCopiar == 0 && plan.OtrosPorCopiar == 0 && plan.BytesPorCopiar == 0);
++            c = new RocolaOsMusicaCopia(plan); c.Corre();
++            Si("Copiar de nuevo: no copia nada, 4 ya estaban, no hay «(3)» ni nada nuevo: «" + c.Resumen + "»",
++                c.Copiadas == 0 && c.OtrosCopiados == 0 && c.YaEstaban == 4 && !File.Exists(Path.Combine(yaD, "01 Tema_ uno (3).mp3")) && Directory.GetFiles(yaD).Length == 5 && !RocolaOsMusicaCopia.PorEscanear);
++
++            // ---- un archivo con el nombre de una carpeta, un enlace en el destino que sale, y el destino que aun no existe ----
++            string m1 = Path.Combine(baseM, "musica2"); Directory.CreateDirectory(m1); string m1r = RocolaOsArchivos.Real(m1);
++            File.WriteAllText(Path.Combine(m1, "Los Bukis"), "un archivo con nombre de carpeta");
++            plan = RocolaOsMusicaUsb.ArmaPlan(usb, usbm, true, m1r, out err); RocolaOsMusicaUsb.Contra(plan);
++            c = new RocolaOsMusicaCopia(plan); c.Corre();
++            Si("Un ARCHIVO con el nombre de la carpeta: no se pisa ni se copia nada, cada una falla diciendo por que (" + c.Fallos.Count + " fallos)", c.Copiadas == 0 && c.Fallos.Count >= 1 && c.Fallos[0].Contains("ya hay un archivo")
++                && File.ReadAllText(Path.Combine(m1, "Los Bukis")) == "un archivo con nombre de carpeta" && CuentaParte(m1) == 0);
++            File.Delete(Path.Combine(m1, "Los Bukis"));
++            File.CreateSymbolicLink(Path.Combine(m1, "Los Bukis"), f0);
++            plan = RocolaOsMusicaUsb.ArmaPlan(usb, usbm, true, m1r, out err); RocolaOsMusicaUsb.Contra(plan);
++            c = new RocolaOsMusicaCopia(plan); c.Corre();
++            Si("Una carpeta de la musica que es un ENLACE a FUERA: no se escribe a traves de el (FUERA sigue con 1 archivo)", c.Copiadas == 0 && c.Fallos.Count >= 1 && Directory.GetFileSystemEntries(f0).Length == 1);
++            File.Delete(Path.Combine(m1, "Los Bukis"));
++            string nueva = Path.Combine(baseM, "musica3", "dentro");
++            plan = RocolaOsMusicaUsb.ArmaPlan(usb, Path.Combine(usbm, "Disco Dos"), true, nueva, out err); RocolaOsMusicaUsb.Contra(plan);
++            c = new RocolaOsMusicaCopia(plan); c.Corre();
++            Si("El destino que aun no existe se crea; «Disco Dos» cae en su carpeta (" + c.Resumen + ")", c.Copiadas == 1 && File.Exists(Path.Combine(nueva, "Disco Dos", "01 Otra.mp3")));
++            RocolaOsMusicaCopia.PorEscanear = false;
++
++            // ---- el sitio: durante la copia ----
++            string m2 = Path.Combine(baseM, "musica4"); string m2r = Directory.CreateDirectory(m2).FullName;
++            plan = RocolaOsMusicaUsb.ArmaPlan(usb, usbm, true, m2r, out err); RocolaOsMusicaUsb.Contra(plan);
++            Environment.SetEnvironmentVariable("ROCOLA_ARCHIVOS_MUSICA_LIBRE", "5000000");
++            c = new RocolaOsMusicaCopia(plan); c.Corre();
++            Environment.SetEnvironmentVariable("ROCOLA_ARCHIVOS_MUSICA_LIBRE", null);
++            Si("Sin sitio (quedan 5 MB, la mas chica pesa 300 KB y se dejan 16 MB): se para antes de escribir, lo dice y no copia nada (" + c.Parada + ")",
++                c.Parada != null && c.Parada.Contains("llenando") && c.Copiadas == 0 && Directory.GetFiles(m2, "*", SearchOption.AllDirectories).Length == 0);
++            // el disco se llena a media copia (simulado: tras 1 000 000 bytes escritos)
++            Environment.SetEnvironmentVariable("ROCOLA_ARCHIVOS_MUSICA_LLENA", "1000000");
++            c = new RocolaOsMusicaCopia(plan); c.Corre();
++            Environment.SetEnvironmentVariable("ROCOLA_ARCHIVOS_MUSICA_LLENA", null);
++            Si("El disco se llena a media copia: se paro y dijo «se llenó»; lo copiado antes se queda, el archivo a medias se quito, ningun «.parte» (copiadas " + c.Copiadas + "; " + c.Parada + ")",
++                c.Parada != null && c.Parada.Contains("llenó") && CuentaParte(m2) == 0 && c.Copiadas >= 1 && c.Copiadas < 4 && c.Resumen.Contains("Se paró"));
++            bool completos = true;
++            foreach (string f in Directory.EnumerateFiles(m2, "*", SearchOption.AllDirectories))
++                if (new FileInfo(f).Length != TamanoPlan(plan, f.Substring(m2.Length + 1))) completos = false;
++            Si("   lo que quedo en la musica esta entero (cada archivo mide lo de la USB)", completos && Directory.GetFiles(m2, "*", SearchOption.AllDirectories).Length >= 1);
++
++            // ---- cancelar a la mitad ----
++            string m3 = Path.Combine(baseM, "musica5"); string m3r = Directory.CreateDirectory(m3).FullName;
++            plan = RocolaOsMusicaUsb.ArmaPlan(usb, usbm, true, m3r, out err); RocolaOsMusicaUsb.Contra(plan);
++            c = new RocolaOsMusicaCopia(plan);
++            c.PruebaTrozo = x => { if (x.BytesHechos >= 400000) x.Cancela = true; };   // (como si se pulsara «Cancelar» a mitad de la segunda cancion)
++            c.Corre();
++            Si("Cancelar a la mitad: queda «Cancelada», lo hecho se queda, el que iba a medias se quita (sin «.parte») y no se copio todo (copiadas " + c.Copiadas + " de 4: «" + c.Resumen + "»)",
++                c.Cancelada && c.Termino && CuentaParte(m3) == 0 && c.Copiadas < 4 && c.Resumen.StartsWith("Cancelada.", StringComparison.Ordinal));
++            Si("   lo copiado antes de cancelar esta completo y cuenta lo mismo que el resumen", Directory.GetFiles(m3, "*", SearchOption.AllDirectories).Length == c.Copiadas + c.OtrosCopiados);
++            RocolaOsMusicaCopia.PorEscanear = false;
++
++            // ---- la USB se va a media copia ----
++            string usbx = Path.Combine(baseM, "usbx"); Directory.CreateDirectory(usbx);
++            Pon(Path.Combine(usbx, "Disco", "01.mp3"), 600000, 21); Pon(Path.Combine(usbx, "Disco", "02.mp3"), 600000, 22); Pon(Path.Combine(usbx, "Disco", "03.mp3"), 600000, 23);
++            RocolaOsRaiz usb2 = new RocolaOsRaiz { Nombre = "usbx", Ruta = RocolaOsArchivos.Real(usbx), Clave = "x" };
++            string m4 = Path.Combine(baseM, "musica6"); string m4r = Directory.CreateDirectory(m4).FullName;
++            plan = RocolaOsMusicaUsb.ArmaPlan(usb2, Path.Combine(usbx, "Disco"), true, m4r, out err); RocolaOsMusicaUsb.Contra(plan);
++            c = new RocolaOsMusicaCopia(plan);
++            bool movida = false;
++            c.PruebaTrozo = x => { if (!movida && x.BytesHechos >= 100000) { movida = true; Directory.Move(usbx, usbx + "-quitada"); } };   // «se saca la memoria»: su carpeta ya no esta
++            c.Corre();
++            Si("La USB se va a media copia: se paro y dijo «La memoria USB se quitó»; sin «.parte» y sin archivos a medias (" + c.Parada + ")",
++                c.Parada != null && c.Parada.Contains("USB se quitó") && CuentaParte(m4) == 0 && c.Copiadas < 3 && c.Resumen.Contains("Se paró"));
++            RocolaOsMusicaCopia.PorEscanear = false;
++
++            // ---- el resumen ----
++            string rr = new RocolaOsMusicaCopia(new RocolaOsMusicaPlan()).ArmaResumen();
++            Si("Resumen sin nada: «No había nada que copiar.»", rr == "No había nada que copiar.");
++            RocolaOsMusicaCopia cr = new RocolaOsMusicaCopia(new RocolaOsMusicaPlan()) { Copiadas = 1, YaEstaban = 1 };
++            cr.Fallos.Add("«a.mp3» (no se pudo leer: x)"); cr.Fallos.Add("«b.mp3» (y)"); cr.Fallos.Add("«c.mp3» (z)"); cr.Fallos.Add("«d.mp3» (w)");
++            Si("Resumen: una copiada, una ya estaba, cuatro fallos (los tres primeros con su nombre y «y 1 más»): «" + cr.ArmaResumen() + "»",
++                cr.ArmaResumen() == "Copiada 1 canción. 1 ya estaba. No se pudo copiar 4: «a.mp3» (no se pudo leer: x), «b.mp3» (y), «c.mp3» (z) y 1 más.");
++            Si("Nada de lo copiado salio de la carpeta de la prueba: lo de FUERA, intacto", File.ReadAllText(Path.Combine(f0, "secreto.txt")) == "lo de fuera\n" && Directory.GetFileSystemEntries(f0).Length == 1);
++            try { Directory.Delete(baseM, true); } catch { }
++        }
++    }
++}
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosPrueba.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosPrueba.cs
+index bf638236..c4e33103 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosPrueba.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.ArchivosPrueba.cs
+@@ -11,7 +11,7 @@ using System.Text;
+ 
+ namespace Rocola
+ {
+-    internal static class RocolaOsArchivosPrueba
++    internal static partial class RocolaOsArchivosPrueba
+     {
+ #pragma warning disable CA2255
+         [ModuleInitializer]
+@@ -152,6 +152,8 @@ namespace Rocola
+                 && RocolaOsEditor.CaracterUs(Tecla.Oemcomma, true) == '<' && RocolaOsEditor.CaracterUs(Tecla.Oemtilde, true) == '~' && RocolaOsEditor.CaracterUs(Tecla.OemPipe, false) == '\\');
+             // ---- la papelera (21-11-2026; las descargas se quitaron el 27-11-2026) ----
+             Papelera(d0, dr, u0, ur, f0, fr, usb);
++            // ---- agregar musica desde una USB (2-12-2026; RocolaOs.ArchivosMusicaPrueba.cs) ----
++            Musica(d0, f0);
+             Si("Lo de fuera, intacto despues de la papelera", File.ReadAllText(Path.Combine(f0, "secreto.txt")) == "lo de fuera\n" && Directory.GetFileSystemEntries(f0).Length == 1);
+             Console.WriteLine("prueba-archivos: " + bien + " bien, " + mal + " mal");
+             return mal == 0 ? 0 : 1;
+diff --git a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaArchivos.cs b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaArchivos.cs
+index 0f8323f3..c0323b73 100644
+--- a/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaArchivos.cs
++++ b/sistema/rocola/Xp/RocolaOs/RocolaOs.UnicaArchivos.cs
+@@ -42,7 +42,18 @@ namespace Rocola
+         private void UnicaArchivosAlCerrar()
+         {
+             unicaArDirDatos = null; unicaArUsb = 0;
++            // (A, 2-12-2026) con una copia de musica en marcha la USB se queda montada (la copia la sigue leyendo; se desmonta cuando acabe); y la musica ya
++            // copiada entra en la pared ahora que se cierra la ventana
++            RocolaOsMusicaCopia c = RocolaOsMusicaCopia.Actual;
++            if (c != null && c.Corriendo) return;
+             if (unicaArMontoUsb) { unicaArMontoUsb = false; try { RocolaOsArchivos.Desmonta(); } catch { } }
++            try { RocolaOsMusicaEscanea("al cerrar la ventana"); } catch (Exception ex) { RocolaOs.Falla(RocolaOsArchivos.Nombre, "actualizar la biblioteca", ex); }
++        }
++        // (A) al acabar una copia de musica (en la pantalla): la biblioteca, si la rocola esta libre, y la USB fuera si la ventana ya no esta
++        internal void RocolaOsMusicaAlTerminar()
++        {
++            RocolaOsMusicaLatido();
++            if (!ajustesAbiertos && unicaArMontoUsb) { unicaArMontoUsb = false; try { RocolaOsArchivos.Desmonta(); } catch { } }
+         }
+ 
+         private UnicaTarjeta[] UnicaArchivosTarjetas(UnicaCtx u, int pestana)
+@@ -64,6 +75,18 @@ namespace Rocola
+                 botones = new[] {
+                     UnicaFilas.Boton("Ver", () => c.Abre(), () => !c.PuedeAbrir()), UnicaFilas.Boton("Devolver a su sitio", () => c.Devuelve(), () => !c.PuedeDevolver()),
+                     UnicaFilas.Boton("Borrar ya", () => c.Borra(), () => !c.PuedeBorrar()), UnicaFilas.Boton("Vaciar la papelera", () => c.Nuevo(), () => !c.PuedeNuevo()) };
++            if (pestana == 1)   // (A, 2-12-2026) agregar musica: «Copiar a la música de la rocola» y «Cancelar», y el progreso
++                return new[]
++                {
++                    UnicaTarjeta.Nueva(titulos[pestana], colores[pestana], -1,
++                        UnicaFilas.Texto(() => c.Donde()),
++                        UnicaFilas.Pieza(UnicaArchivosCtl.AltoListaUsb, ancho => c.CreaLista(ancho)),
++                        UnicaFilas.Botones(botones),
++                        UnicaFilas.Botones(UnicaFilas.Boton("Copiar a la música de la rocola", () => c.CopiaMusica(), () => !c.PuedeCopiarMusica()),
++                            UnicaFilas.Boton("Cancelar la copia", () => c.CancelaMusica(), () => !c.PuedeCancelarMusica())),
++                        UnicaFilas.Pieza(10, ancho => c.CreaBarra(), 6),
++                        UnicaFilas.Texto(() => c.TextoEstado(), () => c.LuzEstado())),
++                };
+             return new[]
+             {
+                 UnicaTarjeta.Nueva(titulos[pestana], colores[pestana], -1,
+@@ -77,7 +100,7 @@ namespace Rocola
+         // ================================================================== EL GESTOR DE UNA PESTANA
+         private sealed class UnicaArchivosCtl
+         {
+-            internal const int AltoLista = 336;
++            internal const int AltoLista = 336, AltoListaUsb = 264;
+             private const int Datos = 0, Usb = 1, Papelera = 2;
+             private readonly Form1 F; private readonly UnicaCtx U; private readonly int Ap;
+             private readonly bool va;
+@@ -108,7 +131,7 @@ namespace Rocola
+                 lista.Sube += delegate { Sube(); };
+                 if (Ap == Datos) { raiz = datos; Carga(unicaArDirDatos, null); }
+                 else if (Ap == Papelera) { raiz = papelera; Carga(null, null); }
+-                else { if (va) { RocolaOsArchivos.BuscaUsbs(); unicaArMontoUsb = true; } PideUsb(); }
++                else { if (va) { RocolaOsArchivos.BuscaUsbs(); unicaArMontoUsb = true; } PideUsb(); MiraCopiaAcabada(); }
+                 return new UnicaPiezaViva { Pieza = lista, Refresca = Latido };
+             }
+ 
+@@ -120,6 +143,7 @@ namespace Rocola
+                 {
+                     if (++vueltas % 4 == 0) { RocolaOsArchivos.BuscaUsbs(); unicaArMontoUsb = true; }
+                     PideUsb();
++                    MiraCopiaAcabada();
+                 }
+             }
+             private void PideUsb()
+@@ -213,6 +237,8 @@ namespace Rocola
+                 RocolaOsEntrada e = lista != null ? lista.LaElegida : null;
+                 bool hay = e != null && !e.Subir;
+                 string s = estado;
++                RocolaOsMusicaCopia cm = RocolaOsMusicaCopia.Actual;
++                if (Ap == Usb && va && cm != null && cm.Corriendo) return cm.TextoProgreso();   // (A) la copia de musica manda en este renglon mientras corre
+                 if (s == null)
+                 {
+                     long tope = RocolaOsPapelera.TopeBytes;
+@@ -232,8 +258,10 @@ namespace Rocola
+                     else if (Ap == Usb)
+                     {
+                         string rd = unicaArDirDatos != null && datos != null && unicaArDirDatos.Length > datos.Ruta.Length ? unicaArDirDatos.Substring(datos.Ruta.Length + 1) + "/" : "";
++                        string mm = MotivoMusica();
+                         s = raiz == null ? "Pon una memoria USB: solo se ve y se copia a los datos de la rocola."
+-                            : "Solo se ve y se copia a los datos (a " + (rd.Length == 0 ? "la carpeta de los datos" : rd) + ", donde estuviste por última vez).";
++                            : mm != null ? mm
++                            : "La memoria USB solo se lee. Elige una carpeta (o una canción) y «Copiar a la música de la rocola»; «Copiar a los datos» es para los archivos de la rocola (a " + (rd.Length == 0 ? "la carpeta de los datos" : rd) + ").";
+                     }
+                     else s = "Las llaves (llave, key, api, token, secret...) se ven tapadas y se guardan 0600. «Borrar» manda a la papelera.";
+                     if (fuera > 0 && Ap != Papelera) s += " " + fuera + (fuera == 1 ? " enlace sale" : " enlaces salen") + " de la carpeta: no se muestra" + (fuera == 1 ? "." : "n.");
+@@ -333,6 +361,91 @@ namespace Rocola
+                     lista.Focus();
+                 });
+             }
++            // ---------------------------------------------------------------- (A, 2-12-2026) AGREGAR MUSICA: de la memoria USB a la musica de la rocola
++            private string motivoMusica; private long motivoTick = -100000;
++            // por que ahora no se puede (null = se puede): el disco sin revisar, o la musica en un disco de solo lectura (cada 2 s, no cada 0,5)
++            private string MotivoMusica()
++            {
++                long t = Environment.TickCount64;
++                if (t - motivoTick > 2000)
++                {
++                    motivoTick = t;
++                    try { string d; motivoMusica = F.RocolaOsMusicaDestino(out d); }
++                    catch { motivoMusica = "No se pudo mirar dónde está la música de la rocola."; }
++                }
++                return motivoMusica;
++            }
++            private static bool HayCopia { get { RocolaOsMusicaCopia c = RocolaOsMusicaCopia.Actual; return c != null && c.Corriendo; } }
++            internal bool PuedeCopiarMusica()
++            {
++                RocolaOsEntrada e = lista != null ? lista.LaElegida : null;
++                if (!Libre || Ap != Usb || raiz == null || e == null || e.Enlace || HayCopia || MotivoMusica() != null) return false;
++                return !e.Subir || dir != raiz.Ruta;   // («..» copia la carpeta en la que se esta)
++            }
++            internal bool PuedeCancelarMusica() { return va && HayCopia && !RocolaOsMusicaCopia.Actual.Cancela; }
++            internal void CancelaMusica()
++            {
++                RocolaOsMusicaCopia c = RocolaOsMusicaCopia.Actual;
++                if (c != null && c.Corriendo) { c.Cancela = true; RocolaOs.Apunta(RocolaOsArchivos.Nombre, "copia de musica: se pidio cancelar"); }
++            }
++            internal UnicaPiezaViva CreaBarra()
++            {
++                RocolaOsBarraCopia b = new RocolaOsBarraCopia { Acento = unicaArAzul };
++                ((IPieza)b).Caja.Name = "UnicaBarraCopia";
++                return new UnicaPiezaViva { Pieza = b, Refresca = b.Mira };
++            }
++            // lo que dice una copia que acabo (una vez, en la pestana de las USB)
++            private void MiraCopiaAcabada()
++            {
++                RocolaOsMusicaCopia c = RocolaOsMusicaCopia.Actual;
++                if (!va || c == null || !c.Termino || c.SeVio) return;
++                c.SeVio = true;
++                bool algo = c.Copiadas + c.OtrosCopiados > 0;
++                bool bien = c.Fallos.Count == 0 && c.Parada == null && !c.Cancelada;
++                Dice(c.Resumen + (algo ? (RocolaOsMusicaCopia.PorEscanear ? " Aparecerán en la pared al cerrar esta ventana." : " Ya están en la pared.") : ""), bien);
++            }
++            // «Copiar a la música de la rocola»: lo elegido (una carpeta con todo lo de dentro, o una canción) se mira en un hilo, se PREGUNTA diciendo
++            // cuanto es y a donde, y se copia en otro hilo
++            internal void CopiaMusica()
++            {
++                RocolaOsEntrada e = lista.LaElegida;
++                if (e == null || ocupado || raiz == null || HayCopia) return;
++                string destino; string motivo = F.RocolaOsMusicaDestino(out destino);
++                if (motivo != null) { Dice(motivo, false); lista.Focus(); return; }
++                RocolaOsRaiz origen = raiz;
++                bool esCarpeta = e.Subir || e.Carpeta;
++                string ruta = e.Subir ? dir : e.Ruta;
++                if (e.Subir && dir == raiz.Ruta) return;
++                RocolaOsMusicaPlan plan = null; string error = null;
++                EnHilo("musica-plan", delegate
++                {
++                    plan = RocolaOsMusicaUsb.ArmaPlan(origen, ruta, esCarpeta, destino, out error);
++                    if (plan != null) RocolaOsMusicaUsb.Contra(plan);
++                    return error;
++                }, delegate (string r)
++                {
++                    if (r != null || plan == null) { Dice(r ?? "No se pudo mirar eso.", false); lista.Focus(); return; }
++                    if (plan.Items.Count == 0) { Dice("Ahí no hay música que copiar: solo se copian canciones (.mp3 y .wav), carátulas y letras (.lrc).", false); lista.Focus(); return; }
++                    if (plan.CancionesPorCopiar + plan.OtrosPorCopiar == 0) { Dice("Todo eso ya está en la música de la rocola (" + RocolaOsMusicaUsb.Texto(plan.YaEstan, "canción", "canciones") + ").", true); lista.Focus(); return; }
++                    long libre = RocolaOsMusicaUsb.Libre(plan.Raiz), falta = plan.BytesPorCopiar + RocolaOsMusicaUsb.Margen;
++                    if (libre >= 0 && libre < falta)
++                    {
++                        Dice("No hay sitio: hacen falta " + RocolaOsArchivos.Medida(falta) + " libres (lo que pesa más 1 GB de margen) y hay " + RocolaOsArchivos.Medida(libre) + ".", false);
++                        lista.Focus(); return;
++                    }
++                    string q = (plan.CancionesPorCopiar > 0 ? RocolaOsMusicaUsb.Texto(plan.CancionesPorCopiar, "canción", "canciones") : "Solo carátulas y letras") + ", " + RocolaOsArchivos.Medida(plan.BytesPorCopiar)
++                        + ", a Música de la rocola → «" + plan.Nombre + "»."
++                        + (plan.YaEstan > 0 ? "\nYa están " + RocolaOsMusicaUsb.Texto(plan.YaEstan, "canción", "canciones") + ": se saltan." : "")
++                        + (plan.CancionesPorCopiar > 0 && plan.OtrosPorCopiar > 0 ? "\nMás " + RocolaOsMusicaUsb.Texto(plan.OtrosPorCopiar, "carátula o letra", "carátulas y letras") + "." : "");
++                    if (!F.RocolaOsConfirma(X, "¿Copiar a la música de la rocola?", q, "Sí, copiar")) { lista.Focus(); return; }
++                    if (HayCopia) return;
++                    RocolaOs.Apunta(RocolaOsArchivos.Nombre, "copia de musica a «" + plan.Nombre + "»: " + plan.CancionesPorCopiar + " canciones y " + plan.OtrosPorCopiar + " de caratulas o letras, " + RocolaOsArchivos.Medida(plan.BytesPorCopiar) + ", " + plan.YaEstan + " ya estaban");
++                    estado = null;
++                    new RocolaOsMusicaCopia(plan).Empieza();
++                    lista.Focus();
++                });
++            }
++
+             internal void Devuelve()
+             {
+                 RocolaOsEntrada e = lista.LaElegida;
+-- 
+2.43.0
+
