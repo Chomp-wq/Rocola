@@ -147,7 +147,9 @@ namespace Rocola
         private Album RocolaOsSpotifyCancionesAlbum(string artistaId, string nombre, string portadaUrl)
         {
             bool oro = RocolaOsDoradoVa;
-            string clave = (oro ? "oro:" : "mejor:") + artistaId, n = nombre ?? "";
+            // (2-12-2026, S2) con «Ocultar las canciones explicitas» encendido es OTRO disco (su lista se arma sin ellas): al cambiar el interruptor, la siguiente pared que se abre
+            // trae el suyo, sin tocar el de la que ya esta en pantalla
+            string clave = (oro ? "oro:" : "mejor:") + artistaId + (RocolaOsSpotifyExplicitas.Encendida ? ":sinexp" : ""), n = nombre ?? "";
             Album a;
             if (!rocolaOsSpDiscos.TryGetValue(clave, out a))
             {
@@ -204,7 +206,8 @@ namespace Rocola
             if (desde != c.Siguiente) return;   // (ya estaba)
             c.Total = pg.Total;
             if (c.Tuyas == null) c.Tuyas = RocolaOsDoradoTusCanciones(c.Nombre, out c.TuyasSinNumero);
-            int filtradas = 0, repetidas = 0, tuyas = 0;
+            int filtradas = 0, repetidas = 0, tuyas = 0, ocultas = 0;
+            bool sinExp = RocolaOsSpotifyExplicitas.Encendida;   // (2-12-2026, S2)
             foreach (RocolaOsSpotifyCatalogoCancion t in pg.Canciones)
             {
                 if (a.Tracks.Count >= RocolaOsDoradoCanciones) break;
@@ -212,10 +215,16 @@ namespace Rocola
                 // solo las canciones donde el artista esta entre los de la pista: sin versiones de otros ni lo que la busqueda de texto trae de mas
                 if (!RocolaOsSpotifyEdiciones.EsDeArtista(t, c.ArtistaId, c.Nombre)) { filtradas++; continue; }
                 // la misma cancion en otra edicion del disco (o en un sencillo, o en un recopilatorio) no entra otra vez
-                if (!c.Vistas.Add(RocolaOsDoradoClave(t.Titulo))) { repetidas++; continue; }
+                // (2-12-2026, S2) una explicita escondida NO gasta el titulo: si su otra edicion es la limpia, esa si entra. Y una explicita que tienes TU en MP3 se queda en su sitio
+                // (suena desde tu archivo: tu musica no cambia); las demas, fuera
+                bool oculta = RocolaOsSpotifyExplicitas.Oculta(t, sinExp);
+                string claveT = RocolaOsDoradoClave(t.Titulo);
+                if (oculta ? c.Vistas.Contains(claveT) : !c.Vistas.Add(claveT)) { repetidas++; continue; }
                 int numero = a.Tracks.Count + 1;
                 Album real;
                 Track mia = RocolaOsDoradoTuya(c, t, out real);
+                if (oculta && mia == null) { ocultas++; continue; }
+                if (oculta) c.Vistas.Add(claveT);
                 if (mia != null)
                 {
                     // tuya: en su sitio de la lista, pero suena desde tu MP3 (su disco de verdad, g673)
@@ -231,9 +240,10 @@ namespace Rocola
                     a.Tracks.Add(new Track { Path = ruta, Artist = t.Artista ?? "", Title = t.Titulo ?? "", Album = t.Disco ?? "", Genre = "" });
                 }
             }
-            if (filtradas > 0 || repetidas > 0)
+            if (filtradas > 0 || repetidas > 0 || ocultas > 0)
                 RocolaOs.Apunta("spotify_catalogo", "«" + (RocolaOsDoradoEs(a) ? "Lo mejor de " + c.Nombre : a.Artist) + "»: de la pagina " + (desde / RocolaOsSpotifyCatalogoApi.PorPaginaPared + 1).ToString(CultureInfo.InvariantCulture) + " se quitan " +
-                    filtradas.ToString(CultureInfo.InvariantCulture) + " que no son de " + c.Nombre + " y " + repetidas.ToString(CultureInfo.InvariantCulture) + " repetidas de otra edicion");
+                    filtradas.ToString(CultureInfo.InvariantCulture) + " que no son de " + c.Nombre + ", " + repetidas.ToString(CultureInfo.InvariantCulture) + " repetidas de otra edicion"
+                    + (ocultas > 0 ? " y " + ocultas.ToString(CultureInfo.InvariantCulture) + " explicitas (o sin saber si lo son)" : ""));
             c.Pedidas++;
             c.Siguiente = desde + RocolaOsSpotifyCatalogoApi.PorPaginaPared;
             if (pg.Crudos < RocolaOsSpotifyCatalogoApi.PorPaginaPared || c.Siguiente >= Math.Min(c.Total, RocolaOsSpotifyCatalogoApi.TopeCanciones)
