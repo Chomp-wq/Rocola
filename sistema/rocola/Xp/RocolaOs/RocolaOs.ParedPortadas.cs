@@ -48,6 +48,39 @@ namespace Rocola
             private static string estado = "sin paquete";
             internal static long Bajados, Fallidos, Extraidas;
             internal static string Estado { get { return Volatile.Read(ref estado); } }
+
+            // ================================================================== LO QUE SE VE Y SE PIDE DESDE CTRL+F3 -> ACTUALIZACIONES (4-12-2026)
+            // Lo mismo de siempre (mirar una vez al dia y bajar lo que falte), pero ahora el dueno puede MIRAR a la hora que quiera, BAJAR con su progreso
+            // (la parte N de M, los bytes) y DETENER (sin dejar restos: lo ya bajado y comprobado se queda). Todo en el hilo de fondo de siempre
+            // (pared_paquete, nice 19); la ventana solo lee estos campos y deja una orden (PideMirar, PideBajar, Detiene).
+            internal static string Fase { get { return Volatile.Read(ref fase); } }     // quieto | mirando | bajando | detenido | error
+            internal static string Mensaje { get { return Volatile.Read(ref mensaje); } }
+            internal static int ParteN { get { return Volatile.Read(ref parteN); } }      // la que se baja ahora (de PartesDeLaRed)
+            internal static int PartesDeLaRed { get { return Volatile.Read(ref partesRed); } }
+            internal static int PartesFaltan { get { return Volatile.Read(ref partesFaltan); } }
+            internal static long BytesParte { get { return Interlocked.Read(ref bytesParte); } }
+            internal static long BytesHechos { get { return Interlocked.Read(ref bytesHechos); } }   // de las partes que faltaban: ya bajadas y comprobadas
+            internal static long BytesTodo { get { return Interlocked.Read(ref bytesTodo); } }       // de las partes que faltaban: la suma de lo que hay que bajar
+            internal static string NombreParte { get { return Volatile.Read(ref nombreParte); } }
+            internal static string ManifVersion { get { return Volatile.Read(ref manifVersion); } }  // la version del catalogo con que se armo el paquete que hay puesto
+            internal static long ManifDiscos { get { return Interlocked.Read(ref manifDiscos); } }
+            internal static int ManifPartes { get { return Volatile.Read(ref manifPartes); } }
+            internal static long ManifBytes { get { return Interlocked.Read(ref manifBytes); } }
+            internal static long PuestosBytes { get { return Interlocked.Read(ref puestosBytes); } }
+            internal static long MiradoUtc { get { return Math.Max(Interlocked.Read(ref miradoMemoria), carpeta == null ? 0 : LeeMirado(Path.Combine(carpeta, Mirado))); } }
+            internal static bool Ocupado { get { string f = Fase; return f == "mirando" || f == "bajando"; } }
+            private static string fase = "quieto", mensaje = "", nombreParte = "", manifVersion = "";
+            private static int parteN, partesRed, partesFaltan, manifPartes;
+            private static long bytesParte, bytesHechos, bytesTodo, manifDiscos, manifBytes, puestosBytes, miradoMemoria;
+            private static volatile int orden;        // 0 nada, 1 mirar, 2 bajar
+            private static volatile bool detenerYa, detenidoPorElDueno;
+            private static readonly AutoResetEvent despierta = new AutoResetEvent(false);
+            internal static bool PideMirar() { if (Ocupado || Carpeta == null) return false; orden = 1; despierta.Set(); return true; }
+            internal static bool PideBajar() { if (Ocupado || Carpeta == null) return false; detenidoPorElDueno = false; orden = 2; despierta.Set(); return true; }
+            internal static void Detiene() { if (Fase == "bajando") { detenerYa = true; detenidoPorElDueno = true; } }
+            // el sitio libre en el disco del paquete (-1 si no se sabe)
+            internal static long LibreBytes() { try { string d = Carpeta; return d == null || !Directory.Exists(d) ? -1 : new DriveInfo(d).AvailableFreeSpace; } catch { return -1; } }
+            private static void Dice(string f, string m) { Volatile.Write(ref mensaje, m ?? ""); Volatile.Write(ref fase, f); }
             internal static int Discos { get { lock (cerrojo) return indice.Count; } }
             internal static int Partes { get { lock (cerrojo) return partes.Length; } }
             internal static string Carpeta { get { return Volatile.Read(ref carpeta); } }
@@ -111,19 +144,28 @@ namespace Rocola
                 // 1) LO QUE YA HAY (sin red): las partes comprobadas al bajarlas
                 try { CargaIndice(); }
                 catch (Exception ex) { RocolaOs.Falla("pared_generos", "al leer el paquete de portadas", ex); }
-                // 2) EL DE LA RED: una vez al dia como mucho (con el catalogo, despues de el); sin red, a la hora
-                Thread.Sleep(EsperaMs + 5000);
+                // 2) EL DE LA RED: una vez al dia como mucho (con el catalogo, despues de el); sin red, a la hora. Lo que pida el dueno desde Ctrl+F3 (mirar,
+                // bajar) despierta al hilo en el momento
+                despierta.WaitOne(EsperaMs + 5000);
                 while (true)
                 {
+                    int o = Interlocked.Exchange(ref orden, 0);
+                    bool manual = o != 0;
                     long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), mirado = LeeMirado(Path.Combine(dir, Mirado));
-                    long falta = mirado + 86400 - ahora;
-                    if (mirado > 0 && falta > 0 && mirado <= ahora) { Thread.Sleep((int)Math.Min(3600, falta) * 1000); continue; }
+                    if (!manual)
+                    {
+                        long falta = mirado + 86400 - ahora;
+                        if (mirado > 0 && falta > 0 && mirado <= ahora) { despierta.WaitOne((int)Math.Min(3600, falta) * 1000); continue; }
+                        if (detenidoPorElDueno) { despierta.WaitOne(RocolaOsPgRechazadas.VueltaMs); continue; }   // (lo detuvo el dueno: sola no, hasta que lo pida o se reabra)
+                    }
+                    detenerYa = false;
                     bool bien = false;
-                    try { bien = Mira(dir); }
-                    catch (Exception ex) { RocolaOs.Falla("pared_generos", "al mirar el paquete de portadas de la red", ex); }
-                    if (bien) { try { RocolaOsPgDescarga.EscribeAtomico(Path.Combine(dir, Mirado), Encoding.ASCII.GetBytes(ahora.ToString(CultureInfo.InvariantCulture) + "\n")); } catch { } }
-                    else Interlocked.Increment(ref Fallidos);
-                    Thread.Sleep(RocolaOsPgRechazadas.VueltaMs);
+                    try { bien = Mira(dir, o != 1, o == 2); }
+                    catch (Exception ex) { RocolaOs.Falla("pared_generos", "al mirar el paquete de portadas de la red", ex); Dice("error", "No se pudo mirar el paquete de portadas."); }
+                    if (Fase == "mirando" || Fase == "bajando") Dice("quieto", Estado == "al dia" ? "El paquete de portadas está al día." : "");   // (Mira siempre deja su fase; por si salio por una excepcion)
+                    if (bien) { Interlocked.Exchange(ref miradoMemoria, ahora); if (o != 1 || partesFaltan == 0) { try { RocolaOsPgDescarga.EscribeAtomico(Path.Combine(dir, Mirado), Encoding.ASCII.GetBytes(ahora.ToString(CultureInfo.InvariantCulture) + "\n")); } catch { } } }
+                    else if (!detenerYa && Fase != "detenido") Interlocked.Increment(ref Fallidos);
+                    despierta.WaitOne(RocolaOsPgRechazadas.VueltaMs);
                 }
             }
             private static long LeeMirado(string ruta)
@@ -160,31 +202,69 @@ namespace Rocola
             }
 
             // LA RED: el manifiesto (unos bytes) y cada parte que falte, comprobada por tamano y sha256 y puesta de una pieza
-            private static bool Mira(string dir)
+            private static bool Mira(string dir, bool baja, bool manual)
             {
+                Dice("mirando", "Mirando si hay portadas nuevas…");
                 byte[] txt = RocolaOsPgDescarga.Baja(RocolaOsPgDescarga.Url + "/" + Txt, 256 * 1024);
-                if (txt == null) { if (Estado == "sin paquete") Volatile.Write(ref estado, "no esta en la red"); return false; }
+                if (txt == null) { if (Estado == "sin paquete") Volatile.Write(ref estado, "no esta en la red"); Dice("error", "No se pudo mirar: sin internet o GitHub no contesta."); return false; }
                 List<Parte> remotas = LeeManifiesto(Encoding.UTF8.GetString(txt));
-                if (remotas.Count == 0) { RocolaOs.Apunta("pared_generos", "el " + Txt + " de la red no vale"); return false; }
+                if (remotas.Count == 0) { RocolaOs.Apunta("pared_generos", "el " + Txt + " de la red no vale"); Dice("error", "El paquete de portadas de la red no es válido."); return false; }
                 long total = 0; foreach (Parte p in remotas) total += p.Bytes;
+                // lo que falta (las partes que no estan bien) y cuanto pesa: lo que se ve en Ctrl+F3 antes de empezar
+                int faltan = 0; long faltaBytes = 0;
+                foreach (Parte p in remotas) if (!EstaBien(Path.Combine(dir, p.Nombre), Path.Combine(dir, p.Nombre) + ".ok", p)) { faltan++; faltaBytes += p.Bytes; }
+                Volatile.Write(ref partesRed, remotas.Count); Volatile.Write(ref partesFaltan, faltan); Interlocked.Exchange(ref bytesTodo, faltaBytes);
+                Interlocked.Exchange(ref bytesHechos, 0); Interlocked.Exchange(ref bytesParte, 0); Volatile.Write(ref parteN, 0);
+                if (!baja)
+                {
+                    if (faltan == 0) { Volatile.Write(ref estado, "al dia"); Dice("quieto", "El paquete de portadas está al día."); }
+                    else Dice("quieto", "Hay portadas nuevas: faltan " + faltan.ToString(CultureInfo.InvariantCulture) + " de " + remotas.Count.ToString(CultureInfo.InvariantCulture) + " partes.");
+                    return faltan == 0;
+                }
+                // el sitio, ANTES de empezar (solo si se pidio a mano: lo de cada dia sigue pidiendo sitio parte por parte): si no caben todas, se dice y no se empieza
+                if (manual && faltan > 0)
+                {
+                    long libre = LibreBytes();
+                    if (libre >= 0 && libre < faltaBytes + DatosGrandes.ReservaBytes)
+                    {
+                        RocolaOs.Apunta("pared_generos", "sin sitio para el paquete de portadas (" + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres, hacen falta " + ((faltaBytes + DatosGrandes.ReservaBytes) / 1048576).ToString(CultureInfo.InvariantCulture) + ")");
+                        Volatile.Write(ref estado, "sin sitio");
+                        Dice("error", "No hay sitio en el disco: hacen falta " + ((faltaBytes + DatosGrandes.ReservaBytes) / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres y hay " + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + ".");
+                        return false;
+                    }
+                }
+                if (faltan > 0) Dice("bajando", "Bajando portadas nuevas…");
                 bool todo = true;
+                int n = 0;
                 foreach (Parte p in remotas)
                 {
+                    n++;
                     string ruta = Path.Combine(dir, p.Nombre), ok = ruta + ".ok";
                     if (EstaBien(ruta, ok, p)) continue;
+                    if (detenerYa) break;
                     if (RocolaOsPgRechazadas.Esta("parte|" + p.Nombre + "|" + p.Sha.ToLowerInvariant())) { todo = false; continue; }   // (2-12-2026) ya se bajo y se rechazo: no otra vez (hasta 150 MB por hora)
                     // el sitio: la parte mas 256 MB de reserva (como la cosecha de la IA)
                     try
                     {
                         long libre = new DriveInfo(dir).AvailableFreeSpace;
-                        if (libre < p.Bytes + DatosGrandes.ReservaBytes) { RocolaOs.Apunta("pared_generos", "sin sitio para el paquete de portadas (" + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres)"); Volatile.Write(ref estado, "sin sitio"); return false; }
+                        if (libre < p.Bytes + DatosGrandes.ReservaBytes) { RocolaOs.Apunta("pared_generos", "sin sitio para el paquete de portadas (" + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres)"); Volatile.Write(ref estado, "sin sitio"); Dice("error", "No hay sitio en el disco para la siguiente parte (" + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres)."); return false; }
                     }
                     catch { }
-                    if (!BajaParte(dir, p, ruta, ok)) { todo = false; continue; }   // (una parte mala no deja sin las demas: se vuelve a intentar en una hora)
+                    Volatile.Write(ref parteN, n); Volatile.Write(ref nombreParte, p.Nombre); Interlocked.Exchange(ref bytesParte, 0);
+                    if (!BajaParte(dir, p, ruta, ok)) { if (detenerYa) break; todo = false; continue; }   // (una parte mala no deja sin las demas: se vuelve a intentar en una hora)
+                    Interlocked.Add(ref bytesHechos, p.Bytes); Interlocked.Exchange(ref bytesParte, 0); Volatile.Write(ref partesFaltan, Math.Max(0, PartesFaltan - 1));
                     Interlocked.Increment(ref Bajados);
                     CargaIndice();   // (cada parte ya sirve: no se espera a las demas)
                 }
-                if (!todo) return false;
+                if (detenerYa)
+                {
+                    // lo paro el dueno: BajaParte ya borro la parte a medias; lo ya bajado y comprobado se queda y sirve
+                    Interlocked.Exchange(ref bytesParte, 0);
+                    Dice("detenido", "Descarga detenida. Lo ya bajado se queda; se puede continuar cuando quieras.");
+                    RocolaOs.Apunta("pared_generos", "descarga del paquete de portadas detenida a mano (lo ya bajado se queda)");
+                    return false;
+                }
+                if (!todo) { if (Fase == "bajando") Dice("error", "Alguna parte no se pudo bajar: se vuelve a intentar dentro de una hora."); return false; }
                 // las partes de un paquete de antes que el manifiesto ya no nombra
                 try
                 {
@@ -192,15 +272,41 @@ namespace Rocola
                     foreach (Parte p in remotas) { nombres.Add(p.Nombre); nombres.Add(p.Nombre + ".ok"); }
                     foreach (string f in Directory.GetFiles(dir, "rocola_portadas_*"))
                     {
-                        string n = Path.GetFileName(f);
-                        if ((n.EndsWith(".pak", StringComparison.Ordinal) || n.EndsWith(".ok", StringComparison.Ordinal) || RocolaOsPgDescarga.EsTemporal(n)) && !nombres.Contains(n) && !n.Equals(Mirado, StringComparison.Ordinal))
+                        string nom = Path.GetFileName(f);
+                        if ((nom.EndsWith(".pak", StringComparison.Ordinal) || nom.EndsWith(".ok", StringComparison.Ordinal) || RocolaOsPgDescarga.EsTemporal(nom)) && !nombres.Contains(nom) && !nom.Equals(Mirado, StringComparison.Ordinal))
                             try { File.Delete(f); } catch { }
                     }
                 }
                 catch { }
                 CargaIndice();
-                Volatile.Write(ref estado, "al dia");
+                try { RocolaOsPgDescarga.EscribeAtomico(Path.Combine(dir, Txt), txt); LeeManifiestoLocal(); } catch { }   // (la version y los discos del paquete que hay puesto, para Ctrl+F3)
+                Volatile.Write(ref estado, "al dia"); Dice("quieto", "El paquete de portadas está al día."); Volatile.Write(ref partesFaltan, 0);
                 return true;
+            }
+            // lo que dice el manifiesto guardado junto a las partes (la version del catalogo, los discos, las partes y los bytes)
+            private static void LeeManifiestoLocal()
+            {
+                string dir = Carpeta;
+                if (dir == null) return;
+                try
+                {
+                    string f = Path.Combine(dir, Txt);
+                    if (!File.Exists(f)) return;
+                    string v = ""; long d = 0, b = 0; int partes = 0;
+                    foreach (string r in File.ReadAllText(f).Split('\n'))
+                    {
+                        string t = r.Trim(); int i = t.IndexOf('=');
+                        if (i <= 0) continue;
+                        string k = t.Substring(0, i).Trim().ToLowerInvariant(), val = t.Substring(i + 1).Trim();
+                        long n;
+                        if (k == "catalogo" && val.Length <= 40) { StringBuilder sb = new StringBuilder(); foreach (char c in val) if (char.IsLetterOrDigit(c) || c == '.' || c == '-' || c == '_') sb.Append(c); v = sb.ToString(); }
+                        else if (k == "discos" && long.TryParse(val, NumberStyles.None, CultureInfo.InvariantCulture, out n)) d = n;
+                        else if (k == "bytes" && long.TryParse(val, NumberStyles.None, CultureInfo.InvariantCulture, out n)) b = n;
+                        else if (k == "partes" && long.TryParse(val, NumberStyles.None, CultureInfo.InvariantCulture, out n) && n < 1000) partes = (int)n;
+                    }
+                    Volatile.Write(ref manifVersion, v); Interlocked.Exchange(ref manifDiscos, d); Interlocked.Exchange(ref manifBytes, b); Volatile.Write(ref manifPartes, partes);
+                }
+                catch { }
             }
             // una parte ya bajada: su archivo del tamano que dice el manifiesto y su «.ok» con el sha256 que dice
             private static bool EstaBien(string ruta, string ok, Parte p)
@@ -254,7 +360,8 @@ namespace Rocola
                             while ((n = s.Read(buf, 0, buf.Length)) > 0)
                             {
                                 suma += n;
-                                if (cts.IsCancellationRequested) throw new OperationCanceledException();
+                                Interlocked.Exchange(ref bytesParte, suma);
+                                if (cts.IsCancellationRequested || detenerYa) throw new OperationCanceledException();
                                 // el ritmo: lo bajado hasta ahora no puede ir mas deprisa que kbs KB por segundo
                                 if (kbs > 0)
                                 {
@@ -279,6 +386,11 @@ namespace Rocola
                     File.Move(t, ruta, true);
                     RocolaOsPgDescarga.EscribeAtomico(ok, Encoding.ASCII.GetBytes(p.Sha + "\n"));
                     return true;
+                }
+                catch (OperationCanceledException) when (detenerYa)
+                {
+                    try { File.Delete(t); } catch { }   // (la detuvo el dueno: sin restos y sin contar como fallo)
+                    return false;
                 }
                 catch (Exception ex)
                 {
@@ -327,6 +439,9 @@ namespace Rocola
                     }
                     catch (Exception ex) { RocolaOs.Falla("pared_generos", "al leer " + Path.GetFileName(f), ex); }
                 }
+                long puestos = 0; foreach (string f in validas) { try { puestos += new FileInfo(f).Length; } catch { } }
+                Interlocked.Exchange(ref puestosBytes, puestos);
+                LeeManifiestoLocal();
                 bool cambio;
                 lock (cerrojo)
                 {

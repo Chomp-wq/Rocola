@@ -13,15 +13,14 @@ se dibujaron). Lo que programes debe parecerse a la maqueta; donde el programa n
 ## Lo distinto de la base para este encargo
 - Tu letra: **F**. Tu carpeta de trabajo: `/root/rocola-trabajo/obra49-F` (compila a `.../obra49-F/bin`; baterías en `.../obra49-F/w`).
   El candado de las baterías pesadas: `/root/rocola-trabajo/fase11/pesado.lock`.
-- EL PROGRAMA DE REFERENCIA (la rama sin tus cambios) ya está compilado en `/root/rocola-trabajo/ref-e80bfb7`.
+- EL PROGRAMA DE REFERENCIA (la rama sin tus cambios) ya está compilado en `/root/rocola-trabajo/ref-768bf88` (la rama con la calma juntada).
 - La regla «HASTA LAS 19:30 UTC…» de la base NO vale aquí.
 - Tus ganchos libres: **g750 a g759** (lo ideal: ninguno; las fiestas viven en `RocolaOs/`).
 - Commits: en español (qué y por qué), terminando cada mensaje con la línea exacta
   `Claude-Session: https://claude.ai/code/session_01Vz78CueNJw13ZR418LLYtR` y sin ningún nombre de modelo de IA.
 - Tus archivos: `RocolaOs/RocolaOs.CieloFiesta*.cs` y archivos NUEVOS tuyos (`RocolaOs.CieloFiesta*.cs`), sus pruebas
-  (`--prueba-…` de las fiestas, `Pruebas/RocolaOs/cielo-fiestas/`) y `FASE11_cielo-fiestas.md`. Otro programador terminó (o está
-  terminando) la CALMA de los efectos del cielo y pudo tocar algo de las fiestas: si al juntar hay choque, lo resuelve el orquestador;
-  tú no toques `RocolaOs.Cielo.cs`, `RocolaOs.CieloLuna*.cs`, `RocolaOs.CieloNubes.cs`, `RocolaOs.CieloLluvia.cs`,
+  (`--prueba-…` de las fiestas, `Pruebas/RocolaOs/cielo-fiestas/`) y `FASE11_cielo-fiestas.md`. La CALMA de los efectos del cielo ya está juntada en tu rama (encargo C, `RocolaOs.CieloCalma.cs`; AGENTS.md la entrada «encargo C»):
+  respétala. Otro programador hará a la vez la AURORA MÁS SUAVE (encargo AU: la malla de la aurora y las líneas de la G); no toques `RocolaOs.Cielo.cs`, `RocolaOs.CieloLuna*.cs`, `RocolaOs.CieloNubes.cs`, `RocolaOs.CieloLluvia.cs`,
   `RocolaOs.CieloClimaLuz.cs`, `RocolaOs.CieloNebulosas.cs` ni `RocolaOs.AuroraVibra*.cs` salvo lo mínimo, y dilo.
 
 ## Lo que hay que hacer (lo decidido, fecha por fecha: la primera entrada de AGENTS.md)

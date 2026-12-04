@@ -42,7 +42,7 @@ namespace Rocola
             try
             {
                 Form1.UnicaSeccion[] secs = v.Secs;
-                Si("hay " + secs.Length + " secciones en la columna: " + string.Join(", ", Array.ConvertAll(secs, s => s.Nombre + (s.Falta ? " (falta)" : ""))), secs.Length == 8);
+                Si("hay " + secs.Length + " secciones en la columna: " + string.Join(", ", Array.ConvertAll(secs, s => s.Nombre + (s.Falta ? " (falta)" : ""))), secs.Length == 9);   // (4-12-2026: con «Actualizaciones»)
                 Si("las luces de estado dicen algo: " + string.Join(" | ", v.LucesTexto), v.LucesTexto.Count == 4 && v.LucesTexto.TrueForAll(t => !string.IsNullOrEmpty(t)));
                 string cfg = null;
                 try { cfg = f.UnicaTextoConfig(); } catch (Exception ex) { Aviso("no se pudo armar el texto de rocola_config.txt (" + ex.GetType().Name + "): las claves de XP no se comprueban"); }
@@ -237,6 +237,8 @@ namespace Rocola
             Si(que + ": ninguna pieza se sale de su tarjeta" + (filasDentro ? "" : dice), filasDentro);
             Si(que + ": ningun nombre, descripcion, valor ni boton se corta" + (cortes.Count == 0 ? "" : ": " + string.Join("; ", cortes)), cortes.Count == 0);
             bool cabe = cont.Height <= v.Visor.Height;
+            // (4-12-2026) una pagina que pide mas alto que su visor se desplazaria: la ventana no lleva barras, asi que es un MAL (antes solo se escribia la linea)
+            Si(que + ": todo cabe sin desplazar (" + cont.Height + " de " + v.Visor.Height + " px)", cabe);
             Console.WriteLine("      " + que + ": " + (cabe ? "cabe sin desplazar (" + cont.Height + " de " + v.Visor.Height + " px)" : "NO cabe: pide " + cont.Height + " px de " + v.Visor.Height + " (se desplaza)"));
         }
     }

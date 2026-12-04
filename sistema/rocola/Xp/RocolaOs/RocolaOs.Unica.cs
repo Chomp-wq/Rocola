@@ -53,8 +53,10 @@ namespace Rocola
         internal sealed class UnicaSeccion
         {
             public string Id, Nombre, Subtitulo;
+            public string NombreCorto;      // (4-12-2026) el de la columna, si el nombre no cabe en ella (148 px)
             public int Orden;
             public Color Color = Color.FromArgb(120, 230, 165);
+            public Func<Color?> ColorVivo;  // (3-12-2026) la barrita de la columna con la luz de su estado (cada 2 s); null: su Color
             public string[] Pestanas;       // null o vacio: sin pestanas
             public string[] Hojas;          // los nombres de sus hojas interiores
             public bool Falta;              // (la pone el marco a las que aun no se arman)

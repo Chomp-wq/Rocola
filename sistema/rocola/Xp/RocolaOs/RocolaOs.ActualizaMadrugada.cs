@@ -52,6 +52,8 @@ namespace Rocola
                 {
                     RocolaOsClave.SiNo(RocolaOsActualizaMadrugada.ClaveActiva, true, true,
                         "si hay un sistema nuevo esperando y la rocola lleva media hora libre dentro del horario, se reinicia sola para instalarlo (1) o espera al siguiente encendido (0)"),
+                    RocolaOsClave.SiNo(RocolaOsActualiza.ClaveSolo, true, true,
+                        "el sistema nuevo se baja solo, de fondo (1) o solo cuando el dueno pulsa «Descargar» en Ctrl+F3 -> Actualizaciones (0; sigue mirando si hay uno)"),
                     RocolaOsClave.Entero(RocolaOsActualizaMadrugada.ClaveDesde, 4, 0, 23, true, "la hora (de 0 a 23) desde la que puede reiniciarse sola para instalar un sistema nuevo"),
                     RocolaOsClave.Entero(RocolaOsActualizaMadrugada.ClaveHasta, 9, 0, 24, true, "la hora (de 0 a 24) hasta la que puede hacerlo (esa hora ya no entra: 9 es hasta las 8:59)"),
                 },
@@ -159,6 +161,10 @@ namespace Rocola
         }
         internal static double LibreSegundos(long ahoraMs) { return libreDesdeMs < 0 ? -1 : Math.Max(0, (ahoraMs - libreDesdeMs) / 1000.0); }
         internal static bool Encendido { get { return RocolaOs.AjusteSiNo(ClaveActiva); } }
+        // lo ultimo que se leyo del sistema pendiente y de la marca (Late), y cuando; cada cuanto se vuelve a leer
+        internal const long LecturaCadaMs = 30000;
+        private static long leidoMs = -1; private static string leidoPendiente, leidoYa; private static bool leidoEnHorario;
+        internal static int Lecturas;   // (pruebas) cuantas veces leyo de verdad
 
         internal static void Late(Form1 r)
         {
@@ -174,9 +180,17 @@ namespace Rocola
             double libreSeg = LibreSegundos(ahora);
             if (libreSeg < SegundosLibres) return;
             DateTime hora = DateTime.Now;
-            string pendiente = Pendiente();
+            // (4-12-2026) lo que dicen el archivo del sistema pendiente y la marca se lee como mucho cada 30 s (guardando lo ultimo leido), y justo al
+            // entrar en el horario: antes, con un sistema pendiente y la rocola libre fuera de horario, eran dos lecturas de archivo CADA SEGUNDO
+            bool enHorario = EnHorario(hora.Hour, desde, hasta);
+            if (leidoMs < 0 || ahora - leidoMs >= LecturaCadaMs || ahora < leidoMs || (enHorario && !leidoEnHorario))
+            {
+                leidoMs = ahora; Lecturas++; leidoPendiente = Pendiente(); leidoYa = leidoPendiente == null ? null : YaReiniciadoPor();
+            }
+            leidoEnHorario = enHorario;
+            string pendiente = leidoPendiente;
             if (pendiente == null) { UltimaDecision = Veredicto.NoHayPendiente.ToString(); return; }
-            string ya = YaReiniciadoPor();
+            string ya = leidoYa;
             Veredicto v = Decide(true, pendiente, hora, libreSeg, ya, desde, hasta, SegundosLibres);
             if (v != Veredicto.Reinicia) { Motivo(v, pendiente, hora, desde, hasta); return; }
             Reinicia(pendiente, hora, libreSeg, desde, hasta);
@@ -209,14 +223,23 @@ namespace Rocola
             }
             // (1) la marca PRIMERO: si no se puede escribir, no se reinicia (sin ella, un sistema que no entra reiniciaria cada noche)
             if (!PonMarca(pendiente, hora)) { UltimaDecision = "SinMarca"; return; }
-            // (2) el pedido para el lanzador, de una pieza
-            try { string f = ArchivoReinicio; File.WriteAllText(f + ".n", motivo + "\n"); File.Move(f + ".n", f, true); }
-            catch (Exception ex) { RocolaOs.Falla(Nombre, "dejar el pedido de reinicio", ex); UltimaDecision = "SinPedido"; return; }
+            // (2) y (3): el pedido para el lanzador y el cierre en orden (PideReinicio)
+            if (!PideReinicio(motivo, "REINICIO DEL EQUIPO para instalar el " + motivo)) { UltimaDecision = "SinPedido"; return; }
             Reinicios++; UltimaDecision = "Reinicia";
             libreDesdeMs = -1; ultimoMotivo = null;
-            RocolaOs.Apunta(Nombre, "REINICIO DEL EQUIPO para instalar el " + motivo + ": se cierra la rocola en orden y el lanzador reinicia");
-            // (3) el cierre en orden que conserva el estado (SIGUSR1 a si misma, como RocolaOs.ReabreConservando pero SIN la marca de reabrir)
+        }
+
+        // EL REINICIO DEL EQUIPO POR LA VIA QUE CONSERVA EL ESTADO (el de la madrugada y el boton «Reiniciar ahora» de Ctrl+F3 -> Actualizaciones): deja
+        // /run/rocola-reinicia-equipo-ya (una linea: el motivo; de una pieza) y se cierra con SIGUSR1 (TaskManagerClosing: creditos, cola y lo que suena se
+        // guardan; el SIGTERM del apagado es el boton de poder y los borra). El lanzador reinicia el equipo cuando rocola-xp ya se cerro. false si no se pudo
+        // dejar el pedido (entonces no se cierra nada). Quien llama comprueba antes ConLanzador (sin lanzador, nadie volveria a abrir la rocola).
+        internal static bool PideReinicio(string motivo, string apunte)
+        {
+            try { string f = ArchivoReinicio; File.WriteAllText(f + ".n", motivo + "\n"); File.Move(f + ".n", f, true); }
+            catch (Exception ex) { RocolaOs.Falla(Nombre, "dejar el pedido de reinicio", ex); return false; }
+            RocolaOs.Apunta(Nombre, apunte + ": se cierra la rocola en orden y el lanzador reinicia");
             try { Mata(Environment.ProcessId, 10); } catch (Exception ex) { RocolaOs.Falla(Nombre, "SIGUSR1", ex); }
+            return true;
         }
 
         // lo que sube «Rocola en casa» con lo vivo: si hay un sistema esperando y si la rocola va a reiniciarse sola

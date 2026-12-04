@@ -669,7 +669,7 @@ namespace Rocola
             if (!letraVa || letraN <= 0 || letraAlfa <= 0.004f) return;
             GpuStarfield st = letraEstrellas; if (st == null || !ReferenceEquals(st, stars)) return;
             // donde esta la estrella en este cuadro (como DrawDetailedMoon): la letra se atenua cerca de ella
-            float emph = LunaProtagonista ? Math.Max(MoonEmphasis(Dim, true), idleBlend) : 0;
+            float emph = LunaProtagonista ? Math.Max(MoonEmphasis(Form1.RocolaOsDimEstrella(Dim), true), idleBlend) : 0;
             float sr = DetailedMoonDiameter(Height, emph) * MoonSceneScale(idleBlend, LunaActiva) * .5f;
             PointF sc = LunaActiva ? StarSceneCenter() : DetailedMoonCenter(Width, Height, moonMotionTime, idleBlend, IdleRise, false);
             starLx = Math.Max(sr, Math.Min(Width - sr, sc.X)); starLy = Math.Max(sr, Math.Min(StatusTopY - sr, sc.Y)); starLr = sr;

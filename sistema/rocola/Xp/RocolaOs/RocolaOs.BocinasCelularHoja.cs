@@ -104,7 +104,7 @@ namespace Rocola
                 Linea(g, a, q.Hz, quedara, cQuedara, 2.0f);
                 Linea(g, a, q.Hz, q.Correccion, cCorr, 2.5f);
                 g.RestoreToCount(recorte);
-                string[] ley = { "lugares", "como suena", "lo que quiere la rocola", "quedará", "corrección" };
+                string[] ley = { "lugares", "suena", "objetivo", "quedará", "corrección" };
                 Color[] col = { Color.FromArgb(150, 110, 165, 255), cProm, cObj, cQuedara, cCorr };
                 float lx = 8, ly = Height - pie + 4 + f.AltoEntero / 2f;
                 for (int i = 0; i < ley.Length; i++)
@@ -155,7 +155,7 @@ namespace Rocola
                             if (rr.Length == 0) return a2.Length > 0 ? a2 : "Todavía no se leyó ninguna grabación.";
                             return (a2.Length > 0 ? a2 + "\n" : "") + string.Join("\n", rr);
                         })),
-                    UnicaTarjeta.Nueva("3 · LO QUE SE MIDIÓ", cMide, 2,
+                    UnicaTarjeta.Nueva("3 · LO QUE SE MIDIÓ", cMide, 1,
                         UnicaFilas.Pieza(170, ancho =>
                         {
                             BocinasGrafica g = new BocinasGrafica(); g.Font = u.FDes; g.Name = "UnicaBocinasGrafica";
@@ -176,7 +176,7 @@ namespace Rocola
                             return r.Lugares + (r.Lugares == 1 ? " lugar" : " lugares") + ": baja como mucho " + BocinasDb(-r.MaxCorte) + " dB y sube como mucho " + BocinasDb(r.MaxSube) + " dB. "
                                 + "Recorta sobre todo lo que resuena; no sube los huecos estrechos ni lo que los lugares no comparten.";
                         })),
-                    UnicaTarjeta.Nueva("4 · DECIDIR DE OÍDO", cOido, 3,
+                    UnicaTarjeta.Nueva("4 · DECIDIR DE OÍDO", cOido, 0,
                         UnicaFilas.Texto(() => localAuto ? "Pon una canción y compara: pasa de una a otra en un instante, sin cortar la música. No se guarda nada hasta que pulses «Quedarme con la corrección»."
                                                          : "Para oírla, enciende el «Modo billar» (arriba): la corrección va dentro de su curva."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasEscucha.Activa && !RocolaOsBocinasEscucha.Sin ? "● Con la corrección" : "Escuchar con la corrección",

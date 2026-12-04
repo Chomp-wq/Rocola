@@ -20,8 +20,11 @@ enseñadas) y lo que el buzón sube hoy (`sistema/board/rocola/rootfs_overlay/us
   con escritura, una función nueva aparte, sin cambiar las de solo lectura), y `Pruebas/RocolaOs/archivos/` o una batería nueva tuya. Otros
   programadores trabajan a la vez en el cielo, la pared, la cadena de sonido, el modo noche y la sección «Actualizaciones»: no toques lo suyo.
 
+- OJO CON EL CANDADO: la batería `cadena-nueva` (y otras que compilan el Soloist falso o la API falsa) toma por dentro el mismo `pesado.lock`: si la corres con `flock -o` sobre él se queda trabada para siempre; exporta antes `FALSO=/root/rocola-trabajo/obra49-N/falso`. La cola del candado es LARGA (horas): junta tus baterías en un solo guion que tome el candado UNA vez, y las escenas cortas que no miden tiempos puedes correrlas sin él (con nice).
+- La sección «Actualizaciones» ya está juntada (`RocolaOs.UnicaActualizaciones.cs`): no la toques.
+
 ## Lo que hay que hacer
-1. En Ctrl+F3 -> Equipo -> «La rocola», una tarjeta **«SACAR LA BITÁCORA»** con el mismo aspecto de las demás: un renglón que explique para qué
+1. En Ctrl+F3 -> Equipo -> «La rocola» (desde el 4-12-2026 Equipo tiene tres pestañas: «El monitor», «La rocola» con CALIDAD DE LA IMAGEN, EL DISCO DE LA MÚSICA y ESTADO, y «Hora y reinicio»; tu tarjeta va en «La rocola», columna derecha, debajo de EL DISCO DE LA MÚSICA, donde hay sitio; `--prueba-unica` da MAL si una página no cabe sin desplazar, a 1024x768 y a 1920x1080), una tarjeta **«SACAR LA BITÁCORA»** con el mismo aspecto de las demás: un renglón que explique para qué
    sirve («Guarda en una memoria USB lo que hace falta para revisar la rocola desde otra computadora: las bitácoras, el diagnóstico y el estado
    del equipo. Nunca guarda llaves ni contraseñas.»), el botón **«Guardar en la memoria USB»** (en gris, con el motivo, si no hay ninguna USB
    puesta o no se puede escribir en ella) y, al terminar, el aviso con lo que pasó («Listo: se guardó en la memoria USB, en la carpeta

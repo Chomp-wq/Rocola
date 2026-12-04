@@ -147,7 +147,7 @@ PY
       if [ "$p" = ref ]; then env ROCOLA_OS=1 ROCOLA_PANTALLA=fuera:64x64 ROCOLA_DATOS="$d" dotnet "$ref/rocola-xp.dll" --prueba-billar2 pasa "$W/entrada.raw" "$s" 1 > /dev/null 2>&1
       else env ROCOLA_OS=1 ROCOLA_PANTALLA=fuera:64x64 ROCOLA_DATOS="$d" "${RX[@]}" --prueba-billar2 pasa "$W/entrada.raw" "$s" 1 > /dev/null 2>&1; fi
     }
-    CURVA="2026-12-04|3|0;0;0;-0.5;-1.5;-3;-4.5;-5;-3.5;-1;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0.5;1;1.5;2;2;1.5;1;0.5;0;-1;-2;-2.5;-2;-1;0;0;0"
+    CURVA="2026-12-04|3|0;0;0;-5;-15;-30;-45;-50;-35;-10;0;0;0;0;0;0;0;0;0;0;0;0;0;0;5;10;15;20;20;15;10;5;0;-10;-20;-25;-20;-10;0;0;0"
     AFINA="billar_afina_1=72;74;73;71;70;69;67;61"
     pasa "$W/d1" "$W/s1-nuevo.raw"; pasa "$W/d1" "$W/s1-ref.raw" ref
     si "bits: sin nada guardado, el tramo B sale con los mismos bytes que el del programa de antes ($(stat -c %s "$W/s1-ref.raw") bytes)" cmp -s "$W/s1-nuevo.raw" "$W/s1-ref.raw"

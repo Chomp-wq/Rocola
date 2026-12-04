@@ -277,7 +277,7 @@ if [[ " $partes " == *" spotify "* ]]; then
   echo "== spotify (la primera vez fija y estimada, sin el nivelado en vivo; se mide entera; la segunda, con su medida)"
   if [ ! -f "$FALSO/soloist-falso.dll" ] || ! cmp -s "$SP/SoloistFalso/Program.cs" "$FALSO/Program.cs"; then
     echo "(compilando el Soloist falso en $FALSO)"
-    mkdir -p "$FALSO"; flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$SP/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
+    mkdir -p "$FALSO"; flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$SP/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
       -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$FALSO/obj/" > "$W/falso-build.txt" 2>&1 || { cat "$W/falso-build.txt"; exit 1; }
     cp "$SP/SoloistFalso/Program.cs" "$FALSO/Program.cs"
   fi
