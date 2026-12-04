@@ -431,7 +431,12 @@ namespace Rocola
             if (rocolaOsPgEnCamino == null || rocolaOsPgEnCamino.Count == 0) return;
             List<char> fuera = null;
             foreach (KeyValuePair<char, RocolaOsPgEncargo> kv in rocolaOsPgEnCamino)
-                if (kv.Key != l && kv.Key != antes && kv.Key != despues) { kv.Value.Cancelado = true; (fuera ?? (fuera = new List<char>())).Add(kv.Key); }
+                if (kv.Key != l && kv.Key != antes && kv.Key != despues)
+                {
+                    kv.Value.Cancelado = true; (fuera ?? (fuera = new List<char>())).Add(kv.Key);
+                    // (revision de la sesion) si lo cancelado era el armado entero para el relleno, la letra ligera lo vuelve a pedir cuando se quede quieta en ella
+                    if (kv.Value.SoloFaltan) foreach (RocolaOsPgLetra m in rocolaOsPgListas) if (m.Letra == kv.Key) m.FaltanPedido = false;   // (sin RocolaOsPgEnMemoria: no la pone como recien usada)
+                }
             if (fuera == null) return;
             foreach (char c in fuera) { rocolaOsPgEnCamino.Remove(c); rocolaOsPgPedidas.Remove(c); }
             rocolaOsPgCanceladas += fuera.Count;
