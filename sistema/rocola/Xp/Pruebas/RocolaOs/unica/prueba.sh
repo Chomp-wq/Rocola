@@ -29,6 +29,9 @@
 #                 marca rocola-xp-reinicio, cierra con 0 y CONSERVA los creditos
 #     equipo-madrugada  (en Actualizaciones) «Instalar las actualizaciones de madrugada»: el interruptor se guarda (actualiza_madrugada=0) y el aviso de que hay un sistema nuevo
 #     diag        «Diagnóstico completo»: la ventana se cierra, empieza el diagnostico y una tecla lo corta (la ventana no vuelve)
+#     sonidonoche (U2, 2-12-2026) Sonido > De noche: «Otro horario viernes y sábado» se enciende (noche_finde=1), sus dos horas en «Graves y madrugada…» se
+#                 mueven y se guardan al momento, y con el interruptor apagado esas filas dicen por que estan en gris; capturas de la pagina y de la hoja
+#     sonidobib   (U2, 2-12-2026) Sonido > La biblioteca: el renglon de cuanto falta por medir y «Medir canciones solo con la rocola callada» (medida_solo_callada=1)
 #   W (/root/rocola-trabajo/fase11/unica-e4b/prueba), DATOS0 (los de partida de las escenas de ventanas), CAPTURAS (donde se copian las capturas
 #   de cada escena, si se pide), MEDIR_TOPE (segundos que se espera a que vuelva la ventana tras medir; 300)
 # Los guiones del programa: ROCOLA_PULSA y ROCOLA_ESTADO_EN van por el reloj de la pantalla (segundos desde que arranca), no por el de la pared:
@@ -38,7 +41,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir spotifytexto equipo-hora equipo-reabre equipo-madrugada actualiza-sistema actualiza-detener actualiza-aldia actualiza-sola actualiza-estados actualiza-portadas}"
+escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir spotifytexto equipo-hora equipo-reabre equipo-madrugada actualiza-sistema actualiza-detener actualiza-aldia actualiza-sola actualiza-estados actualiza-portadas sonidonoche sonidobib}"
 W=${W:-/root/rocola-trabajo/fase11/unica-e4b/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -792,6 +795,50 @@ if [[ " $escenas " == *" equipo-caps "* ]]; then
     cp "$W/$n/rocola.png" "${CAPTURAS:-$W}/equipo-$res-rocola-lanz$lz.png" 2>/dev/null; cp "$W/$n/hora.png" "${CAPTURAS:-$W}/equipo-$res-hora-lanz$lz.png" 2>/dev/null
     limpia $n "$d"
   done; done
+fi
+
+# (U2, 2-12-2026) las dos escenas de «Sonido» del segundo paquete de mejoras: el otro horario de viernes y sabado y cuanto falta al repaso
+if [[ " $escenas " == *" sonidonoche "* ]]; then
+  echo "== sonidonoche (U2: «Otro horario viernes y sábado» y sus dos horas)"
+  d=$(datos sonidonoche); nueva
+  rm -f "$d/rocola_os.txt"
+  paso $F3 2.5; mira abierta
+  toca UnicaSeccion:sonido 1.2; foto sonido-noche-apagado; mira apagado; espera apagado "${TIT}Sonido'"
+  toca "Unica:Graves y madrugada…" 1.2; foto hoja-noche-apagado; mira hoja-apagada; espera hoja-apagada "${TIT}Sonido · "; toca UnicaVolver 1.0
+  toca "Unica:Otro horario viernes y sábado" 1.2; foto sonido-noche-encendido; mira encendido
+  toca "Unica:Graves y madrugada…" 1.2; mira hoja-encendida
+  toca "Unica:Viernes y sábado desde las" 1.0; paso 39 0.8; mira hora-movida          # a la mitad (22:30) y un paso a la derecha (23:00)
+  toca "Unica:…y la madrugada desde las" 1.0; paso 39 0.8; mira mad-movida          # a la mitad (2 h) y un paso a la derecha (3 h)
+  foto hoja-noche-encendido; mira listo
+  corre sonidonoche "$d" KILL 90
+  e=$W/sonidonoche
+  revisa_espera sonidonoche
+  si "sonidonoche: con el interruptor apagado las dos horas dicen por que estan en gris (volcado de la hoja)" contiene "$e/estado-hoja-apagada.txt" "Otro horario viernes y s"
+  si "sonidonoche: «Otro horario viernes y sábado» quedo encendido en rocola_os.txt (noche_finde=1)" test "$(valor "$d/rocola_os.txt" noche_finde)" = 1
+  nd=$(valor "$d/rocola_os.txt" noche_finde_desde); nm=$(valor "$d/rocola_os.txt" noche_finde_desde_min); mad=$(valor "$d/rocola_os.txt" noche_finde_madrugada)
+  si "sonidonoche: «Viernes y sábado desde las» se guardo al momento (noche_finde_desde=$nd, noche_finde_desde_min=$nm: no las 23:30 de fabrica)" test -n "$nd" -a -n "$nm" -a "$nd$nm" != 2330
+  si "sonidonoche: «…y la madrugada desde las» se guardo al momento (noche_finde_madrugada=$mad: no las 2 de fabrica) y nunca antes de que empiece la noche" test -n "$mad" -a "$mad" != 2
+  si "sonidonoche: lo de entre semana no se toco (noche_desde_min no esta en rocola_os.txt)" nocontiene "$d/rocola_os.txt" "noche_desde_min"
+  si "sonidonoche: la rocola murio de golpe (SIGKILL: 137) con la ventana abierta" test "$(cat $e/salio)" = 137
+  limpia sonidonoche "$d"
+  guarda_captura "$e/sonido-noche-apagado.png" sonido-noche-apagado.png; guarda_captura "$e/sonido-noche-encendido.png" sonido-noche-encendido.png
+  guarda_captura "$e/hoja-noche-apagado.png" hoja-noche-apagado.png; guarda_captura "$e/hoja-noche-encendido.png" hoja-noche-encendido.png
+fi
+
+if [[ " $escenas " == *" sonidobib "* ]]; then
+  echo "== sonidobib (U2: cuanto falta por medir y «Medir canciones solo con la rocola callada»)"
+  d=$(datos sonidobib); nueva
+  rm -f "$d/rocola_os.txt"
+  paso $F3 2.5; mira abierta
+  toca UnicaSeccion:sonido 1.2; toca "Unica:La biblioteca…" 1.5; foto biblioteca-apagado; mira apagado; espera apagado "${TIT}Sonido · "
+  toca "Unica:Medir canciones solo con la rocola callada" 1.2; foto biblioteca-encendido; mira encendido
+  corre sonidobib "$d" KILL 90
+  e=$W/sonidobib
+  revisa_espera sonidobib
+  si "sonidobib: la hoja trae el renglon de cuanto falta (volcado «apagado»)" tiene "$e/estado-apagado.txt" "Aún no se sabe cuánto falta por medir|Todas medidas|Faltan|Falta 1"
+  si "sonidobib: el interruptor quedo encendido en rocola_os.txt (medida_solo_callada=1)" test "$(valor "$d/rocola_os.txt" medida_solo_callada)" = 1
+  limpia sonidobib "$d"
+  guarda_captura "$e/biblioteca-apagado.png" biblioteca-apagado.png; guarda_captura "$e/biblioteca-encendido.png" biblioteca-encendido.png
 fi
 
 echo

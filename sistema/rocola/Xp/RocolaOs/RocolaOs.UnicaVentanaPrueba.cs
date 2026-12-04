@@ -229,8 +229,8 @@ namespace Rocola
                     Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " esta en su rango " + mn + ".." + mx, fab >= mn && fab <= mx);
                     RocolaOsClave c = m.Clave != null ? RocolaOs.ClaveDe(m.Clave) : null;
                     int dd;
-                    // (los minutos de la noche valen 30 y la fila habla de medias horas: se comprueba en la hoja del 22:30)
-                    if (c != null && m.Clave != "noche_desde_min" && int.TryParse(c.DeFabrica, out dd)) Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " es el de la clave " + m.Clave + " (" + c.DeFabrica + ")", dd == fab);
+                    // (los minutos de la noche valen 30 y la fila habla de medias horas: se comprueba en la hoja del 22:30; (U2) lo mismo la noche de viernes y sabado y su madrugada, que van en horas)
+                    if (c != null && m.Clave != "noche_desde_min" && m.Clave != RocolaOsNocheHorario.ClaveDesdeMin && m.Clave != RocolaOsNocheHorario.ClaveMadrugada && int.TryParse(c.DeFabrica, out dd)) Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " es el de la clave " + m.Clave + " (" + c.DeFabrica + ")", dd == fab);
                 }
             }
             Si(que + ": ninguna tarjeta se sale de la zona ni se traslapa" + (dentro && sinTraslape ? "" : dice), dentro && sinTraslape);
