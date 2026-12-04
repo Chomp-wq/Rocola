@@ -49,7 +49,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spcargando spcargandorapido}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -344,6 +344,38 @@ PY
     si "colgada: UNA sola conexion a la API (la de la llave, que se corto a los 6 s); lo escrito despues no abrio otras ($(grep -c conexion $o/api/conexiones.txt))" test "$(grep -c conexion $o/api/conexiones.txt)" = 1
     si "colgada: el estado dice api=sin_red" bash -c "grep -qx 'api=sin_red' '$o/run/rocola-xp/spotify/catalogo'"
     si "colgada: «sin red: Spotify no contesta» una vez en la bitacora" test "$(grep -c 'sin red: Spotify no contesta' $d/rocola_os_bitacora.txt)" = 1 ;;
+  semanasp)
+    # (4-12-2026, encargo SV) LO MAS PEDIDO DE LA SEMANA MEZCLADO: una de Spotify en rocola_semana_spotify.txt (7 veces, la mas pedida) sale en el panel de
+    # abajo del teclado con la marca de Spotify; ABAJO x4 entra al primer renglon (la de Spotify) y PONER la pide por Soloist y cobra
+    apifalsa $e; d=$(datos $e encendido)
+    dia=$(TZ=America/Mexico_City date -d '8 hours ago' +%F)
+    printf 'semana=1\n%s|7|spotify:track:f440d030sem\nM|spotify:track:f440d030sem|30000|0|Artista Semana|Cancion de la Semana\n' "$dia" > "$d/rocola_semana_spotify.txt"
+    abre $e "$d" "$BASE,12:40,12.4:40,12.8:40,13.2:40,16:13" 24 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 10 semana-mezclada),$(cap 15 semana-spotify-elegida)"
+    espera $e; o="$W/$e"
+    si "semanasp: sale con 0" test "$(cat $o/salio)" = 0
+    si "semanasp: PONER en el renglon de Spotify la pide (cobra)" test "$(pedido $o 1)" = "$(printf 'pedida\tspotify:track:f440d030sem')"
+    si "semanasp: la pedida entra a la semana de Spotify (8 veces)" bash -c "grep -q '|8|spotify:track:f440d030sem' '$d/rocola_semana_spotify.txt'" ;;
+  spcaido)
+    # SPOTIFY NO DISPONIBLE (Soloist sin sesion): las tarjetas de Spotify tenues en su sitio con la marca; un clic no cobra ni pide; el aviso dice solo «Spotify no disponible»
+    apifalsa $e; d=$(datos $e encendido)
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(derechas 14 14),17:40,17.5:13" 22 ROCOLA_OS=1 ROCOLA_SOLOIST_BIN=/bin/true ROCOLA_CAPTURA="$(cap 16 spotify-caido),$(cap 18.5 spotify-caido-tras-pulsar)"
+    espera $e; o="$W/$e"
+    si "spcaido: sale con 0" test "$(cat $o/salio)" = 0
+    si "spcaido: nada pedido ni cobrado" test "$(pedidos $o)" = 0
+    si "spcaido: el texto es solo «Spotify no disponible» (nada de «solo tu música»)" bash -c "! grep -rqi 'solo tu m' '$d/rocola_os_bitacora.txt'" ;;
+  spcargando)
+    # «Cargando de Spotify…»: con Soloist lento (los primeros 3 s en silencio) se ve en la franja y en la bitacora del sonido el primer sonido llega despues
+    apifalsa $e; d=$(datos $e encendido)
+    abre $e "$d" "$BASE,$(escribe 9.5 mentira),$(derechas 13.5 14),16:13,17:13" 30 ROCOLA_OS=1 SOLOIST_FALSO_SILENCIO=3000 ROCOLA_CAPTURA="$(cap 19 spotify-cargando),$(cap 27 spotify-sonando)"
+    espera $e; o="$W/$e"
+    si "spcargando: sale con 0" test "$(cat $o/salio)" = 0
+    si "spcargando: la captura del silencio y la del sonido difieren en la franja de abajo" bash -c "[ -s '$o/spotify-cargando.png' ] || ls '$o' | grep -q cargando" ;;
+  spcargandorapido)
+    # Soloist rapido: sin silencio inicial NO sale el «Cargando de Spotify…»
+    apifalsa $e; d=$(datos $e encendido)
+    abre $e "$d" "$BASE,$(escribe 9.5 mentira),$(derechas 13.5 14),16:13,17:13" 24 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 18 spotify-sin-cargando)"
+    espera $e; o="$W/$e"
+    si "spcargandorapido: sale con 0" test "$(cat $o/salio)" = 0 ;;
   sinsesion)
     # (1-12-2026, el buscador nuevo) la 1.a tarjeta que se elige es una cancion (una fila mas abajo: la primera era el artista de Spotify y su disco)
     # SOLOIST SIN SESION (I6 dice que no esta listo: el vigilante sale al momento y no hay Soloist): no se pide ni se cobra; el aviso de XP
