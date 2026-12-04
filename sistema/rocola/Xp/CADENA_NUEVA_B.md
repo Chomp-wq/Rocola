@@ -358,7 +358,14 @@ Solo entre 100 Hz y 10 kHz (con media curva de coseno de 3 nodos en las orillas:
 en 0. Respuesta de cada lugar menos la curva objetivo (con la inclinación del dueño), promediada entre lugares. **Corta** con zona muerta de 1 dB al 70 %
 (80 % con tres lugares o más), hasta 8 dB; **sube** poco: zona muerta de 2 dB al 50 %, hasta 2,5 dB, y NUNCA un hueco estrecho (más de 3 dB bajo sus
 vecinos en 1/6 de octava: una cancelación no se arregla subiendo); donde los lugares no se parecen (desviación de más de 4 dB) corta a la mitad y no sube;
-con poca señal sobre el ruido (8 a 16 dB) la corrección se desvanece a 0. Se guarda como `bocinas_celular_curva=FECHA|LUGARES|41 números` en
+con poca señal sobre el ruido (8 a 16 dB) la corrección se desvanece a 0. **T no entra dos veces.** Las reglas se deciden sobre e = R − T (R: cómo suena el local, T: lo que la rocola quiere, la inclinación del dueño; las dos con la parte
+media en 0), así una caída que coincide con T no se toma por algo que falta. Pero la curva del billar YA suma T (`C = T + D + V`): si D fuera x(e) se oiría
+R + T + x(e) ≈ 2T. Lo que se GUARDA es **D = x(e) − w·T** (w, el taper de las orillas): dentro de la banda R + T + D = R + x(e) ≈ T; fuera, R + T como sin corrección;
+y si el dueño cambia la inclinación después de guardar, D ≈ −R y lo que se oye sigue la T nueva. Los topes de −8 y +2,5 dB son de x(e) (lo que la corrección mueve frente a
+lo que la rocola quiere, y lo que la hoja enseña como «corrección»); D guardada puede pasar de +2,5 donde T baja (se acepta hasta ±15 dB) y el tope total de la curva
+(`CurvaMaxDb`) sigue mandando. Lo que queda contra T es exactamente e + x(e): lo que la zona muerta, el 70–80 % y el «subir poco» dejan sin corregir (por eso el ±1,5 dB
+solo vale donde el local se apartaba 1,6 dB o menos; más allá, que quede algo es el diseño). La hoja dibuja también «quedará» (R + x(e)) junto a «lo que quiere la rocola» (T).
+Se guarda como `bocinas_celular_curva=FECHA|LUGARES|41 números` en
 `rocola_os.txt` y `bocinas_celular_usar` (encendida de fábrica); lo que no vale (40 números, 90 dB, fecha rara) no se acepta.
 
 ### La hoja (Ctrl+F3 → Billar → «Corregir las bocinas con el celular…», `RocolaOs.BocinasCelularHoja.cs`)

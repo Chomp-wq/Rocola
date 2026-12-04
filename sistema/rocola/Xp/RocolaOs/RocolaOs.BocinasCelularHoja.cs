@@ -96,14 +96,16 @@ namespace Rocola
                     return;
                 }
                 int recorte = g.Save(); g.ClipRect(new SKRect(a.Left, a.Top, a.Right, a.Bottom), SKClipOperation.Intersect, false);
-                Color cLugar = Color.FromArgb(90, 110, 165, 255), cProm = Color.FromArgb(235, 240, 255), cObj = Color.FromArgb(255, 206, 120), cCorr = Color.FromArgb(120, 230, 165);
+                Color cLugar = Color.FromArgb(90, 110, 165, 255), cProm = Color.FromArgb(235, 240, 255), cObj = Color.FromArgb(255, 206, 120), cCorr = Color.FromArgb(120, 230, 165), cQuedara = Color.FromArgb(255, 150, 210);
                 foreach (double[] l in q.PorLugar) Linea(g, a, q.Hz, l, cLugar, 1.25f);
                 Linea(g, a, q.Hz, q.Objetivo, cObj, 1.5f);
                 Linea(g, a, q.Hz, q.Respuesta, cProm, 1.5f);
+                double[] quedara = new double[q.Hz.Length]; for (int i = 0; i < quedara.Length; i++) quedara[i] = q.Respuesta[i] + q.Correccion[i];
+                Linea(g, a, q.Hz, quedara, cQuedara, 2.0f);
                 Linea(g, a, q.Hz, q.Correccion, cCorr, 2.5f);
                 g.RestoreToCount(recorte);
-                string[] ley = { "cada lugar", "el promedio", "lo que se busca", "la corrección" };
-                Color[] col = { Color.FromArgb(150, 110, 165, 255), cProm, cObj, cCorr };
+                string[] ley = { "lugares", "como suena", "lo que quiere la rocola", "quedará", "corrección" };
+                Color[] col = { Color.FromArgb(150, 110, 165, 255), cProm, cObj, cQuedara, cCorr };
                 float lx = 8, ly = Height - pie + 4 + f.AltoEntero / 2f;
                 for (int i = 0; i < ley.Length; i++)
                 {
@@ -187,7 +189,7 @@ namespace Rocola
                                 RocolaOsBocinasResultado r = RocolaOsBocinasCelular.Resultado;
                                 if (r == null) return;
                                 RocolaOsBocinasEscucha.Termina();
-                                if (RocolaOsBocinasCelular.Guarda(r.Correccion, r.Lugares)) { aviso = ""; u.Cambio(); u.Refresca(); }
+                                if (RocolaOsBocinasCelular.Guarda(r.Guardar, r.Lugares)) { aviso = ""; u.Cambio(); u.Refresca(); }
                             }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Resultado == null)),
                         UnicaFilas.Interruptor("Usar la corrección de las bocinas", "Si hay una guardada, va dentro de la curva del billar (en lugar de la afinación de 8 bandas).",
                             () => RocolaOs.AjusteSiNo(RocolaOsBocinasCelular.KUsar), v => { if (RocolaOs.PonAjuste(RocolaOsBocinasCelular.KUsar, v ? "1" : "0")) { RocolaOs.Apunta(RocolaOsBocinasCelular.Nombre, "usar la correccion: " + (v ? "si" : "no")); RocolaOsBillar2.Precalienta(44100); } },
@@ -198,8 +200,7 @@ namespace Rocola
                         {
                             RocolaOsBocinasGuardada g = RocolaOsBocinasCelular.LeeGuardada();
                             if (g == null) return "No hay ninguna corrección guardada.";
-                            return "Guardada el " + g.Fecha + " con " + g.Lugares + (g.Lugares == 1 ? " lugar" : " lugares") + " (baja hasta " + BocinasDb(-g.MaxCorte) + " dB, sube hasta " + BocinasDb(g.MaxSube) + " dB)"
-                                + (RocolaOs.AjusteSiNo(RocolaOsBocinasCelular.KUsar) ? ", en uso." : ", apagada.");
+                            return "Guardada el " + g.Fecha + " con " + g.Lugares + (g.Lugares == 1 ? " lugar" : " lugares") + (RocolaOs.AjusteSiNo(RocolaOsBocinasCelular.KUsar) ? ", en uso." : ", apagada.");
                         })),
                 },
             };

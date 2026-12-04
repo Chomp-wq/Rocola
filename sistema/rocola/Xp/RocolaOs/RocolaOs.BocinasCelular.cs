@@ -187,12 +187,12 @@ namespace Rocola
             Progreso = "Sacando la curva…";
             RocolaOsBocinasResultado res = RocolaOsBocinasCurva.Calcula(hechas, RocolaOsBillar2.ParamsDeAjustes(2).Inclinacion);
             lock (cerrojo) { resultado = res; }
-            RocolaOsBocinasEscucha.Candidata = res != null ? res.Correccion : null;
+            RocolaOsBocinasEscucha.Candidata = res != null ? res.Guardar : null;
             if (res == null) Aviso = "Ninguna de las grabaciones sirve. Mira el motivo de cada una y vuelve a grabar.";
             else
             {
                 RocolaOs.Apunta(Nombre, "curva sacada de " + res.Lugares + " lugares: recorta hasta " + res.MaxCorte.ToString("0.0", CultureInfo.InvariantCulture) + " dB y sube hasta +" + res.MaxSube.ToString("0.0", CultureInfo.InvariantCulture)
-                    + " dB; huella " + RocolaOsBocinasCurva.Huella(res.Correccion) + " (aun sin guardar)");
+                    + " dB; huella " + RocolaOsBocinasCurva.Huella(res.Guardar) + " (aun sin guardar)");
             }
             Interlocked.Increment(ref Version);
             Termina(desmonta);
@@ -244,7 +244,7 @@ namespace Rocola
         internal static void PonResultado(List<RocolaOsBocinasMedicion> m, RocolaOsBocinasResultado r)
         {
             lock (cerrojo) { mediciones = m; resultado = r; }
-            RocolaOsBocinasEscucha.Candidata = r != null ? r.Correccion : null;
+            RocolaOsBocinasEscucha.Candidata = r != null ? r.Guardar : null;
             Interlocked.Increment(ref Version);
         }
     }

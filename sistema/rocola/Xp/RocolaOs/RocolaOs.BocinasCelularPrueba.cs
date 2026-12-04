@@ -9,6 +9,7 @@
 //   grabaciones  de punta a punta: el barrido pasado por un local y un microfono de celular inventados, guardado como WAV, M4A, MP3, OGG, FLAC y 3GP: la
 //                curva que sale encuentra lo inventado (+-1,5 dB dentro de la banda de confianza); tres lugares se promedian
 //   fallos       cada problema de grabacion avisado con su motivo: ganancia automatica, quitaruido, saturada, cortada, sin marca, con mucho ruido, muy corta
+//   total        DE PUNTA A PUNTA: lo que se oye en el local (R + la curva del billar con lo guardado - la claridad) contra lo que la rocola quiere (T); un local que ya cae como T; cambiar la inclinacion despues de guardar
 //   escucha      con o sin la correccion en vivo: la rampa de 0,3 s sin escalones, al final es el otro diseno, y sin objetivo el tramo sale bit a bit igual
 //   guarda DIR   la correccion en rocola_os.txt de DIR (ROCOLA_OS=1 y ROCOLA_DATOS=DIR): guardar, volver a leer, quitar, y lo que no vale no se acepta
 using System;
@@ -36,7 +37,7 @@ namespace Rocola
         internal static int Corre(string[] a)
         {
             bien = 0; mal = 0;
-            if (a.Length == 0) a = new[] { "senal", "decon", "suaviza", "curva", "billar", "grabaciones", "fallos", "escucha" };
+            if (a.Length == 0) a = new[] { "senal", "decon", "suaviza", "curva", "billar", "grabaciones", "fallos", "escucha", "total" };
             for (int i = 0; i < a.Length; i++)
             {
                 Console.WriteLine("== " + a[i]);
@@ -52,6 +53,7 @@ namespace Rocola
                         case "grabaciones": Grabaciones(); break;
                         case "fallos": Fallos(); break;
                         case "escucha": Escucha(); break;
+                        case "total": Total(); break;
                         case "guarda": Guarda(i + 1 < a.Length ? a[++i] : null); break;
                         default: Si("la parte «" + a[i] + "» existe", false); break;
                     }
@@ -689,6 +691,78 @@ namespace Rocola
             RocolaOsBocinasEscucha.Candidata = c;
             Si("escucha: sin escuchar, la candidata no entra en los parametros (ni para sonar ni para medir)", RocolaOsBillar2.ParamsDeAjustes(0).Celular == null && RocolaOsBillar2.ParamsDeAjustes(1).Celular == null);
             RocolaOsBocinasEscucha.Reinicia();
+        }
+
+
+        // ================================================================ total (la cuenta de punta a punta: T no se cuenta dos veces)
+        private static double[] Quedara(double[] resp, double[] guardada, double inclinacion, out double[] tn)
+        {
+            RocolaOsBillar2Params p = new RocolaOsBillar2Params { Celular = guardada, Inclinacion = inclinacion, ConPasoAlto = false };
+            double[] y = new double[RocolaOsBocinasCurva.Nodos]; tn = new double[y.Length];
+            for (int i = 0; i < y.Length; i++)
+            {
+                double f = RocolaOsBocinasCurva.NodoHz(i);
+                double v = RocolaOsBillar2Curva.Claridad(f, p.ClaridadMenos, p.ClaridadMas);
+                y[i] = resp[i] + RocolaOsBillar2Curva.CurvaDb(f, p) - v;   // R + C - V (C ya lleva T, el celular y V)
+                tn[i] = RocolaOsBillar2Curva.Objetivo(f, inclinacion);
+            }
+            y = RocolaOsBocinasMide.Media500a2k(y); tn = RocolaOsBocinasMide.Media500a2k(tn);
+            return y;
+        }
+        private static double peorEnBanda(double[] y, double[] tn, RocolaOsBocinasResultado r) { double m = 0; for (int i = 0; i < y.Length; i++) if (RocolaOsBocinasCurva.Taper(i) >= 1.0 && r.Motivo[i].Length == 0) m = Math.Max(m, Math.Abs(y[i] - tn[i])); return m; }
+        private static void Total()
+        {
+            double incl = RocolaOsBillar2Curva.InclinacionDeFabrica;
+            Local[] ls = { CreaLocal(0, 21), CreaLocal(1, 22), CreaLocal(2, 23) };
+            List<RocolaOsBocinasMedicion> ms = new List<RocolaOsBocinasMedicion>();
+            for (int i = 0; i < 3; i++) ms.Add(RocolaOsBocinasMide.Analiza(Graba(ls[i], new Opc { Semilla = 90 + i }), "lugar" + i));
+            RocolaOsBocinasResultado res = RocolaOsBocinasCurva.Calcula(ms, incl);
+            Si("total: las 3 grabaciones fingidas sirven y salen una curva (" + (res == null ? "nada" : res.Lugares + " lugares") + ")", res != null && res.Lugares == 3);
+            if (res == null) return;
+            double[] tn; double[] y = Quedara(res.Respuesta, res.Guardar, incl, out tn);
+            // lo que pasaria con el fallo de antes (D = x(e), sin restar T): T dos veces
+            double[] y2 = Quedara(res.Respuesta, res.Correccion, incl, out tn);
+            // LO QUE SE OYE ES R + x(e) (T no entra dos veces): lo que queda contra T es EXACTAMENTE e + x(e), lo que las reglas (zona muerta, 70-80 %, subir poco)
+            // dejan sin corregir. Se comprueba la identidad en todos los nodos de la banda, y el +-1,5 dB donde |e| <= 1,6 (mas alla, que quede algo es el diseno)
+            double idNueva = 0, idVieja = 0, peor15 = 0; int n15 = 0;
+            for (int i = 0; i < y.Length; i++)
+            {
+                if (RocolaOsBocinasCurva.Taper(i) < 1.0) continue;
+                double e = res.Desvio[i], esperado = e + res.Correccion[i];
+                idNueva = Math.Max(idNueva, Math.Abs((y[i] - tn[i]) - esperado));
+                idVieja = Math.Max(idVieja, Math.Abs((y2[i] - tn[i]) - esperado));
+                if (Math.Abs(e) <= 1.6 && res.Motivo[i].Length == 0) { n15++; peor15 = Math.Max(peor15, Math.Abs(y[i] - tn[i])); }
+            }
+            Si("total: lo que se oye (R + curva del billar - claridad) menos T es e + x(e) con " + N(idNueva) + " dB de diferencia como mucho (tope 0,25: redondeo a decimas y la media de 500 Hz a 2 kHz); con la regla de antes (D = x(e), T dos veces) la diferencia era " + N(idVieja) + " dB", idNueva <= 0.25 && idVieja > 0.25);
+            Si("total: donde el local se apartaba de T 1,6 dB o menos (" + n15 + " nodos sin hueco), lo que se oye queda a " + N(peor15) + " dB de T (tope 1,5)", n15 > 5 && peor15 <= 1.5);
+            double apartadoAntes = 0, apartadoDespues = 0;
+            for (int i = 0; i < y.Length; i++) if (RocolaOsBocinasCurva.Taper(i) >= 1.0 && res.Motivo[i].Length == 0 && Math.Abs(res.Desvio[i]) > 1.0) { apartadoAntes += Math.Abs(res.Desvio[i]); apartadoDespues += Math.Abs(y[i] - tn[i]); }
+            Info("total: apartado total de T fuera de la zona muerta y sin hueco: " + N(apartadoAntes, "0.0") + " dB antes y " + N(apartadoDespues, "0.0") + " dB despues; el peor nodo de la banda queda a " + N(peorEnBanda(y, tn, res), "0.0") + " dB");
+            // fuera de la banda: R + T como sin correccion
+            double fuera = 0; RocolaOsBillar2Params sinc = new RocolaOsBillar2Params { Inclinacion = incl, ConPasoAlto = false };
+            for (double f = 30; f < 12000; f *= 1.07) if (f < 100 || f > 10159) { double a = RocolaOsBillar2Curva.CurvaDb(f, new RocolaOsBillar2Params { Celular = res.Guardar, Inclinacion = incl, ConPasoAlto = false }), b = RocolaOsBillar2Curva.CurvaDb(f, sinc); fuera = Math.Max(fuera, Math.Abs(a - b)); }
+            Si("total: fuera de 100 Hz a 10 kHz la curva del billar con la correccion es la misma que sin ella (" + N(fuera, "0.000") + " dB)", fuera < 1e-9);
+            // (b) un local que ya cae como T: casi nada que corregir, y lo que se oye es T (no 2T)
+            double[] tdb = new double[RocolaOsBocinasCurva.Nodos]; for (int i = 0; i < tdb.Length; i++) tdb[i] = RocolaOsBillar2Curva.Objetivo(RocolaOsBocinasCurva.NodoHz(i), incl);
+            RocolaOsBocinasMedicion lt = Med(f => RocolaOsBillar2Curva.Objetivo(f, incl));
+            RocolaOsBocinasResultado rt = RocolaOsBocinasCurva.Calcula(new List<RocolaOsBocinasMedicion> { lt }, incl);
+            double mx = 0; foreach (double c0 in rt.Correccion) mx = Math.Max(mx, Math.Abs(c0));
+            double[] yt = Quedara(rt.Respuesta, rt.Guardar, incl, out tn); double dt = 0; for (int i = 0; i < yt.Length; i++) if (RocolaOsBocinasCurva.Taper(i) >= 1.0) dt = Math.Max(dt, Math.Abs(yt[i] - tn[i]));
+            double dtViejo = 0; double[] yv = Quedara(rt.Respuesta, rt.Correccion, incl, out tn); for (int i = 0; i < yv.Length; i++) if (RocolaOsBocinasCurva.Taper(i) >= 1.0) dtViejo = Math.Max(dtViejo, Math.Abs(yv[i] - tn[i]));
+            Si("total (b): un local que ya cae como T casi no se corrige (|x(e)| maximo " + N(mx) + " dB) y lo que se oye queda en T (a " + N(dt) + " dB; con la regla de antes habria quedado a " + N(dtViejo) + " dB, T dos veces)", mx <= 0.3 && dt <= 0.3);
+            // (c) cambiar la inclinacion despues de guardar: lo que se oye sigue la T nueva
+            foreach (double nueva in new[] { -1.5, -0.25, 0.0 })
+            {
+                double[] y3 = Quedara(res.Respuesta, res.Guardar, nueva, out tn); double pc = 0, id = 0; int nc = 0;
+                for (int i = 0; i < y3.Length; i++)
+                {
+                    if (RocolaOsBocinasCurva.Taper(i) < 1.0) continue;
+                    id = Math.Max(id, Math.Abs((y3[i] - tn[i]) - (res.Desvio[i] + res.Correccion[i])));
+                    if (res.Motivo[i].Length > 0 || Math.Abs(res.Desvio[i]) > 0.9) continue;
+                    nc++; pc = Math.Max(pc, Math.Abs(y3[i] - tn[i]));
+                }
+                Si("total (c): con la inclinacion cambiada a " + N(nueva) + " dB/oct despues de guardar, lo que se oye sigue la T nueva: queda a e + x(e) de ella (a " + N(id) + " dB de lo calculado; tope 0,25: es lo mismo que con la inclinacion de antes, no cambia con ella) y a " + N(pc) + " dB de T donde el local se apartaba menos de 0,9 dB (" + nc + " nodos; tope 1,0)", nc > 5 && pc <= 1.0 && id <= 0.25);
+            }
         }
 
         // ================================================================ guarda

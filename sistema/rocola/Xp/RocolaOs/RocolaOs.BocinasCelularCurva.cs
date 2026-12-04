@@ -35,7 +35,8 @@ namespace Rocola
 {
     internal sealed class RocolaOsBocinasResultado
     {
-        internal double[] Hz, Respuesta, Objetivo, Desvio, Correccion;   // por nodo (dB); Respuesta y Objetivo con la parte media en 0
+        internal double[] Hz, Respuesta, Objetivo, Desvio, Correccion;   // por nodo (dB); Respuesta y Objetivo con la parte media en 0. Correccion = x(e): lo que la correccion MUEVE frente a lo que la rocola quiere (lo que ve el dueno)
+        internal double[] Guardar;                                        // D = x(e) - w*T: lo que se GUARDA y entra en la curva del billar (que ya suma T): R + T + D = R + x(e) ~ T
         internal string[] Motivo;                                         // por que un nodo no se corrige del todo («hueco», «poca senal»...) o ""
         internal List<double[]> PorLugar;                                 // la respuesta de cada lugar (dB, parte media en 0)
         internal int Lugares;
@@ -48,6 +49,7 @@ namespace Rocola
         internal const int Nodos = 41, TaperNodos = 3;
         internal const double Base = 100.0;
         internal const double DeadbandCorteDb = 1.0, DeadbandSubeDb = 2.0, MaxCorteDb = 8.0, MaxSubeDb = 2.5, HuecoDb = 3.0, DispersionMaxDb = 4.0;
+        internal const double MaxGuardadaDb = 15.0;   // lo que vale una curva guardada (D = x(e) - T: x(e) no pasa de -8/+2,5 y T es de unos 5 dB como mucho)
         internal const double SnrCeroDb = 8.0, SnrPlenoDb = 16.0;
         internal const double CorteFuerzaUno = 0.70, CorteFuerzaTres = 0.80, SubeFuerza = 0.5;
         internal static double NodoHz(int i) { return Base * Math.Pow(2.0, i / 6.0); }
@@ -151,6 +153,18 @@ namespace Rocola
                 if (c[i] > r.MaxSube) r.MaxSube = c[i];
             }
             r.Correccion = c;
+            // LO QUE SE GUARDA. La curva del billar ya suma la inclinacion del dueno (T): si D fuera x(e), lo que se oiria en el local seria R + T + x(e) = 2T
+            // (T dos veces). Por eso D = x(e) - w*T (T con la parte media en 0, la misma de e; w, el taper de las orillas, con el que x(e) va a 0 fuera de la
+            // banda): dentro de la banda R + T + D = R + x(e) ~ T, y fuera R + T, como sin correccion. Si el dueno cambia la inclinacion despues, D ~ -R y
+            // lo que se oye sigue la T nueva. Los topes de -8 y +2,5 dB son de x(e); D guardada puede pasar de +2,5 donde T baja.
+            double[] g = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                double d = Math.Max(-MaxGuardadaDb, Math.Min(MaxGuardadaDb, c[i] - Taper(i) * obj[i]));
+                d = Math.Round(d * 10.0) / 10.0;
+                g[i] = d == 0.0 ? 0.0 : d;
+            }
+            r.Guardar = g;
             return r;
         }
         private static double[] Suave(double[] c)
@@ -172,7 +186,7 @@ namespace Rocola
             return sb.ToString();
         }
         internal static double[] Lee(string texto)
-        {
+        {   // (la curva guardada D lleva ya el -T: puede pasar de +2,5 donde T baja; el tope de la curva del billar (CurvaMaxDb) sigue mandando)
             if (string.IsNullOrEmpty(texto)) return null;
             string[] p = texto.Split(';');
             if (p.Length != Nodos) return null;
@@ -180,7 +194,7 @@ namespace Rocola
             for (int i = 0; i < Nodos; i++)
             {
                 int d;
-                if (!int.TryParse(p[i], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out d) || d < -(int)(MaxCorteDb * 10) || d > (int)(MaxSubeDb * 10)) return null;
+                if (!int.TryParse(p[i], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out d) || d < -(int)(MaxGuardadaDb * 10) || d > (int)(MaxGuardadaDb * 10)) return null;
                 c[i] = d / 10.0;
             }
             return c;
