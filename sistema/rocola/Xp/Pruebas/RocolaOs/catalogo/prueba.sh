@@ -49,7 +49,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -58,7 +58,7 @@ FALSO=${FALSO:-/root/rocola-trabajo/fase11/catalogo/falso}
 # (se rehace si su Program.cs no es el de esta rama: la carpeta la comparten los agentes de varias ramas; antes contaba la fecha)
 if [ ! -f "$API/api-falsa.dll" ] || ! cmp -s "$G/ApiFalsa/Program.cs" "$API/Program.cs"; then
   echo "(compilando la API falsa en $API)"; mkdir -p "$API"
-  flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$G/ApiFalsa/ApiFalsa.csproj" -c Release -o "$API" --disable-build-servers \
+  flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$G/ApiFalsa/ApiFalsa.csproj" -c Release -o "$API" --disable-build-servers \
     -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$API/obj/" > "$API/build.txt" 2>&1 || { cat "$API/build.txt"; exit 1; }
   cp "$G/ApiFalsa/Program.cs" "$API/Program.cs"
 fi
@@ -69,7 +69,7 @@ AL=$(dirname "$FALSO")/alsa; mkdir -p "$AL"
 # (se rehace si su Program.cs no es el de esta rama: la carpeta la comparten los agentes de varias ramas; antes contaba la fecha)
 if [ ! -f "$FALSO/soloist-falso.dll" ] || ! cmp -s "$SX/SoloistFalso/Program.cs" "$FALSO/Program.cs"; then
   echo "(compilando el Soloist falso en $FALSO)"; mkdir -p "$FALSO"
-  flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$SX/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
+  flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$SX/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
     -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$FALSO/obj/" > "$FALSO/build.txt" 2>&1 || { cat "$FALSO/build.txt"; exit 1; }
   cp "$SX/SoloistFalso/Program.cs" "$FALSO/Program.cs"
 fi
@@ -891,7 +891,7 @@ PY
   memoria)
     # LA MEMORIA EN DISCO (27-11-2026): tres arranques con el mismo disco aparte (ROCOLA_IA_DATOS) y una API falsa nueva cada vez: abrir «quinteto», su
     # pared y «Canciones de». (1) todo se pregunta y se guarda; (2) apagar y volver: la API NO ve ninguna peticion a /v1 (todo del disco); (3) con las
-    # busquedas guardadas hace 8 dias (vencen a los 7; antes del buscador nuevo, 30 h y 12 h) se vuelven a preguntar, pero la pared (3 dias) y sus paginas siguen del disco. Sin disco aparte
+    # busquedas guardadas hace 8 dias (vencen a los 7; antes del buscador nuevo, 30 h y 12 h) se vuelven a preguntar, pero la pared (7 dias desde el 2-12-2026; antes 3) y sus paginas siguen del disco. Sin disco aparte
     # (las otras escenas): nada en la carpeta de datos
     d=$(datos $e encendido); G1="$W/grande-memoria"; mkdir -p "$G1"
     T="$BASE,$(escribe 9.5 quinteto),$(derechas 13.5 14),16:37,17:13,21:13"
@@ -1026,9 +1026,11 @@ PY
     # rejuvenece lo del disco (C10), la memoria con la fecha de su archivo y lo vencido solo 2 veces (C10), la limpieza que no borra con el reloj mal (C13) y el tope de 24 h del 429 (C5)
     mkdir -p "$W/$e/datos" "$W/$e/grande" "$W/$e/run"
     ROCOLA_OS=1 ROCOLA_DATOS="$W/$e/datos" ROCOLA_IA_DATOS="$W/$e/grande" ROCOLA_RUN="$W/$e/run" ROCOLA_PANTALLA=fuera:64x64 "${RX[@]}" --prueba-buscador-spotify > "$W/$e/salida.txt" 2>&1
-    grep -E '^(BIEN|MAL)' "$W/$e/salida.txt" | grep -E 'C[0-9]+:|MAL' | sed 's/^/   /'
+    grep -E '^(BIEN|MAL)' "$W/$e/salida.txt" | grep -E '(C|S)[0-9]+:|MAL' | sed 's/^/   /'
     si "unidades: la orden da 0 MAL" bash -c "grep -qE '^RESULTADO: [0-9]+ BIEN, 0 MAL' '$W/$e/salida.txt'"
-    si "unidades: y las de la revision corrieron (C5, C10, C11, C12, C13 y C14; al menos 16 BIEN)" bash -c "[ \$(grep -cE '^BIEN  C[0-9]+:' '$W/$e/salida.txt') -ge 16 ]" ;;
+    si "unidades: y las de la revision corrieron (C5, C10, C11, C12, C13 y C14; al menos 16 BIEN)" bash -c "[ \$(grep -cE '^BIEN  C[0-9]+:' '$W/$e/salida.txt') -ge 16 ]"
+    # (2-12-2026, S2) las cuentas de «Ocultar las canciones explicitas» y de la memoria de 7 dias (RocolaOs.SpotifyExplicitasPrueba.cs): con la memoria en disco son 20
+    si "unidades: y las de S2 (explicitas y memoria de 7 dias) corrieron: al menos 20 BIEN y ninguna MAL" bash -c "[ \$(grep -cE '^BIEN  S2:' '$W/$e/salida.txt') -ge 20 ] && ! grep -qE '^MAL   S2:' '$W/$e/salida.txt'" ;;
   lenta)
     # C12, QUIEN TECLEA DESPACIO NO PREGUNTA POR CADA LETRA (2-12-2026; el dueno: «nada de preguntar a Spotify en cada tecla»): en la rocola las letras se eligen con las flechas, casi
     # 1 s por letra. «inventad» a una letra por segundo: antes (400 ms tras cada tecla) salian SEIS preguntas (de la 3.a letra a la 8.a); ahora UNA, 1,2 s despues de la ultima letra.
@@ -1173,6 +1175,85 @@ PY
     si "paredrapida: sale con 0" test "$(cat $o/salio)" = 0
     si "paredrapida: recorrida 14 s a 0,7 s por casilla, se pidieron pocos discos ($na; antes unos 19), no mas de 6 por pared mas el que se abrio con PONER" test "$na" -le 7
     si "paredrapida: pero se pidio alguno (la ficha no se quedo siempre en «0 canciones»: $na)" test "$na" -ge 2
+    ;;
+  explicitas)
+    # S2, «OCULTAR LAS CANCIONES EXPLICITAS DE SPOTIFY» EN EL BUSCADOR (2-12-2026; RocolaOs.SpotifyExplicitas.cs, la lista del dueno numero 9): la API falsa marca como explicit las
+    # pistas pares de «Los Inventados» (can0001, can0003, can0005...). Dos arranques con lo mismo, «inventad» y pedir las dos primeras tarjetas de canciones (como la escena busca):
+    #   APAGADO (spotify_sin_explicitas=0, lo de fabrica): EXACTAMENTE lo de hoy: las pedidas son can0005 y can0002 (las de busca) y la bitacora no dice nada de escondidas;
+    #   ENCENDIDO: la explicita no sale (ni can0005): ninguna de las pedidas es explicita, la bitacora cuenta las escondidas, y lo que entra es lo siguiente de la lista
+    for r in apagado encendido; do
+      n="$e-$r"; apifalsa $n; d=$(datos $n encendido); cieloquieto "$d"
+      [ $r = encendido ] && printf 'spotify_sin_explicitas=1\n' >> "$d/rocola_os.txt"
+      abre $n "$d" "$BASE,$(escribe 9.5 inventad),$(derechas 14 14),17.4:40,17.9:13,18.4:37,18.9:13" 25 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 13.8 explicitas-$r)"
+      espera $n
+    done
+    oa="$W/$e-apagado"; da="$W/datos-$e-apagado"; oe="$W/$e-encendido"; de="$W/datos-$e-encendido"; ex="$oe/api/explicitas.txt"
+    echo "   apagado: pedidas: $(cobradas $oa | grep -o 'spotify:track:[A-Za-z0-9]*' | tr '\n' ' ')"; echo "   encendido: pedidas: $(cobradas $oe | grep -o 'spotify:track:[A-Za-z0-9]*' | tr '\n' ' ')"
+    si "explicitas: los dos arranques salen con 0" bash -c "[ \$(cat $oa/salio) = 0 ] && [ \$(cat $oe/salio) = 0 ]"
+    si "explicitas: la API falsa dice explicit=true de can0005 (y de las pistas pares de Los Inventados)" bash -c "grep -qx can0005 '$ex' && grep -qx can0001 '$ex' && ! grep -qx can0002 '$ex'"
+    pa1=$(pedido $oa 1); pa2=$(pedido $oa 2); pe1=$(pedido $oe 1)
+    si "explicitas: APAGADO (de fabrica) es lo de siempre: pide can0005 y can0002 y no esconde ninguna" bash -c "[ '$pa1' = \"\$(printf 'pedida\tspotify:track:can0005')\" ] && [ '$pa2' = \"\$(printf 'pedida\tspotify:track:can0002')\" ] && ! grep -q 'no salen (explicitas' '$da/rocola_os_bitacora.txt'"
+    si "explicitas: ENCENDIDO: la bitacora cuenta las que no salen (explicitas)" contiene "$de/rocola_os_bitacora.txt" "cancion(es) de Spotify no salen (explicitas"
+    si "explicitas: ENCENDIDO: ninguna de las pedidas es explicita (y se pidio alguna: $(pedidos $oe))" bash -c "[ \$(cat '$W/datos-$e-encendido/rocola_spotify.txt' | grep -c 'COBRADA spotify:track:') -ge 1 ] && ! cobradas $oe | grep -o 'spotify:track:[A-Za-z0-9]*' | sed 's/spotify:track://' | grep -qxFf '$ex'"
+    si "explicitas: ENCENDIDO: la lista cambio (la 1.a pedida ya no es can0005: $(pedido $oe 1 | cut -f2))" bash -c "[ '$pe1' != \"\$(printf 'pedida\tspotify:track:can0005')\" ]"
+    si "explicitas: la clave sola cambia lo que hay que cambiar: la memoria en disco y los datos sin llaves" sinsecretos "$de" "$oe/run" ;;
+  explicitasdisco)
+    # S2, EL DISCO SIN LAS EXPLICITAS (2-12-2026): como la escena «disco» (mentira, elegir el disco, PONER abre, PONER pide la 1a, ABAJO, PONER pide la que queda 2.a) pero con el disco
+    # de «Los Inventados», cuyas pistas pares (can0001, can0003...) dicen explicit=true. APAGADO: lo de siempre: la 2.a de la lista es can0001. ENCENDIDO: el disco sale con las demas y
+    # la 2.a de la lista es can0002; ninguna explicita se pide ni se cobra
+    for r in apagado encendido; do
+      n="$e-$r"; apifalsa $n; d=$(datos $n encendido); [ $r = encendido ] && printf 'spotify_sin_explicitas=1\n' >> "$d/rocola_os.txt"
+      abre $n "$d" "$BASE,$(escribe 9.5 mentira),$(derechas 13.5 14),16.5:13,19:13,20:40,21:13,22.5:27,24.5:13" 28 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 20.7 explicitasdisco-$r)"
+      espera $n
+    done
+    oa="$W/$e-apagado"; oe="$W/$e-encendido"; ex="$oe/api/explicitas.txt"
+    echo "   apagado: pedidas: $(cobradas $oa | grep -o 'spotify:track:[A-Za-z0-9]*' | tr '\n' ' ')"; echo "   encendido: pedidas: $(cobradas $oe | grep -o 'spotify:track:[A-Za-z0-9]*' | tr '\n' ' ')"
+    si "explicitasdisco: los dos arranques salen con 0" bash -c "[ \$(cat $oa/salio) = 0 ] && [ \$(cat $oe/salio) = 0 ]"
+    pa1=$(pedido $oa 1); pa2=$(pedido $oa 2); pe1=$(pedido $oe 1); pe2=$(pedido $oe 2)
+    si "explicitasdisco: APAGADO es lo de siempre: pide can0000 y can0001 (la 1.a y la 2.a del disco)" bash -c "[ '$pa1' = \"\$(printf 'pedida\tspotify:track:can0000')\" ] && [ '$pa2' = \"\$(printf 'pedida\tspotify:track:can0001')\" ]"
+    si "explicitasdisco: ENCENDIDO: la 2.a de la lista ya no es can0001 (explicita) sino can0002, y ninguna pedida es explicita" bash -c "[ '$pe1' = \"\$(printf 'pedida\tspotify:track:can0000')\" ] && [ '$pe2' = \"\$(printf 'pedida\tspotify:track:can0002')\" ] && ! cobradas $oe | grep -o 'spotify:track:[A-Za-z0-9]*' | sed 's/spotify:track://' | grep -qxFf '$ex'"
+    si "explicitasdisco: ENCENDIDO: la bitacora cuenta las del disco que no salen" contiene "$W/datos-$e-encendido/rocola_os_bitacora.txt" "canciones no salen (explicitas" ;;
+  explicitasdorado)
+    # S2, EL DISCO DORADO SIN LAS EXPLICITAS (2-12-2026): como la escena «dorado» (tu «Otra Banda» con «Cancion Lejana 2» en MP3; Spotify: «Cancion Lejana 1» a «3» en tres ediciones; la API falsa
+    # marca explicita la «Cancion Lejana 1» de la 1.a edicion, can6491). APAGADO: la 1.a del dorado es can6491. ENCENDIDO: la explicita no gasta el titulo: entra la «Cancion Lejana 1» limpia
+    # de otra edicion (la 1.a del dorado ya no es can6491, ni ninguna pedida es explicita), y la tuya sigue en su sitio
+    for r in apagado encendido; do
+      n="$e-$r"; apifalsa $n; d=$(datos $n encendido); [ $r = encendido ] && printf 'spotify_sin_explicitas=1\n' >> "$d/rocola_os.txt"
+      mkdir -p "$d/musica/Otra Banda/Primer Disco"; ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=150" -ac 2 -ar 44100 -b:a 48k "$d/musica/Otra Banda/Primer Disco/04 Cancion Lejana 2.mp3"
+      # ENCENDIDO: la 1.a de la lista es tu MP3 (no cuesta nada de Spotify); se baja dos veces a la 3.a («Cancion Lejana 1», la edicion limpia) y esa se pide
+      abajo=""; [ $r = encendido ] && abajo="22.6:40,23.2:40,"
+      abre $n "$d" "$BASE,$(escribe 9.5 otra),$(derechas 12.5 14),15.2:37,16.5:13,20:13,${abajo}24:13" 28 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 22.5 explicitasdorado-$r)"
+      espera $n
+    done
+    oa="$W/$e-apagado"; oe="$W/$e-encendido"; ex="$oe/api/explicitas.txt"
+    pa1=$(pedido $oa 1); pe1=$(pedido $oe 1)
+    echo "   apagado: pedidas: $(cobradas $oa | grep -o 'spotify:track:[A-Za-z0-9]*' | tr '\n' ' ')"; echo "   encendido: pedidas: $(cobradas $oe | grep -o 'spotify:track:[A-Za-z0-9]*' | tr '\n' ' ')"
+    si "explicitasdorado: los dos arranques salen con 0" bash -c "[ \$(cat $oa/salio) = 0 ] && [ \$(cat $oe/salio) = 0 ]"
+    si "explicitasdorado: la API falsa dice explicit=true de can6491" grep -qx can6491 "$ex"
+    si "explicitasdorado: APAGADO es lo de siempre: la 1.a del dorado es can6491" bash -c "[ '$pa1' = \"\$(printf 'pedida\tspotify:track:can6491')\" ]"
+    si "explicitasdorado: ENCENDIDO: la 1.a del dorado es otra (la edicion limpia) y no es explicita" bash -c "[ -n '$pe1' ] && [ '$pe1' != \"\$(printf 'pedida\tspotify:track:can6491')\" ] && ! cobradas $oe | grep -o 'spotify:track:[A-Za-z0-9]*' | sed 's/spotify:track://' | grep -qxFf '$ex'"
+    si "explicitasdorado: ENCENDIDO: la bitacora dice que quito una explicita del dorado" contiene "$W/datos-$e-encendido/rocola_os_bitacora.txt" "explicitas (o sin saber" ;;
+  explicitaspide)
+    # S2, UNA EXPLICITA NUNCA SE PIDE NI SE COBRA (2-12-2026), por la via de pruebas del nucleo (la funcion spotify-prueba, como spotify-xp): con spotify_sin_explicitas=1 una
+    # pedida que dice explicita (EXPLICITA=1) o que no se sabe (-1) no entra ni cobra; la que dice 0 entra y cobra. APAGADO, la explicita entra como siempre
+    for r in encendido apagado; do
+      n="$e-$r"; apifalsa $n; d=$(datos $n encendido); [ $r = encendido ] && printf 'spotify_sin_explicitas=1\n' >> "$d/rocola_os.txt"
+      mkdir -p "$W/$n/run/rocola-xp/spotify"; pd="$W/$n/run/rocola-xp/spotify/prueba-pide"
+      ( sleep 13; printf '%s\n' "busca spotify:track:can0001|Otra Tonada 2|Los Inventados|Tema de Mentira|157311||spotify:album:dis000|1" > "$pd"
+        sleep 1.6; printf '%s\n' "busca spotify:track:can0003|Otra Tonada 4|Los Inventados|Tema de Mentira|157311||spotify:album:dis000|-1" > "$pd"
+        sleep 1.6; printf '%s\n' "busca spotify:track:can0002|Cancion Inventada 3|Los Inventados|Tema de Mentira|157311||spotify:album:dis000|0" > "$pd" ) &
+      abre $n "$d" "7:67" 24 ROCOLA_OS=spotify,spotify-prueba
+      espera $n; wait
+    done
+    ol="$W/$e-encendido/run/rocola-xp/spotify/prueba-pide.log"; al="$W/$e-apagado/run/rocola-xp/spotify/prueba-pide.log"
+    sed 's/^/   encendido: /' "$ol"; sed 's/^/   apagado: /' "$al"
+    si "explicitaspide: los dos arranques salen con 0" bash -c "[ \$(cat $W/$e-encendido/salio) = 0 ] && [ \$(cat $W/$e-apagado/salio) = 0 ]"
+    si "explicitaspide: ENCENDIDO: la explicita (1) NO entra y no cobra (creditos N->N)" bash -c "grep -E 'busca spotify:track:can0001 listo=1 entro=0 creditos ([0-9]+)->\1 ' '$ol'"
+    si "explicitaspide: ENCENDIDO: la que no se sabe (-1) tampoco entra ni cobra" bash -c "grep -E 'busca spotify:track:can0003 listo=1 entro=0 creditos ([0-9]+)->\1 ' '$ol'"
+    si "explicitaspide: ENCENDIDO: la que dice 0 entra y cobra un credito" bash -c "grep -E 'busca spotify:track:can0002 listo=1 entro=1 creditos 4->3 ' '$ol'"
+    si "explicitaspide: ENCENDIDO: solo una COBRADA (la limpia) y el Soloist falso solo recibio su play" bash -c "[ \$(grep -c 'COBRADA' '$W/datos-$e-encendido/rocola_spotify.txt') = 1 ] && grep -q 'COBRADA spotify:track:can0002' '$W/datos-$e-encendido/rocola_spotify.txt' && [ \"\$(plays $W/$e-encendido | tr -d ' ')\" = spotify:track:can0002 ]"
+    si "explicitaspide: ENCENDIDO: la bitacora dice por que no se pidieron (sin cobrar)" bash -c "grep -c 'no se pide spotify:track:can000[13]: es explicita' '$W/datos-$e-encendido/rocola_spotify.txt' | grep -qx 2"
+    si "explicitaspide: APAGADO: la explicita entra como siempre (cobra y entra)" bash -c "grep -E 'busca spotify:track:can0001 listo=1 entro=1 creditos 4->3 ' '$al'"
     ;;
   esac
 done

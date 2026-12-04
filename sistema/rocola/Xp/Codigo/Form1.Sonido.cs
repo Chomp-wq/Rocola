@@ -113,7 +113,7 @@ namespace Rocola
             return h >= a || h < b;                // el que cruza la medianoche
         }
         // NV4: la madrugada, de noche_madrugada_desde= a noche_hasta= (la 1 a las 7) y siempre dentro de la noche.
-        private static bool EsMadrugada(DateTime t) { return EsDeNoche(t) && EnRango(t.Hour, nocheMadDesde, nocheHasta); }
+        private static bool EsMadrugada(DateTime t) { return EsDeNoche(t) && EnRango(t.Hour, RocolaOsMadrugadaDesde(t, nocheMadDesde), nocheHasta); }   // ROCOLA OS g770: (XP) private static bool EsMadrugada(DateTime t) { return EsDeNoche(t) && EnRango(t.Hour, nocheMadDesde, nocheHasta); } — con «Otro horario viernes y sabado» (noche_finde=1) la madrugada de esas noches empieza a la hora de noche_finde_madrugada (RocolaOs/RocolaOs.NocheFinde.cs); sin Rocola OS o con el horario apagado, la de siempre
         private bool ProbandoNoche { get { return nochePruebaHasta != 0 && unchecked(Environment.TickCount - nochePruebaHasta) < 0; } }
         // A donde TIENE que llegar la rampa: 1 de dia; de noche (o probando), lo que diga el deslizador.
         // (la hora se mira una vez por segundo, no en cada vuelta del temporizador de animacion)

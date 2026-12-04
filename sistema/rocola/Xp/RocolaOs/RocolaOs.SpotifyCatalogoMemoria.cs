@@ -7,8 +7,8 @@
 // de preguntar a Spotify:
 //   busqueda   lo que contesta /search (canciones, discos y artistas, 10 de cada)    caduca a las 12 h
 //   pared_todos   una pagina de «Todos los discos de...» (10 discos)                  12 h
-//   pared_canciones   una pagina de «Canciones de ARTISTA» (10 canciones)            2 dias
-//   pared_artista  una pagina de los discos de un artista (10 discos)                 3 dias
+//   pared_canciones   una pagina de «Lo mejor de ARTISTA» (10 canciones)             7 dias (2-12-2026: antes 2)
+//   pared_artista  una pagina de los discos de un artista (10 discos)                 7 dias (2-12-2026: antes 3)
 //   disco      un disco de Spotify con sus canciones                                  30 dias
 // (un disco casi no cambia; las busquedas y lo de un artista sí, poco). Vencido pero sin red (o con Spotify frenando: 429), se sirve igual
 // (hasta 7 veces la caducidad): mejor lo de ayer que nada. Lo de la CUENTA (tus listas, favoritas, lo mas escuchado, lo reciente), las parejas de
@@ -49,8 +49,11 @@ namespace Rocola
             {
                 case TBusqueda: return RocolaOsBuscador2.Activa ? 7 * 24 : 12;   // (buscador nuevo, 1-12-2026: 7 dias, con la clave del texto ya corregido)
                 case RocolaOsSpotifyCatalogoApi.ParedTodos: return 12;
-                case RocolaOsSpotifyCatalogoApi.ParedCanciones: return 48;
-                case RocolaOsSpotifyCatalogoApi.ParedArtista: return 72;
+                // (2-12-2026, S2: la lista del dueno, numero 2) «Lo mejor de ARTISTA» y las paredes de artista, como las busquedas: 7 dias. El repertorio de un bar es estable y
+                // «lo mejor» de un artista cambia en semanas: de 4 peticiones por artista cada 2-3 dias a 4 cada 7 (y la mitad de las veces ya viene del disco). Sigue siendo memoria TEMPORAL
+                // con fecha (los terminos de Spotify): lo leido del disco no estrena vida y lo vencido solo se sirve hasta VencidoVecesMax veces su caducidad (14 dias)
+                case RocolaOsSpotifyCatalogoApi.ParedCanciones: return 7 * 24;
+                case RocolaOsSpotifyCatalogoApi.ParedArtista: return 7 * 24;
                 case TDisco: return 24 * 30;
                 default: return 0;
             }
@@ -113,7 +116,8 @@ namespace Rocola
         {
             sb.Append("c\t").Append(Esc(c.Id)).Append('\t').Append(Esc(c.Uri)).Append('\t').Append(Esc(c.Titulo)).Append('\t').Append(Esc(c.Artista)).Append('\t')
               .Append(Esc(c.ArtistaIds != null ? string.Join("|", c.ArtistaIds) : "")).Append('\t').Append(Esc(c.Disco)).Append('\t').Append(Esc(c.DiscoId)).Append('\t')
-              .Append(Esc(c.DiscoUri)).Append('\t').Append(Esc(c.PortadaUrl)).Append('\t').Append(I(c.DuracionMs)).Append('\t').Append(I(c.Numero)).Append('\n');
+              .Append(Esc(c.DiscoUri)).Append('\t').Append(Esc(c.PortadaUrl)).Append('\t').Append(I(c.DuracionMs)).Append('\t').Append(I(c.Numero))
+              .Append('\t').Append(c.Explicita == 1 ? "1" : c.Explicita == 0 ? "0" : "").Append('\n');   // (2-12-2026, S2) el campo 13: «explicit» (vacio = no se sabe); las lineas de antes no lo traen
         }
         private static void LineaDisco(StringBuilder sb, string marca, RocolaOsSpotifyCatalogoDisco d)
         {
@@ -133,7 +137,8 @@ namespace Rocola
             return new RocolaOsSpotifyCatalogoCancion
             {
                 Id = f[1], Uri = f[2], Titulo = f[3], Artista = f[4], ArtistaIds = ids.Length > 0 ? ids.Split('|') : null, Disco = f[6], DiscoId = NuloSiVacio(f[7]),
-                DiscoUri = NuloSiVacio(f[8]), PortadaUrl = NuloSiVacio(f[9]), DuracionMs = dur, Numero = num
+                DiscoUri = NuloSiVacio(f[8]), PortadaUrl = NuloSiVacio(f[9]), DuracionMs = dur, Numero = num,
+                Explicita = f.Length > 12 ? (f[12] == "1" ? 1 : f[12] == "0" ? 0 : -1) : -1   // (2-12-2026, S2) una linea de antes no lo trae: no se sabe
             };
         }
         private static RocolaOsSpotifyCatalogoDisco LeeDisco(string[] f)
@@ -234,6 +239,7 @@ namespace Rocola
             List<string[]> ls = Lee(TBusqueda, clave, viejo, out horas);
             if (ls == null) return null;
             RocolaOsSpotifyCatalogoBusqueda b = BusquedaDe(ls, consulta);
+            if (!viejo && RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(b.Canciones)) return null;   // (2-12-2026, S2) guardada sin su «explicit»: se vuelve a pedir (sin red, aun asi se sirve y esas no salen)
             b.Tomada = Environment.TickCount64 - (long)(horas * 3600000.0);   // (2-12-2026, C10) con la fecha con la que se guardo: una de 6,9 dias vivia otros 7 en memoria (hasta 14)
             return b;
         }
@@ -313,6 +319,7 @@ namespace Rocola
             if (d == null) return null;
             d.Canciones = new List<RocolaOsSpotifyCatalogoCancion>();
             for (int i = 1; i < ls.Count; i++) if (ls[i][0] == "c") { RocolaOsSpotifyCatalogoCancion c = LeeCancion(ls[i]); if (c != null) d.Canciones.Add(c); }
+            if (!viejo && RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(d.Canciones)) return null;   // (2-12-2026, S2) como Busqueda
             return d.Canciones.Count > 0 ? d : null;
         }
         // una pagina de pared: «clave» es la de la memoria («tipo\ndesde\nde»)
@@ -340,6 +347,7 @@ namespace Rocola
                 if (ls[i][0] == "d") { RocolaOsSpotifyCatalogoDisco d = LeeDisco(ls[i]); if (d != null) pg.Discos.Add(d); }
                 else if (ls[i][0] == "c") { RocolaOsSpotifyCatalogoCancion c = LeeCancion(ls[i]); if (c != null) pg.Canciones.Add(c); }
             }
+            if (!viejo && RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(pg.Canciones)) return null;   // (2-12-2026, S2) como Busqueda
             return pg;
         }
 
@@ -397,7 +405,7 @@ namespace Rocola
             return n;
         }
 
-        // ---------- lo que se sabe (el estado del buzon y la hoja) ----------
+        // ---------- lo que se sabe (el estado de /run y la hoja de Spotify) ----------
         internal static void Numeros(out long aciertosDisco, out long vencidos, out long sinNada, out long escritas, out long bytes, out int archivos)
         {
             lock (cerrojo) { aciertosDisco = aciertos; vencidos = aciertosVencidos; sinNada = fallos; escritas = guardadas; bytes = totalBytes; archivos = totalArchivos; }

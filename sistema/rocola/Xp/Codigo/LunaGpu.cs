@@ -97,7 +97,7 @@ namespace Rocola
         }
         private void DrawDetailedMoon()
         {
-            float emphasis=LunaProtagonista ? Math.Max(MoonEmphasis(Dim,true),idleBlend) : 0;
+            float emphasis=LunaProtagonista ? Math.Max(MoonEmphasis(Form1.RocolaOsDimEstrella(Dim),true),idleBlend) : 0;   // ROCOLA OS g721: (XP) float emphasis=LunaProtagonista ? Math.Max(MoonEmphasis(Dim,true),idleBlend) : 0; — la estrella no cambia de tamano por la calma extra de los efectos (RocolaOs/RocolaOs.CieloCalma.cs)
             float diameter=DetailedMoonDiameter(Height,emphasis)*MoonSceneScale(idleBlend,LunaActiva), radius=diameter*.5f;
             PointF center=LunaActiva
                 ? StarSceneCenter()

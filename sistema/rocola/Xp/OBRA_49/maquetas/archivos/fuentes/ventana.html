@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>ventana</title>
+<style>
+/* Dibuja la PROPUESTA del gestor de archivos dentro de la ventana de Ctrl+F3 (1024x768). Se abre con ?e=ESCENA y, si existe, pone debajo la captura
+   real base.png (la ventana de hoy) y la tapa solo en la zona de la pagina. Las capturas finales las saca arma.js con Chromium. */
+:root{--tx:#dee6fa;--tn:#8a95b6;--ap:#606880;--bg:#0b0e20;--rail:#080b1a;--raya:#1e2648;--bt:#1c223e;--bb:#3c4876;--ac:#96cdff;--acb:#1c3e68;--ok:#48b684;--okb:#1e6046;--av:#ffc460;--rj:#ff968c;--or:#ffc478;--car:#161c38}
+*{box-sizing:border-box}
+body{margin:0;width:1024px;height:768px;position:relative;overflow:hidden;background:#05060f;font:13px/1.25 "DejaVu Sans",Verdana,Tahoma,sans-serif;color:var(--tx)}
+#base{position:absolute;left:0;top:0;width:1024px;height:768px}
+#pag{position:absolute;overflow:hidden;background:var(--bg)}
+.tb{position:absolute;left:0;top:0;right:0;height:34px;display:flex;gap:6px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;background:var(--bt);border:1px solid var(--bb);border-radius:5px;color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap}
+.btn.of{opacity:.38}.btn.sq{width:30px;padding:0;justify-content:center}
+.btn.pr{background:var(--okb);border-color:var(--ok);color:#fff}
+.btn.ac{background:var(--acb);border-color:var(--ac);color:#fff}
+.btn.pel{background:#5a2424;border-color:#c26a62;color:#fff}
+.migas{flex:1;height:30px;background:var(--car);border:1px solid var(--raya);border-radius:5px;display:flex;align-items:center;padding:0 8px;gap:4px;overflow:hidden;white-space:nowrap}
+.migas span.m{padding:2px 6px;border-radius:4px;color:var(--tn)}.migas span.m.u{color:var(--tx);font-weight:700;background:#222a52}
+.migas i{font-style:normal;color:var(--ap)}
+.vista{display:flex}.vista .btn{border-radius:0}.vista .btn:first-child{border-radius:5px 0 0 5px}.vista .btn:last-child{border-radius:0 5px 5px 0;border-left:0}
+.cuerpo{position:absolute;left:0;top:42px;right:0;bottom:78px;display:flex;gap:10px}
+.lug{width:158px;background:var(--car);border:1px solid var(--raya);border-radius:8px;padding:8px 6px;display:flex;flex-direction:column;gap:2px}
+.lug h6{margin:6px 6px 3px;font-size:10px;letter-spacing:.08em;color:var(--ap);font-weight:700}
+.lug .l{display:flex;gap:8px;align-items:center;padding:6px 6px;border-radius:6px;border:1px solid transparent}
+.lug .l b{display:block;font-size:12px}.lug .l small{display:block;color:var(--tn);font-size:10.5px}
+.lug .l.on{background:var(--acb);border-color:var(--ac)}.lug .l.of{opacity:.4}
+.lug .l.foco{outline:2px solid #fff;outline-offset:1px}
+.pan{flex:1;background:var(--car);border:1px solid var(--raya);border-radius:8px;position:relative;overflow:hidden}
+.pan.foco{outline:2px solid #fff;outline-offset:1px}
+.ic{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:10px 8px}
+.t{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 3px 5px;border-radius:7px;border:1px solid transparent;position:relative;min-height:86px}
+.t span{font-size:11.5px;line-height:1.2;margin-top:4px;max-width:100%;overflow-wrap:anywhere}
+.t small{font-size:10px;color:var(--tn)}
+.t.sel{background:var(--acb);border-color:var(--ac)}.t.dim{opacity:.38}.t.foco{outline:2px solid #fff;outline-offset:1px}
+.t.chk::after{content:"✓";position:absolute;right:5px;top:4px;width:17px;height:17px;border-radius:4px;background:var(--ok);color:#fff;font-size:12px;text-align:center;line-height:17px;font-weight:700}
+.li{width:100%}
+.li .h,.li .r{display:grid;grid-template-columns:22px 1fr 78px 118px;gap:6px;align-items:center;padding:0 10px;height:27px}
+.li .h{height:26px;color:var(--tn);font-size:11px;font-weight:700;border-bottom:1px solid var(--raya)}
+.li .r{border:1px solid transparent;border-left:0;border-right:0;font-size:12.5px}.li .r.sel{background:var(--acb);border-color:var(--ac)}
+.li .r .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.li .r em{font-style:normal;color:var(--tn);font-size:11.5px;text-align:right}
+.li .r.dim{opacity:.38}.li .r.foco{outline:2px solid #fff;outline-offset:-2px}
+.chk2{width:15px;height:15px;border:1px solid var(--bb);border-radius:3px;display:inline-block;text-align:center;font-size:11px;line-height:13px}.chk2.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.acc{position:absolute;left:0;right:0;bottom:36px;height:38px;display:flex;gap:6px;align-items:center}
+.acc.foco{outline:2px solid #fff;outline-offset:3px;border-radius:6px}
+.est{position:absolute;left:0;right:0;bottom:0;height:32px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--tn);border-top:1px solid var(--raya);padding-top:2px}
+.est.av{color:var(--av)}.est.bien{color:#7fe2b2}.est .luz{width:9px;height:9px;border-radius:5px;background:var(--ap)}.est.av .luz{background:var(--av)}.est.bien .luz{background:var(--ok)}
+.est b{color:var(--tx)}
+.barra{flex:1;height:10px;background:#16204a;border:1px solid #2e3a68;border-radius:3px;position:relative;overflow:hidden}.barra i{position:absolute;left:2px;top:2px;bottom:2px;background:var(--ac);border-radius:2px}
+.menu{position:absolute;background:#141a38;border:1px solid var(--bb);border-radius:6px;padding:4px;box-shadow:0 6px 18px #000a;width:200px;z-index:5}
+.menu div{display:flex;gap:9px;align-items:center;padding:6px 9px;border-radius:4px;font-size:12.5px}.menu div.on{background:var(--acb)}.menu div.of{opacity:.4}.menu hr{border:0;border-top:1px solid var(--raya);margin:4px 2px}
+.vel{position:absolute;inset:0;background:#02030a99;z-index:8}
+.dlg{position:absolute;z-index:9;background:#12183a;border:1px solid var(--bb);border-radius:8px;padding:16px 18px;box-shadow:0 10px 30px #000c}
+.dlg h4{margin:0 0 8px;font-size:15px}.dlg p{margin:6px 0;color:var(--tx);font-size:13px}.dlg .bs{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.vacio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--tn);text-align:center;padding:30px}
+.vacio b{color:var(--tx);font-size:15px}
+.prog{padding:0}
+.estbig{position:absolute;left:0;right:0;bottom:0;height:76px;border-top:1px solid var(--raya);padding-top:6px}
+.estbig .f1{display:flex;align-items:center;gap:10px;height:30px}.estbig .f2{color:var(--tn);font-size:11.5px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style></head><body>
+<img id="base" alt="" onerror="this.remove()">
+<div id="pag"></div>
+<script>
+// ---- iconos (dibujados con trazos simples, como los dibujaria SkiaSharp: nada de imagenes con derechos)
+function ico(t,s){s=s||40;var c={car:'#f2b84b',tx:'#cdd6f2',im:'#6fc3a3',mu:'#7aa8ff',ll:'#ffc478',ot:'#8a95b6',usb:'#96cdff',pap:'#ff968c',dat:'#ffc478',mus:'#7aa8ff'}[t]||'#8a95b6';
+ var g={
+ car:'<path d="M4 12h13l3 4h24v22H4z" fill="'+c+'" opacity=".95"/><path d="M4 18h40v20H4z" fill="'+c+'"/><path d="M4 18h40" stroke="#00000033"/>',
+ tx:'<path d="M10 4h20l8 8v32H10z" fill="#e8edfb"/><path d="M30 4v8h8z" fill="#aab5d8"/><path d="M15 20h18M15 26h18M15 32h12" stroke="#7b86ab" stroke-width="2.4"/>',
+ im:'<rect x="6" y="8" width="36" height="32" rx="3" fill="#2c6b57"/><circle cx="16" cy="19" r="4" fill="#ffe08a"/><path d="M6 36l11-11 8 8 6-6 11 11v2H6z" fill="'+c+'"/>',
+ mu:'<rect x="6" y="6" width="36" height="36" rx="6" fill="#2a3f86"/><path d="M20 30V13l14-3v17" stroke="#dbe6ff" stroke-width="3" fill="none"/><circle cx="16" cy="31" r="4.5" fill="#dbe6ff"/><circle cx="30" cy="28" r="4.5" fill="#dbe6ff"/>',
+ ll:'<path d="M10 4h20l8 8v32H10z" fill="#e8edfb"/><circle cx="21" cy="24" r="5.5" fill="none" stroke="#b8741e" stroke-width="3"/><path d="M26 24h10M33 24v6M37 24v4" stroke="#b8741e" stroke-width="3"/>',
+ ot:'<path d="M10 4h20l8 8v32H10z" fill="#aab5d8"/><path d="M30 4v8h8z" fill="#7b86ab"/>',
+ usb:'<rect x="9" y="14" width="26" height="22" rx="4" fill="#3a5f96"/><rect x="35" y="19" width="6" height="12" rx="1.5" fill="#cfd8ee"/><rect x="14" y="19" width="12" height="6" rx="1" fill="#96cdff"/>',
+ pap:'<path d="M12 12h24l-2 30H14z" fill="#c75a50"/><path d="M8 12h32" stroke="#ffb3aa" stroke-width="4" stroke-linecap="round"/><path d="M19 7h10" stroke="#ffb3aa" stroke-width="3"/><path d="M19 18v20M24 18v20M29 18v20" stroke="#ffd3ce" stroke-width="2"/>',
+ dat:'<rect x="6" y="8" width="36" height="32" rx="4" fill="#b07a2a"/><circle cx="24" cy="24" r="8" fill="none" stroke="#ffe3b0" stroke-width="3.5"/><path d="M24 12v4M24 32v4M12 24h4M32 24h4" stroke="#ffe3b0" stroke-width="3.5"/>',
+ mus:'<rect x="6" y="8" width="36" height="32" rx="4" fill="#2a3f86"/><path d="M20 30V16l12-3v13" stroke="#dbe6ff" stroke-width="3" fill="none"/><circle cx="17" cy="31" r="4" fill="#dbe6ff"/><circle cx="29" cy="28" r="4" fill="#dbe6ff"/><rect x="30" y="30" width="14" height="12" rx="2" fill="#ffc478"/><path d="M33 30v-3a4 4 0 0 1 8 0v3" stroke="#ffc478" stroke-width="2.6" fill="none"/>'}[t]||'';
+ return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 48 48" style="flex:none">'+g+'</svg>';}
+function tipo(n,car){if(car)return 'car';var e=(n.split('.').pop()||'').toLowerCase();if(/^(mp3|wav)$/.test(e))return 'mu';if(/^(jpg|png|bmp|jpeg)$/.test(e))return 'im';if(/^(txt|lrc|log)$/.test(e))return 'tx';return 'ot';}
+var E=new URLSearchParams(location.search).get('e')||'usb-raiz';
+var OX=+(new URLSearchParams(location.search).get('ox')||0),OY=+(new URLSearchParams(location.search).get('oy')||0);
+var pag=document.getElementById('pag');
+// la zona de la pagina de la ventana: x 188..940, y 72..668 (RocolaOs.UnicaVentana: XPag, AnchoPag, YContenido, YFinal), mas el origen de la ventana
+pag.style.left=(OX+188)+'px';pag.style.top=(OY+72)+'px';pag.style.width='752px';pag.style.height='596px';
+document.getElementById('base').src='base.png';
+function lugar(t,nom,sub,on,foco,of){return '<div class="l'+(on?' on':'')+(foco?' foco':'')+(of?' of':'')+'">'+ico(t,28)+'<div><b>'+nom+'</b><small>'+sub+'</small></div></div>';}
+function lugares(act,o){o=o||{};return '<div class="lug"><h6>LUGARES</h6>'+lugar('dat','Datos de la rocola','Ajustes y llaves',act=='dat',o.foco=='lug'&&act=='dat')
+ +lugar('mus','Música de la rocola','Solo para mirar',act=='mus')+'<h6>MEMORIAS USB</h6>'
+ +(o.sinusb?'<div class="l of"><small style="padding:2px 6px">Ninguna conectada</small></div>':lugar('usb','KINGSTON','14,9 GB · 7,5 GB libres',act=='usb',o.foco=='lug'&&act=='usb'))
+ +'<h6>OTROS</h6>'+lugar('pap','Papelera',(o.pap||'3 cosas')+' · 30 días',act=='pap',o.foco=='lug'&&act=='pap')+'</div>';}
+function migas(l,o){o=o||{};var s='<div class="tb"><div class="btn sq'+(o.atras?'':' of')+'">◀</div><div class="btn sq'+(l.length>1?'':' of')+'">▲</div><div class="migas">';
+ l.forEach(function(x,i){s+=(i?'<i>›</i>':'')+'<span class="m'+(i==l.length-1?' u':'')+'">'+x+'</span>';});
+ return s+'</div><div class="vista"><div class="btn sq'+(o.vista=='ic'?' ac':'')+'" title="iconos">▦</div><div class="btn sq'+(o.vista=='li'?' ac':'')+'" title="lista">☰</div></div></div>';}
+function tiles(a,o){o=o||{};return '<div class="ic">'+a.map(function(x,i){var c=(o.sel||[]).indexOf(i)>=0,k=(o.chk||[]).indexOf(i)>=0;
+ return '<div class="t'+(c?' sel':'')+(k?' chk':'')+(x.dim?' dim':'')+(o.foco===i?' foco':'')+'">'+ico(x.t||tipo(x.n,x.car),44)+'<span>'+x.n+'</span>'+(x.s?'<small>'+x.s+'</small>':'')+'</div>';}).join('')+'</div>';}
+function lista(a,o){o=o||{};var s='<div class="li"><div class="h"><span></span><span>Nombre</span><span style="text-align:right">Tamaño</span><span style="text-align:right">'+(o.fecha||'Fecha')+'</span></div>';
+ a.forEach(function(x,i){var c=(o.sel||[]).indexOf(i)>=0;s+='<div class="r'+(c?' sel':'')+(x.dim?' dim':'')+(o.foco===i?' foco':'')+'"><span>'+(o.chk?'<span class="chk2'+((o.chk||[]).indexOf(i)>=0?' on':'')+'">'+((o.chk||[]).indexOf(i)>=0?'✓':'')+'</span>':ico(x.t||tipo(x.n,x.car),20))+'</span><span class="n">'+(o.chk?ico(x.t||tipo(x.n,x.car),16)+' ':'')+x.n+'</span><em>'+(x.s||'')+'</em><em>'+(x.f||'')+'</em></div>';});return s+'</div>';}
+function btn(t,c,o,i){return '<div class="btn '+(c||'')+(o?' of':'')+'">'+(i?'<span>'+i+'</span>':'')+t+'</div>';}
+function est(t,c){return '<div class="est '+(c||'')+'"><span class="luz"></span><span>'+t+'</span></div>';}
+function arma(lugar,mig,cuerpo,acc,estado,o){o=o||{};return migas(mig,o)+'<div class="cuerpo">'+lugares(lugar,o)+'<div class="pan'+(o.foco=='pan'?' foco':'')+'">'+cuerpo+(o.extra||'')+'</div></div><div class="acc'+(o.foco=='acc'?' foco':'')+'">'+acc+'</div>'+estado+(o.encima||'');}
+// ---- datos inventados
+var USB=[{n:'Los Cuervos del Sur',car:1},{n:'Trio Aguamarina',car:1},{n:'Chavela Montes',car:1},{n:'Fotos de la boda',car:1,dim:1},{n:'Programas',car:1,dim:1},{n:'lista de canciones.txt',s:'2 KB',dim:1}];
+var USBL=[{n:'Los Cuervos del Sur',car:1,f:'12-03-2026'},{n:'Trio Aguamarina',car:1,f:'12-03-2026'},{n:'Chavela Montes',car:1,f:'02-11-2025'},{n:'Fotos de la boda',car:1,dim:1,f:'30-08-2025'},{n:'Programas',car:1,dim:1,f:'14-01-2024'},{n:'lista de canciones.txt',s:'2 KB',dim:1,f:'12-03-2026'}];
+var DISCO=[{n:'01 Camino de tierra.mp3',s:'4,0 MB',f:'12-03-2026 18:40'},{n:'02 La noche larga.mp3',s:'4,0 MB',f:'12-03-2026 18:40'},{n:'03 Lluvia en el patio.mp3',s:'4,0 MB',f:'12-03-2026 18:41'},{n:'04 Vuelve al mar.mp3',s:'4,0 MB',f:'12-03-2026 18:41'},{n:'05 Sin prisa.mp3',s:'4,0 MB',f:'12-03-2026 18:41'},{n:'cover.jpg',s:'300 KB',f:'12-03-2026 18:39'}];
+var DAT=[{n:'letras',car:1},{n:'musica',car:1},{n:'respaldo',car:1},{n:'notas.txt',s:'86 B'},{n:'rocola_config.txt',s:'24 B'},{n:'rocola_fechas.txt',s:'22 B'},{n:'rocola_genius.txt',t:'ll',s:'llave'},{n:'rocola_historial.txt',s:'51 KB'},{n:'rocola_os.txt',s:'10 B'},{n:'rocola_teclas.txt',s:'86 B'},{n:'0_bajado.txt',s:'12 B'}];
+var DATL=DAT.map(function(x,i){return {n:x.n,car:x.car,t:x.t,s:x.car?'':x.s,f:'0'+(1+i%3)+'-12-2026 1'+(i%9)+':2'+i};});
+var PAP=[{n:'notas viejas.txt',s:'1 KB',f:'02-12-2026 20:15'},{n:'rocola_token_viejo.txt',t:'ll',s:'llave',f:'01-12-2026 09:02'},{n:'pruebas',car:1,f:'28-11-2026 17:30'}];
+var ESC={};
+var OKUSB='La memoria USB solo se lee: nada se borra ni se cambia en ella.';
+ESC['usb-raiz']=function(){return arma('usb',['KINGSTON'],tiles(USB,{sel:[0]}),btn('Copiar a la música de la rocola','pr',0,'⤓')+btn('Copiar a los datos','',1)+btn('Ver','',1,'👁'),est('<b>Los Cuervos del Sur</b> · carpeta con 8 canciones y 1 carátula · lo gris no es música y no se copia'),{vista:'ic'});};
+ESC['usb-disco']=function(){return arma('usb',['KINGSTON','Los Cuervos del Sur','Mar de Fondo'],lista(DISCO,{sel:[2],chk:[0,1,2]}),btn('Copiar a la música de la rocola','pr',0,'⤓')+btn('Marcar todo','',0,'☑')+btn('Quitar marcas','',0,'☐'),est('<b>3 canciones marcadas</b> · 12,0 MB · PONER marca o quita la marca'),{vista:'li',atras:1});};
+ESC['datos']=function(){return arma('dat',['Datos de la rocola'],tiles(DAT,{sel:[3]}),btn('Abrir','ac',0,'📄')+btn('Renombrar','',0,'✎')+btn('A la papelera','pel',0,'🗑')+btn('Archivo nuevo','',0,'＋'),est('<b>notas.txt</b> · 86 B · En los datos quedan 301 MB libres'),{vista:'ic'});};
+ESC['datos-llave']=function(){return arma('dat',['Datos de la rocola'],tiles(DAT,{sel:[6]}),btn('Ver (tapada)','ac',0,'🔒')+btn('Renombrar','',0,'✎')+btn('A la papelera','pel',0,'🗑')+btn('Archivo nuevo','',0,'＋'),est('<b>rocola_genius.txt</b> es una llave: se ve tapada en la pantalla y se guarda con permisos 0600.','av'),{vista:'ic'});};
+ESC['menu']=function(){var m='<div class="menu" style="left:300px;top:196px"><div class="on">📄 Abrir</div><div>✎ Renombrar</div><div>🗑 Mandar a la papelera</div><hr><div>＋ Archivo nuevo aquí</div><hr><div class="of">⤓ Copiar a la música (solo en la USB)</div></div>';
+ return arma('dat',['Datos de la rocola'],tiles(DAT,{sel:[3]}),btn('Abrir','ac',0,'📄')+btn('Renombrar','',0,'✎')+btn('A la papelera','pel',0,'🗑')+btn('Archivo nuevo','',0,'＋'),est('<b>notas.txt</b> · 86 B · clic derecho'),{vista:'ic',encima:m});};
+ESC['papelera']=function(){return arma('pap',['Papelera'],lista(PAP,{sel:[0],fecha:'Se tiró el'}),btn('Devolver a su sitio','ok',0,'↩').replace('ok','pr')+btn('Ver','',0,'👁')+btn('Borrar ya','pel',0,'✖')+btn('Vaciar la papelera','pel',0,'🗑'),est('<b>notas viejas.txt</b> vino de Datos de la rocola · se borra sola el 01-01-2027, o antes si la papelera se llena'),{vista:'li'});};
+ESC['sin-raton']=function(){return arma('usb',['KINGSTON','Los Cuervos del Sur'],tiles([{n:'Mar de Fondo',car:1},{n:'Tierra Caliente',car:1},{n:'cover.jpg',s:'300 KB'}],{sel:[1],foco:1}),btn('Copiar a la música de la rocola','pr',0,'⤓')+btn('Copiar a los datos','',1)+btn('Ver','',1,'👁'),est('◀ ▶ ▲ ▼ mueven · <b>PONER</b> abre o elige · <b>REGRESAR</b> sube · el recuadro blanco es dónde estás'),{vista:'ic',atras:1,foco:'pan'});};
+ESC['sin-raton-lug']=function(){return arma('usb',['KINGSTON'],tiles(USB,{sel:[0]}),btn('Copiar a la música de la rocola','pr',0,'⤓')+btn('Copiar a los datos','',1)+btn('Ver','',1,'👁'),est('Zonas: <b>Lugares</b> · <b>Archivos</b> · <b>Acciones</b>. ◀ ▶ pasan de una a otra (o Tab).'),{vista:'ic',foco:'lug'});};
+var PLAN='<b>8 canciones</b> · 34 MB';
+function dlg(){return '<div class="vel"></div><div class="dlg" style="left:120px;top:190px;width:500px"><h4>¿Copiar a la música de la rocola?</h4><p>8 canciones, 34 MB, a Música de la rocola → «Los Cuervos del Sur».</p><p style="color:var(--tn)">Ya están 2 canciones: se saltan. Más 1 carátula.<br>Nada de lo que ya tiene la rocola se borra ni se cambia.</p><div class="bs">'+btn('No')+btn('Sí, copiar','pr')+'</div></div>';}
+ESC['copia-pregunta']=function(){return arma('usb',['KINGSTON'],tiles(USB,{sel:[0]}),btn('Copiar a la música de la rocola','pr',0,'⤓')+btn('Copiar a los datos','',1)+btn('Ver','',1,'👁'),est('<b>Los Cuervos del Sur</b> · 8 canciones y 1 carátula'),{vista:'ic',encima:dlg()});};
+ESC['copia-progreso']=function(){var big='<div class="estbig"><div class="f1"><b>Copiando canción 3 de 6</b><div class="barra"><i style="width:46%"></i></div><span>46 %</span></div><div class="f2">15 MB de 34 MB · faltan menos de 1 min · 02 Cumbia del tren.mp3</div></div>';
+ return migas(['KINGSTON','Los Cuervos del Sur'],{atras:1,vista:'ic'})+'<div class="cuerpo" style="bottom:116px">'+lugares('usb',{})+'<div class="pan">'+tiles([{n:'Mar de Fondo',car:1},{n:'Tierra Caliente',car:1},{n:'cover.jpg',s:'300 KB'}],{sel:[1]})+'</div></div><div class="acc" style="bottom:76px">'+btn('Copiar a la música de la rocola','pr',1,'⤓')+btn('Cancelar la copia','pel',0,'✖')+'<span style="color:var(--tn);font-size:11.5px">La música sigue sonando.</span></div>'+big;};
+ESC['copia-resumen']=function(){return arma('usb',['KINGSTON'],tiles(USB,{sel:[0]}),btn('Copiar a la música de la rocola','pr',0,'⤓')+btn('Copiar a los datos','',1)+btn('Ver','',1,'👁'),est('<b>Copiadas 6 canciones (y 1 carátula). 2 ya estaban.</b> Aparecerán en la pared cuando la rocola esté libre.','bien'),{vista:'ic'});};
+ESC['copia-resumen-falla']=function(){return arma('usb',['KINGSTON'],tiles(USB,{sel:[0]}),btn('Copiar a la música de la rocola','pr',0,'⤓')+btn('Copiar a los datos','',1)+btn('Ver','',1,'👁'),est('<b>Se paró: la memoria USB ya no está.</b> Copiadas 3 de 8. Lo copiado se queda; la canción a medias se quitó.','av'),{vista:'ic'});};
+ESC['gris-sinusb']=function(){return arma('usb',['Memorias USB'],'<div class="vacio">'+ico('usb',56)+'<b>No hay ninguna memoria conectada</b><span>Conecta una y aparece aquí sola, en unos segundos.</span></div>',btn('Copiar a la música de la rocola','pr',1,'⤓')+btn('Copiar a los datos','',1)+btn('Ver','',1,'👁'),est('Pon una memoria USB para copiar música o archivos a la rocola.'),{sinusb:1});};
+ESC['gris-sinsitio']=function(){return arma('usb',['KINGSTON'],tiles(USB,{sel:[0]}),btn('Copiar a la música de la rocola','pr',1,'⤓')+btn('Copiar a los datos','',1)+btn('Ver','',1,'👁'),est('No hay sitio: hacen falta 1,03 GB libres (lo que pesa más 1 GB de margen) y hay 0,6 GB en el disco de la música.','av'),{vista:'ic'});};
+ESC['gris-sinrevisar']=function(){return arma('usb',['KINGSTON'],tiles(USB,{sel:[0]}),btn('Copiar a la música de la rocola','pr',1,'⤓')+btn('Copiar a los datos','',1)+btn('Ver','',1,'👁'),est('El disco de la música está marcado «sin revisar»: Windows XP lo revisa al prender. Cuando acabe, ya se puede copiar.','av'),{vista:'ic'});};
+ESC['gris-solouso']=function(){return arma('mus',['Música de la rocola'],tiles([{n:'Los Bukis',car:1},{n:'Chavela Montes',car:1},{n:'Los Cuervos del Sur',car:1},{n:'Trio Aguamarina',car:1}],{sel:[2]}),btn('Abrir','ac',0,'📄')+btn('Renombrar','',1,'✎')+btn('A la papelera','',1,'🗑'),est('La música de la rocola solo se mira desde aquí: no se renombra ni se borra. Se agrega desde una memoria USB.'),{vista:'ic'});};
+pag.innerHTML=(ESC[E]||ESC['usb-raiz'])();
+</script></body></html>

@@ -37,7 +37,7 @@ compila() {   # PROYECTO FUENTE SALIDA DLL
   # (se rehace si su Program.cs no es el de esta rama: la carpeta la comparten los agentes de varias ramas; antes contaba la fecha)
   if [ ! -f "$3/$4" ] || ! cmp -s "$2" "$3/Program.cs"; then
     echo "(compilando $(basename "$1") en $3)"; mkdir -p "$3"
-    flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$1" -c Release -o "$3" --disable-build-servers -p:UseSharedCompilation=false \
+    flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$1" -c Release -o "$3" --disable-build-servers -p:UseSharedCompilation=false \
       -p:BaseIntermediateOutputPath="$3/obj/" > "$3/build.txt" 2>&1 || { cat "$3/build.txt"; exit 1; }
     cp "$2" "$3/Program.cs"
   fi

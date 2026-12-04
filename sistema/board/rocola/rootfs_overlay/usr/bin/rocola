@@ -24,14 +24,14 @@ apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; ec
 # mal) justo mientras se trae lo de XP la primera vez o con la rocola abierta.
 segundos() { cut -d. -f1 /proc/uptime; }
 # (30-11-2026, rendimiento) MARCAS DE TIEMPO DEL ARRANQUE: un renglon «SEGUNDOS_DESDE_QUE_PRENDIO etiqueta» en /run/rocola-arranque.txt
-# (tmpfs; lo lee rocola-buzon y lo ve «Rocola en casa»), con los segundos de /proc/uptime leidos con read, sin lanzar procesos. Solo se
+# (tmpfs; la memoria USB de Ctrl+F3 -> Equipo lo guarda con el diagnostico), con los segundos de /proc/uptime leidos con read, sin lanzar procesos. Solo se
 # apuntan en la primera apertura de cada encendido (PRIMERA), para que una rocola que se reabre muchas veces no las repita.
 PRIMERA=1
 marca() { [ -n "$PRIMERA" ] || return 0; read -r up _ < /proc/uptime; echo "$up $1" >> "$RUN/rocola-arranque.txt"; }
 marca "el lanzador (rocola) empieza"
 # LA ROCOLA NO MUERE CON EL LANZADOR (revision, 14-11-2026). S99rocola abre este lanzador en una sesion propia con tty1 como su terminal
 # de control (setsid ... </dev/tty1), y rocola-xp va en su mismo grupo de procesos, el de primer plano de tty1. Cuando el lanzador muere
-# (el boton de encendido, «apagar ya» y «reiniciar el equipo ya» del buzon y el reinicio de S99rocola lo matan PRIMERO, para que no la
+# (el boton de encendido y el reinicio de S99rocola lo matan PRIMERO, para que no la
 # vuelva a abrir), el nucleo cuelga tty1 y manda SIGHUP a ese grupo: rocola-xp no la atiende y se moria en seco ANTES de que le llegara
 # su SIGTERM (el apagado: borra el estado) o su SIGUSR1 (el cierre en orden): con el boton de encendido los creditos y la cola
 # sobrevivian (regla del 8-11-2026). Comprobado con el rocola-xp de verdad y una terminal (sistema/ACT_sistema-activa.md, «Revision»).
@@ -85,7 +85,7 @@ espera_tarjeta
 ALSA_FIJA=$ROCOLA_ALSA   # (puesta desde fuera, para probarlo: manda siempre)
 # ROCOLA OS ENCIMA DE LA DE XP (fase 11; sistema/rocola/Xp/PLAN_FASE11.md, §2.2 y tanda A): rocola-xp recibe ROCOLA_OS=1 y entonces corre lo
 # propio de Rocola OS que este encendido en /rocola/datos/xp/rocola_os.txt (spotify=, ...). EL INTERRUPTOR DE EMERGENCIA (decision 10):
-# si existe /rocola/datos/xp/rocola_os_apagado (lo escriben a mano la consola de mantenimiento o el buzon; nunca el programa), rocola-xp va
+# si existe /rocola/datos/xp/rocola_os_apagado (lo escribe a mano la consola de mantenimiento; nunca el programa), rocola-xp va
 # con ROCOLA_OS vacia (= sin ella): es la de XP tal cual. Se mira cada vez que se abre. (Una ROCOLA_OS puesta desde fuera, para probarlo,
 # manda.)
 OS_FIJA=$ROCOLA_OS
@@ -269,9 +269,8 @@ EN_CONSOLA=$RUN/rocola-en-consola
 	{ printf '\033[?5h\033[?5l' > "/dev/$a"; } 2>/dev/null
   done ) &
 FONDO="$FONDO $!"
-# «REINICIAR EL PROGRAMA YA» (rocola-buzon): rocola-xp no mira /run/rocola-reinicia-programa-ya; lo atiende el lanzador, conservando el
-# estado. (Lo de «cuando este libre» -reiniciar, apagar, el sistema nuevo, el diagnostico- espera a la fase 11: el lanzador no sabe si
-# esta libre, y el buzon ya no lo acepta.) Sin rocola-xp abierta no hace nada.
+# (4-12-2026) «REINICIAR EL PROGRAMA YA» -/run/rocola-reinicia-programa-ya, que solo dejaba el buzon- se quito junto con el buzon: la
+# rocola se reabre sola con «Reabrir la rocola ahora» (Ctrl+F3 -> Equipo), que se cierra a si misma con SIGUSR1.
 # EL REGISTRO NO CRECE SIN FRENO (2-12-2026): solo se recortaba (a .1, al pasar de 1 MB) antes de cada apertura; con la rocola abierta dias,
 # un bucle de errores en su salida lo llenaria sin que nadie lo viera (datos.img mide 512 MB). Cada minuto (12 vueltas de 5 s) se mira
 # y, si pasa de 8 MB, se deja solo el final (1 MB). Es seguro para rocola-xp, que lo tiene abierto para escribir: el lanzador lo abre con
@@ -287,8 +286,7 @@ recorta_registro() {
 }
 ( vueltas=0; while sleep 5; do
 	vueltas=$((vueltas + 1)); [ "$vueltas" -ge "$REGISTRO_CADA" ] && { vueltas=0; recorta_registro; }
-	[ -f "$RUN/rocola-reinicia-programa-ya" ] && [ ! -f "$EN_CONSOLA" ] && [ -n "$(xp_abierta)" ] || continue
-	rm -f "$RUN/rocola-reinicia-programa-ya"; echo "pedido desde casa" > "$RUN/rocola-xp-reinicio"; cierra_xp
+	[ -f "$RUN/rocola-reinicia-equipo-ya" ] && [ -n "$(xp_abierta)" ] && cierra_xp   # (2-12-2026: la deja la rocola y ella misma se cierra; si la dejo otro, se cierra aqui; el reinicio lo hace reinicia_equipo_pedido)
   done ) &
 FONDO="$FONDO $!"
 # LAS ESPERAS ANTES DE VOLVER A ABRIRLA si se cae una y otra vez: la 1a caida seguida, la 2a, la 3a y de la 4a en adelante (segundos).
@@ -300,7 +298,7 @@ seguidas=0
 # SI SE CAE EN BUCLE, QUE SIGA TOCANDO (2-12-2026): tras SEGURO_CAIDAS caidas seguidas (las que ya cuenta «seguidas»; un reinicio pedido, la
 # consola de mantenimiento o una vuelta buena la ponen en 0) la siguiente apertura va SIN Rocola OS (ROCOLA_OS vacia: la rocola de XP traducida,
 # con su sonido, sin cielo vivo, Spotify ni buscador nuevo), queda en la bitacora y en /run/rocola-modo-seguro (una linea: la hora y las caidas;
-# rocola-buzon puede subirla). Vale hasta el siguiente encendido (/run se borra) o hasta que la rocola lleve SEGURO_MIN s en pie sin caerse
+# la memoria USB de Ctrl+F3 -> Equipo la guarda). Vale hasta el siguiente encendido (/run se borra) o hasta que la rocola lleve SEGURO_MIN s en pie sin caerse
 # y se cierre por otra causa (reinicio pedido, una actualizacion, Alt+F4): entonces vuelve a lo normal. Si la caida no era de lo propio de
 # Rocola OS, el modo seguro tampoco la arregla: sigue con las esperas de siempre (2 min).
 SEGURO_CAIDAS=${ROCOLA_SEGURO_CAIDAS:-4}; SEGURO_MIN=${ROCOLA_SEGURO_MIN:-600}; SEGURO=
@@ -309,11 +307,22 @@ sale_del_seguro() {   # (una rocola que aguanto SEGURO_MIN s y se cerro sin caer
 	SEGURO=; rm -f "$RUN/rocola-modo-seguro"
 	apunta "arranque seguro terminado: la rocola aguanto $duro s y se cerro sin caerse; la siguiente apertura vuelve a ir con Rocola OS"
 }
+# «REINICIAR EL EQUIPO» PEDIDO POR LA ROCOLA (2-12-2026, mejora «instalar el sistema nuevo de madrugada»; rocola-xp: RocolaOs.ActualizaMadrugada.cs):
+# deja /run/rocola-reinicia-equipo-ya (una linea: el motivo) y se cierra a si misma con SIGUSR1 (el cierre en orden que CONSERVA los creditos y la
+# cola; el bucle de arriba la cierra igual si el archivo lo dejo otro y ella sigue abierta). El lanzador ya la espera (esta funcion se llama justo
+# cuando rocola-xp acaba, y antes de abrirla otra vez): apunta el motivo y reinicia el equipo SIN rocola-xp abierta, asi el apagado del sistema no
+# le manda SIGTERM (que es el boton de encendido y BORRA el estado). Es el mismo reinicio que ya hacia con el codigo de salida 46.
+reinicia_equipo_pedido() {
+	[ -f "$RUN/rocola-reinicia-equipo-ya" ] || return 0
+	por=$(head -n 1 "$RUN/rocola-reinicia-equipo-ya" 2>/dev/null); rm -f "$RUN/rocola-reinicia-equipo-ya"
+	apunta "Reinicio del equipo pedido por la rocola (${por:-sin motivo})"; sync; reboot; sleep 60
+}
 while :; do
+	reinicia_equipo_pedido
 	# en la consola de mantenimiento: la rocola espera a que se vuelva a la 1
 	while [ -f "$EN_CONSOLA" ]; do
 		vt=; { read -r vt < "$ACTIVA"; } 2>/dev/null   # (30-11-2026, rendimiento) sin proceso
-		[ "$vt" = tty1 ] && { rm -f "$EN_CONSOLA" "$RUN/rocola-reinicia-programa-ya"; break; }
+		[ "$vt" = tty1 ] && { rm -f "$EN_CONSOLA"; break; }
 		sleep 1
 	done
 	[ -x "$XPBIN" ] || sin_programa
@@ -337,19 +346,23 @@ while :; do
 	echo "--- rocola-xp ($(cat "${XPBIN%/*}/version" 2>/dev/null)): datos en $XPDATOS, letras de XP en $LETRAS_DICE" >> "$REGISTRO"
 	t0=$(segundos)
 	marca "rocola-xp lanzada"; PRIMERA=
-	ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS "$XPBIN" >> "$REGISTRO" 2>&1
+	# (2-12-2026) ROCOLA_LANZADOR=1: rocola-xp sabe que este lanzador la vigila y la vuelve a abrir (el boton «Reabrir la rocola ahora» de
+	# Ctrl+F3 -> Equipo: la marca rocola-xp-reinicio y SIGUSR1 a si misma solo sirven con el), y que puede pedirle un reinicio del equipo
+	# (rocola-reinicia-equipo-ya, abajo); sin esta variable esos mandos van en gris
+	ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS ROCOLA_LANZADOR=1 "$XPBIN" >> "$REGISTRO" 2>&1
 	r=$?
 	duro=$(( $(segundos) - t0 ))
+	reinicia_equipo_pedido
 	if [ -f "$EN_CONSOLA" ]; then sale_del_seguro; apunta "La rocola se cerro para la consola de mantenimiento"; seguidas=0; continue; fi   # (no es una caida)
-	# (cerrada a proposito para reiniciarla -«reiniciar el programa ya», la prueba de sonido-: sale con 0 o por la senal; no es una caida)
+	# (cerrada a proposito para reiniciarla -«Reabrir la rocola ahora», la prueba de sonido, otra salida de audio-: sale con 0 o por la senal; no es una caida)
 	if [ -f "$RUN/rocola-xp-reinicio" ]; then
 		por=$(cat "$RUN/rocola-xp-reinicio" 2>/dev/null); rm -f "$RUN/rocola-xp-reinicio"
-		sale_del_seguro; apunta "rocola-xp se cerro para reiniciarse (${por:-pedido desde casa})"; seguidas=0; continue
+		sale_del_seguro; apunta "rocola-xp se cerro para reiniciarse (${por:-pedido})"; seguidas=0; continue
 	fi
 	# los codigos de la fase 11 (los de rocola-consola; rocola-xp hoy no sale con ninguno): se atienden igual
 	if [ "$r" = 42 ]; then sale_del_seguro; seguidas=0; continue; fi   # (salir para ponerse una version nueva: no hay canal del programa; se vuelve a abrir)
 	if [ "$r" = 43 ]; then apunta "Reinicio para el sistema nuevo"; sync; reboot; sleep 60; fi
-	if [ "$r" = 44 ]; then apunta "Apagado pedido (desde casa o Ctrl+F3)"; sync; poweroff; sleep 60; fi
+	if [ "$r" = 44 ]; then apunta "Apagado pedido en Ctrl+F3"; sync; poweroff; sleep 60; fi
 	if [ "$r" = 46 ]; then apunta "Reinicio del equipo pedido en Ctrl+F3"; sync; reboot; sleep 60; fi
 	if [ "$r" = 45 ]; then   # Ctrl+F3 -> «Volver a Windows XP»: el arranque de XP de vuelta (rocola-desinstalar) y a reiniciar
 		if echo SI | rocola-desinstalar >> "$REGISTRO" 2>&1; then apunta "Vuelta a Windows XP pedida en Ctrl+F3"; sync; reboot; sleep 60

@@ -175,7 +175,7 @@ namespace Rocola
                 for (int i = 0; i < Secs.Length; i++)
                 {
                     int k = i;
-                    UnicaBotonSeccion b = new UnicaBotonSeccion(Secs[i].Nombre, Secs[i].Color, Secs[i].Falta, fNom);
+                    UnicaBotonSeccion b = new UnicaBotonSeccion(Secs[i].NombreCorto ?? Secs[i].Nombre, Secs[i].Color, Secs[i].Falta, fNom);
                     b.SetBounds(10, 58 + i * 43, 148, 38);
                     ((IPieza)b).Caja.Name = "UnicaSeccion:" + Secs[i].Id;   // (para las pruebas: ROCOLA_PULSA «toca:UnicaSeccion:cielo»)
                     b.Elige += delegate { VaASeccion(k); };
@@ -439,6 +439,8 @@ namespace Rocola
                 string sis = "Sistema";
                 try { string n = VersionRocolaOs.Numero; sis = n == "0" || n.Length == 0 ? "Sistema local" : "Sistema " + n; } catch { }
                 luces[0].Luz = ls; luces[1].Luz = li; luces[2].Luz = lp;
+                for (int i = 0; i < Secs.Length && i < botones.Count; i++)   // (3-12-2026) la luz propia de una seccion (Actualizaciones)
+                    if (Secs[i].ColorVivo != null) { Color? cv = null; try { cv = Secs[i].ColorVivo(); } catch { } botones[i].Barrita = cv ?? Secs[i].Color; }
                 lucesTxt[0].Text = ts; lucesTxt[1].Text = ti; lucesTxt[2].Text = tp; lucesTxt[3].Text = sis;
                 LucesTexto.Add(ts); LucesTexto.Add(ti); LucesTexto.Add(tp); LucesTexto.Add(sis);
             }

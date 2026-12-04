@@ -158,23 +158,16 @@ consola)   # Ctrl+Alt+F2: se cierra con SIGUSR1 (conserva el estado), no se abre
 	ok "$(n 'importa sale con 0')/$(n arranca)" "1/0" "el importador acabo y la rocola no se abrio en la consola"
 	rm -f /tmp/falso.importa; echo tty1 > /run/vt; sleep 4
 	ok "$(n arranca)" 1 "al volver, se abre" ;;
-reinicia)   # «reiniciar el programa ya» (buzon): SIGUSR1, ordenado (sale con 0) o cortado al arrancar (138); uno que no se cierra, a los 20 s
-	for modo in ordenado muere; do
-		limpia; echo $modo > /tmp/falso.usr1
-		lanza; sleep 3
-		for i in 1 2; do touch /run/rocola-reinicia-programa-ya; sleep 9; done
-		ok "$(pidof rocola-xp | wc -w)/$(n arranca)/$(n SIGTERM)" "1/3/0" "$modo: dos reinicios, abierta otra vez, nunca SIGTERM"
-		ok "$(n 'reiniciarse (pedido desde casa)' /rocola/datos/rocola_actualizaciones.txt)/$(n 'se cayo' /rocola/datos/rocola_actualizaciones.txt)" "2/0" "$modo: apuntados y no son caidas"
-		ok "$(si -f /run/rocola-reinicia-programa-ya)/$(si -f /run/rocola-xp-reinicio)" "no/no" "$modo: los avisos se quitan"
-	done
-	ok "$(n 'SIGUSR1 (cierre ordenado')" 0 "muere: sin cierre ordenado (138, como un apagon)"
-	limpia; echo sordo > /tmp/falso.usr1; lanza; sleep 3; touch /run/rocola-reinicia-programa-ya; sleep 27; bit
-	ok "$(n 'no se cerro en 20 s: se corto' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "1/2" "sordo: se corta a los 20 s, se apunta y se abre otra" ;;
+reinicia)   # (4-12-2026) el aviso /run/rocola-reinicia-programa-ya del buzon YA NO se atiende (el buzon se quito): el lanzador no cierra la rocola
+	limpia; lanza; sleep 3
+	touch /run/rocola-reinicia-programa-ya; sleep 12
+	ok "$(pidof rocola-xp | wc -w)/$(n arranca)/$(n SIGUSR1)/$(n SIGTERM)" "1/1/0/0" "con el aviso viejo la rocola sigue abierta: ni se cierra ni se vuelve a abrir"
+	rm -f /run/rocola-reinicia-programa-ya
+	ok "$(grep -c 'rocola-buzon' /usr/bin/rocola)" 0 "el lanzador ya no nombra a rocola-buzon" ;;
 boton)   # el boton de encendido: el lanzador y la rocola (SIGTERM: el apagado, que borra el estado) y se apaga
 	lanza; sleep 3; sh /etc/acpi/PWRF/00000080; sleep 1; log
 	ok "$(pidof rocola rocola-xp | wc -w)/$(n SIGTERM)/$(n SIGUSR1)/$(n 'poweroff:')" "0/1/0/1" "ni lanzador ni rocola, con SIGTERM, y se apaga" ;;
-colgar)   # (revision) el lanzador con su terminal de control, como lo abre S99rocola en tty1: al matarlo (boton, S99rocola, las «ya» del
-	# buzon), el nucleo manda SIGHUP al grupo de primer plano, el de rocola-xp; si no la ignora, muere en seco antes de su SIGTERM/SIGUSR1
+colgar)   # (revision) el lanzador con su terminal de control, como lo abre S99rocola en tty1: al matarlo (boton, S99rocola), el nucleo manda SIGHUP al grupo de primer plano, el de rocola-xp; si no la ignora, muere en seco antes de su SIGTERM/SIGUSR1
 	lanza_con_terminal; sleep 3; log
 	ok "$(sighup_ignorada "$(pidof rocola-xp)")" si "rocola-xp lleva SIGHUP ignorada (la hereda del lanzador)"
 	sh /etc/acpi/PWRF/00000080; sleep 1; log | tail -2
@@ -182,11 +175,7 @@ colgar)   # (revision) el lanzador con su terminal de control, como lo abre S99r
 	limpia; mkdir -p /rocola/disco/rocola-os; touch /rocola/disco/rocola-os/probando; echo 7 > /etc/rocola-sistema-version
 	sed -n '/^\t\tif \[ -f \/rocola\/disco\/rocola-os\/probando \]; then$/,/^\t\tfi$/p' /etc/init.d/S99rocola | sed 's/-lt 90/-lt 2/; s/sleep 10/sleep 1/' > /tmp/s99.sh
 	lanza_con_terminal; sleep 3; sh /tmp/s99.sh; sleep 4; log | tail -2
-	ok "$(n SIGUSR1)/$(n 'reboot:')/$(pidof rocola rocola-xp | wc -w)" "1/1/0" "S99rocola sin confirmar: rocola-xp se cierra en orden con su SIGUSR1 (conserva el estado) y no muere antes por SIGHUP"
-	limpia; printf 'llave-de-prueba\nprueba/buzon\n' > /rocola/datos/rocola_buzon.txt; rm -rf /gh/repo
-	echo '[{"id":"20","orden":"apagar","arg":"ya"}]' > /gh/ordenes.json
-	lanza_con_terminal; sleep 3; env ROCOLA_API=$API ROCOLA_RUN=/run ROCOLA_DATOS=/rocola/datos ROCOLA_DISCO=/rocola/disco rocola-buzon una; sleep 1; log | tail -2
-	ok "$(n SIGTERM)/$(n 'poweroff:')/$(pidof rocola rocola-xp | wc -w)" "1/1/0" "«apagar ya» del buzon: rocola-xp recibe su SIGTERM (borra el estado) y no muere antes por SIGHUP" ;;
+	ok "$(n SIGUSR1)/$(n 'reboot:')/$(pidof rocola rocola-xp | wc -w)" "1/1/0" "S99rocola sin confirmar: rocola-xp se cierra en orden con su SIGUSR1 (conserva el estado) y no muere antes por SIGHUP" ;;
 sinprograma)   # un sistema sin rocola-xp: el aviso en la pantalla y en la bitacora, sin dar vueltas
 	mv /usr/lib/rocola-xp/rocola-xp /usr/lib/rocola-xp/x
 	lanza; sleep 4; sed 's/^/    tty1: /' /tmp/tty1; bit
@@ -235,43 +224,17 @@ s99)   # S99rocola, un sistema nuevo en prueba (con 2 vueltas de 1 s en lugar de
 	limpia; mkdir -p /rocola/disco/rocola-os; touch /rocola/disco/rocola-os/probando /run/rocola-confirmado; echo 7 > /etc/rocola-sistema-version
 	sh /tmp/s99.sh; sleep 2
 	ok "$(si -f /rocola/disco/rocola-os/probando)/$(n 'el sistema 7 quedo bien' /rocola/disco/rocola-os/sistema.txt)/$(n 'reboot:')" "no/1/0" "confirmado: queda bien" ;;
-buzon)   # rocola-buzon con un GitHub de mentira: lo «cuando este libre» espera (desde el 2-12-2026); los archivos de rocola-xp; el estado; las «ya»
-	B="ROCOLA_API=$API ROCOLA_RUN=/run ROCOLA_DATOS=/rocola/datos ROCOLA_DISCO=/rocola/disco"
-	rm -rf /gh/repo /gh/api.log
-	printf 'llave-de-prueba\nprueba/buzon\n' > /rocola/datos/rocola_buzon.txt; echo secreto > /rocola/datos/rocola_github.txt
-	mkdir -p $XPD; printf 'error de xp 1\r\nerror de xp 2\r\n' > $XPD/rocola_error.txt; echo secreto > $XPD/rocola_github.txt
-	echo "error viejo de rocola-consola" > /rocola/datos/rocola_error.txt; echo "lo que dijo la rocola" > /rocola/datos/rocola.txt
-	cat > /gh/ordenes.json <<'EOF'
-[{"id":"1","orden":"reiniciar_programa"},{"id":"2","orden":"apagar"},{"id":"3","orden":"reiniciar_equipo"},{"id":"4","orden":"diagnostico"},
- {"id":"5","orden":"archivo","arg":"rocola_error.txt"},{"id":"6","orden":"archivo","arg":"rocola.txt"},{"id":"7","orden":"archivo","arg":"rocola_github.txt"},
- {"id":"8","orden":"registros"},{"id":"9","orden":"cancelar"}]
-EOF
-	lanza; sleep 3; env $B rocola-buzon una
-	r() { jq -r --arg i "$1" '.[] | select(.id == $i) | .respuesta' /gh/repo/rocola/respuestas.json; }
-	for i in 1 2 3 4 5 6 7 8 9; do echo "    respuesta $i: $(r $i)"; done
-	# (2-12-2026, paquete V) lo «cuando este libre» y el diagnostico ya se aceptan: esperan a que la rocola diga libre=1 (hasta 6 h); como esta
-	# rocola de prueba no escribe /run/rocola-vivo.txt, se quedan esperando y no dejan nada en /run (lo de punta a punta: Xp/Pruebas/RocolaOs/vida)
-	ok "$(r 1 | grep -c 'esperando a que la rocola este libre')/$(r 2 | grep -c 'esperando a que la rocola este libre')/$(r 3 | grep -c 'esperando a que la rocola este libre')/$(r 4 | grep -c 'esperando a que la rocola este libre')" "1/1/1/1" "lo «cuando este libre» y el diagnostico: esperan a que la rocola este libre y lo dicen"
-	ok "$(ls /run | grep -c 'rocola-reinicia-programa\|rocola-apaga-equipo\|rocola-reinicia-equipo\|rocola-pide-diagnostico')" 0 "y no se deja nada pendiente"
-	ok "$(tr -d '\r' < /gh/repo/rocola/archivos/rocola_error.txt | tail -1)/$(head -1 /gh/repo/rocola/archivos/rocola.txt)" "error de xp 2/lo que dijo la rocola" "archivo: el de rocola-xp primero; si no, el de /rocola/datos"
-	ok "$(r 7 | grep -c 'no se puede pedir')/$(si -e /gh/repo/rocola/archivos/rocola_github.txt)" "1/no" "las llaves no (tampoco la de la carpeta de rocola-xp)"
-	ok "$(jq -r 'keys | map(select(. == "xp_rocola_error.txt" or . == "rocola_error.txt" or . == "rocola.txt")) | join(",")' /gh/repo/rocola/registros.json)" "rocola.txt,rocola_error.txt,xp_rocola_error.txt" "registros: tambien los de rocola-xp (xp_...)"
-	ok "$(jq -r '.versiones | [.programa, .programa_linea, .programa_cual, .programa_nueva, .programa_malas] | join("|")' /gh/repo/rocola/estado.json)" "0|rocola-xp programa 0 (local) compilado 1700000000|rocola-xp||" "el estado: la version de rocola-xp"
-	ok "$(jq -r '.rocola.corriendo + "|" + (.errores.ultimos | split("\n") | last) + "|" + (.errores.total_lineas | tostring)' /gh/repo/rocola/estado.json)" "si|error de xp 2|2" "el estado: rocola-xp corre y sus errores"
-	echo "  -- «reiniciar_programa ya»: el lanzador la cierra con SIGUSR1 y la vuelve a abrir"
-	echo '[{"id":"10","orden":"reiniciar_programa","arg":"ya"}]' > /gh/ordenes.json; env $B rocola-buzon una; sleep 8
-	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)" "1/0/2" "cerrada con SIGUSR1 y abierta otra vez"
-	echo "  -- «reiniciar_equipo ya»: primero el lanzador, la rocola con SIGUSR1, y a reiniciar"
-	echo '[{"id":"11","orden":"reiniciar_equipo","arg":"ya"}]' > /gh/ordenes.json; env $B rocola-buzon una; sleep 1
-	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n 'reboot:')/$(pidof rocola rocola-xp | wc -w)" "2/0/1/0" "conserva el estado y reinicia"
-	echo "  -- «apagar ya»: la rocola con SIGTERM (como el boton) y se apaga"
-	limpia; printf 'llave-de-prueba\nprueba/buzon\n' > /rocola/datos/rocola_buzon.txt; lanza; sleep 3
-	echo '[{"id":"12","orden":"apagar","arg":"ya"}]' > /gh/ordenes.json; env $B rocola-buzon una; sleep 1
-	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n 'poweroff:')/$(pidof rocola rocola-xp | wc -w)" "0/1/1/0" "borra el estado y se apaga"
-	echo "  -- «reiniciar_equipo ya» con la rocola cerrada (en la consola): el lanzador se para igual (que no la abra mientras se apaga)"
-	limpia; printf 'llave-de-prueba\nprueba/buzon\n' > /rocola/datos/rocola_buzon.txt; lanza; sleep 3; echo tty2 > /run/vt; sleep 4
-	echo '[{"id":"13","orden":"reiniciar_equipo","arg":"ya"}]' > /gh/ordenes.json; env $B rocola-buzon una; sleep 1
-	ok "$(n 'reboot:')/$(pidof rocola rocola-xp | wc -w)/$(n arranca)" "1/0/1" "sin lanzador y sin volver a abrirla" ;;
+sinbuzon)   # (4-12-2026) el buzon se quito: S99rocola ya no lo arranca y borra UNA vez la llave que alguna rocola tuviera guardada
+	ok "$(si -e /usr/bin/rocola-buzon)" no "rocola-buzon ya no esta en el sistema"
+	ok "$(grep -c 'exec .*rocola-buzon' /etc/init.d/S99rocola)" 0 "S99rocola no tiene ninguna linea que lo ejecute"
+	mkdir -p $XPD; printf 'llave-de-prueba\nprueba/buzon\n' > /rocola/datos/rocola_buzon.txt; cp /rocola/datos/rocola_buzon.txt $XPD/rocola_buzon.txt
+	echo "una orden vieja" > /rocola/datos/rocola_buzon_hechas.txt; echo secreto > /rocola/datos/rocola_github.txt; echo secreto > $XPD/rocola_genius.txt
+	grep '^[[:space:]]*rm -f /rocola/datos/rocola_buzon.txt' /etc/init.d/S99rocola > /tmp/s99-buzon.sh
+	ok "$(wc -l < /tmp/s99-buzon.sh | tr -d ' ')" 1 "la linea que quita la llave del buzon esta en S99rocola"
+	sh /tmp/s99-buzon.sh
+	ok "$(si -e /rocola/datos/rocola_buzon.txt)/$(si -e $XPD/rocola_buzon.txt)/$(si -e /rocola/datos/rocola_buzon_hechas.txt)" "no/no/no" "se borran la llave del buzon (en los datos y en los de rocola-xp) y su cuaderno"
+	ok "$(si -s /rocola/datos/rocola_github.txt)/$(si -s $XPD/rocola_genius.txt)" "si/si" "la llave de GitHub (rocola-actualiza) y la de Genius se quedan"
+	sh /tmp/s99-buzon.sh; ok "$?" 0 "sin llave que quitar no falla ni hace nada" ;;
 actualiza)   # rocola-actualiza: el canal del programa apagado (nada de programa-N) y el sistema como siempre (con el texto nuevo)
 	rm -rf /gh/assets /gh/api.log; mkdir -p /gh/assets
 	echo "sistema de prueba" | gzip > /gh/assets/201; echo nucleo > /gh/assets/202; echo initrd > /gh/assets/203
@@ -302,7 +265,7 @@ seguro)   # (2-12-2026, L1) si se cae en bucle, tras 4 caidas seguidas la siguie
 	lanza ROCOLA_ESPERAS="1 1 1 1" ROCOLA_SEGUIDA=5 ROCOLA_SOLA=2 ROCOLA_SEGURO_MIN=6; hasta '[ "$(n arranca)" -ge 6 ]' 100
 	ok "$(oses | cut -d' ' -f1-6)" "1 1 1 1 - -" "las cuatro primeras con Rocola OS, de la quinta en adelante sin ella"
 	ok "$(n 'arranque seguro: 4 caidas seguidas' /rocola/datos/rocola_actualizaciones.txt)" 1 "queda en la bitacora (una vez)"
-	ok "$(sed 's/^[0-9-]* [0-9:]* //' /run/rocola-modo-seguro 2>/dev/null)" "4 caidas seguidas" "y /run/rocola-modo-seguro dice cuantas caidas (para que el buzon lo suba)"
+	ok "$(sed 's/^[0-9-]* [0-9:]* //' /run/rocola-modo-seguro 2>/dev/null)" "4 caidas seguidas" "y /run/rocola-modo-seguro dice cuantas caidas (para que la memoria USB lo guarde)"
 	ok "$(n 'sin ROCOLA_OS' /rocola/datos/rocola.txt | awk '{print ($1 >= 2)}')" 1 "rocola.txt lo dice en cada apertura segura"
 	echo "  -- 3 caidas, un reinicio pedido en medio y 3 caidas mas: nunca llega a 4 seguidas"
 	limpia; echo "134 0" > /tmp/falso.sale
@@ -425,6 +388,27 @@ musica)   # (2-12-2026, L3) S99rocola: sin ninguna carpeta de musica, hasta 2 in
 	ok "$(n 'rocola-discos: .* llamada')/$(grep -c 'otro intento' /run/rocola-arranque.txt)/$(si -e /run/rocola-sin-musica)" "3/2/si" "tres llamadas, dos avisos y el archivo /run/rocola-sin-musica"
 	ok "$(n 'ninguna carpeta de musica' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "1/1" "una linea en la bitacora y la rocola se abre igual"
 	ok "$(si $dt -ge 2000 -a $dt -le 3500)" si "espero 2 s (2 reintentos de 1 s) y abrio" ;;
+equipo)   # (2-12-2026, U1) lo que el lanzador le da a la rocola para «Reabrir la rocola ahora» y «instalar el sistema nuevo de madrugada»
+	echo "  -- el lanzador le dice a rocola-xp que la vigila (ROCOLA_LANZADOR=1): sin eso, sus botones de reabrir y de reiniciar van en gris"
+	lanza; sleep 3
+	ok "$(tr '\n' ' ' < /tmp/falso.lanzador | sed 's/ $//')" "1" "la rocola se abre con ROCOLA_LANZADOR=1"
+	echo "  -- «reabrir la rocola ahora»: la marca rocola-xp-reinicio y SIGUSR1 (lo que hace RocolaOs.ReabreConservando): se cierra en orden y se abre otra vez"
+	echo "reabrir de prueba" > /run/rocola-xp-reinicio; killall -USR1 rocola-xp; sleep 5
+	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(n 'poweroff:')$(n 'reboot:')" "1/0/2/00" "se cerro con SIGUSR1 y se abrio otra vez, sin reiniciar nada"
+	ok "$(n 'se cerro para reiniciarse (reabrir de prueba)' /rocola/datos/rocola_actualizaciones.txt)/$(n 'se cayo' /rocola/datos/rocola_actualizaciones.txt)" "1/0" "apuntado con el motivo, y no es una caida"
+	echo "  -- el sistema nuevo de madrugada: rocola-xp deja /run/rocola-reinicia-equipo-ya (y se cierra con SIGUSR1); el lanzador reinicia con ella cerrada"
+	limpia; lanza; sleep 3
+	echo "sistema nuevo 49 (de madrugada)" > /run/rocola-reinicia-equipo-ya; killall -USR1 rocola-xp; sleep 3; log
+	# (el reboot lo corre el applet del BusyBox de la raiz, que no pasa por el PATH: no se cuenta como «reboot:» en falso.log; dentro de este espacio
+	# de procesos solo cierra a quien lo llama. Lo que se ve es que el lanzador lo pidio, apuntandolo justo antes, y que ya no abrio la rocola)
+	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(pidof rocola-xp | wc -w)" "1/0/1/0" "cerrada con SIGUSR1 (nunca SIGTERM) y NO se abre otra vez"
+	ok "$(n 'Reinicio del equipo pedido por la rocola (sistema nuevo 49 (de madrugada))' /rocola/datos/rocola_actualizaciones.txt)/$(si -f /run/rocola-reinicia-equipo-ya)" "1/no" "queda apuntado con el motivo y el pedido se consume"
+	echo "  -- si el archivo lo deja otro y la rocola sigue abierta (el vigilante de 5 s la cierra en orden)"
+	limpia; lanza; sleep 3; echo "pedido de prueba" > /run/rocola-reinicia-equipo-ya; sleep 8; log
+	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(pidof rocola-xp | wc -w)/$(n 'Reinicio del equipo pedido por la rocola (pedido de prueba)' /rocola/datos/rocola_actualizaciones.txt)" "1/0/1/0/1" "el vigilante la cierra con SIGUSR1 y el lanzador pide el reinicio del equipo"
+	echo "  -- sin el archivo no pasa nada"
+	limpia; lanza; sleep 8
+	ok "$(n SIGUSR1)/$(n 'Reinicio del equipo' /rocola/datos/rocola_actualizaciones.txt)/$(pidof rocola-xp | wc -w)" "0/0/1" "la rocola sigue abierta y no se reinicia nada" ;;
 contrato)   # el contrato con el importador DE VERDAD (prueba.sh con ROCOLA_XP_REAL): el lanzador lo llama, trae lo de XP y sale con 0
 	if [ ! -x /usr/lib/rocola-xp/real/rocola-xp ]; then echo "  (sin ROCOLA_XP_REAL: no se prueba)"
 	else

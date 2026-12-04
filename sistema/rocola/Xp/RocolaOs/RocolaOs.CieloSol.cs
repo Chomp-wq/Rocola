@@ -226,9 +226,11 @@ namespace Rocola
                 if (kDisco <= 0.003f) return;
             }
             else RocolaOsCieloAstros.Proyecta(sEste, sAlt, e.Ancho, hz, out x, out y);
-            RocolaOsCieloAstros.Halo(st, true, x, y, r * 7f, Halo, 0.22f * kHalo * mulHalo, 2f, yTop, yBot);
-            RocolaOsCieloAstros.Halo(st, true, x, y, r * 2.2f, Halo, 0.55f * kHalo * mulHalo, 2f, yTop, yBot);
-            RocolaOsCieloAstros.Disco(st, x, y, r, Nucleo, kDisco, yTop, yBot);
+            // (4-12-2026, la calma) mientras alguien elige los halos bajan al 35 % y el disco a 0,6 + 0,4 x calma (sigue viendose); con calma 1, exacto
+            float calma = RocolaOsCielo.CalmaDe(e.Calma);
+            RocolaOsCieloAstros.Halo(st, true, x, y, r * 7f, Halo, 0.22f * kHalo * mulHalo * calma, 2f, yTop, yBot);
+            RocolaOsCieloAstros.Halo(st, true, x, y, r * 2.2f, Halo, 0.55f * kHalo * mulHalo * calma, 2f, yTop, yBot);
+            RocolaOsCieloAstros.Disco(st, x, y, r, Nucleo, kDisco * RocolaOsCielo.CuerpoDe(e.Calma), yTop, yBot);
         }
 #pragma warning disable CA2255
         [ModuleInitializer]

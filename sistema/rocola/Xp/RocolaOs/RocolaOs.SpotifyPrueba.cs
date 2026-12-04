@@ -3,7 +3,7 @@
 // con «1» nunca, diga lo que diga rocola_os.txt). En su latido (hilo de la pantalla) lee $ROCOLA_RUN/rocola-xp/spotify/prueba-pide, un
 // renglon por pedido, y lo hace con I6 como lo haria el catalogo:
 //   pide URI|TITULO|ARTISTA|DISCO|MS[|PORTADA_URL[|DISCO_URI]]    RocolaOsSpotifyPide (como PONER en un disco)
-//   busca URI|TITULO|ARTISTA|DISCO|MS[|PORTADA_URL[|DISCO_URI]]   RocolaOsSpotifyPide(p, true) (como desde el buscador)
+//   busca URI|TITULO|ARTISTA|DISCO|MS[|PORTADA_URL[|DISCO_URI[|EXPLICITA]]]   RocolaOsSpotifyPide(p, true) (como desde el buscador; EXPLICITA: 1, 0 o -1, S2)
 //   portada URI|TITULO|ARTISTA|DISCO|MS|PORTADA_URL[|DISCO_URI]   RocolaOsSpotifyPortada (como el catalogo al ensenarla)
 //   noche-probar                                                   el boton «Probar» del modo noche de XP (Ctrl+F3 -> Sonido: PruebaNoche),
 //                                                                  para comparar con una de XP que una de Spotify baja igual (la junta)
@@ -59,6 +59,7 @@ namespace Rocola
                 if ((que != "pide" && que != "busca" && que != "portada") || c.Length < 5) { log.Append("no entiendo: ").Append(l).Append('\n'); continue; }
                 int ms; int.TryParse(c[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out ms);
                 RocolaOsSpotifyPista p = new RocolaOsSpotifyPista { Uri = c[0], Titulo = c[1], Artista = c[2], Disco = c[3], DuracionMs = ms, PortadaUrl = c.Length > 5 && c[5].Length > 0 ? c[5] : null, DiscoUri = c.Length > 6 ? c[6] : null };
+                int ex; if (c.Length > 7 && int.TryParse(c[7], NumberStyles.Integer, CultureInfo.InvariantCulture, out ex)) p.Explicita = ex;   // (2-12-2026, S2) el 8.o campo, opcional: 1 explicita, 0 no, -1 no se sabe
                 if (que == "portada")
                 {
                     string r = RocolaOsSpotifyPortada(p);

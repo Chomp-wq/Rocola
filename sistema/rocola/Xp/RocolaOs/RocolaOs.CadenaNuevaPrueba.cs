@@ -50,6 +50,7 @@ namespace Rocola
                     if (a.Length == 1 && a[0] == "convierte") return Convierte();
                     if (a.Length == 2 && a[0] == "dsee") return Dsee(a[1]);
                     if (a.Length == 1 && a[0] == "noche") return Noche();
+                    if (a.Length == 1 && a[0] == "estimada") return RocolaOsEstimadaPrueba.Corre();   // (4-12-2026, encargo N)
                     if (a.Length >= 2 && a[0] == "hashcadena") return RocolaOsPruebaRend.HashCadena(a);   // (30-11-2026, rendimiento)
                     if (a.Length == 1 && a[0] == "sumapar") return RocolaOsPruebaRendNuevo.SumaPar();   // (30-11-2026, rendimiento)
                     if (a.Length == 1 && a[0] == "fft") return RocolaOsPruebaRendNuevo.Fft();

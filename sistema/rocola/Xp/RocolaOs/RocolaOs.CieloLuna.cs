@@ -149,6 +149,11 @@ namespace Rocola
             double ilum = Form1.LunaIluminada(faseLuna);
             if (ilum < Form1.LunaMinima) return;
             float atenua = 0.6f + 0.4f * Math.Max(0f, Math.Min(1f, Dim));   // como XP: menos que las estrellas al navegar
+            // (4-12-2026, la calma) el halo baja ademas al 35 % mientras alguien elige y el disco, si la calma de Rocola OS ya paso de lo que dio XP, a
+            // 0,6 + 0,4 x calma; con calma 1 (nadie elige) las dos cuentas dan lo de antes exacto
+            float calmaLuna = RocolaOsCielo.CalmaDe(RocolaOsCielo.Escena.Calma);
+            if (calmaLuna < 1f) atenua = Math.Min(atenua, RocolaOsCielo.CuerpoDe(calmaLuna));
+            alfaHalo *= calmaLuna;
             uint ha = (uint)Math.Max(0, Math.Min(255, (int)(70.0 * ilum * atenua * alfaHalo)));
             // (lunas especiales) la luna dorada (solo la B, en su camino real): el halo y el disco se tinen de dorado bajo 12 grados; sin lunas especiales, oro = 0 y todo igual
             RocolaOsCieloFoto fo = RocolaOsCielo.Foto; float oro = recorta && fo != null && fo.Esp != null ? fo.Esp.Oro : 0f;

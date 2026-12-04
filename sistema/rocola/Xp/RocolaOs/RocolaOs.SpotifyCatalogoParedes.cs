@@ -685,6 +685,7 @@ namespace Rocola
                 foreach (RocolaOsSpotifyCatalogoCancion c in l)
                 {
                     if (res.Count >= AtajoResultadosMax) break;
+                    if (RocolaOsSpotifyExplicitas.Oculta(c)) continue;   // (2-12-2026, S2) «Ocultar las canciones explicitas de Spotify»
                     Album a = RocolaOsSpotifyCatalogoDiscoDe(c);
                     Track t = RocolaOsSpotifyCatalogoPista(c);
                     res.Add(new SearchItem { Kind = 2, Display = (c.Artista.Length > 0 ? c.Artista + " - " : "") + c.Titulo, Key = "", AlbumRef = a, TrackRef = t });

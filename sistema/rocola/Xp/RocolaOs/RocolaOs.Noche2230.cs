@@ -14,21 +14,26 @@ namespace Rocola
         private static int rocolaOsNocheMin = -1;       // (se lee una vez del archivo; 0 a 59)
         private static int rocolaOsNocheMinLeidoMs;
 
-        internal static bool? RocolaOsNocheEnRango(DateTime t, int desdeHora, int hastaHora)
+        // (se relee cada minuto: un cambio con «ajuste» vale sin reabrir; la ventana lo pone a -1 para que valga ya). (2-12-2026, U2) Lee tambien el
+        // horario de viernes y sabado (RocolaOs.NocheFinde.cs).
+        private static void RocolaOsNocheAlDia()
         {
-            if (!RocolaOs.Activo) return null;
             int ahora = Environment.TickCount;
-            if (rocolaOsNocheMin < 0 || unchecked(ahora - rocolaOsNocheMinLeidoMs) > 60000)   // (se relee cada minuto: un cambio con «ajuste» vale sin reabrir)
+            if (rocolaOsNocheMin < 0 || unchecked(ahora - rocolaOsNocheMinLeidoMs) > 60000)
             {
                 int m = RocolaOsNocheMinFabrica;
                 try { string v = RocolaOs.Ajuste(RocolaOsNocheMinClave); int x; if (v != null && int.TryParse(v.Trim(), out x)) m = x; } catch { }   // (clave sin declarar: lo del archivo o null)
                 if (m < 0 || m > 59) m = RocolaOsNocheMinFabrica;
+                RocolaOsNocheFindeRelee();
                 rocolaOsNocheMin = m; rocolaOsNocheMinLeidoMs = ahora;
             }
-            int a = desdeHora * 60 + rocolaOsNocheMin, b = hastaHora * 60, h = t.Hour * 60 + t.Minute;
-            if (a == b) return false;
-            if (a < b) return h >= a && h < b;
-            return h >= a || h < b;   // cruza la medianoche
+        }
+
+        internal static bool? RocolaOsNocheEnRango(DateTime t, int desdeHora, int hastaHora)
+        {
+            if (!RocolaOs.Activo) return null;
+            RocolaOsNocheAlDia();
+            return RocolaOsNocheHorario.EnNoche(t, rocolaOsNocheFinde, desdeHora, rocolaOsNocheMin, rocolaOsNocheFindeDesde, rocolaOsNocheFindeMin, hastaHora);
         }
     }
 }

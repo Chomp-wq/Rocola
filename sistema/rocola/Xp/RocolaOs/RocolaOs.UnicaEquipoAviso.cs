@@ -18,6 +18,7 @@ namespace Rocola
         {
             public Func<string> Texto;
             public Func<bool> Bien;     // true: en verde (salio bien); nulo o false: en ambar
+            public Func<bool> Mal;      // (3-12-2026) true: en ROJO (algo fallo: Actualizaciones); manda sobre las otras dos
             private Rotulo r; private int ancho, alto; private string visto; private int x, y;
             private const int Arriba = 6;   // el aire de arriba va dentro de la fila (Separacion = 0: sin texto no deja hueco)
             internal override void Crea(UnicaCtx u, Grupo padre, Color ac)
@@ -32,13 +33,16 @@ namespace Rocola
                 string t = Ahora(); visto = t;
                 bool bien = false; try { bien = Bien != null && Bien(); } catch { }
                 if (r.Text != t) r.Text = t;
-                Color c = bien ? U.COk : U.CAviso;
+                bool mal = false; try { mal = Mal != null && Mal(); } catch { }
+                Color c = mal ? Color.FromArgb(255, 120, 120) : bien ? U.COk : U.CAviso;
                 if (r.ForeColor != c) r.ForeColor = c;
                 CajaPieza cj = ((IPieza)r).Caja;
-                bool ve = t.Length > 0;
+                bool ve = t.Length > 0 && !OcultaVista;
                 if (cj.Visible != ve) cj.Visible = ve;
             }
-            internal override int AltoPara(int w) { ancho = w; string t = visto ?? Ahora(); return t.Length == 0 ? 0 : Arriba + Math.Max(16, AltoTexto(t, U.FDes, w)); }
+            internal override int AltoPara(int w) { ancho = w; string t = visto ?? Ahora(); return t.Length == 0 || OcultaVista ? 0 : Arriba + Math.Max(16, AltoTexto(t, U.FDes, w)); }
+            // (4-12-2026) un aviso que a veces no corresponde (Actualizaciones: solo con el sistema listo): oculto no ocupa sitio ni se ve
+            internal override void Esconde(bool si) { OcultaVista = si; if (r != null) ((IPieza)r).Caja.Visible = !si && (visto ?? "").Length > 0; }
             internal override void Coloca(int x0, int y0, int w)
             {
                 x = x0; y = y0; int h = AltoPara(w);
@@ -54,15 +58,15 @@ namespace Rocola
             internal override List<string> Problemas()
             {
                 List<string> p = new List<string>();
-                PalabrasAnchas(p, "aviso", visto, U.FDes, ancho);
+                if (!OcultaVista) PalabrasAnchas(p, "aviso", visto, U.FDes, ancho);
                 return p;
             }
         }
 
         // «Aviso(() => texto)»: Separacion 0 (sin texto no ocupa ni el hueco de antes)
-        internal static UnicaFila UnicaAviso(Func<string> texto, Func<bool> bien = null)
+        internal static UnicaFila UnicaAviso(Func<string> texto, Func<bool> bien = null, Func<bool> mal = null)
         {
-            return new UnicaFilaAviso { Nombre = "aviso", Texto = texto, Bien = bien, Separacion = 0 };
+            return new UnicaFilaAviso { Nombre = "aviso", Texto = texto, Bien = bien, Mal = mal, Separacion = 0 };
         }
     }
 }

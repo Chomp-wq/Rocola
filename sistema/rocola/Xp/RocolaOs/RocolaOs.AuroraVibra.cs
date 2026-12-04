@@ -44,6 +44,10 @@ namespace Rocola
                 Nombre = Funcion,
                 Que = "la aurora que vibra: la aurora de hoy con siete lineas de luz por dentro que ondulan con la musica (opcion G, 27-11-2026)",
                 DeFabrica = true,
+                Claves = new RocolaOsClave[]
+                {
+                    RocolaOsClave.Entero(RocolaOsAuroraSuave.Clave, 1, 0, 2, true, "la suavidad de la aurora (4-12-2026; de fabrica 1, decision del dueno): 0 como hoy (144 trozos y una linea cada 12 px), 1 suave (216 y 9 px), 2 muy suave (288 y 6 px); vale al momento"),
+                },
                 Latido = f => Late(),
                 Vivo = (f, sb) => Vivo(sb),
                 AlCerrar = (f, razon) => { if (Armados > 0) RocolaOs.Apunta(Funcion, "armadas " + Armados + " mallas, " + (TotalMs / Armados).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms de media y " + UltimosVertices + " vertices la ultima"); },
@@ -69,7 +73,7 @@ namespace Rocola
         private static void Vivo(StringBuilder sb)
         {
             sb.Append("aurora_vibra=").Append(Toma ? "1" : "0").Append(" lineas=").Append(Lineas).Append(" vertices=").Append(UltimosVertices)
-              .Append(" armados=").Append(Armados).Append(" ultimo_ms=").Append(UltimoArmadoMs.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+              .Append(" armados=").Append(Armados).Append(" ultimo_ms=").Append(UltimoArmadoMs.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)).Append(' ').Append(RocolaOsAuroraSuave.Vivo()).Append('\n');
         }
 
         // La orden `rocola-xp --prueba-aurora-vibra`: el costo de armar la malla de G contra la de XP (la del brillo mas el relleno), con datos inventados.
@@ -86,7 +90,7 @@ namespace Rocola
 
     internal sealed partial class GpuPanel
     {
-        private Tarjeta.Vtx[] vibV, vibBr; private int vibN, vibBrN; private bool vibListo; private int vibAncho; private float vibEje;
+        private Tarjeta.Vtx[] vibV, vibBr; private int vibN, vibBrN; private bool vibListo; private float vibCalma = 1f; private int vibAncho; private float vibEje;
         private readonly float[] vibE = new float[8];
         internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) { float a = aurA[i] * (1f + (RocolaOsAuroraVibra.CuerpoK - 1f) * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro))); aurA[i] = a > 1f ? 1f : a; } }
         [ThreadStatic] private static float[] vAmp, vFase, vK2, vYy, vKk; [ThreadStatic] private static uint[] vTonos, vNucleos; [ThreadStatic] private static double[] vSinT, vCosT, vSdl, vCdl; [ThreadStatic] private static float[] vSpan0, vK0; [ThreadStatic] private static int[] vCol;   // (30-11-2026, rendimiento) lo que solo depende de la columna   // (para no pedir memoria en cada malla)
@@ -99,10 +103,13 @@ namespace Rocola
         {
             if (!RocolaOsAuroraVibra.Toma || aurHs == null || aurLc == null || aurNc == null || aurLi == null || aurNi == null || stars == null) return;
             float ejeY = au.BaseY - AurLineaAlza;
-            if (rehacer || !vibListo || vibAncho != Width || vibEje != ejeY)
+            // (encargo C de la 49) un cambio de la calma cuenta como cambio de la malla: la luz de las lineas la sigue (solo mientras la calma se mueve)
+            float calmaAhora = RocolaOsCielo.Escena.Calma; if (!(calmaAhora > 0f)) calmaAhora = 0f; else if (calmaAhora > 1f) calmaAhora = 1f;
+            if (rehacer || !vibListo || vibAncho != Width || vibEje != ejeY || calmaAhora != vibCalma)
             {
+                vibCalma = calmaAhora;
                 long t0 = Stopwatch.GetTimestamp();
-                int paso = AuroraLigera ? 16 : 12;
+                int paso = RocolaOsAuroraSuave.Paso(AuroraLigera);   // (AU, 4-12-2026) 12 px (16 con AuroraLigera) como hoy; mas junto con la suavidad de la aurora
                 int segs = (int)Math.Ceiling((Width + 16f) / paso);
                 int nv = RocolaOsAuroraVibra.Lineas * segs * 30;
                 if (vibV == null || vibV.Length < nv) vibV = new Tarjeta.Vtx[nv];
@@ -224,7 +231,7 @@ namespace Rocola
                     tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco);
                     // como drawFusion: una base siempre visible y lo que sube con la energia de la columna (su altura), sin seguir a aurLi/aurNi hasta apagarse
                     float k = k0[j];
-                    kk[j] = k * al * (0.55f + 0.45f * calma) * luz;   // (la calma baja el brillo a .7 con el 35 %: las lineas se siguen viendo; el movimiento si baja del todo)
+                    kk[j] = k * al * (calma >= 1f ? 1f : calma) * luz;   // (encargo C de la 49: la calma baja la LUZ de las lineas al 35 % como todo lo demas; antes solo a .7; con calma 1 igual que antes, el movimiento baja ademas por su amplitud)
                 }
                 // el perfil de la cinta (de arriba a abajo): borde apagado, halo, [nucleo parejo si cw > 0], halo, borde apagado
                 for (int j = 1; j <= segs; j++)

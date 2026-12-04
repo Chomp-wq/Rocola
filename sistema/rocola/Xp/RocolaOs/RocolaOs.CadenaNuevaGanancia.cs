@@ -186,8 +186,9 @@ namespace Rocola
             // 5) SIN MEDIR: las tablas viejas de XP, conservador
             string p = sombra && original != null ? original.Path : t.Path;
             double le, tpe; string ce;
-            RocolaOsEstimaVieja(p, out le, out tpe, out ce);
-            RocolaOsEstimaParaB(r, p, ref le, ref tpe, ref ce);   // (28-11-2026: la B, con su A medida o con lo que la curva le hace a una media; RocolaOs.MedidaArreglos.cs)
+            bool[] deB = new bool[1];
+            RocolaOsEstimaVieja(p, out le, out tpe, out ce, r.Cadena, deB);
+            RocolaOsEstimaParaB(r, p, ref le, ref tpe, ref ce, deB[0]);   // (28-11-2026: la B, con su A medida o con lo que la curva le hace a una media; RocolaOs.MedidaArreglos.cs)
             RocolaOsDespues(r, null, tpe, null, out dl, out dtp, out ot);
             r.Como = (r.Como.Length > 0 ? r.Como + "; " : "") + "sin medir: " + ce;
             return RocolaOsAnota(r, le + dl, tpe, null, dtp, ot);
@@ -221,28 +222,44 @@ namespace Rocola
 
         // la estimacion conservadora de lo que XP ya sabe: su integrada (LKFS, del decodificado de 16 bits) y su pico + 3 dB; sin integrada, su
         // estimacion K-RMS (sin picos: +3 dBTP); sin nada, -8 LUFS y +3 dBTP
-        private void RocolaOsEstimaVieja(string ruta, out double l, out double tp, out string como)
+        private void RocolaOsEstimaVieja(string ruta, out double l, out double tp, out string como, char cadena = 'A', bool[] deB = null)
         {
+            // (4-12-2026, encargo N) lo de XP sigue siendo el dato; el error de cada dato se APRENDE de la biblioteca (RocolaOs.CadenaNuevaEstima.cs).
+            // Con la B se aprende de sus propias medidas si hay bastantes (deB[0]: entonces ya cuenta lo que la B le hace: no se suma otra vez) y, si no,
+            // de las de la A (y la B le suma lo suyo despues, como antes).
+            RocolaOsAprendida k = RocolaOsAprendidaDe(cadena);
+            bool propia = cadena == 'B';
+            if (cadena == 'B' && (k == null || (k.NAbs < RocolaOsAprendida.Minimo && k.NInteg < RocolaOsAprendida.Minimo && k.NRms < RocolaOsAprendida.Minimo && k.NGan < RocolaOsAprendida.Minimo)))
+            { k = RocolaOsAprendidaDe('A'); propia = false; }
+            double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C; bool ap;
             l = -8.0; tp = RocolaOsEstimaPicoDb; como = "nada de XP: -8 LUFS y +3 dBTP supuestos";
-            if (ruta == null) return;
-            SonoridadIntegrada s = new SonoridadIntegrada(); bool hay;
-            lock (integCerrojo) hay = integCache != null && integCache.TryGetValue(ruta, out s);
-            if (hay && s.Valida && !s.Muda && !float.IsNaN(s.Lkfs))
+            if (ruta != null)
             {
-                l = s.Lkfs;
-                tp = s.ConPicos ? s.PicoDb + RocolaOsEstimaPicoDb : RocolaOsEstimaPicoDb;
-                como = "la integrada de XP " + RocolaOsD1(l) + " LKFS y " + (s.ConPicos ? "su pico " + RocolaOsD1(s.PicoDb) + " + 3 dB" : "+3 dBTP supuestos");
-                return;
+                SonoridadIntegrada s = new SonoridadIntegrada(); bool hay;
+                lock (integCerrojo) hay = integCache != null && integCache.TryGetValue(ruta, out s);
+                if (hay && s.Valida && !s.Muda && !float.IsNaN(s.Lkfs))
+                {
+                    // (revision del orquestador, 4-12-2026) lo de la B solo vale si salen DE ELLA la sonoridad y el pico: con la mitad aprendida de la B
+                    // y la otra mitad de la constante, ParaB ya no le sumaria a esa otra mitad lo que la B le hace (el pico de la B se quedaba corto)
+                    if (propia && !RocolaOsAprendidaEntera(k, 'i', s.ConPicos, t, c)) { k = RocolaOsAprendidaDe('A'); propia = false; }
+                    RocolaOsEstimaConAprendida(k, 'i', s.Lkfs, s.ConPicos ? s.PicoDb : double.NaN, t, c, out l, out tp, out como, out ap);
+                    if (deB != null) deB[0] = propia && ap;
+                    return;
+                }
+                if (RocolaOsEstimaEtiqueta(ruta, false, out l, out tp, out como)) return;   // (P10: el ReplayGain 2 del MP3, antes que el K-RMS; RocolaOs.MedidaArreglos.cs)
+                float rms;
+                if (loudCache != null && loudCache.TryGetValue(ruta, out rms) && rms > 1e-5f)
+                {
+                    if (propia && !RocolaOsAprendidaEntera(k, 'r', false, t, c)) { k = RocolaOsAprendidaDe('A'); propia = false; }
+                    RocolaOsEstimaConAprendida(k, 'r', 2.32 + 20.0 * Math.Log10(rms), double.NaN, t, c, out l, out tp, out como, out ap);
+                    if (deB != null) deB[0] = propia && ap;
+                    return;
+                }
+                if (RocolaOsEstimaEtiqueta(ruta, true, out l, out tp, out como)) return;   // (P10: el de la etiqueta LAME)
             }
-            if (RocolaOsEstimaEtiqueta(ruta, false, out l, out tp, out como)) return;   // (P10: el ReplayGain 2 del MP3, antes que el K-RMS; RocolaOs.MedidaArreglos.cs)
-            float rms;
-            if (loudCache != null && loudCache.TryGetValue(ruta, out rms) && rms > 1e-5f)
-            {
-                l = 2.32 + 20.0 * Math.Log10(rms);
-                tp = RocolaOsEstimaPicoDb;
-                como = "la estimacion K-RMS de XP " + RocolaOsD1(l) + " LKFS y +3 dBTP supuestos";
-            }
-            else if (!RocolaOsEstimaEtiqueta(ruta, true, out l, out tp, out como)) { l = -8.0; tp = RocolaOsEstimaPicoDb; como = "nada de XP: -8 LUFS y +3 dBTP supuestos"; }   // (P10: el de la etiqueta LAME)
+            if (propia && !RocolaOsAprendidaEntera(k, 'n', false, t, c)) { k = RocolaOsAprendidaDe('A'); propia = false; }
+            RocolaOsEstimaConAprendida(k, 'n', 0, double.NaN, t, c, out l, out tp, out como, out ap);
+            if (deB != null) deB[0] = propia && ap;
         }
 
         // SPOTIFY LA PRIMERA VEZ: la mediana de las de Spotify medidas en la cadena nueva (L' con su espectro por lo que va despues); con menos de 5, las

@@ -283,7 +283,7 @@ namespace Rocola
                 return rocolaOsParesN;
             }
         }
-        private static void RocolaOsEstimaParaB(RocolaOsReceta r, string ruta, ref double l, ref double tp, ref string como)
+        private static void RocolaOsEstimaParaB(RocolaOsReceta r, string ruta, ref double l, ref double tp, ref string como, bool yaDeB = false)
         {
             if (r == null || r.Cadena != 'B') return;
             double dl, dtp;
@@ -297,7 +297,7 @@ namespace Rocola
                     + (hay ? " y lo que la B le hace a una media (mediana de " + n + ": " + dl.ToString("+0.0;-0.0", CultureInfo.InvariantCulture) + " LU, pico +" + dtp.ToString("0.0", CultureInfo.InvariantCulture) + ") + 1 dB" : " + 3 dB de pico (aun sin bastantes con la A y la B)");
                 return;
             }
-            if (!hay) return;
+            if (!hay || yaDeB) return;   // (4-12-2026) yaDeB: lo aprendido ya sale de medidas de la B, que ya cuentan lo que la B le hace
             l += dl; tp += dtp;
             como += "; para la B, " + dl.ToString("+0.0;-0.0", CultureInfo.InvariantCulture) + " LU y pico +" + dtp.ToString("0.0", CultureInfo.InvariantCulture) + " (mediana de " + n + " con la A y la B)";
         }

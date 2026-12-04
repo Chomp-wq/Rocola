@@ -36,7 +36,7 @@ CA="$G/../catalogo"; SX="$G/../spotify-xp"
 # (se rehace si su Program.cs no es el de esta rama: la carpeta la comparten los agentes de varias ramas; antes contaba la fecha)
 if [ ! -f "$API/api-falsa.dll" ] || ! cmp -s "$CA/ApiFalsa/Program.cs" "$API/Program.cs"; then
   echo "(compilando la API falsa en $API)"; mkdir -p "$API"
-  flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$CA/ApiFalsa/ApiFalsa.csproj" -c Release -o "$API" --disable-build-servers \
+  flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$CA/ApiFalsa/ApiFalsa.csproj" -c Release -o "$API" --disable-build-servers \
     -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$API/obj/" > "$API/build.txt" 2>&1 || { cat "$API/build.txt"; exit 1; }
   rm -rf "$API/obj"
   cp "$CA/ApiFalsa/Program.cs" "$API/Program.cs"
@@ -46,7 +46,7 @@ AL=$(dirname "$FALSO")/alsa; mkdir -p "$AL"
 # (se rehace si su Program.cs no es el de esta rama: la carpeta la comparten los agentes de varias ramas; antes contaba la fecha)
 if [ ! -f "$FALSO/soloist-falso.dll" ] || ! cmp -s "$SX/SoloistFalso/Program.cs" "$FALSO/Program.cs"; then
   echo "(compilando el Soloist falso en $FALSO)"; mkdir -p "$FALSO"
-  flock /root/rocola-trabajo/fase11/pesado.lock dotnet build "$SX/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
+  flock /root/rocola-trabajo/fase11/falsos.lock dotnet build "$SX/SoloistFalso/SoloistFalso.csproj" -c Release -o "$FALSO" --disable-build-servers \
     -p:UseSharedCompilation=false -p:BaseIntermediateOutputPath="$FALSO/obj/" > "$FALSO/build.txt" 2>&1 || { cat "$FALSO/build.txt"; exit 1; }
   rm -rf "$FALSO/obj"
   cp "$SX/SoloistFalso/Program.cs" "$FALSO/Program.cs"
@@ -118,7 +118,7 @@ v1() { grep -c ' /v1/' "$1" 2>/dev/null; }
 empaca() {
   local c="$1" n; n=$(basename "$c"); apifalsa "empaca-$n" ""
   python3 "$XP/../../catalogo/arma_portadas.py" arma --catalogo "$c/rocola_catalogo.tsv.gz" --salida "$c" --cache "$W/cache-caa" --base "http://127.0.0.1:$P" \
-    --max-discos 1000000 --max-mb 3000 --parte-mb 60 --hilos 8 2> "$W/empaca-$n.txt" || { cat "$W/empaca-$n.txt"; exit 1; }
+    --max-discos ${EMPACA_MAX_DISCOS:-1000000} --max-mb 3000 --parte-mb 60 --hilos 8 2> "$W/empaca-$n.txt" || { cat "$W/empaca-$n.txt"; exit 1; }
   kill $APIPID 2>/dev/null; wait $APIPID 2>/dev/null
   echo "paquete de $n: $(tail -1 "$W/empaca-$n.txt")"
 }
@@ -204,7 +204,9 @@ PY
     # pagina en que se para). hojeaxp: lo mismo con el modo apagado (la pared de XP, que da la vuelta a sus letras de 1 pagina), para comparar
     apifalsa $e "$CAT"
     if [ $e = hojea ]; then d=$(datos $e encendido); M="ROCOLA_PARED_VIVO=1"; else d=$(datos $e apagado); M="ROCOLA_PARED_MIDE=1"; fi
-    abre $e "$d" "$BASE,12:38~40000" 60 ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 $M ROCOLA_CAPTURA="$(cap 30 pared-generos-hojeando-$e),$(cap 56 pared-generos-tras-hojear-$e)"
+    # (4-12-2026) tres pulsaciones de 13 s con medio segundo suelta (39 s de flecha como antes), no una de 40 s: desde el encargo T una tecla
+    # apretada mas de 20 s deja de repetirse a proposito (TopeMs = 20000 en Plataforma/TeclasMotor.cs, boton trabado).
+    abre $e "$d" "$BASE,12:38~13000,25.5:38~13000,39:38~13000" 60 ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 $M ROCOLA_CAPTURA="$(cap 30 pared-generos-hojeando-$e),$(cap 56 pared-generos-tras-hojear-$e)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
     echo "   $(grep -E '^(paginas_vistas|letra|pagina|hojeo_cuadros|hojeo_p50_ms|hojeo_p95_ms|hojeo_p99_ms|hojeo_max_ms|hojeo_de_mas_de_50ms|hojeo_de_mas_de_100ms|todos_p50_ms|todos_p95_ms|todos_p99_ms|todos_max_ms|memoria_mb_max|gc_mb_max|vivo_mb_max|portadas_pedidas|portadas_dejadas|armadas|armada_ms_max)=' $o/run/rocola-xp/pared/estado | tr '\n' ' ')"
     si "$e: sale con 0" test "$(cat $o/salio)" = 0
@@ -614,6 +616,46 @@ PY
     python3 "$G/icono.py" --ausente "$C1/pared-generos-letra-spotify.png" "$C1/pared-generos-letra-spotify-elegida.png" > "$o/icono.txt" 2>&1; r=$?
     sed 's/^/   /' "$o/icono.txt"
     si "letra: SIN la casilla ♫ ni el verde de Spotify al final del abecedario, sin elegir y con la vuelta elegida, en 1024x768" test $r = 0 ;;
+  deprisa)
+    # (4-12-2026, encargo P de sistema-49) PASAR DEPRISA DE LETRA, Y DE PAGINA PARA COMPARAR: ROJO+DERECHA cada 150 ms 20 veces (la letra) o
+    # ARRIBA cada 150 ms 20 veces (la pagina), con y SIN el paquete de portadas, y se dice lo que midio la pared (cuadros lentos tras cada cambio y
+    # lo que tardo en armarse cada letra). Con el PROGRAMA que se de (aqui sirve para comparar sistema-47, sistema-48 y lo de ahora, uno tras otro y
+    # con el candado puesto): DEPRISA="letra pagina" "con sin" REPS=3. Es una MEDIDA, no una prueba de BIEN/MAL: solo apunta lo que da
+    # (la comprobacion de que no cambia lo que se ve es la escena «mismapared»)
+    CATD="${CATD_DEPRISA:-$T/catdep}"; mkdir -p "$CATD";   # (fuera de W: se rehace W en cada corrida y el paquete tarda)
+     CATALOGO_GRANDES="ABCDEFGHIJKLMNOPQRSTUVWXYZ#" python3 "$G/catalogo.py" "$CATD" "${DEPRISA_DISCOS:-1500}" "${DEPRISA_DISCOS:-1500}" > /dev/null
+    PAQ="$CATD"
+    case " ${DEPRISA_PORTADAS:-con sin} " in *" con "*) [ -f "$CATD/rocola_portadas.txt" ] || empaca "$CATD" ;; esac
+    for por in ${DEPRISA_PORTADAS:-con sin}; do for paso in ${DEPRISA:-letra pagina}; do for rep in $(seq 1 ${REPS:-1}); do
+      n="$e-$por-$paso-$rep"; apifalsa $n "$CATD"; d=$(datos $n encendido)
+      T="$BASE"; for i in $(seq 0 19); do
+        if [ $paso = letra ]; then T="$T,$(echo "12 + $i * 0.15" | bc):27+39"; else T="$T,$(echo "12 + $i * 0.15" | bc):38"; fi
+      done
+      if [ $por = sin ]; then export SIN_PAQUETE=1; else unset SIN_PAQUETE; fi
+      abre $n "$d" "$T" ${DEPRISA_SEG:-26} ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 ROCOLA_CAPTURA="$(cap ${DEPRISA_CAP:-24} pared-generos-deprisa-$por-$paso)"
+      espera $n; o="$W/$n"; unset SIN_PAQUETE
+      echo "   [$por, $paso, vuelta $rep, carga $(cut -d' ' -f1 /proc/loadavg)] $(grep -E '^(letra|pagina|hojeo_cuadros|hojeo_p50_ms|hojeo_p95_ms|hojeo_p99_ms|hojeo_max_ms|hojeo_de_mas_de_50ms|todos_p95_ms|todos_p99_ms|todos_max_ms|armadas|armada_ms_max|vivo_mb_max|memoria_mb_max)=' $o/run/rocola-xp/pared/estado | tr '\n' ' ')"
+      echo "   armadas: $(grep -o 'letra [A-Z#]: [0-9]* discos.*armada en [0-9]* ms' "$d/rocola_os_bitacora.txt" | sed 's/^letra \([A-Z#]\): \([0-9]*\) discos.*armada en \([0-9]*\) ms/\1=\2d,\3ms/' | tr '\n' ' ')"
+      si "deprisa $n: sale con 0" test "$(cat $o/salio)" = 0
+    done; done; done ;;
+  paqreal)
+    # (4-12-2026, encargo P de sistema-49) EL PAQUETE DE PORTADAS DE VERDAD, de punta a punta: con REAL = una carpeta con lo que publico la version «catalogo» del
+    # repositorio (rocola_catalogo.tsv.gz y .txt, rocola_portadas.txt y las partes .pak que se quiera tener; las que falten, la API falsa contesta 404), la rocola
+    # lo BAJA como el del bar (sin paquete sembrado) y la pared de la A ensena discos del catalogo con su portada. Nada de esto va al repositorio (portadas ajenas):
+    # solo se cuenta. PAQREAL_PULSA y PAQREAL_SEG para elegir letra o tiempo
+    [ -f "$REAL/rocola_portadas.txt" ] && [ -f "$REAL/rocola_catalogo.tsv.gz" ] || { echo "FALTA paqreal: sin el manifiesto y el catalogo de verdad en $REAL (REAL=...): sus comprobaciones no se hicieron"; falta=$((falta + 4)); continue; }
+    NPR=$(sed -n 's/^partes=//p' "$REAL/rocola_portadas.txt"); TENGO=$(ls "$REAL"/rocola_portadas_*.pak 2>/dev/null | wc -l)
+    apifalsa $e "$REAL"; d=$(datos $e encendido)
+    SIN_PAQUETE=1 abre $e "$d" "$BASE${PAQREAL_PULSA:+,$PAQREAL_PULSA}" "${PAQREAL_SEG:-70}" ROCOLA_OS=1 ROCOLA_IA_DATOS="$W/disco-paqreal/ia-xp" ROCOLA_PARED_RELLENO=0 ROCOLA_CAPTURA="$(cap ${PAQREAL_CAP:-60} pared-generos-paquete-real-a)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; pk="$W/disco-paqreal/catalogo/portadas-pack"
+    echo "   el paquete: $(est $o paquete), $(est $o paquete_portadas) portadas en $(est $o paquete_partes) partes (el manifiesto dice $NPR; en la carpeta tengo $TENGO); bajadas $(est $o paquete_bajadas)"
+    echo "   $(grep -E '^(catalogo|catalogo_discos|letra|armadas|armada_ms_max|memoria_mb_max|pagina_con_pastilla|portadas_en_disco)=' $o/run/rocola-xp/pared/estado | tr '\n' ' ')"
+    echo "   peticiones del paquete: $(grep -c 'GET /catalogo/rocola_portadas_[0-9]*.pak' "$a") partes pedidas; $(grep 'GET /catalogo/rocola_portadas_[0-9]*.pak' "$a" | awk '{print $NF}' | sort | uniq -c | tr '\n' ' ')"
+    si "paqreal: sale con 0" test "$(cat $o/salio)" = 0
+    si "paqreal: bajo las $TENGO partes que hay (las demas, 404) y su manifiesto una vez" bash -c "[ \$(grep -c 'GET /catalogo/rocola_portadas.txt ' '$a') = 1 ] && [ '$(est $o paquete_partes)' = $TENGO ] && [ \$(ls '$pk'/*.pak.ok | wc -l) = $TENGO ]"
+    si "paqreal: el paquete trae portadas ($(est $o paquete_portadas))" test "$(est $o paquete_portadas)" -gt 1000
+    n=$(awk -F'\t' '$3=="catalogo"' "$o/volcado/letra-A.tsv" 2>/dev/null | wc -l)
+    si "paqreal: la letra A ensena discos del catalogo con su portada a la mano ($n)" test "$n" -gt 10 ;;
   *) echo "(escena desconocida: $e)" ;;
   esac
 done

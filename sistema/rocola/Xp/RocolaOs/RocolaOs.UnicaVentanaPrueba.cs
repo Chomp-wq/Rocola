@@ -42,7 +42,7 @@ namespace Rocola
             try
             {
                 Form1.UnicaSeccion[] secs = v.Secs;
-                Si("hay " + secs.Length + " secciones en la columna: " + string.Join(", ", Array.ConvertAll(secs, s => s.Nombre + (s.Falta ? " (falta)" : ""))), secs.Length == 8);
+                Si("hay " + secs.Length + " secciones en la columna: " + string.Join(", ", Array.ConvertAll(secs, s => s.Nombre + (s.Falta ? " (falta)" : ""))), secs.Length == 10);   // (4-12-2026: con «Actualizaciones» y «Teléfono»)
                 Si("las luces de estado dicen algo: " + string.Join(" | ", v.LucesTexto), v.LucesTexto.Count == 4 && v.LucesTexto.TrueForAll(t => !string.IsNullOrEmpty(t)));
                 string cfg = null;
                 try { cfg = f.UnicaTextoConfig(); } catch (Exception ex) { Aviso("no se pudo armar el texto de rocola_config.txt (" + ex.GetType().Name + "): las claves de XP no se comprueban"); }
@@ -229,14 +229,16 @@ namespace Rocola
                     Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " esta en su rango " + mn + ".." + mx, fab >= mn && fab <= mx);
                     RocolaOsClave c = m.Clave != null ? RocolaOs.ClaveDe(m.Clave) : null;
                     int dd;
-                    // (los minutos de la noche valen 30 y la fila habla de medias horas: se comprueba en la hoja del 22:30)
-                    if (c != null && m.Clave != "noche_desde_min" && int.TryParse(c.DeFabrica, out dd)) Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " es el de la clave " + m.Clave + " (" + c.DeFabrica + ")", dd == fab);
+                    // (los minutos de la noche valen 30 y la fila habla de medias horas: se comprueba en la hoja del 22:30; (U2) lo mismo la noche de viernes y sabado y su madrugada, que van en horas)
+                    if (c != null && m.Clave != "noche_desde_min" && m.Clave != RocolaOsNocheHorario.ClaveDesdeMin && m.Clave != RocolaOsNocheHorario.ClaveMadrugada && int.TryParse(c.DeFabrica, out dd)) Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " es el de la clave " + m.Clave + " (" + c.DeFabrica + ")", dd == fab);
                 }
             }
             Si(que + ": ninguna tarjeta se sale de la zona ni se traslapa" + (dentro && sinTraslape ? "" : dice), dentro && sinTraslape);
             Si(que + ": ninguna pieza se sale de su tarjeta" + (filasDentro ? "" : dice), filasDentro);
             Si(que + ": ningun nombre, descripcion, valor ni boton se corta" + (cortes.Count == 0 ? "" : ": " + string.Join("; ", cortes)), cortes.Count == 0);
             bool cabe = cont.Height <= v.Visor.Height;
+            // (4-12-2026) una pagina que pide mas alto que su visor se desplazaria: la ventana no lleva barras, asi que es un MAL (antes solo se escribia la linea)
+            Si(que + ": todo cabe sin desplazar (" + cont.Height + " de " + v.Visor.Height + " px)", cabe);
             Console.WriteLine("      " + que + ": " + (cabe ? "cabe sin desplazar (" + cont.Height + " de " + v.Visor.Height + " px)" : "NO cabe: pide " + cont.Height + " px de " + v.Visor.Height + " (se desplaza)"));
         }
     }

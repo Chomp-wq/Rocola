@@ -49,6 +49,9 @@ namespace Rocola
         internal string Id, Uri, Titulo, Artista, Disco, DiscoId, DiscoUri, PortadaUrl;
         internal int DuracionMs, Numero;
         internal string[] ArtistaIds;      // (27-11-2026) los ids de sus artistas, para «Canciones de ARTISTA» filtrado (RocolaOs.SpotifyEdiciones.cs)
+        // (2-12-2026, S2) el «explicit» que da Spotify en cada cancion: 1 explicita, 0 no, -1 NO SE SABE (la memoria en disco de antes no lo guardaba, o Spotify no lo dijo).
+        // Con «Ocultar las canciones explicitas» encendido solo sale la que SE SABE que no lo es (RocolaOs.SpotifyExplicitas.cs)
+        internal int Explicita = -1;
     }
     internal sealed class RocolaOsSpotifyCatalogoDisco
     {
@@ -238,6 +241,7 @@ namespace Rocola
                 if (!busquedas.TryGetValue(ClaveCache(consulta), out b)) return null;
                 // (buscador nuevo) en memoria, como mucho 7 dias (una rocola prendida semanas no sirve lo de la primera noche); sin la funcion, como siempre
                 if (RocolaOsBuscador2.Activa && Environment.TickCount64 - b.Tomada > VidaBusquedaNuevaMs) { busquedas.Remove(ClaveCache(consulta)); return null; }
+                if (RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(b.Canciones)) return null;   // (2-12-2026, S2) leida del disco sin su «explicit»: se vuelve a pedir
                 return b;
             }
         }
@@ -272,7 +276,13 @@ namespace Rocola
         internal static void BuscaAparte(string consulta, Action<object, string> listo) { Encola(new Pedido { Que = "busca", Clave = consulta, Alguien = true, Listo = listo }); }
         internal static RocolaOsSpotifyCatalogoDisco DiscoYa(string id)
         {
-            lock (cerrojo) { RocolaOsSpotifyCatalogoDisco d; return discos.TryGetValue(id, out d) && d.Canciones != null ? d : null; }
+            lock (cerrojo)
+            {
+                RocolaOsSpotifyCatalogoDisco d;
+                if (!discos.TryGetValue(id, out d) || d.Canciones == null) return null;
+                if (RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(d.Canciones)) return null;   // (2-12-2026, S2) como BuscaYa
+                return d;
+            }
         }
         internal static void AbreDisco(string id, Action<object, string> listo) { Encola(new Pedido { Que = "disco", Clave = id, Alguien = true, Listo = listo }); }
         internal static void AbreLista(string id, Action<object, string> listo) { Encola(new Pedido { Que = "lista", Clave = id, Alguien = true, Listo = listo }); }
@@ -285,7 +295,13 @@ namespace Rocola
         internal static string ClavePagina(string de, int desde) { return desde.ToString(CultureInfo.InvariantCulture) + "\n" + (de ?? ""); }
         internal static RocolaOsSpotifyCatalogoPagina PaginaYa(string que, string de, int desde)
         {
-            lock (cerrojo) { RocolaOsSpotifyCatalogoPagina p; return paginas.TryGetValue(que + "\n" + ClavePagina(de, desde), out p) ? p : null; }
+            lock (cerrojo)
+            {
+                RocolaOsSpotifyCatalogoPagina p;
+                if (!paginas.TryGetValue(que + "\n" + ClavePagina(de, desde), out p)) return null;
+                if (RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(p.Canciones)) return null;   // (2-12-2026, S2) como BuscaYa
+                return p;
+            }
         }
         // (revision cuota-hilos-y-fallos) sigue: si aun hace falta cuando le toque (lo lee ESTE hilo: solo campos volatiles); si no, se deja
         // sin preguntar y se contesta Dejada. Al hojear deprisa (mantener ARRIBA), cada pagina que pasa pediria lo suyo y la cola lo pediria
@@ -724,7 +740,7 @@ namespace Rocola
             int nl = p.Clave.IndexOf('\n');
             int desde = int.Parse(p.Clave.Substring(0, nl), NumberStyles.Integer, CultureInfo.InvariantCulture);
             string de = p.Clave.Substring(nl + 1), clave = p.Que + "\n" + p.Clave;
-            lock (cerrojo) { RocolaOsSpotifyCatalogoPagina ya; if (paginas.TryGetValue(clave, out ya)) return ya; }
+            lock (cerrojo) { RocolaOsSpotifyCatalogoPagina ya; if (paginas.TryGetValue(clave, out ya) && !(RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(ya.Canciones))) return ya; }   // (2-12-2026, S2) una sin su «explicit»: se vuelve a pedir
             string off = "&limit=" + PorPaginaPared.ToString(CultureInfo.InvariantCulture) + "&offset=" + desde.ToString(CultureInfo.InvariantCulture) + "&market=" + m;
             string ruta = p.Que == ParedArtista ? "/artists/" + Uri.EscapeDataString(de) + "/albums?include_groups=album,single" + off
                 : p.Que == ParedTodos ? "/search?q=" + Uri.EscapeDataString(de) + "&type=album" + off
@@ -1180,7 +1196,7 @@ namespace Rocola
             RocolaOsSpotifyCatalogoCancion c = new RocolaOsSpotifyCatalogoCancion
             {
                 Id = id, Uri = Texto(t, "uri") ?? ("spotify:track:" + id), Titulo = Texto(t, "name") ?? "", Artista = Artistas(t),
-                DuracionMs = Entero(t, "duration_ms"), Numero = Entero(t, "track_number"), ArtistaIds = IdsArtistas(t),
+                DuracionMs = Entero(t, "duration_ms"), Numero = Entero(t, "track_number"), ArtistaIds = IdsArtistas(t), Explicita = RocolaOsSpotifyExplicitas.DeJson(t),
             };
             JsonElement al;
             if (t.TryGetProperty("album", out al) && al.ValueKind == JsonValueKind.Object)
@@ -1253,7 +1269,7 @@ namespace Rocola
             }
             catch { }
         }
-        // (27-11-2026) lo que se sabe de la API (clave=valor, sin secretos): el archivo del buzon y Ctrl+F3 -> Spotify -> «Spotify, con detalle» (de memoria, sin leer el archivo)
+        // (27-11-2026) lo que se sabe de la API (clave=valor, sin secretos): el archivo de /run y Ctrl+F3 -> Spotify -> «Spotify, con detalle» (de memoria, sin leer el archivo)
         internal static string TextoEstado()
         {
             {
@@ -1278,7 +1294,7 @@ namespace Rocola
                 sb.Append("frena_s=").Append((hasta > ahora ? (hasta - ahora + 999) / 1000 : 0).ToString(CultureInfo.InvariantCulture)).Append(frenaRazon.Length > 0 && hasta > ahora ? " cuota" : "").Append('\n');
                 sb.Append("fallos=").Append(Interlocked.Read(ref fallos).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("ultimo_codigo=").Append(ultimoCodigo.ToString(CultureInfo.InvariantCulture)).Append('\n');
-                // (revision de mejoras del 24-11-2026, A9) para el buzon: cuantas peticiones a /v1 en la ultima hora, y la hora (UTC) del ultimo 429 y del ultimo exito
+                // (revision de mejoras del 24-11-2026, A9) para el archivo de /run: cuantas peticiones a /v1 en la ultima hora, y la hora (UTC) del ultimo 429 y del ultimo exito
                 sb.Append("peticiones_60min=").Append(PeticionesUltimaHora().ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("ultimo_429=").Append(Hora(Interlocked.Read(ref ultimo429Unix))).Append('\n');
                 sb.Append("ultimo_exito=").Append(Hora(Interlocked.Read(ref ultimoExitoUnix))).Append('\n');

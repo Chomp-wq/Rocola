@@ -348,10 +348,12 @@ namespace Rocola
             foreach (SearchItem it in xp)
                 if (it != null && it.Kind == 2 && it.TrackRef != null && it.TrackRef.Path != null && it.TrackRef.Path.StartsWith("spotify:", StringComparison.Ordinal))
                     (yaVan ?? (yaVan = new HashSet<string>(StringComparer.Ordinal))).Add(it.TrackRef.Path);
-            int n = 0, repetidas = 0; StringBuilder nombresRep = new StringBuilder();
+            int n = 0, repetidas = 0, ocultas = 0; StringBuilder nombresRep = new StringBuilder();
+            bool sinExp = RocolaOsSpotifyExplicitas.Encendida;   // (2-12-2026, S2) «Ocultar las canciones explicitas de Spotify»
             foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones)
             {
                 if (n >= 8) break;
+                if (c != null && RocolaOsSpotifyExplicitas.Oculta(c, sinExp)) { ocultas++; continue; }   // (se salta antes de contar: entra la siguiente de la lista de siempre)
                 if (yaVan != null && c != null && c.Uri != null && yaVan.Contains(c.Uri)) continue;
                 if (c != null && RocolaOsSpotifyYaEstaEnLocal(xp, c)) { repetidas++; if (nombresRep.Length < 300) nombresRep.Append(nombresRep.Length > 0 ? ", " : "").Append('«').Append(c.Titulo).Append("» de ").Append(c.Artista); continue; }   // (27-11-2026) la misma grabacion ya sale, la tuya: una sola vez
                 Album a = RocolaOsSpotifyCatalogoDiscoDe(c);
@@ -360,6 +362,7 @@ namespace Rocola
                 n++;
             }
             if (repetidas > 0) RocolaOs.Apunta("spotify_catalogo", "buscador: " + repetidas.ToString(CultureInfo.InvariantCulture) + " cancion(es) de Spotify no salen: " + nombresRep + " (ya estan en tu musica)");
+            if (ocultas > 0) RocolaOs.Apunta("spotify_catalogo", "buscador: " + ocultas.ToString(CultureInfo.InvariantCulture) + " cancion(es) de Spotify no salen (explicitas o sin saber si lo son)");
             n = 0;
             foreach (RocolaOsSpotifyCatalogoDisco d in b.Discos)
             {
@@ -601,6 +604,12 @@ namespace Rocola
                 RocolaOs.Apunta("spotify_catalogo", "no se pidio «" + RocolaOsSpotify.LimpiaTexto(t.Path ?? "", 80) + "»: su registro ya no esta en la memoria (no deberia pasar: avisar)");
                 return;
             }
+            if (RocolaOsSpotifyExplicitas.Oculta(c))
+            {   // (2-12-2026, S2) NUNCA se pide ni se cobra una explicita con el interruptor encendido, aunque quede una lista vieja en pantalla
+                RocolaOsSpotifyCatalogoAviso("Esa canción no está disponible");
+                RocolaOs.Apunta("spotify_catalogo", "no se pidio «" + c.Uri + "»: es explicita (o no se sabe) y esta encendido «Ocultar las canciones explicitas» (no se cobra)");
+                return;
+            }
             string noPuede;   // (revision 27-11-2026) el motivo real que da el nucleo (sordo, reiniciandose, sin sesion...), no siempre «sin sesion»
             if (!RocolaOsSpotify.PuedePedir(out noPuede))
             {
@@ -612,6 +621,7 @@ namespace Rocola
             RocolaOsSpotifyPista p = new RocolaOsSpotifyPista
             {
                 Uri = c.Uri, Titulo = c.Titulo, Artista = c.Artista, Disco = c.Disco, DuracionMs = c.DuracionMs, PortadaUrl = c.PortadaUrl, DiscoUri = c.DiscoUri,
+                Explicita = c.Explicita,
             };
             // (I6 del nucleo: con el buscador abierto, sus avisos son los del buscador, como ChooseSearchResult de XP; si no, los de AddSong)
             bool entro = RocolaOsSpotifyPide(p, searchOpen);
@@ -621,6 +631,12 @@ namespace Rocola
                 if (a == null || rocolaOsSpDeArtista.ContainsKey(a) || RocolaOsPgEsDelCatalogo(a)) a = RocolaOsSpotifyCatalogoDiscoDe(c);   // (pared-generos: a la letra ♫, el suyo)
                 if (a != null && (!rocolaOsSpDeDisco.TryGetValue(a, out RocolaOsSpotifyCatalogoDisco d) || d.Tipo == "album")) RocolaOsSpotifyCatalogoReciente(a);
             }
+        }
+        // (2-12-2026, S2) un disco cuyas canciones son TODAS explicitas (o no se sabe) con «Ocultar las canciones explicitas» encendido: no se abre y lo dice
+        private void RocolaOsSpotifyCatalogoTodasOcultasAviso(Album a)
+        {
+            RocolaOsSpotifyCatalogoAviso("Este disco solo tiene canciones explícitas");
+            RocolaOs.Apunta("spotify_catalogo", "«" + (a != null ? a.Name : "") + "»: todas sus canciones estan escondidas (explicitas o sin saber si lo son): no se abre");
         }
         private void RocolaOsSpotifyCatalogoAviso(string texto)
         {
@@ -637,9 +653,12 @@ namespace Rocola
             RocolaOsSpotifyCatalogoDisco d;
             if (!rocolaOsSpDeDisco.TryGetValue(a, out d)) return;
             bool enPared = rocolaOsSpLetra.Contains(a);   // (ya en la letra de Spotify: REGRESAR vuelve a ella, como XP; si no, al buscador)
-            if (d.Canciones != null && a.Tracks.Count > 0 && !d.Incompleto)   // (C6: uno que llego sin su 2.a pagina se vuelve a pedir; entra con las que ya tiene si falla)
+            // (2-12-2026, S2) un disco ya lleno solo se reusa si se lleno con el mismo «Ocultar las canciones explicitas» que hay ahora (si no, se rehace de la memoria, sin peticion);
+            // y uno cuyas canciones se escondieron TODAS (a.Tracks vacio con d.Canciones llenas) no se abre: «Este disco solo tiene canciones explicitas»
+            if (d.Canciones != null && !d.Incompleto && (a.Tracks.Count > 0 || rocolaOsSpTodasOcultas.Contains(a)) && RocolaOsSpotifyCatalogoLlenoIgual(a))   // (C6: uno que llego sin su 2.a pagina se vuelve a pedir; entra con las que ya tiene si falla)
             {
-                if (desdeBuscador) RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
+                if (a.Tracks.Count == 0) RocolaOsSpotifyCatalogoTodasOcultasAviso(a);
+                else if (desdeBuscador) RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
                 return;
             }
             int yo = ++rocolaOsSpAbriendo;
@@ -672,10 +691,19 @@ namespace Rocola
             if (d.Tipo == "album") RocolaOsSpotifyCatalogoReciente(a);
             if (yo != rocolaOsSpAbriendo) return;
             // (23-11-2026, revision) solo si el buscador sigue con lo mismo escrito: si no, el disco viejo se abria encima de otra busqueda
-            if (desdeBuscador) { if (searchOpen && (searchOverlay.Escrito ?? "") == escritoAl) RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared); return; }
+            if (desdeBuscador)
+            {
+                if (searchOpen && (searchOverlay.Escrito ?? "") == escritoAl)
+                {
+                    if (a.Tracks.Count == 0 && rocolaOsSpTodasOcultas.Contains(a)) RocolaOsSpotifyCatalogoTodasOcultasAviso(a);   // (2-12-2026, S2) no se abre
+                    else RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
+                }
+                return;
+            }
             // ya estaba dentro (desde la pared): sus canciones entran a la lista de XP como en EnterAlbum
             if (panelSongs.Visible && currentAlbum == a)
             {
+                if (a.Tracks.Count == 0 && rocolaOsSpTodasOcultas.Contains(a)) RocolaOsSpotifyCatalogoTodasOcultasAviso(a);   // (2-12-2026, S2) sale vacio, con el aviso
                 songItems.Clear();
                 for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
                 songSel = 0;
@@ -792,15 +820,27 @@ namespace Rocola
             lock (RocolaOsSpotifyCatalogoNombres.PorRuta) RocolaOsSpotifyCatalogoNombres.PorRuta[c.Uri] = nombre;
             return new Track { Path = c.Uri, Artist = c.Artista ?? "", Title = c.Titulo ?? "", Album = c.Disco ?? "", Genre = "" };
         }
+        // (2-12-2026, S2) con que estado de «Ocultar las canciones explicitas» se lleno la lista de cada disco: si el dueno lo cambia, al abrirlo se rehace (los de la memoria, sin peticion)
+        private readonly Dictionary<Album, bool> rocolaOsSpLlenoSinExp = new Dictionary<Album, bool>();
+        private readonly HashSet<Album> rocolaOsSpTodasOcultas = new HashSet<Album>();   // los discos cuyas canciones se escondieron todas
+        private bool RocolaOsSpotifyCatalogoLlenoIgual(Album a)
+        {
+            bool con; return !rocolaOsSpLlenoSinExp.TryGetValue(a, out con) || con == RocolaOsSpotifyExplicitas.Encendida;
+        }
         private void RocolaOsSpotifyCatalogoLlena(Album a, RocolaOsSpotifyCatalogoDisco d)
         {
             a.Tracks.Clear();
+            bool sinExp = RocolaOsSpotifyExplicitas.Encendida; int ocultas = 0;
+            rocolaOsSpLlenoSinExp[a] = sinExp; rocolaOsSpTodasOcultas.Remove(a);
             foreach (RocolaOsSpotifyCatalogoCancion c in d.Canciones)
             {
+                if (RocolaOsSpotifyExplicitas.Oculta(c, sinExp)) { ocultas++; continue; }   // (2-12-2026, S2) el disco sale con las demas
                 if (string.IsNullOrEmpty(c.PortadaUrl)) c.PortadaUrl = d.PortadaUrl;
                 if (string.IsNullOrEmpty(c.DiscoId) && d.Tipo == "album") { c.DiscoId = d.Id; c.DiscoUri = d.Uri; c.Disco = d.Nombre; }
                 a.Tracks.Add(RocolaOsSpotifyCatalogoPista(c));
             }
+            if (a.Tracks.Count == 0 && ocultas > 0) rocolaOsSpTodasOcultas.Add(a);
+            if (ocultas > 0) RocolaOs.Apunta("spotify_catalogo", "«" + (d.Nombre ?? "") + "»: " + ocultas.ToString(CultureInfo.InvariantCulture) + " de " + d.Canciones.Count.ToString(CultureInfo.InvariantCulture) + " canciones no salen (explicitas o sin saber si lo son)");
         }
 
         // ================================================================= el recorte de /run (A8) ===================================
@@ -924,6 +964,7 @@ namespace Rocola
         private void SueltaAlbum(Album a)
         {
             rocolaOsSpDeDisco.Remove(a); rocolaOsSpDeArtista.Remove(a);
+            rocolaOsSpLlenoSinExp.Remove(a); rocolaOsSpTodasOcultas.Remove(a);   // (2-12-2026, S2)
             if (rocolaOsSpPortadaDe != null) rocolaOsSpPortadaDe.Remove(a);
             if (rocolaOsSpPortadaBorrada != null) rocolaOsSpPortadaBorrada.Remove(a);
             if (rocolaOsSpPrevistos != null) rocolaOsSpPrevistos.Remove(a);
