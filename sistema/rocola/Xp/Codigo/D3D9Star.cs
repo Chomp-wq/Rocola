@@ -3297,7 +3297,7 @@ namespace Rocola
         //      fundirse con el cielo en el borde de la pantalla: es el suelo oscuro de las fotos de auroras y,
         //      de paso, deja leerse el texto de la franja de estado. Es un degradado que muere en el mismo
         //      color del cielo, asi que no hay ningun corte: todo sigue siendo una sola pieza.
-        private const int AurCols = 144;      // trozos a lo ancho (145 puntos): hacen falta para las vetas finas
+        private static int AurCols { get { return RocolaOsAuroraSuave.Cols; } }      // trozos a lo ancho (145 puntos): hacen falta para las vetas finas   // ROCOLA OS g800: (XP) private const int AurCols = 144; — los trozos de la malla de la aurora, a lo ancho, ya no son una constante: 144 de fabrica y 216 o 288 con el mando «Suavidad de la aurora» (RocolaOs/RocolaOs.AuroraSuave.cs); sin ROCOLA_OS, 144
         private const int AurFilas = 6;       // franjas apiladas a lo alto: cuantas mas, mas suave el degradado
         private const float AurPiso = 0.20f;  // suelo: aunque la cancion afloje, la cortina no desaparece
         private const float AurAlfaBase = 0.46f, AurAlfaPico = 0.48f;   // opacidad del relleno (flojo -> fuerte)
@@ -3346,8 +3346,8 @@ namespace Rocola
         // una raya fina y ahi cualquier esquina canta -en una pantalla ancha, cada tramo mide 14 pixeles y
         // las cimas salian en punta, como un triangulo-. Con el doble de puntos y pasando por una curva que
         // toca los mismos (Catmull-Rom), las cimas salen redondas y los valles tambien.
-        private const int AurContCols = AurCols * 2;
-        private const int AurBrilloVtx = (4 * AurContCols + 5 * AurLineaCols) * 6;   // 4 franjas el contorno + 5 la raya
+        private static int AurContCols { get { return AurCols * 2; } }   // ROCOLA OS g801: (XP) private const int AurContCols = AurCols * 2; — sale de la malla, que ya no es constante
+        private static int AurBrilloVtx { get { return (4 * AurContCols + 5 * AurLineaCols) * 6; } }   // 4 franjas el contorno + 5 la raya   // ROCOLA OS g802: (XP) private const int AurBrilloVtx = (4 * AurContCols + 5 * AurLineaCols) * 6; — sale de la malla, que ya no es constante
 
         private Tarjeta.Vtx[] aurV;                               // vertices de la malla (se reusan, no se asigna por cuadro)
         private Tarjeta.Vtx[] aurVb;                              // y los del brillo (el neon, que va sumado aparte)
@@ -3978,7 +3978,7 @@ namespace Rocola
         // ya con radio de aguja. Cuesta 145 sumas por cuadro.
         internal static void AurSuaviza(float[] src, float[] dst)
         {
-            int n = AurCols;
+            int n = AurCols; if (RocolaOsAurSuaviza(src, dst)) return;   // ROCOLA OS g803: (XP) int n = AurCols; — con la malla mas fina la media de cinco columnas abarca el mismo ancho de pantalla (RocolaOs/RocolaOs.AuroraSuave.cs); con 144 trozos devuelve false y corre la de XP
             for (int i = 0; i <= n; i++)
             {
                 int a = i - 2; if (a < 0) a = 0;

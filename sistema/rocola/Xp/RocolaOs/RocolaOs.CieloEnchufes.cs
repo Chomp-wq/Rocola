@@ -328,8 +328,9 @@ namespace Rocola
         private bool RocolaOsAuroraCambia()
         {
             if (!RocolaOs.Activo) return false;
+            bool suave = RocolaOsAuroraSuaveCambia();   // (AU, 4-12-2026) cambio la suavidad de la aurora (RocolaOs.AuroraSuave.cs): los trozos de su malla
             int f = RocolaOsCieloDia.FirmaAurora;
-            if (f == RocolaOsAuroraFirmaUsada) return false;
+            if (f == RocolaOsAuroraFirmaUsada) return suave;
             RocolaOsAuroraFirmaUsada = f;
             return true;
         }
