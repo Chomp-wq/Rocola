@@ -1,5 +1,7 @@
 # Fase 11: lo propio de Rocola OS, encima de la rocola de XP traducida — el plan
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 14-11-2026, sobre `fc7b667`. Junta lo que estudiaron tres agentes en solo lectura (el inventario de lo que falta, la arquitectura y las
 propuestas visuales), revisado contra el código. **No se cambió ni se compiló nada.** Es una propuesta: **no se empieza nada hasta que el
 dueño la apruebe** (decisión del 14-11-2026: «con mucho cuidado: primero un plan que aprueba el dueño»). **El dueño lo aprobó el mismo

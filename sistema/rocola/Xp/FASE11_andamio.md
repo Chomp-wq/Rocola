@@ -1,5 +1,7 @@
 # Fase 11, grupo andamio (oleada 0, grupo 0a): la base de lo propio de Rocola OS
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 14-11-2026. Rama `fase11-andamio`, sobre `1afaade` (la rama principal con el plan aprobado). Es lo de §2.2, §2.3 y §2.4 de
 `PLAN_FASE11.md`: la base sobre la que trabajarán todos los demás grupos de la fase 11, muchos a la vez. **No se ve ni se oye nada
 nuevo**: sin `ROCOLA_OS`, `rocola-xp` es la de hoy (los ganchos devuelven lo de XP, no corre ningún latido ni se lee o escribe ningún

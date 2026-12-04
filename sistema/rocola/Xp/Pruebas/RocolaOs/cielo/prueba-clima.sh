@@ -14,7 +14,7 @@
 #   apagado     APAGADO = XP: la cinta de la tarjeta de la pared sin ROCOLA_OS, con las funciones en 0 y con las ideas de este grupo en 0 (y un
 #               clima de tormenta forzado): iguales a BASE; y el control (las nubes con tormenta a las 13:00): distinta
 #   noche       DE NOCHE = XP: a las 23:30, con cielo y clima encendidos pero sin nubes (nubes=0) y sin clima, igual a BASE
-#   escenas     capturas a las 13:00, 17:40 y 22:00 (el buzon /run/rocola-cielo-ver) de la pared y el escaparate con cada clima (despejado, nublado,
+#   escenas     capturas a las 13:00, 17:40 y 22:00 (el archivo de pruebas /run/rocola-cielo-ver) de la pared y el escaparate con cada clima (despejado, nublado,
 #               neblina, llovizna, lluvia, tormenta, nieve, sin internet, caducado y el Open-Meteo falso), el reposo con lluvia y tormenta, y la regla 3
 #   relampagos  la tormenta 110 s: un relampago cada 6 s como mucho (ROCOLA_CIELO_RELAMPAGOS) y ninguno mientras alguien elige
 #   reloj       p50/p95/p99/max del trabajo de cada cuadro (ROCOLA_CIELO_RELOJ) con todo encendido y todo apagado, en NativeAOT (AOTMIO)
@@ -168,7 +168,7 @@ fi
 # ---------------------------------------------------------------- escenas
 HORAS="13:00 17:40 22:00"
 caps_de() { local n="$1" t0="$2" k=0 caps=""; for h in $HORAS; do caps="$caps,$(echo "$t0 + $k * 6 + 4" | bc):$CAPTURAS/$n-${h/:/}.png"; k=$((k + 1)); done; echo "${caps#,}"; }
-buzon() { local n="$1" t0="$2"; ( sleep "$t0"; for h in $HORAS; do echo "2026-11-18 $h" > "$W/$n/run/rocola-cielo-ver"; sleep 6; done ) & }
+pone_horas() { local n="$1" t0="$2"; ( sleep "$t0"; for h in $HORAS; do echo "2026-11-18 $h" > "$W/$n/run/rocola-cielo-ver"; sleep 6; done ) & }
 declare -A CL
 CL[despejado]="despejado,5,0,10,270,24"
 CL[nublado]="nublado,90,0,14,270,19"
@@ -192,7 +192,7 @@ escena() {
   esac
   [ "$c" = falso ] || extra+=(ROCOLA_CLIMA_API=$SINRED)
   CLIMA_ARCHIVO="$clima_arch" corre "$n" "$prog" $seg "$TODO" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" "${extra[@]}" ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA="$(caps_de "$n" $t0)" ROCOLA_CAPTURA_SALE=1 "$@"
-  buzon "$n" $t0
+  pone_horas "$n" $t0
 }
 contraste() { python3 "$G/contraste.py" "$@"; }
 if [[ " $partes " == *" escenas "* ]]; then

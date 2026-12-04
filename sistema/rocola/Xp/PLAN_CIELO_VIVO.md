@@ -1,5 +1,7 @@
 # El cielo de la rocola, otra vez vivo: dia y noche, fiestas, clima y vidrio (plan)
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 Decision del dueno del 20-11-2026 («Me gustaron todas las ideas, haz todo!»), sobre la presentacion «El cielo de la rocola, otra vez
 vivo» (artefacto DZTPpnJqUw6whDPUitEZZm, 36 diapositivas con maquetas hechas sobre capturas reales de rocola-xp). Se hacen las 23
 ideas (DN1-DN6, FI1-FI6, CL1-CL5, VI1-VI6) y lo comun (la ciudad del bar, «Ver como se veria», calma al elegir, la hoja «Imagen» de

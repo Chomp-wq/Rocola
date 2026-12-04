@@ -1,5 +1,7 @@
 # La cadena de audio nueva (aprobada el 27-11-2026)
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 Peticion del dueno del 27-11-2026: «vamos a disenar una nueva cadena de audio, una nueva cadena de audio para el modo billar, y si al final vemos que
 genuinamente son mejores estas nuevas que haremos, estas reemplazaran a las actuales. Las nuevas tendras como meta exprimir al maximo el formato mp3,
 que suenen lo mejor posible y con volumen constante, no quiero ninguna tecnica de procesamiento si esta hace que el volumen fluctue en tiempo real».

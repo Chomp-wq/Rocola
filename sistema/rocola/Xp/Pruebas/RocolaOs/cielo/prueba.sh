@@ -23,7 +23,7 @@
 #            control (DN1 a las 13:00): distintas. Sin ROCOLA_OS no se escribe nada de Rocola OS.
 #   noche    DE NOCHE = XP: ROCOLA_CIELO_FECHA a las 23:30 de un dia sin fiesta, todo encendido y sin clima: la cinta igual a la de BASE
 #   calma    la calma de verdad (ROCOLA_CIELO_CALMA): una tecla la baja a 0,35 en 0,4 s y vuelve a 1 en 3 s a los 15 s sin tocar
-#   escenas  capturas a las 6:50, 9:30, 13:00, 17:40, 18:35 y 22:00 (con «Ver como se veria» por el buzon: /run/rocola-cielo-ver) de la pared
+#   escenas  capturas a las 6:50, 9:30, 13:00, 17:40, 18:35 y 22:00 (con «Ver como se veria» por el archivo de pruebas /run/rocola-cielo-ver) de la pared
 #            casi vacia (con la regla 3 medida), y del escaparate, la pared llena, el disco abierto y el reposo con musica (DATOSM)
 #   medio    el cielo a media resolucion (cielo_media=1) da el mismo degradado que el directo
 #   reloj    p50/p95/p99/max del trabajo de cada cuadro (ROCOLA_CIELO_RELOJ) con todo encendido y todo apagado, en NativeAOT (AOTMIO)
@@ -315,13 +315,13 @@ fi
 
 # ---------------------------------------------------------------- escenas
 HORAS="06:50 09:30 13:00 17:40 18:35 22:00"
-# barrido NOMBRE DESDE: con la rocola ya corriendo, cada 6 s una hora de HORAS por el buzon (/run/rocola-cielo-ver) y la captura 4 s despues
+# barrido NOMBRE DESDE: con la rocola ya corriendo, cada 6 s una hora de HORAS por el archivo de pruebas (/run/rocola-cielo-ver) y la captura 4 s despues
 barrido() {
   local n="$1" t0="$2" k=0 caps=""
   for h in $HORAS; do caps="$caps,$(echo "$t0 + $k * 6 + 4" | bc):$CAPTURAS/$n-${h/:/}.png"; k=$((k + 1)); done
   echo "${caps#,}"
 }
-buzon() {   # NOMBRE DESDE: escribe las horas en su /run a su tiempo (en segundo plano)
+pone_horas() {   # NOMBRE DESDE: escribe las horas en su /run a su tiempo (en segundo plano)
   local n="$1" t0="$2" k=0
   ( sleep "$t0"; for h in $HORAS; do echo "2026-11-18 $h" > "$W/$n/run/rocola-cielo-ver"; sleep 6; done ) &
 }
@@ -329,15 +329,15 @@ contraste() { python3 "$G/contraste.py" "$@"; }
 if [[ " $partes " == *" escenas "* ]]; then
   echo "== escenas"
   # la pared casi vacia (DATOS0): la regla 3 medida en la captura
-  n=vacia; corre $n "$prog" 52 "$DATOS0" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_CAPTURA="$(barrido $n 12)" ROCOLA_CAPTURA_SALE=1; buzon $n 12
+  n=vacia; corre $n "$prog" 52 "$DATOS0" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_CAPTURA="$(barrido $n 12)" ROCOLA_CAPTURA_SALE=1; pone_horas $n 12
   # el escaparate (la atraccion: 40 s sin tocar), la pared llena (la L y el cursor en la segunda), el disco abierto (sonando) y el reposo con
   # musica (50 s sin tocar con la cancion sonando): las teclas de las escenas de las maquetas (datos-base: MONEDA 45, REGRESAR 27)
   aL="6:27+39,7.3:27+39,8.6:27+39,9.9:27+39,11.2:27+39,12.5:27+39,13.8:27+39,15.1:27+39,16.4:27+39,17.7:27+39"
   pide="6:45,6.8:45,8:27+39,9.3:27+39,10.6:27+39,11.9:27+39,13.2:27+39,14.5:27+39,15.8:27+39,17.1:27+39,18.4:27+39,19.7:27+39"
   pide="$pide,21:39,21.5:39,22:39,22.5:39,23:39,23.5:39,24:39,24.5:39,25:39,25.5:39,26:39,27.5:13,29.5:13"
-  n=escaparate; corre $n "$prog" 96 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_CAPTURA="$(barrido $n 54)" ROCOLA_CAPTURA_SALE=1; buzon $n 54
+  n=escaparate; corre $n "$prog" 96 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_CAPTURA="$(barrido $n 54)" ROCOLA_CAPTURA_SALE=1; pone_horas $n 54
   espera vacia
-  n=pared; corre $n "$prog" 62 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_PULSA="$aL,19.2:39" ROCOLA_CAPTURA="$(barrido $n 22)" ROCOLA_CAPTURA_SALE=1; buzon $n 22
+  n=pared; corre $n "$prog" 62 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_PULSA="$aL,19.2:39" ROCOLA_CAPTURA="$(barrido $n 22)" ROCOLA_CAPTURA_SALE=1; pone_horas $n 22
   espera escaparate pared
   # el disco se cierra solo si nadie toca y las teclas quitarian «ver como se veria»: una corrida por hora, con ROCOLA_CIELO_FECHA
   for h in $HORAS; do
@@ -345,7 +345,7 @@ if [[ " $partes " == *" escenas "* ]]; then
       ROCOLA_CAPTURA="38:$CAPTURAS/disco-${h/:/}.png" ROCOLA_CAPTURA_SALE=1
     [ $h = 09:30 ] || [ $h = 17:40 ] && espera disco-${h/:/}
   done
-  n=reposo; corre $n "$prog" 124 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_PULSA="$pide,31.5:27" ROCOLA_CAPTURA="$(barrido $n 84)" ROCOLA_CAPTURA_SALE=1; buzon $n 84
+  n=reposo; corre $n "$prog" 124 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_PULSA="$pide,31.5:27" ROCOLA_CAPTURA="$(barrido $n 84)" ROCOLA_CAPTURA_SALE=1; pone_horas $n 84
   espera disco-1835 disco-2200 reposo
   # la regla 3 en la pared casi vacia (la barra de arriba, la portada, la luna con la estrella y la barra de abajo, fuera)
   for h in $HORAS; do

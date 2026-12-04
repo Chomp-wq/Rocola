@@ -1,5 +1,7 @@
 # La hoja «Imagen» de Ctrl+F4 (27-11-2026)
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 La hoja de la ventana de Rocola OS donde el dueno enciende, apaga y mira el cielo vivo (`PLAN_CIELO_VIVO.md`, punto 3 del orden de
 trabajo y la decision del 20-11-2026). Solo Rocola OS (con `ROCOLA_OS`); sin el, Ctrl+F4 no hace nada. No cambia NINGUN valor de fabrica: las
 cuatro funciones madre (`cielo`, `fiestas`, `clima`, `vidrio`) siguen con `DeFabrica = false`; eso se decide en la junta final.

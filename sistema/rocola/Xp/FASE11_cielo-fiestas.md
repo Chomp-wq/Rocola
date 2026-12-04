@@ -1,5 +1,7 @@
 # Cielo vivo, grupo de las fiestas: FI1 a FI6
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 27-11-2026. Rama del grupo «fiestas» del cielo vivo, sobre `e94dcd6` (la rama principal con el nucleo del cielo: `FASE11_cielo-nucleo.md`). Es lo de
 `PLAN_CIELO_VIVO.md` §6 (el calendario y sus colores) y §1 (las seis reglas), encima de los enchufes del nucleo: las seis ideas de las fiestas del
 cielo de la rocola. Solo Rocola OS (`ROCOLA_OS`), solo la tarjeta (el dibujo por procesador sigue congelado), sin internet. **La funcion `fiestas`

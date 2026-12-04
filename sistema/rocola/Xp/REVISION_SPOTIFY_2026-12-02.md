@@ -1,5 +1,7 @@
 # Revisión de todo lo de Spotify del 2-12-2026
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 Petición del dueño (2-12-2026): «Busca mejoras y solucion de errores y bugs en todo lo relacionado a Spotify». Solo Rocola OS (`rocola-xp` y
 los guiones del sistema). Es la cuarta pasada (las anteriores: `REVISION_SPOTIFY_2026-11-23.md`, la del 24-11 y la general del 30-11-2026).
 

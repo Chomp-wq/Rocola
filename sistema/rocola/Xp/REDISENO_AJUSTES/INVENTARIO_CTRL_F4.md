@@ -1,5 +1,7 @@
 # Inventario de Ctrl+F4 (ventana «Rocola OS»), 1 de diciembre de 2026
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 Solo lectura del codigo de `sistema/rocola/Xp` (sin compilar ni ejecutar). Todo lo de abajo sale de leer el codigo; donde no se pudo comprobar se dice. Rutas relativas a `sistema/rocola/Xp/RocolaOs/` salvo que se diga otra cosa. «Linea» es la de la creacion del mando en el archivo.
 
 Convenciones: **Fabrica** = valor si la clave no esta en `rocola_os.txt`. **Vale** = cuando se nota. Diagnostico: ACTIVO / SIN EFECTO / DUPLICADO / HERRAMIENTA / SOLO INFORMACION.
