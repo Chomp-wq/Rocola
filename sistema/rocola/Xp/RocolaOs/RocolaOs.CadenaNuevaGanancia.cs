@@ -239,6 +239,9 @@ namespace Rocola
                 lock (integCerrojo) hay = integCache != null && integCache.TryGetValue(ruta, out s);
                 if (hay && s.Valida && !s.Muda && !float.IsNaN(s.Lkfs))
                 {
+                    // (revision del orquestador, 4-12-2026) lo de la B solo vale si salen DE ELLA la sonoridad y el pico: con la mitad aprendida de la B
+                    // y la otra mitad de la constante, ParaB ya no le sumaria a esa otra mitad lo que la B le hace (el pico de la B se quedaba corto)
+                    if (propia && !RocolaOsAprendidaEntera(k, 'i', s.ConPicos, t, c)) { k = RocolaOsAprendidaDe('A'); propia = false; }
                     RocolaOsEstimaConAprendida(k, 'i', s.Lkfs, s.ConPicos ? s.PicoDb : double.NaN, t, c, out l, out tp, out como, out ap);
                     if (deB != null) deB[0] = propia && ap;
                     return;
@@ -247,12 +250,14 @@ namespace Rocola
                 float rms;
                 if (loudCache != null && loudCache.TryGetValue(ruta, out rms) && rms > 1e-5f)
                 {
+                    if (propia && !RocolaOsAprendidaEntera(k, 'r', false, t, c)) { k = RocolaOsAprendidaDe('A'); propia = false; }
                     RocolaOsEstimaConAprendida(k, 'r', 2.32 + 20.0 * Math.Log10(rms), double.NaN, t, c, out l, out tp, out como, out ap);
                     if (deB != null) deB[0] = propia && ap;
                     return;
                 }
                 if (RocolaOsEstimaEtiqueta(ruta, true, out l, out tp, out como)) return;   // (P10: el de la etiqueta LAME)
             }
+            if (propia && !RocolaOsAprendidaEntera(k, 'n', false, t, c)) { k = RocolaOsAprendidaDe('A'); propia = false; }
             RocolaOsEstimaConAprendida(k, 'n', 0, double.NaN, t, c, out l, out tp, out como, out ap);
             if (deB != null) deB[0] = propia && ap;
         }

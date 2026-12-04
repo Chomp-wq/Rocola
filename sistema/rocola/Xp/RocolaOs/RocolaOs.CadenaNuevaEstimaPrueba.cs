@@ -178,6 +178,13 @@ namespace Rocola
                     Console.WriteLine("      riesgo con " + nombres[tipo] + " (biblioteca mezclada, " + n + " de prueba): ahora " + masFuerte + " mas fuertes que su medida (" + D(100.0 * masFuerte / n) + " %, hasta +" + D(peor) + " dB); hoy " + masFuerteHoy + " (" + D(100.0 * masFuerteHoy / n) + " %, hasta +" + D(peorHoy) + " dB); sube de media " + D(sumaMejora / n) + " dB");
                     Si("riesgo (" + nombres[tipo] + "): el 15 % o menos sale mas fuerte que su medida y a lo mas 6 dB", 100.0 * masFuerte / n <= 15.0 && peor <= 6.0);
                 }
+                // 11) (revision del orquestador) la B solo se salta lo que ParaB le suma si aprendio las DOS cosas para ese dato
+                List<RocolaOsAprendida.Par> sinPico = Biblioteca(40, -16, -3, 0, 1, 0, 8, true);
+                for (int i = 0; i < sinPico.Count; i++) { RocolaOsAprendida.Par p = sinPico[i]; p.PicoXp = double.NaN; sinPico[i] = p; }
+                RocolaOsAprendida mitad = RocolaOsAprendida.Calcula(sinPico, -18, -1, 'B', 0);
+                Si("la B con la sonoridad de XP aprendida y sin picos de XP: con pico NO es entera (se usa la A y lo que la B le hace), sin pico si; «nada» solo con el mismo nivel",
+                    !RocolaOsAprendidaEntera(mitad, 'i', true, -18, -1) && RocolaOsAprendidaEntera(mitad, 'i', false, -18, -1) && RocolaOsAprendidaEntera(mitad, 'r', false, -18, -1)
+                    && RocolaOsAprendidaEntera(mitad, 'n', false, -18, -1) && !RocolaOsAprendidaEntera(mitad, 'n', false, -21, -1) && !RocolaOsAprendidaEntera(null, 'n', false, -18, -1));
                 Console.WriteLine();
                 Console.WriteLine((mal == 0 ? "TODO BIEN: " : "FALLAN: ") + bien + " bien, " + mal + " mal");
                 return mal == 0 ? 0 : 1;

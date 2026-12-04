@@ -598,7 +598,7 @@ fi
 if [[ " $partes " == *" estimada "* ]]; then
   echo "== estimada (4-12-2026, encargo N: la estimacion de las canciones sin medir aprende de la biblioteca; tablas inventadas)"
   cn estimada > "$W/estimada.txt"; sed 's/^/   /' "$W/estimada.txt"
-  si "estimada: las comprobaciones de la orden ($(grep -c '^BIEN' "$W/estimada.txt") bien)" py "$(grep -c '^MAL' "$W/estimada.txt") == 0 and $(grep -c '^BIEN' "$W/estimada.txt") >= 19"
+  si "estimada: las comprobaciones de la orden ($(grep -c '^BIEN' "$W/estimada.txt") bien)" py "$(grep -c '^MAL' "$W/estimada.txt") == 0 and $(grep -c '^BIEN' "$W/estimada.txt") >= 20"
 fi
 if [[ " $partes " == *" estimadae "* ]]; then
   echo "== estimadae (la rocola de verdad: con 60 canciones medidas en la tabla, una sin medir y sin nada de XP suena con la ganancia aprendida, no con -10 dB)"

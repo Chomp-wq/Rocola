@@ -493,7 +493,9 @@ interruptor; lo ya medido suena igual):
   esa cuenta no se usa y vale lo de hoy). El latido de 1 s de la cadena nueva la pide para que este lista ANTES de que se pida una cancion. Lo
   aprendido es un objeto que no se modifica: la cancion que ya suena tiene su ganancia fija y no se entera.
 - **La B**: aprende de sus PROPIAS medidas si hay 30 o mas (entonces ya cuentan lo que la B le hace, y no se le suma otra vez la diferencia B-A de
-  `RocolaOsEstimaParaB`); si no, de las de la A y la B le suma lo suyo como antes. Las etiquetas del MP3 (P10: ReplayGain 2 y LAME) siguen como
+  `RocolaOsEstimaParaB`); si no, de las de la A y la B le suma lo suyo como antes. (Retoque de la revision: lo de la B solo vale si de ella salen
+  LAS DOS cosas de ese dato -la sonoridad y el pico; con «nada», la ganancia del mismo nivel y techo-, `RocolaOsAprendidaEntera`; con la mitad
+  aprendida, la A y lo que la B le hace, para que al pico de la constante no le falte lo que la B le sube.) Las etiquetas del MP3 (P10: ReplayGain 2 y LAME) siguen como
   estaban (no hay con que contrastarlas).
 - La bitacora lo dice: `sin medir: aprendido de 412 medidas (percentil 10 de sus ganancias): -6.8 dB`, o `la integrada de XP -14.0 LKFS y su pico -2.5
   (aprendido de la biblioteca; sonoridad -0.0 LU, percentil 90 de 500; pico +0.9 dB, percentil 90 de 500)`.
@@ -505,7 +507,7 @@ contar cuantas faltan por medir-) imprime, para cada nivel de -16 a -24 LUFS, qu
 (`NIVEL -21 caben=99.3% ... no_caben=16 hasta=1.6 mediana=0.5`), el PLR del 95 % y el nivel que cabria, y lo que daria la estimacion sin nada de XP.
 Es LA MISMA cuenta que «La biblioteca» de Ctrl+F3 -> Sonido (`RocolaOsTechoLp` y `RocolaOsTechoNivel.Calcula`, sin copiarla); solo lee.
 
-**Pruebas:** `--prueba-cadena-nueva estimada` (19 comprobaciones con tablas inventadas: el percentil, el minimo, viejas suaves, masters fuertes,
+**Pruebas:** `--prueba-cadena-nueva estimada` (20 comprobaciones con tablas inventadas: el percentil, el minimo, viejas suaves, masters fuertes,
 cotas, NaN, el riesgo con validacion cruzada), `cadena-nueva/prueba.sh estimada estimadae` (la escena corre la rocola entera con 60 medidas inventadas).
 
 **A sabiendas:** (1) la estimacion es un percentil, no una medida: el 10 % de las sin medir puede salir algo mas fuerte que su medida (con tablas

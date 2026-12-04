@@ -116,6 +116,18 @@ namespace Rocola
             return RocolaOsAprendida.Calcula(pares, t, c, cadena, version);
         }
 
+        // (revision del orquestador, 4-12-2026) si lo aprendido da LAS DOS cosas (sonoridad y pico) para ese tipo de dato: solo entonces lo de la B
+        // puede saltarse lo que ParaB le suma (lo que la B le hace a una media). 'i' con pico: la integrada y el pico; 'i' sin pico y 'r': la
+        // sonoridad (el pico de lo medido, NAbs, siempre tiene al menos las mismas); 'n': la ganancia del mismo nivel y techo.
+        internal static bool RocolaOsAprendidaEntera(RocolaOsAprendida k, char tipo, bool conPico, double t, double c)
+        {
+            if (k == null) return false;
+            int min = RocolaOsAprendida.Minimo;
+            if (tipo == 'i') return k.NInteg >= min && (conPico ? k.NPico >= min : k.NAbs >= min);
+            if (tipo == 'r') return k.NRms >= min && k.NAbs >= min;
+            return !double.IsNaN(k.GNada) && k.T == t && k.C == c;
+        }
+
         // LA ESTIMACION APRENDIDA, pura: de un dato de XP (o de nada) a (l, tp) y lo que se dice. 'tipo': 'i' la integrada de XP (pico NaN si no
         // trae), 'r' el K-RMS, 'n' nada. k null o con pocas parejas: lo de siempre.
         internal static void RocolaOsEstimaConAprendida(RocolaOsAprendida k, char tipo, double dato, double picoXp, double t, double c, out double l, out double tp, out string como, out bool aprendida)
