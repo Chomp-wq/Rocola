@@ -121,8 +121,10 @@ namespace Rocola
         private static Peticion Lee(NetworkStream ns)
         {
             byte[] buf = new byte[MaxCabecera]; int n = 0, fin = -1;
+            System.Diagnostics.Stopwatch reloj = System.Diagnostics.Stopwatch.StartNew();   // tope TOTAL de 10 s para leer la peticion entera
             while (n < buf.Length && fin < 0)
             {
+                if (reloj.ElapsedMilliseconds > 10000) return null;
                 int r;
                 try { r = ns.Read(buf, n, buf.Length - n); } catch { return null; }
                 if (r <= 0) return null;
@@ -150,7 +152,7 @@ namespace Rocola
             foreach (string l in lineas) if (l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) long.TryParse(l.Substring(15).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out largo);
             if (largo > MaxCuerpo) return null;
             long yaLeido = n - (fin + 4);
-            while (yaLeido < largo) { int r; try { r = ns.Read(buf, 0, (int)Math.Min(buf.Length, largo - yaLeido)); } catch { return null; } if (r <= 0) break; yaLeido += r; }
+            while (yaLeido < largo) { if (reloj.ElapsedMilliseconds > 10000) return null; int r; try { r = ns.Read(buf, 0, (int)Math.Min(buf.Length, largo - yaLeido)); } catch { return null; } if (r <= 0) break; yaLeido += r; }
             return p;
         }
 

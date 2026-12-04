@@ -111,26 +111,40 @@ namespace Rocola
                 lista = l;
             }
         }
-        // (con el cerrojo puesto) el archivo, atomico y con permisos 0600 desde que nace
+        // (con el cerrojo puesto) solo se copia la lista a un texto con su numero; la escritura va FUERA (Vuelca), con su propio cerrojo
+        private static string textoPendiente; private static long seqPendiente, seqEscrita;
+        private static readonly object cerrojoEscritura = new object();
         private static void Guarda()
         {
-            try
+            StringBuilder sb = new StringBuilder();
+            foreach (RocolaOsTelefonoEnlazado t in lista)
+                sb.Append(t.Hash).Append('\t').Append(t.Nombre).Append('\t').Append(t.Creado.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(t.Ultima.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            textoPendiente = sb.ToString(); seqPendiente++;
+        }
+        // (SIN el cerrojo de la lista) escribe la ultima foto marcada: atomico y con permisos 0600 desde que nace; si dos se cruzan gana la ultima
+        private static void Vuelca()
+        {
+            lock (cerrojoEscritura)
             {
-                string f = ArchivoRuta, tmp = f + ".n";
-                StringBuilder sb = new StringBuilder();
-                foreach (RocolaOsTelefonoEnlazado t in lista)
-                    sb.Append(t.Hash).Append('\t').Append(t.Nombre).Append('\t').Append(t.Creado.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(t.Ultima.ToString(CultureInfo.InvariantCulture)).Append('\n');
-                Directory.CreateDirectory(Path.GetDirectoryName(f));
-                using (FileStream fs = new FileStream(tmp, new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite }))
+                string texto; long seq;
+                lock (cerrojo) { texto = textoPendiente; seq = seqPendiente; }
+                if (texto == null || seq <= seqEscrita) return;
+                try
                 {
-                    byte[] b = new UTF8Encoding(false).GetBytes(sb.ToString());
-                    fs.Write(b, 0, b.Length); fs.Flush(true);
+                    string f = ArchivoRuta, tmp = f + ".n";
+                    Directory.CreateDirectory(Path.GetDirectoryName(f));
+                    using (FileStream fs = new FileStream(tmp, new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite }))
+                    {
+                        byte[] b = new UTF8Encoding(false).GetBytes(texto);
+                        fs.Write(b, 0, b.Length); fs.Flush(true);
+                    }
+                    RocolaOsArchivos.Permisos(tmp, true);
+                    File.Move(tmp, f, true);
+                    seqEscrita = seq;
+                    lock (cerrojo) guardadoUltima = Environment.TickCount64;
                 }
-                RocolaOsArchivos.Permisos(tmp, true);
-                File.Move(tmp, f, true);
-                guardadoUltima = Environment.TickCount64;
+                catch (Exception ex) { RocolaOs.Falla(Nombre, "guardar " + ArchivoLlaves, ex); }
             }
-            catch (Exception ex) { RocolaOs.Falla(Nombre, "guardar " + ArchivoLlaves, ex); }
         }
         internal static RocolaOsTelefonoEnlazado[] Lista()
         {
@@ -183,7 +197,7 @@ namespace Rocola
             if (!FormaDeLlave(llave)) return null;
             Carga();
             byte[] h = Hash(llave);
-            RocolaOsTelefonoEnlazado hallado = null;
+            RocolaOsTelefonoEnlazado hallado = null, resultado = null; bool guardar = false;
             lock (cerrojo)
             {
                 foreach (RocolaOsTelefonoEnlazado t in lista)
@@ -196,11 +210,12 @@ namespace Rocola
                     long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     bool guarda = ahora - hallado.Ultima >= 60;   // (la ultima conexion se guarda como mucho cada minuto)
                     hallado.Ultima = ahora;
-                    if (guarda) Guarda();
-                    return new RocolaOsTelefonoEnlazado { Hash = hallado.Hash, Nombre = hallado.Nombre, Creado = hallado.Creado, Ultima = ahora };
+                    if (guarda) { Guarda(); guardar = true; }
+                    resultado = new RocolaOsTelefonoEnlazado { Hash = hallado.Hash, Nombre = hallado.Nombre, Creado = hallado.Creado, Ultima = ahora };
                 }
             }
-            return null;
+            if (guardar) Vuelca();
+            return resultado;
         }
         private static byte[] HexABytes(string s)
         {
@@ -239,6 +254,7 @@ namespace Rocola
             if (!FormaDeLlave(provisional)) return null;
             Carga();
             byte[] h = Hash(provisional);
+            string nueva = null;
             lock (cerrojo)
             {
                 byte[] v = provisionalHash;
@@ -256,18 +272,25 @@ namespace Rocola
                 Guarda();
                 RocolaOs.Apunta(Nombre, (ya != null ? "se volvio a enlazar el telefono «" : "se enlazo el telefono «") + nom + "» (" + lista.Count + " de " + Maximo + ")");
                 codigo = 200;
-                return llave;
+                nueva = llave;
             }
+            Vuelca();
+            return nueva;
         }
         // Quita un telefono por su hash (el de «Quitar» de la rocola): su llave deja de valer al instante.
         internal static bool Quita(string hash)
         {
             Carga();
+            RocolaOsTelefonoEnlazado t;
             lock (cerrojo)
             {
-                RocolaOsTelefonoEnlazado t = lista.Find(x => x.Hash == hash);
+                t = lista.Find(x => x.Hash == hash);
                 if (t == null) return false;
                 lista.Remove(t); Guarda();
+            }
+            Vuelca();
+            lock (cerrojo)
+            {
                 RocolaOs.Apunta(Nombre, "se quito el telefono «" + t.Nombre + "» (quedan " + lista.Count + ")");
                 // el modo de Spotify que ese telefono encendio no se apaga solo (la rocola lo ve y lo apaga con «Apagar»); si fue ese el que lo encendio, se apaga
                 if (RocolaOsMusicaCasa.Encendida && RocolaOsMusicaCasa.Quien == t.Nombre) RocolaOsMusicaCasa.Apaga("se quito el telefono «" + t.Nombre + "»");
@@ -278,6 +301,7 @@ namespace Rocola
         {
             Carga();
             lock (cerrojo) { lista.Clear(); Guarda(); RocolaOs.Apunta(Nombre, "se quitaron todos los telefonos (" + porque + ")"); }
+            Vuelca();
         }
 
         // ================================================================== el tope de intentos por direccion
