@@ -2,7 +2,7 @@
 // La cuenta es pura (la fecha y las horas entran como datos: no se toca el reloj de la maquina). Comprueba: los casos del encargo (jueves 23:00, viernes
 // 22:45 y 23:45, sabado 01:30 y 12:01, domingo 00:30, 01:30 y 23:00, lunes 02:00...), que con el horario apagado sale EXACTAMENTE la cuenta de antes
 // en cada minuto de una semana, que a mediodia no hay escalon con ninguna hora de la ventana, que un cambio de horario «raro» va por el avance de
-// siempre (sin saltos), y el camino de verdad (rocola_os.txt, EsDeNoche/EsMadrugada por los ganchos g235 y g710).
+// siempre (sin saltos), y el camino de verdad (rocola_os.txt, EsDeNoche/EsMadrugada por los ganchos g235 y g770).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -170,10 +170,10 @@ namespace Rocola
             Es(maxSube <= topeSube && maxBaja <= topeBaja, "el avance de la noche (" + vueltas + " segundos de 8 dias) sube a lo mas " + (maxSube * 100).ToString("0.0000", CultureInfo.InvariantCulture) + " % por segundo (la bajada de una hora) y baja a lo mas " + (maxBaja * 100).ToString("0.00", CultureInfo.InvariantCulture) + " % (la rampa de 20 s): sin escalon");
         }
 
-        // el camino de verdad: rocola_os.txt -> RocolaOsNocheEnRango (g235) y RocolaOsMadrugadaDesde (g710)
+        // el camino de verdad: rocola_os.txt -> RocolaOsNocheEnRango (g235) y RocolaOsMadrugadaDesde (g770)
         private static void DeVerdad()
         {
-            Console.WriteLine("== el camino de verdad (rocola_os.txt, g235 y g710)");
+            Console.WriteLine("== el camino de verdad (rocola_os.txt, g235 y g770)");
             if (!RocolaOs.Activo) { Es(false, "esta prueba necesita ROCOLA_OS=1"); return; }
             Es(RocolaOs.ClaveDe("noche_finde") != null && RocolaOs.ClaveDe("noche_finde_desde") != null && RocolaOs.ClaveDe("noche_finde_desde_min") != null && RocolaOs.ClaveDe("noche_finde_madrugada") != null,
                 "las cuatro claves estan declaradas");

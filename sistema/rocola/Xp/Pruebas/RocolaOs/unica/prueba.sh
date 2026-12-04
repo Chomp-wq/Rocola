@@ -521,8 +521,8 @@ if [[ " $escenas " == *" sonidonoche "* ]]; then
   toca "Unica:Graves y madrugada…" 1.2; foto hoja-noche-apagado; mira hoja-apagada; espera hoja-apagada "${TIT}Sonido · "; toca UnicaVolver 1.0
   toca "Unica:Otro horario viernes y sábado" 1.2; foto sonido-noche-encendido; mira encendido
   toca "Unica:Graves y madrugada…" 1.2; mira hoja-encendida
-  toca "Unica:La noche empieza a las" 1.0; paso 39 0.8; mira hora-movida          # a la mitad (22:30) y un paso a la derecha (23:00)
-  toca "Unica:La madrugada desde las" 1.0; paso 39 0.8; mira mad-movida          # a la mitad (2 h) y un paso a la derecha (3 h)
+  toca "Unica:Viernes y sábado empieza a las" 1.0; paso 39 0.8; mira hora-movida          # a la mitad (22:30) y un paso a la derecha (23:00)
+  toca "Unica:…y la madrugada desde las" 1.0; paso 39 0.8; mira mad-movida          # a la mitad (2 h) y un paso a la derecha (3 h)
   foto hoja-noche-encendido; mira listo
   corre sonidonoche "$d" KILL 90
   e=$W/sonidonoche
@@ -530,8 +530,8 @@ if [[ " $escenas " == *" sonidonoche "* ]]; then
   si "sonidonoche: con el interruptor apagado las dos horas dicen por que estan en gris (volcado de la hoja)" contiene "$e/estado-hoja-apagada.txt" "Otro horario viernes y s"
   si "sonidonoche: «Otro horario viernes y sábado» quedo encendido en rocola_os.txt (noche_finde=1)" test "$(valor "$d/rocola_os.txt" noche_finde)" = 1
   nd=$(valor "$d/rocola_os.txt" noche_finde_desde); nm=$(valor "$d/rocola_os.txt" noche_finde_desde_min); mad=$(valor "$d/rocola_os.txt" noche_finde_madrugada)
-  si "sonidonoche: «La noche empieza a las» se guardo al momento (noche_finde_desde=$nd, noche_finde_desde_min=$nm: no las 23:30 de fabrica)" test -n "$nd" -a -n "$nm" -a "$nd$nm" != 2330
-  si "sonidonoche: «La madrugada desde las» se guardo al momento (noche_finde_madrugada=$mad: no las 2 de fabrica) y nunca antes de que empiece la noche" test -n "$mad" -a "$mad" != 2
+  si "sonidonoche: «Viernes y sábado empieza a las» se guardo al momento (noche_finde_desde=$nd, noche_finde_desde_min=$nm: no las 23:30 de fabrica)" test -n "$nd" -a -n "$nm" -a "$nd$nm" != 2330
+  si "sonidonoche: «…y la madrugada desde las» se guardo al momento (noche_finde_madrugada=$mad: no las 2 de fabrica) y nunca antes de que empiece la noche" test -n "$mad" -a "$mad" != 2
   si "sonidonoche: lo de entre semana no se toco (noche_desde_min no esta en rocola_os.txt)" nocontiene "$d/rocola_os.txt" "noche_desde_min"
   si "sonidonoche: la rocola murio de golpe (SIGKILL: 137) con la ventana abierta" test "$(cat $e/salio)" = 137
   limpia sonidonoche "$d"

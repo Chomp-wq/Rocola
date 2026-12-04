@@ -164,8 +164,8 @@ Por etapas, cada una con su revision, sus pruebas y sus capturas:
 | Fila nueva | Dónde | Clave de `rocola_os.txt` |
 |---|---|---|
 | **Otro horario viernes y sábado** (interruptor; «Las noches de viernes y sábado baja más tarde») | Sonido › De noche, debajo de «Empieza a las» | `noche_finde` (0) |
-| **La noche empieza a las** (de las 20:00 a la 1:00, de media en media hora; 23:30 de fábrica) | Sonido › «Graves y madrugada…» › «Noches de viernes y sábado» (en gris con el interruptor apagado) | `noche_finde_desde`, `noche_finde_desde_min` (23 y 30) |
-| **La madrugada desde las** (de las 22 a las 6; las 2 de fábrica; nunca antes de que empiece la noche) | la misma tarjeta | `noche_finde_madrugada` (2) |
+| **Viernes y sábado empieza a las** (de las 20:00 a la 1:00, de media en media hora; 23:30 de fábrica) | Sonido › «Graves y madrugada…» › «Noches de viernes y sábado» (en gris con el interruptor apagado) | `noche_finde_desde`, `noche_finde_desde_min` (23 y 30) |
+| **…y la madrugada desde las** (de las 22 a las 6; las 2 de fábrica; nunca antes de que empiece la noche) | la misma tarjeta | `noche_finde_madrugada` (2) |
 | **Cuánto falta por medir** (texto: «Faltan 3 120 canciones por medir: unos 2 días con la rocola como va hoy.») | Sonido › «La biblioteca…» › «La medida» | (no tiene) |
 | **Medir canciones solo con la rocola callada** (interruptor; «El repaso espera a que nada suene; lo de la cola se mide siempre.») | la misma tarjeta | `medida_solo_callada` (0) |
 

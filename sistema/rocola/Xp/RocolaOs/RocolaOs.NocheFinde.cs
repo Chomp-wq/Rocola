@@ -6,7 +6,7 @@
 // noche_finde=0 (de fabrica) nada de esto cambia ni un bit.
 //   Lo que NO cambia: la bajada de una hora pareja en dB (NocheBajadaMs), el final (noche_hasta=, las 7), los graves, el corte, «Probar», los
 //   videos y Spotify: todos preguntan a EsDeNocheAhora/EsMadrugadaAhora (Form1.Sonido.cs), que ya ven el horario del dia que toca por dos
-//   enchufes: g235 (EsDeNoche, via RocolaOsNocheEnRango en RocolaOs.Noche2230.cs) y g710 (EsMadrugada, via RocolaOsMadrugadaDesde).
+//   enchufes: g235 (EsDeNoche, via RocolaOsNocheEnRango en RocolaOs.Noche2230.cs) y g770 (EsMadrugada, via RocolaOsMadrugadaDesde).
 //   El paso de un horario a otro cae a mediodia (de dia con cualquier hora de la ventana: la noche empieza de las 20:00 a la 1:00): no hay escalon;
 //   si el dueno puso a mano horas raras en el archivo (una noche que empieza antes de mediodia), el cambio de «es de noche» a «no lo es» va por el
 //   avance de siempre (sube en 20 s, baja en una hora), nunca de golpe (la prueba --prueba-noche-finde lo comprueba).
@@ -107,7 +107,7 @@ namespace Rocola
             rocolaOsNocheFindeMad = m;
         }
 
-        // g710 (EsMadrugada en Codigo/Form1.Sonido.cs): la hora desde la que es madrugada en 't'; la de siempre ('normal') salvo en una noche
+        // g770 (EsMadrugada en Codigo/Form1.Sonido.cs): la hora desde la que es madrugada en 't'; la de siempre ('normal') salvo en una noche
         // de viernes o sabado con el otro horario encendido. Sin Rocola OS, 'normal': XP tal cual.
         internal static int RocolaOsMadrugadaDesde(DateTime t, int normal)
         {
