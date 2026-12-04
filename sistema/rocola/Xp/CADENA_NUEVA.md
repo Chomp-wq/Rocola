@@ -546,7 +546,7 @@ que con `junta-8`).
   de semana que empieza a las 10:00), «es de noche» cambia a mediodía pero el volumen lo mueve el avance de siempre (`AvanzaAvance`: baja en una hora, sube en 20 s): la prueba simula 8 días
   segundo a segundo y el avance sube como mucho 0,028 % por segundo y baja como mucho 5 % por segundo (la rampa de 20 s), nunca de golpe.
 - **Ventana (Ctrl+F3 → Sonido):** en «De noche», debajo de «Empieza a las», el interruptor **«Otro horario viernes y sábado»** («Las noches de viernes y sábado baja más tarde (las
-  horas, en «Graves y madrugada…»).»); las dos horas, **«Viernes y sábado empieza a las»** (de las 20:00 a la 1:00 de media en media hora, el mismo tope que «Empieza a las» de entre semana) y
+  horas, en «Graves y madrugada…»).»); las dos horas, **«Viernes y sábado desde las»** (de las 20:00 a la 1:00 de media en media hora, el mismo tope que «Empieza a las» de entre semana) y
   **«…y la madrugada desde las»** (de las 22 a las 6, nunca antes de que empiece la noche: la sube sola como la de entre semana), en la hoja «Graves y madrugada…» (tarjeta «Noches de
   viernes y sábado»), en gris con el motivo mientras el interruptor está apagado. **Decisión:** las dos horas no van en la página porque con las tres filas nuevas «De noche» pedía
   665 px de 596 y la página se desplazaba (antes 435); con solo el interruptor la página queda en 511 px y la hoja en 408. La orden «ajuste» del buzón también las cambia (vale al momento).

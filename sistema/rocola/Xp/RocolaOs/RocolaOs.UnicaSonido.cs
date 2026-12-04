@@ -218,7 +218,7 @@ namespace Rocola
                     // (U2, 2-12-2026) las horas del otro horario de viernes y sabado (el interruptor esta en la pagina, junto a «Empieza a las»; con las dos filas en la
                     // pagina esta pedia 665 px de 596 y se desplazaba: aqui caben sin desplazar)
                     UnicaTarjeta.Nueva("NOCHES DE VIERNES Y SÁBADO", unicaNaranja, 0,
-                        UnicaFilas.Deslizador("Viernes y sábado empieza a las", "Con «Otro horario viernes y sábado» encendido.", 40, 50, () => UnicaFindeInicio(), v => { f.UnicaFindePonInicio(v); f.UnicaAhora(); },
+                        UnicaFilas.Deslizador("Viernes y sábado desde las", "Con «Otro horario viernes y sábado» encendido.", 40, 50, () => UnicaFindeInicio(), v => { f.UnicaFindePonInicio(v); f.UnicaAhora(); },
                             UnicaHora, fabrica: 47, clave: RocolaOsNocheHorario.ClaveDesdeMin, motivo: sinFinde),
                         UnicaFilas.Deslizador("…y la madrugada desde las", "Nunca antes de que empiece la noche.", 22, 30, () => Math.Max(UnicaFindeMadMin(), UnicaFindeMad()),
                             v => { f.UnicaFindePonMad(v); f.UnicaAhora(); }, v => (v % 24) + " h", fabrica: 26, clave: RocolaOsNocheHorario.ClaveMadrugada,
