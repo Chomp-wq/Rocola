@@ -327,3 +327,52 @@ que suena sí cambia.
 - Juntado con el marco: la B armada por `RocolaOsCadenaNueva` de verdad (este agente solo tenia el contrato, `2832875`), el relevo llamando a
   `Sigue` a tiempo, y que el marco quite su corte de noche en la B.
 - Con Spotify (llega a su ritmo: la primera lectura de 136 ms cabe en su colchon de unos 250 ms; no medido con Soloist).
+
+## 9. Corregir las bocinas con el celular (encargo D de sistema-49, 4-12-2026)
+
+Decisión del dueño del 3-12-2026 («La opción 2 sí me gusta»): corregir las bocinas con una grabación del celular. **Una curva FIJA** que entra en la
+curva del billar como un término más (`C = T + A + V + D`; D = la corrección del celular) y sustituye a la afinación de 8 bandas (A) cuando está
+guardada y encendida: mismo FIR de fase lineal, mismo tope (−9 a +3 dB) y misma caché de diseños (la huella lleva `;cel` + 8 hex). Nada mueve el volumen
+a media canción, ni IA, ni toca la cadena A. Sin corrección guardada (o apagada) la B sale **bit a bit** igual que antes (`--prueba-bocinas-celular`
+parte `billar` y la escena `bits` de la batería).
+
+### Qué toca la rocola (`RocolaOs.BocinasCelularSenal.cs`, 31,4 s, 44,1 kHz, mono por los dos canales, pico 0,18 = −14,9 dBFS)
+1,5 s de silencio; la **marca** (dos barridos lineales de 1,5 a 5 kHz de 0,3 s, a 1,5 y 2,1 s); la **escalera** (tres pitidos de 1 kHz a −18, −9 y 0 dB);
+el **barrido de subida** (seno exponencial de Farina, 40 Hz a 16 kHz en 10 s) y el **de bajada**; 3 s de silencio (cola de la nave). 10 s por barrido
+porque la energía crece con la duración (35 a 40 dB sobre el ruido de un bar); dos barridos (subida y bajada) porque se promedian y, sobre todo, se
+comparan: una ganancia que cambia con el tiempo da dos respuestas distintas, y un local no. El pico no recorta nada y la energía es la de la música.
+
+### Qué mide (`RocolaOs.BocinasCelularMide.cs`)
+ffmpeg lee cualquier formato (WAV, M4A, MP3, OGG, FLAC, 3GP, AMR…, `file:` por delante) a mono de 44,1 kHz. La **marca** se encuentra por correlación
+(FFT por bloques); el resto se coloca respecto a ella (no importa cuándo se puso a grabar). Deconvolución de Farina (división espectral regularizada)
+de cada barrido: la respuesta lineal queda antes que los armónicos (caen fuera de la ventana de −3 a +350 ms alrededor del pico). Potencia por **41
+nodos a 1/6 de octava, de 100 Hz a 10,16 kHz**; se promedian la subida y la bajada; la parte media (500 Hz a 2 kHz) queda en 0.
+Cada problema se avisa en palabras sencillas, con lo que hay que hacer: **ganancia automática** (la escalera no queda a 9 dB entre pitidos, el segundo
+barrido de la marca sale a otro nivel o la subida y la bajada difieren más de `DiferenciaMaxDb`); **quitaruido** (el silencio del principio y del final llega
+como ceros exactos o muy por debajo del resto); **saturada** (muestras en el techo); **cortada** (dura menos que la señal, falta la bajada);
+**sin marca** (no se encuentran los dos pitidos); **ruido** (poca señal sobre el ruido en la banda); **muy corta**. Una grabación con un problema
+grave NO sirve (y dice cuál); con uno leve sirve y avisa.
+
+### La curva (`RocolaOs.BocinasCelularCurva.cs`)
+Solo entre 100 Hz y 10 kHz (con media curva de coseno de 3 nodos en las orillas: 0 en los dos nodos de cada extremo); la voz (500 Hz a 2 kHz) queda
+en 0. Respuesta de cada lugar menos la curva objetivo (con la inclinación del dueño), promediada entre lugares. **Corta** con zona muerta de 1 dB al 70 %
+(80 % con tres lugares o más), hasta 8 dB; **sube** poco: zona muerta de 2 dB al 50 %, hasta 2,5 dB, y NUNCA un hueco estrecho (más de 3 dB bajo sus
+vecinos en 1/6 de octava: una cancelación no se arregla subiendo); donde los lugares no se parecen (desviación de más de 4 dB) corta a la mitad y no sube;
+con poca señal sobre el ruido (8 a 16 dB) la corrección se desvanece a 0. Se guarda como `bocinas_celular_curva=FECHA|LUGARES|41 números` en
+`rocola_os.txt` y `bocinas_celular_usar` (encendida de fábrica); lo que no vale (40 números, 90 dB, fecha rara) no se acepta.
+
+### La hoja (Ctrl+F3 → Billar → «Corregir las bocinas con el celular…», `RocolaOs.BocinasCelularHoja.cs`)
+1 **Tocar el barrido** (instrucciones: RecForge II, WAV, 48 kHz, fuente sin procesar, 2 o 3 lugares; se puede parar; dice cuánto va). 2 **Leer las
+grabaciones** de la memoria USB (solo se lee; hilo de fondo a nice 19; dice por cada grabación si sirve o qué le pasó). 3 **Lo que se midió**: la
+gráfica (cada lugar, el promedio, lo que se busca y la corrección) y cuánto baja y sube. 4 **Decidir de oído**: «Escuchar con la corrección» /
+«sin ella» (cambio en una rampa de 0,3 s, sin escalones, como el mezclador de la noche; no se guarda; se apaga a los 10 min o al salir), «Quedarme con
+la corrección», el interruptor «Usar la corrección de las bocinas» y «Quitar la corrección guardada». Con la ventana cerrada ni el barrido ni la
+comparación siguen. Todo queda en la bitácora (`[bocinas_celular]`).
+
+### Pruebas
+`rocola-xp --prueba-bocinas-celular` (partes `senal decon suaviza curva billar grabaciones fallos escucha guarda`) y `Pruebas/RocolaOs/bocinas-celular/prueba.sh`
+(`orden guarda hoja bits`). Con un local inventado (modos de 140 y 260 Hz, un hueco estrecho a 2,5 kHz, un déficit ancho a 4,2 kHz, un hueco por lugar,
+cola de sala, ruido de bar) y un micrófono de celular inventado (sin grave, +2 dB sobre 6 kHz): la respuesta que sale está a 0,03 dB de la verdadera sin
+ruido y a 0,06 a 0,10 dB con ruido de bar y en WAV, M4A, MP3, OGG, FLAC y 3GP; la corrección de tres lugares es igual a la que da la respuesta verdadera.
+**Lo que NO se sabe sin el bar:** cómo mide el Poco X8 Pro Max (su micrófono y su respuesta por debajo de 100 Hz y encima de 10 kHz), si RecForge II
+trae de verdad la fuente sin procesar, la sala real (sus modos cambian con la gente y la temperatura), el SU-1 puesto y si la rocola suena mejor de oído.

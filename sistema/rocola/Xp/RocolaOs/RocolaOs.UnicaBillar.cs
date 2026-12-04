@@ -28,10 +28,10 @@ namespace Rocola
             {
                 Id = "billar", Nombre = "Billar", Orden = 30, Color = Color.FromArgb(120, 190, 255),
                 Subtitulo = "Para las bocinas repartidas del billar: en mono y sin el grave hondo.",
-                Hojas = new[] { "afinar" },
+                Hojas = new[] { "afinar", "bocinas" },   // (D) la hoja «bocinas»: corregir las bocinas con el celular (RocolaOs.BocinasCelularHoja.cs)
                 Tarjetas = (f, u, p) => f.UnicaBillarTarjetas(u),
-                Hoja = (f, u, n) => n == "afinar" ? f.UnicaBillarHojaAfinar(u) : null,
-                AlCerrar = f => f.RocolaOsBillar2ParaBandas(),   // (el toque de las bandas no sigue con la ventana cerrada)
+                Hoja = (f, u, n) => n == "afinar" ? f.UnicaBillarHojaAfinar(u) : n == "bocinas" ? f.UnicaBillarHojaBocinas(u) : null,   // (D)
+                AlCerrar = f => { f.RocolaOsBillar2ParaBandas(); f.RocolaOsBocinasPara(); RocolaOsBocinasEscucha.Termina(); },   // (D) ni el barrido ni la comparacion siguen con la ventana cerrada
             });
         }
 
@@ -58,7 +58,8 @@ namespace Rocola
                     UnicaFilas.Deslizador("Cuánto bajo virtual", null, (int)RocolaOsBillar2Bajo.MezclaMinDb, (int)RocolaOsBillar2Bajo.MezclaMaxDb,
                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().BajoVirtualDb), v => UnicaBillarPon(RocolaOsBillar2.KBajoDb, v.ToString(CultureInfo.InvariantCulture)),
                         v => UnicaMen(v, "dB"), fabrica: (int)RocolaOsBillar2Bajo.MezclaDeFabricaDb, clave: RocolaOsBillar2.KBajoDb, motivo: sinBajo),
-                    UnicaFilas.Botones(UnicaFilas.Boton("Afinar con el celular…", () => u.Abre("afinar"))),
+                    UnicaFilas.Botones(UnicaFilas.Boton("Afinar con el celular…", () => u.Abre("afinar")),
+                        UnicaFilas.Boton("Corregir las bocinas con el celular…", () => u.Abre("bocinas"))),   // (D)
                     UnicaFilas.Texto(() => "El ecualizador guarda una memoria aparte para el billar (Sonido › Ecualizador).")),
                 UnicaTarjeta.Nueva("LA CURVA DEL BILLAR", cCurva, 1,
                     UnicaFilas.Pieza(150, ancho =>

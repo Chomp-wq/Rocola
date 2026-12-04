@@ -87,7 +87,11 @@ namespace Rocola
             return a;
         }
         // LOS PARAMETROS DE AHORA (sin la noche: la pone quien arma)
-        internal static RocolaOsBillar2Params ParamsDeAjustes()
+        // (D, 4-12-2026) modo: 0 = para sonar (con la correccion del celular que vale ahora: la guardada y encendida, o la que el dueno esta oyendo en
+        // «Escuchar con o sin la correccion»), 1 = para MEDIR (solo la guardada: lo que se mide de cada cancion no debe cambiar con lo que se esta
+        // comparando), 2 = sin la correccion del celular (con la afinacion de 8 bandas si esta puesta: lo de antes)
+        internal static RocolaOsBillar2Params ParamsDeAjustes() { return ParamsDeAjustes(0); }
+        internal static RocolaOsBillar2Params ParamsDeAjustes(int modo)
         {
             RocolaOsBillar2Params p = new RocolaOsBillar2Params();
             int hz = RocolaOs.AjusteEntero(KPasoAlto);
@@ -96,6 +100,9 @@ namespace Rocola
             p.ClaridadMenos = LeeDecimal(KClaridadGraves, RocolaOsBillar2Curva.ClaridadMenosDeFabrica, 0, RocolaOsBillar2Curva.ClaridadMenosMax);
             p.ClaridadMas = LeeDecimal(KClaridadAgudos, RocolaOsBillar2Curva.ClaridadMasDeFabrica, 0, RocolaOsBillar2Curva.ClaridadMasMax);
             p.Afinacion = RocolaOs.AjusteSiNo(KAfinacion) ? AfinacionDeAjustes().Correccion() : null;
+            // (D) la correccion del celular sustituye a la afinacion de 8 bandas (las dos a la vez, nunca)
+            double[] celular = modo == 2 ? null : (modo == 1 ? RocolaOsBocinasCelular.Guardada() : RocolaOsBocinasCelular.Vigente());
+            if (celular != null) { p.Celular = celular; p.Afinacion = null; }
             p.BajoVirtual = RocolaOs.AjusteSiNo(KBajo);
             p.BajoModo = RocolaOsBillar2Bajo.ModoDe(RocolaOs.Ajuste(KBajoModo));
             int db = RocolaOs.AjusteEntero(KBajoDb);
@@ -103,7 +110,7 @@ namespace Rocola
             return p;
         }
         // LA HUELLA DE AHORA (la de la medida: si cambia, la medida de la salida de una cancion ya no vale)
-        internal static string Huella() { return ParamsDeAjustes().Huella(); }
+        internal static string Huella() { return ParamsDeAjustes(1).Huella(); }   // (D) la de la medida: solo con la correccion GUARDADA
 
         // EL DISENO DE FONDO (al arrancar y al cambiar un ajuste): asi quien arma la cadena casi siempre lo encuentra hecho
         private static int precalentando;
@@ -112,7 +119,7 @@ namespace Rocola
             if (Interlocked.Exchange(ref precalentando, 1) == 1) return;
             try
             {
-                RocolaOsBillar2Params p = ParamsDeAjustes(), m = p.Copia();
+                RocolaOsBillar2Params p = ParamsDeAjustes(), m = ParamsDeAjustes(1);   // (D) el de medir va con la correccion guardada (sin la que se esta oyendo)
                 p.NocheHz = Form1.NocheCorteHz();   // (el de sonar; el de medir va sin noche: si el corte de noche no pasa del paso alto, es el mismo)
                 RocolaOs.Hilo("billar2-diseno", delegate
                 {
@@ -157,7 +164,7 @@ namespace Rocola
         private static NAudio.Wave.ISampleProvider RocolaOsBillar2ArmaB(RocolaOsReceta r, NAudio.Wave.ISampleProvider entrada)
         {
             if (r == null || entrada == null) return null;
-            RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes();
+            RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes(r.Midiendo ? 1 : 0);   // (D) midiendo, solo la correccion guardada
             p.NocheHz = r.Midiendo ? 0 : NocheCorteHz();
             RocolaOsBillar2Diseno d = RocolaOsBillar2Diseno.Para(entrada.WaveFormat.SampleRate, p);
             return r.Anota(new RocolaOsBillar2Tramo(entrada, d, false, r.Midiendo ? null : (Func<double>)RocolaOsBillar2MezclaNoche, r.Midiendo ? null : (Func<double>)RocolaOsBillar2GravesNoche));   // (la medida, de dia: sin lo de noche)
@@ -171,7 +178,7 @@ namespace Rocola
             if (src == null) return null;
             try
             {
-                RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes();
+                RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes(paraMedir ? 1 : 0);
                 p.NocheHz = NocheCorteHz();
                 RocolaOsBillar2Diseno d = RocolaOsBillar2Diseno.Para(src.WaveFormat.SampleRate, p);
                 return new RocolaOsBillar2Tramo(src, d, voltearDerecho, paraMedir ? null : (Func<double>)RocolaOsBillar2MezclaNoche, paraMedir ? null : (Func<double>)RocolaOsBillar2GravesNoche);

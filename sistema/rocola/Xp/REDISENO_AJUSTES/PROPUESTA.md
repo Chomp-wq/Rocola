@@ -178,3 +178,16 @@ En la sección Equipo (`RocolaOs.UnicaEquipo.cs`, `RocolaOs.UnicaEquipoHora.cs`)
 | Equipo › El sistema › ACTUALIZACIONES | «Instalar las actualizaciones de madrugada» (`actualiza_madrugada`; `actualiza_desde` 4 y `actualiza_hasta` 9 solo en `rocola_os.txt`) y el aviso «Hay un sistema nuevo esperando» | `RocolaOs.ActualizaMadrugada.cs` |
 
 (La sección «Actualizaciones» de la fase 2 del encargo E recogerá el interruptor y el aviso de la tarjeta ACTUALIZACIONES de «El sistema».)
+
+### Billar: «Corregir las bocinas con el celular…» (4-12-2026, encargo D de sistema-49)
+
+Hoja interior nueva de la sección Billar (`RocolaOs.BocinasCelularHoja.cs`; la tarjeta MODO BILLAR tiene ahora dos botones: «Afinar con el celular…» y «Corregir las bocinas con el celular…»).
+
+| Dónde | Qué | Cómo |
+|---|---|---|
+| Billar › Corregir las bocinas › 1 TOCAR EL BARRIDO | «Tocar el barrido» / «Parar el barrido» (31 s, mono, rocola callada) | `RocolaOsBocinasToca` / `RocolaOsBocinasPara` por la salida nueva |
+| … › 2 LEER LAS GRABACIONES | «Leer las grabaciones de la memoria USB» (solo lee), «Olvidar lo leído» | `RocolaOsBocinasCelular.LeeLaUsb` (hilo de fondo) |
+| … › 3 LO QUE SE MIDIÓ | gráfica (cada lugar, promedio, objetivo, corrección) | `BocinasGrafica` |
+| … › 4 DECIDIR DE OÍDO | «Escuchar con la corrección» / «sin ella», «Dejar de comparar», «Quedarme con la corrección», «Usar la corrección de las bocinas», «Quitar la corrección guardada» | `RocolaOsBocinasEscucha`; claves `bocinas_celular_curva`, `bocinas_celular_usar` |
+
+La corrección sustituye a la afinación de 8 bandas mientras esté guardada y encendida; la hoja «Afinar con el celular» sigue como estaba.
