@@ -124,7 +124,7 @@ namespace Rocola
             w.Baja(f, Moneda); w.Pasa(40);                // sin soltar y sin que el estado cambie (el nucleo lo cree abajo)
             w.Baja(f, Moneda);                            // el nucleo mando otra vez valor 1: entonces el vio un soltar que nosotros no
             Si("moneda apretada con la anterior sin soltar: se entrega como nueva y acredita (8 creditos)", w.Bajadas(Moneda) == 2 && w.Creditos == 8);
-            Si("  y se apunta «se perdio un soltar»", w.Dice("se perdio un soltar"));
+            Si("  y se apunta «se perdio un soltar», con el soltar que falto entregado antes y el renglon del pulso anterior", w.Dice("se perdio un soltar") && w.Subidas(Moneda) == 1 && w.Dice("el soltar no llego"));
 
             // (c) pulsos de 20 ms seguidos: todos acreditan, cada uno con su duracion
             w = new Mundo(); f = w.Aparato("/dev/input/event0", true);
