@@ -64,11 +64,12 @@ namespace Rocola
         internal static Func<long> RelojPrueba;      // (las pruebas: el reloj en ms)
         internal static long Ahora() { Func<long> r = RelojPrueba; return r != null ? r() : Environment.TickCount64; }
 
-        // el estado de verdad: true = Spotify puede tocar y contestar. Sin Rocola OS o con Spotify apagado: true (no hay nada de Spotify que apagar)
+        // el estado de verdad: true = Spotify puede tocar y contestar
         internal static bool Crudo()
         {
             bool? f = DisponiblePrueba; if (f.HasValue) return f.Value;
-            if (!RocolaOs.Activo || !RocolaOsSpotify.Encendido) return true;
+            // sin Rocola OS, con el modo apagado o SIN la llave de la API (la rocola sin Spotify configurado: no hay tarjetas de Spotify que apagar) no hay nada que avisar
+            if (!RocolaOs.Activo || !RocolaOsSpotify.Encendido || !RocolaOsSpotifyCatalogoApi.HayLlave) return true;
             string motivo;
             if (!RocolaOsSpotify.PuedePedir(out motivo)) return false;
             return !(RocolaOsSpotifyCatalogoApi.SinRed || RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.Rechazada);

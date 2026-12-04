@@ -101,6 +101,7 @@ namespace Rocola
             }
             x = CtrlDot(g, suave, ajuste, copia, medio, x, cy, d, RocolaOsParedRojo);
             CtrlTxt(g, suave, ajuste, copia, medio, rocolaOsParedLetra, texto, x + gap, cy, RocolaOsParedTexto);
+            RocolaOsParedAviso(g, ajuste, copia, medio, w, h, rocolaOsParedLetra, cy, caps.Right);   // (4-12-2026, SV) con Spotify no disponible, la pastilla «Spotify no disponible» a la derecha
             return true;
         }
 

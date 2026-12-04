@@ -1,0 +1,280 @@
+// LO QUE EL CLIENTE VE DE SPOTIFY, EN PANTALLA (encargo SV, 4-12-2026; la logica esta en RocolaOs.SpotifyVista.cs; la maqueta aprobada, en
+// OBRA_49/maquetas/spotify/). Decision del dueno: los avisos dicen solo «Spotify no disponible» o «Spotify no disponible ahora».
+//
+// (A) SPOTIFY NO DISPONIBLE (RocolaOsSpDisp.Disponible: el nucleo no puede pedir, o la API sin red, frenada o con la llave rechazada; con un margen de
+//     2 s para apagarse y para encenderse). En el buscador: las tarjetas de Spotify se ven tenues EN SU SITIO (con su marca verde), arriba dice
+//     «Spotify no disponible ahora» donde iba «N resultados», las flechas las saltan y un clic o un PONER solo avisa «Spotify no disponible» (sin tomar
+//     el turno ni cobrar: el credito no se toca). En una pared de un artista de Spotify y en el disco dorado: sus casillas de Spotify tenues, las
+//     flechas las saltan y en la franja del letrero una pastilla «Spotify no disponible». Las tuyas, normales. Al volver, se aclaran con un fundido corto
+//     y nada se mueve (la tenuidad es un alfa por cuadro: no se rehace ninguna imagen salvo la marca de las tarjetas).
+// (B) «CARGANDO DE SPOTIFY…»: el anillo y el texto a la derecha del nombre del artista de lo que suena (la franja de abajo y el panel «AHORA SUENA»
+//     del reposo), solo con una de Spotify de verdad (nunca con una tuya, tampoco con la tuya que suena desde Spotify por calidad: su ruta es la de tu MP3)
+//     que lleva mas de 0,7 s sin sonar; se queda al menos 1 s y se va con el primer sonido. Un reloj de 125 ms lo mueve solo mientras hace falta.
+//
+// Ganchos (Codigo/): g850 TextoCuenta (BuscadorPortadasGpu.cs: el aviso de arriba), g851 MoveInPage (Form1.Biblioteca.cs: la pared salta lo tenue),
+// g852 LlenaCartas (BuscadorPortadasGpu.cs: el alfa de la tarjeta), g853 MoveSelNuevo (BuscadorPortadasGpu.cs: las flechas saltan lo tenue),
+// g854 BuildGpuGrid (Form1.Pared.cs: el alfa de la casilla), g855 DrawCtrlOverlay (Form1.Video.cs: el anillo de la franja), g856 y g857
+// RenderIdlePanelEn y BuildIdlePanel (EstadoReposoGpu.cs: el anillo del reposo y su firma), g858 DibujaCartaNueva (BuscadorPortadasGpu.cs: la marca).
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Threading;
+using Rocola.Nativo;
+using SkiaSharp;
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+        // ¿una tarjeta del buscador es de Spotify (y no tuya)? Las casillas «BUSCANDO EN SPOTIFY» no (no tienen disco)
+        private static bool RocolaOsEsSpotifyItem(SearchItem it)
+        {
+            if (it == null) return false;
+            if (it.AlbumRef != null && RocolaOsEsSpotify(it.AlbumRef)) return true;
+            return it.Kind == 2 && it.TrackRef != null && RocolaOsEsSpotify(it.TrackRef);
+        }
+        // lo que se ve de una tarjeta o casilla de Spotify (1 = entera). Sin Rocola OS o con Spotify bien, 1
+        private static float RocolaOsAlfaSpotify(bool esSpotify)
+        {
+            if (!esSpotify || !RocolaOs.Activo) return 1f;
+            return RocolaOsSpDisp.Alfa;
+        }
+
+        // g850 (BuscadorPortadasGpu.cs, TextoCuenta): arriba, donde iba «N resultados», el aviso de que Spotify no esta disponible
+        private static string RocolaOsAvisoCuenta(string deXp)
+        {
+            if (!RocolaOs.Activo) return deXp;
+            return RocolaOsSpDisp.Disponible ? deXp : RocolaOsSpDisp.Aviso;
+        }
+
+        // g852 (BuscadorPortadasGpu.cs, LlenaCartas): el alfa de la tarjeta (se multiplica con el de su entrada); ademas, si lo disponible cambio,
+        // la imagen de las tarjetas se rehace una vez (la marca de Spotify solo va con Spotify no disponible)
+        private static float RocolaOsCartaAlfa(SearchItem it, SearchOverlay so)
+        {
+            if (!RocolaOs.Activo) return 1f;
+            float a = RocolaOsSpDisp.Alfa;
+            int v = RocolaOsSpDisp.Margen.Version;
+            if (so != null && so.RocolaOsDispVer != v) { so.RocolaOsDispVer = v; so.DatosVer++; }
+            return RocolaOsEsSpotifyItem(it) ? a : 1f;
+        }
+        private partial class SearchOverlay { internal int RocolaOsDispVer; }
+
+        // g853 (BuscadorPortadasGpu.cs, MoveSelNuevo): las flechas saltan las tarjetas de Spotify que estan tenues (no se pueden pedir)
+        private static int RocolaOsSaltaCartas(List<SearchItem> res, int sel, int antes, int dx, int dy, int n)
+        {
+            if (!RocolaOs.Activo || res == null || sel == antes || sel < 0 || sel >= res.Count || RocolaOsSpDisp.Disponible) return sel;
+            if (!RocolaOsEsSpotifyItem(res[sel])) return sel;
+            int paso = dy != 0 ? 2 * Math.Sign(dy) : (dx != 0 ? Math.Sign(dx) : 1);
+            for (int k = sel + paso; k >= 0 && k < n && k < res.Count; k += paso)
+                if (!RocolaOsEsSpotifyItem(res[k])) return k;
+            return antes;   // (no hay otra en esa direccion: se queda donde estaba)
+        }
+
+        // g858 (BuscadorPortadasGpu.cs, DibujaCartaNueva): la marca verde de Spotify arriba a la derecha de la tarjeta, solo con Spotify no disponible
+        private static void RocolaOsCartaMarca(SKCanvas g, bool copia, bool medio, SearchItem it, Rectangle cr, float s)
+        {
+            if (!RocolaOs.Activo || RocolaOsSpDisp.Disponible || !RocolaOsEsSpotifyItem(it)) return;
+            float d = Math.Max(10f, 14f * s);
+            RocolaOsIconoSpotify(g, cr.Right - 10f * s - d / 2f, cr.Y + 12f * s + d / 2f, d / 2f, copia, medio);
+        }
+
+        // ================================================================== LA PARED (de un artista de Spotify, el disco dorado)
+        // ¿la casilla de esta pared se ve tenue? Solo en las paredes del buscador (las de verdad no tienen nada que apagar) y solo las de Spotify
+        private static bool RocolaOsParedApagable(Album a)
+        {
+            if (!RocolaOs.Activo || a == null || !RocolaOsEsSpotify(a)) return false;
+            Form1 f = RocolaOs.LaRocola;
+            return f != null && RocolaOsParedSinLetras(f.currentLetter);
+        }
+        // g854 (Form1.Pared.cs, BuildGpuGrid): el alfa de la casilla
+        private static float RocolaOsParedAlfa(Album a) { return RocolaOsParedApagable(a) ? RocolaOsSpDisp.Alfa : 1f; }
+        // g851 (Form1.Biblioteca.cs, MoveInPage): las flechas saltan las casillas tenues de la pared (no se pueden abrir); si no hay otra, se queda
+        private int RocolaOsSaltaPared(int local, int cnt, int delta)
+        {
+            if (!RocolaOs.Activo || delta == 0 || cnt <= 1 || RocolaOsSpDisp.Disponible) return local;
+            try
+            {
+                List<Album> lista = CurrentList();
+                int ini = page * PageSize;
+                int antes = selAlbumIndex - ini;
+                if (antes < 0 || antes >= cnt) antes = 0;
+                int paso = delta > 0 ? 1 : -1;
+                int k = local;
+                for (int i = 0; i < cnt; i++)
+                {
+                    int ix = ini + k;
+                    if (ix >= 0 && ix < lista.Count && !RocolaOsParedApagable(lista[ix])) return k;
+                    k = (((k + paso) % cnt) + cnt) % cnt;
+                }
+                return antes;
+            }
+            catch { return local; }
+        }
+        // la pastilla «Spotify no disponible» del letrero de la pared (RocolaOsParedLetrero): a la derecha, ambar; si no cabe, no sale
+        private static void RocolaOsParedAviso(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, int w, int h, Rocola.Nativo.Letra f, float cy, float finCapsula)
+        {
+            if (!RocolaOs.Activo || RocolaOsSpDisp.Disponible) return;
+            string t = RocolaOsSpDisp.AvisoCorto;
+            SizeF sz = TextoGdiPlus.Mide(t, f, ajuste, new SizeF(0, 0), null);
+            float padX = h * 0.34f, alto = Math.Min(h - 6f, Math.Max(sz.Height, h * 0.34f) + h * 0.22f), ico = alto * 0.5f;
+            float ancho = padX * 2f + ico + h * 0.14f + sz.Width;
+            float x = w - ancho - h * 0.3f;
+            if (x < finCapsula + h * 0.3f) return;
+            RectangleF caps = new RectangleF(x, cy - alto / 2f, ancho, alto);
+            using (SKPath pc = Redondeado(caps, alto / 2f))
+            using (SKPaint fondo = new SKPaint { Color = Color.FromArgb(120, 70, 46, 8).Sk() })
+            using (SKPaint filo = new SKPaint { Color = Color.FromArgb(170, 224, 168, 70).Sk(), StrokeWidth = 1.2f })
+            {
+                Pixel.Rellena(g, pc, fondo, true, medio, copia);
+                Pixel.Traza(g, pc, filo, true, medio, copia);
+            }
+            Color ambar = Color.FromArgb(255, 226, 150);
+            // el triangulo de aviso
+            float tx = x + padX, ty = cy - ico / 2f;
+            using (SKPath tri = new SKPath())
+            using (SKPaint lin = new SKPaint { Color = ambar.Sk(), StrokeWidth = Math.Max(1.2f, ico * 0.12f) })
+            {
+                tri.MoveTo(tx + ico / 2f, ty); tri.LineTo(tx + ico, ty + ico * 0.9f); tri.LineTo(tx, ty + ico * 0.9f); tri.Close();
+                Pixel.Traza(g, tri, lin, true, medio, copia);
+                Pixel.Linea(g, tx + ico / 2f, ty + ico * 0.32f, tx + ico / 2f, ty + ico * 0.58f, lin, true, medio, copia);
+                Pixel.Linea(g, tx + ico / 2f, ty + ico * 0.72f, tx + ico / 2f, ty + ico * 0.74f, lin, true, medio, copia);
+            }
+            CtrlTxt(g, true, ajuste, copia, medio, f, t, tx + ico + h * 0.14f, (int)cy, ambar);
+        }
+        // (el letrero se rehace cuando Spotify cambia: se avisa a la barra una vez por cambio; lo llama el latido del catalogo y el reloj de abajo)
+        private int rocolaOsParedAvisoVer = -1;
+        private void RocolaOsParedAvisoAlDia()
+        {
+            bool disp = RocolaOsSpDisp.Disponible;   // (pone al dia el margen)
+            int v = RocolaOsSpDisp.Margen.Version;
+            if (v == rocolaOsParedAvisoVer) return;
+            rocolaOsParedAvisoVer = v;
+            try { if (letterBar != null) letterBar.Invalidate(); Invalidate(); } catch { }
+        }
+
+        // ================================================================== «CARGANDO DE SPOTIFY…»
+        private readonly RocolaOsSpotifyCargando rocolaOsCargando = new RocolaOsSpotifyCargando();
+        private object rocolaOsCargandoItem; private string rocolaOsCargandoUri; private int rocolaOsCargandoCuadro = -2; private bool rocolaOsCargandoVio;
+        private Timer rocolaOsCargandoReloj; private int rocolaOsCargandoOcioso; private readonly object rocolaOsCargandoCj = new object();
+        // lo pide quien sabe que va a sonar una de Spotify (la fuente al abrirse, el latido): arma el reloj de 125 ms si no corre (hilo cualquiera)
+        internal void RocolaOsCargandoArma()
+        {
+            if (!RocolaOs.Activo) return;
+            lock (rocolaOsCargandoCj)
+            {
+                rocolaOsCargandoOcioso = 0;
+                if (rocolaOsCargandoReloj == null) rocolaOsCargandoReloj = new Timer(RocolaOsCargandoPulso, null, 125, 125);
+                else rocolaOsCargandoReloj.Change(125, 125);
+            }
+        }
+        private void RocolaOsCargandoPulso(object _)
+        {
+            Form1 f = RocolaOs.LaRocola;
+            if (f == null) return;
+            RocolaOs.Encarga("spotify:cargando", delegate { f.RocolaOsCargandoTick(); });
+        }
+        // cada 125 ms mientras hace falta (hilo de la pantalla); tambien lo llama el latido
+        internal void RocolaOsCargandoTick()
+        {
+            if (!RocolaOs.Activo) return;
+            PlayItem np = nowPlaying;
+            bool propia = np != null && !np.IsVideo && np.Song != null && RocolaOsSpotify.Encendido && RocolaOsSpotify.EsUriDeCancion(np.Song.Path);
+            string uri = propia ? np.Song.Path : null;
+            if (!ReferenceEquals(np, rocolaOsCargandoItem))
+            {
+                if (rocolaOsCargandoUri != null) RocolaOsSpotifySono.Olvida(rocolaOsCargandoUri);   // la anterior ya acabo: que su «ya sono» no valga para otra vez que se pida
+                rocolaOsCargandoItem = np; rocolaOsCargandoUri = uri;
+            }
+            bool sono = propia && RocolaOsSpotifySono.Sono(uri);
+            long ahora = RocolaOsSpDisp.Ahora();
+            bool v = rocolaOsCargando.Actualiza(ahora, np, propia, sono);
+            int c = v ? RocolaOsSpotifyCargando.Cuadro(ahora) : -1;
+            if (v != rocolaOsCargandoVio || c != rocolaOsCargandoCuadro)
+            {
+                rocolaOsCargandoVio = v; rocolaOsCargandoCuadro = c;
+                uiBotLastSig = SigNada;        // la franja de abajo se rehace en el siguiente cuadro
+                CambioElPanelDeReposo();       // y el panel del reposo (su firma lleva el cuadro: g857)
+            }
+            RocolaOsParedAvisoAlDia();
+            // sin una de Spotify a la vista ni «Cargando» saliendo, el reloj se aparta tras 2,5 s
+            if (propia && !sono || v) { rocolaOsCargandoOcioso = 0; return; }
+            if (++rocolaOsCargandoOcioso >= 20)
+                lock (rocolaOsCargandoCj) { if (rocolaOsCargandoReloj != null) rocolaOsCargandoReloj.Change(Timeout.Infinite, Timeout.Infinite); }
+        }
+        internal bool RocolaOsCargandoSale { get { return RocolaOs.Activo && rocolaOsCargando.Visible; } }
+
+        private static Rocola.Nativo.Letra rocolaOsCargandoLetra; private static int rocolaOsCargandoLetraPx = -1;
+        private static Rocola.Nativo.Letra RocolaOsCargandoFuente(int px)
+        {
+            if (rocolaOsCargandoLetra == null || rocolaOsCargandoLetraPx != px)
+            {
+                if (rocolaOsCargandoLetra != null) rocolaOsCargandoLetra.Dispose();
+                rocolaOsCargandoLetra = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), px, false);
+                rocolaOsCargandoLetraPx = px;
+            }
+            return rocolaOsCargandoLetra;
+        }
+        // el anillo (como el de la tarjeta de carga del buscador: una pista tenue y un arco que gira) y «Cargando de Spotify…», con la letra en x y el centro en cy;
+        // devuelve donde acaba (para saber si cabe, se mide antes con limite)
+        private static void RocolaOsCargandoDibuja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, float x, float cy, int px, float limite, Color tinta)
+        {
+            Rocola.Nativo.Letra f = RocolaOsCargandoFuente(px);
+            const string texto = "Cargando de Spotify…";
+            float d = px * 0.95f, gap = px * 0.45f, w = TextoGdiPlus.Mide(texto, f, ajuste, SizeF.Empty, null).Width;
+            if (x + d + gap + w > limite) return;
+            float grueso = Math.Max(1.6f, d * 0.14f), rad = (d - grueso) / 2f, cx = x + d / 2f;
+            SKRect ov = new SKRect(cx - rad, cy - rad, cx + rad, cy + rad);
+            float giro = RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()) * 45f;
+            using (SKPaint pista = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = grueso, Color = Color.FromArgb(70, tinta).Sk() })
+            using (SKPaint arco = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = grueso, StrokeCap = SKStrokeCap.Round, Color = tinta.Sk() })
+            {
+                g.DrawOval(ov, pista);
+                g.DrawArc(ov, -90f + giro, 100f, false, arco);
+            }
+            FormatoTexto fmt = new FormatoTexto(); fmt.Vertical = Alinea.Centro; fmt.Banderas = BanderasTexto.SinPartir;
+            float h = f.AltoRenglon;
+            using (SKPaint pincel = new SKPaint { Color = tinta.Sk() })
+                TextoGdiPlus.Escribe(g, texto, f, ajuste, pincel, new RectangleF(x + d + gap, cy - h, w + 4f, 2f * h), fmt, copia, medio);
+        }
+        // g855 (Form1.Video.cs, DrawCtrlOverlay): al dibujar la capsula de los creditos de la franja (una vez por imagen, en cualquiera de las dos disposiciones), a la
+        // derecha del renglon del artista (su nombre, la pastilla del genero y el letrero), el «Cargando de Spotify…»
+        private static void RocolaOsCargandoFranja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, IVista c)
+        {
+            Form1 f = RocolaOs.LaRocola;
+            if (f == null || !f.RocolaOsCargandoSale || !ReferenceEquals(c, f.pastCred) || f.lblNow == null) return;
+            try
+            {
+                int baja = f.LetraLejosActiva() ? f.BajaArtistaLejos() : 0;
+                float x = f.FinRenglonArtista() + 16f;
+                int px = Math.Max(11, Math.Min(22, (int)(f.lblNow.Height * 0.62f)));
+                float cy = f.lblNow.Top + baja + f.lblNow.Height / 2f;
+                float limite = f.lblNowTop != null ? f.lblNowTop.Left + f.lblNowTop.Width : f.lblNow.Right + 300f;
+                RocolaOsCargandoDibuja(g, ajuste, copia, medio, x, cy, px, limite, Color.FromArgb(206, 220, 246));
+            }
+            catch { }
+        }
+        // g856 (EstadoReposoGpu.cs, RenderIdlePanelEn): en el panel «AHORA SUENA», a la derecha del artista y de su pastilla del genero
+        private static void RocolaOsCargandoReposo(SKCanvas g, AjusteLetra ajuste, int w, int h, ReposoGrande extra, string artist, Rocola.Nativo.Letra big, Rocola.Nativo.Letra normal, int tx, int tw)
+        {
+            Form1 f = RocolaOs.LaRocola;
+            if (f == null || !f.RocolaOsCargandoSale) return;
+            try
+            {
+                float titleH = Math.Min(90, h * .28f);
+                float artistY = extra != null ? 56f + big.AltoRenglon + 4f + 6f : 56f + titleH + 6f, hArt = normal.AltoRenglon + 2f;
+                float anchoArt = TextoGdiPlus.Mide(artist ?? "", normal, ajuste, SizeF.Empty, null).Width;
+                float x = tx + Math.Min(anchoArt, tw) + 16f;
+                if (extra != null && extra.GeneroCaja.Width > 0f && extra.GeneroCaja.Y < artistY + hArt) x = Math.Max(x, extra.GeneroCaja.Right + 14f);   // (la pastilla al lado)
+                int px = Math.Max(11, (int)(normal.AltoRenglon * 0.72f));
+                RocolaOsCargandoDibuja(g, ajuste, false, false, x, artistY + hArt / 2f, px, tx + tw, Color.FromArgb(206, 220, 246));
+            }
+            catch { }
+        }
+        // g857 (EstadoReposoGpu.cs, BuildIdlePanel): lo que cambia el panel del reposo entra a su firma
+        private static string RocolaOsCargandoSigReposo()
+        {
+            Form1 f = RocolaOs.LaRocola;
+            return f != null && f.RocolaOsCargandoSale ? "C" + RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()).ToString() : "";
+        }
+    }
+}

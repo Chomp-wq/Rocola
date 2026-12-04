@@ -210,6 +210,7 @@ namespace Rocola
                             Volatile.Write(ref p.SilencioAntesMs, (int)Math.Min(int.MaxValue, Interlocked.Read(ref cuadrosEntregados) * 1000 / Math.Max(1, hz)));
                             Volatile.Write(ref p.SuenaTrasMs, (int)Math.Min(int.MaxValue, Math.Max(0, ahora - inicioMs)));
                             subdesbAlSonar = a.Subdesbordes;
+                            RocolaOsSpotifySono.PrimerSonido(uri);   // (4-12-2026, SV) el primer sonido: «Cargando de Spotify…» se va
                         }
                         Interlocked.Add(ref cuadrosSonido, n);
                         ultimoSonidoMs = ahora;

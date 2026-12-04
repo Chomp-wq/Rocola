@@ -139,7 +139,7 @@ namespace Rocola
             sig.Append(w).Append('|').Append(h).Append('|').Append(nowPlaying.PathKey()).Append('|')
                 .Append(title).Append('|').Append(artist).Append('|').Append(queue.Count).Append('|').Append(acento.ToArgb());
             string time = TextoRelojReposoCache(reader);   // mismo formato de SuenaVivoGpu.cs, sin volver a formar cadenas por cuadro
-            sig.Append('|').Append(estadoTransparente).Append('|').Append(EstadoOpacoActivo).Append('|').Append(iaBadgeKind);
+            sig.Append('|').Append(estadoTransparente).Append('|').Append(EstadoOpacoActivo).Append('|').Append(iaBadgeKind).Append(RocolaOsCargandoSigReposo());   // ROCOLA OS g857: (XP) sig.Append('|').Append(estadoTransparente).Append('|').Append(EstadoOpacoActivo).Append('|').Append(iaBadgeKind); — el panel del reposo se rehace cuando sale o cambia el «Cargando de Spotify…» (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); sin el, la cadena vacia
             for (int i = 0; i < qt.Length; i++)
             {
                 queue[i].TituloArtista(out qt[i], out qa[i]);
@@ -381,7 +381,7 @@ namespace Rocola
                         }
                     }
                 }
-                progressStart = DrawIdleClock(g, ajuste, w, h, time);   // EN LINUX: con el lienzo y su modo de letra
+                RocolaOsCargandoReposo(g, ajuste, w, h, extra, artist, big, normal, tx, tw); progressStart = DrawIdleClock(g, ajuste, w, h, time);   // EN LINUX: con el lienzo y su modo de letra   // ROCOLA OS g856: (XP) progressStart = DrawIdleClock(g, ajuste, w, h, time);   // EN LINUX: con el lienzo y su modo de letra — «Cargando de Spotify…» en el panel AHORA SUENA del reposo, a la derecha del artista (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); sin el, nada se dibuja
                 string heading = "A CONTINUACION  /  " + count + (count == 1 ? " CANCION" : " CANCIONES");
                 TextoGdiPlus.Escribe(g, heading, small, ajuste, color, new RectangleF(split, 12, w - split - 24, 26 * scale), line, false, false);   // EN LINUX: g.DrawString
                 if (count == 0)

@@ -119,7 +119,8 @@ namespace Rocola
             get
             {
                 bool? f = SoloBibliotecaPrueba; if (f.HasValue) return f.Value;
-                return RocolaOsSpotifyCatalogoApi.SinRed || RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.Rechazada;
+                return RocolaOsSpotifyCatalogoApi.SinRed || RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.Rechazada
+                    || !RocolaOsSpDisp.Disponible;   // (4-12-2026, SV) y con Spotify no disponible (Soloist sordo o sin sesion), con su margen de 2 s: sugerir solo lo que se puede pedir
             }
         }
 

@@ -864,7 +864,7 @@ namespace Rocola
             }
 
             // ---------------- LA CASILLA DE LO ESCRITO ----------------
-            internal string TextoCuenta()
+            internal string TextoCuenta() { return RocolaOsAvisoCuenta(TextoCuentaDeXp()); }   internal string TextoCuentaDeXp()   // ROCOLA OS g850: (XP) internal string TextoCuenta() — con Spotify no disponible, arriba dice «Spotify no disponible ahora» donde iba «N resultados» (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); lo de XP sigue en TextoCuentaDeXp
             {
                 if (RocolaOsBuscando()) return "Buscando\u2026"; if (Results != null && Results.Count > 0 && Results[0] != null && Results[0].Kind == 3) return "";   // la de servicio no es un resultado   // ROCOLA OS g270: (XP) if (Results != null && Results.Count > 0 && Results[0] != null && Results[0].Kind == 3) return "";   // la de servicio no es un resultado — mientras se espera a Spotify la casilla dice «Buscando…» (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
                 int n;
@@ -1168,7 +1168,7 @@ namespace Rocola
                     if (rr.Width < 1 || rr.Height < 1) continue;
                     float e = Entrada(ahora - hornoDesde[j]);
                     buf[m].X0 = rr.Left; buf[m].Y0 = rr.Top; buf[m].X1 = rr.Right; buf[m].Y1 = rr.Bottom;
-                    buf[m].Alfa = e; buf[m].Dy = (1f - e) * sube;
+                    buf[m].Alfa = e * RocolaOsCartaAlfa(hornoItem[j], this); buf[m].Dy = (1f - e) * sube;   // ROCOLA OS g852: (XP) buf[m].Alfa = e; buf[m].Dy = (1f - e) * sube; — las tarjetas de Spotify se ven tenues, en su sitio, con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
                     m++;
                     if (FocusResults && hornoIndice0 + j == SelResult) elegida = e;
                 }
@@ -1197,7 +1197,7 @@ namespace Rocola
                 float s = rep.S;
                 Color v = Vivo(Accent);
                 // El fondo y el borde (en la elegida, el resplandor y el aro) y la sombra de la portada, horneados.
-                PegaQuieto(g, suave, copia, filtro, medio, sel ? QuietoCartaElegida : QuietoCarta, cr, v, v);   // EN LINUX: con el estado del lienzo
+                PegaQuieto(g, suave, copia, filtro, medio, sel ? QuietoCartaElegida : QuietoCarta, cr, v, v); RocolaOsCartaMarca(g, copia, medio, it, cr, s);   // EN LINUX: con el estado del lienzo   // ROCOLA OS g858: (XP) PegaQuieto(g, suave, copia, filtro, medio, sel ? QuietoCartaElegida : QuietoCarta, cr, v, v);   // EN LINUX: con el estado del lienzo — con Spotify no disponible, la marca verde de Spotify en las tarjetas de Spotify (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, nada
                 Rectangle cov = CajaPortadaCarta(cr, s);
                 string falta = DibujaPortadaCarta(g, suave, ajuste, copia, medio, it, cov, s);   // EN LINUX: con el estado del lienzo
                 int tx = cov.Right + Px(12, s), tw = cr.Right - Px(10, s) - tx;
@@ -1540,7 +1540,7 @@ namespace Rocola
                         int nf = fila + dy;
                         if (nf >= 0 && nf < FilasTotales()) sel = Math.Min(n - 1, nf * 2 + col);
                     }
-                    SelResult = sel;
+                    SelResult = RocolaOsSaltaCartas(Results, sel, SelResult, dx, dy, n);   // ROCOLA OS g853: (XP) SelResult = sel; — las flechas saltan las tarjetas de Spotify tenues (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, sel tal cual
                     AjustaScroll();
                     Invalidate();
                     return;
