@@ -378,3 +378,55 @@ Spotify» que parpadeaban con la llave rechazada). Lo que sí cambiaría lo que 
 (**401, 503 y 429 con el motor nuevo**, lo que estaba anotado como sin probar), `prohibido` y `llaverechazada` (C4), `discolargo` (C6), `portadacalla` (C3) y
 `paredrapida` (C1). Sin probar: nada con Spotify ni Soloist reales, ni en el A4 ni en el A10. Ojo: con la máquina muy cargada las teclas de `ROCOLA_PULSA`
 se atrasan y alguna pregunta sale con una letra menos («tem» y no «tema»): las escenas de fallos comparan la pregunta que dio el error con la que se repite.
+
+## 14. Las mejoras que eligió el dueño (2-12-2026, segunda obra, paquete S2): la memoria de «Lo mejor de» a 7 días y ocultar las explícitas
+
+De la lista de 13 cosas que cambian lo que se ve o se oye (`REVISION_MEJORAS_2026-12-02.md` §3) el dueño contestó «haz todo excepto el 12». Aquí van el **2** y el **9**.
+Archivos: `RocolaOs.SpotifyCatalogoMemoria.cs`, `RocolaOs.SpotifyCatalogoApi.cs`, `RocolaOs.SpotifyCatalogo.cs`, `RocolaOs.DiscoDorado.cs`, `RocolaOs.BuscadorEspera.cs`,
+`RocolaOs.SpotifyPide.cs`, `RocolaOs.UnicaSpotify.cs` (la fila de la ventana) y el nuevo `RocolaOs.SpotifyExplicitas.cs`; sin ganchos nuevos en `Codigo/`.
+
+### 14.1 La memoria de las paredes de artista, a 7 días (el 2)
+`RocolaOsSpotifyMemoria.CaducaHoras`: `pared_canciones` (las canciones de «Lo mejor de ARTISTA») pasa de 48 h a 168 h y `pared_artista` (los discos de un artista) de 72 h a
+168 h, como las búsquedas del buscador nuevo. Los discos siguen en 30 días y «Todos los discos de…» en 12 h. **No cambia ninguna otra regla**: sigue siendo memoria
+temporal con fecha (los términos de Spotify): lo leído del disco no estrena vida (la edad es la fecha del archivo) y lo vencido solo se sirve, sin red o con Spotify
+frenando, hasta 2 veces su vida (14 días). Ctrl+F3 → Spotify → «Spotify, con detalle» muestra los tiempos desde `CaducaHoras`, así que ya dice «artistas 7 días»; la orden
+`--prueba-unica-spotify` y la escena `memoria` están al día.
+
+**Cuánto ahorra, según el código.** Abrir la pared de un artista que alguien mira son 4 peticiones: 2 páginas de sus discos y 2 del disco dorado. Con 48 y 72 h esas
+respuestas se volvían a pedir cada 2 o 3 días; con 7 días, una vez por semana (y, con la copia que se queda 14 días para cuando no hay red, la mayoría de las veces ni eso).
+Cuenta (código, un artista que se mira todos los días de la semana): antes las canciones se volvían a pedir cada 2 días (3,5 veces por semana, 2 páginas cada vez) y los discos cada
+3 (2,3 veces, 2 páginas): ≈ 7 + 4,7 = **11,7 peticiones por artista y semana**; ahora una ronda por semana: **4**, o sea unas 3 veces menos (el revisor lo contó en ~4 contra ~1,7
+por artista y semana: el mismo orden). Además la pared y el dorado de un artista ya pedido se abren desde el disco (milisegundos) en vez de 4 viajes a Spotify. Lo que de verdad
+ahorre dependerá del repertorio del bar: no se midió allí.
+
+### 14.2 Ocultar las canciones explícitas de Spotify (el 9)
+- **El mando**: clave `spotify_sin_explicitas` de `rocola_os.txt` (declarada por la función `spotify`; **0 de fábrica: la rocola hace exactamente lo de hoy**) e interruptor en
+  Ctrl+F3 → Spotify → «Qué hace», al final: «Ocultar las canciones explícitas de Spotify» / «No salen en el buscador ni en los discos de Spotify. Tu música no cambia.».
+  Vale al momento: la siguiente búsqueda, el siguiente disco que se abre y la siguiente pared ya salen sin ellas. **Lo que ya está en pantalla no se rehace** (una lista que se
+  veía antes de encenderlo puede traer todavía una explícita; por eso el segundo seguro de abajo).
+- **Dónde se lee `explicit`**: en `LeeCancion` de la API (la búsqueda, las canciones de un disco, las páginas de «Lo mejor de», los atajos y las listas de la cuenta pasan todos por
+  ahí): la canción guarda `Explicita` = 1, 0 o −1 («no se sabe»). La memoria de la pantalla ya lo lleva (es el mismo objeto) y la memoria de disco lo guarda como **un 13.º campo al
+  final de la línea de la canción** (vacío = no se sabe; el lector de antes ignora campos de más y el de ahora lee las líneas viejas como «no se sabe»).
+- **Lo guardado de antes no trae el dato → se vuelve a pedir, no se enseña ni se esconde a ciegas.** La memoria de disco guardaba un resumen sin `explicit`. Con el interruptor
+  **encendido**, una búsqueda, un disco o una página guardados con alguna canción «sin saber» **no se sirven ni del disco ni de la memoria de la pantalla** (se vuelven a pedir:
+  una petición más, una sola vez por cosa; la respuesta nueva ya lo trae y se guarda así). Sin red o con Spotify frenando se sirve la vieja y esas canciones **no salen** (una
+  canción −1 nunca sale con el interruptor encendido). **Apagado no se mira nada de esto**: ni se compara ni se vuelve a pedir. Si Spotify dejara de mandar el campo, con el
+  interruptor encendido no saldría ninguna canción de Spotify (lo seguro; se apunta una vez en la bitácora).
+- **Qué se esconde**: (a) el buscador, en sus dos caminos (`RocolaOsSpotifyMezcla2` del buscador nuevo y la mezcla de antes), **antes de puntuar y de contar el tope**: lo que entra en
+  el sitio de una escondida es lo siguiente de la lista de siempre y el orden de lo demás no cambia; (b) la lista de un disco o lista de Spotify (`RocolaOsSpotifyCatalogoLlena`): el
+  disco sale con las demás; **si todas son explícitas el disco no se abre** y avisa «Este disco solo tiene canciones explícitas» (desde el buscador no se entra; desde una pared entra
+  vacío, con el aviso); un disco abierto antes de cambiar el interruptor se rehace de la memoria al volver a abrirlo; (c) el disco dorado: se arma sin ellas (con el interruptor
+  encendido es otro disco, clave `…:sinexp`) y una explícita escondida **no gasta el título**: si su otra edición es la limpia, esa sí entra; **una explícita que tienes tú en MP3
+  se queda en su sitio** (suena desde tu archivo: tu música no cambia); (d) «Tus más escuchadas» y «Escuchado hace poco»; (e) las tarjetas de Genius (apagado de fábrica); (f) el
+  diccionario de sugerencias no aprende los títulos que se saben explícitos (no se sugiere lo que luego no sale).
+- **NUNCA se pide ni se cobra** (`RocolaOsSpotifyCatalogoPide`, y otra vez en `RocolaOsSpotifyPide`, por donde pasa TODA pedida de Spotify): con el interruptor encendido una canción
+  explícita o «sin saber» no entra a la cola, no cobra y dice «Esa canción no está disponible» (bitácora: «no se pidio …: es explicita»). La sustitución invisible (tu MP3 sonando desde
+  su misma grabación de Spotify) no se toca.
+- **Decisiones**: el disco con todas explícitas no se abre (un disco vacío sin explicación confunde); lo «sin saber» se esconde (lo seguro); la explícita tuya del dorado se queda;
+  el interruptor no rehace lo ya dibujado.
+
+### 14.3 Pruebas
+`--prueba-buscador-spotify` (con su carpeta de memoria: 20 comprobaciones `S2:` nuevas: los tiempos, el campo, la memoria de disco con y sin él, apagado y encendido, con y sin red, la
+fecha de 5, 8 y 15 días de una pared) y `--prueba-unica-spotify` (los tiempos y la clave). La API falsa de `catalogo` dice `explicit=true` en las pistas pares de «Los Inventados», en
+«Tonada del Eco N» con N múltiplo de 3 y en el dueto de «Duetos» (disco explícito entero), escribe `explicitas.txt` con sus ids y `/control/sinexplicit` quita el campo. Escenas
+nuevas de `catalogo/prueba.sh`: `explicitas` y `explicitaspide` (resultados abajo).
