@@ -2,7 +2,7 @@
 # mide.py zona REF.png MIO.png          : la luz del cielo (franja alta y franja de la raya) de dos capturas; MIO debe ser mas tenue que REF
 # mide.py calma REFC.png MIOC.png REFR.png MIOR.png : REFC/MIOC calmados, REFR/MIOR en reposo; en reposo iguales (luz a +-3 %), y MIO calmado mas tenue que su reposo
 # mide.py sangre REF.png MIO.png       : cuanto rojo lleva el cielo (G/R y B/R medios de la franja alta); MIO debe llevar menos rojo que REF
-# mide.py aurora REF.png MIO.png       : la luz de las lineas de la aurora (percentil 99 de la luminancia de la franja y 0,52 a 0,90 del alto); MIO debe bajar al menos 15 %
+# mide.py aurora REF.png MIO.png       : la luz de las lineas de la aurora (percentil 99 de la luminancia de la franja de 0,58 a 0,84 del alto y de la mitad derecha); MIO debe bajar al menos 25 %
 # mide.py igual REF.png MIO.png         : luz y diferencia media de las dos capturas (debe ser casi igual: el cielo se mueve)
 # La luz es la luminancia media (0 a 1) de cada zona. Sale con 0 si cumple.
 import sys
