@@ -104,8 +104,8 @@ namespace Rocola
                 Linea(g, a, q.Hz, quedara, cQuedara, 2.0f);
                 Linea(g, a, q.Hz, q.Correccion, cCorr, 2.5f);
                 g.RestoreToCount(recorte);
-                string[] ley = { "lugares", "suena", "objetivo", "quedará", "corrección" };
-                Color[] col = { Color.FromArgb(150, 110, 165, 255), cProm, cObj, cQuedara, cCorr };
+                string[] ley = { "suena", "objetivo", "quedará", "corrección" };
+                Color[] col = { cProm, cObj, cQuedara, cCorr };
                 float lx = 8, ly = Height - pie + 4 + f.AltoEntero / 2f;
                 for (int i = 0; i < ley.Length; i++)
                 {
@@ -143,7 +143,7 @@ namespace Rocola
                             return aviso.Length > 0 ? aviso : "Suena en mono, con el volumen puesto y la rocola callada.";
                         })),
                     UnicaTarjeta.Nueva("2 · LEER LAS GRABACIONES", cLee, 1,
-                        UnicaFilas.Texto(() => "Pasa las grabaciones del celular a una memoria USB (en la carpeta que quieras) y conéctala a la rocola. La rocola solo las lee: no escribe nada en la memoria. Sirven WAV, M4A, MP3, OGG, FLAC y 3GP."),
+                        UnicaFilas.Texto(() => "Pasa las grabaciones a una memoria USB y conéctala a la rocola, que solo las lee. Sirven WAV, M4A, MP3, OGG, FLAC y 3GP."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasCelular.Leyendo ? "Leyendo…" : "Leer las grabaciones de la memoria USB",
                                 () => { aviso = ""; RocolaOsBocinasCelular.LeeLaUsb(); u.Refresca(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
                         UnicaFilas.Botones(UnicaFilas.Boton("Olvidar lo leído", () => { RocolaOsBocinasEscucha.Termina(); RocolaOsBocinasCelular.Olvida(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
@@ -156,7 +156,7 @@ namespace Rocola
                             return (a2.Length > 0 ? a2 + "\n" : "") + string.Join("\n", rr);
                         })),
                     UnicaTarjeta.Nueva("3 · LO QUE SE MIDIÓ", cMide, 1,
-                        UnicaFilas.Pieza(100, ancho =>
+                        UnicaFilas.Pieza(90, ancho =>
                         {
                             BocinasGrafica g = new BocinasGrafica(); g.Font = u.FDes; g.Name = "UnicaBocinasGrafica";
                             int visto = -1;
@@ -174,7 +174,7 @@ namespace Rocola
                             RocolaOsBocinasResultado r = RocolaOsBocinasCelular.Resultado;
                             if (r == null) return "Cuando se lean las grabaciones, aquí se ve cómo suena el lugar y qué se corregiría. Solo se toca entre 100 Hz y 10 kHz; la voz (500 Hz a 2 kHz) se queda como está.";
                             return r.Lugares + (r.Lugares == 1 ? " lugar" : " lugares") + ": baja como mucho " + BocinasDb(-r.MaxCorte) + " dB y sube como mucho " + BocinasDb(r.MaxSube) + " dB. "
-                                + "Recorta sobre todo lo que resuena; no sube los huecos estrechos ni lo que los lugares no comparten.";
+                                + "Recorta lo que resuena.";
                         })),
                     UnicaTarjeta.Nueva("4 · DECIDIR DE OÍDO", cOido, 0,
                         UnicaFilas.Texto(() => localAuto ? "Compara sin cortar la música. Nada se guarda hasta «Quedarme con la corrección»."
