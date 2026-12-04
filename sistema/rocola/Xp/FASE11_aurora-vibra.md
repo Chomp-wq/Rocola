@@ -53,3 +53,27 @@ graves a los agudos.
 | XP: solo el brillo (lo que G sustituye) | 0,057 | 7 992 | 1 |
 
 Neto de G sobre la aurora de XP: +0,10 ms por malla y ningun vertice de mas (G no arma el brillo de XP). La malla se rehace con cada muestra de la onda (24 a 60 por segundo): en la rocola entera, 3 104 mallas en 70 s, 0,308 ms de media (≈1,4 % de un nucleo). CPU total de la rocola en 70 s: 224,8 s con G y 235,6 s con la aurora de XP (maquina cargada y llvmpipe: no es una medida del A4, solo dice que no se nota). No medido en el A4.
+
+## Suavidad de la aurora (4-12-2026, obra 49, encargo AU)
+
+Peticion del dueno: «mas subdivisiones en la aurora boreal para que se vea mas suave, como un setting grafico». Mando nuevo en Ctrl+F3 -> Cielo -> Aurora y nebulosas, en la tarjeta «LA AURORA»: **Suavidad de la aurora** (`aurora_suave=`, 0 a 2, se declara en la funcion `aurora_vibra`, vale en vivo):
+
+| Grado | Trozos de la malla de XP (`AurCols`) | Contorno | Lineas de la aurora G (paso en px) |
+|---|---|---|---|
+| 0 «Como hoy» (de fabrica) | 144 | 288 | 12 (16 con AuroraLigera) |
+| 1 «Suave» | 216 | 432 | 9 (12 con AuroraLigera) |
+| 2 «Muy suave» | 288 | 576 | 6 (8 con AuroraLigera) |
+
+**Como hoy es lo de siempre bit a bit**: con el grado 0 el gancho de suavizado devuelve falso (corre el codigo de XP), las tablas de perfil son las mismas y el paso de las lineas es el de antes (cintas iguales a la referencia: parte `suave` de la bateria `aurora-vibra`).
+
+Ganchos (una linea cada uno, `Codigo/`): g800 `AurCols` (de constante a `RocolaOsAuroraSuave.Cols`), g801 `AurContCols` y g802 `AurBrilloVtx` (siguen a `AurCols`), g803 `AurSuaviza` (con mas trozos el 1-4-6-4-1 de 5 columnas se toma a pasos fraccionarios para que el ancho en pixeles sea el mismo; `RocolaOsAurSuaviza`), g804 `AurPerfilColumna` (las tablas de perfil por grado, `RocolaOsPerfil`). Al cambiar el mando `RocolaOsAuroraSuaveCambia` (colgado de la funcion g129 que ya vigila la aurora) tira los arreglos de la malla y la rehace sola. Codigo: `RocolaOs/RocolaOs.AuroraSuave.cs`; orden `--prueba-aurora-suave` (33 comprobaciones: la media de XP igual a 144, el mismo perfil y la misma silueta a mas trozos, mallas continuas sin huecos ni costuras, lineas de G completas, reflejo).
+
+Costo por malla (JIT, un nucleo de esta maquina, 1024 px; ms y vertices):
+
+| | relleno XP | filo XP | G (bruma y lineas) | G ligera |
+|---|---|---|---|---|
+| Como hoy | 0,012 (8 640) | 0,014 (7 992) | 0,05-0,06 (16 092) | 0,04-0,05 (11 700) |
+| Suave | 0,018 (12 960) | 0,021 (11 448) | 0,064-0,075 (21 312) | 0,05 (15 660) |
+| Muy suave | 0,024-0,028 (17 280) | 0,027 (14 904) | 0,095 (31 752) | 0,07-0,086 (23 400) |
+
+Subida de vertices por cuadro: ~25 000 (0,7 MB) hoy, ~49 000 (1,4 MB) en Muy suave. Suave es casi igual de ligera; Muy suave duplica la subida y es lo que pesaria en el A4 (sin medir alli). Valor de fabrica: Como hoy hasta que el dueno vea las capturas (OBRA_49/maquetas/aurora). Propuesta (no hecha): «Calidad de la imagen» Ligera (y Baja) deberia dejar la suavidad en «Como hoy».

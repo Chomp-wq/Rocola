@@ -158,6 +158,7 @@ Por etapas, cada una con su revision, sus pruebas y sus capturas:
 | Ctrl+F4 · Cadena | Sonido › Las canciones (agudos y huecos, tono parejo) y «La biblioteca…» (con las copias) · Bocinas › Calibrar (nivel y tope) |
 | Ctrl+F4 · Billar | Billar (y «Afinar con el celular…») |
 | Ctrl+F4 · Archivos | Archivos |
+| (4-12-2026, obra 49) Mando nuevo «Suavidad de la aurora» | Cielo › Aurora y nebulosas › tarjeta «LA AURORA» (Como hoy / Suave / Muy suave; `aurora_suave=`; ver `FASE11_aurora-vibra.md`, «Suavidad de la aurora») |
 
 ### Revisión de Spotify del 2-12-2026
 
