@@ -97,15 +97,6 @@ namespace Rocola
                 Tri(mx, my + mh * 0.02f, mx - mw * 0.07f, my + mh * 0.2f, mx + mw * 0.07f, my + mh * 0.2f, luz);
                 Rect(mx - mw * 0.3f, my + mh * 0.44f, mw * 0.6f, mh * 0.3f, hueco);
             }
-            else if (calado == 2)
-            {   // una flor de seis petalos
-                for (int i = 0; i < 6; i++)
-                {
-                    float a = (float)(i * Math.PI / 3);
-                    ElipseRot(mx + pr * 1.0f * (float)Math.Cos(a), my + pr * 1.0f * (float)Math.Sin(a), pr * 0.9f, pr * 0.5f, a, hueco, 8, 0f);
-                }
-                Elipse(mx, my, pr * 0.42f, pr * 0.42f, luz, 8, 0f);
-            }
             else
             {
                 for (int i = 0; i < 4; i++)
@@ -152,23 +143,6 @@ namespace Rocola
             FlorPlana(cx, cy, r, 6, rgb, Escala(rgb, 0.6f), rot, alfa);
             FlorPlana(cx, cy, r * 0.55f, 5, Escala(rgb, 0.78f), Escala(rgb, 0.45f), -rot * 1.3f + 0.6f, alfa);
         }
-        // la nochebuena: seis hojas verdes y ocho bracteas rojas con el centro amarillo
-        internal void Nochebuena(float cx, float cy, float r, uint rojo, float rot, float alfa)
-        {
-            uint verde = Con(0x1F7A3A, alfa), cr = Con(rojo, alfa);
-            for (int i = 0; i < 6; i++)
-            {
-                float a = rot + 0.52f + (float)(i * 2 * Math.PI / 6);
-                ElipseRot(cx + r * 0.46f * (float)Math.Cos(a), cy + r * 0.46f * (float)Math.Sin(a), r * 0.5f, r * 0.2f, a, verde, 8, 0f);
-            }
-            for (int i = 0; i < 8; i++)
-            {
-                float a = rot + (float)(i * 2 * Math.PI / 8);
-                ElipseRot(cx + r * 0.42f * (float)Math.Cos(a), cy + r * 0.42f * (float)Math.Sin(a), r * 0.46f, r * 0.2f, a, cr, 8, 0f);
-            }
-            Elipse(cx, cy, r * 0.2f, r * 0.2f, Con(0xFFD23C, alfa), 6, 0f);
-        }
-
         // ---- cosas colgantes o que flotan
         // una corona de rey (Reyes): la banda, tres picos y sus gemas
         internal void Corona(float cx, float cy, float w, float h, uint rgb, float alfa)

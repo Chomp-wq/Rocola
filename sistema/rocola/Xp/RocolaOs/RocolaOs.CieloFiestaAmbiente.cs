@@ -1,4 +1,5 @@
 // EL CIELO VIVO DE ROCOLA OS, FIESTAS: EL AMBIENTE DE LA FECHA (FI5 y FI6; 27-11-2026, «las decoraciones se me hacen muy sutiles, quiero que se note mas»;
+// 4-12-2026 (encargo F, OBRA_49): la guirnalda de cada fecha es la suya (RocolaOs.CieloFiestaGuirnalda.cs); el papel picado solo en Independencia, Revolucion, Muertos y Posadas; sin nochebuenas.
 // FASE11_cielo-fiestas.md, seccion «Que se note mas»). Un pintor de la capa TrasFondo: DETRAS de las portadas, del cubo, de la ficha y de todo texto de XP
 // (antes el papel picado y los globos se pintaban encima, en la capa del escaparate, y por eso tenian que quedarse en 34 px de arriba y en las orillas):
 //   - el PAPEL PICADO: banderines de 58 x 64 px con su calado, colgados en cuerdas que caen en curva y se mecen (Navidad: un feston de foquitos);
@@ -19,7 +20,7 @@ using System.Collections.Generic;
 
 namespace Rocola
 {
-    internal sealed class RocolaOsFiestaAmbiente : RocolaOsCieloPintor
+    internal sealed partial class RocolaOsFiestaAmbiente : RocolaOsCieloPintor
     {
         internal RocolaOsFiestaAmbiente() { Quien = "FI5 y FI6 el ambiente de la fecha"; Orden = RocolaOsCieloOrden.Fiestas + 5; }
         private readonly RocolaOsFiestaMalla m = new RocolaOsFiestaMalla();
@@ -31,10 +32,11 @@ namespace Rocola
         private readonly float[] ex0 = new float[6], ey0 = new float[6], ex1 = new float[6], ey1 = new float[6], epeso = new float[6]; private int nex;
         // los resplandores (luz sumada)
         private readonly float[] gx = new float[160], gy = new float[160], gr = new float[160]; private readonly uint[] gc = new uint[160]; private int gn;
-        private uint[] palMuertos = { 0xFFFF9A1Au, 0xFFFFB521u, 0xFFFFC21Au }, palBandera = { 0xFF00A05Au, 0xFFF4F4F4u, 0xFFD8202Eu }, palNavidad = { 0xFFE03C3Cu, 0xFF22A05Au, 0xFFFFC83Cu, 0xFFF4F4F4u };
+        private uint[] palMuertos = { 0xFFFF9A1Au, 0xFFFFB521u, 0xFFFFC21Au }, palBandera = { 0xFF00A05Au, 0xFFF4F4F4u, 0xFFD8202Eu };
         private uint[] palRosas = { 0xFFFF7AB8u, 0xFFFF9EC8u, 0xFFFFC4DCu, 0xFFFF5C9Eu }, palMoradas = { 0xFF8E44C8u, 0xFFC890F0u, 0xFFA95BDFu, 0xFFD9B2F5u };
         private uint[] palPinata = { 0xFFFF8A2Au, 0xFF22B05Au, 0xFFE03C6Eu, 0xFF3C78FFu, 0xFFFFC83Cu, 0xFFB06CFFu, 0xFF3CC8FFu };
         private uint[] palAzulOro = { 0xFF3C78FFu, 0xFFFFC83Cu, 0xFF6CA0FFu, 0xFFFFE08Au };
+        private uint[] palOro = { 0xFFFFC83Cu, 0xFFFFD65Au }, palVerdeAcido = { 0xFFA0FF3Cu, 0xFFC8FF64u }, palCruz = { 0xFFFF78A0u, 0xFFFFC83Cu, 0xFF50BEFFu, 0xFFFFFFFFu }, palJacaranda = { 0xFFAA78E6u, 0xFFFFA0C8u };
 
         private static float Suave(float x) { if (x < 0f) x = 0f; else if (x > 1f) x = 1f; return x * x * (3f - 2f * x); }
         private static float Frac(double x) { return (float)(x - Math.Floor(x)); }
@@ -65,7 +67,7 @@ namespace Rocola
             if (cal)
             {
                 int nf = f.Hoy.Fiestas.Length; float cuota = (nf > 1 ? 0.62f : 1f) * (escap ? 1.1f : 0.5f + 0.3f * lib);   // (lo que flota: 40 en el escaparate, 34 en el reposo, 22 en la pared)
-                PapelPicado(f, e, p);
+                Guirnalda(f, e, p);
                 foreach (RocolaOsFiesta fi in f.Hoy.Fiestas) Fiesta(fi, cuota);
             }
             if (prop) Propias(f);
@@ -143,10 +145,10 @@ namespace Rocola
             if (lib < 0.02f) return;   // (la pared: arriba van los controles)
             uint[] col = RocolaOsCieloFiestas.Colores(f);
             if (col.Length == 0) return;
-            colgCol = col; string clave = f.Hoy.Fiestas[0].Clave; int colg = 0;
-            foreach (RocolaOsFiesta x in f.Hoy.Fiestas) { if (x.Clave == "navidad") { colg = 1; clave = x.Clave; } else if (x.Clave == "posadas" && colg != 1) { colg = 2; clave = x.Clave; } else if (x.Clave == "candelaria") { colg = 3; clave = x.Clave; } }
-            int calado = 0;   // 1 calavera (Muertos), 2 flor de petalos (Amor, Mujer, Madres, Guadalupana)
-            foreach (RocolaOsFiesta x in f.Hoy.Fiestas) { if (x.Clave == "muertos") calado = 1; else if (x.Clave == "amor" || x.Clave == "mujer" || x.Clave == "madres" || x.Clave == "guadalupana") calado = 2; }
+            colgCol = col; int colg = 0;   // (4-12-2026) el papel picado solo es de Independencia, Revolucion, Muertos y Posadas (y de tus fechas): las pinatas de las Posadas
+            foreach (RocolaOsFiesta x in f.Hoy.Fiestas) if (x.Clave == "posadas") colg = 2;
+            int calado = 0;   // 1 calavera (Muertos)
+            foreach (RocolaOsFiesta x in f.Hoy.Fiestas) if (x.Clave == "muertos") calado = 1;
             // recogido mientras la lista de lo mas pedido (su cabecera empieza a 38 px) esta a la vista: sube y se apaga
             float vis = 1f;
             if (escap) { bool vit, lista; float ficha; if (p.RocolaOsEscaparate(out vit, out lista, out ficha) && lista) vis = Suave(Math.Max(0f, Math.Min(1f, ficha))); }
@@ -171,22 +173,19 @@ namespace Rocola
                     int id = g * 40 + i;
                     float sw = (float)Math.Sin(tm * 1.5 + id * 0.7) * 3.2f * S * Mueve;
                     float al = a * Z(x, ys + bh * 0.5f, 8f * S);
-                    if (al > 0.01f) m.Banderin(x, ys, bw, bh, Pal(col, id), 0.96f * al, sw, calado == 1 ? ((id & 1) == 0 ? 1 : 0) : (calado == 2 && (id & 1) == 1 ? 2 : 0));
-                    if (colg != 0 && (id & 3) == 2) Colgante(colg, x, ys + 2f * S, id, a, (float)Math.Sin(tm * 1.1 + id * 1.9) * 0.12f * Mueve);
+                    if (al > 0.01f) m.Banderin(x, ys, bw, bh, Pal(col, id), 0.96f * al, sw, calado == 1 && (id & 1) == 0 ? 1 : 0);
+                    if (colg == 2 && (id & 3) == 2) Colgante(x, ys + 2f * S, id, a, (float)Math.Sin(tm * 1.1 + id * 1.9) * 0.12f * Mueve);
                 }
             }
         }
-        // lo que cuelga de la guirnalda con su hilo: esferas (1), pinatas (2), farolitos (3)
-        private void Colgante(int clase, float x0, float y0, int id, float a, float ang)
+        // lo que cuelga del papel picado de las Posadas con su hilo: pinatas
+        private void Colgante(float x0, float y0, int id, float a, float ang)
         {
-            float largo = (clase == 2 ? 62f : 46f + 30f * Rnd(id, 7)) * S, r = (clase == 2 ? 24f : clase == 1 ? 15f : 13f) * S;
+            float largo = 62f * S, r = 24f * S;
             float x = x0 + largo * (float)Math.Sin(ang), y = y0 + largo * (float)Math.Cos(ang);
             float al = a * Z(x, y, 10f * S); if (al < 0.01f) return;
             m.Linea(x0, y0, x, y - r * 1.15f, 1.2f * S, RocolaOsFiestaMalla.Con(0xD8D0B8, 0.8f * al));
-            float nc = 0.4f + 0.6f * RocolaOsCielo.NocheCuadro;
-            if (clase == 1) { uint c = Pal(palNavidad, id >> 2); m.Esfera(x, y, r, c, 0.97f * al); Glow(x, y, r * 2.4f, c, 0.25f * al * nc); }
-            else if (clase == 2) m.Pinata(x, y, r, palPinata, ang * 1.5f + (float)(tm % 65536.0) * 0.15f, 0.97f * al);
-            else { m.Farolito(x, y, r * 0.85f, r * 1.1f, Pal(colgCol, id >> 2), 0.97f * al); Glow(x, y, r * 2.4f, Pal(colgCol, id >> 2), 0.35f * al * nc); }
+            m.Pinata(x, y, r, palPinata, ang * 1.5f + (float)(tm % 65536.0) * 0.15f, 0.97f * al);
         }
 
         // ------------------------------------------------------------------ las fiestas
@@ -199,7 +198,7 @@ namespace Rocola
                 case "reyes": Corona(fi.Colores, Cuenta(5, q), 400, 40f); Chispas(fi.Colores, Cuenta(14, q), 500, 10f); EstrellaGuia(); break;
                 case "candelaria": Subida(0, fi.Colores, Cuenta(12, q), 600, 1f, fi.Colores); Chispas(fi.Colores, Cuenta(6, q), 650, 8f); break;
                 case "amor": Subida(1, fi.Colores, Cuenta(16, q), 700, 1f, fi.Colores); Petalos(fi.Colores, Cuenta(10, q), 750, 9f); break;
-                case "bandera": BanderaGrande(); Banderitas(Cuenta(9, q), 800); Confeti(palBandera, Cuenta(16, q), 850, 6.4f); break;
+                case "bandera": BanderaGrande(); Confeti(palBandera, Cuenta(30, q), 850, 6.4f); break;   // (4-12-2026) la bandera grande y confeti tricolor: las banderitas que subian ya cuelgan de la cuerda
                 case "mujer": Flores(palMoradas, Cuenta(13, q), 900, 22f, false); Petalos(palMoradas, Cuenta(12, q), 950, 10f); break;
                 case "nino": Subida(2, fi.Colores, Cuenta(13, q), 1000, 1f, fi.Colores); Confeti(fi.Colores, Cuenta(28, q), 1050, 6.4f); Serpentinas(fi.Colores, Cuenta(4, q), 1100); break;
                 case "madres": Petalos(palRosas, Cuenta(30, q), 1150, 13f); Flores(palRosas, Cuenta(5, q), 1200, 20f, true); break;
@@ -210,7 +209,13 @@ namespace Rocola
                 case "santa_cecilia": Notas(fi.Colores, Cuenta(14, q), 1850); Chispas(fi.Colores, Cuenta(9, q), 1900, 9f); break;
                 case "guadalupana": Rosas(palRosas, Cuenta(10, q), 1950); Petalos(new uint[] { 0xFF6CA0FFu, 0xFFFF9EC8u, 0xFFFFFFFFu }, Cuenta(18, q), 2000, 11f); Chispas(new uint[] { 0xFFFFE08Au }, Cuenta(9, q), 2050, 10f); break;
                 case "posadas": Subida(0, fi.Colores, Cuenta(9, q), 2150, 1f, fi.Colores); Chispas(fi.Colores, Cuenta(9, q), 2200, 10f); Confeti(fi.Colores, Cuenta(14, q), 2250, 6.2f); break;
-                case "navidad": Nochebuenas(Cuenta(6, q), 2350); Nieve(Cuenta(60, q), 2400, false); Nieve(Cuenta(26, q), 2500, true); break;
+                // (4-12-2026) Navidad: copos de seis brazos, nieve fina y estrellitas doradas; FUERA las nochebuenas
+                case "navidad": Nieve(Cuenta(60, q), 2400, false); Nieve(Cuenta(26, q), 2500, true); Chispas(palOro, Cuenta(10, q), 2550, 11f); EstrellasDoradas(Cuenta(4, q), 2580); break;
+                case "halloween": Murcielagos(Cuenta(8, q), 2700); Fantasmas(Cuenta(5, q), 2750); Chispas(palVerdeAcido, Cuenta(16, q), 2800, 6.5f); break;
+                case "maestro": Lapices(Cuenta(8, q), 2850); Manzanas(Cuenta(4, q), 2900); Chispas(palOro, Cuenta(10, q), 2950, 8f); break;
+                case "santa_cruz": Cohetes(Cuenta(6, q), 3300); Flores(palCruz, Cuenta(10, q), 3350, 13f, false); Confeti(palCruz, Cuenta(18, q), 3400, 6.2f); break;
+                case "carnaval": Plumas(Cuenta(10, q), 3450); Antifaces(Cuenta(4, q), 3500); Confeti(fi.Colores, Cuenta(32, q), 3550, 6.4f); Serpentinas(fi.Colores, Cuenta(5, q), 3600); break;
+                case "primavera": Mariposas(Cuenta(7, q), 3650); Petalos(palJacaranda, Cuenta(22, q), 3700, 9f); break;
                 default: Confeti(fi.Colores.Length > 0 ? fi.Colores : RocolaOsCieloFiestas.Fiesta, Cuenta(24, q), 2600, 6.4f); Chispas(fi.Colores, Cuenta(8, q), 2650, 9f); break;
             }
         }
@@ -417,19 +422,6 @@ namespace Rocola
                 float x = ((j + Rnd(id, 3) * 0.9f) / n) * W + (float)Math.Sin(tm * 0.6 + id * 1.9) * 16f * S * Mueve;
                 float al = Al(x, y, 36f * S) * Math.Min(1f, Math.Min(u * 8f, (1f - u) * 8f)); if (al < 0.01f) continue;
                 m.Bandera(x, y, bw, bh, (float)(tm % 65536.0) + id, 3f * S * Mueve, 0.97f * al, bh * 1.9f, false);
-            }
-        }
-
-        // nochebuenas que flotan despacio hacia arriba
-        private void Nochebuenas(int n, int bas)
-        {
-            for (int j = 0; j < n; j++)
-            {
-                int id = bas + j; float dur = 26f + Rnd(id, 1) * 10f, u = Frac(tm / dur + Rnd(id, 2));
-                float r = (22f + 8f * Rnd(id, 4)) * S, y = -r + u * (H + 2f * r);
-                float x = ((j + 0.3f + Rnd(id, 3) * 0.5f) / n) * W + (float)Math.Sin(tm * 0.5 + id * 2.3) * 26f * S * Mueve;
-                float al = Al(x, y, 40f * S) * Math.Min(1f, Math.Min(u * 8f, (1f - u) * 8f)); if (al < 0.01f) continue;
-                m.Nochebuena(x, y, r, 0xE0303Cu, (float)(tm % 65536.0) * 0.3f + id, 0.96f * al);
             }
         }
     }

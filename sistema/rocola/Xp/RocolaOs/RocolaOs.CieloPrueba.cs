@@ -139,7 +139,24 @@ namespace Rocola
             x = RocolaOsCalendario.De(new DateTime(2026, 8, 2, 21, 0, 0), fa);
             Si("el 02-08, el aniversario: «" + (x.Propias.Length > 0 ? x.Propias[0].Mensaje : "") + "»", x.Propias.Length == 1 && x.Propias[0].Mensaje == "¡Feliz aniversario, El Billar!");
             x = RocolaOsCalendario.De(new DateTime(2026, 10, 31, 21, 0, 0), fa);
-            Si("el 31-10 sin Muertos (quitar): " + x.Nombres, x.Fiestas.Length == 0);
+            Si("el 31-10 es de Halloween, no de Muertos (y quitar;muertos no lo toca): " + x.Nombres, x.Fiestas.Length == 1 && x.Fiestas[0].Clave == "halloween");
+            // (4-12-2026) las fechas de la 49: Halloween solo el 31-10, Muertos el 1 y el 2, y las cuatro nuevas
+            RocolaOsFechasArchivo vac = RocolaOsFechasArchivo.Vacio;
+            foreach (string par in new[] { "2026-10-30:", "2026-10-31:halloween", "2026-11-01:muertos", "2026-11-02:muertos", "2026-11-03:",
+                "2027-05-03:santa_cruz", "2027-05-15:maestro", "2027-03-21:primavera", "2027-03-20:", "2027-05-10:madres", "2027-05-14:", "2026-12-12:guadalupana", "2026-12-18:posadas", "2026-12-24:navidad", "2026-12-28:navidad", "2026-12-01:navidad" })
+            {
+                string[] pp = par.Split(':'); DateTime dd = DateTime.ParseExact(pp[0], "yyyy-MM-dd", ci).AddHours(21);
+                RocolaOsCalendarioHoy hh = RocolaOsCalendario.De(dd, vac);
+                string got = hh.Fiestas.Length == 0 ? "" : hh.Fiestas[0].Clave;
+                Si("calendario " + pp[0] + ": «" + pp[1] + "» (sale «" + got + "»)", got == pp[1]);
+            }
+            // el Carnaval es fecha movil: del sabado (Pascua - 50 dias) al martes (Pascua - 47)
+            foreach (string par in new[] { "2026:2026-02-14", "2027:2027-02-06", "2028:2028-02-26", "2029:2029-02-10", "2030:2030-03-02", "2031:2031-02-22", "2032:2032-02-07" })
+            {
+                string[] pp = par.Split(':'); int anio = int.Parse(pp[0], ci); DateTime sab = RocolaOsCalendario.SabadoDeCarnaval(anio);
+                Si("Carnaval " + anio + " empieza el sabado " + sab.ToString("yyyy-MM-dd", ci) + " (esperado " + pp[1] + ")", sab.ToString("yyyy-MM-dd", ci) == pp[1] && sab.DayOfWeek == DayOfWeek.Saturday);
+                Si("y dura hasta el martes " + anio, RocolaOsCalendario.EsCarnaval(sab) && RocolaOsCalendario.EsCarnaval(sab.AddDays(3)) && !RocolaOsCalendario.EsCarnaval(sab.AddDays(4)) && !RocolaOsCalendario.EsCarnaval(sab.AddDays(-1)));
+            }
             x = RocolaOsCalendario.De(new DateTime(2026, 11, 1, 21, 0, 0), fa);
             Si("el 01-11 sigue Muertos: " + x.Nombres, x.Fiestas.Length == 1 && x.Fiestas[0].Clave == "muertos");
             x = RocolaOsCalendario.De(new DateTime(2026, 10, 12, 21, 0, 0), fa);
