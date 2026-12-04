@@ -76,7 +76,13 @@ namespace Rocola
             v.Api = "frena"; v.Encendido = false; si("apagado: ningun renglon", UnicaSpApiAviso() == null);
             string disco = UnicaSpTiempo(RocolaOsSpotifyMemoria.TDisco), art = UnicaSpTiempo(RocolaOsSpotifyCatalogoApi.ParedArtista), bus = UnicaSpTiempo(RocolaOsSpotifyMemoria.TBusqueda);
             si("tiempos: discos " + disco + ", artistas " + art + ", busquedas " + bus + " (los de CaducaHoras)",
-                disco == "30 días" && art == "3 días" && bus == (RocolaOsBuscador2.Activa ? "7 días" : "12 h"));
+                disco == "30 días" && art == "7 días" && bus == (RocolaOsBuscador2.Activa ? "7 días" : "12 h"));   // (2-12-2026, S2) artistas: de 3 a 7 días
+            si("tiempos: «Lo mejor de ARTISTA» (canciones de la pared) " + UnicaSpTiempo(RocolaOsSpotifyCatalogoApi.ParedCanciones) + ", discos de un artista " + UnicaSpTiempo(RocolaOsSpotifyCatalogoApi.ParedArtista)
+                + " (7 días, como las búsquedas) y «Todos los discos» sigue en 12 h",
+                UnicaSpTiempo(RocolaOsSpotifyCatalogoApi.ParedCanciones) == "7 días" && UnicaSpTiempo(RocolaOsSpotifyCatalogoApi.ParedArtista) == "7 días"
+                && UnicaSpTiempo(RocolaOsSpotifyCatalogoApi.ParedTodos) == "12 h" && RocolaOsSpotifyMemoria.CaducaHoras(RocolaOsSpotifyCatalogoApi.ParedCanciones) == 168);
+            // (2-12-2026, S2) el interruptor «Ocultar las canciones explícitas»: la clave existe, esta apagada de fabrica y la fila lleva su nombre
+            si("explícitas: la clave " + RocolaOsSpotifyExplicitas.Clave + " está declarada y de fábrica en 0", RocolaOs.ClaveDe(RocolaOsSpotifyExplicitas.Clave) != null && RocolaOs.ClaveDe(RocolaOsSpotifyExplicitas.Clave).DeFabrica == "0");
             unicaSpVista = null;
             Console.WriteLine((mal == 0 ? "TODO BIEN: " : "FALLAN: ") + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
@@ -181,7 +187,9 @@ namespace Rocola
                     UnicaFilas.Deslizador("Páginas por letra", "Contando tus discos.", RocolaOsPgPaginasMin, RocolaOsPgPaginasTope,
                         () => Math.Max(RocolaOsPgPaginasMin, Math.Min(RocolaOsPgPaginasTope, RocolaOs.AjusteEntero(SpotifyClavePaginas))),
                         v => RocolaOs.PonAjuste(SpotifyClavePaginas, Math.Max(RocolaOsPgPaginasMin, Math.Min(RocolaOsPgPaginasTope, v)).ToString(CultureInfo.InvariantCulture)),
-                        v => v.ToString(CultureInfo.InvariantCulture), fabrica: RocolaOsPgPaginasFabrica, clave: SpotifyClavePaginas, paso: 10)),
+                        v => v.ToString(CultureInfo.InvariantCulture), fabrica: RocolaOsPgPaginasFabrica, clave: SpotifyClavePaginas, paso: 10),
+                    // (2-12-2026, S2) valen desde la siguiente busqueda o disco que se abra: lo que ya esta en pantalla no se rehace
+                    UnicaB.Os("Ocultar las canciones explícitas de Spotify", "No salen en el buscador ni en los discos de Spotify. Tu música no cambia.", RocolaOsSpotifyExplicitas.Clave, necesitaSpotify, nuevo: true)),
             };
         }
 

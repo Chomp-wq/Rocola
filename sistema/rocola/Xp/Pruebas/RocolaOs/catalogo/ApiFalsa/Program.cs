@@ -39,6 +39,8 @@
 //   (2-12-2026) GET /control/token400?n=N      los siguientes N POST /api/token dan 400 (invalid_client: el servidor de llaves, un 400 pasajero)
 //   (2-12-2026) GET /control/tracks503?n=N     las siguientes N peticiones a /v1/albums/ID/tracks (la 2.a pagina de un disco largo) dan 503; lo demas bien
 //   (2-12-2026) GET /control/imgcalla?n=N      las siguientes N portadas (/img/) mandan las cabeceras y 1 KB del cuerpo y se quedan calladas (40 s): la red que se cae a medio cuerpo
+//   (2-12-2026, S2) «explicit»: cada cancion lo dice (true en las pistas pares de «Los Inventados», en «Tonada del Eco N» con N multiplo de 3 y en el dueto de «Duetos»,
+//                                            que es un disco explicito entero); GET /control/sinexplicit: desde ahi ninguna cancion trae el campo (como si Spotify lo quitara)
 //   (rapido-spotify, para MEDIR) GET /control/imglento?ms=N    cada portada de Spotify (/img/) tarda N ms mas
 //   (rapido-spotify) GET /control/llavelento?ms=N               cada POST /api/token tarda N ms mas
 //   (rapido-spotify) GET /control/conexion?ms=N                 la PRIMERA peticion de cada conexion nueva (otro puerto de origen) tarda
@@ -58,7 +60,7 @@ using SkiaSharp;
 internal static class ApiFalsa
 {
     sealed class Artista { public string Id, Nombre; }
-    sealed class Cancion { public string Id, Nombre, Isrc; public Artista Art, Inv; public Disco Dis; public int Numero, Ms; }   // (Inv: un artista invitado, 27-11-2026)
+    sealed class Cancion { public string Id, Nombre, Isrc; public Artista Art, Inv; public Disco Dis; public int Numero, Ms; public bool Expl; }   // (Expl: «explicit», 2-12-2026)   // (Inv: un artista invitado, 27-11-2026)
     sealed class Disco { public string Id, Nombre, Tipo = "album"; public Artista Art; public List<Cancion> Canciones = new List<Cancion>(); }
     sealed class Lista { public string Id, Nombre, Dueno; public List<Cancion> Canciones = new List<Cancion>(); }
 
@@ -77,7 +79,7 @@ internal static class ApiFalsa
     static readonly object cerrojo = new object();
     // (rapido-spotify) la latencia de las portadas de Spotify, de las llaves y de abrir una conexion; y cuando llego cada peticion
     static int imgLento, llaveLento, conexionMs;
-    static int token400, tracks503, imgCalla; static string prohibido = "";   // (2-12-2026, paquete C)
+    static int token400, tracks503, imgCalla; static bool sinExplicit; static string prohibido = "";   // (2-12-2026, paquete C)
     static readonly HashSet<string> conexiones = new HashSet<string>(StringComparer.Ordinal);
     [ThreadStatic] static long llegoMs;
     [ThreadStatic] static bool nuevaConexion;
@@ -93,12 +95,22 @@ internal static class ApiFalsa
         HttpListener l = new HttpListener();
         l.Prefixes.Add(baseUrl + "/");
         l.Start();
+        EscribeExplicitas();
         File.WriteAllText(Path.Combine(carpeta, "listo"), "si\n");
         while (true)
         {
             HttpListenerContext c = l.GetContext();
             ThreadPool.QueueUserWorkItem(delegate { try { Atiende(c); } catch (Exception ex) { Console.Error.WriteLine(ex); try { c.Response.Abort(); } catch { } } });
         }
+    }
+
+    // (2-12-2026, «explicit») CARPETA/explicitas.txt: los ids de las canciones que dicen explicit=true (las escenas «explicitas» comprueban contra esta lista que
+    // ninguna se pida ni se cobre con el interruptor encendido); se reescribe cuando /control/nuevas inventa mas
+    static void EscribeExplicitas()
+    {
+        StringBuilder sb = new StringBuilder();
+        foreach (Cancion c in canciones) if (c.Expl) sb.Append(c.Id).Append('\n');
+        File.WriteAllText(Path.Combine(carpeta, "explicitas.txt"), sb.ToString());
     }
 
     // ---------- lo inventado ----------
@@ -124,7 +136,8 @@ internal static class ApiFalsa
                 for (int k = 1; k <= cuantas; k++)
                 {
                     string nombre = k == 1 ? "Tema " + nd0 : (k % 3 == 0 ? "Cancion Inventada " : "Otra Tonada ") + k.ToString(CultureInfo.InvariantCulture);
-                    Cancion c = new Cancion { Id = "can" + (nc++).ToString("0000", CultureInfo.InvariantCulture), Nombre = nombre, Art = ar, Dis = d, Numero = k, Ms = 150000 + k * 7311 };
+                    Cancion c = new Cancion { Id = "can" + (nc++).ToString("0000", CultureInfo.InvariantCulture), Nombre = nombre, Art = ar, Dis = d, Numero = k, Ms = 150000 + k * 7311,
+                        Expl = i == 0 && k % 2 == 0 };   // (2-12-2026: «explicit» de «Los Inventados»: sus pistas pares, la 2, la 4, la 6 y la 8 de cada disco; la API de antes decia false a todas)
                     d.Canciones.Add(c); canciones.Add(c);
                 }
                 discos.Add(d);
@@ -193,7 +206,12 @@ internal static class ApiFalsa
         Artista ej = new Artista { Id = "art90", Nombre = artistaLocal }   /* (los MP3 de prueba no traen etiquetas: XP toma el nombre del disco por artista) */, gd = new Artista { Id = "art91", Nombre = "Grupo Distinto" };
         artistas.Add(ej); artistas.Add(gd);
         Disco dej = new Disco { Id = "dis900", Nombre = "Disco Uno", Art = ej }, dgd = new Disco { Id = "dis901", Nombre = "Disco Distinto", Art = gd };
-        Action<Disco, string, string, int, Artista> una = (d, id, nom, ms, inv) => { Cancion c = new Cancion { Id = id, Nombre = nom, Art = d.Art, Inv = inv, Dis = d, Numero = d.Canciones.Count + 1, Ms = ms }; d.Canciones.Add(c); canciones.Add(c); };
+        // (2-12-2026, «explicit») «Tonada del Eco N» con N multiplo de 3 y «Dueto con Eco» (el unico disco que es explicito entero: «Duetos»)
+        Action<Disco, string, string, int, Artista> una = (d, id, nom, ms, inv) =>
+        {
+            int ultimoNum; bool expl = nom == "Dueto con Eco" || (nom.StartsWith("Tonada del Eco ", StringComparison.Ordinal) && int.TryParse(nom.Substring(15), NumberStyles.Integer, CultureInfo.InvariantCulture, out ultimoNum) && ultimoNum % 3 == 0);
+            Cancion c = new Cancion { Id = id, Nombre = nom, Art = d.Art, Inv = inv, Dis = d, Numero = d.Canciones.Count + 1, Ms = ms, Expl = expl }; d.Canciones.Add(c); canciones.Add(c);
+        };
         una(dej, "can9000", "Cancion 2", ms, null); una(dej, "can9001", "Cancion 3 - Remastered 2012", ms + 61, null); una(dej, "can9002", "Cancion 1 (En Vivo)", ms, null);
         una(dgd, "can9010", "Cancion 2", ms, null);
         discos.Add(dej); discos.Add(dgd);
@@ -248,7 +266,7 @@ internal static class ApiFalsa
                 else if (ruta == "/control/5xx") n5xx = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/lento") lento = int.Parse(q["ms"] ?? "0", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/muchos") muchos = true;
-                else if (ruta == "/control/nuevas") InventaNuevas(q["artista"] ?? "Disco Uno", int.Parse(q["ms"] ?? "3239", CultureInfo.InvariantCulture));
+                else if (ruta == "/control/nuevas") { InventaNuevas(q["artista"] ?? "Disco Uno", int.Parse(q["ms"] ?? "3239", CultureInfo.InvariantCulture)); EscribeExplicitas(); }
                 else if (ruta == "/control/miente") miente = int.Parse(q["total"] ?? "1000", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/imgfalla") nImg = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/caa404") caa404 = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
@@ -260,6 +278,7 @@ internal static class ApiFalsa
                 else if (ruta == "/control/permitido") prohibido = "";
                 else if (ruta == "/control/token400") token400 = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/tracks503") tracks503 = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
+                else if (ruta == "/control/sinexplicit") sinExplicit = true;
                 else if (ruta == "/control/imgcalla") imgCalla = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
             }
             Contesta(c, 200, "{}", ctype, null, extra); return;
@@ -515,7 +534,7 @@ internal static class ApiFalsa
     static void CancionCampos(Utf8JsonWriter w, Cancion c)
     {
         w.WritePropertyName("artists"); w.WriteStartArray(); ArtistaSimple(w, c.Art); if (c.Inv != null) ArtistaSimple(w, c.Inv); w.WriteEndArray();
-        w.WriteNumber("disc_number", 1); w.WriteNumber("duration_ms", c.Ms); w.WriteBoolean("explicit", false); w.WriteString("id", c.Id);
+        w.WriteNumber("disc_number", 1); w.WriteNumber("duration_ms", c.Ms); if (!sinExplicit) w.WriteBoolean("explicit", c.Expl); w.WriteString("id", c.Id);
         w.WriteBoolean("is_playable", true); w.WriteString("name", c.Nombre); w.WriteNumber("track_number", c.Numero); w.WriteString("type", "track");
         w.WriteString("uri", "spotify:track:" + c.Id); w.WriteBoolean("is_local", false);
         if (c.Isrc != null) { w.WritePropertyName("external_ids"); w.WriteStartObject(); w.WriteString("isrc", c.Isrc); w.WriteEndObject(); }
