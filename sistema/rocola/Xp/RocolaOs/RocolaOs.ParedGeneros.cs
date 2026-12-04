@@ -110,6 +110,9 @@ namespace Rocola
             internal int GenSig;                                        // lo que XP sabia de los generos al armarla (RocolaOsPgGenSig)
             internal long Mano;                                         // (2-12-2026) y las portadas a la mano al armarla (RocolaOsPgPortadas.ManoSig): si solo cambia esto, no se rearma mientras alguien elige
             internal int Paginas;                                       // (revision 27-11-2026) pared_paginas con que se armo: si cambia, se rearma sin esperar
+            // (4-12-2026, encargo P) ARMADA SIN LEER EL CATALOGO: la letra no tenia ninguna portada del catalogo a la mano y se pasaba deprisa de letra (lo que se ve es lo
+            // mismo: tus discos con su pastilla). Cuando la letra se queda quieta se pide el armado entero, solo para darle al relleno lo que falta (FaltanPedido)
+            internal bool Ligera, FaltanPedido, SoloFaltan;
         }
         // lo que la pantalla le da al hilo que arma (una copia: el hilo no toca nada de XP)
         private sealed class RocolaOsPgEncargo
@@ -124,6 +127,11 @@ namespace Rocola
             internal int Numero, GenSig, Paginas;
             internal long Mano;
             internal RocolaOsPgLetra Previa;                            // (revision) la de antes de esta letra: sus discos del catalogo se reusan
+            // (4-12-2026, encargo P) UI -> el hilo: Cancelado = ya no hace falta (se dejo la letra atras o se pidio otro); Urgente = la letra que se mira (va primero y,
+            // si no tiene portadas a la mano, se arma sin leer el catalogo); SoloFaltan = el armado entero solo para el relleno (no se instala si no trae discos del catalogo)
+            internal volatile bool Cancelado;
+            internal volatile bool Urgente;
+            internal bool SoloFaltan;
         }
 
         private RocolaOsPgCatalogo rocolaOsPgCat;
@@ -178,6 +186,11 @@ namespace Rocola
         private HashSet<Album> rocolaOsPgAbriendo;
         private List<Album> rocolaOsPgAlbumsXp;                           // la biblioteca de XP con que se armaron (otra tras re-escanear)
         private char rocolaOsPgUltimaLetra;
+        // (4-12-2026, encargo P) PASAR DEPRISA DE LETRA: cuando se llego a la letra que se mira, si ya se pidieron sus vecinas y lo que se armo y aun esta en camino
+        private long rocolaOsPgLetraDesde;
+        private bool rocolaOsPgVecinasPedidas = true;
+        private Dictionary<char, RocolaOsPgEncargo> rocolaOsPgEnCamino;   // letra -> el encargo en camino (para cancelarlo)
+        internal const int RocolaOsPgQuietaLetraMs = 300;                 // la letra se da por quieta a los 300 ms (como el asentamiento de las portadas)
         private string rocolaOsPgUltimaPagina;
         private bool rocolaOsPgArrancada, rocolaOsPgHayLlave, rocolaOsPgDescargando;
         private bool rocolaOsPgMideVivo;                                  // (pruebas, ROCOLA_PARED_VIVO=1: cada segundo se mide lo que SE QUEDA en la memoria tras recoger la basura, no el monton con ella)
@@ -220,6 +233,7 @@ namespace Rocola
             try { string pp = Environment.GetEnvironmentVariable("ROCOLA_PARED_PAGINAS_PRUEBA"); if (!string.IsNullOrEmpty(pp)) rocolaOsPgPruebaPaginas = pp; } catch { }
             rocolaOsPgListas = new List<RocolaOsPgLetra>();
             rocolaOsPgPedidas = new Dictionary<char, int>();
+            rocolaOsPgEnCamino = new Dictionary<char, RocolaOsPgEncargo>();
             rocolaOsPgOcultos = new HashSet<string>(StringComparer.Ordinal);
             RocolaOsPgCargaOcultos();   // (2-12-2026) los que Spotify no tiene, de las sesiones de antes (30 dias)
             rocolaOsPgEsperan = new Dictionary<string, List<Album>>(StringComparer.OrdinalIgnoreCase);
@@ -274,7 +288,7 @@ namespace Rocola
             RocolaOsPgCatalogo c = RocolaOsPgDescarga.Actual;
             if (c != null && !ReferenceEquals(c, rocolaOsPgCat)) RocolaOsPgLlegoCatalogo(c);
             RocolaOsPgPublica();   // («spotify apagar», la llave quitada...: las casillas sin pastilla al momento)
-            if (RocolaOsPgVa && RocolaOsPgLetraSuya(currentLetter)) RocolaOsPgRearmaSiCambioPaginas();   // (revision 27-11-2026)
+            if (RocolaOsPgVa && RocolaOsPgLetraSuya(currentLetter)) { RocolaOsPgRearmaSiCambioPaginas(); RocolaOsPgVecinasSiQuieta(); }   // (revision 27-11-2026; 4-12-2026, encargo P: las vecinas de una letra quieta)
             if (++rocolaOsPgLatidos % 2 == 0) RocolaOsPgEscribeEstado();
         }
         // (revision 27-11-2026) pared_paginas cambiada (Ctrl+F3 -> Spotify) mientras se mira una letra quieta: nadie pide la lista (g90), asi que el latido
@@ -290,7 +304,7 @@ namespace Rocola
             bool primero = rocolaOsPgCat == null;
             rocolaOsPgCat = c;
             RocolaOsPgSueltaLetras();   // (30-11-2026, rendimiento) lo leido de las letras del catalogo de antes ya no sirve
-            rocolaOsPgPedidas.Clear();   // (las de un catalogo de antes se siguen viendo hasta que llegue la nueva de cada una: de una pieza)
+            RocolaOsPgOlvidaPedidas();   // (las de un catalogo de antes se siguen viendo hasta que llegue la nueva de cada una: de una pieza)
             if (rocolaOsPgApiAlEmpezar < 0) rocolaOsPgApiAlEmpezar = RocolaOsSpotifyCatalogoApi.Peticiones;
             if (!RocolaOsPgVa) return;
             if (letterBar != null && !libBuilding) RecalculaLetras();   // las letras que solo trae el catalogo
@@ -311,9 +325,11 @@ namespace Rocola
         private List<Album> RocolaOsParedGenerosLista(List<Album> xp)
         {
             if (!rocolaOsPgArrancada || !RocolaOsPgLetraSuya(currentLetter) || !RocolaOsPgVa) return xp;
-            if (!ReferenceEquals(albums, rocolaOsPgAlbumsXp)) { rocolaOsPgListas.Clear(); rocolaOsPgPedidas.Clear(); rocolaOsPgAlbumsXp = albums; RocolaOsPgPublica(); }
+            if (!ReferenceEquals(albums, rocolaOsPgAlbumsXp)) { rocolaOsPgListas.Clear(); RocolaOsPgOlvidaPedidas(); rocolaOsPgAlbumsXp = albums; RocolaOsPgPublica(); }
             char l = currentLetter;
-            if (l != rocolaOsPgUltimaLetra) { rocolaOsPgUltimaLetra = l; RocolaOsPgPideConVecinas(l); }
+            // (4-12-2026, encargo P) al llegar a otra letra solo se pide ESA (y lo de las que se dejaron atras se cancela); las vecinas, cuando la letra lleva 300 ms quieta
+            if (l != rocolaOsPgUltimaLetra) { rocolaOsPgUltimaLetra = l; RocolaOsPgLlegoALaLetra(l); }
+            else RocolaOsPgVecinasSiQuieta();
             RocolaOsPgLetra e = RocolaOsPgEnMemoria(l);
             if (e != null)
             {
@@ -355,9 +371,18 @@ namespace Rocola
             return null;
         }
         // la letra y sus vecinas (las de REGRESAR+izq/der y las de pasar de la ultima pagina): asi casi nunca se ve la de XP mientras se arma
+        // (4-12-2026, encargo P) las vecinas SOLO cuando la letra lleva quieta RocolaOsPgQuietaLetraMs: pasando deprisa de letra (REGRESAR+DERECHA cada
+        // 150 ms) cada letra nueva pedia ella y sus dos vecinas (3 armados de 1 800 discos que el siguiente cambio dejaba sin uso, y todos en el mismo hilo)
         private void RocolaOsPgPideConVecinas(char l)
         {
             RocolaOsPgPide(l);
+            rocolaOsPgVecinasPedidas = false;
+            RocolaOsPgVecinasSiQuieta();
+        }
+        // las dos letras de al lado de la que se mira (con discos de la pared; '\0' si no hay)
+        private void RocolaOsPgVecinasDe(char l, out char antes, out char despues)
+        {
+            antes = despues = '\0';
             string orden = LetrasOrden;
             int i = orden.IndexOf(l);
             if (i < 0) return;
@@ -366,21 +391,82 @@ namespace Rocola
                 {
                     char c = orden[((i + dir * k) % orden.Length + orden.Length) % orden.Length];
                     if (letterAvailable == null || !letterAvailable.Contains(c)) continue;
-                    if (RocolaOsPgLetraSuya(c)) RocolaOsPgPide(c);
+                    if (RocolaOsPgLetraSuya(c) && c != l) { if (dir > 0) despues = c; else antes = c; }
                     break;
                 }
+        }
+        // se llego a la letra l (g90): ella primero (y si no tiene ninguna portada a la mano, armada sin leer el catalogo: RocolaOsPgArma); lo pedido de letras
+        // que ya no son ni ella ni sus vecinas se cancela
+        private void RocolaOsPgLlegoALaLetra(char l)
+        {
+            rocolaOsPgLetraDesde = Environment.TickCount64;
+            char antes, despues; RocolaOsPgVecinasDe(l, out antes, out despues);
+            RocolaOsPgCancelaLejanas(l, antes, despues);
+            RocolaOsPgEncarga(l, false, true, false);
+            rocolaOsPgVecinasPedidas = false;
+            RocolaOsPgVecinasSiQuieta();
+        }
+        // con la letra quieta (lo llaman g90 y el latido): sus vecinas y, si se armo ligera, el armado entero para el relleno de portadas
+        private void RocolaOsPgVecinasSiQuieta()
+        {
+            if (rocolaOsPgCat == null || rocolaOsPgPedidas == null || !RocolaOsPgLetraSuya(currentLetter)) return;
+            if (Environment.TickCount64 - rocolaOsPgLetraDesde < RocolaOsPgQuietaLetraMs) return;
+            if (!rocolaOsPgVecinasPedidas)
+            {
+                rocolaOsPgVecinasPedidas = true;
+                char antes, despues; RocolaOsPgVecinasDe(currentLetter, out antes, out despues);
+                if (despues != '\0') RocolaOsPgPide(despues);
+                if (antes != '\0') RocolaOsPgPide(antes);
+            }
+            RocolaOsPgLetra m = RocolaOsPgMirada();
+            if (m != null && m.Ligera && !m.FaltanPedido && !rocolaOsPgPedidas.ContainsKey(currentLetter) && ReferenceEquals(m.De, rocolaOsPgCat) && RocolaOsPgVa)
+            {
+                m.FaltanPedido = true;
+                RocolaOsPgEncarga(currentLetter, false, false, true);
+            }
+        }
+        // lo pedido de las letras que no son l, ni su anterior ni su siguiente ya no hace falta: el hilo lo salta (o lo deja a medias)
+        private void RocolaOsPgCancelaLejanas(char l, char antes, char despues)
+        {
+            if (rocolaOsPgEnCamino == null || rocolaOsPgEnCamino.Count == 0) return;
+            List<char> fuera = null;
+            foreach (KeyValuePair<char, RocolaOsPgEncargo> kv in rocolaOsPgEnCamino)
+                if (kv.Key != l && kv.Key != antes && kv.Key != despues)
+                {
+                    kv.Value.Cancelado = true; (fuera ?? (fuera = new List<char>())).Add(kv.Key);
+                    // (revision de la sesion) si lo cancelado era el armado entero para el relleno, la letra ligera lo vuelve a pedir cuando se quede quieta en ella
+                    if (kv.Value.SoloFaltan) foreach (RocolaOsPgLetra m in rocolaOsPgListas) if (m.Letra == kv.Key) m.FaltanPedido = false;   // (sin RocolaOsPgEnMemoria: no la pone como recien usada)
+                }
+            if (fuera == null) return;
+            foreach (char c in fuera) { rocolaOsPgEnCamino.Remove(c); rocolaOsPgPedidas.Remove(c); }
+            rocolaOsPgCanceladas += fuera.Count;
+        }
+        private long rocolaOsPgCanceladas;
+        // todo lo pedido, fuera (otro catalogo, otra biblioteca, la funcion apagada)
+        private void RocolaOsPgOlvidaPedidas()
+        {
+            if (rocolaOsPgEnCamino != null) { foreach (RocolaOsPgEncargo e in rocolaOsPgEnCamino.Values) e.Cancelado = true; rocolaOsPgEnCamino.Clear(); }
+            rocolaOsPgPedidas.Clear();
         }
         // (revision) lo que XP sabe de los generos de tus discos: crece cuando el paseo de fondo aprende (GeneroDeCancion: discTag y artistTag)
         private long rocolaOsPgRearmada;
         // (27-11-2026) y lo que hay a la mano de portadas (llego una parte del paquete, el relleno bajo otras): entran discos nuevos
         // (revision 27-11-2026) y las paginas por letra (pared_paginas=): al cambiarlas, las letras en memoria se arman otra vez
         private int RocolaOsPgGenSig() { return unchecked(discTag.Count * 65599 + artistTag.Count + RocolaOsPgPaginasMax * 104729); }
-        private void RocolaOsPgPide(char l) { RocolaOsPgPide(l, false); }
-        private void RocolaOsPgPide(char l, bool generos)
+        private void RocolaOsPgPide(char l) { RocolaOsPgEncarga(l, false, false, false); }
+        private void RocolaOsPgPide(char l, bool generos) { RocolaOsPgEncarga(l, generos, false, false); }
+        private void RocolaOsPgEncarga(char l, bool generos, bool urgente, bool soloFaltan)
         {
-            if (rocolaOsPgCat == null || libBuilding || albums == null || rocolaOsPgPedidas.ContainsKey(l)) return;
+            if (rocolaOsPgCat == null || libBuilding || albums == null) return;
+            if (rocolaOsPgPedidas.ContainsKey(l))
+            {
+                // (4-12-2026, encargo P) ya en camino: si ahora es la letra que se mira, pasa delante de las demas
+                RocolaOsPgEncargo ex;
+                if (urgente && rocolaOsPgEnCamino.TryGetValue(l, out ex) && !ex.SoloFaltan) ex.Urgente = true;
+                return;
+            }
             RocolaOsPgLetra ya = RocolaOsPgEnMemoria(l);
-            if (ya != null && ReferenceEquals(ya.De, rocolaOsPgCat) && !generos) return;
+            if (ya != null && ReferenceEquals(ya.De, rocolaOsPgCat) && !generos && !soloFaltan) return;
             int sig = RocolaOsPgGenSig(), paginas = RocolaOsPgPaginasMax; long mano = RocolaOsPgPortadas.ManoSig;
             List<Album> loc;
             if (!byLetter.TryGetValue(l, out loc) || loc == null) loc = new List<Album>();
@@ -393,9 +479,11 @@ namespace Rocola
             {
                 Letra = l, Cat = rocolaOsPgCat, Locales = loc, GenerosLocales = gen, GenSig = sig, Mano = mano, Paginas = paginas, Previa = ya,
                 Ocultos = new HashSet<string>(rocolaOsPgOcultos, StringComparer.Ordinal), AlbumsDeXp = albums, Volcado = string.IsNullOrEmpty(vol) ? null : vol,
+                Urgente = urgente, SoloFaltan = soloFaltan,
             };
             e.Numero = ++rocolaOsPgPedidoN;
             rocolaOsPgPedidas[l] = e.Numero;
+            rocolaOsPgEnCamino[l] = e;
             RocolaOsPgArmador.Encola(e);
         }
 
@@ -403,13 +491,13 @@ namespace Rocola
         private static class RocolaOsPgArmador
         {
             private static readonly object cerrojo = new object();
-            private static readonly Queue<RocolaOsPgEncargo> cola = new Queue<RocolaOsPgEncargo>();
+            private static readonly List<RocolaOsPgEncargo> cola = new List<RocolaOsPgEncargo>();
             private static Thread hilo;
             internal static void Encola(RocolaOsPgEncargo e)
             {
                 lock (cerrojo)
                 {
-                    cola.Enqueue(e);
+                    cola.Add(e);
                     if (hilo == null) hilo = RocolaOs.Hilo("pared_generos", Corre);
                     Monitor.PulseAll(cerrojo);
                 }
@@ -419,10 +507,25 @@ namespace Rocola
                 while (true)
                 {
                     RocolaOsPgEncargo e;
-                    lock (cerrojo) { while (cola.Count == 0) Monitor.Wait(cerrojo); e = cola.Dequeue(); }
+                    lock (cerrojo)
+                    {
+                        // (4-12-2026, encargo P) lo cancelado (se dejo la letra atras) ni se arma; y la letra que se mira va delante de las vecinas (la ultima
+                        // pedida como urgente primero: pasando deprisa, la mas reciente es la que se ve); a igualdad, en el orden en que se pidieron
+                        while (true)
+                        {
+                            cola.RemoveAll(delegate (RocolaOsPgEncargo x) { return x.Cancelado; });
+                            if (cola.Count > 0) break;
+                            Monitor.Wait(cerrojo);
+                        }
+                        int k = -1;
+                        for (int i = cola.Count - 1; i >= 0; i--) if (cola[i].Urgente) { k = i; break; }
+                        if (k < 0) k = 0;
+                        e = cola[k]; cola.RemoveAt(k);
+                    }
                     RocolaOsPgLetra r = null;
                     try { r = RocolaOsPgArma(e); }
                     catch (Exception ex) { RocolaOs.Falla("pared_generos", "al armar la letra " + e.Letra, ex); }
+                    if (e.Cancelado) continue;   // (dejada a medias o ya armada cuando se cancelo: nadie la espera)
                     RocolaOsPgLetra listo = r; char letra = e.Letra; int numero = e.Numero;
                     Action a = delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsPgLlegoLetra(letra, numero, listo); };
                     if (!RocolaOs.Encarga("pared_generos:letra", a)) rocolaOsPgListos.Enqueue(a);   // (la ventana aun sin ensenarse: el latido)
@@ -448,7 +551,11 @@ namespace Rocola
         private static RocolaOsPgLetra RocolaOsPgArma(RocolaOsPgEncargo e)
         {
             Stopwatch sw = Stopwatch.StartNew();
-            List<RocolaOsPgArtista> arts = RocolaOsPgLeeLetra(e.Cat, e.Letra);
+            // (4-12-2026, encargo P) LA QUE SE MIRA, SIN NINGUNA PORTADA DEL CATALOGO A LA MANO, NO LEE EL CATALOGO: no podria poner ni un disco del catalogo (sin su portada a
+            // la mano no entran), asi que lo que se ve es lo mismo (tus discos y sus pastillas) sin leer la letra entera, mirar exclusiones ni parecidos. Cuando se queda
+            // quieta, RocolaOsPgVecinasSiQuieta pide el armado entero (SoloFaltan) para darle al relleno lo que falta
+            bool ligera = e.Urgente && !e.SoloFaltan && !RocolaOsPgPortadas.AlgunaALaMano(e.Cat, e.Letra);
+            List<RocolaOsPgArtista> arts = ligera ? new List<RocolaOsPgArtista>() : RocolaOsPgLeeLetra(e.Cat, e.Letra);
             // tus artistas: su nombre (el primero en el orden de XP) y el genero que mas se repite entre tus discos de el (sin los que XP no sabe)
             Dictionary<string, string> nombreTuyo = new Dictionary<string, string>(StringComparer.Ordinal);
             Dictionary<string, Dictionary<string, int>> votos = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
@@ -486,6 +593,7 @@ namespace Rocola
             foreach (RocolaOsPgArtista ar in arts)
             {
                 if (quedan <= 0) break;
+                if (e.Cancelado) return null;   // (4-12-2026, encargo P) ya no hace falta
                 string k = RocolaOsPgNombres.ClaveArtista(ar.Nombre);
                 if (k.Length == 0) continue;
                 string suyo, gen;
@@ -510,7 +618,7 @@ namespace Rocola
                 return c != 0 ? c : x.N.CompareTo(y.N);
             });
             // INTERCALADOS con los tuyos (que ya vienen en el orden de XP): a igualdad, lo tuyo antes
-            RocolaOsPgLetra r = new RocolaOsPgLetra { Letra = e.Letra, De = e.Cat, AlbumsDeXp = e.AlbumsDeXp, GenSig = e.GenSig, Mano = e.Mano, Paginas = e.Paginas, Catalogo = new Dictionary<Album, RocolaOsPgDisco>(entran.Count) };
+            RocolaOsPgLetra r = new RocolaOsPgLetra { Letra = e.Letra, De = e.Cat, AlbumsDeXp = e.AlbumsDeXp, GenSig = e.GenSig, Mano = e.Mano, Paginas = e.Paginas, Ligera = ligera, SoloFaltan = e.SoloFaltan, Catalogo = new Dictionary<Album, RocolaOsPgDisco>(entran.Count) };
             // (revision) los discos del catalogo de la de antes, por su clave: el mismo objeto (sus canciones ya pedidas, su portada, la eleccion)
             Dictionary<string, Album> previos = null;
             if (e.Previa != null && e.Previa.Catalogo != null)
@@ -585,12 +693,21 @@ namespace Rocola
             // (revision) si no se pudo armar (se apunto la falla), se queda como pedida: no se vuelve a armar en cada cuadro; otro catalogo o
             // otra biblioteca lo vuelven a intentar (rocolaOsPgPedidas.Clear)
             if (r == null) return;
-            rocolaOsPgPedidas.Remove(l);
+            rocolaOsPgPedidas.Remove(l); rocolaOsPgEnCamino.Remove(l);
             // (27-11-2026) con los rearmados por portadas que llegan, una letra pedida antes de esconder un disco puede llegar despues: ya no vale
             if (r.OcultosN != rocolaOsPgOcultos.Count) { if (l == currentLetter && RocolaOsPgVa) RocolaOsPgPide(l); return; }
             if (!ReferenceEquals(r.De, rocolaOsPgCat) || !ReferenceEquals(r.AlbumsDeXp, albums) || libBuilding)
             {
                 if (l == currentLetter && RocolaOsPgVa) RocolaOsPgPide(l);   // (de un catalogo o una biblioteca de antes: otra vez)
+                return;
+            }
+            // (4-12-2026, encargo P) el armado entero que solo se pidio para el relleno (la letra no tenia portadas a la mano): lo que se ve ya es lo mismo
+            // (tus discos), asi que no se instala ni se vuelve a pintar; si entretanto llegaron portadas y trae discos del catalogo, entra como cualquier otra
+            if (r.SoloFaltan && r.DelCatalogo == 0)
+            {
+                rocolaOsPgExcluidos += r.Excluidos; rocolaOsPgSinMano += r.SinPortada;
+                RocolaOsPgRelleno.Encarga(r.Faltan);
+                RocolaOs.Apunta("pared_generos", "letra " + l + ": " + r.SinPortada.ToString(CultureInfo.InvariantCulture) + " discos del catalogo esperando su portada (leida entera para el relleno en " + r.Ms.ToString(CultureInfo.InvariantCulture) + " ms)");
                 return;
             }
             rocolaOsPgArmadas++;
@@ -600,7 +717,8 @@ namespace Rocola
             RocolaOs.Apunta("pared_generos", "letra " + l + ": " + r.Lista.Count.ToString(CultureInfo.InvariantCulture) + " discos (" + r.Locales.ToString(CultureInfo.InvariantCulture) + " tuyos y "
                 + r.DelCatalogo.ToString(CultureInfo.InvariantCulture) + " del catalogo, " + ((r.Lista.Count + PageSize - 1) / PageSize).ToString(CultureInfo.InvariantCulture) + " paginas, "
                 + r.Pastillas.Count.ToString(CultureInfo.InvariantCulture) + " con pastilla; " + r.Excluidos.ToString(CultureInfo.InvariantCulture) + " fuera por ser de cine, juegos o parecidos o no tener portada, "
-                + r.SinPortada.ToString(CultureInfo.InvariantCulture) + " esperando su portada) armada en " + r.Ms.ToString(CultureInfo.InvariantCulture) + " ms");
+                + r.SinPortada.ToString(CultureInfo.InvariantCulture) + " esperando su portada) armada en " + r.Ms.ToString(CultureInfo.InvariantCulture) + " ms"
+                + (r.Ligera ? " (sin leer el catalogo: ninguna portada a la mano)" : ""));
             bool mirando = l == currentLetter && RocolaOsPgVa;
             // lo que se veia: la de antes de esta letra (de un catalogo de antes) o la de XP
             RocolaOsPgLetra vieja = null;
@@ -1007,7 +1125,7 @@ namespace Rocola
             Album eleg = m != null && selAlbumIndex >= 0 && selAlbumIndex < m.Lista.Count ? m.Lista[selAlbumIndex] : null;
             int antes = 0;
             if (m != null) for (int i = 0; i < selAlbumIndex && i < m.Lista.Count; i++) if (!m.Catalogo.ContainsKey(m.Lista[i])) antes++;
-            rocolaOsPgListas.Clear(); rocolaOsPgPedidas.Clear(); rocolaOsPgEsperan.Clear(); rocolaOsPgEsperanVecinas.Clear(); rocolaOsPgUltimaLetra = '\0';
+            rocolaOsPgListas.Clear(); RocolaOsPgOlvidaPedidas(); rocolaOsPgEsperan.Clear(); rocolaOsPgEsperanVecinas.Clear(); rocolaOsPgUltimaLetra = '\0';
             RocolaOsPgPublica();
             RocolaOs.Apunta("pared_generos", "ya no va (sin la llave, el modo o la funcion): la pared de XP");
             if (letterBar == null || libBuilding) return;
@@ -1138,7 +1256,7 @@ namespace Rocola
                 sb.Append("en_memoria=");
                 if (rocolaOsPgListas != null) foreach (RocolaOsPgLetra e in rocolaOsPgListas) sb.Append(e.Letra);
                 sb.Append('\n');
-                sb.Append("armadas=").Append(rocolaOsPgArmadas.ToString(CultureInfo.InvariantCulture)).Append("\narmada_ms_max=").Append(rocolaOsPgArmadasMsMax.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("canceladas=").Append(rocolaOsPgCanceladas.ToString(CultureInfo.InvariantCulture)).Append("\narmadas=").Append(rocolaOsPgArmadas.ToString(CultureInfo.InvariantCulture)).Append("\narmada_ms_max=").Append(rocolaOsPgArmadasMsMax.ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("cambiadas_mirando=").Append(rocolaOsPgCambios.ToString(CultureInfo.InvariantCulture)).Append("\npaginas_vistas=").Append(rocolaOsPgCambiosPagina.ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("ocultos=").Append((rocolaOsPgOcultos != null ? rocolaOsPgOcultos.Count : 0).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("portadas_pedidas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Pedidas).ToString(CultureInfo.InvariantCulture))
