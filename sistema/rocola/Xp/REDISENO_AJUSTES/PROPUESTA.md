@@ -166,3 +166,15 @@ tocar (sordo, sin tocar, reiniciándose: lo mismo que `RocolaOsSpotify.PuedePedi
 (Spotify frena, sin internet, falla, sin la llave de la app), sale un renglón ámbar de la API bajo los de la llave (P5); el texto de la memoria de búsquedas
 usa los tiempos de verdad de `RocolaOsSpotifyMemoria.CaducaHoras` (con el buscador nuevo las búsquedas guardan 7 días) y su tope real (P7). Orden
 `--prueba-unica-spotify`.
+
+### Equipo: «El sistema» y «Reabrir la rocola ahora» (4-12-2026, mejoras elegidas por el dueño 4, 7 y 3 de la lista del 2-12-2026)
+
+En la sección Equipo (`RocolaOs.UnicaEquipo.cs`, `RocolaOs.UnicaEquipoHora.cs`): la pestaña nueva **«El sistema»** (tercera) y una tarjeta nueva en «La rocola».
+
+| Dónde | Qué | Cómo |
+|---|---|---|
+| Equipo › La rocola › REABRIR LA ROCOLA | «Reabrir la rocola ahora» (pregunta antes; conserva créditos, cola y lo que suena) | `RocolaOs.ReabreConservando` (marca `rocola-xp-reinicio` y SIGUSR1); solo con el lanzador (`ROCOLA_LANZADOR=1`, lo pone `usr/bin/rocola`): sin él, en gris con el motivo |
+| Equipo › El sistema › FECHA Y HORA | la fecha y la hora de ahora, de dónde vino, «Poner la hora de internet ahora» y «Poner a mano…» (hojita con año, mes, día, hora y minuto; pregunta antes; fechas de 2026 a 2099) | `RocolaOs.Hora.cs` llama al guion `usr/bin/rocola-hora` (`internet` / `poner AAAA-MM-DD HH:MM`) por su nombre |
+| Equipo › El sistema › ACTUALIZACIONES | «Instalar las actualizaciones de madrugada» (`actualiza_madrugada`; `actualiza_desde` 4 y `actualiza_hasta` 9 solo en `rocola_os.txt`) y el aviso «Hay un sistema nuevo esperando» | `RocolaOs.ActualizaMadrugada.cs` |
+
+(La sección «Actualizaciones» de la fase 2 del encargo E recogerá el interruptor y el aviso de la tarjeta ACTUALIZACIONES de «El sistema».)

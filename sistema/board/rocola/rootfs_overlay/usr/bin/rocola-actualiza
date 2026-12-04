@@ -14,8 +14,9 @@
 #  4. EL SISTEMA (solo instalado en el disco: \rocola-os\arranque.cfg): el ultimo «sistema-N» mas nuevo que el que corre y no malo
 #     (\rocola-os\sistema-malas). Se baja a la otra copia (\rocola-os\a o \b), se comprueban las sumas, se descomprime entero (sin
 #     huecos: escribir en el no cambia el NTFS) y se pone en arranque.cfg con \rocola-os\probando; queda el aviso
-#     /run/rocola-reinicio-sistema, pero rocola-xp aun no reinicia sola «cuando esta libre» (fase 11): el sistema nuevo entra al siguiente
-#     encendido (o con «reiniciar el equipo ya» desde casa). El initramfs vuelve a la anterior si la nueva no se confirma (S99rocola: que
+#     /run/rocola-reinicio-sistema (una linea: el numero del sistema nuevo; 2-12-2026), que rocola-xp mira: con la rocola LIBRE media hora
+#     seguida y entre las 4 y las 9 de la manana se reinicia sola para instalarlo (RocolaOs.ActualizaMadrugada.cs; una sola vez por
+#     sistema); si no, entra al siguiente encendido (o con «reiniciar el equipo ya» desde casa). El initramfs vuelve a la anterior si la nueva no se confirma (S99rocola: que
 #     rocola-xp aguante 2 minutos seguidos en pie).
 # Lo que dice: /run/rocola-actualiza.txt (el estado del buzon lo sube; Ctrl+F3 lo enseñaba con rocola-consola: fase 11) y la bitacora
 # /rocola/datos/rocola_actualizaciones.txt.
@@ -150,7 +151,9 @@ if [ -f "$OS/arranque.cfg" ]; then
 					echo 0 > "$OS/probando"
 					printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$otro" "$slot" > "$OS/arranque.cfg.nuevo" && mv -f "$OS/arranque.cfg.nuevo" "$OS/arranque.cfg"
 					sync
-					touch "$RUN/rocola-reinicio-sistema"
+					# (2-12-2026) con el numero del sistema nuevo dentro: rocola-xp solo se reinicia UNA vez por cada sistema pendiente (si tras
+					# reiniciar sigue pendiente el mismo, algo fallo y no se vuelve a intentar sola)
+					echo "$n" > "$RUN/rocola-reinicio-sistema"
 					printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"
 					apunta "Bajado el sistema $n: entra al siguiente encendido (o con «reiniciar el equipo ya» desde casa)"
 					dice="$dice; sistema $n listo (entra al siguiente encendido)"

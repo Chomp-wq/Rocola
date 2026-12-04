@@ -10,6 +10,12 @@
 #     vivo      la rocola entera fuera de pantalla: /run/rocola-vivo.txt con y sin nada sonando (moneda y una cancion), libre=1 con ROCOLA_LIBRE_MIN=0,
 #               la orden «ajuste» de punta a punta (una clave buena se aplica y se guarda, una que no existe, un valor malo y un nombre de llave
 #               se rechazan) y que el archivo se borra al cerrarse
+#     madrugada (U1, 4-12-2026) reiniciar sola de madrugada para instalar un sistema nuevo (RocolaOs.ActualizaMadrugada.cs), la rocola entera con
+#               ROCOLA_LANZADOR=1: libre unos segundos (ROCOLA_ACTUALIZA_LIBRE_S), con un sistema esperando (/run/rocola-reinicio-sistema) y dentro del
+#               horario: deja la marca de los datos, /run/rocola-reinicia-equipo-ya con el motivo y se cierra con 0 por la via que conserva el estado
+#               (SIGUSR1: TaskManagerClosing, nunca WindowsShutDown). NO lo hace: sin el lanzador, con el interruptor apagado, fuera del horario, sin
+#               sistema esperando, con un credito puesto (no esta libre) ni si ya se reinicio por ese mismo sistema. (El reinicio del equipo en si,
+#               sin SIGTERM a la rocola, lo prueba Pruebas/Lanzador, caso «equipo».)
 #   W: la carpeta de trabajo (por defecto /root/rocola-trabajo/mjV-w/vida); DATOS0: los datos de partida de las escenas de ventanas
 # TODO DENTRO DE UN ESPACIO DE PROCESOS APARTE (unshare -p): rocola-buzon llama a killall, reboot y poweroff de BusyBox (que su shell corre como
 # applets, sin pasar por el PATH) y la maquina de pruebas la comparten otros: asi solo ven los procesos de esta prueba
@@ -17,7 +23,7 @@ if [ -z "${VIDA_NS:-}" ]; then VIDA_NS=1 exec unshare -p -f --mount-proc bash "$
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-buzon vivo}"
+partes="${*:-buzon vivo madrugada}"
 W=${W:-/root/rocola-trabajo/mjV-w/vida}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 BUZON="$SIS/board/rocola/rootfs_overlay/usr/bin/rocola-buzon"
@@ -138,7 +144,9 @@ if [[ " $partes " == *" vivo "* ]]; then
   abre() {   # abre NOMBRE PULSA SEGUNDOS [VAR=valor...]: la rocola fuera de pantalla; se queda corriendo hasta que se le manda TERM
     local n="$1" pulsa="$2"; shift 2
     local o="$W/$n"; rm -rf "$o"; mkdir -p "$o/run" "$o/datos"; cp -r "$DATOS0"/. "$o/datos"/
-    printf 'spotify=0\n' > "$o/datos/rocola_os.txt"
+    printf 'spotify=0\n%s' "${OS_EXTRA:-}" > "$o/datos/rocola_os.txt"
+    [ -n "${ANTES_RUN:-}" ] && ( cd "$o/run" && eval "$ANTES_RUN" )         # (U1) lo que hace falta en /run o en los datos antes de abrir
+    [ -n "${ANTES_DATOS:-}" ] && ( cd "$o/datos" && eval "$ANTES_DATOS" )
     ( cd "$o/datos" && exec env ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 ROCOLA_CLIMA_API=http://127.0.0.1:7 \
         ROCOLA_LUGAR_API=http://127.0.0.1:7/lugar ROCOLA_LETRA_API=http://127.0.0.1:7 ROCOLA_GENIUS_API=http://127.0.0.1:7 ROCOLA_OS=1 ROCOLA_DATOS="$o/datos" ROCOLA_RUN="$o/run" \
         ROCOLA_ALSA=null ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="$pulsa" "$@" timeout 90 "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
@@ -182,6 +190,69 @@ if [[ " $partes " == *" vivo "* ]]; then
   kill -TERM "$(pgrep -f "rocola-xp.dll" | head -1)" 2>/dev/null; sleep 4
   si "al cerrarse la rocola, /run/rocola-vivo.txt se borra" test ! -e "$V"
   pkill -f "$W/cancion" 2>/dev/null; true
+fi
+
+# ---------------------------------------------------------------- reiniciar sola de madrugada (U1)
+if [[ " $partes " == *" madrugada "* ]]; then
+  echo "== madrugada"
+  abre() {   # abre NOMBRE PULSA [VAR=valor...]: la rocola fuera de pantalla (como la de la parte «vivo», con OS_EXTRA, ANTES_RUN y ANTES_DATOS)
+    local n="$1" pulsa="$2"; shift 2
+    local o="$W/$n"; rm -rf "$o"; mkdir -p "$o/run" "$o/datos"; cp -r "$DATOS0"/. "$o/datos"/
+    printf 'spotify=0\n%s' "${OS_EXTRA:-}" > "$o/datos/rocola_os.txt"
+    [ -n "${ANTES_RUN:-}" ] && ( cd "$o/run" && eval "$ANTES_RUN" )
+    [ -n "${ANTES_DATOS:-}" ] && ( cd "$o/datos" && eval "$ANTES_DATOS" )
+    ( cd "$o/datos" && exec env ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 ROCOLA_CLIMA_API=http://127.0.0.1:7 \
+        ROCOLA_LUGAR_API=http://127.0.0.1:7/lugar ROCOLA_LETRA_API=http://127.0.0.1:7 ROCOLA_GENIUS_API=http://127.0.0.1:7 ROCOLA_OS=1 ROCOLA_DATOS="$o/datos" ROCOLA_RUN="$o/run" \
+        ROCOLA_ALSA=null ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="$pulsa" ROCOLA_LIBRE_MIN=0 ROCOLA_ACTUALIZA_LIBRE_S=3 ROCOLA_TRAZA_VENTANAS="$o/traza.txt" \
+        "$@" timeout 90 "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
+    echo $! > "$o/pid"
+  }
+  hasta() {   # hasta SEGUNDOS COMANDO...: espera a que el comando salga bien
+    local i n="$1"; shift; for i in $(seq 1 $(( n * 5 ))); do "$@" && return 0; sleep 0.2; done; return 1
+  }
+  vivo_libre() { [ "$(valor "$W/$1/run/rocola-vivo.txt" libre)" = 1 ]; }
+  acabo() { ! kill -0 "$(cat "$W/$1/pid")" 2>/dev/null; }
+  cierra() { kill -TERM "$(pgrep -f "rocola-xp.dll" | head -1)" 2>/dev/null; sleep 3; pkill -f "$W/$1" 2>/dev/null; true; }
+  # 1. todo en orden: sistema esperando, libre, dentro del horario (0 a 24) y con el lanzador: se reinicia sola
+  OS_EXTRA=$'actualiza_desde=0\nactualiza_hasta=24\n' ANTES_RUN='echo 49 > rocola-reinicio-sistema' abre si "600:67" ROCOLA_LANZADOR=1
+  R="$W/si/run"; D="$W/si/datos"
+  hasta 60 test -f "$R/rocola-reinicia-equipo-ya"
+  si "todo en orden: deja /run/rocola-reinicia-equipo-ya con el motivo («sistema nuevo 49 (de madrugada...)»)" bash -c "grep -q '^sistema nuevo 49 (de madrugada' '$R/rocola-reinicia-equipo-ya'"
+  si "deja la marca en los datos ANTES (rocola_actualiza_madrugada.txt: version=49)" bash -c "grep -qx 'version=49' '$D/rocola_actualiza_madrugada.txt' && grep -q '^hora=20' '$D/rocola_actualiza_madrugada.txt'"
+  hasta 25 acabo si
+  si "la rocola se cierra SOLA (SIGUSR1 a si misma)" bash -c "[ ! -d /proc/$(cat "$W/si/pid") ]"
+  si "por la via que conserva el estado: TaskManagerClosing y nunca WindowsShutDown (el SIGTERM del boton de poder borra creditos y cola)" bash -c "grep -qF \"closed Form1'Rocola' TaskManagerClosing\" '$W/si/traza.txt' && ! grep -qF WindowsShutDown '$W/si/traza.txt'"
+  si "la bitacora de Rocola OS dice el REINICIO con su motivo" bash -c "grep -q 'REINICIO DEL EQUIPO para instalar el sistema nuevo 49' '$D/rocola_os_bitacora.txt'"
+  si "no queda ningun archivo de paso (.n)" bash -c "[ ! -e '$R/rocola-reinicia-equipo-ya.n' ] && [ ! -e '$D/rocola_actualiza_madrugada.txt.n' ]"
+  # 2. los casos en que NO reinicia: se espera a que la rocola este libre mas 8 s (con ROCOLA_ACTUALIZA_LIBRE_S=3 ya lo habria hecho)
+  no() {   # no NOMBRE DESCRIPCION MOTIVO-EN-LA-BITACORA(vacio: ninguno): la rocola sigue abierta y no dejo el pedido
+    local n="$1"
+    hasta 40 vivo_libre "$n"; sleep 9
+    si "$n: $2: no deja el pedido de reinicio" test ! -e "$W/$n/run/rocola-reinicia-equipo-ya"
+    si "$n: y la rocola sigue abierta" bash -c "kill -0 $(cat "$W/$n/pid")"
+    [ -n "$3" ] && si "$n: la bitacora dice por que no ($3)" bash -c "grep -qF '$3' '$W/$n/datos/rocola_os_bitacora.txt'"
+    cierra "$n"
+  }
+  OS_EXTRA=$'actualiza_desde=0\nactualiza_hasta=24\n' ANTES_RUN='echo 49 > rocola-reinicio-sistema' abre sinlanzador "600:67" ROCOLA_LANZADOR=
+  no sinlanzador "sin el lanzador (nadie reiniciaria el equipo)" "no corre bajo el lanzador"
+  si "sinlanzador: y tampoco escribio la marca (reiniciar una vez por sistema solo cuenta si se reinicia)" test ! -e "$W/sinlanzador/datos/rocola_actualiza_madrugada.txt"
+  OS_EXTRA=$'actualiza_madrugada=0\nactualiza_desde=0\nactualiza_hasta=24\n' ANTES_RUN='echo 49 > rocola-reinicio-sistema' abre apagado "600:67" ROCOLA_LANZADOR=1
+  no apagado "con el interruptor «Instalar las actualizaciones de madrugada» apagado" ""
+  OS_EXTRA=$'actualiza_desde=5\nactualiza_hasta=5\n' ANTES_RUN='echo 49 > rocola-reinicio-sistema' abre fuera "600:67" ROCOLA_LANZADOR=1
+  no fuera "fuera del horario (desde = hasta: nunca)" "fuera del horario"
+  OS_EXTRA=$'actualiza_desde=0\nactualiza_hasta=24\n' abre sinpendiente "600:67" ROCOLA_LANZADOR=1
+  no sinpendiente "sin ningun sistema nuevo esperando" ""
+  OS_EXTRA=$'actualiza_desde=0\nactualiza_hasta=24\n' ANTES_RUN='echo 49 > rocola-reinicio-sistema' ANTES_DATOS='printf "version=49\nhora=2026-12-01 05:00\n" > rocola_actualiza_madrugada.txt' abre yahecho "600:67" ROCOLA_LANZADOR=1
+  no yahecho "ya se reinicio por ESTE sistema (49) y sigue pendiente" "ya se reinicio sola por el sistema 49"
+  OS_EXTRA=$'actualiza_desde=0\nactualiza_hasta=24\n' ANTES_RUN='echo 50 > rocola-reinicio-sistema' ANTES_DATOS='printf "version=49\nhora=2026-12-01 05:00\n" > rocola_actualiza_madrugada.txt' abre otro "600:67" ROCOLA_LANZADOR=1
+  hasta 60 test -f "$W/otro/run/rocola-reinicia-equipo-ya"
+  si "otro: se reinicio por el 49 y ahora espera el 50: SI se reinicia (la marca es por sistema) y la marca pasa a 50" bash -c "grep -qx 'version=50' '$W/otro/datos/rocola_actualiza_madrugada.txt'"
+  cierra otro
+  # un credito puesto al segundo 6: la rocola NO esta libre y la media hora (aqui 3 s) empieza de nuevo
+  OS_EXTRA=$'actualiza_desde=0\nactualiza_hasta=24\n' ANTES_RUN='echo 49 > rocola-reinicio-sistema' abre ocupada "6:67" ROCOLA_LANZADOR=1 ROCOLA_ACTUALIZA_LIBRE_S=7200
+  sleep 25
+  si "ocupada: con un credito y 7200 s pedidos de libre no se reinicia (el credito sigue en el estado)" bash -c "[ ! -e '$W/ocupada/run/rocola-reinicia-equipo-ya' ] && kill -0 $(cat "$W/ocupada/pid")"
+  cierra ocupada
 fi
 echo
 [ $mal = 0 ] && echo "TODO BIEN ($bien comprobaciones)" || echo "$mal MAL de $((bien + mal))"
