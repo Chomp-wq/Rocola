@@ -1,5 +1,7 @@
 # Rocola OS, etapa 2: la rocola en Linux — el plan
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 Inventario hecho el 31-10-2026 sobre `Rocola/` (la rocola de Windows XP, rama Modest), para saber qué se queda y qué se reescribe.
 El código empieza en `sistema/rocola/` (ver «El orden»).
 

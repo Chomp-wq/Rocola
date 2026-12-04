@@ -103,7 +103,7 @@ apunta() {
 	[ -f "$BITACORA" ] && [ "$(wc -c < "$BITACORA")" -gt 1048576 ] && mv -f "$BITACORA" "$BITACORA.1"
 	printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$BITACORA" 2>/dev/null
 }
-# el estado, de un tiron (clave=valor; NUNCA la llave). Lo leen rocola-xp, la orden «spotify estado» y el buzon.
+# el estado, de un tiron (clave=valor; NUNCA la llave). Lo leen rocola-xp y la orden «spotify estado».
 FASE=parado; VERSION=; CADUCA=; DIAS=; SPID=; REINICIOS=0; ERROR=; PROGRAMA=
 estado() {
 	[ -n "$1" ] && FASE=$1
@@ -142,13 +142,13 @@ normaliza_api() {
 	fi
 	rm -f "$AQUI/.api.n"
 }
-# guarda_secreto DESTINO (lo de la entrada): 0600, de un tiron; el de paso, oculto (los patrones del buzon no lo ven)
+# guarda_secreto DESTINO (lo de la entrada): 0600, de un tiron; el de paso, oculto
 guarda_secreto() {
 	d=$(dirname "$1"); n=$d/.$(basename "$1").n
 	mkdir -p "$d" && ( umask 077; cat > "$n" ) && chmod 600 "$n" && mv -f "$n" "$1" && sync && return 0
 	rm -f "$n"; return 1   # (sin sitio en los datos: no queda un trozo de la llave en el de paso)
 }
-# busca_archivo NOMBRE: como busca_llave de rocola-buzon. En los otros discos (rocola-discos), en la carpeta de la rocola de XP y en las
+# busca_archivo NOMBRE: como busca la llave de GitHub rocola-actualiza. En los otros discos (rocola-discos), en la carpeta de la rocola de XP y en las
 # memorias USB (solo lectura; se copia a /run y se desmonta). Devuelve la ruta; si vino de una USB, es una copia en $AQUI que hay que borrar.
 busca_archivo() {
 	nom=$1
@@ -531,7 +531,7 @@ registra() {
 		if (length(k) >= 4 && index($0, k)) next
 		# (y las que traen un trozo largo de ella: el principio o el final, por si la dice recortada)
 		if (length(k) >= 16 && (index($0, substr(k, 1, 10)) || index($0, substr(k, length(k) - 9)))) next
-		# (2-12-2026, R4-09) esta bitacora puede subirse al buzon: tampoco ninguna linea que hable de un token, una cookie o una clave
+		# (2-12-2026, R4-09) esta bitacora puede salir a una memoria USB (Ctrl+F3 -> Equipo): tampoco ninguna linea que hable de un token, una cookie o una clave
 		if (tolower($0) ~ /token|bearer|authorization|password|secret|cookie/) next
 		if (match($0, /client expires in [0-9]+ [a-z]+/)) {
 			s = substr($0, RSTART, RLENGTH); split(s, w, " "); n = w[4] + 0; u = w[5]; ok = 1

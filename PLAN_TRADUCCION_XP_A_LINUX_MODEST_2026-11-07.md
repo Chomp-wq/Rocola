@@ -1,5 +1,7 @@
 # Plan: traducir todo el programa de XP a Linux (7 de noviembre de 2026)
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste», el diagnóstico a pedido, los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo) y «Buscar ahora» en Ctrl+F3 -> Actualizaciones. Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 Decisión del dueño: «la única forma de que el programa de rocola quede bien en Linux [...] es que revises el código del programa en XP,
 y que absolutamente todo el código lo traduzcas, no que solo por ver capturas adivines cómo está hecho, traducir el código para que
 funcione nativamente en Linux, pero que quede idéntico, y después de que quede idéntico, implementar con cuidado y de manera coherente
