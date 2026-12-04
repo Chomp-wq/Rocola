@@ -206,7 +206,7 @@ namespace Rocola
                 DrawStarEchoes3d(now);
             }
             int filo, mejor; float brillo;
-            int n = PoseEstrella(e3caras, 0, e3filo, 0, cx, cy, r, yaw, pitch, roll, color, 255, false, 1.1f, out filo, out mejor, out brillo);
+            int n = PoseEstrella(e3caras, 0, e3filo, 0, cx, cy, r, yaw, pitch, roll, color, (color >> 24), false, 1.1f, out filo, out mejor, out brillo);   // ROCOLA OS g821: (XP) int n = PoseEstrella(e3caras, 0, e3filo, 0, cx, cy, r, yaw, pitch, roll, color, 255, false, 1.1f, out filo, out mejor, out brillo); — el alfa de las caras de la estrella 3D es el del color (255 salvo la letra del cielo: la estrella mas tenue detras del verso que se canta, g820; RocolaOs/RocolaOs.LetraPalabrasPinta.cs)
             // La franja va DEBAJO: donde cae sobre otra cara que se ve, esa cara la tapa, y solo queda la de fuera.
             if (filo > 0) stars.DrawMesh(e3filo, filo / 3);
             if (n > 0) stars.DrawMesh(e3caras, n / 3);

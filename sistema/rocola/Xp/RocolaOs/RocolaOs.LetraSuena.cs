@@ -36,6 +36,9 @@ namespace Rocola
         internal readonly bool Sincronizada;
         internal readonly double[] Tiempos;         // (s; solo si es sincronizada, en orden)
         internal readonly string[] Versos;
+        // (4-12-2026, la letra palabra por palabra) el tiempo de cada palabra de cada verso, SI la letra lo trae (LRCLIB con hasWordSync); si no, null y se
+        // estima. Se pone una sola vez, antes de publicar la letra (RocolaOs.LetraPalabras.cs)
+        internal RocolaOsLetraPal[] Palabras;
         internal RocolaOsLetra(string ruta, string proveedor, bool sincronizada, double[] tiempos, string[] versos)
         { Ruta = ruta; Proveedor = proveedor; Sincronizada = sincronizada; Tiempos = tiempos; Versos = versos; }
         // EL VERSO QUE SE CANTA en pos (s): su numero (-1 antes del primero o sin tiempos) y el siguiente que dice algo (-1 si no hay)
@@ -244,9 +247,14 @@ namespace Rocola
                 using (JsonDocument d = JsonDocument.Parse(cuerpo))
                 {
                     JsonElement s;
+                    // (4-12-2026) si el registro trae el tiempo de CADA PALABRA (hasWordSync) la letra sale de su lyricsfile (YAML); si no se entiende, de syncedLyrics
+                    string yaml = null; bool conPalabras = false;
+                    if (d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("hasWordSync", out s) && s.ValueKind == JsonValueKind.True
+                        && d.RootElement.TryGetProperty("lyricsfile", out s) && s.ValueKind == JsonValueKind.String) { yaml = s.GetString(); conPalabras = true; }
                     string lrc = d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("syncedLyrics", out s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
                     if (d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("plainLyrics", out s) && s.ValueKind == JsonValueKind.String) sinTiempos = s.GetString();
-                    RocolaOsLetra l = DeLrc(p.Ruta, "LRCLIB", lrc);
+                    RocolaOsLetra l = conPalabras ? RocolaOsLetraPalabras.DeLyricsfile(p.Ruta, "LRCLIB", yaml) : null;
+                    if (l == null) l = DeLrc(p.Ruta, "LRCLIB", lrc);
                     if (l == null && sinTiempos == null) Interlocked.Increment(ref fallidas);
                     return l;
                 }
@@ -367,7 +375,8 @@ namespace Rocola
                         double dur = e.TryGetProperty("duration", out v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
                         double dif = duracion > 0 && dur > 0 ? Math.Abs(dur - duracion) : 0;
                         if (duracion > 0 && dur > 0 && dif > 3) continue;
-                        double pts = dif + (sinc ? 0 : 100);
+                        bool pal = e.TryGetProperty("hasWordSync", out v) && v.ValueKind == JsonValueKind.True;
+                        double pts = dif + (sinc ? 0 : 100) - (pal ? 0.25 : 0);   // (4-12-2026: a igual duracion, la que trae el tiempo de cada palabra)
                         if (pts < puntos) { puntos = pts; mejor = e.GetRawText(); }
                     }
                     return mejor;
@@ -403,7 +412,7 @@ namespace Rocola
                     i = f + 1;
                 }
                 if (ts.Count == 0) continue;
-                string texto = r.Substring(i).Trim();
+                string texto = RocolaOsLetraPalabras.LimpiaMarcas(r.Substring(i).Trim());   // (4-12-2026: las marcas <mm:ss.xx> del LRC mejorado no salen como texto)
                 foreach (double t in ts) l.Add(new KeyValuePair<double, string>(t, texto));
             }
             if (l.Count == 0) return null;
@@ -465,6 +474,7 @@ namespace Rocola
                     }
                     sb.Append(l.Versos[i]).Append('\n');
                 }
+                if (l.Sincronizada) sb.Append(RocolaOsLetraPalabras.APalabras(l));   // (4-12-2026: el tiempo de cada palabra, si la letra lo trae; DeLrc salta lo que no empieza con «[»)
                 string f = RutaRun(ruta), d = Path.GetDirectoryName(f);
                 Directory.CreateDirectory(d);
                 File.WriteAllText(f + ".t", sb.ToString(), new UTF8Encoding(false));
@@ -502,7 +512,10 @@ namespace Rocola
                 if (c.Length < 3 || c[2] != ruta.Replace('\n', ' ')) return null;   // (otra cancion con el mismo resumen: no)
                 try { File.SetLastWriteTimeUtc(f, DateTime.UtcNow); } catch { }   // (usada: el recorte de /run quita las menos usadas)
                 string cuerpo = s.Substring(n + 1);
-                return c[1] == "1" ? DeLrc(ruta, c[0], cuerpo) : DeTexto(ruta, c[0], false, cuerpo);
+                if (c[1] != "1") return DeTexto(ruta, c[0], false, cuerpo);
+                RocolaOsLetra l = DeLrc(ruta, c[0], cuerpo);
+                RocolaOsLetraPalabras.DePalabras(l, cuerpo);
+                return l;
             }
             catch { return null; }
         }
@@ -580,6 +593,8 @@ namespace Rocola
                 Nombre = "letra_cielo",
                 Que = "la letra de lo que suena en el cielo del reposo (LRCLIB, o la del MP3): se pide y se dibuja (RocolaOs.LetraCielo.cs)",
                 DeFabrica = true,
+                // (4-12-2026) la letra palabra por palabra: encendida de fabrica; apagada, el verso que se canta se enciende entero como antes. Vale al momento
+                Claves = new RocolaOsClave[] { RocolaOsClave.SiNo("letra_palabras", true, true, "la letra del cielo se enciende palabra por palabra mientras se dice (1) o el verso entero (0)") },
                 Latido = f => f.RocolaOsLetraLatido(),
                 Vivo = (f, sb) =>
                 {

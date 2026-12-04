@@ -6,7 +6,8 @@
 // LO QUE SE VE (en el reposo con musica, en el cielo libre sobre la raya del horizonte):
 //   - una COLUMNA de versos alineados a la izquierda, en letra grande y negrita (la de los titulos de XP, 0,052 del alto) con aire entre versos; un verso
 //     largo se PARTE en renglones (hasta 4), no se achica. Su borde izquierdo queda a la derecha de donde puede estar la estrella en su extremo izquierdo
-//     (se calcula con lo mismo que la dibuja); donde la estrella pase por encima, la letra se atenua cerca de ella; arriba y abajo se desvanece;
+//     (se calcula con lo mismo que la dibuja); arriba y abajo se desvanece; DESDE EL 4-12-2026 LA LETRA VA DELANTE DE TODO: ni la estrella ni la luna la
+//     atenuan (la estrella se pone mas tenue y un velo suave la apoya donde pasa por detras del verso, y se enciende palabra por palabra: RocolaOs.LetraPalabrasPinta.cs);
 //   - el verso que se canta, BLANCO opaco con sombra suave (regla 3) hacia el tercio de arriba; los demas, blanco translucido y un poco desenfocado, mas
 //     cuanto mas lejos (se hornean dos mapas por verso, nitido y desenfocado, y se mezclan con el alfa); se ve el anterior arriba y varios de los que siguen;
 //   - al cambiar de verso la columna entera sube con un resorte critico (sin rebote, ~0,55 s), con un retraso de ~35 ms por verso hacia abajo; el nuevo pasa de
@@ -403,13 +404,14 @@ namespace Rocola
             if (k < 0 || k >= letraIt.N || letraRen[k + 1] != null) return;
             int v = letraIt.Verso[k];
             letraRen[k + 1] = v < 0 ? new string[] { "" } : RocolaOsLetraHornea.Parte(l.Versos[v], gPx, gAncho);
+            if (v >= 0 && letraAn != null) { try { letraAn[k + 1] = RocolaOsLetraMedida.Ancho(letraRen[k + 1], gPx); } catch { letraAn[k + 1] = gAncho; } }   // (4-12-2026) lo que ocupa su texto: el velo no pasa de ahi
         }
 
         // g381: lo vivo de cada cuadro (antes de abrirlo: aqui se hornea y se sube)
         internal void RocolaOsLetraPrepara()
         {
             letraVa = false;
-            if (!Form1.RocolaOsLetraCielo || stars == null) { LetraLibera(); return; }
+            if (!Form1.RocolaOsLetraCielo || stars == null) { LetraLibera(); letraEstF = 1f; RocolaOsLetraEstrella.Factor = 1f; return; }
             Form1 r = RocolaOs.LaRocola;
             RocolaOsLetra l = RocolaOsLetraSuena.Actual;
             double ms = AhoraMs();
@@ -420,6 +422,7 @@ namespace Rocola
                 letraIdle = 0; letraPermite = 1;
                 if (idleBlend <= 0.001f || l == null || ruta == null || l.Ruta != ruta) LetraLibera();
                 letraTienePos = false; letraCurNew = int.MinValue; letraN = 0;
+                LetraEstrellaPrepara(dt, false, 0f, 0f, 0f, 0f);
                 return;
             }
             if (!ReferenceEquals(letraEstrellas, stars) || letraAncho != Width || letraAlto != Height || !ReferenceEquals(letraDe, l))
@@ -428,7 +431,7 @@ namespace Rocola
                 letraTienePos = false; letraCurNew = int.MinValue; letraPermite = 1;
                 letraIt = RocolaOsLetraModelo.Arma(l, r.RocolaOsLetraTotal());
                 int nn = letraIt.N + 2;
-                letraRen = new string[nn][]; letraY = new float[nn]; letraVel = new float[nn]; letraOk = new bool[nn];
+                letraRen = new string[nn][]; letraY = new float[nn]; letraVel = new float[nn]; letraOk = new bool[nn]; letraAn = new float[nn];
             }
             RocolaOsLetraItems it = letraIt;
             // el reposo abierto (de 0,55 a 1) y que no haya nada abierto encima (se va en 0,15 s)
@@ -440,9 +443,10 @@ namespace Rocola
             {   // se fue: se deja ir lo que habia sin volver a calcular nada
                 letraAlfa = letraIdle * letraPermite;
                 letraVa = letraN > 0 && letraAlfa > 0.004f;
+                LetraEstrellaPrepara(dt, false, 0f, 0f, 0f, 0f);
                 return;
             }
-            if (it.N == 0) { letraN = 0; return; }
+            if (it.N == 0) { letraN = 0; LetraEstrellaPrepara(dt, false, 0f, 0f, 0f, 0f); return; }
             // la posicion: la que se oye, medida a lo mas cada 50 ms y suavizada entre una medida y otra
             double total = r.RocolaOsLetraTotal();
             if (ms - letraMedidoMs >= 50)
@@ -452,7 +456,7 @@ namespace Rocola
                 letraTienePos = true;
             }
             else letraPos += dt;
-            double pos = letraPos;
+            double pos = letraPos; letraPosFrame = pos;
             LetraGeometria(it.Sinc);
             int cur, lo, hi; float frac = 0f;
             letraMov = 0f;
@@ -529,10 +533,20 @@ namespace Rocola
                 if (ln.TexA == IntPtr.Zero && !ln.Pedido && !ln.Fallo) LetraPide(ln, k, it.Sinc);
             }
             if (hechos < 1 && LetraTienePuntos() && letraPuntoTex == IntPtr.Zero) { LetraHorneaPunto(); hechos++; }
+            if (hechos < 1 && (letraVeloTex == IntPtr.Zero || !ReferenceEquals(letraVeloDe, letraEstrellas))) { LetraHorneaVelo(); hechos++; }
             if (hechos < 1 && (letraCreditoTex == IntPtr.Zero || letraCreditoTexto != LetraCreditoTexto(l))) LetraHorneaCredito(l);
+            if (letraCreditoTex != IntPtr.Zero) LetraRotuloSitio(letraCreditoW - 2 * RocolaOsLetraHornea.Margen(letraCreditoPx) - 12);
+            // (4-12-2026) palabra por palabra: las palabras del verso que se canta (una vez por verso)
+            if (it.Sinc && cur >= 0 && RocolaOs.AjusteSiNo("letra_palabras")) { try { LetraCajasPrepara(cur, l, total); } catch { letraCajas = null; } }
+            else letraCajas = null;
             // las que ya no hacen falta (lejos del verso de ahora) se sueltan
             if (letraLineas.Count > 14) LetraRecorta(baseK);
             letraVa = letraN > 0 && letraAlfa > 0.004f;
+            {   // (4-12-2026) la estrella mas tenue mientras pasa por detras del verso que se canta
+                int kc = it.Sinc ? letraCurNew : cur;
+                bool hayCur = letraVa && !float.IsNaN(letraCurY) && kc >= 0 && kc < it.N && it.Verso[kc] >= 0 && letraRen[kc + 1] != null;
+                LetraEstrellaPrepara(dt, hayCur, letraCurY, hayCur ? letraRen[kc + 1].Length * gLh : 0f, hayCur ? letraAn[kc + 1] : 0f, letraAlfa);
+            }
             LetraAnota(ms, pos, cur, letraCurY, letraMov);
         }
         private bool LetraTienePuntos() { if (letraIt == null) return false; for (int k = 0; k < letraIt.N; k++) if (letraIt.Verso[k] < 0) return true; return false; }
@@ -633,7 +647,7 @@ namespace Rocola
             string t = LetraCreditoTexto(l);
             if (letraCreditoTex != IntPtr.Zero) Tarjeta.Suelta(letraCreditoTex);
             letraCreditoTex = IntPtr.Zero;
-            float px = Math.Max(11f, Height * 0.0175f);
+            float px = Math.Max(11f, Height * 0.0175f); letraCreditoPx = px;
             SKBitmap bmp = RocolaOsLetraHornea.Dibuja(new string[] { t }, px, RocolaOsLetraHornea.AnchoDe(t, px));
             letraCreditoTex = st.CreateOverlay(bmp, out letraCreditoU, out letraCreditoV); letraCreditoW = bmp.Width; letraCreditoH = bmp.Height;
             bmp.Dispose(); letraCreditoDe = st; letraCreditoTexto = t; letraHorneados++;
@@ -659,6 +673,8 @@ namespace Rocola
             if (letraLineas.Count > 0) { foreach (RocolaOsLetraLinea ln in letraLineas.Values) ln.Suelta(); letraLineas.Clear(); }
             if (letraCreditoTex != IntPtr.Zero) { Tarjeta.Suelta(letraCreditoTex); letraCreditoTex = IntPtr.Zero; }
             if (letraPuntoTex != IntPtr.Zero) { Tarjeta.Suelta(letraPuntoTex); letraPuntoTex = IntPtr.Zero; }
+            if (letraVeloTex != IntPtr.Zero) { Tarjeta.Suelta(letraVeloTex); letraVeloTex = IntPtr.Zero; }
+            letraCajas = null; letraAn = null; letraRotW = -1; letraRotuloCabe = false;
             letraCreditoTexto = null; letraVa = false; letraN = 0; letraDe = null; letraIt = null; letraEstrellas = null; letraPend = null;
             letraRen = null; letraY = null; letraVel = null; letraOk = null; letraCurNew = int.MinValue;
         }
@@ -668,13 +684,8 @@ namespace Rocola
         {
             if (!letraVa || letraN <= 0 || letraAlfa <= 0.004f) return;
             GpuStarfield st = letraEstrellas; if (st == null || !ReferenceEquals(st, stars)) return;
-            // donde esta la estrella en este cuadro (como DrawDetailedMoon): la letra se atenua cerca de ella
-            float emph = LunaProtagonista ? Math.Max(MoonEmphasis(Form1.RocolaOsDimEstrella(Dim), true), idleBlend) : 0;
-            float sr = DetailedMoonDiameter(Height, emph) * MoonSceneScale(idleBlend, LunaActiva) * .5f;
-            PointF sc = LunaActiva ? StarSceneCenter() : DetailedMoonCenter(Width, Height, moonMotionTime, idleBlend, IdleRise, false);
-            starLx = Math.Max(sr, Math.Min(Width - sr, sc.X)); starLy = Math.Max(sr, Math.Min(StatusTopY - sr, sc.Y)); starLr = sr;
-            if (!RocolaOsCieloLuna.EsB) Form1.SitioLuna(Width, Height, out moonLx, out moonLy, out moonLr);   // (28-11-2026: la columna es mas ancha y llega a donde esta la luna de XP: tambien se atenua cerca de ella)
-            else if (!RocolaOsCieloLuna.LunaDeAhora(RocolaOsCielo.Escena, out moonLx, out moonLy, out moonLr)) moonLr = 0f;   // (1-12-2026, luna B) la luna de ahora; sin luna a la vista, sin atenuacion
+            // donde esta la estrella (y la luna) en este cuadro: el velo oscuro de detras del verso va ahi (4-12-2026: la letra ya no se atenua cerca de ellas)
+            LetraEstrellaSitio();
             RocolaOsLetraItems it = letraIt;
             for (int q = 0; q < letraN; q++)
             {
@@ -702,82 +713,39 @@ namespace Rocola
                 // el mapa mide el texto mas el margen: el texto empieza en gL, a la escala s desde su borde izquierdo y desde el centro del bloque
                 float cyb = y + alto * .5f;
                 float x0 = gL - gPad * s, x1 = x0 + ln.WA * s, y0 = cyb - ln.HA * s * .5f, y1 = cyb + ln.HA * s * .5f;
+                // (4-12-2026) el velo suave detras del verso, solo donde pasa la estrella o la luna
+                LetraVelo(st, y0 + gPad * s, alto * s, letraAn != null ? letraAn[k + 1] : gAncho, s, aTot);
+                RocolaOsLetraCajas cj = letraCajas;
+                if (it.Sinc && k == letraCurNew && cj != null && cj.K == k)
+                {   // (4-12-2026) palabra por palabra: el verso que se canta, cada palabra con su llenado
+                    LetraPalabras(st, ln, cj, x0, y0, s, aTot);
+                    continue;
+                }
                 if (bw < 0.995f) LetraCaja(st, ln.TexA, x0, y0, x1, y1, ln.UA, ln.VA, aTot * (1f - bw));
                 if (bw > 0.005f) LetraCaja(st, ln.TexN, x0, y0, x1, y1, ln.UN, ln.VN, aTot * bw);
             }
-            if (letraCreditoTex != IntPtr.Zero && ReferenceEquals(letraCreditoDe, st))
+            // «Letra: LRCLIB»: en la fila de AHORA SUENA del panel (lo pinta la capa de antes de la ficha, ya con el panel debajo) o, si no cabe o no hay capas, abajo a la derecha
+            if (letraCreditoTex != IntPtr.Zero && ReferenceEquals(letraCreditoDe, st) && !LetraRotuloLejos)
             {
-                int a = (int)(190f * letraAlfa + 0.5f);
                 float x1 = Width - Width * 0.014f, y1 = gSt - Height * 0.004f;
-                uint c = ((uint)a << 24) | 0xDDE4FFu;
-                letraQuad[0] = LetraVt(x1 - letraCreditoW, y1 - letraCreditoH, 0, 0, c); letraQuad[1] = LetraVt(x1, y1 - letraCreditoH, letraCreditoU, 0, c);
-                letraQuad[2] = LetraVt(x1, y1, letraCreditoU, letraCreditoV, c); letraQuad[5] = LetraVt(x1 - letraCreditoW, y1, 0, letraCreditoV, c);
-                letraQuad[3] = letraQuad[0]; letraQuad[4] = letraQuad[2];
-                st.DrawQuad(letraCreditoTex, letraQuad);
+                DibujaRotulo(st, x1 - letraCreditoW, y1 - letraCreditoH, letraAlfa);
             }
         }
         private readonly Tarjeta.Vtx[] letraQuad = new Tarjeta.Vtx[6];
         private float starLx, starLy, starLr, moonLx, moonLy, moonLr;
-        // el alfa de la columna en (x, y): el desvanecido de arriba y abajo y la atenuacion cerca de la estrella
-        private float LetraAlfaEn(float x, float y)
-        {
-            float m = RocolaOsLetraModelo.Mascara(y, gTop, gBot, gFade);
-            float dx = x - starLx, dy = y - starLy, d = (float)Math.Sqrt(dx * dx + dy * dy), r0 = starLr * .8f, r1 = starLr * 1.25f;
-            if (d < r1) m *= RocolaOsLetraModelo.Lerp(0.2f, 1f, RocolaOsLetraModelo.Suave((d - r0) / (r1 - r0)));
-            if (moonLr > 0f)
-            {
-                float mx = x - moonLx, my = y - moonLy, md = (float)Math.Sqrt(mx * mx + my * my), q0 = moonLr * 1.0f, q1 = moonLr * 1.5f;
-                if (md < q1) m *= RocolaOsLetraModelo.Lerp(0.2f, 1f, RocolaOsLetraModelo.Suave((md - q0) / (q1 - q0)));
-            }
-            return m;
-        }
-        // UNA CAJA con su mapa (blanco): recortada a la columna y partida en tiras (el desvanecido) y, cerca de la estrella, en celdas (la atenuacion); el alfa de
-        // cada esquina sale de LetraAlfaEn. a: el alfa de todo.
+        // el alfa de la columna en y: el desvanecido de arriba y abajo (4-12-2026: nada mas; ni la estrella ni la luna la atenuan, la letra va delante de todo)
+        private float LetraAlfaEn(float y) { return RocolaOsLetraModelo.Mascara(y, gTop, gBot, gFade); }
+        // UNA CAJA con su mapa (blanco): recortada a la columna y partida en tiras (el desvanecido); el alfa de cada esquina sale de LetraAlfaEn. a: el alfa de todo.
         private void LetraCaja(GpuStarfield st, IntPtr tex, float x0, float y0, float x1, float y1, float u1, float v1, float a)
         {
             if (a <= 0.004f || x1 <= x0 || y1 <= y0) return;
-            float ya = Math.Max(y0, gTop), yb = Math.Min(y1, gBot);
-            if (yb <= ya) return;
-            int ny = 0; letraYs[ny++] = ya;
-            for (int q = 1; q <= 4; q++) { float yy = gTop + gFade * q / 4f; if (yy > ya + 0.5f && yy < yb - 0.5f) letraYs[ny++] = yy; }
-            for (int q = 4; q >= 1; q--) { float yy = gBot - gFade * q / 4f; if (yy > letraYs[ny - 1] + 0.5f && yy < yb - 0.5f) letraYs[ny++] = yy; }
-            letraYs[ny++] = yb;
-            if (moonLr > 0f && x1 > moonLx - moonLr * 1.5f && x0 < moonLx + moonLr * 1.5f)
-            {   // (la luna de XP: sin un corte propio, el degradado de la tira alta iria de la luna al fondo y apagaria toda la columna)
-                for (int q = 0; q < 2; q++)
-                {
-                    float yy = moonLy + (q == 0 ? -1f : 1f) * moonLr * 1.5f; if (yy <= ya + 0.5f || yy >= yb - 0.5f) continue;
-                    int at = ny - 1; while (at > 0 && letraYs[at - 1] > yy) at--;
-                    for (int z = ny; z > at; z--) letraYs[z] = letraYs[z - 1];
-                    letraYs[at] = yy; ny++;
-                }
-            }
-            // ¿la estrella toca la caja? entonces celdas de ~36 px; si no, una sola columna
-            float cxn = Math.Max(x0, Math.Min(x1, starLx)), cyn = Math.Max(ya, Math.Min(yb, starLy));
-            float ddx = cxn - starLx, ddy = cyn - starLy;
-            int nx = 1;
-            float mdx = Math.Max(x0, Math.Min(x1, moonLx)) - moonLx, mdy = Math.Max(ya, Math.Min(yb, moonLy)) - moonLy;
-            if (ddx * ddx + ddy * ddy < starLr * 1.25f * starLr * 1.25f || (moonLr > 0f && mdx * mdx + mdy * mdy < moonLr * 1.5f * moonLr * 1.5f)) nx = Math.Min(letraXs.Length - 1, (int)Math.Ceiling((x1 - x0) / 24f));
-            for (int i = 0; i <= nx; i++) letraXs[i] = x0 + (x1 - x0) * i / nx;
-            float du = u1 / (x1 - x0), dv = v1 / (y1 - y0);
-            letraBatchN = 0;
-            for (int j = 0; j + 1 < ny; j++)
-                for (int i = 0; i < nx; i++)
-                {
-                    if (letraBatchN + 6 > letraBatch.Length) { st.DrawTexturedBatch(tex, letraBatch, letraBatchN / 3); letraBatchN = 0; }
-                    float xa = letraXs[i], xb = letraXs[i + 1], yt = letraYs[j], yu = letraYs[j + 1];
-                    uint c00 = LetraCol(xa, yt, a), c10 = LetraCol(xb, yt, a), c11 = LetraCol(xb, yu, a), c01 = LetraCol(xa, yu, a);
-                    float ua = (xa - x0) * du, ub = (xb - x0) * du, va = (yt - y0) * dv, vb = (yu - y0) * dv;
-                    Tarjeta.Vtx[] q = letraBatch; int o = letraBatchN;
-                    q[o] = LetraVt(xa, yt, ua, va, c00); q[o + 1] = LetraVt(xb, yt, ub, va, c10); q[o + 2] = LetraVt(xb, yu, ub, vb, c11);
-                    q[o + 3] = q[o]; q[o + 4] = q[o + 2]; q[o + 5] = LetraVt(xa, yu, ua, vb, c01);
-                    letraBatchN += 6;
-                }
-            if (letraBatchN > 0) st.DrawTexturedBatch(tex, letraBatch, letraBatchN / 3);
+            letraTx[0] = x0; letraTa[0] = 1f; letraTx[1] = x1; letraTa[1] = 1f;
+            LetraTira(st, tex, x0, y0, 1f, x1 - x0, y1 - y0, u1, v1, letraTx, letraTa, 2, y0, y1, 0f, a);
+            LetraRemata(st);
         }
-        private uint LetraCol(float x, float y, float a)
+        private uint LetraCol(float y, float a)
         {
-            int al = (int)Math.Max(0, Math.Min(255, 255f * a * LetraAlfaEn(x, y) + 0.5f));
+            int al = (int)Math.Max(0, Math.Min(255, 255f * a * LetraAlfaEn(y) + 0.5f));
             return ((uint)al << 24) | 0xFFFFFFu;
         }
         private static Tarjeta.Vtx LetraVt(float x, float y, float u, float v, uint c) { Tarjeta.Vtx r = new Tarjeta.Vtx(); r.X = x - 0.5f; r.Y = y - 0.5f; r.Z = 0; r.Rhw = 1; r.Color = c; r.U = u; r.V = v; return r; }
@@ -806,7 +774,7 @@ namespace Rocola
                 letraLog.WriteLine(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) + " pos=" + pos.ToString("0.000", CultureInfo.InvariantCulture)
                     + " cosa=" + cur.ToString(CultureInfo.InvariantCulture) + " y=" + ycur.ToString("0.0", CultureInfo.InvariantCulture) + " mov=" + mov.ToString("0.0", CultureInfo.InvariantCulture)
                     + " idle=" + letraIdle.ToString("0.00", CultureInfo.InvariantCulture) + " piezas=" + letraN.ToString(CultureInfo.InvariantCulture)
-                    + " horneados=" + letraHorneados.ToString(CultureInfo.InvariantCulture)
+                    + " estrella=" + RocolaOsLetraEstrella.Factor.ToString("0.000", CultureInfo.InvariantCulture) + " horneados=" + letraHorneados.ToString(CultureInfo.InvariantCulture)
                     + " ms_dibuja=" + letraMsHornea.ToString("0.0", CultureInfo.InvariantCulture) + " ms_borra=" + letraMsBlur.ToString("0.0", CultureInfo.InvariantCulture) + " ms_sube=" + letraMsSube.ToString("0.0", CultureInfo.InvariantCulture));
                 letraMsHornea = letraMsBlur = letraMsSube = 0f;
             }
