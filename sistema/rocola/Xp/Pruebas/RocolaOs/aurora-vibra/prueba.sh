@@ -264,5 +264,17 @@ if [[ " $partes " == *" suave-capturas "* ]]; then
   wait
   for res in 1024x768 1920x1080; do for k in 0 1 2; do si "capturas de $res, nivel $k" test -f "$CAPTURAS/suave/pared-$res-$k.png" -a -f "$CAPTURAS/suave/reposo-$res-$k.png" -a -f "$CAPTURAS/suave/escaparate-$res-$k.png"; done; done
 fi
+if [[ " $partes " == *" suave-extra "* ]]; then
+  echo "== suave-extra (a $CAPTURAS/suave: la calma con el buscador abierto y una fiesta, cada nivel, 1024x768)"
+  mkdir -p "$CAPTURAS/suave"
+  for k in 0 1 2; do
+    lote 3; OSTXT="aurora_suave=$k\nletra_cielo=0\n" corre "capb-$k" "$prog" 120 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 21:00" ROCOLA_PULSA="$PULSA_MUSICA,50:27+38" \
+      ROCOLA_CAPTURA="100:$CAPTURAS/suave/buscador-1024x768-$k.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+    lote 3; OSTXT="aurora_suave=$k\nletra_cielo=0\n" corre "capm-$k" "$prog" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-01 21:00" ROCOLA_PULSA="$PULSA_MUSICA" \
+      ROCOLA_CAPTURA="125:$CAPTURAS/suave/muertos-1024x768-$k.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+  done
+  wait
+  for k in 0 1 2; do si "capturas extra, nivel $k" test -f "$CAPTURAS/suave/buscador-1024x768-$k.png" -a -f "$CAPTURAS/suave/muertos-1024x768-$k.png"; done
+fi
 echo "== $bien bien, $mal mal"
 [ "$mal" = 0 ]
