@@ -65,8 +65,10 @@ comprueben, y un informe EXACTO (qué hiciste, qué probaste con sus números, q
 - Baterías `.sh` (`sistema/rocola/Xp/Pruebas/RocolaOs/<nombre>/prueba.sh PROGRAMA [partes]`; PROGRAMA = tu carpeta de salida): son PESADAS
   (abren la rocola entera fuera de pantalla). Se corren DE UNA EN UNA en toda la máquina, con el candado y con TU carpeta de trabajo:
   `W=<TU_CARPETA_DE_TRABAJO>/<TU_SALIDA>-w/<nombre> flock -o <TU_CARPETA_DE_TRABAJO>/fase11/pesado.lock bash Pruebas/RocolaOs/<nombre>/prueba.sh <TU_CARPETA_DE_TRABAJO>/<TU_SALIDA> [partes] > <TU_CARPETA_DE_TRABAJO>/<TU_SALIDA>-w/<nombre>.log 2>&1`
-  EXCEPCIONES que toman el candado ellas solas por dentro y se corren SIN el `flock` de fuera (con él se quedarían esperándose a sí mismas):
-  `noche-video`, `catalogo`, `asistente`, `letras`, `pared-generos`, `spotify-xp`, `sustitucion`. El candado puede tardar (otros lo usan):
+  TODAS con ese `flock -o` de fuera (desde el 4-12-2026 la API y el Soloist falsos se compilan por dentro con OTRO candado,
+  `fase11/falsos.lock`, y ya no se esperan a sí mismas; si tu rama es de antes y la batería aún dice `pesado.lock dotnet build`,
+  compila antes los falsos con su orden a mano o pon `FALSO=`/`API=` de una carpeta ya compilada). Solo `noche-video` (videos,
+  congelada) toma el candado ella sola y va SIN el de fuera. El candado puede tardar (otros lo usan):
   lanza la batería en segundo plano y espera a que acabe mirando su registro; no la des por colgada antes de 60 minutos. Cuenta al final
   `grep -c '^BIEN'` y `grep '^MAL'` de su registro. Corre primero SOLO las partes que tocan a tu cambio (cada batería acepta partes) y, al
   final, la batería entera que diga tu encargo.
