@@ -1253,7 +1253,7 @@ namespace Rocola
             }
             catch { }
         }
-        // (27-11-2026) lo que se sabe de la API (clave=valor, sin secretos): el archivo del buzon y Ctrl+F3 -> Spotify -> «Spotify, con detalle» (de memoria, sin leer el archivo)
+        // (27-11-2026) lo que se sabe de la API (clave=valor, sin secretos): el archivo de /run y Ctrl+F3 -> Spotify -> «Spotify, con detalle» (de memoria, sin leer el archivo)
         internal static string TextoEstado()
         {
             {
@@ -1278,7 +1278,7 @@ namespace Rocola
                 sb.Append("frena_s=").Append((hasta > ahora ? (hasta - ahora + 999) / 1000 : 0).ToString(CultureInfo.InvariantCulture)).Append(frenaRazon.Length > 0 && hasta > ahora ? " cuota" : "").Append('\n');
                 sb.Append("fallos=").Append(Interlocked.Read(ref fallos).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("ultimo_codigo=").Append(ultimoCodigo.ToString(CultureInfo.InvariantCulture)).Append('\n');
-                // (revision de mejoras del 24-11-2026, A9) para el buzon: cuantas peticiones a /v1 en la ultima hora, y la hora (UTC) del ultimo 429 y del ultimo exito
+                // (revision de mejoras del 24-11-2026, A9) para el archivo de /run: cuantas peticiones a /v1 en la ultima hora, y la hora (UTC) del ultimo 429 y del ultimo exito
                 sb.Append("peticiones_60min=").Append(PeticionesUltimaHora().ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("ultimo_429=").Append(Hora(Interlocked.Read(ref ultimo429Unix))).Append('\n');
                 sb.Append("ultimo_exito=").Append(Hora(Interlocked.Read(ref ultimoExitoUnix))).Append('\n');

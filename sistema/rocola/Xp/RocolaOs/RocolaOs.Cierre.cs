@@ -17,7 +17,7 @@
 //   3. el ParaAlCerrar de cada una, cada uno en su hilo y todos a la vez, para parar procesos e hilos (rocola-spotify, ffmpeg, el
 //      entrenamiento...), sin tocar el estado de XP. Se esperan como mucho PlazoAlCerrarMs entre todos; lo que no acabo sigue en su hilo de
 //      fondo mientras XP cierra, y muere con el programa;
-//   4. apunta en la bitacora cuanto tardo cada una (lo que hay que parar tiene que caber en los 20 s que dan el lanzador y el buzon, contando
+//   4. apunta en la bitacora cuanto tardo cada una (lo que hay que parar tiene que caber en los 20 s que da el lanzador, contando
 //      el cierre de XP: se MIDE, no se supone).
 // El plazo: 4 s. El cierre de XP tarda en esta maquina de 30 a 90 ms, pero con lo pendiente por escribir puede esperar hasta 15 s
 // (WaitDataWrites en OnFormClosing, «cierre por otra causa») mas 3 s de la bitacora: Rocola OS se queda con lo que sobra de los 20 s.

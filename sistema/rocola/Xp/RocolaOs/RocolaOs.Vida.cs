@@ -1,14 +1,18 @@
-// LA ROCOLA SE DEJA VER Y MANDAR DESDE CASA (2-12-2026, paquete V de las mejoras; lo que el grupo «1a (vida)» de FASE11_andamio.md dejo sin
-// hacer al retirar el programa anterior). Una funcion de Rocola OS, «vida» (siempre encendida con ROCOLA_OS=1: su clave se ignora, para que
-// ninguna orden «ajuste» desde casa pueda dejar a la rocola sin buzon), que en el latido de 1 s hace tres cosas, todas en el hilo de la
-// pantalla y sin esperar a nada (solo archivos chicos de /run, que es memoria):
+// LA ROCOLA DICE LO QUE PASA AHORA (2-12-2026, paquete V de las mejoras; lo que el grupo «1a (vida)» de FASE11_andamio.md dejo sin hacer al
+// retirar el programa anterior). Una funcion de Rocola OS, «vida» (siempre encendida con ROCOLA_OS=1: su clave se ignora), que en el latido
+// de 1 s hace una cosa, en el hilo de la pantalla y sin esperar a nada (solo un archivo chico de /run, que es memoria).
+//
+// (4-12-2026, encargo Q) «Rocola en casa» y su buzon se quitaron (decision del dueno), y con ellos las otras dos cosas que esta funcion hacia
+// solo para el: V2, la orden «ajuste» (/run/rocola-ajuste) y V3, el diagnostico a pedido (/run/rocola-pide-diagnostico). Se queda
+// /run/rocola-vivo.txt (V1): lo guarda la memoria USB de Ctrl+F3 -> Equipo, lo usara la pagina del telefono, y de su «libre=» se fia el reinicio
+// de madrugada. El diagnostico completo se corre desde Ctrl+F3 -> Equipo.
 //
 //  V1  ESCRIBE /run/rocola-vivo.txt («lo que pasa ahora»): cada 15 s y, si cambia algo gordo (empieza o acaba una cancion, cambia la cola o los
-//      creditos), al momento, con 2 s como minimo entre una escritura y otra. De una pieza (archivo de paso y cambio de nombre). Lo sube el
-//      buzon (rocola-buzon: estado.json -> rocola.vivo), lo lee rocola-pantalla («pantalla=») y lo ensena «Rocola en casa». El formato, uno por
+//      creditos), al momento, con 2 s como minimo entre una escritura y otra. De una pieza (archivo de paso y cambio de nombre). Lo guarda
+//      la memoria USB (RocolaOs.GuardaUsb.cs) y lo lee rocola-pantalla («pantalla=»). El formato, uno por
 //      renglon, «clave=valor» y sin saltos dentro de un valor (un titulo puede traer cualquier caracter: se limpia):
 //        formato=1                      version de este formato
-//        actualizado=<segundos unix>    cuando se escribio (el buzon no se fia de un archivo viejo: la rocola pudo cerrarse)
+//        actualizado=<segundos unix>    cuando se escribio (quien lo lea no debe fiarse de un archivo viejo: la rocola pudo cerrarse)
 //        programa=<la linea de --version>
 //        abierta_s=<n>                  segundos que lleva abierta la rocola
 //        suena=1|0                      (1: una cancion o un video; 0: nada)
@@ -29,15 +33,7 @@
 //      y detras los renglones de cada funcion encendida (RocolaOs.RenglonesVivos: «nombre=...»), que hasta hoy se calculaban y se tiraban.
 //      Nada de llaves ni de la cuenta de Spotify: lo de cada funcion es contadores y estados (la prueba lo mira).
 //
-//  V2  ATIENDE /run/rocola-ajuste: la orden «ajuste» del buzon (decision del dueno del 14-11-2026). Una linea «CLAVE=VALOR»; se lee y se borra, se
-//      le da a RocolaOs.AjusteDeFuera (solo claves declaradas, valida, aplica y guarda) y la respuesta («bien: ...» o «mal: ...») queda en
-//      /run/rocola-ajuste-respuesta para que el buzon la suba. Un nombre de clave que huela a llave se rechaza aqui aunque algun dia se declarara.
-//
-//  V3  EL DIAGNOSTICO A PEDIDO: /run/rocola-pide-diagnostico (lo deja el buzon cuando la rocola esta libre) corre el diagnostico completo de
-//      Ctrl+F3 -> Equipo (el mismo, con su cancion muda y su informe en rocola_diagnostico_FECHA.txt), pero SOLO si la rocola sigue libre; si
-//      alguien llego, el pedido espera a que vuelva a estarlo (hasta 6 horas). Un toque lo corta, como siempre.
-//
-// Sin ROCOLA_OS no hace nada. Al cerrarse la rocola borra el archivo (el buzon lo da por viejo de todos modos si pasa de 60 s).
+// Sin ROCOLA_OS no hace nada. Al cerrarse la rocola borra el archivo.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -57,7 +53,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = RocolaOsVida.Nombre,
-                Que = "la rocola se deja ver y mandar desde casa: /run/rocola-vivo.txt, la orden «ajuste» y el diagnostico a pedido",
+                Que = "la rocola dice lo que pasa ahora: /run/rocola-vivo.txt",
                 DeFabrica = true, Siempre = true,
                 Latido = RocolaOsVida.Late,
                 AlCerrar = (f, razon) => RocolaOsVida.Borra(),
@@ -152,30 +148,17 @@ namespace Rocola
             sb.Append("ultimo_boton_min=").Append(((int)Math.Max(0, min)).ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("libre=").Append(RocolaOsLibre() ? 1 : 0).Append('\n');
         }
-
-        // V3: el diagnostico completo, desde el hilo de la pantalla (un encargo, ya fuera del latido: es modal y bombea la pantalla)
-        internal void RocolaOsVidaDiagnostico()
-        {
-            if (IsDisposed || Disposing || startupClosing || ajustesAbiertos || diagEnMarcha) return;
-            ajustesAbiertos = true;   // (como el «Diagnostico completo» de la ventana: nadie abre otra ventana mientras se mide)
-            try { diagCancelado = false; DiagnosticoCompletoF3(); }
-            catch (Exception ex) { RocolaOs.Falla(RocolaOsVida.Nombre, "el diagnostico completo pedido desde casa", ex); }
-            finally { ajustesAbiertos = false; }
-        }
     }
 
     internal static class RocolaOsVida
     {
         internal const string Nombre = "vida";
-        internal const int CadaMs = 15000, MinimoMs = 2000, TopeAjuste = 300, TopeBytes = 65536, EsperaDiagnosticoHoras = 6;
+        internal const int CadaMs = 15000, MinimoMs = 2000, TopeBytes = 65536;
         private static long ultimoMs = long.MinValue / 2, arranqueMs = -1;
         private static string firmaVista;
         internal static long Escrituras;   // (pruebas) cuantas veces se escribio el archivo
 
         internal static string ArchivoVivo { get { return RocolaOs.Run("rocola-vivo.txt"); } }
-        internal static string ArchivoAjuste { get { return RocolaOs.Run("rocola-ajuste"); } }
-        internal static string ArchivoRespuesta { get { return RocolaOs.Run("rocola-ajuste-respuesta"); } }
-        internal static string ArchivoDiagnostico { get { return RocolaOs.Run("rocola-pide-diagnostico"); } }
 
         // los minutos sin botones para estar libre: los de XP (10); ROCOLA_LIBRE_MIN solo lo cambia para las pruebas (un numero entero)
         private static int minutosLibre = -1;
@@ -209,8 +192,6 @@ namespace Rocola
             long ahora = Environment.TickCount64;
             if (arranqueMs < 0) arranqueMs = ahora;
             try { RocolaOsHora.Mira(r); } catch (Exception ex) { RocolaOs.Falla(Nombre, "mirar si el reloj salto", ex); }   // (2-12-2026) si la hora salto (NTP, a mano), la rocola cuenta de nuevo su inactividad y conserva creditos y cola (RocolaOs.Hora.cs)
-            try { AtiendeAjuste(); } catch (Exception ex) { RocolaOs.Falla(Nombre, "la orden ajuste", ex); }
-            try { AtiendeDiagnostico(r); } catch (Exception ex) { RocolaOs.Falla(Nombre, "el diagnostico pedido", ex); }
             string firma = r.RocolaOsVidaFirma();
             bool cambio = firma != firmaVista;
             if (ahora - ultimoMs >= CadaMs || (cambio && ahora - ultimoMs >= MinimoMs))
@@ -240,45 +221,6 @@ namespace Rocola
         internal static void Borra()
         {
             try { File.Delete(ArchivoVivo); File.Delete(ArchivoVivo + ".n"); } catch { }
-        }
-
-        // ---------- V2: la orden «ajuste» ----------
-        private static readonly string[] HuelenALlave = { "llave", "token", "secret", "password", "api_key", "apikey", "_key" };
-        internal static string Responde(string linea)
-        {
-            linea = (linea ?? "").Trim('\r', '\n', ' ', '\t');
-            if (linea.Length == 0) return "mal: la orden ajuste vino vacia (se espera «clave=valor»)";
-            if (linea.Length > TopeAjuste) return "mal: la orden ajuste es demasiado larga (mas de " + TopeAjuste + " caracteres)";
-            foreach (char c in linea) if (c < ' ' || c == '\u007f') return "mal: la orden ajuste debe ser una sola linea, sin caracteres de control";
-            int p = linea.IndexOf('=');
-            string clave = (p > 0 ? linea.Substring(0, p) : linea).Trim().ToLowerInvariant();
-            foreach (string h in HuelenALlave)
-                if (clave.IndexOf(h, StringComparison.Ordinal) >= 0) return "mal: «" + clave + "» huele a una llave: las llaves no se cambian desde casa";
-            return RocolaOs.AjusteDeFuera(linea);
-        }
-        private static void AtiendeAjuste()
-        {
-            string f = ArchivoAjuste;
-            if (!File.Exists(f)) return;
-            string linea;
-            try { linea = File.ReadAllText(f); File.Delete(f); }
-            catch { return; }   // (a medio escribir o ya tomado: el siguiente latido)
-            string resp = Responde(linea);
-            string rf = ArchivoRespuesta;
-            File.WriteAllText(rf + ".n", resp.Replace('\n', ' ').Replace('\r', ' ') + "\n");
-            File.Move(rf + ".n", rf, true);
-        }
-
-        // ---------- V3: el diagnostico a pedido ----------
-        private static void AtiendeDiagnostico(Form1 r)
-        {
-            string f = ArchivoDiagnostico;
-            if (!File.Exists(f)) return;
-            if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(f)).TotalHours > EsperaDiagnosticoHoras) { File.Delete(f); return; }   // (un pedido que ya no vale)
-            if (!r.RocolaOsLibre()) return;   // (se queda esperando: se hace cuando vuelva a estar libre)
-            File.Delete(f);
-            RocolaOs.Apunta(Nombre, "el diagnostico completo, pedido desde casa (la rocola esta libre)");
-            RocolaOs.Encarga(Nombre + ":diagnostico", r.RocolaOsVidaDiagnostico);
         }
     }
 }
