@@ -200,3 +200,7 @@ Novena sección de la columna, entre Equipo y Archivos (`RocolaOs.UnicaActualiza
 | la pestaña «El sistema» de Equipo | ya no existe (Equipo tiene tres: «El monitor», «La rocola» y «Hora y reinicio») |
 | (nada: `actualizar_solo` no tenía mando en la ventana unica) | Actualizaciones › El sistema › «Actualizarse sola» |
 
+
+### Sacar la bitácora en una memoria USB (4-12-2026, encargo G)
+
+Tarjeta nueva **SACAR LA BITÁCORA** en Equipo › La rocola (columna derecha, bajo EL DISCO DE LA MÚSICA; `RocolaOs.UnicaEquipoGuardaUsb.cs`; lo que hace, `RocolaOs.GuardaUsb.cs`, función `guarda_usb`). Es la forma de sacar la bitácora y el diagnóstico de la rocola que sustituye al buzón de «Rocola en casa», que se elimina. Botón «Guardar en la memoria USB» (en gris con su motivo si no hay memoria, si es de formato de Linux, si está protegida o sucia) y «Otra memoria» (con dos o más). Guarda en una carpeta nueva `rocola-AAAA-MM-DD-HHMM` de la raíz, sin pisar ni borrar nada, montando con escritura solo mientras guarda (FAT32, exFAT y NTFS por ntfs3, nunca con `force`). **Nunca guarda llaves**: ni nada con permisos 0600, ni los archivos de llaves, ni la cuenta de Spotify ni los datos de Soloist; lo que lleve el valor de una llave sale como «[llave]». Prueba: `--prueba-guarda-usb` y `Pruebas/RocolaOs/guarda-usb/prueba.sh`.
