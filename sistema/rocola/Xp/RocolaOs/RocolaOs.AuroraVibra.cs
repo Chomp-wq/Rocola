@@ -44,6 +44,10 @@ namespace Rocola
                 Nombre = Funcion,
                 Que = "la aurora que vibra: la aurora de hoy con siete lineas de luz por dentro que ondulan con la musica (opcion G, 27-11-2026)",
                 DeFabrica = true,
+                Claves = new RocolaOsClave[]
+                {
+                    RocolaOsClave.Entero(RocolaOsAuroraSuave.Clave, 0, 0, 2, true, "la suavidad de la aurora (4-12-2026): 0 como hoy (144 trozos y una linea cada 12 px), 1 suave (216 y 9 px), 2 muy suave (288 y 6 px); vale al momento"),
+                },
                 Latido = f => Late(),
                 Vivo = (f, sb) => Vivo(sb),
                 AlCerrar = (f, razon) => { if (Armados > 0) RocolaOs.Apunta(Funcion, "armadas " + Armados + " mallas, " + (TotalMs / Armados).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms de media y " + UltimosVertices + " vertices la ultima"); },
@@ -69,7 +73,7 @@ namespace Rocola
         private static void Vivo(StringBuilder sb)
         {
             sb.Append("aurora_vibra=").Append(Toma ? "1" : "0").Append(" lineas=").Append(Lineas).Append(" vertices=").Append(UltimosVertices)
-              .Append(" armados=").Append(Armados).Append(" ultimo_ms=").Append(UltimoArmadoMs.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+              .Append(" armados=").Append(Armados).Append(" ultimo_ms=").Append(UltimoArmadoMs.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)).Append(' ').Append(RocolaOsAuroraSuave.Vivo()).Append('\n');
         }
 
         // La orden `rocola-xp --prueba-aurora-vibra`: el costo de armar la malla de G contra la de XP (la del brillo mas el relleno), con datos inventados.
@@ -105,7 +109,7 @@ namespace Rocola
             {
                 vibCalma = calmaAhora;
                 long t0 = Stopwatch.GetTimestamp();
-                int paso = AuroraLigera ? 16 : 12;
+                int paso = RocolaOsAuroraSuave.Paso(AuroraLigera);   // (AU, 4-12-2026) 12 px (16 con AuroraLigera) como hoy; mas junto con la suavidad de la aurora
                 int segs = (int)Math.Ceiling((Width + 16f) / paso);
                 int nv = RocolaOsAuroraVibra.Lineas * segs * 30;
                 if (vibV == null || vibV.Length < nv) vibV = new Tarjeta.Vtx[nv];

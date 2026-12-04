@@ -5,7 +5,7 @@
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT; bin/Release/net10.0).  BASE: el programa de la rama principal sin este cambio (de fabrica $W/base)
 #   W: la carpeta de trabajo (de fabrica /tmp/rocola-aurora-vibra); CAPTURAS (de fabrica $W/capturas); PY: brotli, numpy y pillow (de fabrica $W/py)
-# partes (de fabrica todas): ganchos apagado escenas costo contraste banco
+# partes (de fabrica todas): ganchos apagado escenas costo contraste banco suave
 #   ganchos   ganchos.py TODO BIEN y g500, g501 en el manifiesto
 #   apagado   APAGADO = XP: la cinta de la tarjeta (cielo/cinta.py) de la pared con musica, sin ROCOLA_OS, con aurora_vibra=0, con el cielo vivo
 #             apagado (sus cuatro funciones) y aurora_vibra=1: las tres iguales a la de la rama principal; y el control (encendida): distinta
@@ -14,10 +14,14 @@
 #   costo     el tiempo de CPU de la rocola (usuario+sistema) con y sin la aurora que vibra, la misma escena 60 s, y lo que dice vivo.txt
 #   contraste la regla 3 (hasta 0,17 de luminancia) medida de dia en la pared, el escaparate y el reposo
 #   banco     rocola-xp --prueba-aurora-vibra: lo que cuesta armar la malla contra la de XP
+#   suave     (4-12-2026, encargo AU) la suavidad de la aurora (aurora_suave): la orden --prueba-aurora-suave; «Como hoy» (sin la clave y con aurora_suave=0)
+#             IGUAL a la rama de antes (la cinta de la tarjeta, con la aurora que vibra y con la de XP); Suave y Muy suave distintas; la calma baja igual
+#   suave-costo   el trabajo por cuadro (ROCOLA_CIELO_RELOJ) de cada nivel en el reposo con musica (con AOT=carpeta tambien en NativeAOT); no se corre solo
+#   suave-capturas  las capturas de cada nivel a 1024x768 y a 1920x1080 (pared, reposo y escaparate) en $CAPTURAS/suave; no se corre solo
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-ganchos apagado escenas costo contraste banco}"
+partes="${*:-ganchos apagado escenas costo contraste banco suave}"
 W=${W:-/tmp/rocola-aurora-vibra}; CAPTURAS=${CAPTURAS:-$W/capturas}; PY=${PY:-$W/py}; BASE=${BASE:-$W/base}
 LETRAS=${LETRAS:-/nonexistent-letras}
 mkdir -p "$W" "$CAPTURAS"
@@ -203,6 +207,62 @@ if [[ " $partes " == *" banco "* ]]; then
   echo "== banco"
   ROCOLA_PANTALLA=fuera:64x64 $(rx "$prog") --prueba-aurora-vibra 2>&1 | tee "$W/banco.txt" | sed 's/^/   /'
   si "el banco corre" grep -q "XP (relleno" "$W/banco.txt"
+fi
+
+# ---------------------------------------------------------------- suave (la suavidad de la aurora, encargo AU de la 49)
+if [[ " $partes " == *" suave "* ]]; then
+  echo "== suave"
+  ROCOLA_OS=1 ROCOLA_DATOS=$(mktemp -d) ROCOLA_PANTALLA=fuera:64x64 $(rx "$prog") --prueba-aurora-suave > "$W/suave-orden.txt" 2>&1
+  si "la orden --prueba-aurora-suave: $(tail -1 "$W/suave-orden.txt")" grep -qE '^[0-9]+ BIEN, 0 MAL$' "$W/suave-orden.txt"
+  F="2026-11-18 21:00"
+  scinta() { local n="$1" p="$2"; shift 2; corre "$n" "$p" 40 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_CINTA="$W/$n.cinta" ROCOLA_CINTA_CUADROS=30-31.5 ROCOLA_PULSA="8:45,9:45" "$@"; }
+  compara() { PYTHONPATH="$PY" python3 "$XP/Pruebas/RocolaOs/cielo/cinta.py" compara "$W/$1.cinta" "$W/$2.cinta" > "$W/$2.compara" 2>&1; local r=$?; sed 's/^/   /' "$W/$2.compara"; return $r; }
+  # (los mismos ajustes en las dos: la luna en su camino y el vidrio como en las demas escenas de comparacion; lo unico que cambia es el programa y la clave)
+  BASEOS='luna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n'
+  lote 3; OSTXT="$BASEOS" scinta sb-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="$BASEOS" scinta sb-mio "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_suave=0\n" scinta sb-mio0 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_suave=1\n" scinta sb-mio1 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_suave=2\n" scinta sb-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_vibra=0\n" scinta sx-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_vibra=0\n" scinta sx-mio "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=2\n" scinta sx-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_suave=2\ncielo=0\nfiestas=0\nclima=0\nvidrio=0\n" scinta sc-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="cielo=0\nfiestas=0\nclima=0\nvidrio=0\n" scinta sc-ref "$BASE"; sleep 1
+  wait
+  si "COMO HOY (sin la clave): la cinta de la pared con musica y la aurora que vibra, IGUAL a la de la rama de antes (bit a bit)" compara sb-ref sb-mio
+  si "COMO HOY (aurora_suave=0): igual a la de la rama de antes" compara sb-ref sb-mio0
+  compara sb-ref sb-mio1; r=$?; si "Suave (aurora_suave=1): la cinta SI cambia frente a la de antes" test $r = 1
+  compara sb-ref sb-mio2; r=$?; si "Muy suave (aurora_suave=2): la cinta SI cambia frente a la de antes" test $r = 1
+  si "COMO HOY con la aurora de XP (aurora_vibra=0): igual a la de la rama de antes (el relleno, el filo y la raya de XP)" compara sx-ref sx-mio
+  compara sx-ref sx-mio2; r=$?; si "Muy suave con la aurora de XP (aurora_vibra=0): la cinta SI cambia" test $r = 1
+  si "con el cielo vivo apagado la clave no hace nada (aurora_suave=2 con cielo=0): igual a la rama de antes" compara sc-ref sc-mio2
+  for n in sb-mio1 sb-mio2 sx-mio2; do si "$n: la bitacora no apunta ningun fallo del dibujo ni del cielo" bash -c "! grep -qiE 'excepcion|exception|fallo|error' '$W/$n/datos/rocola_os_bitacora.txt'"; done
+fi
+if [[ " $partes " == *" suave-costo "* ]]; then
+  echo "== suave-costo (el trabajo de cada cuadro, reposo con musica de noche, 70 s; p50/p95/p99/max en ms de esta maquina)"
+  for v in jit${AOT:+ aot}; do
+    for k in 0 1 2; do
+      p="$prog"; [ $v = aot ] && p="aot:$AOT"
+      lote 1; OSTXT="aurora_suave=$k\n" corre "costo-$v-$k" "$p" 70 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 21:00" ROCOLA_PULSA="$PULSA_MUSICA" ROCOLA_CIELO_RELOJ="$W/costo-$v-$k.reloj"; espera "costo-$v-$k"
+      echo "   $v nivel $k: $(cat "$W/costo-$v-$k.reloj" 2>/dev/null)"
+      si "$v nivel $k: el reloj midio cuadros" grep -q 'cuadros=' "$W/costo-$v-$k.reloj"
+    done
+  done
+fi
+if [[ " $partes " == *" suave-capturas "* ]]; then
+  echo "== suave-capturas (a $CAPTURAS/suave)"
+  mkdir -p "$CAPTURAS/suave"
+  for res in 1024x768 1920x1080; do
+    for k in 0 1 2; do
+      lote 3; OSTXT="aurora_suave=$k\nletra_cielo=0\n" corre "cap-$res-$k" "$prog" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 21:00" ROCOLA_PULSA="$PULSA_MUSICA" ROCOLA_PANTALLA=fuera:$res \
+        ROCOLA_CAPTURA="47:$CAPTURAS/suave/pared-$res-$k.png,125:$CAPTURAS/suave/reposo-$res-$k.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+      lote 3; OSTXT="aurora_suave=$k\n" corre "cape-$res-$k" "$prog" 100 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 21:00" ROCOLA_PULSA="20:45,21:45,32:13,38:13,44:27" ROCOLA_PANTALLA=fuera:$res \
+        ROCOLA_CAPTURA="58:$CAPTURAS/suave/escaparate-$res-$k.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+    done
+  done
+  wait
+  for res in 1024x768 1920x1080; do for k in 0 1 2; do si "capturas de $res, nivel $k" test -f "$CAPTURAS/suave/pared-$res-$k.png" -a -f "$CAPTURAS/suave/reposo-$res-$k.png" -a -f "$CAPTURAS/suave/escaparate-$res-$k.png"; done; done
 fi
 echo "== $bien bien, $mal mal"
 [ "$mal" = 0 ]
