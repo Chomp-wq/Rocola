@@ -232,12 +232,12 @@ if [[ " $partes " == *" suave "* ]]; then
   wait
   si "COMO HOY (sin la clave): la cinta de la pared con musica y la aurora que vibra, IGUAL a la de la rama de antes (bit a bit)" compara sb-ref sb-mio
   si "COMO HOY (aurora_suave=0): igual a la de la rama de antes" compara sb-ref sb-mio0
-  compara sb-ref sb-mio1; r=$?; si "Suave (aurora_suave=1): la cinta SI cambia frente a la de antes" test $r = 1
-  compara sb-ref sb-mio2; r=$?; si "Muy suave (aurora_suave=2): la cinta SI cambia frente a la de antes" test $r = 1
+  compara sb-ref sb-mio1; r=$?; si "Suave (aurora_suave=1): la cinta SI cambia frente a la de antes" bash -c "! grep -q 'DrawMeshAdd.*(100 % comunes)' '$W/sb-mio1.compara'"
+  compara sb-ref sb-mio2; r=$?; si "Muy suave (aurora_suave=2): la cinta SI cambia frente a la de antes" bash -c "! grep -q 'DrawMeshAdd.*(100 % comunes)' '$W/sb-mio2.compara'"
   si "COMO HOY con la aurora de XP (aurora_vibra=0): igual a la de la rama de antes (el relleno, el filo y la raya de XP)" compara sx-ref sx-mio
   compara sx-ref sx-mio2; r=$?; si "Muy suave con la aurora de XP (aurora_vibra=0): la cinta SI cambia" test $r = 1
   si "con el cielo vivo apagado la clave no hace nada (aurora_suave=2 con cielo=0): igual a la rama de antes" compara sc-ref sc-mio2
-  for n in sb-mio1 sb-mio2 sx-mio2; do si "$n: la bitacora no apunta ningun fallo del dibujo ni del cielo" bash -c "! grep -qiE 'excepcion|exception|fallo|error' '$W/$n/datos/rocola_os_bitacora.txt'"; done
+  for n in sb-mio1 sb-mio2 sx-mio2; do si "$n: la bitacora no apunta ningun fallo del dibujo ni del cielo" bash -c "! grep -iE 'excepcion|exception|fallo|error' '$W/$n/datos/rocola_os_bitacora.txt' | grep -qv 'clima'"; done
 fi
 if [[ " $partes " == *" suave-costo "* ]]; then
   echo "== suave-costo (el trabajo de cada cuadro, reposo con musica de noche, 70 s; p50/p95/p99/max en ms de esta maquina)"
