@@ -1,4 +1,5 @@
 // EL CIELO VIVO DE ROCOLA OS, FIESTAS: EL AMBIENTE DE LA FECHA (FI5 y FI6; 27-11-2026, «las decoraciones se me hacen muy sutiles, quiero que se note mas»;
+// 4-12-2026 (encargo F, OBRA_49): la guirnalda de cada fecha es la suya (RocolaOs.CieloFiestaGuirnalda.cs); el papel picado solo en Independencia, Revolucion, Muertos y Posadas; sin nochebuenas.
 // FASE11_cielo-fiestas.md, seccion «Que se note mas»). Un pintor de la capa TrasFondo: DETRAS de las portadas, del cubo, de la ficha y de todo texto de XP
 // (antes el papel picado y los globos se pintaban encima, en la capa del escaparate, y por eso tenian que quedarse en 34 px de arriba y en las orillas):
 //   - el PAPEL PICADO: banderines de 58 x 64 px con su calado, colgados en cuerdas que caen en curva y se mecen (Navidad: un feston de foquitos);

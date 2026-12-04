@@ -8,7 +8,7 @@
 #   BASE:     el programa de la rama principal (JIT), para «apagado» (de fabrica $W/base)
 #   W:        la carpeta de trabajo (de fabrica /tmp/rocola-cielo-fiestas; se rehace salvo los datos); CAPTURAS (de fabrica $W/capturas)
 #   PY:       donde estan brotli, numpy y pillow (pip install --target PY brotli numpy pillow; de fabrica $W/py)
-# partes (de fabrica todas): ganchos apagado escenas reposo nota fuegos cumple fugaz contraste
+# partes (de fabrica todas): ganchos apagado escenas reposo nota fuegos cumple fugaz contraste musica
 #   ganchos   ganchos.py TODO BIEN, g340 y g341 en el manifiesto y diff-xp.py --sin-ganchos igual que la base
 #   apagado   APAGADO = XP: la cinta de la tarjeta (cielo/cinta.py) de la pared en el 25-12 (Navidad), sin ROCOLA_OS, con la funcion «fiestas»
 #             apagada y con ella encendida y sus seis claves en 0, igual a la de la base; y el control (todas encendidas): distinta
@@ -22,11 +22,13 @@
 #   cumple    rocola_fechas.txt con un cumpleanos, un aniversario, una fiesta propia con colores y un «quitar»: el mensaje en el escaparate, los
 #             globos y el confeti
 #   fugaz     la fugaz de festejo (una moneda) con los colores de la fecha
+#   musica    (4-12-2026) la aurora de la fecha solo sin musica: Navidad de noche con la funcion encendida y apagada, la franja de la aurora difiere sin
+#             musica y con la cancion sonando es la de siempre
 #   contraste la regla 3 (hasta 0,17 de luminancia) medida en las capturas de DIA (13:00) de la pared, el escaparate y el reposo, en cada fecha
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-ganchos apagado escenas reposo nota fuegos cumple fugaz contraste}"
+partes="${*:-ganchos apagado escenas reposo nota fuegos cumple fugaz contraste musica}"
 W=${W:-/tmp/rocola-cielo-fiestas}; CAPTURAS=${CAPTURAS:-$W/capturas}; PY=${PY:-$W/py}; BASE=${BASE:-$W/base}
 LETRAS=${LETRAS:-/root/rocola-trabajo/port/dibujo/letras-xp-falsas}
 mkdir -p "$W" "$CAPTURAS"
@@ -275,6 +277,32 @@ PY
       else si "se nota: las capturas de $k en $e" false; fi
     done
   done
+fi
+
+# ---------------------------------------------------------------- musica: la aurora de la fiesta solo sin musica (punto 8, 4-12-2026)
+# Navidad de noche (la funcion encendida) frente a un dia sin fiesta (la misma funcion, el 16-3) en el escaparate: sin musica la franja de la aurora cambia de color (la de la fecha); con la
+# cancion sonando es la misma que la del dia sin fiesta (la mezcla tarda unos segundos: capturas a mitad del cambio y al final).
+if [[ " $partes " == *" musica "* ]]; then
+  echo "== musica"
+  caps="30:$CAPTURAS/mus-%s-0.png,45:$CAPTURAS/mus-%s-1.png,47:$CAPTURAS/mus-%s-2.png,49:$CAPTURAS/mus-%s-3.png,52:$CAPTURAS/mus-%s-4.png,100:$CAPTURAS/mus-%s-5.png"
+  OSTXT='fiestas=1\ncielo=0\nclima=0\nvidrio=0\n' corre mus-con "$prog" 110 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-12-25 21:00" ROCOLA_PULSA="20:45,21:45,32:13,38:13,44:27" ROCOLA_CAPTURA="$(printf "$caps" con con con con con con)" ROCOLA_CAPTURA_SALE=1
+  OSTXT='fiestas=1\ncielo=0\nclima=0\nvidrio=0\n' corre mus-sin "$prog" 110 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2027-03-16 21:00" ROCOLA_PULSA="20:45,21:45,32:13,38:13,44:27" ROCOLA_CAPTURA="$(printf "$caps" sin sin sin sin sin sin)" ROCOLA_CAPTURA_SALE=1
+  espera mus-con mus-sin
+  PYTHONPATH="$PY" python3 - "$CAPTURAS" > "$W/musica.txt" <<'PY'
+import sys
+import numpy as np
+from PIL import Image
+c = sys.argv[1]
+def dif(i):
+    a = np.asarray(Image.open("%s/mus-con-%d.png" % (c, i)).convert('RGB'), np.int32)[470:640, 0:1024]
+    b = np.asarray(Image.open("%s/mus-sin-%d.png" % (c, i)).convert('RGB'), np.int32)[470:640, 0:1024]
+    return np.abs(a - b).sum(axis=2).mean()
+print(" ".join("%.1f" % dif(i) for i in range(6)))
+PY
+  cat "$W/musica.txt"
+  set -- $(cat "$W/musica.txt")
+  si "musica: sin musica la aurora de la fecha se nota ($1 de diferencia con la de XP)" python3 -c "import sys; sys.exit(0 if float('$1') > 6 else 1)"
+  si "musica: con la cancion sonando la aurora es la de siempre ($5 a los 52 s, contra $1 sin musica)" python3 -c "import sys; sys.exit(0 if float('$5') < 0.35 * float('$1') else 1)"
 fi
 
 echo
