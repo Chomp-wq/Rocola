@@ -123,6 +123,15 @@ si "«bajar» a mano tambien baja con el interruptor apagado" bash -c "[ '$(camp
 limpia; publica 8; echo 'actualizar_solo=1' > "$W/datos/rocola_config.txt"
 act
 si "encendido (de fabrica): la de cada hora baja sola" bash -c "[ '$(campo fase)' = lista ]"
+echo "-- la clave de rocola-xp (rocola_os.txt en sus datos) manda sobre la de antes"
+mkdir -p "$W/datos/xp"
+limpia; publica 8; echo 'actualizar_solo=1' > "$W/datos/rocola_config.txt"; echo 'actualizar_solo=0' > "$W/datos/xp/rocola_os.txt"
+act
+si "rocola_os.txt dice 0 y el de antes 1: mira y no baja" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo) = 0 ]"
+limpia; publica 8; echo 'actualizar_solo=0' > "$W/datos/rocola_config.txt"; echo 'actualizar_solo=1' > "$W/datos/xp/rocola_os.txt"
+act
+si "rocola_os.txt dice 1 y el de antes 0: baja" bash -c "[ '$(campo fase)' = lista ]"
+rm -rf "$W/datos/xp"
 
 echo "== los casos que no se bajan"
 limpia; publica 8; echo 8 > "$W/disco/rocola-os/sistema-malas"
