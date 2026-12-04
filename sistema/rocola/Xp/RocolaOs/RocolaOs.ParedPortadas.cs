@@ -208,7 +208,7 @@ namespace Rocola
                 byte[] txt = RocolaOsPgDescarga.Baja(RocolaOsPgDescarga.Url + "/" + Txt, 256 * 1024);
                 if (txt == null) { if (Estado == "sin paquete") Volatile.Write(ref estado, "no esta en la red"); Dice("error", "No se pudo mirar: sin internet o GitHub no contesta."); return false; }
                 List<Parte> remotas = LeeManifiesto(Encoding.UTF8.GetString(txt));
-                if (remotas.Count == 0) { RocolaOs.Apunta("pared_generos", "el " + Txt + " de la red no vale"); Dice("error", "El paquete de portadas de la red no es valido."); return false; }
+                if (remotas.Count == 0) { RocolaOs.Apunta("pared_generos", "el " + Txt + " de la red no vale"); Dice("error", "El paquete de portadas de la red no es válido."); return false; }
                 long total = 0; foreach (Parte p in remotas) total += p.Bytes;
                 // lo que falta (las partes que no estan bien) y cuanto pesa: lo que se ve en Ctrl+F3 antes de empezar
                 int faltan = 0; long faltaBytes = 0;

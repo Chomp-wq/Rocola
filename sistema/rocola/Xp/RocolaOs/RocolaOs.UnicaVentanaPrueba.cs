@@ -237,6 +237,8 @@ namespace Rocola
             Si(que + ": ninguna pieza se sale de su tarjeta" + (filasDentro ? "" : dice), filasDentro);
             Si(que + ": ningun nombre, descripcion, valor ni boton se corta" + (cortes.Count == 0 ? "" : ": " + string.Join("; ", cortes)), cortes.Count == 0);
             bool cabe = cont.Height <= v.Visor.Height;
+            // (4-12-2026) una pagina que pide mas alto que su visor se desplazaria: la ventana no lleva barras, asi que es un MAL (antes solo se escribia la linea)
+            Si(que + ": todo cabe sin desplazar (" + cont.Height + " de " + v.Visor.Height + " px)", cabe);
             Console.WriteLine("      " + que + ": " + (cabe ? "cabe sin desplazar (" + cont.Height + " de " + v.Visor.Height + " px)" : "NO cabe: pide " + cont.Height + " px de " + v.Visor.Height + " (se desplaza)"));
         }
     }

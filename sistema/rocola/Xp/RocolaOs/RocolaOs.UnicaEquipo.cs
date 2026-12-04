@@ -43,9 +43,9 @@ namespace Rocola
             {
                 Id = "equipo", Nombre = "Equipo", Orden = 70, Color = unicaEqRosa,
                 Subtitulo = "El monitor, el rendimiento y el estado de la rocola.",
-                Pestanas = new[] { "El monitor", "La rocola" },   // (4-12-2026) «El sistema» se fue: las actualizaciones tienen su seccion y «Fecha y hora» esta en «La rocola»
+                Pestanas = new[] { "El monitor", "La rocola", "Hora y reinicio" },   // (4-12-2026) «El sistema» se fue (las actualizaciones tienen su seccion); «Fecha y hora», «Reabrir» y «Volver a empezar» estan en «Hora y reinicio» (juntas en «La rocola» no cabian a 1024x768)
                 Hojas = new[] { "tamano", "hora" },
-                Tarjetas = (f, u, p) => p == 0 ? f.UnicaMonitorTarjetas(u) : f.UnicaRocolaTarjetas(u),
+                Tarjetas = (f, u, p) => p == 0 ? f.UnicaMonitorTarjetas(u) : p == 1 ? f.UnicaRocolaTarjetas(u) : f.UnicaHoraReinicioTarjetas(u),
                 Hoja = (f, u, n) => n == "tamano" ? f.UnicaMonitorHojaTamano(u) : n == "hora" ? f.UnicaHoraHoja(u) : null,
                 AlCerrar = f => f.UnicaEquipoAlCerrar(),
             });
@@ -410,8 +410,17 @@ namespace Rocola
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoSpotify(out l); }, () => { UnicaLuz l; UnicaEstadoSpotify(out l); return l; }),
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoClima(out l); }, () => { UnicaLuz l; UnicaEstadoClima(out l); return l; }),
                     UnicaFilas.Texto(() => UnicaEstadoSistema())),
-                f.UnicaTarjetaFecha(u),     // (4-12-2026) «Fecha y hora» (antes en la pestana «El sistema»)
-                f.UnicaTarjetaReabrir(u),   // (2-12-2026) «Reabrir la rocola ahora»
+            };
+        }
+
+        // (4-12-2026) la tercera pestana de Equipo: la fecha y la hora a la izquierda; reabrir y volver a empezar a la derecha (las tres no cabian en «La rocola»)
+        private UnicaTarjeta[] UnicaHoraReinicioTarjetas(UnicaCtx u)
+        {
+            Form1 f = this;
+            return new[]
+            {
+                f.UnicaTarjetaFecha(u),
+                f.UnicaTarjetaReabrir(u),
                 UnicaTarjeta.Nueva("VOLVER A EMPEZAR", unicaEqRosa, 1,
                     UnicaFilas.Botones(UnicaFilas.Boton("Dejar todo como de fábrica…", () => f.UnicaDejaDeFabrica(u))),
                     UnicaFilas.Texto(() => "Pregunta antes. No toca tu música, los créditos ni lo que la rocola ha aprendido."),

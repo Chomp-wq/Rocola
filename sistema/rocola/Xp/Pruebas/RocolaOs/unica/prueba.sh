@@ -155,9 +155,10 @@ if [[ " $escenas " == *" secciones "* ]]; then
   # Pantalla: sus dos pestanas
   toca UnicaSeccion:pantalla; mira pantalla; espera pantalla "${TIT}Pantalla'"
   toca UnicaPestana1; mira pa-p1; espera pa-p1 "${TIT}Pantalla'"; toca UnicaPestana0
-  # Equipo: sus dos pestanas
+  # Equipo: sus tres pestanas
   toca UnicaSeccion:equipo; mira equipo; espera equipo "${TIT}Equipo'"
   toca UnicaPestana1; mira e-p1; espera e-p1 "${TIT}Equipo'"
+  toca UnicaPestana2; mira e-p2; espera e-p2 "${TIT}Equipo'"
   toca "Unica:Poner a mano…" 1.2; mira e-hora; espera e-hora "${TIT}Equipo · "; toca UnicaVolver   # (U1, 4-12-2026) «La rocola» lleva «Fecha y hora»: la hojita de la hora
   toca UnicaPestana0
   # Actualizaciones (4-12-2026): sus dos pestanas
@@ -421,7 +422,7 @@ if [[ " $escenas " == *" equipo-hora "* ]]; then
   echo "== equipo-hora (Equipo > La rocola > «Fecha y hora»: internet, a mano con su pregunta, un guion que falla)"
   d=$(datos equipo-hora); nueva
   paso $F3 2.5; mira abierta
-  toca UnicaSeccion:equipo; toca UnicaPestana1 1.2; mira antes; espera antes "${TIT}Equipo'"
+  toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira antes; espera antes "${TIT}Equipo'"
   toca "Unica:Hora de internet" 2.5; mira internet
   toca "Unica:Poner a mano…" 1.2; mira hoja; espera hoja "${TIT}Equipo · "
   toca "Unica:Poner esta fecha y hora…" 1.2; mira pregunta
@@ -441,7 +442,7 @@ if [[ " $escenas " == *" equipo-hora "* ]]; then
   limpia equipo-hora "$d"
   # un guion que FALLA: lo dice y no se queda esperando
   d=$(datos equipo-hora2); nueva
-  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana1 1.2
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2
   toca "Unica:Hora de internet" 3.0; mira falla; espera falla "${TIT}Equipo'"
   toca "Unica:Hora de internet" 3.0     # (otra vez: ya no esta corriendo, se puede lanzar)
   mira listo
@@ -455,7 +456,7 @@ if [[ " $escenas " == *" equipo-hora "* ]]; then
   limpia equipo-hora2 "$d"
   # SIN el guion en el PATH: el boton va en gris con el motivo
   d=$(datos equipo-hora3); nueva
-  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana1 1.2; mira singuion; foto singuion
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira singuion; foto singuion
   corre equipo-hora3 "$d" NADA 60
   e=$W/equipo-hora3
   si "equipo-hora3: sin el guion en el PATH, la ventana dice que falta (en gris)" bash -c "grep -rqF 'Falta el guion' '$e'/estado-singuion.txt"
@@ -466,7 +467,7 @@ if [[ " $escenas " == *" equipo-reabre "* ]]; then
   echo "== equipo-reabre (Equipo > La rocola > «Reabrir la rocola ahora»: en gris sin el lanzador; con el, pregunta y conserva creditos y cola)"
   # sin el lanzador: en gris, no hace nada
   d=$(datos equipo-reabre0); nueva
-  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana1 1.2; mira gris; foto gris
+  paso $F3 2.5; toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; mira gris; foto gris
   mira listo; foto fin
   corre equipo-reabre0 "$d" NADA 90 ROCOLA_LANZADOR=
   e=$W/equipo-reabre0
@@ -476,7 +477,7 @@ if [[ " $escenas " == *" equipo-reabre "* ]]; then
   # con el lanzador: una moneda, el boton, «No» (nada) y «Sí» (la rocola se cierra con 0 y conserva los creditos)
   d=$(datos equipo-reabre); nueva
   paso $F3 2.5; paso 67 1.2; mira moneda
-  toca UnicaSeccion:equipo; toca UnicaPestana1 1.2; foto boton
+  toca UnicaSeccion:equipo; toca UnicaPestana2 1.2; foto boton
   toca "Unica:Reabrir la rocola ahora" 1.5; foto pregunta; toca ConfirmaNo 1.5; mira no
   toca "Unica:Reabrir la rocola ahora" 1.5; toca ConfirmaSi 1.0
   mira listo; foto fin   # (con «Sí» la rocola se cierra sola; la foto final es solo para que NO salga antes de la pregunta: ROCOLA_CAPTURA_SALE)
@@ -577,7 +578,7 @@ if [[ " $escenas " == *" actualiza-sistema "* ]]; then
   si "actualiza-sistema: tras «Buscar ahora» dice que hay uno nuevo y cual es la ultima publicada (la 8) y la que corre (la 7)" bash -c "grep -qF 'Hay un sistema nuevo' '$e/estado-nueva.txt' && grep -qF 'La última publicada es la 8' '$e/estado-nueva.txt' && grep -qF 'sistema 7' '$e/estado-nueva.txt'"
   si "actualiza-sistema: Buscar ahora NO bajo nada (el estado paso por hay_nueva antes de bajar)" bash -c "grep -qF 'Hay un sistema nuevo' '$e/estado-nueva.txt'"
   si "actualiza-sistema: a medias de bajar: dice el avance (MB de MB, porcentaje, velocidad) y esta «Descargando»" bash -c "grep -qE '[0-9,]+ de [0-9,]+ MB · [0-9]+ %' '$e/estado-bajando.txt' && grep -qF 'Bajando el sistema 8' '$e/estado-bajando.txt'"
-  si "actualiza-sistema: con el sistema listo lo dice y ofrece «Reiniciar ahora» y «Más tarde»" bash -c "grep -qF 'está listo' '$e/estado-lista.txt'"
+  si "actualiza-sistema: con el sistema listo lo dice y ofrece «Reiniciar ahora» y «Más tarde»" bash -c "grep -qF 'está listo' '$e/estado-lista.txt' && grep -qE \"BotonPlano'Reiniciar ahora' @[0-9,]+ [0-9]+x[0-9]+ ve \" '$e/estado-lista.txt' && grep -qE \"BotonPlano'Más tarde' @[0-9,]+ [0-9]+x[0-9]+ ve \" '$e/estado-lista.txt'"
   si "actualiza-sistema: la pregunta de «Reiniciar ahora» sale (la hoja de confirmacion esta abierta, encima de la ventana)" bash -c "grep '^activa=' '$e/estado-pregunta.txt' | grep -qv 'Ajustes · Actualizaciones'"
   si "actualiza-sistema: con «No» sigue la ventana de Actualizaciones" tiene "$e/estado-no.txt" "^activa=Hoja'Rocola · Ajustes · Actualizaciones'"
   si "actualiza-sistema: «Más tarde» deja el aviso (entra la proxima vez que se prenda)" bash -c "grep -qF 'Queda para después' '$e/estado-mastarde.txt'"
@@ -604,9 +605,9 @@ if [[ " $escenas " == *" actualiza-detener "* ]]; then
   toca "Unica:Descargar" 3.5; mira bajando; foto bajando
   toca "Unica:Detener" 3.5; mira detenido; foto detenido
   toca "Unica:Descargar" 3.0; mira otra
-  sube 12; mira lista; foto lista
+  sube 40; mira lista; foto lista   # (con la maquina cargada la 2.a descarga aun estaba «Comprobando…» a los 12 s: se le da tiempo de sobra; el 4-12-2026 se vio con carga 10)
   mira listo; foto fin
-  corre actualiza-detener "$d" NADA 180 "${ACT_ENV[@]}" ROCOLA_LANZADOR=1
+  corre actualiza-detener "$d" NADA 240 "${ACT_ENV[@]}" ROCOLA_LANZADOR=1
   act_fin
   e=$W/actualiza-detener; a=$W/act-det; fd=$(cambia_act actualiza-detener fase)
   si "actualiza-detener: mientras baja el boton «Detener» esta a la vista (el volcado de «bajando» lo trae)" bash -c "grep -qE '[0-9,]+ de [0-9,]+ MB' '$e/estado-bajando.txt'"
@@ -629,7 +630,7 @@ if [[ " $escenas " == *" actualiza-aldia "* ]]; then
   act_fin
   e=$W/actualiza-aldia
   si "actualiza-aldia: dice «Estás al día» y la ultima publicada es la 7" bash -c "grep -qF 'Estás al día' '$e/estado-aldia.txt' && grep -qF 'La última publicada es la 7' '$e/estado-aldia.txt'"
-  si "actualiza-aldia: con el sistema al dia no ofrece «Reiniciar ahora»" bash -c "! grep -qF 'Reiniciar ahora' '$e/estado-aldia.txt'"
+  si "actualiza-aldia: con el sistema al dia no ofrece «Reiniciar ahora» (el boton esta escondido: solo cuenta lo que esta a la vista, con «ve»)" bash -c "! grep -qE 'Reiniciar ahora.* [0-9]+x[0-9]+ ve ' '$e/estado-aldia.txt' && grep -qF 'Reiniciar ahora' '$e/estado-aldia.txt'"
   guarda_captura "$e/aldia.png" "actualiza-0-aldia.png"
   limpia actualiza-aldia "$d"
   # sin red (el GitHub de mentira no existe): el error, en palabras sencillas y en rojo
