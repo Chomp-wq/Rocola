@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La aurora más suave</title>
+<style>
+:root{
+  --fondo:#f6f4ef; --papel:#ffffff; --tinta:#1d1b18; --suave:#5d584f; --linea:#ddd7ca;
+  --acento:#b4600a; --acento-fondo:#fbeedb; --ok:#1f6b3a; --ok-fondo:#e1f3e6;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --fondo:#14120f; --papel:#1e1b17; --tinta:#f2eee6; --suave:#b5aea1; --linea:#3a352d;
+    --acento:#f0a85a; --acento-fondo:#3a2a14; --ok:#7fd49a; --ok-fondo:#17301f;
+  }
+}
+:root[data-theme="dark"]{
+  --fondo:#14120f; --papel:#1e1b17; --tinta:#f2eee6; --suave:#b5aea1; --linea:#3a352d;
+  --acento:#f0a85a; --acento-fondo:#3a2a14; --ok:#7fd49a; --ok-fondo:#17301f;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+h1{font:700 1.8rem/1.15 system-ui,sans-serif;margin:8px 0 6px}
+h2{font:700 1.3rem/1.2 system-ui,sans-serif;margin:40px 0 6px}
+h3{font:700 1.05rem/1.25 system-ui,sans-serif;margin:0 0 4px}
+p{margin:8px 0}
+.sub{color:var(--suave)}
+.tarjeta{background:var(--papel);border:1px solid var(--linea);border-radius:14px;padding:14px;margin:14px 0}
+.etq{display:inline-block;font-size:.78rem;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--acento-fondo);color:var(--acento);margin-right:6px}
+.etq.rec{background:var(--ok-fondo);color:var(--ok)}
+img{display:block;width:100%;height:auto;border-radius:10px;background:#0b1026}
+.tres{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:760px){.tres{grid-template-columns:repeat(3,1fr)}}
+.cap{font-size:.9rem;color:var(--suave);margin:6px 2px 0}
+.costo{font-weight:600}
+ul{padding-left:1.2em}
+</style>
+</head>
+<body>
+<main>
+<h1>La aurora más suave</h1>
+<p class="sub">Pediste «más subdivisiones en la aurora para que se vea más suave, como un ajuste gráfico». Ya existe el mando <b>Suavidad de la aurora</b> en Ctrl+F3 → Cielo → Aurora y nebulosas. Tiene tres grados. Aquí los ves lado a lado, de noche y con música, para que elijas.</p>
+
+<h2>Los tres grados</h2>
+<p>La aurora se dibuja con una malla de trozos. Con más trozos, las curvas dejan de verse en escalones y las líneas se juntan más. Las capturas salen de la rocola de prueba (con datos inventados), no de la rocola del bar. La música no está en el mismo instante en cada foto, así que la altura de las olas cambia: fíjate en lo suave de la curva, no en su forma.</p>
+
+<div class="tarjeta">
+<h3>Imagen completa, de noche con música</h3>
+<div class="tres">
+<div><img src="reposo-0.jpg" alt="Aurora como hoy" loading="lazy"><p class="cap"><span class="etq">Como hoy</span> 144 trozos</p></div>
+<div><img src="reposo-1.jpg" alt="Aurora suave" loading="lazy"><p class="cap"><span class="etq">Suave</span> 216 trozos</p></div>
+<div><img src="reposo-2.jpg" alt="Aurora muy suave" loading="lazy"><p class="cap"><span class="etq">Muy suave</span> 288 trozos</p></div>
+</div>
+</div>
+
+<div class="tarjeta">
+<h3>Un trozo de la aurora, ampliado (pantalla grande, 1920×1080)</h3>
+<div class="tres">
+<div><img src="recorte-0.jpg" alt="Recorte como hoy" loading="lazy"><p class="cap"><span class="etq">Como hoy</span></p></div>
+<div><img src="recorte-1.jpg" alt="Recorte suave" loading="lazy"><p class="cap"><span class="etq">Suave</span></p></div>
+<div><img src="recorte-2.jpg" alt="Recorte muy suave" loading="lazy"><p class="cap"><span class="etq">Muy suave</span></p></div>
+</div>
+<p class="cap">Mira el borde brillante y las líneas de adentro: con «Muy suave» las curvas son más redondas y las líneas van más juntas.</p>
+</div>
+
+<h2>Cuando alguien elige y en una fiesta</h2>
+<p>La aurora baja su fuerza mientras alguien usa el buscador (la «calma»), y con una fiesta toma los colores de la fecha. Con los tres grados se comportan igual y no se ven cortes ni costuras.</p>
+<div class="tarjeta">
+<h3>Buscador abierto (la calma)</h3>
+<div class="tres">
+<div><img src="buscador-0.jpg" alt="Buscador abierto, como hoy" loading="lazy"><p class="cap"><span class="etq">Como hoy</span></p></div>
+<div><img src="buscador-1.jpg" alt="Buscador abierto, suave" loading="lazy"><p class="cap"><span class="etq">Suave</span></p></div>
+<div><img src="buscador-2.jpg" alt="Buscador abierto, muy suave" loading="lazy"><p class="cap"><span class="etq">Muy suave</span></p></div>
+</div>
+</div>
+<div class="tarjeta">
+<h3>Día de Muertos</h3>
+<div class="tres">
+<div><img src="muertos-0.jpg" alt="Día de Muertos, como hoy" loading="lazy"><p class="cap"><span class="etq">Como hoy</span></p></div>
+<div><img src="muertos-1.jpg" alt="Día de Muertos, suave" loading="lazy"><p class="cap"><span class="etq">Suave</span></p></div>
+<div><img src="muertos-2.jpg" alt="Día de Muertos, muy suave" loading="lazy"><p class="cap"><span class="etq">Muy suave</span></p></div>
+</div>
+</div>
+
+<h2>Cuánto cuesta</h2>
+<p class="sub">Medido en la computadora de pruebas, que es mucho más rápida que la de la rocola. Lo importante es la comparación entre grados.</p>
+<div class="tarjeta">
+<ul>
+<li><span class="costo">Como hoy:</span> lo de siempre, exactamente igual que antes.</li>
+<li><span class="costo">Suave:</span> casi igual de ligera que hoy. Dibuja un 40 % más de puntos en la aurora (de unos 25 000 a unos 36 000 por cuadro).</li>
+<li><span class="costo">Muy suave:</span> el doble de trabajo para la tarjeta de video (unos 51 000 puntos por cuadro). Sin medir en la rocola; en la A4 podría notarse y en la A10 se espera que no.</li>
+</ul>
+<p class="cap">La parte de dibujar la aurora cuesta menos de una décima de milisegundo por cuadro en cualquier grado en la computadora de pruebas. Lo que puede pesar en la rocola es subir esos puntos a la tarjeta.</p>
+</div>
+
+<h2>Lo que necesito que decidas</h2>
+<div class="tarjeta">
+<p><span class="etq rec">Pregunta 1</span> <b>¿Con cuál grado quieres que venga la rocola de fábrica?</b></p>
+<p>Mi recomendación: <b>Suave</b> si en las capturas ves la mejora, porque cuesta casi lo mismo. «Muy suave» déjalo como opción para probar en el bar. Hasta que contestes, de fábrica queda «Como hoy».</p>
+<p><span class="etq rec">Pregunta 2</span> <b>Si eliges «Calidad de la imagen: Ligera», ¿la suavidad vuelve sola a «Como hoy»?</b></p>
+<p>Mi recomendación: sí, porque «Ligera» es para equipos justos y la aurora extra es lo primero que se les nota. No lo programo hasta que lo digas.</p>
+</div>
+</main>
+</body>
+</html>
