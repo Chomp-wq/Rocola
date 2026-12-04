@@ -1,0 +1,383 @@
+// ROCOLA OS (sistema-49, encargo TE, 4-12-2026; peticion del dueno del 4-12-2026: «en configuracion pon un apartado que diga telefono, ahi apareceran un QR...» y
+// su aclaracion, la maqueta OBRA_49/maquetas/telefono/ aprobada): EL TELEFONO DEL DUENO. Esta es la parte de DATOS: los telefonos enlazados, sus llaves, el QR de
+// enlace de un solo uso y el tope de intentos. El servidor esta en RocolaOs.TelefonoServidor.cs, la pagina en RocolaOs.TelefonoPagina.cs, lo de sacar la bitacora y
+// el diagnostico en RocolaOs.TelefonoMas.cs y la seccion de Ctrl+F3 en RocolaOs.UnicaTelefono.cs. El interruptor «Musica desde la app de Spotify» es de
+// RocolaOs.MusicaCasa.cs (contrato comun con el encargo TS).
+//
+// LA LLAVE (LEEME de la maqueta, §3): 32 bytes al azar por telefono, en base64url (43 caracteres). El QR lleva una llave PROVISIONAL de un SOLO USO que dura 10 minutos;
+// al enlazar, el telefono recibe de vuelta su llave DEFINITIVA y la guarda en la direccion del icono (/t/<llave>/). La rocola guarda SOLO el SHA-256 de cada llave (no la
+// llave: leer el archivo no da el acceso) en rocola_telefonos_llave.txt de los datos, con permisos 0600 (el nombre lleva «llave»: RocolaOsArchivos.EsLlave lo
+// reconoce, asi que NUNCA sale en la memoria USB, ni en el .zip de la bitacora, ni se ensena en el gestor de archivos). La comparacion es en tiempo constante; sin llave
+// buena, 401 y nada mas; diez fallos de una misma direccion cierran la puerta un minuto. NUNCA una llave en una bitacora, en la pantalla ni en la linea de ordenes: lo que un
+// telefono hace se apunta con su NOMBRE.
+// Hasta 5 telefonos (decision del dueno). Volver a enlazar con el MISMO nombre reemplaza el enlace de ese telefono (si cambia la direccion de la rocola, el QR nuevo la lleva).
+// Sin ROCOLA_OS, nada de esto existe (la funcion «telefono» es de Rocola OS).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void RocolaOsRegistraTelefono()
+        {
+            RocolaOs.Registra(new RocolaOsFuncion
+            {
+                Nombre = RocolaOsTelefono.Nombre,
+                Que = "el telefono del dueno: un QR en Ctrl+F3 -> Telefono enlaza un telefono para siempre con una pagina de la rocola en la red del bar (musica desde la app de Spotify, volumen, modo noche, sacar la bitacora)",
+                DeFabrica = true,
+                Arranca = f => RocolaOsTelefono.Arranca(),
+                Latido = f => RocolaOsTelefonoServidor.Late(f),
+                Vivo = (f, sb) => RocolaOsTelefono.RenglonesVivos(sb),
+                ParaAlCerrar = razon => RocolaOsTelefonoServidor.Para(),
+            });
+        }
+    }
+
+    internal sealed class RocolaOsTelefonoEnlazado
+    {
+        internal string Hash = "", Nombre = "";
+        internal long Creado, Ultima;   // segundos Unix
+    }
+
+    internal static class RocolaOsTelefono
+    {
+        internal const string Nombre = "telefono", ArchivoLlaves = "rocola_telefonos_llave.txt";
+        internal const int Maximo = 5, ProvisionalSeg = 600, PuertoDeFabrica = 8741, FallosMax = 10, FallosSeg = 60;
+        private static readonly object cerrojo = new object();
+        private static List<RocolaOsTelefonoEnlazado> lista;           // los enlazados (cargada al primer uso)
+        private static byte[] provisionalHash;                          // la provisional vigente (su hash, que es lo que se compara) y cuando caduca
+        private static string provisionalPlana;                         // (la misma, tal cual, SOLO en memoria: es lo que lleva el QR que se esta viendo)
+        private static long provisionalHasta;                           // Environment.TickCount64
+        private static bool yaHuboQr;                                   // desde que arranco el programa
+        private static long guardadoUltima;
+
+        // ================================================================== el entorno (para las pruebas)
+        private static string Env(string n) { try { string v = Environment.GetEnvironmentVariable(n); return string.IsNullOrWhiteSpace(v) ? null : v.Trim(); } catch { return null; } }
+        internal static int Puerto
+        {
+            get { string e = Env("ROCOLA_TELEFONO_PUERTO"); int p; return e != null && int.TryParse(e, NumberStyles.None, CultureInfo.InvariantCulture, out p) && p >= 1024 && p <= 65535 ? p : PuertoDeFabrica; }
+        }
+        // las pruebas hablan desde 127.0.0.1 (con curl): sin esta variable la red de la rocola solo deja pasar a las redes privadas
+        internal static bool Prueba { get { return Env("ROCOLA_TELEFONO_PRUEBA") == "1"; } }
+        internal static string ArchivoRuta { get { return RocolaOs.Datos(ArchivoLlaves); } }
+
+        internal static void Arranca()
+        {
+            try { Carga(); } catch (Exception ex) { RocolaOs.Falla(Nombre, "leer los telefonos enlazados", ex); }
+            int n; lock (cerrojo) n = lista.Count;
+            RocolaOs.Apunta(Nombre, "la funcion arranca: " + n + " telefono(s) enlazado(s); puerto " + Puerto + " (solo escucha con un telefono enlazado o un QR a la vista)");
+        }
+        internal static void RenglonesVivos(StringBuilder sb)
+        {
+            // (la rocola vista desde casa: cuantos telefonos y si el modo esta encendido; nunca llaves ni nombres)
+            int n; lock (cerrojo) { if (lista == null) return; n = lista.Count; }
+            sb.Append("telefonos=").Append(n.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append("musica_casa=").Append(RocolaOsMusicaCasa.Encendida ? 1 : 0).Append('\n');
+        }
+
+        // ================================================================== los telefonos enlazados (solo el hash de su llave)
+        private static void Carga()
+        {
+            lock (cerrojo)
+            {
+                if (lista != null) return;
+                List<RocolaOsTelefonoEnlazado> l = new List<RocolaOsTelefonoEnlazado>();
+                try
+                {
+                    string f = ArchivoRuta;
+                    if (File.Exists(f))
+                        foreach (string r in File.ReadAllLines(f))
+                        {
+                            string[] c = r.Split('\t');
+                            if (c.Length < 4 || c[0].Length != 64) continue;
+                            long cr, ul; long.TryParse(c[2], NumberStyles.None, CultureInfo.InvariantCulture, out cr); long.TryParse(c[3], NumberStyles.None, CultureInfo.InvariantCulture, out ul);
+                            if (l.Count < Maximo) l.Add(new RocolaOsTelefonoEnlazado { Hash = c[0], Nombre = LimpiaNombre(c[1]), Creado = cr, Ultima = ul });
+                        }
+                }
+                catch (Exception ex) { RocolaOs.Falla(Nombre, "leer " + ArchivoLlaves, ex); }
+                lista = l;
+            }
+        }
+        // (con el cerrojo puesto) el archivo, atomico y con permisos 0600 desde que nace
+        private static void Guarda()
+        {
+            try
+            {
+                string f = ArchivoRuta, tmp = f + ".n";
+                StringBuilder sb = new StringBuilder();
+                foreach (RocolaOsTelefonoEnlazado t in lista)
+                    sb.Append(t.Hash).Append('\t').Append(t.Nombre).Append('\t').Append(t.Creado.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(t.Ultima.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                Directory.CreateDirectory(Path.GetDirectoryName(f));
+                using (FileStream fs = new FileStream(tmp, new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite }))
+                {
+                    byte[] b = new UTF8Encoding(false).GetBytes(sb.ToString());
+                    fs.Write(b, 0, b.Length); fs.Flush(true);
+                }
+                RocolaOsArchivos.Permisos(tmp, true);
+                File.Move(tmp, f, true);
+                guardadoUltima = Environment.TickCount64;
+            }
+            catch (Exception ex) { RocolaOs.Falla(Nombre, "guardar " + ArchivoLlaves, ex); }
+        }
+        internal static RocolaOsTelefonoEnlazado[] Lista()
+        {
+            Carga();
+            lock (cerrojo) return lista.ConvertAll(t => new RocolaOsTelefonoEnlazado { Hash = t.Hash, Nombre = t.Nombre, Creado = t.Creado, Ultima = t.Ultima }).ToArray();
+        }
+        internal static int Cuantos { get { Carga(); lock (cerrojo) return lista.Count; } }
+
+        internal static string LimpiaNombre(string s)
+        {
+            if (s == null) return "";
+            StringBuilder b = new StringBuilder();
+            foreach (char c in s)
+            {
+                if (b.Length >= 24) break;
+                if (c < ' ' || c == '\u007f' || c == '\t' || c == '<' || c == '>' || c == '"' || c == '\\' || c == (char)0x2028 || c == (char)0x2029) continue;
+                b.Append(c);
+            }
+            return b.ToString().Trim();
+        }
+        // el nombre de un telefono nuevo si no escribio ninguno: «Telefono 1», «Telefono 2»...
+        private static string NombreLibre()
+        {
+            for (int i = 1; i <= Maximo + 1; i++)
+            {
+                string n = "Teléfono " + i.ToString(CultureInfo.InvariantCulture);
+                if (!lista.Exists(t => string.Equals(t.Nombre, n, StringComparison.OrdinalIgnoreCase))) return n;
+            }
+            return "Teléfono";
+        }
+
+        // ================================================================== las llaves
+        internal static string LlaveNueva()
+        {
+            byte[] b = RandomNumberGenerator.GetBytes(32);
+            return Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        }
+        internal static bool FormaDeLlave(string k)
+        {
+            if (k == null || k.Length != 43) return false;
+            foreach (char c in k) if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_')) return false;
+            return true;
+        }
+        internal static byte[] Hash(string llave) { return SHA256.HashData(Encoding.ASCII.GetBytes(llave)); }
+        internal static string Hex(byte[] h) { return Convert.ToHexString(h).ToLowerInvariant(); }
+
+        // ¿es la llave de un telefono enlazado? En tiempo constante (se comparan TODOS los hashes, sin parar en el primero que casa). Apunta su ultima conexion.
+        internal static RocolaOsTelefonoEnlazado Valida(string llave)
+        {
+            if (!FormaDeLlave(llave)) return null;
+            Carga();
+            byte[] h = Hash(llave);
+            RocolaOsTelefonoEnlazado hallado = null;
+            lock (cerrojo)
+            {
+                foreach (RocolaOsTelefonoEnlazado t in lista)
+                {
+                    byte[] o = HexABytes(t.Hash);
+                    if (o != null && CryptographicOperations.FixedTimeEquals(h, o) && hallado == null) hallado = t;
+                }
+                if (hallado != null)
+                {
+                    long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    bool guarda = ahora - hallado.Ultima >= 60;   // (la ultima conexion se guarda como mucho cada minuto)
+                    hallado.Ultima = ahora;
+                    if (guarda) Guarda();
+                    return new RocolaOsTelefonoEnlazado { Hash = hallado.Hash, Nombre = hallado.Nombre, Creado = hallado.Creado, Ultima = ahora };
+                }
+            }
+            return null;
+        }
+        private static byte[] HexABytes(string s)
+        {
+            try { return s != null && s.Length == 64 ? Convert.FromHexString(s) : null; } catch { return null; }
+        }
+
+        // ================================================================== el QR de enlace (la llave provisional)
+        // La provisional se crea al pedir un QR; dura 10 minutos; solo hay una vigente (un QR nuevo anula el anterior). Devuelve null (y dice por que) si ya hay 5 telefonos.
+        internal static string NuevaProvisional(out string motivo)
+        {
+            motivo = null;
+            Carga();
+            lock (cerrojo)
+            {
+                if (lista.Count >= Maximo) { motivo = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno para enlazar otro."; return null; }
+                string k = LlaveNueva();
+                provisionalHash = Hash(k); provisionalPlana = k; provisionalHasta = Environment.TickCount64 + (long)ProvisionalSeg * 1000; yaHuboQr = true;
+                return k;
+            }
+        }
+        internal static bool HuboQr { get { lock (cerrojo) return yaHuboQr; } }
+        internal static int SegundosProvisional { get { lock (cerrojo) { if (provisionalHash == null) return 0; long r = provisionalHasta - Environment.TickCount64; return r <= 0 ? 0 : (int)((r + 999) / 1000); } } }
+        internal static bool ProvisionalVigente { get { return SegundosProvisional > 0; } }
+        internal static void AnulaProvisional() { lock (cerrojo) { provisionalHash = null; provisionalPlana = null; provisionalHasta = 0; } }
+        // la llave provisional de ahora (null si no hay o caduco): para dibujar el QR
+        internal static string ProvisionalPlana { get { lock (cerrojo) return provisionalHash != null && provisionalHasta > Environment.TickCount64 ? provisionalPlana : null; } }
+        // (para las pruebas: la vigente a mano, sin pasar por el QR)
+        internal static void PonProvisionalDePrueba(string llave, int seg) { lock (cerrojo) { provisionalHash = Hash(llave); provisionalPlana = llave; provisionalHasta = Environment.TickCount64 + (long)seg * 1000; yaHuboQr = true; } }
+
+        // Enlaza un telefono con una provisional buena: la CONSUME (un solo uso) y da la llave definitiva. codigo: 200 bien, 401 la provisional no vale, 409 ya hay 5, 400 mal.
+        internal static string Enlaza(string provisional, string nombre, out int codigo, out string mensaje)
+        {
+            codigo = 401; mensaje = null;
+            if (!FormaDeLlave(provisional)) return null;
+            Carga();
+            byte[] h = Hash(provisional);
+            lock (cerrojo)
+            {
+                byte[] v = provisionalHash;
+                bool bien = v != null && provisionalHasta > Environment.TickCount64 && CryptographicOperations.FixedTimeEquals(h, v);
+                if (!bien) return null;
+                string nom = LimpiaNombre(nombre);
+                RocolaOsTelefonoEnlazado ya = nom.Length > 0 ? lista.Find(t => string.Equals(t.Nombre, nom, StringComparison.OrdinalIgnoreCase)) : null;
+                if (ya == null && lista.Count >= Maximo) { codigo = 409; mensaje = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno desde la rocola (Ctrl+F3 → Teléfono)."; return null; }
+                provisionalHash = null; provisionalPlana = null; provisionalHasta = 0;   // (consumida)
+                if (nom.Length == 0) nom = NombreLibre();
+                string llave = LlaveNueva();
+                long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                if (ya != null) { ya.Hash = Hex(Hash(llave)); ya.Ultima = ahora; }   // (el mismo nombre: reemplaza su enlace)
+                else lista.Add(new RocolaOsTelefonoEnlazado { Hash = Hex(Hash(llave)), Nombre = nom, Creado = ahora, Ultima = ahora });
+                Guarda();
+                RocolaOs.Apunta(Nombre, (ya != null ? "se volvio a enlazar el telefono «" : "se enlazo el telefono «") + nom + "» (" + lista.Count + " de " + Maximo + ")");
+                codigo = 200;
+                return llave;
+            }
+        }
+        // Quita un telefono por su hash (el de «Quitar» de la rocola): su llave deja de valer al instante.
+        internal static bool Quita(string hash)
+        {
+            Carga();
+            lock (cerrojo)
+            {
+                RocolaOsTelefonoEnlazado t = lista.Find(x => x.Hash == hash);
+                if (t == null) return false;
+                lista.Remove(t); Guarda();
+                RocolaOs.Apunta(Nombre, "se quito el telefono «" + t.Nombre + "» (quedan " + lista.Count + ")");
+                // el modo de Spotify que ese telefono encendio no se apaga solo (la rocola lo ve y lo apaga con «Apagar»); si fue ese el que lo encendio, se apaga
+                if (RocolaOsMusicaCasa.Encendida && RocolaOsMusicaCasa.Quien == t.Nombre) RocolaOsMusicaCasa.Apaga("se quito el telefono «" + t.Nombre + "»");
+                return true;
+            }
+        }
+        internal static void QuitaTodos(string porque)   // (solo las pruebas y «Dejar todo como de fabrica» si algun dia lo pide)
+        {
+            Carga();
+            lock (cerrojo) { lista.Clear(); Guarda(); RocolaOs.Apunta(Nombre, "se quitaron todos los telefonos (" + porque + ")"); }
+        }
+
+        // ================================================================== el tope de intentos por direccion
+        private sealed class Fallos { internal int N; internal long Desde; internal long BloqueadaHasta; }
+        private static readonly Dictionary<string, Fallos> fallos = new Dictionary<string, Fallos>(StringComparer.Ordinal);
+        internal static bool Bloqueada(string ip)
+        {
+            lock (fallos) { Fallos f; return fallos.TryGetValue(ip ?? "", out f) && f.BloqueadaHasta > Environment.TickCount64; }
+        }
+        internal static void Fallo(string ip)
+        {
+            ip = ip ?? "";
+            lock (fallos)
+            {
+                long ahora = Environment.TickCount64; Fallos f;
+                if (!fallos.TryGetValue(ip, out f))
+                {
+                    if (fallos.Count >= 200) fallos.Clear();   // (con tope: nadie llena la memoria con direcciones inventadas)
+                    f = new Fallos { Desde = ahora }; fallos[ip] = f;
+                }
+                if (ahora - f.Desde > FallosSeg * 1000L) { f.N = 0; f.Desde = ahora; }
+                f.N++;
+                if (f.N >= FallosMax && f.BloqueadaHasta <= ahora)
+                {
+                    f.BloqueadaHasta = ahora + FallosSeg * 1000L; f.N = 0; f.Desde = ahora;
+                    RocolaOs.Apunta(Nombre, "demasiados intentos con una llave que no vale desde una direccion de la red: se le cierra la puerta " + FallosSeg + " s");
+                }
+            }
+        }
+        internal static void BorraFallos() { lock (fallos) fallos.Clear(); }
+
+        // ================================================================== la red: de donde viene la gente y que direccion tiene la rocola
+        // «solo en la red del bar»: 10/8, 172.16/12, 192.168/16 y el enlace local (169.254/16 y fe80::/10; fc00::/7). El bucle local solo en las pruebas.
+        internal static bool EsRedPrivada(IPAddress ip)
+        {
+            if (ip == null) return false;
+            if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+            if (IPAddress.IsLoopback(ip)) return Prueba;
+            if (ip.AddressFamily == AddressFamily.InterNetwork)
+            {
+                byte[] b = ip.GetAddressBytes();
+                if (b[0] == 10) return true;
+                if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
+                if (b[0] == 192 && b[1] == 168) return true;
+                if (b[0] == 169 && b[1] == 254) return true;
+                return false;
+            }
+            if (ip.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                if (ip.IsIPv6LinkLocal) return true;
+                byte[] b = ip.GetAddressBytes();
+                return (b[0] & 0xFE) == 0xFC;
+            }
+            return false;
+        }
+
+        private static string direccion, mac; private static long redMirada = -100000;
+        private static void MiraLaRed()
+        {
+            long ahora = Environment.TickCount64;
+            if (ahora - redMirada < 10000) return;
+            redMirada = ahora;
+            string ip = Env("ROCOLA_TELEFONO_IP"), m = Env("ROCOLA_TELEFONO_MAC");
+            if (ip == null || m == null)
+            {
+                try
+                {
+                    string mejorIp = null, mejorMac = null; int mejorPeso = -1;
+                    foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+                    {
+                        if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                        string nom = (ni.Name ?? "").ToLowerInvariant();
+                        if (nom.StartsWith("docker", StringComparison.Ordinal) || nom.StartsWith("veth", StringComparison.Ordinal) || nom.StartsWith("virbr", StringComparison.Ordinal) || nom.StartsWith("br-", StringComparison.Ordinal)) continue;
+                        string a = null;
+                        foreach (UnicastIPAddressInformation u in ni.GetIPProperties().UnicastAddresses)
+                            if (u.Address.AddressFamily == AddressFamily.InterNetwork && EsRedPrivadaSinPrueba(u.Address)) { a = u.Address.ToString(); break; }
+                        if (a == null) continue;
+                        int peso = nom.StartsWith("eth", StringComparison.Ordinal) || nom.StartsWith("en", StringComparison.Ordinal) ? 2 : 1;   // (el cable primero: es el de la rocola)
+                        if (peso > mejorPeso)
+                        {
+                            mejorPeso = peso; mejorIp = a;
+                            byte[] pm = ni.GetPhysicalAddress().GetAddressBytes();
+                            mejorMac = pm.Length == 6 ? BitConverter.ToString(pm).Replace('-', ':').ToLowerInvariant() : null;
+                        }
+                    }
+                    if (ip == null) ip = mejorIp;
+                    if (m == null) m = mejorMac;
+                }
+                catch { }
+            }
+            direccion = ip; mac = m;
+        }
+        private static bool EsRedPrivadaSinPrueba(IPAddress ip)
+        {
+            byte[] b = ip.GetAddressBytes();
+            return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+        }
+        // la direccion de la rocola en la red del bar (null: no hay red) y su MAC
+        internal static string Direccion { get { MiraLaRed(); return direccion; } }
+        internal static string Mac { get { MiraLaRed(); return mac; } }
+        internal static string Base { get { string d = Direccion; return d == null ? null : "http://" + d + ":" + Puerto.ToString(CultureInfo.InvariantCulture); } }
+        // el texto que lleva el QR (con la llave provisional)
+        internal static string UrlDeEnlace(string provisional) { string b = Base; return b == null || provisional == null ? null : b + "/e/" + provisional; }
+    }
+}

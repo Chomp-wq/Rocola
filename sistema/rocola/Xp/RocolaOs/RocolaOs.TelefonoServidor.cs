@@ -1,0 +1,277 @@
+// ROCOLA OS (sistema-49, encargo TE, 4-12-2026): EL SERVIDOR DE LA PAGINA DEL TELEFONO, DENTRO DE rocola-xp (la maqueta, LEEME §1: lo que la pagina muestra y manda vive dentro
+// del programa; un servidor aparte tendria que pasarse todo por archivos). Un TcpListener con HTTP minimo a mano (sin dependencias nuevas; nada que NativeAOT no sepa: ni
+// HttpListener ni System.Text.Json), en un hilo de fondo (nice 19), en el PUERTO 8741 (fijo y alto, sin privilegios; ROCOLA_TELEFONO_PUERTO solo para las pruebas).
+//   - SOLO ESCUCHA con al menos un telefono enlazado o con un QR a la vista (una llave provisional vigente); sin ninguno, el puerto esta cerrado.
+//   - SOLO LA RED DEL BAR: toda conexion que no venga de una red privada (10/8, 172.16/12, 192.168/16, enlace local) se cierra sin responder nada.
+//   - SIN LLAVE, 401 Y NADA MAS (la llave va en la direccion: /t/<llave>/...); diez fallos de una direccion cierran la puerta un minuto (429). La pagina de enlazar
+//     (/e/<provisional>/) solo sirve con una provisional vigente. Ninguna ruta se apunta en ninguna bitacora (la llave va en ella).
+//   - TODO LO QUE TOCA EL PROGRAMA (el volumen, la noche, el interruptor, reabrir) se encarga al HILO DE LA PANTALLA (RocolaOs.Encarga) y se espera la respuesta; el estado que
+//     la pagina lee es una FOTO hecha en ese hilo cada segundo (cuerpo): el hilo del servidor nunca lee los campos de Form1.
+//   - A lo mas 8 conexiones a la vez, 5 s para mandar la peticion, cuerpos de hasta 4 KB, nada se guarda en cache.
+//   RUTAS:  GET /e/<provisional>/  la pagina de enlazar;  POST /e/<provisional>/enlaza?nombre=  enlaza (consume la provisional) y da la llave definitiva
+//           GET /t/<llave>/ la pagina;  manifest.webmanifest, icono-192.png, icono-512.png;  GET api/estado;  POST api/spotify?on=, api/volumen?pct=|paso=, api/mudo?on=,
+//           api/noche?on=&desde=&pct=, api/noche/probar, api/reabrir?confirmo=1, api/bitacora/preparar, api/diagnostico/pedir|cancelar;  GET descarga/bitacora.zip, descarga/diagnostico.txt
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+
+namespace Rocola
+{
+    internal static class RocolaOsTelefonoServidor
+    {
+        private const int MaxConexiones = 8, MaxCabecera = 8192, MaxCuerpo = 4096;
+        private static TcpListener oyente; private static Thread hilo; private static volatile bool parar;
+        private static string errorAbrir; private static long proximoIntento; private static bool avisoError;
+        private static volatile string cuerpo = "";
+        private static int enCurso;
+        internal static long Atendidas;      // (pruebas) peticiones que llegaron de una red valida
+        internal static bool Escuchando { get { return oyente != null; } }
+        internal static string Error { get { return errorAbrir; } }
+        internal static string Cuerpo { get { return cuerpo; } }
+
+        // el latido (1 s, hilo de la pantalla): abre o cierra el puerto segun haga falta, hace la foto del estado y mueve lo de la bitacora y el diagnostico
+        internal static void Late(Form1 f)
+        {
+            try
+            {
+                bool quiero = RocolaOsTelefono.Cuantos > 0 || RocolaOsTelefono.ProvisionalVigente;
+                if (quiero && oyente == null && Environment.TickCount64 >= proximoIntento) Abre();
+                else if (!quiero && oyente != null) Cierra("sin telefonos enlazados ni QR a la vista");
+                if (oyente != null) cuerpo = f.RocolaOsTelefonoCuerpo();
+                RocolaOsTelefonoMas.Late(f);
+            }
+            catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "el latido del servidor del telefono", ex); }
+        }
+        internal static void Refresca(Form1 f) { try { cuerpo = f.RocolaOsTelefonoCuerpo(); } catch { } }
+
+        private static void Abre()
+        {
+            try
+            {
+                TcpListener l = new TcpListener(IPAddress.Any, RocolaOsTelefono.Puerto);
+                l.Start(16);
+                oyente = l; parar = false; errorAbrir = null; avisoError = false;
+                hilo = RocolaOs.Hilo("telefono:servidor", () => Bucle(l));
+                RocolaOs.Apunta(RocolaOsTelefono.Nombre, "el servidor del telefono escucha en el puerto " + RocolaOsTelefono.Puerto);
+            }
+            catch (Exception ex)
+            {
+                errorAbrir = ex.Message; proximoIntento = Environment.TickCount64 + 30000;
+                if (!avisoError) { avisoError = true; RocolaOs.Falla(RocolaOsTelefono.Nombre, "abrir el puerto " + RocolaOsTelefono.Puerto, ex); }
+            }
+        }
+        private static void Cierra(string porque)
+        {
+            TcpListener l = oyente; oyente = null;
+            if (l == null) return;
+            try { l.Stop(); } catch { }
+            RocolaOs.Apunta(RocolaOsTelefono.Nombre, "el servidor del telefono deja de escuchar (" + porque + ")");
+        }
+        internal static void Para() { parar = true; Cierra("la rocola se cierra"); RocolaOsTelefonoMas.Limpia(); }
+
+        private static void Bucle(TcpListener l)
+        {
+            while (!parar && oyente == l)
+            {
+                TcpClient c;
+                try { c = l.AcceptTcpClient(); }
+                catch { break; }   // (se cerro el oyente)
+                if (Interlocked.Increment(ref enCurso) > MaxConexiones) { Interlocked.Decrement(ref enCurso); try { c.Close(); } catch { } continue; }
+                TcpClient cc = c;
+                ThreadPool.UnsafeQueueUserWorkItem(delegate (object o) { try { Atiende(cc); } finally { Interlocked.Decrement(ref enCurso); } }, null);
+            }
+        }
+
+        // ================================================================== una peticion
+        private sealed class Peticion
+        {
+            internal string Metodo = "", Ruta = "";
+            internal Dictionary<string, string> Q = new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        private static void Atiende(TcpClient c)
+        {
+            try
+            {
+                c.ReceiveTimeout = 5000; c.SendTimeout = 15000; c.NoDelay = true;
+                IPEndPoint rem = c.Client.RemoteEndPoint as IPEndPoint;
+                if (rem == null || !RocolaOsTelefono.EsRedPrivada(rem.Address)) return;   // (de fuera de la red del bar: se cierra sin decir nada)
+                Interlocked.Increment(ref Atendidas);
+                string ip = rem.Address.IsIPv4MappedToIPv6 ? rem.Address.MapToIPv4().ToString() : rem.Address.ToString();
+                using (NetworkStream ns = c.GetStream())
+                {
+                    Peticion p = Lee(ns);
+                    if (p == null) return;
+                    Action despues = null;
+                    try { Responde(ns, p, ip, out despues); }
+                    catch (IOException) { }
+                    catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "atender al telefono", ex); try { Envia(ns, 500, "text/plain; charset=utf-8", Bytes("error")); } catch { } }
+                    if (despues != null) { try { ns.Flush(); } catch { } try { despues(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "lo que sigue a una orden del telefono", ex); } }
+                }
+            }
+            catch { }
+            finally { try { c.Close(); } catch { } }
+        }
+
+        private static Peticion Lee(NetworkStream ns)
+        {
+            byte[] buf = new byte[MaxCabecera]; int n = 0, fin = -1;
+            while (n < buf.Length && fin < 0)
+            {
+                int r;
+                try { r = ns.Read(buf, n, buf.Length - n); } catch { return null; }
+                if (r <= 0) return null;
+                n += r;
+                for (int i = Math.Max(0, n - r - 3); i + 3 < n; i++) if (buf[i] == '\r' && buf[i + 1] == '\n' && buf[i + 2] == '\r' && buf[i + 3] == '\n') { fin = i; break; }
+            }
+            if (fin < 0) return null;
+            string cab = Encoding.ASCII.GetString(buf, 0, fin);
+            string[] lineas = cab.Split(new[] { "\r\n" }, StringSplitOptions.None);
+            string[] pr = lineas[0].Split(' ');
+            if (pr.Length < 3) return null;
+            Peticion p = new Peticion { Metodo = pr[0] };
+            string t = pr[1]; int q = t.IndexOf('?');
+            p.Ruta = q < 0 ? t : t.Substring(0, q);
+            if (q >= 0)
+                foreach (string par in t.Substring(q + 1).Split('&'))
+                {
+                    if (par.Length == 0) continue;
+                    int e = par.IndexOf('=');
+                    string k = e < 0 ? par : par.Substring(0, e), v = e < 0 ? "" : par.Substring(e + 1);
+                    try { p.Q[Uri.UnescapeDataString(k.Replace('+', ' '))] = Uri.UnescapeDataString(v.Replace('+', ' ')); } catch { }
+                }
+            // el cuerpo (no se usa: los datos van en la direccion): solo se lee y se tira, hasta un tope
+            long largo = 0;
+            foreach (string l in lineas) if (l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) long.TryParse(l.Substring(15).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out largo);
+            if (largo > MaxCuerpo) return null;
+            long yaLeido = n - (fin + 4);
+            while (yaLeido < largo) { int r; try { r = ns.Read(buf, 0, (int)Math.Min(buf.Length, largo - yaLeido)); } catch { return null; } if (r <= 0) break; yaLeido += r; }
+            return p;
+        }
+
+        // ================================================================== lo que se contesta
+        private const string Seguridad = "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"
+            + "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n";
+        private static byte[] Bytes(string s) { return new UTF8Encoding(false).GetBytes(s); }
+        private static string Frase(int c)
+        {
+            switch (c) { case 200: return "OK"; case 301: return "Moved Permanently"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 409: return "Conflict"; case 429: return "Too Many Requests"; default: return "Error"; }
+        }
+        private static void Cabecera(Stream s, int codigo, string tipo, long largo, string extra)
+        {
+            string h = "HTTP/1.1 " + codigo.ToString(CultureInfo.InvariantCulture) + " " + Frase(codigo) + "\r\nContent-Type: " + tipo + "\r\nContent-Length: " + largo.ToString(CultureInfo.InvariantCulture)
+                + "\r\nConnection: close\r\n" + Seguridad + (extra ?? "") + "\r\n";
+            byte[] b = Encoding.ASCII.GetBytes(h); s.Write(b, 0, b.Length);
+        }
+        private static void Envia(Stream s, int codigo, string tipo, byte[] cuerpo, string extra = null)
+        {
+            Cabecera(s, codigo, tipo, cuerpo.Length, extra);
+            s.Write(cuerpo, 0, cuerpo.Length); s.Flush();
+        }
+        private static void EnviaArchivo(Stream s, string ruta, string tipo, string nombre)
+        {
+            using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                Cabecera(s, 200, tipo, f.Length, "Content-Disposition: attachment; filename=\"" + nombre + "\"\r\n");
+                f.CopyTo(s, 64 * 1024); s.Flush();
+            }
+        }
+        internal static string Q(string s)
+        {
+            StringBuilder b = new StringBuilder("\"");
+            foreach (char c in s ?? "")
+            {
+                switch (c)
+                {
+                    case '"': b.Append("\\\""); break; case '\\': b.Append("\\\\"); break; case '\n': b.Append("\\n"); break; case '\r': b.Append("\\r"); break; case '\t': b.Append("\\t"); break;
+                    default: if (c < ' ') b.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture)); else b.Append(c); break;
+                }
+            }
+            return b.Append('"').ToString();
+        }
+        private static byte[] Json(string nombre, string c) { return Bytes("{\"nombre\":" + Q(nombre) + "," + c + "}"); }
+
+        private static void Responde(NetworkStream ns, Peticion p, string ip, out Action despues)
+        {
+            despues = null;
+            if (RocolaOsTelefono.Bloqueada(ip)) { Envia(ns, 429, "text/plain; charset=utf-8", Bytes("429")); return; }
+            if (p.Metodo != "GET" && p.Metodo != "POST") { Envia(ns, 405, "text/plain; charset=utf-8", Bytes("405")); return; }
+            string[] s = p.Ruta.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            if (s.Length >= 2 && s[0] == "e")
+            {
+                string prov = s[1];
+                if (!RocolaOsTelefono.ProvisionalVigente || !RocolaOsTelefono.FormaDeLlave(prov)) { RocolaOsTelefono.Fallo(ip); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
+                if (s.Length == 2 && p.Metodo == "GET")
+                {
+                    if (!p.Ruta.EndsWith("/", StringComparison.Ordinal)) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: /e/" + prov + "/\r\n"); return; }
+                    Envia(ns, 200, "text/html; charset=utf-8", Bytes(RocolaOsTelefonoPagina.PaginaEnlaza(prov))); return;
+                }
+                if (s.Length == 3 && s[2] == "enlaza" && p.Metodo == "POST")
+                {
+                    string nom; if (!p.Q.TryGetValue("nombre", out nom)) nom = "";
+                    int cod; string msg;
+                    string llave = RocolaOsTelefono.Enlaza(prov, nom, out cod, out msg);
+                    if (llave == null)
+                    {
+                        if (cod == 401) RocolaOsTelefono.Fallo(ip);
+                        Envia(ns, cod, "application/json; charset=utf-8", Bytes("{\"mensaje\":" + Q(msg ?? "") + "}")); return;
+                    }
+                    Envia(ns, 200, "application/json; charset=utf-8", Bytes("{\"llave\":" + Q(llave) + "}"));
+                    return;
+                }
+                Envia(ns, 404, "text/plain; charset=utf-8", Bytes("404")); return;
+            }
+            if (s.Length >= 2 && s[0] == "t")
+            {
+                RocolaOsTelefonoEnlazado tel = RocolaOsTelefono.Valida(s[1]);
+                if (tel == null) { RocolaOsTelefono.Fallo(ip); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
+                string resto = string.Join("/", s, 2, s.Length - 2);
+                RutaDeTelefono(ns, p, tel, resto, s[1], p.Ruta.EndsWith("/", StringComparison.Ordinal), out despues);
+                return;
+            }
+            Envia(ns, 404, "text/plain; charset=utf-8", Bytes("404"));
+        }
+
+        private static void RutaDeTelefono(NetworkStream ns, Peticion p, RocolaOsTelefonoEnlazado tel, string resto, string llave, bool barra, out Action despues)
+        {
+            despues = null;
+            string nombre = tel.Nombre;
+            if (p.Metodo == "GET")
+            {
+                switch (resto)
+                {
+                    case "":
+                        if (!barra) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: /t/" + llave + "/\r\n"); return; }
+                        Envia(ns, 200, "text/html; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Principal())); return;
+                    case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Manifiesto)); return;
+                    case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(192)); return;
+                    case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(512)); return;
+                    case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, cuerpo)); return;
+                    case "descarga/bitacora.zip":
+                    {
+                        string ruta, nom = RocolaOsTelefonoMas.RutaBitacora(out ruta);
+                        if (nom == null) { Envia(ns, 404, "text/plain; charset=utf-8", Bytes("404")); return; }
+                        EnviaArchivo(ns, ruta, "application/zip", nom); return;
+                    }
+                    case "descarga/diagnostico.txt":
+                    {
+                        byte[] b; string nom = RocolaOsTelefonoMas.InformeDiagnostico(out b);
+                        if (nom == null) { Envia(ns, 404, "text/plain; charset=utf-8", Bytes("404")); return; }
+                        Cabecera(ns, 200, "text/plain; charset=utf-8", b.Length, "Content-Disposition: attachment; filename=\"" + nom + "\"\r\n"); ns.Write(b, 0, b.Length); ns.Flush(); return;
+                    }
+                }
+                Envia(ns, 404, "text/plain; charset=utf-8", Bytes("404")); return;
+            }
+            // POST: las ordenes
+            int codigo; string mal;
+            string c = RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out codigo, out mal, out despues);
+            if (c == null) { Envia(ns, codigo, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal ?? "") + "}")); return; }
+            Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, c));
+        }
+    }
+}
