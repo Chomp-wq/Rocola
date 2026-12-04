@@ -28,7 +28,7 @@ namespace Rocola
                 },
                 // (la papelera se vacia sola: al arrancar y cada hora, en un hilo)
                 Arranca = f => RocolaOsPapelera.PurgaDeFondo("al arrancar"),
-                Latido = f => { if (++latidos % 3600 == 0) RocolaOsPapelera.PurgaDeFondo("cada hora"); },
+                Latido = f => { if (++latidos % 3600 == 0) RocolaOsPapelera.PurgaDeFondo("cada hora"); f.RocolaOsMusicaLatido(); },   // (A, 2-12-2026) y la musica copiada de una USB entra en la pared cuando la rocola esta libre
             });
         }
 

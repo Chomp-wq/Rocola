@@ -11,7 +11,7 @@ using System.Text;
 
 namespace Rocola
 {
-    internal static class RocolaOsArchivosPrueba
+    internal static partial class RocolaOsArchivosPrueba
     {
 #pragma warning disable CA2255
         [ModuleInitializer]
@@ -152,6 +152,8 @@ namespace Rocola
                 && RocolaOsEditor.CaracterUs(Tecla.Oemcomma, true) == '<' && RocolaOsEditor.CaracterUs(Tecla.Oemtilde, true) == '~' && RocolaOsEditor.CaracterUs(Tecla.OemPipe, false) == '\\');
             // ---- la papelera (21-11-2026; las descargas se quitaron el 27-11-2026) ----
             Papelera(d0, dr, u0, ur, f0, fr, usb);
+            // ---- agregar musica desde una USB (2-12-2026; RocolaOs.ArchivosMusicaPrueba.cs) ----
+            Musica(d0, f0);
             Si("Lo de fuera, intacto despues de la papelera", File.ReadAllText(Path.Combine(f0, "secreto.txt")) == "lo de fuera\n" && Directory.GetFileSystemEntries(f0).Length == 1);
             Console.WriteLine("prueba-archivos: " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
