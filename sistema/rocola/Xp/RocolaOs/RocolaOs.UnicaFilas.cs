@@ -465,9 +465,11 @@ namespace Rocola
                 if (viva != null && viva.Pieza != null) padre.Controls.Add(viva.Pieza);
                 if (viva != null && viva.Refresca != null) viva.Refresca();
             }
-            internal override int AltoPara(int w) { ancho = w; return Alto; }
+            internal override int AltoPara(int w) { ancho = w; return OcultaVista ? 0 : Alto; }
+            // (3-12-2026) una pieza que a veces no hay (la barra de progreso de Actualizaciones): oculta no ocupa sitio ni se ve
+            internal override void Esconde(bool si) { OcultaVista = si; if (viva != null && viva.Pieza != null) viva.Pieza.Caja.Visible = !si; }
             internal override void Coloca(int x, int y, int w)
-            { ancho = w; if (viva != null && viva.Pieza != null) viva.Pieza.Caja.SetBounds(x, y, w, Alto); }
+            { ancho = w; if (viva != null && viva.Pieza != null && !OcultaVista) viva.Pieza.Caja.SetBounds(x, y, w, Alto); }
             internal override bool Refresca() { if (viva != null && viva.Refresca != null) viva.Refresca(); return false; }
             internal override string Describe() { return "pieza de " + Alto + " px"; }
         }
