@@ -178,8 +178,8 @@ namespace Rocola
         }
         private string UnicaMedidasTexto()
         {
-            int n = RocolaOsMedidaTabla.Cuantas, falta = RocolaOsMedidaTrabajo.Pendientes;
-            return n == 0 ? "Aún no hay canciones medidas." : "Medidas " + UnicaMiles(n) + " de " + UnicaMiles(n + falta) + " canciones.";
+            int n = RocolaOsMedidaTabla.Cuantas, falta = RocolaOsMedidaTrabajo.FaltanPorMedir;   // (U2) -1 mientras se arma la lista del repaso: no se inventa un total
+            return n == 0 ? "Aún no hay canciones medidas." : falta < 0 ? "Medidas " + UnicaMiles(n) + " canciones." : "Medidas " + UnicaMiles(n) + " de " + UnicaMiles(n + falta) + " canciones.";
         }
 
         // ---------------------------------------------------------------- las hojas interiores
@@ -314,9 +314,14 @@ namespace Rocola
                 Tarjetas = new[]
                 {
                     UnicaTarjeta.Nueva("LA MEDIDA", unicaVerde, 0,
-                        UnicaFilas.Texto(() => { int n = RocolaOsMedidaTabla.Cuantas, falta = RocolaOsMedidaTrabajo.Pendientes;
-                            return n == 0 ? "Aún no hay canciones medidas." : UnicaMiles(n) + " de " + UnicaMiles(n + falta) + " canciones medidas." + (falta > 0 ? " Las " + UnicaMiles(falta) + " que faltan van de fondo." : ""); },
+                        UnicaFilas.Texto(() => { int n = RocolaOsMedidaTabla.Cuantas;
+                            return n == 0 ? "Aún no hay canciones medidas." : UnicaMiles(n) + " canciones medidas."; },
                             () => RocolaOsMedidaTabla.Cuantas > 0 ? UnicaLuz.Bien : UnicaLuz.Aviso),
+                        // (U2, 2-12-2026) cuanto falta y cuanto tardara, del ritmo de las ultimas horas (RocolaOs.MedidaRepaso.cs), y el mando «solo con la rocola callada»
+                        UnicaFilas.Texto(() => RocolaOsRepasoTexto()),
+                        UnicaFilas.Interruptor("Medir canciones solo con la rocola callada", "El repaso espera a que nada suene; lo de la cola se mide siempre.",
+                            () => RocolaOs.AjusteSiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada), v => { RocolaOs.PonAjuste(RocolaOsMedidaTrabajo.ClaveSoloCallada, v ? "1" : "0"); RocolaOsMedidaTrabajo.SoloCallada = v; },
+                            fabrica: false, clave: RocolaOsMedidaTrabajo.ClaveSoloCallada, nuevo: true),
                         UnicaFilas.Texto(() => RocolaOsTechoNivel.TextoCuantasCaben(f.RocolaOsTechoCuentaAhora())),
                         UnicaFilas.ConCondicion(UnicaFilas.Texto(() => RocolaOsTechoNivel.TextoOtroNivel(otro(), RocolaOsCadenasNuevas.T)), sinOtro),
                         UnicaFilas.ConCondicion(UnicaFilas.Botones(UnicaFilas.Boton(() => "Poner el nivel en " + RocolaOsTechoNivel.Menos(otro()),
