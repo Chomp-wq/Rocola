@@ -1,7 +1,7 @@
 // ROCOLA OS (ventana unica de ajustes, 2-12-2026): LO QUE SE AGREGA A «EQUIPO» DE LAS MEJORAS ELEGIDAS POR EL DUENO (REVISION_MEJORAS_2026-12-02.md §3 n.os 3, 4 y 7):
-//   «La rocola»  -> la tarjeta REABRIR LA ROCOLA: el boton «Reabrir la rocola ahora» (con su pregunta antes), que cierra la rocola en orden y la vuelve a abrir
+//   «Hora y reinicio» -> la tarjeta REABRIR LA ROCOLA: el boton «Reabrir la rocola ahora» (con su pregunta antes), que cierra la rocola en orden y la vuelve a abrir
 //                   conservando creditos, cola y lo que suena (RocolaOs.ReabreConservando: la marca del lanzador y SIGUSR1; solo con el lanzador de Rocola OS)
-//   «La rocola»  -> FECHA Y HORA (desde el 4-12-2026; antes en la pestana «El sistema», que se fue: la de ahora, de donde vino, «Hora de internet» y «Poner a mano…»,
+//   «Hora y reinicio» -> FECHA Y HORA (desde el 4-12-2026, la tercera pestaña de Equipo; antes en la pestana «El sistema», que se fue: la de ahora, de donde vino, «Hora de internet» y «Poner a mano…»,
 //                   que abre la hojita «Poner a mano»). El interruptor de madrugada y el aviso del sistema pendiente pasaron a la seccion «Actualizaciones».
 // La hojita «Poner a mano»: el ano, el mes, el dia, la hora y los minutos con los deslizadores de siempre (el teclado -flechas-, el raton y los botones de la
 // rocola, que son teclas, los mueven igual que a los demas); el dia nunca pasa de los del mes (con anos bisiestos) ni el ano baja de 2026; lo que se va a poner
@@ -40,7 +40,7 @@ namespace Rocola
             RocolaOs.ReabreConservando("Reabrir la rocola ahora (Ctrl+F3 -> Equipo)");
         }
 
-        // ================================================================== FECHA Y HORA (Equipo > La rocola; hasta el 4-12-2026 en la pestana «El sistema»)
+        // ================================================================== FECHA Y HORA (Equipo > Hora y reinicio; hasta el 4-12-2026 en la pestana «El sistema»)
         private UnicaTarjeta UnicaTarjetaFecha(UnicaCtx u)
         {
             Func<string> sinHora = () => RocolaOsHora.NoSePuede();

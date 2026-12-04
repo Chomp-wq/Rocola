@@ -4,7 +4,7 @@
 //     contraste, gamma, temperatura y saturacion; la saturacion en gris sin CTM; «Colores de fabrica»). TODA la seguridad de hoy se conserva: la prueba
 //     de 15 s, un modo malo vuelve a lo automatico (lo hace la funcion «pantalla»), los colores se ponen al instante (uno cada 50 ms) y se guardan al dejarlos
 //     quietos medio segundo y al cerrar. Si hay mas de tres tamanos, «Mas tamanos…» abre la hoja «Elegir el tamano».
-//   (4-12-2026) En «La rocola»: «Fecha y hora» (la de ahora, de donde vino, la de internet o a mano; RocolaOs.UnicaEquipoHora.cs) y «Reabrir la rocola ahora». La pestana
+//   (4-12-2026) En «Hora y reinicio» (la tercera pestaña; en «La rocola» ya no cabía): «Fecha y hora» (la de ahora, de donde vino, la de internet o a mano; RocolaOs.UnicaEquipoHora.cs) y «Reabrir la rocola ahora». La pestana
 //     «El sistema» ya no esta: sus actualizaciones (el interruptor de madrugada y el aviso) son de la seccion «Actualizaciones» (RocolaOs.UnicaActualizaciones.cs).
 //   LA ROCOLA   «Calidad de la imagen» (UNA eleccion Alta / Media / Baja / Ligera = AplicaPresetGrafico de Ctrl+F3 > Imagen: Alto, Medio, Bajo y Performance),
 //     la recomendacion de la ultima medida y «Medir este equipo» / «Diagnostico completo» (como hoy: la ventana se cierra, se mide con la pantalla libre y

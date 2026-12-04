@@ -187,6 +187,6 @@ Novena sección de la columna, entre Equipo y Archivos (`RocolaOs.UnicaActualiza
 |---|---|
 | Equipo › El sistema › ACTUALIZACIONES (interruptor de madrugada y aviso) | Actualizaciones › El sistema › CUÁNDO SE ACTUALIZA |
 | Equipo › El sistema › FECHA Y HORA | **Equipo › Hora y reinicio › FECHA Y HORA (tercera pestaña de Equipo, 4-12-2026: en «La rocola» ya no cabía a 1024x768)** (botones «Hora de internet» y «Poner a mano…»; la hojita «Poner a mano» igual) |
-| la pestaña «El sistema» de Equipo | ya no existe (Equipo tiene dos pestañas) |
+| la pestaña «El sistema» de Equipo | ya no existe (Equipo tiene tres: «El monitor», «La rocola» y «Hora y reinicio») |
 | (nada: `actualizar_solo` no tenía mando en la ventana unica) | Actualizaciones › El sistema › «Actualizarse sola» |
 

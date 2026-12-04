@@ -23,7 +23,7 @@
 #                 la rocola muere (SIGKILL) con la ventana abierta y esta en rocola_config.txt / rocola_os.txt
 #     ecualizador Sonido > «Ecualizador…»: una banda movida con las flechas se guarda al momento (eq_dueno=) y «Todo en 0» la deja en 0
 #     medir       «Medir este equipo»: la ventana se cierra, se mide con la pantalla libre y vuelve sola (Equipo > La rocola)
-#     equipo-hora «La rocola» > «Fecha y hora» (U1, 4-12-2026): un rocola-hora DE MENTIRA delante en el PATH (nunca se cambia la hora): «Hora de internet»
+#     equipo-hora «Hora y reinicio» > «Fecha y hora» (U1, 4-12-2026): un rocola-hora DE MENTIRA delante en el PATH (nunca se cambia la hora): «Hora de internet»
 #                 le llega como «internet»; «Poner a mano…» abre su hojita, «No» no llama a nada y «Sí» le llega «poner AAAA-MM-DD HH:MM»
 #     equipo-reabre  «Reabrir la rocola ahora»: sin el lanzador va en gris (no hace nada); con ROCOLA_LANZADOR=1 pregunta, «No» no hace nada y «Sí» deja la
 #                 marca rocola-xp-reinicio, cierra con 0 y CONSERVA los creditos
