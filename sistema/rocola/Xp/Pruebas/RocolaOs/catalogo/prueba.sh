@@ -49,7 +49,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spcargando spcargandorapido}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -356,13 +356,40 @@ PY
     si "semanasp: PONER en el renglon de Spotify la pide (cobra)" test "$(pedido $o 1)" = "$(printf 'pedida\tspotify:track:f440d030sem')"
     si "semanasp: la pedida entra a la semana de Spotify (8 veces)" bash -c "grep -q '|8|spotify:track:f440d030sem' '$d/rocola_semana_spotify.txt'" ;;
   spcaido)
-    # SPOTIFY NO DISPONIBLE (Soloist sin sesion): las tarjetas de Spotify tenues en su sitio con la marca; un clic no cobra ni pide; el aviso dice solo «Spotify no disponible»
-    apifalsa $e; d=$(datos $e encendido)
-    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(derechas 14 14),17:40,17.5:13" 22 ROCOLA_OS=1 ROCOLA_SOLOIST_BIN=/bin/true ROCOLA_CAPTURA="$(cap 16 spotify-caido),$(cap 18.5 spotify-caido-tras-pulsar)"
+    # SPOTIFY QUE CAE Y VUELVE (encargo SV): «tema» da tus «Tema 1..3» y las de Spotify; Soloist pierde la sesion (guion) y la recupera. Con el buscador a la vista:
+    # antes (13 s) -> Spotify cae (captura a los 21 s, con su margen de 2 s) -> un clic en una tarjeta de Spotify apagada (22 s) no cobra ni pide -> vuelve (captura a los 37 s)
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; ca="${CAPTURAS:-$W}"
+    abre $e "$d" "$BASE,$(escribe 9.5 tema),22:clic:640:290" 40 ROCOLA_OS=1 SOLOIST_FALSO_GUION="13:sinsesion;27:sesion" \
+      ROCOLA_CAPTURA="$(cap 12.5 spcaido-0-antes),$(cap 21 spcaido-1-caido),$(cap 24 spcaido-2-tras-el-clic),$(cap 38 spcaido-3-vuelve)"
     espera $e; o="$W/$e"
+    R="524 152 478 94"; R2="524 342 478 275"
     si "spcaido: sale con 0" test "$(cat $o/salio)" = 0
-    si "spcaido: nada pedido ni cobrado" test "$(pedidos $o)" = 0
-    si "spcaido: el texto es solo «Spotify no disponible» (nada de «solo tu música»)" bash -c "! grep -rqi 'solo tu m' '$d/rocola_os_bitacora.txt'" ;;
+    si "spcaido: el clic en una de Spotify apagada no cobro ni pidio nada ($(pedidos $o) cobradas, plays: $(plays $o))" bash -c "[ $(pedidos $o) = 0 ] && [ -z \"\$(plays $o)\" ]"
+    ambar0=$(colores "$ca/spcaido-0-antes.png" 255 226 150 700 34 300 28); ambar1=$(colores "$ca/spcaido-1-caido.png" 255 226 150 700 34 300 28); ambar3=$(colores "$ca/spcaido-3-vuelve.png" 255 226 150 700 34 300 28)
+    si "spcaido: el aviso «Spotify no disponible ahora» (ambar) sale solo mientras cae: antes $ambar0, caido $ambar1, al volver $ambar3 puntos" bash -c "[ $ambar0 -lt 5 ] && [ $ambar1 -gt 40 ] && [ $ambar3 -lt 5 ]"
+    dc=$(( $(distintos "$ca/spcaido-0-antes.png" "$ca/spcaido-1-caido.png" $R 24) + $(distintos "$ca/spcaido-0-antes.png" "$ca/spcaido-1-caido.png" $R2 24) ))
+    si "spcaido: al caer las tarjetas cambian de brillo ($dc puntos distintos)" bash -c "[ $dc -gt 1500 ]"
+    dv=$(( $(distintos "$ca/spcaido-0-antes.png" "$ca/spcaido-3-vuelve.png" $R 24) + $(distintos "$ca/spcaido-0-antes.png" "$ca/spcaido-3-vuelve.png" $R2 24) ))
+    si "spcaido: al volver todo queda como antes, en la MISMA casilla ($dv puntos distintos de antes a despues, bajo 1500)" bash -c "[ $dv -lt 1500 ]"
+    dk=$(( $(distintos "$ca/spcaido-1-caido.png" "$ca/spcaido-2-tras-el-clic.png" $R 24) + $(distintos "$ca/spcaido-1-caido.png" "$ca/spcaido-2-tras-el-clic.png" $R2 24) ))
+    si "spcaido: el clic no movio ni cambio nada de las tarjetas ($dk puntos distintos, bajo 2500: solo el aviso chico)" bash -c "[ $dk -lt 2500 ]"
+    si "spcaido: el texto de la bitacora no dice «solo tu música» ni «lo tuyo»" bash -c "! grep -qiE 'solo tu m|lo tuyo' '$d/rocola_os_bitacora.txt'" ;;
+  spdorado)
+    # (SV) LA PARED DE UN ARTISTA Y SU DISCO DORADO CON SPOTIFY CAIDO: como «dorado» hasta la pared unida de «otra» (la 1.a casilla es el disco dorado); Soloist pierde la sesion
+    # (guion) con la pared a la vista: las casillas de Spotify se apagan en su sitio, sale la pastilla «Spotify no disponible» arriba a la derecha y PONER sobre el disco
+    # dorado (apagado) no lo abre ni pide nada
+    apifalsa $e; d=$(datos $e encendido); ca="${CAPTURAS:-$W}"
+    mkdir -p "$d/musica/Otra Banda/Primer Disco"; ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=150" -ac 2 -ar 44100 -b:a 48k "$d/musica/Otra Banda/Primer Disco/04 Cancion Lejana 2.mp3"
+    abre $e "$d" "$BASE,$(escribe 9.5 otra),$(derechas 12.5 14),15.2:37,16.5:13,28:13" 34 ROCOLA_OS=1 SOLOIST_FALSO_GUION="19:sinsesion" \
+      ROCOLA_CAPTURA="$(cap 18 spdorado-0-pared),$(cap 26 spdorado-1-apagada),$(cap 30 spdorado-2-tras-poner)"
+    espera $e; o="$W/$e"
+    si "spdorado: sale con 0" test "$(cat $o/salio)" = 0
+    pa=$(colores "$ca/spdorado-0-pared.png" 255 226 150 600 55 424 45); pb=$(colores "$ca/spdorado-1-apagada.png" 255 226 150 600 55 424 45)
+    echo "NOTA  spdorado: la pastilla ambar de la pared (antes $pa, caido $pb puntos) solo cabe junto a la capsula desde unos 1280 px de ancho; a 1024 la pared solo se apaga"
+    dp=$(distintos "$ca/spdorado-0-pared.png" "$ca/spdorado-1-apagada.png" 0 100 1024 560 24)
+    si "spdorado: las casillas de Spotify (el disco dorado entre ellas) se apagan ($dp puntos distintos en la pared)" bash -c "[ $dp -gt 4000 ]"
+    dq=$(distintos "$ca/spdorado-1-apagada.png" "$ca/spdorado-2-tras-poner.png" 0 100 1024 560 24)
+    si "spdorado: nada pedido ni cobrado" test "$(pedidos $o)" = 0 ;;
   spcargando)
     # «Cargando de Spotify…»: con Soloist lento (los primeros 3 s en silencio) se ve en la franja y en la bitacora del sonido el primer sonido llega despues
     apifalsa $e; d=$(datos $e encendido)

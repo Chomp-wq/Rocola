@@ -94,6 +94,22 @@ namespace Rocola
         }
         // g854 (Form1.Pared.cs, BuildGpuGrid): el alfa de la casilla
         private static float RocolaOsParedAlfa(Album a) { return RocolaOsParedApagable(a) ? RocolaOsSpDisp.Alfa : 1f; }
+        // g861 (D3D9Star.cs): el alfa de la portada ELEGIDA (el cubo) de la pared: la casilla elegida de Spotify (el disco dorado) tambien se apaga
+        internal static float RocolaOsParedSelAlfa()
+        {
+            if (!RocolaOs.Activo || RocolaOsSpDisp.Disponible) return 1f;
+            return RocolaOsParedSelAlfaCalc();
+        }
+        private static float RocolaOsParedSelAlfaCalc()
+        {
+            try { return RocolaOs.LaRocola == null ? 1f : RocolaOs.LaRocola.RocolaOsParedSelAlfaDe(); } catch { return 1f; }
+        }
+        private float RocolaOsParedSelAlfaDe()
+        {
+            List<Album> lista = CurrentList();
+            if (lista == null || selAlbumIndex < 0 || selAlbumIndex >= lista.Count) return 1f;
+            return RocolaOsParedAlfa(lista[selAlbumIndex]);
+        }
         // g851 (Form1.Biblioteca.cs, MoveInPage): las flechas saltan las casillas tenues de la pared (no se pueden abrir); si no hay otra, se queda
         private int RocolaOsSaltaPared(int local, int cnt, int delta)
         {
@@ -122,10 +138,10 @@ namespace Rocola
             if (!RocolaOs.Activo || RocolaOsSpDisp.Disponible) return;
             string t = RocolaOsSpDisp.AvisoCorto;
             SizeF sz = TextoGdiPlus.Mide(t, f, ajuste, new SizeF(0, 0), null);
-            float padX = h * 0.34f, alto = Math.Min(h - 6f, Math.Max(sz.Height, h * 0.34f) + h * 0.22f), ico = alto * 0.5f;
-            float ancho = padX * 2f + ico + h * 0.14f + sz.Width;
-            float x = w - ancho - h * 0.3f;
-            if (x < finCapsula + h * 0.3f) return;
+            float padX = h * 0.22f, alto = Math.Min(h - 6f, Math.Max(sz.Height, h * 0.34f) + h * 0.22f), ico = alto * 0.5f;
+            float ancho = padX * 2f + ico + h * 0.1f + sz.Width;
+            float x = w - ancho - h * 0.12f;
+            if (x < finCapsula + h * 0.12f) return;
             RectangleF caps = new RectangleF(x, cy - alto / 2f, ancho, alto);
             using (SKPath pc = Redondeado(caps, alto / 2f))
             using (SKPaint fondo = new SKPaint { Color = Color.FromArgb(120, 70, 46, 8).Sk() })
@@ -145,7 +161,7 @@ namespace Rocola
                 Pixel.Linea(g, tx + ico / 2f, ty + ico * 0.32f, tx + ico / 2f, ty + ico * 0.58f, lin, true, medio, copia);
                 Pixel.Linea(g, tx + ico / 2f, ty + ico * 0.72f, tx + ico / 2f, ty + ico * 0.74f, lin, true, medio, copia);
             }
-            CtrlTxt(g, true, ajuste, copia, medio, f, t, tx + ico + h * 0.14f, (int)cy, ambar);
+            CtrlTxt(g, true, ajuste, copia, medio, f, t, tx + ico + h * 0.1f, (int)cy, ambar);
         }
         // (el letrero se rehace cuando Spotify cambia: se avisa a la barra una vez por cambio; lo llama el latido del catalogo y el reloj de abajo)
         private int rocolaOsParedAvisoVer = -1;
