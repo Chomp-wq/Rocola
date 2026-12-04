@@ -653,7 +653,7 @@ namespace Rocola
             try { return new DriveInfo(raiz).AvailableFreeSpace; } catch { return long.MaxValue / 4; }
         }
         // el archivo entero o, si pasa de tope, su final desde el siguiente renglon
-        private static byte[] LeeFinal(string ruta, long tope)
+        internal static byte[] LeeFinal(string ruta, long tope)   // (4-12-2026, TE: tambien lo usa el .zip de la pagina del telefono)
         {
             using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
