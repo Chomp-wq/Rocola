@@ -74,6 +74,7 @@ namespace Rocola
                 Que = "la cadena de sonido nueva, la unica (la A; con el modo billar, la B); sus ajustes en Ctrl+F3 -> Sonido (agudos, tono parejo, copias), Bocinas (nivel y tope de los picos) y Billar",
                 DeFabrica = true, Siempre = true, Sonido = true,
                 Arranca = f => RocolaOsCadenaVieja.Arranca(),
+                Latido = f => f.RocolaOsLatidoAprendida(),   // (4-12-2026, encargo N) la estimacion de las sin medir ya aprendida antes de que se pida una (RocolaOs.CadenaNuevaEstima.cs)
                 Claves = new RocolaOsClave[]
                 {
                     RocolaOsClave.Entero(RocolaOsCadenasNuevas.ClaveNivel, -18, -30, -6, true, "cadena nueva: la sonoridad a la que va cada cancion (LUFS, BS.1770); desde la siguiente cancion"),
@@ -262,7 +263,7 @@ namespace Rocola
             }
             double l, tp; string como;
             if (ruta.StartsWith("spotify:", StringComparison.Ordinal)) { RocolaOsSpotifyEstimada(r, out l, out tp, out como); r.Como = "Spotify la primera vez: " + como; }
-            else { RocolaOsEstimaVieja(ruta, out l, out tp, out como); RocolaOsEstimaParaB(r, ruta, ref l, ref tp, ref como); r.Como = "sin medir: " + como; }
+            else { bool[] deB = new bool[1]; RocolaOsEstimaVieja(ruta, out l, out tp, out como, r.Cadena, deB); RocolaOsEstimaParaB(r, ruta, ref l, ref tp, ref como, deB[0]); r.Como = "sin medir: " + como; }
             return RocolaOsAnota(r, l, tp, null, 0, 0);
         }
 

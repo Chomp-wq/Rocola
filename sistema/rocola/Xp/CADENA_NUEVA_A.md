@@ -468,3 +468,47 @@ Todo automatico y sin cambiar lo que se ve ni lo que suena (`hashcadena`: las 26
   P10: la primera medida del programa en JIT tarda casi los 2,5 s (en NativeAOT mucho menos); en el A4 una cancion larga puede no llegar.
   P9: sin 3 medidas no hay tipica (sin compensacion). Las medidas hechas antes de P6 de un archivo de otra frecuencia (solo en pruebas: nada se
   publico) siguen valiendo; la diferencia es de centesimas.
+
+## La estimacion que aprende de la biblioteca (4-12-2026, encargo N de sistema-49)
+
+**El problema.** Una cancion SIN su medida nueva (la que se pide con la rocola callada y cuya medida no acaba en los 2,5 s de P10, o la de la cola si
+su medida no llego) llevaba una ganancia ESTIMADA con constantes fijas muy prudentes: el pico de XP + 3 dB, +3 dBTP o, sin nada de XP, -8 LUFS y
++3 dBTP (-10 dB a ciegas). Una cancion vieja y suave que, ya medida, llevaria -3 dB, sonaba hasta 7 dB mas baja la primera vez (queja del dueno del
+4-12-2026: «varias canciones que antes se escuchaban a buen volumen ahora se escuchan demasiado bajo»).
+
+**Lo que hace ahora** (`RocolaOs.CadenaNuevaEstima.cs`; sigue siendo UNA ganancia fija por cancion, decidida antes de su primer cuadro; sin
+interruptor; lo ya medido suena igual):
+- Con las canciones que tienen A LA VEZ su medida nueva (la tabla `rocola_medida_nueva.txt`, de esa cadena) y el dato de XP, se saca cuanto se
+  equivoca cada dato de XP y se usa el **percentil 90** (el prudente: nueve de cada diez quedan sin pasar su nivel ni el techo):
+  - integrada de XP: sonoridad = LKFS de XP + P90(L nueva - LKFS de XP) y pico = pico de muestra de XP + P90(TP nuevo - pico de XP) (en vez de +3 dB);
+    sin pico de XP, el P90 del TP nuevo a secas;
+  - K-RMS de XP: sonoridad = 2,32 + 20·log10(rms) + P90(L nueva - esa estimacion) y pico = P90 del TP nuevo (en vez de +3 dBTP).
+- **Sin nada de XP**: el **percentil 10 de las GANANCIAS** `g = min(T - L, C - TP)` de las ya medidas (se eligio sobre «P75 de L + P90 de TP» porque
+  junta la sonoridad y el pico en un solo numero: dos percentiles por separado, sumados, dan una cancion que no existe y sobreestiman el riesgo).
+  Se usa como `L = T - g`, `TP = C - g`, y despues le cae encima lo de siempre (el ecualizador del dueno, el tono parejo, los agudos).
+- **Minimo 30** parejas (o medidas) por cuenta; con menos, las constantes de hoy. Cotas de cordura: sonoridad -3..+6 LU, pico -3..+6 dB, K-RMS
+  -6..+6 LU (si un dato de XP fuera basura, la estimacion no se va a otro mundo). Los NaN e infinitos no entran.
+- **Se calcula una vez**, en un hilo de fondo (`cadena-nueva-estima`), y se rehace solo si cambio lo medido (`RocolaOsMedidaTabla.Version`, como
+  mucho cada 5 s: el repaso suma canciones sin parar) o el nivel / el techo (si no, la ganancia «sin nada» seria de otro nivel; mientras se rehace
+  esa cuenta no se usa y vale lo de hoy). El latido de 1 s de la cadena nueva la pide para que este lista ANTES de que se pida una cancion. Lo
+  aprendido es un objeto que no se modifica: la cancion que ya suena tiene su ganancia fija y no se entera.
+- **La B**: aprende de sus PROPIAS medidas si hay 30 o mas (entonces ya cuentan lo que la B le hace, y no se le suma otra vez la diferencia B-A de
+  `RocolaOsEstimaParaB`); si no, de las de la A y la B le suma lo suyo como antes. Las etiquetas del MP3 (P10: ReplayGain 2 y LAME) siguen como
+  estaban (no hay con que contrastarlas).
+- La bitacora lo dice: `sin medir: aprendido de 412 medidas (percentil 10 de sus ganancias): -6.8 dB`, o `la integrada de XP -14.0 LKFS y su pico -2.5
+  (aprendido de la biblioteca; sonoridad -0.0 LU, percentil 90 de 500; pico +0.9 dB, percentil 90 de 500)`.
+- **Spotify la primera vez** sigue con su mediana (`RocolaOsSpotifyEstimada`); no se toco.
+
+**La cuenta del nivel con los datos del bar:** `rocola-xp --cuenta-niveles [A|B]` (con `ROCOLA_DATOS` apuntando a una carpeta con
+`rocola_medida_nueva.txt` y, si estan, `rocola_os.txt`, `rocola_config.txt` -el ecualizador del dueno- y `rocola_volumen.txt` -lo que XP conoce, para
+contar cuantas faltan por medir-) imprime, para cada nivel de -16 a -24 LUFS, que parte cabe entera, cuantas quedan mas bajas y cuanto como mucho
+(`NIVEL -21 caben=99.3% ... no_caben=16 hasta=1.6 mediana=0.5`), el PLR del 95 % y el nivel que cabria, y lo que daria la estimacion sin nada de XP.
+Es LA MISMA cuenta que «La biblioteca» de Ctrl+F3 -> Sonido (`RocolaOsTechoLp` y `RocolaOsTechoNivel.Calcula`, sin copiarla); solo lee.
+
+**Pruebas:** `--prueba-cadena-nueva estimada` (19 comprobaciones con tablas inventadas: el percentil, el minimo, viejas suaves, masters fuertes,
+cotas, NaN, el riesgo con validacion cruzada), `cadena-nueva/prueba.sh estimada estimadae` (la escena corre la rocola entera con 60 medidas inventadas).
+
+**A sabiendas:** (1) la estimacion es un percentil, no una medida: el 10 % de las sin medir puede salir algo mas fuerte que su medida (con tablas
+inventadas, de 5 a 12 % y hasta +2,6 dB; con la constante de hoy 19-41 %, hasta +3,3 dB, porque la constante de +3 dB sobra a veces y falta
+otras); (2) con una biblioteca de masters fuertes la estimacion baja a -13 dB (mas prudente que los -10 de hoy: lo honesto); (3) mientras la tabla
+tenga menos de 30 medidas, todo como antes.

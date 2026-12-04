@@ -9,7 +9,7 @@
 #   partes (de fabrica todas): decodifica sinhuecos medidor mide ganancia constante disco arreglos costo eqdueno eqvivo convierte dsee noche escena
 #   billar hoy sinros spotify relevo respaldo opciones (las del 28-11-2026, los arreglos de CADENA_NUEVA_A.md: eqdueno eqvivo convierte dsee noche
 #   relevo respaldo opciones) y las mejoras del 28-11-2026 (P3, P6, P9, P10; CADENA_NUEVA_A.md «Las mejoras»): a441 nochepareja copias (cuentas) y
-#   a441e noche2 espera copiase (escenas con la rocola de verdad)
+#   a441e noche2 espera copiase (escenas con la rocola de verdad); estimada (cuentas) y estimadae (escena) de la estimacion que aprende (4-12-2026, encargo N)
 #   W (/root/rocola-trabajo/fase11/cadena-nueva/prueba; se rehace), DATOS0 (/root/rocola-trabajo/port/ventanas/datos0, se copia),
 #   FALSO (el Soloist falso compilado de spotify-xp, /root/rocola-trabajo/fase11/spotify-xp/falso; se compila si falta)
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
@@ -19,7 +19,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SP="$G/../spotify-xp"
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos invertido crcmalo costo eqdueno eqvivo convierte dsee noche escena billar sinros spotify relevo respaldo opciones a441 nochepareja copias a441e noche2 espera copiase}"
+partes="${*:-decodifica sinhuecos medidor mide ganancia constante disco arreglos invertido crcmalo costo eqdueno eqvivo convierte dsee noche escena billar sinros spotify relevo respaldo opciones a441 nochepareja copias a441e noche2 espera copiase estimada estimadae}"
 W=${W:-/root/rocola-trabajo/fase11/cadena-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/spotify-xp/falso}
@@ -593,6 +593,29 @@ EOP
   si "copiase: la otra copia no entra detras (la misma grabacion: no se repite, no se cobra) y la «(En vivo)» si" bash -c "python3 '$G/creditos.py' '$lg' && grep -F '[copias]' '$b' | grep -q 'no entra'"
   si "copiase: rocola_copias.txt con los cuatro archivos y la forma de los que tienen pareja de nombre (12 campos, solo la ruta y numeros)" bash -c "[ \$(grep -vc '^ROCOLA-COPIAS' '$d/rocola_copias.txt') -ge 4 ] && awk -F'\t' 'NR>1 && NF != 12 {bad=1} END {exit bad}' '$d/rocola_copias.txt' && grep 'Lo Mejor/07' '$d/rocola_copias.txt' | tail -1 | cut -f12 | grep -q ';'"
   si "copiase: ningun fallo de las copias ni de la cadena nueva en rocola_error.txt" bash -c "! grep -q 'Rocola OS: copias\|Rocola OS: cadena_nueva\|Rocola OS: medida_nueva' '$d/rocola_error.txt' 2>/dev/null"
+fi
+
+if [[ " $partes " == *" estimada "* ]]; then
+  echo "== estimada (4-12-2026, encargo N: la estimacion de las canciones sin medir aprende de la biblioteca; tablas inventadas)"
+  cn estimada > "$W/estimada.txt"; sed 's/^/   /' "$W/estimada.txt"
+  si "estimada: las comprobaciones de la orden ($(grep -c '^BIEN' "$W/estimada.txt") bien)" py "$(grep -c '^MAL' "$W/estimada.txt") == 0 and $(grep -c '^BIEN' "$W/estimada.txt") >= 19"
+fi
+if [[ " $partes " == *" estimadae "* ]]; then
+  echo "== estimadae (la rocola de verdad: con 60 canciones medidas en la tabla, una sin medir y sin nada de XP suena con la ganancia aprendida, no con -10 dB)"
+  d=$(datos3 estimadae); mkdir -p "$d/musica/Grupo Fuerte/Disco Fuerte" "$d/musica/Grupo Prueba/Disco Prueba"; cp "$M/corto2.mp3" "$d/musica/Grupo Fuerte/Disco Fuerte/01 fuerte.mp3"; cp "$M/corto.mp3" "$d/musica/Grupo Prueba/Disco Prueba/01 media.mp3"
+  # 60 canciones tuyas medidas (inventadas, sus archivos no existen): -16 LUFS y -3 dBTP, de ganancia -2 dB con -18 y -1
+  python3 - "$d/rocola_medida_nueva.txt" <<'EOP'
+import sys
+f = open(sys.argv[1], "w"); f.write("ROCOLA-MEDIDA-NUEVA v1\n")
+for i in range(60):
+    f.write("\t".join(["A", "/inventada/cancion%02d.mp3" % i, "1000", "1", "1", "1", "-", "200.00", "-16.00", "-3.00", "-3.50", "8.0", "-1", "0", "0.000000", "0.000000", "0", "-", "1700000000"]) + "\n")
+EOP
+  escena3 estimadae "$d" 34 '16:pon Disco Fuerte/01 fuerte.mp3\n' -- $LOS ROCOLA_CN_SIN_REPASO=1 ROCOLA_CN_ESPERA_MS=1
+  b="$d/rocola_os_bitacora.txt"
+  grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep 'espera la medida\|: ganancia ' | sed 's/^/   bitacora: /' | cut -c1-300
+  si "estimadae: sale con 0" test "$(cat $W/estimadae/salio)" = 0
+  si "estimadae: la sin medir sono con lo aprendido: «sin medir: aprendido de 60 medidas (percentil 10 de sus ganancias): -2.0 dB»" bash -c "grep -F '[cadena_nueva]' '$b' | grep -F '] A 01 fuerte.mp3: ganancia' | grep -q 'sin medir: aprendido de 60 medidas (percentil 10 de sus ganancias): -2.0 dB'"
+  si "estimadae: y su ganancia fue -2,0 dB (la bitacora), no -10" bash -c "grep -F '[cadena_nueva]' '$b' | grep -F '] A 01 fuerte.mp3: ganancia' | grep -q ': ganancia -2.0 dB'"
 fi
 
 echo
