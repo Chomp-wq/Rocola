@@ -133,14 +133,14 @@ namespace Rocola
                 Tarjetas = new[]
                 {
                     UnicaTarjeta.Nueva("1 · TOCAR EL BARRIDO", cTocar, 0,
-                        UnicaFilas.Texto(() => "Pon el celular donde se sientan los clientes y graba con una app SIN procesamiento (RecForge II: formato WAV, 48 kHz, fuente «sin ganancia automática» o «sin procesar»; sin quitar ruido). Empieza a grabar, toca el barrido (31 segundos) y no te muevas ni hables hasta que acabe. Repite en 2 o 3 lugares."),
+                        UnicaFilas.Texto(() => "Graba con el celular donde se sientan los clientes, con una app SIN procesamiento (RecForge II: WAV, 48 kHz, fuente «sin procesar»). Toca el barrido y no te muevas hasta que acabe. Repite en 2 o 3 lugares."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsBocinasSegundos() >= 0 ? "Parar el barrido" : "Tocar el barrido",
                             () => { if (f.RocolaOsBocinasSegundos() >= 0) { f.RocolaOsBocinasPara(); aviso = ""; } else aviso = f.RocolaOsBocinasToca(); }, sinOsGris)),
                         UnicaFilas.Texto(() =>
                         {
                             double s = f.RocolaOsBocinasSegundos();
                             if (s >= 0) return "Suena: " + ((int)s) + " s de " + ((int)Math.Round(RocolaOsBocinasSenal.Total)) + ". Los dos pitidos del principio y los dos barridos son la señal: grábalos enteros.";
-                            return aviso.Length > 0 ? aviso : "Suena en mono por las bocinas, con el volumen que tengas puesto, y con la rocola callada.";
+                            return aviso.Length > 0 ? aviso : "Suena en mono, con el volumen puesto y la rocola callada.";
                         })),
                     UnicaTarjeta.Nueva("2 · LEER LAS GRABACIONES", cLee, 1,
                         UnicaFilas.Texto(() => "Pasa las grabaciones del celular a una memoria USB (en la carpeta que quieras) y conéctala a la rocola. La rocola solo las lee: no escribe nada en la memoria. Sirven WAV, M4A, MP3, OGG, FLAC y 3GP."),
@@ -156,7 +156,7 @@ namespace Rocola
                             return (a2.Length > 0 ? a2 + "\n" : "") + string.Join("\n", rr);
                         })),
                     UnicaTarjeta.Nueva("3 · LO QUE SE MIDIÓ", cMide, 1,
-                        UnicaFilas.Pieza(170, ancho =>
+                        UnicaFilas.Pieza(100, ancho =>
                         {
                             BocinasGrafica g = new BocinasGrafica(); g.Font = u.FDes; g.Name = "UnicaBocinasGrafica";
                             int visto = -1;
@@ -177,7 +177,7 @@ namespace Rocola
                                 + "Recorta sobre todo lo que resuena; no sube los huecos estrechos ni lo que los lugares no comparten.";
                         })),
                     UnicaTarjeta.Nueva("4 · DECIDIR DE OÍDO", cOido, 0,
-                        UnicaFilas.Texto(() => localAuto ? "Pon una canción y compara: pasa de una a otra en un instante, sin cortar la música. No se guarda nada hasta que pulses «Quedarme con la corrección»."
+                        UnicaFilas.Texto(() => localAuto ? "Compara sin cortar la música. Nada se guarda hasta «Quedarme con la corrección»."
                                                          : "Para oírla, enciende el «Modo billar» (arriba): la corrección va dentro de su curva."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasEscucha.Activa && !RocolaOsBocinasEscucha.Sin ? "● Con la corrección" : "Escuchar con la corrección",
                                 () => RocolaOsBocinasEscucha.Pide(false), () => !RocolaOs.Activo || RocolaOsBocinasEscucha.Candidata == null)),
@@ -191,9 +191,6 @@ namespace Rocola
                                 RocolaOsBocinasEscucha.Termina();
                                 if (RocolaOsBocinasCelular.Guarda(r.Guardar, r.Lugares)) { aviso = ""; u.Cambio(); u.Refresca(); }
                             }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Resultado == null)),
-                        UnicaFilas.Interruptor("Usar la corrección de las bocinas", "Si hay una guardada, va dentro de la curva del billar (en lugar de la afinación de 8 bandas).",
-                            () => RocolaOs.AjusteSiNo(RocolaOsBocinasCelular.KUsar), v => { if (RocolaOs.PonAjuste(RocolaOsBocinasCelular.KUsar, v ? "1" : "0")) { RocolaOs.Apunta(RocolaOsBocinasCelular.Nombre, "usar la correccion: " + (v ? "si" : "no")); RocolaOsBillar2.Precalienta(44100); } },
-                            fabrica: true, clave: RocolaOsBocinasCelular.KUsar, noDeFabrica: true),
                         UnicaFilas.Botones(UnicaFilas.Boton("Quitar la corrección guardada", () => { RocolaOsBocinasEscucha.Termina(); RocolaOsBocinasCelular.Quita(); u.Cambio(); u.Refresca(); },
                             () => !RocolaOs.Activo || RocolaOsBocinasCelular.LeeGuardada() == null)),
                         UnicaFilas.Texto(() =>
@@ -202,6 +199,10 @@ namespace Rocola
                             if (g == null) return "No hay ninguna corrección guardada.";
                             return "Guardada el " + g.Fecha + " con " + g.Lugares + (g.Lugares == 1 ? " lugar" : " lugares") + (RocolaOs.AjusteSiNo(RocolaOsBocinasCelular.KUsar) ? ", en uso." : ", apagada.");
                         })),
+                    UnicaTarjeta.Nueva("5 · USAR LA CORRECCIÓN", cMide, 1,
+                        UnicaFilas.Interruptor("Usar la corrección de las bocinas", "Va dentro de la curva del billar, en lugar de la afinación de 8 bandas.",
+                            () => RocolaOs.AjusteSiNo(RocolaOsBocinasCelular.KUsar), v => { if (RocolaOs.PonAjuste(RocolaOsBocinasCelular.KUsar, v ? "1" : "0")) { RocolaOs.Apunta(RocolaOsBocinasCelular.Nombre, "usar la correccion: " + (v ? "si" : "no")); RocolaOsBillar2.Precalienta(44100); } },
+                            fabrica: true, clave: RocolaOsBocinasCelular.KUsar, noDeFabrica: true)),
                 },
             };
         }
