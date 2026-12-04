@@ -27,7 +27,7 @@ namespace Rocola
         internal readonly string Nombre;    // «Año Nuevo»
         internal readonly uint[] Colores;   // ARGB (opacos), los de la fecha (FI1 la aurora, FI3 la estela, FI2 y FI5 los adornos)
         internal readonly string Adorno;    // lo que ademas lleva (§6): «fuegos», «estrella_guia», «farolitos», «corazones», «bandera», «flores_moradas»,
-                                            // «globos», «flores», «papel_picado», «veladoras_flores», «notas», «rosas», «farolitos_luces», «luces», «» ninguno
+                                            // «globos», «flores», «papel_picado», «veladoras_flores», «notas», «rosas», «farolitos_luces», «arbolitos», «calabazas», «lapices», «cruces», «plumas», «jacarandas», «» ninguno (4-12-2026)
         internal readonly string Donde;     // donde va el adorno: «horizonte» (FI2), «escaparate» (FI5), «aurora» (las notas de Santa Cecilia) o «»
         internal readonly string Mensaje;   // el mensaje de fabrica para el escaparate (FI5; el grupo de las fiestas lo puede afinar)
         internal RocolaOsFiesta(string clave, string nombre, uint[] colores, string adorno, string donde, string mensaje)
