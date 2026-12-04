@@ -49,8 +49,8 @@ comprueben, y un informe EXACTO (qué hiciste, qué probaste con sus números, q
    «(2-12-2026)»; los textos que ve el dueño o el cliente SÍ llevan acentos y signos «¿¡»; nombres en español; sin dependencias nuevas). No
    pongas en ningún archivo nombres de modelos de IA ni de asistentes.
 9. NO lances compilaciones de GitHub, no hagas `git push`, no abras PR. SÍ haz commits en tu rama (mensajes en español que digan qué y por
-   qué; un commit por hallazgo o por grupo pequeño de hallazgos; termina cada mensaje con estas dos líneas exactas):
-   las lineas de atribucion que indique la sesion que te encarga
+   qué; un commit por hallazgo o por grupo pequeño de hallazgos; termina cada mensaje con la línea de atribución que indique la sesión que te
+   encarga, y SOLO con esa: NINGUNA línea «Co-Authored-By» ni ningún nombre de modelo de IA en el mensaje (el repositorio es público).
 10. No toques nada fuera de tu encargo aunque veas algo mejorable: apúntalo en tu informe. Otros programadores trabajan a la vez en
    OTROS archivos (tu encargo dice cuáles son los tuyos): si necesitas tocar un archivo que no es tuyo, que sea lo mínimo y dilo.
 
