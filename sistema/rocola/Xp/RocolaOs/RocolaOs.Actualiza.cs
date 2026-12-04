@@ -325,6 +325,21 @@ namespace Rocola
             }
 
             // ================================================================== la bitacora de las actualizaciones
+            // «Actualizarse sola»: la clave de rocola_os.txt de rocola-xp; si ahi no esta, la que el dueno pudo dejar en el rocola_config.txt DEL SISTEMA
+            // (/rocola/datos/rocola_config.txt, el que lee rocola-actualiza; NO el de XP, que es <datos>/xp/rocola_config.txt y rocola-xp reescribe). Igual que el guion.
+            internal static bool Solo()
+            {
+                try
+                {
+                    string f = Path.Combine(CarpetaDatos, "rocola_os.txt");
+                    string v = null;
+                    if (File.Exists(f)) foreach (string l in File.ReadAllLines(f)) if (l.StartsWith(ClaveSolo + "=", StringComparison.Ordinal)) v = l.Substring(ClaveSolo.Length + 1).Trim();
+                    if (v == null) { string s = Path.Combine(DatosRaiz, "rocola_config.txt"); if (File.Exists(s)) foreach (string l in File.ReadAllLines(s)) if (l.StartsWith(ClaveSolo + "=", StringComparison.Ordinal)) v = l.Substring(ClaveSolo.Length + 1).Trim(); }
+                    if (v != null) return v != "0";
+                }
+                catch { }
+                return RocolaOs.AjusteSiNo(ClaveSolo);
+            }
             internal static string ArchivoBitacora { get { return Path.Combine(DatosRaiz, "rocola_actualizaciones.txt"); } }
             private static readonly string[] palabras = { "sistema", "descarga", "bajado", "llave de github", "actualiza", "portadas" };
             // las ultimas «cuantas» lineas que hablan de las actualizaciones (la bitacora tambien lleva lo del lanzador): {cuando, texto}; las mas nuevas ultimas

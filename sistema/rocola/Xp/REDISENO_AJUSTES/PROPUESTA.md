@@ -178,3 +178,15 @@ En la sección Equipo (`RocolaOs.UnicaEquipo.cs`, `RocolaOs.UnicaEquipoHora.cs`)
 | Equipo › El sistema › ACTUALIZACIONES | «Instalar las actualizaciones de madrugada» (`actualiza_madrugada`; `actualiza_desde` 4 y `actualiza_hasta` 9 solo en `rocola_os.txt`) y el aviso «Hay un sistema nuevo esperando» | `RocolaOs.ActualizaMadrugada.cs` |
 
 (La sección «Actualizaciones» de la fase 2 del encargo E recogerá el interruptor y el aviso de la tarjeta ACTUALIZACIONES de «El sistema».)
+
+### Actualizaciones (4-12-2026, fase 2 del encargo E) y dónde quedó «Fecha y hora»
+
+Novena sección de la columna, entre Equipo y Archivos (`RocolaOs.UnicaActualizaciones.cs`), con dos pestañas: **El sistema** (versión que corre y última publicada, Buscar ahora, Descargar con progreso, Detener, Reiniciar ahora / Más tarde, resultado tras el reinicio, «Actualizarse sola», «Instalar las actualizaciones de madrugada» con su aviso, lo último de `rocola_actualizaciones.txt`) y **Las portadas** (el paquete y la versión del catálogo abierto).
+
+| Antes | Ahora |
+|---|---|
+| Equipo › El sistema › ACTUALIZACIONES (interruptor de madrugada y aviso) | Actualizaciones › El sistema › CUÁNDO SE ACTUALIZA |
+| Equipo › El sistema › FECHA Y HORA | **Equipo › La rocola › FECHA Y HORA** (botones «Hora de internet» y «Poner a mano…»; la hojita «Poner a mano» igual) |
+| la pestaña «El sistema» de Equipo | ya no existe (Equipo tiene dos pestañas) |
+| (nada: `actualizar_solo` no tenía mando en la ventana unica) | Actualizaciones › El sistema › «Actualizarse sola» |
+

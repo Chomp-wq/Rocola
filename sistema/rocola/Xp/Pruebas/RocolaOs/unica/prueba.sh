@@ -660,6 +660,13 @@ if [[ " $escenas " == *" actualiza-sola "* ]]; then
   si "actualiza-sola: el interruptor de madrugada tambien (actualiza_madrugada=0) desde esta seccion" test "$(valor "$d/rocola_os.txt" actualiza_madrugada)" = 0
   guarda_captura "$e/apagado.png" "actualiza-9-sola.png"
   limpia actualiza-sola "$d"
+  # quien ya tenia actualizar_solo=0 en el rocola_config.txt DEL SISTEMA (el que lee rocola-actualiza; el de XP es otro) lo sigue teniendo apagado
+  d=$(datos actualiza-sola2); rm -f "$d/rocola_os.txt"; mkdir -p "$W/sis-datos"; printf 'actualizar_solo=0\n' > "$W/sis-datos/rocola_config.txt"; nueva
+  paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2; mira antes
+  mira listo
+  corre actualiza-sola2 "$d" KILL 90 PATH="$FALSO_PATH" ROCOLA_ACTUALIZA_DATOS="$W/sis-datos"
+  si "actualiza-sola2: con actualizar_solo=0 en el rocola_config.txt del sistema, la fila sigue apagada (no se enciende sola)" bash -c "grep -qF 'no baja nada sola' '$W/actualiza-sola2/estado-antes.txt'"
+  limpia actualiza-sola2 "$d"
 fi
 
 if [[ " $escenas " == *" actualiza-estados "* ]]; then
