@@ -204,7 +204,9 @@ PY
     # pagina en que se para). hojeaxp: lo mismo con el modo apagado (la pared de XP, que da la vuelta a sus letras de 1 pagina), para comparar
     apifalsa $e "$CAT"
     if [ $e = hojea ]; then d=$(datos $e encendido); M="ROCOLA_PARED_VIVO=1"; else d=$(datos $e apagado); M="ROCOLA_PARED_MIDE=1"; fi
-    abre $e "$d" "$BASE,12:38~40000" 60 ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 $M ROCOLA_CAPTURA="$(cap 30 pared-generos-hojeando-$e),$(cap 56 pared-generos-tras-hojear-$e)"
+    # (4-12-2026) tres pulsaciones de 13 s con medio segundo suelta (39 s de flecha como antes), no una de 40 s: desde el encargo T una tecla
+    # apretada mas de 20 s deja de repetirse a proposito (TopeMs = 20000 en Plataforma/TeclasMotor.cs, boton trabado).
+    abre $e "$d" "$BASE,12:38~13000,25.5:38~13000,39:38~13000" 60 ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 $M ROCOLA_CAPTURA="$(cap 30 pared-generos-hojeando-$e),$(cap 56 pared-generos-tras-hojear-$e)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"
     echo "   $(grep -E '^(paginas_vistas|letra|pagina|hojeo_cuadros|hojeo_p50_ms|hojeo_p95_ms|hojeo_p99_ms|hojeo_max_ms|hojeo_de_mas_de_50ms|hojeo_de_mas_de_100ms|todos_p50_ms|todos_p95_ms|todos_p99_ms|todos_max_ms|memoria_mb_max|gc_mb_max|vivo_mb_max|portadas_pedidas|portadas_dejadas|armadas|armada_ms_max)=' $o/run/rocola-xp/pared/estado | tr '\n' ' ')"
     si "$e: sale con 0" test "$(cat $o/salio)" = 0
