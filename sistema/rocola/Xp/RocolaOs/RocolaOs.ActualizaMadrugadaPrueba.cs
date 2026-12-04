@@ -158,38 +158,12 @@ namespace Rocola
             File.WriteAllText(RocolaOsHora.MarcaMano, "2026-12-05 21:40\n");
             o = RocolaOsHora.Origen(out l); Si("con la de «a mano» tambien: gana la de a mano", o.StartsWith("La hora se puso a mano") && l == Form1.UnicaLuz.Aviso);
             File.Delete(RocolaOsHora.MarcaInternet); File.Delete(RocolaOsHora.MarcaMano);
-            // ---- 5) el guion de mentira, por el PATH
-            string d = Path.Combine(run, "hora-falsa"); Directory.CreateDirectory(d);
-            string log = Path.Combine(d, "llamadas.txt"); try { File.Delete(log); } catch { }
-            string viejoPath = Environment.GetEnvironmentVariable("PATH") ?? "";
-            Environment.SetEnvironmentVariable("PATH", viejoPath);   // (el de antes: sin el guion de verdad, que aqui no esta en el PATH)
+            // ---- 5) el guion: SIN el en el PATH no se puede (boton en gris con el motivo) y lo imposible ni se intenta. Llamar al guion de verdad (de mentira, por el PATH,
+            // con sus argumentos exactos y su mensaje) necesita hilos, que un inicializador del modulo no tiene (RocolaOs.Ordenes.cs): lo recorre la escena equipo-hora de
+            // Pruebas/RocolaOs/unica/prueba.sh con la rocola entera.
             Si("sin guion en el PATH: «no se puede» con el motivo y el boton en gris", RocolaOsHora.NoSePuede() != null && RocolaOsHora.NoSePuede().Contains("rocola-hora") && !RocolaOsHora.PoneInternet() && !RocolaOsHora.PoneAMano(2026, 12, 5, 21, 40));
-            string guion = Path.Combine(d, "rocola-hora");
-            File.WriteAllText(guion, "#!/bin/sh\necho \"$#:$*\" >> \"" + log + "\"\n[ -f \"" + d + "/falla\" ] && { echo 'mal: no se pudo poner la hora del sistema'; exit 1; }\n[ \"$1\" = internet ] && { echo 'bien: la hora salio de internet: 2026-12-05 21:40'; exit 0; }\necho \"bien: la hora quedo en $2 $3\"\nexit 0\n");
-            try { File.SetUnixFileMode(guion, (UnixFileMode)0x1ED); } catch { }
-            Environment.SetEnvironmentVariable("PATH", d + ":" + viejoPath);
-            Si("con el guion en el PATH: se puede", RocolaOsHora.NoSePuede() == null && RocolaOsHora.Hay);
-            Si("una fecha imposible (31 de abril) ni se llama al guion", !RocolaOsHora.PoneAMano(2026, 4, 31, 12, 0) && !File.Exists(log));
-            Si("tampoco el 2025", !RocolaOsHora.PoneAMano(2025, 12, 5, 12, 0) && !File.Exists(log));
-            Si("poner a mano 5-12-2026 21:40: arranca", RocolaOsHora.PoneAMano(2026, 12, 5, 21, 40));
-            Si("mientras corre no deja lanzar otro", RocolaOsHora.Corriendo ? !RocolaOsHora.PoneInternet() : true);
-            Espera();
-            bool bien1; string m1 = RocolaOsHora.Mensaje(out bien1);
-            Console.WriteLine("      (el guion dijo: «" + m1 + "»; salio bien: " + bien1 + ")");
-            Si("le llegaron exactamente tres argumentos: «poner», «2026-12-05» y «21:40» (nada mas)", File.Exists(log) && File.ReadAllText(log).Trim() == "3:poner 2026-12-05 21:40");
-            Si("y dice «Listo: ahora son las 21:40 del 5 de diciembre de 2026.»", bien1 && m1 == "Listo: ahora son las 21:40 del 5 de diciembre de 2026.");
-            File.Delete(log);
-            Si("internet: arranca", RocolaOsHora.PoneInternet()); Espera();
-            string m2 = RocolaOsHora.Mensaje(out bien1);
-            Si("le llega solo «internet» y dice que salio de internet", File.ReadAllText(log).Trim() == "1:internet" && bien1 && m2.StartsWith("Listo: la hora salió de internet"));
-            File.Delete(log); File.WriteAllText(Path.Combine(d, "falla"), "");
-            Si("poner a mano con un guion que falla: arranca", RocolaOsHora.PoneAMano(2026, 12, 6, 10, 0)); Espera();
-            string m3 = RocolaOsHora.Mensaje(out bien1);
-            Si("y lo dice: «No se pudo poner la hora: no se pudo poner la hora del sistema.»", !bien1 && m3 == "No se pudo poner la hora: no se pudo poner la hora del sistema.");
-            Si("la rocola no se queda esperando: ya se puede lanzar otro", !RocolaOsHora.Corriendo);
-            Environment.SetEnvironmentVariable("PATH", viejoPath);
+            Si("una fecha imposible (31 de abril) o de 2025 ni se intenta", !RocolaOsHora.PoneAMano(2026, 4, 31, 12, 0) && !RocolaOsHora.PoneAMano(2025, 12, 5, 12, 0));
             return Cierra("hora");
         }
-        private static void Espera() { for (int i = 0; i < 100 && RocolaOsHora.Corriendo; i++) Thread.Sleep(100); Thread.Sleep(50); }
     }
 }

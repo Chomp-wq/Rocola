@@ -167,7 +167,6 @@ namespace Rocola
                     }
                 }
                 catch (Exception ex) { sale = "mal: " + ex.Message; RocolaOs.Falla(Nombre, "llamar a rocola-hora", ex); }
-                Console.Error.WriteLine("DEBUG sale=[" + sale + "] ok=" + ok);
                 RocolaOs.Apunta(Nombre, "rocola-hora " + args[0] + (args.Length > 1 ? " " + args[1] + " " + args[2] : "") + ": " + (sale.Length > 160 ? sale.Substring(0, 160) : sale));
                 mensajeBien = ok; mensaje = mensajeFinal(ok, sale); mensajeHastaMs = Environment.TickCount64 + 20000;
                 QueHace = null;
@@ -189,7 +188,7 @@ namespace Rocola
             if (Valida(a, m, d, h, mi) != null) return false;
             return Corre(new[] { "poner", ArgFecha(a, m, d), ArgHora(h, mi) }, "Poniendo la hora…", (ok, sale) => ok
                 ? "Listo: ahora son las " + TextoHora(h, mi) + " del " + TextoFecha(a, m, d) + "."
-                : "No se pudo poner la hora" + (sale.StartsWith("mal: ", StringComparison.Ordinal) ? ": " + sale.Substring(5) + "." : "."), 20000);
+                : sale.StartsWith("mal: ", StringComparison.Ordinal) && sale.Length > 5 ? "No se pudo poner la hora (" + sale.Substring(5).TrimEnd('.') + ")." : "No se pudo poner la hora.", 20000);
         }
 
         // ================================================================== el salto del reloj (pura)
