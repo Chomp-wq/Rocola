@@ -58,8 +58,8 @@ namespace Rocola
                     UnicaFilas.Deslizador("Cuánto bajo virtual", null, (int)RocolaOsBillar2Bajo.MezclaMinDb, (int)RocolaOsBillar2Bajo.MezclaMaxDb,
                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().BajoVirtualDb), v => UnicaBillarPon(RocolaOsBillar2.KBajoDb, v.ToString(CultureInfo.InvariantCulture)),
                         v => UnicaMen(v, "dB"), fabrica: (int)RocolaOsBillar2Bajo.MezclaDeFabricaDb, clave: RocolaOsBillar2.KBajoDb, motivo: sinBajo),
-                    UnicaFilas.Botones(UnicaFilas.Boton("Afinar con el celular…", () => u.Abre("afinar")),
-                        UnicaFilas.Boton("Corregir las bocinas con el celular…", () => u.Abre("bocinas"))),   // (D)
+                    UnicaFilas.Botones(UnicaFilas.Boton("Afinar con el celular…", () => u.Abre("afinar"))),
+                    UnicaFilas.Botones(UnicaFilas.Boton("Corregir las bocinas con el celular…", () => u.Abre("bocinas"))),   // (D)
                     UnicaFilas.Texto(() => "El ecualizador guarda una memoria aparte para el billar (Sonido › Ecualizador).")),
                 UnicaTarjeta.Nueva("LA CURVA DEL BILLAR", cCurva, 1,
                     UnicaFilas.Pieza(150, ancho =>

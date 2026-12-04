@@ -164,5 +164,14 @@ PY
   fi
 fi
 
+# y, con el mismo candado, la bateria del billar de siempre (billar-nuevo), que cubre lo que tocan los cambios a la curva B: se corre al final de «bits»
+# (BILLAR_NUEVO=0 la salta). Sus renglones BIEN y MAL se suman a los de aqui.
+if [[ " $escenas " == *" bits "* ]] && [ "${BILLAR_NUEVO:-1}" != 0 ] && [ -f "$G/../billar-nuevo/prueba.sh" ]; then
+  echo "== billar-nuevo (la bateria de siempre del billar)"
+  W="$W/billar-nuevo" DATOS0="$DATOS0" bash "$G/../billar-nuevo/prueba.sh" "$prog" > "$W/billar-nuevo.txt" 2>&1
+  grep -E "^(MAL|TODO|[0-9]+ MAL)" "$W/billar-nuevo.txt" | sed 's/^/  /'
+  cuenta_orden "$W/billar-nuevo.txt"
+fi
+
 echo
 if [ "$mal" = 0 ]; then echo "TODO BIEN ($bien comprobaciones)"; exit 0; else echo "$mal MAL de $((bien + mal)) ($bien bien)"; exit 1; fi

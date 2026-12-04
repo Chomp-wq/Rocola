@@ -142,10 +142,9 @@ namespace Rocola
                         })),
                     UnicaTarjeta.Nueva("2 · LEER LAS GRABACIONES", cLee, 1,
                         UnicaFilas.Texto(() => "Pasa las grabaciones del celular a una memoria USB (en la carpeta que quieras) y conéctala a la rocola. La rocola solo las lee: no escribe nada en la memoria. Sirven WAV, M4A, MP3, OGG, FLAC y 3GP."),
-                        UnicaFilas.Botones(
-                            UnicaFilas.Boton(() => RocolaOsBocinasCelular.Leyendo ? "Leyendo…" : "Leer las grabaciones de la memoria USB",
-                                () => { aviso = ""; RocolaOsBocinasCelular.LeeLaUsb(); u.Refresca(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo),
-                            UnicaFilas.Boton("Olvidar lo leído", () => { RocolaOsBocinasEscucha.Termina(); RocolaOsBocinasCelular.Olvida(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
+                        UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasCelular.Leyendo ? "Leyendo…" : "Leer las grabaciones de la memoria USB",
+                                () => { aviso = ""; RocolaOsBocinasCelular.LeeLaUsb(); u.Refresca(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
+                        UnicaFilas.Botones(UnicaFilas.Boton("Olvidar lo leído", () => { RocolaOsBocinasEscucha.Termina(); RocolaOsBocinasCelular.Olvida(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
                         UnicaFilas.Texto(() =>
                         {
                             if (RocolaOsBocinasCelular.Leyendo) return RocolaOsBocinasCelular.Progreso;
@@ -178,14 +177,12 @@ namespace Rocola
                     UnicaTarjeta.Nueva("4 · DECIDIR DE OÍDO", cOido, 3,
                         UnicaFilas.Texto(() => localAuto ? "Pon una canción y compara: pasa de una a otra en un instante, sin cortar la música. No se guarda nada hasta que pulses «Quedarme con la corrección»."
                                                          : "Para oírla, enciende el «Modo billar» (arriba): la corrección va dentro de su curva."),
-                        UnicaFilas.Botones(
-                            UnicaFilas.Boton(() => RocolaOsBocinasEscucha.Activa && !RocolaOsBocinasEscucha.Sin ? "● Con la corrección" : "Escuchar con la corrección",
-                                () => RocolaOsBocinasEscucha.Pide(false), () => !RocolaOs.Activo || RocolaOsBocinasEscucha.Candidata == null),
-                            UnicaFilas.Boton(() => RocolaOsBocinasEscucha.Activa && RocolaOsBocinasEscucha.Sin ? "● Sin ella" : "Escuchar sin ella",
+                        UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasEscucha.Activa && !RocolaOsBocinasEscucha.Sin ? "● Con la corrección" : "Escuchar con la corrección",
+                                () => RocolaOsBocinasEscucha.Pide(false), () => !RocolaOs.Activo || RocolaOsBocinasEscucha.Candidata == null)),
+                        UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasEscucha.Activa && RocolaOsBocinasEscucha.Sin ? "● Sin ella" : "Escuchar sin ella",
                                 () => RocolaOsBocinasEscucha.Pide(true), () => !RocolaOs.Activo || RocolaOsBocinasEscucha.Candidata == null)),
-                        UnicaFilas.Botones(
-                            UnicaFilas.Boton("Dejar de comparar", () => RocolaOsBocinasEscucha.Termina(), () => !RocolaOsBocinasEscucha.Activa),
-                            UnicaFilas.Boton("Quedarme con la corrección", () =>
+                        UnicaFilas.Botones(UnicaFilas.Boton("Dejar de comparar", () => RocolaOsBocinasEscucha.Termina(), () => !RocolaOsBocinasEscucha.Activa)),
+                        UnicaFilas.Botones(UnicaFilas.Boton("Quedarme con la corrección", () =>
                             {
                                 RocolaOsBocinasResultado r = RocolaOsBocinasCelular.Resultado;
                                 if (r == null) return;
