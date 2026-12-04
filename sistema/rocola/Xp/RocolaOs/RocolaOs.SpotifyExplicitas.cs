@@ -55,7 +55,7 @@ namespace Rocola
             // Spotify no dijo «explicit»: con el interruptor encendido esas canciones no saldrian (no se sabe); se apunta UNA vez para que se vea en la bitacora
             if (Interlocked.Increment(ref sinCampo) == 1 && Interlocked.Exchange(ref avisado, 1) == 0)
                 RocolaOs.Apunta("spotify_catalogo", "Spotify contesto una cancion sin el campo «explicit»: con «Ocultar las canciones explicitas» encendido esas no saldrian (no se sabe si lo son)");
-            return -1;
+            return -2;   // (S2) -2: Spotify NO lo dijo en esta respuesta (volver a pedir no serviria de nada); -1: lo guardado de antes en el disco (ahi si se vuelve a pedir)
         }
         internal static int SinCampo { get { return Volatile.Read(ref sinCampo); } }
 
@@ -70,7 +70,7 @@ namespace Rocola
         internal static bool HayDesconocidas(List<RocolaOsSpotifyCatalogoCancion> l)
         {
             if (l == null) return false;
-            for (int i = 0; i < l.Count; i++) if (l[i] != null && l[i].Explicita < 0) return true;
+            for (int i = 0; i < l.Count; i++) if (l[i] != null && l[i].Explicita == -1) return true;   // solo lo del disco de antes: lo que Spotify no dijo (-2) no se pide otra vez en cada busqueda
             return false;
         }
 

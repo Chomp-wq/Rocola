@@ -170,7 +170,8 @@ internal static class ApiFalsa
         foreach (string n0 in new[] { "Otra Banda", "Segundo Disco", "Tercer Disco" })
         {
             Disco d = new Disco { Id = "dis6" + discos.Count.ToString("00", CultureInfo.InvariantCulture), Nombre = n0, Art = otra };
-            for (int k = 1; k <= 3; k++) { Cancion c = new Cancion { Id = "can6" + discos.Count.ToString("00", CultureInfo.InvariantCulture) + k.ToString(CultureInfo.InvariantCulture), Nombre = "Cancion Lejana " + k.ToString(CultureInfo.InvariantCulture), Art = otra, Dis = d, Numero = k, Ms = 150000 }; d.Canciones.Add(c); canciones.Add(c); }
+            /* (2-12-2026, «explicit»: solo la 1.a de su primer disco; la de sus otras ediciones es limpia) */
+            for (int k = 1; k <= 3; k++) { Cancion c = new Cancion { Id = "can6" + discos.Count.ToString("00", CultureInfo.InvariantCulture) + k.ToString(CultureInfo.InvariantCulture), Nombre = "Cancion Lejana " + k.ToString(CultureInfo.InvariantCulture), Art = otra, Dis = d, Numero = k, Ms = 150000, Expl = n0 == "Otra Banda" && k == 1 }; d.Canciones.Add(c); canciones.Add(c); }
             discos.Add(d);
         }
         Artista tc = new Artista { Id = "art80", Nombre = "Trio Calidad" }, tca = new Artista { Id = "art81", Nombre = "Trio Calidad Azul" };

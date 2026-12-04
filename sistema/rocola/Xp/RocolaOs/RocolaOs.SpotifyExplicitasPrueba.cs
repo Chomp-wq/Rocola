@@ -17,7 +17,7 @@ namespace Rocola
             Si("S2: los discos siguen en 30 dias y «Todos los discos» en 12 h", RocolaOsSpotifyMemoria.CaducaHoras(RocolaOsSpotifyMemoria.TDisco) == 720 && RocolaOsSpotifyMemoria.CaducaHoras(RocolaOsSpotifyCatalogoApi.ParedTodos) == 12);
             // el campo que da Spotify
             Func<string, int> deJson = delegate (string j) { using (System.Text.Json.JsonDocument d = System.Text.Json.JsonDocument.Parse(j)) return RocolaOsSpotifyExplicitas.DeJson(d.RootElement); };
-            Si("S2: «explicit»: true se lee 1, false 0, y sin el campo (o con otra cosa) -1 (no se sabe)", deJson("{\"explicit\":true}") == 1 && deJson("{\"explicit\":false}") == 0 && deJson("{\"name\":\"x\"}") == -1 && deJson("{\"explicit\":null}") == -1);
+            Si("S2: «explicit»: true se lee 1, false 0, y sin el campo (o con otra cosa) -2 (Spotify no lo dijo: no se sabe)", deJson("{\"explicit\":true}") == 1 && deJson("{\"explicit\":false}") == 0 && deJson("{\"name\":\"x\"}") == -2 && deJson("{\"explicit\":null}") == -2);
             RocolaOsSpotifyCatalogoCancion si1 = new RocolaOsSpotifyCatalogoCancion { Id = "e1", Explicita = 1 }, si0 = new RocolaOsSpotifyCatalogoCancion { Id = "e0", Explicita = 0 }, siN = new RocolaOsSpotifyCatalogoCancion { Id = "en" };
             Si("S2: una cancion hecha sin decir nada de «explicit» queda en -1 (no se sabe)", siN.Explicita == -1);
             // apagado: nada se esconde
@@ -26,7 +26,8 @@ namespace Rocola
             // encendido: se esconde la explicita Y la que no se sabe; sale solo la que se sabe que no lo es
             RocolaOsSpotifyExplicitas.ForzadaPrueba = 1;
             Si("S2: encendido, se esconde la explicita y la que no se sabe; sale solo la que se sabe limpia", RocolaOsSpotifyExplicitas.Oculta(si1) && RocolaOsSpotifyExplicitas.Oculta(siN) && !RocolaOsSpotifyExplicitas.Oculta(si0) && !RocolaOsSpotifyExplicitas.Oculta(null));
-            Si("S2: HayDesconocidas ve la que no se sabe y no las demas", RocolaOsSpotifyExplicitas.HayDesconocidas(new List<RocolaOsSpotifyCatalogoCancion> { si1, si0, siN }) && !RocolaOsSpotifyExplicitas.HayDesconocidas(new List<RocolaOsSpotifyCatalogoCancion> { si1, si0 }) && !RocolaOsSpotifyExplicitas.HayDesconocidas(null));
+            Si("S2: HayDesconocidas ve la que no se sabe y no las demas", RocolaOsSpotifyExplicitas.HayDesconocidas(new List<RocolaOsSpotifyCatalogoCancion> { si1, si0, siN }) && !RocolaOsSpotifyExplicitas.HayDesconocidas(new List<RocolaOsSpotifyCatalogoCancion> { si1, si0 }) && !RocolaOsSpotifyExplicitas.HayDesconocidas(null)
+                && !RocolaOsSpotifyExplicitas.HayDesconocidas(new List<RocolaOsSpotifyCatalogoCancion> { new RocolaOsSpotifyCatalogoCancion { Explicita = -2 } }));   // -2 (Spotify no lo dijo) no se vuelve a pedir
             // los nombres que se aprenden para sugerir: lo que se sabe explicito no (encendido); apagado, todo
             RocolaOsSpotifyCatalogoBusqueda bn = new RocolaOsSpotifyCatalogoBusqueda { Consulta = "n" };
             si1.Titulo = "Tema Explicito"; si0.Titulo = "Tema Limpio"; siN.Titulo = "Tema Sin Saber"; bn.Canciones.AddRange(new[] { si1, si0, siN });
