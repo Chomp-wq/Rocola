@@ -5,7 +5,10 @@
 // Nativo/PantallaRocola.Vistas.cs: mientras queden las ventanas de la capa, ella las reparte como haria Windows; port nativo, tanda 4, W2).
 // EL ESTADO FISICO DE CADA TECLA (lo que en XP contesta GetAsyncKeyState, AsistenteRocola.cs): Fisica (port nativo, ventanas2 T).
 // LA REPETICION AL DEJARLO APRETADO es la de Windows XP de fabrica (no la del nucleo, que va mas rapido): la ultima tecla apretada se
-// repite a los 500 ms y despues unas 30 veces por segundo (KeyboardDelay 1, KeyboardSpeed 31), como WM_KEYDOWN repetidos.
+// repite a los 500 ms y despues unas 30 veces por segundo (KeyboardDelay 1, KeyboardSpeed 31), como WM_KEYDOWN repetidos. DESDE EL
+// 4-12-2026 (encargo T de sistema-49) lo decide el motor de las teclas (TeclasMotor.cs): solo repiten las flechas, el ROJO y las teclas que
+// no son botones de la rocola, con el latido del propio nucleo, y «repetida» se decide aqui, en el origen, no en la rocola. Los aparatos
+// (AparatoTeclas.cs) y la bitacora de las teclas (TeclasBitacora.cs) tambien van aparte.
 //   ROCOLA_PULSA=S:VK[,S:VK...]  (pruebas) aprieta y suelta la tecla VK (codigo de Windows) a los S segundos de arrancar; S:VK~MS la
 //   deja apretada MS milisegundos, con la repeticion de XP (para la guia del rojo mantenido; otra tecla entre medias va con ella apretada).
 using System;
@@ -18,14 +21,60 @@ namespace Rocola
 {
     internal static class TeclasLinux
     {
-        internal const int RetrasoMs = 500, RepeticionMs = 33;
-        private const int EV_KEY = 1;
+        internal const int RetrasoMs = TeclasMotor.RetrasoMs, RepeticionMs = TeclasMotor.RepeticionMs;
+        private const int EV_KEY = 1, SYN_DROPPED = 3, EV_FALSO_DESCONECTA = 0xFFFF;
         private static readonly HashSet<string> abiertos = new HashSet<string>();
         private static readonly object candado = new object();
-        private static int repiteVk; private static double repiteEn;   // la tecla que se repite y cuando
         private static readonly AutoResetEvent senalRepite = new AutoResetEvent(false);
         private static bool arrancado;
-        private static readonly List<FileStream> aparatos = new List<FileStream>();   // los aparatos abiertos (para EVIOCGKEY)
+        private static readonly List<AparatoTeclas> aparatos = new List<AparatoTeclas>();   // los aparatos abiertos (para EVIOCGKEY)
+        private static TeclasMotor motorCache;
+        // EL MOTOR (todo bajo `candado`): lo que decide que le llega a la rocola; aqui se le enchufa lo de verdad
+        private static TeclasMotor Motor
+        {
+            get
+            {
+                TeclasMotor m = motorCache;
+                if (m != null) return m;
+                lock (candado)
+                {
+                    if (motorCache != null) return motorCache;
+                    m = new TeclasMotor();
+                    m.Entrega = EntregaReal;
+                    m.Repite = delegate (int vk) { Form1 f = RocolaOs.LaRocola; return f == null || f.RocolaOsTeclaRepite(vk); };
+                    m.EsMoneda = delegate (int vk) { Form1 f = RocolaOs.LaRocola; return f != null && f.RocolaOsTeclaEsMoneda(vk); };
+                    m.Ahora = delegate { return PantallaRocola.AhoraMs; };
+                    m.Apunta = TeclasBitacora.Escribe;
+                    m.EstadoGlobal = FisicaSabida;
+                    m.HayAparatos = delegate { return HayAparatos; };
+                    m.Desconocida = Desconocida;
+                    motorCache = m;
+                    return m;
+                }
+            }
+        }
+        // LA ENTREGA A LA ROCOLA (en el hilo de la pantalla): la tecla con su «repetida» ya decidida; si es una moneda, los creditos antes y
+        // despues para la bitacora
+        private static void EntregaReal(Tecla t, bool abajo, bool? repetida, PulsoMoneda pm)
+        {
+            PantallaRocola.Entrada(delegate
+            {
+                Form1 f = RocolaOs.LaRocola;
+                if (pm == null) { PantallaRocola.LlegaTecla(t, abajo, repetida); return; }
+                if (abajo)
+                {
+                    pm.Antes = f != null ? f.RocolaOsCreditos() : -1;
+                    PantallaRocola.LlegaTecla(t, true, repetida);
+                    pm.Despues = f != null ? f.RocolaOsCreditos() : -1;
+                    if (pm.Despues <= pm.Antes && f != null) pm.Motivo = f.RocolaOsMotivoSinCredito();
+                }
+                else
+                {
+                    PantallaRocola.LlegaTecla(t, false, repetida);
+                    TeclasBitacora.Escribe("moneda", pm.Linea());
+                }
+            });
+        }
         private static readonly bool[] pruebaAbajo = new bool[256];   // las teclas de prueba apretadas ahora (ROCOLA_PULSA)
 
         // EL ESTADO FISICO DE UNA TECLA AHORA, lo que en XP contesta GetAsyncKeyState («whether a key is up or down at the time the
@@ -34,8 +83,7 @@ namespace Rocola
         // evento aun no se haya leido), y el de las teclas de prueba (las que el hilo de las pruebas tiene apretadas; se marcan antes de
         // mandar su evento, como el estado fisico de Windows va antes que su WM_KEYDOWN). Un codigo de Windows puede venir de varias
         // teclas de Linux (las dos Mayus...): cuenta cualquiera.
-        private const uint EVIOCGKEY = 0x80604518;   // _IOC(_IOC_READ, 'E', 0x18, 96): KEY_MAX (0x2ff) / 8 + 1 bytes
-        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "ioctl", SetLastError = true)] private static extern int ioctlBits(IntPtr fd, uint pedido, byte[] bits);
+        // (EVIOCGKEY, ahora en AparatoTeclas.Estado: linux/input.h «get global key state»)
         private static List<int>[] deLinux;   // codigo de Windows -> las teclas de Linux que lo dan (Botones.cs al reves)
         internal static bool Fisica(int vk) { return FisicaSabida(vk) == 1; }
         internal static bool HayAparatos { get { lock (candado) return aparatos.Count > 0; } }
@@ -43,7 +91,7 @@ namespace Rocola
         private static int FisicaSabida(int vk)
         {
             vk &= 0xFF;
-            FileStream[] fs;
+            AparatoTeclas[] fs;
             lock (candado) { if (pruebaAbajo[vk]) return 1; fs = aparatos.ToArray(); }
             if (fs.Length == 0) return -1;
             if (deLinux == null)
@@ -65,28 +113,21 @@ namespace Rocola
         // (22-11-2026) lo mismo por el codigo de Linux (las teclas de volumen, que no tienen codigo de Windows en Botones.cs)
         internal static int FisicaLinux(int codigo)
         {
-            FileStream[] fs;
+            AparatoTeclas[] fs;
             lock (candado) fs = aparatos.ToArray();
             if (fs.Length == 0) return -1;
             return EstadoDe(new List<int> { codigo }, fs);
         }
-        private static int EstadoDe(List<int> codigos, FileStream[] fs)
+        private static int EstadoDe(List<int> codigos, AparatoTeclas[] fs)
         {
             if (codigos == null) return -1;
             byte[] bits = new byte[96];
             bool contesto = false;
-            foreach (FileStream f in fs)
+            foreach (AparatoTeclas a in fs)
             {
-                bool ref1 = false;
-                try
-                {
-                    f.SafeFileHandle.DangerousAddRef(ref ref1);
-                    if (ioctlBits(f.SafeFileHandle.DangerousGetHandle(), EVIOCGKEY, bits) < 0) continue;
-                }
-                catch { continue; }   // (se desconecto)
-                finally { if (ref1) f.SafeFileHandle.DangerousRelease(); }
+                if (!a.Estado(bits)) continue;   // (se desconecto o no contesta)
                 contesto = true;
-                foreach (int c in codigos) if ((bits[c >> 3] & (1 << (c & 7))) != 0) return 1;
+                foreach (int c in codigos) if (AparatoTeclas.Abajo(bits, c)) return 1;
             }
             return contesto ? 0 : -1;
         }
@@ -101,15 +142,30 @@ namespace Rocola
         {
             if (arrancado) return;
             arrancado = true;
+            // (solo pruebas) ROCOLA_TECLAS_FALSAS=CARPETA: aparatos fingidos en vez de /dev/input (AparatoTeclas.cs)
+            string falsa = Environment.GetEnvironmentVariable("ROCOLA_TECLAS_FALSAS");
+            if (!string.IsNullOrEmpty(falsa)) { carpeta = falsa; fingidos = true; }
             AbreNuevos(carpeta);
-            new Thread(delegate () { while (true) { Thread.Sleep(2000); try { AbreNuevos(carpeta); } catch { } } }) { IsBackground = true, Name = "teclas nuevas" }.Start();
+            ResumenDeArranque();
+            // aparatos nuevos o que vuelven: cada 250 ms (antes cada 2 s; un listado de la carpeta es barato)
+            new Thread(delegate () { while (true) { Thread.Sleep(250); try { AbreNuevos(carpeta); } catch { } } }) { IsBackground = true, Name = "teclas nuevas" }.Start();
             ArrancaRepeticion();
+            TeclasBitacora.ArrancaNucleo(fingidos ? carpeta : null);
+        }
+        private static bool fingidos;
+        // un renglon con las placas que habia al arrancar y su modelo (lo que dicen EVIOCGNAME y EVIOCGID)
+        private static void ResumenDeArranque()
+        {
+            AparatoTeclas[] l; lock (candado) l = aparatos.ToArray();
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            foreach (AparatoTeclas a in l) sb.Append(sb.Length > 0 ? "; " : "").Append(a.Describe());
+            TeclasBitacora.Escribe("placa", "al arrancar: " + l.Length.ToString(CultureInfo.InvariantCulture) + " aparato(s) de entrada" + (l.Length > 0 ? ": " + sb : ""));
         }
         private static bool repeticionArrancada;
         private static void ArrancaRepeticion()
         {
             lock (candado) { if (repeticionArrancada) return; repeticionArrancada = true; }
-            new Thread(Repite) { IsBackground = true, Name = "teclas: repeticion" }.Start();
+            new Thread(Reloj) { IsBackground = true, Name = "teclas: repeticion" }.Start();
         }
 
         // ---- pruebas: teclas y raton a su hora ----
@@ -173,14 +229,13 @@ namespace Rocola
                     {
                         // mantenida: llega como una tecla de verdad (WM_KEYDOWN, y repetida a los 500 ms como en XP, hasta soltarla)
                         int vk; if (!int.TryParse(q[1], out vk)) continue;
-                        bool abajo = q[0] == "baja"; Tecla tk = (Tecla)vk;
+                        bool abajo = q[0] == "baja";
                         ArrancaRepeticion();
                         lock (candado)
                         {
                             pruebaAbajo[vk & 0xFF] = abajo;   // (su estado fisico: Fisica)
-                            PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(tk, abajo); });   // (dentro del candado: ver Lee)
-                            if (abajo) { repiteVk = vk; repiteEn = PantallaRocola.AhoraMs + RetrasoMs; senalRepite.Set(); }
-                            else if (vk == repiteVk) repiteVk = 0;
+                            if (abajo) Motor.BajaPrueba(vk); else Motor.SubePrueba(vk);   // (dentro del candado: ver Lee)
+                            if (abajo) senalRepite.Set();
                         }
                         continue;
                     }
@@ -202,12 +257,23 @@ namespace Rocola
             try { dev = Directory.GetFiles(carpeta, "event*"); } catch { return; }
             foreach (string d in dev)
             {
+                if (Path.GetFileName(d).IndexOf('.') >= 0) continue;   // (los archivos de al lado de un aparato fingido: eventN.estado...)
                 lock (candado) if (abiertos.Contains(d)) continue;
-                FileStream f;
-                try { f = new FileStream(d, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, false); } catch { continue; }
-                lock (candado) { abiertos.Add(d); aparatos.Add(f); }
+                AparatoTeclas a = AparatoTeclas.Abre(d, fingidos);
+                if (a == null) continue;
+                lock (candado) { abiertos.Add(d); aparatos.Add(a); }
+                TeclasBitacora.Escribe("placa", "aparece " + a.Describe());
                 string ruta = d;
-                new Thread(delegate () { try { Lee(f); } finally { lock (candado) { abiertos.Remove(ruta); aparatos.Remove(f); } try { f.Dispose(); } catch { } } }) { IsBackground = true, Name = "teclas " + Path.GetFileName(d) }.Start();
+                new Thread(delegate ()
+                {
+                    try { Lee(a); }
+                    finally
+                    {
+                        lock (candado) { abiertos.Remove(ruta); aparatos.Remove(a); }
+                        try { a.Flujo.Dispose(); } catch { }
+                        TeclasBitacora.Escribe("placa", "se fue " + a.Describe());
+                    }
+                }) { IsBackground = true, Name = "teclas " + Path.GetFileName(d) }.Start();
             }
         }
 
@@ -222,11 +288,11 @@ namespace Rocola
         }
 
         // struct input_event de 64 bits: tiempo (16 bytes), tipo (2), codigo (2), valor (4) = 24 bytes
-        private static void Lee(FileStream f)
+        private static void Lee(AparatoTeclas a)
         {
+            FileStream f = a.Flujo;
             byte[] e = new byte[24];
             int dx = 0, dy = 0, ax = -1, ay = -1, xmin = 0, xmax = 0, ymin = 0, ymax = 0; bool absVisto = false, conAbs = false;
-            HashSet<int> abajoTeclas = new HashSet<int>();
             HashSet<BotonRaton> abajoBotones = new HashSet<BotonRaton>();
             try
             {
@@ -236,6 +302,19 @@ namespace Rocola
                     try { while (n < 24) { int k = f.Read(e, n, 24 - n); if (k <= 0) return; n += k; } }
                     catch { return; }   // se desconecto
                     int tipo = BitConverter.ToUInt16(e, 16), codigo = BitConverter.ToUInt16(e, 18), valor = BitConverter.ToInt32(e, 20);
+                    if (tipo == EV_FALSO_DESCONECTA && a.Falso) return;   // (pruebas) el aparato fingido se desconecto
+                    // SYN_DROPPED: el nucleo perdio eventos (se lleno el buffer del aparato). Segun la documentacion de evdev: tirar lo que venga
+                    // hasta el siguiente SYN_REPORT y releer el estado completo (TeclasMotor.Resincroniza).
+                    if (tipo == EV_SYN && codigo == SYN_DROPPED)
+                    {
+                        a.Descarta = true; dx = dy = 0; ax = ay = -1;
+                        continue;
+                    }
+                    if (a.Descarta)
+                    {
+                        if (tipo == EV_SYN && codigo == 0) { a.Descarta = false; lock (candado) { Motor.Resincroniza(a); senalRepite.Set(); } }
+                        continue;
+                    }
                     if (tipo == EV_REL)
                     {
                         if (codigo == 0) dx += valor; else if (codigo == 1) dy += valor;
@@ -262,7 +341,14 @@ namespace Rocola
                         }
                         continue;
                     }
-                    if (tipo != EV_KEY || valor == 2) continue;   // (la repeticion del nucleo no: la hace Repite, como XP)
+                    if (tipo != EV_KEY) continue;
+                    if (valor == 2)
+                    {
+                        // la repeticion del PROPIO nucleo: su latido (mientras el cree la tecla abajo la manda; la repeticion que ve la rocola sigue
+                        // siendo la de XP, pero solo mientras haya latido: TeclasMotor)
+                        if (codigo < 0x110 || codigo >= 0x160) lock (candado) Motor.Latido(a, codigo);
+                        continue;
+                    }
                     if (codigo == BTN_LEFT || codigo == BTN_RIGHT || codigo == BTN_MIDDLE || codigo == BTN_TOUCH)
                     {
                         BotonRaton b = codigo == BTN_RIGHT ? BotonRaton.Right : codigo == BTN_MIDDLE ? BotonRaton.Middle : BotonRaton.Left;
@@ -273,75 +359,41 @@ namespace Rocola
                     }
                     if (codigo >= 0x110 && codigo < 0x160) continue;   // otros botones de raton y de mando (no son teclas)
                     if (!RocolaOs.Activo && VolumenTeclas.Atiende(codigo, valor == 1)) continue;   // (22-11-2026) subir y bajar el volumen: en XP lo hacia Windows
-                    int vk = Botones.CodigoWindows(codigo);
-                    if (vk == 0) { if (valor == 1) Desconocida(codigo); continue; }
-                    bool abajo = valor == 1;
-                    if (abajo) abajoTeclas.Add(vk); else abajoTeclas.Remove(vk);
-                    Tecla t = (Tecla)vk;
+                    long us = BitConverter.ToInt64(e, 0) * 1000000L + BitConverter.ToInt64(e, 8);   // la hora que el nucleo le puso al evento
                     lock (candado)
                     {
                         // (port nativo: la tecla se entrega dentro del candado de la repeticion, asi una repeticion nunca llega despues de
-                        // soltarla, como en Windows; antes podia colarse detras del soltar y contar como otra pulsacion)
-                        PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(t, abajo); });
-                        bool modificador = vk == 0x10 || vk == 0x11 || vk == 0x12 || vk == 0x14;
-                        if (abajo && !modificador) { repiteVk = vk; repiteEn = PantallaRocola.AhoraMs + RetrasoMs; senalRepite.Set(); }
-                        else if (!abajo && vk == repiteVk) repiteVk = 0;
+                        // soltarla, como en Windows). «Repetida» ya NO se deduce de la tabla de la rocola: un valor 1 del nucleo siempre es una
+                        // pulsacion nueva (TeclasMotor.Baja).
+                        Motor.Tecla(a, codigo, valor == 1, us);
+                        senalRepite.Set();
                     }
                 }
             }
             finally
             {
-                lock (candado) aparatos.Remove(f);
+                lock (candado) { aparatos.Remove(a); }
                 foreach (BotonRaton b in abajoBotones)
                 {
                     BotonRaton bs = b;
                     PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(bs, false); });
                 }
-                foreach (int vk in abajoTeclas)
-                {
-                    if (FisicaSabida(vk) == 1) continue;
-                    Tecla tu = (Tecla)vk;
-                    lock (candado)
-                    {
-                        if (repiteVk == vk) repiteVk = 0;
-                        PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(tu, false); });
-                    }
-                }
+                // sus teclas abajo se sueltan (menos las que otro aparato aun tenga apretadas)
+                lock (candado) { Motor.QuitaAparato(a); senalRepite.Set(); }
             }
         }
 
-        private static void Repite()
+        // EL RELOJ DE LAS TECLAS: la repeticion, la conciliacion de las teclas apretadas y el tope de 20 s (TeclasMotor.Tick); duerme hasta que
+        // algo le toca
+        private static void Reloj()
         {
             while (true)
             {
-                int vk; double en;
-                lock (candado) { vk = repiteVk; en = repiteEn; }
-                if (vk == 0) { senalRepite.WaitOne(); continue; }
-                double falta = en - PantallaRocola.AhoraMs;
-                if (falta > 0) { senalRepite.WaitOne((int)Math.Ceiling(falta)); continue; }
-                // TECLAS PEGADAS (22-11-2026, el dueno en el A4: «a veces algunos inputs se quedan pegados, ahorita se quedo presionado el
-                // verde y se puso una cancion que no queria»): la repeticion solo paraba con el evento de soltar, y si ese evento se pierde
-                // (SYN_DROPPED del nucleo, la placa USB que no lo manda, un aparato que se desconecta) la tecla se repetia para siempre.
-                // Antes de cada repeticion se pregunta al nucleo si sigue abajo (EVIOCGKEY); si ya no lo esta, se da por soltada (se
-                // entrega el soltar que falto) y no se repite. Si ningun aparato contesta, como antes.
-                int est = FisicaSabida(vk);
-                bool sigue = est == 1 || (est < 0 && HayAparatos);
-                lock (candado)
-                {
-                    if (repiteVk != vk || repiteEn != en) continue;
-                    if (!sigue)
-                    {
-                        repiteVk = 0;
-                        Tecla tu = (Tecla)vk;
-                        PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(tu, false); });
-                        continue;
-                    }
-                    repiteEn = en + RepeticionMs;
-                    if (repiteEn < PantallaRocola.AhoraMs) repiteEn = PantallaRocola.AhoraMs + RepeticionMs;   // (sin rafagas si se atraso)
-                    // (dentro del candado: si en este momento se suelta la tecla, el soltar va despues y la repeticion ya no sale)
-                    Tecla t = (Tecla)vk;
-                    PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(t, true); });
-                }
+                int espera;
+                lock (candado) espera = Motor.ProximaEspera();
+                if (espera < 0) { senalRepite.WaitOne(); continue; }
+                if (espera > 0) senalRepite.WaitOne(espera);
+                lock (candado) Motor.Tick();
             }
         }
     }
