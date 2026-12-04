@@ -5,7 +5,7 @@
 // (4-12-2026, encargo Q) «Rocola en casa» y su buzon se quitaron (decision del dueno), y con ellos las otras dos cosas que esta funcion hacia
 // solo para el: V2, la orden «ajuste» (/run/rocola-ajuste) y el aviso /run/rocola-pide-diagnostico. Se queda
 // /run/rocola-vivo.txt (V1): lo guarda la memoria USB de Ctrl+F3 -> Equipo, lo usara la pagina del telefono, y de su «libre=» se fia el reinicio
-// de madrugada. El DIAGNOSTICO A PEDIDO se queda como funcion (RocolaOsVida.PideDiagnostico, solo con la rocola libre) para la pagina del telefono.
+// de madrugada. El diagnostico completo lo pide la pagina del telefono (RocolaOs.TelefonoMas.cs).
 //
 //  V1  ESCRIBE /run/rocola-vivo.txt («lo que pasa ahora»): cada 15 s y, si cambia algo gordo (empieza o acaba una cancion, cambia la cola o los
 //      creditos), al momento, con 2 s como minimo entre una escritura y otra. De una pieza (archivo de paso y cambio de nombre). Lo guarda
@@ -149,9 +149,7 @@ namespace Rocola
             sb.Append("libre=").Append(RocolaOsLibre() ? 1 : 0).Append('\n');
         }
 
-        // EL DIAGNOSTICO A PEDIDO (4-12-2026, se queda para la pagina del telefono: «Sacar el diagnostico»). Ya NO lo pide ningun archivo de /run
-        // (eso era del buzon): quien lo quiera lo llama con RocolaOsVida.PideDiagnostico(this). Corre el diagnostico completo de Ctrl+F3 -> Equipo
-        // (con su cancion muda y su informe en rocola_diagnostico_FECHA.txt), pero SOLO si la rocola esta libre; devuelve si lo pidio.
+        // el diagnostico completo lo pide la pagina del telefono (RocolaOs.TelefonoMas.cs), que espera a que la rocola este libre y llama aqui
         internal void RocolaOsVidaDiagnostico()
         {
             if (IsDisposed || Disposing || startupClosing || ajustesAbiertos || diagEnMarcha) return;
@@ -196,14 +194,6 @@ namespace Rocola
                 b.Append(c < ' ' || c == '\u007f' || c == (char)0x2028 || c == (char)0x2029 ? ' ' : c);
             }
             return b.ToString().Trim();
-        }
-
-        internal static bool PideDiagnostico(Form1 r)
-        {
-            if (r == null || !r.RocolaOsLibre()) return false;
-            RocolaOs.Apunta(Nombre, "el diagnostico completo, pedido (la rocola esta libre)");
-            RocolaOs.Encarga(Nombre + ":diagnostico", r.RocolaOsVidaDiagnostico);
-            return true;
         }
 
         internal static void Late(Form1 r)
