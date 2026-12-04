@@ -1,6 +1,6 @@
 #!/bin/bash
 # LA PRUEBA DE LOS GUIONES DE ROCOLA OS CON rocola-xp COMO UNICO PROGRAMA (decision del dueno del 14-11-2026; sistema/INTEGRACION_ROCOLA_XP.md):
-# el lanzador (/usr/bin/rocola), el boton de encendido, la confirmacion de un sistema nuevo (S99rocola), rocola-buzon, rocola-actualiza,
+# el lanzador (/usr/bin/rocola), el boton de encendido, la confirmacion de un sistema nuevo (S99rocola), rocola-actualiza,
 # rocola-sonido y rocola-prueba. Con un rocola-xp FALSO (falso.c: apunta como lo llamaron, su entorno, la hora y la senal que lo cierra;
 # hace tambien de importador, «--importa-xp»), programas de mentira para lo que toca el equipo (poweroff, reboot, amixer, aplay,
 # speaker-test, mpg123, kmscube: solo apuntan que los llamaron), con-terminal (terminal.c: el lanzador con una terminal de control, como
@@ -40,7 +40,7 @@ printf ' 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n 1 [Device         ]: U
 echo PCH > "$R/asound/card0/id"; echo 'name: ALC887 Analog' > "$R/asound/card0/pcm0p/info"
 echo Device > "$R/asound/card1/id"; echo 'name: USB Audio' > "$R/asound/card1/pcm0p/info"
 # los guiones del sistema, tal cual
-for g in usr/bin/rocola usr/bin/rocola-tarjeta usr/bin/rocola-buzon usr/bin/rocola-actualiza usr/bin/rocola-sonido usr/bin/rocola-prueba \
+for g in usr/bin/rocola usr/bin/rocola-tarjeta usr/bin/rocola-actualiza usr/bin/rocola-sonido usr/bin/rocola-prueba \
 	etc/acpi/PWRF/00000080 etc/init.d/S99rocola; do cp "$O/$g" "$R/$g"; done
 cp "$REPO/sistema/rocola/Consola/prueba.mp3" "$R/usr/share/rocola/prueba.mp3"
 # los programas de mentira (apuntan que los llamaron: nada se apaga, ni suena, ni se dibuja de verdad)
@@ -51,12 +51,12 @@ printf '#!/bin/sh\necho "speaker-test: $*" >> /tmp/falso.log\nexec sleep 10\n' >
 cp "$AQUI/dentro.sh" "$R/prueba.sh"
 chmod 755 "$R/usr/bin/"* "$R/prueba.sh" "$R/etc/acpi/PWRF/00000080" "$R/etc/init.d/S99rocola"
 # sh -n de todos los guiones, con el BusyBox del sistema
-for g in usr/bin/rocola usr/bin/rocola-buzon usr/bin/rocola-actualiza usr/bin/rocola-sonido usr/bin/rocola-prueba etc/acpi/PWRF/00000080 etc/init.d/S99rocola; do
+for g in usr/bin/rocola usr/bin/rocola-actualiza usr/bin/rocola-sonido usr/bin/rocola-prueba etc/acpi/PWRF/00000080 etc/init.d/S99rocola; do
 	chroot "$R" /bin/sh -n "/$g" && echo "sh -n (BusyBox del sistema) bien: /$g"
 done
 # el GitHub de mentira (fuera de la raiz; escucha en 127.0.0.1, que se ve igual desde dentro)
 python3 -I "$AQUI/gh_falso.py" "$R/gh" "$R/tmp/gh.puerto" & GH=$!
 for i in $(seq 30); do [ -s "$R/tmp/gh.puerto" ] && break; sleep 0.2; done
-[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton colgar sinprograma sonido prueba s99 buzon actualiza seguro registro tarjeta letras hora musica equipo contrato
+[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton colgar sinprograma sonido prueba s99 sinbuzon actualiza seguro registro tarjeta letras hora musica equipo contrato
 for t in "$@"; do echo "=== $t"; unshare --pid --fork --mount chroot "$R" /prueba.sh "$t" | tee -a "$R/tmp/resumen.txt"; done
 echo "=== RESUMEN: $(grep -c '^  BIEN' "$R/tmp/resumen.txt") BIEN, $(grep -c '^  MAL' "$R/tmp/resumen.txt") MAL"

@@ -1,6 +1,6 @@
 // LA BITACORA DE LAS TECLAS (4-12-2026, encargo T de sistema-49): lo que hay que mirar una noche en el bar para saber de una vez si el fallo
 // de la moneda («se la traga, a la segunda funciona») es del programa, de Linux y el USB, o de la placa y el monedero. Va a la bitacora de
-// Rocola OS (rocola_os_bitacora.txt, renglones «[teclas] ...»; la copia el buzon mientras exista; despues, la forma de sacarla que lo sustituya en sistema-49):
+// Rocola OS (rocola_os_bitacora.txt, renglones «[teclas] ...»; la copia la memoria USB de Ctrl+F3 -> Equipo, que sustituyo al buzon en sistema-49):
 //   - cada PULSO DE MONEDA: cuanto duro apretada (por la hora que el nucleo le puso a cada evento) y si se acredito (TeclasMotor.PulsoMoneda);
 //   - cada SYN_DROPPED, cada soltar corregido (por la conciliacion o antes de repetir), cada tope de 20 s, una tecla apretada otra vez sin
 //     haberse visto soltar, y cada vez que el nucleo deja de mandar su repeticion o no contesta;

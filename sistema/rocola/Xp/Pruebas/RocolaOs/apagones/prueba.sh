@@ -140,7 +140,7 @@ fi
 
 # ---------------------------------------------------------------- SIGUSR1 (los reinicios propios de Rocola OS)
 if [[ " $partes " == *" usr1 "* ]]; then
-  echo "== usr1: el cierre que conserva (consola de mantenimiento, reiniciar el programa, el buzon) con la 1 sonando"
+  echo "== usr1: el cierre que conserva (consola de mantenimiento, «Reabrir la rocola ahora», el reinicio de madrugada) con la 1 sonando"
   d=$(corta_y_vuelve usr1 USR1 20)
   si "usr1: salio con 0" test "$(cat $W/usr1-1/salio)" = 0
   si "usr1: cerro con TaskManagerClosing (cierre por otra causa)" grep -q "closed Form1'Rocola' TaskManagerClosing" "$W/usr1-1/traza.txt"
