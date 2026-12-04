@@ -345,7 +345,7 @@ namespace Rocola
                 if (b == null) { sinSaber = true; return null; }
                 if (b.Canciones == null) return null;
                 foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones)
-                    if (c != null && !string.IsNullOrEmpty(c.Uri) && MismoTitulo(titulo, c.Titulo ?? "")) return c;
+                    if (c != null && !string.IsNullOrEmpty(c.Uri) && MismoTitulo(titulo, c.Titulo ?? "") && !RocolaOsSpotifyExplicitas.Oculta(c)) return c;   // (2-12-2026, S2) una explicita escondida no se ofrece
                 return null;
             }
 

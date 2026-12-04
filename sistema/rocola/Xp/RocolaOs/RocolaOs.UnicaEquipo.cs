@@ -332,6 +332,8 @@ namespace Rocola
         // ================================================================== LA ROCOLA
         // lo que dice ahora Ctrl+F3 > Imagen: cual de los cuatro esta puesto (0 Alta, 1 Media, 2 Baja, 3 Ligera; -1: a la medida)
         private static readonly int[] unicaPreset = { NivAlto, NivMedio, NivBajo, 3 };   // Alta = Alto; Media = Medio; Baja = Bajo; Ligera = Performance (los de AplicaPresetGrafico)
+        // (AU) para la suavidad de la aurora: esta puesta «Ligera»
+        internal bool RocolaOsCalidadLigera() { return UnicaCalidadAhora() == 3; }
         private int UnicaCalidadAhora()
         {
             EfectoGrafico[] ef = Efectos();

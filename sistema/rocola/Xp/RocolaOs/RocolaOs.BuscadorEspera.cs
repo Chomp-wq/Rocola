@@ -51,7 +51,8 @@ namespace Rocola
             List<B2Aprendido> l = new List<B2Aprendido>(b.Artistas.Count + b.Discos.Count + b.Canciones.Count);
             foreach (RocolaOsSpotifyCatalogoArtista a in b.Artistas) if (a != null && !string.IsNullOrEmpty(a.Nombre)) l.Add(new B2Aprendido { Tipo = 0, Nombre = a.Nombre });
             foreach (RocolaOsSpotifyCatalogoDisco d in b.Discos) if (d != null && !string.IsNullOrEmpty(d.Nombre)) l.Add(new B2Aprendido { Tipo = 1, Nombre = d.Nombre, De = d.Artista });
-            foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones) if (c != null && !string.IsNullOrEmpty(c.Titulo)) l.Add(new B2Aprendido { Tipo = 2, Nombre = c.Titulo, De = c.Artista, Disco = c.Disco });
+            bool sinExp = RocolaOsSpotifyExplicitas.Encendida;   // (2-12-2026, S2) lo que se sabe explicito no se sugiere si luego no va a salir (lo que no se sabe, si: solo es un nombre)
+            foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones) if (c != null && !string.IsNullOrEmpty(c.Titulo) && !(sinExp && c.Explicita == 1)) l.Add(new B2Aprendido { Tipo = 2, Nombre = c.Titulo, De = c.Artista, Disco = c.Disco });
             return l.ToArray();
         }
         // AL ARRANCAR, EN UN HILO DE FONDO: lo que Spotify contesto en los ultimos 7 dias y quedo guardado en el disco, al diccionario (una sola vez). Unos
@@ -307,17 +308,20 @@ namespace Rocola
             foreach (SearchItem it in xp)
                 if (it != null && it.Kind == 2 && it.TrackRef != null && it.TrackRef.Path != null && it.TrackRef.Path.StartsWith("spotify:", StringComparison.Ordinal))
                     (yaVan ?? (yaVan = new HashSet<string>(StringComparer.Ordinal))).Add(it.TrackRef.Path);
-            int repetidas = 0; StringBuilder nombresRep = new StringBuilder();
+            int repetidas = 0, ocultas = 0; StringBuilder nombresRep = new StringBuilder();
+            bool sinExp = RocolaOsSpotifyExplicitas.Encendida;   // (2-12-2026, S2) «Ocultar las canciones explicitas de Spotify»
             List<RocolaOsSpotifyCatalogoCancion> cs = new List<RocolaOsSpotifyCatalogoCancion>(); List<int> csPuesto = new List<int>();
             for (int i = 0; i < b.Canciones.Count; i++)
             {
                 RocolaOsSpotifyCatalogoCancion c = b.Canciones[i];
                 if (c == null) continue;
+                if (RocolaOsSpotifyExplicitas.Oculta(c, sinExp)) { ocultas++; continue; }   // (antes de puntuar: lo que entra en su sitio es lo siguiente de la lista de siempre; su puesto en la respuesta, «la fama», no cambia)
                 if (yaVan != null && c.Uri != null && yaVan.Contains(c.Uri)) continue;
                 if (RocolaOsSpotifyYaEstaEnLocal(xp, c)) { repetidas++; if (nombresRep.Length < 300) nombresRep.Append(nombresRep.Length > 0 ? ", " : "").Append('«').Append(c.Titulo).Append("» de ").Append(c.Artista); continue; }   // (27-11-2026) la misma grabacion ya sale, la tuya: una sola vez
                 cs.Add(c); csPuesto.Add(i);
             }
             if (repetidas > 0) RocolaOs.Apunta("spotify_catalogo", "buscador: " + repetidas.ToString(CultureInfo.InvariantCulture) + " cancion(es) de Spotify no salen: " + nombresRep + " (ya estan en tu musica)");
+            if (ocultas > 0) RocolaOs.Apunta("spotify_catalogo", "buscador: " + ocultas.ToString(CultureInfo.InvariantCulture) + " cancion(es) de Spotify no salen (explicitas o sin saber si lo son)");
             Dictionary<string, string> tuyos = RocolaOsSpTuyosPorClave();
             List<RocolaOsSpotifyCatalogoArtista> ars = new List<RocolaOsSpotifyCatalogoArtista>(); List<int> arsPuesto = new List<int>();
             for (int i = 0; i < b.Artistas.Count; i++)

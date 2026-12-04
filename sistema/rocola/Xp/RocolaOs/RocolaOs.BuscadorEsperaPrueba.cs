@@ -93,6 +93,8 @@ namespace Rocola
             // C10 y C13: la memoria en disco (con ROCOLA_IA_DATOS)
             if (!RocolaOsSpotifyMemoria.Activa) Console.WriteLine("      (sin ROCOLA_IA_DATOS: se saltan las de la memoria en disco)");
             else Memoria();
+            // S2 (2-12-2026): ocultar las canciones explicitas y la memoria de 7 dias de las paredes de artista (RocolaOs.SpotifyExplicitasPrueba.cs)
+            RocolaOsSpotifyExplicitasPrueba.Corre(Si);
             // C5: un Retry-After enorme topa a 24 h (la ULTIMA: deja a la API frenando el resto del proceso)
             using (System.Net.Http.HttpResponseMessage r = new System.Net.Http.HttpResponseMessage((System.Net.HttpStatusCode)429))
             {

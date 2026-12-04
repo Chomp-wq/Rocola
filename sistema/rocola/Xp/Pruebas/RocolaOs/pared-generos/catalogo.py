@@ -42,9 +42,13 @@ def disco(nom, anio, conid=True, idfijo=None, portada=None):
     return "D\t%s\t%d\t%s\t%s\t%d" % (nom, anio, sid, m, portada)
 
 letras = {}
-for L in ["#", "A", "B", "C", "L", "M", "O", "Q"]:
+# (4-12-2026, encargo P) CATALOGO_GRANDES=ABCDEFGHIJKLMNOPQRSTUVWXYZ#: mas letras con discos de sobra, para pasar de letra deprisa (la escena «deprisa»);
+# de fabrica solo A, B y C, como siempre (L, M, O, Q y # chicas)
+GRANDES = os.environ.get("CATALOGO_GRANDES", "ABC")
+ORDEN_LETRAS = ["#", "A", "B", "C", "L", "M", "O", "Q"] if GRANDES == "ABC" else sorted(set(["#", "A", "B", "C", "L", "M", "O", "Q"]) | set(GRANDES), key=lambda c: (c != "#", c))
+for L in ORDEN_LETRAS:
     bloque = []; arts = 0; dis = 0
-    if L in "ABC":
+    if L in GRANDES:
         if L == "A":
             ESPECIAL[0] = True
             bloque.append("A\tÁngeles Ficticios\tTropical\t99999\tcatart01\tMX\tw")

@@ -599,6 +599,59 @@ namespace Rocola
                 lock (cerrojo) { if (enDisco.Contains(mbid)) return true; }
                 return RocolaOsPgPaquete.Tiene(mbid);
             }
+            // (4-12-2026, encargo P de sistema-49) ¿ALGUN disco de esa letra del catalogo tiene su portada a la mano? Sin ninguno la letra no puede ensenar ni un disco del
+            // catalogo, y armarla (leer la letra entera, exclusiones, parecidos) era trabajo tirado: asi lo sabe la pared sin leerla (un barrido de los renglones
+            // «D» que solo mira la portada y el mbid, sin crear objetos; con la primera que encuentra, para). Se recuerda por (catalogo, letra) mientras
+            // ManoSig no cambie (llego una parte del paquete o el relleno bajo otras); sin nada en el disco ni en el paquete, ni se barre. Con la duda, true.
+            private static readonly object cerrojoMano = new object();
+            private static RocolaOsPgCatalogo manoDeCat;
+            private static readonly Dictionary<char, KeyValuePair<long, bool>> manoDeLetra = new Dictionary<char, KeyValuePair<long, bool>>();
+            internal static bool AlgunaALaMano(RocolaOsPgCatalogo c, char letra)
+            {
+                if (c == null) return false;
+                long sig = ManoSig;
+                lock (cerrojoMano)
+                {
+                    if (!ReferenceEquals(manoDeCat, c)) { manoDeLetra.Clear(); manoDeCat = c; }
+                    KeyValuePair<long, bool> kv;
+                    if (manoDeLetra.TryGetValue(letra, out kv) && kv.Key == sig) return kv.Value;
+                }
+                bool hay = BarreMano(c, letra);
+                lock (cerrojoMano)
+                {
+                    if (ReferenceEquals(manoDeCat, c)) manoDeLetra[letra] = new KeyValuePair<long, bool>(sig, hay);
+                }
+                return hay;
+            }
+            private static bool BarreMano(RocolaOsPgCatalogo c, char letra)
+            {
+                int[] b;
+                if (!c.Bloques.TryGetValue(letra, out b)) return false;
+                bool algo; lock (cerrojo) algo = enDisco.Count > 0;
+                if (!algo && RocolaOsPgPaquete.Discos == 0) return false;   // (nada a la mano en ningun lado: ni se barre)
+                byte[] d = c.Datos;
+                int[] lim = new int[16];
+                int pos = b[0], n = Math.Min(b[1], d.Length);
+                while (pos < n)
+                {
+                    int fin = Array.IndexOf(d, (byte)'\n', pos, n - pos);
+                    if (fin < 0) fin = n;
+                    int f = fin;
+                    if (f > pos && d[f - 1] == (byte)'\r') f--;
+                    if (f > pos + 1 && d[pos] == (byte)'D' && d[pos + 1] == (byte)'\t')
+                    {
+                        int k = RocolaOsPgCampos(d, pos, f, lim);
+                        // la columna 6 es la portada («1») y la 5 el mbid: los mismos que lee RocolaOsPgLeeLetraSinGuardar
+                        if (k > 5 && lim[11] - lim[10] == 1 && d[lim[10]] == (byte)'1')
+                        {
+                            string mbid = RocolaOsPgTexto(d, lim, 4, k).Trim();
+                            if (RocolaOsPgMbidValido(mbid) && ALaMano(mbid)) return true;
+                        }
+                    }
+                    pos = fin + 1;
+                }
+                return false;
+            }
             // AL VERSE: una pagina se pide cuando lleva 300 ms a la vista (como el asentamiento de las portadas de XP); al hojear deprisa
             // (mantener ARRIBA: unas 15-30 paginas por segundo) no se pide ninguna de las que pasan
             internal const int AsientaMs = 300;
