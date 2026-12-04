@@ -171,7 +171,7 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - **Fiestas:** las Posadas van del 16 al 23 porque lo eligio la sesion; el dueno puede acortarlas.
 - **`luna_camino`** (ENCENDIDA de fabrica desde el 30-11-2026): desde el 1-12-2026 las nubes, la luz de la lluvia y la letra siguen a la luna B donde se pinta (`RocolaOsCieloLuna.LunaDeAhora`). La luna queda a ratos detras de la lista del disco o de las tarjetas del buscador (va detras de todo); si al dueno no le gusta, se apaga en Ctrl+F4 -> Imagen.
 - **Vidrio VI1, VI2, VI4, VI6** (los que desenfocan): ENCENDIDOS de fabrica con 4 nucleos o mas desde el 30-11-2026 (con el A4, apagados); vistos en capturas, sin medir lo que cuestan en el A10.
-- **Sin decidir (revision grafica del 30-11-2026):** la estrella del asistente cruza por encima de la letra del cielo; el rotulo «Letra: LRCLIB» queda pegado a los adornos del horizonte (subirlo).
+- **Revision grafica del 30-11-2026:** la estrella cruza por encima de la letra del cielo: DECIDIDO el 4-12-2026, la letra va delante de todo y palabra por palabra (sistema-49, con maqueta; AGENTS.md). Sin decidir: el rotulo «Letra: LRCLIB» queda pegado a los adornos del horizonte (subirlo).
 - ~~**Ctrl+F4 tiene siete pestanas**~~ (1-12-2026: Ctrl+F4 ya no existe; la ventana unica coloca sola sus tarjetas y las pruebas tocan los mandos por su nombre).
 
 ## 6. Otras compilaciones y cosas sin lanzar (solo si el dueno las pide)
