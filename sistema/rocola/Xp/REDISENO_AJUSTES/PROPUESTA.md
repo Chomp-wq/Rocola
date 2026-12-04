@@ -160,6 +160,16 @@ Por etapas, cada una con su revision, sus pruebas y sus capturas:
 | Ctrl+F4 · Archivos | Archivos |
 | (4-12-2026, obra 49) Mando nuevo «Suavidad de la aurora» | Cielo › Aurora y nebulosas › tarjeta «LA AURORA» (Como hoy / Suave / Muy suave; `aurora_suave=`; ver `FASE11_aurora-vibra.md`, «Suavidad de la aurora») |
 
+### Sonido: las filas nuevas de la segunda obra de mejoras (U2, 2-12-2026)
+
+| Fila nueva | Dónde | Clave de `rocola_os.txt` |
+|---|---|---|
+| **Otro horario viernes y sábado** (interruptor; «Las noches de viernes y sábado baja más tarde») | Sonido › De noche, debajo de «Empieza a las» | `noche_finde` (0) |
+| **Viernes y sábado desde las** (de las 20:00 a la 1:00, de media en media hora; 23:30 de fábrica) | Sonido › «Graves y madrugada…» › «Noches de viernes y sábado» (en gris con el interruptor apagado) | `noche_finde_desde`, `noche_finde_desde_min` (23 y 30) |
+| **…y la madrugada desde las** (de las 22 a las 6; las 2 de fábrica; nunca antes de que empiece la noche) | la misma tarjeta | `noche_finde_madrugada` (2) |
+| **Cuánto falta por medir** (texto: «Faltan 3 120 canciones por medir: unos 2 días con la rocola como va hoy.») | Sonido › «La biblioteca…» › «La medida» | (no tiene) |
+| **Medir canciones solo con la rocola callada** (interruptor; «El repaso espera a que nada suene; lo de la cola se mide siempre.») | la misma tarjeta | `medida_solo_callada` (0) |
+
 ### Revisión de Spotify del 2-12-2026
 
 En la sección Spotify de la ventana única (`RocolaOs.UnicaSpotify.cs`): el primer renglón de estado ya no dice «Lista.» con luz verde si Soloist no puede
@@ -191,3 +201,7 @@ Novena sección de la columna, entre Equipo y Archivos (`RocolaOs.UnicaActualiza
 | la pestaña «El sistema» de Equipo | ya no existe (Equipo tiene tres: «El monitor», «La rocola» y «Hora y reinicio») |
 | (nada: `actualizar_solo` no tenía mando en la ventana unica) | Actualizaciones › El sistema › «Actualizarse sola» |
 
+
+### Sacar la bitácora en una memoria USB (4-12-2026, encargo G)
+
+Tarjeta nueva **SACAR LA BITÁCORA** en Equipo › La rocola (columna derecha, bajo EL DISCO DE LA MÚSICA; `RocolaOs.UnicaEquipoGuardaUsb.cs`; lo que hace, `RocolaOs.GuardaUsb.cs`, función `guarda_usb`). Es la forma de sacar la bitácora y el diagnóstico de la rocola que sustituye al buzón de «Rocola en casa», que se elimina. Botón «Guardar en la memoria USB» (en gris con su motivo si no hay memoria, si es de formato de Linux, si está protegida o sucia) y «Otra memoria» (con dos o más). Guarda en una carpeta nueva `rocola-AAAA-MM-DD-HHMM` de la raíz, sin pisar ni borrar nada, montando con escritura solo mientras guarda (FAT32, exFAT y NTFS por ntfs3, nunca con `force`). **Nunca guarda llaves**: ni nada con permisos 0600, ni los archivos de llaves, ni la cuenta de Spotify ni los datos de Soloist; lo que lleve el valor de una llave sale como «[llave]». Prueba: `--prueba-guarda-usb` y `Pruebas/RocolaOs/guarda-usb/prueba.sh`.
