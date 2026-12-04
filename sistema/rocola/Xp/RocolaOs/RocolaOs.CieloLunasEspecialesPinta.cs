@@ -40,7 +40,9 @@ namespace Rocola
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto; RocolaOsCieloEscena e = RocolaOsCielo.Escena;
             if (f == null || f.Esp == null || e.Ancho < 64 || e.Alto < 64) return;
-            float rojo = RocolaOsCieloLuna.RojoDeSangre;
+            // (4-12-2026, la calma) el rojo en todo lo demas y los resplandores bajan con la calma (35 % mientras alguien elige); con calma 1, exacto
+            float calma = RocolaOsCielo.CalmaDe(e.Calma);
+            float rojo = RocolaOsCieloLuna.RojoDeSangre * calma;
             if (capa == RocolaOsCieloCapa.TrasFondo)
             {
                 if (rojo < 0.004f) return;
@@ -54,8 +56,8 @@ namespace Rocola
             float cx, cy, r;
             if (!RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out r)) return;
             if (rojo >= 0.004f) p.RocolaOsLunaGlow(cx, cy, r * 17f, 0xFF4024u, 0.30f * rojo * noche);
-            if (f.Esp.Super) p.RocolaOsLunaGlow(cx, cy, r * 5f, 0xD6E0FAu, 0.26f * noche);
-            if (f.Esp.Oro > 0.01f) p.RocolaOsLunaGlow(cx, cy, r * 3.6f, 0xFFB05Au, 0.16f * f.Esp.Oro * noche);
+            if (f.Esp.Super) p.RocolaOsLunaGlow(cx, cy, r * 5f, 0xD6E0FAu, 0.26f * noche * calma);
+            if (f.Esp.Oro > 0.01f) p.RocolaOsLunaGlow(cx, cy, r * 3.6f, 0xFFB05Au, 0.16f * f.Esp.Oro * noche * calma);
         }
 #pragma warning disable CA2255
         [ModuleInitializer]
