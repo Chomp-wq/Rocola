@@ -578,7 +578,7 @@ if [[ " $escenas " == *" actualiza-sistema "* ]]; then
   si "actualiza-sistema: tras «Buscar ahora» dice que hay uno nuevo y cual es la ultima publicada (la 8) y la que corre (la 7)" bash -c "grep -qF 'Hay un sistema nuevo' '$e/estado-nueva.txt' && grep -qF 'La última publicada es la 8' '$e/estado-nueva.txt' && grep -qF 'sistema 7' '$e/estado-nueva.txt'"
   si "actualiza-sistema: Buscar ahora NO bajo nada (el estado paso por hay_nueva antes de bajar)" bash -c "grep -qF 'Hay un sistema nuevo' '$e/estado-nueva.txt'"
   si "actualiza-sistema: a medias de bajar: dice el avance (MB de MB, porcentaje, velocidad) y esta «Descargando»" bash -c "grep -qE '[0-9,]+ de [0-9,]+ MB · [0-9]+ %' '$e/estado-bajando.txt' && grep -qF 'Bajando el sistema 8' '$e/estado-bajando.txt'"
-  si "actualiza-sistema: con el sistema listo lo dice y ofrece «Reiniciar ahora» y «Más tarde»" bash -c "grep -qF 'está listo' '$e/estado-lista.txt' && grep -qE \"BotonPlano'Reiniciar ahora' @[0-9,]+ [0-9]+x[0-9]+ ve \" '$e/estado-lista.txt' && grep -qE \"BotonPlano'Más tarde' @[0-9,]+ [0-9]+x[0-9]+ ve \" '$e/estado-lista.txt'"
+  si "actualiza-sistema: con el sistema listo lo dice y ofrece «Reiniciar ahora» y «Más tarde»" bash -c "grep -qF 'está listo' '$e/estado-lista.txt' && grep -qE \"BotonPlano'Reiniciar ahora' @[0-9,]+x[0-9]+ ve \" '$e/estado-lista.txt' && grep -qE \"BotonPlano'Más tarde' @[0-9,]+x[0-9]+ ve \" '$e/estado-lista.txt'"
   si "actualiza-sistema: la pregunta de «Reiniciar ahora» sale (la hoja de confirmacion esta abierta, encima de la ventana)" bash -c "grep '^activa=' '$e/estado-pregunta.txt' | grep -qv 'Ajustes · Actualizaciones'"
   si "actualiza-sistema: con «No» sigue la ventana de Actualizaciones" tiene "$e/estado-no.txt" "^activa=Hoja'Rocola · Ajustes · Actualizaciones'"
   si "actualiza-sistema: «Más tarde» deja el aviso (entra la proxima vez que se prenda)" bash -c "grep -qF 'Queda para después' '$e/estado-mastarde.txt'"
@@ -630,7 +630,7 @@ if [[ " $escenas " == *" actualiza-aldia "* ]]; then
   act_fin
   e=$W/actualiza-aldia
   si "actualiza-aldia: dice «Estás al día» y la ultima publicada es la 7" bash -c "grep -qF 'Estás al día' '$e/estado-aldia.txt' && grep -qF 'La última publicada es la 7' '$e/estado-aldia.txt'"
-  si "actualiza-aldia: con el sistema al dia no ofrece «Reiniciar ahora» (el boton esta escondido: solo cuenta lo que esta a la vista, con «ve»)" bash -c "! grep -qE 'Reiniciar ahora.* [0-9]+x[0-9]+ ve ' '$e/estado-aldia.txt' && grep -qF 'Reiniciar ahora' '$e/estado-aldia.txt'"
+  si "actualiza-aldia: con el sistema al dia no ofrece «Reiniciar ahora» (el boton esta escondido: solo cuenta lo que esta a la vista, con «ve»)" bash -c "! grep -qE \"BotonPlano'Reiniciar ahora' @[0-9,]+x[0-9]+ ve \" '$e/estado-aldia.txt' && grep -qF 'Reiniciar ahora' '$e/estado-aldia.txt'"
   guarda_captura "$e/aldia.png" "actualiza-0-aldia.png"
   limpia actualiza-aldia "$d"
   # sin red (el GitHub de mentira no existe): el error, en palabras sencillas y en rojo
@@ -780,6 +780,18 @@ if [[ " $escenas " == *" actualiza-portadas "* ]]; then
   e=$W/actualiza-portadas-sinred
   si "actualiza-portadas-sinred: sin red dice «No se pudo mirar» y lo ya puesto se queda" bash -c "grep -qF 'No se pudo mirar' '$e/estado-sinred.txt' && [ -s '$W/pq-portadas-sinred/disco/catalogo/portadas-pack/rocola_portadas_00.pak' ]"
   limpia actualiza-portadas-sinred "$d"
+fi
+
+# equipo-caps: las pestanas «La rocola» y «Hora y reinicio» de Equipo a 1024x768 y 1920x1080, sin y con el lanzador (solo fotos en $CAPTURAS; no esta en la lista de fabrica)
+if [[ " $escenas " == *" equipo-caps "* ]]; then
+  echo "== equipo-caps (fotos de Equipo, pestanas 2 y 3, a dos medidas y con/sin lanzador)"
+  for res in 1024x768 1920x1080; do for lz in 0 1; do
+    n=equipo-caps-$res-lz$lz; d=$(datos $n); nueva
+    paso $F3 2.5; toca UnicaSeccion:equipo 1.0; toca UnicaPestana1 1.2; foto rocola; toca UnicaPestana2 1.2; foto hora; foto fin
+    corre $n "$d" NADA 60 ROCOLA_PANTALLA=fuera:$res ROCOLA_LANZADOR=$([ $lz = 1 ] && echo 1)
+    cp "$W/$n/rocola.png" "${CAPTURAS:-$W}/equipo-$res-rocola-lanz$lz.png" 2>/dev/null; cp "$W/$n/hora.png" "${CAPTURAS:-$W}/equipo-$res-hora-lanz$lz.png" 2>/dev/null
+    limpia $n "$d"
+  done; done
 fi
 
 echo
