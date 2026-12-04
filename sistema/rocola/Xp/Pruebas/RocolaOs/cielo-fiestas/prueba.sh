@@ -74,7 +74,7 @@ lote() { while [ "$(jobs -rp | wc -l)" -ge "${1:-3}" ]; do sleep 2; done; }
 
 # el calendario de §6: clave:fecha (la hora se pone aparte)
 FIESTAS="anio_nuevo:2027-01-01 reyes:2027-01-06 candelaria:2027-02-02 amor:2027-02-14 bandera:2027-02-24 mujer:2027-03-08 nino:2027-04-30 madres:2027-05-10
-padre:2027-06-20 independencia:2026-09-16 muertos:2026-11-01 revolucion:2026-11-20 santa_cecilia:2026-11-22 guadalupana:2026-12-12 posadas:2026-12-18 navidad:2026-12-25"
+padre:2027-06-20 independencia:2026-09-16 muertos:2026-11-01 revolucion:2026-11-20 santa_cecilia:2026-11-22 guadalupana:2026-12-12 posadas:2026-12-18 navidad:2026-12-25 halloween:2026-10-31 maestro:2027-05-15 santa_cruz:2027-05-03 carnaval:2027-02-07 primavera:2027-03-21"
 FIESTAS=$(echo $FIESTAS)
 nfiestas=$(echo $FIESTAS | wc -w)
 

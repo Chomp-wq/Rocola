@@ -133,13 +133,16 @@ namespace Rocola
     {
         // los colores (§6)
         private const uint Oro = 0xFFFFC83Cu, Plata = 0xFFD8DEE8u, Azul = 0xFF3C78FFu, Rojo = 0xFFE03C3Cu, Blanco = 0xFFF4F4F4u, Rosa = 0xFFFF7AB8u,
-            VerdeBandera = 0xFF00A05Au, RojoBandera = 0xFFD8202Eu, Morado = 0xFF8E44C8u, Cempasuchil = 0xFFFF9A1Au, Naranja = 0xFFFF8A2Au, Verde = 0xFF22A05Au;
+            VerdeBandera = 0xFF00A05Au, RojoBandera = 0xFFD8202Eu, Morado = 0xFF8E44C8u, Cempasuchil = 0xFFFF9A1Au, Naranja = 0xFFFF8A2Au, Verde = 0xFF22A05Au,
+            // (4-12-2026, la maqueta de las fiestas aprobada) Halloween: naranja calabaza, morado y verde acido; Maestro, Santa Cruz, Carnaval y Primavera
+            NaranjaHalloween = 0xFFFF8A14u, MoradoHalloween = 0xFF9646DCu, VerdeAcido = 0xFFA0FF3Cu, Celeste = 0xFF50BEFFu, Amarillo = 0xFFFFC828u,
+            Vela = 0xFFFFC878u;
         private static readonly uint[] Tricolor = { VerdeBandera, Blanco, RojoBandera };
 
         private static RocolaOsFiesta F(string clave, string nombre, uint[] c, string adorno, string donde, string msg) { return new RocolaOsFiesta(clave, nombre, c, adorno, donde, msg); }
         internal static readonly RocolaOsFiesta AnioNuevo = F("anio_nuevo", "Año Nuevo", new[] { Oro, Plata }, "fuegos", "", "¡Feliz Año Nuevo! Empieza el año con tu canción");
         internal static readonly RocolaOsFiesta Reyes = F("reyes", "Día de Reyes", new[] { Oro, Azul }, "estrella_guia", "horizonte", "Día de Reyes: ¡pon la canción que te traiga suerte!");
-        internal static readonly RocolaOsFiesta Candelaria = F("candelaria", "Candelaria", new[] { Rojo, Blanco }, "farolitos", "horizonte", "Día de la Candelaria: ¿a quién le tocan los tamales?");
+        internal static readonly RocolaOsFiesta Candelaria = F("candelaria", "Candelaria", new[] { Rojo, Vela }, "farolitos", "horizonte", "Día de la Candelaria: ¿a quién le tocan los tamales?");
         internal static readonly RocolaOsFiesta Amor = F("amor", "Amor y amistad", new[] { Rosa, Rojo }, "corazones", "escaparate", "Amor y amistad: dedica una canción");
         internal static readonly RocolaOsFiesta Bandera = F("bandera", "Día de la Bandera", Tricolor, "bandera", "escaparate", "Día de la Bandera: ¡Viva México!");
         internal static readonly RocolaOsFiesta Mujer = F("mujer", "Día de la Mujer", new[] { Morado, 0xFFC890F0u }, "flores_moradas", "horizonte", "Día de la Mujer: una canción para ellas");
@@ -150,9 +153,16 @@ namespace Rocola
         internal static readonly RocolaOsFiesta Muertos = F("muertos", "Día de Muertos", new[] { Cempasuchil, Morado }, "veladoras_flores", "horizonte", "Día de Muertos: la canción que le gustaba a quien recuerdas");
         internal static readonly RocolaOsFiesta Revolucion = F("revolucion", "Revolución", Tricolor, "papel_picado", "escaparate", "Día de la Revolución: ¡pon un corrido!");
         internal static readonly RocolaOsFiesta SantaCecilia = F("santa_cecilia", "Santa Cecilia", new[] { Oro, Rojo }, "notas", "aurora", "Santa Cecilia, patrona de los músicos: ¡que suene la música!");
-        internal static readonly RocolaOsFiesta Guadalupana = F("guadalupana", "Guadalupana", new[] { Azul, Rosa }, "rosas", "horizonte", "12 de diciembre: las mañanitas a la Virgen");
+        internal static readonly RocolaOsFiesta Guadalupana = F("guadalupana", "Guadalupana", new[] { Azul, Rosa, Blanco }, "rosas", "horizonte", "12 de diciembre: las mañanitas a la Virgen");
         internal static readonly RocolaOsFiesta Posadas = F("posadas", "Posadas", new[] { Naranja, Oro }, "farolitos_luces", "horizonte", "Posadas: ¡pon la canción de la fiesta!");
-        internal static readonly RocolaOsFiesta Navidad = F("navidad", "Navidad", new[] { Rojo, Verde, Oro }, "luces", "horizonte", "Feliz Navidad: pon tu canción favorita");
+        internal static readonly RocolaOsFiesta Navidad = F("navidad", "Navidad", new[] { Rojo, Verde, Oro, Blanco }, "arbolitos", "horizonte", "Feliz Navidad: pon tu canción favorita");
+        // LAS FIESTAS NUEVAS (4-12-2026, la maqueta aprobada de las fiestas): Halloween solo el 31 de octubre, el Dia del Maestro, el de la Santa Cruz, el
+        // Carnaval (fecha movil) y la Primavera
+        internal static readonly RocolaOsFiesta Halloween = F("halloween", "Halloween", new[] { NaranjaHalloween, MoradoHalloween, VerdeAcido }, "calabazas", "horizonte", "¡Feliz Halloween! Pon una canción de miedo");
+        internal static readonly RocolaOsFiesta Maestro = F("maestro", "Día del Maestro", new[] { Azul, Amarillo }, "lapices", "horizonte", "Día del Maestro: una canción para quien nos enseñó");
+        internal static readonly RocolaOsFiesta SantaCruz = F("santa_cruz", "Día de la Santa Cruz", new[] { Rosa, Oro, Celeste, Blanco }, "cruces", "horizonte", "Santa Cruz: ¡salud por los que construyen!");
+        internal static readonly RocolaOsFiesta Carnaval = F("carnaval", "Carnaval", new[] { 0xFFFF3CA0u, 0xFF3CDC78u, Amarillo, Azul }, "plumas", "horizonte", "¡Carnaval! Pon una canción para bailar");
+        internal static readonly RocolaOsFiesta Primavera = F("primavera", "Primavera", new[] { 0xFF78DC78u, 0xFFFFA0C8u, 0xFFFFE15Au, 0xFFAA78E6u }, "jacarandas", "horizonte", "Llegó la primavera: ¡una canción para celebrarla!");
         internal static readonly TimeSpan GritoHora = new TimeSpan(23, 0, 0);   // los fuegos del Grito: el 15-9 a las 23:00
         internal const int CuentaAnioNuevo = 10;                                // y los de Ano Nuevo: el 1-1 a las 00:00, tras 10 s de cuenta
         internal const int FuegosMinutos = 4;                                   // los fuegos duran 4 minutos (§6)
@@ -165,6 +175,22 @@ namespace Rocola
             return d.AddDays(14);
         }
 
+        // EL DOMINGO DE PASCUA del ano (el algoritmo anonimo gregoriano, de Meeus/Jones/Butcher; vale de 1583 en adelante)
+        internal static DateTime Pascua(int anio)
+        {
+            int a = anio % 19, b = anio / 100, c = anio % 100, d = b / 4, e = b % 4, f = (b + 8) / 25, g = (b - f + 1) / 3;
+            int h = (19 * a + b - d - g + 15) % 30, i = c / 4, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = (a + 11 * h + 22 * l) / 451;
+            int mes = (h + l - 7 * m + 114) / 31, dia = (h + l - 7 * m + 114) % 31 + 1;
+            return new DateTime(anio, mes, dia);
+        }
+        // EL SABADO DONDE EMPIEZA EL CARNAVAL del ano (4-12-2026): del sabado al martes antes del Miercoles de Ceniza, que cae 46 dias antes de la Pascua
+        internal static DateTime SabadoDeCarnaval(int anio) { return Pascua(anio).AddDays(-50); }
+        internal static bool EsCarnaval(DateTime dia)
+        {
+            DateTime sab = SabadoDeCarnaval(dia.Year).Date;
+            return dia.Date >= sab && dia.Date <= sab.AddDays(3);
+        }
+
         // LAS FIESTAS DE FABRICA DE UNA FECHA (sin rocola_fechas.txt), en el orden de la tabla
         internal static List<RocolaOsFiesta> DeFabrica(DateTime dia)
         {
@@ -174,13 +200,18 @@ namespace Rocola
             if (m == 1 && d == 6) l.Add(Reyes);
             if (m == 2 && d == 2) l.Add(Candelaria);
             if (m == 2 && d == 14) l.Add(Amor);
+            if (EsCarnaval(dia)) l.Add(Carnaval);   // (4-12-2026) fecha movil: del sabado al martes antes del Miercoles de Ceniza; con Amor y amistad en 2026 (14-02) van las dos
             if (m == 2 && d == 24) l.Add(Bandera);
             if (m == 3 && d == 8) l.Add(Mujer);
+            if (m == 3 && d == 21) l.Add(Primavera);
             if (m == 4 && d == 30) l.Add(Nino);
+            if (m == 5 && d == 3) l.Add(SantaCruz);
             if (m == 5 && d == 10) l.Add(Madres);
+            if (m == 5 && d == 15) l.Add(Maestro);
             if (m == 6 && dia.Date == TercerDomingoDeJunio(dia.Year)) l.Add(Padre);
             if (m == 9 && (d == 15 || d == 16)) l.Add(Independencia);
-            if ((m == 10 && d == 31) || (m == 11 && d <= 2)) l.Add(Muertos);
+            if (m == 10 && d == 31) l.Add(Halloween);   // (4-12-2026, decision del dueno) Halloween SOLO el 31 de octubre y Muertos SOLO el 1 y 2 de noviembre (antes empezaba el 31)
+            if (m == 11 && (d == 1 || d == 2)) l.Add(Muertos);
             if (m == 11 && d == 20) l.Add(Revolucion);
             if (m == 11 && d == 22) l.Add(SantaCecilia);
             // (27-11-2026, decision del dueno: diciembre es de Navidad, salvo la Guadalupana, SOLO el 12, y las posadas, SOLO del 16 al 23: sus nueve noches
