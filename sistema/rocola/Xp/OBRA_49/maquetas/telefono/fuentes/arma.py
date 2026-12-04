@@ -63,7 +63,8 @@ v += card(603, 333, 368, 170, 'MÚSICA DESDE LA APP DE SPOTIFY', '#ffc46b')
 v += o(622, 372, 330, 22, '<span style="color:#98a1bd">●</span> Apagada', 14, '#fff', weight=700)
 v += o(622, 396, 335, 50, 'Solo un teléfono enlazado puede encenderla. Se apaga sola cada vez que se reinicia la rocola.', 12, '#98a1bd')
 v += o(622, 452, 150, 28, 'Apagar ahora', 12.5, '#6b7390', bg='#12172e', bd=BORDE, rad=8, weight=700, extra='text-align:center;line-height:%s;' % u(26))
-v += o(32, 718, 962, 24, 'Dibujado sobre la ventana real. Con un teléfono enlazado y la música encendida, aquí diría «Encendida desde Mi teléfono hace 12 min» y el botón «Apagar ahora» se pondría activo.', 12.5, '#ffc46b', extra='')
+v += o(36, 6, 300, 22, 'Rocola · Ajustes · Teléfono', 15, '#fff', bg='rgb(0,77,225)', weight=700, extra='line-height:%s;' % u(22))   # (la captura es la de Spotify)
+v += o(36, 714, 790, 48, 'Dibujado sobre la ventana real. Con un teléfono enlazado y la música encendida, aquí diría «Encendida desde Mi teléfono hace 12 min» y el botón «Apagar ahora» se pondría activo.', 12.5, '#ffc46b', bg=PAN, extra='padding-top:%s;box-sizing:border-box;' % u(4))
 blocks = {'cap1': base('ventana-spotify.jpg', 'Ctrl+F3 con la sección Teléfono dibujada', v)}
 
 # ---- 2. lo que ve el cliente (Ahora suena)
