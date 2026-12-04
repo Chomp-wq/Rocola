@@ -83,8 +83,11 @@ if [[ " $partes " == *" apagado "* ]]; then
   # (1-12-2026) y vidrio=0 en las dos: desde la revision grafica del 30-11-2026 el filo de las pastillas de vidrio (VI3) solo se dibuja donde XP pinta la
   # pastilla, asi que con el vidrio puesto las rayas de este programa ya no son las de la rama de antes (color medio 137/106/205 frente a 151/128/211, fijo:
   # no era la carga de la maquina); con el vidrio apagado en las dos, IGUALES. Lo que esta escena comprueba es la aurora, no el vidrio.
-  OSTXT='aurora_vibra=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n' cinta bcielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0
-  OSTXT='aurora_vibra=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n' cinta mio-apagada "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0
+  # (4-12-2026, la calma de sistema-49) con el cielo vivo, un boton tocado hace menos de 15 s calma tambien la de XP SIN musica (la regla 5 que pidio el
+  # dueno); las monedas de PULSA_MUSICA caen a los 20 y 21 s y la cinta es de los 30 s: la rama de antes no se calmaba y esta si. Lo que esta pareja
+  # comprueba es la aurora apagada, no la calma: las monedas van a los 8 y 9 s (a los 30 s ya nadie elige; en las dos igual)
+  OSTXT='aurora_vibra=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n' cinta bcielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0 ROCOLA_PULSA="8:45,9:45"
+  OSTXT='aurora_vibra=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n' cinta mio-apagada "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0 ROCOLA_PULSA="8:45,9:45"
   espera bcielo mio-apagada
   OSTXT='cielo=0\nfiestas=0\nclima=0\nvidrio=0\n' cinta bsincielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   OSTXT='cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=1\n' cinta mio-sincielo "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"

@@ -402,7 +402,7 @@ namespace Rocola
                 else QuitaVerComo("se toco un boton");
             }
             escena.Calma = PasoCalma(ref calmaPaso, eligiendo, dt);
-            if (calmaLog != null && ms - calmaLogMs >= 100) { calmaLogMs = ms; calmaLog.Append((ms / 1000).ToString("0.00", CultureInfo.InvariantCulture)).Append(' ').Append(escena.Calma.ToString("0.000", CultureInfo.InvariantCulture)).Append(eligiendo ? " elige\n" : "\n"); }
+            if (calmaLog != null && ms - calmaLogMs >= 100) { calmaLogMs = ms; calmaLog.Append((ms / 1000).ToString("0.00", CultureInfo.InvariantCulture)).Append(' ').Append(escena.Calma.ToString("0.000", CultureInfo.InvariantCulture)).Append(eligiendo ? " elige" : "").Append(calmaXp && r != null ? r.RocolaOsDimLinea() : "").Append('\n'); }
             escena.Eligiendo = eligiendo;
             // lo de la foto, interpolado en 1 s (1,5 s si salta)
             if (fotoDesdeMs < 0) fotoDesdeMs = ms;
@@ -513,10 +513,11 @@ namespace Rocola
             {
                 relojLeido = true; relojArchivo = Environment.GetEnvironmentVariable("ROCOLA_CIELO_RELOJ"); if (!string.IsNullOrEmpty(relojArchivo)) relojMs = new double[200000];
                 calmaArchivo = Environment.GetEnvironmentVariable("ROCOLA_CIELO_CALMA"); if (!string.IsNullOrEmpty(calmaArchivo)) calmaLog = new StringBuilder(1 << 16);
+                calmaXp = Environment.GetEnvironmentVariable("ROCOLA_CIELO_CALMA_XP") == "1";   // (4-12-2026) con 1, cada renglon lleva ademas «dim=bgDim dimxp=lo de XP solo»
             }
         }
         // (pruebas: ROCOLA_CIELO_CALMA=archivo) la calma cada 0,1 s («segundos calma [elige]»), al cerrar
-        private static string calmaArchivo; private static StringBuilder calmaLog; private static double calmaLogMs = -1e9;
+        private static string calmaArchivo; private static bool calmaXp; private static StringBuilder calmaLog; private static double calmaLogMs = -1e9;
         // (lo llama el gancho con lo que tardo el cuadro anterior; desde los 8 s, para no medir el arranque)
         private static double relojEscritoMs;
         internal static void TomaReloj(double trabajoMs, double ms)
@@ -549,10 +550,12 @@ namespace Rocola
     public partial class Form1
     {
         // LO QUE SABE XP DE SI ALGUIEN ELIGE (regla 5): un boton hace menos de 15 s (lastInput: teclas y raton), o el buscador, la estrella (la
-        // ayuda) o la ventana de ajustes (Ctrl+F3, que pone ajustesAbiertos) abiertos. En la pantalla.
+        // ayuda) o la ventana de ajustes (Ctrl+F3, que pone ajustesAbiertos) abiertos. En la pantalla. (4-12-2026) y tambien un disco abierto (panelSongs,
+        // que sale solo a los 30 s) o una pared del buscador (de Spotify): ahi el cliente esta leyendo y eligiendo aunque no toque nada.
         internal bool RocolaOsCieloEligiendo()
         {
-            return (DateTime.Now - lastInput).TotalSeconds < RocolaOsCielo.EligiendoSegundos || searchOpen || ajustesAbiertos || AsistenteVisible;
+            return (DateTime.Now - lastInput).TotalSeconds < RocolaOsCielo.EligiendoSegundos || searchOpen || ajustesAbiertos || AsistenteVisible
+                || (panelSongs != null && panelSongs.Visible) || (currentLetter == RocolaOsSpotifyParedMarca && rocolaOsSpPared != null);
         }
         internal DateTime RocolaOsUltimaTecla() { return lastInput; }
         internal void RocolaOsRatonMueve(DateTime antes, DateTime ahora) { RocolaOsCielo.RatonMueve(antes, ahora); }   // (g438)
