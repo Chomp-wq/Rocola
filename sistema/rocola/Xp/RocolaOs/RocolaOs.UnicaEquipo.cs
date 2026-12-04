@@ -404,6 +404,7 @@ namespace Rocola
                             lock (discoLock) { discoLento.Clear(); discoMediana.Clear(); }   // el forzado manda sobre lo medido de cada unidad
                         }, fabrica: 0, claveConfig: "disco"),
                     UnicaFilas.Texto(() => "Medido: " + (string.IsNullOrEmpty(perfilTexto) ? "aún sin medir." : UnicaDiscoMedido(perfilTexto)))),
+                f.UnicaTarjetaSacaBitacora(u),   // (G, 4-12-2026) «Sacar la bitacora» a una memoria USB: RocolaOs.UnicaEquipoGuardaUsb.cs
                 UnicaTarjeta.Nueva("ESTADO", unicaEqVerde, 0,
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoSonido(out l); }, () => { UnicaLuz l; UnicaEstadoSonido(out l); return l; }),
                     UnicaFilas.Texto(() => { string t = RocolaOsRed.Estado().Texto; return t.EndsWith("…", StringComparison.Ordinal) ? t : t + "."; }, () => RocolaOsRed.Estado().Luz),
