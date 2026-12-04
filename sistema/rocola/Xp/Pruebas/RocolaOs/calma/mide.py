@@ -2,6 +2,7 @@
 # mide.py zona REF.png MIO.png          : la luz del cielo (franja alta y franja de la raya) de dos capturas; MIO debe ser mas tenue que REF
 # mide.py calma REFC.png MIOC.png REFR.png MIOR.png : REFC/MIOC calmados, REFR/MIOR en reposo; en reposo iguales (luz a +-3 %), y MIO calmado mas tenue que su reposo
 # mide.py sangre REF.png MIO.png       : cuanto rojo lleva el cielo (G/R y B/R medios de la franja alta); MIO debe llevar menos rojo que REF
+# mide.py aurora REF.png MIO.png       : la luz de las lineas de la aurora (percentil 99 de la luminancia de la franja y 0,52 a 0,90 del alto); MIO debe bajar al menos 15 %
 # mide.py igual REF.png MIO.png         : luz y diferencia media de las dos capturas (debe ser casi igual: el cielo se mueve)
 # La luz es la luminancia media (0 a 1) de cada zona. Sale con 0 si cumple.
 import sys
@@ -45,6 +46,14 @@ if orden == 'sangre':
     zr, gr, br = rojo(sys.argv[2]); zm, gm, bm = rojo(sys.argv[3])
     print(f"antes R,G,B = {zr.round(3).tolist()} G/R={gr:.3f} B/R={br:.3f} | ahora R,G,B = {zm.round(3).tolist()} G/R={gm:.3f} B/R={bm:.3f}")
     sys.exit(0 if gm > gr * 1.01 and bm > br * 1.01 else 1)
+if orden == 'aurora':
+    def p99(ruta):
+        L = lum(cargar(ruta)); h = L.shape[0]
+        w = L.shape[1]; z = L[int(0.58 * h):int(0.84 * h), int(0.50 * w):]
+        return float(np.percentile(z, 99)), float(np.percentile(z, 99.9)), float(z.mean())
+    r, m = p99(sys.argv[2]), p99(sys.argv[3])
+    print(f"antes p99={r[0]:.3f} p99.9={r[1]:.3f} media={r[2]:.3f} | ahora p99={m[0]:.3f} p99.9={m[1]:.3f} media={m[2]:.3f} | p99 baja {100 * (1 - m[0] / r[0]):.0f} %")
+    sys.exit(0 if m[0] <= r[0] * 0.75 else 1)
 if orden == 'igual':
     a, b = cargar(sys.argv[2]), cargar(sys.argv[3])
     za, zb = zonas(sys.argv[2]), zonas(sys.argv[3])

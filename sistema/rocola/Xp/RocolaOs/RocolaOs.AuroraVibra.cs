@@ -86,7 +86,7 @@ namespace Rocola
 
     internal sealed partial class GpuPanel
     {
-        private Tarjeta.Vtx[] vibV, vibBr; private int vibN, vibBrN; private bool vibListo; private int vibAncho; private float vibEje;
+        private Tarjeta.Vtx[] vibV, vibBr; private int vibN, vibBrN; private bool vibListo; private float vibCalma = 1f; private int vibAncho; private float vibEje;
         private readonly float[] vibE = new float[8];
         internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) { float a = aurA[i] * (1f + (RocolaOsAuroraVibra.CuerpoK - 1f) * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro))); aurA[i] = a > 1f ? 1f : a; } }
         [ThreadStatic] private static float[] vAmp, vFase, vK2, vYy, vKk; [ThreadStatic] private static uint[] vTonos, vNucleos; [ThreadStatic] private static double[] vSinT, vCosT, vSdl, vCdl; [ThreadStatic] private static float[] vSpan0, vK0; [ThreadStatic] private static int[] vCol;   // (30-11-2026, rendimiento) lo que solo depende de la columna   // (para no pedir memoria en cada malla)
@@ -99,8 +99,11 @@ namespace Rocola
         {
             if (!RocolaOsAuroraVibra.Toma || aurHs == null || aurLc == null || aurNc == null || aurLi == null || aurNi == null || stars == null) return;
             float ejeY = au.BaseY - AurLineaAlza;
-            if (rehacer || !vibListo || vibAncho != Width || vibEje != ejeY)
+            // (encargo C de la 49) un cambio de la calma cuenta como cambio de la malla: la luz de las lineas la sigue (solo mientras la calma se mueve)
+            float calmaAhora = RocolaOsCielo.Escena.Calma; if (!(calmaAhora > 0f)) calmaAhora = 0f; else if (calmaAhora > 1f) calmaAhora = 1f;
+            if (rehacer || !vibListo || vibAncho != Width || vibEje != ejeY || calmaAhora != vibCalma)
             {
+                vibCalma = calmaAhora;
                 long t0 = Stopwatch.GetTimestamp();
                 int paso = AuroraLigera ? 16 : 12;
                 int segs = (int)Math.Ceiling((Width + 16f) / paso);
@@ -224,7 +227,7 @@ namespace Rocola
                     tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco);
                     // como drawFusion: una base siempre visible y lo que sube con la energia de la columna (su altura), sin seguir a aurLi/aurNi hasta apagarse
                     float k = k0[j];
-                    kk[j] = k * al * (0.55f + 0.45f * calma) * luz;   // (la calma baja el brillo a .7 con el 35 %: las lineas se siguen viendo; el movimiento si baja del todo)
+                    kk[j] = k * al * (calma >= 1f ? 1f : calma) * luz;   // (encargo C de la 49: la calma baja la LUZ de las lineas al 35 % como todo lo demas; antes solo a .7; con calma 1 igual que antes, el movimiento baja ademas por su amplitud)
                 }
                 // el perfil de la cinta (de arriba a abajo): borde apagado, halo, [nucleo parejo si cw > 0], halo, borde apagado
                 for (int j = 1; j <= segs; j++)

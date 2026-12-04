@@ -135,6 +135,8 @@ if [[ " $partes " == *" escenas "* ]]; then
   for n in bus-sin bus-con; do
     python3 "$G/mide.py" zona "$CAPTURAS/ref-$n-buscador.png" "$CAPTURAS/mio-$n-buscador.png" > "$W/mide-$n.txt" 2>&1; r=$?
     si "$n: el cielo con el buscador abierto es mas tenue con la calma que sin ella: $(cat "$W/mide-$n.txt")" test $r = 0
+    python3 "$G/mide.py" aurora "$CAPTURAS/ref-$n-buscador.png" "$CAPTURAS/mio-$n-buscador.png" > "$W/mide-aur-$n.txt" 2>&1; r=$?
+    si "$n: las lineas de la aurora G bajan MUCHO con el buscador abierto (p99 de su zona, 25 % o mas): $(cat "$W/mide-aur-$n.txt")" test $r = 0
   done
   for n in sol-bus anochecer-bus; do
     python3 "$G/mide.py" zona "$CAPTURAS/ref-$n-buscador.png" "$CAPTURAS/mio-$n-buscador.png" > "$W/mide-$n.txt" 2>&1; r=$?
