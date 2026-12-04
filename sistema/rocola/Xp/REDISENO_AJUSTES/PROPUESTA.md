@@ -173,8 +173,20 @@ En la sección Equipo (`RocolaOs.UnicaEquipo.cs`, `RocolaOs.UnicaEquipoHora.cs`)
 
 | Dónde | Qué | Cómo |
 |---|---|---|
-| Equipo › La rocola › REABRIR LA ROCOLA | «Reabrir la rocola ahora» (pregunta antes; conserva créditos, cola y lo que suena) | `RocolaOs.ReabreConservando` (marca `rocola-xp-reinicio` y SIGUSR1); solo con el lanzador (`ROCOLA_LANZADOR=1`, lo pone `usr/bin/rocola`): sin él, en gris con el motivo |
+| Equipo › Hora y reinicio › REABRIR LA ROCOLA | «Reabrir la rocola ahora» (pregunta antes; conserva créditos, cola y lo que suena) | `RocolaOs.ReabreConservando` (marca `rocola-xp-reinicio` y SIGUSR1); solo con el lanzador (`ROCOLA_LANZADOR=1`, lo pone `usr/bin/rocola`): sin él, en gris con el motivo |
 | Equipo › El sistema › FECHA Y HORA | la fecha y la hora de ahora, de dónde vino, «Poner la hora de internet ahora» y «Poner a mano…» (hojita con año, mes, día, hora y minuto; pregunta antes; fechas de 2026 a 2099) | `RocolaOs.Hora.cs` llama al guion `usr/bin/rocola-hora` (`internet` / `poner AAAA-MM-DD HH:MM`) por su nombre |
 | Equipo › El sistema › ACTUALIZACIONES | «Instalar las actualizaciones de madrugada» (`actualiza_madrugada`; `actualiza_desde` 4 y `actualiza_hasta` 9 solo en `rocola_os.txt`) y el aviso «Hay un sistema nuevo esperando» | `RocolaOs.ActualizaMadrugada.cs` |
 
 (La sección «Actualizaciones» de la fase 2 del encargo E recogerá el interruptor y el aviso de la tarjeta ACTUALIZACIONES de «El sistema».)
+
+### Actualizaciones (4-12-2026, fase 2 del encargo E) y dónde quedó «Fecha y hora»
+
+Novena sección de la columna, entre Equipo y Archivos (`RocolaOs.UnicaActualizaciones.cs`), con dos pestañas: **El sistema** (versión que corre y última publicada, Buscar ahora, Descargar con progreso, Detener, Reiniciar ahora / Más tarde, resultado tras el reinicio, «Actualizarse sola», «Instalar las actualizaciones de madrugada» con su aviso, lo último de `rocola_actualizaciones.txt`) y **Las portadas** (el paquete y la versión del catálogo abierto).
+
+| Antes | Ahora |
+|---|---|
+| Equipo › El sistema › ACTUALIZACIONES (interruptor de madrugada y aviso) | Actualizaciones › El sistema › CUÁNDO SE ACTUALIZA |
+| Equipo › El sistema › FECHA Y HORA | **Equipo › Hora y reinicio › FECHA Y HORA (tercera pestaña de Equipo, 4-12-2026: en «La rocola» ya no cabía a 1024x768)** (botones «Hora de internet» y «Poner a mano…»; la hojita «Poner a mano» igual) |
+| la pestaña «El sistema» de Equipo | ya no existe (Equipo tiene tres: «El monitor», «La rocola» y «Hora y reinicio») |
+| (nada: `actualizar_solo` no tenía mando en la ventana unica) | Actualizaciones › El sistema › «Actualizarse sola» |
+

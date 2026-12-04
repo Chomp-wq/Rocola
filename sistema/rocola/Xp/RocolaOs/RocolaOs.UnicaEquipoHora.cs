@@ -1,8 +1,8 @@
 // ROCOLA OS (ventana unica de ajustes, 2-12-2026): LO QUE SE AGREGA A «EQUIPO» DE LAS MEJORAS ELEGIDAS POR EL DUENO (REVISION_MEJORAS_2026-12-02.md §3 n.os 3, 4 y 7):
-//   «La rocola»  -> la tarjeta REABRIR LA ROCOLA: el boton «Reabrir la rocola ahora» (con su pregunta antes), que cierra la rocola en orden y la vuelve a abrir
+//   «Hora y reinicio» -> la tarjeta REABRIR LA ROCOLA: el boton «Reabrir la rocola ahora» (con su pregunta antes), que cierra la rocola en orden y la vuelve a abrir
 //                   conservando creditos, cola y lo que suena (RocolaOs.ReabreConservando: la marca del lanzador y SIGUSR1; solo con el lanzador de Rocola OS)
-//   «El sistema» -> FECHA Y HORA (la de ahora, de donde vino, «Poner la hora de internet ahora» y «Poner a mano…», que abre la hojita «Poner a mano») y
-//                   ACTUALIZACIONES (el interruptor «Instalar las actualizaciones de madrugada» y el aviso de que hay un sistema nuevo esperando)
+//   «Hora y reinicio» -> FECHA Y HORA (desde el 4-12-2026, la tercera pestaña de Equipo; antes en la pestana «El sistema», que se fue: la de ahora, de donde vino, «Hora de internet» y «Poner a mano…»,
+//                   que abre la hojita «Poner a mano»). El interruptor de madrugada y el aviso del sistema pendiente pasaron a la seccion «Actualizaciones».
 // La hojita «Poner a mano»: el ano, el mes, el dia, la hora y los minutos con los deslizadores de siempre (el teclado -flechas-, el raton y los botones de la
 // rocola, que son teclas, los mueven igual que a los demas); el dia nunca pasa de los del mes (con anos bisiestos) ni el ano baja de 2026; lo que se va a poner
 // se dice con palabras («5 de diciembre de 2026 a las 21:40») y «Poner esta fecha y hora…» PREGUNTA antes («¿Poner el 5 de diciembre de 2026 a las 21:40?»).
@@ -40,32 +40,19 @@ namespace Rocola
             RocolaOs.ReabreConservando("Reabrir la rocola ahora (Ctrl+F3 -> Equipo)");
         }
 
-        // ================================================================== EL SISTEMA (Equipo > El sistema)
-        private UnicaTarjeta[] UnicaSistemaTarjetas(UnicaCtx u)
+        // ================================================================== FECHA Y HORA (Equipo > Hora y reinicio; hasta el 4-12-2026 en la pestana «El sistema»)
+        private UnicaTarjeta UnicaTarjetaFecha(UnicaCtx u)
         {
             Func<string> sinHora = () => RocolaOsHora.NoSePuede();
             Func<bool> grisHora = () => sinHora() != null || RocolaOsHora.Corriendo;
-            int desde = RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveDesde), hasta = RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveHasta);
-            return new[]
-            {
-                UnicaTarjeta.Nueva("FECHA Y HORA", unicaEqAzul, 0,
+            return UnicaTarjeta.Nueva("FECHA Y HORA", unicaEqAzul, 0,
                     UnicaFilas.Texto(() => "Ahora: " + RocolaOsHora.TextoAhora(DateTime.Now) + "."),
                     UnicaFilas.Texto(() => { UnicaLuz l; return RocolaOsHora.Origen(out l); }, () => { UnicaLuz l; RocolaOsHora.Origen(out l); return l; }),
-                    UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsHora.Corriendo && RocolaOsHora.QueHace != null ? RocolaOsHora.QueHace : "Poner la hora de internet ahora",
-                        () => { RocolaOsHora.PoneInternet(); }, grisHora)),
-                    UnicaFilas.Botones(UnicaFilas.Boton("Poner a mano…", () => { UnicaHoraInicia(); u.Abre("hora"); }, grisHora)),
-                    UnicaAviso(() => { bool b; string m = RocolaOsHora.Mensaje(out b); return m ?? sinHora(); }, () => { bool b; RocolaOsHora.Mensaje(out b); return b; })),
-                UnicaTarjeta.Nueva("ACTUALIZACIONES", unicaEqOro, 1,
-                    UnicaFilas.Interruptor("Instalar las actualizaciones de madrugada",
-                        "Si hay un sistema nuevo y la rocola lleva media hora libre, se reinicia sola entre las " + desde + " y las " + hasta + ".",
-                        () => RocolaOs.AjusteSiNo(RocolaOsActualizaMadrugada.ClaveActiva), v => RocolaOs.PonAjuste(RocolaOsActualizaMadrugada.ClaveActiva, v ? "1" : "0"),
-                        fabrica: UnicaB.Fab(RocolaOsActualizaMadrugada.ClaveActiva), clave: RocolaOsActualizaMadrugada.ClaveActiva, nuevo: true),
-                    UnicaAviso(() => RocolaOsActualizaMadrugada.Pendiente() == null ? null
-                        : RocolaOsActualizaMadrugada.YaReiniciadoPor() == RocolaOsActualizaMadrugada.Pendiente()
-                            ? "Hay un sistema nuevo esperando: entra al reiniciar. Ya se reinició sola por él y no se repite."
-                            : "Hay un sistema nuevo esperando: entra al reiniciar."),
-                    UnicaFilas.Texto(() => RocolaOsActualizaMadrugada.Pendiente() == null ? "No hay ningún sistema nuevo esperando." : "Si no se reinicia sola, entra la próxima vez que se prenda.")),
-            };
+                    UnicaFilas.Botones(
+                        UnicaFilas.Boton(() => RocolaOsHora.Corriendo && RocolaOsHora.QueHace != null ? RocolaOsHora.QueHace : "Hora de internet",
+                            () => { RocolaOsHora.PoneInternet(); }, grisHora),
+                        UnicaFilas.Boton("Poner a mano…", () => { UnicaHoraInicia(); u.Abre("hora"); }, grisHora)),
+                    UnicaAviso(() => { bool b; string m = RocolaOsHora.Mensaje(out b); return m ?? sinHora(); }, () => { bool b; RocolaOsHora.Mensaje(out b); return b; }));
         }
 
         // ================================================================== LA HOJITA «PONER A MANO»
