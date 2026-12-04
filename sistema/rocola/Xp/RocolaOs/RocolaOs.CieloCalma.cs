@@ -43,8 +43,15 @@ namespace Rocola
         {
             rocolaOsDimXp += (xp - rocolaOsDimXp) * 0.12f;
             if (Math.Abs(rocolaOsDimXp - xp) < 0.01f) rocolaOsDimXp = xp;
-            if (xp > BgDimLevel && !attractOn && RocolaOsCielo.CalmaXpVale && RocolaOsCieloEligiendo()) return BgDimLevel;
+            if (xp > BgDimLevel && !attractOn && RocolaOsCielo.CalmaXpVale && RocolaOsEligiendoXp()) return BgDimLevel;
             return xp;
+        }
+        // lo de arriba, pero sin contar los primeros 15 s de arrancar (lastInput se estrena con la hora de abrir y nadie ha tocado nada: no es «eligiendo»)
+        private readonly DateTime rocolaOsArranque = DateTime.Now;
+        private bool RocolaOsEligiendoXp()
+        {
+            if (lastInput > rocolaOsArranque) return RocolaOsCieloEligiendo();
+            return searchOpen || ajustesAbiertos || AsistenteVisible || (panelSongs != null && panelSongs.Visible) || (currentLetter == RocolaOsSpotifyParedMarca && rocolaOsSpPared != null);
         }
         // (pruebas, ROCOLA_CIELO_CALMA_XP=1) lo que anota el registro de la calma: la atenuacion de verdad (bgDim) y la de XP sola
         internal string RocolaOsDimLinea()

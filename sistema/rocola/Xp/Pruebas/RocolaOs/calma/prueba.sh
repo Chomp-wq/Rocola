@@ -96,11 +96,11 @@ if [[ " $partes " == *" registro "* ]]; then
   # (f) con el cielo vivo apagado: la rocola corre igual y la calma de XP es la de XP
   OSTXT='cielo=0\n' corre reg-sincielo "$prog" 40 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_PULSA="8:27+38"
   espera reg-nada reg-bus reg-bus-musica reg-musica reg-disco reg-sincielo
-  regi "$W/reg-nada/c.txt" "dim 3 8 0.44 0.46" "dim 24 40 0.999 1.001" > "$W/reg-nada.res" 2>&1; si "sin musica y sin tocar: calmado (dim 0,45) en los primeros segundos y a 1 pasados los 24 s: $(cat "$W/reg-nada.res")" test $? = 0
-  regi "$W/reg-bus/c.txt" "dim 3 8 0.44 0.46" "dim 12 44 0.44 0.46" "dimxp 12 44 0.999 1.001" > "$W/reg-bus.res" 2>&1; si "buscador abierto sin musica y sin tocar 36 s: dim 0,45 todo el rato (XP solo daria 1): $(cat "$W/reg-bus.res")" test $? = 0
-  regi "$W/reg-bus-musica/c.txt" "dim 60 76 0.44 0.46" "dimxp 62 76 0.999 1.001" > "$W/reg-bus-musica.res" 2>&1; si "buscador abierto con musica y sin tocar 12 s: dim 0,45 mientras XP solo ya daria 1: $(cat "$W/reg-bus-musica.res")" test $? = 0
-  regi "$W/reg-musica/c.txt" "dim 66 76 0.999 1.001" > "$W/reg-musica.res" 2>&1; si "con musica y nadie eligiendo: dim 1 (sin cambio): $(cat "$W/reg-musica.res")" test $? = 0
-  regi "$W/reg-disco/c.txt" "dim 40 60 0.44 0.46" "dimxp 50 60 0.999 1.001" > "$W/reg-disco.res" 2>&1; si "un disco abierto sin tocar nada: dim 0,45 mientras este abierto: $(cat "$W/reg-disco.res")" test $? = 0
+  regi "$W/reg-nada/c.txt" "dim 0 40 0.999 1.001" > "$W/reg-nada.res" 2>&1; r=$?; si "sin musica y sin tocar nada desde que abre: dim 1 todo el rato (los primeros 15 s de arrancar no cuentan como «eligiendo»): $(cat "$W/reg-nada.res")" test $r = 0
+  regi "$W/reg-bus/c.txt" "dim 12 44 0.44 0.46" "dimxp 12 44 0.999 1.001" > "$W/reg-bus.res" 2>&1; r=$?; si "buscador abierto sin musica y sin tocar 36 s: dim 0,45 todo el rato (XP solo daria 1): $(cat "$W/reg-bus.res")" test $r = 0
+  regi "$W/reg-bus-musica/c.txt" "dim 60 76 0.44 0.46" "dimxp 62 76 0.999 1.001" > "$W/reg-bus-musica.res" 2>&1; r=$?; si "buscador abierto con musica y sin tocar 12 s: dim 0,45 mientras XP solo ya daria 1: $(cat "$W/reg-bus-musica.res")" test $r = 0
+  regi "$W/reg-musica/c.txt" "dim 66 76 0.999 1.001" > "$W/reg-musica.res" 2>&1; r=$?; si "con musica y nadie eligiendo: dim 1 (sin cambio): $(cat "$W/reg-musica.res")" test $r = 0
+  regi "$W/reg-disco/c.txt" "dim 40 60 0.44 0.46" "dimxp 50 60 0.999 1.001" > "$W/reg-disco.res" 2>&1; r=$?; si "un disco abierto sin tocar nada: dim 0,45 mientras este abierto: $(cat "$W/reg-disco.res")" test $r = 0
   si "con el cielo vivo apagado la rocola corre sin excepciones" bash -c "! grep -qiE 'excepcion|exception' '$W/reg-sincielo/salida.txt'"
 fi
 
@@ -119,8 +119,13 @@ if [[ " $partes " == *" escenas "* ]]; then
   esc2 bus-sin 2026-11-18 21:00 "20:buscador" 30 "8:27+38"
   # (b) el buscador abierto de noche con musica sonando (la musica a los 38 s, el buscador a los 50, la captura a los 62: 12 s sin tocar)
   esc2 bus-con 2026-11-18 21:00 "62:buscador" 70 "$PULSA_MUSICA,50:27+38"
-  # (c) el sol (la pared al atardecer: asoma en la franja de la raya), (d) la luna de sangre forzada, (e) el anochecer (las estrellas de una en una, DN4):
-  # a los 10 s de arrancar (la rocola cuenta el arranque como «se acaba de tocar»: calmado) y a los 28 s (en reposo)
+  # (c) el sol (de dia, con el buscador abierto: se ve entero en su camino), (d) la luna de sangre forzada (buscador abierto: la luna B se ve en su camino;
+  # en la pared solo asoma en la raya) y (e) el anochecer (las estrellas de una en una, DN4): captura a los 20 s con el buscador abierto desde los 8 s
+  esc2 sol-bus 2026-11-18 13:00 "20:buscador" 30 "8:27+38"
+  esc2 sangre-bus 2026-11-18 21:00 "20:buscador" 30 "8:27+38" ROCOLA_CIELO_LUNA_TIPO=sangre
+  esc2 anochecer-bus 2026-11-18 18:35 "20:buscador" 30 "8:27+38"
+  # y la pared sin que nadie elija: el sol al atardecer, la luna de sangre y el anochecer, calmados (a los 10 s de arrancar, que la rocola cuenta como
+  # «se acaba de tocar») y en reposo (a los 28 s)
   esc2 sol 2026-11-18 17:35 "10:calmado,28:reposo" 32 ""
   esc2 sangre 2026-11-18 21:00 "10:calmado,28:reposo" 32 "" ROCOLA_CIELO_LUNA_TIPO=sangre
   esc2 anochecer 2026-11-18 18:35 "10:calmado,28:reposo" 32 ""
@@ -131,9 +136,15 @@ if [[ " $partes " == *" escenas "* ]]; then
     python3 "$G/mide.py" zona "$CAPTURAS/ref-$n-buscador.png" "$CAPTURAS/mio-$n-buscador.png" > "$W/mide-$n.txt" 2>&1; r=$?
     si "$n: el cielo con el buscador abierto es mas tenue con la calma que sin ella: $(cat "$W/mide-$n.txt")" test $r = 0
   done
+  for n in sol-bus anochecer-bus; do
+    python3 "$G/mide.py" zona "$CAPTURAS/ref-$n-buscador.png" "$CAPTURAS/mio-$n-buscador.png" > "$W/mide-$n.txt" 2>&1; r=$?
+    si "$n: el cielo con el buscador abierto es mas tenue con la calma que sin ella: $(cat "$W/mide-$n.txt")" test $r = 0
+  done
+  python3 "$G/mide.py" sangre "$CAPTURAS/ref-sangre-bus-buscador.png" "$CAPTURAS/mio-sangre-bus-buscador.png" > "$W/mide-sangre-bus.txt" 2>&1; r=$?
+  si "sangre-bus: con el buscador abierto el rojo de la luna de sangre baja (menos rojo en todo lo demas): $(cat "$W/mide-sangre-bus.txt")" test $r = 0
   for n in sol sangre anochecer; do
-    python3 "$G/mide.py" calma "$CAPTURAS/ref-$n-calmado.png" "$CAPTURAS/mio-$n-calmado.png" "$CAPTURAS/ref-$n-reposo.png" "$CAPTURAS/mio-$n-reposo.png" > "$W/mide-$n.txt" 2>&1; r=$?
-    si "$n: calmado baja la luz respecto a su reposo y el reposo sale como antes: $(cat "$W/mide-$n.txt")" test $r = 0
+    python3 "$G/mide.py" igual "$CAPTURAS/ref-$n-reposo.png" "$CAPTURAS/mio-$n-reposo.png" > "$W/mide-$n.txt" 2>&1; r=$?
+    si "$n: en la pared en reposo (nadie elige) igual al de antes: $(cat "$W/mide-$n.txt")" test $r = 0
   done
   python3 "$G/mide.py" igual "$CAPTURAS/ref-reposo-reposo.png" "$CAPTURAS/mio-reposo-reposo.png" > "$W/mide-reposo.txt" 2>&1; r=$?
   si "reposo con musica de noche sin que nadie toque: igual al de antes: $(cat "$W/mide-reposo.txt")" test $r = 0

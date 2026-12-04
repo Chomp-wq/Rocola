@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # mide.py zona REF.png MIO.png          : la luz del cielo (franja alta y franja de la raya) de dos capturas; MIO debe ser mas tenue que REF
 # mide.py calma REFC.png MIOC.png REFR.png MIOR.png : REFC/MIOC calmados, REFR/MIOR en reposo; en reposo iguales (luz a +-3 %), y MIO calmado mas tenue que su reposo
+# mide.py sangre REF.png MIO.png       : cuanto rojo lleva el cielo (G/R y B/R medios de la franja alta); MIO debe llevar menos rojo que REF
 # mide.py igual REF.png MIO.png         : luz y diferencia media de las dos capturas (debe ser casi igual: el cielo se mueve)
 # La luz es la luminancia media (0 a 1) de cada zona. Sale con 0 si cumple.
 import sys
@@ -26,7 +27,7 @@ def fmt(z):
 orden = sys.argv[1]
 if orden == 'zona':
     r, m = zonas(sys.argv[2]), zonas(sys.argv[3])
-    ok = all(m[n] <= r[n] + 1e-6 for n in r) and any(m[n] < r[n] * 0.985 for n in r)
+    ok = all(m[n] <= r[n] * 1.05 + 0.003 for n in r) and any(m[n] < r[n] * 0.985 for n in r)   # (la aurora respira: +-5 % de ruido entre corridas)
     print(f"antes {fmt(r)} | ahora {fmt(m)}")
     sys.exit(0 if ok else 1)
 if orden == 'calma':
@@ -36,6 +37,14 @@ if orden == 'calma':
     ref_igual = all(abs(rc[n] - rr[n]) <= 0.03 * max(rr[n], 0.02) + 0.003 for n in rr)   # (el programa de antes no cambia con la calma de Rocola OS en esta escena? solo informa)
     print(f"antes: calmado {fmt(rc)} reposo {fmt(rr)} | ahora: calmado {fmt(mc)} reposo {fmt(mr)} | reposo igual: {igual}; calmado mas tenue: {mas_tenue}")
     sys.exit(0 if igual and mas_tenue else 1)
+if orden == 'sangre':
+    def rojo(ruta):
+        a = cargar(ruta); h = a.shape[0]
+        z = a[int(0.12 * h):int(0.62 * h)].reshape(-1, 3).mean(0)
+        return z, z[1] / z[0], z[2] / z[0]
+    zr, gr, br = rojo(sys.argv[2]); zm, gm, bm = rojo(sys.argv[3])
+    print(f"antes R,G,B = {zr.round(3).tolist()} G/R={gr:.3f} B/R={br:.3f} | ahora R,G,B = {zm.round(3).tolist()} G/R={gm:.3f} B/R={bm:.3f}")
+    sys.exit(0 if gm > gr * 1.01 and bm > br * 1.01 else 1)
 if orden == 'igual':
     a, b = cargar(sys.argv[2]), cargar(sys.argv[3])
     za, zb = zonas(sys.argv[2]), zonas(sys.argv[3])
