@@ -170,7 +170,7 @@ namespace Rocola
 
         // ---- pruebas: teclas y raton a su hora ----
         // S:VK (apretar y soltar), S:VK1+VK2 (VK1 apretada mientras se aprieta VK2: 17+114 = Ctrl+F3), S:raton:X:Y (llevar la flecha),
-        // S:clic:X:Y (llevarla y hacer clic con el izquierdo), S:rueda:N (N muescas), S:toca:NOMBRE (clic en el centro de la pieza que se llama
+        // S:clic:X:Y (llevarla y hacer clic con el izquierdo; clicd, con el derecho), S:rueda:N (N muescas), S:toca:NOMBRE (clic en el centro de la pieza que se llama
         // NOMBRE en la hoja de encima -las de la ventana de ajustes: «Unica:<nombre del mando>», «UnicaSeccion:<id>», «UnicaPestana<N>»,
         // «UnicaListo», «UnicaVolver»-; el nombre sin comas; si no esta, se apunta en la salida y no se hace nada).
         internal static void Programadas(string lista)
@@ -200,14 +200,16 @@ namespace Rocola
                     double espera = p.Key - PantallaRocola.AhoraMs;
                     if (espera > 0) Thread.Sleep((int)espera);
                     string[] q = p.Value.Split(':');
-                    if ((q[0] == "raton" || q[0] == "clic") && q.Length == 3)
+                    if ((q[0] == "raton" || q[0] == "clic" || q[0] == "clicd") && q.Length == 3)
                     {
                         int x = int.Parse(q[1]), y = int.Parse(q[2]);
                         PantallaRocola.Entrada(delegate { PantallaRocola.RatonEn(x, y); });
-                        if (q[0] == "clic")
+                        if (q[0] == "clic" || q[0] == "clicd")
                         {
-                            Thread.Sleep(30); PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(BotonRaton.Left, true); });
-                            Thread.Sleep(60); PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(BotonRaton.Left, false); });
+                            // (AR, 4-12-2026) clicd = el clic DERECHO (el menu del gestor de archivos)
+                            BotonRaton bt = q[0] == "clic" ? BotonRaton.Left : BotonRaton.Right;
+                            Thread.Sleep(30); PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(bt, true); });
+                            Thread.Sleep(60); PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(bt, false); });
                         }
                         continue;
                     }

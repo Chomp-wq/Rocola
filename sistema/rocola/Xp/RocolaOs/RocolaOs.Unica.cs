@@ -78,6 +78,7 @@ namespace Rocola
             public string Titulo;
             public Color Acento;
             public int Col;                 // 0 izquierda, 1 derecha, -1 ancha
+            public bool Plana;              // (AR, 4-12-2026) sin tarjeta alrededor ni titulo: las filas ocupan todo el ancho desde arriba (el gestor de archivos)
             public UnicaFila[] Filas;
             internal Grupo Pieza;           // (la tarjeta: la arma el marco)
             internal int Alto;
