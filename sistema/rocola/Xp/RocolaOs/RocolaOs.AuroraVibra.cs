@@ -46,7 +46,7 @@ namespace Rocola
                 DeFabrica = true,
                 Claves = new RocolaOsClave[]
                 {
-                    RocolaOsClave.Entero(RocolaOsAuroraSuave.Clave, 0, 0, 2, true, "la suavidad de la aurora (4-12-2026): 0 como hoy (144 trozos y una linea cada 12 px), 1 suave (216 y 9 px), 2 muy suave (288 y 6 px); vale al momento"),
+                    RocolaOsClave.Entero(RocolaOsAuroraSuave.Clave, 1, 0, 2, true, "la suavidad de la aurora (4-12-2026; de fabrica 1, decision del dueno): 0 como hoy (144 trozos y una linea cada 12 px), 1 suave (216 y 9 px), 2 muy suave (288 y 6 px); vale al momento"),
                 },
                 Latido = f => Late(),
                 Vivo = (f, sb) => Vivo(sb),

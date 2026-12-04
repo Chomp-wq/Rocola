@@ -60,8 +60,8 @@ Peticion del dueno: «mas subdivisiones en la aurora boreal para que se vea mas 
 
 | Grado | Trozos de la malla de XP (`AurCols`) | Contorno | Lineas de la aurora G (paso en px) |
 |---|---|---|---|
-| 0 «Como hoy» (de fabrica) | 144 | 288 | 12 (16 con AuroraLigera) |
-| 1 «Suave» | 216 | 432 | 9 (12 con AuroraLigera) |
+| 0 «Como hoy» | 144 | 288 | 12 (16 con AuroraLigera) |
+| 1 «Suave» (de fabrica) | 216 | 432 | 9 (12 con AuroraLigera) |
 | 2 «Muy suave» | 288 | 576 | 6 (8 con AuroraLigera) |
 
 **Como hoy es lo de siempre bit a bit**: con el grado 0 el gancho de suavizado devuelve falso (corre el codigo de XP), las tablas de perfil son las mismas y el paso de las lineas es el de antes (cintas iguales a la referencia: parte `suave` de la bateria `aurora-vibra`).
@@ -77,3 +77,5 @@ Costo por malla (JIT, un nucleo de esta maquina, 1024 px; ms y vertices):
 | Muy suave | 0,024-0,028 (17 280) | 0,027 (14 904) | 0,095 (31 752) | 0,07-0,086 (23 400) |
 
 Subida de vertices por cuadro: ~25 000 (0,7 MB) hoy, ~49 000 (1,4 MB) en Muy suave. Suave es casi igual de ligera; Muy suave duplica la subida y es lo que pesaria en el A4 (sin medir alli). Valor de fabrica: Como hoy hasta que el dueno vea las capturas (OBRA_49/maquetas/aurora). Propuesta (no hecha): «Calidad de la imagen» Ligera (y Baja) deberia dejar la suavidad en «Como hoy».
+
+**Decision del dueno (4-12-2026, al ver la pagina): «La aurora esta bien en suave».** DE FABRICA `aurora_suave=1` (Suave; `RocolaOsClave.Entero` con 1 y `NivelClave()` devuelve 1 si el valor falta o no vale). La pregunta 2 no la contesto: se toma lo recomendado: con «Calidad de la imagen: Ligera» (Ctrl+F3 -> Equipo, el preset Performance; `RocolaOsAuroraSuave.Ligera()` pregunta a `Form1.RocolaOsCalidadLigera()` = `UnicaCalidadAhora() == 3`, como mucho cada 0,5 s) la suavidad que VALE vuelve a «Como hoy» (0); el mando sigue ensenando lo guardado y dice en gris «Con «Calidad de la imagen: Ligera» la aurora va como hoy.»; con Alta, Media o Baja vale lo guardado. Sin clave nueva ni gancho nuevo. Las pruebas que comparan con XP escriben `aurora_suave=0` (cielo, aurora-vibra, calma, letra-cielo, cielo-vidrio/fabrica, cielo-sol, cielo-clima).

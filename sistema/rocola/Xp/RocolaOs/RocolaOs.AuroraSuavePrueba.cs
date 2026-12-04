@@ -53,6 +53,11 @@ namespace Rocola
             try
             {
                 SiSuave("sin el cielo vivo, el nivel de los ajustes es 0 y los trozos son los de XP (144)", RocolaOsAuroraSuave.ColsAhora() == 144 && cols[0] == 144);
+                SiSuave("de fabrica la suavidad es Suave (1) cuando la clave no esta en el archivo (sin clave en rocola_os.txt)", RocolaOsAuroraSuave.NivelClave() == 1 && (RocolaOs.ClaveDe(RocolaOsAuroraSuave.Clave) == null || RocolaOs.ClaveDe(RocolaOsAuroraSuave.Clave).DeFabrica == "1"));
+                RocolaOsAuroraSuave.LigeraForzada = 1; bool l1 = RocolaOsAuroraSuave.Ligera(), n1 = RocolaOsAuroraSuave.NivelAjuste() == 0 && RocolaOsAuroraSuave.NivelClave() == 1;
+                RocolaOsAuroraSuave.LigeraForzada = 0; bool l0 = !RocolaOsAuroraSuave.Ligera();
+                RocolaOsAuroraSuave.LigeraForzada = -1;
+                SiSuave("con «Calidad de la imagen: Ligera» la suavidad que vale es 0 (Como hoy) y el mando conserva lo guardado (1)", l1 && n1 && l0);
                 SiSuave("el paso de las lineas de la aurora G: 12, 9 y 6 px (16, 12 y 8 con AuroraLigera)", PasosBien());
                 for (int nivel = 0; nivel < 3; nivel++)
                 {

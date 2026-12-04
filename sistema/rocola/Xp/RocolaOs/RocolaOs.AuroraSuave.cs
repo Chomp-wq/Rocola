@@ -1,7 +1,7 @@
 // LA SUAVIDAD DE LA AURORA (sistema-49, encargo AU; peticion del dueno del 4-12-2026: «mas subdivisiones en la aurora boreal para que se vea mas
 // suave, como un setting grafico»). Un mando en Ctrl+F3 -> Cielo -> Aurora y nebulosas («Suavidad de la aurora»: Como hoy / Suave / Muy suave) que
 // escribe la clave `aurora_suave` (0, 1 o 2; rocola_os.txt; vale al momento, sin reabrir la rocola). Solo Rocola OS con el cielo vivo en marcha: sin
-// ROCOLA_OS, con el cielo vivo apagado o con la clave en 0 ES la aurora de hoy, bit a bit.
+// ROCOLA_OS, con el cielo vivo apagado, con la clave en 0 o con «Calidad de la imagen: Ligera» ES la aurora de hoy, bit a bit. De fabrica: 1 (Suave).
 //
 // QUE CAMBIA (y nada mas: los colores, la forma, la musica y la calma son los de hoy):
 //   - LA MALLA DE XP (el relleno de la cortina, su silueta, el reflejo bajo el horizonte): AurCols, los trozos a lo ancho. Hoy 144; Suave 216;
@@ -31,11 +31,30 @@ namespace Rocola
         // el nivel que guarda el archivo de ajustes (lo que ensena el mando)
         internal static int NivelClave()
         {
+            if (RocolaOs.ClaveDe(Clave) == null) return 1; // sin declarar (una orden de pruebas sola): la de fabrica
             int n = RocolaOs.AjusteEntero(Clave);
-            return n < 0 || n > 2 ? 0 : n;
+            return n < 0 || n > 2 ? 1 : n;
         }
         // el que vale de verdad: 0 sin ROCOLA_OS o con el cielo vivo apagado (la aurora de XP exacta)
-        internal static int NivelAjuste() { return !RocolaOs.Activo || !RocolaOsCielo.Va ? 0 : NivelClave(); }
+        internal static int NivelAjuste() { return !RocolaOs.Activo || !RocolaOsCielo.Va || Ligera() ? 0 : NivelClave(); }
+
+        // «Calidad de la imagen: Ligera» (Ctrl+F3 -> Equipo; el preset Performance de XP): la suavidad que vale vuelve a «Como hoy» (decision del
+        // 4-12-2026; el mando sigue ensenando lo guardado). Se pregunta a la ventana como ella misma sabe cual esta puesta (UnicaCalidadAhora), a lo
+        // mas cada medio segundo; LigeraForzada (-1 no, 0 / 1) es para las pruebas.
+        internal static int LigeraForzada = -1;
+        private static long ligeraT; private static bool ligera;
+        internal static bool Ligera()
+        {
+            if (LigeraForzada >= 0) return LigeraForzada == 1;
+            long t = Environment.TickCount64;
+            if (ligeraT != 0 && t - ligeraT < 500) return ligera;
+            ligeraT = t;
+            Form1 f = RocolaOs.LaRocola;
+            bool v = false;
+            try { v = f != null && f.RocolaOsCalidadLigera(); } catch { }
+            ligera = v;
+            return v;
+        }
         internal static int ColsAhora() { return ColsDe[NivelAjuste()]; }
         // el nivel de los trozos que valen ahora (de la malla en uso)
         internal static int NivelDeCols(int cols) { for (int i = 0; i < ColsDe.Length; i++) if (ColsDe[i] == cols) return i; return 0; }

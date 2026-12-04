@@ -210,7 +210,8 @@ namespace Rocola
                     // (AU, 4-12-2026) la suavidad de la aurora: mas trozos en su forma y lineas de luz mas juntas (RocolaOs.AuroraSuave.cs)
                     UnicaFilas.Eleccion("Suavidad de la aurora", "Más fina y sin escalones; gasta un poco más de la computadora.", new[] { "Como hoy", "Suave", "Muy suave" },
                         () => RocolaOsAuroraSuave.NivelClave(), k => RocolaOs.PonAjuste(RocolaOsAuroraSuave.Clave, k.ToString(CultureInfo.InvariantCulture)),
-                        fabrica: 0, clave: RocolaOsAuroraSuave.Clave, motivo: sinCielo),
+                        fabrica: 1, clave: RocolaOsAuroraSuave.Clave,
+                        motivo: UnicaB.Primero(sinCielo, () => RocolaOsAuroraSuave.Ligera() ? "Con «Calidad de la imagen: Ligera» la aurora va como hoy." : null)),
                     UnicaB.Xp(f, "Reflejo de la aurora bajo el horizonte", "También lo usa el piso mojado de la lluvia.", () => f.reflejoAurora, v => f.reflejoAurora = v, true, "reflejo_aurora",
                         motivo: () => f.auroraAmount > .004f ? null : "La aurora del horizonte está apagada.")),
                 UnicaTarjeta.Nueva("LA ESTRELLA", unicaCAmbar, 0,
