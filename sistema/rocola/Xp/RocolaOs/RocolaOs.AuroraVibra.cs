@@ -46,6 +46,7 @@ namespace Rocola
                 DeFabrica = true,
                 Claves = new RocolaOsClave[]
                 {
+                    RocolaOsClave.Entero(RocolaOsAuroraDia.Clave, 0, 0, 3, true, "la aurora de DIA (5-12-2026, la 52; sin decidir: de fabrica 0, como hoy): 1 lineas a .45 de su luz, 2 ademas el cuerpo sin atenuar, 3 las lineas de abajo a .65 bajando hasta .15 arriba, bruma a .45 y el cuerpo sin atenuar"),
                     RocolaOsClave.Entero(RocolaOsAuroraSuave.Clave, 1, 0, 2, true, "la suavidad de la aurora (4-12-2026; de fabrica 1, decision del dueno): 0 como hoy (144 trozos y una linea cada 12 px), 1 suave (216 y 9 px), 2 muy suave (288 y 6 px); vale al momento"),
                 },
                 Latido = f => Late(),
@@ -62,6 +63,7 @@ namespace Rocola
         private static bool ultimo;
         private static void Late()
         {
+            RocolaOsAuroraDia.Lee();
             bool t = Toma;
             if (t == ultimo) return;
             ultimo = t;
@@ -92,7 +94,7 @@ namespace Rocola
     {
         private Tarjeta.Vtx[] vibV, vibBr; private int vibN, vibBrN; private bool vibListo; private float vibCalma = 1f; private int vibAncho; private float vibEje;
         private readonly float[] vibE = new float[8];
-        internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) { float a = aurA[i] * (1f + (RocolaOsAuroraVibra.CuerpoK - 1f) * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro))); aurA[i] = a > 1f ? 1f : a; } }
+        internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) { float a = aurA[i] * (1f + (RocolaOsAuroraVibra.CuerpoK - 1f) * RocolaOsAuroraDia.PesoCuerpo(RocolaOsCielo.NocheCuadro)); aurA[i] = a > 1f ? 1f : a; } }
         [ThreadStatic] private static float[] vAmp, vFase, vK2, vYy, vKk; [ThreadStatic] private static uint[] vTonos, vNucleos; [ThreadStatic] private static double[] vSinT, vCosT, vSdl, vCdl; [ThreadStatic] private static float[] vSpan0, vK0; [ThreadStatic] private static int[] vCol;   // (30-11-2026, rendimiento) lo que solo depende de la columna   // (para no pedir memoria en cada malla)
 
         // g500 (DrawAurora, el brillo): si lo arma Rocola OS (las lineas de G) en lugar del filo y la raya de XP
@@ -125,9 +127,10 @@ namespace Rocola
                 }
                 double ts = AhoraMs() / 1000.0;
                 // de dia (la regla 3: el texto blanco a 4,5:1) las lineas suman .15 de la luz y el cuerpo no sube; de noche, entera
-                float luz = 0.15f + 0.85f * Math.Max(0f, Math.Min(1f, RocolaOsCielo.NocheCuadro));
-                vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim);
-                vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma, luz, aurHs, au.Alto, au.Dim);
+                // (5-12-2026, la 52) `aurora_dia` cambia ese .15 de dia (0 = como hoy, bit a bit); de noche siempre 1
+                float luz = RocolaOsAuroraDia.Luz(RocolaOsCielo.NocheCuadro, false), luzArriba = RocolaOsAuroraDia.Luz(RocolaOsCielo.NocheCuadro, true);
+                vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim, luzArriba);
+                vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma, RocolaOsAuroraDia.LuzBruma(RocolaOsCielo.NocheCuadro), aurHs, au.Alto, au.Dim);
                 vibListo = true; vibAncho = Width; vibEje = ejeY;
                 RocolaOsAuroraVibra.UltimosVertices = vibN + vibBrN; RocolaOsAuroraVibra.Armados++;
                 RocolaOsAuroraVibra.UltimoArmadoMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; RocolaOsAuroraVibra.TotalMs += RocolaOsAuroraVibra.UltimoArmadoMs;
@@ -168,7 +171,7 @@ namespace Rocola
         // cada una de las ocho bandas (0 a 1); t: segundos; calma: 1 normal, 0,35 eligiendo; paso: de cuantos px a cuantos se arma la curva.
         // Devuelve cuantos vertices (30 por tramo en la de arriba y la de abajo, 24 en las de en medio: 5 o 4 bandas de 6).
         internal static int RocolaOsVibraArma(Tarjeta.Vtx[] v, float[] hs, uint[] cPie, uint[] cPunta, float[] bRaya, float[] bFilo, float ancho, float ejeY,
-            float[] e, double t, float calma, int paso, float luz = 1f, float alto = 400f, float dim = 1f)
+            float[] e, double t, float calma, int paso, float luz = 1f, float alto = 400f, float dim = 1f, float luzArriba = -1f)
         {
             float[] amp = vAmp ?? (vAmp = new float[8]), fase = vFase ?? (vFase = new float[8]), k2 = vK2 ?? (vK2 = new float[8]);
             double dos = 2.0 * Math.PI;
@@ -217,6 +220,7 @@ namespace Rocola
                 float coreA0 = arriba ? 0.88f : (abajo ? 0.9f : 0.62f), haloA0 = coreA0 * 0.45f;   // (el halo, un tercio del nucleo, como el filo de XP: AurNeonHalo)
                 float blanco = arriba ? 0.45f : (abajo ? 0.5f : 0.28f);
                 float hw = arriba ? 13f : (abajo ? 11f : 4.5f), mh = arriba ? 5f : (abajo ? 4f : 1.8f), cw = arriba ? 1.6f : (abajo ? 1.4f : 0f);   // medio ancho del resplandor, del cuerpo del halo y del nucleo (arriba y abajo, como el filo y la raya de XP: 1,6 y 1,4 px de nucleo)
+                float luzL = luzArriba < 0f ? luz : luz + (luzArriba - luz) * f;   // (la 52) la luz de esta linea: la de abajo a la de arriba segun su altura en la aurora
                 // la altura, el color y el brillo de cada punto
                 for (int j = 0; j <= segs; j++)
                 {
@@ -232,7 +236,7 @@ namespace Rocola
                     tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco * nucleoBlanco);
                     // como drawFusion: una base siempre visible y lo que sube con la energia de la columna (su altura), sin seguir a aurLi/aurNi hasta apagarse
                     float k = k0[j];
-                    kk[j] = k * al * (calma >= 1f ? 1f : calma) * luz;   // (encargo C de la 49: la calma baja la LUZ de las lineas al 35 % como todo lo demas; antes solo a .7; con calma 1 igual que antes, el movimiento baja ademas por su amplitud)
+                    kk[j] = k * al * (calma >= 1f ? 1f : calma) * luzL;   // (encargo C de la 49: la calma baja la LUZ de las lineas al 35 % como todo lo demas; antes solo a .7; con calma 1 igual que antes, el movimiento baja ademas por su amplitud)
                 }
                 // el perfil de la cinta (de arriba a abajo): borde apagado, halo, [nucleo parejo si cw > 0], halo, borde apagado
                 for (int j = 1; j <= segs; j++)
