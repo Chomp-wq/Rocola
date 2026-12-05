@@ -3,7 +3,7 @@
 # FASE11_navegador-archivos.md; antes tambien probaba el navegador y las descargas, que se quitaron el 27-11-2026). Con datos INVENTADOS
 # (los de partida de las escenas de ventanas, DATOS0), una memoria USB DE MENTIRA (una carpeta: ROCOLA_ARCHIVOS_USB) y llaves de mentira;
 # fuera de pantalla y sin sonido. NADA de esto es el A4.
-#   bash prueba.sh PROGRAMA [orden archivos usb sinsitio sin]
+#   bash prueba.sh PROGRAMA [orden archivos usb sinsitio escanea sin]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT, con el ejecutable rocola-xp)
 #   W: la carpeta de trabajo (de fabrica /root/rocola-trabajo/fase11/archivos/prueba); se rehace en cada corrida
 #   CAPTURAS: donde se copian las capturas que se ensenan (de fabrica, ninguna)
@@ -12,7 +12,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-orden archivos usb sinsitio sin}"
+partes="${*:-orden archivos usb sinsitio escanea sin}"
 W=${W:-/root/rocola-trabajo/fase11/archivos/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -173,6 +173,66 @@ if [[ " $partes " == *" sinsitio "* ]]; then
   abre cancela "$d" "$P" "16:copiando,20:cancelada" 24 TERM ROCOLA_OS=archivos ROCOLA_ARCHIVOS_USB="$u" ROCOLA_ARCHIVOS_MUSICA_PAUSA=700
   si "cancelar: sale con 0, sin «.parte» y no llegaron las tres" bash -c "[ \"\$(cat '$o/salio')\" = 0 ] && [ -z \"\$(find '$d/musica' -name '*.parte')\" ] && [ \$(ls '$d/musica/Los Cuervos del Sur' 2>/dev/null | wc -l) -lt 3 ]"
   guarda_captura "$W/cancela/cancelada.png" "cancelada.png"
+fi
+
+# ------------------------------------------------------------------ escanea: la decision 7 con la rocola entera (el reescaneo tras copiar NO pierde nada del cliente)
+# Datos de partida de apagones (tres tonos de 30 s: la 1 440 Hz los primeros 15 s y 470 Hz los otros 15) y la tarjeta de pruebas con reloj
+# (guarda lo que DE VERDAD sono). A) con 13 creditos, la 1 SONANDO y la 2 y la 3 en la cola se abre Ctrl+F3 -> Archivos, se copia una carpeta
+# de la USB de mentira a la musica y se cierra la ventana: el reescaneo (LoadMusicFolder) no debe cortar ni reiniciar la que suena, ni cambiar la
+# cola ni los creditos, y la musica nueva debe quedar en la biblioteca. B) la rocola libre (nada suena): se cierra la ventana a media copia y el
+# latido la reescanea solo cuando esta libre.
+if [[ " $partes " == *" escanea "* ]]; then
+  echo "== escanea (la rocola entera: copiar musica con algo sonando, en la cola y con creditos; el reescaneo no pierde nada; y con la rocola libre)"
+  D0=${D0:-/root/rocola-trabajo/obra49-AR/w/datos0}
+  if [ ! -d "$D0/musica" ]; then DATOS0="$D0" bash "$G/../apagones/datos.sh" "$DATOS0" > "$W/datos0.txt" 2>&1 || { cat "$W/datos0.txt"; echo "MAL   no se pudo armar los datos de partida"; mal=$((mal + 1)); }; fi
+  A=$W/../alsa; mkdir -p "$A"
+  if [ ! -f "$A/libasound_module_pcm_reloj.so" ] || [ "$XP/Pruebas/Windows/alsa/reloj.c" -nt "$A/libasound_module_pcm_reloj.so" ]; then
+    gcc -shared -fPIC -DPIC -O2 -o "$A/libasound_module_pcm_reloj.so" "$XP/Pruebas/Windows/alsa/reloj.c" -lasound || mal=$((mal + 1)); fi
+  # abre_sonando NOMBRE DATOS "PULSA" SEGUNDOS ESTADO [VAR=valor...]: como abre() pero con la tarjeta con reloj y los volcados de estado ROCOLA_ESTADO_EN
+  abre_sonando() {
+    local n="$1" d="$2" pulsa="$3" seg="$4" est="$5"; shift 5
+    local o="$W/$n"; mkdir -p "$o/run"
+    cat > "$o/alsa.conf" <<EOC
+pcm_type.reloj { lib "$A/libasound_module_pcm_reloj.so" }
+pcm.reloj { type reloj  file "$o/sonado.raw"  registro "$o/registro.txt" }
+EOC
+    local e="" x; IFS=',' read -ra L <<< "$est"; for x in "${L[@]}"; do [ -z "$x" ] && continue; e="$e,${x%%:*}:$o/estado-${x#*:}.txt"; done; e="${e#,}"
+    ( cd "$d" && exec env ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf ROCOLA_PANTALLA=fuera:1024x768 \
+        ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA_SALE=0 ROCOLA_ESTADO_EN="$e" ROCOLA_OS=archivos "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
+    local p=$!
+    sleep "$seg"; kill -TERM $p 2>/dev/null
+    ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
+    wait $p; echo $? > "$o/salio"; kill $v 2>/dev/null; wait $v 2>/dev/null
+    [ -f "$o/sonado.raw" ] && python3 "$XP/Pruebas/RocolaOs/spotify-xp/frecuencias.py" "$o/sonado.raw" "$([ -f "$o/registro.txt" ] && echo "$o/registro.txt" || echo 44100)" > "$o/frec.txt"
+    return 0
+  }
+  val() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1; }
+  PIDE="7:67,7.4:67,7.8:67,8.2:67,9:13,10.5:13,11.5:40,12:13,13:40,13.5:13"
+  nueva() { local d="$W/datos-$1" u="$W/usb-$1"; rm -rf "$d" "$u"; mkdir -p "$d" "$u/Nuevos Cantantes"; cp -r "$D0"/. "$d"/; rm -f "$d"/rocola_estado.txt*
+    cp "$D0/musica/Los Ejemplos/Disco Uno/01 Cancion 1.mp3" "$u/Nuevos Cantantes/01 Nueva Uno.mp3"; cp "$D0/musica/Los Ejemplos/Disco Uno/02 Cancion 2.mp3" "$u/Nuevos Cantantes/02 Nueva Dos.mp3"; }
+  # A) ocupada
+  nueva escanea; d="$W/datos-escanea"; u="$W/usb-escanea"
+  P="$PIDE,16:17+114,18:toca:UnicaLugares,18.5:40,18.7:40,19.5:13,21:13,23:toca:Unica:Copiar a la música de la rocola,25:toca:ConfirmaSi,30:toca:UnicaListo"
+  abre_sonando escanea "$d" "$P" 38 "15:a,36:b" ROCOLA_ARCHIVOS_USB="$u"
+  o="$W/escanea"; b="$d/rocola_os_bitacora.txt"
+  si "A) sale con 0" test "$(cat $o/salio)" = 0
+  si "A) antes: 13 creditos, la 1 sonando y la 2 y la 3 en la cola" bash -c "[ '$(val $o/estado-a.txt creditos)' = 13 ] && [[ '$(val $o/estado-a.txt suena)' == *'Cancion 1'* ]] && [[ '$(val $o/estado-a.txt cola)' == 2*'Cancion 2'*'Cancion 3'* ]]"
+  si "A) se copio la musica nueva (2 canciones) a la musica de la rocola" bash -c "[ -f '$d/musica/Nuevos Cantantes/01 Nueva Uno.mp3' ] && [ -f '$d/musica/Nuevos Cantantes/02 Nueva Dos.mp3' ]"
+  si "A) la bitacora dice que se reescaneo al cerrar la ventana" grep -qF "biblioteca al dia con la musica copiada (al cerrar la ventana)" "$b"
+  si "A) despues: los mismos creditos" test "$(val $o/estado-b.txt creditos)" = "$(val $o/estado-a.txt creditos)"
+  si "A) despues: sigue sonando la misma" test "$(val $o/estado-b.txt suena)" = "$(val $o/estado-a.txt suena)"
+  si "A) despues: la misma cola, las mismas 2 en el mismo orden" test "$(val $o/estado-b.txt cola)" = "$(val $o/estado-a.txt cola)"
+  si "A) la que sonaba NO se corto ni volvio a empezar (440 Hz unos 15 s una sola vez y 470 Hz despues)" bash -c "x=\$(awk '\$3>=434 && \$3<=446 {s+=\$2-\$1} END {printf \"%.1f\", s+0}' '$o/frec.txt'); y=\$(awk '\$3>=464 && \$3<=476 {s+=\$2-\$1} END {printf \"%.1f\", s+0}' '$o/frec.txt'); awk -v x=\$x -v y=\$y 'BEGIN {exit !(x>=13.5 && x<=16 && y>=5)}'"
+  si "A) la biblioteca ya tiene la musica nueva (la lista del cache)" bash -c "grep -rqF 'Nueva Uno' '$d' --include='rocola_biblioteca*'"
+  # B) libre
+  nueva libre; d="$W/datos-libre"; u="$W/usb-libre"
+  P="4:17+114,6:toca:UnicaLugares,6.5:40,6.7:40,7.5:13,9:13,11:toca:Unica:Copiar a la música de la rocola,13:toca:ConfirmaSi,14.5:toca:UnicaListo"
+  abre_sonando libre "$d" "$P" 40 "3:a,38:b" ROCOLA_ARCHIVOS_USB="$u" ROCOLA_ARCHIVOS_MUSICA_PAUSA=6000
+  o="$W/libre"; b="$d/rocola_os_bitacora.txt"
+  si "B) sale con 0" test "$(cat $o/salio)" = 0
+  si "B) la copia termino (2 canciones) con la ventana ya cerrada" bash -c "[ -f '$d/musica/Nuevos Cantantes/01 Nueva Uno.mp3' ] && [ -f '$d/musica/Nuevos Cantantes/02 Nueva Dos.mp3' ] && [ -z \"\$(find '$d/musica' -name '*.parte')\" ]"
+  si "B) la rocola libre reescaneo sola (bitacora)" grep -qF "biblioteca al dia con la musica copiada (rocola libre)" "$b"
+  si "B) sin creditos, cola ni nada sonando antes y despues" bash -c "[ '$(val $o/estado-b.txt creditos)' = '$(val $o/estado-a.txt creditos)' ] && [ '$(val $o/estado-b.txt cola)' = '$(val $o/estado-a.txt cola)' ]"
 fi
 
 # ------------------------------------------------------------------ sin ROCOLA_OS: nada
