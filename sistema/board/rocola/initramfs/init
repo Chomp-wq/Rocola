@@ -294,10 +294,14 @@ if [ -f "/disco$OS/datos.img" ]; then
 				echo "Rocola OS: reparando lo aprendido (datos.img)..."
 				/bin/e2fsck -fy /dev/loop1 >/dev/null 2>&1; r=$?
 			fi
-			[ $r -ge 1 ] && apunta "datos.img: revisado al prender tras un corte (e2fsck devolvio $r)"
+			# (lo de siempre tras un apagon, aplicar el diario, devuelve 1: se apunta DENTRO, en rocola_actualizaciones.txt, sin escribir en el
+			# NTFS; solo una reparacion de verdad, 4 o mas, va tambien a sistema.txt)
+			[ $r -ge 4 ] && apunta "datos.img: e2fsck tuvo que repararlo (devolvio $r)"
 		fi
-		mount -t ext4 -o $DATOS_OPC /dev/loop1 /raiz/rocola/datos 2>/dev/null \
-			|| { losetup -d /dev/loop1; apunta "no se pudo montar datos.img: la rocola arranca sin lo aprendido"; }
+		if mount -t ext4 -o $DATOS_OPC /dev/loop1 /raiz/rocola/datos 2>/dev/null; then
+			[ "${r:-0}" -ge 1 ] && printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "lo aprendido (datos.img) revisado al prender tras un corte: e2fsck devolvio $r" >> /raiz/rocola/datos/rocola_actualizaciones.txt
+		else losetup -d /dev/loop1; apunta "no se pudo montar datos.img: la rocola arranca sin lo aprendido"
+		fi
 	else apunta "no se pudo montar datos.img: la rocola arranca sin lo aprendido"
 	fi
 	# solo con la vieja montada y sana (montar ya aplico su diario): se copia de ahi
