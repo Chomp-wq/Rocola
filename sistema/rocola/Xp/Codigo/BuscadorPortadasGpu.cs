@@ -537,7 +537,7 @@ namespace Rocola
                 fnMarca = Letra(11f * s, 9f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
                 fnAyuda = Letra(15f * s, 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
                 fnVacio = Letra(16f * s, 11f, false, true);   // EN LINUX: FontStyle.Italic (negrita, cursiva)
-                fnIniciales = Letra(30f * s, 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
+                fnIniciales = Letra(30f * s, 11f, true, false); RocolaOsLetraGrande(s);   // ROCOLA OS g900: (XP) fnIniciales = Letra(30f * s, 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva) — las letras de las tarjetas del buscador, mas grandes (RocolaOs/RocolaOs.BuscadorLetraGrande.cs)
                 fnS = s;
             }
             private static Rocola.Nativo.Letra Letra(float px, float minimo, bool negrita, bool cursiva)   // EN LINUX: una Letra (Nativo/Letras.cs); el FontStyle de XP en negrita y cursiva (aqui no se pide subrayada)
@@ -1204,7 +1204,7 @@ namespace Rocola
                 if (tw < 8) return falta;
 
                 string tipo, titulo, sub; Color ctipo;
-                DatosCarta(it, out tipo, out ctipo, out titulo, out sub);
+                DatosCarta(it, out tipo, out ctipo, out titulo, out sub); RocolaOsArtistaLetras(it);   // ROCOLA OS g902: (XP) DatosCarta(it, out tipo, out ctipo, out titulo, out sub); — la tarjeta de un artista, con letras mas grandes (RocolaOs/RocolaOs.BuscadorLetraGrande.cs)
                 int posCola = (GetQueuePos != null) ? GetQueuePos(it) : 0;
                 bool suena = (GetSonando != null) && GetSonando(it);
                 int gap = Math.Max(2, Px(4, s));
@@ -1232,7 +1232,7 @@ namespace Rocola
                     if (suena) mx = Marca(g, suave, ajuste, copia, medio, "\u25ba SONANDO", SonAmbar, mx, y, hMarca, tx + tw);   // EN LINUX: con el estado del lienzo
                     if (posCola > 0) Marca(g, suave, ajuste, copia, medio, "EN COLA " + posCola, ColaVerde, mx, y, hMarca, tx + tw);   // EN LINUX: con el estado del lienzo
                 }
-                return falta;
+                RocolaOsArtistaVuelve(); return falta;   // ROCOLA OS g903: (XP) return falta; — vuelven las letras de siempre tras la tarjeta de un artista (RocolaOs/RocolaOs.BuscadorLetraGrande.cs)
             }
             private void DatosCarta(SearchItem it, out string tipo, out Color ctipo, out string titulo, out string sub)
             {
@@ -1245,7 +1245,7 @@ namespace Rocola
                         for (int k = 0; k < it.Albums.Count; k++)
                             if (it.Albums[k] != null) { discos++; canciones += it.Albums[k].Tracks.Count; }
                     if (discos == 0 && it.AlbumRef != null) { discos = 1; canciones = it.AlbumRef.Tracks.Count; }
-                    if (discos > 0) sub = discos + (discos == 1 ? " disco" : " discos") + (canciones > 0 ? " \u00b7 " + canciones + (canciones == 1 ? " canci\u00f3n" : " canciones") : "");
+                    if (discos > 0 && !RocolaOsSinCuenta()) sub = discos + (discos == 1 ? " disco" : " discos") + (canciones > 0 ? " \u00b7 " + canciones + (canciones == 1 ? " canci\u00f3n" : " canciones") : "");   // ROCOLA OS g901: (XP) if (discos > 0) sub = discos + (discos == 1 ? " disco" : " discos") + (canciones > 0 ? " \u00b7 " + canciones + (canciones == 1 ? " canci\u00f3n" : " canciones") : ""); — el artista ya no dice cuantos discos y canciones tiene (RocolaOs/RocolaOs.BuscadorLetraGrande.cs)
                 }
                 else if (it.Kind == 1)
                 {
