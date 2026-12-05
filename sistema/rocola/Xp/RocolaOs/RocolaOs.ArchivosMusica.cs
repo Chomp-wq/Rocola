@@ -85,6 +85,7 @@ namespace Rocola
         // arrancar, lo que diga se quita (solo un archivo que acabe en «.rocolaos.parte»; si el disco de la musica aun no esta, se espera al siguiente arranque).
         // Asi no hace falta recorrer toda la musica para buscarlos.
         internal static string Diario { get { return Path.Combine(Form1.CarpetaDatos, "rocola_musica_parte.txt"); } }
+        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "sync")] private static extern void SyncLibc();
         internal static void ApuntaParte(string parte) { try { File.WriteAllText(Diario, parte + "\n"); } catch { } }
         internal static void OlvidaParte() { try { File.Delete(Diario); } catch { } }
         internal static void QuitaPartesViejasDeFondo()
@@ -98,8 +99,14 @@ namespace Rocola
             {
                 string d = Diario;
                 if (!File.Exists(d)) return;
+                // la regla de la 49: nunca se escribe en un NTFS marcado «sin revisar» (un apagon lo dejo sucio): ni siquiera para borrar; el diario espera a un arranque limpio
+                if (File.Exists(RocolaOs.Run("rocola-disco-revisar")))
+                {
+                    RocolaOs.Apunta(RocolaOsArchivos.Nombre, "el disco de la musica esta «sin revisar»: no se quita el «.parte» de una copia cortada hasta que se revise (queda anotado)");
+                    return;
+                }
                 string[] ls = File.ReadAllLines(d);
-                bool todo = true;
+                bool todo = true, quito = false;
                 for (int i = 0; i < ls.Length; i++)
                 {
                     string r = ls[i].Trim();
@@ -109,11 +116,13 @@ namespace Rocola
                     try
                     {
                         bool habia = File.Exists(r); File.Delete(r);   // (File.Delete borra un enlace, no a donde apunta)
+                        if (habia) quito = true;
                         if (habia) RocolaOs.Apunta(RocolaOsArchivos.Nombre, "quitado el «.parte» que dejo una copia cortada: " + Path.GetFileName(r));
                     }
                     catch { todo = false; }
                 }
-                if (todo) File.Delete(d);
+                if (quito) { try { SyncLibc(); } catch { } }   // (lo borrado va al disco: ntfs3 marca el NTFS «sucio» al borrar y lo limpia con un sync)
+                if (todo) { File.Delete(d); if (quito) { try { SyncLibc(); } catch { } } }
             }
             catch { }
         }

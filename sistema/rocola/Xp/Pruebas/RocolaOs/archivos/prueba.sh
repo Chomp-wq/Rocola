@@ -239,6 +239,10 @@ EOC
   P="4:17+114,6:toca:UnicaLugares,6.5:40,6.7:40,7.5:13,11:toca:Unica:Copiar a la música de la rocola,13:toca:ConfirmaSi,15:toca:UnicaListo"
   SENAL=KILL abre_sonando parte1 "$d" "$P" 20 "3:a" ROCOLA_ARCHIVOS_USB="$u" ROCOLA_ARCHIVOS_MUSICA_PAUSA=3000
   si "C) el corte dejo un «.parte» y su diario (asi se comprueba que despues se quita)" bash -c "[ -n \"\$(find '$d/musica' -name '*.parte')\" ] && [ -s '$d/rocola_musica_parte.txt' ]"
+  # D) con el disco «sin revisar» (/run/rocola-disco-revisar) NO se borra nada: el .parte y el diario esperan a un arranque limpio
+  mkdir -p "$W/parte3/run"; : > "$W/parte3/run/rocola-disco-revisar"
+  abre_sonando parte3 "$d" "" 10 "3:a" ROCOLA_ARCHIVOS_USB="$u"
+  si "D) con el disco «sin revisar» el .parte y el diario SE QUEDAN (no se escribe en un NTFS marcado) y la bitacora lo dice" bash -c "[ -n \"\$(find '$d/musica' -name '*.parte')\" ] && [ -s '$d/rocola_musica_parte.txt' ] && grep -qF 'sin revisar»: no se quita el «.parte»' '$d/rocola_os_bitacora.txt'"
   abre_sonando parte2 "$d" "" 10 "3:a" ROCOLA_ARCHIVOS_USB="$u"
   si "C) al arrancar de nuevo se quito el «.parte» y el diario (y lo bueno de la copia sigue)" bash -c "[ -z \"\$(find '$d/musica' -name '*.parte')\" ] && [ ! -e '$d/rocola_musica_parte.txt' ] && grep -qF 'quitado el «.parte» que dejo una copia cortada' '$d/rocola_os_bitacora.txt'"
 fi
