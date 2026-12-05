@@ -31,6 +31,13 @@ BITACORA=$DATOS/rocola_actualizaciones.txt
 ESTADO=$RUN/rocola-actualiza.txt
 TMP=$RUN/rocola-actualiza.d
 estado() { echo "$(date '+%H:%M') $*" > "$ESTADO"; }
+# (5-12-2026) el espacio de Rocola OS: lo aprendido montado aparte (datos.img por loop) de 4 GB o mas (initramfs/init). ROCOLA_ESPACIO=1|0: pruebas
+espacio_propio() {
+	case "$ROCOLA_ESPACIO" in 1) return 0 ;; 0) return 1 ;; esac
+	awk -v m="$DATOS" '$2 == m {print $1}' /proc/mounts 2>/dev/null | grep -q '^/dev/loop' || return 1
+	_t=$(df -Pk "$DATOS" 2>/dev/null | awk 'NR == 2 {print $2}')
+	[ "${_t:-0}" -ge 4000000 ] 2>/dev/null
+}
 apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; }
 # una sola a la vez (7-11-2026: un cerrojo de mas de 2 horas es de una busqueda que se mato a la fuerza: se quita; si no, ya no se buscaba
 # hasta reiniciar)
@@ -135,7 +142,11 @@ if [ -f "$OS/arranque.cfg" ]; then
 			dice="$dice; sistema $n: no hay sitio en el disco (hacen falta 1,4 GB)"
 		else
 			estado "bajando el sistema $n..."
-			B=$OS/$otro/descarga; rm -rf "$B"; mkdir -p "$B"
+			# (5-12-2026) con el espacio de Rocola OS (datos.img de 4 GB o mas: initramfs/init) se baja y se comprueba DENTRO de el; en el
+			# disco de la musica solo se escribe al final, unos segundos, y enseguida sync (asi un apagon a media descarga ya no lo deja
+			# marcado «sin revisar»: ntfs3 lo marca mientras crea o agranda archivos y lo limpia con el sync)
+			if espacio_propio; then B=$DATOS/grande/descarga-sistema; else B=$OS/$otro/descarga; fi
+			rm -rf "$B"; mkdir -p "$B"
 			ok=1
 			for a in sistema.img.gz bzImage initrd.gz sha256.txt; do i=$(archivo "sistema-$n" $a); [ -n "$i" ] && baja "$i" "$B/$a" || { ok=; break; }; done
 			if [ -n "$ok" ] && comprueba "$B" sistema.img.gz bzImage initrd.gz; then
@@ -151,15 +162,15 @@ if [ -f "$OS/arranque.cfg" ]; then
 					printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$otro" "$slot" > "$OS/arranque.cfg.nuevo" && mv -f "$OS/arranque.cfg.nuevo" "$OS/arranque.cfg"
 					sync
 					touch "$RUN/rocola-reinicio-sistema"
-					printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"
+					printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"; sync
 					apunta "Bajado el sistema $n: entra al siguiente encendido (o con «reiniciar el equipo ya» desde casa)"
 					dice="$dice; sistema $n listo (entra al siguiente encendido)"
 				else
-					rm -f "$OS/$otro/sistema.img.nuevo"; rm -rf "$B"
+					rm -f "$OS/$otro/sistema.img.nuevo"; rm -rf "$B"; sync
 					dice="$dice; no se pudo preparar el sistema $n (¿sitio en el disco?)"
 				fi
 			else
-				rm -rf "$B"
+				rm -rf "$B"; sync
 				dice="$dice; no se pudo bajar el sistema $n (se reintenta en una hora)"
 			fi
 		fi

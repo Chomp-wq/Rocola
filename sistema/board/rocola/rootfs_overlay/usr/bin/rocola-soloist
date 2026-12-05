@@ -51,6 +51,18 @@ BITACORA=$XPD/rocola_soloist.txt
 LLAVE=$XPD/rocola_spotify_llave.txt
 APIF=$XPD/rocola_spotify_api.txt
 SDATOS=${ROCOLA_SOLOIST_DATOS:-$XPD/soloist}
+# (5-12-2026) EL ESPACIO DE ROCOLA OS (initramfs/init: datos.img agrandado una vez a unos 20 GB, reservado y escrito entero): con el, el
+# programa de Spotify que se baja va DENTRO (/rocola/datos/grande/soloist: el arranque mudo ahi el de \rocola-os\soloist), nunca suelto en el
+# disco de la musica (crear o borrar ahi lo marca «sin revisar» hasta el siguiente sync; un apagon en ese rato lo deja marcado). Sin el
+# (datos.img de menos de 4 GB), lo de antes. (ROCOLA_ESPACIO=1|0: para las pruebas)
+espacio_propio() {
+	case "$ROCOLA_ESPACIO" in 1) return 0 ;; 0) return 1 ;; esac
+	# (montada aparte: el archivo datos.img por loop; una carpeta suelta, como en las pruebas, no cuenta)
+	awk -v m="${XPD%/*}" '$2 == m {print $1}' /proc/mounts 2>/dev/null | grep -q '^/dev/loop' || return 1
+	_t=$(df -Pk "${XPD%/*}" 2>/dev/null | awk 'NR == 2 {print $2}')
+	[ "${_t:-0}" -ge 4000000 ] 2>/dev/null
+}
+if espacio_propio; then SDISCO=${XPD%/*}/grande/soloist; else SDISCO=$DISCO/rocola-os/soloist; fi
 CACHE=$AQUI/cache
 PULSO=${ROCOLA_PULSO_DIR:-/usr/lib/rocola-pulso}
 URL=${SOLOIST_URL:-https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz}
@@ -209,14 +221,15 @@ importa_llaves() {
 # ---------------- el programa de Soloist ----------------
 # el disco de la rocola, con escritura (y no marcado «sin revisar» por un apagon: ahi no se escribe nada nuevo, como rocola-actualiza)
 disco_escribible() {
+	espacio_propio && return 0   # (dentro del espacio de Rocola OS: no toca el NTFS)
 	[ -d "$DISCO/rocola-os" ] && [ ! -f "$RUN/rocola-disco-revisar" ] || return 1
 	awk -v m="$DISCO" '$2 == m {print $4}' /proc/mounts 2>/dev/null | grep -q '^rw'
 }
 libre_kb() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 {print $4}'; }
 # donde se guarda lo que se baja: el disco de la rocola si hay sitio; si no, los datos
 dir_para_bajar() {
-	if disco_escribible && mkdir -p "$DISCO/rocola-os/soloist" 2>/dev/null && [ "$(libre_kb "$DISCO/rocola-os/soloist")" -ge "$MIN_DISCO" ] 2>/dev/null; then
-		echo "$DISCO/rocola-os/soloist"; return 0
+	if disco_escribible && mkdir -p "$SDISCO" 2>/dev/null && [ "$(libre_kb "$SDISCO")" -ge "$MIN_DISCO" ] 2>/dev/null; then
+		echo "$SDISCO"; return 0
 	fi
 	if mkdir -p "$XPD/soloist-programa" 2>/dev/null && [ "$(libre_kb "$XPD/soloist-programa")" -ge "$MIN_DATOS" ] 2>/dev/null; then
 		echo "$XPD/soloist-programa"; return 0
@@ -236,13 +249,13 @@ dias_anterior() {
 # entre esos dos «mv».
 tar_actual() {
 	mejor=; mf=0
-	for d in "$DISCO/rocola-os/soloist" "$XPD/soloist-programa"; do
+	for d in "$SDISCO" "$XPD/soloist-programa"; do
 		[ -s "$d/soloist.tar.gz" ] || continue
 		t=$(date -r "$d/soloist.tar.gz" +%s 2>/dev/null || echo 0)
 		[ -z "$mejor" ] || [ "$t" -gt "$mf" ] && { mejor=$d/soloist.tar.gz; mf=$t; }
 	done
 	if [ -z "$mejor" ]; then
-		for d in "$DISCO/rocola-os/soloist" "$XPD/soloist-programa"; do
+		for d in "$SDISCO" "$XPD/soloist-programa"; do
 			[ -s "$d/soloist.anterior.tar.gz" ] || continue
 			da=$(dias_anterior "$d"); [ -n "$da" ] && [ "$da" -lt 0 ] && continue
 			t=$(date -r "$d/soloist.anterior.tar.gz" +%s 2>/dev/null || echo 0)

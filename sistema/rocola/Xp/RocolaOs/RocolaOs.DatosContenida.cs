@@ -82,13 +82,26 @@ namespace Rocola
                 if (ahora - unicaDiscoMirado >= 2000) { unicaDiscoMirado = ahora; unicaDiscoMarca = File.Exists(RocolaOs.Run("rocola-disco-revisar")); }
             }
             catch { }
+            bool espacio = EspacioPropio();
             if (unicaDiscoMarca)
             {
                 luz = UnicaLuz.Mal;
+                // (5-12-2026) con el espacio de Rocola OS la rocola sigue igual con el disco marcado (todo lo escribe dentro de su archivo,
+                // ya reservado): la marca solo detiene las actualizaciones del sistema, que crean archivos nuevos en el disco
+                if (espacio) return "Disco de la música: marcado por un apagón. La rocola sigue igual; solo espera para actualizarse. Para quitar la marca, prende una vez en Windows XP y no toques nada mientras lo revisa.";
                 return "Disco: necesita la revisión de Windows XP (un apagón lo dejó marcado). Prende una vez en Windows XP y no toques nada mientras lo revisa.";
             }
             luz = UnicaLuz.Bien;
-            return "Disco: sin avisos.";
+            return espacio ? "Disco de la música: solo se lee. Rocola OS escribe en su espacio propio." : "Disco: sin avisos.";
+        }
+        // (5-12-2026) EL ESPACIO DE ROCOLA OS (initramfs/init): lo aprendido (datos.img) agrandado una vez a unos 20 GB, reservado y escrito
+        // entero dentro del disco de la musica; con el, nada mas se escribe suelto en ese disco y un apagon ya no lo deja marcado. Se reconoce
+        // por su tamano: 4 GB o mas (la datos.img de antes media 512 MB).
+        internal const long EspacioPropioBytes = 4000000L * 1024;
+        private static bool EspacioPropio()
+        {
+            long total, libre;
+            return DatosGrandes.Ocupacion(out total, out libre) && total >= EspacioPropioBytes;
         }
         // Lo aprendido (la carpeta de datos, datos.img): cuanto lleva. Ambar desde el 85 %, rojo desde el 95 %.
         private static string UnicaEstadoAprendido(out UnicaLuz luz)
@@ -98,8 +111,11 @@ namespace Rocola
             long usado = Math.Max(0, total - libre);
             int p = (int)Math.Round(usado * 100.0 / total);   // (el mismo numero que se lee decide el color)
             luz = p >= 95 ? UnicaLuz.Mal : p >= 85 ? UnicaLuz.Aviso : UnicaLuz.Bien;
+            if (total >= EspacioPropioBytes)
+                return "Espacio de Rocola OS: " + p.ToString(CultureInfo.InvariantCulture) + " % lleno (" + GbUno(usado) + " de " + GbUno(total) + " GB).";
             return "Lo aprendido: " + p.ToString(CultureInfo.InvariantCulture) + " % lleno (" + (usado / 1048576).ToString(CultureInfo.InvariantCulture) + " de "
                 + (total / 1048576).ToString(CultureInfo.InvariantCulture) + " MB).";
         }
+        private static string GbUno(long bytes) { return (bytes / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ','); }
     }
 }

@@ -130,8 +130,18 @@ namespace Rocola
         private static void UnicaLuzPrueba()
         {
             string t; Form1.UnicaLuz l;
+            Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "500:100"); DatosGrandes.ReiniciaOcupacion();   // (la datos.img de 512 MB)
             t = Form1.RocolaOsPruebaEstadoDisco(out l);
             Si("Estado, con la marca: el disco sale en rojo y dice que hacer (" + t + ")", l == Form1.UnicaLuz.Mal && t.Contains("revisión de Windows XP") && t.Contains("no toques nada"));
+            // (5-12-2026) con el espacio de Rocola OS (datos.img de 4 GB o mas): la rocola sigue igual con el disco marcado; sin marca, el disco solo se lee
+            Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "20000:5000"); DatosGrandes.ReiniciaOcupacion();
+            t = Form1.RocolaOsPruebaEstadoDisco(out l);
+            Si("Estado, con el espacio y la marca: rojo, dice que la rocola sigue igual y como quitar la marca (" + t + ")", l == Form1.UnicaLuz.Mal && t.Contains("sigue igual") && t.Contains("no toques nada"));
+            t = Form1.RocolaOsPruebaEstadoAprendido(out l);
+            Si("Estado, el espacio al 25 %: verde, en GB (" + t + ")", l == Form1.UnicaLuz.Bien && t == "Espacio de Rocola OS: 25 % lleno (4,9 de 19,5 GB).");
+            Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "20000:17500"); DatosGrandes.ReiniciaOcupacion();
+            t = Form1.RocolaOsPruebaEstadoAprendido(out l);
+            Si("  el espacio al 88 %: ambar (" + t + ")", l == Form1.UnicaLuz.Aviso && t.StartsWith("Espacio de Rocola OS: 88 % lleno"));
             Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "500:450");
             DatosGrandes.ReiniciaOcupacion();
             t = Form1.RocolaOsPruebaEstadoAprendido(out l);
@@ -152,6 +162,14 @@ namespace Rocola
             Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "500:490");
             string t2 = Form1.RocolaOsPruebaEstadoAprendido(out l);
             Si("  la medida se guarda (no se vuelve a leer antes de 5 s)", t2 == t);
+            string marca = RocolaOs.Run("rocola-disco-revisar");
+            try { File.Delete(marca); } catch { }
+            Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "20000:5000"); DatosGrandes.ReiniciaOcupacion();
+            t = Form1.RocolaOsPruebaEstadoDisco(out l, true);
+            Si("Estado, con el espacio y sin la marca: verde, el disco solo se lee (" + t + ")", l == Form1.UnicaLuz.Bien && t.Contains("solo se lee"));
+            Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "500:100"); DatosGrandes.ReiniciaOcupacion();
+            t = Form1.RocolaOsPruebaEstadoDisco(out l, true);
+            Si("Estado, sin el espacio y sin la marca: «Disco: sin avisos.» (" + t + ")", l == Form1.UnicaLuz.Bien && t == "Disco: sin avisos.");
         }
 
         private static int CuentaCopias(string resp)
@@ -202,6 +220,7 @@ namespace Rocola
         internal static string RocolaOsPruebaCarpetaMiniaturas() { return CarpetaMiniaturas(); }
         internal static void RocolaOsPruebaSaveThumb(SKBitmap b, string ruta) { SaveThumb(b, ruta); }
         internal static string RocolaOsPruebaEstadoDisco(out UnicaLuz l) { return UnicaEstadoDisco(out l); }
+        internal static string RocolaOsPruebaEstadoDisco(out UnicaLuz l, bool remira) { if (remira) unicaDiscoMirado = long.MinValue / 2; return UnicaEstadoDisco(out l); }
         internal static string RocolaOsPruebaEstadoAprendido(out UnicaLuz l) { return UnicaEstadoAprendido(out l); }
     }
 }
