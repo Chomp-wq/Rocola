@@ -49,6 +49,7 @@ case "$1" in
 		if ! "$DATE" -s "$f $h:00" >/dev/null 2>&1; then mal "no se pudo poner la hora del sistema"; fi
 		"$HWCLOCK" -w -l 2>/dev/null
 		printf '%s %s\n' "$f" "$h" > "$RUN/rocola-hora-mano"
+		rm -f "$RUN/rocola-hora"   # (revision 51, G7) la hora ya no es «de internet»: S99rocola y rocola-actualiza vuelven a intentarlo y la corrigen solos
 		echo "bien: la hora quedo en $f $h"
 		exit 0 ;;
 	*) uso ;;

@@ -45,11 +45,12 @@ si "sh -n (BusyBox ash) del guion" busybox ash -n "$HORA"
 si "no usa stat ni bashismos ([[ ]], local, arreglos)" bash -c "! grep -nE '\\bstat\\b|\\[\\[|^[[:space:]]*local |\\\$\\{[a-z]+\\[' '$HORA'"
 
 echo "== poner: lo que SI vale"
+touch "$W/run/rocola-hora"   # (revision 51, G7) la de internet de antes se quita al poner la hora a mano
 hora poner 2026-12-05 21:40
 si "2026-12-05 21:40: sale con 0 y dice «bien»" bash -c "[ $(rc) = 0 ] && grep -q '^bien: la hora quedo en 2026-12-05 21:40' '$W/sale'"
 si "puso el reloj UNA vez, con la hora local y los segundos en 00" bash -c "[ $(llamadas date) = 1 ] && grep -qx 'date: -s 2026-12-05 21:40:00' '$W/log'"
 si "y lo guardo en el reloj de la placa en hora local (hwclock -w -l, como S99rocola)" bash -c "grep -qx 'hwclock: -w -l' '$W/log'"
-si "deja la marca de «a mano» con lo que se puso, y no toca la de internet" bash -c "[ \"\$(cat '$W/run/rocola-hora-mano')\" = '2026-12-05 21:40' ] && [ ! -e '$W/run/rocola-hora' ]"
+si "deja la marca de «a mano» con lo que se puso y QUITA la de internet (la hora se corrige sola cuando llegue)" bash -c "[ \"\$(cat '$W/run/rocola-hora-mano')\" = '2026-12-05 21:40' ] && [ ! -e '$W/run/rocola-hora' ]"
 hora poner 2028-02-29 00:00
 si "29 de febrero de 2028 (bisiesto), a las 00:00: vale (los ceros del octal no estorban)" bash -c "[ $(rc) = 0 ] && grep -qx 'date: -s 2028-02-29 00:00:00' '$W/log'"
 hora poner 2026-08-09 08:09

@@ -151,12 +151,16 @@ DE=$D.crece.txt   # linea 1: intentos que empezaron y no acabaron bien; linea 2:
 SISV=$(cat /raiz/etc/rocola-sistema-version 2>/dev/null)
 # lo que dejo un apagon: entre los dos cambios de nombre falta datos.img y la nueva (datos.img.crece) ya estaba comprobada (el primer cambio
 # de nombre solo se hace despues); antes de ellos, datos.img.crece esta a medias y se quita (se vuelve a intentar)
+# (revision 51, G3) el NTFS «sin revisar» (montado con force, o sucio al montar: lo mismo que S99rocola apunta en /run/rocola-disco-revisar): aqui NO se crea,
+# agranda ni borra nada en el, salvo el rescate de datos.img de abajo (sin el la rocola no tendria lo aprendido)
+sucio() { [ -n "$FORZADO" ] || [ "$(sed -n 6p "/proc/fs/ntfs3/${encontrado##*/}/volinfo" 2>/dev/null)" = dirty ]; }
 recoge_datos() {
 	if [ ! -f "$D" ] && [ -f "$D.respaldo" ]; then
 		if [ -f "$D.crece" ]; then mv -f "$D.crece" "$D" && apunta "datos.img: un corte entre los dos cambios de nombre; se pone la agrandada (ya comprobada)"
 		else mv -f "$D.respaldo" "$D" && apunta "datos.img: faltaba; se vuelve al respaldo (datos.img.respaldo)"; fi
 	fi
-	if [ -f "$D" ] && [ -f "$D.crece" ]; then rm -f "$D.crece"; apunta "datos.img: se quita una copia agrandada que quedo a medias (un corte)"; fi
+	# (borrar tambien marca el NTFS: con el disco sin revisar la copia a medias espera a un arranque limpio)
+	if [ -f "$D" ] && [ -f "$D.crece" ] && ! sucio; then rm -f "$D.crece"; apunta "datos.img: se quita una copia agrandada que quedo a medias (un corte)"; fi
 }
 datos_monta() { losetup /dev/loop1 "$D" && { mount -t ext4 -o $DATOS_OPC /dev/loop1 /raiz/rocola/datos && return 0; losetup -d /dev/loop1; }; return 1; }
 datos_apunta() {   # en las dos bitacoras: la del arranque (sistema.txt) y la de las actualizaciones (si lo aprendido esta montado)
@@ -165,6 +169,14 @@ datos_apunta() {   # en las dos bitacoras: la del arranque (sistema.txt) y la de
 	sync
 }
 crece_no() {   # no se agranda: el motivo se apunta una vez (no en cada arranque)
+	if sucio; then   # (revision 51, G3) con el NTFS sin revisar no se escribe en el: ni datos.img.crece.txt ni sistema.txt; el motivo va DENTRO (datos.img, ya montado)
+		[ "$(cat /raiz/rocola/datos/.crece_motivo_sucio 2>/dev/null)" = "$1" ] && return 0
+		grep -q " /raiz/rocola/datos " /proc/mounts || return 0
+		echo "$1" > /raiz/rocola/datos/.crece_motivo_sucio
+		printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "datos.img ($viejo MB) no se agranda: $1" >> /raiz/rocola/datos/rocola_actualizaciones.txt
+		sync
+		return 0
+	fi
 	[ "$(sed -n 2p "$DE" 2>/dev/null)" = "$1" ] && return 0
 	printf '%s\n%s\n%s\n' "$(sed -n 1p "$DE" 2>/dev/null)" "$1" "$(sed -n 3p "$DE" 2>/dev/null)" > "$DE"
 	datos_apunta "datos.img ($viejo MB) no se agranda: $1"
@@ -252,7 +264,7 @@ crece_hazlo() {   # 0 si quedo la nueva montada; si no, $por dice que paso y la 
 crece_datos() {
 	viejo=$(ls -ln "$D" 2>/dev/null | awk '{print int($5 / 1048576)}')
 	[ -n "$viejo" ] && [ "$viejo" -lt "$DATOS_MB" ] || return 0   # ya es grande: nada
-	if [ -n "$FORZADO" ] || [ "$(sed -n 6p "/proc/fs/ntfs3/${encontrado##*/}/volinfo" 2>/dev/null)" = dirty ]; then
+	if sucio; then
 		crece_no "el disco esta sin revisar (un apagon): primero hay que quitarle la marca"; return 0
 	fi
 	[ -f "$D.respaldo" ] && { crece_no "ya hay un datos.img.respaldo de otra vez: no se toca"; return 0; }

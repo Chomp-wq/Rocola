@@ -154,6 +154,51 @@ act bajar
 si "fase=error («no cuadran las sumas»), sin restos y sin tocar arranque.cfg" bash -c "[ '$(campo fase)' = error ] && grep -q '^error=Lo bajado no es el sistema 8 completo' '$W/run/rocola-actualiza-estado' && [ ! -e '$W/disco/rocola-os/b/descarga' ] && grep -q 'rocola_slot=a' '$W/disco/rocola-os/arranque.cfg'"
 mv "$W/gh/assets/204.bien" "$W/gh/assets/204"
 
+echo "== (revision 51) lo escrito en el NTFS se comprueba ANTES de cambiar arranque.cfg (G1), el disco que se marca a media copia (G2) y detener al preparar (G6)"
+# trucos: un cp y un zcat de mentira por delante en el PATH (dejan hacer lo suyo o fallan a proposito segun un archivo de la prueba)
+mkdir -p "$W/shim"
+cat > "$W/shim/cp" <<'EOF'
+#!/bin/sh
+[ -e "$ROCOLA_PRUEBA_RUN/cp-llena" ] && case "$2" in *bzImage.nuevo) head -c 3 "$1" > "$2"; exit 1 ;; esac
+/bin/cp "$@" || exit 1
+[ -e "$ROCOLA_PRUEBA_RUN/cp-corrompe" ] && case "$2" in *initrd.gz.nuevo) echo x >> "$2" ;; esac
+exit 0
+EOF
+cat > "$W/shim/zcat" <<'EOF'
+#!/bin/sh
+[ -e "$ROCOLA_PRUEBA_RUN/zcat-revisar" ] && : > "$ROCOLA_PRUEBA_RUN/rocola-disco-revisar"
+[ -e "$ROCOLA_PRUEBA_RUN/zcat-lento" ] && sleep 6
+if [ -e "$ROCOLA_PRUEBA_RUN/zcat-corta" ]; then gzip -dc "$1" | head -c 1000; else gzip -dc "$1"; fi
+EOF
+chmod +x "$W/shim/cp" "$W/shim/zcat"
+export ROCOLA_PRUEBA_RUN="$W/run"
+PATH_ANTES=$PATH
+actc() { PATH="$W/shim:$PATH_ANTES" act "$@"; }
+sin_restos() { [ ! -e "$W/disco/rocola-os/b/sistema.img" ] && [ ! -e "$W/disco/rocola-os/b/sistema.img.nuevo" ] && [ ! -e "$W/disco/rocola-os/b/bzImage.nuevo" ] && [ ! -e "$W/disco/rocola-os/b/initrd.gz.nuevo" ] && [ ! -e "$W/disco/rocola-os/probando" ] && [ ! -e "$W/disco/rocola-os/arranque.cfg.nuevo" ] && [ ! -e "$W/disco/rocola-os/b/descarga" ] && grep -q 'rocola_slot=a' "$W/disco/rocola-os/arranque.cfg" && [ "$(cat "$W/disco/rocola-os/arranque.cfg" | wc -l)" = 2 ] && [ ! -e "$W/run/rocola-reinicio-sistema" ]; }
+limpia; publica 8; : > "$W/run/cp-llena"; actc bajar
+si "G1: se llena el disco al copiar el nucleo: fase=error, arranque.cfg intacto, sin probando ni sistema.img ni provisionales" bash -c "[ '$(campo fase)' = error ] && grep -q '^error=No se pudo preparar el sistema 8' '$W/run/rocola-actualiza-estado'"
+si "G1: (lo mismo) sin restos y sin tocar nada del arranque" sin_restos
+limpia; publica 8; : > "$W/run/cp-corrompe"; actc bajar
+si "G1: lo copiado no cuadra con su sha256: fase=error y arranque.cfg intacto" bash -c "[ '$(campo fase)' = error ] && grep -q 'no cuadra con su suma' '$W/run/rocola-actualiza.txt'"
+si "G1: (lo mismo) sin restos" sin_restos
+limpia; publica 8; : > "$W/run/zcat-corta"; actc bajar
+si "G1: la imagen escrita mide menos que su ISIZE: fase=error y arranque.cfg intacto" bash -c "[ '$(campo fase)' = error ] && grep -q 'no mide lo que debe' '$W/run/rocola-actualiza.txt'"
+si "G1: (lo mismo) sin restos" sin_restos
+limpia; publica 8; actc bajar
+si "G1: sin trucos: lista, con sistema.img, bzImage e initrd.gz en su sitio, sin provisionales" bash -c "[ '$(campo fase)' = lista ] && [ -s '$W/disco/rocola-os/b/sistema.img' ] && [ -s '$W/disco/rocola-os/b/bzImage' ] && [ -s '$W/disco/rocola-os/b/initrd.gz' ] && [ ! -e '$W/disco/rocola-os/b/bzImage.nuevo' ] && grep -q 'rocola_slot=b' '$W/disco/rocola-os/arranque.cfg'"
+limpia; publica 8; : > "$W/run/zcat-revisar"; actc bajar
+si "G2: el disco se marca «sin revisar» despues de bajar y antes de escribir: fase=espera, no se toca arranque.cfg" bash -c "[ '$(campo fase)' = espera ] && grep -q 'sin revisar' '$W/run/rocola-actualiza-estado'"
+si "G2: (lo mismo) sin restos en el NTFS" sin_restos
+limpia; publica 8; : > "$W/run/zcat-lento"
+PATH="$W/shim:$PATH_ANTES" busybox ash "$ACT" bajar > "$W/sale" 2>&1 &
+BAJA=$!
+espera 20 bash -c "grep -q '^fase=preparando' '$W/run/rocola-actualiza-estado' 2>/dev/null"
+act detener
+wait $BAJA
+si "G6: «detener» al preparar: fase=detenido, sin restos, la version no es mala" bash -c "[ '$(campo fase)' = detenido ] && [ ! -e '$W/disco/rocola-os/sistema-malas' ]"
+si "G6: (lo mismo) sin restos y arranque.cfg intacto" sin_restos
+rm -f "$W/run/zcat-lento"
+
 echo "== el progreso de lo que se lee (descomprimir): el desplazamiento del archivo leido"
 f="$W/leido"; head -c 70000 /dev/urandom > "$f"
 tail -c +1 -f "$f" > /dev/null & TP=$!
