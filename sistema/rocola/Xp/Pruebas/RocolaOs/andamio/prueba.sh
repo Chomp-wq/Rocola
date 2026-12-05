@@ -12,7 +12,7 @@
 #          movido, uno que falta, una linea de antes que no es la de la base, la marca de otro id y un id repetido.
 # orden:   `rocola-xp --prueba-rocola-os` (RocolaOs/PruebaAndamio.cs), sin la rocola: lo que decide ROCOLA_OS sin la variable, con «0»,
 #          «1», una lista y un valor raro; y los ajustes de rocola_os.txt: lo de fabrica, lo que dice el archivo (la ultima de una
-#          repetida, uno que no vale), PonAjuste y la orden «ajuste» del buzon (AjusteDeFuera), las claves que no conoce y los comentarios
+#          repetida, uno que no vale), PonAjuste y quitar un ajuste, las claves que no conoce y los comentarios
 #          en su sitio, la escritura segura (el .bak, nada de .tmp), el .bak cuando falta el bueno y que sin la variable no se lee ni se
 #          escribe nada.
 # escenas: la rocola entera (moneda a los 7 s): sin la variable y con «0» (ni latido ni nada de Rocola OS), con «1» (el latido, solo, y la
@@ -101,14 +101,13 @@ if [[ " $partes " == *" orden "* ]]; then
   printf '# comentario del dueno\r\nclave_de_otra_version=algo\r\nprueba-andamio.numero=42\r\notra.desconocida = con espacios = y signos\r\nprueba-andamio.texto=adios\r\nprueba-andamio.numero=43\r\nprueba-andamio.cierre_ms=noesnumero\r\nrenglon raro sin igual\r\n\r\nultima.clave=1' > "$D/rocola_os.txt"
   cp "$D/rocola_os.txt" "$W/original.txt"
   # sin la variable: nada se lee ni se escribe
-  orden "$D" - ajustes pon prueba-andamio.numero 50 fuera prueba-andamio.contador=5
+  orden "$D" - ajustes pon prueba-andamio.numero 50
   si "sin ROCOLA_OS: los de fabrica (no lee el archivo: numero 7, texto hola)" bash -c "grep -qF 'lee prueba-andamio.numero = «7» cambiado=0' '$W/o.txt' && grep -qF 'lee prueba-andamio.texto = «hola» cambiado=0' '$W/o.txt'"
   si "sin ROCOLA_OS: PonAjuste no hace nada" contiene "$W/o.txt" "pon prueba-andamio.numero «50» -> no"
-  si "sin ROCOLA_OS: la orden «ajuste» contesta que esta apagado" contiene "$W/o.txt" "-> mal: Rocola OS esta apagado"
   si "sin ROCOLA_OS: rocola_os.txt igual byte a byte, sin .bak, sin .tmp y sin bitacora" bash -c "cmp -s '$D/rocola_os.txt' '$W/original.txt' && [ ! -e '$D/rocola_os.txt.bak' ] && [ ! -e '$D/rocola_os.txt.tmp' ] && [ ! -e '$D/rocola_os_bitacora.txt' ]"
   # con la variable
   orden "$D" prueba-andamio ajustes pon prueba-andamio.numero 50 pon prueba-andamio.numero 500 quita prueba-andamio.texto pon no-declarada x \
-    fuera prueba-andamio.contador=5 fuera no-existe=1 fuera prueba-andamio.numero=abc fuera "sin igual" fuera prueba-andamio.cierre_ms= fuera prueba-andamio.numero=9
+    pon prueba-andamio.contador 5 quita prueba-andamio.cierre_ms pon prueba-andamio.numero 9
   cp "$W/o.txt" "$W/o-ajustes.txt"
   si "de una repetida vale la ultima (numero 43), y esta cambiada" contiene "$W/o.txt" "lee prueba-andamio.numero = «43» cambiado=1"
   si "lo que dice el archivo (texto adios)" contiene "$W/o.txt" "lee prueba-andamio.texto = «adios» cambiado=1"
@@ -117,17 +116,11 @@ if [[ " $partes " == *" orden "* ]]; then
   si "una sin declarar: null" contiene "$W/o.txt" "lee no-declarada = «(null)» cambiado=0"
   si "PonAjuste de un valor que vale: si; uno fuera de su rango: no; una sin declarar: no" bash -c "grep -qF 'pon prueba-andamio.numero «50» -> si' '$W/o.txt' && grep -qF 'pon prueba-andamio.numero «500» -> no' '$W/o.txt' && grep -qF 'pon no-declarada «x» -> no' '$W/o.txt'"
   si "quitar una: vuelve a la de fabrica" contiene "$W/o.txt" "quita prueba-andamio.texto -> si"
-  si "«ajuste» de fuera bien, y como no cambia en vivo, dice que vale desde el siguiente arranque" contiene "$W/o.txt" "fuera «prueba-andamio.contador=5» -> bien: prueba-andamio.contador=5 (vale desde el siguiente arranque del programa)"
-  si "«ajuste» de una clave que no es de Rocola OS: mal, y dice cuales hay" contiene "$W/o.txt" "fuera «no-existe=1» -> mal: «no-existe» no es un ajuste de Rocola OS (los que hay: prueba-andamio.cierre_ms"
-  si "«ajuste» con un valor que no vale: mal, y dice cuales valen" contiene "$W/o.txt" "fuera «prueba-andamio.numero=abc» -> mal: «abc» no vale para «prueba-andamio.numero» (un numero de 0 a 100)"
-  si "«ajuste» sin «=»: mal" contiene "$W/o.txt" "fuera «sin igual» -> mal: se espera «clave=valor»"
-  si "«ajuste» con el valor vacio: la de fabrica" contiene "$W/o.txt" "fuera «prueba-andamio.cierre_ms=» -> bien: prueba-andamio.cierre_ms=0 (el de fabrica)"
-  si "«ajuste» de una que cambia en vivo: sin «siguiente arranque»" bash -c "grep -qxF 'fuera «prueba-andamio.numero=9» -> bien: prueba-andamio.numero=9' '$W/o.txt'"
   si "lo que queda: numero 9, texto hola, contador 5, cierre_ms 0" bash -c "grep -qF 'queda prueba-andamio.numero = «9»' '$W/o.txt' && grep -qF 'queda prueba-andamio.texto = «hola»' '$W/o.txt' && grep -qF 'queda prueba-andamio.contador = «5»' '$W/o.txt' && grep -qF 'queda prueba-andamio.cierre_ms = «0»' '$W/o.txt'"
   printf '# comentario del dueno\nclave_de_otra_version=algo\nprueba-andamio.numero=9\notra.desconocida = con espacios = y signos\nrenglon raro sin igual\n\nultima.clave=1\nprueba-andamio.contador=5\n' > "$W/esperado.txt"
   si "rocola_os.txt byte a byte: lo desconocido y los comentarios en su sitio, la repetida una sola vez donde la primera, lo quitado fuera, lo nuevo al final, en LF" igual "$D/rocola_os.txt" "$W/esperado.txt"
   si "escritura segura: el .bak es el de antes, y no queda .tmp" bash -c "cmp -s '$D/rocola_os.txt.bak' '$W/original.txt' && [ ! -e '$D/rocola_os.txt.tmp' ]"
-  si "la bitacora propia: lo que no valia, la clave sin declarar y los ajustes de fuera" bash -c "grep -qF '«prueba-andamio.cierre_ms=noesnumero» no vale' '$D/rocola_os_bitacora.txt' && grep -qF 'PonAjuste de una clave sin declarar: «no-declarada»' '$D/rocola_os_bitacora.txt' && [ \"\$(grep -cF 'ajuste de fuera:' '$D/rocola_os_bitacora.txt')\" = 3 ]"
+  si "la bitacora propia: lo que no valia y la clave sin declarar" bash -c "grep -qF '«prueba-andamio.cierre_ms=noesnumero» no vale' '$D/rocola_os_bitacora.txt' && grep -qF 'PonAjuste de una clave sin declarar: «no-declarada»' '$D/rocola_os_bitacora.txt'"
   si "y la orden sale con 0" test $oc = 0
   # sin el bueno, el .bak (como LeeLineasSeguro de XP)
   D2="$W/datos-bak"; mkdir -p "$D2"; printf 'prueba-andamio.numero=33\n' > "$D2/rocola_os.txt.bak"

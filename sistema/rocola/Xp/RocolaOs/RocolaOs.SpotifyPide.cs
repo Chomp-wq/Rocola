@@ -57,6 +57,7 @@ namespace Rocola
         public int DuracionMs;
         public string PortadaUrl;   // https://i.scdn.co/... (la baja el nucleo a /run)
         public string DiscoUri;     // «spotify:album:ID»
+        public int Explicita = 0;   // (2-12-2026, S2) el «explicit» de Spotify: 1 explicita, 0 no, -1 no se sabe (RocolaOs.SpotifyExplicitas.cs). 0 si quien pide no lo dice (la cola restaurada, las pruebas)
     }
 
     internal static partial class RocolaOsSpotify
@@ -92,6 +93,8 @@ namespace Rocola
                 Claves = new RocolaOsClave[]
                 {
                     RocolaOsClave.Texto(RocolaOsSpotify.ClaveNombre, "Rocola", RocolaOsNombreDeBocinaVale, false, "el nombre de la bocina de Spotify Connect"),
+                    // (2-12-2026, S2) esconder las canciones explicitas de Spotify (0 de fabrica: como siempre); vale al momento (RocolaOs.SpotifyExplicitas.cs)
+                    RocolaOsClave.SiNo(RocolaOsSpotifyExplicitas.Clave, false, true, "ocultar las canciones explicitas de Spotify en el buscador, los discos y el disco dorado (tu musica no cambia)"),
                 },
                 Arranca = f => f.RocolaOsArrancaSpotify(),
                 Latido = f => f.RocolaOsLatidoSpotify(),
@@ -164,6 +167,14 @@ namespace Rocola
         internal bool RocolaOsSpotifyPide(RocolaOsSpotifyPista p, bool desdeBuscador)
         {
             if (p == null || !RocolaOsSpotify.Encendido || !RocolaOsSpotify.EsUriDeCancion(p.Uri)) return false;
+            // (2-12-2026, S2) UNA EXPLICITA NUNCA SE PIDE NI SE COBRA con «Ocultar las canciones explicitas» encendido: este es el punto por donde pasa TODA pedida de Spotify,
+            // por si queda en pantalla una lista de antes de encenderlo (el catalogo ya la rechaza antes; esto es el segundo seguro)
+            if (p.Explicita != 0 && RocolaOsSpotifyExplicitas.Encendida)
+            {
+                RocolaOsSpotify.Apunta("no se pide " + p.Uri + ": es explicita (o no se sabe) y esta encendido «Ocultar las canciones explicitas» (no se cobra)");
+                if (desdeBuscador) ShowSearchToast("Esa canción no está disponible", false); else ShowToast("Esa canción no está disponible", Color.FromArgb(200, 130, 35));
+                return false;
+            }
             string noPuede;
             if (!RocolaOsSpotify.PuedePedir(out noPuede))
             {   // (nada se cobra ni se mete en la cola: el aviso de XP, «Espera un momento y vuelve a intentarlo»)

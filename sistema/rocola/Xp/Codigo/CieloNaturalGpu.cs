@@ -100,7 +100,7 @@ namespace Rocola
                 float fx = (float)columna / AurCols;
                 return definido ? PerfilDefinido(bands, fx) : AurPerfil(bands, fx);
             }
-            PerfilColumna p = (definido ? aurPerfilDefinido : aurPerfilSuave)[columna];
+            PerfilColumna p = RocolaOsPerfil(definido)[columna];   // ROCOLA OS g804: (XP) PerfilColumna p = (definido ? aurPerfilDefinido : aurPerfilSuave)[columna]; — las tablas de pesos por columna se arman para el numero de trozos que vale (RocolaOs/RocolaOs.AuroraSuave.cs)
             if (definido)
             {
                 float sum = 0f;

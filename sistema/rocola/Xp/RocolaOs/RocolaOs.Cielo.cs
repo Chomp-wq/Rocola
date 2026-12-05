@@ -251,7 +251,7 @@ namespace Rocola
             if (n == ultimoLatido) return;   // (una vez por latido aunque lo llamen las cuatro funciones)
             ultimoLatido = n;
             otraFoto = false;
-            MiraElBuzon();
+            MiraElArchivoDePrueba();
             bool salto = RevisaVerComo(r);
             PonFoto(HazFoto(salto));
         }
@@ -440,10 +440,10 @@ namespace Rocola
         // (gancho g438, el raton se mueve mas de 4 px) lastInput lo pone el raton como una tecla; si antes de moverse no habia otra cosa nueva, se absorbe
         internal static void RatonMueve(DateTime antes, DateTime ahora) { if (verHasta > 0 && !verDesdeLaHoja && antes == verTecla) verTecla = ahora; }
         internal const int VerComoSegundos = 30;
-        // LO LLAMA Ctrl+F3 -> Cielo -> Probar (y el buzon, abajo): en la pantalla. local: la hora y fecha que se quiere ver (null: la de ahora);
+        // LO LLAMA Ctrl+F3 -> Cielo -> Probar (y las pruebas, abajo): en la pantalla. local: la hora y fecha que se quiere ver (null: la de ahora);
         // clima: un tipo (RocolaOsClima.TipoDe; null o «»: el de ahora). Se quita solo a los 30 s, al tocar un boton (que no sea de la hoja) o con
         // QuitaVerComo (al cerrar la hoja). desdeLaHoja: las teclas no lo quitan (la hoja lleva las suyas; ella llama QuitaVerComo con las de
-        // fuera y al cerrarse). Devuelve lo que se puso, para la hoja o el buzon.
+        // fuera y al cerrarse). Devuelve lo que se puso, para la hoja o las pruebas.
         internal static string VerComo(DateTime? local, string clima) { return VerComo(local, clima, false); }
         internal static string VerComo(DateTime? local, string clima, bool desdeLaHoja)
         {
@@ -475,9 +475,10 @@ namespace Rocola
             if (verHasta > 0 && Environment.TickCount64 >= verHasta) { verHasta = 0; verLocal = null; verClima = null; RocolaOs.Apunta("cielo", "ver como se veria: se acaban los 30 s"); return true; }
             return false;
         }
-        // EL BUZON (mientras no esta la hoja): /run/rocola-cielo-ver con «AAAA-MM-DD HH:MM», «HH:MM», «;clima», «AAAA-MM-DD HH:MM;clima» o «quitar».
+        // EL ARCHIVO DE LAS PRUEBAS (4-12-2026: se llamaba «el buzon»; el buzon se quito, pero las baterias del cielo siguen cambiando la hora asi y
+        // la hoja Ctrl+F3 -> Cielo -> Probar hace lo mismo con el raton): /run/rocola-cielo-ver con «AAAA-MM-DD HH:MM», «HH:MM», «;clima», «AAAA-MM-DD HH:MM;clima» o «quitar».
         // Lo lee el latido (/run esta en memoria), lo borra y deja la respuesta en /run/rocola-cielo-ver.respuesta.
-        private static void MiraElBuzon()
+        private static void MiraElArchivoDePrueba()
         {
             string ruta = RocolaOs.Run("rocola-cielo-ver");
             if (!File.Exists(ruta)) return;
@@ -489,7 +490,7 @@ namespace Rocola
         internal static string VerComoDeTexto(string pedido)
         {
             pedido = (pedido ?? "").Trim();
-            if (pedido == "quitar") { QuitaVerComo("el buzon"); return "bien: se quito"; }
+            if (pedido == "quitar") { QuitaVerComo("el archivo de pruebas"); return "bien: se quito"; }
             string fecha = pedido, clima = null;
             int p = pedido.IndexOf(';');
             if (p >= 0) { fecha = pedido.Substring(0, p).Trim(); clima = pedido.Substring(p + 1).Trim(); }

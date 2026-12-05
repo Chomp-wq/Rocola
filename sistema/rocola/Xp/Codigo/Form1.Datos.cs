@@ -1653,7 +1653,7 @@ namespace Rocola
         }
         private void BackupDestinoCapturado(string root, string stamp, RespaldoCapturado captura)
         {
-            try { BackupToCapturado(Path.Combine(root, stamp), captura, CedeRespaldo); PruneBackups(root, 3); }
+            try { if (!RocolaOsRespaldoAntes(root, captura)) return; BackupToCapturado(Path.Combine(root, stamp), captura, CedeRespaldo); PruneBackups(root, RocolaOsRespaldoCuantos(root)); }   // ROCOLA OS g890: (XP) try { BackupToCapturado(Path.Combine(root, stamp), captura, CedeRespaldo); PruneBackups(root, 3); } — con lo grande contenido en datos.img (el disco de la rocola sin revisar) se guarda UN solo respaldo y ninguno si no queda sitio; si no, tres copias como XP (RocolaOs/RocolaOs.DatosContenida.cs)
             catch (Exception ex)
             {
                 LogError("Respaldo incompleto en " + root + " (se conservan los anteriores)", ex);
