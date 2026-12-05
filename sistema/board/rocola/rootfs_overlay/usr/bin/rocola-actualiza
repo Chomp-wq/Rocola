@@ -350,7 +350,9 @@ if [ -f "$OS/arranque.cfg" ]; then
 						FASE=lista; MENSAJE="El sistema $n está listo: entra al reiniciar."; ARCHIVO=; BYTES=0; TOTAL=0
 					else
 						[ "$r" = 0 ] || FALLO="no se pudo descomprimir (¿se llenó el disco?)"
-						quita_copia; rm -rf "$B"; sync
+						# (revision 52) con el disco marcado «sin revisar» NI SIQUIERA se borra lo a medias del NTFS (borrar tambien escribe): se queda hasta
+						# la siguiente vez, que lo vuelve a escribir encima
+						[ "$r2" = 3 ] || quita_copia; rm -rf "$B"; sync
 						if [ "$r" = 0 ] && [ "$r2" = 3 ]; then
 							dice="$dice; sistema $n: espera a que Windows XP revise el disco"
 							FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."; ARCHIVO=; BYTES=0; TOTAL=0

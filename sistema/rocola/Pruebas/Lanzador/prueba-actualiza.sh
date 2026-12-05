@@ -182,6 +182,8 @@ export ROCOLA_PRUEBA_RUN="$W/run"
 PATH_ANTES=$PATH
 actc() { PATH="$W/shim:$PATH_ANTES" act "$@"; }
 sin_restos() { [ ! -e "$W/disco/rocola-os/b/sistema.img" ] && [ ! -e "$W/disco/rocola-os/b/sistema.img.nuevo" ] && [ ! -e "$W/disco/rocola-os/b/bzImage.nuevo" ] && [ ! -e "$W/disco/rocola-os/b/initrd.gz.nuevo" ] && [ ! -e "$W/disco/rocola-os/probando" ] && [ ! -e "$W/disco/rocola-os/arranque.cfg.nuevo" ] && [ ! -e "$W/disco/rocola-os/b/descarga" ] && grep -q 'rocola_slot=a' "$W/disco/rocola-os/arranque.cfg" && [ "$(cat "$W/disco/rocola-os/arranque.cfg" | wc -l)" = 2 ] && [ ! -e "$W/run/rocola-reinicio-sistema" ]; }
+# (revision 52) con el disco marcado no se borra NADA del NTFS: la imagen a medias («sistema.img.nuevo») puede quedarse; lo demas, igual que sin_restos
+sin_tocar_marcado() { [ ! -e "$W/disco/rocola-os/b/sistema.img" ] && [ ! -e "$W/disco/rocola-os/b/bzImage.nuevo" ] && [ ! -e "$W/disco/rocola-os/b/initrd.gz.nuevo" ] && [ ! -e "$W/disco/rocola-os/probando" ] && [ ! -e "$W/disco/rocola-os/arranque.cfg.nuevo" ] && [ ! -e "$W/disco/rocola-os/b/descarga" ] && grep -q 'rocola_slot=a' "$W/disco/rocola-os/arranque.cfg" && [ "$(cat "$W/disco/rocola-os/arranque.cfg" | wc -l)" = 2 ] && [ ! -e "$W/run/rocola-reinicio-sistema" ]; }
 limpia; publica 8; : > "$W/run/cp-llena"; actc bajar
 si "G1: se llena el disco al copiar el nucleo: fase=error, arranque.cfg intacto, sin probando ni sistema.img ni provisionales" bash -c "[ '$(campo fase)' = error ] && grep -q '^error=No se pudo preparar el sistema 8' '$W/run/rocola-actualiza-estado'"
 si "G1: (lo mismo) sin restos y sin tocar nada del arranque" sin_restos
@@ -195,7 +197,7 @@ limpia; publica 8; actc bajar
 si "G1: sin trucos: lista, con sistema.img, bzImage e initrd.gz en su sitio, sin provisionales" bash -c "[ '$(campo fase)' = lista ] && [ -s '$W/disco/rocola-os/b/sistema.img' ] && [ -s '$W/disco/rocola-os/b/bzImage' ] && [ -s '$W/disco/rocola-os/b/initrd.gz' ] && [ ! -e '$W/disco/rocola-os/b/bzImage.nuevo' ] && grep -q 'rocola_slot=b' '$W/disco/rocola-os/arranque.cfg'"
 limpia; publica 8; : > "$W/run/zcat-revisar"; actc bajar
 si "G2: el disco se marca «sin revisar» despues de bajar y antes de escribir: fase=espera, no se toca arranque.cfg" bash -c "[ '$(campo fase)' = espera ] && grep -q 'sin revisar' '$W/run/rocola-actualiza-estado'"
-si "G2: (lo mismo) sin restos en el NTFS" sin_restos
+si "G2: (lo mismo) nada borrado ni cambiado en el NTFS marcado (arranque.cfg intacto)" sin_tocar_marcado
 limpia; publica 8; : > "$W/run/zcat-lento"
 PATH="$W/shim:$PATH_ANTES" busybox ash "$ACT" bajar > "$W/sale" 2>&1 &
 BAJA=$!
@@ -213,7 +215,7 @@ si "R1: una descompresion de 13 s hace al menos un sync DURANTE ella (ademas del
 rm -f "$W/run/zcat-largo"
 limpia; publica 8; : > "$W/run/zcat-revisar-tarde"; actc bajar
 si "R1: el disco se marca a media descompresion: se corta, fase=espera, sin restos ni arranque.cfg tocado" bash -c "[ '$(campo fase)' = espera ] && grep -q 'sin revisar' '$W/run/rocola-actualiza-estado'"
-si "R1: (lo mismo) sin restos en el NTFS" sin_restos
+si "R1: (lo mismo) nada borrado ni cambiado en el NTFS marcado (arranque.cfg intacto)" sin_tocar_marcado
 rm -f "$W/run/zcat-revisar-tarde"
 
 echo "== el progreso de lo que se lee (descomprimir): el desplazamiento del archivo leido"
