@@ -24,11 +24,13 @@ namespace Rocola
             {
                 Nombre = RocolaOsArchivos.Nombre, Que = "el gestor de archivos de Ctrl+F3 -> Archivos (los datos de la rocola, la papelera y las USB)", DeFabrica = true,
                 Claves = new RocolaOsClave[] {
+                    RocolaOsClave.Entero("archivos_vista", 0, 0, 1, true, "como se ven los archivos en Ctrl+F3 -> Archivos: 0 iconos (la de fabrica), 1 lista (con casillas para marcar canciones en una USB); los botones ▦ y ☰ de la ventana la cambian y se recuerda"),
                     RocolaOsClave.Entero(RocolaOsPapelera.ClaveTope, 64, 16, 256, true, "el tope de la papelera de Archivos (MB; va en lo aprendido, datos.img, de 512 MB): si lo pasa, se borra lo mas viejo primero; lo de mas de 30 dias, siempre"),
                 },
                 // (la papelera se vacia sola: al arrancar y cada hora, en un hilo)
-                Arranca = f => RocolaOsPapelera.PurgaDeFondo("al arrancar"),
-                Latido = f => { if (++latidos % 3600 == 0) RocolaOsPapelera.PurgaDeFondo("cada hora"); },
+                Arranca = f => { RocolaOsPapelera.PurgaDeFondo("al arrancar"); RocolaOsMusicaUsb.QuitaPartesViejasDeFondo(); },
+                ParaAlCerrar = razon => RocolaOsMusicaUsb.ParaLaCopia(),
+                Latido = f => { if (++latidos % 3600 == 0) RocolaOsPapelera.PurgaDeFondo("cada hora"); f.RocolaOsMusicaLatido(); },   // (A, 2-12-2026) y la musica copiada de una USB entra en la pared cuando la rocola esta libre
             });
         }
 

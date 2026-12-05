@@ -60,7 +60,7 @@ namespace Rocola
     {
         internal const string Nombre = "archivos";
         internal const int MaxTexto = 64 * 1024;
-        internal const int TUsb = 0, TDatos = 1, TPapelera = 2;
+        internal const int TUsb = 0, TDatos = 1, TPapelera = 2, TMusica = 3;   // (TMusica: la musica de la rocola, solo para mirar; AR, 4-12-2026)
         // LA PAPELERA, dentro de los datos de rocola-xp pero en su apartado: en la lista de los datos no sale
         private const UnixFileMode Solo700 = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 

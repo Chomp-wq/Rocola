@@ -14,6 +14,7 @@ namespace Rocola
         private sealed class Tarjeta : Grupo   // EN LINUX: Panel -> Grupo (Nativo/Rotulo.cs): la tarjeta hereda del grupo de la rocola como heredaba del panel de WinForms
         {
             public string Titulo = "";
+            public bool Plana;   // (AR, 4-12-2026) sin tarjeta: ni fondo, ni borde, ni titulo (el gestor de archivos pinta todo lo suyo)
             public Color Acento = Color.FromArgb(120, 200, 255);
             private Rocola.Nativo.Letra fTitulo;   // EN LINUX: Font -> Letra (Nativo/Letras.cs)
             protected override void Dispose(bool d) { if (d && fTitulo != null) { fTitulo.Dispose(); fTitulo = null; } base.Dispose(d); }
@@ -24,6 +25,7 @@ namespace Rocola
             }
             protected override void Pinta(SKCanvas e)   // EN LINUX: OnPaint (de Panel) -> Pinta (de Grupo): el lienzo de la hoja con el origen en la tarjeta y recortado a ella (Nativo/Hoja.Pinta.cs)
             {
+                if (Plana) return;   // (AR, 4-12-2026)
                 SKCanvas g = e;   // EN LINUX: e.Graphics -> el lienzo (SkiaSharp)
                 bool suave = true;   // EN LINUX: g.SmoothingMode = SmoothingMode.AntiAlias: el estado del Graphics en una variable (PORT_DIBUJO.md)
                 AjusteLetra modoLetra = AjusteLetra.ClearTypeAjustada;   // EN LINUX: g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit

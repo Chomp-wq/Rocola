@@ -287,7 +287,7 @@ namespace Rocola
                 foreach (UnicaTarjeta t in ts)
                 {
                     if (t == null || t.Filas == null) continue;
-                    Tarjeta p = new Tarjeta(); p.Titulo = t.Titulo; p.Acento = t.Acento; t.Pieza = p;
+                    Tarjeta p = new Tarjeta(); p.Titulo = t.Titulo; p.Acento = t.Acento; p.Plana = t.Plana; t.Pieza = p;
                     cont.Controls.Add(p);
                     foreach (UnicaFila fila in t.Filas) if (fila != null) fila.Crea(Ctx, p, t.Acento);
                 }
@@ -317,7 +317,7 @@ namespace Rocola
                 int y0 = 0, y1 = 0;
                 foreach (UnicaTarjeta t in Tarjetas)
                 {
-                    int ancho = t.Col < 0 ? AnchoPag : AnchoCol, inner = ancho - 32, y = 40;
+                    int ancho = t.Col < 0 ? AnchoPag : AnchoCol, inner = t.Plana ? ancho : ancho - 32, y = t.Plana ? 0 : 40;
                     bool primera = true;
                     foreach (UnicaFila fila in t.Filas)
                     {
@@ -327,10 +327,10 @@ namespace Rocola
                         if (!primera) y += fila.Separacion;
                         primera = false;
                         int h = fila.AltoPara(inner);
-                        fila.Coloca(16, y, inner);
+                        fila.Coloca(t.Plana ? 0 : 16, y, inner);
                         y += h;
                     }
-                    t.Alto = y + 14;
+                    t.Alto = y + (t.Plana ? 0 : 14);
                     int x, ty;
                     if (t.Col < 0) { ty = Math.Max(y0, y1); x = 0; y0 = y1 = ty + t.Alto + Sep; }
                     else if (t.Col == 0) { x = 0; ty = y0; y0 += t.Alto + Sep; }
@@ -379,6 +379,8 @@ namespace Rocola
             // ---------------------------------------------------------------- el teclado
             internal void AlTecla(PulsoTecla ke)
             {
+                // (AR, 4-12-2026) el gestor de archivos usa Escape para subir una carpeta: la pieza con el foco que lo pide se lo queda
+                if (ke.KeyCode == Tecla.Escape && ke.KeyData == Tecla.Escape && Hoja.Foco is IUnicaAtiendeEscape ae && ae.AtiendeEscape()) { ke.Handled = true; return; }
                 if (ke.KeyCode == Tecla.Escape) { ke.Handled = true; if (pila.Count > 0) Vuelve(); else Dlg.Close(); return; }
                 if (ke.KeyData == (Tecla.Control | Tecla.PageDown)) { ke.Handled = true; VaASeccion(Math.Min(Secs.Length - 1, sec + 1)); return; }
                 if (ke.KeyData == (Tecla.Control | Tecla.PageUp)) { ke.Handled = true; VaASeccion(Math.Max(0, sec - 1)); return; }
