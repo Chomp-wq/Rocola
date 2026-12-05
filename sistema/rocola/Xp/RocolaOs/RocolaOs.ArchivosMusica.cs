@@ -135,6 +135,7 @@ namespace Rocola
             catch { }
             return false;
         }
+        private static readonly HashSet<string> avisadas = new HashSet<string>(StringComparer.Ordinal);
         internal static void QuitaPartesViejas(IList<string> raices)
         {
             try
@@ -162,7 +163,9 @@ namespace Rocola
                     if (!RutaDeParteValida(r, raices, out full))
                     {
                         todo = false;   // (una linea que no vale se deja: nunca se borra algo que no sea un «.parte» de la musica)
-                        RocolaOs.Apunta(RocolaOsArchivos.Nombre, "el diario de «.parte» trae una linea que no vale (no acaba en «.rocolaos.parte» o no esta bajo una carpeta de musica): se deja: " + r);
+                        // (revision 52, R6) el aviso sale una vez por linea y sesion, no en cada llamada
+                        bool nueva; lock (avisadas) nueva = avisadas.Add(r);
+                        if (nueva) RocolaOs.Apunta(RocolaOsArchivos.Nombre, "el diario de «.parte» trae una linea que no vale (no acaba en «.rocolaos.parte» o no esta bajo una carpeta de musica): se deja: " + r);
                         continue;
                     }
                     string dir = Path.GetDirectoryName(full);
