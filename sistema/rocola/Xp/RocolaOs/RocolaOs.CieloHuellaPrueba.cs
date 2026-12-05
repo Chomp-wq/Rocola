@@ -336,6 +336,51 @@ namespace Rocola
 
             // ---- las capas en PNG ----
             if (a != null && a.Length > 0 && a[0].Length > 0) GuardaPng(a[0], m1);
+
+            // ---- (g) el recuadro util de cada capa: fuera de el la mezcla aditiva suma CERO exacto, y el cuadrilatero recortado lee lo mismo que el entero ----
+            foreach (int[] med in new int[][] { new[] { 1024, 768 }, new[] { 1280, 1024 } })
+            {
+                RocolaOsNebulosasMapas mp = RocolaOsNebulosasMapas.Hornea(med[0], med[1]);
+                bool ceroFuera = true, contiene = true; long mal0 = 0; double mpxCapas = 0, mpxPantalla = (double)med[0] * med[1] / 1e6, mpxEnteras = 0;
+                for (int l = 0; l < 2; l++)
+                {
+                    int ri0 = mp.Rec[l * 4], rj0 = mp.Rec[l * 4 + 1], ri1 = mp.Rec[l * 4 + 2], rj1 = mp.Rec[l * 4 + 3];
+                    for (int v = 0; v < 2; v++)
+                    {
+                        SKBitmap bm = v == 0 ? mp.Nat[l] : mp.Gris[l];
+                        for (int j = 0; j < mp.Th; j++) for (int i = 0; i < mp.Tw; i++)
+                        {
+                            SKColor c = bm.GetPixel(i, j); bool negro = c.Red == 0 && c.Green == 0 && c.Blue == 0;
+                            bool estaDentro = i >= ri0 && i < ri1 && j >= rj0 && j < rj1;
+                            if (!estaDentro && !negro) { ceroFuera = false; mal0++; }
+                            // el bilineal lee los vecinos: lo no negro queda al menos a un punto del borde del recuadro (salvo donde el recuadro toca el borde del mapa)
+                            if (!negro && !((i > ri0 || ri0 == 0) && (i < ri1 - 1 || ri1 == mp.Tw) && (j > rj0 || rj0 == 0) && (j < rj1 - 1 || rj1 == mp.Th))) contiene = false;
+                        }
+                    }
+                    double area = (double)Math.Max(0, ri1 - ri0) * Math.Max(0, rj1 - rj0) * 4 / 1e6, entera = (double)mp.Tw * mp.Th * 4 / 1e6;   // un punto del mapa son 2x2 de pantalla
+                    mpxCapas += area; mpxEnteras += entera;
+                    Console.WriteLine("     " + med[0] + "x" + med[1] + " capa " + l + ": recuadro " + ri0 + "," + rj0 + " a " + ri1 + "," + rj1 + " de " + mp.Tw + "x" + mp.Th + " = " + N(Math.Round(area, 3)) + " Mpx contra " + N(Math.Round(entera, 3)) + " Mpx del mapa entero");
+                }
+                Es(ceroFuera, "(g) " + med[0] + "x" + med[1] + ": todo texel fuera del recuadro (natural y gris, franja y nubes) es 0 en R, G y B", mal0 + " texeles no negros fuera");
+                Es(contiene, "(g) " + med[0] + "x" + med[1] + ": el recuadro contiene todo lo no negro y deja un punto negro por lado (el bilineal)");
+                bool mismo = true;
+                float[] uvs = { 0.9375f, 0.5f };   // un mapa que ocupa solo parte de su textura (uMax, vMax) y uno entero
+                for (int l = 0; l < 2; l++) foreach (float xx0 in new float[] { -37f, 0f, 12.5f }) foreach (float yy0 in new float[] { -30f, 4f })
+                {
+                    float cx0, cy0, cx1, cy1, u0, v0, u1, v1;
+                    if (!mp.Recuadro(l, xx0, yy0, uvs[0], uvs[1], out cx0, out cy0, out cx1, out cy1, out u0, out v0, out u1, out v1)) continue;
+                    // el cuadrilatero entero: x = x0 + i*2 y u = uMax*i/Tw; en cada esquina del recortado la misma i da la misma pantalla y la misma textura
+                    float[] xs = { cx0, cx1 }, us2 = { u0, u1 }, ys = { cy0, cy1 }, vs2 = { v0, v1 };
+                    for (int e = 0; e < 2; e++)
+                    {
+                        float iX = (xs[e] - xx0) / RocolaOsNebulosasMapas.Medio, iY = (ys[e] - yy0) / RocolaOsNebulosasMapas.Medio;
+                        if (Math.Abs(us2[e] - uvs[0] * iX / mp.Tw) > 1e-6f || Math.Abs(vs2[e] - uvs[1] * iY / mp.Th) > 1e-6f || iX != Math.Round(iX) || iY != Math.Round(iY)) mismo = false;
+                    }
+                }
+                Es(mismo, "(g) " + med[0] + "x" + med[1] + ": las coordenadas de textura del cuadrilatero recortado son las que tendria ese sitio en el entero");
+                Console.WriteLine("     AHORRO " + med[0] + "x" + med[1] + ": las dos capas por cuadro, cada una con 2 cuadrilateros (natural y gris): antes " + N(Math.Round(mpxEnteras * 2, 2)) + " Mpx, ahora " + N(Math.Round(mpxCapas * 2, 2)) + " Mpx (pantalla " + N(Math.Round(mpxPantalla, 2)) + " Mpx): se ahorran " + N(Math.Round((mpxEnteras - mpxCapas) * 2, 2)) + " Mpx por cuadro con las dos mezclas pintadas");
+                mp.Dispose();
+            }
             m1.Dispose(); m2.Dispose();
             Console.WriteLine((mal == 0 ? "TODO BIEN" : "HAY FALLOS") + ": " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;

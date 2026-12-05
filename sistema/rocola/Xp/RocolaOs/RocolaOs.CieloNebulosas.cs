@@ -133,6 +133,45 @@ namespace Rocola
         internal float[] CLnf, CLgf, CLnn, CLgn; internal int Rango = 1;
         internal double Ms; internal string Huella = "";
         internal const int Medio = 2;
+        // EL RECUADRO UTIL de cada capa (franja y nubes): lo que no es negro (en la version natural o en la gris) mas un punto por lado (el filtro bilineal lee un vecino);
+        // fuera de el la mezcla suma cero, asi que no se dibuja (mismo cuadro, menos puntos). Rec[l*4..]: i0, j0, i1, j1 (i1 y j1 no incluidos), en puntos del mapa; i1 <= i0 = capa vacia.
+        internal int[] Rec = new int[8];
+        private void CalculaRec(byte[][] nat, byte[][] gris)
+        {
+            for (int l = 0; l < 2; l++)
+            {
+                int i0 = Tw, j0 = Th, i1 = -1, j1 = -1;
+                for (int v = 0; v < 2; v++)
+                {
+                    byte[] b = v == 0 ? nat[l] : gris[l];
+                    for (int j = 0; j < Th; j++)
+                    {
+                        int fila = j * Tw * 4;
+                        for (int i = 0; i < Tw; i++)
+                        {
+                            int p = fila + i * 4;
+                            if ((b[p] | b[p + 1] | b[p + 2]) == 0) continue;
+                            if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j;
+                        }
+                    }
+                }
+                if (i1 < 0) { Rec[l * 4] = 0; Rec[l * 4 + 1] = 0; Rec[l * 4 + 2] = 0; Rec[l * 4 + 3] = 0; continue; }
+                Rec[l * 4] = Math.Max(0, i0 - 1); Rec[l * 4 + 1] = Math.Max(0, j0 - 1); Rec[l * 4 + 2] = Math.Min(Tw, i1 + 2); Rec[l * 4 + 3] = Math.Min(Th, j1 + 2);
+            }
+        }
+
+        // El cuadrilatero recortado de la capa l, puesto donde el mapa entero empezaria en (x0, y0) y con sus coordenadas de textura (uMax y vMax: las del mapa entero): false si la capa es toda negra.
+        // Cada punto del recuadro cae en la MISMA pantalla y lee la MISMA textura que en el cuadrilatero entero; lo de fuera suma cero.
+        internal bool Recuadro(int l, float x0, float y0, float uMax, float vMax, out float cx0, out float cy0, out float cx1, out float cy1, out float u0, out float v0, out float u1, out float v1)
+        {
+            int i0 = Rec[l * 4], j0 = Rec[l * 4 + 1], i1 = Rec[l * 4 + 2], j1 = Rec[l * 4 + 3];
+            cx0 = cy0 = cx1 = cy1 = u0 = v0 = u1 = v1 = 0f;
+            if (i1 <= i0 || j1 <= j0) return false;
+            float tw = Tw, th = Th, md = Medio;
+            cx0 = x0 + i0 * md; cy0 = y0 + j0 * md; cx1 = x0 + i1 * md; cy1 = y0 + j1 * md;
+            u0 = uMax * i0 / tw; v0 = vMax * j0 / th; u1 = uMax * i1 / tw; v1 = vMax * j1 / th;
+            return true;
+        }
 
         // el tamano del mapa para una pantalla
         internal static void Medidas(int ancho, int alto, out int tw, out int th, out int margen)
@@ -181,6 +220,7 @@ namespace Rocola
                 }
                 r.Huella = Convert.ToHexString(h.GetHashAndReset()).ToLowerInvariant();
                 r.PreparaCandidatos(nat, gris, n);
+                r.CalculaRec(nat, gris);
             }
             r.Ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return r;
@@ -500,8 +540,14 @@ namespace Rocola
             {
                 float af = al[l] * tope * visible, k = kk[l];
                 uint a1 = Byte(af * (1f - k)), a2 = Byte(af * k);
-                if (a1 > 0) p.RocolaOsNebDibuja(tex[l * 2], x0, y0, x1, y1, us[l * 2], vs[l * 2], (a1 << 24) | 0x00FFFFFFu, quad);
-                if (a2 > 0) p.RocolaOsNebDibuja(tex[l * 2 + 1], x0, y0, x1, y1, us[l * 2 + 1], vs[l * 2 + 1], (a2 << 24) | tn[l], quad);
+                for (int q = 0; q < 2; q++)
+                {
+                    uint a = q == 0 ? a1 : a2; if (a == 0) continue;
+                    int t = l * 2 + q;
+                    float cx0, cy0, cx1, cy1, u0, v0, u1, v1;
+                    if (!mapas.Recuadro(l, x0, y0, us[t], vs[t], out cx0, out cy0, out cx1, out cy1, out u0, out v0, out u1, out v1)) break;   // capa toda negra: no suma nada
+                    p.RocolaOsNebDibuja(tex[t], cx0, cy0, cx1, cy1, u0, v0, u1, v1, (a << 24) | (q == 0 ? 0x00FFFFFFu : tn[l]), quad);
+                }
             }
             long ahoraMs = Environment.TickCount64;
             if (ahoraMs - estadoMs < 500) return;   // (el texto de la hoja y de la bitacora, dos veces por segundo: sin memoria nueva en cada cuadro)
@@ -538,11 +584,15 @@ namespace Rocola
             Array.Copy(auCuadro.B, dst, 8); reposo = auCuadro.Calma;
             return true;
         }
-        internal void RocolaOsNebDibuja(IntPtr tex, float x0, float y0, float x1, float y1, float uMax, float vMax, uint argb, Tarjeta.Vtx[] quad)
+        internal void RocolaOsNebDibuja(IntPtr tex, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint argb, Tarjeta.Vtx[] quad)
         {
             if (tex == IntPtr.Zero) return;
-            if (nHuecos == 0 || !TocaHueco(x0, y0, x1, y1)) { SetTexQuadA(quad, x0, y0, x1, y1, uMax, vMax, argb); stars.RocolaOsDibujaSuma(tex, quad, 2); return; }
-            int v = Trozos(0, x0, y0, x1, y1, 0f, 0f, uMax, vMax, argb);
+            if (nHuecos == 0 || !TocaHueco(x0, y0, x1, y1)) {
+                SetV(ref quad[0], x0, y0, u0, v0); quad[0].Color = argb; SetV(ref quad[1], x1, y0, u1, v0); quad[1].Color = argb;
+                SetV(ref quad[2], x1, y1, u1, v1); quad[2].Color = argb; SetV(ref quad[5], x0, y1, u0, v1); quad[5].Color = argb;
+                quad[3] = quad[0]; quad[4] = quad[2]; stars.RocolaOsDibujaSuma(tex, quad, 2); return;
+            }
+            int v = Trozos(0, x0, y0, x1, y1, u0, v0, u1, v1, argb);
             if (v >= 3) stars.RocolaOsDibujaSuma(tex, trozosHuecos, v / 3);
         }
     }
