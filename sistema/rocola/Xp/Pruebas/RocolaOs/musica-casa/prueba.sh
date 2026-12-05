@@ -156,7 +156,7 @@ fi
 if [[ " $partes " == *" capturas "* ]]; then
   echo "== capturas (la marquita «Puesta por la casa» y el letrerito «Musica de la casa · encendida»)"
   CAPTURAS=${CAPTURAS:-$W/capturas}; mkdir -p "$CAPTURAS"
-  for res in 1024x768 1920x1080; do
+  for res in ${CASA_RES:-1024x768 1920x1080}; do   # (CASA_RES: otras medidas, p. ej. 1280x1024, la del monitor del bar)
     d=$(datos casa-cap-$res); T0=$(date +%s.%N)
     abre casa-cap-$res "$d" "7:67" "6:casa-enciende Telefono de prueba" 72 USR1 ROCOLA_OS=1 ROCOLA_PANTALLA=fuera:$res SOLOIST_FALSO_GUION="9:celular:spotify:track:f660d090aa" \
       ROCOLA_CAPTURA="20:$CAPTURAS/casa-pared-$res.png,66:$CAPTURAS/casa-reposo-$res.png"
