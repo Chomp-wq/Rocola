@@ -317,20 +317,28 @@ if [ -f "$OS/arranque.cfg" ]; then
 					FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."; ARCHIVO=; BYTES=0; TOTAL=0
 				else
 				# la copia que se rehace deja de servir de vuelta atras mientras tanto: el menu ya no la ofrece (no tiene sistema.img)
-				rm -f "$OS/$otro/sistema.img"
+				rm -f "$OS/$otro/sistema.img"; sync   # (revision 52, R1) el borrado tampoco se queda minutos sin sync
 				zcat "$B/sistema.img.gz" > "$OS/$otro/sistema.img.nuevo" &
-				zpid=$!
+				zpid=$!; ret=0; ultsync=$(date +%s)
 				while kill -0 "$zpid" 2>/dev/null; do
 					# (revision 51, G6) y al preparar
 					if [ -e "$DET" ]; then kill "$zpid" 2>/dev/null; ret=2; break; fi
+					# (revision 52, R1) sync cada ~10 s: un apagon a media descompresion ya no deja el NTFS marcado por minutos; y si
+					# mientras tanto el disco quedo «sin revisar», se deja de escribir en el
+					ahora=$(date +%s)
+					if [ -n "$ahora" ] && [ -n "$ultsync" ] && [ $((ahora - ultsync)) -ge 10 ]; then
+						sync; ultsync=$ahora
+						if [ -f "$RUN/rocola-disco-revisar" ]; then kill "$zpid" 2>/dev/null; ret=3; break; fi
+					fi
 					b=$(pos_de "$zpid" "$B/sistema.img.gz"); [ -n "$b" ] && BYTES=$b; escribe_estado; sleep 1
 				done
 				wait "$zpid"; r=$?; zpid=
+				if [ "$ret" = 3 ]; then r=0; fi
 				if [ "$ret" = 2 ]; then
 					detenida_fin
 				else
 					# (revision 51, G1) NADA cambia version, probando ni arranque.cfg hasta que lo escrito este COMPROBADO en su sitio
-					if [ "$r" = 0 ]; then instala_copia; r2=$?; else r2=1; fi
+					if [ "$ret" = 3 ]; then r2=3; elif [ "$r" = 0 ]; then instala_copia; r2=$?; else r2=1; fi
 					if [ "$r" = 0 ] && [ "$r2" = 0 ]; then
 						rm -rf "$B"; sync
 						printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"; sync
