@@ -86,6 +86,7 @@ namespace Rocola
         // tardo en salir el primer sonido desde que XP abrio la cancion (-1: no sono); y si es una tuya sustituida (no se cobro como de Spotify)
         internal int SilencioAntesMs = -1, SuenaTrasMs = -1;
         internal bool Sustituida;
+        internal bool DeLaCasa;                    // (4-12-2026, encargo TS) «puesta por la casa»: la toca la app de Spotify, nada se cobra ni se devuelve (RocolaOs.MusicaCasaNucleo.cs)
         internal bool Reintentada;                 // (play se mando otra vez a los 4 s)
         // (22-11-2026, la cola que perdia canciones en el A4) LA «COPIA»: Soloist puede tocar la misma cancion con otra uri (Spotify la enlaza a
         // otra edicion del mismo disco, un recopilatorio, la de otro pais). Con el mismo titulo y artista (sin acentos ni mayusculas) y la duracion
@@ -395,6 +396,7 @@ namespace Rocola
                     Evento e;
                     while (eventos.TryDequeue(out e)) Atiende(e, ahora);
                     Peticiones(ahora);
+                    CasaVuelta(ahora);   // (encargo TS) la musica desde la app de Spotify
                     NoPedido(ahora);
                     Sordo(ahora);
                     if (ahora - ultimoAnilloMs >= 1000)
@@ -1202,6 +1204,7 @@ namespace Rocola
         {
             int pos = Volatile.Read(ref p.PosicionMs);
             int dur = Volatile.Read(ref p.DuracionMs);
+            if (p.DeLaCasa) { Termina(p, motivo); return; }   // (encargo TS) lo de la casa no se sigue: si la app paro, se acabo
             if (p.Continuada || pos < (int)(PocoSonidoSeg * 1000) || (p.Adelantada && !p.Adoptada) || (dur > 0 && pos >= dur - 5000) || CerrandoLaRocola)
             {
                 if (p.Continuada) Apunta("se corto otra vez " + p.Uri + " a los " + Seg(pos) + " s (" + RocolaOsSpotifyPeticion.Motivos[motivo] + "): ya no se intenta seguir");
@@ -1250,12 +1253,15 @@ namespace Rocola
             Apunta("acaba " + p.Uri + ": " + RocolaOsSpotifyPeticion.Motivos[motivo] + " (iba en el s " + Seg(Volatile.Read(ref p.PosicionMs)) + " de " + Seg(Volatile.Read(ref p.DuracionMs))
                 + "; Soloist: " + (sd.Status.Length > 0 ? sd.Status : "-") + (sd.ItemUri.Length > 0 ? " «" + LimpiaTexto(sd.ItemUri, 80) + "»" : "") + ")");
             string s = Estado.Status;
-            if (motivo == RocolaOsSpotifyPeticion.OtraCancion && (s == "playing" || s == "buffering") && !string.IsNullOrEmpty(Estado.ItemUri))
+            bool casaSigue = p.DeLaCasa && RocolaOsMusicaCasa.Encendida && motivo == RocolaOsSpotifyPeticion.OtraCancion;   // (encargo TS) la app paso a su siguiente: no es un NO PEDIDO ni se pausa; se ofrecera sola
+            if (casaSigue) Apunta("casa: la app paso a otra cancion: se ofrecera a la rocola");
+            if (!casaSigue && motivo == RocolaOsSpotifyPeticion.OtraCancion && (s == "playing" || s == "buffering") && !string.IsNullOrEmpty(Estado.ItemUri))
             {   // lo que empezo en su lugar no lo pidio la rocola (un celular, autoplay, la cola de Spotify): la pausa de abajo lo calla
                 Interlocked.Increment(ref NoPedidas); RocolaOsSpotifyDiario.NoPedida();   // (2-12-2026, el diario)
                 Apunta("NO PEDIDO: Soloist paso a «" + LimpiaTexto(Estado.ItemUri, 80) + "» (" + LimpiaTexto(Estado.ItemNombre, 80) + ") sin que la rocola lo pidiera: pausa, no suena ni se cobra");
+                if (!p.DeLaCasa) CasaRecuerda(Estado, Environment.TickCount64);   // (encargo TS) con el interruptor encendido, la app recupera la palabra al acabar lo pagado
             }
-            if (motivo != RocolaOsSpotifyPeticion.SinSesion && (s == "playing" || s == "buffering")) { PausaNuestra(); }
+            if (motivo != RocolaOsSpotifyPeticion.SinSesion && (s == "playing" || s == "buffering") && !casaSigue) { PausaNuestra(); }
         }
         // desde cuando Soloist no esta para tocar (sin el WebSocket o sin sesion; 0 = si esta)
         private static long fueraDesdeMs;
@@ -1333,6 +1339,14 @@ namespace Rocola
                     // (Soloist tocaria algo que nadie lee y a los 4 s se le mandaria otra vez); si el play no sale, vuelve a Nueva
                     Volatile.Write(ref p.MandadaMs, ahora);
                     if (Interlocked.CompareExchange(ref p.Fase, RocolaOsSpotifyPeticion.Mandada, RocolaOsSpotifyPeticion.Nueva) != RocolaOsSpotifyPeticion.Nueva) continue;
+                    if (p.DeLaCasa)
+                    {   // (encargo TS) Soloist YA la toca (la puso la app): no se le manda play; lo que haya en el anillo desde ahora es suyo
+                        Interlocked.Exchange(ref p.EscritoAlPedir, Anillo.Escrito);
+                        p.ItemAlPedir = st.ItemUri ?? ""; p.Contaminada = false; pausaNuestra = false;
+                        Apunta("casa: " + p.Uri + " (" + p.Titulo + "): la rocola la toma sin mandar play (Soloist ya la toca)");
+                        Evalua(ahora);
+                        continue;
+                    }
                     if (!st.Activa) { ultimaActivacionMs = 0; Activa(ahora, "para tocar"); }
                     ArreglaOpciones(ahora, true);
                     Interlocked.Exchange(ref p.EscritoAlPedir, Anillo.Escrito);
@@ -1347,7 +1361,7 @@ namespace Rocola
                     }
                     else Interlocked.CompareExchange(ref p.Fase, RocolaOsSpotifyPeticion.Nueva, RocolaOsSpotifyPeticion.Mandada);
                 }
-                else if (f == RocolaOsSpotifyPeticion.Mandada && Volatile.Read(ref p.Motivo) == 0 && !p.Reintentada && !(p.Adelantada && !p.Adoptada) && ahora - Volatile.Read(ref p.MandadaMs) > 4000 && st.Ws && st.Sesion)
+                else if (f == RocolaOsSpotifyPeticion.Mandada && Volatile.Read(ref p.Motivo) == 0 && !p.DeLaCasa && !p.Reintentada && !(p.Adelantada && !p.Adoptada) && ahora - Volatile.Read(ref p.MandadaMs) > 4000 && st.Ws && st.Sesion)
                 {   // a los 4 s Soloist aun no la toca: se le pide otra vez (una vez)
                     p.Reintentada = true;
                     Apunta("play otra vez " + p.Uri + " (a los 4 s seguia «" + LimpiaTexto(st.ItemUri, 80) + "» " + st.Status + ")");
@@ -1355,7 +1369,7 @@ namespace Rocola
                     MandaPlay(p.Uri);
                     if (p.SeekMs > 0) Manda(OrdenSeek(p.SeekMs));   // (22-11-2026: la retomada)
                 }
-                else if (f == RocolaOsSpotifyPeticion.Mandada && Volatile.Read(ref p.Motivo) == 0 && p.Reintentada && !p.UltimoIntento && !(p.Adelantada && !p.Adoptada) && ahora - Volatile.Read(ref p.MandadaMs) > UltimoIntentoMs && st.Ws && st.Sesion && !EsLaSuya(p, st))
+                else if (f == RocolaOsSpotifyPeticion.Mandada && Volatile.Read(ref p.Motivo) == 0 && !p.DeLaCasa && p.Reintentada && !p.UltimoIntento && !(p.Adelantada && !p.Adoptada) && ahora - Volatile.Read(ref p.MandadaMs) > UltimoIntentoMs && st.Ws && st.Sesion && !EsLaSuya(p, st))
                 {   // (22-11-2026) a los 9 s sigue sin tocarla (Soloist atorado en otra cosa): la bocina otra vez activa y un ultimo play, antes de los
                     // 15 s en que la fuente la da por fallida y devuelve el credito (NoEmpiezaMs)
                     p.UltimoIntento = true;
@@ -1435,7 +1449,8 @@ namespace Rocola
                 adelantoCortos = 0;
             }
             string s = Estado.Status;
-            if (ReferenceEquals(p, Actual) && p.FinMotivo == RocolaOsSpotifyPeticion.Termino && !p.Devolver && Adelanta(p)) { }   // (rapido-spotify)
+            if (p.DeLaCasa && CasaRemata(p)) { Apunta("casa: " + p.Uri + " acabo (" + RocolaOsSpotifyPeticion.Motivos[p.FinMotivo] + "): no se pausa a Soloist, lo que siga es de la app"); }   // (encargo TS)
+            else if (ReferenceEquals(p, Actual) && p.FinMotivo == RocolaOsSpotifyPeticion.Termino && !p.Devolver && !p.DeLaCasa && Adelanta(p)) { }   // (rapido-spotify)
             else if (ReferenceEquals(p, Actual) && (s == "playing" || s == "buffering")) { PausaNuestra(); }
             ultimoAcaboMs = Environment.TickCount64;
             // (2-12-2026, la sesion al juntar el diario) un play ADELANTADO que ninguna fuente llego a tomar (se cancelo, o Soloist lo rechazo antes de que XP abriera la cancion) no es
@@ -1444,7 +1459,7 @@ namespace Rocola
             string seg = p.SegundosSonados.ToString("0.0", CultureInfo.InvariantCulture);
             string extra = " [huecos a media cancion " + p.HuecoMs.ToString(CultureInfo.InvariantCulture) + " ms, subdesbordes del anillo " + p.Subdesb.ToString(CultureInfo.InvariantCulture) + "]"
                 + (p.DesdeMs > 0 ? " (retomada desde " + Seg(p.DesdeMs) + " s)" : "") + (p.Continuada ? " (siguio tras un corte: " + RocolaOsSpotifyPeticion.Motivos[p.ContinuaMotivo] + ")" : "");
-            if (p.Devolver)
+            if (p.Devolver && !p.DeLaCasa)   // (encargo TS: lo de la casa nunca devuelve nada)
             {
                 Interlocked.Increment(ref Devueltas);
                 if (!p.Sustituida && !sinFuente) RocolaOsSpotifyDiario.Remata(true, p.FinMotivo, false, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);   // (2-12-2026, el diario)
@@ -1460,10 +1475,10 @@ namespace Rocola
             }
             else
             {
-                if (p.SegundosSonados > 0) Interlocked.Increment(ref Sonadas);
+                if (p.SegundosSonados > 0 && !p.DeLaCasa) Interlocked.Increment(ref Sonadas);
                 // (2-12-2026, el diario) entera = acabo bien; si no, «otra» (saltada, cierre, un corte ya pasada la mitad). Una retomada no mide el arranque
-                if (!p.Sustituida && !sinFuente) RocolaOsSpotifyDiario.Remata(false, p.FinMotivo, p.FinMotivo == RocolaOsSpotifyPeticion.Termino, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);
-                Apunta("acabo " + p.Uri + " (" + p.Titulo + "): " + RocolaOsSpotifyPeticion.Motivos[p.FinMotivo] + ", sono " + seg + " s" + extra);
+                if (!p.Sustituida && !sinFuente && !p.DeLaCasa) RocolaOsSpotifyDiario.Remata(false, p.FinMotivo, p.FinMotivo == RocolaOsSpotifyPeticion.Termino, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);
+                Apunta((p.DeLaCasa ? "casa: acabo " : "acabo ") + p.Uri + " (" + p.Titulo + "): " + RocolaOsSpotifyPeticion.Motivos[p.FinMotivo] + ", sono " + seg + " s" + extra);
             }
         }
         // (rapido-spotify) EL PLAY ADELANTADO de la siguiente de la cola de XP, si es de Spotify, con Soloist dentro y si no hay ya una: lo mismo que
@@ -1522,7 +1537,9 @@ namespace Rocola
                 else if (f == RocolaOsSpotifyPeticion.Mandada && ReferenceEquals(p, Actual)) esperando = p;
                 else if (f == RocolaOsSpotifyPeticion.Suena && EsLaSuya(p, st)) permitido = true;
             }
-            if (permitido || ahora - ultimaPausaNoPedidaMs < 1000) return;
+            if (permitido) return;
+            if (esperando == null && CasaNoPedido(st, ahora)) return;   // (encargo TS) con «Musica desde la app de Spotify» encendida no se pausa: se ofrece a la rocola
+            if (ahora - ultimaPausaNoPedidaMs < 1000) return;
             if (esperando == null && ahora - ultimaPausaNuestraMs < 2000) return;
             ultimaPausaNoPedidaMs = ahora;
             Interlocked.Increment(ref NoPedidas);
@@ -1554,6 +1571,7 @@ namespace Rocola
                 sb.Append("sesion=").Append(st.Sesion ? 1 : 0).Append('\n');
                 sb.Append("activa=").Append(st.Activa ? 1 : 0).Append('\n');
                 sb.Append("sonando=").Append(sonando ? p.Uri : "").Append('\n');
+                sb.Append("casa=").Append(RocolaOsMusicaCasa.SuenaDeLaCasa ? 1 : 0).Append('\n');   // (encargo TS) suena una «puesta por la casa»
                 sb.Append("en_cola=").Append(Volatile.Read(ref EnCola).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("esperando_credito=").Append(Interlocked.Read(ref SinCredito).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("cobradas=").Append(Interlocked.Read(ref Cobradas).ToString(CultureInfo.InvariantCulture)).Append('\n');

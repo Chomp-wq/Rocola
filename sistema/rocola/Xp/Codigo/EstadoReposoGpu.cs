@@ -356,7 +356,7 @@ namespace Rocola
                 Rectangle cover = GpuPanel.IdleCoverRect(w, h);
                 // Sin tarjeta bajo el cubo: se ve directamente el fondo del estado.
                 int tx = cover.Right + 20, tw = Math.Max(20, split - tx - 24);
-                TextoGdiPlus.Escribe(g, "A H O R A   S U E N A", small, ajuste, color, new RectangleF(24, 12, split - 40, 26 * scale), line, false, false);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs)
+                TextoGdiPlus.Escribe(g, "A H O R A   S U E N A", small, ajuste, color, new RectangleF(24, 12, split - 40, 26 * scale), line, false, false); RocolaOsCasaMarcaFranja(g, small, ajuste, line, scale);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g833: (XP) TextoGdiPlus.Escribe(g, "A H O R A   S U E N A", small, ajuste, color, new RectangleF(24, 12, split - 40, 26 * scale), line, false, false);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) — la marquita «Puesta por la casa» junto al rotulo (RocolaOs/RocolaOs.MusicaCasaPantalla.cs)
                 float titleH = Math.Min(90, h * .28f), artistY = 56 + titleH + 6;
                 if (extra == null)
                 {

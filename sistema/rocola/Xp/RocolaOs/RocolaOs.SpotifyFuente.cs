@@ -146,6 +146,7 @@ namespace Rocola
                     if (desdeMs > 0) { p.DesdeMs = desdeMs; p.SeekMs = desdeMs; Volatile.Write(ref p.PosicionMs, desdeMs); }
                     inicioMs = ultimoSonidoMs = ahora;
                     if (EsSustituida) p.Sustituida = true;   // (2-12-2026, el diario)
+                    if (ya == null && desdeMs <= 0 && RocolaOsCasaReg.Toma(uri)) { p.DeLaCasa = true; SinDevolver = true; }   // (4-12-2026, encargo TS) una «puesta por la casa»: nada se devuelve
                     recortaSilencio = desdeMs <= 0 && RocolaOsSpotifyArranque.Va;   // (27-11-2026: no una retomada)
                     if (a != null && ya == null) a.Tira();
                     if (cerrada)
