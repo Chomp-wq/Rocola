@@ -128,7 +128,7 @@ namespace Rocola
             RocolaOsSpotifyAdelantaDesdeXp();
             RocolaOsSpotifyDevuelvePendientes(true);   // (2-12-2026, N5)
             RocolaOsSpotifyPodaEstaticos();            // (2-12-2026, N6)
-            { bool disp = RocolaOsSpDisp.Disponible; RocolaOsCargandoTick(); if (nowPlaying != null && !nowPlaying.IsVideo && nowPlaying.Song != null && RocolaOsSpotify.EsUriDeCancion(nowPlaying.Song.Path)) RocolaOsCargandoArma(); }   // (4-12-2026, SV) lo de Spotify que se ve: el margen de «no disponible» al dia y «Cargando de Spotify…»
+            { bool disp = RocolaOsSpDisp.Disponible; RocolaOsCargandoTick(); if (nowPlaying != null && !nowPlaying.IsVideo && nowPlaying.Song != null && RocolaOsSpotify.EsUriDeCancion(nowPlaying.Song.Path) && !RocolaOsSpotifySono.Sono(nowPlaying.Song.Path)) RocolaOsCargandoArma(); }   // (4-12-2026, SV) lo de Spotify que se ve: el margen de «no disponible» al dia y «Cargando de Spotify…»
             RocolaOsSpotifyCatalogoLatido();   // (rapido-spotify: al abrirse el buscador, la llave y las conexiones de la API ya calientes)
         }
 

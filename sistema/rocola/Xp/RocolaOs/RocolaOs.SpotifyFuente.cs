@@ -105,7 +105,7 @@ namespace Rocola
             }
             public NAudio.Wave.WaveFormat WaveFormat { get { return formato; } }
             public float Volume { set { volumen = value; } }
-            public TimeSpan CurrentTime { get { return TimeSpan.FromSeconds(Interlocked.Read(ref cuadrosEntregados) / (double)hz + desdeMs / 1000.0); } }
+            public TimeSpan CurrentTime { get { return TimeSpan.FromSeconds(Interlocked.Read(ref cuadrosEntregados) / (double)hz + desdeMs / 1000.0 + (p != null && p.DeLaCasa ? Volatile.Read(ref p.CasaPosMs) / 1000.0 : 0)); } }
             // LO QUE DURA: 0 hasta que suena (asi XP no le pone fundido de salida: su silencio de espera al principio lo correria antes de tiempo;
             // la cancion de Spotify trae su propio final); despues, su duracion mas lo que espero en silencio (para la barra de lo que suena)
             public TimeSpan TotalTime
@@ -193,7 +193,10 @@ namespace Rocola
                     int durMs = Volatile.Read(ref p.DuracionMs);
                     if (durMs > 0)
                     {
-                        long porDur = inicioCancion + (long)Math.Round(durMs / 1000.0 * FrecuenciaAnillo(a));
+                        // (5-12-2026, revision 51) los ceros del arranque recortados (tope 1,5 s) son del arranque de Soloist, no de la cancion: el final
+                        // real llega ese rato mas tarde. Se suman a la duracion; la frontera de Soloist sigue acotando el final (hasta = el menor).
+                        long recAnillo = (long)Math.Round(Math.Min(recortados, (long)hz * RocolaOsSpotifyArranque.TopeSilencioMs / 1000) * (double)FrecuenciaAnillo(a) / hz);
+                        long porDur = inicioCancion + (long)Math.Round(durMs / 1000.0 * FrecuenciaAnillo(a)) + recAnillo;
                         firmeDesde = porDur - 2L * FrecuenciaAnillo(a);   // (5-12-2026) la frontera de un final natural cae a menos de 2 s de la duracion
                         if (porDur < hasta) { hasta = porDur; porDuracion = true; }
                     }
@@ -224,7 +227,7 @@ namespace Rocola
                         if (porDuracion && hasta != frontera)
                         {   // (5-12-2026, diagnostico del corte abrupto del final) acaba por la duracion: cuanto habia escrito sin leer y que decia Soloist (una vez: Acaba cierra la fuente)
                             RocolaOsSpotifyEstado sd = RocolaOsSpotify.Estado;
-                            RocolaOsSpotify.Apunta("fin por duracion de " + uri + ": quedaban " + Math.Max(0, a.Escrito - leidoDespues) * 1000 / FrecuenciaAnillo(a) + " ms escritos sin leer; Soloist: "
+                            RocolaOsSpotify.Apunta("fin por duracion de " + uri + ": quedaban " + Math.Max(0, a.Escrito - leidoDespues) * 1000 / FrecuenciaAnillo(a) + " ms escritos sin leer (ceros del arranque sumados: " + (long)Math.Round(recortados * 1000.0 / hz) + " ms); Soloist: "
                                 + (sd.Status.Length > 0 ? sd.Status : "-") + (sd.ItemUri.Length > 0 ? " «" + sd.ItemUri + "»" : ""));
                         }
                         return Acaba(d, n, porDuracion && hasta != frontera ? RocolaOsSpotifyPeticion.Termino : Volatile.Read(ref p.Motivo));

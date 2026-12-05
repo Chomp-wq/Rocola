@@ -51,6 +51,8 @@ namespace Rocola
         // (24-11-2026, revision de mejoras) cuando Soloist dijo por ultima vez sus opciones (shuffle y repeat; 0 = no las ha dicho en esta
         // conexion): con ellas en «off» y de hace menos de 60 s no se les vuelven a mandar antes de cada play (ArreglaOpciones)
         internal long OpcionesMs;
+        // (revision 51, S2b) la posicion que dijo Soloist («position» del playback_state o de position_sync) y cuando llego (-1 = no se sabe; se borra al cambiar de cancion)
+        internal int PosMs = -1; internal long PosTickMs;
         internal RocolaOsSpotifyEstado Copia() { return (RocolaOsSpotifyEstado)MemberwiseClone(); }
     }
 
@@ -113,6 +115,7 @@ namespace Rocola
         internal int AnclaPendienteMs = -1;
         internal long Ancla = -1;
         internal int AnclaPosMs;
+        internal int CasaPosMs;                    // (revision 51, S2b) donde iba la de la casa al tomarla (la barra de lo que suena)
         internal int PosicionMs;
         internal bool Continuada, ContinuaMandada;
         // (24-11-2026, revision de mejoras) Soloist se estaba reiniciando (fase del vigilante «esperando» o «arrancando») al cortarse: la
@@ -756,6 +759,7 @@ namespace Rocola
             internal bool? LoggedIn, IsActive, Shuffle;
             internal string DeviceName, Status, Repeat, Mensaje, Comando, ContextoUri;
             internal int Volumen = -1;
+            internal int PosMs = -1;   // (revision 51, S2b)
             internal Entidad Item;
             internal int EnColaSpotify = -1;   // queue_changed: cuantas vienen (para la bitacora)
             internal string FuentesCola;
@@ -811,6 +815,11 @@ namespace Rocola
                     }
                     JsonElement v;
                     if (r.TryGetProperty("volume", out v) && v.ValueKind == JsonValueKind.Number) e.Volumen = (int)v.GetDouble();
+                    {   // (revision 51, S2b) «position»: {position_ms}, o position_ms suelto (position_sync)
+                        JsonElement pp, pm;
+                        if (r.TryGetProperty("position", out pp) && pp.ValueKind == JsonValueKind.Object && pp.TryGetProperty("position_ms", out pm) && pm.ValueKind == JsonValueKind.Number) e.PosMs = (int)Math.Min(int.MaxValue, Math.Max(0, pm.GetDouble()));
+                        else if ((e.Tipo == "position_sync" || e.Tipo == "playback_state") && r.TryGetProperty("position_ms", out pm) && pm.ValueKind == JsonValueKind.Number) e.PosMs = (int)Math.Min(int.MaxValue, Math.Max(0, pm.GetDouble()));
+                    }
                     if (r.TryGetProperty("item", out v) && v.ValueKind == JsonValueKind.Object) e.Item = LeeEntidad(v);
                     if (r.TryGetProperty("context", out v) && v.ValueKind == JsonValueKind.Object) e.ContextoUri = Texto(v, "uri");
                     if (r.TryGetProperty("options", out v) && v.ValueKind == JsonValueKind.Object) { e.Shuffle = SiNo(v, "shuffle"); e.Repeat = TextoONull(v, "repeat"); }
@@ -972,8 +981,12 @@ namespace Rocola
                         if (e.Shuffle.HasValue && e.Repeat != null) s.OpcionesMs = Math.Max(1, Environment.TickCount64);
                         if (e.ContextoUri != null) s.ContextoUri = e.ContextoUri;
                         PonItem(s, e.Item);
+                        if (e.PosMs >= 0) { s.PosMs = e.PosMs; s.PosTickMs = Environment.TickCount64; }
                     });
                     MiraRechazada(ahora);
+                    break;
+                case "position_sync":
+                    if (e.PosMs >= 0) CambiaEstado(s => { s.PosMs = e.PosMs; s.PosTickMs = Environment.TickCount64; });
                     break;
                 case "track_changed":
                     CambiaEstado(s => PonItem(s, e.Item));
@@ -1039,6 +1052,7 @@ namespace Rocola
         private static void PonItem(RocolaOsSpotifyEstado s, Entidad x)
         {
             if (x == null) return;
+            if (x.Uri != s.ItemUri) s.PosMs = -1;   // (revision 51, S2b) otra cancion: la posicion de antes ya no vale
             if (string.IsNullOrEmpty(x.Uri)) { if (s.ItemVacioDesdeMs == 0) s.ItemVacioDesdeMs = Math.Max(1, Environment.TickCount64); }
             else s.ItemVacioDesdeMs = 0;
             s.ItemUri = x.Uri; s.ItemNombre = x.Nombre; s.ItemArtista = x.Artista; s.ItemDisco = x.Disco;   // (30-11-2026: tal cual, EsCopia los compara con los del catalogo; se limpian solo al apuntarlos)
@@ -1343,7 +1357,13 @@ namespace Rocola
                     {   // (encargo TS) Soloist YA la toca (la puso la app): no se le manda play; lo que haya en el anillo desde ahora es suyo
                         Interlocked.Exchange(ref p.EscritoAlPedir, Anillo.Escrito);
                         p.ItemAlPedir = st.ItemUri ?? ""; p.Contaminada = false; pausaNuestra = false;
-                        Apunta("casa: " + p.Uri + " (" + p.Titulo + "): la rocola la toma sin mandar play (Soloist ya la toca)");
+                        // (revision 51, S2b) Soloist ya lleva sonando un rato: la cancion empieza en SU posicion (la barra, la letra y el final por duracion)
+                        int posCasa = -1;
+                        if (st.ItemUri == p.Uri && st.PosMs >= 0 && st.PosTickMs > 0)
+                            posCasa = (int)Math.Min(int.MaxValue / 2, (long)st.PosMs + (st.Status == "playing" ? Math.Max(0, Math.Min(10000, Environment.TickCount64 - st.PosTickMs)) : 0));
+                        int durC = st.ItemDuracionMs > 0 ? st.ItemDuracionMs : p.DuracionMs;
+                        if (posCasa > 0 && (durC <= 0 || posCasa < durC)) { p.AnclaPendienteMs = posCasa; Volatile.Write(ref p.CasaPosMs, posCasa); } else posCasa = -1;
+                        Apunta("casa: " + p.Uri + " (" + p.Titulo + "): la rocola la toma sin mandar play (Soloist ya la toca" + (posCasa > 0 ? ", va por " + Seg(posCasa) + " s" : "") + ")");
                         Evalua(ahora);
                         continue;
                     }
@@ -1534,7 +1554,7 @@ namespace Rocola
                 // mandada: la suya, o lo que ya tocaba Soloist cuando se le mando play (aun no cambia: hasta 8 s). Antes valia CUALQUIER cosa
                 // durante 8 s (revision: lo que pusiera un celular en ese rato sonaba como el principio de la pedida)
                 else if (f == RocolaOsSpotifyPeticion.Mandada && (EsLaSuya(p, st) || (st.ItemUri == p.ItemAlPedir && ahora - Volatile.Read(ref p.MandadaMs) < 8000))) permitido = true;
-                else if (f == RocolaOsSpotifyPeticion.Mandada && ReferenceEquals(p, Actual)) esperando = p;
+                else if (f == RocolaOsSpotifyPeticion.Mandada && ReferenceEquals(p, Actual) && !p.DeLaCasa) esperando = p;   // (revision 51, S3) la de la casa no manda play: si la app salto a otra, NO se le devuelve la anterior
                 else if (f == RocolaOsSpotifyPeticion.Suena && EsLaSuya(p, st)) permitido = true;
             }
             if (permitido) return;

@@ -44,6 +44,7 @@ namespace Rocola
         internal static volatile bool CasaXpLibre = true;
         internal static long CasaXpLibreDesdeMs;
         private static int casaVeredicto;
+        private static volatile string casaVeredictoUri;   // (revision 51, S3) de que uri es el veredicto (se escribe ANTES que el veredicto)
         private static string casaOfreceUri; private static long casaOfreceMs, casaOfertaMs;
         private static string casaGuardadaUri, casaGuardadaTitulo; private static long casaGuardadaMs;
 
@@ -53,7 +54,8 @@ namespace Rocola
         private static bool CasaHayPagadaViva()
         {
             foreach (RocolaOsSpotifyPeticion v in vivas)
-                if (!v.DeLaCasa && !v.Adelantada && Volatile.Read(ref v.Motivo) == 0 && Volatile.Read(ref v.Fase) != RocolaOsSpotifyPeticion.Acabada) return true;
+                if (!v.DeLaCasa && (!v.Adelantada || v.Adoptada) &&   // (revision 51, S4) una adelantada que ya se adopto ES la pagada que suena o espera
+                     Volatile.Read(ref v.Motivo) == 0 && Volatile.Read(ref v.Fase) != RocolaOsSpotifyPeticion.Acabada) return true;
             return false;
         }
 
@@ -77,6 +79,9 @@ namespace Rocola
             }
             // 2. EL VEREDICTO de la pantalla
             int ve = Interlocked.Exchange(ref casaVeredicto, 0);
+            string veUri = casaVeredictoUri;
+            // (revision 51, S3) un veredicto de otra uri (la app salto de Z a Z2 mientras la pantalla decidia) no vale para la que se ofrece ahora
+            if (ve != 0 && casaOfreceUri != null && veUri != null && veUri != casaOfreceUri) { Apunta("casa: el veredicto era de " + veUri + " y se ofrece " + casaOfreceUri + ": no vale"); ve = 0; }
             if (ve != 0 && casaOfreceUri != null)
             {
                 string u = casaOfreceUri;
@@ -121,7 +126,7 @@ namespace Rocola
             RocolaOsSpotifyPista pi = new RocolaOsSpotifyPista { Uri = u, Titulo = st.ItemNombre ?? "", Artista = st.ItemArtista ?? "", Disco = st.ItemDisco ?? "", DuracionMs = st.ItemDuracionMs,
                 PortadaUrl = string.IsNullOrEmpty(st.ItemPortada) ? null : st.ItemPortada };
             Apunta("casa: Soloist toca «" + LimpiaTexto(u, 60) + "» (" + LimpiaTexto(pi.Titulo, 80) + " - " + LimpiaTexto(pi.Artista, 60) + ") desde la app: se ofrece a la rocola, sin pausar");
-            if (!RocolaOs.Encarga("casa-oferta", delegate { Form1 r = RocolaOs.LaRocola; Interlocked.Exchange(ref casaVeredicto, r != null ? r.RocolaOsCasaOferta(pi) : CasaEspera); despierta.Set(); }))
+            if (!RocolaOs.Encarga("casa-oferta", delegate { Form1 r = RocolaOs.LaRocola; int vv = r != null ? r.RocolaOsCasaOferta(pi) : CasaEspera; casaVeredictoUri = pi.Uri; Interlocked.Exchange(ref casaVeredicto, vv); despierta.Set(); }))
             { casaOfreceUri = null; return false; }   // (la rocola sin ventana: como hoy, pausa)
             return true;
         }
