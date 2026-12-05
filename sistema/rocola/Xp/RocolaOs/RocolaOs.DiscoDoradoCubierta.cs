@@ -221,6 +221,14 @@ namespace Rocola
     internal sealed partial class GpuPanel
     {
         // g674 (D3D9Star.cs, justo antes de la rejilla de discos): el AURA dorada del disco de la primera casilla, DETRAS de su portada (que queda nitida)
+        // el aura se apaga con la casilla cuando Spotify no esta disponible (la dorada elegida es de Spotify)
+        private static uint RocolaOsDoradoAlfa(uint argb)
+        {
+            float k = Form1.RocolaOsParedSelAlfa();
+            if (k >= 0.999f) return argb;
+            uint a = (uint)((argb >> 24) * k);
+            return (argb & 0x00FFFFFFu) | (a << 24);
+        }
         private void RocolaOsDoradoAuraPinta()
         {
             if (!RocolaOs.Activo || !RocolaOsDoradoAuraDatos.Has) return;
@@ -229,7 +237,7 @@ namespace Rocola
             for (int i = 0; i < 4; i++)
             {
                 float f = 1f - 0.17f * i;
-                stars.GlowBatchAdd(RocolaOsDoradoAuraDatos.Cx, RocolaOsDoradoAuraDatos.Cy, RocolaOsDoradoAuraDatos.Rx * f, RocolaOsDoradoAuraDatos.Ry * f, RocolaOsDoradoAuraDatos.Argb);
+                stars.GlowBatchAdd(RocolaOsDoradoAuraDatos.Cx, RocolaOsDoradoAuraDatos.Cy, RocolaOsDoradoAuraDatos.Rx * f, RocolaOsDoradoAuraDatos.Ry * f, RocolaOsDoradoAlfa(RocolaOsDoradoAuraDatos.Argb));
             }
             stars.GlowBatchEnd();
         }

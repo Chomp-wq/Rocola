@@ -718,7 +718,7 @@ namespace Rocola
                     buf[n].CoverRect = new RectangleF(ox + area.X + cdx, oy + area.Y, area.Width, area.Height);
                     buf[n].Slot = i;
                     buf[n].X = ox + (i % Cols) * cw + cdx; buf[n].Y = oy + area.Y; buf[n].W = cw; buf[n].H = side + gap + labelH;
-                    buf[n].A = ca;
+                    buf[n].A = ca * RocolaOsParedAlfa(a);   // ROCOLA OS g854: (XP) buf[n].A = ca; — las casillas de Spotify de una pared del buscador se ven tenues con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
                     buf[n].Sel = (i == Selected) && dtHojeo < 0;   // la elegida (quieta): la portada enfocada no la apaga
                     n++;
                     if (CoverControl == null && budget < GridBakeBudget && budget > 0 &&

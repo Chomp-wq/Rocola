@@ -1094,7 +1094,7 @@ namespace Rocola
                     || (error != null && (error.StartsWith("la API contesto 404", StringComparison.Ordinal) || error.StartsWith("la API contesto 400", StringComparison.Ordinal)));
                 RocolaOs.Apunta("pared_generos", "el disco del catalogo «" + d.Art.Nombre + " - " + d.Nombre + "» no llego (" + (noEsta ? "Spotify no lo tiene: se esconde 30 dias" : error ?? "sin respuesta") + ")");
                 // (2-12-2026) el aviso dice lo que paso: si Spotify ya contesto que no lo tiene, no «espera y vuelve a intentarlo» (la casilla se va)
-                if (dentro) RocolaOsSpotifyCatalogoAviso(noEsta ? "Ese disco no está en Spotify" : "Espera un momento y vuelve a intentarlo");   // (el aviso de XP)
+                if (dentro) RocolaOsSpotifyCatalogoAviso(noEsta ? "Ese disco no está en Spotify" : RocolaOsSpDisp.Aviso);   // (el aviso de XP)
                 if (noEsta) { RocolaOsPgEsconde(a, d); if (dentro) BackToAlbums(); }
                 return;
             }

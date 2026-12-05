@@ -2174,7 +2174,7 @@ namespace Rocola
             int cnt = PageDiscCount();
             if (cnt == 0) return;
             int local = selAlbumIndex - page * PageSize + delta;
-            local = ((local % cnt) + cnt) % cnt;   // modulo con negativos: -1 -> ultimo, cnt -> primero
+            local = RocolaOsSaltaPared(((local % cnt) + cnt) % cnt, cnt, delta);   // modulo con negativos: -1 -> ultimo, cnt -> primero   // ROCOLA OS g851: (XP) local = ((local % cnt) + cnt) % cnt;   // modulo con negativos: -1 -> ultimo, cnt -> primero — en una pared del buscador con Spotify no disponible, las flechas saltan las casillas de Spotify tenues (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, el mismo valor
             selAlbumIndex = page * PageSize + local;
             SetSelectedLocal(local, delta);
         }

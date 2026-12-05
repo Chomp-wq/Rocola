@@ -128,6 +128,7 @@ namespace Rocola
             RocolaOsSpotifyAdelantaDesdeXp();
             RocolaOsSpotifyDevuelvePendientes(true);   // (2-12-2026, N5)
             RocolaOsSpotifyPodaEstaticos();            // (2-12-2026, N6)
+            { bool disp = RocolaOsSpDisp.Disponible; RocolaOsCargandoTick(); if (nowPlaying != null && !nowPlaying.IsVideo && nowPlaying.Song != null && RocolaOsSpotify.EsUriDeCancion(nowPlaying.Song.Path)) RocolaOsCargandoArma(); }   // (4-12-2026, SV) lo de Spotify que se ve: el margen de «no disponible» al dia y «Cargando de Spotify…»
             RocolaOsSpotifyCatalogoLatido();   // (rapido-spotify: al abrirse el buscador, la llave y las conexiones de la API ya calientes)
         }
 
@@ -177,9 +178,9 @@ namespace Rocola
             }
             string noPuede;
             if (!RocolaOsSpotify.PuedePedir(out noPuede))
-            {   // (nada se cobra ni se mete en la cola: el aviso de XP, «Espera un momento y vuelve a intentarlo»)
+            {   // (nada se cobra ni se mete en la cola: el aviso «Spotify no disponible ahora», 4-12-2026)
                 RocolaOsSpotify.Apunta("no se pide " + p.Uri + ": " + noPuede + " (no se cobra)");
-                if (desdeBuscador) ShowSearchToast("Espera un momento y vuelve a intentarlo", false); else ShowToast("Espera un momento y vuelve a intentarlo", Color.FromArgb(200, 130, 35));
+                if (desdeBuscador) ShowSearchToast(RocolaOsSpDisp.Aviso, false); else ShowToast(RocolaOsSpDisp.Aviso, Color.FromArgb(200, 130, 35));
                 return false;
             }
             RocolaOsSpotify.Pistas[p.Uri] = p;
@@ -213,6 +214,7 @@ namespace Rocola
             {
                 RocolaOsSpotifyPublicaSiguiente();   // (rapido-spotify: por si es la siguiente, sin esperar al latido)
                 Interlocked.Increment(ref RocolaOsSpotify.Cobradas); RocolaOsSpotifyDiario.Pedida();   // (2-12-2026, el diario)
+                RocolaOsSpSemanaApunta(p);   // (4-12-2026, encargo SV) lo mas pedido de la semana: se recuerda 7 dias (RocolaOs.SpotifyVistaForm.cs)
                 int puesto = queue.IndexOf(it) + 1;   // 0: ya suena
                 RocolaOsSpotify.Apunta("COBRADA " + p.Uri + " «" + (p.Titulo ?? "") + "» de «" + (p.Artista ?? "") + "»: 1 credito, "
                     + (puesto > 0 ? "turno " + puesto.ToString(CultureInfo.InvariantCulture) + " en la cola" : "suena ya") + "; quedan " + credits.ToString(CultureInfo.InvariantCulture) + " creditos"
@@ -272,6 +274,7 @@ namespace Rocola
             RocolaOsSpotifyPista p;
             RocolaOsSpotify.Pistas.TryGetValue(path, out p);
             RocolaOsFuenteSpotify f = new RocolaOsFuenteSpotify(path, p != null ? p.Titulo : "", p != null ? p.DuracionMs : 0);
+            RocolaOsCargandoArma();   // (4-12-2026, SV) «Cargando de Spotify…»: el reloj de 125 ms que lo mueve (solo si esta de verdad es de Spotify: las tuyas no llegan aqui)
             return f;
         }
         // g20 (Codigo/Form1.Datos.cs, RecordPlay): lo de Spotify no cuenta (R6). false = lo de XP (cuenta).

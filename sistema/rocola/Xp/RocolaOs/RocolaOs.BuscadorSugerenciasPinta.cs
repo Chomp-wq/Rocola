@@ -157,6 +157,7 @@ namespace Rocola
                 if (m.Semana)
                 {
                     // lo mas pedido de la semana: se PIDE, como una tarjeta de cancion (su credito y sus avisos)
+                    if (f.Pista != null) { Form1 fr = RocolaOs.LaRocola; if (fr != null) fr.RocolaOsSpotifyPide(f.Pista, true); return true; }   // (4-12-2026, SV) una de Spotify: por el mismo punto que toda pedida de Spotify (su credito y sus avisos)
                     if (f.Item != null && OnChoose != null) OnChoose(f.Item);
                     return true;
                 }
@@ -269,7 +270,8 @@ namespace Rocola
                 }
                 float cy = rr.Y + rr.Height / 2f, d = 22f * k;
                 float ix = rr.X + 12f * k;
-                SugIcono(g, suave, copia, medio, f.Tipo, ix, cy, d);
+                if (f.Pista != null) RocolaOsIconoSpotify(g, ix + d / 2f, cy, d / 2f, copia, medio);   // (4-12-2026, SV) lo de Spotify lleva su marca verde en vez de la nota
+                else SugIcono(g, suave, copia, medio, f.Tipo, ix, cy, d);
                 float tx = ix + d + 10f * k, der = rr.Right - 12f * k;
                 string tipoDe = f.Tipo == 0 ? "Artista" : f.Tipo == 1 ? "Disco" : (f.De ?? "");
                 float anchoDe = 0f;

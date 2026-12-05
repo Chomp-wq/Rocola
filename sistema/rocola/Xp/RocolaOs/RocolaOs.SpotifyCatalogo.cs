@@ -399,6 +399,8 @@ namespace Rocola
             // temporal, o el disco dentro del buscador») un artista tuyo: SIEMPRE una pared del buscador (la unida si Spotify lo tiene, si no
             // solo con tus discos); un disco tuyo: dentro del buscador (REGRESAR vuelve a el). Nunca la pared de verdad.
             if (RocolaOsEsEspera(it)) return true;   // (buscador nuevo) una casilla «Buscando en Spotify» no hace nada al pulsarla
+            // (4-12-2026, SV) con Spotify no disponible, una de Spotify solo avisa (no toma el turno, no abre nada ni cobra): sus tarjetas estan tenues y las flechas las saltan
+            if (it != null && RocolaOs.Activo && RocolaOsEsSpotifyItem(it) && !RocolaOsSpDisp.Disponible) { RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.AvisoCorto); return true; }
             if (it != null && (RocolaOsSpotifyArtistaTuyoElige(it) || RocolaOsSpotifyDiscoTuyoElige(it))) return true;
             if (it == null || !RocolaOsEsSpotify(it.AlbumRef) || !RocolaOsSpotifyCatalogoVa) return false;
             MarkSearchActivity();
@@ -600,7 +602,7 @@ namespace Rocola
             RocolaOsSpotifyCatalogoCancion c;
             if (!rocolaOsSpCanciones.TryGetValue(t.Path, out c))
             {   // (2-12-2026, la sesion al juntar C9) una cancion de Spotify a la vista cuyo registro ya no esta: antes no pasaba NADA al pedirla (ni aviso ni bitacora)
-                RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");
+                RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.Aviso);
                 RocolaOs.Apunta("spotify_catalogo", "no se pidio «" + RocolaOsSpotify.LimpiaTexto(t.Path ?? "", 80) + "»: su registro ya no esta en la memoria (no deberia pasar: avisar)");
                 return;
             }
@@ -614,7 +616,7 @@ namespace Rocola
             if (!RocolaOsSpotify.PuedePedir(out noPuede))
             {
                 // Soloist sin sesion, sordo o reiniciandose: no se pide nada (ni se cobra); el aviso que XP ya tiene
-                RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");
+                RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.Aviso);
                 RocolaOs.Apunta("spotify_catalogo", "no se pidio «" + c.Uri + "»: Spotify aun no esta listo (" + (noPuede ?? "Soloist sin sesion") + ")");
                 return;
             }
@@ -682,7 +684,7 @@ namespace Rocola
                     if (yo == rocolaOsSpAbriendo && desdeBuscador && searchOpen && (searchOverlay.Escrito ?? "") == escritoAl) RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
                     return;
                 }
-                if (yo == rocolaOsSpAbriendo && (desdeBuscador ? searchOpen : (panelSongs.Visible && currentAlbum == a))) RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");
+                if (yo == rocolaOsSpAbriendo && (desdeBuscador ? searchOpen : (panelSongs.Visible && currentAlbum == a))) RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.Aviso);
                 return;
             }
             rocolaOsSpDeDisco[a] = d;

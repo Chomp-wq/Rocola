@@ -275,7 +275,7 @@ sys.exit(0 if u[:2]==['spotify:track:f440d008aa','spotify:track:f550d006bb'] els
   si "dos: el vigilante recibio SIGTERM" contiene "$o/vigilante.txt" "SIGTERM"
   si "dos: el Soloist falso salio y borro ws.port" test ! -e "$o/soloist/ws.port"
   si "dos: rocola_stats.txt y rocola_noche.txt sin «spotify:» (R6)" bash -c "! grep -qs 'spotify:' '$d/rocola_stats.txt' '$d/rocola_noche.txt'"
-  si "dos: ninguna tabla de lo aprendido con «spotify:» (R7; fuera de las bitacoras)" bash -c "! grep -rlsF 'spotify:' '$d' --include='rocola_*.txt' | grep -vE 'rocola_spotify.txt|rocola_os_bitacora.txt|rocola_error.txt|rocola_estado.txt' | grep -q ."
+  si "dos: ninguna tabla de lo aprendido con «spotify:» (R7; fuera de las bitacoras)" bash -c "! grep -rlsF 'spotify:' '$d' --include='rocola_*.txt' | grep -vE 'rocola_spotify.txt|rocola_semana_spotify.txt|rocola_os_bitacora.txt|rocola_error.txt|rocola_estado.txt' | grep -q ."
 fi
 
 # ---------------------------------------------------------------- adelanto (rapido-spotify): el play adelantado entre dos de Spotify

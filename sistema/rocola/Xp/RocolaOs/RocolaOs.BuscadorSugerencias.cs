@@ -123,7 +123,7 @@ namespace Rocola
     public partial class Form1
     {
         // UN RENGLON DEL PANEL y TODO EL PANEL (se arma una vez y no cambia: el hilo de fondo y el de la pantalla se pasan modelos enteros)
-        private sealed class SugFila { internal string Texto, De; internal int Tipo; internal bool Corr; internal SearchItem Item; }
+        private sealed class SugFila { internal string Texto, De; internal int Tipo; internal bool Corr; internal SearchItem Item; internal RocolaOsSpotifyPista Pista; }
         private sealed class SugModelo
         {
             internal string Para = "";          // la consulta (recortada) para la que se armo; «» en el de la semana
@@ -261,8 +261,10 @@ namespace Rocola
         // ---------------------------------------------------------------------------------------------------------------------
         // LO MAS PEDIDO DE LA SEMANA (sin escribir nada): las cinco de la lista de la atraccion, como canciones del indice del buscador (se pueden pedir como una tarjeta)
         // ---------------------------------------------------------------------------------------------------------------------
-        private object rocolaOsSugSemanaFicha; private long rocolaOsSugSemanaMs;
+        private object[] rocolaOsSugSemanaFicha; private long rocolaOsSugSemanaMs;
         // el modelo de la semana puesto al dia (en el hilo de la pantalla): se rehace solo si cambio lo pedido o el indice; mira como mucho cada 0,5 s
+        // (4-12-2026, encargo SV) UNA SOLA LISTA: lo tuyo y lo de Spotify mezclados por veces (RocolaOsSpDisp.Mezcla); lo de Spotify sale de su memoria de 7 dias
+        // (RocolaOs.SpotifyVistaForm.cs), solo si Spotify puede tocar y, con «Ocultar las canciones explicitas», sin las explicitas ni las que no se sabe
         private SugModelo RocolaOsSugSemanaAlDia(SugModelo actual)
         {
             long ahora = Environment.TickCount64;
@@ -271,22 +273,32 @@ namespace Rocola
             long t0 = RocolaOsSugerencias.Ahora();
             object ficha;
             try { ficha = RocolaOsCuentaTop(nocheCuenta); } catch { ficha = null; }
-            // (la ficha: la suma de la semana, que es otro objeto cuando cambia lo pedido, y el indice del buscador con su largo)
-            object[] clave = { ficha, searchIndex.Count, libBuilding };
-            if (actual != null && actual.Semana && rocolaOsSugSemanaFicha is object[] antes && ReferenceEquals(antes[0], clave[0]) && (int)antes[1] == (int)clave[1] && (bool)antes[2] == (bool)clave[2]) return actual;
+            bool conSpotify = RocolaOsSpSemanaOfrece();
+            // (la ficha: la suma de la semana, que es otro objeto cuando cambia lo pedido, el indice del buscador con su largo, y lo de Spotify: su memoria, si se ofrece y lo explicito)
+            object[] clave = { ficha, searchIndex.Count, libBuilding, RocolaOsSpSemanaVersion(), conSpotify, RocolaOsSpotifyExplicitas.Encendida };
+            if (actual != null && actual.Semana && rocolaOsSugSemanaFicha != null && ReferenceEquals(rocolaOsSugSemanaFicha[0], clave[0]) && rocolaOsSugSemanaFicha[1].Equals(clave[1]) && rocolaOsSugSemanaFicha[2].Equals(clave[2])
+                && rocolaOsSugSemanaFicha[3].Equals(clave[3]) && rocolaOsSugSemanaFicha[4].Equals(clave[4]) && rocolaOsSugSemanaFicha[5].Equals(clave[5])) return actual;
             rocolaOsSugSemanaFicha = clave;
             SugModelo m = new SugModelo { Semana = true, Cab = "LO MÁS PEDIDO DE LA SEMANA", Id = Interlocked.Increment(ref sugIds), Gen = RocolaOsBuscador2.Generacion };
             List<SugFila> filas = new List<SugFila>(5);
             try
             {
-                List<SearchItem> items = RocolaOsSugPedidas(5);
+                Dictionary<string, int> veces; Dictionary<string, long> orden;
+                List<SearchItem> items = RocolaOsSugPedidas(5, out veces, out orden);
+                List<RocolaOsSpDisp.Cand> cands = new List<RocolaOsSpDisp.Cand>(10);
+                Dictionary<string, SugFila> porId = new Dictionary<string, SugFila>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < items.Count; i++)
                 {
                     SearchItem it = items[i]; Track t = it.TrackRef;
                     string titulo = !string.IsNullOrEmpty(t.Title) ? RocolaOsB2Nombre(it) : (it.Display ?? "");   // (sin su numero de pista, como lo da el motor)
                     string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : (it.AlbumRef != null ? (it.AlbumRef.Artist ?? "") : "");
-                    filas.Add(new SugFila { Texto = titulo, De = artista, Tipo = 2, Item = it });
+                    int n; long o; veces.TryGetValue(t.Path, out n); orden.TryGetValue(t.Path, out o);
+                    porId[t.Path] = new SugFila { Texto = titulo, De = artista, Tipo = 2, Item = it };
+                    cands.Add(new RocolaOsSpDisp.Cand { Id = t.Path, Veces = n, Orden = o, Spotify = false });
                 }
+                if (conSpotify) RocolaOsSpSemanaCandidatos(5, cands, porId);
+                List<RocolaOsSpDisp.Cand> top = RocolaOsSpDisp.Mezcla(cands, 5);
+                for (int i = 0; i < top.Count; i++) { SugFila fi; if (porId.TryGetValue(top[i].Id, out fi)) filas.Add(fi); }
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsSugerencias.Funcion, "semana", ex); filas.Clear(); }
             m.Filas = filas.ToArray();
@@ -295,9 +307,10 @@ namespace Rocola
             return m;
         }
         // las `max` mas pedidas de la semana que siguen en la biblioteca, de mas a menos (como PedidasHoy, que lo hace con las de la noche)
-        private List<SearchItem> RocolaOsSugPedidas(int max)
+        private List<SearchItem> RocolaOsSugPedidas(int max, out Dictionary<string, int> veces, out Dictionary<string, long> orden)
         {
             List<SearchItem> res = new List<SearchItem>();
+            veces = RocolaOsCuentaTop(nocheCuenta); orden = RocolaOsOrdenTop(nocheOrden);
             if (libBuilding || searchIndex == null) return res;
             CambiaDeNoche(DateTime.Now);
             List<string> rutas = MasPedidasNoche(RocolaOsCuentaTop(nocheCuenta), RocolaOsOrdenTop(nocheOrden), max + 5);

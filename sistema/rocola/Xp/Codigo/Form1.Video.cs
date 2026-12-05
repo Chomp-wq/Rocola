@@ -1670,7 +1670,7 @@ namespace Rocola
         // Dibuja un control (HelpBar/LetterBar/ProgressView) en la textura de UI, en su posicion del form.
         private static void DrawCtrlOverlay(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, IVista c)   // EN LINUX: el lienzo de Skia y el estado del Graphics del que llama (suavizado, modo de letra, copia, filtro y medio pixel), como parametros; la matriz del HDC es la de un mapa de bits (la identidad): los que llaman pintan en uiOverlay, uiBotOverlay o la franja de lejos; Control c -> IVista c (armado-vistas): de la vista solo se leen su sitio y su clase (Nativo/IVista.cs)
         {
-            if (c == null || c.Width < 1 || c.Height < 1) return;
+            RocolaOsCargandoFranja(g, ajuste, copia, medio, c); if (c == null || c.Width < 1 || c.Height < 1) return;   // ROCOLA OS g855: (XP) if (c == null || c.Width < 1 || c.Height < 1) return; — «Cargando de Spotify…» en la franja de abajo, a la derecha del artista (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); sin el, nada se dibuja
             int st = g.Save();   // EN LINUX: GraphicsState st = g.Save(): la matriz y el recorte los guarda el lienzo; el estado del dibujo va en variables y lo llamado no las cambia (al volver, el Restore de XP lo dejaba como estaba)
             g.Translate(c.Left, c.Top);   // EN LINUX: g.TranslateTransform
             HelpBar hb = c as HelpBar;

@@ -332,7 +332,7 @@ namespace Rocola
                 if (p.Pedidos.Count > 0) return;   // (llega lo que falta y se vuelve aqui)
                 if (p.Total < 0)
                 {
-                    RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");
+                    RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.Aviso);
                     return;
                 }
             }
@@ -415,7 +415,7 @@ namespace Rocola
             {
                 p.Fallados.Add(b);
                 RocolaOsSpotifyCatalogoApi.ApuntaCallado("no llego una pagina de la pared: " + (error ?? "sin respuesta"));
-                if (mirando && !searchOpen && (p.Tuyos == null || p.Tuyos.Count == 0)) RocolaOsSpotifyCatalogoAviso("Espera un momento y vuelve a intentarlo");   // (la unida: se quedan tus discos)
+                if (mirando && !searchOpen && (p.Tuyos == null || p.Tuyos.Count == 0)) RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.Aviso);   // (la unida: se quedan tus discos)
                 return;
             }
             p.Fallados.Remove(b);
