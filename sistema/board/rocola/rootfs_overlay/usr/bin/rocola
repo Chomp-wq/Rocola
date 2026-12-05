@@ -92,7 +92,20 @@ OS_FIJA=$ROCOLA_OS
 # EL MATERIAL PARA ENTRENAR LA IA (3-11-2026): puede crecer a varios GB y datos.img mide 512 MB; instalada, va al disco de la rocola, junto
 # a la musica, en su carpeta propia (ia-xp: la de rocola-consola, ia, se queda como esta). Solo si ese disco esta montado con escritura;
 # si no (la memoria USB, o el disco en solo lectura), sin la variable: rocola-xp lo deja en su carpeta de datos, como XP.
+# (5-12-2026) EL ESPACIO DE ROCOLA OS (initramfs/init: datos.img agrandado una vez a unos 20 GB, ya reservado y escrito entero): con el,
+# lo grande va DENTRO (/rocola/datos/grande), nunca suelto en el disco de la musica: escribir dentro de ese archivo no marca el NTFS
+# «sin revisar» y un apagon ya no lo deja marcado (comprobado en QEMU). Sin el (datos.img de menos de 4 GB: aun no se pudo agrandar), lo de
+# antes. (ROCOLA_ESPACIO=1|0: para las pruebas)
+espacio_propio() {
+	case "$ROCOLA_ESPACIO" in 1) return 0 ;; 0) return 1 ;; esac
+	# (montada aparte: el archivo datos.img por loop; una carpeta suelta, como en las pruebas, no cuenta)
+	awk -v m="${ROCOLA_DATOS_RAIZ:-/rocola/datos}" '$2 == m {print $1}' /proc/mounts 2>/dev/null | grep -q '^/dev/loop' || return 1
+	_t=$(df -Pk "${ROCOLA_DATOS_RAIZ:-/rocola/datos}" 2>/dev/null | awk 'NR == 2 {print $2}')
+	[ "${_t:-0}" -ge 4000000 ] 2>/dev/null
+}
+GRANDE=${ROCOLA_DATOS_RAIZ:-/rocola/datos}/grande
 ia_xp() {
+	if espacio_propio; then mkdir -p "$GRANDE/ia-xp" 2>/dev/null && [ -d "$GRANDE/ia-xp" ] && echo "$GRANDE/ia-xp"; return; fi
 	# (30-11-2026, revision) con el disco marcado «sin revisar» (S99rocola: /run/rocola-disco-revisar) no se escribe en el: ntfs3 con force podria caer encima de la musica.
 	[ -f /run/rocola-disco-revisar ] && return 1
 	[ -d "$DISCO/rocola-os" ] || return 1
@@ -105,6 +118,7 @@ ia_xp() {
 # original nunca se toca). Solo con ese disco montado con escritura; si no, sin la variable: rocola-xp usaria su carpeta de datos, donde no
 # hay 1 GB libre, y queda lo de XP (credito devuelto, danada).
 conv_xp() {
+	if espacio_propio; then mkdir -p "$GRANDE/convertidas" 2>/dev/null && [ -d "$GRANDE/convertidas" ] && echo "$GRANDE/convertidas"; return; fi
 	# (30-11-2026, revision) igual que ia_xp: con el disco «sin revisar» no se escribe en el.
 	[ -f /run/rocola-disco-revisar ] && return 1
 	[ -d "$DISCO/rocola-os" ] || return 1

@@ -1,0 +1,13 @@
+config BR2_PACKAGE_NTFSPROGS_PLUS
+	bool "ntfsprogs-plus (ntfsck: revisar y arreglar un NTFS desde Linux)"
+	depends on BR2_TOOLCHAIN_USES_GLIBC || BR2_TOOLCHAIN_USES_MUSL
+	help
+	  ntfsck, el «chkdsk» de Linux para el controlador ntfs3
+	  (proyecto ntfsprogs-plus, GPL-2.0+, de LG Electronics y otros;
+	  parte de ntfs-3g). Solo se instala ntfsck, en /usr/sbin/ntfsck:
+	  el resto (ntfsinfo, ntfsclone...) ya lo da ntfs-3g y los
+	  nombres chocarian.
+	  Rocola OS lo usa para revisar el NTFS que un corte de luz dejo
+	  «sucio», en vez de esperar al chkdsk de Windows XP.
+
+	  https://github.com/ntfsprogs-plus/ntfsprogs-plus
