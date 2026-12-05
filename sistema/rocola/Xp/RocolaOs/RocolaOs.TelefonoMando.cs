@@ -147,22 +147,49 @@ namespace Rocola
 
     internal static class RocolaOsTelefonoMando
     {
+        // T9: como mucho ~5 ordenes por segundo por telefono (la de la noche guarda con dirsync EN EL HILO DE LA PANTALLA); leer el estado no cuenta (es un GET, no pasa por aqui)
+        private const int OrdenesPorSegundo = 5;
+        private static readonly Dictionary<string, Queue<long>> recientes = new Dictionary<string, Queue<long>>(StringComparer.Ordinal);
+        internal static bool Pasa(string nombre)
+        {
+            long ahora = Environment.TickCount64;
+            lock (recientes)
+            {
+                Queue<long> q; string k = nombre ?? "";
+                if (!recientes.TryGetValue(k, out q))
+                {
+                    if (recientes.Count >= 32) recientes.Clear();   // (con tope: hasta 5 telefonos, pero un nombre cambiado no llena la memoria)
+                    q = new Queue<long>(); recientes[k] = q;
+                }
+                while (q.Count > 0 && ahora - q.Peek() >= 1000) q.Dequeue();
+                if (q.Count >= OrdenesPorSegundo) return false;
+                q.Enqueue(ahora); return true;
+            }
+        }
         // De cualquier hilo: lo hace el hilo de la pantalla y espera su respuesta (4 s). Devuelve la foto nueva del estado o null con el codigo y el motivo.
         internal static string Ejecuta(string nombre, string orden, Dictionary<string, string> q, out int codigo, out string mal, out Action despues)
         {
             codigo = 503; mal = "La rocola no contesta."; despues = null;
             Form1 f = RocolaOs.LaRocola;
             if (f == null) return null;
+            if (!Pasa(nombre)) { codigo = 429; mal = "Demasiado rápido. Espera un momento."; return null; }
             string r = null; int cod = 503; string m = "La rocola no contesta."; Action d = null;
             ManualResetEventSlim ev = new ManualResetEventSlim(false);   // (sin «using»: si se acaba la espera, el hilo de la pantalla aun lo puede tocar)
+            int estado = 0;   // T6: 0 en la cola, 1 el hilo de la pantalla ya la tomo, 2 se dejo de esperar (si llega tarde, no se hace: un «on=1» viejo no corre despues del 503)
             {
                 bool puesto = RocolaOs.Encarga("telefono:" + orden, delegate
                 {
+                    if (Interlocked.CompareExchange(ref estado, 1, 0) != 0) return;
                     try { r = f.RocolaOsTelefonoOrden(nombre, orden, q, out cod, out m, out d); if (r != null) RocolaOsTelefonoServidor.Refresca(f); }
                     catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "la orden «" + orden + "» del telefono", ex); r = null; cod = 500; m = "Algo falló en la rocola."; }
                     finally { ev.Set(); }
                 });
-                if (!puesto || !ev.Wait(4000)) return null;
+                if (!puesto) { Interlocked.Exchange(ref estado, 2); return null; }
+                if (!ev.Wait(4000))
+                {
+                    if (Interlocked.CompareExchange(ref estado, 2, 0) == 0) return null;   // (nadie la habia tomado: queda anulada)
+                    if (!ev.Wait(3000)) return null;                                          // (ya corria: se le da un poco mas)
+                }
             }
             codigo = cod; mal = m; despues = d;
             return r;

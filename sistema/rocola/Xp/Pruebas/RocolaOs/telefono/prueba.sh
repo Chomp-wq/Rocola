@@ -111,6 +111,9 @@ if [[ " $escenas " == *" seguridad "* ]]; then
     si "seg: la raiz y /api/estado sin llave dan 404" bash -c "[ \$(curl -s -o /dev/null -w %{http_code} $B/) = 404 ] && [ \$(curl -s -o /dev/null -w %{http_code} $B/api/estado) = 404 ]"
     si "seg: una llave inventada da 401" test "$(codigo "$B/t/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/api/estado")" = 401
     si "seg: una provisional inventada no enlaza (401)" test "$(codigo -X POST "$B/e/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB/enlaza?nombre=x")" = 401
+    for i in $(seq 1 15); do curl -s -o /dev/null --max-time 5 -H "Sec-Fetch-Site: cross-site" "$B/t/EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE$i/api/estado"; curl -s -o /dev/null --max-time 5 -H "Origin: http://pagina-ajena.example" "$B/t/FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF$i/api/estado"; done
+    si "seg: T3: 30 peticiones de una pagina ajena (cross-site u Origin ajeno) con llave mala NO cierran la puerta" test "$(codigo "$B/t/GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG/api/estado")" = 401
+    si "seg: T12c: la pagina de enlazar con una provisional inventada da 401 (GET)" test "$(codigo "$B/e/HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH/")" = 401
     for i in $(seq 1 12); do curl -s -o /dev/null --max-time 5 "$B/t/CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC$i/api/estado"; done
     si "seg: tras 10 fallos la puerta se cierra para esa direccion (429)" test "$(codigo "$B/t/DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD/api/estado")" = 429
     si "seg: la bitacora no guarda ninguna ruta con llave" bash -c "! grep -qE '/t/|/e/' '$d/rocola_os_bitacora.txt'"

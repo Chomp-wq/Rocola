@@ -25,7 +25,7 @@ namespace Rocola
     internal static class RocolaOsTelefonoServidor
     {
         private const int MaxConexiones = 8, MaxCabecera = 8192, MaxCuerpo = 4096;
-        private static TcpListener oyente; private static Thread hilo; private static volatile bool parar;
+        private static volatile TcpListener oyente; private static readonly object candado = new object(); private static Thread hilo; private static volatile bool parar;
         private static string errorAbrir; private static long proximoIntento; private static bool avisoError;
         private static volatile string cuerpo = "";
         private static int enCurso;
@@ -55,7 +55,7 @@ namespace Rocola
             {
                 TcpListener l = new TcpListener(IPAddress.Any, RocolaOsTelefono.Puerto);
                 l.Start(16);
-                oyente = l; parar = false; errorAbrir = null; avisoError = false;
+                lock (candado) oyente = l; parar = false; errorAbrir = null; avisoError = false;
                 hilo = RocolaOs.Hilo("telefono:servidor", () => Bucle(l));
                 RocolaOs.Apunta(RocolaOsTelefono.Nombre, "el servidor del telefono escucha en el puerto " + RocolaOsTelefono.Puerto);
             }
@@ -67,7 +67,8 @@ namespace Rocola
         }
         private static void Cierra(string porque)
         {
-            TcpListener l = oyente; oyente = null;
+            TcpListener l;
+            lock (candado) { l = oyente; oyente = null; }
             if (l == null) return;
             try { l.Stop(); } catch { }
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "el servidor del telefono deja de escuchar (" + porque + ")");
@@ -80,17 +81,35 @@ namespace Rocola
             {
                 TcpClient c;
                 try { c = l.AcceptTcpClient(); }
-                catch { break; }   // (se cerro el oyente)
+                catch
+                {
+                    // (se cerro el oyente a proposito: parar u oyente distinto. Si no, fue un fallo de verdad al aceptar: se cierra el oyente para que el latido lo vuelva a abrir)
+                    if (!parar && oyente == l) Cierra("fallo al aceptar una conexion; se vuelve a abrir");
+                    break;
+                }
                 if (Interlocked.Increment(ref enCurso) > MaxConexiones) { Interlocked.Decrement(ref enCurso); try { c.Close(); } catch { } continue; }
                 TcpClient cc = c;
-                ThreadPool.UnsafeQueueUserWorkItem(delegate (object o) { try { Atiende(cc); } finally { Interlocked.Decrement(ref enCurso); } }, null);
+                // (cada conexion en su hilo de fondo, no en el ThreadPool: el sonido lo comparte y una conexion lenta puede durar hasta 15 s; el tope de 8 sigue)
+                try { RocolaOs.Hilo("telefono:conexion", () => { try { Atiende(cc); } finally { Interlocked.Decrement(ref enCurso); } }); }
+                catch { Interlocked.Decrement(ref enCurso); try { cc.Close(); } catch { } }
             }
         }
 
         // ================================================================== una peticion
         private sealed class Peticion
         {
-            internal string Metodo = "", Ruta = "";
+            internal string Metodo = "", Ruta = "", Host = "", Origin = "", SecFetchSite = "";
+            // T3: la peticion la manda una pagina ajena abierta en el telefono (Sec-Fetch-Site: cross-site, o un Origin que no es la propia rocola): no cuenta como fallo de llave
+            internal bool Ajena
+            {
+                get
+                {
+                    if (string.Equals(SecFetchSite, "cross-site", StringComparison.OrdinalIgnoreCase)) return true;
+                    if (Origin.Length == 0) return false;
+                    string o = Origin; int i = o.IndexOf("://", StringComparison.Ordinal); if (i >= 0) o = o.Substring(i + 3);
+                    return !string.Equals(o.TrimEnd('/'), Host.Trim(), StringComparison.OrdinalIgnoreCase);
+                }
+            }
             internal Dictionary<string, string> Q = new Dictionary<string, string>(StringComparer.Ordinal);
         }
 
@@ -149,7 +168,13 @@ namespace Rocola
                 }
             // el cuerpo (no se usa: los datos van en la direccion): solo se lee y se tira, hasta un tope
             long largo = 0;
-            foreach (string l in lineas) if (l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) long.TryParse(l.Substring(15).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out largo);
+            foreach (string l in lineas)
+            {
+                if (l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) long.TryParse(l.Substring(15).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out largo);
+                else if (l.StartsWith("Host:", StringComparison.OrdinalIgnoreCase)) p.Host = l.Substring(5).Trim();
+                else if (l.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase)) p.Origin = l.Substring(7).Trim();
+                else if (l.StartsWith("Sec-Fetch-Site:", StringComparison.OrdinalIgnoreCase)) p.SecFetchSite = l.Substring(15).Trim();
+            }
             if (largo > MaxCuerpo) return null;
             long yaLeido = n - (fin + 4);
             while (yaLeido < largo) { if (reloj.ElapsedMilliseconds > 10000) return null; int r; try { r = ns.Read(buf, 0, (int)Math.Min(buf.Length, largo - yaLeido)); } catch { return null; } if (r <= 0) break; yaLeido += r; }
@@ -207,7 +232,7 @@ namespace Rocola
             if (s.Length >= 2 && s[0] == "e")
             {
                 string prov = s[1];
-                if (!RocolaOsTelefono.ProvisionalVigente || !RocolaOsTelefono.FormaDeLlave(prov)) { RocolaOsTelefono.Fallo(ip); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
+                if (!RocolaOsTelefono.ProvisionalEs(prov)) { if (!p.Ajena) RocolaOsTelefono.Fallo(ip); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
                 if (s.Length == 2 && p.Metodo == "GET")
                 {
                     if (!p.Ruta.EndsWith("/", StringComparison.Ordinal)) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: /e/" + prov + "/\r\n"); return; }
@@ -220,7 +245,7 @@ namespace Rocola
                     string llave = RocolaOsTelefono.Enlaza(prov, nom, out cod, out msg);
                     if (llave == null)
                     {
-                        if (cod == 401) RocolaOsTelefono.Fallo(ip);
+                        if (cod == 401) if (!p.Ajena) RocolaOsTelefono.Fallo(ip);
                         Envia(ns, cod, "application/json; charset=utf-8", Bytes("{\"mensaje\":" + Q(msg ?? "") + "}")); return;
                     }
                     Envia(ns, 200, "application/json; charset=utf-8", Bytes("{\"llave\":" + Q(llave) + "}"));
@@ -231,7 +256,7 @@ namespace Rocola
             if (s.Length >= 2 && s[0] == "t")
             {
                 RocolaOsTelefonoEnlazado tel = RocolaOsTelefono.Valida(s[1]);
-                if (tel == null) { RocolaOsTelefono.Fallo(ip); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
+                if (tel == null) { if (!p.Ajena) RocolaOsTelefono.Fallo(ip); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
                 string resto = string.Join("/", s, 2, s.Length - 2);
                 RutaDeTelefono(ns, p, tel, resto, s[1], p.Ruta.EndsWith("/", StringComparison.Ordinal), out despues);
                 return;

@@ -63,6 +63,7 @@ namespace Rocola
                 Pestanas = new[] { "Teléfonos", "La dirección" },
                 ColorVivo = () => UnicaTelLuz() == 2 ? Color.FromArgb(255, 120, 120) : UnicaTelLuz() == 1 ? Color.FromArgb(255, 196, 96) : Color.FromArgb(120, 230, 165),
                 Tarjetas = (f, u, p) => f.UnicaTelTarjetas(u, p),
+                AlCerrar = f => RocolaOsTelefono.AnulaProvisional(),   // (T12b: el QR no sigue vigente con la ventana cerrada: nadie lo esta viendo)
             });
         }
 

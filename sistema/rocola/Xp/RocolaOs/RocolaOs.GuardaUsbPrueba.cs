@@ -212,6 +212,15 @@ namespace Rocola
             Si("si la rocola se cierra a la mitad se corta, se quita lo escrito y se dice", !b1 && tC != null && tC.Contains("cerrando") && Carpetas(usbC).Length == 0 && Directory.GetFiles(usbC).Length == 0);
             Environment.SetEnvironmentVariable("ROCOLA_GUARDA_USB_CIERRA_EN", null);
 
+            // D9: la carpeta provisional que un apagon dejo en la memoria se quita la siguiente vez; lo que no es suyo (otro nombre) no se toca
+            string usbD = trabajo + "/usbD"; Directory.CreateDirectory(usbD + "/.guardando-rocola-2026-12-03-2100"); Esc(usbD + "/.guardando-rocola-2026-12-03-2100/x.txt", "resto");
+            Directory.CreateDirectory(usbD + "/.guardando-otra-cosa"); Directory.CreateDirectory(usbD + "/.guardando-rocola-mia"); Directory.CreateDirectory(usbD + "/.guardando-rocola-2026-12-03-2100-2");
+            Environment.SetEnvironmentVariable("ROCOLA_GUARDA_USB", usbD);
+            RocolaOsGuardaUsb.GuardaYEspera(RocolaOsGuardaUsb.Busca()[0], out b1);
+            Si("D9: tras un apagon, las provisionales de este programa (.guardando-rocola-AAAA-MM-DD-HHMM[-N]) se quitan y las de otro nombre se quedan",
+                b1 && !Directory.Exists(usbD + "/.guardando-rocola-2026-12-03-2100") && !Directory.Exists(usbD + "/.guardando-rocola-2026-12-03-2100-2") && Directory.Exists(usbD + "/.guardando-otra-cosa") && Directory.Exists(usbD + "/.guardando-rocola-mia"));
+            Si("T12a: un archivo que no se puede mirar NO se copia (antes salia «si se copia»)", RocolaOsGuardaUsb.NoSeCopia(trabajo + "/no-existe-nada.txt") != null);
+
             // ================================================================== montar de mentira (mount y umount del PATH)
             string bin = trabajo + "/falso-bin"; Directory.CreateDirectory(bin);
             string log = trabajo + "/mount.log";

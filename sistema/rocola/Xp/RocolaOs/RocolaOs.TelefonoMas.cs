@@ -40,6 +40,7 @@ namespace Rocola
                 catch (Exception ex)
                 {
                     RocolaOs.Falla(Nombre, "armar el .zip de la bitacora", ex);
+                    try { foreach (string n in Directory.GetFiles(DirZip, "rocola-*.zip.n")) File.Delete(n); } catch { }   // (T8: el temporal a medias no se queda en /run)
                     lock (cerrojo) { bitFase = "error"; bitTexto = "No se pudo preparar el archivo: " + ex.Message; }
                 }
                 finally { Volatile.Write(ref preparando, 0); }
@@ -141,12 +142,20 @@ namespace Rocola
                 {
                     lock (cerrojo) { diaFase = "corriendo"; diaTexto = "Midiendo… la pantalla de la rocola está ocupada unos minutos."; diaInicioUtc = DateTime.UtcNow.AddSeconds(-2); }
                     RocolaOs.Apunta(Nombre, "la rocola esta libre: corre el diagnostico completo pedido desde el telefono «" + diaQuien + "»");
-                    RocolaOs.Encarga("telefono:diagnostico", () =>
+                    bool puesto = RocolaOs.Encarga("telefono:diagnostico", () =>
                     {
+                        // (T7: entre el latido y el encargo pudo tocarse un boton o entrar un credito: se vuelve a mirar y, si ya no esta libre, vuelve a esperar)
+                        if (!f.RocolaOsLibre())
+                        {
+                            lock (cerrojo) { if (diaFase == "corriendo") { diaFase = "esperando"; diaTexto = "Esperando a que la rocola esté libre (hasta " + EsperaDiagnosticoHoras + " horas)…"; } }
+                            return;
+                        }
                         try { f.RocolaOsVidaDiagnostico(); }
                         catch (Exception ex) { RocolaOs.Falla(Nombre, "el diagnostico pedido desde el telefono", ex); }
                         Termina();
                     });
+                    // (T7: si el encargo no se pudo poner, no queda «corriendo» para siempre -409 en cada nuevo pedido-: vuelve a esperar)
+                    if (!puesto) lock (cerrojo) { if (diaFase == "corriendo") { diaFase = "esperando"; diaTexto = "Esperando a que la rocola esté libre (hasta " + EsperaDiagnosticoHoras + " horas)…"; } }
                 }
             }
             if (fase == "esperando" || fase == "corriendo") { /* (el texto ya dice lo que pasa) */ }

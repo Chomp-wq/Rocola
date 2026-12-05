@@ -281,7 +281,7 @@ namespace Rocola
                 UnixFileMode m = File.GetUnixFileMode(ruta);
                 if ((m & (UnixFileMode.GroupRead | UnixFileMode.OtherRead)) == 0) return "es privado (0600): asi se guardan las llaves";
             }
-            catch { }
+            catch { return "no se pudo mirar si es una llave"; }   // (T12a: si no se puede mirar, NO se copia: antes fallaba abierto)
             return null;
         }
 
@@ -498,7 +498,7 @@ namespace Rocola
                 string[] p = ya.Split('\t');
                 bool rw = (",," + p[1] + ",").Contains(",rw,") || p[1] == "rw";
                 if (rw) return new Montaje { Raiz = p[0] };
-                int r0 = RocolaOsArchivos.CorreOrden("mount", new[] { "-o", "remount,rw", p[0] }, 20000, out sal);
+                int r0 = RocolaOsArchivos.CorreOrden("mount", new[] { "-o", "remount,rw,nosuid,nodev,noexec", p[0] }, 20000, out sal);
                 if (r0 != 0) { motivo = "No se pudo abrir la memoria para escribir" + (Ultimo(sal).Length > 0 ? " (" + Ultimo(sal) + ")" : "") + "."; return null; }
                 return new Montaje { Raiz = p[0], Punto = p[0], EstabaSoloLectura = true };
             }
@@ -530,7 +530,7 @@ namespace Rocola
             RocolaOsArchivos.CorreOrden("sync", new string[0], 60000, out sal);
             if (mo.EstabaSoloLectura)
             {
-                int r = RocolaOsArchivos.CorreOrden("mount", new[] { "-o", "remount,ro", mo.Punto }, 20000, out sal);
+                int r = RocolaOsArchivos.CorreOrden("mount", new[] { "-o", "remount,ro,nosuid,nodev,noexec", mo.Punto }, 20000, out sal);
                 return r == 0 ? null : "no se pudo volver a dejar la memoria de solo lectura";
             }
             int u = -1;
@@ -600,6 +600,7 @@ namespace Rocola
             if (libre < MinimoLibre) { res.Error = "la memoria está llena (le quedan " + Tam(Math.Max(0, libre)) + ")."; return res; }
             try
             {
+                QuitaProvisionalesViejos(raiz);
                 if (Directory.Exists(provisional)) Directory.Delete(provisional, true);
                 Directory.CreateDirectory(provisional);
                 List<string> secretos = ValoresSecretos();
@@ -643,6 +644,23 @@ namespace Rocola
                 res.Carpeta = null;
                 return res;
             }
+        }
+        // D9: una carpeta «.guardando-rocola-AAAA-MM-DD-HHMM[-N]» que un apagon dejo en la memoria se quita la siguiente vez que se guarda en ella (solo las de este nombre exacto)
+        private static readonly System.Text.RegularExpressions.Regex nombreProvisional = new System.Text.RegularExpressions.Regex(@"^\.guardando-rocola-\d{4}-\d{2}-\d{2}-\d{4}(-\d{1,3})?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        private static void QuitaProvisionalesViejos(string raiz)
+        {
+            try
+            {
+                foreach (string d in Directory.GetDirectories(raiz))
+                {
+                    string n = Path.GetFileName(d);
+                    if (!nombreProvisional.IsMatch(n)) continue;
+                    if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0) continue;
+                    QuitaProvisional(d);
+                    RocolaOs.Apunta(Nombre, "se quito una carpeta provisional que un apagon dejo en la memoria USB: " + n);
+                }
+            }
+            catch { }
         }
         private static void QuitaProvisional(string p) { try { if (Directory.Exists(p)) Directory.Delete(p, true); } catch { } }
         private static bool SinSitio(IOException ex) { return ex.Message.IndexOf("No space", StringComparison.OrdinalIgnoreCase) >= 0 || ex.Message.IndexOf("disk full", StringComparison.OrdinalIgnoreCase) >= 0 || ex.HResult == 28 || (ex.HResult & 0xFFFF) == 112 || ex.Message.IndexOf("quota", StringComparison.OrdinalIgnoreCase) >= 0; }

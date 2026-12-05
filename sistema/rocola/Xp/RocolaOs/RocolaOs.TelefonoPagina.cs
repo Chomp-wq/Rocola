@@ -197,12 +197,12 @@ document.getElementById('guarda').onclick=function(){
 <script>
 (function(){
 var B=location.pathname.slice(-1)=='/'?location.pathname:location.pathname+'/';
-var E=null,caidos=0,vista='',$=function(i){return document.getElementById(i)};
+var E=null,caidos=0,tim=null,vista='',$=function(i){return document.getElementById(i)};
 if(/[?&]nuevo=1/.test(location.search)){$('ayudaNueva').className='';try{history.replaceState(null,'',B)}catch(e){}}
 function api(ruta,metodo,q){return fetch(B+ruta+(q?'?'+q:''),{method:metodo||'POST',cache:'no-store'}).then(function(r){
  if(r.status==401){quitado();return null}
  return r.json().then(function(j){if(j&&j.nombre!==undefined){E=j;pinta()}else if(j&&j.error){var a=$('aviso');a.style.display='block';a.textContent=j.error;setTimeout(function(){a.style.display='none'},5000)}return j})}).catch(function(){})}
-function quitado(){$('app').className='oculto';$('con').textContent='Sin enlace';var a=$('aviso');a.style.display='block';a.textContent='Este teléfono ya no está enlazado con la rocola. Para enlazarlo otra vez, en la rocola toca Ctrl+F3 → Teléfono → «Enlazar otro teléfono» y escanea el QR.'}
+function quitado(){clearInterval(tim);document.removeEventListener('visibilitychange',lee);$('app').className='oculto';$('con').textContent='Sin enlace';var a=$('aviso');a.style.display='block';a.textContent='Este teléfono ya no está enlazado con la rocola. Para enlazarlo otra vez, en la rocola toca Ctrl+F3 → Teléfono → «Enlazar otro teléfono» y escanea el QR.'}
 function lee(){if(document.hidden)return;fetch(B+'api/estado',{cache:'no-store'}).then(function(r){if(r.status==401){quitado();return null}return r.json()}).then(function(j){if(!j)return;caidos=0;E=j;$('aviso').style.display='none';pinta()}).catch(function(){caidos++;if(caidos>=2){$('con').textContent='Sin conexión';$('con').className='mal';var a=$('aviso');a.style.display='block';a.textContent='No encuentro la rocola. ¿Estás en el WiFi del bar?'}})}
 function sw(b,on){b.className=b.className.replace(/ on/g,'')+(on?' on':'')}
 var tocando=false;
@@ -247,7 +247,7 @@ $('bitComp').onclick=function(){fetch(B+'descarga/bitacora.zip',{cache:'no-store
  var f=new File([bl],(E&&E.bitacora.nombre)||'rocola-bitacora.zip',{type:'application/zip'});
  if(navigator.share)return navigator.share({files:[f],title:'Bitácora de la rocola'})}).catch(function(){})};
 try{puedeCompartir=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob([''])],'a.zip',{type:'application/zip'})]}))}catch(e){puedeCompartir=false}
-lee();setInterval(lee,2500);document.addEventListener('visibilitychange',lee);
+lee();tim=setInterval(lee,2500);document.addEventListener('visibilitychange',lee);
 })();
 </script></main></body></html>
 """;
