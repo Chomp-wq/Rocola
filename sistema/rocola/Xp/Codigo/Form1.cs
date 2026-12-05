@@ -2263,7 +2263,7 @@ namespace Rocola
         // devuelve. Sube 1 credito y guarda el estado. El aviso ("credito devuelto") lo pone cada llamador.
         private void RefundCredit()
         {
-            credits++;
+            if (RocolaOsCasaDevuelve()) credits++;   // ROCOLA OS g832: (XP) credits++; — si falla la «puesta por la casa» no hay credito que devolver
             UpdateCredits();
             SaveState();   // estado vivo: los creditos cambiaron
         }

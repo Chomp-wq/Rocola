@@ -229,7 +229,7 @@ namespace Rocola
         // de la pantalla (un encargo del hilo de Spotify).
         internal void RocolaOsSpotifyDevuelve()
         {
-            RefundCredit();
+            RocolaOsDevuelvePagada();   // (RefundCredit; con la musica de la casa sonando tambien: RocolaOs.MusicaCasaPantalla.cs)
             ShowToast("No se pudo reproducir: credito devuelto", Color.FromArgb(200, 80, 70));
         }
 
@@ -239,7 +239,7 @@ namespace Rocola
         {
             if (RocolaOsSpotify.DevolucionesPendientes <= 0) return;
             int n = RocolaOsSpotify.TomaDevolucionesPendientes();
-            for (int i = 0; i < n; i++) { if (conAviso) RocolaOsSpotifyDevuelve(); else RefundCredit(); }
+            for (int i = 0; i < n; i++) { if (conAviso) RocolaOsSpotifyDevuelve(); else RocolaOsDevuelvePagada(); }
             if (n > 0) RocolaOsSpotify.Apunta("se devolvieron " + n.ToString(CultureInfo.InvariantCulture) + " creditos que estaban pendientes" + (conAviso ? "" : " (al cerrarse)"));
         }
 
