@@ -7,7 +7,8 @@ campo() { echo "$1" | grep -o "$2=[-0-9.]*" | head -1 | cut -d= -f2; }
 # ---------------------------------------------------------------- columna
 if [[ " $escenas " == *" columna "* ]]; then
   echo "== columna"
-  NOMBRE=columna; falso columna; d=$(datos columna cielo=0 fiestas=0 clima=0 vidrio=0)
+  # (letra_palabras=0: esta escena mide la geometria y el blanco opaco del RENGLON ENTERO, como siempre; con la palabra que sube y su brillo los renglones se pegan en un grupo de tinta y las palabras sin decir van translucidas: eso lo mide la escena palabras)
+  NOMBRE=columna; falso columna; d=$(datos columna cielo=0 fiestas=0 clima=0 vidrio=0 letra_palabras=0)
   # (el cambio de verso dura 3 s en esta escena, ROCOLA_LETRA_CAMBIO_S: cada captura para el cuadro casi un segundo)
   abre columna "$d" "$(pide 'rio dorado')" 100 ROCOLA_OS=1 ROCOLA_LETRA_CAMBIO_S=3 ROCOLA_CAPTURA="$(CAPS 44 46 47 48 49 50 51 52 56 60 64 68 72 76)" ROCOLA_CAPTURA_SALE=0
   espera columna; para_falso
@@ -52,6 +53,42 @@ if [[ " $escenas " == *" columna "* ]]; then
   pt=$(analiza puntos "$CAPTURAS/columna-68.png"); nb=$(analiza blanco "$CAPTURAS/columna-68.png"); echo "   S=68: blanco opaco $nb; $pt"
   si "columna: pasado el tramo sin voz (68 s) el verso que vuelve es el opaco ($nb pixeles de blanco opaco, renglones $(analiza lineas "$CAPTURAS/columna-68.png"))" test $nb -gt 1200
   cp "$CAPTURAS/columna-44.png" "$CAPTURAS/LETRA-a-media-cancion.png" 2>/dev/null; cp "$CAPTURAS/columna-48.png" "$CAPTURAS/LETRA-b-cambio-de-verso.png" 2>/dev/null; cp "$CAPTURAS/columna-56.png" "$CAPTURAS/LETRA-c-sin-voz.png" 2>/dev/null
+fi
+
+# ---------------------------------------------------------------- palabras
+if [[ " $escenas " == *" palabras "* ]]; then
+  echo "== palabras"
+  # (4-12-2026) la letra palabra por palabra: dos corridas iguales salvo letra_palabras (1 y 0), con las mismas capturas a media cancion (44 s: pos 28, el verso
+  # largo de 24 a 34 s, a un 40 % dicho; 46 s: a un 60 %). Con la palabra por palabra solo lo ya dicho es blanco opaco; apagada, el renglon entero.
+  for v in 1 0; do
+    NOMBRE=pal$v; falso pal$v; d=$(datos pal$v cielo=0 fiestas=0 clima=0 vidrio=0 letra_palabras=$v)
+    abre pal$v "$d" "$(pide 'rio dorado')" 100 ROCOLA_OS=1 ROCOLA_CAPTURA="$(CAPS 44 46 50)" ROCOLA_CAPTURA_SALE=0
+    espera pal$v; para_falso
+  done
+  o="$W/pal1"; export GEO="$o/letra.log"
+  b44=$(analiza blanco "$CAPTURAS/pal1-44.png"); a44=$(analiza blanco "$CAPTURAS/pal0-44.png"); b46=$(analiza blanco "$CAPTURAS/pal1-46.png"); a46=$(analiza blanco "$CAPTURAS/pal0-46.png")
+  echo "   blanco opaco a los 44 s: palabra por palabra $b44, renglon entero $a44; a los 46 s: $b46 y $a46"
+  si "palabras: sale con 0 y UNA peticion a LRCLIB" bash -c "[ \"\$(cat $o/salio)\" = 0 ] && [ \"\$(wc -l < $o/falso/peticiones.txt)\" = 1 ]"
+  si "palabras: a media cancion solo lo ya dicho es blanco opaco (44 s: $b44 contra $a44 con el renglon entero) y algo ya se dijo" bash -c "[ $b44 -gt 300 ] && awk 'BEGIN { exit !($b44 < $a44 * 0.95) }'"
+  si "palabras: el verso se va diciendo (a los 46 s hay mas blanco opaco que a los 44 s: $b46 contra $b44)" test "$b46" -gt "$b44"
+  si "palabras: apagada (letra_palabras=0) el renglon entero esta opaco desde el principio (a los 44 s y a los 46 s igual: $a44 y $a46)" bash -c "awk 'BEGIN { d = $a46 - $a44; if (d < 0) d = -d; exit !(d < $a44 * 0.15) }'"
+  c=$(analiza contraste "$CAPTURAS/pal1-44.png"); echo "   contraste palabra por palabra (44 s): $c"
+  si "regla 3: con la palabra por palabra, lo que se esta diciendo (blanco opaco) se lee (4,5 a 1 o mas)" bash -c "echo '$c' | grep -oP 'blanco \K[0-9.]+' | awk '{ exit !(\$1 >= 4.5) }'"
+  f=$(grep -o 'estrella=[0-9.]*' "$o/letra.log" | cut -d= -f2 | sort -n | head -1); echo "   el factor de la estrella detras del verso (lo mas bajo del log): $f"
+  si "estrella: el factor que se anota esta entre 0,5 y 1 (la estrella no se apaga del todo ni se pasa de 1)" bash -c "awk 'BEGIN { exit !(\"${f:-1}\" >= 0.499 && \"${f:-1}\" <= 1.0001) }'"
+  cp "$CAPTURAS/pal1-44.png" "$CAPTURAS/LETRA-f-palabra-por-palabra.png" 2>/dev/null; cp "$CAPTURAS/pal0-44.png" "$CAPTURAS/LETRA-g-renglon-entero.png" 2>/dev/null
+fi
+
+# ---------------------------------------------------------------- rotulo
+if [[ " $escenas " == *" rotulo "* ]]; then
+  echo "== rotulo"
+  # (4-12-2026) el rotulo «Letra: LRCLIB» con el cielo vivo va en la fila de AHORA SUENA (fuera del cielo); capturas a 1024x768 y a 1920x1080
+  for res in 1024x768 1280x1024 1920x1080; do
+    NOMBRE=rot$res; falso rot$res; d=$(datos rot$res cielo=1 fiestas=0 clima=0 vidrio=0 luna_camino=0)
+    abre rot$res "$d" "$(pide 'rio dorado')" 70 ROCOLA_OS=1 ROCOLA_PANTALLA=fuera:$res ROCOLA_CAPTURA="$(CAPS 44 46)" ROCOLA_CAPTURA_SALE=0
+    espera rot$res; para_falso
+    si "rotulo ($res): la captura de los 44 s existe" test -s "$CAPTURAS/rot$res-44.png"
+  done
 fi
 
 # ---------------------------------------------------------------- mp3

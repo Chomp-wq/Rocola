@@ -108,7 +108,7 @@ namespace Rocola
             float visibility=LunaActiva ? .40f+.60f*idleBlend : .72f+.28f*emphasis;
             DrawLunarDust(cx,cy,radius,visibility,false);
             // La superficie es solida: solo el borde antialias y el halo llevan transparencia.
-            uint color=StarColorAt(cx,cy);
+            uint color=Form1.RocolaOsLetraEstrellaColor(StarColorAt(cx,cy));   // ROCOLA OS g820: (XP) uint color=StarColorAt(cx,cy); — la estrella un poco mas tenue (alfa de su color; la 3D lo lee en g821) mientras pasa por detras del verso que se canta de la letra del cielo; sin letra vale 1 y sale el mismo color (RocolaOs/RocolaOs.LetraPalabrasPinta.cs)
             float angle=LunaActiva ? StarRoll(moonMotionTime) : 0;
             // El momento en que se va a VER este cuadro (Estrella3dGpu.cs, "EL RELOJ DE LA PANTALLA").
             double now=(cuadroMs>=0 ? cuadroMs : AhoraMs())/1000.0;

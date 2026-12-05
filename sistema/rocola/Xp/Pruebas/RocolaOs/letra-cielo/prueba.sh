@@ -7,13 +7,14 @@
 #   BASE:     el programa de antes de la letra (JIT; de fabrica /root/rocola-trabajo/fase11/letra-cielo/base) para «apagado»
 #   W:        la carpeta de trabajo (de fabrica /root/rocola-trabajo/fase11/letra-cielo/prueba; se rehace); CAPTURAS (de fabrica $W/capturas)
 #   PY:       donde esta brotli (pip install --target PY brotli)
-# escenas (de fabrica todas): ganchos modelo apagado columna mp3 nada cielo reloj
+# escenas (de fabrica todas): ganchos modelo apagado columna palabras rotulo mp3 nada cielo reloj
 #   ganchos  ganchos.py TODO BIEN y los dos ganchos (g380, g381) en el manifiesto
 #   modelo   `rocola-xp --prueba-letra-cielo-modelo`: las cuentas puras (los versos y los tramos sin voz, el alfa, el desenfoque y el tamano segun la distancia,
 #            el resorte, el reparto de la del MP3, partir un verso largo)
 #   apagado  con letra_cielo=0 la cinta de la tarjeta del reposo con musica es la de BASE; con letra_cielo=1 es otra (control); sin ROCOLA_OS, nada
 #   columna  la letra sincronizada: la geometria de la columna, versos alineados a la izquierda, el que se canta opaco y los demas translucidos, el verso largo
 #            partido, el desvanecido, el resorte del cambio de verso (3 s con ROCOLA_LETRA_CAMBIO_S), los tres puntos del tramo sin voz y su salida
+#   palabras la letra palabra por palabra (4-12-2026): a media cancion solo lo dicho es opaco, apagada el renglon entero, y el factor de la estrella
 #   mp3      la letra del MP3 (sin tiempos): todos igual de visibles, la columna se desliza continua, «Letra: el MP3»
 #   nada     no sale con la pared, el buscador, el disco abierto ni la ayuda
 #   cielo    la regla 3 (el verso que se canta se lee) con el cielo vivo encendido: de dia con nubes, en una fiesta, al anochecer y de noche
@@ -22,7 +23,7 @@ set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 LET="$G/../letras"; CIE="$G/../cielo"
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-ganchos modelo apagado columna mp3 nada cielo reloj}"
+escenas="${*:-ganchos modelo apagado columna palabras rotulo mp3 nada cielo reloj}"
 T0=/root/rocola-trabajo/fase11/letra-cielo
 W=${W:-$T0/prueba}
 BASE=${BASE:-$T0/base}

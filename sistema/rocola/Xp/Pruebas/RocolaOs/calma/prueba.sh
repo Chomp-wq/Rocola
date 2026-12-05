@@ -52,7 +52,8 @@ corre() {
   ( cd "$DATOS" && tar cf - . ) | ( cd "$o/datos" && tar xf - ); rm -f "$o/datos/rocola_estado.txt"
   printf 'dir=%s\r\n' "$MUSICA" >> "$o/datos/rocola_config.txt"
   # (la aurora que vibra y las nebulosas nuevas SI estan encendidas de fabrica en los dos programas: lo que se compara es la calma, no XP)
-  if printf '%s\n' "$@" | grep -qx 'ROCOLA_OS=1'; then printf '%b' "${OSTXT-aurora_suave=0\n}" > "$o/datos/rocola_os.txt"; fi
+  # (letra_cielo=0, 4-12-2026: con la letra del cielo el rotulo «Letra: LRCLIB» pasa a la fila de AHORA SUENA y la estrella baja tras el verso, a proposito: la cinta cambia; esta bateria compara la calma, no la letra. Comprobado: con letra_cielo=0 las 4 cintas son iguales a las de ab1c346)
+  if printf '%s\n' "$@" | grep -qx 'ROCOLA_OS=1'; then printf '%b' "${OSTXT-aurora_suave=0\nletra_cielo=0\n}" > "$o/datos/rocola_os.txt"; fi
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj }\n' "$AL/libasound_module_pcm_reloj.so" > "$o/alsa.conf"
   ( cd "$o/datos" && exec env -u ROCOLA_OS -u ROCOLA_CIELO_FECHA -u ROCOLA_CLIMA -u ROCOLA_CIUDAD ROCOLA_DATOS="$o/datos" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj \
       ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_LETRAS_XP="$LETRAS" TZ=America/Mexico_City \
