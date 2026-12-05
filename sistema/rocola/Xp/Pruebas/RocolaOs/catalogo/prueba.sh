@@ -348,7 +348,7 @@ PY
     # (4-12-2026, encargo SV) LO MAS PEDIDO DE LA SEMANA MEZCLADO: una de Spotify en rocola_semana_spotify.txt (7 veces, la mas pedida) sale en el panel de
     # abajo del teclado con la marca de Spotify; ABAJO x4 entra al primer renglon (la de Spotify) y PONER la pide por Soloist y cobra
     apifalsa $e; d=$(datos $e encendido)
-    dia=$(TZ=America/Mexico_City date -d '8 hours ago' +%F)
+    dia=$(date -d '8 hours ago' +%F)   # (5-12-2026: con la hora de esta maquina, la misma que usa el programa; con la de Mexico, entre las 8 y las 14 UTC caia otro dia)
     printf 'semana=1\n%s|7|spotify:track:f440d030sem\nM|spotify:track:f440d030sem|30000|0|Artista Semana|Cancion de la Semana\n' "$dia" > "$d/rocola_semana_spotify.txt"
     abre $e "$d" "$BASE,12:40,12.4:40,12.8:40,13.2:40,16:13" 24 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 10 semana-mezclada),$(cap 15 semana-spotify-elegida)"
     espera $e; o="$W/$e"
