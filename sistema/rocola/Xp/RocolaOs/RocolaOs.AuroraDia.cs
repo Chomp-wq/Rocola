@@ -4,6 +4,7 @@
 //   0 como hoy: lineas y bruma a .15 de su luz de dia, y el relleno (CuerpoK 1,35) solo de noche
 //   1 lineas y bruma a .45 de dia
 //   2 lo de 1 y ademas el relleno sin atenuar de dia (CuerpoK entero todo el dia)
+//   4 «de dia como de noche»: lineas y bruma a 1 de su luz y el relleno entero (la aurora de la noche a cualquier hora)
 //   3 las lineas de abajo (junto a la raya) a .65 y bajan hacia .15 en la de arriba, que es la que mas se acerca a la letra; bruma a .45; relleno entero
 using System;
 using System.Runtime.CompilerServices;
@@ -13,8 +14,8 @@ namespace Rocola
     internal static class RocolaOsAuroraDia
     {
         internal const string Clave = "aurora_dia";
-        internal static readonly float[] LuzAbajo = { 0.15f, 0.45f, 0.45f, 0.65f }, LuzArriba = { 0.15f, 0.45f, 0.45f, 0.15f }, LuzBrumaDia = { 0.15f, 0.45f, 0.45f, 0.45f };
-        internal static readonly bool[] CuerpoDia = { false, false, true, true };
+        internal static readonly float[] LuzAbajo = { 0.15f, 0.45f, 0.45f, 0.65f, 1f }, LuzArriba = { 0.15f, 0.45f, 0.45f, 0.15f, 1f }, LuzBrumaDia = { 0.15f, 0.45f, 0.45f, 0.45f, 1f };
+        internal static readonly bool[] CuerpoDia = { false, false, true, true, true };
         // el nivel que vale (lo lee el latido; 0 sin ROCOLA_OS o sin la clave: como hoy)
         internal static int Nivel;
         internal static int Forzado = -1;   // (pruebas)
@@ -31,8 +32,9 @@ namespace Rocola
             Nivel = 0; bool igual = true;
             foreach (float n in ns) { float k = Math.Max(0f, Math.Min(1f, n)); igual &= Luz(n, false) == 0.15f + 0.85f * k && Luz(n, true) == 0.15f + 0.85f * k && LuzBruma(n) == 0.15f + 0.85f * k && PesoCuerpo(n) == k; }
             si("nivel 0 (de fabrica): la luz de las lineas, la bruma y el realce del cuerpo son EXACTOS los de la 51 con cualquier noche", igual);
-            for (int nv = 0; nv <= 3; nv++) { Nivel = nv; si("nivel " + nv + ": de noche (1) todo vale 1 exacto", Luz(1f, false) == 1f && Luz(1f, true) == 1f && LuzBruma(1f) == 1f && PesoCuerpo(1f) == 1f); }
-            for (int nv = 1; nv <= 3; nv++) { Nivel = nv; si("nivel " + nv + ": de dia las lineas valen mas que hoy (.15) y de dia el cuerpo " + (CuerpoDia[nv] ? "va entero" : "como hoy"), Luz(0f, false) > 0.15f && (CuerpoDia[nv] ? PesoCuerpo(0f) == 1f : PesoCuerpo(0f) == 0f)); }
+            for (int nv = 0; nv <= 4; nv++) { Nivel = nv; si("nivel " + nv + ": de noche (1) todo vale 1 exacto", Luz(1f, false) == 1f && Luz(1f, true) == 1f && LuzBruma(1f) == 1f && PesoCuerpo(1f) == 1f); }
+            for (int nv = 1; nv <= 4; nv++) { Nivel = nv; si("nivel " + nv + ": de dia las lineas valen mas que hoy (.15) y de dia el cuerpo " + (CuerpoDia[nv] ? "va entero" : "como hoy"), Luz(0f, false) > 0.15f && (CuerpoDia[nv] ? PesoCuerpo(0f) == 1f : PesoCuerpo(0f) == 0f)); }
+            Nivel = 4; si("nivel 4: de dia lineas, bruma y cuerpo valen 1 como de noche", Luz(0f, false) == 1f && Luz(0f, true) == 1f && LuzBruma(0f) == 1f && PesoCuerpo(0f) == 1f);
             Nivel = 3; si("nivel 3: la linea de arriba queda a .15 de dia (junto a la letra) y la de abajo a .65", Luz(0f, true) == 0.15f && Luz(0f, false) == 0.65f);
             // la malla: con luzArriba = luz (o sin ella) los vertices son los mismos, uno por uno
             int puntos = AurCols0 + 1; float[] hs = new float[puntos], ni = new float[puntos], li = new float[puntos]; uint[] cp = new uint[puntos], cn = new uint[puntos];
@@ -51,11 +53,22 @@ namespace Rocola
             return mal == 0 ? 0 : 1;
         }
         private const int AurCols0 = 144;
+        // (pruebas) ROCOLA_AURORA_DIA_SECUENCIA="NIVEL:SEGUNDO,..." (segundos desde que arranco la rocola, de menor a mayor): el nivel cambia a media corrida
+        private static readonly long inicio = Environment.TickCount64; private static string[] sec; private static bool secLeida;
+        private static int Secuencia()
+        {
+            if (!secLeida) { secLeida = true; string e = Environment.GetEnvironmentVariable("ROCOLA_AURORA_DIA_SECUENCIA"); if (!string.IsNullOrEmpty(e)) sec = e.Split(','); }
+            if (sec == null) return -1;
+            double t = (Environment.TickCount64 - inicio) / 1000.0; int r = -1;
+            foreach (string x in sec) { string[] q = x.Split(':'); int nv; double sg; if (q.Length == 2 && int.TryParse(q[0], out nv) && double.TryParse(q[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sg) && t >= sg && nv >= 0 && nv <= 4) r = nv; }
+            return r;
+        }
         internal static void Lee()
         {
             int n = 0;
             if (Forzado >= 0) n = Forzado;
-            else if (RocolaOs.Activo && RocolaOs.ClaveDe(Clave) != null) { n = RocolaOs.AjusteEntero(Clave); if (n < 0 || n > 3) n = 0; }
+            else if (Secuencia() >= 0) n = Secuencia();
+            else if (RocolaOs.Activo && RocolaOs.ClaveDe(Clave) != null) { n = RocolaOs.AjusteEntero(Clave); if (n < 0 || n > 4) n = 0; }
             if (n == Nivel) return;
             Nivel = n;
             unchecked { RocolaOsCieloDia.FirmaAuroraExtra += 4099; }   // la malla se rehace con la luz nueva
