@@ -253,6 +253,10 @@ namespace Rocola
             }) { IsBackground = true, Name = "teclas de prueba" }.Start();
         }
 
+        // (revision 51, K7) un eventN que se abre y falla al leer enseguida (menos de 1 s, dos veces seguidas) no se reabre cada 250 ms (un hilo nuevo cada
+        // vez): se deja en paz 30 s
+        private static readonly Dictionary<string, long> abiertoDesde = new Dictionary<string, long>(), noAntesDe = new Dictionary<string, long>();
+        private static readonly Dictionary<string, int> rapidas = new Dictionary<string, int>();
         private static void AbreNuevos(string carpeta)
         {
             string[] dev;
@@ -260,10 +264,15 @@ namespace Rocola
             foreach (string d in dev)
             {
                 if (Path.GetFileName(d).IndexOf('.') >= 0) continue;   // (los archivos de al lado de un aparato fingido: eventN.estado...)
-                lock (candado) if (abiertos.Contains(d)) continue;
+                long hasta;
+                lock (candado)
+                {
+                    if (abiertos.Contains(d)) continue;
+                    if (noAntesDe.TryGetValue(d, out hasta) && Environment.TickCount64 < hasta) continue;
+                }
                 AparatoTeclas a = AparatoTeclas.Abre(d, fingidos);
                 if (a == null) continue;
-                lock (candado) { abiertos.Add(d); aparatos.Add(a); }
+                lock (candado) { abiertos.Add(d); aparatos.Add(a); abiertoDesde[d] = Environment.TickCount64; }
                 TeclasBitacora.Escribe("placa", "aparece " + a.Describe());
                 string ruta = d;
                 new Thread(delegate ()
@@ -271,7 +280,16 @@ namespace Rocola
                     try { Lee(a); }
                     finally
                     {
-                        lock (candado) { abiertos.Remove(ruta); aparatos.Remove(a); }
+                        lock (candado)
+                        {
+                            abiertos.Remove(ruta); aparatos.Remove(a);
+                            long desde; int r;
+                            bool rapido = abiertoDesde.TryGetValue(ruta, out desde) && Environment.TickCount64 - desde < 1000;
+                            rapidas.TryGetValue(ruta, out r);
+                            r = rapido ? r + 1 : 0;
+                            if (r >= 2) { noAntesDe[ruta] = Environment.TickCount64 + 30000; r = 0; TeclasBitacora.Escribe("placa", ruta + ": se abre y falla enseguida dos veces; se deja 30 s"); }
+                            rapidas[ruta] = r;
+                        }
                         try { a.Flujo.Dispose(); } catch { }
                         TeclasBitacora.Escribe("placa", "se fue " + a.Describe());
                     }
@@ -289,6 +307,25 @@ namespace Rocola
             catch { return false; }
         }
 
+        // (revision 51, K5) tras un SYN_DROPPED tambien los botones del raton y del tactil: el soltar que se perdio se entrega (el apretar no se inventa)
+        private static void SueltaBotonesDeRaton(AparatoTeclas a, HashSet<BotonRaton> abajoBotones)
+        {
+            if (abajoBotones.Count == 0) return;
+            byte[] bits = new byte[96];
+            if (!a.Estado(bits)) return;
+            foreach (BotonRaton b in new List<BotonRaton>(abajoBotones))
+            {
+                bool abajo = b == BotonRaton.Right ? AparatoTeclas.Abajo(bits, BTN_RIGHT)
+                    : b == BotonRaton.Middle ? AparatoTeclas.Abajo(bits, BTN_MIDDLE)
+                    : AparatoTeclas.Abajo(bits, BTN_LEFT) || AparatoTeclas.Abajo(bits, BTN_TOUCH);
+                if (abajo) continue;
+                abajoBotones.Remove(b);
+                BotonRaton bs = b;
+                PantallaRocola.Entrada(delegate { PantallaRocola.RatonBoton(bs, false); });
+                TeclasBitacora.Escribe("dropped", a.Ruta + ": SYN_DROPPED: soltar corregido de un boton del raton");
+            }
+        }
+
         // struct input_event de 64 bits: tiempo (16 bytes), tipo (2), codigo (2), valor (4) = 24 bytes
         private static void Lee(AparatoTeclas a)
         {
@@ -296,6 +333,7 @@ namespace Rocola
             byte[] e = new byte[24];
             int dx = 0, dy = 0, ax = -1, ay = -1, xmin = 0, xmax = 0, ymin = 0, ymax = 0; bool absVisto = false, conAbs = false;
             HashSet<BotonRaton> abajoBotones = new HashSet<BotonRaton>();
+            long ultimoUs = 0, dropUs = 0; int tirados = 0;   // (K4) la hora del ultimo evento bueno, la del aviso y los eventos tirados hasta el SYN_REPORT
             try
             {
                 while (true)
@@ -307,16 +345,26 @@ namespace Rocola
                     if (tipo == EV_FALSO_DESCONECTA && a.Falso) return;   // (pruebas) el aparato fingido se desconecto
                     // SYN_DROPPED: el nucleo perdio eventos (se lleno el buffer del aparato). Segun la documentacion de evdev: tirar lo que venga
                     // hasta el siguiente SYN_REPORT y releer el estado completo (TeclasMotor.Resincroniza).
+                    long horaUs = BitConverter.ToInt64(e, 0) * 1000000L + BitConverter.ToInt64(e, 8);
                     if (tipo == EV_SYN && codigo == SYN_DROPPED)
                     {
-                        a.Descarta = true; dx = dy = 0; ax = ay = -1;
+                        a.Descarta = true; dx = dy = 0; ax = ay = -1; dropUs = horaUs; tirados = 0;
                         continue;
                     }
                     if (a.Descarta)
                     {
-                        if (tipo == EV_SYN && codigo == 0) { a.Descarta = false; lock (candado) { Motor.Resincroniza(a); senalRepite.Set(); } }
+                        if (tipo == EV_SYN && codigo == 0)
+                        {
+                            a.Descarta = false;
+                            string perdido = "; " + (ultimoUs != 0 && dropUs > ultimoUs ? "sin eventos buenos desde hacia " + ((dropUs - ultimoUs) / 1000).ToString(CultureInfo.InvariantCulture) + " ms; " : "")
+                                + tirados.ToString(CultureInfo.InvariantCulture) + " eventos tirados hasta el SYN_REPORT, " + ((horaUs - dropUs) / 1000).ToString(CultureInfo.InvariantCulture) + " ms despues del aviso";
+                            lock (candado) { Motor.Resincroniza(a, perdido); senalRepite.Set(); }
+                            SueltaBotonesDeRaton(a, abajoBotones);   // (K5)
+                        }
+                        else tirados++;
                         continue;
                     }
+                    ultimoUs = horaUs;
                     if (tipo == EV_REL)
                     {
                         if (codigo == 0) dx += valor; else if (codigo == 1) dy += valor;

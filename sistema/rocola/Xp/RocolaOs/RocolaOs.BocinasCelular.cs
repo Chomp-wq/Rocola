@@ -84,8 +84,12 @@ namespace Rocola
         // la que suena AHORA: la que el dueno esta oyendo en «Escuchar con o sin la correccion» (aunque no la haya guardado) o la guardada
         internal static double[] Vigente()
         {
+            // (revision 51, A4) Vigente se pide al ARMAR una cancion: ahi, si la comparacion ya vencio, se acaba (la curva nunca cambia a media cancion)
+            if (RocolaOsBocinasEscucha.Vencida) RocolaOsBocinasEscucha.Termina();
             if (RocolaOsBocinasEscucha.Activa)
             {
+                // (revision 51, A5) «sin ella»: ninguna correccion del celular (ni la candidata ni la guardada), como el modo 2 que se oye
+                if (RocolaOsBocinasEscucha.Sin) return null;
                 double[] c = RocolaOsBocinasEscucha.Candidata;
                 if (c != null) return c;
             }
@@ -260,12 +264,10 @@ namespace Rocola
         private static volatile bool activa;
         internal static bool Activa
         {
-            get
-            {
-                if (activa && Stopwatch.GetTimestamp() - desde > 10L * 60 * Stopwatch.Frequency) Termina();   // (10 min: nadie se olvida comparando)
-                return activa;
-            }
+            get { return activa; }
         }
+        // (10 min: nadie se olvida comparando) NO se acaba solo con algo sonando: la comparacion se acaba al armar la siguiente cancion (Vigente)
+        internal static bool Vencida { get { return activa && Stopwatch.GetTimestamp() - desde > 10L * 60 * Stopwatch.Frequency; } }
         // EL DUENO ELIGE «con la correccion» (sin = false) o «sin ella»: las canciones que empiezan desde ahora arman con la candidata, y la que suena pasa
         // en una rampa al diseno elegido (los dos se arman de fondo: cuestan unos milisegundos y no deben hacerse en el hilo del sonido)
         internal static void Pide(bool sin)
@@ -277,7 +279,7 @@ namespace Rocola
             {
                 try
                 {
-                    RocolaOsBillar2Params con = RocolaOsBillar2.ParamsDeAjustes(0), sinp = RocolaOsBillar2.ParamsDeAjustes(2);
+                    RocolaOsBillar2Params con = RocolaOsBillar2.ParamsDeAjustes(3), sinp = RocolaOsBillar2.ParamsDeAjustes(2);
                     con.NocheHz = Form1.NocheCorteHz(); sinp.NocheHz = con.NocheHz;
                     RocolaOsBillar2Diseno dc = RocolaOsBillar2Diseno.Para(44100, con), ds = RocolaOsBillar2Diseno.Para(44100, sinp);
                     if (v == Volatile.Read(ref version) && activa) { Objetivo = sin ? ds : dc; RocolaOs.Apunta(RocolaOsBocinasCelular.Nombre, "se oye " + (sin ? "SIN" : "CON") + " la correccion (comparando; no se guarda)"); }

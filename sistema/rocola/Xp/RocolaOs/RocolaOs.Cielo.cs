@@ -374,6 +374,7 @@ namespace Rocola
         internal static volatile bool SinNebulosas;                        // las nebulosas de XP no se dibujan (el gancho g320 lo pregunta)
         internal static RocolaOsCieloEscena escena;                       // la de este cuadro (solo la pantalla la escribe)
         internal static RocolaOsCieloEscena Escena { get { return escena; } }
+        internal static double EscenaMs { get { return escena.Ms; } }   // (revision 51, E5) un campo sin copiar la escena entera (PesoAurora, por columna)
         private static GpuStarfield estrellasPrincipal;                   // el campo de la rocola (no el de la ventana de prueba F12)
         internal static GpuStarfield Principal { get { return estrellasPrincipal; } }
         // lo de este cuadro, interpolado de la foto anterior a la de ahora (sin memoria nueva: arreglos fijos)

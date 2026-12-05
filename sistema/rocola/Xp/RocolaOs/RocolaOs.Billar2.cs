@@ -101,7 +101,8 @@ namespace Rocola
             p.ClaridadMas = LeeDecimal(KClaridadAgudos, RocolaOsBillar2Curva.ClaridadMasDeFabrica, 0, RocolaOsBillar2Curva.ClaridadMasMax);
             p.Afinacion = RocolaOs.AjusteSiNo(KAfinacion) ? AfinacionDeAjustes().Correccion() : null;
             // (D) la correccion del celular sustituye a la afinacion de 8 bandas (las dos a la vez, nunca)
-            double[] celular = modo == 2 ? null : (modo == 1 ? RocolaOsBocinasCelular.Guardada() : RocolaOsBocinasCelular.Vigente());
+            // (revision 51, A5) modo 3 = «con la correccion» de la comparacion: la candidata (Vigente da null con «sin ella» puesto)
+            double[] celular = modo == 2 ? null : (modo == 1 ? RocolaOsBocinasCelular.Guardada() : modo == 3 ? (RocolaOsBocinasEscucha.Candidata ?? RocolaOsBocinasCelular.Guardada()) : RocolaOsBocinasCelular.Vigente());
             if (celular != null) { p.Celular = celular; p.Afinacion = null; }
             p.BajoVirtual = RocolaOs.AjusteSiNo(KBajo);
             p.BajoModo = RocolaOsBillar2Bajo.ModoDe(RocolaOs.Ajuste(KBajoModo));

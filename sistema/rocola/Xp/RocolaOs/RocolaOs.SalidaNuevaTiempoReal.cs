@@ -222,13 +222,31 @@ namespace Rocola
         // normal de la rocola (nice -6, la de la pantalla): asi su parte con todo parado no se queda atras, y la de en paralelo no le quita a la
         // pantalla mas que su parte. Linux los hace nacer con la prioridad del hilo que los creo (a veces uno de fondo, nice 19): se miran cada
         // 30 s (nacen cuando la primera limpieza los pide). Sin la de servidor, solo los de fondo.
-        private static long gcHilosMirado = long.MinValue / 2;
-        private static bool gcHilosDicho;
+        // (revision 51, K1 y K2) la revision lee /proc/self/task/*/comm de todos los hilos: va en un HILO DE FONDO (no en el latido de la pantalla),
+        // y el primer minuto cada ~3 s (los hilos de la limpieza que nacen tarde heredan un nice malo hasta que se miran), despues cada 30 s.
+        private static long gcHilosMirado = long.MinValue / 2, gcHilosInicio;
+        private static volatile bool gcHilosDicho;
+        private static int gcHilosCorriendo;
         private static void PrioridadDeLaLimpieza()
         {
             long ahora = Environment.TickCount64;
-            if (ahora - gcHilosMirado < 30000) return;
+            if (gcHilosInicio == 0) gcHilosInicio = ahora;
+            long cada = ahora - gcHilosInicio < 60000 ? 3000 : 30000;
+            if (ahora - gcHilosMirado < cada) return;
+            if (Interlocked.CompareExchange(ref gcHilosCorriendo, 1, 0) != 0) return;
             gcHilosMirado = ahora;
+            try
+            {
+                RocolaOs.Hilo("gc-prioridad", delegate
+                {
+                    try { PrioridadDeLaLimpiezaYa(); } catch { }
+                    finally { Volatile.Write(ref gcHilosCorriendo, 0); }
+                });
+            }
+            catch { Volatile.Write(ref gcHilosCorriendo, 0); }
+        }
+        private static void PrioridadDeLaLimpiezaYa()
+        {
             int svr = PrioridadHilo.Nice(ThreadPriority.Highest), bgc = PrioridadHilo.Nice(ThreadPriority.Normal), nSvr = 0, nBgc = 0, puestos = 0;
             string[] hs;
             try { hs = System.IO.Directory.GetDirectories("/proc/self/task"); } catch { return; }

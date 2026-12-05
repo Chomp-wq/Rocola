@@ -52,7 +52,7 @@ namespace Rocola
             k.DtpPico = k.NPico >= Minimo ? Acota(Pct(dtp, Percentil), -3, 6) : Form1.RocolaOsEstimaPicoDb;
             k.DlRms = k.NRms >= Minimo ? Acota(Pct(dlr, Percentil), -6, 6) : 0;
             k.TpAbs = k.NAbs >= Minimo ? Acota(Pct(tpa, Percentil), -6, 6) : Form1.RocolaOsEstimaPicoDb;
-            k.GNada = k.NGan >= Minimo ? Pct(gan, PercentilGan) : double.NaN;
+            k.GNada = k.NGan >= Minimo ? Acota(Pct(gan, PercentilGan), -20, 6) : double.NaN;
             return k;
         }
         // LA PRUEBA pone una a mano (no depende de la biblioteca ni de las tablas de XP)
@@ -84,7 +84,12 @@ namespace Rocola
                 RocolaOs.Hilo("cadena-nueva-estima", delegate
                 {
                     try { rocolaOsAprendidas[i] = RocolaOsAprendidaCalcula(cadena, t, c, v); }
-                    catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "aprender la estimacion de las canciones sin medir", ex); }
+                    catch (Exception ex)
+                    {
+                        // (revision 51, A6) si el calculo truena siempre no se relanza cada 300 ms ni apunta la falla cada vez: un minuto de espera
+                        Interlocked.Exchange(ref rocolaOsAprendidaCuando[i], Environment.TickCount64 + 60000);
+                        RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "aprender la estimacion de las canciones sin medir", ex);
+                    }
                     finally { Volatile.Write(ref rocolaOsAprendidaCalculando, 0); }
                 });
             }
