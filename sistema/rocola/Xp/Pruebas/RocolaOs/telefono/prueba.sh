@@ -87,6 +87,8 @@ if [[ " $escenas " == *" web "* ]]; then
     H -X POST "$T/api/noche/probar" > "$o/noche.json"
     si "web: probar el modo noche responde JSON" jvalido "$o/noche.json"
     H -X POST "$T/api/noche/probar" > /dev/null
+    # (revision 51, T9) cada telefono puede mandar 5 ordenes por segundo (la sexta da 429): se espera un segundo, como un dedo de verdad
+    sleep 1.2
     H -X POST "$T/api/bitacora/preparar" > "$o/prep.json"; sleep 5
     H "$T/api/estado" > "$o/estado1.json"
     H -o "$o/bitacora.zip" "$T/descarga/bitacora.zip"
