@@ -219,16 +219,17 @@ if [[ " $partes " == *" suave "* ]]; then
   compara() { PYTHONPATH="$PY" python3 "$XP/Pruebas/RocolaOs/cielo/cinta.py" compara "$W/$1.cinta" "$W/$2.cinta" > "$W/$2.compara" 2>&1; local r=$?; sed 's/^/   /' "$W/$2.compara"; return $r; }
   # (los mismos ajustes en las dos: la luna en su camino y el vidrio como en las demas escenas de comparacion; lo unico que cambia es el programa y la clave)
   BASEOS='luna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n'
-  lote 3; OSTXT="$BASEOS" scinta sb-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  # (5-12-2026) las de la rama de antes con aurora_suave=0: si BASE ya trae la aurora suave (de fabrica «Suave») asi sale la de antes; si no la trae, no hace nada
+  lote 3; OSTXT="${BASEOS}aurora_suave=0\n" scinta sb-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="$BASEOS" scinta sb-mio "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_suave=0\n" scinta sb-mio0 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_suave=1\n" scinta sb-mio1 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_suave=2\n" scinta sb-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
-  lote 3; OSTXT="${BASEOS}aurora_vibra=0\n" scinta sx-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=0\n" scinta sx-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=0\n" scinta sx-mio "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=2\n" scinta sx-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_suave=2\ncielo=0\nfiestas=0\nclima=0\nvidrio=0\n" scinta sc-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
-  lote 3; OSTXT="cielo=0\nfiestas=0\nclima=0\nvidrio=0\n" scinta sc-ref "$BASE"; sleep 1
+  lote 3; OSTXT="cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_suave=0\n" scinta sc-ref "$BASE"; sleep 1
   wait
   # (4-12-2026: de fabrica ya es «Suave», decision del dueno: sin la clave la cinta cambia como con aurora_suave=1)
   compara sb-ref sb-mio; r=$?; si "DE FABRICA (sin la clave) es Suave: la cinta SI cambia frente a la de antes" bash -c "! grep -q 'DrawMeshAdd.*(100 % comunes)' '$W/sb-mio.compara'"

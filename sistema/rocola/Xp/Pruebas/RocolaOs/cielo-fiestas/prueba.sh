@@ -97,7 +97,8 @@ if [[ " $partes " == *" apagado "* ]]; then
   mkdir -p "$W/py-ok"
   OSTXT='' cinta base "$BASE"; OSTXT='' cinta mio-sin "$prog"; espera base mio-sin
   OSTXT='fiestas=0\ncielo=0\nclima=0\nvidrio=0\n' cinta mio-fiestas0 "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
-  OSTXT='fiestas=1\ncielo=0\nclima=0\nvidrio=0\naurora_vibra=0\nletra_cielo=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\n' cinta mio-claves0 "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
+  # (5-12-2026) con fiestas=1 el cielo vivo va y la aurora suave de la 49 (AU, de fabrica «Suave») tambien: para comparar con XP, aurora_suave=0
+  OSTXT='fiestas=1\ncielo=0\nclima=0\nvidrio=0\naurora_vibra=0\naurora_suave=0\nletra_cielo=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\n' cinta mio-claves0 "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   espera mio-fiestas0 mio-claves0
   OSTXT='fiestas=1\ncielo=0\nclima=0\nvidrio=0\n' cinta control "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   espera control
