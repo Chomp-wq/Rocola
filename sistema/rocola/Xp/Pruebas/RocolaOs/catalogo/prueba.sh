@@ -808,7 +808,7 @@ PY
     #  (5) se borra todo y se vuelve a teclear lo mismo: de memoria, sin otra pregunta y sin casillas, todo en un solo orden.
     # espera1080: lo mismo a 1920x1080 (la unica captura de esa medida)
     apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "lento?ms=2500"
-    mp=$(ls "$d"/musica/*/"02 Cancion 2.mp3" | head -1); pd="$d/musica/Los Inventados - Disco Dos"; mkdir -p "$pd"
+    mp=$(find "$d/musica" -name "02 Cancion 2.mp3" | sort | head -1); pd="$d/musica/Los Inventados - Disco Dos"; mkdir -p "$pd"
     for i in 1 2 3; do ffmpeg -v error -y -i "$mp" -c copy -metadata artist="Los Inventados" -metadata album="Disco Dos" -metadata title="Tema Propio $i" "$pd/0$i Tema Propio $i.mp3"; done
     r=$(for i in $(seq 0 13); do printf ',%s:8' "$(echo "17.5 + $i * 0.1" | bc)"; done)
     pant=fuera:1024x768; [ $e = espera1080 ] && pant=fuera:1920x1080
@@ -839,7 +839,7 @@ PY
     # cargando) y, cuando se sabe, lo de Spotify entra DETRAS de las primeras 8 del disco. «tema» con 13 canciones tuyas con «tema» (3 y 10 mas); se escribe, se borra y se vuelve
     # a escribir (la 2.a vez de memoria); ROCOLA_BUSCADOR2_VUELCA apunta cada lista que quedo
     apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "lento?ms=1200"; printf 'buscador2=0\n' >> "$d/rocola_os.txt"
-    mp=$(ls "$d"/musica/*/"02 Cancion 2.mp3" | head -1)
+    mp=$(find "$d/musica" -name "02 Cancion 2.mp3" | sort | head -1)
     for i in $(seq 1 10); do ffmpeg -v error -y -i "$mp" -c copy -metadata artist="Otra Banda" -metadata title="Tema Extra $i" "$d/musica/Otra Banda/1$i Tema Extra $i.mp3"; done
     r=$(for i in $(seq 0 3); do printf ',%s:8' "$(echo "14 + $i * 0.1" | bc)"; done)
     abre $e "$d" "$BASE,$(escribe 9.5 tema)$r,$(escribe 17 tema)" 22 ROCOLA_OS=1 ROCOLA_BUSCADOR2_VUELCA="$W/$e/vuelca.txt"
@@ -908,9 +908,9 @@ PY
     # «- Remastered 2012»: la misma) y «cancion 1» (la de Spotify es «(En Vivo)»: otra grabacion, sale)
     # (30-11-2026) los datos de prueba ya no son los de antes (los MP3 traen etiquetas, «Los Ejemplos», y duran 20 s, no 3,2 s; y no hay «Cancion 3»): la API
     # falsa copia el artista y la duracion del MP3 «02 Cancion 2» de los datos, y la escena le anade su «03 Cancion 3» (la misma grabacion, otro titulo)
-    mp2=$(ls "$DATOS0"/musica/*/"02 Cancion 2.mp3" | head -1); art2=$(ffprobe -v error -show_entries format_tags=artist -of default=nw=1:nk=1 "$mp2"); ms2=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$mp2" | awk '{printf "%d", $1 * 1000}')
+    mp2=$(find "$DATOS0/musica" -name "02 Cancion 2.mp3" | sort | head -1); art2=$(basename "$(dirname "$mp2")");   # (revision 51) el artista como lo ve XP: la rocola lo toma de la carpeta del disco («Disco Uno»), no de la etiqueta del MP3 («Los Ejemplos») ms2=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$mp2" | awk '{printf "%d", $1 * 1000}')
     apifalsa $e; control "nuevas?artista=${art2// /%20}&ms=${ms2:-3239}"; d=$(datos $e encendido)
-    mp3=$(ls "$d"/musica/*/"02 Cancion 2.mp3" | head -1); ffmpeg -v error -y -i "$mp3" -c copy -metadata title="Cancion 3" "$(dirname "$mp3")/03 Cancion 3.mp3"
+    mp3=$(find "$d/musica" -name "02 Cancion 2.mp3" | sort | head -1); ffmpeg -v error -y -i "$mp3" -c copy -metadata title="Cancion 3" "$(dirname "$mp3")/03 Cancion 3.mp3"
     sed -i 's/moneda=67/moneda=90/' "$d/rocola_teclas.txt"   # (la moneda en la Z: la «c» de «cancion» era la moneda)
     abre $e "$d" "7:90,8:27+38,$(escribe2 9.5 'cancion 2'),15:8,15.1:8,15.2:8,15.3:8,15.4:8,15.5:8,15.6:8,15.7:8,15.8:8,$(escribe2 16.5 'cancion 3'),24:8,24.1:8,24.2:8,24.3:8,24.4:8,24.5:8,24.6:8,24.7:8,24.8:8,$(escribe2 25.5 'cancion 1')" 36 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 14 repetidas-cancion-2),$(cap 22 repetidas-cancion-3),$(cap 33 repetidas-cancion-1)"
