@@ -77,6 +77,13 @@ namespace Rocola
 
         private void Item(RocolaOsFiesta fi, int i, int n, float x, float yb, float s, float sB, float t, float calma, float noche, float lib, float paso, RocolaOsCieloEscena e)
         {
+            // 5-12-2026 (revision contra la maqueta): la fila del horizonte de estas fechas salia mas chica y tenue que la maqueta (no era la regla 3 ni la
+            // calma: solo la escala); en el escaparate y el reposo crece un 45 % (la pared, 19 px, no: arriba van los titulos)
+            switch (fi.Clave)
+            {
+                case "anio_nuevo": case "reyes": case "padre": case "amor": case "madres": case "guadalupana": case "mujer": case "nino": case "maestro":
+                case "santa_cruz": case "carnaval": case "primavera": case "halloween": case "santa_cecilia": s *= 1f + 0.45f * lib; break;
+            }
             float ph = RocolaOsCieloFiestas.Rnd(i, 3) * 6.2832f;
             float tw = 1f - (1f - (0.78f + 0.22f * (float)Math.Sin(t * 2.3f + ph))) * calma;   // titileo (menos con la calma)
             switch (fi.Clave)
@@ -91,9 +98,63 @@ namespace Rocola
                     else Vela(x, yb, s, t, calma, ph, noche, false);
                     break;
                 case "candelaria":
-                    Farol(fi, i, x, yb, s, t, calma, ph, tw, noche);
+                    // (4-12-2026) farolitos rojos y velas blancas, alternados
+                    if ((i & 1) == 0) Farol(fi, i, x, yb, s, t, calma, ph, tw, noche);
+                    else Vela(x, yb, s, t, calma, ph, noche, false);
                     break;
                 case "navidad":
+                    // (4-12-2026) la fila de Navidad: arbolitos con foquitos y estrella, algun regalo y estrellitas doradas (en vez de la cadena de foquitos)
+                    switch (i % 4)
+                    {
+                        case 0: case 2:
+                            {
+                                float h = 11f * s; m.Pino(x, yb, h, 0.98f, (i % 4) == 0);
+                                for (int k = 0; k < 6; k++)
+                                {
+                                    float lx, ly; uint lc; RocolaOsFiestaMalla.PinoLuz(x, yb, h, k, i, out lx, out ly, out lc);
+                                    float ti = 0.7f + 0.3f * (float)Math.Sin(t * 2.0f + ph + k);
+                                    m.EsferaChica(lx, ly, 0.5f * s, lc, 1f);
+                                    if (k < 4) Glow(lx, ly, 2.6f * s, 2.6f * s, lc, 0.4f * ti * noche);
+                                }
+                            }
+                            break;
+                        case 1: m.Regalo(x, yb, 5.5f * s, (i & 4) == 0 ? 0xD8202Eu : 0x1F9448u, 1f); break;
+                        default: m.EstrellaOro(x, yb - 6.4f * s, 2.4f * s * (0.9f + 0.1f * tw), 0xFFC83C, 1f); Glow(x, yb - 6.4f * s, 6f * s, 6f * s, 0xFFC83Cu, 0.45f * tw * noche); break;
+                    }
+                    break;
+                case "halloween":
+                    switch (i % 3)
+                    {
+                        case 0: m.Calabaza(x, yb - 3.6f * s, 3.6f * s, true, 1f); Glow(x, yb - 3.6f * s, 7f * s, 6f * s, 0xFF9A1Au, 0.5f * tw * noche); break;
+                        case 1: m.Lapida(x, yb, 7f * s, 1f); break;
+                        default: m.Fantasma(x, yb - 4.4f * s, 4.4f * s, 0.92f); Glow(x, yb - 4.4f * s, 6f * s, 6f * s, 0xA0FF3Cu, 0.18f * noche); break;
+                    }
+                    break;
+                case "maestro":
+                    switch (i % 3)
+                    {
+                        case 0: m.Libro(x, yb - 2f * s, 6f * s, 4f * s, (i & 2) == 0 ? 0xE03C3Cu : 0x3C78FFu, 1f); break;
+                        case 1: m.Lapiz(x, yb - 4f * s, 5f * s, 0xFFC83C, 1.5708f, 1f); break;
+                        default: m.Manzana(x, yb - 3f * s, 3f * s, 1f); break;
+                    }
+                    break;
+                case "santa_cruz":
+                    if ((i & 1) == 0) m.CruzFlores(x, yb - 5.5f * s, 11f * s, 1f);
+                    else { m.Linea(x, yb, x, yb - 5.6f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(Tallo, 1f)); m.FlorPlana(x, yb - 6.4f * s, 3.4f * s, 5, Col(fi, i), 0xFFE066, (float)(i * 0.8), 1f); }
+                    break;
+                case "carnaval":
+                    switch (i % 3)
+                    {
+                        case 0: m.Pluma(x, yb - 5f * s, 6f * s, Col(fi, i), (float)Math.Sin(t * 1.2f + ph) * 0.2f * calma - 1.2f, 1f); break;
+                        case 1: m.Antifaz(x, yb - 3.6f * s, 3.4f * s, Col(fi, i), 1f); break;
+                        default: m.Chispa(x, yb - 6f * s, 2.2f * s * (0.8f + 0.4f * tw), RocolaOsFiestaMalla.Con(Col(fi, i), 0.9f), t * 0.5f + i); Glow(x, yb - 6f * s, 6f * s, 6f * s, Col(fi, i), 0.35f * tw * noche); break;
+                    }
+                    break;
+                case "primavera":
+                    if ((i % 3) == 0) m.Jacaranda(x, yb - 6f * s, 3.8f * s, 1f);
+                    else if ((i % 3) == 1) { m.Linea(x, yb, x, yb - 5.2f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(Tallo, 1f)); m.FlorPlana(x, yb - 6f * s, 3.2f * s, 5, Col(fi, i), 0xFFE066, (float)(i * 0.8), 1f); }
+                    else m.Mariposa(x, yb - 7f * s - (float)Math.Sin(t * 1.2f + ph) * s * calma, 2.6f * s, 0.5f + 0.5f * (float)Math.Sin(t * 6f + ph), 1f);
+                    break;
                 case "independencia":
                 case "revolucion":
                     Cadena(fi, i, x, yb, s, t, calma, noche, paso, sB);
@@ -102,7 +163,7 @@ namespace Rocola
                 case "reyes":
                 case "padre":
                     {
-                        float ti = 0.5f + 0.5f * (float)Math.Sin(t * (1.8f + RocolaOsCieloFiestas.Rnd(i, 5)) + ph); ti *= ti;
+                        float ti = 0.5f + 0.5f * (float)Math.Sin(t * (1.8f + RocolaOsCieloFiestas.Rnd(i, 5)) + ph); ti = 0.35f + 0.65f * ti * ti;
                         float R = (2.1f + 1.7f * RocolaOsCieloFiestas.Rnd(i, 6)) * s, cy = yb - 6.5f * s - (RocolaOsCieloFiestas.Rnd(i, 8) - 0.3f) * 2.5f * s;
                         uint c = Col(fi, i);
                         m.Chispa(x, cy, R * (0.8f + 0.5f * ti), RocolaOsFiestaMalla.Con(RocolaOsFiestaMalla.Mezcla(c, 0xFFFFFF, 0.35f), 0.55f + 0.45f * ti), t * 0.2f + i);

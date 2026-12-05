@@ -40,12 +40,40 @@ namespace Rocola
             RocolaOsCalendarioHoy h = f.Hoy;
             if (ReferenceEquals(h, hoyVisto)) return coloresVistos;
             List<uint> l = new List<uint>(8);
-            foreach (RocolaOsFiesta x in h.Fiestas) foreach (uint c in x.Colores) if (!l.Contains(c)) l.Add(c);
+            foreach (RocolaOsFiesta x in h.Fiestas) foreach (uint c0 in x.Colores)
+            {
+                // (5-12-2026) la aurora y la fugaz de la Navidad con el rojo y el verde de la maqueta: el rojo y el verde del pino, normalizados a su canal
+                // mas fuerte, salian salmon y menta (rosa y turquesa en la aurora); aqui van saturados
+                uint c = x.Clave == "navidad" ? (c0 == 0xFFE03C3Cu ? 0xFFFF2424u : (c0 == 0xFF22A05Au ? 0xFF2CE04Cu : c0)) : c0;
+                if (!l.Contains(c)) l.Add(c);
+            }
             coloresVistos = l.ToArray(); hoyVisto = h;
             return coloresVistos;
         }
         // si hay fiesta de calendario hoy y FI1 la quiere ver en la aurora
-        internal static bool AuroraActiva(RocolaOsCieloFoto f) { return f != null && f.FI1 && f.Hoy.Fiestas.Length > 0 && Colores(f).Length > 0; }
+        internal static bool AuroraActiva(RocolaOsCieloFoto f) { return f != null && f.FI1 && f.Hoy.Fiestas.Length > 0 && Colores(f).Length > 0 && PesoAurora() > 0.002f; }
+        // (4-12-2026, punto 8 de la 49) LA AURORA CON LOS COLORES DE LA FECHA SOLO SIN MUSICA: 1 sin nada sonando, 0 con una cancion; cambia en unos 4 s
+        // en los dos sentidos (la musica manda: con una cancion la aurora es la de XP con los colores de su disco y su genero, igual que con las fiestas
+        // apagadas). Se mueve una vez por cuadro (por la hora de la escena); lo demas de la fiesta no cambia con la musica.
+        private static float pesoAurora = 1f; private static double pesoMs = -1;
+        internal static float PesoAurora()
+        {
+            RocolaOsCieloEscena e = RocolaOsCielo.Escena;
+            if (e.Ms == pesoMs) return pesoAurora;
+            double dt = pesoMs < 0 ? 0 : Math.Max(0, Math.Min(0.25, (e.Ms - pesoMs) / 1000.0)); pesoMs = e.Ms;
+            Form1 r = RocolaOs.LaRocola;
+            bool suena = r != null && r.RocolaOsFiestaSuena();
+            float objetivo = suena ? 0f : 1f, paso = (float)(dt / 4.0);
+            if (pesoAurora < objetivo) pesoAurora = Math.Min(objetivo, pesoAurora + paso); else if (pesoAurora > objetivo) pesoAurora = Math.Max(objetivo, pesoAurora - paso);
+            return pesoAurora;
+        }
+        internal static float NucleoBlanco()
+        {
+            RocolaOsCieloFoto f = RocolaOsCielo.Foto;
+            if (!AuroraActiva(f)) return 1f;
+            foreach (RocolaOsFiesta x in f.Hoy.Fiestas) if (x.Clave == "navidad") return 1f - 0.65f * PesoAurora();
+            return 1f;
+        }
         internal static bool HayPropias(RocolaOsCieloFoto f) { return f != null && f.FI6 && f.Hoy.Propias.Length > 0; }
 
         // EL COLOR DE UNA COLUMNA (de 0 a 1 a lo ancho): los colores de la fecha en bandas parejas, con un paso suave entre una y otra; devuelve el
@@ -96,7 +124,7 @@ namespace Rocola
             RocolaOsCieloEscena e = RocolaOsCielo.Escena;
             float lib = e.Modo == 4 ? 1f : (e.Modo == 1 ? Math.Max(0f, Math.Min(1f, e.Reposo)) : 0f);
             AuroraLib = lib > 0.5f ? 1f : 0f;   // (el escaparate y el reposo, o la pared: la aurora se rehace al cambiar de uno al otro)
-            if (AuroraActiva(f)) { uint[] c = Colores(f); unchecked { k = 17 + (int)AuroraLib * 7919; for (int i = 0; i < c.Length; i++) k = k * 31 + (int)c[i]; } }
+            if (AuroraActiva(f)) { uint[] c = Colores(f); unchecked { k = 17 + (int)AuroraLib * 7919 + (int)(pesoAurora * 24f) * 104729; for (int i = 0; i < c.Length; i++) k = k * 31 + (int)c[i]; } }
             if (k != claveAurora) { claveAurora = k; unchecked { RocolaOsCieloDia.FirmaAuroraExtra += 4099; } }
         }
 
@@ -126,7 +154,7 @@ namespace Rocola
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             if (!RocolaOsCieloFiestas.AuroraActiva(f)) return;
             float fr, fg, fb; RocolaOsCieloFiestas.Banda(RocolaOsCieloFiestas.Colores(f), fx, out fr, out fg, out fb);
-            const float m = 0.6f;
+            float m = 0.6f * RocolaOsCieloFiestas.PesoAurora();
             float nr = r + (fr - r) * m, ng = g + (fg - g) * m, nb = b + (fb - b) * m;
             // la misma luminancia relativa (la de la regla 3, en lineal) que le dio DN5: se busca el factor por biseccion (cada canal acotado a 255)
             float l0 = 0.9f * RocolaOsCieloFiestas.LumLineal(r, g, b), lo = 0f, hi = 4f;   // (con un 10 % de margen: la raya del reposo de dia de las madres midio 0,172)
@@ -199,11 +227,18 @@ namespace Rocola
         {
             if (aurCortina == null || aurNc == null || aurLc == null || colores == null || colores.Length == 0) return;
             float r, g, b; RocolaOsCieloFiestas.Banda(colores, fx, out r, out g, out b);
-            for (int k = 0; k <= AurFilas; k++) { int ix = k * puntos + i; aurCortina[ix] = RocolaOsFiestaConLuz(r, g, b, aurCortina[ix]); }
+            float w = RocolaOsCieloFiestas.PesoAurora();   // (punto 8) 1 sin musica: los colores de la fecha; con musica y entre medias, los de XP
+            for (int k = 0; k <= AurFilas; k++) { int ix = k * puntos + i; aurCortina[ix] = RocolaOsFiestaMezclaXp(aurCortina[ix], RocolaOsFiestaConLuz(r, g, b, aurCortina[ix]), w); }
             aurNc[i] = aurCortina[AurFilas * puntos + i];
-            uint pie = RocolaOsFiestaConLuz(r, g, b, aurLc[i]);
+            uint pie = RocolaOsFiestaMezclaXp(aurLc[i], RocolaOsFiestaConLuz(r, g, b, aurLc[i]), w);
             aurLc[i] = pie;
             if (suelo && aurSueloC != null) AurColoresSuelo(aurSueloC, puntos, i, pie, nivel);
+        }
+        private static uint RocolaOsFiestaMezclaXp(uint deXp, uint fiesta, float w)
+        {
+            if (w >= 0.999f) return fiesta;
+            int r = (int)(((deXp >> 16) & 255) + (((int)((fiesta >> 16) & 255) - (int)((deXp >> 16) & 255)) * w) + 0.5f), g = (int)(((deXp >> 8) & 255) + (((int)((fiesta >> 8) & 255) - (int)((deXp >> 8) & 255)) * w) + 0.5f), b = (int)((deXp & 255) + (((int)(fiesta & 255) - (int)(deXp & 255)) * w) + 0.5f);
+            return ((uint)r << 16) | ((uint)g << 8) | (uint)b;
         }
         private static uint RocolaOsFiestaConLuz(float r, float g, float b, uint deXp)
         {

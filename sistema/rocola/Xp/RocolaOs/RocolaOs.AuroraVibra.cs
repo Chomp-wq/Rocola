@@ -207,6 +207,7 @@ namespace Rocola
                 k0[j] = (0.9f + 0.3f * lv) * (0.8f + 0.2f * dim);
                 for (int b = 0; b < 8; b++) { double th = (double)(k2[b] * x + fase[b]); sinT[j * 8 + b] = Math.Sin(th); cosT[j * 8 + b] = Math.Cos(th); }
             }
+            float nucleoBlanco = RocolaOsCieloFiestas.NucleoBlanco();   // (5-12-2026) en la Navidad sin musica el nucleo lleva menos blanco: el rojo y el verde no salen rosa y menta
             for (int li = RocolaOsAuroraVibra.Lineas - 1; li >= 0; li--)
             {
                 float f = RocolaOsAuroraVibra.Fraccion[li]; bool arriba = li == RocolaOsAuroraVibra.Lineas - 1, abajo = li == 0;
@@ -228,7 +229,7 @@ namespace Rocola
                     yy[j] = y;
                     int c = cols[j];
                     uint tono = AurLerpRgb(cPie[c], cPunta[c], f);
-                    tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco);
+                    tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco * nucleoBlanco);
                     // como drawFusion: una base siempre visible y lo que sube con la energia de la columna (su altura), sin seguir a aurLi/aurNi hasta apagarse
                     float k = k0[j];
                     kk[j] = k * al * (calma >= 1f ? 1f : calma) * luz;   // (encargo C de la 49: la calma baja la LUZ de las lineas al 35 % como todo lo demas; antes solo a .7; con calma 1 igual que antes, el movimiento baja ademas por su amplitud)

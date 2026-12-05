@@ -342,3 +342,29 @@ menos); no se midio el reloj de los cuadros (p95/p99 de §7) ni se publico en Na
 - **Las fiestas de dos dias o semanas** (Muertos del 31-10 al 2-11, posadas del 16 al 24-12) llevan el mismo adorno todos sus dias.
 
 > **27-11-2026, junta final:** las cuatro funciones del cielo vivo van ahora ENCENDIDAS de fabrica (`DeFabrica = true`); lo que arriba diga «apagada de fabrica» o «en esta version» era de la version anterior. Sus ideas que costaban (VI1, VI2, VI4, VI6) y `luna_camino` siguen apagadas.
+
+## La revision de las decoraciones de todas las fechas (4-12-2026, encargo F de sistema-49)
+
+La maqueta `OBRA_49/maquetas/fiestas/` quedo aprobada con lo recomendado (decision del dueno del 4-12-2026). Lo hecho en `RocolaOs.CieloFiesta*.cs`:
+
+- **Navidad**: guirnalda de pino verde con esferas rojas, doradas y blancas, monos rojos y foquitos calidos medios, de la que cuelgan estrellas doradas, esferas y copos
+  (`RocolaOs.CieloFiestaGuirnalda.cs`); flotan copos de seis brazos, nieve fina y estrellitas doradas; colores rojo, verde, dorado y blanco (tambien la aurora); en la
+  fila del horizonte, arbolitos con foquitos, estrella y regalos (`RocolaOs.CieloFiestaPinta.cs`); en la pared no va la guirnalda. SIN papel picado y SIN
+  nochebuenas (la forma `Nochebuena` y su lista se borraron).
+- **Sin papel picado** (cada una con su guirnalda, lo que flota, su fila del horizonte y sus colores): Ano Nuevo (banderines lisos oro y plata con estrellas y globos), Reyes
+  (azul y oro con coronas; la estrella guia se queda), Candelaria (farolitos rojos y blancos), 14 de febrero (corazones), Bandera (banderitas tricolor; la bandera
+  grande se queda), Dia de la Mujer (flores moradas y lilas), Dia del Nino (banderines lisos de feria con globos), 10 de mayo (rosas), Dia del Padre (azul y oro con
+  globos), Santa Cecilia (notas) y la Guadalupana (rosas rosas y blancas con estrellitas doradas; aurora azul, rosa y blanco).
+- **Se quedan con su papel picado, igual que antes** (comparado en capturas con el programa de antes): Independencia, Revolucion, Muertos y Posadas.
+- **Halloween solo el 31-10** (banderines naranja, morado y verde acido, telaranas, murcielagos y aranitas, fantasmitas, calabazas con luz, lapidas en el horizonte,
+  aurora naranja, morada y verde) y **Muertos solo el 1 y 2 de noviembre**.
+- **Fiestas nuevas**: Dia del Maestro (15-5), Dia de la Santa Cruz (3-5), Carnaval (fecha movil: del sabado 50 dias antes de Pascua al martes; `RocolaOsCalendario.Pascua`)
+  y Primavera (21-3, jacarandas y mariposas monarca). No van 5 de mayo, Dia del Estudiante, Semana Santa, Inocentes ni San Judas.
+- **La aurora de la fecha solo sin musica (punto 8)**: `RocolaOsCieloFiestas.PesoAurora()` sube a 1 sin musica y baja a 0 con ella (en unos 4 s, por el reloj del cuadro);
+  los colores de la fecha se mezclan con los de XP por ese peso (`RocolaOsFiestaMezclaXp`, `RocolaOsFiestaColumna`) y la raya de luz tambien. `Form1.RocolaOsFiestaSuena`
+  (`RocolaOs.CieloFiestaSuena.cs`) dice si suena una cancion o un video. Con musica sonando la aurora es igual a la de las fiestas apagadas. Lo demas de la fiesta no
+  cambia con la musica. Sin ganchos nuevos en `Codigo/`.
+- Costo por cuadro (triangulos y resplandores, de las capturas con `ROCOLA_FIESTAS_TRIS`): `OBRA_49/maquetas/fiestas-programa/costo.md`; la mayoria baja o queda igual
+  (Ano Nuevo 2012 -> 702, Halloween 3682 -> 1526, Navidad 5094 -> 5034 pero de 83 a 124 resplandores por los foquitos y los arbolitos).
+- Comparacion de capturas (maqueta | programa nuevo | de antes): `OBRA_49/maquetas/fiestas-programa/index.html`.
+- Pruebas: `--prueba-cielo` (calendario de las fechas nuevas, Halloween y Muertos por dia, el Carnaval de 2026 a 2032) y la parte `musica` de `cielo-fiestas/prueba.sh`.
