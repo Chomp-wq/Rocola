@@ -80,6 +80,51 @@ namespace Rocola
         internal const int Niveles = 10;
         internal const int TopeArchivos = 100000;
         internal const string Parte = ".rocolaos.parte";
+        // EL DIARIO DEL «.parte» (5-12-2026, revision del encargo AR): si la rocola se cierra o se va la luz a media copia, el «nombre.rocolaos.parte» se quedaba
+        // en la musica para siempre. Antes de crear cada uno se apunta su ruta en un archivo chico de los datos (solo uno a la vez) y se olvida al acabar; al
+        // arrancar, lo que diga se quita (solo un archivo que acabe en «.rocolaos.parte»; si el disco de la musica aun no esta, se espera al siguiente arranque).
+        // Asi no hace falta recorrer toda la musica para buscarlos.
+        internal static string Diario { get { return Path.Combine(Form1.CarpetaDatos, "rocola_musica_parte.txt"); } }
+        internal static void ApuntaParte(string parte) { try { File.WriteAllText(Diario, parte + "\n"); } catch { } }
+        internal static void OlvidaParte() { try { File.Delete(Diario); } catch { } }
+        internal static void QuitaPartesViejasDeFondo()
+        {
+            Thread h = new Thread(delegate () { try { Thread.CurrentThread.Priority = ThreadPriority.BelowNormal; QuitaPartesViejas(); } catch { } });
+            h.IsBackground = true; h.Name = "archivos-partes"; h.Start();
+        }
+        internal static void QuitaPartesViejas()
+        {
+            try
+            {
+                string d = Diario;
+                if (!File.Exists(d)) return;
+                string[] ls = File.ReadAllLines(d);
+                bool todo = true;
+                for (int i = 0; i < ls.Length; i++)
+                {
+                    string r = ls[i].Trim();
+                    if (r.Length == 0 || !r.EndsWith(Parte, StringComparison.Ordinal) || !Path.IsPathRooted(r)) continue;
+                    string dir = Path.GetDirectoryName(r);
+                    if (dir == null || !Directory.Exists(dir)) { todo = false; continue; }   // (el disco aun no esta: otro arranque)
+                    try
+                    {
+                        bool habia = File.Exists(r); File.Delete(r);   // (File.Delete borra un enlace, no a donde apunta)
+                        if (habia) RocolaOs.Apunta(RocolaOsArchivos.Nombre, "quitado el «.parte» que dejo una copia cortada: " + Path.GetFileName(r));
+                    }
+                    catch { todo = false; }
+                }
+                if (todo) File.Delete(d);
+            }
+            catch { }
+        }
+        // al cerrarse la rocola con una copia en marcha: se cancela (quita su «.parte») y se le da un momento para acabar
+        internal static void ParaLaCopia()
+        {
+            RocolaOsMusicaCopia c = RocolaOsMusicaCopia.Actual;
+            if (c == null || c.Termino) return;
+            c.Cancela = true;
+            for (int i = 0; i < 30 && !c.Termino; i++) Thread.Sleep(50);
+        }
 
         // ------------------------------------------------------------------ los nombres
         private static readonly string[] reservados = { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
@@ -514,7 +559,9 @@ namespace Rocola
                 if (nombre == null) { Falla(nombre0, "ya hay demasiadas con ese nombre"); continue; }
                 if (ya) { YaEstaban += it.Tipo == 1 ? 1 : 0; if (it.Tipo == 1) Interlocked.Increment(ref cancionesListas); seguidos = 0; continue; }
                 string final = Path.Combine(dir, nombre), parte = final + RocolaOsMusicaUsb.Parte;
+                RocolaOsMusicaUsb.ApuntaParte(parte);
                 int fin = EscribeUno(it, final, parte, buf, pausa, llena, out string motivo);
+                RocolaOsMusicaUsb.OlvidaParte();
                 if (fin == 0)
                 {
                     lista.Pon(nombre, it.Tamano);

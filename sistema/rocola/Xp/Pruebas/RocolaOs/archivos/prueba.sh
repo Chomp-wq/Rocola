@@ -200,7 +200,7 @@ EOC
     ( cd "$d" && exec env ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf ROCOLA_PANTALLA=fuera:1024x768 \
         ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA_SALE=0 ROCOLA_ESTADO_EN="$e" ROCOLA_VENTANA_UNICA_VA=archivos ROCOLA_OS=archivos "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
     local p=$!
-    sleep "$seg"; kill -TERM $p 2>/dev/null
+    sleep "$seg"; kill -${SENAL:-TERM} $p 2>/dev/null
     ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
     wait $p; echo $? > "$o/salio"; kill $v 2>/dev/null; wait $v 2>/dev/null
     [ -f "$o/sonado.raw" ] && python3 "$XP/Pruebas/RocolaOs/spotify-xp/frecuencias.py" "$o/sonado.raw" "$([ -f "$o/registro.txt" ] && echo "$o/registro.txt" || echo 44100)" > "$o/frec.txt"
@@ -222,17 +222,25 @@ EOC
   si "A) despues: los mismos creditos" test "$(val $o/estado-b.txt creditos)" = "$(val $o/estado-a.txt creditos)"
   si "A) despues: sigue sonando la misma" test "$(val $o/estado-b.txt suena)" = "$(val $o/estado-a.txt suena)"
   si "A) despues: la misma cola, las mismas 2 en el mismo orden" test "$(val $o/estado-b.txt cola)" = "$(val $o/estado-a.txt cola)"
-  si "A) la que sonaba NO se corto ni volvio a empezar (440 Hz unos 15 s una sola vez y 470 Hz despues)" bash -c "x=\$(awk '\$3>=434 && \$3<=446 {s+=\$2-\$1} END {printf \"%.1f\", s+0}' '$o/frec.txt'); y=\$(awk '\$3>=464 && \$3<=476 {s+=\$2-\$1} END {printf \"%.1f\", s+0}' '$o/frec.txt'); awk -v x=\$x -v y=\$y 'BEGIN {exit !(x>=13.5 && x<=16 && y>=5)}'"
+  si "A) la que sonaba NO se corto ni volvio a empezar (sin huecos de 2 ms o mas; 440 Hz y despues 470 Hz): $(python3 "$G/continuidad.py" $o/sonado.raw 440 470 2>&1 | tail -1)" python3 "$G/continuidad.py" "$o/sonado.raw" 440 470 > /dev/null
   si "A) la biblioteca ya tiene la musica nueva (la lista del cache)" bash -c "grep -rqF 'Nueva Uno' '$d' --include='rocola_biblioteca*'"
   # B) libre
   nueva libre; d="$W/datos-libre"; u="$W/usb-libre"
   P="4:17+114,6:toca:UnicaLugares,6.5:40,6.7:40,7.5:13,11:toca:Unica:Copiar a la música de la rocola,13:toca:ConfirmaSi,14.5:toca:UnicaListo"
-  abre_sonando libre "$d" "$P" 40 "3:a,38:b" ROCOLA_ARCHIVOS_USB="$u" ROCOLA_ARCHIVOS_MUSICA_PAUSA=6000 ROCOLA_LIBRE_MIN=0
+  abre_sonando libre "$d" "$P" 40 "3:a,38:b" ROCOLA_ARCHIVOS_USB="$u" ROCOLA_ARCHIVOS_MUSICA_PAUSA=1500 ROCOLA_LIBRE_MIN=0
   o="$W/libre"; b="$d/rocola_os_bitacora.txt"
   si "B) sale con 0" test "$(cat $o/salio)" = 0
   si "B) la copia termino (2 canciones) con la ventana ya cerrada" bash -c "[ -f '$d/musica/Nuevos Cantantes/01 Nueva Uno.mp3' ] && [ -f '$d/musica/Nuevos Cantantes/02 Nueva Dos.mp3' ] && [ -z \"\$(find '$d/musica' -name '*.parte')\" ]"
   si "B) la rocola libre reescaneo sola (bitacora)" grep -qF "biblioteca al dia con la musica copiada (rocola libre)" "$b"
+  si "B) cerrar la ventana NO corto la copia: sin «.parte» ni diario, y lo copiado antes de cerrar y lo de despues estan enteros" bash -c "[ -z \"\$(find '$d/musica' -name '*.parte')\" ] && [ ! -e '$d/rocola_musica_parte.txt' ] && cmp -s '$u/Nuevos Cantantes/02 Nueva Dos.mp3' '$d/musica/Nuevos Cantantes/02 Nueva Dos.mp3'"
   si "B) sin creditos, cola ni nada sonando antes y despues" bash -c "[ '$(val $o/estado-b.txt creditos)' = '$(val $o/estado-a.txt creditos)' ] && [ '$(val $o/estado-b.txt cola)' = '$(val $o/estado-a.txt cola)' ]"
+  # C) un corte a media copia (kill -9) deja un «.parte»: el siguiente arranque lo quita
+  nueva parte; d="$W/datos-parte"; u="$W/usb-parte"
+  P="4:17+114,6:toca:UnicaLugares,6.5:40,6.7:40,7.5:13,11:toca:Unica:Copiar a la música de la rocola,13:toca:ConfirmaSi,15:toca:UnicaListo"
+  SENAL=KILL abre_sonando parte1 "$d" "$P" 20 "3:a" ROCOLA_ARCHIVOS_USB="$u" ROCOLA_ARCHIVOS_MUSICA_PAUSA=3000
+  si "C) el corte dejo un «.parte» y su diario (asi se comprueba que despues se quita)" bash -c "[ -n \"\$(find '$d/musica' -name '*.parte')\" ] && [ -s '$d/rocola_musica_parte.txt' ]"
+  abre_sonando parte2 "$d" "" 10 "3:a" ROCOLA_ARCHIVOS_USB="$u"
+  si "C) al arrancar de nuevo se quito el «.parte» y el diario (y lo bueno de la copia sigue)" bash -c "[ -z \"\$(find '$d/musica' -name '*.parte')\" ] && [ ! -e '$d/rocola_musica_parte.txt' ] && grep -qF 'quitado el «.parte» que dejo una copia cortada' '$d/rocola_os_bitacora.txt'"
 fi
 
 # ------------------------------------------------------------------ sin ROCOLA_OS: nada
