@@ -537,7 +537,7 @@ namespace Rocola
                 fnMarca = Letra(11f * s, 9f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
                 fnAyuda = Letra(15f * s, 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
                 fnVacio = Letra(16f * s, 11f, false, true);   // EN LINUX: FontStyle.Italic (negrita, cursiva)
-                fnIniciales = Letra(30f * s, 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
+                fnIniciales = Letra(30f * s, 11f, true, false); RocolaOsLetraGrande(s);   // ROCOLA OS g900: (XP) fnIniciales = Letra(30f * s, 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva) — las letras grandes de las tarjetas del buscador (RocolaOs/RocolaOs.BuscadorLetraGrande.cs)
                 fnS = s;
             }
             private static Rocola.Nativo.Letra Letra(float px, float minimo, bool negrita, bool cursiva)   // EN LINUX: una Letra (Nativo/Letras.cs); el FontStyle de XP en negrita y cursiva (aqui no se pide subrayada)
@@ -1209,7 +1209,7 @@ namespace Rocola
                 bool suena = (GetSonando != null) && GetSonando(it);
                 int gap = Math.Max(2, Px(4, s));
                 int hTipo = Alto(fnTipo), hTit = Alto(fnTitulo), hSub = Alto(fnSub), hMarca = Alto(fnMarca) + 2;   // EN LINUX: Alto sin el Graphics
-                bool hayMarca = posCola > 0 || suena;
+                bool hayMarca = posCola > 0 || suena; if (RocolaOsCartaTexto(g, suave, ajuste, copia, medio, sel, cr, tx, tw, it, tipo, ctipo, titulo, sub, posCola, suena, qn)) return falta;   // ROCOLA OS g904: (XP) bool hayMarca = posCola > 0 || suena; — el texto de la tarjeta (rotulo, titulo en dos renglones, artista, duracion y marquitas) con letras mas grandes (RocolaOs/RocolaOs.BuscadorLetraGrande.cs)
                 int total = hTipo + gap + hTit + (sub.Length > 0 ? gap + hSub : 0) + (hayMarca ? gap + hMarca : 0);
                 int y = cr.Y + (cr.Height - total) / 2;
                 Renglon(g, ajuste, copia, medio, tipo, fnTipo, ctipo, tx, y + hTipo / 2f, tw);   // EN LINUX: con el estado del lienzo

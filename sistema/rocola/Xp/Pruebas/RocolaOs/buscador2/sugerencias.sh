@@ -157,6 +157,20 @@ for e in $escenas; do
     PANTALLA=fuera:1920x1080 abre grande "$d" "$P" 20 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 13 S-grande-0)"; espera grande; o="$W/grande"
     si "grande: sale con 0" test "$(cat $o/salio)" = 0
     si "grande: la captura existe y el panel se ve bajo el teclado" bash -c "[ -s '$(pic S-grande-0)' ] && [ $(blanco "$(pic S-grande-0)" 41 670 789 240) -gt 1500 ]" ;;
+  letras)
+    # LAS LETRAS MAS GRANDES DE LAS TARJETAS (5-12-2026, RocolaOs.BuscadorLetraGrande.cs): «los tigres» (su artista en dos renglones, canciones de titulo largo partido en dos y la duracion a la
+    # derecha del rotulo) y «amor» (canciones y discos); y otra corrida con una cancion pedida (la marquita «EN COLA» en el rincon de la duracion). Con PANTALLA=fuera:1280x1024 se ve a la
+    # medida del bar; las capturas con CAPTURAS (las de antes y despues se comparan a ojo)
+    d=$(datos letras) || exit 1
+    P="$BASE,$(escribe 9.5 'los tigres'),$(pulsa 15 8 10),$(escribe 17 'amor')"
+    abre letras "$d" "$P" 22 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 13 S-letras-artista),$(cap 20 S-letras-amor)"; espera letras; o="$W/letras"
+    si "letras: sale con 0" test "$(cat $o/salio)" = 0
+    si "letras: las dos capturas existen" bash -c "[ -s '$(pic S-letras-artista)' ] && [ -s '$(pic S-letras-amor)' ]"
+    d=$(datos letrascola) || exit 1
+    P="$BASE,$(escribe 9.5 'los tigres'),$(pulsa 14 $DER 14),20:$DER,20.8:$PONER,21.5:67,22.2:$ABAJO,23:$PONER"
+    abre letrascola "$d" "$P" 29 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 26 S-letras-cola)"; espera letrascola; o="$W/letrascola"
+    si "letras: sale con 0 (con una pedida)" test "$(cat $o/salio)" = 0
+    si "letras: la captura con la pedida existe" bash -c "[ -s '$(pic S-letras-cola)' ]" ;;
   quieto)
     # LA IMAGEN QUIETA, CADA TECLA SIN REHACER LAS TECLAS (R1): una frase tecleada letra a letra, con los dos caminos comparados byte a byte en cada horneado
     for med in 1024x768 1920x1080; do

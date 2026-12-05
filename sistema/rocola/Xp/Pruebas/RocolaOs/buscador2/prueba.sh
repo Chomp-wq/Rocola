@@ -134,7 +134,7 @@ for e in $escenas; do
     si "rocola: la captura ensena las tarjetas ($(claro "${CAPTURAS:-$W}/rocola-loz-anheles.png" $ZX $ZY $ZW $ZH 450) puntos claros en la zona de resultados)" bash -c "[ $(claro "${CAPTURAS:-$W}/rocola-loz-anheles.png" $ZX $ZY $ZW $ZH 450) -gt 5000 ]" ;;
   apagado)
     # LO MISMO CON LA FUNCION APAGADA: XP, sin indice del motor, sin la busqueda contada y sin tarjetas para lo escrito
-    d=$(datos apagado 'buscador2=0\n') || exit 1
+    d=$(datos apagado 'buscador2=0\nbuscador_letra=0\n') || exit 1
     abre apagado "$d" "$BASE,$(escribe 9.5 'loz anheles asules')" 20 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 17 apagado-loz-anheles)" ROCOLA_BUSCADOR2_VUELCA="$W/apagado-vuelca.txt"
     espera apagado; o="$W/apagado"
     si "apagado: sale con 0" test "$(cat $o/salio)" = 0
@@ -148,7 +148,7 @@ for e in $escenas; do
     d=$(datos xp) || exit 1; rm -f "$d/rocola_os.txt"
     abre xp "$d" "$PULSA_D" "$FIN_D" ROCOLA_CAPTURA="$CAP_D" ROCOLA_BUSCADOR2_VUELCA="$W/xp-vuelca.txt"; espera xp
     docena apa
-    d=$(datos apa 'buscador2=0\n') || exit 1
+    d=$(datos apa 'buscador2=0\nbuscador_letra=0\n') || exit 1
     abre apa "$d" "$PULSA_D" "$FIN_D" ROCOLA_OS=1 ROCOLA_CAPTURA="$CAP_D" ROCOLA_BUSCADOR2_VUELCA="$W/apa-vuelca.txt"; espera apa
     si "igual: las dos salen con 0" bash -c "[ \"\$(cat $W/xp/salio)\" = 0 ] && [ \"\$(cat $W/apa/salio)\" = 0 ]"
     r=$(vuelca_cmp "$W/xp-vuelca.txt" "$W/apa-vuelca.txt" "${QS[@]}"); echo "   $r"
