@@ -33,11 +33,16 @@ namespace Rocola
             internal string Marcas = "";                     // (27-11-2026) lo que saca de la pared a todos sus discos (genero o nombre: RocolaOs.ParedExclusiones.cs)
             internal int Fama;
             internal readonly List<RocolaOsPgDisco> Discos = new List<RocolaOsPgDisco>();
+            // (5-12-2026, encargo de la 51) LA CLAVE DEL ARTISTA PRINCIPAL (RocolaOsPgNombres.ClaveArtista), una sola vez como la ClaveParecida del disco
+            // (antes, en cada armado de la letra); dos hilos que la calculen a la vez guardan la misma cadena
+            private string claveParecida;
+            internal string ClaveParecida { get { string k = claveParecida; if (k == null) { k = RocolaOsPgNombres.ClaveArtista(Nombre); claveParecida = k; } return k; } }
         }
         internal sealed class RocolaOsPgDisco
         {
             internal RocolaOsPgArtista Art;
-            internal string Nombre = "", Anio = "", IdSpotify = "", Mbid = "", Clave = "";
+            // (5-12-2026, encargo de la 51) sin el ano (columna 3): nadie lo usaba y era una cadena mas por disco al leer la letra
+            internal string Nombre = "", IdSpotify = "", Mbid = "", Clave = "";
             internal string Marcas = "";                     // (27-11-2026) s j m k i d h: la columna 7 del archivo y lo que dice su nombre (RocolaOs.ParedExclusiones.cs)
             internal bool Portada;
             // (30-11-2026, rendimiento) LA CLAVE DE PARECIDO del nombre (RocolaOsPgNombres.ClaveDisco), calculada una sola vez (Nombre no cambia despues de leerse);
@@ -131,74 +136,109 @@ namespace Rocola
         // letra y sus vecinas, y cada 30 s la que se mira mientras cambie lo que XP sabe de generos) volvia a leer y a parsear las 7 000 a 20 000 filas.
         // Tope de 3 letras (la que se mira y sus dos vecinas; sale la menos usada). Lo devuelto se comparte y NADIE lo cambia despues de leerse (el armado
         // solo lo recorre; sus ClaveParecida se calculan perezosas y sin dano al repetirse). Un catalogo nuevo suelta todo.
+        // (5-12-2026, encargo de la 51: pasar deprisa de letra con 500 paginas por letra) Y SE LEE POCO A POCO (RocolaOsPgLectura): el armado solo usa los
+        // artistas del principio de la letra (los mas famosos) hasta llenar sus paginas, y antes se leia la letra ENTERA aunque se usara una parte (con 100
+        // paginas por letra, ~2 000 discos de hasta 20 000) y aunque la letra se dejara atras a media lectura (no se podia cancelar)
         private static readonly object cerrojoLetras = new object();
         private static RocolaOsPgCatalogo letrasDe;
-        private static readonly List<KeyValuePair<char, List<RocolaOsPgArtista>>> letrasLeidas = new List<KeyValuePair<char, List<RocolaOsPgArtista>>>(4);   // la mas reciente, al final
+        private static readonly List<KeyValuePair<char, RocolaOsPgLectura>> letrasLeidas = new List<KeyValuePair<char, RocolaOsPgLectura>>(4);   // la mas reciente, al final
         internal static void RocolaOsPgSueltaLetras() { lock (cerrojoLetras) { letrasLeidas.Clear(); letrasDe = null; } }
-        internal static List<RocolaOsPgArtista> RocolaOsPgLeeLetra(RocolaOsPgCatalogo c, char letra)
+        internal static RocolaOsPgLectura RocolaOsPgLeeLetra(RocolaOsPgCatalogo c, char letra)
         {
-            if (c == null) return new List<RocolaOsPgArtista>();
+            if (c == null) return new RocolaOsPgLectura(null, letra);
             lock (cerrojoLetras)
             {
                 if (!ReferenceEquals(letrasDe, c)) { letrasLeidas.Clear(); letrasDe = c; }
                 for (int i = 0; i < letrasLeidas.Count; i++)
-                    if (letrasLeidas[i].Key == letra) { KeyValuePair<char, List<RocolaOsPgArtista>> hit = letrasLeidas[i]; letrasLeidas.RemoveAt(i); letrasLeidas.Add(hit); return hit.Value; }
-            }
-            List<RocolaOsPgArtista> nueva = RocolaOsPgLeeLetraSinGuardar(c, letra);
-            lock (cerrojoLetras)
-            {
-                if (!ReferenceEquals(letrasDe, c)) { letrasLeidas.Clear(); letrasDe = c; }
-                for (int i = 0; i < letrasLeidas.Count; i++) if (letrasLeidas[i].Key == letra) return letrasLeidas[i].Value;   // (otro hilo la leyo a la vez: la misma lectura para todos)
-                letrasLeidas.Add(new KeyValuePair<char, List<RocolaOsPgArtista>>(letra, nueva));
+                    if (letrasLeidas[i].Key == letra) { KeyValuePair<char, RocolaOsPgLectura> hit = letrasLeidas[i]; letrasLeidas.RemoveAt(i); letrasLeidas.Add(hit); return hit.Value; }
+                RocolaOsPgLectura nueva = new RocolaOsPgLectura(c, letra);   // (no lee nada todavia: crearla es gratis, asi que se crea aqui dentro y todos comparten la misma)
+                letrasLeidas.Add(new KeyValuePair<char, RocolaOsPgLectura>(letra, nueva));
                 while (letrasLeidas.Count > 3) letrasLeidas.RemoveAt(0);
+                return nueva;
             }
-            return nueva;
         }
-        // LOS ARTISTAS Y DISCOS DE UNA LETRA, en el orden del archivo (desde cualquier hilo: solo lee)
-        private static List<RocolaOsPgArtista> RocolaOsPgLeeLetraSinGuardar(RocolaOsPgCatalogo c, char letra)
+        // LOS ARTISTAS Y DISCOS DE UNA LETRA, en el orden del archivo, leidos A MEDIDA QUE SE PIDEN (desde cualquier hilo: un cerrojo por lectura). Cada
+        // artista sale ENTERO (con todos sus discos): se da por leido al llegar al siguiente renglon «A» o al final de la letra. Lo mismo, renglon por
+        // renglon, que leia antes la letra entera de una vez.
+        internal sealed class RocolaOsPgLectura
         {
-            List<RocolaOsPgArtista> l = new List<RocolaOsPgArtista>();
-            int[] b;
-            if (c == null || !c.Bloques.TryGetValue(letra, out b)) return l;
-            byte[] d = c.Datos;
-            int[] lim = new int[16];
-            Dictionary<string, string> etiquetas = new Dictionary<string, string>(StringComparer.Ordinal);
-            int pos = b[0], n = Math.Min(b[1], d.Length);
-            RocolaOsPgArtista ar = null;
-            while (pos < n)
+            private readonly byte[] d;
+            private readonly int fin;
+            private int pos;
+            private bool acabada;
+            private RocolaOsPgArtista abierto;   // el que se esta leyendo (le pueden faltar discos)
+            private readonly List<RocolaOsPgArtista> hechos = new List<RocolaOsPgArtista>();
+            private readonly int[] lim = new int[16];
+            private readonly Dictionary<string, string> etiquetas = new Dictionary<string, string>(StringComparer.Ordinal);
+            internal RocolaOsPgLectura(RocolaOsPgCatalogo c, char letra)
             {
-                int fin = Array.IndexOf(d, (byte)'\n', pos, n - pos);
-                if (fin < 0) fin = n;
-                int f = fin;
+                int[] b;
+                if (c == null || c.Datos == null || !c.Bloques.TryGetValue(letra, out b)) { acabada = true; return; }
+                d = c.Datos; pos = b[0]; fin = Math.Min(b[1], d.Length);
+            }
+            // el artista i de la letra (leyendo hasta el, si hace falta); null si la letra tiene menos
+            internal RocolaOsPgArtista Artista(int i)
+            {
+                lock (hechos)
+                {
+                    while (hechos.Count <= i && !acabada) Renglon();
+                    return i < hechos.Count ? hechos[i] : null;
+                }
+            }
+            // la letra entera (las pruebas)
+            internal List<RocolaOsPgArtista> Todos()
+            {
+                lock (hechos)
+                {
+                    while (!acabada) Renglon();
+                    return new List<RocolaOsPgArtista>(hechos);
+                }
+            }
+            // cuantos artistas van leidos (las pruebas)
+            internal int Leidos { get { lock (hechos) return hechos.Count; } }
+            // UN RENGLON (con el cerrojo puesto)
+            private void Renglon()
+            {
+                if (pos >= fin) { if (abierto != null) { hechos.Add(abierto); abierto = null; } acabada = true; return; }
+                int f0 = Array.IndexOf(d, (byte)'\n', pos, fin - pos);
+                if (f0 < 0) f0 = fin;
+                int f = f0;
                 if (f > pos && d[f - 1] == (byte)'\r') f--;
                 if (f > pos + 1 && d[pos + 1] == (byte)'\t')
                 {
                     int k = RocolaOsPgCampos(d, pos, f, lim);
                     if (d[pos] == (byte)'A')
                     {
+                        if (abierto != null) { hechos.Add(abierto); abierto = null; }
                         string g = RocolaOsPgTexto(d, lim, 2, k), et;
                         if (!etiquetas.TryGetValue(g, out et)) { et = GenreLabel(g); etiquetas[g] = et; }
                         int fama; int.TryParse(RocolaOsPgTexto(d, lim, 3, k), NumberStyles.Integer, CultureInfo.InvariantCulture, out fama);
-                        ar = new RocolaOsPgArtista { Nombre = RocolaOsPgTexto(d, lim, 1, k).Trim(), Genero = et, Fama = fama, IdSpotify = RocolaOsPgTexto(d, lim, 4, k).Trim() };
-                        if (ar.Nombre.Length > 0) { ar.Marcas = RocolaOsPgExclusiones.MarcasArtista(ar.Nombre, et); l.Add(ar); } else ar = null;
+                        RocolaOsPgArtista ar = new RocolaOsPgArtista { Nombre = RocolaOsPgTexto(d, lim, 1, k).Trim(), Genero = et, Fama = fama, IdSpotify = RocolaOsPgTexto(d, lim, 4, k).Trim() };
+                        if (ar.Nombre.Length > 0) { ar.Marcas = RocolaOsPgExclusiones.MarcasArtista(ar.Nombre, et); abierto = ar; }
                     }
-                    else if (d[pos] == (byte)'D' && ar != null)
+                    else if (d[pos] == (byte)'D' && abierto != null)
                     {
-                        RocolaOsPgDisco x = new RocolaOsPgDisco
+                        RocolaOsPgArtista ar = abierto;
+                        string nombre = RocolaOsPgTexto(d, lim, 1, k).Trim();
+                        if (nombre.Length > 0)
                         {
-                            Art = ar, Nombre = RocolaOsPgTexto(d, lim, 1, k).Trim(), Anio = RocolaOsPgTexto(d, lim, 2, k).Trim(),
-                            IdSpotify = RocolaOsPgTexto(d, lim, 3, k).Trim(), Mbid = RocolaOsPgTexto(d, lim, 4, k).Trim(), Portada = RocolaOsPgTexto(d, lim, 5, k).Trim() == "1",
-                        };
-                        if (x.Nombre.Length == 0) { pos = fin + 1; continue; }
-                        if (!RocolaOsPgMbidValido(x.Mbid)) { x.Mbid = ""; x.Portada = false; }
-                        x.Marcas = RocolaOsPgExclusiones.Junta(RocolaOsPgTexto(d, lim, 6, k), RocolaOsPgExclusiones.Marcas(x.Nombre, null, null));
-                        x.Clave = x.Mbid.Length > 0 ? x.Mbid : x.IdSpotify.Length > 0 ? "sp-" + x.IdSpotify : "n-" + MotorBusqueda.Normaliza(ar.Nombre) + "|" + MotorBusqueda.Normaliza(x.Nombre);
-                        ar.Discos.Add(x);
+                            RocolaOsPgDisco x = new RocolaOsPgDisco
+                            {
+                                Art = ar, Nombre = nombre, IdSpotify = RocolaOsPgTexto(d, lim, 3, k).Trim(), Mbid = RocolaOsPgTexto(d, lim, 4, k).Trim(),
+                                // (la portada: «1» con o sin espacios; el caso de siempre, un byte, sin hacer la cadena)
+                                Portada = k > 5 && lim[11] - lim[10] == 1 ? d[lim[10]] == (byte)'1' : RocolaOsPgTexto(d, lim, 5, k).Trim() == "1",
+                            };
+                            if (!RocolaOsPgMbidValido(x.Mbid)) { x.Mbid = ""; x.Portada = false; }
+                            // las marcas: las de la columna 7 del archivo y las del nombre (Junta de «» y unas ya en orden y sin repetir es lo mismo)
+                            string col = RocolaOsPgTexto(d, lim, 6, k), aqui = RocolaOsPgExclusiones.MarcasDisco(x.Nombre);
+                            x.Marcas = col.Length == 0 ? aqui : RocolaOsPgExclusiones.Junta(col, aqui);
+                            x.Clave = x.Mbid.Length > 0 ? x.Mbid : x.IdSpotify.Length > 0 ? "sp-" + x.IdSpotify : "n-" + MotorBusqueda.Normaliza(ar.Nombre) + "|" + MotorBusqueda.Normaliza(x.Nombre);
+                            ar.Discos.Add(x);
+                        }
                     }
                 }
-                pos = fin + 1;
+                pos = f0 + 1;
             }
-            return l;
         }
         // un mbid se usa como nombre de archivo y en la direccion: solo hexadecimal y guiones
         internal static bool RocolaOsPgMbidValido(string m)
@@ -758,6 +798,8 @@ namespace Rocola
             // (30-11-2026, rendimiento) el reloj (Environment.TickCount64) de lo ultimo que pudo cambiar lo que ocupa la carpeta
             private static long ultimaActividad = long.MinValue / 2;
             internal static void Actividad() { Interlocked.Exchange(ref ultimaActividad, Environment.TickCount64); }
+            // (solo la prueba --prueba-pared-armado, sin pantalla ni carpeta) esas portadas cuentan como a la mano
+            internal static void PruebaALaMano(IEnumerable<string> mbids) { lock (cerrojo) foreach (string m in mbids) enDisco.Add(m); Interlocked.Increment(ref ManoSigValor); }
             internal static string Ruta(string mbid) { return Path.Combine(carpeta, mbid + ".jpg"); }
             internal static bool EnDisco(string mbid) { lock (cerrojo) return enDisco.Contains(mbid); }
             internal static void Usada(string mbid) { lock (cerrojo) usadas.Add(mbid); }
