@@ -58,8 +58,9 @@ namespace Rocola
         {
             try
             {
+                if (!RocolaOsRespaldoAntes(raiz, captura)) return;   // (la 48.1: con lo grande contenido, un solo respaldo y ninguno sin sitio; RocolaOs.DatosContenida.cs)
                 BackupToCapturado(Path.Combine(raiz, sello), captura, null);
-                PruneBackups(raiz, 3);
+                PruneBackups(raiz, RocolaOsRespaldoCuantos(raiz));
             }
             catch (Exception ex) { RocolaOs.Falla("andamio", "respaldo de " + nombre + " en " + raiz, ex); }
         }

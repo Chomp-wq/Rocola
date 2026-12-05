@@ -7,8 +7,8 @@
 // BusyBox: «sed -n 's/^actualizar_solo=//p'»). Solo lleva lo que alguien cambio: lo que no esta vale lo de fabrica de su funcion (asi un
 // valor de fabrica que cambie en una version nueva llega solo, salvo donde el dueno ya eligio). Se conserva todo lo que el programa no
 // conoce, en su sitio y en su orden: las claves de otras versiones, los comentarios («#...») y los renglones raros. De una clave conocida que
-// salga repetida vale la ultima, y al cambiarla se queda una sola (donde estaba la primera). NUNCA van llaves aqui (el buzon sube este
-// archivo con los registros).
+// salga repetida vale la ultima, y al cambiarla se queda una sola (donde estaba la primera). NUNCA van llaves aqui (la memoria USB de Ctrl+F3 ->
+// Equipo copia este archivo con los ajustes).
 //
 // CADA FUNCION DECLARA SUS CLAVES (RocolaOsFuncion.Claves, con RocolaOsClave.SiNo, Entero o Texto: su valor de fabrica y que valores
 // valen) y las lee y las cambia con Ajuste, AjusteSiNo, AjusteEntero y PonAjuste: no hay un registro central que tocar. La clave de cada
@@ -24,10 +24,9 @@
 // con las mismas funciones de XP (BackupTo y PruneBackups: las 3 copias mas nuevas; el PruneBackups de XP no la ve, no es una fecha). Una
 // vez al arrancar (lo de la sesion anterior, como XP en SigueArranque) y otra al cambiar el dia del negocio (7 AM).
 //
-// LA ORDEN «ajuste» DEL BUZON (decision del dueno del 14-11-2026: antes de que hubiera ventana de Rocola OS, los ajustes se cambiaban desde casa):
-// el buzon deja /run/rocola-ajuste y el latido de 1a se la da a AjusteDeFuera, que solo acepta claves declaradas, valida el valor, lo aplica
-// y lo guarda. El programa es el dueno del archivo: nadie mas lo escribe mientras corre (a mano, desde la consola de mantenimiento, con la
-// rocola cerrada).
+// (4-12-2026) La orden «ajuste CLAVE=VALOR» del buzon de «Rocola en casa» (decision del 14-11-2026) se quito con el buzon: la funcion que la
+// atendia, AjusteDeFuera, y su archivo /run/rocola-ajuste. El programa es el dueno de rocola_os.txt: nadie mas lo escribe mientras corre (a
+// mano, desde la consola de mantenimiento, con la rocola cerrada, o desde Ctrl+F3 -> Archivos, que el programa relee).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -87,7 +86,7 @@ namespace Rocola
             RocolaOsClave c;
             return nombre != null && Volatile.Read(ref claves).TryGetValue(nombre, out c) ? c : null;
         }
-        // todas, por orden de nombre (para la respuesta de la orden «ajuste» y las pruebas)
+        // todas, por orden de nombre (para las pruebas)
         internal static string[] NombresDeClaves()
         {
             List<string> l = new List<string>(Volatile.Read(ref claves).Keys);
@@ -206,35 +205,6 @@ namespace Rocola
             }
             Guarda();
             return true;
-        }
-
-        // LA ORDEN «ajuste» DEL BUZON: «clave=valor» (valor vacio: la de fabrica). Solo claves declaradas por las funciones de Rocola OS. Se
-        // valida, se guarda y se le avisa a su funcion (AlCambiar, si esta encendida y la clave cambia sin reiniciar). En el hilo de la pantalla
-        // (1a la llama desde el latido). Devuelve la respuesta para el buzon: una linea que empieza por «bien:» o «mal:».
-        internal static string AjusteDeFuera(string linea)
-        {
-            if (!Activo) return "mal: Rocola OS esta apagado (sin ROCOLA_OS)";
-            linea = (linea ?? "").Trim();
-            int p = linea.IndexOf('=');
-            if (p <= 0) return "mal: se espera «clave=valor» (valor vacio: el de fabrica)";
-            string clave = linea.Substring(0, p).Trim(), valor = linea.Substring(p + 1).Trim();
-            RocolaOsClave c = ClaveDe(clave);
-            if (c == null) return "mal: «" + clave + "» no es un ajuste de Rocola OS (los que hay: " + string.Join(", ", NombresDeClaves()) + ")";
-            if (valor.Length > 0 && !c.Vale(valor)) return "mal: «" + valor + "» no vale para «" + clave + "» (" + c.Tipo + ")";
-            string antes = Ajuste(clave);
-            if (!PonAjuste(clave, valor)) return "mal: no se pudo cambiar «" + clave + "»";
-            string ahora = Ajuste(clave);
-            bool deLaFuncion = c.Nombre == c.Duena;   // encender o apagar una funcion: se decide al arrancar
-            RocolaOsFuncion f = Busca(c.Duena);
-            Form1 r = LaRocola;
-            if (!deLaFuncion && ahora != antes && f != null && f.AlCambiar != null && r != null && Encendida(f.Nombre))
-            {
-                try { f.AlCambiar(r, clave); }
-                catch (Exception ex) { Falla(f.Nombre, "AlCambiar(" + clave + ")", ex); }
-            }
-            Apunta("andamio", "ajuste de fuera: " + clave + "=" + ahora + " (antes " + antes + ")");
-            return "bien: " + clave + "=" + ahora + (valor.Length == 0 ? " (el de fabrica)" : "")
-                + (deLaFuncion || !c.EnVivo ? " (vale desde el siguiente arranque del programa)" : "");
         }
 
         // ---------- guardar ----------

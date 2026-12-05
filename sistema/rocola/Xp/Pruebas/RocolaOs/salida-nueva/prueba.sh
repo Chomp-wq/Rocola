@@ -47,6 +47,11 @@
 #   atascada    (2-12-2026) la tarjeta de prueba se queda parada a media cancion SIN decirlo (RELOJ_ATASCA_MS: para ALSA sigue corriendo, dice que hay
 #               sitio y no da ninguno): el motor la da por perdida a los 3 s («la tarjeta dice que hay sitio y no da ninguno»), la vuelve a abrir y
 #               la musica vuelve; antes se quedaba muda para siempre con un nucleo entero dando vueltas
+#   tiemporeal  (5-12-2026, la 48.1) el hilo del motor, Y SOLO EL, en tiempo real (SCHED_FIFO 10; los demas hilos del programa en SCHED_OTHER:
+#               ninguno lo hereda, SCHED_RESET_ON_FORK), la bitacora y rocola-vivo.txt lo dicen; con ROCOLA_SN_TIEMPO_REAL=0, como antes (nice -16);
+#               y EL SEGURO: con ROCOLA_SN_FINGE_GIRO (el hilo gira sin dormir 1,5 s, dos veces) frena 2 s la primera vez y la segunda deja el tiempo
+#               real (el hilo vuelve a SCHED_OTHER), la musica vuelve despues y el XRUN de cada giro se apunta con su atraso. (Pide permiso de
+#               tiempo real: root; si no, lo dice y no cuenta.) La medida con la maquina cargada va aparte: carga.sh
 #   bitabit     (solo si se nombra, con BASE=carpeta del programa de antes) con salida_nueva=0, lo sonado igual que con el de antes
 #   hoja        Ctrl+F3 -> Bocinas con ROCOLA_OS=1 (la ventana unica; antes Ctrl+F4 -> Sonido): la salida nueva siempre encendida (sin «Encender» ni
 #               «¿Se oye bien?»: una prueba vieja se borra sin preguntar) y las hojas «Medir el convertidor…» y «Ajustar el amplificador…»
@@ -55,7 +60,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../../board/rocola/rootfs_overlay/usr/bin" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen volumen-hoja proteccion xrun atascada hoja sin}"
+partes="${*:-guiones elige convertidor flujo cadena mide prueba ajuste salud rendida volumen volumen-hoja proteccion xrun atascada tiemporeal hoja sin}"
 W=${W:-/root/rocola-trabajo/fase11/salida-nueva/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -256,6 +261,7 @@ escena() {
     echo "$c" >> "$o/run/rocola-xp-salida-nueva-prueba"
   done
   python3 -c "import time,sys; t0=float(sys.argv[1]); time.sleep(max(0, t0 + float(sys.argv[2]) - time.time()))" "$t0" "$seg"
+  [ -n "${ESCENA_MIRA:-}" ] && "$ESCENA_MIRA" "$p" > "$o/mira.txt" 2>&1   # (5-12-2026) lo que se quiera mirar del programa vivo, con su pid
   cp "$o/run/rocola-vivo.txt" "$o/vivo.txt" 2>/dev/null
   kill -TERM $p 2>/dev/null
   ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
@@ -633,7 +639,7 @@ if [[ " $partes " == *" xrun "* ]]; then
   bit "$d" | grep -i 'corte' | sed 's/^/   bit: /' | cut -c1-220
   python3 "$G/rampa.py" "$o/sonado.raw" "$N" 882 44100 440 > "$o/rampa.txt"; sed 's/^/   rampa: /' "$o/rampa.txt"
   si "xrun: sale con 0" test "$(cat $o/salio)" = 0
-  si "xrun: la bitacora apunta el corte numero 1 con los ms que llevaba sin escribir y el fundido de 10 ms" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -qE 'CORTE DE LA TARJETA número 1 \\(XRUN: .*el motor llevaba [0-9]+ ms sin escribir\\).*fundido de 10 ms'"
+  si "xrun: la bitacora apunta el corte numero 1 con los ms que llevaba sin escribir y el fundido de 10 ms" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -qE 'CORTE DE LA TARJETA número 1 \\(XRUN: .*el motor llevaba [0-9]+ ms sin escribir[,)].*fundido de 10 ms'"
   si "xrun: uno solo (no se apunta dos veces)" bash -c "[ \$(grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -c 'CORTE DE LA TARJETA') = 1 ]"
   a1=$(sed -n 's/^AMP_ANTES //p' "$o/rampa.txt"); a2=$(sed -n 's/^AMP_DESPUES //p' "$o/rampa.txt")
   si "xrun: el tono suena igual de fuerte antes y despues ($a1 y $a2)" py "abs($a1 - $a2) < 0.01 * $a1 and $a1 > 0.02"
@@ -673,6 +679,43 @@ print('%.1f' % (n / 10.0))" "$o/sonado.raw" "${tot:-0}")
   si "atascada: rocola-xp no se queda con un nucleo entero (el hilo ya no gira en vacio: lo dice la bitacora en menos de 5 s desde que se atasco)" bash -c "
     ta=\$(sed -n 's/^\([0-9.]*\) ATASCA .*/\1/p' '$o/registro.txt' | head -1); tp=\$(grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep 'se perdio la tarjeta' | head -1 | cut -c1-19)
     [ -n \"\$ta\" ] && [ -n \"\$tp\" ] && python3 -c \"import sys,time,datetime; ta=float(sys.argv[1]); tp=datetime.datetime.strptime(sys.argv[2], '%Y-%m-%d %H:%M:%S').timestamp(); sys.exit(0 if 2.0 <= tp - ta <= 5.5 else 1)\" \"\$ta\" \"\$tp\""
+fi
+
+# ---------------------------------------------------------------- tiemporeal (5-12-2026, la 48.1)
+if [[ " $partes " == *" tiemporeal "* ]]; then
+  echo "== tiemporeal (el hilo del motor en tiempo real, solo el; y el seguro que lo frena si gira sin dormir)"
+  if chrt -f 10 true 2>/dev/null; then
+    # cada hilo del programa vivo: nombre, politica y prioridad (chrt -p)
+    hilos() { for t in /proc/$1/task/*; do printf '%s|%s\n' "$(cat $t/comm)" "$(chrt -p ${t##*/} 2>/dev/null | tr '\n' ' ')"; done; }
+    d=$(datos tiemporeal 'salida_nueva=1\n')
+    ESCENA_MIRA=hilos escena tiemporeal "$d" 16 "7:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva,salida_nueva-prueba,vida ROCOLA_SALIDA_NUEVA_PCM=reloj
+    o=$W/tiemporeal
+    grep -E '^sonido-motor' "$o/mira.txt" | sed 's/^/   hilo: /' | cut -c1-200
+    bit "$d" | grep -i 'tiempo real' | sed 's/^/   bit: /' | cut -c1-230
+    si "tiemporeal: sale con 0" test "$(cat $o/salio)" = 0
+    si "tiemporeal: el hilo del motor en SCHED_FIFO con prioridad 10" bash -c "grep -E '^sonido-motor' '$o/mira.txt' | grep -q 'SCHED_FIFO.*priority: 10'"
+    si "tiemporeal: con SCHED_RESET_ON_FORK (lo que nazca de el no hereda el tiempo real)" bash -c "grep -E '^sonido-motor' '$o/mira.txt' | grep -q 'RESET_ON_FORK'"
+    si "tiemporeal: NINGUN otro hilo del programa en tiempo real ($(grep -c . $o/mira.txt) hilos)" bash -c "[ \$(grep -c . '$o/mira.txt') -gt 10 ] && ! grep -vE '^sonido-motor' '$o/mira.txt' | grep -qE 'SCHED_(FIFO|RR)'"
+    si "tiemporeal: la bitacora lo dice (SCHED_FIFO 10)" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'el hilo del sonido en tiempo real (SCHED_FIFO 10)'"
+    si "tiemporeal: rocola-vivo.txt lo dice (tiempo_real=fifo10) con el mayor atraso del motor ($(grep -o 'hueco_max_ms=[0-9]*' $o/vivo.txt))" bash -c "grep -q 'tiempo_real=fifo10 hueco_max_ms=[0-9]' '$o/vivo.txt'"
+    si "tiemporeal: el tono suena entero sin XRUN" bash -c "! grep -q ' XRUN ' '$o/registro.txt'"
+    d=$(datos tiemporeal-sin 'salida_nueva=1\n')
+    ESCENA_MIRA=hilos escena tiemporeal-sin "$d" 12 "7:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva,salida_nueva-prueba,vida ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SN_TIEMPO_REAL=0
+    o=$W/tiemporeal-sin
+    si "tiemporeal: con ROCOLA_SN_TIEMPO_REAL=0, como hasta la 48: SCHED_OTHER y nice -16 ($(grep -E '^sonido-motor' $o/mira.txt | cut -d'|' -f2 | cut -c1-60))" bash -c "
+      grep -E '^sonido-motor' '$o/mira.txt' | grep -q 'SCHED_OTHER' && grep -q 'tiempo_real=apagado' '$o/vivo.txt' && grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'SIN tiempo real (solo pruebas)'"
+    d=$(datos giro 'salida_nueva=1\n')
+    ESCENA_MIRA=hilos escena giro "$d" 26 "7:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva,salida_nueva-prueba,vida ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SN_FINGE_GIRO=10,13
+    o=$W/giro
+    bit "$d" | grep -iE 'seguro|tiempo real|CORTE' | sed 's/^/   bit: /' | cut -c1-250
+    grep -E 'XRUN|ARRANCA' "$o/registro.txt" | sed 's/^/   reg: /' | cut -c1-110
+    si "giro: sale con 0" test "$(cat $o/salio)" = 0
+    si "giro: el primer giro, el seguro lo frena 2 s y lo dice" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'el seguro frena el hilo del sonido 2 s: gastaba el'"
+    si "giro: el segundo (a los 3 s), DEJA EL TIEMPO REAL y lo dice" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'EL HILO DEL SONIDO DEJA EL TIEMPO REAL para esta sesion: giro sin dormir dos veces en 10 s'"
+    si "giro: el hilo ya en SCHED_OTHER al final ($(grep -E '^sonido-motor' $o/mira.txt | cut -d'|' -f2 | cut -c1-60)) y rocola-vivo.txt dice tiempo_real=dejado" bash -c "grep -E '^sonido-motor' '$o/mira.txt' | grep -q 'SCHED_OTHER' && grep -q 'tiempo_real=dejado' '$o/vivo.txt'"
+    si "giro: cada giro dejo a la tarjeta sin sonido (XRUN) y se apunto con su atraso ($(bit $d | grep -c 'CORTE DE LA TARJETA') cortes)" bash -c "[ \$(grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -c 'CORTE DE LA TARJETA número') -ge 2 ] && grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep 'CORTE DE LA TARJETA número 1' | grep -qE 'el motor llevaba (1[4-9][0-9][0-9]|[2-9][0-9][0-9][0-9]) ms sin escribir'"
+    si "giro: y la musica vuelve despues (la tarjeta arranca otra vez tras el ultimo XRUN)" bash -c "awk '/ XRUN /{x=NR} / ARRANCA /{a=NR} END{exit !(x && a > x)}' '$o/registro.txt'"
+  else echo "   (sin permiso de tiempo real en esta maquina: no se prueba)"; fi
 fi
 
 # ---------------------------------------------------------------- sin

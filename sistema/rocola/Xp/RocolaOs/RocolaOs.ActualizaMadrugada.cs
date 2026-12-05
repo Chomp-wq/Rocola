@@ -14,7 +14,7 @@
 // Fuera de ese horario, o si alguien toca algo (la media hora empieza de nuevo), no hace nada: el sistema nuevo entra al siguiente encendido
 // como siempre. Queda en la bitacora de Rocola OS (hora y motivo) y, por el lanzador, en rocola_actualizaciones.txt.
 //
-// COMO REINICIA (el camino que ya existia en el lanzador, el mismo de «reiniciar el equipo ya» del buzon y del codigo de salida 46): deja
+// COMO REINICIA (el camino que ya existia en el lanzador, el mismo del codigo de salida 46 y de «Reiniciar ahora» de Ctrl+F3 -> Actualizaciones): deja
 // /run/rocola-reinicia-equipo-ya (una linea: el motivo) y se cierra con SIGUSR1 (el cierre en orden que CONSERVA creditos y cola: ninguno hay
 // con la rocola libre, pero es la via de todos los reinicios propios de Rocola OS). El lanzador (/usr/bin/rocola) la ve cerrada y reinicia el
 // equipo SIN rocola-xp abierta: asi el apagado del sistema no le manda SIGTERM, que es el boton de encendido y borra el estado. Solo con el
@@ -242,7 +242,7 @@ namespace Rocola
             return true;
         }
 
-        // lo que sube «Rocola en casa» con lo vivo: si hay un sistema esperando y si la rocola va a reiniciarse sola
+        // lo que va a /run/rocola-vivo.txt (la memoria USB lo guarda): si hay un sistema esperando y si la rocola va a reiniciarse sola
         internal static void Renglones(StringBuilder sb)
         {
             string p = Pendiente();

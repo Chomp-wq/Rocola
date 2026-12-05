@@ -55,7 +55,7 @@ datos() {   # NOMBRE [lineas de rocola_os.txt...]
   python3 "$LET/hazmp3.py" "$m/01 Rio Dorado.mp3" 100 "Rio Dorado" "Los Probados" "Disco Letras" - >/dev/null
   python3 "$LET/hazmp3.py" "$m/02 Luna de Papel.mp3" 100 "Luna de Papel" "Los Probados" "Disco Letras" "primer renglon inventado de la luna\nsegundo renglon inventado de papel\ntercer renglon inventado que sigue\ncuarto renglon inventado del medio\nquinto renglon inventado un poco mas largo que los demas\nsexto renglon inventado de la tarde\nseptimo renglon inventado para repartir\noctavo renglon inventado casi al final\nnoveno renglon inventado de cierre\ndecimo renglon inventado y ultimo" >/dev/null
   python3 "$LET/hazmp3.py" "$m/03 Viento Quieto.mp3" 100 "Viento Quieto" "Los Probados" "Disco Letras" - >/dev/null
-  : > "$d/rocola_os.txt"; for l in "$@"; do echo "$l" >> "$d/rocola_os.txt"; done
+  : > "$d/rocola_os.txt"; echo aurora_suave=0 >> "$d/rocola_os.txt"; for l in "$@"; do echo "$l" >> "$d/rocola_os.txt"; done
   echo "$d"
 }
 # LA ROCOLA: abre NOMBRE DATOS "PULSA" SEGUNDOS [VAR=valor...]: fuera de pantalla; a los SEGUNDOS, SIGTERM

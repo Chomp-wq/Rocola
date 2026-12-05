@@ -1,5 +1,5 @@
 #!/bin/sh
-# (dentro de la raiz de prueba: lo corre prueba.sh) rocola-soloist, «spotify», las llaves en rocola-buzon y ROCOLA_OS en el lanzador, con
+# (dentro de la raiz de prueba: lo corre prueba.sh) rocola-soloist, «spotify», las llaves y ROCOLA_OS en el lanzador, con
 # un soloist FALSO y el BusyBox del sistema. Cada comprobacion dice «BIEN» o «MAL»; prueba.sh las cuenta. Los relojes del vigilante se
 # acortan con sus variables de prueba (ROCOLA_SOLOIST_*); lo de verdad no cambia.
 mount -t proc proc /proc
@@ -159,7 +159,7 @@ sigterm)   # SIGTERM (la rocola apaga el modo o se cierra): todo fuera en menos 
 	limpia; disco; llave; echo "lento 30" > /srv/.modo; srv v2 0
 	lanza; espera_fase bajando 6; kill -TERM "$(cat /tmp/o.vig)"; t=$(hasta_que_no_quede)
 	ok "$(awk -v t=$t 'BEGIN {print (t < 3000) ? "menos de 3 s" : t " ms"}')/$(si -e $DP/soloist.tar.gz.t)" "menos de 3 s/no" "SIGTERM mientras baja: se corta la bajada ($t ms)" ;;
-usb)   # la llave desde una memoria USB: en otro disco, en una USB removible de verdad (loop), mal escrita; y rocola-buzon
+usb)   # la llave desde una memoria USB: en otro disco, en una USB removible de verdad (loop) y mal escrita
 	disco; srv v2 0; rocola-soloist baja >/dev/null
 	mkdir -p /rocola/discos/sdz1; printf 'llaveDISCO_abcdef123456\r\n' > /rocola/discos/sdz1/rocola_spotify.txt
 	lanza; espera_fase corriendo 8; r=$?
@@ -180,20 +180,7 @@ usb)   # la llave desde una memoria USB: en otro disco, en una USB removible de 
 	else echo "  MAL: no hay loop: la USB removible no se probo"; fi
 	limpia; mkdir -p /rocola/discos/sdz1; echo 'esto no es una llave!' > /rocola/discos/sdz1/rocola_spotify.txt
 	rocola-soloist llave > /tmp/o.3; r=$?; sed 's/^/    /' /tmp/o.3
-	ok "$(si -e $XPD/rocola_spotify_llave.txt)/$(grep -c 'no parece' /tmp/o.3)" "no/1" "una que no parece llave: no se pone, y lo dice"
-	limpia; mkdir -p /rocola/discos/sdz1 /rocola/datos; llave llaveVIEJA_000000000
-	printf 'llaveNUEVA_1111111111\n' > /rocola/discos/sdz1/rocola_spotify.txt
-	printf 'client_id=idB\nclient_secret=secB_222222\n' > /rocola/discos/sdz1/rocola_spotify_api.txt
-	ROCOLA_DATOS=/rocola/datos rocola-buzon una > /tmp/o.4 2>&1
-	# (2-12-2026, R4-11) el buzon YA NO toca las llaves de Spotify: las trae el vigilante (solo si faltan) o «spotify llave»; antes, cada 15 minutos
-	# cambiaba la llave si la USB traia otra, y quien la cambiaba a mano la veia volver a la vieja
-	ok "$(cat $XPD/rocola_spotify_llave.txt)/$(si -e $XPD/rocola_spotify_api.txt)" "llaveVIEJA_000000000/no" "rocola-buzon: la de la USB es otra y NO se cambia (ni se trae la de la API): las llaves de Spotify no son suyas"
-	ok "$(n 'Llave de Spotify puesta' /rocola/datos/rocola_actualizaciones.txt)/$(n 'Llave de la API web' /rocola/datos/rocola_actualizaciones.txt)/$(ls -l $XPD/rocola_spotify_llave.txt | cut -c1-10)" "0/0/-rw-------" "y no apunta nada de ellas (la suya sigue 0600)"
-	sed -n '/^permitido() {/,/^}/p' /usr/bin/rocola-buzon > /tmp/o.perm; . /tmp/o.perm
-	r=; for f in rocola_spotify_llave.txt rocola_spotify_api.txt rocola_spotify_llave.txt.bak soloist .rocola_spotify_llave.txt.n; do permitido "$f" && r="$r $f"; done
-	ok "${r:-ninguno}" ninguno "rocola-buzon nunca sube las llaves ni la sesion de Soloist"
-	r=; for f in rocola_soloist.txt rocola_spotify.txt rocola_soloist.txt.1 rocola_os.txt; do permitido "$f" || r="$r $f"; done
-	ok "${r:-todas}" todas "y si las bitacoras (sin secretos)" ;;
+	ok "$(si -e $XPD/rocola_spotify_llave.txt)/$(grep -c 'no parece' /tmp/o.3)" "no/1" "una que no parece llave: no se pone, y lo dice" ;;
 secreto)   # la llave NUNCA aparece fuera de su archivo: ni en la bitacora, ni en el estado, ni en lo que dicen las ordenes
 	disco; llave; api; srv v2 0; rocola-soloist baja > /tmp/o.s1 2>&1
 	lanza; espera_fase corriendo 8; sleep 2
@@ -475,24 +462,6 @@ nombre)   # (2-12-2026, R4-15) «spotify nombre» con una barra invertida no met
 	printf 'red=1\n' > $XPD/rocola_os.txt
 	spotify nombre 'Rocola\nX' > /tmp/o.1 2>&1
 	ok "$(wc -l < $XPD/rocola_os.txt)/$(grep -c -F 'spotify_nombre=Rocola\nX' $XPD/rocola_os.txt)" "2/1" "el nombre con una barra invertida se guarda tal cual, en UNA linea (antes, awk -v la volvia un salto de linea)" ;;
-buzon)   # (2-12-2026, R4-13 y R4-16) lo que el buzon dice de Spotify (modo de fabrica, vigilante muerto) y que la llave de GitHub no va en la linea de ordenes de curl
-	RUN=/run; sed -n '/^modo_spotify() {/,/^}/p; /^vigilante_spotify() {/,/^}/p' /usr/bin/rocola-buzon > /tmp/o.f; . /tmp/o.f
-	rm -f $XPD/rocola_os.txt; ok "$(modo_spotify)" "1 (de fabrica)" "sin spotify= en rocola_os.txt: «1 (de fabrica)» (antes vacio: Rocola en casa decia «Modo: ?»)"
-	printf 'red=1\nspotify = 0\n' > $XPD/rocola_os.txt; ok "$(modo_spotify)" 0 "spotify=0: 0"
-	printf 'spotify=1\n' > $XPD/rocola_os.txt; ok "$(modo_spotify)" 1 "spotify=1: 1"
-	mkdir -p /run/rocola-soloist; printf 'fase=corriendo\nvigilante=999999\ndias=40\ncambio=hoy\n' > /run/rocola-soloist/estado
-	ok "$(vigilante_spotify | tr '\n' '|')" "vigilante=999999|dias=40|fase=muerto|" "vigilante que murio y su estado se quedo en «corriendo»: fase=muerto (y sin «cambio=»)"
-	printf 'fase=corriendo\nvigilante=%s\ndias=40\ncambio=hoy\n' "$$" > /run/rocola-soloist/estado
-	ok "$(vigilante_spotify | tr '\n' '|')" "fase=corriendo|vigilante=$$|dias=40|" "vivo: el estado tal cual (sin «cambio=»)"
-	printf 'fase=parado\nvigilante=999999\n' > /run/rocola-soloist/estado
-	ok "$(vigilante_spotify | tr '\n' '|')" "fase=parado|vigilante=999999|" "cerrado en orden (fase=parado): tal cual, no «muerto»"
-	# la llave de GitHub: no en la linea de ordenes de curl (visible con «ps»), y la del buzon de una USB, 0600 desde el primer byte
-	mv /usr/bin/curl /usr/bin/curl.real; printf '#!/bin/sh\necho "$@" >> /tmp/curl.args\nexec /usr/bin/curl.real "$@"\n' > /usr/bin/curl; chmod 755 /usr/bin/curl
-	mkdir -p /rocola/discos/sdz1; printf 'ghLLAVE_SECRETA_1234567890\r\nChomp-wq/prueba\r\n' > /rocola/discos/sdz1/rocola_buzon.txt
-	ROCOLA_DATOS=/rocola/datos ROCOLA_API=http://127.0.0.1:$P rocola-buzon una > /tmp/o.1 2>&1
-	ok "$(grep -c 'ghLLAVE_SECRETA' /tmp/curl.args)/$(grep -c -e '-H @/run/rocola-buzon.d/auth.txt' /tmp/curl.args)/$(grep -c 'con Authorization' /srv/peticiones.log)" "0/1/1" "curl va con «-H @archivo» (la llave no esta en su linea de ordenes) y el servidor si recibe el Authorization"
-	ok "$(ls -l /rocola/datos/rocola_buzon.txt /run/rocola-buzon.d/auth.txt | cut -c1-10 | tr '\n' ' ')/$(ls -a /rocola/datos | grep -c '\.n$')" "-rw------- -rw------- /0" "la llave del buzon y el encabezado, 0600, y sin copias de paso"
-	rm -f /usr/bin/curl; mv /usr/bin/curl.real /usr/bin/curl ;;
 sordo)   # (2-12-2026, R4-07 parte 2) rocola-xp pide reiniciar a Soloist porque «pedidas seguidas no empezaron a sonar» a menos de 24 h de una build nueva: vuelve a la anterior
 	disco; llave; srv v20 1; rocola-soloist baja >/dev/null; srv v2 0; rocola-soloist baja >/dev/null
 	ok "$(si -s $DP/soloist.desde)" si "al poner la build nueva se apunta la hora del cambio"

@@ -10,7 +10,9 @@
 //        Entre bandas, media curva de coseno en octavas; debajo de 63 Hz, lo de 63; encima de 8 kHz se va a la mitad en 16 kHz.
 //   V(f) LA CLARIDAD DE LA VOZ, fija: una campana de -2 dB en 315 Hz (lo de 250 a 400, donde se embarra la voz en una nave) y otra de +2 dB en
 //        2,8 kHz (lo de 2 a 4, donde se entienden las consonantes), de 0,4 octavas de sigma (a media altura en 230-430 Hz y 2-3,8 kHz).
-//   C(f) = T + A + V, acotada de -9 a +3 dB: la curva del billar. Y por debajo, EL PASO ALTO (PasoAlto: Butterworth de cuarto orden, 24 dB por
+//   D(f) LA CORRECCION CON UNA GRABACION DEL CELULAR (4-12-2026, RocolaOs.BocinasCelular*.cs): 41 puntos de 100 Hz a 10 kHz que recortan lo que el local
+//        resuena; SUSTITUYE a A cuando se usa (las dos a la vez, nunca).
+//   C(f) = T + A + V (+ D), acotada de -9 a +3 dB: la curva del billar. Y por debajo, EL PASO ALTO (PasoAlto: Butterworth de cuarto orden, 24 dB por
 //        octava, en el punto donde las bocinas dejan de sonar; 80 Hz de fabrica). De noche, el corte de noche del modo noche (80 Hz) va en ESTA
 //        misma curva: el paso alto de noche es el mayor de los dos (no dos filtros en serie).
 //
@@ -38,6 +40,9 @@ namespace Rocola
         internal double ClaridadMenos = RocolaOsBillar2Curva.ClaridadMenosDeFabrica;  // dB que se quitan en 315 Hz (de 0 a 4)
         internal double ClaridadMas = RocolaOsBillar2Curva.ClaridadMasDeFabrica;      // dB que se ponen en 2,8 kHz (de 0 a 3)
         internal double[] Afinacion;             // la correccion del local por banda (8, en dB; RocolaOsBillar2Afinacion.Correccion) o null
+        // (D, 4-12-2026) LA CORRECCION DE LAS BOCINAS CON EL CELULAR (RocolaOs.BocinasCelular*.cs): 41 puntos de 1/6 de octava, de 100 Hz a 10 kHz, en dB, o
+        // null. Sustituye a Afinacion (nunca las dos: quien arma pone Afinacion en null cuando esta va). Con null, todo igual que antes, bit a bit.
+        internal double[] Celular;
         internal bool BajoVirtual;               // el bajo virtual por bandas (aqui apagado: lo enciende quien arma; en rocola_os.txt va ENCENDIDO de fabrica)
         internal int BajoModo = RocolaOsBillar2Bajo.ModoImpares;   // sus armonicos: «impares» (2.o, 3.o, 4.o, 6.o: la nota justa; de fabrica) o «pares»
         internal double BajoVirtualDb = RocolaOsBillar2Bajo.MezclaDeFabricaDb;   // su mezcla (de -14 a -6 dB, -10 de fabrica)
@@ -49,14 +54,14 @@ namespace Rocola
             StringBuilder sb = new StringBuilder("b2v1");
             Action<double> n = v => sb.Append(';').Append(v.ToString("0.###", CultureInfo.InvariantCulture));
             n(ConPasoAlto ? PasoAltoHz : 0); if (Orden != 4) sb.Append(";o").Append(Orden);
-            if (ConCurva) { n(Inclinacion); n(ClaridadMenos); n(ClaridadMas); if (Afinacion != null) foreach (double a in Afinacion) n(a); else sb.Append(";-"); }
+            if (ConCurva) { n(Inclinacion); n(ClaridadMenos); n(ClaridadMas); if (Afinacion != null) foreach (double a in Afinacion) n(a); else sb.Append(";-"); if (Celular != null) sb.Append(";cel").Append(RocolaOsBocinasCurva.Huella(Celular)); /* (D) */ }
             else sb.Append(";plana");
             if (BajoVirtual) { sb.Append(";bv2;").Append(RocolaOsBillar2Bajo.NombreModo(BajoModo)); n(BajoVirtualDb); }   // (bv2: por bandas, 28-11-2026; el «bv» de antes, |x| de todo junto, ya no vale)
             return sb.ToString();
         }
         // la clave del diseno hecho: la huella y el corte de noche (que si cambia el filtro de noche)
         internal string Clave() { return Huella() + ";n" + (NocheHz > PasoAltoHz && ConPasoAlto ? NocheHz : 0).ToString("0.###", CultureInfo.InvariantCulture); }
-        internal RocolaOsBillar2Params Copia() { RocolaOsBillar2Params p = (RocolaOsBillar2Params)MemberwiseClone(); if (Afinacion != null) p.Afinacion = (double[])Afinacion.Clone(); return p; }
+        internal RocolaOsBillar2Params Copia() { RocolaOsBillar2Params p = (RocolaOsBillar2Params)MemberwiseClone(); if (Afinacion != null) p.Afinacion = (double[])Afinacion.Clone(); if (Celular != null) p.Celular = (double[])Celular.Clone(); return p; }
     }
 
     internal static class RocolaOsBillar2Curva
@@ -133,6 +138,7 @@ namespace Rocola
         {
             if (!p.ConCurva) return 0.0;
             double c = Objetivo(f, p.Inclinacion) + Afinacion(f, p.Afinacion) + Claridad(f, p.ClaridadMenos, p.ClaridadMas);
+            if (p.Celular != null) c += RocolaOsBocinasCurva.Interpola(f, p.Celular);   // (D, 4-12-2026) la correccion del celular: un termino mas (sin ella, la suma de antes)
             return c < CurvaMinDb ? CurvaMinDb : (c > CurvaMaxDb ? CurvaMaxDb : c);
         }
         // LO QUE HACE EL TRAMO (sin el bajo virtual, que no es lineal): la curva y el paso alto, en dB, de dia (o con la noche entera)

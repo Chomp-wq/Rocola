@@ -26,6 +26,7 @@ namespace Rocola
         private static readonly int[] anilloMs = new int[AnilloCortes];
         private static readonly long[] anilloNum = new long[AnilloCortes];
         private static readonly bool[] anilloRampa = new bool[AnilloCortes];   // (se detecto antes de mezclar: el periodo que viene entra con rampa)
+        private static readonly int[] anilloGc = new int[AnilloCortes];      // (5-12-2026) de esos ms, los que el programa estuvo parado por la recoleccion (GC)
         private static int anilloEscrito, anilloLeido;      // (cuantos puso el motor y cuantos apunto el latido: crecen sin parar)
         private static long cortesNumero;                   // el numero de corte de la sesion (lo cuenta el motor)
         internal static long CortesTarjetaPerdidos;         // los que no cupieron en el anillo (el latido no llego a apuntarlos)
@@ -40,6 +41,7 @@ namespace Rocola
         private static void CortesNuevaTarjeta()
         {
             pcmVisto = pcm; xrunVisto = pcm != null ? pcm.Xruns : 0; ultimaEscritura = Stopwatch.GetTimestamp(); periodoNum = 0; rampaCorte = RampaCorteCuadros;
+            huecoGcAntes = PausaGcTicks();   // (5-12-2026) la recoleccion se cuenta desde aqui
         }
         // el motor acaba de notar que la tarjeta se recupero de «cuantos» cortes; «antesDeMezclar»: antes de mezclar el periodo que viene (entonces
         // ese periodo entra con la rampa)
@@ -47,12 +49,13 @@ namespace Rocola
         {
             long t = Stopwatch.GetTimestamp();
             int ms = ultimaEscritura == 0 ? 0 : (int)Math.Min(int.MaxValue, Math.Max(0L, (t - ultimaEscritura) * 1000 / Stopwatch.Frequency));
+            int gc = GcDesdeLaUltimaEscritura();   // (5-12-2026, la 48.1: RocolaOs.SalidaNuevaTiempoReal.cs)
             for (long i = 0; i < cuantos; i++)
             {
                 cortesNumero++;
                 int e = anilloEscrito;
                 if (e - Volatile.Read(ref anilloLeido) >= AnilloCortes) { CortesTarjetaPerdidos++; continue; }
-                anilloMs[e % AnilloCortes] = ms; anilloNum[e % AnilloCortes] = cortesNumero; anilloRampa[e % AnilloCortes] = antesDeMezclar;
+                anilloMs[e % AnilloCortes] = ms; anilloNum[e % AnilloCortes] = cortesNumero; anilloRampa[e % AnilloCortes] = antesDeMezclar; anilloGc[e % AnilloCortes] = gc;
                 Volatile.Write(ref anilloEscrito, e + 1);
             }
             if (antesDeMezclar) rampaCorte = 0;
@@ -76,7 +79,9 @@ namespace Rocola
         {
             long xr = pcm.Xruns;
             if (xr != xrunVisto) { CorteDeLaTarjeta(xr - xrunVisto, false); xrunVisto = xr; }
-            ultimaEscritura = Stopwatch.GetTimestamp();
+            long ahora = Stopwatch.GetTimestamp();
+            HuecoAlEscribir(ahora);   // (5-12-2026) cuanto tardo desde la escritura anterior, y de ello cuanto fue la recoleccion (GC)
+            ultimaEscritura = ahora;
         }
         // LA RAMPA: la media curva de coseno de 0 a 1 en RampaCorteCuadros cuadros, sobre lo mezclado (dos canales); «pos» es por donde va (puro)
         internal static void RampaDeEntrada(float[] m, int cuadros, ref int pos)
@@ -111,10 +116,12 @@ namespace Rocola
             while (anilloLeido < fin)
             {
                 int k = anilloLeido % AnilloCortes;
-                long num = anilloNum[k]; int ms = anilloMs[k]; bool rampa = anilloRampa[k];
+                long num = anilloNum[k]; int ms = anilloMs[k]; bool rampa = anilloRampa[k]; int gc = anilloGc[k];
                 Volatile.Write(ref anilloLeido, anilloLeido + 1);
                 if (num <= 10)
-                    RocolaOs.Apunta(NombreFuncion, "CORTE DE LA TARJETA número " + num + " (XRUN: la tarjeta se quedó sin sonido; el motor llevaba " + ms + " ms sin escribir): ya volvió" + (rampa ? ", el sonido entra con un fundido de 10 ms" : " (se notó al escribir: no hizo falta fundido)"));
+                    RocolaOs.Apunta(NombreFuncion, "CORTE DE LA TARJETA número " + num + " (XRUN: la tarjeta se quedó sin sonido; el motor llevaba " + ms + " ms sin escribir"
+                        + (gc > 0 ? ", " + gc + " de ellos con el programa parado ordenando la memoria (GC)" : ", sin paradas de la memoria (GC)") + "; tiempo real: " + TiempoRealEstado
+                        + "; el colchón de la tarjeta es de " + RetrasoTarjetaMs + " ms): ya volvió" + (rampa ? ", el sonido entra con un fundido de 10 ms" : " (se notó al escribir: no hizo falta fundido)"));
                 else { cortesPendientes++; cortesUltimoMs = ms; cortesUltimoNum = num; }
             }
             long perdidos = CortesTarjetaPerdidos;

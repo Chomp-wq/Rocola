@@ -332,6 +332,8 @@ namespace Rocola
         // ================================================================== LA ROCOLA
         // lo que dice ahora Ctrl+F3 > Imagen: cual de los cuatro esta puesto (0 Alta, 1 Media, 2 Baja, 3 Ligera; -1: a la medida)
         private static readonly int[] unicaPreset = { NivAlto, NivMedio, NivBajo, 3 };   // Alta = Alto; Media = Medio; Baja = Bajo; Ligera = Performance (los de AplicaPresetGrafico)
+        // (AU) para la suavidad de la aurora: esta puesta «Ligera»
+        internal bool RocolaOsCalidadLigera() { return UnicaCalidadAhora() == 3; }
         private int UnicaCalidadAhora()
         {
             EfectoGrafico[] ef = Efectos();
@@ -410,6 +412,8 @@ namespace Rocola
                     UnicaFilas.Texto(() => { string t = RocolaOsRed.Estado().Texto; return t.EndsWith("…", StringComparison.Ordinal) ? t : t + "."; }, () => RocolaOsRed.Estado().Luz),
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoSpotify(out l); }, () => { UnicaLuz l; UnicaEstadoSpotify(out l); return l; }),
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoClima(out l); }, () => { UnicaLuz l; UnicaEstadoClima(out l); return l; }),
+                    UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoDisco(out l); }, () => { UnicaLuz l; UnicaEstadoDisco(out l); return l; }),
+                    UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoAprendido(out l); }, () => { UnicaLuz l; UnicaEstadoAprendido(out l); return l; }),
                     UnicaFilas.Texto(() => UnicaEstadoSistema())),
             };
         }

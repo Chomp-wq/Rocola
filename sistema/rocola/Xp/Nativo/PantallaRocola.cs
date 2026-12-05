@@ -283,8 +283,8 @@ namespace Rocola
         }
 
         // ---------- el cierre que pide Rocola OS (SIGUSR1) ----------
-        // LOS REINICIOS PROPIOS DE ROCOLA OS (la consola de mantenimiento, «reiniciar el programa ya», el reinicio del equipo pedido desde
-        // casa: /usr/bin/rocola y rocola-buzon mandan SIGUSR1) no son el apagado: la rocola se cierra ordenadamente CONSERVANDO el estado
+        // LOS REINICIOS PROPIOS DE ROCOLA OS (la consola de mantenimiento, «Reabrir la rocola ahora», el reinicio del equipo pedido por la
+        // rocola: /usr/bin/rocola y la propia rocola mandan SIGUSR1) no son el apagado: la rocola se cierra ordenadamente CONSERVANDO el estado
         // vivo (regla del dueno del 8-11-2026: «los reinicios propios de Rocola OS van por la via de XP que conserva el estado, cierre por
         // otra causa»). En XP esa via es un WM_CLOSE que le llega de fuera a la ventana de la rocola (lo que mandan el Administrador de
         // tareas con «Finalizar tarea» y taskkill sin /F): Form.WndProc lo cierra con CloseReason.TaskManagerClosing (Form.cs:7200-7206) y

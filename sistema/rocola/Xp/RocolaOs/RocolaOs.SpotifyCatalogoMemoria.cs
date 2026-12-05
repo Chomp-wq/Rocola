@@ -405,7 +405,7 @@ namespace Rocola
             return n;
         }
 
-        // ---------- lo que se sabe (el estado del buzon y la hoja) ----------
+        // ---------- lo que se sabe (el estado de /run y la hoja de Spotify) ----------
         internal static void Numeros(out long aciertosDisco, out long vencidos, out long sinNada, out long escritas, out long bytes, out int archivos)
         {
             lock (cerrojo) { aciertosDisco = aciertos; vencidos = aciertosVencidos; sinNada = fallos; escritas = guardadas; bytes = totalBytes; archivos = totalArchivos; }

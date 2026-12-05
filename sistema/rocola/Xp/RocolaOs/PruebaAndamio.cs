@@ -121,12 +121,11 @@ namespace Rocola
             {
                 string[] claves = { Nombre + ".numero", Nombre + ".texto", Nombre + ".contador", Nombre + ".cierre_ms", Nombre + ".falla", "no-declarada" };
                 foreach (string k in claves) Console.WriteLine("lee " + k + " = «" + (RocolaOs.Ajuste(k) ?? "(null)") + "» cambiado=" + (RocolaOs.AjusteCambiado(k) ? 1 : 0));
-                // lo que se pide en la linea de mandatos despues de «ajustes»: «pon CLAVE VALOR» (PonAjuste) o «fuera CLAVE=VALOR» (la orden del buzon)
+                // lo que se pide en la linea de mandatos despues de «ajustes»: «pon CLAVE VALOR» (PonAjuste) o «quita CLAVE»
                 for (int i = 1; i < a.Length; i++)
                 {
                     if (a[i] == "pon" && i + 2 < a.Length) { Console.WriteLine("pon " + a[i + 1] + " «" + a[i + 2] + "» -> " + (RocolaOs.PonAjuste(a[i + 1], a[i + 2]) ? "si" : "no")); i += 2; }
                     else if (a[i] == "quita" && i + 1 < a.Length) { Console.WriteLine("quita " + a[i + 1] + " -> " + (RocolaOs.PonAjuste(a[i + 1], "") ? "si" : "no")); i += 1; }
-                    else if (a[i] == "fuera" && i + 1 < a.Length) { Console.WriteLine("fuera «" + a[i + 1] + "» -> " + RocolaOs.AjusteDeFuera(a[i + 1])); i += 1; }
                     else { Console.WriteLine("no entiendo «" + a[i] + "»"); return 2; }
                 }
                 RocolaOs.GuardaYa();   // (sin la rocola no hay GuardaDetras: aqui se escribe en este hilo)

@@ -20,10 +20,11 @@
 // una carpeta soloist/ o spotify/ (las sesiones), es una LLAVE: se guarda (y se copia) con permisos 0600 y en la pantalla se ve TAPADA (cada
 // renglon, salvo sus 3 primeros y sus 3 ultimos caracteres, con «•»; los renglones de menos de 16, enteros tapados), salvo con «Mostrar», que
 // pide confirmar y vale hasta cerrar el archivo. rocola_spotify.txt de una USB (la llave de Soloist, como la trae el dueno: SPOTIFY_SOLOIST.md)
-// se copia como rocola_spotify_llave.txt (en los datos, rocola_spotify.txt es la bitacora de Spotify, que el buzon SI sube).
+// se copia como rocola_spotify_llave.txt (en los datos, rocola_spotify.txt es la bitacora de Spotify, que la memoria USB de Ctrl+F3 -> Equipo SI guarda).
 // Donde las esperan las ordenes que ya existen: las de Spotify (rocola_spotify_llave.txt y rocola_spotify_api.txt) aqui mismo, donde «spotify
-// llave», rocola-soloist y el buzon las leen; las de GitHub, del buzon y de Genius (rocola_github.txt, rocola_buzon.txt, rocola_genius.txt), que
-// esas ordenes guardan en /rocola/datos, se dejan aqui y rocola-actualiza y rocola-buzon las toman de aqui tambien (como de una USB).
+// llave» y rocola-soloist las leen; las de GitHub y de Genius (rocola_github.txt, rocola_genius.txt) se dejan aqui y rocola-actualiza y la
+// busqueda por letra las toman de aqui tambien (como de una USB). (4-12-2026: rocola_buzon.txt sigue en la lista de llaves, aunque el buzon
+// se quito y S99rocola la borra al arrancar: si alguna vez vuelve a aparecer, no se ensena ni se copia a una memoria USB.)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
