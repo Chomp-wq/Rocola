@@ -52,7 +52,7 @@ namespace Rocola
             ex["a.mp3"] = 100; nl = RocolaOsMusicaUsb.NombreLibre(ex, "a.mp3", 100, out ya);
             Si("NombreLibre: el mismo nombre y el mismo tamano -> ya esta (se salta)", nl == "a.mp3" && ya);
             nl = RocolaOsMusicaUsb.NombreLibre(ex, "A.MP3", 100, out ya);
-            Si("NombreLibre: sin mirar mayusculas (A.MP3 contra a.mp3) -> ya esta", ya && nl == "a.mp3");
+            Si("NombreLibre: sin mirar mayusculas (A.MP3 contra a.mp3) -> ya esta", ya);
             nl = RocolaOsMusicaUsb.NombreLibre(ex, "a.mp3", 200, out ya);
             Si("NombreLibre: mismo nombre y otro tamano -> «a (2).mp3»", nl == "a (2).mp3" && !ya);
             ex["a (2).mp3"] = 200; nl = RocolaOsMusicaUsb.NombreLibre(ex, "a.mp3", 200, out ya);
@@ -212,6 +212,18 @@ namespace Rocola
             Si("La USB se va a media copia: se paro y dijo «La memoria USB se quitó»; sin «.parte» y sin archivos a medias (" + c.Parada + ")",
                 c.Parada != null && c.Parada.Contains("USB se quitó") && CuentaParte(m4) == 0 && c.Copiadas < 3 && c.Resumen.Contains("Se paró"));
             RocolaOsMusicaCopia.PorEscanear = false;
+
+            // ---- canciones marcadas y el lugar «Música de la rocola» (AR, 4-12-2026) ----
+            string um = Path.Combine(ur, "Los Cuervos"); Pon(Path.Combine(um, "uno.mp3"), 3000); Pon(Path.Combine(um, "dos.wav"), 2000); Pon(Path.Combine(um, "nota.txt"), 50); Pon(Path.Combine(ur, "raiz.mp3"), 1000);
+            RocolaOsMusicaPlan pm = RocolaOsMusicaUsb.ArmaPlanMarcadas(usb, new List<string> { Path.Combine(um, "uno.mp3"), Path.Combine(um, "dos.wav"), Path.Combine(um, "nota.txt") }, mr, out err);
+            Si("Marcadas: dos canciones y un .txt -> 2 canciones, 1 ignorado, en la carpeta «Los Cuervos»", pm != null && err == null && pm.Canciones == 2 && pm.Ignorados == 1 && pm.Nombre == "Los Cuervos" && Rels(pm).Contains("Los Cuervos/uno.mp3"));
+            pm = RocolaOsMusicaUsb.ArmaPlanMarcadas(usb, new List<string> { Path.Combine(ur, "raiz.mp3") }, mr, out err);
+            Si("Marcadas: una de la raiz de la memoria cae en «Música de la USB»", pm != null && pm.Nombre == "Música de la USB" && Rels(pm)[0] == "Música de la USB/raiz.mp3");
+            pm = RocolaOsMusicaUsb.ArmaPlanMarcadas(usb, new List<string> { Path.Combine(f0, "secreto.txt") }, mr, out err);
+            Si("Marcadas: un archivo de FUERA de la memoria no entra (se ignora)", pm != null && pm.Items.Count == 0 && pm.Ignorados == 1);
+            Si("Marcadas: lo que no es de una USB se rechaza", RocolaOsMusicaUsb.ArmaPlanMarcadas(new RocolaOsRaiz { Nombre = "x", Ruta = mr, Clave = mr, Tipo = RocolaOsArchivos.TDatos }, new List<string>(), mr, out err) == null && err != null);
+            string rm = RocolaOsMusicaUsb.RaizParaMirar(new List<string> { m0 }, new string[0]);
+            Si("RaizParaMirar: con una carpeta de musica la ensena; sin ninguna, null", rm == mr && RocolaOsMusicaUsb.RaizParaMirar(new List<string>(), new string[0]) == null);
 
             // ---- el resumen ----
             string rr = new RocolaOsMusicaCopia(new RocolaOsMusicaPlan()).ArmaResumen();

@@ -434,3 +434,7 @@ Queda señalado, sin tocar (no es un fallo claro o pide decidir):
 - Al escribir una llave, lo último tecleado se ve (los 3 últimos del renglón): quien mire mientras se escribe la va viendo pasar.
 - `/run/rocola-navegador.pid` viejo de un pid que reusó otro proceso: «Ya hay un navegador abierto» (raro: /run se borra al prender).
 - Una USB que se monta mientras se cierra la ventana puede quedar montada (de solo lectura) hasta la siguiente vez.
+
+## El gestor nuevo y agregar música desde una USB (4-12-2026, encargo AR)
+
+Sustituye las tres pestañas de esta sección: ver `REDISENO_AJUSTES/PROPUESTA.md`, «El gestor de archivos nuevo». La música copiada se copia a un nombre provisional (`.parte`) y se renombra al final, nunca se pisa nada (`RocolaOs.ArchivosMusica.cs`: `ArmaPlan`, `ArmaPlanMarcadas`, `Destino`, `RaizParaMirar`, `RocolaOsMusicaCopia`); pruebas: `--prueba-archivos` (cuentas del copiado) y `Pruebas/RocolaOs/archivos/prueba.sh`. Variables de prueba: `ROCOLA_ARCHIVOS_USB`, `ROCOLA_ARCHIVOS_MONTAJES`, `ROCOLA_ARCHIVOS_MUSICA_LIBRE`, `ROCOLA_ARCHIVOS_MUSICA_LLENA`, `ROCOLA_ARCHIVOS_MUSICA_PAUSA`.
