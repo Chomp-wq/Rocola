@@ -118,6 +118,18 @@ namespace Rocola
             si("Estrella: g820 con factor 0,5 deja el color y baja el alfa a la mitad; con 1 devuelve el mismo valor", (c1 & 0xFFFFFFu) == 0x336699u && ((c1 >> 24) == 128u || (c1 >> 24) == 127u) && RocolaOsLetraEstrellaColor(c0) == c0);
 
             Console.WriteLine("letra palabras: " + bien + " bien y " + mal + " mal");
+            // 5. (hallazgo E1) lo que cuesta medir las cajas de las palabras de un verso (2 renglones de 6 palabras, letra de 30 px): informativo, es el trabajo del cuadro del cambio de verso
+            try
+            {
+                string[] verso = { "Ay que bonito es mi pueblo querido", "donde nacio mi corazon sencillo" };
+                string[] qm; int[] qf; float[] qx0, qx1;
+                RocolaOsLetraMedida.Cajas(verso, 30f, out qm, out qf, out qx0, out qx1);   // (la primera vez carga la letra)
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); const int N = 200;
+                for (int i = 0; i < N; i++) RocolaOsLetraMedida.Cajas(verso, 30f, out qm, out qf, out qx0, out qx1);
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / N;
+                Console.WriteLine("     Cajas de un verso de " + qm.Length + " palabras: " + ms.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms por llamada (media de " + N + ")");
+            }
+            catch (Exception e) { Console.WriteLine("     (cajas sin medir: " + e.Message + ")"); }
             return mal == 0 ? 0 : 1;
         }
     }
