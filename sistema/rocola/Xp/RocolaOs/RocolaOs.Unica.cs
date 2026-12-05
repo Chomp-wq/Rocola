@@ -48,7 +48,7 @@ namespace Rocola
     public partial class Form1
     {
         // ================================================================== lo que declara una seccion
-        internal enum UnicaLuz { Ninguna = 0, Bien = 1, Aviso = 2 }
+        internal enum UnicaLuz { Ninguna = 0, Bien = 1, Aviso = 2, Mal = 3 }   // (Mal, rojo: el disco sin revisar y lo aprendido casi lleno, la 48.1)
 
         internal sealed class UnicaSeccion
         {

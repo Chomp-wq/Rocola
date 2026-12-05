@@ -111,7 +111,7 @@ namespace Rocola
             internal void SetBounds(int x, int y, int w, int h) { caja.SetBounds(x, y, w, h); }
             void IPieza.PintaContenido(SKCanvas g)
             {
-                Color c = luz == UnicaLuz.Bien ? Color.FromArgb(120, 230, 165) : luz == UnicaLuz.Aviso ? Color.FromArgb(255, 196, 96) : Color.FromArgb(70, 78, 108);
+                Color c = luz == UnicaLuz.Bien ? Color.FromArgb(120, 230, 165) : luz == UnicaLuz.Aviso ? Color.FromArgb(255, 196, 96) : luz == UnicaLuz.Mal ? Color.FromArgb(255, 112, 104) : Color.FromArgb(70, 78, 108);
                 using (SKPaint b = PinturaXp.Pincel(c)) Pixel.RellenaOvalo(g, new RectangleF(0, 0, caja.Bounds.Width, caja.Bounds.Height), b, true);
             }
         }

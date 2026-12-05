@@ -106,11 +106,14 @@ namespace Rocola
             private static void Corre()
             {
                 string dir = Carpeta;
-                try { Directory.CreateDirectory(dir); }
+                // (la 48.1) con lo grande contenido en datos.img (el disco sin revisar): lo que ya haya se lee, pero no se crea nada ni se baja nada
+                bool contenida = DatosGrandes.Contenida;
+                try { if (!contenida) Directory.CreateDirectory(dir); }
                 catch (Exception ex) { RocolaOs.Apunta("pared_generos", "no se pudo crear la carpeta del paquete de portadas (" + ex.GetType().Name + ")"); Volatile.Write(ref estado, "sin carpeta"); return; }
                 // 1) LO QUE YA HAY (sin red): las partes comprobadas al bajarlas
                 try { CargaIndice(); }
                 catch (Exception ex) { RocolaOs.Falla("pared_generos", "al leer el paquete de portadas", ex); }
+                if (contenida) { RocolaOs.Apunta("pared_generos", "el paquete de portadas no se baja: lo grande esta en la carpeta de datos y no debe crecer (" + DatosGrandes.ContenidaMotivo + ")"); return; }
                 // 2) EL DE LA RED: una vez al dia como mucho (con el catalogo, despues de el); sin red, a la hora
                 Thread.Sleep(EsperaMs + 5000);
                 while (true)

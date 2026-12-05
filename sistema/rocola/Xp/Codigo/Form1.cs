@@ -1739,7 +1739,7 @@ namespace Rocola
 
         private void StartThumbWarm()
         {
-            int myGen = AdvanceThumbWarm();
+            int myGen = AdvanceThumbWarm(); if (DatosGrandes.ContieneA(CarpetaMiniaturas())) return;   // ROCOLA OS g894: (XP) int myGen = AdvanceThumbWarm(); — con lo grande contenido en datos.img el calentador de miniaturas no hace nada (no hay donde guardarlas) (Nativo/DatosGrandes.cs)
             List<Album> snap = new List<Album>(albums);
             System.Threading.Thread t = new System.Threading.Thread(delegate ()
             { PrioridadHilo.AlArrancar();   // EN LINUX: la prioridad que XP le pone a este hilo antes de Start (Thread.Priority) se toma aqui: en Linux .NET no la aplica (Nativo/PrioridadHilo.cs)
