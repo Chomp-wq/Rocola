@@ -30,7 +30,7 @@ set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
 # (29-11-2026) nivela y speq retiradas de las partes por defecto: spotify_nivela (rampa en vivo 30 s) fue sustituido por D4 (ganancia fija en la cadena nueva, probado en cadena-nueva/prueba.sh), y RocolaOs.SpotifyEq.cs (spotify_eq/spotify_brillo) se borro con la cadena vieja el 28-11-2026 (ver CADENA_NUEVA.md).
-partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario}"
+partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada finvaciado volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario}"
 PULSO=${PULSO:-/root/rocola-trabajo/fase11/spotify-xp/pulso/libpulse.so.0}
 VIGILANTE=${VIGILANTE:-$XP/../../board/rocola/rootfs_overlay/usr/bin/rocola-soloist}
 W=${W:-/root/rocola-trabajo/fase11/spotify-xp/prueba}
@@ -856,6 +856,38 @@ if [[ " $partes " == *" vacia "* ]]; then
   si "vacia: las dos acaban al terminar" bash -c "grep -q 'acabo spotify:track:f440d020va (Prueba): termino' '$b' && grep -q 'acabo spotify:track:f550d020vb (Prueba): termino' '$b'"
   si "vacia: la cola de Spotify: solo el aviso, una vez por cambio" bash -c "[ \$(grep -c 'la cola de Spotify trae' '$b') -le 2 ]"
   si "vacia: el estado: cobradas=2 devueltas=0" bash -c "[ '$(estado $o cobradas)$(estado $o devueltas)' = 20 ]"
+fi
+
+# ---------------------------------------------------------------- finvaciado (5-12-2026, «a veces las canciones de Spotify se cortan abruptamente al final»):
+# cuando Soloist pasa solo a otra al acabar una pedida, la rocola pone su frontera y pausa lo no pedido; la pausa de verdad es cork + flush y el vaciado
+# tiraba lo escrito sin leer antes de la frontera (de ~0,25 a ~1,5 s). Ahora con frontera puesta un vaciado no tira nada; sin ella (un celular a media
+# cancion) sigue cortando. SOLOIST_FALSO_PAUSA_VACIA=1 hace que «pause» vacie como el de verdad; COLCHON_MS=1000 imita un tlength de 1 s.
+if [[ " $partes " == *" finvaciado "* ]]; then
+  echo "== finvaciado (el final de una de Spotify no se corta cuando Soloist sigue solo y su pausa vacia el flujo)"
+  for v in anillo pulso; do
+    [ "$v" = pulso ] && [ ! -f "$PULSO" ] && { echo "(sin $PULSO: no se corre el de rocola-pulso)"; continue; }
+    d=$(datos finvaciado-$v); T0=$(date +%s.%N)
+    xs=(SOLOIST_FALSO_PAUSA_VACIA=1 SOLOIST_FALSO_COLCHON_MS=1000); [ "$v" = pulso ] && xs=(SOLOIST_FALSO_PAUSA_VACIA=1 SOLOIST_FALSO_PULSO="$PULSO")
+    abre finvaciado-$v "$d" "7:67" "9:pide spotify:track:f440d012fa|$P|12000;27:copia" 28 TERM ROCOLA_OS=spotify,spotify-prueba "${xs[@]}"
+    o="$W/finvaciado-$v"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
+    grep -E 'play|suena|acaba|acabo|fin por duracion|vaciado|DEVUELTA|NO PEDIDO' "$b" | sed 's/^/   /'
+    si "finvaciado-$v: sale con 0" test "$(cat $o/salio)" = 0
+    si "finvaciado-$v: Soloist siguio solo (autoplay) y su pausa vacio el flujo" bash -c "grep -q 'pasa sola a' '$o/falso.txt' && grep -q 'NO PEDIDO' '$b'"
+    t440=$(oye "$f" 440)
+    si "finvaciado-$v: la cancion suena entera (12 s: $t440 s, al menos 11,95)" entre "$t440" 11.95 12.3
+    si "finvaciado-$v: no sale «vaciado a media cancion» y acaba por su final, sin devolver" bash -c "! grep -q 'vaciado a media cancion' '$b' && ! grep -q DEVUELTA '$b' && grep -q 'acabo spotify:track:f440d012fa (Prueba): termino' '$b'"
+    si "finvaciado-$v: lo no pedido no se oye ($(oye "$f" 990) s)" entre "$(oye "$f" 990)" 0 0.15
+  done
+  # sin frontera (un celular empieza otra cosa a media cancion): el vaciado SIGUE cortando
+  d=$(datos finvaciado-celular); T0=$(date +%s.%N)
+  abre finvaciado-celular "$d" "7:67" "9:pide spotify:track:f440d012fb|$P|12000;27:copia" 28 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_PAUSA_VACIA=1 SOLOIST_FALSO_COLCHON_MS=1000 \
+    SOLOIST_FALSO_GUION="15:celular:spotify:track:f660d030zz"
+  o="$W/finvaciado-celular"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
+  grep -E 'play|suena|acaba|acabo|vaciado|DEVUELTA|NO PEDIDO' "$b" | sed 's/^/   /'
+  t440=$(oye "$f" 440)
+  si "finvaciado-celular: la pedida se corta cuando el celular empieza lo suyo ($t440 s, menos de 11)" entre "$t440" 1 11
+  # (la bitacora dice «vaciado a media cancion» o «Soloist paso a otra» segun quien llegue antes: ambos cortan; lo que no puede pasar es oir lo del celular)
+  si "finvaciado-celular: lo del celular no se oye ($(oye "$f" 660) s) y la pedida acaba por Soloist paso a otra / vaciado" bash -c "python3 -c \"import sys; sys.exit(0 if float('$(oye "$f" 660)') < 0.1 else 1)\" && grep -qE 'vaciado a media cancion|acaba spotify:track:f440d012fb: Soloist paso a otra' '$b'"
 fi
 
 # ---------------------------------------------------------------- volumen (22-11-2026, el dueno eligio «Vigilar el volumen de Soloist»): Soloist
