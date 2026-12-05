@@ -17,17 +17,17 @@
 // que llega con la ventana ya cerrada no corre. Lo que lancen se apunta.
 //
 // LAS RUTAS: Run (lo vivo, en memoria: /run, o ROCOLA_RUN en las pruebas, como en los guiones del sistema), Datos (lo pequeno, en la carpeta
-// de datos de rocola-xp, /rocola/datos/xp: nombres rocola_*.txt, asi rocola-instalar les traduce las rutas y el buzon los encuentra) y
-// Grande (lo grande, en el disco de la rocola: Nativo/DatosGrandes.cs, ROCOLA_IA_DATOS). Las llaves (rocola_github.txt, rocola_buzon.txt,
+// de datos de rocola-xp, /rocola/datos/xp: nombres rocola_*.txt, asi rocola-instalar les traduce las rutas y la memoria USB de Ctrl+F3 -> Equipo los encuentra) y
+// Grande (lo grande, en el disco de la rocola: Nativo/DatosGrandes.cs, ROCOLA_IA_DATOS). Las llaves (rocola_github.txt,
 // rocola_genius.txt, /rocola/datos/spotify) se leen donde estan y nunca se copian, se apuntan ni se suben; en /rocola/datos (lo de
 // rocola-consola) no se escribe.
 //
 // LA BITACORA (decision del andamio). Dos sitios, porque son dos cosas:
 //   - lo que pasa (que arranco, que se encendio, un ajuste de fuera, cuanto tardo el cierre, un latido lento): rocola_os_bitacora.txt, PROPIA,
 //     en la carpeta de datos (Apunta). Asi no llena rocola_error.txt de XP, que borra todo al pasar de 256 KB (Codigo/MedidasBitacora.cs,
-//     Pega) y se llevaria los errores de XP; y el buzon ya la sube con los registros (rocola*.txt de /rocola/datos/xp, como xp_...).
+//     Pega) y se llevaria los errores de XP; y la memoria USB de Ctrl+F3 -> Equipo la guarda con las demas bitacoras.
 //   - los fallos (una excepcion atrapada en un hilo, un latido, un encargo o un arranque): ADEMAS, en rocola_error.txt con el formato de
-//     LogError de XP (la pila y el sello de la version), porque ahi miran el dueno y el buzon (estado.json lleva sus ultimos 40 renglones), y
+//     LogError de XP (la pila y el sello de la version), porque ahi mira el dueno (y la memoria USB de Ctrl+F3 -> Equipo la guarda), y
 //     junto a los de XP se ve que paso antes de que. Para no tapar los de XP, el mismo fallo (quien, que, tipo y mensaje) se apunta como mucho
 //     una vez cada 10 minutos, y la siguiente dice cuantas veces se callo.
 // Las dos con la Bitacora de XP (un hilo de fondo; quien apunta no espera al disco; tope de 256 KB; el Main de XP la vacia al salir). Sin

@@ -2,7 +2,7 @@
 # cierre_rocola_os.sh PROGRAMA [ETIQUETA]: lo que Rocola OS le pide a rocola-xp y no es de XP (integra-version-y-cierre):
 #   --version   UNA linea `rocola-xp programa N (COMMIT) compilado SEGUNDOS`, sale con 0, sin crear la carpeta de datos, sin traza
 #               (no abre la pantalla) y con otra rocola abierta en los mismos datos (va antes de la instancia unica); y lo que leen
-#               de ella /usr/bin/rocola, rocola-actualiza y rocola-buzon (sus tres expresiones)
+#               de ella /usr/bin/rocola y rocola-actualiza (sus dos expresiones)
 #   sigusr1     una moneda y SIGUSR1 a los 10 s (los reinicios propios de Rocola OS): se cierra por la via de XP que conserva el estado
 #               (closing y closed de la rocola con TaskManagerClosing), sale con 0 y rocola_estado.txt QUEDA con los creditos; al abrirla
 #               otra vez con esos datos REANUDA (los mismos creditos) y entonces SIGTERM (el apagado) la cierra con 0 y lo BORRA
@@ -59,7 +59,7 @@ for esc in ${ESCENAS:-version sigusr1 f3sigusr1 f2sigusr1 selsigusr1 videosigusr
       mira "una sola linea, y nada por la salida de errores" $([ "$(wc -l < "$o/salida.txt")" = 1 ] && [ ! -s "$o/errores.txt" ]; echo $?)
       mira "el formato: rocola-xp programa N (COMMIT) compilado SEGUNDOS" $(grep -qE '^rocola-xp programa [0-9]+ \([^ ()]+\) compilado [0-9]+$' "$o/salida.txt"; echo $?)
       n=$(sed -n 's/.*programa \([0-9]*\).*/\1/p' "$o/salida.txt"); s=$(sed -n 's/.* compilado \([0-9]*\).*/\1/p' "$o/salida.txt")
-      mira "lo que leen rocola-actualiza y rocola-buzon: programa «$n»" $([ -n "$n" ]; echo $?)
+      mira "lo que leen /usr/bin/rocola y rocola-actualiza: programa «$n»" $([ -n "$n" ]; echo $?)
       mira "lo que leen /usr/bin/rocola y rocola-actualiza: compilado «$s» (no 0, y no en el futuro)" $([ -n "$s" ] && [ "$s" -gt 1700000000 ] && [ "$s" -le "$(date +%s)" ]; echo $?)
       mira "la comprobacion de rocola-actualiza (grep -E \"programa N( |\$)\")" $(grep -qE "programa $n( |$)" "$o/salida.txt"; echo $?)
       mira "no crea la carpeta de datos ni abre la pantalla (sin traza)" $([ ! -e "$d/no-hay" ] && [ ! -e "$o/traza.txt" ]; echo $?)

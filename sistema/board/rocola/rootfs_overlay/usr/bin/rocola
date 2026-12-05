@@ -24,14 +24,14 @@ apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; ec
 # mal) justo mientras se trae lo de XP la primera vez o con la rocola abierta.
 segundos() { cut -d. -f1 /proc/uptime; }
 # (30-11-2026, rendimiento) MARCAS DE TIEMPO DEL ARRANQUE: un renglon «SEGUNDOS_DESDE_QUE_PRENDIO etiqueta» en /run/rocola-arranque.txt
-# (tmpfs; lo lee rocola-buzon y lo ve «Rocola en casa»), con los segundos de /proc/uptime leidos con read, sin lanzar procesos. Solo se
+# (tmpfs; la memoria USB de Ctrl+F3 -> Equipo lo guarda con el diagnostico), con los segundos de /proc/uptime leidos con read, sin lanzar procesos. Solo se
 # apuntan en la primera apertura de cada encendido (PRIMERA), para que una rocola que se reabre muchas veces no las repita.
 PRIMERA=1
 marca() { [ -n "$PRIMERA" ] || return 0; read -r up _ < /proc/uptime; echo "$up $1" >> "$RUN/rocola-arranque.txt"; }
 marca "el lanzador (rocola) empieza"
 # LA ROCOLA NO MUERE CON EL LANZADOR (revision, 14-11-2026). S99rocola abre este lanzador en una sesion propia con tty1 como su terminal
 # de control (setsid ... </dev/tty1), y rocola-xp va en su mismo grupo de procesos, el de primer plano de tty1. Cuando el lanzador muere
-# (el boton de encendido, «apagar ya» y «reiniciar el equipo ya» del buzon y el reinicio de S99rocola lo matan PRIMERO, para que no la
+# (el boton de encendido y el reinicio de S99rocola lo matan PRIMERO, para que no la
 # vuelva a abrir), el nucleo cuelga tty1 y manda SIGHUP a ese grupo: rocola-xp no la atiende y se moria en seco ANTES de que le llegara
 # su SIGTERM (el apagado: borra el estado) o su SIGUSR1 (el cierre en orden): con el boton de encendido los creditos y la cola
 # sobrevivian (regla del 8-11-2026). Comprobado con el rocola-xp de verdad y una terminal (sistema/ACT_sistema-activa.md, «Revision»).
@@ -85,14 +85,27 @@ espera_tarjeta
 ALSA_FIJA=$ROCOLA_ALSA   # (puesta desde fuera, para probarlo: manda siempre)
 # ROCOLA OS ENCIMA DE LA DE XP (fase 11; sistema/rocola/Xp/PLAN_FASE11.md, §2.2 y tanda A): rocola-xp recibe ROCOLA_OS=1 y entonces corre lo
 # propio de Rocola OS que este encendido en /rocola/datos/xp/rocola_os.txt (spotify=, ...). EL INTERRUPTOR DE EMERGENCIA (decision 10):
-# si existe /rocola/datos/xp/rocola_os_apagado (lo escriben a mano la consola de mantenimiento o el buzon; nunca el programa), rocola-xp va
+# si existe /rocola/datos/xp/rocola_os_apagado (lo escribe a mano la consola de mantenimiento; nunca el programa), rocola-xp va
 # con ROCOLA_OS vacia (= sin ella): es la de XP tal cual. Se mira cada vez que se abre. (Una ROCOLA_OS puesta desde fuera, para probarlo,
 # manda.)
 OS_FIJA=$ROCOLA_OS
 # EL MATERIAL PARA ENTRENAR LA IA (3-11-2026): puede crecer a varios GB y datos.img mide 512 MB; instalada, va al disco de la rocola, junto
 # a la musica, en su carpeta propia (ia-xp: la de rocola-consola, ia, se queda como esta). Solo si ese disco esta montado con escritura;
 # si no (la memoria USB, o el disco en solo lectura), sin la variable: rocola-xp lo deja en su carpeta de datos, como XP.
+# (5-12-2026) EL ESPACIO DE ROCOLA OS (initramfs/init: datos.img agrandado una vez a unos 20 GB, ya reservado y escrito entero): con el,
+# lo grande va DENTRO (/rocola/datos/grande), nunca suelto en el disco de la musica: escribir dentro de ese archivo no marca el NTFS
+# «sin revisar» y un apagon ya no lo deja marcado (comprobado en QEMU). Sin el (datos.img de menos de 4 GB: aun no se pudo agrandar), lo de
+# antes. (ROCOLA_ESPACIO=1|0: para las pruebas)
+espacio_propio() {
+	case "$ROCOLA_ESPACIO" in 1) return 0 ;; 0) return 1 ;; esac
+	# (montada aparte: el archivo datos.img por loop; una carpeta suelta, como en las pruebas, no cuenta)
+	awk -v m="${ROCOLA_DATOS_RAIZ:-/rocola/datos}" '$2 == m {print $1}' /proc/mounts 2>/dev/null | grep -q '^/dev/loop' || return 1
+	_t=$(df -Pk "${ROCOLA_DATOS_RAIZ:-/rocola/datos}" 2>/dev/null | awk 'NR == 2 {print $2}')
+	[ "${_t:-0}" -ge 4000000 ] 2>/dev/null
+}
+GRANDE=${ROCOLA_DATOS_RAIZ:-/rocola/datos}/grande
 ia_xp() {
+	if espacio_propio; then mkdir -p "$GRANDE/ia-xp" 2>/dev/null && [ -d "$GRANDE/ia-xp" ] && echo "$GRANDE/ia-xp"; return; fi
 	# (30-11-2026, revision) con el disco marcado «sin revisar» (S99rocola: /run/rocola-disco-revisar) no se escribe en el: ntfs3 con force podria caer encima de la musica.
 	[ -f /run/rocola-disco-revisar ] && return 1
 	[ -d "$DISCO/rocola-os" ] || return 1
@@ -105,6 +118,7 @@ ia_xp() {
 # original nunca se toca). Solo con ese disco montado con escritura; si no, sin la variable: rocola-xp usaria su carpeta de datos, donde no
 # hay 1 GB libre, y queda lo de XP (credito devuelto, danada).
 conv_xp() {
+	if espacio_propio; then mkdir -p "$GRANDE/convertidas" 2>/dev/null && [ -d "$GRANDE/convertidas" ] && echo "$GRANDE/convertidas"; return; fi
 	# (30-11-2026, revision) igual que ia_xp: con el disco «sin revisar» no se escribe en el.
 	[ -f /run/rocola-disco-revisar ] && return 1
 	[ -d "$DISCO/rocola-os" ] || return 1
@@ -269,9 +283,8 @@ EN_CONSOLA=$RUN/rocola-en-consola
 	{ printf '\033[?5h\033[?5l' > "/dev/$a"; } 2>/dev/null
   done ) &
 FONDO="$FONDO $!"
-# «REINICIAR EL PROGRAMA YA» (rocola-buzon): rocola-xp no mira /run/rocola-reinicia-programa-ya; lo atiende el lanzador, conservando el
-# estado. (Lo de «cuando este libre» -reiniciar, apagar, el sistema nuevo, el diagnostico- espera a la fase 11: el lanzador no sabe si
-# esta libre, y el buzon ya no lo acepta.) Sin rocola-xp abierta no hace nada.
+# (4-12-2026) «REINICIAR EL PROGRAMA YA» -/run/rocola-reinicia-programa-ya, que solo dejaba el buzon- se quito junto con el buzon: la
+# rocola se reabre sola con «Reabrir la rocola ahora» (Ctrl+F3 -> Equipo), que se cierra a si misma con SIGUSR1.
 # EL REGISTRO NO CRECE SIN FRENO (2-12-2026): solo se recortaba (a .1, al pasar de 1 MB) antes de cada apertura; con la rocola abierta dias,
 # un bucle de errores en su salida lo llenaria sin que nadie lo viera (datos.img mide 512 MB). Cada minuto (12 vueltas de 5 s) se mira
 # y, si pasa de 8 MB, se deja solo el final (1 MB). Es seguro para rocola-xp, que lo tiene abierto para escribir: el lanzador lo abre con
@@ -288,8 +301,6 @@ recorta_registro() {
 ( vueltas=0; while sleep 5; do
 	vueltas=$((vueltas + 1)); [ "$vueltas" -ge "$REGISTRO_CADA" ] && { vueltas=0; recorta_registro; }
 	[ -f "$RUN/rocola-reinicia-equipo-ya" ] && [ -n "$(xp_abierta)" ] && cierra_xp   # (2-12-2026: la deja la rocola y ella misma se cierra; si la dejo otro, se cierra aqui; el reinicio lo hace reinicia_equipo_pedido)
-	[ -f "$RUN/rocola-reinicia-programa-ya" ] && [ ! -f "$EN_CONSOLA" ] && [ -n "$(xp_abierta)" ] || continue
-	rm -f "$RUN/rocola-reinicia-programa-ya"; echo "pedido desde casa" > "$RUN/rocola-xp-reinicio"; cierra_xp
   done ) &
 FONDO="$FONDO $!"
 # LAS ESPERAS ANTES DE VOLVER A ABRIRLA si se cae una y otra vez: la 1a caida seguida, la 2a, la 3a y de la 4a en adelante (segundos).
@@ -301,7 +312,7 @@ seguidas=0
 # SI SE CAE EN BUCLE, QUE SIGA TOCANDO (2-12-2026): tras SEGURO_CAIDAS caidas seguidas (las que ya cuenta «seguidas»; un reinicio pedido, la
 # consola de mantenimiento o una vuelta buena la ponen en 0) la siguiente apertura va SIN Rocola OS (ROCOLA_OS vacia: la rocola de XP traducida,
 # con su sonido, sin cielo vivo, Spotify ni buscador nuevo), queda en la bitacora y en /run/rocola-modo-seguro (una linea: la hora y las caidas;
-# rocola-buzon puede subirla). Vale hasta el siguiente encendido (/run se borra) o hasta que la rocola lleve SEGURO_MIN s en pie sin caerse
+# la memoria USB de Ctrl+F3 -> Equipo la guarda). Vale hasta el siguiente encendido (/run se borra) o hasta que la rocola lleve SEGURO_MIN s en pie sin caerse
 # y se cierre por otra causa (reinicio pedido, una actualizacion, Alt+F4): entonces vuelve a lo normal. Si la caida no era de lo propio de
 # Rocola OS, el modo seguro tampoco la arregla: sigue con las esperas de siempre (2 min).
 SEGURO_CAIDAS=${ROCOLA_SEGURO_CAIDAS:-4}; SEGURO_MIN=${ROCOLA_SEGURO_MIN:-600}; SEGURO=
@@ -325,7 +336,7 @@ while :; do
 	# en la consola de mantenimiento: la rocola espera a que se vuelva a la 1
 	while [ -f "$EN_CONSOLA" ]; do
 		vt=; { read -r vt < "$ACTIVA"; } 2>/dev/null   # (30-11-2026, rendimiento) sin proceso
-		[ "$vt" = tty1 ] && { rm -f "$EN_CONSOLA" "$RUN/rocola-reinicia-programa-ya"; break; }
+		[ "$vt" = tty1 ] && { rm -f "$EN_CONSOLA"; break; }
 		sleep 1
 	done
 	[ -x "$XPBIN" ] || sin_programa
@@ -357,15 +368,15 @@ while :; do
 	duro=$(( $(segundos) - t0 ))
 	reinicia_equipo_pedido
 	if [ -f "$EN_CONSOLA" ]; then sale_del_seguro; apunta "La rocola se cerro para la consola de mantenimiento"; seguidas=0; continue; fi   # (no es una caida)
-	# (cerrada a proposito para reiniciarla -«reiniciar el programa ya», la prueba de sonido-: sale con 0 o por la senal; no es una caida)
+	# (cerrada a proposito para reiniciarla -«Reabrir la rocola ahora», la prueba de sonido, otra salida de audio-: sale con 0 o por la senal; no es una caida)
 	if [ -f "$RUN/rocola-xp-reinicio" ]; then
 		por=$(cat "$RUN/rocola-xp-reinicio" 2>/dev/null); rm -f "$RUN/rocola-xp-reinicio"
-		sale_del_seguro; apunta "rocola-xp se cerro para reiniciarse (${por:-pedido desde casa})"; seguidas=0; continue
+		sale_del_seguro; apunta "rocola-xp se cerro para reiniciarse (${por:-pedido})"; seguidas=0; continue
 	fi
 	# los codigos de la fase 11 (los de rocola-consola; rocola-xp hoy no sale con ninguno): se atienden igual
 	if [ "$r" = 42 ]; then sale_del_seguro; seguidas=0; continue; fi   # (salir para ponerse una version nueva: no hay canal del programa; se vuelve a abrir)
 	if [ "$r" = 43 ]; then apunta "Reinicio para el sistema nuevo"; sync; reboot; sleep 60; fi
-	if [ "$r" = 44 ]; then apunta "Apagado pedido (desde casa o Ctrl+F3)"; sync; poweroff; sleep 60; fi
+	if [ "$r" = 44 ]; then apunta "Apagado pedido en Ctrl+F3"; sync; poweroff; sleep 60; fi
 	if [ "$r" = 46 ]; then apunta "Reinicio del equipo pedido en Ctrl+F3"; sync; reboot; sleep 60; fi
 	if [ "$r" = 45 ]; then   # Ctrl+F3 -> «Volver a Windows XP»: el arranque de XP de vuelta (rocola-desinstalar) y a reiniciar
 		if echo SI | rocola-desinstalar >> "$REGISTRO" 2>&1; then apunta "Vuelta a Windows XP pedida en Ctrl+F3"; sync; reboot; sleep 60

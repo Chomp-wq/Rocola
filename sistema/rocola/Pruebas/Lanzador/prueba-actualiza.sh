@@ -48,7 +48,7 @@ limpia; publica 8
 act mirar
 si "hay una nueva: fase=hay_nueva, corre=7, ultima=8" bash -c "[ '$(campo fase)' = hay_nueva ] && [ '$(campo corre)' = 7 ] && [ '$(campo ultima)' = 8 ]"
 si "no bajo ningun archivo (ni asset)" bash -c "[ $(bajo) = 0 ]"
-si "la frase de siempre (para el buzon) sigue en /run/rocola-actualiza.txt" bash -c "sed 's/^[0-9:]* //' '$W/run/rocola-actualiza.txt' | grep -q 'sistema 8 nuevo (sin bajar)'"
+si "la frase de siempre sigue en /run/rocola-actualiza.txt" bash -c "sed 's/^[0-9:]* //' '$W/run/rocola-actualiza.txt' | grep -q 'sistema 8 nuevo (sin bajar)'"
 si "el estado se escribio de una pieza (ningun temporal) y trae la hora de /proc/uptime" bash -c "[ ! -e '$W/run/rocola-actualiza-estado.n' ] && [ -n '$(campo t)' ] && [ -n '$(campo hora)' ]"
 publica 7
 act mirar
@@ -115,8 +115,6 @@ limpia; publica 8; echo 'actualizar_solo=0' > "$W/datos/rocola_config.txt"
 act
 si "la de cada hora: fase=hay_nueva y NO baja nada" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo) = 0 ] && [ ! -e '$W/disco/rocola-os/b/sistema.img' ]"
 si "dice por que en la frase de siempre" bash -c "sed 's/^[0-9:]* //' '$W/run/rocola-actualiza.txt' | grep -q 'no se baja solo'"
-ROCOLA_PEDIDA=1 act
-si "pedida desde casa (ROCOLA_PEDIDA): baja, como siempre" bash -c "[ '$(campo fase)' = lista ] && [ -s '$W/disco/rocola-os/b/sistema.img' ]"
 limpia; publica 8; echo 'actualizar_solo=0' > "$W/datos/rocola_config.txt"
 act bajar
 si "«bajar» a mano tambien baja con el interruptor apagado" bash -c "[ '$(campo fase)' = lista ]"

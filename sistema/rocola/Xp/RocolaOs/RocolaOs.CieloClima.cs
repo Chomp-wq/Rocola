@@ -89,7 +89,7 @@ namespace Rocola
             if (c == 1 || c == 2 || nubes >= 0.3f) return RocolaOsClimaTipo.PocoNublado;
             return RocolaOsClimaTipo.Despejado;
         }
-        // UN TIPO POR SU NOMBRE (ROCOLA_CLIMA, «Ver como se veria», el buzon): despejado, poco, nublado, neblina, llovizna, lluvia, aguacero (o
+        // UN TIPO POR SU NOMBRE (ROCOLA_CLIMA, «Ver como se veria», las pruebas): despejado, poco, nublado, neblina, llovizna, lluvia, aguacero (o
         // fuerte), tormenta, nieve. SinSaber si no es ninguno.
         internal static RocolaOsClimaTipo TipoDe(string s)
         {

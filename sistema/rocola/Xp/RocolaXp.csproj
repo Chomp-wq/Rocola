@@ -14,6 +14,14 @@
     <AssemblyName>rocola-xp</AssemblyName>
     <RootNamespace>Rocola</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- (5-12-2026, la 48.1: «a veces la rocola se traba a media cancion» con el A4) LA LIMPIEZA DE LA MEMORIA EN SUS PROPIOS HILOS (GC de
+         servidor): con la de estacion (la de fabrica) la hace el hilo que pidio memoria, muchas veces uno de fondo en nice 19, y mientras dura
+         TODO el programa espera, tambien el hilo del sonido; si algo mas ocupa el procesador, esa limpieza a nice 19 tardaba hasta 250 ms y la
+         tarjeta (200 ms de colchon) se quedaba sin sonido. Con la de servidor la hacen dos hilos propios (uno por nucleo), que la rocola pone en
+         la prioridad del sonido (RocolaOs.SalidaNuevaTiempoReal.cs). La de fondo (la generacion 2, en paralelo) sigue. Medido en
+         Pruebas/RocolaOs/salida-nueva/carga.sh; la memoria no crece (272 MB contra 283). DOTNET_gcServer=0 vuelve a la de estacion. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <PublishAot>true</PublishAot>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>disable</ImplicitUsings>

@@ -412,6 +412,8 @@ namespace Rocola
                     UnicaFilas.Texto(() => { string t = RocolaOsRed.Estado().Texto; return t.EndsWith("…", StringComparison.Ordinal) ? t : t + "."; }, () => RocolaOsRed.Estado().Luz),
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoSpotify(out l); }, () => { UnicaLuz l; UnicaEstadoSpotify(out l); return l; }),
                     UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoClima(out l); }, () => { UnicaLuz l; UnicaEstadoClima(out l); return l; }),
+                    UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoDisco(out l); }, () => { UnicaLuz l; UnicaEstadoDisco(out l); return l; }),
+                    UnicaFilas.Texto(() => { UnicaLuz l; return UnicaEstadoAprendido(out l); }, () => { UnicaLuz l; UnicaEstadoAprendido(out l); return l; }),
                     UnicaFilas.Texto(() => UnicaEstadoSistema())),
             };
         }

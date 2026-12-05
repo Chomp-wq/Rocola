@@ -14,7 +14,7 @@
 #   orden    `rocola-xp --prueba-cielo-sol` (las cuentas puras: la proyeccion, el recorte de las mallas, los umbrales de las estrellas)
 #   apagado  APAGADO = XP: la cinta de la tarjeta de la pared (cinta.py) sin ROCOLA_OS, con ROCOLA_OS=1 y las cuatro funciones en 0, y con las
 #            tres ideas apagadas (sol=0, luna_camino=0, estrellas_anochecer=0 con el resto del cielo tambien en 0): iguales a BASE
-#   escenas  capturas a las 6:50, 9:30, 13:00, 17:40, 18:35 y 22:00 (el buzon /run/rocola-cielo-ver) del escaparate, la pared, el disco abierto y
+#   escenas  capturas a las 6:50, 9:30, 13:00, 17:40, 18:35 y 22:00 (el archivo de pruebas /run/rocola-cielo-ver) del escaparate, la pared, el disco abierto y
 #            el reposo con musica, con todo encendido (todo), con la luna en su camino (lunab) y con cada idea sola (sol, estrellas); y la
 #            regla 3 medida en el escaparate y el disco (contraste.py)
 #   luna     la luna A de dia y de noche, y las fases (ROCOLA_CIELO_LUNA=1 con ROCOLA_CIELO_FECHA a 8 fechas del mes)
@@ -123,9 +123,9 @@ fi
 
 # ---------------------------------------------------------------- escenas
 HORAS="06:50 09:30 13:00 17:40 18:35 22:00"
-# barrido NOMBRE T0: cada 6 s una hora de HORAS por el buzon y la captura 4 s despues
+# barrido NOMBRE T0: cada 6 s una hora de HORAS por el archivo de pruebas y la captura 4 s despues
 caps_de() { local n="$1" t0="$2" k=0 caps=""; for h in $HORAS; do caps="$caps,$(echo "$t0 + $k * 6 + 4" | bc):$CAPTURAS/$n-${h/:/}.png"; k=$((k + 1)); done; echo "${caps#,}"; }
-buzon() { local n="$1" t0="$2"; ( sleep "$t0"; for h in $HORAS; do echo "2026-11-18 $h" > "$W/$n/run/rocola-cielo-ver"; sleep 6; done ) & }
+pone_horas() { local n="$1" t0="$2"; ( sleep "$t0"; for h in $HORAS; do echo "2026-11-18 $h" > "$W/$n/run/rocola-cielo-ver"; sleep 6; done ) & }
 # variantes de rocola_os.txt
 declare -A V
 V[todo]='cielo=1\nfiestas=0\nclima=0\nvidrio=0\n'
@@ -137,7 +137,7 @@ escena() {   # VARIANTE ESCENA
   local v="$1" e="$2" n="$1-$2" t0 seg pulsa=""
   case $e in pared) t0=24; seg=70;; escaparate) t0=54; seg=100;; disco) t0=34; seg=80; pulsa="$PIDE";; reposo) t0=84; seg=130; pulsa="$PIDE,31.5:27";; esac
   corre "$n" "$prog" $seg "${V[$v]}" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA="$(caps_de "$n" $t0)" ROCOLA_CAPTURA_SALE=1
-  buzon "$n" $t0
+  pone_horas "$n" $t0
 }
 contraste() { python3 "$G/contraste.py" "$@"; }
 if [[ " $partes " == *" escenas "* ]]; then

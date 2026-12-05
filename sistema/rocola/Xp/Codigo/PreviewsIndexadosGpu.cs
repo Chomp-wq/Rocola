@@ -163,7 +163,7 @@ namespace Rocola
                 if (ReadPixels(key, null) != null) return;
                 Put(key, bytes);
                 try {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    if (DatosGrandes.ContieneA(path)) return; Directory.CreateDirectory(Path.GetDirectoryName(path));   // ROCOLA OS g893: (XP) Directory.CreateDirectory(Path.GetDirectoryName(path)); — con lo grande contenido en datos.img las previas de 32 px no se escriben en previews32-v1.bin (quedan en memoria) (Nativo/DatosGrandes.cs)
                     if (!writable || records >= capacity + 128) { AddIndex(key, -1, Checksum(bytes)); Compact(); return; }
                     long offset;
                     using (FileStream fs = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read))

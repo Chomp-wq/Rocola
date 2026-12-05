@@ -1,5 +1,5 @@
 // EL DIARIO DE SPOTIFY (2-12-2026, paquete D de las mejoras; G4-02): UN ARCHIVO CHICO, rocola_spotify_dias.txt, con UNA LINEA POR DIA (los
-// ultimos 30) para saber desde casa como le fue a Spotify anoche: cuantas se pidieron, cuantas sonaron enteras, cuantas se devolvieron Y POR
+// ultimos 30) para saber desde la memoria USB o el estado como le fue a Spotify anoche: cuantas se pidieron, cuantas sonaron enteras, cuantas se devolvieron Y POR
 // QUE, las tuyas que sonaron desde Spotify, las peticiones a la API web y sus 429, el silencio que oyo el cliente antes del primer sonido, lo
 // que tardo en sonar y los reinicios de Soloist. Antes habia que bajar la bitacora (1 MB, rota) y leerla a mano; los contadores del estado
 // son desde el arranque y no dicen el motivo.
@@ -263,7 +263,7 @@ namespace Rocola
             catch (Exception ex) { ApuntaUnaVez(ref falloApuntado, "no se pudo escribir " + Archivo + ": " + ex.GetType().Name + " (se sigue contando en memoria)"); }
         }
 
-        // ---------- hoy, para el estado de /run (el buzon lo sube tal cual) ----------
+        // ---------- hoy, para el estado de /run (la memoria USB lo guarda tal cual) ----------
         internal static string EstadoHoy()
         {
             try

@@ -660,7 +660,7 @@ namespace Rocola
             if (thumbDir == null)
             {
                 string d = DatosGrandes.Ruta("rocola_miniaturas");   // ROCOLA OS g07: (XP) string d = RutaDatos("rocola_miniaturas"); — con ROCOLA_IA_DATOS, en el disco de la rocola; con 2 000 discos son unos 280 MB y lo aprendido mide 512 MB (Nativo/DatosGrandes.cs)
-                try { if (!Directory.Exists(d)) Directory.CreateDirectory(d); } catch { }
+                try { if (!Directory.Exists(d) && !DatosGrandes.Contenida) Directory.CreateDirectory(d); } catch { }   // ROCOLA OS g891: (XP) try { if (!Directory.Exists(d)) Directory.CreateDirectory(d); } catch { } — con lo grande contenido en datos.img no se crea la carpeta de miniaturas (puede ser el enlace que el duenio puso al disco) (Nativo/DatosGrandes.cs)
                 thumbDir = d;
             }
             return thumbDir;

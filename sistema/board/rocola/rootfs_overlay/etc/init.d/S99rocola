@@ -5,7 +5,7 @@ case "$1" in
 	start)
 		# (30-11-2026, rendimiento) MARCAS DE TIEMPO DEL ARRANQUE: «SEGUNDOS_DESDE_QUE_PRENDIO etiqueta» en /run/rocola-arranque.txt (tmpfs),
 		# con los segundos de /proc/uptime leidos con read (sin procesos); el lanzador (rocola) apunta las suyas en el mismo archivo y
-		# rocola-buzon las manda en su estado («arranque»)
+		# la memoria USB de Ctrl+F3 -> Equipo las guarda con el diagnostico («rocola-arranque.txt»)
 		read -r up _ < /proc/uptime; echo "$up S99rocola empieza" >> /run/rocola-arranque.txt
 		# (30-11-2026, rendimiento) LA COLA DE ESCRITURAS: con 3,5 GB el nucleo junta cientos de MB sucios y los vuelca de golpe al disco de
 		# la musica (conversiones a WAV, una actualizacion del sistema de 1 GB), y mientras tanto las lecturas de musica y portadas
@@ -21,7 +21,7 @@ case "$1" in
 		fi
 		# INTERNET: el encendido remoto (Wake on LAN, el «paquete magico» que manda el router) queda encendido en la tarjeta de red, y el
 		# sistema se actualiza solo (rocola-actualiza; rocola-xp, el programa, llega con el sistema): al minuto de prender y despues cada
-		# hora, o al momento si se pide desde casa (/run/rocola-buscar-ya: la orden buscar_actualizacion del buzon).
+		# hora (y al momento con «Buscar ahora» de Ctrl+F3 -> Actualizaciones, que llama a rocola-actualiza mirar).
 		ethtool -s eth0 wol g 2>/dev/null
 		# EL DISCO DE LA ROCOLA, QUE NO SE QUEDE «SIN REVISAR» (A4, 7-11-2026: el instalador no pudo escribir). ntfs3 marca el NTFS sucio en
 		# el disco en cuanto crea, agranda o borra un archivo, y solo lo limpia con un sync o al desmontar: un apagon en medio lo deja
@@ -38,18 +38,18 @@ case "$1" in
 		fi
 		# EL DESINSTALADOR PARA WINDOWS XP (7-11-2026, el dueno: «Si haz un desinstalador»): en \rocola-os, para quitar Rocola OS desde XP
 		# (doble clic en Desinstalar_Rocola_OS.cmd). Se pone si falta o cambio (en las rocolas instaladas antes, con la primera
-		# actualizacion); nunca con el disco «sin revisar». El sync lo hace el vigilante de arriba.
+		# actualizacion); nunca con el disco «sin revisar». (5-12-2026) sync al momento si se copio algo (antes lo hacia el vigilante de
+		# arriba, hasta 15 s despues: un apagon en ese rato dejaba el disco marcado)
 		( sleep 20; [ -d /rocola/disco/rocola-os ] && [ ! -f /run/rocola-disco-revisar ] || exit 0
-		  for f in /usr/share/rocola/xp/*; do d=/rocola/disco/rocola-os/${f##*/}; cmp -s "$f" "$d" || cp -f "$f" "$d"; done ) &
-		# (el aviso de «Buscar actualizacion ahora» se borra al acabar de buscar: hasta entonces el estado del buzon dice que busca, y
-		# rocola-actualiza sabe que se pidio a mano: busca aunque «Actualizarse sola» este apagado)
+		  c=; for f in /usr/share/rocola/xp/*; do d=/rocola/disco/rocola-os/${f##*/}; cmp -s "$f" "$d" || { cp -f "$f" "$d"; c=1; }; done
+		  [ -n "$c" ] && sync ) &
+		# (4-12-2026) ya no hay aviso /run/rocola-buscar-ya (solo lo dejaba el buzon, que se quito): lo pedido a mano lo hace la seccion
+		# «Actualizaciones» de Ctrl+F3 con rocola-actualiza mirar / bajar, sin pasar por este bucle
 		( sleep 60
 		  while :; do
-			pedida=; [ -f /run/rocola-buscar-ya ] && pedida=1
 			# (30-11-2026, revision) nice 19: descomprimir y comprobar el sistema no debe cortar el sonido
-			ROCOLA_PEDIDA=$pedida nice -n 19 /usr/bin/rocola-actualiza >/dev/null 2>&1
-			[ -n "$pedida" ] && rm -f /run/rocola-buscar-ya
-			i=0; while [ $i -lt 360 ] && [ ! -f /run/rocola-buscar-ya ]; do sleep 10; i=$((i + 1)); done
+			nice -n 19 /usr/bin/rocola-actualiza >/dev/null 2>&1
+			sleep 3600
 		  done ) &
 		# LA HORA, SIN ESPERAR UNA HORA (2-12-2026): rocola-actualiza solo intenta el NTP al minuto de prender y despues cada hora, y tras un apagon
 		# el router del bar tarda en dar internet: el reloj de la placa (que puede estar mal) quedaba asi una hora entera (modo noche a destiempo,
@@ -62,9 +62,10 @@ case "$1" in
 			timeout "${ROCOLA_HORA_TOPE:-30}" nice -n 19 ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 && { touch /run/rocola-hora; hwclock -w -l 2>/dev/null; break; }
 			sleep "${ROCOLA_HORA_CADA:-120}"
 		  done ) >/dev/null 2>&1 &
-		# EL BUZON (7-11-2026, rocola-buzon): trabajar en la rocola desde casa con «Rocola en casa» (sistema/casa). Sin su llave
-		# (rocola_buzon.txt en una memoria USB) no hace nada.
-		( sleep 90; command -v nice >/dev/null && exec nice -n 15 /usr/bin/rocola-buzon; exec /usr/bin/rocola-buzon ) >/dev/null 2>&1 &   # (prioridad baja: no le quita a la musica ni a la pantalla)
+		# (4-12-2026) «ROCOLA EN CASA» Y SU BUZON SE QUITARON (decision del dueno): aqui ya no se arranca rocola-buzon. La llave que alguna
+		# rocola tuviera guardada (rocola_buzon.txt, de un repositorio que el dueno borra) se quita UNA vez, y con ella el cuaderno de lo
+		# hecho; borrada, no a la Papelera: una llave no debe quedarse guardada 30 dias. (Si ya no estan, no hace nada.)
+		rm -f /rocola/datos/rocola_buzon.txt /rocola/datos/xp/rocola_buzon.txt /rocola/datos/rocola_buzon_hechas.txt /rocola/datos/.rocola_buzon.txt.n 2>/dev/null
 		# UN SISTEMA NUEVO EN PRUEBA (rocola-actualiza): si a los 15 minutos de prender rocola-xp no ha estado 2 minutos seguidos en pie sin
 		# caerse (/run/rocola-confirmado: lo pone /usr/bin/rocola), se reinicia; el initramfs cuenta los arranques y a la tercera vuelve al
 		# sistema anterior. Si llega, se da por bueno.
@@ -86,6 +87,19 @@ case "$1" in
 				sync; reboot
 			  fi; sync ) &
 		fi
+		# LO APRENDIDO, AGRANDADO (5-12-2026; initramfs/init, crece_datos): el arranque agrando datos.img y dejo la de antes en
+		# \rocola-os\datos.img.respaldo. Se borra cuando la rocola lleva 2 minutos en pie con la nueva montada (/run/rocola-confirmado, del
+		# lanzador, como con un sistema nuevo); si no llega, se queda (para volver a ella a mano). Nunca con el disco «sin revisar».
+		if [ -f /rocola/disco/rocola-os/datos.img.respaldo ]; then
+			( i=0
+			  while [ $i -lt 90 ] && [ ! -f /run/rocola-confirmado ]; do sleep 10; i=$((i + 1)); done
+			  [ -f /run/rocola-confirmado ] && [ ! -f /run/rocola-disco-revisar ] && grep -q " /rocola/datos " /proc/mounts || exit 0
+			  t=$(ls -ln /rocola/disco/rocola-os/datos.img 2>/dev/null | awk '{print int($5 / 1048576)}')
+			  [ "${t:-0}" -ge 2048 ] || exit 0   # (solo si de verdad quedo la agrandada)
+			  rm -f /rocola/disco/rocola-os/datos.img.respaldo \
+				&& printf '%s  datos.img.respaldo borrado: la rocola quedo en pie con lo aprendido agrandado (%s MB)\n' "$(date '+%Y-%m-%d %H:%M')" "$t" >> /rocola/disco/rocola-os/sistema.txt
+			  sync ) &
+		fi
 		# V29: en tty1 no se escribe nada ni parpadea el cursor; lo que antes salia en pantalla va a /run/rocola-arranque.txt
 		printf '\033[2J\033[H\033[?25l' > /dev/tty1 2>/dev/null
 		echo 0 > /sys/class/graphics/fbcon/cursor_blink 2>/dev/null
@@ -93,7 +107,7 @@ case "$1" in
 		/usr/bin/rocola-discos > /run/rocola-discos.txt 2>&1
 		# SIN NINGUNA CARPETA DE MUSICA (2-12-2026): un disco que aun no aparece (una memoria USB lenta, un NTFS que no monto) dejaba la rocola
 		# abierta con la biblioteca vacia hasta el siguiente encendido. Hasta 2 intentos mas, a 10 s uno del otro, ANTES de abrirla; si sigue sin
-		# musica, queda en la bitacora y en /run/rocola-sin-musica (una linea: la hora; rocola-buzon puede subirla). Con musica a la primera (lo
+		# musica, queda en la bitacora y en /run/rocola-sin-musica (una linea: la hora; la memoria USB de Ctrl+F3 -> Equipo la guarda). Con musica a la primera (lo
 		# normal) no se espera nada: la comprobacion es un read de /run/rocola-musica, sin procesos. No toca la memoria de discos (rocola-discos
 		# la maneja solo).
 		hay_musica() { while IFS= read -r _l; do [ -n "$_l" ] && return 0; done 2>/dev/null < /run/rocola-musica; return 1; }
