@@ -48,6 +48,13 @@ namespace Rocola
         private bool rocolaOsParedSinCasillasPuesto;
         private void RocolaOsParedCasillasAlDia()
         {
+            // (5-12-2026, solo con ROCOLA_PARED_MIDE_CPU=1: RocolaOs.ParedMide.cs) aqui empieza RefreshAlbums: lo que gasta hasta g47
+            if (RocolaOsPgMide.Activa) { RocolaOsPgMide.Refresco(currentLetter); rocolaOsPgMideRefresco = RocolaOsPgMide.Empieza(); rocolaOsPgMideEnRefresco = true; }
+            RocolaOsParedCasillasAlDiaSolo();
+        }
+        private long rocolaOsPgMideRefresco; private bool rocolaOsPgMideEnRefresco;
+        private void RocolaOsParedCasillasAlDiaSolo()
+        {
             bool quiere = RocolaOsParedSinCasillas();
             if (quiere == rocolaOsParedSinCasillasPuesto) return;
             rocolaOsParedSinCasillasPuesto = quiere;

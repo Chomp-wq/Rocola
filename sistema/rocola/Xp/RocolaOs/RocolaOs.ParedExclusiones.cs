@@ -119,10 +119,11 @@ namespace Rocola
         private static bool ContieneAmbiguaS(string padded) { foreach (string w in AmbiguasSPad) if (padded.IndexOf(w, StringComparison.Ordinal) >= 0) return true; return false; }
         private static readonly char[] Aperturas = { '(', '[', '{' }, Cierres = { ')', ']', '}' };
         // «soundtrack», «ost», «bso» en un disco: solo si es TODO el nombre, va entre parentesis o corchetes, o es lo unico tras « - » o «: » («Bad (OST)», «Bad - OST»)
-        private static bool CineSuelta(string disco)
+        // (5-12-2026) normalizado: MotorBusqueda.Normaliza(disco), si ya se tiene (null: se calcula aqui)
+        private static bool CineSuelta(string disco, string normalizado = null)
         {
             if (string.IsNullOrEmpty(disco)) return false;
-            if (EsAmbiguaS(MotorBusqueda.Normaliza(disco))) return true;
+            if (EsAmbiguaS(normalizado ?? MotorBusqueda.Normaliza(disco))) return true;
             // (30-11-2026, rendimiento) lo de dentro de cada ( ), [ ] o { } SIN la Regex «[\(\[\{]([^\)\]\}]*)[\)\]\}]»: de una apertura al PRIMER cierre de cualquier clase
             // que le sigue (lo de en medio puede traer aperturas, no cierres); la siguiente busqueda empieza tras ese cierre; sin cierre no hay mas coincidencias. Los mismos
             // tramos y en el mismo orden que Matches.
@@ -172,12 +173,101 @@ namespace Rocola
         internal static string Marcas(string disco, string artista, string generoArtista)
         {
             StringBuilder sb = new StringBuilder(2);
-            Busca(Pad(disco), PalabrasDisco, PalabrasDiscoPad, sb);
-            if (!Tiene(sb, 's') && CineSuelta(disco)) sb.Append('s');
+            DelDisco(disco, MotorBusqueda.Normaliza(disco ?? ""), sb);
             BuscaArtista(artista, sb);
             char g = MarcaDeGenero(generoArtista);
             if (g != '\0' && !Tiene(sb, g)) sb.Append(g);
             return Ordena(sb.ToString());
+        }
+        // (5-12-2026, encargo de la 51: pasar deprisa de letra con 500 paginas por letra) LAS MARCAS DE UN DISCO DEL CATALOGO AL LEER SU LETRA: lo mismo que
+        // Marcas(disco, null, null) (sin artista ni genero: los del artista van aparte, en MarcasArtista), pero sin pedir memoria cuando no hay nada que
+        // marcar (casi siempre): antes, por cada disco, un StringBuilder, dos veces Normaliza, el nombre acolchado y ~150 busquedas de frases.
+        internal static string MarcasDisco(string disco)
+        {
+            if (string.IsNullOrEmpty(disco)) return "";
+            if (disco.Length <= 256)
+            {
+                // (casi todos los nombres son ASCII: el filtro sin hacer la cadena normalizada)
+                Span<char> buf = stackalloc char[disco.Length];
+                int k = NormalizaAscii(disco, buf);
+                if (k >= 0 && !PuedeMarcar(disco, buf.Slice(0, k))) return "";
+            }
+            string n = MotorBusqueda.Normaliza(disco);
+            if (!PuedeMarcar(disco, n)) return "";
+            StringBuilder sb = new StringBuilder(2);
+            DelDisco(disco, n, sb);
+            return Ordena(sb.ToString());
+        }
+        // MotorBusqueda.Normaliza de un nombre SOLO ASCII, en un bufer y sin pedir memoria: la misma cuenta (las mayusculas a minusculas, el apostrofo fuera, lo
+        // que no es letra ni cifra separa palabras con UN espacio, sin espacios al principio ni al final); -1 si trae algo que no es ASCII (entonces, Normaliza)
+        private static int NormalizaAscii(string s, Span<char> dst)
+        {
+            int n = 0; bool espacio = false;
+            foreach (char c0 in s)
+            {
+                char c = c0;
+                if (c > 127) return -1;
+                if (c >= 'A' && c <= 'Z') c = (char)(c + ('a' - 'A'));
+                if (c == '\'') continue;
+                if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) { if (espacio && n > 0) dst[n++] = ' '; dst[n++] = c; espacio = false; }
+                else espacio = true;
+            }
+            return n;
+        }
+        // (pruebas: --prueba-pared-armado) lo mismo SIN EL FILTRO, como se hacia hasta el 5-12-2026 (Marcas(disco, null, null) de antes)
+        internal static string MarcasSinFiltro(string disco)
+        {
+            StringBuilder sb = new StringBuilder(2);
+            Busca(Pad(disco), PalabrasDisco, PalabrasDiscoPad, sb);
+            if (!Tiene(sb, 's') && CineSuelta(disco)) sb.Append('s');
+            return Ordena(sb.ToString());
+        }
+        // lo del nombre del disco (las frases de PalabrasDisco y la de cine suelta); n = MotorBusqueda.Normaliza(disco ?? "")
+        private static void DelDisco(string disco, string n, StringBuilder sb)
+        {
+            if (n.Length > 0 && TienePrimera(n.AsSpan())) Busca(" " + n + " ", PalabrasDisco, PalabrasDiscoPad, sb);   // (= Busca(Pad(disco)): sin una primera palabra de frase no hay frase)
+            if (!Tiene(sb, 's') && CineSuelta(disco, n)) sb.Append('s');
+        }
+        // EL FILTRO, SIN PEDIR MEMORIA: una frase « p1 p2 … » de PalabrasDisco solo puede estar en « n » si su primera palabra p1 es UNA PALABRA de n (va
+        // entre dos espacios del nombre acolchado y no lleva espacios); y la de cine suelta, solo si el nombre lleva un parentesis, corchete o llave
+        // (lo de dentro), uno de los SeparadoresCine (lo de despues) o es entero una de AmbiguasS
+        private static bool PuedeMarcar(string disco, ReadOnlySpan<char> n)
+        {
+            if (n.Length == 0) return false;   // (Busca no mira un nombre vacio y CineSuelta da false: Normaliza de algo con letras o cifras nunca es vacia)
+            if (TienePrimera(n)) return true;
+            foreach (string w in AmbiguasS) if (n.SequenceEqual(w.AsSpan())) return true;   // (EsAmbiguaS)
+            if (disco.IndexOfAny(Aperturas) >= 0) return true;
+            foreach (string sep in SeparadoresCine) if (disco.IndexOf(sep, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+        private static readonly HashSet<string> Primeras = PrimerasDe(PalabrasDiscoPad);
+        private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> PrimerasSpan = Primeras.GetAlternateLookup<ReadOnlySpan<char>>();
+        // la primera palabra de cada frase acolchada; null si alguna no tiene la forma « palabra … » (entonces no se filtra: siempre se busca)
+        private static HashSet<string> PrimerasDe(string[][] tablaPad)
+        {
+            HashSet<string> r = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string[] fs in tablaPad)
+                foreach (string f in fs)
+                {
+                    int j = f.IndexOf(' ', 1);
+                    if (f.Length < 3 || f[0] != ' ' || f[f.Length - 1] != ' ' || j <= 1) return new HashSet<string>(StringComparer.Ordinal) { "" };
+                    r.Add(f.Substring(1, j - 1));
+                }
+            return r;
+        }
+        // ¿alguna palabra de n (sin acentos ni signos, palabras separadas por un espacio) es la primera de una frase?
+        private static bool TienePrimera(ReadOnlySpan<char> s)
+        {
+            if (Primeras.Contains("")) return true;   // (una frase rara: sin filtro)
+            int i = 0;
+            while (i < s.Length)
+            {
+                int j = s.Slice(i).IndexOf(' ');
+                int fin = j < 0 ? s.Length : i + j;
+                if (fin > i && PrimerasSpan.Contains(s.Slice(i, fin - i))) return true;
+                i = fin + 1;
+            }
+            return false;
         }
         // lo mismo para el ARTISTA entero (su nombre y su genero): si da algo, ninguno de sus discos va
         internal static string MarcasArtista(string artista, string generoArtista)

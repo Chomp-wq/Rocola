@@ -638,6 +638,29 @@ PY
       echo "   armadas: $(grep -o 'letra [A-Z#]: [0-9]* discos.*armada en [0-9]* ms' "$d/rocola_os_bitacora.txt" | sed 's/^letra \([A-Z#]\): \([0-9]*\) discos.*armada en \([0-9]*\) ms/\1=\2d,\3ms/' | tr '\n' ' ')"
       si "deprisa $n: sale con 0" test "$(cat $o/salio)" = 0
     done; done; done ;;
+  hojea500)
+    # (5-12-2026, la 51: «al pasar rapido de letras teniendo 500 paginas por letra [...] el rendimiento decae») PASAR DEPRISA DE LETRA CON 500 PAGINAS Y TODO
+    # A LA MANO: un catalogo con TODAS las letras grandes (H5_DISCOS por letra, 11 000 de fabrica: con las portadas del paquete pasan de las 9 000 casillas de las
+    # 500 paginas) y su paquete de portadas entero (fuera de W: se arma una vez, unos minutos). ROJO+DERECHA cada H5_PASO s (0,15) H5_N veces (20) desde la A
+    # y, con H5_VUELTA=1, otra vez hacia atras por las mismas letras. Con ROCOLA_PARED_MIDE_CPU=1 la pared cuenta (RocolaOs.ParedMide.cs) el procesador del
+    # hilo de la pantalla por cambio de letra, la memoria, las recolecciones y lo del hilo que arma. Es una MEDIDA (solo apunta; BIEN = salio con 0).
+    # H5_CPUS=2,3: la rocola encerrada en esos nucleos (taskset), como los 2 del A4. PAGINAS=100 para comparar con las de fabrica. REPS vueltas.
+    CATD="${CATD_500:-$T/cat500}"; mkdir -p "$CATD"
+    CATALOGO_GRANDES="ABCDEFGHIJKLMNOPQRSTUVWXYZ#" python3 "$G/catalogo.py" "$CATD" "${H5_DISCOS:-11000}" "${H5_DISCOS:-11000}" > /dev/null
+    PAQ="$CATD"; [ -f "$CATD/rocola_portadas.txt" ] || empaca "$CATD"
+    RX0=("${RX[@]}"); [ -n "${H5_CPUS:-}" ] && RX=(taskset -c "$H5_CPUS" "${RX[@]}")
+    for rep in $(seq 1 ${REPS:-1}); do
+      n="$e-${PAGINAS:-500}-$rep"; apifalsa $n "$CATD"; d=$(datos $n encendido)
+      PU="$BASE"; t0=12; for i in $(seq 0 $(( ${H5_N:-20} - 1 ))); do PU="$PU,$(echo "$t0 + $i * ${H5_PASO:-0.15}" | bc):27+39"; done
+      seg=$(echo "$t0 + ${H5_N:-20} * ${H5_PASO:-0.15} + 6" | bc | cut -d. -f1)
+      if [ "${H5_VUELTA:-0}" = 1 ]; then t1=$((seg - 2)); for i in $(seq 0 $(( ${H5_N:-20} - 1 ))); do PU="$PU,$(echo "$t1 + $i * ${H5_PASO:-0.15}" | bc):27+37"; done; seg=$(echo "$t1 + ${H5_N:-20} * ${H5_PASO:-0.15} + 6" | bc | cut -d. -f1); fi
+      abre $n "$d" "$PU" $seg ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 ROCOLA_PARED_MIDE_CPU=1 ${H5_VIVO:+ROCOLA_PARED_VIVO=1} ROCOLA_CAPTURA="$(cap $((seg - 1)) pared-generos-hojea500-$rep)"
+      espera $n; o="$W/$n"
+      echo "   [vuelta $rep, carga $(cut -d' ' -f1 /proc/loadavg)] $(grep -E '^(letra|paginas|mide_[a-z0-9_]*|armadas|armada_ms_max|vivo_mb_max|memoria_mb_max|gc_mb_max|en_memoria|canceladas)=' $o/run/rocola-xp/pared/estado | tr '\n' ' ')"
+      echo "   armadas: $(grep -o 'letra [A-Z#]: [0-9]* discos.*armada en [0-9]* ms' "$d/rocola_os_bitacora.txt" | sed 's/^letra \([A-Z#]\): \([0-9]*\) discos.*armada en \([0-9]*\) ms.*/\1=\2d,\3ms/' | tr '\n' ' ')"
+      si "hojea500 $n: sale con 0" test "$(cat $o/salio)" = 0
+    done
+    RX=("${RX0[@]}") ;;
   paqreal)
     # (4-12-2026, encargo P de sistema-49) EL PAQUETE DE PORTADAS DE VERDAD, de punta a punta: con REAL = una carpeta con lo que publico la version «catalogo» del
     # repositorio (rocola_catalogo.tsv.gz y .txt, rocola_portadas.txt y las partes .pak que se quiera tener; las que falten, la API falsa contesta 404), la rocola
