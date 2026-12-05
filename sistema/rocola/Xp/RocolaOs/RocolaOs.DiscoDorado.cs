@@ -47,6 +47,8 @@ namespace Rocola
                 Nombre = RocolaOsDoradoFuncion,
                 Que = "el disco dorado: la primera casilla de la pared de un artista del buscador, «Lo mejor de ARTISTA» (sus 20 canciones mas conocidas segun Spotify), con su halo dorado (buscador nuevo, 1-12-2026)",
                 DeFabrica = true,
+                // (revision 52, B4) la portada dorada (512x512, PNG) se hornea de fondo al arrancar, no en el hilo de la pantalla la primera vez que se abre una pared de artista
+                Arranca = f => { RocolaOs.Hilo("dorado-hornea", delegate { f.RocolaOsDoradoPortada(); }); },
             });
         }
 

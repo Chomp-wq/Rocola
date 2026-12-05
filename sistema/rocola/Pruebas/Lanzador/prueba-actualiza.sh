@@ -168,9 +168,16 @@ cat > "$W/shim/zcat" <<'EOF'
 #!/bin/sh
 [ -e "$ROCOLA_PRUEBA_RUN/zcat-revisar" ] && : > "$ROCOLA_PRUEBA_RUN/rocola-disco-revisar"
 [ -e "$ROCOLA_PRUEBA_RUN/zcat-lento" ] && sleep 6
+[ -e "$ROCOLA_PRUEBA_RUN/zcat-largo" ] && sleep 13
+[ -e "$ROCOLA_PRUEBA_RUN/zcat-revisar-tarde" ] && { sleep 1; : > "$ROCOLA_PRUEBA_RUN/rocola-disco-revisar"; sleep 25; }
 if [ -e "$ROCOLA_PRUEBA_RUN/zcat-corta" ]; then gzip -dc "$1" | head -c 1000; else gzip -dc "$1"; fi
 EOF
-chmod +x "$W/shim/cp" "$W/shim/zcat"
+cat > "$W/shim/sync" <<'EOF'
+#!/bin/sh
+echo x >> "$ROCOLA_PRUEBA_RUN/sync.log"
+exec /bin/sync "$@"
+EOF
+chmod +x "$W/shim/cp" "$W/shim/zcat" "$W/shim/sync"
 export ROCOLA_PRUEBA_RUN="$W/run"
 PATH_ANTES=$PATH
 actc() { PATH="$W/shim:$PATH_ANTES" act "$@"; }
@@ -198,6 +205,16 @@ wait $BAJA
 si "G6: «detener» al preparar: fase=detenido, sin restos, la version no es mala" bash -c "[ '$(campo fase)' = detenido ] && [ ! -e '$W/disco/rocola-os/sistema-malas' ]"
 si "G6: (lo mismo) sin restos y arranque.cfg intacto" sin_restos
 rm -f "$W/run/zcat-lento"
+
+# (revision 52, R1) sync cada ~10 s mientras se descomprime, y si el disco se marca a media escritura se deja de escribir
+limpia; publica 8; : > "$W/run/zcat-largo"; rm -f "$W/run/sync.log"; actc bajar
+n_antes=$(wc -l < "$W/run/sync.log" 2>/dev/null || echo 0)
+si "R1: una descompresion de 13 s hace al menos un sync DURANTE ella (ademas del del rm y los del final): fase=lista" bash -c "[ '$(campo fase)' = lista ] && [ \"$n_antes\" -ge 4 ]"
+rm -f "$W/run/zcat-largo"
+limpia; publica 8; : > "$W/run/zcat-revisar-tarde"; actc bajar
+si "R1: el disco se marca a media descompresion: se corta, fase=espera, sin restos ni arranque.cfg tocado" bash -c "[ '$(campo fase)' = espera ] && grep -q 'sin revisar' '$W/run/rocola-actualiza-estado'"
+si "R1: (lo mismo) sin restos en el NTFS" sin_restos
+rm -f "$W/run/zcat-revisar-tarde"
 
 echo "== el progreso de lo que se lee (descomprimir): el desplazamiento del archivo leido"
 f="$W/leido"; head -c 70000 /dev/urandom > "$f"

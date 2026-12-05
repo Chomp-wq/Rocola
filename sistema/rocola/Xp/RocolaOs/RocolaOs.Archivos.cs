@@ -230,7 +230,7 @@ namespace Rocola
                     bool nuestra = false;
                     if (montaje.TryGetValue("/dev/" + dev, out donde))
                     {
-                        if (donde == "/" || donde == "/boot" || donde.StartsWith("/rocola", StringComparison.Ordinal)) continue;   // (Rocola OS arrancado desde esa USB; revision 51, D10: la misma regla /rocola* que «Guardar en la USB»)
+                        if (MontajeDeLaRocola(donde)) continue;   // (Rocola OS arrancado desde esa USB; revision 52, V1: /rocola/discos/* SI vale, ahi monta rocola-discos las USB puestas al prender)
                     }
                     else
                     {
@@ -261,6 +261,15 @@ namespace Rocola
                 }
             }
             return l;
+        }
+        // (revision 52, V1) los montajes que son de la rocola misma: «/», «/boot», «/rocola», «/rocola/disco(/...)» y «/rocola/datos(/...)»; NO «/rocola/discos/sdX1» (una USB puesta al prender)
+        internal static bool MontajeDeLaRocola(string donde)
+        {
+            if (string.IsNullOrEmpty(donde)) return false;
+            if (donde == "/" || donde == "/boot" || donde == "/rocola") return true;
+            foreach (string p in new[] { "/rocola/disco", "/rocola/datos" })
+                if (donde == p || donde.StartsWith(p + "/", StringComparison.Ordinal)) return true;
+            return false;
         }
         // al cerrar la ventana: las que monto la rocola, fuera (en un hilo)
         internal static void Desmonta()

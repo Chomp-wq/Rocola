@@ -385,12 +385,16 @@ namespace Rocola
             }
 
             // ================================================================== la luz de la seccion: 0 verde (al dia), 1 ambar (algo nuevo o en marcha), 2 rojo (algo fallo)
+            private static Suceso luzSuceso; private static long luzSucesoMs = -100000; private static string luzSucesoDe;
             internal static int Luz()
             {
                 RocolaOsActualizaEstado e = Estado();
                 string f = Fase(e);
                 int sis = f == "error" || f == "interrumpida" ? 2 : f == "hay_nueva" || EsDeTrabajo(f) || f == "lista" || f == "probando" || f == "espera" || f == "detenido" ? 1 : 0;
-                Suceso s = UltimoSuceso(e.Corre);
+                // (revision 52, mejora a) UltimoSuceso lee sistema.txt y sistema-malas del NTFS: se guarda 2 s
+                long t = Environment.TickCount64;
+                if (t - luzSucesoMs > 2000 || luzSucesoDe != e.Corre) { luzSuceso = UltimoSuceso(e.Corre); luzSucesoMs = t; luzSucesoDe = e.Corre; }
+                Suceso s = luzSuceso;
                 if (s != null && !s.Bien) sis = Math.Max(sis, 2);
                 string pf = RocolaOsPgPaquete.Fase;
                 int por = pf == "error" ? 2 : pf == "bajando" || pf == "mirando" || pf == "detenido" || RocolaOsPgPaquete.PartesFaltan > 0 && RocolaOsPgPaquete.PartesDeLaRed > 0 ? 1 : 0;

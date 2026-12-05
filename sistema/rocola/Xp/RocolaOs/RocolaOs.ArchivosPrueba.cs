@@ -155,6 +155,12 @@ namespace Rocola
             // ---- agregar musica desde una USB (2-12-2026; RocolaOs.ArchivosMusicaPrueba.cs) ----
             Musica(d0, f0);
             Si("Lo de fuera, intacto despues de la papelera", File.ReadAllText(Path.Combine(f0, "secreto.txt")) == "lo de fuera\n" && Directory.GetFileSystemEntries(f0).Length == 1);
+            // (revision 52, V1) que montajes son de la rocola: una USB puesta al prender (/rocola/discos/sdX1) SI sale
+            Si("MontajeDeLaRocola: /, /boot, /rocola, /rocola/disco, /rocola/disco/x, /rocola/datos y /rocola/datos/xp SI",
+                RocolaOsArchivos.MontajeDeLaRocola("/") && RocolaOsArchivos.MontajeDeLaRocola("/boot") && RocolaOsArchivos.MontajeDeLaRocola("/rocola") && RocolaOsArchivos.MontajeDeLaRocola("/rocola/disco")
+                && RocolaOsArchivos.MontajeDeLaRocola("/rocola/disco/x") && RocolaOsArchivos.MontajeDeLaRocola("/rocola/datos") && RocolaOsArchivos.MontajeDeLaRocola("/rocola/datos/xp"));
+            Si("MontajeDeLaRocola: /rocola/discos/sda1 (la USB de rocola-discos), /rocola/discosX y /media/x NO",
+                !RocolaOsArchivos.MontajeDeLaRocola("/rocola/discos/sda1") && !RocolaOsArchivos.MontajeDeLaRocola("/rocola/discos") && !RocolaOsArchivos.MontajeDeLaRocola("/media/x"));
             Console.WriteLine("prueba-archivos: " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }

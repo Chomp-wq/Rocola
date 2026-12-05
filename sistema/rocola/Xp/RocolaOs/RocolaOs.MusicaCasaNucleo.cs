@@ -115,6 +115,7 @@ namespace Rocola
         }
 
         // LO QUE NoPedido HACE CON ALGO QUE NADIE PIDIO: true = la casa lo atendio (no se pausa)
+        private static string casaApuntadaUri;
         private static bool CasaNoPedido(RocolaOsSpotifyEstado st, long ahora)
         {
             if (!RocolaOsMusicaCasa.Encendida) return false;
@@ -125,7 +126,8 @@ namespace Rocola
             casaOfertaMs = ahora; casaOfreceUri = u; casaOfreceMs = ahora; Interlocked.Exchange(ref casaVeredicto, 0);
             RocolaOsSpotifyPista pi = new RocolaOsSpotifyPista { Uri = u, Titulo = st.ItemNombre ?? "", Artista = st.ItemArtista ?? "", Disco = st.ItemDisco ?? "", DuracionMs = st.ItemDuracionMs,
                 PortadaUrl = string.IsNullOrEmpty(st.ItemPortada) ? null : st.ItemPortada };
-            Apunta("casa: Soloist toca «" + LimpiaTexto(u, 60) + "» (" + LimpiaTexto(pi.Titulo, 80) + " - " + LimpiaTexto(pi.Artista, 60) + ") desde la app: se ofrece a la rocola, sin pausar");
+            // (revision 52, B2) mientras XP no suelta la anterior la oferta se repite cada 500 ms: el renglon sale una vez por uri
+            if (casaApuntadaUri != u) { casaApuntadaUri = u; Apunta("casa: Soloist toca «" + LimpiaTexto(u, 60) + "» (" + LimpiaTexto(pi.Titulo, 80) + " - " + LimpiaTexto(pi.Artista, 60) + ") desde la app: se ofrece a la rocola, sin pausar"); }
             if (!RocolaOs.Encarga("casa-oferta", delegate { Form1 r = RocolaOs.LaRocola; int vv = r != null ? r.RocolaOsCasaOferta(pi) : CasaEspera; casaVeredictoUri = pi.Uri; Interlocked.Exchange(ref casaVeredicto, vv); despierta.Set(); }))
             { casaOfreceUri = null; return false; }   // (la rocola sin ventana: como hoy, pausa)
             return true;

@@ -113,10 +113,26 @@ namespace Rocola
         }
 
         // donde va la marquita en la franja de lo que suena (pared, disco, buscador): a la derecha del titulo; vacio si no cabe o no se ve
+        // (revision 52, B1) el resultado se guarda por su clave (texto, letra, cajas, medidas): medir el texto y buscar la escala del titulo cada cuadro era trabajo tirado
+        private string casaRtTexto; private object casaRtFuente; private Rectangle casaRtCb, casaRtBox; private float casaRtAncho, casaRtAlto, casaRtBaja; private int casaRtTope = int.MinValue;
+        private bool casaRtOk, casaRtHay; private Rectangle casaRtR;
         internal bool RocolaOsCasaRectTitulo(float anchoPildora, float alto, out Rectangle r)
         {
             r = Rectangle.Empty;
             if (lblNowTop == null || !lblNowTop.Visible || string.IsNullOrEmpty(lblNowTop.Text)) return false;
+            Rectangle cbK = lblNowTop.Bounds; Rectangle boxK = CajaSiguienteCompacto(); float bajaK = BajaArtistaLejos();
+            int topeK = (pastCola != null && pastCola.Visible) ? pastCola.Left - 2 : lblNowTop.Right + 40;
+            if (casaRtHay && casaRtTexto == lblNowTop.Text && ReferenceEquals(casaRtFuente, lblNowTop.Font) && casaRtCb == cbK && casaRtBox == boxK
+                && casaRtAncho == anchoPildora && casaRtAlto == alto && casaRtBaja == bajaK && casaRtTope == topeK)
+            { r = casaRtR; return casaRtOk; }
+            bool ok = RocolaOsCasaRectTituloCalcula(anchoPildora, alto, out r);
+            casaRtTexto = lblNowTop.Text; casaRtFuente = lblNowTop.Font; casaRtCb = cbK; casaRtBox = boxK; casaRtAncho = anchoPildora; casaRtAlto = alto; casaRtBaja = bajaK; casaRtTope = topeK;
+            casaRtOk = ok; casaRtR = r; casaRtHay = true;
+            return ok;
+        }
+        private bool RocolaOsCasaRectTituloCalcula(float anchoPildora, float alto, out Rectangle r)
+        {
+            r = Rectangle.Empty;
             // el titulo de la franja crece hasta llenar su renglon (PintaTituloEnCaja): se mide con la misma escala, la mayor de las dos formas
             Rectangle cb = lblNowTop.Bounds; Rectangle box = CajaSiguienteCompacto();
             if (!box.IsEmpty) cb.Width = Math.Min(cb.Width, Math.Max(0, box.Left - cb.Left - 20));

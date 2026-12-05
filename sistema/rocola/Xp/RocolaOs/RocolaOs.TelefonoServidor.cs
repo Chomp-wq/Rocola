@@ -90,7 +90,7 @@ namespace Rocola
                 if (Interlocked.Increment(ref enCurso) > MaxConexiones) { Interlocked.Decrement(ref enCurso); try { c.Close(); } catch { } continue; }
                 TcpClient cc = c;
                 // (cada conexion en su hilo de fondo, no en el ThreadPool: el sonido lo comparte y una conexion lenta puede durar hasta 15 s; el tope de 8 sigue)
-                try { RocolaOs.Hilo("telefono:conexion", () => { try { Atiende(cc); } finally { Interlocked.Decrement(ref enCurso); } }); }
+                try { RocolaOs.Hilo("telefono:conexion", System.Threading.ThreadPriority.Normal, () => { try { Atiende(cc); } finally { Interlocked.Decrement(ref enCurso); } }); }
                 catch { Interlocked.Decrement(ref enCurso); try { cc.Close(); } catch { } }
             }
         }
@@ -232,7 +232,7 @@ namespace Rocola
             if (s.Length >= 2 && s[0] == "e")
             {
                 string prov = s[1];
-                if (!RocolaOsTelefono.ProvisionalEs(prov)) { if (!p.Ajena) RocolaOsTelefono.Fallo(ip); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
+                if (!RocolaOsTelefono.ProvisionalEs(prov)) { RocolaOsTelefono.Fallo(ip, p.Ajena); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
                 if (s.Length == 2 && p.Metodo == "GET")
                 {
                     if (!p.Ruta.EndsWith("/", StringComparison.Ordinal)) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: /e/" + prov + "/\r\n"); return; }
@@ -245,7 +245,7 @@ namespace Rocola
                     string llave = RocolaOsTelefono.Enlaza(prov, nom, out cod, out msg);
                     if (llave == null)
                     {
-                        if (cod == 401) if (!p.Ajena) RocolaOsTelefono.Fallo(ip);
+                        if (cod == 401) RocolaOsTelefono.Fallo(ip, p.Ajena);
                         Envia(ns, cod, "application/json; charset=utf-8", Bytes("{\"mensaje\":" + Q(msg ?? "") + "}")); return;
                     }
                     Envia(ns, 200, "application/json; charset=utf-8", Bytes("{\"llave\":" + Q(llave) + "}"));
@@ -256,7 +256,7 @@ namespace Rocola
             if (s.Length >= 2 && s[0] == "t")
             {
                 RocolaOsTelefonoEnlazado tel = RocolaOsTelefono.Valida(s[1]);
-                if (tel == null) { if (!p.Ajena) RocolaOsTelefono.Fallo(ip); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
+                if (tel == null) { RocolaOsTelefono.Fallo(ip, p.Ajena); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
                 string resto = string.Join("/", s, 2, s.Length - 2);
                 RutaDeTelefono(ns, p, tel, resto, s[1], p.Ruta.EndsWith("/", StringComparison.Ordinal), out despues);
                 return;

@@ -312,13 +312,14 @@ namespace Rocola
         }
 
         // ================================================================== el tope de intentos por direccion
-        private sealed class Fallos { internal int N; internal long Desde; internal long BloqueadaHasta; }
+        private sealed class Fallos { internal int N, NA; internal long Desde; internal long BloqueadaHasta; }
         private static readonly Dictionary<string, Fallos> fallos = new Dictionary<string, Fallos>(StringComparer.Ordinal);
         internal static bool Bloqueada(string ip)
         {
             lock (fallos) { Fallos f; return fallos.TryGetValue(ip ?? "", out f) && f.BloqueadaHasta > Environment.TickCount64; }
         }
-        internal static void Fallo(string ip)
+        // (revision 52, R5) una peticion «ajena» (pagina de otro sitio abierta en el telefono) no cuenta como un fallo normal, pero tampoco es gratis: cuenta aparte con un tope diez veces mas alto
+        internal static void Fallo(string ip, bool ajena = false)
         {
             ip = ip ?? "";
             lock (fallos)
@@ -336,11 +337,11 @@ namespace Rocola
                     }
                     f = new Fallos { Desde = ahora }; fallos[ip] = f;
                 }
-                if (ahora - f.Desde > FallosSeg * 1000L) { f.N = 0; f.Desde = ahora; }
-                f.N++;
-                if (f.N >= FallosMax && f.BloqueadaHasta <= ahora)
+                if (ahora - f.Desde > FallosSeg * 1000L) { f.N = 0; f.NA = 0; f.Desde = ahora; }
+                if (ajena) f.NA++; else f.N++;
+                if ((f.N >= FallosMax || f.NA >= FallosMax * 10) && f.BloqueadaHasta <= ahora)
                 {
-                    f.BloqueadaHasta = ahora + FallosSeg * 1000L; f.N = 0; f.Desde = ahora;
+                    f.BloqueadaHasta = ahora + FallosSeg * 1000L; f.N = 0; f.NA = 0; f.Desde = ahora;
                     RocolaOs.Apunta(Nombre, "demasiados intentos con una llave que no vale desde una direccion de la red: se le cierra la puerta " + FallosSeg + " s");
                 }
             }

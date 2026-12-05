@@ -219,6 +219,7 @@ namespace Rocola
                 Actualiza();
             }
             // (revision 51, D5) una carpeta de una USB o de la musica se lee en un hilo (una USB lenta o con miles de archivos congelaba la pantalla); la de los datos, al momento
+            private int cargaGen;
             private void Carga(string carpeta, string elegir)
             {
                 if (EsPapelera) { CargaPapelera(); return; }
@@ -226,11 +227,14 @@ namespace Rocola
                 RocolaOsRaiz r = raiz;
                 if (EsDatos) { string e0, d0; int f0; List<RocolaOsEntrada> l0 = LeeCarpeta(r, carpeta, out d0, out f0, out e0); AplicaCarga(d0, elegir, l0, f0, e0); return; }
                 List<RocolaOsEntrada> l = null; string err = null, dd = carpeta; int ff = 0;
+                int mi = ++cargaGen;   // (revision 52, R2) solo vale la ultima lectura pedida: una USB lenta no pisa a la que se pidio despues
                 leyendo = true;
                 EnHilo("lista", delegate { l = LeeCarpeta(r, carpeta, out dd, out ff, out err); return null; }, delegate (string _)
                 {
+                    if (mi != cargaGen) return;
                     leyendo = false;
-                    if (raiz != r || l == null) return;
+                    if (raiz != r) return;
+                    if (l == null) { estado = "No se pudo leer la carpeta."; estadoBien = false; Actualiza(); return; }
                     AplicaCarga(dd, elegir, l, ff, err); Actualiza();
                 });
             }

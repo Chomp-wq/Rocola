@@ -187,7 +187,7 @@ namespace Rocola
                 FileInfo fi = new FileInfo(ruta);
                 if (!fi.Exists) { lock (cerrojo) fallos++; return null; }
                 double horas = (DateTime.UtcNow - fi.LastWriteTimeUtc).TotalHours, vale = CaducaHoras(tipo);
-                if (horas < 0) horas = 0;
+                if (horas < 0) { lock (cerrojo) fallos++; return null; }   // (revision 52, B3) fecha del futuro (reloj adelantado): no es «recien hecho», es vencido
                 horasDeVida = horas;
                 if (horas > vale && (!viejo || horas > vale * VencidoVecesMax)) { lock (cerrojo) fallos++; return null; }
                 string[] ls = File.ReadAllLines(ruta, Encoding.UTF8);

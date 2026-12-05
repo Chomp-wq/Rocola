@@ -370,7 +370,7 @@ namespace Rocola
                 bool usb = Lee("/sys/class/block/" + disco + "/removable") == "1" || real.Contains("/usb", StringComparison.Ordinal);
                 if (!usb) continue;
                 string donde;
-                if (montaje.TryGetValue("/dev/" + dev, out donde) && (donde == "/" || donde == "/boot" || donde.StartsWith("/rocola", StringComparison.Ordinal))) continue;   // (la de la rocola misma)
+                if (montaje.TryGetValue("/dev/" + dev, out donde) && RocolaOsArchivos.MontajeDeLaRocola(donde)) continue;   // (la de la rocola misma; revision 52, V1: /rocola/discos/* SI vale)
                 long sec = 0; long.TryParse(Lee(b + "/size"), out sec);
                 if (sec <= 0) continue;   // (un lector de tarjetas sin tarjeta)
                 RocolaOsMemoriaUsb m = new RocolaOsMemoriaUsb { Dev = dev, Aparato = "/dev/" + dev, Bytes = sec * 512 };
