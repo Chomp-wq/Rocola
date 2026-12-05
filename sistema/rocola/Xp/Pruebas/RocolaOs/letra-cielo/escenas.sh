@@ -7,7 +7,8 @@ campo() { echo "$1" | grep -o "$2=[-0-9.]*" | head -1 | cut -d= -f2; }
 # ---------------------------------------------------------------- columna
 if [[ " $escenas " == *" columna "* ]]; then
   echo "== columna"
-  NOMBRE=columna; falso columna; d=$(datos columna cielo=0 fiestas=0 clima=0 vidrio=0)
+  # (letra_palabras=0: esta escena mide la geometria y el blanco opaco del RENGLON ENTERO, como siempre; con la palabra que sube y su brillo los renglones se pegan en un grupo de tinta y las palabras sin decir van translucidas: eso lo mide la escena palabras)
+  NOMBRE=columna; falso columna; d=$(datos columna cielo=0 fiestas=0 clima=0 vidrio=0 letra_palabras=0)
   # (el cambio de verso dura 3 s en esta escena, ROCOLA_LETRA_CAMBIO_S: cada captura para el cuadro casi un segundo)
   abre columna "$d" "$(pide 'rio dorado')" 100 ROCOLA_OS=1 ROCOLA_LETRA_CAMBIO_S=3 ROCOLA_CAPTURA="$(CAPS 44 46 47 48 49 50 51 52 56 60 64 68 72 76)" ROCOLA_CAPTURA_SALE=0
   espera columna; para_falso
@@ -82,7 +83,7 @@ fi
 if [[ " $escenas " == *" rotulo "* ]]; then
   echo "== rotulo"
   # (4-12-2026) el rotulo «Letra: LRCLIB» con el cielo vivo va en la fila de AHORA SUENA (fuera del cielo); capturas a 1024x768 y a 1920x1080
-  for res in 1024x768 1920x1080; do
+  for res in 1024x768 1280x1024 1920x1080; do
     NOMBRE=rot$res; falso rot$res; d=$(datos rot$res cielo=1 fiestas=0 clima=0 vidrio=0 luna_camino=0)
     abre rot$res "$d" "$(pide 'rio dorado')" 70 ROCOLA_OS=1 ROCOLA_PANTALLA=fuera:$res ROCOLA_CAPTURA="$(CAPS 44 46)" ROCOLA_CAPTURA_SALE=0
     espera rot$res; para_falso
