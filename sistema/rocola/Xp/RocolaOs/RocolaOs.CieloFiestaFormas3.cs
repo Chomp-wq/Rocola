@@ -161,13 +161,14 @@ namespace Rocola
             Rect(cx - s * 0.3f, cy - s * 0.3f, s * 0.12f, s * 0.3f, cara); Rect(cx + s * 0.18f, cy - s * 0.3f, s * 0.12f, s * 0.3f, cara);
             Elipse(cx, cy + s * 0.2f, s * 0.1f, s * 0.14f, cara, 6, 0f);
         }
+        private static readonly float[] TelaranaFr = { 0.3f, 0.55f, 0.8f, 1f };   // (revision 51, E2) una sola vez, no un arreglo por llamada
         // una esquina de telarana (en (x, y); esp = 1 hacia la derecha, -1 hacia la izquierda; radio r): siete rayos y cuatro arcos
         internal void Telarana(float x, float y, float r, float esp, float alfa)
         {
             uint c = Con(0xE8ECF4, alfa);
             float g = 1.1f;
             for (int k = 0; k <= 6; k++) { float t = k * 0.2618f; Linea(x, y, x + esp * r * (float)Math.Cos(t), y + r * (float)Math.Sin(t), g, c); }
-            float[] fr = { 0.3f, 0.55f, 0.8f, 1f };
+            float[] fr = TelaranaFr;
             for (int q = 0; q < 4; q++)
             {
                 float px = 0, py = 0;

@@ -40,14 +40,16 @@ namespace Rocola
 
         // «Calidad de la imagen: Ligera» (Ctrl+F3 -> Equipo; el preset Performance de XP): la suavidad que vale vuelve a «Como hoy» (decision del
         // 4-12-2026; el mando sigue ensenando lo guardado). Se pregunta a la ventana como ella misma sabe cual esta puesta (UnicaCalidadAhora), a lo
-        // mas cada medio segundo; LigeraForzada (-1 no, 0 / 1) es para las pruebas.
+        // mas cada 5 s (o ya, al cambiar el mando de calidad); LigeraForzada (-1 no, 0 / 1) es para las pruebas.
         internal static int LigeraForzada = -1;
         private static long ligeraT; private static bool ligera;
+        // (revision 51, E6) lo cambia el mando de calidad (UnicaCalidadPon): se vuelve a preguntar ya; si no, cada 5 s (era cada 0,5 s en el hilo de dibujo)
+        internal static void LigeraOlvida() { ligeraT = 0; }
         internal static bool Ligera()
         {
             if (LigeraForzada >= 0) return LigeraForzada == 1;
             long t = Environment.TickCount64;
-            if (ligeraT != 0 && t - ligeraT < 500) return ligera;
+            if (ligeraT != 0 && t - ligeraT < 5000) return ligera;
             ligeraT = t;
             Form1 f = RocolaOs.LaRocola;
             bool v = false;

@@ -350,6 +350,7 @@ namespace Rocola
         private UnicaCalidadFoto unicaCalidadFoto;
         private void UnicaCalidadPon(int k)
         {
+            RocolaOsAuroraSuave.LigeraOlvida();
             if (k < 0)
             {
                 UnicaCalidadFoto s = unicaCalidadFoto;

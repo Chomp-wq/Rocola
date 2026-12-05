@@ -156,7 +156,8 @@ namespace Rocola
 
         // ---------------------------------------------------------------- SYN_DROPPED
         // El nucleo perdio eventos (el buffer del aparato se lleno): despues de tirar hasta el SYN_REPORT, se relee el estado y se arregla.
-        internal void Resincroniza(AparatoTeclas a)
+        // (revision 51, K4) 'perdido': lo que el lector sabe de lo perdido (los eventos tirados hasta el SYN_REPORT y los ms entre el ultimo evento bueno y el aviso)
+        internal void Resincroniza(AparatoTeclas a, string perdido = "")
         {
             byte[] bits = new byte[96];
             if (!a.Estado(bits)) { Apunta("dropped", a.Ruta + ": SYN_DROPPED y EVIOCGKEY no contesta: no se pudo releer el estado"); return; }
@@ -176,7 +177,7 @@ namespace Rocola
                 if (vk == 0) continue;
                 Baja(a, c, vk, 0); apretos++;
             }
-            Apunta("dropped", a.Ruta + ": SYN_DROPPED (el nucleo perdio eventos); releido el estado: " + sueltas.ToString(CultureInfo.InvariantCulture) + " soltar y " + apretos.ToString(CultureInfo.InvariantCulture) + " apretar que faltaban");
+            Apunta("dropped", a.Ruta + ": SYN_DROPPED (el nucleo perdio eventos" + perdido + "); releido el estado: " + sueltas.ToString(CultureInfo.InvariantCulture) + " soltar y " + apretos.ToString(CultureInfo.InvariantCulture) + " apretar que faltaban");
         }
 
         // ---------------------------------------------------------------- un aparato que se va

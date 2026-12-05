@@ -58,9 +58,9 @@ namespace Rocola
         private static float pesoAurora = 1f; private static double pesoMs = -1;
         internal static float PesoAurora()
         {
-            RocolaOsCieloEscena e = RocolaOsCielo.Escena;
-            if (e.Ms == pesoMs) return pesoAurora;
-            double dt = pesoMs < 0 ? 0 : Math.Max(0, Math.Min(0.25, (e.Ms - pesoMs) / 1000.0)); pesoMs = e.Ms;
+            double ms = RocolaOsCielo.EscenaMs;   // (revision 51, E5) sin copiar la escena entera por cada columna de la aurora
+            if (ms == pesoMs) return pesoAurora;
+            double dt = pesoMs < 0 ? 0 : Math.Max(0, Math.Min(0.25, (ms - pesoMs) / 1000.0)); pesoMs = ms;
             Form1 r = RocolaOs.LaRocola;
             bool suena = r != null && r.RocolaOsFiestaSuena();
             float objetivo = suena ? 0f : 1f, paso = (float)(dt / 4.0);

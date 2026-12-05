@@ -16,24 +16,27 @@ namespace Rocola
 
         // (se relee cada minuto: un cambio con «ajuste» vale sin reabrir; la ventana lo pone a -1 para que valga ya). (2-12-2026, U2) Lee tambien el
         // horario de viernes y sabado (RocolaOs.NocheFinde.cs).
-        private static void RocolaOsNocheAlDia()
+        private static int RocolaOsNocheAlDia()
         {
             int ahora = Environment.TickCount;
-            if (rocolaOsNocheMin < 0 || unchecked(ahora - rocolaOsNocheMinLeidoMs) > 60000)
+            // (revision 51, A3) se lee UNA vez a una local: la ventana puede poner el campo a -1 desde otro hilo mientras se calcula
+            int actual = rocolaOsNocheMin;
+            if (actual < 0 || unchecked(ahora - rocolaOsNocheMinLeidoMs) > 60000)
             {
                 int m = RocolaOsNocheMinFabrica;
                 try { string v = RocolaOs.Ajuste(RocolaOsNocheMinClave); int x; if (v != null && int.TryParse(v.Trim(), out x)) m = x; } catch { }   // (clave sin declarar: lo del archivo o null)
                 if (m < 0 || m > 59) m = RocolaOsNocheMinFabrica;
                 RocolaOsNocheFindeRelee();
-                rocolaOsNocheMin = m; rocolaOsNocheMinLeidoMs = ahora;
+                rocolaOsNocheMin = m; rocolaOsNocheMinLeidoMs = ahora; actual = m;
             }
+            return actual;
         }
 
         internal static bool? RocolaOsNocheEnRango(DateTime t, int desdeHora, int hastaHora)
         {
             if (!RocolaOs.Activo) return null;
-            RocolaOsNocheAlDia();
-            return RocolaOsNocheHorario.EnNoche(t, rocolaOsNocheFinde, desdeHora, rocolaOsNocheMin, rocolaOsNocheFindeDesde, rocolaOsNocheFindeMin, hastaHora);
+            int min = RocolaOsNocheAlDia();
+            return RocolaOsNocheHorario.EnNoche(t, rocolaOsNocheFinde, desdeHora, min, rocolaOsNocheFindeDesde, rocolaOsNocheFindeMin, hastaHora);
         }
     }
 }
