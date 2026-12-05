@@ -393,18 +393,21 @@ PY
   spcargando)
     # «Cargando de Spotify…»: con Soloist lento (los primeros 3 s en silencio) se ve en la franja y en la bitacora del sonido el primer sonido llega despues
     apifalsa $e; d=$(datos $e encendido)
-    abre $e "$d" "$BASE,$(escribe 9.5 mentira),$(derechas 13.5 14),16:13,17:13" 30 ROCOLA_OS=1 SOLOIST_FALSO_SILENCIO=6000 ROCOLA_CAPTURA="$(cap 19.5 spotify-cargando),$(cap 29 spotify-sonando)"
+    abre $e "$d" "$BASE,$(escribe 9.5 mentira),$(derechas 13.5 14),16:13,17:13" 30 ROCOLA_OS=1 SOLOIST_FALSO_LENTO=3 ROCOLA_CAPTURA="$(cap 18.6 spotify-cargando),$(cap 27 spotify-sonando)"
     espera $e; o="$W/$e"
     si "spcargando: sale con 0" test "$(cat $o/salio)" = 0
     ca="${CAPTURAS:-$W}"
-    dr=$(distintos "$ca/spotify-cargando.png" "$ca/spotify-sonando.png" 235 700 180 50 40)
-    si "spcargando: a la derecha del artista (sin la barra ni el contador) sale el anillo en el silencio y se va con el sonido ($dr puntos distintos)" bash -c "[ $dr -gt 60 ]" ;;
+    # la zona del anillo y el texto: a la derecha del artista (x 250 a 440, y 710 a 734 a 1024x768), SIN la barra de avance (y 745), sin el contador y sin el titulo (y 693)
+    dr=$(distintos "$ca/spotify-cargando.png" "$ca/spotify-sonando.png" 250 710 190 24 40)
+    si "spcargando: a la derecha del artista, mientras no llega nada de Soloist (LENTO=3) sale el anillo con su texto y con el primer sonido se va ($dr puntos distintos)" bash -c "[ $dr -gt 120 ]" ;;
   spcargandorapido)
     # Soloist rapido: sin silencio inicial NO sale el «Cargando de Spotify…»
     apifalsa $e; d=$(datos $e encendido)
-    abre $e "$d" "$BASE,$(escribe 9.5 mentira),$(derechas 13.5 14),16:13,17:13" 24 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 18 spotify-sin-cargando)"
-    espera $e; o="$W/$e"
-    si "spcargandorapido: sale con 0" test "$(cat $o/salio)" = 0 ;;
+    abre $e "$d" "$BASE,$(escribe 9.5 mentira),$(derechas 13.5 14),16:13,17:13" 30 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 18.6 spotify-sin-cargando-a),$(cap 27 spotify-sin-cargando)"
+    espera $e; o="$W/$e"; ca="${CAPTURAS:-$W}"
+    si "spcargandorapido: sale con 0" test "$(cat $o/salio)" = 0
+    dq=$(distintos "$ca/spotify-sin-cargando-a.png" "$ca/spotify-sin-cargando.png" 250 710 190 24 40)
+    si "spcargandorapido: con Soloist rapido NO sale el anillo (esa zona igual a los 1,6 s y a los 10 s: $dq puntos distintos, bajo 40)" bash -c "[ $dq -lt 40 ]" ;;
   sinsesion)
     # (1-12-2026, el buscador nuevo) la 1.a tarjeta que se elige es una cancion (una fila mas abajo: la primera era el artista de Spotify y su disco)
     # SOLOIST SIN SESION (I6 dice que no esta listo: el vigilante sale al momento y no hay Soloist): no se pide ni se cobra; el aviso de XP
