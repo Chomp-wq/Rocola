@@ -183,11 +183,11 @@ mb_de() { du -sk "$1" 2>/dev/null | awk '{print int($1 / 1024)}'; }
 # Lo del NTFS no se borra (borrar tambien marca el disco; se queda donde esta y lo decide el dueno).
 muda() {
 	[ -d "$1" ] || return 0
-	[ -e "$2" ] && { mudado="$mudado; ${1#/disco$OS/}: ya habia uno dentro, se queda el de dentro"; return 0; }
+	[ -e "$2" ] && { mudado="$mudado, ${1#/disco$OS/}: ya habia uno dentro, se queda el de dentro"; return 0; }
 	_t=$(mb_de "$1"); _l=$(df -Pk "$T" | awk 'NR==2 {print int($4 / 1024)}')
-	if [ $(( ${_t:-0} + 1024 )) -gt "${_l:-0}" ]; then mudado="$mudado; ${1#/disco$OS/} (${_t} MB) no cabe: se queda fuera"; return 0; fi
-	if mkdir -p "$2" && cp -a "$1/." "$2/"; then mudado="$mudado; ${1#/disco$OS/} (${_t} MB)"; return 0; fi
-	rm -rf "$2"; mudado="$mudado; ${1#/disco$OS/} no se pudo copiar (se vuelve a hacer solo)"
+	if [ $(( ${_t:-0} + 1024 )) -gt "${_l:-0}" ]; then mudado="$mudado, ${1#/disco$OS/} (${_t} MB) no cabe: se queda fuera"; return 0; fi
+	if mkdir -p "$2" && cp -a "$1/." "$2/"; then mudado="$mudado, ${1#/disco$OS/} (${_t} MB)"; return 0; fi
+	rm -rf "$2"; mudado="$mudado, ${1#/disco$OS/} no se pudo copiar (se vuelve a hacer solo)"
 }
 crece_hazlo() {   # 0 si quedo la nueva montada; si no, $por dice que paso y la vieja sigue montada
 	N=$D.crece; T=/crece; mudado=
@@ -228,7 +228,7 @@ crece_hazlo() {   # 0 si quedo la nueva montada; si no, $por dice que paso y la 
 		if [ -L "$T/xp/rocola_miniaturas" ]; then
 			_e=$(readlink "$T/xp/rocola_miniaturas"); rm -f "$T/xp/rocola_miniaturas"; mkdir -p "$T/xp/rocola_miniaturas"
 			case $_e in /rocola/disco/*) muda "/disco${_e#/rocola/disco}" "$T/grande/ia-xp/rocola_miniaturas" ;; esac
-			mudado="$mudado; el enlace xp/rocola_miniaturas ($_e) es ahora una carpeta dentro"
+			mudado="$mudado, el enlace xp/rocola_miniaturas ($_e) es ahora una carpeta dentro"
 		fi
 		mkdir -p "$T/grande"
 	fi
@@ -275,7 +275,7 @@ crece_datos() {
 	read -r t0 _ < /proc/uptime; por=
 	if crece_hazlo; then
 		rm -f "$DE"; read -r t1 _ < /proc/uptime
-		datos_apunta "el espacio de Rocola OS (datos.img) paso de $viejo MB a $nuevo MB en $((${t1%.*} - ${t0%.*})) s: lo aprendido ($cuantos archivos, $usado MB) copiado y comprobado${mudado:+; mudado$mudado}; la de antes queda en datos.img.respaldo hasta que la rocola quede en pie"
+		datos_apunta "el espacio de Rocola OS (datos.img) paso de $viejo MB a $nuevo MB en $((${t1%.*} - ${t0%.*})) s: lo aprendido ($cuantos archivos, $usado MB) copiado y comprobado${mudado:+; mudado dentro:${mudado#,}}; la de antes queda en datos.img.respaldo hasta que la rocola quede en pie"
 	else
 		rm -f /crece.a /crece.b
 		datos_apunta "datos.img ($viejo MB) NO se agrando (intento $n de 3): $por. Sigue la de antes, sin cambios."
