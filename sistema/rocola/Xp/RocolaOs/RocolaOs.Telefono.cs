@@ -241,6 +241,13 @@ namespace Rocola
         internal static bool HuboQr { get { lock (cerrojo) return yaHuboQr; } }
         internal static int SegundosProvisional { get { lock (cerrojo) { if (provisionalHash == null) return 0; long r = provisionalHasta - Environment.TickCount64; return r <= 0 ? 0 : (int)((r + 999) / 1000); } } }
         internal static bool ProvisionalVigente { get { return SegundosProvisional > 0; } }
+        // T12c: ¿es ESTA la provisional vigente? (tiempo constante; sirve igual para la pagina de enlazar que para el POST)
+        internal static bool ProvisionalEs(string k)
+        {
+            if (!FormaDeLlave(k)) return false;
+            byte[] h = Hash(k);
+            lock (cerrojo) { byte[] v = provisionalHash; return v != null && provisionalHasta > Environment.TickCount64 && CryptographicOperations.FixedTimeEquals(h, v); }
+        }
         internal static void AnulaProvisional() { lock (cerrojo) { provisionalHash = null; provisionalPlana = null; provisionalHasta = 0; } }
         // la llave provisional de ahora (null si no hay o caduco): para dibujar el QR
         internal static string ProvisionalPlana { get { lock (cerrojo) return provisionalHash != null && provisionalHasta > Environment.TickCount64 ? provisionalPlana : null; } }
@@ -319,7 +326,14 @@ namespace Rocola
                 long ahora = Environment.TickCount64; Fallos f;
                 if (!fallos.TryGetValue(ip, out f))
                 {
-                    if (fallos.Count >= 200) fallos.Clear();   // (con tope: nadie llena la memoria con direcciones inventadas)
+                    if (fallos.Count >= 200)
+                    {
+                        // (con tope: nadie llena la memoria con direcciones inventadas; solo se quita lo viejo y sin bloqueo vigente, nunca un bloqueo que sigue)
+                        List<string> viejas = new List<string>();
+                        foreach (KeyValuePair<string, Fallos> kv in fallos) if (kv.Value.BloqueadaHasta <= ahora && ahora - kv.Value.Desde > FallosSeg * 1000L) viejas.Add(kv.Key);
+                        foreach (string k in viejas) fallos.Remove(k);
+                        if (fallos.Count >= 200) return;
+                    }
                     f = new Fallos { Desde = ahora }; fallos[ip] = f;
                 }
                 if (ahora - f.Desde > FallosSeg * 1000L) { f.N = 0; f.Desde = ahora; }

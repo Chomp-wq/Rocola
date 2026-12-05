@@ -144,6 +144,22 @@ namespace Rocola
             RocolaOsTelefono.Fallo("192.168.1.77");
             Si("al " + RocolaOsTelefono.FallosMax + ".o fallo de una direccion se le cierra la puerta (un minuto)", RocolaOsTelefono.Bloqueada("192.168.1.77"));
             Si("el castigo es de esa direccion: otra no lo sufre", !RocolaOsTelefono.Bloqueada("192.168.1.78"));
+            // T5: con la tabla llena, un bloqueo vigente NO se borra
+            for (int i = 0; i < 250; i++) RocolaOsTelefono.Fallo("10.9." + (i / 200) + "." + (i % 200));
+            Si("T5: aunque lleguen 250 direcciones distintas, el bloqueo vigente de otra no se borra", RocolaOsTelefono.Bloqueada("192.168.1.77"));
+            RocolaOsTelefono.BorraFallos();
+            // T9: como mucho 5 ordenes por segundo por telefono (y es por telefono)
+            int pasan = 0; for (int i = 0; i < 12; i++) if (RocolaOsTelefonoMando.Pasa("TopeA")) pasan++;
+            Si("T9: de 12 ordenes seguidas de un telefono pasan 5 y las demas dan 429", pasan == 5);
+            Si("T9: otro telefono no sufre el tope del primero", RocolaOsTelefonoMando.Pasa("TopeB"));
+            // T12c: la pagina de enlazar solo con LA provisional vigente
+            string pv = RocolaOsTelefono.LlaveNueva(); RocolaOsTelefono.PonProvisionalDePrueba(pv, 100);
+            Si("T12c: ProvisionalEs acepta la vigente y rechaza otra bien formada", RocolaOsTelefono.ProvisionalEs(pv) && !RocolaOsTelefono.ProvisionalEs(RocolaOsTelefono.LlaveNueva()));
+            RocolaOsTelefono.AnulaProvisional();
+            Si("T12b: anulada, ni la vigente de antes vale", !RocolaOsTelefono.ProvisionalEs(pv));
+            // T4: la pagina deja de preguntar cuando el telefono ya no esta enlazado
+            string pg = RocolaOsTelefonoPagina.Principal();
+            Si("T4: la pagina para su reloj y su escucha al quedar sin enlace", pg.Contains("clearInterval(tim)") && pg.Contains("removeEventListener('visibilitychange',lee)") && pg.Contains("tim=setInterval(lee,2500)"));
             RocolaOsTelefono.BorraFallos();
             RocolaOsTelefono.QuitaTodos("la prueba (fin)");
             Si("al terminar no quedan telefonos y el archivo no guarda ninguno", RocolaOsTelefono.Cuantos == 0 && File.ReadAllText(RocolaOsTelefono.ArchivoRuta).Trim().Length == 0);
