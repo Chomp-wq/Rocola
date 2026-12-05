@@ -60,7 +60,7 @@ fi
 if [[ " $partes " == *" siguiente "* ]]; then
   echo "== siguiente (la app pasa a la siguiente de su cola: tambien suena, sin pausas ni NO PEDIDO)"
   d=$(datos casa-siguiente); T0=$(date +%s.%N)
-  abre casa-siguiente "$d" "7:67" "6:casa-enciende Telefono de prueba;22:copia" 23 USR1 ROCOLA_OS=$LISTA SOLOIST_FALSO_GUION="9:celular:spotify:track:f660d008aa;9.5:cola:spotify:track:f770d008bb;10:cola:spotify:track:f880d008cc" SOLOIST_FALSO_FIN=cola
+  abre casa-siguiente "$d" "7:67" "6:casa-enciende Telefono de prueba;27:copia" 28 USR1 ROCOLA_OS=$LISTA SOLOIST_FALSO_GUION="9:celular:spotify:track:f660d008aa;9.5:cola:spotify:track:f770d008bb;10:cola:spotify:track:f880d008cc" SOLOIST_FALSO_FIN=cola
   o="$W/casa-siguiente"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
   sed 's/^/   /' "$f" | head -12
   si "siguiente: sale con 0" test "$(cat $o/salio)" = 0
@@ -122,6 +122,33 @@ if [[ " $partes " == *" estadistica "* ]]; then
   si "estadistica: cobradas=0 devueltas=0" bash -c "[ '$(estado $o cobradas)' = 0 ] && [ '$(estado $o devueltas)' = 0 ]"
   si "estadistica: se apunto «casa: acabo»" contiene "$b" "casa: acabo spotify:track:f660d008aa"
   si "estadistica: el diario no cuenta pedidas (dia_pedidas=0 o sin dia)" bash -c "p='$(estado $o dia_pedidas)'; [ -z \"\$p\" ] || [ \"\$p\" = 0 ]"
+fi
+
+# ---------------------------------------------------------------- telefono: de punta a punta con la pagina del telefono de verdad (RocolaOs.Telefono*.cs): enlazar y encender por HTTP
+# (no va en las escenas de fabrica: bash prueba.sh PROGRAMA telefono)
+if [[ " $partes " == *" telefono "* ]]; then
+  echo "== telefono (el telefono enlazado enciende el interruptor por HTTP, como en Pruebas/RocolaOs/telefono: lo de la app suena sin creditos; apagarlo corta)"
+  d=$(datos casa-telefono); PT=${PUERTO:-18742}; B=http://127.0.0.1:$PT; o="$W/casa-telefono"; mkdir -p "$o"; rm -f "$o/prov.txt"
+  (
+    for i in $(seq 1 300); do [ -s "$o/prov.txt" ] && curl -s -o /dev/null --max-time 2 "$B/" && break; sleep 0.2; done
+    P=$(cat "$o/prov.txt" 2>/dev/null)
+    K=$(curl -s --max-time 8 -X POST "$B/e/$P/enlaza?nombre=Telefono%20de%20prueba" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("llave",""))')
+    echo "$K" > "$o/llave.txt"
+    sleep 3; curl -s --max-time 8 -X POST "$B/t/$K/api/spotify?on=1" > "$o/on.json"
+    sleep 12; curl -s --max-time 8 "$B/t/$K/api/estado" > "$o/estado-sonando.json"
+    sleep 14; curl -s --max-time 8 -X POST "$B/t/$K/api/spotify?on=0" > "$o/off.json"
+  ) &
+  T0=$(date +%s.%N)
+  abre casa-telefono "$d" "5:67,7:17+114,9.5:toca:UnicaSeccion:telefono" "46:copia" 48 USR1 ROCOLA_OS=1 SOLOIST_FALSO_GUION="14:celular:spotify:track:f660d050aa;41:celular:spotify:track:f770d050bb" ROCOLA_TELEFONO_PRUEBA=1 ROCOLA_TELEFONO_PUERTO=$PT ROCOLA_TELEFONO_IP=127.0.0.1 ROCOLA_TELEFONO_MAC=aa:bb:cc:dd:ee:ff ROCOLA_TELEFONO_PROV_ARCHIVO="$o/prov.txt" ROCOLA_RED_PRUEBA=0
+  wait
+  f="$o/frec.txt"; b="$d/rocola_spotify.txt"
+  sed 's/^/   /' "$f" | head -12
+  si "telefono: sale con 0" test "$(cat $o/salio)" = 0
+  si "telefono: el telefono enlazo (llave de 43 caracteres) y encendio el interruptor" bash -c "[ \$(wc -c < '$o/llave.txt') -ge 44 ] && grep -q '\"encendida\":true' '$o/on.json'"
+  si "telefono: lo de la app suena sin creditos (660: $(oye "$f" 660) s)" entre "$(oye "$f" 660)" 5 25
+  si "telefono: la pagina dice que suena la de la casa" bash -c "grep -qi 'casa' '$o/estado-sonando.json'"
+  si "telefono: el telefono lo apaga y la siguiente de la app ya no suena (770: $(oye "$f" 770) s)" bash -c "grep -q '\"encendida\":false' '$o/off.json' && awk 'BEGIN{exit !('$(oye "$f" 770)'<=0.1)}'"
+  si "telefono: los creditos intactos (4)" test "$(cred $d)" = 4
 fi
 
 # ---------------------------------------------------------------- capturas: lo que ve el cliente (la marquita y el letrerito), a 1024x768 y 1920x1080, con el cielo vivo (ROCOLA_OS=1)
