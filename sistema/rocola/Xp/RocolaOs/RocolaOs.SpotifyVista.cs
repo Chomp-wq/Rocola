@@ -65,9 +65,19 @@ namespace Rocola
         internal static long Ahora() { Func<long> r = RelojPrueba; return r != null ? r() : Environment.TickCount64; }
 
         // el estado de verdad: true = Spotify puede tocar y contestar
+        // (revision 51, S5) lo calculado se recuerda 250 ms: Disponible se pregunta por cada tarjeta del buscador en el hilo de la pantalla
+        private static long crudoMs = long.MinValue; private static bool crudoVal = true;
         internal static bool Crudo()
         {
             bool? f = DisponiblePrueba; if (f.HasValue) return f.Value;
+            long t = Environment.TickCount64;
+            if (t - Volatile.Read(ref crudoMs) < 250) return crudoVal;
+            bool v = CrudoCalcula();
+            crudoVal = v; Volatile.Write(ref crudoMs, t);
+            return v;
+        }
+        private static bool CrudoCalcula()
+        {
             // sin Rocola OS, con el modo apagado o SIN la llave de la API (la rocola sin Spotify configurado: no hay tarjetas de Spotify que apagar) no hay nada que avisar
             if (!RocolaOs.Activo || !RocolaOsSpotify.Encendido || !RocolaOsSpotifyCatalogoApi.HayLlave) return true;
             string motivo;
@@ -206,7 +216,14 @@ namespace Rocola
     {
         // lo que sono de verdad (el primer sonido de cada cancion de Spotify: lo apunta su fuente, desde el hilo del sonido)
         private static readonly ConcurrentDictionary<string, long> sonaron = new ConcurrentDictionary<string, long>(StringComparer.Ordinal);
-        internal static void PrimerSonido(string uri) { if (uri != null) { if (sonaron.Count > 32) sonaron.Clear(); sonaron[uri] = Environment.TickCount64; } }
+        internal static void PrimerSonido(string uri) { if (uri != null) { if (sonaron.Count > 32 && !sonaron.ContainsKey(uri)) ExpulsaLaMasVieja(); sonaron[uri] = Environment.TickCount64; } }
+        // (revision 51, S6) al pasar de 32 se va la mas vieja, no todas: antes el Clear() borraba tambien la que suena y «Cargando» volvia a salir
+        private static void ExpulsaLaMasVieja()
+        {
+            string vieja = null; long t = long.MaxValue;
+            foreach (KeyValuePair<string, long> kv in sonaron) if (kv.Value < t) { t = kv.Value; vieja = kv.Key; }
+            long x; if (vieja != null) sonaron.TryRemove(vieja, out x);
+        }
         internal static bool Sono(string uri) { return uri != null && sonaron.ContainsKey(uri); }
         internal static void Olvida(string uri) { long x; if (uri != null) sonaron.TryRemove(uri, out x); }
     }
