@@ -453,11 +453,13 @@ PY
     armadas_quieto=$(grep -cE "pared_generos\] letra $L:" "$d/rocola_os_bitacora.txt")
     apifalsa ${e}toca "$MS"; d=$(datos ${e}toca encendido)
     SIN_PAQUETE=1 abre ${e}toca "$d" "$BASE,$(veces 9 25 39 2.0),$(veces 10 25 37 2.0)" 60 ROCOLA_OS=1 ROCOLA_PARED_RELLENO=500; espera ${e}toca
-    armadas_toca=$(grep -cE "pared_generos\] letra $L:" "$d/rocola_os_bitacora.txt")
-    echo "   la letra $L se armo: quieto $armadas_quieto veces, tocando $armadas_toca veces"
+    # (revision 51) solo las de DESPUES de empezar a tocar (los 9 s desde que arranca): al arrancar, antes de tocar, la letra puede armarse una vez de mas
+    # (la ligera, «sin leer el catalogo», si el armado entero aun no llego: depende de lo que tarde) y eso no es rearmar bajo los dedos
+    armadas_toca=$(awk -v L="$L" 'function seg(s, a) { split(s, a, ":"); return a[1] * 3600 + a[2] * 60 + a[3] } t0 == "" && /\[andamio\] arranca/ { t0 = seg($2) } t0 != "" && index($0, "pared_generos] letra " L ":") && seg($2) - t0 >= 9 { n++ } END { print n + 0 }' "$d/rocola_os_bitacora.txt")
+    echo "   la letra $L se armo: quieto $armadas_quieto veces, tocando (desde los 9 s) $armadas_toca veces"
     si "eligiendo: sale con 0 (las dos vueltas)" bash -c "[ '$(cat $W/${e}quieto/salio)' = 0 ] && [ '$(cat $W/${e}toca/salio)' = 0 ]"
     si "eligiendo: sin nadie, la letra de salida se rearma mientras llegan portadas ($armadas_quieto veces, al menos 3)" test "$armadas_quieto" -ge 3
-    si "eligiendo: con alguien eligiendo no se rearma por portadas ($armadas_toca veces, como mucho 2: la de antes de tocar y una)" test "$armadas_toca" -le 2 ;;
+    si "eligiendo: con alguien eligiendo no se rearma por portadas (desde que se toca, $armadas_toca veces, como mucho 1)" test "$armadas_toca" -le 1 ;;
   rechazado)
     # (2-12-2026, P2) UN CATALOGO RECHAZADO SE BAJA UNA VEZ: la publicacion trae un .tsv.gz que NO es un gzip (pero su .txt dice su sha256 de verdad: la
     # comprobacion de tamano y sha pasa y Abre lo rechaza). Con la vuelta en 3 s (ROCOLA_PARED_VUELTA_S; de fabrica 1 hora) el .txt se mira varias
