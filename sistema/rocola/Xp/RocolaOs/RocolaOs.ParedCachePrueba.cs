@@ -44,6 +44,16 @@ namespace Rocola
             Si("con el espacio propio y 3 GB libres: 300 MB", Form1.RocolaOsPgPortadas.TopeParaEspacio(true, 3 * GB, 0) == 300 * MB);
             Si("lo que ya ocupa la cache cuenta: 4,5 GB libres y 1,5 GB de cache = 2 GB", Form1.RocolaOsPgPortadas.TopeParaEspacio(true, 4 * GB + 512 * MB, 1536 * MB) == 2 * GB);
 
+            // ---- el punto de montaje (en Linux DriveInfo.Name no lo da)
+            string[] mon = { "/", "/proc", "/rocola/datos", "/rocola/disco", "/rocola/disco/rocola-os", "/run" };
+            Si("bajo /rocola/datos/grande: montaje /rocola/datos/", Form1.RocolaOsPgPortadas.MontajeDe("/rocola/datos/grande/catalogo/portadas", mon) == "/rocola/datos/");
+            Si("la carpeta bajo /rocola/datos/grande con los datos en /rocola/datos: propio", Form1.RocolaOsPgPortadas.MismoMontajePropio("/rocola/datos/grande/catalogo/portadas", "/rocola/datos/xp", mon));
+            Si("bajo /rocola/disco (el NTFS): no propio", !Form1.RocolaOsPgPortadas.MismoMontajePropio("/rocola/disco/rocola-os/catalogo/portadas", "/rocola/datos/xp", mon));
+            Si("/rocola/discos/x no se confunde con /rocola/disco", Form1.RocolaOsPgPortadas.MontajeDe("/rocola/discos/x", mon) == "/");
+            Si("el montaje mas largo gana (/rocola/disco/rocola-os)", Form1.RocolaOsPgPortadas.MontajeDe("/rocola/disco/rocola-os/ia", mon) == "/rocola/disco/rocola-os/");
+            Si("todo en la raiz (sin montaje propio): no propio", !Form1.RocolaOsPgPortadas.MismoMontajePropio("/a/b", "/a/c", new[] { "/" }));
+            Si("la propia carpeta del montaje cuenta", Form1.RocolaOsPgPortadas.MontajeDe("/rocola/datos", mon) == "/rocola/datos/");
+
             // ---- Recorta no borra las miniaturas de las portadas en uso
             string raiz = Path.Combine(Path.GetTempPath(), "rocola-pared-cache-" + Guid.NewGuid().ToString("N"));
             string mini = Path.Combine(raiz, "miniaturas"); Directory.CreateDirectory(mini);

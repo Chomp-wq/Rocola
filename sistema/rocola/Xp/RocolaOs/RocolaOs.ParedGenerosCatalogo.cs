@@ -751,26 +751,69 @@ namespace Rocola
                     return Volatile.Read(ref propioValor);
                 }
             }
+            // (revision 52, P2) EL PUNTO DE MONTAJE de una ruta: el mas largo de la lista (con «/» al final para no confundir /rocola/disco con /rocola/discos).
+            // En Linux DriveInfo.Name no lo da (devuelve la ruta que se le pasa), asi que se lee /proc/self/mounts. Funcion pura: recibe los puntos de montaje.
+            internal static string MontajeDe(string ruta, IEnumerable<string> montajes)
+            {
+                if (string.IsNullOrEmpty(ruta)) return null;
+                string r = ruta.TrimEnd('/') + "/", mejor = null;
+                foreach (string m in montajes)
+                {
+                    if (string.IsNullOrEmpty(m)) continue;
+                    string mm = m.TrimEnd('/') + "/";
+                    if (r.StartsWith(mm, StringComparison.Ordinal) && (mejor == null || mm.Length > mejor.Length)) mejor = mm;
+                }
+                return mejor;
+            }
+            // «propio»: la carpeta de las portadas y la de los datos estan en el MISMO montaje y ese no es la raiz (la raiz es la memoria del arranque)
+            internal static bool MismoMontajePropio(string carpetaPortadas, string carpetaDatos, IEnumerable<string> montajes)
+            {
+                string a = MontajeDe(carpetaPortadas, montajes), b = MontajeDe(carpetaDatos, montajes);
+                return a != null && a == b && a != "/";
+            }
+            private static List<string> LeeMontajes()
+            {
+                List<string> l = new List<string>();
+                try
+                {
+                    string f = Environment.GetEnvironmentVariable("ROCOLA_MOUNTS"); if (string.IsNullOrEmpty(f)) f = "/proc/self/mounts";
+                    foreach (string linea in File.ReadLines(f))
+                    {
+                        string[] c = linea.Split(' ');
+                        if (c.Length < 2) continue;
+                        l.Add(c[1].Replace("\\040", " ").Replace("\\011", "\t").Replace("\\134", "\\"));
+                    }
+                }
+                catch { }
+                return l;
+            }
+            private static string topeMotivo = "";
             private static void MideTope(long ahora)
             {
-                bool propio = false; long libre = 0;
+                bool propio = false; long libre = 0; string motivo;
                 try
                 {
                     string c = Volatile.Read(ref carpeta);
-                    if (c != null && RocolaOs.Activo && !DatosGrandes.Contenida)
-                    {
-                        long total;
-                        if (DatosGrandes.Ocupacion(out total, out libre) && total >= LibreMinimo)
-                        {
-                            string punto = new DriveInfo(Directory.Exists(c) ? c : Path.GetDirectoryName(c) ?? c).Name, datos = new DriveInfo(Form1.CarpetaDatos).Name;
-                            propio = string.Equals(punto, datos, StringComparison.Ordinal);
-                        }
-                    }
+                    long total;
+                    if (c == null) motivo = "sin carpeta";
+                    else if (!RocolaOs.Activo) motivo = "sin Rocola OS";
+                    else if (DatosGrandes.Contenida) motivo = "lo grande contenido (" + DatosGrandes.ContenidaMotivo + ")";
+                    else if (!DatosGrandes.Ocupacion(out total, out libre)) motivo = "no se pudo medir el espacio";
+                    else if (total < LibreMinimo) motivo = "el espacio de los datos mide menos de 4 GB";
+                    else if (!MismoMontajePropio(Path.GetFullPath(c), Path.GetFullPath(Form1.CarpetaDatos), LeeMontajes())) motivo = "la cache no esta en el mismo montaje que los datos (disco de la musica)";
+                    else { propio = true; motivo = "en el espacio propio, " + (libre / 1048576) + " MB libres"; }
                 }
-                catch { propio = false; }
+                catch (Exception ex) { propio = false; motivo = "error " + ex.GetType().Name; }
+                if (!propio) libre = 0;
+                long tope = TopeParaEspacio(propio, libre, BytesEnDisco);
                 Volatile.Write(ref propioValor, propio);
-                Interlocked.Exchange(ref topeValor, TopeParaEspacio(propio, libre, BytesEnDisco));
+                Interlocked.Exchange(ref topeValor, tope);
                 Interlocked.Exchange(ref topeMirado, ahora);
+                string nuevo = (tope / 1048576) + " MB: " + motivo;
+                string antes = Volatile.Read(ref topeMotivo);
+                // una vez, o cuando cambia el tope o el motivo (sin contar los MB libres, que cambian siempre)
+                string clave = (tope / 1048576 / 100) + "|" + (propio ? "propio" : motivo);
+                if (clave != antes) { Volatile.Write(ref topeMotivo, clave); try { RocolaOs.Apunta("pared_generos", "tope de la cache de portadas: " + nuevo); } catch { } }
             }
             internal static long TopeBytes
             {
