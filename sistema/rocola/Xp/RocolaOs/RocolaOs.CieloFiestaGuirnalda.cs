@@ -43,6 +43,8 @@ namespace Rocola
             colgCol = col;
             float pk = escap ? 1f : 0.84f, wk = W / 1024f;
             float pitch = (tipo == 1 ? 9f : 47f) * S * pk, sag = 46f * S * pk, bh = 54f * S * pk;
+            if (k == "halloween")   // (5-12-2026) las telaranas en las dos esquinas de arriba, como la maqueta
+            { float ra = kAlfa * Suave(lib) * vis * 0.8f, rr = 95f * S * pk; m.Telarana(0f, 0f, rr, 1f, ra); m.Telarana(W, 0f, rr, -1f, ra); }
             float y0 = -2f * S - (1f - vis) * (bh + sag + 14f * S);
             float a = kAlfa * Suave(lib) * vis;
             uint cuerda = RocolaOsFiestaMalla.Con(0xE8D8B8, 0.75f * a);
@@ -101,6 +103,7 @@ namespace Rocola
         }
 
         // ---- lo que cuelga de cada cuerda (un banderin o un objeto cada 47 px)
+        private static readonly uint[] floresPrim = { 0xF4F4F4u, 0xFFE15Au, 0xFFA0C8u, 0xAA78E6u };
         private static readonly uint[] palHal = { 0xFF8C1Eu, 0x8C3CC8u, 0xA0FF3Cu };
         private void Colgado(int tipo, string k, uint[] col, float x, float ys, int id, float al, float sw, float q)
         {
@@ -120,7 +123,13 @@ namespace Rocola
                 case 4: m.CorazonL(x, ys + 18f * q, (22f + 8f * Rnd(id, 4)) * q, c, 0.96f * al); break;
                 case 5: m.BanderitaCuerda(x, ys, 30f * q, 19f * q, 0x00A05A, 0xF4F4F4, 0xD8202E, 0.97f * al); break;
                 case 6:
-                    if (k == "primavera") { m.Jacaranda(x, ys + 12f * q, 13f * q, 0.96f * al); m.Hoja(x + 8f * q, ys + 6f * q, 7f * q, 0.7f, 0x3C9650, 0.9f * al); }
+                    if (k == "primavera")
+                    {
+                        // (5-12-2026, la maqueta) flores blancas, amarillas, rosas y moradas, la jacaranda cada tercera y mariposas monarca de vez en cuando
+                        if (id % 9 == 4) m.Mariposa(x, ys + 14f * q, 15f * q, 0.5f + 0.5f * (float)Math.Sin(tm * 6.0 + id), 0.97f * al);
+                        else if (id % 3 == 0) { m.Jacaranda(x, ys + 12f * q, 13f * q, 0.96f * al); m.Hoja(x + 8f * q, ys + 6f * q, 7f * q, 0.7f, 0x3C9650, 0.9f * al); }
+                        else { m.FlorPlana(x, ys + 12f * q, 12f * q, 5, Pal(floresPrim, id), (id & 1) == 0 ? 0xFFE066u : 0xFFFFFFu, (id % 5) * 0.6f, 0.96f * al); m.Hoja(x + 11f * q, ys + 6f * q, 7f * q, 0.5f, 0x3C9650, 0.9f * al); }
+                    }
                     else if (k == "madres" || k == "guadalupana") { m.RosaPlana(x, ys + 12f * q, 12f * q, c, (id % 5) * 0.6f, 0.96f * al); m.Hoja(x + 11f * q, ys + 6f * q, 7f * q, 0.5f, 0x3C9650, 0.9f * al); }
                     else { m.FlorPlana(x, ys + 12f * q, 12f * q, 5, c, 0xFFE066, (id % 5) * 0.6f, 0.96f * al); m.Hoja(x + 11f * q, ys + 6f * q, 7f * q, 0.5f, 0x3C9650, 0.9f * al); }
                     break;
@@ -139,7 +148,11 @@ namespace Rocola
                 case "maestro": m.Lapiz(x, py, 11f * q, 0xFFC83C, 0f, al); break;
                 case "santa_cruz": m.CruzFlores(x, py, 24f * q, al); break;
                 case "carnaval": m.Antifaz(x, py, 11f * q, Pal(col, id), al); break;
-                case "anio_nuevo": m.EstrellaOro(x, py, 8f * q, 0xFFC83C, al); break;
+                case "anio_nuevo":
+                    // (5-12-2026, la maqueta) estrellas doradas y globos plata y blancos
+                    if (((id >> 2) & 1) == 0) m.EstrellaOro(x, py, 8f * q, 0xFFC83C, al);
+                    else m.Globo(x, py, 16f * q, 21f * q, ((id >> 3) & 1) == 0 ? 0xD8DEE8u : 0xF4F4F4u, 0.96f * al, (float)(tm % 65536.0) * 1.3f + id, 0xFFFFFF);
+                    break;
                 default: m.Globo(x, py, 16f * q, 21f * q, Pal(col, id), 0.96f * al, (float)(tm % 65536.0) * 1.3f + id, 0xEFEFEF); break;
             }
         }

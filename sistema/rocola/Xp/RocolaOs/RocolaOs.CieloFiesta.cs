@@ -40,7 +40,13 @@ namespace Rocola
             RocolaOsCalendarioHoy h = f.Hoy;
             if (ReferenceEquals(h, hoyVisto)) return coloresVistos;
             List<uint> l = new List<uint>(8);
-            foreach (RocolaOsFiesta x in h.Fiestas) foreach (uint c in x.Colores) if (!l.Contains(c)) l.Add(c);
+            foreach (RocolaOsFiesta x in h.Fiestas) foreach (uint c0 in x.Colores)
+            {
+                // (5-12-2026) la aurora y la fugaz de la Navidad con el rojo y el verde de la maqueta: el rojo y el verde del pino, normalizados a su canal
+                // mas fuerte, salian salmon y menta (rosa y turquesa en la aurora); aqui van saturados
+                uint c = x.Clave == "navidad" ? (c0 == 0xFFE03C3Cu ? 0xFFFF2424u : (c0 == 0xFF22A05Au ? 0xFF2CE04Cu : c0)) : c0;
+                if (!l.Contains(c)) l.Add(c);
+            }
             coloresVistos = l.ToArray(); hoyVisto = h;
             return coloresVistos;
         }
@@ -60,6 +66,13 @@ namespace Rocola
             float objetivo = suena ? 0f : 1f, paso = (float)(dt / 4.0);
             if (pesoAurora < objetivo) pesoAurora = Math.Min(objetivo, pesoAurora + paso); else if (pesoAurora > objetivo) pesoAurora = Math.Max(objetivo, pesoAurora - paso);
             return pesoAurora;
+        }
+        internal static float NucleoBlanco()
+        {
+            RocolaOsCieloFoto f = RocolaOsCielo.Foto;
+            if (!AuroraActiva(f)) return 1f;
+            foreach (RocolaOsFiesta x in f.Hoy.Fiestas) if (x.Clave == "navidad") return 1f - 0.65f * PesoAurora();
+            return 1f;
         }
         internal static bool HayPropias(RocolaOsCieloFoto f) { return f != null && f.FI6 && f.Hoy.Propias.Length > 0; }
 

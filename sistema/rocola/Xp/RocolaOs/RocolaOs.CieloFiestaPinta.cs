@@ -77,6 +77,13 @@ namespace Rocola
 
         private void Item(RocolaOsFiesta fi, int i, int n, float x, float yb, float s, float sB, float t, float calma, float noche, float lib, float paso, RocolaOsCieloEscena e)
         {
+            // 5-12-2026 (revision contra la maqueta): la fila del horizonte de estas fechas salia mas chica y tenue que la maqueta (no era la regla 3 ni la
+            // calma: solo la escala); en el escaparate y el reposo crece un 45 % (la pared, 19 px, no: arriba van los titulos)
+            switch (fi.Clave)
+            {
+                case "anio_nuevo": case "reyes": case "padre": case "amor": case "madres": case "guadalupana": case "mujer": case "nino": case "maestro":
+                case "santa_cruz": case "carnaval": case "primavera": case "halloween": case "santa_cecilia": s *= 1f + 0.45f * lib; break;
+            }
             float ph = RocolaOsCieloFiestas.Rnd(i, 3) * 6.2832f;
             float tw = 1f - (1f - (0.78f + 0.22f * (float)Math.Sin(t * 2.3f + ph))) * calma;   // titileo (menos con la calma)
             switch (fi.Clave)
@@ -156,7 +163,7 @@ namespace Rocola
                 case "reyes":
                 case "padre":
                     {
-                        float ti = 0.5f + 0.5f * (float)Math.Sin(t * (1.8f + RocolaOsCieloFiestas.Rnd(i, 5)) + ph); ti *= ti;
+                        float ti = 0.5f + 0.5f * (float)Math.Sin(t * (1.8f + RocolaOsCieloFiestas.Rnd(i, 5)) + ph); ti = 0.35f + 0.65f * ti * ti;
                         float R = (2.1f + 1.7f * RocolaOsCieloFiestas.Rnd(i, 6)) * s, cy = yb - 6.5f * s - (RocolaOsCieloFiestas.Rnd(i, 8) - 0.3f) * 2.5f * s;
                         uint c = Col(fi, i);
                         m.Chispa(x, cy, R * (0.8f + 0.5f * ti), RocolaOsFiestaMalla.Con(RocolaOsFiestaMalla.Mezcla(c, 0xFFFFFF, 0.35f), 0.55f + 0.45f * ti), t * 0.2f + i);
