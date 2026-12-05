@@ -42,7 +42,7 @@ namespace Rocola
             try
             {
                 Form1.UnicaSeccion[] secs = v.Secs;
-                Si("hay " + secs.Length + " secciones en la columna: " + string.Join(", ", Array.ConvertAll(secs, s => s.Nombre + (s.Falta ? " (falta)" : ""))), secs.Length == 9);   // (4-12-2026: con «Actualizaciones»)
+                Si("hay " + secs.Length + " secciones en la columna: " + string.Join(", ", Array.ConvertAll(secs, s => s.Nombre + (s.Falta ? " (falta)" : ""))), secs.Length == 10);   // (4-12-2026: con «Actualizaciones» y «Teléfono»)
                 Si("las luces de estado dicen algo: " + string.Join(" | ", v.LucesTexto), v.LucesTexto.Count == 4 && v.LucesTexto.TrueForAll(t => !string.IsNullOrEmpty(t)));
                 string cfg = null;
                 try { cfg = f.UnicaTextoConfig(); } catch (Exception ex) { Aviso("no se pudo armar el texto de rocola_config.txt (" + ex.GetType().Name + "): las claves de XP no se comprueban"); }

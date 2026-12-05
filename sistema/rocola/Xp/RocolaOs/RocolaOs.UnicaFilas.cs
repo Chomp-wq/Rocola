@@ -386,7 +386,7 @@ namespace Rocola
             {
                 string t = Ahora(); visto = t;
                 if (r.Text != t) r.Text = t;
-                if (luz != null) { UnicaLuz l = UnicaLuz.Ninguna; try { l = Luz(); } catch { } luz.Luz = l; r.ForeColor = l == UnicaLuz.Aviso ? U.CAviso : U.CCorrido; }
+                if (luz != null) { UnicaLuz l = UnicaLuz.Ninguna; try { l = Luz(); } catch { } luz.Luz = l; r.ForeColor = l == UnicaLuz.Mal ? Color.FromArgb(255, 132, 124) : l == UnicaLuz.Aviso ? U.CAviso : U.CCorrido; }
             }
             internal override int AltoPara(int w) { ancho = w; alto = OcultaVista ? 0 : Math.Max(16, AltoTexto(visto ?? Ahora(), U.FDes, w - Sangria)); return alto; }
             internal override void Esconde(bool si) { OcultaVista = si; if (r != null) r.Visible = !si; if (luz != null) ((IPieza)luz).Caja.Visible = !si; }

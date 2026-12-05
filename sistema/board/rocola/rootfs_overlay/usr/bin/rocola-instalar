@@ -267,7 +267,7 @@ if [ ! -f "$D/datos.img" ]; then
 				[ -f "$f" ] && grep -q "/rocola/discos/$PART/" "$f" && sed -i "s|/rocola/discos/$PART/|/rocola/disco/|g" "$f"
 			done
 			# (30-11-2026, revision) las llaves copiadas, solo para su dueno
-			chmod 600 /tmp/rocola-datos/rocola_github.txt /tmp/rocola-datos/rocola_buzon.txt /tmp/rocola-datos/rocola_genius.txt 2>/dev/null
+			chmod 600 /tmp/rocola-datos/rocola_github.txt /tmp/rocola-datos/rocola_genius.txt 2>/dev/null
 			# la prueba de sonido y grafica se vuelve a hacer en la rocola (la de la memoria pudo ser en otro equipo)
 			rm -f /tmp/rocola-datos/prueba_hecha
 		fi

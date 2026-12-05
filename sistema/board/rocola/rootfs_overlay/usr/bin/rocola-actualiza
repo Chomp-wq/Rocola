@@ -1,7 +1,6 @@
 #!/bin/sh
-# LA ROCOLA SE ACTUALIZA SOLA DESDE GITHUB (peticion del dueno del 1-11-2026). Lo llama S99rocola al minuto de prender, cada hora y al
-# momento si se pide desde casa (la orden buscar_actualizacion del buzon: /run/rocola-buscar-ya; entonces ROCOLA_PEDIDA=1 y busca aunque
-# «Actualizarse sola» este apagado). (El boton «Buscar actualizacion ahora» de Ctrl+F3 era de rocola-consola: vuelve en la fase 11.)
+# LA ROCOLA SE ACTUALIZA SOLA DESDE GITHUB (peticion del dueno del 1-11-2026). Lo llama S99rocola al minuto de prender y cada hora; y la
+# seccion «Actualizaciones» de Ctrl+F3 con «mirar», «bajar» y «detener» (el aviso /run/rocola-buscar-ya del buzon se quito el 4-12-2026).
 #
 #  1. LA LLAVE: rocola_github.txt (una llave de solo lectura del repositorio) en una memoria USB conectada, o en la carpeta de la rocola
 #     de XP, se copia a /rocola/datos/rocola_github.txt. Sin llave se pregunta sin ella (el repositorio es publico).
@@ -16,9 +15,9 @@
 #     huecos: escribir en el no cambia el NTFS) y se pone en arranque.cfg con \rocola-os\probando; queda el aviso
 #     /run/rocola-reinicio-sistema (una linea: el numero del sistema nuevo; 2-12-2026), que rocola-xp mira: con la rocola LIBRE media hora
 #     seguida y entre las 4 y las 9 de la manana se reinicia sola para instalarlo (RocolaOs.ActualizaMadrugada.cs; una sola vez por
-#     sistema); si no, entra al siguiente encendido (o con «reiniciar el equipo ya» desde casa). El initramfs vuelve a la anterior si la nueva no se confirma (S99rocola: que
+#     sistema); si no, entra al siguiente encendido (o con «Reiniciar ahora» de Ctrl+F3 -> Actualizaciones). El initramfs vuelve a la anterior si la nueva no se confirma (S99rocola: que
 #     rocola-xp aguante 2 minutos seguidos en pie).
-# Lo que dice: /run/rocola-actualiza.txt (una frase; el estado del buzon la sube), la bitacora /rocola/datos/rocola_actualizaciones.txt y, desde
+# Lo que dice: /run/rocola-actualiza.txt (una frase), la bitacora /rocola/datos/rocola_actualizaciones.txt y, desde
 # el 4-12-2026, EL ESTADO PARA LA SECCION «ACTUALIZACIONES» de Ctrl+F3 (/run/rocola-actualiza-estado, claves=valor, escrito de una pieza: a un
 # temporal y mv):
 #   fase    mirando | al_dia | hay_nueva | bajando | comprobando | preparando | lista | probando | detenido | espera | sin_disco | error
@@ -70,6 +69,13 @@ escribe_estado() {
 }
 # un fallo: la fase «error», lo que dice la seccion (en palabras sencillas) y lo de siempre
 falla() { FASE=error; ERROR=$1; estado "$2"; escribe_estado; }
+# (5-12-2026) el espacio de Rocola OS: lo aprendido montado aparte (datos.img por loop) de 4 GB o mas (initramfs/init). ROCOLA_ESPACIO=1|0: pruebas
+espacio_propio() {
+	case "$ROCOLA_ESPACIO" in 1) return 0 ;; 0) return 1 ;; esac
+	awk -v m="$DATOS" '$2 == m {print $1}' /proc/mounts 2>/dev/null | grep -q '^/dev/loop' || return 1
+	_t=$(df -Pk "$DATOS" 2>/dev/null | awk 'NR == 2 {print $2}')
+	[ "${_t:-0}" -ge 4000000 ] 2>/dev/null
+}
 apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; }
 # una sola a la vez (7-11-2026: un cerrojo de mas de 2 horas es de una busqueda que se mato a la fuerza: se quita; si no, ya no se buscaba
 # hasta reiniciar)
@@ -123,14 +129,14 @@ LLAVE=$(cat "$DATOS/rocola_github.txt" 2>/dev/null)
 # se dice que falta. Con llave, como siempre.
 AUT=; [ -n "$LLAVE" ] && AUT="Authorization: Bearer $LLAVE"
 # «Actualizarse sola» apagado (actualizar_solo=0, en rocola_os.txt de los datos de rocola-xp, que escribe su mando de Ctrl+F3 -> Actualizaciones, o en el rocola_config.txt de antes) y no pedida a
-# mano (ni «mirar» ni «bajar» ni desde casa): SIGUE MIRANDO si hay una nueva (para decirlo en la seccion) pero no la baja sola.
+# mano (ni «mirar» ni «bajar»): SIGUE MIRANDO si hay una nueva (para decirlo en la seccion) pero no la baja sola.
 # La clave vive en rocola_os.txt de los datos de rocola-xp (su mando de Ctrl+F3 la escribe alli: XP reescribe rocola_config.txt entero y la borraria);
 # si no esta, vale la de antes: rocola_config.txt de /rocola/datos (la de rocola-consola, que el dueno pudo dejar en 0).
 solo=$(sed -n 's/^actualizar_solo=//p' "$XPD/rocola_os.txt" 2>/dev/null | tail -1)
 [ -n "$solo" ] || solo=$(sed -n 's/^actualizar_solo=//p' "$DATOS/rocola_config.txt" 2>/dev/null | tail -1)
 BAJAR=1
 if [ "$MODO" = mirar ]; then BAJAR=
-elif [ "$MODO" = auto ] && [ -z "$ROCOLA_PEDIDA" ] && [ "$solo" = 0 ]; then BAJAR=; SOLO_APAGADO=1
+elif [ "$MODO" = auto ] && [ "$solo" = 0 ]; then BAJAR=; SOLO_APAGADO=1
 fi
 
 
@@ -207,7 +213,7 @@ if [ -f "$OS/arranque.cfg" ]; then
 	elif [ -n "$n" ] && [ "$n" -gt "$sis" ]; then
 		FASE=hay_nueva; MENSAJE="Hay un sistema nuevo: el $n."
 		libre=$(df -k "$OS" | awk 'NR==2 {print $4}'); ocupa=$(du -sk "$OS/$otro" 2>/dev/null | awk '{print $1}')
-		if [ -n "$BAJAR" ] && [ -z "$ROCOLA_PEDIDA" ] && [ "$MODO" = auto ] && [ "$(cat "$DETENIDA" 2>/dev/null)" = "$n" ]; then BAJAR=; fi   # (la detuvo el dueno: sola no)
+		if [ -n "$BAJAR" ] && [ "$MODO" = auto ] && [ "$(cat "$DETENIDA" 2>/dev/null)" = "$n" ]; then BAJAR=; fi   # (la detuvo el dueno: sola no)
 		if [ $(( ${libre:-0} + ${ocupa:-0} )) -lt 1400000 ]; then
 			dice="$dice; sistema $n: no hay sitio en el disco (hacen falta 1,4 GB)"
 			falla "No hay sitio en el disco para el sistema $n: hacen falta 1,4 GB libres." "$dice"
@@ -216,7 +222,11 @@ if [ -f "$OS/arranque.cfg" ]; then
 			else dice="$dice; sistema $n nuevo (sin bajar)"; fi
 		else
 			estado "bajando el sistema $n..."
-			B=$OS/$otro/descarga; rm -rf "$B"; mkdir -p "$B"
+			# (5-12-2026) con el espacio de Rocola OS (datos.img de 4 GB o mas: initramfs/init) se baja y se comprueba DENTRO de el; en el
+			# disco de la musica solo se escribe al final, unos segundos, y enseguida sync (asi un apagon a media descarga ya no lo deja
+			# marcado «sin revisar»: ntfs3 lo marca mientras crea o agranda archivos y lo limpia con el sync)
+			if espacio_propio; then B=$DATOS/grande/descarga-sistema; else B=$OS/$otro/descarga; fi
+			rm -rf "$B"; mkdir -p "$B"
 			FASE=bajando; MENSAJE="Bajando el sistema $n…"; ULTIMA=$n; HECHO=0; BYTES=0
 			TODO=0; for a in sistema.img.gz bzImage initrd.gz sha256.txt; do TODO=$((TODO + $(tamano "sistema-$n" $a))); done
 			escribe_estado
@@ -230,7 +240,7 @@ if [ -f "$OS/arranque.cfg" ]; then
 			done
 			if [ "$ret" = 2 ]; then
 				# lo paro el dueno: se borra lo bajado a medias y NADA mas (la version no queda como mala: sistema-malas no se toca)
-				rm -rf "$B"; rm -f "$DET"; echo "$n" > "$DETENIDA"
+				rm -rf "$B"; sync; rm -f "$DET"; echo "$n" > "$DETENIDA"
 				apunta "Descarga del sistema $n detenida a mano: no se marca como mala"
 				dice="$dice; descarga del sistema $n detenida"
 				FASE=detenido; MENSAJE="Descarga detenida. Se puede volver a empezar cuando quieras."; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0
@@ -270,17 +280,17 @@ if [ -f "$OS/arranque.cfg" ]; then
 					# (2-12-2026) con el numero del sistema nuevo dentro: rocola-xp solo se reinicia UNA vez por cada sistema pendiente (si tras
 					# reiniciar sigue pendiente el mismo, algo fallo y no se vuelve a intentar sola)
 					echo "$n" > "$RUN/rocola-reinicio-sistema"
-					printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"
-					apunta "Bajado el sistema $n: entra al siguiente encendido (o con «reiniciar el equipo ya» desde casa)"
+					printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"; sync
+					apunta "Bajado el sistema $n: entra al siguiente encendido (o con «Reiniciar ahora» de Ctrl+F3)"
 					dice="$dice; sistema $n listo (entra al siguiente encendido)"
 					FASE=lista; MENSAJE="El sistema $n está listo: entra al reiniciar."; ARCHIVO=; BYTES=0; TOTAL=0
 				else
-					rm -f "$OS/$otro/sistema.img.nuevo"; rm -rf "$B"
+					rm -f "$OS/$otro/sistema.img.nuevo"; rm -rf "$B"; sync
 					dice="$dice; no se pudo preparar el sistema $n (¿sitio en el disco?)"
 					falla "No se pudo preparar el sistema $n: ¿se llenó el disco?" "$dice"
 				fi
 			else
-				rm -rf "$B"
+				rm -rf "$B"; sync
 				dice="$dice; no se pudo bajar el sistema $n (se reintenta en una hora)"
 				if [ -n "$ok" ]; then falla "Lo bajado no es el sistema $n completo (no cuadran las sumas): se vuelve a intentar." "$dice"
 				else falla "No se pudo bajar el sistema $n: se cortó la conexión o GitHub no lo dio." "$dice"; fi

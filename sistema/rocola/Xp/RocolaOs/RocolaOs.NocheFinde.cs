@@ -64,7 +64,7 @@ namespace Rocola
 #pragma warning restore CA2255
         internal static void RocolaOsRegistraNocheHorarios()
         {
-            // las claves del otro horario (la ventana unica las pone en Sonido; la orden «ajuste» del buzon tambien). Se releen cada minuto o ya al tocarlas la ventana
+            // las claves del otro horario (la ventana unica las pone en Sonido). Se releen cada minuto o ya al tocarlas la ventana
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = "noche-horarios", Que = "el otro horario del modo noche las noches de viernes y sabado (noche_finde=1)", DeFabrica = true, Siempre = true,
@@ -75,7 +75,7 @@ namespace Rocola
                     RocolaOsClave.Entero(RocolaOsNocheHorario.ClaveDesdeMin, RocolaOsNocheHorario.DesdeMinFabrica, 0, 59, true, "los minutos a los que empieza la noche de viernes y sabado (0 o 30 los pone la ventana)"),
                     RocolaOsClave.Entero(RocolaOsNocheHorario.ClaveMadrugada, RocolaOsNocheHorario.MadrugadaFabrica, 0, 23, true, "la hora desde la que es madrugada en viernes y sabado (de las 22 a las 6)"),
                 },
-                AlCambiar = delegate (Form1 f, string clave) { RocolaOsNocheCfgOlvida(); f.nocheMirada = 0; },   // la orden «ajuste» del buzon: vale ya, sin esperar el minuto
+                AlCambiar = delegate (Form1 f, string clave) { RocolaOsNocheCfgOlvida(); f.nocheMirada = 0; },   // vale ya, sin esperar el minuto
             });
             RocolaOsOrdenes.Si("--prueba-noche-finde", RocolaOsNocheFindePrueba.Corre);
         }

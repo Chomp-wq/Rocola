@@ -1,0 +1,128 @@
+#!/bin/bash
+# LA PRUEBA DEL TELEFONO DEL DUENO (encargo TE de sistema-49, 4-12-2026; RocolaOs.Telefono*.cs, RocolaOs.Qr.cs, RocolaOs.UnicaTelefono.cs). Datos INVENTADOS, la rocola fuera
+# de pantalla (llvmpipe), sin sonido y sin red de verdad; el «telefono» es curl contra 127.0.0.1 (ROCOLA_TELEFONO_PRUEBA=1 deja entrar el bucle local; en la rocola
+# real solo entran las redes privadas). Nada de esto es el A4 ni un telefono ni un router.
+#   bash prueba.sh PROGRAMA [escenas]       PROGRAMA: carpeta con rocola-xp.dll (JIT) o aot:CARPETA
+#   escenas: orden (la orden --prueba-telefono y el QR leido con OpenCV si esta)
+#            web (enlazar, pagina, estado, interruptor, volumen, modo noche, zip, llaves en disco)
+#            seguridad (sin llave, llave mala, provisional inventada, 10 fallos y el cierre de la puerta, la ruta no se apunta)
+#            caps (capturas de la seccion)
+#   W, DATOS0, CAPTURAS (donde se copian las capturas), PUERTO
+export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
+export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
+set -u
+prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
+escenas="${*:-orden web seguridad caps}"
+W=${W:-/root/rocola-trabajo/obra49-TE/w/telefono}
+DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
+CAPTURAS=${CAPTURAS:-}
+PUERTO=${PUERTO:-18741}
+if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
+rm -rf "$W"; mkdir -p "$W"
+bien=0; mal=0
+si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
+datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/; echo "$d"; }
+guarda_captura() { [ -n "$CAPTURAS" ] && [ -f "$1" ] && { mkdir -p "$CAPTURAS"; cp "$1" "$CAPTURAS/$2"; }; return 0; }
+F3=17+114
+PID=0
+# la rocola de la escena NOMBRE con la seccion «Teléfono» abierta; la provisional (lo que lleva el QR) queda en $W/NOMBRE/prov.txt; sale sola tras la ultima captura
+arranca() {   # arranca NOMBRE DATOS SEGUNDO_DE_SALIDA [VAR=valor ...]
+  local n="$1" d="$2" seg="$3"; shift 3
+  local o="$W/$n"; rm -rf "$o"; mkdir -p "$o/run"
+  ( cd "$d" && exec env -u ROCOLA_OS -u ROCOLA_PANTALLA ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_OS=1 ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=null ROCOLA_RED_PRUEBA=0 \
+      ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 \
+      ROCOLA_TELEFONO_PRUEBA=1 ROCOLA_TELEFONO_PUERTO=$PUERTO ROCOLA_TELEFONO_IP=127.0.0.1 ROCOLA_TELEFONO_MAC=aa:bb:cc:dd:ee:ff ROCOLA_TELEFONO_PROV_ARCHIVO="$o/prov.txt" \
+      ROCOLA_PULSA="7.0:$F3,9.5:toca:UnicaSeccion:telefono" ROCOLA_CAPTURA="12.0:$o/seccion.png,$seg:$o/fin.png" ROCOLA_CAPTURA_SALE=1 \
+      "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
+  PID=$!
+}
+espera_puerto() { local i; for i in $(seq 1 250); do curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PUERTO/" 2>/dev/null && return 0; kill -0 $PID 2>/dev/null || return 1; sleep 0.2; done; return 1; }
+espera_prov() { local i; for i in $(seq 1 150); do [ -s "$W/$1/prov.txt" ] && return 0; sleep 0.2; done; return 1; }
+H() { curl -s --max-time 8 "$@"; }
+codigo() { curl -s -o /dev/null -w '%{http_code}' --max-time 8 "$@"; }
+J() { python3 -c 'import sys,json; d=json.load(sys.stdin); print(eval(sys.argv[1], {"d": d}))' "$1" 2>/dev/null; }
+jvalido() { python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$1" 2>/dev/null; }
+
+# ====================================================================================================================================
+if [[ " $escenas " == *" orden "* ]]; then
+  echo "== orden (--prueba-telefono; el QR de la prueba se lee de vuelta con OpenCV si esta)"
+  d=$(datos orden); mkdir -p "$W/orden/run"
+  ( cd "$d" && env ROCOLA_OS=1 ROCOLA_DATOS="$d" ROCOLA_RUN="$W/orden/run" ROCOLA_PANTALLA=fuera:64x64 ROCOLA_TELEFONO_QR="$W/orden/qr.txt" "${RX[@]}" --prueba-telefono > "$W/orden/salida.txt" 2>&1 ); echo $? > "$W/orden/salio"
+  si "orden: --prueba-telefono sin un solo MAL" bash -c "! grep -q '^MAL' '$W/orden/salida.txt' && grep -qE '^[0-9]+ bien y 0 mal' '$W/orden/salida.txt'"
+  si "orden: --prueba-telefono acaba con 0" test "$(cat "$W/orden/salio")" = 0
+  if python3 -c 'import cv2, numpy' 2>/dev/null; then
+    r=$(python3 -I "$(dirname "$0")/lee_qr.py" "$W/orden/qr.txt")
+    echo "  (OpenCV leyo: $r)"
+    si "orden: OpenCV, un lector que no es el nuestro, lee de vuelta los QR de la prueba (ninguno mal y al menos 3)" bash -c "set -- $r; [ \"\$2\" = 0 ] && [ \"\$1\" -ge 3 ]"
+  else echo "  (sin OpenCV: no se comprueba el QR con un lector externo)"; fi
+fi
+
+# ====================================================================================================================================
+if [[ " $escenas " == *" web "* ]]; then
+  echo "== web (el telefono es curl: enlazar, la pagina, el estado, el interruptor, el volumen, el modo noche, el zip)"
+  d=$(datos web); arranca web "$d" 80
+  if espera_puerto && espera_prov web; then
+    B=http://127.0.0.1:$PUERTO; P=$(cat "$W/web/prov.txt"); o=$W/web
+    si "web: la pagina de enlace /e/PROVISIONAL/ se sirve (200)" test "$(codigo "$B/e/$P/")" = 200
+    H -X POST "$B/e/$P/enlaza?nombre=Telefono%20del%20dueno" > "$o/enlaza.json"
+    K=$(J 'd.get("llave","")' < "$o/enlaza.json")
+    si "web: enlazar da una llave definitiva de 43 caracteres" test "${#K}" = 43
+    si "web: la provisional ya no sirve (un solo uso)" test "$(codigo -X POST "$B/e/$P/enlaza?nombre=otro")" = 401
+    T=$B/t/$K
+    si "web: /t/LLAVE (sin barra) lleva a /t/LLAVE/" test "$(codigo "$T")" = 301
+    si "web: la pagina del telefono (200), su manifiesto y su icono" bash -c "[ \$(curl -s -o /dev/null -w %{http_code} $T/) = 200 ] && [ \$(curl -s -o /dev/null -w %{http_code} $T/manifest.webmanifest) = 200 ] && [ \$(curl -s -o /dev/null -w %{http_code} $T/icono-192.png) = 200 ]"
+    H -D "$o/cab.txt" -o "$o/pagina.html" "$T/"
+    si "web: la pagina no se guarda en cache y lleva su politica de contenido" bash -c "grep -qi 'cache-control: .*no-store' '$o/cab.txt' && grep -qi 'content-security-policy' '$o/cab.txt'"
+    H "$T/icono-192.png" -o "$o/icono.png"
+    si "web: el icono es un PNG de verdad de 192 x 192" bash -c "file '$o/icono.png' | grep -q 'PNG image data, 192 x 192'"
+    H "$T/api/estado" > "$o/estado0.json"
+    si "web: el estado es JSON valido" jvalido "$o/estado0.json"
+    si "web: el interruptor de la musica de casa parte APAGADO" test "$(J 'd["spotify"]["encendida"]' < "$o/estado0.json")" = False
+    H -X POST "$T/api/spotify?on=1" > "$o/casa1.json"
+    si "web: el telefono enciende «Música desde la app de Spotify» y el estado lo dice (o dice que Spotify no esta activo: 409)" bash -c "grep -q '\"encendida\":true' '$o/casa1.json' || grep -qi 'no está activo' '$o/casa1.json'"
+    H -X POST "$T/api/spotify?on=0" > "$o/casa2.json"
+    si "web: el telefono la apaga" bash -c "grep -q '\"encendida\":false' '$o/casa2.json'"
+    H -X POST "$T/api/volumen?pct=55" > "$o/vol.json"
+    si "web: el volumen al 55 % responde y el estado lo dice" bash -c "grep -q '\"pct\":55' '$o/vol.json'"
+    H -X POST "$T/api/noche/probar" > "$o/noche.json"
+    si "web: probar el modo noche responde JSON" jvalido "$o/noche.json"
+    H -X POST "$T/api/noche/probar" > /dev/null
+    H -X POST "$T/api/bitacora/preparar" > "$o/prep.json"; sleep 5
+    H "$T/api/estado" > "$o/estado1.json"
+    H -o "$o/bitacora.zip" "$T/descarga/bitacora.zip"
+    si "web: la bitacora sale en un .zip valido con varios archivos" bash -c "python3 -c 'import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;assert len(z.namelist())>2' '$o/bitacora.zip'"
+    si "web: en el .zip no hay ninguna llave (ni la del telefono ni archivos de llave)" bash -c "! unzip -p '$o/bitacora.zip' 2>/dev/null | grep -qF '$K' && ! unzip -l '$o/bitacora.zip' | grep -qiE 'telefonos_llave|github|genius|buzon'"
+    si "web: el estado lista el telefono enlazado" bash -c "grep -q 'Telefono del dueno' '$o/estado1.json'"
+    si "web: el archivo de llaves es 0600 y no trae la llave (solo su hash)" bash -c "f='$d/rocola_telefonos_llave.txt'; [ \$(stat -c %a \$f) = 600 ] && ! grep -qF '$K' \$f"
+    si "web: la bitacora de Rocola OS apunta al telefono por su nombre y NO lleva la llave ni la ruta" bash -c "grep -q 'Telefono del dueno' '$d/rocola_os_bitacora.txt' && ! grep -qF '$K' '$d/rocola_os_bitacora.txt' && ! grep -qE '/t/|/e/' '$d/rocola_os_bitacora.txt'"
+    si "web: una llave con un caracter cambiado da 401" test "$(codigo "$B/t/${K%?}$([ "${K: -1}" = A ] && echo B || echo A)/api/estado")" = 401
+  else echo "MAL   web: la rocola no abrio el puerto o no dio la provisional"; mal=$((mal + 1)); fi
+  wait $PID 2>/dev/null
+  si "web: sin FALLO en la bitacora ni errores de Rocola OS" bash -c "! grep -q FALLO '$d/rocola_os_bitacora.txt' && ! grep -q 'Rocola OS' '$d/rocola_error.txt' 2>/dev/null"
+  guarda_captura "$W/web/seccion.png" telefono-seccion-enlazado.png
+fi
+
+# ====================================================================================================================================
+if [[ " $escenas " == *" seguridad "* ]]; then
+  echo "== seguridad (sin llave, llave mala, 10 fallos cierran la puerta)"
+  d=$(datos seg); arranca seg "$d" 60
+  if espera_puerto; then
+    B=http://127.0.0.1:$PUERTO
+    si "seg: la raiz y /api/estado sin llave dan 404" bash -c "[ \$(curl -s -o /dev/null -w %{http_code} $B/) = 404 ] && [ \$(curl -s -o /dev/null -w %{http_code} $B/api/estado) = 404 ]"
+    si "seg: una llave inventada da 401" test "$(codigo "$B/t/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/api/estado")" = 401
+    si "seg: una provisional inventada no enlaza (401)" test "$(codigo -X POST "$B/e/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB/enlaza?nombre=x")" = 401
+    for i in $(seq 1 12); do curl -s -o /dev/null --max-time 5 "$B/t/CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC$i/api/estado"; done
+    si "seg: tras 10 fallos la puerta se cierra para esa direccion (429)" test "$(codigo "$B/t/DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD/api/estado")" = 429
+    si "seg: la bitacora no guarda ninguna ruta con llave" bash -c "! grep -qE '/t/|/e/' '$d/rocola_os_bitacora.txt'"
+  else echo "MAL   seg: no abrio el puerto"; mal=$((mal + 1)); fi
+  wait $PID 2>/dev/null
+fi
+
+# ====================================================================================================================================
+if [[ " $escenas " == *" caps "* ]]; then
+  echo "== caps (la seccion «Teléfono» con el QR y sin telefonos)"
+  d=$(datos caps); arranca caps "$d" 16; wait $PID 2>/dev/null
+  si "caps: la captura de la seccion existe" test -s "$W/caps/seccion.png"
+  guarda_captura "$W/caps/seccion.png" telefono-seccion-qr.png
+fi
+echo; echo "$bien bien y $mal mal"; [ $mal = 0 ]

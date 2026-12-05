@@ -78,6 +78,85 @@ namespace Rocola
             return Path.Combine(c ?? Form1.CarpetaDatos, nombre);
         }
 
+        // (5-12-2026, la 48.1) LO GRANDE, CONTENIDO. Con el disco de la rocola «sin revisar» (un apagon lo dejo marcado: /run/rocola-disco-revisar) el
+        // lanzador NO pone ROCOLA_IA_DATOS y lo grande cae en la carpeta de datos, que en la rocola es un ext4 de 512 MB (datos.img): el respaldo, las
+        // miniaturas, el catalogo de la pared y sus portadas lo llenaron al 100 % en el bar el 5-12-2026 y la rocola arranco sin creditos ni cola ni lo
+        // aprendido. «Contenida» dice que eso es lo que pasa ahora: lo grande NO debe crecer ahi. Es cierta solo con Rocola OS y con lo grande en la
+        // carpeta de datos (Carpeta == null) y ademas (a) la marca de «sin revisar», o (b) ROCOLA_IA_DATOS puesta pero inservible, o (c) el sistema
+        // de archivos de la carpeta de datos mide menos de 1 GiB (ROCOLA_DATOS_CHICOS_MB lo cambia, para las pruebas). Sin Rocola OS, o con una carpeta
+        // de datos grande y sin la marca, todo como en XP (lo de la carpeta de datos de la rocola de XP es de XP). Se decide UNA vez, como Carpeta.
+        // Lo que ya esta se puede LEER; lo que no se hace es escribir ni bajar mas.
+        private static int contenida;            // 0 sin decidir, 1 no, 2 si
+        private static string contenidaMotivo = "";
+        internal static bool Contenida
+        {
+            get
+            {
+                int c = System.Threading.Volatile.Read(ref contenida);
+                if (c != 0) return c == 2;
+                bool si = false; string motivo = "";
+                try
+                {
+                    if (RocolaOs.Activo && Carpeta == null)
+                    {
+                        if (File.Exists(RocolaOs.Run("rocola-disco-revisar"))) { si = true; motivo = "el disco de la rocola esta sin revisar"; }
+                        else if (CayoEnDatos) { si = true; motivo = "ROCOLA_IA_DATOS no se puede usar"; }
+                        else
+                        {
+                            long mb = 1024; string v = null;
+                            try { v = Environment.GetEnvironmentVariable("ROCOLA_DATOS_CHICOS_MB"); } catch { }
+                            long q; if (!string.IsNullOrEmpty(v) && long.TryParse(v.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out q) && q > 0) mb = q;
+                            long total = new DriveInfo(Form1.CarpetaDatos).TotalSize;
+                            if (total < mb * 1024L * 1024L) { si = true; motivo = "la carpeta de datos mide " + (total / 1048576) + " MB"; }
+                        }
+                    }
+                }
+                catch { si = false; }
+                lock (cerrojo) contenidaMotivo = motivo;
+                System.Threading.Interlocked.CompareExchange(ref contenida, si ? 2 : 1, 0);
+                return System.Threading.Volatile.Read(ref contenida) == 2;
+            }
+        }
+        internal static string ContenidaMotivo { get { _ = Contenida; lock (cerrojo) return contenidaMotivo; } }
+        // (pruebas) volver a decidir
+        internal static void ReiniciaContenida() { System.Threading.Volatile.Write(ref contenida, 0); }
+        // lo grande contenido, y esa carpeta (o su sistema de archivos) es la de datos: lo que se guarda ahi debe esperar
+        internal static bool ContieneA(string ruta)
+        {
+            try
+            {
+                if (!Contenida || string.IsNullOrEmpty(ruta)) return false;
+                string d = Path.GetFullPath(Form1.CarpetaDatos).TrimEnd('/', '\\') + Path.DirectorySeparatorChar;
+                return Path.GetFullPath(ruta).StartsWith(d, StringComparison.Ordinal);
+            }
+            catch { return false; }
+        }
+
+        // Lo que ocupa lo aprendido: el sistema de archivos de la carpeta de datos (como mucho una lectura cada 5 s; la ventana de ajustes pregunta
+        // cada medio segundo). total y libre en bytes; false si no se pudo leer.
+        private static readonly object ocupaCerrojo = new object();
+        private static long ocupaMirado = long.MinValue / 2, ocupaTotal, ocupaLibre; private static bool ocupaBien;
+        internal static bool Ocupacion(out long total, out long libre)
+        {
+            lock (ocupaCerrojo)
+            {
+                long ahora = Environment.TickCount64;
+                if (ahora - ocupaMirado >= 5000)
+                {
+                    ocupaMirado = ahora;
+                    // (pruebas) ROCOLA_DATOS_OCUPACION=TOTAL_MB:USADO_MB finge lo que mide el sistema de archivos (para ver los avisos al 90 %)
+                    string fin = null; try { fin = Environment.GetEnvironmentVariable("ROCOLA_DATOS_OCUPACION"); } catch { }
+                    string[] fp = string.IsNullOrEmpty(fin) ? null : fin.Split(':'); long ft, fu;
+                    if (fp != null && fp.Length == 2 && long.TryParse(fp[0], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out ft)
+                        && long.TryParse(fp[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out fu) && ft > 0) { ocupaTotal = ft * 1048576; ocupaLibre = Math.Max(0, ft - fu) * 1048576; ocupaBien = true; }
+                    else try { DriveInfo d = new DriveInfo(Form1.CarpetaDatos); ocupaTotal = d.TotalSize; ocupaLibre = d.TotalFreeSpace; ocupaBien = ocupaTotal > 0; }
+                    catch { ocupaBien = false; }
+                }
+                total = ocupaTotal; libre = ocupaLibre; return ocupaBien;
+            }
+        }
+        internal static void ReiniciaOcupacion() { lock (ocupaCerrojo) ocupaMirado = long.MinValue / 2; }
+
         // Poco sitio donde va el material: la cosecha se para (Form1.Ia.cs, IaBudgetFull). Se mira como mucho cada 30 s.
         // (Revision del 14-11-2026: con Environment.TickCount, de 32 bits, y «mirado» empezando en int.MinValue / 2, como Motor/MaterialIa.cs,
         // la primera resta se desbordaba si el equipo llevaba encendido entre 12,4 y 37,3 dias -TickCount cuenta desde que se prendio el

@@ -319,7 +319,9 @@ namespace Rocola
             private static void Corre()
             {
                 string dir = Carpeta;
-                try { Directory.CreateDirectory(dir); }
+                // (la 48.1) con lo grande contenido en datos.img (el disco sin revisar): lo que ya haya se lee, pero no se crea nada ni se baja nada
+                bool contenida = DatosGrandes.Contenida;
+                try { if (!contenida) Directory.CreateDirectory(dir); }
                 catch (Exception ex) { RocolaOs.Apunta("pared_generos", "no se pudo crear la carpeta del catalogo (" + ex.GetType().Name + "): sin catalogo"); Volatile.Write(ref estado, "sin carpeta"); return; }
                 // (2-12-2026) los temporales que un corte dejo en esta carpeta («x.t.<hilo>», unos 10 MB cada uno): los de mas de 10 minutos (otro hilo
                 // puede estar escribiendo uno ahora, como el del manifiesto del paquete de portadas)
@@ -349,13 +351,19 @@ namespace Rocola
                         if (c != null)
                         {
                             Publica(c, "guardado"); sha = tiene;
-                            if (txtDistinto) { try { EscribeTxt(dir, tiene, b.Length); } catch { } }
+                            if (txtDistinto && !contenida) { try { EscribeTxt(dir, tiene, b.Length); } catch { } }
                         }
                         else RocolaOs.Apunta("pared_generos", "el catalogo guardado no se pudo leer (" + err + ")");
                     }
                 }
                 catch (Exception ex) { RocolaOs.Falla("pared_generos", "al leer el catalogo guardado", ex); }
                 if (sha.Length == 0) Volatile.Write(ref estado, "sin catalogo");
+                if (contenida)
+                {
+                    RocolaOs.Apunta("pared_generos", "el catalogo no se baja ni se guarda: lo grande esta en la carpeta de datos y no debe crecer (" + DatosGrandes.ContenidaMotivo + ")");
+                    if (sha.Length == 0) Volatile.Write(ref estado, "sin sitio (disco sin revisar)");
+                    return;
+                }
                 // 2) EL DE LA RED: una vez al dia como mucho; sin red, a la hora
                 Thread.Sleep(EsperaMs);
                 while (true)
@@ -709,6 +717,7 @@ namespace Rocola
                 }
                 RocolaOs.Hilo("pared_portadas_indice", Indexa);
                 RocolaOsPgPaquete.Arranca(dir);
+                if (DatosGrandes.Contenida) return;   // (la 48.1) lo grande contenido en datos.img: nadie baja portadas; las que ya estan se leen
                 for (int i = 0; i < Hilos; i++) RocolaOs.Hilo("pared_portadas_" + i.ToString(CultureInfo.InvariantCulture), Corre);
             }
             // LO QUE YA HAY EN EL DISCO (en su hilo, al arrancar): sus nombres y cuanto ocupan, con las miniaturas
@@ -716,7 +725,8 @@ namespace Rocola
             {
                 try
                 {
-                    Directory.CreateDirectory(Path.Combine(carpeta, "miniaturas"));
+                    if (DatosGrandes.Contenida && !Directory.Exists(carpeta)) return;   // (la 48.1) sin crear nada
+                    if (!DatosGrandes.Contenida) Directory.CreateDirectory(Path.Combine(carpeta, "miniaturas"));
                     long total = 0;
                     List<string> nombres = new List<string>();
                     foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
@@ -780,6 +790,7 @@ namespace Rocola
             }
             internal static void Pide(string mbid, char letra, int pagina)
             {
+                if (DatosGrandes.Contenida) return;   // (la 48.1) nadie la bajaria: la cola no crece
                 lock (cerrojo)
                 {
                     if (carpeta == null || enDisco.Contains(mbid) || sinPortada.Contains(mbid) || enCola.Contains(mbid)) return;

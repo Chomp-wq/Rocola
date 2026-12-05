@@ -185,6 +185,7 @@ namespace Rocola
         private static void Bucle()
         {
             HilosRocola.Nombra("audio (salida nueva)");
+            TiempoRealPide();   // (5-12-2026, la 48.1) este hilo, y solo este, en tiempo real con su seguro (RocolaOs.SalidaNuevaTiempoReal.cs)
             int intentos = 0;
             long ultimaMirada = 0;
             int sinSitio = 0;
@@ -193,6 +194,8 @@ namespace Rocola
             {
                 try
                 {
+                    TiempoRealVigila();   // (5-12-2026) el seguro: si gasta de mas, frena 2 s; si vuelve a pasar en 10 s, deja el tiempo real
+                    if (FingeGiro()) continue;   // (solo pruebas: ROCOLA_SN_FINGE_GIRO)
                     if (SoltadaParaVideo)
                     {   // (sin videos por la rocola: mpv tiene la tarjeta mientras dura el video)
                         if (pcm != null) { Cierra("se suelta para un video", false, true); RocolaOs.Apunta(NombreFuncion, "tarjeta suelta para el video (mpv la usa directo)"); }
@@ -234,12 +237,13 @@ namespace Rocola
                         // periodo, una y otra vez. El seguro de arriba no la veia (solo cuenta las esperas que se acaban) y el hilo se quedaba
                         // dando vueltas con un nucleo entero y la rocola MUDA para siempre (visto con la tarjeta de las pruebas, que se tragaba
                         // un corte: Pruebas/Windows/alsa/reloj.c). Una tarjeta sana da un periodo de sitio cada 20 ms: a los 3 s seguidos asi
-                        // se da por perdida y se vuelve a abrir, como la que deja de pedir. Mientras, a los 50 ms ya no se gira en vacio.
+                        // se da por perdida y se vuelve a abrir, como la que deja de pedir. Mientras, a los 5 ms ya no se gira en vacio (5-12-2026:
+                        // antes 50; con el hilo en tiempo real, 50 ms girando serian 50 ms de un nucleo sin dar paso a nadie).
                         if (w > 0)
                         {
                             if (haySinDarDesde == 0) haySinDarDesde = ahora;
                             else if (ahora - haySinDarDesde >= 3000) { Pierde(-SalidaNuevaPcm.EIO, "la tarjeta dice que hay sitio y no da ninguno (3 s)"); haySinDarDesde = 0; }
-                            else if (ahora - haySinDarDesde >= 50) Thread.Sleep(1);
+                            else if (ahora - haySinDarDesde >= 5) Thread.Sleep(1);
                         }
                         else haySinDarDesde = 0;
                         continue;

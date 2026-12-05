@@ -552,7 +552,7 @@ namespace Rocola
             lock (letraCola)
             {
                 letraPorHacer.Add(t);
-                if (letraHilo == null) letraHilo = RocolaOs.Hilo("letra-hornea", System.Threading.ThreadPriority.BelowNormal, LetraHiloCorre);   // (un escalon bajo la pantalla, no al fondo del todo: el verso se ve; al fondo, la medida de las canciones podria retrasarlo)
+                if (letraHilo == null) letraHilo = RocolaOs.Hilo("letra-hornea", LetraHiloCorre);   // (5-12-2026, la 48.1: AL FONDO, nice 19, como lo demas de fondo: con 2 nucleos el sonido y la pantalla van primero. Antes un escalon bajo la pantalla (nice -1) para que la medida de las canciones no lo retrasara; el verso se pide con el anterior sonando: le sobra tiempo aunque comparta el nucleo con la medida)
                 System.Threading.Monitor.Pulse(letraCola);
             }
         }

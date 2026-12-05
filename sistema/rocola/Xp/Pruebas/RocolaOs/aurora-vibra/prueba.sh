@@ -14,7 +14,7 @@
 #   costo     el tiempo de CPU de la rocola (usuario+sistema) con y sin la aurora que vibra, la misma escena 60 s, y lo que dice vivo.txt
 #   contraste la regla 3 (hasta 0,17 de luminancia) medida de dia en la pared, el escaparate y el reposo
 #   banco     rocola-xp --prueba-aurora-vibra: lo que cuesta armar la malla contra la de XP
-#   suave     (4-12-2026, encargo AU) la suavidad de la aurora (aurora_suave): la orden --prueba-aurora-suave; «Como hoy» (sin la clave y con aurora_suave=0)
+#   suave     (4-12-2026, encargo AU) la suavidad de la aurora (aurora_suave): la orden --prueba-aurora-suave; «Como hoy» (aurora_suave=0; de fabrica es Suave)
 #             IGUAL a la rama de antes (la cinta de la tarjeta, con la aurora que vibra y con la de XP); Suave y Muy suave distintas; la calma baja igual
 #   suave-costo   el trabajo por cuadro (ROCOLA_CIELO_RELOJ) de cada nivel en el reposo con musica (con AOT=carpeta tambien en NativeAOT); no se corre solo
 #   suave-capturas  las capturas de cada nivel a 1024x768 y a 1920x1080 (pared, reposo y escaparate) en $CAPTURAS/suave; no se corre solo
@@ -225,16 +225,17 @@ if [[ " $partes " == *" suave "* ]]; then
   lote 3; OSTXT="${BASEOS}aurora_suave=1\n" scinta sb-mio1 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_suave=2\n" scinta sb-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_vibra=0\n" scinta sx-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
-  lote 3; OSTXT="${BASEOS}aurora_vibra=0\n" scinta sx-mio "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=0\n" scinta sx-mio "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=2\n" scinta sx-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_suave=2\ncielo=0\nfiestas=0\nclima=0\nvidrio=0\n" scinta sc-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="cielo=0\nfiestas=0\nclima=0\nvidrio=0\n" scinta sc-ref "$BASE"; sleep 1
   wait
-  si "COMO HOY (sin la clave): la cinta de la pared con musica y la aurora que vibra, IGUAL a la de la rama de antes (bit a bit)" compara sb-ref sb-mio
+  # (4-12-2026: de fabrica ya es «Suave», decision del dueno: sin la clave la cinta cambia como con aurora_suave=1)
+  compara sb-ref sb-mio; r=$?; si "DE FABRICA (sin la clave) es Suave: la cinta SI cambia frente a la de antes" bash -c "! grep -q 'DrawMeshAdd.*(100 % comunes)' '$W/sb-mio.compara'"
   si "COMO HOY (aurora_suave=0): igual a la de la rama de antes" compara sb-ref sb-mio0
   compara sb-ref sb-mio1; r=$?; si "Suave (aurora_suave=1): la cinta SI cambia frente a la de antes" bash -c "! grep -q 'DrawMeshAdd.*(100 % comunes)' '$W/sb-mio1.compara'"
   compara sb-ref sb-mio2; r=$?; si "Muy suave (aurora_suave=2): la cinta SI cambia frente a la de antes" bash -c "! grep -q 'DrawMeshAdd.*(100 % comunes)' '$W/sb-mio2.compara'"
-  si "COMO HOY con la aurora de XP (aurora_vibra=0): igual a la de la rama de antes (el relleno, el filo y la raya de XP)" compara sx-ref sx-mio
+  si "COMO HOY (aurora_suave=0) con la aurora de XP (aurora_vibra=0): igual a la de la rama de antes (el relleno, el filo y la raya de XP)" compara sx-ref sx-mio
   compara sx-ref sx-mio2; r=$?; si "Muy suave con la aurora de XP (aurora_vibra=0): la cinta SI cambia" test $r = 1
   si "con el cielo vivo apagado la clave no hace nada (aurora_suave=2 con cielo=0): igual a la rama de antes" compara sc-ref sc-mio2
   for n in sb-mio1 sb-mio2 sx-mio2; do si "$n: la bitacora no apunta ningun fallo del dibujo ni del cielo" bash -c "! grep -iE 'excepcion|exception|fallo|error' '$W/$n/datos/rocola_os_bitacora.txt' | grep -qv 'clima'"; done

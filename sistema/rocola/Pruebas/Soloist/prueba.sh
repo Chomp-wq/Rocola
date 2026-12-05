@@ -1,6 +1,6 @@
 #!/bin/bash
 # LA PRUEBA DE SPOTIFY CON SOLOIST POR EL LADO DEL SISTEMA (sistema/SPOTIFY_SOLOIST.md): el vigilante rocola-soloist, la orden «spotify» de
-# la consola, las llaves de Spotify en rocola-buzon y ROCOLA_OS en el lanzador. Como la del lanzador (Pruebas/Lanzador/prueba.sh): con el
+# la consola, las llaves de Spotify y ROCOLA_OS en el lanzador. Como la del lanzador (Pruebas/Lanzador/prueba.sh): con el
 # BusyBox DEL SISTEMA (el de la maquina de pruebas tiene cosas que el del sistema no: sin stat, tar sin -z...), su curl y su jq, en una raiz
 # aparte y en su propio espacio de procesos. NUNCA con el Soloist de verdad: uno FALSO en guion (soloist-falso, metido en .tar.gz de
 # mentira), un servidor de mentira que hace de soloist-builds.spotifycdn.com, de apresolve.spotify.com y del WebSocket (servidor.py, en
@@ -38,7 +38,7 @@ ln -s lib "$R/lib64"
 mknod "$R/dev/null" c 1 3
 chroot "$R" /bin/busybox --install -s /bin
 # los guiones del sistema, tal cual
-for g in rocola-soloist spotify rocola-buzon rocola rocola-tarjeta; do cp "$O/usr/bin/$g" "$R/usr/bin/$g"; done
+for g in rocola-soloist spotify rocola rocola-tarjeta; do cp "$O/usr/bin/$g" "$R/usr/bin/$g"; done
 # la lista de funciones de rocola-pulso que compara rocola-soloist (R4-07), y la del paquete para la prueba de que son la misma
 mkdir -p "$R/usr/share/rocola"; cp "$O/usr/share/rocola/pulso-funciones.txt" "$R/usr/share/rocola/"; cp "$REPO/sistema/package/rocola-pulso/funciones.txt" "$R/tars/pulso-funciones.pkg.txt"
 # un «mv» que falla al poner el programa bajado en su sitio, para la prueba de R4-06: con /tmp/mv.falla puesto, falla si el destino es soloist.tar.gz
@@ -105,12 +105,12 @@ if LOOP=$(losetup -f --show "$R.usb.img" 2>/dev/null); then
 	ln -s ../usbdisk/loop99 "$R/fsys/block/loop99"; ln -s ../usbdisk "$R/fsys/block/usbdisk"
 else echo "(sin loop: el caso «usb» no probara la memoria removible)"; LOOP=; fi
 # sh -n de cada guion tocado, con el BusyBox del sistema
-for g in rocola-soloist spotify rocola-buzon rocola; do chroot "$R" /bin/sh -n "/usr/bin/$g" && echo "sh -n (BusyBox del sistema) bien: /usr/bin/$g"; done
+for g in rocola-soloist spotify rocola; do chroot "$R" /bin/sh -n "/usr/bin/$g" && echo "sh -n (BusyBox del sistema) bien: /usr/bin/$g"; done
 # el servidor de mentira (fuera de la raiz; escucha en 127.0.0.1, que se ve igual desde dentro)
 python3 -I "$AQUI/servidor.py" "$R/srv" "$R/tmp/srv.puerto" & SRV=$!
 for i in $(seq 30); do [ -s "$R/tmp/srv.puerto" ] && break; sleep 0.2; done
 [ $# -gt 0 ] || set -- baja caido roto lleno sindisco caducado pronto caidas lento dos padre sigterm usb secreto encender estado prueba \
 	emparejar entorno lanzador restos padrebaja cambio semanas diasdos atras reinicia \
-	estreno build segundoplano candado mv https pulso-lista pulso sordo expira llavehueco nombre buzon
+	estreno build segundoplano candado mv https pulso-lista pulso sordo expira llavehueco nombre
 for t in "$@"; do echo "=== $t"; unshare --pid --fork --mount chroot "$R" /prueba.sh "$t" | tee -a "$R/resumen.txt"; done
 echo "=== RESUMEN: $(grep -c '^  BIEN' "$R/resumen.txt") BIEN, $(grep -c '^  MAL' "$R/resumen.txt") MAL"

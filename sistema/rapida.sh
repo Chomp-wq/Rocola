@@ -1,6 +1,6 @@
 #!/bin/bash
 # LA COMPILACION RAPIDA DEL SISTEMA (peticion del dueno del 7-11-2026: que las compilaciones sean mas rapidas). La mayoria de los cambios
-# del sistema son scripts (el instalador, el buzon, el actualizador...), el arranque del sistema instalado (initramfs), el menu de la
+# del sistema son scripts (el instalador, el actualizador...), el arranque del sistema instalado (initramfs), el menu de la
 # memoria USB o el programa de la rocola: para eso no hace falta que Buildroot lo rehaga todo (unos 30 min). Esto toma la ultima version
 # COMPLETA publicada (la «base») y le pone encima todo lo que cambio desde entonces: unos minutos.
 #
@@ -25,7 +25,8 @@
 #                                  comprueba que da las funciones que busca Soloist (package/rocola-pulso/funciones.txt) y que no pide
 #                                  una glibc mas nueva que la del sistema. (El paquete en si -package/rocola-pulso, Config.in, el
 #                                  defconfig- pide la completa, como todo paquete; con «rapida_ya» se pone igual, por aqui.)
-# y lo que no va dentro del sistema: los .md, casa/ (Rocola en casa), el resto de rocola/ (rocola-consola, retirado) y todo lo de fuera de
+# y lo que no va dentro del sistema: los .md, casa/ (Rocola en casa: se quito el 4-12-2026; el patron se queda porque contra una base vieja
+# sus archivos borrados aparecen en la diferencia y no deben pedir la completa), el resto de rocola/ (rocola-consola, retirado) y todo lo de fuera de
 # sistema/.
 set -e
 REPO=$(cd "$(dirname "$0")/.." && pwd)
