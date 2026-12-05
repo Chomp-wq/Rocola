@@ -79,6 +79,9 @@ namespace Rocola
 
         // ================================================================== EL SISTEMA
         private static bool unicaActMasTarde; private static string unicaActMasTardeDe = "";
+        private static RocolaOsActualiza.Suceso unicaActSuceso; private static long unicaActSucesoMs = -100000; private static string unicaActSucesoDe;
+        // (revision 51, A7) «Más tarde» vale solo para el sistema por el que se toco: con otro sistema nuevo listo, la pregunta vuelve
+        private static bool UnicaActMasTardeVale() { return unicaActMasTarde && unicaActMasTardeDe == RocolaOsActualiza.Estado().Ultima; }
 
         private static string UnicaActVersionCorre(RocolaOsActualizaEstado e)
         {
@@ -100,7 +103,8 @@ namespace Rocola
         {
             RocolaOsActualizaEstado e = RocolaOsActualiza.Estado(); string f = RocolaOsActualiza.Fase(e);
             luz = UnicaLuz.Bien; mal = false;
-            if (RocolaOsActualiza.NoSePuede() != null && f == "sin_estado") { luz = UnicaLuz.Aviso; return RocolaOsActualiza.NoSePuede(); }
+            string noPuede = RocolaOsActualiza.NoSePuedeCache();
+            if (noPuede != null && f == "sin_estado") { luz = UnicaLuz.Aviso; return noPuede; }
             switch (f)
             {
                 case "sin_estado": luz = UnicaLuz.Ninguna; return "Aún no se ha mirado si hay un sistema nuevo.";
@@ -127,7 +131,10 @@ namespace Rocola
         {
             mal = false;
             RocolaOsActualizaEstado e = RocolaOsActualiza.Estado();
-            RocolaOsActualiza.Suceso s = RocolaOsActualiza.UltimoSuceso(UnicaActVersionCorre(e));
+            // (revision 51, A8) sistema.txt se lee entero: no mas de una vez cada 2 s (la tarjeta lo pregunta tres veces por vuelta)
+            string corre = UnicaActVersionCorre(e); long t = Environment.TickCount64;
+            if (t - unicaActSucesoMs > 2000 || unicaActSucesoDe != corre) { unicaActSuceso = RocolaOsActualiza.UltimoSuceso(corre); unicaActSucesoMs = t; unicaActSucesoDe = corre; }
+            RocolaOsActualiza.Suceso s = unicaActSuceso;
             if (s == null) return null;
             if (s.Bien) return "Ya tienes el sistema " + (s.Version.Length > 0 ? s.Version : "nuevo") + ".";
             mal = true;
@@ -137,7 +144,7 @@ namespace Rocola
 
         private UnicaTarjeta[] UnicaActSistemaTarjetas(UnicaCtx u)
         {
-            Func<string> motivo = () => RocolaOsActualiza.NoSePuede();
+            Func<string> motivo = () => RocolaOsActualiza.NoSePuedeCache();
             Func<string> fase = () => RocolaOsActualiza.Fase();
             Func<bool> trabaja = () => RocolaOsActualiza.Descargando;
             Func<bool> ocupado = () => RocolaOsActualiza.Ocupado;
@@ -158,14 +165,14 @@ namespace Rocola
                         UnicaFilas.Boton("Buscar ahora", () => { RocolaOsActualiza.Mirar(); }, () => motivo() != null || ocupado()),
                         UnicaFilas.Boton("Descargar", () => { RocolaOsActualiza.Bajar(); }, () => motivo() != null || ocupado() || !hayNueva())), sinNada),
                     UnicaActVisible(UnicaFilas.Botones(
-                        UnicaFilas.Boton("Detener", () => { RocolaOsActualiza.Detener(); }, () => fase() != "bajando")), trabaja),
+                        UnicaFilas.Boton("Detener", () => { RocolaOsActualiza.Detener(); }, () => !trabaja())), trabaja),
                     UnicaActVisible(UnicaFilas.Botones(
                         UnicaFilas.Boton("Reiniciar ahora", () => UnicaActReinicia(u), () => RocolaOsActualiza.NoPuedeReiniciar() != null),
-                        UnicaFilas.Boton("Más tarde", () => { unicaActMasTarde = true; }, () => unicaActMasTarde)), lista),
+                        UnicaFilas.Boton("Más tarde", () => { unicaActMasTardeDe = RocolaOsActualiza.Estado().Ultima; unicaActMasTarde = true; }, () => UnicaActMasTardeVale())), lista),
                     UnicaActVisible(UnicaAviso(() => RocolaOsActualiza.NoPuedeReiniciar()), lista),
                     UnicaActVisible(UnicaFilas.Texto(() =>
                     {
-                        if (!unicaActMasTarde) return "Reiniciar ahora la instala; si no, entra solo la próxima vez que se prenda la rocola.";
+                        if (!UnicaActMasTardeVale()) return "Reiniciar ahora la instala; si no, entra solo la próxima vez que se prenda la rocola.";
                         return "Queda para después: entra la próxima vez que se prenda la rocola"
                             + (RocolaOsActualizaMadrugada.Encendido ? ", o sola de madrugada (entre las " + desde + " y las " + hasta + ", si la rocola está libre)." : ".");
                     }), lista)),
@@ -293,7 +300,7 @@ namespace Rocola
                         long mb = RocolaOsPgPaquete.PuestosBytes; if (mb > 0) t += " · " + RocolaOsActualiza.Mb(mb) + " MB";
                         return t + ". Mirado por última vez: " + UnicaActHace(RocolaOsPgPaquete.MiradoUtc) + ".";
                     }),
-                    UnicaFilas.Texto(() => { long l = RocolaOsPgPaquete.LibreBytes(); return l < 0 ? "Sitio libre en el disco de la música: sin dato." : "Sitio libre en el disco de la música: " + UnicaActGb(l) + "."; }),
+                    UnicaFilas.Texto(() => { long l = RocolaOsPgPaquete.LibreBytesMemoria; return l < 0 ? "Sitio libre en el disco de la música: sin dato." : "Sitio libre en el disco de la música: " + UnicaActGb(l) + "."; }),
                     UnicaFilas.Texto(() =>
                     {
                         string f = RocolaOsPgPaquete.Fase, m = RocolaOsPgPaquete.Mensaje ?? "";

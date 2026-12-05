@@ -110,7 +110,9 @@ namespace Rocola
             internal static bool Vivo(RocolaOsActualizaEstado e)
             {
                 long up = Uptime();
-                return up == 0 || e.T == 0 || up - e.T <= VivoSeg;
+                // (revision 51, A1) «mirando» pasa ratos sin escribir el estado (la hora por NTP hasta 30 s, la llave en las memorias USB y la pregunta a GitHub hasta 60 s):
+                // se le dan 70 s mas antes de darla por interrumpida (el guion tambien lo escribe antes y despues de cada uno)
+                return up == 0 || e.T == 0 || up - e.T <= VivoSeg + (e.Fase == "mirando" ? 70 : 0);
             }
             // la fase de verdad: una de trabajo que nadie escribe hace tiempo es «interrumpida»; sin estado (nada ha corrido en este encendido), «sin_estado»
             internal static string Fase(RocolaOsActualizaEstado e)
@@ -135,6 +137,14 @@ namespace Rocola
                 }
                 catch { }
                 return null;
+            }
+            private static string noSePuedeMemo; private static long noSePuedeMs = -100000;
+            // (revision 51, A8) lo que lee Ctrl+F3 cada 0,5 s en el hilo de la pantalla: recorrer el PATH no hace falta tan seguido (2 s)
+            internal static string NoSePuedeCache()
+            {
+                long t = Environment.TickCount64;
+                if (t - noSePuedeMs > 2000) { noSePuedeMemo = NoSePuede(); noSePuedeMs = t; }
+                return noSePuedeMemo;
             }
             internal static string NoSePuede()
             {
@@ -176,7 +186,8 @@ namespace Rocola
             }
             internal static bool Mirar() { return !Ocupado && Lanza("mirar", true); }
             internal static bool Bajar() { return !Ocupado && Lanza("bajar", true); }
-            internal static bool Detener() { return Fase() == "bajando" && Lanza("detener", false); }
+            // (revision 51, G6) el guion atiende «detener» tambien al comprobar y al preparar
+            internal static bool Detener() { return Descargando && Lanza("detener", false); }
 
             // «Reiniciar ahora»: solo con el sistema listo y con el lanzador; false si no se pudo
             internal static string NoPuedeReiniciar()

@@ -91,8 +91,12 @@ escribe_estado
 
 # LA HORA, lo primero (aunque falte la llave): por NTP hasta que salga bien una vez en este arranque; y al reloj de la placa en hora
 # LOCAL, como lo deja Windows XP (S02hora la lee asi al prender): XP la sigue viendo bien.
+# (revision 51, A1) el estado se vuelve a escribir antes y despues de lo que tarda sin escribirlo (rocola-xp da por «interrumpida» una busqueda que lleva
+# mucho sin escribirlo)
 if [ -z "$ROCOLA_SIN_HORA" ] && [ ! -f "$RUN/rocola-hora" ]; then
+	escribe_estado
 	timeout 30 ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 && touch "$RUN/rocola-hora" && hwclock -w -l 2>/dev/null
+	escribe_estado
 fi
 
 # 1. LA LLAVE: de una memoria USB (aunque se conecte con la rocola prendida), de la carpeta de XP o de los datos de rocola-xp (donde la deja
@@ -116,7 +120,9 @@ busca_llave() {
 		[ -f "$TMP/llave.txt" ] && { echo "$TMP/llave.txt"; return; }
 	done
 }
+escribe_estado
 f=$(busca_llave)
+escribe_estado
 if [ -n "$f" ]; then
 	nueva=$(tr -d ' \r\n\t' < "$f")
 	if [ -n "$nueva" ] && [ "$nueva" != "$(cat "$DATOS/rocola_github.txt" 2>/dev/null)" ]; then
@@ -186,6 +192,43 @@ tamano() { t=$(jq -r --arg t "$1" --arg n "$2" '.[] | select(.tag_name == $t) | 
 # comprueba DIRECTORIO ARCHIVO...: las sumas de sha256.txt de esos archivos
 comprueba() { d=$1; shift; for a in "$@"; do grep -q " $a\$" "$d/sha256.txt" || return 1; done; (cd "$d" && for a in "$@"; do grep " $a\$" sha256.txt; done | sha256sum -c >/dev/null 2>&1); }
 dice=
+# (revision 51, G6) lo paro el dueno (al bajar, al comprobar o al preparar): se borra lo bajado y lo escrito a medias y NADA mas (la version no queda como
+# mala: sistema-malas no se toca; arranque.cfg, version y probando tampoco)
+detenida_fin() {
+	quita_copia; rm -rf "$B"; sync; rm -f "$DET"; echo "$n" > "$DETENIDA"
+	apunta "Descarga del sistema $n detenida a mano: no se marca como mala"
+	dice="$dice; descarga del sistema $n detenida"
+	FASE=detenido; MENSAJE="Descarga detenida. Se puede volver a empezar cuando quieras."; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0
+}
+# lo que se escribio a medias en la otra copia (que no tiene sistema.img: el menu no la ofrece)
+quita_copia() { rm -f "$OS/$otro/sistema.img" "$OS/$otro/sistema.img.nuevo" "$OS/$otro/bzImage.nuevo" "$OS/$otro/initrd.gz.nuevo" "$OS/arranque.cfg.nuevo"; }
+# (revision 51, G1) ya descomprimida la imagen en «sistema.img.nuevo»: copia el nucleo y el initrd a nombres provisionales, hace sync, COMPRUEBA todo (la
+# imagen por su tamano contra el que dice el .gz -sus 4 ultimos bytes-; bzImage e initrd.gz por su sha256 contra sha256.txt) y solo entonces cambia los
+# nombres (dentro del mismo NTFS) y, al final, pone «probando» y arranque.cfg. 0 bien; 1 fallo (FALLO dice por que: el arranque.cfg no se toco);
+# 3 el disco quedo marcado «sin revisar»
+instala_copia() {
+	D=$OS/$otro; FALLO=
+	[ -f "$RUN/rocola-disco-revisar" ] && return 3
+	esp=$(tail -c 4 "$B/sistema.img.gz" 2>/dev/null | od -An -tu4 | tr -d ' \n')
+	case "$esp" in ''|*[!0-9]*) esp= ;; esac
+	got=$(ls -ln "$D/sistema.img.nuevo" 2>/dev/null | awk '{print $5}')
+	if [ -z "$got" ] || [ "$got" = 0 ]; then FALLO="la imagen quedó vacía"; return 1; fi
+	if [ -n "$esp" ] && ! awk -v g="$got" -v e="$esp" 'BEGIN { exit !(g % 4294967296 == e) }'; then FALLO="la imagen escrita no mide lo que debe (¿se llenó el disco?)"; return 1; fi
+	cp "$B/bzImage" "$D/bzImage.nuevo" && cp "$B/initrd.gz" "$D/initrd.gz.nuevo" || { FALLO="no se pudo copiar el núcleo (¿se llenó el disco?)"; return 1; }
+	sync
+	for a in bzImage initrd.gz; do
+		h=$(grep " $a\$" "$B/sha256.txt" | head -1 | awk '{print $1}')
+		{ [ -n "$h" ] && echo "$h  $a.nuevo" | (cd "$D" && sha256sum -c >/dev/null 2>&1); } || { FALLO="lo copiado de $a no cuadra con su suma"; return 1; }
+	done
+	[ -f "$RUN/rocola-disco-revisar" ] && return 3
+	mv -f "$D/bzImage.nuevo" "$D/bzImage" && mv -f "$D/initrd.gz.nuevo" "$D/initrd.gz" && mv -f "$D/sistema.img.nuevo" "$D/sistema.img" \
+		&& echo "$n" > "$D/version" || { FALLO="no se pudieron poner los archivos en su sitio"; return 1; }
+	sync
+	echo 0 > "$OS/probando" && printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$otro" "$slot" > "$OS/arranque.cfg.nuevo" && mv -f "$OS/arranque.cfg.nuevo" "$OS/arranque.cfg" \
+		|| { rm -f "$OS/probando"; FALLO="no se pudo escribir el arranque (¿se llenó el disco?)"; return 1; }
+	sync
+	return 0
+}
 
 # 3. EL PROGRAMA: rocola-xp llega con el sistema (el canal «programa-N» esta apagado: arriba). Solo se dice cual corre.
 # (30-11-2026, rendimiento) la linea de version ya esta en /usr/lib/rocola-xp/version (la misma de --version: rocola-xp.mk): sin arrancar el programa cada hora; si falta, --version
@@ -223,8 +266,10 @@ if [ -f "$OS/arranque.cfg" ]; then
 		else
 			estado "bajando el sistema $n..."
 			# (5-12-2026) con el espacio de Rocola OS (datos.img de 4 GB o mas: initramfs/init) se baja y se comprueba DENTRO de el; en el
-			# disco de la musica solo se escribe al final, unos segundos, y enseguida sync (asi un apagon a media descarga ya no lo deja
-			# marcado «sin revisar»: ntfs3 lo marca mientras crea o agranda archivos y lo limpia con el sync)
+			# disco de la musica solo se escribe al final y enseguida sync (asi un apagon a media descarga ya no lo deja marcado «sin
+			# revisar»: ntfs3 lo marca mientras crea o agranda archivos y lo limpia con el sync). OJO: ese final NO son «unos segundos»:
+			# descomprimir mas de 1 GB al NTFS (en un A4, con nice 19) tarda minutos con el disco marcado como sucio hasta el sync; por eso
+			# justo antes se vuelve a mirar /run/rocola-disco-revisar (revision 51, G2).
 			if espacio_propio; then B=$DATOS/grande/descarga-sistema; else B=$OS/$otro/descarga; fi
 			rm -rf "$B"; mkdir -p "$B"
 			FASE=bajando; MENSAJE="Bajando el sistema $n…"; ULTIMA=$n; HECHO=0; BYTES=0
@@ -238,13 +283,7 @@ if [ -f "$OS/arranque.cfg" ]; then
 				[ "$ret" = 0 ] || { ok=; break; }
 				HECHO=$((HECHO + TOTAL)); BYTES=$TOTAL
 			done
-			if [ "$ret" = 2 ]; then
-				# lo paro el dueno: se borra lo bajado a medias y NADA mas (la version no queda como mala: sistema-malas no se toca)
-				rm -rf "$B"; sync; rm -f "$DET"; echo "$n" > "$DETENIDA"
-				apunta "Descarga del sistema $n detenida a mano: no se marca como mala"
-				dice="$dice; descarga del sistema $n detenida"
-				FASE=detenido; MENSAJE="Descarga detenida. Se puede volver a empezar cuando quieras."; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0
-			else
+			if [ "$ret" != 2 ]; then
 			FASE=comprobando; MENSAJE="Comprobando que lo bajado está completo…"
 			bien=
 			if [ -n "$ok" ]; then
@@ -254,47 +293,72 @@ if [ -f "$OS/arranque.cfg" ]; then
 					# (en segundo plano, para que el estado siga diciendo que esta vivo mientras la suma de un archivo grande tarda)
 					comprueba "$B" $a &
 					zpid=$!
-					while kill -0 "$zpid" 2>/dev/null; do escribe_estado; sleep 1; done
+					while kill -0 "$zpid" 2>/dev/null; do
+						# (revision 51, G6) «Detener» tambien se atiende al comprobar
+						if [ -e "$DET" ]; then kill "$zpid" 2>/dev/null; ret=2; break; fi
+						escribe_estado; sleep 1
+					done
 					wait "$zpid" || bien=
 					zpid=
+					[ "$ret" = 2 ] && break
 					[ -n "$bien" ] || break
 				done
 			fi
-			if [ -n "$bien" ]; then
+			fi
+			if [ "$ret" = 2 ]; then
+				detenida_fin
+			elif [ -n "$bien" ]; then
 				estado "preparando el sistema $n..."
 				FASE=preparando; MENSAJE="Preparando el sistema $n en la otra copia…"; ARCHIVO=sistema.img.gz; TOTAL=$(tamano "sistema-$n" sistema.img.gz); BYTES=0; escribe_estado
+				# (revision 51, G2) el disco puede haber quedado marcado «sin revisar» despues de mirarlo (arriba) y antes de escribirle: se vuelve a mirar
+				if [ -f "$RUN/rocola-disco-revisar" ]; then
+					rm -rf "$B"; sync
+					dice="$dice; sistema $n: espera a que Windows XP revise el disco"
+					FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."; ARCHIVO=; BYTES=0; TOTAL=0
+				else
 				# la copia que se rehace deja de servir de vuelta atras mientras tanto: el menu ya no la ofrece (no tiene sistema.img)
 				rm -f "$OS/$otro/sistema.img"
 				zcat "$B/sistema.img.gz" > "$OS/$otro/sistema.img.nuevo" &
 				zpid=$!
-				while kill -0 "$zpid" 2>/dev/null; do b=$(pos_de "$zpid" "$B/sistema.img.gz"); [ -n "$b" ] && BYTES=$b; escribe_estado; sleep 1; done
+				while kill -0 "$zpid" 2>/dev/null; do
+					# (revision 51, G6) y al preparar
+					if [ -e "$DET" ]; then kill "$zpid" 2>/dev/null; ret=2; break; fi
+					b=$(pos_de "$zpid" "$B/sistema.img.gz"); [ -n "$b" ] && BYTES=$b; escribe_estado; sleep 1
+				done
 				wait "$zpid"; r=$?; zpid=
-				if [ "$r" = 0 ]; then
-					mv -f "$OS/$otro/sistema.img.nuevo" "$OS/$otro/sistema.img"
-					mv -f "$B/bzImage" "$OS/$otro/bzImage"; mv -f "$B/initrd.gz" "$OS/$otro/initrd.gz"
-					echo "$n" > "$OS/$otro/version"
-					rm -rf "$B"; sync
-					echo 0 > "$OS/probando"
-					printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$otro" "$slot" > "$OS/arranque.cfg.nuevo" && mv -f "$OS/arranque.cfg.nuevo" "$OS/arranque.cfg"
-					sync
-					# (2-12-2026) con el numero del sistema nuevo dentro: rocola-xp solo se reinicia UNA vez por cada sistema pendiente (si tras
-					# reiniciar sigue pendiente el mismo, algo fallo y no se vuelve a intentar sola)
-					echo "$n" > "$RUN/rocola-reinicio-sistema"
-					printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"; sync
-					apunta "Bajado el sistema $n: entra al siguiente encendido (o con «Reiniciar ahora» de Ctrl+F3)"
-					dice="$dice; sistema $n listo (entra al siguiente encendido)"
-					FASE=lista; MENSAJE="El sistema $n está listo: entra al reiniciar."; ARCHIVO=; BYTES=0; TOTAL=0
+				if [ "$ret" = 2 ]; then
+					detenida_fin
 				else
-					rm -f "$OS/$otro/sistema.img.nuevo"; rm -rf "$B"; sync
-					dice="$dice; no se pudo preparar el sistema $n (¿sitio en el disco?)"
-					falla "No se pudo preparar el sistema $n: ¿se llenó el disco?" "$dice"
+					# (revision 51, G1) NADA cambia version, probando ni arranque.cfg hasta que lo escrito este COMPROBADO en su sitio
+					if [ "$r" = 0 ]; then instala_copia; r2=$?; else r2=1; fi
+					if [ "$r" = 0 ] && [ "$r2" = 0 ]; then
+						rm -rf "$B"; sync
+						printf '%s  bajado el sistema %s a la copia %s: entra al siguiente encendido\n' "$(date '+%Y-%m-%d %H:%M')" "$n" "$otro" >> "$OS/sistema.txt"; sync
+						# (2-12-2026) con el numero del sistema nuevo dentro: rocola-xp solo se reinicia UNA vez por cada sistema pendiente (si tras
+						# reiniciar sigue pendiente el mismo, algo fallo y no se vuelve a intentar sola)
+						echo "$n" > "$RUN/rocola-reinicio-sistema"
+						apunta "Bajado el sistema $n: entra al siguiente encendido (o con «Reiniciar ahora» de Ctrl+F3)"
+						dice="$dice; sistema $n listo (entra al siguiente encendido)"
+						FASE=lista; MENSAJE="El sistema $n está listo: entra al reiniciar."; ARCHIVO=; BYTES=0; TOTAL=0
+					else
+						[ "$r" = 0 ] || FALLO="no se pudo descomprimir (¿se llenó el disco?)"
+						quita_copia; rm -rf "$B"; sync
+						if [ "$r" = 0 ] && [ "$r2" = 3 ]; then
+							dice="$dice; sistema $n: espera a que Windows XP revise el disco"
+							FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."; ARCHIVO=; BYTES=0; TOTAL=0
+						else
+							apunta "No se pudo preparar el sistema $n: $FALLO (arranque.cfg no se toco)"
+							dice="$dice; no se pudo preparar el sistema $n ($FALLO)"
+							falla "No se pudo preparar el sistema $n: $FALLO" "$dice"
+						fi
+					fi
+				fi
 				fi
 			else
 				rm -rf "$B"; sync
 				dice="$dice; no se pudo bajar el sistema $n (se reintenta en una hora)"
 				if [ -n "$ok" ]; then falla "Lo bajado no es el sistema $n completo (no cuadran las sumas): se vuelve a intentar." "$dice"
 				else falla "No se pudo bajar el sistema $n: se cortó la conexión o GitHub no lo dio." "$dice"; fi
-			fi
 			fi
 		fi
 	else

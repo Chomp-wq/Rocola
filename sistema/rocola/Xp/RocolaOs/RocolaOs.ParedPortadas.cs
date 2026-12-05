@@ -67,11 +67,12 @@ namespace Rocola
             internal static int ManifPartes { get { return Volatile.Read(ref manifPartes); } }
             internal static long ManifBytes { get { return Interlocked.Read(ref manifBytes); } }
             internal static long PuestosBytes { get { return Interlocked.Read(ref puestosBytes); } }
-            internal static long MiradoUtc { get { return Math.Max(Interlocked.Read(ref miradoMemoria), carpeta == null ? 0 : LeeMirado(Path.Combine(carpeta, Mirado))); } }
+            // (revision 51, E3) solo de la memoria: el hilo «pared_paquete» lee el archivo al arrancar y lo apunta al mirar; Ctrl+F3 lo pregunta cada 0,5 s en el hilo de la pantalla
+            internal static long MiradoUtc { get { return Interlocked.Read(ref miradoMemoria); } }
             internal static bool Ocupado { get { string f = Fase; return f == "mirando" || f == "bajando"; } }
             private static string fase = "quieto", mensaje = "", nombreParte = "", manifVersion = "";
             private static int parteN, partesRed, partesFaltan, manifPartes;
-            private static long bytesParte, bytesHechos, bytesTodo, manifDiscos, manifBytes, puestosBytes, miradoMemoria;
+            private static long bytesParte, bytesHechos, bytesTodo, manifDiscos, manifBytes, puestosBytes, miradoMemoria, libreMemoria = -1;
             private static volatile int orden;        // 0 nada, 1 mirar, 2 bajar
             private static volatile bool detenerYa, detenidoPorElDueno;
             private static readonly AutoResetEvent despierta = new AutoResetEvent(false);
@@ -79,7 +80,9 @@ namespace Rocola
             internal static bool PideBajar() { if (Ocupado || Carpeta == null) return false; detenidoPorElDueno = false; orden = 2; despierta.Set(); return true; }
             internal static void Detiene() { if (Fase == "bajando") { detenerYa = true; detenidoPorElDueno = true; } }
             // el sitio libre en el disco del paquete (-1 si no se sabe)
-            internal static long LibreBytes() { try { string d = Carpeta; return d == null || !Directory.Exists(d) ? -1 : new DriveInfo(d).AvailableFreeSpace; } catch { return -1; } }
+            internal static long LibreBytes() { long l; try { string d = Carpeta; l = d == null || !Directory.Exists(d) ? -1 : new DriveInfo(d).AvailableFreeSpace; } catch { l = -1; } Interlocked.Exchange(ref libreMemoria, l); return l; }
+            // (revision 51, E3) lo ultimo que dijo LibreBytes (lo refresca el hilo «pared_paquete»): lo que lee Ctrl+F3 en el hilo de la pantalla, sin tocar el disco
+            internal static long LibreBytesMemoria { get { return Interlocked.Read(ref libreMemoria); } }
             private static void Dice(string f, string m) { Volatile.Write(ref mensaje, m ?? ""); Volatile.Write(ref fase, f); }
             internal static int Discos { get { lock (cerrojo) return indice.Count; } }
             internal static int Partes { get { lock (cerrojo) return partes.Length; } }
@@ -141,8 +144,10 @@ namespace Rocola
                 string dir = Carpeta;
                 // (la 48.1) con lo grande contenido en datos.img (el disco sin revisar): lo que ya haya se lee, pero no se crea nada ni se baja nada
                 bool contenida = DatosGrandes.Contenida;
+                try { long m0 = LeeMirado(Path.Combine(dir, Mirado)); if (m0 > Interlocked.Read(ref miradoMemoria)) Interlocked.Exchange(ref miradoMemoria, m0); } catch { }
                 try { if (!contenida) Directory.CreateDirectory(dir); }
                 catch (Exception ex) { RocolaOs.Apunta("pared_generos", "no se pudo crear la carpeta del paquete de portadas (" + ex.GetType().Name + ")"); Volatile.Write(ref estado, "sin carpeta"); return; }
+                LibreBytes();
                 // 1) LO QUE YA HAY (sin red): las partes comprobadas al bajarlas
                 try { CargaIndice(); }
                 catch (Exception ex) { RocolaOs.Falla("pared_generos", "al leer el paquete de portadas", ex); }
@@ -159,6 +164,7 @@ namespace Rocola
                 {
                     int o = Interlocked.Exchange(ref orden, 0);
                     bool manual = o != 0;
+                    LibreBytes();
                     long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), mirado = LeeMirado(Path.Combine(dir, Mirado));
                     if (!manual)
                     {
@@ -172,7 +178,9 @@ namespace Rocola
                     catch (Exception ex) { RocolaOs.Falla("pared_generos", "al mirar el paquete de portadas de la red", ex); Dice("error", "No se pudo mirar el paquete de portadas."); }
                     if (Fase == "mirando" || Fase == "bajando") Dice("quieto", Estado == "al dia" ? "El paquete de portadas está al día." : "");   // (Mira siempre deja su fase; por si salio por una excepcion)
                     if (bien) { Interlocked.Exchange(ref miradoMemoria, ahora); if (o != 1 || partesFaltan == 0) { try { RocolaOsPgDescarga.EscribeAtomico(Path.Combine(dir, Mirado), Encoding.ASCII.GetBytes(ahora.ToString(CultureInfo.InvariantCulture) + "\n")); } catch { } } }
-                    else if (!detenerYa && Fase != "detenido") Interlocked.Increment(ref Fallidos);
+                    // (revision 51, E4) una mirada a mano que solo dice «faltan partes» no es un fallo: Mira da false, pero su fase queda «quieto»
+                    else if (!detenerYa && Fase != "detenido" && !(o == 1 && Fase == "quieto")) Interlocked.Increment(ref Fallidos);
+                    LibreBytes();
                     despierta.WaitOne(RocolaOsPgRechazadas.VueltaMs);
                 }
             }
