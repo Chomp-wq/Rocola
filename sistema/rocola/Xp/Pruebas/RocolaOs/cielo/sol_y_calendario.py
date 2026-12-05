@@ -25,10 +25,14 @@ for l in open(sys.argv[1], encoding='utf-8'):
     elif l.startswith('PADRE '):
         padres[p[1]] = p[2]
 print(f'el sol: {n} salidas y puestas (cdmx y monterrey, 7 fechas), lo mas lejos de la NOAA: {peor:.2f} min')
-esperado = {'2026-01-01': 'anio_nuevo', '2026-01-06': 'reyes', '2026-02-02': 'candelaria', '2026-02-14': 'amor', '2026-02-24': 'bandera',
-            '2026-03-08': 'mujer', '2026-04-30': 'nino', '2026-05-10': 'madres', '2026-06-21': 'padre', '2026-09-15': 'independencia',
-            '2026-09-16': 'independencia', '2026-10-31': 'muertos', '2026-11-01': 'muertos', '2026-11-02': 'muertos', '2026-11-20': 'revolucion',
-            '2026-11-22': 'santa_cecilia'}
+# (4-12-2026, la maqueta de las fiestas aprobada) Halloween solo el 31-10 y Muertos el 1 y 2-11; nuevas: Carnaval (del sabado al martes
+# antes del Miercoles de Ceniza: en 2026 la Pascua es el 5-4, del 14 al 17-2; el 14 coincide con Amor y amistad y van las dos), Primavera
+# (21-3), Santa Cruz (3-5) y Dia del Maestro (15-5)
+esperado = {'2026-01-01': 'anio_nuevo', '2026-01-06': 'reyes', '2026-02-02': 'candelaria', '2026-02-14': 'amor, carnaval', '2026-02-15': 'carnaval',
+            '2026-02-16': 'carnaval', '2026-02-17': 'carnaval', '2026-02-24': 'bandera', '2026-03-08': 'mujer', '2026-03-21': 'primavera',
+            '2026-04-30': 'nino', '2026-05-03': 'santa_cruz', '2026-05-10': 'madres', '2026-05-15': 'maestro', '2026-06-21': 'padre',
+            '2026-09-15': 'independencia', '2026-09-16': 'independencia', '2026-10-31': 'halloween', '2026-11-01': 'muertos', '2026-11-02': 'muertos',
+            '2026-11-20': 'revolucion', '2026-11-22': 'santa_cecilia'}
 # diciembre (27-11-2026): Guadalupana solo el 12, posadas del 16 al 23, Navidad todos los demas dias
 for d in range(1, 32): esperado[f'2026-12-{d:02d}'] = 'guadalupana' if d == 12 else ('posadas' if 16 <= d <= 23 else 'navidad')
 for k in sorted(set(esperado) | set(fiestas)):
