@@ -23,7 +23,7 @@
 #            control (DN1 a las 13:00): distintas. Sin ROCOLA_OS no se escribe nada de Rocola OS.
 #   noche    DE NOCHE = XP: ROCOLA_CIELO_FECHA a las 23:30 de un dia sin fiesta, todo encendido y sin clima: la cinta igual a la de BASE
 #   calma    la calma de verdad (ROCOLA_CIELO_CALMA): una tecla la baja a 0,35 en 0,4 s y vuelve a 1 en 3 s a los 15 s sin tocar
-#   escenas  capturas a las 6:50, 9:30, 13:00, 17:40, 18:35 y 22:00 (con «Ver como se veria» por el buzon: /run/rocola-cielo-ver) de la pared
+#   escenas  capturas a las 6:50, 9:30, 13:00, 17:40, 18:35 y 22:00 (con «Ver como se veria» por el archivo de pruebas /run/rocola-cielo-ver) de la pared
 #            casi vacia (con la regla 3 medida), y del escaparate, la pared llena, el disco abierto y el reposo con musica (DATOSM)
 #   medio    el cielo a media resolucion (cielo_media=1) da el mismo degradado que el directo
 #   reloj    p50/p95/p99/max del trabajo de cada cuadro (ROCOLA_CIELO_RELOJ) con todo encendido y todo apagado, en NativeAOT (AOTMIO)
@@ -74,7 +74,9 @@ corre() {
     # (30-11-2026, A10) la luna en su camino real (luna_camino=1 de fabrica) cambia la noche a proposito: para comparar con XP se apaga con CIELO_SIN_LUNA_CAMINO=1 (con la marca vidrio_luna_encendidos=1: sin ella el arranque la volveria a encender); las de vidrio que desenfocan se apagan con ROCOLA_EQUIPO_HOLGADO=0 (de fabrica van con 4 nucleos o mas)
     # (1-12-2026) las nebulosas nuevas que siguen la musica (nebulosas_musica=1 de fabrica) quitan las de XP y pintan las suyas: para comparar con XP se apagan siempre
     grep -q "^nebulosas_musica=" "$d/rocola_os.txt" 2>/dev/null || printf 'nebulosas_musica=0\n' >> "$d/rocola_os.txt"
-    printf '%s\n' "$@" | grep -qx 'CIELO_SIN_LUNA_CAMINO=1' && { grep -q "^luna_camino=" "$d/rocola_os.txt" 2>/dev/null || printf 'luna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\n' >> "$d/rocola_os.txt"; }
+    # (4-12-2026) la aurora mas suave (aurora_suave=1 de fabrica) cambia la malla de la aurora a proposito: para comparar con XP va en 0
+    grep -q "^aurora_suave=" "$d/rocola_os.txt" 2>/dev/null || printf 'aurora_suave=0\n' >> "$d/rocola_os.txt"
+    printf '%s\n' "$@" | grep -qx 'CIELO_SIN_LUNA_CAMINO=1' && { grep -q "^luna_camino=" "$d/rocola_os.txt" 2>/dev/null || printf 'luna_camino=0\nluna_real=0\naurora_suave=0\nvidrio_luna_encendidos=1\n' >> "$d/rocola_os.txt"; }
   fi
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj }\n' "$AL/libasound_module_pcm_reloj.so" > "$o/alsa.conf"
   ( cd "$d" && exec env -u ROCOLA_OS -u ROCOLA_CIELO_FECHA -u ROCOLA_CLIMA -u ROCOLA_CIUDAD ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj \
@@ -166,7 +168,7 @@ if [[ " $partes " == *" clima "* ]]; then
   # lugar por internet (nadie lo usaria)
   falso clima-sinlugar --codigo 3 --nubes 50
   mkdir -p "$W/clima-sinlugar"; copia "$DATOS0" "$W/clima-sinlugar/datos"
-  printf 'cielo_sol=0\nsol=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nvidrio_luz=0\nclima=0\nciudad_bar=0\n' > "$W/clima-sinlugar/datos/rocola_os.txt"
+  printf 'cielo_sol=0\nsol=0\nluna_camino=0\nluna_real=0\naurora_suave=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nvidrio_luz=0\nclima=0\nciudad_bar=0\n' > "$W/clima-sinlugar/datos/rocola_os.txt"
   corre clima-sinlugar "$prog" 16 "=$W/clima-sinlugar/datos" ROCOLA_OS=1 ROCOLA_CLIMA_YA=1 ROCOLA_CLIMA_API=http://127.0.0.1:$P ROCOLA_LUGAR_API=http://127.0.0.1:$P/lugar; espera clima-sinlugar
   kill $FALSO 2>/dev/null; wait $FALSO 2>/dev/null
   si "sin ideas que usen el sol ni el clima: el cielo arranca y no se pide el lugar ni el clima" \
@@ -275,7 +277,7 @@ if [[ " $partes " == *" apagado "* ]]; then
   printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\n' > "$W/mio-cero/datos/rocola_os.txt"
   corre mio-cero "$prog" 14 "=$W/mio-cero/datos" ROCOLA_OS=1 ROCOLA_CINTA="$W/mio-cero.cinta" ROCOLA_CINTA_CUADROS=10-11.5 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED
   mkdir -p "$W/mio-claves0"; copia "$DATOS0" "$W/mio-claves0/datos"
-  printf 'nebulosas=1\naurora_vibra=0\nletra_cielo=0\ncielo_sol=0\nsol=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nciudad_bar=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\nclima=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\nvidrio_ficha=0\nvidrio_franja=0\nvidrio_pastillas=0\nvidrio_lista=0\nvidrio_luz=0\nvidrio_buscador=0\n' > "$W/mio-claves0/datos/rocola_os.txt"
+  printf 'nebulosas=1\naurora_vibra=0\nletra_cielo=0\ncielo_sol=0\nsol=0\nluna_camino=0\nluna_real=0\naurora_suave=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nciudad_bar=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\nclima=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\nvidrio_ficha=0\nvidrio_franja=0\nvidrio_pastillas=0\nvidrio_lista=0\nvidrio_luz=0\nvidrio_buscador=0\n' > "$W/mio-claves0/datos/rocola_os.txt"
   corre mio-claves0 "$prog" 14 "=$W/mio-claves0/datos" ROCOLA_OS=1 ROCOLA_CINTA="$W/mio-claves0.cinta" ROCOLA_CINTA_CUADROS=10-11.5 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED
   espera mio-cero mio-claves0
   cinta control-dia "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED; espera control-dia
@@ -315,13 +317,13 @@ fi
 
 # ---------------------------------------------------------------- escenas
 HORAS="06:50 09:30 13:00 17:40 18:35 22:00"
-# barrido NOMBRE DESDE: con la rocola ya corriendo, cada 6 s una hora de HORAS por el buzon (/run/rocola-cielo-ver) y la captura 4 s despues
+# barrido NOMBRE DESDE: con la rocola ya corriendo, cada 6 s una hora de HORAS por el archivo de pruebas (/run/rocola-cielo-ver) y la captura 4 s despues
 barrido() {
   local n="$1" t0="$2" k=0 caps=""
   for h in $HORAS; do caps="$caps,$(echo "$t0 + $k * 6 + 4" | bc):$CAPTURAS/$n-${h/:/}.png"; k=$((k + 1)); done
   echo "${caps#,}"
 }
-buzon() {   # NOMBRE DESDE: escribe las horas en su /run a su tiempo (en segundo plano)
+pone_horas() {   # NOMBRE DESDE: escribe las horas en su /run a su tiempo (en segundo plano)
   local n="$1" t0="$2" k=0
   ( sleep "$t0"; for h in $HORAS; do echo "2026-11-18 $h" > "$W/$n/run/rocola-cielo-ver"; sleep 6; done ) &
 }
@@ -329,15 +331,15 @@ contraste() { python3 "$G/contraste.py" "$@"; }
 if [[ " $partes " == *" escenas "* ]]; then
   echo "== escenas"
   # la pared casi vacia (DATOS0): la regla 3 medida en la captura
-  n=vacia; corre $n "$prog" 52 "$DATOS0" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_CAPTURA="$(barrido $n 12)" ROCOLA_CAPTURA_SALE=1; buzon $n 12
+  n=vacia; corre $n "$prog" 52 "$DATOS0" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_CAPTURA="$(barrido $n 12)" ROCOLA_CAPTURA_SALE=1; pone_horas $n 12
   # el escaparate (la atraccion: 40 s sin tocar), la pared llena (la L y el cursor en la segunda), el disco abierto (sonando) y el reposo con
   # musica (50 s sin tocar con la cancion sonando): las teclas de las escenas de las maquetas (datos-base: MONEDA 45, REGRESAR 27)
   aL="6:27+39,7.3:27+39,8.6:27+39,9.9:27+39,11.2:27+39,12.5:27+39,13.8:27+39,15.1:27+39,16.4:27+39,17.7:27+39"
   pide="6:45,6.8:45,8:27+39,9.3:27+39,10.6:27+39,11.9:27+39,13.2:27+39,14.5:27+39,15.8:27+39,17.1:27+39,18.4:27+39,19.7:27+39"
   pide="$pide,21:39,21.5:39,22:39,22.5:39,23:39,23.5:39,24:39,24.5:39,25:39,25.5:39,26:39,27.5:13,29.5:13"
-  n=escaparate; corre $n "$prog" 96 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_CAPTURA="$(barrido $n 54)" ROCOLA_CAPTURA_SALE=1; buzon $n 54
+  n=escaparate; corre $n "$prog" 96 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_CAPTURA="$(barrido $n 54)" ROCOLA_CAPTURA_SALE=1; pone_horas $n 54
   espera vacia
-  n=pared; corre $n "$prog" 62 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_PULSA="$aL,19.2:39" ROCOLA_CAPTURA="$(barrido $n 22)" ROCOLA_CAPTURA_SALE=1; buzon $n 22
+  n=pared; corre $n "$prog" 62 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_PULSA="$aL,19.2:39" ROCOLA_CAPTURA="$(barrido $n 22)" ROCOLA_CAPTURA_SALE=1; pone_horas $n 22
   espera escaparate pared
   # el disco se cierra solo si nadie toca y las teclas quitarian «ver como se veria»: una corrida por hora, con ROCOLA_CIELO_FECHA
   for h in $HORAS; do
@@ -345,7 +347,7 @@ if [[ " $partes " == *" escenas "* ]]; then
       ROCOLA_CAPTURA="38:$CAPTURAS/disco-${h/:/}.png" ROCOLA_CAPTURA_SALE=1
     [ $h = 09:30 ] || [ $h = 17:40 ] && espera disco-${h/:/}
   done
-  n=reposo; corre $n "$prog" 124 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_PULSA="$pide,31.5:27" ROCOLA_CAPTURA="$(barrido $n 84)" ROCOLA_CAPTURA_SALE=1; buzon $n 84
+  n=reposo; corre $n "$prog" 124 "$DATOSM" ROCOLA_OS=1 ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED ROCOLA_PULSA="$pide,31.5:27" ROCOLA_CAPTURA="$(barrido $n 84)" ROCOLA_CAPTURA_SALE=1; pone_horas $n 84
   espera disco-1835 disco-2200 reposo
   # la regla 3 en la pared casi vacia (la barra de arriba, la portada, la luna con la estrella y la barra de abajo, fuera)
   for h in $HORAS; do

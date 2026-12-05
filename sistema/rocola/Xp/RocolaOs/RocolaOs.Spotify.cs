@@ -1563,7 +1563,7 @@ namespace Rocola
                 FaseVigilante = LeeFaseVigilante();
                 sb.Append("vigilante=").Append(FaseVigilante).Append('\n');
                 sb.Append("anillo=").Append(Anillo != null && Anillo.Abierto ? 1 : 0).Append('\n');
-                sb.Append(RocolaOsSpotifyDiario.EstadoHoy());   // (2-12-2026, el diario: lo de hoy, «dia_*=»; el buzon sube este archivo tal cual)
+                sb.Append(RocolaOsSpotifyDiario.EstadoHoy());   // (2-12-2026, el diario: lo de hoy, «dia_*=»; la memoria USB guarda este archivo tal cual)
                 sb.Append("error=").Append((UltimoError ?? "").Replace('\n', ' ')).Append('\n');
                 string t = sb.ToString();
                 if (t == estadoEscrito) return;

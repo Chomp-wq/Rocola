@@ -1,5 +1,7 @@
 # La ventana unica de ajustes (Ctrl+F3): la propuesta
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste» y los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo), «Buscar ahora» en Ctrl+F3 -> Actualizaciones y la página del teléfono, que pide el diagnóstico completo (`RocolaOsVidaDiagnostico`). Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 Peticion del dueno del 1-12-2026: una sola ventana en vez de Ctrl+F3 (la de XP) y Ctrl+F4 (la de Rocola OS), mejor repartida,
 mas clara, lo mas facil posible y sin lo viejo. Al terminar se borran las dos de hoy.
 
@@ -158,6 +160,7 @@ Por etapas, cada una con su revision, sus pruebas y sus capturas:
 | Ctrl+F4 · Cadena | Sonido › Las canciones (agudos y huecos, tono parejo) y «La biblioteca…» (con las copias) · Bocinas › Calibrar (nivel y tope) |
 | Ctrl+F4 · Billar | Billar (y «Afinar con el celular…») |
 | Ctrl+F4 · Archivos | Archivos |
+| (4-12-2026, obra 49) Mando nuevo «Suavidad de la aurora» | Cielo › Aurora y nebulosas › tarjeta «LA AURORA» (Como hoy / Suave / Muy suave; `aurora_suave=`; ver `FASE11_aurora-vibra.md`, «Suavidad de la aurora») |
 
 ### Sonido: las filas nuevas de la segunda obra de mejoras (U2, 2-12-2026)
 
@@ -188,6 +191,19 @@ En la sección Equipo (`RocolaOs.UnicaEquipo.cs`, `RocolaOs.UnicaEquipoHora.cs`)
 | Equipo › El sistema › ACTUALIZACIONES | «Instalar las actualizaciones de madrugada» (`actualiza_madrugada`; `actualiza_desde` 4 y `actualiza_hasta` 9 solo en `rocola_os.txt`) y el aviso «Hay un sistema nuevo esperando» | `RocolaOs.ActualizaMadrugada.cs` |
 
 (La sección «Actualizaciones» de la fase 2 del encargo E recogerá el interruptor y el aviso de la tarjeta ACTUALIZACIONES de «El sistema».)
+
+### Billar: «Corregir las bocinas con el celular…» (4-12-2026, encargo D de sistema-49)
+
+Hoja interior nueva de la sección Billar (`RocolaOs.BocinasCelularHoja.cs`; la tarjeta MODO BILLAR tiene ahora dos botones: «Afinar con el celular…» y «Corregir las bocinas con el celular…»).
+
+| Dónde | Qué | Cómo |
+|---|---|---|
+| Billar › Corregir las bocinas › 1 TOCAR EL BARRIDO | «Tocar el barrido» / «Parar el barrido» (31 s, mono, rocola callada) | `RocolaOsBocinasToca` / `RocolaOsBocinasPara` por la salida nueva |
+| … › 2 LEER LAS GRABACIONES | «Leer las grabaciones de la memoria USB» (solo lee), «Olvidar lo leído» | `RocolaOsBocinasCelular.LeeLaUsb` (hilo de fondo) |
+| … › 3 LO QUE SE MIDIÓ | gráfica (cada lugar, promedio, objetivo, corrección) | `BocinasGrafica` |
+| … › 4 DECIDIR DE OÍDO | «Escuchar con la corrección» / «sin ella», «Dejar de comparar», «Quedarme con la corrección», «Usar la corrección de las bocinas», «Quitar la corrección guardada» | `RocolaOsBocinasEscucha`; claves `bocinas_celular_curva`, `bocinas_celular_usar` |
+
+La corrección sustituye a la afinación de 8 bandas mientras esté guardada y encendida; la hoja «Afinar con el celular» sigue como estaba.
 
 ### Actualizaciones (4-12-2026, fase 2 del encargo E) y dónde quedó «Fecha y hora»
 

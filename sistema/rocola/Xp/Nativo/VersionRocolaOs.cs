@@ -1,5 +1,5 @@
 // LA VERSION DEL PROGRAMA EN ROCOLA OS (`rocola-xp --version`). No es de XP (alli la version era la fecha del ejecutable, Form1.DeCuandoEs,
-// que sigue igual): es lo que Rocola OS le pregunta a su programa. /usr/bin/rocola, rocola-actualiza y rocola-buzon leen del programa de
+// que sigue igual): es lo que Rocola OS le pregunta a su programa. /usr/bin/rocola y rocola-actualiza leen del programa de
 // ahora UNA linea, `rocola-consola programa N (COMMIT) compilado SEGUNDOS`, con `s/.*programa \([0-9]*\).*/\1/`,
 // `s/.* compilado \([0-9]*\).*/\1/` y `grep -E "programa N( |$)"`; aqui la misma con «rocola-xp». NO CAMBIAR EL FORMATO sin cambiar esos
 // tres guiones (regla del 7-11-2026).

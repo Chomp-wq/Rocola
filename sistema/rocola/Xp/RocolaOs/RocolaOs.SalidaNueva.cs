@@ -172,6 +172,9 @@ namespace Rocola
               .Append(" videos=").Append(VideosPorLaRocola ? "por-la-rocola" : "mpv-directo")
               .Append(" sobre_techo=").Append(SobreTechoMuestras.ToString(CultureInfo.InvariantCulture))
               .Append(" cortes=").Append(CortesFuente.ToString(CultureInfo.InvariantCulture))
+              .Append(" tiempo_real=").Append(TiempoRealCorto())
+              .Append(" hueco_max_ms=").Append(HuecoMaxMs.ToString(CultureInfo.InvariantCulture))
+              .Append(" hueco_max_gc_ms=").Append(HuecoMaxGcMs.ToString(CultureInfo.InvariantCulture))
               .Append('\n');
         }
         internal static volatile bool VideosPorLaRocola;

@@ -48,7 +48,7 @@ namespace Rocola
     public partial class Form1
     {
         // ================================================================== lo que declara una seccion
-        internal enum UnicaLuz { Ninguna = 0, Bien = 1, Aviso = 2 }
+        internal enum UnicaLuz { Ninguna = 0, Bien = 1, Aviso = 2, Mal = 3 }   // (Mal, rojo: el disco sin revisar y lo aprendido casi lleno, la 48.1)
 
         internal sealed class UnicaSeccion
         {
@@ -138,7 +138,7 @@ namespace Rocola
             public void Reconstruye() { if (ReconstruyeFn != null) ReconstruyeFn(); }
             public void Cambio() { Hubo = true; }
             // lo que el dueno toco con la ventana abierta (el nombre del mando y su ultimo valor), para apuntarlo UNA vez al cerrar: quien mira la
-            // bitacora desde casa ve que se movio (la ventana vieja lo apuntaba mando a mando; al derribarla se perdio)
+            // bitacora (o la memoria USB) ve que se movio (la ventana vieja lo apuntaba mando a mando; al derribarla se perdio)
             internal readonly List<string> TocadosOrden = new List<string>();
             internal readonly Dictionary<string, int> Tocados = new Dictionary<string, int>();
             internal void Tocado(string nombre, int valor)

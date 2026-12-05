@@ -172,6 +172,7 @@ namespace Rocola
         internal static void LatidoSalud()
         {
             PonTechoDeLaCadena();
+            TiempoRealLatido();          // (5-12-2026, la 48.1) el tiempo real del motor y su mayor atraso, a la bitacora
             ApuntaCortesDeLaTarjeta();   // (1-12-2026, S1) los cortes de la tarjeta (XRUN), con su propio freno (los 10 primeros uno por uno, despues uno por minuto)
             long ahora = Environment.TickCount64;
             if (ahora - saludApuntada < 10000) return;

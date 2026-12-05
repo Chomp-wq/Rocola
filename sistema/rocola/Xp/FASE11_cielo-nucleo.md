@@ -1,5 +1,7 @@
 # Cielo vivo, grupo nucleo: el estado del cielo, los enchufes, DN1 y DN5
 
+> **Nota del 4-12-2026 (encargo Q de sistema-49):** «Rocola en casa» (`sistema/casa`), el buzón de la rocola (`rocola-buzon`) y lo que solo existía para ellos (la orden «ajuste» y los avisos `/run/rocola-buscar-ya`, `rocola-reinicia-programa-ya` y `rocola-pide-diagnostico`) se quitaron por decisión del dueño. Lo que los sustituye: guardar la bitácora y el diagnóstico en una memoria USB (Ctrl+F3 -> Equipo), «Buscar ahora» en Ctrl+F3 -> Actualizaciones y la página del teléfono, que pide el diagnóstico completo (`RocolaOsVidaDiagnostico`). Lo que sigue y habla del buzón o de «Rocola en casa» es historia.
+
 20-11-2026. Rama `cielo-nucleo`, sobre `424ade7` (la rama principal con la decision del dueno y su plan). Es lo de las secciones 2, 3, 4 y 5
 de `PLAN_CIELO_VIVO.md` (que manda): las cuatro funciones del andamio con todas sus claves, el estado del cielo (sol, luna, ciudad, clima,
 calendario, calma, «Ver como se veria»), los **enchufes** en el codigo de XP para que los cuatro grupos de despues trabajen en paralelo sin
