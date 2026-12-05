@@ -66,12 +66,12 @@ namespace Rocola
 
         // el estado de verdad: true = Spotify puede tocar y contestar
         // (revision 51, S5) lo calculado se recuerda 250 ms: Disponible se pregunta por cada tarjeta del buscador en el hilo de la pantalla
-        private static long crudoMs = long.MinValue; private static bool crudoVal = true;
+        private static long crudoMs = 0; private static bool crudoVal = true;
         internal static bool Crudo()
         {
             bool? f = DisponiblePrueba; if (f.HasValue) return f.Value;
             long t = Environment.TickCount64;
-            if (t - Volatile.Read(ref crudoMs) < 250) return crudoVal;
+            long cm = Volatile.Read(ref crudoMs); if (cm != 0 && t - cm >= 0 && t - cm < 250) return crudoVal;
             bool v = CrudoCalcula();
             crudoVal = v; Volatile.Write(ref crudoMs, t);
             return v;
