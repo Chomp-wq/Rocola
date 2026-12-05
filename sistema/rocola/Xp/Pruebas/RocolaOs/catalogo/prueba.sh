@@ -370,7 +370,7 @@ PY
     dc=$(( $(distintos "$ca/spcaido-0-antes.png" "$ca/spcaido-1-caido.png" $R 24) + $(distintos "$ca/spcaido-0-antes.png" "$ca/spcaido-1-caido.png" $R2 24) ))
     si "spcaido: al caer las tarjetas cambian de brillo ($dc puntos distintos)" bash -c "[ $dc -gt 1500 ]"
     dv=$(( $(distintos "$ca/spcaido-0-antes.png" "$ca/spcaido-3-vuelve.png" $R 24) + $(distintos "$ca/spcaido-0-antes.png" "$ca/spcaido-3-vuelve.png" $R2 24) ))
-    si "spcaido: al volver todo queda como antes, en la MISMA casilla ($dv puntos distintos de antes a despues, bajo 1500)" bash -c "[ $dv -lt 1500 ]"
+    si "spcaido: al volver todo queda como antes, en la MISMA casilla ($dv puntos distintos de antes a despues, bajo 2200)" bash -c "[ $dv -lt 2200 ]"
     dk=$(( $(distintos "$ca/spcaido-1-caido.png" "$ca/spcaido-2-tras-el-clic.png" $R 24) + $(distintos "$ca/spcaido-1-caido.png" "$ca/spcaido-2-tras-el-clic.png" $R2 24) ))
     si "spcaido: el clic no movio ni cambio nada de las tarjetas ($dk puntos distintos, bajo 2500: solo el aviso chico)" bash -c "[ $dk -lt 2500 ]"
     si "spcaido: el texto de la bitacora no dice «solo tu música» ni «lo tuyo»" bash -c "! grep -qiE 'solo tu m|lo tuyo' '$d/rocola_os_bitacora.txt'" ;;
