@@ -212,7 +212,7 @@ EOC
     cp "$D0/musica/Los Ejemplos/Disco Uno/01 Cancion 1.mp3" "$u/Nuevos Cantantes/01 Nueva Uno.mp3"; cp "$D0/musica/Los Ejemplos/Disco Uno/02 Cancion 2.mp3" "$u/Nuevos Cantantes/02 Nueva Dos.mp3"; }
   # A) ocupada
   nueva escanea; d="$W/datos-escanea"; u="$W/usb-escanea"
-  P="$PIDE,16:17+114,18:toca:UnicaLugares,18.5:40,18.7:40,19.5:13,21:13,23:toca:Unica:Copiar a la música de la rocola,25:toca:ConfirmaSi,30:toca:UnicaListo"
+  P="$PIDE,16:17+114,18:toca:UnicaLugares,18.5:40,18.7:40,19.5:13,23:toca:Unica:Copiar a la música de la rocola,25:toca:ConfirmaSi,30:toca:UnicaListo"
   abre_sonando escanea "$d" "$P" 38 "15:a,36:b" ROCOLA_ARCHIVOS_USB="$u"
   o="$W/escanea"; b="$d/rocola_os_bitacora.txt"
   si "A) sale con 0" test "$(cat $o/salio)" = 0
@@ -226,8 +226,8 @@ EOC
   si "A) la biblioteca ya tiene la musica nueva (la lista del cache)" bash -c "grep -rqF 'Nueva Uno' '$d' --include='rocola_biblioteca*'"
   # B) libre
   nueva libre; d="$W/datos-libre"; u="$W/usb-libre"
-  P="4:17+114,6:toca:UnicaLugares,6.5:40,6.7:40,7.5:13,9:13,11:toca:Unica:Copiar a la música de la rocola,13:toca:ConfirmaSi,14.5:toca:UnicaListo"
-  abre_sonando libre "$d" "$P" 40 "3:a,38:b" ROCOLA_ARCHIVOS_USB="$u" ROCOLA_ARCHIVOS_MUSICA_PAUSA=6000
+  P="4:17+114,6:toca:UnicaLugares,6.5:40,6.7:40,7.5:13,11:toca:Unica:Copiar a la música de la rocola,13:toca:ConfirmaSi,14.5:toca:UnicaListo"
+  abre_sonando libre "$d" "$P" 40 "3:a,38:b" ROCOLA_ARCHIVOS_USB="$u" ROCOLA_ARCHIVOS_MUSICA_PAUSA=6000 ROCOLA_LIBRE_MIN=0
   o="$W/libre"; b="$d/rocola_os_bitacora.txt"
   si "B) sale con 0" test "$(cat $o/salio)" = 0
   si "B) la copia termino (2 canciones) con la ventana ya cerrada" bash -c "[ -f '$d/musica/Nuevos Cantantes/01 Nueva Uno.mp3' ] && [ -f '$d/musica/Nuevos Cantantes/02 Nueva Dos.mp3' ] && [ -z \"\$(find '$d/musica' -name '*.parte')\" ]"
