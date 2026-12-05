@@ -95,6 +95,12 @@ namespace Rocola
         // TODA LA SENAL (mono), una vez por sesion (5,5 MB)
         private static float[] cache;
         private static readonly object cerrojo = new object();
+        private static int horneando;
+        internal static void Hornea()
+        {
+            if (cache != null || System.Threading.Interlocked.Exchange(ref horneando, 1) != 0) return;
+            RocolaOs.Hilo("bocinas-senal", delegate { try { Todo(); } catch { } });
+        }
         internal static float[] Todo()
         {
             lock (cerrojo)

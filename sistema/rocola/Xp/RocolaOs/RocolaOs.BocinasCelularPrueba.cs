@@ -686,6 +686,18 @@ namespace Rocola
             float[] a3 = corre(sin); RocolaOsBocinasEscucha.Objetivo = null;
             bool ig3 = a3.Length == a.Length; for (int i = 0; ig3 && i < a.Length; i++) ig3 &= a3[i] == a[i];
             Si("escucha: un objetivo que no es compatible (otro largo de filtro) se ignora y el tramo sale como siempre", ig3);
+            // (52, S1) un tramo armado PARA MEDIR (sigueLaComparacion=false) ignora el objetivo de la comparacion: su salida sale igual que sin comparar;
+            // el de sonar (por omision) si lo sigue. Con el codigo de antes el de medir seguia al objetivo y esto falla.
+            {
+                RocolaOsBocinasEscucha.Objetivo = con;
+                Func<bool, float[]> corre2 = sigue => { float[] o = new float[m.Length * 2]; RocolaOsBillar2Tramo t = new RocolaOsBillar2Tramo(new Fuente(m), sin, false, null, null, sigue); float[] b = new float[4410]; int p = 0, n; while ((n = t.Read(b, 0, b.Length)) > 0) { Array.Copy(b, 0, o, p, n); p += n; } Array.Resize(ref o, p); return o; };
+                float[] medido = corre2(false), sonado = corre2(true);
+                RocolaOsBocinasEscucha.Objetivo = null;
+                bool igM = medido.Length == a.Length; for (int i = 0; igM && i < a.Length; i++) igM &= medido[i] == a[i];
+                double dS = 0; for (int i = 0; i < Math.Min(sonado.Length, bb.Length); i += 2) dS = Math.Max(dS, Math.Abs(sonado[i] - a[i]));
+                Si("escucha (S1): armado para medir, el tramo NO sigue la comparacion (sale bit a bit como sin comparar)", igM);
+                Si("escucha (S1): armado para sonar, el tramo si sigue la comparacion (diferencia " + N(dS, "0.0000") + ")", dS > 0.001);
+            }
             RocolaOsBocinasEscucha.Reinicia();
             // la que se esta oyendo, sin guardar: ParamsDeAjustes la usa para sonar y NO para medir
             RocolaOsBocinasEscucha.Candidata = c;

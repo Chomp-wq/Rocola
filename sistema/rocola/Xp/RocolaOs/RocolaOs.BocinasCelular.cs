@@ -133,9 +133,12 @@ namespace Rocola
         internal static int Version;                                           // sube cada vez que hay otro resultado (la hoja se entera)
 
         // un hilo de fondo (nice 19: nada del sonido ni de la pantalla): busca las USB, las recorre y lee cada grabacion
-        internal static void LeeLaUsb()
+        // (52, S3) suena: ¿hay musica sonando? Leer cada grabacion (hasta 200 s, decenas de MB) con musica pagada sonando provocaria limpiezas de memoria que
+        // cortan el sonido: se espera a la rocola callada (como el barrido), hasta 10 min; si sigue sonando, se avisa y no se lee
+        internal static void LeeLaUsb(Func<bool> suena = null)
         {
             if (Leyendo) return;
+            Suena = suena;
             Leyendo = true; Progreso = "Buscando la memoria USB…"; Aviso = "";
             RocolaOs.Hilo("bocinas-celular", delegate
             {
@@ -149,7 +152,26 @@ namespace Rocola
             RocolaOsArchivos.BuscaUsbs();
             Stopwatch sw = Stopwatch.StartNew();
             while (RocolaOsArchivos.BuscandoUsb && sw.Elapsed.TotalSeconds < 60) Thread.Sleep(100);
-            LeeRaices(RocolaOsArchivos.Usbs, true);
+            // (52, S4) si algo truena al leer o calcular, la memoria USB no se queda montada
+            try { LeeRaices(RocolaOsArchivos.Usbs, true); }
+            catch { try { RocolaOsArchivos.Desmonta(); } catch { } throw; }
+        }
+        private static volatile Func<bool> Suena;
+        // true si se puede seguir (nada suena); false si sigue sonando pasados 10 min
+        private static bool EsperaCallada()
+        {
+            Func<bool> q = Suena; if (q == null) return true;
+            Stopwatch w = Stopwatch.StartNew();
+            bool avisado = false;
+            while (true)
+            {
+                bool s = false; try { s = q(); } catch { }
+                if (!s) return true;
+                if (w.Elapsed.TotalMinutes >= 10) return false;
+                if (!avisado) { avisado = true; RocolaOs.Apunta(Nombre, "suena musica: se espera a la rocola callada para leer las grabaciones"); }
+                Progreso = "Esperando a que la rocola esté callada…";
+                Thread.Sleep(500);
+            }
         }
         // (las pruebas de la orden, que corren en un inicializador y no pueden tener hilos) lo mismo, sin hilos y sobre unas carpetas dadas
         internal static void LeeCarpetas(params string[] carpetas)
@@ -170,6 +192,7 @@ namespace Rocola
             RocolaOs.Apunta(Nombre, "leyendo " + archivos.Count + " grabaciones de la memoria USB (solo se leen)");
             for (int i = 0; i < archivos.Count && i < MaxArchivos; i++)
             {
+                if (!EsperaCallada()) { Aviso = "Sigue sonando música: vuelve a tocar el botón con la rocola callada."; Termina(desmonta); return; }
                 string ruta = archivos[i].Value, nombre = Path.GetFileName(ruta);
                 Progreso = "Leyendo la grabación " + (i + 1) + " de " + archivos.Count + ": " + nombre;
                 RocolaOsBocinasMedicion m;

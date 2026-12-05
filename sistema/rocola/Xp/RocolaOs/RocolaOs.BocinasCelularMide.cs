@@ -91,8 +91,8 @@ namespace Rocola
                     Task<string> err = Task.Run(delegate { try { string s = p.StandardError.ReadToEnd(); return s.Length > 400 ? s.Substring(0, 400) : s; } catch { return ""; } });
                     if (!copia.Wait(120000)) { try { p.Kill(true); } catch { } error = "Tardó demasiado en leerse."; return null; }
                     if (!p.WaitForExit(20000)) { try { p.Kill(true); } catch { } }
-                    byte[] b = ms.ToArray();
-                    int n = b.Length / 4;
+                    byte[] b = ms.GetBuffer();   // (52, S3) sin otra copia entera (el LOH): se lee hasta ms.Length
+                    int n = (int)(ms.Length / 4);
                     if (n < Tasa) { error = "No pude leer este archivo de sonido" + (err.Wait(500) && err.Result.Trim().Length > 0 ? " (" + err.Result.Trim().Split('\n')[0] + ")" : "") + "."; return null; }
                     float[] x = new float[n];
                     Buffer.BlockCopy(b, 0, x, 0, n * 4);

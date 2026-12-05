@@ -126,6 +126,7 @@ namespace Rocola
             Form1 f = this;
             Color cTocar = Color.FromArgb(120, 200, 255), cLee = Color.FromArgb(255, 206, 120), cMide = Color.FromArgb(120, 230, 165), cOido = Color.FromArgb(190, 160, 255);
             string aviso = "";
+            RocolaOsBocinasSenal.Hornea();   // (52, S6) la senal del barrido se hornea de fondo al abrir la hoja, no en el hilo de la pantalla al tocar
             Func<bool> sinOsGris = () => !RocolaOs.Activo;
             return new UnicaHoja
             {
@@ -146,7 +147,7 @@ namespace Rocola
                     UnicaTarjeta.Nueva("2 · LEER LAS GRABACIONES", cLee, 1,
                         UnicaFilas.Texto(() => "Pasa las grabaciones a una memoria USB y conéctala a la rocola, que solo las lee. Sirven WAV, M4A, MP3, OGG, FLAC y 3GP."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasCelular.Leyendo ? "Leyendo…" : "Leer las grabaciones de la memoria USB",
-                                () => { aviso = ""; RocolaOsBocinasCelular.LeeLaUsb(); u.Refresca(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
+                                () => { aviso = ""; RocolaOsBocinasCelular.LeeLaUsb(() => f.nowPlaying != null || f.videoOn); u.Refresca(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
                         UnicaFilas.Botones(UnicaFilas.Boton("Olvidar lo leído", () => { RocolaOsBocinasEscucha.Termina(); RocolaOsBocinasCelular.Olvida(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
                         UnicaFilas.Texto(() =>
                         {

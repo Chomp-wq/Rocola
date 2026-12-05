@@ -205,7 +205,7 @@ namespace Rocola
                     if (pcm == null)
                     {
                         bool primera = !primeraVez.IsSet;
-                        if (AbreLaTarjeta(primera)) { intentos = 0; sinSitio = 0; haySinDarDesde = 0; ritmoDesde = 0; primeraVez.Set(); continue; }
+                        if (AbreLaTarjeta(primera)) { abiertaEn = Environment.TickCount64; intentos = 0; sinSitio = 0; haySinDarDesde = 0; ritmoDesde = 0; primeraVez.Set(); continue; }
                         // (28-11-2026) ya no se rinde al camino de XP: AbreLaTarjeta probo sus respaldos (plughw, la del lanzador, default); si
                         // ninguno abre, se espera y se reintenta (Rendida se queda en false: CADENA_NUEVA.md, «La cadena vieja borrada»)
                         if (primera) primeraVez.Set();
@@ -462,11 +462,22 @@ namespace Rocola
         }
 
         // LA TARJETA SE FUE (o dejo de pedir): se cierra, las fuentes lanzan ENODEV hasta que vuelva y se vuelve a buscar
+        private static long abiertaEn, ultimoAvisoPierde;
         private static void Pierde(int error, string donde)
         {
             Caidas++;
-            RocolaOs.Apunta(NombreFuncion, "se perdio la tarjeta " + PcmNombre + " (" + SalidaNuevaPcm.Texto(error) + " en " + donde + "): se vuelve a buscar cada segundo");
+            // (52, S2) una tarjeta que abre bien y falla al momento (una USB a medio desconectar) no se reabre sin pausa en este hilo (tiempo real): si duro
+            // abierta menos de 2 s se espera ~1 s antes de volver a abrir y se apunta como mucho un renglon por segundo
+            bool corta = abiertaEn != 0 && Environment.TickCount64 - abiertaEn < 2000;
+            long ahoraP = Environment.TickCount64;
+            if (!corta || ahoraP - ultimoAvisoPierde >= 1000)
+            {
+                ultimoAvisoPierde = ahoraP;
+                RocolaOs.Apunta(NombreFuncion, "se perdio la tarjeta " + PcmNombre + " (" + SalidaNuevaPcm.Texto(error) + " en " + donde + "): se vuelve a buscar cada segundo");
+            }
             Cierra(donde + ": " + SalidaNuevaPcm.Texto(error), true);
+            abiertaEn = 0;
+            if (corta) DrenaSinTarjeta(1000);
         }
         private static int fundeLen, fundePos;
         // (30-11-2026, revision) UN CIERRE A PROPOSITO (la rocola que se cierra, otra tarjeta, soltarla para un video; no cuando se cayo: ahi no se

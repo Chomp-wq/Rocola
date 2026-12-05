@@ -168,7 +168,7 @@ namespace Rocola
             RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes(r.Midiendo ? 1 : 0);   // (D) midiendo, solo la correccion guardada
             p.NocheHz = r.Midiendo ? 0 : NocheCorteHz();
             RocolaOsBillar2Diseno d = RocolaOsBillar2Diseno.Para(entrada.WaveFormat.SampleRate, p);
-            return r.Anota(new RocolaOsBillar2Tramo(entrada, d, false, r.Midiendo ? null : (Func<double>)RocolaOsBillar2MezclaNoche, r.Midiendo ? null : (Func<double>)RocolaOsBillar2GravesNoche));   // (la medida, de dia: sin lo de noche)
+            return r.Anota(new RocolaOsBillar2Tramo(entrada, d, false, r.Midiendo ? null : (Func<double>)RocolaOsBillar2MezclaNoche, r.Midiendo ? null : (Func<double>)RocolaOsBillar2GravesNoche, !r.Midiendo));   // (la medida, de dia: sin lo de noche)
         }
 
         // EL TRAMO B SIN RECETA (las pruebas y quien no use el marco): lo que dejaron los arreglos fijos (estereo o un canal, float, cualquier tasa
@@ -182,7 +182,7 @@ namespace Rocola
                 RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes(paraMedir ? 1 : 0);
                 p.NocheHz = NocheCorteHz();
                 RocolaOsBillar2Diseno d = RocolaOsBillar2Diseno.Para(src.WaveFormat.SampleRate, p);
-                return new RocolaOsBillar2Tramo(src, d, voltearDerecho, paraMedir ? null : (Func<double>)RocolaOsBillar2MezclaNoche, paraMedir ? null : (Func<double>)RocolaOsBillar2GravesNoche);
+                return new RocolaOsBillar2Tramo(src, d, voltearDerecho, paraMedir ? null : (Func<double>)RocolaOsBillar2MezclaNoche, paraMedir ? null : (Func<double>)RocolaOsBillar2GravesNoche, !paraMedir);
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsBillar2.Nombre, "armar el tramo B", ex); return src; }
         }
