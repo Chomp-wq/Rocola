@@ -86,6 +86,19 @@ case "$1" in
 				sync; reboot
 			  fi; sync ) &
 		fi
+		# LO APRENDIDO, AGRANDADO (5-12-2026; initramfs/init, crece_datos): el arranque agrando datos.img y dejo la de antes en
+		# \rocola-os\datos.img.respaldo. Se borra cuando la rocola lleva 2 minutos en pie con la nueva montada (/run/rocola-confirmado, del
+		# lanzador, como con un sistema nuevo); si no llega, se queda (para volver a ella a mano). Nunca con el disco «sin revisar».
+		if [ -f /rocola/disco/rocola-os/datos.img.respaldo ]; then
+			( i=0
+			  while [ $i -lt 90 ] && [ ! -f /run/rocola-confirmado ]; do sleep 10; i=$((i + 1)); done
+			  [ -f /run/rocola-confirmado ] && [ ! -f /run/rocola-disco-revisar ] && grep -q " /rocola/datos " /proc/mounts || exit 0
+			  t=$(ls -ln /rocola/disco/rocola-os/datos.img 2>/dev/null | awk '{print int($5 / 1048576)}')
+			  [ "${t:-0}" -ge 2048 ] || exit 0   # (solo si de verdad quedo la agrandada)
+			  rm -f /rocola/disco/rocola-os/datos.img.respaldo \
+				&& printf '%s  datos.img.respaldo borrado: la rocola quedo en pie con lo aprendido agrandado (%s MB)\n' "$(date '+%Y-%m-%d %H:%M')" "$t" >> /rocola/disco/rocola-os/sistema.txt
+			  sync ) &
+		fi
 		# V29: en tty1 no se escribe nada ni parpadea el cursor; lo que antes salia en pantalla va a /run/rocola-arranque.txt
 		printf '\033[2J\033[H\033[?25l' > /dev/tty1 2>/dev/null
 		echo 0 > /sys/class/graphics/fbcon/cursor_blink 2>/dev/null

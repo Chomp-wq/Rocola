@@ -32,7 +32,8 @@ UUID=$(sed -n 's/.*rocola\.disco=\([0-9A-Fa-f]*\).*/\1/p' /proc/cmdline)
 OS=/rocola-os
 mkdir -p /disco /raiz
 # noatime: leer la musica no escribe nada en el NTFS. Si el NTFS quedo «sucio» (un apagon), ntfs3 pide force para escribir.
-monta() { mount -t ntfs3 -o rw,noatime,iocharset=utf8 "$1" /disco 2>/dev/null || mount -t ntfs3 -o rw,noatime,force,iocharset=utf8 "$1" /disco 2>/dev/null; }
+# (5-12-2026) FORZADO=1 si hizo falta «force» (el NTFS venia sucio, «sin revisar»): entonces no se agranda datos.img (crece_datos, abajo)
+monta() { FORZADO=; mount -t ntfs3 -o rw,noatime,iocharset=utf8 "$1" /disco 2>/dev/null || { mount -t ntfs3 -o rw,noatime,force,iocharset=utf8 "$1" /disco 2>/dev/null && FORZADO=1; }; }
 encontrado=
 i=0
 # (30-11-2026, rendimiento) vueltas de 0,2 s en vez de 1 s (si el disco aun no esta en el primer intento, se perdia hasta 1 s en cada
@@ -113,6 +114,118 @@ fi
 # nombre o borrar en /rocola/datos queda en el disco al volver la llamada, sin tocar el codigo de XP (lo mismo vale para los borrados del
 # apagado a proposito). Son pocas operaciones y van en hilos de fondo.
 DATOS_OPC=noatime,dirsync
+D=/disco$OS/datos.img
+# LO APRENDIDO, MAS GRANDE (5-12-2026, la rapida que sigue a sistema-48; PENDIENTE.md §2). En el bar /rocola/datos (datos.img, 512 MB) se
+# lleno al 100 %: los guiones daban «No space left on device» y rocola-xp se quedo sin creditos, cola ni lo aprendido. Si datos.img mide
+# menos de DATOS_MB, aqui (antes de que nadie la use) se arma OTRA de ese tamano y se copia todo. El sistema no trae resize2fs (meterlo
+# pide la compilacion completa) pero SI el mke2fs de e2fsprogs (/sbin/mke2fs, con diario, y /etc/mke2fs.conf: la misma receta que la de
+# 512 MB, que post-build.sh hace con -t ext4 -L DATOS): se corre desde el sistema ya montado (/raiz) con su propio cargador y sus
+# bibliotecas. LA VIEJA NO SE TOCA: es el respaldo. Pasos (crece_hazlo): el archivo nuevo (datos.img.crece) con TODO su sitio apartado en
+# el NTFS (fallocate y, si el disco no lo aparto entero, ceros: sin huecos, para que un NTFS lleno despues no le de errores de E/S al ext4
+# de dentro), mke2fs, copiar (cp -a: los enlaces simbolicos, como el de rocola_miniaturas, siguen siendo enlaces), comprobar (los mismos
+# nombres, tipos, permisos, duenos, tamanos, horas y destinos de los enlaces, la suma md5 de cada archivo, y e2fsck -fn), y solo entonces
+# los dos cambios de nombre: datos.img -> datos.img.respaldo y datos.img.crece -> datos.img. Un apagon en cualquier punto deja la vieja
+# entera o la nueva ya comprobada (recoge_datos, en el siguiente arranque). El respaldo lo borra S99rocola cuando la rocola lleva 2 minutos
+# en pie con la nueva (/run/rocola-confirmado). Solo con sitio de sobra en el NTFS (el tamano nuevo y DATOS_MARGEN_MB mas: tambien caben
+# despues un sistema nuevo de 1,4 GB y el respaldo) y nunca con el NTFS «sin revisar» (montado con force, o sucio al montar: lo mismo que
+# S99rocola apunta en /run/rocola-disco-revisar). Si sale mal, la vieja sigue y se reintenta al prender; a la tercera ya no. Todo queda en
+# \rocola-os\sistema.txt y en rocola_actualizaciones.txt. Por que 2 GB: 4 veces lo de hoy (488 MB) y el NTFS tiene cientos de GB libres.
+DATOS_MB=2048
+DATOS_MARGEN_MB=2048
+DE=$D.crece.txt   # linea 1: intentos que empezaron y no acabaron bien; linea 2: el ultimo motivo apuntado para no agrandarla
+# lo que dejo un apagon: entre los dos cambios de nombre falta datos.img y la nueva (datos.img.crece) ya estaba comprobada (el primer cambio
+# de nombre solo se hace despues); antes de ellos, datos.img.crece esta a medias y se quita (se vuelve a intentar)
+recoge_datos() {
+	if [ ! -f "$D" ] && [ -f "$D.respaldo" ]; then
+		if [ -f "$D.crece" ]; then mv -f "$D.crece" "$D" && apunta "datos.img: un corte entre los dos cambios de nombre; se pone la agrandada (ya comprobada)"
+		else mv -f "$D.respaldo" "$D" && apunta "datos.img: faltaba; se vuelve al respaldo (datos.img.respaldo)"; fi
+		sync
+	fi
+	if [ -f "$D" ] && [ -f "$D.crece" ]; then rm -f "$D.crece"; apunta "datos.img: se quita una copia agrandada que quedo a medias (un corte)"; sync; fi
+}
+datos_monta() { losetup /dev/loop1 "$D" && { mount -t ext4 -o $DATOS_OPC /dev/loop1 /raiz/rocola/datos && return 0; losetup -d /dev/loop1; }; return 1; }
+datos_apunta() {   # en las dos bitacoras: la del arranque (sistema.txt) y la de las actualizaciones (si lo aprendido esta montado)
+	apunta "$1"
+	grep -q " /raiz/rocola/datos " /proc/mounts && printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$1" >> /raiz/rocola/datos/rocola_actualizaciones.txt
+	sync
+}
+crece_no() {   # no se agranda: el motivo se apunta una vez (no en cada arranque)
+	[ "$(sed -n 2p "$DE" 2>/dev/null)" = "$1" ] && return 0
+	printf '%s\n%s\n' "$(sed -n 1p "$DE" 2>/dev/null)" "$1" > "$DE"
+	datos_apunta "datos.img ($viejo MB) no se agranda: $1"
+}
+# lo mismo en las dos carpetas: de cada nombre el tipo, permisos, dueno, tamano, hora y adonde apunta un enlace, y la suma md5 de cada
+# archivo. Los enlaces no se siguen. Sin la hora de los enlaces (cp -a de BusyBox no la conserva) ni el tamano y la hora de las carpetas
+# (dependen del sistema de archivos). (ls -lnd: tipo y permisos, enlaces, dueno, grupo, tamano, la hora en tres columnas y el nombre)
+crece_lista() { (cd "$1" && {
+	find . ! -type d ! -type l -exec ls -lnd {} + | awk '{$2=""; print}'
+	find . -type l -exec ls -lnd {} + | awk '{$2=""; $6=""; $7=""; $8=""; print}'
+	find . -type d -exec ls -lnd {} + | awk '{$2=""; $5=""; $6=""; $7=""; $8=""; print}'
+	find . -type f -exec md5sum {} +; } | sort); }
+crece_hazlo() {   # 0 si quedo la nueva montada; si no, $por dice que paso y la vieja sigue montada
+	N=$D.crece; T=/crece
+	rm -f "$N"
+	fallocate -l $((DATOS_MB * 1048576)) "$N" 2>/dev/null
+	a=$(du -k "$N" 2>/dev/null | awk '{print int($1 / 1024)}')
+	if [ "${a:-0}" -lt "$DATOS_MB" ]; then
+		dd if=/dev/zero of="$N" bs=1048576 count=$DATOS_MB conv=notrunc 2>/dev/null
+		a=$(du -k "$N" 2>/dev/null | awk '{print int($1 / 1024)}')
+	fi
+	[ "${a:-0}" -ge "$DATOS_MB" ] || { por="el disco no aparto el sitio entero (${a:-0} de $DATOS_MB MB)"; rm -f "$N"; return 1; }
+	MKE2FS_CONFIG=/raiz/etc/mke2fs.conf /raiz/lib/ld-linux-x86-64.so.2 --library-path /raiz/lib:/raiz/usr/lib /raiz/sbin/mke2fs -q -F -t ext4 -L DATOS \
+		-E lazy_itable_init=0,lazy_journal_init=0,nodiscard "$N" >/dev/null 2>&1 || { por="mke2fs no pudo armarla"; rm -f "$N"; return 1; }
+	mkdir -p "$T"
+	losetup /dev/loop2 "$N" || { por="no se pudo abrir la nueva (losetup)"; rm -f "$N"; return 1; }
+	if ! mount -t ext4 -o noatime /dev/loop2 "$T"; then por="la nueva no monto"; losetup -d /dev/loop2; rm -f "$N"; return 1; fi
+	ok=
+	if ! cp -a /raiz/rocola/datos/. "$T/"; then por="no se pudo copiar todo"
+	else
+		crece_lista /raiz/rocola/datos > /crece.a; crece_lista "$T" > /crece.b
+		if cmp -s /crece.a /crece.b; then ok=1; else por="la copia no salio igual"; fi
+	fi
+	cuantos=$(find "$T" -type f | wc -l); usado=$(du -sk "$T" | awk '{print int($1 / 1024)}')
+	rm -f /crece.a /crece.b
+	umount "$T"; losetup -d /dev/loop2; sync
+	[ -n "$ok" ] || { rm -f "$N"; return 1; }
+	/bin/e2fsck -fn "$N" >/dev/null 2>&1 || { por="e2fsck encontro errores en la nueva"; rm -f "$N"; return 1; }
+	# el cambio: se suelta la vieja, datos.img -> datos.img.respaldo, datos.img.crece -> datos.img, y se monta la nueva
+	umount /raiz/rocola/datos || { por="no se pudo soltar la vieja"; rm -f "$N"; return 1; }
+	losetup -d /dev/loop1; sync
+	if ! mv -f "$D" "$D.respaldo"; then por="no se pudo apartar la vieja"; rm -f "$N"; datos_monta; return 1; fi
+	sync
+	if ! mv -f "$N" "$D"; then por="no se pudo poner la nueva"; mv -f "$D.respaldo" "$D"; sync; rm -f "$N"; datos_monta; return 1; fi
+	sync
+	datos_monta && return 0
+	# la nueva no monta (no deberia: se acaba de comprobar): de vuelta a la vieja
+	por="la nueva no monto al final: se volvio a la de antes"
+	mv -f "$D.respaldo" "$D"; sync; datos_monta
+	return 1
+}
+crece_datos() {
+	viejo=$(ls -ln "$D" 2>/dev/null | awk '{print int($5 / 1048576)}')
+	[ -n "$viejo" ] && [ "$viejo" -lt "$DATOS_MB" ] || return 0   # ya es grande: nada
+	if [ -n "$FORZADO" ] || [ "$(sed -n 6p "/proc/fs/ntfs3/${encontrado##*/}/volinfo" 2>/dev/null)" = dirty ]; then
+		crece_no "el disco esta sin revisar (un apagon): primero que lo revise Windows XP"; return 0
+	fi
+	[ -f "$D.respaldo" ] && { crece_no "ya hay un datos.img.respaldo de otra vez: no se toca"; return 0; }
+	n=$(sed -n 1p "$DE" 2>/dev/null); case $n in ''|*[!0-9]*) n=0 ;; esac
+	[ "$n" -ge 3 ] && { crece_no "ya se intento 3 veces y no salio (lo de antes, en este archivo)"; return 0; }
+	libre=$(df -Pk /disco | awk 'NR==2 {print int($4 / 1024)}')
+	[ "${libre:-0}" -ge $((DATOS_MB + DATOS_MARGEN_MB)) ] || { crece_no "en el disco quedan ${libre:-?} MB libres y hacen falta $((DATOS_MB + DATOS_MARGEN_MB))"; return 0; }
+	{ [ -x /raiz/sbin/mke2fs ] && [ -x /raiz/lib/ld-linux-x86-64.so.2 ] && [ -x /bin/e2fsck ]; } || { crece_no "faltan mke2fs o e2fsck"; return 0; }
+	n=$((n + 1)); printf '%s\n\n' "$n" > "$DE"; sync
+	echo "Rocola OS: agrandando lo aprendido (datos.img, de $viejo MB a $DATOS_MB MB). Es una sola vez: no apagues."
+	apunta "datos.img: se agranda de $viejo MB a $DATOS_MB MB (intento $n; libres en el disco: $libre MB)"; sync
+	read -r t0 _ < /proc/uptime; por=
+	if crece_hazlo; then
+		rm -f "$DE"; read -r t1 _ < /proc/uptime
+		datos_apunta "lo aprendido (datos.img) se agrando de $viejo MB a $DATOS_MB MB en $((${t1%.*} - ${t0%.*})) s: $cuantos archivos ($usado MB), copiados y comprobados; la de antes queda en datos.img.respaldo hasta que la rocola quede en pie"
+	else
+		rm -f /crece.a /crece.b
+		datos_apunta "datos.img ($viejo MB) NO se agrando (intento $n de 3): $por. Sigue la de antes, sin cambios."
+	fi
+}
+recoge_datos
 if [ -f "/disco$OS/datos.img" ]; then
 	mkdir -p /raiz/rocola/datos
 	# si no monta (un apagon que lo dejo con errores), se repara (e2fsck -p: lo que se arregla sin preguntar; -y si con eso no
@@ -130,6 +243,8 @@ if [ -f "/disco$OS/datos.img" ]; then
 		fi
 	else apunta "no se pudo montar datos.img: la rocola arranca sin lo aprendido"; sync
 	fi
+	# (5-12-2026) solo con la vieja montada y sana (montar ya aplico su diario): se copia de ahi
+	grep -q " /raiz/rocola/datos " /proc/mounts && crece_datos
 fi
 mkdir -p /raiz/rocola/disco
 mount --move /disco /raiz/rocola/disco
