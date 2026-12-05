@@ -193,6 +193,7 @@ namespace Rocola
                     if (durMs > 0)
                     {
                         long porDur = inicioCancion + (long)Math.Round(durMs / 1000.0 * FrecuenciaAnillo(a));
+                        firmeDesde = porDur - 2L * FrecuenciaAnillo(a);   // (5-12-2026) la frontera de un final natural cae a menos de 2 s de la duracion
                         if (porDur < hasta) { hasta = porDur; porDuracion = true; }
                     }
                     long leidoDespues; bool vaciado;
@@ -217,7 +218,15 @@ namespace Rocola
                         if (pos > 0) Volatile.Write(ref p.PosicionMs, (int)Math.Min(int.MaxValue, pos));
                     }
                     if (n < pedidos && leidoDespues >= hasta && hasta != long.MaxValue)
+                    {
+                        if (porDuracion && hasta != frontera)
+                        {   // (5-12-2026, diagnostico del corte abrupto del final) acaba por la duracion: cuanto habia escrito sin leer y que decia Soloist (una vez: Acaba cierra la fuente)
+                            RocolaOsSpotifyEstado sd = RocolaOsSpotify.Estado;
+                            RocolaOsSpotify.Apunta("fin por duracion de " + uri + ": quedaban " + Math.Max(0, a.Escrito - leidoDespues) * 1000 / FrecuenciaAnillo(a) + " ms escritos sin leer; Soloist: "
+                                + (sd.Status.Length > 0 ? sd.Status : "-") + (sd.ItemUri.Length > 0 ? " «" + sd.ItemUri + "»" : ""));
+                        }
                         return Acaba(d, n, porDuracion && hasta != frontera ? RocolaOsSpotifyPeticion.Termino : Volatile.Read(ref p.Motivo));
+                    }
                 }
                 else if (Volatile.Read(ref p.Motivo) != 0 && frontera != long.MaxValue)
                     return Acaba(d, 0, Volatile.Read(ref p.Motivo));   // (se acabo antes de mandar play: la rocola se cierra, sin sesion...)
@@ -291,6 +300,7 @@ namespace Rocola
                 }
                 return n;
             }
+            private long firmeDesde = long.MaxValue;   // (5-12-2026) ver RocolaOsSpotifyAnillo.Toma
             private static int FrecuenciaAnillo(RocolaOsSpotifyAnillo a) { int f = a.Frecuencia; return f >= 8000 && f <= 192000 ? f : 44100; }
             // LO QUE HAY EN EL ANILLO, a la frecuencia que se declaro: igual (lo normal) o convertido con una interpolacion lineal (si el anillo
             // trae otra que la declarada al abrirse: Soloist abrio su flujo despues, o lo cambio). La conversion guarda entre lecturas los
@@ -299,7 +309,7 @@ namespace Rocola
             private int TomaConvertida(RocolaOsSpotifyAnillo a, Span<float> d, int pedidos, long hasta, bool paraEnVaciado, out long leidoDespues, out bool vaciado)
             {
                 int fa = FrecuenciaAnillo(a);
-                if (fa == hz) { tmpN = 0; fase = 0; return a.Toma(d.Slice(0, pedidos * 2), hasta, paraEnVaciado, out leidoDespues, out vaciado); }
+                if (fa == hz) { tmpN = 0; fase = 0; return a.Toma(d.Slice(0, pedidos * 2), hasta, paraEnVaciado, out leidoDespues, out vaciado, p, firmeDesde); }
                 double paso = fa / (double)hz;
                 // la salida j esta en x = fase + j*paso y necesita los cuadros floor(x) y floor(x)+1
                 int necesito = (int)Math.Floor(fase + (pedidos - 1) * paso) + 2;
@@ -307,7 +317,7 @@ namespace Rocola
                 leidoDespues = 0; vaciado = false;
                 if (tmpN < necesito)
                 {
-                    int k = a.Toma(tmp.AsSpan(tmpN * 2, (necesito - tmpN) * 2), hasta, paraEnVaciado, out leidoDespues, out vaciado);
+                    int k = a.Toma(tmp.AsSpan(tmpN * 2, (necesito - tmpN) * 2), hasta, paraEnVaciado, out leidoDespues, out vaciado, p, firmeDesde);
                     if (vaciado && paraEnVaciado) { tmpN = 0; fase = 0; return 0; }
                     if (vaciado) { Array.Copy(tmp, tmpN * 2, tmp, 0, k * 2); tmpN = 0; fase = 0; }   // (lo de antes del vaciado no se oye: solo lo nuevo)
                     tmpN += k;

@@ -273,7 +273,11 @@ namespace Rocola
         // long.MaxValue: sin limite). Devuelve los CUADROS copiados (puede ser 0). Nunca espera. Hilo del sonido.
         // Con «paraEnVaciado», un vaciado nuevo (Soloist empezo otra cosa a media cancion: un celular, un salto) no se lee: se tira lo
         // pendiente y vuelve con «vaciado» = true y 0 cuadros (la cancion acaba ahi).
-        internal int Toma(Span<float> destino, long hasta, bool paraEnVaciado, out long leidoDespues, out bool vaciado)
+        // (5-12-2026) «firme»: la pedida de esta lectura (y «firmeDesde», el cuadro desde el que su frontera es la del FINAL natural de la cancion:
+        // un celular que empieza otra cosa a media cancion tambien pone frontera, y ahi el vaciado SI corta). Si ya tiene FRONTERA (Soloist paso solo a otra y la pausa de la rocola vacio el flujo),
+        // un vaciado NO salta lo que queda por leer antes de ella: era el corte abrupto del final de Spotify (se tiraban de ~0,25 a ~1,5 s). Se relee
+        // la frontera aqui, al ver el vaciado (la fuente pudo leerla antes de que Termina la pusiera).
+        internal int Toma(Span<float> destino, long hasta, bool paraEnVaciado, out long leidoDespues, out bool vaciado, RocolaOsSpotifyPeticion firme = null, long firmeDesde = long.MaxValue)
         {
             leidoDespues = 0; vaciado = false;
             Mapa m = actual;
@@ -283,6 +287,21 @@ namespace Rocola
             long leido = Volatile.Read(ref L(b, OLeido));
             if (!genVaciadoSabido || gv != genVaciadoVisto)
             {   // un vaciado nuevo: lo pendiente de antes se tira (el escritor puso vaciado_hasta ANTES de subir gen_vaciado)
+                long fr = firme != null ? Interlocked.Read(ref firme.Frontera) : long.MaxValue;
+                if (fr != long.MaxValue && fr >= firmeDesde && fr <= Volatile.Read(ref L(b, OVaciadoHasta)))
+                {   // (5-12-2026; solo si la frontera cae antes del punto del vaciado: si cae despues, lo escrito entre medias es de OTRA cancion, un celular que empezo
+                    // lo suyo, y el vaciado corta como siempre) con frontera puesta no se tira lo de antes de ella: se sigue leyendo (el escritor no pisa lo no leido: anillo_libre usa
+                    // leido tal cual). NO se da por visto el vaciado hasta llegar a ella: asi, si la fuente acaba antes (por la duracion), quien siga
+                    // (Tira, SaltaVaciado, SaltaA) aun lo ve y el anillo salta; al llegar a la frontera se salta aqui (leido = vaciado_hasta) para
+                    // que el escritor de Soloist no se quede esperando
+                    if (leido < fr) goto sigue;
+                    long vh0 = Volatile.Read(ref L(b, OVaciadoHasta));
+                    if (vh0 > leido) leido = vh0;
+                    genVaciadoVisto = gv; genVaciadoSabido = true;
+                    Volatile.Write(ref L(b, OLeido), leido);
+                    leidoDespues = leido;
+                    return 0;
+                }
                 long vh = Volatile.Read(ref L(b, OVaciadoHasta));
                 if (vh > leido) leido = vh;
                 vaciado = genVaciadoSabido;
@@ -294,8 +313,10 @@ namespace Rocola
                     return 0;
                 }
             }
+            sigue: ;
             long escrito = Volatile.Read(ref L(b, OEscrito));   // (acquire: lo copiado antes por el escritor ya se ve)
             if (escrito - leido > Capacidad) leido = escrito - Capacidad;   // (no deberia: el escritor nunca deja mas de la capacidad)
+            if (firme != null) { long fr2 = Interlocked.Read(ref firme.Frontera); if (fr2 < hasta) hasta = fr2; }   // (5-12-2026) la frontera puesta mientras tanto tambien manda
             long tope = Math.Min(escrito, hasta);
             long k = Math.Min(tope - leido, destino.Length / Canales);
             if (k < 0) k = 0;

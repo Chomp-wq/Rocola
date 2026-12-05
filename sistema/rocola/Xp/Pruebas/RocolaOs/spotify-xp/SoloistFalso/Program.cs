@@ -67,6 +67,10 @@ static unsafe class SoloistFalso
     // se congela despues de contestar); SOLOIST_FALSO_NOTOCA=1: con sesion y contestando, pero un «play» no empieza nunca (lo contesta bien y no toca
     // nada); SOLOIST_FALSO_RECHAZA=URI[,URI...]: el «play» de esas uris se contesta con un command_result con error y no toca
     static readonly double CallaTras = double.TryParse(Environment.GetEnvironmentVariable("SOLOIST_FALSO_CALLA_TRAS") ?? "", NumberStyles.Float, CultureInfo.InvariantCulture, out double ct) && ct > 0 ? ct : 0;
+    // (5-12-2026) SOLOIST_FALSO_PAUSA_VACIA=1: «pause» vacia el flujo como el de verdad (cork + flush); SOLOIST_FALSO_COLCHON_MS=MS: cuanto escribe por
+    // delante del lector el escritor directo al anillo (250 de fabrica; 1000 imita un tlength de 1 s)
+    static readonly bool PausaVacia = Environment.GetEnvironmentVariable("SOLOIST_FALSO_PAUSA_VACIA") == "1";
+    static readonly int ColchonMs = int.TryParse(Environment.GetEnvironmentVariable("SOLOIST_FALSO_COLCHON_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int cm) && cm >= 50 && cm <= 1400 ? cm : 250;
     static readonly bool NoToca = Environment.GetEnvironmentVariable("SOLOIST_FALSO_NOTOCA") == "1";
     static readonly string Rechaza = Environment.GetEnvironmentVariable("SOLOIST_FALSO_RECHAZA") ?? "";
     // (2-12-2026, la sesion al juntar N4 y N7: lo que NO se sabe del Soloist de verdad) SOLOIST_FALSO_ERROR_Y_TOCA=URI[,URI...]: el «play» de esas uris se
@@ -525,7 +529,9 @@ static unsafe class SoloistFalso
                 return;
             case "pause":
                 MandaA(c, "{\"type\":\"command_result\",\"command\":\"pause\"}");
-                lock (cerrojo) { if (status == "playing" || status == "buffering") status = "paused"; }
+                // (5-12-2026) SOLOIST_FALSO_PAUSA_VACIA=1: la pausa de verdad es cork + flush (rocola-pulso: el flush pone vaciado_hasta = escrito): lo que
+                // estaba escrito sin leer se tira (el corte abrupto del final de las de Spotify)
+                lock (cerrojoEscritor) lock (cerrojo) { if (PausaVacia) escritorActual?.Vacia(); if (status == "playing" || status == "buffering") status = "paused"; }
                 Manda("{\"type\":\"playback_changed\",\"status\":\"paused\"}");
                 return;
             case "activate":
@@ -710,7 +716,7 @@ static unsafe class SoloistFalso
             bool lector = Volatile.Read(ref *(uint*)(b + 76)) == 1 && ahora - Volatile.Read(ref *(long*)(b + 64)) < 2_000_000_000L;
             SinLector = !lector;
             if (!lector) return 0;
-            long objetivo = Rate / 4;   // 250 ms (sin tlength)
+            long objetivo = (long)Rate * ColchonMs / 1000;   // 250 ms de fabrica (sin tlength; SOLOIST_FALSO_COLCHON_MS)
             long p = Pendientes();
             return (int)Math.Max(0, objetivo - p);
         }
