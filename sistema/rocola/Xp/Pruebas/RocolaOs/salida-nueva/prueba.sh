@@ -114,7 +114,8 @@ chmod +x "$W/bin/aplay"
 if [[ " $partes " == *" guiones "* ]]; then
   # con BusyBox si esta (sus applets delante en el PATH, como en el sistema; aqui el de Ubuntu, no el de Buildroot); si no, el sh de la maquina
   if command -v busybox > /dev/null; then
-    mkdir -p "$W/bb"; for a in sh sed grep ls cat head tail sort cut date tr awk pidof killall sleep echo printf rm sync test tee; do ln -sf "$(command -v busybox)" "$W/bb/$a"; done
+    mkdir -p "$W/bb"; for a in sh sed grep ls cat head tail sort cut date tr awk pidof killall sleep echo printf rm mv sync test tee; do   # (5-12-2026: mv, que rocola-sonido usa desde que escribe de forma atomica, 30-11-2026)
+    ln -sf "$(command -v busybox)" "$W/bb/$a"; done
     SH="$W/bb/sh"; RUTA="$W/bin:$W/bb"
   else SH=sh; RUTA="$W/bin:$PATH"; fi
   echo "== guiones (rocola-tarjeta y rocola-sonido con $( [ "$SH" = sh ] && readlink -f /bin/sh || busybox | head -1 | cut -d' ' -f1-2))"
@@ -638,7 +639,7 @@ if [[ " $partes " == *" xrun "* ]]; then
   bit "$d" | grep -i 'corte' | sed 's/^/   bit: /' | cut -c1-220
   python3 "$G/rampa.py" "$o/sonado.raw" "$N" 882 44100 440 > "$o/rampa.txt"; sed 's/^/   rampa: /' "$o/rampa.txt"
   si "xrun: sale con 0" test "$(cat $o/salio)" = 0
-  si "xrun: la bitacora apunta el corte numero 1 con los ms que llevaba sin escribir y el fundido de 10 ms" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -qE 'CORTE DE LA TARJETA número 1 \\(XRUN: .*el motor llevaba [0-9]+ ms sin escribir\\).*fundido de 10 ms'"
+  si "xrun: la bitacora apunta el corte numero 1 con los ms que llevaba sin escribir y el fundido de 10 ms" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -qE 'CORTE DE LA TARJETA número 1 \\(XRUN: .*el motor llevaba [0-9]+ ms sin escribir[,)].*fundido de 10 ms'"
   si "xrun: uno solo (no se apunta dos veces)" bash -c "[ \$(grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -c 'CORTE DE LA TARJETA') = 1 ]"
   a1=$(sed -n 's/^AMP_ANTES //p' "$o/rampa.txt"); a2=$(sed -n 's/^AMP_DESPUES //p' "$o/rampa.txt")
   si "xrun: el tono suena igual de fuerte antes y despues ($a1 y $a2)" py "abs($a1 - $a2) < 0.01 * $a1 and $a1 > 0.02"
@@ -687,7 +688,7 @@ if [[ " $partes " == *" tiemporeal "* ]]; then
     # cada hilo del programa vivo: nombre, politica y prioridad (chrt -p)
     hilos() { for t in /proc/$1/task/*; do printf '%s|%s\n' "$(cat $t/comm)" "$(chrt -p ${t##*/} 2>/dev/null | tr '\n' ' ')"; done; }
     d=$(datos tiemporeal 'salida_nueva=1\n')
-    ESCENA_MIRA=hilos escena tiemporeal "$d" 16 "7:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj
+    ESCENA_MIRA=hilos escena tiemporeal "$d" 16 "7:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva,salida_nueva-prueba,vida ROCOLA_SALIDA_NUEVA_PCM=reloj
     o=$W/tiemporeal
     grep -E '^sonido-motor' "$o/mira.txt" | sed 's/^/   hilo: /' | cut -c1-200
     bit "$d" | grep -i 'tiempo real' | sed 's/^/   bit: /' | cut -c1-230
@@ -699,12 +700,12 @@ if [[ " $partes " == *" tiemporeal "* ]]; then
     si "tiemporeal: rocola-vivo.txt lo dice (tiempo_real=fifo10) con el mayor atraso del motor ($(grep -o 'hueco_max_ms=[0-9]*' $o/vivo.txt))" bash -c "grep -q 'tiempo_real=fifo10 hueco_max_ms=[0-9]' '$o/vivo.txt'"
     si "tiemporeal: el tono suena entero sin XRUN" bash -c "! grep -q ' XRUN ' '$o/registro.txt'"
     d=$(datos tiemporeal-sin 'salida_nueva=1\n')
-    ESCENA_MIRA=hilos escena tiemporeal-sin "$d" 12 "7:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SN_TIEMPO_REAL=0
+    ESCENA_MIRA=hilos escena tiemporeal-sin "$d" 12 "7:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva,salida_nueva-prueba,vida ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SN_TIEMPO_REAL=0
     o=$W/tiemporeal-sin
     si "tiemporeal: con ROCOLA_SN_TIEMPO_REAL=0, como hasta la 48: SCHED_OTHER y nice -16 ($(grep -E '^sonido-motor' $o/mira.txt | cut -d'|' -f2 | cut -c1-60))" bash -c "
       grep -E '^sonido-motor' '$o/mira.txt' | grep -q 'SCHED_OTHER' && grep -q 'tiempo_real=apagado' '$o/vivo.txt' && grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'SIN tiempo real (solo pruebas)'"
     d=$(datos giro 'salida_nueva=1\n')
-    ESCENA_MIRA=hilos escena giro "$d" 26 "7:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SN_FINGE_GIRO=10,13
+    ESCENA_MIRA=hilos escena giro "$d" 26 "7:pon 01 tono 440.mp3" ROCOLA_OS=salida_nueva,salida_nueva-prueba,vida ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SN_FINGE_GIRO=10,13
     o=$W/giro
     bit "$d" | grep -iE 'seguro|tiempo real|CORTE' | sed 's/^/   bit: /' | cut -c1-250
     grep -E 'XRUN|ARRANCA' "$o/registro.txt" | sed 's/^/   reg: /' | cut -c1-110
