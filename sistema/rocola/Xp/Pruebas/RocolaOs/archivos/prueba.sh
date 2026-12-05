@@ -144,7 +144,7 @@ if [[ " $partes " == *" usb "* ]]; then
   CAPS="usb-lugares usb-llave-copiada pregunta progreso resumen pregunta-repetida resumen-repetida marcadas pregunta-marcadas resumen-marcadas"
   n=0; for x in $CAPS; do [ "$(medida $o/$x.png)" = 1024x768 ] && n=$((n + 1)); done
   si "las 10 capturas (1024x768): $n" test $n = 10
-  si "la llave de la USB copiada a los datos, igual y 0600 ($(modo $d/rocola_spotify_api.txt))" bash -c "cmp -s '$u/rocola_spotify_api.txt' '$d/rocola_spotify_api.txt' && [ \"\$(stat -c %a '$d/rocola_spotify_api.txt')\" = 600 ]"
+  si "la llave de Soloist de la USB (rocola_spotify.txt) copiada a los datos con su nombre de la rocola (rocola_spotify_llave.txt), igual y 0600 ($(modo $d/rocola_spotify_llave.txt))" bash -c "cmp -s '$u/rocola_spotify.txt' '$d/rocola_spotify_llave.txt' && [ \"\$(stat -c %a '$d/rocola_spotify_llave.txt')\" = 600 ]"
   si "la carpeta de musica llego entera (3 mp3, el wav de la subcarpeta, la caratula y la letra) en la musica de la rocola" bash -c "[ -f '$m/Los Cuervos del Sur/uno.mp3' ] && [ -f '$m/Los Cuervos del Sur/tres.mp3' ] && [ -f '$m/Los Cuervos del Sur/Disco 2/cuatro.wav' ] && [ -f '$m/Los Cuervos del Sur/cover.jpg' ] && [ -f '$m/Los Cuervos del Sur/uno.lrc' ] && cmp -s '$u/Los Cuervos del Sur/dos.mp3' '$m/Los Cuervos del Sur/dos.mp3'"
   si "el video NO se copio y no quedo ningun «.parte»" bash -c "[ ! -e '$m/Los Cuervos del Sur/clip.mp4' ] && [ -z \"\$(find '$m' -name '*.parte')\" ]"
   si "repetirla no duplica nada (ni «(2)»): se saltaron" bash -c "[ -z \"\$(find '$m' -name '* (2).*')\" ] && grep -c 'musica copiada de la USB' '$b' | grep -qE '^[23]$'"
