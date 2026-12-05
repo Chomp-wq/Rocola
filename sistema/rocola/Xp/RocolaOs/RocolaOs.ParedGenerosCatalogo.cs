@@ -600,12 +600,15 @@ namespace Rocola
                 for (int k = i + 3; k < nombre.Length; k++) if (nombre[k] < '0' || nombre[k] > '9') return false;
                 return true;
             }
-            internal static void EscribeAtomico(string ruta, byte[] b)
+            internal static void EscribeAtomico(string ruta, byte[] b) { EscribeAtomico(ruta, b, b.Length, true); }
+            // (revision 52, P3 y P5) con el largo (el arreglo puede ser mas grande: el de un hilo que se reusa) y, si es regenerable y esta en el espacio propio
+            // (ext4 con diario), sin fsync por archivo
+            internal static void EscribeAtomico(string ruta, byte[] b, int largo, bool sincroniza)
             {
                 string t = ruta + ".t." + Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture);
                 try
                 {
-                    using (FileStream f = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None)) { f.Write(b, 0, b.Length); f.Flush(true); }
+                    using (FileStream f = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None)) { f.Write(b, 0, largo); if (sincroniza) f.Flush(true); }
                     File.Move(t, ruta, true);
                 }
                 catch { try { File.Delete(t); } catch { } throw; }
@@ -727,13 +730,58 @@ namespace Rocola
             internal static string Carpeta { get { return Volatile.Read(ref carpeta); } }
             // con «/» al final (g43 y g50 comparan rutas): null hasta arrancar
             internal static string CarpetaConBarra { get { return Volatile.Read(ref carpetaBarra); } }
+            // (revision 52, P2) EL TOPE. De fabrica 300 MB: lo de siempre, con el disco de la musica (NTFS), con el disco marcado y sin el espacio propio. Con el
+            // ESPACIO PROPIO de Rocola OS (datos.img agrandada a 20 GB, en el mismo montaje que la carpeta de datos y de 4 GB o mas, y sin lo grande contenido)
+            // sube hasta 2 GB, pero sin dejar menos de 4 GB libres. ROCOLA_PARED_PORTADAS_MB manda sobre todo (pruebas).
+            internal const long TopeFabrica = 300L * 1024 * 1024, TopeEspacio = 2048L * 1024 * 1024, LibreMinimo = 4096L * 1024 * 1024;
+            internal static long TopeParaEspacio(bool espacioPropio, long libre, long enDisco)
+            {
+                if (!espacioPropio) return TopeFabrica;
+                long t = enDisco + libre - LibreMinimo;   // (lo que ya ocupa la cache es suyo: se puede quedar con ello)
+                return t < TopeFabrica ? TopeFabrica : (t > TopeEspacio ? TopeEspacio : t);
+            }
+            private static long topeMirado = long.MinValue / 2, topeValor = TopeFabrica; private static bool propioValor;
+            // ¿esta cache esta en el espacio propio? (cada 30 s como mucho)
+            internal static bool EspacioPropio
+            {
+                get
+                {
+                    long ahora = Environment.TickCount64;
+                    if (ahora - Interlocked.Read(ref topeMirado) >= 30000) MideTope(ahora);
+                    return Volatile.Read(ref propioValor);
+                }
+            }
+            private static void MideTope(long ahora)
+            {
+                bool propio = false; long libre = 0;
+                try
+                {
+                    string c = Volatile.Read(ref carpeta);
+                    if (c != null && RocolaOs.Activo && !DatosGrandes.Contenida)
+                    {
+                        long total;
+                        if (DatosGrandes.Ocupacion(out total, out libre) && total >= LibreMinimo)
+                        {
+                            string punto = new DriveInfo(Directory.Exists(c) ? c : Path.GetDirectoryName(c) ?? c).Name, datos = new DriveInfo(Form1.CarpetaDatos).Name;
+                            propio = string.Equals(punto, datos, StringComparison.Ordinal);
+                        }
+                    }
+                }
+                catch { propio = false; }
+                Volatile.Write(ref propioValor, propio);
+                Interlocked.Exchange(ref topeValor, TopeParaEspacio(propio, libre, BytesEnDisco));
+                Interlocked.Exchange(ref topeMirado, ahora);
+            }
             internal static long TopeBytes
             {
                 get
                 {
                     string s = null; long v;
                     try { s = Environment.GetEnvironmentVariable("ROCOLA_PARED_PORTADAS_MB"); } catch { }
-                    return (!string.IsNullOrEmpty(s) && long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) && v > 0 ? v : 300) * 1024 * 1024;
+                    if (!string.IsNullOrEmpty(s) && long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) && v > 0) return v * 1024 * 1024;
+                    long ahora = Environment.TickCount64;
+                    if (ahora - Interlocked.Read(ref topeMirado) >= 30000) MideTope(ahora);
+                    return Interlocked.Read(ref topeValor);
                 }
             }
             internal static string Base
@@ -772,6 +820,7 @@ namespace Rocola
                     foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
                     {
                         if (RocolaOsPgDescarga.EsTemporal(f.Name)) { try { f.Delete(); } catch { } continue; }
+                        if (f.Length == 0 && f.DirectoryName == carpeta && f.Name.EndsWith(".jpg", StringComparison.Ordinal)) { try { f.Delete(); } catch { } continue; }   // (revision 52, P3: sin fsync, un corte de luz puede dejar una vacia: se rehace)
                         total += f.Length;
                         if (f.DirectoryName == carpeta && f.Name.EndsWith(".jpg", StringComparison.Ordinal)) nombres.Add(Path.GetFileNameWithoutExtension(f.Name));
                     }
@@ -963,53 +1012,78 @@ namespace Rocola
                     if (BytesEnDisco > TopeBytes) Recorta();
                 }
             }
-            private static void Mide()
+            // (revision 52, P1) UNA ENTRADA DE LA CACHE sin FileInfo: la enumeracion de .NET da el tamano y la fecha de cada entrada sin otra llamada al disco
+            internal struct Arch { public string Ruta, Nombre; public long Len, Fecha; public bool EnRaiz; }
+            private static bool EsTemp(ReadOnlySpan<char> n)
             {
-                try
-                {
-                    long t = 0;
-                    foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
-                    {
-                        if (RocolaOsPgDescarga.EsTemporal(f.Name)) continue;
-                        try { t += f.Length; } catch { }
-                    }
-                    Interlocked.Exchange(ref bytesEnDisco, t);
-                }
-                catch { }
+                if (n.EndsWith(".t", StringComparison.Ordinal)) return true;
+                int i = n.LastIndexOf(".t.");
+                if (i < 0 || i + 3 >= n.Length) return false;
+                for (int k = i + 3; k < n.Length; k++) if (n[k] < '0' || n[k] > '9') return false;
+                return true;
             }
-            // EL TOPE: se borran primero las que no se usaron en esta sesion, de la mas vieja a la mas nueva, hasta quedar en el 85 %
+            private static EnumerationOptions Opciones() { return new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System }; }
+            private static long SumaCarpeta(string dir)
+            {
+                long t = 0;
+                var e = new System.IO.Enumeration.FileSystemEnumerable<long>(dir, (ref System.IO.Enumeration.FileSystemEntry x) => x.Length, Opciones())
+                { ShouldIncludePredicate = (ref System.IO.Enumeration.FileSystemEntry x) => !x.IsDirectory && !EsTemp(x.FileName) };
+                foreach (long n in e) t += n;
+                return t;
+            }
+            // un solo medidor a la vez: si ya hay uno midiendo (otra portada que acabo de bajarse), este no recorre la carpeta otra vez
+            private static int midiendo;
+            internal static void Mide()
+            {
+                if (Interlocked.CompareExchange(ref midiendo, 1, 0) != 0) return;
+                try { Interlocked.Exchange(ref bytesEnDisco, SumaCarpeta(carpeta)); }
+                catch { }
+                finally { Volatile.Write(ref midiendo, 0); }
+            }
+            // (revision 52, P2) el nombre de la miniatura que XP hace de una portada: el mismo calculo que Form1.ThumbCachePath (hash del camino en
+            // minusculas, el tamano y la fecha del archivo), para saber cuales son de portadas en uso
+            internal static string NombreMiniatura(string ruta, long len, long fechaTicks)
+            {
+                string identidad = ruta.ToLowerInvariant() + "|" + len.ToString(CultureInfo.InvariantCulture) + "|" + fechaTicks.ToString(CultureInfo.InvariantCulture);
+                return Fnv64(identidad).ToString("x16") + "_" + ThumbPx + "_v2.png";
+            }
+            // EL TOPE: se borran primero las que no se usaron en esta sesion, de la mas vieja a la mas nueva, hasta quedar en el 85 %. Las miniaturas de
+            // las portadas que SI se usaron cuentan como usadas (antes, con otro nombre que el mbid, contaban como «no usadas» y se iban primero)
             private static readonly object cerrojoRecorta = new object();
-            private static void Recorta()
+            internal static void Recorta()
             {
                 lock (cerrojoRecorta)
                 {
                     try
                     {
-                        List<FileInfo> l = new List<FileInfo>();
+                        string raiz = carpeta;
+                        List<Arch> l = new List<Arch>();
                         long total = 0;
-                        foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
-                        {
-                            if (RocolaOsPgDescarga.EsTemporal(f.Name)) continue;
-                            try { total += f.Length; l.Add(f); } catch { }
-                        }
-                        long meta = TopeBytes * 85 / 100;
-                        if (total <= TopeBytes) { Interlocked.Exchange(ref bytesEnDisco, total); return; }
+                        var e = new System.IO.Enumeration.FileSystemEnumerable<Arch>(raiz, (ref System.IO.Enumeration.FileSystemEntry x) =>
+                            new Arch { Ruta = x.ToFullPath(), Nombre = x.FileName.ToString(), Len = x.Length, Fecha = x.LastWriteTimeUtc.UtcTicks, EnRaiz = string.Equals(x.Directory.ToString(), raiz, StringComparison.Ordinal) }, Opciones())
+                        { ShouldIncludePredicate = (ref System.IO.Enumeration.FileSystemEntry x) => !x.IsDirectory && !EsTemp(x.FileName) };
+                        foreach (Arch a in e) { total += a.Len; l.Add(a); }
+                        long tope = TopeBytes, meta = tope * 85 / 100;
+                        if (total <= tope) { Interlocked.Exchange(ref bytesEnDisco, total); return; }
                         HashSet<string> u; lock (cerrojo) u = new HashSet<string>(usadas, StringComparer.OrdinalIgnoreCase);
-                        l.Sort(delegate (FileInfo a, FileInfo b)
+                        HashSet<string> minisEnUso = new HashSet<string>(StringComparer.Ordinal);
+                        foreach (Arch a in l)
+                            if (a.EnRaiz && a.Nombre.EndsWith(".jpg", StringComparison.Ordinal) && u.Contains(a.Nombre.Substring(0, a.Nombre.Length - 4)))
+                                minisEnUso.Add(NombreMiniatura(a.Ruta, a.Len, a.Fecha));
+                        l.Sort(delegate (Arch a, Arch b)
                         {
-                            bool ua = u.Contains(Path.GetFileNameWithoutExtension(a.Name)), ub = u.Contains(Path.GetFileNameWithoutExtension(b.Name));
+                            bool ua = a.EnRaiz ? u.Contains(Path.GetFileNameWithoutExtension(a.Nombre)) : minisEnUso.Contains(a.Nombre);
+                            bool ub = b.EnRaiz ? u.Contains(Path.GetFileNameWithoutExtension(b.Nombre)) : minisEnUso.Contains(b.Nombre);
                             if (ua != ub) return ua ? 1 : -1;
-                            int cmp = 0;
-                            try { cmp = a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc); } catch { }
-                            return cmp;
+                            return a.Fecha.CompareTo(b.Fecha);
                         });
-                        foreach (FileInfo f in l)
+                        foreach (Arch a in l)
                         {
                             if (total <= meta) break;
                             try
                             {
-                                long n = f.Length; f.Delete(); total -= n; Interlocked.Increment(ref Borradas);
-                                if (f.DirectoryName == carpeta) lock (cerrojo) enDisco.Remove(Path.GetFileNameWithoutExtension(f.Name));
+                                File.Delete(a.Ruta); total -= a.Len; Interlocked.Increment(ref Borradas);
+                                if (a.EnRaiz) lock (cerrojo) enDisco.Remove(Path.GetFileNameWithoutExtension(a.Nombre));
                             }
                             catch { }
                         }
@@ -1018,6 +1092,10 @@ namespace Rocola
                     catch (Exception ex) { RocolaOs.Falla("pared_generos", "al recortar la cache de portadas", ex); }
                 }
             }
+            // (solo la prueba --prueba-pared-cache) la carpeta de la cache sin arrancar los hilos
+            internal static void PruebaCarpeta(string dir) { Volatile.Write(ref carpeta, dir); Volatile.Write(ref carpetaBarra, dir.TrimEnd('/') + "/"); Interlocked.Exchange(ref topeMirado, long.MinValue / 2); }
+            internal static void PruebaUsada(string mbid) { lock (cerrojo) { usadas.Add(mbid); enDisco.Add(mbid); } }
+            internal static bool PruebaEnDisco(string mbid) { lock (cerrojo) return enDisco.Contains(mbid); }
         }
     }
 }

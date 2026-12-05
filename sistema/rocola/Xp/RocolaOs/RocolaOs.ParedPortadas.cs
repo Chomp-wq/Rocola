@@ -399,8 +399,13 @@ namespace Rocola
                     {
                         for (int i = 0; i < partes.Length; i++) if (string.Equals(partes[i], ruta, StringComparison.Ordinal)) partes[i] = null;
                     }
-                    File.Move(t, ruta, true);
-                    RocolaOsPgDescarga.EscribeAtomico(ok, Encoding.ASCII.GetBytes(p.Sha + "\n"));
+                    try
+                    {
+                        File.Move(t, ruta, true);
+                        RocolaOsPgDescarga.EscribeAtomico(ok, Encoding.ASCII.GetBytes(p.Sha + "\n"));
+                    }
+                    catch { CargaIndice(); throw; }   // (revision 52, P4) si no se pudo reemplazar, el indice vuelve a lo que de verdad hay (no se queda la parte anulada)
+                    CargaIndice();   // (revision 52, P4) y el indice nuevo entra junto con el archivo nuevo, no cuando el que llama llegue a ello
                     return true;
                 }
                 catch (OperationCanceledException) when (detenerYa)
@@ -484,21 +489,32 @@ namespace Rocola
                     parte = partes[e.Parte];
                 }
                 if (parte == null) return 0;
+                byte[] b = null;
                 try
                 {
-                    byte[] b = new byte[e.Len];
+                    int largo = (int)e.Len;
+                    b = System.Buffers.ArrayPool<byte>.Shared.Rent(largo);   // (P5) prestado y devuelto: ninguna portada pide memoria nueva
                     using (FileStream s = new FileStream(parte, FileMode.Open, FileAccess.Read, FileShare.Read))
                     {
+                        if ((long)e.Off + e.Len > s.Length) return 0;   // (P4) la parte se cambio por otra mas chica
                         s.Seek(e.Off, SeekOrigin.Begin);
-                        int leido = 0; while (leido < b.Length) { int n = s.Read(b, leido, b.Length - leido); if (n <= 0) break; leido += n; }
-                        if (leido != b.Length) return 0;
+                        int leido = 0; while (leido < largo) { int n = s.Read(b, leido, largo - leido); if (n <= 0) break; leido += n; }
+                        if (leido != largo) return 0;
+                    }
+                    // (P4) por si la parte se reemplazo mientras se leia: lo leido vale solo si el indice sigue siendo el mismo
+                    lock (cerrojo)
+                    {
+                        Ent e2;
+                        if (!indice.TryGetValue(k, out e2) || e2.Parte != e.Parte || e2.Off != e.Off || e2.Len != e.Len || e.Parte >= partes.Length || !string.Equals(partes[e.Parte], parte, StringComparison.Ordinal)) return 0;
                     }
                     if (b[0] != 0xFF || b[1] != 0xD8) return 0;
-                    RocolaOsPgDescarga.EscribeAtomico(ruta, b);
+                    // (P3) regenerable (se saca otra vez del paquete): en el espacio propio (ext4 con diario) sin fsync por portada; en el NTFS, con el
+                    RocolaOsPgDescarga.EscribeAtomico(ruta, b, largo, !RocolaOsPgPortadas.EspacioPropio);
                     Interlocked.Increment(ref Extraidas);
-                    return b.Length;
+                    return largo;
                 }
                 catch (Exception ex) { RocolaOsSpotifyCatalogoApi.ApuntaCallado("una portada del paquete no se pudo sacar (" + ex.GetType().Name + ")"); return 0; }
+                finally { if (b != null) System.Buffers.ArrayPool<byte>.Shared.Return(b); }
             }
         }
 
