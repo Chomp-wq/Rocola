@@ -126,6 +126,11 @@ namespace Rocola.Nativo
         //     de alto los renglones que se ven, cortado al alto de la caja salvo con NoClip; las letras que caben cuentan el salto de renglon.
         internal struct Pieza { public string Cadena; public float X, Base, Ancho; }
         internal sealed class Acomodo { public readonly List<Pieza> Piezas = new List<Pieza>(); public float Margen, Alto, AnchoMayor; public int Letras; }
+        // (Memoria: el acomodo es uno por hilo y se vacia al empezar; quien lo recibe lo usa antes de pedir otro, ninguno lo guarda)
+        [ThreadStatic] private static Acomodo acomodoDelHilo;
+        [ThreadStatic] private static int[] renglonesBuf;   // los renglones, de cinco en cinco: {inicio, fin (con los espacios que cuelgan), fin del parrafo, siguiente, inicio del parrafo}
+        [ThreadStatic] private static string[] cadBuf;
+        [ThreadStatic] private static float[] anchosRenBuf;
         private const float Holgura = 0.005f;
         private const string Puntos = "…";
         private static bool Blanco(char c) { return c == ' ' || c == '\t'; }
@@ -138,17 +143,23 @@ namespace Rocola.Nativo
             if ((a == '-' || a == '‐') && k - 1 > p0 && !Blanco(s[k - 2]) && !char.IsDigit(b)) return true;
             return a == '–' || a == '—';
         }
-        // los anchos acumulados de cada letra (los de sus glifos; la segunda mitad de un par sustituto no suma)
+        // los anchos acumulados de cada letra (los de sus glifos; la segunda mitad de un par sustituto no suma). (Memoria: el arreglo es uno por hilo y crece
+        // cuando hace falta; los glifos y sus anchos los pide a Skia la misma funcion que SKFont.GetGlyphs y GetGlyphWidths, sin arreglos nuevos: Nativo/TiraSkia.cs)
+        [ThreadStatic] private static float[] sumaBuf;
+        [ThreadStatic] private static float[] anchosBuf;
+        [ThreadStatic] private static ushort[] glifosBuf;
         private static float[] Sumas(SKFont sk, string s)
         {
-            ushort[] g = sk.GetGlyphs(s);
-            float[] w = g.Length > 0 ? sk.GetGlyphWidths(g) : new float[0];
-            float[] suma = new float[s.Length + 1];
+            float[] suma = sumaBuf;
+            if (suma == null || suma.Length < s.Length + 1) suma = sumaBuf = new float[Math.Max(64, s.Length + 1)];
+            int nw = TiraSkia.Anchos(sk, s, ref glifosBuf, ref anchosBuf);
+            float[] w = anchosBuf;
+            suma[0] = 0f;
             int k = 0;
             for (int i = 0; i < s.Length; i++)
             {
                 float a = 0f;
-                if (!(char.IsLowSurrogate(s[i]) && i > 0 && char.IsHighSurrogate(s[i - 1])) && k < w.Length) a = w[k++];
+                if (!(char.IsLowSurrogate(s[i]) && i > 0 && char.IsHighSurrogate(s[i - 1])) && k < nw) a = w[k++];
                 suma[i + 1] = suma[i] + a;
             }
             return suma;
@@ -214,7 +225,8 @@ namespace Rocola.Nativo
         // va cada uno
         internal static Acomodo Acomoda(string s, Letra f, RectangleF caja, FormatoTexto sf, SKFont sk)
         {
-            Acomodo a = new Acomodo();
+            Acomodo a = acomodoDelHilo ?? (acomodoDelHilo = new Acomodo());
+            a.Piezas.Clear(); a.Margen = 0f; a.Alto = 0f; a.AnchoMayor = 0f; a.Letras = 0;
             if (string.IsNullOrEmpty(s)) return a;
             float m = sf.SinMargen ? 0f : f.Px / 6f;
             float alto = f.AltoRenglon, asc = f.Cara.Ascenso * f.Px;
@@ -231,26 +243,27 @@ namespace Rocola.Nativo
             bool espacios = (sf.Banderas & BanderasTexto.ContarEspacios) != 0;
             float[] suma = Sumas(sk, s);
             // 1) los parrafos y sus renglones: {inicio, fin (con los espacios que cuelgan), fin del parrafo, siguiente, inicio del parrafo}
-            List<int[]> rs = new List<int[]>();
+            int[] rs = renglonesBuf ?? (renglonesBuf = new int[40]); int nRs = 0;
             int pos = 0;
             while (pos < s.Length)
             {
                 int p1 = pos; while (p1 < s.Length && s[p1] != '\n' && s[p1] != '\r') p1++;
                 int sig = p1;
                 if (sig < s.Length) sig += (s[sig] == '\r' && sig + 1 < s.Length && s[sig + 1] == '\n') ? 2 : 1;
-                if (noWrap || pos == p1) rs.Add(new[] { pos, p1, p1, sig, pos });
+                if (noWrap || pos == p1) { if ((nRs + 1) * 5 > rs.Length) { Array.Resize(ref rs, rs.Length * 2); renglonesBuf = rs; } int o = nRs++ * 5; rs[o] = pos; rs[o + 1] = p1; rs[o + 2] = p1; rs[o + 3] = sig; rs[o + 4] = pos; }
                 else
                     for (int i = pos; i < p1;)
                     {
                         int k = HastaDondeCabe(suma, s, pos, i, p1, util, true);
                         if (k < 0) k = LetrasQueCaben(suma, s, i, p1, util);
-                        rs.Add(new[] { i, k, p1, k >= p1 ? sig : k, pos });
+                        if ((nRs + 1) * 5 > rs.Length) { Array.Resize(ref rs, rs.Length * 2); renglonesBuf = rs; }
+                        int o = nRs++ * 5; rs[o] = i; rs[o + 1] = k; rs[o + 2] = p1; rs[o + 3] = k >= p1 ? sig : k; rs[o + 4] = pos;
                         i = k;
                     }
                 pos = sig;
             }
             // 2) cuantos se ven
-            int n = rs.Count, visibles = n;
+            int n = nRs, visibles = n;
             if (!altoLibre)
             {
                 if ((sf.Banderas & BanderasTexto.SoloEnteros) != 0) visibles = Math.Min(n, (int)Math.Floor(caja.Height / alto + 1e-3f));
@@ -259,11 +272,12 @@ namespace Rocola.Nativo
             if (visibles <= 0) return a;
             bool desborda = visibles < n;
             // 3) cada renglon, recortado si hace falta, y su ancho (el de alinear y el de medir)
-            string[] cad = new string[visibles]; float[] anchos = new float[visibles];
+            string[] cad = cadBuf; if (cad == null || cad.Length < visibles) cad = cadBuf = new string[Math.Max(4, visibles)];
+            float[] anchos = anchosRenBuf; if (anchos == null || anchos.Length < visibles) anchos = anchosRenBuf = new float[Math.Max(4, visibles)];
             for (int v = 0; v < visibles; v++)
             {
-                int[] r = rs[v];
-                int i = r[0], fin = r[1], p1 = r[2], fin2 = r[3], p0 = r[4];
+                int ro = v * 5;
+                int i = rs[ro], fin = rs[ro + 1], p1 = rs[ro + 2], fin2 = rs[ro + 3], p0 = rs[ro + 4];
                 string c;
                 bool ultimo = v == visibles - 1;
                 if (ultimo && desborda) c = Recorta(s, suma, sk, p0, i, fin, fin2, p1, util, sf.Corte, noClip, true, out fin2);
@@ -285,6 +299,7 @@ namespace Rocola.Nativo
                 if (anchoLibre) x = sf.Horizontal == Alinea.Centro ? caja.X - w / 2f : sf.Horizontal == Alinea.Lejos ? caja.X - w - m : caja.X + m;
                 else x = sf.Horizontal == Alinea.Centro ? caja.X + (caja.Width - w) / 2f : sf.Horizontal == Alinea.Lejos ? caja.Right - m - w : caja.X + m;
                 a.Piezas.Add(new Pieza { Cadena = cad[v], X = x, Base = y0 + v * alto + asc, Ancho = w });
+                cad[v] = null;
             }
             return a;
         }

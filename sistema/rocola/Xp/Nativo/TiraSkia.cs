@@ -18,12 +18,39 @@ namespace Rocola.Nativo
         private const int Utf16 = 1;   // sk_text_encoding_t: UTF8 0, UTF16 1, UTF32 2, GLYPH_ID 3 (SKTextEncoding)
         [StructLayout(LayoutKind.Sequential)] private struct BuferTira { internal void* Glifos, Pos, Utf8, Grupos; }   // sk_textblob_builder_runbuffer_t
         [DllImport(L)] private static extern int sk_font_text_to_glyphs(IntPtr font, void* texto, IntPtr bytes, int codigo, ushort* glifos, int max);
+        [DllImport(L)] private static extern void sk_font_get_widths_bounds(IntPtr font, ushort* glifos, int cuantos, float* anchos, void* cajas, IntPtr pincel);
         [DllImport(L)] private static extern IntPtr sk_textblob_builder_new();
         [DllImport(L)] private static extern void sk_textblob_builder_delete(IntPtr b);
         [DllImport(L)] private static extern void sk_textblob_builder_alloc_run(IntPtr b, IntPtr font, int n, float x, float y, void* caja, BuferTira* bufer);
         [DllImport(L)] private static extern IntPtr sk_textblob_builder_make(IntPtr b);
         [DllImport(L)] private static extern void sk_textblob_unref(IntPtr blob);
         [DllImport(L)] private static extern void sk_canvas_draw_text_blob(IntPtr lienzo, IntPtr blob, float x, float y, IntPtr pincel);
+
+        // LOS ANCHOS DE LOS GLIFOS de s (lo mismo que f.GetGlyphWidths(f.GetGlyphs(s)), con la misma funcion de Skia, pero en arreglos que se reusan: los dos que llegan por ref
+        // crecen si hace falta). Devuelve cuantos glifos son (los primeros de 'anchos'); 0 si no hay ninguno
+        internal static int Anchos(SKFont f, string s, ref ushort[] glifos, ref float[] anchos)
+        {
+            if (f == null) throw new ArgumentNullException("font");
+            if (s == null) throw new ArgumentNullException("text");
+            IntPtr fh = f.Handle;
+            int n;
+            fixed (char* t = s)
+            {
+                IntPtr bytes = (IntPtr)(s.Length * 2);
+                n = sk_font_text_to_glyphs(fh, t, bytes, Utf16, null, 0);
+                if (n <= 0) { GC.KeepAlive(f); return 0; }
+                if (glifos == null || glifos.Length < n) glifos = new ushort[Math.Max(64, n)];
+                if (anchos == null || anchos.Length < n) anchos = new float[Math.Max(64, n)];
+                fixed (ushort* g = glifos)
+                fixed (float* w = anchos)
+                {
+                    sk_font_text_to_glyphs(fh, t, bytes, Utf16, g, n);
+                    sk_font_get_widths_bounds(fh, g, n, w, null, IntPtr.Zero);
+                }
+            }
+            GC.KeepAlive(f);
+            return n;
+        }
 
         // lo mismo que c.DrawText(s, x, y, f, p) (alineado a la izquierda)
         internal static void Dibuja(SKCanvas c, string s, float x, float y, SKFont f, SKPaint p)
