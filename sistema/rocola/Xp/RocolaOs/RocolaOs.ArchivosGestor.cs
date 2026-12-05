@@ -60,6 +60,10 @@ namespace Rocola
             private readonly HashSet<string> marcas = new HashSet<string>();
             private string motivoMusica; private long motivoTick = -100000;
             private string sitioClave, sitioMotivo; private bool sitioOcupado;
+            // (revision 51, D5/D6) lo que hace E/S sin que la pantalla espere: el sitio libre, la carpeta de la musica y el motivo del destino los deja un hilo de fondo; la pantalla solo lee lo guardado
+            private readonly Dictionary<string, long> libres = new Dictionary<string, long>(StringComparer.Ordinal);
+            private string dmCache; private bool dmListo, fondoOcupado, leyendo; private long fondoTick = -100000;
+            private string sitioPend; private long sitioQuietoMs;
             private string firmaBotones = "";
 
             internal UnicaGestor(Form1 f, UnicaCtx u) { F = f; U = u; va = RocolaOs.Encendida(RocolaOsArchivos.Nombre); }
@@ -97,7 +101,7 @@ namespace Rocola
                 foreach (GBoton b in bs) b.EscapeFn = Escape;
                 datos = RocolaOsArchivos.Datos(); papelera = RocolaOsArchivos.Papelera();
                 if (va) { RocolaOsArchivos.BuscaUsbs(); unicaArMontoUsb = true; }
-                MiraLugares(true);
+                MiraLugares(true); RefrescaFondo(true);
                 if (unicaArDirDatos == null || !RocolaOsArchivos.Dentro(datos.Ruta, unicaArDirDatos)) unicaArDirDatos = datos.Ruta;
                 IrA("datos", unicaArDirDatos, false);
                 CuentaPapelera();
@@ -135,8 +139,12 @@ namespace Rocola
             {
                 if (va && !primera) { RocolaOsArchivos.BuscaUsbs(); unicaArMontoUsb = true; }
                 usbs = va ? RocolaOsArchivos.Usbs : new RocolaOsRaiz[0];
-                string dm = null;
-                try { dm = RocolaOsMusicaUsb.RaizParaMirar(F.AllMusicRoots(), RocolaOsMusicaUsb.Montajes()); } catch { }
+                if (!dmListo)   // (la primera vez, una sola, aqui: sin esto el lugar «Música» saldria en gris un instante; despues lo deja el hilo de fondo)
+                {
+                    try { List<string> rs = F.AllMusicRoots(); dmCache = RocolaOsMusicaUsb.RaizParaMirar(rs, RocolaOsMusicaUsb.Montajes()); string d0; motivoMusica = F.RocolaOsMusicaDestinoDe(rs, out d0); motivoTick = Environment.TickCount64; } catch { }
+                    dmListo = true;
+                }
+                string dm = dmCache;
                 musica = dm == null ? null : new RocolaOsRaiz { Nombre = "Música de la rocola", Ruta = dm, Escribe = false, Tipo = TMusica, Clave = dm };
                 List<GLugar> l = new List<GLugar>();
                 l.Add(new GLugar { Cabecera = true, Nombre = "LUGARES" });
@@ -146,7 +154,7 @@ namespace Rocola
                 if (usbs.Length == 0) l.Add(new GLugar { Nota = true, Nombre = va ? "Ninguna conectada" : "Sin Rocola OS no se ven" });
                 foreach (RocolaOsRaiz u in usbs)
                 {
-                    long lib = -1; try { lib = RocolaOsArchivos.Libre(u.Ruta); } catch { }
+                    long lib = LibreDe(u.Ruta);
                     l.Add(new GLugar { Id = "usb:" + u.Clave, Nombre = u.Nombre.StartsWith("USB ", StringComparison.Ordinal) ? u.Nombre.Substring(4) : u.Nombre, L1 = lib >= 0 ? RocolaOsArchivos.Medida(lib) + " libres" : "", Ico = GIco.Usb });
                 }
                 l.Add(new GLugar { Cabecera = true, Nombre = "OTROS" });
@@ -163,6 +171,31 @@ namespace Rocola
                 { IrA("datos", unicaArDirDatos, false); Dice("La memoria USB ya no está.", false); }
                 else if (!primera && lugarId == "musica" && musica == null) { IrA("datos", unicaArDirDatos, false); }
                 else if (!primera && EsMusica && musica != null && musica.Ruta != raiz.Ruta) IrA("musica", null, false);
+            }
+            private long LibreDe(string ruta) { long v; return ruta != null && libres.TryGetValue(ruta, out v) ? v : -1; }
+            // cada 2 s, en un hilo: el sitio libre de cada USB y de los datos, la carpeta de la musica y el motivo del destino; al volver a la pantalla solo se guardan
+            private void RefrescaFondo(bool fuerza)
+            {
+                if (!va || fondoOcupado) return;
+                long t = Environment.TickCount64; if (!fuerza && t - fondoTick < 1800) return;
+                fondoTick = t;
+                List<string> roots; try { roots = F.AllMusicRoots(); } catch { roots = new List<string>(); }
+                List<string> rutas = new List<string>(); foreach (RocolaOsRaiz u in usbs) rutas.Add(u.Ruta); if (datos != null) rutas.Add(datos.Ruta);
+                fondoOcupado = true;
+                RocolaOs.Hilo("archivos-sitios", delegate
+                {
+                    Dictionary<string, long> lib = new Dictionary<string, long>(StringComparer.Ordinal); string dm = null, motivo = null;
+                    foreach (string r in rutas) { try { lib[r] = RocolaOsArchivos.Libre(r); } catch { } }
+                    try { dm = RocolaOsMusicaUsb.RaizParaMirar(roots, RocolaOsMusicaUsb.Montajes()); } catch { }
+                    try { string d; motivo = F.RocolaOsMusicaDestinoDe(roots, out d); } catch { motivo = "No se pudo mirar dónde está la música de la rocola."; }
+                    if (!RocolaOs.Encarga("archivos-sitios-fin", delegate
+                    {
+                        fondoOcupado = false; if (!Vivo) return;
+                        libres.Clear(); foreach (KeyValuePair<string, long> k in lib) libres[k.Key] = k.Value;
+                        dmCache = dm; motivoMusica = motivo; motivoTick = Environment.TickCount64;
+                        MiraLugares(true); Actualiza();
+                    })) fondoOcupado = false;
+                });
             }
             private int IndiceLugar(string id) { for (int i = 0; i < lugares.Count; i++) if (lugares[i].Id == id) return i; return -1; }
             private RocolaOsRaiz RaizDe(string id)
@@ -185,13 +218,34 @@ namespace Rocola
                 else Carga(carpeta ?? r.Ruta, null);
                 Actualiza();
             }
+            // (revision 51, D5) una carpeta de una USB o de la musica se lee en un hilo (una USB lenta o con miles de archivos congelaba la pantalla); la de los datos, al momento
             private void Carga(string carpeta, string elegir)
             {
                 if (EsPapelera) { CargaPapelera(); return; }
                 if (raiz == null) return;
-                string err;
-                List<RocolaOsEntrada> l = RocolaOsArchivos.Lista(raiz, carpeta, out fuera, out err);
-                if (err != null) { estado = err; estadoBien = false; if (carpeta != raiz.Ruta) { carpeta = raiz.Ruta; l = RocolaOsArchivos.Lista(raiz, carpeta, out fuera, out err); } }
+                RocolaOsRaiz r = raiz;
+                if (EsDatos) { string e0, d0; int f0; List<RocolaOsEntrada> l0 = LeeCarpeta(r, carpeta, out d0, out f0, out e0); AplicaCarga(d0, elegir, l0, f0, e0); return; }
+                List<RocolaOsEntrada> l = null; string err = null, dd = carpeta; int ff = 0;
+                leyendo = true;
+                EnHilo("lista", delegate { l = LeeCarpeta(r, carpeta, out dd, out ff, out err); return null; }, delegate (string _)
+                {
+                    leyendo = false;
+                    if (raiz != r || l == null) return;
+                    AplicaCarga(dd, elegir, l, ff, err); Actualiza();
+                });
+            }
+            private static List<RocolaOsEntrada> LeeCarpeta(RocolaOsRaiz r, string carpeta, out string dd, out int fuera, out string err)
+            {
+                List<RocolaOsEntrada> l = RocolaOsArchivos.Lista(r, carpeta, out fuera, out err);
+                string e1 = err; dd = carpeta;
+                if (err != null && carpeta != r.Ruta) { dd = r.Ruta; l = RocolaOsArchivos.Lista(r, dd, out fuera, out err); }
+                err = e1;
+                return l;
+            }
+            private void AplicaCarga(string carpeta, string elegir, List<RocolaOsEntrada> l, int fuera0, string err)
+            {
+                if (err != null) { estado = err; estadoBien = false; }
+                fuera = fuera0;
                 dir = carpeta;
                 if (EsDatos) unicaArDirDatos = carpeta;
                 l.RemoveAll(x => x.Subir);   // (el «..» ya no es un renglon: es el boton ▲)
@@ -303,7 +357,7 @@ namespace Rocola
             internal void Latido()
             {
                 if (!Vivo) return;
-                if (++vueltas % 4 == 0) { try { MiraLugares(false); } catch (Exception ex) { RocolaOs.Falla(RocolaOsArchivos.Nombre, "mirar los lugares", ex); } }
+                if (++vueltas % 4 == 0) { try { RefrescaFondo(false); MiraLugares(false); } catch (Exception ex) { RocolaOs.Falla(RocolaOsArchivos.Nombre, "mirar los lugares", ex); } }
                 MiraCopiaAcabada();
                 MiraSitio();
                 Actualiza();
@@ -314,14 +368,7 @@ namespace Rocola
             private bool Libre { get { return va && !ocupado; } }
             private string MotivoMusica()
             {
-                long t = Environment.TickCount64;
-                if (t - motivoTick > 2000)
-                {
-                    motivoTick = t;
-                    try { string d; motivoMusica = F.RocolaOsMusicaDestino(out d); }
-                    catch { motivoMusica = "No se pudo mirar dónde está la música de la rocola."; }
-                }
-                return motivoMusica;
+                return motivoMusica;   // (lo deja al dia RefrescaFondo, en un hilo)
             }
             private List<string> Marcadas() { List<string> l = new List<string>(); foreach (string m in marcas) l.Add(m); l.Sort(StringComparer.OrdinalIgnoreCase); return l; }
             // lo que se copiaria a la musica: lo marcado; si no, lo elegido; si no, la carpeta en la que se esta (null: nada)
@@ -476,7 +523,7 @@ namespace Rocola
                 string suj = "", resto = ""; Color punto = GDib.Tenue, cr = GDib.Tenue;
                 RocolaOsEntrada e = Sel;
                 if (!va) { suj = ""; resto = RocolaOs.Activo ? "Necesita la función «archivos» (archivos=1 en rocola_os.txt)." : UnicaFila.SinRocolaOs; punto = GDib.Ambar; cr = GDib.Ambar; }
-                else if (ocupado) { resto = "Un momento..."; }
+                else if (ocupado) { resto = leyendo ? "Leyendo…" : "Un momento..."; }
                 else if (estado != null) { resto = estado; punto = estadoBien ? GDib.Verde : GDib.Ambar; cr = estadoBien ? GDib.Normal : GDib.Ambar; }
                 else if (EsUsb && !HayCopia && MotivoMusica() != null) { resto = MotivoMusica(); punto = GDib.Ambar; cr = GDib.Ambar; }
                 else if (EsUsb && sitioMotivo != null && sitioClave == ClaveSel()) { resto = sitioMotivo; punto = GDib.Ambar; cr = GDib.Ambar; }
@@ -490,7 +537,7 @@ namespace Rocola
                     }
                     else if (e != null) { suj = e.Nombre; resto = Describe(e) + (Vista == 1 && !e.Carpeta && RocolaOsMusicaUsb.Tipo(e.Nombre) != 0 ? " · PONER marca o quita la marca" : ""); }
                     else resto = raiz != null && dir != raiz.Ruta ? "Esta carpeta se puede copiar entera." : "Elige una carpeta o marca canciones, y «Copiar a la música de la rocola».";
-                    if (e == null || marcas.Count == 0) { long lb = -1; try { lb = RocolaOsArchivos.Libre(raiz.Ruta); } catch { } if (lb >= 0 && e == null) resto += "  ·  En la memoria quedan " + RocolaOsArchivos.Medida(lb); }
+                    if (e == null || marcas.Count == 0) { long lb = LibreDe(raiz.Ruta); if (lb >= 0 && e == null) resto += "  ·  En la memoria quedan " + RocolaOsArchivos.Medida(lb); }
                 }
                 else if (EsMusica)
                 {
@@ -501,7 +548,7 @@ namespace Rocola
                 {
                     if (e != null) { suj = e.Nombre; resto = Describe(e) + (e.Llave ? " · es una llave: se ve tapada y se guarda 0600" : ""); }
                     else resto = "Aquí están los ajustes y las llaves de la rocola.";
-                    long lb = -1; try { lb = RocolaOsArchivos.Libre(datos.Ruta); } catch { }
+                    long lb = LibreDe(datos.Ruta);
                     if (lb >= 0) resto += "  ·  En los datos quedan " + RocolaOsArchivos.Medida(lb);
                 }
                 if (fuera > 0 && !EsPapelera && estado == null && va) resto += " " + fuera + (fuera == 1 ? " enlace sale" : " enlaces salen") + " de la carpeta: no se muestra" + (fuera == 1 ? "." : "n.");
@@ -631,6 +678,10 @@ namespace Rocola
             {
                 if (!va || !EsUsb || HayCopia || sitioOcupado || ocupado || MotivoMusica() != null) return;
                 string clave = ClaveSel(); if (clave == sitioClave) return;
+                // (revision 51, D6) con la eleccion en movimiento (flechas) no se arma el plan de cada paso: se espera ~300 ms con la eleccion quieta
+                long ahora = Environment.TickCount64;
+                if (clave != sitioPend) { sitioPend = clave; sitioQuietoMs = ahora; return; }
+                if (ahora - sitioQuietoMs < 300) return;
                 sitioClave = clave; sitioMotivo = null;
                 string destino; if (F.RocolaOsMusicaDestino(out destino) != null) return;
                 RocolaOsRaiz origen = raiz; RocolaOsEntrada e = Sel; List<string> ms = marcas.Count > 0 ? Marcadas() : null; string d0 = dir;
@@ -685,7 +736,7 @@ namespace Rocola
                         + ", a Música de la rocola → «" + plan.Nombre + "»."
                         + (plan.YaEstan > 0 ? "\nYa están " + RocolaOsMusicaUsb.Texto(plan.YaEstan, "canción", "canciones") + ": se saltan." : "")
                         + (plan.CancionesPorCopiar > 0 && plan.OtrosPorCopiar > 0 ? "\nMás " + RocolaOsMusicaUsb.Texto(plan.OtrosPorCopiar, "carátula o letra", "carátulas y letras") + "." : "");
-                    if (!F.RocolaOsConfirma(X, "¿Copiar a la música de la rocola?", q, "Sí, copiar")) { arc.Focus(); return; }
+                    if (!F.RocolaOsConfirma(X, "¿Copiar a la música de la rocola?", q, "Sí, copiar", true)) { arc.Focus(); return; }
                     if (HayCopia) return;
                     RocolaOs.Apunta(RocolaOsArchivos.Nombre, "copia de musica a «" + plan.Nombre + "»: " + plan.CancionesPorCopiar + " canciones y " + plan.OtrosPorCopiar + " de caratulas o letras, " + RocolaOsArchivos.Medida(plan.BytesPorCopiar) + ", " + plan.YaEstan + " ya estaban");
                     estado = null;

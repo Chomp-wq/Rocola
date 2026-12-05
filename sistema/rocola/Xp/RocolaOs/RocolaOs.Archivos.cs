@@ -230,7 +230,7 @@ namespace Rocola
                     bool nuestra = false;
                     if (montaje.TryGetValue("/dev/" + dev, out donde))
                     {
-                        if (donde == "/" || donde.StartsWith("/rocola/datos", StringComparison.Ordinal) || donde == "/boot") continue;   // (Rocola OS arrancado desde esa USB)
+                        if (donde == "/" || donde == "/boot" || donde.StartsWith("/rocola", StringComparison.Ordinal)) continue;   // (Rocola OS arrancado desde esa USB; revision 51, D10: la misma regla /rocola* que «Guardar en la USB»)
                     }
                     else
                     {

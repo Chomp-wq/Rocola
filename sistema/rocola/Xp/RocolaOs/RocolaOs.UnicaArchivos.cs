@@ -41,14 +41,24 @@ namespace Rocola
             // la pared ahora que se cierra la ventana
             RocolaOsMusicaCopia c = RocolaOsMusicaCopia.Actual;
             if (c != null && c.Corriendo) return;
-            if (unicaArMontoUsb) { unicaArMontoUsb = false; try { RocolaOsArchivos.Desmonta(); } catch { } }
+            RocolaOsArchivosSueltaUsb();
             try { RocolaOsMusicaEscanea("al cerrar la ventana"); } catch (Exception ex) { RocolaOs.Falla(RocolaOsArchivos.Nombre, "actualizar la biblioteca", ex); }
         }
         // al acabar una copia de musica (en la pantalla): la biblioteca, si la rocola esta libre, y la USB fuera si la ventana ya no esta
         internal void RocolaOsMusicaAlTerminar()
         {
             RocolaOsMusicaLatido();
-            if (!ajustesAbiertos && unicaArMontoUsb) { unicaArMontoUsb = false; try { RocolaOsArchivos.Desmonta(); } catch { } }
+            RocolaOsArchivosSueltaUsb();
+        }
+        // (revision 51, D2) la USB que monto la ventana se suelta cuando ya nada la usa: ni con una copia en marcha ni con «Guardar la bitacora» escribiendola (la guarda
+        // la tiene montada con escritura y desmontarla por debajo la cortaria); si no se pudo, el latido de «archivos» lo vuelve a intentar
+        internal void RocolaOsArchivosSueltaUsb()
+        {
+            if (!unicaArMontoUsb || ajustesAbiertos) return;
+            RocolaOsMusicaCopia c = RocolaOsMusicaCopia.Actual;
+            if ((c != null && c.Corriendo) || RocolaOsGuardaUsb.Corriendo) return;
+            unicaArMontoUsb = false;
+            try { RocolaOsArchivos.Desmonta(); } catch { }
         }
 
         // una sola tarjeta SIN tarjeta (plana): el gestor ocupa toda la pagina
