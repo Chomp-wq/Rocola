@@ -28,9 +28,9 @@ namespace Rocola
                     RocolaOsClave.Entero(RocolaOsPapelera.ClaveTope, 64, 16, 256, true, "el tope de la papelera de Archivos (MB; va en lo aprendido, datos.img, de 512 MB): si lo pasa, se borra lo mas viejo primero; lo de mas de 30 dias, siempre"),
                 },
                 // (la papelera se vacia sola: al arrancar y cada hora, en un hilo)
-                Arranca = f => { RocolaOsPapelera.PurgaDeFondo("al arrancar"); RocolaOsMusicaUsb.QuitaPartesViejasDeFondo(); },
+                Arranca = f => { RocolaOsPapelera.PurgaDeFondo("al arrancar"); RocolaOsMusicaUsb.QuitaPartesViejasDeFondo(f.AllMusicRoots()); },
                 ParaAlCerrar = razon => RocolaOsMusicaUsb.ParaLaCopia(),
-                Latido = f => { if (++latidos % 3600 == 0) RocolaOsPapelera.PurgaDeFondo("cada hora"); f.RocolaOsMusicaLatido(); },   // (A, 2-12-2026) y la musica copiada de una USB entra en la pared cuando la rocola esta libre
+                Latido = f => { if (++latidos % 3600 == 0) RocolaOsPapelera.PurgaDeFondo("cada hora"); f.RocolaOsMusicaLatido(); f.RocolaOsArchivosSueltaUsb(); },   // (A, 2-12-2026) y la musica copiada de una USB entra en la pared cuando la rocola esta libre
             });
         }
 
@@ -160,7 +160,7 @@ namespace Rocola
         }
 
         // UNA CONFIRMACION como «¿Se ve bien?» de la hoja Pantalla: «No» con el foco (Intro o Escape sin mirar: no) y el boton de si.
-        internal bool RocolaOsConfirma(RocolaOsVentanaCtx x, string titulo, string texto, string si)
+        internal bool RocolaOsConfirma(RocolaOsVentanaCtx x, string titulo, string texto, string si, bool verde = false)
         {
             bool ok = false;
             using (Hoja q = new Hoja(MarcoXp.Dialogo))
@@ -173,6 +173,7 @@ namespace Rocola
                 BotonPlano bNo = new BotonPlano(); bNo.SetBounds(22, 138, 230, 40); bNo.Font = x.FBot; bNo.TabIndex = 0; bNo.Text = "No";
                 BotonPlano bSi = new BotonPlano(); bSi.SetBounds(268, 138, 230, 40); bSi.Font = x.FBot; bSi.TabIndex = 1; bSi.Text = si;
                 bSi.Relleno = Color.FromArgb(110, 40, 46); bSi.Borde = Color.FromArgb(220, 96, 96);
+                if (verde) { bSi.Relleno = Color.FromArgb(34, 104, 74); bSi.Borde = Color.FromArgb(70, 170, 122); }   // (el mismo verde del boton «Copiar a la música de la rocola»: ArchivosGestorPiezas, Estilo 1)
                 bNo.Name = "ConfirmaNo"; bSi.Name = "ConfirmaSi";   // (para las pruebas: ROCOLA_PULSA «toca:ConfirmaSi»)
                 bNo.Click += delegate { ok = false; q.Close(); };
                 bSi.Click += delegate { ok = true; q.Close(); };

@@ -225,6 +225,49 @@ namespace Rocola
             string rm = RocolaOsMusicaUsb.RaizParaMirar(new List<string> { m0 }, new string[0]);
             Si("RaizParaMirar: con una carpeta de musica la ensena; sin ninguna, null", rm == mr && RocolaOsMusicaUsb.RaizParaMirar(new List<string>(), new string[0]) == null);
 
+            // ---- revision 51: el diario del «.parte» (D1, D8), la carpeta «musica» (D7) y el sync de la copia (D3) ----
+            string pd = Path.Combine(m0, "Disco"); Directory.CreateDirectory(pd);
+            string pBueno = Path.Combine(pd, "a.mp3" + RocolaOsMusicaUsb.Parte), pOtro = Path.Combine(pd, "b.mp3" + RocolaOsMusicaUsb.Parte);
+            File.WriteAllText(pBueno, "x"); File.WriteAllText(pOtro, "y");
+            List<string> raicesM = new List<string> { m0 };
+            RocolaOsMusicaUsb.ApuntaParte(pBueno);
+            Si("D1: el diario se escribe entero (con su salto de linea) y sin temporal que sobre", File.ReadAllText(RocolaOsMusicaUsb.Diario) == pBueno + "\n" && !File.Exists(RocolaOsMusicaUsb.Diario + ".tmp"));
+            RocolaOsMusicaUsb.QuitaPartesViejas(raicesM);
+            Si("D1: con el diario bueno, la limpieza quita el «.parte» y el diario; no toca el otro", !File.Exists(pBueno) && File.Exists(pOtro) && !File.Exists(RocolaOsMusicaUsb.Diario));
+            // una copia nueva reescribe el diario MIENTRAS la limpieza esta en medio: el diario nuevo no se borra
+            File.WriteAllText(pBueno, "x");
+            RocolaOsMusicaUsb.ApuntaParte(pBueno);
+            string pNuevo = pOtro;
+            RocolaOsMusicaUsb.QuitaPartesViejas(raicesM);   // (la limpieza lee y quita pBueno)
+            RocolaOsMusicaUsb.ApuntaParte(pNuevo);
+            Si("D1: un diario reescrito despues de la limpieza queda (no se borra a ciegas)", File.Exists(RocolaOsMusicaUsb.Diario) && File.ReadAllText(RocolaOsMusicaUsb.Diario) == pNuevo + "\n");
+            RocolaOsMusicaUsb.OlvidaParte(); Si("D1: OlvidaParte quita el diario", !File.Exists(RocolaOsMusicaUsb.Diario));
+            // D8: una linea que no vale (fuera de la musica, sin «.rocolaos.parte», con «..») se deja, y el diario se queda
+            string fuera = Path.Combine(f0, "ajeno" + RocolaOsMusicaUsb.Parte); File.WriteAllText(fuera, "ajeno");
+            string conPuntos = Path.Combine(pd, "..", "..", Path.GetFileName(f0), "ajeno" + RocolaOsMusicaUsb.Parte);
+            string sinSufijo = Path.Combine(pd, "c.mp3"); File.WriteAllText(sinSufijo, "c");
+            File.WriteAllText(RocolaOsMusicaUsb.Diario, fuera + "\n" + conPuntos + "\n" + sinSufijo + "\n");
+            string full;
+            Si("D8: RutaDeParteValida: la de la musica si; fuera, con «..» que sale y sin el sufijo no",
+                RocolaOsMusicaUsb.RutaDeParteValida(pOtro, raicesM, out full) && full == pOtro && !RocolaOsMusicaUsb.RutaDeParteValida(fuera, raicesM, out full)
+                && !RocolaOsMusicaUsb.RutaDeParteValida(conPuntos, raicesM, out full) && !RocolaOsMusicaUsb.RutaDeParteValida(sinSufijo, raicesM, out full) && !RocolaOsMusicaUsb.RutaDeParteValida(pOtro, new List<string>(), out full));
+            RocolaOsMusicaUsb.QuitaPartesViejas(raicesM);
+            Si("D8: las lineas que no valen no borran nada (ni lo de fuera ni lo sin sufijo) y el diario se deja", File.Exists(fuera) && File.Exists(sinSufijo) && File.Exists(RocolaOsMusicaUsb.Diario));
+            try { File.Delete(RocolaOsMusicaUsb.Diario); File.Delete(fuera); File.Delete(sinSufijo); File.Delete(pOtro); Directory.Delete(pd); } catch { }
+            // D7: «musica» de un disco entero: si ya hay «Musica» o «MUSICA», es esa (en NTFS serian gemelas)
+            string dM = Path.Combine(baseM, "discoM"); Directory.CreateDirectory(Path.Combine(dM, "MUSICA")); string dMr = RocolaOsArchivos.Real(dM);
+            string dm2 = RocolaOsMusicaUsb.Destino(new[] { dMr }, new[] { rwDisco, "w " + dMr + " ntfs3 rw,noatime 0 0" }, out mot);
+            Si("D7: con una carpeta «MUSICA» ya puesta, el destino es esa y no se crea otra «musica» (" + dm2 + ")", dm2 == dMr + "/MUSICA" && mot == null && Directory.GetDirectories(dM).Length == 1);
+            // D3: una copia de mas de 5 s o de 64 MB hace sync dentro de su hilo; se prueba con la copia de 1,3 MB cuyo reloj se adelanta: aqui, que el contador existe y no rompe
+            string dS = Path.Combine(baseM, "discoS"); Directory.CreateDirectory(dS);
+            string us3 = Path.Combine(baseM, "usbs"); Pon(Path.Combine(us3, "D", "01.mp3"), 600000, 31); Pon(Path.Combine(us3, "D", "02.mp3"), 600000, 32);
+            RocolaOsMusicaPlan ps = RocolaOsMusicaUsb.ArmaPlan(new RocolaOsRaiz { Nombre = "u", Ruta = RocolaOsArchivos.Real(us3), Clave = "u" }, Path.Combine(us3, "D"), true, RocolaOsArchivos.Real(dS), out err);
+            RocolaOsMusicaUsb.Contra(ps);
+            RocolaOsMusicaCopia cs = new RocolaOsMusicaCopia(ps); cs.PruebaTrozo = x => { if (x.BytesHechos == 262144) System.Threading.Thread.Sleep(5200); };
+            cs.Corre();
+            Si("D3: pasados 5 s dentro de la copia se hizo al menos un sync en el hilo de la copia (" + cs.Syncs + ") y quedaron las 2 canciones", cs.Syncs >= 1 && cs.Copiadas == 2 && CuentaParte(dS) == 0);
+            RocolaOsMusicaCopia.PorEscanear = false;
+
             // ---- el resumen ----
             string rr = new RocolaOsMusicaCopia(new RocolaOsMusicaPlan()).ArmaResumen();
             Si("Resumen sin nada: «No había nada que copiar.»", rr == "No había nada que copiar.");

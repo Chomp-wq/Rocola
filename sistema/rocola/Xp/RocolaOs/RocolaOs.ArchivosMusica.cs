@@ -86,43 +86,102 @@ namespace Rocola
         // Asi no hace falta recorrer toda la musica para buscarlos.
         internal static string Diario { get { return Path.Combine(Form1.CarpetaDatos, "rocola_musica_parte.txt"); } }
         [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "sync")] private static extern void SyncLibc();
-        internal static void ApuntaParte(string parte) { try { File.WriteAllText(Diario, parte + "\n"); } catch { } }
-        internal static void OlvidaParte() { try { File.Delete(Diario); } catch { } }
-        internal static void QuitaPartesViejasDeFondo()
+        // (revision 51, D1) el diario se escribe a un temporal con fsync y cambio de nombre (un apagon lo deja entero o como estaba, nunca vacio o cortado) y todo
+        // lo que lo toca va bajo UN cerrojo: la limpieza del arranque solo lo borra si sigue diciendo lo mismo que ella leyo (una copia nueva pudo reescribirlo)
+        private static readonly object cerrojoDiario = new object();
+        internal static void ApuntaParte(string parte)
         {
-            Thread h = new Thread(delegate () { try { Thread.CurrentThread.Priority = ThreadPriority.BelowNormal; QuitaPartesViejas(); } catch { } });
+            lock (cerrojoDiario)
+            {
+                try
+                {
+                    string d = Diario, t = d + ".tmp";
+                    byte[] b = new UTF8Encoding(false).GetBytes(parte + "\n");
+                    using (FileStream f = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None, 4096)) { f.Write(b, 0, b.Length); f.Flush(true); }
+                    File.Move(t, d, true);
+                }
+                catch { }
+            }
+        }
+        internal static void OlvidaParte() { lock (cerrojoDiario) { try { File.Delete(Diario); } catch { } } }
+        internal static void QuitaPartesViejasDeFondo(IList<string> raices)
+        {
+            string[] rs = raices == null ? new string[0] : new List<string>(raices).ToArray();
+            Thread h = new Thread(delegate () { try { Thread.CurrentThread.Priority = ThreadPriority.BelowNormal; QuitaPartesViejas(rs); } catch { } });
             h.IsBackground = true; h.Name = "archivos-partes"; h.Start();
         }
-        internal static void QuitaPartesViejas()
+        // (revision 51, D8) una ruta del diario solo vale si, ya normalizada (sin «..»), cuelga de una raiz de musica (tal cual o resuelta)
+        internal static bool RutaDeParteValida(string r, IList<string> raices, out string completa)
+        {
+            completa = null;
+            try
+            {
+                if (string.IsNullOrEmpty(r) || !r.EndsWith(Parte, StringComparison.Ordinal) || !Path.IsPathRooted(r)) return false;
+                string f = Path.GetFullPath(r);
+                if (!f.EndsWith(Parte, StringComparison.Ordinal) || f.Length == Parte.Length) return false;
+                if (raices != null)
+                    foreach (string ra in raices)
+                    {
+                        if (string.IsNullOrEmpty(ra)) continue;
+                        string[] cand = { ra, RocolaOsArchivos.Real(ra) };
+                        foreach (string c in cand)
+                        {
+                            if (string.IsNullOrEmpty(c)) continue;
+                            string cc = Path.GetFullPath(c).TrimEnd('/');
+                            if (cc.Length > 0 && f.StartsWith(cc + "/", StringComparison.Ordinal)) { completa = f; return true; }
+                        }
+                    }
+            }
+            catch { }
+            return false;
+        }
+        internal static void QuitaPartesViejas(IList<string> raices)
         {
             try
             {
                 string d = Diario;
-                if (!File.Exists(d)) return;
+                string texto;
+                lock (cerrojoDiario)
+                {
+                    if (!File.Exists(d)) return;
+                    texto = File.ReadAllText(d);
+                }
                 // la regla de la 49: nunca se escribe en un NTFS marcado «sin revisar» (un apagon lo dejo sucio): ni siquiera para borrar; el diario espera a un arranque limpio
                 if (File.Exists(RocolaOs.Run("rocola-disco-revisar")))
                 {
                     RocolaOs.Apunta(RocolaOsArchivos.Nombre, "el disco de la musica esta «sin revisar»: no se quita el «.parte» de una copia cortada hasta que se revise (queda anotado)");
                     return;
                 }
-                string[] ls = File.ReadAllLines(d);
+                string[] ls = texto.Split('\n');
                 bool todo = true, quito = false;
                 for (int i = 0; i < ls.Length; i++)
                 {
                     string r = ls[i].Trim();
-                    if (r.Length == 0 || !r.EndsWith(Parte, StringComparison.Ordinal) || !Path.IsPathRooted(r)) continue;
-                    string dir = Path.GetDirectoryName(r);
+                    if (r.Length == 0) continue;
+                    string full;
+                    if (!RutaDeParteValida(r, raices, out full))
+                    {
+                        todo = false;   // (una linea que no vale se deja: nunca se borra algo que no sea un «.parte» de la musica)
+                        RocolaOs.Apunta(RocolaOsArchivos.Nombre, "el diario de «.parte» trae una linea que no vale (no acaba en «.rocolaos.parte» o no esta bajo una carpeta de musica): se deja: " + r);
+                        continue;
+                    }
+                    string dir = Path.GetDirectoryName(full);
                     if (dir == null || !Directory.Exists(dir)) { todo = false; continue; }   // (el disco aun no esta: otro arranque)
                     try
                     {
-                        bool habia = File.Exists(r); File.Delete(r);   // (File.Delete borra un enlace, no a donde apunta)
+                        bool habia = File.Exists(full); File.Delete(full);   // (File.Delete borra un enlace, no a donde apunta)
                         if (habia) quito = true;
-                        if (habia) RocolaOs.Apunta(RocolaOsArchivos.Nombre, "quitado el «.parte» que dejo una copia cortada: " + Path.GetFileName(r));
+                        if (habia) RocolaOs.Apunta(RocolaOsArchivos.Nombre, "quitado el «.parte» que dejo una copia cortada: " + Path.GetFileName(full));
                     }
                     catch { todo = false; }
                 }
                 if (quito) { try { SyncLibc(); } catch { } }   // (lo borrado va al disco: ntfs3 marca el NTFS «sucio» al borrar y lo limpia con un sync)
-                if (todo) { File.Delete(d); if (quito) { try { SyncLibc(); } catch { } } }
+                if (todo)
+                    lock (cerrojoDiario)
+                    {
+                        // solo si sigue diciendo lo mismo que se leyo: una copia nueva pudo apuntar otro «.parte» mientras tanto
+                        if (File.Exists(d) && File.ReadAllText(d) == texto) File.Delete(d);
+                    }
             }
             catch { }
         }
@@ -433,12 +492,18 @@ namespace Rocola
                 string punto;
                 if (!EscribibleEn(real, montajes, out punto)) continue;
                 // la raiz de un disco entero: su carpeta «musica»
-                if (punto != null && real.TrimEnd('/') == punto.TrimEnd('/')) return Path.Combine(real, "musica");
+                if (punto != null && real.TrimEnd('/') == punto.TrimEnd('/')) return Path.Combine(real, CarpetaMusica(real));
                 return real;
             }
             motivo = hubo ? "La música de la rocola está en un disco de solo lectura: ahí no se puede copiar."
                 : "La rocola no tiene ninguna carpeta de música a la vista: pon una en Windows XP (Ctrl+F2).";
             return null;
+        }
+        // (revision 51, D7) «musica» de un disco entero: la que ya haya sin mirar mayusculas («Musica», «MUSICA»: en NTFS serian gemelas); si no, «musica»
+        internal static string CarpetaMusica(string raiz)
+        {
+            try { foreach (string d in Directory.EnumerateDirectories(raiz)) { string n = Path.GetFileName(d); if (string.Equals(n, "musica", StringComparison.OrdinalIgnoreCase)) return n; } } catch { }
+            return "musica";
         }
         // LA RAIZ QUE ENSENA EL LUGAR «Música de la rocola» (solo para mirar; AR, 4-12-2026): la misma donde se copiaria; si ninguna se puede escribir, la primera
         // que haya (para ver que hay); sin ninguna, null. Resuelta (realpath).
@@ -479,13 +544,14 @@ namespace Rocola
         private int cancionesListas, archivosListos;
         internal volatile bool Cancela, Termino, SeVio;
         internal volatile string Parada, Resumen, ActualNombre;
-        internal int Copiadas, OtrosCopiados, YaEstaban;
+        internal int Copiadas, OtrosCopiados, YaEstaban, Syncs;
         internal readonly List<string> Fallos = new List<string>();
         internal Action<RocolaOsMusicaCopia> PruebaTrozo;   // (solo las pruebas: se llama tras escribir cada trozo; en ellas los hilos de fondo no pueden usar RocolaOs, la orden corre dentro del inicializador del modulo)
         internal bool Cancelada;
         private readonly long inicioMs = Environment.TickCount64;
         private long finMs;
         private Thread hilo;
+        private long bytesSinSync, ultimoSyncMs = Environment.TickCount64;   // (revision 51, D3) un sync cada ~64 MB o ~5 s dentro del hilo de la copia
 
         internal RocolaOsMusicaCopia(RocolaOsMusicaPlan plan) { Plan = plan; }
         internal long BytesHechos { get { return Interlocked.Read(ref bytesHechos); } }
@@ -612,6 +678,13 @@ namespace Rocola
                         dst.Write(buf, 0, n);
                         escrito += n;
                         Interlocked.Add(ref bytesHechos, n);
+                        bytesSinSync += n;
+                        if (bytesSinSync >= (64L << 20) || Environment.TickCount64 - ultimoSyncMs >= 5000)
+                        {
+                            // (el NTFS marcado «sucio» dura lo que tarde el siguiente sync: en una copia larga, minutos; asi, como mucho unos segundos)
+                            try { dst.Flush(true); Sync(); } catch { }
+                            bytesSinSync = 0; ultimoSyncMs = Environment.TickCount64; Syncs++;
+                        }
                         if (PruebaTrozo != null) PruebaTrozo(this);
                         if (pausa > 0) Thread.Sleep(pausa); else Thread.Sleep(1);   // (cediendo: la musica que suena y la pantalla primero)
                     }
@@ -699,12 +772,14 @@ namespace Rocola
     public partial class Form1
     {
         // EL DESTINO DE HOY y por que no se puede, si no se puede (null = se puede)
-        internal string RocolaOsMusicaDestino(out string destino)
+        internal string RocolaOsMusicaDestino(out string destino) { return RocolaOsMusicaDestinoDe(AllMusicRoots(), out destino); }
+        // (revision 51, D5) lo mismo con las raices ya a la mano: el gestor lo mira en un hilo de fondo (AllMusicRoots se pide en la pantalla)
+        internal string RocolaOsMusicaDestinoDe(IList<string> raices, out string destino)
         {
             destino = null;
             try { if (File.Exists(RocolaOs.Run("rocola-disco-revisar"))) return RocolaOsMusicaUsb.MotivoSinRevisar; } catch { }
             string motivo;
-            destino = RocolaOsMusicaUsb.Destino(AllMusicRoots(), RocolaOsMusicaUsb.Montajes(), out motivo);
+            destino = RocolaOsMusicaUsb.Destino(raices, RocolaOsMusicaUsb.Montajes(), out motivo);
             return destino == null ? motivo : null;
         }
 
