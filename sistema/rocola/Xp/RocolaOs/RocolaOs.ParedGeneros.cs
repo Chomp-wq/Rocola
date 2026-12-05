@@ -324,6 +324,20 @@ namespace Rocola
         // armada (si ya esta) o la de XP mientras se arma.
         private List<Album> RocolaOsParedGenerosLista(List<Album> xp)
         {
+            if (!RocolaOsPgMide.Activa) return RocolaOsParedGenerosListaSin(xp);
+            long m0 = RocolaOsPgMide.Empieza();
+            try { return RocolaOsParedGenerosListaSin(xp); } finally { RocolaOsPgMide.Acaba(m0); }
+        }
+        // (solo con ROCOLA_PARED_MIDE_CPU=1) lo que ensena la pagina despues de RefreshAlbums: la letra armada o la de XP
+        private void RocolaOsPgMideMostro()
+        {
+            RocolaOsPgLetra m = rocolaOsPgArrancada && RocolaOsPgVa ? RocolaOsPgMirada() : null;
+            List<Album> xp = null;
+            if (m == null && byLetter != null) byLetter.TryGetValue(currentLetter, out xp);
+            RocolaOsPgMide.Mostro(m != null ? (object)m.Lista : xp, m != null);
+        }
+        private List<Album> RocolaOsParedGenerosListaSin(List<Album> xp)
+        {
             if (!rocolaOsPgArrancada || !RocolaOsPgLetraSuya(currentLetter) || !RocolaOsPgVa) return xp;
             if (!ReferenceEquals(albums, rocolaOsPgAlbumsXp)) { rocolaOsPgListas.Clear(); RocolaOsPgOlvidaPedidas(); rocolaOsPgAlbumsXp = albums; RocolaOsPgPublica(); }
             char l = currentLetter;
@@ -523,8 +537,10 @@ namespace Rocola
                         e = cola[k]; cola.RemoveAt(k);
                     }
                     RocolaOsPgLetra r = null;
+                    long mideA = RocolaOsPgMide.ArmaEmpieza(), mideT = RocolaOsPgMide.Activa ? Environment.TickCount64 : 0;   // (solo con ROCOLA_PARED_MIDE_CPU=1)
                     try { r = RocolaOsPgArma(e); }
                     catch (Exception ex) { RocolaOs.Falla("pared_generos", "al armar la letra " + e.Letra, ex); }
+                    if (RocolaOsPgMide.Activa) RocolaOsPgMide.ArmaAcaba(mideA, Environment.TickCount64 - mideT, e.Cancelado || r == null);
                     if (e.Cancelado) continue;   // (dejada a medias o ya armada cuando se cancelo: nadie la espera)
                     RocolaOsPgLetra listo = r; char letra = e.Letra; int numero = e.Numero;
                     Action a = delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsPgLlegoLetra(letra, numero, listo); };
@@ -686,6 +702,12 @@ namespace Rocola
 
         // LLEGO UNA LETRA ARMADA (en la pantalla): entra de una pieza; si es la que se mira, la eleccion se queda en el mismo disco
         private void RocolaOsPgLlegoLetra(char l, int numero, RocolaOsPgLetra r)
+        {
+            if (!RocolaOsPgMide.Activa) { RocolaOsPgLlegoLetraSin(l, numero, r); return; }
+            long m0 = RocolaOsPgMide.Empieza();
+            try { RocolaOsPgLlegoLetraSin(l, numero, r); } finally { RocolaOsPgMide.Acaba(m0); }
+        }
+        private void RocolaOsPgLlegoLetraSin(char l, int numero, RocolaOsPgLetra r)
         {
             int n;
             bool ultimo = rocolaOsPgPedidas.TryGetValue(l, out n) && n == numero;
@@ -1017,6 +1039,7 @@ namespace Rocola
         private string RocolaOsParedGenerosFirma(string seccion)
         {
             if (!rocolaOsPgArrancada && !rocolaOsPgSoloMide) return seccion;
+            RocolaOsPgMide.Cuadro();   // (solo con ROCOLA_PARED_MIDE_CPU=1)
             long t = Stopwatch.GetTimestamp();
             if (rocolaOsPgUltimoCuadro != 0)
             {
@@ -1279,6 +1302,7 @@ namespace Rocola
                 sb.Append("memoria_mb=").Append((Environment.WorkingSet / 1048576).ToString(CultureInfo.InvariantCulture)).Append("\nmemoria_mb_max=").Append((rocolaOsPgMemMax / 1048576).ToString(CultureInfo.InvariantCulture))
                   .Append("\ngc_mb=").Append((GC.GetTotalMemory(false) / 1048576).ToString(CultureInfo.InvariantCulture)).Append("\ngc_mb_max=").Append((rocolaOsPgGcMax / 1048576).ToString(CultureInfo.InvariantCulture)).Append("\nvivo_mb_max=").Append((rocolaOsPgVivoMax / 1048576).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 if (rocolaOsPgCuadros != null) { RocolaOsPgPercentiles(sb, "todos", rocolaOsPgCuadros); RocolaOsPgPercentiles(sb, "hojeo", rocolaOsPgCuadrosHojeo); }
+                RocolaOsPgMide.Escribe(sb);   // (solo con ROCOLA_PARED_MIDE_CPU=1)
                 // (30-11-2026, rendimiento) solo se escribe si el texto cambio desde lo ultimo escrito (mismas claves; sigue como mucho cada 2 s)
                 string texto = sb.ToString();
                 // (2-12-2026, F5) «memoria_mb» y «gc_mb» cambian siempre: la comparacion de arriba nunca saltaba (una escritura cada 2 s sin que nadie la lea:

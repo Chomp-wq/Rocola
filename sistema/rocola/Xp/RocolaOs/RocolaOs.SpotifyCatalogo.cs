@@ -111,7 +111,7 @@ namespace Rocola
             }
             else if (rocolaOsSpReservando && searchOverlay != null && (searchOverlay.ModoAtajo != null || string.IsNullOrEmpty(searchOverlay.Escrito))) RocolaOsSpPonReservando(false);
             RocolaOsSpotifyCatalogoMiraTarjeta(abierto);
-            RocolaOsParedCasillasAlDia();   // (BUSCAR y AYUDA fuera de las paredes del buscador: RocolaOs.ParedLetrero.cs)
+            RocolaOsParedCasillasAlDiaSolo();   // (BUSCAR y AYUDA fuera de las paredes del buscador: RocolaOs.ParedLetrero.cs)
         }
         // (rapido-spotify) LA TARJETA DE SPOTIFY EN QUE SE QUEDA EL BUSCADOR (dos latidos seguidos en la misma: 1 a 2 s), como g52 en la pared: lo
         // que abriria PONER se pide ya, para que al pulsarlo se abra al momento. Un disco: sus canciones (1 peticion, la misma que haria al
@@ -489,6 +489,7 @@ namespace Rocola
         private string RocolaOsSpotifyCatalogoSeccion(char letra, string deXp)
         {
             RocolaOsPgRefresco();   // (pared-generos) las portadas de la pagina que se mira
+            if (rocolaOsPgMideEnRefresco) { rocolaOsPgMideEnRefresco = false; RocolaOsPgMide.Acaba(rocolaOsPgMideRefresco); RocolaOsPgMideMostro(); }   // (solo con ROCOLA_PARED_MIDE_CPU=1)
             if (letra == RocolaOsSpotifyParedMarca && rocolaOsSpPared != null && RocolaOsSpotifyCatalogoVa) return RocolaOsSpotifyParedMira();
             return letra == RocolaOsSpotifyMarca && RocolaOsSpotifyCatalogoVa ? "SPOTIFY" : deXp;
         }
