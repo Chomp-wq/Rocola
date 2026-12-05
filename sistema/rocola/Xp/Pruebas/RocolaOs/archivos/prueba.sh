@@ -198,7 +198,7 @@ pcm.reloj { type reloj  file "$o/sonado.raw"  registro "$o/registro.txt" }
 EOC
     local e="" x; IFS=',' read -ra L <<< "$est"; for x in "${L[@]}"; do [ -z "$x" ] && continue; e="$e,${x%%:*}:$o/estado-${x#*:}.txt"; done; e="${e#,}"
     ( cd "$d" && exec env ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf ROCOLA_PANTALLA=fuera:1024x768 \
-        ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA_SALE=0 ROCOLA_ESTADO_EN="$e" ROCOLA_OS=archivos "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
+        ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA_SALE=0 ROCOLA_ESTADO_EN="$e" ROCOLA_VENTANA_UNICA_VA=archivos ROCOLA_OS=archivos "$@" "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
     local p=$!
     sleep "$seg"; kill -TERM $p 2>/dev/null
     ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
