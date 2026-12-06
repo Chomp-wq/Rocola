@@ -28,3 +28,9 @@
 - B2 (menor) MusicaCasaNucleo CasaNoPedido: mientras XP no suelta la anterior, cada 500 ms un renglon «se ofrece a la rocola» y un encargo: apuntar una vez por uri.
 - B3 (menor) SpotifyCatalogoMemoria ~190: un archivo con fecha futura (reloj adelantado) se trata como recien hecho: con horas<0, vencido.
 - B4 (mejora) DiscoDoradoCubierta: hornear la portada dorada (512x512, PNG) de fondo al arrancar, no en el hilo de la pantalla la primera vez.
+
+## El sistema y Ctrl+F3 (revisor 5)
+- V1 CONFIRMADO Archivos.cs:233 (regresion de la 51, D10) y GuardaUsb.cs:373 (desde la obra G): saltan todo montaje bajo /rocola*, pero rocola-discos monta al prender cada USB puesta en /rocola/discos/sdX1 (solo lectura): una USB que ya estaba puesta al prender no sale en Archivos ni en «Guardar en la memoria USB» hasta quitarla y ponerla. Excluir solo /, /boot, /rocola, /rocola/disco(/...) y /rocola/datos(/...); dejar /rocola/discos/*; en GuardaUsb, si ya esta montada ahi, remontar rw solo mientras guarda (nosuid,nodev,noexec) y devolverla a ro (como ya hace con la de Archivos).
+- V2 (probable) Vida.cs RocolaOsLibre(): no cuenta una copia de Archivos en marcha (tras cerrar la ventana), RocolaOsGuardaUsb.Corriendo ni la bajada del paquete de portadas: el reinicio de madrugada puede cortarlas. Anadirlas.
+- V3 (a sabiendas, sin cambio) init crece_hazlo: un apagon durante el llenado con ceros de los 20 GB deja el NTFS marcado (una sola vez, con «NO APAGUES»).
+- Mejora a: RocolaOsActualiza.Luz() llama a UltimoSuceso() sin cache cada 2 s en el hilo de la pantalla (lee sistema.txt y sistema-malas del NTFS): cache de 2 s como unicaActSuceso.
