@@ -1249,7 +1249,7 @@ PY
     # canciones. La casilla 1 («Canciones de» / el disco dorado) no trae su numero: «Cargando canciones…» (capturas a 1280x1024: cargando, llena)
     apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; control "lento?ms=400"
     r=$(for i in $(seq 0 9); do printf ',%s:39' "$(echo "22 + $i * 1.3" | bc)"; done)
-    PANTALLA=fuera:1280x1024 abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13$r" 40 ROCOLA_OS=1 \
+    PANTALLA=${PANTALLA:-fuera:1280x1024} abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13$r" 40 ROCOLA_OS=1 \
       ROCOLA_CAPTURA="$(cap 19.6 ficha-cargando),$(cap 24.3 ficha-disco-llena),$(cap 33.8 ficha-ultima)"
     ( sleep 18.2; control "lento?ms=3500" ) & ( sleep 21; control "lento?ms=400" ) &
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"
@@ -1266,7 +1266,7 @@ PY
     # (6-12-2026, la ficha) CON EL FRENO DEL 429: se abre la pared (off=0 y off=10) y Spotify frena (429, 60 s); el cursor se queda en un disco: no se pide nada a la red (lo que no esta en la
     # memoria no llega) y su ficha dice la verdad: su numero de canciones y «Spotify no disponible ahora», nunca cero. Capturas a 1280x1024
     apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
-    PANTALLA=fuera:1280x1024 abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,20:39,23:39" 30 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 22.5 ficha-sin-spotify),$(cap 26 ficha-sin-spotify-2)"
+    PANTALLA=${PANTALLA:-fuera:1280x1024} abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,20:39,23:39" 30 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 22.5 ficha-sin-spotify),$(cap 26 ficha-sin-spotify-2)"
     a="$W/$e/api/peticiones.txt"
     ( t=0; until grep -q 'art50/albums app 200 t=album,single off=10$' "$a" 2>/dev/null || [ $t -gt 400 ]; do sleep 0.1; t=$((t + 1)); done; control "429?seg=60" ) &
     espera $e; o="$W/$e"; b="$d/rocola_os_bitacora.txt"
@@ -1276,6 +1276,31 @@ PY
     si "fichapared429: dice «Spotify no disponible ahora» de lo que no llego" bash -c "grep 'spotify_ficha' '$b' | grep -q 'Spotify no disponible ahora'"
     si "fichapared429: tras el 429 ninguna peticion mas a /v1" bash -c "grep ' /v1/' '$a' | tail -1 | grep -q ' 429 ' || [ \$(grep -c ' 429 ' '$a') = 1 ]"
     si "fichapared429: ni un disco pedido despues del 429" bash -c "! awk '/ 429 /{f=1;next} f' '$a' | grep -q 'GET /v1/albums/dis5'" ;;
+  fichadentro|fichadentro429)
+    # (6-12-2026, la ficha) DENTRO DEL DISCO TAMPOCO FALTA INFORMACION: se entra a un disco de la pared del buscador ANTES de los 400 ms (la derecha y PONER a 0,2 s) con la red lenta
+    # (fichadentro: 3,5 s por peticion) o con el freno del 429 (fichadentro429). La lista no queda vacia: un renglon «Cargando canciones…» (o «Spotify no disponible ahora»);
+    # PONER sobre el no cobra ni pide nada; y en fichadentro, al llegar, sus canciones (la fila elegida, la primera)
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
+    if [ $e = fichadentro ]; then
+      PANTALLA=${PANTALLA:-fuera:1280x1024} abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,20:39,20.2:13,23:13,28.5:40" 34 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 21.8 disco-abierto-cargando),$(cap 24 disco-abierto-tras-poner),$(cap 31 disco-abierto-llegaron)"
+      ( sleep 19.5; control "lento?ms=3500" ) & ( sleep 25.5; control "lento?ms=0" ) &
+    else
+      PANTALLA=${PANTALLA:-fuera:1280x1024} abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(derechas 14 14),17:13,20:39,20.2:13,23:13" 30 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 22 disco-abierto-sin-spotify),$(cap 24.5 disco-abierto-sin-spotify-tras-poner)"
+      a0="$W/$e/api/peticiones.txt"
+      ( t=0; until grep -q 'art50/albums app 200 t=album,single off=10$' "$a0" 2>/dev/null || [ $t -gt 400 ]; do sleep 0.1; t=$((t + 1)); done; control "429?seg=60" ) &
+    fi
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"
+    grep 'spotify_ficha' "$b" | sed 's/^/   /' | head -20
+    si "$e: sale con 0" test "$(cat $o/salio)" = 0
+    si "$e: el disco abierto llevo su renglon (no quedo vacio)" bash -c "grep 'spotify_ficha' '$b' | grep -q 'abierto, el renglon dice'"
+    si "$e: PONER sobre el renglon no cobro ni pidio nada (0 pedidas, 0 play)" test "$(pedidos $o)" = 0 -a -z "$(plays $o)"
+    if [ $e = fichadentro ]; then
+      si "fichadentro: el renglon dijo «Cargando canciones…» y despues llegaron las canciones" bash -c "grep 'spotify_ficha' '$b' | grep -q 'abierto, el renglon dice Cargando canciones' && grep 'spotify_ficha' '$b' | grep -qE 'abierto, [1-9][0-9]* canciones \(llegaron\)'"
+      si "fichadentro: sin «Spotify no disponible» (la red solo iba lenta)" bash -c "! grep 'spotify_ficha' '$b' | grep -q 'no disponible'"
+    else
+      si "fichadentro429: el renglon dijo «Spotify no disponible ahora»" bash -c "grep 'spotify_ficha' '$b' | grep -q 'abierto, el renglon dice Spotify no disponible ahora'"
+      si "fichadentro429: tras el 429 ninguna peticion mas a /v1" bash -c "! awk '/ 429 /{f=1;next} f' '$a' | grep -q ' /v1/'"
+    fi ;;
   explicitas)
     # S2, «OCULTAR LAS CANCIONES EXPLICITAS DE SPOTIFY» EN EL BUSCADOR (2-12-2026; RocolaOs.SpotifyExplicitas.cs, la lista del dueno numero 9): la API falsa marca como explicit las
     # pistas pares de «Los Inventados» (can0001, can0003, can0005...). Dos arranques con lo mismo, «inventad» y pedir las dos primeras tarjetas de canciones (como la escena busca):

@@ -202,7 +202,7 @@ namespace Rocola
             if (pg == null)
             {
                 RocolaOsSpotifyCatalogoApi.ApuntaCallado("no llegaron las canciones del artista: " + (error ?? "sin respuesta"));
-                if (dentro && a.Tracks.Count == 0) RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.Aviso);
+                if (dentro && a.Tracks.Count == 0) { RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.Aviso); rocolaOsSpFichaFallo.Add(a); RocolaOsFichaFilaRefresca(a); }
                 return;
             }
             if (desde != c.Siguiente) return;   // (ya estaba)

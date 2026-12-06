@@ -75,5 +75,38 @@ namespace Rocola
             if (filas != null && filas.Length > 0 || rocolaOsFichaEstado == 0) return cabecera;
             return rocolaOsFichaEstado == 2 ? "SPOTIFY NO DISPONIBLE AHORA" : "CARGANDO CANCIONES…";
         }
+
+        // ================================================ EL RENGLON DEL DISCO ABIERTO (6-12-2026)
+        // Un disco de Spotify abierto cuyas canciones aun no llegan no deja la lista vacia: lleva UN renglon tenue («Cargando canciones…» o, si la
+        // peticion fallo, hay freno del 429 o no hay red, «Spotify no disponible ahora»), con la letra de las filas. No es una cancion: PONER y las
+        // flechas no hacen nada y no cobran (g42, RocolaOsSpotifyCatalogoPone). Lo decide el mismo estado de la ficha; al llegar la lista, XP la
+        // vuelve a poner entera (LlegoDisco) y la fila elegida es la primera cancion.
+        internal const string RocolaOsFichaFilaRuta = "spotify:track:·cargando";
+        private static readonly Track rocolaOsFichaFila = new Track { Path = RocolaOsFichaFilaRuta, Title = "", Artist = "", Album = "" };
+        private static bool RocolaOsFichaEsFila(Track t) { return t != null && ReferenceEquals(t, rocolaOsFichaFila); }
+        // g913 (EnterAlbum): despues de poner las canciones del disco (si no hay ninguna aun, el renglon)
+        private void RocolaOsFichaFilaCarga(Album a)
+        {
+            if (songItems.Count > 0 || a == null) return;
+            int total, e = RocolaOsFichaEstadoDe(a, out total);
+            if (e == 0) return;
+            PonTextoFila(e);
+            songItems.Add(rocolaOsFichaFila);
+            RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, el renglon dice " + (e == 2 ? RocolaOsSpDisp.Aviso : "Cargando canciones…"));
+        }
+        private static void PonTextoFila(int e)
+        {
+            lock (RocolaOsSpotifyCatalogoNombres.PorRuta) RocolaOsSpotifyCatalogoNombres.PorRuta[RocolaOsFichaFilaRuta] = e == 2 ? RocolaOsSpDisp.Aviso : "Cargando canciones…";
+        }
+        // cambio el estado (fallo, freno): el renglon de la lista abierta lo dice
+        private void RocolaOsFichaFilaRefresca(Album a)
+        {
+            if (panelSongs == null || !panelSongs.Visible || !ReferenceEquals(currentAlbum, a) || songItems.Count != 1 || !ReferenceEquals(songItems[0] as Track, rocolaOsFichaFila)) return;
+            int total, e = RocolaOsFichaEstadoDe(a, out total);
+            if (e == 0) return;
+            PonTextoFila(e);
+            RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, el renglon dice " + (e == 2 ? RocolaOsSpDisp.Aviso : "Cargando canciones…"));
+            songList.OlvidaPagina(); songList.Invalidate();
+        }
     }
 }

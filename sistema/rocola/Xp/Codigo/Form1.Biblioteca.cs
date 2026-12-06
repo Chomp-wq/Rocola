@@ -2277,7 +2277,7 @@ namespace Rocola
             {
                 for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
             }
-            songSel = 0;
+            songSel = 0; RocolaOsFichaFilaCarga(a);   // ROCOLA OS g913: (XP) songSel = 0; — un disco de Spotify abierto sin sus canciones lleva un renglon «Cargando canciones…» (o «Spotify no disponible ahora») en vez de la lista vacia (RocolaOs/RocolaOs.SpotifyFicha.cs)
             songList.OlvidaPagina();   // disco nuevo: se llega a su pagina 1, no se hojea desde el disco anterior
             if (songPager != null) songPager.PonSinAnimar(0);
             FillSongPage();

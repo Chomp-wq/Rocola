@@ -412,6 +412,7 @@ namespace Rocola
         private bool RocolaOsSpotifyCatalogoPone(Track t, Album disco)
         {
             if (!RocolaOsEsSpotify(t) || !RocolaOsSpotifyCatalogoVa) return false;
+            if (RocolaOsFichaEsFila(t)) return true;   // (6-12-2026) el renglon «Cargando canciones…» de un disco abierto no es una cancion: PONER no hace nada ni cobra
             RocolaOsSpotifyCatalogoPide(t, disco);
             return true;
         }
@@ -665,6 +666,7 @@ namespace Rocola
         {
             RocolaOsSpotifyCatalogoDisco d;
             if (!rocolaOsSpDeDisco.TryGetValue(a, out d)) return;
+            rocolaOsSpFichaFallo.Remove(a);   // (6-12-2026) se vuelve a pedir: el renglon dice «Cargando» hasta que falle otra vez
             bool enPared = rocolaOsSpLetra.Contains(a);   // (ya en la letra de Spotify: REGRESAR vuelve a ella, como XP; si no, al buscador)
             // (2-12-2026, S2) un disco ya lleno solo se reusa si se lleno con el mismo «Ocultar las canciones explicitas» que hay ahora (si no, se rehace de la memoria, sin peticion);
             // y uno cuyas canciones se escondieron TODAS (a.Tracks vacio con d.Canciones llenas) no se abre: «Este disco solo tiene canciones explicitas»
@@ -688,6 +690,7 @@ namespace Rocola
             if (d == null || d.Canciones == null)
             {
                 RocolaOsSpotifyCatalogoApi.ApuntaCallado("no se pudo abrir el disco: " + (error ?? "sin respuesta"));
+                if (a.Tracks.Count == 0) { rocolaOsSpFichaFallo.Add(a); RocolaOsFichaFilaRefresca(a); }   // (6-12-2026) el renglon de la lista abierta dice que Spotify no esta disponible
                 // (2-12-2026, C6) uno que ya se tenia a medias (50 de 80) y al volver a pedirlo no llego: se abre con las que tiene, sin el aviso de «espera un momento»
                 RocolaOsSpotifyCatalogoDisco medio;
                 if (a.Tracks.Count > 0 && rocolaOsSpDeDisco.TryGetValue(a, out medio) && medio.Incompleto)
@@ -719,6 +722,7 @@ namespace Rocola
                 if (a.Tracks.Count == 0 && rocolaOsSpTodasOcultas.Contains(a)) RocolaOsSpotifyCatalogoTodasOcultasAviso(a);   // (2-12-2026, S2) sale vacio, con el aviso
                 songItems.Clear();
                 for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
+                RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, " + a.Tracks.Count.ToString(CultureInfo.InvariantCulture) + " canciones (llegaron)");
                 songSel = 0;
                 songList.OlvidaPagina();
                 if (songPager != null) songPager.PonSinAnimar(0);
