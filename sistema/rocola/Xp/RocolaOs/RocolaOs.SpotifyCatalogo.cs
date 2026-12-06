@@ -64,7 +64,7 @@ namespace Rocola
         private int rocolaOsSpAbriendo;              // el ultimo «abrir» pedido (si llega otro antes, el viejo no abre nada)
         private Album rocolaOsSpMirado;              // (g52) el disco de Spotify elegido en la pared, desde cuando, y los ya pedidos asi
         private int rocolaOsSpMiradoDesde;
-        private HashSet<Album> rocolaOsSpPrevistos;
+        private Dictionary<Album, long> rocolaOsSpPedidoElegido;   // (g52, 6-12-2026) cuando se pidio por ultima vez cada disco que se quedo elegido
 
         // ---------- si va ----------
         // EL MODO SPOTIFY ENCENDIDO (la funcion «spotify» del nucleo, I3): sin ROCOLA_OS o con spotify=0, no (y no se crea nada)
@@ -120,10 +120,8 @@ namespace Rocola
         // Lo contestado se queda en la memoria de la sesion como siempre (abrirlo despues: 0 peticiones). Para la cuota: solo lo que alguien esta
         // mirando, una tarjeta como mucho cada 3 s, cada una una vez, nada con 429 ni sin la llave.
         // (2-12-2026, C1) el freno de los discos que se quedan elegidos en una pared (g52): separacion y tope por pared abierta
-        internal const int RocolaOsSpElegidoSeparacionMs = 3000, RocolaOsSpElegidoTope = 6;
+        internal const int RocolaOsSpElegidoQuietoMs = 400, RocolaOsSpElegidoReintentoMs = 15000;
         internal static long RocolaOsSpElegidosPedidos;   // (las pruebas y el estado) cuantas veces se pidio un disco por quedarse elegido
-        private long rocolaOsSpUltimoElegidoMs = long.MinValue / 2;
-        private object rocolaOsSpPrevistosDe; private int rocolaOsSpPrevistosEnPared;
         private SearchItem rocolaOsSpTarjetaMirada;
         private HashSet<Album> rocolaOsSpTarjetasAdelantadas;
         private long rocolaOsSpUltimoAdelantoMs = long.MinValue / 2;
@@ -560,38 +558,50 @@ namespace Rocola
             // letrero (dirian «0 canciones»): como si no hubiera disco elegido
             if (RocolaOsPgEsDelCatalogo(a)) return null;
             int ahora = Environment.TickCount;
-            if (!ReferenceEquals(a, rocolaOsSpMirado)) { rocolaOsSpMirado = a; rocolaOsSpMiradoDesde = ahora; return a; }
-            if (unchecked(ahora - rocolaOsSpMiradoDesde) < 600) return a;
-            if (rocolaOsSpPrevistos == null) rocolaOsSpPrevistos = new HashSet<Album>();
-            RocolaOsSpotifyCatalogoDisco d;
-            // (2-12-2026, C1) EL MISMO FRENO QUE EL BUSCADOR (MiraTarjeta: 3 s entre una y otra y un tope por apertura): recorrer una pared de un artista mirando cada
-            // portada 1 s eran unas 60 peticiones a /albums por minuto (una por disco, sin espacio ni tope: cada disco que se queda elegido 0,6 s). Ahora, como mucho una cada 3 s y
-            // 6 por pared abierta; sin llave, frenando (429) o sin red, ninguna. Lo que se salta no se da por pedido (si se queda mirando, sale cuando toque); abrir el disco de
-            // verdad (PONER: g49, EnterAlbum) sigue pidiendolo al momento
-            if (!rocolaOsSpDeDisco.TryGetValue(a, out d) || d.Canciones != null || rocolaOsSpPrevistos.Contains(a)) { rocolaOsSpPrevistos.Add(a); return a; }
-            if (RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.SinRed || !RocolaOsSpotifyCatalogoApi.HayLlave) return a;
-            if (!ReferenceEquals(rocolaOsSpPrevistosDe, rocolaOsSpPared)) { rocolaOsSpPrevistosDe = rocolaOsSpPared; rocolaOsSpPrevistosEnPared = 0; }   // (otra pared, o ninguna: la cuenta vuelve a 0)
-            long hoy = Environment.TickCount64;
-            if (hoy - rocolaOsSpUltimoElegidoMs < RocolaOsSpElegidoSeparacionMs) return a;
-            if (rocolaOsSpPrevistosEnPared >= RocolaOsSpElegidoTope) return a;
-            rocolaOsSpUltimoElegidoMs = hoy; rocolaOsSpPrevistosEnPared++; RocolaOsSpElegidosPedidos++;
-            rocolaOsSpPrevistos.Add(a);
-            Action<object, string> listo = delegate (object r, string error)
+            if (!ReferenceEquals(a, rocolaOsSpMirado)) { rocolaOsSpMirado = a; rocolaOsSpMiradoDesde = ahora; rocolaOsFichaPonEstado(a); return a; }
+            // (6-12-2026, ficha) EL DISCO EN EL QUE SE QUEDA EL CURSOR SE PIDE YA: nada de los 3 s entre uno y otro ni del tope de 6 por pared de la revision del
+            // 2-12-2026 (C1), que dejaban la ficha en «0 canciones» de casi todos los discos de una pared. Lo que frena el recorrido deprisa es quedarse quieto
+            // RocolaOsSpElegidoQuietoMs; una peticion en vuelo del mismo disco no se repite, y una que fallo se vuelve a intentar a los 15 s. Con el freno del 429, sin red o con
+            // la llave rechazada el cliente del catalogo no toca la red (solo sirve lo guardado en su memoria) y la ficha dice «Spotify no disponible ahora»
+            if (unchecked(ahora - rocolaOsSpMiradoDesde) >= RocolaOsSpElegidoQuietoMs)
             {
-                RocolaOs.Encarga("spotify_catalogo:previsto", delegate { RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco); });
-            };
-            if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo);
-            else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo);
-            else if (d.Tipo == "canciones") RocolaOsSpotifyCancionesPrevista(a);   // («Canciones de ARTISTA»: su 1a pagina de 10, y no «0 canciones»)
+                RocolaOsSpotifyCatalogoDisco d;
+                if (rocolaOsSpDeDisco.TryGetValue(a, out d) && d.Canciones == null && RocolaOsSpotifyCatalogoApi.HayLlave)
+                {
+                    long hoy = Environment.TickCount64, antes;
+                    if (rocolaOsSpPedidoElegido == null) rocolaOsSpPedidoElegido = new Dictionary<Album, long>();
+                    bool puede = !rocolaOsSpPedidoElegido.TryGetValue(a, out antes) || hoy - antes >= RocolaOsSpElegidoReintentoMs;
+                    // («canciones»: su 1a pagina en vuelo no se vuelve a pedir; el reintento solo si ya no esta pidiendo)
+                    RocolaOsSpotifyCancionesDe cd = null;
+                    if (puede && d.Tipo == "canciones" && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cd) && (cd.Pidiendo || cd.Siguiente != 0)) puede = false;
+                    if (puede)
+                    {
+                        rocolaOsSpPedidoElegido[a] = hoy; rocolaOsSpFichaFallo.Remove(a); RocolaOsSpElegidosPedidos++;
+                        Action<object, string> listo = delegate (object r, string error)
+                        {
+                            RocolaOs.Encarga("spotify_catalogo:previsto", delegate { RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco); });
+                        };
+                        if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo);
+                        else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo);
+                        else if (d.Tipo == "canciones") RocolaOsSpotifyCancionesPrevista(a);   // («Canciones de ARTISTA» y el disco dorado: su 1a pagina de 10, y no «0 canciones»)
+                    }
+                }
+            }
+            rocolaOsFichaPonEstado(a);
             return a;
         }
         // llegaron: solo se llenan (la letra no se reacomoda: quien mira no pierde su sitio); la ficha y el letrero se rehacen con lo que XP ya
         // vigila (generoVer, duracionesVer). Si no llegaron, nada (al entrar, g49 lo vuelve a pedir y XP dice lo suyo).
         private void RocolaOsSpotifyCatalogoLlegoPrevisto(Album a, RocolaOsSpotifyCatalogoDisco d)
         {
-            if (d == null || d.Canciones == null || a.Tracks.Count > 0) return;
+            if (d == null || d.Canciones == null || a.Tracks.Count > 0)
+            {   // (6-12-2026) no llego: la ficha deja el «Cargando» y dice que Spotify no esta disponible (se vuelve a intentar a los 15 s)
+                if (d == null || d.Canciones == null) { rocolaOsSpFichaFallo.Add(a); rocolaOsFichaPonEstado(a); }
+                return;
+            }
             rocolaOsSpDeDisco[a] = d;
             RocolaOsSpotifyCatalogoLlena(a, d);
+            RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: la ficha dice " + a.Tracks.Count.ToString(CultureInfo.InvariantCulture) + " canciones (llegaron)");
             generoVer++; duracionesVer++;
             RocolaOsSpotifyCatalogoPonCuenta();
         }
@@ -970,7 +980,8 @@ namespace Rocola
             rocolaOsSpLlenoSinExp.Remove(a); rocolaOsSpTodasOcultas.Remove(a);   // (2-12-2026, S2)
             if (rocolaOsSpPortadaDe != null) rocolaOsSpPortadaDe.Remove(a);
             if (rocolaOsSpPortadaBorrada != null) rocolaOsSpPortadaBorrada.Remove(a);
-            if (rocolaOsSpPrevistos != null) rocolaOsSpPrevistos.Remove(a);
+            if (rocolaOsSpPedidoElegido != null) rocolaOsSpPedidoElegido.Remove(a);
+            rocolaOsSpFichaFallo.Remove(a);
             if (rocolaOsSpTarjetasAdelantadas != null) rocolaOsSpTarjetasAdelantadas.Remove(a);
             if (rocolaOsSpParedDe != null) rocolaOsSpParedDe.Remove(a);
         }

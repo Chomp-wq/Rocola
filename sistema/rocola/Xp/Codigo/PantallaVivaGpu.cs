@@ -45,7 +45,7 @@ namespace Rocola
         {
             string s;
             if (canciones <= 0 && videos > 0) s = videos + (videos == 1 ? " video" : " videos");
-            else s = canciones + (canciones == 1 ? " canción" : " canciones");
+            else s = RocolaOsFichaTexto(canciones);   // ROCOLA OS g911: (XP) else s = canciones + (canciones == 1 ? " canción" : " canciones"); — la ficha y el letrero de un disco de Spotify sin su lista no dicen «0 canciones» (RocolaOs/RocolaOs.SpotifyFicha.cs)
             if (segundos > 0 && canciones > 0)
             {
                 int min = (int)Math.Round(segundos / 60.0);
@@ -81,7 +81,7 @@ namespace Rocola
         // duraciones son las ya apuntadas (SegundosDe): aqui no se abre ningun archivo.
         private void CuentaDisco(Album a, out int canciones, out int videos, out double segundos)
         {
-            canciones = (a != null && a.Tracks != null) ? a.Tracks.Count : 0;
+            canciones = (a != null && a.Tracks != null) ? a.Tracks.Count : 0; RocolaOsFichaMarca(a, canciones);   // ROCOLA OS g910: (XP) canciones = (a != null && a.Tracks != null) ? a.Tracks.Count : 0; — la ficha y el letrero de un disco de Spotify sin su lista no dicen «0 canciones» (RocolaOs/RocolaOs.SpotifyFicha.cs)
             videos = (a != null && a.VideoFiles != null) ? a.VideoFiles.Count : 0;
             segundos = 0;
             if (canciones == 0) { segundos = -1; return; }
@@ -402,7 +402,7 @@ namespace Rocola
                 float yl = Math.Max(rT.Bottom, y) + 9f * u;
                 using (SKPaint sep = new SKPaint { Color = Color.FromArgb(60, 160, 180, 230).Sk(), StrokeWidth = 1f }) Pixel.Linea(g, pad, yl, w - pad, yl, sep, suave);   // EN LINUX: Pen(color, 1) y g.DrawLine (Nativo/Pixel.cs)
                 br.Color = Color.FromArgb(200, 150, 170, 220).Sk();   // EN LINUX: el color del pincel
-                TextoGdiPlus.Escribe(g, pedidas ? "LAS MÁS PEDIDAS DE ESTE DISCO" : "ALGUNAS DE ESTE DISCO", fMin, ajuste, br,   // EN LINUX: g.DrawString, con el modo de letra del lienzo
+                TextoGdiPlus.Escribe(g, RocolaOsFichaCabecera(filas, pedidas ? "LAS MÁS PEDIDAS DE ESTE DISCO" : "ALGUNAS DE ESTE DISCO"), fMin, ajuste, br,   // EN LINUX: g.DrawString, con el modo de letra del lienzo   // ROCOLA OS g912: (XP) TextoGdiPlus.Escribe(g, pedidas ? "LAS MÁS PEDIDAS DE ESTE DISCO" : "ALGUNAS DE ESTE DISCO", fMin, ajuste, br,   // EN LINUX: g.DrawString, con el modo de letra del lienzo — la ficha y el letrero de un disco de Spotify sin su lista no dicen «0 canciones» (RocolaOs/RocolaOs.SpotifyFicha.cs)
                              new RectangleF(pad, yl + 3f * u, w - 2 * pad, 17f * u), izq);
                 // LAS FILAS: numero, titulo y cuantas veces se pidio. La duracion solo si al titulo le sigue quedando
                 // al menos la mitad de la fila: en una tarjeta estrecha manda el titulo.
