@@ -46,7 +46,7 @@ namespace Rocola
                 DeFabrica = true,
                 Claves = new RocolaOsClave[]
                 {
-                    RocolaOsClave.Entero(RocolaOsAuroraDia.Clave, 0, 0, 4, true, "la aurora de DIA (5-12-2026, la 52; sin decidir: de fabrica 0, como hoy): 1 lineas a .45 de su luz, 2 ademas el cuerpo sin atenuar, 3 las lineas de abajo a .65 bajando hasta .15 arriba, bruma a .45 y el cuerpo sin atenuar, 4 de dia como de noche (luz 1 y el cuerpo entero)"),
+                    RocolaOsClave.Entero(RocolaOsAuroraDia.Clave, 4, 0, 4, true, "la aurora de DIA (5-12-2026, la 52; de fabrica 4, decision del dueno: «Como de noche»): 0 como hoy, 1 lineas a .45 de su luz, 2 ademas el cuerpo sin atenuar, 3 las lineas de abajo a .65 bajando hasta .15 arriba, bruma a .45 y el cuerpo sin atenuar, 4 de dia como de noche (luz 1 y el cuerpo entero)"),
                     RocolaOsClave.Entero(RocolaOsAuroraSuave.Clave, 1, 0, 2, true, "la suavidad de la aurora (4-12-2026; de fabrica 1, decision del dueno): 0 como hoy (144 trozos y una linea cada 12 px), 1 suave (216 y 9 px), 2 muy suave (288 y 6 px); vale al momento"),
                 },
                 Latido = f => Late(),

@@ -202,6 +202,7 @@ namespace Rocola
         {
             Form1 f = this;
             Func<string> sinCielo = UnicaB.Idea("cielo", "Cielo vivo"), sinNeb = UnicaB.Idea(RocolaOsNebulosas.Clave, "Nebulosas que siguen la música");
+            Func<string> sinVibra = UnicaB.Idea("aurora_vibra", "La aurora vibra con la música");
             Func<string> sinLaEstrella = () => lunaOn ? null : "Necesita «La estrella en el cielo».";
             return new[]
             {
@@ -228,6 +229,11 @@ namespace Rocola
                         () => { int v = RocolaOs.AjusteEntero(RocolaOsNebulosas.ClaveFuerza); return v < 40 || v > 160 ? 100 : v; },
                         v => RocolaOs.PonAjuste(RocolaOsNebulosas.ClaveFuerza, Math.Max(40, Math.Min(160, v)).ToString(CultureInfo.InvariantCulture)),
                         v => v + " %", fabrica: 100, clave: RocolaOsNebulosas.ClaveFuerza, motivo: UnicaB.Primero(sinCielo, sinNeb))),
+                UnicaTarjeta.Nueva("LA AURORA DE DÍA", unicaCVerde2, 1,
+                    // (la 52, 5-12-2026) la luz de la aurora de dia: cuatro de las cinco (la 2 no sale; la clave la acepta). Sin clave: el valor de fabrica de la clave es 4 y la fila habla de lugares (0 a 3)
+                    UnicaFilas.Eleccion("La aurora de día", "Hoy: como antes. Noche: igual que de noche.", new[] { "Hoy", "Triple", "Abajo", "Noche" },
+                        () => RocolaOsAuroraDia.LugarDeValor(RocolaOsAuroraDia.NivelClave()), k => RocolaOs.PonAjuste(RocolaOsAuroraDia.Clave, RocolaOsAuroraDia.ValorDeLugar[Math.Max(0, Math.Min(3, k))].ToString(CultureInfo.InvariantCulture)),
+                        fabrica: 3, motivo: UnicaB.Primero(sinCielo, sinVibra))),
             };
         }
 

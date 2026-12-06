@@ -75,8 +75,8 @@ corre() {
     # (1-12-2026) las nebulosas nuevas que siguen la musica (nebulosas_musica=1 de fabrica) quitan las de XP y pintan las suyas: para comparar con XP se apagan siempre
     grep -q "^nebulosas_musica=" "$d/rocola_os.txt" 2>/dev/null || printf 'nebulosas_musica=0\n' >> "$d/rocola_os.txt"
     # (4-12-2026) la aurora mas suave (aurora_suave=1 de fabrica) cambia la malla de la aurora a proposito: para comparar con XP va en 0
-    grep -q "^aurora_suave=" "$d/rocola_os.txt" 2>/dev/null || printf 'aurora_suave=0\n' >> "$d/rocola_os.txt"
-    printf '%s\n' "$@" | grep -qx 'CIELO_SIN_LUNA_CAMINO=1' && { grep -q "^luna_camino=" "$d/rocola_os.txt" 2>/dev/null || printf 'luna_camino=0\nluna_real=0\naurora_suave=0\nvidrio_luna_encendidos=1\n' >> "$d/rocola_os.txt"; }
+    grep -q "^aurora_suave=" "$d/rocola_os.txt" 2>/dev/null || printf 'aurora_suave=0\naurora_dia=0\n' >> "$d/rocola_os.txt"
+    printf '%s\n' "$@" | grep -qx 'CIELO_SIN_LUNA_CAMINO=1' && { grep -q "^luna_camino=" "$d/rocola_os.txt" 2>/dev/null || printf 'luna_camino=0\nluna_real=0\naurora_suave=0\naurora_dia=0\nvidrio_luna_encendidos=1\n' >> "$d/rocola_os.txt"; }
   fi
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj }\n' "$AL/libasound_module_pcm_reloj.so" > "$o/alsa.conf"
   ( cd "$d" && exec env -u ROCOLA_OS -u ROCOLA_CIELO_FECHA -u ROCOLA_CLIMA -u ROCOLA_CIUDAD ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj \
@@ -168,7 +168,7 @@ if [[ " $partes " == *" clima "* ]]; then
   # lugar por internet (nadie lo usaria)
   falso clima-sinlugar --codigo 3 --nubes 50
   mkdir -p "$W/clima-sinlugar"; copia "$DATOS0" "$W/clima-sinlugar/datos"
-  printf 'cielo_sol=0\nsol=0\nluna_camino=0\nluna_real=0\naurora_suave=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nvidrio_luz=0\nclima=0\nciudad_bar=0\n' > "$W/clima-sinlugar/datos/rocola_os.txt"
+  printf 'cielo_sol=0\nsol=0\nluna_camino=0\nluna_real=0\naurora_suave=0\naurora_dia=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nvidrio_luz=0\nclima=0\nciudad_bar=0\n' > "$W/clima-sinlugar/datos/rocola_os.txt"
   corre clima-sinlugar "$prog" 16 "=$W/clima-sinlugar/datos" ROCOLA_OS=1 ROCOLA_CLIMA_YA=1 ROCOLA_CLIMA_API=http://127.0.0.1:$P ROCOLA_LUGAR_API=http://127.0.0.1:$P/lugar; espera clima-sinlugar
   kill $FALSO 2>/dev/null; wait $FALSO 2>/dev/null
   si "sin ideas que usen el sol ni el clima: el cielo arranca y no se pide el lugar ni el clima" \
@@ -277,7 +277,7 @@ if [[ " $partes " == *" apagado "* ]]; then
   printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\n' > "$W/mio-cero/datos/rocola_os.txt"
   corre mio-cero "$prog" 14 "=$W/mio-cero/datos" ROCOLA_OS=1 ROCOLA_CINTA="$W/mio-cero.cinta" ROCOLA_CINTA_CUADROS=10-11.5 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED
   mkdir -p "$W/mio-claves0"; copia "$DATOS0" "$W/mio-claves0/datos"
-  printf 'nebulosas=1\naurora_vibra=0\nletra_cielo=0\ncielo_sol=0\nsol=0\nluna_camino=0\nluna_real=0\naurora_suave=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nciudad_bar=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\nclima=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\nvidrio_ficha=0\nvidrio_franja=0\nvidrio_pastillas=0\nvidrio_lista=0\nvidrio_luz=0\nvidrio_buscador=0\n' > "$W/mio-claves0/datos/rocola_os.txt"
+  printf 'nebulosas=1\naurora_vibra=0\nletra_cielo=0\ncielo_sol=0\nsol=0\nluna_camino=0\nluna_real=0\naurora_suave=0\naurora_dia=0\nvidrio_luna_encendidos=1\nestrellas_anochecer=0\nhorizonte_hora=0\nnubes=0\nciudad_bar=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\nclima=0\nlluvia=0\ntormenta=0\nneblina=0\nclima_escaparate=0\nvidrio_ficha=0\nvidrio_franja=0\nvidrio_pastillas=0\nvidrio_lista=0\nvidrio_luz=0\nvidrio_buscador=0\n' > "$W/mio-claves0/datos/rocola_os.txt"
   corre mio-claves0 "$prog" 14 "=$W/mio-claves0/datos" ROCOLA_OS=1 ROCOLA_CINTA="$W/mio-claves0.cinta" ROCOLA_CINTA_CUADROS=10-11.5 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED
   espera mio-cero mio-claves0
   cinta control-dia "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CIUDAD="$CIUDAD" ROCOLA_CLIMA_API=$SINRED; espera control-dia

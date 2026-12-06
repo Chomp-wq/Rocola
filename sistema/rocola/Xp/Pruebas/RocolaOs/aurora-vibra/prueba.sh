@@ -90,8 +90,8 @@ if [[ " $partes " == *" apagado "* ]]; then
   # (4-12-2026, la calma de sistema-49) con el cielo vivo, un boton tocado hace menos de 15 s calma tambien la de XP SIN musica (la regla 5 que pidio el
   # dueno); las monedas de PULSA_MUSICA caen a los 20 y 21 s y la cinta es de los 30 s: la rama de antes no se calmaba y esta si. Lo que esta pareja
   # comprueba es la aurora apagada, no la calma: las monedas van a los 8 y 9 s (a los 30 s ya nadie elige; en las dos igual)
-  OSTXT='aurora_vibra=0\naurora_suave=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n' cinta bcielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0 ROCOLA_PULSA="8:45,9:45"
-  OSTXT='aurora_vibra=0\naurora_suave=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n' cinta mio-apagada "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0 ROCOLA_PULSA="8:45,9:45"
+  OSTXT='aurora_vibra=0\naurora_suave=0\naurora_dia=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n' cinta bcielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0 ROCOLA_PULSA="8:45,9:45"
+  OSTXT='aurora_vibra=0\naurora_suave=0\naurora_dia=0\nluna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n' cinta mio-apagada "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_EQUIPO_HOLGADO=0 ROCOLA_PULSA="8:45,9:45"
   espera bcielo mio-apagada
   OSTXT='cielo=0\nfiestas=0\nclima=0\nvidrio=0\n' cinta bsincielo "$BASE" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   OSTXT='cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=1\n' cinta mio-sincielo "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
@@ -170,9 +170,9 @@ contraste() { PYTHONPATH="$PY" python3 "$XP/Pruebas/RocolaOs/cielo/contraste.py"
 if [[ " $partes " == *" contraste "* ]]; then
   echo "== contraste (de dia, 13:00, sin la letra del cielo: el texto blanco de la letra no es cielo; con G y con la aurora de XP de pareja)"
   for v in 1 0; do
-    lote 3; OSTXT="aurora_vibra=$v\nletra_cielo=0\n" corre ctr-$v "$prog" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_PULSA="$PULSA_MUSICA" \
+    lote 3; OSTXT="aurora_vibra=$v\nletra_cielo=0\naurora_dia=0\n" corre ctr-$v "$prog" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_PULSA="$PULSA_MUSICA" \
       ROCOLA_CAPTURA="52:$CAPTURAS/ctr-pared-$v.png,125:$CAPTURAS/ctr-reposo-$v.png" ROCOLA_CAPTURA_SALE=1; sleep 1
-    lote 3; OSTXT="aurora_vibra=$v\nletra_cielo=0\n" corre ctr-esc-$v "$prog" 70 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CAPTURA="58:$CAPTURAS/ctr-escaparate-$v.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+    lote 3; OSTXT="aurora_vibra=$v\nletra_cielo=0\naurora_dia=0\n" corre ctr-esc-$v "$prog" 70 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 13:00" ROCOLA_CAPTURA="58:$CAPTURAS/ctr-escaparate-$v.png" ROCOLA_CAPTURA_SALE=1; sleep 1
   done
   wait
   for v in 1 0; do
@@ -220,16 +220,16 @@ if [[ " $partes " == *" suave "* ]]; then
   # (los mismos ajustes en las dos: la luna en su camino y el vidrio como en las demas escenas de comparacion; lo unico que cambia es el programa y la clave)
   BASEOS='luna_camino=0\nluna_real=0\nvidrio_luna_encendidos=1\nvidrio=0\n'
   # (5-12-2026) las de la rama de antes con aurora_suave=0: si BASE ya trae la aurora suave (de fabrica «Suave») asi sale la de antes; si no la trae, no hace nada
-  lote 3; OSTXT="${BASEOS}aurora_suave=0\n" scinta sb-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_suave=0\naurora_dia=0\n" scinta sb-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="$BASEOS" scinta sb-mio "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
-  lote 3; OSTXT="${BASEOS}aurora_suave=0\n" scinta sb-mio0 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_suave=0\naurora_dia=0\n" scinta sb-mio0 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_suave=1\n" scinta sb-mio1 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_suave=2\n" scinta sb-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
-  lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=0\n" scinta sx-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
-  lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=0\n" scinta sx-mio "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=0\naurora_dia=0\n" scinta sx-ref "$BASE" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
+  lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=0\naurora_dia=0\n" scinta sx-mio "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_vibra=0\naurora_suave=2\n" scinta sx-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
   lote 3; OSTXT="${BASEOS}aurora_suave=2\ncielo=0\nfiestas=0\nclima=0\nvidrio=0\n" scinta sc-mio2 "$prog" ROCOLA_EQUIPO_HOLGADO=0; sleep 1
-  lote 3; OSTXT="cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_suave=0\n" scinta sc-ref "$BASE"; sleep 1
+  lote 3; OSTXT="cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_suave=0\naurora_dia=0\n" scinta sc-ref "$BASE"; sleep 1
   wait
   # (4-12-2026: de fabrica ya es «Suave», decision del dueno: sin la clave la cinta cambia como con aurora_suave=1)
   compara sb-ref sb-mio; r=$?; si "DE FABRICA (sin la clave) es Suave: la cinta SI cambia frente a la de antes" bash -c "! grep -q 'DrawMeshAdd.*(100 % comunes)' '$W/sb-mio.compara'"

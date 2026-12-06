@@ -1,6 +1,6 @@
 // LA AURORA DE DIA (la 52; queja del dueno del 5-12-2026 con una foto de la 51 en el bar: «de dia la aurora boreal se ve muy tenue en el modo
-// extendido»). La clave `aurora_dia` (0 a 3; rocola_os.txt; vale al momento) sube de dia lo que la regla 3 bajaba de mas. De fabrica 0 = COMO HOY
-// (bit a bit): lo decide el dueno en capturas. De noche (NocheCuadro = 1) todas las opciones son la aurora de siempre.
+// extendido»). La clave `aurora_dia` (0 a 4; rocola_os.txt; vale al momento) sube de dia lo que la regla 3 bajaba de mas. De fabrica 4 «Como de noche»
+// (decision del dueno del 5-12-2026, tras ver las capturas); 0 = COMO HOY (la 51, bit a bit): las pruebas que comparan con la 51 o con XP escriben aurora_dia=0. De noche (NocheCuadro = 1) todas las opciones son la aurora de siempre.
 //   0 como hoy: lineas y bruma a .15 de su luz de dia, y el relleno (CuerpoK 1,35) solo de noche
 //   1 lineas y bruma a .45 de dia
 //   2 lo de 1 y ademas el relleno sin atenuar de dia (CuerpoK entero todo el dia)
@@ -63,12 +63,22 @@ namespace Rocola
             foreach (string x in sec) { string[] q = x.Split(':'); int nv; double sg; if (q.Length == 2 && int.TryParse(q[0], out nv) && double.TryParse(q[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sg) && t >= sg && nv >= 0 && nv <= 4) r = nv; }
             return r;
         }
+        // el nivel que guarda el archivo de ajustes (de fabrica 4; sin la clave declarada -una orden de pruebas sola-, tambien); lo que ensena el mando de Ctrl+F3
+        internal static int NivelClave()
+        {
+            if (RocolaOs.ClaveDe(Clave) == null) return 4;
+            int n = RocolaOs.AjusteEntero(Clave);
+            return n < 0 || n > 4 ? 4 : n;
+        }
+        // el mando ensena cuatro de las cinco (la 2 no sale, pero la clave la acepta): su lugar y su valor
+        internal static readonly int[] ValorDeLugar = { 0, 1, 3, 4 };
+        internal static int LugarDeValor(int v) { return v <= 0 ? 0 : v <= 2 ? 1 : v == 3 ? 2 : 3; }
         internal static void Lee()
         {
             int n = 0;
             if (Forzado >= 0) n = Forzado;
             else if (Secuencia() >= 0) n = Secuencia();
-            else if (RocolaOs.Activo && RocolaOs.ClaveDe(Clave) != null) { n = RocolaOs.AjusteEntero(Clave); if (n < 0 || n > 4) n = 0; }
+            else if (RocolaOs.Activo) n = NivelClave();
             if (n == Nivel) return;
             Nivel = n;
             unchecked { RocolaOsCieloDia.FirmaAuroraExtra += 4099; }   // la malla se rehace con la luz nueva

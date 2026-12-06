@@ -10,10 +10,10 @@ escena() {  # NOMBRE HOLGADO CONTENIDO_DEL_ARCHIVO
   if echo "$salida" | grep -q '^TODO BIEN'; then bien=$((bien+1)); else mal=$((mal+1)); echo "MAL: escena $1 holgado=$2"; fi
   rm -rf "$d"
 }
-V0='vidrio_ficha=0\nvidrio_franja=0\nvidrio_lista=0\nvidrio_buscador=0\nluna_camino=0\nluna_real=0\naurora_suave=0\n'
+V0='vidrio_ficha=0\nvidrio_franja=0\nvidrio_lista=0\nvidrio_buscador=0\nluna_camino=0\nluna_real=0\naurora_suave=0\naurora_dia=0\n'
 for h in 1 0; do
   escena fabrica $h ''
   escena sin-marca $h "$V0"
-  escena con-marca $h 'vidrio_luna_encendidos=1\nvidrio_ficha=0\nluna_camino=0\nluna_real=0\naurora_suave=0\n'
+  escena con-marca $h 'vidrio_luna_encendidos=1\nvidrio_ficha=0\nluna_camino=0\nluna_real=0\naurora_suave=0\naurora_dia=0\n'
 done
 echo "$bien escenas BIEN, $mal MAL"; [ $mal = 0 ]
