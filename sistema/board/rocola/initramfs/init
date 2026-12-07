@@ -337,6 +337,16 @@ datos_sincrono() {
 	          grande/soloist grande/descarga-sistema xp/mesa-cache xp/rocola_spotify_cache; do
 		[ -d "$_d/$_c" ] && chattr -D "$_d/$_c" 2>/dev/null
 	done
+	# SI EL ATRIBUTO NO QUEDO (sin chattr, o un ext4 que no lo acepte): COMO ANTES, dirsync en todo (se monta otra vez: el nucleo no cambia
+	# dirsync al remontar). Nada usa /rocola/datos todavia. Y se apunta dentro, para saberlo
+	case "$(lsattr -d "$_d" 2>/dev/null | cut -d' ' -f1)" in
+		*D*) ;;
+		*)
+			printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "datos: no quedo el atributo +D (chattr/lsattr); se monta con dirsync como antes" >> "$_d/rocola_actualizaciones.txt"
+			sync
+			umount "$_d" && { mount -t ext4 -o noatime,dirsync /dev/loop1 "$_d" || mount -t ext4 -o noatime /dev/loop1 "$_d"; }
+			;;
+	esac
 	return 0
 }
 datos_sincrono

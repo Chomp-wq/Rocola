@@ -109,7 +109,7 @@ espera_prepara() {
 }
 espera() {
 	[ -n "$ESPERA_OK" ] || espera_prepara
-	if [ "$ESPERA_OK" = 1 ]; then read -r -t "$1" _esp <&7 2>/dev/null; [ $? -le 1 ] && return 0; fi
+	if [ "$ESPERA_OK" = 1 ] && [ -p /proc/self/fd/7 ]; then read -r -t "$1" _esp <&7 2>/dev/null; [ $? -le 1 ] && return 0; fi   # (-p: el 7 sigue siendo la tuberia; si se cerrara, read volveria al instante con 1 y esto seria un bucle sin espera)
 	sleep "$1" 9>&- 8>&- & ds=$!; wait $ds 2>/dev/null; kill $ds 2>/dev/null
 	return 0
 }
