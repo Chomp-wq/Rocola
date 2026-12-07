@@ -529,7 +529,7 @@ namespace Rocola
                 // LA PRIMERA: lo crudo, la revision de los cuadros y el analisis; con el des-enfasis de su cabecera ya puesto
                 RocolaOsMedidaCruda cr = new RocolaOsMedidaCruda();
                 bool mp3 = ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase);
-                if (mp3) cr.Info = RocolaOsInfoMp3.Lee(ruta);
+                if (mp3) cr.Info = RocolaOsInfoMp3.TomaRecordada(ruta, largo, creada, escrita) ?? RocolaOsInfoMp3.Lee(ruta);
                 RocolaOsFicha provisional = new RocolaOsFicha { Enfasis = cr.Info != null && cr.Info.EsMp3 ? cr.Info.Enfasis : 0 };
                 if (previa == null) RocolaOsOjeada(ruta, provisional, cadena);   // (la ojeada: el mono y el retumbe ya puestos si se ven)
                 m = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, previa, true, cancela, provisional, cr);

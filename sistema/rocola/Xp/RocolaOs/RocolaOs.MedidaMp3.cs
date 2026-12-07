@@ -509,20 +509,56 @@ namespace Rocola
         internal static int EnfasisDe(string ruta) { RocolaOsInfoMp3 i = LeeCabeza(ruta); return i.EsMp3 ? i.Enfasis : 0; }
         // todo (tambien el final: la descarga cortada y la clave del contenido): la medida
         internal static RocolaOsInfoMp3 Lee(string ruta) { return Lee(ruta, true); }
+        // (la 55, SONIDO8) lo que Reubica acaba de leer de una cancion NUEVA lo usa enseguida RocolaOsMideCancion (antes se leia el archivo otra vez, entero, para la misma clave): se
+        // recuerda unos minutos, con el sello del archivo (si cambia, no vale), y quien lo toma se lo lleva (nadie mas lo comparte: RevisaCrcMusica lo modifica)
+        private sealed class Recordada { internal string Ruta; internal long L, C, E, Tick; internal RocolaOsInfoMp3 Info; }
+        private static readonly List<Recordada> recordadas = new List<Recordada>();
+        internal static void Recuerda(string ruta, long l, long c, long e, RocolaOsInfoMp3 info)
+        {
+            if (ruta == null || info == null || !info.EsMp3) return;
+            long ahora = Environment.TickCount64;
+            lock (recordadas)
+            {
+                recordadas.RemoveAll(x => ahora - x.Tick > 600000 || string.Equals(x.Ruta, ruta, StringComparison.Ordinal));
+                if (recordadas.Count >= 16) recordadas.RemoveAt(0);
+                recordadas.Add(new Recordada { Ruta = ruta, L = l, C = c, E = e, Tick = ahora, Info = info });
+            }
+        }
+        internal static RocolaOsInfoMp3 TomaRecordada(string ruta, long l, long c, long e)
+        {
+            long ahora = Environment.TickCount64;
+            lock (recordadas)
+            {
+                for (int i = 0; i < recordadas.Count; i++)
+                {
+                    Recordada x = recordadas[i];
+                    if (!string.Equals(x.Ruta, ruta, StringComparison.Ordinal)) continue;
+                    recordadas.RemoveAt(i);
+                    return ahora - x.Tick <= 600000 && x.L == l && x.C == c && x.E == e ? x.Info : null;
+                }
+            }
+            return null;
+        }
         private static RocolaOsInfoMp3 Lee(string ruta, bool cola)
         {
             RocolaOsInfoMp3 r = new RocolaOsInfoMp3();
+            byte[] id3 = null;   // (la 55, SONIDO8) de un ArrayPool (hasta 512 KB: con portada dentro caia en el monton grande en cada llamada); se devuelve al final
             try
             {
                 using (FileStream fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 16384))
                 {
                     r.Largo = fs.Length;
-                    byte[] h = new byte[10]; byte[] id3 = null; long ini = 0;
+                    byte[] h = new byte[10]; long ini = 0;
                     if (Lee(fs, 0, h, 10) == 10 && h[0] == 'I' && h[1] == 'D' && h[2] == '3')
                     {
                         int tam = (h[6] & 0x7F) << 21 | (h[7] & 0x7F) << 14 | (h[8] & 0x7F) << 7 | (h[9] & 0x7F);
                         ini = 10 + tam + ((h[5] & 0x10) != 0 ? 10 : 0);
-                        if (tam > 0 && tam <= 512 * 1024) { id3 = new byte[10 + tam]; Array.Copy(h, id3, 10); Lee(fs, 10, id3, 10, tam); }
+                        if (tam > 0 && tam <= 512 * 1024)
+                        {
+                            id3 = System.Buffers.ArrayPool<byte>.Shared.Rent(10 + tam); Array.Copy(h, id3, 10);
+                            int leidos = Lee(fs, 10, id3, 10, tam);
+                            if (leidos < tam) Array.Clear(id3, 10 + leidos, tam - leidos);   // (un archivo cortado: ceros, como con el arreglo nuevo de antes)
+                        }
                     }
                     // el primer cuadro (confirmado por el siguiente)
                     byte[] d = new byte[16384];
@@ -558,6 +594,7 @@ namespace Rocola
                 }
             }
             catch { }
+            finally { if (id3 != null) System.Buffers.ArrayPool<byte>.Shared.Return(id3); }
             return r;
         }
         private static int Lee(Stream s, long donde, byte[] b, int n) { return Lee(s, donde, b, 0, n); }
