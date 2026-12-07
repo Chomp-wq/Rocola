@@ -26,6 +26,57 @@ segundos() { cut -d. -f1 /proc/uptime; }
 # (30-11-2026, rendimiento) MARCAS DE TIEMPO DEL ARRANQUE: un renglon «SEGUNDOS_DESDE_QUE_PRENDIO etiqueta» en /run/rocola-arranque.txt
 # (tmpfs; la memoria USB de Ctrl+F3 -> Equipo lo guarda con el diagnostico), con los segundos de /proc/uptime leidos con read, sin lanzar procesos. Solo se
 # apuntan en la primera apertura de cada encendido (PRIMERA), para que una rocola que se reabre muchas veces no las repita.
+# (la 55, SISTEMA6) ESPERAR SIN LANZAR UN PROCESO: los vigilantes de fondo hacian un `sleep` por vuelta (fork + exec de BusyBox: ~1,4 ms de procesador aqui y
+# unos 4 ms en el A4, en rafagas en medio de los cuadros). `espera N` es `read -t N` sobre una tuberia que nadie escribe, abierta una sola vez para leer y
+# escribir (fd 7, anonima): un builtin de ash, sin proceso, con los mismos tiempos (acepta decimales: FEATURE_SH_READ_FRAC) y que una senal corta al momento,
+# como al sleep (ROCOLA_SIN_ESPERA=1: sin tuberia, solo para probar el respaldo de sleep). Si la tuberia no se pudo armar, o read contesta algo raro (no pasar de tiempo), se cae al `sleep` de siempre: nunca un bucle sin espera.
+ESPERA_TUBO=$RUN/.espera.$$; ESPERA_OK=
+if [ -z "$ROCOLA_SIN_ESPERA" ] && { mkfifo "$ESPERA_TUBO" && ( exec 7<>"$ESPERA_TUBO" ); } 2>/dev/null; then exec 7<>"$ESPERA_TUBO"; ESPERA_OK=1; fi
+rm -f "$ESPERA_TUBO" 2>/dev/null
+espera() {
+	if [ -n "$ESPERA_OK" ]; then read -r -t "$1" _esp <&7 2>/dev/null; [ $? -le 1 ] && return 0; fi
+	sleep "$1"
+}
+# (la 55) LO QUE EL BAR TIENE QUE DECIR DEL SISTEMA, UNA VEZ POR ENCENDIDO (sin preguntarle nada al dueno): ¿el nucleo tiene el reloj de alta resolucion
+# (SISTEMA5: hres_active de /proc/timer_list)?, ¿a que nivel corre la Radeon (SISTEMA4: power_dpm_force_performance_level, power_dpm_state, radeon_pm_info si
+# se puede leer: el controlador sube y baja su reloj solo)?, la temperatura (hwmon), el gobernador de la CPU y del reposo, y la memoria y la VRAM que se ve
+# (SISTEMA1: MemTotal y la linea de VRAM del nucleo, para saber si el BIOS le quita memoria a Linux). Va a /run/rocola-equipo-sistema.txt (la memoria USB de
+# Ctrl+F3 -> Equipo y el .zip del telefono lo guardan) y un resumen de un renglon a la bitacora. Se toma al abrir la rocola por primera vez y otra vez a los
+# 120 s, con la rocola ya pintando (la Radeon en reposo y trabajando no marca lo mismo). Solo lee: nada se cambia; de fondo y a nice 19.
+lee1() { _l1=; { read -r _l1 < "$1"; } 2>/dev/null; }   # (la primera linea de un archivo, en _l1; sin proceso)
+equipo_sistema() {
+	_E=$RUN/rocola-equipo-sistema.txt
+	{
+		read -r _up _ < /proc/uptime; echo "--- $1: a los $_up s de prender, $(date '+%Y-%m-%d %H:%M:%S')"
+		while read -r _k _v _; do case $_k in MemTotal:|MemAvailable:) echo "$_k $_v kB" ;; esac; done < /proc/meminfo
+		dmesg 2>/dev/null | grep -iE 'VRAM|GTT|radeon.*(dpm|power)|BIOS-e820.*usable' | head -8 | sed 's/^/dmesg: /'
+		_h=; while read -r _a _b _c; do case $_a in .hres_active) _h="hres_active=$_c"; break ;; esac; done < /proc/timer_list 2>/dev/null
+		echo "timer_list: ${_h:-sin hres_active (no hay /proc/timer_list)} (1 = reloj de alta resolucion; 0 = los plazos se redondean al tick de 1 ms)"
+		for _f in /sys/devices/system/cpu/cpuidle/current_governor /sys/devices/system/cpu/cpuidle/current_governor_ro /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver \
+		          /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq \
+		          /sys/class/drm/card0/device/power_method /sys/class/drm/card0/device/power_dpm_state /sys/class/drm/card0/device/power_dpm_force_performance_level \
+		          /sys/class/drm/card0/device/mem_info_vram_total /sys/class/drm/card0/device/mem_info_vram_used; do
+			[ -r "$_f" ] || continue; lee1 "$_f"; echo "${_f#/sys/}: $_l1"
+		done
+		for _d in /sys/class/hwmon/hwmon*; do
+			[ -d "$_d" ] || continue; lee1 "$_d/name"; _n=$_l1
+			for _t in "$_d"/temp*_input; do [ -r "$_t" ] || continue; lee1 "$_t"; echo "temperatura $_n ${_t##*/}: ${_l1:-?} (milesimas de grado)"; done
+		done
+		# radeon_pm_info esta en debugfs: si no esta montado se monta solo para leer y se suelta (si el nucleo no lo trae, no hay nada que leer)
+		_dm=; grep -q ' /sys/kernel/debug ' /proc/mounts 2>/dev/null || { mount -t debugfs none /sys/kernel/debug 2>/dev/null && _dm=1; }
+		for _i in /sys/kernel/debug/dri/*/radeon_pm_info; do
+			[ -r "$_i" ] || continue; echo "radeon_pm_info ($_i):"; head -20 "$_i" 2>/dev/null | sed 's/^/  /'
+		done
+		[ -n "$_dm" ] && umount /sys/kernel/debug 2>/dev/null
+	} >> "$_E" 2>/dev/null
+	# el renglon de la bitacora: lo que decide SISTEMA4 y SISTEMA5 (el resto esta en el archivo)
+	_r=; lee1 /sys/class/drm/card0/device/power_dpm_force_performance_level; _r=${_l1:-sin_nivel}
+	lee1 /sys/class/drm/card0/device/power_dpm_state; _s=${_l1:-sin_estado}
+	lee1 /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor; _g=${_l1:-sin_gobernador}
+	_t=; for _x in /sys/class/hwmon/hwmon*/temp1_input; do [ -r "$_x" ] || continue; lee1 "$_x"; _t="$_t ${_l1:-?}"; done
+	_h=; while read -r _a _b _c; do case $_a in .hres_active) _h="hres_active=$_c"; break ;; esac; done < /proc/timer_list 2>/dev/null
+	apunta "[equipo] $1: ${_h:-hres_active ?}; radeon dpm nivel=$_r estado=$_s; cpu gobernador=$_g; temperaturas(mC):${_t:- ?}; el detalle en $_E"
+}
 PRIMERA=1
 marca() { [ -n "$PRIMERA" ] || return 0; read -r up _ < /proc/uptime; echo "$up $1" >> "$RUN/rocola-arranque.txt"; }
 marca "el lanzador (rocola) empieza"
@@ -261,7 +312,7 @@ volumen() {
 # bucle no se confirma: S99rocola reinicia a los 15 minutos y a la tercera el initramfs vuelve solo al sistema anterior. (Antes bastaba
 # con ver la rocola abierta en un instante a los 3 minutos; con rocola-xp sin respaldo, eso podia dar por bueno un sistema roto.)
 CONFIRMA=${ROCOLA_CONFIRMA:-120}
-( while sleep 5; do
+( while espera 5; do
 	ahora=$(segundos)
 	for p in $(xp_abierta); do
 		desde=$(awk '{print int($22 / 100)}' "/proc/$p/stat" 2>/dev/null)   # (cuando arranco, en s desde que prendio: el campo 22 va en centesimas)
@@ -275,7 +326,7 @@ FONDO=$!
 # no se vuelve a abrir hasta volver a la 1 (Ctrl+Alt+F1). Si mientras tanto se esta trayendo lo aprendido de XP, eso sigue (no pinta).
 ACTIVA=${ROCOLA_VT_ACTIVA:-/sys/class/tty/tty0/active}
 EN_CONSOLA=$RUN/rocola-en-consola
-( while sleep 1; do
+( while espera 1; do
 	# (30-11-2026, rendimiento) read en vez de cat: sin proceso cada segundo (sin el archivo, a queda vacia como antes)
 	a=; { read -r a < "$ACTIVA"; } 2>/dev/null
 	[ -n "$a" ] && [ "$a" != tty1 ] || continue
@@ -305,7 +356,7 @@ recorta_registro() {
 	rm -f "$REGISTRO.recorte"
 	apunta "rocola.txt recortado: pasaba de $REGISTRO_TOPE bytes y solo se dejo el final"
 }
-( vueltas=0; while sleep 5; do
+( vueltas=0; while espera 5; do
 	vueltas=$((vueltas + 1)); [ "$vueltas" -ge "$REGISTRO_CADA" ] && { vueltas=0; recorta_registro; }
 	[ -f "$RUN/rocola-reinicia-equipo-ya" ] && [ -n "$(xp_abierta)" ] && cierra_xp   # (2-12-2026: la deja la rocola y ella misma se cierra; si la dejo otro, se cierra aqui; el reinicio lo hace reinicia_equipo_pedido)
   done ) &
@@ -427,7 +478,7 @@ vg_reabre() {
 	# (se espera a ESE proceso: en cuanto se cierra, el lanzador abre otro, que no se toca)
 	_v=$XP; _vt=$XT; kill -USR1 "$_v" 2>/dev/null
 	apunta "memoria $1 ($MEMTXT; $MOMENTO): se reabre la rocola conservando creditos, cola y lo que suena" &   # (de fondo, como el del corte)
-	_i=0; while vg_vive "$_v" "$_vt" && [ $_i -lt "$2" ]; do sleep 1; _i=$((_i + 1)); done
+	_i=0; while vg_vive "$_v" "$_vt" && [ $_i -lt "$2" ]; do espera 1; _i=$((_i + 1)); done
 	vg_vive "$_v" "$_vt" && { kill -KILL "$_v" 2>/dev/null; apunta "rocola-xp no se cerro en $2 s: se corto (como tras un apagon: conserva creditos y cola)"; }
 	REAB=$((REAB + 1)); vg_ahora; T_REAB=$AHORA; PID_VISTO=; T_PREV=$AHORA; T_CRIT=; T_BORDE=   # (la nueva empieza de cero)
 	vg_hecho "reabierta por memoria $1 ($MEMTXT)"
@@ -500,7 +551,7 @@ vigila() {
 	# tuberia se arma aqui, al empezar, con la memoria sana) y se apunta que fallo (hasta 3 veces)
 	_sf=0; _ff=$RUN/rocola-vigilante.fifo; rm -f "$_ff"; { mkfifo "$_ff" && exec 7<>"$_ff"; } 2>/dev/null; rm -f "$_ff"
 	while :; do
-		sleep "$VG_CADA" 2>/dev/null || sleep 1 2>/dev/null || { _sf=$((_sf + 1)); [ "$_sf" -le 3 ] && apunta "el vigilante: sleep fallo (¿sin memoria?); se sigue vigilando"; read -r -t "$VG_CADA" _x <&7 2>/dev/null; true; }
+		espera "$VG_CADA" 2>/dev/null || sleep 1 2>/dev/null || { _sf=$((_sf + 1)); [ "$_sf" -le 3 ] && apunta "el vigilante: sleep fallo (¿sin memoria?); se sigue vigilando"; read -r -t "$VG_CADA" _x <&7 2>/dev/null; true; }
 		vg_ahora
 		# (el vigilante estuvo parado -rocola-sonido para el lanzador mientras suena su prueba- o la maquina entera: lo que no se vio no se
 		# juzga, los relojes de los cuelgues empiezan otra vez)
@@ -629,7 +680,9 @@ while :; do
 	# la pantalla por KMS (sin ROCOLA_PANTALLA), el sonido por ROCOLA_ALSA, sus datos y las letras de XP
 	echo "--- rocola-xp ($(cat "${XPBIN%/*}/version" 2>/dev/null)): datos en $XPDATOS, letras de XP en $LETRAS_DICE" >> "$REGISTRO"
 	t0=$(segundos)
-	marca "rocola-xp lanzada"; PRIMERA=
+	marca "rocola-xp lanzada"
+	[ -n "$PRIMERA" ] && { : > "$RUN/rocola-equipo-sistema.txt" 2>/dev/null; ( espera 5; equipo_sistema "al abrir la rocola"; espera 120; equipo_sistema "con la rocola ya pintando" ) & }
+	PRIMERA=
 	# (2-12-2026) ROCOLA_LANZADOR=1: rocola-xp sabe que este lanzador la vigila y la vuelve a abrir (el boton «Reabrir la rocola ahora» de
 	# Ctrl+F3 -> Equipo: la marca rocola-xp-reinicio y SIGUSR1 a si misma solo sirven con el), y que puede pedirle un reinicio del equipo
 	# (rocola-reinicia-equipo-ya, abajo); sin esta variable esos mandos van en gris
@@ -648,10 +701,13 @@ while :; do
 	rm -f "$VG_CORTE" "$RUN/rocola-vivo.txt"; { printf '%-31s\n' 0 > "$LATIDO"; } 2>/dev/null || rm -f "$LATIDO"
 	( _st=; read -r _st < /proc/self/stat; _r=${_st##*) }; set -- $_r; echo "${_st%% *} ${20}" > "$XPPID"
 	  { echo 1000 > /proc/self/oom_score_adj; } 2>/dev/null
+	  exec 7>&-   # (la tuberia de espera no hace falta en rocola-xp)
 	  # (la 53, I, Q4) LA CACHE DE SOMBREADORES DE MESA en los datos de la rocola (datos.img, ext4: dura entre encendidos; el rootfs va en RAM y se pierde): los
 	  # programas de la tarjeta se compilan una vez y los siguientes encendidos los leen (Mesa 25: MESA_SHADER_CACHE_DIR y MESA_SHADER_CACHE_MAX_SIZE; con tope de
 	  # 32 MB, lo mas viejo se borra solo; se invalida sola al cambiar el Mesa). Solo si la carpeta se puede crear y escribir; si no, sin cache, como antes
 	  MESA_CARPETA="$XPDATOS/mesa-cache"; mkdir -p "$MESA_CARPETA" 2>/dev/null
+	  # (la 55, SISTEMA3) regenerable: sin el atributo +D de los datos (initramfs/init), que una carpeta nueva hereda del padre
+	  chattr -D "$MESA_CARPETA" 2>/dev/null
 	  if [ -d "$MESA_CARPETA" ] && [ -w "$MESA_CARPETA" ]; then
 		export MESA_SHADER_CACHE_DIR="$MESA_CARPETA" MESA_SHADER_CACHE_MAX_SIZE=32M
 		echo "--- cache de sombreadores de Mesa: $MESA_CARPETA ($(ls -A "$MESA_CARPETA" 2>/dev/null | wc -l) entradas)"

@@ -543,12 +543,29 @@ vivoviejo)   # (53, K1) EL VIGILANTE NO SE FIA DE UN rocola-vivo.txt VIEJO, y la
 	mem 250; vivo libre=0 suena=1 pos_s=1 cola=1 ultimo_boton_min=0 "actualizado=$(( $(date +%s) - 120 ))"; sleep 12
 	ok "$(n arranca)" 2 "critica con un archivo de hace 2 minutos: espera"
 	mem 2000 ;;
+equipodiag)   # (la 55) EL DIAGNOSTICO DEL SISTEMA, UNA VEZ POR ENCENDIDO: /run/rocola-equipo-sistema.txt (hres_active, gobernador, memoria...) y un renglon [equipo] en la bitacora; al reabrir la rocola no se repite
+	lanza; sleep 9
+	ok "$(n 'hres_active=' /run/rocola-equipo-sistema.txt)/$(n '^MemTotal:' /run/rocola-equipo-sistema.txt)" "1/1" "el archivo trae hres_active y MemTotal (una vez)"
+	ok "$(n '\[equipo\] al abrir la rocola: hres_active=' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice el reloj, la Radeon, la CPU y la temperatura"
+	echo 0 > /tmp/falso.cierra; sleep 1; killall -USR1 rocola-xp 2>/dev/null; sleep 6
+	ok "$(n '^--- al abrir la rocola' /run/rocola-equipo-sistema.txt)" 1 "al reabrir la rocola no se vuelve a tomar"
+	;;
+sinsleep|consleep)   # (la 55, SISTEMA6) LOS VIGILANTES DE FONDO DEL LANZADOR YA NO LANZAN UN sleep POR VUELTA (read -t sobre una tuberia). Un sleep que apunta quien lo
+	# llamo; entre los 4 y los 12 s de rocola abierta (el vigilante de la consola cada 1 s, los de 5 s y el de la memoria: antes ~15 sleeps) el lanzador
+	# llama a: sinsleep, ninguno; consleep (ROCOLA_SIN_ESPERA=1, sin tuberia: como antes), 8 o mas (la prueba distingue)
+	printf '#!/bin/sh\nread -r c < /proc/$PPID/comm; echo "$c $*" >> /tmp/sleeps.txt\nexec /bin/busybox sleep "$@"\n' > /usr/bin/sleep; chmod 755 /usr/bin/sleep
+	: > /tmp/sleeps.txt
+	if [ "$1" = consleep ]; then lanza ROCOLA_SIN_ESPERA=1; else lanza; fi
+	sleep 4; a=$(grep -c '^rocola ' /tmp/sleeps.txt); sleep 8; b=$(grep -c '^rocola ' /tmp/sleeps.txt); d=$((b - a))
+	if [ "$1" = consleep ]; then ok "$([ $d -ge 8 ] && echo si || echo no)" si "sin la tuberia el lanzador y sus vigilantes llaman sleep (en 8 s: $d veces)"
+	else ok "$d" 0 "con la tuberia el lanzador y sus vigilantes no llaman ningun sleep en 8 s"; fi
+	rm -f /usr/bin/sleep ;;
 vigsleep)   # (53, K3) SI sleep FALLA (sin memoria), EL VIGILANTE SIGUE; y si muere, el lanzador lo dice y lo vuelve a lanzar
 	# un sleep que falla mientras exista /tmp/sleep.falla: el de 7 s (la cadencia del vigilante en esta prueba) y, cuando lo llama el
 	# lanzador (su proceso se llama «rocola»), tambien el de 1 s; los sleep de la prueba (su padre es prueba.sh) no se tocan
 	printf '#!/bin/sh\nif [ -e /tmp/sleep.falla ]; then\n  case "$1" in 7) exit 1 ;; 1) read -r c < /proc/$PPID/comm; [ "$c" = rocola ] && exit 1 ;; esac\nfi\nexec /bin/busybox sleep "$@"\n' > /usr/bin/sleep; chmod 755 /usr/bin/sleep
 	echo 30 > /tmp/falso.come; mem 2000
-	lanza ROCOLA_MEMINFO=/tmp/meminfo ROCOLA_VIGILA_CADA=7 ROCOLA_REABRE_ENTRE=0 ROCOLA_MEM_XP_PLAN=10; sleep 3
+	lanza ROCOLA_SIN_ESPERA=1 ROCOLA_MEMINFO=/tmp/meminfo ROCOLA_VIGILA_CADA=7 ROCOLA_REABRE_ENTRE=0 ROCOLA_MEM_XP_PLAN=10; sleep 3   # (la 55: sin la tuberia de espera, que ya no llama a sleep)
 	touch /tmp/sleep.falla; sleep 9
 	mem 450; vivo libre=1 suena=0 cola=0 ultimo_boton_min=12 "actualizado=$(date +%s)"
 	hasta '[ "$(n arranca)" -ge 2 ]' 100; bit | tail -4

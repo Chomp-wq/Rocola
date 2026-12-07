@@ -94,6 +94,25 @@ PADRE=$(awk '{print $4}' "/proc/$$/stat" 2>/dev/null); PARAR=
 uptime_ms() { U=; read -r U _ 2>/dev/null < /proc/uptime; U=${U%.*}${U#*.}0; }
 # vivo_pid PID: el proceso existe y no es un zombi (sin abrir ningun proceso)
 vivo_pid() { l=; read -r l 2>/dev/null < "/proc/$1/stat" || return 1; l=${l##*) }; [ "${l%% *}" != Z ]; }
+# (la 55, SISTEMA6) espera N: esperar N segundos (decimales: FEATURE_SH_READ_FRAC) SIN lanzar un proceso. Antes cada vuelta de `pausa` (2 por segundo mientras
+# Soloist corre), de `duerme` y de `corta` hacia `sleep N & wait; kill`: fork + exec de BusyBox (~1,4 ms de procesador aqui, ~4 ms en el A4) varias
+# veces por segundo. Ahora es `read -t N` sobre una tuberia anonima que nadie escribe (fd 7, abierta para leer y escribir: sin EOF ni bloqueo al abrir):
+# un builtin de ash. Una senal (SIGTERM del PARAR) la corta al momento, como cortaba el `wait`, y el trap corre al volver. Si la tuberia no se pudo
+# armar, o read contesta algo raro (no esperar), se cae al sleep de antes: nunca una vuelta sin espera.
+ESPERA_OK=
+espera_prepara() {
+	[ -z "$ESPERA_OK" ] || return 0
+	ESPERA_OK=0; _et="$AQUI/.espera.$$"
+	if { mkfifo "$_et" && ( exec 7<>"$_et" ); } 2>/dev/null; then exec 7<>"$_et"; ESPERA_OK=1; fi
+	rm -f "$_et" 2>/dev/null
+	return 0
+}
+espera() {
+	[ -n "$ESPERA_OK" ] || espera_prepara
+	if [ "$ESPERA_OK" = 1 ]; then read -r -t "$1" _esp <&7 2>/dev/null; [ $? -le 1 ] && return 0; fi
+	sleep "$1" 9>&- 8>&- & ds=$!; wait $ds 2>/dev/null; kill $ds 2>/dev/null
+	return 0
+}
 # corta ORDEN...: la orden en segundo plano, esperada; SIGTERM (PARAR) la corta al momento (el vigilante sale en menos de 10 s), y
 # tambien si muere su padre mientras tanto (una bajada lenta puede durar minutos: el vigilante no se queda con el candado sin rocola)
 # (2-12-2026) sin los candados (fd 9 del vigilante y fd 8 de la bajada): si el vigilante muere con SIGKILL a media bajada, el curl huerfano
@@ -104,7 +123,7 @@ corta() {
 	while vivo_pid "$CP"; do
 		[ -n "$PARAR" ] && break
 		padre_vivo || { PARAR=padre; break; }
-		sleep 0.2 9>&- 8>&- & ds=$!; wait $ds 2>/dev/null
+		espera 0.2
 	done
 	if [ -n "$PARAR" ]; then kill "$CP" 2>/dev/null; wait "$CP" 2>/dev/null; return 143; fi
 	wait "$CP"
@@ -674,7 +693,7 @@ duerme() {
 		[ -n "$PARAR" ] && return 1
 		padre_vivo || { PARAR=padre; return 1; }
 		s=2; [ "$n" -lt 2 ] && s=$n
-		sleep "$s" 9>&- 8>&- & ds=$!; wait $ds 2>/dev/null; kill $ds 2>/dev/null
+		espera "$s"
 		n=$((n - s))
 	done
 	[ -z "$PARAR" ]
@@ -683,7 +702,7 @@ duerme() {
 pausa() {
 	[ -n "$PARAR" ] && return 1
 	padre_vivo || { PARAR=padre; return 1; }
-	sleep 0.5 9>&- 8>&- & ds=$!; wait $ds 2>/dev/null; kill $ds 2>/dev/null
+	espera 0.5
 	[ -z "$PARAR" ]
 }
 # (sin abrir ningun proceso: se mira cada 0,2-0,5 s. El 4o campo de /proc/$$/stat, el padre de ahora; si murio, el que lo adopto)
@@ -693,6 +712,7 @@ rota() { [ -f "$BITACORA" ] && [ "$(wc -c < "$BITACORA")" -gt 1048576 ] && mv -f
 corre() {
 	mkdir -p "$AQUI" && chmod 755 "$AQUI"
 	PARAR=
+	espera_prepara
 	trap 'PARAR=senal' TERM INT HUP
 	renice "$NICE" -p $$ >/dev/null 2>&1
 	exec 9>> "$AQUI/candado"
