@@ -44,7 +44,7 @@ namespace Rocola
         internal bool Vacio { get { return Qs.Length == 0; } }
     }
 
-    internal sealed class B2Indice
+    internal sealed partial class B2Indice
     {
         internal const int MaxQ = 8, MaxCampo0 = 30, MaxCampo1 = 12, MaxCampo2 = 10, MaxCampo3 = 8;
         internal static readonly double[] PesoCampo = { 1.0, 0.9, 0.6, 0.55 };   // nombre, artista, disco, genero
@@ -190,6 +190,11 @@ namespace Rocola
             for (int it = 0; it < N; it++) if ((Cnt[it] & 255) >= 2) its.Add(it);
             pegIt = its.ToArray();
             Array.Sort(pegIt, CmpJuntos);
+            ArmaMemoria();
+        }
+        // (la 55, P2) lo que se recuerda de una busqueda a la otra: arreglos del tamano de la biblioteca, vacios; los pide ArmaListas y la lectura del indice guardado
+        private void ArmaMemoria()
+        {
             int cp = N;
             visto = new int[cp]; cand = new int[Math.Max(16, cp)]; pegSello = new int[cp];
             hIt = new int[Math.Max(16, Math.Min(cp, 4096))]; hRel = new double[hIt.Length]; hPts = new double[hIt.Length]; hFlag = new byte[hIt.Length];

@@ -49,15 +49,21 @@ namespace Rocola
         internal static void ArmaCatalogo(Form1.RocolaOsPgCatalogo cat)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            B2Indice ix = ArmaDe(cat.Datos);
+            // (la 55, P2) el diccionario ya armado de ESTE catalogo (por su sha) se lee del disco en vez de armarse de nuevo (3,9 s y 30 MB de objetos en el A4 en cada arranque)
+            B2Indice ix = null; bool deCache = false;
+            if (!RocolaOsBuscador2.Sincrono) ix = RocolaOsBuscador2Cache.Lee(Cache(), cat.Sha, cat.Datos.Length);
+            if (ix != null) { deCache = true; PonNombres(ix, cat.Datos); }
+            else ix = ArmaDe(cat.Datos);
             Volatile.Write(ref catDe, cat);
             RocolaOsBuscador2.PonCatalogo(ix);
             CatalogoMs = (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
             CatalogoBytes = ix.Bytes();
             CatalogoEstado = ix.N + " cosas, " + ix.NPal + " palabras";
-            RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el catalogo en el diccionario: " + ix.N + " cosas (artistas y discos), " + ix.NPal + " palabras, " + CatalogoMs + " ms, unos "
+            RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el catalogo en el diccionario: " + ix.N + " cosas (artistas y discos), " + ix.NPal + " palabras, " + CatalogoMs + " ms" + (deCache ? " (leido ya armado del disco)" : "") + ", unos "
                 + (CatalogoBytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB");
+            if (!deCache && !RocolaOsBuscador2.Sincrono && cat.Sha != null && cat.Sha.Length > 0 && !DatosGrandes.Contenida) RocolaOsBuscador2Cache.Guarda(Cache(), cat.Sha, cat.Datos.Length, ix);
         }
+        private static string Cache() { return System.IO.Path.Combine(Form1.RocolaOsPgDescarga.Carpeta, RocolaOsBuscador2Cache.Nombre); }
 
         // LOS NOMBRES DE UN CATALOGO (el formato I8 de RocolaOs.ParedGenerosCatalogo.cs: A artista, D disco de su artista) puestos en un indice.
         // Una linea «A» lleva nombre, genero y fama; una «D», el nombre del disco. La fama (un numero grande: oyentes) se lleva a 0 a 150 por su logaritmo.
@@ -110,10 +116,16 @@ namespace Rocola
                 pos = fin + 1;
             }
             B2Indice ix = a.Cierra();
-            int[] si = ini.ToArray(), sl = largo.ToArray();
+            ix.OrigIni = ini.ToArray(); ix.OrigLargo = largo.ToArray();
+            PonNombres(ix, d);
+            return ix;
+        }
+        // quien le pone nombre a cada cosa del catalogo: sus bytes en el archivo (donde empieza y cuanto mide cada nombre)
+        internal static void PonNombres(B2Indice ix, byte[] d)
+        {
+            int[] si = ix.OrigIni, sl = ix.OrigLargo;
             ix.NombreDe = i => Encoding.UTF8.GetString(d, si[i], sl[i]).Trim();
             ix.DeDe = i => ix.Tipo[i] == 0 ? null : (ix.Dueno[i] >= 0 ? Encoding.UTF8.GetString(d, si[ix.Dueno[i]], sl[ix.Dueno[i]]).Trim() : null);
-            return ix;
         }
         // los campos de un renglon [ini, fin): sus limites (inicio, fin de cada uno)
         private static int Campos(byte[] b, int ini, int fin, int[] lim)
