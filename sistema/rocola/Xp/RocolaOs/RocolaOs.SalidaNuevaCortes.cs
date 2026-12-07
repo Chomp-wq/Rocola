@@ -109,7 +109,16 @@ namespace Rocola
         }
 
         // ---------- lo que hace el latido (hilo de la pantalla): apuntar en la bitacora
-        private static long cortesPendientes, cortesAgregadoTick = long.MinValue / 2, cortesUltimoMs, cortesUltimoNum, cortesPerdidosApuntados;
+        private static long cortesPaginas, cortesPendientes, cortesAgregadoTick = long.MinValue / 2, cortesUltimoMs, cortesUltimoNum, cortesPerdidosApuntados;
+        // (la 53, S1) los fallos de pagina mayores del hilo del motor desde la ultima vez que se pregunto (-1 si no se sabe); lo lee el latido, nunca el motor
+        private static long majfltVisto = -1;
+        private static long FallosDePaginaDesdeElCorteAnterior()
+        {
+            int tid = MotorTid; if (tid <= 0) return -1;
+            long v = RocolaOsCodigoAnclado.MajfltDe(tid); if (v < 0) return -1;
+            long d = majfltVisto < 0 ? v : Math.Max(0, v - majfltVisto);
+            majfltVisto = v; return d;
+        }
         internal static void ApuntaCortesDeLaTarjeta()
         {
             int fin = Volatile.Read(ref anilloEscrito);
@@ -118,11 +127,12 @@ namespace Rocola
                 int k = anilloLeido % AnilloCortes;
                 long num = anilloNum[k]; int ms = anilloMs[k]; bool rampa = anilloRampa[k]; int gc = anilloGc[k];
                 Volatile.Write(ref anilloLeido, anilloLeido + 1);
+                long pf = FallosDePaginaDesdeElCorteAnterior();
                 if (num <= 10)
                     RocolaOs.Apunta(NombreFuncion, "CORTE DE LA TARJETA número " + num + " (XRUN: la tarjeta se quedó sin sonido; el motor llevaba " + ms + " ms sin escribir"
                         + (gc > 0 ? ", " + gc + " de ellos con el programa parado ordenando la memoria (GC)" : ", sin paradas de la memoria (GC)") + "; tiempo real: " + TiempoRealEstado
-                        + "; el colchón de la tarjeta es de " + RetrasoTarjetaMs + " ms): ya volvió" + (rampa ? ", el sonido entra con un fundido de 10 ms" : " (se notó al escribir: no hizo falta fundido)"));
-                else { cortesPendientes++; cortesUltimoMs = ms; cortesUltimoNum = num; }
+                        + "; el colchón de la tarjeta es de " + RetrasoTarjetaMs + " ms" + (pf >= 0 ? "; fallos de página mayores del motor desde el corte anterior: " + pf + (pf > 0 ? " (el sistema tuvo que releer partes del programa del disco)" : "") : "") + "): ya volvió" + (rampa ? ", el sonido entra con un fundido de 10 ms" : " (se notó al escribir: no hizo falta fundido)"));
+                else { cortesPendientes++; cortesUltimoMs = ms; cortesUltimoNum = num; if (pf > 0) cortesPaginas += pf; }
             }
             long perdidos = CortesTarjetaPerdidos;
             if (perdidos != cortesPerdidosApuntados) { cortesPendientes += perdidos - cortesPerdidosApuntados; cortesPerdidosApuntados = perdidos; }
@@ -130,8 +140,8 @@ namespace Rocola
             if (cortesPendientes > 0 && ahora - cortesAgregadoTick >= 60000)
             {
                 RocolaOs.Apunta(NombreFuncion, "CORTES DE LA TARJETA: " + cortesPendientes + " en el último minuto (van " + (cortesUltimoNum > 0 ? cortesUltimoNum : cortesNumero) + " en la sesión; el último llevaba "
-                    + cortesUltimoMs + " ms sin escribir)");
-                cortesPendientes = 0; cortesAgregadoTick = ahora;
+                    + cortesUltimoMs + " ms sin escribir" + (cortesPaginas > 0 ? "; fallos de página mayores del motor en ese rato: " + cortesPaginas : "") + ")");
+                cortesPendientes = 0; cortesPaginas = 0; cortesAgregadoTick = ahora;
             }
         }
     }

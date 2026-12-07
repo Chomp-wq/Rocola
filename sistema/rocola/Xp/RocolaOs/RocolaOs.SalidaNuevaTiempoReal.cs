@@ -54,6 +54,7 @@ namespace Rocola
         // lo que quedo (para la bitacora, la hoja y rocola-vivo.txt)
         internal static volatile string TiempoRealEstado = "";
         internal static volatile bool EnTiempoReal;
+        internal static volatile int MotorTid;   // (la 53, S1) el numero de hilo del motor de la salida: el latido lee sus fallos de pagina mayores
         // (lo que el motor deja para que lo apunte el latido: el motor no escribe archivos; pocos y raros)
         private static readonly System.Collections.Concurrent.ConcurrentQueue<string> avisos = new System.Collections.Concurrent.ConcurrentQueue<string>();
 
@@ -61,6 +62,7 @@ namespace Rocola
         private static void TiempoRealPide()
         {
             FingeGiroLee();
+            try { MotorTid = (int)PrioridadHilo.Este(); RocolaOsCodigoAnclado.Arranca(); } catch { }   // (la 53, S1) su numero de hilo (para contar sus fallos de pagina) y el codigo del sonido fijado en memoria (en un hilo de fondo)
             // su nombre en Linux (top -H, /proc/PID/task/N/comm): «sonido-motor» (el de .NET, «RocolaOs:salida-nueva», se corta a 15 letras
             // y queda igual que los otros hilos de la salida)
             try { prctl(PR_SET_NAME, System.Text.Encoding.ASCII.GetBytes("sonido-motor\0"), 0, 0, 0); } catch { }

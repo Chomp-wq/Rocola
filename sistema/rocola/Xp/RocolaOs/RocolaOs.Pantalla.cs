@@ -219,7 +219,7 @@ namespace Rocola
             string texto = a.Texto(), ruta = Datos(ArchivoPantalla);
             Form1 r = LaRocola;
             if (r != null) r.RocolaOsGuardaDetras(delegate { Form1.RocolaOsEscribeSeguro(ruta, texto); });
-            else Form1.RocolaOsEscribeSeguro(ruta, texto);
+            else { try { Form1.RocolaOsEscribeSeguro(ruta, texto); } catch (Exception ex) { RocolaOs.Falla("pantalla", "guardar la pantalla", ex); } }   // (la 53, Y1) disco lleno o solo lectura: se apunta y sigue
         }
 
         // ---------- los colores ----------

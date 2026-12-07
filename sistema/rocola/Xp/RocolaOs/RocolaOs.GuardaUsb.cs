@@ -220,7 +220,7 @@ namespace Rocola
             sb.Append("Hora de la rocola: ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("Nucleo: ").Append(Lee("/proc/version")).Append('\n');
             try { foreach (string ln in File.ReadLines("/proc/cpuinfo")) if (ln.StartsWith("model name", StringComparison.Ordinal)) { sb.Append("Procesador: ").Append(ln.Substring(ln.IndexOf(':') + 1).Trim()).Append(" (").Append(Environment.ProcessorCount).Append(" nucleos)\n"); break; } } catch { }
-            try { foreach (string ln in File.ReadLines("/proc/meminfo")) if (ln.StartsWith("MemTotal", StringComparison.Ordinal) || ln.StartsWith("MemAvailable", StringComparison.Ordinal)) sb.Append(ln.Trim()).Append('\n'); } catch { }
+            try { RocolaOsDiagMemoria.Equipo(sb); } catch (Exception ex) { sb.Append("(no se pudo leer la memoria: ").Append(ex.Message).Append(")\n"); }   // (la 53, Y4) MemTotal y MemAvailable y, ademas, Shmem, Cached, Dirty, SUnreclaim, los fallos de pagina, el espacio y los 5 procesos mas gordos
             sb.Append("Encendido hace: ").Append(Lee("/proc/uptime")).Append(" (segundos, segundos ociosos)\n");
             return sb.ToString();
         }
@@ -263,12 +263,27 @@ namespace Rocola
         {
             tapados = 0;
             if (secretos == null || secretos.Count == 0 || b.Length == 0) return b;
-            string t = Encoding.UTF8.GetString(b);
-            string r = t;
+            // (la 53, Y2) sin ninguna llave en los bytes (lo normal) el arreglo sale tal cual y sin convertir nada; con alguna, UNA pasada por
+            // llave (antes, una copia entera del texto por cada aparicion: con 3 000 apariciones en 400 KB eran GB de basura). Mismo resultado.
+            bool alguna = false;
+            ReadOnlySpan<byte> sb = b;
             foreach (string s in secretos)
             {
+                if (s.Length == 0) continue;
+                if (sb.IndexOf(Encoding.UTF8.GetBytes(s)) >= 0) { alguna = true; break; }
+            }
+            if (!alguna) return b;
+            string r = Encoding.UTF8.GetString(b);
+            foreach (string s in secretos)
+            {
+                if (s.Length == 0) continue;
                 int i = r.IndexOf(s, StringComparison.Ordinal);
-                while (i >= 0) { r = r.Substring(0, i) + "[llave]" + r.Substring(i + s.Length); tapados++; i = r.IndexOf(s, i + 7, StringComparison.Ordinal); }
+                if (i < 0) continue;
+                var sbd = new StringBuilder(r.Length);
+                int desde = 0;
+                while (i >= 0) { sbd.Append(r, desde, i - desde).Append("[llave]"); tapados++; desde = i + s.Length; i = r.IndexOf(s, desde, StringComparison.Ordinal); }
+                sbd.Append(r, desde, r.Length - desde);
+                r = sbd.ToString();
             }
             return tapados == 0 ? b : Encoding.UTF8.GetBytes(r);
         }
