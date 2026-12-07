@@ -2612,7 +2612,7 @@ namespace Rocola
             UpdateSecretCredits();
             int ahora = Environment.TickCount;
             bool ya = PosarYa(ahora - tecleoUltimo);
-            tecleoUltimo = ahora;
+            tecleoUltimo = ahora; RocolaOsInterpretaAdelanta(ya);   // ROCOLA OS g981: (XP) tecleoUltimo = ahora; — con el buscador nuevo, lo escrito se interpreta de antemano en otro hilo para que la pantalla lo encuentre hecho al posarse (RocolaOs/RocolaOs.BuscadorInterpretaFondo.cs)
             if (posaTimer != null) posaTimer.Stop();
             if (ya) { if (searchOverlay != null) searchOverlay.PosaConsulta(); return; }
             if (posaTimer != null) posaTimer.Start();

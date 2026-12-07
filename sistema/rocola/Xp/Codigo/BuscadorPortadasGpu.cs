@@ -89,7 +89,7 @@ namespace Rocola
         private Rectangle[] CambiosPiezaBuscador(int cual, int desde)
         {
             return cual == SearchOverlay.PiezaCartas && desde == uiCartasCambiosVer - 1
-                && uiCartasCambiosVer == uiPiezaVer[cual] ? uiCartasCambios : null;
+                && uiCartasCambiosVer == uiPiezaVer[cual] ? uiCartasCambios : RocolaOsPieza3Cambios(cual, desde);   // ROCOLA OS g980: (XP) && uiCartasCambiosVer == uiPiezaVer[cual] ? uiCartasCambios : null; — de la pieza 3 con las casillas «BUSCANDO EN SPOTIFY», solo el sitio de sus barras (RocolaOs/RocolaOs.BuscadorCargando.cs)
         }
         private bool BuscadorPortadasActivo() { return buscadorPortadas && gpuEnabled && gpuPanel != null; }
 

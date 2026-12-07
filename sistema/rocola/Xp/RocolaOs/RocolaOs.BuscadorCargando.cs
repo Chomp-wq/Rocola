@@ -84,9 +84,10 @@ namespace Rocola
             }
             internal void RocolaOsAnilloDibuja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, int dx, int dy)
             {
+                RocolaOsP3Empieza();
                 Rectangle p;
                 if (!RocolaOsAnilloPieza(out p)) return;
-                if (RocolaOsReservando) { RocolaOsEsperaBrilla(g, ajuste, copia, medio, dx, dy); return; }
+                if (RocolaOsReservando) { RocolaOsEsperaBrilla(g, ajuste, copia, medio, dx, dy); RocolaOsP3Acaba(p.Size); return; }
                 RepartoBusca r = AseguraReparto(); AseguraFuentes(r.S);
                 float s = r.S;
                 double t = RocolaOsEsperaMs();
@@ -195,13 +196,18 @@ namespace Rocola
                 return null;
             }
             // la pieza 3 con casillas reservadas: SOLO las barras de cada una, con un brillo que corre de izquierda a derecha (una vuelta cada 1,1 s, como la maqueta)
+            // (6-12-2026, la 53, B13) sin objetos de Skia nuevos por cuadro mas que el degradado (que lleva la fase): el pincel, los colores y paradas, y el contorno de
+            // cada barra (el mismo mientras la barra no cambie de sitio) se guardan; y lo que se pinto se apunta (RocolaOsP3Barra) para subir a la tarjeta solo las barras
+            private SKPaint rocolaOsBrilloPincel;
+            private readonly Dictionary<Rectangle, SKPath> rocolaOsBrilloContornos = new Dictionary<Rectangle, SKPath>();
             private void RocolaOsEsperaBrilla(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, int dx, int dy)
             {
                 RepartoBusca r = AseguraReparto(); AseguraFuentes(r.S);
                 float s = r.S;
                 int n = CartasTotales(), primera = resScroll * 2;
                 float fase = (float)((GpuPanel.AhoraMs() % 1100.0) / 1100.0);
-                SKColor oscuro = new SKColor(80, 100, 170, 140), claro = new SKColor(150, 175, 255, 215);
+                if (rocolaOsBrilloPincel == null) rocolaOsBrilloPincel = new SKPaint { IsAntialias = true };
+                if (rocolaOsBrilloContornos.Count > 32) { foreach (SKPath viejo in rocolaOsBrilloContornos.Values) viejo.Dispose(); rocolaOsBrilloContornos.Clear(); }
                 for (int j = 0; j < r.Filas * 2; j++)
                 {
                     int i = primera + j;
@@ -212,18 +218,110 @@ namespace Rocola
                     c.Offset(dx, dy);
                     int tx, tw, yTipo; Rectangle b1, b2;
                     RocolaOsEsperaSitios(c, s, out tx, out tw, out yTipo, out b1, out b2);
-                    foreach (Rectangle b in new Rectangle[] { b1, b2 })
-                    {
-                        float ancho = 2f * b.Width;   // un periodo del degradado (oscuro, claro, oscuro): mide el doble de la barra, como el 200 % de la maqueta
-                        float x0 = b.X - fase * ancho;
-                        using (SKShader deg = SKShader.CreateLinearGradient(new SKPoint(x0, 0), new SKPoint(x0 + ancho, 0), new SKColor[] { oscuro, claro, oscuro }, new float[] { 0f, 0.5f, 1f }, SKShaderTileMode.Repeat))
-                        using (SKPaint pb = new SKPaint { IsAntialias = true, Shader = deg })
-                        using (SKPath bp = ContornoRedondo(b, Math.Max(1, b.Height / 2)))
-                            Pixel.Rellena(g, bp, pb, true, medio, copia);
-                    }
+                    RocolaOsBrillaBarra(g, b1, fase, medio, copia);
+                    RocolaOsBrillaBarra(g, b2, fase, medio, copia);
                 }
             }
+            private void RocolaOsBrillaBarra(SKCanvas g, Rectangle b, float fase, bool medio, bool copia)
+            {
+                RocolaOsBrillaBarraPinta(g, b, fase, medio, copia, rocolaOsBrilloPincel, rocolaOsBrilloContornos);
+                RocolaOsP3Barra(b);
+            }
+
+            // ---------- (6-12-2026, la 53, B13) LO QUE CAMBIA DE LA PIEZA 3 ENTRE UNA IMAGEN Y LA SIGUIENTE ----------
+            // Con casillas reservadas la imagen de la pieza 3 solo lleva las barras (lo demas, transparente). Entre dos imagenes seguidas que son las dos de barras, lo que
+            // cambio cae dentro de las barras de la una y de la otra: la tarjeta sube solo esos rectangulos (Form1.RocolaOsPieza3Cambios, g980) en vez de la imagen
+            // entera. Cada imagen se apunta con el numero de version que va a tener (EnsureUiPieza la numera justo despues de pintarla); cualquier otra cosa (el anillo,
+            // nada que pintar, otra medida, una version que se salto) da null: se sube entera, como antes.
+            internal const int RocolaOsP3Margen = 2;   // (el borde suavizado de cada barra)
+            private List<Rectangle> rocolaOsP3Ahora = new List<Rectangle>(), rocolaOsP3Antes = new List<Rectangle>();
+            private bool rocolaOsP3AhoraBarras, rocolaOsP3AntesBarras;
+            private Size rocolaOsP3AhoraTam, rocolaOsP3AntesTam;
+            internal int RocolaOsP3Ver = int.MinValue, RocolaOsP3VerAntes = int.MinValue;
+            private void RocolaOsP3Empieza()
+            {
+                List<Rectangle> t = rocolaOsP3Antes; rocolaOsP3Antes = rocolaOsP3Ahora; rocolaOsP3Ahora = t; rocolaOsP3Ahora.Clear();
+                rocolaOsP3AntesBarras = rocolaOsP3AhoraBarras; rocolaOsP3AhoraBarras = false;
+                rocolaOsP3AntesTam = rocolaOsP3AhoraTam; rocolaOsP3AhoraTam = Size.Empty;
+                RocolaOsP3VerAntes = RocolaOsP3Ver;
+                Form1 f = RocolaOs.LaRocola;
+                RocolaOsP3Ver = f != null ? f.RocolaOsPiezaVer(3) + 1 : int.MinValue;
+            }
+            private void RocolaOsP3Barra(Rectangle b) { rocolaOsP3Ahora.Add(Rectangle.Inflate(b, RocolaOsP3Margen, RocolaOsP3Margen)); }
+            private void RocolaOsP3Acaba(Size tam) { rocolaOsP3AhoraBarras = true; rocolaOsP3AhoraTam = tam; }
+            // los rectangulos que cambiaron entre la imagen 'desde' y la de ahora ('ver'), o null si no se sabe
+            internal Rectangle[] RocolaOsP3Cambios(int ver, int desde)
+            {
+                if (!Nuevo || !rocolaOsP3AhoraBarras || !rocolaOsP3AntesBarras || RocolaOsP3Ver != ver || RocolaOsP3VerAntes != desde || desde != ver - 1) return null;
+                if (rocolaOsP3AhoraTam != rocolaOsP3AntesTam || rocolaOsP3AhoraTam.IsEmpty) return null;
+                Rectangle todo = new Rectangle(Point.Empty, rocolaOsP3AhoraTam);
+                List<Rectangle> l = new List<Rectangle>(rocolaOsP3Ahora.Count + rocolaOsP3Antes.Count);
+                foreach (Rectangle x in rocolaOsP3Antes) { Rectangle y = Rectangle.Intersect(x, todo); if (!y.IsEmpty && !l.Contains(y)) l.Add(y); }
+                foreach (Rectangle x in rocolaOsP3Ahora) { Rectangle y = Rectangle.Intersect(x, todo); if (!y.IsEmpty && !l.Contains(y)) l.Add(y); }
+                if (l.Count == 0) return null;
+                RocolaOsP3Parciales++;
+                return l.ToArray();
+            }
+            internal static long RocolaOsP3Parciales;   // (las pruebas y la medida) cuantas veces se subieron solo las barras
 #endif
         }
+#if ROCOLA_GPU
+        // UNA BARRA QUE BRILLA de una casilla reservada (la pieza 3): el degradado oscuro-claro-oscuro corrido por la fase, con el pincel y el contorno que se guardan
+        private static readonly SKColor[] rocolaOsBrilloColores = { new SKColor(80, 100, 170, 140), new SKColor(150, 175, 255, 215), new SKColor(80, 100, 170, 140) };
+        private static readonly float[] rocolaOsBrilloParadas = { 0f, 0.5f, 1f };
+        internal static void RocolaOsBrillaBarraPinta(SKCanvas g, Rectangle b, float fase, bool medio, bool copia, SKPaint pincel, Dictionary<Rectangle, SKPath> contornos)
+        {
+            float ancho = 2f * b.Width;   // un periodo del degradado (oscuro, claro, oscuro): mide el doble de la barra, como el 200 % de la maqueta
+            float x0 = b.X - fase * ancho;
+            SKPath bp;
+            if (!contornos.TryGetValue(b, out bp)) { bp = ContornoRedondo(b, Math.Max(1, b.Height / 2)); contornos[b] = bp; }
+            using (SKShader deg = SKShader.CreateLinearGradient(new SKPoint(x0, 0), new SKPoint(x0 + ancho, 0), rocolaOsBrilloColores, rocolaOsBrilloParadas, SKShaderTileMode.Repeat))
+            {
+                pincel.Shader = deg;
+                Pixel.Rellena(g, bp, pincel, true, medio, copia);
+                pincel.Shader = null;
+            }
+        }
+        // la version de una pieza viva (la que tiene ahora; EnsureUiPieza la sube al rehacerla)
+        internal int RocolaOsPiezaVer(int cual) { return cual >= 0 && cual < uiPiezaVer.Length ? uiPiezaVer[cual] : int.MinValue; }
+        // g980 (BuscadorPortadasGpu.cs, CambiosPiezaBuscador): de la pieza 3, con las casillas reservadas, solo los rectangulos de las barras (lo demas no cambio)
+        private Rectangle[] RocolaOsPieza3Cambios(int cual, int desde)
+        {
+            if (cual != 3 || searchOverlay == null || !RocolaOs.Activo) return null;
+            Rectangle[] r = searchOverlay.RocolaOsP3Cambios(uiPiezaVer[cual], desde);
+            if (rocolaOsP3Comprueba) RocolaOsP3Comprueba(r, desde);
+            return r;
+        }
+        // (pruebas: ROCOLA_PRUEBA_P3=1) la imagen de la version anterior (la que tiene la tarjeta) contra la de ahora: todo punto distinto tiene que caer dentro de
+        // los rectangulos que se suben; lo dice la bitacora («[p3] ...») cada 100 subidas por trozos
+        private static readonly bool rocolaOsP3Comprueba = Environment.GetEnvironmentVariable("ROCOLA_PRUEBA_P3") == "1";
+        private byte[] rocolaOsP3Copia; private int rocolaOsP3CopiaVer = int.MinValue, rocolaOsP3CopiaW, rocolaOsP3CopiaH;
+        internal static long RocolaOsP3Comprobadas, RocolaOsP3Fuera, RocolaOsP3Distintos, RocolaOsP3Subidos, RocolaOsP3Enteros;
+        private void RocolaOsP3Comprueba(Rectangle[] r, int desde)
+        {
+            SKBitmap b = uiPieza[3];
+            if (b == null) return;
+            byte[] ahora = b.Bytes;
+            if (r != null && rocolaOsP3Copia != null && rocolaOsP3CopiaVer == desde && rocolaOsP3CopiaW == b.Width && rocolaOsP3CopiaH == b.Height && ahora.Length == rocolaOsP3Copia.Length)
+            {
+                int w = b.Width, h = b.Height; long fuera = 0, distintos = 0;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int i = (y * w + x) * 4;
+                        if (ahora[i] == rocolaOsP3Copia[i] && ahora[i + 1] == rocolaOsP3Copia[i + 1] && ahora[i + 2] == rocolaOsP3Copia[i + 2] && ahora[i + 3] == rocolaOsP3Copia[i + 3]) continue;
+                        distintos++;
+                        bool dentro = false;
+                        foreach (Rectangle q in r) if (q.Contains(x, y)) { dentro = true; break; }
+                        if (!dentro) fuera++;
+                    }
+                RocolaOsP3Comprobadas++; RocolaOsP3Fuera += fuera; RocolaOsP3Distintos += distintos; RocolaOsP3Enteros += (long)w * h;
+                foreach (Rectangle q in r) RocolaOsP3Subidos += (long)q.Width * q.Height;
+                if (RocolaOsP3Comprobadas % 100 == 1 || fuera > 0)
+                    RocolaOs.Apunta("buscador", "[p3] " + RocolaOsP3Comprobadas + " subidas por trozos comprobadas: " + RocolaOsP3Distintos + " puntos cambiaron, " + RocolaOsP3Fuera + " fuera de lo que se subio; se subieron " + RocolaOsP3Subidos + " puntos en vez de " + RocolaOsP3Enteros);
+            }
+            rocolaOsP3Copia = ahora; rocolaOsP3CopiaVer = uiPiezaVer[3]; rocolaOsP3CopiaW = b.Width; rocolaOsP3CopiaH = b.Height;
+        }
+#endif
     }
 }

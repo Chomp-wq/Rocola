@@ -12,6 +12,7 @@
 //      renglon (como XP). Las casillas «BUSCANDO EN SPOTIFY» no cambian.
 // Todo se calcula al hornear la imagen de las tarjetas (nada por cuadro). Ganchos: g900 (hace las letras) y g904 (dibuja el texto de la tarjeta).
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.CompilerServices;
 using Rocola.Nativo;
@@ -40,6 +41,49 @@ namespace Rocola
         internal const float Tipo = 12f, Titulo = 20.5f, Sub = 15f, ArtistaTipo = 14f, ArtistaNombre = 23.5f;
     }
 
+    // (6-12-2026, la 53, B11) EL CORTE EN DOS RENGLONES SIN MEDIR DE MAS. Para cortar se mide el texto hasta cada espacio, uno por uno, hasta el primero que no
+    // cabe (Substring y medida por espacio: cuadratico en el largo del titulo), y eso se repetia en cada hornada de las tarjetas (dos o tres por tecla, con los mismos
+    // titulos). Ahora lo ya cortado se recuerda (por la letra -su objeto: al cambiar la escala son otras y la memoria se vacia-, el modo, el ancho y el texto): cada
+    // titulo se mide una vez. El corte en si es la cuenta de siempre. (Se probo buscar el espacio por mitades: los mismos cortes en 156 000 casos, pero solo un 4 %
+    // menos de medidas y mas lento, porque mide los textos largos; no se quedo.) La orden --prueba-letra-cortes compara con la de antes y cuenta las medidas.
+    internal sealed class RocolaOsCortes
+    {
+        internal struct Corte { internal string L1, Resto; }
+        private readonly Dictionary<(object, int, float, string), Corte> memo = new Dictionary<(object, int, float, string), Corte>();
+        internal const int Tope = 512;
+        internal static long Medidas;   // (las pruebas) cuantas veces se midio un texto para cortar
+        internal bool Busca(object letra, AjusteLetra ajuste, float ancho, string t, out Corte c)
+        {
+            lock (memo) return memo.TryGetValue((letra, (int)ajuste, ancho, t), out c);
+        }
+        internal void Limpia() { lock (memo) memo.Clear(); }
+        internal void Guarda(object letra, AjusteLetra ajuste, float ancho, string t, string l1, string resto)
+        {
+            lock (memo)
+            {
+                if (memo.Count >= Tope) memo.Clear();
+                memo[(letra, (int)ajuste, ancho, t)] = new Corte { L1 = l1, Resto = resto };
+            }
+        }
+        // el primero (l1) es lo que cabe en 'ancho' hasta un espacio (el ultimo espacio hasta el que cabe, mirandolos en orden hasta el primero que no cabe); el resto,
+        // lo demas sin los espacios de delante. Una sola palabra que no cabe: todo en l1. LA CUENTA DE SIEMPRE (la 52), tal cual: lo que se ahorra es no repetirla
+        internal static void DosRenglones(string t, float ancho, Func<string, float> mide, out string l1, out string resto)
+        {
+            l1 = t; resto = "";
+            Medidas++;
+            if (mide(t) <= ancho) return;
+            int mejor = -1;
+            for (int i = 1; i < t.Length; i++)
+            {
+                if (t[i] != ' ') continue;
+                Medidas++;
+                if (mide(t.Substring(0, i)) <= ancho) mejor = i; else break;
+            }
+            if (mejor <= 0) return;
+            l1 = t.Substring(0, mejor); resto = t.Substring(mejor + 1).TrimStart();
+        }
+    }
+
     public partial class Form1
     {
         private partial class SearchOverlay
@@ -52,6 +96,7 @@ namespace Rocola
             {
                 RocolaOsSuelta(ref rocolaOsLTipo); RocolaOsSuelta(ref rocolaOsLTit); RocolaOsSuelta(ref rocolaOsLSub);
                 RocolaOsSuelta(ref rocolaOsLDur); RocolaOsSuelta(ref rocolaOsLArtTipo); RocolaOsSuelta(ref rocolaOsLArtNom);
+                rocolaOsCortes.Limpia();   // (las letras de antes ya no valen: lo cortado con ellas tampoco)
                 if (!RocolaOsBuscadorLetra.Activa) return;
                 rocolaOsLTipo = Letra(RocolaOsBuscadorLetra.Tipo * s, 10f, true, false);
                 rocolaOsLTit = Letra(RocolaOsBuscadorLetra.Titulo * s, 13f, true, false);
@@ -62,19 +107,20 @@ namespace Rocola
             }
             // el texto en hasta dos renglones, por palabras: el primero (l1) es lo que cabe en 'ancho'; el resto (puede ser largo: se corta al dibujar). Una sola palabra que no cabe
             // se queda en un renglon (con puntos suspensivos).
+            // (6-12-2026, la 53, B11) los cortes se recuerdan por letra, modo, ancho y texto (la imagen de las tarjetas se hornea dos o tres veces por tecla con los mismos
+            // titulos) y, si no estan, el corte se busca por mitades entre los espacios (RocolaOsCortes.DosRenglones): LOS MISMOS CORTES que antes (--prueba-letra-cortes)
             private void RocolaOsDosRenglones(AjusteLetra ajuste, string t, Rocola.Nativo.Letra f, float ancho, out string l1, out string resto)
             {
-                l1 = t; resto = "";
-                if (Mide(ajuste, t, f) <= ancho) return;
-                int mejor = -1;
-                for (int i = 1; i < t.Length; i++)
-                {
-                    if (t[i] != ' ') continue;
-                    if (Mide(ajuste, t.Substring(0, i), f) <= ancho) mejor = i; else break;
-                }
-                if (mejor <= 0) return;
-                l1 = t.Substring(0, mejor); resto = t.Substring(mejor + 1).TrimStart();
+                RocolaOsCortes.Corte c;
+                if (rocolaOsCortes.Busca(f, ajuste, ancho, t, out c)) { l1 = c.L1; resto = c.Resto; return; }
+                RocolaOsDosRenglonesMide(ajuste, t, f, ancho, out l1, out resto);
+                rocolaOsCortes.Guarda(f, ajuste, ancho, t, l1, resto);
             }
+            private void RocolaOsDosRenglonesMide(AjusteLetra ajuste, string t, Rocola.Nativo.Letra f, float ancho, out string l1, out string resto)
+            {
+                RocolaOsCortes.DosRenglones(t, ancho, delegate (string x) { return Mide(ajuste, x, f); }, out l1, out resto);
+            }
+            private readonly RocolaOsCortes rocolaOsCortes = new RocolaOsCortes();
             private static bool RocolaOsEsCuenta(string x)
             {
                 return x.EndsWith(" canci\u00f3n") || x.EndsWith(" canciones") || x.EndsWith(" video") || x.EndsWith(" videos");
