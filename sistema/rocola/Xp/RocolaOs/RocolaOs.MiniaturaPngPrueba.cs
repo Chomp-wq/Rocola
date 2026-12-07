@@ -30,6 +30,20 @@ namespace Rocola
                     c1.Dispose(); c2.Dispose();
                 }
             }
+            using (SKBitmap o = new SKBitmap(new SKImageInfo(256, 256, SKColorType.Bgra8888, SKAlphaType.Premul)))
+            {
+                o.Erase(new SKColor(10, 200, 30, 255));
+                for (int pasada = 0; pasada < 2; pasada++)
+                {
+                    long a0 = GC.GetAllocatedBytesForCurrentThread(); var sw = System.Diagnostics.Stopwatch.StartNew();
+                    for (int k = 0; k < 1000; k++) using (SKBitmap c = CopiaMiniaturaGpu(o)) { }
+                    double msXp = sw.Elapsed.TotalMilliseconds; long bXp = GC.GetAllocatedBytesForCurrentThread() - a0;
+                    a0 = GC.GetAllocatedBytesForCurrentThread(); sw.Restart();
+                    for (int k = 0; k < 1000; k++) using (SKBitmap c = RocolaOsCopiaMiniatura(o)) { }
+                    double msNuevo = sw.Elapsed.TotalMilliseconds; long bNuevo = GC.GetAllocatedBytesForCurrentThread() - a0;
+                    if (pasada == 1) Console.WriteLine("      copiar una miniatura de la cache (256x256): la de XP " + (msXp / 1000).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms y " + (bXp / 1000) + " bytes de basura; la nueva " + (msNuevo / 1000).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms y " + (bNuevo / 1000) + " bytes");
+                }
+            }
             int[] lados = { 250, 300, 300, 250 };
             int caso = 0, pixelesDistintos = 0;
             for (int variante = 0; variante < 12; variante++)
