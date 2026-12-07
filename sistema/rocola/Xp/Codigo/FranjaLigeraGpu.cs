@@ -56,7 +56,7 @@ namespace Rocola
                 Rectangle b = Rectangle.Inflate(progress.Bounds, MargenBarra, MargenBarra);
                 z = z.IsEmpty ? b : Rectangle.Union(z, b);
             }
-            if (z.IsEmpty) return Rectangle.Empty;
+            if ((z = RocolaOsCargandoZona(z)).IsEmpty) return Rectangle.Empty;   // ROCOLA OS g982: (XP) if (z.IsEmpty) return Rectangle.Empty; — con «Cargando de Spotify…» saliendo, el anillo que gira se repinta solo en su recuadro (y si sale o se va, la franja entera) (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs)
             z.Offset(0, -top);
             z.Intersect(new Rectangle(0, 0, w, bh));
             return z;

@@ -104,11 +104,24 @@ namespace Rocola
         {
             try { return RocolaOs.LaRocola == null ? 1f : RocolaOs.LaRocola.RocolaOsParedSelAlfaDe(); } catch { return 1f; }
         }
+        // (la 53, B18) se apaga solo una casilla de Spotify de una pared del buscador: en la pared de verdad (cualquier otra letra) es siempre 1, sin pedir la lista
+        // de la letra en cada cuadro (con el catalogo, armar la letra pasa por la pared con sus pedidos); en la del buscador, si la casilla elegida se apaga se
+        // decide una vez por disco elegido y por cuadro solo queda el alfa del fundido
+        private Album rocolaOsSelAlfaDisco; private bool rocolaOsSelAlfaApagable;
+        internal static long RocolaOsSelAlfaDecisiones;   // (las pruebas y la medida)
         private float RocolaOsParedSelAlfaDe()
         {
+            if (!RocolaOsParedSinLetras(currentLetter)) return 1f;   // (RocolaOsParedApagable lo pide: fuera de las paredes del buscador nada se apaga)
             List<Album> lista = CurrentList();
             if (lista == null || selAlbumIndex < 0 || selAlbumIndex >= lista.Count) return 1f;
-            return RocolaOsParedAlfa(lista[selAlbumIndex]);
+            Album a = lista[selAlbumIndex];
+            if (a == null || !ReferenceEquals(a, rocolaOsSelAlfaDisco))
+            {
+                rocolaOsSelAlfaDisco = a;
+                rocolaOsSelAlfaApagable = RocolaOsParedApagable(a);
+                RocolaOsSelAlfaDecisiones++;
+            }
+            return rocolaOsSelAlfaApagable ? RocolaOsSpDisp.Alfa : 1f;
         }
         // g851 (Form1.Biblioteca.cs, MoveInPage): las flechas saltan las casillas tenues de la pared (no se pueden abrir); si no hay otra, se queda
         private int RocolaOsSaltaPared(int local, int cnt, int delta)
@@ -213,6 +226,8 @@ namespace Rocola
             int c = v ? RocolaOsSpotifyCargando.Cuadro(ahora) : -1;
             if (v != rocolaOsCargandoVio || c != rocolaOsCargandoCuadro)
             {
+                // (la 53, B17) si sigue saliendo y solo giro el anillo, la franja se repinta y se sube solo en el recuadro del anillo (g982); si sale o se va, entera
+                if (v && rocolaOsCargandoVio) rocolaOsCargandoSoloGiro = true; else rocolaOsCargandoEntera = true;
                 rocolaOsCargandoVio = v; rocolaOsCargandoCuadro = c;
                 uiBotLastSig = SigNada;        // la franja de abajo se rehace en el siguiente cuadro
                 CambioElPanelDeReposo();       // y el panel del reposo (su firma lleva el cuadro: g857)
@@ -239,6 +254,9 @@ namespace Rocola
         // el anillo (como el de la tarjeta de carga del buscador: una pista tenue y un arco que gira) y «Cargando de Spotify…», con la letra en x y el centro en cy;
         // devuelve donde acaba (para saber si cabe, se mide antes con limite)
         private static void RocolaOsCargandoDibuja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, float x, float cy, int px, float limite, Color tinta)
+        { RocolaOsCargandoDibuja(g, ajuste, copia, medio, x, cy, px, limite, tinta, RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora())); }
+        // (con el cuadro del giro dado: la prueba de la 53 gira el anillo a mano)
+        internal static void RocolaOsCargandoDibuja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, float x, float cy, int px, float limite, Color tinta, int cuadro)
         {
             Rocola.Nativo.Letra f = RocolaOsCargandoFuente(px);
             const string texto = "Cargando de Spotify…";
@@ -246,7 +264,7 @@ namespace Rocola
             if (x + d + gap + w > limite) return;
             float grueso = Math.Max(1.6f, d * 0.14f), rad = (d - grueso) / 2f, cx = x + d / 2f;
             SKRect ov = new SKRect(cx - rad, cy - rad, cx + rad, cy + rad);
-            float giro = RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()) * 45f;
+            float giro = cuadro * 45f;
             using (SKPaint pista = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = grueso, Color = Color.FromArgb(70, tinta).Sk() })
             using (SKPaint arco = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = grueso, StrokeCap = SKStrokeCap.Round, Color = tinta.Sk() })
             {
@@ -266,14 +284,48 @@ namespace Rocola
             if (f == null || !f.RocolaOsCargandoSale || !ReferenceEquals(c, f.pastCred) || f.lblNow == null) return;
             try
             {
-                int baja = f.LetraLejosActiva() ? f.BajaArtistaLejos() : 0;
-                float x = f.FinRenglonArtista() + 16f;
-                int px = Math.Max(11, Math.Min(22, (int)(f.lblNow.Height * 0.62f)));
-                float cy = f.lblNow.Top + baja + f.lblNow.Height / 2f;
-                float limite = f.lblNowTop != null ? f.lblNowTop.Left + f.lblNowTop.Width : f.lblNow.Right + 300f;
+                float x, cy, limite; int px;
+                f.RocolaOsCargandoFranjaSitio(out x, out cy, out px, out limite);
+                f.rocolaOsCargandoAnilloHecho = RocolaOsCargandoAnillo(x, cy, px);
                 RocolaOsCargandoDibuja(g, ajuste, copia, medio, x, cy, px, limite, Color.FromArgb(206, 220, 246));
             }
             catch { }
+        }
+        // donde va en la franja (en coordenadas de la rocola): la x de la letra, el centro, el tamano y hasta donde cabe
+        private void RocolaOsCargandoFranjaSitio(out float x, out float cy, out int px, out float limite)
+        {
+            int baja = LetraLejosActiva() ? BajaArtistaLejos() : 0;
+            x = FinRenglonArtista() + 16f;
+            px = Math.Max(11, Math.Min(22, (int)(lblNow.Height * 0.62f)));
+            cy = lblNow.Top + baja + lblNow.Height / 2f;
+            limite = lblNowTop != null ? lblNowTop.Left + lblNowTop.Width : lblNow.Right + 300f;
+        }
+        // (la 53, B17) EL RECUADRO DEL ANILLO (lo unico que cambia mientras «Cargando de Spotify…» sigue saliendo: su giro), con margen para el borde suavizado
+        internal static Rectangle RocolaOsCargandoAnillo(float x, float cy, int px)
+        {
+            float d = px * 0.95f;   // (el del dibujo: el trazo, sus extremos redondos y el suavizado caben en d)
+            return Rectangle.FromLTRB((int)Math.Floor(x) - 3, (int)Math.Floor(cy - d / 2f) - 3, (int)Math.Ceiling(x + d) + 3, (int)Math.Ceiling(cy + d / 2f) + 3);
+        }
+        private bool rocolaOsCargandoSoloGiro, rocolaOsCargandoEntera;
+        private Rectangle rocolaOsCargandoAnilloHecho = Rectangle.Empty;   // donde se pinto el anillo la ultima vez
+        internal static long RocolaOsCargandoRecuadros;   // (las pruebas y la medida) cuantas veces la franja se repinto solo por el anillo
+        // g982 (FranjaLigeraGpu.cs, ZonaFranja): lo que hay que repintar de la franja (en coordenadas de la rocola; vacio = entera). Lo unico que cambia: si solo giro
+        // el anillo y nada mas (ni el reloj ni la barra), su recuadro (el de antes y el de ahora) en vez de la franja entera. Todo lo demas, lo de la 52 tal cual: si
+        // «Cargando» salio o se fue, o giro en el mismo cuadro en que cambio el reloj o la barra, se repinta lo que repintaba la 52 (la franja entera, o solo el
+        // recuadro del reloj o de la barra: entonces el anillo no se pinta, o se queda pintado o en su giro de antes, hasta la siguiente vez que se rehace: un descuido
+        // de la 52 que se deja como esta para no cambiar nada de lo que se ve; ver el informe de la 53, S)
+        private Rectangle RocolaOsCargandoZona(Rectangle z)
+        {
+            if (rocolaOsCargandoEntera) { rocolaOsCargandoEntera = false; rocolaOsCargandoSoloGiro = false; return z; }
+            if (!rocolaOsCargandoSoloGiro) return z;
+            rocolaOsCargandoSoloGiro = false;
+            if (!z.IsEmpty) return z;
+            if (!RocolaOs.Activo || lblNow == null || rocolaOsCargandoAnilloHecho.IsEmpty || !RocolaOsCargandoSale) return Rectangle.Empty;
+            float x, cy, limite; int px;
+            RocolaOsCargandoFranjaSitio(out x, out cy, out px, out limite);
+            Rectangle r = Rectangle.Union(rocolaOsCargandoAnilloHecho, RocolaOsCargandoAnillo(x, cy, px));
+            RocolaOsCargandoRecuadros++;
+            return r;
         }
         // g856 (EstadoReposoGpu.cs, RenderIdlePanelEn): en el panel «AHORA SUENA», a la derecha del artista y de su pastilla del genero
         private static void RocolaOsCargandoReposo(SKCanvas g, AjusteLetra ajuste, int w, int h, ReposoGrande extra, string artist, Rocola.Nativo.Letra big, Rocola.Nativo.Letra normal, int tx, int tw)
