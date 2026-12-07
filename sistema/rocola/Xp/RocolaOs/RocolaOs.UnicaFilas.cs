@@ -459,6 +459,8 @@ namespace Rocola
         internal sealed class UnicaFilaPieza : UnicaFila
         {
             public int Alto; public Func<int, UnicaPiezaViva> CreaFn;
+            public Func<double> BarraValor;     // (la 55) una barra de avance: el telefono la dibuja con este valor (0 a 1; menos de 0: sin barra)
+            public Func<double[][]> CurvaDatos; // (la 55) una curva del ecualizador: {hz, fijo, tuya (o null), suma}; el telefono la dibuja con esto
             private UnicaPiezaViva viva; private int ancho;
             internal override void Crea(UnicaCtx u, Grupo padre, Color ac)
             {
@@ -517,6 +519,9 @@ namespace Rocola
             public static UnicaFila ConCondicion(UnicaFila fila, Func<bool> oculta) { fila.OcultaFn = oculta; return fila; }
             public static UnicaFila Lista(int filas, Func<List<string[]>> items, Func<int> lee = null, Action<int> pon = null)
             { return new UnicaFilaLista { Nombre = "lista", Filas = filas, Items = items, Lee = lee, Pon = pon }; }
+            // (la 55) lo que el telefono necesita saber de una pieza que dibuja la rocola: una barra de avance o una curva
+            public static UnicaFila Marca(UnicaFila pieza, Func<double> barra, Func<double[][]> curva = null)
+            { UnicaFilaPieza p = pieza as UnicaFilaPieza; if (p != null) { p.BarraValor = barra; p.CurvaDatos = curva; } return pieza; }
             public static UnicaFila Pieza(int alto, Func<int, UnicaPiezaViva> crea, int separacion = 11)
             { return new UnicaFilaPieza { Nombre = "pieza", Alto = alto, CreaFn = crea, Separacion = separacion }; }
         }

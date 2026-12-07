@@ -443,7 +443,7 @@ namespace Rocola
             }
             string clima = unicaVerC >= 0 ? ImagenClimasClave[unicaVerC] : null;
             string r = RocolaOsCielo.VerComo(local, clima);   // (no «desde la hoja»: un boton de la rocola lo quita)
-            if (r.StartsWith("bien", StringComparison.Ordinal)) { unicaVerNota = ""; u.Dlg.Close(); }
+            if (r.StartsWith("bien", StringComparison.Ordinal)) { unicaVerNota = ""; if (u.Dlg != null) u.Dlg.Close(); }
             else unicaVerNota = r;
         }
         private UnicaTarjeta[] UnicaCieloProbar(UnicaCtx u)

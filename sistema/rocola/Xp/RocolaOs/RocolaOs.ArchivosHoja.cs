@@ -162,6 +162,9 @@ namespace Rocola
         // UNA CONFIRMACION como «¿Se ve bien?» de la hoja Pantalla: «No» con el foco (Intro o Escape sin mirar: no) y el boton de si.
         internal bool RocolaOsConfirma(RocolaOsVentanaCtx x, string titulo, string texto, string si, bool verde = false)
         {
+            // (la 55) si lo pide una orden del telefono, la pregunta va EN EL TELEFONO: nada se abre en la pantalla de la rocola (RocolaOs.TelefonoAjustes.cs)
+            Func<string, string, string, bool> deTelefono = telAjConfirma;
+            if (deTelefono != null) return deTelefono(titulo, texto, si);
             bool ok = false;
             using (Hoja q = new Hoja(MarcoXp.Dialogo))
             {

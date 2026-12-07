@@ -6,6 +6,7 @@
 #   escenas: orden (la orden --prueba-telefono y el QR leido con OpenCV si esta)
 #            web (enlazar, pagina, estado, interruptor, volumen, modo noche, zip, llaves en disco)
 #            seguridad (sin llave, llave mala, provisional inventada, 10 fallos y el cierre de la puerta, la ruta no se apunta)
+#            ajustes (la 55, TA: el JSON de los ajustes de Ctrl+F3 en el telefono: recorre todas las secciones y cambia un mando de cada clase, ajustes.py)
 #            foto (la 53, Q6: la foto del estado solo se arma cada segundo si alguien la mira)
 #            caps (capturas de la seccion)
 #   W, DATOS0, CAPTURAS (donde se copian las capturas), PUERTO
@@ -13,7 +14,7 @@ export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_A
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
 set -u
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-orden web seguridad sistema foto caps}"
+escenas="${*:-orden web seguridad sistema ajustes foto caps}"
 W=${W:-/root/rocola-trabajo/obra49-TE/w/telefono}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -175,6 +176,25 @@ EOF
   si "sistema: deja /run/rocola-reinicia-equipo-ya con el motivo (desde el telefono)" bash -c "grep -qF 'desde el teléfono' '$o/run/rocola-reinicia-equipo-ya'"
   si "sistema: la bitacora apunta lo que pidio el telefono por su nombre y el reinicio del equipo" bash -c "grep -qF '«Telefono del dueno»: buscar un sistema nuevo ahora' '$d/rocola_os_bitacora.txt' && grep -qF '«Telefono del dueno»: bajar el sistema nuevo ahora' '$d/rocola_os_bitacora.txt' && grep -qF 'pide reiniciar ahora para instalar el sistema 8' '$d/rocola_os_bitacora.txt' && grep -qF 'REINICIO DEL EQUIPO para instalar el sistema nuevo' '$d/rocola_os_bitacora.txt'"
   si "sistema: se cierra por la via que CONSERVA creditos, cola y lo que suena (TaskManagerClosing), nunca la del boton de poder (WindowsShutDown)" bash -c "grep -qF 'cierre (TaskManagerClosing)' '$d/rocola_os_bitacora.txt' && ! grep -q WindowsShutDown '$d/rocola_os_bitacora.txt' '$o/salida.txt'"
+fi
+
+# ====================================================================================================================================
+# (la 55, encargo TA) LOS AJUSTES DE CTRL+F3 EN EL TELEFONO: ajustes.py (el telefono es Python con urllib) recorre el JSON de todas las secciones, pestanas y hojas y cambia
+# un interruptor, un deslizador, una eleccion y el ecualizador, comprobando rocola_os.txt y rocola_config.txt. La ventana de Ctrl+F3 NO se abre en la rocola.
+if [[ " $escenas " == *" ajustes "* ]]; then
+  echo "== ajustes (la 55: todo Ctrl+F3 en el telefono, armado de las mismas declaraciones)"
+  d=$(datos ajustes); arranca ajustes "$d" 150 "ROCOLA_PULSA=7.0:$F3,9.5:toca:UnicaSeccion:telefono,22.0:toca:UnicaListo"
+  if espera_puerto && espera_prov ajustes; then
+    B=http://127.0.0.1:$PUERTO; P=$(cat "$W/ajustes/prov.txt"); o=$W/ajustes
+    H -X POST "$B/e/$P/enlaza?nombre=Telefono%20de%20ajustes" > "$o/enlaza.json"; K=$(J 'd.get("llave","")' < "$o/enlaza.json")
+    python3 -I "$(dirname "$0")/ajustes.py" "$B/t/$K" "$d" > "$o/ajustes.txt" 2>&1
+    while IFS= read -r l; do
+      case "$l" in OK\ *) si "ajustes: ${l#OK }" true;; NO\ *) si "ajustes: ${l#NO }" false;; *) echo "  $l";; esac
+    done < "$o/ajustes.txt"
+    si "ajustes: la bitacora apunta lo que cambio el telefono por su nombre y sin la llave" bash -c "grep -q 'Telefono de ajustes.*ajuste Sonido' '$d/rocola_os_bitacora.txt' && ! grep -qF '$K' '$d/rocola_os_bitacora.txt'"
+  else echo "MAL   ajustes: la rocola no abrio el puerto o no dio la provisional"; mal=$((mal + 1)); fi
+  kill $PID 2>/dev/null; wait $PID 2>/dev/null
+  si "ajustes: sin FALLO en la bitacora de Rocola OS" bash -c "! grep -q FALLO '$d/rocola_os_bitacora.txt'"
 fi
 
 # ====================================================================================================================================

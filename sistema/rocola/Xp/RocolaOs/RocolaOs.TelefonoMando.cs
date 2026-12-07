@@ -75,6 +75,8 @@ namespace Rocola
             string texto = (n != null ? "Ahora suena una canción" : "No suena nada") + (queue.Count > 0 ? " y hay " + queue.Count.ToString(CultureInfo.InvariantCulture) + " en la fila" : "")
                 + ". Se conservan los créditos (" + credits.ToString(CultureInfo.InvariantCulture) + "), la fila y lo que suena.";
             b.Append("\"reabrir\":{\"posible\":").Append(TelB(noPuede == null)).Append(",\"motivo\":").Append(RocolaOsTelefonoServidor.Q(noPuede ?? "")).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(texto)).Append("},");
+            b.Append(TelMonJson()).Append(',');   // (la 55) la prueba del monitor que esta en marcha, para que el telefono la conteste donde este
+            RocolaOsTelefonoIdeas.Estado(this, b);   // (la 55) lo de TB: agrega «"ideas":{...},»
             RocolaOsTelefonoMas.Estado(b);
             b.Append(",\"version\":").Append(RocolaOsTelefonoServidor.Q(corre ?? ""));
             return b.ToString();
@@ -103,6 +105,9 @@ namespace Rocola
         {
             codigo = 200; mal = null; despues = null;
             string v;
+            // (la 55) los ajustes de Ctrl+F3 en el telefono (RocolaOs.TelefonoAjustes.cs) y las ideas nuevas de TB
+            if (orden == "api/ajustes" || orden.StartsWith("api/ajustes/", StringComparison.Ordinal)) return RocolaOsTelefonoAjustesOrden(nombre, orden, q, out codigo, out mal, out despues);
+            { int cod2; string r2 = RocolaOsTelefonoIdeas.Orden(this, nombre, orden, q, out cod2, out mal, out despues); if (r2 != null || cod2 != 0) { codigo = cod2 == 0 ? 200 : cod2; return r2; } mal = null; despues = null; }
             switch (orden)
             {
                 case "api/spotify":
@@ -234,12 +239,12 @@ namespace Rocola
             }
         }
         // De cualquier hilo: lo hace el hilo de la pantalla y espera su respuesta (4 s). Devuelve la foto nueva del estado o null con el codigo y el motivo.
-        internal static string Ejecuta(string nombre, string orden, Dictionary<string, string> q, out int codigo, out string mal, out Action despues)
+        internal static string Ejecuta(string nombre, string orden, Dictionary<string, string> q, out int codigo, out string mal, out Action despues, bool cuenta = true)
         {
             codigo = 503; mal = "La rocola no contesta."; despues = null;
             Form1 f = RocolaOs.LaRocola;
             if (f == null) return null;
-            if (!Pasa(nombre)) { codigo = 429; mal = "Demasiado rápido. Espera un momento."; return null; }
+            if (cuenta && !Pasa(nombre)) { codigo = 429; mal = "Demasiado rápido. Espera un momento."; return null; }
             string r = null; int cod = 503; string m = "La rocola no contesta."; Action d = null;
             ManualResetEventSlim ev = new ManualResetEventSlim(false);   // (sin «using»: si se acaba la espera, el hilo de la pantalla aun lo puede tocar)
             int estado = 0;   // T6: 0 en la cola, 1 el hilo de la pantalla ya la tomo, 2 se dejo de esperar (si llega tarde, no se hace: un «on=1» viejo no corre despues del 503)
@@ -247,7 +252,7 @@ namespace Rocola
                 bool puesto = RocolaOs.Encarga("telefono:" + orden, delegate
                 {
                     if (Interlocked.CompareExchange(ref estado, 1, 0) != 0) return;
-                    try { r = f.RocolaOsTelefonoOrden(nombre, orden, q, out cod, out m, out d); if (r != null) RocolaOsTelefonoServidor.Refresca(f); }
+                    try { r = f.RocolaOsTelefonoOrden(nombre, orden, q, out cod, out m, out d); if (r != null && cuenta) RocolaOsTelefonoServidor.Refresca(f); }
                     catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "la orden «" + orden + "» del telefono", ex); r = null; cod = 500; m = "Algo falló en la rocola."; }
                     finally { ev.Set(); }
                 });
