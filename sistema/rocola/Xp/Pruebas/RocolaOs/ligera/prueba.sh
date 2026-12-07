@@ -7,7 +7,7 @@
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT)     BASE: el programa de antes (de fabrica /root/rocola-trabajo/ref52-bin)
 #   W: la carpeta de trabajo (de fabrica /root/rocola-trabajo/v53/O-w/ligera); CAPTURAS: donde van las capturas (de fabrica $W/capturas); PY: donde estan brotli y numpy
 #   TAM: la medida de las capturas y del costo (de fabrica 1280x1024); CPUS: los nucleos del costo (de fabrica 0,1: dos, como el A4)
-# partes (de fabrica: igual vidrios costo capturas):
+# partes (de fabrica: igual vidrios costo capturas equipo):
 #   igual    «Alta» y «Media» (y «Baja») con lo de ahora son lo de antes: la cinta de la tarjeta (las llamadas de dibujo de cada cuadro, con la Navidad, la lluvia y la
 #            musica) de PROGRAMA igual a la de BASE; y «Ligera» DISTINTA (el control: si no cambiara, no aligeraria nada)
 #   vidrios  con «Ligera» los cuatro vidrios que desenfocan quedan apagados en rocola_os.txt; con «Alta» siguen como estaban
@@ -17,7 +17,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-igual vidrios costo capturas}"
+partes="${*:-igual vidrios costo capturas equipo}"
 W=${W:-/root/rocola-trabajo/v53/O-w/ligera}; CAPTURAS=${CAPTURAS:-$W/capturas}; PY=${PY:-/root/rocola-trabajo/v53/O-w/cf/py}
 BASE=${BASE:-/root/rocola-trabajo/ref52-bin}; TAM=${TAM:-1280x1024}; CPUS=${CPUS:-0,1}
 LETRAS=${LETRAS:-/root/rocola-trabajo/port/dibujo/letras-xp-falsas}
@@ -106,21 +106,24 @@ if [[ " $partes " == *" vidrios "* ]]; then
 fi
 
 # ---------------------------------------------------------------- costo
-# el tiempo de procesador del programa (utime + stime, en ticks) entre dos instantes
-cpu() { local pid; pid=$(pgrep -P "$(cat "$W/$1/pid")" -f rocola-xp | head -1); [ -n "$pid" ] || pid=$(pgrep -f "rocola-xp.dll" -P "$(cat "$W/$1/pid")" | head -1); awk '{print $14 + $15}' /proc/$pid/stat 2>/dev/null; }
+# con dos nucleos y la tarjeta por procesador (llvmpipe) la rocola gasta TODO el procesador a cualquier calidad (el tiempo de procesador sale igual en las dos: ~98 %), asi que lo
+# que cuesta un cuadro se mide por CUANTOS CUADROS SALEN: la cinta de la tarjeta (ROCOLA_CINTA, de los 100 a los 110 s con musica) cuenta los cuadros, y 10 s entre los cuadros
+# son los milisegundos por cuadro (el costo de pintar cuando no hay otra cosa que hacer: el techo del equipo de pruebas, no el A4)
+cuadros() { PYTHONPATH="$PY" python3 "$XP/Pruebas/RocolaOs/cielo/cinta.py" resume "$1" | python3 -c "import sys,json; print(json.load(sys.stdin)['cuadros'])"; }
 if [[ " $partes " == *" costo "* ]]; then
-  echo "== costo ($TAM, encerrada en los nucleos $CPUS; el tiempo de procesador de 30 s del reposo con musica, de los 90 a los 120 s)"
+  echo "== costo ($TAM, encerrada en los nucleos $CPUS; cuadros que salen en 10 s del reposo con musica, de los 100 a los 110 s)"
   : > "$W/costo.txt"
   for esc in noche navidad; do
+    if [ $esc = noche ]; then f="$NOCHE"; extra=(); else f="$NAVIDAD"; extra=(ROCOLA_CLIMA="$LLUVIA"); fi
     for p in base mio; do
       for q in 0 3; do
         pr=$prog; [ $p = base ] && pr=$BASE
-        if [ $esc = noche ]; then f="$NOCHE"; extra=(); else f="$NAVIDAD"; extra=(ROCOLA_CLIMA="$LLUVIA"); fi
         n="costo-$esc-$p-q$q"
-        corre "$n" "$pr" 130 $q "$MUSICA_PULSOS" ROCOLA_CIELO_FECHA="$f" "${extra[@]}"
-        sleep 90; a=$(cpu "$n"); sleep 30; b=$(cpu "$n"); espera "$n"
-        echo "$esc $p q$q $(( (${b:-0} - ${a:-0}) ))" >> "$W/costo.txt"
-        echo "   $esc, $p, calidad $q: $(( (${b:-0} - ${a:-0}) )) ticks (1/100 s) de procesador en 30 s"
+        corre "$n" "$pr" 118 $q "$MUSICA_PULSOS" ROCOLA_CINTA="$W/$n.cinta" ROCOLA_CINTA_CUADROS=100-110 ROCOLA_CIELO_FECHA="$f" "${extra[@]}"
+        espera "$n"
+        c=$(cuadros "$W/$n.cinta"); [ -n "$c" ] || c=0
+        echo "$esc $p q$q $c" >> "$W/costo.txt"
+        echo "   $esc, $p, calidad $q: $c cuadros en 10 s (unos $(( c > 0 ? 10000 / c : 0 )) ms por cuadro)"
       done
     done
   done
@@ -145,6 +148,24 @@ if [[ " $partes " == *" capturas "* ]]; then
   CPUS=$CPUS_ANTES
   n=$(ls "$CAPTURAS"/*.png 2>/dev/null | wc -l)
   si "las 16 capturas (reposo y buscador; noche y Navidad con lluvia; BASE y PROGRAMA; Alta y Ligera): $n" test $n -ge 16
+fi
+# ---------------------------------------------------------------- equipo: Ctrl+F3 -> Equipo con el renglon que dice la calidad
+if [[ " $partes " == *" equipo "* ]]; then
+  echo "== equipo (Ctrl+F3 -> Equipo, «El monitor» y «La rocola», con la calidad de ahora, Ligera y Media; a 1024x768 y a $TAM; BASE y PROGRAMA) en $CAPTURAS"
+  CPUS_ANTES=$CPUS; CPUS=""
+  for tam in 1024x768 $TAM; do
+    for p in base mio; do
+      pr=$prog; [ $p = base ] && pr=$BASE
+      TAM_ANTES=$TAM; TAM=$tam; lote 2
+      corre "eq-$p-$tam" "$pr" 30 "" "5:17+114,9:toca:UnicaPestana1,12:toca:Unica:Calidad:3,16:toca:UnicaPestana0,20:toca:UnicaPestana1,22:toca:Unica:Calidad:1" ROCOLA_VENTANA_UNICA_VA="equipo" \
+        ROCOLA_CAPTURA="8:$CAPTURAS/equipo-$p-$tam-1-el-monitor.png,11:$CAPTURAS/equipo-$p-$tam-2-la-rocola.png,15:$CAPTURAS/equipo-$p-$tam-3-la-rocola-ligera.png,19:$CAPTURAS/equipo-$p-$tam-4-el-monitor-ligera.png,25:$CAPTURAS/equipo-$p-$tam-5-la-rocola-media.png" ROCOLA_CAPTURA_SALE=1
+      TAM=$TAM_ANTES
+    done
+  done
+  wait
+  CPUS=$CPUS_ANTES
+  n=$(ls "$CAPTURAS"/equipo-*.png 2>/dev/null | wc -l)
+  si "las 20 capturas de Equipo: $n" test $n -ge 20
 fi
 echo; echo "$bien bien, $mal mal"
 [ $mal = 0 ] && echo "TODO BIEN ($bien comprobaciones)"
