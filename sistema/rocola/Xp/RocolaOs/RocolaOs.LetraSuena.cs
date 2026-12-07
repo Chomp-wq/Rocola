@@ -134,7 +134,7 @@ namespace Rocola
                 }
                 string e = Estado();
                 if (e != escrito) { escrito = e; EscribeEstado(e); }
-                despierta.WaitOne(1000);
+                despierta.WaitOne(5000);   // (la 53, Q7: todo lo que cambia el estado llama a despierta.Set(); antes despertaba cada segundo para armarlo y compararlo)
             }
         }
         internal static string Estado()
