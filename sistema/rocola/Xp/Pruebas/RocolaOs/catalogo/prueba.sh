@@ -49,7 +49,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas spbreve}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -359,8 +359,9 @@ PY
     # SPOTIFY QUE CAE Y VUELVE (encargo SV): «tema» da tus «Tema 1..3» y las de Spotify; Soloist pierde la sesion (guion) y la recupera. Con el buscador a la vista:
     # antes (13 s) -> Spotify cae (captura a los 21 s, con su margen de 2 s) -> un clic en una tarjeta de Spotify apagada (22 s) no cobra ni pide -> vuelve (captura a los 37 s)
     apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; ca="${CAPTURAS:-$W}"
-    abre $e "$d" "$BASE,$(escribe 9.5 tema),22:clic:640:290" 40 ROCOLA_OS=1 SOLOIST_FALSO_GUION="13:sinsesion;27:sesion" \
-      ROCOLA_CAPTURA="$(cap 12.5 spcaido-0-antes),$(cap 21 spcaido-1-caido),$(cap 24 spcaido-2-tras-el-clic),$(cap 38 spcaido-3-vuelve)"
+    # (la 53, 7-12-2026) «no disponible» espera unos 10 s: la captura de «caido» es a los 12 s de caer (13 -> 25) y el clic a los 26 s; Soloist vuelve a los 29 s (se enciende a los 2 s)
+    abre $e "$d" "$BASE,$(escribe 9.5 tema),26:clic:880:290" 40 ROCOLA_OS=1 SOLOIST_FALSO_GUION="13:sinsesion;29:sesion" \
+      ROCOLA_CAPTURA="$(cap 12.5 spcaido-0-antes),$(cap 25 spcaido-1-caido),$(cap 28 spcaido-2-tras-el-clic),$(cap 38 spcaido-3-vuelve)"
     espera $e; o="$W/$e"
     R="524 152 478 94"; R2="524 342 478 275"
     si "spcaido: sale con 0" test "$(cat $o/salio)" = 0
@@ -374,14 +375,31 @@ PY
     dk=$(( $(distintos "$ca/spcaido-1-caido.png" "$ca/spcaido-2-tras-el-clic.png" $R 24) + $(distintos "$ca/spcaido-1-caido.png" "$ca/spcaido-2-tras-el-clic.png" $R2 24) ))
     si "spcaido: el clic no movio ni cambio nada de las tarjetas ($dk puntos distintos, bajo 2500: solo el aviso chico)" bash -c "[ $dk -lt 2500 ]"
     si "spcaido: el texto de la bitacora no dice «solo tu música» ni «lo tuyo»" bash -c "! grep -qiE 'solo tu m|lo tuyo' '$d/rocola_os_bitacora.txt'" ;;
+  spbreve)
+    # (la 53, 7-12-2026) SPOTIFY QUE SE VA 5 S Y VUELVE: no se apaga nada. Como «spcaido», pero Soloist pierde la sesion solo 5 s (a los 13 s y vuelve a los 18): las capturas de
+    # antes (12,5 s), con Soloist caido (16 s, a los 3 s de caer) y ya de vuelta (24 s) son IGUALES (ningun aviso ambar, ninguna tarjeta tenue)
+    apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"; ca="${CAPTURAS:-$W}"
+    abre $e "$d" "$BASE,$(escribe 9.5 tema)" 28 ROCOLA_OS=1 SOLOIST_FALSO_GUION="13:sinsesion;18:sesion" \
+      ROCOLA_CAPTURA="$(cap 12.5 spbreve-0-antes),$(cap 16 spbreve-1-caido),$(cap 20.5 spbreve-2-justo-despues),$(cap 26 spbreve-3-vuelve)"
+    espera $e; o="$W/$e"
+    R="524 152 478 94"; R2="524 342 478 275"
+    si "spbreve: sale con 0" test "$(cat $o/salio)" = 0
+    ambar1=$(colores "$ca/spbreve-1-caido.png" 255 226 150 700 34 300 28); ambar2=$(colores "$ca/spbreve-2-justo-despues.png" 255 226 150 700 34 300 28)
+    si "spbreve: ningun aviso ambar mientras Soloist esta caido 3 s ni al volver ($ambar1, $ambar2 puntos)" bash -c "[ $ambar1 -lt 5 ] && [ $ambar2 -lt 5 ]"
+    dc=$(( $(distintos "$ca/spbreve-0-antes.png" "$ca/spbreve-1-caido.png" $R 24) + $(distintos "$ca/spbreve-0-antes.png" "$ca/spbreve-1-caido.png" $R2 24) ))
+    si "spbreve: las tarjetas no cambiaron de brillo con Soloist caido ($dc puntos distintos, bajo 600)" bash -c "[ $dc -lt 600 ]"
+    dv=$(( $(distintos "$ca/spbreve-0-antes.png" "$ca/spbreve-3-vuelve.png" $R 24) + $(distintos "$ca/spbreve-0-antes.png" "$ca/spbreve-3-vuelve.png" $R2 24) ))
+    si "spbreve: al volver todo igual que antes ($dv puntos distintos, bajo 2200)" bash -c "[ $dv -lt 2200 ]"
+    si "spbreve: nada pedido ni cobrado" test "$(pedidos $o)" = 0 ;;
   spdorado)
     # (SV) LA PARED DE UN ARTISTA Y SU DISCO DORADO CON SPOTIFY CAIDO: como «dorado» hasta la pared unida de «otra» (la 1.a casilla es el disco dorado); Soloist pierde la sesion
     # (guion) con la pared a la vista: las casillas de Spotify se apagan en su sitio, sale la pastilla «Spotify no disponible» arriba a la derecha y PONER sobre el disco
     # dorado (apagado) no lo abre ni pide nada
     apifalsa $e; d=$(datos $e encendido); ca="${CAPTURAS:-$W}"
     mkdir -p "$d/musica/Otra Banda/Primer Disco"; ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=150" -ac 2 -ar 44100 -b:a 48k "$d/musica/Otra Banda/Primer Disco/04 Cancion Lejana 2.mp3"
-    abre $e "$d" "$BASE,$(escribe 9.5 otra),$(derechas 12.5 14),15.2:37,16.5:13,28:13" 34 ROCOLA_OS=1 SOLOIST_FALSO_GUION="19:sinsesion" \
-      ROCOLA_CAPTURA="$(cap 18 spdorado-0-pared),$(cap 26 spdorado-1-apagada),$(cap 30 spdorado-2-tras-poner)"
+    # (la 53) con el margen de unos 10 s: Soloist cae a los 19 s, la captura de «apagada» es a los 31 s y PONER a los 32 s
+    abre $e "$d" "$BASE,$(escribe 9.5 otra),$(derechas 12.5 14),15.2:37,16.5:13,32:13" 38 ROCOLA_OS=1 SOLOIST_FALSO_GUION="19:sinsesion" \
+      ROCOLA_CAPTURA="$(cap 18 spdorado-0-pared),$(cap 31 spdorado-1-apagada),$(cap 35 spdorado-2-tras-poner)"
     espera $e; o="$W/$e"
     si "spdorado: sale con 0" test "$(cat $o/salio)" = 0
     pa=$(colores "$ca/spdorado-0-pared.png" 255 226 150 600 55 424 45); pb=$(colores "$ca/spdorado-1-apagada.png" 255 226 150 600 55 424 45)

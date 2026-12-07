@@ -118,6 +118,16 @@ namespace Rocola
             Si("la lluvia con viento del este va inclinada a la derecha", LluviaInclinada(1f));
             int copos = RocolaOsCieloLluvia.Arma(1024, hz, 768f, 0f, 1f, -1f, 10f, 1f, 1f, 0.1);
             Si("nieve: copos (" + copos + " triangulos)", copos > 300);
+            // (la 53, encargo O) con la calidad «Ligera» la mitad de la lluvia y de la nieve; con las demas, la de siempre
+            RocolaOsAuroraSuave.LigeraForzada = 1;
+            int lluviaLig = RocolaOsCieloLluvia.Arma(1024, hz, 768f, 1f, 0f, -1f, 30f, 1f, 1f, 0.1), coposLig = RocolaOsCieloLluvia.Arma(1024, hz, 768f, 0f, 1f, -1f, 10f, 1f, 1f, 0.1);
+            RocolaOsAuroraSuave.LigeraForzada = 0;
+            int lluviaNo = RocolaOsCieloLluvia.Arma(1024, hz, 768f, 1f, 0f, -1f, 30f, 1f, 1f, 0.1), coposNo = RocolaOsCieloLluvia.Arma(1024, hz, 768f, 0f, 1f, -1f, 10f, 1f, 1f, 0.1);
+            RocolaOsAuroraSuave.LigeraForzada = -1;
+            Si("Ligera: la mitad de la lluvia (" + lluviaLig + " triangulos contra " + lluviaNo + ") y de la nieve (" + coposLig + " contra " + coposNo + ")", lluviaLig * 2 >= lluviaNo - 8 && lluviaLig * 2 <= lluviaNo + 8 && coposLig * 2 >= coposNo - 24 && coposLig * 2 <= coposNo + 24 && lluviaLig < lluviaNo && coposLig < coposNo);
+            Si("sin Ligera la lluvia y la nieve son las de siempre (" + lluviaNo + " y " + coposNo + " triangulos: mas de " + trisLluvia / 2 + " y de " + copos / 2 + ")", lluviaNo > trisLluvia * 0.9 && coposNo > copos * 0.9);
+            Si("Ligera: k de las nebulosas a una sola version (0 -> " + RocolaOsNebulosasCuenta.KLigera(0f) + ", 0,5 -> " + RocolaOsNebulosasCuenta.KLigera(0.5f).ToString("0.00", ci) + ", 0,92 -> " + RocolaOsNebulosasCuenta.KLigera(0.92f) + ")",
+                RocolaOsNebulosasCuenta.KLigera(0f) == 0f && RocolaOsNebulosasCuenta.KLigera(0.34f) == 0f && Math.Abs(RocolaOsNebulosasCuenta.KLigera(0.5f) - 0.5f) < 1e-4f && RocolaOsNebulosasCuenta.KLigera(0.66f) == 1f && RocolaOsNebulosasCuenta.KLigera(0.92f) == 1f);
 
             // ---- los relampagos ----
             Si("el tiempo hasta el siguiente relampago: de 6 a 16 s (" + RocolaOsCieloNubesRelampago.Intervalo(0f).ToString("0.0", ci) + " a " + RocolaOsCieloNubesRelampago.Intervalo(1f).ToString("0.0", ci) + ")", RocolaOsCieloNubesRelampago.Intervalo(0f) >= 6.0 && Math.Abs(RocolaOsCieloNubesRelampago.Intervalo(1f) - 16.0) < 1e-9 && RocolaOsCieloNubesRelampago.Intervalo(-5f) >= 6.0 && RocolaOsCieloNubesRelampago.Intervalo(5f) <= 16.0);

@@ -194,6 +194,8 @@ namespace Rocola
             Func<int, string> men = v => v == 0 ? "0" : v > 0 ? "+" + v : "−" + (-v);
             return new[]
             {
+                // (la 53) la calidad que esta puesta, tambien aqui, donde se ve al entrar a Equipo (se cambia en «La rocola»)
+                UnicaTarjeta.Nueva("CALIDAD DE LA IMAGEN", unicaEqVerde, 0, UnicaFilas.TextoGrande(() => f.UnicaCalidadTextoAhora()), UnicaFilas.Texto(() => "Se cambia en la pestaña «La rocola».")),
                 UnicaTarjeta.Nueva("RESOLUCIÓN", unicaEqAzul, 0, res.ToArray()),
                 UnicaTarjeta.Nueva("COLORES DEL MONITOR", unicaEqOro, 1,
                     UnicaFilas.Deslizador("Brillo", "Más oscuro a la izquierda, más claro a la derecha.", RocolaOsAjustesPantalla.BrilloMin, RocolaOsAjustesPantalla.BrilloMax, () => UnicaMonAj().Brillo,
@@ -345,6 +347,13 @@ namespace Rocola
             for (int k = 0; k < unicaPreset.Length; k++) if (unicaPreset[k] == general) return k;
             return -1;
         }
+        // (la 53, decision del dueno del 7-12-2026: el 5-12 la rocola estaba en «Alta» y el creia que en «Ligera») lo que dice el renglon grande de Equipo
+        internal static readonly string[] UnicaCalidadNombres = { "Alta (lo más vistoso)", "Media (equilibrada)", "Baja (más sencilla)", "Ligera (lo más fluido)" };
+        internal string UnicaCalidadTextoAhora()
+        {
+            int k = UnicaCalidadAhora();
+            return k >= 0 && k < UnicaCalidadNombres.Length ? "Ahora: " + UnicaCalidadNombres[k] : "Ahora: a mano (no coincide con ninguna)";
+        }
         // lo de antes de pasar a un preset desde «a la medida»: para que volver a «ninguna» lo devuelva (y la prueba lo deje como estaba)
         private sealed class UnicaCalidadFoto { internal int[] Niv = new int[3]; internal float Estrellas, Aurora; internal bool[] Ahorros; internal bool Espejo; }
         private UnicaCalidadFoto unicaCalidadFoto;
@@ -358,6 +367,7 @@ namespace Rocola
                 nieblasNiv = s.Niv[0]; relevoNiv = s.Niv[1]; fugacesNiv = s.Niv[2]; estrellasDens = s.Estrellas; auroraAmount = s.Aurora; estrellaEspejo = s.Espejo;
                 for (int i = 0; i < s.Ahorros.Length; i++) PonAhorro(i, s.Ahorros[i]);
                 unicaCalidadFoto = null; AplicaEfectosGpu();
+                RocolaOsLigera53.PonVidrios(false);
                 return;
             }
             if (k >= unicaPreset.Length) return;
@@ -368,7 +378,11 @@ namespace Rocola
                 for (int i = 0; i < s.Ahorros.Length; i++) s.Ahorros[i] = LeeAhorro(i);
                 unicaCalidadFoto = s;
             }
+            bool eraLigera = UnicaCalidadAhora() == 3;
             AplicaPresetGrafico(unicaPreset[k]);
+            // (la 53) «Ligera» aligera tambien lo de Rocola OS: apaga los cuatro vidrios que desenfocan (si el dueno los enciende a mano despues, manda el); al salir de
+            // «Ligera» vuelven los que ella apago (RocolaOs.Ligera53.cs)
+            if (k == 3) RocolaOsLigera53.PonVidrios(true); else if (eraLigera) RocolaOsLigera53.PonVidrios(false);
             // (el preset Alto de XP no devolvia el reflejo de la estrella que apagan los otros tres: se volvia a encender con su interruptor de
             // Fondo > Pulido, que ya no existe. Aqui «Alta» lo enciende: si no, una vez en Media ya no habria forma de recuperarlo)
             if (k == 0 && !estrellaEspejo) { estrellaEspejo = true; AplicaEfectosGpu(); }
@@ -390,9 +404,9 @@ namespace Rocola
             return new[]
             {
                 UnicaTarjeta.Nueva("CALIDAD DE LA IMAGEN", unicaEqVerde, 0,
-                    UnicaFilas.Eleccion("Calidad", "Alta: todo. Ligera: casi igual, con menos trabajo para la tarjeta.", new[] { "Alta", "Media", "Baja", "Ligera" },
+                    UnicaFilas.TextoGrande(() => f.UnicaCalidadTextoAhora()),   // (la 53) cual esta puesta, bien a la vista
+                    UnicaFilas.Eleccion("Calidad", null, new[] { "Alta", "Media", "Baja", "Ligera" },
                         () => f.UnicaCalidadAhora(), k => f.UnicaCalidadPon(k), fabrica: 0),
-                    UnicaAviso(() => f.UnicaCalidadAhora() < 0 ? "A la medida." : null, () => false),
                     UnicaFilas.Texto(() => f.UnicaRecomendacion()),
                     UnicaFilas.Botones(UnicaFilas.Boton("Medir este equipo", () => f.UnicaPideMedir(u, false)), UnicaFilas.Boton("Diagnóstico completo", () => f.UnicaPideMedir(u, true))),
                     UnicaAviso(() => string.IsNullOrEmpty(f.diagResumen) ? null : f.diagResumen.Replace('\n', ' '), () => true),   // (el resumen del ultimo diagnostico completo, donde lo ponia Ctrl+F3)

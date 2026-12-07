@@ -252,19 +252,29 @@ namespace Rocola.Pantalla
         }
         private static string Nombre(Modo m) { return m.hdisplay + "x" + m.vdisplay + "@" + m.vrefresh + ((m.flags & 0x10) != 0 ? "i" : ""); }
 
-        // LO AUTOMATICO (lo de siempre, sacado aqui sin cambiarlo para que lo use tambien la pantalla simulada de las pruebas): el preferido
-        // del monitor; a esa resolucion, el refresco mas alto que no sea entrelazado; y sin la resolucion nativa (V30 apagado, lo de XP),
-        // 1024x768 si el monitor la ofrece, la de mas refresco.
+        // LO AUTOMATICO (lo de siempre, sacado aqui para que lo use tambien la pantalla simulada de las pruebas de Rocola OS): el preferido
+        // del monitor; a esa resolucion, 60 Hz si el monitor los da (decision del dueno del 7-12-2026, la 53: antes el refresco mas alto, 75 Hz, que en
+        // el A4 cuesta mas por cuadro) y si no, el refresco mas alto que no sea entrelazado; y sin la resolucion nativa (V30 apagado, lo de XP),
+        // 1024x768 si el monitor la ofrece, con la misma regla de los hercios.
         internal static int ModoAutomatico(ModoPantalla[] m, bool nativa)
         {
             int elegido = 0;
             for (int i = 0; i < m.Length; i++) if (m[i].Preferido) { elegido = i; break; }
             for (int i = 0; i < m.Length; i++)
-                if (m[i].Ancho == m[elegido].Ancho && m[i].Alto == m[elegido].Alto && !m[i].Entrelazado && m[i].Hz > m[elegido].Hz) elegido = i;
+                if (m[i].Ancho == m[elegido].Ancho && m[i].Alto == m[elegido].Alto && !m[i].Entrelazado && MejorHz(m[i], m[elegido])) elegido = i;
             if (!nativa)
                 for (int i = 0, mejor = -1; i < m.Length; i++)
-                    if (m[i].Ancho == 1024 && m[i].Alto == 768 && (mejor < 0 || m[i].Hz > m[mejor].Hz)) { mejor = i; elegido = i; }
+                    if (m[i].Ancho == 1024 && m[i].Alto == 768 && (mejor < 0 || MejorHz(m[i], m[mejor]))) { mejor = i; elegido = i; }
             return elegido;
+        }
+        // ¿es «a» mejor refresco que «b» (los dos de la misma resolucion)? 60 Hz gana a cualquier otro (si b es entrelazado, gana cualquiera que no lo
+        // sea); entre los demas, el mas alto
+        private static bool MejorHz(ModoPantalla a, ModoPantalla b)
+        {
+            if (b.Entrelazado && !a.Entrelazado) return true;
+            if (a.Hz == 60 && b.Hz != 60) return true;
+            if (b.Hz == 60 && a.Hz != 60) return false;
+            return a.Hz > b.Hz;
         }
 
         public ModoPantalla[] Modos { get { return modos == null ? new ModoPantalla[0] : Vista(modos); } }

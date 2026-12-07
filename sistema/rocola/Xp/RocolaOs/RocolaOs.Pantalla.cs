@@ -11,6 +11,8 @@
 //   - al arrancar con un modo guardado se cuenta el arranque (sin_confirmar=N, escrito ANTES de abrir la pantalla); a los 60 s en pie vuelve
 //     a 0. Con 2 arranques seguidos sin llegar a 60 s (el programa se cae con ese modo), el siguiente es lo automatico y el modo queda como
 //     modo_malo=;
+//   - (la 53, 7-12-2026) 60 Hz de fabrica: lo automatico prefiere 60 Hz a la resolucion elegida (Kms.ModoAutomatico) y UNA vez (migrado_60hz=1) un
+//     modo=1280x1024@75 guardado pasa a 1280x1024@60 si el monitor lo da; despues manda el dueno;
 //   - si el controlador no acepta el modo guardado (drmModeSetCrtc), lo automatico al momento (Kms.FalloAlArrancar);
 //   - un modo guardado que este monitor no da: lo automatico (lo guardado se queda, por si vuelve el monitor);
 //   - «rocola-pantalla auto» en la consola de mantenimiento borra lo guardado.
@@ -33,6 +35,7 @@ namespace Rocola
         internal string Modo;            // «1920x1080@60» (o «...i»); null: lo automatico
         internal int Brillo, Contraste = 100, Gamma = 100, Temperatura, Saturacion = 100;
         internal int SinConfirmar;       // arranques con el modo guardado que aun no llegaron a 60 s en pie
+        internal bool Migrado60;         // (la 53) ya se paso UNA vez el 1280x1024@75 guardado a 60 Hz: despues manda el dueno
         internal string ModoMalo;        // el ultimo que no sirvio, y por que (para decirlo en la hoja y en «rocola-pantalla estado»)
         internal readonly List<string> Otras = new List<string>();   // los renglones que no conoce (comentarios, claves de otras versiones), tal cual
         internal bool ColoresDeFabrica { get { return Brillo == 0 && Contraste == 100 && Gamma == 100 && Temperatura == 0 && Saturacion == 100; } }
@@ -60,6 +63,7 @@ namespace Rocola
                     case "temperatura": if (num) a.Temperatura = Acota(n, TemperaturaMin, TemperaturaMax); break;
                     case "saturacion": if (num) a.Saturacion = Acota(n, SaturacionMin, SaturacionMax); break;
                     case "sin_confirmar": if (num) a.SinConfirmar = Math.Max(0, n); break;
+                    case "migrado_60hz": a.Migrado60 = v == "1"; break;
                     case "modo_malo": a.ModoMalo = v.Length > 0 ? v : null; break;
                     default: if (l.Trim().Length > 0) a.Otras.Add(l); break;
                 }
@@ -89,6 +93,7 @@ namespace Rocola
             if (Temperatura != 0) sb.Append("temperatura=").Append(Temperatura.ToString(CultureInfo.InvariantCulture)).Append('\n');
             if (Saturacion != 100) sb.Append("saturacion=").Append(Saturacion.ToString(CultureInfo.InvariantCulture)).Append('\n');
             if (SinConfirmar > 0) sb.Append("sin_confirmar=").Append(SinConfirmar.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            if (Migrado60) sb.Append("migrado_60hz=1\n");
             if (ModoMalo != null) sb.Append("modo_malo=").Append(ModoMalo.Replace('\n', ' ')).Append('\n');
             return sb.ToString();
         }
@@ -151,6 +156,21 @@ namespace Rocola
             Kms.EligeModo = delegate (ModoPantalla[] modos, int auto)
             {
                 pantallaAutomatica = modos[auto].Clave;
+                // (la 53, 7-12-2026) 60 Hz de fabrica: UNA vez, el 1280x1024@75 que el dueno puso a mano pasa a 1280x1024@60 si el monitor lo da
+                // (si no lo da, no hay a donde pasarlo); con la marca puesta, manda el dueno (si vuelve a poner 75 Hz se respeta)
+                if (!a.Migrado60 && pedido == "1280x1024@75")
+                {
+                    a.Migrado60 = true; cambio = true;
+                    {
+                        int j = BuscaModo(modos, "1280x1024@60");
+                        if (j >= 0)
+                        {
+                            pantallaAvisos.Add("el modo guardado 1280x1024@75 pasa a 1280x1024@60 (60 Hz de fabrica en la 53; si quieres 75 Hz vuelve a ponerlos en Ctrl+F3 -> Equipo -> El monitor)");
+                            pedido = j == auto ? null : "1280x1024@60"; a.Modo = pedido;
+                        }
+                        else pantallaAvisos.Add("el modo guardado 1280x1024@75 se queda: este monitor no da 1280x1024@60");
+                    }
+                }
                 if (pedido == null) return auto;
                 int i = BuscaModo(modos, pedido);
                 if (i < 0) { pantallaAvisos.Add("el modo guardado " + pedido + " no lo da este monitor: lo automatico (" + modos[auto].Clave + "); lo guardado se queda"); return auto; }
@@ -294,6 +314,7 @@ namespace Rocola
         {
             RocolaOsAjustesPantalla a = pantalla ?? (pantalla = new RocolaOsAjustesPantalla());
             a.Modo = clave == pantallaAutomatica ? null : clave;
+            a.Migrado60 = true;   // (la 53) lo que el dueno guarda desde la ventana lo decidio el: ya no se pasa de 75 a 60 Hz
             a.SinConfirmar = 0; pantallaConModoGuardado = false;
             GuardaPantalla();
             Apunta(NombrePantalla, "guardado: " + (a.Modo ?? "lo automatico"));
