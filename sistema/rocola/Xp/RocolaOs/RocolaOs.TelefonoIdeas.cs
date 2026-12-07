@@ -759,7 +759,7 @@ namespace Rocola
             {
                 NetworkStream ns = cuerpo as NetworkStream; if (ns != null) ns.ReadTimeout = 20000;
                 RocolaOsMusicaUsb.Caminante cam = new RocolaOsMusicaUsb.Caminante(dir0, true);
-                string rel = RocolaOsMusicaUsb.Sanea(artista) + "/" + RocolaOsMusicaUsb.Sanea(disco), err;
+                string rel = SinPunto(RocolaOsMusicaUsb.Sanea(artista)) + "/" + SinPunto(RocolaOsMusicaUsb.Sanea(disco)), err;
                 string dir = cam.Carpeta(rel, out err);
                 if (dir == null) return Error(500, err ?? "No se pudo crear la carpeta.", cuerpo, largo, inicial);
                 RocolaOsMusicaListado lista = cam.De(dir);
@@ -814,6 +814,8 @@ namespace Rocola
             }
             finally { Volatile.Write(ref subiendo, 0); }
         }
+        // una carpeta que empieza por punto seria oculta (y «..» no puede salir de Sanea, pero por si acaso): se le pone un guion bajo
+        private static string SinPunto(string n) { return n.StartsWith(".", StringComparison.Ordinal) ? "_" + n : n; }
         private static void ResumeSub(string t) { subUltimo = t; subUltimoMs = Environment.TickCount64; }
         // un error ANTES de empezar a escribir: el cuerpo se tira (hasta un tope) para que el telefono reciba la respuesta
         private static RocolaOsIdeasRespuesta Error(int codigo, string mensaje, Stream cuerpo, long largo, byte[] inicial)
@@ -998,14 +1000,14 @@ namespace Rocola
                 }
             }
         }
-        // la ultima foto si es fresca (menos de 20 s)
-        internal static byte[] Foto() { lock (cj) { return jpg != null && Environment.TickCount64 - fotoMs < 20000 ? jpg : null; } }
+        // la ultima foto si es fresca (menos de 12 s)
+        internal static byte[] Foto() { lock (cj) { return jpg != null && Environment.TickCount64 - fotoMs < 12000 ? jpg : null; } }
         internal static void Limpia() { lock (cj) jpg = null; pedida = false; }
         internal static void Json(StringBuilder s, bool libre)
         {
             long edad; bool hay; lock (cj) { hay = jpg != null; edad = hay ? Environment.TickCount64 - fotoMs : -1; }
             bool mira = Environment.TickCount64 - Interlocked.Read(ref mirada) <= MiranMs;
-            s.Append("\"pantalla\":{\"libre\":").Append(libre ? "true" : "false").Append(",\"hay\":").Append(hay && edad < 20000 ? "true" : "false").Append(",\"edad\":").Append(edad < 0 ? -1 : edad)
+            s.Append("\"pantalla\":{\"libre\":").Append(libre ? "true" : "false").Append(",\"hay\":").Append(hay && edad < 12000 ? "true" : "false").Append(",\"edad\":").Append(edad < 0 ? -1 : edad).Append(",\"tomadas\":").Append(Interlocked.Read(ref Tomadas))
                 .Append(",\"motivo\":").Append(RocolaOsTelefonoServidor.Q(libre ? "" : "Solo se ve cuando la rocola está libre: sin música, sin fila, sin créditos y sin botones tocados hace unos minutos."))
                 .Append(",\"mira\":").Append(mira ? "true" : "false").Append('}');
         }

@@ -306,7 +306,7 @@ if [[ " $escenas " == *" foto "* ]]; then
     for i in $(seq 1 28); do sleep 0.5; curl -s -o /dev/null --max-time 20 "$T/api/pantalla.jpg"; done
     estado > "$W/foto/mirando.json"
     si "foto: sigue habiendo foto fresca mientras se mira (edad menos de 5 s)" bash -c "python3 -c \"import json;p=json.load(open('$W/foto/mirando.json'))['ideas']['pantalla'];assert p['hay'] and 0<=p['edad']<5000 and p['mira'],p\""
-    si "foto: el registro de la rocola cuenta pocas lecturas de pantalla (una cada 3 s: de 4 a 8 en unos 25 s, no una por cuadro)" bash -c "n=\$(grep -c 'foto-pantalla' '$d/rocola_os_bitacora.txt' 2>/dev/null); true"
+    si "foto: se leyo la pantalla pocas veces (una cada 3 s: de 3 a 12 en unos 30 s mirando, no una por cuadro): $(J 'd["ideas"]["pantalla"]["tomadas"]' < "$W/foto/mirando.json")" bash -c "python3 -c \"import json;p=json.load(open('$W/foto/mirando.json'))['ideas']['pantalla'];assert 3<=p['tomadas']<=12,p\""
     # se deja de mirar: a los 8 s ya no se piden fotos y la foto vieja se retira a los 20 s
     sleep 24; c=$(codigo "$T/api/pantalla.jpg")
     si "foto: dejado de mirar 24 s, la foto vieja ya no se sirve (204)" test "$c" = 204
@@ -330,31 +330,26 @@ if [[ " $escenas " == *" recorrido "* ]]; then
     sleep 4; o="$W/recorrido"
     H -X POST "$T/api/recorrido/suena?lado=izq" > "$o/r1.json"; sleep 1.5; estado > "$o/e1.json"
     si "recorrido: con la rocola callada suena el ruido por la izquierda y el estado lo dice" bash -c "python3 -c \"import json;r=json.load(open('$o/e1.json'))['ideas']['recorrido'];assert r['suena'] and r['lado']=='izq' and r['restan']>0,r\""
-    sleep 4; orden "api/recorrido/para" > /dev/null; sleep 1; estado > "$o/e2.json"
+    sleep 4; orden "api/recorrido/para" > /dev/null; sleep 1.5; n1=$(stat -c %s "$o/sonado.raw"); estado > "$o/e2.json"
     si "recorrido: «Parar» lo corta" bash -c "python3 -c \"import json;assert not json.load(open('$o/e2.json'))['ideas']['recorrido']['suena']\""
     H -X POST "$T/api/recorrido/suena?lado=der" > /dev/null; sleep 32; estado > "$o/e3.json"
     si "recorrido: el ruido se corta SOLO a los 30 s" bash -c "python3 -c \"import json;assert not json.load(open('$o/e3.json'))['ideas']['recorrido']['suena']\""
-    python3 - "$o/sonado.raw" <<'EOF' > "$o/lados.txt"
-import sys,struct
-b=open(sys.argv[1],'rb').read()
-n=len(b)//4*4
-import array
-a=array.array('i'); a.frombytes(b[:n]) if False else None
-# la tarjeta es de 32 bits o de 16: se mira cual de los dos da dos canales de silencio y de ruido
-for ancho,tc in ((2,'h'),(4,'i')):
-    a=array.array(tc); k=len(b)//(ancho*2)*(ancho*2); a.frombytes(b[:k])
-    if sys.byteorder!='little': a.byteswap()
+    python3 - "$o/sonado.raw" "$n1" <<'EOF' > "$o/lados.txt"
+import sys,array
+b=open(sys.argv[1],'rb').read(); n1=int(sys.argv[2])//8*8
+def lados(x):
+    k=len(x)//8*8; a=array.array('i'); a.frombytes(x[:k])   # 32 bits, estereo (fmt=10 de la tarjeta con reloj)
     L=a[0::2]; R=a[1::2]
-    eL=sum(x*x for x in L[::7])/max(1,len(L[::7])); eR=sum(x*x for x in R[::7])/max(1,len(R[::7]))
-    print(ancho*8,'bits','izq=%.3g'%eL,'der=%.3g'%eR)
+    return sum(v*v for v in L[::5])/max(1,len(L[::5])), sum(v*v for v in R[::5])/max(1,len(R[::5]))
+l1,r1=lados(b[:n1]); l2,r2=lados(b[n1:])
+print('izq: izq=%.3g der=%.3g'%(l1,r1)); print('der: izq=%.3g der=%.3g'%(l2,r2))
 EOF
-    echo "  (energia por lado en lo que sono: $(tr '\n' ' ' < "$o/lados.txt"))"
-    si "recorrido: el ruido salio por un solo lado a la vez (en una tanda, un lado tiene 10 veces mas energia que el otro)" bash -c "python3 -c \"
-import re
-for l in open('$o/lados.txt'):
-    m=re.findall(r'=([0-9.e+]+)',l); a,b=float(m[0]),float(m[1])
-    if min(a,b)*10<max(a,b) or max(a,b)>0: pass
-print('ok')\""
+    echo "  (energia por lado: $(tr '\n' ' ' < "$o/lados.txt"))"
+    si "recorrido: el ruido por la izquierda sale SOLO por la izquierda (10 veces mas energia) y el de la derecha SOLO por la derecha" python3 - "$o/lados.txt" <<'EOF'
+import re,sys
+l=open(sys.argv[1]).read().split('\n'); f=lambda t:[float(x) for x in re.findall(r'=([0-9.e+-]+)',t)]
+a=f(l[0]); b=f(l[1]); assert a[0]>a[1]*10 and b[1]>b[0]*10 and a[0]>0 and b[1]>0,(a,b)
+EOF
     orden "api/recorrido/guarda?z=Mesa%20de%20billar%201~bien%7CLa%20barra~bajo%7CEl%20ba%C3%B1o~fuerte%7CRara~nada" > "$o/g.json"; estado > "$o/e4.json"
     si "recorrido: guardar apunta cada zona con fecha y hora y su nota en rocola_bocinas_recorrido.txt (la nota rara se ignora)" bash -c "[ \$(grep -cE '^20[0-9]{2}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}	' '$d/rocola_bocinas_recorrido.txt') = 3 ] && grep -q 'La barra	bajo' '$d/rocola_bocinas_recorrido.txt' && ! grep -q Rara '$d/rocola_bocinas_recorrido.txt'"
     si "recorrido: el estado trae el ultimo recorrido con sus zonas" bash -c "python3 -c \"import json;u=json.load(open('$o/e4.json'))['ideas']['recorrido']['ultimos'];assert u and len(u[0]['zonas'])==3,u\""

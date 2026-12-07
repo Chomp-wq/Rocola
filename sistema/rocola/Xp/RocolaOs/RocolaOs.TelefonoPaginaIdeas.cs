@@ -60,7 +60,8 @@ function dice(m){var a=G('aviso');if(a){a.style.display='block';a.textContent=m;
 function ideasMando(ruta,q){return mando(ruta,q).then(function(j){if(j&&j.error)dice(j.error);return j})}
 var DE={cliente:'pedida por un cliente',spotify:'de Spotify',casa:'puesta por la casa'};
 function chip(de){return '<span class="idc'+(de=='casa'?' c':de=='spotify'?' s':'')+'">'+esc(DE[de]||DE.cliente)+'</span>'}
-function port(cv,g){return cv?'<img class="idp'+(g?' g':'')+'" alt="" src="'+IB+'api/portada?id='+encodeURIComponent(cv)+'" onerror="this.removeAttribute(\'src\')">':'<div class="idp'+(g?' g':'')+'"></div>'}
+function port(cv,g){if(!cv)return '<div class="idp'+(g?' g':'')+'"></div>';var u=IB+'api/portada?id='+encodeURIComponent(cv);return '<img class="idp'+(g?' g':'')+'" alt="" data-s="'+u+'" src="'+u+'" onerror="ideasRe(this)">'}
+window.ideasRe=function(im){var n=+im.getAttribute('data-n')||0;im.removeAttribute('src');if(n>=3)return;im.setAttribute('data-n',n+1);setTimeout(function(){im.src=im.getAttribute('data-s')+'&r='+(n+1)},4000)};
 /* ---- 1. los avisos en rojo ---- */
 function avisos(){var A=I.avisos||[];if(!cambio('av',A))return;var h='';for(var i=0;i<A.length;i++)h+='<div class="avr"><b>'+esc(A[i].t)+'</b><div>'+esc(A[i].d)+'</div><div class="q">'+esc(A[i].q)+'</div></div>';G('idAvisos').innerHTML=h}
 /* ---- 2. la fila ---- */
