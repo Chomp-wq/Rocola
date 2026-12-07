@@ -41,8 +41,8 @@ namespace Rocola
                 Nombre = Funcion,
                 Que = "sugerencias y correccion debajo del teclado del buscador, «¿quisiste decir?», lo mas pedido de la semana y el subrayado por palabra (rediseno del 1-12-2026)",
                 DeFabrica = true,
-                AlCerrar = (f, razon) => Apunta(),
-                Latido = f => f.RocolaOsSugSuelta(),   // (2-12-2026) la imagen quieta guardada se suelta con el buscador cerrado
+                AlCerrar = (f, razon) => { Apunta(); RocolaOsCartasFirma.Apunta(); },   // (53) y lo de las tarjetas del buscador y lo demas de la 53 (RocolaOs.BuscadorCartasFirma.cs)
+                Latido = f => { f.RocolaOsSugSuelta(); f.RocolaOsCartasSuelta(); },   // (2-12-2026) la imagen quieta guardada se suelta con el buscador cerrado; (53) y la memoria de imagenes de las tarjetas
             });
         }
         // LO QUE CUESTA (se apunta en la bitacora al cerrar): cuantas veces y cuanto tardo, de media y lo peor, cada cosa

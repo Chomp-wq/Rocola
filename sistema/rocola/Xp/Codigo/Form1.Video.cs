@@ -1383,7 +1383,7 @@ namespace Rocola
                 // salia como un rectangulo rosa VACIO. Con el desplazamiento por delante cae donde debe en
                 // los dos sitios.
                 if (searchOverlay.Nuevo && cual == SearchOverlay.PiezaCartas)
-                    uiCartasCambios = searchOverlay.PintaCartasConCambios(g, suave, ajuste, copia, filtro, medio, -donde.X, -donde.Y, uiPiezaSig[cual] == SigNada);   // EN LINUX: la traducida (BuscadorPortadasGpu.cs) con el lienzo y su estado
+                    uiCartasCambios = RocolaOsPintaCartas(g, suave, ajuste, copia, filtro, medio, -donde.X, -donde.Y, uiPiezaSig[cual] == SigNada);   // ROCOLA OS g960: (XP) uiCartasCambios = searchOverlay.PintaCartasConCambios(g, suave, ajuste, copia, filtro, medio, -donde.X, -donde.Y, uiPiezaSig[cual] == SigNada);   // EN LINUX: la traducida (BuscadorPortadasGpu.cs) con el lienzo y su estado — la imagen de las tarjetas repinta y sube solo las casillas cuya firma cambio, con los mismos bytes (RocolaOs/RocolaOs.BuscadorCartasFirma.cs; sin ROCOLA_OS, PintaCartasConCambios tal cual)
                 else
                 {
                     g.Clear(Color.Transparent.Sk());   // EN LINUX: Graphics.Clear
