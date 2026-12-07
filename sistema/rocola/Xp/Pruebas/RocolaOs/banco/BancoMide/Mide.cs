@@ -181,7 +181,7 @@ namespace Rocola
         private void BmEmpieza()
         {
             bmFoto = DiagInstantanea.Toma(GpuPanel.AhoraMs());
-            bmAllocUi = GC.GetAllocatedBytesForCurrentThread(); bmAllocTodo = GC.GetTotalAllocatedBytes(false);
+            bmAllocUi = GC.GetAllocatedBytesForCurrentThread(); bmAllocTodo = GC.GetTotalAllocatedBytes(true);
             bmGcPausa = (long)GC.GetTotalPauseDuration().TotalMilliseconds; bmGcMax = 0;
             bmHilos0 = BmTicks(null); bmIo0 = BmIo(); BmApi(out bmApi0, out bm4290); bmGl = Rocola.Pantalla.Banco.Foto(); bmT0Ms = PantallaRocola.AhoraMs;
             if (bmEnchufada) bmCap.Empieza(GpuPanel.AhoraMs(), 1000.0 / 60.0);
@@ -192,7 +192,7 @@ namespace Rocola
             if (bmNombre == null || bmFoto == null) return;
             double durS = (PantallaRocola.AhoraMs - bmT0Ms) / 1000.0; if (durS <= 0) durS = 1;
             DiagInstantanea b = DiagInstantanea.Toma(GpuPanel.AhoraMs());
-            long ui = GC.GetAllocatedBytesForCurrentThread() - bmAllocUi, todo = GC.GetTotalAllocatedBytes(false) - bmAllocTodo;
+            long ui = GC.GetAllocatedBytesForCurrentThread() - bmAllocUi, todo = GC.GetTotalAllocatedBytes(true) - bmAllocTodo;
             long pausa = (long)GC.GetTotalPauseDuration().TotalMilliseconds - bmGcPausa;
             DiagResultado r = new DiagResultado();
             if (bmEnchufada) bmCap.Cierra(GpuPanel.AhoraMs(), r);

@@ -11,7 +11,7 @@
 #   MUESTRA: nada que ver con memoria/prueba.sh: aqui la medida va DENTRO de la rocola (Mide.cs) y escribe un renglon por tramo.
 #   EXTRA_OS   renglones de mas para rocola_os.txt (con \n). De fabrica lo que el bar tenia el 5-12-2026: agudos, tono parejo, nivel -24, luna_camino
 #   LLVMPIPE_CPUS  si se pone (p. ej. 0,1) los hilos de llvmpipe (lo que en el bar hace la tarjeta) van a esos nucleos y no a los de la rocola
-#   GUARDA=1   no borra lo grande de la sesion
+#   GUARDA=1   no borra lo grande de la sesion      CAPTURA="SEG:archivo.png,..."  capturas de pantalla a esos segundos (para ver que hace cada tramo)
 # Las sesiones quedan en $T/banco/NOMBRE: mide.tsv, carga.txt (la carga de la maquina al empezar y al acabar), salida.txt, rocola_error.txt,
 # rocola_os_bitacora.txt, tramos.txt y resumen.txt.
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
@@ -48,7 +48,7 @@ prepara() {
 
 # ---------------------------------------------------------------- una sesion
 sesion() {   # PROGRAMA NOMBRE ESCENARIO
-  local prog="$1" nombre="$2" esc="$3"
+  local prog="$1" nombre="$2" esc="$3" i t p
   prepara "$prog" || return 1
   local RX=($(progx "$prog")) o="$T/banco/$nombre" API="$T/api-falsa" FALSO="$T/falso" AL="$T/alsa"
   rm -rf "$o"; mkdir -p "$o/run" "$o/soloist"
@@ -76,7 +76,7 @@ sesion() {   # PROGRAMA NOMBRE ESCENARIO
   echo "carga al empezar $(cut -d' ' -f1-3 /proc/loadavg)" > "$o/carga.txt"
   ( cd "$d" && exec taskset -c "$CPUS" env ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf \
       ROCOLA_PANTALLA=fuera:$RES ROCOLA_PULSA="$PULSA" ROCOLA_CAPTURA_SALE=0 TZ=America/Mexico_City ROCOLA_OS=1 LP_NUM_THREADS=2 \
-      ROCOLA_CIELO_FECHA="$fecha" ${clima:+ROCOLA_CLIMA="$clima"} ROCOLA_MIDE_GENERAL="$o/mide.tsv" ROCOLA_MIDE_TRAMOS="$TRAMOS" ROCOLA_BANCO_PETICIONES="$o/api/peticiones.txt" \
+      ROCOLA_CIELO_FECHA="$fecha" ${clima:+ROCOLA_CLIMA="$clima"} ${CAPTURA:+ROCOLA_CAPTURA="$CAPTURA"} ROCOLA_MIDE_GENERAL="$o/mide.tsv" ROCOLA_MIDE_TRAMOS="$TRAMOS" ROCOLA_BANCO_PETICIONES="$o/api/peticiones.txt" \
       ROCOLA_SPOTIFY_API="http://127.0.0.1:$P/v1" ROCOLA_SPOTIFY_CUENTAS="http://127.0.0.1:$P" \
       ROCOLA_CATALOGO_URL="http://127.0.0.1:$P/catalogo" ROCOLA_PORTADAS_CATALOGO="http://127.0.0.1:$P" ROCOLA_CATALOGO_ESPERA_S=0 \
       ROCOLA_IA_DATOS="$dk/ia-xp" ROCOLA_SOLOIST_DATOS="$o/soloist" ROCOLA_SOLOIST_BIN="$SX/vigilante-falso.sh" SOLOIST_FALSO_BIN="$FALSO" \
@@ -108,8 +108,8 @@ case "$caso" in
     shift; a="${1:?uso: serie A=PROG_A B=PROG_B}"; b="${2:?uso: serie A=PROG_A B=PROG_B}"; na="${a%%=*}"; pa="${a#*=}"; nb="${b%%=*}"; pb="${b#*=}"
     prepara "$pa" || exit 1
     for esc in $ESCENARIOS; do
-      for i in $(seq 1 "$REPITE"); do
-        sesion "$pa" "$na-$esc-$i" "$esc"; sesion "$pb" "$nb-$esc-$i" "$esc"
+      for vuelta in $(seq 1 "$REPITE"); do
+        sesion "$pa" "$na-$esc-$vuelta" "$esc"; sesion "$pb" "$nb-$esc-$vuelta" "$esc"
       done
       python3 "$G/tabla.py" compara "$T/banco" "$na-$esc" "$nb-$esc"
     done; exit 0 ;;

@@ -80,10 +80,10 @@ if esc == "noche":
     pon(t, "27+38"); t = max(t + 1.5, fin)   # (REGRESAR con nada escrito no lo cierra: ROJO+ARRIBA lo cierra)
     tramo(t, "spotify")
     pon(t, "27+38"); t += 1.5
-    t = escribe(t, "otra") + 1.8           # el artista de la API falsa
-    t = veces(t, 4, "39", 0.3) + 0.4; pon(t, "37"); t += 1.2   # (como la escena «dorado» de catalogo: las tarjetas y su pared unida)
-    pon(t, "13"); t += 3.0                 # la pared unida del artista: la 1.a casilla es el disco dorado
-    pon(t, "13"); t += 2.0                 # el disco dorado abierto
+    t = escribe(t, "otra") + 3.5           # el artista de la API falsa (Spotify contesta 1,2 s despues de la ultima letra)
+    t = veces(t, 12, "39", 0.15) + 0.6     # DERECHA hasta las tarjetas (como pulsa.py): la 1.a es el ARTISTA
+    pon(t, "13"); t += 4.0                 # su pared unida: la 1.a casilla es el disco dorado
+    pon(t, "13"); t += 3.0                 # el disco dorado abierto
     fin = t + L - 12
     i = 0
     while t < fin:

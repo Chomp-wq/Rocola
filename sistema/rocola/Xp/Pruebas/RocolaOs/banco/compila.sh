@@ -26,7 +26,11 @@ if [ "$Q" != aot ]; then
   rm -rf "$T/bin/$E-jit"; dotnet build RocolaXp.csproj -c Release -nologo -v q -p:RocolaPerfil=a4 -p:RocolaCommit=$com -o "$T/bin/$E-jit" 2>&1 | grep -E ' error |rror\(s\)|arning\(s\)'
 fi
 if [ "$Q" != jit ]; then
-  rm -rf "$T/bin/$E-aot"; dotnet publish RocolaXp.csproj -c Release -r linux-x64 -nologo -v q -p:RocolaPerfil=a4 -p:RocolaCommit=$com -o "$T/bin/$E-aot" 2>&1 | grep -E ' error |rror\(s\)|arning|IL[0-9]'
+  for intento in 1 2; do   # (una vez fallo con un obj sin crear: se vuelve a intentar con obj limpio)
+    rm -rf "$T/bin/$E-aot" obj; dotnet publish RocolaXp.csproj -c Release -r linux-x64 -nologo -v q -p:RocolaPerfil=a4 -p:RocolaCommit=$com -o "$T/bin/$E-aot" 2>&1 | grep -E 'error|rror\(s\)|arning|IL[0-9]'
+    [ -f "$T/bin/$E-aot/rocola-xp" ] && break
+  done
+  [ -f "$T/bin/$E-aot/rocola-xp" ] || { echo "NO SE COMPILO $E (aot)"; exit 1; }
   rm -f "$T/bin/$E-aot"/*.dbg
 fi
 ls -la "$T/bin/$E-aot/rocola-xp" "$T/bin/$E-jit/rocola-xp.dll" 2>&1 | grep -v "No such"
