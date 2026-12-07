@@ -91,3 +91,55 @@ boton (/etc/acpi/PWRF/00000080) no acaba. Por eso, aunque A y B quiten la causa:
 Como siempre: un medidor (la escena del bar fuera de pantalla, 2 nucleos, la 50 contra la 52 y una sesion larga), programadores en
 ramas aparte, el orquestador revisa, junta y prueba (las 26 huellas del sonido, las 3 del cielo, `--prueba-unica`, las baterias del
 buscador, catalogo, pared y sugerencias, NativeAOT) y se publica como la 53 cuando el dueno lo pida.
+
+## Lo que se hizo (7-12-2026) y lo que va en la 54
+
+El dueno, el 7-12-2026: «Sube ya una actualización con todo lo que esta terminando, en la siguiente entra todo lo demás». La 53 sale con
+A, B y C (los encargos G, T, S, R y M) y con los arreglos de la revision de fallos y mejoras (encargos C, D, V e I). Cada encargo, su
+informe en /root/rocola-trabajo/v53/INFORME-*.md (fuera del repositorio); los hallazgos de los revisores, en /root/rocola-trabajo/v53/revision/.
+
+LO QUE CRECIA (encargo M, medido con `Pruebas/RocolaOs/memoria/prueba.sh`: la rocola entera en NativeAOT, 2 nucleos, 1280x1024, la
+biblioteca del tamano de la del bar, el catalogo con 500 paginas y un cliente que exige mucho): no era .NET (su monton vivo, 335-350 MB en
+la 52 y en la 53) sino LA MEMORIA DE C, por dos cosas: (1) UNA FUGA en la pared: con la tarjeta dibujando, cada portada que llegaba horneaba
+su casilla por procesador (190 KB) y nadie la soltaba (unos 13 MB por minuto hojeando; gancho g921, y despues D/P2 con g1030: ni se
+hornea); (2) glibc con 16 arenas se quedaba hasta 906 MB libres sin devolver (el lanzador: MALLOC_ARENA_MAX=2, MALLOC_MMAP_THRESHOLD_=262144,
+MALLOC_TRIM_THRESHOLD_=1048576, y malloc_trim de fondo). LA MISMA SESION: la 52 de 1 625 MB a los 5 min a 2 974 MB a los 50 y subiendo,
+10 paradas de la pantalla de medio segundo o mas (la mayor 1 048 ms); la 53 de 1 344 a 1 389 MB a los 40 min, plana, 0 paradas; lo libre sin
+devolver de 906 a 77 MB. Y de .NET (encargo G): lo reservado en el monton grande en 300 s de 920/860 MB a ~160 MB, las limpiezas grandes de
+22/20 a 11 (A3: la cuenta de la estimacion de 84,9 ms y 10 MB a 10,5 ms y 104 bytes).
+
+QUE NO SE QUEDE CONGELADA (encargo R, y V de la revision): el vigilante de la memoria y de los cuelgues en el lanzador, el latido de
+rocola-xp, el boton que siempre apaga (kill -9 a los 20 s, sync con tope, poweroff y poweroff -f), oom_score_adj; y de la revision: el
+vigilante no se fia de un rocola-vivo.txt viejo (podia reabrir con una cancion pagada sonando), la senal antes que el apunte, no muere si
+`sleep` falla, dice que hacia rocola-xp al cortarla; el boton con un solo guion y sin rocola-actualiza escribiendo el NTFS; rocola-actualiza
+sola solo con la memoria holgada (600 MB) y la rocola libre, tope de 3 fallos por dia, cerrojo con PID y «sin internet» pronto.
+
+EL BUSCADOR (T y S): las tarjetas solo se repintan si cambian, la linea «Resultados de» en su trozo, las miniaturas en el hilo de las
+portadas, la memoria de letras de 16 MB, «Interpreta» de antemano, las casillas de Spotify y el anillo de «Cargando» por su recuadro, la
+guirnalda guardada. AL JUNTAR se encontro y arreglo un fallo: «Cargando de Spotify…» se quedaba pintado con la cancion ya sonando (escena
+`spcargando` de catalogo).
+
+LA REVISION DE FALLOS Y MEJORAS (seis revisores K, B, P, S, E, Y; cuatro programadores): ARREGLADO un fallo que YA PASO EN EL BAR el 4-12-2026:
+con el disco de datos lleno, un guardado de fondo tumbaba la rocola (6 caidas esa tarde; gancho g1020: ahora se apunta y sigue); el codigo
+del sonido fijado en memoria (mlock de los mapeos ejecutables, nunca mlockall) y los fallos de pagina del motor en cada «CORTE DE LA TARJETA»;
+el diagnostico de la memoria en equipo.txt y rocola-vivo.txt; Ctrl+F3 -> Actualizar sin leer el disco en la pantalla; Spotify al prender
+(el reinicio a los 120 s, no a los 600) y una respuesta lenta que ya no lo apaga; el buscador y la pared con menos memoria (B1-B6, P2, P3);
+las portadas (una respuesta que no es imagen no se guarda, lo de paginas pasadas se deja, HTTP/2, sin miniatura PNG de las chicas -igual
+byte a byte-) y la cache de sombreadores de Mesa.
+
+PRUEBAS (JIT, la maquina compartida con los programadores): compila con 0 errores y los 10 avisos, `ganchos.py` TODO BIEN, LAS 26 HUELLAS DEL
+SONIDO Y LAS 3 DEL CIELO IGUALES A LAS DE LA 52; `--prueba-unica` 508/0, `--prueba-buscador2` 174/0, `--prueba-buscador-piezas` 6/0,
+`--prueba-gc-baja` 12/0, `--prueba-cadena-nueva estimada` 29/0, `--prueba-guarda-usb` 47/0, telefono 54/0, pared-cache 24/0,
+unica-spotify 17/0, nebulosas 35/0, calma 11/0, aurora-dia 14/0, bocinas-celular 92/0, billar2 98, teclas 58, texto-memoria 4/0,
+buscador-spotify 28/0, miniatura-png 12/0, portada-imagen 5/0; baterias buscador-cartas 10/0, buscador2 45/0, sugerencias 32/0, Lanzador
+183 bien (el unico MAL, en `sonido`, no se repitio en 5 vueltas con los guiones nuevos ni con los de antes: la carga), prueba-actualiza
+73/73, vigilante 16/0, vida 35/0, asistente 29/0, telefono 30/0, musica-casa 38/0, guarda-usb 89/0, cielo-fiestas 191 y «apagado» contra
+la 52 5/5, calma «igual» contra la 52 4/4 (la 52 contra si misma 3/4: la prueba tiene ruido), catalogo: espera, teclea y espera1080 26/26
+IGUAL que la 52 (B15 no atrasa la pregunta a Spotify) y las demas escenas con los MAL de la 52 (`repetidas`, `spcaido`: los datos de
+prueba); pared-generos y archivos con los MISMOS MAL que la 52 (los datos de partida viejos de esas pruebas).
+
+VA EN LA 54 (lo que aun no estaba terminado al subir la 53): la segunda ronda de rendimiento y Spotify (encargos F -la API de Spotify,
+con el arreglo de «Lo mejor de ARTISTA» que en el bar salio con 5 canciones-, W -el trabajo de fondo: las copias que rehacian todas sus
+parejas, los recorridos de la biblioteca en el hilo de la pantalla- y O -las cuatro decisiones del dueno del 7-12-2026: «Ligera» aligera
+tambien lo de Rocola OS, Ctrl+F3 dice la calidad, «Spotify no disponible» tras 10 s, 60 Hz de fabrica-), y la letra alineada con la voz.
+SIN PROBAR: nada en el A4, con Spotify, Soloist, un telefono o una USB de verdad.
