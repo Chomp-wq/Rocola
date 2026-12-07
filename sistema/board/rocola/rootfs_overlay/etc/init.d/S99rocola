@@ -12,7 +12,9 @@ case "$1" in
 		# esperan. Se empieza a escribir desde 16 MB sucios y a 64 MB quien escribe espera: volcados chicos y seguidos.
 		echo 16777216 > /proc/sys/vm/dirty_background_bytes 2>/dev/null
 		echo 67108864 > /proc/sys/vm/dirty_bytes 2>/dev/null
-		acpid   # el boton de encendido: /etc/acpi/PWRF/00000080
+		# el boton de encendido: /etc/acpi/PWRF/00000080. (7-12-2026, version 53) acpid y lo que lanza (el guion del boton) con oom_score_adj -1000:
+		# si la memoria se acaba, el nucleo nunca los corta (corta a rocola-xp, con 1000: /usr/bin/rocola), y el boton siempre apaga
+		acpid && for p in $(pidof acpid); do echo -1000 > "/proc/$p/oom_score_adj"; done 2>/dev/null
 		# EL INSTALADOR (la primera entrada del menu de la memoria USB): solo el, en tty1 (sin montar los discos: los monta el).
 		if grep -q rocola.instalar /proc/cmdline; then
 			printf "Rocola OS: arrancando el instalador en tty1\n"

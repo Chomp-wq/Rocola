@@ -8,9 +8,9 @@ unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
 API=http://127.0.0.1:$(cat /tmp/gh.puerto)
 XPD=/rocola/datos/xp
 limpia() {
-	killall rocola rocola-sonido rocola-prueba 2>/dev/null; killall -KILL rocola-xp sleep con-terminal 2>/dev/null; sleep 1
-	umount /rocola/disco 2>/dev/null
-	rm -rf /run/* /tmp/falso.* /tmp/tty1 /tmp/sonido.txt /rocola/datos/* /rocola/datos/.[!.]* /rocola/disco /rocola/discos /root/rocola.txt \
+	killall rocola rocola-sonido rocola-prueba 2>/dev/null; killall -CONT rocola 2>/dev/null; killall -KILL rocola-xp sleep con-terminal 2>/dev/null; sleep 1
+	umount /rocola/disco 2>/dev/null; rm -f /usr/bin/sync
+	rm -rf /run/* /tmp/falso.* /tmp/meminfo /tmp/tty1 /tmp/sonido.txt /rocola/datos/* /rocola/datos/.[!.]* /rocola/disco /rocola/discos /root/rocola.txt \
 		/root/rocola-prueba.txt /tmp/rocola-prueba-xp /etc/rocola-sistema-version
 	echo tty1 > /run/vt
 }
@@ -74,6 +74,13 @@ exit 0
 FIN
 	chmod 755 /usr/bin/rocola-discos
 }
+# (7-12-2026, version 53) EL VIGILANTE DE LA MEMORIA Y DE LOS CUELGUES: un /proc/meminfo fingido (MemTotal del A4, 2 500 680 kB, y los MB
+# libres que se digan), el /run/rocola-vivo.txt que escribiria rocola-xp, el PID de la rocola que vigila el lanzador y lo que tiene el nucleo
+mem() { printf 'MemTotal:        2500680 kB\nMemFree:          100000 kB\nMemAvailable:   %8d kB\n' $(($1 * 1024)) > /tmp/meminfo; }
+vivo() { : > /run/rocola-vivo.txt; for kv in "$@"; do echo "$kv" >> /run/rocola-vivo.txt; done; }
+xppid() { cut -d' ' -f1 /run/rocola-xp.pid 2>/dev/null; }
+adj() { cat "/proc/$1/oom_score_adj" 2>/dev/null; }
+VIG="ROCOLA_MEMINFO=/tmp/meminfo ROCOLA_VIGILA_CADA=1 ROCOLA_REABRE_ENTRE=0 ROCOLA_REABRE_BORDE_ENTRE=0 ROCOLA_MEM_XP_PLAN=10 ROCOLA_MEM_XP_BORDE=10"
 limpia
 case "$1" in
 arranque)   # siempre rocola-xp: el importador primero (el contrato), sus datos, la musica, las letras de XP; rocola_programa.txt se ignora
@@ -165,13 +172,25 @@ reinicia)   # (4-12-2026) el aviso /run/rocola-reinicia-programa-ya del buzon YA
 	rm -f /run/rocola-reinicia-programa-ya
 	ok "$(grep -c 'rocola-buzon' /usr/bin/rocola)" 0 "el lanzador ya no nombra a rocola-buzon" ;;
 boton)   # el boton de encendido: el lanzador y la rocola (SIGTERM: el apagado, que borra el estado) y se apaga
-	lanza; sleep 3; sh /etc/acpi/PWRF/00000080; sleep 1; log
-	ok "$(pidof rocola rocola-xp | wc -w)/$(n SIGTERM)/$(n SIGUSR1)/$(n 'poweroff:')" "0/1/0/1" "ni lanzador ni rocola, con SIGTERM, y se apaga" ;;
+	lanza; sleep 3; ROCOLA_BOTON_FUERZA=2 sh /etc/acpi/PWRF/00000080; sleep 1; log
+	ok "$(pidof rocola rocola-xp | wc -w)/$(n SIGTERM)/$(n SIGUSR1)/$(n 'poweroff: -n$')" "0/1/0/1" "ni lanzador ni rocola, con SIGTERM, y se apaga («poweroff -n»: el sync ya se hizo)"
+	ok "$(n 'poweroff: -f -n$')" 1 "(7-12-2026) si a los 30 s (aqui 2) sigue prendido -este poweroff es de mentira-, el apagado directo del nucleo" ;;
+boton2)   # (7-12-2026, version 53) el boton SIEMPRE apaga: una rocola que no acaba se corta, un sync que no acaba no lo detiene
+	echo sordo > /tmp/falso.term; lanza; sleep 3
+	t0=$(ahora_ms); ROCOLA_BOTON_ESPERA=3 ROCOLA_BOTON_FUERZA=2 sh /etc/acpi/PWRF/00000080; t1=$(ahora_ms); sleep 1; log
+	ok "$(pidof rocola rocola-xp | wc -w)/$(n SIGTERM)/$(n 'poweroff: -n$')/$(n 'poweroff: -f -n$')" "0/0/1/1" "rocola-xp no atiende SIGTERM: a los 3 s (en la rocola 20) se corta y se apaga igual"
+	d=$(( (t1 - t0 + 500) / 1000 )); ok "$(( d >= 5 && d <= 9 ))" 1 "segundos que tardo el guion: $d (3 de espera, 2 hasta el apagado directo y los dos sync de verdad de esta maquina: de 5 a 9)"
+	echo "  -- un sync que no acaba (un disco que no contesta): se le espera ROCOLA_BOTON_SYNC s (aqui 2; en la rocola 10) y se apaga igual"
+	limpia; printf '#!/bin/sh\necho "sync colgado" >> /tmp/falso.log\nexec sleep 60\n' > /usr/bin/sync; chmod 755 /usr/bin/sync
+	lanza; sleep 3; t0=$(ahora_ms); ROCOLA_BOTON_SYNC=2 ROCOLA_BOTON_FUERZA=1 sh /etc/acpi/PWRF/00000080; t1=$(ahora_ms); log
+	ok "$(n 'sync colgado')/$(n 'poweroff: -n$')/$(n 'poweroff: -f -n$')" "2/1/1" "los dos sync se esperan con tope y el equipo se apaga"
+	d=$(( (t1 - t0 + 500) / 1000 )); ok "$(( d >= 8 && d <= 10 ))" 1 "segundos que tardo: $d (2 del primer sync, 1 hasta el apagado directo, 5 del ultimo sync y hasta 1 de cerrar la rocola: de 8 a 10)"
+	killall -KILL sleep 2>/dev/null; rm -f /usr/bin/sync ;;
 colgar)   # (revision) el lanzador con su terminal de control, como lo abre S99rocola en tty1: al matarlo (boton, S99rocola), el nucleo manda SIGHUP al grupo de primer plano, el de rocola-xp; si no la ignora, muere en seco antes de su SIGTERM/SIGUSR1
 	lanza_con_terminal; sleep 3; log
 	ok "$(sighup_ignorada "$(pidof rocola-xp)")" si "rocola-xp lleva SIGHUP ignorada (la hereda del lanzador)"
-	sh /etc/acpi/PWRF/00000080; sleep 1; log | tail -2
-	ok "$(n SIGTERM)/$(n 'poweroff:')/$(pidof rocola rocola-xp | wc -w)" "1/1/0" "el boton: rocola-xp recibe su SIGTERM (borra el estado) y no muere antes por SIGHUP"
+	ROCOLA_BOTON_FUERZA=1 sh /etc/acpi/PWRF/00000080; sleep 1; log | tail -2
+	ok "$(n SIGTERM)/$(n 'poweroff: -n$')/$(pidof rocola rocola-xp | wc -w)" "1/1/0" "el boton: rocola-xp recibe su SIGTERM (borra el estado) y no muere antes por SIGHUP"
 	limpia; mkdir -p /rocola/disco/rocola-os; touch /rocola/disco/rocola-os/probando; echo 7 > /etc/rocola-sistema-version
 	sed -n '/^\t\tif \[ -f \/rocola\/disco\/rocola-os\/probando \]; then$/,/^\t\tfi$/p' /etc/init.d/S99rocola | sed 's/-lt 90/-lt 2/; s/sleep 10/sleep 1/' > /tmp/s99.sh
 	lanza_con_terminal; sleep 3; sh /tmp/s99.sh; sleep 4; log | tail -2
@@ -409,6 +428,108 @@ equipo)   # (2-12-2026, U1) lo que el lanzador le da a la rocola para «Reabrir 
 	echo "  -- sin el archivo no pasa nada"
 	limpia; lanza; sleep 8
 	ok "$(n SIGUSR1)/$(n 'Reinicio del equipo' /rocola/datos/rocola_actualizaciones.txt)/$(pidof rocola-xp | wc -w)" "0/0/1" "la rocola sigue abierta y no se reinicia nada" ;;
+sana)   # (7-12-2026, version 53) con la rocola sana el vigilante NO hace nada: lee la memoria de verdad, ve latir a la rocola y lo apunta en /run
+	lanza ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE=6; sleep 3
+	p=$(xppid); l=$(pidof rocola | tr ' ' '\n' | sort -n | head -1)
+	# (bajarlo a -1000 pide CAP_SYS_RESOURCE: la rocola corre como root con todo; una maquina de pruebas en un contenedor puede no tenerlo)
+	if ( echo -1000 > /proc/self/oom_score_adj ) 2>/dev/null; then baja=-1000; else baja=0; echo "  (esta maquina no deja bajar oom_score_adj -sin CAP_SYS_RESOURCE-: el lanzador queda en 0)"; fi
+	ok "$(adj "$l")/$(adj "$p")" "$baja/1000" "el lanzador (y su vigilante) con oom_score_adj -1000; rocola-xp con 1000 (la primera que corta el nucleo)"
+	ok "$(cut -d' ' -f1 /run/rocola-latido)" "$p" "rocola-xp late: /run/rocola-latido lleva su PID"
+	a1=$(cut -d' ' -f2 /run/rocola-latido); sleep 14; a2=$(cut -d' ' -f2 /run/rocola-latido)
+	ok "$(si "$a2" -gt "$a1")" si "y el numero avanza"
+	ok "$(n arranca)/$(n SIGUSR1)/$(n SIGTERM)/$(xppid)" "1/0/0/$p" "17 s (el cuelgue se juzga a los 6): la misma rocola, sin tocarla"
+	ok "$(n 'memoria\|colgada' /rocola/datos/rocola_actualizaciones.txt)" 0 "nada en la bitacora"
+	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)/$(sed -n 's/^reaperturas_por_memoria=//p' /run/rocola-vigilante.txt)/$(sed -n 's/^cortes_por_cuelgue=//p' /run/rocola-vigilante.txt)" "normal/0/0" "/run/rocola-vigilante.txt: nivel normal, cero reaperturas y cero cortes"
+	ok "$(sed -n 's/^latido_hace_s=//p' /run/rocola-vigilante.txt | awk '{print ($1 <= 2)}')" 1 "y el ultimo latido, de hace un momento"
+	echo "  -- el importador va con oom_score_adj 0 (no hereda el -1000 del lanzador)"
+	limpia; datos_xp; echo "0 4" > /tmp/falso.importa; lanza; sleep 2
+	ok "$(for q in $(pidof rocola-xp); do adj $q; done)" 0 "mientras trae lo de XP" ;;
+memoria)   # (7-12-2026, version 53) LA MEMORIA QUE SE ACABA (fingida en /tmp/meminfo; la rocola falsa ocupa 30 MB): cada nivel y lo que hace
+	echo 30 > /tmp/falso.come; mem 2000
+	lanza $VIG ROCOLA_REABRE_ENTRE=8 ROCOLA_CRITICA_TOPE=14; sleep 4   # (8 s entre reaperturas: la rocola falsa no reescribe rocola-vivo.txt)
+	ok "$(sed -n 's/^rocola_xp_mb=//p' /run/rocola-vigilante.txt | awk '{print ($1 >= 30)}')/$(sed -n 's/^memoria_libre_mb=//p' /run/rocola-vigilante.txt)" "1/2000" "lee lo que ocupa rocola-xp (VmRSS) y lo libre (MemAvailable)"
+	echo "  -- aviso (700 MB libres): solo se apunta, una vez"
+	mem 700; sleep 5
+	ok "$(n 'memoria: aviso (700 MB libres de 2442 MB, rocola-xp' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "1/1" "en la bitacora, y la rocola sigue"
+	echo "  -- alta (450 MB): sin rocola-vivo.txt (sin Rocola OS) o con alguien usandola, espera"
+	mem 450; sleep 4; vivo libre=0 suena=1 pos_s=30 dur_s=200 cola=2 ultimo_boton_min=0 "actualizado=$(date +%s)"; sleep 4
+	ok "$(n 'memoria: alta' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)/$(n SIGUSR1)" "1/1/0" "apuntada; la rocola no se toca"
+	echo "  -- libre: se reabre conservando creditos, cola y lo que suena (SIGUSR1 y la marca del reinicio; nunca SIGTERM)"
+	vivo libre=1 suena=0 cola=0 creditos=0 ultimo_boton_min=12; hasta '[ "$(n arranca)" -ge 2 ]' 50; sleep 2; bit | tail -3
+	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)" "1/0/2" "cerrada en orden y abierta otra vez"
+	ok "$(n 'memoria alta (450 MB libres de 2442 MB, rocola-xp [0-9]* MB; la rocola esta libre): se reabre la rocola conservando' /rocola/datos/rocola_actualizaciones.txt)/$(n 'se cerro para reiniciarse (vigilante: memoria alta' /rocola/datos/rocola_actualizaciones.txt)/$(n 'se cayo' /rocola/datos/rocola_actualizaciones.txt)" "1/1/0" "en la bitacora con la memoria y el motivo; no es una caida"
+	ok "$(sed -n 's/^reaperturas_por_memoria=//p' /run/rocola-vigilante.txt)" 1 "y en /run/rocola-vigilante.txt"
+	echo "  -- critica (250 MB) con una cancion a la mitad: espera; cuando la siguiente acaba de empezar, se reabre"
+	mem 250; vivo libre=0 suena=1 pos_s=100 cola=1 ultimo_boton_min=0 "actualizado=$(date +%s)"; sleep 4
+	ok "$(n arranca)" 2 "a la mitad de la cancion no se corta"
+	vivo libre=0 suena=1 pos_s=1 cola=0 ultimo_boton_min=0 "actualizado=$(date +%s)"; hasta '[ "$(n arranca)" -ge 3 ]' 60
+	ok "$(n 'memoria critica (250 MB libres.*la cancion acaba de empezar' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "1/3" "entre canciones (aunque alguien la use)"
+	echo "  -- critica sin momento entre canciones: a los ROCOLA_CRITICA_TOPE s (aqui 14; en la rocola 10 min), ya"
+	vivo libre=0 suena=1 pos_s=100 cola=1 ultimo_boton_min=0 "actualizado=$(date +%s)"; t0=$(ahora_ms); sleep 8
+	ok "$(n arranca)" 3 "a los 8 s, todavia no"
+	hasta '[ "$(n arranca)" -ge 4 ]' 60; t1=$(ahora_ms)
+	ok "$(n '[0-9]* s esperando un momento entre canciones' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)/$(( (t1 - t0) / 1000 >= 12 ))" "1/4/1" "a los 14 s, se reabre"
+	echo "  -- vuelve a haber memoria: se apunta una vez (tras 6 lecturas, con margen)"
+	mem 2000; sleep 9
+	ok "$(n 'memoria: vuelve a normal' /rocola/datos/rocola_actualizaciones.txt)/$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)" "1/normal" "en la bitacora y en /run"
+	ok "$(n arranca)/$(n 'no se cerro en' /rocola/datos/rocola_actualizaciones.txt)" "4/0" "y ya no se reabre (ni se corto ninguna: cada una se cerro en orden)"
+	echo "  -- al borde (150 MB) con musica: YA; la rocola que no se cierra en orden en 10 s se corta (SIGKILL)"
+	limpia; echo 30 > /tmp/falso.come; echo sordo > /tmp/falso.usr1; mem 2000; lanza $VIG; sleep 3
+	vivo libre=0 suena=1 pos_s=100 cola=3 ultimo_boton_min=0 "actualizado=$(date +%s)"; mem 150; t0=$(ahora_ms)
+	hasta '[ "$(n "no se cerro en 10 s" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 100; t1=$(ahora_ms); mem 2000
+	hasta '[ "$(n arranca)" -ge 2 ]' 30; bit | tail -3
+	ok "$(n 'memoria al borde (150 MB libres.*al borde: ya): se reabre' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)/$(n SIGTERM)" "1/2/0" "reabierta aunque sonaba, sin SIGTERM"
+	ok "$(( (t1 - t0 + 500) / 1000 ))" "$(( (t1 - t0 + 500) / 1000 >= 11 && (t1 - t0 + 500) / 1000 <= 14 ? (t1 - t0 + 500) / 1000 : -1 ))" "segundos desde que falto la memoria hasta cortarla (2 lecturas y 10 s de cierre en orden: de 11 a 14)"
+	echo "  -- al borde con rocola-xp chica (se la come otro): a los ROCOLA_OTRO_TRAS s (aqui 3) se corta el de mas oom_score, uno por minuto"
+	echo "     (con ROCOLA_OTRO_MIN=0: aqui los que se comen la memoria son dos sleep de 1 MB; en la rocola, solo los de 32 MB o mas)"
+	limpia; echo 30 > /tmp/falso.come; mem 2000; lanza $VIG ROCOLA_MEM_XP_BORDE=500 ROCOLA_OTRO_TRAS=3 ROCOLA_OTRO_MIN=0; sleep 3
+	sleep 600 & v1=$!; echo 900 > /proc/$v1/oom_score_adj; sleep 600 & v2=$!; echo 800 > /proc/$v2/oom_score_adj
+	mem 150; hasta '[ "$(n "y no es rocola-xp" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 40; sleep 4; bit | tail -2
+	ok "$(si -d /proc/$v1)/$(si -d /proc/$v2)/$(n arranca)" "no/si/1" "cortado el de 900 (no el de 800, ni rocola-xp, ni los protegidos)"
+	ok "$(n 'y no es rocola-xp: se corta «sleep» (PID '"$v1" /rocola/datos/rocola_actualizaciones.txt)" 1 "en la bitacora, con su nombre y su PID"
+	mem 2000; kill $v2 2>/dev/null
+	echo "  -- lo mismo con el minimo de fabrica (32 MB): los de 1 MB no se cortan (no liberarian nada), y nunca el lanzador ni su vigilante"
+	limpia; echo 30 > /tmp/falso.come; mem 2000; lanza $VIG ROCOLA_MEM_XP_BORDE=500 ROCOLA_OTRO_TRAS=3; sleep 3
+	sleep 600 & v1=$!; echo 900 > /proc/$v1/oom_score_adj; l=$(pidof rocola | tr ' ' '
+' | sort -n | head -1)
+	mem 150; sleep 10; s1=$(sed -n 's/^segundos_encendido=//p' /run/rocola-vigilante.txt); sleep 3; s2=$(sed -n 's/^segundos_encendido=//p' /run/rocola-vigilante.txt)
+	ok "$(si -d /proc/$v1)/$(n 'y no es rocola-xp' /rocola/datos/rocola_actualizaciones.txt)/$(si -d /proc/$l)/$(si "$s2" -gt "$s1")/$(n arranca)" "si/0/si/si/1" "nadie cortado: ni el sleep de 1 MB, ni el lanzador, ni su vigilante (sigue mirando), ni rocola-xp"
+	mem 2000; kill $v1 2>/dev/null ;;
+cuelgue)   # (7-12-2026, version 53) ROCOLA-XP COLGADA (viva pero sin latir): SIGKILL y se vuelve a abrir; no es una caida
+	echo "para 2" > /tmp/falso.latido
+	lanza ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE=5 ROCOLA_ESPERAS="1 1 1 1"; sleep 1; rm -f /tmp/falso.latido   # (la rocola falsa lo lee al abrirse)
+	hasta '[ "$(n arranca)" -ge 2 ]' 80; sleep 2; bit
+	ok "$(n 'rocola-xp colgada (lleva [5-7] s sin latir; estado S' /rocola/datos/rocola_actualizaciones.txt)/$(n SIGUSR1)/$(n SIGTERM)/$(n 'se cayo' /rocola/datos/rocola_actualizaciones.txt)" "1/0/0/0" "deja de latir a los 2 s: a los 5 s sin latir se corta (SIGKILL) y no cuenta como caida"
+	ok "$(sed -n 's/^cortes_por_cuelgue=//p' /run/rocola-vigilante.txt)" 1 "y /run/rocola-vigilante.txt lo cuenta"
+	sleep 8; ok "$(n arranca)" 2 "la nueva late: no se vuelve a cortar"
+	echo "  -- SIGSTOP a la rocola (congelada de verdad): se corta igual"
+	p=$(xppid); kill -STOP "$p"; hasta '[ "$(n arranca)" -ge 3 ]' 60
+	ok "$(n 'colgada (lleva [5-7] s sin latir; estado T' /rocola/datos/rocola_actualizaciones.txt)/$(si -d /proc/$p)" "1/no" "parada (estado T): cortada"
+	echo "  -- tres cortes en 30 minutos: la siguiente apertura va sin Rocola OS (como las caidas en bucle)"
+	p=$(xppid); kill -STOP "$p"; hasta '[ "$(n arranca)" -ge 4 ]' 60; sleep 3
+	ok "$(oses)" "1 1 1 -" "las tres primeras con Rocola OS, la cuarta sin ella"
+	ok "$(n 'arranque seguro: 3 cuelgues en 30 minutos' /rocola/datos/rocola_actualizaciones.txt)" 1 "en la bitacora"
+	echo "  -- recien abierta y sin empezar a latir: se corta a los ROCOLA_CUELGUE_ARRANQUE s (aqui 4); dos veces seguidas y ya no"
+	limpia; echo no > /tmp/falso.latido
+	lanza ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE=5 ROCOLA_CUELGUE_ARRANQUE=4 ROCOLA_ESPERAS="1 1 1 1"; sleep 22; bit
+	ok "$(n 'abierta hace [4-6] s y no empezo a latir' /rocola/datos/rocola_actualizaciones.txt)/$(n 'ya no se corta por eso' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "2/1/3" "dos cortes y la tercera se queda (un rocola-xp que no sabe latir no se corta sin fin)"
+	echo "  -- el lanzador parado (rocola-sonido lo para mientras suena su prueba): lo que no vio no lo juzga"
+	limpia; lanza ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE=5 ROCOLA_ESPERAS="1 1 1 1"; sleep 3
+	echo "para 4" > /tmp/falso.latido; echo 0 > /tmp/falso.cierra; hasta '[ "$(n arranca)" -ge 2 ]' 30; sleep 1
+	killall -STOP rocola; sleep 20; killall -CONT rocola; t0=$(ahora_ms)
+	hasta '[ "$(n "colgada" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 60; t1=$(ahora_ms)
+	ok "$(( (t1 - t0) / 1000 >= 4 ))" 1 "al seguir no la corta al momento (sin latir desde hace 17 s, pero el vigilante no lo vio): espera sus 5 s"
+	rm -f /tmp/falso.latido ;;
+costo)   # (7-12-2026, version 53) LO QUE CUESTA EL LANZADOR CON SU VIGILANTE: con la rocola sana, 120 s con las esperas de fabrica (el vigilante cada
+	# 5 s): el procesador que gastan todos los procesos del lanzador (los de «rocola»: el bucle, sus vigilantes y lo que esperan de ellos)
+	lanza; sleep 5
+	t0=$(ahora_ms); c0=0; for q in $(pidof rocola); do set -- $(sed 's/^.*) //' /proc/$q/stat); c0=$((c0 + ${12} + ${13} + ${14} + ${15})); done
+	pasan 120
+	t1=$(ahora_ms); c1=0; for q in $(pidof rocola); do set -- $(sed 's/^.*) //' /proc/$q/stat); c1=$((c1 + ${12} + ${13} + ${14} + ${15})); done
+	r=$(sed -n 's/^VmRSS: *//p' /proc/$(pidof rocola | tr ' ' '\n' | sort -n | sed -n 2p)/status 2>/dev/null)
+	echo "    el lanzador gasto $((c1 - c0)) centesimas de procesador en $(( (t1 - t0) / 1000 )) s (con lo que esperan: sleep, date...); un proceso del lanzador ocupa $r"
+	ok "$(( (c1 - c0) * 1000 / ((t1 - t0) / 10) <= 5 ))" 1 "menos del 0,5 % de un nucleo (en esta maquina; el A4 es unas 3 veces mas lento: menos del 1,5 %)"
+	ok "$(n 'memoria\|colgada' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "0/1" "y no hizo nada" ;;
 contrato)   # el contrato con el importador DE VERDAD (prueba.sh con ROCOLA_XP_REAL): el lanzador lo llama, trae lo de XP y sale con 0
 	if [ ! -x /usr/lib/rocola-xp/real/rocola-xp ]; then echo "  (sin ROCOLA_XP_REAL: no se prueba)"
 	else

@@ -83,7 +83,7 @@ namespace Rocola
             Esc(raiz + "/rocola.txt", "2026-12-04 19:00:00 rocola abierta\n");
             Esc(raiz + "/rocola_actualizaciones.txt", "2026-12-04 04:30 sistema 48 puesto\n");
             Esc(disco + "/rocola-os/sistema.txt", "el sistema 48 quedo bien\n");
-            Esc(run + "/rocola-arranque.txt", "0.0 inicio\n"); Esc(run + "/rocola-discos.txt", "disco uno\n"); Esc(run + "/rocola-vivo.txt", "libre=1\n");
+            Esc(run + "/rocola-arranque.txt", "0.0 inicio\n"); Esc(run + "/rocola-discos.txt", "disco uno\n"); Esc(run + "/rocola-vivo.txt", "libre=1\n"); Esc(run + "/rocola-vigilante.txt", "nivel=normal\n");   // (7-12-2026, version 53: lo que escribe el vigilante del lanzador)
             Esc(datosXp + "/rocola_medida_nueva.txt", "A|1|2|3\n"); Esc(datosXp + "/rocola_spotify_dias.txt", "2026-12-03|1|2\n"); Esc(datosXp + "/rocola_spotify.txt", "bitacora de spotify\n");
             Esc(datosXp + "/rocola_diagnostico_2026-12-01_1000.txt", "diagnostico viejo\n"); Esc(datosXp + "/rocola_diagnostico_2026-12-04_2130.txt", "diagnostico nuevo\n");
             Esc(datosXp + "/rocola_os.txt", "spotify=1\n"); Esc(datosXp + "/rocola_config.txt", "volumen=50\n");
@@ -139,7 +139,7 @@ namespace Rocola
             Si("la carpeta nueva NO pisa la que ya estaba con ese nombre (queda con otro: -2)", g != null && Path.GetFileName(g) == "rocola-" + dia + "-2" && File.ReadAllText(usb + "/rocola-" + dia + "/esta.txt") == "una carpeta que ya estaba con ese nombre");
             Si("nada de lo que la memoria ya traia cambio", Huella(usb, "rocola-" + dia + "-2") == hashAntes);
             if (g == null) return Cierra();
-            string[] esperados = { "rocola_os_bitacora.txt", "rocola_os_bitacora.txt.1", "rocola_error.txt", "rocola.txt", "rocola_actualizaciones.txt", "sistema.txt", "rocola-arranque.txt", "rocola-discos.txt", "rocola-vivo.txt",
+            string[] esperados = { "rocola_os_bitacora.txt", "rocola_os_bitacora.txt.1", "rocola_error.txt", "rocola.txt", "rocola_actualizaciones.txt", "sistema.txt", "rocola-arranque.txt", "rocola-discos.txt", "rocola-vivo.txt", "rocola-vigilante.txt",
                 "dmesg.txt", "placas-de-entrada.txt", "aparatos-usb.txt", "sonido-tarjetas.txt", "equipo.txt", "rocola_medida_nueva.txt", "rocola_spotify_dias.txt", "rocola_spotify.txt", "rocola_diagnostico_2026-12-04_2130.txt", "rocola_os.txt", "LEEME.txt" };
             List<string> faltan = new List<string>(); foreach (string e in esperados) if (!File.Exists(Path.Combine(g, e))) faltan.Add(e);
             Si("estan todos los archivos esperados (faltan: " + (faltan.Count == 0 ? "ninguno" : string.Join(", ", faltan)) + ")", faltan.Count == 0);

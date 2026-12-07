@@ -3,8 +3,29 @@
 # Primero el vigilante (/usr/bin/rocola, para que no la vuelva a abrir), luego la rocola (rocola-xp) con SIGTERM (= el apagado de Windows:
 # guarda lo aprendido y borra el estado; si se estaba trayendo lo aprendido de XP, eso tambien se corta), se espera a que acabe (hasta
 # 20 s, lo que Windows XP le da a cada programa al apagarse: WaitToKillAppTimeout) y se apaga el equipo.
+# (7-12-2026, version 53; el dueno: «todo el dia de hoy se estuvo congelado e incluso sin apagarse al presionar el boton») EL BOTON SIEMPRE
+# APAGA, aunque la memoria se haya acabado o algo se cuelgue. Antes: si rocola-xp no acababa en 20 s se seguia con ella abierta, el sync
+# podia esperar para siempre a un disco que no contesta, y si el apagado del sistema (init: los guiones de parada, desmontar los discos)
+# se atoraba, el equipo se quedaba prendido. Ahora:
+#  - rocola-xp que no acaba en 20 s se corta (SIGKILL: el estado queda como tras un apagon; con la memoria llena, cortarla es lo que la libera);
+#  - el sync va de fondo y se le espera como mucho 10 s (si el disco no contesta, se sigue: sin el, al menos se apaga);
+#  - «poweroff -n» le pide el apagado a init (sin otro sync que pudiera atorarse aqui; init hace los suyos), y si a los 30 s el equipo sigue
+#    prendido (init atorado en los guiones de parada o al desmontar), otro sync de 5 s como mucho y «poweroff -f -n»: el apagado directo del
+#    nucleo, sin pasar por init (lo mas fuerte sin SysRq, que el nucleo de la rocola no trae). Si init sigue bien, corta este guion antes
+#    (manda SIGTERM y SIGKILL a todos) y apaga el solo.
+# Este guion corre con oom_score_adj -1000 (lo hereda de acpid: S99rocola) y lanza pocos procesos (killall, pidof, sleep): con la memoria
+# llena tambien llega. ROCOLA_BOTON_ESPERA, _SYNC y _FUERZA (los segundos de cada espera) solo las cambian las pruebas.
+ESPERA=${ROCOLA_BOTON_ESPERA:-20}; SYNC=${ROCOLA_BOTON_SYNC:-10}; FUERZA=${ROCOLA_BOTON_FUERZA:-30}
+# un sync de fondo, esperado como mucho $1 s
+sync_con_tope() { sync & _s=$!; _i=0; while kill -0 $_s 2>/dev/null && [ $_i -lt "$1" ]; do sleep 1; _i=$((_i + 1)); done; }
 killall -TERM rocola 2>/dev/null
 killall -TERM rocola-xp 2>/dev/null
-i=0; while pidof rocola-xp >/dev/null && [ $i -lt 20 ]; do sleep 1; i=$((i+1)); done
-sync
-poweroff
+i=0; while pidof rocola-xp >/dev/null && [ $i -lt "$ESPERA" ]; do sleep 1; i=$((i+1)); done
+pidof rocola-xp >/dev/null && killall -KILL rocola-xp 2>/dev/null
+sync_con_tope "$SYNC"
+poweroff -n
+# (si init apaga, este guion ya no llega aqui; init le manda SIGTERM antes que SIGKILL: se ignora para quedarse hasta el final de verdad)
+trap '' TERM HUP
+sleep "$FUERZA"
+sync_con_tope 5
+poweroff -f -n
