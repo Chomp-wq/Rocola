@@ -188,6 +188,30 @@ namespace Rocola
         internal static int HuecoMaxMs, HuecoMaxGcMs;     // el mayor hueco de la sesion y lo que de el fue recoleccion
         private static int huecoAvisoMs, huecoAvisoGcMs;  // el mayor desde el ultimo aviso (lo apunta el latido)
         private static long huecoAvisoTick = long.MinValue / 2;
+        // (la 55, MEMORIA2) CUAL limpieza: cuantas de cada generacion hubo desde la escritura anterior en el hueco mayor del minuto (GC.CollectionCount no reserva nada;
+        // la cuenta de la generacion 0 incluye las de 1 y 2). El renglon (en el latido de la pantalla) pregunta despues los detalles de la ultima de esa clase.
+        private static int huecoCuentaAntes0, huecoCuentaAntes1, huecoCuentaAntes2, huecoAvisoD0, huecoAvisoD1, huecoAvisoD2;
+        private static string DetalleDeLaLimpieza(int d0, int d1, int d2)
+        {
+            try
+            {
+                if (d0 <= 0) return "";
+                GCKind k = d2 > 0 ? GCKind.FullBlocking : GCKind.Ephemeral;
+                GCMemoryInfo gi = GC.GetGCMemoryInfo(k);
+                if (gi.Index == 0 && d2 > 0) gi = GC.GetGCMemoryInfo(GCKind.Background);
+                System.Text.StringBuilder sb = new System.Text.StringBuilder(160);
+                sb.Append("; limpiezas en ese hueco: ").Append(d0 - d1).Append(" de generacion 0, ").Append(d1 - d2).Append(" de 1 y ").Append(d2).Append(" de 2");
+                if (gi.Index > 0)
+                {
+                    double pm = 0; foreach (TimeSpan p in gi.PauseDurations) pm += p.TotalMilliseconds;
+                    sb.Append("; la ultima de esa clase (n. ").Append(gi.Index).Append("): generacion ").Append(gi.Generation).Append(gi.Compacted ? ", compacto" : ", sin compactar")
+                      .Append(gi.Concurrent ? ", de fondo" : ", bloqueante").Append(", pauso ").Append(pm.ToString("0", CultureInfo.InvariantCulture)).Append(" ms, sobrevivio ")
+                      .Append((gi.PromotedBytes >> 20).ToString(CultureInfo.InvariantCulture)).Append(" MB de un monton de ").Append((gi.HeapSizeBytes >> 20).ToString(CultureInfo.InvariantCulture)).Append(" MB");
+                }
+                return sb.ToString();
+            }
+            catch { return ""; }
+        }
         private static long PausaGcTicks() { try { return GC.GetTotalPauseDuration().Ticks; } catch { return -1; } }
         // lo que estuvo parado el programa por la recoleccion desde la ultima escritura (ms; 0 si no se sabe)
         private static int GcDesdeLaUltimaEscritura()
@@ -202,9 +226,14 @@ namespace Rocola
             {
                 int ms = (int)Math.Min(int.MaxValue, Math.Max(0L, (ahora - ultimaEscritura) * 1000 / Stopwatch.Frequency));
                 if (ms > HuecoMaxMs) { HuecoMaxMs = ms; HuecoMaxGcMs = GcDesdeLaUltimaEscritura(); }
-                if (ms > huecoAvisoMs) { huecoAvisoMs = ms; huecoAvisoGcMs = GcDesdeLaUltimaEscritura(); }
+                if (ms > huecoAvisoMs)
+                {
+                    huecoAvisoMs = ms; huecoAvisoGcMs = GcDesdeLaUltimaEscritura();
+                    huecoAvisoD0 = GC.CollectionCount(0) - huecoCuentaAntes0; huecoAvisoD1 = GC.CollectionCount(1) - huecoCuentaAntes1; huecoAvisoD2 = GC.CollectionCount(2) - huecoCuentaAntes2;
+                }
             }
             huecoGcAntes = PausaGcTicks();
+            huecoCuentaAntes0 = GC.CollectionCount(0); huecoCuentaAntes1 = GC.CollectionCount(1); huecoCuentaAntes2 = GC.CollectionCount(2);
         }
 
         // para rocola-vivo.txt (sin espacios): fifo10, rr10, nice-20, nice-16, dejado, apagado
@@ -284,8 +313,9 @@ namespace Rocola
             if (m > colchon / 2 && ahora - huecoAvisoTick >= 60000)
             {
                 huecoAvisoTick = ahora; int g = huecoAvisoGcMs; huecoAvisoMs = 0; huecoAvisoGcMs = 0;
+                string detalle = g > 0 ? DetalleDeLaLimpieza(huecoAvisoD0, huecoAvisoD1, huecoAvisoD2) : "";
                 RocolaOs.Apunta(NombreFuncion, "el motor tardo " + m + " ms en volver a escribir (el colchon de la tarjeta es de " + colchon + " ms)"
-                    + (g > 0 ? "; de ellos, " + g + " ms con todo el programa parado ordenando la memoria (GC)" : "; sin paradas de la memoria (GC) en ese tiempo")
+                    + (g > 0 ? "; de ellos, " + g + " ms con todo el programa parado ordenando la memoria (GC)" + detalle : "; sin paradas de la memoria (GC) en ese tiempo")
                     + "; tiempo real: " + TiempoRealEstado + (GirosFrenados > 0 ? "; el seguro freno " + GirosFrenados + " vueltas" : ""));
             }
         }
