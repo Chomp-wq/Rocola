@@ -394,7 +394,7 @@ namespace Rocola
         // (2-12-2026, F5) las fichas con un aviso menor (mono en estereo, retumbe bajo 20 Hz, enfasis): contadas, y un renglon resumen cada 500 o cada hora
         internal static long FichasMono, FichasRetumbe, FichasEnfasis;
         internal const int FichasSueltas = 20;   // (la 53, A8) las danadas y los falsos de fondo que van uno por uno en cada sesion
-        private static int fichasSueltas;
+        private static int fichasSueltas; private static long reubicadasDichas;
         private static int resumenN, resumenMono, resumenRetumbe, resumenEnfasis, resumenDanadas, resumenFalsos; private static long resumenMs = Environment.TickCount64;
         private static readonly object cerrojoResumen = new object();
         private static void ResumenFichas(RocolaOsFicha f)
@@ -454,7 +454,11 @@ namespace Rocola
                         if (paso)
                         {
                             if (claveTomada != null) { ClaveSuelta(claveTomada); claveTomada = null; }
-                            RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, Path.GetFileName(p.Ruta) + ": " + porQue);
+                            // (la 53, A8) uno por uno solo los FichasSueltas primeros de la sesion; despues, un renglon cada 500 (una biblioteca con
+                            // muchas copias del mismo archivo llenaba la bitacora con estos)
+                            long nr = Interlocked.Increment(ref reubicadasDichas);
+                            if (nr <= FichasSueltas) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, Path.GetFileName(p.Ruta) + ": " + porQue);
+                            else if ((nr - FichasSueltas) % 500 == 0) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "otras 500 con el mismo contenido que una ya medida (la ficha y las medidas de la otra, sin medir); " + nr + " en la sesion");
                             if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya2 && ya2.Alg == RocolaOsMedidaNueva.Algoritmo) return true;
                         }
                     }

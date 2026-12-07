@@ -363,6 +363,14 @@ while :; do
 	# (2-12-2026) ROCOLA_LANZADOR=1: rocola-xp sabe que este lanzador la vigila y la vuelve a abrir (el boton «Reabrir la rocola ahora» de
 	# Ctrl+F3 -> Equipo: la marca rocola-xp-reinicio y SIGUSR1 a si misma solo sirven con el), y que puede pedirle un reinicio del equipo
 	# (rocola-reinicia-equipo-ya, abajo); sin esta variable esos mandos van en gris
+	# (la 53, PLAN_53_MEMORIA.md A1) LA MEMORIA DE C (malloc de glibc) DEVUELTA AL SISTEMA: en el bar rocola-xp pasaba de ~150 MB a ~1 980 MB
+	# en 2-3 horas con solo 350-520 MB vivos de .NET. MALLOC_ARENA_MAX=2: con muchos hilos pidiendo mapas de bits de 1 a 5 MB glibc abria hasta
+	# 16 arenas (8 por nucleo) y cada una se queda con sus huecos; MALLOC_MMAP_THRESHOLD_=262144: lo de 256 KB o mas (portadas, capas de
+	# 1280x1024) va y vuelve al sistema con mmap/munmap, sin que glibc suba el umbral solo (lo sube hasta 32 MB tras soltar uno grande, y
+	# desde ahi esos mapas caian dentro de las arenas y las fragmentaban); MALLOC_TRIM_THRESHOLD_=1048576: lo libre de arriba de cada arena se
+	# devuelve en cuanto pasa de 1 MB (lo de en medio lo devuelve malloc_trim, que la rocola llama de fondo: RocolaOs.Memoria.cs). Solo para
+	# la rocola (no para el importador). Medido con Pruebas/RocolaOs/memoria/prueba.sh.
+	MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=1048576 \
 	ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS ROCOLA_LANZADOR=1 "$XPBIN" >> "$REGISTRO" 2>&1
 	r=$?
 	duro=$(( $(segundos) - t0 ))

@@ -76,6 +76,7 @@ namespace Rocola
             internal long GcMonton, GcComprometida, GcFragmentada, GcPausaTotalMs, GcPausaMaxMs;
             internal int Gc0, Gc1, Gc2;
             internal long CArena = -1, CEnUso = -1, CLibre = -1, CMmap = -1;   // (-1: sin mallinfo2, p. ej. una glibc vieja)
+            internal long TexBytes = -1, SkiaCache = -1, SkiaLetras = -1; internal int TexVivas = -1;   // las texturas de la rocola en la tarjeta (en esta maquina con llvmpipe son memoria de C; en el A4, de la tarjeta) y las memorias de Skia
             internal long RssKb = -1, AnonKb = -1, ArchivoKb = -1, CompartidaKb = -1; internal int Hilos = -1;   // (lo de archivo y lo compartido: en el A4 los mapas de la tarjeta -r600- caen ahi, no en lo anonimo)
         }
 
@@ -118,6 +119,10 @@ namespace Rocola
                 }
                 catch { Volatile.Write(ref sinMallinfo, 1); }
             }
+#if ROCOLA_GPU
+            try { f.TexBytes = TexturasGl.Bytes; f.TexVivas = TexturasGl.Vivas; } catch { }
+#endif
+            try { f.SkiaCache = SkiaSharp.SKGraphics.GetResourceCacheTotalBytesUsed(); f.SkiaLetras = SkiaSharp.SKGraphics.GetFontCacheUsed(); } catch { }
             LeeStatus(f);
             return f;
         }
@@ -159,6 +164,8 @@ namespace Rocola
                 if (f.CArena >= 0)
                     s.Append(", c_arena=").Append(Mb(f.CArena)).Append(" MB, c_en_uso=").Append(Mb(f.CEnUso)).Append(" MB, c_libre=").Append(Mb(f.CLibre))
                      .Append(" MB, c_mmap=").Append(Mb(f.CMmap)).Append(" MB");
+                if (f.TexVivas >= 0) s.Append(", texturas=").Append(f.TexVivas.ToString(CultureInfo.InvariantCulture)).Append(" (").Append(Mb(f.TexBytes)).Append(" MB)");
+                s.Append(", skia=").Append(Mb(f.SkiaCache)).Append("+").Append(Mb(f.SkiaLetras)).Append(" MB");
                 s.Append(", rss=").Append(MbKb(f.RssKb)).Append(" MB (anon=").Append(MbKb(f.AnonKb)).Append(", archivo=").Append(MbKb(f.ArchivoKb)).Append(", compartida=").Append(MbKb(f.CompartidaKb)).Append(" MB)");
                 return s.ToString();
             }
@@ -286,6 +293,9 @@ namespace Rocola
                 sb.Append("mem_c_libre_mb=").Append(Mb(f.CLibre)).Append('\n');
                 sb.Append("mem_c_mmap_mb=").Append(Mb(f.CMmap)).Append('\n');
             }
+            if (f.TexVivas >= 0) { sb.Append("mem_texturas=").Append(f.TexVivas.ToString(CultureInfo.InvariantCulture)).Append('\n'); sb.Append("mem_texturas_mb=").Append(Mb(f.TexBytes)).Append('\n'); }
+            sb.Append("mem_skia_cache_mb=").Append(Mb(f.SkiaCache)).Append('\n');
+            sb.Append("mem_skia_letras_mb=").Append(Mb(f.SkiaLetras)).Append('\n');
             sb.Append("mem_trim=").Append(Volatile.Read(ref trimVeces).ToString(CultureInfo.InvariantCulture)).Append(" veces, ")
               .Append(Volatile.Read(ref trimMsMax).ToString(CultureInfo.InvariantCulture)).Append(" ms la mayor, ")
               .Append((Volatile.Read(ref trimBajoKb) >> 10).ToString(CultureInfo.InvariantCulture)).Append(" MB devueltos").Append('\n');
