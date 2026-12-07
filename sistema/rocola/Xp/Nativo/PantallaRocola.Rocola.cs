@@ -70,6 +70,7 @@ namespace Rocola
             bool cerrada = false;
             rocola.FormClosed += delegate { cerrada = true; };   // el aviso de la rocola al cerrarse (el FormClosed de XP)
             RocolaOs.Arranca(rocola); rocola.Ventana.Ensena();   // ROCOLA OS g21: (antes) rocola.Ventana.Ensena(); — lo de Rocola OS arranca antes de ensenarse la ventana (RocolaOs.Arranca, RocolaOs/RocolaOs.cs: sin ROCOLA_OS no hace nada). (Application.Run: Visible = true) la ventana se ensena con los pasos de WinForms
+            RocolaOsLatido.Pon();   // (7-12-2026, version 53) con el lanzador de Rocola OS, el bucle late en /run/rocola-latido (tambien sin ROCOLA_OS: el arranque seguro); sin el, nada
             Corre(delegate { return !cerrada && !Saliendo && !rocola.IsDisposed; });
         }
     }

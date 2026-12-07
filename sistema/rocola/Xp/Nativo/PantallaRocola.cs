@@ -172,9 +172,29 @@ namespace Rocola
         }
         internal static void Protege(Action a) { try { a(); } catch (Exception ex) { Falla(ex); } }
 
+        // ---------- el pulso del bucle (7-12-2026, version 53) ----------
+        // EL LATIDO PARA EL LANZADOR DE ROCOLA OS: cada vuelta del bucle (el de la rocola, el anidado de una hoja modal y Bombea, con el que el
+        // diagnostico completo deja correr la pantalla) pasa por UnaCosa, y desde ahi se llama a AlPulso como mucho cada PulsoMs. Quien lo pone
+        // (RocolaOs/RocolaOs.Vigilante.cs) escribe un numero que avanza en /run/rocola-latido; si este hilo se queda atorado, el numero deja de
+        // avanzar y el lanzador (/usr/bin/rocola, «el vigilante de la memoria y de los cuelgues») la corta y la vuelve a abrir. No toca nada
+        // de lo que se pinta ni de lo que suena; sin quien lo ponga (las pruebas de la pantalla, rocola-xp fuera del lanzador), nada.
+        internal static Action AlPulso = null;   // (con su «= null»: las pruebas de la pantalla compilan este archivo sin la rocola)
+        internal const double PulsoMs = 5000;
+        private static double proximoPulso;
+        private static void Pulsa()
+        {
+            Action a = AlPulso;
+            if (a == null) return;
+            double t = AhoraMs;
+            if (t < proximoPulso) return;
+            proximoPulso = t + PulsoMs;
+            try { a(); } catch { }
+        }
+
         // ---------- una cosa (GetMessage y DispatchMessage) ----------
         private static bool UnaCosa()
         {
+            Pulsa();
             Encargo e = null; Action a = null;
             lock (cerrojo) { if (encargos.Count > 0) e = encargos.Dequeue(); else if (entrada.Count > 0) a = entrada.Dequeue(); }
             if (e != null) { Atiende(e); return true; }
