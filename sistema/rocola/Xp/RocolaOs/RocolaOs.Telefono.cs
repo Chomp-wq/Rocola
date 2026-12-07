@@ -86,6 +86,7 @@ namespace Rocola
             int n; lock (cerrojo) { if (lista == null) return; n = lista.Count; }
             sb.Append("telefonos=").Append(n.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("musica_casa=").Append(RocolaOsMusicaCasa.Encendida ? 1 : 0).Append('\n');
+            sb.Append("telefono_fotos=").Append(System.Threading.Interlocked.Read(ref RocolaOsTelefonoServidor.Armadas).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (la 53, Q6) cuantas veces se armo la foto del estado
         }
 
         // ================================================================== los telefonos enlazados (solo el hash de su llave)

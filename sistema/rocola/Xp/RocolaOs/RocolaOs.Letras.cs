@@ -396,40 +396,47 @@ namespace Rocola
         {
             if (RocolaOsLetrasMuestra && searchOpen) RocolaOsLetrasEnsena();
             if (libBuilding) { rocolaOsLetrasArmando = true; return; }
+            if (Volatile.Read(ref rocolaOsLetrasEnFondo) != 0) return;   // (la 53, Q2) la lista se esta armando de fondo
             long ahora = Environment.TickCount64;
             // (2-12-2026, F3) la pasada de cada hora la hace el hilo de fondo con la ultima lista (sin rehacerla aqui, en la pantalla); la lista solo
             // se rehace si la biblioteca cambio, y en su turno (RocolaOs.TomaTurnoDeLista)
             if (!rocolaOsLetrasArmando && searchIndex.Count == rocolaOsLetrasCuenta && rocolaOsLetrasUltima != null)
             {
-                if (ahora - rocolaOsLetrasFotoMs >= 3600000) { rocolaOsLetrasFotoMs = ahora; RocolaOsLetrasMp3.Repasa(rocolaOsLetrasUltima); }
+                if (ahora - rocolaOsLetrasFotoMs >= RocolaOsListasFondo.PasadaCadaMs) { rocolaOsLetrasFotoMs = ahora; RocolaOsLetrasMp3.Repasa(rocolaOsLetrasUltima); }
                 return;
             }
             if (!RocolaOs.TomaTurnoDeLista()) return;
             rocolaOsLetrasArmando = false; rocolaOsLetrasCuenta = searchIndex.Count; rocolaOsLetrasFotoMs = ahora;
             rocolaOsLetrasPorRuta = null;
-            rocolaOsLetrasUltima = RocolaOsRutasMp3();
-            RocolaOsLetrasMp3.Repasa(rocolaOsLetrasUltima);
+            // (la 53, Q2) la pantalla solo toma la foto del indice; la lista de rutas la arma el hilo de fondo
+            SearchItem[] foto = searchIndex.ToArray();
+            Volatile.Write(ref rocolaOsLetrasEnFondo, 1);
+            RocolaOsListasFondo.Encarga("letras", delegate
+            {
+                try
+                {
+                    List<string> l = RocolaOsRutasMp3De(foto);
+                    Volatile.Write(ref rocolaOsLetrasUltima, l);
+                    RocolaOsLetrasMp3.Repasa(l);
+                }
+                finally { Volatile.Write(ref rocolaOsLetrasEnFondo, 0); }
+            });
         }
+        private int rocolaOsLetrasEnFondo;
 
-        // (30-11-2026, rendimiento) LA FOTO DE LAS RUTAS DE LOS MP3 que comparten letras_mp3 y huecos_mide: una sola lista (solo de lectura) en
-        // vez de una por cada uno; se reusa si es la misma lista de XP con la misma cuenta y se armo hace menos de 30 s (los dos latidos
-        // saltan juntos); si no, se arma de nuevo (los de siempre: nada se ve mas tarde que antes)
-        private static List<string> rocolaOsRutasMp3Foto; private static object rocolaOsRutasMp3De; private static int rocolaOsRutasMp3Cuenta = -1; private static long rocolaOsRutasMp3Ms;
-        private List<string> RocolaOsRutasMp3()
+        // (30-11-2026, rendimiento) LAS RUTAS DE LOS MP3 que comparten letras_mp3 y huecos_mide. (la 53, Q2) Se arman en el hilo de fondo, de la foto
+        // del indice que toma el latido (antes en el hilo de la pantalla, con una copia de 30 s para los dos): la misma lista en el mismo orden
+        private static List<string> RocolaOsRutasMp3De(SearchItem[] foto)
         {
-            long ahora = Environment.TickCount64;
-            if (rocolaOsRutasMp3Foto != null && ReferenceEquals(rocolaOsRutasMp3De, searchIndex) && rocolaOsRutasMp3Cuenta == searchIndex.Count && ahora - rocolaOsRutasMp3Ms < 30000)
-                return rocolaOsRutasMp3Foto;
             List<string> rutas = new List<string>();
             HashSet<string> vistas = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < searchIndex.Count; i++)
+            for (int i = 0; i < foto.Length; i++)
             {
-                SearchItem si = searchIndex[i];
+                SearchItem si = foto[i];
                 if (si == null || si.Kind != 2 || si.TrackRef == null || si.TrackRef.Path == null) continue;
                 string p = si.TrackRef.Path;
                 if (p.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && vistas.Add(p)) rutas.Add(p);
             }
-            rocolaOsRutasMp3Foto = rutas; rocolaOsRutasMp3De = searchIndex; rocolaOsRutasMp3Cuenta = searchIndex.Count; rocolaOsRutasMp3Ms = ahora;
             return rutas;
         }
 

@@ -49,7 +49,7 @@ namespace Rocola
         internal int Huecos = -1;           // 1 trae huecos, 0 no (sin ficha: R1, RocolaOsHuecos.TraeHuecos)
     }
 
-    internal static class RocolaOsCopias
+    internal static partial class RocolaOsCopias
     {
         internal const string Nombre = "copias", Archivo = "rocola_copias.txt", Cabecera = "ROCOLA-COPIAS v1";
         internal const double DuracionTolSeg = 0.5, RForma = 0.95, EspectroTolDb = 1.5, TramoSeg = 0.5;
@@ -75,15 +75,21 @@ namespace Rocola
             internal string A, B;
             internal int Estado;          // 0 por medir, 1 la misma grabacion, -1 no es la misma
             internal int Mejor;           // con Estado 1: 1 suena A en lugar de B, 2 suena B en lugar de A, 0 ninguna claramente mejor
-            internal string Por = "";     // el veredicto en palabras
+            private string por = "";      // el veredicto en palabras
+            internal string Falta;        // (6-12-2026, la 53, Q1) con «por medir»: la ruta de la que falta; el texto se arma solo si alguien lo lee (antes, 52 000 cadenas por publicacion)
+            internal string Por { get { return por ?? ("por medir (" + Path.GetFileName(Falta) + ")"); } set { por = value; } }
+            internal void PorMedir(string ruta) { Falta = ruta; por = null; }
             internal double R = double.NaN, EspectroDb = double.NaN, DifSeg = double.NaN;
+            // (la 53, Q1) LO QUE SE MIRO para decidirla: si la siguiente publicacion encuentra lo mismo, el veredicto es el mismo y se reusa el objeto
+            internal Rec Ra, Rb; internal RocolaOsMedidaNueva Ma, Mb; internal RocolaOsCopiaFicha Fa, Fb; internal short[] Sa, Sb;
         }
         private sealed class Estado
         {
             internal Dictionary<string, string> Mejor = new Dictionary<string, string>(StringComparer.Ordinal);
             internal Dictionary<string, int> Grupo = new Dictionary<string, int>(StringComparer.Ordinal);
             internal List<Par> Pares = new List<Par>();
-            internal int Archivos, Candidatas, ConForma;
+            internal int Archivos, Candidatas, ConForma, Pendientes;
+            internal int Mismas, ConMejor, Otras;   // (la 53, Q8) las cuentas de Resumen y de rocola-vivo.txt, hechas al publicar (antes se recorrian las 53 000 parejas cada 15 s)
         }
         private static Estado estado = new Estado();
         internal static long Sustituidas;
@@ -105,16 +111,14 @@ namespace Rocola
         internal static string Resumen()
         {
             Estado e = Volatile.Read(ref estado);
-            int mismas = 0, mejor = 0, otras = 0, falta = 0;
-            foreach (Par p in e.Pares) { if (p.Estado == 1) { mismas++; if (p.Mejor != 0) mejor++; } else if (p.Estado < 0) otras++; else falta++; }
+            int mismas = e.Mismas, mejor = e.ConMejor, otras = e.Otras, falta = e.Pendientes;
             return e.Archivos + " archivos, " + e.Candidatas + " con otra del mismo nombre; " + e.Pares.Count + " parejas: " + mismas + " la misma grabacion ("
                 + mejor + " con una claramente mejor), " + otras + " que no son la misma, " + falta + " por medir";
         }
         internal static void Vivo(StringBuilder sb)
         {
             Estado e = Volatile.Read(ref estado);
-            int mismas = 0, mejor = 0;
-            foreach (Par p in e.Pares) if (p.Estado == 1) { mismas++; if (p.Mejor != 0) mejor++; }
+            int mismas = e.Mismas, mejor = e.ConMejor;
             sb.Append(Nombre).Append(" archivos=").Append(e.Archivos.ToString(CultureInfo.InvariantCulture)).Append(" candidatas=").Append(e.Candidatas.ToString(CultureInfo.InvariantCulture))
               .Append(" con_forma=").Append(e.ConForma.ToString(CultureInfo.InvariantCulture)).Append(" parejas=").Append(e.Pares.Count.ToString(CultureInfo.InvariantCulture))
               .Append(" mismas=").Append(mismas.ToString(CultureInfo.InvariantCulture)).Append(" con_mejor=").Append(mejor.ToString(CultureInfo.InvariantCulture))
@@ -142,7 +146,7 @@ namespace Rocola
         {
             Carga();
             int version = -1; char cadAntes = ' '; bool algo = true; int espera = EsperaSinTrabajoMs;
-            List<List<Rec>> grupos = null; int archivos = 0;
+            List<List<Rec>> grupos = null; int archivos = 0; long ultimaPublicaMs = 0;
             while (!parar)
             {
                 if (!algo) despierta.WaitOne(espera);
@@ -174,6 +178,10 @@ namespace Rocola
                         }
                         // 2) LOS GRUPOS DE NOMBRE (y de ISRC)
                         grupos = Grupos(l); archivos = l.Count;
+                        // (la 53, Q1) las rutas que estan en algun grupo: una medida nueva de otra cancion no cambia ningun veredicto (Tocada)
+                        HashSet<string> enG = new HashSet<string>(StringComparer.Ordinal);
+                        foreach (List<Rec> g in grupos) foreach (Rec r in g) enG.Add(r.Ruta);
+                        Volatile.Write(ref enGrupos, enG);
                         // 3) LA FORMA de las que tienen pareja de nombre
                         foreach (List<Rec> g in grupos)
                             foreach (Rec r in g)
@@ -189,19 +197,40 @@ namespace Rocola
                     }
                     // 4) LAS PAREJAS (si algo cambio: los archivos y las formas de una pasada completa, las medidas, la cadena)
                     char cad = (char)Cadena;
-                    int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
-                    if (completa || v != version || cad != cadAntes)
+                    // (la 53, Q1) ANTES cada medida nueva de CUALQUIER cancion (una cada ~10 s en el repaso, durante meses) rehacia todas las parejas
+                    // (53 622 objetos y 52 000 cadenas con 45 879 candidatas en el bar): ahora solo si lo medido es de una cancion de algun grupo
+                    // (VersionCopias) y, mientras queden parejas por medir, a los 2 minutos como pronto; una pasada completa o otra cadena, al momento
+                    int v = Volatile.Read(ref VersionCopias);
+                    long ahoraMs = Environment.TickCount64;
+                    Estado actual = Volatile.Read(ref estado);
+                    bool pendientes = actual.Pendientes > 0;
+                    long cada = Math.Min(PublicaCadaMs, (long)(actual.Pares.Count * PublicaMsPorPareja));   // (lo que cuesta rehacer: con 50 000 parejas, 2 minutos; con 3, nada)
+                    if (completa || cad != cadAntes || (v != version && (!pendientes || ahoraMs - ultimaPublicaMs >= cada)))
                     {
-                        version = v; cadAntes = cad;
-                        Publica(grupos, cad, archivos);
+                        version = v; cadAntes = cad; ultimaPublicaMs = ahoraMs;
+                        Publica(grupos, cad, archivos, completa);
                     }
-                    foreach (Par p in Volatile.Read(ref estado).Pares) if (p.Estado == 0) { espera = 2000; break; }   // (alguna por medir: se mira otra vez pronto, pero solo si la medida cambio)
+                    if (Volatile.Read(ref estado).Pendientes > 0) espera = 2000;   // (alguna por medir: se mira otra vez pronto, pero solo si la medida cambio)
                     if (completa && renglones > 200 && renglones > recs.Count * 3 / 2) Compacta();
                 }
                 catch (Exception ex) { RocolaOs.Falla(Nombre, "las copias repetidas", ex); Thread.Sleep(5000); Volatile.Write(ref fotoNueva, 1); algo = true; }   // (reintenta la pasada entera, como la vuelta de antes)
             }
         }
         private const int EsperaSinTrabajoMs = 60000;
+        // (la 53, Q1) con parejas por medir, las publicaciones por una medida nueva van como mucho cada 2 minutos
+        internal static int PublicaCadaMs = 120000;
+        internal const double PublicaMsPorPareja = 2.4;   // (50 000 parejas: los 2 minutos; una biblioteca chica no espera nada)
+        // (la 53, Q1) las rutas que estan en algun grupo (la pasada completa la pone) y la cuenta de lo medido que SI toca a un grupo
+        private static HashSet<string> enGrupos;
+        internal static int VersionCopias;
+        internal static void Tocada(string ruta)
+        {
+            HashSet<string> s = Volatile.Read(ref enGrupos);
+            if (s == null || ruta == null || s.Contains(ruta)) Interlocked.Increment(ref VersionCopias);
+        }
+        internal static void TocadaTodo() { Interlocked.Increment(ref VersionCopias); }
+        // (para las pruebas) la medida de una ruta: la de la tabla de medidas con su sello, o lo que ponga la prueba
+        internal static Func<string, char, RocolaOsMedidaNueva> ValidaFn = (r, c) => RocolaOsMedidaTabla.Valida(r, c);
 
         internal static Rec Lee(Pista p, long lg, long cr, long es)
         {
@@ -253,30 +282,86 @@ namespace Rocola
         }
 
         // ---------------------------------------------------------------- el veredicto
-        private static void Publica(List<List<Rec>> grupos, char cad, int archivos)
+        // (la 53, Q1) lo de cada pareja de la ultima publicacion de ESTOS grupos (uno por grupo, en el orden i < j): si lo que se mira para decidirla es lo
+        // mismo (las mismas fichas de archivo, las mismas medidas, las mismas formas y las mismas fichas de calidad), el veredicto es el mismo y se
+        // reusa el objeto; solo se rehace el estado entero si alguna pareja cambio. Solo lo toca el hilo de las copias.
+        private static List<Par[]> previos; private static List<List<Rec>> previosDe;
+        private static bool MismaFicha(RocolaOsCopiaFicha a, RocolaOsCopiaFicha b)
         {
+            if (ReferenceEquals(a, b)) return true;
+            if (a == null || b == null) return false;
+            return a.Danos == b.Danos && a.Falsa == b.Falsa && a.Huecos == b.Huecos && a.CorteHz.Equals(b.CorteHz);
+        }
+        internal static long Publicaciones, Reusadas;   // (para las pruebas) publicaciones que rehicieron el estado y parejas que se reusaron
+        private static void Publica(List<List<Rec>> grupos, char cad, int archivos, bool completa)
+        {
+            if (!ReferenceEquals(previosDe, grupos))
+            {
+                previos = new List<Par[]>(grupos.Count);
+                for (int i = 0; i < grupos.Count; i++) previos.Add(null);
+                previosDe = grupos;
+            }
+            bool cambio = completa;
+            int ng = grupos.Count;
+            RocolaOsMedidaNueva[][] ms = new RocolaOsMedidaNueva[ng][];
+            RocolaOsCopiaFicha[][] fs = new RocolaOsCopiaFicha[ng][];
+            // 1) las parejas de cada grupo: las de antes si lo que se mira es igual, si no, se deciden de nuevo
+            for (int gi = 0; gi < ng; gi++)
+            {
+                List<Rec> g = grupos[gi]; int n = g.Count;
+                RocolaOsMedidaNueva[] m = new RocolaOsMedidaNueva[n];
+                RocolaOsCopiaFicha[] f = new RocolaOsCopiaFicha[n];
+                for (int i = 0; i < n; i++)
+                {
+                    RocolaOsMedidaNueva x = ValidaFn(g[i].Ruta, cad);
+                    m[i] = x != null && x.Alg == RocolaOsMedidaNueva.Algoritmo && !x.Muda ? x : null;
+                }
+                ms[gi] = m; fs[gi] = f;
+                Par[] ps = previos[gi];
+                if (ps == null) previos[gi] = ps = new Par[n * (n - 1) / 2];
+                int k = 0;
+                for (int i = 0; i < n; i++)
+                    for (int j = i + 1; j < n; j++, k++)
+                    {
+                        Par o = ps[k];
+                        bool igual = o != null && ReferenceEquals(o.Ra, g[i]) && ReferenceEquals(o.Rb, g[j]) && ReferenceEquals(o.Ma, m[i]) && ReferenceEquals(o.Mb, m[j])
+                            && ReferenceEquals(o.Sa, g[i].Forma) && ReferenceEquals(o.Sb, g[j].Forma);
+                        if (igual && m[i] != null && m[j] != null) igual = MismaFicha(o.Fa, FichaLazy(g, m, f, i)) && MismaFicha(o.Fb, FichaLazy(g, m, f, j));
+                        if (igual) { Reusadas++; continue; }
+                        bool conMedidas = m[i] != null && m[j] != null;   // (sin las dos medidas la ficha no decide nada: ni se pide)
+                        Par p = Compara(g[i], m[i], conMedidas ? FichaLazy(g, m, f, i) : null, g[j], m[j], conMedidas ? FichaLazy(g, m, f, j) : null);
+                        p.Ra = g[i]; p.Rb = g[j]; p.Ma = m[i]; p.Mb = m[j]; p.Sa = g[i].Forma; p.Sb = g[j].Forma;
+                        if (conMedidas) { p.Fa = f[i]; p.Fb = f[j]; }
+                        ps[k] = p; cambio = true;
+                    }
+            }
+            if (!cambio) return;   // (nada de lo que se mira cambio: el estado publicado ya es este)
+            Publicaciones++;
+            // 2) el estado entero (las mismas cuentas y el mismo orden de siempre)
             Estado e = new Estado(); e.Archivos = archivos;
             int gid = 0;
-            foreach (List<Rec> g in grupos)
+            for (int gi = 0; gi < ng; gi++)
             {
+                List<Rec> g = grupos[gi]; Par[] ps = previos[gi];
+                RocolaOsMedidaNueva[] m = ms[gi]; RocolaOsCopiaFicha[] f = fs[gi];
                 e.Candidatas += g.Count;
                 foreach (Rec r in g) if (r.Forma != null && r.Forma.Length > 0) e.ConForma++;
-                // las medidas (con la cadena de ahora) y las fichas
-                RocolaOsMedidaNueva[] m = new RocolaOsMedidaNueva[g.Count];
-                RocolaOsCopiaFicha[] f = new RocolaOsCopiaFicha[g.Count];
-                for (int i = 0; i < g.Count; i++)
+                bool alguna1 = false;
+                for (int q0 = 0; q0 < ps.Length; q0++)
                 {
-                    RocolaOsMedidaNueva x = RocolaOsMedidaTabla.Valida(g[i].Ruta, cad);
-                    m[i] = x != null && x.Alg == RocolaOsMedidaNueva.Algoritmo && !x.Muda ? x : null;
-                    f[i] = FichaDe(g[i], m[i]);
+                    Par p = ps[q0]; e.Pares.Add(p);
+                    if (p.Estado == 0) e.Pendientes++;
+                    else if (p.Estado == 1) { alguna1 = true; e.Mismas++; if (p.Mejor != 0) e.ConMejor++; }
+                    else e.Otras++;
                 }
+                if (!alguna1) continue;   // (sin ninguna pareja confirmada no hay misma grabacion ni mejor: nada que armar)
                 bool[,] misma = new bool[g.Count, g.Count];
                 int[,] gana = new int[g.Count, g.Count];   // 1: la fila es claramente mejor que la columna
+                int k = 0;
                 for (int i = 0; i < g.Count; i++)
-                    for (int j = i + 1; j < g.Count; j++)
+                    for (int j = i + 1; j < g.Count; j++, k++)
                     {
-                        Par p = Compara(g[i], m[i], f[i], g[j], m[j], f[j]);
-                        e.Pares.Add(p);
+                        Par p = ps[k];
                         if (p.Estado == 1) { misma[i, j] = misma[j, i] = true; if (p.Mejor == 1) gana[i, j] = 1; else if (p.Mejor == 2) gana[j, i] = 1; }
                     }
                 // LA MISMA GRABACION: los unidos por parejas confirmadas
@@ -297,7 +382,7 @@ namespace Rocola
                     for (int j = 0; j < g.Count; j++)
                     {
                         if (gana[j, i] != 1) continue;
-                        if (mejor < 0 || gana[j, mejor] == 1 || (gana[mejor, j] != 1 && Puntos(f[j], g[j]) > Puntos(f[mejor], g[mejor]))) mejor = j;
+                        if (mejor < 0 || gana[j, mejor] == 1 || (gana[mejor, j] != 1 && Puntos(FichaLazy(g, m, f, j), g[j]) > Puntos(FichaLazy(g, m, f, mejor), g[mejor]))) mejor = j;
                     }
                     if (mejor >= 0) e.Mejor[g[i].Ruta] = g[mejor].Ruta;
                 }
@@ -306,6 +391,10 @@ namespace Rocola
             Estado antes = Volatile.Read(ref estado);
             Volatile.Write(ref estado, e);
             if (antes.Mejor.Count != e.Mejor.Count || antes.Grupo.Count != e.Grupo.Count || antes.Pares.Count != e.Pares.Count) Apunta(Resumen());
+        }
+        private static RocolaOsCopiaFicha FichaLazy(List<Rec> g, RocolaOsMedidaNueva[] m, RocolaOsCopiaFicha[] f, int i)
+        {
+            return f[i] ?? (f[i] = FichaDe(g[i], m[i]));
         }
         private static int Orden(Par p) { return p.Estado == 1 ? (p.Mejor != 0 ? 0 : 1) : p.Estado == 0 ? 2 : 3; }
         private static double Puntos(RocolaOsCopiaFicha f, Rec r) { return (f.Danos == 1 ? -10 : 0) + (f.Falsa == 1 ? -5 : 0) + (f.Huecos == 1 ? -1 : 0) + f.CorteHz / 1000.0 + (r.Hz >= 44100 ? 2 : 0); }
@@ -324,7 +413,7 @@ namespace Rocola
         internal static Par Compara(Rec a, RocolaOsMedidaNueva ma, RocolaOsCopiaFicha fa, Rec b, RocolaOsMedidaNueva mb, RocolaOsCopiaFicha fb)
         {
             Par p = new Par { A = a.Ruta, B = b.Ruta };
-            if (ma == null || mb == null) { p.Por = "por medir (" + (ma == null ? Path.GetFileName(a.Ruta) : Path.GetFileName(b.Ruta)) + ")"; return p; }
+            if (ma == null || mb == null) { p.PorMedir(ma == null ? a.Ruta : b.Ruta); return p; }
             p.DifSeg = Math.Abs(ma.Segundos - mb.Segundos);
             if (p.DifSeg > DuracionTolSeg) { p.Estado = -1; p.Por = "duran distinto (" + p.DifSeg.ToString("0.0", CultureInfo.InvariantCulture) + " s)"; return p; }
             if (a.Forma == null || b.Forma == null) { p.Por = "por leer su forma"; return p; }
@@ -504,32 +593,49 @@ namespace Rocola
         // archivos, los grupos) la hace el de fondo; la lista solo se rehace si la biblioteca cambio, y en su turno (RocolaOs.TomaTurnoDeLista).
         private int rocolaOsCopiasCuenta = -1; private long rocolaOsCopiasFotoMs; private bool rocolaOsCopiasArmando, rocolaOsCopiasTrabajaba;
         private List<RocolaOsCopias.Pista> rocolaOsCopiasUltima;
+        private int rocolaOsCopiasEnFondo;   // (la 53, Q2) 1 mientras el hilo de fondo arma la lista
         private void RocolaOsLatidoCopias()
         {
             if (!RocolaOsCopias.Va) { rocolaOsCopiasTrabajaba = false; return; }
             RocolaOsCopias.Cadena = localAuto ? 'B' : 'A';   // (la medida que vale: con el modo billar guardado, la de la B)
             if (libBuilding) { rocolaOsCopiasArmando = true; return; }
+            if (Volatile.Read(ref rocolaOsCopiasEnFondo) != 0) return;   // (la 53, Q2) la lista se esta armando de fondo
             long ahora = Environment.TickCount64;
             bool cambio = !rocolaOsCopiasTrabajaba || rocolaOsCopiasArmando || searchIndex.Count != rocolaOsCopiasCuenta || rocolaOsCopiasUltima == null;
             if (!cambio)
             {
-                if (ahora - rocolaOsCopiasFotoMs >= 3600000) { rocolaOsCopiasFotoMs = ahora; RocolaOsCopias.Foto(rocolaOsCopiasUltima); }   // (la de cada hora: la misma lista, sin rehacerla)
+                if (ahora - rocolaOsCopiasFotoMs >= RocolaOsListasFondo.PasadaCadaMs) { rocolaOsCopiasFotoMs = ahora; RocolaOsCopias.Foto(rocolaOsCopiasUltima); }   // (la de cada 24 horas, la 53 Q5: la misma lista, sin rehacerla)
                 return;
             }
             if (!RocolaOs.TomaTurnoDeLista()) return;
             rocolaOsCopiasTrabajaba = true; rocolaOsCopiasArmando = false; rocolaOsCopiasCuenta = searchIndex.Count; rocolaOsCopiasFotoMs = ahora;
+            // (la 53, Q2) la pantalla solo toma la foto del indice; la lista (118 000 objetos) la arma el hilo de fondo (RocolaOs.ListasFondo.cs)
+            SearchItem[] foto = searchIndex.ToArray();
+            Volatile.Write(ref rocolaOsCopiasEnFondo, 1);
+            RocolaOsListasFondo.Encarga("copias", delegate
+            {
+                try
+                {
+                    List<RocolaOsCopias.Pista> l = RocolaOsCopiasArma(foto);
+                    Volatile.Write(ref rocolaOsCopiasUltima, l);
+                    RocolaOsCopias.Foto(l);
+                }
+                finally { Volatile.Write(ref rocolaOsCopiasEnFondo, 0); }
+            });
+        }
+        private static List<RocolaOsCopias.Pista> RocolaOsCopiasArma(SearchItem[] foto)
+        {
             List<RocolaOsCopias.Pista> l = new List<RocolaOsCopias.Pista>();
             HashSet<string> vistas = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < searchIndex.Count; i++)
+            for (int i = 0; i < foto.Length; i++)
             {
-                SearchItem si = searchIndex[i];
+                SearchItem si = foto[i];
                 if (si == null || si.Kind != 2 || si.TrackRef == null || si.TrackRef.Path == null) continue;
                 string p = si.TrackRef.Path;
                 if (p.StartsWith("spotify:", StringComparison.Ordinal) || !vistas.Add(p)) continue;
                 l.Add(new RocolaOsCopias.Pista { Ruta = p, Titulo = si.TrackRef.Title, Artista = si.TrackRef.Artist });
             }
-            rocolaOsCopiasUltima = l;
-            RocolaOsCopias.Foto(l);
+            return l;
         }
 
         // LA FORMA DE UNA COPIA: la energia de cada medio segundo (los dos canales), decodificada en coma flotante y sin huecos (la apertura de la

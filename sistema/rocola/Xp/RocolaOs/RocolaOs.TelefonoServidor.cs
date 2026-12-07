@@ -28,6 +28,10 @@ namespace Rocola
         private static volatile TcpListener oyente; private static readonly object candado = new object(); private static Thread hilo; private static volatile bool parar;
         private static string errorAbrir; private static long proximoIntento; private static bool avisoError;
         private static volatile string cuerpo = "";
+        // (la 53, Q6) cuando se armo la foto, y cuando fue la ultima vez que una pagina la pidio: sin pagina abierta (casi siempre) la foto se rehace cada 30 s, no cada segundo
+        private static long cuerpoMs, ultimaPeticionMs = long.MinValue / 2;
+        internal const long MiranMs = 20000, SinMirarMs = 30000, FrescaMs = 1500;
+        internal static long Armadas;   // (pruebas) cuantas veces se armo la foto
         private static int enCurso;
         internal static long Atendidas;      // (pruebas) peticiones que llegaron de una red valida
         internal static bool Escuchando { get { return oyente != null; } }
@@ -42,12 +46,38 @@ namespace Rocola
                 bool quiero = RocolaOsTelefono.Cuantos > 0 || RocolaOsTelefono.ProvisionalVigente;
                 if (quiero && oyente == null && Environment.TickCount64 >= proximoIntento) Abre();
                 else if (!quiero && oyente != null) Cierra("sin telefonos enlazados ni QR a la vista");
-                if (oyente != null) cuerpo = f.RocolaOsTelefonoCuerpo();
+                if (oyente != null)
+                {
+                    long ahora = Environment.TickCount64;
+                    bool miran = ahora - Interlocked.Read(ref ultimaPeticionMs) < MiranMs;
+                    if (miran || cuerpo.Length == 0 || ahora - Interlocked.Read(ref cuerpoMs) >= SinMirarMs) Refresca(f);
+                }
                 RocolaOsTelefonoMas.Late(f);
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "el latido del servidor del telefono", ex); }
         }
-        internal static void Refresca(Form1 f) { try { cuerpo = f.RocolaOsTelefonoCuerpo(); } catch { } }
+        internal static void Refresca(Form1 f)
+        {
+            try { cuerpo = f.RocolaOsTelefonoCuerpo(); Interlocked.Exchange(ref cuerpoMs, Environment.TickCount64); Interlocked.Increment(ref Armadas); } catch { }
+        }
+        // (la 53, Q6) la pagina pregunta por el estado: se anota que alguien mira y, si la foto es vieja (nadie miraba), se arma ahora, en el hilo de la pantalla, y se espera
+        // un momento: la primera respuesta sale igual de fresca que antes
+        private static string CuerpoParaPagina()
+        {
+            long ahora = Environment.TickCount64;
+            Interlocked.Exchange(ref ultimaPeticionMs, ahora);
+            if (ahora - Interlocked.Read(ref cuerpoMs) < FrescaMs && cuerpo.Length > 0) return cuerpo;
+            try
+            {
+                using (ManualResetEventSlim listo = new ManualResetEventSlim(false))
+                {
+                    Form1 f = RocolaOs.LaRocola;
+                    if (f != null && RocolaOs.Encarga(RocolaOsTelefono.Nombre + ":estado", delegate { try { Refresca(f); } finally { try { listo.Set(); } catch (ObjectDisposedException) { } } })) listo.Wait(1500);   // (si la pantalla tarda mas de 1,5 s, el evento ya se tiro: no es un fallo)
+                }
+            }
+            catch { }
+            return cuerpo;
+        }
 
         private static void Abre()
         {
@@ -278,7 +308,7 @@ namespace Rocola
                     case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Manifiesto)); return;
                     case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(192)); return;
                     case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(512)); return;
-                    case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, cuerpo)); return;
+                    case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, CuerpoParaPagina())); return;
                     case "descarga/bitacora.zip":
                     {
                         string ruta, nom = RocolaOsTelefonoMas.RutaBitacora(out ruta);

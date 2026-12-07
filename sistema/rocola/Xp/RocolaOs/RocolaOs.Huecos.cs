@@ -438,22 +438,23 @@ namespace Rocola
         private int rocolaOsHuecosCuenta = -1;
         private long rocolaOsHuecosFotoMs;
         private List<string> rocolaOsHuecosUltima;
+        private int rocolaOsHuecosEnFondo;
         private void RocolaOsHuecosLatido()
         {
             bool sirve = RocolaOsHuecos.Sirve;
             RocolaOsHuecos.Repaso = sirve;
             if (!sirve) { rocolaOsHuecosActivo = false; return; }
             if (libBuilding) { rocolaOsHuecosArmando = true; return; }
+            if (Volatile.Read(ref rocolaOsHuecosEnFondo) != 0) return;   // (la 53, Q2) la lista se esta armando de fondo
             long ahora = Environment.TickCount64;
             if (rocolaOsHuecosActivo && !rocolaOsHuecosArmando && searchIndex.Count == rocolaOsHuecosCuenta && rocolaOsHuecosUltima != null)
             {
-                if (ahora - rocolaOsHuecosFotoMs >= 3600000) { rocolaOsHuecosFotoMs = ahora; RocolaOsHuecos.Repasa(rocolaOsHuecosUltima); }
+                if (ahora - rocolaOsHuecosFotoMs >= RocolaOsListasFondo.PasadaCadaMs) { rocolaOsHuecosFotoMs = ahora; RocolaOsHuecos.Repasa(rocolaOsHuecosUltima); }
                 return;
             }
             if (!RocolaOs.TomaTurnoDeLista()) return;
             bool arranca = !rocolaOsHuecosActivo;
             rocolaOsHuecosActivo = true; rocolaOsHuecosArmando = false; rocolaOsHuecosCuenta = searchIndex.Count; rocolaOsHuecosFotoMs = ahora;
-            rocolaOsHuecosUltima = RocolaOsRutasMp3();
             List<string> primero = null;
             if (arranca)
             {
@@ -467,7 +468,19 @@ namespace Rocola
                     if (vistas.Add(it.Song.Path)) primero.Add(it.Song.Path);
                 }
             }
-            RocolaOsHuecos.Repasa(rocolaOsHuecosUltima, primero);
+            // (la 53, Q2) la pantalla solo toma la foto del indice; la lista de rutas la arma el hilo de fondo
+            SearchItem[] foto = searchIndex.ToArray();
+            Volatile.Write(ref rocolaOsHuecosEnFondo, 1);
+            RocolaOsListasFondo.Encarga("huecos", delegate
+            {
+                try
+                {
+                    List<string> l = RocolaOsRutasMp3De(foto);
+                    Volatile.Write(ref rocolaOsHuecosUltima, l);
+                    RocolaOsHuecos.Repasa(l, primero);
+                }
+                finally { Volatile.Write(ref rocolaOsHuecosEnFondo, 0); }
+            });
         }
     }
 }

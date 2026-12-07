@@ -40,6 +40,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
 
 namespace Rocola
 {
@@ -223,18 +224,44 @@ namespace Rocola
             sb.Append("abierta_s=").Append(((ahora - arranqueMs) / 1000).ToString(CultureInfo.InvariantCulture)).Append('\n');
             r.RocolaOsVidaRenglones(sb);
             RocolaOsDiagMemoria.Vivo(sb);   // (la 53, Y4) mem_libre_mb, shmem_mb y run_usado_mb
+            RocolaOsArranque.Vivo(sb);   // (la 53, Q3) cuanto tardo cada paso del arranque
             RocolaOs.RenglonesVivos(sb);
             if (sb.Length > TopeBytes) { sb.Length = TopeBytes; int k = sb.ToString().LastIndexOf('\n'); if (k > 0) sb.Length = k + 1; }
-            string ruta = ArchivoVivo;
-            File.WriteAllText(ruta + ".n", sb.ToString());
-            File.Move(ruta + ".n", ruta, true);
-            Escrituras++;
+            // (la 53, Q8) el texto se arma aqui (lo de la rocola solo lo lee el hilo de la pantalla) y el archivo lo escribe el hilo de fondo
+            // (las listas: «listas-fondo»); si llegan dos antes de que el hilo acabe, se escribe la ultima
+            string texto = sb.ToString();
+            lock (cerrojoTexto) pendiente = texto;
+            RocolaOsListasFondo.Encarga("vivo", EscribeArchivo);
+        }
+        private static readonly object cerrojoTexto = new object(), cerrojoArchivo = new object();
+        private static string pendiente; private static int generacion;
+        private static void EscribeArchivo()
+        {
+            string texto; int gen;
+            lock (cerrojoTexto) { texto = pendiente; pendiente = null; gen = generacion; }
+            if (texto == null) return;
+            lock (cerrojoArchivo)
+            {
+                lock (cerrojoTexto) { if (gen != generacion) return; }   // (la rocola se cerro entre medias: el archivo no vuelve)
+                try
+                {
+                    string ruta = ArchivoVivo;
+                    File.WriteAllText(ruta + ".n", texto);
+                    File.Move(ruta + ".n", ruta, true);
+                    Interlocked.Increment(ref Escrituras);
+                }
+                catch (Exception ex) { RocolaOs.Falla(Nombre, "escribir rocola-vivo.txt", ex); }
+            }
         }
 
         // al cerrarse la rocola: ya no hay «lo que pasa ahora»
         internal static void Borra()
         {
-            try { File.Delete(ArchivoVivo); File.Delete(ArchivoVivo + ".n"); } catch { }
+            lock (cerrojoTexto) { pendiente = null; generacion++; }
+            lock (cerrojoArchivo)
+            {
+                try { File.Delete(ArchivoVivo); File.Delete(ArchivoVivo + ".n"); } catch { }
+            }
         }
     }
 }
