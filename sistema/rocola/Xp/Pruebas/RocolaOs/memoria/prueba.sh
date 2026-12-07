@@ -22,6 +22,7 @@
 #              las sesiones de la 53 NO llevaban: EXTRA_OS='agudos_mp3=1\ntono_parejo=1\nnivel_lufs=-24\nluna_camino=1\nnebulosas=0'
 #              (agudos_mp3 enciende tambien el repaso de los huecos de fondo, como en el bar)
 #   SEMILLA    el programa que siembra la base (la primera vez; por defecto el mismo PROGRAMA)
+#   GUARDA     1: no borra al final lo grande de la sesion (el disco con la cache de portadas, ~600 MB, y las tablas de los datos)
 # LA BASE: la primera vez se arma una carpeta de datos «como en el bar despues de unos dias»: la rocola abre la biblioteca entera (el escaneo
 # de 118 000 archivos), baja el catalogo y deja sus tablas; se guarda en T/base y cada sesion empieza de una COPIA de ella (asi todas parten de
 # lo mismo). Borrar T/base para rehacerla.
@@ -163,5 +164,11 @@ cp "$o/run/rocola-vivo.txt" "$o/vivo-final.txt" 2>/dev/null
 kill -TERM $ROCOLA 2>/dev/null; for i in $(seq 1 60); do kill -0 $ROCOLA 2>/dev/null || break; sleep 1; done; kill -KILL $ROCOLA 2>/dev/null; wait $ROCOLA 2>/dev/null
 wait $MU 2>/dev/null; kill $APIPID 2>/dev/null; wait $APIPID 2>/dev/null
 [ $vivo = 1 ] || echo "OJO: la rocola se cerro sola antes de tiempo (mira $o/salida.txt)"
-rm -rf "$dk/ia-xp/rocola_miniaturas" 2>/dev/null   # (lo grande de la sesion: no hace falta guardarlo)
+# (lo grande de la sesion no se guarda: el disco -la cache de portadas del catalogo, ~600 MB, y las miniaturas- y las tablas de mas de 1 MB
+# de los datos; quedan las bitacoras, rocola_os.txt y lo de /run. GUARDA=1: todo)
+if [ "${GUARDA:-0}" != 1 ]; then
+  rm -rf "$dk"
+  find "$d" -maxdepth 1 -type f -size +1M ! -name rocola_os_bitacora.txt ! -name rocola_error.txt -delete 2>/dev/null
+  rm -rf "$d/papelera" 2>/dev/null
+fi
 python3 "$G/resumen.py" "$T/sesiones" "$nombre" | tee "$o/resumen.txt"
