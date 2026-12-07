@@ -63,7 +63,7 @@ namespace Rocola
             }
             titulos.Add(""); titulos.Add("Supercalifragilisticoespialidoso"); titulos.Add(" Los Tigres"); titulos.Add("Los Tigres del Norte");
             float[] escalas = { 1f, 1.25f, 1.333f, 1.875f };
-            long casos = 0, distintos = 0, sinMemo = 0, conMemo = 0;
+            long casos = 0, distintos = 0, sinMemo = 0, conMemo = 0, cpuSin = 0, cpuCon = 0;
             foreach (float s in escalas)
                 foreach (bool artista in new[] { false, true })
                 {
@@ -85,28 +85,34 @@ namespace Rocola
                             }
                         // lo que se ahorra en el buscador: 30 teclas, cada una con 12 tarjetas a la vista (casi las mismas de una tecla a la otra) horneadas 3 veces
                         RocolaOsCortes mem = new RocolaOsCortes(); int tw = (int)(200 * s);
+                        long m0 = RocolaOsCortes.Medidas, t0 = RocolaOsPgMide.CpuNs();
                         for (int tecla = 0; tecla < 30; tecla++)
                             for (int horno = 0; horno < 3; horno++)
                                 for (int ct = 0; ct < 12; ct++)
                                 {
                                     string t = titulos[(tecla / 3 * 4 + ct) % titulos.Count], s1, r;
-                                    long m0 = RocolaOsCortes.Medidas;
                                     RocolaOsCortes.DosRenglones(t, tw, mide, out s1, out r);
-                                    sinMemo += RocolaOsCortes.Medidas - m0;
+                                }
+                        sinMemo += RocolaOsCortes.Medidas - m0; cpuSin += RocolaOsPgMide.CpuNs() - t0;
+                        m0 = RocolaOsCortes.Medidas; t0 = RocolaOsPgMide.CpuNs();
+                        for (int tecla = 0; tecla < 30; tecla++)
+                            for (int horno = 0; horno < 3; horno++)
+                                for (int ct = 0; ct < 12; ct++)
+                                {
+                                    string t = titulos[(tecla / 3 * 4 + ct) % titulos.Count], s1, r;
                                     RocolaOsCortes.Corte cc;
                                     if (mem.Busca(f, AjusteLetra.SuaveAjustada, tw, t, out cc)) continue;
-                                    m0 = RocolaOsCortes.Medidas;
                                     RocolaOsCortes.DosRenglones(t, tw, mide, out s1, out r);
-                                    conMemo += RocolaOsCortes.Medidas - m0;
                                     mem.Guarda(f, AjusteLetra.SuaveAjustada, tw, t, s1, r);
                                 }
+                        conMemo += RocolaOsCortes.Medidas - m0; cpuCon += RocolaOsPgMide.CpuNs() - t0;
                     }
                 }
             bool ok = distintos == 0 && casos > 100000;
             Console.WriteLine((ok ? "BIEN  " : "MAL   ") + "los mismos dos renglones que la 52 en " + casos + " cortes (" + titulos.Count + " titulos, 4 escalas, titulo y artista, 13 anchos): " + distintos + " distintos");
             if (ok) bien++; else mal++;
             ok = conMemo * 3 <= sinMemo;
-            Console.WriteLine((ok ? "BIEN  " : "MAL   ") + "con la memoria, 30 teclas de 12 tarjetas horneadas 3 veces miden " + conMemo + " textos en vez de " + sinMemo + " (" + (sinMemo > 0 ? (100.0 * conMemo / sinMemo).ToString("0") : "-") + " %)");
+            Console.WriteLine((ok ? "BIEN  " : "MAL   ") + "con la memoria, 30 teclas de 12 tarjetas horneadas 3 veces miden " + conMemo + " textos en vez de " + sinMemo + " (" + (sinMemo > 0 ? (100.0 * conMemo / sinMemo).ToString("0") : "-") + " %); procesador " + (cpuCon / 1e6).ToString("0.0") + " ms en vez de " + (cpuSin / 1e6).ToString("0.0") + " ms (de 4 escalas x 2 letras x 30 teclas: por tecla " + (cpuCon / 240e3).ToString("0") + " us en vez de " + (cpuSin / 240e3).ToString("0") + " us)");
             if (ok) bien++; else mal++;
             // la memoria de cortes: lo guardado es lo mismo que cortar otra vez; otra letra, otro modo u otro ancho no lo toman
             RocolaOsCortes memo = new RocolaOsCortes();
