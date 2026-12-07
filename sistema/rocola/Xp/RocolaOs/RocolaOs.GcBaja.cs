@@ -6,6 +6,7 @@
 // (generacion 2 en paralelo) y las chicas siguen. Con DOTNET_gcServer=0 (la de estacion), LowLatency como antes. Los topes de XP no cambian.
 // No cambia nada de lo que se ve ni de lo que suena: solo cuando la limpieza para el programa. Automatico, sin interruptor.
 //   rocola-xp --prueba-gc-baja   pide el modo como lo pide XP, lo vuelve a leer (que el GC lo tomo) y lo deja como estaba
+//                                (y, de paso, A6 y A7: el tope del recorte de /run segun la memoria y los hilos de portadas segun los nucleos)
 using System;
 using System.Runtime;
 using System.Runtime.CompilerServices;
@@ -54,6 +55,18 @@ namespace Rocola
             GC.Collect(0); GC.Collect(2, GCCollectionMode.Optimized, false);
             si("con el modo puesto se puede limpiar (gen0 " + GC.CollectionCount(0) + ", gen2 " + GC.CollectionCount(2) + ")", basura[63].Length == 200000);
             PonLatenciaGc(previo);
+            // (A6) el tope del recorte de /run de Spotify segun /proc/meminfo; (A7) los hilos de portadas segun los nucleos
+            const long MB = 1024L * 1024, GBkb = 1024L * 1024;
+            si("A6: el A4 (2 442 MB en total) recorta a 60 MB", RocolaOsSpotifyCatalogoRecorte.TopeSegunMemoria(2442L * 1024, 900L * 1024) == 60 * MB);
+            si("A6: con 8 GB y mucha disponible, 150 MB como antes", RocolaOsSpotifyCatalogoRecorte.TopeSegunMemoria(8 * GBkb, 4 * GBkb) == 150 * MB);
+            si("A6: con 8 GB pero menos de 512 MB disponibles, 60 MB", RocolaOsSpotifyCatalogoRecorte.TopeSegunMemoria(8 * GBkb, 400L * 1024) == 60 * MB);
+            si("A6: sin poder leer la memoria (-1), 150 MB como antes", RocolaOsSpotifyCatalogoRecorte.TopeSegunMemoria(-1, -1) == 150 * MB);
+            long memT, memD; RocolaOsSpotifyCatalogoRecorte.LeeMemoria(out memT, out memD);
+            si("A6: /proc/meminfo se lee (total " + memT / 1024 + " MB, disponible " + memD / 1024 + " MB; tope aqui " + RocolaOsSpotifyCatalogoRecorte.TopeSegunMemoria(memT, memD) / MB + " MB)", memT > 0 && memD >= 0);
+            si("A6: el recorte va cada 10 min", RocolaOsSpotifyCatalogoRecorte.CadaMs == 600000);
+            int nuc = Environment.ProcessorCount;
+            si("A7: con " + nuc + " nucleos, " + RocolaOsPgPortadas.Hilos + " hilos de portadas de la pared y " + RocolaOsSpotifyCatalogoPortadas.Hilos + " de Spotify (con menos de 4: 4 y 3; con 4 o mas: 12 y 6)",
+                nuc >= 4 ? RocolaOsPgPortadas.Hilos == 12 && RocolaOsSpotifyCatalogoPortadas.Hilos == 6 : RocolaOsPgPortadas.Hilos == 4 && RocolaOsSpotifyCatalogoPortadas.Hilos == 3);
             Console.WriteLine();
             Console.WriteLine((mal == 0 ? "TODO BIEN: " : "FALLAN: ") + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
