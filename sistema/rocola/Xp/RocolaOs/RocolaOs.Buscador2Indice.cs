@@ -6,6 +6,7 @@
 // Sin Form1 ni archivos (la orden --prueba-buscador2 lo compila con todo el programa pero lo usa solo). Una busqueda a la vez por indice (un cerrojo).
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace Rocola
 {
@@ -678,25 +679,44 @@ namespace Rocola
             }
         }
 
+        // LA 53 (B6): las canciones de cada artista, armadas una vez con el indice (antes SuyasTop recorria las 118 000 cosas en cada consulta); en el mismo orden (por numero de cosa)
+        private int[] suyasIni, suyasLista; private readonly object suyasCj = new object();
+        private void ArmaSuyas()
+        {
+            if (Volatile.Read(ref suyasLista) != null) return;
+            lock (suyasCj)
+            {
+                if (suyasLista != null) return;
+                int[] ini = new int[N + 2];
+                for (int it = 0; it < N; it++) { int d = Dueno[it]; if (d >= 0 && d < N && Tipo[it] == 2) ini[d + 1]++; }
+                for (int i = 0; i <= N; i++) ini[i + 1] += ini[i];
+                int[] lista = new int[ini[N + 1]]; int[] pos = new int[N];
+                for (int it = 0; it < N; it++) { int d = Dueno[it]; if (d >= 0 && d < N && Tipo[it] == 2) lista[ini[d] + pos[d]++] = it; }
+                suyasIni = ini; Volatile.Write(ref suyasLista, lista);
+            }
+        }
         // las canciones de un artista, las k mas famosas (a igualdad, por su numero)
         internal int[] SuyasTop(int artista, int k)
         {
+            float[] fama = Fama;   // (la 53, B5: el arreglo publicado se toma una vez; el campo puede cambiar a media ordenacion)
+            ArmaSuyas();
+            int[] lista = suyasLista, ini = suyasIni;
             List<int> l = new List<int>();
-            for (int it = 0; it < N; it++) if (Dueno[it] == artista && Tipo[it] == 2) l.Add(it);
+            if (artista >= 0 && artista < N) for (int q = ini[artista]; q < ini[artista + 1]; q++) l.Add(lista[q]);
             if (l.Count > k)
             {
                 // las k de mas fama (parcial por insercion: pocas canciones por artista)
                 int[] top = new int[k]; int n = 0;
                 foreach (int it in l)
                 {
-                    if (n == k && !(Fama[it] > Fama[top[k - 1]])) continue;
+                    if (n == k && !(fama[it] > fama[top[k - 1]])) continue;
                     int j = n < k ? n++ : k - 1;
-                    while (j > 0 && Fama[it] > Fama[top[j - 1]]) { top[j] = top[j - 1]; j--; }
+                    while (j > 0 && fama[it] > fama[top[j - 1]]) { top[j] = top[j - 1]; j--; }
                     top[j] = it;
                 }
                 return top;
             }
-            l.Sort(delegate (int a, int b) { int d = Fama[b].CompareTo(Fama[a]); return d != 0 ? d : a.CompareTo(b); });
+            l.Sort(delegate (int a, int b) { int d = fama[b].CompareTo(fama[a]); return d != 0 ? d : a.CompareTo(b); });
             return l.ToArray();
         }
         // las palabras de un campo de una cosa, en texto (para mostrar o comparar)

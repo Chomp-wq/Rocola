@@ -199,15 +199,15 @@ namespace Rocola
                 }
                 // (no acabo a tiempo, o ya cambio la generacion: se calcula aqui, como siempre)
             }
-            B2Interpretacion r;
+            B2Interpretacion r; bool fallo = false; // LA 53 (B2): lo degradado por un fallo no se guarda en recientes
             try
             {
                 Interlocked.Increment(ref Calculadas);
                 try { RocolaOsBuscador2Dic.Mira(); r = InterpretaYa(clave); }
-                catch (Exception ex) { RocolaOs.Falla(Funcion, "interpretar", ex); r = new B2Interpretacion { Limpio = MotorBusqueda.Normaliza(escrito), Buscado = MotorBusqueda.Normaliza(escrito), ParaSpotify = MotorBusqueda.Normaliza(escrito) }; }
+                catch (Exception ex) { fallo = true; RocolaOs.Falla(Funcion, "interpretar", ex); r = new B2Interpretacion { Limpio = MotorBusqueda.Normaliza(escrito), Buscado = MotorBusqueda.Normaliza(escrito), ParaSpotify = MotorBusqueda.Normaliza(escrito) }; }
                 lock (cerrojoI)
                 {
-                    if (recientesGen == gen)
+                    if (recientesGen == gen && !fallo)
                     {
                         recientes.Add(new KeyValuePair<string, B2Interpretacion>(clave, r));
                         while (recientes.Count > 16) recientes.RemoveAt(0);

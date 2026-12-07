@@ -805,10 +805,11 @@ namespace Rocola
                     }
             }
             int dir = RocolaOsPgPortadas.Mira(currentLetter, page, vecinaDespues, vecinaAntes);
-            if (rocolaOsPgVecinasLetra != currentLetter) { rocolaOsPgEsperanVecinas.Clear(); rocolaOsPgVecinasLetra = currentLetter; rocolaOsPgVecinasPagina = page; }   // (otra letra: lo de la de antes ya no)
+            if (rocolaOsPgVecinasLetra != currentLetter) { rocolaOsPgEsperan.Clear(); rocolaOsPgEsperanVecinas.Clear(); rocolaOsPgVecinasLetra = currentLetter; rocolaOsPgVecinasPagina = page; }   // (otra letra: lo de la de antes ya no)
             else if (rocolaOsPgVecinasPagina != page)
             {   // (revision) otra pagina: lo que esperaba de paginas que ya no estan cerca se olvida (si llega, la ruta la pone EnDisco al volver)
                 rocolaOsPgVecinasPagina = page;
+                rocolaOsPgEsperan.Clear();   // (la 53, D, P3: lo que esperaba de la pagina que se dejo ya no espera; la de ahora se vuelve a anotar mas abajo, en este mismo RefreshAlbums)
                 List<string> fuera = null;
                 foreach (KeyValuePair<string, List<KeyValuePair<Album, int>>> kv in rocolaOsPgEsperanVecinas)
                 {

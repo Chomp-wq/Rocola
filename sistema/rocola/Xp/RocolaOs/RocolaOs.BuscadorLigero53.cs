@@ -47,7 +47,7 @@ namespace Rocola
         private sealed class RocolaOsMiniHecha { internal SKBitmap De, Mini; internal int Lado; }
         private static readonly object rocolaOsMiniCj = new object();
         private static readonly List<RocolaOsMiniHecha> rocolaOsMinis = new List<RocolaOsMiniHecha>();
-        private const int RocolaOsMinisTope = 48;              // (lo que espera a ser tomado: ~48 x 25 KB)
+        private const int RocolaOsMinisTope = 24;              // (lo que espera a ser tomado: 12 tarjetas por pantalla y la fila que sigue; la 53, B4: de 48 a 24)
         private static long rocolaOsMiniHechas, rocolaOsMiniTomadas;
 
         // g963 (Form1.Portadas.cs, el trabajador): la portada recien leida, ANTES de publicarla en la cache (nadie mas la tiene todavia)
@@ -81,6 +81,16 @@ namespace Rocola
                 }
             }
             return null;
+        }
+        // la 53 (B4): con el buscador cerrado nadie las va a tomar (el latido de 1 s, RocolaOsCartasSuelta): se sueltan, con sus miniaturas y sin tocar las portadas (no son nuestras)
+        internal static void RocolaOsMiniSuelta()
+        {
+            lock (rocolaOsMiniCj)
+            {
+                if (rocolaOsMinis.Count == 0) return;
+                for (int i = 0; i < rocolaOsMinis.Count; i++) { try { rocolaOsMinis[i].Mini.Dispose(); } catch { } }
+                rocolaOsMinis.Clear();
+            }
         }
         internal static string RocolaOsMiniTexto()
         {

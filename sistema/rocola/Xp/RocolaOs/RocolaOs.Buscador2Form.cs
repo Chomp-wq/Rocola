@@ -47,6 +47,8 @@ namespace Rocola
                 Interlocked.Increment(ref rocolaOsB2Ver);
                 rocolaOsB2Listo = false;
                 if (RocolaOs.Activo) RocolaOsBuscador2.PonLocal(null);
+                // LA 53 (B3): lo viejo se suelta YA, para que no convivan el viejo y el nuevo mientras se arma (quien lo lea lo tiene en una variable local)
+                rocolaOsB2Ix = null; rocolaOsB2Items = null; rocolaOsB2PorRuta = null; rocolaOsB2PorArtista = null; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null;
             }
         }
 
@@ -65,7 +67,7 @@ namespace Rocola
                 {
                     if (ver != Volatile.Read(ref rocolaOsB2Ver)) return;   // (XP rehizo el suyo otra vez mientras tanto: este ya no vale)
                     rocolaOsB2Items = foto; rocolaOsB2Ix = ix; rocolaOsB2PorRuta = porRuta; rocolaOsB2PorArtista = porArtista;
-                    rocolaOsB2FamaMs = 0; rocolaOsB2FamaCuentas = -1;
+                    rocolaOsB2FamaMs = 0; rocolaOsB2FamaCuentas = -1; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null;
                     rocolaOsB2Listo = true;
                     RocolaOsBuscador2.PonLocal(ix);
                 }
@@ -179,6 +181,8 @@ namespace Rocola
         private void RocolaOsB2Fama(B2Indice ix, bool fuerza)
         {
             long ahora = Environment.TickCount64;
+            Dictionary<string, int> porRuta = rocolaOsB2PorRuta, porArtista = rocolaOsB2PorArtista;   // (la 53, B3: locales; Invalida puede soltar los campos)
+            if (porRuta == null || porArtista == null) return;
             int cuentas = songCounts.Count * 31 + artistCounts.Count;
             if (!fuerza && ahora - rocolaOsB2FamaMs < 15000 && cuentas == rocolaOsB2FamaCuentas) return;
             rocolaOsB2FamaMs = ahora; rocolaOsB2FamaCuentas = cuentas;
@@ -189,14 +193,14 @@ namespace Rocola
             { rocolaOsB2ApoyoC = new int[N]; rocolaOsB2ApoyoS = new int[N]; rocolaOsB2ApoyoA = new int[N]; rocolaOsB2ApoyoAS = new int[N]; }
             else { Array.Clear(rocolaOsB2ApoyoC, 0, N); Array.Clear(rocolaOsB2ApoyoS, 0, N); Array.Clear(rocolaOsB2ApoyoA, 0, N); Array.Clear(rocolaOsB2ApoyoAS, 0, N); }
             int[] cancion = rocolaOsB2ApoyoC, semanaC = rocolaOsB2ApoyoS, artistaN = rocolaOsB2ApoyoA, artistaSem = rocolaOsB2ApoyoAS;
-            foreach (KeyValuePair<string, int> kv in songCounts) { int i; if (rocolaOsB2PorRuta.TryGetValue(kv.Key, out i)) cancion[i] = kv.Value; }
-            foreach (KeyValuePair<string, int> kv in artistCounts) { int i; if (rocolaOsB2PorArtista.TryGetValue(kv.Key, out i)) artistaN[i] = kv.Value; }
+            foreach (KeyValuePair<string, int> kv in songCounts) { int i; if (porRuta.TryGetValue(kv.Key, out i)) cancion[i] = kv.Value; }
+            foreach (KeyValuePair<string, int> kv in artistCounts) { int i; if (porArtista.TryGetValue(kv.Key, out i)) artistaN[i] = kv.Value; }
             Dictionary<string, int> sem = null;
             try { sem = RocolaOs.Activo ? RocolaOsCuentaTop(songCounts) : null; } catch { sem = null; }
             if (sem != null && !ReferenceEquals(sem, songCounts))
                 foreach (KeyValuePair<string, int> kv in sem)
                 {
-                    int i; if (!rocolaOsB2PorRuta.TryGetValue(kv.Key, out i)) continue;
+                    int i; if (!porRuta.TryGetValue(kv.Key, out i)) continue;
                     semanaC[i] = kv.Value;
                     int d = ix.Dueno[i]; if (d >= 0) artistaSem[d] += kv.Value;
                 }
