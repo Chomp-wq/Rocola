@@ -124,6 +124,7 @@ namespace Rocola
             Pon(l, RocolaOs.Run("rocola-discos.txt"), "rocola-discos.txt", "los discos que encontro al arrancar");
             Pon(l, RocolaOs.Run("rocola-vivo.txt"), "rocola-vivo.txt", "lo que pasaba en la rocola al sacar esto (lo que suena, la cola, los creditos...)");
             Pon(l, RocolaOs.Run("rocola-vigilante.txt"), "rocola-vigilante.txt", "la memoria del equipo y lo que hizo el vigilante del lanzador (reaperturas por memoria, cortes por cuelgue)", 64 * 1024);   // (7-12-2026, version 53: /usr/bin/rocola)
+            Pon(l, RocolaOs.Run("rocola-equipo-sistema.txt"), "rocola-equipo-sistema.txt", "el sistema por dentro, una vez por encendido y otra a los 2 min: reloj de alta resolucion (hres_active), nivel de la Radeon, temperatura, gobernador de la CPU, memoria y VRAM", 64 * 1024);   // (la 55, SISTEMA1/4/5: /usr/bin/rocola)
             l.Add(new Item { Nombre = "dmesg.txt", Que = "los mensajes del nucleo de Linux (el USB, las placas, los discos, errores)", Genera = () => Salida("dmesg", new string[0], 2L * 1024 * 1024), Tope = 2L * 1024 * 1024 });
             l.Add(new Item { Nombre = "placas-de-entrada.txt", Que = "las placas de los botones, el monedero y el teclado (/proc/bus/input/devices)", Genera = () => LeeBytes("/proc/bus/input/devices", 512 * 1024) });
             l.Add(new Item { Nombre = "aparatos-usb.txt", Que = "los aparatos USB puestos, con su fabricante y modelo", Genera = () => Encoding.UTF8.GetBytes(AparatosUsb()) });

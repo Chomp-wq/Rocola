@@ -114,7 +114,13 @@ fi
 # ANTES (las monedas recien echadas, perdidas; visto en QEMU: Pruebas/Qemu/apagones.py). Con dirsync cada crear, enlazar, cambiar de
 # nombre o borrar en /rocola/datos queda en el disco al volver la llamada, sin tocar el codigo de XP (lo mismo vale para los borrados del
 # apagado a proposito). Son pocas operaciones y van en hilos de fondo.
-DATOS_OPC=noatime,dirsync
+# LA 55 (SISTEMA3): «dirsync» en TODO /rocola/datos hacia que cada portada y miniatura nueva (crear el .t.N y cambiarle el nombre; desde el 5-12
+# lo grande vive aqui dentro) esperara al disco dos veces: con el NTFS por debajo y un loop, 15 veces mas que sin el (0,31 contra 0,02 ms medido
+# en ext4; en el A4 mucho mas) y unos 1 200 asientos al hojear 20 letras. Ahora el montaje va SIN dirsync y el mismo efecto (el atributo +D de
+# ext4: crear, enlazar, cambiar de nombre y borrar dentro de esa carpeta esperan al disco) se pone SOLO donde el estado importa: /rocola/datos y
+# /rocola/datos/xp (rocola_estado.txt, lo aprendido, rocola_os.txt, la configuracion) y se QUITA en lo regenerable (grande, la cache de Mesa y la
+# de Spotify). Se pone en cada arranque (idempotente: una instalacion que ya existe lo recibe sola) y las carpetas nuevas lo heredan de su padre.
+DATOS_OPC=noatime
 D=/disco$OS/datos.img
 # EL ESPACIO DE ROCOLA OS (5-12-2026; PENDIENTE.md §2). Dos peticiones del dueno del mismo dia:
 #  1. En el bar /rocola/datos (datos.img, 512 MB) se lleno al 100 %: los guiones daban «No space left on device» y rocola-xp se quedo sin
@@ -319,6 +325,32 @@ if [ -f "/disco$OS/datos.img" ]; then
 	# solo con la vieja montada y sana (montar ya aplico su diario): se copia de ahi
 	grep -q " /raiz/rocola/datos " /proc/mounts && crece_datos
 fi
+# >>> datos_sincrono
+datos_sincrono() {
+	grep -q " /raiz/rocola/datos " /proc/mounts || return 0
+	_d=/raiz/rocola/datos
+	mkdir -p "$_d/grande" 2>/dev/null
+	chattr +D "$_d" 2>/dev/null
+	[ -d "$_d/xp" ] && chattr +D "$_d/xp" 2>/dev/null
+	# (sin -R: recorreria las 100 000 miniaturas; las carpetas que ya existen se nombran una por una)
+	for _c in grande grande/ia-xp grande/ia-xp/rocola_miniaturas grande/ia-xp/respaldo grande/convertidas grande/catalogo grande/catalogo/portadas \
+	          grande/soloist grande/descarga-sistema xp/mesa-cache xp/rocola_spotify_cache; do
+		[ -d "$_d/$_c" ] && chattr -D "$_d/$_c" 2>/dev/null
+	done
+	# SI EL ATRIBUTO NO QUEDO (sin chattr, o un ext4 que no lo acepte): COMO ANTES, dirsync en todo (se monta otra vez: el nucleo no cambia
+	# dirsync al remontar). Nada usa /rocola/datos todavia. Y se apunta dentro, para saberlo
+	case "$(lsattr -d "$_d" 2>/dev/null | cut -d' ' -f1)" in
+		*D*) ;;
+		*)
+			printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "datos: no quedo el atributo +D (chattr/lsattr); se monta con dirsync como antes" >> "$_d/rocola_actualizaciones.txt"
+			sync
+			umount "$_d" && { mount -t ext4 -o noatime,dirsync /dev/loop1 "$_d" || mount -t ext4 -o noatime /dev/loop1 "$_d"; }
+			;;
+	esac
+	return 0
+}
+datos_sincrono
+# <<< datos_sincrono
 mkdir -p /raiz/rocola/disco
 mount --move /disco /raiz/rocola/disco
 mount --move /dev /raiz/dev
