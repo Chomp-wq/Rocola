@@ -98,16 +98,27 @@ namespace Rocola
                     total += (int)(ulong)hecho;
                 }
             }
+            GC.KeepAlive(this);   // (A9) que el finalizador no corra a media llamada a libmpg123
             return total;
         }
         public void Reset()
         {
-            if (mh != IntPtr.Zero) { mpg123_close(mh); mpg123_delete(mh); mh = IntPtr.Zero; }
+            Suelta();
             Abre();
         }
         public void Dispose()
         {
-            if (mh != IntPtr.Zero) { try { mpg123_close(mh); mpg123_delete(mh); } catch { } mh = IntPtr.Zero; }
+            Suelta();
+            GC.SuppressFinalize(this);
+        }
+        // (la 53, A9) EL MANGO DE libmpg123 CON FINALIZADOR: si un lector se pierde sin su Dispose (una cancion cortada por un camino que no lo
+        // cierra), el mango y sus buferes de C ya no se quedan para siempre. Suelta lo toma de una vez (Interlocked: ni el finalizador ni un
+        // segundo Dispose lo sueltan dos veces). Lo que suena no cambia: solo se libera antes lo que ya nadie usa.
+        ~DescompresorMpg123() { Suelta(); }
+        private void Suelta()
+        {
+            IntPtr h = System.Threading.Interlocked.Exchange(ref mh, IntPtr.Zero);
+            if (h != IntPtr.Zero) { try { mpg123_close(h); mpg123_delete(h); } catch { } }
         }
     }
 

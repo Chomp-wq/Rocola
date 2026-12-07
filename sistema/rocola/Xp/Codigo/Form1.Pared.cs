@@ -1362,7 +1362,7 @@ namespace Rocola
                         any = true;
                     }
                 }
-                if (any && dirtyR != Rectangle.Empty) Invalidate(dirtyR);   // solo su celda: 18 caratulas ya NO son 18 repintados completos
+                if (any && dirtyR != Rectangle.Empty) Invalidate(dirtyR); if (cellCache.Count > capCeldas) PodaCeldas();   // ROCOLA OS g921: (XP) if (any && dirtyR != Rectangle.Empty) Invalidate(dirtyR);   // solo su celda: 18 caratulas ya NO son 18 repintados completos — la caja de casillas se poda tambien aqui, como en RebuildCubes y BakeAhead: con la tarjeta dibujando la pared (GpuCovered) solo esta ruta le mete casillas y ninguna la podaba, y cada portada que llegaba dejaba la suya (208x232, 190 KB de C a 1280x1024) para siempre (la 53, A1: RocolaOs/RocolaOs.Memoria.cs)
                 // En modo GPU (cubeCache es null) esta ruta no se ejecuta: la portada llega a la rejilla por GPU sola,
                 // porque BuildGpuGrid consulta GetCover cada cuadro y re-hornea la celda cuando la portada aparece.
             }

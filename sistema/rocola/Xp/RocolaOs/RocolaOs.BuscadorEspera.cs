@@ -320,8 +320,9 @@ namespace Rocola
                 if (RocolaOsSpotifyYaEstaEnLocal(xp, c)) { repetidas++; if (nombresRep.Length < 300) nombresRep.Append(nombresRep.Length > 0 ? ", " : "").Append('«').Append(c.Titulo).Append("» de ").Append(c.Artista); continue; }   // (27-11-2026) la misma grabacion ya sale, la tuya: una sola vez
                 cs.Add(c); csPuesto.Add(i);
             }
-            if (repetidas > 0) RocolaOs.Apunta("spotify_catalogo", "buscador: " + repetidas.ToString(CultureInfo.InvariantCulture) + " cancion(es) de Spotify no salen: " + nombresRep + " (ya estan en tu musica)");
-            if (ocultas > 0) RocolaOs.Apunta("spotify_catalogo", "buscador: " + ocultas.ToString(CultureInfo.InvariantCulture) + " cancion(es) de Spotify no salen (explicitas o sin saber si lo son)");
+            // (la 53, A8) una vez por consulta: se volvia a apuntar en cada tecla que mezclaba otra vez la misma respuesta y se comia la bitacora (RocolaOs.Memoria.cs, UnaVez)
+            if (repetidas > 0 && RocolaOsMemoria.UnaVez("sp_repetidas", b.Consulta, nombresRep.ToString())) RocolaOs.Apunta("spotify_catalogo", "buscador: " + repetidas.ToString(CultureInfo.InvariantCulture) + " cancion(es) de Spotify no salen: " + nombresRep + " (ya estan en tu musica)");
+            if (ocultas > 0 && RocolaOsMemoria.UnaVez("sp_ocultas", b.Consulta, ocultas.ToString(CultureInfo.InvariantCulture))) RocolaOs.Apunta("spotify_catalogo", "buscador: " + ocultas.ToString(CultureInfo.InvariantCulture) + " cancion(es) de Spotify no salen (explicitas o sin saber si lo son)");
             Dictionary<string, string> tuyos = RocolaOsSpTuyosPorClave();
             List<RocolaOsSpotifyCatalogoArtista> ars = new List<RocolaOsSpotifyCatalogoArtista>(); List<int> arsPuesto = new List<int>();
             for (int i = 0; i < b.Artistas.Count; i++)
