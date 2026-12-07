@@ -54,6 +54,7 @@ if [[ " $partes " == *" vivo "* ]]; then
   espera "$V" libre 1 25
   si "libre=1 con la rocola quieta (ROCOLA_LIBRE_MIN=0 acorta los 10 minutos para la prueba)" test "$(valor "$V" libre)" = 1
   si "al arrancar el archivo ya existe con su formato y la pantalla" bash -c "grep -qx 'formato=1' '$V' && grep -qx 'pantalla=1024x768' '$V' && grep -q '^actualizado=[0-9]' '$V'"
+  si "(la 53, Y4) memoria: mem_libre_mb, shmem_mb y run_usado_mb son numeros ($(valor "$V" mem_libre_mb), $(valor "$V" shmem_mb), $(valor "$V" run_usado_mb))" bash -c "for k in mem_libre_mb shmem_mb run_usado_mb; do v=\$(sed -n \"s/^\$k=//p\" '$V' | tail -1); case \"\$v\" in ''|*[!0-9]*) exit 1;; esac; done"
   si "con libre=1 lo de antes es cierto: suena=0, cola=0 y creditos=0" bash -c "grep -qx 'suena=0' '$V' && grep -qx 'cola=0' '$V' && grep -qx 'creditos=0' '$V'"
   espera "$V" suena 1 25
   si "con una cancion puesta: suena=1, su titulo y su artista, de=disco y la posicion y la duracion" bash -c "grep -qx 'suena=1' '$V' && grep -q '^titulo=.' '$V' && grep -q '^artista=.' '$V' && grep -qx 'de=disco' '$V' && grep -q '^pos_s=[0-9]' '$V' && grep -q '^dur_s=[0-9]' '$V'"

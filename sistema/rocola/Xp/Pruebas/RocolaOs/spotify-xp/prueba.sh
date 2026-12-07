@@ -1070,6 +1070,18 @@ if [[ " $partes " == *" sordo "* ]]; then
   si "sordo-f: un Soloist que si oye (sesion y respuestas) nunca se reinicia" bash -c "[ ! -e '$W/sordo-f/reinicias.txt' ] && ! grep -q 'SORDO' '$W/datos-sordo-f/rocola_spotify.txt'"
 fi
 
+# sordoprimera (la 53, E2; NO va en las de fabrica: dura unos 4 minutos): la PRIMERA espera de una sesion, con el Soloist recien arrancado que nunca tuvo
+# sesion, pide el reinicio a los ~120 s y no a los 600 (los umbrales de fabrica: 600000 de sin sesion). Con una sesion que entra a los 60 s no pide nada.
+if [[ " $partes " == *" sordoprimera "* ]]; then
+  echo "== sordoprimera (la primera espera de la sesion: 120 s, no 600)"
+  T0=$(date +%s.%N); sordo sordoprimera-a corriendo 600000,600000,600000 140 SOLOIST_FALSO_SESION=0
+  o="$W/sordoprimera-a"; b="$W/datos-sordoprimera-a/rocola_spotify.txt"; grep -E 'SORDO' "$b" | sed 's/^/   /'
+  t=$(head -1 "$o/reinicias.txt" 2>/dev/null); echo "   (el reinicio se pidio a los $(( ${t:-0} - ${T0%.*} )) s de arrancar)"
+  si "sordoprimera-a: sin ninguna sesion se pidio UN reinicio, por 'sin sesion de Spotify', entre los 110 y los 135 s" bash -c "[ \$(grep -c 'rocola-xp: ' '$o/reinicias.txt') = 1 ] && grep -q 'sin sesion de Spotify' '$o/reinicias.txt' && d=\$(( \$(head -1 '$o/reinicias.txt') - ${T0%.*} )) && [ \$d -ge 110 ] && [ \$d -le 135 ]"
+  T0=$(date +%s.%N); sordo sordoprimera-b corriendo 600000,600000,600000 140 SOLOIST_FALSO_SESION=0 SOLOIST_FALSO_GUION="60:sesion"
+  si "sordoprimera-b: una sesion que entra a los 60 s NO provoca ningun reinicio" bash -c "[ ! -e '$W/sordoprimera-b/reinicias.txt' ] && ! grep -q 'SORDO' '$W/datos-sordoprimera-b/rocola_spotify.txt'"
+fi
+
 # adelantoviejo (24-11-2026): el archivo que apaga el play adelantado caduca a los 7 dias (se borra y se vuelve a probar, apuntandolo)
 if [[ " $partes " == *" adelantoviejo "* ]]; then
   echo "== adelantoviejo (rocola_spotify_sin_adelanto.txt caduca a los 7 dias)"
