@@ -49,7 +49,7 @@ namespace Rocola
                     caso++;
                     bool a = Igual(primera, segunda, ref pixelesDistintos), c = Igual(primera, sin, ref pixelesDistintos);
                     bool existe = File.Exists(ident);
-                    Console.WriteLine((a && c ? "BIEN  " : "MAL   ") + "portada " + variante + " (" + w + "x" + h + "): la 1.a = la leida del PNG: " + a + "; la 1.a = la hecha sin miniatura: " + c + "; PNG guardado: " + existe);
+                    Console.WriteLine((a && c ? "BIEN  " : "MAL   ") + "portada " + variante + " (" + w + "x" + h + "): la 1.a = la leida del PNG: " + a + "; la 1.a = la hecha sin miniatura: " + c + "; PNG guardado: " + existe + " (" + (existe ? new FileInfo(ident).Length : 0) + " bytes contra " + new FileInfo(jpg).Length + " del JPEG)");
                     if (a && c) bien++; else mal++;
                     if (primera != null) primera.Dispose(); if (segunda != null) segunda.Dispose(); if (sin != null) sin.Dispose();
                     if (pendiente2 != null) pendiente2.Dispose(); if (pendiente3 != null) pendiente3.Dispose();

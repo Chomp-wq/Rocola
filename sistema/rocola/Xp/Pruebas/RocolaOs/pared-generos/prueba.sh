@@ -288,7 +288,8 @@ PY
     si "portadas: ninguna al Cover Art Archive (todo salio del paquete): $n1" test "$n1" = 0
     si "portadas: solo las de 2 paginas vistas, las 2 de al lado y la 1a de las 2 letras de al lado, por adelantado (de 108 casillas): $ex sacadas" test "$ex" -le 108 -a "$ex" -ge 20
     si "portadas: la cache del disco tiene las sacadas y ninguna de los mbid que acaban en 0 (sin portada)" bash -c "[ \$(ls '$pc'/*.jpg | wc -l) -ge 20 ] && ! ls '$pc' | grep -q '0\.jpg\$'"
-    si "portadas: las miniaturas de XP de estas portadas van a su cache (no a rocola_miniaturas)" bash -c "[ \$(ls '$pc/miniaturas' | wc -l) -ge 1 ]"
+    # (la 53, I, L1) las portadas del catalogo ya son JPEG chicos: XP no guarda su miniatura PNG (lo que se pinta sale igual: --prueba-miniatura-png); ni en la cache ni en rocola_miniaturas
+    si "portadas: sin miniatura PNG de estas portadas (ni en su cache ni en rocola_miniaturas)" bash -c "[ \$(ls '$pc/miniaturas' 2>/dev/null | wc -l) -eq 0 ] && [ \$(ls '$W/disco-portadas/ia-xp/rocola_miniaturas' 2>/dev/null | wc -l) -eq 0 ]"
     si "portadas: la previa de 32 px no va a previews32 (nada de la cache del catalogo en el indice de XP)" bash -c "! grep -qa 'disco-portadas/catalogo' '$d'/rocola_miniaturas/previews32* 2>/dev/null"
     apifalsa ${e}2 "$CAT"; d=$(datos ${e}2 encendido)
     abre ${e}2 "$d" "$BASE,14:38,18:40" 22 ROCOLA_OS=1 ROCOLA_IA_DATOS="$W/disco-portadas/ia-xp"
