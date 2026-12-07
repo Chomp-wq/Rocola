@@ -15,7 +15,8 @@
 //       como mucho cada TrimForzadoMs (15 min) aunque alguien elija. NUNCA en el hilo del sonido ni en el de la pantalla. El hilo va a la
 //       prioridad normal de la rocola, no al fondo: malloc_trim tiene el cerrojo de cada arena mientras la recorre, y uno en nice 19 que se
 //       quedara sin procesador a media vuelta dejaria esperando a quien pida memoria (la pantalla, las portadas). Se apunta lo que tardo y lo
-//       que bajo el RSS; si una vuelta tardara mas de TrimLentoMs (40 ms), las siguientes solo con la rocola libre.
+//       que bajo el RSS; si una vuelta tardara mas de TrimLentoMs (40 ms), las siguientes van DESPACIO: como mucho cada TrimForzadoMs y
+//       solo sin nadie eligiendo (o con la rocola libre), nunca forzadas (en la maquina de pruebas, con 2 arenas, tardaron de 14 a 69 ms).
 //       ROCOLA_MALLOC_TRIM=0 lo apaga (las pruebas que miden lo de antes); ROCOLA_MALLOC_TRIM_S=N cambia los 3 min (pruebas).
 //   (3) LAS VARIABLES DE glibc las pone el lanzador (usr/bin/rocola: MALLOC_ARENA_MAX=2, MALLOC_MMAP_THRESHOLD_=262144,
 //       MALLOC_TRIM_THRESHOLD_=1048576): aqui solo se dicen en la bitacora al arrancar, para saber con que corrio.
@@ -177,7 +178,7 @@ namespace Rocola
         private static readonly AutoResetEvent despierta = new AutoResetEvent(false);
         private static volatile bool parar, eligiendo = true, libre;
         private static volatile Foto ultima;
-        private static bool trimApagado, soloLibre;
+        private static bool trimApagado, despacio;
         private static int trimCadaMs = TrimCadaMs;
         private static long trimVeces, trimMsMax, trimMsTotal, trimBajoKb;   // (lo lee la pantalla para vivo.txt: con Interlocked/Volatile)
 
@@ -234,9 +235,10 @@ namespace Rocola
                 bool l = libre, e = eligiendo;
                 bool toca = false; string porQue = null;
                 if (l && !libreVisto) { toca = true; porQue = "la rocola quedo libre"; }
-                else if (!soloLibre && !e && ahora - ultimoTrim >= trimCadaMs) { toca = true; porQue = "nadie elige"; }
-                else if (!soloLibre && ahora - ultimoTrim >= TrimForzadoMs) { toca = true; porQue = "pasaron " + (TrimForzadoMs / 60000) + " min"; }
-                else if (soloLibre && l && ahora - ultimoTrim >= trimCadaMs) { toca = true; porQue = "libre"; }
+                else if (!despacio && !e && ahora - ultimoTrim >= trimCadaMs) { toca = true; porQue = "nadie elige"; }
+                else if (!despacio && ahora - ultimoTrim >= TrimForzadoMs) { toca = true; porQue = "pasaron " + (TrimForzadoMs / 60000) + " min"; }
+                else if (despacio && !e && ahora - ultimoTrim >= TrimForzadoMs) { toca = true; porQue = "nadie elige (despacio)"; }
+                else if (despacio && l && ahora - ultimoTrim >= trimCadaMs) { toca = true; porQue = "libre"; }
                 libreVisto = l;
                 if (!toca) continue;
                 ultimoTrim = ahora;
@@ -258,10 +260,10 @@ namespace Rocola
                 Interlocked.Add(ref trimMsTotal, ms);
                 if (ms > Volatile.Read(ref trimMsMax)) Volatile.Write(ref trimMsMax, ms);
                 if (bajo > 0) Interlocked.Add(ref trimBajoKb, bajo);
-                if (ms > TrimLentoMs && !soloLibre)
+                if (ms > TrimLentoMs && !despacio)
                 {
-                    soloLibre = true;
-                    RocolaOs.Apunta(Nombre, "malloc_trim tardo " + ms + " ms: desde ahora solo con la rocola libre");
+                    despacio = true;
+                    RocolaOs.Apunta(Nombre, "malloc_trim tardo " + ms + " ms: desde ahora como mucho cada " + (TrimForzadoMs / 60000) + " min y solo sin nadie eligiendo (o con la rocola libre)");
                 }
                 // (en la bitacora: las primeras 5, despues una de cada 20 y las que bajan 64 MB o mas o tardan mas de 10 ms)
                 if (n <= 5 || n % 20 == 0 || bajo >= 65536 || ms > 10)

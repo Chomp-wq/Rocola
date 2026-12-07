@@ -18,6 +18,9 @@
 #              «VAR=valor VAR=valor»
 #   TRIM       1 (de fabrica: el malloc_trim de la 53, RocolaOs.Memoria.cs) o 0 (ROCOLA_MALLOC_TRIM=0: sin el)
 #   EXTRA      mas «VAR=valor» para la rocola
+#   EXTRA_OS   renglones de mas para el rocola_os.txt de la sesion (con \n entre ellos). Lo demas que tenia puesto el bar el 5-12-2026 y
+#              las sesiones de la 53 NO llevaban: EXTRA_OS='agudos_mp3=1\ntono_parejo=1\nnivel_lufs=-24\nluna_camino=1\nnebulosas=0'
+#              (agudos_mp3 enciende tambien el repaso de los huecos de fondo, como en el bar)
 #   SEMILLA    el programa que siembra la base (la primera vez; por defecto el mismo PROGRAMA)
 # LA BASE: la primera vez se arma una carpeta de datos «como en el bar despues de unos dias»: la rocola abre la biblioteca entera (el escaneo
 # de 118 000 archivos), baja el catalogo y deja sus tablas; se guarda en T/base y cada sesion empieza de una COPIA de ella (asi todas parten de
@@ -26,6 +29,7 @@
 # (malloc_stats por gdb, al final de salida.txt; GDB=0 no), datos/rocola_os_bitacora.txt y
 # rocola_error.txt (las paradas de la pantalla), run/rocola-vivo.txt, run/rocola-xp/pared/estado, salida.txt y resumen.txt.
 # Sin red: el clima, el lugar, la letra y Genius van al sumidero 127.0.0.1:7.
+# Para ver QUE ocupa la memoria de C de una sesion viva: python3 trozos.py $(cat T/sesiones/NOMBRE/pid) (la arena principal por tamanos).
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
 export ROCOLA_PAQUETE_KBS=0
@@ -133,9 +137,10 @@ fi
 
 # ---------------------------------------------------------------- la sesion
 o="$T/sesiones/$nombre"; rm -rf "$o"; mkdir -p "$o"
-echo "== sesion $nombre: ${RX[*]}, $MIN min, nucleos $CPUS, $RES, glibc «${MALLOC:-de fabrica}», trim=$TRIM ${EXTRA:+, $EXTRA}"
+echo "== sesion $nombre: ${RX[*]}, $MIN min, nucleos $CPUS, $RES, glibc «${MALLOC:-de fabrica}», trim=$TRIM ${EXTRA:+, $EXTRA}${EXTRA_OS:+, rocola_os.txt +«$EXTRA_OS»}"
 cp -a "$T/base/datos" "$o/datos"; cp -a "$T/base/disco" "$o/disco"
 d="$o/datos"; dk="$o/disco"; rm -f "$d/musica"; ln -s "$T/bib/musica" "$d/musica"; rm -f "$d/rocola_os_bitacora.txt" "$d/rocola_error.txt"
+[ -n "${EXTRA_OS:-}" ] && printf '%b\n' "$EXTRA_OS" >> "$d/rocola_os.txt"
 PULSA=$(python3 "$G/pulsa.py" "$T/bib/musica" "$MIN") || exit 1
 echo "${#PULSA} caracteres de teclas" > "$o/pulsa.txt"; echo "$PULSA" | tr ',' '\n' >> "$o/pulsa.txt"
 apifalsa "$o/api"
