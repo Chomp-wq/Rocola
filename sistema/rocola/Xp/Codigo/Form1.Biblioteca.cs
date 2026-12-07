@@ -1988,7 +1988,7 @@ namespace Rocola
             // Interruptor "Caratulas en JPEG" encendido y portada opaca: JPEG de calidad alta al lado de la identidad.
             // Si no: PNG sin perdida en la identidad (ver MiniaturaGuardada en Form1.Portadas.cs).
             SKEncodedImageFormat? jpeg = null;   // EN LINUX: el codificador (ImageCodecInfo), como formato del de SkiaSharp (CodecJpegMiniatura)
-            bool alfa = false; if (DatosGrandes.ContieneA(cacheFile)) return;   // ROCOLA OS g892: (XP) bool alfa = false; — con lo grande contenido en datos.img las miniaturas no se guardan (se usan de memoria; las ya hechas se leen) (Nativo/DatosGrandes.cs)
+            bool alfa = false; if (DatosGrandes.ContieneA(cacheFile) || RocolaOsMiniaturaSobra(cacheFile)) return;   // ROCOLA OS g892: (XP) bool alfa = false; — con lo grande contenido en datos.img las miniaturas no se guardan (se usan de memoria; las ya hechas se leen) (Nativo/DatosGrandes.cs); la 53 (I, L1): tampoco las de las portadas de Spotify ni del catalogo, que ya son JPEG chicos (RocolaOs/RocolaOs.PortadasImagen53.cs)
             try
             {
                 if (JpegActivo)

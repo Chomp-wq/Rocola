@@ -411,6 +411,9 @@ equipo)   # (2-12-2026, U1) lo que el lanzador le da a la rocola para «Reabrir 
 	echo "  -- el lanzador le dice a rocola-xp que la vigila (ROCOLA_LANZADOR=1): sin eso, sus botones de reabrir y de reiniciar van en gris"
 	lanza; sleep 3
 	ok "$(tr '\n' ' ' < /tmp/falso.lanzador | sed 's/ $//')" "1" "la rocola se abre con ROCOLA_LANZADOR=1"
+	echo "  -- (la 53, I, Q4) la cache de sombreadores de Mesa va a los datos de la rocola (dura entre encendidos), con tope; la carpeta se crea"
+	ok "$(sed 's/ $//' /tmp/falso.mesa | tail -1)" "/rocola/datos/xp/mesa-cache 32M" "MESA_SHADER_CACHE_DIR y MESA_SHADER_CACHE_MAX_SIZE puestos"
+	ok "$(si -d /rocola/datos/xp/mesa-cache)" si "la carpeta de la cache existe"
 	echo "  -- «reabrir la rocola ahora»: la marca rocola-xp-reinicio y SIGUSR1 (lo que hace RocolaOs.ReabreConservando): se cierra en orden y se abre otra vez"
 	echo "reabrir de prueba" > /run/rocola-xp-reinicio; killall -USR1 rocola-xp; sleep 5
 	ok "$(n SIGUSR1)/$(n SIGTERM)/$(n arranca)/$(n 'poweroff:')$(n 'reboot:')" "1/0/2/00" "se cerro con SIGUSR1 y se abrio otra vez, sin reiniciar nada"

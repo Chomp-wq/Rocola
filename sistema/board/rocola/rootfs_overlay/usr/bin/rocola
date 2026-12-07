@@ -648,6 +648,14 @@ while :; do
 	rm -f "$VG_CORTE" "$RUN/rocola-vivo.txt"; { printf '%-31s\n' 0 > "$LATIDO"; } 2>/dev/null || rm -f "$LATIDO"
 	( _st=; read -r _st < /proc/self/stat; _r=${_st##*) }; set -- $_r; echo "${_st%% *} ${20}" > "$XPPID"
 	  { echo 1000 > /proc/self/oom_score_adj; } 2>/dev/null
+	  # (la 53, I, Q4) LA CACHE DE SOMBREADORES DE MESA en los datos de la rocola (datos.img, ext4: dura entre encendidos; el rootfs va en RAM y se pierde): los
+	  # programas de la tarjeta se compilan una vez y los siguientes encendidos los leen (Mesa 25: MESA_SHADER_CACHE_DIR y MESA_SHADER_CACHE_MAX_SIZE; con tope de
+	  # 32 MB, lo mas viejo se borra solo; se invalida sola al cambiar el Mesa). Solo si la carpeta se puede crear y escribir; si no, sin cache, como antes
+	  MESA_CARPETA="$XPDATOS/mesa-cache"; mkdir -p "$MESA_CARPETA" 2>/dev/null
+	  if [ -d "$MESA_CARPETA" ] && [ -w "$MESA_CARPETA" ]; then
+		export MESA_SHADER_CACHE_DIR="$MESA_CARPETA" MESA_SHADER_CACHE_MAX_SIZE=32M
+		echo "--- cache de sombreadores de Mesa: $MESA_CARPETA ($(ls -A "$MESA_CARPETA" 2>/dev/null | wc -l) entradas)"
+	  fi
 	  MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=1048576 \
 	  ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS ROCOLA_LANZADOR=1 exec "$XPBIN" ) >> "$REGISTRO" 2>&1
 	r=$?
