@@ -13,6 +13,9 @@ namespace Rocola
         [System.Runtime.CompilerServices.ModuleInitializer]
         internal static void RocolaOsRegistraPruebaPicosTipico() { RocolaOsOrdenes.Si("--prueba-picos-tipico", RocolaOsPruebaPicosTipico); }
 
+        [System.Runtime.CompilerServices.ModuleInitializer]
+        internal static void RocolaOsRegistraPruebaHuecoGc() { RocolaOsOrdenes.Si("--prueba-hueco-gc", delegate (string[] a) { Console.WriteLine("HUECO " + SalidaNueva.HuecoGcParaPrueba()); Console.WriteLine("VIVO " + RocolaOsMemoria.RenglonesParaPrueba()); return 0; }); }
+
         private static int ptBien, ptMal;
         private static void PtEs(bool ok, string que, string dato = "") { if (ok) ptBien++; else ptMal++; Console.WriteLine((ok ? "BIEN " : "MAL  ") + que + (dato.Length > 0 ? "  (" + dato + ")" : "")); }
 

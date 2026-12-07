@@ -320,6 +320,13 @@ namespace Rocola
             catch (Exception ex) { trimApagado = true; RocolaOs.Falla(Nombre, "malloc_trim (se deja de llamar)", ex); }
         }
 
+        // (la 55, para la orden --prueba-hueco-gc) lo que diria rocola-vivo.txt de la memoria, con una foto tomada ahora
+        internal static string RenglonesParaPrueba()
+        {
+            ultima = Toma(true); Ritmo(ultima, Environment.TickCount64); Ritmo(ultima, Environment.TickCount64 + 61000);
+            StringBuilder sb = new StringBuilder(); Renglones(sb); return sb.ToString().Replace("\n", " | ");
+        }
+
         // los renglones de /run/rocola-vivo.txt (con la foto del hilo: la pantalla no llama a mallinfo2)
         internal static void Renglones(StringBuilder sb)
         {

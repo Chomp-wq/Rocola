@@ -236,6 +236,18 @@ namespace Rocola
             huecoCuentaAntes0 = GC.CollectionCount(0); huecoCuentaAntes1 = GC.CollectionCount(1); huecoCuentaAntes2 = GC.CollectionCount(2);
         }
 
+        // (la 55, MEMORIA2, para la orden --prueba-hueco-gc) un hueco fingido con una limpieza de generacion 2 en medio: lo que diria el renglon
+        internal static string HuecoGcParaPrueba()
+        {
+            long a = Stopwatch.GetTimestamp();
+            ultimaEscritura = a;
+            HuecoAlEscribir(a);                 // (la «escritura anterior»)
+            GC.Collect(2, GCCollectionMode.Forced, true);
+            System.Threading.Thread.Sleep(30);
+            HuecoAlEscribir(Stopwatch.GetTimestamp());
+            return huecoAvisoMs + " ms; gc " + huecoAvisoGcMs + " ms" + DetalleDeLaLimpieza(huecoAvisoD0, huecoAvisoD1, huecoAvisoD2);
+        }
+
         // para rocola-vivo.txt (sin espacios): fifo10, rr10, nice-20, nice-16, dejado, apagado
         internal static string TiempoRealCorto()
         {
