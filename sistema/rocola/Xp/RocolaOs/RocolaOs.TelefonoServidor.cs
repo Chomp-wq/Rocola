@@ -53,6 +53,7 @@ namespace Rocola
                     if (miran || cuerpo.Length == 0 || ahora - Interlocked.Read(ref cuerpoMs) >= SinMirarMs) Refresca(f);
                 }
                 RocolaOsTelefonoMas.Late(f);
+                Form1.RocolaOsTelefonoAjustesLate(f);
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "el latido del servidor del telefono", ex); }
         }
@@ -214,23 +215,23 @@ namespace Rocola
         // ================================================================== lo que se contesta
         private const string Seguridad = "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"
             + "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n";
-        private static byte[] Bytes(string s) { return new UTF8Encoding(false).GetBytes(s); }
+        internal static byte[] Bytes(string s) { return new UTF8Encoding(false).GetBytes(s); }
         private static string Frase(int c)
         {
             switch (c) { case 200: return "OK"; case 301: return "Moved Permanently"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 409: return "Conflict"; case 429: return "Too Many Requests"; default: return "Error"; }
         }
-        private static void Cabecera(Stream s, int codigo, string tipo, long largo, string extra)
+        internal static void Cabecera(Stream s, int codigo, string tipo, long largo, string extra)
         {
             string h = "HTTP/1.1 " + codigo.ToString(CultureInfo.InvariantCulture) + " " + Frase(codigo) + "\r\nContent-Type: " + tipo + "\r\nContent-Length: " + largo.ToString(CultureInfo.InvariantCulture)
                 + "\r\nConnection: close\r\n" + Seguridad + (extra ?? "") + "\r\n";
             byte[] b = Encoding.ASCII.GetBytes(h); s.Write(b, 0, b.Length);
         }
-        private static void Envia(Stream s, int codigo, string tipo, byte[] cuerpo, string extra = null)
+        internal static void Envia(Stream s, int codigo, string tipo, byte[] cuerpo, string extra = null)
         {
             Cabecera(s, codigo, tipo, cuerpo.Length, extra);
             s.Write(cuerpo, 0, cuerpo.Length); s.Flush();
         }
-        private static void EnviaArchivo(Stream s, string ruta, string tipo, string nombre)
+        internal static void EnviaArchivo(Stream s, string ruta, string tipo, string nombre)
         {
             using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
@@ -298,6 +299,7 @@ namespace Rocola
         {
             despues = null;
             string nombre = tel.Nombre;
+            if (RocolaOsTelefonoIdeas.Ruta(ns, p.Metodo, resto, p.Q, nombre)) return;   // (la 55) las rutas largas de las ideas nuevas (TB): foto de la pantalla, portadas, subir canciones
             if (p.Metodo == "GET")
             {
                 switch (resto)
@@ -309,6 +311,14 @@ namespace Rocola
                     case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(192)); return;
                     case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(512)); return;
                     case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, CuerpoParaPagina())); return;
+                    case "api/ajustes": case "api/ajustes/ver": case "api/ajustes/papelera":
+                    {
+                        // (la 55) leer los ajustes no cuenta para el tope de ordenes (como leer el estado), pero tambien pasa por el hilo de la pantalla
+                        int cod; string mal2; Action nada;
+                        string c2 = RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out cod, out mal2, out nada, false);
+                        if (c2 == null) { Envia(ns, cod, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal2 ?? "") + "}")); return; }
+                        Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, c2)); return;
+                    }
                     case "descarga/bitacora.zip":
                     {
                         string ruta, nom = RocolaOsTelefonoMas.RutaBitacora(out ruta);

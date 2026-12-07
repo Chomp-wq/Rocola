@@ -92,6 +92,19 @@ input[type=text]{width:100%;font-size:17px;padding:11px;border-radius:10px;borde
 .sol{display:flex;gap:6px;margin:6px 0}.sol button{flex:1;border:0;border-radius:9px;padding:8px 2px;font-size:13px;background:var(--t2);color:var(--mu)}.sol button.s{background:var(--am);color:var(--amt);font-weight:700}
 .aviso{background:var(--rof);color:var(--ro);border:1px solid #7a2a2a;border-radius:12px;padding:10px 12px;margin:10px 0;display:none}
 .oculto{display:none}
+body{padding-bottom:max(92px,calc(76px + env(safe-area-inset-bottom)))}
+.nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--t1);border-top:1px solid var(--bd);padding:6px 0 max(6px,env(safe-area-inset-bottom));z-index:20}
+.nav button{flex:1;background:none;border:0;color:var(--mu);font:12px/1.2 inherit;padding:6px 0;cursor:pointer}.nav button b{display:block;font-size:20px;line-height:1.1;font-weight:400}.nav button.s{color:var(--am);font-weight:700}
+.pto{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle;background:var(--mu)}.pto.bien{background:var(--ve)}.pto.mal{background:var(--ro)}.pto.am{background:var(--am)}
+.tt{font-size:12px;letter-spacing:.06em;font-weight:700;color:var(--mu);margin-bottom:4px}
+.fr{padding:10px 0;border-top:1px solid var(--bd)}.tt+.fr{border-top:0}.fr.g{opacity:.55}.fr.tx{white-space:pre-line;font-size:14px;color:var(--mu)}.fr.tx.lg{font-size:17px;font-weight:700;color:var(--tx)}
+.mot{color:var(--am);font-size:13px;margin-top:3px}
+.atras{background:none;border:0;color:var(--am);font-weight:700;font-size:16px;padding:6px 0;cursor:pointer}
+.sol{flex-wrap:wrap}.sol button{min-width:64px}.bots{display:flex;flex-wrap:wrap}
+.lista .li.sel{font-weight:700;color:var(--am)}
+.modal{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:60;padding:20px}.modal .t{max-width:420px;width:100%}
+input[type=range][disabled]{opacity:.5}
+/*IDEAS-CSS*/
 </style></head><body><main>
 """;
 
@@ -146,13 +159,14 @@ document.getElementById('guarda').onclick=function(){
         // ---------------------------------------------------------------- la pagina PRINCIPAL
         internal static string Principal()
         {
-            return Cabeza + """
+            return (Cabeza + """
 <div class="barra"><span id="quien">Rocola</span><span id="con">Conectando…</span></div>
 <div class="aviso" id="aviso"></div>
 <div id="ayudaNueva" class="oculto">
 """ + AyudaIcono + """
 </div>
-<div id="app" class="oculto">
+<div id="app" class="oculto"><div id="pInicio">
+<!--IDEAS-INICIO-->
 <div class="t"><div class="pq">AHORA SUENA EN LA ROCOLA</div>
  <div class="ah" style="margin-top:8px"><div class="disco"></div><div style="min-width:0"><b id="tit">—</b><div class="pq" id="art"></div><span class="chip" id="de"></span></div></div></div>
 <div class="t" id="tSp"><div class="sw"><b>Música desde la app de Spotify</b><button class="int" id="sp" type="button" aria-label="Música desde la app de Spotify"></button></div>
@@ -195,8 +209,15 @@ document.getElementById('guarda').onclick=function(){
  <p class="pq" id="sisMotivo"></p>
  <p class="pq">Lo mismo que Ctrl+F3 → Actualizar en la rocola. Reiniciar conserva créditos, fila y lo que suena; esta página vuelve a funcionar sola cuando la rocola esté de vuelta.</p>
  <button class="btn s" data-atras="1" type="button">Volver</button></div>
+</div>
+<div id="pAj" style="display:none"><div id="ajc"><p class="pq">Cargando…</p></div></div>
+<div id="pMas" style="display:none"><h2>Y más</h2><p class="pq">Lo nuevo del teléfono. Nada de esto pone créditos, salta ni pausa canciones, apaga la pantalla ni quita teléfonos.</p>
+<!--IDEAS-MAS-->
+<div class="t"><div class="tt">LO QUE NO VA EN EL TELÉFONO</div><p class="pq">Dejar todo como de fábrica, enlazar o quitar teléfonos, el gestor de archivos entero y poner un crédito, saltar o pausar: se hacen en la rocola.</p></div></div>
 <p class="pq" style="text-align:center;margin-top:18px" id="pie"></p>
 </div>
+<nav class="nav oculto" id="nav"><button type="button" class="s" data-t="inicio"><b>⌂</b>Inicio</button><button type="button" data-t="aj"><b>☰</b>Ajustes</button><button type="button" data-t="mas"><b>★</b>Y más</button></nav>
+<div class="modal" id="mon"><div class="t"><h2 id="monTi">¿Se ve bien?</h2><p id="monTx"></p><button class="btn" id="monSi" type="button">Sí, confirmar</button><button class="btn s" id="monNo" type="button">No</button></div></div>
 <script>
 (function(){
 var B=location.pathname.slice(-1)=='/'?location.pathname:location.pathname+'/';
@@ -210,7 +231,7 @@ function lee(){if(document.hidden)return;fetch(B+'api/estado',{cache:'no-store'}
 function sw(b,on){b.className=b.className.replace(/ on/g,'')+(on?' on':'')}
 var tocando=false;
 function pinta(){
- if(!E)return;$('app').className='';$('con').textContent='Rocola · conectada';$('con').className='bien';$('quien').textContent=E.nombre||'Rocola';
+ if(!E)return;$('app').className='';$('nav').className='nav';$('con').textContent='Rocola · conectada';$('con').className='bien';$('quien').textContent=E.nombre||'Rocola';
  var s=E.suena;$('tit').textContent=s.hay?s.titulo:'No suena nada';$('art').textContent=s.hay?s.artista:'';
  $('de').textContent=s.hay?(s.deLaCasa?'puesta por ti desde Spotify':'pedida por un cliente'):'';$('de').className='chip'+(s.hay&&s.deLaCasa?' c':'');$('de').style.display=s.hay?'':'none';
  var sp=E.spotify;sw($('sp'),sp.encendida);$('tSp').className='t'+(sp.encendida?' ve':'');
@@ -234,7 +255,7 @@ function pinta(){
 }
 var puedeCompartir=false;
 function ve(x){vista=x;var ids=['vBit','vDia','vReab','vSis'];for(var i=0;i<ids.length;i++)$(ids[i]).className='t'+(ids[i]=='v'+x?'':' oculto');
- var d=x?'none':'';var l=document.querySelectorAll('#app>.t:not([id^=v])');for(var j=0;j<l.length;j++)l[j].style.display=d;window.scrollTo(0,0)}
+ var d=x?'none':'';var l=document.querySelectorAll('#pInicio>.t:not([id^=v])');for(var j=0;j<l.length;j++)l[j].style.display=d;window.scrollTo(0,0)}
 var o={gBit:'Bit',gDia:'Dia',gReab:'Reab',gSis:'Sis'};for(var k in o)(function(k){$(k).onclick=function(){ve(o[k])}})(k);
 var at=document.querySelectorAll('[data-atras]');for(var q=0;q<at.length;q++)at[q].onclick=function(){ve('')};
 $('sp').onclick=function(){if(!E)return;api('api/spotify','POST','on='+(E.spotify.encendida?0:1))};
@@ -257,9 +278,143 @@ $('bitComp').onclick=function(){fetch(B+'descarga/bitacora.zip',{cache:'no-store
  if(navigator.share)return navigator.share({files:[f],title:'Bitácora de la rocola'})}).catch(function(){})};
 try{puedeCompartir=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob([''])],'a.zip',{type:'application/zip'})]}))}catch(e){puedeCompartir=false}
 lee();tim=setInterval(lee,2500);document.addEventListener('visibilitychange',lee);
+
+// ===================================================================== (la 55) las pestanas de abajo y los AJUSTES (lo mismo que Ctrl+F3, dibujado de lo que da api/ajustes)
+var tab='inicio',A={idx:null,v:null,padre:null,d:null,tocando:false,html:'',ocup:false,tx:{},tim:null,pap:null};
+var enc=encodeURIComponent;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function aj(ruta,metodo,q){return fetch(B+'api/ajustes'+ruta+(q?'?'+q:''),{method:metodo||'GET',cache:'no-store'}).then(function(r){
+ if(r.status==401){quitado();return null}
+ return r.json().catch(function(){return {}}).then(function(j){return {st:r.status,j:j}})}).catch(function(){return null})}
+function avisoAj(m){var a=$('aviso');a.style.display='block';a.textContent=m;setTimeout(function(){a.style.display='none'},5000)}
+function vq(){var v=A.v;return 's='+enc(v.s)+'&p='+(v.p||0)+'&h='+enc(v.h||'')}
+function irTab(t){
+ if(t!='aj'&&tab=='aj')ajSale();
+ tab=t;$('pInicio').style.display=t=='inicio'?'':'none';$('pAj').style.display=t=='aj'?'':'none';$('pMas').style.display=t=='mas'?'':'none';
+ var b=document.querySelectorAll('#nav button');for(var i=0;i<b.length;i++)b[i].className=b[i].getAttribute('data-t')==t?'s':'';
+ if(t=='aj'){A.v=null;A.d=null;A.html='';$('ajc').innerHTML='<p class="pq">Cargando…</p>';ajCarga(true)}
+ window.scrollTo(0,0)}
+function ajSale(){aj('/cierra','POST');A.v=null;A.d=null;A.idx=null;A.html=''}
+function ajCarga(fresco){
+ if(A.ocup&&!fresco)return;var v=A.v;
+ if(!v){A.ocup=true;aj('').then(function(r){A.ocup=false;if(r&&r.st==200&&r.j.aj&&r.j.aj.secciones){A.idx=r.j.aj.secciones;ajRinde()}});return}
+ if(v.papelera){A.ocup=true;aj('/papelera').then(function(r){A.ocup=false;if(r&&r.st==200){A.pap=r.j.aj;ajRinde()}});return}
+ A.ocup=true;aj('/ver','GET',vq()+(fresco?'&fresco=1':'')).then(function(r){A.ocup=false;if(!r)return;
+  if(r.st!=200){avisoAj((r.j&&r.j.error)||'No se pudo.');if(r.st==404||r.st==409){A.v=A.padre&&v.h?A.padre:null;A.d=null;ajCarga(true)}return}
+  if(A.v!==v)return;A.d=r.j.aj;ajRinde()})}
+function ajSec(s,p,h){
+ if(h){A.padre={s:A.v.s,p:A.v.p||0,h:''}}else A.padre=null;
+ A.v={s:s,p:p||0,h:h||''};A.d=null;A.html='';$('ajc').innerHTML='<p class="pq">Cargando…</p>';window.scrollTo(0,0);ajCarga(true)}
+function ajAtras(){
+ var v=A.v;if(!v)return;
+ if(v.papelera){A.v={s:'archivos',p:0,h:''};A.d=null;A.html='';ajCarga(true);return}
+ if(v.h){aj('/sal','POST','s='+enc(v.s)+'&h='+enc(v.h));var pd=A.padre||{s:v.s,p:0,h:''};A.v={s:pd.s,p:pd.p,h:''}}
+ else A.v=null;
+ A.d=null;A.html='';window.scrollTo(0,0);ajCarga(true)}
+function luzC(n){return n==1?' bien':n==3?' mal':n==2?' am':''}
+function hFila(t,f,x){
+ var id=t+'-'+f,k=x.k;
+ if(k=='x')return '';
+ if(k=='i')return '<div class="fr'+(x.g?' g':'')+'"><div class="sw"><div><b>'+esc(x.n)+(x.nuevo?' <span class="chip c">NUEVO</span>':'')+'</b>'+(x.d?'<div class="pq">'+esc(x.d)+'</div>':'')+'</div><button class="int'+(x.v?' on':'')+'" type="button" data-a="int" data-t="'+t+'" data-f="'+f+'" data-n="'+esc(x.n)+'" aria-label="'+esc(x.n)+'"'+(x.g?' disabled':'')+'></button></div>'+(x.g?'<div class="mot">'+esc(x.g)+'</div>':'')+'</div>';
+ if(k=='d'){A.tx[id]={tx:x.tx,min:x.min,paso:x.paso};
+  return '<div class="fr'+(x.g?' g':'')+'"><div class="fila"><span><b>'+esc(x.n)+'</b></span><span class="mu" id="v'+id+'">'+esc(x.tv)+'</span></div>'+
+  '<input type="range" min="'+x.min+'" max="'+x.max+'" step="'+x.paso+'" value="'+x.v+'" data-a="des" data-t="'+t+'" data-f="'+f+'" data-n="'+esc(x.n)+'"'+(x.g?' disabled':'')+'>'+(x.d?'<div class="pq">'+esc(x.d)+'</div>':'')+(x.g?'<div class="mot">'+esc(x.g)+'</div>':'')+'</div>'}
+ if(k=='e'){var h='<div class="fr'+(x.g?' g':'')+'"><b>'+esc(x.n)+'</b>'+(x.d?'<div class="pq">'+esc(x.d)+'</div>':'')+'<div class="sol">';
+  for(var i=0;i<x.o.length;i++)h+='<button type="button" class="'+(i==x.v?'s':'')+'" data-a="opc" data-t="'+t+'" data-f="'+f+'" data-n="'+esc(x.n)+'" data-v="'+i+'"'+(x.g?' disabled':'')+'>'+esc(x.o[i])+'</button>';
+  return h+'</div>'+(x.g?'<div class="mot">'+esc(x.g)+'</div>':'')+'</div>'}
+ if(k=='b'){var h='<div class="fr"><div class="bots">',fuera=false;
+  for(var i=0;i<x.b.length;i++){var b=x.b[i];if(b.fuera)fuera=true;h+='<button type="button" class="btn s g" data-a="bot" data-t="'+t+'" data-f="'+f+'" data-b="'+i+'" data-l="'+esc(b.t)+'"'+(b.g?' disabled':'')+'>'+esc(b.t)+'</button>'}
+  return h+'</div>'+(fuera?'<div class="pq">Esto solo se hace en la rocola.</div>':'')+'</div>'}
+ if(k=='t'){if(!x.t)return '';return '<div class="fr tx'+(x.grande?' lg':'')+'">'+(x.luz?'<span class="pto'+luzC(x.luz)+'"></span>':'')+esc(x.t)+'</div>'}
+ if(k=='l'){var h='<div class="fr lista">';for(var i=0;i<x.i.length;i++)h+='<div class="li'+(i==x.sel?' sel':'')+'"'+(x.el?' data-a="lis" data-t="'+t+'" data-f="'+f+'" data-i="'+i+'"':' style="cursor:default"')+'><span>'+esc(x.i[i][0])+'</span><span class="mu">'+esc(x.i[i][1])+'</span></div>';
+  if(!x.i.length)h+='<div class="pq">Nada por ahora.</div>';return h+'</div>'}
+ if(k=='barra'){if(x.f<0)return '';return '<div class="fr"><div class="barrita"><i style="width:'+Math.round(x.f*100)+'%"></i></div></div>'}
+ if(k=='curva')return '<div class="fr">'+curva(x)+'</div>';
+ return ''}
+function curva(c){
+ var W=320,H=120,hz=c.hz||[];if(!hz.length)return '';
+ function X(h){return 6+(Math.log(h)-Math.log(20))/(Math.log(20000)-Math.log(20))*(W-12)}
+ function Y(d){d=Math.max(-14,Math.min(14,d));return H/2-d/14*(H/2-6)}
+ function pl(a,col,w){if(!a)return '';var p='';for(var i=0;i<hz.length;i++)p+=X(hz[i]).toFixed(1)+','+Y(a[i]).toFixed(1)+' ';return '<polyline fill="none" stroke="'+col+'" stroke-width="'+w+'" points="'+p+'"/>'}
+ var g='<line x1="0" x2="'+W+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="currentColor" opacity=".3"/>';
+ var fs=[100,1000,10000],tx=['100','1k','10k'];for(var i=0;i<fs.length;i++)g+='<line x1="'+X(fs[i])+'" x2="'+X(fs[i])+'" y1="0" y2="'+H+'" stroke="currentColor" opacity=".12"/><text x="'+(X(fs[i])+2)+'" y="'+(H-3)+'" font-size="9" fill="currentColor" opacity=".6">'+tx[i]+' Hz</text>';
+ return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block" role="img" aria-label="La curva">'+g+pl(c.fijo,'#9ba6c4',1.5)+pl(c.tuya,'#ffc46b',1.5)+pl(c.suma,'#3ddc84',2.2)+'</svg><div class="pq">Gris: lo que ya hace la rocola · ámbar: la tuya · verde: la suma.</div>'}
+function hArch(){
+ return '<button class="atras" type="button" data-a="atras">‹ Ajustes</button><h2>Archivos</h2><p class="pq">Solo lo de la rocola: sus datos, las memorias USB y la papelera.</p>'+
+ '<div class="t"><div class="tt"><span class="pto" style="background:#ffc478"></span>EL GESTOR DE ARCHIVOS</div>'+
+ '<p>En la rocola es un gestor completo: copia, renombra, borra y edita. En el teléfono NO va: con el dedo es muy fácil borrar algo sin querer.</p>'+
+ '<div class="aviso" style="display:block;color:var(--am);background:var(--amt);border-color:var(--am)">En su lugar, el teléfono tiene tres cosas pequeñas y seguras:</div>'+
+ '<button class="btn s" type="button" data-a="arch-sub">Subir canciones</button><button class="btn s" type="button" data-a="arch-bit">Sacar la bitácora</button><button class="btn s" type="button" data-a="arch-pap">Ver la papelera (solo mirar)</button></div>'}
+function hPap(){
+ var p=A.pap;if(!p)return '<button class="atras" type="button" data-a="atras">‹ Archivos</button><p class="pq">Cargando…</p>';
+ var h='<button class="atras" type="button" data-a="atras">‹ Archivos</button><h2>La papelera</h2><p class="pq">Solo se mira: devolver o vaciar se hace en la rocola. Lo que cae aquí se borra solo a los '+p.dias+' días.</p><div class="t lista">';
+ for(var i=0;i<p.papelera.length;i++){var x=p.papelera[i];h+='<div class="li" style="cursor:default"><span>'+(x.carpeta?'📁 ':'')+esc(x.n)+'</span><span class="mu">'+(x.mb<1?'< 1':Math.round(x.mb))+' MB</span></div>'}
+ if(!p.papelera.length)h+='<div class="pq">La papelera está vacía.</div>';
+ return h+'</div>'+(p.total>p.papelera.length?'<p class="pq">Hay '+p.total+': se ven '+p.papelera.length+'.</p>':'')}
+function hSec(d){
+ if(d.nativo=='archivos')return hArch();
+ var h='<button class="atras" type="button" data-a="atras">‹ '+(d.h?esc(d.nombre):'Ajustes')+'</button><h2>'+esc(d.titulo)+'</h2>'+(d.sub?'<p class="pq">'+esc(d.sub)+'</p>':'');
+ if(d.pestanas){h+='<div class="sol">';for(var i=0;i<d.pestanas.length;i++)h+='<button type="button" class="'+(i==d.p?'s':'')+'" data-a="pest" data-p="'+i+'">'+esc(d.pestanas[i])+'</button>';h+='</div>'}
+ for(var t=0;t<d.t.length;t++){var tj=d.t[t],f='';for(var j=0;j<tj.f.length;j++)f+=hFila(t,j,tj.f[j]);
+  if(!f)continue;h+='<div class="t">'+(tj.titulo?'<div class="tt"><span class="pto" style="background:'+esc(tj.c)+'"></span>'+esc(tj.titulo)+'</div>':'')+f+'</div>'}
+ return h}
+function ajRinde(){
+ if(tab!='aj'||A.tocando)return;var h;
+ if(!A.v){if(!A.idx)return;h='<h2>Ajustes</h2><p class="pq">Lo mismo que Ctrl+F3 en la rocola, con el mismo nombre y orden.</p><div class="t lista">';
+  for(var i=0;i<A.idx.length;i++){var s=A.idx[i];h+='<div class="li" data-a="sec" data-s="'+esc(s.id)+'"><div><span class="pto" style="background:'+esc(s.luz)+'"></span><b>'+esc(s.nombre)+'</b><div class="pq">'+esc(s.sub)+'</div></div>›</div>'}
+  h+='</div><p class="pq">Las luces son las de la columna de Ctrl+F3. Lo que pide escribir, elegir un archivo o abrir una pregunta en la pantalla de la rocola se hace allá.</p>'}
+ else if(A.v.papelera)h=hPap();
+ else{if(!A.d)return;h=hSec(A.d)}
+ if(h===A.html)return;A.html=h;$('ajc').innerHTML=h}
+function ajResp(r,rep){
+ if(!r)return;
+ if(r.st!=200){avisoAj((r.j&&r.j.error)||'No se pudo.');ajCarga(true);return}
+ var a=r.j.aj||{};
+ if(a.pregunta){var pq=a.pregunta;if(pq.campo){var tx=prompt((pq.err?pq.err+'\n\n':'')+pq.t+'\n\n'+pq.x,pq.ini||'');if(tx!==null)rep(pq.n,tx.trim());return}if(confirm(pq.t+'\n\n'+pq.x))rep();return}
+ if(a.abre){ajSec(A.v.s,A.v.p,a.abre);return}
+ if(a.vuelve){ajAtras();return}
+ if(a.t){A.d=a;A.html='';ajRinde()}
+ if(a.hecho){var x=$('aviso');x.style.display='block';x.textContent='Hecho.';setTimeout(function(){x.style.display='none'},3000)}
+ lee()}
+function ajPon(t,f,n,v){aj('/pon','POST',vq()+'&t='+t+'&f='+f+'&n='+enc(n)+'&v='+v).then(function(r){ajResp(r)})}
+function ajBot(t,f,b,l,ok,xs){var q='';for(var i=0;xs&&i<xs.length;i++)q+='&x'+i+'='+enc(xs[i]);aj('/boton','POST',vq()+'&t='+t+'&f='+f+'&b='+b+'&l='+enc(l)+(ok?'&confirmo=1':'')+q).then(function(r){ajResp(r,function(n,tx){if(n===undefined){ajBot(t,f,b,l,true,xs)}else{var ys=(xs||[]).slice(0,n);ys.push(tx);ajBot(t,f,b,l,false,ys)}})})}
+function ajLis(t,f,i){aj('/lista','POST',vq()+'&t='+t+'&f='+f+'&i='+i).then(function(r){ajResp(r)})}
+var ac=$('ajc');
+ac.addEventListener('click',function(e){
+ var el=e.target.closest?e.target.closest('[data-a]'):null;if(!el||el.disabled)return;var a=el.getAttribute('data-a');
+ function g(k){return el.getAttribute('data-'+k)}
+ if(a=='sec')ajSec(g('s'),0,'');
+ else if(a=='atras')ajAtras();
+ else if(a=='pest'){A.v.p=+g('p');A.d=null;A.html='';ajCarga(true)}
+ else if(a=='int')ajPon(g('t'),g('f'),g('n'),el.className.indexOf(' on')>=0?0:1);
+ else if(a=='opc')ajPon(g('t'),g('f'),g('n'),g('v'));
+ else if(a=='bot')ajBot(g('t'),g('f'),g('b'),g('l'),false);
+ else if(a=='lis')ajLis(g('t'),g('f'),g('i'));
+ else if(a=='arch-sub')irTab('mas');
+ else if(a=='arch-bit'){irTab('inicio');ve('Bit')}
+ else if(a=='arch-pap'){A.v={s:'archivos',p:0,h:'',papelera:1};A.pap=null;A.html='';ajRinde();ajCarga(true)}});
+ac.addEventListener('input',function(e){var el=e.target;if(el.type!='range')return;A.tocando=true;
+ var k=el.getAttribute('data-t')+'-'+el.getAttribute('data-f'),x=A.tx[k],lb=$('v'+k),v=+el.value;
+ if(lb)lb.textContent=(x&&x.tx&&x.tx[Math.round((v-x.min)/x.paso)]!==undefined)?x.tx[Math.round((v-x.min)/x.paso)]:v});
+ac.addEventListener('change',function(e){var el=e.target;if(el.type!='range')return;A.tocando=false;ajPon(el.getAttribute('data-t'),el.getAttribute('data-f'),el.getAttribute('data-n'),el.value)});
+var nb=document.querySelectorAll('#nav button');for(var q2=0;q2<nb.length;q2++)nb[q2].onclick=function(){irTab(this.getAttribute('data-t'))};
+setInterval(function(){if(tab=='aj'&&!document.hidden&&!A.tocando&&!document.querySelector('#ajc input:active'))ajCarga(false)},2500);
+// la prueba del monitor («¿Se ve bien?») se contesta donde estes
+var monFin=0;
+function monPinta(){var m=E&&E.mon;if(!m||!m.on){$('mon').style.display='none';monFin=0;return}
+ if(!monFin)monFin=Date.now()+m.seg*1000;$('monTx').textContent=m.texto;$('monTi').textContent=m.titulo||'¿Se ve bien?';$('mon').style.display='flex';monTic()}
+function monTic(){if(!monFin)return;var s=Math.max(0,Math.ceil((monFin-Date.now())/1000));$('monNo').textContent='No (vuelve en '+s+' s)'}
+setInterval(monTic,500);
+$('monSi').onclick=function(){aj('/monitor','POST','acc=si').then(function(){monFin=0;$('mon').style.display='none';lee()})};
+$('monNo').onclick=function(){aj('/monitor','POST','acc=no').then(function(){monFin=0;$('mon').style.display='none';lee()})};
+var pintaViejo=pinta;pinta=function(){pintaViejo();monPinta();if(window.ideasPinta){try{ideasPinta(E)}catch(e){}}};
+window.ve=ve;window.api=api;window.irTab=irTab;
+
+/*IDEAS-JS*/
 })();
 </script></main></body></html>
-""";
+""").Replace("/*IDEAS-CSS*/", RocolaOsTelefonoPaginaIdeas.Css).Replace("<!--IDEAS-INICIO-->", RocolaOsTelefonoPaginaIdeas.HtmlInicio)
+                .Replace("<!--IDEAS-MAS-->", RocolaOsTelefonoPaginaIdeas.HtmlMas).Replace("/*IDEAS-JS*/", RocolaOsTelefonoPaginaIdeas.Js);
         }
     }
 }

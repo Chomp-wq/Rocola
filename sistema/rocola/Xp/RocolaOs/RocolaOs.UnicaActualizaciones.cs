@@ -54,12 +54,12 @@ namespace Rocola
         }
         private static UnicaFila UnicaBarra(Func<double> valor, Func<Color> color)
         {
-            return UnicaFilas.Pieza(12, ancho =>
+            return UnicaFilas.Marca(UnicaFilas.Pieza(12, ancho =>
             {
                 UnicaBarraPieza b = new UnicaBarraPieza();
                 Action sube = () => { double v = -1; Color c = unicaActColor; try { v = valor(); c = color(); } catch { } b.Pon(v, c); };
                 return new UnicaPiezaViva { Pieza = b, Refresca = sube };
-            }, 9);
+            }, 9), valor);
         }
 
 #pragma warning disable CA2255

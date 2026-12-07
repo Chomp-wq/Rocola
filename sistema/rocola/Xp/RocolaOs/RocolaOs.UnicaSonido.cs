@@ -266,7 +266,7 @@ namespace Rocola
                 {
                     UnicaTarjeta.Nueva("TUS DIEZ BANDAS", unicaNaranja, 0, bandas.ToArray()),
                     UnicaTarjeta.Nueva("LA CURVA", unicaAzul, 1,
-                        UnicaFilas.Pieza(168, ancho =>
+                        UnicaFilas.Marca(UnicaFilas.Pieza(168, ancho =>
                         {
                             CurvaEqView cv = new CurvaEqView(); cv.Font = u.FDes; cv.Acento = unicaNaranja; cv.Name = "UnicaCurvaEq";
                             Action refresca = delegate
@@ -278,6 +278,12 @@ namespace Rocola
                                 ultima = du; cv.Pon(fj, du, su);
                             };
                             return new UnicaPiezaViva { Pieza = cv, Refresca = refresca };
+                        }), null, () =>
+                        {
+                            bool bil = f.EqDuenoModoBillar;
+                            double[] fj = f.EqDuenoFijoRespuesta(EqCurvaHz), du = f.EqDuenoRespuesta(bil, EqCurvaHz), su = new double[EqCurvaHz.Length];
+                            for (int k = 0; k < du.Length; k++) su[k] = fj[k] + du[k];
+                            return new[] { EqCurvaHz, fj, du, su };
                         }),
                         UnicaFilas.Texto(() => f.EqDuenoModoBillar ? "Editando la memoria del modo billar. La normal tiene la suya y cambia sola al apagarlo."
                             : "Editando la memoria normal. El modo billar tiene la suya y cambia sola al prenderlo.")),
