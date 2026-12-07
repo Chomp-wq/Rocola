@@ -561,7 +561,7 @@ namespace Rocola
 #if ROCOLA_GPU
                     if (gpuEnabled && caratulasLod && thumb != null)
                         try { preview = GpuPreviewStore.Small(thumb); previewBytes = GpuPreviewStore.ToBytes(preview); } catch { }
-                    ColoresDisco tonos = new ColoresDisco();
+                    ColoresDisco tonos = new ColoresDisco(); RocolaOsMiniPrepara(thumb);   // ROCOLA OS g963: (XP) ColoresDisco tonos = new ColoresDisco(); — con el buscador con portadas abierto, la miniatura de sus tarjetas se hace aqui, en el hilo de las portadas, antes de publicar la portada (RocolaOs/RocolaOs.BuscadorLigero53.cs)
                     if (gpuEnabled && thumb is SKBitmap)   // EN LINUX: thumb is Bitmap: un SKBitmap (en XP una Image podia no ser Bitmap; aqui, si no es nulo, siempre lo es)
                     {
                         try

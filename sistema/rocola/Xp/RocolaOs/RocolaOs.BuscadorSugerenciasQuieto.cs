@@ -10,6 +10,12 @@
 // El trozo es el panel con un respiro de 2 puntos: no pasa por ninguna tecla ni ayuda (un recorte que cortara una forma redondeada dejaria sus bordes suavizados apenas distintos).
 // Cualquier otra cosa (la primera hornada, otra medida o color, otros atajos, un aviso, la linea «Resultados de», un renglon del panel elegido -su resplandor pasa por encima de las
 // teclas-, una imagen que ya no es la ultima que hizo el buscador, o un fallo a medias) rehace todo como siempre.
+// LA LINEA «Resultados de «…» (escribiste «…»)» (version 53, B14 de PLAN_53_MEMORIA.md): con ella puesta (o quitada) cada tecla rehacia ENTERA la imagen quieta (5 MB
+// a 1280x1024) y la subia entera. Ahora la linea tiene su propio trozo: la franja entre los atajos y las tarjetas (encima de las tarjetas, del ancho de los resultados),
+// con su respiro de 2 puntos; la hornada borra y rehace la franja de la linea (con su propio recorte rectangular: con un recorte de dos rectangulos juntos, Skia suaviza
+// los bordes redondeados de los renglones del panel un punto distinto -se vio con la comparacion: hasta 1 de 255 en las esquinas-), y despues el trozo del panel como
+// siempre; la tarjeta sube los dos (g964 en BuscadorLigeroGpu.cs, RocolaOs.BuscadorLigero53.cs). Mismos bytes: se comprueba igual, con ROCOLA_SUG_COMPARA=1.
+// ROCOLA_SUG_SIN_LINEA=1 deja lo de antes (la linea rehace todo).
 // PARA LAS PRUEBAS: ROCOLA_SUG_COMPARA=1 hace ademas, en cada hornada, la imagen entera de siempre en un mapa aparte, la compara byte a byte con la que quedo de verdad en la
 // hornada siguiente y apunta las diferencias y lo que costo (de CPU con ROCOLA_SUG_CPU=1) rehacer todo y rehacer solo el panel; ROCOLA_SUG_SIN_PARCIAL=1 apaga todo esto
 // (EnsureUiOverlay corre como en XP).
@@ -27,6 +33,8 @@ namespace Rocola
         private long sugQVer = -9, sugQClave;           // la version de uiOverlay ANTES de esa hornada y la clave de lo que no es el panel
         private bool sugQLinea, sugQToast, sugQSel;     // si esa hornada llevaba la linea «Resultados de», el aviso o un renglon del panel elegido (su resplandor pasa por encima de las teclas)
         private bool sugQParcial; private int sugQVerZona = -9; private Rectangle sugQZona;   // esta hornada fue solo del panel: su trozo y la version que dio
+        private Rectangle sugQZonaLinea;   // (53, B14) y el trozo de la linea «Resultados de», si iba (vacio si no)
+        private static readonly bool sugQSinLinea = Environment.GetEnvironmentVariable("ROCOLA_SUG_SIN_LINEA") == "1";
         // (pruebas)
         private SKBitmap sugQRef; private long sugQRefVer = -9; private bool sugQRefParcial;
 
@@ -37,29 +45,44 @@ namespace Rocola
             if (!searchOpen || searchOverlay == null || uiOverlay == null || !searchOverlay.Nuevo || !RocolaOsSugerencias.Activa || RocolaOsSugerencias.SinParcial)
             { sugQMapa = null; return false; }
             RocolaOsSugComparaPendiente();
-            long clave; Rectangle zona; bool linea, sel;
-            if (!searchOverlay.RocolaOsQuietoDatos(uiOverlay.Width, uiOverlay.Height, out clave, out zona, out linea, out sel)) { sugQMapa = null; return false; }
+            long clave; Rectangle zona, zonaLinea; bool linea, sel;
+            if (!searchOverlay.RocolaOsQuietoDatos(uiOverlay.Width, uiOverlay.Height, out clave, out zona, out linea, out sel, out zonaLinea)) { sugQMapa = null; return false; }
             bool toast = searchOverlay.ToastOn;
-            bool posible = ReferenceEquals(sugQMapa, uiOverlay) && sugQVer + 1 == uiOverlayVer && sugQClave == clave && !linea && !sugQLinea && !toast && !sugQToast && !sel && !sugQSel;
-            if (RocolaOsSugerencias.Compara) RocolaOsSugReferencia(posible, zona);
+            bool conLinea = linea || sugQLinea;   // (53) la linea va o iba: su franja se rehace tambien
+            bool posible = ReferenceEquals(sugQMapa, uiOverlay) && sugQVer + 1 == uiOverlayVer && sugQClave == clave && !toast && !sugQToast && !sel && !sugQSel
+                && (!conLinea || (!sugQSinLinea && !zonaLinea.IsEmpty && !zonaLinea.IntersectsWith(zona)));
+            Rectangle extra = posible && conLinea ? zonaLinea : Rectangle.Empty;
+            if (RocolaOsSugerencias.Compara) RocolaOsSugReferencia(posible, zona, extra);
             // lo que dira la proxima hornada de esta (la version de uiOverlay sube en uno al acabar bien esta)
             sugQMapa = uiOverlay; sugQVer = uiOverlayVer; sugQClave = clave; sugQLinea = linea; sugQToast = toast; sugQSel = sel;
             if (!posible) { RocolaOsSugerencias.CuentaHornada(false, 0, uiOverlay.Width * uiOverlay.Height); return false; }
+            if (!extra.IsEmpty) RocolaOsSugPasada(g, extra);   // (53) la franja de la linea, borrada y rehecha con su propio recorte
             g.Save();   // (queda puesto hasta que se suelte el lienzo: lo demas de esta hornada solo pinta dentro del trozo)
             g.ClipRect(new SKRect(zona.Left, zona.Top, zona.Right, zona.Bottom), SKClipOperation.Intersect, false);
             g.Clear(Color.Transparent.Sk());
-            sugQParcial = true; sugQZona = zona; sugQVerZona = uiOverlayVer + 1;
-            RocolaOsSugerencias.CuentaHornada(true, zona.Width * zona.Height, uiOverlay.Width * uiOverlay.Height);
+            sugQParcial = true; sugQZona = zona; sugQZonaLinea = extra; sugQVerZona = uiOverlayVer + 1;
+            RocolaOsSugerencias.CuentaHornada(true, zona.Width * zona.Height + extra.Width * extra.Height, uiOverlay.Width * uiOverlay.Height);
             return true;
         }
 
-        // g699: el trozo que cambio desde la version `desde` si la hornada que la hizo fue solo del panel
+        // g699: el trozo que cambio desde la version `desde` si la hornada que la hizo fue solo del panel (y, si iba, el de la linea «Resultados de»: lo sube g964)
         internal bool RocolaOsSugSubida(int desde, out Rectangle zona)
         {
-            zona = Rectangle.Empty;
+            zona = Rectangle.Empty; rocolaOsUiExtra = Rectangle.Empty;
             if (!sugQParcial || sugQVerZona != uiOverlayVer || desde != uiOverlayVer - 1) return false;
-            zona = sugQZona;
+            zona = sugQZona; rocolaOsUiExtra = sugQZonaLinea;
             return true;
+        }
+        // (53) un trozo entero de la imagen quieta: recortar a el, borrarlo y dibujar todo lo del buscador (lo de fuera del recorte no pinta), como hace EnsureUiOverlay
+        private void RocolaOsSugPasada(SKCanvas c, Rectangle? zona)
+        {
+            int s0 = c.Save();
+            if (zona.HasValue) { Rectangle z = zona.Value; c.ClipRect(new SKRect(z.Left, z.Top, z.Right, z.Bottom), SKClipOperation.Intersect, false); }
+            c.Clear(Color.Transparent.Sk());
+            c.Translate(searchOverlay.Left, searchOverlay.Top);
+            Filtro filtro = Filtro.Bilineal;
+            searchOverlay.RenderContent(c, AjusteLetra.SuaveAjustada, false, ref filtro, false, SKMatrix.Identity, new Rectangle(0, 0, searchOverlay.Width, searchOverlay.Height), true);
+            c.RestoreToCount(s0);
         }
 
         // el latido de la funcion: suelta lo guardado cuando el buscador ya no esta abierto y cierra la comparacion pendiente de las pruebas
@@ -72,18 +95,18 @@ namespace Rocola
         // ---------- las pruebas ----------
         // la imagen entera de siempre (borrar todo y dibujar) en un mapa nuevo: lo que tiene que haber en uiOverlay al acabar la hornada; y, si la hornada va a ser parcial, lo que
         // cuesta rehacer solo el trozo sobre una copia de la hornada anterior (para compararlo con rehacer todo)
-        private void RocolaOsSugReferencia(bool parcial, Rectangle zona)
+        private void RocolaOsSugReferencia(bool parcial, Rectangle zona, Rectangle extra)
         {
             SKBitmap nuevo = Mapas.Nuevo(uiOverlay.Width, uiOverlay.Height);
             long t0 = RocolaOsSugerencias.Ahora();
-            RocolaOsSugRender(nuevo, null);
+            RocolaOsSugRender(nuevo, null, Rectangle.Empty);
             RocolaOsSugerencias.MideComparado(true, t0);
             if (parcial && sugQRef != null && sugQRef.Width == nuevo.Width && sugQRef.Height == nuevo.Height)
             {
                 using (SKBitmap copia = sugQRef.Copy())
                 {
                     long t1 = RocolaOsSugerencias.Ahora();
-                    RocolaOsSugRender(copia, zona);
+                    RocolaOsSugRender(copia, zona, extra);
                     RocolaOsSugerencias.MideComparado(false, t1);
                     RocolaOsSugerencias.ApuntaSimulada(IgualesBytes(copia, nuevo));
                 }
@@ -100,17 +123,12 @@ namespace Rocola
             return dif;
         }
         // lo de EnsureUiOverlay para el buscador: borrar (todo, o el trozo) y RenderContent con la traslacion del buscador
-        private void RocolaOsSugRender(SKBitmap destino, Rectangle? zona)
+        private void RocolaOsSugRender(SKBitmap destino, Rectangle? zona, Rectangle extra)
         {
             using (SKCanvas c = new SKCanvas(destino))
             {
-                if (zona.HasValue) { Rectangle z = zona.Value; c.Save(); c.ClipRect(new SKRect(z.Left, z.Top, z.Right, z.Bottom), SKClipOperation.Intersect, false); }
-                c.Clear(Color.Transparent.Sk());
-                int gs = c.Save();
-                c.Translate(searchOverlay.Left, searchOverlay.Top);
-                Filtro filtro = Filtro.Bilineal;
-                searchOverlay.RenderContent(c, AjusteLetra.SuaveAjustada, false, ref filtro, false, SKMatrix.Identity, new Rectangle(0, 0, searchOverlay.Width, searchOverlay.Height), true);
-                c.RestoreToCount(gs);
+                if (zona.HasValue && !extra.IsEmpty) RocolaOsSugPasada(c, extra);
+                RocolaOsSugPasada(c, zona);
             }
         }
         // si la hornada que acaba de pasar dejo en uiOverlay lo mismo que la entera de siempre
@@ -142,9 +160,9 @@ namespace Rocola
         {
             // lo que decide si se puede rehacer solo el panel: la clave de todo lo demas de la imagen (la firma sin el panel y donde esta y que tamano tiene), el trozo del panel en
             // la imagen de la interfaz (con lo que sobresale lo elegido y un respiro) y si esta la linea «Resultados de»
-            internal bool RocolaOsQuietoDatos(int bw, int bh, out long clave, out Rectangle zonaEnLaImagen, out bool linea, out bool elegido)
+            internal bool RocolaOsQuietoDatos(int bw, int bh, out long clave, out Rectangle zonaEnLaImagen, out bool linea, out bool elegido, out Rectangle zonaLinea)
             {
-                clave = 0; zonaEnLaImagen = Rectangle.Empty; linea = false; elegido = false;
+                clave = 0; zonaEnLaImagen = Rectangle.Empty; linea = false; elegido = false; zonaLinea = Rectangle.Empty;
                 if (Width < 60 || Height < 60 || bw < 8 || bh < 8) return false;
                 RepartoBusca r = AseguraReparto();
                 long h = SigBase;
@@ -162,6 +180,15 @@ namespace Rocola
                 zonaEnLaImagen = z;
                 linea = RocolaOsSugLineaVisible();
                 elegido = EnSug;
+                // (53, B14) la franja de la linea «Resultados de» (DibujaSugCorr): sus renglones van de cy - h a cy + h (h, el mas alto de sus dos letras) y del principio de los
+                // resultados hasta su ancho (con lo que le suma Renglon), con un respiro de 2 puntos
+                float k = SugK(r); SugFuentes(k);
+                float cy = r.Atajos.Bottom + 4f + 10f * k, hl = Math.Max(sgCorr.AltoRenglon, sgCorrS.AltoRenglon);
+                Rectangle zl = Rectangle.FromLTRB(r.Resultados.X - 2, (int)Math.Floor(cy - hl) - 2, r.Resultados.Right + 8, (int)Math.Ceiling(cy + hl) + 2);
+                zl.Intersect(new Rectangle(0, 0, Width, Height));
+                zl.Offset(Left, Top);
+                zl.Intersect(new Rectangle(0, 0, bw, bh));
+                zonaLinea = zl;
                 return !z.IsEmpty;
             }
         }

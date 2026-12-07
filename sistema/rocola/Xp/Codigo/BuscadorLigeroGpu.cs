@@ -32,7 +32,7 @@ namespace Rocola
             if (ub == null) return;
             if (uiTex != IntPtr.Zero && GetUiCambio != null && ub.Width == uiBmpW && ub.Height == uiBmpH)
             {
-                Rectangle zona = GetUiCambio(uiVer);
+                Rectangle zona = GetUiCambio(uiVer); if (!zona.IsEmpty && !RocolaOsSubeOtroTrozo(ub)) zona = Rectangle.Empty;   // ROCOLA OS g964: (XP) Rectangle zona = GetUiCambio(uiVer); — con la linea «Resultados de» en su propio trozo, se sube tambien ese trozo; si no se puede, la imagen entera (RocolaOs/RocolaOs.BuscadorLigero53.cs)
                 if (!zona.IsEmpty && new Rectangle(0, 0, ub.Width, ub.Height).Contains(zona) && stars.UpdateOverlayRegion(uiTex, ub, zona))
                     return;   // 1) solo lo que cambio
             }
