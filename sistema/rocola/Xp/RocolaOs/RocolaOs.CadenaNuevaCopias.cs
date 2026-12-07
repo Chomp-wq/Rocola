@@ -89,6 +89,7 @@ namespace Rocola
             internal Dictionary<string, int> Grupo = new Dictionary<string, int>(StringComparer.Ordinal);
             internal List<Par> Pares = new List<Par>();
             internal int Archivos, Candidatas, ConForma, Pendientes;
+            internal int Mismas, ConMejor, Otras;   // (la 53, Q8) las cuentas de Resumen y de rocola-vivo.txt, hechas al publicar (antes se recorrian las 53 000 parejas cada 15 s)
         }
         private static Estado estado = new Estado();
         internal static long Sustituidas;
@@ -110,16 +111,14 @@ namespace Rocola
         internal static string Resumen()
         {
             Estado e = Volatile.Read(ref estado);
-            int mismas = 0, mejor = 0, otras = 0, falta = 0;
-            foreach (Par p in e.Pares) { if (p.Estado == 1) { mismas++; if (p.Mejor != 0) mejor++; } else if (p.Estado < 0) otras++; else falta++; }
+            int mismas = e.Mismas, mejor = e.ConMejor, otras = e.Otras, falta = e.Pendientes;
             return e.Archivos + " archivos, " + e.Candidatas + " con otra del mismo nombre; " + e.Pares.Count + " parejas: " + mismas + " la misma grabacion ("
                 + mejor + " con una claramente mejor), " + otras + " que no son la misma, " + falta + " por medir";
         }
         internal static void Vivo(StringBuilder sb)
         {
             Estado e = Volatile.Read(ref estado);
-            int mismas = 0, mejor = 0;
-            foreach (Par p in e.Pares) if (p.Estado == 1) { mismas++; if (p.Mejor != 0) mejor++; }
+            int mismas = e.Mismas, mejor = e.ConMejor;
             sb.Append(Nombre).Append(" archivos=").Append(e.Archivos.ToString(CultureInfo.InvariantCulture)).Append(" candidatas=").Append(e.Candidatas.ToString(CultureInfo.InvariantCulture))
               .Append(" con_forma=").Append(e.ConForma.ToString(CultureInfo.InvariantCulture)).Append(" parejas=").Append(e.Pares.Count.ToString(CultureInfo.InvariantCulture))
               .Append(" mismas=").Append(mismas.ToString(CultureInfo.InvariantCulture)).Append(" con_mejor=").Append(mejor.ToString(CultureInfo.InvariantCulture))
@@ -345,7 +344,13 @@ namespace Rocola
                 e.Candidatas += g.Count;
                 foreach (Rec r in g) if (r.Forma != null && r.Forma.Length > 0) e.ConForma++;
                 bool alguna1 = false;
-                for (int q0 = 0; q0 < ps.Length; q0++) { Par p = ps[q0]; e.Pares.Add(p); if (p.Estado == 0) e.Pendientes++; else if (p.Estado == 1) alguna1 = true; }
+                for (int q0 = 0; q0 < ps.Length; q0++)
+                {
+                    Par p = ps[q0]; e.Pares.Add(p);
+                    if (p.Estado == 0) e.Pendientes++;
+                    else if (p.Estado == 1) { alguna1 = true; e.Mismas++; if (p.Mejor != 0) e.ConMejor++; }
+                    else e.Otras++;
+                }
                 if (!alguna1) continue;   // (sin ninguna pareja confirmada no hay misma grabacion ni mejor: nada que armar)
                 bool[,] misma = new bool[g.Count, g.Count];
                 int[,] gana = new int[g.Count, g.Count];   // 1: la fila es claramente mejor que la columna
@@ -585,32 +590,49 @@ namespace Rocola
         // archivos, los grupos) la hace el de fondo; la lista solo se rehace si la biblioteca cambio, y en su turno (RocolaOs.TomaTurnoDeLista).
         private int rocolaOsCopiasCuenta = -1; private long rocolaOsCopiasFotoMs; private bool rocolaOsCopiasArmando, rocolaOsCopiasTrabajaba;
         private List<RocolaOsCopias.Pista> rocolaOsCopiasUltima;
+        private int rocolaOsCopiasEnFondo;   // (la 53, Q2) 1 mientras el hilo de fondo arma la lista
         private void RocolaOsLatidoCopias()
         {
             if (!RocolaOsCopias.Va) { rocolaOsCopiasTrabajaba = false; return; }
             RocolaOsCopias.Cadena = localAuto ? 'B' : 'A';   // (la medida que vale: con el modo billar guardado, la de la B)
             if (libBuilding) { rocolaOsCopiasArmando = true; return; }
+            if (Volatile.Read(ref rocolaOsCopiasEnFondo) != 0) return;   // (la 53, Q2) la lista se esta armando de fondo
             long ahora = Environment.TickCount64;
             bool cambio = !rocolaOsCopiasTrabajaba || rocolaOsCopiasArmando || searchIndex.Count != rocolaOsCopiasCuenta || rocolaOsCopiasUltima == null;
             if (!cambio)
             {
-                if (ahora - rocolaOsCopiasFotoMs >= 3600000) { rocolaOsCopiasFotoMs = ahora; RocolaOsCopias.Foto(rocolaOsCopiasUltima); }   // (la de cada hora: la misma lista, sin rehacerla)
+                if (ahora - rocolaOsCopiasFotoMs >= RocolaOsListasFondo.PasadaCadaMs) { rocolaOsCopiasFotoMs = ahora; RocolaOsCopias.Foto(rocolaOsCopiasUltima); }   // (la de cada 24 horas, la 53 Q5: la misma lista, sin rehacerla)
                 return;
             }
             if (!RocolaOs.TomaTurnoDeLista()) return;
             rocolaOsCopiasTrabajaba = true; rocolaOsCopiasArmando = false; rocolaOsCopiasCuenta = searchIndex.Count; rocolaOsCopiasFotoMs = ahora;
+            // (la 53, Q2) la pantalla solo toma la foto del indice; la lista (118 000 objetos) la arma el hilo de fondo (RocolaOs.ListasFondo.cs)
+            SearchItem[] foto = searchIndex.ToArray();
+            Volatile.Write(ref rocolaOsCopiasEnFondo, 1);
+            RocolaOsListasFondo.Encarga("copias", delegate
+            {
+                try
+                {
+                    List<RocolaOsCopias.Pista> l = RocolaOsCopiasArma(foto);
+                    Volatile.Write(ref rocolaOsCopiasUltima, l);
+                    RocolaOsCopias.Foto(l);
+                }
+                finally { Volatile.Write(ref rocolaOsCopiasEnFondo, 0); }
+            });
+        }
+        private static List<RocolaOsCopias.Pista> RocolaOsCopiasArma(SearchItem[] foto)
+        {
             List<RocolaOsCopias.Pista> l = new List<RocolaOsCopias.Pista>();
             HashSet<string> vistas = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < searchIndex.Count; i++)
+            for (int i = 0; i < foto.Length; i++)
             {
-                SearchItem si = searchIndex[i];
+                SearchItem si = foto[i];
                 if (si == null || si.Kind != 2 || si.TrackRef == null || si.TrackRef.Path == null) continue;
                 string p = si.TrackRef.Path;
                 if (p.StartsWith("spotify:", StringComparison.Ordinal) || !vistas.Add(p)) continue;
                 l.Add(new RocolaOsCopias.Pista { Ruta = p, Titulo = si.TrackRef.Title, Artista = si.TrackRef.Artist });
             }
-            rocolaOsCopiasUltima = l;
-            RocolaOsCopias.Foto(l);
+            return l;
         }
 
         // LA FORMA DE UNA COPIA: la energia de cada medio segundo (los dos canales), decodificada en coma flotante y sin huecos (la apertura de la

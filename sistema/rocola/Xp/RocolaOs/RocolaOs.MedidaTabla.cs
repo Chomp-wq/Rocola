@@ -702,6 +702,7 @@ namespace Rocola
         private bool rocolaOsMedidaArmando, rocolaOsMedidaTrabajaba;
         private char rocolaOsMedidaCadena = ' ';
         private List<RocolaOsMedidaTrabajo.Pedido> rocolaOsMedidaUltima;
+        private int rocolaOsMedidaEnFondo;   // (la 53, Q2) 1 mientras el hilo de fondo arma la lista
         private readonly HashSet<string> rocolaOsMedidaPedidas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private void RocolaOsLatidoMedida()
         {
@@ -734,20 +735,42 @@ namespace Rocola
             // si la biblioteca o la cadena cambiaron, y en su turno (RocolaOs.TomaTurnoDeLista). Lo unico que ya no se pone al dia cada hora es el
             // orden por «lo mas pedido» de esa lista (se pone al dia al cambiar la biblioteca y al reabrir; las que se piden van por la cola).
             if (libBuilding) { rocolaOsMedidaArmando = true; return; }
+            if (Volatile.Read(ref rocolaOsMedidaEnFondo) != 0) return;   // (la 53, Q2) la lista se esta armando de fondo
             long ahora = Environment.TickCount64;
             bool cambio = !rocolaOsMedidaTrabajaba || rocolaOsMedidaArmando || searchIndex.Count != rocolaOsMedidaCuenta || rocolaOsMedidaUltima == null || cadena != rocolaOsMedidaCadena;
             if (!cambio)
             {
-                if (ahora - rocolaOsMedidaFotoMs >= 3600000) { rocolaOsMedidaFotoMs = ahora; RocolaOsMedidaTrabajo.Repasa(rocolaOsMedidaUltima); }
+                if (ahora - rocolaOsMedidaFotoMs >= RocolaOsListasFondo.PasadaCadaMs) { rocolaOsMedidaFotoMs = ahora; RocolaOsMedidaTrabajo.Repasa(rocolaOsMedidaUltima); }
                 return;
             }
             if (!RocolaOs.TomaTurnoDeLista()) return;
             rocolaOsMedidaTrabajaba = true; rocolaOsMedidaArmando = false; rocolaOsMedidaCuenta = searchIndex.Count; rocolaOsMedidaFotoMs = ahora; rocolaOsMedidaCadena = cadena;
+            // (la 53, Q2) ANTES aqui, en el hilo de la pantalla, se recorria, ordenaba y armaba la lista de TODA la biblioteca (118 000 canciones: de 360 a
+            // 600 ms en el A4, ~14 MB, tras cada armado de la biblioteca). Ahora la pantalla solo toma la foto barata (el arreglo del indice y lo ya pedido,
+            // miles) y un hilo de fondo arma LA MISMA lista en el MISMO orden (RocolaOsMedidaArma).
+            SearchItem[] foto = searchIndex.ToArray();
+            Dictionary<string, int> cuentas = new Dictionary<string, int>(songCounts, songCounts.Comparer);
+            Dictionary<string, long> secuencias = new Dictionary<string, long>(songSeq, songSeq.Comparer);
+            Volatile.Write(ref rocolaOsMedidaEnFondo, 1);
+            RocolaOsListasFondo.Encarga("medida", delegate
+            {
+                try
+                {
+                    List<RocolaOsMedidaTrabajo.Pedido> l = RocolaOsMedidaArma(foto, cuentas, secuencias, cadena, ZumbidoDe);
+                    Volatile.Write(ref rocolaOsMedidaUltima, l);
+                    RocolaOsMedidaTrabajo.Repasa(l);   // (el renglon «repaso de fondo: N de M por medir» lo apunta el fondo al acabar de filtrar)
+                }
+                finally { Volatile.Write(ref rocolaOsMedidaEnFondo, 0); }
+            });
+        }
+        // la lista del repaso: todas las canciones (sin repetir ruta, sin mirar mayusculas), las mas pedidas y recientes primero
+        private static List<RocolaOsMedidaTrabajo.Pedido> RocolaOsMedidaArma(SearchItem[] foto, Dictionary<string, int> songCounts, Dictionary<string, long> songSeq, char cadena, Func<string, int> zumbidoDe)
+        {
             List<KeyValuePair<string, long>> rutas = new List<KeyValuePair<string, long>>();
             HashSet<string> vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < searchIndex.Count; i++)
+            for (int i = 0; i < foto.Length; i++)
             {
-                SearchItem si = searchIndex[i];
+                SearchItem si = foto[i];
                 if (si == null || si.Kind != 2 || si.TrackRef == null || si.TrackRef.Path == null) continue;
                 string p = si.TrackRef.Path;
                 if (!vistas.Add(p)) continue;
@@ -761,9 +784,8 @@ namespace Rocola
             // la pantalla, no se mira ningun archivo: un stat por cancion con miles). El zumbido sin mirar el archivo (ZumbidoDe); si la ficha vale,
             // la medida usa el suyo.
             foreach (KeyValuePair<string, long> kv in rutas)
-                l.Add(new RocolaOsMedidaTrabajo.Pedido { Ruta = kv.Key, Cadena = cadena, ZumbidoHz = ZumbidoDe(kv.Key), Arreglos = cadena == 'B' ? RocolaOsMedidaTabla.Busca(kv.Key, 'A') : null });
-            rocolaOsMedidaUltima = l;
-            RocolaOsMedidaTrabajo.Repasa(l);   // (el renglon «repaso de fondo: N de M por medir» lo apunta el fondo al acabar de filtrar)
+                l.Add(new RocolaOsMedidaTrabajo.Pedido { Ruta = kv.Key, Cadena = cadena, ZumbidoHz = zumbidoDe(kv.Key), Arreglos = cadena == 'B' ? RocolaOsMedidaTabla.Busca(kv.Key, 'A') : null });
+            return l;
         }
         // (P10, 28-11-2026) la medida de esa ruta YA, por la cola (la pide quien espera la medida al abrir: RocolaOs.CadenaNuevaEspera.cs)
         private void RocolaOsMedidaPideRuta(string p, char cadena)
