@@ -38,6 +38,12 @@ def prepara():
             try: os.unlink(r + x)
             except FileNotFoundError: pass
         aparatos[n] = [None, set()]
+    if os.environ.get('EVDEV_SOLO_SW'):   # (la 55, MEMORIA4) un aparato que solo tiene EV_SW (una toma de audio): la rocola no debe leerlo
+        r = ruta(2)
+        if not os.path.exists(r): os.mkfifo(r)
+        open(r + '.nombre', 'w').write('Toma de audio de prueba\n')
+        open(r + '.id', 'w').write('0 0x0000 0x0000 0x0000\n')
+        open(r + '.soloswitch', 'w').write('')
     k = os.path.join(carpeta, 'kmsg')
     if not os.path.exists(k): os.mkfifo(k)
 

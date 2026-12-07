@@ -257,10 +257,20 @@ namespace Rocola
         // vez): se deja en paz 30 s
         private static readonly Dictionary<string, long> abiertoDesde = new Dictionary<string, long>(), noAntesDe = new Dictionary<string, long>();
         private static readonly Dictionary<string, int> rapidas = new Dictionary<string, int>();
+        // (la 55, MEMORIA4) los aparatos que no tienen NINGUNA tecla, raton ni eje (solo EV_SW: las tomas de audio y del HDMI) no se leen: sin hilo ni descriptor, y no se vuelven a abrir cada
+        // 250 ms mientras su archivo siga ahi (si el aparato se va y otro toma ese eventN, se mira de nuevo). El boton de encendido y los de volumen tienen EV_KEY: siguen.
+        private static readonly HashSet<string> sinEntrada = new HashSet<string>();
         private static void AbreNuevos(string carpeta)
         {
             string[] dev;
             try { dev = Directory.GetFiles(carpeta, "event*"); } catch { return; }
+            if (sinEntrada.Count > 0)
+            {
+                bool hay = false;
+                foreach (string x in dev) if (sinEntrada.Contains(x)) { hay = true; break; }
+                if (!hay) sinEntrada.Clear();
+                else sinEntrada.RemoveWhere(x => Array.IndexOf(dev, x) < 0);
+            }
             foreach (string d in dev)
             {
                 if (Path.GetFileName(d).IndexOf('.') >= 0) continue;   // (los archivos de al lado de un aparato fingido: eventN.estado...)
@@ -270,8 +280,16 @@ namespace Rocola
                     if (abiertos.Contains(d)) continue;
                     if (noAntesDe.TryGetValue(d, out hasta) && Environment.TickCount64 < hasta) continue;
                 }
+                if (sinEntrada.Contains(d)) continue;
                 AparatoTeclas a = AparatoTeclas.Abre(d, fingidos);
                 if (a == null) continue;
+                if (a.SinNingunaEntrada)
+                {
+                    try { a.Flujo.Dispose(); } catch { }
+                    sinEntrada.Add(d);
+                    TeclasBitacora.Escribe("placa", "no se lee " + a.Describe() + ": solo interruptores (no tiene teclas, raton ni ejes)");
+                    continue;
+                }
                 lock (candado) { abiertos.Add(d); aparatos.Add(a); abiertoDesde[d] = Environment.TickCount64; }
                 TeclasBitacora.Escribe("placa", "aparece " + a.Describe());
                 string ruta = d;
