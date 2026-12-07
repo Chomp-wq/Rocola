@@ -327,6 +327,7 @@ namespace Rocola
                         {
                             int w = porLargo[k];
                             if (s[w] != 0) continue;
+                            if (RocolaOsBuscador2Texto.Cuenta(mq & ~MTxt[w]) > 1) continue;   // (la 55, P2, BUSCA2) con una sola falta, a lo mas UNA letra distinta de lo escrito falta en la palabra: no se toca su texto
                             if (UnaFaltaIgualLargo(q, Txt[w], ql)) Pon(s, ref tc, ref nt, w, RocolaOsBuscador2Texto.FaltaMedio);
                         }
                 }

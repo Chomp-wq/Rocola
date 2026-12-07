@@ -888,7 +888,7 @@ namespace Rocola
                             if (cb == null || cb.Width != ThumbPx || cb.Height != ThumbPx)
                                 throw new InvalidDataException("Miniatura de tamano incompatible");
 #if ROCOLA_GPU
-                            if (publicarPrimero) return CopiaMiniaturaGpu(cb);
+                            if (publicarPrimero) return RocolaOsCopiaMiniatura(cb);   // ROCOLA OS g1120: (XP) if (publicarPrimero) return CopiaMiniaturaGpu(cb); — la miniatura de la cache se copia sin un byte[] por portada ni dos pasadas por fila (la 55, P2, PARED2: RocolaOs/RocolaOs.CaratulasCopia.cs); los mismos puntos
 #endif
                             return Mapas.Copia(cb, new Rectangle(0, 0, ThumbPx, ThumbPx));   // EN LINUX: cb.Clone(zona, Format32bppPArgb): ese trozo, copiado punto por punto (Nativo/Mapas.cs)
                         }

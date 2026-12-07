@@ -73,6 +73,48 @@ namespace Rocola
         }
 
         private static uint Col(RocolaOsFiesta fi, int i) { return fi.Colores[Math.Abs(i) % fi.Colores.Length] & 0x00FFFFFFu; }
+
+        // (la 55, P2, CIELO2) LO QUE NO SE MUEVE DE CADA ADORNO se guarda ya armado, como la guirnalda de pino (PinoTramo): el arbolito, el regalo, la calabaza, las flores...
+        // dependen solo de donde van, de su tamano, del tono y de sus colores; lo que titila (los brillos, la estrella, las llamas) se sigue haciendo en cada cuadro, en el mismo
+        // orden. La malla sale con los MISMOS vertices en el mismo orden (los brillos van en otro arreglo: su orden entre si no cambia). Una pieza por adorno (el numero i de la fila).
+        private sealed class Pieza { internal string Clave; internal int Tag; internal float X, Yb, S, Tono; internal uint C0, C1; internal Tarjeta.Vtx[] V = new Tarjeta.Vtx[0]; internal int N; internal bool Ok; }
+        private readonly Pieza[] piezas = new Pieza[256];
+        private Pieza pzArma, pzVerifica; private int pzN0;
+        internal static long PiezasCopiadas, PiezasArmadas, PiezasComprobadas, PiezasDistintas;   // (las pruebas y la medida)
+        internal bool SinMemoriaDePiezas;   // (la prueba: armarlo todo como antes, para comparar)
+        // (pruebas: ROCOLA_PRUEBA_FILA=1) cada pieza que se copiaria se arma tambien y se comparan los vertices; la bitacora lo dice
+        private static readonly bool piezaComprueba = Environment.GetEnvironmentVariable("ROCOLA_PRUEBA_FILA") == "1";
+        // true si la pieza ya estaba armada igual y se pego (no hay que armarla); false: se arma y se llama a Guarda() al acabar
+        private bool Copia(RocolaOsFiesta fi, int i, int tag, float x, float yb, float s)
+        {
+            pzArma = null; pzVerifica = null;
+            if (SinMemoriaDePiezas || i < 0 || i >= piezas.Length) return false;
+            Pieza p = piezas[i] ?? (piezas[i] = new Pieza());
+            uint c0 = Col(fi, i), c1 = Col(fi, i / 2);
+            if (p.Ok && p.Tag == tag && string.Equals(p.Clave, fi.Clave, StringComparison.Ordinal) && p.X == x && p.Yb == yb && p.S == s && p.Tono == m.Tono && p.C0 == c0 && p.C1 == c1)
+            {
+                if (piezaComprueba) { pzVerifica = p; pzN0 = m.N; return false; }
+                m.Pega(p.V, p.N); PiezasCopiadas++; return true;
+            }
+            pzArma = p; pzN0 = m.N;
+            p.Ok = false; p.Clave = fi.Clave; p.Tag = tag; p.X = x; p.Yb = yb; p.S = s; p.Tono = m.Tono; p.C0 = c0; p.C1 = c1;
+            return false;
+        }
+        private void Guarda()
+        {
+            if (pzVerifica != null)
+            {
+                Pieza p = pzVerifica; pzVerifica = null; int n = m.N - pzN0; bool igual = n == p.N;
+                for (int k = 0; igual && k < n; k++) { Tarjeta.Vtx a = m.V[pzN0 + k], b = p.V[k]; igual = a.X == b.X && a.Y == b.Y && a.Z == b.Z && a.Rhw == b.Rhw && a.Color == b.Color && a.U == b.U && a.V == b.V; }
+                PiezasComprobadas++; if (!igual) PiezasDistintas++;
+                if (PiezasComprobadas % 2000 == 1 || !igual) RocolaOs.Apunta("fiestas", "[fila] " + PiezasComprobadas + " piezas copiadas comprobadas contra armarlas de nuevo: " + PiezasDistintas + " distintas");
+                return;
+            }
+            Pieza q = pzArma; if (q == null) return; pzArma = null;
+            int nn = m.N - pzN0;
+            if (q.V.Length < nn) q.V = new Tarjeta.Vtx[nn];
+            Array.Copy(m.V, pzN0, q.V, 0, nn); q.N = nn; q.Ok = true; PiezasArmadas++;
+        }
         private const uint Tallo = 0xFF2E8B4Au;
 
         private void Item(RocolaOsFiesta fi, int i, int n, float x, float yb, float s, float sB, float t, float calma, float noche, float lib, float paso, RocolaOsCieloEscena e)
@@ -108,39 +150,56 @@ namespace Rocola
                     {
                         case 0: case 2:
                             {
-                                float h = 11f * s; m.Pino(x, yb, h, 0.98f, (i % 4) == 0);
-                                for (int k = 0; k < 6; k++)
+                                float h = 11f * s;
+                                if (!Copia(fi, i, 1, x, yb, s))
+                                {
+                                    m.Pino(x, yb, h, 0.98f, (i % 4) == 0);
+                                    for (int k = 0; k < 6; k++)
+                                    {
+                                        float lx, ly; uint lc; RocolaOsFiestaMalla.PinoLuz(x, yb, h, k, i, out lx, out ly, out lc);
+                                        m.EsferaChica(lx, ly, 0.5f * s, lc, 1f);
+                                    }
+                                    Guarda();
+                                }
+                                for (int k = 0; k < 4; k++)
                                 {
                                     float lx, ly; uint lc; RocolaOsFiestaMalla.PinoLuz(x, yb, h, k, i, out lx, out ly, out lc);
                                     float ti = 0.7f + 0.3f * (float)Math.Sin(t * 2.0f + ph + k);
-                                    m.EsferaChica(lx, ly, 0.5f * s, lc, 1f);
-                                    if (k < 4) Glow(lx, ly, 2.6f * s, 2.6f * s, lc, 0.4f * ti * noche);
+                                    Glow(lx, ly, 2.6f * s, 2.6f * s, lc, 0.4f * ti * noche);
                                 }
                             }
                             break;
-                        case 1: m.Regalo(x, yb, 5.5f * s, (i & 4) == 0 ? 0xD8202Eu : 0x1F9448u, 1f); break;
+                        case 1: if (!Copia(fi, i, 2, x, yb, s)) { m.Regalo(x, yb, 5.5f * s, (i & 4) == 0 ? 0xD8202Eu : 0x1F9448u, 1f); Guarda(); } break;
                         default: m.EstrellaOro(x, yb - 6.4f * s, 2.4f * s * (0.9f + 0.1f * tw), 0xFFC83C, 1f); Glow(x, yb - 6.4f * s, 6f * s, 6f * s, 0xFFC83Cu, 0.45f * tw * noche); break;
                     }
                     break;
                 case "halloween":
                     switch (i % 3)
                     {
-                        case 0: m.Calabaza(x, yb - 3.6f * s, 3.6f * s, true, 1f); Glow(x, yb - 3.6f * s, 7f * s, 6f * s, 0xFF9A1Au, 0.5f * tw * noche); break;
-                        case 1: m.Lapida(x, yb, 7f * s, 1f); break;
-                        default: m.Fantasma(x, yb - 4.4f * s, 4.4f * s, 0.92f); Glow(x, yb - 4.4f * s, 6f * s, 6f * s, 0xA0FF3Cu, 0.18f * noche); break;
+                        case 0: if (!Copia(fi, i, 3, x, yb, s)) { m.Calabaza(x, yb - 3.6f * s, 3.6f * s, true, 1f); Guarda(); } Glow(x, yb - 3.6f * s, 7f * s, 6f * s, 0xFF9A1Au, 0.5f * tw * noche); break;
+                        case 1: if (!Copia(fi, i, 4, x, yb, s)) { m.Lapida(x, yb, 7f * s, 1f); Guarda(); } break;
+                        default: if (!Copia(fi, i, 5, x, yb, s)) { m.Fantasma(x, yb - 4.4f * s, 4.4f * s, 0.92f); Guarda(); } Glow(x, yb - 4.4f * s, 6f * s, 6f * s, 0xA0FF3Cu, 0.18f * noche); break;
                     }
                     break;
                 case "maestro":
-                    switch (i % 3)
+                    if (!Copia(fi, i, 6, x, yb, s))
                     {
-                        case 0: m.Libro(x, yb - 2f * s, 6f * s, 4f * s, (i & 2) == 0 ? 0xE03C3Cu : 0x3C78FFu, 1f); break;
-                        case 1: m.Lapiz(x, yb - 4f * s, 5f * s, 0xFFC83C, 1.5708f, 1f); break;
-                        default: m.Manzana(x, yb - 3f * s, 3f * s, 1f); break;
+                        switch (i % 3)
+                        {
+                            case 0: m.Libro(x, yb - 2f * s, 6f * s, 4f * s, (i & 2) == 0 ? 0xE03C3Cu : 0x3C78FFu, 1f); break;
+                            case 1: m.Lapiz(x, yb - 4f * s, 5f * s, 0xFFC83C, 1.5708f, 1f); break;
+                            default: m.Manzana(x, yb - 3f * s, 3f * s, 1f); break;
+                        }
+                        Guarda();
                     }
                     break;
                 case "santa_cruz":
-                    if ((i & 1) == 0) m.CruzFlores(x, yb - 5.5f * s, 11f * s, 1f);
-                    else { m.Linea(x, yb, x, yb - 5.6f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(Tallo, 1f)); m.FlorPlana(x, yb - 6.4f * s, 3.4f * s, 5, Col(fi, i), 0xFFE066, (float)(i * 0.8), 1f); }
+                    if (!Copia(fi, i, 7, x, yb, s))
+                    {
+                        if ((i & 1) == 0) m.CruzFlores(x, yb - 5.5f * s, 11f * s, 1f);
+                        else { m.Linea(x, yb, x, yb - 5.6f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(Tallo, 1f)); m.FlorPlana(x, yb - 6.4f * s, 3.4f * s, 5, Col(fi, i), 0xFFE066, (float)(i * 0.8), 1f); }
+                        Guarda();
+                    }
                     break;
                 case "carnaval":
                     switch (i % 3)
@@ -151,8 +210,15 @@ namespace Rocola
                     }
                     break;
                 case "primavera":
-                    if ((i % 3) == 0) m.Jacaranda(x, yb - 6f * s, 3.8f * s, 1f);
-                    else if ((i % 3) == 1) { m.Linea(x, yb, x, yb - 5.2f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(Tallo, 1f)); m.FlorPlana(x, yb - 6f * s, 3.2f * s, 5, Col(fi, i), 0xFFE066, (float)(i * 0.8), 1f); }
+                    if ((i % 3) != 2)
+                    {
+                        if (!Copia(fi, i, 8, x, yb, s))
+                        {
+                            if ((i % 3) == 0) m.Jacaranda(x, yb - 6f * s, 3.8f * s, 1f);
+                            else { m.Linea(x, yb, x, yb - 5.2f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(Tallo, 1f)); m.FlorPlana(x, yb - 6f * s, 3.2f * s, 5, Col(fi, i), 0xFFE066, (float)(i * 0.8), 1f); }
+                            Guarda();
+                        }
+                    }
                     else m.Mariposa(x, yb - 7f * s - (float)Math.Sin(t * 1.2f + ph) * s * calma, 2.6f * s, 0.5f + 0.5f * (float)Math.Sin(t * 6f + ph), 1f);
                     break;
                 case "independencia":
@@ -177,15 +243,23 @@ namespace Rocola
                 case "guadalupana":
                     {
                         uint c = Col(fi, i), hoja = 0x2E8B4Au;
-                        m.Linea(x, yb, x, yb - 6.2f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(hoja, 1f));
-                        m.ElipseRot(x - 2.4f * s, yb - 2.8f * s, 2.6f * s, 1.1f * s, -0.6f, RocolaOsFiestaMalla.Con(hoja, 1f), 8, 0f);
-                        m.ElipseRot(x + 2.4f * s, yb - 3.8f * s, 2.6f * s, 1.1f * s, 0.6f, RocolaOsFiestaMalla.Con(hoja, 1f), 8, 0f);
-                        m.FlorPlana(x, yb - 7.8f * s, 3.6f * s, 6, c, RocolaOsFiestaMalla.Escala(c, 0.55f), (float)(i * 0.9), 1f);
+                        if (!Copia(fi, i, 9, x, yb, s))
+                        {
+                            m.Linea(x, yb, x, yb - 6.2f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(hoja, 1f));
+                            m.ElipseRot(x - 2.4f * s, yb - 2.8f * s, 2.6f * s, 1.1f * s, -0.6f, RocolaOsFiestaMalla.Con(hoja, 1f), 8, 0f);
+                            m.ElipseRot(x + 2.4f * s, yb - 3.8f * s, 2.6f * s, 1.1f * s, 0.6f, RocolaOsFiestaMalla.Con(hoja, 1f), 8, 0f);
+                            m.FlorPlana(x, yb - 7.8f * s, 3.6f * s, 6, c, RocolaOsFiestaMalla.Escala(c, 0.55f), (float)(i * 0.9), 1f);
+                            Guarda();
+                        }
                     }
                     break;
                 case "mujer":
-                    m.Linea(x, yb, x, yb - 6.6f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(Tallo, 1f));
-                    m.FlorPlana(x, yb - 7.4f * s, 4.1f * s, 5, RocolaOsFiestaMalla.Escala(Col(fi, i), 0.95f), 0xFFE066, (float)(i * 0.8), 1f);
+                    if (!Copia(fi, i, 10, x, yb, s))
+                    {
+                        m.Linea(x, yb, x, yb - 6.6f * s, Math.Max(1f, 0.5f * s), RocolaOsFiestaMalla.Con(Tallo, 1f));
+                        m.FlorPlana(x, yb - 7.4f * s, 4.1f * s, 5, RocolaOsFiestaMalla.Escala(Col(fi, i), 0.95f), 0xFFE066, (float)(i * 0.8), 1f);
+                        Guarda();
+                    }
                     break;
                 case "nino":
                     {
