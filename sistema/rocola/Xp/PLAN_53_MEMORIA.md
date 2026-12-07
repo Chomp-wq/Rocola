@@ -54,6 +54,19 @@ hacer, ya no hay limite».
 20. La memoria de letras de Skia de 2 MB a 8-16 MB (las letras grandes de la 51 la vaciaban).
 21. Firmas por cuadro sin armar textos (g850).
 
+### C. Que nunca se quede congelada (aviso del dueno del 7-12-2026)
+«la versión 51 en la resolución máxima no era lo suficientemente optimizada para el A4, y todo el dia de hoy se estuvo congelado e
+incluso sin apagarse al presionar el boton, estuvo fuera de servicio hoy». El sistema no tiene swap, zram ni nada contra la falta de
+memoria: con la memoria acabada Linux se queda releyendo los programas sin matar a nadie, el lanzador no ve nada raro y el guion del
+boton (/etc/acpi/PWRF/00000080) no acaba. Por eso, aunque A y B quiten la causa:
+22. EL VIGILANTE DE LA MEMORIA: mira MemAvailable y la memoria de rocola-xp; con la memoria alta reabre la rocola en orden (SIGUSR1:
+    conserva creditos, cola y lo que suena) con la rocola libre y entre canciones; al borde, ya.
+23. EL LATIDO: si rocola-xp se cuelga sin caerse (el proceso vivo, la pantalla parada), el lanzador la reabre (kill -9 conserva el estado).
+24. EL BOTON QUE SIEMPRE APAGA: kill -9 a los 20 s, sync con tope, poweroff y, si sigue prendido, poweroff -f.
+25. EL NUCLEO PROTEGE LO IMPORTANTE: oom_score_adj (rocola-xp la primera; acpid, el lanzador, init protegidos) y, si se mide que ayuda,
+    vm.min_free_kbytes. Lo que pida la compilacion completa (SysRq, watchdog, PSI) solo se propone.
+26. LA BITACORA dice cada reapertura (hora, memoria, motivo).
+
 ## Lo que solo decide el dueno (cambia lo que se ve)
 - Que «Ligera» tambien aligere lo de Rocola OS (nebulosas, nubes y clima, fiestas, la aurora G, la letra del cielo).
 - Que Ctrl+F3 -> Equipo diga claro que calidad esta puesta.
