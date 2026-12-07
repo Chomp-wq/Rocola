@@ -57,6 +57,6 @@ done
 # el GitHub de mentira (fuera de la raiz; escucha en 127.0.0.1, que se ve igual desde dentro)
 python3 -I "$AQUI/gh_falso.py" "$R/gh" "$R/tmp/gh.puerto" & GH=$!
 for i in $(seq 30); do [ -s "$R/tmp/gh.puerto" ] && break; sleep 0.2; done
-[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton boton2 colgar sana memoria cuelgue sinprograma sonido prueba s99 sinbuzon actualiza seguro registro tarjeta letras hora musica equipo contrato
+[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton boton2 boton3 colgar sana memoria vivoviejo vigsleep cuelgue cortediag sinprograma sonido prueba s99 sinbuzon actualiza seguro registro tarjeta letras hora musica equipo contrato
 for t in "$@"; do echo "=== $t"; unshare --pid --fork --mount chroot "$R" /prueba.sh "$t" | tee -a "$R/tmp/resumen.txt"; done
 echo "=== RESUMEN: $(grep -c '^  BIEN' "$R/tmp/resumen.txt") BIEN, $(grep -c '^  MAL' "$R/tmp/resumen.txt") MAL"

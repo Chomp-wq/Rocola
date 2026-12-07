@@ -16,12 +16,21 @@
 # Este guion corre con oom_score_adj -1000 (lo hereda de acpid: S99rocola) y lanza pocos procesos (killall, pidof, sleep): con la memoria
 # llena tambien llega. ROCOLA_BOTON_ESPERA, _SYNC y _FUERZA (los segundos de cada espera) solo las cambian las pruebas.
 ESPERA=${ROCOLA_BOTON_ESPERA:-20}; SYNC=${ROCOLA_BOTON_SYNC:-10}; FUERZA=${ROCOLA_BOTON_FUERZA:-30}
+# (53, K9) UN SEGUNDO TOQUE MIENTRAS EL PRIMERO APAGA no lanza otro guion entero (dos temporizadores, dos «poweroff -n» a init): mkdir es atomico y
+# /run es tmpfs (se borra al reiniciar). Si /run no deja crear la carpeta, sigue como siempre.
+RUN=${ROCOLA_RUN:-/run}
+if ! mkdir "$RUN/rocola-boton" 2>/dev/null; then [ -d "$RUN/rocola-boton" ] && exit 0; fi
 # un sync de fondo, esperado como mucho $1 s
 sync_con_tope() { sync & _s=$!; _i=0; while kill -0 $_s 2>/dev/null && [ $_i -lt "$1" ]; do sleep 1; _i=$((_i + 1)); done; }
 killall -TERM rocola 2>/dev/null
 killall -TERM rocola-xp 2>/dev/null
 i=0; while pidof rocola-xp >/dev/null && [ $i -lt "$ESPERA" ]; do sleep 1; i=$((i+1)); done
 pidof rocola-xp >/dev/null && killall -KILL rocola-xp 2>/dev/null
+# (53, K8) rocola-actualiza (y lo que lanza: gunzip/zcat, curl) NO debe seguir escribiendo al NTFS cuando llegue el apagado: TERM, unos segundos y, si
+# siguen, KILL. Cortarla es seguro: deja el arranque como estaba hasta comprobar lo escrito. Despues, el sync.
+killall -TERM rocola-actualiza zcat gunzip curl 2>/dev/null
+i=0; while [ $i -lt 3 ] && pidof rocola-actualiza zcat gunzip curl >/dev/null; do sleep 1; i=$((i+1)); done
+pidof rocola-actualiza zcat gunzip curl >/dev/null && killall -KILL rocola-actualiza zcat gunzip curl 2>/dev/null
 sync_con_tope "$SYNC"
 poweroff -n
 # (si init apaga, este guion ya no llega aqui; init le manda SIGTERM antes que SIGKILL: se ignora para quedarse hasta el final de verdad)

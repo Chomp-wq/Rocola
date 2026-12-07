@@ -18,7 +18,7 @@ REGISTRO=${ROCOLA_REGISTRO:-/rocola/datos/rocola.txt}
 XPBIN=${ROCOLA_XP_BIN:-/usr/lib/rocola-xp/rocola-xp}
 XPDATOS=${ROCOLA_XP_DATOS:-/rocola/datos/xp}
 DISCO=${ROCOLA_DISCO:-/rocola/disco}
-apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; echo "--- $*" >> "$REGISTRO"; }
+apunta() { { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; } 2>/dev/null; { echo "--- $*" >> "$REGISTRO"; } 2>/dev/null; }   # (53, K4: sin errores en tty1)
 # los segundos desde que prendio el equipo: con ellos se mide cuanto dura algo (lo que tarda en traer lo de XP, cuanto aguanto la rocola
 # abierta). No con la hora (date): rocola-actualiza la pone por NTP al minuto de prender, y salta (horas, si el reloj de la placa estaba
 # mal) justo mientras se trae lo de XP la primera vez o con la rocola abierta.
@@ -381,14 +381,14 @@ vg_nivel() {
 	else NV=0; fi
 }
 vg_nombre() { case $1 in 0) NOMBRE=normal ;; 1) NOMBRE=aviso ;; 2) NOMBRE=alta ;; 3) NOMBRE=critica ;; *) NOMBRE=borde ;; esac; }
-vg_mem() { MEMTXT="$((MA / 1024)) MB libres de $((MT / 1024)) MB, rocola-xp $((RSS / 1024)) MB"; }
+vg_mem() { MEMTXT="$((MA / 1024)) MB libres de $((MT / 1024)) MB, rocola-xp $((RSS / 1024)) MB"; ANONTXT=", de ellos $((${RSSANON:-0} / 1024)) MB anonima"; }   # (53, K12: lo anonimo es lo que de verdad crece)
 vg_estado() {
 	vg_nombre "$DICHO"
 	{ printf 'formato=1\nsegundos_encendido=%s\nmemoria_libre_mb=%s\nmemoria_total_mb=%s\nrocola_xp_mb=%s\nnivel=%s\n' \
 		"$AHORA" "$((${MA:-0} / 1024))" "$((MT / 1024))" "$((RSS / 1024))" "$NOMBRE"
 	  if [ -n "$ARMADO" ]; then printf 'latido_hace_s=%s\n' "$((AHORA - T_LAT))"; else printf 'latido_hace_s=\n'; fi
 	  printf 'reaperturas_por_memoria=%s\ncortes_por_cuelgue=%s\notros_cortados=%s\nultima=%s\n' "$REAB" "$CORTES" "$OTROS" "$ULTIMA"
-	} > "$VG_ESTADO" 2>/dev/null
+	} 2>/dev/null > "$VG_ESTADO"   # (53, K4: el 2>/dev/null ANTES del >: si /run no deja escribir, ash dice el error en tty1 cada 5 s)
 }
 vg_hecho() { ULTIMA="$(date '+%Y-%m-%d %H:%M') $1"; vg_estado; }
 # lo que dice rocola-vivo.txt de ahora (lo escribe rocola-xp con Rocola OS; sin el, no hay «buen momento» y solo cuentan los topes)
@@ -399,6 +399,11 @@ vg_vivo() {
 		case $_k in libre) V_LIBRE=$_v ;; suena) V_SUENA=$_v ;; pos_s) V_POS=$_v ;; cola) V_COLA=$_v ;; ultimo_boton_min) V_BOTON=$_v ;; actualizado) V_ACT=$_v ;; esac
 	  done < "$RUN/rocola-vivo.txt"; } 2>/dev/null
 	case "$V_BOTON$V_POS$V_ACT$V_COLA" in *[!0-9]*) V_BOTON=; V_POS=; V_ACT=; V_COLA= ;; esac
+	# (53, K1) NO SE FIA DE UN ARCHIVO VIEJO: lo escribe rocola-xp cada 15 s (2 si hay cambios); uno de hace mas de 60 s (o de «el futuro»: el
+	# reloj salto hacia atras) es de otra rocola o de una que no lo reescribe (el arranque seguro): sin el no hay «buen momento»
+	[ -n "$V_ACT" ] || { V_LIBRE=; V_SUENA=; return 1; }
+	_ed=$(( $(date +%s) - V_ACT ))
+	[ "$_ed" -ge 0 ] && [ "$_ed" -le 60 ] || { V_LIBRE=; V_SUENA=; V_POS=; V_COLA=; V_BOTON=; V_ACT=; return 1; }
 }
 vg_buen_momento() {
 	[ "$V_LIBRE" = 1 ] && { MOMENTO="la rocola esta libre"; return 0; }
@@ -409,7 +414,7 @@ vg_entre_canciones() {
 	vg_buen_momento && return 0
 	[ "$V_SUENA" = 0 ] && { MOMENTO="no suena nada"; return 0; }
 	if [ "$V_SUENA" = 1 ] && [ -n "$V_POS" ] && [ -n "$V_ACT" ]; then
-		_pos=$((V_POS + $(date +%s) - V_ACT))
+		_pos=$((V_POS + _ed))
 		[ "$_pos" -le 12 ] && { MOMENTO="la cancion acaba de empezar (va en $_pos s)"; return 0; }
 	fi
 	return 1
@@ -417,10 +422,11 @@ vg_entre_canciones() {
 # reabrir la rocola conservando el estado ($1 el nivel, $2 los segundos que se le dan para cerrarse en orden antes de cortarla)
 vg_reabre() {
 	vg_mem
-	apunta "memoria $1 ($MEMTXT; $MOMENTO): se reabre la rocola conservando creditos, cola y lo que suena"
-	echo "vigilante: memoria $1, $MEMTXT" > "$RUN/rocola-xp-reinicio"
+	# (53, K2) PRIMERO LA SENAL, DESPUES EL APUNTE: apuntar escribe a un disco que puede estar saturado (justo cuando hay que reabrir) y un fork de date
+	{ echo "vigilante: memoria $1, $MEMTXT" > "$RUN/rocola-xp-reinicio"; } 2>/dev/null
 	# (se espera a ESE proceso: en cuanto se cierra, el lanzador abre otro, que no se toca)
 	_v=$XP; _vt=$XT; kill -USR1 "$_v" 2>/dev/null
+	apunta "memoria $1 ($MEMTXT; $MOMENTO): se reabre la rocola conservando creditos, cola y lo que suena" &   # (de fondo, como el del corte)
 	_i=0; while vg_vive "$_v" "$_vt" && [ $_i -lt "$2" ]; do sleep 1; _i=$((_i + 1)); done
 	vg_vive "$_v" "$_vt" && { kill -KILL "$_v" 2>/dev/null; apunta "rocola-xp no se cerro en $2 s: se corto (como tras un apagon: conserva creditos y cola)"; }
 	REAB=$((REAB + 1)); vg_ahora; T_REAB=$AHORA; PID_VISTO=; T_PREV=$AHORA; T_CRIT=; T_BORDE=   # (la nueva empieza de cero)
@@ -429,10 +435,26 @@ vg_reabre() {
 # un cuelgue: SIGKILL (como un apagon) y el bucle de abajo la vuelve a abrir
 vg_corta() {
 	vg_mem; CORTES=$((CORTES + 1))
-	apunta "rocola-xp colgada ($1; estado $XST; $MEMTXT): se corta (SIGKILL: como tras un apagon, conserva creditos y cola) y se vuelve a abrir"
-	echo "$1" > "$VG_CORTE"
+	# (53, K7) QUE HACIA rocola-xp CUANDO SE CORTA, solo lecturas de /proc (nada que pueda colgarse; con builtins): en que espera el hilo
+	# principal (wchan y syscall), cuantos hilos esperan disco (estado D), la carga, y de /proc/vmstat los fallos mayores y los refaults de
+	# archivo (el signo de una maquina releyendo programas por falta de memoria) y los allocstall. Se lee ANTES de la senal (despues el
+	# proceso ya no esta); el apunte va DESPUES (K2)
+	_w=; _sc=; _la=; _dn=0; _pf=; _wr=; _as=0; _tt=
+	{ read -r _w < "/proc/$XP/wchan"; } 2>/dev/null
+	{ read -r _sc _ < "/proc/$XP/syscall"; } 2>/dev/null
+	{ read -r _la _ < /proc/loadavg; } 2>/dev/null
+	for _t in /proc/$XP/task/*/stat; do
+		_tt=; { read -r _tt < "$_t"; } 2>/dev/null; [ -n "$_tt" ] || continue
+		_tt=${_tt##*) }; case "$_tt" in "D "*) _dn=$((_dn + 1)) ;; esac
+	done
+	{ while read -r _k _v _; do
+		case $_k in pgmajfault) _pf=$_v ;; workingset_refault_file) _wr=$_v ;; allocstall_*) case "$_v" in ''|*[!0-9]*) ;; *) _as=$((_as + _v)) ;; esac ;; esac
+	  done < /proc/vmstat; } 2>/dev/null
+	_diag="; esperaba en ${_w:-?} (syscall ${_sc:-?}), $_dn hilos en estado D, carga ${_la:-?}, fallos_mayores=${_pf:-?} refaults_archivo=${_wr:-?} allocstall=$_as"
+	{ echo "$1" > "$VG_CORTE"; } 2>/dev/null
 	kill -KILL "$XP" 2>/dev/null
 	PID_VISTO=; ARMADO=; LAT=
+	apunta "rocola-xp colgada ($1; estado $XST; $MEMTXT$ANONTXT$_diag): se corta (SIGKILL: como tras un apagon, conserva creditos y cola) y se vuelve a abrir" &   # (de fondo: un disco que no contesta no detiene al vigilante)
 	vg_hecho "cortada por cuelgue ($1)"
 }
 # la memoria al borde y rocola-xp ocupa poco: el proceso que el nucleo cortaria primero (el de mas oom_score), pero nunca uno protegido
@@ -457,11 +479,11 @@ vg_otro() {
 		[ "$_r" -ge $((VG_OTRO_MIN * 1024)) ] || continue
 		_ms=$_s; _mejor=$_q; _mc=$_c; _mr=$_r
 	done
-	[ -n "$_mejor" ] || return 0
+	[ -n "$_mejor" ] || { T_OTRO=$AHORA; return 0; }   # (53, K5: sin candidato, otra vez en un minuto, no en 5 s)
 	_r=$_mr
-	kill -KILL "$_mejor" 2>/dev/null
+	kill -KILL "$_mejor" 2>/dev/null   # (53, K2: la senal antes del apunte)
 	OTROS=$((OTROS + 1)); OTRO_H=$((OTRO_H + 1)); T_OTRO=$AHORA
-	vg_mem; apunta "memoria al borde ($MEMTXT) y no es rocola-xp: se corta «$_mc» (PID $_mejor, $((_r / 1024)) MB, oom_score $_ms), el que el nucleo cortaria primero"
+	vg_mem; apunta "memoria al borde ($MEMTXT) y no es rocola-xp: se corta «$_mc» (PID $_mejor, $((_r / 1024)) MB, oom_score $_ms), el que el nucleo cortaria primero" &
 	vg_hecho "cortado «$_mc» por memoria al borde"
 }
 vigila() {
@@ -473,17 +495,22 @@ vigila() {
 	DICHO=0; N1=0; BAJA=0; LINEAS=0; T_LINEAS=0; PID_VISTO=; T_PID=0; LAT=; T_LAT=0; ARMADO=; SIN_LATIDO=0; ARR_OFF=; XT=
 	REAB=0; CORTES=0; OTROS=0; T_REAB=-100000; T_CRIT=; T_BORDE=; T_OTRO=-100000; OTRO_H=0; OTRO_HT=-100000; ULTIMA=; MA=; RSS=0
 	vg_ahora; T_PREV=$AHORA; vg_estado
-	while sleep "$VG_CADA"; do
+	# (53, K3) QUE EL VIGILANTE NO MUERA EN SILENCIO: `while sleep` salia del bucle si sleep fallaba (sin memoria, fork o exec fallido). Ahora se
+	# reintenta con otro sleep y, si tambien falla, con read -t sobre una tuberia que nadie escribe (un builtin de ash: sin proceso nuevo; la
+	# tuberia se arma aqui, al empezar, con la memoria sana) y se apunta que fallo (hasta 3 veces)
+	_sf=0; _ff=$RUN/rocola-vigilante.fifo; rm -f "$_ff"; { mkfifo "$_ff" && exec 7<>"$_ff"; } 2>/dev/null; rm -f "$_ff"
+	while :; do
+		sleep "$VG_CADA" 2>/dev/null || sleep 1 2>/dev/null || { _sf=$((_sf + 1)); [ "$_sf" -le 3 ] && apunta "el vigilante: sleep fallo (¿sin memoria?); se sigue vigilando"; read -r -t "$VG_CADA" _x <&7 2>/dev/null; true; }
 		vg_ahora
 		# (el vigilante estuvo parado -rocola-sonido para el lanzador mientras suena su prueba- o la maquina entera: lo que no se vio no se
 		# juzga, los relojes de los cuelgues empiezan otra vez)
 		[ $((AHORA - T_PREV)) -gt $((VG_CADA * 4 + 10)) ] && { T_LAT=$AHORA; T_PID=$AHORA; }
 		T_PREV=$AHORA
 		MA=; [ "$MT" -gt 0 ] && { while read -r _k _v _; do [ "$_k" = MemAvailable: ] && { MA=$_v; break; }; done < "$MEMINFO"; } 2>/dev/null
-		RSS=0
+		RSS=0; RSSANON=0
 		if [ ! -f "$EN_CONSOLA" ] && vg_xp; then
 			[ "$XP" = "$PID_VISTO" ] || { PID_VISTO=$XP; T_PID=$AHORA; LAT=; ARMADO=; }
-			{ while read -r _k _v _; do [ "$_k" = VmRSS: ] && { RSS=$_v; break; }; done < "/proc/$XP/status"; } 2>/dev/null
+			RSSANON=0; { while read -r _k _v _; do case $_k in VmRSS:) RSS=$_v ;; RssAnon:) RSSANON=$_v; break ;; esac; done < "/proc/$XP/status"; } 2>/dev/null   # (53, K12: tambien lo anonimo, que es lo que de verdad crece)
 			# LOS CUELGUES
 			_lp=; _ln=; { read -r _lp _ln _ < "$LATIDO"; } 2>/dev/null
 			[ "$_lp" = "$XP" ] && [ "$_ln" != "$LAT" ] && { LAT=$_ln; T_LAT=$AHORA; ARMADO=1; SIN_LATIDO=0; }
@@ -502,7 +529,7 @@ vigila() {
 		[ $((AHORA - T_LINEAS)) -ge 3600 ] && { T_LINEAS=$AHORA; LINEAS=0; }
 		if [ "$E" -gt "$DICHO" ]; then
 			DICHO=$E; BAJA=0; vg_mem; vg_nombre "$E"; LINEAS=$((LINEAS + 1))
-			[ "$LINEAS" -le 10 ] && apunta "memoria: $NOMBRE ($MEMTXT)"
+			[ "$LINEAS" -le 10 ] && apunta "memoria: $NOMBRE ($MEMTXT$ANONTXT)"
 			vg_estado
 		elif [ "$E" -lt "$DICHO" ]; then
 			# (al bajar, con 64 MB de margen y 30 s seguidos: que un valor que baila en el umbral no llene la bitacora)
@@ -511,7 +538,7 @@ vigila() {
 				BAJA=$((BAJA + 1))
 				if [ "$BAJA" -ge 6 ]; then
 					DICHO=$NV; BAJA=0; vg_mem; vg_nombre "$NV"; LINEAS=$((LINEAS + 1))
-					[ "$LINEAS" -le 10 ] && apunta "memoria: vuelve a $NOMBRE ($MEMTXT)"
+					[ "$LINEAS" -le 10 ] && apunta "memoria: vuelve a $NOMBRE ($MEMTXT$ANONTXT)"
 					vg_estado
 				fi
 			else BAJA=0; fi
@@ -536,7 +563,14 @@ vigila() {
 	done
 }
 vigila &
-FONDO="$FONDO $!"
+VGPID=$!; FONDO="$FONDO $!"
+# (53, K3) si el vigilante murio por lo que sea (no deberia: arriba), en cada apertura se apunta y se vuelve a lanzar (nadie mas lo mira)
+vg_revisa() {
+	kill -0 "$VGPID" 2>/dev/null && return 0
+	apunta "el vigilante de la memoria y los cuelgues habia muerto: se vuelve a lanzar"
+	vigila &
+	VGPID=$!; FONDO="$FONDO $!"
+}
 # LAS ESPERAS ANTES DE VOLVER A ABRIRLA si se cae una y otra vez: la 1a caida seguida, la 2a, la 3a y de la 4a en adelante (segundos).
 # Una caida es salir con un codigo distinto de 0, o cerrarse sola (con 0) en menos de 10 s; es «seguida» si llega antes de 2 minutos
 # de abrirse. Cerrarse con 0 tras 10 s o mas (Alt+F4: en XP la cierra el dueno) no es una caida: otra vez en 2 s.
@@ -568,6 +602,7 @@ reinicia_equipo_pedido() {
 }
 while :; do
 	reinicia_equipo_pedido
+	vg_revisa
 	# en la consola de mantenimiento: la rocola espera a que se vuelva a la 1
 	while [ -f "$EN_CONSOLA" ]; do
 		vt=; { read -r vt < "$ACTIVA"; } 2>/dev/null   # (30-11-2026, rendimiento) sin proceso
@@ -610,7 +645,7 @@ while :; do
 	# corte de antes, y la apertura en un subproceso que apunta su PID y su inicio (/proc/self/stat, campo 22) en rocola-xp.pid, se
 	# pone oom_score_adj 1000 (sin memoria, el nucleo la corta a ella primero: el lanzador la vuelve a abrir) y se convierte en rocola-xp
 	# (exec: el mismo proceso, hijo de este lanzador, con SIGHUP ignorada como siempre)
-	rm -f "$VG_CORTE"; { printf '%-31s\n' 0 > "$LATIDO"; } 2>/dev/null || rm -f "$LATIDO"
+	rm -f "$VG_CORTE" "$RUN/rocola-vivo.txt"; { printf '%-31s\n' 0 > "$LATIDO"; } 2>/dev/null || rm -f "$LATIDO"
 	( _st=; read -r _st < /proc/self/stat; _r=${_st##*) }; set -- $_r; echo "${_st%% *} ${20}" > "$XPPID"
 	  { echo 1000 > /proc/self/oom_score_adj; } 2>/dev/null
 	  MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=1048576 \

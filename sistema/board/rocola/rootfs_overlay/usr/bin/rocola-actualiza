@@ -79,8 +79,18 @@ espacio_propio() {
 apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; }
 # una sola a la vez (7-11-2026: un cerrojo de mas de 2 horas es de una busqueda que se mato a la fuerza: se quita; si no, ya no se buscaba
 # hasta reiniciar)
-[ -d "$RUN/rocola-actualiza.cerrojo" ] && [ -n "$(find "$RUN/rocola-actualiza.cerrojo" -maxdepth 0 -mmin +120 2>/dev/null)" ] && rm -rf "$RUN/rocola-actualiza.cerrojo"
-mkdir "$RUN/rocola-actualiza.cerrojo" 2>/dev/null || exit 0
+# (53, Y6) EL CERROJO LLEVA SU PID DENTRO: si el proceso que lo puso ya no vive (lo mato un SIGKILL: el OOM del nucleo, el vigilante...; el trap EXIT
+# no corre con SIGKILL) el cerrojo se quita al momento, no a las 2 horas. Un cerrojo sin PID (el que pone otra copia justo ahora) se respeta.
+CERROJO=$RUN/rocola-actualiza.cerrojo
+[ -d "$CERROJO" ] && [ -n "$(find "$CERROJO" -maxdepth 0 -mmin +120 2>/dev/null)" ] && rm -rf "$CERROJO"
+if ! mkdir "$CERROJO" 2>/dev/null; then
+	_cp=; { read -r _cp < "$CERROJO/pid"; } 2>/dev/null
+	case "$_cp" in ''|*[!0-9]*) exit 0 ;; esac
+	kill -0 "$_cp" 2>/dev/null && exit 0
+	rm -rf "$CERROJO"
+	mkdir "$CERROJO" 2>/dev/null || exit 0
+fi
+echo $$ > "$CERROJO/pid"
 trap 'rm -rf "$RUN/rocola-actualiza.cerrojo" "$TMP"; [ -n "$cpid" ] && kill "$cpid" 2>/dev/null; [ -n "$zpid" ] && kill "$zpid" 2>/dev/null' EXIT
 trap 'exit 1' TERM INT HUP
 rm -rf "$TMP"; mkdir -p "$TMP"
@@ -93,6 +103,16 @@ escribe_estado
 # LOCAL, como lo deja Windows XP (S02hora la lee asi al prender): XP la sigue viendo bien.
 # (revision 51, A1) el estado se vuelve a escribir antes y despues de lo que tarda sin escribirlo (rocola-xp da por «interrumpida» una busqueda que lleva
 # mucho sin escribirlo)
+# (53, Y7) SIN INTERNET, que lo diga pronto: antes de esperar 30 s al NTP y 20 s a GitHub, una prueba rapida (a lo mas ~8 s) de que la red llega: curl a la API
+# sin pedir nada util; sus codigos 6 (no resuelve el nombre), 7 (no conecta) y 28 (se acabo el tiempo) son «sin red»; los demas (un 60 por la
+# hora mal puesta, un 403...) son que la red llega y se sigue como siempre (la hora se arregla con el NTP de abajo)
+sin_red() {
+	curl -s -o /dev/null --connect-timeout 5 --max-time 8 "$API" 2>/dev/null; case $? in 6|7|28) return 0 ;; esac; return 1
+}
+if sin_red; then
+	falla "No hay internet: revisa el cable." "sin internet (¿el cable?)"
+	exit 0
+fi
 if [ -z "$ROCOLA_SIN_HORA" ] && [ ! -f "$RUN/rocola-hora" ]; then
 	escribe_estado
 	timeout 30 ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 && touch "$RUN/rocola-hora" && hwclock -w -l 2>/dev/null
@@ -152,8 +172,9 @@ pide() {   # pide RUTA_DE_LA_API ARCHIVO
 }
 # baja ID_DEL_ARCHIVO DESTINO (los archivos de una version; GitHub manda a otro sitio, que no recibe la llave): en segundo plano, y mientras baja
 # el estado dice cuantos bytes lleva (el desplazamiento del archivo en fdinfo: sin stat ni leer el archivo). 0 bien, 1 fallo, 2 detenido.
+IONICE=; command -v ionice >/dev/null 2>&1 && IONICE="ionice -c3"   # (53, Y3: el BusyBox del sistema no siempre lo trae; si esta, lo de abajo va con el disco de ultima)
 baja() {
-	curl -fsSL --connect-timeout 20 --max-time 1800 --retry 2 ${AUT:+-H "$AUT"} -H "Accept: application/octet-stream" \
+	$IONICE curl -fsSL --connect-timeout 20 --max-time 1800 --retry 2 ${AUT:+-H "$AUT"} -H "Accept: application/octet-stream" \
 		-H "User-Agent: rocola" "$API/repos/$REPO/releases/assets/$1" -o "$2" &
 	cpid=$!
 	while kill -0 "$cpid" 2>/dev/null; do
@@ -230,6 +251,24 @@ instala_copia() {
 	return 0
 }
 
+# (53, Y3) ¿esta bien bajar solo ahora? Dice el MOTIVO (una frase) si no, o nada si si. La memoria: MemAvailable de ROCOLA_ACT_MEM_MB (600) o mas; la rocola
+# libre: libre=1 de /run/rocola-vivo.txt FRESCO (actualizado= de menos de 60 s) o la rocola sin abrir. Y no mas de 3 fallos por sistema y dia.
+auto_no_ahora() {
+	_mi=${ROCOLA_MEMINFO:-/proc/meminfo}; _ma=
+	{ while read -r _k _v _; do [ "$_k" = MemAvailable: ] && { _ma=$_v; break; }; done < "$_mi"; } 2>/dev/null
+	case "$_ma" in ''|*[!0-9]*) ;; *) [ "$_ma" -ge $(( ${ROCOLA_ACT_MEM_MB:-600} * 1024 )) ] || { echo "la memoria no esta holgada ($((_ma / 1024)) MB libres)"; return; } ;; esac
+	if pidof rocola-xp >/dev/null 2>&1; then
+		_lb=; _ac=; { while IFS='=' read -r _k _v; do case $_k in libre) _lb=$_v ;; actualizado) _ac=$_v ;; esac; done < "$RUN/rocola-vivo.txt"; } 2>/dev/null
+		case "$_ac" in ''|*[!0-9]*) echo "la rocola esta abierta y no dice si esta libre"; return ;; esac
+		_ed=$(( $(date +%s) - _ac ))
+		{ [ "$_ed" -ge 0 ] && [ "$_ed" -le 60 ] && [ "$_lb" = 1 ]; } || { echo "la rocola esta en uso"; return; }
+	fi
+	_fh=$(date +%F); _nf=$(grep -c "^$1 $_fh\$" "$RUN/rocola-actualiza-fallos" 2>/dev/null)
+	[ "${_nf:-0}" -lt 3 ] || echo "ya fallo ${_nf} veces hoy; a mano si, solo hasta mañana"
+}
+# (53, Y3) un fallo mas de ese sistema hoy (lo cuenta auto_no_ahora; /run se borra al reiniciar)
+cuenta_fallo() { echo "$n $(date +%F)" >> "$RUN/rocola-actualiza-fallos" 2>/dev/null; }
+
 # 3. EL PROGRAMA: rocola-xp llega con el sistema (el canal «programa-N» esta apagado: arriba). Solo se dice cual corre.
 # (30-11-2026, rendimiento) la linea de version ya esta en /usr/lib/rocola-xp/version (la misma de --version: rocola-xp.mk): sin arrancar el programa cada hora; si falta, --version
 xpver=$(head -1 "${XPBIN%/*}/version" 2>/dev/null)
@@ -257,11 +296,24 @@ if [ -f "$OS/arranque.cfg" ]; then
 		FASE=hay_nueva; MENSAJE="Hay un sistema nuevo: el $n."
 		libre=$(df -k "$OS" | awk 'NR==2 {print $4}'); ocupa=$(du -sk "$OS/$otro" 2>/dev/null | awk '{print $1}')
 		if [ -n "$BAJAR" ] && [ "$MODO" = auto ] && [ "$(cat "$DETENIDA" 2>/dev/null)" = "$n" ]; then BAJAR=; fi   # (la detuvo el dueno: sola no)
+		# (53, Y3) LA CORRIDA AUTOMATICA NO BAJA NI DESCOMPRIME EN PLENO USO NI CON LA MEMORIA AL BORDE (el 5-12 se escribieron 1,4 GB al NTFS en el
+		# peor momento del bar; ademas, si algo fallaba se reintentaba cada hora toda la noche): con «Buscar ahora» o «Descargar» de Ctrl+F3 (mirar,
+		# bajar) nada de esto aplica. Se deja para la siguiente vuelta (cada hora) y se apunta UNA vez por motivo
+		if [ -n "$BAJAR" ] && [ "$MODO" = auto ]; then
+			motivo=$(auto_no_ahora "$n")
+			if [ -n "$motivo" ]; then
+				BAJAR=; DEJADA=1
+				if [ "$(cat "$RUN/rocola-actualiza-dejada" 2>/dev/null)" != "$n|$motivo" ]; then
+					echo "$n|$motivo" > "$RUN/rocola-actualiza-dejada"; apunta "Sistema $n: no se baja solo ahora ($motivo); se vuelve a mirar en una hora"
+				fi
+			fi
+		fi
 		if [ $(( ${libre:-0} + ${ocupa:-0} )) -lt 1400000 ]; then
 			dice="$dice; sistema $n: no hay sitio en el disco (hacen falta 1,4 GB)"
 			falla "No hay sitio en el disco para el sistema $n: hacen falta 1,4 GB libres." "$dice"
 		elif [ -z "$BAJAR" ]; then
-			if [ -n "$SOLO_APAGADO" ]; then dice="$dice; sistema $n nuevo (no se baja solo: «Actualizarse sola» esta apagado)"
+			if [ -n "$DEJADA" ]; then dice="$dice; sistema $n nuevo (se deja para mas tarde: $motivo)"; MENSAJE="Hay un sistema nuevo: el $n. Se baja solo cuando la rocola esté libre."
+			elif [ -n "$SOLO_APAGADO" ]; then dice="$dice; sistema $n nuevo (no se baja solo: «Actualizarse sola» esta apagado)"
 			else dice="$dice; sistema $n nuevo (sin bajar)"; fi
 		else
 			estado "bajando el sistema $n..."
@@ -318,7 +370,7 @@ if [ -f "$OS/arranque.cfg" ]; then
 				else
 				# la copia que se rehace deja de servir de vuelta atras mientras tanto: el menu ya no la ofrece (no tiene sistema.img)
 				rm -f "$OS/$otro/sistema.img"; sync   # (revision 52, R1) el borrado tampoco se queda minutos sin sync
-				zcat "$B/sistema.img.gz" > "$OS/$otro/sistema.img.nuevo" &
+				$IONICE zcat "$B/sistema.img.gz" > "$OS/$otro/sistema.img.nuevo" &
 				zpid=$!; ret=0; ultsync=$(date +%s)
 				while kill -0 "$zpid" 2>/dev/null; do
 					# (revision 51, G6) y al preparar
@@ -357,7 +409,7 @@ if [ -f "$OS/arranque.cfg" ]; then
 							dice="$dice; sistema $n: espera a que Windows XP revise el disco"
 							FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."; ARCHIVO=; BYTES=0; TOTAL=0
 						else
-							apunta "No se pudo preparar el sistema $n: $FALLO (arranque.cfg no se toco)"
+							apunta "No se pudo preparar el sistema $n: $FALLO (arranque.cfg no se toco)"; cuenta_fallo
 							dice="$dice; no se pudo preparar el sistema $n ($FALLO)"
 							falla "No se pudo preparar el sistema $n: $FALLO" "$dice"
 						fi
@@ -366,7 +418,7 @@ if [ -f "$OS/arranque.cfg" ]; then
 				fi
 			else
 				rm -rf "$B"; sync
-				dice="$dice; no se pudo bajar el sistema $n (se reintenta en una hora)"
+				dice="$dice; no se pudo bajar el sistema $n (se reintenta en una hora)"; cuenta_fallo
 				if [ -n "$ok" ]; then falla "Lo bajado no es el sistema $n completo (no cuadran las sumas): se vuelve a intentar." "$dice"
 				else falla "No se pudo bajar el sistema $n: se cortó la conexión o GitHub no lo dio." "$dice"; fi
 			fi
