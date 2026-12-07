@@ -31,6 +31,7 @@ echo 'set rocola_slot=a
 set rocola_otro=b' > "$W/disco/rocola-os/arranque.cfg"
 export ROCOLA_API="$API" ROCOLA_SIN_HORA=1 ROCOLA_RUN="$W/run" ROCOLA_DATOS="$W/datos" ROCOLA_DISCO="$W/disco" ROCOLA_SISTEMA_VERSION="$W/version"
 export ROCOLA_XP_BIN="$W/no-hay/rocola-xp"
+export ROCOLA_ACT_MEM_MB=0   # (53, Y3: lo de antes se prueba sin el freno de la memoria; el freno, abajo)
 echo 7 > "$W/version"
 act() { busybox ash "$ACT" "$@" > "$W/sale" 2>&1; echo $? > "$W/rc"; }
 campo() { sed -n "s/^$1=//p" "$W/run/rocola-actualiza-estado" | head -1; }
@@ -225,6 +226,70 @@ sleep 0.5
 eval "$(sed -n '/^pos_de() {/,/^}/p' "$ACT")"
 si "pos_de da el desplazamiento de un proceso en un archivo (sin stat ni leer el archivo entero)" bash -c "[ \"$(pos_de $TP "$f")\" = 70000 ]"
 kill $TP 2>/dev/null
+
+echo "== (53, Y3) la corrida automatica no baja con la memoria justa, ni con la rocola en uso, ni tras 3 fallos del dia; lo pedido a mano si"
+mem() { printf 'MemTotal:        2500680 kB\nMemFree:          100000 kB\nMemAvailable:   %8d kB\n' $(($1 * 1024)) > "$W/meminfo"; }
+vivo() { : > "$W/run/rocola-vivo.txt"; for kv in "$@"; do echo "$kv" >> "$W/run/rocola-vivo.txt"; done; }
+cp "$(command -v sleep)" "$W/rocola-xp"   # (un proceso que se llama «rocola-xp»: la rocola abierta)
+limpia; publica 8; mem 400
+ROCOLA_ACT_MEM_MB=600 ROCOLA_MEMINFO="$W/meminfo" act
+si "con 400 MB libres: fase=hay_nueva, nada bajado y la bitacora dice por que (una vez)" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo) = 0 ] && [ ! -e '$W/disco/rocola-os/b/sistema.img' ] && [ \$(grep -c 'no se baja solo ahora (la memoria no esta holgada' '$W/datos/rocola_actualizaciones.txt') = 1 ]"
+ROCOLA_ACT_MEM_MB=600 ROCOLA_MEMINFO="$W/meminfo" act
+si "la siguiente vuelta con lo mismo no repite el renglon de la bitacora" bash -c "[ \$(grep -c 'no se baja solo ahora' '$W/datos/rocola_actualizaciones.txt') = 1 ]"
+ROCOLA_ACT_MEM_MB=600 ROCOLA_MEMINFO="$W/meminfo" act bajar
+si "«bajar» (el boton «Descargar») la baja aunque la memoria este justa" bash -c "[ '$(campo fase)' = lista ]"
+limpia; publica 8; mem 1500
+ROCOLA_ACT_MEM_MB=600 ROCOLA_MEMINFO="$W/meminfo" act
+si "con 1500 MB libres y la rocola sin abrir: la baja sola" bash -c "[ '$(campo fase)' = lista ]"
+limpia; publica 8; "$W/rocola-xp" 600 & RX=$!; sleep 0.3
+ROCOLA_ACT_MEM_MB=600 ROCOLA_MEMINFO="$W/meminfo" act
+si "rocola-xp abierta sin rocola-vivo.txt: no la baja" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo) = 0 ] && grep -q 'la rocola esta abierta y no dice si esta libre' '$W/datos/rocola_actualizaciones.txt'"
+vivo libre=0 suena=1 "actualizado=$(date +%s)"
+ROCOLA_ACT_MEM_MB=600 ROCOLA_MEMINFO="$W/meminfo" act
+si "abierta y en uso (libre=0): no la baja" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo) = 0 ] && grep -q 'la rocola esta en uso' '$W/datos/rocola_actualizaciones.txt'"
+vivo libre=1 suena=0 "actualizado=$(( $(date +%s) - 300 ))"
+ROCOLA_ACT_MEM_MB=600 ROCOLA_MEMINFO="$W/meminfo" act
+si "libre=1 pero de hace 5 minutos: no vale, no la baja" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo) = 0 ]"
+vivo libre=1 suena=0 "actualizado=$(date +%s)"
+ROCOLA_ACT_MEM_MB=600 ROCOLA_MEMINFO="$W/meminfo" act
+si "libre=1 de hace un momento: la baja" bash -c "[ '$(campo fase)' = lista ]"
+kill $RX 2>/dev/null
+limpia; publica 8; hoy=$(date +%F); printf '8 %s\n8 %s\n8 %s\n' "$hoy" "$hoy" "$hoy" > "$W/run/rocola-actualiza-fallos"
+act
+si "tres fallos de ese sistema hoy: sola no (dice cuantos) y deja la fase hay_nueva" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo) = 0 ] && grep -q 'ya fallo 3 veces hoy' '$W/datos/rocola_actualizaciones.txt'"
+act bajar
+si "a mano si" bash -c "[ '$(campo fase)' = lista ]"
+limpia; publica 8; printf '8 1999-01-01\n8 1999-01-01\n8 1999-01-01\n7 %s\n' "$hoy" > "$W/run/rocola-actualiza-fallos"
+act
+si "fallos de otro dia o de otro sistema no cuentan: la baja" bash -c "[ '$(campo fase)' = lista ]"
+echo "-- un fallo al bajar se cuenta (lo siguiente se frena tras 3)"
+limpia; publica 8; sed -i 's/"id":201/"id":999/' "$W/gh/releases.json"
+act; act; act
+si "tres bajadas que fallan (el archivo no existe): tres renglones de fallo de ese sistema hoy" bash -c "[ \$(grep -c '^8 ' '$W/run/rocola-actualiza-fallos') = 3 ] && [ '$(campo fase)' = error ]"
+b0=$(bajo); act
+si "la cuarta vuelta ya no lo intenta sola (no pide ningun archivo mas)" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo) = $b0 ] && grep -q 'ya fallo 3 veces hoy' '$W/datos/rocola_actualizaciones.txt'"
+
+echo "== (53, Y6) el cerrojo lleva su PID: uno de un proceso muerto se quita al momento"
+limpia; publica 8; mkdir "$W/run/rocola-actualiza.cerrojo"; echo 4000000 > "$W/run/rocola-actualiza.cerrojo/pid"
+act mirar
+si "cerrojo con un PID que ya no vive: «mirar» corre (fase=hay_nueva) y el cerrojo se quita al acabar" bash -c "[ '$(campo fase)' = hay_nueva ] && [ ! -e '$W/run/rocola-actualiza.cerrojo' ]"
+limpia; publica 8; sleep 30 & SP=$!; mkdir "$W/run/rocola-actualiza.cerrojo"; echo $SP > "$W/run/rocola-actualiza.cerrojo/pid"
+act mirar
+si "cerrojo con un PID vivo: no hace nada (ni estado) y respeta el cerrojo" bash -c "[ ! -e '$W/run/rocola-actualiza-estado' ] && [ -d '$W/run/rocola-actualiza.cerrojo' ]"
+kill $SP 2>/dev/null
+limpia; publica 8; mkdir "$W/run/rocola-actualiza.cerrojo"
+act mirar
+si "cerrojo sin PID (otra copia justo arrancando): se respeta" bash -c "[ ! -e '$W/run/rocola-actualiza-estado' ] && [ -d '$W/run/rocola-actualiza.cerrojo' ]"
+rm -rf "$W/run/rocola-actualiza.cerrojo"
+limpia; publica 8
+act mirar
+si "el cerrojo se quita al acabar y mientras corre lleva su PID" bash -c "[ ! -e '$W/run/rocola-actualiza.cerrojo' ]"
+
+echo "== (53, Y7) sin internet lo dice pronto, sin esperar al NTP (30 s) ni a GitHub (20 s)"
+limpia; mkdir -p "$W/bin"; printf '#!/bin/sh\nsleep 30\n' > "$W/bin/ntpd"; chmod 755 "$W/bin/ntpd"
+t0=$(date +%s); sv=$ROCOLA_API; PATH="$W/bin:$PATH" ROCOLA_SIN_HORA= ROCOLA_API=http://127.0.0.1:9 act mirar; t1=$(date +%s)
+si "sin red y con un ntpd que tarda 30 s: dice «No hay internet» en menos de 12 s (tardo $((t1 - t0)) s)" bash -c "[ '$(campo fase)' = error ] && grep -q '^error=No hay internet' '$W/run/rocola-actualiza-estado' && [ $((t1 - t0)) -lt 12 ]"
+si "y sin NTP: no toco la hora" bash -c "[ ! -e '$W/run/rocola-hora' ]"
 
 kill $PID 2>/dev/null
 echo
