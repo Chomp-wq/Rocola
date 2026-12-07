@@ -330,7 +330,7 @@ namespace Rocola
                     return;
                 }
                 if (p.Pedidos.Count > 0) return;   // (llega lo que falta y se vuelve aqui)
-                if (p.Total < 0)
+                if (p.Total < 0 || p.Fallados.Contains(0))   // (la 53, A1) el 2.o bloque pudo llegar y el 1.o no: sin el 1.o no hay pared que abrir
                 {
                     RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.Aviso);
                     return;
@@ -367,7 +367,10 @@ namespace Rocola
             if (p.De == null) return l;   // (la pared solo de tus discos: nada que pedir)
             if (p.Total < 0)
             {
+                // (la 53, A1) con el «total» aun sin saber, los DOS bloques de la primera pagina (las 18 casillas) a la vez: antes el 2.o salia despues de que el 1.o diera la vuelta
+                // por la pantalla (dos viajes de la red en serie). Un artista de 10 discos o menos gasta 1 peticion de mas (el 2.o llega vacio)
                 if (!p.Pedidos.Contains(0) && !p.Fallados.Contains(0)) l.Add(0);
+                if (pagina == 0 && !p.Pedidos.Contains(1) && !p.Fallados.Contains(1)) l.Add(1);
                 return l;
             }
             int desde = pagina * PageSize, hasta = Math.Min(p.Lista.Count, desde + PageSize);
@@ -427,7 +430,9 @@ namespace Rocola
             // «total» mas chico que el de antes manda; nunca por debajo de lo que ya llego.
             int desdeB = b * RocolaOsSpotifyCatalogoApi.PorPaginaPared;
             if (pg.Crudos > 0) p.FinCrudo[b] = desdeB + pg.Crudos;   // (uno vacio no prueba nada: puede llegar antes que el de delante)
-            int fin = pg.Crudos < RocolaOsSpotifyCatalogoApi.PorPaginaPared ? desdeB + pg.Crudos : int.MaxValue;
+            // (7-12-2026, la 53, A3) una pagina CORTA no es el final (con «market» Spotify quita lo que no se puede tocar despues de paginar): el final es una pagina sin nada
+            // o pasar del «total»; la ultima de verdad cuesta una peticion de mas, que llega vacia
+            int fin = pg.Crudos == 0 ? desdeB : int.MaxValue;
             fin = Math.Min(fin, Math.Max(pg.Total, desdeB + pg.Crudos));
             if (fin < p.Total)
             {

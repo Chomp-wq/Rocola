@@ -49,7 +49,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -1057,6 +1057,19 @@ PY
     si "largo: el disco dorado del artista largo (4 canciones, la pagina 1)" contiene "$b" "Lo mejor de Los Tigres del Norte de Prueba»: 4 canciones"
     cl=$(colores "$ca/largo-pared.png" 255 241 184 280 125 200 30)
     si "largo: la ficha lleva «Lo mejor» entero en dorado claro ($cl puntos claros en su renglon)" test "$cl" -gt 150 ;;
+  cortas)
+    # (la 53, A3) UNA PAGINA CORTA NO ES EL FIN DE LA LISTA: «Reyes Breves» (solo en Spotify, 40 canciones; /control/corta?n=5: la 1.a pagina de sus canciones trae 5 de las 10 pedidas y
+    # el «total» dice 40, como Spotify con «market»). El disco dorado llega a las 20 (con la regla de antes se quedaba con 5: «Banda San Miguel» en el bar) y el renglon de la bitacora dice
+    # el Total, los Crudos de cada pagina y por que acabo. Mide cuanto tarda el dorado entero con la red lenta (/control/lento?ms=400)
+    apifalsa $e; control corta?n=5; control lento?ms=${LENTO:-400}; d=$(datos $e encendido)
+    abre $e "$d" "$BASE,$(escribe 10.5 reyes),$(derechas 15 14),18:37,19:13,24:13" 40 ROCOLA_OS=1 \
+      ROCOLA_CAPTURA="$(cap 22 cortas-pared),$(cap 30 cortas-disco)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"
+    si "cortas: sale con 0" test "$(cat $o/salio)" = 0
+    si "cortas: el disco dorado llega a las 20 canciones (la 1.a pagina trajo 5)" contiene "$b" "Lo mejor de Reyes Breves»: 20 canciones"
+    si "cortas: el renglon dice el Total (40), los Crudos de cada pagina (5+10+10) y el fin (veinte)" contiene "$b" "Total 40, Crudos 5+10+10, fin: veinte)"
+    si "cortas: 3 paginas de canciones del artista (off=0, 10 y 20; una 4.a solo si el adelanto sale en carrera con la pantalla)" bash -c "[ \$(grep -c 'q=artist:' '$a') -ge 3 ] && [ \$(grep -c 'q=artist:' '$a') -le 4 ] && grep -q 'off=0\$' '$a' && grep -q 'off=10\$' '$a' && grep -q 'off=20\$' '$a'"
+    ini=$(grep -m1 "Lo mejor de Reyes Breves" "$b" | cut -c1-8); echo "   dorado entero: $(grep -c 'q=artist:' "$a") peticiones, ultima a las ${ini:-?} (red a ${LENTO:-400} ms por peticion)" ;;
   sindorado)
     # CON disco_dorado=0: la primera casilla es el mismo disco con las mismas canciones, pero como uno cualquiera: sin la portada dorada, sin
     # halo ni rotulo dorado («OTRA BANDA - LO MEJOR» con la foto del artista)
