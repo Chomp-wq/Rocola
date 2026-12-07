@@ -49,7 +49,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas spbreve}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas spbreve sincanciones}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -1088,6 +1088,23 @@ PY
     si "cortas: el renglon dice el Total (40), los Crudos de cada pagina (5+10+10) y el fin (veinte)" contiene "$b" "Total 40, Crudos 5+10+10, fin: veinte]"
     si "cortas: 3 paginas de canciones del artista (off=0, 10 y 20; una 4.a solo si el adelanto sale en carrera con la pantalla)" bash -c "[ \$(grep -c 'q=artist:' '$a') -ge 3 ] && [ \$(grep -c 'q=artist:' '$a') -le 4 ] && grep -q 'off=0\$' '$a' && grep -q 'off=10\$' '$a' && grep -q 'off=20\$' '$a'"
     ini=$(grep -m1 "Lo mejor de Reyes Breves" "$b" | cut -c1-8); echo "   dorado entero: $(grep -c 'q=artist:' "$a") peticiones, ultima a las ${ini:-?} (red a ${LENTO:-400} ms por peticion)" ;;
+  sincanciones)
+    # (la 55, E1) EL DISCO DORADO QUE ACABA SIN NINGUNA CANCION YA NO DICE «CARGANDO» PARA SIEMPRE: «Voz Ajena» (solo en Spotify, /control/ajenas): lo que Spotify da con artist:"Voz Ajena" son
+    # canciones de OTRO artista (todas se quitan). La peticion termina (Acabado) sin dejar nada: la ficha de la pared, la cabecera y el renglon del disco abierto dicen «No hay canciones de este
+    # artista en Spotify» (en la cabecera «NO HAY CANCIONES EN SPOTIFY»); mientras pedia, «Cargando canciones…»; PONER sobre el renglon (27 s) no cobra ni pide
+    apifalsa $e; control ajenas; control lento?ms=300; d=$(datos $e encendido)
+    PANTALLA=${PANTALLA:-fuera:1280x1024} abre $e "$d" "$BASE,$(escribe 10.5 voz),$(derechas 15 14),18:37,19:13,24:13,27:13" 34 ROCOLA_OS=1 \
+      ROCOLA_CAPTURA="$(cap 22.5 sincanciones-pared),$(cap 30 sincanciones-disco)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"
+    grep -E 'spotify_ficha|spotify_catalogo' "$b" | sed 's/^/   /' | head -20
+    si "sincanciones: sale con 0" test "$(cat $o/salio)" = 0
+    si "sincanciones: la peticion acabo sin ninguna cancion (0 canciones)" contiene "$b" "Lo mejor de Voz Ajena»: 0 canciones"
+    si "sincanciones: mientras pedia, la ficha dijo «Cargando canciones…»" bash -c "grep 'spotify_ficha' '$b' | grep -q 'dice Cargando canciones'"
+    si "sincanciones: al acabar, la ficha dice «No hay canciones de este artista en Spotify»" bash -c "grep 'spotify_ficha' '$b' | grep -q 'dice No hay canciones de este artista en Spotify'"
+    si "sincanciones: abierto, el renglon dice «Sin canciones en Spotify» (mas corto: cabe en la fila)" bash -c "grep 'spotify_ficha' '$b' | grep -q 'abierto, el renglon dice Sin canciones en Spotify'"
+    si "sincanciones: lo ultimo que dijo la ficha NO es «Cargando»" bash -c "! grep 'spotify_ficha' '$b' | tail -1 | grep -q 'Cargando'"
+    si "sincanciones: PONER sobre el renglon no cobro ni pidio nada (0 pedidas, 0 play)" test "$(pedidos $o)" = 0 -a -z "$(plays $o)"
+    si "sincanciones: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
   sindorado)
     # CON disco_dorado=0: la primera casilla es el mismo disco con las mismas canciones, pero como uno cualquiera: sin la portada dorada, sin
     # halo ni rotulo dorado («OTRA BANDA - LO MEJOR» con la foto del artista)

@@ -502,7 +502,10 @@ vg_corta() {
 		case $_k in pgmajfault) _pf=$_v ;; workingset_refault_file) _wr=$_v ;; allocstall_*) case "$_v" in ''|*[!0-9]*) ;; *) _as=$((_as + _v)) ;; esac ;; esac
 	  done < /proc/vmstat; } 2>/dev/null
 	_diag="; esperaba en ${_w:-?} (syscall ${_sc:-?}), $_dn hilos en estado D, carga ${_la:-?}, fallos_mayores=${_pf:-?} refaults_archivo=${_wr:-?} allocstall=$_as"
-	{ echo "$1" > "$VG_CORTE"; } 2>/dev/null
+	# (55, K6) si la memoria estaba al borde (critica o peor), el corte lo dice en una 2.a linea («memoria»): se reabre igual y queda en la bitacora, pero NO cuenta
+	# para los 3 cuelgues del arranque seguro (quitar Rocola OS no arreglaria la falta de memoria)
+	_mem=; [ -n "$MA" ] && { vg_nivel "$MA" "$RSS"; [ "$NV" -ge 3 ] && _mem=1; }
+	{ echo "$1" > "$VG_CORTE"; [ -n "$_mem" ] && echo memoria >> "$VG_CORTE"; } 2>/dev/null
 	kill -KILL "$XP" 2>/dev/null
 	PID_VISTO=; ARMADO=; LAT=
 	apunta "rocola-xp colgada ($1; estado $XST; $MEMTXT$ANONTXT$_diag): se corta (SIGKILL: como tras un apagon, conserva creditos y cola) y se vuelve a abrir" &   # (de fondo: un disco que no contesta no detiene al vigilante)
@@ -723,8 +726,10 @@ while :; do
 	# «seguidas»); se vuelve a abrir en E1 s. Si se cuelga 3 veces en 30 minutos, la siguiente apertura va sin Rocola OS (el arranque seguro
 	# de las caidas en bucle: si el cuelgue era de lo propio de Rocola OS, asi sigue tocando)
 	if [ -f "$VG_CORTE" ]; then
+		cuel_mem=; { while read -r _cl; do [ "$_cl" = memoria ] && cuel_mem=1; done < "$VG_CORTE"; } 2>/dev/null
 		rm -f "$VG_CORTE"
-		ahora_c=$(segundos); [ $((ahora_c - cuel_t0)) -ge 1800 ] && { cuel_t0=$ahora_c; cuel_n=0; }; cuel_n=$((cuel_n + 1))
+		if [ -n "$cuel_mem" ]; then apunta "cuelgue con la memoria al borde: se vuelve a abrir, pero no cuenta para el arranque seguro (quitar Rocola OS no arreglaria la falta de memoria)"
+		else ahora_c=$(segundos); [ $((ahora_c - cuel_t0)) -ge 1800 ] && { cuel_t0=$ahora_c; cuel_n=0; }; cuel_n=$((cuel_n + 1)); fi
 		if [ "$cuel_n" -ge 3 ] && [ -z "$SEGURO" ]; then
 			SEGURO=1; echo "$(date '+%Y-%m-%d %H:%M') $cuel_n cuelgues en 30 minutos" > "$RUN/rocola-modo-seguro"
 			apunta "arranque seguro: $cuel_n cuelgues en 30 minutos; la siguiente apertura va sin Rocola OS (lo normal vuelve en el siguiente encendido, o si aguanta $SEGURO_MIN s y se cierra por otra causa)"

@@ -299,6 +299,7 @@ namespace Rocola
             bool primera = songItems.Count == 0;
             songItems.Clear();
             for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
+            if (songItems.Count == 0) RocolaOsFichaFilaCarga(a);   // (la 55, E1) acabo sin ninguna: el renglon «No hay canciones…» (PONER sobre el no cobra)
             if (primera) { songSel = 0; songList.OlvidaPagina(); if (songPager != null) songPager.PonSinAnimar(0); }
             FillSongPage();
             songList.Invalidate();

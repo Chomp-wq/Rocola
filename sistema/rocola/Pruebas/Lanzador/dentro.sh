@@ -523,6 +523,26 @@ cuelgue)   # (7-12-2026, version 53) ROCOLA-XP COLGADA (viva pero sin latir): SI
 	hasta '[ "$(n "colgada" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 60; t1=$(ahora_ms)
 	ok "$(( (t1 - t0) / 1000 >= 4 ))" 1 "al seguir no la corta al momento (sin latir desde hace 17 s, pero el vigilante no lo vio): espera sus 5 s"
 	rm -f /tmp/falso.latido ;;
+cuelguemem)   # (la 55, K6) UN CUELGUE CON LA MEMORIA AL BORDE (critica o peor) SE VUELVE A ABRIR Y QUEDA EN LA BITACORA, PERO NO CUENTA PARA EL ARRANQUE SEGURO
+	echo "  -- tres cortes por cuelgue con la memoria critica (250 MB libres): ninguno cuenta, la cuarta apertura sigue con Rocola OS"
+	mem 250; echo "para 2" > /tmp/falso.latido
+	lanza $VIG ROCOLA_CUELGUE=5 ROCOLA_ESPERAS="1 1 1 1"; sleep 1; rm -f /tmp/falso.latido
+	hasta '[ "$(n arranca)" -ge 2 ]' 80
+	p=$(xppid); kill -STOP "$p"; hasta '[ "$(n arranca)" -ge 3 ]' 60
+	p=$(xppid); kill -STOP "$p"; hasta '[ "$(n arranca)" -ge 4 ]' 60; sleep 3; bit
+	ok "$(oses)" "1 1 1 1" "las cuatro aperturas con Rocola OS"
+	ok "$(n 'arranque seguro: ' /rocola/datos/rocola_actualizaciones.txt)/$(si -e /run/rocola-modo-seguro)" "0/no" "no entro al arranque seguro"
+	ok "$(n 'cuelgue con la memoria al borde' /rocola/datos/rocola_actualizaciones.txt)" 3 "cada corte dice en la bitacora que fue con la memoria al borde"
+	ok "$(n 'colgada (' /rocola/datos/rocola_actualizaciones.txt)" 3 "y los tres cortes siguen apuntados (se reabrio cada vez)"
+	echo "  -- tres cortes por cuelgue con la memoria sana: como hoy, entra al arranque seguro"
+	limpia; mem 2000; echo "para 2" > /tmp/falso.latido
+	lanza $VIG ROCOLA_CUELGUE=5 ROCOLA_ESPERAS="1 1 1 1"; sleep 1; rm -f /tmp/falso.latido
+	hasta '[ "$(n arranca)" -ge 2 ]' 80
+	p=$(xppid); kill -STOP "$p"; hasta '[ "$(n arranca)" -ge 3 ]' 60
+	p=$(xppid); kill -STOP "$p"; hasta '[ "$(n arranca)" -ge 4 ]' 60; sleep 3; bit
+	ok "$(oses)" "1 1 1 -" "las tres primeras con Rocola OS, la cuarta sin ella"
+	ok "$(n 'arranque seguro: 3 cuelgues en 30 minutos' /rocola/datos/rocola_actualizaciones.txt)/$(n 'cuelgue con la memoria al borde' /rocola/datos/rocola_actualizaciones.txt)" "1/0" "entra al seguro y no dice nada de memoria"
+	;;
 vivoviejo)   # (53, K1) EL VIGILANTE NO SE FIA DE UN rocola-vivo.txt VIEJO, y la rocola que se abre lo borra
 	echo 30 > /tmp/falso.come; mem 2000
 	lanza $VIG ROCOLA_REABRE_ENTRE=8; sleep 3
