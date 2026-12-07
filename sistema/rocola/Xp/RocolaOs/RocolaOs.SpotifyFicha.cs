@@ -17,7 +17,7 @@ namespace Rocola
     {
         private readonly HashSet<Album> rocolaOsSpFichaFallo = new HashSet<Album>();   // los elegidos cuya peticion no llego (se vuelven a pedir a los 15 s)
         private Album rocolaOsFichaUltimo; private int rocolaOsFichaUltimoEstado;
-        // lo que dice el hueco de la lista ahora: 0 nada (de XP), 1 cargando, 2 no disponible, y los numeros de canciones que se sabian
+        // lo que dice el hueco de la lista ahora: 0 nada (de XP), 1 cargando, 2 no disponible, 3 «sin canciones» (acabo sin ninguna), y los numeros de canciones que se sabian
         private static volatile int rocolaOsFichaEstado; private static volatile int rocolaOsFichaTotal;
 
         // 0 = lo de XP; 1 = «Cargando»; 2 = «Spotify no disponible ahora». Y cuantas canciones trae (0 = no se sabe)
@@ -35,6 +35,8 @@ namespace Rocola
             // («canciones»: su peticion termino sin traer nada)
             if (d.Tipo == "canciones" && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cd) && !cd.Pidiendo && cd.Siguiente == 0
                 && rocolaOsSpPedidoElegido != null && rocolaOsSpPedidoElegido.TryGetValue(a, out t)) return 2;
+            // (7-12-2026, la 55, E1) la peticion ACABO y no dejo ninguna (todas de otro artista, todas explicitas escondidas o Spotify no dio nada): ya no «Cargando» para siempre
+            if (d.Tipo == "canciones" && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cd) && cd.Acabado && !cd.Pidiendo && a.Tracks.Count == 0) return 3;
             return 1;
         }
         // al mirar el disco elegido (cada cuadro, desde g52): si cambio lo que la ficha va a decir, XP la vuelve a hacer
@@ -47,9 +49,11 @@ namespace Rocola
             duracionesVer++; generoVer++;
             if (e != 0) RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: la ficha dice " + RocolaOsFichaTextoDe(e, total));   // (las pruebas miran que nunca diga «0 canciones»)
         }
+        internal const string RocolaOsFichaSinCanciones = "No hay canciones de este artista en Spotify";
         private static string RocolaOsFichaTextoDe(int e, int n)
         {
             string c = n.ToString(CultureInfo.InvariantCulture) + (n == 1 ? " canción" : " canciones");
+            if (e == 3) return RocolaOsFichaSinCanciones;
             if (e == 2) return n > 0 ? c + " · Spotify no disponible ahora" : "Spotify no disponible ahora";
             return n > 0 ? c : "Cargando canciones…";
         }
@@ -73,7 +77,7 @@ namespace Rocola
         internal static string RocolaOsFichaCabecera(string[] filas, string cabecera)
         {
             if (filas != null && filas.Length > 0 || rocolaOsFichaEstado == 0) return cabecera;
-            return rocolaOsFichaEstado == 2 ? "SPOTIFY NO DISPONIBLE AHORA" : "CARGANDO CANCIONES…";
+            return rocolaOsFichaEstado == 2 ? "SPOTIFY NO DISPONIBLE AHORA" : rocolaOsFichaEstado == 3 ? "NO HAY CANCIONES EN SPOTIFY" : "CARGANDO CANCIONES…";
         }
 
         // ================================================ EL RENGLON DEL DISCO ABIERTO (6-12-2026)
@@ -92,12 +96,13 @@ namespace Rocola
             if (e == 0) return;
             PonTextoFila(e);
             songItems.Add(rocolaOsFichaFila);
-            RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, el renglon dice " + (e == 2 ? RocolaOsSpDisp.Aviso : "Cargando canciones…"));
+            RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, el renglon dice " + RocolaOsFichaFilaTexto(e));
         }
         private static void PonTextoFila(int e)
         {
-            lock (RocolaOsSpotifyCatalogoNombres.PorRuta) RocolaOsSpotifyCatalogoNombres.PorRuta[RocolaOsFichaFilaRuta] = e == 2 ? RocolaOsSpDisp.Aviso : "Cargando canciones…";
+            lock (RocolaOsSpotifyCatalogoNombres.PorRuta) RocolaOsSpotifyCatalogoNombres.PorRuta[RocolaOsFichaFilaRuta] = RocolaOsFichaFilaTexto(e);
         }
+        private static string RocolaOsFichaFilaTexto(int e) { return e == 2 ? RocolaOsSpDisp.Aviso : e == 3 ? "Sin canciones en Spotify" : "Cargando canciones…"; }   // (el renglon de dentro va en letra de fila: el texto largo de la ficha no cabria)
         // cambio el estado (fallo, freno): el renglon de la lista abierta lo dice
         private void RocolaOsFichaFilaRefresca(Album a)
         {
@@ -105,7 +110,7 @@ namespace Rocola
             int total, e = RocolaOsFichaEstadoDe(a, out total);
             if (e == 0) return;
             PonTextoFila(e);
-            RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, el renglon dice " + (e == 2 ? RocolaOsSpDisp.Aviso : "Cargando canciones…"));
+            RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, el renglon dice " + RocolaOsFichaFilaTexto(e));
             songList.OlvidaPagina(); songList.Invalidate();
         }
     }

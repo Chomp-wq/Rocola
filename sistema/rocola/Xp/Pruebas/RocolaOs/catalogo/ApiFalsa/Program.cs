@@ -256,6 +256,19 @@ internal static class ApiFalsa
         }
     }
 
+    // (la 55, E1) GET /control/ajenas: «Voz Ajena», solo en Spotify, con un disco cuyas canciones son de OTRO artista (Grupo Ficticio) y una de otro artista que solo dice su nombre en el
+    // titulo: «artist:"Voz Ajena"» trae canciones, pero ninguna es suya (todas se quitan: el disco dorado acaba sin ninguna)
+    static void InventaAjenas()
+    {
+        if (artistas.Exists(x => x.Id == "art67")) return;
+        Artista va = new Artista { Id = "art67", Nombre = "Voz Ajena" };
+        artistas.Add(va);
+        Disco d = new Disco { Id = "dis9670", Nombre = "Disco Prestado", Art = va };
+        for (int k = 1; k <= 3; k++) { Cancion c = new Cancion { Id = "can9670" + k.ToString(CultureInfo.InvariantCulture), Nombre = "Tema Prestado " + k.ToString(CultureInfo.InvariantCulture), Art = artistas[2], Dis = d, Numero = k, Ms = 150000 }; d.Canciones.Add(c); canciones.Add(c); }
+        Cancion cv = new Cancion { Id = "can96709", Nombre = "Cover de Voz Ajena", Art = artistas[2], Dis = d, Numero = 4, Ms = 150000 }; d.Canciones.Add(cv); canciones.Add(cv);
+        discos.Add(d);
+    }
+
     // ---------- atender ----------
     static void Atiende(HttpListenerContext c)
     {
@@ -284,6 +297,7 @@ internal static class ApiFalsa
                 else if (ruta == "/control/lento") lento = int.Parse(q["ms"] ?? "0", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/muchos") muchos = true;
                 else if (ruta == "/control/corta") { cortaN = int.Parse(q["n"] ?? "5", CultureInfo.InvariantCulture); InventaCortos(); }
+                else if (ruta == "/control/ajenas") InventaAjenas();
                 else if (ruta == "/control/nuevas") { InventaNuevas(q["artista"] ?? "Disco Uno", int.Parse(q["ms"] ?? "3239", CultureInfo.InvariantCulture)); EscribeExplicitas(); }
                 else if (ruta == "/control/miente") miente = int.Parse(q["total"] ?? "1000", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/imgfalla") nImg = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
