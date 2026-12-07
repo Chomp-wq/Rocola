@@ -80,7 +80,7 @@ namespace Rocola
         private sealed class Pieza { internal string Clave; internal int Tag; internal float X, Yb, S, Tono; internal uint C0, C1; internal Tarjeta.Vtx[] V = new Tarjeta.Vtx[0]; internal int N; internal bool Ok; }
         private readonly Pieza[] piezas = new Pieza[256];
         private Pieza pzArma, pzVerifica; private int pzN0;
-        internal static long PiezasCopiadas, PiezasArmadas, PiezasComprobadas, PiezasDistintas;   // (las pruebas y la medida)
+        internal static long PiezasCopiadas, PiezasArmadas, PiezasComprobadas, PiezasDistintas, PiezasVertices;   // (las pruebas y la medida)
         internal bool SinMemoriaDePiezas;   // (la prueba: armarlo todo como antes, para comparar)
         // (pruebas: ROCOLA_PRUEBA_FILA=1) cada pieza que se copiaria se arma tambien y se comparan los vertices; la bitacora lo dice
         private static readonly bool piezaComprueba = Environment.GetEnvironmentVariable("ROCOLA_PRUEBA_FILA") == "1";
@@ -94,7 +94,7 @@ namespace Rocola
             if (p.Ok && p.Tag == tag && string.Equals(p.Clave, fi.Clave, StringComparison.Ordinal) && p.X == x && p.Yb == yb && p.S == s && p.Tono == m.Tono && p.C0 == c0 && p.C1 == c1)
             {
                 if (piezaComprueba) { pzVerifica = p; pzN0 = m.N; return false; }
-                m.Pega(p.V, p.N); PiezasCopiadas++; return true;
+                m.Pega(p.V, p.N); PiezasCopiadas++; PiezasVertices += p.N; return true;
             }
             pzArma = p; pzN0 = m.N;
             p.Ok = false; p.Clave = fi.Clave; p.Tag = tag; p.X = x; p.Yb = yb; p.S = s; p.Tono = m.Tono; p.C0 = c0; p.C1 = c1;
@@ -106,8 +106,8 @@ namespace Rocola
             {
                 Pieza p = pzVerifica; pzVerifica = null; int n = m.N - pzN0; bool igual = n == p.N;
                 for (int k = 0; igual && k < n; k++) { Tarjeta.Vtx a = m.V[pzN0 + k], b = p.V[k]; igual = a.X == b.X && a.Y == b.Y && a.Z == b.Z && a.Rhw == b.Rhw && a.Color == b.Color && a.U == b.U && a.V == b.V; }
-                PiezasComprobadas++; if (!igual) PiezasDistintas++;
-                if (PiezasComprobadas % 2000 == 1 || !igual) RocolaOs.Apunta("fiestas", "[fila] " + PiezasComprobadas + " piezas copiadas comprobadas contra armarlas de nuevo: " + PiezasDistintas + " distintas");
+                PiezasComprobadas++; PiezasVertices += n; if (!igual) PiezasDistintas++;
+                if (PiezasComprobadas % 2000 == 1 || !igual) RocolaOs.Apunta("fiestas", "[fila] " + PiezasComprobadas + " piezas copiadas comprobadas contra armarlas de nuevo (" + PiezasVertices + " vertices): " + PiezasDistintas + " distintas");
                 return;
             }
             Pieza q = pzArma; if (q == null) return; pzArma = null;

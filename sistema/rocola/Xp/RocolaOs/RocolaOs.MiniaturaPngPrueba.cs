@@ -16,6 +16,20 @@ namespace Rocola
         {
             bien = 0; mal = 0;
             Random r = new Random(53);
+            // (la 55, P2, PARED2) la copia de la miniatura de la cache (RocolaOsCopiaMiniatura, sin arreglo por portada) da los mismos puntos que la de XP (CopiaMiniaturaGpu), con y sin alfa
+            for (int k = 0; k < 4; k++)
+            {
+                int w2 = k == 3 ? 100 : 256, h2 = k == 3 ? 37 : 256;
+                using (SKBitmap o = new SKBitmap(new SKImageInfo(w2, h2, SKColorType.Bgra8888, SKAlphaType.Premul)))
+                {
+                    for (int y = 0; y < h2; y++) for (int x = 0; x < w2; x++) { byte a = k == 0 ? (byte)255 : (byte)r.Next(256); byte v = (byte)r.Next(a + 1); o.SetPixel(x, y, new SKColor(v, (byte)r.Next(a + 1), (byte)r.Next(a + 1), a)); }
+                    SKBitmap c1 = RocolaOsCopiaMiniatura(o), c2 = CopiaMiniaturaGpu(o); int d0 = 0;
+                    bool ok = Igual(c1, c2, ref d0) && Igual(c1, o, ref d0);
+                    Console.WriteLine((ok ? "BIEN  " : "MAL   ") + "la copia de la miniatura de la cache = la de XP (" + w2 + "x" + h2 + (k == 0 ? ", opaca" : ", con alfa") + ")");
+                    if (ok) bien++; else mal++;
+                    c1.Dispose(); c2.Dispose();
+                }
+            }
             int[] lados = { 250, 300, 300, 250 };
             int caso = 0, pixelesDistintos = 0;
             for (int variante = 0; variante < 12; variante++)
