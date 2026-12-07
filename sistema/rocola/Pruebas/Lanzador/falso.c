@@ -11,12 +11,17 @@
 //                          (2-12-2026) Cada arranque apunta ademas su ROCOLA_OS (una linea, vacia si va sin Rocola OS) en /tmp/falso.os, y con
 //                          /tmp/falso.escribe = «KB» escribe por su salida estandar (la del lanzador: rocola.txt) esos KB cada 100 ms, en
 //                          lineas «linea N» de 1 KB, para probar el recorte del registro.
+//                          (7-12-2026, version 53) COMO rocola-xp, LATE: cada segundo escribe «PID N» al principio de /run/rocola-latido
+//                          (encima, sin truncarlo; lo crea si no esta). /tmp/falso.latido = «no»: no late nunca; «para S»: deja de latir a
+//                          los S s y se queda viva (un cuelgue). /tmp/falso.come = «MB»: al arrancar pide y toca esos MB (su VmRSS).
+//                          /tmp/falso.term = «sordo»: no atiende SIGTERM (para el boton que corta a la que no acaba).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
 #include <time.h>
 #include <unistd.h>
+#include <fcntl.h>
 static const char *yo; static volatile int term, usr1;
 static long ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000L + t.tv_nsec / 1000000L; }
 static void apunta(const char *t) { FILE *f = fopen("/tmp/falso.log", "a"); if (f) { fprintf(f, "%s: [%ld] %s\n", yo, ms(), t); fclose(f); } }
@@ -37,7 +42,8 @@ int main(int c, char **v)
 		snprintf(b, sizeof b, "importa sale con %d", sale); apunta(b);
 		return sale;
 	}
-	signal(SIGTERM, alterm);
+	{ char m[20] = ""; FILE *u = fopen("/tmp/falso.term", "r"); if (u) { fscanf(u, "%19s", m); fclose(u); }   // (7-12-2026) «sordo»: no se cierra con SIGTERM (el boton la corta a los 20 s)
+	  signal(SIGTERM, strcmp(m, "sordo") ? alterm : SIG_IGN); }
 	{ char m[20] = ""; FILE *u = fopen("/tmp/falso.usr1", "r"); if (u) { fscanf(u, "%19s", m); fclose(u); }
 	  if (!strcmp(m, "sordo")) signal(SIGUSR1, SIG_IGN); else if (strcmp(m, "muere")) signal(SIGUSR1, alusr1); }
 	snprintf(b, sizeof b, "arranca args=[%s] DATOS=%s LETRAS=%s ALSA=%s PANTALLA=%s IA=%s", c > 1 ? v[1] : "", env("ROCOLA_DATOS"),
@@ -49,7 +55,16 @@ int main(int c, char **v)
 	if (f) { fscanf(f, "%d %d", &sale, &dura); fclose(f); }
 	int kb = 0, linea = 0;
 	{ FILE *e = fopen("/tmp/falso.escribe", "r"); if (e) { fscanf(e, "%d", &kb); fclose(e); } }
+	int late = 1, para = -1; long latidos = 0;
+	{ char m[20] = ""; FILE *e = fopen("/tmp/falso.latido", "r"); if (e) { fscanf(e, "%19s %d", m, &para); fclose(e); }
+	  if (!strcmp(m, "no")) late = 0; else if (strcmp(m, "para")) para = -1; }
+	{ int mb = 0; FILE *e = fopen("/tmp/falso.come", "r"); if (e) { fscanf(e, "%d", &mb); fclose(e); }
+	  if (mb > 0) { char *q = malloc((size_t)mb << 20); if (q) { memset(q, 7, (size_t)mb << 20); snprintf(b, sizeof b, "come %d MB", mb); apunta(b); } } }
 	for (int i = 0; i < dura * 10 && !term && !usr1; i++) {
+		if (late && i % 10 == 0 && (para < 0 || i < para * 10)) {
+			int fd = open("/run/rocola-latido", O_WRONLY | O_CREAT, 0644);
+			if (fd >= 0) { char l[33]; snprintf(l, sizeof l, "%-31s\n", ""); int n = snprintf(l, sizeof l, "%d %ld", (int)getpid(), ++latidos); l[n] = ' '; pwrite(fd, l, 32, 0); close(fd); }
+		}
 		usleep(100000);
 		for (int k = 0; k < kb; k++) printf("linea %d %0990d\n", ++linea, 0);
 		if (kb) fflush(stdout);
