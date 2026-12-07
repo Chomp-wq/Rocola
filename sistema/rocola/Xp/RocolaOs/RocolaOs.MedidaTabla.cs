@@ -133,7 +133,7 @@ namespace Rocola
                     }
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "leer " + Archivo, ex); }
-                Interlocked.Increment(ref Version);
+                Interlocked.Increment(ref Version); RocolaOsCopias.TocadaTodo();
                 cargada = true;
             }
             RocolaOsInvertidoRevisa.Intenta();   // (1-12-2026, M1) si la tabla de fichas ya esta, a revisar lo marcado «invertido» con el criterio viejo
@@ -144,7 +144,7 @@ namespace Rocola
             int n = 0;
             foreach (KeyValuePair<string, RocolaOsMedidaNueva> kv in tabla)
                 if (kv.Value.Invertido && kv.Value.Ruta != null && RocolaOsFichas.NoEsInvertida(kv.Value.Ruta) && tabla.TryRemove(kv.Key, out _)) n++;
-            if (n > 0) Interlocked.Increment(ref Version);
+            if (n > 0) { Interlocked.Increment(ref Version); RocolaOsCopias.TocadaTodo(); }
             return n;
         }
         internal static void Pon(RocolaOsMedidaNueva m)
@@ -152,6 +152,7 @@ namespace Rocola
             if (m == null || m.Ruta == null) return;
             tabla[Clave(m.Ruta, m.Cadena)] = m;
             Interlocked.Increment(ref Version);
+            RocolaOsCopias.Tocada(m.Ruta);   // (la 53, Q1) las copias repetidas solo se rehacen si la medida es de una cancion de algun grupo
             StringBuilder sb = new StringBuilder();
             lock (cerrojoEscribe)
             {
