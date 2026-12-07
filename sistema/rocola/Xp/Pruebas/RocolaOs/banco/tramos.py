@@ -4,21 +4,22 @@
 # nombres de la biblioteca, con su semilla fija), sin copiarlas: se importa su modulo (su salida de prueba se tira) y se llama a sus funciones.
 #   tramos.py MUSICA ESCENARIO [ARR_S] [TRAMO_S]  -> tres lineas: ROCOLA_PULSA, ROCOLA_MIDE_TRAMOS y el segundo en que acaba todo
 #     MUSICA      la carpeta de la biblioteca (para los nombres de las busquedas)
-#     ESCENARIO   «noche» (todos los tramos), «dia», «navidad» o «lluvia» (arranque, la pared hojeada y el reposo con musica: lo que el cielo cambia)
+#     ESCENARIO   «noche» (todos los tramos), «dia», «navidad» o «lluvia» (arranque, el reposo con musica y la pared hojeada: lo que el cielo cambia)
 #     ARR_S       el segundo en que se da por acabado el arranque y empieza el primer tramo (170; con la biblioteca del bar y 2 nucleos la biblioteca
 #                 esta lista en 60-120 s: la medida apunta «lista» y la tabla avisa si el arranque se paso de ARR_S)
 #     TRAMO_S     lo que dura cada tramo (75)
-# LOS TRAMOS (noche, en este orden; el reposo, al final, porque lo de antes pone la musica):
+# LOS TRAMOS (noche, en este orden; la musica va pedida antes de reposo_musica):
 #   arranque       del proceso hasta ARR_S (la rocola abre la biblioteca de 118 000 canciones, el catalogo y sus portadas; vista atraccion)
 #   atraccion      sin musica, sin tocar nada (el escaparate)
-#   pared_quieta   sin musica: la pared con una pulsacion que no cambia nada cada 5 s (que no pase a la atraccion)
-#   pared_hojeada  sin musica: la pared hojeada deprisa de letra y de pagina, como pulsa.py (20 letras cada 0,15 s, 15 paginas, 10 atras, 8 letras atras)
-#   disco_abierto  cuatro monedas, un disco abierto, ABAJO y ARRIBA cada 4 s (lo cierra a los 30 s si no se toca); al acabar, tres canciones pedidas
+#   (entre uno y otro, sin medir: cuatro canciones de TU biblioteca, de 3 min, pedidas por el buscador desde «Otra Banda - Primer Disco»: suenan 11 min)
+#   reposo_musica  con musica y sin tocar nada: el cielo entero (aurora, nebulosas, luna, letra), a la fecha fija de ESCENARIO
+#   pared_quieta   con musica: la pared con una pulsacion que no cambia nada cada 5 s (que no pase al reposo)
+#   pared_hojeada  con musica: la pared hojeada deprisa de letra y de pagina, como pulsa.py (20 letras cada 0,15 s, 15 paginas, 10 atras, 8 letras atras)
+#   disco_abierto  con musica: un disco abierto, ABAJO y ARRIBA cada 4 s (lo cierra a los 30 s si no se toca)
 #   buscador       el buscador tecleando y borrando (seis busquedas de pulsa.py, 0,22 s por letra, 0,15 s por letra al borrar), con musica
 #   spotify        el buscador con «otra» (el artista de la API falsa: Spotify con la API falsa y el Soloist falso), su pared unida con el disco dorado
 #                  «Lo mejor de ARTISTA», el disco dorado abierto y recorrido
 #   ctrl_f3        Ctrl+F3 abierto, una pulsacion de Tab cada 3 s, con musica
-#   reposo_musica  con musica y sin tocar nada: el cielo entero (aurora, nebulosas, luna) con la letra, a la fecha fija de ESCENARIO
 import importlib.util, io, os, random, sys, contextlib
 
 musica, esc = sys.argv[1], sys.argv[2]
@@ -56,21 +57,34 @@ def pide_cancion(t):   # PONER (abre el disco elegido), ABAJO, PONER (pide), REG
     pon(t, "13"); pon(t + 2.5, "40"); pon(t + 3.2, "13"); pon(t + 5.5, "27")
     return t + 7.5
 
+def pone_musica(t):   # LA MUSICA: cuatro canciones de TU biblioteca (tres de 3 min y una de 2:30) pedidas por el buscador desde el disco «Otra Banda - Primer Disco»
+    t = monedas(t, 2) + 0.5                                 # los creditos
+    pon(t, "27+38"); t += 1.5                               # el buscador (la pared del arranque trae discos de Spotify de 31 s: por ahi no se pide)
+    t = escribe(t, "otra") + 3.5                            # (Spotify contesta 1,2 s despues de la ultima letra)
+    t = veces(t, 12, "39", 0.15) + 0.4                      # DERECHA hasta las tarjetas: la 1.a es el ARTISTA
+    pon(t, "39"); t += 0.6                                  # y una mas: el disco «Primer Disco» (tuyo)
+    pon(t, "13"); t += 2.5                                  # abrirlo
+    for i in range(4):
+        pon(t, "13"); t += 1.6                              # PONER pide la que esta elegida
+        if i < 3: pon(t, "40"); t += 0.8                    # y ABAJO a la siguiente
+    pon(t, "27"); pon(t + 1.5, "27+38"); return t + 4.0     # REGRESAR (al buscador) y ROJO+ARRIBA lo cierra: otra vez la pared
+
 t = ARR
 if esc == "noche":
     tramo(0, "arranque")
-    tramo(t, "atraccion"); t += L
+    tramo(t, "atraccion"); t += L                           # (sin musica ni teclas: el escaparate)
+    t = pone_musica(t) + 10                                 # (la pared pasa al reposo con musica)
+    tramo(t, "reposo_musica"); t += L                       # con musica y sin tocar nada: el cielo entero
     pon(t, "40"); pon(t + 0.8, "38"); t += 2
-    tramo(t, "pared_quieta")
+    tramo(t, "pared_quieta")                                # (con musica, una pulsacion que no cambia nada cada 5 s: que no pase al reposo)
     for i in range(int(L / 5)): pon(t + 5 * i, "40" if i % 2 == 0 else "38")
     t += L
     tramo(t, "pared_hojeada"); hojea(t, t + L); t += L
     tramo(t, "disco_abierto")
-    t = monedas(t, 5); pon(t, "13"); t += 2
-    for i in range(int((L - 8) / 4)): pon(t + 4 * i, "40" if i % 2 == 0 else "38")
-    t += 4 * int((L - 8) / 4)
-    # (el disco sigue abierto: PONER pide la que esta elegida, ABAJO y PONER otra, y otra; REGRESAR sale a la pared)
-    pon(t, "13"); pon(t + 1.5, "40"); pon(t + 2.2, "13"); pon(t + 3.7, "40"); pon(t + 4.4, "13"); pon(t + 6.0, "27"); t += 8.0
+    pon(t, "13"); t += 2
+    for i in range(int((L - 4) / 4)): pon(t + 4 * i, "40" if i % 2 == 0 else "38")
+    t += 4 * int((L - 4) / 4)
+    pon(t, "27"); t += 2                                    # (el disco se cierra solo a los 30 s sin tocar: aqui se toca, y REGRESAR lo cierra)
     tramo(t, "buscador")
     pon(t, "27+38"); t += 1.5
     fin = t + L - 2
@@ -95,11 +109,10 @@ if esc == "noche":
     fin = t + L - 5
     while t < fin: pon(t, "9"); t += 3.0
     pon(t, "27"); t += 1.5
-    tramo(t, "reposo_musica"); t += L
 else:
     tramo(0, "arranque")
-    t = monedas(t, 3); t = pide_cancion(t + 0.5)
-    tramo(t + 12, "reposo_musica"); t += 12 + L
+    t = pone_musica(t) + 10
+    tramo(t, "reposo_musica"); t += L
     tramo(t, "pared_hojeada"); hojea(t, t + L); t += L
 tramo(t, "fin")
 print(",".join("%.2f:%s" % (x, vk) for x, vk in sorted(ev, key=lambda e: e[0])))

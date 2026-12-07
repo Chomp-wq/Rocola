@@ -22,7 +22,7 @@ G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/.
 T=${T:-/root/rocola-trabajo/v55/B}; M="$G/../memoria"; CA="$G/../catalogo"; SX="$G/../spotify-xp"
 V53=${V53:-/root/rocola-trabajo/v53/M}
 CPUS=${CPUS:-2,3}; RES=${RES:-1280x1024}; ARR_S=${ARR_S:-120}; TRAMO_S=${TRAMO_S:-75}; REPITE=${REPITE:-3}; ESCENARIOS=${ESCENARIOS:-noche}
-EXTRA_OS=${EXTRA_OS:-agudos_mp3=1\ntono_parejo=1\nnivel_lufs=-24\nluna_camino=1\nnebulosas=0}
+[ -z "${EXTRA_OS+x}" ] && EXTRA_OS='agudos_mp3=1\ntono_parejo=1\nnivel_lufs=-24\nluna_camino=1\nnebulosas=0'
 mkdir -p "$T/banco"
 
 progx() { if [ "${1#aot:}" != "$1" ]; then echo "$(cd "${1#aot:}" && pwd)/rocola-xp"; else echo "dotnet $(cd "$1" && pwd)/rocola-xp.dll"; fi; }
@@ -65,6 +65,7 @@ sesion() {   # PROGRAMA NOMBRE ESCENARIO
   esac
   local plan; plan=$(python3 "$G/tramos.py" "$T/bib/musica" "$esc" "$ARR_S" "$TRAMO_S") || return 1
   local PULSA TRAMOS FIN; PULSA=$(echo "$plan" | sed -n 1p); TRAMOS=$(echo "$plan" | sed -n 2p); FIN=$(echo "$plan" | sed -n 3p)
+  [ -n "${EXTRA_PULSA:-}" ] && PULSA="$PULSA,$EXTRA_PULSA"   # (para probar guiones nuevos: mas teclas al final de la lista)
   echo "$TRAMOS" | tr ',' '\n' > "$o/tramos.txt"
   # las dos APIs falsas: la de Spotify y el catalogo
   local P=$((30000 + ($$ * 7 + RANDOM) % 20000)); mkdir -p "$o/api"
@@ -92,7 +93,10 @@ sesion() {   # PROGRAMA NOMBRE ESCENARIO
   cp "$o/run/rocola-vivo.txt" "$o/vivo-final.txt" 2>/dev/null
   kill -TERM $ROCOLA 2>/dev/null; for i in $(seq 1 60); do kill -0 $ROCOLA 2>/dev/null || break; sleep 1; done; kill -KILL $ROCOLA 2>/dev/null; wait $ROCOLA 2>/dev/null
   kill $APIPID 2>/dev/null; wait $APIPID 2>/dev/null
-  [ $vivo = 1 ] || echo "OJO: la rocola se cerro sola antes de tiempo (mira $o/salida.txt)"
+  if [ $vivo = 0 ]; then   # (alguien de la maquina compartida mato a la rocola, o se cayo: la sesion no vale; se repite hasta 3 veces)
+    echo "OJO: la rocola se cerro antes de tiempo (mira $o/salida.txt)"
+    if [ "${INTENTO:-1}" -lt 3 ]; then echo "   se repite la sesion (intento $(( ${INTENTO:-1} + 1 )))"; mv "$o/salida.txt" "$o.murio-$(( ${INTENTO:-1} ))" 2>/dev/null; INTENTO=$(( ${INTENTO:-1} + 1 )) sesion "$prog" "$nombre" "$esc"; return; fi
+  fi
   [ -f "$o/mide.tsv" ] || echo "OJO: no hay mide.tsv: la funcion «banco-medir» no corrio (¿el programa se compilo con compila.sh?)"
   if [ "${GUARDA:-0}" != 1 ]; then rm -rf "$dk"; find "$d" -maxdepth 1 -type f -size +1M ! -name rocola_os_bitacora.txt ! -name rocola_error.txt -delete 2>/dev/null; rm -rf "$d/papelera" "$d/musica"; fi
   cp "$d/rocola_error.txt" "$d/rocola_os_bitacora.txt" "$o/" 2>/dev/null
