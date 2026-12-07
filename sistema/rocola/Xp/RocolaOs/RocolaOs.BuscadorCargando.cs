@@ -172,6 +172,7 @@ namespace Rocola
             // y las dos barras quietas (el brillo lo pone la pieza 3 encima). La elegida lleva el resplandor y el aro de siempre. Sin portada que pedir: null.
             internal string RocolaOsEsperaCarta(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, Rectangle cr, bool sel)
             {
+                if (ReferenceEquals(g, RocolaOsCartasFirma.Lienzo)) RocolaOsCartasFirma.Pintadas++;   // (53, pruebas) una casilla pintada en la imagen de las tarjetas
                 float s = rep.S; Color v = Vivo(Accent);
                 int radio = Px(14, s);
                 if (sel) PegaQuieto(g, suave, copia, filtro, medio, QuietoCartaElegida, cr, v, v);

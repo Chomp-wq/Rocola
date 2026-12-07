@@ -857,7 +857,7 @@ namespace Rocola
                     h = Mix(h, EnChips); h = Mix(h, FocusResults); h = Mix(h, SelRow); h = Mix(h, SelCol); h = Mix(h, SelChip);
                     if (EnChips && SelChip >= 0 && SelChip < atajos.Count) h = Mix(h, atajos[SelChip]);
                 }
-                else if (cual == PiezaEscrito) { h = Mix(h, Escrito); h = Mix(h, ModoAtajo); h = Mix(h, TextoCuenta()); }
+                else if (cual == PiezaEscrito) { h = Mix(h, Escrito); h = Mix(h, ModoAtajo); h = Mix(h, RocolaOsCuentaFirma()); }   // ROCOLA OS g961: (XP) else if (cual == PiezaEscrito) { h = Mix(h, Escrito); h = Mix(h, ModoAtajo); h = Mix(h, TextoCuenta()); } — el hash del texto de la cuenta (el mismo numero) se recuerda mientras no cambie lo que entra en el: ya no se arma el texto en cada cuadro (RocolaOs/RocolaOs.BuscadorLigero53.cs)
                 else if (cual == 2) { h = Mix(h, FocusResults); h = Mix(h, SelResult); h = Mix(h, VersionCartas()); }
                 else if (cual == PiezaCartas) h = Mix(h, VersionCartas()); else if (cual == 3) h = Mix(h, RocolaOsAnilloCuadro());   // ROCOLA OS g268: (XP) else if (cual == PiezaCartas) h = Mix(h, VersionCartas()); — el anillo se rehace con su cuadro de giro (30 por segundo) (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
                 return h;
@@ -1431,7 +1431,7 @@ namespace Rocola
                 if (miniaturas.TryGetValue(a.CoverPath, out m)) return m;
                 SKBitmap img = (GetCoverYa != null) ? GetCoverYa(a) : null;   // EN LINUX: Image img: la portada en memoria (PortadaEnMemoria, Form1.Biblioteca.cs), el SKBitmap mismo de la cache
                 if (img == null) return null;
-                try { m = Escala(img, lado); }
+                try { m = RocolaOsMiniPrevia(img, lado) ?? Escala(img, lado); }   // ROCOLA OS g962: (XP) try { m = Escala(img, lado); } — la miniatura ya hecha en el hilo de las portadas para ese mapa y ese lado (la misma Escala); si no esta, Escala aqui como siempre (RocolaOs/RocolaOs.BuscadorLigero53.cs)
                 catch { return null; }   // la portada se solto mientras tanto: se vuelve a intentar al llegar
                 miniaturas[a.CoverPath] = m; miniaturasOrden.Add(a.CoverPath);
                 while (miniaturasOrden.Count > MiniaturasMax)

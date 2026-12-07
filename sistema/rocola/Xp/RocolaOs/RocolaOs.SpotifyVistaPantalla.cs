@@ -79,6 +79,7 @@ namespace Rocola
         // g858 (BuscadorPortadasGpu.cs, DibujaCartaNueva): la marca verde de Spotify arriba a la derecha de la tarjeta, solo con Spotify no disponible
         private static void RocolaOsCartaMarca(SKCanvas g, bool copia, bool medio, SearchItem it, Rectangle cr, float s)
         {
+            if (ReferenceEquals(g, RocolaOsCartasFirma.Lienzo)) RocolaOsCartasFirma.Pintadas++;   // (53, pruebas) una tarjeta pintada en la imagen de las tarjetas
             if (!RocolaOs.Activo || RocolaOsSpDisp.Disponible || !RocolaOsEsSpotifyItem(it)) return;
             float d = Math.Max(10f, 14f * s);
             RocolaOsIconoSpotify(g, cr.Right - 10f * s - d / 2f, cr.Y + 12f * s + d / 2f, d / 2f, copia, medio);
