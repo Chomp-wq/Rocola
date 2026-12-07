@@ -289,9 +289,51 @@ namespace Rocola
                     return xp;
                 }
             }
+            // (la 53, Y8) LO QUE LEE DEL DISCO, FUERA DEL HILO DE LA PANTALLA: sistema.txt (del NTFS, que durante una actualizacion esta escribiendo
+            // 1,4 GB con sync cada 10 s), rocola_os.txt, rocola_config.txt y la bitacora se leian en el hilo de Ctrl+F3 en cada refresco. Ahora la
+            // primera vez (o tras cambiar de clave u «olvidar») se lee aqui, una vez, y despues lo mira un hilo de fondo cuando lo ultimo tiene mas de
+            // «frescoMs»; el hilo de la pantalla solo ve lo ultimo. Lo que se ve es lo mismo (con un refresco de retraso al cambiar el archivo).
+            private sealed class Memo<T>
+            {
+                private readonly object c = new object(); private readonly int frescoMs; private T val; private string clave; private long ms; private bool tiene; private int ocupado;
+                internal Memo(int frescoMs) { this.frescoMs = frescoMs; }
+                internal void Olvida() { lock (c) tiene = false; }
+                internal T Da(string k, Func<T> lee)
+                {
+                    bool sincrona;
+                    lock (c)
+                    {
+                        sincrona = !tiene || clave != k;
+                        if (!sincrona)
+                        {
+                            if (Environment.TickCount64 - ms >= frescoMs && System.Threading.Interlocked.CompareExchange(ref ocupado, 1, 0) == 0)
+                            {
+                                try
+                                {
+                                    RocolaOs.Hilo("actualiza-lee", delegate
+                                    {
+                                        try { T v = lee(); lock (c) { if (clave == k) { val = v; ms = Environment.TickCount64; } } }
+                                        catch { }
+                                        finally { System.Threading.Interlocked.Exchange(ref ocupado, 0); }
+                                    });
+                                }
+                                catch { System.Threading.Interlocked.Exchange(ref ocupado, 0); }
+                            }
+                            return val;
+                        }
+                    }
+                    T v0 = lee();
+                    lock (c) { val = v0; clave = k; ms = Environment.TickCount64; tiene = true; }
+                    return v0;
+                }
+            }
+            private static readonly Memo<Suceso> memoSuceso = new Memo<Suceso>(2000);
+            private static readonly Memo<bool> memoSolo = new Memo<bool>(5000);
+            private static readonly Memo<List<string[]>> memoBit = new Memo<List<string[]>>(2000);
             internal sealed class Suceso { internal bool Bien; internal string Version = "", Anterior = "", Cuando = ""; }
             // el ultimo «quedo bien» o «no arranco bien» de sistema.txt (null si no hay ninguno o es de hace mas de 7 dias, o el reloj no cuadra)
-            internal static Suceso UltimoSuceso(string corre)
+            internal static Suceso UltimoSuceso(string corre) { return memoSuceso.Da(corre ?? "", () => UltimoSucesoLee(corre)); }
+            internal static Suceso UltimoSucesoLee(string corre)
             {
                 try
                 {
@@ -338,7 +380,9 @@ namespace Rocola
             // ================================================================== la bitacora de las actualizaciones
             // «Actualizarse sola»: la clave de rocola_os.txt de rocola-xp; si ahi no esta, la que el dueno pudo dejar en el rocola_config.txt DEL SISTEMA
             // (/rocola/datos/rocola_config.txt, el que lee rocola-actualiza; NO el de XP, que es <datos>/xp/rocola_config.txt y rocola-xp reescribe). Igual que el guion.
-            internal static bool Solo()
+            internal static bool Solo() { return memoSolo.Da("", SoloLee); }
+            internal static void SoloOlvida() { memoSolo.Olvida(); }   // (tras cambiarlo con el mando: lo que se ve ya es lo nuevo)
+            private static bool SoloLee()
             {
                 try
                 {
@@ -354,7 +398,8 @@ namespace Rocola
             internal static string ArchivoBitacora { get { return Path.Combine(DatosRaiz, "rocola_actualizaciones.txt"); } }
             private static readonly string[] palabras = { "sistema", "descarga", "bajado", "llave de github", "actualiza", "portadas" };
             // las ultimas «cuantas» lineas que hablan de las actualizaciones (la bitacora tambien lleva lo del lanzador): {cuando, texto}; las mas nuevas ultimas
-            internal static List<string[]> Bitacora(int cuantas)
+            internal static List<string[]> Bitacora(int cuantas) { return memoBit.Da(cuantas.ToString(CultureInfo.InvariantCulture), () => BitacoraLee(cuantas)); }
+            internal static List<string[]> BitacoraLee(int cuantas)
             {
                 List<string[]> r = new List<string[]>();
                 try

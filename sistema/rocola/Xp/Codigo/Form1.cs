@@ -959,7 +959,7 @@ namespace Rocola
             {
                 bool encolado = System.Threading.ThreadPool.QueueUserWorkItem(delegate (object state)
                 {
-                    try { work(state); }
+                    try { work(state); } catch (Exception ex) { RocolaOsGuardadoFalla(ex); }   // ROCOLA OS g1020: (XP) try { work(state); } — un guardado de fondo que falla (disco lleno, EIO, solo lectura) ya no tumba la rocola: se apunta (RocolaOs/RocolaOs.Guardados.cs)
                     finally
                     {
                         lock (dataWritesLock)

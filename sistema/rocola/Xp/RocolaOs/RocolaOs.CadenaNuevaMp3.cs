@@ -138,11 +138,15 @@ namespace Rocola
         {
             // (un salto: el lector vuelve a dar cuadros desde unos antes; la cabecera solo se salta al principio del archivo)
             if (nlayer != null) { nlayer.Reset(); return; }
+            if (cerrado) return;   // (la 53, S2) despues de Dispose, un Reset no crea un mango nuevo
             Suelta();
             if (Lista()) mh = Abre(tasa, canales);
+            if (mh == IntPtr.Zero && !cerrado) RocolaOs.Apunta("sonido", "libmpg123 no pudo reabrirse tras un salto en la cancion (sin memoria?): esta cancion sigue sin sonido");   // (la 53, S2) antes callaba
         }
+        private volatile bool cerrado;
         public void Dispose()
         {
+            cerrado = true;
             Suelta();
             GC.SuppressFinalize(this);
         }

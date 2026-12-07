@@ -101,13 +101,17 @@ namespace Rocola
             GC.KeepAlive(this);   // (A9) que el finalizador no corra a media llamada a libmpg123
             return total;
         }
+        private volatile bool cerrado;   // (la 53, S2) despues de Dispose, un Reset no crea un mango nuevo (nadie lo soltaria: el finalizador ya esta suprimido)
         public void Reset()
         {
+            if (cerrado) return;
             Suelta();
             Abre();
+            if (mh == IntPtr.Zero && !cerrado) RocolaOs.Apunta("sonido", "libmpg123 no pudo reabrirse tras un salto en la cancion (sin memoria?): esta cancion sigue sin sonido");   // (la 53, S2) antes callaba
         }
         public void Dispose()
         {
+            cerrado = true;
             Suelta();
             GC.SuppressFinalize(this);
         }

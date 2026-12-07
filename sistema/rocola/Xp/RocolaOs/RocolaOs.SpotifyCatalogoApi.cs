@@ -194,8 +194,18 @@ namespace Rocola
             api = estado;
             ApuntaCallado(texto ?? "sin red: Spotify no contesta; no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");   // (el mismo renglon, a lo mas uno cada 10 min)
         }
+        // (la 53, E3) UNA respuesta lenta (nuestro tope de 6 s para lo que alguien espera; el A4 con pausas de memoria de 0,5-1,5 s) no es «sin red»: a la
+        // primera solo se dice que no llego a tiempo y se sirve lo de la memoria; a la 2.a seguida, el freno de siempre (15 s a 5 min). Cualquier otro fallo, como antes.
+        private static int lentosSeguidos;
+        private static bool MarcaSinRedSiToca(Exception ex, bool conTope)
+        {
+            if (conTope && (ex is OperationCanceledException) && Interlocked.Increment(ref lentosSeguidos) < 2) return false;
+            MarcaSinRed();
+            return true;
+        }
         private static void SinRedOk()
         {
+            Volatile.Write(ref lentosSeguidos, 0);
             Volatile.Write(ref cincoSeguidos, 0);
             if (Volatile.Read(ref sinRedHasta) == 0) return;
             Volatile.Write(ref sinRedPaso, 0); Volatile.Write(ref sinRedHasta, 0);
@@ -835,8 +845,9 @@ namespace Rocola
                 }
                 catch (Exception ex)
                 {
-                    Interlocked.Increment(ref fallos); MarcaSinRed();
-                    error = "sin red (" + ex.GetType().Name + ")";
+                    Interlocked.Increment(ref fallos);
+                    bool frenar = MarcaSinRedSiToca(ex, reintenta);   // (la 53, E3) la 1.a respuesta que pasa de nuestro tope de 6 s no apaga Spotify; la 2.a seguida si
+                    error = frenar ? "sin red (" + ex.GetType().Name + ")" : "sin red (sin respuesta a tiempo; no se apaga Spotify por una sola)";
                     ApuntaCallado("la API no contesto: " + error);   // (A3: sin dormir 1 s ni reintentar: el reintento a 1 s es para los 5xx)
                     return null;
                 }
@@ -1007,7 +1018,7 @@ namespace Rocola
                     using (CancellationTokenSource tope = rapido ? new CancellationTokenSource(TopeEsperaMs) : null)   // (A3: lo que alguien espera, 6 s)
                         r = tope != null ? http.Send(q, tope.Token) : http.Send(q);
                 }
-                catch (Exception ex) { MarcaSinRed(); error = "sin red al pedir la llave (" + ex.GetType().Name + ")"; return null; }
+                catch (Exception ex) { bool frenar = MarcaSinRedSiToca(ex, rapido); error = "sin red al pedir la llave (" + (frenar ? ex.GetType().Name : "sin respuesta a tiempo; no se apaga Spotify por una sola") + ")"; return null; }
                 cod = (int)r.StatusCode;
                 if (cod == 200 || modo == 1 || (cod != 400 && cod != 401)) break;
                 r.Dispose();

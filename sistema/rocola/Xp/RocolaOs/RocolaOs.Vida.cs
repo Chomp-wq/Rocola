@@ -222,6 +222,7 @@ namespace Rocola
             sb.Append("programa=").Append(Limpia(VersionRocolaOs.Linea)).Append('\n');
             sb.Append("abierta_s=").Append(((ahora - arranqueMs) / 1000).ToString(CultureInfo.InvariantCulture)).Append('\n');
             r.RocolaOsVidaRenglones(sb);
+            RocolaOsDiagMemoria.Vivo(sb);   // (la 53, Y4) mem_libre_mb, shmem_mb y run_usado_mb
             RocolaOs.RenglonesVivos(sb);
             if (sb.Length > TopeBytes) { sb.Length = TopeBytes; int k = sb.ToString().LastIndexOf('\n'); if (k > 0) sb.Length = k + 1; }
             string ruta = ArchivoVivo;

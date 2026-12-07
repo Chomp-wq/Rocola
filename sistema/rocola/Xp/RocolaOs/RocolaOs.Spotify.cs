@@ -445,6 +445,11 @@ namespace Rocola
         // pedida sonando. (Pruebas: ROCOLA_SPOTIFY_SORDO_MS=sin_sesion,sin_auth,entre_reinicios, en ms.)
         internal static int SordoSinSesionMs = 600000, SordoSinAuthMs = 30000, SordoEntreMs = 600000;
         internal const int SordoPorDia = 6;
+        // (la 53, E2) la PRIMERA espera de una sesion, en un Soloist que aun no tuvo ninguna desde que arranco (prender en frio: en el bar, 2 de 4 encendidos
+        // se quedaron 10 min sin Spotify porque la sesion no entraba y el reinicio solo se pedia a los 600 s; con el reinicio la sesion entro en 1 s): a los 120 s.
+        // Una sesion normal tarda de 1 a 4 s. Los topes de reinicios (uno cada 10 min, 6 al dia, nunca con algo sonando) siguen igual.
+        internal const int SordoPrimeraSesionMs = 120000;
+        private static bool soloistTuvoSesion;
         internal static string ArchivoReinicia { get { return Path.Combine(CarpetaSoloist, "reinicia"); } }
         private static long sinSesionDesdeMs, ultimoAuthPedidoMs, ultimoReiniciaMs;
         private static int reiniciosHoy; private static DateTime reiniciosDia;
@@ -468,6 +473,7 @@ namespace Rocola
                 catch { }
             }
             RocolaOsSpotifyEstado st = Estado;
+            if (st.Ws && st.Sesion) soloistTuvoSesion = true;   // (la 53, E2)
             // (30-11-2026, revision) con la sesion dentro pero 2 pedidas seguidas sin empezar (Soloist trabado): tambien es sordo
             bool noToca = st.Ws && st.Sesion && Volatile.Read(ref NoEmpezoSeguidas) >= NoEmpezoParaSordo;
             Vida(st, ahora);
@@ -477,7 +483,7 @@ namespace Rocola
             if (!st.Ws || (st.Sesion && !noToca && !congelado)) { sinSesionDesdeMs = 0; return; }
             if (!st.Sesion && sinSesionDesdeMs == 0) sinSesionDesdeMs = Math.Max(1, ahora);
             bool sinAuth = authRespondidoGen != wsGen && ahora - st.WsCambioMs > SordoSinAuthMs;
-            bool sinSesion = !st.Sesion && ahora - sinSesionDesdeMs > SordoSinSesionMs;
+            bool sinSesion = !st.Sesion && ahora - sinSesionDesdeMs > (soloistTuvoSesion ? SordoSinSesionMs : Math.Min(SordoPrimeraSesionMs, SordoSinSesionMs));
             // sin respuesta, se le vuelve a preguntar cada 10 s (puede que la primera se perdiera)
             if (authRespondidoGen != wsGen && ahora - st.WsCambioMs > 5000 && ahora - ultimoAuthPedidoMs >= 10000) { ultimoAuthPedidoMs = ahora; Manda(Orden("get_auth_state")); }
             if (!sinAuth && !sinSesion && !noToca && !congeladoFirme) return;
@@ -506,7 +512,7 @@ namespace Rocola
             }
             catch (Exception ex) { UltimoError = "no se pudo pedir el reinicio de Soloist: " + ex.GetType().Name; Apunta(UltimoError); ultimoReiniciaMs = ahora; reiniciaPedido = true; return; }
             reiniciaPedido = true; ultimoReiniciaMs = ahora; reiniciosHoy++; RocolaOsSpotifyDiario.Reinicio();   // (2-12-2026, el diario)
-            sinSesionDesdeMs = 0; Volatile.Write(ref NoEmpezoSeguidas, 0);
+            sinSesionDesdeMs = 0; Volatile.Write(ref NoEmpezoSeguidas, 0); soloistTuvoSesion = false;   // (E2: el Soloist que vuelve a arrancar tampoco ha tenido sesion todavia)
             reiniciaHay = true; Volatile.Write(ref reiniciaMiradoMs, ahora);   // (2-12-2026: PuedePedir ve el archivo al momento; lo de «congelado» sigue hasta que conteste o se reconecte)
             Apunta("SOLOIST VIVO PERO SORDO: " + motivo + "; se pide al vigilante reiniciarlo (archivo reinicia; " + reiniciosHoy.ToString(CultureInfo.InvariantCulture) + " de " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " hoy)");
         }

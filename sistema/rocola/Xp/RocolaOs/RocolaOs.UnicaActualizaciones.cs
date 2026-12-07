@@ -179,7 +179,7 @@ namespace Rocola
                 UnicaTarjeta.Nueva("CUÁNDO SE ACTUALIZA", unicaActColor, 1,
                     UnicaFilas.Interruptor("Actualizarse sola",
                         "Baja el sistema nuevo sola, de fondo. Apagado, sigue mirando pero lo bajas tú.",
-                        () => RocolaOsActualiza.Solo(), v => RocolaOs.PonAjuste(RocolaOsActualiza.ClaveSolo, v ? "1" : "0"),
+                        () => RocolaOsActualiza.Solo(), v => { RocolaOs.PonAjuste(RocolaOsActualiza.ClaveSolo, v ? "1" : "0"); RocolaOsActualiza.SoloOlvida(); },
                         fabrica: UnicaB.Fab(RocolaOsActualiza.ClaveSolo), clave: RocolaOsActualiza.ClaveSolo, nuevo: true),
                     UnicaAviso(() => RocolaOsActualiza.Solo() ? null : "Apagado: la rocola sigue buscando, pero no baja nada sola. Cuando haya algo nuevo, usa «Descargar»."),
                     UnicaFilas.Interruptor("Instalar las actualizaciones de madrugada",

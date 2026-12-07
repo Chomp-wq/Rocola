@@ -102,6 +102,12 @@ namespace Rocola
             Si("la lista trae las bitacoras, las tablas, las marcas y lo del equipo", hay("rocola_os_bitacora.txt") && hay("rocola_os_bitacora.txt.1") && hay("rocola_error.txt") && hay("rocola.txt") && hay("rocola_actualizaciones.txt")
                 && hay("sistema.txt") && hay("rocola-arranque.txt") && hay("rocola-discos.txt") && hay("rocola-vivo.txt") && hay("dmesg.txt") && hay("placas-de-entrada.txt") && hay("aparatos-usb.txt")
                 && hay("sonido-tarjetas.txt") && hay("equipo.txt") && hay("rocola_medida_nueva.txt") && hay("rocola_spotify_dias.txt") && hay("rocola_spotify.txt") && hay("rocola_os.txt"));
+            {   // (la 53, Y4) el equipo.txt dice lo que hace falta para «se congelo todo el dia»
+                string eq = Encoding.UTF8.GetString(lista.Find(i => i.Nombre == "equipo.txt").Genera());
+                Console.WriteLine("  (Y4) equipo.txt:\n" + eq);
+                Si("equipo.txt trae MemAvailable, Shmem, Cached, Dirty y SUnreclaim", eq.Contains("MemAvailable:") && eq.Contains("Shmem:") && eq.Contains("Cached:") && eq.Contains("Dirty:") && eq.Contains("SUnreclaim:"));
+                Si("equipo.txt trae los fallos de pagina, el espacio de /run, los datos y el disco, y los procesos de mas memoria", eq.Contains("vmstat pgmajfault:") && eq.Contains("/run (memoria):") && eq.Contains("los datos:") && eq.Contains("el disco:") && eq.Contains("MB  pid "));
+            }
             Si("de los informes del diagnostico solo el mas nuevo", hay("rocola_diagnostico_2026-12-04_2130.txt") && !hay("rocola_diagnostico_2026-12-01_1000.txt"));
             bool llaveEnLista = false; foreach (RocolaOsGuardaUsb.Item i in lista) if (RocolaOsArchivos.EsLlave(i.Nombre, null) || i.Nombre.IndexOf("soloist", StringComparison.OrdinalIgnoreCase) >= 0 || i.Nombre.IndexOf("buzon", StringComparison.OrdinalIgnoreCase) >= 0 || i.Nombre.IndexOf("genius", StringComparison.OrdinalIgnoreCase) >= 0 || i.Nombre.IndexOf("privado", StringComparison.OrdinalIgnoreCase) >= 0) llaveEnLista = true;
             Si("la lista NO nombra ninguna llave, ni lo de Soloist, ni el buzon (lo 0600 se frena aparte al copiar)", !llaveEnLista);
@@ -115,6 +121,40 @@ namespace Rocola
             Si("Redacta tapa cada aparicion de una llave", tap == 2 && Encoding.UTF8.GetString(r1) == "a [llave] b [llave] c");
             byte[] limpio = Encoding.UTF8.GetBytes("nada que tapar"); byte[] r2 = RocolaOsGuardaUsb.Redacta(limpio, sec, out tap);
             Si("Redacta no toca lo que no tiene llaves", tap == 0 && ReferenceEquals(r2, limpio));
+            // (la 53, Y2) el mismo resultado que el Redacta de antes (una copia entera del texto por aparicion), con y sin llaves, y lo que pide de memoria
+            {
+                Func<byte[], List<string>, KeyValuePair<byte[], int>> viejo = (b0, ss) =>
+                {
+                    int tp = 0; string r = Encoding.UTF8.GetString(b0);
+                    foreach (string sx in ss) { int i = r.IndexOf(sx, StringComparison.Ordinal); while (i >= 0) { r = r.Substring(0, i) + "[llave]" + r.Substring(i + sx.Length); tp++; i = r.IndexOf(sx, i + 7, StringComparison.Ordinal); } }
+                    return new KeyValuePair<byte[], int>(tp == 0 ? b0 : Encoding.UTF8.GetBytes(r), tp);
+                };
+                Random az = new Random(53); bool iguales = true; int casos = 0;
+                for (int k = 0; k < 60; k++)
+                {
+                    StringBuilder sbp = new StringBuilder(); int n = 20 + az.Next(400);
+                    for (int j = 0; j < n; j++)
+                    {
+                        int q = az.Next(8);
+                        sbp.Append(q == 0 ? SGithub : q == 1 ? SBuzon : q == 2 ? "acentos áéíóú ñ " : q == 3 ? SGithub.Substring(0, 5) : q == 4 && k % 3 == 0 ? SMia : "texto " + j + " ");
+                    }
+                    byte[] ent = Encoding.UTF8.GetBytes(sbp.ToString());
+                    int tY1; byte[] nY1 = RocolaOsGuardaUsb.Redacta(ent, sec, out tY1); KeyValuePair<byte[], int> vY1 = viejo(ent, sec);
+                    casos++; if (tY1 != vY1.Value || !nY1.AsSpan().SequenceEqual(vY1.Key)) iguales = false;
+                }
+                Si("Redacta da LOS MISMOS bytes y la misma cuenta que antes en " + casos + " textos al azar (con y sin llaves)", iguales);
+                StringBuilder gb = new StringBuilder(); string filler = new string('x', 90);
+                for (int j = 0; gb.Length < 16 * 1024 * 1024; j++) { gb.Append(filler).Append(j % 200 == 0 ? SGithub : "\n"); }
+                byte[] grandeY = Encoding.UTF8.GetBytes(gb.ToString()); gb = null;
+                long m0 = GC.GetAllocatedBytesForCurrentThread(); System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+                int tg; byte[] rg = RocolaOsGuardaUsb.Redacta(grandeY, sec, out tg); sw.Stop(); long pedida = GC.GetAllocatedBytesForCurrentThread() - m0;
+                Console.WriteLine("  (Y2) 16 MB con " + tg + " llaves: " + sw.ElapsedMilliseconds + " ms, " + (pedida >> 20) + " MB pedidos");
+                Si("Redacta de 16 MB con llaves: una sola pasada (no pide mas de 8 veces el archivo: antes, una copia entera por aparicion)", tg > 0 && pedida < 8L * grandeY.Length);
+                byte[] sinLlave = new byte[16 * 1024 * 1024]; for (int j = 0; j < sinLlave.Length; j++) sinLlave[j] = (byte)('a' + j % 23);
+                m0 = GC.GetAllocatedBytesForCurrentThread(); int t0; byte[] rs = RocolaOsGuardaUsb.Redacta(sinLlave, sec, out t0); pedida = GC.GetAllocatedBytesForCurrentThread() - m0;
+                Console.WriteLine("  (Y2) 16 MB sin llaves: " + (pedida >> 10) + " KB pedidos");
+                Si("Redacta de 16 MB SIN llaves: el mismo arreglo y casi nada de memoria", t0 == 0 && ReferenceEquals(rs, sinLlave) && pedida < (1 << 20));
+            }
 
             // ---- el tipo de sistema de archivos
             Si("TipoDe: FAT32, FAT16, exFAT, NTFS, ext y otro", RocolaOsGuardaUsb.TipoDe(Sector("fat32")) == "vfat" && RocolaOsGuardaUsb.TipoDe(Sector("fat16")) == "vfat" && RocolaOsGuardaUsb.TipoDe(Sector("exfat")) == "exfat"

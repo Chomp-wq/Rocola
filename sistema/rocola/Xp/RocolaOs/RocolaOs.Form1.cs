@@ -26,7 +26,7 @@ namespace Rocola
         // encargar el guardado detras (cuenta para WaitDataWrites: el cierre espera)
         internal static string[] RocolaOsLeeLineas(string ruta) { return LeeLineasSeguro(ruta); }
         internal static void RocolaOsEscribeSeguro(string ruta, string texto) { EscribeSeguro(ruta, texto); }
-        internal void RocolaOsGuardaDetras(Action trabajo) { GuardaDetras(trabajo); }
+        internal void RocolaOsGuardaDetras(Action trabajo) { GuardaDetras(delegate { try { trabajo(); } catch (Exception ex) { RocolaOs.Falla("guardado", "un guardado en segundo plano de Rocola OS", ex); } }); }   // (la 53, Y1) un guardado que falla se apunta; no tumba la rocola
 
         // el dia del negocio de XP (empieza a las 7 AM: BusinessDay)
         internal static DateTime RocolaOsDiaDelNegocio() { return BusinessDay(DateTime.Now); }
