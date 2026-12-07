@@ -865,7 +865,7 @@ namespace Rocola
                     foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
                     {
                         if (RocolaOsPgDescarga.EsTemporal(f.Name)) { try { f.Delete(); } catch { } continue; }
-                        if (f.Length == 0 && f.DirectoryName == carpeta && f.Name.EndsWith(".jpg", StringComparison.Ordinal)) { try { f.Delete(); } catch { } continue; }   // (revision 52, P3: sin fsync, un corte de luz puede dejar una vacia: se rehace)
+                        if (f.DirectoryName == carpeta && f.Name.EndsWith(".jpg", StringComparison.Ordinal) && (f.Length < 4 || !RocolaOsPortadaBytes.ArchivoEsImagen(f.FullName))) { try { f.Delete(); } catch { } continue; }   // (la 53, L2) vacia o sin cabecera de imagen: se rehace   // (revision 52, P3: sin fsync, un corte de luz puede dejar una vacia: se rehace)
                         total += f.Length;
                         if (f.DirectoryName == carpeta && f.Name.EndsWith(".jpg", StringComparison.Ordinal)) nombres.Add(Path.GetFileNameWithoutExtension(f.Name));
                     }
@@ -1025,6 +1025,7 @@ namespace Rocola
                                     while ((n = s.Read(buf, 0, buf.Length)) > 0) { m.Write(buf, 0, n); if (m.Length > 2 * 1024 * 1024) throw new InvalidDataException("portada de mas de 2 MB"); }
                                     b = m.ToArray();
                                 }
+                                if (!RocolaOsPortadaBytes.EsImagen(b, b.Length)) throw new RocolaOsNoEsImagen();   // (la 53, L2) no es una imagen: no se guarda; se vuelve a pedir a los 60 s
                                 RocolaOsPgDescarga.EscribeAtomico(ruta, b);
                                 Interlocked.Add(ref bytesEnDisco, b.Length);
                                 Interlocked.Increment(ref Bajadas);

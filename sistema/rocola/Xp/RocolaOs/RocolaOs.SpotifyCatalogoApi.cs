@@ -360,7 +360,7 @@ namespace Rocola
                 try
                 {
                     CancellationTokenSource cts = new CancellationTokenSource(8000);
-                    HttpRequestMessage m = new HttpRequestMessage(HttpMethod.Head, u);
+                    HttpRequestMessage m = u == api ? new HttpRequestMessage(HttpMethod.Head, u) : RocolaOsPortadaBytes.Pide(HttpMethod.Head, u);   // (la 53, L3) la de las portadas, con HTTP/2
                     Http.SendAsync(m, HttpCompletionOption.ResponseHeadersRead, cts.Token).ContinueWith(t =>
                     {
                         try { if (t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion) t.Result.Dispose(); } catch { }

@@ -1028,6 +1028,21 @@ namespace Rocola
             rocolaOsSpEsperanPortada[ruta] = new List<Album> { a };
             RocolaOsSpotifyCatalogoPortadas.Baja(url, ruta);
         }
+        // (la 53, L4) las que Siguiente dejo sin bajar: ya no se esperan (si el disco vuelve a salir, se piden otra vez solas)
+        internal void RocolaOsSpotifyCatalogoDejoPortadas(List<string> rutas)
+        {
+            if (rocolaOsSpEsperanPortada == null) return;
+            foreach (string r in rutas) rocolaOsSpEsperanPortada.Remove(r);
+        }
+        // (la 53, L4) false solo si el disco es de una pagina de la pared de un artista que NO es la que se mira (y no hay buscador encima): ese no se pide a XP;
+        // al llegar a esa pagina, XP lee las de su pagina (RefreshAlbums). Todo lo demas (buscador, disco abierto, otras vistas), como antes.
+        private bool RocolaOsSpotifyCatalogoSeVe(Album a)
+        {
+            RocolaOsSpotifyPared p = rocolaOsSpPared;
+            if (p == null || searchOpen || currentLetter != RocolaOsSpotifyParedMarca) return true;
+            int i = p.Lista.IndexOf(a);
+            return i < 0 || i / PageSize == page;
+        }
         internal void RocolaOsSpotifyCatalogoLlegoPortada(string ruta, bool bien)
         {
             List<Album> l;
@@ -1041,7 +1056,7 @@ namespace Rocola
                 return;
             }
             foreach (Album a in l) a.CoverPath = ruta;
-            foreach (Album a in l) RequestCover(a, false, true);   // (al decodificarla, XP la pone donde haga falta: ApplyArrivedCover)
+            foreach (Album a in l) if (RocolaOsSpotifyCatalogoSeVe(a)) RequestCover(a, false, true);   // (la 53, L4: solo lo que se ve; lo demas lo lee XP al llegar a su pagina) (al decodificarla, XP la pone donde haga falta: ApplyArrivedCover)
             if (searchOpen) RocolaOsSpotifyCatalogoDatosJunta();
             if (albumView != null && albumView.Visible) albumView.Invalidate();
         }
@@ -1091,13 +1106,14 @@ namespace Rocola
         // (2-12-2026, C3) lo que puede tardar la bajada ENTERA de una portada (cabeceras y cuerpo); ROCOLA_SPOTIFY_PORTADA_TOPE_MS lo acorta en las pruebas
         private static readonly int TopeBajadaMs = TopeDeLaBajada();
         private static int TopeDeLaBajada() { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_PORTADA_TOPE_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 500 ? t : 15000; }
-        private sealed class Pedido { internal string Url, Ruta; internal long Lote, Orden; }
+        internal sealed class Pedido { internal string Url, Ruta; internal long Lote, Orden; }   // (la 53: internal para la prueba --prueba-portada-imagen, que baja sin hilos)
         private static readonly object cerrojo = new object();
         private static readonly List<Pedido> cola = new List<Pedido>();
         private static int hilos;
         private static long lote, orden, ultimoPedidoMs = long.MinValue / 2;
         private static string carpeta;
-        internal static long Bajadas;
+        internal static long Bajadas, Dejadas;
+        private static List<string> soltadas;   // (la 53, L4) las rutas dejadas por Siguiente, para avisar fuera del cerrojo
         // (revision cuota-hilos-y-fallos de paredes-buscador, 2a pasada) LA QUE NO SE BAJO POR LA RED (sin red, el servidor caido: 5xx, 429):
         // antes se quedaba sin portada toda la sesion (el disco ya no la vuelve a pedir: queda esperandola). Ahora, otra vez a los 15 s y, si
         // tampoco, a los 60 s (al servidor de imagenes: no gasta la cuota de la API); despues, ya no. Un 404 o una de mas de 4 MB, no.
@@ -1123,6 +1139,16 @@ namespace Rocola
         // la siguiente: la del ultimo lote y, dentro de el, la primera que se pidio (bajo el cerrojo)
         private static Pedido Siguiente()
         {
+            // (la 53, L4) LO PEDIDO DE LOTES QUE YA PASARON se deja: con mas de 2 lotes mas nuevos esperando, lo viejo ya nadie lo mira (hojeando la pared de un artista
+            // quedaban decenas de bajadas, decodificaciones y miniaturas de paginas que ya se dejaron, delante de la pagina que si se ve). Un reintento (Lote 0) no se deja.
+            // Si el disco vuelve a salir, RocolaOsSpotifyCatalogoPortada la pide otra vez; aqui solo se avisa a la pantalla para que no quede «esperandola» (sin marcar fallo)
+            for (int i = cola.Count - 1; i >= 0; i--)
+                if (cola[i].Lote > 0 && cola[i].Lote < lote - 2)
+                {
+                    (soltadas ?? (soltadas = new List<string>())).Add(cola[i].Ruta);
+                    intentos.Remove(cola[i].Ruta);
+                    cola.RemoveAt(i); Dejadas++;
+                }
             int mejor = -1;
             for (int i = 0; i < cola.Count; i++)
                 if (mejor < 0 || cola[i].Lote > cola[mejor].Lote || (cola[i].Lote == cola[mejor].Lote && cola[i].Orden < cola[mejor].Orden)) mejor = i;
@@ -1146,6 +1172,7 @@ namespace Rocola
                             if (luego[i].Key <= ahora) { Pedido x = luego[i].Value; x.Lote = 0; cola.Add(x); luego.RemoveAt(i); }   // (detras de lo nuevo)
                             else espera = (int)Math.Max(1, Math.Min(espera, luego[i].Key - ahora));
                         p = Siguiente();
+                        if (soltadas != null && soltadas.Count > 0) { SueltaAviso(soltadas); soltadas = null; }
                         if (p != null) break;
                         Monitor.Wait(cerrojo, espera);
                     }
@@ -1153,7 +1180,12 @@ namespace Rocola
                 Baja(p);
             }
         }
-        private static void Baja(Pedido p)
+        // (la 53, L4) a la pantalla: esas ya no se esperan (no es un fallo: no se recuerda en la lista de fallos de 10 min)
+        private static void SueltaAviso(List<string> rutas)
+        {
+            RocolaOs.Encarga("spotify_catalogo:portada_dejada", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsSpotifyCatalogoDejoPortadas(rutas); });
+        }
+        internal static void Baja(Pedido p)
         {
             bool bien = false, otraVez = false;
             try
@@ -1167,7 +1199,7 @@ namespace Rocola
                 // cuerpo (el wifi del bar) dejaba colgado para siempre uno de los 6 hilos (con 6 asi, ninguna portada mas en toda la sesion). Un limite de 15 s para TODA la bajada (la
                 // senal corta tambien la lectura: ReadAsync con ella), y el que se pasa cuenta como fallo de red (otra vez a los 15 y 60 s)
                 using (CancellationTokenSource tope = new CancellationTokenSource(TopeBajadaMs))
-                using (HttpResponseMessage r = RocolaOsSpotifyCatalogoApi.Http.Send(new HttpRequestMessage(HttpMethod.Get, p.Url), HttpCompletionOption.ResponseHeadersRead, tope.Token))   // (30-11-2026, revision) sin leer el cuerpo entero antes del tope
+                using (HttpResponseMessage r = RocolaOsSpotifyCatalogoApi.Http.SendAsync(RocolaOsPortadaBytes.Pide(HttpMethod.Get, p.Url), HttpCompletionOption.ResponseHeadersRead, tope.Token).GetAwaiter().GetResult())   // (la 53, L3: Send sincrono no soporta HTTP/2 y lanza NotSupportedException; este hilo es propio, no del ThreadPool)   // (30-11-2026, revision) sin leer el cuerpo entero antes del tope
                 {
                     RocolaOsSpotifyCatalogoApi.PortadaDe(p.Url);   // (el servidor de las portadas: Calienta abre su conexion al abrir el buscador)
                     if ((int)r.StatusCode == 200)
@@ -1175,7 +1207,7 @@ namespace Rocola
                         long cl = r.Content.Headers.ContentLength ?? 0;
                         if (cl > 4 * 1024 * 1024) throw new InvalidDataException("portada de mas de 4 MB");
                         byte[] b;
-                        using (Stream s = r.Content.ReadAsStream(tope.Token))
+                        using (Stream s = r.Content.ReadAsStreamAsync(tope.Token).GetAwaiter().GetResult())
                         using (tope.Token.Register(delegate { try { s.Dispose(); } catch { } }))   // (por si un Read sincrono no atiende la senal: soltar el flujo lo despierta con una excepcion)
                         using (MemoryStream m = new MemoryStream())
                         {
@@ -1183,6 +1215,8 @@ namespace Rocola
                             while ((n = s.ReadAsync(buf, 0, buf.Length, tope.Token).GetAwaiter().GetResult()) > 0) { m.Write(buf, 0, n); if (m.Length > 4 * 1024 * 1024) throw new InvalidDataException("portada de mas de 4 MB"); }
                             b = m.ToArray();
                         }
+                        // (la 53, L2) una respuesta 200 que no es una imagen no se guarda: sale como fallo y se vuelve a pedir pasados 10 min
+                        if (!RocolaOsPortadaBytes.EsImagen(b, b.Length)) throw new RocolaOsNoEsImagen();
                         // (cada hilo con su archivo de paso: dos pedidos de la misma ruta -un reintento y uno nuevo- no se pisan)
                         string t = p.Ruta + ".t" + Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture);
                         File.WriteAllBytes(t, b);
@@ -1201,7 +1235,7 @@ namespace Rocola
             }
             catch (Exception ex)
             {
-                otraVez = !(ex is InvalidDataException);   // (la de mas de 4 MB, no: es la misma la proxima vez)
+                otraVez = !(ex is InvalidDataException || ex is RocolaOsNoEsImagen);   // (la de mas de 4 MB, no: es la misma la proxima vez)
                 RocolaOsSpotifyCatalogoApi.ApuntaCallado("una portada no se bajo (" + ex.GetType().Name + ")");
             }
             bool reencolada = false;
