@@ -344,7 +344,7 @@ if [[ " $partes " == *" mide "* ]]; then
   si "mide: la bitacora lo apunta" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'medida del convertidor: .*techo_dbtp=-11'"
   si "mide: guardada en rocola_medida_salida.txt (la salida, el techo y el retraso del aparato)" bash -c "grep -qx 'salida=lazo_sal' '$d/rocola_medida_salida.txt' && grep -qx 'techo=-11' '$d/rocola_medida_salida.txt' && grep -qE '^aparato_ms=1[2-9]' '$d/rocola_medida_salida.txt' && grep -q '^| Propuesta: techo_dbtp=-11' '$d/rocola_medida_salida.txt'"
   v=$(sed -n 's/.* retraso-video \([0-9.]*\) s medido.*/\1/p' "$o/ordenes.log")
-  si "mide: el audio-delay de los videos, medido (la tarjeta y el aparato medidos: $v s; el calculado, 0,277)" python3 -c "import sys; sys.exit(0 if 0.24 <= float('${v:-0}') <= 0.31 else 1)"
+  si "mide: el audio-delay de los videos, medido (la tarjeta y el aparato medidos: $v s; el calculado, unos 0,377 con el colchon de 300 ms de la 55)" python3 -c "import sys; sys.exit(0 if 0.34 <= float('${v:-0}') <= 0.41 else 1)"
   si "mide: la tarjeta siguio abierta (una apertura)" bash -c "grep ' mira ' '$o/ordenes.log' | tail -1 | grep -q 'aperturas 1, caidas 0'"
   # la salida verde de la placa: abierta aparte (aqui el lazo, recortando desde -6), con la musica sonando por la salida nueva (la tarjeta con reloj)
   d=$(datos verde 'salida_nueva=1\n')
