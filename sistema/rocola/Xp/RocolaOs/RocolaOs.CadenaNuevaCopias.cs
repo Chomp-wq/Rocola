@@ -208,6 +208,7 @@ namespace Rocola
                     if (completa || cad != cadAntes || (v != version && (!pendientes || ahoraMs - ultimaPublicaMs >= cada)))
                     {
                         version = v; cadAntes = cad; ultimaPublicaMs = ahoraMs;
+                        if (completa) selloRec.Clear();   // (la pasada completa vuelve a mirar todos los archivos)
                         Publica(grupos, cad, archivos, completa);
                     }
                     if (Volatile.Read(ref estado).Pendientes > 0) espera = 2000;   // (alguna por medir: se mira otra vez pronto, pero solo si la medida cambio)
@@ -230,7 +231,35 @@ namespace Rocola
         }
         internal static void TocadaTodo() { Interlocked.Increment(ref VersionCopias); }
         // (para las pruebas) la medida de una ruta: la de la tabla de medidas con su sello, o lo que ponga la prueba
-        internal static Func<string, char, RocolaOsMedidaNueva> ValidaFn = (r, c) => RocolaOsMedidaTabla.Valida(r, c);
+        internal static Func<string, char, RocolaOsMedidaNueva> ValidaFn = (r, c) => ValidaRecordando(r, c);
+        // (la 55, SONIDO5) EL SELLO DEL ARCHIVO RECORDADO unos minutos: Publica miraba el sello (un FileInfo y 1 a 3 llamadas al sistema) de cada cancion de cada grupo cada vez que
+        // se rehacia (en el bar, 45 879 candidatas cada 2 minutos durante los ~12 dias del repaso: unos 9 MB de basura cada vez). Ahora cada ruta se vuelve a mirar a los 10 minutos
+        // (SelloRecordadoMs) o en la siguiente pasada completa; un archivo cambiado se nota hasta ese tiempo despues (el veredicto de una pareja solo cambia si cambia el archivo).
+        // Solo lo toca el hilo de las copias.
+        internal static long SelloRecordadoMs = 600000;
+        private struct SelloRec { internal long L, C, E, Tick; }
+        private static readonly Dictionary<string, SelloRec> selloRec = new Dictionary<string, SelloRec>(StringComparer.Ordinal);
+        internal static RocolaOsMedidaNueva ValidaRecordando(string ruta, char cadena)
+        {
+            RocolaOsMedidaNueva m = RocolaOsMedidaTabla.Busca(ruta, cadena);
+            if (m == null) return null;
+            if (ruta.StartsWith("spotify:", StringComparison.Ordinal)) return m;
+            long ahora = Environment.TickCount64;
+            SelloRec s;
+            bool mirado = false;
+            if (!selloRec.TryGetValue(ruta, out s) || ahora - s.Tick > SelloRecordadoMs) { if (!MiraSello(ruta, ahora, out s)) return null; mirado = true; }
+            if (s.L == m.Largo && s.C == m.Creada && s.E == m.Escrita) return m;
+            // no coincide con lo recordado: puede que el archivo haya cambiado Y se haya vuelto a medir; se mira de verdad (una vez) y se recuerda lo nuevo
+            if (!mirado && MiraSello(ruta, ahora, out s) && s.L == m.Largo && s.C == m.Creada && s.E == m.Escrita) return m;
+            return null;
+        }
+        private static bool MiraSello(string ruta, long ahora, out SelloRec s)
+        {
+            s = default(SelloRec);
+            if (!RocolaOsMedidaTabla.Sello(ruta, out s.L, out s.C, out s.E)) { selloRec.Remove(ruta); return false; }
+            s.Tick = ahora; selloRec[ruta] = s;
+            return true;
+        }
 
         internal static Rec Lee(Pista p, long lg, long cr, long es)
         {
