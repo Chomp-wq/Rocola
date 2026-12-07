@@ -311,20 +311,22 @@ namespace Rocola
         private Rectangle rocolaOsCargandoAnilloHecho = Rectangle.Empty;   // donde se pinto el anillo la ultima vez
         internal static long RocolaOsCargandoRecuadros;   // (las pruebas y la medida) cuantas veces la franja se repinto solo por el anillo
         // g982 (FranjaLigeraGpu.cs, ZonaFranja): lo que hay que repintar de la franja (en coordenadas de la rocola; vacio = entera). Lo unico que cambia: si solo giro
-        // el anillo y nada mas (ni el reloj ni la barra), su recuadro (el de antes y el de ahora) en vez de la franja entera. Todo lo demas, lo de la 52 tal cual: si
-        // «Cargando» salio o se fue, o giro en el mismo cuadro en que cambio el reloj o la barra, se repinta lo que repintaba la 52 (la franja entera, o solo el
-        // recuadro del reloj o de la barra: entonces el anillo no se pinta, o se queda pintado o en su giro de antes, hasta la siguiente vez que se rehace: un descuido
-        // de la 52 que se deja como esta para no cambiar nada de lo que se ve; ver el informe de la 53, S)
+        // el anillo y nada mas (ni el reloj ni la barra), su recuadro (el de antes y el de ahora) en vez de la franja entera. (El encargo S dejaba como en la 52 el
+        // caso de «Cargando» que sale o se va, o gira, en el mismo cuadro en que cambia el reloj o la barra: solo se repintaba el recuadro del reloj o de la barra.)
+        // (la 53, al juntar) EL DESCUIDO DE LA 52, ARREGLADO: «Cargando» se va con el primer sonido, justo cuando el reloj cambia («0:02 / 0:00» pasa a
+        // «0:02 / 0:33»): con solo el recuadro del reloj, el anillo y su texto se quedaban pintados con la cancion ya sonando (la escena `spcargando` de
+        // catalogo lo atrapo dos veces de dos con todo junto). Ahora si sale o se va, la franja ENTERA; y si gira cuando tambien cambia el reloj o la barra,
+        // los dos recuadros. Lo que se ve es lo que la maqueta aprobada dice (el anillo se va con el primer sonido); nada mas cambia.
         private Rectangle RocolaOsCargandoZona(Rectangle z)
         {
-            if (rocolaOsCargandoEntera) { rocolaOsCargandoEntera = false; rocolaOsCargandoSoloGiro = false; return z; }
+            if (rocolaOsCargandoEntera) { rocolaOsCargandoEntera = false; rocolaOsCargandoSoloGiro = false; return Rectangle.Empty; }
             if (!rocolaOsCargandoSoloGiro) return z;
             rocolaOsCargandoSoloGiro = false;
-            if (!z.IsEmpty) return z;
             if (!RocolaOs.Activo || lblNow == null || rocolaOsCargandoAnilloHecho.IsEmpty || !RocolaOsCargandoSale) return Rectangle.Empty;
             float x, cy, limite; int px;
             RocolaOsCargandoFranjaSitio(out x, out cy, out px, out limite);
             Rectangle r = Rectangle.Union(rocolaOsCargandoAnilloHecho, RocolaOsCargandoAnillo(x, cy, px));
+            if (!z.IsEmpty) return Rectangle.Union(z, r);
             RocolaOsCargandoRecuadros++;
             return r;
         }
