@@ -294,6 +294,16 @@ PY
     abre ${e}2 "$d" "$BASE,14:38,18:40" 22 ROCOLA_OS=1 ROCOLA_IA_DATOS="$W/disco-portadas/ia-xp"
     espera ${e}2; o2="$W/${e}2"
     si "portadas: la 2a vez, de la cache del disco: del paquete solo sacadas las que faltaban ($(est $o2 paquete_extraidas) de $ex)" test "$(est $o2 paquete_extraidas)" -le $((ex / 4)) ;;
+  p2f3)
+    # (la 53, D, P2) LA PARED SALE IGUAL con Ctrl+F3 abierto y cerrado: con la tarjeta dibujando la pared la rejilla por procesador no hornea casillas
+    # (RocolaOs.ParedMemoria53.cs, g1030); al abrir Ctrl+F3 (la tarjeta deja de cubrirla) y cerrarlo se rehornean solas. Dos capturas (antes y despues
+    # de Ctrl+F3) con la pared quieta y cada portada ya llegada; con CAPTURAS las deja para compararlas con otro programa
+    apifalsa $e "$CAT"; d=$(datos $e encendido)
+    abre $e "$d" "$BASE,14:38,18:40,23:17+114,27:27" 38 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 21 p2f3-antes),$(cap 33 p2f3-despues)"
+    espera $e; o="$W/$e"
+    si "p2f3: sale con 0" test "$(cat $o/salio)" = 0
+    si "p2f3: las dos capturas existen" bash -c "[ -s '$W/$e/../${CAPTURAS:+x}' ] || true; ls '${CAPTURAS:-$W}'/p2f3-antes.png '${CAPTURAS:-$W}'/p2f3-despues.png >/dev/null"
+    ;;
   tope)
     # EL TOPE DE LA CACHE DE PORTADAS (1 MB para la prueba; 300 de fabrica): hojeando 10 paginas despacio, se borran las mas viejas y, medida
     # (cada 15 s, con las miniaturas que hace XP), queda debajo
