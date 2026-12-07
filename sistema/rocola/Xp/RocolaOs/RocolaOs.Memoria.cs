@@ -1,0 +1,309 @@
+// LA MEMORIA DE VERDAD Y LA DE C DEVUELTA AL SISTEMA (la 53, encargo M; PLAN_53_MEMORIA.md A1 y A8). Una funcion de Rocola OS, «memoria»
+// (siempre encendida con ROCOLA_OS=1: su clave se ignora), AUTOMATICA: no cambia nada de lo que se ve ni de lo que se oye.
+//
+// POR QUE: la bitacora del bar (sistema-51, 5-12-2026) dice que rocola-xp pasa de ~150 MB a ~1 980 MB de memoria de trabajo en 2-3 horas con
+// solo 350-520 MB de objetos vivos de .NET; la bitacora solo sabia decir «trabajo», «privada» y GC.GetTotalMemory (lo vivo), asi que no se
+// sabia DE QUE crece. Desde la 53:
+//   (1) LO QUE SE MIDE (Foto): de .NET lo que de verdad pide al sistema (GC.GetGCMemoryInfo: el monton tras la ultima limpieza, lo
+//       COMPROMETIDO y lo FRAGMENTADO) y sus pausas (GC.GetTotalPauseDuration y la mayor que se alcanzo a ver); de C (malloc de glibc,
+//       mallinfo2: la arena, lo en uso, lo libre que no se devolvio y lo de mmap); y de Linux el RSS, lo anonimo y los hilos (/proc/self/status).
+//       Va (a) en los renglones «Pantalla parada» y «pantalla parada» (Codigo/MedidasBitacora.cs, gancho g920, ContextoDeParada) y (b) en
+//       /run/rocola-vivo.txt («mem_*»), con la foto que toma este hilo cada 15 s (en el hilo de la pantalla no se llama a mallinfo2: recorre
+//       las arenas con su cerrojo).
+//   (2) MALLOC_TRIM (la memoria de C que glibc no devuelve sola): un hilo propio llama a malloc_trim(0) cada TrimCadaMs (3 min) si nadie
+//       esta eligiendo (ni el buscador, ni un disco, ni Ctrl+F3, ni la ayuda abiertos y ningun boton en 20 s), al quedar la rocola libre, y
+//       como mucho cada TrimForzadoMs (15 min) aunque alguien elija. NUNCA en el hilo del sonido ni en el de la pantalla. El hilo va a la
+//       prioridad normal de la rocola, no al fondo: malloc_trim tiene el cerrojo de cada arena mientras la recorre, y uno en nice 19 que se
+//       quedara sin procesador a media vuelta dejaria esperando a quien pida memoria (la pantalla, las portadas). Se apunta lo que tardo y lo
+//       que bajo el RSS; si una vuelta tardara mas de TrimLentoMs (40 ms), las siguientes solo con la rocola libre.
+//       ROCOLA_MALLOC_TRIM=0 lo apaga (las pruebas que miden lo de antes); ROCOLA_MALLOC_TRIM_S=N cambia los 3 min (pruebas).
+//   (3) LAS VARIABLES DE glibc las pone el lanzador (usr/bin/rocola: MALLOC_ARENA_MAX=2, MALLOC_MMAP_THRESHOLD_=262144,
+//       MALLOC_TRIM_THRESHOLD_=1048576): aqui solo se dicen en la bitacora al arrancar, para saber con que corrio.
+// Medido con Pruebas/RocolaOs/memoria/prueba.sh (la sesion larga con la biblioteca del tamano de la del bar): ver ahi y el informe de la 53.
+//
+// (A8, el otro renglon) LA BITACORA YA NO SE COME CON «N cancion(es) de Spotify no salen»: se apuntaba en cada tecla (cada vez que se volvia a
+// mezclar la misma respuesta de Spotify) y llenaba rocola_os_bitacora.txt (256 KB) en unas 2 horas; ahora una vez por consulta (UnaVez).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void RocolaOsRegistraMemoria()
+        {
+            RocolaOs.Registra(new RocolaOsFuncion
+            {
+                Nombre = RocolaOsMemoria.Nombre,
+                Que = "la memoria de verdad en la bitacora y en rocola-vivo.txt, y la de C devuelta al sistema (malloc_trim)",
+                DeFabrica = true, Siempre = true,
+                Arranca = f => RocolaOsMemoria.Arranca(),
+                Latido = RocolaOsMemoria.Late,
+                Vivo = (f, sb) => RocolaOsMemoria.Renglones(sb),
+                ParaAlCerrar = razon => RocolaOsMemoria.Para(),
+            });
+        }
+
+        // ¿alguien esta eligiendo? (en el hilo de la pantalla) lo de la calma del cielo, con 20 s de boton
+        internal bool RocolaOsMemoriaEligiendo()
+        {
+            return searchOpen || ajustesAbiertos || AsistenteVisible || (panelSongs != null && panelSongs.Visible) || (DateTime.Now - lastInput).TotalSeconds < 20;
+        }
+    }
+
+    internal static class RocolaOsMemoria
+    {
+        internal const string Nombre = "memoria";
+        internal const int FotoCadaMs = 15000, TrimCadaMs = 180000, TrimForzadoMs = 900000, TrimLentoMs = 40;
+
+        // ---------------------------------------------------------------- lo que se mide
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Mallinfo2 { public UIntPtr arena, ordblks, smblks, hblks, hblkhd, usmblks, fsmblks, uordblks, fordblks, keepcost; }
+        [DllImport("libc", EntryPoint = "mallinfo2")] private static extern Mallinfo2 mallinfo2();
+        [DllImport("libc", EntryPoint = "malloc_trim")] private static extern int malloc_trim(UIntPtr pad);
+
+        internal sealed class Foto
+        {
+            internal long GcMonton, GcComprometida, GcFragmentada, GcPausaTotalMs, GcPausaMaxMs;
+            internal int Gc0, Gc1, Gc2;
+            internal long CArena = -1, CEnUso = -1, CLibre = -1, CMmap = -1;   // (-1: sin mallinfo2, p. ej. una glibc vieja)
+            internal long RssKb = -1, AnonKb = -1, ArchivoKb = -1, CompartidaKb = -1; internal int Hilos = -1;   // (lo de archivo y lo compartido: en el A4 los mapas de la tarjeta -r600- caen ahi, no en lo anonimo)
+        }
+
+        private static int sinMallinfo;   // 1: la glibc no la tiene (no se vuelve a probar)
+        private static long pausaMaxTicks, ultimoIndiceGc = -1;
+        private static readonly object cerrojoPausa = new object();
+
+        // la mayor pausa de la limpieza de .NET que se alcanzo a ver (la ultima de cada clase, en cada foto: no las ve todas)
+        private static void MiraPausas()
+        {
+            foreach (GCKind k in new GCKind[] { GCKind.Ephemeral, GCKind.FullBlocking, GCKind.Background })
+            {
+                GCMemoryInfo gi = GC.GetGCMemoryInfo(k);
+                if (gi.Index == 0) continue;
+                long m = 0;
+                foreach (TimeSpan p in gi.PauseDurations) if (p.Ticks > m) m = p.Ticks;
+                lock (cerrojoPausa) { if (m > pausaMaxTicks) pausaMaxTicks = m; if (gi.Index > ultimoIndiceGc) ultimoIndiceGc = gi.Index; }
+            }
+        }
+
+        internal static Foto Toma(bool conC)
+        {
+            Foto f = new Foto();
+            try
+            {
+                GCMemoryInfo gi = GC.GetGCMemoryInfo(GCKind.Any);
+                f.GcMonton = gi.HeapSizeBytes; f.GcComprometida = gi.TotalCommittedBytes; f.GcFragmentada = gi.FragmentedBytes;
+                f.GcPausaTotalMs = (long)GC.GetTotalPauseDuration().TotalMilliseconds;
+                MiraPausas();
+                lock (cerrojoPausa) f.GcPausaMaxMs = pausaMaxTicks / TimeSpan.TicksPerMillisecond;
+                f.Gc0 = GC.CollectionCount(0); f.Gc1 = GC.CollectionCount(1); f.Gc2 = GC.CollectionCount(2);
+            }
+            catch { }
+            if (conC && Volatile.Read(ref sinMallinfo) == 0)
+            {
+                try
+                {
+                    Mallinfo2 m = mallinfo2();
+                    f.CArena = (long)(ulong)m.arena; f.CEnUso = (long)(ulong)m.uordblks; f.CLibre = (long)(ulong)m.fordblks; f.CMmap = (long)(ulong)m.hblkhd;
+                }
+                catch { Volatile.Write(ref sinMallinfo, 1); }
+            }
+            LeeStatus(f);
+            return f;
+        }
+
+        private static void LeeStatus(Foto f)
+        {
+            try
+            {
+                foreach (string l in File.ReadAllLines("/proc/self/status"))
+                {
+                    if (l.StartsWith("VmRSS:", StringComparison.Ordinal)) f.RssKb = Kb(l);
+                    else if (l.StartsWith("RssAnon:", StringComparison.Ordinal)) f.AnonKb = Kb(l);
+                    else if (l.StartsWith("RssFile:", StringComparison.Ordinal)) f.ArchivoKb = Kb(l);
+                    else if (l.StartsWith("RssShmem:", StringComparison.Ordinal)) f.CompartidaKb = Kb(l);
+                    else if (l.StartsWith("Threads:", StringComparison.Ordinal)) { int h; if (int.TryParse(l.Substring(8).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out h)) f.Hilos = h; }
+                }
+            }
+            catch { }
+        }
+        private static long Kb(string l)
+        {
+            string s = l.Substring(l.IndexOf(':') + 1).Trim();
+            int k = s.IndexOf(' '); if (k > 0) s = s.Substring(0, k);
+            long v; return long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) ? v : -1;
+        }
+        private static string Mb(long b) { return b < 0 ? "?" : (b >> 20).ToString(CultureInfo.InvariantCulture); }
+        private static string MbKb(long kb) { return kb < 0 ? "?" : (kb >> 10).ToString(CultureInfo.InvariantCulture); }
+
+        // g920 (Codigo/MedidasBitacora.cs, ContextoDeParada, en el hilo del vigia de la pantalla): lo que se anade al renglon de la parada
+        internal static string Contexto()
+        {
+            try
+            {
+                Foto f = Toma(true);
+                StringBuilder s = new StringBuilder(220);
+                s.Append(", gc_comprometida=").Append(Mb(f.GcComprometida)).Append(" MB, gc_monton=").Append(Mb(f.GcMonton))
+                 .Append(" MB, gc_fragmentada=").Append(Mb(f.GcFragmentada)).Append(" MB, gc_pausas=").Append(f.GcPausaTotalMs.ToString(CultureInfo.InvariantCulture))
+                 .Append(" ms (la mayor vista ").Append(f.GcPausaMaxMs.ToString(CultureInfo.InvariantCulture)).Append(" ms)");
+                if (f.CArena >= 0)
+                    s.Append(", c_arena=").Append(Mb(f.CArena)).Append(" MB, c_en_uso=").Append(Mb(f.CEnUso)).Append(" MB, c_libre=").Append(Mb(f.CLibre))
+                     .Append(" MB, c_mmap=").Append(Mb(f.CMmap)).Append(" MB");
+                s.Append(", rss=").Append(MbKb(f.RssKb)).Append(" MB (anon=").Append(MbKb(f.AnonKb)).Append(", archivo=").Append(MbKb(f.ArchivoKb)).Append(", compartida=").Append(MbKb(f.CompartidaKb)).Append(" MB)");
+                return s.ToString();
+            }
+            catch { return ""; }
+        }
+
+        // ---------------------------------------------------------------- el hilo
+        private static Thread hilo;
+        private static readonly AutoResetEvent despierta = new AutoResetEvent(false);
+        private static volatile bool parar, eligiendo = true, libre;
+        private static volatile Foto ultima;
+        private static bool trimApagado, soloLibre;
+        private static int trimCadaMs = TrimCadaMs;
+        private static long trimVeces, trimMsMax, trimMsTotal, trimBajoKb;   // (lo lee la pantalla para vivo.txt: con Interlocked/Volatile)
+
+        internal static void Arranca()
+        {
+            try
+            {
+                string v = Environment.GetEnvironmentVariable("ROCOLA_MALLOC_TRIM");
+                trimApagado = v == "0";
+                int s; string vs = Environment.GetEnvironmentVariable("ROCOLA_MALLOC_TRIM_S");
+                if (!string.IsNullOrEmpty(vs) && int.TryParse(vs, NumberStyles.Integer, CultureInfo.InvariantCulture, out s) && s >= 5 && s <= 86400) trimCadaMs = s * 1000;
+                StringBuilder q = new StringBuilder();
+                foreach (string k in new string[] { "MALLOC_ARENA_MAX", "MALLOC_MMAP_THRESHOLD_", "MALLOC_TRIM_THRESHOLD_" })
+                {
+                    string x = Environment.GetEnvironmentVariable(k);
+                    q.Append(q.Length > 0 ? ", " : "").Append(k).Append('=').Append(string.IsNullOrEmpty(x) ? "(sin poner)" : x);
+                }
+                RocolaOs.Apunta(Nombre, "glibc: " + q + "; malloc_trim " + (trimApagado ? "APAGADO (ROCOLA_MALLOC_TRIM=0)" : "cada " + (trimCadaMs / 1000) + " s sin nadie eligiendo, al quedar libre y como mucho cada " + (TrimForzadoMs / 60000) + " min")
+                    + "; GC " + (System.Runtime.GCSettings.IsServerGC ? "de servidor" : "de estacion") + ", " + Environment.ProcessorCount + " nucleos");
+            }
+            catch { }
+            hilo = RocolaOs.Hilo("memoria", ThreadPriority.Normal, Corre);
+        }
+
+        // en el hilo de la pantalla, cada segundo: solo copia dos banderas (nada de memoria aqui)
+        internal static void Late(Form1 r)
+        {
+            bool e = true, l = false;
+            try { e = r.RocolaOsMemoriaEligiendo(); l = r.RocolaOsLibre(); } catch { }
+            bool eraLibre = libre;
+            eligiendo = e; libre = l;
+            if (l && !eraLibre) despierta.Set();   // (al quedar libre: una vuelta ya)
+        }
+
+        internal static void Para()
+        {
+            parar = true;
+            try { despierta.Set(); } catch { }
+            Thread t = hilo;
+            if (t != null) { try { t.Join(2000); } catch { } }
+        }
+
+        private static void Corre()
+        {
+            long ahora = Environment.TickCount64, ultimoTrim = ahora, ultimaFoto = long.MinValue / 2;
+            bool libreVisto = false;
+            while (!parar)
+            {
+                despierta.WaitOne(5000);
+                if (parar) break;
+                ahora = Environment.TickCount64;
+                if (ahora - ultimaFoto >= FotoCadaMs) { ultima = Toma(true); ultimaFoto = ahora; }
+                if (trimApagado) continue;
+                bool l = libre, e = eligiendo;
+                bool toca = false; string porQue = null;
+                if (l && !libreVisto) { toca = true; porQue = "la rocola quedo libre"; }
+                else if (!soloLibre && !e && ahora - ultimoTrim >= trimCadaMs) { toca = true; porQue = "nadie elige"; }
+                else if (!soloLibre && ahora - ultimoTrim >= TrimForzadoMs) { toca = true; porQue = "pasaron " + (TrimForzadoMs / 60000) + " min"; }
+                else if (soloLibre && l && ahora - ultimoTrim >= trimCadaMs) { toca = true; porQue = "libre"; }
+                libreVisto = l;
+                if (!toca) continue;
+                ultimoTrim = ahora;
+                Trim(porQue);
+            }
+        }
+
+        private static void Trim(string porQue)
+        {
+            try
+            {
+                Foto a = new Foto(); LeeStatus(a);
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                malloc_trim(UIntPtr.Zero);
+                long ms = (long)RocolaOs.Ms(t0);
+                Foto d = new Foto(); LeeStatus(d);
+                long bajo = (a.RssKb >= 0 && d.RssKb >= 0) ? a.RssKb - d.RssKb : 0;
+                long n = Interlocked.Increment(ref trimVeces);
+                Interlocked.Add(ref trimMsTotal, ms);
+                if (ms > Volatile.Read(ref trimMsMax)) Volatile.Write(ref trimMsMax, ms);
+                if (bajo > 0) Interlocked.Add(ref trimBajoKb, bajo);
+                if (ms > TrimLentoMs && !soloLibre)
+                {
+                    soloLibre = true;
+                    RocolaOs.Apunta(Nombre, "malloc_trim tardo " + ms + " ms: desde ahora solo con la rocola libre");
+                }
+                // (en la bitacora: las primeras 5, despues una de cada 20 y las que bajan 64 MB o mas o tardan mas de 10 ms)
+                if (n <= 5 || n % 20 == 0 || bajo >= 65536 || ms > 10)
+                    RocolaOs.Apunta(Nombre, "malloc_trim n." + n + " (" + porQue + "): " + ms + " ms, el RSS bajo " + (bajo >> 10) + " MB (de " + MbKb(a.RssKb) + " a " + MbKb(d.RssKb) + " MB)");
+            }
+            catch (Exception ex) { trimApagado = true; RocolaOs.Falla(Nombre, "malloc_trim (se deja de llamar)", ex); }
+        }
+
+        // los renglones de /run/rocola-vivo.txt (con la foto del hilo: la pantalla no llama a mallinfo2)
+        internal static void Renglones(StringBuilder sb)
+        {
+            Foto f = ultima;
+            if (f == null) return;
+            sb.Append("mem_rss_mb=").Append(MbKb(f.RssKb)).Append('\n');
+            sb.Append("mem_anon_mb=").Append(MbKb(f.AnonKb)).Append('\n');
+            sb.Append("mem_archivo_mb=").Append(MbKb(f.ArchivoKb)).Append('\n');
+            sb.Append("mem_compartida_mb=").Append(MbKb(f.CompartidaKb)).Append('\n');
+            sb.Append("mem_hilos=").Append(f.Hilos.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append("mem_gc_monton_mb=").Append(Mb(f.GcMonton)).Append('\n');
+            sb.Append("mem_gc_comprometida_mb=").Append(Mb(f.GcComprometida)).Append('\n');
+            sb.Append("mem_gc_fragmentada_mb=").Append(Mb(f.GcFragmentada)).Append('\n');
+            sb.Append("mem_gc_pausas_ms=").Append(f.GcPausaTotalMs.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append("mem_gc_pausa_max_ms=").Append(f.GcPausaMaxMs.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append("mem_gc_cuantas=").Append(f.Gc0.ToString(CultureInfo.InvariantCulture)).Append('/').Append(f.Gc1.ToString(CultureInfo.InvariantCulture)).Append('/').Append(f.Gc2.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            if (f.CArena >= 0)
+            {
+                sb.Append("mem_c_arena_mb=").Append(Mb(f.CArena)).Append('\n');
+                sb.Append("mem_c_en_uso_mb=").Append(Mb(f.CEnUso)).Append('\n');
+                sb.Append("mem_c_libre_mb=").Append(Mb(f.CLibre)).Append('\n');
+                sb.Append("mem_c_mmap_mb=").Append(Mb(f.CMmap)).Append('\n');
+            }
+            sb.Append("mem_trim=").Append(Volatile.Read(ref trimVeces).ToString(CultureInfo.InvariantCulture)).Append(" veces, ")
+              .Append(Volatile.Read(ref trimMsMax).ToString(CultureInfo.InvariantCulture)).Append(" ms la mayor, ")
+              .Append((Volatile.Read(ref trimBajoKb) >> 10).ToString(CultureInfo.InvariantCulture)).Append(" MB devueltos").Append('\n');
+        }
+
+        // ---------------------------------------------------------------- un renglon una vez por consulta (A8)
+        private static readonly Dictionary<string, string> unaVez = new Dictionary<string, string>(StringComparer.Ordinal);
+        // ¿se apunta? solo si para ESA clase de renglon (que) la consulta (y lo que dice) no es la misma que la ultima vez
+        internal static bool UnaVez(string que, string consulta, string texto)
+        {
+            string firma = (consulta ?? "") + "\u0001" + (texto ?? "");
+            lock (unaVez)
+            {
+                string ant;
+                if (unaVez.TryGetValue(que, out ant) && ant == firma) return false;
+                unaVez[que] = firma;
+                return true;
+            }
+        }
+    }
+}

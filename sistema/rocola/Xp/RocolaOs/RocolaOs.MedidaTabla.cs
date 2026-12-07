@@ -393,7 +393,9 @@ namespace Rocola
         private static void ClaveSuelta(string clave) { lock (clavesEnCurso) clavesEnCurso.Remove(clave); }
         // (2-12-2026, F5) las fichas con un aviso menor (mono en estereo, retumbe bajo 20 Hz, enfasis): contadas, y un renglon resumen cada 500 o cada hora
         internal static long FichasMono, FichasRetumbe, FichasEnfasis;
-        private static int resumenN, resumenMono, resumenRetumbe, resumenEnfasis; private static long resumenMs = Environment.TickCount64;
+        internal const int FichasSueltas = 20;   // (la 53, A8) las danadas y los falsos de fondo que van uno por uno en cada sesion
+        private static int fichasSueltas;
+        private static int resumenN, resumenMono, resumenRetumbe, resumenEnfasis, resumenDanadas, resumenFalsos; private static long resumenMs = Environment.TickCount64;
         private static readonly object cerrojoResumen = new object();
         private static void ResumenFichas(RocolaOsFicha f)
         {
@@ -404,11 +406,12 @@ namespace Rocola
             lock (cerrojoResumen)
             {
                 resumenN++; if (f.Mono) resumenMono++; if (f.Subsonico) resumenRetumbe++; if (f.Enfasis == 1) resumenEnfasis++;
+                if (f.Danada) resumenDanadas++; if (f.Falso) resumenFalsos++;
                 long ahora = Environment.TickCount64;
                 if (resumenN >= 500 || ahora - resumenMs >= 3600000)
                 {
-                    texto = resumenN + " fichas con un aviso menor desde el ultimo resumen (mono en estereo " + resumenMono + ", retumbe bajo 20 Hz " + resumenRetumbe + ", con enfasis " + resumenEnfasis + "); la hoja «La biblioteca» las cuenta todas";
-                    resumenN = resumenMono = resumenRetumbe = resumenEnfasis = 0; resumenMs = ahora;
+                    texto = resumenN + " fichas con un aviso desde el ultimo resumen (danadas " + resumenDanadas + ", falsos de mas calidad " + resumenFalsos + ", mono en estereo " + resumenMono + ", retumbe bajo 20 Hz " + resumenRetumbe + ", con enfasis " + resumenEnfasis + "); la hoja «La biblioteca» y rocola_ficha.txt las tienen todas";
+                    resumenN = resumenMono = resumenRetumbe = resumenEnfasis = resumenDanadas = resumenFalsos = 0; resumenMs = ahora;
                 }
             }
             if (texto != null) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, texto);
@@ -465,9 +468,13 @@ namespace Rocola
                         // (2-12-2026, F5) UN RENGLON POR CANCION solo para lo que el dueno puede actuar (una danada, un falso 320); el mono, el retumbe
                         // y el enfasis (el 10 al 30 % de una biblioteca vieja) se cuentan y van en un renglon resumen cada 500 o cada hora: con un
                         // renglon por cancion la bitacora (256 KB) se llenaba en el primer repaso y se BORRABA ENTERA, con el arranque y los fallos.
-                        if (ficha.Danada || ficha.Falso)
+                        // (la 53, A8) las danadas y los falsos tambien se comian la bitacora: en el bar (5-12-2026) 338 de 649 renglones eran
+                        // «ficha de …» con «tramos rotos» o «pre-eco» (las MP3 viejas casi todas lo traen) y solo cubria 2 horas. Ahora van uno
+                        // por uno solo los de la cola (lo que alguien pidio) y los FichasSueltas primeros de la sesion; los demas, contados en el
+                        // renglon resumen. La lista entera sigue en rocola_ficha.txt y en «La biblioteca» de Ctrl+F3 -> Sonido.
+                        if ((ficha.Danada || ficha.Falso) && (deLaCola || Interlocked.Increment(ref fichasSueltas) <= FichasSueltas))
                             RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "ficha de " + Path.GetFileName(p.Ruta) + ": " + ficha.Resumen());
-                        else if (ficha.Mono || ficha.Subsonico || ficha.Enfasis == 1)
+                        else if (ficha.Danada || ficha.Falso || ficha.Mono || ficha.Subsonico || ficha.Enfasis == 1)
                             ResumenFichas(ficha);
                     }
                     RocolaOsMedidaTabla.Pon(m);

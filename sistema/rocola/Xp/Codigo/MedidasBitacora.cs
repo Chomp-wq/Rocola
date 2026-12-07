@@ -173,7 +173,7 @@ namespace Rocola
                 try
                 {
                     System.Diagnostics.Process yo = System.Diagnostics.Process.GetCurrentProcess();
-                    try { mem = "; trabajo=" + (yo.WorkingSet64 >> 20) + " MB, privada=" + (yo.PrivateMemorySize64 >> 20) + " MB, monton_gestionado=" + (GC.GetTotalMemory(false) >> 20) + " MB, hilos=" + yo.Threads.Count; }
+                    try { mem = "; trabajo=" + (yo.WorkingSet64 >> 20) + " MB, privada=" + (yo.PrivateMemorySize64 >> 20) + " MB, monton_gestionado=" + (GC.GetTotalMemory(false) >> 20) + " MB, hilos=" + yo.Threads.Count + RocolaOsMemoria.Contexto(); }   // ROCOLA OS g920: (XP) try { mem = "; trabajo=" + (yo.WorkingSet64 >> 20) + " MB, privada=" + (yo.PrivateMemorySize64 >> 20) + " MB, monton_gestionado=" + (GC.GetTotalMemory(false) >> 20) + " MB, hilos=" + yo.Threads.Count; } — la memoria de verdad: lo comprometido y lo fragmentado de .NET, sus pausas, lo de C (mallinfo2) y el RSS (RocolaOs/RocolaOs.Memoria.cs)
                     finally { yo.Dispose(); }
                 }
                 catch { }
