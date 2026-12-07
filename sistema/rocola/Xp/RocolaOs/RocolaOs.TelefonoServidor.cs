@@ -10,7 +10,7 @@
 //   - A lo mas 8 conexiones a la vez, 5 s para mandar la peticion, cuerpos de hasta 4 KB, nada se guarda en cache.
 //   RUTAS:  GET /e/<provisional>/  la pagina de enlazar;  POST /e/<provisional>/enlaza?nombre=  enlaza (consume la provisional) y da la llave definitiva
 //           GET /t/<llave>/ la pagina;  manifest.webmanifest, icono-192.png, icono-512.png;  GET api/estado;  POST api/spotify?on=, api/volumen?pct=|paso=, api/mudo?on=,
-//           api/noche?on=&desde=&pct=, api/noche/probar, api/reabrir?confirmo=1, api/bitacora/preparar, api/diagnostico/pedir|cancelar;  GET descarga/bitacora.zip, descarga/diagnostico.txt
+//           api/noche?on=&desde=&pct=, api/noche/probar, api/reabrir?confirmo=1, api/sistema/mirar|bajar|detener, api/sistema/reiniciar?confirmo=1 (7-12-2026), api/bitacora/preparar, api/diagnostico/pedir|cancelar;  GET descarga/bitacora.zip, descarga/diagnostico.txt
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -55,9 +55,21 @@ namespace Rocola
             string fase = RocolaOsActualiza.Fase(e);
             string resumen = fase == "al_dia" ? "Todo al día" + (corre != null ? " · sistema " + corre : "") : que;
             bool baja = RocolaOsActualiza.Descargando;
+            // (7-12-2026, peticion del dueno: «una actualizacion rapida de rocola en el celular, que me permita forzar una actualizacion») los mismos botones y
+            // las mismas reglas que Ctrl+F3 -> Actualizar: «Buscar ahora», «Descargar», «Detener» y, con el sistema listo, «Reiniciar ahora» (por la via que
+            // conserva creditos, cola y lo que suena)
+            string motivoAct = RocolaOsActualiza.NoSePuedeCache();
+            bool ocupadoAct = RocolaOsActualiza.Ocupado, listaAct = fase == "lista";
+            bool hayNuevaAct = fase == "hay_nueva" || fase == "detenido" || fase == "espera";
+            string noReinicia = RocolaOsActualiza.NoPuedeReiniciar();
             b.Append("\"sistema\":{\"resumen\":").Append(RocolaOsTelefonoServidor.Q(resumen)).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(UnicaActVersiones() + " " + que))
                 .Append(",\"fase\":").Append(RocolaOsTelefonoServidor.Q(fase)).Append(",\"fraccion\":").Append(baja ? RocolaOsActualiza.Fraccion(e).ToString("0.###", CultureInfo.InvariantCulture) : "-1")
-                .Append(",\"detalle\":").Append(RocolaOsTelefonoServidor.Q(baja ? RocolaOsActualiza.Detalle(e) : "")).Append("},");
+                .Append(",\"detalle\":").Append(RocolaOsTelefonoServidor.Q(baja ? RocolaOsActualiza.Detalle(e) : ""))
+                .Append(",\"motivo\":").Append(RocolaOsTelefonoServidor.Q(motivoAct ?? "")).Append(",\"trabaja\":").Append(TelB(baja)).Append(",\"lista\":").Append(TelB(listaAct))
+                .Append(",\"puedeMirar\":").Append(TelB(motivoAct == null && !ocupadoAct && !baja && !listaAct))
+                .Append(",\"puedeBajar\":").Append(TelB(motivoAct == null && !ocupadoAct && !baja && hayNuevaAct))
+                .Append(",\"noReinicia\":").Append(RocolaOsTelefonoServidor.Q(listaAct ? noReinicia ?? "" : ""))
+                .Append(",\"reiniciaTexto\":").Append(RocolaOsTelefonoServidor.Q(listaAct ? TelReiniciaTexto(e) : "")).Append("},");
             // reabrir la rocola
             string noPuede = UnicaReabrirNoSePuede();
             string texto = (n != null ? "Ahora suena una canción" : "No suena nada") + (queue.Count > 0 ? " y hay " + queue.Count.ToString(CultureInfo.InvariantCulture) + " en la fila" : "")
@@ -66,6 +78,23 @@ namespace Rocola
             RocolaOsTelefonoMas.Estado(b);
             b.Append(",\"version\":").Append(RocolaOsTelefonoServidor.Q(corre ?? ""));
             return b.ToString();
+        }
+
+        // lo que dice el telefono antes de reiniciar para instalar (lo mismo que pregunta Ctrl+F3 -> Actualizar)
+        private string TelReiniciaTexto(RocolaOsActualizaEstado e)
+        {
+            string v = e != null ? e.Ultima ?? "" : "";
+            StringBuilder sb = new StringBuilder("La rocola se cierra y vuelve en un par de minutos con el sistema" + (v.Length > 0 ? " " + v : " nuevo") + ".");
+            bool suena = nowPlaying != null; int cola = queue.Count, cr = credits;
+            if (suena || cola > 0 || cr > 0)
+            {
+                if (suena) sb.Append(" Ahora suena una canción: se corta y sigue desde el principio al volver.");
+                if (cola > 0) sb.Append(" Hay ").Append(cola.ToString(CultureInfo.InvariantCulture)).Append(cola == 1 ? " canción en la cola." : " canciones en la cola.");
+                if (cr > 0) sb.Append(" Hay ").Append(cr.ToString(CultureInfo.InvariantCulture)).Append(cr == 1 ? " crédito." : " créditos.");
+                sb.Append(" Nada de eso se pierde.");
+            }
+            else sb.Append(" No hay música, ni cola, ni créditos: es buen momento.");
+            return sb.ToString();
         }
 
         // ================================================================== las ordenes (en el hilo de la pantalla)
@@ -128,6 +157,44 @@ namespace Rocola
                     RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» pide reabrir la rocola (conserva creditos, cola y lo que suena)");
                     // (la respuesta sale primero: reabrir cierra el programa)
                     despues = () => RocolaOs.Encarga("telefono:reabrir", () => RocolaOs.ReabreConservando("Reabrir la rocola desde el teléfono «" + nombre + "»"));
+                    break;
+                }
+                // (7-12-2026) FORZAR UNA ACTUALIZACION DESDE EL TELEFONO: lo mismo que los botones de Ctrl+F3 -> Actualizar, con sus mismas reglas
+                case "api/sistema/mirar":
+                {
+                    string no = RocolaOsActualiza.NoSePuedeCache();
+                    if (no != null) { codigo = 409; mal = no; return null; }
+                    if (RocolaOsActualiza.Ocupado) { codigo = 409; mal = "Ya está buscando o bajando."; return null; }
+                    if (!RocolaOsActualiza.Mirar()) { codigo = 409; mal = "No se pudo buscar ahora. Prueba en un momento."; return null; }
+                    RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "»: buscar un sistema nuevo ahora");
+                    break;
+                }
+                case "api/sistema/bajar":
+                {
+                    string no = RocolaOsActualiza.NoSePuedeCache();
+                    if (no != null) { codigo = 409; mal = no; return null; }
+                    string f = RocolaOsActualiza.Fase();
+                    if (RocolaOsActualiza.Ocupado) { codigo = 409; mal = "Ya está buscando o bajando."; return null; }
+                    if (!(f == "hay_nueva" || f == "detenido" || f == "espera")) { codigo = 409; mal = "No hay un sistema nuevo que bajar. Toca «Buscar ahora»."; return null; }
+                    if (!RocolaOsActualiza.Bajar()) { codigo = 409; mal = "No se pudo empezar a bajar. Prueba en un momento."; return null; }
+                    RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "»: bajar el sistema nuevo ahora");
+                    break;
+                }
+                case "api/sistema/detener":
+                    if (!RocolaOsActualiza.Detener()) { codigo = 409; mal = "No se está bajando nada."; return null; }
+                    RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "»: detener la bajada del sistema");
+                    break;
+                case "api/sistema/reiniciar":
+                {
+                    if (!(q.TryGetValue("confirmo", out v) && v == "1")) { codigo = 400; mal = "Falta confirmar."; return null; }
+                    if (RocolaOsActualiza.Fase() != "lista") { codigo = 409; mal = "El sistema nuevo todavía no está listo."; return null; }
+                    string no = RocolaOsActualiza.NoPuedeReiniciar();
+                    if (no != null) { codigo = 409; mal = no; return null; }
+                    string ver = RocolaOsActualiza.Estado().Ultima;
+                    RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» pide reiniciar ahora para instalar el sistema " + ver + " (creditos " + credits.ToString(CultureInfo.InvariantCulture)
+                        + ", cola " + queue.Count.ToString(CultureInfo.InvariantCulture) + ", " + (nowPlaying != null ? "suena algo" : "nada suena") + "; se conserva todo)");
+                    // (la respuesta sale primero: reiniciar cierra el programa)
+                    despues = () => RocolaOs.Encarga("telefono:reinicia", () => RocolaOsActualiza.Reinicia("Reiniciar ahora desde el teléfono «" + nombre + "»"));
                     break;
                 }
                 case "api/bitacora/preparar":

@@ -12,7 +12,7 @@ export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_A
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
 set -u
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-orden web seguridad caps}"
+escenas="${*:-orden web seguridad sistema caps}"
 W=${W:-/root/rocola-trabajo/obra49-TE/w/telefono}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -121,6 +121,59 @@ if [[ " $escenas " == *" seguridad "* ]]; then
     si "seg: la bitacora no guarda ninguna ruta con llave" bash -c "! grep -qE '/t/|/e/' '$d/rocola_os_bitacora.txt'"
   else echo "MAL   seg: no abrio el puerto"; mal=$((mal + 1)); fi
   wait $PID 2>/dev/null
+fi
+
+# ====================================================================================================================================
+# (7-12-2026) FORZAR UNA ACTUALIZACION DESDE EL TELEFONO: el guion de verdad (rocola-actualiza, con el BusyBox de aqui) contra un GitHub de
+# mentira (Pruebas/Lanzador/gh_falso.py) y el reinicio por la via que conserva (la rocola solo deja su marca y se cierra: nunca se reinicia ESTA
+# maquina). Lo mismo que hace la escena actualiza-sistema de la bateria unica con los botones de Ctrl+F3.
+if [[ " $escenas " == *" sistema "* ]]; then
+  echo "== sistema (forzar una actualizacion desde el telefono: buscar, bajar y reiniciar para instalar)"
+  RAIZ=$(cd "$(dirname "$0")/../../../../.." && pwd)
+  GUION="$RAIZ/board/rocola/rootfs_overlay/usr/bin/rocola-actualiza"; GHF="$RAIZ/rocola/Pruebas/Lanzador/gh_falso.py"
+  FALSO="$W/falso-bin"; mkdir -p "$FALSO"
+  printf '#!/bin/sh\nexec busybox ash "$ACT_GUION" "$@"\n' > "$FALSO/rocola-actualiza"; chmod 755 "$FALSO/rocola-actualiza"
+  d=$(datos sistema); printf 'actualiza_madrugada=0\n' >> "$d/rocola_os.txt"
+  a="$W/act"; rm -rf "$a"; mkdir -p "$a/gh/assets" "$a/disco/rocola-os/a" "$a/disco/rocola-os/b"
+  python3 -I "$GHF" "$a/gh" "$a/puerto" > /dev/null 2>&1 & GHPID=$!
+  for i in $(seq 1 50); do [ -s "$a/puerto" ] && break; sleep 0.1; done
+  head -c 3000000 /dev/urandom | gzip > "$a/gh/assets/201"; echo nucleo > "$a/gh/assets/202"; echo initrd > "$a/gh/assets/203"
+  ( cd "$a/gh/assets" && cp 201 sistema.img.gz && cp 202 bzImage && cp 203 initrd.gz && sha256sum sistema.img.gz bzImage initrd.gz > 204 && rm sistema.img.gz bzImage initrd.gz )
+  cat > "$a/gh/releases.json" <<EOF
+[{"tag_name":"sistema-8","draft":false,"assets":[{"name":"sistema.img.gz","id":201,"size":$(wc -c < "$a/gh/assets/201")},{"name":"bzImage","id":202,"size":$(wc -c < "$a/gh/assets/202")},{"name":"initrd.gz","id":203,"size":$(wc -c < "$a/gh/assets/203")},{"name":"sha256.txt","id":204,"size":$(wc -c < "$a/gh/assets/204")}]}]
+EOF
+  printf 'set rocola_slot=a\nset rocola_otro=b\n' > "$a/disco/rocola-os/arranque.cfg"; echo 7 > "$a/version"
+  echo 600000 > "$a/gh/lento"
+  arranca sistema "$d" 170 PATH="$FALSO:$PATH" ACT_GUION="$GUION" ROCOLA_API="http://127.0.0.1:$(cat "$a/puerto")" ROCOLA_DISCO="$a/disco" ROCOLA_SIN_HORA=1 \
+    ROCOLA_SISTEMA_VERSION="$a/version" ROCOLA_XP_BIN="$a/no-hay/rocola-xp" ROCOLA_XP_DATOS="$d" ROCOLA_LANZADOR=1 ROCOLA_ACTUALIZA_LIBRE_S=7200
+  fase() { H "$T/api/estado" | J 'd["sistema"]["fase"]'; }
+  espera_fase() { local i; for i in $(seq 1 120); do [ "$(fase)" = "$1" ] && return 0; sleep 0.5; done; return 1; }
+  o=$W/sistema
+  if espera_puerto && espera_prov sistema; then
+    B=http://127.0.0.1:$PUERTO; P=$(cat "$o/prov.txt")
+    K=$(H -X POST "$B/e/$P/enlaza?nombre=Telefono%20del%20dueno" | J 'd.get("llave","")'); T=$B/t/$K
+    H "$T/api/estado" > "$o/e0.json"
+    pm=$(J 'd["sistema"]["puedeMirar"]' < "$o/e0.json"); li=$(J 'd["sistema"]["lista"]' < "$o/e0.json")
+    si "sistema: el estado del telefono dice que se puede buscar y aun no hay nada listo (puedeMirar=$pm, lista=$li)" test "$pm:$li" = True:False
+    si "sistema: «Reiniciar» sin confirmar da 400" test "$(codigo -X POST "$T/api/sistema/reiniciar")" = 400; sleep 0.3
+    si "sistema: «Reiniciar» sin el sistema listo da 409 (nada se cierra)" test "$(codigo -X POST "$T/api/sistema/reiniciar?confirmo=1")" = 409; sleep 0.3
+    si "sistema: «Descargar» sin haber buscado da 409" test "$(codigo -X POST "$T/api/sistema/bajar")" = 409; sleep 1.2
+    si "sistema: «Buscar ahora» desde el telefono responde 200" test "$(codigo -X POST "$T/api/sistema/mirar")" = 200
+    si "sistema: encuentra el sistema 8 (fase hay_nueva) y deja bajarlo" bash -c "$(declare -f H J fase espera_fase); T='$T'; espera_fase hay_nueva && [ \"\$(H '$T/api/estado' | J 'd[\"sistema\"][\"puedeBajar\"]')\" = True ]"
+    si "sistema: «Descargar» desde el telefono responde 200" test "$(codigo -X POST "$T/api/sistema/bajar")" = 200
+    sleep 1.5; H "$T/api/estado" > "$o/e-bajando.json"
+    tr=$(J 'd["sistema"]["trabaja"]' < "$o/e-bajando.json"); fr=$(J 'd["sistema"]["fraccion"]' < "$o/e-bajando.json")
+    si "sistema: a medias dice que baja, con su avance (trabaja=$tr, fraccion=$fr), y «Reiniciar» aun da 409" bash -c "[ '$tr' = True ] && [ \$(curl -s -o /dev/null -w %{http_code} -X POST '$T/api/sistema/reiniciar?confirmo=1') = 409 ]"
+    si "sistema: el sistema queda listo (fase lista) y el telefono lo sabe, con lo que dira antes de reiniciar" bash -c "$(declare -f H J fase espera_fase); T='$T'; espera_fase lista && H '$T/api/estado' > '$o/e-lista.json' && [ \"\$(J 'd[\"sistema\"][\"lista\"]' < '$o/e-lista.json')\" = True ] && J 'd[\"sistema\"][\"reiniciaTexto\"]' < '$o/e-lista.json' | grep -qF 'sistema 8'"
+    si "sistema: el guion dejo el sistema en la otra copia (b) y el aviso del reinicio" bash -c "[ -s '$a/disco/rocola-os/b/sistema.img' ] && [ \"\$(cat '$o/run/rocola-reinicio-sistema')\" = 8 ]"
+    sleep 1.2
+    si "sistema: «Reiniciar ahora e instalar» con confirmacion responde 200" test "$(codigo -X POST "$T/api/sistema/reiniciar?confirmo=1")" = 200
+  else echo "MAL   sistema: la rocola no abrio el puerto o no dio la provisional"; mal=$((mal + 1)); fi
+  wait $PID 2>/dev/null; echo $? > "$o/salio"; kill $GHPID 2>/dev/null
+  si "sistema: la rocola se cierra SOLA y sale con 0" test "$(cat "$o/salio")" = 0
+  si "sistema: deja /run/rocola-reinicia-equipo-ya con el motivo (desde el telefono)" bash -c "grep -qF 'desde el teléfono' '$o/run/rocola-reinicia-equipo-ya'"
+  si "sistema: la bitacora apunta lo que pidio el telefono por su nombre y el reinicio del equipo" bash -c "grep -qF '«Telefono del dueno»: buscar un sistema nuevo ahora' '$d/rocola_os_bitacora.txt' && grep -qF '«Telefono del dueno»: bajar el sistema nuevo ahora' '$d/rocola_os_bitacora.txt' && grep -qF 'pide reiniciar ahora para instalar el sistema 8' '$d/rocola_os_bitacora.txt' && grep -qF 'REINICIO DEL EQUIPO para instalar el sistema nuevo' '$d/rocola_os_bitacora.txt'"
+  si "sistema: se cierra por la via que CONSERVA creditos, cola y lo que suena (TaskManagerClosing), nunca la del boton de poder (WindowsShutDown)" bash -c "grep -qF 'cierre (TaskManagerClosing)' '$d/rocola_os_bitacora.txt' && ! grep -q WindowsShutDown '$d/rocola_os_bitacora.txt' '$o/salida.txt'"
 fi
 
 # ====================================================================================================================================

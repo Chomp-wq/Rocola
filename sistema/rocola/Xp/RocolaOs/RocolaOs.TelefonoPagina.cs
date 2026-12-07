@@ -173,7 +173,7 @@ document.getElementById('guarda').onclick=function(){
  <div class="li" id="gBit"><div><b>Sacar la bitácora</b><div class="pq">Para mandársela a quien te ayude</div></div>›</div>
  <div class="li" id="gDia"><div><b>Sacar el diagnóstico</b><div class="pq">Tarda unos minutos</div></div>›</div>
  <div class="li" id="gReab"><div><b>Reabrir la rocola</b><div class="pq">Conserva créditos y fila</div></div>›</div>
- <div class="li" id="gSis"><div><b>Sistema nuevo</b><div class="pq" id="sisRes">…</div></div>›</div></div>
+ <div class="li" id="gSis"><div><b>Actualizar el sistema</b><div class="pq" id="sisRes">…</div></div>›</div></div>
 <div class="t oculto" id="vBit"><h2>Sacar la bitácora</h2>
  <p class="pq">Se prepara un archivo con lo que hizo la rocola hoy y los últimos días. No lleva tus claves ni tu cuenta de Spotify.</p>
  <button class="btn" id="bitPrep" type="button">Preparar el archivo</button><div id="bitEst" class="pq"></div>
@@ -188,9 +188,12 @@ document.getElementById('guarda').onclick=function(){
  <p class="pq" id="reabTx"></p>
  <button class="btn r" id="reabSi" type="button">Reabrir ahora</button><button class="btn s" data-atras="1" type="button">Cancelar</button>
  <p class="pq">La rocola calla unos segundos y vuelve. El modo «Música desde la app de Spotify» queda apagado. Esta página vuelve a funcionar sola en cuanto la rocola esté de vuelta.</p></div>
-<div class="t oculto" id="vSis"><h2>Sistema nuevo</h2>
+<div class="t oculto" id="vSis"><h2>Actualizar el sistema</h2>
  <p id="sisTx"></p><div class="barrita oculto" id="sisBar"><i style="width:0"></i></div><div class="pq" id="sisDet"></div>
- <p class="pq">Aquí solo se ve. Para instalarlo, usa la rocola (Ctrl+F3 → Actualizaciones).</p>
+ <button class="btn" id="sisMirar" type="button">Buscar ahora</button><button class="btn oculto" id="sisBajar" type="button">Descargar</button><button class="btn s oculto" id="sisDetener" type="button">Detener</button>
+ <div id="sisLista" class="oculto"><p class="pq" id="sisReTx"></p><button class="btn r" id="sisReinicia" type="button">Reiniciar ahora e instalar</button></div>
+ <p class="pq" id="sisMotivo"></p>
+ <p class="pq">Lo mismo que Ctrl+F3 → Actualizar en la rocola. Reiniciar conserva créditos, fila y lo que suena; esta página vuelve a funcionar sola cuando la rocola esté de vuelta.</p>
  <button class="btn s" data-atras="1" type="button">Volver</button></div>
 <p class="pq" style="text-align:center;margin-top:18px" id="pie"></p>
 </div>
@@ -225,6 +228,9 @@ function pinta(){
  $('diaDesc').className='btn s'+(d.fase=='listo'?'':' oculto');if(d.fase=='listo')$('diaDesc').href=B+'descarga/diagnostico.txt';
  var r=E.reabrir;$('reabTx').textContent=r.posible?r.texto:r.motivo;$('reabSi').disabled=!r.posible;
  $('sisTx').textContent=E.sistema.texto;var sb=$('sisBar');if(E.sistema.fraccion>=0){sb.className='barrita';sb.firstChild.style.width=Math.round(E.sistema.fraccion*100)+'%'}else sb.className='barrita oculto';$('sisDet').textContent=E.sistema.detalle;
+ var S=E.sistema;$('sisMirar').className='btn'+(S.trabaja||S.lista?' oculto':'');$('sisMirar').disabled=!S.puedeMirar;
+ $('sisBajar').className='btn'+(S.puedeBajar?'':' oculto');$('sisDetener').className='btn s'+(S.trabaja?'':' oculto');
+ $('sisLista').className=S.lista?'':'oculto';$('sisReTx').textContent=S.noReinicia||S.reiniciaTexto;$('sisReinicia').disabled=!!S.noReinicia;$('sisMotivo').textContent=S.motivo||'';
 }
 var puedeCompartir=false;
 function ve(x){vista=x;var ids=['vBit','vDia','vReab','vSis'];for(var i=0;i<ids.length;i++)$(ids[i]).className='t'+(ids[i]=='v'+x?'':' oculto');
@@ -241,6 +247,9 @@ $('hMenos').onclick=function(){if(E)api('api/noche','POST','desde='+Math.max(40,
 $('nPct').oninput=function(){tocando=true;$('pVal').textContent=this.value+' %'};$('nPct').onchange=function(){tocando=false;api('api/noche','POST','pct='+this.value)};
 $('nProbar').onclick=function(){api('api/noche/probar','POST')};
 $('reabSi').onclick=function(){this.disabled=true;api('api/reabrir','POST','confirmo=1').then(function(){$('con').textContent='Reabriendo…'})};
+$('sisMirar').onclick=function(){this.disabled=true;api('api/sistema/mirar','POST')};$('sisBajar').onclick=function(){this.disabled=true;api('api/sistema/bajar','POST')};
+$('sisDetener').onclick=function(){api('api/sistema/detener','POST')};
+$('sisReinicia').onclick=function(){if(!E||!confirm('¿Reiniciar ahora para instalar el sistema nuevo?\n\n'+E.sistema.reiniciaTexto))return;this.disabled=true;api('api/sistema/reiniciar','POST','confirmo=1').then(function(){$('con').textContent='Reiniciando…'})};
 $('diaPide').onclick=function(){api('api/diagnostico/pedir','POST')};$('diaCancela').onclick=function(){api('api/diagnostico/cancelar','POST')};
 $('bitPrep').onclick=function(){api('api/bitacora/preparar','POST')};
 $('bitComp').onclick=function(){fetch(B+'descarga/bitacora.zip',{cache:'no-store'}).then(function(r){return r.blob()}).then(function(bl){
