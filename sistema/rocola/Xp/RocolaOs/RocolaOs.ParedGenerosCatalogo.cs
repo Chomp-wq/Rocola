@@ -634,7 +634,9 @@ namespace Rocola
             private static char visLetra; private static int visPagina = -1; private static long visDesde;
             private static int visDir = 1;                 // (rapido-spotify) hacia donde se va: +1 (ARRIBA, la siguiente) o -1
             private static char visVecinaDespues, visVecinaAntes;   // (rapido-spotify) las letras de al lado (su primera pagina, al final)
-            internal const int Hilos = 12;                 // (rapido-spotify; antes 4) esperan a la red, con nice 19
+            // (rapido-spotify; antes 4) esperan a la red, con nice 19. (6-12-2026, la 53, A7) con menos de 4 nucleos (el A4: 2), 4: los 12 hilos (con sus pilas, sus
+            // conexiones y lo que cada uno decodifica y escribe) pesaban en la memoria y el procesador de la maquina chica; con 4 o mas, 12 como antes
+            internal static readonly int Hilos = Environment.ProcessorCount >= 4 ? 12 : 4;
             // (27-11-2026) LO QUE YA ESTA A LA MANO (RocolaOs.ParedPortadas.cs): una portada del paquete solo hay que sacarla de el (un archivo
             // chico del disco): su pagina espera 40 ms (que no sea un tiron al hojear), no los 300 de las que van a la red
             internal const int AsientaPaqueteMs = 40;
