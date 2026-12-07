@@ -53,7 +53,7 @@ namespace Rocola
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static void PonLatenciaGcDirecto(int modo)   // el de antes tal cual (su numero), o -1 LowLatency / -2 Interactive por nombre
         {
-            System.Runtime.GCSettings.LatencyMode = modo == -1 ? System.Runtime.GCLatencyMode.LowLatency
+            System.Runtime.GCSettings.LatencyMode = modo == -1 ? RocolaOsLatenciaBaja()   // ROCOLA OS g940: (XP) System.Runtime.GCSettings.LatencyMode = modo == -1 ? System.Runtime.GCLatencyMode.LowLatency — con la limpieza de memoria de servidor (la 49) LowLatency no hace nada: SustainedLowLatency (RocolaOs/RocolaOs.GcBaja.cs)
                 : modo == -2 ? System.Runtime.GCLatencyMode.Interactive : (System.Runtime.GCLatencyMode)modo;
         }
 
