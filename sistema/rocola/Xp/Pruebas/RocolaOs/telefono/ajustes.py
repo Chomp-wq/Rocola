@@ -5,11 +5,13 @@
 import json, os, sys, time, urllib.request, urllib.parse
 
 T, D = sys.argv[1].rstrip('/'), sys.argv[2]
+FASE = sys.argv[3] if len(sys.argv) > 3 else 'base'
 n_ok = n_no = 0
 
 
 def ok(c, t):
     global n_ok, n_no
+    c = bool(c)
     print(('OK ' if c else 'NO ') + t)
     n_ok += c
     n_no += (not c)
@@ -41,6 +43,128 @@ def clave(txt, k):
         if l.startswith(k + '='):
             return l[len(k) + 1:].strip()
     return None
+
+
+def hay_mon():
+    try:
+        r = urllib.request.urlopen(T + '/api/estado', timeout=10)
+        return json.loads(r.read().decode()).get('mon', {})
+    except Exception:
+        return {}
+
+
+def boton(sid, p, h, ti, fi, bi, l, extra=None, confirmo=0):
+    q = {'s': sid, 'p': p, 'h': h, 't': ti, 'f': fi, 'b': bi, 'l': l}
+    if confirmo:
+        q['confirmo'] = 1
+    if extra:
+        for i, x in enumerate(extra):
+            q['x%d' % i] = x
+    return req('/boton', q, 'POST')
+
+
+if FASE in ('salida-nada', 'salida-si'):
+    # la rocola volvio con la prueba de la salida pedida desde el telefono: la pregunta sale EN EL TELEFONO
+    t0 = time.time(); m = {}
+    while time.time() - t0 < 25:
+        m = hay_mon()
+        if m.get('on'):
+            break
+        time.sleep(0.5)
+    ok(m.get('on') and m.get('que') == 'salida' and m.get('titulo') == '¿Se oye bien?', 'al volver, «¿Se oye bien?» sale en el telefono con su cuenta (%s)' % m)
+    ok(0 < m.get('seg', 0) <= 15, 'la cuenta es de 15 s como mucho (%s s)' % m.get('seg'))
+    if FASE == 'salida-si':
+        st, j = req('/monitor', {'acc': 'si'}, 'POST')
+        ok(st == 200, 'confirmar «Sí» responde 200')
+        time.sleep(1)
+        ok(not hay_mon().get('on'), 'y la pregunta se quita')
+    else:
+        t0 = time.time()
+        while time.time() - t0 < 30 and hay_mon().get('on'):
+            time.sleep(0.5)
+        ok(time.time() - t0 < 30, 'sin confirmar, la pregunta vence sola (vuelve a la de antes)')
+    print('%d bien y %d mal' % (n_ok, n_no))
+    sys.exit(1 if n_no else 0)
+
+if FASE == 'cambia':
+    # elegir otra salida desde el telefono: la lista, el boton, la pregunta EN EL TELEFONO y, al confirmar, la prueba queda en el archivo con quien la pidio
+    st, j = req('/ver', {'s': 'bocinas', 'p': 0, 'h': '', 'fresco': 1})
+    lis = None
+    for ti, t in enumerate(j['aj']['t']):
+        for fi, f in enumerate(t['f']):
+            if f['k'] == 'l' and f['el'] and not lis:
+                lis = (ti, fi, f)
+    ok(lis is not None and len(lis[2]['i']) >= 2, 'Bocinas: la lista de salidas sale y se puede elegir (%s)' % (lis[2]['i'] if lis else None))
+    idx = None
+    for i, it in enumerate(lis[2]['i']):
+        if i > 0 and it[1] != 'suena ahora':
+            idx = i
+            break
+    st, j = req('/lista', {'s': 'bocinas', 'p': 0, 'h': '', 't': lis[0], 'f': lis[1], 'i': idx}, 'POST')
+    ok(st == 200, 'elegir un renglon de la lista responde 200')
+    bt = None
+    for ti, t in enumerate(j['aj']['t']):
+        for fi, f in enumerate(t['f']):
+            if f['k'] == 'b':
+                for bi, b in enumerate(f['b']):
+                    if b['t'].startswith('Usar la') and not bt:
+                        bt = (ti, fi, bi, b)
+    ok(bt is not None and not bt[3]['g'], '«Usar la elegida» se puede tocar (%s)' % (bt[3] if bt else None))
+    st, j = boton('bocinas', 0, '', bt[0], bt[1], bt[2], bt[3]['t'])
+    ok(st == 200 and 'pregunta' in j['aj'] and 'Se oye bien' in j['aj']['pregunta']['x'], 'cambiar la salida PREGUNTA en el telefono y todavia no hace nada')
+    ok('telefono=' not in lee('rocola_salida_prueba.txt'), '(y sin confirmar no deja ninguna prueba)')
+    st, j = boton('bocinas', 0, '', bt[0], bt[1], bt[2], bt[3]['t'], confirmo=1)
+    ok(st == 200 and j['aj'].get('hecho'), 'confirmar el cambio responde 200')
+    time.sleep(2)
+    pr = lee('rocola_salida_prueba.txt')
+    ok('telefono=Telefono de ajustes' in pr and 'nueva=' in pr, 'la prueba queda en rocola_salida_prueba.txt con el telefono que la pidio (%s)' % pr.replace('\n', ' | ')[:160])
+    print('%d bien y %d mal' % (n_ok, n_no))
+    sys.exit(1 if n_no else 0)
+
+if FASE == 'texto':
+    # los campos de texto de Ctrl+F3 salen en el telefono, con las validaciones de hoy: agregar un cumpleanos y las coordenadas del bar
+    cb = None
+    for pe in range(5):
+        st, j = req('/ver', {'s': 'cielo', 'p': pe, 'h': '', 'fresco': 1})
+        for ti, t in enumerate(j['aj']['t']):
+            for fi, f in enumerate(t['f']):
+                if f['k'] == 'b':
+                    for bi, b in enumerate(f['b']):
+                        if b['t'].startswith('Agregar cumpleaños') and not cb:
+                            cb = (pe, ti, fi, bi, b)
+    ok(cb is not None and not cb[4]['g'], '«Agregar cumpleaños» sale en el telefono y se puede tocar (%s)' % (cb[4] if cb else None))
+    pe, ti, fi, bi, b = cb
+    st, j = boton('cielo', pe, '', ti, fi, bi, b['t'])
+    pq = j.get('aj', {}).get('pregunta', {})
+    ok(st == 200 and pq.get('campo') and pq.get('n') == 0, 'pide el nombre EN EL TELEFONO con un campo de texto (%s)' % pq.get('t'))
+    st, j = boton('cielo', pe, '', ti, fi, bi, b['t'], ['Pepe'])
+    pq = j.get('aj', {}).get('pregunta', {})
+    ok(pq.get('campo') and pq.get('n') == 1, 'con el nombre, pide el dia')
+    st, j = boton('cielo', pe, '', ti, fi, bi, b['t'], ['Pepe', '99-99'])
+    pq = j.get('aj', {}).get('pregunta', {})
+    ok(pq.get('campo') and pq.get('n') == 1 and pq.get('err'), 'un dia imposible no pasa: vuelve a pedirlo con el motivo de hoy (%s)' % pq.get('err'))
+    st, j = boton('cielo', pe, '', ti, fi, bi, b['t'], ['Pepe', '15-03'])
+    ok(st == 200 and 'pregunta' not in j.get('aj', {}), 'con un dia bueno se agrega')
+    f = lee('rocola_fechas.txt')
+    ok('Pepe' in f and '15-03' in f, 'y rocola_fechas.txt lo trae igual que si se agregara en Ctrl+F3 (%s)' % f.strip().replace('\n', ' | ')[:100])
+    # las coordenadas: dos campos, o los dos juntos en uno
+    pc = None
+    for pe2 in range(5):
+        st, j = req('/ver', {'s': 'cielo', 'p': pe2, 'h': '', 'fresco': 1})
+        for ti2, t in enumerate(j['aj']['t']):
+            for fi2, f2 in enumerate(t['f']):
+                if f2['k'] == 'b':
+                    for bi2, b2 in enumerate(f2['b']):
+                        if b2['t'].startswith('Poner coordenadas') and not pc:
+                            pc = (pe2, ti2, fi2, bi2, b2)
+    if pc and not pc[4]['g']:
+        st, j = boton('cielo', pc[0], '', pc[1], pc[2], pc[3], pc[4]['t'], ['20.6597, -103.3496'])
+        time.sleep(1.5)
+        ok(st == 200 and 'pregunta' not in j.get('aj', {}) and clave(lee('rocola_os.txt'), 'bar_lat') == '20.6597', 'poner las coordenadas del bar con los dos numeros juntos queda en rocola_os.txt (bar_lat=%s)' % clave(lee('rocola_os.txt'), 'bar_lat'))
+    else:
+        ok(True, '(«Poner coordenadas» esta en gris en este modo de la ciudad: no se prueba)')
+    print('%d bien y %d mal' % (n_ok, n_no))
+    sys.exit(1 if n_no else 0)
 
 
 st, j = req('')

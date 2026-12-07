@@ -217,7 +217,7 @@ namespace Rocola
         }
 
         // ---------- la prueba (rocola_salida_prueba.txt) ----------
-        internal sealed class PruebaSalida { internal string Antes, Nueva; internal int Arranques; }
+        internal sealed class PruebaSalida { internal string Antes, Nueva, Telefono; internal int Arranques; }   // (la 55) Telefono: quien la pidio desde el telefono (la pregunta «¿Se oye bien?» sale ahi y no en la rocola)
         internal static PruebaSalida LeePruebaSalida()
         {
             string t = Lee(Datos(ArchivoSalidaPrueba));
@@ -228,7 +228,7 @@ namespace Rocola
                 string y = x.TrimEnd('\r'); int k = y.IndexOf('=');
                 if (k <= 0) continue;
                 string c = y.Substring(0, k), v = y.Substring(k + 1).Trim();
-                if (c == "antes") p.Antes = v; else if (c == "nueva") p.Nueva = v;
+                if (c == "antes") p.Antes = v; else if (c == "nueva") p.Nueva = v; else if (c == "telefono") p.Telefono = v.Length > 0 ? v : null;
                 else if (c == "arranques") int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out p.Arranques);
             }
             if (p.Antes == null || (p.Antes != SalidaAuto && !SalidaNueva.EsClaveDeTarjeta(p.Antes) && !p.Antes.StartsWith(PruebaSalidaNueva, StringComparison.Ordinal))) p.Antes = SalidaAuto;
@@ -238,7 +238,7 @@ namespace Rocola
         internal static void GuardaPruebaSalida(PruebaSalida p)
         {
             EscribeConSync(Datos(ArchivoSalidaPrueba), "# la prueba de la salida de sonido (Ctrl+F3 -> Bocinas): si nadie confirma, vuelve a «antes»\nantes=" + p.Antes + "\nnueva=" + p.Nueva
-                + "\narranques=" + p.Arranques.ToString(CultureInfo.InvariantCulture) + "\n");
+                + "\narranques=" + p.Arranques.ToString(CultureInfo.InvariantCulture) + (p.Telefono != null ? "\ntelefono=" + p.Telefono.Replace('\n', ' ').Replace('\r', ' ') : "") + "\n");
         }
         internal static void BorraPruebaSalida() { try { File.Delete(Datos(ArchivoSalidaPrueba)); } catch { } }
 
@@ -249,7 +249,7 @@ namespace Rocola
             err = null;
             string antes = clave != null && clave.StartsWith(PruebaSalidaNueva, StringComparison.Ordinal)
                 ? PruebaSalidaNueva + (Encendida(SalidaNueva.NombreFuncion) ? "1" : "0") : SalidaGuardadaCruda() ?? SalidaAuto;
-            try { GuardaPruebaSalida(new PruebaSalida { Antes = antes, Nueva = clave, Arranques = 0 }); }
+            try { GuardaPruebaSalida(new PruebaSalida { Antes = antes, Nueva = clave, Arranques = 0, Telefono = Form1.TelAjQuien }); }
             catch (Exception ex) { err = ex.Message; Falla(NombreSalida, "guardar la prueba", ex); return false; }
             if (!GuardaSalida(clave, out err)) { BorraPruebaSalida(); return false; }
             Apunta(NombreSalida, "elegida " + clave + " (antes " + antes + "): se reabre la rocola conservando el estado, y al volver «¿Se oye bien?» " + SalidaPruebaSegundos + " s");

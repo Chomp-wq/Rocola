@@ -17,6 +17,9 @@ namespace Rocola
         // PEDIR UN TEXTO (como RocolaOsPideNombre de Archivos, con su propia regla): una hoja chica con un renglon; null si se cancela
         private string RocolaOsImagenPideTexto(RocolaOsVentanaCtx x, string titulo, string texto, string inicial, string si, Func<string, string> noVale)
         {
+            // (la 55) si lo pide una orden del telefono, el campo de texto sale EN EL TELEFONO (con estas mismas validaciones): nada se abre en la pantalla de la rocola
+            Func<string, string, string, string, Func<string, string>, string> deTelefono = telAjTexto;
+            if (deTelefono != null) return deTelefono(titulo, texto, inicial, si, noVale);
             string res = null;
             using (Hoja q = new Hoja(MarcoXp.Dialogo))
             using (Rocola.Nativo.Letra fm = Rocola.Nativo.Letra.EnPuntos(Letras.AnchoFijo, 11f))

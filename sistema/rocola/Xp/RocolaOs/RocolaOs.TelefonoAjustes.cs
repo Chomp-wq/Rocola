@@ -19,9 +19,11 @@
 // QUE BOTONES VALEN EN EL TELEFONO (la marca que pidio el encargo; el resto sale en gris con «Solo en la rocola»):
 //   abre una hoja interior (u.Abre: se atrapa y la pagina la abre), valen sin mas (acciones que no abren nada en la pantalla), piden confirmar EN EL TELEFONO (reiniciar, reabrir, poner
 //   la hora, medir el convertidor, la senal de ajuste; las preguntas de la rocola pasan al telefono por el gancho de RocolaOsConfirma) y la prueba del monitor.
-//   FUERA (decision del dueno): «Dejar todo como de fabrica», enlazar y quitar telefonos, el gestor de Archivos (solo se ve la papelera y se saca la bitacora). FUERA POR SEGURIDAD O PORQUE NO TIENE
-//   SENTIDO EN EL TELEFONO: elegir otra salida de sonido (pregunta «¿Se oye bien?» y reabre la rocola), agregar o quitar «Tus fechas» y poner coordenadas (piden escribir), medir el equipo y el
-//   diagnostico completo (cierran la ventana de la rocola; el diagnostico se pide desde Inicio), guardar en la USB y corregir las bocinas con la grabacion de una USB.
+//   FUERA (decision del dueno): «Dejar todo como de fabrica», enlazar y quitar telefonos, el gestor de Archivos (solo se ve la papelera y se saca la bitacora), medir el equipo y el
+//   diagnostico completo (ocupan la pantalla; el diagnostico se pide desde Inicio), guardar en la USB y la hoja de corregir las bocinas con la grabacion de una USB (va despues).
+//   CAMBIAR LA SALIDA DE SONIDO desde el telefono: pregunta en el telefono, la rocola se reabre y «¿Se oye bien?» sale EN EL TELEFONO (15 s; sin confirmar vuelve sola a la de antes: la
+//   prueba de rocola_salida_prueba.txt lleva «telefono=NOMBRE»). LO QUE PIDE ESCRIBIR (fechas, coordenadas del bar): el campo de texto sale en el telefono, con las validaciones del dialogo
+//   de hoy (RocolaOsImagenPideTexto pasa por el gancho telAjTexto).
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -36,6 +38,10 @@ namespace Rocola
     {
         // lo que hace RocolaOsConfirma cuando la pregunta la causa una orden del telefono (nulo: la pregunta sale en la rocola, como siempre). Solo vale en el hilo de la pantalla y mientras corre la orden.
         [ThreadStatic] private static Func<string, string, string, bool> telAjConfirma;
+        // lo mismo para los campos de texto (RocolaOsImagenPideTexto): titulo, texto, inicial, boton y la validacion del dialogo de hoy; devuelve el texto o null
+        [ThreadStatic] private static Func<string, string, string, string, Func<string, string>, string> telAjTexto;
+        // quien (el telefono) esta haciendo lo que corre: la salida de sonido lo apunta en su prueba para que «¿Se oye bien?» salga en el telefono
+        [ThreadStatic] internal static string TelAjQuien;
 
         private sealed class TelAjVista
         {
@@ -60,6 +66,8 @@ namespace Rocola
             new[] { "aviso:Suenan tonos de prueba por las bocinas durante unos 50 segundos, con el volumen puesto. Baja las perillas del amplificador antes de empezar. ¿Medir ahora?", "Medir la salida de la placa" },
             new[] { "aviso:Suena una señal fuerte por las bocinas hasta 3 minutos. Baja a cero las perillas del amplificador (las de la rocola y las de micrófono) antes de empezar. ¿Tocar la señal?", "Tocar la señal de ajuste" },
             new[] { "mon", "Probar 15 segundos" },
+            new[] { "salida", "Usar la " },
+            new[] { "texto", "Agregar cumpleaños" }, new[] { "texto", "Agregar aniversario" }, new[] { "texto", "Agregar luna de sangre" }, new[] { "texto", "Poner coordenadas" },
             new[] { "ok", "Probar ahora" }, new[] { "ok", "Quitar prueba" }, new[] { "ok", "Probar la madrugada" }, new[] { "ok", "Todo en 0" }, new[] { "ok", "Oír sin ecualizador" }, new[] { "ok", "Ponerlo (" },
             new[] { "ok", "Poner el nivel en" }, new[] { "ok", "Más parejas" }, new[] { "ok", "Probar un pitido" }, new[] { "ok", "Solo izquierda" }, new[] { "ok", "Solo derecha" }, new[] { "ok", "Las dos" },
             new[] { "ok", "Polaridad" }, new[] { "ok", "Tocar las 8 bandas" }, new[] { "ok", "Borrar lo anotado" }, new[] { "ok", "Buscar ahora" }, new[] { "ok", "Descargar" }, new[] { "ok", "Detener" },
@@ -82,7 +90,7 @@ namespace Rocola
         // las hojas que no van en el telefono (la lectura de la grabacion de una USB)
         private static bool TelAjHojaFuera(string sid, string h) { return sid == "billar" && h == "bocinas"; }
         // las filas de una lista que cambian la salida de sonido (lo que pregunta «¿Se oye bien?» y reabre) no se eligen desde el telefono: se miran
-        private static bool TelAjListaSoloMirar(string sid, string tarjeta) { return sid == "bocinas" && tarjeta != null && tarjeta.StartsWith("POR DÓNDE", StringComparison.Ordinal); }
+        private static bool TelAjListaSoloMirar(string sid, string tarjeta) { return false; }   // (la lista de salidas ya se elige: cambiarla pregunta «¿Se oye bien?» en el telefono)
 
         // ---------------------------------------------------------------- armar y guardar las vistas
         private UnicaSeccion TelAjSeccion(string sid)
@@ -288,9 +296,46 @@ namespace Rocola
         internal static string TelMonJson()
         {
             TelMon m = telMon;
-            if (m == null) return "\"mon\":{\"on\":false}";
-            int seg = Math.Max(0, (int)((m.Hasta - Environment.TickCount64 + 999) / 1000));
-            return "\"mon\":{\"on\":true,\"seg\":" + seg + ",\"texto\":" + TelAjS("La pantalla de la rocola está en " + m.Nuevo.Ancho + " × " + m.Nuevo.Alto + " a " + m.Nuevo.Hz + " Hz. Si se ve bien, confírmalo; si no o nadie contesta, vuelve sola a la de antes.") + "}";
+            if (m != null)
+            {
+                int seg = Math.Max(0, (int)((m.Hasta - Environment.TickCount64 + 999) / 1000));
+                return "\"mon\":{\"on\":true,\"que\":\"monitor\",\"titulo\":\"¿Se ve bien?\",\"seg\":" + seg + ",\"texto\":" + TelAjS("La pantalla de la rocola está en " + m.Nuevo.Ancho + " × " + m.Nuevo.Alto + " a " + m.Nuevo.Hz + " Hz. Si se ve bien, confírmalo; si no o nadie contesta, vuelve sola a la de antes.") + "}";
+            }
+            TelSal ts = telSal;
+            if (ts != null)
+            {
+                int seg = Math.Max(0, (int)((ts.Hasta - Environment.TickCount64 + 999) / 1000));
+                return "\"mon\":{\"on\":true,\"que\":\"salida\",\"titulo\":\"¿Se oye bien?\",\"seg\":" + seg + ",\"texto\":" + TelAjS("La rocola ya suena por la salida nueva. Si se oye bien, confírmalo; si no o nadie contesta, vuelve sola a la de antes (y se reabre otra vez).") + "}";
+            }
+            return "\"mon\":{\"on\":false}";
+        }
+        // ---------------------------------------------------------------- la prueba de una SALIDA DE SONIDO, EN EL TELEFONO
+        // El telefono pide el cambio (RocolaOs.EligeSalida deja la prueba en rocola_salida_prueba.txt con «telefono=NOMBRE» y la rocola se reabre conservando el estado). Al volver
+        // (RocolaOsLatidoSalida) la pregunta NO sale en la pantalla de la rocola: sale aqui, 15 s; «Si» la confirma, «No» o nadie vuelve a la de antes y reabre (las mismas
+        // protecciones de hoy: ademas, a los 3 arranques sin contestar vuelve sola).
+        private sealed class TelSal { public RocolaOs.PruebaSalida P; public long Hasta; }
+        private static TelSal telSal;
+        internal void TelSalidaInicia(RocolaOs.PruebaSalida p)
+        {
+            telSal = new TelSal { P = p, Hasta = Environment.TickCount64 + RocolaOs.SalidaPruebaSegundos * 1000L };
+            RocolaOs.Apunta(RocolaOs.NombreSalida, "prueba de " + p.Nueva + " pedida desde el telefono «" + p.Telefono + "»: «¿Se oye bien?» en el telefono, " + RocolaOs.SalidaPruebaSegundos + " s");
+        }
+        private void TelSalResuelve(bool bien)
+        {
+            TelSal t = telSal; if (t == null) return;
+            telSal = null;
+            if (RocolaOs.Cerrandose) return;
+            if (bien)
+            {
+                RocolaOs.BorraPruebaSalida();
+                RocolaOs.Apunta(RocolaOs.NombreSalida, "confirmada desde el telefono: " + t.P.Nueva + ", para siempre");
+                return;
+            }
+            string err;
+            if (!RocolaOs.GuardaSalida(t.P.Antes, out err)) { RocolaOs.Apunta(RocolaOs.NombreSalida, "no se pudo volver a " + t.P.Antes + ": " + err); return; }
+            RocolaOs.BorraPruebaSalida();
+            RocolaOs.Apunta(RocolaOs.NombreSalida, "sin confirmar " + t.P.Nueva + " (desde el telefono): vuelve a " + t.P.Antes);
+            RocolaOs.ReabreConservando("la salida de sonido de antes (la nueva no se confirmo en el telefono)");
         }
         private string TelMonProbar(string quien)
         {
@@ -332,6 +377,8 @@ namespace Rocola
         {
             TelMon m = telMon;
             if (m != null && Environment.TickCount64 >= m.Hasta) { try { f.TelMonResuelve(false, "Nadie confirmó"); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "vencer la prueba del monitor", ex); } }
+            TelSal ts = telSal;
+            if (ts != null && Environment.TickCount64 >= ts.Hasta) { try { f.TelSalResuelve(false); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "vencer la prueba de la salida", ex); } }
             if (telAjCache.Count > 0 && Environment.TickCount64 - telAjUltimaMs > TelAjOciosoMs) { try { f.TelAjCierra(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "cerrar los ajustes del telefono", ex); } }
         }
 
@@ -377,8 +424,8 @@ namespace Rocola
             if (que == "monitor")
             {
                 string acc = TelAjTx(q, "acc");
-                if (telMon == null) { codigo = 409; mal = "No hay ninguna prueba en marcha."; return null; }
-                TelMonResuelve(acc == "si", acc == "si" ? null : "No se veía bien");
+                if (telMon == null && telSal == null) { codigo = 409; mal = "No hay ninguna prueba en marcha."; return null; }
+                if (telMon != null) TelMonResuelve(acc == "si", acc == "si" ? null : "No se veía bien"); else TelSalResuelve(acc == "si");
                 return "\"aj\":{\"monitor\":true}";
             }
             if (que == "sal") { TelAjSale(sid, h); return "\"aj\":{\"salio\":true}"; }
@@ -463,6 +510,45 @@ namespace Rocola
                     telAjConfirma = (a, b2, c2) => false;
                     try { bt.Accion(); } finally { telAjConfirma = null; }
                     RocolaOs.Apunta(RocolaOsTelefono.Nombre, quien + " › «" + tx + "» (confirmado en el telefono)");
+                }
+                else if (clase == "salida")
+                {
+                    if (!confirmo) return TelAjVistaJson(v, "\"pregunta\":{\"t\":" + TelAjS("¿Cambiar la salida de sonido?") + ",\"x\":" + TelAjS("La rocola se cierra y vuelve en unos segundos por la otra salida (conserva créditos, cola y lo que suena). Cuando vuelva te pregunto aquí «¿Se oye bien?»: si no confirmas en " + RocolaOs.SalidaPruebaSegundos + " s, vuelve sola a la de antes.") + ",\"si\":\"Sí, cambiar\"}");
+                    UnicaBoton b4 = bt; string quien4 = quien + " › «" + tx + "» (confirmado en el telefono)", nom4 = nombre;
+                    despues = () => RocolaOs.Encarga("telefono:salida", () =>
+                    {
+                        RocolaOs.Apunta(RocolaOsTelefono.Nombre, quien4);
+                        TelAjQuien = nom4; telAjConfirma = (a, b2, c2) => false;
+                        try { b4.Accion(); }
+                        catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "cambiar la salida desde el telefono", ex); }
+                        finally { telAjConfirma = null; TelAjQuien = null; }
+                    });
+                    return TelAjVistaJson(v, "\"hecho\":true");
+                }
+                else if (clase == "texto")
+                {
+                    // los campos de texto de la rocola salen en el telefono: se corre la accion una vez por pregunta; cada respuesta (x0, x1...) se valida con lo del dialogo de hoy
+                    List<string> resp = new List<string>();
+                    for (int xi = 0; xi < 4; xi++) { string rx; if (q.TryGetValue("x" + xi, out rx)) resp.Add(rx); else break; }
+                    int n = 0; string[] pend = null; string errT = null;
+                    telAjTexto = (ti, tx2, ini, si, noVale) =>
+                    {
+                        if (n < resp.Count)
+                        {
+                            string e = null; try { e = noVale(resp[n]); } catch { }
+                            if (e == null) return resp[n++].Trim();
+                            errT = e;
+                        }
+                        pend = new[] { ti, tx2, ini, si, n.ToString(CultureInfo.InvariantCulture) };
+                        return null;
+                    };
+                    telAjConfirma = (a, b2, c2) => false;
+                    try { bt.Accion(); }
+                    finally { telAjTexto = null; telAjConfirma = null; }
+                    if (pend != null)
+                        return TelAjVistaJson(v, "\"pregunta\":{\"campo\":true,\"t\":" + TelAjS(pend[0]) + ",\"x\":" + TelAjS(pend[1]) + ",\"ini\":" + TelAjS(pend[2]) + ",\"si\":" + TelAjS(pend[3]) + ",\"n\":" + pend[4] + ",\"err\":" + TelAjS(errT) + "}");
+                    telAjHubo = true;
+                    RocolaOs.Apunta(RocolaOsTelefono.Nombre, quien + " › «" + tx + "»");
                 }
                 else if (clase == "conf")
                 {

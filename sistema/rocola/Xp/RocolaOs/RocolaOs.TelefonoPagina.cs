@@ -217,7 +217,7 @@ document.getElementById('guarda').onclick=function(){
 <p class="pq" style="text-align:center;margin-top:18px" id="pie"></p>
 </div>
 <nav class="nav oculto" id="nav"><button type="button" class="s" data-t="inicio"><b>⌂</b>Inicio</button><button type="button" data-t="aj"><b>☰</b>Ajustes</button><button type="button" data-t="mas"><b>★</b>Y más</button></nav>
-<div class="modal" id="mon"><div class="t"><h2>¿Se ve bien?</h2><p id="monTx"></p><button class="btn" id="monSi" type="button">Sí, se ve bien</button><button class="btn s" id="monNo" type="button">No</button></div></div>
+<div class="modal" id="mon"><div class="t"><h2 id="monTi">¿Se ve bien?</h2><p id="monTx"></p><button class="btn" id="monSi" type="button">Sí, confirmar</button><button class="btn s" id="monNo" type="button">No</button></div></div>
 <script>
 (function(){
 var B=location.pathname.slice(-1)=='/'?location.pathname:location.pathname+'/';
@@ -370,14 +370,14 @@ function ajResp(r,rep){
  if(!r)return;
  if(r.st!=200){avisoAj((r.j&&r.j.error)||'No se pudo.');ajCarga(true);return}
  var a=r.j.aj||{};
- if(a.pregunta){if(confirm(a.pregunta.t+'\n\n'+a.pregunta.x))rep();return}
+ if(a.pregunta){var pq=a.pregunta;if(pq.campo){var tx=prompt((pq.err?pq.err+'\n\n':'')+pq.t+'\n\n'+pq.x,pq.ini||'');if(tx!==null)rep(pq.n,tx.trim());return}if(confirm(pq.t+'\n\n'+pq.x))rep();return}
  if(a.abre){ajSec(A.v.s,A.v.p,a.abre);return}
  if(a.vuelve){ajAtras();return}
  if(a.t){A.d=a;A.html='';ajRinde()}
  if(a.hecho){var x=$('aviso');x.style.display='block';x.textContent='Hecho.';setTimeout(function(){x.style.display='none'},3000)}
  lee()}
 function ajPon(t,f,n,v){aj('/pon','POST',vq()+'&t='+t+'&f='+f+'&n='+enc(n)+'&v='+v).then(function(r){ajResp(r)})}
-function ajBot(t,f,b,l,ok){aj('/boton','POST',vq()+'&t='+t+'&f='+f+'&b='+b+'&l='+enc(l)+(ok?'&confirmo=1':'')).then(function(r){ajResp(r,function(){ajBot(t,f,b,l,true)})})}
+function ajBot(t,f,b,l,ok,xs){var q='';for(var i=0;xs&&i<xs.length;i++)q+='&x'+i+'='+enc(xs[i]);aj('/boton','POST',vq()+'&t='+t+'&f='+f+'&b='+b+'&l='+enc(l)+(ok?'&confirmo=1':'')+q).then(function(r){ajResp(r,function(n,tx){if(n===undefined){ajBot(t,f,b,l,true,xs)}else{var ys=(xs||[]).slice(0,n);ys.push(tx);ajBot(t,f,b,l,false,ys)}})})}
 function ajLis(t,f,i){aj('/lista','POST',vq()+'&t='+t+'&f='+f+'&i='+i).then(function(r){ajResp(r)})}
 var ac=$('ajc');
 ac.addEventListener('click',function(e){
@@ -402,7 +402,7 @@ setInterval(function(){if(tab=='aj'&&!document.hidden&&!A.tocando&&!document.que
 // la prueba del monitor («¿Se ve bien?») se contesta donde estes
 var monFin=0;
 function monPinta(){var m=E&&E.mon;if(!m||!m.on){$('mon').style.display='none';monFin=0;return}
- if(!monFin)monFin=Date.now()+m.seg*1000;$('monTx').textContent=m.texto;$('mon').style.display='flex';monTic()}
+ if(!monFin)monFin=Date.now()+m.seg*1000;$('monTx').textContent=m.texto;$('monTi').textContent=m.titulo||'¿Se ve bien?';$('mon').style.display='flex';monTic()}
 function monTic(){if(!monFin)return;var s=Math.max(0,Math.ceil((monFin-Date.now())/1000));$('monNo').textContent='No (vuelve en '+s+' s)'}
 setInterval(monTic,500);
 $('monSi').onclick=function(){aj('/monitor','POST','acc=si').then(function(){monFin=0;$('mon').style.display='none';lee()})};
