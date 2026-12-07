@@ -17,6 +17,19 @@ hacer, ya no hay limite».
 - La calidad puesta el 5-12 a las 23:01 era «Alta» (no «Ligera»: animacion=alto, los ahorros en 0, la aurora de 216 trozos) y los
   cuatro vidrios que desenfocan estaban encendidos a mano (con 2 nucleos van apagados de fabrica); nebulosas_fuerza=160.
 
+- MIRADA OTRA VEZ el 7-12-2026 (el dueno mando el mismo zip: «te dira varios de los sintomas que debes revisar»; desempacado fuera del
+  repositorio en /root/rocola-trabajo/v53/bitacora-0512/): de 22:46 a 22:52 hubo «Pantalla parada» de 2,7, 3,0, 3,6 y 4,4 s SIN
+  limpieza de memoria de por medio (gc 0/0/0), con 85-89 MB libres y rocola-xp en 1 982 MB (el monton de .NET, 485-516 MB): son
+  paradas de la MAQUINA SIN MEMORIA (el nucleo tirando y releyendo paginas de los programas), el mismo mal que dejo la rocola congelada
+  todo el dia el 7-12 (punto C). Ya a 169 MB libres habia paradas de 1 s. Lo de C de rocola-xp (~1,4 GB fuera del monton) es lo
+  primero que hay que bajar (A1). De los 649 renglones de rocola_os_bitacora.txt (solo de 21:03 a 23:01), 338 son «ficha de …» del
+  repaso: se comen la bitacora (A8). La medida al entrar a la cola tardo de 5,6 a 19 s por cancion (aqui 1,6 s) con siete pedidas
+  seguidas (22:45-22:49), justo cuando la parada de 1,5 s: el procesador y la memoria a tope. El trabajo de fondo nunca acaba
+  (repaso_faltan=112 542 a 374 por hora, ~300 h; huecos repasando; agudos_mp3=1 y tono_parejo=1 puestos a mano). EL EQUIPO (dmesg):
+  placa Gigabyte F2A68HM-H, 2 de 4 ranuras de memoria ocupadas, la memoria llega hasta 3 GB (2 469 MB para Linux, 512 MB para la
+  tarjeta) y NADA por encima de 4 GB: o tiene 3 GB puestos, o tiene 4 GB y la placa no recoloca lo que tapa el hueco de 3-4 GB. Se le
+  pregunta al dueno que memoria tiene puesta (mas memoria DDR3 es lo mas barato que quitaria el problema de raiz; lo decide el).
+
 ## Lo que se va a hacer (automatico: no cambia lo que se ve ni lo que se oye; cada cosa se demuestra igual)
 
 ### A. La memoria
