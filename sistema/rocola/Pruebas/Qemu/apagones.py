@@ -63,7 +63,11 @@ def monta(modo):
     # modo «dirsync» de antes medía sin dirsync. Por eso el arreglo se prueba con el init de verdad: modo «initrd»)
     if modo == "dirsync":
         orden("mount -o remount,dirsync /rocola/datos")
-    return orden("grep ' /rocola/datos ' /proc/mounts").strip()
+    # (la 55, SISTEMA3: ya no hay dirsync en el montaje: el init pone el atributo +D a /rocola/datos y /rocola/datos/xp; se muestra junto al montaje)
+    return orden("grep ' /rocola/datos ' /proc/mounts; lsattr -d /rocola/datos /rocola/datos/xp /rocola/datos/grande 2>&1").strip().replace("\n", " | ")
+
+def sincrono(m):
+    return "dirsync" in m or "---D" in m.split("|")[1] if "|" in m else "dirsync" in m
 
 def dd(modo, espera):
     capa_nueva()
@@ -71,7 +75,7 @@ def dd(modo, espera):
     else: arranca()
     para_la_rocola()
     m = monta(modo); di("dd %s %s: montado: %s" % (modo, espera, m))
-    if modo != "normal" and "dirsync" not in m: di("RESULTADO dd %s: /rocola/datos NO quedo con dirsync" % modo); corte(); return
+    if modo != "normal" and not sincrono(m): di("RESULTADO dd %s: /rocola/datos NO quedo sincrono (ni dirsync ni +D)" % modo); corte(); return
     f = "/rocola/datos/xp/prueba_apagon.txt"
     orden("rm -f %s %s.tmp; sync" % (f, f))
     t = None
@@ -104,13 +108,13 @@ def pon_init_nuevo():
     di("initrd: el init del repositorio pegado a: " + r.strip().replace("\n", " "))
     orden("sync; sync"); corte()
     arranca()
-    return orden("grep ' /rocola/datos ' /proc/mounts").strip()
+    return orden("grep ' /rocola/datos ' /proc/mounts; lsattr -d /rocola/datos /rocola/datos/xp /rocola/datos/grande 2>&1").strip().replace("\n", " | ")
 
 def moneda(modo, espera):
     capa_nueva()
     if modo == "initrd":
         m = pon_init_nuevo(); di("initrd: tras volver a prender: " + m)
-        if "dirsync" not in m: di("RESULTADO moneda initrd: /rocola/datos NO quedo con dirsync"); corte(); return
+        if not sincrono(m): di("RESULTADO moneda initrd: /rocola/datos NO quedo sincrono (ni dirsync ni +D)"); corte(); return
     else: arranca()
     # (entre parentesis: un «exit» suelto cerraria la linea de ordenes del puerto serie y la orden nunca contestaria)
     if not c.espera("( for p in $(pidof rocola-xp); do tr '\\0' '\\n' < /proc/$p/cmdline | grep -qx -- --importa-xp || exit 0; done; exit 1 )", 900, 10):

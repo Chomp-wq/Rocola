@@ -206,17 +206,19 @@ if [[ " $partes " == *" strace "* ]]; then
   # cada crear, enlazar, cambiar de nombre y borrar ANTES de volver de la llamada. Aqui: las opciones salen del init del repositorio, se
   # monta un ext4 en un archivo con ellas, la rocola guarda alli, y se mide (strace -T) cuanto tarda cada cambio de nombre: con dirsync
   # espera al disco (milisegundos), sin el vuelve al momento (microsegundos). Que sobrevive a un corte de luz se ve en QEMU, no aqui.
+  # (la 55, SISTEMA3) el montaje ya NO lleva dirsync: el mismo efecto va por carpeta con el atributo +D (chattr), que el init pone en /rocola/datos y en
+  # /rocola/datos/xp cada arranque y quita en lo regenerable (grande). Que sobrevive a un corte se ve en QEMU (Pruebas/Qemu/apagones.py, prueba v55 P3).
   opc=$(sed -n 's/^DATOS_OPC=//p' "$XP/../../board/rocola/initramfs/init" | head -1)
   ini="$XP/../../board/rocola/initramfs/init"
-  si "strace: el initramfs monta lo aprendido (/rocola/datos) con dirsync ($opc): DATOS_OPC lo trae y todo mount de /raiz/rocola/datos la usa" \
-    bash -c "[[ ',$opc,' == *',dirsync,'* ]] && [ \$(grep -cE '^[[:space:]]*(if ! )?mount .*/raiz/rocola/datos' '$ini') -ge 2 ] && ! grep -E '^[[:space:]]*(if ! )?mount .*/raiz/rocola/datos' '$ini' | grep -vq -- '-o \$DATOS_OPC '"
-  for m in dirsync nodirsync; do
+  si "strace: el initramfs monta lo aprendido (/rocola/datos) SIN dirsync ($opc) y le pone +D a datos y xp y -D a grande (datos_sincrono)" \
+    bash -c "[[ ',$opc,' != *',dirsync,'* ]] && [ \$(grep -cE '^[[:space:]]*(if ! )?mount .*/raiz/rocola/datos' '$ini') -ge 2 ] && ! grep -E '^[[:space:]]*(if ! )?mount .*/raiz/rocola/datos' '$ini' | grep -vq -- '-o \$DATOS_OPC ' && grep -q 'chattr +D \"\$_d\"' '$ini' && grep -q 'chattr +D \"\$_d/xp\"' '$ini' && grep -q 'chattr -D \"\$_d/\$_c\"' '$ini'"
+  for m in dirsync nodirsync; do   # («dirsync» = lo de la 55: el atributo +D en la carpeta; nodirsync = sin nada)
     img="$W/datos-$m.img"; mnt="$W/datos-$m"; rm -f "$img"; mkdir -p "$mnt"
-    truncate -s 64M "$img" && mkfs.ext4 -q "$img" && mount -o loop,"$([ $m = dirsync ] && echo "$opc" || echo noatime)" "$img" "$mnt" \
+    truncate -s 64M "$img" && mkfs.ext4 -q "$img" && mount -o loop,"$opc" "$img" "$mnt" && { [ $m = dirsync ] && chattr +D "$mnt" || true; } \
       || { echo "MAL   strace $m: no se pudo montar un ext4 de prueba (hace falta root y loop)"; mal=$((mal + 1)); continue; }
     cp -r "$DATOS0"/. "$mnt"/; rm -f "$mnt"/rocola_estado.txt*
     abre "strace-$m" "$mnt" "$PIDE" 18 KILL -- strace -f -qq -T -o "$W/strace-$m.strace" -P "$mnt/rocola_estado.txt.tmp" -P "$mnt/rocola_estado.txt" -P "$mnt/rocola_estado.txt.bak" -e trace=openat,unlink,unlinkat,link,linkat,rename,renameat,renameat2
-    grep ' '"$mnt"' ' /proc/mounts | head -1 > "$W/strace-$m.montaje"
+    { grep ' '"$mnt"' ' /proc/mounts | head -1; lsattr -d "$mnt"; } > "$W/strace-$m.montaje"
     python3 - "$W/strace-$m.strace" > "$W/strace-$m.tiempos" <<'EOP'
 import re, sys
 # por clase: el cambio de nombre (.tmp -> estado), crear el de paso, borrar el .bak y enlazar el .bak; y la suma por guardado
@@ -239,8 +241,8 @@ EOP
   read -r nd md0 mind cd bd ed sd < "$W/strace-dirsync.tiempos"; read -r nn mdn minn cn bn en sn < "$W/strace-nodirsync.tiempos"
   echo "  cambios de nombre del estado: con dirsync $nd (mediana $md0 ms, el mas rapido $mind ms); sin dirsync $nn (mediana $mdn ms)"
   echo "  medianas por guardado (crear el de paso / borrar el .bak / enlazar el .bak / cambio de nombre = suma): con dirsync $cd / $bd / $ed / $md0 = $sd ms; sin dirsync $cn / $bn / $en / $mdn = $sn ms"
-  si "strace: montado con dirsync, la rocola guarda alli igual (3 o mas guardados) y cada cambio de nombre espera al disco (el mas rapido >= 5 veces la mediana sin dirsync)" \
-    bash -c "grep -q dirsync '$W/strace-dirsync.montaje' && [ '${nd:-0}' -ge 3 ] && [ '${nn:-0}' -ge 3 ] && python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) >= 5 * max(float(sys.argv[2]), 0.001) else 1)' '${mind:-0}' '${mdn:-0}'"
+  si "strace: con +D en la carpeta, la rocola guarda alli igual (3 o mas guardados) y cada cambio de nombre espera al disco (el mas rapido >= 5 veces la mediana sin dirsync)" \
+    bash -c "grep -qE '^.{3}D' '$W/strace-dirsync.montaje' && ! grep -q dirsync '$W/strace-dirsync.montaje' && [ '${nd:-0}' -ge 3 ] && [ '${nn:-0}' -ge 3 ] && python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) >= 5 * max(float(sys.argv[2]), 0.001) else 1)' '${mind:-0}' '${mdn:-0}'"
 fi
 
 # ---------------------------------------------------------------- el importador de XP no trae el estado del dia ni pisa el de rocola-xp
