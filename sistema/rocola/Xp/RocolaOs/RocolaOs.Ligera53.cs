@@ -18,7 +18,7 @@ namespace Rocola
     internal static class RocolaOsLigera53
     {
         // ¿esta puesta «Ligera»? (sin Rocola OS o sin la rocola, no)
-        internal static bool Si { get { return RocolaOs.Activo && RocolaOsAuroraSuave.Ligera(); } }
+        internal static bool Si { get { return RocolaOsAuroraSuave.Ligera(); } }
         // la mitad de n (hacia arriba), sin bajar de 1 si n lo era
         internal static int Mitad(int n) { return n <= 1 ? n : (n + 1) / 2; }
         internal static int Cuenta(int n) { return Si ? Mitad(n) : n; }
@@ -46,6 +46,53 @@ namespace Rocola
                 }
             }
             catch (Exception ex) { RocolaOs.Falla("calidad", "los vidrios con la calidad Ligera", ex); }
+        }
+    }
+}
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+        // (la 53) LAS COMPROBACIONES de la calidad (las llama --prueba-unica con una rocola «vacia»; deja todo como estaba): el renglon grande de Equipo dice la calidad
+        // puesta con las cuatro palabras de siempre, «a mano» cuando los ajustes no son los de ninguna, y «Ligera» apaga los cuatro vidrios que desenfocan (y salir de
+        // «Ligera» los devuelve; si el dueno enciende uno a mano mientras tanto, manda el)
+        internal void RocolaOsPruebaCalidad(Action<string, bool> si)
+        {
+            string[] claves = RocolaOsLigera53.ClavesVidrio;
+            string[] antesV = new string[claves.Length];
+            for (int i = 0; i < claves.Length; i++) antesV[i] = RocolaOs.Ajuste(claves[i]);
+            int nv0 = nieblasNiv, rv0 = relevoNiv, fg0 = fugacesNiv; float ed0 = estrellasDens, am0 = auroraAmount; bool eg0 = estrellaEspejo;
+            try
+            {
+                for (int i = 0; i < claves.Length; i++) RocolaOs.PonAjuste(claves[i], "1");
+                string[] esperado = { "Ahora: Alta (lo más vistoso)", "Ahora: Media (equilibrada)", "Ahora: Baja (más sencilla)", "Ahora: Ligera (lo más fluido)" };
+                Func<bool, bool> todos = encendidos => { foreach (string c in claves) if (RocolaOs.AjusteSiNo(c) != encendidos) return false; return true; };
+                UnicaCalidadPon(3);
+                si("calidad: con «Ligera» el renglon grande de Equipo dice «" + esperado[3] + "» (dice «" + UnicaCalidadTextoAhora() + "»)", UnicaCalidadTextoAhora() == esperado[3]);
+                si("calidad: «Ligera» apaga los cuatro vidrios que desenfocan", todos(false));
+                UnicaCalidadPon(0);
+                si("calidad: de «Ligera» a «Alta» el renglon dice «" + esperado[0] + "» (dice «" + UnicaCalidadTextoAhora() + "»)", UnicaCalidadTextoAhora() == esperado[0]);
+                si("calidad: de «Ligera» a «Alta» vuelven los cuatro vidrios que ella apago", todos(true));
+                for (int k = 1; k <= 2; k++)
+                {
+                    UnicaCalidadPon(k);
+                    si("calidad: con la eleccion " + k + " el renglon dice «" + esperado[k] + "» (dice «" + UnicaCalidadTextoAhora() + "»)", UnicaCalidadTextoAhora() == esperado[k]);
+                    si("calidad: «" + esperado[k] + "» no toca los vidrios (siguen encendidos)", todos(true));
+                }
+                // de «Ligera» a «Media» con un vidrio que el dueno volvio a encender a mano: manda el
+                UnicaCalidadPon(3); RocolaOs.PonAjuste("vidrio_lista", "1"); UnicaCalidadPon(1);
+                si("calidad: lo que el dueno encendio a mano en «Ligera» sigue encendido al salir de ella, y los demas vuelven", RocolaOs.AjusteSiNo("vidrio_lista") && todos(true));
+                // a mano: un efecto que no es el de ningun preset
+                UnicaCalidadPon(0);
+                nieblasNiv = nieblasNiv == NivMedio ? NivBajo : NivMedio;
+                si("calidad: con un ajuste que no es de ningun preset dice «a mano»", UnicaCalidadTextoAhora() == "Ahora: a mano (no coincide con ninguna)");
+            }
+            finally
+            {
+                nieblasNiv = nv0; relevoNiv = rv0; fugacesNiv = fg0; estrellasDens = ed0; auroraAmount = am0; estrellaEspejo = eg0;
+                for (int i = 0; i < claves.Length; i++) RocolaOs.PonAjuste(claves[i], antesV[i] ?? "");
+            }
         }
     }
 }

@@ -120,6 +120,7 @@ namespace Rocola
                 bool vuelto = true;
                 foreach (KeyValuePair<Form1.UnicaMando, int> kv in antes) if (kv.Key.Valor() != kv.Value) vuelto = false;
                 Si("se restauro lo de antes de la prueba (todos los mandos)", vuelto);
+                try { f.RocolaOsPruebaCalidad(Si); } catch (Exception ex) { Si("la calidad (la 53): comprobaciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
                 v.AlCerrar();
             }
             finally { RocolaOsTechoNivel.CuentaDePrueba = null; v.Dispose(); }
