@@ -1335,7 +1335,7 @@ namespace Rocola
             // Asi pasar de pagina no dispara reconstrucciones completas repetidas (evita el tiron en XP).
             public void RefreshCover(string coverPath)
             {
-                if (Page == null || coverPath == null) return;
+                if (Page == null || coverPath == null || RocolaOsRefrescoSobra()) return;   // ROCOLA OS g1030: (XP) if (Page == null || coverPath == null) return; — con la tarjeta dibujando la pared no se hornea ninguna casilla por procesador (RocolaOs/RocolaOs.ParedMemoria53.cs)
                 int w = Width, h = Height;
                 if (cubeCache == null || cubeCache.Width != w || cubeCache.Height != h) { InvalidateCubeCache(); return; }
                 int cw = w / Cols, ch = h / Rows;

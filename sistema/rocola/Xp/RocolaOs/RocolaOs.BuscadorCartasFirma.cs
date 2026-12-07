@@ -106,7 +106,7 @@ namespace Rocola
     {
         // (latido de 1 s, RocolaOs.BuscadorSugerencias.cs) con el buscador cerrado, la memoria de imagenes de las tarjetas se suelta
         internal static long SearchOverlayImgsSueltas() { return SearchOverlay.RocolaOsImgsSueltas; }
-        internal void RocolaOsCartasSuelta() { if (!searchOpen && searchOverlay != null) searchOverlay.RocolaOsImgsSuelta(); }
+        internal void RocolaOsCartasSuelta() { if (searchOpen) return; RocolaOsMiniSuelta(); if (searchOverlay != null) searchOverlay.RocolaOsImgsSuelta(); }
 
         // g960 (Form1.Video.cs, EnsureUiPieza): la hornada de la imagen de las tarjetas. Devuelve lo mismo que PintaCartasConCambios (null = entera; si no, los trozos)
         private Rectangle[] RocolaOsPintaCartas(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, int dx, int dy, bool entera)

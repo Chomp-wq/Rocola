@@ -21,6 +21,7 @@ namespace Rocola
 
         // ---------- el catalogo ----------
         private static object catDe; private static bool catArmando;
+        private static object catFallo; private static long catFalloMs; // LA 53 (B1): el catalogo que fallo al indexarse no se reintenta en cada consulta
         internal static long CatalogoMs; internal static long CatalogoBytes; internal static string CatalogoEstado = "sin catalogo";
         // se llama seguido y es barato: si el catalogo de la pared cambio (o llego), lo indexa
         internal static void Mira()
@@ -28,6 +29,7 @@ namespace Rocola
             Form1.RocolaOsPgCatalogo c = null;
             try { c = Form1.RocolaOsPgDescarga.Actual; } catch { }
             if (ReferenceEquals(c, Volatile.Read(ref catDe))) { MiraAprendido(); return; }
+            if (c != null && ReferenceEquals(c, Volatile.Read(ref catFallo)) && Environment.TickCount64 - Volatile.Read(ref catFalloMs) < 600000) { MiraAprendido(); return; }
             if (c == null) { Volatile.Write(ref catDe, null); RocolaOsBuscador2.PonCatalogo(null); CatalogoEstado = "sin catalogo"; MiraAprendido(); return; }
             lock (typeof(RocolaOsBuscador2Dic))
             {
@@ -38,7 +40,7 @@ namespace Rocola
             Action trabajo = delegate
             {
                 try { ArmaCatalogo(cat); }
-                catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "indexar el catalogo", ex); }
+                catch (Exception ex) { Volatile.Write(ref catFalloMs, Environment.TickCount64); Volatile.Write(ref catFallo, cat); RocolaOs.Falla(RocolaOsBuscador2.Funcion, "indexar el catalogo (no se reintenta en 10 min)", ex); }
                 finally { lock (typeof(RocolaOsBuscador2Dic)) catArmando = false; }
             };
             if (RocolaOsBuscador2.Sincrono) trabajo(); else RocolaOs.Hilo("buscador2-catalogo", trabajo);
