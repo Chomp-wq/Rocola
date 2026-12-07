@@ -1622,11 +1622,27 @@ namespace Rocola
         // LA FASE DEL VIGILANTE (I3: fase= de /run/rocola-soloist/estado: sin_llave, sin_programa, bajando, arrancando, corriendo, caducado,
         // esperando o parado; «-» si no esta). En el hilo de Spotify, con el estado (como mucho cada segundo): un archivo chico en memoria.
         internal static volatile string FaseVigilante = "-";
+        // (la 55, P2, BUSCA3) el archivo del vigilante solo se vuelve a leer si cambio su fecha (una sola llamada al sistema) o ya pasaron 5 s; lo leido se recuerda
+        private static long faseLeidaMs = long.MinValue / 2; private static DateTime faseFecha = DateTime.MinValue; private static string faseLeida = "-";
         private static string LeeFaseVigilante()
         {
             try
             {
-                foreach (string l in File.ReadLines(RocolaOs.Run("rocola-soloist/estado")))
+                string ruta = RocolaOs.Run("rocola-soloist/estado");
+                DateTime fecha = File.GetLastWriteTimeUtc(ruta); long ahoraMs = Environment.TickCount64;
+                if (fecha == faseFecha && ahoraMs - faseLeidaMs < 5000) return faseLeida;
+                string r = LeeFaseVigilanteYa(ruta);
+                faseFecha = fecha; faseLeidaMs = ahoraMs; faseLeida = r;
+                return r;
+            }
+            catch { }
+            return "-";
+        }
+        private static string LeeFaseVigilanteYa(string ruta)
+        {
+            try
+            {
+                foreach (string l in File.ReadLines(ruta))
                 {
                     if (!l.StartsWith("fase=", StringComparison.Ordinal)) continue;
                     string v = l.Substring(5).Trim();

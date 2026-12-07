@@ -793,13 +793,77 @@ namespace Rocola
             }
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             long c0 = GC.GetTotalMemory(true);
-            sw.Restart();
-            B2Indice dic = RocolaOsBuscador2Dic.ArmaDe(cat);
+            sw.Restart(); long armaAb0 = GC.GetAllocatedBytesForCurrentThread();
+            B2Indice dic = RocolaOsBuscador2Dic.ArmaDe(cat); long armaPide = GC.GetAllocatedBytesForCurrentThread() - armaAb0;
             double catMs = sw.Elapsed.TotalMilliseconds;
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             long c1 = GC.GetTotalMemory(true);
             Console.WriteLine("      el diccionario del catalogo: " + dic.N + " cosas, " + dic.NPal + " palabras distintas: armar " + F(catMs) + " ms; memoria +" + F((c1 - c0) / 1048576.0) + " MB (cuenta del indice " + F(dic.Bytes() / 1048576.0) + " MB, sin contar el byte[] del catalogo, que ya tiene la pared)");
             Si("el catalogo entero cabe: se arma en menos de 20 s y suma menos de 60 MB", catMs < 20000 && (c1 - c0) < 60L * 1048576);
+            {
+                // (la 55, P2) las palabras distintas se numeran por su primera aparicion (como antes de buscarlas sin armar la cadena) y no se repite ninguna
+                int mayor = -1; bool orden = true; System.Collections.Generic.HashSet<string> vistas = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+                foreach (int w in dic.Pal) { if (w > mayor + 1) { orden = false; break; } if (w > mayor) mayor = w; }
+                foreach (string t in dic.Txt) if (!vistas.Add(t)) { orden = false; break; }
+                Si("las palabras del diccionario van por orden de primera aparicion y sin repetirse (" + dic.NPal + ")", orden && mayor + 1 == dic.NPal);
+            }
+            // (la 55, P2) EL DICCIONARIO YA ARMADO EN EL DISCO: se guarda, se lee de vuelta y es EXACTAMENTE el mismo (cada arreglo, cada cadena, los nombres y lo que contesta una busqueda)
+            {
+                string rutaCache = Path.Combine(Path.GetTempPath(), "rocola_dic_prueba_" + Environment.ProcessId + ".bin");
+                try
+                {
+                    long g0 = Stopwatch.GetTimestamp();
+                    RocolaOsBuscador2Cache.Guarda(rutaCache, "sha-de-prueba", cat.Length, dic);
+                    double gMs = (Stopwatch.GetTimestamp() - g0) * 1000.0 / Stopwatch.Frequency;
+                    GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                    long mm0 = GC.GetTotalMemory(true); long a0 = GC.GetAllocatedBytesForCurrentThread();
+                    long l0 = Stopwatch.GetTimestamp();
+                    B2Indice leido = RocolaOsBuscador2Cache.Lee(rutaCache, "sha-de-prueba", cat.Length);
+                    double lMs = (Stopwatch.GetTimestamp() - l0) * 1000.0 / Stopwatch.Frequency; long pedida = GC.GetAllocatedBytesForCurrentThread() - a0;
+                    Si("el diccionario guardado se lee de vuelta", leido != null);
+                    if (leido != null)
+                    {
+                        RocolaOsBuscador2Dic.PonNombres(leido, cat);
+                        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                        long mm1 = GC.GetTotalMemory(true);
+                        Console.WriteLine("      el diccionario del disco: guardar " + F(gMs) + " ms (" + F(RocolaOsBuscador2Cache.UltimoBytes / 1048576.0) + " MB en el archivo); LEER " + F(lMs) + " ms, pide " + F(pedida / 1048576.0) + " MB, queda +" + F((mm1 - mm0) / 1048576.0) + " MB (armar: " + F(catMs) + " ms, pide " + F(armaPide / 1048576.0) + " MB y deja +" + F((c1 - c0) / 1048576.0) + " MB)");
+                        int dist = 0; string primero = null;
+                        foreach (System.Reflection.FieldInfo fi in typeof(B2Indice).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+                        {
+                            if (fi.FieldType == typeof(object) || typeof(Delegate).IsAssignableFrom(fi.FieldType)) continue;
+                            if (fi.Name == "visto" || fi.Name == "cand" || fi.Name == "pegSello" || fi.Name == "todosBuf" || fi.Name.StartsWith("h") && fi.FieldType.IsArray || fi.Name.StartsWith("slot") || fi.Name == "sello" || fi.Name == "pegMarca" || fi.Name == "nh" || fi.Name.StartsWith("Escaneos") || fi.Name == "TicksEscaneo" || fi.Name == "UltCandidatos" || fi.Name == "UltAciertos") continue;
+                            object x = fi.GetValue(dic), y = fi.GetValue(leido);
+                            bool igual;
+                            if (x == null || y == null) igual = x == null && y == null;
+                            else if (x is Array ax) { Array ay = (Array)y; igual = ax.Length == ay.Length && ax.GetType() == ay.GetType(); if (igual) { System.Collections.IEnumerator ex = ax.GetEnumerator(), ey = ay.GetEnumerator(); while (ex.MoveNext() && ey.MoveNext()) if (!Equals(ex.Current, ey.Current)) { igual = false; break; } } }
+                            else igual = Equals(x, y);
+                            if (!igual) { dist++; if (primero == null) primero = fi.Name; }
+                        }
+                        Si("el diccionario leido es IGUAL al armado, campo por campo (distintos: " + dist + (primero != null ? ", el primero: " + primero : "") + ")", dist == 0);
+                        int malN = 0;
+                        for (int i = 0; i < dic.N; i++) if (dic.NombreDe(i) != leido.NombreDe(i) || dic.DeDe(i) != leido.DeDe(i)) { malN++; if (malN > 3) break; }
+                        Si("los nombres de las 226 000 cosas, iguales", malN == 0);
+                        string[] qs = { "a", "ang", "los cu", "queen", "beatles", "cuerbos del sur", "shakira", "sinatra", "xilo", "dos pal" }; int malB = 0;
+                        foreach (string qq in qs)
+                        {
+                            B2Consulta cq = RocolaOsBuscador2.Prepara(qq);
+                            B2Analisis a1 = dic.Busca(cq, 40, true), a2 = leido.Busca(cq, 40, true);
+                            bool ok = a1.Total == a2.Total && a1.Top.Length == a2.Top.Length;
+                            for (int i = 0; ok && i < a1.Top.Length; i++) ok = a1.Top[i].It == a2.Top[i].It && a1.Top[i].Pts == a2.Top[i].Pts && a1.Top[i].Rel == a2.Top[i].Rel;
+                            if (!ok) malB++;
+                        }
+                        Si("las mismas busquedas dan lo mismo con el diccionario leido (" + qs.Length + " textos)", malB == 0);
+                    }
+                    // un archivo de otro catalogo, otro tamano o cortado no se usa
+                    Si("con otro sha no se usa", RocolaOsBuscador2Cache.Lee(rutaCache, "otro", cat.Length) == null);
+                    Si("con otro tamano de catalogo no se usa", RocolaOsBuscador2Cache.Lee(rutaCache, "sha-de-prueba", cat.Length + 1) == null);
+                    byte[] bb = File.ReadAllBytes(rutaCache); File.WriteAllBytes(rutaCache, new List<byte>(bb).GetRange(0, bb.Length / 2).ToArray());
+                    Si("cortado a la mitad no se usa", RocolaOsBuscador2Cache.Lee(rutaCache, "sha-de-prueba", cat.Length) == null);
+                    File.WriteAllBytes(rutaCache, bb.AsSpan(0, bb.Length - 1).ToArray());
+                    Si("sin su ultimo byte no se usa", RocolaOsBuscador2Cache.Lee(rutaCache, "sha-de-prueba", cat.Length) == null);
+                }
+                finally { try { File.Delete(rutaCache); } catch { } }
+            }
             RocolaOsBuscador2.PonCatalogo(dic);
             // Interpreta con la biblioteca, el catalogo y lo aprendido, tecla a tecla
             List<string> teclas2 = new List<string>(); Sintetica sc = new Sintetica(15000, 1.0);

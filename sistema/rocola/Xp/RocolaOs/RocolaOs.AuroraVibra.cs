@@ -79,7 +79,21 @@ namespace Rocola
         }
 
         // La orden `rocola-xp --prueba-aurora-vibra`: el costo de armar la malla de G contra la de XP (la del brillo mas el relleno), con datos inventados.
-        private static int Prueba(string[] a) { return GpuPanel.RocolaOsVibraBanco(); }
+        private static int Prueba(string[] a)
+        {
+            // (la 55, P2, CIELO3) Math.SinCos da EXACTAMENTE lo mismo que Math.Sin y Math.Cos por separado (los angulos de la aurora y muchos mas, bit a bit)
+            int distintos = 0; ulong sem = 88172645463325252UL;
+            for (int k = 0; k < 400000; k++)
+            {
+                sem ^= sem << 13; sem ^= sem >> 7; sem ^= sem << 17;
+                double th = k < 100000 ? ((double)(float)(((sem >> 11) % 2000000) / 1000.0 - 1000.0)) : (((sem >> 11) % 2000000000UL) / 1000.0 - 1000000.0) * (k % 2 == 0 ? 1.0 : 1e-3);
+                var sc1 = Math.SinCos(th); double s1 = sc1.Sin, c1 = sc1.Cos;
+                if (BitConverter.DoubleToInt64Bits(s1) != BitConverter.DoubleToInt64Bits(Math.Sin(th)) || BitConverter.DoubleToInt64Bits(c1) != BitConverter.DoubleToInt64Bits(Math.Cos(th))) distintos++;
+            }
+            Console.WriteLine((distintos == 0 ? "BIEN " : "MAL  ") + "Math.SinCos igual a Math.Sin y Math.Cos en 400 000 angulos (distintos: " + distintos + ")");
+            if (distintos != 0) return 1;
+            return GpuPanel.RocolaOsVibraBanco();
+        }
     }
 
     // El cuerpo de la aurora a la intensidad de la maqueta (la de XP, con su alfa por CuerpoK: la columna ya tiene su alfa, aurA)
@@ -208,7 +222,7 @@ namespace Rocola
                 int c = (int)(p + 0.5f); if (c > AurCols) c = AurCols; cols[j] = c;
                 float lv = (hs[c] / alto - 0.2f) / 0.8f; if (lv < 0f) lv = 0f; else if (lv > 1f) lv = 1f;
                 k0[j] = (0.9f + 0.3f * lv) * (0.8f + 0.2f * dim);
-                for (int b = 0; b < 8; b++) { double th = (double)(k2[b] * x + fase[b]); sinT[j * 8 + b] = Math.Sin(th); cosT[j * 8 + b] = Math.Cos(th); }
+                for (int b = 0; b < 8; b++) { double th = (double)(k2[b] * x + fase[b]); var sc = Math.SinCos(th); sinT[j * 8 + b] = sc.Sin; cosT[j * 8 + b] = sc.Cos; }   // (la 55, P2, CIELO3) una llamada por par (da lo mismo que Sin y Cos por separado: lo comprueba --prueba-aurora-vibra)
             }
             float nucleoBlanco = RocolaOsCieloFiestas.NucleoBlanco();   // (5-12-2026) en la Navidad sin musica el nucleo lleva menos blanco: el rojo y el verde no salen rosa y menta
             for (int li = RocolaOsAuroraVibra.Lineas - 1; li >= 0; li--)

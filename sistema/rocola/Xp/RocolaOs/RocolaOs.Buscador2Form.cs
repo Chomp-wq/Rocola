@@ -93,6 +93,14 @@ namespace Rocola
                 string r; if (!normGen.TryGetValue(g, out r)) { r = MotorBusqueda.Normaliza(g); normGen[g] = r; }
                 return r;
             };
+            // (la 55, P2) lo normalizado de un artista y de un disco se recuerda: sale una vez por nombre y no una por cancion (Normaliza da siempre lo mismo para el mismo texto)
+            Dictionary<string, string> normArt = new Dictionary<string, string>(StringComparer.Ordinal), normDisco = new Dictionary<string, string>(StringComparer.Ordinal);
+            Func<Dictionary<string, string>, string, string> memo = delegate (Dictionary<string, string> m, string t)
+            {
+                if (string.IsNullOrEmpty(t)) return MotorBusqueda.Normaliza(t ?? "");
+                string r; if (!m.TryGetValue(t, out r)) { r = MotorBusqueda.Normaliza(t); m[t] = r; }
+                return r;
+            };
             Func<Album, string> generoDe = delegate (Album al)
             {
                 if (al == null) return null;
@@ -115,12 +123,12 @@ namespace Rocola
                 }
                 else if (k == 1 && si.AlbumRef != null)
                 {
-                    f0 = MotorBusqueda.Normaliza(si.AlbumRef.Name ?? ""); f1 = MotorBusqueda.Normaliza(si.AlbumRef.Artist ?? ""); f3 = generoDe(si.AlbumRef);
+                    f0 = memo(normDisco, si.AlbumRef.Name ?? ""); f1 = memo(normArt, si.AlbumRef.Artist ?? ""); f3 = generoDe(si.AlbumRef);
                 }
                 else if (k == 2 && si.TrackRef != null)
                 {
-                    f0 = MotorBusqueda.Normaliza(RocolaOsB2QuitaPista(si.TrackRef.Title ?? "")); f1 = MotorBusqueda.Normaliza(si.TrackRef.Artist ?? "");
-                    f2 = si.AlbumRef != null ? MotorBusqueda.Normaliza(si.AlbumRef.Name ?? "") : null;
+                    f0 = MotorBusqueda.Normaliza(RocolaOsB2QuitaPista(si.TrackRef.Title ?? "")); f1 = memo(normArt, si.TrackRef.Artist ?? "");
+                    f2 = si.AlbumRef != null ? memo(normDisco, si.AlbumRef.Name ?? "") : null;
                     f3 = gen(si.TrackRef.Genre) ?? generoDe(si.AlbumRef);
                 }
                 a.Agrega(k < 0 || k > 2 ? 2 : k, 0f, true, f0, f1, f2, f3);

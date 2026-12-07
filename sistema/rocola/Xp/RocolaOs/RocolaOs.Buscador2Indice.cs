@@ -44,7 +44,7 @@ namespace Rocola
         internal bool Vacio { get { return Qs.Length == 0; } }
     }
 
-    internal sealed class B2Indice
+    internal sealed partial class B2Indice
     {
         internal const int MaxQ = 8, MaxCampo0 = 30, MaxCampo1 = 12, MaxCampo2 = 10, MaxCampo3 = 8;
         internal static readonly double[] PesoCampo = { 1.0, 0.9, 0.6, 0.55 };   // nombre, artista, disco, genero
@@ -82,6 +82,8 @@ namespace Rocola
         internal sealed class Armador
         {
             private readonly Dictionary<string, int> ids = new Dictionary<string, int>(StringComparer.Ordinal);
+            private readonly Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>> idsSpan;   // (la 55, P2) buscar la palabra sin armar su cadena (solo las nuevas la arman)
+            internal Armador() { idsSpan = ids.GetAlternateLookup<ReadOnlySpan<char>>(); }
             private readonly List<string> palabras = new List<string>();
             private int[] pal = new int[1024]; private int npal;
             private int[] off = new int[256]; private uint[] cnt = new uint[256]; private byte[] tipo = new byte[256]; private float[] fama = new float[256]; private bool[] tuyo = new bool[256];
@@ -110,9 +112,9 @@ namespace Rocola
                     while (i < L && f[i] == ' ') i++;
                     if (i >= L) break;
                     int j = i; while (j < L && f[j] != ' ') j++;
-                    string w = f.Substring(i, j - i);
+                    ReadOnlySpan<char> ws = f.AsSpan(i, j - i);
                     int id;
-                    if (!ids.TryGetValue(w, out id)) { id = palabras.Count; ids[w] = id; palabras.Add(w); }
+                    if (!idsSpan.TryGetValue(ws, out id)) { string w = ws.ToString(); id = palabras.Count; ids[w] = id; palabras.Add(w); }
                     if (npal == pal.Length) Array.Resize(ref pal, npal * 2);
                     pal[npal++] = id; k++;
                     i = j;
@@ -190,6 +192,11 @@ namespace Rocola
             for (int it = 0; it < N; it++) if ((Cnt[it] & 255) >= 2) its.Add(it);
             pegIt = its.ToArray();
             Array.Sort(pegIt, CmpJuntos);
+            ArmaMemoria();
+        }
+        // (la 55, P2) lo que se recuerda de una busqueda a la otra: arreglos del tamano de la biblioteca, vacios; los pide ArmaListas y la lectura del indice guardado
+        private void ArmaMemoria()
+        {
             int cp = N;
             visto = new int[cp]; cand = new int[Math.Max(16, cp)]; pegSello = new int[cp];
             hIt = new int[Math.Max(16, Math.Min(cp, 4096))]; hRel = new double[hIt.Length]; hPts = new double[hIt.Length]; hFlag = new byte[hIt.Length];
@@ -320,6 +327,7 @@ namespace Rocola
                         {
                             int w = porLargo[k];
                             if (s[w] != 0) continue;
+                            if (RocolaOsBuscador2Texto.Cuenta(mq & ~MTxt[w]) > 1) continue;   // (la 55, P2, BUSCA2) con una sola falta, a lo mas UNA letra distinta de lo escrito falta en la palabra: no se toca su texto
                             if (UnaFaltaIgualLargo(q, Txt[w], ql)) Pon(s, ref tc, ref nt, w, RocolaOsBuscador2Texto.FaltaMedio);
                         }
                 }

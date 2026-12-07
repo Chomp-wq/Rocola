@@ -126,7 +126,10 @@ namespace Rocola
             for (int i = 0; i < NZ; i++)
             {
                 float b = ZB[i], dx = x < ZX0[i] ? ZX0[i] - x : (x > ZX1[i] ? x - ZX1[i] : 0f), dy = y < ZY0[i] ? ZY0[i] - y : (y > ZY1[i] ? y - ZY1[i] : 0f);
-                float d = (float)Math.Sqrt(dx * dx + dy * dy);
+                // (la 55, P2, CIELO5) lo lejano sale sin la raiz: si la distancia al cuadrado pasa de (b + 0,1 %)^2, la raiz seria mayor que b y se hacia `continue` (el margen cubre el redondeo)
+                float d2 = dx * dx + dy * dy, bm = b * 1.001f;
+                if (d2 >= bm * bm) continue;
+                float d = (float)Math.Sqrt(d2);
                 if (d >= b) continue;
                 float v = ZA[i] * (1f - d / b);
                 if (v > mejor) mejor = v;
