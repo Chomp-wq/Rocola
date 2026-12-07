@@ -202,8 +202,10 @@ namespace Rocola
                     // (VersionCopias) y, mientras queden parejas por medir, a los 2 minutos como pronto; una pasada completa o otra cadena, al momento
                     int v = Volatile.Read(ref VersionCopias);
                     long ahoraMs = Environment.TickCount64;
-                    bool pendientes = Volatile.Read(ref estado).Pendientes > 0;
-                    if (completa || cad != cadAntes || (v != version && (!pendientes || ahoraMs - ultimaPublicaMs >= PublicaCadaMs)))
+                    Estado actual = Volatile.Read(ref estado);
+                    bool pendientes = actual.Pendientes > 0;
+                    long cada = Math.Min(PublicaCadaMs, (long)(actual.Pares.Count * PublicaMsPorPareja));   // (lo que cuesta rehacer: con 50 000 parejas, 2 minutos; con 3, nada)
+                    if (completa || cad != cadAntes || (v != version && (!pendientes || ahoraMs - ultimaPublicaMs >= cada)))
                     {
                         version = v; cadAntes = cad; ultimaPublicaMs = ahoraMs;
                         Publica(grupos, cad, archivos, completa);
@@ -217,6 +219,7 @@ namespace Rocola
         private const int EsperaSinTrabajoMs = 60000;
         // (la 53, Q1) con parejas por medir, las publicaciones por una medida nueva van como mucho cada 2 minutos
         internal static int PublicaCadaMs = 120000;
+        internal const double PublicaMsPorPareja = 2.4;   // (50 000 parejas: los 2 minutos; una biblioteca chica no espera nada)
         // (la 53, Q1) las rutas que estan en algun grupo (la pasada completa la pone) y la cuenta de lo medido que SI toca a un grupo
         private static HashSet<string> enGrupos;
         internal static int VersionCopias;

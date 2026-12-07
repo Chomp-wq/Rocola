@@ -6,13 +6,14 @@
 #   escenas: orden (la orden --prueba-telefono y el QR leido con OpenCV si esta)
 #            web (enlazar, pagina, estado, interruptor, volumen, modo noche, zip, llaves en disco)
 #            seguridad (sin llave, llave mala, provisional inventada, 10 fallos y el cierre de la puerta, la ruta no se apunta)
+#            foto (la 53, Q6: la foto del estado solo se arma cada segundo si alguien la mira)
 #            caps (capturas de la seccion)
 #   W, DATOS0, CAPTURAS (donde se copian las capturas), PUERTO
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
 set -u
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-orden web seguridad caps}"
+escenas="${*:-orden web seguridad foto caps}"
 W=${W:-/root/rocola-trabajo/obra49-TE/w/telefono}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -120,6 +121,27 @@ if [[ " $escenas " == *" seguridad "* ]]; then
     si "seg: tras 10 fallos la puerta se cierra para esa direccion (429)" test "$(codigo "$B/t/DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD/api/estado")" = 429
     si "seg: la bitacora no guarda ninguna ruta con llave" bash -c "! grep -qE '/t/|/e/' '$d/rocola_os_bitacora.txt'"
   else echo "MAL   seg: no abrio el puerto"; mal=$((mal + 1)); fi
+  wait $PID 2>/dev/null
+fi
+
+# ====================================================================================================================================
+if [[ " $escenas " == *" foto "* ]]; then
+  echo "== foto (la 53, Q6: la foto del estado no se arma cada segundo si nadie la pide; con la pagina abierta, si; y la primera peticion sale fresca)"
+  d=$(datos foto); arranca foto "$d" 120
+  fotos() { sed -n 's/^telefono_fotos=//p' "$W/foto/run/rocola-vivo.txt" 2>/dev/null | head -1; }
+  if espera_puerto && espera_prov foto; then
+    B=http://127.0.0.1:$PUERTO; P=$(cat "$W/foto/prov.txt")
+    H -X POST "$B/e/$P/enlaza?nombre=Telefono%20de%20prueba" > "$W/foto/enlaza.json"; K=$(J 'd.get("llave","")' < "$W/foto/enlaza.json")
+    sleep 20; a=$(fotos); sleep 20; b=$(fotos)
+    echo "  (sin que nadie la pida: $a fotos y 20 s despues $b)"
+    si "foto: sin nadie mirando, en 20 s se arma la foto 1 vez como mucho (antes, 20)" test "$(( ${b:-999} - ${a:-0} ))" -le 1
+    H "$B/t/$K/api/estado" > "$W/foto/estado-primera.json"
+    si "foto: la primera peticion tras un rato sin mirar da un estado valido y lleva el telefono" bash -c "python3 -c 'import json,sys; json.load(open(sys.argv[1]))' '$W/foto/estado-primera.json' && grep -q 'Telefono de prueba' '$W/foto/estado-primera.json'"
+    for i in 1 2 3 4 5; do H "$B/t/$K/api/estado" > /dev/null; sleep 1; done
+    sleep 17; c=$(fotos)
+    echo "  (con la pagina abierta: $c fotos)"
+    si "foto: con la pagina abierta la foto se arma cada segundo (al menos 10 mas en esos 22 s)" test "$(( ${c:-0} - ${b:-0} ))" -ge 10
+  else echo "MAL   foto: la rocola no abrio el puerto o no dio la provisional"; mal=$((mal + 1)); fi
   wait $PID 2>/dev/null
 fi
 
