@@ -34,26 +34,93 @@ namespace Rocola
         private static double Acota(double v, double a, double b) { return Math.Max(a, Math.Min(b, v)); }
         private static bool Fin(double v) { return !double.IsNaN(v) && !double.IsInfinity(v); }
         // LA CUENTA (pura): de las medidas y sus datos de XP
+        // (6-12-2026, la 53, A3) SIN LISTAS NUEVAS NI ORDENAR TODO: con las 118 000 medidas del bar, cada cuenta armaba cinco List<double> (hasta ~1 MB cada una, en el
+        // monton de objetos grandes, y sus copias al crecer: ~20 MB) y las ordenaba enteras. Ahora los cinco arreglos se reusan (una Junta por hilo de cuenta, bajo su
+        // cerrojo) y el percentil sale de una seleccion (Pct con arreglo): EL MISMO NUMERO, bit a bit (ver Pct). La cuenta de antes, tal cual, en
+        // RocolaOs.CadenaNuevaEstimaPrueba.cs (CalculaOrdenando), y la prueba compara las dos con tablas inventadas (--prueba-cadena-nueva estimada).
         internal static RocolaOsAprendida Calcula(List<Par> pares, double t, double c, char cadena, int version)
         {
-            RocolaOsAprendida k = new RocolaOsAprendida { Cadena = cadena, Version = version, T = t, C = c };
-            List<double> dli = new List<double>(), dtp = new List<double>(), dlr = new List<double>(), tpa = new List<double>(), gan = new List<double>();
-            foreach (Par p in pares)
+            lock (Junta.Cerrojo)
             {
-                if (!Fin(p.L) || !Fin(p.Tp)) continue;
-                tpa.Add(p.Tp);
-                gan.Add(Math.Min(t - p.L, c - p.Tp));
-                if (Fin(p.Lkfs)) { dli.Add(p.L - p.Lkfs); if (Fin(p.PicoXp)) dtp.Add(p.Tp - p.PicoXp); }
-                if (Fin(p.LRms)) dlr.Add(p.L - p.LRms);
+                Junta j = Junta.LaDe(t, c);
+                foreach (Par p in pares) j.Agrega(p);
+                return j.Termina(cadena, version);
             }
-            k.NInteg = dli.Count; k.NPico = dtp.Count; k.NRms = dlr.Count; k.NAbs = tpa.Count; k.NGan = gan.Count;
-            // (cotas de cordura: si un dato de XP fuera basura, la estimacion no se va a otro mundo)
-            k.DlInteg = k.NInteg >= Minimo ? Acota(Pct(dli, Percentil), -3, 6) : 0;
-            k.DtpPico = k.NPico >= Minimo ? Acota(Pct(dtp, Percentil), -3, 6) : Form1.RocolaOsEstimaPicoDb;
-            k.DlRms = k.NRms >= Minimo ? Acota(Pct(dlr, Percentil), -6, 6) : 0;
-            k.TpAbs = k.NAbs >= Minimo ? Acota(Pct(tpa, Percentil), -6, 6) : Form1.RocolaOsEstimaPicoDb;
-            k.GNada = k.NGan >= Minimo ? Acota(Pct(gan, PercentilGan), -20, 6) : double.NaN;
-            return k;
+        }
+        // los cinco arreglos de la cuenta, reusados (solo crecen). Se usan bajo Junta.Cerrojo.
+        internal sealed class Junta
+        {
+            internal static readonly object Cerrojo = new object();
+            private static Junta la;
+            internal static Junta LaDe(double t, double c) { Junta j = la ?? (la = new Junta()); j.t = t; j.c = c; j.nDli = j.nDtp = j.nDlr = j.nTpa = j.nGan = 0; return j; }
+            private double t, c;
+            private double[] dli = new double[0], dtp = new double[0], dlr = new double[0], tpa = new double[0], gan = new double[0], apoyo = new double[0];
+            private int nDli, nDtp, nDlr, nTpa, nGan;
+            private static void Pon(ref double[] a, ref int n, double v)
+            {
+                if (n == a.Length) Array.Resize(ref a, Math.Max(256, a.Length * 2));
+                a[n++] = v;
+            }
+            // lo mismo que el bucle de la cuenta de antes, en el mismo orden
+            internal void Agrega(Par p)
+            {
+                if (!Fin(p.L) || !Fin(p.Tp)) return;
+                Pon(ref tpa, ref nTpa, p.Tp);
+                Pon(ref gan, ref nGan, Math.Min(t - p.L, c - p.Tp));
+                if (Fin(p.Lkfs)) { Pon(ref dli, ref nDli, p.L - p.Lkfs); if (Fin(p.PicoXp)) Pon(ref dtp, ref nDtp, p.Tp - p.PicoXp); }
+                if (Fin(p.LRms)) Pon(ref dlr, ref nDlr, p.L - p.LRms);
+            }
+            internal RocolaOsAprendida Termina(char cadena, int version)
+            {
+                RocolaOsAprendida k = new RocolaOsAprendida { Cadena = cadena, Version = version, T = t, C = c };
+                k.NInteg = nDli; k.NPico = nDtp; k.NRms = nDlr; k.NAbs = nTpa; k.NGan = nGan;
+                int max = Math.Max(Math.Max(nDli, nDtp), Math.Max(Math.Max(nDlr, nTpa), nGan));
+                if (apoyo.Length < max) apoyo = new double[Math.Max(max, apoyo.Length * 2)];
+                // (cotas de cordura: si un dato de XP fuera basura, la estimacion no se va a otro mundo)
+                k.DlInteg = k.NInteg >= Minimo ? Acota(Pct(dli, nDli, Percentil, apoyo), -3, 6) : 0;
+                k.DtpPico = k.NPico >= Minimo ? Acota(Pct(dtp, nDtp, Percentil, apoyo), -3, 6) : Form1.RocolaOsEstimaPicoDb;
+                k.DlRms = k.NRms >= Minimo ? Acota(Pct(dlr, nDlr, Percentil, apoyo), -6, 6) : 0;
+                k.TpAbs = k.NAbs >= Minimo ? Acota(Pct(tpa, nTpa, Percentil, apoyo), -6, 6) : Form1.RocolaOsEstimaPicoDb;
+                k.GNada = k.NGan >= Minimo ? Acota(Pct(gan, nGan, PercentilGan, apoyo), -20, 6) : double.NaN;
+                return k;
+            }
+        }
+        // (A3) EL PERCENTIL DE LOS n PRIMEROS DE v SIN ORDENARLOS TODOS: el mismo puesto que Pct(List) (el de la lista ordenada), sacado con una seleccion (de tres
+        // partes, que no se atasca con valores repetidos) sobre una copia en `apoyo` (v no se toca). Da EL MISMO NUMERO BIT A BIT que ordenar: lo que ordena List.Sort
+        // (NaN primero, luego <) es el orden de double.CompareTo, y dos numeros que ahi empatan son el mismo numero salvo dos casos, +0/-0 y NaN con distinta carga;
+        // si lo elegido es uno de esos (cero o NaN), se hace como antes: copiar en el mismo orden y Array.Sort (lo mismo que List.Sort), y se toma ese puesto.
+        internal static double Pct(double[] v, int n, double p, double[] apoyo)
+        {
+            if (n <= 0) return double.NaN;
+            int k = Math.Max(0, Math.Min(n - 1, (int)Math.Ceiling(p * n) - 1));
+            Array.Copy(v, apoyo, n);
+            double r = Selecciona(apoyo, n, k);
+            if (r == 0 || double.IsNaN(r)) { Array.Copy(v, apoyo, n); Array.Sort(apoyo, 0, n); r = apoyo[k]; }
+            return r;
+        }
+        private static double Selecciona(double[] a, int n, int k)
+        {
+            int lo = 0, hi = n - 1, vueltas = 0;
+            while (lo < hi)
+            {
+                if (++vueltas > 64) { Array.Sort(a, lo, hi - lo + 1); return a[k]; }   // (por si una tabla rara la atasca: se ordena solo ese trozo)
+                int m = lo + ((hi - lo) >> 1);
+                double x = a[lo], y = a[m], z = a[hi], piv;   // la mediana de tres
+                if (x.CompareTo(y) < 0) piv = y.CompareTo(z) < 0 ? y : (x.CompareTo(z) < 0 ? z : x);
+                else piv = x.CompareTo(z) < 0 ? x : (y.CompareTo(z) < 0 ? z : y);
+                int lt = lo, i = lo, gt = hi;
+                while (i <= gt)
+                {
+                    int cmp = a[i].CompareTo(piv);
+                    if (cmp < 0) { double tmp = a[lt]; a[lt] = a[i]; a[i] = tmp; lt++; i++; }
+                    else if (cmp > 0) { double tmp = a[gt]; a[gt] = a[i]; a[i] = tmp; gt--; }
+                    else i++;
+                }
+                if (k < lt) hi = lt - 1;
+                else if (k > gt) lo = gt + 1;
+                else return a[k];
+            }
+            return a[k];
         }
         // LA PRUEBA pone una a mano (no depende de la biblioteca ni de las tablas de XP)
         internal static RocolaOsAprendida ParaPrueba;
@@ -63,6 +130,18 @@ namespace Rocola
     {
         private static readonly RocolaOsAprendida[] rocolaOsAprendidas = new RocolaOsAprendida[2];
         private static readonly long[] rocolaOsAprendidaCuando = new long[2];
+        // (6-12-2026, la 53, A3) CADA CUANTO SE REHACE con el mismo nivel y techo: antes, cada 5 s mientras el repaso medía (en el bar, unas 300 horas seguidas, toda la
+        // tabla cada vez). Ahora como mucho cada 60 s, o antes (pero no antes de 5 s) si desde la cuenta de antes cambio el 1 % de las medidas (cada medida nueva sube
+        // RocolaOsMedidaTabla.Version). Con otro nivel o techo, como antes (a los 300 ms). Lo que se usa mientras tanto es lo de la cuenta anterior.
+        internal const long RocolaOsAprendidaCadaMs = 60000, RocolaOsAprendidaMinimoMs = 5000;
+        internal static bool RocolaOsAprendidaToca(RocolaOsAprendida k, int version, int cuantas, double t, double c, long desdeMs)
+        {
+            if (k == null || k.T != t || k.C != c) return desdeMs > 300;
+            if (k.Version == version) return false;
+            if (desdeMs > RocolaOsAprendidaCadaMs) return true;
+            long cambios = unchecked((long)version - k.Version);
+            return desdeMs > RocolaOsAprendidaMinimoMs && (cambios < 0 || cambios >= Math.Max(1, cuantas / 100));
+        }
         private static int rocolaOsAprendidaCalculando;
         private static int RocolaOsIdxCadena(char c) { return c == 'B' ? 1 : 0; }
 
@@ -75,9 +154,8 @@ namespace Rocola
             RocolaOsAprendida k = rocolaOsAprendidas[i];
             int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
             double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C;
-            bool vieja = k == null || k.Version != v || k.T != t || k.C != c;
             long ahora = Environment.TickCount64;
-            if (vieja && RocolaOsMedidaTabla.Cargada && ahora - Interlocked.Read(ref rocolaOsAprendidaCuando[i]) > (k != null && k.T == t && k.C == c ? 5000 : 300)
+            if (RocolaOsMedidaTabla.Cargada && RocolaOsAprendidaToca(k, v, RocolaOsMedidaTabla.Cuantas, t, c, ahora - Interlocked.Read(ref rocolaOsAprendidaCuando[i]))
                 && Interlocked.CompareExchange(ref rocolaOsAprendidaCalculando, 1, 0) == 0)
             {
                 Interlocked.Exchange(ref rocolaOsAprendidaCuando[i], ahora);
@@ -103,22 +181,33 @@ namespace Rocola
             if (localAuto) RocolaOsAprendidaDe('B');
         }
         // (en el hilo de fondo) reune cada cancion tuya medida con lo que XP sabia de ella
+        // (A3) sin la lista de parejas ni la de medidas: cada una va derecho a la Junta (los mismos numeros en el mismo orden que antes)
+        private static readonly List<RocolaOsMedidaNueva> rocolaOsAprendidaTuyas = new List<RocolaOsMedidaNueva>();
         private RocolaOsAprendida RocolaOsAprendidaCalcula(char cadena, double t, double c, int version)
         {
-            List<RocolaOsAprendida.Par> pares = new List<RocolaOsAprendida.Par>();
             Dictionary<string, float> lc = loudCache;
-            foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.Tuyas(cadena))
+            lock (RocolaOsAprendida.Junta.Cerrojo)
             {
-                if (m.Muda || double.IsInfinity(m.Lufs) || m.Lufs < -70) continue;
-                RocolaOsAprendida.Par p = new RocolaOsAprendida.Par { L = m.Lufs, Tp = m.TpDb, Lkfs = double.NaN, PicoXp = double.NaN, LRms = double.NaN };
-                SonoridadIntegrada s = new SonoridadIntegrada(); bool hay;
-                lock (integCerrojo) hay = integCache != null && integCache.TryGetValue(m.Ruta, out s);
-                if (hay && s.Valida && !s.Muda && !float.IsNaN(s.Lkfs)) { p.Lkfs = s.Lkfs; if (s.ConPicos) p.PicoXp = s.PicoDb; }
-                float rms;
-                if (lc != null && lc.TryGetValue(m.Ruta, out rms) && rms > 1e-5f) p.LRms = 2.32 + 20.0 * Math.Log10(rms);
-                pares.Add(p);
+                RocolaOsAprendida.Junta j = RocolaOsAprendida.Junta.LaDe(t, c);
+                List<RocolaOsMedidaNueva> tuyas = rocolaOsAprendidaTuyas;
+                RocolaOsMedidaTabla.Tuyas(cadena, tuyas);
+                try
+                {
+                    foreach (RocolaOsMedidaNueva m in tuyas)
+                    {
+                        if (m.Muda || double.IsInfinity(m.Lufs) || m.Lufs < -70) continue;
+                        RocolaOsAprendida.Par p = new RocolaOsAprendida.Par { L = m.Lufs, Tp = m.TpDb, Lkfs = double.NaN, PicoXp = double.NaN, LRms = double.NaN };
+                        SonoridadIntegrada s = new SonoridadIntegrada(); bool hay;
+                        lock (integCerrojo) hay = integCache != null && integCache.TryGetValue(m.Ruta, out s);
+                        if (hay && s.Valida && !s.Muda && !float.IsNaN(s.Lkfs)) { p.Lkfs = s.Lkfs; if (s.ConPicos) p.PicoXp = s.PicoDb; }
+                        float rms;
+                        if (lc != null && lc.TryGetValue(m.Ruta, out rms) && rms > 1e-5f) p.LRms = 2.32 + 20.0 * Math.Log10(rms);
+                        j.Agrega(p);
+                    }
+                }
+                finally { tuyas.Clear(); }
+                return j.Termina(cadena, version);
             }
-            return RocolaOsAprendida.Calcula(pares, t, c, cadena, version);
         }
 
         // (revision del orquestador, 4-12-2026) si lo aprendido da LAS DOS cosas (sonoridad y pico) para ese tipo de dato: solo entonces lo de la B

@@ -185,9 +185,127 @@ namespace Rocola
                 Si("la B con la sonoridad de XP aprendida y sin picos de XP: con pico NO es entera (se usa la A y lo que la B le hace), sin pico si; «nada» solo con el mismo nivel",
                     !RocolaOsAprendidaEntera(mitad, 'i', true, -18, -1) && RocolaOsAprendidaEntera(mitad, 'i', false, -18, -1) && RocolaOsAprendidaEntera(mitad, 'r', false, -18, -1)
                     && RocolaOsAprendidaEntera(mitad, 'n', false, -18, -1) && !RocolaOsAprendidaEntera(mitad, 'n', false, -21, -1) && !RocolaOsAprendidaEntera(null, 'n', false, -18, -1));
+                // 12) (la 53, A3) LA CUENTA NUEVA (arreglos reusados y seleccion) DA LO MISMO, BIT A BIT, que la de antes (listas y ordenar), con tablas grandes y raras
+                Comparaciones();
+                // 13) (la 53, A3) cuando se rehace: lo mismo con otro nivel o sin cuenta; con el mismo, cada 60 s o con el 1 % de medidas nuevas (no antes de 5 s)
+                {
+                    RocolaOsAprendida k0 = new RocolaOsAprendida { Version = 1000, T = -18, C = -1 };
+                    Si("sin cuenta hecha: a los 300 ms, como antes", !RocolaOsAprendidaToca(null, 1, 100000, -18, -1, 300) && RocolaOsAprendidaToca(null, 1, 100000, -18, -1, 301));
+                    Si("otro nivel u otro techo: a los 300 ms, como antes", RocolaOsAprendidaToca(k0, 1000, 100000, -21, -1, 301) && RocolaOsAprendidaToca(k0, 1000, 100000, -18, -2, 301));
+                    Si("nada nuevo: no se rehace nunca", !RocolaOsAprendidaToca(k0, 1000, 100000, -18, -1, 3600000));
+                    Si("pocas nuevas (999 de 100 000): no antes de 60 s", !RocolaOsAprendidaToca(k0, 1999, 100000, -18, -1, 59999) && RocolaOsAprendidaToca(k0, 1001, 100000, -18, -1, 60001));
+                    Si("el 1 % nuevo (1 000 de 100 000): a los 5 s", !RocolaOsAprendidaToca(k0, 2000, 100000, -18, -1, 5000) && RocolaOsAprendidaToca(k0, 2000, 100000, -18, -1, 5001));
+                    Si("con pocas medidas (50), una nueva basta (a los 5 s)", RocolaOsAprendidaToca(k0, 1001, 50, -18, -1, 5001));
+                }
                 Console.WriteLine();
                 Console.WriteLine((mal == 0 ? "TODO BIEN: " : "FALLAN: ") + bien + " bien, " + mal + " mal");
                 return mal == 0 ? 0 : 1;
+            }
+
+            // LA CUENTA DE ANTES (la 52), TAL CUAL: la referencia de la comparacion
+            private static double PctOrdenando(List<double> v, double p)
+            {
+                if (v == null || v.Count == 0) return double.NaN;
+                v.Sort();
+                return v[Math.Max(0, Math.Min(v.Count - 1, (int)Math.Ceiling(p * v.Count) - 1))];
+            }
+            private static double Acota(double v, double a, double b) { return Math.Max(a, Math.Min(b, v)); }
+            private static bool Fin(double v) { return !double.IsNaN(v) && !double.IsInfinity(v); }
+            internal static RocolaOsAprendida CalculaOrdenando(List<RocolaOsAprendida.Par> pares, double t, double c, char cadena, int version)
+            {
+                RocolaOsAprendida k = new RocolaOsAprendida { Cadena = cadena, Version = version, T = t, C = c };
+                List<double> dli = new List<double>(), dtp = new List<double>(), dlr = new List<double>(), tpa = new List<double>(), gan = new List<double>();
+                foreach (RocolaOsAprendida.Par p in pares)
+                {
+                    if (!Fin(p.L) || !Fin(p.Tp)) continue;
+                    tpa.Add(p.Tp);
+                    gan.Add(Math.Min(t - p.L, c - p.Tp));
+                    if (Fin(p.Lkfs)) { dli.Add(p.L - p.Lkfs); if (Fin(p.PicoXp)) dtp.Add(p.Tp - p.PicoXp); }
+                    if (Fin(p.LRms)) dlr.Add(p.L - p.LRms);
+                }
+                int min = RocolaOsAprendida.Minimo;
+                k.NInteg = dli.Count; k.NPico = dtp.Count; k.NRms = dlr.Count; k.NAbs = tpa.Count; k.NGan = gan.Count;
+                k.DlInteg = k.NInteg >= min ? Acota(PctOrdenando(dli, RocolaOsAprendida.Percentil), -3, 6) : 0;
+                k.DtpPico = k.NPico >= min ? Acota(PctOrdenando(dtp, RocolaOsAprendida.Percentil), -3, 6) : RocolaOsEstimaPicoDb;
+                k.DlRms = k.NRms >= min ? Acota(PctOrdenando(dlr, RocolaOsAprendida.Percentil), -6, 6) : 0;
+                k.TpAbs = k.NAbs >= min ? Acota(PctOrdenando(tpa, RocolaOsAprendida.Percentil), -6, 6) : RocolaOsEstimaPicoDb;
+                k.GNada = k.NGan >= min ? Acota(PctOrdenando(gan, RocolaOsAprendida.PercentilGan), -20, 6) : double.NaN;
+                return k;
+            }
+            private static bool Igual(double a, double b) { return BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b); }
+            private static bool Iguales(RocolaOsAprendida a, RocolaOsAprendida b)
+            {
+                return a.NInteg == b.NInteg && a.NPico == b.NPico && a.NRms == b.NRms && a.NAbs == b.NAbs && a.NGan == b.NGan && Igual(a.DlInteg, b.DlInteg) && Igual(a.DtpPico, b.DtpPico)
+                    && Igual(a.DlRms, b.DlRms) && Igual(a.TpAbs, b.TpAbs) && Igual(a.GNada, b.GNada) && a.T == b.T && a.C == b.C && a.Cadena == b.Cadena && a.Version == b.Version;
+            }
+            // un numero raro: redondeado a 0,1 (muchos empates), ceros con signo, NaN, infinitos, enormes, desnormales
+            private static double Raro(Random r, double centro, int modo)
+            {
+                switch (modo)
+                {
+                    case 0: return centro + (r.NextDouble() - 0.5) * 8;
+                    case 1: return Math.Round(centro + (r.NextDouble() - 0.5) * 4, 1);           // muchos empates
+                    case 2: return r.Next(3) == 0 ? -0.0 : (r.Next(2) == 0 ? 0.0 : Math.Round(centro, 0));   // +0/-0 por todos lados
+                    case 3: { int q = r.Next(12); return q == 0 ? double.NaN : q == 1 ? double.PositiveInfinity : q == 2 ? double.NegativeInfinity : q == 3 ? 1e300 : q == 4 ? double.Epsilon : centro + r.Next(3); }
+                    default: return centro;                                                        // todos iguales
+                }
+            }
+            private static void Comparaciones()
+            {
+                int casos = 0, iguales = 0; string primero = null;
+                int[] tamanos = { 0, 1, 29, 30, 31, 99, 100, 1000, 30001, 118000 };
+                double[][] niveles = { new[] { -18.0, -1.0 }, new[] { -21.0, -1.0 }, new[] { 0.0, 0.0 }, new[] { -18.0, -0.0 } };
+                for (int modo = 0; modo < 5; modo++)
+                    foreach (int n in tamanos)
+                        for (int semilla = 0; semilla < (n > 30000 ? 1 : 3); semilla++)
+                        {
+                            Random r = new Random(1000 * modo + 7 * n + semilla);
+                            List<RocolaOsAprendida.Par> pares = new List<RocolaOsAprendida.Par>(n);
+                            for (int i = 0; i < n; i++)
+                            {
+                                int m = modo == 4 && r.Next(10) == 0 ? r.Next(4) : modo;
+                                RocolaOsAprendida.Par p = new RocolaOsAprendida.Par { L = Raro(r, -14, m), Tp = Raro(r, -2, m), Lkfs = double.NaN, PicoXp = double.NaN, LRms = double.NaN };
+                                if (r.Next(4) != 0) p.Lkfs = Raro(r, -14, m);
+                                if (r.Next(3) != 0) p.PicoXp = Raro(r, -2, m);
+                                if (r.Next(2) == 0) p.LRms = Raro(r, -14, m);
+                                if (modo == 2 && r.Next(2) == 0) { p.Lkfs = p.L; p.PicoXp = p.Tp; }   // diferencias en cero exacto
+                                pares.Add(p);
+                            }
+                            foreach (double[] tc in niveles)
+                            {
+                                casos++;
+                                RocolaOsAprendida vieja = CalculaOrdenando(pares, tc[0], tc[1], 'A', n);
+                                RocolaOsAprendida nueva = RocolaOsAprendida.Calcula(pares, tc[0], tc[1], 'A', n);
+                                if (Iguales(vieja, nueva)) iguales++;
+                                else if (primero == null) primero = "modo " + modo + ", " + n + " medidas, nivel " + D(tc[0]) + ": GNada " + D(vieja.GNada, "R") + " / " + D(nueva.GNada, "R") + ", TpAbs " + D(vieja.TpAbs, "R") + " / " + D(nueva.TpAbs, "R");
+                            }
+                        }
+                Si("la cuenta nueva da lo mismo BIT A BIT que la de antes: " + iguales + " de " + casos + " tablas (de 0 a 118 000 medidas, con empates, +0/-0, NaN, infinitos)" + (primero == null ? "" : "; la primera distinta: " + primero), iguales == casos);
+                // el percentil suelto, contra ordenar: muchas listas chicas y raras (todas las posiciones del percentil)
+                int pc = 0, pi = 0; double[] apoyo = new double[64];
+                Random rr = new Random(5);
+                for (int vez = 0; vez < 20000; vez++)
+                {
+                    int n = 1 + rr.Next(40), modo = rr.Next(5);
+                    double[] v = new double[n]; List<double> l = new List<double>(n);
+                    for (int i = 0; i < n; i++) { v[i] = Raro(rr, 0, modo == 4 ? 2 : modo); l.Add(v[i]); }
+                    double p = rr.NextDouble();
+                    pc++; if (Igual(PctOrdenando(l, p), RocolaOsAprendida.Pct(v, n, p, apoyo))) pi++;
+                }
+                Si("el percentil por seleccion = el de ordenar en " + pi + " de " + pc + " listas chicas y raras", pi == pc);
+                // lo que se gana: el tiempo y la memoria de una cuenta con 118 000 medidas (las del bar)
+                List<RocolaOsAprendida.Par> grande = new List<RocolaOsAprendida.Par>();
+                Random rg = new Random(9);
+                for (int i = 0; i < 118000; i++) grande.Add(new RocolaOsAprendida.Par { L = Raro(rg, -12, 1), Tp = Raro(rg, -1, 1), Lkfs = Raro(rg, -12, 1), PicoXp = Raro(rg, -2, 1), LRms = Raro(rg, -12, 1) });
+                RocolaOsAprendida.Calcula(grande, -18, -1, 'A', 0); CalculaOrdenando(grande, -18, -1, 'A', 0);
+                long b0 = GC.GetAllocatedBytesForCurrentThread(); var sw = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 5; i++) CalculaOrdenando(grande, -18, -1, 'A', 0);
+                double msV = sw.Elapsed.TotalMilliseconds / 5; long bV = (GC.GetAllocatedBytesForCurrentThread() - b0) / 5;
+                b0 = GC.GetAllocatedBytesForCurrentThread(); sw.Restart();
+                for (int i = 0; i < 5; i++) RocolaOsAprendida.Calcula(grande, -18, -1, 'A', 0);
+                double msN = sw.Elapsed.TotalMilliseconds / 5; long bN = (GC.GetAllocatedBytesForCurrentThread() - b0) / 5;
+                Console.WriteLine("      una cuenta con 118 000 medidas: antes " + D(msV, "0.0") + " ms y " + D(bV / 1048576.0, "0.00") + " MB reservados; ahora " + D(msN, "0.0") + " ms y " + D(bN / 1048576.0, "0.000") + " MB");
+                Si("la cuenta nueva no reserva memoria grande (" + bN + " bytes)", bN < 4096);
             }
         }
     }
