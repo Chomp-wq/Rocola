@@ -800,6 +800,13 @@ namespace Rocola
             long c1 = GC.GetTotalMemory(true);
             Console.WriteLine("      el diccionario del catalogo: " + dic.N + " cosas, " + dic.NPal + " palabras distintas: armar " + F(catMs) + " ms; memoria +" + F((c1 - c0) / 1048576.0) + " MB (cuenta del indice " + F(dic.Bytes() / 1048576.0) + " MB, sin contar el byte[] del catalogo, que ya tiene la pared)");
             Si("el catalogo entero cabe: se arma en menos de 20 s y suma menos de 60 MB", catMs < 20000 && (c1 - c0) < 60L * 1048576);
+            {
+                // (la 55, P2) las palabras distintas se numeran por su primera aparicion (como antes de buscarlas sin armar la cadena) y no se repite ninguna
+                int mayor = -1; bool orden = true; System.Collections.Generic.HashSet<string> vistas = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+                foreach (int w in dic.Pal) { if (w > mayor + 1) { orden = false; break; } if (w > mayor) mayor = w; }
+                foreach (string t in dic.Txt) if (!vistas.Add(t)) { orden = false; break; }
+                Si("las palabras del diccionario van por orden de primera aparicion y sin repetirse (" + dic.NPal + ")", orden && mayor + 1 == dic.NPal);
+            }
             // (la 55, P2) EL DICCIONARIO YA ARMADO EN EL DISCO: se guarda, se lee de vuelta y es EXACTAMENTE el mismo (cada arreglo, cada cadena, los nombres y lo que contesta una busqueda)
             {
                 string rutaCache = Path.Combine(Path.GetTempPath(), "rocola_dic_prueba_" + Environment.ProcessId + ".bin");

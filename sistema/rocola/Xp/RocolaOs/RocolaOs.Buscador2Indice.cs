@@ -82,6 +82,8 @@ namespace Rocola
         internal sealed class Armador
         {
             private readonly Dictionary<string, int> ids = new Dictionary<string, int>(StringComparer.Ordinal);
+            private readonly Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>> idsSpan;   // (la 55, P2) buscar la palabra sin armar su cadena (solo las nuevas la arman)
+            internal Armador() { idsSpan = ids.GetAlternateLookup<ReadOnlySpan<char>>(); }
             private readonly List<string> palabras = new List<string>();
             private int[] pal = new int[1024]; private int npal;
             private int[] off = new int[256]; private uint[] cnt = new uint[256]; private byte[] tipo = new byte[256]; private float[] fama = new float[256]; private bool[] tuyo = new bool[256];
@@ -110,9 +112,9 @@ namespace Rocola
                     while (i < L && f[i] == ' ') i++;
                     if (i >= L) break;
                     int j = i; while (j < L && f[j] != ' ') j++;
-                    string w = f.Substring(i, j - i);
+                    ReadOnlySpan<char> ws = f.AsSpan(i, j - i);
                     int id;
-                    if (!ids.TryGetValue(w, out id)) { id = palabras.Count; ids[w] = id; palabras.Add(w); }
+                    if (!idsSpan.TryGetValue(ws, out id)) { string w = ws.ToString(); id = palabras.Count; ids[w] = id; palabras.Add(w); }
                     if (npal == pal.Length) Array.Resize(ref pal, npal * 2);
                     pal[npal++] = id; k++;
                     i = j;
