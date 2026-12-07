@@ -520,6 +520,16 @@ cuelgue)   # (7-12-2026, version 53) ROCOLA-XP COLGADA (viva pero sin latir): SI
 	hasta '[ "$(n "colgada" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 60; t1=$(ahora_ms)
 	ok "$(( (t1 - t0) / 1000 >= 4 ))" 1 "al seguir no la corta al momento (sin latir desde hace 17 s, pero el vigilante no lo vio): espera sus 5 s"
 	rm -f /tmp/falso.latido ;;
+costo)   # (7-12-2026, version 53) LO QUE CUESTA EL LANZADOR CON SU VIGILANTE: con la rocola sana, 120 s con las esperas de fabrica (el vigilante cada
+	# 5 s): el procesador que gastan todos los procesos del lanzador (los de «rocola»: el bucle, sus vigilantes y lo que esperan de ellos)
+	lanza; sleep 5
+	t0=$(ahora_ms); c0=0; for q in $(pidof rocola); do set -- $(sed 's/^.*) //' /proc/$q/stat); c0=$((c0 + ${12} + ${13} + ${14} + ${15})); done
+	pasan 120
+	t1=$(ahora_ms); c1=0; for q in $(pidof rocola); do set -- $(sed 's/^.*) //' /proc/$q/stat); c1=$((c1 + ${12} + ${13} + ${14} + ${15})); done
+	r=$(sed -n 's/^VmRSS: *//p' /proc/$(pidof rocola | tr ' ' '\n' | sort -n | sed -n 2p)/status 2>/dev/null)
+	echo "    el lanzador gasto $((c1 - c0)) centesimas de procesador en $(( (t1 - t0) / 1000 )) s (con lo que esperan: sleep, date...); un proceso del lanzador ocupa $r"
+	ok "$(( (c1 - c0) * 1000 / ((t1 - t0) / 10) <= 5 ))" 1 "menos del 0,5 % de un nucleo (en esta maquina; el A4 es unas 3 veces mas lento: menos del 1,5 %)"
+	ok "$(n 'memoria\|colgada' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "0/1" "y no hizo nada" ;;
 contrato)   # el contrato con el importador DE VERDAD (prueba.sh con ROCOLA_XP_REAL): el lanzador lo llama, trae lo de XP y sale con 0
 	if [ ! -x /usr/lib/rocola-xp/real/rocola-xp ]; then echo "  (sin ROCOLA_XP_REAL: no se prueba)"
 	else
