@@ -54,7 +54,7 @@ namespace Rocola
                 {
                     RocolaOsClave.Entero(ClaveVolumen, 0, VolumenMinDb, VolumenMaxDb, true, "el volumen del dueno con la salida nueva, en dB (los botones de atras: 1 dB por toque)"),
                     RocolaOsClave.SiNo(ClaveMudo, false, true, "el silencio del dueno con la salida nueva (la tecla de silencio)"),
-                    RocolaOsClave.Entero(ClaveBufer, 200, 60, 500, false, "el bufer de la tarjeta con la salida nueva, en ms (lo que tarda en oirse un cambio)"),
+                    RocolaOsClave.Entero(ClaveBufer, 300, 60, 500, false, "el bufer de la tarjeta con la salida nueva, en ms (lo que tarda en oirse un cambio)"),   // (la 55, decision del dueno del 7-12-2026: de 200 a 300 ms; las paradas de la limpieza de .NET de 120-190 ms del bar ya no cortan la musica; volumen, pausa y saltar hasta 0,1 s mas tarde)
                     RocolaOsClave.SiNo(ClaveVideos, true, false, "el sonido de los videos por la rocola (1) o mpv directo a la tarjeta, que la salida nueva le suelta mientras dura el video (0)"),
                     RocolaOsClave.Entero(ClaveVideoLufs, -18, -30, -6, false, "la sonoridad a la que suenan los videos medidos con la salida nueva (LUFS); sin cambiarla, la de la cadena que suena"),
                 },

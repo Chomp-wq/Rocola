@@ -197,7 +197,7 @@ if [[ " $partes " == *" convertidor "* ]]; then
   si "y los tres tonos limpios hasta -10 (techo -11 cada uno); propone techo_dbtp=-11 (sale con 0)" bash -c "grep -q '^1 kHz: limpio hasta -10 dBFS -> techo -11' '$f' && grep -q '^100 Hz: limpio hasta -10 dBFS -> techo -11' '$f' && grep -q '^6 kHz: limpio hasta -10 dBFS -> techo -11' '$f' && grep -q '^Propuesta: techo_dbtp=-11 ' '$f' && [ \$(cat $W/mide-diez.salio) = 0 ]"
   si "la distorsion a 0 dBFS pasa del 5 % (como la del PROZOR medido por GoldenSound)" bash -c "grep '^1 kHz 0,0 dBFS' '$f' | grep -qE 'THD\+N ([5-9][0-9]?|[1-9][0-9]),[0-9] %'"
   r=$(sed -n 's/^Retraso: ida y vuelta \([0-9,]*\) ms = la tarjeta \([0-9,]*\) ms + el aparato \([0-9,]*\) ms.*/\1 \2 \3/p' "$f" | tr ',' '.')
-  si "el retraso: el aparato 15 ms (el del lazo) y la tarjeta por debajo de su bufer de 200 ms ($r)" bash -c "set -- $r; python3 -c 'import sys; i,t,a=map(float,sys.argv[1:]); sys.exit(0 if 12<=a<=19 and 100<=t<=205 and abs(i-t-a)<0.2 else 1)' \$1 \$2 \$3"
+  si "el retraso: el aparato 15 ms (el del lazo) y la tarjeta por debajo de su bufer de 300 ms -la 55- ($r)" bash -c "set -- $r; python3 -c 'import sys; i,t,a=map(float,sys.argv[1:]); sys.exit(0 if 12<=a<=19 and 100<=t<=305 and abs(i-t-a)<0.2 else 1)' \$1 \$2 \$3"
   r=$(sed -n 's/^Silencio: ruido \([-0-9,]*\) dBFS.*/\1/p' "$f" | tr ',' '.')
   si "el ruido del silencio, el del lazo (-96 eficaces = -93 dBFS de seno: $r)" python3 -c "import sys; sys.exit(0 if abs(float('${r:-0}') + 93.0) < 1.0 else 1)"
   si "la polaridad, la misma; la respuesta plana (sin -3 dB de 20 Hz a 20 kHz)" bash -c "grep -q '^Polaridad: la misma' '$f' && grep -q -- '-3 dB: abajo de 20 Hz y arriba de 20 kHz' '$f'"
@@ -340,7 +340,7 @@ if [[ " $partes " == *" mide "* ]]; then
   si "mide: con una cancion sonando y el volumen del dueno en -6 dB, la medida va tal cual: recorta hasta -9, limpio en -10 y propone -11" \
     bash -c "grep ' medida ' '$o/ordenes.log' | grep -q '1 kHz 0,0 dBFS: .*RECORTA.*1 kHz -9,0 dBFS: .*RECORTA.*1 kHz -10,0 dBFS: .*limpio.*Propuesta: techo_dbtp=-11 '"
   r=$(grep ' medida ' "$o/ordenes.log" | sed -n 's/.*Retraso: ida y vuelta \([0-9,]*\) ms = la tarjeta \([0-9,]*\) ms + el aparato \([0-9,]*\) ms.*/\1 \2 \3/p' | tr ',' '.')
-  si "mide: el retraso de ida y vuelta por el motor: la tarjeta (su bufer de 200 ms) y el aparato 15 ms ($r)" bash -c "set -- $r; python3 -c 'import sys; i,t,a=map(float,sys.argv[1:]); sys.exit(0 if 12<=a<=19 and 150<=t<=215 else 1)' \$1 \$2 \$3"
+  si "mide: el retraso de ida y vuelta por el motor: la tarjeta (su bufer de 300 ms -la 55-) y el aparato 15 ms ($r)" bash -c "set -- $r; python3 -c 'import sys; i,t,a=map(float,sys.argv[1:]); sys.exit(0 if 12<=a<=19 and 250<=t<=315 else 1)' \$1 \$2 \$3"
   si "mide: la bitacora lo apunta" bash -c "grep -F '[salida_nueva]' '$d/rocola_os_bitacora.txt' | grep -q 'medida del convertidor: .*techo_dbtp=-11'"
   si "mide: guardada en rocola_medida_salida.txt (la salida, el techo y el retraso del aparato)" bash -c "grep -qx 'salida=lazo_sal' '$d/rocola_medida_salida.txt' && grep -qx 'techo=-11' '$d/rocola_medida_salida.txt' && grep -qE '^aparato_ms=1[2-9]' '$d/rocola_medida_salida.txt' && grep -q '^| Propuesta: techo_dbtp=-11' '$d/rocola_medida_salida.txt'"
   v=$(sed -n 's/.* retraso-video \([0-9.]*\) s medido.*/\1/p' "$o/ordenes.log")

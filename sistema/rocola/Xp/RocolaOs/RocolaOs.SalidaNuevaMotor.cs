@@ -105,7 +105,7 @@ namespace Rocola
         internal static int RetrasoTarjetaMs { get { return BuferAbierto > 0 ? BuferAbierto * 1000 / Tasa : BuferMs; } }
 
         // ---------- los ajustes del motor (los pone Arranca) ----------
-        internal static int BuferMs = 200, PeriodoMs = 20;
+        internal static int BuferMs = 300, PeriodoMs = 20;   // (la 55: 300 de fabrica, la clave salida_nueva_bufer_ms)
         internal static string PcmFijo;            // (pruebas: ROCOLA_SALIDA_NUEVA_PCM) este dispositivo, tal cual
         internal static int TarjetaFija = -1;      // (pruebas) su numero para amixer
         internal static float GananciaPrueba = 1f; // (pruebas: ROCOLA_SALIDA_NUEVA_GANANCIA_DB) para hacer actuar la proteccion
