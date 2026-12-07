@@ -211,7 +211,9 @@ namespace Rocola
                     {
                         long falta;
                         lock (cerrojoA) falta = FaltaParaReconstruir(Environment.TickCount64, aprUltimoCambioMs, aprUltimaReconstruccionMs, EsperaEntreIndicesMs);
-                        if (falta <= 0) break;
+                        // (6-12-2026, la 53, A5) ni con el buscador abierto (o una de sus paredes): rehacerlo eran ~16 MB y medio procesador cada 10 s mientras se teclea, y
+                        // las sugerencias no cambian a media busqueda; lo aprendido entra al cerrarse (el buscador se cierra solo al minuto sin tocar)
+                        if (falta <= 0) { if (!BuscadorEnUso()) break; AplazadasPorElBuscador++; falta = 500; }
                         Thread.Sleep((int)Math.Min(falta, 1500));
                     }
                     ReconstruyeAprendido();
@@ -219,6 +221,9 @@ namespace Rocola
                 finally { lock (cerrojoA) aprEnEspera = false; }
             });
         }
+        // (la 53, A5) ¿alguien esta en el buscador o en una de sus paredes? (sin la rocola, como antes: no)
+        internal static Func<bool> BuscadorEnUso = delegate { Form1 f = RocolaOs.LaRocola; return f != null && f.RocolaOsBuscadorEnUso; };
+        internal static long AplazadasPorElBuscador;   // (las pruebas y la medida) cuantas vueltas de 0,5 s espero el indice a que se cerrara el buscador
         // por si el ultimo Aprende quedo sin construir (se llama con Mira)
         private static void MiraAprendido()
         {
