@@ -27,6 +27,7 @@
 //        vista=pared|disco|buscador|ajustes|atraccion
 //        pantalla=<ancho>x<alto>        la medida de la pantalla de la rocola (la lee rocola-pantalla)
 //        ultimo_boton_min=<n>           minutos desde que alguien toco algo
+//        spotify_api=...                (la 53) solo con el modo Spotify y su llave: estado, peticiones_60min, ultima_ms, med_ms, max_ms, 429
 //        libre=1|0                      la misma regla que XP usa para cambiar de dia (CheckBusinessDayReset): sin musica, sin cola, creditos
 //                                       en 0 y 10 minutos sin botones; ademas, sin la ventana de ajustes, un diagnostico ni una medida del
 //                                       convertidor en marcha (2-12-2026: tambien lo mira el reinicio solo de madrugada, RocolaOs.ActualizaMadrugada.cs)
@@ -151,6 +152,8 @@ namespace Rocola
             double min = (DateTime.Now - lastInput).TotalMinutes;
             sb.Append("ultimo_boton_min=").Append(((int)Math.Max(0, min)).ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("libre=").Append(RocolaOsLibre() ? 1 : 0).Append('\n');
+            // (la 53, A5) la API web de Spotify: cuantas peticiones la ultima hora, lo que tarda y su ultimo 429 (solo con el modo Spotify y la llave de la API; sin secretos)
+            try { if (RocolaOsSpotifyCatalogoVa && RocolaOsSpotifyCatalogoApi.HayLlave) sb.Append(RocolaOsSpotifyCatalogoApi.LineaVivo()).Append('\n'); } catch { }
         }
 
         // el diagnostico completo lo pide la pagina del telefono (RocolaOs.TelefonoMas.cs), que espera a que la rocola este libre y llama aqui

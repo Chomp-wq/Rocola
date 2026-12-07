@@ -154,7 +154,7 @@ namespace Rocola
             RocolaOsSpotifyParedQue q;
             if (unida != null)
             {
-                if (RocolaOsSpotifyCatalogoAdelantaPared(RocolaOsSpotifyCatalogoApi.ParedArtista, unida))
+                if (RocolaOsSpotifyCatalogoAdelantaPared(RocolaOsSpotifyCatalogoApi.ParedArtista, unida, () => ReferenceEquals(Volatile.Read(ref rocolaOsSpTarjetaMirada), it)))
                 { rocolaOsSpTarjetasAdelantadas.Add(a); rocolaOsSpUltimoAdelantoMs = ahora; RocolaOsSpAdelantadas++; rocolaOsSpAdelantosBuscador++; }
             }
             else if (it.Kind == 1 && rocolaOsSpDeDisco.TryGetValue(a, out d) && d.Tipo == "album" && d.Canciones == null && a.Tracks.Count == 0)
@@ -162,31 +162,35 @@ namespace Rocola
                 rocolaOsSpTarjetasAdelantadas.Add(a); rocolaOsSpUltimoAdelantoMs = ahora; RocolaOsSpAdelantadas++; rocolaOsSpAdelantosBuscador++;
                 RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, delegate (object r, string error)
                 {
-                    RocolaOs.Encarga("spotify_catalogo:adelanto", delegate { RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco); });
-                });
+                    RocolaOs.Encarga("spotify_catalogo:adelanto", delegate
+                    {
+                        if (error == RocolaOsSpotifyCatalogoApi.Dejada) { rocolaOsSpTarjetasAdelantadas.Remove(a); if (rocolaOsSpAdelantosBuscador > 0) rocolaOsSpAdelantosBuscador--; return; }   // (la 53, A2) el cursor se fue: ni red ni tope gastado
+                        RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco);
+                    });
+                }, delegate { return ReferenceEquals(Volatile.Read(ref rocolaOsSpTarjetaMirada), it); });
             }
             else if (rocolaOsSpParedDe != null && rocolaOsSpParedDe.TryGetValue(a, out q) && !string.IsNullOrEmpty(q.De))
             {   // «Todos los discos de «lo escrito»»
-                if (RocolaOsSpotifyCatalogoAdelantaPared(q.Tipo == "todos" ? RocolaOsSpotifyCatalogoApi.ParedTodos : RocolaOsSpotifyCatalogoApi.ParedArtista, q.De))
+                if (RocolaOsSpotifyCatalogoAdelantaPared(q.Tipo == "todos" ? RocolaOsSpotifyCatalogoApi.ParedTodos : RocolaOsSpotifyCatalogoApi.ParedArtista, q.De, () => ReferenceEquals(Volatile.Read(ref rocolaOsSpTarjetaMirada), it)))
                 { rocolaOsSpTarjetasAdelantadas.Add(a); rocolaOsSpUltimoAdelantoMs = ahora; RocolaOsSpAdelantadas++; rocolaOsSpAdelantosBuscador++; }
             }
             else if (it.Kind == 0 && rocolaOsSpDeArtista.TryGetValue(a, out ar) && !string.IsNullOrEmpty(ar.Id))
             {
-                if (RocolaOsSpotifyCatalogoAdelantaPared(RocolaOsSpotifyCatalogoApi.ParedArtista, ar.Id))
+                if (RocolaOsSpotifyCatalogoAdelantaPared(RocolaOsSpotifyCatalogoApi.ParedArtista, ar.Id, () => ReferenceEquals(Volatile.Read(ref rocolaOsSpTarjetaMirada), it)))
                 { rocolaOsSpTarjetasAdelantadas.Add(a); rocolaOsSpUltimoAdelantoMs = ahora; RocolaOsSpAdelantadas++; rocolaOsSpAdelantosBuscador++; }
             }
         }
         // la primera pagina de una pared del buscador: su 1er bloque de 10 y, si hay mas, el 2o (las 18 casillas de su primera pagina). La respuesta
         // se queda en la memoria del cliente (al abrirla, PaginaYa: 0 peticiones); nada que hacer en la pantalla. false = ya estaba
-        private static bool RocolaOsSpotifyCatalogoAdelantaPared(string tipo, string de)
+        private static bool RocolaOsSpotifyCatalogoAdelantaPared(string tipo, string de, Func<bool> sigue = null)
         {
             if (RocolaOsSpotifyCatalogoApi.PaginaYa(tipo, de, 0) != null) return false;
             RocolaOsSpotifyCatalogoApi.PidePagina(tipo, de, 0, delegate (object r, string error)
             {
                 RocolaOsSpotifyCatalogoPagina pg = r as RocolaOsSpotifyCatalogoPagina;
-                if (pg != null && pg.Total > RocolaOsSpotifyCatalogoApi.PorPaginaPared && pg.Crudos >= RocolaOsSpotifyCatalogoApi.PorPaginaPared && !RocolaOsSpotifyCatalogoApi.Frena)
-                    RocolaOsSpotifyCatalogoApi.PidePagina(tipo, de, RocolaOsSpotifyCatalogoApi.PorPaginaPared, null);
-            });
+                if (pg != null && pg.Total > RocolaOsSpotifyCatalogoApi.PorPaginaPared && pg.Crudos > 0 && !RocolaOsSpotifyCatalogoApi.Frena)
+                    RocolaOsSpotifyCatalogoApi.PidePagina(tipo, de, RocolaOsSpotifyCatalogoApi.PorPaginaPared, null, sigue);
+            }, sigue);
             return true;
         }
         private static bool RocolaOsEsSpotify(Track t) { return t != null && t.Path != null && t.Path.StartsWith("spotify:track:", StringComparison.Ordinal); }
@@ -581,10 +585,16 @@ namespace Rocola
                         rocolaOsSpPedidoElegido[a] = hoy; rocolaOsSpFichaFallo.Remove(a); RocolaOsSpElegidosPedidos++;
                         Action<object, string> listo = delegate (object r, string error)
                         {
-                            RocolaOs.Encarga("spotify_catalogo:previsto", delegate { RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco); });
+                            RocolaOs.Encarga("spotify_catalogo:previsto", delegate
+                            {
+                                // (la 53, A2) el cursor ya se habia ido: no salio a la red; se quita la marca para que, si vuelve, la ficha se pida otra vez
+                                if (error == RocolaOsSpotifyCatalogoApi.Dejada) { if (rocolaOsSpPedidoElegido != null) rocolaOsSpPedidoElegido.Remove(a); return; }
+                                RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco);
+                            });
                         };
-                        if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo);
-                        else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo);
+                        Func<bool> sigueFicha = delegate { return ReferenceEquals(Volatile.Read(ref rocolaOsSpMirado), a); };
+                        if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo, sigueFicha);
+                        else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo, sigueFicha);
                         else if (d.Tipo == "canciones") RocolaOsSpotifyCancionesPrevista(a);   // («Canciones de ARTISTA» y el disco dorado: su 1a pagina de 10, y no «0 canciones»)
                     }
                 }

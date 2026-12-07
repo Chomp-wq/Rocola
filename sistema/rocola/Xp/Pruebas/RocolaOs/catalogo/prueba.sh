@@ -49,7 +49,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -228,7 +228,7 @@ for e in $escenas; do
     abre $e "$d" "$BASE,$(escribe 9.5 imaginario),$(derechas 14 14),16.5:37,17.5:13,20:39" 25 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 17 buscador-artista),$(cap 19.5 pared-artista-pocos),$(cap 22 pared-discos-del-artista)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"
     si "artista: sale con 0" test "$(cat $o/salio)" = 0
-    si "artista: las busquedas, UNA pagina de su pared (/v1/artists/art03/albums off=0: tiene 2) y UNA del disco que se queda elegido en la pared (g52: /v1/albums/dis006)" bash -c "[ \$(grep -c 'GET /v1/artists/art03/albums app 200 t=album,single off=0$' '$a') = 1 ] && [ \$(grep -c 'GET /v1/albums/dis006 app 200' '$a') = 1 ] && [ \$(grep -c ' /v1/' '$a') = \$((\$(grep -c '/v1/search' '$a') + 2)) ]"
+    si "artista: las busquedas, los dos bloques de su pared a la vez (la 53, A1: off=0 y off=10, aunque tiene 2) y UNA del disco que se queda elegido en la pared (g52: /v1/albums/dis006)" bash -c "[ \$(grep -c 'GET /v1/artists/art03/albums app 200 t=album,single off=0$' '$a') = 1 ] && [ \$(grep -c 'GET /v1/artists/art03/albums app 200 t=album,single off=10$' '$a') = 1 ] && [ \$(grep -c 'GET /v1/albums/dis006 app 200' '$a') = 1 ] && [ \$(grep -c ' /v1/' '$a') = \$((\$(grep -c '/v1/search' '$a') + 3)) ]"
     si "artista: la pared en la bitacora (3 casillas: «Canciones de» y los 2 discos)" contiene "$d/rocola_os_bitacora.txt" "pared del buscador: pared_artista (3 casillas)"
     si "artista: nada de «Grupo Ficticio» (no contiene lo escrito: su foto no se bajo)" bash -c "! grep -q 'artista-art02' '$a'"
     si "artista: nada pedido (solo se abrio)" test "$(pedidos $o)" = 0 ;;
@@ -487,10 +487,10 @@ PY
       ROCOLA_CAPTURA="$(cap 15.8 buscador-tu-artista-sin-mas),$(cap 18.5 pared-unida),$(cap 21.5 disco-de-spotify-en-la-unida),$(cap 24.5 buscador-al-volver-de-la-unida),$(cap 27.5 disco-tuyo-en-la-unida),$(cap 30 pared-unida-al-volver-de-tu-disco)"
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"
     si "unida: sale con 0" test "$(cat $o/salio)" = 0
-    si "unida: UNA pagina de su pared (/v1/artists/art60/albums off=0: tiene 3), aunque se abrio dos veces" bash -c "[ \$(grep -c 'GET /v1/artists/art60/albums app 200 t=album,single off=0$' '$a') = 1 ] && [ \$(grep -c '/v1/artists/' '$a') = 1 ]"
+    si "unida: sus dos bloques (off=0 y off=10: la 53, A1; tiene 3), una vez cada uno aunque se abrio dos veces" bash -c "[ \$(grep -c 'GET /v1/artists/art60/albums app 200 t=album,single off=0$' '$a') = 1 ] && [ \$(grep -c '/v1/artists/' '$a') = 2 ]"
     si "unida: sin repetir el disco que ya tienes: la 4a casilla es el Tercero (/v1/albums/dis651), y del que tienes (dis649) nada" bash -c "[ \$(grep -c 'GET /v1/albums/dis651 app 200' '$a') = 1 ] && ! grep -q 'albums/dis649' '$a'"
     si "unida: tu tarjeta abrio la pared del buscador dos veces (al momento, con tu disco)" bash -c "[ \$(grep -c 'pared del buscador: pared_artista (' '$d/rocola_os_bitacora.txt') = 2 ]"
-    si "unida: las peticiones: las busquedas, la pared y el disco de Spotify (tu disco no pide nada)" bash -c "[ \$(grep -c ' /v1/' '$a') = \$((\$(grep -c '/v1/search' '$a') + 2)) ]"
+    si "unida: las peticiones: las busquedas, la pared (2 bloques) y el disco de Spotify (tu disco no pide nada)" bash -c "[ \$(grep -c ' /v1/' '$a') = \$((\$(grep -c '/v1/search' '$a') + 3)) ]"
     si "unida: nada pedido (solo se entro)" test "$(pedidos $o)" = 0 ;;
   siempre)
     # SIEMPRE UNA PARED DEL BUSCADOR O EL DISCO DENTRO DEL BUSCADOR (23-11-2026, el dueno: «siempre si se escoge la opcion de artista o album
@@ -690,7 +690,7 @@ PY
     na=$(grep -c 't=album off=' "$a")
     si "miente: sale con 0" test "$(cat $o/salio)" = 0
     si "miente: las 5 paginas de verdad (off=0 a 40) una vez cada una" bash -c "for n in 0 10 20 30 40; do [ \$(grep -c 'GET /v1/search app 200 q=interminable t=album off='\$n'$' '$a') = 1 ] || exit 1; done"
-    si "miente: nada mas alla del final ($na paginas de la busqueda de discos; como mucho 6: off=50 puede salir con la 3a pagina)" bash -c "[ $na -le 6 ] && ! grep -qE 't=album off=([6-9][0-9]|[1-9][0-9][0-9])$' '$a'"
+    si "miente: nada mas alla del final ($na paginas de la busqueda de discos; como mucho 7: off=50 y 60 pueden salir con la 3a pagina; la 53, A1)" bash -c "[ $na -le 7 ] && ! grep -qE 't=album off=([7-9][0-9]|[1-9][0-9][0-9])$' '$a'"
     si "miente: la pared en la bitacora (con el total que dijo Spotify, 1000 casillas)" contiene "$d/rocola_os_bitacora.txt" "pared del buscador: pared_todos (1000 casillas)" ;;
   portadas)
     # (revision cuota-hilos-y-fallos, 2a pasada) LAS PORTADAS QUE NO SE BAJARON POR LA RED: el servidor de imagenes da 503 a todo hasta los
@@ -1057,6 +1057,19 @@ PY
     si "largo: el disco dorado del artista largo (4 canciones, la pagina 1)" contiene "$b" "Lo mejor de Los Tigres del Norte de Prueba»: 4 canciones"
     cl=$(colores "$ca/largo-pared.png" 255 241 184 280 125 200 30)
     si "largo: la ficha lleva «Lo mejor» entero en dorado claro ($cl puntos claros en su renglon)" test "$cl" -gt 150 ;;
+  cortas)
+    # (la 53, A3) UNA PAGINA CORTA NO ES EL FIN DE LA LISTA: «Reyes Breves» (solo en Spotify, 40 canciones; /control/corta?n=5: la 1.a pagina de sus canciones trae 5 de las 10 pedidas y
+    # el «total» dice 40, como Spotify con «market»). El disco dorado llega a las 20 (con la regla de antes se quedaba con 5: «Banda San Miguel» en el bar) y el renglon de la bitacora dice
+    # el Total, los Crudos de cada pagina y por que acabo. Mide cuanto tarda el dorado entero con la red lenta (/control/lento?ms=400)
+    apifalsa $e; control corta?n=5; control lento?ms=${LENTO:-400}; d=$(datos $e encendido)
+    abre $e "$d" "$BASE,$(escribe 10.5 reyes),$(derechas 15 14),18:37,19:13,24:13" 40 ROCOLA_OS=1 \
+      ROCOLA_CAPTURA="$(cap 22 cortas-pared),$(cap 30 cortas-disco)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"
+    si "cortas: sale con 0" test "$(cat $o/salio)" = 0
+    si "cortas: el disco dorado llega a las 20 canciones (la 1.a pagina trajo 5)" contiene "$b" "Lo mejor de Reyes Breves»: 20 canciones"
+    si "cortas: el renglon dice el Total (40), los Crudos de cada pagina (5+10+10) y el fin (veinte)" contiene "$b" "Total 40, Crudos 5+10+10, fin: veinte]"
+    si "cortas: 3 paginas de canciones del artista (off=0, 10 y 20; una 4.a solo si el adelanto sale en carrera con la pantalla)" bash -c "[ \$(grep -c 'q=artist:' '$a') -ge 3 ] && [ \$(grep -c 'q=artist:' '$a') -le 4 ] && grep -q 'off=0\$' '$a' && grep -q 'off=10\$' '$a' && grep -q 'off=20\$' '$a'"
+    ini=$(grep -m1 "Lo mejor de Reyes Breves" "$b" | cut -c1-8); echo "   dorado entero: $(grep -c 'q=artist:' "$a") peticiones, ultima a las ${ini:-?} (red a ${LENTO:-400} ms por peticion)" ;;
   sindorado)
     # CON disco_dorado=0: la primera casilla es el mismo disco con las mismas canciones, pero como uno cualquiera: sin la portada dorada, sin
     # halo ni rotulo dorado («OTRA BANDA - LO MEJOR» con la foto del artista)

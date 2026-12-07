@@ -71,12 +71,14 @@ namespace Rocola
         // (revision cuota-hilos-y-fallos, 2a pasada) cuantos trajo «items» de verdad, contando los null: menos de los pedidos = ahi se acaba
         // la lista, diga lo que diga «total» (el de search es una estimacion de Spotify y puede quedarse muy por encima)
         internal int Crudos;
+        internal long Muere;   // (la 53, A4) una pagina sin nada con «total» > 0 (un hipo de Spotify) vale 10 min en memoria y no va al disco (TickCount64; 0 = vale lo de siempre)
         internal List<RocolaOsSpotifyCatalogoDisco> Discos = new List<RocolaOsSpotifyCatalogoDisco>();
         internal List<RocolaOsSpotifyCatalogoCancion> Canciones = new List<RocolaOsSpotifyCatalogoCancion>();
     }
     internal sealed class RocolaOsSpotifyCatalogoBusqueda
     {
         internal string Consulta;
+        internal long Muere;   // (la 53, A4) una busqueda con las tres listas vacias vale 10 min en memoria y no va al disco (TickCount64; 0 = vale lo de siempre)
         internal long Tomada = Environment.TickCount64;   // (buscador nuevo, 1-12-2026) cuando se contesto o se leyo: lo de memoria vale 7 dias (BuscaYa)
         internal List<RocolaOsSpotifyCatalogoCancion> Canciones = new List<RocolaOsSpotifyCatalogoCancion>();
         internal List<RocolaOsSpotifyCatalogoDisco> Discos = new List<RocolaOsSpotifyCatalogoDisco>();
@@ -96,6 +98,7 @@ namespace Rocola
         private static long ultimaBusquedaTeclaMs = -1;
         internal static readonly long VidaBusquedaNuevaMs = 7L * 24 * 3600 * 1000;
         internal const int ReintentoCuentaMs = 30000;
+        internal const long SinNadaVidaMs = 10 * 60 * 1000L;   // (la 53, A4) lo contestado sin nada vale 10 min
         internal const int PorPaginaPared = 10;      // lo que da Spotify por peticion (el tope de hoy en search y artists/{id}/albums)
         internal const int TopeTodos = 1000;         // search: offset de 0 a 1000 (documentacion de search del 14-11-2026)
         internal const int TopeCanciones = 50;       // «Canciones de ARTISTA»: hasta 50, en 5 peticiones
@@ -249,6 +252,7 @@ namespace Rocola
             {
                 RocolaOsSpotifyCatalogoBusqueda b;
                 if (!busquedas.TryGetValue(ClaveCache(consulta), out b)) return null;
+                if (b.Muere != 0 && Environment.TickCount64 > b.Muere) { busquedas.Remove(ClaveCache(consulta)); return null; }   // (la 53, A4)
                 // (buscador nuevo) en memoria, como mucho 7 dias (una rocola prendida semanas no sirve lo de la primera noche); sin la funcion, como siempre
                 if (RocolaOsBuscador2.Activa && Environment.TickCount64 - b.Tomada > VidaBusquedaNuevaMs) { busquedas.Remove(ClaveCache(consulta)); return null; }
                 if (RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(b.Canciones)) return null;   // (2-12-2026, S2) leida del disco sin su «explicit»: se vuelve a pedir
@@ -294,8 +298,9 @@ namespace Rocola
                 return d;
             }
         }
-        internal static void AbreDisco(string id, Action<object, string> listo) { Encola(new Pedido { Que = "disco", Clave = id, Alguien = true, Listo = listo }); }
-        internal static void AbreLista(string id, Action<object, string> listo) { Encola(new Pedido { Que = "lista", Clave = id, Alguien = true, Listo = listo }); }
+        // (la 53, A2) sigue: lo de la ficha y el adelanto (lo que solo se PREVIENE) lo lleva: si cuando le toque al hilo el cursor ya se fue, no sale a la red y contesta Dejada
+        internal static void AbreDisco(string id, Action<object, string> listo, Func<bool> sigue = null) { Encola(new Pedido { Que = "disco", Clave = id, Alguien = true, Listo = listo, Sigue = sigue }); }
+        internal static void AbreLista(string id, Action<object, string> listo, Func<bool> sigue = null) { Encola(new Pedido { Que = "lista", Clave = id, Alguien = true, Listo = listo, Sigue = sigue }); }
         // (pared-generos) UN DISCO DEL CATALOGO SIN ID DE SPOTIFY: 1 busqueda por su nombre y su artista (type=album); contesta el disco (sin sus
         // canciones: luego AbreDisco) o NoEsta si Spotify no da ninguno que se llame asi
         internal const string CatalogoBusca = "catalogo_busca", NoEsta = "Spotify no lo tiene";
@@ -309,6 +314,7 @@ namespace Rocola
             {
                 RocolaOsSpotifyCatalogoPagina p;
                 if (!paginas.TryGetValue(que + "\n" + ClavePagina(de, desde), out p)) return null;
+                if (p.Muere != 0 && Environment.TickCount64 > p.Muere) { paginas.Remove(que + "\n" + ClavePagina(de, desde)); return null; }   // (la 53, A4)
                 if (RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(p.Canciones)) return null;   // (2-12-2026, S2) como BuscaYa
                 return p;
             }
@@ -484,7 +490,7 @@ namespace Rocola
                     }
                 }
                 if (estadoPedido) { estadoPedido = false; EscribeEstado(); }
-                if (p == null) { hayAlgo.WaitOne(espera); return; }
+                if (p == null) { RenuevaLlaveSiToca(); hayAlgo.WaitOne(espera); return; }
                 // (revision cuota-hilos-y-fallos) una pagina de pared que ya nadie mira: se deja (ninguna peticion) y se contesta Dejada
                 bool sigue = true;
                 try { sigue = p.Sigue == null || p.Sigue(); } catch { }
@@ -520,6 +526,25 @@ namespace Rocola
             }
         }
 
+        // (la 53, A6) LA LLAVE DE LA APP SE RENUEVA CON EL HILO LIBRE, no a media busqueda: si hubo uso en los ultimos 30 min y a la llave le faltan menos de 2 min, se pide
+        // otra aqui (una peticion a /api/token por hora; no cuenta en la cuota de /v1). Antes la 1.a busqueda que pasaba de su margen de 60 s la pedia dentro de sus 6 s de tope
+        // y con otra conexion fria (otro servidor). Nada con 429, sin red o con la llave rechazada (Llave ya lo mira)
+        private static long ultimoUsoMs = long.MinValue / 2;
+        internal static long RenovadasSolas;
+        private static void RenuevaLlaveSiToca()
+        {
+            try
+            {
+                long ahora = Environment.TickCount64;
+                if (ahora - Volatile.Read(ref ultimoUsoMs) > 30 * 60 * 1000L || Volatile.Read(ref llaveApp) == null) return;
+                if (ahora < Volatile.Read(ref venceApp) - 120000L || ahora >= Volatile.Read(ref venceApp) || Frena || SinRed) return;
+                Config c = LeeConfig();
+                if (c == null || !c.Listo) return;
+                string error;
+                if (Llave(c, false, 120000L, false, out error) != null) { Interlocked.Increment(ref RenovadasSolas); RocolaOs.Apunta("spotify_catalogo", "la llave de la app se renovo sola (le faltaban menos de 2 min; el hilo estaba libre)"); }
+            }
+            catch { }
+        }
         private static object Atiende(Pedido p, out string error)
         {
             error = null;
@@ -543,7 +568,17 @@ namespace Rocola
                         if (b == null) return null;
                         error = null;
                     }
-                    else { using (d) b = LeeBusqueda(p.Clave, d.RootElement); RocolaOsSpotifyMemoria.GuardaBusqueda(ClaveCache(p.Clave), b); }
+                    else
+                    {
+                        using (d) b = LeeBusqueda(p.Clave, d.RootElement);
+                        // (la 53, A4) con las tres listas vacias (un hipo de Spotify, el mercado, una consulta rara) NO se guarda 7 dias en el disco: en memoria vale 10 min
+                        if (b.Canciones.Count == 0 && b.Discos.Count == 0 && b.Artistas.Count == 0)
+                        {
+                            b.Muere = Environment.TickCount64 + SinNadaVidaMs;
+                            ApuntaCallado("Spotify contesto vacio a «" + p.Clave + "» (no se guarda mas de 10 min)");
+                        }
+                        else RocolaOsSpotifyMemoria.GuardaBusqueda(ClaveCache(p.Clave), b);
+                    }
                 }
                 lock (cerrojo) { Pon(busquedas, ordenBusquedas, ClaveCache(p.Clave), b, TopeBusquedas, false); foreach (RocolaOsSpotifyCatalogoDisco x in b.Discos) if (!discos.ContainsKey(x.Id)) Pon(discos, ordenDiscos, x.Id, x, TopeDiscos, false); }
                 RocolaOsSpotifyAprendeNombres.Llego(b);   // (buscador nuevo, B8) los nombres que contesto Spotify van al diccionario del buscador: sugerir y corregir sin internet
@@ -750,7 +785,7 @@ namespace Rocola
             int nl = p.Clave.IndexOf('\n');
             int desde = int.Parse(p.Clave.Substring(0, nl), NumberStyles.Integer, CultureInfo.InvariantCulture);
             string de = p.Clave.Substring(nl + 1), clave = p.Que + "\n" + p.Clave;
-            lock (cerrojo) { RocolaOsSpotifyCatalogoPagina ya; if (paginas.TryGetValue(clave, out ya) && !(RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(ya.Canciones))) return ya; }   // (2-12-2026, S2) una sin su «explicit»: se vuelve a pedir
+            lock (cerrojo) { RocolaOsSpotifyCatalogoPagina ya; if (paginas.TryGetValue(clave, out ya) && !(ya.Muere != 0 && Environment.TickCount64 > ya.Muere) && !(RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(ya.Canciones))) return ya; }   // (2-12-2026, S2) una sin su «explicit»: se vuelve a pedir
             string off = "&limit=" + PorPaginaPared.ToString(CultureInfo.InvariantCulture) + "&offset=" + desde.ToString(CultureInfo.InvariantCulture) + "&market=" + m;
             string ruta = p.Que == ParedArtista ? "/artists/" + Uri.EscapeDataString(de) + "/albums?include_groups=album,single" + off
                 : p.Que == ParedTodos ? "/search?q=" + Uri.EscapeDataString(de) + "&type=album" + off
@@ -789,7 +824,16 @@ namespace Rocola
                         else { RocolaOsSpotifyCatalogoDisco y = LeeDisco(x, null); if (y != null) pg.Discos.Add(y); }
                     }
             }
-            if (!deMemoria) RocolaOsSpotifyMemoria.GuardaPagina(clave, pg);
+            if (!deMemoria)
+            {
+                // (la 53, A4) una pagina sin nada (Crudos == 0) que cae DENTRO del «total» que dice Spotify es un hipo: ni al disco ni mas de 10 min en memoria
+                if (pg.Crudos == 0 && pg.Total > desde)   // (una pagina vacia MAS ALLA del «total» es el final de siempre: eso si se guarda)
+                {
+                    pg.Muere = Environment.TickCount64 + SinNadaVidaMs;
+                    ApuntaCallado("Spotify contesto una pagina sin nada con total " + pg.Total.ToString(CultureInfo.InvariantCulture) + " (" + RutaSinConsulta(ruta) + "): no se guarda mas de 10 min");
+                }
+                else RocolaOsSpotifyMemoria.GuardaPagina(clave, pg);
+            }
             lock (cerrojo)
             {
                 for (int i = 0; i < pg.Discos.Count; i++) { RocolaOsSpotifyCatalogoDisco y; if (discos.TryGetValue(pg.Discos[i].Id, out y)) pg.Discos[i] = y; else Pon(discos, ordenDiscos, pg.Discos[i].Id, pg.Discos[i], TopeDiscos, false); }
@@ -815,13 +859,25 @@ namespace Rocola
             base_ = string.IsNullOrEmpty(b) ? "https://api.spotify.com/v1" : b.TrimEnd('/');
             cuentas = string.IsNullOrEmpty(cu) ? "https://accounts.spotify.com" : cu.TrimEnd('/');
             bool local = base_.StartsWith("http://127.0.0.1", StringComparison.Ordinal);   // (las pruebas: sin el proxy del entorno)
-            SocketsHttpHandler h = new SocketsHttpHandler { UseProxy = !local, PooledConnectionLifetime = TimeSpan.FromMinutes(5), ConnectTimeout = TimeSpan.FromSeconds(8), AutomaticDecompression = DecompressionMethods.All };
+            // (la 53, A6) la conexion se queda 5 min en reposo (antes 1 min, el de .NET) y vive 30 (antes 5): cada conexion nueva paga DNS, TCP y TLS (3 o 4 viajes de la red del bar)
+            // y el buscador se usa a ratos; y HTTP/2 con caida a 1.1 si el servidor no lo da (las portadas de i.scdn.co y la API van en UNA conexion en vez de 3 a 6). Las pruebas
+            // (http://127.0.0.1) van en 1.1, como siempre
+            SocketsHttpHandler h = new SocketsHttpHandler { UseProxy = !local, PooledConnectionLifetime = TimeSpan.FromMinutes(30), PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5), ConnectTimeout = TimeSpan.FromSeconds(8), AutomaticDecompression = DecompressionMethods.All };
             HttpClient c = new HttpClient(h) { Timeout = TimeSpan.FromSeconds(15) };
+            h2 = !local;   // (el HTTP/2 va POR PETICION, solo en Pide y Llave: el Send sincrono de .NET truena con HTTP/2, asi que ahi se usa SendAsync; lo de las portadas, que usa este mismo cliente, sigue en 1.1)
             c.DefaultRequestHeaders.UserAgent.ParseAdd("rocola-xp/1");
             LeePlazo();
             Volatile.Write(ref http, c);
         }
+        private static bool h2;
         internal static HttpClient Http { get { Prepara(); return http; } }
+        // (la 53, A6) HTTP/2 con caida a 1.1 si el servidor no lo da; sincrono por SendAsync (Send lanza NotSupportedException con HTTP/2)
+        private static HttpResponseMessage Manda(HttpClient c, HttpRequestMessage q, CancellationToken t)
+        {
+            if (!h2) return t.CanBeCanceled ? c.Send(q, t) : c.Send(q);
+            q.Version = System.Net.HttpVersion.Version20; q.VersionPolicy = System.Net.Http.HttpVersionPolicy.RequestVersionOrLower;
+            return c.SendAsync(q, t).GetAwaiter().GetResult();
+        }
 
         // UNA PETICION a la API (con la llave de la app, o la de la cuenta si deUsuario): el JSON, o null con el error dicho sin secretos
         private static JsonDocument Pide(Config c, bool deUsuario, string ruta, ref long contador, bool reintenta, out string error)
@@ -838,10 +894,15 @@ namespace Rocola
                 {
                     HttpRequestMessage q = new HttpRequestMessage(HttpMethod.Get, Base + ruta);
                     q.Headers.TryAddWithoutValidation("Authorization", "Bearer " + llave);
-                    Interlocked.Increment(ref peticiones); Interlocked.Increment(ref contador); ApuntaPeticion(); RocolaOsSpotifyDiario.Api();   // (el diario, 2-12-2026)
+                    Interlocked.Increment(ref peticiones); Interlocked.Increment(ref contador); Volatile.Write(ref ultimoUsoMs, Environment.TickCount64); ApuntaPeticion(); RocolaOsSpotifyDiario.Api();   // (el diario, 2-12-2026)
                     // (A3) lo que alguien espera (busquedas, discos, paredes: reintenta) vale 6 s en total; lo de fondo, lo de siempre (15 s)
-                    using (CancellationTokenSource tope = reintenta ? new CancellationTokenSource(TopeEsperaMs) : null)
-                        r = tope != null ? Http.Send(q, tope.Token) : Http.Send(q);
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();   // (la 53, A5) cuanto tarda la API: de que sale a que llegan las cabeceras
+                    try
+                    {
+                        using (CancellationTokenSource tope = reintenta ? new CancellationTokenSource(TopeEsperaMs) : null)
+                            r = Manda(Http, q, tope != null ? tope.Token : CancellationToken.None);
+                    }
+                    finally { MideApi(t0, RutaSinConsulta(ruta), false); }
                 }
                 catch (Exception ex)
                 {
@@ -876,6 +937,42 @@ namespace Rocola
                 }
             }
             return null;
+        }
+        // (la 53, A5) LA LATENCIA DE LA API: al diario (cuantas, mediana, p95 y maximo del dia), a las 3 ultimas en el estado (spotify_api= de rocola-vivo.txt) y, si una pasa de
+        // 2 s, un renglon en la bitacora (como mucho uno por minuto: «y N mas»). Solo cuenta: no cambia nada de lo que se pide ni de lo que se ve
+        internal const long LentaMs = 2000;
+        private static long lentasCalladas, ultimaLentaApuntadaMs = long.MinValue / 2, latenciaUltimaMs = -1, latenciaMaxSesionMs;
+        private static readonly long[] latenciasRecientes = new long[32];
+        private static int latenciasN;
+        private static void MideApi(long t0, string ruta, bool llave)
+        {
+            try
+            {
+                long ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000L / System.Diagnostics.Stopwatch.Frequency;
+                RocolaOsSpotifyDiario.Latencia(ms, llave);
+                if (!llave) lock (latenciasRecientes) { latenciaUltimaMs = ms; if (ms > latenciaMaxSesionMs) latenciaMaxSesionMs = ms; latenciasRecientes[latenciasN++ % latenciasRecientes.Length] = ms; }
+                if (ms < LentaMs) return;
+                long ahora = Environment.TickCount64; int calladas;
+                lock (latenciasRecientes)
+                {
+                    if (ahora - ultimaLentaApuntadaMs < 60000) { lentasCalladas++; return; }
+                    ultimaLentaApuntadaMs = ahora; calladas = (int)lentasCalladas; lentasCalladas = 0;
+                }
+                RocolaOs.Apunta("spotify_catalogo", "la API tardo " + ms.ToString(CultureInfo.InvariantCulture) + " ms: " + ruta + (calladas > 0 ? " (y " + calladas.ToString(CultureInfo.InvariantCulture) + " lentas mas en el ultimo minuto, calladas)" : ""));
+            }
+            catch { }
+        }
+        // (la 53, A5) para rocola-vivo.txt: «spotify_api=» con lo que ya se sabe de la API (sin secretos)
+        internal static string LineaVivo()
+        {
+            long ult, mx, med = 0; int n;
+            lock (latenciasRecientes)
+            {
+                ult = latenciaUltimaMs; mx = latenciaMaxSesionMs; n = Math.Min(latenciasN, latenciasRecientes.Length);
+                if (n > 0) { long[] a = new long[n]; Array.Copy(latenciasRecientes, a, n); Array.Sort(a); med = a[n / 2]; }
+            }
+            return "spotify_api=" + api + " peticiones_60min=" + PeticionesUltimaHora().ToString(CultureInfo.InvariantCulture) + " ultima_ms=" + ult.ToString(CultureInfo.InvariantCulture)
+                + " med_ms=" + med.ToString(CultureInfo.InvariantCulture) + " max_ms=" + mx.ToString(CultureInfo.InvariantCulture) + " llave=" + (HayLlave ? "si" : "no") + " 429=" + Hora(Interlocked.Read(ref ultimo429Unix));
         }
         private static bool EsDeLoPublico(string ruta) { return ruta.StartsWith("/search", StringComparison.Ordinal) || ruta.StartsWith("/albums", StringComparison.Ordinal) || ruta.StartsWith("/artists", StringComparison.Ordinal); }
         private static string RutaSinConsulta(string ruta) { int i = ruta.IndexOf('?'); return i < 0 ? ruta : ruta.Substring(0, i); }
@@ -1015,8 +1112,13 @@ namespace Rocola
                     if (modo == 1) q.Headers.TryAddWithoutValidation("Authorization", "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(c.Id + ":" + c.Secreto)));
                     q.Content = new StringContent(cuerpo, Encoding.ASCII, "application/x-www-form-urlencoded");
                     Interlocked.Increment(ref peticionesLlave);
-                    using (CancellationTokenSource tope = rapido ? new CancellationTokenSource(TopeEsperaMs) : null)   // (A3: lo que alguien espera, 6 s)
-                        r = tope != null ? http.Send(q, tope.Token) : http.Send(q);
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();   // (la 53, A5)
+                    try
+                    {
+                        using (CancellationTokenSource tope = rapido ? new CancellationTokenSource(TopeEsperaMs) : null)   // (A3: lo que alguien espera, 6 s)
+                            r = Manda(http, q, tope != null ? tope.Token : CancellationToken.None);
+                    }
+                    finally { MideApi(t0, "/api/token", true); }
                 }
                 catch (Exception ex) { bool frenar = MarcaSinRedSiToca(ex, rapido); error = "sin red al pedir la llave (" + (frenar ? ex.GetType().Name : "sin respuesta a tiempo; no se apaga Spotify por una sola") + ")"; return null; }
                 cod = (int)r.StatusCode;

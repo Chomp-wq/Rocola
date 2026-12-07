@@ -48,7 +48,7 @@ namespace Rocola
         internal static string Ruta { get { return RutaPrueba ?? RocolaOs.Datos(Archivo); } }
 
         private const int NCampos = 10, FPedidas = 0, FEnteras = 1, FOtras = 2, FDevueltas = 3, FNoPedidas = 4, FSustituidas = 5, FAlMp3 = 6, FApi = 7, FApi429 = 8, FReinicios = 9;
-        private const int ColumnasConocidas = 18;
+        private const int ColumnasConocidas = 25;
 
         private sealed class Dia
         {
@@ -56,6 +56,9 @@ namespace Rocola
             internal readonly long[] C = new long[NCampos];
             internal readonly SortedDictionary<string, long> Motivos = new SortedDictionary<string, long>(StringComparer.Ordinal);
             internal long SilN, SilMed, SilMax, SonN, SonMed, SonMax;
+            // (la 53, A5) cuanto tarda la API web (cada peticion a /v1: de que sale a que llegan las cabeceras) y la de la llave (/api/token): cuantas, mediana, p95 y maximo en ms
+            internal long LatN, LatMed, LatP95, LatMax, LlvN, LlvMed, LlvMax;
+            internal readonly List<int> LatMuestras = new List<int>(), LlvMuestras = new List<int>();
             internal string Resto = "";                                  // columnas de mas (de una version futura), tal cual
             internal readonly List<int> SilMuestras = new List<int>(), SonMuestras = new List<int>();   // solo en lo de esta sesion
         }
@@ -113,6 +116,21 @@ namespace Rocola
             }
             catch { }
         }
+        // (la 53, A5) lo que tardo una peticion a la API (llave = false) o a la llave de la app o de la cuenta (llave = true); en el hilo del catalogo
+        internal static void Latencia(long ms, bool llave)
+        {
+            try
+            {
+                lock (cerrojo)
+                {
+                    Dia d = Hoy(); if (d == null) return;
+                    int v = (int)Math.Max(0L, Math.Min(ms, int.MaxValue));
+                    if (llave) Muestra(d.LlvMuestras, ref d.LlvN, ref d.LlvMax, v); else Muestra(d.LatMuestras, ref d.LatN, ref d.LatMax, v);
+                    version++;
+                }
+            }
+            catch { }
+        }
         private static void Muestra(List<int> l, ref long n, ref long max, int v)
         {
             if (l.Count >= MuestrasTope) l.RemoveAt(0);
@@ -132,6 +150,12 @@ namespace Rocola
             long medSes = Mediana(muestras);
             med = nSes > 0 && (nSes >= nPrev || nPrev == 0) ? medSes : (nPrev > 0 ? medPrev : medSes);
         }
+        private static long Percentil95(List<int> l)
+        {
+            if (l.Count == 0) return 0;
+            int[] a = l.ToArray(); Array.Sort(a);
+            return a[Math.Min(a.Length - 1, (int)Math.Ceiling(a.Length * 0.95) - 1)];
+        }
         private static Dia Une(Dia g, Dia s)   // con el cerrojo puesto; g y s pueden ser null
         {
             Dia r = new Dia { Clave = (g ?? s).Clave };
@@ -140,6 +164,12 @@ namespace Rocola
             if (s != null) foreach (KeyValuePair<string, long> kv in s.Motivos) { long v; r.Motivos.TryGetValue(kv.Key, out v); r.Motivos[kv.Key] = v + kv.Value; }
             UneMedida(g != null ? g.SilN : 0, g != null ? g.SilMed : 0, g != null ? g.SilMax : 0, s != null ? s.SilN : 0, s != null ? s.SilMuestras : new List<int>(), s != null ? s.SilMax : 0, out r.SilN, out r.SilMed, out r.SilMax);
             UneMedida(g != null ? g.SonN : 0, g != null ? g.SonMed : 0, g != null ? g.SonMax : 0, s != null ? s.SonN : 0, s != null ? s.SonMuestras : new List<int>(), s != null ? s.SonMax : 0, out r.SonN, out r.SonMed, out r.SonMax);
+            // (la 53, A5) la mediana y el p95 de la API y de la llave: como las demas, de lo que tenga mas muestras (lo guardado o esta sesion)
+            long ln = s != null ? s.LatN : 0, lp = g != null ? g.LatN : 0;
+            r.LatN = lp + ln; r.LatMax = Math.Max(g != null ? g.LatMax : 0, s != null ? s.LatMax : 0);
+            bool usaSes = ln > 0 && (ln >= lp || lp == 0);
+            r.LatMed = usaSes ? Mediana(s.LatMuestras) : (lp > 0 ? g.LatMed : 0); r.LatP95 = usaSes ? Percentil95(s.LatMuestras) : (lp > 0 ? g.LatP95 : 0);
+            UneMedida(g != null ? g.LlvN : 0, g != null ? g.LlvMed : 0, g != null ? g.LlvMax : 0, s != null ? s.LlvN : 0, s != null ? s.LlvMuestras : new List<int>(), s != null ? s.LlvMax : 0, out r.LlvN, out r.LlvMed, out r.LlvMax);
             if (g != null) r.Resto = g.Resto;
             return r;
         }
@@ -176,11 +206,12 @@ namespace Rocola
             Num(sb, d.C[FNoPedidas]); Num(sb, d.C[FSustituidas]); Num(sb, d.C[FAlMp3]); Num(sb, d.C[FApi]); Num(sb, d.C[FApi429]);
             Num(sb, d.SilN); Num(sb, d.SilMed); Num(sb, d.SilMax); Num(sb, d.SonN); Num(sb, d.SonMed); Num(sb, d.SonMax);
             Num(sb, d.C[FReinicios]);
+            Num(sb, d.LatN); Num(sb, d.LatMed); Num(sb, d.LatP95); Num(sb, d.LatMax); Num(sb, d.LlvN); Num(sb, d.LlvMed); Num(sb, d.LlvMax);
             if (d.Resto.Length > 0) sb.Append('\t').Append(d.Resto);
             return sb.ToString();
         }
         internal const string Cabecera = "# El diario de Spotify (RocolaOs.SpotifyDiario.cs, 2-12-2026): una linea por dia, de 8 de la manana a 8 de la manana; solo numeros.\n"
-            + "# dia\tpedidas\tenteras\totras\tdevueltas\tmotivos\tno_pedidas\tsustituidas\tal_mp3\tapi\tapi_429\tsilencio_n\tsilencio_med_ms\tsilencio_max_ms\tsuena_n\tsuena_med_ms\tsuena_max_ms\treinicios_soloist\n";
+            + "# dia\tpedidas\tenteras\totras\tdevueltas\tmotivos\tno_pedidas\tsustituidas\tal_mp3\tapi\tapi_429\tsilencio_n\tsilencio_med_ms\tsilencio_max_ms\tsuena_n\tsuena_med_ms\tsuena_max_ms\treinicios_soloist\tapi_lat_n\tapi_lat_med_ms\tapi_lat_p95_ms\tapi_lat_max_ms\tllave_n\tllave_med_ms\tllave_max_ms\n";
         internal static string Texto()
         {
             lock (cerrojo)
@@ -223,6 +254,7 @@ namespace Rocola
                         d.C[FNoPedidas] = L(c, 6); d.C[FSustituidas] = L(c, 7); d.C[FAlMp3] = L(c, 8); d.C[FApi] = L(c, 9); d.C[FApi429] = L(c, 10);
                         d.SilN = L(c, 11); d.SilMed = L(c, 12); d.SilMax = L(c, 13); d.SonN = L(c, 14); d.SonMed = L(c, 15); d.SonMax = L(c, 16);
                         d.C[FReinicios] = L(c, 17);
+                        d.LatN = L(c, 18); d.LatMed = L(c, 19); d.LatP95 = L(c, 20); d.LatMax = L(c, 21); d.LlvN = L(c, 22); d.LlvMed = L(c, 23); d.LlvMax = L(c, 24);
                         if (c.Length > ColumnasConocidas) d.Resto = string.Join("\t", c, ColumnasConocidas, c.Length - ColumnasConocidas);
                         guardados[d.Clave] = d;
                     }
@@ -285,7 +317,9 @@ namespace Rocola
                       .Append(kv("api", d.C[FApi])).Append(kv("api_429", d.C[FApi429]))
                       .Append(kv("silencio_n", d.SilN)).Append(kv("silencio_med_ms", d.SilMed)).Append(kv("silencio_max_ms", d.SilMax))
                       .Append(kv("suena_n", d.SonN)).Append(kv("suena_med_ms", d.SonMed)).Append(kv("suena_max_ms", d.SonMax))
-                      .Append(kv("reinicios_soloist", d.C[FReinicios]));
+                      .Append(kv("reinicios_soloist", d.C[FReinicios]))
+                      .Append(kv("api_lat_n", d.LatN)).Append(kv("api_lat_med_ms", d.LatMed)).Append(kv("api_lat_p95_ms", d.LatP95)).Append(kv("api_lat_max_ms", d.LatMax))
+                      .Append(kv("llave_n", d.LlvN)).Append(kv("llave_med_ms", d.LlvMed)).Append(kv("llave_max_ms", d.LlvMax));
                     cacheEstado = sb.ToString(); cacheVersion = version;
                     return cacheEstado;
                 }

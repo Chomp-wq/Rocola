@@ -58,9 +58,12 @@ namespace Rocola
                 RocolaOsSpotifyDiario.NoPedida(); RocolaOsSpotifyDiario.Sustituida(); RocolaOsSpotifyDiario.Sustituida(); RocolaOsSpotifyDiario.AlMp3();
                 for (int i = 0; i < 7; i++) RocolaOsSpotifyDiario.Api();
                 RocolaOsSpotifyDiario.Api429(); RocolaOsSpotifyDiario.Reinicio();
+                // (la 53, A5) la latencia de la API (10 peticiones: 100 a 1000 ms) y de la llave (2: 300 y 500 ms)
+                for (int i = 1; i <= 10; i++) RocolaOsSpotifyDiario.Latencia(i * 100, false);
+                RocolaOsSpotifyDiario.Latencia(300, true); RocolaOsSpotifyDiario.Latencia(500, true);
                 string t1 = RocolaOsSpotifyDiario.Texto();
                 string linea = null; foreach (string l in t1.Split('\n')) if (l.StartsWith("2026-12-02\t", StringComparison.Ordinal)) linea = l;
-                ok(linea != null && linea == "2026-12-02\t5\t2\t1\t3\tno_empezo=1,rechazada=2\t1\t2\t1\t7\t1\t3\t200\t300\t3\t1000\t1800\t1", "la linea del dia con todo lo contado: " + linea);
+                ok(linea != null && linea == "2026-12-02\t5\t2\t1\t3\tno_empezo=1,rechazada=2\t1\t2\t1\t7\t1\t3\t200\t300\t3\t1000\t1800\t1\t10\t550\t1000\t1000\t2\t400\t500", "la linea del dia con todo lo contado: " + linea);
                 RocolaOsSpotifyDiario.Reinicia(); RocolaOsSpotifyDiario.CargaTexto(t1);
                 ok(RocolaOsSpotifyDiario.Texto() == t1, "lo que se escribio se lee igual (escribir, leer y volver a escribir da el mismo texto)");
 
@@ -72,7 +75,7 @@ namespace Rocola
                 ok(dias == 30 && !t31.Contains("2026-10-01\t") && t31.Contains("2026-10-31\t"), "31 dias: quedan 30 y se quita el mas viejo (" + dias + ")");
 
                 // un archivo de antes con menos columnas, una linea rota, columnas de mas de una version futura y un dia repetido
-                string viejo = "# algo\n2026-11-01\t5\t4\n\nesto no es una linea\n2026-11-02\t3\t2\t0\t1\trechazada=1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\tFUTURA1\tFUTURA2\n2026-11-03\tx\ty\n";
+                string viejo = "# algo\n2026-11-01\t5\t4\n\nesto no es una linea\n2026-11-02\t3\t2\t0\t1\trechazada=1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\tFUTURA1\tFUTURA2\n2026-11-03\tx\ty\n";
                 RocolaOsSpotifyDiario.Reinicia(); RocolaOsSpotifyDiario.CargaTexto(viejo);
                 string tv = RocolaOsSpotifyDiario.Texto();
                 ok(RocolaOsSpotifyDiario.Lineas_malas == 1, "una linea rota se salta y se cuenta (" + RocolaOsSpotifyDiario.Lineas_malas + ")");
