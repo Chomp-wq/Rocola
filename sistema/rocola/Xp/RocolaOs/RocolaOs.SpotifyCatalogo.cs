@@ -317,22 +317,22 @@ namespace Rocola
                 if (it == null || it.Kind != 2 || it.TrackRef == null || it.TrackRef.Path == null || it.TrackRef.Path.StartsWith("spotify:", StringComparison.Ordinal)) continue;
                 Track local = it.TrackRef;
                 RocolaOsCalidad.Pareja par;
-                string porQue;
                 if (RocolaOsCalidad.Pares.TryGetValue(local.Path, out par) && par != null && par.Id != null)
                 {
                     if (string.Equals(par.Uri, c.Uri, StringComparison.Ordinal)) { if (par.Verif >= 0) return true; continue; }   // su pareja (salvo medida de que es otra grabacion)
                     if (par.Verif < 0) continue;
                 }
                 // (un MP3 sin etiquetas se llama como su archivo, «02 Cancion 2»: sin el numero de pista del principio, si el de Spotify no lo trae)
-                string t = local.Title ?? "";
+                // (la 53, B16: la misma cuenta, con lo normalizado de cada nombre recordado durante la busqueda: RocolaOs.SpotifyMezclaMemo.cs)
+                string t = local.Title ?? "", titulo = local.Title;
                 int k = 0;
                 while (k < t.Length && char.IsDigit(t[k])) k++;
                 if (k > 0 && k <= 3 && k < t.Length && (t[k] == ' ' || t[k] == '.' || t[k] == '-') && !(c.Titulo ?? "").StartsWith(t.Substring(0, k), StringComparison.Ordinal))
                 {
                     while (k < t.Length && (t[k] == ' ' || t[k] == '.' || t[k] == '-')) k++;
-                    local = new Track { Path = local.Path, Artist = local.Artist, Title = t.Substring(k), Album = local.Album, Genre = local.Genre };
+                    titulo = t.Substring(k);
                 }
-                if (RocolaOsMismaPorDatos(local, c.Titulo ?? "", c.Artista ?? "", c.DuracionMs, out porQue)) return true;
+                if (RocolaOsMismaPorDatosMemo(local.Path, titulo, local.Artist, c.Titulo ?? "", c.Artista ?? "", c.DuracionMs)) return true;
             }
             return false;
         }
