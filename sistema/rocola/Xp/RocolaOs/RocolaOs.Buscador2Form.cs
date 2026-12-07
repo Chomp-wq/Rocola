@@ -167,6 +167,15 @@ namespace Rocola
         private static float RocolaOsB2Pop(int n) { return n <= 0 ? 0f : Math.Min(150f, 30f * (float)Math.Log(1.0 + n, 2.0)); }
         private int[] rocolaOsB2ApoyoC, rocolaOsB2ApoyoS, rocolaOsB2ApoyoA, rocolaOsB2ApoyoAS;   // (R4) apoyo de RocolaOsB2Fama
         private int[] rocolaOsB2Marca; private int rocolaOsB2Sello;                              // (R4) cuales cosas ya van en la lista de aciertos (sin recorrerla)
+        // (6-12-2026, la 53, A5) el buscador abierto o una de sus paredes: el indice de lo aprendido de Spotify espera a que se cierre (lo lee otro hilo)
+        internal bool RocolaOsBuscadorEnUso { get { return System.Threading.Volatile.Read(ref searchOpen) || System.Threading.Volatile.Read(ref rocolaOsSpPared) != null; } }
+        // (6-12-2026, la 53, A4) LA FAMA SIN UN ARREGLO NUEVO POR RECALCULO: con las 128 000 cosas del bar eran 512 KB del monton de objetos grandes en plena tecla. Ahora dos
+        // arreglos se turnan: se escribe en el que se retiro la vez anterior y se publica en ix.Fama. Quien lee la fama (la busqueda de la tecla y la de las sugerencias, en
+        // otro hilo, bajo el cerrojo del indice) lee siempre el publicado; por si una busqueda larga guardo el de antes, el retirado solo se reusa si lleva 5 s o mas fuera
+        // (si no, uno nuevo, como antes) y solo del mismo indice. Los numeros son los mismos (cada casilla se escribe entera).
+        private float[] rocolaOsB2FamaOtro; private B2Indice rocolaOsB2FamaDe; private long rocolaOsB2FamaRetiroMs;
+        internal const long RocolaOsB2FamaRetiroMinMs = 5000;
+        internal static long RocolaOsB2FamaNuevos, RocolaOsB2FamaReusados;   // (pruebas y medidas)
         private void RocolaOsB2Fama(B2Indice ix, bool fuerza)
         {
             long ahora = Environment.TickCount64;
@@ -175,7 +184,7 @@ namespace Rocola
             rocolaOsB2FamaMs = ahora; rocolaOsB2FamaCuentas = cuentas;
             int N = ix.N;
             // (2-12-2026, R4) los cuatro arreglos de apoyo se reusan (con mas de 21 250 cosas cada uno pasa de 85 000 bytes y caia en el monton de objetos grandes en cada refresco, cada
-            // 15 s al teclear); solo `f`, que se publica en ix.Fama y otro hilo lee, es nuevo cada vez
+            // 15 s al teclear); `f`, que se publica en ix.Fama y otro hilo lee, se turna con el de antes (la 53, A4: ver rocolaOsB2FamaOtro)
             if (rocolaOsB2ApoyoC == null || rocolaOsB2ApoyoC.Length < N)
             { rocolaOsB2ApoyoC = new int[N]; rocolaOsB2ApoyoS = new int[N]; rocolaOsB2ApoyoA = new int[N]; rocolaOsB2ApoyoAS = new int[N]; }
             else { Array.Clear(rocolaOsB2ApoyoC, 0, N); Array.Clear(rocolaOsB2ApoyoS, 0, N); Array.Clear(rocolaOsB2ApoyoA, 0, N); Array.Clear(rocolaOsB2ApoyoAS, 0, N); }
@@ -191,7 +200,10 @@ namespace Rocola
                     semanaC[i] = kv.Value;
                     int d = ix.Dueno[i]; if (d >= 0) artistaSem[d] += kv.Value;
                 }
-            float[] f = new float[N];
+            float[] f = rocolaOsB2FamaOtro;
+            if (f == null || f.Length != N || !ReferenceEquals(rocolaOsB2FamaDe, ix) || ahora - rocolaOsB2FamaRetiroMs < RocolaOsB2FamaRetiroMinMs) { f = new float[N]; RocolaOsB2FamaNuevos++; }
+            else RocolaOsB2FamaReusados++;
+            rocolaOsB2FamaOtro = null;
             for (int i = 0; i < N; i++)
             {
                 int d = ix.Dueno[i];
@@ -203,7 +215,9 @@ namespace Rocola
                 }
                 else f[i] = d >= 0 ? RocolaOsB2Pop(artistaN[d] / 2 + artistaSem[d]) : 0f;
             }
+            float[] retirado = ix.Fama;
             ix.Fama = f;
+            if (retirado != null && !ReferenceEquals(retirado, f)) { rocolaOsB2FamaOtro = retirado; rocolaOsB2FamaDe = ix; rocolaOsB2FamaRetiroMs = ahora; }
         }
 
         // g660: las 40 mejores de lo escrito en res. false si el motor nuevo no manda (apagado, sin ROCOLA_OS, el indice sin listo o ya viejo): XP hace lo suyo

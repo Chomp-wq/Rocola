@@ -889,12 +889,14 @@ PY
     # corrige con lo que hay en el diccionario: el catalogo abierto y lo que Spotify contesto) y se le pregunta a Spotify «los inventados». A los 18,6 s se cae la API (nada escucha en su
     # puerto); lo que se teclea despues («zzzqx», que Spotify no tenia) no la encuentra: Spotify no contesta («sin red», recordado 15 s) y a los 27 s «los imbentadoz» (otra falta, otro
     # texto) ya NO se corrige con lo de Spotify (llevaria a nada): sin ambar en el panel
+    # (6-12-2026, la 53, A5) lo aprendido de Spotify ya no se rehace con el buscador abierto (entra al cerrarlo): «inventad» se borra, el buscador se CIERRA a
+    # los 14 s (ROJO+ARRIBA) y se vuelve a abrir a los 17,5 s; lo de despues va 4,2 s mas tarde que antes
     apifalsa $e; d=$(datos $e encendido); cieloquieto "$d"
     r0=$(for i in $(seq 0 7); do printf ',%s:8' "$(echo "13 + $i * 0.1" | bc)"; done)
-    r=$(for i in $(seq 0 13); do printf ',%s:8' "$(echo "19.5 + $i * 0.1" | bc)"; done)
-    r2=$(for i in $(seq 0 4); do printf ',%s:8' "$(echo "25.5 + $i * 0.1" | bc)"; done)
-    ( sleep 18.6; kill $APIPID 2>/dev/null ) &
-    abre $e "$d" "$BASE,$(escribe 9.5 inventad)$r0,$(escribe2 14 'los imbentados')$r,$(escribe2 21.5 'zzzqx')$r2,$(escribe2 27 'los imbentadoz')" 36 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 18.2 S-sugsinred-con-api),$(cap 32 S-sugsinred-sin-api)"
+    r=$(for i in $(seq 0 13); do printf ',%s:8' "$(echo "23.7 + $i * 0.1" | bc)"; done)
+    r2=$(for i in $(seq 0 4); do printf ',%s:8' "$(echo "29.7 + $i * 0.1" | bc)"; done)
+    ( sleep 22.8; kill $APIPID 2>/dev/null ) &
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad)$r0,14:27+38,17.5:27+38,$(escribe2 18.2 'los imbentados')$r,$(escribe2 25.7 'zzzqx')$r2,$(escribe2 31.2 'los imbentadoz')" 40 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 22.4 S-sugsinred-con-api),$(cap 36.2 S-sugsinred-sin-api)"
     espera $e; o="$W/$e"; b="$d/rocola_os_bitacora.txt"
     amb() { python3 -W ignore -c "import sys;from PIL import Image;a=Image.open(sys.argv[1]).convert('RGB').crop((24,390,478,636));print(sum(1 for r,g,b in a.getdata() if r>200 and g>150 and b<150 and r-b>90))" "$1"; }
     if [ -n "$CAPTURAS" ]; then ca=$(amb "$CAPTURAS/S-sugsinred-con-api.png"); cs=$(amb "$CAPTURAS/S-sugsinred-sin-api.png"); else ca=$(amb "$W/S-sugsinred-con-api.png"); cs=$(amb "$W/S-sugsinred-sin-api.png"); fi

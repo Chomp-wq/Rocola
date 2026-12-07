@@ -79,9 +79,11 @@ namespace Rocola
             catch { return false; }
         }
         // LAS DE TUS CANCIONES con esa cadena (sin Spotify; la B, con sus piezas de ahora): para el techo y el nivel juntos (RocolaOs.SalidaNuevaTecho.cs)
-        internal static List<RocolaOsMedidaNueva> Tuyas(char cadena)
+        internal static List<RocolaOsMedidaNueva> Tuyas(char cadena) { List<RocolaOsMedidaNueva> l = new List<RocolaOsMedidaNueva>(); Tuyas(cadena, l); return l; }
+        // (6-12-2026, la 53, A3) lo mismo en una lista que se reusa (la vacia antes): la estimacion que aprende no reserva otra de ~1 MB cada vez
+        internal static void Tuyas(char cadena, List<RocolaOsMedidaNueva> l)
         {
-            List<RocolaOsMedidaNueva> l = new List<RocolaOsMedidaNueva>();
+            l.Clear();
             foreach (KeyValuePair<string, RocolaOsMedidaNueva> kv in tabla)
             {
                 RocolaOsMedidaNueva m = kv.Value;
@@ -89,7 +91,6 @@ namespace Rocola
                 if (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora) continue;
                 l.Add(m);
             }
-            return l;
         }
         // todas las medidas buenas de esa cadena (lo tipico de la biblioteca: RocolaOsPicosEq.Tipico)
         internal static IEnumerable<RocolaOsMedidaNueva> Todas(char cadena)

@@ -98,7 +98,7 @@ namespace Rocola
         {
             bool abierto = searchOpen;
             if (abierto && !rocolaOsSpBuscadorAntes && RocolaOsSpotifyCatalogoVa && RocolaOsSpotifyCatalogoApi.HayLlave) RocolaOsSpotifyCatalogoApi.Calienta();
-            if (abierto && !rocolaOsSpBuscadorAntes && RocolaOsSpotifyCatalogoVa) RocolaOsSpotifyCatalogoRecorta();   // (A8: como mucho una vez por hora)
+            if (RocolaOsSpotifyCatalogoVa) RocolaOsSpotifyCatalogoRecorta();   // (A8; la 53, A6: como mucho cada 10 min, abierto o no el buscador; Toca lo dice)
             if (!abierto && rocolaOsSpBuscadorAntes) RocolaOsSpotifyCatalogoPoda();   // (C9) a la hora de cerrarse el buscador tras estar abierto, y con su propio plazo de una hora
             rocolaOsSpBuscadorAntes = abierto;
             // (2-12-2026, C2 y C7) con el buscador CERRADO: lo pendiente no se pregunta (la busqueda que faltaba por salir gastaba cuota que nadie mira), una respuesta que llegue ya no
@@ -1085,7 +1085,8 @@ namespace Rocola
     // o la busqueda de ahora) y dentro de el en su orden (de arriba abajo). Lo que llega es lo mismo, al mismo archivo; solo antes.
     internal static class RocolaOsSpotifyCatalogoPortadas
     {
-        internal const int Hilos = 6;
+        // (6-12-2026, la 53, A7) con menos de 4 nucleos (el A4: 2), 3 hilos en vez de 6: esperan a la red, pero cada uno decodifica, escribe en /run y pide memoria
+        internal static readonly int Hilos = Environment.ProcessorCount >= 4 ? 6 : 3;
         // (2-12-2026, C3) lo que puede tardar la bajada ENTERA de una portada (cabeceras y cuerpo); ROCOLA_SPOTIFY_PORTADA_TOPE_MS lo acorta en las pruebas
         private static readonly int TopeBajadaMs = TopeDeLaBajada();
         private static int TopeDeLaBajada() { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_PORTADA_TOPE_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 500 ? t : 15000; }
@@ -1224,10 +1225,39 @@ namespace Rocola
     internal static class RocolaOsSpotifyCatalogoRecorte
     {
         internal const long TopeBytes = 150L * 1024 * 1024;
-        internal const long CadaMs = 3600000, RecienteMs = 30 * 60 * 1000;
+        // (6-12-2026, la 53, A6) /run es memoria y en el A4 Linux solo tiene 2 442 MB: el recorte va cada 10 min (antes cada hora y solo al abrir el buscador) y, con
+        // poca memoria (menos de 3 GB en total o menos de 512 MB disponibles), el tope baja a 60 MB. Lo que se borra se vuelve a bajar si reaparece (como antes).
+        internal const long TopePocaMemoriaBytes = 60L * 1024 * 1024, PocaMemoriaTotalKb = 3L * 1024 * 1024, PocaMemoriaDisponibleKb = 512L * 1024;
+        internal const long CadaMs = 600000, RecienteMs = 30 * 60 * 1000;
+        // el tope segun la memoria (de /proc/meminfo, en kB; -1: no se sabe)
+        internal static long TopeSegunMemoria(long totalKb, long disponibleKb)
+        {
+            if ((totalKb > 0 && totalKb < PocaMemoriaTotalKb) || (disponibleKb >= 0 && disponibleKb < PocaMemoriaDisponibleKb)) return TopePocaMemoriaBytes;
+            return TopeBytes;
+        }
+        internal static void LeeMemoria(out long totalKb, out long disponibleKb)
+        {
+            totalKb = -1; disponibleKb = -1;
+            try
+            {
+                foreach (string l in File.ReadLines("/proc/meminfo"))
+                {
+                    if (l.StartsWith("MemTotal:", StringComparison.Ordinal)) totalKb = Kb(l);
+                    else if (l.StartsWith("MemAvailable:", StringComparison.Ordinal)) disponibleKb = Kb(l);
+                    if (totalKb >= 0 && disponibleKb >= 0) break;
+                }
+            }
+            catch { }
+        }
+        private static long Kb(string l)
+        {
+            int i = l.IndexOf(':'); if (i < 0) return -1;
+            string v = l.Substring(i + 1).Trim(); int e = v.IndexOf(' '); if (e > 0) v = v.Substring(0, e);
+            long n; return long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n) ? n : -1;
+        }
         private static long ultimo = long.MinValue / 2;
         private static int corriendo;
-        // desde la pantalla: toca? (una vez por hora; la primera vez de la sesion, al abrir el buscador)
+        // desde la pantalla: toca? (cada 10 min; la primera vez de la sesion, al primer latido con el modo puesto)
         internal static bool Toca()
         {
             long ahora = Environment.TickCount64;
@@ -1243,7 +1273,8 @@ namespace Rocola
                 try
                 {
                     string portadas = RocolaOs.Run("rocola-xp/spotify/portadas"), mini = RocolaOs.Run("rocola-xp/spotify/miniaturas");
-                    long tope = TopeBytes;
+                    long memT, memD; LeeMemoria(out memT, out memD);
+                    long tope = TopeSegunMemoria(memT, memD);
                     string env = Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_RECORTE_BYTES");   // (las pruebas)
                     long t; if (!string.IsNullOrEmpty(env) && long.TryParse(env, NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t > 0) tope = t;
                     HashSet<string> borradas = Recorta(portadas, mini, protegidas, tope, RecienteMs);
