@@ -19,7 +19,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-verdepulsa verde moneda flecha rojo dropped placa bitacora}"
+partes="${*:-verdepulsa verde moneda flecha rojo dropped placa bitacora soloswitch}"
 W=${W:-/root/rocola-trabajo/obra49-T/teclas}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -111,6 +111,17 @@ if [[ " $partes " == *" rojo "* ]]; then
   r=$(reps $o/traza.txt 1B)
   si "rojo: sigue repitiendo ($r repeticiones; entre 55 y 72: la guia del rojo mantenido necesita verlo apretado, como hoy)" entre "$r" 55 72
   si "rojo: y el soltar llega" grep -qE '^[0-9]+	keyup 1B a ' "$o/traza.txt"
+fi
+
+# ---------------------------------------------------------------- (la 55, MEMORIA4) un aparato que solo tiene interruptores no se lee, y la moneda sigue
+if [[ " $partes " == *" soloswitch "* ]]; then
+  echo "== soloswitch: un aparato con solo EV_SW (toma de audio) junto a la placa y el teclado; una moneda"
+  export EVDEV_SOLO_SW=1
+  corre soloswitch "7 tap 46 50" - 14 "11:a"; o=$W/soloswitch
+  unset EVDEV_SOLO_SW
+  si "soloswitch: la moneda acredita (4 creditos): la placa y el teclado se siguen leyendo" test "$(val $o/est-a.txt creditos)" = 4
+  si "soloswitch: la bitacora dice que la toma no se lee, y no dice que aparece" bash -c "b=\$(cat $o/datos/rocola_os_bitacora.txt); echo \"\$b\" | grep -q 'no se lee .*Toma de audio de prueba' && ! echo \"\$b\" | grep -q 'aparece .*Toma de audio de prueba'"
+  si "soloswitch: la placa y el teclado si aparecen" bash -c "b=\$(cat $o/datos/rocola_os_bitacora.txt); echo \"\$b\" | grep -q 'aparece .*Placa de botones' && echo \"\$b\" | grep -q 'aparece .*Teclado de prueba'"
 fi
 
 # ---------------------------------------------------------------- SYN_DROPPED

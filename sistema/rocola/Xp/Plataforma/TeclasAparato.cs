@@ -19,7 +19,7 @@ namespace Rocola
     internal sealed class AparatoTeclas
     {
         internal string Ruta = "", Nombre = "", Id = "";
-        internal bool TieneRep = true, Falso;
+        internal bool TieneRep = true, Falso, SinNingunaEntrada;
         internal int RetrasoRep = 250, PeriodoRep = 33;   // lo de fabrica del nucleo (input_register_device: 250 ms y 33 ms)
         internal FileStream Flujo;
         internal bool Descarta;                           // tras un SYN_DROPPED y hasta el siguiente SYN_REPORT (solo el hilo que lee)
@@ -108,7 +108,11 @@ namespace Rocola
             try
             {
                 byte[] tipos = new byte[4];
-                if (ioctlBytes(h, EVIOCGBIT_EV, tipos) >= 0) TieneRep = (tipos[2] & (1 << 4)) != 0;   // EV_REP = 0x14 = 20
+                if (ioctlBytes(h, EVIOCGBIT_EV, tipos) >= 0)
+                {
+                    TieneRep = (tipos[2] & (1 << 4)) != 0;   // EV_REP = 0x14 = 20
+                    SinNingunaEntrada = (tipos[0] & 0x0E) == 0;   // (la 55, MEMORIA4) sin EV_KEY (1), EV_REL (2) ni EV_ABS (3): solo interruptores (tomas de audio, HDMI): nunca mandara una tecla
+                }
             }
             catch { }
             try
@@ -137,6 +141,7 @@ namespace Rocola
             }
             catch { }
             TieneRep = !File.Exists(Ruta + ".norep");
+            SinNingunaEntrada = File.Exists(Ruta + ".soloswitch");   // (las pruebas: un aparato fingido que solo tiene EV_SW)
         }
 
         // «/dev/input/event3 «nombre» (bus 0x0003 1a86:e026 v0110), con repeticion del nucleo (250/33 ms)»

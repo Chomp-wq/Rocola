@@ -114,9 +114,10 @@ namespace Rocola
 
         // LO TIPICO DE LA BIBLIOTECA con esa cadena: la mediana de los tercios (dB, relativos al total) y de los picos de las sondas relativos al
         // pico real de cada cancion (dB). null si no hay medidas (con 3 o mas). Se rehace cuando cambia la tabla (como mucho cada 30 s).
-        private sealed class Tip { internal int Version = -1; internal long Ms; internal float[] Tercios, Picos; }
+        private sealed class Tip { internal int Version = -1; internal long Ms; internal float[] Tercios, Picos; internal RocolaOsMedidaNueva[] RefT = new RocolaOsMedidaNueva[0], RefP = new RocolaOsMedidaNueva[0]; internal float[] Col = new float[0]; }
         private static readonly Tip[] tipicos = { new Tip(), new Tip() };
         internal const int TipicoMinimo = 3;
+        internal static object NuevoEstadoParaPrueba() { return new Tip(); }
         internal static void Tipico(char cadena, out float[] tercios, out float[] picos)
         {
             Tip t = tipicos[cadena == 'B' ? 1 : 0];
@@ -126,25 +127,80 @@ namespace Rocola
                 int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
                 if (t.Version != v && (t.Version < 0 || ahora - t.Ms >= 30000))
                 {
-                    List<float>[] lt = new List<float>[RocolaOsMedidaNueva.Bandas], lp = new List<float>[EcualizadorDueno.Bandas];
-                    for (int b = 0; b < lt.Length; b++) lt[b] = new List<float>();
-                    for (int b = 0; b < lp.Length; b++) lp[b] = new List<float>();
-                    foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.Todas(cadena))
-                    {
-                        if (m.Tercios != null && m.Tercios.Length == lt.Length) for (int b = 0; b < lt.Length; b++) lt[b].Add(m.Tercios[b]);
-                        if (m.PicosEq != null && m.PicosEq.Length == lp.Length && m.TpDb > -150) for (int b = 0; b < lp.Length; b++) lp[b].Add((float)(m.PicosEq[b] - m.TpDb));
-                    }
-                    t.Tercios = Mediana(lt); t.Picos = Mediana(lp); t.Version = v; t.Ms = ahora;
+                    float[] ct, cp;
+                    Calcula(RocolaOsMedidaTabla.Todas(cadena), t, out ct, out cp);
+                    t.Tercios = ct; t.Picos = cp; t.Version = v; t.Ms = ahora;
                 }
                 tercios = t.Tercios; picos = t.Picos;
             }
         }
-        private static float[] Mediana(List<float>[] l)
+        // (la 55, SONIDO2) LA MISMA MEDIANA SIN ORDENAR NI RESERVAR LISTAS: antes, 40 List<float> (30 tercios y 10 picos) llenas con TODA la biblioteca medida y ordenadas en cada
+        // rehecha (con 118 000 medidas, ~36 MB de monton grande y cientos de ms en el A4). Ahora una pasada por la tabla que guarda las medidas validas en dos arreglos de
+        // referencias que se reusan, y por cada banda UNA columna reusada y una seleccion del elemento del medio (o los dos, si son pares). Los mismos numeros bit a bit
+        // (la prueba --prueba-picos-tipico lo comprueba contra el codigo de antes, que se queda ahi copiado).
+        internal static void Calcula(IEnumerable<RocolaOsMedidaNueva> todas, object estado, out float[] tercios, out float[] picos)
         {
-            if (l[0].Count < TipicoMinimo) return null;
-            float[] r = new float[l.Length];
-            for (int b = 0; b < l.Length; b++) { List<float> x = l[b]; x.Sort(); int n = x.Count; r[b] = n % 2 == 1 ? x[n / 2] : 0.5f * (x[n / 2 - 1] + x[n / 2]); }
-            return r;
+            Tip t = estado as Tip ?? new Tip();
+            int nT = 0, nP = 0;
+            foreach (RocolaOsMedidaNueva m in todas)
+            {
+                if (m.Tercios != null && m.Tercios.Length == RocolaOsMedidaNueva.Bandas) { if (nT == t.RefT.Length) Array.Resize(ref t.RefT, Math.Max(1024, nT * 2)); t.RefT[nT++] = m; }
+                if (m.PicosEq != null && m.PicosEq.Length == EcualizadorDueno.Bandas && m.TpDb > -150) { if (nP == t.RefP.Length) Array.Resize(ref t.RefP, Math.Max(1024, nP * 2)); t.RefP[nP++] = m; }
+            }
+            int cap = Math.Max(nT, nP);
+            if (t.Col.Length < cap) t.Col = new float[Math.Max(1024, cap + (cap >> 3))];
+            tercios = null; picos = null;
+            if (nT >= TipicoMinimo)
+            {
+                float[] r = new float[RocolaOsMedidaNueva.Bandas];
+                for (int b = 0; b < r.Length; b++) { for (int i = 0; i < nT; i++) t.Col[i] = t.RefT[i].Tercios[b]; r[b] = Mediana(t.Col, nT); }
+                tercios = r;
+            }
+            if (nP >= TipicoMinimo)
+            {
+                float[] r = new float[EcualizadorDueno.Bandas];
+                for (int b = 0; b < r.Length; b++) { for (int i = 0; i < nP; i++) { RocolaOsMedidaNueva m = t.RefP[i]; t.Col[i] = (float)(m.PicosEq[b] - m.TpDb); } r[b] = Mediana(t.Col, nP); }
+                picos = r;
+            }
+            Array.Clear(t.RefT, 0, nT); Array.Clear(t.RefP, 0, nP);   // (que no retengan medidas que la tabla ya solto)
+        }
+        // la mediana de los n primeros de x (x se desordena): lo mismo que ordenar y tomar x[n/2] (o 0,5f * (x[n/2-1] + x[n/2]) si n es par). Lo que ordenaba List.Sort (NaN primero, luego <)
+        // es el orden de float.CompareTo; dos numeros que ahi empatan son el mismo numero salvo +0/-0 y NaN con distinta carga: si lo elegido es uno de esos (cero o NaN), se hace como
+        // antes (ordenar el trozo) y se toma el puesto.
+        private static float Mediana(float[] x, int n)
+        {
+            int k = n / 2;
+            float hi = SeleccionaF(x, n, k);
+            if (n % 2 == 1) { if (hi == 0f || float.IsNaN(hi)) { Array.Sort(x, 0, n); hi = x[k]; } return hi; }
+            // par: lo de la izquierda de k quedo <= x[k]; el de al lado es el mayor de ellos
+            float lo = x[0];
+            for (int i = 1; i < k; i++) if (x[i].CompareTo(lo) > 0) lo = x[i];
+            if (hi == 0f || float.IsNaN(hi) || lo == 0f || float.IsNaN(lo)) { Array.Sort(x, 0, n); lo = x[k - 1]; hi = x[k]; }
+            return 0.5f * (lo + hi);
+        }
+        private static float SeleccionaF(float[] a, int n, int k)
+        {
+            int lo = 0, hi = n - 1, vueltas = 0;
+            while (lo < hi)
+            {
+                if (++vueltas > 64) { Array.Sort(a, lo, hi - lo + 1); return a[k]; }
+                int m = lo + ((hi - lo) >> 1);
+                float x = a[lo], y = a[m], z = a[hi], piv;
+                if (x.CompareTo(y) < 0) piv = y.CompareTo(z) < 0 ? y : (x.CompareTo(z) < 0 ? z : x);
+                else piv = x.CompareTo(z) < 0 ? x : (y.CompareTo(z) < 0 ? z : y);
+                int lt = lo, i = lo, gt = hi;
+                while (i <= gt)
+                {
+                    int cmp = a[i].CompareTo(piv);
+                    if (cmp < 0) { float tmp = a[lt]; a[lt] = a[i]; a[i] = tmp; lt++; i++; }
+                    else if (cmp > 0) { float tmp = a[gt]; a[gt] = a[i]; a[i] = tmp; gt--; }
+                    else i++;
+                }
+                if (k < lt) hi = lt - 1;
+                else if (k > gt) lo = gt + 1;
+                else return a[k];
+            }
+            return a[k];
         }
         // el espectro de un ruido rosa en tercios (lo mismo en cada uno), relativo al total: lo ultimo sin nada medido
         internal static readonly float[] Rosa = RosaDe();

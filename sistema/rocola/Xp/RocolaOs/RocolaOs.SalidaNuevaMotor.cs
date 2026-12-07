@@ -161,10 +161,15 @@ namespace Rocola
         {
             lock (cerrojoFuentes)
             {
-                List<SalidaNuevaCliente> l = null;
-                foreach (SalidaNuevaCliente c in fuentes) if (!(c.Cerrada && c.Vacio)) (l ?? (l = new List<SalidaNuevaCliente>())).Add(c);
-                if (l == null) { if (fuentes.Length > 0) fuentes = new SalidaNuevaCliente[0]; return; }
-                if (l.Count != fuentes.Length) fuentes = l.ToArray();
+                // (la 55, SONIDO6) este hilo no debe pedir memoria en estado estable: se cuenta primero lo que se queda (sin reservar nada) y solo si algo se va se arma el arreglo nuevo
+                int quedan = 0;
+                foreach (SalidaNuevaCliente c in fuentes) if (!(c.Cerrada && c.Vacio)) quedan++;
+                if (quedan == fuentes.Length) return;
+                if (quedan == 0) { fuentes = Array.Empty<SalidaNuevaCliente>(); return; }
+                SalidaNuevaCliente[] n = new SalidaNuevaCliente[quedan];
+                int k = 0;
+                foreach (SalidaNuevaCliente c in fuentes) if (!(c.Cerrada && c.Vacio) && k < quedan) n[k++] = c;
+                if (k == quedan) fuentes = n;
             }
         }
         internal static int FuentesVivas { get { int n = 0; foreach (SalidaNuevaCliente c in fuentes) if (!c.Cerrada) n++; return n; } }

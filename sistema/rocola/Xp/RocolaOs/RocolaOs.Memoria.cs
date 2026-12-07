@@ -64,7 +64,7 @@ namespace Rocola
     internal static class RocolaOsMemoria
     {
         internal const string Nombre = "memoria";
-        internal const int FotoCadaMs = 15000, TrimCadaMs = 180000, TrimForzadoMs = 900000, TrimLentoMs = 40;
+        internal const int FotoCadaMs = 15000, FotoCCadaMs = 60000, TrimLibreMinMb = 32, TrimCadaMs = 180000, TrimForzadoMs = 900000, TrimLentoMs = 40;
 
         // ---------------------------------------------------------------- lo que se mide
         [StructLayout(LayoutKind.Sequential)]
@@ -74,7 +74,7 @@ namespace Rocola
 
         internal sealed class Foto
         {
-            internal long GcMonton, GcComprometida, GcFragmentada, GcPausaTotalMs, GcPausaMaxMs;
+            internal long GcMonton, GcComprometida, GcFragmentada, GcPausaTotalMs, GcPausaMaxMs, GcPedidoBytes = -1;   // (GcPedidoBytes: GC.GetTotalAllocatedBytes, lo que el programa ha pedido en total al monton de .NET)
             internal int Gc0, Gc1, Gc2;
             internal long CArena = -1, CEnUso = -1, CLibre = -1, CMmap = -1;   // (-1: sin mallinfo2, p. ej. una glibc vieja)
             internal long TexBytes = -1, SkiaCache = -1, SkiaLetras = -1; internal int TexVivas = -1;   // las texturas de la rocola en la tarjeta (en esta maquina con llvmpipe son memoria de C; en el A4, de la tarjeta) y las memorias de Skia
@@ -109,6 +109,7 @@ namespace Rocola
                 MiraPausas();
                 lock (cerrojoPausa) f.GcPausaMaxMs = pausaMaxTicks / TimeSpan.TicksPerMillisecond;
                 f.Gc0 = GC.CollectionCount(0); f.Gc1 = GC.CollectionCount(1); f.Gc2 = GC.CollectionCount(2);
+                f.GcPedidoBytes = GC.GetTotalAllocatedBytes(false);   // (la 55, MEMORIA2: la version sin precision no para a nadie ni reserva nada)
             }
             catch { }
             if (conC && Volatile.Read(ref sinMallinfo) == 0)
@@ -190,6 +191,8 @@ namespace Rocola
                 trimApagado = v == "0";
                 int s; string vs = Environment.GetEnvironmentVariable("ROCOLA_MALLOC_TRIM_S");
                 if (!string.IsNullOrEmpty(vs) && int.TryParse(vs, NumberStyles.Integer, CultureInfo.InvariantCulture, out s) && s >= 5 && s <= 86400) trimCadaMs = s * 1000;
+                int mn; string vm = Environment.GetEnvironmentVariable("ROCOLA_MALLOC_TRIM_MIN_MB");   // (pruebas: 0 = como antes, siempre)
+                if (!string.IsNullOrEmpty(vm) && int.TryParse(vm, NumberStyles.Integer, CultureInfo.InvariantCulture, out mn) && mn >= 0 && mn <= 4096) trimLibreMinMb = mn;
                 StringBuilder q = new StringBuilder();
                 foreach (string k in new string[] { "MALLOC_ARENA_MAX", "MALLOC_MMAP_THRESHOLD_", "MALLOC_TRIM_THRESHOLD_" })
                 {
@@ -221,16 +224,55 @@ namespace Rocola
             if (t != null) { try { t.Join(2000); } catch { } }
         }
 
+        // (la 55, MEMORIA2) lo que se pide al monton de .NET por minuto y las limpiezas por minuto: ventanas de 60 s mirando dos fotos
+        private static long ventTick = -1, ventPedido, horaTick = -1, horaPedido; private static int ventG0, ventG1, ventG2, horaG0, horaG1, horaG2;
+        private static double pedidoMbMin = -1, pedidoMbMinMax, g0Min = -1, g1Min = -1, g2Min = -1;   // (los lee la pantalla para vivo.txt: son doubles de 64 bits, sin desgarro en x64)
+        private static void Ritmo(Foto f, long ahora)
+        {
+            if (f.GcPedidoBytes < 0) return;
+            if (ventTick < 0) { ventTick = ahora; ventPedido = f.GcPedidoBytes; ventG0 = f.Gc0; ventG1 = f.Gc1; ventG2 = f.Gc2; horaTick = ahora; horaPedido = f.GcPedidoBytes; horaG0 = f.Gc0; horaG1 = f.Gc1; horaG2 = f.Gc2; return; }
+            long dt = ahora - ventTick;
+            if (dt >= 60000)
+            {
+                double min = dt / 60000.0;
+                pedidoMbMin = (f.GcPedidoBytes - ventPedido) / 1048576.0 / min;
+                if (pedidoMbMin > pedidoMbMinMax) pedidoMbMinMax = pedidoMbMin;
+                g0Min = (f.Gc0 - ventG0) / min; g1Min = (f.Gc1 - ventG1) / min; g2Min = (f.Gc2 - ventG2) / min;
+                ventTick = ahora; ventPedido = f.GcPedidoBytes; ventG0 = f.Gc0; ventG1 = f.Gc1; ventG2 = f.Gc2;
+            }
+            long dh = ahora - horaTick;
+            if (dh >= 3600000)
+            {
+                double h = dh / 60000.0;
+                RocolaOs.Apunta(Nombre, "en la ultima hora el programa pidio al monton de .NET " + ((f.GcPedidoBytes - horaPedido) / 1048576.0 / h).ToString("0.0", CultureInfo.InvariantCulture)
+                    + " MB por minuto (el minuto mayor, " + pedidoMbMinMax.ToString("0.0", CultureInfo.InvariantCulture) + "); limpiezas por minuto (generacion 0 o mas / 1 o mas / 2): "
+                    + ((f.Gc0 - horaG0) / h).ToString("0.0", CultureInfo.InvariantCulture) + " / " + ((f.Gc1 - horaG1) / h).ToString("0.0", CultureInfo.InvariantCulture) + " / " + ((f.Gc2 - horaG2) / h).ToString("0.00", CultureInfo.InvariantCulture)
+                    + "; la pausa mayor vista " + f.GcPausaMaxMs + " ms");
+                horaTick = ahora; horaPedido = f.GcPedidoBytes; horaG0 = f.Gc0; horaG1 = f.Gc1; horaG2 = f.Gc2; pedidoMbMinMax = 0;
+            }
+        }
+
         private static void Corre()
         {
-            long ahora = Environment.TickCount64, ultimoTrim = ahora, ultimaFoto = long.MinValue / 2;
+            long ahora = Environment.TickCount64, ultimoTrim = ahora, ultimaFoto = long.MinValue / 2, ultimaFotoC = long.MinValue / 2;
             bool libreVisto = false;
             while (!parar)
             {
                 despierta.WaitOne(5000);
                 if (parar) break;
                 ahora = Environment.TickCount64;
-                if (ahora - ultimaFoto >= FotoCadaMs) { ultima = Toma(true); ultimaFoto = ahora; }
+                if (ahora - ultimaFoto >= FotoCadaMs)
+                {
+                    // (la 55, MEMORIA1) mallinfo2 recorre todos los trozos libres de cada arena CON el cerrojo de glibc tomado (quien pida memoria espera):
+                    // solo cada 60 s; entre una y otra, lo de C de la foto anterior
+                    bool conC = ahora - ultimaFotoC >= FotoCCadaMs;
+                    Foto previa = ultima;
+                    Foto nueva = Toma(conC);
+                    if (conC) ultimaFotoC = ahora;
+                    else if (previa != null) { nueva.CArena = previa.CArena; nueva.CEnUso = previa.CEnUso; nueva.CLibre = previa.CLibre; nueva.CMmap = previa.CMmap; }
+                    ultima = nueva; ultimaFoto = ahora;
+                    Ritmo(nueva, ahora);
+                }
                 if (trimApagado) continue;
                 bool l = libre, e = eligiendo;
                 bool toca = false; string porQue = null;
@@ -242,9 +284,15 @@ namespace Rocola
                 libreVisto = l;
                 if (!toca) continue;
                 ultimoTrim = ahora;
+                // (la 55, MEMORIA1) malloc_trim recorre lo mismo con el mismo cerrojo: solo si la ultima foto dice que hay algo que devolver
+                Foto uf = ultima;
+                if (uf != null && uf.CLibre >= 0 && uf.CLibre < (long)trimLibreMinMb << 20) { trimSaltado++; continue; }
                 Trim(porQue);
             }
         }
+
+        private static long trimSaltado;
+        private static int trimLibreMinMb = TrimLibreMinMb;
 
         private static void Trim(string porQue)
         {
@@ -270,6 +318,13 @@ namespace Rocola
                     RocolaOs.Apunta(Nombre, "malloc_trim n." + n + " (" + porQue + "): " + ms + " ms, el RSS bajo " + (bajo >> 10) + " MB (de " + MbKb(a.RssKb) + " a " + MbKb(d.RssKb) + " MB)");
             }
             catch (Exception ex) { trimApagado = true; RocolaOs.Falla(Nombre, "malloc_trim (se deja de llamar)", ex); }
+        }
+
+        // (la 55, para la orden --prueba-hueco-gc) lo que diria rocola-vivo.txt de la memoria, con una foto tomada ahora
+        internal static string RenglonesParaPrueba()
+        {
+            ultima = Toma(true); Ritmo(ultima, Environment.TickCount64); Ritmo(ultima, Environment.TickCount64 + 61000);
+            StringBuilder sb = new StringBuilder(); Renglones(sb); return sb.ToString().Replace("\n", " | ");
         }
 
         // los renglones de /run/rocola-vivo.txt (con la foto del hilo: la pantalla no llama a mallinfo2)
@@ -298,6 +353,16 @@ namespace Rocola
             if (f.TexVivas >= 0) { sb.Append("mem_texturas=").Append(f.TexVivas.ToString(CultureInfo.InvariantCulture)).Append('\n'); sb.Append("mem_texturas_mb=").Append(Mb(f.TexBytes)).Append('\n'); }
             sb.Append("mem_skia_cache_mb=").Append(Mb(f.SkiaCache)).Append('\n');
             sb.Append("mem_skia_letras_mb=").Append(Mb(f.SkiaLetras)).Append('\n');
+            if (f.GcPedidoBytes >= 0)
+            {
+                sb.Append("mem_gc_pedido_mb_total=").Append(Mb(f.GcPedidoBytes)).Append('\n');
+                if (pedidoMbMin >= 0)
+                {
+                    sb.Append("mem_gc_pedido_mb_min=").Append(pedidoMbMin.ToString("0.0", CultureInfo.InvariantCulture)).Append('\n');
+                    sb.Append("mem_gc_por_min=").Append(g0Min.ToString("0.0", CultureInfo.InvariantCulture)).Append('/').Append(g1Min.ToString("0.0", CultureInfo.InvariantCulture)).Append('/').Append(g2Min.ToString("0.00", CultureInfo.InvariantCulture)).Append('\n');
+                }
+            }
+            sb.Append("mem_trim_saltados=").Append(Volatile.Read(ref trimSaltado).ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("mem_trim=").Append(Volatile.Read(ref trimVeces).ToString(CultureInfo.InvariantCulture)).Append(" veces, ")
               .Append(Volatile.Read(ref trimMsMax).ToString(CultureInfo.InvariantCulture)).Append(" ms la mayor, ")
               .Append((Volatile.Read(ref trimBajoKb) >> 10).ToString(CultureInfo.InvariantCulture)).Append(" MB devueltos").Append('\n');

@@ -282,6 +282,7 @@ namespace Rocola
             if (!RocolaOsMedidaTabla.Sello(ruta, out l, out c, out e)) return false;
             RocolaOsInfoMp3 info = RocolaOsInfoMp3.Lee(ruta);
             clave = info.Clave;
+            RocolaOsInfoMp3.Recuerda(ruta, l, c, e, info);   // (la 55, SONIDO8: la medida de esta cancion lo usa sin leer el archivo otra vez)
             RocolaOsFicha vieja;
             if (info.Clave == null || !porClave.TryGetValue(info.Clave, out vieja) || vieja.Alg != RocolaOsFicha.Algoritmo) return false;
             if (string.Equals(vieja.Ruta, ruta, StringComparison.OrdinalIgnoreCase) && vieja.Largo == l && vieja.Creada == c && vieja.Escrita == e) return false;
