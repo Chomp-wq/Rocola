@@ -141,8 +141,10 @@ namespace Rocola
             float t = b.T, vida = t / Vida, a0 = (float)Math.Pow(1f - vida, 1.3);
             // el destello del estallido (chico y corto: 0,22 s)
             if (t < 0.22f && gn < gx.Length) { gx[gn] = b.Cx; gy[gn] = b.Cy; gr[gn] = b.R * 0.85f; gc[gn] = RocolaOsFiestaMalla.Con(b.C0, 0.28f * (1f - t / 0.22f) * luz); gn++; }
+            bool lig = RocolaOsLigera53.Si;   // (la 53) «Ligera»: la mitad de las chispas (y de sus destellos)
             for (int i = 0; i < Chispas; i++)
             {
+                if (lig && (i & 1) == 1) continue;
                 // dos capas: 12 chispas que van mas cerca (del segundo color) y 24 que llegan lejos (de los dos)
                 bool dentro = i < Dentro;
                 float az = RocolaOsCieloFiestas.Rnd(b.Semilla, i), rv = RocolaOsCieloFiestas.Rnd(b.Semilla, i + 99);

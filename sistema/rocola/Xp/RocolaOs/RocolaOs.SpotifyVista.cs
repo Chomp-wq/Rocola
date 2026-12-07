@@ -7,7 +7,7 @@
 //       explicita (para esconderla), sin portadas, apuntado cuando la pedida ENTRA a la cola (no cuando suena) y sin una sola llamada a la API.
 //       Una tuya que suena desde Spotify por calidad (la sustitucion invisible) cuenta como TUYA: entra a la cola con la ruta de tu MP3.
 //   (2) SPOTIFY NO DISPONIBLE (RocolaOsSpDisp.Disponible): lo que dice el nucleo (PuedePedir) mas la API (sin red, frenada o llave
-//       rechazada), con un margen de 2 s para apagarse y para encenderse (nada parpadea) y un fundido corto de las tarjetas.
+//       rechazada), con un margen de unos 10 s para apagarse (la 53; al momento con un 429 o la llave rechazada) y de 2 s para encenderse (nada parpadea) y un fundido corto de las tarjetas.
 //   (3) «CARGANDO DE SPOTIFY…» (RocolaOsSpotifyCargando): solo si el silencio del principio pasa de 0,7 s, se queda al menos 1 s y se va con el
 //       primer sonido; nunca con una tuya (ni la que suena desde Spotify por calidad: su ruta es la de tu MP3).
 // Ganchos de Codigo/ (g850-g859): ver el final de este comentario y RocolaOs/GANCHOS.tsv.
@@ -23,7 +23,10 @@ namespace Rocola
     // ================================================================== LA DISPONIBILIDAD (con su margen y su fundido)
     internal sealed class RocolaOsSpotifyMargen
     {
-        internal const int MargenMs = 2000;     // lo que debe durar un cambio del estado de verdad para que se vea
+        // (la 53, decision del dueno del 7-12-2026: «Spotify no disponible» espera unos 10 s) lo que debe durar el «no se puede» de verdad para que las tarjetas
+        // se apaguen: con la red que va y viene (o Soloist que pierde la sesion un momento) nadie nota nada. Volver a encenderlas sigue siendo a los 2 s
+        // (nada parpadea). Con el freno de un 429 o la llave rechazada (se saben al momento y duran minutos) se apaga YA (`inmediato`).
+        internal const int ApagaMs = 10000, EnciendeMs = 2000;
         internal const int FundidoMs = 350;     // lo que tardan las tarjetas en apagarse o encenderse
         internal const float AlfaApagada = 0.42f;
         private readonly object cj = new object();
@@ -32,13 +35,13 @@ namespace Rocola
         internal bool Efectivo { get { lock (cj) return efectivo; } }
         internal int Version { get { return Volatile.Read(ref version); } }   // sube con cada cambio de lo que se ve
         // el estado de verdad en este instante (ms); devuelve lo que se ve
-        internal bool Actualiza(bool crudo, long ahora)
+        internal bool Actualiza(bool crudo, long ahora, bool inmediato = false)
         {
             lock (cj)
             {
                 if (crudo == efectivo) { ultimoCrudo = crudo; return efectivo; }
                 if (ultimoCrudo != crudo) { ultimoCrudo = crudo; desde = ahora; }
-                if (ahora - desde >= MargenMs) { efectivo = crudo; cambio = ahora; Interlocked.Increment(ref version); }
+                if (ahora - desde >= (crudo ? EnciendeMs : inmediato ? 0 : ApagaMs)) { efectivo = crudo; cambio = ahora; Interlocked.Increment(ref version); }
                 return efectivo;
             }
         }
@@ -85,8 +88,15 @@ namespace Rocola
             return !(RocolaOsSpotifyCatalogoApi.SinRed || RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.Rechazada);
         }
         // lo que se ve (con el margen); se pone al dia cada vez que alguien pregunta (el hilo de la pantalla, los hilos de fondo)
-        internal static bool Disponible { get { return Margen.Actualiza(Crudo(), Ahora()); } }
-        internal static float Alfa { get { Margen.Actualiza(Crudo(), Ahora()); return Margen.Alfa(Ahora()); } }
+        internal static bool Disponible { get { return Margen.Actualiza(Crudo(), Ahora(), Inmediato()); } }
+        internal static float Alfa { get { Margen.Actualiza(Crudo(), Ahora(), Inmediato()); return Margen.Alfa(Ahora()); } }
+        // (la 53) lo que ya se sabe que va a durar (Spotify frena con un 429 y su Retry-After, o rechaza la llave de la app): no hace falta esperar 10 s
+        internal static bool InmediatoPrueba;
+        private static bool Inmediato()
+        {
+            if (DisponiblePrueba.HasValue) return InmediatoPrueba;
+            try { return RocolaOs.Activo && (RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.Rechazada); } catch { return false; }
+        }
         // ¿esta tarjeta o fila es de Spotify y hoy no se puede pedir?
         internal static bool Apagada { get { return !Disponible; } }
 

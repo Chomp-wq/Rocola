@@ -73,29 +73,36 @@ namespace Rocola
 
         private static void Margen()
         {
+            // (la 53) apagarse espera 10 s; encenderse, 2 s; con un 429 o la llave rechazada («inmediato»), al momento
             var m = new RocolaOsSpotifyMargen();
             Si("empieza disponible", m.Efectivo && m.Alfa(0) == 1f);
             m.Actualiza(false, 1000);
-            Si("a 1,9 s de caerse todavia se ve disponible (margen de 2 s)", m.Actualiza(false, 2900) && m.Alfa(2900) == 1f);
-            Si("a los 2 s ya no esta disponible", !m.Actualiza(false, 3000));
-            Si("el fundido: a la mitad, entre 1 y la tenue", m.Alfa(3000 + RocolaOsSpotifyMargen.FundidoMs / 2) < 0.9f && m.Alfa(3000 + RocolaOsSpotifyMargen.FundidoMs / 2) > RocolaOsSpotifyMargen.AlfaApagada);
-            Si("y acabado, la tenue (" + m.Alfa(4000) + ")", Math.Abs(m.Alfa(4000) - RocolaOsSpotifyMargen.AlfaApagada) < 1e-4);
-            // parpadeo: se va un segundo y vuelve: nada cambia
+            Si("a 9,9 s de caerse todavia se ve disponible (margen de 10 s)", m.Actualiza(false, 10900) && m.Alfa(10900) == 1f);
+            Si("a los 10 s ya no esta disponible", !m.Actualiza(false, 11000));
+            Si("el fundido: a la mitad, entre 1 y la tenue", m.Alfa(11000 + RocolaOsSpotifyMargen.FundidoMs / 2) < 0.9f && m.Alfa(11000 + RocolaOsSpotifyMargen.FundidoMs / 2) > RocolaOsSpotifyMargen.AlfaApagada);
+            Si("y acabado, la tenue (" + m.Alfa(12000) + ")", Math.Abs(m.Alfa(12000) - RocolaOsSpotifyMargen.AlfaApagada) < 1e-4);
+            // parpadeo: se va 5 s y vuelve: nada cambia
             var p = new RocolaOsSpotifyMargen();
-            p.Actualiza(false, 0); p.Actualiza(false, 1000); p.Actualiza(true, 1500); p.Actualiza(false, 1600);
-            Si("un corte de 1 s que vuelve no se ve (sin parpadeo)", p.Actualiza(false, 2500) && p.Version == 0);
-            p.Actualiza(false, 3700);
-            Si("pero si el corte sigue 2 s desde el ultimo, se ve", !p.Efectivo);
-            // volver a encender tambien lleva su margen
-            var v = new RocolaOsSpotifyMargen(); v.Actualiza(false, 0); v.Actualiza(false, 2000);
+            p.Actualiza(false, 0); p.Actualiza(false, 5000); p.Actualiza(true, 5500); p.Actualiza(true, 7600);
+            Si("un corte de 5 s que vuelve no se ve (sin parpadeo ni cambios)", p.Efectivo && p.Version == 0 && p.Alfa(8000) == 1f);
+            p.Actualiza(false, 8000);
+            Si("y otro que empieza despues cuenta sus 10 s desde su inicio (a 9,9 s sigue disponible)", p.Actualiza(false, 17900) && p.Version == 0);
+            Si("pero a los 10 s se ve", !p.Actualiza(false, 18000));
+            // con un 429 o la llave rechazada: al momento
+            var q = new RocolaOsSpotifyMargen();
+            Si("inmediato: apagada en cuanto se sabe (sin esperar 10 s)", !q.Actualiza(false, 1000, true) && q.Version == 1);
+            // volver a encender lleva su margen de 2 s
+            var v = new RocolaOsSpotifyMargen(); v.Actualiza(false, 0); v.Actualiza(false, 10000);
             Si("apagada", !v.Efectivo);
-            Si("vuelve la API a los 10 s: a 1,5 s sigue apagada", !v.Actualiza(true, 10000) && !v.Actualiza(true, 11500));
-            Si("a los 2 s se enciende y las tarjetas se aclaran en su sitio (fundido)", v.Actualiza(true, 12000) && v.Alfa(12000) <= RocolaOsSpotifyMargen.AlfaApagada + 1e-4 && v.Alfa(12000 + RocolaOsSpotifyMargen.FundidoMs) >= 0.999f);
+            Si("vuelve la API a los 20 s: a 1,5 s sigue apagada", !v.Actualiza(true, 20000) && !v.Actualiza(true, 21500));
+            Si("a los 2 s se enciende y las tarjetas se aclaran en su sitio (fundido)", v.Actualiza(true, 22000) && v.Alfa(22000) <= RocolaOsSpotifyMargen.AlfaApagada + 1e-4 && v.Alfa(22000 + RocolaOsSpotifyMargen.FundidoMs) >= 0.999f);
             Si("la version sube con cada cambio visible (2 apagados/encendidos = 2 de 2)", v.Version == 2);
             // la logica de verdad con el estado forzado
             RocolaOsSpDisp.Margen.Reinicia(); long t = 0; RocolaOsSpDisp.RelojPrueba = delegate { return t; }; RocolaOsSpDisp.DisponiblePrueba = true;
-            bool d0 = RocolaOsSpDisp.Disponible; RocolaOsSpDisp.DisponiblePrueba = false; t = 100; bool d1 = RocolaOsSpDisp.Disponible; t = 2200; bool d2 = RocolaOsSpDisp.Disponible;
-            Si("Disponible usa el margen (true, true a 0,1 s, false a 2,1 s)", d0 && d1 && !d2);
+            bool d0 = RocolaOsSpDisp.Disponible; RocolaOsSpDisp.DisponiblePrueba = false; t = 100; bool d1 = RocolaOsSpDisp.Disponible; t = 5000; bool d1b = RocolaOsSpDisp.Disponible; t = 10200; bool d2 = RocolaOsSpDisp.Disponible;
+            Si("Disponible usa el margen (true, true a 0,1 s y a 5 s, false a 10,1 s)", d0 && d1 && d1b && !d2);
+            RocolaOsSpDisp.Margen.Reinicia(); RocolaOsSpDisp.DisponiblePrueba = true; t = 20000; bool e0 = RocolaOsSpDisp.Disponible; RocolaOsSpDisp.DisponiblePrueba = false; RocolaOsSpDisp.InmediatoPrueba = true; t = 20100; bool e1 = RocolaOsSpDisp.Disponible; RocolaOsSpDisp.InmediatoPrueba = false;
+            Si("con el freno de un 429 (inmediato) se apaga al momento", e0 && !e1);
             RocolaOsSpDisp.DisponiblePrueba = null; RocolaOsSpDisp.RelojPrueba = null; RocolaOsSpDisp.Margen.Reinicia();
         }
 

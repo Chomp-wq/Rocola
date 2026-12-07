@@ -80,6 +80,7 @@ namespace Rocola
             fase += dt * (0.55 + 0.45 * calma);
             bool nieve = nieva > 0.02f;
             int n = Cuantas(nieve ? nieva : lluvia, calma);
+            if (n > 1 && RocolaOsLigera53.Si) n = RocolaOsLigera53.Mitad(n);   // (la 53) «Ligera»: la mitad de la lluvia y de la nieve
             if (n <= 0 || hz < 20f) return 0;
             float esc = alto / 768f, incl = Inclina(dirX, viento);
             float ka = Math.Min(1f, nieve ? nieva * 1.2f : 1f);

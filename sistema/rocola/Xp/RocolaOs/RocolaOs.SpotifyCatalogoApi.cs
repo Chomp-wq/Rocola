@@ -166,11 +166,11 @@ namespace Rocola
         internal static bool Frena { get { return Environment.TickCount64 < Volatile.Read(ref frenaHastaMs); } }
         internal static long FrenaRestanteMs { get { return Math.Max(0L, Volatile.Read(ref frenaHastaMs) - Environment.TickCount64); } }   // (la prueba del tope de 24 h)
         // (revision de mejoras del 24-11-2026, A3) SIN RED RECORDADO: tras una excepcion de red o un tiempo agotado (no un 4xx ni un 5xx: esos
-        // contestaron) no se vuelve a preguntar en 15 s, 30, 60... hasta 5 min (0 al primer exito). Mientras dura, Pide contesta «sin red» al
+        // contestaron) no se vuelve a preguntar en 5 s (la 53: antes 15, para que una red que va y viene no tarde en volver), 10, 20... hasta 5 min (0 al primer exito). Mientras dura, Pide contesta «sin red» al
         // instante; pasado el plazo deja pasar UNA peticion de prueba (la que lo reclama cierra otra vez el plazo hasta que acabe) y, si sale
         // bien, todo vuelve. Antes un enlace que no contestaba dejaba el hilo de la API ocupado hasta unos 31 s por busqueda (8 s de conexion y
         // 15 s de tiempo total, y un reintento tras dormir 1 s).
-        internal const int SinRedMinMs = 15000, SinRedMaxMs = 300000, TopeEsperaMs = 6000;
+        internal const int SinRedMinMs = 5000, SinRedMaxMs = 300000, TopeEsperaMs = 6000;
         internal const string ErrorSinRedEspera = "sin red (se vuelve a probar en unos segundos)";   // (lo que contesta Pide mientras dura el plazo: no se apunta otra vez)
         private static long sinRedHasta, sinRedPaso;
         internal static bool SinRed { get { long h = Volatile.Read(ref sinRedHasta); return h != 0 && Environment.TickCount64 < h; } }
@@ -192,10 +192,10 @@ namespace Rocola
             Volatile.Write(ref sinRedHasta, Environment.TickCount64 + paso);
             frenoEstado = estado;
             api = estado;
-            ApuntaCallado(texto ?? "sin red: Spotify no contesta; no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");   // (el mismo renglon, a lo mas uno cada 10 min)
+            ApuntaCallado(texto ?? "sin red: Spotify no contesta; no se le pregunta nada y se vuelve a probar con espera creciente (5 s a 5 min)");   // (el mismo renglon, a lo mas uno cada 10 min)
         }
         // (la 53, E3) UNA respuesta lenta (nuestro tope de 6 s para lo que alguien espera; el A4 con pausas de memoria de 0,5-1,5 s) no es «sin red»: a la
-        // primera solo se dice que no llego a tiempo y se sirve lo de la memoria; a la 2.a seguida, el freno de siempre (15 s a 5 min). Cualquier otro fallo, como antes.
+        // primera solo se dice que no llego a tiempo y se sirve lo de la memoria; a la 2.a seguida, el freno de siempre (5 s a 5 min). Cualquier otro fallo, como antes.
         private static int lentosSeguidos;
         private static bool MarcaSinRedSiToca(Exception ex, bool conTope)
         {
@@ -211,7 +211,7 @@ namespace Rocola
             Volatile.Write(ref sinRedPaso, 0); Volatile.Write(ref sinRedHasta, 0);
         }
         // (2-12-2026, C4) 5xx SEGUIDOS: la 1.a vez, como siempre (se vuelve a preguntar al segundo, si alguien espera); a la 2.a seguida, el mismo freno corto con espera creciente
-        // que «sin red» (15 s a 5 min, UNA sonda por plazo): antes cada letra tecleada mandaba otras dos peticiones a un Spotify caido. Lo mismo un 403 de lo publico (search,
+        // que «sin red» (5 s a 5 min, UNA sonda por plazo): antes cada letra tecleada mandaba otras dos peticiones a un Spotify caido. Lo mismo un 403 de lo publico (search,
         // albums, artists) con la llave de la app, que no se arregla solo (la app bloqueada, sin Premium): una pregunta por busqueda, para siempre. Un 200 lo levanta todo.
         private static int cincoSeguidos;
         // la llave de la app que Spotify no acepta (client_id o client_secret malos): con ella no hay nada que esperar (RocolaOs.BuscadorEspera.cs no ensena las casillas)
@@ -870,8 +870,8 @@ namespace Rocola
                     if (cod >= 500 || cod == 401 || cod == 403) api = "falla";
                     error = "la API contesto " + cod.ToString(CultureInfo.InvariantCulture);
                     ApuntaCallado(error + " (" + RutaSinConsulta(ruta) + ")");
-                    if (seguido5xx) MarcaSinRed("falla", "Spotify contesta " + cod.ToString(CultureInfo.InvariantCulture) + " seguido: no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");
-                    else if (cod == 403 && !deUsuario && EsDeLoPublico(ruta)) MarcaSinRed("falla", "Spotify contesta 403 a lo publico (la app sin permiso): no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");
+                    if (seguido5xx) MarcaSinRed("falla", "Spotify contesta " + cod.ToString(CultureInfo.InvariantCulture) + " seguido: no se le pregunta nada y se vuelve a probar con espera creciente (5 s a 5 min)");
+                    else if (cod == 403 && !deUsuario && EsDeLoPublico(ruta)) MarcaSinRed("falla", "Spotify contesta 403 a lo publico (la app sin permiso): no se le pregunta nada y se vuelve a probar con espera creciente (5 s a 5 min)");
                     return null;
                 }
             }

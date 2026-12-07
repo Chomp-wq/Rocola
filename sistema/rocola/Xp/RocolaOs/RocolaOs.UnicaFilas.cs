@@ -372,13 +372,15 @@ namespace Rocola
         internal sealed class UnicaFilaTexto : UnicaFila
         {
             public Func<string> Texto; public Func<UnicaLuz> Luz;
+            public bool Grande;   // (la 53) un renglon grande (la letra de los titulos): «Ahora: Ligera (lo más fluido)» de Equipo
+            private Letra Fte { get { return Grande ? U.FTit : U.FDes; } }
             private Rotulo r; private UnicaLuzPieza luz; private int ancho, alto, x, y; private string visto;
             private int Sangria { get { return Luz != null ? 14 : 0; } }
             internal override void Crea(UnicaCtx u, Grupo padre, Color ac)
             {
                 U = u; Acento = ac;
                 if (Luz != null) { luz = new UnicaLuzPieza(); padre.Controls.Add(luz); }
-                r = Rot(padre, u.FDes, u.CCorrido);
+                r = Rot(padre, Fte, Grande ? u.CTexto : u.CCorrido);
                 Lee();
             }
             private string Ahora() { try { return Texto() ?? ""; } catch { return ""; } }
@@ -388,7 +390,7 @@ namespace Rocola
                 if (r.Text != t) r.Text = t;
                 if (luz != null) { UnicaLuz l = UnicaLuz.Ninguna; try { l = Luz(); } catch { } luz.Luz = l; r.ForeColor = l == UnicaLuz.Mal ? Color.FromArgb(255, 132, 124) : l == UnicaLuz.Aviso ? U.CAviso : U.CCorrido; }
             }
-            internal override int AltoPara(int w) { ancho = w; alto = OcultaVista ? 0 : Math.Max(16, AltoTexto(visto ?? Ahora(), U.FDes, w - Sangria)); return alto; }
+            internal override int AltoPara(int w) { ancho = w; alto = OcultaVista ? 0 : Math.Max(16, AltoTexto(visto ?? Ahora(), Fte, w - Sangria)); return alto; }
             internal override void Esconde(bool si) { OcultaVista = si; if (r != null) r.Visible = !si; if (luz != null) ((IPieza)luz).Caja.Visible = !si; }
             internal override void Coloca(int x0, int y0, int w)
             {
@@ -408,7 +410,7 @@ namespace Rocola
             internal override List<string> Problemas()
             {
                 List<string> p = new List<string>();
-                if (!OcultaVista) PalabrasAnchas(p, "texto", visto, U.FDes, ancho - Sangria);
+                if (!OcultaVista) PalabrasAnchas(p, "texto", visto, Fte, ancho - Sangria);
                 return p;
             }
         }
@@ -509,6 +511,8 @@ namespace Rocola
             public static UnicaBoton Boton(Func<string> texto, Action accion, Func<bool> gris = null) { return new UnicaBoton { TextoFn = texto, Texto = texto(), Accion = accion, Gris = gris }; }
             public static UnicaFila Botones(params UnicaBoton[] botones) { return new UnicaFilaBotones { Nombre = botones.Length > 0 ? botones[0].Texto : "", Botones = botones }; }
             public static UnicaFila Texto(Func<string> texto, Func<UnicaLuz> luz = null) { return new UnicaFilaTexto { Nombre = "texto", Texto = texto, Luz = luz }; }
+            // (la 53) el mismo renglon, grande (con la letra de los titulos)
+            public static UnicaFila TextoGrande(Func<string> texto) { return new UnicaFilaTexto { Nombre = "texto-grande", Texto = texto, Grande = true }; }
             // (1-12-2026) la misma fila, pero que solo se ve mientras «oculta» da false (no ocupa sitio cuando no se ve)
             public static UnicaFila ConCondicion(UnicaFila fila, Func<bool> oculta) { fila.OcultaFn = oculta; return fila; }
             public static UnicaFila Lista(int filas, Func<List<string[]>> items, Func<int> lee = null, Action<int> pon = null)

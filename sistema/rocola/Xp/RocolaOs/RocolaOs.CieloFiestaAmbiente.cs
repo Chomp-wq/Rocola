@@ -66,7 +66,7 @@ namespace Rocola
             m.Limpia(); gn = 0;
             if (cal)
             {
-                int nf = f.Hoy.Fiestas.Length; float cuota = (nf > 1 ? 0.62f : 1f) * (escap ? 1.1f : 0.5f + 0.3f * lib);   // (lo que flota: 40 en el escaparate, 34 en el reposo, 22 en la pared)
+                int nf = f.Hoy.Fiestas.Length; float cuota = (nf > 1 ? 0.62f : 1f) * (escap ? 1.1f : 0.5f + 0.3f * lib) * (RocolaOsLigera53.Si ? 0.5f : 1f);   // (la 53) «Ligera»: la mitad de lo que flota y cae   // (lo que flota: 40 en el escaparate, 34 en el reposo, 22 en la pared)
                 Guirnalda(f, e, p);
                 foreach (RocolaOsFiesta fi in f.Hoy.Fiestas) Fiesta(fi, cuota);
             }
@@ -223,7 +223,7 @@ namespace Rocola
         private void Propias(RocolaOsCieloFoto f)
         {
             uint[] pal = RocolaOsCieloFiestas.Fiesta;
-            Subida(2, pal, 12, 3000, 1f, pal); Confeti(pal, 28, 3100, 6.6f); Serpentinas(pal, 6, 3200);
+            Subida(2, pal, RocolaOsLigera53.Cuenta(12), 3000, 1f, pal); Confeti(pal, RocolaOsLigera53.Cuenta(28), 3100, 6.6f); Serpentinas(pal, RocolaOsLigera53.Cuenta(6), 3200);
         }
 
         // ------------------------------------------------------------------ lo que cae

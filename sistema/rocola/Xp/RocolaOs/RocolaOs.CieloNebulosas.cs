@@ -292,6 +292,9 @@ namespace Rocola
             if (!(intensidad > 0f)) intensidad = 0f;
             k = ReacK[g] * w;
         }
+        // (la 53, «Ligera») k de cada capa llevado a una sola version: bajo 0,35 solo la natural, desde 0,65 solo la tenida con el color de la cancion y, en medio, un paso suave
+        // (las dos a la vez solo mientras se pasa de una a otra): de 4 cuadrilateros de pantalla a 2 con musica
+        internal static float KLigera(float k) { float t = (k - 0.35f) / 0.30f; return t <= 0f ? 0f : t >= 1f ? 1f : t * t * (3f - 2f * t); }
         internal static float Alfa(float intensidad) { float a = intensidad / (float)RocolaOsNebulosasMapas.Pre; return a < 0f ? 0f : a > 1f ? 1f : a; }
         // el tope de la regla 3: si el pico de lo que pintan las capas pasa de lo que deja el cielo, todas bajan juntas
         internal static float Tope(float pico, float tope) { return pico > tope ? tope / pico : 1f; }
@@ -517,16 +520,17 @@ namespace Rocola
             float[] al = alfas; float[] kk = ks; uint[] tn = tintes; float[] cl = lumas;
             float rojo = 0.45f * RocolaOsCieloLuna.RojoDeSangre;   // la luna de sangre (lunas especiales): su luz roja tambien en las nebulosas
             tn[0] = AlRojo(Tinte(p.NebColor), rojo); tn[1] = AlRojo(Tinte(p.NebColor2), rojo); cl[0] = RocolaOsNebulosasCuenta.LumaDe(tn[0]); cl[1] = RocolaOsNebulosasCuenta.LumaDe(tn[1]);
+            bool lig = RocolaOsLigera53.Si;   // (la 53) «Ligera»: una sola version de cada capa (la natural o la tenida), no las dos sumadas
             for (int l = 0; l < 2; l++)
             {
                 float i, k; RocolaOsNebulosasCuenta.Capa(fuerza, l, musica.W, musica.Fz, musica.Golpe, reac, e.Calma, out i, out k);
-                al[l] = RocolaOsNebulosasCuenta.Alfa(i); kk[l] = k;
+                al[l] = RocolaOsNebulosasCuenta.Alfa(i); kk[l] = lig ? RocolaOsNebulosasCuenta.KLigera(k) : k;
             }
             float w0, w1, w2, w3; RocolaOsNebulosasCuenta.Pesos(al, kk, cl, out w0, out w1, out w2, out w3);
             float suma = picos.Suma(mapas, w0, w1, w2, w3);
             // un golpe FUERTE de los de siempre con la fuerza al 100 % (fz 0,75 y golpe 0,6, con musica y sin calma): lo que fija el factor. (1-12-2026, al juntar: antes era el mayor golpe posible, fz y golpe en 1, y
             // el reposo quedaba a la mitad del brillo de la maqueta aprobada; los golpes que pasen de este se aplastan contra el tope cuadro a cuadro, como ya hacia Factor)
-            for (int l = 0; l < 2; l++) { float iM, kM; RocolaOsNebulosasCuenta.Capa(1f, l, 1f, 0.75f, 0.6f, reac, 1f, out iM, out kM); alM[l] = RocolaOsNebulosasCuenta.Alfa(iM); kM2[l] = kM; }
+            for (int l = 0; l < 2; l++) { float iM, kM; RocolaOsNebulosasCuenta.Capa(1f, l, 1f, 0.75f, 0.6f, reac, 1f, out iM, out kM); alM[l] = RocolaOsNebulosasCuenta.Alfa(iM); kM2[l] = lig ? RocolaOsNebulosasCuenta.KLigera(kM) : kM; }
             RocolaOsNebulosasCuenta.Pesos(alM, kM2, cl, out w0, out w1, out w2, out w3);
             float picoMax = picos.Mayor(mapas, reac, cl[0], cl[1], w0, w1, w2, w3);
             float cielo = RocolaOsNebulosasCuenta.CieloLuma(RocolaOsNebulosasCuenta.LumaDe(p.SkyTop), RocolaOsNebulosasCuenta.LumaDe(p.SkyMid), RocolaOsNebulosasCuenta.LumaDe(p.SkyBot));

@@ -20,7 +20,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SIS=$(cd "$XP/../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-numeros guion ventana teclado arranque caidas malo monitor lista apagada sin}"
+partes="${*:-numeros guion ventana teclado arranque caidas malo monitor hz60 lista apagada sin}"
 W=${W:-/root/rocola-trabajo/fase11/pantalla/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 REF=${REF:-/root/rocola-trabajo/port/ventanas/ref-trazas/sistema/rocola/Xp/bin/Release/net10.0}
@@ -139,7 +139,7 @@ pt() { grep -F "$2" "$1" | tail -1 | cut -d' ' -f2-; }   # (lo que dice un rengl
 if [[ " $partes " == *" ventana "* ]]; then
   echo "== ventana (Ctrl+F3 -> Equipo -> El monitor: probar un modo sin contestar, probar y confirmar, los colores, Escape)"
   d=$(datos ventana); o="$W/ventana"
-  # 1024x768@75 es lo automatico (el preferido es 1920x1080, pero sin la resolucion nativa, V30, la de XP: 1024x768 con su mas alto refresco).
+  # 1024x768@60 es lo automatico (el preferido es 1920x1080, pero sin la resolucion nativa, V30, la de XP: 1024x768; desde la 53 con 60 Hz y no con el mas alto refresco).
   # Los mandos se tocan por su NOMBRE (ROCOLA_PULSA «toca:»): «Tamaño» (opcion 0 = 1920 x 1080, la mas grande; los hercios de ese tamano, 60 primero),
   # «Probar 15 segundos», el «Sí, se ve bien» del dialogo (SeVeBienSi) y los deslizadores Brillo (+25: 25 flechas a la derecha desde el centro, 0) y
   # Temperatura (-25: 25 a la izquierda). La ventana se abre directo en Equipo (ROCOLA_VENTANA_UNICA_VA).
@@ -149,10 +149,10 @@ if [[ " $partes " == *" ventana "* ]]; then
   wait
   k="$o/kms.txt"; sed 's/^/   kms: /' "$k" | cut -c1-110
   si "sale con 0" test "$(cat $o/salio)" = 0
-  si "arranca en lo automatico, 1024x768@75" bash -c "head -1 '$k' | grep -q ' modo 1024x768@75$'"
+  si "arranca en lo automatico, 1024x768@60" bash -c "head -1 '$k' | grep -q ' modo 1024x768@60$'"
   si "las capturas: la hoja en 1024x768, la prueba en 1920x1080, la vuelta en 1024x768, lo guardado en 1920x1080" \
     test "$(medida $o/ventana-1024.png) $(medida $o/prueba-15s.png) $(medida $o/vuelta-sola.png) $(medida $o/guardado-1920.png) $(medida $o/cerrada.png)" = "1024x768 1920x1080 1024x768 1920x1080 1920x1080"
-  s=$(entre_kms "$k" "modo 1920x1080@60" "modo 1024x768@75")
+  s=$(entre_kms "$k" "modo 1920x1080@60" "modo 1024x768@60")
   si "sin contestar vuelve sola a la de antes a los 15 s ($s s entre el cambio y la vuelta)" python3 -c "import sys; sys.exit(0 if 14.5 <= float('${s:-0}') <= 17.0 else 1)"
   si "mientras se prueba no se guarda nada (a los 14,5 s no hay rocola_pantalla.txt)" nohay "$W/ventana-pantalla-14.txt"
   si "una moneda con «¿Se ve bien?» abierto cuenta (a los 14,5 s, creditos=$(sed -n 's/^creditos=//p' $W/ventana-estado-14.txt 2>/dev/null | tr -d '\r'); el estado viejo de los datos se descarta al arrancar)" bash -c "n=\$(sed -n 's/^creditos=//p' '$W/ventana-estado-14.txt' | tr -d '\r'); [ \"\${n:-0}\" -gt 0 ]"
@@ -162,7 +162,7 @@ if [[ " $partes " == *" ventana "* ]]; then
   si "sin CTM no se pide la matriz de color" nocontiene "$k" " ctm "
   si "al cerrarse la rocola, los colores de fabrica (para la consola)" bash -c "tail -1 '$k' | grep -q ' fabrica$'"
   b="$d/rocola_os_bitacora.txt"
-  si "la bitacora: abierta, la prueba sin contestar, la vuelta, lo guardado y los colores" bash -c "grep -qF '[ventana-unica] Ctrl+F3 (la ventana unica) abierta' '$b' && grep -qF 'nadie contesto en 15 s' '$b' && grep -qF 'vuelve a 1024x768@75' '$b' && grep -qF 'guardado: 1920x1080@60' '$b' && grep -qF 'colores guardados: brillo 25' '$b'"
+  si "la bitacora: abierta, la prueba sin contestar, la vuelta, lo guardado y los colores" bash -c "grep -qF '[ventana-unica] Ctrl+F3 (la ventana unica) abierta' '$b' && grep -qF 'nadie contesto en 15 s' '$b' && grep -qF 'vuelve a 1024x768@60' '$b' && grep -qF 'guardado: 1920x1080@60' '$b' && grep -qF 'colores guardados: brillo 25' '$b'"
   si "la rocola sigue: el apagado de siempre (WindowsShutDown, rocola_estado.txt borrado)" bash -c "grep -q '	closed Form1.Rocola. WindowsShutDown$' '$o/traza.txt' && [ ! -e '$d/rocola_estado.txt' ]"
   si "rocola_error.txt sin fallos de Rocola OS" nocontiene "$d/rocola_error.txt" "Rocola OS"
   for f in ventana-1024 prueba-15s vuelta-sola guardado-1920 colores cerrada; do guarda_captura "$o/$f.png" "$f.png"; done
@@ -185,7 +185,7 @@ if [[ " $partes " == *" teclado "* ]]; then
   si "con Tab e Intro en la pregunta («Si»): guardado modo=1920x1080@60 y no vuelve a 1024x768" bash -c "grep -qx 'modo=1920x1080@60' '$d/rocola_pantalla.txt' && [ \$(grep -c ' modo ' '$k') = 2 ]"
   si "con Tab x6 (hasta el brillo) y tres veces la flecha derecha: brillo=3 guardado, y su tabla en la tarjeta" bash -c "grep -qx 'brillo=3' '$d/rocola_pantalla.txt' && [ \"\$(grep ' gamma 256 ' '$k' | tail -1 | cut -d' ' -f5-)\" = \"\$(env ROCOLA_DATOS='$W/o' ROCOLA_PANTALLA=fuera:64x64 timeout 60 ${RX[*]} --prueba-pantalla tabla 256 3 100 100 0 2>/dev/null | grep -v '^Pantalla: ' | head -3 | tr '\n' ' ' | sed 's/ \$//')\" ]"
   b="$d/rocola_os_bitacora.txt"
-  si "la bitacora dice los modos del monitor al arrancar (7, el automatico con *)" bash -c "grep -qF 'modos del monitor (7): 1920x1080@60 1920x1080@50 1280x1024@75 1280x1024@60 1024x768@75* 1024x768@60 800x600@60' '$b'"
+  si "la bitacora dice los modos del monitor al arrancar (7, el automatico con *)" bash -c "grep -qF 'modos del monitor (7): 1920x1080@60 1920x1080@50 1280x1024@75 1280x1024@60 1024x768@75 1024x768@60* 800x600@60' '$b'"
   si "rocola_error.txt sin fallos de Rocola OS" nocontiene "$d/rocola_error.txt" "Rocola OS"
   guarda_captura "$o/teclado-pregunta.png" "teclado-pregunta.png"
   # LAS MISMAS TECLAS QUE MANDA Qemu/pantalla.py (la prueba del sistema entero, que aqui no se puede correr): Ctrl+F3, Ctrl+AvPag x6 (el foco queda en el primer
@@ -227,7 +227,7 @@ if [[ " $partes " == *" caidas "* ]]; then
   abre caida3 "$d" "" "6:caida3" 9 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM"
   si "primera caida: sin_confirmar=1 y en 1920x1080" bash -c "grep -qx 'sin_confirmar=1' '$W/caida1.txt' && head -1 '$W/caida1/kms.txt' | grep -q '1920x1080@60'"
   si "segunda caida: sin_confirmar=2 y en 1920x1080" bash -c "grep -qx 'sin_confirmar=2' '$W/caida2.txt' && head -1 '$W/caida2/kms.txt' | grep -q '1920x1080@60'"
-  si "tercera: lo automatico desde el primer cuadro (1024x768@75)" bash -c "head -1 '$W/caida3/kms.txt' | grep -q ' modo 1024x768@75$' && [ \"\$(medida '$W/caida3/caida3.png')\" = 1024x768 ]"
+  si "tercera: lo automatico desde el primer cuadro (1024x768@60)" bash -c "head -1 '$W/caida3/kms.txt' | grep -q ' modo 1024x768@60$' && [ \"\$(medida '$W/caida3/caida3.png')\" = 1024x768 ]"
   si "y lo guardado: modo=auto, modo_malo dice por que, sin sin_confirmar" bash -c "grep -qx 'modo=auto' '$d/rocola_pantalla.txt' && grep -qF 'modo_malo=1920x1080@60 (2 arranques seguidos sin llegar a 60 s en pie)' '$d/rocola_pantalla.txt' && ! grep -q sin_confirmar '$d/rocola_pantalla.txt'"
   si "la bitacora lo dice" contiene "$d/rocola_os_bitacora.txt" "en 2 arranques seguidos: vuelve a lo automatico"
 fi
@@ -239,7 +239,7 @@ if [[ " $partes " == *" malo "* ]]; then
   # 1280x1024 es el del medio de los tres tamanos («Tamaño» opcion 1); sus hercios, 75 y 60: 60 es la opcion 1 de «Hercios»
   abre malo "$d" "6:17+114,8:toca:Unica:Tamaño:1,9:toca:Unica:Hercios:1,10:toca:Unica:Probar 15 segundos" "12:no-se-pudo" 14 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="${SIM/falla=1280x1024@60/falla=1280x1024@60/1920x1080@60}"
   k="$o/kms.txt"; sed 's/^/   kms: /' "$k" | cut -c1-110
-  si "al abrir: el guardado no se acepta y queda lo automatico" bash -c "sed -n 1p '$k' | grep -q ' falla 1920x1080@60$' && sed -n 2p '$k' | grep -q ' modo 1024x768@75$'"
+  si "al abrir: el guardado no se acepta y queda lo automatico" bash -c "sed -n 1p '$k' | grep -q ' falla 1920x1080@60$' && sed -n 2p '$k' | grep -q ' modo 1024x768@60$'"
   si "lo guardado: modo=auto y modo_malo con el porque" bash -c "grep -qx 'modo=auto' '$d/rocola_pantalla.txt' && grep -qF 'modo_malo=1920x1080@60: el controlador no lo acepta' '$d/rocola_pantalla.txt'"
   si "probar 1280x1024@60 (no lo acepta): no cambia nada ni pregunta" bash -c "grep -q ' falla 1280x1024@60$' '$k' && [ \$(grep -c ' modo ' '$k') = 1 ] && ! grep -qF 'Se ve bien' '$d/rocola_os_bitacora.txt'"
   si "la bitacora dice que no se pudo" contiene "$d/rocola_os_bitacora.txt" "no se pudo poner el modo 1280x1024@60"
@@ -251,8 +251,35 @@ if [[ " $partes " == *" monitor "* ]]; then
   d=$(datos monitor)
   printf 'modo=2560x1440@60\n' > "$d/rocola_pantalla.txt"
   abre monitor "$d" "" "" 8 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIM"
-  si "lo automatico, sin contar el arranque, y lo guardado se queda (por si vuelve el monitor)" bash -c "head -1 '$W/monitor/kms.txt' | grep -q ' modo 1024x768@75$' && [ \"\$(cat '$d/rocola_pantalla.txt')\" = 'modo=2560x1440@60' ]"
+  si "lo automatico, sin contar el arranque, y lo guardado se queda (por si vuelve el monitor)" bash -c "head -1 '$W/monitor/kms.txt' | grep -q ' modo 1024x768@60$' && [ \"\$(cat '$d/rocola_pantalla.txt')\" = 'modo=2560x1440@60' ]"
   si "la bitacora lo dice" contiene "$d/rocola_os_bitacora.txt" "el modo guardado 2560x1440@60 no lo da este monitor"
+fi
+
+if [[ " $partes " == *" hz60 "* ]]; then
+  echo "== hz60 (la 53: 60 Hz de fabrica; el 1280x1024@75 guardado pasa UNA vez a 60 Hz si el monitor lo da)"
+  SIMOK="${SIM/falla=1280x1024@60;/}"   # (el monitor de siempre, pero que si acepta 1280x1024@60)
+  d=$(datos hz60a)
+  printf '# del dueno\nmodo=1280x1024@75\nbrillo=10\n' > "$d/rocola_pantalla.txt"
+  abre hz60a "$d" "" "" 8 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIMOK"
+  k="$W/hz60a/kms.txt"
+  si "el modo guardado 1280x1024@75 arranca en 1280x1024@60 (el primer modo puesto)" bash -c "head -1 '$k' | grep -q ' modo 1280x1024@60$'"
+  si "lo guardado: modo=1280x1024@60, la marca migrado_60hz=1, el brillo y el comentario siguen" bash -c "grep -qx 'modo=1280x1024@60' '$d/rocola_pantalla.txt' && grep -qx 'migrado_60hz=1' '$d/rocola_pantalla.txt' && grep -qx 'brillo=10' '$d/rocola_pantalla.txt' && grep -qx '# del dueno' '$d/rocola_pantalla.txt'"
+  si "la bitacora lo dice" contiene "$d/rocola_os_bitacora.txt" "1280x1024@75 pasa a 1280x1024@60"
+  # el dueno vuelve a poner 75 Hz (con la marca puesta): se respeta
+  d=$(datos hz60b)
+  printf 'modo=1280x1024@75\nmigrado_60hz=1\n' > "$d/rocola_pantalla.txt"
+  abre hz60b "$d" "" "" 8 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="$SIMOK"
+  si "con la marca puesta, 1280x1024@75 se respeta" bash -c "head -1 '$W/hz60b/kms.txt' | grep -q ' modo 1280x1024@75$' && grep -qx 'modo=1280x1024@75' '$d/rocola_pantalla.txt'"
+  # un monitor que no da 1280x1024@60: se queda en 75 y se marca
+  d=$(datos hz60c)
+  printf 'modo=1280x1024@75\n' > "$d/rocola_pantalla.txt"
+  abre hz60c "$d" "" "" 8 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="1920x1080@60*,1280x1024@75,1024x768@75,1024x768@60;gamma=256;ctm=0;controlador=radeon"
+  si "sin 1280x1024@60 en el monitor, se queda en 1280x1024@75" bash -c "head -1 '$W/hz60c/kms.txt' | grep -q ' modo 1280x1024@75$'"
+  si "y la bitacora dice que no hay 60 Hz" contiene "$d/rocola_os_bitacora.txt" "este monitor no da 1280x1024@60"
+  # lo automatico (la resolucion de XP, 1024x768, o la preferida): 60 aunque el monitor de 75
+  d=$(datos hz60d)
+  abre hz60d "$d" "" "" 6 TERM ROCOLA_OS=1 ROCOLA_KMS_SIMULADO="1280x1024@75,1280x1024@60*,1024x768@75,1024x768@60;gamma=256;ctm=0;controlador=radeon"
+  si "lo automatico prefiere 60 Hz aunque el monitor de 75 (1024x768@60 y no @75)" bash -c "head -1 '$W/hz60d/kms.txt' | grep -q ' modo 1024x768@60$'"
 fi
 
 if [[ " $partes " == *" lista "* ]] || [[ " $partes " == *" apagada "* ]]; then
