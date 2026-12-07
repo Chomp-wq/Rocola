@@ -826,8 +826,8 @@ namespace Rocola
             }
             if (!deMemoria)
             {
-                // (la 53, A4) una pagina sin nada (Crudos == 0) cuando Spotify dice que hay (Total > 0) es un hipo: ni al disco ni mas de 10 min en memoria
-                if (pg.Crudos == 0 && pg.Total > 0)
+                // (la 53, A4) una pagina sin nada (Crudos == 0) que cae DENTRO del «total» que dice Spotify es un hipo: ni al disco ni mas de 10 min en memoria
+                if (pg.Crudos == 0 && pg.Total > desde)   // (una pagina vacia MAS ALLA del «total» es el final de siempre: eso si se guarda)
                 {
                     pg.Muere = Environment.TickCount64 + SinNadaVidaMs;
                     ApuntaCallado("Spotify contesto una pagina sin nada con total " + pg.Total.ToString(CultureInfo.InvariantCulture) + " (" + RutaSinConsulta(ruta) + "): no se guarda mas de 10 min");
@@ -864,12 +864,20 @@ namespace Rocola
             // (http://127.0.0.1) van en 1.1, como siempre
             SocketsHttpHandler h = new SocketsHttpHandler { UseProxy = !local, PooledConnectionLifetime = TimeSpan.FromMinutes(30), PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5), ConnectTimeout = TimeSpan.FromSeconds(8), AutomaticDecompression = DecompressionMethods.All };
             HttpClient c = new HttpClient(h) { Timeout = TimeSpan.FromSeconds(15) };
-            if (!local) { c.DefaultRequestVersion = System.Net.HttpVersion.Version20; c.DefaultVersionPolicy = System.Net.Http.HttpVersionPolicy.RequestVersionOrLower; }
+            h2 = !local;   // (el HTTP/2 va POR PETICION, solo en Pide y Llave: el Send sincrono de .NET truena con HTTP/2, asi que ahi se usa SendAsync; lo de las portadas, que usa este mismo cliente, sigue en 1.1)
             c.DefaultRequestHeaders.UserAgent.ParseAdd("rocola-xp/1");
             LeePlazo();
             Volatile.Write(ref http, c);
         }
+        private static bool h2;
         internal static HttpClient Http { get { Prepara(); return http; } }
+        // (la 53, A6) HTTP/2 con caida a 1.1 si el servidor no lo da; sincrono por SendAsync (Send lanza NotSupportedException con HTTP/2)
+        private static HttpResponseMessage Manda(HttpClient c, HttpRequestMessage q, CancellationToken t)
+        {
+            if (!h2) return t.CanBeCanceled ? c.Send(q, t) : c.Send(q);
+            q.Version = System.Net.HttpVersion.Version20; q.VersionPolicy = System.Net.Http.HttpVersionPolicy.RequestVersionOrLower;
+            return c.SendAsync(q, t).GetAwaiter().GetResult();
+        }
 
         // UNA PETICION a la API (con la llave de la app, o la de la cuenta si deUsuario): el JSON, o null con el error dicho sin secretos
         private static JsonDocument Pide(Config c, bool deUsuario, string ruta, ref long contador, bool reintenta, out string error)
@@ -892,7 +900,7 @@ namespace Rocola
                     try
                     {
                         using (CancellationTokenSource tope = reintenta ? new CancellationTokenSource(TopeEsperaMs) : null)
-                            r = tope != null ? Http.Send(q, tope.Token) : Http.Send(q);
+                            r = Manda(Http, q, tope != null ? tope.Token : CancellationToken.None);
                     }
                     finally { MideApi(t0, RutaSinConsulta(ruta), false); }
                 }
@@ -1108,7 +1116,7 @@ namespace Rocola
                     try
                     {
                         using (CancellationTokenSource tope = rapido ? new CancellationTokenSource(TopeEsperaMs) : null)   // (A3: lo que alguien espera, 6 s)
-                            r = tope != null ? http.Send(q, tope.Token) : http.Send(q);
+                            r = Manda(http, q, tope != null ? tope.Token : CancellationToken.None);
                     }
                     finally { MideApi(t0, "/api/token", true); }
                 }

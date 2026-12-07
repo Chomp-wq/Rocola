@@ -212,14 +212,14 @@ namespace Rocola
                 listo(r, error);
             }, sigue);
         }
-        // (la 53, A1) LA PAGINA SIGUIENTE DEL DISCO DORADO SALE SIN ESPERAR A LA PANTALLA: en cuanto llega una pagina (en el hilo del catalogo) se pide la que sigue, solo para la memoria
+        // (la 53, A1) LA PAGINA SIGUIENTE DEL DISCO DORADO SALE SIN ESPERAR A LA PANTALLA, SOLO CON ALGUIEN DENTRO (la ficha de la pared sigue pidiendo solo la 1a): en cuanto llega una pagina (en el hilo del catalogo) se pide la que sigue, solo para la memoria
         // del cliente (sin respuesta que procesar: no toca nada de la pantalla); cuando la pantalla termina con la de antes y pide la siguiente, ya esta (PaginaYa) y se pide la que sigue de esa.
         // Hasta 4 peticiones y 50 de offset, como siempre; solo si aun con todas las canciones de la pagina que llego (y las de antes) no se llega a las 20. Lee solo c.Nombre/c.Pedidas (no cambian a la vez)
-        private static void RocolaOsSpotifyAdelantaSiguiente(Album a, RocolaOsSpotifyCancionesDe c, int desde, RocolaOsSpotifyCatalogoPagina pg, Func<bool> sigue)
+        private void RocolaOsSpotifyAdelantaSiguiente(Album a, RocolaOsSpotifyCancionesDe c, int desde, RocolaOsSpotifyCatalogoPagina pg, Func<bool> sigue)
         {
             try
             {
-                if (pg == null || pg.Crudos == 0 || a.Tracks.Count + pg.Canciones.Count >= RocolaOsDoradoCanciones || RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.SinRed) return;
+                if (pg == null || pg.Crudos == 0 || !(panelSongs.Visible && ReferenceEquals(Volatile.Read(ref currentAlbum), a)) || a.Tracks.Count + pg.Canciones.Count >= RocolaOsDoradoCanciones || RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.SinRed) return;
                 int siguiente = desde + RocolaOsSpotifyCatalogoApi.PorPaginaPared;
                 if (siguiente >= Math.Min(pg.Total, RocolaOsSpotifyCatalogoApi.TopeCanciones) || c.Pedidas + 2 > RocolaOsDoradoPeticiones) return;
                 if (RocolaOsSpotifyCatalogoApi.PaginaYa(RocolaOsSpotifyCatalogoApi.ParedCanciones, c.Nombre, siguiente) != null) return;
@@ -292,7 +292,7 @@ namespace Rocola
             c.Crudas = (c.Crudas == null ? "" : c.Crudas + "+") + pg.Crudos.ToString(CultureInfo.InvariantCulture);
             if (c.Acabado)
                 RocolaOs.Apunta("spotify_catalogo", "«" + (RocolaOsDoradoEs(a) ? "Lo mejor de " + c.Nombre : a.Artist) + "»: " + a.Tracks.Count.ToString(CultureInfo.InvariantCulture) + " canciones (" + tuyas.ToString(CultureInfo.InvariantCulture) + " tuyas, en " +
-                    c.Pedidas.ToString(CultureInfo.InvariantCulture) + " paginas; Total " + c.Total.ToString(CultureInfo.InvariantCulture) + ", Crudos " + c.Crudas + ", fin: " + (fin ?? "?") + ")");
+                    c.Pedidas.ToString(CultureInfo.InvariantCulture) + " paginas) [Total " + c.Total.ToString(CultureInfo.InvariantCulture) + ", Crudos " + c.Crudas + ", fin: " + (fin ?? "?") + "]");
             generoVer++; duracionesVer++;   // (la ficha y el letrero de XP se rehacen con lo que ya vigilan)
             if (!dentro) return;
             // ya estaba dentro: las nuevas entran a la lista de XP como en EnterAlbum, sin mover la eleccion

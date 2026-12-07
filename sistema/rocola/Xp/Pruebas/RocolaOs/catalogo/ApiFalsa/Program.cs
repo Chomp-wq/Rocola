@@ -166,7 +166,7 @@ internal static class ApiFalsa
             d.Canciones.Add(new Cancion { Id = "can7" + i.ToString("000", CultureInfo.InvariantCulture), Nombre = "Pieza Del Fondo " + i.ToString(CultureInfo.InvariantCulture), Art = inter, Dis = d, Numero = 1, Ms = 140000 });
             extraInter.Add(d);
         }
-        Artista otra = new Artista { Id = "art66", Nombre = "Otra Banda" };
+        Artista otra = new Artista { Id = "art60", Nombre = "Otra Banda" };
         artistas.Add(otra);
         foreach (string n0 in new[] { "Otra Banda", "Segundo Disco", "Tercer Disco" })
         {
