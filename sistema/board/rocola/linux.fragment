@@ -21,7 +21,8 @@ CONFIG_INPUT_EVDEV=y
 # radeon (6.12) maneja la del A4 (Radeon HD 8370D, ARUBA, TeraScale) y la del A10-7870K (Radeon R7, KAVERI/Godavari, GCN 1.1 «CIK»; su
 # firmware radeon/kaveri_*.bin lo trae el paquete RADEON de linux-firmware). radeon trae CIK activado de fabrica (radeon.cik_support=1);
 # amdgpu NO se compila: tendria CIK apagado (CONFIG_DRM_AMDGPU_CIK) y no habria dos controladores peleando por la misma tarjeta. Ademas
-# rocola-xp lee la memoria de la tarjeta con el ioctl de radeon (Nativo/MemoriaTarjeta.cs). Mesa usa radeonsi sobre radeon (libdrm_radeon).
+# rocola-xp lee la memoria de la tarjeta con el ioctl de radeon (Nativo/MemoriaTarjeta.cs). Mesa usa r600 sobre radeon (libdrm_radeon); desde la 55
+# el sistema ya no lleva radeonsi (el del A10): ver rocola_a4_defconfig.
 CONFIG_MODULES=y
 CONFIG_DRM=y
 CONFIG_DRM_RADEON=m
@@ -88,3 +89,10 @@ CONFIG_RD_GZIP=y
 # El reloj de la placa (la hora de la rocola al prender; S02hora lo lee como hora local, como Windows XP)
 CONFIG_RTC_CLASS=y
 CONFIG_RTC_DRV_CMOS=y
+
+# LAS DEFENSAS DEL PROCESADOR CONTRA LA ESPECULACION, APAGADAS (decision del dueno del 7-12-2026 para la 55: «quita el antivirus»). El dmesg del bar
+# (sistema-52) decia Retbleed «untrained return thunk», retpolines y el llenado del RSB en cada cambio de contexto: en un Piledriver (familia 15h)
+# cuestan procesador (unos 2 a 6 %, sin medir en el A4). Solo protegen de un programa malicioso que corra EN LA MISMA MAQUINA; la rocola solo corre lo
+# nuestro y Soloist. Con esto el nucleo se compila sin ellas y arranca como con «mitigations=off» (que no sirve en la linea de arranque: el grub.cfg
+# del bar no se reescribe con una actualizacion). Para volver a ponerlas, quitar esta linea (compilacion COMPLETA).
+# CONFIG_CPU_MITIGATIONS is not set

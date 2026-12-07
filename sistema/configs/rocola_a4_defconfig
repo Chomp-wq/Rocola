@@ -1,5 +1,5 @@
-# ROCOLA OS para la rocola del billar: AMD A4-6300 (Piledriver, Radeon HD 8370D) o AMD A10-7870K (Godavari, Radeon R7; mismo sistema), 3,5 GB, SSD, 1024x768.
-# Etapa 1: el sistema minimo que arranca, prueba el sonido (ALSA) y la grafica (Mesa r600 en el A4, radeonsi en el A10-7870K, softpipe en QEMU).
+# ROCOLA OS para la rocola del billar: AMD A4-6300 (Piledriver, Radeon HD 8370D), 3,5 GB, SSD (desde la 55, sin lo del A10-7870K: ver la grafica).
+# Etapa 1: el sistema minimo que arranca, prueba el sonido (ALSA) y la grafica (Mesa r600 en el A4, softpipe en QEMU).
 # Se compila con sistema/compila.sh. Detalle en sistema/LEEME.md.
 
 # El procesador del A4: x86-64, Piledriver (gcc -march=bdver2)
@@ -50,17 +50,14 @@ BR2_PACKAGE_ALSA_UTILS_AMIXER=y
 BR2_PACKAGE_ALSA_UTILS_APLAY=y
 BR2_PACKAGE_ALSA_UTILS_SPEAKER_TEST=y
 
-# Grafica: Mesa con r600 (la Radeon HD 8370D del A4, TeraScale), radeonsi (la Radeon R7 del A10-7870K, GCN 1.1 «Sea Islands/CIK»; 27-11-2026,
-# el MISMO sistema sirve con los dos procesadores: Mesa escoge el controlador por la tarjeta que encuentra) y softpipe (QEMU, sin tarjeta),
-# por KMS/GBM/EGL, sin X ni Wayland. radeonsi necesita LLVM con el destino AMDGPU (Buildroot lo selecciona solo; se pone todo explicito
-# para que se vea y para comprobarlo en el .config) y libdrm con amdgpu y radeon (tambien los selecciona radeonsi).
+# Grafica: Mesa con r600 (la Radeon HD 8370D del A4, TeraScale) y softpipe (QEMU, sin tarjeta), por KMS/GBM/EGL, sin X ni Wayland, y libdrm con
+# radeon. SIN radeonsi NI LLVM (decision del dueno del 7-12-2026 para la 55, «quita lo del A10»: el A10-7870K no se usa; r600 no necesita LLVM).
+# Del 27-11 al 7-12-2026 el sistema llevaba tambien radeonsi (la Radeon R7 del A10-7870K, GCN 1.1 «CIK») con LLVM y libdrm amdgpu: SI ALGUN DIA
+# SE PONE EL A10, hay que volver a poner aqui BR2_PACKAGE_MESA3D_LLVM, BR2_PACKAGE_LLVM_AMDGPU, BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_RADEONSI y
+# BR2_PACKAGE_LIBDRM_AMDGPU (=y) y hacer la compilacion COMPLETA: sin ellas, con el A10 la pantalla queda en negro.
 BR2_PACKAGE_MESA3D=y
-BR2_PACKAGE_MESA3D_LLVM=y
-BR2_PACKAGE_LLVM_AMDGPU=y
 BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_R600=y
-BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_RADEONSI=y
 BR2_PACKAGE_LIBDRM_RADEON=y
-BR2_PACKAGE_LIBDRM_AMDGPU=y
 BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_SOFTPIPE=y
 BR2_PACKAGE_MESA3D_GBM=y
 BR2_PACKAGE_MESA3D_OPENGL_EGL=y
