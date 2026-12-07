@@ -735,7 +735,7 @@ namespace Rocola
         // (con un vigia durante el arranque) y, si hace falta, configura botones.
         private void OnShown()   // EN LINUX: protected override void OnShown(EventArgs e): no sobrescribe nada; su ventana la llama al ensenarse (el Shown que Load deja en la cola)
         {
-            VigiaPantalla.Hace("el arranque: mostrarse");
+            VigiaPantalla.Hace("el arranque: mostrarse"); RocolaOsArranquePaso("inicio");   // ROCOLA OS g1060: (XP) VigiaPantalla.Hace("el arranque: mostrarse"); — marca el principio de la medida del arranque; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
             // EN LINUX: (XP) base.OnShown(e); Form.OnShown solo lanza el aviso Shown, que nadie escucha
             if (startupClosing || IsDisposed) return;
             ArrancaVigia();   // cuanto tarda la pantalla en atender, siempre (MedidasBitacora.cs)
@@ -780,7 +780,7 @@ namespace Rocola
             // un disco mecanico lento, y en ese rato no pintaba ni atendia nada. Ahora sigue viva, y lo que necesita las
             // tablas sigue en SigueArranque cuando el lector avisa, en el mismo orden de siempre: tablas, biblioteca y, con
             // ella, creditos y cola. Las teclas de mientras esperan su turno (ProcessCmdKey).
-            EsperaLasTablas();
+            RocolaOsArranquePaso("mostrarse"); EsperaLasTablas();   // ROCOLA OS g1061: (XP) EsperaLasTablas(); — lo que tardo el resto de OnShown; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
         }
 
         private bool arranqueEnEspera;   // la ventana ya se ve y las tablas del arranque aun no estan
@@ -807,12 +807,12 @@ namespace Rocola
         // Lo del arranque que necesita las tablas ya leidas (ver EsperaLasTablas).
         private void SigueArranque()
         {
-            VigiaPantalla.Hace("el arranque: publicar las tablas y seguir");
+            VigiaPantalla.Hace("el arranque: publicar las tablas y seguir"); RocolaOsArranquePaso("espera_tablas");   // ROCOLA OS g1062: (XP) VigiaPantalla.Hace("el arranque: publicar las tablas y seguir"); — lo que esperaron las tablas del arranque; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
             if (arranqueSeguido) return;
             arranqueSeguido = true;
             arranqueEnEspera = false;
             if (startupClosing || IsDisposed) { teclasEnEspera = null; return; }
-            bool prepared = CompleteStartupDataLoad();
+            bool prepared = CompleteStartupDataLoad(); RocolaOsArranquePaso("tablas");   // ROCOLA OS g1063: (XP) bool prepared = CompleteStartupDataLoad(); — lo que tardo publicar las tablas; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
             if (!prepared) LoadStats();   // antes de armar TOP y restaurar creditos/cola
             if (!prepared) LoadLoudCache();   // fallback si fallo el trabajador
             if (!prepared) LoadIntegCache();
@@ -820,15 +820,15 @@ namespace Rocola
             if (!prepared) LoadDurFast();
             if (!prepared) LoadIncompatible();
             startupReadPending = false;
-            BackupLearnedData(); // respalda lo aprendido de la sesion ANTERIOR antes de que esta lo modifique
-            LayoutControls();
+            BackupLearnedData(); RocolaOsArranquePaso("respaldo");   // ROCOLA OS g1064: (XP) BackupLearnedData(); // respalda lo aprendido de la sesion ANTERIOR antes de que esta lo modifique — lo que tardo el respaldo de lo aprendido; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
+            LayoutControls(); RocolaOsArranquePaso("distribucion");   // ROCOLA OS g1065: (XP) LayoutControls(); — lo que tardo acomodar los controles; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
 #if ROCOLA_GPU
-            if (gpuPrefOn) ApplyAlbumGpu(true, false, false);   // render por GPU por defecto (o preferencia guardada); silencioso si el device falla; no re-guarda
+            if (gpuPrefOn) ApplyAlbumGpu(true, false, false); RocolaOsArranquePaso("tarjeta");   // ROCOLA OS g1066: (XP) if (gpuPrefOn) ApplyAlbumGpu(true, false, false);   // render por GPU por defecto (o preferencia guardada); silencioso si el device falla; no re-guarda — lo que tardo abrir la tarjeta; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
 #endif
-            LoadMusicFolder();
+            LoadMusicFolder(); RocolaOsArranquePaso("musica");   // ROCOLA OS g1067: (XP) LoadMusicFolder(); — lo que tardo arrancar el escaneo de la musica; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
 
             if (needConfig) StartConfig();   // primera vez: configurar los botones de la rocola
-            AtiendeTeclasEnEspera();
+            AtiendeTeclasEnEspera(); RocolaOsArranquePaso("teclas");   // ROCOLA OS g1068: (XP) AtiendeTeclasEnEspera(); — lo ultimo del arranque: apunta los pasos (una vez); (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
         }
 
         // Las teclas que llegaron mientras se leian las tablas, en el mismo orden: como las dejaba en cola la ventana parada.
