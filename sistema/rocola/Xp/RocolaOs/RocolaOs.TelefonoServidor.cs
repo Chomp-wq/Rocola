@@ -129,6 +129,8 @@ namespace Rocola
         private sealed class Peticion
         {
             internal string Metodo = "", Ruta = "", Host = "", Origin = "", SecFetchSite = "";
+            internal long Largo; internal byte[] Inicial;   // (la 55, TB) el cuerpo de una subida de canciones: no se lee aqui; llega por su propia ruta
+
             // T3: la peticion la manda una pagina ajena abierta en el telefono (Sec-Fetch-Site: cross-site, o un Origin que no es la propia rocola): no cuenta como fallo de llave
             internal bool Ajena
             {
@@ -205,6 +207,13 @@ namespace Rocola
                 else if (l.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase)) p.Origin = l.Substring(7).Trim();
                 else if (l.StartsWith("Sec-Fetch-Site:", StringComparison.OrdinalIgnoreCase)) p.SecFetchSite = l.Substring(15).Trim();
             }
+            // (la 55, TB) la SUBIDA DE CANCIONES (POST .../api/subir) trae el archivo en el cuerpo: aqui no se lee ni se tira; lo que ya llego junto a la cabecera y el resto de la conexion
+            // pasan a RocolaOsTelefonoIdeas.Sube (que lo escribe a su ritmo, sin guardarlo en memoria)
+            if (p.Metodo == "POST" && p.Ruta.EndsWith("/api/subir", StringComparison.Ordinal))
+            {
+                p.Largo = largo; int ini = Math.Max(0, n - (fin + 4)); p.Inicial = new byte[ini]; Array.Copy(buf, fin + 4, p.Inicial, 0, ini);
+                return p;
+            }
             if (largo > MaxCuerpo) return null;
             long yaLeido = n - (fin + 4);
             while (yaLeido < largo) { if (reloj.ElapsedMilliseconds > 10000) return null; int r; try { r = ns.Read(buf, 0, (int)Math.Min(buf.Length, largo - yaLeido)); } catch { return null; } if (r <= 0) break; yaLeido += r; }
@@ -217,7 +226,7 @@ namespace Rocola
         private static byte[] Bytes(string s) { return new UTF8Encoding(false).GetBytes(s); }
         private static string Frase(int c)
         {
-            switch (c) { case 200: return "OK"; case 301: return "Moved Permanently"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 409: return "Conflict"; case 429: return "Too Many Requests"; default: return "Error"; }
+            switch (c) { case 200: return "OK"; case 204: return "No Content"; case 413: return "Payload Too Large"; case 415: return "Unsupported Media Type"; case 507: return "Insufficient Storage"; case 301: return "Moved Permanently"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 409: return "Conflict"; case 429: return "Too Many Requests"; default: return "Error"; }
         }
         private static void Cabecera(Stream s, int codigo, string tipo, long largo, string extra)
         {
@@ -298,6 +307,9 @@ namespace Rocola
         {
             despues = null;
             string nombre = tel.Nombre;
+            // (la 55, TB) las rutas de las ideas nuevas que no son ordenes cortas: la foto de la pantalla, las portadas de la fila y la subida de canciones
+            RocolaOsIdeasRespuesta ri = RocolaOsTelefonoIdeas.Ruta(p.Metodo, resto, p.Q, nombre, ns, p.Largo, p.Inicial);
+            if (ri != null) { Envia(ns, ri.Codigo, ri.Tipo, ri.Cuerpo, ri.Extra); return; }
             if (p.Metodo == "GET")
             {
                 switch (resto)

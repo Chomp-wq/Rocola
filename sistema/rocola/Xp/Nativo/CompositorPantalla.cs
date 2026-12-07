@@ -148,6 +148,7 @@ namespace Rocola
             if (fuera != null) foreach (object c in fuera) { uint t = capas[c].Tex; if (t != 0) GL.DeleteTextures(1, &t); capas.Remove(c); }
             GL.Disable(GL.BLEND);
             Composiciones++;
+            if (RocolaOsFotoPantalla.Pedida) FotoTelefono();   // (la 55, TB) la foto chica para el telefono: solo cuando se pide (cada 3 s, con alguien mirando y la rocola libre)
             if (conFlecha) { Flecha(); Capturas(lista); }   // (pruebas: ROCOLA_CAPTURA_FLECHA=1)
             else { Capturas(lista); Flecha(); }   // como las capturas de Windows: sin la flecha
             sup.Presenta();
@@ -397,6 +398,20 @@ namespace Rocola
             GL.EnableVertexAttribArray(0); GL.EnableVertexAttribArray(1);
             GlMas.DisableVertexAttribArray(2); GlMas.DisableVertexAttribArray(3);
             GL.DrawArrays(GlMas.TRIANGLE_STRIP, 0, 4);
+        }
+
+        // (la 55, TB: ver la pantalla desde el telefono) lee los puntos ya compuestos (sin la flecha) y los entrega al hilo de fondo que los reduce y comprime
+        private void FotoTelefono()
+        {
+            try
+            {
+                byte[] px = new byte[ancho * alto * 4];
+                GL.BindFramebuffer(GL.FRAMEBUFFER, fboPantalla);
+                GL.PixelStorei(GL.PACK_ALIGNMENT, 4);
+                fixed (byte* p = px) GL.ReadPixels(0, 0, ancho, alto, GL.RGBA, GL.UNSIGNED_BYTE, p);
+                RocolaOsFotoPantalla.Entrega(px, ancho, alto);
+            }
+            catch (Exception ex) { RocolaOsFotoPantalla.Limpia(); PantallaRocola.Falla(ex); }
         }
 
         // ---- capturas (pruebas) ----

@@ -75,6 +75,7 @@ namespace Rocola
             string texto = (n != null ? "Ahora suena una canción" : "No suena nada") + (queue.Count > 0 ? " y hay " + queue.Count.ToString(CultureInfo.InvariantCulture) + " en la fila" : "")
                 + ". Se conservan los créditos (" + credits.ToString(CultureInfo.InvariantCulture) + "), la fila y lo que suena.";
             b.Append("\"reabrir\":{\"posible\":").Append(TelB(noPuede == null)).Append(",\"motivo\":").Append(RocolaOsTelefonoServidor.Q(noPuede ?? "")).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(texto)).Append("},");
+            RocolaOsIdeasEstado(b);   // (la 55, TB) "ideas":{...},: avisos, la fila, el diario, los perfiles, subir, la pantalla y el recorrido
             RocolaOsTelefonoMas.Estado(b);
             b.Append(",\"version\":").Append(RocolaOsTelefonoServidor.Q(corre ?? ""));
             return b.ToString();
@@ -206,7 +207,13 @@ namespace Rocola
                 case "api/diagnostico/cancelar":
                     RocolaOsTelefonoMas.CancelaDiagnostico(nombre);
                     break;
-                default: codigo = 404; mal = "No existe."; return null;
+                default:
+                {
+                    // (la 55, TB) las ordenes de las ideas nuevas: perfiles, recorrido de bocinas y «mirar la pantalla»
+                    int cI; string mI;
+                    if (RocolaOsIdeasOrden(nombre, orden, q, out cI, out mI)) { if (mI != null) { codigo = cI; mal = mI; return null; } break; }
+                    codigo = 404; mal = "No existe."; return null;
+                }
             }
             return RocolaOsTelefonoCuerpo();
         }

@@ -99,7 +99,7 @@ namespace Rocola
         // (la sesion al juntar, 5-12-2026) un credito de una PEDIDA DE SPOTIFY (RocolaOsSpotifyDevuelve y las devoluciones pendientes) siempre vuelve,
         // aunque en ese momento suene ya la de la casa: el encargo llega del hilo de Spotify y la pantalla pudo pasar a la de la casa entre medias
         private bool rocolaOsCasaPagada;
-        internal bool RocolaOsCasaDevuelve() { return rocolaOsCasaPagada || !RocolaOsCasaReg.Es(nowPlaying); }
+        internal bool RocolaOsCasaDevuelve() { bool d = rocolaOsCasaPagada || !RocolaOsCasaReg.Es(nowPlaying); if (d) RocolaOsDiarioNoche.Devuelta(); return d; }   // (la 55, TB: el diario de la noche cuenta las devueltas)
         internal void RocolaOsDevuelvePagada() { rocolaOsCasaPagada = true; try { RefundCredit(); } finally { rocolaOsCasaPagada = false; } }
         // g833 (la franja del reposo): la marquita junto a «A H O R A   S U E N A» (se hornea en la textura de la franja; CambioElPanelDeReposo la rehace)
         internal static void RocolaOsCasaMarcaFranja(SKCanvas g, Rocola.Nativo.Letra small, AjusteLetra ajuste, FormatoTexto line, float scale)

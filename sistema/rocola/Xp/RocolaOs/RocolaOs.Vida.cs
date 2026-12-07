@@ -78,7 +78,7 @@ namespace Rocola
             if (SalidaNuevaMide.Midiendo) return false;   // (2-12-2026) una medida del convertidor o de la placa en marcha tambien ocupa la rocola: no se reinicia (sola, de madrugada) ni se corre el diagnostico encima
             // (revision 52, V2) tampoco una copia de Archivos que sigue tras cerrar la ventana, un «Guardar en la USB» ni la bajada del paquete de portadas
             RocolaOsMusicaCopia cp = RocolaOsMusicaCopia.Actual;
-            if ((cp != null && cp.Corriendo) || RocolaOsGuardaUsb.Corriendo || RocolaOsPgPaquete.Fase == "bajando") return false;
+            if ((cp != null && cp.Corriendo) || RocolaOsGuardaUsb.Corriendo || RocolaOsPgPaquete.Fase == "bajando" || RocolaOsTelefonoIdeas.Subiendo) return false;   // (la 55, TB: tampoco con una subida de canciones desde el telefono)
             return (DateTime.Now - lastInput).TotalMinutes >= RocolaOsVida.MinutosLibre(DayResetIdleMins);
         }
 
