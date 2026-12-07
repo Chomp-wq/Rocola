@@ -12,6 +12,8 @@ namespace Rocola
         internal int N;                                // vertices escritos
         internal int Tris { get { return N / 3; } }
         internal void Limpia() { N = 0; }
+        // (la 53, B19) unos vertices ya armados, tal cual (los guardo quien los armo con esta misma malla: ya llevan el Tono)
+        internal void Pega(Tarjeta.Vtx[] v, int n) { if (n <= 0) return; Hay(n); Array.Copy(v, 0, V, N, n); N += n; }
         private void Hay(int n) { if (N + n > V.Length) Array.Resize(ref V, Math.Max(V.Length * 2, N + n)); }
         // 27-11-2026: de dia los adornos del horizonte se oscurecen (Tono < 1) para que lo que haya encima de la raya siga leyendose (regla 3, 4,5 a 1)
         internal float Tono = 1f;
