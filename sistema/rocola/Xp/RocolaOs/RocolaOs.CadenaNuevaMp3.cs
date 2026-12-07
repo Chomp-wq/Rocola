@@ -131,18 +131,28 @@ namespace Rocola
                     total += (int)(ulong)hecho;
                 }
             }
+            GC.KeepAlive(this);   // (A9) que el finalizador no corra a media llamada a libmpg123
             return total;
         }
         public void Reset()
         {
             // (un salto: el lector vuelve a dar cuadros desde unos antes; la cabecera solo se salta al principio del archivo)
             if (nlayer != null) { nlayer.Reset(); return; }
-            if (mh != IntPtr.Zero) { mpg123_close(mh); mpg123_delete(mh); mh = IntPtr.Zero; }
+            Suelta();
             if (Lista()) mh = Abre(tasa, canales);
         }
         public void Dispose()
         {
-            if (mh != IntPtr.Zero) { try { mpg123_close(mh); mpg123_delete(mh); } catch { } mh = IntPtr.Zero; }
+            Suelta();
+            GC.SuppressFinalize(this);
+        }
+        // (la 53, A9) EL MANGO DE libmpg123 CON FINALIZADOR (como Nativo/DescompresorMp3.cs): un lector perdido sin su Dispose ya no deja el mango
+        // y sus buferes de C para siempre; Suelta lo toma de una vez (Interlocked: nunca se suelta dos veces). Lo que suena no cambia.
+        ~RocolaOsDescompresorFlotante() { Suelta(); }
+        private void Suelta()
+        {
+            IntPtr h = System.Threading.Interlocked.Exchange(ref mh, IntPtr.Zero);
+            if (h != IntPtr.Zero) { try { mpg123_close(h); mpg123_delete(h); } catch { } }
         }
     }
 
