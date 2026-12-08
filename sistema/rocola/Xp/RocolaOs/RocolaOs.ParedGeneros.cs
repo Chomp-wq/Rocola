@@ -611,6 +611,7 @@ namespace Rocola
             // portada a la mano (RocolaOs.ParedPortadas.cs): estos esperan a que llegue y no gastan un sitio de las 500 paginas
             int excluidos = 0, sinMano = 0;
             List<string> faltan = new List<string>();
+            Span<char> mbBuf = stackalloc char[40];   // (la 55, PB) el mbid de cada disco, sin hacer su cadena (RocolaOsPgDisco.MbidEn)
             for (int ia = 0; lec != null; ia++)
             {
                 if (quedan <= 0) break;
@@ -627,10 +628,14 @@ namespace Rocola
                 {
                     if (quedan <= 0) break;
                     if (d.Excluido) { excluidos++; continue; }
-                    if (e.Ocultos.Contains(d.Clave) || (suyos != null && suyos.Contains(d.ClaveParecida))   /* (30-11-2026, rendimiento) la clave se calcula una vez por disco */) continue;
+                    // (8-12-2026, la 55, PB) la clave y el mbid de los que no entran, sin hacer ni guardar su cadena (ClaveEn, MbidEn): lo leido de la letra se
+                    // queda en el catalogo y no en la memoria que copia cada limpieza al hojear. Lo mismo que Ocultos.Contains(d.Clave) y ALaMano(d.Mbid)
+                    if (d.ClaveEn(e.Ocultos, mbBuf) || (suyos != null && suyos.Contains(d.ClaveParecida))   /* (30-11-2026, rendimiento) la clave se calcula una vez por disco */) continue;
                     // (revision 27-11-2026) los que ya se sabe que no tienen portada (404) o fallaron hace poco no van al relleno: antes los primeros 400
                     // del archivo, si eran 404, atascaban el relleno para siempre
-                    if (!RocolaOsPgPortadas.ALaMano(d.Mbid)) { sinMano++; if (faltan.Count < RocolaOsPgFaltanMax && !RocolaOsPgPortadas.NoVale(d.Mbid)) faltan.Add(d.Mbid); continue; }
+                    int mbN = d.MbidEn(mbBuf);
+                    bool aLaMano = mbN >= 0 ? RocolaOsPgPortadas.ALaMano(mbBuf.Slice(0, mbN)) : RocolaOsPgPortadas.ALaMano(d.Mbid);
+                    if (!aLaMano) { sinMano++; if (faltan.Count < RocolaOsPgFaltanMax && !(mbN >= 0 ? RocolaOsPgPortadas.NoVale(mbBuf.Slice(0, mbN)) : RocolaOsPgPortadas.NoVale(d.Mbid))) faltan.Add(d.MbidDeUnaVez); continue; }
                     entran.Add(new RocolaOsPgEntrada { D = d, Artista = suyo, Pastilla = gen, N = entran.Count });
                     quedan--;
                 }

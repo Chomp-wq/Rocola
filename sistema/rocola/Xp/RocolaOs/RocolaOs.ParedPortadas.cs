@@ -104,9 +104,11 @@ namespace Rocola
             }
             // (30-11-2026, rendimiento) la misma cuenta que Clave, pero sin StringBuilder ni cadena: la clave se arma en la pila y se busca con la busqueda
             // alterna del diccionario (su comparador es StringComparer.Ordinal: la misma igualdad que ContainsKey con la cadena)
-            internal static bool Tiene(string mbid)
+            internal static bool Tiene(string mbid) { return Tiene(mbid.AsSpan()); }   // (null: vacio, false como antes)
+            // (8-12-2026, la 55, PB) con el mbid en un bufer (el armado de una letra: RocolaOsPgDisco.MbidEn): la misma cuenta
+            internal static bool Tiene(ReadOnlySpan<char> mbid)
             {
-                if (string.IsNullOrEmpty(mbid) || mbid.Length > 40) return false;
+                if (mbid.IsEmpty || mbid.Length > 40) return false;
                 Span<char> k = stackalloc char[32];
                 int n = 0;
                 foreach (char c in mbid)
