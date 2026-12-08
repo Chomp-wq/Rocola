@@ -147,11 +147,42 @@ namespace Rocola
             });
         }
 
+        // (la 55, PH: HUECOS1 de la revision R2) UN CANAL MIENTRAS LOS DOS SEAN EL MISMO. La B (el modo billar, la del bar) sale en mono: L y R
+        // con el MISMO valor (RocolaOs.Billar2Etapa.cs, «c[q] = v; c[q + 1] = v»), y la A con una cancion mono tambien. Mientras TODOS los
+        // trozos desde el principio hayan traido L y R iguales BIT A BIT (comparados como enteros: un cero con otro signo o un NaN distinto ya es
+        // distinto), se mide solo L: la ponderacion K una vez (lo del derecho seria t·t = e: la energia es e + e, la misma suma), el pico una vez,
+        // la historia del pico real y su sobremuestreo solo de L, la FFT una vez (el espectro del derecho es el mismo: se suma dos veces, en el mismo
+        // orden, y su energia tambien) y las sondas del EQ del dueno solo de L. Con R igual a L, cada cuenta del derecho es la del izquierdo con las
+        // mismas entradas y el mismo estado: el resultado es EL MISMO, bit a bit (--prueba-medida-ligera medidor y renglon contra el programa de
+        // antes). En el PRIMER trozo distinto, el estado del derecho es el del izquierdo (todo lo anterior fue igual): se copia (PasaADos) y se
+        // sigue con los dos hasta el final, como siempre.
+        private bool soloUno = true;
+        private static bool Iguales(float[] x, int o, int fin)
+        {
+            System.ReadOnlySpan<ulong> p = System.Runtime.InteropServices.MemoryMarshal.Cast<float, ulong>(new System.ReadOnlySpan<float>(x, o, fin - o));
+            for (int i = 0; i < p.Length; i++) { ulong v = p[i]; if ((uint)v != (uint)(v >> 32)) return false; }
+            return true;
+        }
+        private void PasaADos()
+        {
+            soloUno = false;
+            rx1 = lx1; rx2 = lx2; rs1 = ls1; rs2 = ls2; rt1 = lt1; rt2 = lt2;
+            Array.Copy(hL, hR, TpFase - 1 + hN);                      // la historia del pico real y el trozo de ahora
+            Array.Copy(fL, fR, fN);                                   // lo juntado para la siguiente FFT
+            int B = EcualizadorDueno.Bandas;
+            Array.Copy(sondaSt, 0, sondaSt, B * 4, B * 4);            // las sondas: la escalar (x1 x2 y1 y2 por banda)
+            Array.Copy(sondaVSt, 0, sondaVSt, 24, 24);                // y la de vectores (y1 y2 por grupo de cuatro)
+        }
         // cuadros estereo entrelazados (n = muestras, par)
         internal void Procesa(float[] x, int o, int n)
         {
             int fin = o + (n & ~1);
-            Sondas(x, o, fin);
+            if (soloUno)
+            {
+                if (Iguales(x, o, fin)) { ProcesaUno(x, o, fin); return; }
+                PasaADos();
+            }
+            Sondas(x, o, fin, 2);
             double B0 = b0, B1 = b1, B2 = b2, A1 = a1, A2 = a2, R1 = r1, R2 = r2;
             float pk = pico;
             for (int i = o; i < fin; i += 2)
@@ -175,20 +206,44 @@ namespace Rocola
             }
             pico = pk;
         }
+        // lo mismo con un canal (R = L): las mismas cuentas del izquierdo en el mismo orden; lo del derecho, que daria lo mismo, no se hace
+        private void ProcesaUno(float[] x, int o, int fin)
+        {
+            Sondas(x, o, fin, 1);
+            double B0 = b0, B1 = b1, B2 = b2, A1 = a1, A2 = a2, R1 = r1, R2 = r2;
+            float pk = pico;
+            for (int i = o; i < fin; i += 2)
+            {
+                float l = x[i];
+                float al = l < 0 ? -l : l;
+                if (al > pk) pk = al;
+                double s = B0 * l + B1 * lx1 + B2 * lx2 - A1 * ls1 - A2 * ls2;
+                double t = s - 2.0 * ls1 + ls2 - R1 * lt1 - R2 * lt2;
+                lx2 = lx1; lx1 = l; ls2 = ls1; ls1 = s; lt2 = lt1; lt1 = t;
+                double e = t * t;
+                subE += e + e; subN++;   // (la de los dos: e + t·t con el t del derecho, que es el mismo)
+                hL[TpFase - 1 + hN] = l;
+                if (++hN == TpTrozo) Trozo();
+                if (cuadros >= hastaFft) { fL[fN] = l; if (++fN == FftN) { Fft(); fN = 0; hastaFft = cuadros + FftCada - FftN; } }
+                if (++cuadros == finSub) CierraSub();
+            }
+            pico = pk;
+        }
         // las sondas del EQ del dueno sobre este trozo: banda por banda (la memoria en locales), el pico de los dos canales
         // (28-11-2026, la medida lo mas rapida posible) con vectores de 4 en doble (AVX, lo que tienen el A4 y el A10): las diez bandas de cuatro
         // en cuatro, con las MISMAS cuentas en el mismo orden (el mismo resultado, bit a bit); sin AVX, la de siempre
         private readonly double[] sondaV = new double[12 * 5], sondaVSt = new double[2 * 12 * 2];   // (12 bandas: las 10 y 2 de relleno en cero)
         private bool sondaVLista;
-        private void Sondas(float[] x, int o, int fin)
+        // (la 55, PH) 'canales': 2, o 1 mientras L y R son el mismo (solo el izquierdo: el pico del derecho seria el mismo)
+        private void Sondas(float[] x, int o, int fin, int canales)
         {
             // (Avx.IsSupported, no Vector256.IsHardwareAccelerated: esa pide AVX2, que NO tienen ni el A4 ni el A10; con ella la del A4 iba por la escalar)
-            if (System.Runtime.Intrinsics.X86.Avx.IsSupported && EcualizadorDueno.Bandas <= 12 && !SinVectores) { SondasV(x, o, fin); return; }
-            SondasEscalar(x, o, fin);
+            if (System.Runtime.Intrinsics.X86.Avx.IsSupported && EcualizadorDueno.Bandas <= 12 && !SinVectores) { SondasV(x, o, fin, canales); return; }
+            SondasEscalar(x, o, fin, canales);
         }
         internal static bool SinVectores;   // (solo la prueba: la escalar, para comparar bit a bit)
         internal static bool ConVectores { get { return System.Runtime.Intrinsics.X86.Avx.IsSupported && EcualizadorDueno.Bandas <= 12 && !SinVectores; } }
-        private unsafe void SondasV(float[] x, int o, int fin)
+        private unsafe void SondasV(float[] x, int o, int fin, int canales)
         {
             const int B = EcualizadorDueno.Bandas;
             if (!sondaVLista)
@@ -200,7 +255,7 @@ namespace Rocola
             }
             ref double cv = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(sondaV);
             ref double sv = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(sondaVSt);
-            for (int ch = 0; ch < 2; ch++)
+            for (int ch = 0; ch < canales; ch++)
             {
                 // la entrada (x1, x2) es la misma para todas las bandas: la de la banda 0 (las demas guardan lo mismo)
                 int e0 = (ch * B) * 4;
@@ -254,14 +309,14 @@ namespace Rocola
             s = System.Runtime.Intrinsics.X86.Avx.Subtract(s, System.Runtime.Intrinsics.X86.Avx.Multiply(d1, y1));
             return System.Runtime.Intrinsics.X86.Avx.Subtract(s, System.Runtime.Intrinsics.X86.Avx.Multiply(d2, y2));
         }
-        private void SondasEscalar(float[] x, int o, int fin)
+        private void SondasEscalar(float[] x, int o, int fin, int canales)
         {
             for (int b = 0; b < EcualizadorDueno.Bandas; b++)
             {
                 if (!sondaVale[b]) continue;
                 int c = b * 5;
                 double c0 = sonda[c], c1 = sonda[c + 1], c2 = sonda[c + 2], d1 = sonda[c + 3], d2 = sonda[c + 4], pk = sondaPico[b];
-                for (int ch = 0; ch < 2; ch++)
+                for (int ch = 0; ch < canales; ch++)
                 {
                     int e = (ch * EcualizadorDueno.Bandas + b) * 4;
                     double x1 = sondaSt[e], x2 = sondaSt[e + 1], y1 = sondaSt[e + 2], y2 = sondaSt[e + 3];
@@ -311,9 +366,11 @@ namespace Rocola
         private void Trozo()
         {
             int n = hN, h = TpFase - 1;
+            int canales = soloUno ? 1 : 2;   // (la 55, PH: mientras L y R son el mismo, solo el izquierdo: el derecho daria los mismos puntos)
             // las muestras que tocan los puntos de este trozo: de las del trozo con su ventana (las que faltan por delante se ven en el siguiente)
             float mx = 0f;
-            for (int i = 0; i < h + n; i++) { float a = Math.Abs(hL[i]); if (a > mx) mx = a; a = Math.Abs(hR[i]); if (a > mx) mx = a; }
+            if (canales == 1) for (int i = 0; i < h + n; i++) { float a = Math.Abs(hL[i]); if (a > mx) mx = a; }
+            else for (int i = 0; i < h + n; i++) { float a = Math.Abs(hL[i]); if (a > mx) mx = a; a = Math.Abs(hR[i]); if (a > mx) mx = a; }
             float t = tp;
             if (mx * sumaAbs > t)
             {
@@ -322,7 +379,7 @@ namespace Rocola
                 // puntos con vectores (W = Vector<float>.Count), y los ultimos uno a uno
                 int W = System.Numerics.Vector<float>.Count;
                 System.Numerics.Vector<float> vmax = System.Numerics.Vector<float>.Zero;
-                for (int ch = 0; ch < 2; ch++)
+                for (int ch = 0; ch < canales; ch++)
                 {
                     float[] x = ch == 0 ? hL : hR;
                     for (int p = 0; p < Sobre - 1; p++)
@@ -348,7 +405,7 @@ namespace Rocola
                 tp = t;
             }
             // la historia: los ultimos h cuadros
-            Array.Copy(hL, n, hL, 0, h); Array.Copy(hR, n, hR, 0, h);
+            Array.Copy(hL, n, hL, 0, h); if (canales == 2) Array.Copy(hR, n, hR, 0, h);
             hN = 0;
         }
         private void Fft()
@@ -357,9 +414,17 @@ namespace Rocola
             double et = 0;
             for (int ch = 0; ch < 2; ch++)
             {
-                float[] s = ch == 0 ? fL : fR;
-                for (int i = 0; i < FftN; i++) { re[i] = s[i] * w[i]; im[i] = 0; et += s[i] * (double)s[i]; }
-                RocolaOsFft.Hace(re, im, false);
+                if (ch == 1 && soloUno)
+                {   // (la 55, PH) el derecho es el izquierdo: su espectro es el que ya esta en re e im (se suma otra vez, abajo, en el mismo orden), y su energia
+                    float[] u = fL;
+                    for (int i = 0; i < FftN; i++) et += u[i] * (double)u[i];
+                }
+                else
+                {
+                    float[] s = ch == 0 ? fL : fR;
+                    for (int i = 0; i < FftN; i++) { re[i] = s[i] * w[i]; im[i] = 0; et += s[i] * (double)s[i]; }
+                    RocolaOsFft.Hace(re, im, false);
+                }
                 for (int k = 1; k <= FftN / 2; k++)
                 {
                     double q = re[k] * re[k] + im[k] * im[k];
