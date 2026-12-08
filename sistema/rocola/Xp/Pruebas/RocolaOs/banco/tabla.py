@@ -160,7 +160,7 @@ def pesa(carpeta, nombres):
             hilos = {}
             for r in rs:
                 for k, v in r["tramos"].get(t, {}).items():
-                    if k.startswith("cpu.") and k != "cpu.llvmpipe" and not k.startswith("cpu.otros:") and not (k == "cpu.rocola-xp" and "cpu.pantalla" in r["tramos"].get(t, {})):   # (otros: son parte de otros-sin-nombre; rocola-xp, la suma de pantalla y otros)
+                    if k.startswith("cpu.") and k != "cpu.llvmpipe" and not k.startswith("cpu.otros:") and not (k in ("cpu.rocola-xp", "cpu.dotnet") and "cpu.pantalla" in r["tramos"].get(t, {})):   # (otros: son parte de otros-sin-nombre; rocola-xp -dotnet en JIT-, la suma de pantalla y otros)
                         x = num(v)
                         if x is not None: hilos.setdefault(k[4:], []).append(x)
             top = sorted(((statistics.median(v), k) for k, v in hilos.items()), reverse=True)[:3]
