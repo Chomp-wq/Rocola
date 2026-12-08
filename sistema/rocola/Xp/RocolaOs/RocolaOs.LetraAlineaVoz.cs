@@ -32,10 +32,13 @@
 //       tienen una entrada cerca; la deriva de principio a fin (Theil-Sen) de 0,3 s o menos y las dos mitades de la letra de acuerdo a 0,2 s
 //       (otro tempo, una version en vivo o la letra de otra cancion no lo cumplen).
 //    e. CADA VERSO, solo si la voz es CLARA (lo fuerte de las entradas de los versos 1,3 veces o mas lo de las entradas de verso que no son de
-//       ningun verso, su percentil 75: con la voz baja en la mezcla o todo al centro, el desfase global si vale pero mover un verso suelto seria
-//       adivinar) y solo un verso CLARAMENTE FUERA DE SITIO (con el desfase global no hay una entrada de la voz a 60 ms ni ahi parece empezar
-//       nada): a la entrada de verso mas fuerte en +-0,7 s, si es tan fuerte como las de los versos que ya cuadraron (0,8 de su mediana), si las
-//       demas de la ventana no llegan a 0,6 de ella, si no se cruza con sus vecinos (0,2 s) y si ahi parece empezar algo mucho mejor (0,3 mas).
+//       ningun verso, su percentil 75; 1,4 con una letra hecha con prisa -el desfase salio a 250 ms o menos de la mitad de los versos cae a
+//       60 ms de una entrada de la voz-: con la voz baja en la mezcla o todo al centro, el desfase global si
+//       vale pero mover un verso suelto seria adivinar) y solo un verso CLARAMENTE FUERA DE SITIO (con el desfase global no hay una entrada de la
+//       voz a 60 ms ni ahi parece empezar nada): a la entrada de verso mas fuerte en +-0,7 s, si es tan fuerte como las de los versos que ya
+//       cuadraron (0,8 de su mediana), si las demas de la ventana no llegan a 0,6 de ella, si no se cruza con sus vecinos (0,2 s), si ahi parece
+//       empezar algo mucho mejor (0,3 mas) y, hacia despues, si donde esta la voz no canta ya (la mitad de lo que canta en la elegida o menos:
+//       si ya canta, la de despues es una pausa dentro del verso).
 //    f. CADA PALABRA a su silaba: los nucleos de la voz dentro del verso (maximos de la voz separados 80 ms o mas y con 3 dB de valle entre dos,
 //       a no mas de 10 dB del mas fuerte); SOLO si salen tantos como silabas tiene el texto (RocolaOsLetraPalabras.Silabas); si no, el reparto
 //       por silabas de hoy (con el tiempo del verso ya corregido). Si la letra trae el tiempo de cada palabra (LRCLIB con hasWordSync), esas se
@@ -208,6 +211,7 @@ namespace Rocola
         internal const double FinoRadioS = 0.5, CuadraS = 0.3, MadMaxS = 0.15, MitadesMaxS = 0.2, DerivaMaxS = 0.3;
         internal const double FraccionMin = 0.35, CuadranMin = 0.6;
         internal const double VersoRadioS = 0.7, VersoHuecoS = 0.2, VersoYaS = 0.06, VersoFuerteFrac = 0.8, VersoMejoraMin = 0.3, VersoBienMin = 0.15, VozClaraMin = 1.3, VersoGanaFrac = 0.6;
+        internal const double VersoYaCantaFrac = 0.5, VozClaraPrisaMin = 1.4;   // (hacia despues solo si donde esta la voz no canta ya: la mitad de lo que canta en la elegida o menos)
         internal const double NucleoSepS = 0.08, NucleoValleDb = 3, NucleoBajoDb = 10;
 
         private struct Entrada { internal double T, Fuerza, Larga; }   // (Larga: lo de despues menos lo de los 0,4 s de antes: un verso empieza tras callar; una palabra a media frase, no)
@@ -326,8 +330,11 @@ namespace Rocola
                 foreach (Entrada en in ver) { bool deVerso = false; foreach (int v in conTexto) if (Math.Abs(en.T - tt[v]) <= 0.4) { deVerso = true; break; } if (!deVerso) otras.Add(en.Larga); }
                 double ruido = 0; if (otras.Count > 0) { double[] o = otras.ToArray(); Array.Sort(o); ruido = o[(int)(0.75 * (o.Length - 1))]; }
                 r.Clara = ruido > 0 ? fuerte / ruido : 9;
-                bool mueve = r.Clara >= VozClaraMin;
-                D("precisos: " + r.Precisos + " de " + conTexto.Count + "; la voz clara: " + r.Clara.ToString("0.00", CultureInfo.InvariantCulture) + (mueve ? "" : ": ningun verso se mueve"));
+                // (UNA LETRA HECHA CON PRISA -el desfase salio a TauPrisaS, o con el menos de la mitad de los versos cae a VersoYaS de una entrada de la
+                // voz-: sus versos van de por si +-0,25 s y mover uno pide la voz mas clara, VozClaraPrisaMin; lo encontro el barrido)
+                bool prisa = tau == TauPrisaS || r.Precisos < 0.5 * conTexto.Count;
+                bool mueve = r.Clara >= (prisa ? VozClaraPrisaMin : VozClaraMin);
+                D("precisos: " + r.Precisos + " de " + conTexto.Count + (prisa ? " (hecha con prisa)" : "") + "; la voz clara: " + r.Clara.ToString("0.00", CultureInfo.InvariantCulture) + (mueve ? "" : ": ningun verso se mueve"));
                 foreach (int v in conTexto)
                 {
                     if (!mueve) break;
@@ -351,6 +358,10 @@ namespace Rocola
                         double antes = v > 0 ? tt[v - 1] : double.NegativeInfinity, despues = v + 1 < tt.Length ? tt[v + 1] : double.PositiveInfinity;
                         if (mejorT <= antes + VersoHuecoS || mejorT >= despues - VersoHuecoS) porque = "se cruzaria con sus vecinos";
                         else if (LargaEn(tmp, n, c, mejorT) < aqui + VersoMejoraMin) porque = "la entrada no es mucho mejor que donde esta";
+                        // (HACIA DESPUES, solo si donde esta la voz aun no canta: si ya canta ahi -el verso empezo un poco antes y la entrada de despues es
+                        // una pausa dentro del verso-, moverlo lo dejaria peor. Lo encontro el barrido: una letra con prisa, el verso 0,17 s tarde y llevado
+                        // a una pausa 0,41 s mas alla)
+                        else if (mejorT > t && MediaEn(tmp, n, c, t - 0.1, t + 0.1) >= VersoYaCantaFrac * MediaEn(tmp, n, c, mejorT, mejorT + 0.2)) porque = "la voz ya canta donde esta";
                     }
                     if (porque != null) { D("verso " + v + " en " + t.ToString("0.000", CultureInfo.InvariantCulture) + ": se queda (" + porque + ")"); continue; }
                     D("verso " + v + ": de " + t.ToString("0.000", CultureInfo.InvariantCulture) + " a " + mejorT.ToString("0.000", CultureInfo.InvariantCulture));
@@ -418,6 +429,12 @@ namespace Rocola
         }
 
         // LO QUE PARECE EL PRINCIPIO DE UN VERSO en el tiempo t: la voz de los 0,2 s de despues menos la de los 0,4 s de antes (pre: las sumas de A)
+        // LA VOZ MEDIA de t0 a t1 (pre: las sumas de A)
+        private static double MediaEn(float[] pre, int n, RocolaOsVozCurva c, double t0, double t1)
+        {
+            int a = Math.Max(0, Math.Min(n, c.Cuadro(t0))), b = Math.Max(0, Math.Min(n, c.Cuadro(t1)));
+            return b > a ? (pre[b] - pre[a]) / (b - a) : 0;
+        }
         private static double LargaEn(float[] pre, int n, RocolaOsVozCurva c, double t)
         {
             int i = c.Cuadro(t), w = VentanaEntrada;
