@@ -161,9 +161,10 @@ EOF
     si "sistema: «Reiniciar» sin el sistema listo da 409 (nada se cierra)" test "$(codigo -X POST "$T/api/sistema/reiniciar?confirmo=1")" = 409; sleep 0.3
     si "sistema: «Descargar» sin haber buscado da 409" test "$(codigo -X POST "$T/api/sistema/bajar")" = 409; sleep 1.2
     si "sistema: «Buscar ahora» desde el telefono responde 200" test "$(codigo -X POST "$T/api/sistema/mirar")" = 200
-    si "sistema: encuentra el sistema 8 (fase hay_nueva) y deja bajarlo" bash -c "$(declare -f H J fase espera_fase); T='$T'; espera_fase hay_nueva && [ \"\$(H '$T/api/estado' | J 'd[\"sistema\"][\"puedeBajar\"]')\" = True ]"
+    si "sistema: encuentra el sistema 8 (fase hay_nueva) y deja bajarlo" bash -c "$(declare -f H J fase espera_fase); T='$T'; espera_fase hay_nueva && [ \"\$(H '$T/api/estado' | J 'd[\"sistema\"][\"puedeBajar\"]')\" = True ]"; echo "  (la fase tras buscar: $(fase))"
     si "sistema: «Descargar» desde el telefono responde 200" test "$(codigo -X POST "$T/api/sistema/bajar")" = 200
-    sleep 1.5; H "$T/api/estado" > "$o/e-bajando.json"
+    # (la sesion, 8-12-2026) hasta 8 s a que el guion empiece a bajar (con la maquina cargada tarda mas de 1,5 s en arrancar)
+    for _i in $(seq 1 32); do sleep 0.25; H "$T/api/estado" > "$o/e-bajando.json"; [ "$(J 'd["sistema"]["trabaja"]' < "$o/e-bajando.json")" = True ] && break; done
     tr=$(J 'd["sistema"]["trabaja"]' < "$o/e-bajando.json"); fr=$(J 'd["sistema"]["fraccion"]' < "$o/e-bajando.json")
     si "sistema: a medias dice que baja, con su avance (trabaja=$tr, fraccion=$fr), y «Reiniciar» aun da 409" bash -c "[ '$tr' = True ] && [ \$(curl -s -o /dev/null -w %{http_code} -X POST '$T/api/sistema/reiniciar?confirmo=1') = 409 ]"
     si "sistema: el sistema queda listo (fase lista) y el telefono lo sabe, con lo que dira antes de reiniciar" bash -c "$(declare -f H J fase espera_fase); T='$T'; espera_fase lista && H '$T/api/estado' > '$o/e-lista.json' && [ \"\$(J 'd[\"sistema\"][\"lista\"]' < '$o/e-lista.json')\" = True ] && J 'd[\"sistema\"][\"reiniciaTexto\"]' < '$o/e-lista.json' | grep -qF 'sistema 8'"

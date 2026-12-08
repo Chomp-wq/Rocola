@@ -25,7 +25,7 @@ bien=0; mal=0
 si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
 datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$D0"/. "$d"/; echo "$d"; }
 F3=17+114
-PF3="7.0:$F3,9.5:toca:UnicaSeccion:telefono,12:toca:UnicaListo"   # (abre Ctrl+F3 en Telefono para que salga el QR y se pueda enlazar; a los 12 s se cierra)
+PF3="7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo"   # (abre Ctrl+F3 en Telefono para que salga el QR y se pueda enlazar; a los 15 s se cierra; con la maquina cargada 12 s no daba tiempo a enlazar)
 PID=0
 # arranca NOMBRE DATOS SEGUNDOS "PULSA" [VAR=valor ...]: la rocola con la tarjeta con reloj y el puerto del telefono; se cierra sola a los SEGUNDOS
 arranca() {
@@ -99,7 +99,7 @@ fi
 # ====================================================================================================================================
 if [[ " $escenas " == *" avisos "* ]]; then
   echo "== avisos (una falla fingida de cada; la memoria por el archivo del vigilante; sin fallas, ninguno)"
-  d=$(datos avisos); arranca avisos "$d" 70 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,12:toca:UnicaListo" ROCOLA_TELEFONO_AVISO_PRUEBA=sonido,spotify,espacio,memoria,sistema,disco
+  d=$(datos avisos); arranca avisos "$d" 70 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo" ROCOLA_TELEFONO_AVISO_PRUEBA=sonido,spotify,espacio,memoria,sistema,disco
   if enlaza avisos; then
     sleep 4; estado > "$W/avisos/e1.json"
     for a in sonido spotify espacio memoria sistema disco; do
@@ -113,7 +113,7 @@ EOF"
   else echo "MAL   avisos: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin avisos
   # sin fallas fingidas: la memoria por el archivo del vigilante
-  d=$(datos avisos2); arranca avisos2 "$d" 75 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,12:toca:UnicaListo"
+  d=$(datos avisos2); arranca avisos2 "$d" 75 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo"
   if enlaza avisos2; then
     sleep 4; estado > "$W/avisos2/e0.json"
     printf 'formato=1\nsegundos_encendido=100\nmemoria_libre_mb=120\nmemoria_total_mb=2442\nrocola_xp_mb=1900\nnivel=alta\nlatido_hace_s=1\nultima=\n' > "$W/avisos2/run/rocola-vigilante.txt"
@@ -125,7 +125,7 @@ EOF"
     si "avisos: al volver a «normal» el aviso se va" bash -c "python3 -c \"import json;assert json.load(open('$W/avisos2/e2.json'))['ideas']['avisos']==[]\""
   else echo "MAL   avisos2: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin avisos2
-  d=$(datos avisos3); arranca avisos3 "$d" 45 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,12:toca:UnicaListo" ROCOLA_TELEFONO_AVISO_PRUEBA=cortes,musica
+  d=$(datos avisos3); arranca avisos3 "$d" 45 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo" ROCOLA_TELEFONO_AVISO_PRUEBA=cortes,musica
   if enlaza avisos3; then
     sleep 4; estado > "$W/avisos3/e1.json"
     for a in cortes musica; do
@@ -293,7 +293,7 @@ fi
 # ====================================================================================================================================
 if [[ " $escenas " == *" foto "* ]]; then
   echo "== foto (la pantalla: solo con alguien mirando y la rocola libre, chica, una cada 3 s)"
-  d=$(datos foto); arranca foto "$d" 100 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,12:toca:UnicaListo" ROCOLA_LIBRE_MIN=0 ROCOLA_TELEFONO_FOTO_CADA_MS=3000
+  d=$(datos foto); arranca foto "$d" 100 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo" ROCOLA_LIBRE_MIN=0 ROCOLA_TELEFONO_FOTO_CADA_MS=3000
   if enlaza foto; then
     sleep 6; estado > "$W/foto/antes.json"
     si "foto: sin nadie mirando no hay foto ni se pidio (hay=false, mira=false)" bash -c "python3 -c \"import json;p=json.load(open('$W/foto/antes.json'))['ideas']['pantalla'];assert not p['hay'] and not p['mira'] and p['libre'],p\""
@@ -313,7 +313,7 @@ if [[ " $escenas " == *" foto "* ]]; then
   else echo "MAL   foto: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin foto
   # sin estar libre (10 min sin botones, como XP): nada
-  d=$(datos foto2); arranca foto2 "$d" 45 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,12:toca:UnicaListo"
+  d=$(datos foto2); arranca foto2 "$d" 45 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo"
   if enlaza foto2; then
     sleep 4; for i in $(seq 1 14); do curl -s -o /dev/null --max-time 20 "$T/api/pantalla.jpg"; sleep 1; done
     c=$(codigo "$T/api/pantalla.jpg"); estado > "$W/foto2/e.json"
@@ -325,7 +325,7 @@ fi
 # ====================================================================================================================================
 if [[ " $escenas " == *" recorrido "* ]]; then
   echo "== recorrido (ruido por una bocina con la rocola callada y las marcas con la fecha)"
-  d=$(datos recorrido); arranca recorrido "$d" 75 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,12:toca:UnicaListo" ROCOLA_LIBRE_MIN=0
+  d=$(datos recorrido); arranca recorrido "$d" 75 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo" ROCOLA_LIBRE_MIN=0
   if enlaza recorrido; then
     sleep 4; o="$W/recorrido"
     H -X POST "$T/api/recorrido/suena?lado=izq" > "$o/r1.json"; sleep 1.5; estado > "$o/e1.json"
