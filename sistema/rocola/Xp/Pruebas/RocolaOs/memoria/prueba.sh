@@ -136,6 +136,7 @@ if [ ! -f "$T/base/listo" ]; then
   echo "   base: $(du -sh --exclude=musica "$d" | cut -f1) de datos y $(du -sh "$dk" | cut -f1) de disco"
 fi
 
+[ "${SOLO_BASE:-0}" = 1 ] && { echo "(la base esta lista en $T/base)"; exit 0; }   # (la 55, el banco: Pruebas/RocolaOs/banco/prueba.sh usa esta base y arma sus sesiones aparte)
 # ---------------------------------------------------------------- la sesion
 o="$T/sesiones/$nombre"; rm -rf "$o"; mkdir -p "$o"
 echo "== sesion $nombre: ${RX[*]}, $MIN min, nucleos $CPUS, $RES, glibc «${MALLOC:-de fabrica}», trim=$TRIM ${EXTRA:+, $EXTRA}${EXTRA_OS:+, rocola_os.txt +«$EXTRA_OS»}"
