@@ -142,9 +142,10 @@ namespace Rocola
         // ---------------------------------------------------------------- el hilo
         private static readonly Dictionary<string, Rec> recs = new Dictionary<string, Rec>(StringComparer.Ordinal);   // (solo su hilo)
         private static int renglones;
+        internal static volatile bool Leida;   // (la 55, PM) la tabla ya se leyo al arrancar (RocolaOs.LimpiezaArranque.cs)
         private static void Corre()
         {
-            Carga();
+            Carga(); Leida = true;
             int version = -1; char cadAntes = ' '; bool algo = true; int espera = EsperaSinTrabajoMs;
             List<List<Rec>> grupos = null; int archivos = 0; long ultimaPublicaMs = 0;
             while (!parar)

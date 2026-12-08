@@ -45,6 +45,7 @@ namespace Rocola
         private static bool leido;
         internal static int Mirados, ConLetra, EnElIndice, Palabras;   // (para vivo.txt y las pruebas)
         internal static volatile bool Listo;                            // el primer repaso acabo
+        internal static volatile bool Leida;                            // (la 55, PM) la tabla ya se leyo al arrancar (RocolaOs.LimpiezaArranque.cs)
         private static readonly bool SinPausa = Environment.GetEnvironmentVariable("ROCOLA_LETRAS_SIN_PAUSA") == "1";   // (pruebas)
 
         internal static Dictionary<string, string[]> Indice { get { return Volatile.Read(ref indice); } }
@@ -70,7 +71,7 @@ namespace Rocola
                 List<string> rutas;
                 lock (cerrojo) { rutas = pendiente; pendiente = null; }
                 if (rutas == null) { despierta.WaitOne(60000); continue; }
-                if (!leido) { leido = true; Lee(); }
+                if (!leido) { leido = true; Lee(); Leida = true; }
                 int nuevas = Pasa(rutas);
                 if (parar) return;
                 // (30-11-2026, rendimiento) sin nada nuevo o cambiado y con las mismas rutas que la ultima vez, el indice ya es el mismo: no se rehace
