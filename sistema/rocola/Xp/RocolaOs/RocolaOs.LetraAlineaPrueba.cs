@@ -223,7 +223,11 @@ namespace Rocola
         internal static int Corre(string[] a)
         {
             if (a.Length >= 2 && a[0] == "cancion") return Cancion(a[1], a.Length >= 3 ? double.Parse(a[2], CultureInfo.InvariantCulture) : 120, a.Length >= 4 ? double.Parse(a[3], CultureInfo.InvariantCulture) : 8);
-            if (a.Length >= 3 && a[0] == "mp3") return Mp3(a[1], a[2]);
+            if (a.Length >= 3 && a[0] == "mp3")
+            {
+                if (Environment.GetEnvironmentVariable("ROCOLA_ALINEA_DEPURA") == "1") RocolaOsAlineaCalcula.Depura = s => Console.WriteLine("      · " + s);
+                return Mp3(a[1], a[2]);
+            }
             if (a.Length >= 1 && a[0] == "barrido") return Barrido(a.Length >= 2 ? int.Parse(a[1], CultureInfo.InvariantCulture) : 12, a.Length >= 3 ? int.Parse(a[2], CultureInfo.InvariantCulture) : 0);
             Console.WriteLine("LA LETRA ALINEADA CON LA VOZ (sin IA): canciones inventadas, voz de vocales al centro, instrumentos a los lados y al centro");
             // LA CANCION CON VOZ: su curva, una vez
@@ -517,7 +521,7 @@ namespace Rocola
             Wav(can, Path.Combine(carpeta, "cancion.wav"));
             Wav(new RocolaOsCancionFalsa(7, false, true, false, false, segundos, intro), Path.Combine(carpeta, "sin-voz.wav"));
             File.WriteAllText(Path.Combine(carpeta, "verdad.lrc"), RocolaOsCancionFalsa.Lrc(can.Letra(0)));
-            File.WriteAllText(Path.Combine(carpeta, "otra-version.lrc"), RocolaOsCancionFalsa.Lrc(can.Letra(1.8, new Dictionary<int, double> { { 2, 0.4 }, { 5, -0.4 } })));
+            File.WriteAllText(Path.Combine(carpeta, "otra-version.lrc"), RocolaOsCancionFalsa.Lrc(can.Letra(1.8, new Dictionary<int, double> { { 2, 0.4 }, { 6, -0.4 } })));
             StringBuilder sb = new StringBuilder();
             for (int v = 0; v < can.Versos.Count; v++)
             {
