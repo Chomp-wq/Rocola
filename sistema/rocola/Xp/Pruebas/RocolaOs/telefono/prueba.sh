@@ -6,6 +6,7 @@
 #   escenas: orden (la orden --prueba-telefono y el QR leido con OpenCV si esta)
 #            web (enlazar, pagina, estado, interruptor, volumen, modo noche, zip, llaves en disco)
 #            seguridad (sin llave, llave mala, provisional inventada, 10 fallos y el cierre de la puerta, la ruta no se apunta)
+#            ajustes (la 55, TA: el JSON de los ajustes de Ctrl+F3 en el telefono: recorre todas las secciones y cambia un mando de cada clase, ajustes.py)
 #            foto (la 53, Q6: la foto del estado solo se arma cada segundo si alguien la mira)
 #            caps (capturas de la seccion)
 #   W, DATOS0, CAPTURAS (donde se copian las capturas), PUERTO
@@ -13,7 +14,7 @@ export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_A
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
 set -u
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-orden web seguridad sistema foto caps}"
+escenas="${*:-orden web seguridad sistema ajustes foto caps}"
 W=${W:-/root/rocola-trabajo/obra49-TE/w/telefono}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -175,6 +176,59 @@ EOF
   si "sistema: deja /run/rocola-reinicia-equipo-ya con el motivo (desde el telefono)" bash -c "grep -qF 'desde el teléfono' '$o/run/rocola-reinicia-equipo-ya'"
   si "sistema: la bitacora apunta lo que pidio el telefono por su nombre y el reinicio del equipo" bash -c "grep -qF '«Telefono del dueno»: buscar un sistema nuevo ahora' '$d/rocola_os_bitacora.txt' && grep -qF '«Telefono del dueno»: bajar el sistema nuevo ahora' '$d/rocola_os_bitacora.txt' && grep -qF 'pide reiniciar ahora para instalar el sistema 8' '$d/rocola_os_bitacora.txt' && grep -qF 'REINICIO DEL EQUIPO para instalar el sistema nuevo' '$d/rocola_os_bitacora.txt'"
   si "sistema: se cierra por la via que CONSERVA creditos, cola y lo que suena (TaskManagerClosing), nunca la del boton de poder (WindowsShutDown)" bash -c "grep -qF 'cierre (TaskManagerClosing)' '$d/rocola_os_bitacora.txt' && ! grep -q WindowsShutDown '$d/rocola_os_bitacora.txt' '$o/salida.txt'"
+fi
+
+# ====================================================================================================================================
+# (la 55, encargo TA) LOS AJUSTES DE CTRL+F3 EN EL TELEFONO: ajustes.py (el telefono es Python con urllib) recorre el JSON de todas las secciones, pestanas y hojas y cambia
+# un interruptor, un deslizador, una eleccion y el ecualizador, comprobando rocola_os.txt y rocola_config.txt. La ventana de Ctrl+F3 NO se abre en la rocola.
+if [[ " $escenas " == *" ajustes "* ]]; then
+  echo "== ajustes (la 55: todo Ctrl+F3 en el telefono, armado de las mismas declaraciones)"
+  d=$(datos ajustes); AS="$W/asound"; SISA="$W/ajustes-sis"; mkdir -p "$AS/card0/pcm3p" "$AS/card1/pcm0p" "$AS/card1/pcm1p" "$AS/card1/pcm0c" "$SISA"
+  # (el /proc/asound del A4, simulado, como en la bateria salida-audio: una HDMI y una placa con la analogica y la digital)
+  printf ' 0 [HDMI           ]: HDA-Intel - HDA ATI HDMI\n                      HDA ATI HDMI at 0xf0144000 irq 33\n 1 [Generic        ]: HDA-Intel - HD-Audio Generic\n                      HD-Audio Generic at 0xf0140000 irq 34\n' > "$AS/cards"
+  echo HDMI > "$AS/card0/id"; printf 'Codec: ATI R6xx HDMI\nAddress: 0\n' > "$AS/card0/codec#0"; printf 'monitor_present\t\t1\n' > "$AS/card0/eld#0.0"
+  printf 'card: 0\ndevice: 3\nsubdevice: 0\nstream: PLAYBACK\nid: HDMI 0\nname: HDMI 0\n' > "$AS/card0/pcm3p/info"
+  echo Generic > "$AS/card1/id"; printf 'Codec: Realtek ALC892\nAddress: 0\n' > "$AS/card1/codec#0"
+  printf 'card: 1\ndevice: 0\nsubdevice: 0\nstream: PLAYBACK\nid: ALC892 Analog\nname: ALC892 Analog\n' > "$AS/card1/pcm0p/info"
+  printf 'card: 1\ndevice: 1\nsubdevice: 0\nstream: PLAYBACK\nid: ALC892 Digital\nname: ALC892 Digital\n' > "$AS/card1/pcm1p/info"
+  printf 'card: 1\ndevice: 0\nstream: CAPTURE\nname: ALC892 Analog\n' > "$AS/card1/pcm0c/info"
+  ajv=("ROCOLA_PULSA=7.0:$F3,9.5:toca:UnicaSeccion:telefono,22.0:toca:UnicaListo" "ROCOLA_ASOUND=$AS" "ROCOLA_TARJETA_TXT=$SISA/rocola_tarjeta.txt")
+  ajv2=("ROCOLA_PULSA=" "ROCOLA_ASOUND=$AS" "ROCOLA_TARJETA_TXT=$SISA/rocola_tarjeta.txt")
+  fase() {   # fase NOMBRE_DE_LA_RONDA FASE_DE_PYTHON  (la rocola de la ronda ya esta arrancada)
+    python3 -I "$(dirname "$0")/ajustes.py" "$B/t/$K" "$d" "$2" > "$W/ajustes/$1.txt" 2>&1
+    while IFS= read -r l; do
+      case "$l" in OK\ *) si "ajustes: ${l#OK }" true;; NO\ *) si "ajustes: ${l#NO }" false;; *) echo "  $l";; esac
+    done < "$W/ajustes/$1.txt"
+  }
+  espera_sale() { local i; for i in $(seq 1 100); do kill -0 $PID 2>/dev/null || return 0; sleep 0.3; done; return 1; }
+  arranca ajustes "$d" 150 "${ajv[@]}"
+  if espera_puerto && espera_prov ajustes; then
+    B=http://127.0.0.1:$PUERTO; P=$(cat "$W/ajustes/prov.txt"); o=$W/ajustes
+    H -X POST "$B/e/$P/enlaza?nombre=Telefono%20de%20ajustes" > "$o/enlaza.json"; K=$(J 'd.get("llave","")' < "$o/enlaza.json")
+    fase base base
+    fase texto texto
+    si "ajustes: la bitacora apunta lo que cambio el telefono por su nombre y sin la llave" bash -c "grep -q 'Telefono de ajustes.*ajuste Sonido' '$d/rocola_os_bitacora.txt' && ! grep -qF '$K' '$d/rocola_os_bitacora.txt'"
+    # cambiar la salida de sonido: pregunta en el telefono, se reabre (la rocola de prueba sale con SIGUSR1) y al volver la pregunta «¿Se oye bien?» sale en el telefono
+    fase cambia cambia
+    si "ajustes: la rocola se reabre sola al confirmar el cambio de salida (sale por SIGUSR1)" espera_sale
+    wait $PID 2>/dev/null
+    arranca ajustes2 "$d" 60 "${ajv2[@]}"
+    if espera_puerto; then
+      fase salida-si salida-si
+      si "ajustes: confirmado «Sí», la prueba se borra (queda la salida nueva)" bash -c "[ ! -e '$d/rocola_salida_prueba.txt' ]"
+      # otra vez, y esta NO se confirma: vuelve sola a la de antes y reabre
+      fase cambia2 cambia
+      espera_sale; wait $PID 2>/dev/null
+      arranca ajustes3 "$d" 90 "${ajv2[@]}"
+      if espera_puerto; then
+        fase salida-nada salida-nada
+        espera_sale
+        si "ajustes: sin confirmar, la rocola VUELVE SOLA a la salida de antes (sin prueba y reabierta)" bash -c "[ ! -e '$d/rocola_salida_prueba.txt' ] && grep -q 'sin confirmar .* (desde el telefono): vuelve a' '$d/rocola_os_bitacora.txt'"
+      else echo "MAL   ajustes: la rocola no volvio (3)"; mal=$((mal + 1)); fi
+    else echo "MAL   ajustes: la rocola no volvio (2)"; mal=$((mal + 1)); fi
+  else echo "MAL   ajustes: la rocola no abrio el puerto o no dio la provisional"; mal=$((mal + 1)); fi
+  kill $PID 2>/dev/null; wait $PID 2>/dev/null
+  si "ajustes: sin FALLO en la bitacora de Rocola OS" bash -c "! grep -q FALLO '$d/rocola_os_bitacora.txt'"
 fi
 
 # ====================================================================================================================================

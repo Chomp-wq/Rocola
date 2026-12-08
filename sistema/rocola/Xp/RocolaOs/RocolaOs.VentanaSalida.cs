@@ -20,6 +20,7 @@ namespace Rocola
             if (Environment.TickCount64 - RocolaOs.SalidaArrancoMs < RocolaOs.SalidaPreguntaTrasMs) return;
             RocolaOs.PruebaSalida p = RocolaOs.LeePruebaSalida();
             if (p == null) { rocolaOsSalidaPreguntada = true; return; }
+            if (!string.IsNullOrEmpty(p.Telefono)) { rocolaOsSalidaPreguntada = true; TelSalidaInicia(p); return; }   // (la 55) la pidio un telefono: la pregunta sale en el telefono
             if (Hoja.Abiertas.Length > 0 || ajustesAbiertos) return;   // (otra hoja abierta: en el siguiente latido)
             rocolaOsSalidaPreguntando = true;
             // (fuera del latido: una hoja modal dentro del latido lo dejaria parado 15 s para todas las funciones)

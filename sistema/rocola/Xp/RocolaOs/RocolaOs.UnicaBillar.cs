@@ -62,7 +62,7 @@ namespace Rocola
                     UnicaFilas.Botones(UnicaFilas.Boton("Corregir las bocinas con el celular…", () => u.Abre("bocinas"))),   // (D)
                     UnicaFilas.Texto(() => "El ecualizador guarda una memoria aparte para el billar (Sonido › Ecualizador).")),
                 UnicaTarjeta.Nueva("LA CURVA DEL BILLAR", cCurva, 1,
-                    UnicaFilas.Pieza(150, ancho =>
+                    UnicaFilas.Marca(UnicaFilas.Pieza(150, ancho =>
                     {
                         CurvaEqView cv = new CurvaEqView(); cv.Font = u.FDes; cv.Acento = cCurva; cv.Name = "UnicaCurvaBillar";
                         Action refresca = delegate
@@ -79,6 +79,13 @@ namespace Rocola
                             ultimaClave = suma; cv.Pon(fijo, dueno, suma);
                         };
                         return new UnicaPiezaViva { Pieza = cv, Refresca = refresca };
+                    }), null, () =>
+                    {
+                        RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes();
+                        double[] hz = EqCurvaHz, fijo = new double[hz.Length], suma = new double[hz.Length], dueno = null;
+                        try { dueno = f.EqDuenoRespuesta(true, hz); } catch { }
+                        for (int i = 0; i < hz.Length; i++) { fijo[i] = RocolaOsBillar2Curva.TotalDb(hz[i], p, false); suma[i] = fijo[i] + (dueno != null ? dueno[i] : 0.0); }
+                        return new[] { hz, fijo, dueno, suma };
                     }),
                     UnicaFilas.Deslizador("Quitar el grave hondo desde", null, (int)RocolaOsBillar2Curva.PasoAltoMin, (int)RocolaOsBillar2Curva.PasoAltoMax,
                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().PasoAltoHz / 5.0) * 5, v => UnicaBillarPon(RocolaOsBillar2.KPasoAlto, v.ToString(CultureInfo.InvariantCulture)),
