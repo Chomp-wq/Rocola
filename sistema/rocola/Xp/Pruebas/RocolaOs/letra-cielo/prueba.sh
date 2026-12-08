@@ -7,6 +7,7 @@
 #   BASE:     el programa de antes de la letra (JIT; de fabrica /root/rocola-trabajo/fase11/letra-cielo/base) para «apagado»
 #   W:        la carpeta de trabajo (de fabrica /root/rocola-trabajo/fase11/letra-cielo/prueba; se rehace); CAPTURAS (de fabrica $W/capturas)
 #   PY:       donde esta brotli (pip install --target PY brotli)
+#   OS_MAS:   renglones de mas para el rocola_os.txt de cada escena, separados por espacios (la 55: «letra_alinea=0», la letra alineada apagada)
 # escenas (de fabrica todas): ganchos modelo apagado columna palabras rotulo mp3 nada cielo reloj
 #   ganchos  ganchos.py TODO BIEN y los dos ganchos (g380, g381) en el manifiesto
 #   modelo   `rocola-xp --prueba-letra-cielo-modelo`: las cuentas puras (los versos y los tramos sin voz, el alfa, el desenfoque y el tamano segun la distancia,
@@ -57,6 +58,7 @@ datos() {   # NOMBRE [lineas de rocola_os.txt...]
   python3 "$LET/hazmp3.py" "$m/02 Luna de Papel.mp3" 100 "Luna de Papel" "Los Probados" "Disco Letras" "primer renglon inventado de la luna\nsegundo renglon inventado de papel\ntercer renglon inventado que sigue\ncuarto renglon inventado del medio\nquinto renglon inventado un poco mas largo que los demas\nsexto renglon inventado de la tarde\nseptimo renglon inventado para repartir\noctavo renglon inventado casi al final\nnoveno renglon inventado de cierre\ndecimo renglon inventado y ultimo" >/dev/null
   python3 "$LET/hazmp3.py" "$m/03 Viento Quieto.mp3" 100 "Viento Quieto" "Los Probados" "Disco Letras" - >/dev/null
   : > "$d/rocola_os.txt"; echo aurora_suave=0 >> "$d/rocola_os.txt"; echo aurora_dia=0 >> "$d/rocola_os.txt"; for l in "$@"; do echo "$l" >> "$d/rocola_os.txt"; done
+  for l in ${OS_MAS:-}; do echo "$l" >> "$d/rocola_os.txt"; done   # (la 55: OS_MAS="letra_alinea=0", para comparar con un programa de antes de la letra alineada)
   echo "$d"
 }
 # LA ROCOLA: abre NOMBRE DATOS "PULSA" SEGUNDOS [VAR=valor...]: fuera de pantalla; a los SEGUNDOS, SIGTERM

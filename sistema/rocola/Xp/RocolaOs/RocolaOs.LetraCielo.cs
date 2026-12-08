@@ -422,6 +422,7 @@ namespace Rocola
             Form1 r = RocolaOs.LaRocola;
             RocolaOsLetra l = RocolaOsLetraSuena.Actual;
             double ms = AhoraMs();
+            if (RocolaOsLetraAlinea.Reloj) RocolaOsLetraAlinea.Cuadro(ms);   // (la 55, pruebas: ROCOLA_LETRA_ALINEA_RELOJ)
             double dt = letraClock < 0 ? 0 : Math.Max(0, Math.Min(0.25, (ms - letraClock) / 1000.0)); letraClock = ms;
             string ruta = r != null ? r.RocolaOsLetraRuta() : null;
             if (r == null || l == null || l.Versos.Length == 0 || ruta == null || l.Ruta != ruta || idleBlend <= 0.001f)

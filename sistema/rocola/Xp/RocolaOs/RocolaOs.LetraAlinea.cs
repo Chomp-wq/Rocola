@@ -55,7 +55,7 @@ namespace Rocola
             internal string Ruta, Mp3;
             internal RocolaOsLetra Letra;              // la de lo que suena (null en la siguiente: se pide aqui)
             internal RocolaOsLetraSuena.Pedido Pedido; // (la siguiente: lo que se le pregunta a LRCLIB)
-            internal bool Siguiente;
+            internal bool Siguiente, Sust;
         }
         // LO MEDIDO DE UNA CANCION (con una letra: su huella): el renglon de la tabla y, ya armada, la letra alineada de la ultima letra que se uso
         private sealed class Hecha
@@ -84,6 +84,25 @@ namespace Rocola
         private static string pedidaRuta; private static bool pedidaSust, pedidaIntentada; private static RocolaOsLetra pedidaLetra;
         private static long medidas, seguras, deTabla;
         internal static long Medidas { get { return Interlocked.Read(ref medidas); } }
+        internal static bool Midiendo { get { return midiendo != null; } }
+
+        // ---------------------------------------------------------------- (pruebas) la demora y el reloj de los cuadros
+        // ROCOLA_LETRA_ALINEA_DEMORA_S: el hilo espera esos segundos antes de medir (para medir con el reposo ya a la vista).
+        // ROCOLA_LETRA_ALINEA_RELOJ=archivo: cada cuadro del cielo, un renglon «ms intervalo midiendo» (lo que tardo la pantalla desde el cuadro de
+        // antes, midiendo o no), anadido al archivo cada 5 s. Sin las variables no hacen nada.
+        private static readonly double DemoraS = DemoraDe(Environment.GetEnvironmentVariable("ROCOLA_LETRA_ALINEA_DEMORA_S"));
+        private static double DemoraDe(string e) { double s; return double.TryParse(e, NumberStyles.Float, CultureInfo.InvariantCulture, out s) && s > 0 ? s : 0; }
+        private static readonly string relojArchivo = Environment.GetEnvironmentVariable("ROCOLA_LETRA_ALINEA_RELOJ");
+        internal static readonly bool Reloj = !string.IsNullOrEmpty(relojArchivo);
+        private static StringBuilder relojSb; private static double relojAntes = -1, relojEscrito = -1;
+        internal static void Cuadro(double ms)   // (la pantalla, con Reloj)
+        {
+            if (relojSb == null) relojSb = new StringBuilder(1 << 16);
+            if (relojAntes >= 0) relojSb.Append(ms.ToString("0.0", CultureInfo.InvariantCulture)).Append(' ').Append((ms - relojAntes).ToString("0.00", CultureInfo.InvariantCulture)).Append(Midiendo ? " 1\n" : " 0\n");
+            relojAntes = ms;
+            if (relojEscrito < 0) relojEscrito = ms;
+            if (ms - relojEscrito >= 5000) { relojEscrito = ms; try { File.AppendAllText(relojArchivo, relojSb.ToString()); } catch { } relojSb.Clear(); }
+        }
 
         // ---------------------------------------------------------------- desde RocolaOs.LetraSuena.cs
         // LA LETRA DE MEMORIA: la alineada de esta letra si ya se tiene (sin leer nada), o la misma
@@ -102,7 +121,7 @@ namespace Rocola
         {
             lock (cerrojo) { pedidaRuta = p != null ? p.Ruta : null; pedidaSust = p != null && p.Sustituida; pedidaLetra = l; pedidaIntentada = false; }
             if (l == null || p == null || !Va) return l;
-            return Intenta(l);
+            return Intenta(l, false);
         }
         // EL LATIDO (la pantalla, 1 s): apagado, la letra de LRCLIB; si el interruptor se encendio con la cancion ya sonando, se pide su alineacion
         internal static RocolaOsLetra Revisa(RocolaOsLetra l)
@@ -111,24 +130,33 @@ namespace Rocola
             if (!Va) return l.Original ?? l;
             if (l.Original != null) return l;
             lock (cerrojo) { if (pedidaIntentada || !ReferenceEquals(pedidaLetra, l)) return l; }
-            return Intenta(l);
+            return Intenta(l, true);
         }
-        // la alineada si ya se sabe (memoria o tabla); si no, se encarga medirla
-        private static RocolaOsLetra Intenta(RocolaOsLetra l)
+        // la alineada si ya se sabe (memoria o tabla); si no, se encarga medirla. Desde la pantalla (enPantalla) no se mira el disco: lo de la tabla
+        // lo busca el hilo y lo pone al momento
+        private static RocolaOsLetra Intenta(RocolaOsLetra l, bool enPantalla)
         {
             string r; bool sust;
             lock (cerrojo) { pedidaIntentada = true; r = pedidaRuta; sust = pedidaSust; }
             rutaAhora = l.Ruta;
-            if (r != l.Ruta || !Sirve(l, l.Ruta, sust)) return l;
+            if (r != l.Ruta) return l;
             RocolaOsLetra m = EnMemoria(l);
             if (!ReferenceEquals(m, l)) return m;
+            if (enPantalla)
+            {
+                lock (cerrojo) ahora = new Trabajo { Ruta = l.Ruta, Mp3 = l.Ruta, Letra = l, Sust = sust };
+                Arranca();
+                despierta.Set();
+                return l;
+            }
+            if (!Sirve(l, l.Ruta, sust)) return l;
             ulong huella = RocolaOsAlineaCalcula.Huella(l);
             lock (cerrojo)
             {
                 Hecha h = Busca(l.Ruta, huella);
                 if (h != null) { if (h.Segura) Interlocked.Increment(ref deTabla); return h.De(l) ?? l; }
                 if (midiendo == l.Ruta) return l;   // (se esta midiendo como la siguiente: al acabar se pone)
-                ahora = new Trabajo { Ruta = l.Ruta, Mp3 = l.Ruta, Letra = l };
+                ahora = new Trabajo { Ruta = l.Ruta, Mp3 = l.Ruta, Letra = l, Sust = sust };
             }
             Arranca();
             despierta.Set();
@@ -240,6 +268,7 @@ namespace Rocola
                 l = RocolaOsLetraSuena.BuscaAdelantada(t.Pedido);
                 if (l == null || !Sirve(l, t.Ruta, false)) return;
             }
+            else if (!Sirve(l, t.Ruta, t.Sust)) return;
             ulong huella = RocolaOsAlineaCalcula.Huella(l);
             string clave = ClaveDe(t.Ruta, huella);
             if (clave == null) return;
@@ -247,6 +276,12 @@ namespace Rocola
             lock (cerrojo) h = Busca(t.Ruta, huella);
             if (h != null) { if (h.Segura) Interlocked.Increment(ref deTabla); Publica(t.Ruta, huella, h); return; }
             if (!Sigue(t.Ruta)) return;
+            if (DemoraS > 0)
+            {   // (pruebas)
+                long fin = Environment.TickCount64 + (long)(DemoraS * 1000);
+                while (Environment.TickCount64 < fin) { if (!Sigue(t.Ruta)) return; Thread.Sleep(100); }
+                t0 = Stopwatch.GetTimestamp();
+            }
             midiendo = t.Ruta;
             // MEDIR
             long antesMem = GC.GetAllocatedBytesForCurrentThread();

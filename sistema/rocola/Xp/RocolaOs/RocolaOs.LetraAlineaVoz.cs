@@ -5,32 +5,41 @@
 //
 // 1. LA CURVA DE «HAY VOZ» (RocolaOsVozCurva), por trozos de lo que da el descompresor (estereo entrelazado, coma flotante):
 //    - cada canal pasa por un paso bajo de Butterworth de 4.o orden (dos biquads) a 0,345 de la tasa diezmada y se diezma a unos 11 kHz (44,1 kHz
-//      entre 4): la voz que importa va de 250 Hz a 3,5 kHz y asi la FFT es de 256 puntos (23 ms) en vez de 1024;
+//      entre 4): asi la FFT es de 256 puntos (23 ms) en vez de 1024;
 //    - cada ~10 ms (unos 100 cuadros por segundo) una FFT compleja de los dos canales a la vez (izquierda en la parte real, derecha en la
-//      imaginaria) con ventana de Hann; de ahi cada canal y, en cada casilla de 250 Hz a 3,5 kHz, LO DEL CENTRO: c = (|L| + |R| - |L - R|) / 2
-//      (lo que tienen en comun los dos canales: una fuente al centro da |L|; una del todo a un lado, 0; asi lo de los lados se resta);
-//    - E[t]: la energia del centro en esa banda, en dB, pesada por lo armonica que es (1 - la planitud del espectro: la voz es armonica, el
-//      redoble y el ruido no) -> la VOZ; F[t]: el flujo positivo del logaritmo de lo del centro (donde algo EMPIEZA).
-//    Memoria: dos arreglos de float por cuadro (de ArrayPool: 24 000 cuadros en una cancion de 4 min = 192 KB, los mismos arreglos para todas)
-//    y unos pocos de 256; nada que crezca con la cancion mas alla de eso. Lo leido del archivo va por trozos (no se copia entero a memoria).
+//      imaginaria) con ventana de Hann; de ahi cada canal y, en cada casilla de 500 Hz a 3,5 kHz, LO DEL CENTRO: c = (|L| + |R| - |L - R|) / 2
+//      (lo que tienen en comun los dos canales: una fuente al centro da |L|; una del todo a un lado, 0; asi lo de los lados se resta). Desde
+//      500 Hz y no desde 200: debajo viven el bajo y sus armonicos, que tambien van al centro;
+//    - E[t]: la energia del centro en esa banda, en dB; H[t]: LO ESTABLE que es (la correlacion del espectro del centro, en logaritmo, con el de
+//      hace 20 ms: una vocal sostiene sus armonicos y da cerca de 1; el redoble, los platillos y el ruido cambian al azar y dan cerca de 0).
+//    Memoria: dos arreglos de float por cuadro (de ArrayPool: 24 000 cuadros en una cancion de 4 min, 256 KB los dos) y unos pocos de 256;
+//    nada mas crece con la cancion. Lo leido del archivo va por trozos (no se copia entero a memoria).
 //
-// 2. LA ALINEACION (RocolaOsAlineaCalcula.Alinea) de una letra SINCRONIZADA (tiempo de cada renglon):
-//    a. A[t]: la voz normalizada (0 a 1: del percentil 20 al 97 de E) y suavizada en 50 ms; si de lo mas bajo a lo mas alto hay menos de 8 dB,
-//       no hay voz que se distinga: SIN CAMBIOS.
+// 2. LA ALINEACION (RocolaOsAlineaCalcula.Alinea) de una letra SINCRONIZADA (tiempo de cada renglon), con 4 versos o mas:
+//    a. LA VOZ: E con lo inestable bajado (hasta 17 dB: 10 log10 de (H - 0,25) / 0,45 entre 0,02 y 1, lo estable de ese cuadro o de los dos de
+//       despues, para no retrasar el principio de una silaba); A[t], la voz normalizada (0 a 1: del percentil 20 al 97, sin contar el silencio
+//       digital) y suavizada en 50 ms. Si de lo bajo a lo alto hay menos de 8 dB, no hay voz que se distinga: SIN CAMBIOS.
 //    b. LAS ENTRADAS DE LA VOZ: donde lo de los 0,2 s de despues menos lo de los 0,2 s de antes es un maximo, de 0,2 o mas, con voz despues
-//       (A media de 0,4 o mas).
-//    c. EL DESFASE GLOBAL (la letra de otra version): la correlacion de la letra como «canta / no canta» (cada verso de su tiempo a donde acaba,
-//       RocolaOsLetraPalabras.FinVerso) con A, a 20 cuadros por segundo, de -30 a +30 s; despues, fino: la mediana de lo que separa cada verso de
-//       la entrada de la voz mas cercana (a 0,5 s o menos de donde lo deja el grueso).
-//    d. SEGURO O NO: hace falta que 3 versos o mas, y al menos el 35 % de los que tienen texto, caigan a 0,15 s o menos de su entrada con ese
-//       desfase; que lo tipico que se separan (la mediana de las diferencias) sea de 0,10 s o menos; que de los que tienen una entrada cerca el
-//       60 % o mas cuadre asi; que la primera mitad de la cancion y la segunda digan lo mismo (a 0,15 s: otro tempo, una version en vivo o
-//       una letra de otra cancion no lo cumplen) y que el fino no se aleje mas de 0,5 s del grueso. SI NO, LA LETRA SE QUEDA COMO VIENE.
-//    e. CADA VERSO a la entrada de la voz que le toca, solo dentro de +-0,7 s de su tiempo ya corregido y solo si en esa ventana no hay otra
-//       entrada casi igual de fuerte (las dos de 0,75 o mas de la mejor y a mas de 0,2 s); nunca se cruza con sus vecinos.
-//    f. CADA PALABRA a su silaba: los nucleos de la voz dentro del verso (maximos de E separados 80 ms o mas y con 3 dB de valle entre dos);
-//       SOLO si salen tantos como silabas tiene el texto (RocolaOsLetraPalabras.Silabas); si no, el reparto por silabas de hoy (con el tiempo
-//       del verso ya corregido). Si la letra trae el tiempo de cada palabra (LRCLIB con hasWordSync), esas se mueven con su verso y nada mas.
+//       (A media de 0,4 o mas), afinadas a donde la energia llega a la mitad de su subida. LAS DE VERSO: las que vienen tras callar (lo de los
+//       0,2 s de despues menos lo de los 0,4 s de antes, de 0,35 o mas: una palabra a media frase no cuenta).
+//    c. EL DESFASE GLOBAL (la letra de otra version), de -30 a +30 s cada 10 ms: cuantos versos caen a 80 ms o menos de una entrada de verso. Con
+//       la letra de ESTA cancion sale UN pico alto; con la de otra, otro tempo o sin voz, lo que cae por azar, parecido en todos los desfases.
+//       Si a 80 ms no hay pico, se prueba a 250 ms (una letra hecha con prisa). Despues, fino: la mediana de lo que separa cada verso de la
+//       entrada de verso mas cercana (a 0,5 s o menos del pico).
+//    d. SEGURO O NO (todo hace falta; si no, LA LETRA SE QUEDA COMO VIENE): en el pico, 4 versos o mas y el 35 % o mas de los que tienen texto;
+//       el pico 1,6 veces o mas lo mas alto a mas de 1 s de el, y 6 desviaciones o mas sobre la media de todos los desfases; el fino de acuerdo
+//       con el pico; 3 versos o mas (y el 35 %) cuadrando a 0,3 s o menos, lo tipico que se separan de 0,15 s o menos y el 60 % o mas de los que
+//       tienen una entrada cerca; la deriva de principio a fin (Theil-Sen) de 0,3 s o menos y las dos mitades de la letra de acuerdo a 0,2 s
+//       (otro tempo, una version en vivo o la letra de otra cancion no lo cumplen).
+//    e. CADA VERSO, solo si la voz es CLARA (lo fuerte de las entradas de los versos 1,3 veces o mas lo de las entradas de verso que no son de
+//       ningun verso, su percentil 75: con la voz baja en la mezcla o todo al centro, el desfase global si vale pero mover un verso suelto seria
+//       adivinar) y solo un verso CLARAMENTE FUERA DE SITIO (con el desfase global no hay una entrada de la voz a 60 ms ni ahi parece empezar
+//       nada): a la entrada de verso mas fuerte en +-0,7 s, si es tan fuerte como las de los versos que ya cuadraron (0,8 de su mediana), si las
+//       demas de la ventana no llegan a 0,6 de ella, si no se cruza con sus vecinos (0,2 s) y si ahi parece empezar algo mucho mejor (0,3 mas).
+//    f. CADA PALABRA a su silaba: los nucleos de la voz dentro del verso (maximos de la voz separados 80 ms o mas y con 3 dB de valle entre dos,
+//       a no mas de 10 dB del mas fuerte); SOLO si salen tantos como silabas tiene el texto (RocolaOsLetraPalabras.Silabas); si no, el reparto
+//       por silabas de hoy (con el tiempo del verso ya corregido). Si la letra trae el tiempo de cada palabra (LRCLIB con hasWordSync), esas se
+//       mueven con su verso y nada mas.
 using System;
 using System.Buffers;
 using System.Collections.Generic;
@@ -54,7 +63,7 @@ namespace Rocola
         private readonly int maxCuadros;
 
         internal int N { get { return cuadros; } }
-        internal float[] E { get { return e; } }              // dB: la energia del centro de 250 Hz a 3,5 kHz
+        internal float[] E { get { return e; } }              // dB: la energia del centro de 500 Hz a 3,5 kHz
         internal float[] H { get { return f; } }              // 0 a 1: lo estable que es (la voz cerca de 1; el redoble y el ruido cerca de 0)
         internal double Periodo { get { return (double)hop / tasaD; } }   // s por cuadro
         internal double T0 { get { return nfft * 0.5 / tasaD; } }        // el tiempo (s) del centro del primer cuadro

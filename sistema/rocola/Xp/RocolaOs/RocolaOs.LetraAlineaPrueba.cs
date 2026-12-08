@@ -2,9 +2,9 @@
 // mismo (sin IA y sin voces de verdad): una «voz» de vocales con sus formantes AL CENTRO (silabas de 0,16 a 0,30 s con una consonante de ruido
 // delante), una guitarra del todo a la izquierda, unos acordes del todo a la derecha y, al centro, bajo, bombo, redoble y platillos.
 //   rocola-xp --prueba-letra-alinea                         las comprobaciones (N bien y M mal; sale con 0 si no hay mal)
-//   rocola-xp --prueba-letra-alinea cancion CARPETA [SEG]   escribe la cancion inventada (cancion.wav), la misma sin voz (sin-voz.wav), su letra
+//   rocola-xp --prueba-letra-alinea cancion CARPETA [SEG [INTRO]]  escribe la cancion inventada (cancion.wav), la misma sin voz (sin-voz.wav), su letra
 //                                                           de verdad (verdad.lrc) y la de «otra version» (otra-version.lrc: 1,8 s tarde y dos
-//                                                           versos movidos 0,4 s), para el video y las capturas; SEG: lo que dura (de fabrica ~2 min)
+//                                                           versos movidos 0,4 s), para el video y las capturas; SEG: lo que dura (de fabrica ~2 min); INTRO: cuando entra el primer verso (8 s)
 //   rocola-xp --prueba-letra-alinea mp3 ARCHIVO.mp3 LETRA.lrc   mide un MP3 como el hilo (decodificado como suena) y dice lo que haria con esa letra,
 //                                                           lo que tardo y lo que pidio de memoria
 using System;
@@ -222,7 +222,7 @@ namespace Rocola
 
         internal static int Corre(string[] a)
         {
-            if (a.Length >= 2 && a[0] == "cancion") return Cancion(a[1], a.Length >= 3 ? double.Parse(a[2], CultureInfo.InvariantCulture) : 120);
+            if (a.Length >= 2 && a[0] == "cancion") return Cancion(a[1], a.Length >= 3 ? double.Parse(a[2], CultureInfo.InvariantCulture) : 120, a.Length >= 4 ? double.Parse(a[3], CultureInfo.InvariantCulture) : 8);
             if (a.Length >= 3 && a[0] == "mp3") return Mp3(a[1], a[2]);
             if (a.Length >= 1 && a[0] == "barrido") return Barrido(a.Length >= 2 ? int.Parse(a[1], CultureInfo.InvariantCulture) : 12, a.Length >= 3 ? int.Parse(a[2], CultureInfo.InvariantCulture) : 0);
             Console.WriteLine("LA LETRA ALINEADA CON LA VOZ (sin IA): canciones inventadas, voz de vocales al centro, instrumentos a los lados y al centro");
@@ -510,12 +510,12 @@ namespace Rocola
         }
 
         // ---------- la cancion para el video y las capturas ----------
-        private static int Cancion(string carpeta, double segundos)
+        private static int Cancion(string carpeta, double segundos, double intro)
         {
             Directory.CreateDirectory(carpeta);
-            RocolaOsCancionFalsa can = new RocolaOsCancionFalsa(7, true, true, false, false, segundos);
+            RocolaOsCancionFalsa can = new RocolaOsCancionFalsa(7, true, true, false, false, segundos, intro);
             Wav(can, Path.Combine(carpeta, "cancion.wav"));
-            Wav(new RocolaOsCancionFalsa(7, false, true, false, false, segundos), Path.Combine(carpeta, "sin-voz.wav"));
+            Wav(new RocolaOsCancionFalsa(7, false, true, false, false, segundos, intro), Path.Combine(carpeta, "sin-voz.wav"));
             File.WriteAllText(Path.Combine(carpeta, "verdad.lrc"), RocolaOsCancionFalsa.Lrc(can.Letra(0)));
             File.WriteAllText(Path.Combine(carpeta, "otra-version.lrc"), RocolaOsCancionFalsa.Lrc(can.Letra(1.8, new Dictionary<int, double> { { 2, 0.4 }, { 5, -0.4 } })));
             StringBuilder sb = new StringBuilder();
@@ -553,6 +553,8 @@ namespace Rocola
             long mem0 = GC.GetAllocatedBytesForCurrentThread();
             TimeSpan cpu0 = Process.GetCurrentProcess().TotalProcessorTime;
             int gc0 = GC.CollectionCount(0), gc2 = GC.CollectionCount(2);
+            TimeSpan pausa0 = GC.GetTotalPauseDuration();
+            long ws0 = Environment.WorkingSet;
             Stopwatch sw = Stopwatch.StartNew();
             double total;
             RocolaOsVozCurva c = Form1.RocolaOsLetraAlineaMide(mp3, null, out total);
@@ -566,7 +568,8 @@ namespace Rocola
                 + " grueso=" + S(r.Grueso) + " r1=" + r.R1.ToString("0.00", CultureInfo.InvariantCulture) + " r2=" + r.R2.ToString("0.00", CultureInfo.InvariantCulture)
                 + " movidos=" + r.Movidos + " con_palabras=" + r.ConPalabras + " cuadran=" + r.Cuadran + "/" + r.Versos + " confianza=" + r.Confianza);
             Console.WriteLine("ms_total=" + sw.ElapsedMilliseconds + " ms_curva=" + tCurva + " ms_cpu=" + Math.Round(cpu.TotalMilliseconds) + " kb_pedidos=" + (pidio / 1024)
-                + " gc0=" + (GC.CollectionCount(0) - gc0) + " gc2=" + (GC.CollectionCount(2) - gc2) + " tabla=«" + RocolaOsAlineaCalcula.Texto(l, r) + "»");
+                + " gc0=" + (GC.CollectionCount(0) - gc0) + " gc2=" + (GC.CollectionCount(2) - gc2) + " pausa_gc_ms=" + Math.Round((GC.GetTotalPauseDuration() - pausa0).TotalMilliseconds, 1).ToString(CultureInfo.InvariantCulture)
+                + " gc_servidor=" + (System.Runtime.GCSettings.IsServerGC ? 1 : 0) + " memoria_mb=" + (ws0 >> 20) + "->" + (Environment.WorkingSet >> 20) + " tabla=«" + RocolaOsAlineaCalcula.Texto(l, r) + "»");
             if (r.Seguro) for (int i = 0; i < l.Versos.Length; i++) Console.WriteLine("verso " + i + " " + S(l.Tiempos[i]) + " -> " + S(r.Tiempos[i]));
             c.Dispose();
             return 0;
