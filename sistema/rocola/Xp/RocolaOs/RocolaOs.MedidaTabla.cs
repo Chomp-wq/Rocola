@@ -74,12 +74,9 @@ namespace Rocola
             if (!Sello(ruta, out l, out c, out e) || l != m.Largo || c != m.Creada || e != m.Escrita) return null;
             return m;
         }
-        internal static bool Sello(string ruta, out long largo, out long creada, out long escrita)
-        {
-            largo = creada = escrita = 0;
-            try { FileInfo f = new FileInfo(ruta); if (!f.Exists) return false; largo = f.Length; creada = f.CreationTimeUtc.Ticks; escrita = f.LastWriteTimeUtc.Ticks; return true; }
-            catch { return false; }
-        }
+        // (la 55, PM: RocolaOs.SelloArchivo.cs) sin un FileInfo por archivo: lo mismo con una llamada a statx (o con FileInfo si es un caso raro). Lo
+        // piden el filtro del repaso (dos por cancion al arrancar), las copias (cada cancion en cada pasada) y la ficha
+        internal static bool Sello(string ruta, out long largo, out long creada, out long escrita) { return RocolaOsSelloArchivo.Mira(ruta, out largo, out creada, out escrita); }
         // LAS DE TUS CANCIONES con esa cadena (sin Spotify; la B, con sus piezas de ahora): para el techo y el nivel juntos (RocolaOs.SalidaNuevaTecho.cs)
         internal static List<RocolaOsMedidaNueva> Tuyas(char cadena) { List<RocolaOsMedidaNueva> l = new List<RocolaOsMedidaNueva>(); Tuyas(cadena, l); return l; }
         // (6-12-2026, la 53, A3) lo mismo en una lista que se reusa (la vacia antes): la estimacion que aprende no reserva otra de ~1 MB cada vez

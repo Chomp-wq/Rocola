@@ -213,8 +213,8 @@ namespace Rocola
             {
                 if (parar) break;
                 long tam, fecha;
-                try { FileInfo fi = new FileInfo(r); if (!fi.Exists) continue; tam = fi.Length; fecha = fi.LastWriteTimeUtc.Ticks; }
-                catch { continue; }
+                // (la 55, PM: RocolaOs.SelloArchivo.cs) sin un FileInfo por archivo: lo mismo con una llamada a statx (o con FileInfo si es un caso raro)
+                if (!RocolaOsSelloArchivo.Mira(r, out tam, out _, out fecha)) continue;
                 Entrada ya;
                 if (porRuta.TryGetValue(r, out ya) && ya.Tam == tam && ya.Fecha == fecha) continue;
                 string letra = null;

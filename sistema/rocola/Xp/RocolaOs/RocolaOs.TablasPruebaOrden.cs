@@ -1,8 +1,9 @@
-// LA PRUEBA DE LO NUEVO DE LAS TABLAS (la 55, encargo PM): rocola-xp --prueba-tablas-orden hash|orden LISTA (LISTA: un archivo con una ruta por renglon)
+// LA PRUEBA DE LO NUEVO DE LAS TABLAS (la 55, encargo PM): rocola-xp --prueba-tablas-orden hash|orden|sello LISTA (LISTA: un archivo con una ruta por renglon)
 //   hash   el numero de dispersion de RocolaOsHashOic contra el de .NET (string.GetNonRandomizedHashCodeOrdinalIgnoreCase) de «A|ruta» y «B|ruta» de cada
 //          ruta, y de textos con todas las letras de 16 bits, pares sueltos y al azar: TODOS IGUALES
 //   orden  dos diccionarios como la tabla de la medida, el de antes (llave «A|ruta», StringComparer.OrdinalIgnoreCase) y el de ahora (RocolaOsClaveMedida):
 //          las mismas altas, cambios y bajas, y se recorren en el MISMO orden
+//   sello  RocolaOsSelloArchivo.Mira contra FileInfo (Exists, Length, CreationTimeUtc y LastWriteTimeUtc) de cada ruta y de casos raros: TODOS IGUALES
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -21,11 +22,12 @@ namespace Rocola
 
         internal static int Corre(string[] a)
         {
-            if (a.Length < 2) { Console.Error.WriteLine("uso: --prueba-tablas-orden hash|orden LISTA"); return 2; }
+            if (a.Length < 2) { Console.Error.WriteLine("uso: --prueba-tablas-orden hash|orden|sello LISTA"); return 2; }
             List<string> rutas = new List<string>(File.ReadLines(a[1]));
             bien = mal = 0;
             if (a[0] == "hash") Hash(rutas);
             else if (a[0] == "orden") Orden(rutas);
+            else if (a[0] == "sello") Sello(rutas);
             else { Console.Error.WriteLine("subcomando desconocido: " + a[0]); return 2; }
             Console.WriteLine((mal == 0 ? "TODO BIEN" : "HAY FALLOS") + ": " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
@@ -99,6 +101,42 @@ namespace Rocola
             Es(a.Count == b.Count && primera < 0, "recorridos en el mismo orden: " + a.Count + " y " + b.Count + " llaves" + (primera >= 0 ? ", distintos desde la " + primera + ": «" + a[primera] + "» y «" + b[primera] + "»" : ""));
             List<int> va = new List<int>(antes.Values), vb = new List<int>(ahora.Values); bool igual = va.Count == vb.Count; for (int i = 0; igual && i < va.Count; i++) igual = va[i] == vb[i];
             Es(igual, "Values en el mismo orden (" + va.Count + ")");
+        }
+
+        private static void Sello(List<string> rutas)
+        {
+            // casos raros junto a las rutas: lo que no existe, una carpeta, enlaces (a un archivo, a una carpeta, roto), rutas que .NET normaliza
+            string d = Path.Combine(Path.GetTempPath(), "rocola-sello-" + Environment.ProcessId);
+            Directory.CreateDirectory(d);
+            string f = Path.Combine(d, "uno.mp3"); File.WriteAllText(f, "hola");
+            File.CreateSymbolicLink(Path.Combine(d, "enlace.mp3"), f);
+            File.CreateSymbolicLink(Path.Combine(d, "roto.mp3"), Path.Combine(d, "no-esta.mp3"));
+            Directory.CreateSymbolicLink(Path.Combine(d, "carpeta-enlace"), d);
+            List<string> todas = new List<string>(rutas);
+            if (rutas.Count > 0) { string r = rutas[0]; todas.Add(r.Replace("/", "//")); todas.Add(Path.GetDirectoryName(r) + "/./" + Path.GetFileName(r)); todas.Add(r + "/"); todas.Add(r + "x"); todas.Add(Path.GetDirectoryName(r)); }
+            todas.Add(f); todas.Add(Path.Combine(d, "enlace.mp3")); todas.Add(Path.Combine(d, "roto.mp3")); todas.Add(Path.Combine(d, "carpeta-enlace")); todas.Add(d); todas.Add(Path.Combine(d, "no-esta.mp3"));
+            todas.Add(Path.Combine(d, "uno.mp3", "dentro")); todas.Add("relativa.mp3"); todas.Add(""); todas.Add("/"); todas.Add(d + "/../" + Path.GetFileName(d) + "/uno.mp3"); todas.Add(d + "/ñandú\ud800.mp3");
+            int distintas = 0, existen = 0; string primera = null;
+            long r0 = RocolaOsSelloArchivo.Rapidas, l0 = RocolaOsSelloArchivo.Lentas;
+            foreach (string r in todas)
+            {
+                bool e1; long la = 0, ca = 0, ea = 0;
+                try { FileInfo fi = new FileInfo(r); e1 = fi.Exists; if (e1) { la = fi.Length; ca = fi.CreationTimeUtc.Ticks; ea = fi.LastWriteTimeUtc.Ticks; } }
+                catch { e1 = false; la = ca = ea = 0; }
+                long lb, cb, eb; bool e2 = RocolaOsSelloArchivo.Mira(r, out lb, out cb, out eb);
+                if (e2) existen++;
+                if (e1 != e2 || (e1 && (la != lb || ca != cb || ea != eb))) { distintas++; primera ??= r + " (FileInfo " + e1 + " " + la + " " + ca + " " + ea + "; ahora " + e2 + " " + lb + " " + cb + " " + eb + ")"; }
+            }
+            Es(distintas == 0, todas.Count + " rutas (" + rutas.Count + " de la lista y " + (todas.Count - rutas.Count) + " raras): " + existen + " existen, " + distintas + " distintas de FileInfo"
+                + (primera != null ? ": " + primera : "") + "; con statx " + (RocolaOsSelloArchivo.Rapidas - r0) + ", con FileInfo " + (RocolaOsSelloArchivo.Lentas - l0));
+            // lo que pide: FileInfo contra statx, todas las rutas de la lista una vez
+            long b0 = GC.GetAllocatedBytesForCurrentThread(); long x;
+            foreach (string r in rutas) { try { FileInfo fi = new FileInfo(r); if (fi.Exists) { x = fi.Length; x = fi.LastWriteTimeUtc.Ticks; } } catch { } }
+            long b1 = GC.GetAllocatedBytesForCurrentThread();
+            foreach (string r in rutas) RocolaOsSelloArchivo.Mira(r, out x, out _, out x);
+            long b2 = GC.GetAllocatedBytesForCurrentThread();
+            Console.WriteLine("     pide: FileInfo " + ((b1 - b0) / 1048576.0).ToString("0.0") + " MB, statx " + ((b2 - b1) / 1048576.0).ToString("0.000") + " MB (" + rutas.Count + " rutas)");
+            try { Directory.Delete(d, true); } catch { }
         }
     }
 

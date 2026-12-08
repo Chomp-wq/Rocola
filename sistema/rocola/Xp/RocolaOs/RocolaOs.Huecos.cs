@@ -92,8 +92,7 @@ namespace Rocola
             if (TraeHuecos(ruta)) return true;
             if (Repaso || ruta == null) return false;
             long tam, fecha;
-            try { FileInfo fi = new FileInfo(ruta); if (!fi.Exists) return false; tam = fi.Length; fecha = fi.LastWriteTimeUtc.Ticks; }
-            catch { return false; }
+            if (!RocolaOsSelloArchivo.Mira(ruta, out tam, out _, out fecha)) return false;   // (la 55, PM: sin FileInfo, los mismos numeros)
             DeDemanda d;
             if (aDemanda.TryGetValue(ruta, out d) && d.Tam == tam && d.Fecha == fecha) return d.Trae;
             RocolaOsHuecosMp3 m = null;
@@ -186,8 +185,8 @@ namespace Rocola
             {
                 if (parar) break;
                 long tam, fecha;
-                try { FileInfo fi = new FileInfo(r); if (!fi.Exists) continue; tam = fi.Length; fecha = fi.LastWriteTimeUtc.Ticks; }
-                catch { continue; }
+                // (la 55, PM: RocolaOs.SelloArchivo.cs) sin un FileInfo por archivo: lo mismo con una llamada a statx (o con FileInfo si es un caso raro)
+                if (!RocolaOsSelloArchivo.Mira(r, out tam, out _, out fecha)) continue;
                 Entrada ya;
                 if (porRuta.TryGetValue(r, out ya) && ya.Tam == tam && ya.Fecha == fecha && ya.Alg == Algoritmo) continue;
                 RocolaOsHuecosMp3 m = null;
