@@ -18,7 +18,7 @@ pcm_type.reloj { lib "$W/alsa/libasound_module_pcm_reloj.so" }
 pcm.reloj { type reloj  file "$o/sonado.raw"  registro "$o/registro.txt" }
 EOC
   ( cd "$d" && exec env -u ROCOLA_OS -u ROCOLA_PANTALLA ROCOLA_PANTALLA=fuera:$res ROCOLA_OS=1 ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf \
-      ROCOLA_RED_PRUEBA=0 ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 ROCOLA_TELEFONO_PRUEBA=1 ROCOLA_TELEFONO_PUERTO=18761 ROCOLA_TELEFONO_IP=127.0.0.1 \
+      ROCOLA_RED_PRUEBA=0 ROCOLA_CIELO_FECHA="2026-12-08 14:00" ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 ROCOLA_TELEFONO_PRUEBA=1 ROCOLA_TELEFONO_PUERTO=18761 ROCOLA_TELEFONO_IP=127.0.0.1 \
       ROCOLA_TELEFONO_PROV_ARCHIVO="$o/prov.txt" ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA="$cap" ROCOLA_CAPTURA_SALE=1 dotnet "$prog/rocola-xp.dll" > "$o/salida.txt" 2>&1 ) >/dev/null 2>&1 &
   local p=$!
   ( sleep "$seg"; kill -TERM $p 2>/dev/null; sleep 20; kill -KILL $p 2>/dev/null ) >/dev/null 2>&1 & local v=$!
