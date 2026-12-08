@@ -167,8 +167,10 @@ document.getElementById('guarda').onclick=function(){
 </div>
 <div id="app" class="oculto"><div id="pInicio">
 <!--IDEAS-INICIO-->
-<div class="t"><div class="pq">AHORA SUENA EN LA ROCOLA</div>
- <div class="ah" style="margin-top:8px"><div class="disco"></div><div style="min-width:0"><b id="tit">—</b><div class="pq" id="art"></div><span class="chip" id="de"></span></div></div></div>
+<div class="t" id="tAhora"><div class="pq">AHORA SUENA EN LA ROCOLA</div>
+ <div class="ah" style="margin-top:8px"><div id="idCov"><div class="disco"></div></div><div style="min-width:0"><b id="tit">—</b><div class="pq" id="art"></div><span class="chip" id="de"></span></div></div>
+ <div class="barrita oculto" id="idBarra"><i style="width:0"></i></div><div class="fila pq oculto" id="idTiempos"><span id="idPos"></span><span id="idDur"></span></div>
+ <div class="pq" id="idSigue" style="margin-top:8px"></div></div>
 <div class="t" id="tSp"><div class="sw"><b>Música desde la app de Spotify</b><button class="int" id="sp" type="button" aria-label="Música desde la app de Spotify"></button></div>
  <div class="pq" id="spTx" style="margin-top:6px"></div></div>
 <div class="t"><div class="fila"><b>Volumen</b><span id="volN" class="mu">—</span></div>
@@ -183,11 +185,14 @@ document.getElementById('guarda').onclick=function(){
  <input type="range" id="nPct" min="50" max="90" step="5">
  <button class="btn s" id="nProbar" type="button">Probar ahora</button>
  <div class="pq">Mientras se prueba, se oye como sonará de noche. Se queda hasta que la quites (o a los 30 minutos).</div></div></div>
+<!--IDEAS-PERFILES-->
 <div class="t lista" id="mas"><div class="pq" style="margin-bottom:2px">MÁS FUNCIONES</div>
  <div class="li" id="gBit"><div><b>Sacar la bitácora</b><div class="pq">Para mandársela a quien te ayude</div></div>›</div>
  <div class="li" id="gDia"><div><b>Sacar el diagnóstico</b><div class="pq">Tarda unos minutos</div></div>›</div>
  <div class="li" id="gReab"><div><b>Reabrir la rocola</b><div class="pq">Conserva créditos y fila</div></div>›</div>
- <div class="li" id="gSis"><div><b>Actualizar el sistema</b><div class="pq" id="sisRes">…</div></div>›</div></div>
+ <div class="li" id="gSis"><div><b>Actualizar el sistema</b><div class="pq" id="sisRes">…</div></div>›</div>
+<!--IDEAS-MASFUN-->
+ </div>
 <div class="t oculto" id="vBit"><h2>Sacar la bitácora</h2>
  <p class="pq">Se prepara un archivo con lo que hizo la rocola hoy y los últimos días. No lleva tus claves ni tu cuenta de Spotify.</p>
  <button class="btn" id="bitPrep" type="button">Preparar el archivo</button><div id="bitEst" class="pq"></div>
@@ -209,6 +214,7 @@ document.getElementById('guarda').onclick=function(){
  <p class="pq" id="sisMotivo"></p>
  <p class="pq">Lo mismo que Ctrl+F3 → Actualizar en la rocola. Reiniciar conserva créditos, fila y lo que suena; esta página vuelve a funcionar sola cuando la rocola esté de vuelta.</p>
  <button class="btn s" data-atras="1" type="button">Volver</button></div>
+<!--IDEAS-VISTAS-->
 </div>
 <div id="pAj" style="display:none"><div id="ajc"><p class="pq">Cargando…</p></div></div>
 <div id="pMas" style="display:none"><h2>Y más</h2><p class="pq">Lo nuevo del teléfono. Nada de esto pone créditos, salta ni pausa canciones, apaga la pantalla ni quita teléfonos.</p>
@@ -254,8 +260,8 @@ function pinta(){
  $('sisLista').className=S.lista?'':'oculto';$('sisReTx').textContent=S.noReinicia||S.reiniciaTexto;$('sisReinicia').disabled=!!S.noReinicia;$('sisMotivo').textContent=S.motivo||'';
 }
 var puedeCompartir=false;
-function ve(x){vista=x;var ids=['vBit','vDia','vReab','vSis'];for(var i=0;i<ids.length;i++)$(ids[i]).className='t'+(ids[i]=='v'+x?'':' oculto');
- var d=x?'none':'';var l=document.querySelectorAll('#pInicio>.t:not([id^=v])');for(var j=0;j<l.length;j++)l[j].style.display=d;window.scrollTo(0,0)}
+function ve(x){vista=x;var ids=['vBit','vDia','vReab','vSis','vFila','vPer','vPant','vSub','vDiario','vRec'];for(var i=0;i<ids.length;i++)$(ids[i]).className='t'+(ids[i]=='v'+x?'':' oculto');
+ var d=x?'none':'';var l=document.querySelectorAll('#pInicio>.t:not([id^=v]),#pInicio>#idAvisos');for(var j=0;j<l.length;j++)l[j].style.display=d;window.scrollTo(0,0);if(window.ideasVista){try{ideasVista(x)}catch(e){}}}
 var o={gBit:'Bit',gDia:'Dia',gReab:'Reab',gSis:'Sis'};for(var k in o)(function(k){$(k).onclick=function(){ve(o[k])}})(k);
 var at=document.querySelectorAll('[data-atras]');for(var q=0;q<at.length;q++)at[q].onclick=function(){ve('')};
 $('sp').onclick=function(){if(!E)return;api('api/spotify','POST','on='+(E.spotify.encendida?0:1))};
@@ -290,7 +296,7 @@ function avisoAj(m){var a=$('aviso');a.style.display='block';a.textContent=m;set
 function vq(){var v=A.v;return 's='+enc(v.s)+'&p='+(v.p||0)+'&h='+enc(v.h||'')}
 function irTab(t){
  if(t!='aj'&&tab=='aj')ajSale();
- tab=t;$('pInicio').style.display=t=='inicio'?'':'none';$('pAj').style.display=t=='aj'?'':'none';$('pMas').style.display=t=='mas'?'':'none';
+ tab=t;if(window.ideasVista)try{ideasVista(t=='inicio'?vista:'')}catch(e){}$('pInicio').style.display=t=='inicio'?'':'none';$('pAj').style.display=t=='aj'?'':'none';$('pMas').style.display=t=='mas'?'':'none';
  var b=document.querySelectorAll('#nav button');for(var i=0;i<b.length;i++)b[i].className=b[i].getAttribute('data-t')==t?'s':'';
  if(t=='aj'){A.v=null;A.d=null;A.html='';$('ajc').innerHTML='<p class="pq">Cargando…</p>';ajCarga(true)}
  window.scrollTo(0,0)}
@@ -390,7 +396,7 @@ ac.addEventListener('click',function(e){
  else if(a=='opc')ajPon(g('t'),g('f'),g('n'),g('v'));
  else if(a=='bot')ajBot(g('t'),g('f'),g('b'),g('l'),false);
  else if(a=='lis')ajLis(g('t'),g('f'),g('i'));
- else if(a=='arch-sub')irTab('mas');
+ else if(a=='arch-sub'){irTab('inicio');ve('Sub')}
  else if(a=='arch-bit'){irTab('inicio');ve('Bit')}
  else if(a=='arch-pap'){A.v={s:'archivos',p:0,h:'',papelera:1};A.pap=null;A.html='';ajRinde();ajCarga(true)}});
 ac.addEventListener('input',function(e){var el=e.target;if(el.type!='range')return;A.tocando=true;
@@ -414,7 +420,7 @@ window.ve=ve;window.api=api;window.irTab=irTab;
 })();
 </script></main></body></html>
 """).Replace("/*IDEAS-CSS*/", RocolaOsTelefonoPaginaIdeas.Css).Replace("<!--IDEAS-INICIO-->", RocolaOsTelefonoPaginaIdeas.HtmlInicio)
-                .Replace("<!--IDEAS-MAS-->", RocolaOsTelefonoPaginaIdeas.HtmlMas).Replace("/*IDEAS-JS*/", RocolaOsTelefonoPaginaIdeas.Js);
+                .Replace("<!--IDEAS-PERFILES-->", RocolaOsTelefonoPaginaIdeas.HtmlPerfiles).Replace("<!--IDEAS-MASFUN-->", RocolaOsTelefonoPaginaIdeas.HtmlMasFun).Replace("<!--IDEAS-VISTAS-->", RocolaOsTelefonoPaginaIdeas.HtmlVistas).Replace("<!--IDEAS-MAS-->", RocolaOsTelefonoPaginaIdeas.HtmlMas).Replace("/*IDEAS-JS*/", RocolaOsTelefonoPaginaIdeas.Js);
         }
     }
 }

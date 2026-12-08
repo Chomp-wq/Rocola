@@ -20,32 +20,62 @@ details.idd{background:var(--t1);border:1px solid var(--bd);border-radius:14px;p
 .idbars{display:flex;align-items:flex-end;gap:3px;height:70px;margin:6px 0 2px}.idbars i{flex:1;background:var(--am);border-radius:3px 3px 0 0;min-height:2px}.idbars i.v{background:var(--sw)}.idh{display:flex;justify-content:space-between;font-size:11px;color:var(--mu)}
 .idseg{display:flex;gap:4px;margin:6px 0;flex-wrap:wrap}.idseg button{flex:1;min-width:64px;border:1px solid var(--bd);border-radius:9px;padding:8px 2px;font-size:13px;background:var(--t2);color:var(--mu)}.idseg button.s{background:var(--am);color:var(--amt);font-weight:700;border-color:var(--am)}
 .idf{width:100%;border-radius:10px;border:1px solid var(--bd);background:#000;display:block;min-height:60px}.idrow{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0}.idrow label{font-size:14px}
+.idn{font-size:10px;font-weight:800;border-radius:99px;padding:1px 7px;background:rgba(184,106,0,.18);color:var(--am);margin-left:6px;vertical-align:middle;letter-spacing:.03em;white-space:nowrap}.idl{color:var(--am);font-weight:700;text-decoration:none}.lista .li>div{min-width:0}
+.idseg button{white-space:normal;line-height:1.15}.idseg.pf button{min-width:0}.idbar{margin:10px 0 2px}.idsg{margin-top:8px}.idsg a{color:var(--am);font-weight:700;text-decoration:none}
 .idpf{border:1px solid var(--bd);border-radius:11px;padding:8px 10px;margin:8px 0}.idpf.a{border-color:var(--ve);background:var(--vef)}.idpf .ed{display:none;margin-top:6px}.idpf.ab .ed{display:block}
 """;
 
         internal const string HtmlInicio = """
 <div id="idAvisos"></div>
-<div class="t oculto" id="idFila"><div class="pq">LA FILA</div><div id="idSuena"></div><div class="barrita oculto" id="idBarra"><i style="width:0"></i></div><div class="fila pq oculto" id="idTiempos"><span id="idPos"></span><span id="idDur"></span></div><div id="idSigue"></div><div class="pq" id="idCred" style="margin-top:6px"></div><div class="pq">Solo se mira: saltar, quitar o poner créditos se hace en la rocola.</div></div>
-<div class="t oculto" id="idPerfiles"><div class="fila"><b>Perfiles de la noche</b><span class="pq" id="idPerAct"></span></div><div id="idPerLista"></div><div class="pq">Cada perfil mueve solo el volumen, el silencio, el modo noche y el modo billar.</div></div>
 """;
 
-        internal const string HtmlMas = """
-<details class="idd" id="idDiario"><summary>El diario de la noche</summary><div id="idDiarioC" class="pq" style="margin-top:8px">Aún no hay nada apuntado.</div></details>
-<details class="idd" id="idSubir"><summary>Subir canciones</summary><div style="margin-top:8px">
+        // los perfiles compactos y la fila de «Ver la pantalla» (debajo del modo noche)
+        internal const string HtmlPerfiles = """
+<div class="t oculto" id="idPerfiles"><div class="pq"><span class="pto am"></span>PERFILES DE LA NOCHE <span id="idPerAct"></span><span class="idn">IDEA NUEVA</span></div><div class="idseg pf" id="idPerBot"></div><div class="pq">Cambia varios ajustes de un toque. <a href="#" id="idPerVer" class="idl">Ver qué mueve ›</a></div></div>
+<div class="t lista" id="idPantFila"><div class="li" data-ir="Pant"><div><b>Ver la pantalla de la rocola</b><span class="idn">IDEA NUEVA</span><div class="pq">Lo que ven los clientes, en tu teléfono. Solo mirar.</div></div>›</div></div>
+""";
+
+        // lo que se suma a «Más funciones»
+        internal const string HtmlMasFun = """
+ <div class="li" data-ir="Sub"><div><b>Subir canciones</b><span class="idn">IDEA NUEVA</span><div class="pq">Del teléfono a la música de la rocola</div></div>›</div>
+ <div class="li" data-ir="Diario"><div><b>El diario de la noche</b><span class="idn">IDEA NUEVA</span><div class="pq">Cómo te fue hoy: sin cortes, cuántas, horas pico</div></div>›</div>
+ <div class="li" data-ir="Rec"><div><b>Recorrido de bocinas</b><span class="idn">IDEA NUEVA</span><div class="pq">Camina el local y marca cómo suena cada zona</div></div>›</div>
+""";
+
+        // las vistas (cada una con su ‹ para volver; las abre el Inicio y «Y más»)
+        internal const string HtmlVistas = """
+<div class="t oculto" id="vFila"><button class="atras" data-atras="1" type="button">‹ Volver</button><h2>La fila</h2><div class="pq">Lo que suena y lo que sigue</div><div id="idLista"></div><div class="pq" id="idCred" style="margin-top:6px"></div><p class="pq">Solo se ve. Saltar, quitar o poner créditos se hace en la rocola.</p></div>
+<div class="t oculto" id="vPer"><button class="atras" data-atras="1" type="button">‹ Volver</button><h2>Perfiles de la noche</h2><div class="pq">Qué mueve cada uno</div><table class="idt" id="idPerTabla"></table>
+ <div id="idPerLista"></div>
+ <p class="pq">Solo mueve cosas que se ven con el oído: volumen, silencio, modo noche y modo billar. No toca la pantalla, el sistema ni nada que pueda dejar la rocola sin imagen. «Limpieza» deja la rocola en silencio: al apretar otro perfil vuelve. No hace sonar nada sin créditos.</p></div>
+<div class="t oculto" id="vPant"><button class="atras" data-atras="1" type="button">‹ Volver</button><h2>La pantalla de la rocola</h2><div class="pq">Lo que ven los clientes</div>
+ <img class="idf" id="idImg" alt="La pantalla de la rocola" style="display:none;margin-top:8px"><div class="pq" id="idPantEst" style="margin-top:6px">Se pide una foto chica cada 3 segundos mientras tengas esta vista abierta.</div>
+ <p class="pq">Solo se ve cuando la rocola está libre (sin música, fila ni créditos y sin botones tocados hace unos minutos). Es una foto: no se puede tocar ni mandar nada.</p></div>
+<div class="t oculto" id="vSub"><button class="atras" data-atras="1" type="button">‹ Volver</button><h2>Subir canciones</h2><div class="pq">Del teléfono a la música de la rocola</div><div style="margin-top:8px">
 <input type="file" id="idFl" multiple accept=".mp3,.wav,.lrc,.jpg,.jpeg,.png,.bmp,audio/mpeg,audio/wav,image/*" style="width:100%;font-size:15px">
 <div class="idrow"><span class="pq">Artista</span></div><input type="text" id="idAr" maxlength="80" placeholder="Los Cuervos del Sur" autocomplete="off">
 <div class="idrow"><span class="pq">Disco</span></div><input type="text" id="idDi" maxlength="80" placeholder="Corridos de ayer" autocomplete="off">
 <div id="idSuLs" class="pq"></div><button class="btn" id="idSu" type="button" disabled>Subir a la música de la rocola</button><div id="idSuEst" class="pq"></div>
-<div class="pq">Entra en «Música de la rocola › Artista › Disco». Solo .mp3, .wav, carátulas y letras (.lrc). Hasta 200 MB por subida. <b>Nunca se borra ni se pisa nada</b>: si ya está, se salta. La música nueva sale en la pared cuando la rocola esté libre.</div></div></details>
-<details class="idd" id="idPant"><summary>Ver la pantalla de la rocola</summary><div style="margin-top:8px">
-<img class="idf" id="idImg" alt="La pantalla de la rocola" style="display:none"><div class="pq" id="idPantEst">Abre esta vista y se pide una foto chica cada 3 segundos.</div>
-<div class="pq">Solo se ve cuando la rocola está libre (sin música, fila ni créditos y sin botones tocados hace unos minutos). Es una foto: no se puede tocar ni mandar nada.</div></div></details>
-<details class="idd" id="idRecorrido"><summary>Recorrido de bocinas</summary><div style="margin-top:8px">
+<div class="pq">Entra en «Música de la rocola › Artista › Disco». Solo .mp3, .wav, carátulas y letras (.lrc). Hasta 200 MB por subida. <b>Nunca se borra ni se pisa nada</b>: si ya está, se salta. La música nueva sale en la pared cuando la rocola esté libre.</div></div></div>
+<div class="t oculto" id="vDiario"><button class="atras" data-atras="1" type="button">‹ Volver</button><h2>El diario de la noche</h2><div class="pq">Cómo te fue hoy</div><div id="idDiarioC" class="pq" style="margin-top:8px">Aún no hay nada apuntado.</div></div>
+<div class="t oculto" id="vRec"><button class="atras" data-atras="1" type="button">‹ Volver</button><h2>Recorrido de bocinas</h2><div class="pq">Camina el local y marca cómo suena cada zona</div><div style="margin-top:8px">
 <div class="pq">Toca un ruido suave por una bocina a la vez y, parado en cada lugar, marca cómo se oye. Lo que marques queda apuntado con la fecha. Solo con la rocola callada; el ruido se corta solo a los 30 segundos.</div>
 <div class="idseg"><button type="button" id="idRi">Ruido por la izquierda</button><button type="button" id="idRd">Ruido por la derecha</button><button type="button" id="idRp">Parar</button></div>
 <div class="pq" id="idRecEst"></div><div id="idZonas"></div>
-<div class="idrow"><input type="text" id="idZn" maxlength="30" placeholder="Otro lugar (ej. La barra)" style="flex:1"><button class="btn s g" id="idZa" type="button">Agregar</button></div>
-<button class="btn" id="idRg" type="button">Guardar el recorrido</button><div id="idRecUlt" class="pq"></div></div></details>
+<div class="idrow"><input type="text" id="idZn" maxlength="30" placeholder="Otro lugar (ej. La barra)" style="flex:1;min-width:0"><button class="btn s g" id="idZa" type="button">Agregar</button></div>
+<button class="btn" id="idRg" type="button">Guardar el recorrido</button><div id="idRecUlt" class="pq"></div></div></div>
+""";
+
+        // la pestaña «Y más»: la lista de las ideas nuevas (cada una abre la misma vista del Inicio)
+        internal const string HtmlMas = """
+<div class="t lista" id="idMasLista">
+ <div class="li" data-ir="Fila"><div><b>Lo que suena y la fila</b><span class="idn">IDEA NUEVA</span><div class="pq">Con portada: ves quién va a sonar y qué se pidió, desde la barra.</div></div>›</div>
+ <div class="li" data-ir="Pant"><div><b>Ver la pantalla de la rocola</b><span class="idn">IDEA NUEVA</span><div class="pq">Una foto pequeña de lo que ven los clientes, para revisar un ajuste sin caminar.</div></div>›</div>
+ <div class="li" data-ir="Per"><div><b>Perfiles de la noche</b><span class="idn">IDEA NUEVA</span><div class="pq">Entre semana, viernes y sábado, evento, limpieza: varios ajustes de un toque.</div></div>›</div>
+ <div class="li" data-ir="Sub"><div><b>Subir canciones</b><span class="idn">IDEA NUEVA</span><div class="pq">Mandas música nueva por WiFi, sin sacar la USB.</div></div>›</div>
+ <div class="li" data-ir="Diario"><div><b>El diario de la noche</b><span class="idn">IDEA NUEVA</span><div class="pq">Cuántas sonaron, monedas, cortes y horas pico, sin abrir la bitácora.</div></div>›</div>
+ <div class="li" data-ir="Rec"><div><b>Recorrido de bocinas</b><span class="idn">IDEA NUEVA</span><div class="pq">Caminas el local y marcas cómo se oye cada zona; queda apuntado.</div></div>›</div>
+</div>
 """;
 
         internal const string Js = """
@@ -64,14 +94,17 @@ function port(cv,g){if(!cv)return '<div class="idp'+(g?' g':'')+'"></div>';var u
 window.ideasRe=function(im){var n=+im.getAttribute('data-n')||0;im.removeAttribute('src');if(n>=3)return;im.setAttribute('data-n',n+1);setTimeout(function(){im.src=im.getAttribute('data-s')+'&r='+(n+1)},4000)};
 /* ---- 1. los avisos en rojo ---- */
 function avisos(){var A=I.avisos||[];if(!cambio('av',A))return;var h='';for(var i=0;i<A.length;i++)h+='<div class="avr"><b>'+esc(A[i].t)+'</b><div>'+esc(A[i].d)+'</div><div class="q">'+esc(A[i].q)+'</div></div>';G('idAvisos').innerHTML=h}
-/* ---- 2. la fila ---- */
+/* ---- 2. la fila: la tarjeta «ahora suena» del Inicio (portada, de quien, barra y «Sigue») y la vista «La fila» ---- */
 function fila(){var F=I.fila;if(!F)return;var base={s:F.suena?[F.suena.t,F.suena.a,F.suena.de,F.suena.cv]:null,q:F.sigue,m:F.mas,c:F.creditos};
- if(cambio('fila',base)){var s=F.suena,h='';
-  G('idSuena').innerHTML=s?'<div class="idr"><div>'+port(s.cv,1)+'</div><div class="tx"><b>'+esc(s.t)+'</b><span class="pq">'+esc(s.a)+'</span>'+chip(s.de)+'</div></div>':'<div class="pq">No suena nada.</div>';
-  for(var i=0;i<F.sigue.length;i++){var x=F.sigue[i];h+='<div class="idr"><div>'+port(x.cv)+'</div><div class="tx"><b>'+(i+1)+'. '+esc(x.t)+'</b><span class="pq">'+esc(x.a)+'</span></div>'+chip(x.de)+'</div>'}
-  if(F.mas>0)h+='<div class="pq">y '+F.mas+' más…</div>';
-  G('idSigue').innerHTML=F.sigue.length?'<div class="pq" style="margin-top:8px">SIGUE</div>'+h:(s?'<div class="pq" style="margin-top:8px">No hay nada en la fila.</div>':'');
-  G('idCred').textContent='Créditos en la rocola: '+F.creditos;G('idFila').className='t'}
+ if(cambio('fila',base)){var s=F.suena,h='',n=F.sigue.length;
+  G('idCov').innerHTML=s?port(s.cv,1):'<div class="disco"></div>';
+  var de=G('de');if(de){de.textContent=s?(DE[s.de]||DE.cliente):'';de.className='chip'+(s&&s.de=='casa'?' c':'');de.style.display=s?'':'none'}
+  var sg='';if(n){sg='Sigue: '+esc('«'+F.sigue[0].t+'»')+(n>1?' · '+esc('«'+F.sigue[1].t+'»'):'');var rest=Math.max(0,n-2)+(F.mas||0);if(rest>0)sg+=' · +'+rest}else if(s)sg='No hay nada más en la fila.';
+  G('idSigue').innerHTML=(sg?sg+' · ':'')+'<a href="#" class="idl" data-ir="Fila">Ver la fila ›</a>';
+  G('idLista').innerHTML=(s?'<div class="idr"><div>'+port(s.cv,1)+'</div><div class="tx"><b>'+esc(s.t)+'</b><span class="pq">'+esc(s.a)+' · suena ahora</span>'+chip(s.de)+'</div></div>':'<div class="pq">No suena nada.</div>')
+   +F.sigue.map(function(x,i){return '<div class="idr"><div>'+port(x.cv,1)+'</div><div class="tx"><b>'+(i+1)+'. '+esc(x.t)+'</b><span class="pq">'+esc(x.a)+'</span>'+chip(x.de)+'</div></div>'}).join('')
+   +(F.mas>0?'<div class="pq">y '+F.mas+' más…</div>':'')+(s&&!n?'<div class="pq" style="margin-top:6px">No hay nada en la fila.</div>':'');
+  G('idCred').textContent='Créditos en la rocola: '+F.creditos}
  var s2=F.suena,ok=s2&&s2.dur>0&&s2.pos>=0;G('idBarra').className='barrita'+(ok?'':' oculto');G('idTiempos').className='fila pq'+(ok?'':' oculto');
  if(ok){G('idBarra').firstChild.style.width=Math.min(100,Math.round(s2.pos*100/s2.dur))+'%';G('idPos').textContent=mmss(s2.pos);G('idDur').textContent=mmss(s2.dur)}}
 /* ---- 3. el diario ---- */
@@ -94,10 +127,16 @@ function perfiles(){var P=I.perfiles;if(!P)return;if(abiertoPerf&&G('idPerLista'
   +'<div class="idrow"><label>Cuánto se oye de noche <b data-v="npct">'+p.npct+'</b> %</label></div><input type="range" data-c="npct" min="'+P.min+'" max="'+P.max+'" step="5" value="'+p.npct+'">'
   +'<div class="idrow"><label>Modo billar</label><button class="int chico'+(p.billar?' on':'')+'" data-c="billar" type="button"></button></div>'
   +'<div class="idseg"><button type="button" data-p="ahora">Usar lo de ahora</button><button type="button" data-p="guarda" class="s">Guardar</button></div></div></div>'}
- G('idPerLista').innerHTML=h;G('idPerfiles').className='t';var a=null;for(var j=0;j<P.lista.length;j++)if(P.lista[j].k==P.activo)a=P.lista[j];G('idPerAct').textContent=a?'Puesto: '+a.n:'Ninguno puesto'}
-function ligaPerfiles(){G('idPerLista').addEventListener('click',function(ev){var t=ev.target,box=t.closest('.idpf');if(!box)return;var k=box.getAttribute('data-k'),p=t.getAttribute('data-p'),c=t.getAttribute('data-c');
+ G('idPerLista').innerHTML=h;G('idPerfiles').className='t';var a=null;for(var j=0;j<P.lista.length;j++)if(P.lista[j].k==P.activo)a=P.lista[j];G('idPerAct').textContent=a?'· puesto: '+a.n:'';var bt='',tb='<tr><td class="pq">Perfil</td><td class="pq">Volumen</td><td class="pq">Noche</td><td class="pq">Billar</td></tr>';for(var m=0;m<P.lista.length;m++){var q=P.lista[m];bt+='<button type="button" data-k="'+esc(q.k)+'" class="'+(P.activo==q.k?'s':'')+'">'+esc(q.n)+'</button>';tb+='<tr><td><b>'+esc(q.n)+'</b></td><td>'+(q.mudo?'silencio':q.vol+' %')+'</td><td>'+(q.noche?q.npct+' %':'no')+'</td><td>'+(q.billar?'sí':'no')+'</td></tr>'}G('idPerBot').innerHTML=bt;G('idPerTabla').innerHTML=tb}
+function ponPerfil(k){if(k=='limpieza'&&!confirm('«Limpieza» deja la rocola en silencio. ¿Ponerlo?'))return;ideasMando('api/perfil/poner','k='+encodeURIComponent(k))}
+function irVista(v){if(typeof window.irTab=='function')window.irTab('inicio');if(typeof window.ve=='function')window.ve(v)}
+function ligaPerfiles(){
+ G('idPerBot').addEventListener('click',function(ev){var k=ev.target.getAttribute('data-k');if(k)ponPerfil(k)});
+ G('idPerVer').addEventListener('click',function(ev){ev.preventDefault();irVista('Per')});
+ document.addEventListener('click',function(ev){var t=ev.target.closest?ev.target.closest('[data-ir]'):null;if(!t)return;ev.preventDefault();irVista(t.getAttribute('data-ir'))});
+G('idPerLista').addEventListener('click',function(ev){var t=ev.target,box=t.closest('.idpf');if(!box)return;var k=box.getAttribute('data-k'),p=t.getAttribute('data-p'),c=t.getAttribute('data-c');
   if(p=='edita'){ev.preventDefault();box.classList.toggle('ab');abiertoPerf=G('idPerLista').querySelector('.ab')?k:null;return}
-  if(p=='poner'){if(k=='limpieza'&&!confirm('«Limpieza» deja la rocola en silencio. ¿Ponerlo?'))return;ideasMando('api/perfil/poner','k='+encodeURIComponent(k));return}
+  if(p=='poner'){ponPerfil(k);return}
   if(p=='ahora'){ideasMando('api/perfil/guarda','k='+encodeURIComponent(k)+'&ahora=1').then(function(){abiertoPerf=null;prev.per=null;box.classList.remove('ab')});return}
   if(p=='guarda'){var q='k='+encodeURIComponent(k);var g=function(n){return box.querySelector('[data-c='+n+']')};
    q+='&vol='+g('vol').value+'&npct='+g('npct').value+'&mudo='+(g('mudo').classList.contains('on')?1:0)+'&noche='+(g('noche').classList.contains('on')?1:0)+'&billar='+(g('billar').classList.contains('on')?1:0);
@@ -121,12 +160,15 @@ function subir(){var S=I.subida;if(!S)return;var b=G('idSu');if(!b.getAttribute(
   G('idSuEst').textContent='Subiendo…';sig()}}
  if(cambio('sub',[S.puede,S.motivo,S.subiendo,S.ultimo])){var e=G('idSuEst');if(!S.puede)e.textContent=S.motivo;else if(!/^(Subiendo|Listo)/.test(e.textContent))e.textContent=S.ultimo||''}
  if(!subLocal)b.disabled=!G('idFl').files.length||!S.puede}
-/* ---- 6. ver la pantalla ---- */
-function pantallaFoto(){var d=G('idPant');if(!d||!d.open||document.hidden){return}var im=G('idImg');im.onload=function(){im.style.display='block';var P=I&&I.pantalla;G('idPantEst').textContent='Foto de la rocola (se renueva cada 3 s).'};
+/* ---- 6. ver la pantalla: la foto solo se pide con la vista «Pantalla» abierta, el Inicio a la vista y la pagina visible ---- */
+var vistaAct='';
+function pantallaMira(){return vistaAct=='Pant'&&!document.hidden&&(!G('pInicio')||G('pInicio').style.display!='none')}
+function pantallaFoto(){if(!pantallaMira())return;var im=G('idImg');im.onload=function(){im.style.display='block';G('idPantEst').textContent='Foto de la rocola (se renueva cada 3 s).'};
  im.onerror=function(){im.style.display='none';var P=I&&I.pantalla;G('idPantEst').textContent=P&&!P.libre?P.motivo:'Esperando la foto… (la rocola la hace cuando está libre)'};im.src=IB+'api/pantalla.jpg?t='+Date.now()}
-function pantalla(){var d=G('idPant');if(!d.getAttribute('data-ok')){d.setAttribute('data-ok','1');d.addEventListener('toggle',function(){clearInterval(pantTim);pantTim=null;if(d.open){pantallaFoto();pantTim=setInterval(pantallaFoto,3000)}else G('idImg').removeAttribute('src')});
-  document.addEventListener('visibilitychange',function(){if(!document.hidden&&d.open)pantallaFoto()})}
- var P=I.pantalla;if(P&&d.open&&!P.libre){G('idImg').style.display='none';G('idPantEst').textContent=P.motivo}}
+window.ideasVista=function(x){vistaAct=x||'';clearInterval(pantTim);pantTim=null;if(vistaAct=='Pant'){pantallaFoto();pantTim=setInterval(pantallaFoto,3000)}else{var im=G('idImg');if(im)im.removeAttribute('src')}};
+function pantalla(){if(!G('idPant')&&!G('vPant'))return;if(!ligadoPant){ligadoPant=true;document.addEventListener('visibilitychange',function(){if(pantallaMira())pantallaFoto()})}
+ var P=I.pantalla;if(P&&vistaAct=='Pant'&&!P.libre){G('idImg').style.display='none';G('idPantEst').textContent=P.motivo}}
+var ligadoPant=false;
 /* ---- 7. el recorrido ---- */
 var NOTAS=[['no_se_oye','No se oye'],['bajo','Bajo'],['bien','Bien'],['fuerte','Fuerte']];
 function zonasLista(){if(zonas)return zonas;try{zonas=JSON.parse(localStorage.getItem('idZonas')||'null')}catch(e){zonas=null}if(!zonas||!zonas.length)zonas=['Mesa de billar 1','Mesa de billar 2','La barra','La entrada','El baño'];return zonas}

@@ -71,10 +71,10 @@ if [[ " $escenas " == *" pagina "* ]]; then
 import re,sys
 s=open(sys.argv[1],encoding='utf-8').read()
 def get(n): return re.search(r'const string '+n+r' = """\n(.*?)\n""";',s,re.S).group(1)
-open(sys.argv[2],'w').write(get('Js')); open(sys.argv[3],'w').write(get('HtmlInicio')+get('HtmlMas'))
+open(sys.argv[2],'w').write(get('Js')); open(sys.argv[3],'w').write(''.join(get(n) for n in ('HtmlInicio','HtmlPerfiles','HtmlMasFun','HtmlVistas','HtmlMas')))
 EOF
   si "pagina: el JS de las ideas no tiene errores de sintaxis (node --check)" node --check "$W/ideas.js"
-  si "pagina: el HTML trae los sitios que el JS busca (idAvisos, idFila, idPerfiles, idDiarioC, idSu, idImg, idRi...)" bash -c "for i in idAvisos idFila idPerfiles idPerLista idDiarioC idFl idSu idImg idPant idRi idRd idRp idZonas idRg; do grep -q \"id=\\\"\$i\\\"\" '$W/ideas.html' || { echo falta \$i; exit 1; }; done"
+  si "pagina: el HTML trae los sitios que el JS busca (idAvisos, idFila, idPerfiles, idDiarioC, idSu, idImg, idRi...)" bash -c "for i in idAvisos idPerfiles idPerBot idPerVer idPerLista idPerTabla idLista idCred idDiarioC idFl idSu idImg idPantEst idRi idRd idRp idZonas idRg vFila vPer vPant vSub vDiario vRec idMasLista; do grep -q \"id=\\\"\$i\\\"\" '$W/ideas.html' || { echo falta \$i; exit 1; }; done"
   si "pagina: no se pide nada fuera de la rocola (ni http:// ni https:// ni CDN en el JS ni en el HTML)" bash -c "! grep -qE 'https?://|//cdn' '$W/ideas.js' '$W/ideas.html'"
   si "pagina: el JS no usa eval ni document.write" bash -c "! grep -qE 'eval\\(|document\\.write' '$W/ideas.js'"
   # el JS corre contra un DOM de mentira con un estado de ejemplo (que no truene)
@@ -86,10 +86,10 @@ var E={ideas:{avisos:[{id:'sonido',t:'<b>x</b>',d:'d',q:'q'}],fila:{creditos:2,s
  diario:{hoy:'2026-12-07',noches:[{dia:'2026-12-07',sonaron:5,monedas:4,devueltas:1,cortes:0,pico:22,horas:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,0],spotify:{pedidas:1,enteras:1,devueltas:0}}]},
  perfiles:{activo:'entre',min:50,max:90,lista:[{k:'entre',n:'Entre semana',vol:80,mudo:false,noche:true,npct:80,billar:true}]},subida:{puede:true,motivo:'',subiendo:false,tope:209715200,ultimo:''},
  pantalla:{libre:true,hay:false,edad:-1,motivo:'',mira:false},recorrido:{puede:true,motivo:'',suena:false,lado:'',restan:0,ultimos:[{cuando:'2026-12-07 21:00',zonas:[{z:'Barra',n:'bien'}]}]}}};
-['idAvisos','idFila','idSuena','idSigue','idCred','idBarra','idTiempos','idPos','idDur','idPerfiles','idPerLista','idPerAct','idDiarioC','idSu','idSuLs','idSuEst','idFl','idAr','idDi','idPant','idImg','idPantEst','idRi','idRd','idRp','idRecEst','idZonas','idZn','idZa','idRg','idRecUlt'].forEach(el);
+['idAvisos','idCov','idLista','idSigue','idCred','idBarra','idTiempos','idPos','idDur','idPerfiles','idPerBot','idPerVer','idPerTabla','idPerLista','idPerAct','idDiarioC','idSu','idSuLs','idSuEst','idFl','idAr','idDi','pInicio','idImg','idPantEst','idRi','idRd','idRp','idRecEst','idZonas','idZn','idZa','idRg','idRecUlt'].forEach(el);
 ideasPinta(E);
 if(els.idAvisos.innerHTML.indexOf('&lt;b&gt;x')<0)throw new Error('el aviso no se escapo');
-if(els.idSuena.innerHTML.indexOf('api/portada?id=ab12')<0)throw new Error('la portada no sale');
+if(els.idCov.innerHTML.indexOf('api/portada?id=ab12')<0||els.idSigue.innerHTML.indexOf('Ver la fila')<0||els.idPerBot.innerHTML.indexOf('Entre semana')<0)throw new Error('la portada no sale');
 if(els.idDiarioC.innerHTML.indexOf('Monedas puestas')<0)throw new Error('el diario no sale');
 console.log('humo bien');
 EOF
