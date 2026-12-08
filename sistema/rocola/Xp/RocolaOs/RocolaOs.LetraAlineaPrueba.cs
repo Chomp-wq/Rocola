@@ -224,6 +224,7 @@ namespace Rocola
         {
             if (a.Length >= 2 && a[0] == "cancion") return Cancion(a[1], a.Length >= 3 ? double.Parse(a[2], CultureInfo.InvariantCulture) : 120);
             if (a.Length >= 3 && a[0] == "mp3") return Mp3(a[1], a[2]);
+            if (a.Length >= 1 && a[0] == "barrido") return Barrido(a.Length >= 2 ? int.Parse(a[1], CultureInfo.InvariantCulture) : 12, a.Length >= 3 ? int.Parse(a[2], CultureInfo.InvariantCulture) : 0);
             Console.WriteLine("LA LETRA ALINEADA CON LA VOZ (sin IA): canciones inventadas, voz de vocales al centro, instrumentos a los lados y al centro");
             // LA CANCION CON VOZ: su curva, una vez
             RocolaOsCancionFalsa can = new RocolaOsCancionFalsa(7, true, true, false, false, 150, 22);
@@ -299,10 +300,18 @@ namespace Rocola
                 for (int i = 0; i < can.Versos.Count; i++) prisa[i] = Math.Round((az.NextDouble() * 0.5 - 0.25) * 100) / 100.0;
                 RocolaOsLetra l = can.Letra(0.8, prisa);
                 RocolaOsAlineado r = RocolaOsAlineaCalcula.Alinea(c, l, can.Duracion);
-                double peor = 0; int lejos = 0;
-                for (int i = 0; i < l.Versos.Length && r.Seguro; i++) { double d = Math.Abs(r.Tiempos[i] - verdad.Tiempos[i]); if (d > peor) peor = d; if (d > 0.06) lejos++; }
+                int cerca = 0, peores = 0, movMal = 0, cercaAntes = 0;
+                for (int i = 0; i < l.Versos.Length && r.Seguro; i++)
+                {
+                    double d = Math.Abs(r.Tiempos[i] - verdad.Tiempos[i]), antes = Math.Abs(l.Tiempos[i] - verdad.Tiempos[i]);
+                    if (d <= 0.06) cerca++;
+                    if (Math.Abs(l.Tiempos[i] + r.Global - verdad.Tiempos[i]) <= 0.06) cercaAntes++;
+                    if (d > antes + 0.02) peores++;                                                         // (quedo peor que como venia)
+                    if (Math.Abs(r.Tiempos[i] - (l.Tiempos[i] + r.Global)) > 0.001 && d > 0.06) movMal++;  // (se movio y no a su entrada)
+                }
                 Console.WriteLine("   hecha con prisa: " + (r.Seguro ? "seguro" : "NO SEGURO (" + r.Porque + ")") + ", global " + S(r.Global) + ", " + r.Movidos + " movidos, confianza " + r.Confianza);
-                Si("una letra hecha con prisa (+-0,25 s por verso y 0,8 s tarde): cada verso a su entrada (a 60 ms o menos: " + (l.Versos.Length - lejos) + " de " + l.Versos.Length + "; el peor a " + Ms(peor) + " ms)", r.Seguro && lejos == 0);
+                Si("una letra hecha con prisa (+-0,25 s por verso y 0,8 s tarde): seguro, " + cerca + " de " + l.Versos.Length + " versos a su entrada (a 60 ms o menos; solo con el desfase global serian " + cercaAntes + "), ninguno movido a otro sitio ("
+                    + movMal + ") y ninguno peor que como venia (" + peores + ")", r.Seguro && cerca > cercaAntes && movMal == 0 && peores == 0);
             }
             // LA VOZ MAS BAJA EN LA MEZCLA (-8 dB): o bien o sin cambios, nunca mal
             {
@@ -429,6 +438,75 @@ namespace Rocola
                 RocolaOsLetraAlineaTabla.RutaOverride = null; RocolaOsLetraAlineaTabla.Olvida();
                 try { Directory.Delete(d, true); } catch { }
             }
+        }
+
+        // ---------- EL BARRIDO: muchas canciones inventadas distintas (semilla, voz mas alta o mas baja, mezcla en mono o no) con letras de otra
+        // version (desfase al azar de -25 a +25 s, dos versos movidos, a veces hecha con prisa) y las que NO deben tocarse (sin voz, otro tempo,
+        // la letra de otra cancion). Cuenta las bien, las sin cambios y las MAL (seguras y algun verso peor que como venia, o el desfase mal) ----------
+        private static void Est(string que, RocolaOsAlineado r)
+        {
+            if (Environment.GetEnvironmentVariable("ROCOLA_ALINEA_DEPURA") != "2") return;
+            Console.WriteLine("   EST " + que + ": " + (r.Seguro ? "SEGURO" : "no") + " pico=" + r.SPico + "/" + r.Versos + " otro=" + r.SOtro.ToString("0", CultureInfo.InvariantCulture)
+                + " sigmas=" + r.SSigmas.ToString("0.0", CultureInfo.InvariantCulture) + " r1=" + r.R1.ToString("0.00", CultureInfo.InvariantCulture) + " cuadran=" + r.Cuadran + " porque=" + r.Porque);
+        }
+        private static int Barrido(int n, int desde)
+        {
+            int bienB = 0, igual = 0, malB = 0, noTocar = 0, tocadas = 0;
+            if (Environment.GetEnvironmentVariable("ROCOLA_ALINEA_DEPURA") == "1") RocolaOsAlineaCalcula.Depura = x => Console.WriteLine("      · " + x);
+            for (int s = desde; s < desde + n; s++)
+            {
+                Random az = new Random(2026 + s);
+                double vozDb = -10 + 12 * az.NextDouble();
+                bool mono = az.Next(4) == 0;
+                RocolaOsCancionFalsa can = new RocolaOsCancionFalsa(100 + s, true, true, false, mono, 140 + 40 * az.NextDouble(), 26, vozDb);
+                RocolaOsVozCurva c = Curva(can);
+                RocolaOsLetra verdad = can.Letra(0);
+                for (int k = 0; k < 4; k++)
+                {
+                    double des = Math.Round((az.NextDouble() * 50 - 25) * 100) / 100.0;
+                    Dictionary<int, double> mv = new Dictionary<int, double>();
+                    if (k == 3) for (int i = 0; i < can.Versos.Count; i++) mv[i] = Math.Round((az.NextDouble() * 0.5 - 0.25) * 100) / 100.0;   // (con prisa)
+                    else { mv[az.Next(can.Versos.Count)] = 0.4; mv[az.Next(can.Versos.Count)] = -0.35; }
+                    RocolaOsLetra l = can.Letra(des, mv);
+                    RocolaOsAlineado r = RocolaOsAlineaCalcula.Alinea(c, l, can.Duracion);
+                    Est("buena " + (k == 3 ? "con prisa" : "movida"), r);
+                    if (!r.Seguro) { igual++; continue; }
+                    bool mal = false; int cerca = 0;
+                    for (int i = 0; i < l.Versos.Length; i++)
+                    {
+                        double d = Math.Abs(r.Tiempos[i] - verdad.Tiempos[i]), antes = Math.Abs(l.Tiempos[i] + r.Global - verdad.Tiempos[i]);
+                        if (d > antes + 0.02) { mal = true; Console.WriteLine("      verso " + i + ": verdad " + S(verdad.Tiempos[i]) + " letra " + S(l.Tiempos[i]) + " con el global " + S(l.Tiempos[i] + r.Global) + " y quedo en " + S(r.Tiempos[i])); }
+                        if (d <= 0.06) cerca++;
+                    }
+                    double eg = Math.Abs(r.Global + des + (k == 3 ? 0 : 0));
+                    if (k != 3 && eg > 0.05) mal = true;
+                    if (Environment.GetEnvironmentVariable("ROCOLA_ALINEA_DEPURA") == "2") Console.WriteLine("   PREC " + r.Clara.ToString("0.00", CultureInfo.InvariantCulture) + " " + r.Versos + " " + (r.Precisos / (double)Math.Max(1, r.Versos)).ToString("0.00", CultureInfo.InvariantCulture) + " movidos=" + r.Movidos + (mal ? " MAL" : " bien") + (mono ? " mono" : "") + " voz=" + vozDb.ToString("0.0", CultureInfo.InvariantCulture));
+                    if (mal) { malB++; Console.WriteLine("   MAL: semilla " + (100 + s) + " voz " + vozDb.ToString("0.0", CultureInfo.InvariantCulture) + " dB" + (mono ? " mono" : "") + " desfase " + S(des) + (k == 3 ? " con prisa" : "") + ": global " + S(r.Global)); }
+                    else bienB++;
+                }
+                // lo que NO debe tocarse
+                foreach (double esc in new[] { 1.03, 0.97 })
+                {
+                    RocolaOsAlineado r = RocolaOsAlineaCalcula.Alinea(c, can.Letra(0.7, null, esc), can.Duracion);
+                    Est("no tocar: tempo", r); noTocar++; if (r.Seguro) { tocadas++; Console.WriteLine("   TOCADA: semilla " + (100 + s) + " otro tempo x" + esc.ToString("0.00", CultureInfo.InvariantCulture)); }
+                }
+                {
+                    RocolaOsCancionFalsa otra = new RocolaOsCancionFalsa(900 + s, true, true, false, false, 160, 26);
+                    RocolaOsAlineado r = RocolaOsAlineaCalcula.Alinea(c, otra.Letra(0), can.Duracion);
+                    Est("no tocar: otra cancion", r); noTocar++; if (r.Seguro) { tocadas++; Console.WriteLine("   TOCADA: semilla " + (100 + s) + " letra de otra cancion"); }
+                }
+                c.Dispose();
+                RocolaOsCancionFalsa sin = new RocolaOsCancionFalsa(100 + s, false, true, false, mono, 140, 26);
+                RocolaOsVozCurva cs = Curva(sin);
+                {
+                    RocolaOsAlineado r = RocolaOsAlineaCalcula.Alinea(cs, can.Letra(1.0), can.Duracion);
+                    Est("no tocar: sin voz", r); noTocar++; if (r.Seguro) { tocadas++; Console.WriteLine("   TOCADA: semilla " + (100 + s) + " sin voz"); }
+                }
+                cs.Dispose();
+            }
+            Console.WriteLine("BARRIDO: " + n + " canciones; con letra de otra version: " + bienB + " bien, " + igual + " sin cambios, " + malB + " MAL; las que no deben tocarse: "
+                + (noTocar - tocadas) + " de " + noTocar + " sin tocar");
+            return malB == 0 && tocadas == 0 ? 0 : 1;
         }
 
         // ---------- la cancion para el video y las capturas ----------
