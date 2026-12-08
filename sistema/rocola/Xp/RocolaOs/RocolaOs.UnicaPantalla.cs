@@ -101,6 +101,9 @@ namespace Rocola
                     UnicaB.Xp(f, "Esconder los controles", "En reposo no se ven los controles.", () => f.controlesReposo, v => f.controlesReposo = v, true, "controles_reposo", motivo: sinEstado),
                     UnicaB.Funcion("La letra de la canción en el cielo", "La que se canta se va llenando de color.", "letra_cielo"),
                     UnicaB.Os("Letra palabra por palabra", "Cada palabra se enciende cuando se dice, como en Apple Music.", "letra_palabras",
+                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo», arriba.", nuevo: true),
+                    // (la 55, encargo L: RocolaOs.LetraAlinea.cs) la letra de LRCLIB alineada con la voz, sin IA, y cada verso un poco antes
+                    UnicaB.Os("Alinear la letra con la voz", "Cada verso entra con la voz y se enciende un poco antes. Sin IA.", RocolaOsLetraAlinea.Clave,
                         motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo», arriba.", nuevo: true)),
                 UnicaTarjeta.Nueva("ABAJO, LO QUE SUENA", unicaCAmbar, 1,
                     UnicaB.Xp(f, "Lo que suena, en grande", "El título se desliza si no cabe y dice cuánto falta.", () => f.suenaGrande, v => f.suenaGrande = v, true, "suena_grande"),

@@ -39,6 +39,9 @@ namespace Rocola
         // (4-12-2026, la letra palabra por palabra) el tiempo de cada palabra de cada verso, SI la letra lo trae (LRCLIB con hasWordSync); si no, null y se
         // estima. Se pone una sola vez, antes de publicar la letra (RocolaOs.LetraPalabras.cs)
         internal RocolaOsLetraPal[] Palabras;
+        // (la 55, encargo L) la letra ALINEADA CON LA VOZ es otra foto con los MISMOS versos y sus tiempos corregidos: esta es la de LRCLIB de la que
+        // sale (null en una sin alinear). Se pone una sola vez, antes de publicarla (RocolaOs.LetraAlinea.cs)
+        internal RocolaOsLetra Original;
         internal RocolaOsLetra(string ruta, string proveedor, bool sincronizada, double[] tiempos, string[] versos)
         { Ruta = ruta; Proveedor = proveedor; Sincronizada = sincronizada; Tiempos = tiempos; Versos = versos; }
         // EL VERSO QUE SE CANTA en pos (s): su numero (-1 antes del primero o sin tiempos) y el siguiente que dice algo (-1 si no hay)
@@ -70,7 +73,7 @@ namespace Rocola
         internal static readonly int FrenoRedMs = FrenoDe(Environment.GetEnvironmentVariable("ROCOLA_LETRA_FRENO_MS"));   // (2 min; las pruebas lo acortan)
         private static int FrenoDe(string e) { int ms; return int.TryParse(e, NumberStyles.None, CultureInfo.InvariantCulture, out ms) && ms > 0 ? ms : 120000; }
         internal const int RunMax = 400, RunQueda = 300;   // (/run es memoria: con mas de 400 letras se borran las mas viejas hasta 300)
-        internal sealed class Pedido { internal string Ruta, Titulo, Artista, Disco, Mp3; internal int Duracion; internal bool DeSpotify; }
+        internal sealed class Pedido { internal string Ruta, Titulo, Artista, Disco, Mp3; internal int Duracion; internal bool DeSpotify, Sustituida; }   // (Sustituida: una tuya que suena desde Spotify; la 55, la letra alineada no se le pone)
         private static readonly Dictionary<string, RocolaOsLetra> cache = new Dictionary<string, RocolaOsLetra>(StringComparer.Ordinal);
         private static readonly Queue<string> orden = new Queue<string>();
         private static readonly HashSet<string> sinLetra = new HashSet<string>(StringComparer.Ordinal);   // (la sesion: LRCLIB contesto que no y el MP3 tampoco)
@@ -97,7 +100,7 @@ namespace Rocola
             {
                 pendiente = p; Volatile.Write(ref pidiendo, p.Ruta);
                 RocolaOsLetra l;
-                Volatile.Write(ref actual, cache.TryGetValue(p.Ruta, out l) ? l : null);
+                Volatile.Write(ref actual, cache.TryGetValue(p.Ruta, out l) ? RocolaOsLetraAlinea.EnMemoria(l) : null);   // (la 55: la alineada si ya se tiene; apagado, la misma)
                 if (hilo == null) hilo = RocolaOs.Hilo("letra_cielo", Bucle);
             }
             despierta.Set();
@@ -112,6 +115,9 @@ namespace Rocola
         {
             RocolaOsLetra l = Actual;
             if (l == null || l.Ruta != ruta) { if (Verso != null) Volatile.Write(ref verso, null); return; }
+            // (la 55) la letra alineada con la voz: apagado el interruptor, vuelve la de LRCLIB al momento; encendido con la cancion ya sonando, se pide
+            RocolaOsLetra la = RocolaOsLetraAlinea.Revisa(l);
+            if (!ReferenceEquals(la, l)) { lock (cerrojo) { if (ReferenceEquals(Volatile.Read(ref actual), l)) Volatile.Write(ref actual, la); } l = Actual; if (l == null || l.Ruta != ruta) return; }
             RocolaOsLetraVerso v = Verso;
             if (v != null && v.Letra == l && v.Indice == l.En(pos, out _)) return;   // (el mismo verso: la misma foto)
             Volatile.Write(ref verso, new RocolaOsLetraVerso(l, pos));
@@ -130,6 +136,7 @@ namespace Rocola
                 if (p != null)
                 {
                     RocolaOsLetra l = Busca(p);
+                    l = RocolaOsLetraAlinea.AlEmpezar(l, p);   // (la 55: la alineada con la voz si ya se tiene, o se encarga medirla; apagado, la misma)
                     lock (cerrojo) { if (Volatile.Read(ref pidiendo) == p.Ruta) Volatile.Write(ref actual, l); }
                 }
                 string e = Estado();
@@ -161,6 +168,31 @@ namespace Rocola
                 File.Move(t, ruta, true);
             }
             catch { }
+        }
+
+        // (la 55, encargo L) LA LETRA ALINEADA de lo que suena: 'cambia' recibe la letra de ahora y devuelve la que la sustituye (o null: nada)
+        internal static void Alinea(string ruta, Func<RocolaOsLetra, RocolaOsLetra> cambia)
+        {
+            lock (cerrojo)
+            {
+                if (Volatile.Read(ref pidiendo) != ruta) return;
+                RocolaOsLetra n = cambia(Volatile.Read(ref actual));
+                if (n == null) return;
+                Volatile.Write(ref actual, n);
+            }
+            despierta.Set();
+        }
+        // (la 55, encargo L) LA LETRA DE LA SIGUIENTE DE LA COLA, para alinearla antes de que suene: de memoria, de /run o de LRCLIB, SIN GUARDARLA (ni en
+        // memoria, ni en /run, ni lo que LRCLIB conteste que no: al sonar se pide como siempre y la que se ve es la de entonces). Solo la sincronizada
+        // de LRCLIB (o null). Desde el hilo «letra_alinea».
+        internal static RocolaOsLetra BuscaAdelantada(Pedido p)
+        {
+            RocolaOsLetra l;
+            lock (cerrojo) { if (cache.TryGetValue(p.Ruta, out l)) return l; if (sinLetra.Contains(p.Ruta)) return null; }
+            l = DeRun(p.Ruta);
+            if (l != null) return l;
+            string sinTiempos; bool contesto;
+            return DeLrclib(p, out sinTiempos, out contesto);
         }
 
         // LA LETRA DE UNA CANCION: de memoria, de /run, de LRCLIB, de su MP3 (en este orden). Tambien la usa la orden de prueba (sin hilo).
@@ -594,7 +626,13 @@ namespace Rocola
                 Que = "la letra de lo que suena en el cielo del reposo (LRCLIB, o la del MP3): se pide y se dibuja (RocolaOs.LetraCielo.cs)",
                 DeFabrica = true,
                 // (4-12-2026) la letra palabra por palabra: encendida de fabrica; apagada, el verso que se canta se enciende entero como antes. Vale al momento
-                Claves = new RocolaOsClave[] { RocolaOsClave.SiNo("letra_palabras", true, true, "la letra del cielo se enciende palabra por palabra mientras se dice (1) o el verso entero (0)") },
+                Claves = new RocolaOsClave[]
+                {
+                    RocolaOsClave.SiNo("letra_palabras", true, true, "la letra del cielo se enciende palabra por palabra mientras se dice (1) o el verso entero (0)"),
+                    // (la 55, encargo L) la letra alineada con la voz y el pequeno adelanto (RocolaOs.LetraAlinea.cs): apagada, ni se mide ni se adelanta
+                    RocolaOsClave.SiNo(RocolaOsLetraAlinea.Clave, true, true, "la letra de LRCLIB se alinea con la voz de la cancion (sin IA) y cada verso se ilumina un poco antes (1) o tal cual viene (0)"),
+                    RocolaOsClave.Entero(RocolaOsLetraAlinea.ClaveAdelanto, 150, 0, RocolaOsLetraAlinea.AdelantoMaxMs, true, "cuanto antes de su tiempo se ilumina cada verso con la letra alineada (ms)"),
+                },
                 Latido = f => f.RocolaOsLetraLatido(),
                 Vivo = (f, sb) =>
                 {
@@ -603,9 +641,10 @@ namespace Rocola
                       .Append(" verso=").Append(v != null ? v.Indice.ToString(CultureInfo.InvariantCulture) : "-1")
                       .Append(" peticiones=").Append(RocolaOsLetraSuena.Peticiones.ToString(CultureInfo.InvariantCulture)).Append('\n');
                 },
-                ParaAlCerrar = r => RocolaOsLetraSuena.Para(),
+                ParaAlCerrar = r => { RocolaOsLetraSuena.Para(); RocolaOsLetraAlinea.Para(); },
             });
             RocolaOsOrdenes.Si("--prueba-letra-cielo", RocolaOsLetraSuena.Prueba);
+            RocolaOsOrdenes.Si("--prueba-letra-alinea", RocolaOsLetraAlineaPrueba.Corre);
         }
 
         // EL LATIDO (1 s, en la pantalla): si empezo a sonar otra cancion, se pide su letra (con su duracion, en cuanto se sepa); y el verso de ahora
@@ -614,23 +653,23 @@ namespace Rocola
             PlayItem np = nowPlaying;
             if (np == null || np.IsVideo || np.Song == null || string.IsNullOrEmpty(np.Song.Path))
             {
-                if (rocolaOsLetraRuta != null) { rocolaOsLetraRuta = null; RocolaOsLetraSuena.Quita(); }
+                if (rocolaOsLetraRuta != null) { rocolaOsLetraRuta = null; RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(null); }
                 return;
             }
             string ruta = np.Song.Path;
             long ahora = Environment.TickCount64;
-            if (ruta != rocolaOsLetraRuta) { rocolaOsLetraRuta = ruta; rocolaOsLetraDesdeMs = ahora; rocolaOsLetraPedida = false; RocolaOsLetraSuena.Quita(); }
+            if (ruta != rocolaOsLetraRuta) { rocolaOsLetraRuta = ruta; rocolaOsLetraDesdeMs = ahora; rocolaOsLetraPedida = false; RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(ruta); }
             if (!rocolaOsLetraPedida)
             {
                 // (2-12-2026) la duracion de la GRABACION (RocolaOsLetraSuena.DuracionDe): la del catalogo si es de Spotify, la de su pareja si es una
                 // tuya que suena desde Spotify; reader.TotalTime solo para una tuya de siempre
                 bool deSp = ruta.StartsWith("spotify:", StringComparison.Ordinal);
-                double total = 0; int durPar = 0;
+                double total = 0; int durPar = 0; bool sust = false;
                 try
                 {
                     IAudioSource r = reader;
                     RocolaOsFuenteCalidad fc = r as RocolaOsFuenteCalidad;
-                    if (fc != null && fc.Par != null) durPar = fc.Par.DurSpMs > 0 ? fc.Par.DurSpMs : fc.Par.DurMp3Ms;
+                    if (fc != null && fc.Par != null) { durPar = fc.Par.DurSpMs > 0 ? fc.Par.DurSpMs : fc.Par.DurMp3Ms; sust = true; }
                     else if (!deSp && r != null) total = r.TotalTime.TotalSeconds;
                 }
                 catch { }
@@ -645,10 +684,23 @@ namespace Rocola
                 RocolaOsLetraSuena.Pide(new RocolaOsLetraSuena.Pedido
                 {
                     Ruta = ruta, Titulo = deSp ? (t.Title ?? "") : TituloSinPista(t.Title ?? ""), Artista = artista, Disco = disco,
-                    Duracion = dur, Mp3 = mp3 ? ruta : null, DeSpotify = deSp,
+                    Duracion = dur, Mp3 = mp3 ? ruta : null, DeSpotify = deSp, Sustituida = sust,
                 });
             }
             RocolaOsLetraSuena.Mira(ruta, PosicionActual());
+            if (RocolaOsLetraAlinea.Va) RocolaOsLetraAlineaSiguiente();
+        }
+        // (la 55, encargo L) LA SIGUIENTE DE LA COLA, para alinear su letra antes de que suene (solo un MP3 tuyo; su duracion la pone el hilo)
+        private void RocolaOsLetraAlineaSiguiente()
+        {
+            PlayItem s = queue.Count > 0 ? queue[0] : null;
+            if (s == null || s.IsVideo || s.Song == null || string.IsNullOrEmpty(s.Song.Path)) { RocolaOsLetraAlinea.Siguiente(null); return; }
+            string ruta = s.Song.Path;
+            if (ruta.StartsWith("spotify:", StringComparison.Ordinal) || !ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) { RocolaOsLetraAlinea.Siguiente(null); return; }
+            Track t = s.Song;
+            string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : s.Disc != null ? s.Disc.Artist ?? "" : "";
+            string disco = !string.IsNullOrEmpty(t.Album) ? t.Album : s.Disc != null && !RocolaOsEsSpotify(s.Disc) ? s.Disc.Name ?? "" : "";
+            RocolaOsLetraAlinea.Siguiente(new RocolaOsLetraSuena.Pedido { Ruta = ruta, Titulo = TituloSinPista(t.Title ?? ""), Artista = artista, Disco = disco, Mp3 = ruta });
         }
     }
 }
