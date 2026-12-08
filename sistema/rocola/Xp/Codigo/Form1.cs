@@ -549,7 +549,7 @@ namespace Rocola
                 // EN LINUX: (XP) if (GlobalMemoryStatusEx(ref ms)) ramMb = ms.TotalPhys / (1024UL * 1024UL);
             }
             catch { }
-            topePortadas = TopeDePortadasPara(ramMb);
+            topePortadas = TopeDePortadasPara(RocolaOsRamDePrueba(ramMb));   // ROCOLA OS g1201: (XP) topePortadas = TopeDePortadasPara(ramMb); — (pruebas: el banco) con ROCOLA_RAM_MB=N el tope de portadas en memoria es el de una maquina de N MB (la del bar, 2 442: 220 portadas); sin la variable, la RAM de verdad (RocolaOs/RocolaOs.RamDePrueba.cs)
             return topePortadas;
         }
         // Y el que manda en cada DISCO. Sale del MISMO paseo de fondo que el de las letras -no cuesta ni un

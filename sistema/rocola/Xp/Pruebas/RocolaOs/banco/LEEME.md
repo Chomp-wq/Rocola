@@ -31,6 +31,58 @@ Variables: `ESCENARIOS` (noche; tambien `dia`, `navidad`, `lluvia`: arranque, re
 nivel -24, luna_camino), `LLVMPIPE_CPUS` (por ejemplo `0,1`: los hilos de llvmpipe, que en el bar son la tarjeta, van a otros nucleos),
 `GUARDA=1`.
 
+## LA REGLA (la 55, revision R2, PANTALLA3): LOS MS DEL HILO DE LA PANTALLA DEL BANCO NO SE PASAN AL A4 MULTIPLICANDO
+
+Aqui la «tarjeta» es llvmpipe y SOMBREA LOS VERTICES EN EL HILO DE LA PANTALLA: del 72 al 78 % de ese hilo es llvmpipe (40-54 % solo la aurora), que en el
+A4 lo hace la Radeon. Un cambio que manda menos vertices baja mucho `ui_ms_c` aqui y casi nada en el bar. Para el A4 vale LO NUESTRO (perf o las fases sin
+llvmpipe debajo, ordenes como `--prueba-aurora-idx mide`) y el ancla del bar (`aurora_vibra ultimo_ms` de su `rocola-vivo.txt`: con la misma malla, el A4
+va ~2-3 veces mas lento que esta maquina casi libre y ~1-1,3 veces que cargada). `ui_ms_c` sirve para comparar dos programas en el banco, no para el bar.
+
+## Lo que cambio en la 55 (encargo PG, la revision R2)
+
+* **`ui_ms_c` es SOLO el hilo de la pantalla** (`cpu.pantalla`: el hilo con el numero del proceso). Antes era `cpu.rocola-xp`, la suma de TODOS los hilos que
+  Linux llama como el proceso (los que nadie nombro): ahi caia el calentador de miniaturas (8-20 % en la atraccion, el reposo y Ctrl+F3). Lo de antes sigue como
+  `ui_todos_ms_c`; `cpu.otros-sin-nombre` es lo demas y `cpu.otros:<nombre>` los que la rocola apunta con `HilosRocola.Nombra` (una parte de otros-sin-nombre).
+  Las sesiones viejas (sin `cpu.pantalla`) siguen saliendo con la suma.
+* **La tarjeta cuenta tambien `glDrawElements`** (la malla G de la aurora va con indices desde la 55), leyendo los vertices por sus indices: los Mpx no
+  bajan sin que cambie lo que se pinta. Y **el area se mide 1 cuadro de cada 10** (`ROCOLA_BANCO_AREA_CADA`, 1 = cada cuadro) y vale por ellos: leer cada
+  vertice de cada dibujo era el 6-8 % del hilo que se mide. Los dibujos, las tiras y los triangulos se cuentan todos (los triangulos de una lista, ya sin mirar
+  si sus vertices son validos).
+* **La memoria del hilo de la pantalla**: ademas de la media del tramo (`alloc_ui_kb_c`, que la dominan las rafagas de cambiar de vista o abrir Ctrl+F3),
+  la MEDIANA de ventanas de 5 s (`alloc_ui_kb_c_med5` por cuadro y `alloc_ui_kb_s_med5` por segundo).
+* **LAS SESIONES CORREN SIEMPRE EN LA MISMA RUTA Y SALEN DE UNA BASE CALIENTE** (revisiones R2 MEMORIA-R2-5, HUECOS y PANTALLA3). La rocola guarda
+  por RUTA la biblioteca (`roots=` y su firma, que lleva la FECHA de la carpeta raiz: en Linux, la del enlace `datos/musica`), las 118 000 duraciones, la
+  miniatura de cada portada (FNV de su ruta), la medida de los huecos de cada MP3, las copias...: con los datos en `T/banco/NOMBRE/datos` (otra ruta cada
+  vez) y el enlace de la musica recreado, NADA de la base valia y cada sesion arrancaba EN FRIO (recorria la biblioteca, rehacia las duraciones, las 8 400
+  miniaturas -el «calentador», 8-20 % de un nucleo en la atraccion, el reposo y Ctrl+F3- y media los huecos desde cero -8-17 %-), cosas que el bar ya no
+  hace. Ahora:
+  - los datos y el disco de TODAS las sesiones estan en `FIJO` (`T/fijo/datos` y `T/fijo/disco`); al acabar, lo que se guarda va a `T/banco/NOMBRE` y `FIJO`
+    se borra (con `GUARDA=1` pasa entero a la sesion). UNA SESION A LA VEZ por `T` (`T/fijo.lock`, flock);
+  - `prepara` arma UNA VEZ la BASE CALIENTE (`BASECAL`, `T/basecal`): la base de siempre en `FIJO`, con la tabla de huecos ya medida (`HUECOS_SEMILLA`, la
+    que armo el revisor R2-HUECOS con los 413 contenidos, con el principio de cada ruta cambiado por `FIJO/datos/musica/`: `HUECOS_DE`), y la rocola quieta
+    (la atraccion, sin musica, 640x512) hasta que el calentador de miniaturas y las duraciones acaban (la funcion «banco-medir» con
+    `ROCOLA_BANCO_CALIENTA` escribe «listo»; hasta `CALIENTA_MIN`, 150 min); las miniaturas iguales se juntan con enlaces duros (`junta_miniaturas.py`: 413
+    contenidos distintos para 8 433 discos, ~1,3 GB sin juntar) y despues `FIJO` pasa a `BASECAL` con `mv` (el enlace de la musica conserva su fecha);
+  - cada sesion copia `BASECAL/datos` con `cp -a` (SIN volver a crear el enlace: su fecha es la de la firma) y `BASECAL/disco` con enlaces duros (`cp -al`;
+    se copian de verdad los archivos que la rocola puede escribir en su sitio: todos menos las miniaturas y el paquete de portadas `*.pak`), como
+    `r2-MEMORIA/arranque4.sh`. Asi «biblioteca: lista ... (la guardada)» y el repaso de huecos «listo» (comprobado el 8-12-2026: la biblioteca en 15,9 s
+    «la guardada», 117 938 canciones, 8 433 discos). OJO, EL CALENTADOR SIGUE TRABAJANDO en cada sesion («miniaturas: faltan ~7 400 por hacer»):
+    las miniaturas de disco estan todas, pero el almacen de PREVIAS de la tarjeta (`previews32-v1.bin`, `CaratulasAdaptativas.cs`; `FaltaMiniatura` de `Form1.cs` lo cuenta como pendiente) guarda solo 1 024
+    con 2 procesadores (4 096 con mas) y la biblioteca tiene 8 433 discos: siempre faltan previas y el calentador las vuelve a hacer (y empuja
+    las de antes). Con la biblioteca del bar y el A4 (2 nucleos) lo mas probable es que en el bar pase LO MISMO (sin confirmar con su bitacora):
+    el banco lo mide como es. Es un hallazgo para el apartado de la pared, no del banco;
+  - LO QUE SIGUE SIENDO DE PRIMERA VEZ: las COPIAS y la MEDIDA DE CANCIONES (llevan horas; en el bar las copias acabaron y la medida B sigue). Para
+    acercarse mas al bar en el fondo se pueden apagar (`EXTRA_OS` con `copias=0` y `huecos_mide=0`), pero entonces el arranque no carga sus tablas.
+* **LAS VARIABLES DE GLIBC DEL LANZADOR** (`usr/bin/rocola`): `MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=1048576`, de fabrica
+  (`MALLOC=0` las quita). Sin ellas la memoria de C del banco no es la del bar (MEMORIA-R2-6).
+* **EL TOPE DE PORTADAS EN MEMORIA DEL BAR** (220; `TopeDePortadasPara` da 1 000 con los 16 GB de esta maquina): el gancho g1201 (`Codigo/Form1.cs:552`,
+  `RocolaOs/RocolaOs.RamDePrueba.cs`) hace que con `ROCOLA_RAM_MB=N` el tope sea el de una maquina de N MB; el banco pone `RAM_MB=2442` (la del bar) de
+  fabrica (`RAM_MB=0`: el de esta maquina). Sin la variable (en el bar), la RAM de verdad: lo de siempre.
+* **LOS HILOS POR SU NOMBRE**: `Mide.cs` traduce los numeros de hilo con `HilosRocola.Copia` (el registro de la rocola, como `r2-MEMORIA/R2Mem/Escucha.cs`):
+  `cpu.otros:<nombre>`. El programa NO se toco para eso (no hay gancho con prctl).
+* `envuelve_gl.py` envuelve tambien `DrawElements`. OJO: las sesiones de antes de esto (en frio, sin las variables y con 1 000 portadas) NO se comparan
+  con las de ahora: corre otra vez la serie de los dos programas.
+
 ## Como esta armado
 
 * **La rocola** corre con `taskset -c 2,3` (dos nucleos, como el A4), pantalla fuera de pantalla a 1280x1024, la calidad «Alta», los cuatro vidrios
@@ -55,7 +107,7 @@ nivel -24, luna_camino), `LLVMPIPE_CPUS` (por ejemplo `0,1`: los hilos de llvmpi
   `banco-medir=1`, asi corre todo lo de fabrica): la misma toma de cuadros del diagnostico de XP (`DiagCaptura`), los hilos de `/proc/self/task` por
   su nombre de Linux, `/proc/self/io`, el conteo de la API falsa (`peticiones.txt`) y `rocola-vivo.txt` (la memoria de .NET y de C, la limpieza, el
   arranque, `hueco_max*`). Escribe un renglon por tramo en `mide.tsv`.
-* **La tarjeta** (`BancoMide/Contador.cs` + `envuelve_gl.py`): en la copia de trabajo, las 11 llamadas a OpenGL que importan (`glDrawArrays`, `glClear`,
+* **La tarjeta** (`BancoMide/Contador.cs` + `envuelve_gl.py`): en la copia de trabajo, las 12 llamadas a OpenGL que importan (`glDrawArrays`, `glDrawElements`, `glClear`,
   `glTexImage2D`, `glTexSubImage2D`, `glBufferData`, `glBufferSubData`, ...) se renombran y se envuelven; la envoltura cuenta antes de llamar a la de
   verdad. Los triangulos se miden de sus vertices (la memoria del programa, o una copia del bufer que se hace al subirlo). Es una aproximacion
   (cada vertice recortado a la vista; no mira lo tapado), pero igual entre programas.

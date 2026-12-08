@@ -1,0 +1,528 @@
+// LA MALLA G DE LA AURORA CON INDICES (la 55, encargo PG; el hallazgo PANTALLA1 de la revision R2, «CIELO4 solo la G»). AUTOMATICO, sin interruptor:
+// NO CAMBIA LO QUE SE VE.
+//
+// LO DE ANTES: las siete lineas de la aurora que vibra (RocolaOs.AuroraVibra.cs, RocolaOsVibraArma) se armaban como una LISTA de triangulos: cada
+// cuadrito de cada banda, 6 vertices de 28 bytes (AurBanda), unos 25 900 vertices (708 KB) a 1280x1024 con la suavidad de fabrica, rehechos con cada
+// muestra de la onda (60 por segundo con musica) y mandados a la tarjeta (DrawMeshAdd -> glDrawArrays) en CADA cuadro.
+// LO DE AHORA: cada punto de la malla UNA vez (~5 400 puntos: los de una columna son los mismos para el cuadrito de su izquierda y el de su derecha;
+// las x son enteros exactos) y los triangulos como INDICES u16 (RocolaOsVibraArmaIdx), en el MISMO ORDEN y con los MISMOS tres vertices, bit a bit
+// (--prueba-aurora-idx lo comprueba en cientos de mallas: anchos, pasos, suavidades, calmas, luces de dia). Se dibujan con DrawMeshAddIdx: el mismo
+// estado que DrawMeshAdd (sin textura, el color del vertice, sumando luz), lo que Draw hace antes de dibujar aplicado a los PUNTOS (la imagen intermedia,
+// EscalaMedia, y la vineta punto por punto, Vinetea: las dos son funciones de cada vertice por separado) y glDrawElements con los puntos por el mismo
+// camino que elige la calibracion de XP (verticesModo: de la memoria del programa o del anillo del bufer de vertices).
+// glDrawElements de una lista de triangulos es, por la especificacion de OpenGL, lo mismo que glDrawArrays de la lista expandida.
+//
+// EL CAMINO DE SIEMPRE, POR CONSTRUCCION: si se graba la cinta de la tarjeta (CintaTarjeta.Graba), con la traza o los dibujos saltados (TrazaTarjeta),
+// mirando los errores de OpenGL (ROCOLA_ERRORES_GL), contando el area (CuentaArea: el medidor y el diagnostico), con una textura dividida, mientras la
+// calibracion de XP no decidio (y el dibujo seria uno de los suyos), con ROCOLA_AURORA_IDX=0 o con mas de 65 535 puntos: la malla se EXPANDE a la lista
+// de siempre (una vez por malla) y se llama a DrawMeshAdd. Si algo falla (una excepcion o un error de OpenGL en los primeros dibujos), se vuelve al
+// camino de siempre el resto de la sesion y se apunta UNA vez en la bitacora.
+// (Pruebas) ROCOLA_AURORA_IDX_ALTERNA=S: cada S segundos se cambia de camino y la bitacora dice el procesador del hilo de la pantalla de cada uno.
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Rocola.Pantalla;
+
+namespace Rocola
+{
+    internal static class RocolaOsVibraIndices
+    {
+        internal static readonly bool Apagado = Environment.GetEnvironmentVariable("ROCOLA_AURORA_IDX") == "0";
+        private static readonly double alternaMs = LeeAlterna();
+        private static double LeeAlterna()
+        {
+            double s; string v = Environment.GetEnvironmentVariable("ROCOLA_AURORA_IDX_ALTERNA");
+            return !string.IsNullOrEmpty(v) && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out s) && s > 0 ? s * 1000.0 : 0;
+        }
+        private static volatile bool fallo;
+        internal static bool NoVale { get { return Apagado || fallo; } }
+        // si la malla que se arma ahora va con indices
+        internal static bool Usa
+        {
+            get
+            {
+                if (NoVale) return false;
+                if (alternaMs > 0) return ((long)(PantallaRocola.AhoraMs / alternaMs) & 1) == 0;
+                return true;
+            }
+        }
+        // algo fallo: el resto de la sesion, el camino de siempre (y una sola linea en la bitacora)
+        internal static void Falla(string que)
+        {
+            if (fallo) return;
+            fallo = true;
+            try { RocolaOs.Apunta(RocolaOsAuroraVibra.Funcion, "la malla con indices fallo (" + que + "): el resto de la sesion se dibuja como antes"); } catch { }
+        }
+        internal static long Dibujados, Expandidos;   // (vivo.txt) cuadros dibujados por indices y por la lista de siempre
+        internal static int UltimosPuntos, UltimosIndices;
+        internal static string Vivo()
+        {
+            return "camino=" + (NoVale ? "lista" : "indices") + " puntos=" + UltimosPuntos.ToString(CultureInfo.InvariantCulture)
+                + " con_indices=" + Dibujados.ToString(CultureInfo.InvariantCulture) + " con_lista=" + Expandidos.ToString(CultureInfo.InvariantCulture)
+                + " bytes_cuadro=" + (UltimosPuntos > 0 ? UltimosPuntos * Tarjeta.VtxSize + UltimosIndices * 2 : UltimosIndices * Tarjeta.VtxSize).ToString(CultureInfo.InvariantCulture);
+        }
+
+        // ---- (pruebas) ROCOLA_AURORA_IDX_ALTERNA: el procesador del hilo de la pantalla con cada camino, en la misma corrida ----
+        [DllImport("libc", EntryPoint = "clock_gettime")] private static extern unsafe int ClockGetTime(int reloj, long* ts);
+        private static unsafe long CpuNs() { long* ts = stackalloc long[2]; return ClockGetTime(3, ts) == 0 ? ts[0] * 1000000000L + ts[1] : 0; }   // CLOCK_THREAD_CPUTIME_ID
+        private static long alternaVentana = -1, alternaCpu0, alternaCuadros; private static bool alternaConIdx;
+        // una vez por cuadro, en el hilo de la pantalla (RocolaOsVibraPinta)
+        internal static void Cuadro()
+        {
+            if (alternaMs <= 0) return;
+            long v = (long)(PantallaRocola.AhoraMs / alternaMs);
+            if (v != alternaVentana)
+            {
+                long cpu = CpuNs();
+                if (alternaVentana >= 0 && alternaCuadros > 0)
+                    RocolaOs.Apunta(RocolaOsAuroraVibra.Funcion, "(alterna) camino=" + (alternaConIdx ? "indices" : "lista") + " cuadros=" + alternaCuadros
+                        + " cpu_pantalla_ms=" + ((cpu - alternaCpu0) / 1e6).ToString("0.0", CultureInfo.InvariantCulture)
+                        + " ms_por_cuadro=" + ((cpu - alternaCpu0) / 1e6 / alternaCuadros).ToString("0.000", CultureInfo.InvariantCulture));
+                alternaVentana = v; alternaCpu0 = cpu; alternaCuadros = 0; alternaConIdx = Usa;
+            }
+            alternaCuadros++;
+        }
+
+        [ModuleInitializer]
+#pragma warning disable CA2255
+        internal static void Registra()
+#pragma warning restore CA2255
+        {
+            RocolaOsOrdenes.Si("--prueba-aurora-idx", GpuPanel.RocolaOsVibraIdxPrueba);
+        }
+    }
+
+    internal sealed unsafe partial class DispositivoTarjeta
+    {
+        private int idxComprobados;
+        // LA MALLA PLANA SUMANDO LUZ, CON INDICES (DrawMeshAdd con los puntos una vez y los triangulos como indices u16). True: dibujada (o no habia que
+        // dibujar nada, como DrawMeshAdd con el dispositivo perdido). False: el que llama expande la lista y llama a DrawMeshAdd (el camino de siempre).
+        // SI EL CAMINO DE LOS INDICES VALE AHORA para una malla de nPuntos puntos y tris triangulos (sin tocar nada). Lo pregunta RocolaOsVibraPinta al
+        // ARMAR la malla: si no vale, la arma como lista (RocolaOsVibraArma, la de siempre) y no hay que expandir nada en cada cuadro (el medidor y el
+        // diagnostico de Ctrl+F3, con CuentaArea, miden el mismo trabajo que antes). Lo que no se sabe que da lo mismo: no.
+        internal bool RocolaOsIdxAcepta(int nPuntos, int tris)
+        {
+            if (RocolaOsVibraIndices.NoVale || CintaTarjeta.Graba || TrazaTarjeta.Activa || erroresGl) return false;
+            if (nPuntos <= 0 || nPuntos > 65535 || tris < JuntaMaxTris) return false;
+            if (dev == IntPtr.Zero || lost || CuentaArea) return false;
+            // (la calibracion de XP aun sin decidir: sus dibujos de prueba, y el primero que la empieza, van como siempre)
+            if (!verticesSinSoporte && tris * 3 <= 196608 && verticesModo == 0 && (verticesPruebaTris == 0 || verticesPruebaTris == tris)) return false;
+            return true;
+        }
+        internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris)
+        {
+            // lo que no se sabe que da lo mismo (antes de tocar ningun estado)
+            if (puntos == null || idx == null || (long)tris * 3 > idx.Length || !inScene || !RocolaOsIdxAcepta(nPuntos, tris)) return false;
+            int trisP = (nPuntos + 2) / 3;   // (EscalaMedia y Vinetea trabajan de tres en tres: los puntos llevan dos de holgura)
+            if ((long)trisP * 3 > puntos.Length) return false;
+            // el camino de los vertices: el mismo que tomaria DrawFisico con la lista (Triangulos de la memoria del programa o el anillo del bufer)
+            bool cliente = verticesSinSoporte || tris * 3 > 196608 || verticesModo != 2;
+            // el estado de DrawMeshAdd, en su orden
+            Tex(IntPtr.Zero); TssDiffuse(); Blend(2);
+            if (lost) return true;   // (DrawMeshAdd no dibujaria nada)
+            if (TexturasDivididasGpu.Busca(texturaLogica) != null) return false;
+            // lo que Draw hace antes de dibujar, a los puntos (funciones de cada vertice por separado)
+            Tarjeta.Vtx[] p = puntos;
+            if (enMedia) { p = EscalaMedia(puntos, trisP); if (p == null) return false; }
+            else if (VinetaPuntos) { p = Vinetea(puntos, trisP); if (p == null) return false; }
+            Pedidos++;
+            Junta();   // (DrawFisico: lo grande va despues de lo que quedara pendiente)
+            bool comprueba = idxComprobados < 3;
+            try
+            {
+                if (comprueba) while (GlMas.GetError() != 0) { }
+                fixed (Tarjeta.Vtx* pp = p)
+                fixed (ushort* pi = idx)
+                {
+                    if (!cliente && !IdxDeBufer(pp, nPuntos, pi, tris)) cliente = true;   // (sin bufer: como DibujaVertices, a la memoria del programa)
+                    if (cliente) sombreadores.TriangulosIndices((IntPtr)pp, pi, tris * 3, destAncho, destAlto);
+                }
+                if (comprueba)
+                {
+                    idxComprobados++;
+                    uint e = GlMas.GetError();
+                    if (e != 0) { Pedidos--; RocolaOsVibraIndices.Falla("OpenGL dio el error 0x" + e.ToString("x") + (cliente ? "" : " con el bufer")); return false; }
+                }
+                Envios++;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                try { GL.BindBuffer(GL.ARRAY_BUFFER, 0); } catch { }
+                Pedidos--;
+                RocolaOsVibraIndices.Falla(ex.GetType().Name + ": " + ex.Message);
+                return false;
+            }
+        }
+        // DibujaVertices con los puntos: el mismo anillo (DYNAMIC, DISCARD al volver al principio, NOOVERWRITE despues). False: no hay bufer.
+        private bool IdxDeBufer(Tarjeta.Vtx* pp, int n, ushort* pi, int tris)
+        {
+            if (verticesGpu == IntPtr.Zero || n > verticesCap)
+            {
+                LiberaVertices();
+                verticesCap = Math.Max(49152, n);
+                verticesGpu = CreaBuferVertices(verticesCap * Tarjeta.VtxSize);
+                if (verticesGpu == IntPtr.Zero) { LiberaVertices(); verticesSinSoporte = true; return false; }
+            }
+            if (verticesPos + n > verticesCap) verticesPos = 0;
+            SubeVertices((uint)verticesGpu, verticesPos * Tarjeta.VtxSize, n * Tarjeta.VtxSize, (IntPtr)pp, verticesPos == 0);
+            GL.BindBuffer(GL.ARRAY_BUFFER, (uint)verticesGpu);
+            try { sombreadores.TriangulosIndicesDeBufer(verticesPos, pi, tris * 3, destAncho, destAlto); }
+            finally { GL.BindBuffer(GL.ARRAY_BUFFER, 0); }
+            verticesPos += n;
+            return true;
+        }
+        // (pruebas, --prueba-aurora-idx) el camino de los vertices que decidiria la calibracion, y los contadores
+        internal void RocolaOsIdxPruebaModo(int modo, int pruebaTris) { verticesModo = modo; verticesPruebaTris = pruebaTris; }
+        internal string RocolaOsIdxCuenta() { return Pedidos + "/" + Envios + "/" + Cambios; }
+    }
+
+    internal sealed partial class GpuStarfield
+    {
+        // (RocolaOsVibraPinta) True: hecho (sin dispositivo no hay nada que dibujar, como DrawMeshAdd). False: el que llama dibuja la lista de siempre.
+        internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris) { return !Ok || gpu.RocolaOsDrawMeshAddIdx(puntos, nPuntos, idx, tris); }
+        internal bool RocolaOsIdxAcepta(int nPuntos, int tris) { return Ok && gpu.RocolaOsIdxAcepta(nPuntos, tris); }
+    }
+
+    internal sealed partial class GpuPanel
+    {
+        // cuantos puntos tiene la malla con 'segs' tramos: las lineas de arriba y de abajo 6 filas por columna, las de en medio 5
+        internal static int RocolaOsVibraPuntos(int segs) { return (segs + 1) * (5 * RocolaOsAuroraVibra.Lineas + 2); }
+        // y cuantos triangulos: por tramo, 5 bandas de 2 en la de arriba y la de abajo y 4 en las de en medio
+        internal static int RocolaOsVibraTris(int segs) { return segs * (2 * 10 + (RocolaOsAuroraVibra.Lineas - 2) * 8); }
+
+        // RocolaOsVibraArma CON INDICES: la MISMA cuenta (si se cambia una, cambiar la otra: --prueba-aurora-idx lo comprueba bit a bit), pero cada punto de
+        // cada columna se escribe UNA vez (por linea, columna a columna, de arriba abajo) y los triangulos van por indices en el MISMO orden y con los mismos
+        // vertices que AurBanda (por banda: izquierda arriba, derecha arriba, izquierda abajo, derecha arriba, derecha abajo, izquierda abajo). El punto de la
+        // columna j es el de la derecha del tramo j y el de la izquierda del tramo j+1: su x (-8 + j*paso con paso entero) es un entero exacto en float, igual
+        // por los dos lados, y su altura y sus colores salen de la misma columna. Devuelve cuantos puntos; nIdx, cuantos indices (= los vertices de antes).
+        internal static int RocolaOsVibraArmaIdx(Tarjeta.Vtx[] v, ushort[] idx, out int nIdx, float[] hs, uint[] cPie, uint[] cPunta, float[] bRaya, float[] bFilo, float ancho, float ejeY,
+            float[] e, double t, float calma, int paso, float luz = 1f, float alto = 400f, float dim = 1f, float luzArriba = -1f)
+        {
+            float[] amp = vAmp ?? (vAmp = new float[8]), fase = vFase ?? (vFase = new float[8]), k2 = vK2 ?? (vK2 = new float[8]);
+            double dos = 2.0 * Math.PI;
+            for (int b = 0; b < 8; b++)
+            {
+                amp[b] = RocolaOsAuroraVibra.Amp[b] * e[b] * (0.35f + 0.65f * calma);
+                double ph = t * (0.35 + 0.62 * b) * ((b & 1) == 1 ? 1 : -1) * dos / (RocolaOsAuroraVibra.Onda[b] / 60.0) * 0.35;
+                fase[b] = (float)(ph - dos * Math.Floor(ph / dos));
+                k2[b] = (float)(dos / RocolaOsAuroraVibra.Onda[b]);
+            }
+            int segs = (int)Math.Ceiling((ancho + 16f) / paso);
+            int n = 0, ni = 0;
+            if (vYy == null || vYy.Length < segs + 1) { vYy = new float[segs + 1]; vKk = new float[segs + 1]; vTonos = new uint[segs + 1]; vNucleos = new uint[segs + 1]; }
+            float[] yy = vYy, kk = vKk; uint[] tonos = vTonos, nucleos = vNucleos;
+            if (vSinT == null || vSinT.Length < 8 * (segs + 1)) { vSinT = new double[8 * (segs + 1)]; vCosT = new double[8 * (segs + 1)]; }
+            if (vSdl == null)
+            {
+                vSdl = new double[8 * RocolaOsAuroraVibra.Lineas]; vCdl = new double[8 * RocolaOsAuroraVibra.Lineas];
+                for (int li = 0; li < RocolaOsAuroraVibra.Lineas; li++)
+                    for (int b = 0; b < 8; b++) { double d = (double)(li * 0.45f + b * 1.9f); vSdl[li * 8 + b] = Math.Sin(d); vCdl[li * 8 + b] = Math.Cos(d); }
+            }
+            if (vSpan0 == null || vSpan0.Length < segs + 1) { vSpan0 = new float[segs + 1]; vK0 = new float[segs + 1]; vCol = new int[segs + 1]; }
+            double[] sinT = vSinT, cosT = vCosT, sdl = vSdl, cdl = vCdl; float[] span0 = vSpan0, k0 = vK0; int[] cols = vCol;
+            for (int j = 0; j <= segs; j++)
+            {
+                float x = -8f + j * paso;
+                float p = x / ancho * AurCols; if (p < 0f) p = 0f; else if (p > AurCols) p = AurCols;
+                int i = (int)p; float u = p - i; if (i >= AurCols) { i = AurCols; u = 0f; }
+                float sp = AurCurvaH(hs, i, u) - AurLineaAlza; if (sp < 0f) sp = 0f; span0[j] = sp;
+                int c = (int)(p + 0.5f); if (c > AurCols) c = AurCols; cols[j] = c;
+                float lv = (hs[c] / alto - 0.2f) / 0.8f; if (lv < 0f) lv = 0f; else if (lv > 1f) lv = 1f;
+                k0[j] = (0.9f + 0.3f * lv) * (0.8f + 0.2f * dim);
+                for (int b = 0; b < 8; b++) { double th = (double)(k2[b] * x + fase[b]); var sc = Math.SinCos(th); sinT[j * 8 + b] = sc.Sin; cosT[j * 8 + b] = sc.Cos; }
+            }
+            float nucleoBlanco = RocolaOsCieloFiestas.NucleoBlanco();
+            for (int li = RocolaOsAuroraVibra.Lineas - 1; li >= 0; li--)
+            {
+                float f = RocolaOsAuroraVibra.Fraccion[li]; bool arriba = li == RocolaOsAuroraVibra.Lineas - 1, abajo = li == 0;
+                float amL = arriba ? 0.55f : (0.75f - 0.2f * f); if (abajo) amL = 1f;
+                float ond = (abajo ? 1f : 0.8f) * (1f - li * 0.06f);
+                float al = arriba ? 1f : (abajo ? 0.95f : 0.55f + 0.25f * f);
+                float coreA0 = arriba ? 0.88f : (abajo ? 0.9f : 0.62f), haloA0 = coreA0 * 0.45f;
+                float blanco = arriba ? 0.45f : (abajo ? 0.5f : 0.28f);
+                float hw = arriba ? 13f : (abajo ? 11f : 4.5f), mh = arriba ? 5f : (abajo ? 4f : 1.8f), cw = arriba ? 1.6f : (abajo ? 1.4f : 0f);
+                float luzL = luzArriba < 0f ? luz : luz + (luzArriba - luz) * f;
+                for (int j = 0; j <= segs; j++)
+                {
+                    float span = span0[j];
+                    float w = 0f;
+                    int o = j * 8, od = li * 8;
+                    for (int b = 0; b < 8; b++) w += amp[b] * (float)(sinT[o + b] * cdl[od + b] + cosT[o + b] * sdl[od + b]);
+                    float y = ejeY - 1f - span * f + w * amL * ond;
+                    if (!abajo && y > ejeY - 3f) y = ejeY - 3f;
+                    yy[j] = y;
+                    int c = cols[j];
+                    uint tono = AurLerpRgb(cPie[c], cPunta[c], f);
+                    tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco * nucleoBlanco);
+                    float k = k0[j];
+                    kk[j] = k * al * (calma >= 1f ? 1f : calma) * luzL;
+                }
+                // los puntos: columna a columna, sus filas de arriba abajo (con nucleo parejo, cw > 0: 6; sin el: 5)
+                int filas = cw > 0f ? 6 : 5, base0 = n;
+                for (int j = 0; j <= segs; j++)
+                {
+                    float xc = -8f + j * paso;
+                    float yv = yy[j];
+                    uint c0 = AurArgb(tonos[j], 0f), c1 = AurArgb(tonos[j], Math.Min(1f, haloA0 * kk[j])), c2 = AurArgb(nucleos[j], Math.Min(1f, coreA0 * kk[j]));
+                    if (cw > 0f)
+                    {
+                        AurV3(ref v[n], xc, yv - hw, c0); AurV3(ref v[n + 1], xc, yv - mh, c1); AurV3(ref v[n + 2], xc, yv - cw, c2);
+                        AurV3(ref v[n + 3], xc, yv + cw, c2); AurV3(ref v[n + 4], xc, yv + mh, c1); AurV3(ref v[n + 5], xc, yv + hw, c0);
+                        n += 6;
+                    }
+                    else
+                    {
+                        AurV3(ref v[n], xc, yv - hw, c0); AurV3(ref v[n + 1], xc, yv - mh, c1); AurV3(ref v[n + 2], xc, yv, c2);
+                        AurV3(ref v[n + 3], xc, yv + mh, c1); AurV3(ref v[n + 4], xc, yv + hw, c0);
+                        n += 5;
+                    }
+                }
+                // los triangulos: tramo a tramo y banda a banda, como AurBanda
+                for (int j = 1; j <= segs; j++)
+                {
+                    int L = base0 + (j - 1) * filas, R = L + filas;
+                    for (int b = 0; b < filas - 1; b++)
+                    {
+                        idx[ni] = (ushort)(L + b); idx[ni + 1] = (ushort)(R + b); idx[ni + 2] = (ushort)(L + b + 1);
+                        idx[ni + 3] = (ushort)(R + b); idx[ni + 4] = (ushort)(R + b + 1); idx[ni + 5] = (ushort)(L + b + 1);
+                        ni += 6;
+                    }
+                }
+            }
+            nIdx = ni;
+            return n;
+        }
+
+        // la lista de siempre a partir de los puntos y los indices (el camino de siempre y las pruebas): v[k] = puntos[idx[k]]
+        internal static unsafe void RocolaOsVibraExpande(Tarjeta.Vtx[] v, Tarjeta.Vtx[] puntos, ushort[] idx, int nIdx)
+        {
+            if (nIdx > v.Length || nIdx > idx.Length) throw new ArgumentOutOfRangeException(nameof(nIdx));
+            int n = puntos.Length;
+            fixed (Tarjeta.Vtx* d = v) fixed (Tarjeta.Vtx* p = puntos) fixed (ushort* ix = idx)
+                for (int k = 0; k < nIdx; k++) { int i = ix[k]; if (i >= n) throw new IndexOutOfRangeException(); d[k] = p[i]; }
+        }
+
+        // ---------------------------------------------------------------- la orden de prueba
+        // rocola-xp --prueba-aurora-idx [mide] [gl [ANCHOxALTO]]
+        //   (siempre) la malla con indices, expandida, es la de antes BIT A BIT en muchas mallas (anchos, las tres suavidades con sus pasos y los de
+        //             «Ligera», calmas, luces de dia, alturas y colores al azar); los indices no se salen de los puntos; los puntos caben en u16
+        //   mide      armar antes y ahora (y expandir), mediana de 7 tandas intercaladas, y los bytes que se mandan por cuadro
+        //   gl        (con OpenGL: fuera de pantalla, llvmpipe o GALLIUM_DRIVER=softpipe) el fondo del dispositivo dibujado con la lista (DrawMeshAdd) y con los
+        //             indices (DrawMeshAddIdx), BYTE A BYTE, sobre un cielo, con los vertices de la memoria del programa y del bufer, con la vineta punto por
+        //             punto y en la imagen intermedia; y los casos en que el camino nuevo se niega (calibracion, area, ROCOLA_AURORA_IDX=0...)
+        internal static int RocolaOsVibraIdxPrueba(string[] a)
+        {
+            bool mide = Array.IndexOf(a, "mide") >= 0, gl = Array.IndexOf(a, "gl") >= 0;
+            int bien = 0, mal = 0;
+            Action<bool, string> si = (ok, que) => { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; };
+            int colsAntes = RocolaOsAuroraSuave.Cols;
+            try
+            {
+                ulong sem = 0x9E3779B97F4A7C15UL;
+                Func<float> rnd = () => { sem ^= sem << 13; sem ^= sem >> 7; sem ^= sem << 17; return (sem >> 11) / (float)(1UL << 53); };
+                // (1) BIT A BIT
+                int mallas = 0, distintas = 0, malIdx = 0, maxPuntos = 0; long vertices = 0;
+                int[] anchos = { 1024, 1280, 1920, 800, 1366, 1023, 1600 };
+                int[] pasos = { 12, 9, 6, 16, 8 };
+                foreach (int cols in RocolaOsAuroraSuave.ColsDe)
+                {
+                    RocolaOsAuroraSuave.Cols = cols;
+                    int puntosCol = cols + 1;
+                    float[] hs = new float[puntosCol], li = new float[puntosCol], ni = new float[puntosCol];
+                    uint[] cp = new uint[puntosCol], cn = new uint[puntosCol];
+                    foreach (int ancho in anchos)
+                        foreach (int paso in pasos)
+                            for (int w = 0; w < 6; w++)
+                            {
+                                for (int i = 0; i < puntosCol; i++)
+                                {
+                                    hs[i] = w == 0 ? 0f : 20f + 380f * rnd(); li[i] = rnd(); ni[i] = rnd();
+                                    cp[i] = (uint)(rnd() * 16777215f); cn[i] = (uint)(rnd() * 16777215f);
+                                }
+                                float[] e = new float[8]; for (int b = 0; b < 8; b++) e[b] = w == 1 ? 0f : rnd();
+                                double t = rnd() * 5000.0;
+                                float calma = w % 3 == 0 ? 1f : (w % 3 == 1 ? 0.35f : rnd());
+                                float luz = w == 2 ? 0.15f : (w == 4 ? 0.45f : 1f);
+                                float luzArriba = w == 3 ? 0.9f : (w == 5 ? 0.15f : -1f);
+                                float dim = w == 4 ? 0.3f : 1f, alto = w == 5 ? 300f : 400f, eje = 520f + 300f * rnd();
+                                int segs = (int)Math.Ceiling((ancho + 16f) / paso);
+                                int nv = RocolaOsAuroraVibra.Lineas * segs * 30, np = RocolaOsVibraPuntos(segs);
+                                Tarjeta.Vtx[] antes = new Tarjeta.Vtx[nv], p = new Tarjeta.Vtx[np + 2], exp = new Tarjeta.Vtx[nv];
+                                ushort[] idx = new ushort[nv];
+                                int nA = RocolaOsVibraArma(antes, hs, cp, cn, li, ni, ancho, eje, e, t, calma, paso, luz, alto, dim, luzArriba);
+                                int nIdx; int nP = RocolaOsVibraArmaIdx(p, idx, out nIdx, hs, cp, cn, li, ni, ancho, eje, e, t, calma, paso, luz, alto, dim, luzArriba);
+                                mallas++; vertices += nA; if (nP > maxPuntos) maxPuntos = nP;
+                                bool ok = nIdx == nA && nP == np && nP <= 65535 && nIdx == 3 * RocolaOsVibraTris(segs);
+                                for (int k = 0; ok && k < nIdx; k++) if (idx[k] >= nP) { ok = false; malIdx++; }
+                                if (ok)
+                                {
+                                    RocolaOsVibraExpande(exp, p, idx, nIdx);
+                                    ok = MemoryMarshal.AsBytes(new ReadOnlySpan<Tarjeta.Vtx>(antes, 0, nA)).SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<Tarjeta.Vtx>(exp, 0, nIdx)));
+                                }
+                                if (!ok) distintas++;
+                            }
+                }
+                RocolaOsAuroraSuave.Cols = colsAntes;
+                si(distintas == 0, "la malla con indices, expandida, es la de antes BIT A BIT: " + mallas + " mallas (3 suavidades x 7 anchos x 5 pasos x 6 casos: calmas, luces de dia, sin musica, sin aurora), " + vertices + " vertices; distintas: " + distintas + (malIdx > 0 ? " (indices fuera: " + malIdx + ")" : ""));
+                si(maxPuntos <= 65535, "los puntos caben en indices de 16 bits (el mayor: " + maxPuntos + " puntos)");
+
+                // (2) LO QUE CUESTA ARMARLA Y LO QUE SE MANDA
+                if (mide) Mide(rnd);
+                // (3) EN LA TARJETA
+                if (gl) EnLaTarjeta(a, si, rnd);
+            }
+            finally { RocolaOsAuroraSuave.Cols = colsAntes; }
+            Console.WriteLine("--prueba-aurora-idx: " + bien + " bien, " + mal + " mal");
+            return mal == 0 ? 0 : 1;
+        }
+
+        private static void Mide(Func<float> rnd)
+        {
+            CultureInfo ci = CultureInfo.InvariantCulture;
+            foreach (int[] caso in new[] { new[] { 1280, 9, 216 }, new[] { 1024, 9, 216 }, new[] { 1280, 12, 144 }, new[] { 1920, 9, 216 } })
+            {
+                int ancho = caso[0], paso = caso[1]; RocolaOsAuroraSuave.Cols = caso[2];
+                int puntosCol = caso[2] + 1;
+                float[] hs = new float[puntosCol], li = new float[puntosCol], ni = new float[puntosCol]; uint[] cp = new uint[puntosCol], cn = new uint[puntosCol];
+                for (int i = 0; i < puntosCol; i++)
+                {
+                    float fx = (float)i / caso[2];
+                    hs[i] = 120f + 90f * (float)Math.Sin(fx * 7.0) + 40f * (float)Math.Sin(fx * 23.0);
+                    ni[i] = 0.55f; li[i] = 0.75f; cp[i] = 0x00305FD0u + (uint)(i * 3); cn[i] = 0x0090FFC8u - (uint)(i * 5);
+                }
+                float[] e = { .9f, .8f, .7f, .6f, .5f, .4f, .3f, .2f };
+                int segs = (int)Math.Ceiling((ancho + 16f) / paso);
+                int nv = RocolaOsAuroraVibra.Lineas * segs * 30, np = RocolaOsVibraPuntos(segs);
+                Tarjeta.Vtx[] vg = new Tarjeta.Vtx[nv], vp = new Tarjeta.Vtx[np + 2], ve = new Tarjeta.Vtx[nv]; ushort[] idx = new ushort[nv];
+                int nG = 0, nP = 0, nIdx = 0;
+                for (int w = 0; w < 300; w++) { nG = RocolaOsVibraArma(vg, hs, cp, cn, li, ni, ancho, 640, e, w * 0.03, 1f, paso); nP = RocolaOsVibraArmaIdx(vp, idx, out nIdx, hs, cp, cn, li, ni, ancho, 640, e, w * 0.03, 1f, paso); }
+                const int tandas = 7, vueltas = 300;
+                double[] tA = new double[tandas], tB = new double[tandas], tE = new double[tandas];
+                for (int r = 0; r < tandas; r++)
+                {
+                    long s0 = Stopwatch.GetTimestamp();
+                    for (int w = 0; w < vueltas; w++) nG = RocolaOsVibraArma(vg, hs, cp, cn, li, ni, ancho, 640, e, w * 0.03, 1f, paso);
+                    tA[r] = (Stopwatch.GetTimestamp() - s0) * 1000.0 / Stopwatch.Frequency / vueltas;
+                    s0 = Stopwatch.GetTimestamp();
+                    for (int w = 0; w < vueltas; w++) nP = RocolaOsVibraArmaIdx(vp, idx, out nIdx, hs, cp, cn, li, ni, ancho, 640, e, w * 0.03, 1f, paso);
+                    tB[r] = (Stopwatch.GetTimestamp() - s0) * 1000.0 / Stopwatch.Frequency / vueltas;
+                    s0 = Stopwatch.GetTimestamp();
+                    for (int w = 0; w < vueltas; w++) RocolaOsVibraExpande(ve, vp, idx, nIdx);
+                    tE[r] = (Stopwatch.GetTimestamp() - s0) * 1000.0 / Stopwatch.Frequency / vueltas;
+                }
+                double[] sA = (double[])tA.Clone(), sB = (double[])tB.Clone(); Array.Sort(sA); Array.Sort(sB); Array.Sort(tE);
+                Console.WriteLine("MIDE  " + ancho + " px, paso " + paso + ", " + caso[2] + " trozos: armar la lista " + sA[tandas / 2].ToString("0.0000", ci) + " ms (" + nG + " vertices, " + (nG * 28 / 1024) + " KB)"
+                    + "; con indices " + sB[tandas / 2].ToString("0.0000", ci) + " ms (" + nP + " puntos " + (nP * 28 / 1024) + " KB + " + nIdx + " indices " + (nIdx * 2 / 1024) + " KB = " + ((nP * 28 + nIdx * 2) / 1024) + " KB por cuadro)"
+                    + " -> " + (100.0 * (sB[tandas / 2] - sA[tandas / 2]) / sA[tandas / 2]).ToString("+0;-0", ci) + " %; expandir (solo el camino de siempre) " + tE[tandas / 2].ToString("0.0000", ci) + " ms");
+                Console.WriteLine("      tandas lista: " + string.Join(" ", Array.ConvertAll(tA, x => x.ToString("0.000", ci))) + " | indices: " + string.Join(" ", Array.ConvertAll(tB, x => x.ToString("0.000", ci))));
+            }
+        }
+
+        [DllImport("libEGL.so.1")] private static extern IntPtr eglGetCurrentContext();
+        private static void EnLaTarjeta(string[] a, Action<bool, string> si, Func<float> rnd)
+        {
+            int W = 1280, H = 1024;
+            int k0 = Array.IndexOf(a, "gl");
+            if (k0 + 1 < a.Length && a[k0 + 1].Contains('x')) { string[] m = a[k0 + 1].Split('x'); W = int.Parse(m[0], CultureInfo.InvariantCulture); H = int.Parse(m[1], CultureInfo.InvariantCulture); }
+            object contexto = null;
+            if (eglGetCurrentContext() == IntPtr.Zero) contexto = new FueraDePantalla(W, H);
+            GC.KeepAlive(contexto);
+            DispositivoTarjeta d = new DispositivoTarjeta(IntPtr.Zero, W, H);
+            if (!d.Ok) { si(false, "el dispositivo de la tarjeta fuera de pantalla"); return; }
+            Console.WriteLine("      tarjeta: " + GL.Texto(GL.RENDERER) + ", " + W + "x" + H);
+            // un cielo de fondo (opaco, un degradado) que tapa todo
+            Tarjeta.Vtx[] cielo = new Tarjeta.Vtx[6];
+            Action<int, float, float, uint> cv = (i, x, y, c) => { cielo[i].X = x - 0.5f; cielo[i].Y = y - 0.5f; cielo[i].Z = 0f; cielo[i].Rhw = 1f; cielo[i].Color = c; cielo[i].U = cielo[i].V = 0f; };
+            cv(0, 0, 0, 0xFF101840u); cv(1, W, 0, 0xFF203060u); cv(2, 0, H, 0xFF050810u); cv(3, W, 0, 0xFF203060u); cv(4, W, H, 0xFF100818u); cv(5, 0, H, 0xFF050810u);
+            // en la imagen intermedia, un cielo con margen: la tapa entera (su fila y su columna de sobra tambien), sin restos del cuadro de antes
+            Tarjeta.Vtx[] cieloM = (Tarjeta.Vtx[])cielo.Clone();
+            for (int i = 0; i < 6; i++) { cieloM[i].X = cieloM[i].X < W / 2 ? -64.5f : W + 63.5f; cieloM[i].Y = cieloM[i].Y < H / 2 ? -64.5f : H + 63.5f; }
+            // (un cuadro de calentar: el primero del dispositivo pone sus estados por primera vez; y acaba sumando luz como cada caso: los dos cuadros de
+            // cada caso empiezan con el mismo estado y cuentan los mismos cambios)
+            d.BeginFrame(); d.DrawSkyN(cielo, 2); d.DrawMeshAdd(cielo, 2); d.EndFrame();
+            int casos = 0, distintos = 0, negados = 0; string primero = null; int maxDif = 0;
+            int[] cols = { 216, 144, 288 }; int[] pasos = { 9, 12, 6 };
+            for (int m = 0; m < 3; m++)
+            {
+                RocolaOsAuroraSuave.Cols = cols[m];
+                int pc = cols[m] + 1, paso = pasos[m];
+                float[] hs = new float[pc], li = new float[pc], ni = new float[pc]; uint[] cp = new uint[pc], cn = new uint[pc];
+                for (int i = 0; i < pc; i++) { hs[i] = 60f + 300f * rnd(); li[i] = rnd(); ni[i] = rnd(); cp[i] = (uint)(rnd() * 16777215f); cn[i] = (uint)(rnd() * 16777215f); }
+                float[] e = new float[8]; for (int b = 0; b < 8; b++) e[b] = 0.3f + 0.7f * rnd();
+                int segs = (int)Math.Ceiling((W + 16f) / paso);
+                Tarjeta.Vtx[] p = new Tarjeta.Vtx[RocolaOsVibraPuntos(segs) + 2], lista = new Tarjeta.Vtx[RocolaOsAuroraVibra.Lineas * segs * 30]; ushort[] idx = new ushort[lista.Length];
+                int nIdx; int nP = RocolaOsVibraArmaIdx(p, idx, out nIdx, hs, cp, cn, li, ni, W, H * 0.75f, e, 12.5 + m, m == 1 ? 0.35f : 1f, paso, 1f, 400f, 1f, m == 2 ? 0.5f : -1f);
+                RocolaOsVibraExpande(lista, p, idx, nIdx);
+                int tris = nIdx / 3;
+                foreach (int modo in new[] { 1, 2 })
+                    foreach (string extra in new[] { "", "vineta", "media" })
+                    {
+                        d.RocolaOsIdxPruebaModo(modo, 1);
+                        string[] cuenta = new string[2];
+                        byte[][] fondo = new byte[2][];
+                        bool negado = false;
+                        for (int camino = 0; camino < 2; camino++)
+                        {
+                            d.VinetaPuntos = extra == "vineta";
+                            d.EmpiezaCuenta(false);
+                            d.BeginFrame();
+                            d.DrawSkyN(cielo, 2);
+                            bool media = extra == "media" && d.EmpiezaMedia(W, H, 2);
+                            if (media) d.DrawSkyN(cieloM, 2);
+                            if (camino == 0) d.DrawMeshAdd(lista, tris);
+                            else if (!d.RocolaOsDrawMeshAddIdx(p, nP, idx, tris)) { negado = true; d.DrawMeshAdd(lista, tris); }
+                            if (media)
+                            {
+                                d.TerminaMedia();
+                                Tarjeta.Vtx[] q = new Tarjeta.Vtx[6]; int mw = DispositivoTarjeta.MediaLado(W, 2), mh = DispositivoTarjeta.MediaLado(H, 2);
+                                float u1 = mw / (float)Pow2Prueba(mw), v1 = mh / (float)Pow2Prueba(mh);
+                                Action<int, float, float, float, float> qv = (i, x, y, u, v) => { q[i].X = x - 0.5f; q[i].Y = y - 0.5f; q[i].Z = 0f; q[i].Rhw = 1f; q[i].Color = 0xFFFFFFFFu; q[i].U = u; q[i].V = v; };
+                                qv(0, 0, 0, 0, 0); qv(1, W, 0, u1, 0); qv(2, 0, H, 0, v1); qv(3, W, 0, u1, 0); qv(4, W, H, u1, v1); qv(5, 0, H, 0, v1);
+                                d.DibujaMedia(q, 2);
+                            }
+                            cuenta[camino] = d.RocolaOsIdxCuenta();
+                            d.VinetaPuntos = false;
+                            d.EndFrame();
+                            int w2, h2; fondo[camino] = d.LeeFondo(out w2, out h2);
+                        }
+                        casos++;
+                        if (negado) negados++;
+                        int dif = 0, mayor = 0;
+                        if (fondo[0] == null || fondo[1] == null || fondo[0].Length != fondo[1].Length) dif = -1;
+                        else for (int i = 0; i < fondo[0].Length; i++) { int x = Math.Abs(fondo[0][i] - fondo[1][i]); if (x != 0) { dif++; if (x > mayor) mayor = x; } }
+                        if (dif != 0 || negado || cuenta[0] != cuenta[1])
+                        {
+                            distintos++; if (mayor > maxDif) maxDif = mayor;
+                            Console.WriteLine("      distinto: malla " + m + ", " + (modo == 1 ? "memoria" : "bufer") + (extra != "" ? ", " + extra : "") + ": " + dif + " bytes (el mayor " + mayor + ")" + (negado ? ", NEGADO" : "") + ", cuentas " + cuenta[0] + " y " + cuenta[1]);
+                            primero = primero ?? ("malla " + m + ", " + (modo == 1 ? "memoria" : "bufer") + (extra != "" ? ", " + extra : "") + ": " + dif + " bytes distintos (el mayor " + mayor + ")" + (negado ? ", NEGADO" : "") + ", cuentas " + cuenta[0] + " y " + cuenta[1]);
+                        }
+                    }
+            }
+            si(distintos == 0, "el fondo de la tarjeta con la lista (glDrawArrays) y con los indices (glDrawElements) IGUAL BYTE A BYTE: " + casos + " casos (3 mallas x memoria/bufer x nada/vineta/imagen intermedia), distintos " + distintos + (primero != null ? " (" + primero + ")" : "") + "; pedidos/envios/cambios iguales");
+            // los casos en que el camino nuevo se niega (y no toca nada)
+            {
+                int segs = (int)Math.Ceiling((W + 16f) / 9);
+                Tarjeta.Vtx[] p = new Tarjeta.Vtx[RocolaOsVibraPuntos(segs) + 2]; ushort[] idx = new ushort[RocolaOsAuroraVibra.Lineas * segs * 30];
+                int pc = RocolaOsAuroraSuave.Cols + 1; float[] hs = new float[pc], uno = new float[pc]; uint[] c = new uint[pc];
+                for (int i = 0; i < pc; i++) { hs[i] = 200f; uno[i] = 1f; c[i] = 0x00FF8040u; }
+                int nIdx; int nP = RocolaOsVibraArmaIdx(p, idx, out nIdx, hs, c, c, uno, uno, W, H * 0.75f, new float[] { 1, 1, 1, 1, 1, 1, 1, 1 }, 1.0, 1f, 9);
+                int tris = nIdx / 3;
+                d.BeginFrame(); d.DrawSkyN(cielo, 2);
+                d.RocolaOsIdxPruebaModo(0, tris); bool r1 = d.RocolaOsDrawMeshAddIdx(p, nP, idx, tris);
+                d.RocolaOsIdxPruebaModo(0, 0); bool r2 = d.RocolaOsDrawMeshAddIdx(p, nP, idx, tris);
+                d.RocolaOsIdxPruebaModo(1, 1); d.CuentaArea = true; bool r3 = d.RocolaOsDrawMeshAddIdx(p, nP, idx, tris); d.CuentaArea = false;
+                bool r4 = d.RocolaOsDrawMeshAddIdx(p, nP, idx, 20);
+                bool r5 = d.RocolaOsDrawMeshAddIdx(p, 70000, idx, tris);
+                d.EndFrame();
+                bool r6 = d.RocolaOsDrawMeshAddIdx(p, nP, idx, tris);   // (fuera de la escena)
+                si(!r1 && !r2 && !r3 && !r4 && !r5 && !r6, "el camino nuevo se niega (el que llama dibuja la lista de siempre) con un dibujo de la calibracion de XP, antes de que decida, contando el area, con una malla chica, con mas de 65 535 puntos y fuera de la escena");
+                si(negados == 0, "y no se nego en los " + casos + " casos de arriba");
+            }
+            d.Dispose();
+        }
+        private static int Pow2Prueba(int v) { int p = 1; while (p < v) p <<= 1; return p; }
+    }
+}

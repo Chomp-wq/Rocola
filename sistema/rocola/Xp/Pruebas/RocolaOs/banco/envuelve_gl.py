@@ -4,7 +4,7 @@
 # de verdad. Nunca se corre sobre el repositorio: compila.sh lo hace en su copia de trabajo.
 import re, sys
 archivo = sys.argv[1]
-NOMBRES = {"Clear", "DrawArrays", "TexImage2D", "TexSubImage2D", "VertexAttribPointer", "BindBuffer", "BufferData", "BufferSubData", "BindFramebuffer", "Viewport", "ReadPixels"}
+NOMBRES = {"Clear", "DrawArrays", "DrawElements", "TexImage2D", "TexSubImage2D", "VertexAttribPointer", "BindBuffer", "BufferData", "BufferSubData", "BindFramebuffer", "Viewport", "ReadPixels"}   # (DrawElements: la 55, PG, la malla G con indices)
 pat = re.compile(r'^(\s*\[DllImport\([^\]]*\)\])\s*internal static extern (\w+\*?) (\w+)\((.*)\);\s*$')
 sal = []; n = 0
 for l in open(archivo, encoding="utf-8").read().split("\n"):

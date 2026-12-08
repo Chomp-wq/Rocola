@@ -75,7 +75,8 @@ namespace Rocola
         private static void Vivo(StringBuilder sb)
         {
             sb.Append("aurora_vibra=").Append(Toma ? "1" : "0").Append(" lineas=").Append(Lineas).Append(" vertices=").Append(UltimosVertices)
-              .Append(" armados=").Append(Armados).Append(" ultimo_ms=").Append(UltimoArmadoMs.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)).Append(' ').Append(RocolaOsAuroraSuave.Vivo()).Append('\n');
+              .Append(" armados=").Append(Armados).Append(" ultimo_ms=").Append(UltimoArmadoMs.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)).Append(' ').Append(RocolaOsAuroraSuave.Vivo())
+              .Append(' ').Append(RocolaOsVibraIndices.Vivo()).Append('\n');   // (la 55, PG) el camino de la malla y lo que manda por cuadro
         }
 
         // La orden `rocola-xp --prueba-aurora-vibra`: el costo de armar la malla de G contra la de XP (la del brillo mas el relleno), con datos inventados.
@@ -107,6 +108,9 @@ namespace Rocola
     internal sealed partial class GpuPanel
     {
         private Tarjeta.Vtx[] vibV, vibBr; private int vibN, vibBrN; private bool vibListo; private float vibCalma = 1f; private int vibAncho; private float vibEje;
+        // (la 55, PG) la malla con indices (RocolaOs.AuroraVibraIndices.cs): los puntos (vibPN > 0: la malla de ahora va asi), los indices (vibN de ellos) y
+        // si vibV ya tiene la lista expandida de esta malla (para el camino de siempre: la cinta, la traza, el medidor...)
+        private Tarjeta.Vtx[] vibP; private ushort[] vibI; private int vibPN; private bool vibExp;
         private readonly float[] vibE = new float[8];
         internal void RocolaOsVibraColumna(int i) { if (aurA != null && i >= 0 && i < aurA.Length) { float a = aurA[i] * (1f + (RocolaOsAuroraVibra.CuerpoK - 1f) * RocolaOsAuroraDia.PesoCuerpo(RocolaOsCielo.NocheCuadro)); aurA[i] = a > 1f ? 1f : a; } }
         [ThreadStatic] private static float[] vAmp, vFase, vK2, vYy, vKk; [ThreadStatic] private static uint[] vTonos, vNucleos; [ThreadStatic] private static double[] vSinT, vCosT, vSdl, vCdl; [ThreadStatic] private static float[] vSpan0, vK0; [ThreadStatic] private static int[] vCol;   // (30-11-2026, rendimiento) lo que solo depende de la columna   // (para no pedir memoria en cada malla)
@@ -128,7 +132,16 @@ namespace Rocola
                 int paso = RocolaOsAuroraSuave.Paso(AuroraLigera);   // (AU, 4-12-2026) 12 px (16 con AuroraLigera) como hoy; mas junto con la suavidad de la aurora
                 int segs = (int)Math.Ceiling((Width + 16f) / paso);
                 int nv = RocolaOsAuroraVibra.Lineas * segs * 30;
-                if (vibV == null || vibV.Length < nv) vibV = new Tarjeta.Vtx[nv];
+                // (la 55, PG) con indices: los puntos una vez y los triangulos por indices u16 (la misma malla, bit a bit); si no, la lista de siempre
+                bool conIdx = RocolaOsVibraIndices.Usa;
+                int np = conIdx ? RocolaOsVibraPuntos(segs) : 0;
+                if (conIdx && !stars.RocolaOsIdxAcepta(np, RocolaOsVibraTris(segs))) conIdx = false;   // (la cinta, el medidor, la calibracion...: la lista de siempre, sin expandir)
+                if (conIdx)
+                {
+                    if (vibP == null || vibP.Length < np + 2) vibP = new Tarjeta.Vtx[np + 2];
+                    if (vibI == null || vibI.Length < nv) vibI = new ushort[nv];
+                }
+                else if (vibV == null || vibV.Length < nv) vibV = new Tarjeta.Vtx[nv];
                 if (vibBr == null) vibBr = new Tarjeta.Vtx[AurLineaCols * 12];
                 float calma = RocolaOsCielo.Escena.Calma; if (!(calma > 0f)) calma = 0f; else if (calma > 1f) calma = 1f;
                 // la energia de cada banda: la de la musica (o la quieta del reposo sin ella, segun cuanto hay de reposo)
@@ -143,7 +156,9 @@ namespace Rocola
                 // de dia (la regla 3: el texto blanco a 4,5:1) las lineas suman .15 de la luz y el cuerpo no sube; de noche, entera
                 // (5-12-2026, la 52) `aurora_dia` cambia ese .15 de dia (0 = como hoy, bit a bit); de noche siempre 1
                 float luz = RocolaOsAuroraDia.Luz(RocolaOsCielo.NocheCuadro, false), luzArriba = RocolaOsAuroraDia.Luz(RocolaOsCielo.NocheCuadro, true);
-                vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim, luzArriba);
+                if (conIdx) { vibPN = RocolaOsVibraArmaIdx(vibP, vibI, out vibN, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim, luzArriba); vibExp = false; }
+                else { vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim, luzArriba); vibPN = 0; }
+                RocolaOsVibraIndices.UltimosPuntos = vibPN; RocolaOsVibraIndices.UltimosIndices = vibN;
                 vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma, RocolaOsAuroraDia.LuzBruma(RocolaOsCielo.NocheCuadro), aurHs, au.Alto, au.Dim);
                 vibListo = true; vibAncho = Width; vibEje = ejeY;
                 RocolaOsAuroraVibra.UltimosVertices = vibN + vibBrN; RocolaOsAuroraVibra.Armados++;
@@ -152,7 +167,22 @@ namespace Rocola
                 if (RocolaOsAuroraVibra.Armados == 1) RocolaOs.Apunta(RocolaOsAuroraVibra.Funcion, "la primera malla de G: " + (vibN + vibBrN) + " vertices, armada en " + RocolaOsAuroraVibra.UltimoArmadoMs.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms");
             }
             if (vibBrN >= 3) stars.DrawMeshAdd(vibBr, vibBrN / 3);
-            if (vibN >= 3) stars.DrawMeshAdd(vibV, vibN / 3);
+            RocolaOsVibraIndices.Cuadro();
+            if (vibN >= 3)
+            {
+                // (la 55, PG) con indices si el dispositivo puede (y nada pide el camino de siempre); si no, la lista de siempre (expandida una vez por malla)
+                if (vibPN > 0 && stars.RocolaOsDrawMeshAddIdx(vibP, vibPN, vibI, vibN / 3)) RocolaOsVibraIndices.Dibujados++;
+                else
+                {
+                    if (vibPN > 0 && !vibExp)
+                    {
+                        if (vibV == null || vibV.Length < vibN) vibV = new Tarjeta.Vtx[vibN];
+                        RocolaOsVibraExpande(vibV, vibP, vibI, vibN); vibExp = true;
+                    }
+                    if (vibPN > 0) RocolaOsVibraIndices.Expandidos++;
+                    stars.DrawMeshAdd(vibV, vibN / 3);
+                }
+            }
         }
 
         // LA BRUMA DE LA RAYA (la de hoy: una franja que sube 46 px desde la raya y se desvanece sin borde duro): dos bandas por columna (el tercio

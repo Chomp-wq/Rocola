@@ -17,6 +17,8 @@ namespace Rocola
         private static readonly double desde = Environment.GetEnvironmentVariable("ROCOLA_TRAZA_DIBUJOS") != null ? double.Parse(Environment.GetEnvironmentVariable("ROCOLA_TRAZA_DIBUJOS"), CultureInfo.InvariantCulture) * 1000.0 : 0;
         private static readonly int[] salta = Environment.GetEnvironmentVariable("ROCOLA_SALTA_DIBUJOS") == null ? null : Array.ConvertAll(Environment.GetEnvironmentVariable("ROCOLA_SALTA_DIBUJOS").Split(','), int.Parse);
         private static bool trazando, trazado;
+        // (la 55, PG) si la traza o los dibujos saltados estan puestos: el dispositivo no toma el camino de los indices (que no pasa por aqui)
+        internal static bool Activa { get { return desde > 0 || salta != null; } }
         private static int dibujoEnCuadro;
 
         // al empezar un cuadro (BeginScene en XP)

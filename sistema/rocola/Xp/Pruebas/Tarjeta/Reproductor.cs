@@ -18,6 +18,11 @@
 //     --sin-ensuciar          ni se ensucia ni se avisa
 //     --vuelca K1,K2,... DIR  guarda el fondo de esos cuadros (BGRA crudo, fila 0 arriba) en DIR/cuadro-K.bgra
 //     --hasta K               solo los primeros K cuadros
+//     --indexa                (la 55, PG) cada DrawMeshAdd de 64 triangulos o mas va por el camino de los indices del programa (RocolaOsDrawMeshAddIdx: los
+//                             vertices distintos una vez y los triangulos como indices u16, en su orden); si el programa no lo tiene o se niega, DrawMeshAdd.
+//                             Con la misma cinta, la salida tiene que ser IGUAL linea por linea a la de DrawMeshAdd (y a la del programa de antes)
+//     --indexa-min N          lo mismo, solo los DrawMeshAdd de N triangulos o mas (la malla G de la aurora: miles)
+//     --modo-vertices N       (la 55, PG) el camino de los vertices fijo (1: de la memoria del programa, 2: del anillo del bufer), sin la calibracion de XP
 //   reproductor-cintas --compara DIR1 DIR2   compara los volcados punto a punto (bytes distintos, el mayor, el primero)
 //   reproductor-cintas --sintetica CINTA      escribe la cinta hecha a mano (CintaSintetica.cs)
 //   reproductor-cintas --fuentes DIR SALIDA   los textos de los programas de sombreado (Fuentes.cs)
@@ -236,7 +241,7 @@ namespace PruebasTarjeta
             internal int siguienteNombre;
             internal readonly Dictionary<int, object> mapas = new Dictionary<int, object>();
             internal readonly Dictionary<int, SKBitmap> mapasSk = new Dictionary<int, SKBitmap>();
-            internal int cuadros, llamadas, dibujos, sueltas, desviaciones, erroresGl, sinTextura;
+            internal int cuadros, llamadas, dibujos, sueltas, desviaciones, erroresGl, sinTextura, indexados, indexadosNegados;
             internal readonly HashSet<string> distintos = new HashSet<string>();
             internal readonly SortedDictionary<string, int> porMetodo = new SortedDictionary<string, int>(StringComparer.Ordinal);
         }
@@ -324,7 +329,7 @@ namespace PruebasTarjeta
             if (args.Length >= 3 && args[0] == "--reloj") return Reloj.Escribe(args[1], args[2]);
             string dir = null, cinta = null, sale = null, volcado = null;
             int limite = 0, hasta = int.MaxValue;
-            bool sinAvisar = false, sinEnsuciar = false;
+            bool sinAvisar = false, sinEnsuciar = false; int modoVertices = 0;
             HashSet<int> vuelca = new HashSet<int>();
             Dictionary<int, int[]> redim = new Dictionary<int, int[]>();
             for (int i = 0; i < args.Length; i++)
@@ -338,6 +343,9 @@ namespace PruebasTarjeta
                     case "--hasta": hasta = int.Parse(args[++i]); break;
                     case "--sin-avisar": sinAvisar = true; break;
                     case "--sin-ensuciar": sinEnsuciar = true; break;
+                    case "--indexa": indexa = true; break;
+                    case "--indexa-min": indexa = true; indexaMin = int.Parse(args[++i]); break;
+                    case "--modo-vertices": modoVertices = int.Parse(args[++i]); break;
                     case "--vuelca": foreach (string k in args[++i].Split(',')) vuelca.Add(int.Parse(k)); volcado = args[++i]; break;
                     case "--redimensiona":
                         foreach (string k in args[++i].Split(','))
@@ -365,7 +373,7 @@ namespace PruebasTarjeta
             {
                 string cab = Encoding.ASCII.GetString(r.ReadBytes(23));
                 if (cab != "ROCOLA-CINTA-TARJETA 1\n") throw new Exception("no es una cinta de la tarjeta");
-                o.WriteLine("# cinta " + Path.GetFileName(cinta) + (limite > 0 ? ", limite de textura " + limite : "") + (redim.Count > 0 ? ", redimensiona" : "") + (sinAvisar ? ", sin avisar" : "") + (sinEnsuciar ? ", sin ensuciar" : ""));
+                o.WriteLine("# cinta " + Path.GetFileName(cinta) + (limite > 0 ? ", limite de textura " + limite : "") + (redim.Count > 0 ? ", redimensiona" : "") + (sinAvisar ? ", sin avisar" : "") + (sinEnsuciar ? ", sin ensuciar" : "") + (modoVertices > 0 ? ", vertices " + modoVertices : ""));
                 byte[] cabecera = new byte[5];
                 while (true)
                 {
@@ -384,6 +392,7 @@ namespace PruebasTarjeta
                             object d = cDisp.Invoke(new object[] { IntPtr.Zero, w, h });
                             e.disps[id] = d;
                             if (limite > 0) { fLimW.SetValue(d, limite); fLimH.SetValue(d, limite); }
+                            if (modoVertices > 0) { tDisp.GetField("verticesModo", Todo).SetValue(d, modoVertices); tDisp.GetField("verticesPruebaTris", Todo).SetValue(d, -1); }
                             o.WriteLine("nuevo disp" + id + " " + w + "x" + h + " ok=" + Invoca(d, "get_Ok"));
                         }
                         else if (tipo == 3)   // SUELTA
@@ -423,6 +432,9 @@ namespace PruebasTarjeta
                 o.WriteLine(pm.ToString());
                 o.WriteLine("# " + e.cuadros + " cuadros (" + e.distintos.Count + " distintos), " + e.llamadas + " llamadas, " + e.dibujos + " dibujos, " + e.sueltas + " texturas soltadas, "
                     + e.erroresGl + " errores de OpenGL, " + e.sinTextura + " texturas que la cinta no conocia");
+                // (--indexa: aparte, para que la salida de arriba se pueda comparar con la de sin --indexa)
+                if (indexa) Console.WriteLine("indexa: " + e.indexados + " DrawMeshAdd por indices, " + e.indexadosNegados + " que el programa nego (fueron por la lista)" + (mIdx == null ? " (el programa no tiene RocolaOsDrawMeshAddIdx)" : "")
+                    + "; por triangulos: " + string.Join(" ", System.Linq.Enumerable.Select(trisIndexados, k => k.Key + "x" + k.Value)));
             }
             Console.WriteLine(e.cuadros + " cuadros (" + e.distintos.Count + " distintos) en " + reloj.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s; " + e.llamadas + " llamadas, "
                 + e.dibujos + " dibujos, " + e.erroresGl + " errores de OpenGL; desviaciones respecto de la grabacion: " + e.desviaciones);
@@ -486,7 +498,12 @@ namespace PruebasTarjeta
                 case 8: { long t = q.ReadInt64(); int tris = q.ReadInt32(); object v = Vertices(q, tVtx, 28); Invoca(d, "DrawStars", v, tris, Tex(e, t)); e.dibujos++; return null; }
                 case 9: { int tris = q.ReadInt32(); object v = Vertices(q, tVtx, 28); Invoca(d, "DrawShootStreaks", v, tris); e.dibujos++; return null; }
                 case 10: { int tris = q.ReadInt32(); object v = Vertices(q, tVtx, 28); Invoca(d, "DrawMesh", v, tris); e.dibujos++; return null; }
-                case 11: { int tris = q.ReadInt32(); object v = Vertices(q, tVtx, 28); Invoca(d, "DrawMeshAdd", v, tris); e.dibujos++; return null; }
+                case 11:
+                    {
+                        int tris = q.ReadInt32(); object v = Vertices(q, tVtx, 28);
+                        if (indexa && tris >= indexaMin && Indexada(e, d, (Array)v, tris)) { e.dibujos++; return null; }
+                        Invoca(d, "DrawMeshAdd", v, tris); e.dibujos++; return null;
+                    }
                 case 12: { long t = q.ReadInt64(); object v = Vertices(q, tVtx, 28); Invoca(d, "DrawTexQuad", Tex(e, t), v); e.dibujos++; return null; }
                 case 13: { long t = q.ReadInt64(); object v = Vertices(q, tVtx, 28); Invoca(d, "DrawOpaqueQuad", Tex(e, t), v); e.dibujos++; return null; }
                 case 14: { long t = q.ReadInt64(); int tris = q.ReadInt32(); object v = Vertices(q, tVtx, 28); Invoca(d, "DrawQuads", Tex(e, t), v, tris); e.dibujos++; return null; }
@@ -504,6 +521,38 @@ namespace PruebasTarjeta
             }
         }
         static string F(float f) { return f.ToString("R", CultureInfo.InvariantCulture); }
+        // (--indexa) la lista de triangulos como puntos distintos (en su primer orden de aparicion) e indices u16; True si el programa la dibujo asi
+        static bool indexa; static int indexaMin = 64; static MethodInfo mIdx; static bool mIdxBuscado;
+        static readonly bool identidad = Environment.GetEnvironmentVariable("INDEXA_IDENTIDAD") == "1";   // (INDEXA_IDENTIDAD=1, para buscar causas: cada vertice su propio punto, sin compartir)
+        static readonly SortedDictionary<int, int> trisIndexados = new SortedDictionary<int, int>();
+        static bool Indexada(Estado e, object d, Array v, int tris)
+        {
+            if (!mIdxBuscado) { mIdxBuscado = true; mIdx = tDisp.GetMethod("RocolaOsDrawMeshAddIdx", Todo); }
+            if (mIdx == null || v == null || tris * 3 > v.Length) return false;
+            int n = tris * 3;
+            byte[] b = new byte[n * 28];
+            GCHandle g = GCHandle.Alloc(v, GCHandleType.Pinned);
+            try { Marshal.Copy(g.AddrOfPinnedObject(), b, 0, b.Length); } finally { g.Free(); }
+            Dictionary<(long, long, long, int), int> vistos = new Dictionary<(long, long, long, int), int>();
+            ushort[] idx = new ushort[n]; List<int> primeros = new List<int>();
+            for (int k = 0; k < n; k++)
+            {
+                int o = k * 28;
+                var clave = (BitConverter.ToInt64(b, o), BitConverter.ToInt64(b, o + 8), BitConverter.ToInt64(b, o + 16), BitConverter.ToInt32(b, o + 24));
+                int i;
+                if (identidad || !vistos.TryGetValue(clave, out i)) { i = primeros.Count; if (i >= 65535) return false; vistos[clave] = i; primeros.Add(k); }
+                idx[k] = (ushort)i;
+            }
+            Array puntos = Array.CreateInstance(tVtx, primeros.Count + 2);
+            byte[] pb = new byte[(primeros.Count + 2) * 28];
+            for (int i = 0; i < primeros.Count; i++) Buffer.BlockCopy(b, primeros[i] * 28, pb, i * 28, 28);
+            g = GCHandle.Alloc(puntos, GCHandleType.Pinned);
+            try { Marshal.Copy(pb, 0, g.AddrOfPinnedObject(), pb.Length); } finally { g.Free(); }
+            bool r = (bool)mIdx.Invoke(d, new object[] { puntos, primeros.Count, idx, tris });
+            if (r) { int ct; trisIndexados.TryGetValue(tris, out ct); trisIndexados[tris] = ct + 1; e.indexados++; int c; estado.porMetodo.TryGetValue("DrawMeshAdd", out c); estado.porMetodo["DrawMeshAdd"] = c + 1; }   // (cuenta como el DrawMeshAdd que es)
+            else e.indexadosNegados++;
+            return r;
+        }
         static void Desvia(Estado e, bool grabado, bool ahora) { if (grabado != ahora) e.desviaciones++; }
         static void Desvia(Estado e, float grabado, float ahora) { if (grabado != ahora) e.desviaciones++; }
 
