@@ -77,6 +77,7 @@ namespace Rocola
             for (int size = 2; size <= h; size <<= 1)
             {
                 int half = size >> 1, o = half - 1;
+                if (RocolaOsFftVectores.Etapa(r, m, tc, ts, h, half)) continue;   // (la 55, PH: de cuatro en cuatro con AVX, las mismas cuentas; RocolaOs.FftVectores.cs)
                 for (int i = 0; i < h; i += size)
                     for (int j = i, k = o; j < i + half; j++, k++)
                     {
