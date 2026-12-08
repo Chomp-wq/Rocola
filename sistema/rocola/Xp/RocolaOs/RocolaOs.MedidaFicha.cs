@@ -60,14 +60,17 @@ namespace Rocola
         internal int CanalMudo = -1; internal bool Invertido; internal float ContinuaL, ContinuaR;   // (los arreglos de XP, para no depender de la medida A)
         internal bool Mono, Subsonico;           // lo que la cadena hace con ella (P5, P11)
         internal long Fin = -1;                  // con Cortada: el final de lo que sale del descompresor (el fundido de 50 ms acaba ahi)
-        internal List<long> Tramos = new List<long>();   // de dos en dos: lo que se tapa (P1), en muestras de lo que sale del descompresor
+        // de dos en dos: lo que se tapa (P1), en muestras de lo que sale del descompresor. (la 55, PM) La lista se crea la primera vez que se pide
+        // (Tramos): una ficha leida sin tramos (el 69 %) no lleva una lista vacia; lo que solo mira (TramosN, el renglon, Copia) no la crea
+        private List<long> tramos;
+        internal List<long> Tramos { get { return tramos ?? (tramos = new List<long>()); } set { tramos = value; } }
         internal long Unix;
         // (28-11-2026) el mapa de silencios y el zumbido de lo crudo (RocolaOsCrudo.Silencios): -1 sin buscar (renglon de antes), 0 no hay, 50 o 60
         internal MapaSilencios Silencios = MapaSilencios.Mudo(0f);
         internal bool ConSilencios;
         internal int ZumbidoHz = -1;
 
-        internal int TramosN { get { return Tramos.Count / 2; } }
+        internal int TramosN { get { return tramos == null ? 0 : tramos.Count / 2; } }
         internal bool Danada { get { return TramosN > 0 || CrcMusica == 0 || Cortada; } }
         internal RocolaOsArreglosMp3 Arreglos() { return new RocolaOsArreglosMp3 { Enfasis = Enfasis == 1, Mono = Mono, Subsonico = Subsonico }; }
         internal bool TapaAlgo { get { return TramosN > 0 || (Cortada && Fin > 0); } }
@@ -135,8 +138,8 @@ namespace Rocola
               .Append(CuadrosMalos).Append('\t').Append(CrcCon).Append('\t').Append(CrcMal).Append('\t').Append(CrcMusica).Append('\t').Append(Enfasis).Append('\t')
               .Append(N(LadoDb, "0.0")).Append('\t').Append(N(SubDb, "0.0")).Append('\t').Append(N(Plr, "0.0")).Append('\t')
               .Append(CanalMudo).Append('\t').Append(N(ContinuaL, "0.000000")).Append('\t').Append(N(ContinuaR, "0.000000")).Append('\t').Append(Fin).Append('\t');
-            if (Tramos.Count == 0) sb.Append('-');
-            else for (int i = 0; i + 1 < Tramos.Count; i += 2) { if (i > 0) sb.Append(';'); sb.Append(Tramos[i]).Append('-').Append(Tramos[i + 1]); }
+            if (tramos == null || tramos.Count == 0) sb.Append('-');
+            else for (int i = 0; i + 1 < tramos.Count; i += 2) { if (i > 0) sb.Append(';'); sb.Append(tramos[i]).Append('-').Append(tramos[i + 1]); }
             sb.Append('\t').Append(Unix).Append('\t').Append(RocolaOsMedidaNueva.SilenciosTexto(ConSilencios, Silencios)).Append('\t').Append(ZumbidoHz).Append('\n');
         }
         internal const int Campos = 34;   // (y dos mas desde el 28-11-2026: el mapa de silencios y el zumbido; uno de 34 va sin ellos)
@@ -144,9 +147,12 @@ namespace Rocola
         private static long L(ReadOnlySpan<char> s) { return RocolaOsTexto.L(s); }
         private static float F(ReadOnlySpan<char> s) { return RocolaOsTexto.F(s); }
         internal static RocolaOsFicha DeRenglon(string l) { return DeRenglon(l.AsSpan()); }
+        internal static RocolaOsFicha DeRenglon(ReadOnlySpan<char> l) { return DeRenglon(l, null); }
         private static ReadOnlySpan<char> Campo(ReadOnlySpan<char> l, Span<int> ini, Span<int> fin, int k) { return l.Slice(ini[k], fin[k] - ini[k]); }
-        // (2-12-2026, F4) los campos por posiciones, sin Split: solo se crean las cadenas que se guardan
-        internal static RocolaOsFicha DeRenglon(ReadOnlySpan<char> l)
+        // (2-12-2026, F4) los campos por posiciones, sin Split: solo se crean las cadenas que se guardan. (la 55, PM: RocolaOs.TablasMemoria.cs) la
+        // ruta, la misma cadena que la de la biblioteca; el codificador y su ajuste, una copia por texto (vistas: la de la tabla que se lee; null, una
+        // nueva); los tramos, solo si hay; el mapa de silencios sin cadenas. Lo leido es lo mismo.
+        internal static RocolaOsFicha DeRenglon(ReadOnlySpan<char> l, RocolaOsVistas vistas)
         {
             Span<int> ini = stackalloc int[48], fin = stackalloc int[48];
             int nc = RocolaOsTexto.Campos(l, '\t', ini, fin);
@@ -154,8 +160,8 @@ namespace Rocola
             if (nc < Campos || fin[0] == ini[0]) return null;
             RocolaOsFicha f = new RocolaOsFicha();
             int i = 0;
-            f.Ruta = RocolaOsRutas.De(Campo(l, ini, fin, i++));   /* (la 55, PM) la misma cadena que la ruta de la biblioteca */ f.Largo = L(Campo(l, ini, fin, i++)); f.Creada = L(Campo(l, ini, fin, i++)); f.Escrita = L(Campo(l, ini, fin, i++)); f.Alg = (int)L(Campo(l, ini, fin, i++)); f.Clave = RocolaOsTexto.Cad(Campo(l, ini, fin, i++));
-            f.Codificador = RocolaOsTexto.Cad(Campo(l, ini, fin, i++)); f.Ajuste = RocolaOsTexto.Cad(Campo(l, ini, fin, i++)); f.Version = (int)L(Campo(l, ini, fin, i++)); f.Tasa = (int)L(Campo(l, ini, fin, i++)); f.Kbps = (int)L(Campo(l, ini, fin, i++)); f.Canales = (int)L(Campo(l, ini, fin, i++));
+            f.Ruta = RocolaOsRutas.De(Campo(l, ini, fin, i++)); f.Largo = L(Campo(l, ini, fin, i++)); f.Creada = L(Campo(l, ini, fin, i++)); f.Escrita = L(Campo(l, ini, fin, i++)); f.Alg = (int)L(Campo(l, ini, fin, i++)); f.Clave = RocolaOsTexto.Cad(Campo(l, ini, fin, i++));
+            f.Codificador = RocolaOsVistas.De(vistas, Campo(l, ini, fin, i++)); f.Ajuste = RocolaOsVistas.De(vistas, Campo(l, ini, fin, i++)); f.Version = (int)L(Campo(l, ini, fin, i++)); f.Tasa = (int)L(Campo(l, ini, fin, i++)); f.Kbps = (int)L(Campo(l, ini, fin, i++)); f.Canales = (int)L(Campo(l, ini, fin, i++));
             long b = L(Campo(l, ini, fin, i++));
             f.Vbr = (b & 1) != 0; f.SinCortos = (b & 2) != 0; f.SinMarcas = (b & 4) != 0; f.Mp3 = (b & 8) != 0; f.Falso = (b & 16) != 0; f.PreEco = (b & 32) != 0;
             f.Cortada = (b & 64) != 0; f.Mono = (b & 128) != 0; f.Subsonico = (b & 256) != 0; f.Invertido = (b & 512) != 0; f.ConAna = (b & 1024) != 0;
@@ -178,7 +184,7 @@ namespace Rocola
             f.Unix = L(Campo(l, ini, fin, i++));
             if (nc >= Campos + 2)
             {
-                f.ConSilencios = RocolaOsMedidaNueva.LeeSilencios(RocolaOsTexto.Cad(Campo(l, ini, fin, i++)), out f.Silencios);
+                f.ConSilencios = RocolaOsTablasTexto.Silencios(Campo(l, ini, fin, i++), out f.Silencios);
                 long z = L(Campo(l, ini, fin, i++)); f.ZumbidoHz = z == 0 || z == 50 || z == 60 ? (int)z : -1;
             }
             if (f.CanalMudo < -1 || f.CanalMudo > 1) f.CanalMudo = -1;
@@ -188,7 +194,7 @@ namespace Rocola
         internal RocolaOsFicha Copia(string ruta, long largo, long creada, long escrita)
         {
             RocolaOsFicha f = (RocolaOsFicha)MemberwiseClone();
-            f.Ruta = ruta; f.Largo = largo; f.Creada = creada; f.Escrita = escrita; f.Tramos = new List<long>(Tramos);
+            f.Ruta = ruta; f.Largo = largo; f.Creada = creada; f.Escrita = escrita; f.tramos = tramos == null ? null : new List<long>(tramos);
             return f;
         }
     }
@@ -213,6 +219,7 @@ namespace Rocola
             {
                 if (cargada) return;
                 int lineas = 0;
+                RocolaOsVistas vistas = new RocolaOsVistas();   // (la 55, PM) el codificador y su ajuste: una copia de cada uno para toda la tabla
                 try
                 {
                     // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
@@ -220,7 +227,7 @@ namespace Rocola
                     {
                         if (l.Length == 0 || l[0] == '#' || l.SequenceEqual(Cabecera)) return;
                         lineas++;
-                        RocolaOsFicha f = RocolaOsFicha.DeRenglon(l);
+                        RocolaOsFicha f = RocolaOsFicha.DeRenglon(l, vistas);
                         if (f != null) { tabla[f.Ruta] = f; if (f.Clave != null && f.Clave != "-") porClave[f.Clave] = f; }
                     });
                     if (lineas - tabla.Count >= 200 && lineas > tabla.Count * 3 / 2)
