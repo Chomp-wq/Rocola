@@ -9,10 +9,10 @@ import glob, os, re, statistics, sys
 FAMILIAS = [
     ("LOS CUADROS (ms entre cuadros presentados; sobre2 = cuantos de mas de 2 periodos, ~33 ms; proc = ms del hilo de la pantalla por cuadro)",
      ["cuadros", "p50", "p95", "p99", "max", "sobre2", "h50", "proc_p50", "pres_p50"]),
-    ("EL PROCESADOR (% de un nucleo; prog = todo el proceso menos llvmpipe, que en el bar es la tarjeta; cpu_ms_c y ui_ms_c = ms de procesador por cuadro, de todo el programa y de su hilo de la pantalla: no dependen de la carga de la maquina)",
-     ["cpu_prog", "cpu_ms_c", "ui_ms_c", "cpu.llvmpipe", "cpu.rocola-xp", "cpu.sonido-motor", "cpu.listas-fondo", "cpu.letra-hornea", "cpu..NET_Server_GC", "cpu..NET_BGC"]),
-    ("LA MEMORIA, LA LIMPIEZA DE .NET Y EL DISCO (rss en MB; la limpieza: cuantas, suma y la mas larga en ms; lo pedido en MB/s)",
-     ["rss_mb", "gc0", "gc1", "gc2", "gc_pausa_ms", "gc_max_ms", "alloc_mb_s", "alloc_ui_kb_c", "io_leido_kb_s", "io_lecturas_s", "api"]),
+    ("EL PROCESADOR (% de un nucleo; prog = todo el proceso menos llvmpipe, que en el bar es la tarjeta; cpu_ms_c y ui_ms_c = ms de procesador por cuadro, de todo el programa y de su hilo de la pantalla -cpu.pantalla, el del numero del proceso-; ui_todos_ms_c = el de antes: todos los hilos sin nombre, cpu.rocola-xp; OJO: aqui casi todo el hilo de la pantalla es llvmpipe sombreando vertices: NO se pasa al A4 multiplicando)",
+     ["cpu_prog", "cpu_ms_c", "ui_ms_c", "ui_todos_ms_c", "cpu.llvmpipe", "cpu.pantalla", "cpu.otros-sin-nombre", "cpu.rocola-xp", "cpu.sonido-motor", "cpu.listas-fondo", "cpu.letra-hornea", "cpu..NET_Server_GC", "cpu..NET_BGC"]),
+    ("LA MEMORIA, LA LIMPIEZA DE .NET Y EL DISCO (rss en MB; la limpieza: cuantas, suma y la mas larga en ms; lo pedido en MB/s; alloc_ui = el hilo de la pantalla: la media del tramo por cuadro y la MEDIANA de ventanas de 5 s, sin las rafagas de cambiar de vista; calentador = 1 si el calentador de miniaturas trabajo en el tramo)",
+     ["rss_mb", "gc0", "gc1", "gc2", "gc_pausa_ms", "gc_max_ms", "alloc_mb_s", "alloc_ui_kb_c", "alloc_ui_kb_c_med5", "alloc_ui_kb_s_med5", "io_leido_kb_s", "io_lecturas_s", "api", "calentador", "mini_pendientes"]),
     ("LA TARJETA (por cuadro presentado; mpx = millones de puntos de los triangulos; grandes = dibujos de media vista o mas)",
      ["dibujos_c", "triangulos_c", "mpx_tri_c", "grandes_c", "tiras_c", "mpx_tiras_c", "limpias_c", "mpx_limpias_c", "subidas_c", "mb_subidos_c", "fbos_c"]),
     ("LAS FASES DEL HILO DE LA PANTALLA (ms por cuadro)",
@@ -38,10 +38,15 @@ def carga(carpeta):
             if tot is not None: kv["cpu_prog"] = "%.1f" % max(0.0, tot - llv)
             # lo que cuesta cada cuadro EN PROCESADOR (ms de un nucleo por cuadro presentado): no depende de lo cargada que este la maquina ni de lo que
             # tarde llvmpipe, como si el hueco entre cuadros; es lo que se compara entre programas
-            dur = num(kv.get("dur_s")); cu = num(kv.get("cuadros")); ui = num(kv.get("cpu.rocola-xp"))
+            # (la 55, PG) ui_ms_c es SOLO el hilo de la pantalla (cpu.pantalla); las sesiones de antes no lo tienen y usan la suma de los hilos sin nombre
+            # (cpu.rocola-xp), que es ui_todos_ms_c: el calentador de miniaturas y otros hilos de fondo caian ahi
+            dur = num(kv.get("dur_s")); cu = num(kv.get("cuadros")); todos = num(kv.get("cpu.rocola-xp")); pant = num(kv.get("cpu.pantalla"))
+            if todos is None: todos = num(kv.get("cpu.dotnet"))   # (en JIT el proceso se llama dotnet)
+            ui = pant if pant is not None else todos
             if dur and cu and tot is not None:
                 kv["cpu_ms_c"] = "%.2f" % (max(0.0, tot - llv) * dur * 10.0 / cu)
                 if ui is not None: kv["ui_ms_c"] = "%.2f" % (ui * dur * 10.0 / cu)
+                if todos is not None: kv["ui_todos_ms_c"] = "%.2f" % (todos * dur * 10.0 / cu)
             d["tramos"][p[1]] = kv; d["orden"].append(p[1])
         elif p[0] in ("arranque", "primer", "lista", "vivo-arranque", "cierre"):
             d["arranque"].append(p)
@@ -98,7 +103,10 @@ def resumen(carpeta, nombres):
                 filas = [(t, [fmt(num(d["tramos"][t].get(k))) for k in hilos]) for t in d["orden"] if t != "fin"]
                 tabla("OTROS HILOS (% de un nucleo)", [h[4:] for h in hilos], filas)
             vs = [(t, d["tramos"][t].get("vista", "-")) for t in d["orden"] if t != "fin"]
-            print("  la vista de la rocola al final de cada tramo: " + ", ".join("%s=%s" % v for v in vs)); print()
+            print("  la vista de la rocola al final de cada tramo: " + ", ".join("%s=%s" % v for v in vs))
+            cal = [t for t in d["orden"] if t not in ("fin", "arranque") and d["tramos"][t].get("calentador") == "1"]
+            if cal: print("  el calentador de miniaturas trabajo en: %s (mini_pendientes: si la base caliente tiene todas las miniaturas, son las PREVIAS de 32x32: con 2 nucleos su almacen, previews32-v1.bin, guarda 1 024 y la biblioteca tiene 8 433 discos; asi tambien en el bar, sin confirmar)" % ", ".join(cal))
+            print()
 
 def mediana(runs, t, k):
     v = [num(r["tramos"][t].get(k)) for r in runs if t in r["tramos"]]; v = [x for x in v if x is not None]
@@ -152,7 +160,7 @@ def pesa(carpeta, nombres):
             hilos = {}
             for r in rs:
                 for k, v in r["tramos"].get(t, {}).items():
-                    if k.startswith("cpu.") and k != "cpu.llvmpipe":
+                    if k.startswith("cpu.") and k != "cpu.llvmpipe" and not k.startswith("cpu.otros:") and not (k == "cpu.rocola-xp" and "cpu.pantalla" in r["tramos"].get(t, {})):   # (otros: son parte de otros-sin-nombre; rocola-xp, la suma de pantalla y otros)
                         x = num(v)
                         if x is not None: hilos.setdefault(k[4:], []).append(x)
             top = sorted(((statistics.median(v), k) for k, v in hilos.items()), reverse=True)[:3]

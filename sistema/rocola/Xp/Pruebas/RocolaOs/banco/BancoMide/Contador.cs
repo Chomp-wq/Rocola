@@ -1,7 +1,12 @@
 // LOS CONTADORES DE LA TARJETA DEL BANCO (la 55, encargo B; prueba): cuenta lo que la rocola le manda a OpenGL SIN tocar el codigo del programa.
 // envuelve_gl.py cambia, en la COPIA de trabajo que compila.sh arma (nunca en el repositorio), las llamadas a Clear, DrawArrays, TexImage2D,
-// TexSubImage2D, VertexAttribPointer, BindBuffer, BufferData, BufferSubData, BindFramebuffer, Viewport y ReadPixels (Consola/Pantalla/Gl.cs y
+// TexSubImage2D, VertexAttribPointer, BindBuffer, BufferData, BufferSubData, BindFramebuffer, Viewport, ReadPixels y DrawElements (Consola/Pantalla/Gl.cs y
 // Nativo/GlMas.cs) por unas que primero llaman aqui. Todo se cuenta solo con Banco.Activo (lo enciende Mide.cs); apagado, un «if».
+// (la 55, PG) DrawElements (la malla G de la aurora con indices) se cuenta igual que DrawArrays, leyendo los vertices por sus indices: los Mpx no bajan
+// sin que cambie lo que se pinta. Y EL AREA SE MIDE 1 CUADRO DE CADA ROCOLA_BANCO_AREA_CADA (10 de fabrica; 1 = cada cuadro, como antes) y vale por
+// ellos: leer cada vertice de cada dibujo era el 6-8 % del hilo de la pantalla que el banco mide (revision R2, PANTALLA3). Los dibujos, las tiras y los
+// triangulos se siguen contando todos (sin leer vertices); el area y las «grandes» de las listas de triangulos, con la muestra. Necesita el cuadro de
+// ahora (CuadroDe, lo pone Mide.cs); sin el, cada cuadro.
 // LO QUE SE MIDE (la tarjeta de aqui no es la del bar: el tiempo no sirve, los Mpx y las pasadas si):
 //   dibujos / triangulos / Mpx de las listas de triangulos (lo que la rocola dibuja con su «Direct3D»: cielo, aurora, nebulosas, portadas...)
 //   tiras / Mpx de las tiras (el compositor: una por capa que pone en la pantalla)
@@ -23,7 +28,12 @@ namespace Rocola.Pantalla
         private static readonly object cerrojo = new object();
         internal static long Dibujos, Triangulos, Grandes, Tiras, Limpias, Subidas, Lecturas, Fbos, Reservas;
         internal static double MpxTriangulos, MpxTiras, MpxLimpias, MbSubidos, MbLeidos, MbReservados;
-        private static uint fbo, bufer; private static int vw = 1280, vh = 1024;
+        private static uint fbo, bufer, bufElem; private static int vw = 1280, vh = 1024;
+        internal static Func<int> CuadroDe;   // (Mide.cs) el numero del cuadro de ahora
+        internal static readonly int AreaCada = LeeCada();
+        private static int LeeCada() { int n; string v = Environment.GetEnvironmentVariable("ROCOLA_BANCO_AREA_CADA"); return !string.IsNullOrEmpty(v) && int.TryParse(v, out n) && n >= 1 ? n : 10; }
+        // cuanto vale el area de un dibujo de este cuadro: AreaCada en el cuadro de la muestra, 0 en los demas (1 sin muestra)
+        private static int Peso() { Func<int> c = CuadroDe; if (c == null || AreaCada <= 1) return 1; return c() % AreaCada == 0 ? AreaCada : 0; }
         private static IntPtr a0Ptr; private static int a0Paso, a0N; private static uint a0Tipo, a0Bufer;
         private static readonly Dictionary<uint, byte[]> sombra = new Dictionary<uint, byte[]>();
 
@@ -33,7 +43,7 @@ namespace Rocola.Pantalla
 
         internal static void Viewport(int x, int y, int w, int h) { vw = w; vh = h; }
         internal static void BindFramebuffer(uint d, uint f) { fbo = f; if (Activo) Interlocked.Increment(ref Fbos); }
-        internal static void BindBuffer(uint d, uint b) { if (d == 0x8892) bufer = b; }
+        internal static void BindBuffer(uint d, uint b) { if (d == 0x8892) bufer = b; else if (d == 0x8893) bufElem = b; }
         internal static void BufferData(uint d, IntPtr tam, void* datos, uint uso)
         {
             if (!Activo || d != 0x8892 || bufer == 0) return;
@@ -97,15 +107,26 @@ namespace Rocola.Pantalla
         internal static void DrawArrays(uint modo, int primero, int n)
         {
             if (!Activo) return;
-            try { Cuenta(modo, primero, n); } catch { }
+            try { Cuenta(modo, primero, n, 0, null); } catch { }
         }
-        private static void Cuenta(uint modo, int primero, int n)
+        // (la 55, PG) glDrawElements: los vertices por sus indices (u8, u16 o u32 de la memoria del programa; con un bufer de indices puesto, sin area)
+        internal static void DrawElements(uint modo, int n, uint tipo, void* indices)
+        {
+            if (!Activo) return;
+            try { Cuenta(modo, 0, n, tipo, bufElem == 0 ? indices : null); } catch { }
+        }
+        private static int Indice(uint tipo, void* ix, int k) { return tipo == 0x1403 ? ((ushort*)ix)[k] : tipo == 0x1405 ? (int)((uint*)ix)[k] : ((byte*)ix)[k]; }
+        private static void Cuenta(uint modo, int primero, int n, uint tipoIdx, void* ix)
         {
             bool tira = modo == 5; if (modo != 4 && !tira) return;
+            bool porIndices = tipoIdx != 0;
             lock (cerrojo)
             {
                 Dibujos++; if (tira) Tiras++;
                 if (a0Tipo != 0x1406 || a0N < 2 || a0Paso <= 0 || n < 3) return;   // (solo posiciones de coma flotante: lo de la rocola)
+                int pasos0 = tira ? n - 2 : n / 3;
+                int peso = tira ? 1 : Peso();   // (las tiras del compositor son pocas y baratas: todas)
+                if (peso == 0 || (porIndices && ix == null)) { Triangulos += pasos0; return; }
                 double px = 0, vista = vw * (double)vh; int tris = 0, grandes = 0;
                 byte* b; long largo; GCHandle h = default(GCHandle);
                 if (a0Bufer != 0)
@@ -116,20 +137,22 @@ namespace Rocola.Pantalla
                 else { b = (byte*)a0Ptr; largo = long.MaxValue; }
                 try
                 {
-                    int pasos = tira ? n - 2 : n / 3;
+                    int pasos = pasos0;
                     for (int t = 0; t < pasos; t++)
                     {
                         int i0 = primero + (tira ? t : t * 3);
                         float x0, y0, x1, y1, x2, y2;
-                        if (!Xy(i0, b, largo, out x0, out y0) || !Xy(i0 + 1, b, largo, out x1, out y1) || !Xy(i0 + 2, b, largo, out x2, out y2)) continue;
+                        int v0 = i0, v1 = i0 + 1, v2 = i0 + 2;
+                        if (porIndices) { v0 = Indice(tipoIdx, ix, i0); v1 = Indice(tipoIdx, ix, i0 + 1); v2 = Indice(tipoIdx, ix, i0 + 2); }
+                        if (!Xy(v0, b, largo, out x0, out y0) || !Xy(v1, b, largo, out x1, out y1) || !Xy(v2, b, largo, out x2, out y2)) continue;
                         double a = Math.Abs((x1 - x0) * (double)(y2 - y0) - (x2 - x0) * (double)(y1 - y0)) * 0.5;
                         px += a; tris++; if (!tira && a >= vista * 0.5) grandes++;
                     }
                 }
                 finally { if (h.IsAllocated) h.Free(); }
                 if (tira && px >= vista * 0.5) grandes++;
-                Triangulos += tris; Grandes += grandes;
-                if (tira) MpxTiras += px / 1e6; else MpxTriangulos += px / 1e6;
+                Triangulos += tira ? tris : pasos0; Grandes += grandes * (long)peso;
+                if (tira) MpxTiras += px / 1e6; else MpxTriangulos += px * peso / 1e6;
             }
         }
     }

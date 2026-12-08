@@ -11,6 +11,12 @@
 //   rss_mb  io_leido_kb_s (lectura de disco de verdad) io_rchar_kb_s (lo que se pidio leer) io_escrito_kb_s  io_lecturas_s
 //   api (peticiones a la API falsa de Spotify en el tramo: ROCOLA_BANCO_PETICIONES apunta a su peticiones.txt) api_429
 //   cpu_total (% de un nucleo de todo el proceso) y cpu.<hilo> (% de un nucleo de cada hilo por su nombre, los de 0,3 % o mas)
+//   (la 55, PG) cpu.pantalla: SOLO el hilo de la pantalla (el que tiene el numero del proceso); cpu.otros-sin-nombre: los demas hilos con el nombre del
+//     proceso (rocola-xp, o dotnet en JIT: los que nadie nombro); y de ellos, cpu.otros:<nombre> los que la rocola apunta con HilosRocola.Nombra (el
+//     calentador de miniaturas, los lectores de caratulas...: una parte de otros-sin-nombre, no se suman aparte). cpu.rocola-xp sigue siendo la suma de todos
+//   alloc_ui_kb_c_med5 y alloc_ui_kb_s_med5: la MEDIANA de ventanas de 5 s de lo que pide el hilo de la pantalla (por cuadro y por segundo): sin las
+//     rafagas de una vez (cambiar de vista, abrir Ctrl+F3) que inflan la media del tramo
+//   calentador (1 si el calentador de miniaturas estaba vivo al cerrar el tramo, o en algun latido del tramo) y mini_pendientes (las miniaturas que le faltaban)
 //   los de la tarjeta (Contador.cs): dibujos_c triangulos_c mpx_tri_c grandes_c tiras_c mpx_tiras_c limpias_c mpx_limpias_c subidas_c mb_subidos_c ...
 //   vista (la vista de la rocola al final del tramo, de rocola-vivo.txt) y los mem_* y hueco_max* de rocola-vivo.txt (valores de ese momento)
 // Y los renglones: «arranque ms» (la rocola construida), «primer ms» (el primer cuadro), «lista ms canciones discos» (la biblioteca publicada),
@@ -51,9 +57,31 @@ namespace Rocola
         private Dictionary<int, long> bmHilos0; private Dictionary<int, string> bmNombres = new Dictionary<int, string>();
         private Dictionary<string, long> bmIo0; private int bmApi0, bm4290; private double bmVivo0Pausa;
         private static double bmGcMax; private static volatile bool bmGcVigila;
+        // (la 55, PG) las ventanas de 5 s de lo que pide el hilo de la pantalla, y si el calentador de miniaturas trabajo en el tramo
+        private readonly List<double> bmVentKbC = new List<double>(), bmVentKbS = new List<double>();
+        private double bmVentT0; private long bmVentUi; private int bmVentC; private bool bmCalentadorVisto;
+        private static bool BmCalentadorVivo() { return BmHiloVivo("calentador de miniaturas"); }
+        private static bool BmHiloVivo(string quien)
+        {
+            try { string[] n; long[] id; HilosRocola.Copia(out n, out id); foreach (string x in n) if (x == quien) return true; } catch { }
+            return false;
+        }
         private static double BmDesdeProceso()
         {
             try { using (Process p = Process.GetCurrentProcess()) return (DateTime.Now - p.StartTime).TotalMilliseconds; } catch { return -1; }
+        }
+        // (la 55, PG) ROCOLA_BANCO_CALIENTA=ARCHIVO: la base caliente (prueba.sh prepara): la rocola quieta hasta que el calentador de miniaturas y las
+        // duraciones acaban (vio el calentador vivo y lleva 30 s sin ninguno de los dos, con 0 miniaturas pendientes); entonces escribe «listo» en ARCHIVO
+        private static readonly string bmCalienta = Environment.GetEnvironmentVariable("ROCOLA_BANCO_CALIENTA");
+        private bool bmCalVisto; private double bmCalFin = -1;
+        private void BmCalienta()
+        {
+            bool vivo = BmCalentadorVivo() || BmHiloVivo("duraciones (escaneo)"); double ahora = PantallaRocola.AhoraMs; int pend; lock (coverLock) pend = minisPendientes;
+            if (vivo) { bmCalVisto = true; bmCalFin = -1; }
+            else if (bmCalVisto && bmCalFin < 0) bmCalFin = ahora;
+            if (((long)ahora / 1000) % 30 == 0) Console.WriteLine("banco-calienta: " + (ahora / 1000).ToString("0", bmc) + " s, calentador " + (vivo ? "vivo" : "no") + ", pendientes " + pend);
+            if (bmCalVisto && bmCalFin >= 0 && ahora - bmCalFin >= 30000 && pend == 0)
+            { try { System.IO.File.WriteAllText(bmCalienta, "listo " + (ahora / 1000).ToString("0", bmc) + " s\n"); } catch { } }
         }
         private void BmArranca()
         {
@@ -101,11 +129,26 @@ namespace Rocola
             if (bmEnchufada || gpuPanel == null) return;
             gpuPanel.LibroActivo = true; gpuPanel.DiagSink = bmCap; bmEnchufada = true;
             bmCap.Empieza(GpuPanel.AhoraMs(), 1000.0 / 60.0);
+            DiagCaptura cap = bmCap; Rocola.Pantalla.Banco.CuadroDe = () => cap.CuadrosVistos;   // (la 55, PG) el area de la tarjeta, 1 cuadro de cada 10 (Contador.cs)
         }
         private void BmLatido()
         {
+            if (!string.IsNullOrEmpty(bmCalienta)) BmCalienta();
             if (bmLog == null) return;
             BmEnchufa();
+            // (la 55, PG) la ventana de 5 s de lo que pide el hilo de la pantalla (este latido corre en el), y el calentador
+            if (bmNombre != null && bmEnchufada)
+            {
+                if (BmCalentadorVivo()) bmCalentadorVisto = true;
+                double t = PantallaRocola.AhoraMs;
+                if (t - bmVentT0 >= 5000)
+                {
+                    long ui = GC.GetAllocatedBytesForCurrentThread(); int c = bmCap.CuadrosVistos;
+                    if (c > bmVentC && c - bmVentC > 0) bmVentKbC.Add((ui - bmVentUi) / 1024.0 / (c - bmVentC));
+                    bmVentKbS.Add((ui - bmVentUi) / 1024.0 / ((t - bmVentT0) / 1000.0));
+                    bmVentT0 = t; bmVentUi = ui; bmVentC = c;
+                }
+            }
             double ahora = PantallaRocola.AhoraMs;
             while (bmSig < bmTramos.Count && ahora >= bmTramos[bmSig].Key)
             {
@@ -185,8 +228,10 @@ namespace Rocola
             bmGcPausa = (long)GC.GetTotalPauseDuration().TotalMilliseconds; bmGcMax = 0;
             bmHilos0 = BmTicks(null); bmIo0 = BmIo(); BmApi(out bmApi0, out bm4290); bmGl = Rocola.Pantalla.Banco.Foto(); bmT0Ms = PantallaRocola.AhoraMs;
             if (bmEnchufada) bmCap.Empieza(GpuPanel.AhoraMs(), 1000.0 / 60.0);
+            bmVentKbC.Clear(); bmVentKbS.Clear(); bmVentT0 = PantallaRocola.AhoraMs; bmVentUi = bmAllocUi; bmVentC = 0; bmCalentadorVisto = BmCalentadorVivo();
         }
         private static string BmN(double v, string f) { return v.ToString(f, bmc); }
+        private static double BmMediana(List<double> l) { List<double> c = new List<double>(l); c.Sort(); int n = c.Count; return n == 0 ? 0 : (n % 2 == 1 ? c[n / 2] : (c[n / 2 - 1] + c[n / 2]) / 2); }
         private void BmCierraTramo()
         {
             if (bmNombre == null || bmFoto == null) return;
@@ -211,6 +256,9 @@ namespace Rocola
             k("gc0", (b.Gc0 - bmFoto.Gc0).ToString(bmc)); k("gc1", (b.Gc1 - bmFoto.Gc1).ToString(bmc)); k("gc2", (b.Gc2 - bmFoto.Gc2).ToString(bmc));
             k("gc_pausa_ms", pausa.ToString(bmc)); k("gc_max_ms", BmN(bmGcMax, "0.0"));
             k("alloc_mb_s", BmN(todo / 1048576.0 / durS, "0.00")); k("alloc_ui_kb_c", BmN(ui / 1024.0 / cu, "0.0"));
+            if (bmVentKbC.Count > 0) k("alloc_ui_kb_c_med5", BmN(BmMediana(bmVentKbC), "0.00"));
+            if (bmVentKbS.Count > 0) k("alloc_ui_kb_s_med5", BmN(BmMediana(bmVentKbS), "0.0"));
+            { int pend; lock (coverLock) pend = minisPendientes; k("calentador", (bmCalentadorVisto || BmCalentadorVivo()) ? "1" : "0"); k("mini_pendientes", pend.ToString(bmc)); }
             k("rss_mb", BmRssMb().ToString(bmc));
             Func<string, double> dio = delegate (string c) { long a0, a1; bmIo0.TryGetValue(c, out a0); io1.TryGetValue(c, out a1); return a1 - a0; };
             k("io_leido_kb_s", BmN(dio("read_bytes") / 1024.0 / durS, "0.0")); k("io_rchar_kb_s", BmN(dio("rchar") / 1024.0 / durS, "0.0"));
@@ -218,12 +266,24 @@ namespace Rocola
             k("api", (api1 - bmApi0).ToString(bmc)); k("api_429", (c4291 - bm4290).ToString(bmc));
             // los hilos, por su nombre de Linux (los de varios con el mismo nombre se suman: llvmpipe-0, llvmpipe-1... salen juntos)
             Dictionary<string, double> porNombre = new Dictionary<string, double>(); double total = 0;
+            // (la 55, PG) el hilo de la pantalla (tid = pid) aparte de los otros hilos sin nombre (con el del proceso), y de esos los que la rocola apunta
+            int pid = Environment.ProcessId; string delProceso; if (!nom.TryGetValue(pid, out delProceso)) delProceso = "rocola-xp";
+            Dictionary<long, string> apuntados = new Dictionary<long, string>();
+            try { string[] hn; long[] hid; HilosRocola.Copia(out hn, out hid); for (int i = 0; i < hn.Length; i++) apuntados[hid[i]] = hn[i]; } catch { }
+            double pantalla = 0, otros = 0;
             foreach (KeyValuePair<int, long> kv in h1)
             {
                 long a; bmHilos0.TryGetValue(kv.Key, out a); double pct = (kv.Value - a) / 100.0 / durS * 100.0; total += pct;   // (100 ticks por segundo)
                 string c; if (!nom.TryGetValue(kv.Key, out c)) c = "?"; if (c.StartsWith("banco-")) continue;
+                if (kv.Key == pid) pantalla += pct;
+                else if (c == delProceso)
+                {
+                    otros += pct; string an;
+                    if (apuntados.TryGetValue(kv.Key, out an)) { string kk = "otros:" + an; double w0; porNombre.TryGetValue(kk, out w0); porNombre[kk] = w0 + pct; }
+                }
                 if (c.StartsWith("llvmpipe")) c = "llvmpipe"; double v; porNombre.TryGetValue(c, out v); porNombre[c] = v + pct;
             }
+            k("cpu.pantalla", BmN(pantalla, "0.0")); k("cpu.otros-sin-nombre", BmN(otros, "0.0"));
             k("cpu_total", BmN(total, "0.0"));
             List<KeyValuePair<string, double>> orden = new List<KeyValuePair<string, double>>(porNombre); orden.Sort((x, y) => y.Value.CompareTo(x.Value));
             foreach (KeyValuePair<string, double> kv in orden) if (kv.Value >= 0.3) k("cpu." + kv.Key.Replace(' ', '_').Replace('\t', '_'), BmN(kv.Value, "0.0"));
