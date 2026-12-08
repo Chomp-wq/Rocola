@@ -18,6 +18,15 @@
 #             IGUAL a la rama de antes (la cinta de la tarjeta, con la aurora que vibra y con la de XP); Suave y Muy suave distintas; la calma baja igual
 #   suave-costo   el trabajo por cuadro (ROCOLA_CIELO_RELOJ) de cada nivel en el reposo con musica (con AOT=carpeta tambien en NativeAOT); no se corre solo
 #   suave-capturas  las capturas de cada nivel a 1024x768 y a 1920x1080 (pared, reposo y escaparate) en $CAPTURAS/suave; no se corre solo
+#   indices   (la 55, PG; no se corre solo) LA MALLA G CON INDICES (RocolaOs/RocolaOs.AuroraVibraIndices.cs): la orden --prueba-aurora-idx (bit a bit y el fondo de
+#             la tarjeta con la lista y con los indices, con llvmpipe y con softpipe); y CINTAS DE VERDAD: la rocola de noche con musica grabada con BASE
+#             (el disco abierto, el escaparate y el reposo con la aurora G, a 1280x1024 y a 1024x768) y reproducida (Pruebas/Tarjeta, el reproductor de
+#             cintas) en BASE y en PROGRAMA con --indexa (cada DrawMeshAdd grande por glDrawElements), con los vertices de la memoria y del bufer, con
+#             llvmpipe y con softpipe: cada cuadro con el mismo SHA-256 del fondo y los mismos contadores. REPRO: la carpeta del reproductor compilado
+#             (de fabrica $W/repro: se compila si falta). SOFT_HASTA: cuadros con softpipe (de fabrica todos). IDX_TRAMOS: los segundos que se graban
+#             (de fabrica 31-40,55-66,118-134). Capturas de las escenas en $CAPTURAS/indices y volcados de algunos cuadros en $W/ir-vuelca-*
+#   indices-costo  (no se corre solo) el procesador del hilo de la pantalla con la lista y con los indices EN LA MISMA CORRIDA (ROCOLA_AURORA_IDX_ALTERNA=10:
+#             cada 10 s el otro camino), reposo de noche con musica, 3 corridas; la mediana de cada camino
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
@@ -277,6 +286,99 @@ if [[ " $partes " == *" suave-extra "* ]]; then
   done
   wait
   for k in 0 1 2; do si "capturas extra, nivel $k" test -f "$CAPTURAS/suave/buscador-1024x768-$k.png" -a -f "$CAPTURAS/suave/muertos-1024x768-$k.png"; done
+fi
+# ---------------------------------------------------------------- indices (la 55, PG)
+if [[ " $partes " == *" indices "* ]]; then
+  echo "== indices"
+  for drv in llvmpipe softpipe; do
+    GALLIUM_DRIVER=$drv ROCOLA_PANTALLA=fuera:64x64 $(rx "$prog") --prueba-aurora-idx gl > "$W/idx-orden-$drv.txt" 2>&1
+    GALLIUM_DRIVER=$drv ROCOLA_PANTALLA=fuera:64x64 $(rx "$prog") --prueba-aurora-idx gl 1024x768 > "$W/idx-orden-$drv-1024.txt" 2>&1
+    si "la orden --prueba-aurora-idx gl con $drv (1280x1024): $(tail -1 "$W/idx-orden-$drv.txt")" grep -q ' 0 mal$' "$W/idx-orden-$drv.txt"
+    si "la orden --prueba-aurora-idx gl con $drv (1024x768): $(tail -1 "$W/idx-orden-$drv-1024.txt")" grep -q ' 0 mal$' "$W/idx-orden-$drv-1024.txt"
+  done
+  grep -E '^(BIEN|MAL)' "$W/idx-orden-llvmpipe.txt" | sed 's/^/   /'
+  REPRO=${REPRO:-$W/repro}
+  [ -f "$REPRO/reproductor-cintas.dll" ] || dotnet build "$XP/Pruebas/Tarjeta/ReproductorCintas.csproj" -c Release -nologo -v q -o "$REPRO" > "$W/repro-compila.txt" 2>&1
+  si "el reproductor de cintas compilado" test -f "$REPRO/reproductor-cintas.dll"
+  mkdir -p "$CAPTURAS/indices"
+  F="2026-11-18 21:00"
+  # (el disco abierto a los 34 s, el escaparate a los 58 s y el reposo con la letra y la aurora G a los 125 s; vidrio=0: lo que se compara es la tarjeta)
+  for res in 1280x1024 1024x768; do
+    lote 2; OSTXT='aurora_vibra=1\n' corre "ic-$res" "$BASE" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_PULSA="$PULSA_MUSICA" ROCOLA_PANTALLA=fuera:$res \
+      ROCOLA_CINTA="$W/ic-$res.cinta" ROCOLA_CINTA_CUADROS="${IDX_TRAMOS:-31-40,55-66,118-134}" \
+      ROCOLA_CAPTURA="34:$CAPTURAS/indices/disco-$res-base.png,58:$CAPTURAS/indices/escaparate-$res-base.png,125:$CAPTURAS/indices/reposo-$res-base.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+    lote 2; OSTXT='aurora_vibra=1\n' corre "icap-$res" "$prog" 135 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F" ROCOLA_PULSA="$PULSA_MUSICA" ROCOLA_PANTALLA=fuera:$res \
+      ROCOLA_CAPTURA="34:$CAPTURAS/indices/disco-$res-mio.png,58:$CAPTURAS/indices/escaparate-$res-mio.png,125:$CAPTURAS/indices/reposo-$res-mio.png" ROCOLA_CAPTURA_SALE=1; sleep 1
+  done
+  wait
+  for res in 1280x1024 1024x768; do
+    si "$res: la cinta de BASE grabada (el disco, el escaparate y el reposo de noche con musica)" test -s "$W/ic-$res.cinta"
+    si "$res: el programa nuevo con la rocola entera dibuja la malla G con indices (vivo.txt: camino=indices, con_indices > 0, con_lista = 0)" \
+      bash -c "grep -q 'camino=indices' '$W/icap-$res/run/rocola-vivo.txt' && grep -qE 'con_indices=[1-9]' '$W/icap-$res/run/rocola-vivo.txt' && grep -q 'con_lista=0 ' '$W/icap-$res/run/rocola-vivo.txt'"
+    si "$res: la bitacora no dice que la malla con indices fallo" bash -c "! grep -q 'malla con indices fallo' '$W/icap-$res/datos/rocola_os_bitacora.txt'"
+    for drv in llvmpipe softpipe; do
+      h=""; [ $drv = softpipe ] && [ -n "${SOFT_HASTA:-}" ] && h="--hasta $SOFT_HASTA"
+      for modo in 1 2; do
+        k="$res-$drv-$modo"
+        GALLIUM_DRIVER=$drv dotnet "$REPRO/reproductor-cintas.dll" --programa "$BASE" --cinta "$W/ic-$res.cinta" --sale "$W/ir-base-$k.txt" --modo-vertices $modo $h > "$W/ir-base-$k.salida" 2>&1
+        # (lo que hace el programa: SOLO la malla G va con indices -los DrawMeshAdd de 1000 triangulos o mas: la G tiene 6 960 a 1024 px y 8 640 a 1280 px-)
+        GALLIUM_DRIVER=$drv dotnet "$REPRO/reproductor-cintas.dll" --programa "$prog" --cinta "$W/ic-$res.cinta" --sale "$W/ir-idx-$k.txt" --modo-vertices $modo --indexa-min 1000 $h \
+          $([ $modo = 1 ] && echo "--vuelca 2,8,16,24,32,40,48,56 $W/ir-vuelca-$k") > "$W/ir-idx-$k.salida" 2>&1
+        n=$(grep -c '^cuadro ' "$W/ir-base-$k.txt" 2>/dev/null); ix=$(grep -o 'indexa: [0-9]* DrawMeshAdd por indices, [0-9]* que el programa nego' "$W/ir-idx-$k.salida")
+        usado=0; grep -qE 'indexa: [1-9][0-9]* DrawMeshAdd por indices, 0 que' "$W/ir-idx-$k.salida" && usado=1
+        # lo que no son cuadros (texturas, llamadas por metodo...) siempre igual; los cuadros distintos, si los hay, se vuelcan y se miden
+        mismo=0; cmp -s <(grep -v '^cuadro ' "$W/ir-base-$k.txt") <(grep -v '^cuadro ' "$W/ir-idx-$k.txt") && mismo=1
+        dif=$(diff "$W/ir-base-$k.txt" "$W/ir-idx-$k.txt" | grep '^< cuadro' | awk '{print $3}' | tr '\n' ',' | sed 's/,$//')
+        cont=1; diff <(grep '^cuadro ' "$W/ir-base-$k.txt" | sed 's/ sha=[0-9A-F]*//') <(grep '^cuadro ' "$W/ir-idx-$k.txt" | sed 's/ sha=[0-9A-F]*//') > /dev/null || cont=0
+        if [ $drv = softpipe ]; then
+          si "$k: $n cuadros de la cinta reproducidos con BASE (glDrawArrays) y con PROGRAMA, la malla G por glDrawElements ($ix): IGUALES BYTE A BYTE (el SHA-256 del fondo de cada cuadro y sus contadores)" \
+            bash -c "[ ${n:-0} -gt 0 ] && [ $usado = 1 ] && cmp -s '$W/ir-base-$k.txt' '$W/ir-idx-$k.txt'"
+        else
+          # llvmpipe (no esta en el sistema del bar: solo r600 y softpipe) arma con LLVM el camino de los vertices con indices aparte del de sin indices:
+          # en algun cuadro suelto sale 1 de diferencia en un byte (ver el informe del encargo PG). Se mide: que sea eso y no mas.
+          peor=0; bytes=0
+          if [ -n "$dif" ]; then
+            rm -rf "$W/irv-b-$k" "$W/irv-i-$k"
+            GALLIUM_DRIVER=$drv dotnet "$REPRO/reproductor-cintas.dll" --programa "$BASE" --cinta "$W/ic-$res.cinta" --sale /dev/null --modo-vertices $modo --vuelca "$dif" "$W/irv-b-$k" > /dev/null 2>&1
+            GALLIUM_DRIVER=$drv dotnet "$REPRO/reproductor-cintas.dll" --programa "$prog" --cinta "$W/ic-$res.cinta" --sale /dev/null --modo-vertices $modo --indexa-min 1000 --vuelca "$dif" "$W/irv-i-$k" > /dev/null 2>&1
+            dotnet "$REPRO/reproductor-cintas.dll" --compara "$W/irv-b-$k" "$W/irv-i-$k" > "$W/irv-$k.txt" 2>&1
+            peor=$(grep -o 'el mayor [0-9]*' "$W/irv-$k.txt" | awk '{print $3}' | sort -n | tail -1); bytes=$(grep -o '^[^:]*: [0-9]* bytes distintos' "$W/irv-$k.txt" | awk '{print $2}' | sort -n | tail -1)
+            sed 's/^/   /' "$W/irv-$k.txt"
+          fi
+          si "$k: $n cuadros con BASE y con PROGRAMA, la malla G por glDrawElements ($ix): iguales salvo los cuadros ${dif:-(ninguno)} con a lo mas ${bytes:-0} bytes que se llevan ${peor:-0} (los contadores y lo demas, iguales)" \
+            bash -c "[ ${n:-0} -gt 0 ] && [ $usado = 1 ] && [ $mismo = 1 ] && [ $cont = 1 ] && [ ${peor:-0} -le 1 ] && [ ${bytes:-0} -le 64 ]"
+        fi
+      done
+    done
+    # (con softpipe, ademas, TODAS las mallas sumando luz de 64 triangulos o mas por glDrawElements: la bruma, el reflejo, las nubes... igual byte a byte)
+    k="$res-softpipe-todas"
+    GALLIUM_DRIVER=softpipe dotnet "$REPRO/reproductor-cintas.dll" --programa "$prog" --cinta "$W/ic-$res.cinta" --sale "$W/ir-idx-$k.txt" --modo-vertices 1 --indexa ${SOFT_HASTA:+--hasta $SOFT_HASTA} > "$W/ir-idx-$k.salida" 2>&1
+    si "$res: con softpipe TODAS las mallas sumando luz de 64 triangulos o mas por glDrawElements ($(grep -o 'por triangulos.*' "$W/ir-idx-$k.salida")): igual byte a byte a BASE" \
+      cmp -s "$W/ir-base-$res-softpipe-1.txt" "$W/ir-idx-$k.txt"
+  done
+fi
+if [[ " $partes " == *" indices-costo "* ]]; then
+  echo "== indices-costo (reposo de noche con musica; cada 10 s el otro camino; el procesador del hilo de la pantalla por cuadro, de 100 s en adelante)"
+  for r in 1 2 3; do
+    lote 1; OSTXT='aurora_vibra=1\n' corre "icosto-$r" "$prog" 260 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-11-18 21:00" ROCOLA_PULSA="$PULSA_MUSICA" ROCOLA_PANTALLA=fuera:${COSTO_RES:-1280x1024} ROCOLA_AURORA_IDX_ALTERNA=10; espera "icosto-$r"
+  done
+  python3 - "$W" <<'PYEOF'
+import re, statistics, sys
+w = sys.argv[1]; med = {"lista": [], "indices": []}
+for r in (1, 2, 3):
+    try: ls = [l for l in open("%s/icosto-%d/datos/rocola_os_bitacora.txt" % (w, r), encoding="utf-8", errors="replace") if "(alterna)" in l]
+    except OSError: continue
+    v = {"lista": [], "indices": []}
+    for l in ls[10:]:   # (los primeros 100 s: arranque, monedas, el disco y la pared)
+        m = re.search(r"camino=(\w+) cuadros=(\d+) cpu_pantalla_ms=([\d.]+) ms_por_cuadro=([\d.]+)", l)
+        if m: v[m.group(1)].append(float(m.group(4)))
+    print("   corrida %d: lista %s | indices %s" % (r, " ".join("%.2f" % x for x in v["lista"]), " ".join("%.2f" % x for x in v["indices"])))
+    for k in v:
+        if v[k]: med[k].append(statistics.median(v[k]))
+if med["lista"] and med["indices"]:
+    a, b = statistics.median(med["lista"]), statistics.median(med["indices"])
+    print("   MEDIANA de %d corridas: el hilo de la pantalla %.3f ms por cuadro con la lista, %.3f con los indices (%+.1f %%; aqui llvmpipe sombrea los vertices en este hilo: no se pasa al A4)" % (len(med["lista"]), a, b, 100 * (b - a) / a))
+PYEOF
 fi
 echo "== $bien bien, $mal mal"
 [ "$mal" = 0 ]

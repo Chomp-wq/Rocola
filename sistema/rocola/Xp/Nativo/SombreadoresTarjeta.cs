@@ -154,6 +154,33 @@ namespace Rocola
             GL.VertexAttribPointer(2, 2, GL.FLOAT, 0, 28, (IntPtr)(o + 20)); GL.EnableVertexAttribArray(2);
             GL.DrawArrays(GL.TRIANGLES, 0, vertices);
         }
+        // (la 55, PG) LOS MISMOS VERTICES POR INDICES (la malla G de la aurora: DispositivoTarjeta.RocolaOsDrawMeshAddIdx, RocolaOs/RocolaOs.AuroraVibraIndices.cs):
+        // cada punto una vez y la lista de triangulos como indices u16 de la memoria del programa (ELEMENT_ARRAY_BUFFER a 0: se pone aqui, por si otro dejo
+        // uno puesto). Los mismos atributos que Triangulos y TriangulosDeBufer; glDrawElements de una lista de triangulos es, por la especificacion, lo
+        // mismo que glDrawArrays de la lista expandida. Sin traza: el dispositivo no toma este camino con la traza o los dibujos saltados (TrazaTarjeta.Activa).
+        internal void TriangulosIndices(IntPtr puntos, ushort* indices, int n, int ancho, int alto)
+        {
+            Programa p = puesto;
+            Medida(p, ancho, alto);
+            byte* b = (byte*)puntos;
+            GL.VertexAttribPointer(0, 4, GL.FLOAT, 0, 28, (IntPtr)b); GL.EnableVertexAttribArray(0);
+            GL.VertexAttribPointer(1, 4, GL.UNSIGNED_BYTE, 1, 28, (IntPtr)(b + 16)); GL.EnableVertexAttribArray(1);
+            GL.VertexAttribPointer(2, 2, GL.FLOAT, 0, 28, (IntPtr)(b + 20)); GL.EnableVertexAttribArray(2);
+            GL.BindBuffer(GlMas.ELEMENT_ARRAY_BUFFER, 0);
+            GlMas.DrawElements(GL.TRIANGLES, n, GlMas.UNSIGNED_SHORT, indices);
+        }
+        // Los mismos, con los puntos en el bufer de vertices puesto en ARRAY_BUFFER desde el punto 'primero' (los indices cuentan desde el).
+        internal void TriangulosIndicesDeBufer(int primero, ushort* indices, int n, int ancho, int alto)
+        {
+            Programa p = puesto;
+            Medida(p, ancho, alto);
+            long o = (long)primero * 28;
+            GL.VertexAttribPointer(0, 4, GL.FLOAT, 0, 28, (IntPtr)o); GL.EnableVertexAttribArray(0);
+            GL.VertexAttribPointer(1, 4, GL.UNSIGNED_BYTE, 1, 28, (IntPtr)(o + 16)); GL.EnableVertexAttribArray(1);
+            GL.VertexAttribPointer(2, 2, GL.FLOAT, 0, 28, (IntPtr)(o + 20)); GL.EnableVertexAttribArray(2);
+            GL.BindBuffer(GlMas.ELEMENT_ARRAY_BUFFER, 0);
+            GlMas.DrawElements(GL.TRIANGLES, n, GlMas.UNSIGNED_SHORT, indices);
+        }
         // Los de la pasada de dos texturas (Tarjeta.Vtx2, 36 bytes: el segundo juego de coordenadas en el atributo 3, que se apaga al acabar).
         internal bool Triangulos2(IntPtr datos, int vertices, int ancho, int alto, bool enFondo)
         {

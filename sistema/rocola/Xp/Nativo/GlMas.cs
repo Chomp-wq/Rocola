@@ -17,7 +17,7 @@ namespace Rocola
             DYNAMIC_DRAW = 0x88E8, MAX_TEXTURE_SIZE = 0x0D33, POINTS = 0, LINES = 1,
             LINE_STRIP = 3, TRIANGLE_STRIP = 5, TRIANGLE_FAN = 6, OUT_OF_MEMORY = 0x0505, INFO_LOG_LENGTH = 0x8B84, DEPTH_TEST = 0x0B71,
             DITHER = 0x0BD0, STENCIL_TEST = 0x0B90, POLYGON_OFFSET_FILL = 0x8037, SAMPLE_ALPHA_TO_COVERAGE = 0x809E, SAMPLE_COVERAGE = 0x80A0,
-            EXTENSIONS = 0x1F03,
+            EXTENSIONS = 0x1F03, ELEMENT_ARRAY_BUFFER = 0x8893, UNSIGNED_SHORT = 0x1403,
             // (lo que pregunta la traza de los dibujos, ROCOLA_TRAZA_DIBUJOS)
             BLEND_SRC_RGB = 0x80C9, BLEND_DST_RGB = 0x80C8, TEXTURE_BINDING_2D = 0x8069, CURRENT_PROGRAM = 0x8B8D, COLOR_WRITEMASK = 0x0C23;
         [DllImport(L, EntryPoint = "glDisableVertexAttribArray")] internal static extern void DisableVertexAttribArray(uint i);
@@ -41,5 +41,7 @@ namespace Rocola
         [DllImport(L, EntryPoint = "glTexParameterfv")] internal static extern void TexParameterfv(uint d, uint p, float* v);
         [DllImport(L, EntryPoint = "glIsEnabled")] internal static extern byte IsEnabled(uint c);
         [DllImport(L, EntryPoint = "glGetBooleanv")] internal static extern void GetBooleanv(uint p, byte* v);
+        // (la 55, PG: la malla G de la aurora con indices, DispositivoTarjeta.RocolaOsDrawMeshAddIdx) DrawIndexedPrimitiveUP de Direct3D 9: los indices u16
+        [DllImport(L, EntryPoint = "glDrawElements")] internal static extern void DrawElements(uint modo, int n, uint tipo, void* indices);
     }
 }
