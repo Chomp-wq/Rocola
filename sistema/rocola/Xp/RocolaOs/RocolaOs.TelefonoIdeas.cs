@@ -57,7 +57,7 @@ namespace Rocola
         // ================================================================== el latido (1 s, hilo de la pantalla)
         private object ideasUltimo;                 // el PlayItem que sono en el latido anterior
         private long ideasXruns = long.MinValue;    // SalidaNueva.Xruns la ultima vez
-        private int ideasCreditos = -1;             // los creditos del latido anterior
+        private long ideasMonedas = -1;             // statsCoins (el contador de monedas de XP) en el latido anterior
         private long ideasDestinoMs = long.MinValue / 2;
         private void RocolaOsIdeasLate()
         {
@@ -71,11 +71,11 @@ namespace Rocola
                 long x = SalidaNueva.Xruns;
                 if (ideasXruns != long.MinValue && x > ideasXruns) RocolaOsDiarioNoche.Cortes((int)Math.Min(1000, x - ideasXruns));
                 ideasXruns = x;
-                // las monedas: lo que suben los creditos sin contar lo que devuelve la rocola (RocolaOsCasaDevuelve apunta cada devuelta)
-                int cr = credits;
-                if (ideasCreditos >= 0 && cr > ideasCreditos) { int mon = (cr - ideasCreditos) - RocolaOsDiarioNoche.TomaDevueltas(); if (mon > 0) RocolaOsDiarioNoche.Moneda(mon); }
-                else RocolaOsDiarioNoche.TomaDevueltas();
-                ideasCreditos = cr;
+                // las monedas: las que cuenta XP en sus estadisticas (statsCoins, que solo sube en AddCoin: ni los creditos de servicio ni las devueltas
+                // cuentan). Un salto de mas de 20 en un segundo no son monedas (las estadisticas que se terminan de leer al arrancar): solo se toma de base
+                long mc = statsCoins;
+                if (ideasMonedas >= 0 && mc > ideasMonedas && mc - ideasMonedas <= 20) RocolaOsDiarioNoche.Moneda((int)(mc - ideasMonedas));
+                ideasMonedas = mc;
                 RocolaOsDiarioNoche.Guarda(false);
                 // el destino de la musica (para subir canciones): se mira cada 10 s, en la pantalla (AllMusicRoots)
                 long t = Environment.TickCount64;
@@ -510,10 +510,8 @@ namespace Rocola
             return n;
         }
         internal static void Sono(DateTime t) { Carga(); lock (cj) { Noche n = Hoy(t, true); if (n == null) return; n.Sonaron++; n.Horas[t.Hour]++; sucio = true; } }
-        internal static void Moneda(int creditos) { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.Monedas += Math.Max(1, creditos); sucio = true; } }
-        private static int devueltasPend;
-        internal static void Devuelta() { Carga(); lock (cj) { devueltasPend++; Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.Devueltas++; sucio = true; } }
-        internal static int TomaDevueltas() { lock (cj) { int d = devueltasPend; devueltasPend = 0; return d; } }
+        internal static void Moneda(int monedas) { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.Monedas += Math.Max(1, monedas); sucio = true; } }
+        internal static void Devuelta() { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.Devueltas++; sucio = true; } }
         internal static void Cortes(int k)
         {
             Carga();
@@ -970,27 +968,26 @@ namespace Rocola
             if (!f.RocolaOsLibre()) return;
             pedida = true;
         }
-        // (el compositor, en el hilo de la pantalla) los puntos RGBA de la pantalla entera, fila 0 abajo
-        internal static void Entrega(byte[] px, int ancho, int alto)
+        // (el compositor, en el hilo de la pantalla) la pantalla entera en un SKBitmap RGBA, fila 0 abajo (como la lee OpenGL); se queda con el
+        internal static void Entrega(SKBitmap grande)
         {
             pedida = false;
             Interlocked.Exchange(ref ultimaToma, Environment.TickCount64); Interlocked.Increment(ref Tomadas);
-            if (Interlocked.CompareExchange(ref comprimiendo, 1, 0) != 0) return;
-            try { RocolaOs.Hilo("telefono:foto", () => { try { Comprime(px, ancho, alto); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "comprimir la foto de la pantalla", ex); } finally { Volatile.Write(ref comprimiendo, 0); } }); }
-            catch { Volatile.Write(ref comprimiendo, 0); }
+            if (Interlocked.CompareExchange(ref comprimiendo, 1, 0) != 0) { grande.Dispose(); return; }
+            try { RocolaOs.Hilo("telefono:foto", () => { try { Comprime(grande); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "comprimir la foto de la pantalla", ex); } finally { grande.Dispose(); Volatile.Write(ref comprimiendo, 0); } }); }
+            catch { grande.Dispose(); Volatile.Write(ref comprimiendo, 0); }
         }
-        private static void Comprime(byte[] px, int w, int h)
+        private static void Comprime(SKBitmap grande)
         {
-            if (w <= 0 || h <= 0 || px == null || px.Length < w * h * 4) return;
+            int w = grande.Width, h = grande.Height;
+            if (w <= 0 || h <= 0) return;
             int ow = Math.Min(Ancho, w), oh = Math.Max(1, (int)Math.Round(h * (double)ow / w));
-            using (SKBitmap grande = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Opaque)))
             {
-                IntPtr dst = grande.GetPixels(); int rb = grande.RowBytes;
-                for (int y = 0; y < h; y++) Marshal.Copy(px, (h - 1 - y) * w * 4, dst + y * rb, w * 4);   // (OpenGL lee de abajo arriba)
                 using (SKBitmap chica = new SKBitmap(new SKImageInfo(ow, oh, SKColorType.Rgba8888, SKAlphaType.Opaque)))
                 using (SKCanvas c = new SKCanvas(chica))
                 using (SKImage im = SKImage.FromBitmap(grande))
                 {
+                    c.Translate(0, oh); c.Scale(1, -1);   // (OpenGL lee de abajo arriba: se voltea al reducir)
                     c.DrawImage(im, new SKRect(0, 0, w, h), new SKRect(0, 0, ow, oh), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), null);
                     using (SKImage o = SKImage.FromBitmap(chica)) using (SKData d = o.Encode(SKEncodedImageFormat.Jpeg, Calidad))
                     {

@@ -403,15 +403,20 @@ namespace Rocola
         // (la 55, TB: ver la pantalla desde el telefono) lee los puntos ya compuestos (sin la flecha) y los entrega al hilo de fondo que los reduce y comprime
         private void FotoTelefono()
         {
+            // (la sesion al juntar) se lee directo a la memoria de un SKBitmap (fuera de la de .NET): antes un arreglo de 5 MB cada 3 s
+            // (1280x1024) que caia en el monton de objetos grandes y adelantaba la limpieza de memoria completa
+            SKBitmap bm = null;
             try
             {
-                byte[] px = new byte[ancho * alto * 4];
+                bm = new SKBitmap(new SKImageInfo(ancho, alto, SKColorType.Rgba8888, SKAlphaType.Opaque));
+                if (bm.RowBytes != ancho * 4 || bm.GetPixels() == IntPtr.Zero) { bm.Dispose(); bm = null; RocolaOsFotoPantalla.Limpia(); return; }
                 GL.BindFramebuffer(GL.FRAMEBUFFER, fboPantalla);
                 GL.PixelStorei(GL.PACK_ALIGNMENT, 4);
-                fixed (byte* p = px) GL.ReadPixels(0, 0, ancho, alto, GL.RGBA, GL.UNSIGNED_BYTE, p);
-                RocolaOsFotoPantalla.Entrega(px, ancho, alto);
+                GL.ReadPixels(0, 0, ancho, alto, GL.RGBA, GL.UNSIGNED_BYTE, (byte*)bm.GetPixels());
+                SKBitmap dar = bm; bm = null;
+                RocolaOsFotoPantalla.Entrega(dar);   // se queda con el (lo libera el hilo que la comprime)
             }
-            catch (Exception ex) { RocolaOsFotoPantalla.Limpia(); PantallaRocola.Falla(ex); }
+            catch (Exception ex) { if (bm != null) bm.Dispose(); RocolaOsFotoPantalla.Limpia(); PantallaRocola.Falla(ex); }
         }
 
         // ---- capturas (pruebas) ----

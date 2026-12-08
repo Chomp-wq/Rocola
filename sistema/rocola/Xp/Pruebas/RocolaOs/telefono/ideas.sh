@@ -188,7 +188,7 @@ EOF
     fi
     # el diario con las canciones que sonaron y las monedas
     estado > "$W/fila/diario.json"
-    si "fila/diario: hoy sonaron canciones y entraron 16 creditos de 4 monedas" bash -c "python3 -c \"import json;n=json.load(open('$W/fila/diario.json'))['ideas']['diario']['noches'][0];print(n);assert n['sonaron']>=1 and n['monedas']==16 and n['cortes']>=0 and len(n['horas'])==24 and sum(n['horas'])==n['sonaron'],n\""
+    si "fila/diario: hoy sonaron canciones y entraron 4 monedas (el contador de monedas de XP, no los creditos)" bash -c "python3 -c \"import json;n=json.load(open('$W/fila/diario.json'))['ideas']['diario']['noches'][0];print(n);assert n['sonaron']>=1 and n['monedas']==4 and n['cortes']>=0 and len(n['horas'])==24 and sum(n['horas'])==n['sonaron'],n\""
     si "fila/diario: el diario NO dice cuales fueron las mas pedidas (ningun titulo ni ruta en el)" bash -c "python3 -c \"
 import json;d=json.load(open('$W/fila/diario.json'))['ideas']['diario'];s=json.dumps(d)
 assert 'Cancion' not in s and 'Tema' not in s and '.mp3' not in s and 'artista' not in s,s\""
@@ -205,7 +205,7 @@ assert 'Cancion' not in s and 'Tema' not in s and '.mp3' not in s and 'artista' 
     si "fila/solo mirar: no existen ordenes para saltar, quitar ni poner creditos (404 las tres)" bash -c "for r in api/saltar api/credito api/quitar; do sleep 0.3; [ \$(curl -s -o /dev/null -w %{http_code} -X POST '$T/\$r') = 404 ] || exit 1; done"
   else echo "MAL   fila: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin fila
-  si "fila/diario: al cerrar queda rocola_diario_noche.txt con la noche de hoy (16 creditos de monedas)" bash -c "grep -qE '^N\|20[0-9]{2}-[0-9]{2}-[0-9]{2}\|[1-9][0-9]*\|16\|' '$d/rocola_diario_noche.txt'"
+  si "fila/diario: al cerrar queda rocola_diario_noche.txt con la noche de hoy (4 monedas)" bash -c "grep -qE '^N\|20[0-9]{2}-[0-9]{2}-[0-9]{2}\|[1-9][0-9]*\|4\|' '$d/rocola_diario_noche.txt'"
   si "fila: la rocola sale con 0 y sin FALLO en la bitacora" bash -c "[ \$(cat $W/fila/salio) = 0 ] && ! grep -q FALLO '$d/rocola_os_bitacora.txt'"
 fi
 
@@ -293,7 +293,7 @@ fi
 # ====================================================================================================================================
 if [[ " $escenas " == *" foto "* ]]; then
   echo "== foto (la pantalla: solo con alguien mirando y la rocola libre, chica, una cada 3 s)"
-  d=$(datos foto); arranca foto "$d" 60 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,12:toca:UnicaListo" ROCOLA_LIBRE_MIN=0 ROCOLA_TELEFONO_FOTO_CADA_MS=3000
+  d=$(datos foto); arranca foto "$d" 100 "7.0:$F3,9.5:toca:UnicaSeccion:telefono,12:toca:UnicaListo" ROCOLA_LIBRE_MIN=0 ROCOLA_TELEFONO_FOTO_CADA_MS=3000
   if enlaza foto; then
     sleep 6; estado > "$W/foto/antes.json"
     si "foto: sin nadie mirando no hay foto ni se pidio (hay=false, mira=false)" bash -c "python3 -c \"import json;p=json.load(open('$W/foto/antes.json'))['ideas']['pantalla'];assert not p['hay'] and not p['mira'] and p['libre'],p\""
