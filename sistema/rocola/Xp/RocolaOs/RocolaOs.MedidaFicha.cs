@@ -154,7 +154,7 @@ namespace Rocola
             if (nc < Campos || fin[0] == ini[0]) return null;
             RocolaOsFicha f = new RocolaOsFicha();
             int i = 0;
-            f.Ruta = Campo(l, ini, fin, i++).ToString(); f.Largo = L(Campo(l, ini, fin, i++)); f.Creada = L(Campo(l, ini, fin, i++)); f.Escrita = L(Campo(l, ini, fin, i++)); f.Alg = (int)L(Campo(l, ini, fin, i++)); f.Clave = RocolaOsTexto.Cad(Campo(l, ini, fin, i++));
+            f.Ruta = RocolaOsRutas.De(Campo(l, ini, fin, i++));   /* (la 55, PM) la misma cadena que la ruta de la biblioteca */ f.Largo = L(Campo(l, ini, fin, i++)); f.Creada = L(Campo(l, ini, fin, i++)); f.Escrita = L(Campo(l, ini, fin, i++)); f.Alg = (int)L(Campo(l, ini, fin, i++)); f.Clave = RocolaOsTexto.Cad(Campo(l, ini, fin, i++));
             f.Codificador = RocolaOsTexto.Cad(Campo(l, ini, fin, i++)); f.Ajuste = RocolaOsTexto.Cad(Campo(l, ini, fin, i++)); f.Version = (int)L(Campo(l, ini, fin, i++)); f.Tasa = (int)L(Campo(l, ini, fin, i++)); f.Kbps = (int)L(Campo(l, ini, fin, i++)); f.Canales = (int)L(Campo(l, ini, fin, i++));
             long b = L(Campo(l, ini, fin, i++));
             f.Vbr = (b & 1) != 0; f.SinCortos = (b & 2) != 0; f.SinMarcas = (b & 4) != 0; f.Mp3 = (b & 8) != 0; f.Falso = (b & 16) != 0; f.PreEco = (b & 32) != 0;

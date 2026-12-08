@@ -143,7 +143,7 @@ namespace Rocola
                     long.TryParse(l.Slice(ini[5], fin[5] - ini[5]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Candidatas);
                     long.TryParse(l.Slice(ini[6], fin[6] - ini[6]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Huecos);
                     int.TryParse(l.Slice(ini[7], fin[7] - ini[7]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.DecimasDb);
-                    porRuta[l.Slice(ini[0], fin[0] - ini[0]).ToString()] = x;
+                    porRuta[RocolaOsRutas.De(l.Slice(ini[0], fin[0] - ini[0]))] = x;   // (la 55, PM) la misma cadena que la ruta de la biblioteca
                 });
                 // (como rocola_letras_mp3.txt) solo se anaden renglones: si sobra mas de un tercio (y al menos 200), se reescribe con el ultimo de cada uno
                 if (lineas - porRuta.Count >= 200 && lineas > porRuta.Count * 3 / 2)

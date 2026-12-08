@@ -114,28 +114,21 @@ namespace Rocola
                 // daba por buena: esa cancion se quedaba para siempre con la mitad de sus palabras (mismos tamano y fecha: nunca se volvia a mirar). Si
                 // no acaba en salto de linea, la ultima linea se descarta (se vuelve a mirar ese MP3) y el archivo se corta ahi: si no, el siguiente
                 // renglon se pegaria a la linea cortada
-                string texto = File.ReadAllText(Ruta, Encoding.UTF8);
-                string[] todas = texto.Split('\n');   // (la ultima pieza es lo que sigue al ultimo salto: vacia si el archivo acabo bien, la cortada si no)
-                if (texto.Length > 0 && texto[texto.Length - 1] != '\n')
+                // (la 55, PM: RocolaOs.TablasMemoria.cs) LO MISMO SIN LEER EL ARCHIVO ENTERO A UNA CADENA: antes File.ReadAllText y Split (el texto entero,
+                // una cadena por renglon y otra por campo: con 118 000 canciones, ~80 MB pedidos al arrancar). Ahora por trozos, renglon a renglon (los
+                // que acaban en «\n», como las piezas de Split('\n') menos la ultima), con la ruta compartida con la biblioteca y cada palabra una vez.
+                // Si el archivo no acaba en «\n», al final se corta como antes (con el texto leido otra vez: solo pasa tras un corte de luz).
+                bool cortada;
+                lineas = LeeRenglonesCompletos(Ruta, out cortada);
+                if (cortada)
                 {
+                    string texto = File.ReadAllText(Ruta, Encoding.UTF8);
                     int ult = texto.LastIndexOf('\n');
                     string t0 = Ruta + ".nuevo";
                     File.WriteAllText(t0, ult >= 0 ? texto.Substring(0, ult + 1) : "", new UTF8Encoding(false));
                     File.Move(t0, Ruta, true);
                     RocolaOs.Apunta("letras_mp3", Archivo + " acababa a medias (un corte de luz): se descarto su ultima linea y ese MP3 se vuelve a mirar");
                     Interlocked.Increment(ref Cortadas);
-                }
-                for (int k = 0; k < todas.Length - 1; k++)
-                {
-                    string l = todas[k].TrimEnd('\r');
-                    lineas++;
-                    string[] c = l.Split('\t');
-                    if (c.Length < 4) continue;
-                    Entrada x = new Entrada();
-                    long.TryParse(c[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Tam);
-                    long.TryParse(c[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Fecha);
-                    x.Palabras = c[3].Length == 0 ? null : c[3].Split(' ');
-                    porRuta[c[0]] = x;
                 }
                 // SE COMPACTA: el repaso solo anade renglones, y cada MP3 que cambia deja el suyo de antes. Si sobra mas de un tercio (y al
                 // menos 200), se reescribe con el ultimo de cada archivo (sin mirar si existe: con el disco de la musica sin montar se perderia todo)
@@ -150,6 +143,53 @@ namespace Rocola
                 }
             }
             catch (Exception ex) { RocolaOs.Falla("letras_mp3", "leer " + Archivo, ex); }
+        }
+        // (la 55, PM) LOS RENGLONES QUE ACABAN EN «\n» del archivo, a porRuta (como el Split('\n') de antes: cada uno sin los «\r» del final, partido
+        // por «\t», con 4 campos o mas; la ruta compartida con la biblioteca y cada palabra una sola vez); devuelve cuantos y si lo ultimo quedo sin «\n»
+        private static int LeeRenglonesCompletos(string ruta, out bool cortada)
+        {
+            int lineas = 0; cortada = false;
+            RocolaOsVistas palabras = new RocolaOsVistas();
+            using (StreamReader sr = new StreamReader(ruta, Encoding.UTF8, true, new FileStreamOptions { Access = FileAccess.Read, Share = FileShare.Read, BufferSize = 65536 }))
+            {
+                char[] b = new char[65536];
+                int n = 0, ini = 0;
+                while (true)
+                {
+                    int i = ini;
+                    while (true)
+                    {
+                        int p = Array.IndexOf(b, '\n', i, n - i);
+                        if (p < 0) break;
+                        lineas++;
+                        UnRenglon(new ReadOnlySpan<char>(b, ini, p - ini).TrimEnd('\r'), palabras);
+                        i = ini = p + 1;
+                    }
+                    if (ini > 0) { Array.Copy(b, ini, b, 0, n - ini); n -= ini; ini = 0; }
+                    else if (n == b.Length) Array.Resize(ref b, b.Length * 2);
+                    int k = sr.Read(b, n, b.Length - n);
+                    if (k <= 0) { cortada = n > 0; break; }   // (lo que sobra sin «\n»: la pieza cortada, que no se lee)
+                    n += k;
+                }
+            }
+            return lineas;
+        }
+        private static void UnRenglon(ReadOnlySpan<char> l, RocolaOsVistas palabras)
+        {
+            Span<int> ini = stackalloc int[4], fin = stackalloc int[4];
+            if (RocolaOsTexto.Campos(l, '\t', ini, fin) < 4) return;
+            Entrada x = new Entrada();
+            long.TryParse(l.Slice(ini[1], fin[1] - ini[1]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Tam);
+            long.TryParse(l.Slice(ini[2], fin[2] - ini[2]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Fecha);
+            ReadOnlySpan<char> c3 = l.Slice(ini[3], fin[3] - ini[3]);
+            if (c3.Length > 0)
+            {
+                string[] w = new string[RocolaOsTexto.Cuantos(c3, ' ')];
+                ReadOnlySpan<char> resto = c3;
+                for (int k = 0; k < w.Length; k++) w[k] = palabras.De(RocolaOsTexto.Siguiente(resto, ' ', out resto));
+                x.Palabras = w;
+            }
+            porRuta[RocolaOsRutas.De(l.Slice(ini[0], fin[0] - ini[0]))] = x;
         }
         private static void Renglon(StringBuilder sb, string ruta, Entrada x)
         {

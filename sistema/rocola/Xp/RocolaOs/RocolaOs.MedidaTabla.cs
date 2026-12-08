@@ -217,7 +217,7 @@ namespace Rocola
             ReadOnlySpan<char> c0 = l.Slice(ini[0], fin[0] - ini[0]);
             if (nc < 19 || c0.Length != 1 || (c0[0] != 'A' && c0[0] != 'B') || fin[1] == ini[1]) return null;
             RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
-            m.Cadena = c0[0]; m.Ruta = Campo(l, ini, fin, 1).ToString(); m.Largo = L(Campo(l, ini, fin, 2)); m.Creada = L(Campo(l, ini, fin, 3)); m.Escrita = L(Campo(l, ini, fin, 4)); m.Alg = (int)L(Campo(l, ini, fin, 5)); m.HuellaB = RocolaOsTexto.Cad(Campo(l, ini, fin, 6));
+            m.Cadena = c0[0]; m.Ruta = RocolaOsRutas.De(Campo(l, ini, fin, 1));   /* (la 55, PM) la misma cadena que la ruta de la biblioteca */ m.Largo = L(Campo(l, ini, fin, 2)); m.Creada = L(Campo(l, ini, fin, 3)); m.Escrita = L(Campo(l, ini, fin, 4)); m.Alg = (int)L(Campo(l, ini, fin, 5)); m.HuellaB = RocolaOsTexto.Cad(Campo(l, ini, fin, 6));
             m.Segundos = D(Campo(l, ini, fin, 7)); m.Lufs = D(Campo(l, ini, fin, 8)); m.TpDb = D(Campo(l, ini, fin, 9)); m.PicoDb = D(Campo(l, ini, fin, 10)); m.Lra = D(Campo(l, ini, fin, 11));
             m.CanalMudo = (int)L(Campo(l, ini, fin, 12)); m.Invertido = Campo(l, ini, fin, 13).SequenceEqual("1"); m.ContinuaL = (float)D(Campo(l, ini, fin, 14)); m.ContinuaR = (float)D(Campo(l, ini, fin, 15)); m.ZumbidoHz = (int)L(Campo(l, ini, fin, 16));
             ReadOnlySpan<char> c17 = Campo(l, ini, fin, 17);
