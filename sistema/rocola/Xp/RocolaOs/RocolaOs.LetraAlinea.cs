@@ -33,7 +33,7 @@ namespace Rocola
     internal static class RocolaOsLetraAlinea
     {
         internal const string Nombre = "letra_alinea", Clave = "letra_alinea", ClaveAdelanto = "letra_adelanto_ms";
-        internal const int Algoritmo = 1;              // (si cambian las cuentas, se sube: lo de la tabla de antes se vuelve a medir)
+        internal const int Algoritmo = 2;              // (si cambian las cuentas, se sube: lo de la tabla de antes se vuelve a medir. 2: 8-12-2026, la suma suave, con voces de verdad)
         internal const int AdelantoMaxMs = 400;
 
         // ¿ENCENDIDO? (con Rocola OS y la letra del cielo)

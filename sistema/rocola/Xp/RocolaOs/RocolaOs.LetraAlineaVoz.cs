@@ -7,42 +7,40 @@
 //    - cada canal pasa por un paso bajo de Butterworth de 4.o orden (dos biquads) a 0,345 de la tasa diezmada y se diezma a unos 11 kHz (44,1 kHz
 //      entre 4): asi la FFT es de 256 puntos (23 ms) en vez de 1024;
 //    - cada ~10 ms (unos 100 cuadros por segundo) una FFT compleja de los dos canales a la vez (izquierda en la parte real, derecha en la
-//      imaginaria) con ventana de Hann; de ahi cada canal y, en cada casilla de 500 Hz a 3,5 kHz, LO DEL CENTRO: c = (|L| + |R| - |L - R|) / 2
-//      (lo que tienen en comun los dos canales: una fuente al centro da |L|; una del todo a un lado, 0; asi lo de los lados se resta). Desde
-//      500 Hz y no desde 200: debajo viven el bajo y sus armonicos, que tambien van al centro;
-//    - E[t]: la energia del centro en esa banda, en dB; H[t]: LO ESTABLE que es (la correlacion del espectro del centro, en logaritmo, con el de
-//      hace 20 ms: una vocal sostiene sus armonicos y da cerca de 1; el redoble, los platillos y el ruido cambian al azar y dan cerca de 0).
-//    Memoria: dos arreglos de float por cuadro (de ArrayPool: 24 000 cuadros en una cancion de 4 min, 256 KB los dos) y unos pocos de 256;
-//    nada mas crece con la cancion. Lo leido del archivo va por trozos (no se copia entero a memoria).
+//      imaginaria) con ventana de Hann; de ahi cada canal y, en cada casilla de 300 Hz a 3 kHz, LO DEL CENTRO: c = (|L| + |R| - |L - R|) / 2
+//      (lo que tienen en comun los dos canales: una fuente al centro da |L|; una del todo a un lado, 0; asi lo de los lados se resta);
+//    - E[t]: la energia del centro en esa banda, en dB. (Hasta el 8-12-2026 tambien LO ESTABLE de cada cuadro, para bajar el redoble y los
+//      platillos; con voces de verdad -JamendoLyrics, 78 canciones con sus versos anotados a mano- separaba PEOR la voz y se quito; y la banda
+//      paso de 500-3500 a 300-3000 Hz, que la separa mejor.)
+//    Memoria: un arreglo de float por cuadro (de ArrayPool: 24 000 cuadros en una cancion de 4 min, 96 KB) y unos pocos de 256; nada mas crece
+//    con la cancion. Lo leido del archivo va por trozos (no se copia entero a memoria).
 //
 // 2. LA ALINEACION (RocolaOsAlineaCalcula.Alinea) de una letra SINCRONIZADA (tiempo de cada renglon), con 4 versos o mas:
-//    a. LA VOZ: E con lo inestable bajado (hasta 17 dB: 10 log10 de (H - 0,25) / 0,45 entre 0,02 y 1, lo estable de ese cuadro o de los dos de
-//       despues, para no retrasar el principio de una silaba); A[t], la voz normalizada (0 a 1: del percentil 20 al 97, sin contar el silencio
-//       digital) y suavizada en 50 ms. Si de lo bajo a lo alto hay menos de 8 dB, no hay voz que se distinga: SIN CAMBIOS.
-//    b. LAS ENTRADAS DE LA VOZ: donde lo de los 0,2 s de despues menos lo de los 0,2 s de antes es un maximo, de 0,2 o mas, con voz despues
-//       (A media de 0,4 o mas), afinadas a donde la energia llega a la mitad de su subida. LAS DE VERSO: las que vienen tras callar (lo de los
-//       0,2 s de despues menos lo de los 0,4 s de antes, de 0,35 o mas: una palabra a media frase no cuenta).
-//    c. EL DESFASE GLOBAL (la letra de otra version), de -30 a +30 s cada 10 ms: cuantos versos caen a 80 ms o menos de una entrada de verso. Con
-//       la letra de ESTA cancion sale UN pico alto; con la de otra, otro tempo o sin voz, lo que cae por azar, parecido en todos los desfases.
-//       Si a 80 ms no hay pico, se prueba a 250 ms (una letra hecha con prisa). Despues, fino: la mediana de lo que separa cada verso de la
-//       entrada de verso mas cercana (a 0,5 s o menos del pico).
-//    d. SEGURO O NO (todo hace falta; si no, LA LETRA SE QUEDA COMO VIENE): en el pico, 4 versos o mas y el 35 % o mas de los que tienen texto;
-//       el pico 1,6 veces o mas lo mas alto a mas de 1 s de el, y 6 desviaciones o mas sobre la media de todos los desfases; el fino de acuerdo
-//       con el pico; 3 versos o mas (y el 35 %) cuadrando a 0,3 s o menos, lo tipico que se separan de 0,15 s o menos y el 60 % o mas de los que
-//       tienen una entrada cerca; la deriva de principio a fin (Theil-Sen) de 0,3 s o menos y las dos mitades de la letra de acuerdo a 0,2 s
-//       (otro tempo, una version en vivo o la letra de otra cancion no lo cumplen).
+//    a. LA VOZ: A[t], E normalizada (0 a 1: del percentil 20 al 97, sin contar el silencio digital) y suavizada en 50 ms. Si de lo bajo a lo alto
+//       hay menos de 8 dB, no hay voz que se distinga: SIN CAMBIOS.
+//    b. LO QUE «EMPIEZA» LA VOZ en cada cuadro: lo de los 0,2 s de despues menos lo de los 0,4 s de antes (LargaTodas). LAS ENTRADAS DE LA VOZ:
+//       donde lo de los 0,2 s de despues menos lo de los 0,2 s de antes es un maximo, de 0,2 o mas, con voz despues (A media de 0,4 o mas),
+//       afinadas a donde la energia llega a la mitad de su subida; LAS DE VERSO, las que vienen tras callar (lo que empieza, de 0,35 o mas).
+//    c. EL DESFASE GLOBAL (la letra de otra version) POR LA SUMA SUAVE, de -30 a +30 s cada 10 ms: la media, por verso, de lo mejor que empieza
+//       la voz a 80 ms o menos de su tiempo con ese desfase. Con la letra de ESTA cancion sale UN pico; con la de otra, otro tempo o sin voz,
+//       nada destaca. SEGURO solo si el pico esta 5 desviaciones o mas sobre la media de todos los desfases Y 1,4 veces o mas (sobre la media)
+//       lo mas alto a mas de 1 s de el (con voces de verdad, la letra de otra cancion llego a 4,3 desviaciones y 1,33 veces: ninguna paso). Si
+//       no, a 250 ms (una letra hecha con prisa), pidiendo 5,5 desviaciones. Despues, fino: +-0,3 s alrededor, a 30 ms.
+//    d. LAS DOS MITADES de la letra deben decir lo mismo (a 0,3 s: otro tempo o una version en vivo no). Y LA ZONA MUERTA: un desfase de menos
+//       de 0,35 s no se corrige (con la letra ya bien marcada, la voz se detecta a veces unas decimas antes o despues que donde se marco el
+//       verso: moverla la empeoraria).
 //    e. CADA VERSO, solo si la voz es CLARA (lo fuerte de las entradas de los versos 1,3 veces o mas lo de las entradas de verso que no son de
-//       ningun verso, su percentil 75; 1,4 con una letra hecha con prisa -el desfase salio a 250 ms o menos de la mitad de los versos cae a
-//       60 ms de una entrada de la voz-: con la voz baja en la mezcla o todo al centro, el desfase global si
-//       vale pero mover un verso suelto seria adivinar) y solo un verso CLARAMENTE FUERA DE SITIO (con el desfase global no hay una entrada de la
-//       voz a 60 ms ni ahi parece empezar nada): a la entrada de verso mas fuerte en +-0,7 s, si es tan fuerte como las de los versos que ya
-//       cuadraron (0,8 de su mediana), si las demas de la ventana no llegan a 0,6 de ella, si no se cruza con sus vecinos (0,2 s), si ahi parece
-//       empezar algo mucho mejor (0,3 mas) y, hacia despues, si donde esta la voz no canta ya (la mitad de lo que canta en la elegida o menos:
-//       si ya canta, la de despues es una pausa dentro del verso).
-//    f. CADA PALABRA a su silaba: los nucleos de la voz dentro del verso (maximos de la voz separados 80 ms o mas y con 3 dB de valle entre dos,
-//       a no mas de 10 dB del mas fuerte); SOLO si salen tantos como silabas tiene el texto (RocolaOsLetraPalabras.Silabas); si no, el reparto
-//       por silabas de hoy (con el tiempo del verso ya corregido). Si la letra trae el tiempo de cada palabra (LRCLIB con hasWordSync), esas se
-//       mueven con su verso y nada mas.
+//       ningun verso, su percentil 75: con la voz baja en la mezcla o todo al centro, el desfase global si vale pero mover un verso suelto seria
+//       adivinar), nunca con una letra hecha con prisa (el desfase salio a 250 ms, o menos de la mitad de los versos cae a 60 ms de una entrada
+//       de la voz), y solo un verso CLARAMENTE FUERA DE SITIO (con el desfase global no hay una entrada de la voz a 60 ms ni ahi parece empezar
+//       nada): a la entrada de verso mas fuerte en +-0,7 s, si es tan fuerte como las de los versos que ya cuadraron (0,8 de su mediana), si las
+//       demas de la ventana no llegan a 0,6 de ella, si no se cruza con sus vecinos (0,2 s), si ahi parece empezar algo mucho mejor (0,3 mas) y,
+//       hacia despues, si donde esta la voz no canta ya (la mitad de lo que canta en la elegida o menos: si ya canta, la de despues es una pausa
+//       dentro del verso). Con voces de verdad casi nunca pasa (la voz rara vez es tan clara): queda para las mezclas muy limpias.
+//    f. CADA PALABRA a su silaba, con las mismas condiciones que mover un verso: los nucleos de la voz dentro del verso (maximos de la voz
+//       separados 80 ms o mas y con 3 dB de valle entre dos, a no mas de 10 dB del mas fuerte); SOLO si salen tantos como silabas tiene el texto
+//       (RocolaOsLetraPalabras.Silabas); si no, el reparto por silabas de hoy (con el tiempo del verso ya corregido). Si la letra trae el tiempo
+//       de cada palabra (LRCLIB con hasWordSync), esas se mueven con su verso y nada mas.
 using System;
 using System.Buffers;
 using System.Collections.Generic;
@@ -55,19 +53,17 @@ namespace Rocola
     internal sealed class RocolaOsVozCurva : IDisposable
     {
         internal const int MaxSegundos = 1200;              // (20 min: lo de despues no se mide)
-        internal const double BandaBajaHz = 500, BandaAltaHz = 3500;   // (desde 500 Hz: debajo viven los armonicos del bajo, que va al centro como la voz)
+        internal const double BandaBajaHz = 300, BandaAltaHz = 3000;   // (8-12-2026, con voces de verdad: de 300 Hz a 3 kHz separa mejor la voz que de 500 a 3,5 kHz)
         private readonly int tasa, canales, diez, tasaD, nfft, hop, kLo, kHi, nk;
         private readonly double[] ventana, re, im, ringL, ringR, peso;
-        private readonly double[][] logs;                  // el espectro del centro (en log) de los tres ultimos cuadros
         private readonly double[] bq = new double[10];     // las dos etapas: b0 b1 b2 a1 a2 cada una
         private double sL1a, sL1b, sL2a, sL2b, sR1a, sR1b, sR2a, sR2b;   // el estado de los biquads (forma traspuesta II)
         private int fase, escrito, desdeHop, cuadros;
-        private float[] e, f;
+        private float[] e;
         private readonly int maxCuadros;
 
         internal int N { get { return cuadros; } }
-        internal float[] E { get { return e; } }              // dB: la energia del centro de 500 Hz a 3,5 kHz
-        internal float[] H { get { return f; } }              // 0 a 1: lo estable que es (la voz cerca de 1; el redoble y el ruido cerca de 0)
+        internal float[] E { get { return e; } }              // dB: la energia del centro de 300 Hz a 3 kHz
         internal double Periodo { get { return (double)hop / tasaD; } }   // s por cuadro
         internal double T0 { get { return nfft * 0.5 / tasaD; } }        // el tiempo (s) del centro del primer cuadro
         internal double Tiempo(int i) { return T0 + i * Periodo; }
@@ -86,19 +82,19 @@ namespace Rocola
             kHi = Math.Min(nfft / 2 - 1, (int)Math.Floor(BandaAltaHz * nfft / tasaD));
             nk = Math.Max(1, kHi - kLo + 1);
             ventana = new double[nfft]; re = new double[nfft]; im = new double[nfft]; ringL = new double[nfft]; ringR = new double[nfft];
-            logs = new double[][] { new double[nk], new double[nk], new double[nk] }; peso = new double[nk];
+            peso = new double[nk];
             for (int i = 0; i < nfft; i++) ventana[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * (i + 0.5) / nfft);
             for (int k = 0; k < nk; k++)
-            {   // (lo de 600 Hz a 3 kHz pesa entero; los bordes de la banda, la mitad)
+            {   // (lo de 400 Hz a 2,6 kHz pesa entero; los bordes de la banda, la mitad)
                 double hz = (kLo + k) * (double)tasaD / nfft;
-                peso[k] = hz < 600 ? 0.5 + 0.5 * (hz - BandaBajaHz) / 100.0 : hz > 3000 ? 1.0 - 0.5 * (hz - 3000) / 500.0 : 1.0;
+                peso[k] = hz < BandaBajaHz + 100 ? 0.5 + 0.5 * (hz - BandaBajaHz) / 100.0 : hz > BandaAltaHz - 400 ? 1.0 - 0.5 * (hz - (BandaAltaHz - 400)) / 400.0 : 1.0;
                 if (peso[k] < 0.5) peso[k] = 0.5; if (peso[k] > 1) peso[k] = 1;
             }
             Biquad(0, 0.54119610, (diez > 1 ? 0.345 * tasaD : 0.45 * tasaD) / this.tasa);
             Biquad(5, 1.30656296, (diez > 1 ? 0.345 * tasaD : 0.45 * tasaD) / this.tasa);
             maxCuadros = (int)(MaxSegundos * 100.0 * tasaD / (hop * 100.0)) + 4;
             int inicial = segundos > 0 ? Math.Min(maxCuadros, (int)(segundos * tasaD / hop) + 64) : 8192;
-            e = ArrayPool<float>.Shared.Rent(Math.Max(256, inicial)); f = ArrayPool<float>.Shared.Rent(Math.Max(256, inicial));
+            e = ArrayPool<float>.Shared.Rent(Math.Max(256, inicial));
         }
         // un paso bajo de 2.o orden (RBJ) en la etapa que empieza en o: fc relativa a la tasa de entrada
         private void Biquad(int o, double q, double fc)
@@ -139,9 +135,7 @@ namespace Rocola
                 re[i] = ringL[p] * ventana[i]; im[i] = ringR[p] * ventana[i];
             }
             RocolaOsFft.Hace(re, im, false);
-            double v = 0, eps = 1e-4 * nfft, eps2 = eps * eps;
-            double[] lg = logs[cuadros % 3], lg2 = logs[(cuadros + 1) % 3];   // (el de ahora y el de hace dos cuadros: 20 ms, sin solaparse casi)
-            double sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+            double v = 0;
             for (int k = 0; k < nk; k++)
             {
                 int a = kLo + k, b = nfft - a;
@@ -150,37 +144,23 @@ namespace Rocola
                 double ml = Math.Sqrt(lr * lr + li * li), mr = Math.Sqrt(rr * rr + ri * ri);
                 double dr = lr - rr, di = li - ri, md = Math.Sqrt(dr * dr + di * di);
                 double c = (ml + mr - md) * 0.5; if (c < 0) c = 0;
-                double pw = c * c;
-                v += peso[k] * pw;
-                double x = Math.Log(pw + eps2), y = lg2[k];
-                lg[k] = x;
-                sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
-            }
-            // LO ESTABLE: la correlacion del espectro del centro (en log) con el de hace 20 ms. La voz (armonicos que siguen) da cerca de 1; el
-            // redoble, los platillos y el ruido, cerca de 0 (su espectro cambia al azar de un cuadro al otro)
-            double h = 0;
-            if (cuadros >= 2)
-            {
-                double vx = sxx - sx * sx / nk, vy = syy - sy * sy / nk;
-                if (vx > 1e-9 && vy > 1e-9) h = (sxy - sx * sy / nk) / Math.Sqrt(vx * vy);
-                if (h < 0) h = 0;
+                v += peso[k] * c * c;
             }
             double db = 10.0 * Math.Log10(v / nk + 1e-12);
             if (cuadros >= e.Length) Crece();
-            e[cuadros] = (float)db; f[cuadros] = (float)h; cuadros++;
+            e[cuadros] = (float)db; cuadros++;
         }
         private void Crece()
         {
             int n = Math.Min(maxCuadros, e.Length * 2);
-            float[] e2 = ArrayPool<float>.Shared.Rent(n), f2 = ArrayPool<float>.Shared.Rent(n);
-            Array.Copy(e, e2, cuadros); Array.Copy(f, f2, cuadros);
-            ArrayPool<float>.Shared.Return(e); ArrayPool<float>.Shared.Return(f);
-            e = e2; f = f2;
+            float[] e2 = ArrayPool<float>.Shared.Rent(n);
+            Array.Copy(e, e2, cuadros);
+            ArrayPool<float>.Shared.Return(e);
+            e = e2;
         }
         public void Dispose()
         {
             if (e != null) { ArrayPool<float>.Shared.Return(e); e = null; }
-            if (f != null) { ArrayPool<float>.Shared.Return(f); f = null; }
             cuadros = 0;
         }
     }
@@ -195,8 +175,8 @@ namespace Rocola
         internal RocolaOsLetraPal[] Palabras; // las palabras de cada verso (null: las de la letra movidas o el reparto estimado)
         internal int Confianza;               // 0 a 100
         internal int Movidos, ConPalabras, Versos, Cuadran;
-        internal double Grueso, R1, R2;       // (la bitacora) el desfase grueso y su correlacion, y la segunda mejor
-        internal int SPico, Precisos; internal double SOtro, SSigmas, Clara;   // (la bitacora) lo significativo: versos en el pico, lo mas alto lejos de el y cuantas desviaciones
+        internal double Pico = double.NaN, Z, Rel;   // (la bitacora) la suma suave: el desfase del pico, cuantas desviaciones sobre la media y cuantas veces lo siguiente
+        internal int Precisos; internal double Clara;   // (la bitacora) lo significativo: versos en el pico, lo mas alto lejos de el y cuantas desviaciones
     }
 
     // ------------------------------------------------------------------ 2. LA ALINEACION
@@ -206,12 +186,11 @@ namespace Rocola
         internal const double RangoMinDb = 8, RangoMaxDb = 30;   // (A va de lo bajo a lo alto de la voz; un rango de mas de 30 dB se toma de 30)
         internal const int VentanaEntrada = 20;        // cuadros a cada lado (0,2 s)
         internal const double EntradaMin = 0.2, DespuesMin = 0.4;
-        internal const double MaxGlobalS = 30, PasoGruesoS = 0.05;
+        internal const double MaxGlobalS = 30;
         internal const double LargaMin = 0.35;   // (una entrada «de verso»: la voz callada antes: lo de despues menos lo de los 0,4 s de antes)
-        internal const double FinoRadioS = 0.5, CuadraS = 0.3, MadMaxS = 0.15, MitadesMaxS = 0.2, DerivaMaxS = 0.3;
-        internal const double FraccionMin = 0.35, CuadranMin = 0.6;
+        internal const double FinoRadioS = 0.5, CuadraS = 0.3;
         internal const double VersoRadioS = 0.7, VersoHuecoS = 0.2, VersoYaS = 0.06, VersoFuerteFrac = 0.8, VersoMejoraMin = 0.3, VersoBienMin = 0.15, VozClaraMin = 1.3, VersoGanaFrac = 0.6;
-        internal const double VersoYaCantaFrac = 0.5, VozClaraPrisaMin = 1.4;   // (hacia despues solo si donde esta la voz no canta ya: la mitad de lo que canta en la elegida o menos)
+        internal const double VersoYaCantaFrac = 0.5;   // (hacia despues solo si donde esta la voz no canta ya: la mitad de lo que canta en la elegida o menos)
         internal const double NucleoSepS = 0.08, NucleoValleDb = 3, NucleoBajoDb = 10;
 
         private struct Entrada { internal double T, Fuerza, Larga; }   // (Larga: lo de despues menos lo de los 0,4 s de antes: un verso empieza tras callar; una palabra a media frase, no)
@@ -230,7 +209,7 @@ namespace Rocola
             r.Versos = conTexto.Count;
             if (conTexto.Count < 4) { r.Porque = "menos de 4 versos"; return r; }
             if (total <= 0) total = c.Tiempo(n - 1);
-            float[] a = ArrayPool<float>.Shared.Rent(n), tmp = ArrayPool<float>.Shared.Rent(n + 1), ev = ArrayPool<float>.Shared.Rent(n);
+            float[] a = ArrayPool<float>.Shared.Rent(n), tmp = ArrayPool<float>.Shared.Rent(n + 1), ev = ArrayPool<float>.Shared.Rent(n), lg = ArrayPool<float>.Shared.Rent(n);
             try
             {
                 // a. la voz normalizada
@@ -254,70 +233,66 @@ namespace Rocola
                     foreach (Entrada en in ent) sb.Append(' ').Append(en.T.ToString("0.000", CultureInfo.InvariantCulture)).Append('(').Append(en.Fuerza.ToString("0.00", CultureInfo.InvariantCulture)).Append('/').Append(en.Larga.ToString("0.00", CultureInfo.InvariantCulture)).Append(')');
                     D(sb.ToString());
                 }
-                // c. el desfase grueso
-                double r1, r2; double grueso = Grueso(a, n, c, l, total, out r1, out r2);
-                r.Grueso = grueso; r.R1 = r1; r.R2 = r2;
-                if (double.IsNaN(grueso)) { r.Porque = "la letra no cuadra con la cancion en ningun desfase"; return r; }
-                // LAS ENTRADAS DE VERSO: las que vienen tras callar (Larga de LargaMin o mas; una palabra a media frase no cuenta)
+                // c. EL DESFASE GLOBAL POR LA SUMA SUAVE (8-12-2026, con voces de verdad: JamendoLyrics). Para cada desfase d de -30 a +30 s (cada
+                // cuadro), la media por verso de lo que «empieza» la voz (LargaEn: lo de los 0,2 s de despues menos lo de los 0,4 s de antes) en lo mejor
+                // a +-SumaTauS de su tiempo + d. Con la letra de ESTA cancion sale UN pico; con la de otra, otro tempo o sin voz, nada destaca. Contar los
+                // versos que caen junto a una «entrada de verso» (lo de antes) no servia con musica de verdad: solo un tercio de los inicios de verso
+                // reales tiene una subida clara (la voz entra sobre la musica, o sigue del verso de antes) y el pico no se distinguia
+                // (LAS ENTRADAS DE VERSO: las que vienen tras callar -Larga de LargaMin o mas-: para mover un verso suelto, mas abajo)
                 List<Entrada> ver = new List<Entrada>();
                 foreach (Entrada en in ent) if (en.Larga >= LargaMin) ver.Add(en);
-                if (Depura != null) { StringBuilder sb = new StringBuilder("entradas de verso:"); foreach (Entrada en in ver) sb.Append(' ').Append(en.T.ToString("0.00", CultureInfo.InvariantCulture)).Append("(").Append(en.Larga.ToString("0.00", CultureInfo.InvariantCulture)).Append(")"); D(sb.ToString()); }
-                // (LO SIGNIFICATIVO: con la letra de esta cancion, cuantos versos caen junto a una entrada de verso tiene UN pico alto en un desfase;
-                // con la de otra cancion, otro tempo o sin voz, es lo que cae por azar y se parece en todos los desfases. Primero a TauS (una letra
-                // bien marcada); si no sale, a TauPrisaS (una letra hecha con prisa, de +-0,25 s por verso))
-                double sMedia, sDesv, sOtro; int sPico; double tau = TauS;
-                double dPico = Significa(ver, l, conTexto, tau, out sPico, out sOtro, out sMedia, out sDesv);
-                if (!Pico(sPico, sOtro, sMedia, sDesv, conTexto.Count))
-                {
-                    double xm, xd, xo; int xp;
-                    double dp2 = Significa(ver, l, conTexto, TauPrisaS, out xp, out xo, out xm, out xd);
-                    if (Pico(xp, xo, xm, xd, conTexto.Count)) { tau = TauPrisaS; dPico = dp2; sPico = xp; sOtro = xo; sMedia = xm; sDesv = xd; }
+                LargaTodas(tmp, n, c, lg);
+                List<double> tv = new List<double>();
+                foreach (int v in conTexto) tv.Add(l.Tiempos[v]);
+                double z, rel; int dentro;
+                double tau = SumaTauS;
+                double dPico = SumaPico(lg, n, c, tv, tau, -MaxGlobalS, MaxGlobalS, out z, out rel, out dentro);
+                if (!(z >= SumaZMin && rel >= SumaRelMin))
+                {   // (una letra hecha con prisa: cada verso +-0,25 s; la suma a +-SumaPrisaTauS, pidiendo mas)
+                    double z2, rel2; int dentro2;
+                    double d2 = SumaPico(lg, n, c, tv, SumaPrisaTauS, -MaxGlobalS, MaxGlobalS, out z2, out rel2, out dentro2);
+                    if (z2 >= SumaZPrisaMin && rel2 >= SumaRelMin) { tau = SumaPrisaTauS; dPico = d2; z = z2; rel = rel2; dentro = dentro2; }
                 }
-                r.SPico = sPico; r.SOtro = sOtro; r.SSigmas = sDesv > 0 ? (sPico - sMedia) / sDesv : 99;
-                D("lo significativo (a " + Math.Round(tau * 1000) + " ms): " + sPico + " versos con el desfase " + dPico.ToString("0.00", CultureInfo.InvariantCulture) + " s; lejos de el, " + sOtro
-                    + " como mucho; la media " + sMedia.ToString("0.0", CultureInfo.InvariantCulture) + " +- " + sDesv.ToString("0.0", CultureInfo.InvariantCulture) + " (el grueso de la caja: " + grueso.ToString("0.00", CultureInfo.InvariantCulture) + ")");
-                // el fino: alrededor del pico, la mediana de lo que separa cada verso de la entrada de verso mas cercana
-                List<double> difs = new List<double>(); List<double> tDif = new List<double>(), fDif = new List<double>();
+                r.Pico = dPico; r.Z = z; r.Rel = rel;
+                D("la suma suave (a " + Math.Round(tau * 1000) + " ms): el pico en " + dPico.ToString("0.00", CultureInfo.InvariantCulture) + " s, " + z.ToString("0.0", CultureInfo.InvariantCulture)
+                    + " desviaciones sobre la media, " + rel.ToString("0.00", CultureInfo.InvariantCulture) + " veces lo mas alto a mas de 1 s (sobre la media); " + dentro + " versos dentro");
+                if (double.IsNaN(dPico)) { r.Porque = "la letra no cabe en la cancion con ningun desfase"; return r; }
+                if (z < (tau == SumaTauS ? SumaZMin : SumaZPrisaMin) || rel < SumaRelMin)
+                {
+                    r.Porque = "ningun desfase destaca (" + z.ToString("0.0", CultureInfo.InvariantCulture) + " desviaciones, " + rel.ToString("0.00", CultureInfo.InvariantCulture) + " veces el siguiente)";
+                    return r;
+                }
+                // el fino: +-FinoSumaS alrededor del pico, con la suma a +-FinoTauS
+                double zf, relf; int df;
+                double global = SumaPico(lg, n, c, tv, FinoTauS, dPico - FinoSumaS, dPico + FinoSumaS, out zf, out relf, out df);
+                if (double.IsNaN(global)) global = dPico;
+                // d. SEGURO O NO, lo demas: las dos mitades de la letra dicen lo mismo (otro tempo o una version en vivo no)
+                int mitad = tv.Count / 2;
+                double ga = SumaPico(lg, n, c, tv.GetRange(0, mitad), SumaTauS, global - 1, global + 1, out zf, out relf, out df);
+                double gb = SumaPico(lg, n, c, tv.GetRange(mitad, tv.Count - mitad), SumaTauS, global - 1, global + 1, out zf, out relf, out df);
+                if (double.IsNaN(ga) || double.IsNaN(gb) || Math.Abs(ga - gb) > MitadesSumaS)
+                {
+                    r.Porque = "la primera y la segunda mitad no dicen lo mismo" + (!double.IsNaN(ga) && !double.IsNaN(gb) ? " (" + Ms(ga) + " y " + Ms(gb) + " ms)" : "");
+                    return r;
+                }
+                // (lo que separa cada verso de la entrada de verso mas cercana con el desfase: para la confianza y lo fuerte de una entrada de verso)
+                List<double> difs = new List<double>(), fDif = new List<double>();
                 foreach (int v in conTexto)
                 {
-                    double t = l.Tiempos[v] + dPico, mejor = double.NaN, f = 0;
+                    double t = l.Tiempos[v] + global, mejor = double.NaN, f = 0;
                     foreach (Entrada en in ver) { double d = en.T - t; if (Math.Abs(d) <= FinoRadioS && (double.IsNaN(mejor) || Math.Abs(d) < Math.Abs(mejor))) { mejor = d; f = en.Larga; } }
-                    if (!double.IsNaN(mejor)) { difs.Add(dPico + mejor); tDif.Add(l.Tiempos[v]); fDif.Add(f); }
+                    if (!double.IsNaN(mejor)) { difs.Add(mejor); fDif.Add(f); }
                 }
-                if (difs.Count < 3) { r.Porque = "solo " + difs.Count + " versos con una entrada de la voz cerca"; return r; }
-                double global = Mediana(difs);
                 List<double> dev = new List<double>(); int cuadran = 0;
-                foreach (double d in difs) { double x = Math.Abs(d - global); dev.Add(x); if (x <= CuadraS) cuadran++; }
-                double mad = Mediana(dev);
+                foreach (double d in difs) { dev.Add(Math.Abs(d)); if (Math.Abs(d) <= CuadraS) cuadran++; }
                 r.Cuadran = cuadran;
-                // d. seguro o no
-                // (la deriva: la pendiente de Theil-Sen de lo que separa cada verso contra su tiempo, por lo que dura la letra: otro tempo la delata)
-                List<double> pend = new List<double>();
-                for (int i = 0; i < difs.Count; i++)
-                    for (int j = i + 1; j < difs.Count; j++)
-                        if (Math.Abs(difs[i] - global) <= 2 * CuadraS && Math.Abs(difs[j] - global) <= 2 * CuadraS && Math.Abs(tDif[j] - tDif[i]) > 5) pend.Add((difs[j] - difs[i]) / (tDif[j] - tDif[i]));
-                double largo = l.Tiempos[conTexto[conTexto.Count - 1]] - l.Tiempos[conTexto[0]];
-                double deriva = pend.Count > 0 ? Math.Abs(Mediana(pend)) * largo : 0;
-                // (las dos mitades: la mediana de los que cuadran en la primera y en la segunda mitad de la letra)
-                List<double> m1 = new List<double>(), m2 = new List<double>();
-                double medio = 0.5 * (l.Tiempos[conTexto[0]] + l.Tiempos[conTexto[conTexto.Count - 1]]);
-                for (int i = 0; i < difs.Count; i++) if (Math.Abs(difs[i] - global) <= CuadraS) (tDif[i] < medio ? m1 : m2).Add(difs[i]);
-                string no = null;
-                if (sPico < Math.Max(4, FraccionMin * conTexto.Count)) no = "solo " + sPico + " de " + conTexto.Count + " versos caen junto a una entrada de la voz";
-                else if (sPico < PicoRivalFrac * sOtro) no = "otro desfase cuadra casi igual (" + sPico + " y " + sOtro + " versos)";
-                else if (sPico - sMedia < PicoSigmas * sDesv) no = "el pico no se distingue de lo que cae por azar";
-                else if (Math.Abs(dPico - global) > tau + 0.05) no = "el pico y la mediana no dicen lo mismo";
-                else if (cuadran < 3 || cuadran < FraccionMin * conTexto.Count) no = "solo " + cuadran + " de " + conTexto.Count + " versos cuadran con la voz";
-                else if (mad > MadMaxS) no = "los versos no cuadran parejo (" + Ms(mad) + " ms tipico)";
-                else if (cuadran < CuadranMin * difs.Count) no = "de los versos con una entrada cerca, solo " + cuadran + " de " + difs.Count + " cuadran";
-                else if (pend.Count == 0 || deriva > DerivaMaxS) no = pend.Count == 0 ? "no se puede ver si es del mismo tempo" : "otro tempo: la letra se separa " + Ms(deriva) + " ms de principio a fin";
-                else if (m1.Count == 0 || m2.Count == 0 || Math.Abs(Mediana(m1) - Mediana(m2)) > MitadesMaxS)
-                    no = "la primera y la segunda mitad no dicen lo mismo" + (m1.Count > 0 && m2.Count > 0 ? " (" + Ms(Mediana(m1)) + " y " + Ms(Mediana(m2)) + " ms)" : "");
-                if (no != null) { r.Porque = no; return r; }
-                r.Seguro = true; r.Global = Math.Abs(global) < 0.02 ? 0 : global;
-                List<double> fs = new List<double>(); for (int i = 0; i < difs.Count; i++) if (Math.Abs(difs[i] - global) <= CuadraS) fs.Add(fDif[i]);
-                double fuerte = Mediana(fs);   // (lo fuerte que es una entrada de verso de verdad en esta cancion)
-                r.Confianza = (int)Math.Round(100.0 * Math.Min(1.0, cuadran / (double)conTexto.Count) * Math.Max(0.0, 1.0 - mad / (2 * MadMaxS)));
+                r.Seguro = true;
+                // (LA ZONA MUERTA: un desfase de menos de MuertaS no se corrige. Con la letra bien marcada, la voz se detecta a veces unas decimas antes o
+                // despues que donde se marco el verso -una consonante, un coro, como se mezclo-: mover la letra entera por eso la empeoraria)
+                r.Global = Math.Abs(global) < MuertaS ? 0 : global;
+                List<double> fs = new List<double>(); for (int i = 0; i < difs.Count; i++) if (dev[i] <= CuadraS) fs.Add(fDif[i]);
+                double fuerte = fs.Count > 0 ? Mediana(fs) : double.PositiveInfinity;   // (lo fuerte que es una entrada de verso de verdad en esta cancion)
+                r.Confianza = (int)Math.Round(100.0 * Math.Min(1.0, (z - SumaZMin + 2) / 6.0) * Math.Max(0.0, Math.Min(1.0, (rel - 1) / 1.0)));
                 // e. cada verso a su entrada
                 double[] tt = new double[l.Tiempos.Length];
                 for (int i = 0; i < tt.Length; i++) tt[i] = l.Tiempos[i] + r.Global;
@@ -330,10 +305,11 @@ namespace Rocola
                 foreach (Entrada en in ver) { bool deVerso = false; foreach (int v in conTexto) if (Math.Abs(en.T - tt[v]) <= 0.4) { deVerso = true; break; } if (!deVerso) otras.Add(en.Larga); }
                 double ruido = 0; if (otras.Count > 0) { double[] o = otras.ToArray(); Array.Sort(o); ruido = o[(int)(0.75 * (o.Length - 1))]; }
                 r.Clara = ruido > 0 ? fuerte / ruido : 9;
-                // (UNA LETRA HECHA CON PRISA -el desfase salio a TauPrisaS, o con el menos de la mitad de los versos cae a VersoYaS de una entrada de la
-                // voz-: sus versos van de por si +-0,25 s y mover uno pide la voz mas clara, VozClaraPrisaMin; lo encontro el barrido)
-                bool prisa = tau == TauPrisaS || r.Precisos < 0.5 * conTexto.Count;
-                bool mueve = r.Clara >= (prisa ? VozClaraPrisaMin : VozClaraMin);
+                // (UNA LETRA HECHA CON PRISA -el desfase salio con la suma a SumaPrisaTauS, o con el menos de la mitad de los versos cae a VersoYaS de
+                // una entrada de la voz-: sus versos van de por si +-0,25 s y ninguno se mueve suelto ni sus palabras se llevan a las silabas; lo
+                // encontro el barrido: con prisa, un verso que ya caia a 50 ms llevado a una entrada 0,3 s antes)
+                bool prisa = tau == SumaPrisaTauS || r.Precisos < 0.5 * conTexto.Count;
+                bool mueve = !prisa && r.Clara >= VozClaraMin;
                 D("precisos: " + r.Precisos + " de " + conTexto.Count + (prisa ? " (hecha con prisa)" : "") + "; la voz clara: " + r.Clara.ToString("0.00", CultureInfo.InvariantCulture) + (mueve ? "" : ": ningun verso se mueve"));
                 foreach (int v in conTexto)
                 {
@@ -386,32 +362,32 @@ namespace Rocola
                         pals[v] = new RocolaOsLetraPal(ia, ib); alguna = true;
                         continue;
                     }
-                    RocolaOsLetraPal p = Silabas(c, ev, nueva, v, total, lo, hi);
+                    // (solo con la voz clara y sin prisa, como mover un verso, y solo si el verso ya empieza en una ENTRADA DE VERSO -la voz entra tras
+                    // callar, a VersoYaS o menos-: con el verso mal puesto -p. ej. sobre la segunda silaba-, la cuenta de nucleos puede cuadrar por azar;
+                    // lo encontro la prueba)
+                    bool empieza = false;
+                    if (mueve) foreach (Entrada en in ver) if (Math.Abs(en.T - tt[v]) <= VersoYaS) { empieza = true; break; }
+                    RocolaOsLetraPal p = empieza ? Silabas(c, ev, nueva, v, total, lo, hi) : null;
                     if (p != null) { pals[v] = p; alguna = true; r.ConPalabras++; }
                 }
                 r.Palabras = alguna ? pals : null;
                 r.Porque = "seguro";
                 return r;
             }
-            finally { ArrayPool<float>.Shared.Return(a); ArrayPool<float>.Shared.Return(tmp); ArrayPool<float>.Shared.Return(ev); }
+            finally { ArrayPool<float>.Shared.Return(a); ArrayPool<float>.Shared.Return(tmp); ArrayPool<float>.Shared.Return(ev); ArrayPool<float>.Shared.Return(lg); }
         }
         private static string Ms(double s) { return Math.Round(s * 1000).ToString("0", CultureInfo.InvariantCulture); }
 
-        // el percentil 97 de los n primeros y el 20 de los que no son silencio (los que estan a menos de 50 dB del 97: el silencio digital de un
-        // principio o un final no cuenta como «lo bajo» de la voz). tmp: un arreglo de trabajo de n o mas
-        // LA VOZ: la energia del centro con lo inestable (redoble, platillos, ruido) bajado hasta 17 dB: lo estable de ese cuadro o de los dos de
-        // despues (asi el principio de una silaba, que aun no es «estable», no se retrasa)
-        internal const double EstableDesde = 0.25, EstableRango = 0.45, EstableMin = 0.02;
+        // LA VOZ: la energia del centro en su banda. (8-12-2026: antes se le bajaba lo «inestable» -el redoble, los platillos- con la correlacion del
+        // espectro de un cuadro con el de hace 20 ms; con voces de verdad -JamendoLyrics- eso SEPARABA PEOR la voz de lo demas -AUC 0,42: los tramos
+        // sin voz, de teclados y guitarras sostenidas, son mas «estables» que los cantados- y se quito)
         internal static void Voz(RocolaOsVozCurva c, float[] ev)
         {
-            int n = c.N; float[] e = c.E, h = c.H;
-            for (int i = 0; i < n; i++)
-            {
-                float hs = h[i]; if (i + 1 < n && h[i + 1] > hs) hs = h[i + 1]; if (i + 2 < n && h[i + 2] > hs) hs = h[i + 2];
-                double w = (hs - EstableDesde) / EstableRango; if (w < EstableMin) w = EstableMin; if (w > 1) w = 1;
-                ev[i] = e[i] + (float)(10.0 * Math.Log10(w));
-            }
+            int n = c.N; float[] e = c.E;
+            Array.Copy(e, ev, n);
         }
+        // el percentil 97 de los n primeros y el 20 de los que no son silencio (los que estan a menos de 50 dB del 97: el silencio digital de un
+        // principio o un final no cuenta como «lo bajo» de la voz). tmp: un arreglo de trabajo de n o mas
         internal static void Percentiles(float[] x, int n, float[] tmp, out float p20, out float p97)
         {
             Array.Copy(x, tmp, n);
@@ -442,40 +418,66 @@ namespace Rocola
             double despues = a1 > a0 ? (pre[a1] - pre[a0]) / (a1 - a0) : 0, antes = a0 > b0 ? (pre[a0] - pre[b0]) / (a0 - b0) : 0;
             return despues - antes;
         }
-        // LO SIGNIFICATIVO DEL DESFASE:para cada desfase de -30 a +30 s (cada 10 ms), cuantos versos tienen una entrada de verso a TauS o menos.
-        // Devuelve el desfase del pico (el mas cercano a 0 si empatan) y cuantos son; sOtro: lo mas alto a mas de 1 s del pico; la media y la
-        // desviacion de todos
-        internal const double TauS = 0.08, TauPrisaS = 0.25, PicoRivalFrac = 1.6, PicoSigmas = 6;
-        private static bool Pico(int sPico, double sOtro, double sMedia, double sDesv, int versos)
-        { return sPico >= Math.Max(4, FraccionMin * versos) && sPico >= PicoRivalFrac * sOtro && sPico - sMedia >= PicoSigmas * sDesv; }
-        private static double Significa(List<Entrada> ver, RocolaOsLetra l, List<int> conTexto, double tau, out int sPico, out double sOtro, out double sMedia, out double sDesv)
+        // LO QUE PARECE EL PRINCIPIO DE UN VERSO EN CADA CUADRO (como LargaEn): lg[i] = la voz de los 0,2 s de despues menos la de los 0,4 s de antes
+        private static void LargaTodas(float[] pre, int n, RocolaOsVozCurva c, float[] lg)
         {
-            int pasos = (int)Math.Round(2 * MaxGlobalS / 0.01) + 1;
-            int[] s = ArrayPool<int>.Shared.Rent(pasos);
-            double[] et = new double[ver.Count];
-            for (int i = 0; i < et.Length; i++) et[i] = ver[i].T;
+            int w = VentanaEntrada;
+            for (int i = 0; i < n; i++)
+            {
+                int a1 = Math.Min(n, i + w), b0 = Math.Max(0, i - 2 * w);
+                double despues = a1 > i ? (pre[a1] - pre[i]) / (a1 - i) : 0, antes = i > b0 ? (pre[i] - pre[b0]) / (i - b0) : 0;
+                lg[i] = (float)(despues - antes);
+            }
+        }
+        // LA SUMA SUAVE: para cada desfase d de «desde» a «hasta» (cada cuadro), la media, por verso que cae dentro de la cancion, de lo mejor de lg a
+        // +-tau de su tiempo + d. Vale el desfase con al menos 4 versos y la mitad dentro. Devuelve el del pico (el mas cercano a 0 si empatan; NaN
+        // si ninguno vale), cuantas desviaciones esta sobre la media de todos (z), cuantas veces lo mas alto a mas de 1 s de el, sobre la media
+        // (rel; infinito si no hay nada a mas de 1 s), y cuantos versos caen dentro con el
+        internal const double SumaTauS = 0.08, SumaPrisaTauS = 0.25, SumaZMin = 5.0, SumaZPrisaMin = 5.5, SumaRelMin = 1.4, FinoSumaS = 0.3, FinoTauS = 0.03, MuertaS = 0.35, MitadesSumaS = 0.3;
+        private static double SumaPico(float[] lg, int n, RocolaOsVozCurva c, List<double> tv, double tau, double desde, double hasta, out double z, out double rel, out int dentro)
+        {
+            z = 0; rel = 0; dentro = 0;
+            double p = c.Periodo;
+            int w = Math.Max(0, (int)Math.Round(tau / p)), j0 = (int)Math.Round(desde / p), j1 = (int)Math.Round(hasta / p), nd = j1 - j0 + 1;
+            if (nd <= 0 || tv.Count == 0) return double.NaN;
+            float[] m = ArrayPool<float>.Shared.Rent(n);
+            double[] s = ArrayPool<double>.Shared.Rent(nd);
+            int[] cn = ArrayPool<int>.Shared.Rent(nd);
             try
             {
-                long suma = 0, suma2 = 0; int mejor = -1, mejorJ = 0;
-                for (int j = 0; j < pasos; j++)
+                // (lo mejor de lg a +-w cuadros de cada uno)
+                for (int i = 0; i < n; i++)
                 {
-                    double d = -MaxGlobalS + j * 0.01; int c = 0;
-                    foreach (int v in conTexto)
-                    {
-                        double t = l.Tiempos[v] + d;
-                        int k = Array.BinarySearch(et, t); if (k < 0) k = ~k;
-                        if ((k < et.Length && et[k] - t <= tau) || (k > 0 && t - et[k - 1] <= tau)) c++;
-                    }
-                    s[j] = c; suma += c; suma2 += (long)c * c;
-                    if (c > mejor || (c == mejor && Math.Abs(d) < Math.Abs(-MaxGlobalS + mejorJ * 0.01))) { mejor = c; mejorJ = j; }
+                    float mx = float.NegativeInfinity;
+                    for (int k = Math.Max(0, i - w), kf = Math.Min(n - 1, i + w); k <= kf; k++) if (lg[k] > mx) mx = lg[k];
+                    m[i] = mx;
                 }
-                sMedia = (double)suma / pasos; sDesv = Math.Sqrt(Math.Max(0, (double)suma2 / pasos - sMedia * sMedia));
-                sOtro = 0;
-                for (int j = 0; j < pasos; j++) if (Math.Abs(j - mejorJ) > 100 && s[j] > sOtro) sOtro = s[j];
-                sPico = Math.Max(0, mejor);
-                return -MaxGlobalS + mejorJ * 0.01;
+                Array.Clear(s, 0, nd); Array.Clear(cn, 0, nd);
+                foreach (double t in tv)
+                {
+                    int iv = c.Cuadro(t);
+                    int ja = Math.Max(j0, -iv), jb = Math.Min(j1, n - 1 - iv);
+                    for (int j = ja; j <= jb; j++) { s[j - j0] += m[iv + j]; cn[j - j0]++; }
+                }
+                int minimo = Math.Max(4, (tv.Count + 1) / 2);
+                int jp = int.MinValue; double best = double.NegativeInfinity, suma = 0, suma2 = 0; int validos = 0;
+                for (int q = 0; q < nd; q++)
+                {
+                    if (cn[q] < minimo) continue;
+                    double v = s[q] / cn[q]; s[q] = v; validos++; suma += v; suma2 += v * v;
+                    int j = j0 + q;
+                    if (v > best || (v == best && Math.Abs(j) < Math.Abs(jp))) { best = v; jp = j; }
+                }
+                if (validos == 0) return double.NaN;
+                double media = suma / validos, sd = Math.Sqrt(Math.Max(0, suma2 / validos - media * media));
+                double rival = double.NegativeInfinity; int lejos = (int)Math.Ceiling(1.0 / p);
+                for (int q = 0; q < nd; q++) if (cn[q] >= minimo && Math.Abs(j0 + q - jp) > lejos && s[q] > rival) rival = s[q];
+                z = sd > 1e-12 ? (best - media) / sd : 0;
+                rel = double.IsNegativeInfinity(rival) ? double.PositiveInfinity : rival - media > 1e-12 ? (best - media) / (rival - media) : double.PositiveInfinity;
+                dentro = cn[jp - j0];
+                return jp * p;
             }
-            finally { ArrayPool<int>.Shared.Return(s); }
+            finally { ArrayPool<float>.Shared.Return(m); ArrayPool<double>.Shared.Return(s); ArrayPool<int>.Shared.Return(cn); }
         }
 
         // b. LAS ENTRADAS DE LA VOZ:maximos de (lo de despues - lo de antes) en +-0,1 s, de EntradaMin o mas, con voz despues
@@ -516,72 +518,6 @@ namespace Rocola
             double p0 = Math.Pow(10, e[j - 1] / 10.0), p1 = Math.Pow(10, e[j] / 10.0);
             double fr = p1 > p0 ? Math.Max(0, Math.Min(1, (umbral - p0) / (p1 - p0))) : 1;
             return c.Tiempo(j - 1) + fr * c.Periodo;
-        }
-
-        // c. EL DESFASE GRUESO: la correlacion de «canta / no canta» de la letra con la voz, a 20 cuadros por segundo, de -30 a +30 s. NaN si no
-        // hay un desfase con 3 versos o mas dentro de la cancion y algo de correlacion
-        private static double Grueso(float[] a, int n, RocolaOsVozCurva c, RocolaOsLetra l, double total, out double r1, out double r2)
-        {
-            r1 = r2 = -1;
-            double paso = PasoGruesoS;
-            int m = (int)Math.Floor(c.Tiempo(n - 1) / paso);
-            if (m < 40) return double.NaN;
-            float[] a20 = ArrayPool<float>.Shared.Rent(m);
-            int pad = (int)Math.Round(MaxGlobalS / paso);
-            int lb = m + 2 * pad;
-            byte[] caja = ArrayPool<byte>.Shared.Rent(lb);
-            int[] pre = ArrayPool<int>.Shared.Rent(lb + 1);
-            try
-            {
-                double sa = 0;
-                for (int j = 0; j < m; j++)
-                {   // (la media de la voz en cada tramo de 50 ms)
-                    int i0 = Math.Max(0, c.Cuadro(j * paso)), i1 = Math.Min(n - 1, c.Cuadro((j + 1) * paso) - 1);
-                    double s = 0; int q = 0;
-                    for (int i = i0; i <= i1; i++) { s += a[i]; q++; }
-                    a20[j] = q > 0 ? (float)(s / q) : 0f; sa += a20[j];
-                }
-                double ma = sa / m, va = 0;
-                for (int j = 0; j < m; j++) { a20[j] -= (float)ma; va += a20[j] * (double)a20[j]; }
-                if (va <= 1e-9) return double.NaN;
-                // la letra: 1 mientras canta (de su tiempo a donde acaba), en [-30 s, cancion + 30 s)
-                Array.Clear(caja, 0, lb);
-                for (int v = 0; v < l.Versos.Length; v++)
-                {
-                    if (l.Versos[v].Length == 0) continue;
-                    double ini = l.Tiempos[v], fin = RocolaOsLetraPalabras.FinVerso(l, v, total);
-                    int j0 = (int)Math.Floor(ini / paso) + pad, j1 = (int)Math.Ceiling(fin / paso) + pad;
-                    // (en la caja la letra va desplazada: lo que se correlaciona con a20[j] con el desfase g es caja[j - g + pad])
-                    for (int j = Math.Max(0, j0); j < Math.Min(lb, j1); j++) caja[j] = 1;
-                }
-                pre[0] = 0; for (int j = 0; j < lb; j++) pre[j + 1] = pre[j] + caja[j];
-                // cuantos versos caen dentro de la cancion con cada desfase (al menos 3)
-                double mejor = double.NegativeInfinity; int gm = int.MinValue;
-                double[] rs = new double[2 * pad + 1];
-                for (int g = -pad; g <= pad; g++)
-                {
-                    rs[g + pad] = double.NegativeInfinity;
-                    int dentro = 0;
-                    for (int v = 0; v < l.Versos.Length; v++) if (l.Versos[v].Length > 0) { double t = l.Tiempos[v] + g * paso; if (t >= 0 && t < m * paso) dentro++; }
-                    if (dentro < 3) continue;
-                    int o = pad - g;   // caja[j + o] con j de 0 a m-1
-                    int s1 = pre[Math.Min(lb, Math.Max(0, m + o))] - pre[Math.Min(lb, Math.Max(0, o))];
-                    double ml = (double)s1 / m, vl = ml * (1 - ml) * m;
-                    if (vl <= 1e-9) continue;
-                    double sx = 0;
-                    for (int j = 0; j < m; j++) { int k = j + o; if (k >= 0 && k < lb && caja[k] != 0) sx += a20[j]; }
-                    double rr = sx / Math.Sqrt(vl * va);   // (a20 ya va sin su media: lo de la media de la caja se anula)
-                    rs[g + pad] = rr;
-                    if (rr > mejor) { mejor = rr; gm = g; }
-                }
-                if (gm == int.MinValue || mejor < 0.15) { r1 = mejor; return double.NaN; }
-                r1 = mejor;
-                double seg = double.NegativeInfinity;
-                for (int g = -pad; g <= pad; g++) if (Math.Abs(g - gm) * paso > 1.5 && rs[g + pad] > seg) seg = rs[g + pad];
-                r2 = seg;
-                return gm * paso;
-            }
-            finally { ArrayPool<float>.Shared.Return(a20); ArrayPool<byte>.Shared.Return(caja); ArrayPool<int>.Shared.Return(pre); }
         }
 
         // f. LAS SILABAS DE UN VERSO: los nucleos de la voz en el verso; si salen tantos como silabas del texto, el tiempo de cada palabra

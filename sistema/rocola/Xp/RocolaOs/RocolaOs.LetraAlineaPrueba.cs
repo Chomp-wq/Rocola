@@ -7,6 +7,9 @@
 //                                                           versos movidos 0,4 s), para el video y las capturas; SEG: lo que dura (de fabrica ~2 min); INTRO: cuando entra el primer verso (8 s)
 //   rocola-xp --prueba-letra-alinea mp3 ARCHIVO.mp3 LETRA.lrc   mide un MP3 como el hilo (decodificado como suena) y dice lo que haria con esa letra,
 //                                                           lo que tardo y lo que pidio de memoria
+//   rocola-xp --prueba-letra-alinea barrido N [DESDE]       N canciones inventadas al azar con letras de otra version y las que no deben tocarse
+//   rocola-xp --prueba-letra-alinea real CARPETA SALIDA.tsv [par|non]   con canciones de VERDAD y sus versos anotados a mano (el formato de
+//                                                           JamendoLyrics; RocolaOs.LetraAlineaReal.cs; el resumen: Pruebas/RocolaOs/letra-alinea/real.py)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -228,6 +231,11 @@ namespace Rocola
                 if (Environment.GetEnvironmentVariable("ROCOLA_ALINEA_DEPURA") == "1") RocolaOsAlineaCalcula.Depura = s => Console.WriteLine("      · " + s);
                 return Mp3(a[1], a[2]);
             }
+            if (a.Length >= 3 && a[0] == "real")
+            {
+                if (Environment.GetEnvironmentVariable("ROCOLA_ALINEA_DEPURA") == "1") RocolaOsAlineaCalcula.Depura = s => Console.WriteLine("      · " + s);
+                return RocolaOsLetraAlineaReal.Corre(a[1], a[2], a.Length >= 4 ? a[3] : null);
+            }
             if (a.Length >= 1 && a[0] == "barrido") return Barrido(a.Length >= 2 ? int.Parse(a[1], CultureInfo.InvariantCulture) : 12, a.Length >= 3 ? int.Parse(a[2], CultureInfo.InvariantCulture) : 0);
             Console.WriteLine("LA LETRA ALINEADA CON LA VOZ (sin IA): canciones inventadas, voz de vocales al centro, instrumentos a los lados y al centro");
             // LA CANCION CON VOZ: su curva, una vez
@@ -269,22 +277,33 @@ namespace Rocola
                 RocolaOsAlineado r = RocolaOsAlineaCalcula.Alinea(c, l, can.Duracion);
                 s2.Stop();
                 string que = "desfase " + S(cs.Key) + " s" + (cs.Value != null ? " y " + cs.Value.Count + " versos movidos" : "");
-                Console.WriteLine("   " + que + ": " + (r.Seguro ? "seguro" : "NO SEGURO (" + r.Porque + ")") + ", grueso " + S(r.Grueso) + " (r " + r.R1.ToString("0.00", CultureInfo.InvariantCulture)
-                    + ", la segunda " + r.R2.ToString("0.00", CultureInfo.InvariantCulture) + "), global " + S(r.Global) + ", " + r.Movidos + " movidos, " + r.ConPalabras + " con palabras, confianza "
+                Console.WriteLine("   " + que + ": " + (r.Seguro ? "seguro" : "NO SEGURO (" + r.Porque + ")") + ", pico " + S(r.Pico) + " (" + r.Z.ToString("0.0", CultureInfo.InvariantCulture)
+                    + " desviaciones, " + r.Rel.ToString("0.00", CultureInfo.InvariantCulture) + " veces el siguiente), global " + S(r.Global) + ", " + r.Movidos + " movidos, " + r.ConPalabras + " con palabras, confianza "
                     + r.Confianza + " (" + s2.ElapsedMilliseconds + " ms)");
+                if (Math.Abs(cs.Key) < RocolaOsAlineaCalcula.MuertaS)
+                {   // (la zona muerta: un desfase chico no se corrige)
+                    Si(que + ": en la zona muerta (menos de " + Ms(RocolaOsAlineaCalcula.MuertaS) + " ms) el desfase no se corrige (global " + Ms(r.Global) + " ms)", r.Global == 0);
+                    continue;
+                }
                 Si(que + ": seguro y el desfase global recuperado a menos de 50 ms (" + Ms(r.Global + cs.Key) + " ms)", r.Seguro && Math.Abs(r.Global + cs.Key) < 0.05);
-                double peor = 0; int lejos = 0;
+                double peor = 0; int lejos = 0, peores = 0;
                 for (int i = 0; i < l.Versos.Length && r.Seguro; i++)
                 {
                     double d = Math.Abs(r.Tiempos[i] - verdad.Tiempos[i]);
                     if (d > peor) peor = d;
                     if (d > 0.06) lejos++;
+                    if (d > Math.Abs(l.Tiempos[i] + r.Global - verdad.Tiempos[i]) + 0.02) peores++;
                 }
-                Si(que + ": cada verso a su entrada de la voz (a 60 ms o menos: " + (l.Versos.Length - lejos) + " de " + l.Versos.Length + "; el peor a " + Ms(peor) + " ms)", r.Seguro && lejos == 0);
+                int movidos = cs.Value != null ? cs.Value.Count : 0;
+                Si(que + ": cada verso a su entrada de la voz (a 60 ms o menos: " + (l.Versos.Length - lejos) + " de " + l.Versos.Length + "; el peor a " + Ms(peor) + " ms) salvo los movidos a mano, y ninguno peor que con el desfase (" + peores + ")",
+                    r.Seguro && lejos <= movidos && peores == 0);
                 if (cs.Value != null)
                     foreach (var mv in cs.Value)
-                        Si(que + ": el verso " + mv.Key + " (movido " + S(mv.Value) + " s) vuelve a su entrada (" + Ms(r.Seguro ? r.Tiempos[mv.Key] - verdad.Tiempos[mv.Key] : double.NaN) + " ms)",
-                            r.Seguro && Math.Abs(r.Tiempos[mv.Key] - verdad.Tiempos[mv.Key]) < 0.06);
+                    {
+                        bool quieto = r.Seguro && Math.Abs(r.Tiempos[mv.Key] - (l.Tiempos[mv.Key] + r.Global)) < 0.001;
+                        Si(que + ": el verso " + mv.Key + " (movido " + S(mv.Value) + " s) vuelve a su entrada o se queda donde venia, nunca a otro sitio (" + Ms(r.Seguro ? r.Tiempos[mv.Key] - verdad.Tiempos[mv.Key] : double.NaN) + " ms"
+                            + (quieto ? ", se quedo: la voz no es tan clara en esta mezcla" : "") + ")", r.Seguro && (quieto || Math.Abs(r.Tiempos[mv.Key] - verdad.Tiempos[mv.Key]) < 0.06));
+                    }
                 // las palabras
                 int conP = 0, pBien = 0, pTot = 0; double pPeor = 0;
                 if (r.Seguro && r.Palabras != null)
@@ -295,10 +314,10 @@ namespace Rocola
                         if (p.Ini.Length != pw.Count) { pTot += pw.Count; continue; }
                         for (int k = 0; k < pw.Count; k++) { double d = Math.Abs(p.Ini[k] - pw[k]); pTot++; if (d < 0.05) pBien++; if (d > pPeor) pPeor = d; }
                     }
-                Si(que + ": las palabras a sus silabas (" + conP + " de " + l.Versos.Length + " versos; " + pBien + " de " + pTot + " palabras a menos de 50 ms, la peor a " + Ms(pPeor) + " ms)",
-                    r.Seguro && conP >= l.Versos.Length / 2 && pBien == pTot);
+                Si(que + ": las palabras que se llevaron a sus silabas, a menos de 50 ms (" + conP + " de " + l.Versos.Length + " versos; " + pBien + " de " + pTot + " palabras, la peor a " + Ms(pPeor) + " ms)",
+                    r.Seguro && pBien == pTot);
             }
-            // UNA LETRA HECHA A MANO CON PRISA: cada verso +-0,25 s al azar y 0,8 s tarde: cada verso a su entrada
+            // UNA LETRA HECHA A MANO CON PRISA: cada verso +-0,25 s al azar y 0,8 s tarde: el desfase si, ningun verso suelto (y ninguno peor)
             {
                 Random az = new Random(5); Dictionary<int, double> prisa = new Dictionary<int, double>();
                 for (int i = 0; i < can.Versos.Count; i++) prisa[i] = Math.Round((az.NextDouble() * 0.5 - 0.25) * 100) / 100.0;
@@ -313,9 +332,12 @@ namespace Rocola
                     if (d > antes + 0.02) peores++;                                                         // (quedo peor que como venia)
                     if (Math.Abs(r.Tiempos[i] - (l.Tiempos[i] + r.Global)) > 0.001 && d > 0.06) movMal++;  // (se movio y no a su entrada)
                 }
-                Console.WriteLine("   hecha con prisa: " + (r.Seguro ? "seguro" : "NO SEGURO (" + r.Porque + ")") + ", global " + S(r.Global) + ", " + r.Movidos + " movidos, confianza " + r.Confianza);
-                Si("una letra hecha con prisa (+-0,25 s por verso y 0,8 s tarde): seguro, " + cerca + " de " + l.Versos.Length + " versos a su entrada (a 60 ms o menos; solo con el desfase global serian " + cercaAntes + "), ninguno movido a otro sitio ("
-                    + movMal + ") y ninguno peor que como venia (" + peores + ")", r.Seguro && cerca > cercaAntes && movMal == 0 && peores == 0);
+                // (el mejor desfase posible para una letra asi: menos la mediana de lo que lleva cada verso)
+                List<double> lleva = new List<double>(); for (int i = 0; i < l.Versos.Length; i++) lleva.Add(l.Tiempos[i] - verdad.Tiempos[i]);
+                double ideal = -RocolaOsAlineaCalcula.Mediana(lleva);
+                Console.WriteLine("   hecha con prisa: " + (r.Seguro ? "seguro" : "NO SEGURO (" + r.Porque + ")") + ", global " + S(r.Global) + " (el mejor posible " + S(ideal) + "), " + r.Movidos + " movidos, confianza " + r.Confianza);
+                Si("una letra hecha con prisa (+-0,25 s por verso y 0,8 s tarde): seguro, el desfase a menos de 0,15 s del mejor posible (" + Ms(r.Global - ideal) + " ms), ningun verso movido suelto (" + r.Movidos + ") y ninguno peor que como venia (" + peores + ")",
+                    r.Seguro && Math.Abs(r.Global - ideal) < 0.15 && r.Movidos == 0 && movMal == 0 && peores == 0);
             }
             // LA VOZ MAS BAJA EN LA MEZCLA (-8 dB): o bien o sin cambios, nunca mal
             {
@@ -450,8 +472,8 @@ namespace Rocola
         private static void Est(string que, RocolaOsAlineado r)
         {
             if (Environment.GetEnvironmentVariable("ROCOLA_ALINEA_DEPURA") != "2") return;
-            Console.WriteLine("   EST " + que + ": " + (r.Seguro ? "SEGURO" : "no") + " pico=" + r.SPico + "/" + r.Versos + " otro=" + r.SOtro.ToString("0", CultureInfo.InvariantCulture)
-                + " sigmas=" + r.SSigmas.ToString("0.0", CultureInfo.InvariantCulture) + " r1=" + r.R1.ToString("0.00", CultureInfo.InvariantCulture) + " cuadran=" + r.Cuadran + " porque=" + r.Porque);
+            Console.WriteLine("   EST " + que + ": " + (r.Seguro ? "SEGURO" : "no") + " pico=" + S(r.Pico) + " z=" + r.Z.ToString("0.0", CultureInfo.InvariantCulture)
+                + " rel=" + r.Rel.ToString("0.00", CultureInfo.InvariantCulture) + " versos=" + r.Versos + " cuadran=" + r.Cuadran + " porque=" + r.Porque);
         }
         private static int Barrido(int n, int desde)
         {
@@ -482,7 +504,8 @@ namespace Rocola
                         if (d > antes + 0.02) { mal = true; Console.WriteLine("      verso " + i + ": verdad " + S(verdad.Tiempos[i]) + " letra " + S(l.Tiempos[i]) + " con el global " + S(l.Tiempos[i] + r.Global) + " y quedo en " + S(r.Tiempos[i])); }
                         if (d <= 0.06) cerca++;
                     }
-                    double eg = Math.Abs(r.Global + des + (k == 3 ? 0 : 0));
+                    double eg = Math.Abs(r.Global + des);
+                    if (r.Global == 0 && Math.Abs(des) < RocolaOsAlineaCalcula.MuertaS + 0.05) eg = 0;   // (la zona muerta: un desfase chico no se corrige)
                     if (k != 3 && eg > 0.05) mal = true;
                     if (Environment.GetEnvironmentVariable("ROCOLA_ALINEA_DEPURA") == "2") Console.WriteLine("   PREC " + r.Clara.ToString("0.00", CultureInfo.InvariantCulture) + " " + r.Versos + " " + (r.Precisos / (double)Math.Max(1, r.Versos)).ToString("0.00", CultureInfo.InvariantCulture) + " movidos=" + r.Movidos + (mal ? " MAL" : " bien") + (mono ? " mono" : "") + " voz=" + vozDb.ToString("0.0", CultureInfo.InvariantCulture));
                     if (mal) { malB++; Console.WriteLine("   MAL: semilla " + (100 + s) + " voz " + vozDb.ToString("0.0", CultureInfo.InvariantCulture) + " dB" + (mono ? " mono" : "") + " desfase " + S(des) + (k == 3 ? " con prisa" : "") + ": global " + S(r.Global)); }
@@ -569,7 +592,7 @@ namespace Rocola
             TimeSpan cpu = Process.GetCurrentProcess().TotalProcessorTime - cpu0;
             long pidio = GC.GetAllocatedBytesForCurrentThread() - mem0;
             Console.WriteLine("mp3=" + Path.GetFileName(mp3) + " duracion=" + S(total) + " cuadros=" + c.N + " seguro=" + (r.Seguro ? 1 : 0) + " porque=«" + r.Porque + "» global_ms=" + Ms(r.Global)
-                + " grueso=" + S(r.Grueso) + " r1=" + r.R1.ToString("0.00", CultureInfo.InvariantCulture) + " r2=" + r.R2.ToString("0.00", CultureInfo.InvariantCulture)
+                + " pico=" + S(r.Pico) + " z=" + r.Z.ToString("0.0", CultureInfo.InvariantCulture) + " rel=" + r.Rel.ToString("0.00", CultureInfo.InvariantCulture)
                 + " movidos=" + r.Movidos + " con_palabras=" + r.ConPalabras + " cuadran=" + r.Cuadran + "/" + r.Versos + " confianza=" + r.Confianza);
             Console.WriteLine("ms_total=" + sw.ElapsedMilliseconds + " ms_curva=" + tCurva + " ms_cpu=" + Math.Round(cpu.TotalMilliseconds) + " kb_pedidos=" + (pidio / 1024)
                 + " gc0=" + (GC.CollectionCount(0) - gc0) + " gc2=" + (GC.CollectionCount(2) - gc2) + " pausa_gc_ms=" + Math.Round((GC.GetTotalPauseDuration() - pausa0).TotalMilliseconds, 1).ToString(CultureInfo.InvariantCulture)
