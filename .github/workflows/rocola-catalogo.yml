@@ -34,6 +34,14 @@ on:
         description: 'Portadas: a los cuantos minutos parar con gracia y publicar lo que hay (un paquete parcial valido; el trabajo corta a los 330)'
         type: string
         default: '270'
+      max_mb:
+        description: 'Portadas: cuantos MB como mucho en todo el paquete (todas las del catalogo son unos 3 700)'
+        type: string
+        default: '900'
+      anadir:
+        description: 'Portadas: ANADIR al paquete publicado (sus partes quedan iguales y lo nuevo va en partes nuevas: la rocola solo baja lo nuevo)'
+        type: boolean
+        default: false
   push:
     branches: [claude/modest-carson-fa2v2n]
     paths: ['.github/workflows/rocola-catalogo.yml']
@@ -170,6 +178,9 @@ jobs:
   # salio bien, y horas de descargas se perdian; ahora restore al empezar y save con «if: always()» (clave unica por corrida; restore-keys toma la
   # ultima). Y arma_portadas.py para con gracia a los «max_minutos» (270 de fabrica) y publica lo que tiene (paquete parcial valido) antes del limite
   # de 330 minutos del trabajo, que dejaria sin publicar ni guardar nada. «solo_portadas» salta «armar» y usa el catalogo ya publicado.
+  # (13-12-2026, peticion del dueno: el paquete del tamano que hace falta para las 500 paginas por letra) «anadir»: baja el paquete publicado, deja
+  # sus partes IGUALES y anade partes nuevas detras con las portadas que aun no trae (--sobre), y la cache se queda solo con las marcas de «sin
+  # portada» (--suelta-cache: sin gigas de JPEG en la cache de GitHub). Al publicar solo se suben las partes que no estan ya iguales (su sha256).
   portadas:
     needs: [prueba, armar]
     # armar puede estar saltado a proposito (solo_portadas); si fallo o se cancelo, no se corre
@@ -188,14 +199,19 @@ jobs:
           path: portadas-cache
           key: portadas-${{ github.run_number }}-${{ github.run_attempt }}
           restore-keys: portadas-
+      - name: El paquete publicado (solo con «anadir»)
+        if: ${{ inputs.anadir }}
+        run: |
+          gh release download catalogo -p 'rocola_portadas.txt' -p 'rocola_portadas_*.pak' --dir paquete
+          cat paquete/rocola_portadas.txt
       - name: Cuantos discos entran
         run: python3 sistema/catalogo/arma_portadas.py lista --catalogo catalogo/rocola_catalogo.tsv.gz --max-discos "${{ inputs.max_discos }}"
       - name: Bajar las portadas y armar las partes
         run: |
           t=$(date +%s)
           python3 sistema/catalogo/arma_portadas.py arma --catalogo catalogo/rocola_catalogo.tsv.gz --txt catalogo/rocola_catalogo.txt \
-            --salida paquete --cache portadas-cache --max-discos "${{ inputs.max_discos }}" --max-mb 900 --parte-mb 150 --hilos 16 \
-            --max-minutos "${{ inputs.max_minutos }}"
+            --salida paquete --cache portadas-cache --max-discos "${{ inputs.max_discos }}" --max-mb "${{ inputs.max_mb }}" --parte-mb 150 --hilos 16 \
+            --max-minutos "${{ inputs.max_minutos }}" ${{ inputs.anadir && '--sobre --suelta-cache' || '' }}
           echo "portadas: $(( $(date +%s) - t )) s"
           cat paquete/rocola_portadas.txt
           du -sh paquete portadas-cache
@@ -217,7 +233,13 @@ jobs:
           retention-days: 14
       - name: Publicar en la version «catalogo» (las partes primero, el manifiesto al final)
         run: |
-          gh release upload catalogo paquete/rocola_portadas_*.pak --clobber
+          # (13-12-2026) solo las partes que no estan ya publicadas iguales (el sha256 que da GitHub de cada archivo)
+          ya=$(gh api "repos/${{ github.repository }}/releases/tags/catalogo" --jq '.assets[] | "\(.name) \(.digest)"')
+          for f in paquete/rocola_portadas_*.pak; do
+            n=$(basename "$f"); d="sha256:$(sha256sum "$f" | cut -d' ' -f1)"
+            if printf '%s\n' "$ya" | grep -qxF "$n $d"; then echo "ya publicada igual: $n"; continue; fi
+            gh release upload catalogo "$f" --clobber
+          done
           gh release upload catalogo paquete/rocola_portadas.txt --clobber
           # las partes de antes que el manifiesto nuevo ya no nombra
           nuevas=$(ls paquete | grep '^rocola_portadas_.*\.pak$')

@@ -136,6 +136,58 @@ grep -q 'PARCIAL' "$T/tt.txt"
 test "$(sed -n 's/^discos=//p' "$T/tt/rocola_portadas.txt")" -lt "$(sed -n 's/^discos=//p' "$T/s/rocola_portadas.txt")"
 echo "  parcial: $(sed -n 's/^discos=//p' "$T/tt/rocola_portadas.txt") de $(sed -n 's/^discos=//p' "$T/s/rocola_portadas.txt") discos"
 
+paso "(13-12-2026) ANADIR (--sobre): las partes publicadas quedan IGUALES y lo nuevo va en partes nuevas detras"
+"$PY" "$AQUI/../arma_portadas.py" arma --catalogo "$CAT" --txt "$T/rocola_catalogo.txt" --salida "$T/an" --cache "$T/cache" --base "$BASE" \
+  --max-discos 120 --parte-mb 1 2> /dev/null
+cp -r "$T/an" "$T/an0"
+P0=$(sed -n 's/^partes=//p' "$T/an0/rocola_portadas.txt"); D0=$(sed -n 's/^discos=//p' "$T/an0/rocola_portadas.txt")
+cp -r "$T/cache" "$T/cache2"
+VISTAS=$(wc -l < "$T/caa.txt")
+"$PY" "$AQUI/../arma_portadas.py" arma --catalogo "$CAT" --txt "$T/rocola_catalogo.txt" --salida "$T/an" --cache "$T/cache2" --base "$BASE" \
+  --max-discos 100000 --parte-mb 1 --sobre --suelta-cache 2> "$T/an.txt" || { cat "$T/an.txt"; exit 1; }
+grep -q 'anade sobre el paquete publicado' "$T/an.txt"
+test "$(wc -l < "$T/caa.txt")" = "$VISTAS"                      # todo estaba en la cache: ni una peticion mas
+"$PY" "$AQUI/../arma_portadas.py" valida --salida "$T/an"
+for f in "$T/an0"/rocola_portadas_*.pak; do cmp "$f" "$T/an/$(basename "$f")"; done     # las de antes, byte a byte
+grep '^parte[0-9]' "$T/an0/rocola_portadas.txt" > "$T/an0.partes"
+head -n "$P0" "$T/an0.partes" | cmp - "$(grep '^parte[0-9]' "$T/an/rocola_portadas.txt" | head -n "$P0" > "$T/an.partes"; echo "$T/an.partes")"
+test "$(sed -n 's/^partes=//p' "$T/an/rocola_portadas.txt")" -gt "$P0"
+test "$(sed -n 's/^discos=//p' "$T/an/rocola_portadas.txt")" = "$(sed -n 's/^discos=//p' "$T/s/rocola_portadas.txt")"
+grep -q '^catalogo=20261114.1$' "$T/an/rocola_portadas.txt"
+"$PY" - "$T/an" "$T/s" <<'EOF2'
+import os, struct, sys
+def todos(d):
+    r = []
+    for n in sorted(x for x in os.listdir(d) if x.endswith('.pak')):
+        b = open(os.path.join(d, n), 'rb').read()
+        r += [b[8 + 24 * i:24 + 24 * i] for i in range(struct.unpack('<I', b[4:8])[0])]
+    return r
+an, s = todos(sys.argv[1]), todos(sys.argv[2])
+assert len(an) == len(set(an)), 'una portada repetida'
+assert set(an) == set(s), 'el paquete anadido no trae las mismas portadas que el entero'
+assert an == s, 'no quedo en el orden de fama'
+print('  %d portadas, las mismas y en el mismo orden que el paquete armado de una vez' % len(an))
+EOF2
+test -z "$(ls "$T/cache2" | grep '\.jpg$' || true)"                 # --suelta-cache: sin JPEG
+test -n "$(ls "$T/cache2" | grep '\.404$' || true)"                  # las marcas de «sin portada» se quedan
+echo "  de $D0 a $(sed -n 's/^discos=//p' "$T/an/rocola_portadas.txt") portadas; $P0 partes iguales y $(( $(sed -n 's/^partes=//p' "$T/an/rocola_portadas.txt") - P0 )) nuevas"
+P1=$(sed -n 's/^partes=//p' "$T/an/rocola_portadas.txt")
+"$PY" "$AQUI/../arma_portadas.py" arma --catalogo "$CAT" --txt "$T/rocola_catalogo.txt" --salida "$T/an" --cache "$T/cache" --base "$BASE" \
+  --max-discos 100000 --parte-mb 1 --sobre 2> /dev/null
+test "$(sed -n 's/^partes=//p' "$T/an/rocola_portadas.txt")" = "$P1"   # otra vez: nada nuevo, nada cambia
+"$PY" "$AQUI/../arma_portadas.py" valida --salida "$T/an"
+printf 'version=20261201.1\n' > "$T/otro.txt"
+if "$PY" "$AQUI/../arma_portadas.py" arma --catalogo "$CAT" --txt "$T/otro.txt" --salida "$T/an" --cache "$T/cache" --base "$BASE" --sobre 2> "$T/an2.txt"; then
+  echo "anadio sobre un paquete de otro catalogo"; exit 1; fi
+echo "  atrapado: $(tail -1 "$T/an2.txt")"
+"$PY" - "$T/an0/rocola_portadas_01.pak" <<'EOF2'
+import sys
+b = bytearray(open(sys.argv[1], 'rb').read()); b[-3] ^= 0xFF; open(sys.argv[1], 'wb').write(b)
+EOF2
+if "$PY" "$AQUI/../arma_portadas.py" arma --catalogo "$CAT" --txt "$T/rocola_catalogo.txt" --salida "$T/an0" --cache "$T/cache" --base "$BASE" --sobre 2> "$T/an3.txt"; then
+  echo "anadio sobre un paquete que no vale"; exit 1; fi
+echo "  atrapado: $(tail -1 "$T/an3.txt")"
+
 paso "sin portadas no se publica"
 printf '#rocola-catalogo\t1\t2026-11-14\t0\t0\n' | gzip -n > "$T/vacio.tsv.gz"
 if "$PY" "$AQUI/../arma_portadas.py" arma --catalogo "$T/vacio.tsv.gz" --salida "$T/v" --base "$BASE" 2> "$T/v.txt"; then echo "armo un paquete vacio"; exit 1; fi

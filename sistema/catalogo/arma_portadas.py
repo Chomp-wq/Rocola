@@ -15,6 +15,7 @@ Ordenes:
           [--max-minutos N]                        (27-11-2026) para con gracia a los N minutos (antes del limite del trabajo de GitHub): cierra la
                                                    parte en curso y publica lo que tiene, un paquete PARCIAL valido (los discos de los artistas mas
                                                    famosos primero; el resto, en otra corrida con --cache); 0 = sin tope
+          [--sobre] [--suelta-cache]               (13-12-2026) ANADIR sobre el paquete ya publicado (ver abajo)
   valida  --salida DIR                             comprueba el manifiesto (sha256, bytes) y el indice de cada parte; sale con 1 si algo falla
   lista   --catalogo ARCHIVO.tsv.gz [--max-discos N]   dice cuantos discos entran en el paquete y no baja nada
 
@@ -23,6 +24,13 @@ arma_catalogo.py, LETRAS_MARCA), y de artistas que no sean de esos generos (Soun
 (la fama del catalogo, columna 4 de «A») y, de cada artista, sus discos en el orden del archivo; hasta --max-discos o --max-mb, lo que llegue
 primero. Una portada que el Cover Art Archive no da (404) o que no es un JPEG de verdad se salta (se cuenta en el informe). Con --cache, lo ya
 bajado en otra corrida no se vuelve a pedir (y los 404 tampoco).
+
+ANADIR (--sobre, peticion del dueno del 13-12-2026: el paquete del tamano que hace falta para las 500 paginas por letra): en --salida ya estan el
+manifiesto y las partes publicados; se comprueban (valida y que sean del mismo catalogo) y se quedan IGUALES (mismos nombres, bytes y sha256), y las
+portadas que aun no traen van en partes NUEVAS detras, numeradas despues de la ultima. Asi la rocola, que solo baja las partes que faltan o
+cambiaron, baja solo lo nuevo. --max-discos y --max-mb cuentan el paquete entero (lo de antes y lo nuevo). Si la red falla mucho, se publica igual lo
+que llego (lo que falte se pide en la siguiente corrida: no queda en el manifiesto). --suelta-cache: al acabar bien, la cache se queda solo con las
+marcas de «sin portada» (las portadas ya van en las partes publicadas; asi la cache de GitHub no crece con gigas de JPEG).
 
 EL FORMATO DE UNA PARTE (.pak, enteros de 32 bits little-endian): «RPK1», cuantos, y por cada portada 16 bytes del MBID, desplazamiento y
 largo (desde el principio de la parte); despues, los JPEG uno tras otro. EL MANIFIESTO (claves=valor): formato=1, catalogo, discos, bytes, partes y
@@ -131,15 +139,56 @@ def escribe_parte(ruta, entradas):
     return h.hexdigest(), os.path.getsize(ruta)
 
 
+def lee_indice(ruta):
+    """(13-12-2026) Los MBID (hex sin guiones) de una parte: solo su cabecera."""
+    with open(ruta, 'rb') as f:
+        cab = f.read(8)
+        if cab[:4] != b'RPK1':
+            raise SystemExit('%s no empieza con RPK1' % ruta)
+        n = struct.unpack('<I', cab[4:8])[0]
+        idx = f.read(24 * n)
+    return [idx[24 * i:24 * i + 16].hex() for i in range(n)]
+
+
+def version_de(a):
+    if a.txt and os.path.exists(a.txt):
+        for l in open(a.txt, encoding='utf-8'):
+            if l.startswith('version='):
+                return l.strip().split('=', 1)[1]
+        return ''
+    return a.version or ''
+
+
 def orden_arma(a):
     t0 = time.time()
     os.makedirs(a.salida, exist_ok=True)
     cache = a.cache
     if cache:
         os.makedirs(cache, exist_ok=True)
+    version = version_de(a)
     lista = lee_catalogo(a.catalogo)
     dice('catalogo: %d discos con portada y sin marcas' % len(lista))
     lista = lista[:a.max_discos]
+    # (13-12-2026) ANADIR: lo publicado se queda igual; solo se piden las que aun no trae
+    viejas, ya, n_viejas, bytes_viejas = [], set(), 0, 0
+    if a.sobre:
+        man = os.path.join(a.salida, 'rocola_portadas.txt')
+        if not os.path.exists(man):
+            raise SystemExit('--sobre: no esta el paquete publicado (rocola_portadas.txt) en %s' % a.salida)
+        errores = valida(a.salida)
+        if errores:
+            raise SystemExit('--sobre: el paquete publicado no vale (%s): no se anade encima' % errores[0])
+        d, viejas = lee_manifiesto(man)
+        if version and d.get('catalogo') != version:
+            raise SystemExit('--sobre: el paquete es del catalogo %r y este es %r: hace falta uno nuevo, no anadir' % (d.get('catalogo'), version))
+        version = version or d.get('catalogo', '')
+        for nombre, sha, tam in viejas:
+            ya.update(lee_indice(os.path.join(a.salida, nombre)))
+        n_viejas, bytes_viejas = int(d['discos']), sum(p[2] for p in viejas)
+        antes = len(lista)
+        lista = [m for m in lista if m.replace('-', '') not in ya]
+        dice('anade sobre el paquete publicado: %d partes, %d portadas, %.1f MB; de los %d discos pedidos ya trae %d, quedan %d'
+             % (len(viejas), n_viejas, bytes_viejas / 1048576, antes, antes - len(lista), len(lista)))
     pide = Pide(a.base, reintentos=a.reintentos)
     tope_bytes = a.max_mb * 1024 * 1024
     parte_bytes = a.parte_mb * 1024 * 1024
@@ -162,8 +211,9 @@ def orden_arma(a):
         return est, b
 
     cuentas = {'ok': 0, '404': 0, 'mal': 0, 'error': 0}
-    partes, actual, bytes_actual, total, n_ok = [], [], 0, 0, 0
-    nombre_n = [0]
+    partes, actual, bytes_actual, total, n_ok = list(viejas), [], 0, bytes_viejas, 0
+    nombre_n = [max([int(re.match(r'^rocola_portadas_(\d+)\.pak$', p[0]).group(1)) for p in viejas] or [0])]
+    nuevas = []
 
     def cierra():
         nonlocal actual, bytes_actual
@@ -191,6 +241,7 @@ def orden_arma(a):
                     parar = True
                     break
                 actual.append((mbid, b))
+                nuevas.append(mbid)
                 bytes_actual += len(b)
                 total += len(b)
                 n_ok += 1
@@ -210,16 +261,9 @@ def orden_arma(a):
                         time.time() - t0))
     cierra()
     pedidas = sum(cuentas.values())
-    version = ''
-    if a.txt and os.path.exists(a.txt):
-        for l in open(a.txt, encoding='utf-8'):
-            if l.startswith('version='):
-                version = l.strip().split('=', 1)[1]
-    elif a.version:
-        version = a.version
     tmp = os.path.join(a.salida, 'rocola_portadas.txt.tmp')
     with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('formato=1\ncatalogo=%s\ndiscos=%d\nbytes=%d\npartes=%d\n' % (version, n_ok, sum(p[2] for p in partes), len(partes)))
+        f.write('formato=1\ncatalogo=%s\ndiscos=%d\nbytes=%d\npartes=%d\n' % (version, n_viejas + n_ok, sum(p[2] for p in partes), len(partes)))
         for i, (nombre, sha, tam) in enumerate(partes, 1):
             f.write('parte%d=%s,%s,%d\n' % (i, nombre, sha, tam))
     os.replace(tmp, os.path.join(a.salida, 'rocola_portadas.txt'))
@@ -230,10 +274,26 @@ def orden_arma(a):
     dice('Listo%s: %d portadas en %d partes, %.1f MB (pedidas %d: %d bien, %d sin portada en el Cover Art Archive, %d no eran un JPEG, '
          '%d con la red mal) en %.0f s' % (' (PARCIAL, por el tope de tiempo)' if por_tiempo else '', n_ok, len(partes), total / 1048576, pedidas,
                                            cuentas['ok'], cuentas['404'], cuentas['mal'], cuentas['error'], time.time() - t0))
-    if n_ok == 0:
-        raise SystemExit('Ninguna portada: no se publica un paquete vacio')
-    if pedidas and cuentas['error'] * 10 > pedidas:
-        raise SystemExit('Mas del 10 %% de las portadas fallaron por la red (%d de %d): no se publica' % (cuentas['error'], pedidas))
+    if a.sobre:
+        dice('anadidas: %d portadas en %d partes nuevas; el paquete: %d portadas, %.1f MB' % (n_ok, len(partes) - len(viejas), n_viejas + n_ok,
+                                                                                        sum(p[2] for p in partes) / 1048576))
+        if pedidas and cuentas['error'] * 10 > pedidas:
+            dice('OJO: mas del 10 %% fallaron por la red (%d de %d): se publica lo que llego y lo demas se pide en la siguiente corrida'
+                 % (cuentas['error'], pedidas))
+    else:
+        if n_ok == 0:
+            raise SystemExit('Ninguna portada: no se publica un paquete vacio')
+        if pedidas and cuentas['error'] * 10 > pedidas:
+            raise SystemExit('Mas del 10 %% de las portadas fallaron por la red (%d de %d): no se publica' % (cuentas['error'], pedidas))
+    # (13-12-2026) la cache sin los JPEG que ya van en el paquete (se quedan las marcas de «sin portada»)
+    if a.suelta_cache and cache:
+        dentro = set(ya) | {m.replace('-', '') for m in nuevas}
+        quitados = 0
+        for n in os.listdir(cache):
+            if n.endswith('.jpg') and n[:-4].replace('-', '') in dentro:
+                os.remove(os.path.join(cache, n))
+                quitados += 1
+        dice('cache: %d portadas quitadas (ya van en el paquete); quedan %d archivos' % (quitados, len(os.listdir(cache))))
 
 
 def lee_manifiesto(ruta):
@@ -329,6 +389,10 @@ def main(argv=None):
     r.add_argument('--reintentos', type=int, default=4)
     r.add_argument('--max-minutos', type=float, default=0,
                    help='para con gracia pasados estos minutos y deja lo que lleva (un paquete parcial valido); 0 = sin tope')
+    r.add_argument('--sobre', action='store_true',
+                   help='anadir sobre el paquete publicado que ya esta en --salida: sus partes se quedan iguales y lo nuevo va en partes nuevas detras')
+    r.add_argument('--suelta-cache', action='store_true',
+                   help='al acabar, quitar de --cache los JPEG que ya van en el paquete (se quedan las marcas de «sin portada»)')
     v = s.add_parser('valida')
     v.add_argument('--salida', required=True)
     l = s.add_parser('lista')

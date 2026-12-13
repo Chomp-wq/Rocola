@@ -276,3 +276,12 @@ lo baja **una vez** (sin llave, comprobado por bytes y sha256 como el catálogo)
   cada parte tiene un tope de 20 minutos que cubre la lectura (`RocolaOs.ParedPortadas.cs`).
 - **Sin comprobar aquí**: el Cover Art Archive de verdad (el tamaño real del paquete: ~60 000 × 10-25 KB; el tiempo de la corrida; si las dos
   redirecciones de `coverartarchive.org` aguantan 16 hilos).
+- **El paquete entero, añadiendo (13-12-2026)**: petición del dueño, «el tamaño correcto para mostrar correctamente las 500 páginas por letra». El
+  paquete del 4-12-2026 (run 47248110654, 68 min) trae 39 260 portadas en 6 partes (945 MB, ~24 KB cada una) y se cortó por `--max-mb 900`; el
+  catálogo 20261114.3 tiene 158 825 discos que pueden ir a la pared, así que el paquete entero son unos 3,8 GB (~26 partes). `arma --sobre` añade
+  sobre el paquete publicado que ya está en `--salida`: lo comprueba (`valida` y que sea del mismo catálogo), deja sus partes **iguales** (nombre,
+  bytes y sha256) y pone las portadas que faltan en partes nuevas detrás, en el mismo orden de fama (la prueba lo compara con el paquete armado
+  de una vez: las mismas portadas en el mismo orden); con la red mal publica lo que llegó y lo demás se pide la siguiente vez. `--suelta-cache`
+  deja en la caché solo las marcas de «sin portada» (que no crezca con gigas de JPEG la caché de GitHub, que comparte sus 10 GB con la del
+  sistema). En Run workflow: `solo_portadas` + `anadir`, `max_discos` 200000 y `max_mb` 4500; el paso de publicar solo sube las partes que no
+  están ya iguales (el `digest` sha256 que da GitHub). La rocola solo baja lo nuevo (~2,9 GB a ~1 MB/s: casi una hora, de fondo).
