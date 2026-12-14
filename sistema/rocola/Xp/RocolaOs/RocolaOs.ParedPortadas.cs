@@ -41,8 +41,8 @@ namespace Rocola
             internal const string Txt = "rocola_portadas.txt", Mirado = "rocola_portadas_mirado.txt";
             // (14-12-2026, la 55, PP) EL INDICE COMPACTO. Con el paquete completo (158 798 portadas en 25 partes, desde el 13-12-2026) el de antes, un
             // Dictionary<string, Ent> con la clave en 32 cifras hexadecimales (una cadena por portada), dejaba ~25 MB vivos y cada CargaIndice pedia ~53 MB y
-            // tardaba ~145 ms (medido con --prueba-paquete-indice); y se rehacia ENTERO en cada parte bajada (dos veces: al ponerla y al volver de BajaParte),
-            // al acabar cada mirada y una vez al dia. Ahora:
+            // tardaba ~105 ms (NativeAOT en la maquina de pruebas: --prueba-paquete-indice); y se rehacia ENTERO en cada parte bajada (dos veces: al ponerla y al
+            // volver de BajaParte), al acabar cada mirada y una vez al dia. Ahora (lo mismo medido): ~5 MB vivos, ~5,4 MB y ~30 ms al cambiar algo, ~3 ms sin cambios:
             //   - UN ARREGLO ORDENADO por la clave en 16 BYTES (dos ulong: el MBID tal cual viene en la tabla de la parte, Hi los 8 primeros) con su parte,
             //     desplazamiento y largo: 32 bytes por portada (~5 MB con el paquete completo), y un DIRECTORIO por los 16 bits de arriba de la clave (65 537
             //     enteros) que deja cada busqueda en 1 a 3 renglones (los MBID son UUID al azar). Buscar no pide memoria: la clave se arma en la pila.
@@ -547,7 +547,7 @@ namespace Rocola
                 n = 0;
                 bool llena = !primera;
                 byte[] tab = null;
-                Span<byte> num = stackalloc byte[8];
+                Span<byte> num = stackalloc byte[8], cab = stackalloc byte[8];
                 using (IncrementalHash h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
                 {
                     try
@@ -558,16 +558,15 @@ namespace Rocola
                             h.AppendData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(f.AsSpan()));
                             try
                             {
-                                using (FileStream s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read))
+                                using (FileStream s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read, 1))   // (sin el bufer de 4 KB de cada FileStream: se lee de una)
                                 {
                                     long largo = s.Length;
-                                    byte[] cab = new byte[8];
-                                    int leidos = s.Read(cab, 0, 8);
+                                    int leidos = s.Read(cab);
                                     System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(num, largo); h.AppendData(num);
                                     System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(num, leidos); h.AppendData(num);
-                                    h.AppendData(cab, 0, Math.Max(0, leidos));
+                                    h.AppendData(cab.Slice(0, Math.Max(0, leidos)));
                                     if (leidos != 8 || cab[0] != (byte)'R' || cab[1] != (byte)'P' || cab[2] != (byte)'K' || cab[3] != (byte)'1') { if (primera) RocolaOs.Apunta("pared_generos", "la parte " + Path.GetFileName(f) + " no es de portadas: no se usa"); continue; }
-                                    uint cuantos = BitConverter.ToUInt32(cab, 4);
+                                    uint cuantos = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(cab.Slice(4));
                                     if (cuantos > 4000000 || 8L + cuantos * 24 > largo) { if (primera) RocolaOs.Apunta("pared_generos", "la parte " + Path.GetFileName(f) + " trae un indice raro: no se usa"); continue; }
                                     int bytes = (int)(cuantos * 24);
                                     if (tab == null || tab.Length < bytes) { if (tab != null) System.Buffers.ArrayPool<byte>.Shared.Return(tab); tab = null; tab = System.Buffers.ArrayPool<byte>.Shared.Rent(Math.Max(bytes, 1)); }
