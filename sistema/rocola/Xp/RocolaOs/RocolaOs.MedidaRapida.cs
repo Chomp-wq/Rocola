@@ -176,7 +176,8 @@ namespace Rocola
               .Append(" ultima_ms=").Append(RocolaOsMedidaRapida.UltimaMs.ToString("0", CultureInfo.InvariantCulture))
               .Append(" ultima_seg=").Append(RocolaOsMedidaRapida.UltimaSeg.ToString("0.0", CultureInfo.InvariantCulture))
               .Append(" ritmo_ms_por_s=").Append(RocolaOsMedidaRapida.Ritmo.ToString("0.00", CultureInfo.InvariantCulture))
-              .Append(" tope_ms=").Append(RocolaOsMedidaRapida.TopeMs.ToString(CultureInfo.InvariantCulture)).Append('\n');
+              .Append(" tope_ms=").Append(RocolaOsMedidaRapida.TopeMs.ToString(CultureInfo.InvariantCulture))
+              .Append(" vivas_dejadas=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.VivasDejadas).ToString(CultureInfo.InvariantCulture)).Append('\n');
         }
 
         // LOS PARAMETROS: lo que pondria la cadena al armarse ahora sin medida valida (RocolaOsArmaNueva): los arreglos de una medida en vivo de antes
