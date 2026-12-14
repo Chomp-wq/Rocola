@@ -1231,7 +1231,7 @@ namespace Rocola
                 // cada arranque volvia a recorrer el disco completo: minutos en un disco duro, todas las noches. El
                 // recorrido de verdad (ScanFolders) ya se salta esa carpeta; aqui se hace lo mismo y queda apuntada en
                 // la firma (con el tipo de fallo), asi que si un dia se puede leer, la firma cambia y se vuelve a mirar.
-                try { FirmaCarpeta(dir, memo, metadataEnumerada, pendientes, ref h, ref filesN); }
+                try { if (!RocolaOsFirmaCarpeta(dir, memo, metadataEnumerada, pendientes, ref h, ref filesN)) FirmaCarpeta(dir, memo, metadataEnumerada, pendientes, ref h, ref filesN); }   // ROCOLA OS g1230: (XP) try { FirmaCarpeta(dir, memo, metadataEnumerada, pendientes, ref h, ref filesN); } — la misma firma de la carpeta sin un FileInfo ni dos ToString por archivo (la 55, PB, MEMORIA-R2-3: RocolaOs/RocolaOs.FirmaRapida.cs); ante cualquier duda, FirmaCarpeta como siempre
                 catch (Exception ex) { RootHash(ref h, "!" + ex.GetType().Name); }
             }
             return dirsN.ToString(CultureInfo.InvariantCulture) + ":" + filesN.ToString(CultureInfo.InvariantCulture) + ":" + h.ToString("x16");

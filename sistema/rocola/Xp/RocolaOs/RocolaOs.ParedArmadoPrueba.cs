@@ -90,14 +90,21 @@ namespace Rocola
             }
 
             // A LA MANO: lo que daria el paquete de las pruebas (las de portada «1», menos los mbid que acaban en 0)
+            // (8-12-2026, la 55, PB) con ROCOLA_PGP_MANO=N (de 1 a 16) solo las de los mbid que acaban en una de las N primeras cifras de 0123456789abcdef
+            // sin el 0 (como un paquete que no las trae todas: en el banco, 60 000 de 189 000 discos), para medir con lo que entra en la pared del bar
+            int manoN = 16; { string mv = Environment.GetEnvironmentVariable("ROCOLA_PGP_MANO"); int x; if (mv != null && int.TryParse(mv, out x) && x >= 1 && x <= 16) manoN = x; }
             List<string> mano = new List<string>();
             foreach (List<RocolaOsPgArtista> va in antes.Values)
                 foreach (RocolaOsPgArtista ar in va)
-                    foreach (RocolaOsPgDisco d in ar.Discos) if (d.Portada && d.Mbid.Length > 0 && !d.Mbid.EndsWith("0", StringComparison.Ordinal)) mano.Add(d.Mbid);
+                    foreach (RocolaOsPgDisco d in ar.Discos)
+                        if (d.Portada && d.Mbid.Length > 0 && !d.Mbid.EndsWith("0", StringComparison.Ordinal) && "123456789abcdef0".IndexOf(char.ToLowerInvariant(d.Mbid[d.Mbid.Length - 1])) < manoN) mano.Add(d.Mbid);
             RocolaOsPgPortadas.PruebaALaMano(mano);
             Console.WriteLine("a la mano " + mano.Count + " portadas; " + paginas + " paginas por letra; " + vueltas + " vueltas (la mediana)");
 
             // 3. EL ARMADO, contra el de antes
+            // (8-12-2026, la 55, PB) con ROCOLA_PGP_VOLCADO=CARPETA, cada letra armada por lo de ahora se vuelca como en la pared (ROCOLA_PARED_VOLCADO): en
+            // CARPETA/PAGINAS/ y, la rearmada, en CARPETA/PAGINAS-rearmada/ (para comparar los volcados de dos programas)
+            string volc = Environment.GetEnvironmentVariable("ROCOLA_PGP_VOLCADO");
             foreach (int pg in new[] { paginas, 100, 1000 })
             {
                 int iguales = 0; string d0 = null; int reusa = 0, reusaAntes = 0;
@@ -105,10 +112,13 @@ namespace Rocola
                 {
                     RocolaOsPgEncargo e = RocolaOsPgPruebaEncargo(c, l, pg, antes[l]);
                     RocolaOsPgSueltaLetras();
+                    if (!string.IsNullOrEmpty(volc)) e.Volcado = Path.Combine(volc, pg.ToString(CultureInfo.InvariantCulture));
                     RocolaOsPgLetra rn = RocolaOsPgArma(e), ra = RocolaOsPgArmaAntes(e, antes[l]);
                     string df = PgpDiferenciaArmada(rn, ra);
                     // otra vez sobre la armada (como al rearmar por generos o portadas): reusa los mismos discos del catalogo
+                    if (!string.IsNullOrEmpty(volc)) e.Volcado = Path.Combine(volc, pg.ToString(CultureInfo.InvariantCulture) + "-rearmada");
                     e.Previa = rn; RocolaOsPgLetra rn2 = RocolaOsPgArma(e);
+                    e.Volcado = null;
                     e.Previa = ra; RocolaOsPgLetra ra2 = RocolaOsPgArmaAntes(e, antes[l]);
                     if (df == null) df = PgpDiferenciaArmada(rn2, ra2);
                     for (int i = 0; df == null && i < rn2.Lista.Count; i++)
@@ -123,7 +133,7 @@ namespace Rocola
             }
 
             // 4. LO QUE CUESTA (la letra a la que se llega: nada leido de antes)
-            long retA = 0, retN = 0; int nl = 0;
+            long retA = 0, retN = 0, leeA = 0, leeN = 0; int nl = 0;
             double sumA = 0, sumN = 0; long sumKa = 0, sumKn = 0;
             foreach (char l in ls)
             {
@@ -157,18 +167,32 @@ namespace Rocola
                 RocolaOsPgLetra rn = RocolaOsPgArma(e);
                 long m3 = GC.GetTotalMemory(true);
                 GC.KeepAlive(rn);
+                // (8-12-2026, la 55, PB) Y LO LEIDO SOLO (sin la letra armada): lo que una letra leida deja vivo mientras esta en la memoria de letras
+                // (lo que copia cada limpieza al hojear): la lectura de antes (todo en cadenas) y la de ahora (los textos se quedan en el catalogo)
+                rn = null; RocolaOsPgSueltaLetras(); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                long l0 = GC.GetTotalMemory(true);
+                List<RocolaOsPgArtista> soloA = RocolaOsPgLeeLetraAntes(c, l);
+                long l1 = GC.GetTotalMemory(true);
+                GC.KeepAlive(soloA); soloA = null; pgpAniosAntes.Clear(); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                long l2 = GC.GetTotalMemory(true);
+                RocolaOsPgLectura soloN = new RocolaOsPgLectura(c, l); soloN.Todos();
+                long l3 = GC.GetTotalMemory(true);
+                GC.KeepAlive(soloN); soloN = null;
+                leeA += l1 - l0; leeN += l3 - l2;
+                rn = RocolaOsPgArma(e);
                 retA += m1 - m0; retN += m3 - m2; nl++;
                 double ma = double.Parse(PgpMs(msA), CultureInfo.InvariantCulture), mn = double.Parse(PgpMs(msN), CultureInfo.InvariantCulture);
                 long ka = PgpMed(kbA), kn = PgpMed(kbN);
                 sumA += ma; sumN += mn; sumKa += ka; sumKn += kn;
                 Console.WriteLine("letra " + l + ": " + rn.Lista.Count + " casillas (" + rn.DelCatalogo + " del catalogo); leidos " + leidos + " de " + antes[l].Count + " artistas"
                     + "; leer y armar: antes " + ma.ToString("0.0", CultureInfo.InvariantCulture) + " ms y " + ka + " KB, ahora " + mn.ToString("0.0", CultureInfo.InvariantCulture) + " ms y " + kn + " KB"
-                    + "; se queda: antes " + ((m1 - m0) / 1024) + " KB, ahora " + ((m3 - m2) / 1024) + " KB");
+                    + "; se queda: antes " + ((m1 - m0) / 1024) + " KB, ahora " + ((m3 - m2) / 1024) + " KB; lo leido solo: antes " + ((l1 - l0) / 1024) + " KB, ahora " + ((l3 - l2) / 1024) + " KB");
                 rn = null;
             }
             if (nl > 0)
                 Console.WriteLine("MEDIA por letra (" + nl + " letras, " + paginas + " paginas): leer y armar antes " + (sumA / nl).ToString("0.0", CultureInfo.InvariantCulture) + " ms y " + (sumKa / nl) + " KB, ahora "
-                    + (sumN / nl).ToString("0.0", CultureInfo.InvariantCulture) + " ms y " + (sumKn / nl) + " KB; se queda antes " + (retA / nl / 1024) + " KB, ahora " + (retN / nl / 1024) + " KB");
+                    + (sumN / nl).ToString("0.0", CultureInfo.InvariantCulture) + " ms y " + (sumKn / nl) + " KB; se queda antes " + (retA / nl / 1024) + " KB, ahora " + (retN / nl / 1024) + " KB"
+                    + "; lo leido solo antes " + (leeA / nl / 1024) + " KB, ahora " + (leeN / nl / 1024) + " KB");
             RocolaOsPgSueltaLetras();
             Console.WriteLine((pgpMal == 0 ? "TODO BIEN" : "HAY FALLOS") + ": " + pgpBien + " bien, " + pgpMal + " mal");
             return pgpMal == 0 ? 0 : 1;

@@ -27,9 +27,17 @@ namespace Rocola
 {
     public partial class Form1
     {
+        // (8-12-2026, la 55, encargo PB, MEMORIA-R2-2) LO LEIDO DE UNA LETRA VIVE EN MENOS OBJETOS: cada letra leida dejaba ~3 MB vivos (unos 9 000 discos,
+        // cada uno con su nombre, su id de Spotify, su mbid y su clave como cadenas: ~300 bytes por disco) y eso es lo que copiaba cada limpieza de la memoria
+        // al hojear la pared (las de 60-70 ms: «se traba un poco al pasar rapido de letra»). Ahora esos textos se quedan DONDE ESTAN, en el catalogo ya
+        // descomprimido (RocolaOsPgCatalogo.Datos, que vive mientras la letra: Datos del artista), y se hacen cadena SOLO AL PEDIRLOS: casi todos los discos de
+        // una letra no entran en la pared (no tienen la portada a la mano, o son de cine o de juegos) y de ellos solo se miran las marcas, la portada y el mbid,
+        // y el mbid se mira sin hacer la cadena (MbidEn). Lo pedido es letra por letra lo que se leia antes: el mismo texto del archivo con el mismo Trim (si
+        // trae algo que recortar o no es ASCII, se guarda la cadena como antes) y el mismo mbid validado. Se demuestra con --prueba-pared-armado (la lectura
+        // campo por campo y el armado casilla por casilla contra el codigo de antes) y los volcados de la pared.
         internal sealed class RocolaOsPgArtista
         {
-            internal string Nombre = "", Genero = "Otros", IdSpotify = "";
+            internal string Nombre = "", Genero = "Otros";
             internal string Marcas = "";                     // (27-11-2026) lo que saca de la pared a todos sus discos (genero o nombre: RocolaOs.ParedExclusiones.cs)
             internal int Fama;
             internal readonly List<RocolaOsPgDisco> Discos = new List<RocolaOsPgDisco>();
@@ -37,18 +45,93 @@ namespace Rocola
             // (antes, en cada armado de la letra); dos hilos que la calculen a la vez guardan la misma cadena
             private string claveParecida;
             internal string ClaveParecida { get { string k = claveParecida; if (k == null) { k = RocolaOsPgNombres.ClaveArtista(Nombre); claveParecida = k; } return k; } }
+            // (la 55, PB) el catalogo descomprimido de donde se leyo (null: los textos van guardados como cadenas, como en la prueba del armado)
+            internal byte[] Datos;
+            // el id de Spotify del artista (nadie lo usa en la pared: solo la prueba), sacado del catalogo al pedirlo
+            private string idSpotify; private int idIni, idLen;
+            internal string IdSpotify { get { return idSpotify ?? RocolaOsPgTrozo(Datos, idIni, idLen); } set { idSpotify = value ?? ""; } }
+            internal void IdEnCatalogo(int ini, int largo) { idSpotify = null; idIni = ini; idLen = largo; }
+        }
+        // (la 55, PB) un texto del catalogo, tal cual (ASCII o UTF-8: lo mismo que Encoding.UTF8.GetString de antes)
+        internal static string RocolaOsPgTrozo(byte[] d, int ini, int largo) { return largo <= 0 || d == null ? "" : Encoding.UTF8.GetString(d, ini, largo); }
+        // ¿el campo [ini, fin) se puede guardar donde esta? Solo ASCII y sin nada que Trim quitaria a los lados (ni espacios ni controles: lo que sea de
+        // 0x20 o menos manda a guardar la cadena recortada, como antes). Vacio, si (es «»).
+        internal static bool RocolaOsPgTalCual(byte[] d, int ini, int fin)
+        {
+            if (fin <= ini) return true;
+            if (d[ini] <= 0x20 || d[fin - 1] <= 0x20) return false;
+            for (int i = ini; i < fin; i++) if (d[i] >= 0x80) return false;
+            return true;
         }
         internal sealed class RocolaOsPgDisco
         {
             internal RocolaOsPgArtista Art;
-            // (5-12-2026, encargo de la 51) sin el ano (columna 3): nadie lo usaba y era una cadena mas por disco al leer la letra
-            internal string Nombre = "", IdSpotify = "", Mbid = "", Clave = "";
             internal string Marcas = "";                     // (27-11-2026) s j m k i d h: la columna 7 del archivo y lo que dice su nombre (RocolaOs.ParedExclusiones.cs)
             internal bool Portada;
+            // (5-12-2026, encargo de la 51) sin el ano (columna 3): nadie lo usaba y era una cadena mas por disco al leer la letra
+            // (la 55, PB) EL NOMBRE, EL ID DE SPOTIFY, EL MBID Y LA CLAVE: la cadena si ya se pidio (o si se guardo asi al leer); si no, donde estan en el
+            // catalogo (Art.Datos). Dos hilos que las pidan a la vez guardan la misma cadena (como ClaveParecida)
+            private string nombre, idSpotify, mbid, clave;
+            private int nomIni, nomLen, idIni, mbIni;
+            private byte idLen, mbLen;
+            // EL NOMBRE: se guarda al pedirlo (lo piden los que entran en la pared: va al Album y se ordena con el)
+            internal string Nombre { get { string s = nombre; if (s == null) { s = RocolaOsPgTrozo(Art.Datos, nomIni, nomLen); nombre = s; } return s; } set { nombre = value ?? ""; } }
+            // sin guardarlo (para lo que solo se mira una vez: la clave de parecido)
+            private string NombreDeUnaVez { get { return nombre ?? RocolaOsPgTrozo(Art.Datos, nomIni, nomLen); } }
+            // EL ID DE SPOTIFY: solo al abrir el disco (y en la clave de los que no traen mbid): no se guarda
+            internal string IdSpotify { get { return idSpotify ?? RocolaOsPgTrozo(Art.Datos, idIni, idLen); } set { idSpotify = value ?? ""; } }
+            // EL MBID: se guarda al pedirlo (lo piden la portada de los que entran y la clave)
+            internal string Mbid { get { string s = mbid; if (s == null) { s = RocolaOsPgTrozo(Art.Datos, mbIni, mbLen); mbid = s; } return s; } set { mbid = value ?? ""; } }
+            // sin guardarlo (lo que falta y se le da al relleno)
+            internal string MbidDeUnaVez { get { return mbid ?? RocolaOsPgTrozo(Art.Datos, mbIni, mbLen); } }
+            // LA CLAVE (la misma cuenta que se hacia al leer): el mbid; sin el, «sp-» y el id; sin los dos, «n-» y los nombres
+            internal string Clave
+            {
+                get
+                {
+                    string k = clave;
+                    if (k == null)
+                    {
+                        string m = Mbid;
+                        if (m.Length > 0) k = m;
+                        else { string id = IdSpotify; k = id.Length > 0 ? "sp-" + id : "n-" + MotorBusqueda.Normaliza(Art.Nombre) + "|" + MotorBusqueda.Normaliza(NombreDeUnaVez); }
+                        clave = k;
+                    }
+                    return k;
+                }
+                set { clave = value ?? ""; }
+            }
+            // (la lectura) donde estan en el catalogo: el nombre (si no cabe en el largo, la cadena), el id y el mbid (ASCII de 255 letras o menos)
+            internal void NombreEnCatalogo(int ini, int largo) { nombre = null; nomIni = ini; nomLen = largo; }
+            internal void IdEnCatalogo(int ini, int largo) { idSpotify = null; idIni = ini; idLen = (byte)largo; }
+            internal void MbidEnCatalogo(int ini, int largo) { mbid = null; mbIni = ini; mbLen = (byte)largo; }
+            // EL MBID EN UN BUFER, sin hacer la cadena: cuantas letras (0 = sin mbid); -1 si no cabe (entonces, Mbid)
+            internal int MbidEn(Span<char> buf)
+            {
+                string m = mbid;
+                if (m != null) { if (m.Length > buf.Length) return -1; m.AsSpan().CopyTo(buf); return m.Length; }
+                int n = mbLen;
+                if (n > buf.Length) return -1;
+                byte[] d = Art.Datos;
+                for (int i = 0; i < n; i++) buf[i] = (char)d[mbIni + i];   // (ASCII: hexadecimal y guiones, comprobado al leer)
+                return n;
+            }
+            // ¿SU CLAVE ESTA EN conj? Lo mismo que conj.Contains(Clave), sin hacer ni guardar la cadena cuando la clave es el mbid que sigue en el catalogo
+            internal bool ClaveEn(HashSet<string> conj, Span<char> buf)
+            {
+                if (conj.Count == 0) return false;
+                if (clave == null && mbid == null && mbLen > 0)
+                {
+                    HashSet<string>.AlternateLookup<ReadOnlySpan<char>> alt;
+                    int n = MbidEn(buf);
+                    if (n > 0 && conj.TryGetAlternateLookup<ReadOnlySpan<char>>(out alt)) return alt.Contains(buf.Slice(0, n));
+                }
+                return conj.Contains(Clave);
+            }
             // (30-11-2026, rendimiento) LA CLAVE DE PARECIDO del nombre (RocolaOsPgNombres.ClaveDisco), calculada una sola vez (Nombre no cambia despues de leerse);
             // dos hilos que la calculen a la vez guardan la misma cadena
             private string claveParecida;
-            internal string ClaveParecida { get { string k = claveParecida; if (k == null) { k = RocolaOsPgNombres.ClaveDisco(Nombre); claveParecida = k; } return k; } }
+            internal string ClaveParecida { get { string k = claveParecida; if (k == null) { k = RocolaOsPgNombres.ClaveDisco(NombreDeUnaVez); claveParecida = k; } return k; } }
             // (27-11-2026) NO VA EN LA PARED: bandas sonoras, videojuegos y cosas asi (el suyo o el de su artista) y los discos sin portada; solo el buscador
             internal bool Excluido { get { return Marcas.Length > 0 || Art.Marcas.Length > 0 || !Portada; } }
         }
@@ -213,26 +296,40 @@ namespace Rocola
                         string g = RocolaOsPgTexto(d, lim, 2, k), et;
                         if (!etiquetas.TryGetValue(g, out et)) { et = GenreLabel(g); etiquetas[g] = et; }
                         int fama; int.TryParse(RocolaOsPgTexto(d, lim, 3, k), NumberStyles.Integer, CultureInfo.InvariantCulture, out fama);
-                        RocolaOsPgArtista ar = new RocolaOsPgArtista { Nombre = RocolaOsPgTexto(d, lim, 1, k).Trim(), Genero = et, Fama = fama, IdSpotify = RocolaOsPgTexto(d, lim, 4, k).Trim() };
+                        RocolaOsPgArtista ar = new RocolaOsPgArtista { Nombre = RocolaOsPgTexto(d, lim, 1, k).Trim(), Genero = et, Fama = fama, Datos = d };
+                        // (la 55, PB) el id de Spotify, donde esta en el catalogo (con algo que recortar o fuera de ASCII, la cadena recortada como antes)
+                        if (k > 4 && RocolaOsPgTalCual(d, lim[8], lim[9])) ar.IdEnCatalogo(lim[8], lim[9] - lim[8]); else ar.IdSpotify = RocolaOsPgTexto(d, lim, 4, k).Trim();
                         if (ar.Nombre.Length > 0) { ar.Marcas = RocolaOsPgExclusiones.MarcasArtista(ar.Nombre, et); abierto = ar; }
                     }
                     else if (d[pos] == (byte)'D' && abierto != null)
                     {
                         RocolaOsPgArtista ar = abierto;
-                        string nombre = RocolaOsPgTexto(d, lim, 1, k).Trim();
+                        string leido = RocolaOsPgTexto(d, lim, 1, k), nombre = leido.Trim();
                         if (nombre.Length > 0)
                         {
-                            RocolaOsPgDisco x = new RocolaOsPgDisco
+                            // (la portada: «1» con o sin espacios; el caso de siempre, un byte, sin hacer la cadena)
+                            RocolaOsPgDisco x = new RocolaOsPgDisco { Art = ar, Portada = k > 5 && lim[11] - lim[10] == 1 ? d[lim[10]] == (byte)'1' : RocolaOsPgTexto(d, lim, 5, k).Trim() == "1" };
+                            // (la 55, PB) EL NOMBRE: hace falta aqui para las marcas, pero no se guarda: se queda donde esta en el catalogo (sin nada que recortar,
+                            // los mismos bytes dan la misma cadena; si Trim quito algo, la cadena recortada como antes)
+                            if (nombre.Length == leido.Length) x.NombreEnCatalogo(lim[2], lim[3] - lim[2]); else x.Nombre = nombre;
+                            // EL ID DE SPOTIFY Y EL MBID, igual (ASCII sin nada que recortar y de 255 letras o menos: donde estan; si no, la cadena recortada)
+                            if (k > 3 && lim[7] - lim[6] <= 255 && RocolaOsPgTalCual(d, lim[6], lim[7])) x.IdEnCatalogo(lim[6], lim[7] - lim[6]); else x.IdSpotify = RocolaOsPgTexto(d, lim, 3, k).Trim();
+                            if (k > 4 && lim[9] - lim[8] <= 40 && RocolaOsPgTalCual(d, lim[8], lim[9]))
                             {
-                                Art = ar, Nombre = nombre, IdSpotify = RocolaOsPgTexto(d, lim, 3, k).Trim(), Mbid = RocolaOsPgTexto(d, lim, 4, k).Trim(),
-                                // (la portada: «1» con o sin espacios; el caso de siempre, un byte, sin hacer la cadena)
-                                Portada = k > 5 && lim[11] - lim[10] == 1 ? d[lim[10]] == (byte)'1' : RocolaOsPgTexto(d, lim, 5, k).Trim() == "1",
-                            };
-                            if (!RocolaOsPgMbidValido(x.Mbid)) { x.Mbid = ""; x.Portada = false; }
+                                // (RocolaOsPgMbidValido sobre los bytes: de 1 a 40, hexadecimal y guiones)
+                                bool vale = lim[9] > lim[8];
+                                for (int i = lim[8]; vale && i < lim[9]; i++) { byte c = d[i]; vale = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') || c == '-'; }
+                                if (vale) x.MbidEnCatalogo(lim[8], lim[9] - lim[8]); else { x.Mbid = ""; x.Portada = false; }
+                            }
+                            else
+                            {
+                                x.Mbid = RocolaOsPgTexto(d, lim, 4, k).Trim();
+                                if (!RocolaOsPgMbidValido(x.Mbid)) { x.Mbid = ""; x.Portada = false; }
+                            }
                             // las marcas: las de la columna 7 del archivo y las del nombre (Junta de «» y unas ya en orden y sin repetir es lo mismo)
-                            string col = RocolaOsPgTexto(d, lim, 6, k), aqui = RocolaOsPgExclusiones.MarcasDisco(x.Nombre);
+                            string col = RocolaOsPgTexto(d, lim, 6, k), aqui = RocolaOsPgExclusiones.MarcasDisco(nombre);
                             x.Marcas = col.Length == 0 ? aqui : RocolaOsPgExclusiones.Junta(col, aqui);
-                            x.Clave = x.Mbid.Length > 0 ? x.Mbid : x.IdSpotify.Length > 0 ? "sp-" + x.IdSpotify : "n-" + MotorBusqueda.Normaliza(ar.Nombre) + "|" + MotorBusqueda.Normaliza(x.Nombre);
+                            // (la 55, PB) la clave ya no se hace aqui: al pedirla (Clave), con la misma cuenta
                             ar.Discos.Add(x);
                         }
                     }
@@ -652,6 +749,13 @@ namespace Rocola
                 lock (cerrojo) { if (enDisco.Contains(mbid)) return true; }
                 return RocolaOsPgPaquete.Tiene(mbid);
             }
+            // (8-12-2026, la 55, PB) lo mismo con el mbid en un bufer (el armado de una letra lo pregunta por cada disco sin hacer su cadena: RocolaOsPgDisco.MbidEn)
+            internal static bool ALaMano(ReadOnlySpan<char> mbid)
+            {
+                if (mbid.IsEmpty) return false;
+                lock (cerrojo) { if (enDisco.GetAlternateLookup<ReadOnlySpan<char>>().Contains(mbid)) return true; }
+                return RocolaOsPgPaquete.Tiene(mbid);
+            }
             // (4-12-2026, encargo P de sistema-49) ¿ALGUN disco de esa letra del catalogo tiene su portada a la mano? Sin ninguno la letra no puede ensenar ni un disco del
             // catalogo, y armarla (leer la letra entera, exclusiones, parecidos) era trabajo tirado: asi lo sabe la pared sin leerla (un barrido de los renglones
             // «D» que solo mira la portada y el mbid, sin crear objetos; con la primera que encuentra, para). Se recuerda por (catalogo, letra) mientras
@@ -976,6 +1080,12 @@ namespace Rocola
             {
                 if (string.IsNullOrEmpty(mbid)) return true;
                 lock (cerrojo) { long hasta; return sinPortada.Contains(mbid) || (fallo.TryGetValue(mbid, out hasta) && Environment.TickCount64 < hasta); }
+            }
+            // (la 55, PB) lo mismo con el mbid en un bufer
+            internal static bool NoVale(ReadOnlySpan<char> mbid)
+            {
+                if (mbid.IsEmpty) return true;
+                lock (cerrojo) { long hasta; return sinPortada.GetAlternateLookup<ReadOnlySpan<char>>().Contains(mbid) || (fallo.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(mbid, out hasta) && Environment.TickCount64 < hasta); }
             }
             internal static bool SinPortada(string mbid) { lock (cerrojo) return sinPortada.Contains(mbid); }
             // (27-11-2026) EL RELLENO (RocolaOs.ParedPortadas.cs): bajar una portada a la cache sin que nadie la espere; true si quedo a la mano.
