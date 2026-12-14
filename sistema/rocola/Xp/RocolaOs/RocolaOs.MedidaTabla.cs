@@ -519,11 +519,13 @@ namespace Rocola
             RocolaOsMedidaNueva previa = arreglos;
             RocolaOsFicha ficha = RocolaOsFichas.Valida(ruta);
             RocolaOsMedidaNueva m;
+            bool conForma = RocolaOsCopias.QuiereForma(ruta);   // (la 55, B6) de paso, la forma que esperan las copias repetidas (RocolaOs.FormaMedida.cs)
+            short[] forma;
             if (ficha != null)
             {   // YA TIENE FICHA: una pasada con todo lo suyo (los arreglos de XP de la ficha si no vienen de la medida A)
                 if (previa == null) previa = new RocolaOsMedidaNueva { CanalMudo = ficha.CanalMudo, Invertido = ficha.Invertido, ContinuaL = ficha.ContinuaL, ContinuaR = ficha.ContinuaR };
                 if (ficha.ZumbidoHz >= 0) zumbidoHz = ficha.ZumbidoHz;   // (el suyo, el de la medida nueva, antes que el de XP)
-                m = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, previa, false, cancela, ficha, null);
+                m = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, previa, false, cancela, ficha, null, conForma, out forma);
                 if (m == null) return null;
                 m.CanalMudo = previa.CanalMudo; m.Invertido = previa.Invertido; m.ContinuaL = previa.ContinuaL; m.ContinuaR = previa.ContinuaR;
             }
@@ -535,7 +537,7 @@ namespace Rocola
                 if (mp3) cr.Info = RocolaOsInfoMp3.TomaRecordada(ruta, largo, creada, escrita) ?? RocolaOsInfoMp3.Lee(ruta);
                 RocolaOsFicha provisional = new RocolaOsFicha { Enfasis = cr.Info != null && cr.Info.EsMp3 ? cr.Info.Enfasis : 0 };
                 if (previa == null) RocolaOsOjeada(ruta, provisional, cadena);   // (la ojeada: el mono y el retumbe ya puestos si se ven)
-                m = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, previa, true, cancela, provisional, cr);
+                m = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, previa, true, cancela, provisional, cr, conForma, out forma);
                 if (m == null) return null;
                 ficha = RocolaOsArmaFicha(ruta, largo, creada, escrita, cr, previa ?? m);
                 ficha.Silencios = m.Silencios; ficha.ConSilencios = m.ConSilencios; ficha.ZumbidoHz = m.ZumbidoMedido;
@@ -547,10 +549,11 @@ namespace Rocola
                 if (pideXp || otroZumbido || RocolaOsFichaCambia(ficha, cadena, provisional.Arreglos()))
                 {
                     RocolaOsMedidaNueva con = previa ?? m;
-                    RocolaOsMedidaNueva otra = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, con, false, cancela, ficha, null);
+                    short[] forma2;   // (la de esta pasada: ya con la tapa de su ficha, como la leerian las copias despues)
+                    RocolaOsMedidaNueva otra = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, con, false, cancela, ficha, null, conForma, out forma2);
                     if (otra == null) return null;
                     otra.CanalMudo = con.CanalMudo; otra.Invertido = con.Invertido; otra.ContinuaL = con.ContinuaL; otra.ContinuaR = con.ContinuaR;
-                    m = otra;
+                    m = otra; forma = forma2;
                 }
                 if (!m.Muda) ficha.Plr = (float)(m.TpDb - m.Lufs);
                 fichaNueva = ficha;
@@ -562,6 +565,7 @@ namespace Rocola
             m.HuellaB = huella0; m.ZumbidoHz = zumbidoHz;
             m.Silencios = ficha.Silencios; m.ConSilencios = ficha.ConSilencios; m.ZumbidoMedido = ficha.ZumbidoHz;   // (de lo crudo: los de la ficha)
             m.Unix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (forma != null) RocolaOsCopias.DejaForma(ruta, largo, creada, escrita, forma);   // (la 55, B6: antes de RocolaOsMedidaTabla.Pon, que avisa a las copias)
             return m;
         }
 
@@ -575,11 +579,21 @@ namespace Rocola
         // primera pasada (la revision de los cuadros y el analisis de lo que sale)
         internal static RocolaOsMedidaNueva RocolaOsUnaPasada(string ruta, char cadena, int zumbidoHz, RocolaOsMedidaNueva arreglos, bool crudo, Func<bool> cancela, RocolaOsFicha ficha, RocolaOsMedidaCruda cruda)
         {
+            short[] forma;
+            return RocolaOsUnaPasada(ruta, cadena, zumbidoHz, arreglos, crudo, cancela, ficha, cruda, false, out forma);
+        }
+        // (la 55, B6) 'conForma': ademas, de paso, la forma de las copias repetidas (lo que sale de la apertura, antes de convertirlo a 44,1 kHz:
+        // lo mismo que leeria RocolaOsFormaDe); 'forma' null si no se pidio o no valio (RocolaOsFormaCuenta)
+        internal static RocolaOsMedidaNueva RocolaOsUnaPasada(string ruta, char cadena, int zumbidoHz, RocolaOsMedidaNueva arreglos, bool crudo, Func<bool> cancela, RocolaOsFicha ficha, RocolaOsMedidaCruda cruda, bool conForma, out short[] forma)
+        {
+            forma = null;
             IAudioSource s = RocolaOsAbreParaMedir(ruta, cruda, ficha);
             if (s == null) return null;
             try
             {
                 if (s.WaveFormat.Channels != 2) return null;
+                RocolaOsFormaCuenta fc = null;
+                if (conForma) { fc = new RocolaOsFormaCuenta(s.WaveFormat.SampleRate, s.WaveFormat.Channels); s = new RocolaOsFormaFuente(s, fc); }
                 RocolaOsReceta r = new RocolaOsReceta { Cadena = cadena, Ruta = ruta, Tasa = s.WaveFormat.SampleRate, Midiendo = true, ZumbidoHz = zumbidoHz };
                 if (ficha != null) r.Mp3 = ficha.Arreglos();
                 if (arreglos != null) { r.CanalMudo = arreglos.CanalMudo; r.Invertido = arreglos.Invertido; r.ContinuaL = arreglos.ContinuaL; r.ContinuaR = arreglos.ContinuaR; }
@@ -598,6 +612,7 @@ namespace Rocola
                 med.Cierra(m);
                 m.Tasa = r.Tasa;
                 if (crudo && ent.Crudo != null) { ent.Crudo.Arreglos(m); ent.Crudo.Silencios(m); }
+                if (fc != null) forma = fc.Forma();
                 return m;
             }
             finally { try { s.Dispose(); } catch { } }

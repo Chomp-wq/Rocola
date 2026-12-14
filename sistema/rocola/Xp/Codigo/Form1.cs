@@ -1686,7 +1686,7 @@ namespace Rocola
             // Sin miniatura que valga, o (con "Caratulas en JPEG") aun sin su JPEG: el calentador la hace.
             if (MiniaturaPorRehacer(identidad)) return true;
 #if ROCOLA_GPU
-            if (gpuEnabled && caratulasLod && !PreviewStore().Contains(identidad)) return true;
+            if (gpuEnabled && caratulasLod && !PreviewStore().Contains(identidad) && RocolaOsPreviaCabe()) return true;   // ROCOLA OS g1202: (XP) if (gpuEnabled && caratulasLod && !PreviewStore().Contains(identidad)) return true; — una previa de 32 px que falta solo cuenta si cabe en el almacen sin expulsar otra (1 024 con 2 nucleos): lleno, el calentador acaba en vez de rehacerlas sin fin; la que falta se hace al verse, como siempre (la 55: RocolaOs/RocolaOs.PreviasCalentador.cs)
 #endif
             return false;
         }
@@ -1721,7 +1721,7 @@ namespace Rocola
                     try
                     {
                         string identidad = ThumbCachePath(ruta);
-                        if (FaltaMiniatura(identidad))
+                        if (FaltaMiniatura(identidad) && RocolaOsCabeEnCenso(identidad, pendientes.Count))   // ROCOLA OS g1203: (XP) if (FaltaMiniatura(identidad)) — el censo apunta previas solo hasta llenar el sitio libre del almacen; las miniaturas del disco que faltan, siempre (la 55: RocolaOs/RocolaOs.PreviasCalentador.cs)
                         { MiniaturaPendiente p = new MiniaturaPendiente(); p.Disco = a0; p.Ruta = ruta; p.Identidad = identidad; pendientes.Add(p); }
                     }
                     catch { }

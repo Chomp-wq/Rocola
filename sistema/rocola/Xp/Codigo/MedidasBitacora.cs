@@ -41,7 +41,7 @@ namespace Rocola
         // Cuando la cancion ya suena.
         private void ApuntaCancion(int abiertaMs)
         {
-            if (!diagOn) return;
+            RocolaOsCancionAbierta(abiertaMs); if (!diagOn) return;   // ROCOLA OS g1208: (XP) if (!diagOn) return; — (la 55, B18) y cada cancion que arranca deja en la bitacora de Rocola OS lo que tardo en abrirse y si se leyo por adelantado (RocolaOs.AdelantaCursor.cs)
             Diag("cancion: abierta en " + abiertaMs + " ms, sonando en " + Desde(bitacoraCancion) + " ms (en memoria hasta ahora: "
                  + EnMemoriaDelAdelanto + " de la lectura por adelantado, " + EnMemoriaLeidas + " leidas al abrir)" + DiagReservaTexto());
         }
@@ -314,10 +314,10 @@ namespace Rocola
         // El tope y el pegado de siempre (UTF-8 sin marca). Si el archivo esta ocupado, se reintenta durante un segundo.
         private static void Pega(string ruta, long tope, string texto)
         {
-            if (tope > 0) { try { FileInfo fi = new FileInfo(ruta); if (fi.Exists && fi.Length > tope) fi.Delete(); } catch { } }
+            if (tope > 0) { try { FileInfo fi = new FileInfo(ruta); if (fi.Exists && fi.Length > tope) RocolaOsBitacoraDias.Llena(fi); } catch { } }   // ROCOLA OS g1205: (XP) if (tope > 0) { try { FileInfo fi = new FileInfo(ruta); if (fi.Exists && fi.Length > tope) fi.Delete(); } catch { } } — (la 55, B2) la parte llena ya no se borra: se guarda con su fecha en el espacio de Rocola OS (30 dias), o como .1 junto a la bitacora; sin Rocola OS o con lo aprendido apretado se borra como en XP (RocolaOs.BitacoraDias.cs)
             for (int intento = 0; ; intento++)
             {
-                try { File.AppendAllText(ruta, texto); return; }
+                try { RocolaOsBitacoraFirme.Pega(ruta, texto); return; }   // ROCOLA OS g1204: (XP) try { File.AppendAllText(ruta, texto); return; } — (la 55, B1) lo mismo, pero mandado al disco como mucho cada 5 s y al momento lo importante (los errores, los FALLO), y la primera vez de la sesion se quitan los ceros que dejo un apagon (RocolaOs/RocolaOs.BitacoraFirme.cs)
                 catch (DirectoryNotFoundException) { return; }
                 catch (PathTooLongException) { return; }
                 catch (IOException) { if (intento >= 20) return; Thread.Sleep(50); }

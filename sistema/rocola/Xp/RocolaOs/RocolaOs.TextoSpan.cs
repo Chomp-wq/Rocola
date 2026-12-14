@@ -20,17 +20,30 @@ namespace Rocola
         // sin terminador cuenta). Con la regla de Form1.LeeLineasSeguro: si el archivo no existe, no se pudo abrir o quedo vacio, el .bak.
         // Devuelve false si no hubo ningun renglon en ninguno de los dos (como LeeLineasSeguro devolviendo null). Un fallo de lectura a
         // media tabla corta la lectura ahi (lo leido hasta entonces ya se entrego: las tablas solo anaden renglones).
-        internal static bool LeeRenglones(string ruta, RocolaOsRenglonTexto alRenglon)
+        internal static bool LeeRenglones(string ruta, RocolaOsRenglonTexto alRenglon) { bool entero, delBak; return LeeRenglones(ruta, alRenglon, out entero, out delBak); }
+        // (14-12-2026, la 55, B17) lo mismo, y ademas 'entero': se leyo hasta el final sin un fallo de lectura; 'delBak': los renglones salieron del .bak
+        // (la copia rapida de las copias solo se hace de una lectura entera del archivo bueno: RocolaOs.CopiasRapida.cs)
+        internal static bool LeeRenglones(string ruta, RocolaOsRenglonTexto alRenglon, out bool entero, out bool delBak)
         {
-            if (LeeUno(ruta, alRenglon)) return true;
-            return LeeUno(ruta + ".bak", alRenglon);
+            delBak = false;
+            if (LeeUno(ruta, alRenglon, 0, out entero)) return true;
+            delBak = true;
+            return LeeUno(ruta + ".bak", alRenglon, 0, out entero);
         }
-        private static bool LeeUno(string ruta, RocolaOsRenglonTexto alRenglon)
+        // (la 55, B17) LO QUE SIGUE A UN PUNTO: desde el byte 'desde' (el principio de un renglon) hasta el final, sin el .bak: los renglones que la tabla
+        // anadio despues de su copia rapida
+        internal static bool LeeRenglonesDesde(string ruta, long desde, RocolaOsRenglonTexto alRenglon, out bool entero) { return LeeUno(ruta, alRenglon, desde, out entero); }
+        private static bool LeeUno(string ruta, RocolaOsRenglonTexto alRenglon, long desde, out bool entero)
         {
-            bool hubo = false;
+            bool hubo = false, cortado = false;
+            entero = false;
             FileStream fs = null;
-            try { if (File.Exists(ruta)) fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536); }
-            catch (Exception) { fs = null; }   // (como LeeLineasSeguro: no se pudo abrir, se prueba el .bak)
+            try
+            {
+                if (File.Exists(ruta)) fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536);
+                if (fs != null && desde > 0) fs.Seek(desde, SeekOrigin.Begin);
+            }
+            catch (Exception) { if (fs != null) fs.Dispose(); fs = null; }   // (como LeeLineasSeguro: no se pudo abrir, se prueba el .bak)
             if (fs == null) return false;
             using (fs)
             using (StreamReader sr = new StreamReader(fs, Encoding.UTF8, true, 65536))
@@ -62,11 +75,12 @@ namespace Rocola
                         if (ini > 0) { Array.Copy(b, ini, b, 0, n - ini); n -= ini; ini = 0; }
                         else if (n == b.Length) Array.Resize(ref b, b.Length * 2);
                         int k;
-                        try { k = sr.Read(b, n, b.Length - n); } catch (IOException) { k = 0; }   // (un fallo de lectura corta aqui: lo leido ya se entrego)
+                        try { k = sr.Read(b, n, b.Length - n); } catch (IOException) { k = 0; cortado = true; }   // (un fallo de lectura corta aqui: lo leido ya se entrego)
                         if (k <= 0) fin = true; else n += k;
                     }
                 }
             }
+            entero = !cortado;
             return hubo;
         }
 

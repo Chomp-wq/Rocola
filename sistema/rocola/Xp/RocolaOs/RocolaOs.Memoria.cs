@@ -84,19 +84,32 @@ namespace Rocola
         private static int sinMallinfo;   // 1: la glibc no la tiene (no se vuelve a probar)
         private static long pausaMaxTicks, ultimoIndiceGc = -1;
         private static readonly object cerrojoPausa = new object();
+        // (la 55, B3) la mayor de la noche para el diario del telefono: la que el diario se lleva (TomaPausaNocheTicks) y vuelve a empezar. Cada
+        // limpieza cuenta una sola vez (por su numero, en cada clase): la misma vista en dos fotos no se cuenta otra vez en la noche siguiente
+        private static long pausaNocheTicks = -1;
+        private static readonly long[] indiceNoche = new long[3];
+        private static readonly GCKind[] ClasesGc = { GCKind.Ephemeral, GCKind.FullBlocking, GCKind.Background };
 
         // la mayor pausa de la limpieza de .NET que se alcanzo a ver (la ultima de cada clase, en cada foto: no las ve todas)
         private static void MiraPausas()
         {
-            foreach (GCKind k in new GCKind[] { GCKind.Ephemeral, GCKind.FullBlocking, GCKind.Background })
+            for (int j = 0; j < ClasesGc.Length; j++)
             {
-                GCMemoryInfo gi = GC.GetGCMemoryInfo(k);
+                GCMemoryInfo gi = GC.GetGCMemoryInfo(ClasesGc[j]);
                 if (gi.Index == 0) continue;
                 long m = 0;
                 foreach (TimeSpan p in gi.PauseDurations) if (p.Ticks > m) m = p.Ticks;
-                lock (cerrojoPausa) { if (m > pausaMaxTicks) pausaMaxTicks = m; if (gi.Index > ultimoIndiceGc) ultimoIndiceGc = gi.Index; }
+                lock (cerrojoPausa)
+                {
+                    if (m > pausaMaxTicks) pausaMaxTicks = m; if (gi.Index > ultimoIndiceGc) ultimoIndiceGc = gi.Index;
+                    if (gi.Index > indiceNoche[j]) { indiceNoche[j] = gi.Index; if (m > pausaNocheTicks) pausaNocheTicks = m; }
+                }
             }
         }
+        // (la 55, B3) la mayor pausa vista desde la vez anterior (en ticks), o -1 si desde entonces no se vio ninguna limpieza nueva
+        internal static long TomaPausaNocheTicks() { lock (cerrojoPausa) { long r = pausaNocheTicks; pausaNocheTicks = -1; return r; } }
+        // (la 55, B3) la ultima foto (la memoria de trabajo, RssKb, para el diario de la noche); null antes de la primera
+        internal static Foto Ultima { get { return ultima; } }
 
         internal static Foto Toma(bool conC)
         {

@@ -8,7 +8,7 @@
 # (ROCOLA_TRAZA_VENTANAS: «tecla 43 a ...», «tecla 28 rep a ...») y la bitacora de Rocola OS.
 #   bash prueba.sh PROGRAMA [escenas...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   escenas (de fabrica todas): verdepulsa verde moneda flecha rojo dropped placa bitacora
+#   escenas (de fabrica todas): verdepulsa verde moneda monedarep flecha rojo dropped placa bitacora soloswitch
 #   W: la carpeta de trabajo (/root/rocola-trabajo/obra49-T/teclas; se rehace); DATOS0 (/root/rocola-trabajo/port/ventanas/datos0: la musica y
 #   rocola_teclas.txt de los datos de partida; se copia, nunca se toca)
 # «verdepulsa» tambien vale con el programa de ANTES de este cambio (usa ROCOLA_PULSA, que el de antes entiende): ahi FALLA (el verde mantenido
@@ -19,7 +19,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-verdepulsa verde moneda flecha rojo dropped placa bitacora soloswitch}"
+partes="${*:-verdepulsa verde moneda monedarep flecha rojo dropped placa bitacora soloswitch}"
 W=${W:-/root/rocola-trabajo/obra49-T/teclas}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -96,6 +96,19 @@ if [[ " $partes " == *" moneda "* ]]; then
   si "moneda: los cinco pulsos de 20 ms dicen que duraron entre 15 y 30 ms (la hora del nucleo de cada evento)" bash -c "n=0; for d in \$(grep -o 'moneda: pulso de [0-9]* ms; ACREDITO' $o/datos/rocola_os_bitacora.txt | tail -5 | grep -o '[0-9]* ms' | cut -d' ' -f1); do [ \$d -ge 15 ] && [ \$d -le 30 ] && n=\$((n+1)); done; [ \$n = 5 ]"
 fi
 
+# ---------------------------------------------------------------- (14-12-2026, la 55, LAS MONEDAS) la moneda que llega como repeticion del nucleo
+if [[ " $partes " == *" monedarep "* ]]; then
+  echo "== monedarep: el nucleo no vio el soltar de una moneda y la siguiente le llega como repeticion (valor 2)"
+  # 8 una moneda cuyo soltar la placa no manda (el estado sigue abajo: el nucleo la cree apretada); 11 la moneda siguiente: atkbd manda un
+  # solo valor 2 (latido de 20 ms = un evento); 11.06 su soltar si llega. Antes: 4 creditos (la segunda se tomaba por latido); ahora 8
+  corre monedarep "8 down 46
+11 latido 46 20
+11.06 up 46" - 15 "13:a"; o=$W/monedarep
+  si "monedarep: las dos monedas acreditan: 8 creditos (antes la segunda se perdia)" test "$(val $o/est-a.txt creditos)" = 8
+  si "monedarep: la traza ve las 2 monedas como pulsaciones nuevas y ninguna repetida" bash -c "[ '$(veces $o/traza.txt 43)' = 2 ] && [ '$(reps $o/traza.txt 43)' = 0 ]"
+  si "monedarep: la bitacora dice que llego como repeticion del nucleo y trae un renglon por pulso (2 «ACREDITO +4»)" bash -c "b=\$(cat $o/datos/rocola_os_bitacora.txt); echo \"\$b\" | grep -q 'llego como repeticion del nucleo' && [ \$(echo \"\$b\" | grep -c '\[teclas\] moneda: .*ACREDITO +4') = 2 ]"
+fi
+
 # ---------------------------------------------------------------- la flecha y el rojo mantenidos (con el latido del nucleo)
 if [[ " $partes " == *" flecha "* ]]; then
   echo "== flecha: ABAJO mantenida 1,5 s en la pared"
@@ -156,11 +169,13 @@ if [[ " $partes " == *" bitacora "* ]]; then
   corre bitacora "8 kmsg usb 1-2: reset low-speed USB device number 4 using ohci-pci
 8.1 kmsg EXT4-fs (sda1): mounted filesystem without journal
 8.2 kmsg usb 1-2: input irq status -71
+8.25 kmsg atkbd serio0: Spurious ACK on isa0060/serio0. Some program might be trying to access hardware directly.
 8.3 tap 46 50" - 14 "12:a"; o=$W/bitacora
   si "bitacora: un renglon al arrancar con las placas (nombre e id, EVIOCGNAME y EVIOCGID)" bash -c "grep -q '\[teclas\] al arrancar: 2 aparato(s) de entrada: .*event0 «Placa de botones de prueba» (bus 0x0003 1a86:e026 v0110)' $o/datos/rocola_os_bitacora.txt"
   si "bitacora: cada placa que aparece, con su modelo y la repeticion del nucleo" bash -c "grep -q '\[teclas\] aparece .*event1 «Teclado de prueba» (bus 0x0003 046d:c31c v0110), repeticion del nucleo' $o/datos/rocola_os_bitacora.txt"
   si "bitacora: el renglon del nucleo sobre el reinicio del USB" bash -c "grep -q '\[teclas\] nucleo \[.*\]: usb 1-2: reset low-speed USB device number 4' $o/datos/rocola_os_bitacora.txt"
   si "bitacora: «input irq status -71» del nucleo" bash -c "grep -q '\[teclas\] nucleo \[.*\]: usb 1-2: input irq status -71' $o/datos/rocola_os_bitacora.txt"
+  si "bitacora: (la 55) la queja del PS/2 (atkbd) del nucleo" bash -c "grep -q '\[teclas\] nucleo \[.*\]: atkbd serio0: Spurious ACK' $o/datos/rocola_os_bitacora.txt"
   si "bitacora: lo que no es de USB, HID ni input (EXT4) no entra" bash -c "! grep -q 'EXT4' $o/datos/rocola_os_bitacora.txt"
   si "bitacora: el pulso de moneda con su duracion y que acredito" bash -c "grep -q '\[teclas\] moneda: pulso de [0-9]* ms\( (el soltar no llego[^)]*)\)\?; ACREDITO +4' $o/datos/rocola_os_bitacora.txt"
   si "bitacora: los botones normales no se apuntan uno por uno (ni una linea de la tecla del verde ni de las flechas)" bash -c "! grep -qiE '\[teclas\] .*(poner|verde|flecha)' $o/datos/rocola_os_bitacora.txt"

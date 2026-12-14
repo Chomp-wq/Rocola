@@ -252,13 +252,17 @@ namespace Rocola
             internal char Tipo = 'c';          // c: medida, suelta y cabia; b: medida pero el techo la dejo mas baja; d: el disco en racha; e: estimada
             internal double MasBajaDb;          // (b) cuanto mas baja la dejo el techo
             internal long Tick;
+            internal long Numero;               // (la 55, B3) el orden en que se anoto (1, 2, 3...): el diario de la noche solo cuenta las nuevas
         }
         internal const int SalidasGuardadas = 30;
         private static readonly LinkedList<SalidaDeCancion> salidas = new LinkedList<SalidaDeCancion>();
+        private static long anotadas;
+        // (la 55, B3) cuantas se han anotado desde que abrio el programa (el diario de la noche lo mira cada segundo sin copiar la lista)
+        internal static long Anotadas { get { return Interlocked.Read(ref anotadas); } }
         internal static void AnotaSalidaDeCancion(SalidaDeCancion d)
         {
             d.Tick = Environment.TickCount64;
-            lock (salidas) { salidas.AddLast(d); while (salidas.Count > SalidasGuardadas) salidas.RemoveFirst(); }
+            lock (salidas) { d.Numero = Interlocked.Increment(ref anotadas); salidas.AddLast(d); while (salidas.Count > SalidasGuardadas) salidas.RemoveFirst(); }
             RocolaOs.Apunta(NombreFuncion, "salida de «" + d.Nombre + "»: " + d.Lufs.ToString("0.00", CultureInfo.InvariantCulture) + " LUFS (objetivo "
                 + d.T.ToString("0", CultureInfo.InvariantCulture) + ", ganancia " + d.GananciaDb.ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + " dB, "
                 + (d.Tipo == 'c' ? "medida y cabia" : d.Tipo == 'b' ? "el techo la dejo " + d.MasBajaDb.ToString("0.0", CultureInfo.InvariantCulture) + " dB mas baja" : d.Tipo == 'd' ? "la del disco" : "estimada") + ")");

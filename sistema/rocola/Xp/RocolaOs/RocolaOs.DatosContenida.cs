@@ -54,8 +54,20 @@ namespace Rocola
             }
             catch { return true; }   // (si no se pudo mirar, como XP: BackupToCapturado lanza si falta el sitio y deja los anteriores)
         }
-        // cuantas copias se guardan: una con lo grande contenido en esa carpeta, tres como XP
-        private static int RocolaOsRespaldoCuantos(string raiz) { return DatosGrandes.ContieneA(raiz) ? 1 : 3; }
+        // cuantas copias se guardan: una con lo grande contenido en esa carpeta, tres como XP. (La 55, B10) En el espacio de Rocola OS y con
+        // sitio, las tres mas nuevas Y la mas nueva de cada uno de los ultimos 7 dias con respaldo: las poda aqui RocolaOsRespaldoDias.Poda
+        // (RocolaOs.RespaldoDias.cs) y PruneBackups, detras, ya no quita ninguna.
+        private static int RocolaOsRespaldoCuantos(string raiz)
+        {
+            if (DatosGrandes.ContieneA(raiz)) return 1;
+            long libre;
+            if (RocolaOs.Activo && RocolaOsBitacoraDias.EnEspacioPropio(raiz, out libre) && libre >= DatosGrandes.ReservaBytes)
+            {
+                RocolaOsRespaldoDias.Poda(raiz);
+                return int.MaxValue;
+            }
+            return 3;
+        }
         // los «.rocola_backup_pending_*» que un corte dejo a medias (de mas de 5 minutos: una copia en marcha tiene el cerrojo y es de ahora)
         private static void BarreTemporalesDeRespaldo(string raiz)
         {

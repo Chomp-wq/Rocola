@@ -19,6 +19,8 @@
 //  6. UN TOPE DE 20 s: una tecla que el nucleo da apretada mas de 20 s deja de repetirse y se apunta («¿boton trabado?»); la siguiente
 //     pulsacion de verdad la arregla.
 //  7. Cada pulso de MONEDA con su duracion (la hora de los eventos del nucleo) y si se acredito: PulsoMoneda.
+//  8. (14-12-2026, la 55, LAS MONEDAS) LA MONEDA QUE LLEGA COMO REPETICION: si el nucleo no vio el soltar de una moneda (la placa PS/2 no
+//     lo mando o se perdio), la sigue creyendo abajo y el pulso de la moneda siguiente le llega como repeticion (valor 2). Ver Latido.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -33,12 +35,16 @@ namespace Rocola
         internal int Antes = -1, Despues = -1;
         internal string Motivo;       // por que no se acredito (lo pone la pantalla)
         internal bool Corregido;      // el soltar lo entrego la conciliacion o la repeticion, no el aparato
+        internal int Latidos;         // (la 55) cuantas repeticiones del nucleo llegaron con la moneda abajo (un monedero no las manda: suelta antes)
+        internal string Respaldo;     // (la 55) la rocola no la sumo y la sumo el respaldo (Form1.RocolaOsMonedaDeRespaldo): por que no la sumo
         internal string Linea()
         {
             string dur = DuroMs >= 0 ? "pulso de " + DuroMs.ToString("0", CultureInfo.InvariantCulture) + " ms" : "pulso de duracion desconocida";
             if (Corregido) dur += " (el soltar no llego: lo entrego el programa)";
+            if (Latidos > 0) dur += "; con " + Latidos.ToString(CultureInfo.InvariantCulture) + " repeticion(es) del nucleo mientras estaba abajo";
             if (Antes < 0 || Despues < 0) return "moneda: " + dur + "; sin dato de creditos";
-            if (Despues > Antes) return "moneda: " + dur + "; ACREDITO +" + (Despues - Antes).ToString(CultureInfo.InvariantCulture) + " (creditos " + Antes.ToString(CultureInfo.InvariantCulture) + " -> " + Despues.ToString(CultureInfo.InvariantCulture) + ")";
+            if (Despues > Antes) return "moneda: " + dur + "; ACREDITO +" + (Despues - Antes).ToString(CultureInfo.InvariantCulture) + " (creditos " + Antes.ToString(CultureInfo.InvariantCulture) + " -> " + Despues.ToString(CultureInfo.InvariantCulture) + ")"
+                + (string.IsNullOrEmpty(Respaldo) ? "" : "; LA SUMO EL RESPALDO, la rocola no la habia sumado: " + Respaldo);
             return "moneda: " + dur + "; NO se acredito (creditos " + Antes.ToString(CultureInfo.InvariantCulture) + " -> " + Despues.ToString(CultureInfo.InvariantCulture) + ")" + (string.IsNullOrEmpty(Motivo) ? "" : ": " + Motivo);
         }
     }
@@ -46,6 +52,7 @@ namespace Rocola
     internal sealed class TeclasMotor
     {
         internal const int RetrasoMs = 500, RepeticionMs = 33, ConciliaMs = 100, TopeMs = 20000, SoltarMinimoMs = 250;
+        internal const int MonedaViejaMs = 1500, MonedaCalladaMs = 600;   // (la 55) la moneda que llega como repeticion: ver Latido
 
         // ---- lo que se le enchufa ----
         // (tecla, abajo, repetida, pulso): repetida = null deja que la pantalla la deduzca de su tabla (solo ROCOLA_PULSA)
@@ -62,6 +69,7 @@ namespace Rocola
         {
             internal AparatoTeclas Ap; internal int Codigo, Vk; internal long DownUs; internal double DownMs;
             internal PulsoMoneda Pulso; internal int Discrepa;
+            internal long LatidoUs;   // (la 55) la hora del nucleo del ultimo latido de esta tecla (al apretarla: la del apretar)
         }
         private readonly List<Apretada> apretadas = new List<Apretada>();   // las teclas que los aparatos dieron por apretadas y aun no sueltas
         private Apretada rep;                                                // la que se esta repitiendo (null: ninguna)
@@ -75,11 +83,46 @@ namespace Rocola
         private static bool Modificador(int vk) { return vk == 0x10 || vk == 0x11 || vk == 0x12 || vk == 0x14; }
 
         // ---------------------------------------------------------------- los eventos
-        // el latido del nucleo: un evento de valor 2 (la repeticion del propio nucleo)
-        internal void Latido(AparatoTeclas a, int codigo)
+        // el latido del nucleo: un evento de valor 2 (la repeticion del propio nucleo). us: la hora que el nucleo le puso (0: no se sabe).
+        // (14-12-2026, la 55, LAS MONEDAS) LA MONEDA QUE LLEGA COMO REPETICION. Si el nucleo no vio el soltar de una moneda (la placa PS/2 no
+        // lo mando o se perdio por el camino), la sigue creyendo abajo; el apretar de la moneda siguiente atkbd lo manda como valor 2 (un
+        // apretar de una tecla que ya tiene abajo) y la rocola lo tomaba por latido: la moneda se perdia sin renglon en la bitacora, y la
+        // conciliacion no lo arregla (EVIOCGKEY tambien la da abajo). Un monedero suelta en unos 100 ms y no repite; la repeticion de una tecla
+        // de verdad mantenida empieza a los RetrasoRep ms (el teclado PS/2 deja hasta 1 s) y sigue cada PeriodoRep ms (hasta 0,5 s). Por eso un
+        // latido de una MONEDA que la rocola tiene apretada desde hace MonedaViejaMs o mas y que llega tras MonedaCalladaMs o mas sin latidos
+        // de esa tecla es un PULSO NUEVO: se entrega el soltar que falto (el renglon de la moneda anterior) y el apretar de la nueva. Con la hora
+        // del NUCLEO de cada evento: un lector atrasado lee de golpe varios segundos y con la hora de ahora una moneda mantenida pareceria
+        // callada. Una moneda que cae antes de MonedaViejaMs se sigue perdiendo, pero su renglon lo dice: un pulso largo «con N repeticiones».
+        internal void Latido(AparatoTeclas a, int codigo, long us = 0)
         {
             int vk = Botones.CodigoWindows(codigo);
-            if (vk > 0) { latidoVk = vk; latidoMs = Ahora(); }
+            if (vk <= 0) return;
+            double ahora = Ahora();
+            Apretada p = Busca(a, codigo);
+            if (p != null && p.Pulso != null && us > 0 && p.DownUs > 0)
+            {
+                long vieja = 1000L * Math.Max(MonedaViejaMs, a != null ? 2 * a.RetrasoRep : 0);
+                long callada = 1000L * Math.Max(MonedaCalladaMs, a != null ? 3 * a.PeriodoRep : 0);
+                if (us - p.DownUs >= vieja && us - p.LatidoUs >= callada)
+                {
+                    apretadas.Remove(p);
+                    if (rep == p) rep = null;
+                    p.Pulso.Corregido = true;   // (su soltar nunca llego: no se sabe cuanto duro)
+                    Apunta("perdido", "moneda (tecla " + vk.ToString(CultureInfo.InvariantCulture) + ", Linux " + codigo.ToString(CultureInfo.InvariantCulture) + ", " + (a != null ? a.Ruta : "prueba")
+                        + ") llego como repeticion del nucleo, que la creia apretada desde hacia " + ((us - p.DownUs) / 1000).ToString(CultureInfo.InvariantCulture)
+                        + " ms sin haber visto su soltar (la placa no lo mando o se perdio): cuenta como moneda nueva");
+                    Entrega((Tecla)vk, false, null, p.Pulso);
+                    Apretada n = new Apretada(); n.Ap = a; n.Codigo = codigo; n.Vk = vk; n.DownUs = us; n.LatidoUs = us; n.DownMs = ahora;
+                    n.Pulso = new PulsoMoneda();
+                    apretadas.Add(n);
+                    Entrega((Tecla)vk, true, false, n.Pulso);
+                    if (!Modificador(vk)) rep = null;   // (como en Baja: la ultima apretada manda y la moneda no se repite)
+                    return;
+                }
+                p.Pulso.Latidos++;
+            }
+            if (p != null && us > 0) p.LatidoUs = us;
+            latidoVk = vk; latidoMs = ahora;
         }
 
         internal void Tecla(AparatoTeclas a, int codigo, bool abajo, long us)
@@ -109,7 +152,7 @@ namespace Rocola
                 if (ya.Pulso != null) { ya.Pulso.Corregido = true; ya.Pulso.DuroMs = ahora - ya.DownMs; }
                 Entrega((Tecla)vk, false, null, ya.Pulso);
             }
-            Apretada p = new Apretada(); p.Ap = a; p.Codigo = codigo; p.Vk = vk; p.DownUs = us; p.DownMs = ahora;
+            Apretada p = new Apretada(); p.Ap = a; p.Codigo = codigo; p.Vk = vk; p.DownUs = us; p.LatidoUs = us; p.DownMs = ahora;
             if (EsMoneda(vk)) p.Pulso = new PulsoMoneda();
             apretadas.Add(p);
             Entrega((Tecla)vk, true, false, p.Pulso);

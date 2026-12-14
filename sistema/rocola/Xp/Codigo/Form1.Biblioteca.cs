@@ -2469,7 +2469,7 @@ namespace Rocola
 #else
                 songList.StartSlide(arranque > songList.PageStart ? 1 : -1);
 #endif
-            songList.PageStart = arranque; songList.Sel = songSel; songList.Accent = bgAccent;
+            songList.PageStart = arranque; songList.Sel = songSel; songList.Accent = bgAccent; RocolaOsCursorEnCancion();   // ROCOLA OS g1207: (XP) songList.PageStart = arranque; songList.Sel = songSel; songList.Accent = bgAccent; — (la 55, B18) con la rocola callada, la cancion en la que se queda el cursor se lee de antemano (RocolaOs.AdelantaCursor.cs)
             songList.Invalidate();
             if (songPager != null)
             {

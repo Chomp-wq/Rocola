@@ -57,6 +57,7 @@ namespace Rocola
         private static string[] videoPendiente;
         internal static void DespuesDelInicio()
         {
+            RocolaOsOrdenes.CorrePendiente();   // (las ordenes de RocolaOs/ que necesitan hilos: RocolaOsOrdenes.ConHilos)
             string[] a = videoPendiente;
             if (a == null) return;
             if (a[1] == "--prueba-lector") { string[] r = new string[a.Length - 2]; Array.Copy(a, 2, r, 0, r.Length); Environment.Exit(PruebasSonido.Lector(r)); }
