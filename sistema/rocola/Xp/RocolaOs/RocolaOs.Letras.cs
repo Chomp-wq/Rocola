@@ -33,7 +33,7 @@ namespace Rocola
         internal const string Archivo = "rocola_letras_mp3.txt";
         internal const int PalabrasDeFrase = 4;         // desde cuantas palabras escritas se busca por la letra
         internal const int PalabrasQueCuentan = 3;      // y cuantas de ellas no vacias, como minimo, para la letra de tus MP3
-        internal const int PausaMs = 20;                // entre archivo y archivo
+        internal const int PausaMs = 20, TandaPausa = 4;                // entre archivo y archivo (cada TandaPausa archivos, TandaPausa veces la pausa)
         private sealed class Entrada { internal long Tam, Fecha; internal string[] Palabras; }
         private static readonly Dictionary<string, Entrada> porRuta = new Dictionary<string, Entrada>(StringComparer.Ordinal);   // (solo su hilo)
         private static Dictionary<string, string[]> indice;      // palabra -> rutas (publicado entero; null = aun nada)
@@ -209,7 +209,7 @@ namespace Rocola
         private static int Pasa(List<string> rutas)
         {
             StringBuilder nuevas = new StringBuilder();
-            int vistas = 0, conLetra = 0;
+            int vistas = 0, conLetra = 0, sinPausa = 0;
             foreach (string r in rutas)
             {
                 if (parar) break;
@@ -226,7 +226,7 @@ namespace Rocola
                 Renglon(nuevas, r, x);
                 vistas++; if (x.Palabras != null) conLetra++;
                 if (nuevas.Length > 64 * 1024) Escribe(nuevas);
-                if (!SinPausa) Thread.Sleep(PausaMs);
+                if (!SinPausa && ++sinPausa >= TandaPausa) { sinPausa = 0; Thread.Sleep(PausaMs * TandaPausa); }   // (la 55, DW) la misma pausa total por archivo, cada 4 y no uno a uno
             }
             Escribe(nuevas);
             Interlocked.Add(ref Mirados, vistas); Interlocked.Add(ref ConLetra, conLetra);

@@ -55,7 +55,7 @@ namespace Rocola
         internal const string Nombre = "copias", Archivo = "rocola_copias.txt", Cabecera = "ROCOLA-COPIAS v1";
         internal const double DuracionTolSeg = 0.5, RForma = 0.95, EspectroTolDb = 1.5, TramoSeg = 0.5;
         internal const float CorteMejorHz = 1000f, CortePeorHz = 500f;
-        internal const int PausaMs = 5, PausaFormaMs = 30;
+        internal const int PausaMs = 5, PausaFormaMs = 30, TandaPausa = 8;
         // LA FICHA DE CALIDAD (la pone el agente de la ficha, g510-g519: RocolaOsFichas.Valida -> danos, falsa, corte, huecos). null: lo que hay.
         internal static Func<string, RocolaOsCopiaFicha> Ficha;
         internal static bool Va { get { return RocolaOs.Encendida(Nombre) && RocolaOsCadenasNuevas.Suena; } }
@@ -171,6 +171,7 @@ namespace Rocola
                     if (completa)
                     {
                         // 1) LOS NOMBRES de cada archivo (una vez, y otra si cambia su sello)
+                        int sinPausa = 0;
                         foreach (Pista p in l)
                         {
                             if (parar) return;
@@ -179,7 +180,7 @@ namespace Rocola
                             if (recs.TryGetValue(p.Ruta, out r) && r.Largo == lg && r.Creada == cr && r.Escrita == es) continue;
                             r = Lee(p, lg, cr, es);
                             recs[p.Ruta] = r; Escribe(r);
-                            Thread.Sleep(PausaMs);
+                            if (++sinPausa >= TandaPausa) { sinPausa = 0; Thread.Sleep(PausaMs * TandaPausa); }   // (la 55, DW) la misma pausa total por archivo, pero cada 8 y no uno a uno: 8 veces menos despertares
                         }
                         // 2) LOS GRUPOS DE NOMBRE (y de ISRC)
                         grupos = Grupos(l); archivos = l.Count;

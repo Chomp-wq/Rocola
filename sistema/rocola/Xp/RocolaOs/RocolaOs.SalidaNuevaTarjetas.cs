@@ -120,7 +120,7 @@ namespace Rocola
         {
             while (!parar)
             {
-                for (int i = 0; i < 20 && !parar; i++) Thread.Sleep(100);
+                pararSenal.Wait(2000);   // (la 55, DW) antes 20 esperas de 100 ms (10 despertares por segundo): ahora una de 2 s que Para corta al momento
                 if (parar) break;
                 try
                 {
