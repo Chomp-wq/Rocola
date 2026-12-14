@@ -190,6 +190,10 @@ namespace Rocola
 
         // ================================================================== «CARGANDO DE SPOTIFY…»
         private readonly RocolaOsSpotifyCargando rocolaOsCargando = new RocolaOsSpotifyCargando();
+        // (la 55, MR) «PREPARANDO CANCIÓN…»: el mismo anillo con otro texto mientras se prepara (la medida rapida: RocolaOs.MedidaRapida.cs) la que se acaba de
+        // poner con la rocola callada, con las MISMAS reglas (sale si pasa de 0,7 s, 1 s como minimo, se va al empezar a sonar: al armarse su cadena)
+        private readonly RocolaOsSpotifyCargando rocolaOsPreparando = new RocolaOsSpotifyCargando();
+        private bool rocolaOsPreparandoVio;
         private object rocolaOsCargandoItem; private string rocolaOsCargandoUri; private int rocolaOsCargandoCuadro = -2; private bool rocolaOsCargandoVio;
         private Timer rocolaOsCargandoReloj; private int rocolaOsCargandoOcioso; private readonly object rocolaOsCargandoCj = new object();
         // lo pide quien sabe que va a sonar una de Spotify (la fuente al abrirse, el latido): arma el reloj de 125 ms si no corre (hilo cualquiera)
@@ -224,22 +228,33 @@ namespace Rocola
             bool sono = propia && RocolaOsSpotifySono.Sono(uri);
             long ahora = RocolaOsSpDisp.Ahora();
             bool v = rocolaOsCargando.Actualiza(ahora, np, propia, sono);
+            // (la 55, MR) «Preparando canción…»: la que suena es la que se prepara (o se preparo) y aun no se arma
+            bool prep = !propia && np != null && !np.IsVideo && ReferenceEquals(np, RocolaOsMedidaRapida.Item) && RocolaOsMedidaRapida.ConPreparando;
+            bool sonoP = prep && ReferenceEquals(np, RocolaOsMedidaRapida.Armada);
+            bool vp = rocolaOsPreparando.Actualiza(ahora, np, prep, sonoP);
+            bool cambioTexto = vp != rocolaOsPreparandoVio;
+            rocolaOsPreparandoVio = vp;
+            v = v || vp;
             int c = v ? RocolaOsSpotifyCargando.Cuadro(ahora) : -1;
-            if (v != rocolaOsCargandoVio || c != rocolaOsCargandoCuadro)
+            if (v != rocolaOsCargandoVio || c != rocolaOsCargandoCuadro || cambioTexto)
             {
                 // (la 53, B17) si sigue saliendo y solo giro el anillo, la franja se repinta y se sube solo en el recuadro del anillo (g982); si sale o se va, entera
-                if (v && rocolaOsCargandoVio) rocolaOsCargandoSoloGiro = true; else rocolaOsCargandoEntera = true;
+                if (v && rocolaOsCargandoVio && !cambioTexto) rocolaOsCargandoSoloGiro = true; else rocolaOsCargandoEntera = true;
                 rocolaOsCargandoVio = v; rocolaOsCargandoCuadro = c;
                 uiBotLastSig = SigNada;        // la franja de abajo se rehace en el siguiente cuadro
                 CambioElPanelDeReposo();       // y el panel del reposo (su firma lleva el cuadro: g857)
             }
             RocolaOsParedAvisoAlDia();
             // sin una de Spotify a la vista ni «Cargando» saliendo, el reloj se aparta tras 2,5 s
-            if (propia && !sono || v) { rocolaOsCargandoOcioso = 0; return; }
+            if (propia && !sono || v || prep && !sonoP) { rocolaOsCargandoOcioso = 0; return; }
             if (++rocolaOsCargandoOcioso >= 20)
                 lock (rocolaOsCargandoCj) { if (rocolaOsCargandoReloj != null) rocolaOsCargandoReloj.Change(Timeout.Infinite, Timeout.Infinite); }
         }
-        internal bool RocolaOsCargandoSale { get { return RocolaOs.Activo && rocolaOsCargando.Visible; } }
+        internal bool RocolaOsCargandoSale { get { return RocolaOs.Activo && (rocolaOsCargando.Visible || rocolaOsPreparando.Visible); } }
+        // (la 55, MR) el texto del anillo: «Preparando canción…» si es eso lo que sale (nunca a la vez que el de Spotify: la de Spotify no se prepara)
+        internal const string RocolaOsTextoCargando = "Cargando de Spotify…", RocolaOsTextoPreparando = "Preparando canción…";
+        internal bool RocolaOsPreparandoSale { get { return RocolaOs.Activo && rocolaOsPreparando.Visible && !rocolaOsCargando.Visible; } }
+        private string RocolaOsCargandoTexto { get { return RocolaOsPreparandoSale ? RocolaOsTextoPreparando : RocolaOsTextoCargando; } }
 
         private static Rocola.Nativo.Letra rocolaOsCargandoLetra; private static int rocolaOsCargandoLetraPx = -1;
         private static Rocola.Nativo.Letra RocolaOsCargandoFuente(int px)
@@ -258,9 +273,11 @@ namespace Rocola
         { RocolaOsCargandoDibuja(g, ajuste, copia, medio, x, cy, px, limite, tinta, RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora())); }
         // (con el cuadro del giro dado: la prueba de la 53 gira el anillo a mano)
         internal static void RocolaOsCargandoDibuja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, float x, float cy, int px, float limite, Color tinta, int cuadro)
+        { RocolaOsCargandoDibuja(g, ajuste, copia, medio, x, cy, px, limite, tinta, cuadro, RocolaOsTextoCargando); }
+        // (la 55, MR) con el texto: «Cargando de Spotify…» o «Preparando canción…» (el mismo anillo, la misma letra, el mismo sitio)
+        internal static void RocolaOsCargandoDibuja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, float x, float cy, int px, float limite, Color tinta, int cuadro, string texto)
         {
             Rocola.Nativo.Letra f = RocolaOsCargandoFuente(px);
-            const string texto = "Cargando de Spotify…";
             float d = px * 0.95f, gap = px * 0.45f, w = TextoGdiPlus.Mide(texto, f, ajuste, SizeF.Empty, null).Width;
             if (x + d + gap + w > limite) return;
             float grueso = Math.Max(1.6f, d * 0.14f), rad = (d - grueso) / 2f, cx = x + d / 2f;
@@ -288,7 +305,7 @@ namespace Rocola
                 float x, cy, limite; int px;
                 f.RocolaOsCargandoFranjaSitio(out x, out cy, out px, out limite);
                 f.rocolaOsCargandoAnilloHecho = RocolaOsCargandoAnillo(x, cy, px);
-                RocolaOsCargandoDibuja(g, ajuste, copia, medio, x, cy, px, limite, Color.FromArgb(206, 220, 246));
+                RocolaOsCargandoDibuja(g, ajuste, copia, medio, x, cy, px, limite, Color.FromArgb(206, 220, 246), RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()), f.RocolaOsCargandoTexto);
             }
             catch { }
         }
@@ -343,7 +360,7 @@ namespace Rocola
                 float x = tx + Math.Min(anchoArt, tw) + 16f;
                 if (extra != null && extra.GeneroCaja.Width > 0f && extra.GeneroCaja.Y < artistY + hArt) x = Math.Max(x, extra.GeneroCaja.Right + 14f);   // (la pastilla al lado)
                 int px = Math.Max(11, (int)(normal.AltoRenglon * 0.72f));
-                RocolaOsCargandoDibuja(g, ajuste, false, false, x, artistY + hArt / 2f, px, tx + tw, Color.FromArgb(206, 220, 246));
+                RocolaOsCargandoDibuja(g, ajuste, false, false, x, artistY + hArt / 2f, px, tx + tw, Color.FromArgb(206, 220, 246), RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()), f.RocolaOsCargandoTexto);
             }
             catch { }
         }
@@ -351,7 +368,7 @@ namespace Rocola
         private static string RocolaOsCargandoSigReposo()
         {
             Form1 f = RocolaOs.LaRocola;
-            return f != null && f.RocolaOsCargandoSale ? "C" + RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()).ToString() : "";
+            return f != null && f.RocolaOsCargandoSale ? (f.RocolaOsPreparandoSale ? "P" : "C") + RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()).ToString() : "";
         }
     }
 }
