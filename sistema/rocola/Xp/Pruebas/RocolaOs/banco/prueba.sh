@@ -111,6 +111,7 @@ sesion() {   # PROGRAMA NOMBRE ESCENARIO
   find "$FIJO/disco" -type f ! -name "*_v2.png" ! -name "*_v2.jpg" ! -name "*.pak" -exec sh -c 'for f; do cp -p "$f" "$f.cp$$" && mv -f "$f.cp$$" "$f"; done' sh {} +
   local d="$FIJO/datos" dk="$FIJO/disco"; rm -f "$d/rocola_os_bitacora.txt" "$d/rocola_error.txt" "$d/rocola_estado.txt"
   printf 'banco-medir=1\n' >> "$d/rocola_os.txt"; [ -n "$EXTRA_OS" ] && printf '%b\n' "$EXTRA_OS" >> "$d/rocola_os.txt"
+  [ -n "${CONFIG_X:-}" ] && printf '%b\n' "$CONFIG_X" >> "$d/rocola_config.txt"   # (la 55, EXT) renglones de rocola_config.txt: la calidad de la imagen (ver calidad.sh)
   local fecha clima=""
   case "$esc" in
     noche) fecha="2026-11-18 21:00" ;;
