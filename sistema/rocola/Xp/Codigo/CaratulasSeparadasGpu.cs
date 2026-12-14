@@ -62,7 +62,7 @@ namespace Rocola
                         CopiaEtiquetaGpu(label, result, layout.Text1At, layout.Text1);
                         CopiaEtiquetaGpu(label, result, layout.Text2At, layout.Text2);
                     }
-                    return result;
+                    return RocolaOsPqCelda(a, result, queued);   // ROCOLA OS g1267: (XP) return result; — (la 55, PQ) con ROCOLA_PQ_CELDAS apunta de cada casilla horneada su disco, si llevaba la marca y la suma de sus puntos (la prueba de que la casilla de un disco con algo en la cola es la misma que sin nada pedido); sin la variable no hace nada (RocolaOs/RocolaOs.PqPalomitoChomps.cs)
                 }
                 catch { result.Dispose(); throw; }
             }

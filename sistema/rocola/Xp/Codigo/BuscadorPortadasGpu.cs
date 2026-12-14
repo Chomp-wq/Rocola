@@ -1399,7 +1399,7 @@ namespace Rocola
             internal static string Iniciales(SearchItem it)
             {
                 if (it == null) return "#";
-                if (it.Kind == 3) return "+4";
+                if (it.Kind == 3) return RocolaOsChompsIniciales(it);   // ROCOLA OS g1266: (XP) if (it.Kind == 3) return "+4"; — (la 55, PQ) las iniciales de la tarjeta de servicio: +4 o +1
                 string t = (it.Kind == 0) ? it.Display
                          : (it.Kind == 2 && it.TrackRef != null && !string.IsNullOrEmpty(it.TrackRef.Artist)) ? it.TrackRef.Artist
                          : (it.AlbumRef != null && !string.IsNullOrEmpty(it.AlbumRef.Artist)) ? it.AlbumRef.Artist : it.Display;

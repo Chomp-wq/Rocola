@@ -1124,7 +1124,7 @@ namespace Rocola
 #endif
             // LA MARCA DE "YA LA PUSISTE". La pared no guarda la cola: pregunta. Asi no hay dos listas
             // que puedan decir cosas distintas, y apagar la marca es dejar de contestar.
-            albumView.EnCola = delegate (Album a)
+            albumView.EnCola = RocolaOsPalomitoFuera.Activa ? null : delegate (Album a)   // ROCOLA OS g1260: (XP) albumView.EnCola = delegate (Album a) — (la 55, PQ) con la funcion encendida no se pone quien contesta «¿este disco tiene algo pedido?»: sin palomito ni clave «#q» en ninguna casilla (RocolaOs/RocolaOs.PqPalomitoChomps.cs; apagada, la de XP)
             {
                 if (!marcaColaOn || a == null || a.Folder == null || colaDiscos.Count == 0) return false;
                 return colaDiscos.ContainsKey(a.Folder);
