@@ -230,6 +230,27 @@ namespace Rocola
             if (bmEnchufada) bmCap.Empieza(GpuPanel.AhoraMs(), 1000.0 / 60.0);
             bmVentKbC.Clear(); bmVentKbS.Clear(); bmVentT0 = PantallaRocola.AhoraMs; bmVentUi = bmAllocUi; bmVentC = 0; bmCalentadorVisto = BmCalentadorVivo();
         }
+        // (la 55, EXT) peores.tsv, junto a mide.tsv: los 12 cuadros mas lentos de cada tramo (los que guarda DiagCaptura), con lo que paso en cada uno: el hueco, lo que
+        // trabajo el hilo, las fases, la limpieza de memoria (gc0/gc1/gc2 en ese cuadro) y la ultima marca de la pantalla. Solo escribe.
+        private void BmPeores(DiagResultado r)
+        {
+            try
+            {
+                string g = Environment.GetEnvironmentVariable("ROCOLA_MIDE_GENERAL"); if (string.IsNullOrEmpty(g) || r.Peores == null) return;
+                using (StreamWriter w = new StreamWriter(Path.Combine(Path.GetDirectoryName(g) ?? ".", "peores.tsv"), true))
+                    foreach (DiagTiron t in r.Peores)
+                    {
+                        if (t == null || t.Hueco <= 0) continue;
+                        StringBuilder sb = new StringBuilder();
+                        sb.Append(bmNombre).Append('\t').Append(BmN(t.Cuando, "0")).Append("\thueco=").Append(BmN(t.Hueco, "0.0")).Append("\ttrabajo=").Append(BmN(t.Trabajo, "0.0"))
+                          .Append("\tfuera=").Append(BmN(t.Fuera, "0.0")).Append("\tespera=").Append(BmN(t.Espera, "0.0")).Append("\tdom=").Append(t.FaseDom >= 0 && t.FaseDom < DiagCaptura.NombresSlots.Length ? DiagCaptura.NombresSlots[t.FaseDom] : "?")
+                          .Append("\tgc=").Append(t.Gc0).Append('/').Append(t.Gc1).Append('/').Append(t.Gc2).Append("\tsubidas=").Append(t.Subidas).Append("\tmarca=").Append(t.Marca ?? "").Append('@').Append(BmN(t.MarcaAntes, "0"));
+                        for (int i = 0; i < t.Fases.Length && i < DiagCaptura.NombresSlots.Length; i++) sb.Append('\t').Append(DiagCaptura.NombresSlots[i]).Append('=').Append(BmN(t.Fases[i], "0.0"));
+                        w.WriteLine(sb.ToString());
+                    }
+            }
+            catch { }
+        }
         private static string BmN(double v, string f) { return v.ToString(f, bmc); }
         private static double BmMediana(List<double> l) { List<double> c = new List<double>(l); c.Sort(); int n = c.Count; return n == 0 ? 0 : (n % 2 == 1 ? c[n / 2] : (c[n / 2 - 1] + c[n / 2]) / 2); }
         private void BmCierraTramo()
@@ -241,6 +262,7 @@ namespace Rocola
             long pausa = (long)GC.GetTotalPauseDuration().TotalMilliseconds - bmGcPausa;
             DiagResultado r = new DiagResultado();
             if (bmEnchufada) bmCap.Cierra(GpuPanel.AhoraMs(), r);
+            BmPeores(r);   // (la 55, EXT) los peores cuadros del tramo, uno por uno
             Dictionary<int, string> nom = new Dictionary<int, string>(); Dictionary<int, long> h1 = BmTicks(nom);
             Dictionary<string, long> io1 = BmIo(); int api1, c4291; BmApi(out api1, out c4291);
             double[] gl1 = Rocola.Pantalla.Banco.Foto();
@@ -250,7 +272,7 @@ namespace Rocola
             Action<string, string> k = delegate (string a, string v) { sb.Append('\t').Append(a).Append('=').Append(v); };
             k("dur_s", BmN(durS, "0.0")); k("cuadros", r.Cuadros.ToString(bmc));
             k("p50", BmN(r.P50, "0.00")); k("p95", BmN(r.P95, "0.00")); k("p99", BmN(r.P99, "0.00")); k("max", BmN(r.Max, "0.00")); k("medio", BmN(r.Medio, "0.00"));
-            k("sobre2", r.Sobre2.ToString(bmc)); k("h50", r.Huecos50.ToString(bmc)); k("h100", r.Huecos100.ToString(bmc));
+            k("sobre15", r.Sobre15.ToString(bmc)); k("sobre2", r.Sobre2.ToString(bmc)); k("h50", r.Huecos50.ToString(bmc)); k("h100", r.Huecos100.ToString(bmc));
             k("proc_p50", BmN(r.ProcP50, "0.00")); k("pres_p50", BmN(r.PresP50, "0.00"));
             for (int i = 0; i < DiagCaptura.NSlots; i++) if (i != DiagCaptura.SlotEspera) k("fase_" + DiagCaptura.NombresSlots[i], BmN(r.FasesMs[i] / cu, "0.000"));
             k("gc0", (b.Gc0 - bmFoto.Gc0).ToString(bmc)); k("gc1", (b.Gc1 - bmFoto.Gc1).ToString(bmc)); k("gc2", (b.Gc2 - bmFoto.Gc2).ToString(bmc));

@@ -115,6 +115,22 @@ namespace Rocola.Pantalla
             if (!Activo) return;
             try { Cuenta(modo, 0, n, tipo, bufElem == 0 ? indices : null); } catch { }
         }
+        // (la 55, EXT) el volcado de dibujos: una linea por dibujo medido (los cuadros de la muestra), con las 4 llamadas de arriba, para saber QUE pinta cada Mpx
+        private static readonly System.IO.StreamWriter volcado = AbreVolcado();
+        private static System.IO.StreamWriter AbreVolcado()
+        { string r = Environment.GetEnvironmentVariable("ROCOLA_BANCO_DIBUJOS"); if (string.IsNullOrEmpty(r)) return null; try { return new System.IO.StreamWriter(r, true) { AutoFlush = false }; } catch { return null; } }
+        private static void VuelcaDibujo(uint modo, int n, int tris, double px)
+        {
+            try
+            {
+                System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(3, false); string s = "";
+                for (int i = 0; i < st.FrameCount && i < 5; i++) { System.Reflection.MethodBase m = st.GetFrame(i).GetMethod(); s += (i > 0 ? " < " : "") + (m == null ? "?" : (m.DeclaringType != null ? m.DeclaringType.Name + "." : "") + m.Name); }
+                int c = CuadroDe == null ? 0 : CuadroDe();
+                volcado.WriteLine(c + "\t" + (modo == 5 ? "tira" : "tri") + "\t" + tris + "\t" + (px / 1e6).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "\t" + s);
+                if (c % 5 == 0) volcado.Flush();
+            }
+            catch { }
+        }
         private static int Indice(uint tipo, void* ix, int k) { return tipo == 0x1403 ? ((ushort*)ix)[k] : tipo == 0x1405 ? (int)((uint*)ix)[k] : ((byte*)ix)[k]; }
         private static void Cuenta(uint modo, int primero, int n, uint tipoIdx, void* ix)
         {
@@ -151,6 +167,7 @@ namespace Rocola.Pantalla
                 }
                 finally { if (h.IsAllocated) h.Free(); }
                 if (tira && px >= vista * 0.5) grandes++;
+                if (volcado != null && (peso > 1 || AreaCada <= 1 || tira)) VuelcaDibujo(modo, n, tris, px);   // (la 55, EXT) ROCOLA_BANCO_DIBUJOS=ARCHIVO: cada dibujo medido, con de donde se llamo
                 Triangulos += tira ? tris : pasos0; Grandes += grandes * (long)peso;
                 if (tira) MpxTiras += px / 1e6; else MpxTriangulos += px * peso / 1e6;
             }
