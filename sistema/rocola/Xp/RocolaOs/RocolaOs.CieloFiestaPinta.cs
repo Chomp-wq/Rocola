@@ -42,7 +42,8 @@ namespace Rocola
             float s = sB * (1.7f + 1.3f * lib);   // pared 19 px, escaparate y reposo 34 px
             float yb = e.Horizonte - 1f, calma = e.Calma, t = (float)((e.Ms / 1000.0) % 65536.0);   // (30-11-2026, revision) fase en double antes de float
             double dt = ultimoMs < 0 ? 0 : Math.Max(0, Math.Min(100, e.Ms - ultimoMs)); ultimoMs = e.Ms; tm += dt / 1000.0 * (0.55 + 0.45 * calma);
-            float nc = RocolaOsCielo.NocheCuadro, dia = 1f - nc;
+            // (la 55, DD) con fiesta_dia=1 (de fabrica) la fila va de dia y de tarde como de noche: nc = 1 (sus colores enteros y sus resplandores); con 0, como hoy
+            float nc = RocolaOsFiestaDia.Noche(f, RocolaOsCielo.NocheCuadro), dia = 1f - nc;
             float noche = 0.12f + 0.88f * nc;   // los resplandores (luz sumada) casi no se ven de dia (regla 3)
             m.Tono = 1f - 0.75f * dia;            // y los adornos se oscurecen de dia: sobre el cielo claro de la hora un adorno blanco pasaria de 0,17 de luz
             float luz = 0.8f + 0.2f * calma;
@@ -62,7 +63,7 @@ namespace Rocola
                 Item(fi, i, n, x, yb, s, sB, (float)(tm % 65536.0), calma, noche * luz, lib, paso, e);
             }
             RocolaOsClimaLuces.PonFiesta(gx, gy, gr, gry, gc, gn, e.Ms);   // (las luces que el clima rodea de halo y refleja en el piso mojado)
-            RocolaOsCieloFiestas.ApuntaTris(false, m.Tris, gn);
+            RocolaOsCieloFiestas.ApuntaTris(false, m.Tris, gn); RocolaOsFiestaDia.ApuntaPiezas(e.Ms);
             if (m.Tris > 0) st.DrawMesh(m.V, m.Tris);
             if (gn > 0)
             {
