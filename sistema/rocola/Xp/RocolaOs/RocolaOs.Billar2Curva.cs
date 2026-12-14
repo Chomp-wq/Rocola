@@ -50,6 +50,8 @@ namespace Rocola
         // (55, TEA) LA TECNICA 3, PASAR A MONO SIN CANCELACIONES (RocolaOs.TecnicasMono.cs): el mono por bandas que repone lo que L + R anula. Cambia lo que sale
         // de la B, asi que entra en la huella (con false, la huella y la cadena son las de siempre).
         internal bool MonoBandas;
+        // (55, TEC) LA TECNICA 11, el recorte suave de agudos (RocolaOsTecnicasC.RecorteDb): 0 = sin el (la curva y la huella son las de siempre)
+        internal double AgudosRecorteHz;
         internal bool BajoVirtual;               // el bajo virtual por bandas (aqui apagado: lo enciende quien arma; en rocola_os.txt va ENCENDIDO de fabrica)
         internal int BajoModo = RocolaOsBillar2Bajo.ModoImpares;   // sus armonicos: «impares» (2.o, 3.o, 4.o, 6.o: la nota justa; de fabrica) o «pares»
         internal double BajoVirtualDb = RocolaOsBillar2Bajo.MezclaDeFabricaDb;   // su mezcla (de -14 a -6 dB, -10 de fabrica)
@@ -64,6 +66,7 @@ namespace Rocola
             if (ConCurva) { n(Inclinacion); n(ClaridadMenos); n(ClaridadMas); if (Afinacion != null) foreach (double a in Afinacion) n(a); else sb.Append(";-"); if (Celular != null) sb.Append(";cel").Append(RocolaOsBocinasCurva.Huella(Celular)); /* (D) */ }
             else sb.Append(";plana");
             if (MonoBandas) sb.Append(";mb1");   // (55, TEA)
+            if (AgudosRecorteHz > 0) sb.Append(";ar").Append(AgudosRecorteHz.ToString("0", CultureInfo.InvariantCulture));   // (55, TEC)
             if (BajoVirtual) { sb.Append(";bv2;").Append(RocolaOsBillar2Bajo.NombreModo(BajoModo)); n(BajoVirtualDb); }   // (bv2: por bandas, 28-11-2026; el «bv» de antes, |x| de todo junto, ya no vale)
             return sb.ToString();
         }
@@ -158,6 +161,7 @@ namespace Rocola
             if (!p.ConCurva) return 0.0;
             double c = Objetivo(f, p.Inclinacion) + Afinacion(f, p.Afinacion) + Claridad(f, p.ClaridadMenos, p.ClaridadMas);
             if (p.Celular != null) c += RocolaOsBocinasCurva.Interpola(f, p.Celular);   // (D, 4-12-2026) la correccion del celular: un termino mas (sin ella, la suma de antes)
+            if (p.AgudosRecorteHz > 0) c += RocolaOsTecnicasC.RecorteDb(f, p.AgudosRecorteHz);   // (55, TEC) la tecnica 11: solo baja
             return c < CurvaMinDb ? CurvaMinDb : (c > CurvaMaxDb ? CurvaMaxDb : c);
         }
         // LO QUE HACE EL TRAMO (sin el bajo virtual, que no es lineal): la curva y el paso alto, en dB, de dia (o con la noche entera)

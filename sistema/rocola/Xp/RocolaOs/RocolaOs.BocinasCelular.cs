@@ -227,7 +227,7 @@ namespace Rocola
         private static void Termina(bool desmonta) { if (desmonta) RocolaOsArchivos.Desmonta(); Interlocked.Increment(ref Version); }
 
         // los archivos de sonido de una memoria (hasta 4 carpetas de hondo; sin enlaces, sin carpetas ocultas ni la Papelera)
-        private static void Busca(RocolaOsRaiz raiz, string dir, int hondo, List<KeyValuePair<RocolaOsRaiz, string>> l)
+        internal static void Busca(RocolaOsRaiz raiz, string dir, int hondo, List<KeyValuePair<RocolaOsRaiz, string>> l)
         {
             if (hondo > 4 || l.Count >= MaxArchivos * 2) return;
             IEnumerable<string> es;

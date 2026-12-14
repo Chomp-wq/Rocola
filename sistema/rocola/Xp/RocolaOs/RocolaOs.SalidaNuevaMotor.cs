@@ -349,6 +349,7 @@ namespace Rocola
                 for (int i = 0; i < fs.Length; i++) fs[i].Toma(mezcla, n, tarjeta, tal);
                 if (tal) { try { ex.Genera(mezcla, n); } catch (Exception e) { RocolaOs.Falla(NombreFuncion, "la prueba de sonido (o el tono de la medida)", e); SueltaPrueba(ex); } }
             }
+            if (!tal && RocolaOsRetardoCanal.Cuadros > 0) RocolaOsRetardoCanal.Aplica(mezcla, n);   // (55, TEC) la tecnica 9: un canal retrasado (apagada, no se llama)
             // el volumen del dueno (rampa de 10 ms) y la prueba
             float objetivo = mudo ? 0f : (float)Math.Pow(10.0, volumenDb / 20.0);
             if (GananciaPrueba != 1f) objetivo *= GananciaPrueba;

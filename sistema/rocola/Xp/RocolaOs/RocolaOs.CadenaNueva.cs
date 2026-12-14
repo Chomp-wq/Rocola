@@ -51,7 +51,8 @@ namespace Rocola
         // fase 2 de «La cadena vieja borrada», CADENA_NUEVA.md, la de XP.)
         internal static bool Suena { get { return RocolaOs.Encendida(Nombre); } }   // (siempre: tambien sin ROCOLA_OS, es «del sonido»)
         internal static double T { get { int v = RocolaOs.AjusteEntero(ClaveNivel); return v >= -30 && v <= -6 ? v : -18; } }
-        internal static double C { get { int v = RocolaOs.AjusteEntero(ClaveTecho); return v >= -20 && v <= 0 ? v : -1; } }
+        internal static double CBase { get { int v = RocolaOs.AjusteEntero(ClaveTecho); return v >= -20 && v <= 0 ? v : -1; } }   // (55, TEC) el techo que dice la hoja (techo_dbtp)
+        internal static double C { get { return RocolaOsTecnicasC.TechoEfectivo(CBase); } }   // (55, TEC) con la tecnica 10 encendida, el menor de ese y el tope medido
         internal static bool Agudos { get { return RocolaOs.AjusteSiNo(ClaveAgudos); } }
         internal static bool Tono { get { return RocolaOs.AjusteSiNo(ClaveTono); } }
         internal static long Armadas, Fallos, Flotantes, Respaldos, SinLimitador;

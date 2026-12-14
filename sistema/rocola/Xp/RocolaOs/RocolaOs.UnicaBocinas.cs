@@ -26,10 +26,10 @@ namespace Rocola
             {
                 Id = "bocinas", Nombre = "Bocinas", Orden = 20, Color = Color.FromArgb(255, 196, 120),
                 Subtitulo = "Por dónde sale el sonido y cómo comprobarlo. Se toca al instalar.",
-                Hojas = new[] { "medir", "ampli" },
+                Hojas = new[] { "medir", "ampli", "retardo", "tope", "graves", "camino" },   // (la 55, TEC) las hojas de las tecnicas del equipo
                 Tarjetas = (f, u, p) => f.UnicaBocinasTarjetas(u),
                 Hoja = (f, u, n) => f.UnicaBocinasHoja(u, n),
-                AlCerrar = f => { f.ParaPruebaBocinas(); f.RocolaOsAjustePara(); },   // (ni la prueba de bocinas ni la senal del amplificador siguen sonando con la ventana cerrada)
+                AlCerrar = f => { f.ParaPruebaBocinas(); f.RocolaOsAjustePara(); f.RocolaOsTecPara(); },   // (ni la prueba de bocinas ni la senal del amplificador siguen sonando con la ventana cerrada)
             });
         }
 
@@ -121,6 +121,11 @@ namespace Rocola
                         if (sel > 0 && e != null && e.Tarjeta == tu && e.Clave != uso) return "Esa salida es de la misma tarjeta que suena: no se puede probar aparte.";
                         return "Al cambiar pregunta «¿Se oye bien?». Si nadie contesta en " + RocolaOs.SalidaPruebaSegundos + " s, vuelve sola a la de antes.";
                     }, () => estado == null ? UnicaLuz.Ninguna : estadoBien ? UnicaLuz.Bien : UnicaLuz.Aviso)),
+                // (la 55, TEC) lo del equipo del bar, que se mide una vez: el camino hasta el convertidor (tecnica 13) y las hojas de las tecnicas 9, 10 y 11
+                UnicaTarjeta.Nueva("PARA TU EQUIPO (UNA VEZ)", cAzul, 0,
+                    UnicaFilas.Texto(() => RocolaOsTecnicasCamino.Ahora().Linea, () => RocolaOsTecnicasCamino.Ahora().Ok ? UnicaLuz.Bien : UnicaLuz.Aviso),
+                    UnicaFilas.Botones(UnicaFilas.Boton("Camino…", () => u.Abre("camino")), UnicaFilas.Boton("Retraso…", () => u.Abre("retardo"))),
+                    UnicaFilas.Botones(UnicaFilas.Boton("Tope…", () => u.Abre("tope")), UnicaFilas.Boton("Graves…", () => u.Abre("graves")))),
                 UnicaTarjeta.Nueva("PRUEBA DE BOCINAS", cNaranja, 1,
                     UnicaFilas.Botones(UnicaFilas.Boton("Solo izquierda", () => prueba(PruebaModo.Izquierda)), UnicaFilas.Boton("Solo derecha", () => prueba(PruebaModo.Derecha))),
                     UnicaFilas.Botones(UnicaFilas.Boton("Las dos", () => prueba(PruebaModo.Ambas)), UnicaFilas.Boton("Polaridad", () => prueba(PruebaModo.Polaridad))),
@@ -129,7 +134,7 @@ namespace Rocola
                     UnicaFilas.Deslizador("Volumen fijo de cada canción", "En LUFS: a qué nivel suena cada una. Más a la izquierda, más bajo.", -30, -6, () => (int)RocolaOsCadenasNuevas.T,
                         v => { if (RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, v.ToString(CultureInfo.InvariantCulture))) RocolaOsCadenasNuevas.Apunta("Ctrl+F3 (ventana única): nivel_lufs=" + v); },
                         v => UnicaMen(v, "").TrimEnd(), fabrica: -18, clave: RocolaOsCadenasNuevas.ClaveNivel, noDeFabrica: true),   // (la calibracion es de la instalacion: «todo de fabrica» no la toca)
-                    UnicaFilas.Deslizador("Tope de los picos", "En dBTP: lo más alto que puede llegar un pico. Mueve el volumen con él.", -20, 0, () => (int)RocolaOsCadenasNuevas.C,
+                    UnicaFilas.Deslizador("Tope de los picos", "En dBTP: lo más alto que puede llegar un pico. Mueve el volumen con él.", -20, 0, () => (int)RocolaOsCadenasNuevas.CBase,
                         v => { f.RocolaOsPonTecho(v); },   // (el techo mueve el nivel con el: P8, RocolaOs.SalidaNuevaTecho.cs)
                         v => UnicaMen(v, "").TrimEnd(), fabrica: -1, clave: RocolaOsCadenasNuevas.ClaveTecho, noDeFabrica: true),
                     UnicaFilas.Botones(UnicaFilas.Boton("Medir el convertidor…", () => u.Abre("medir"))),
@@ -176,6 +181,10 @@ namespace Rocola
             {
                 case "medir": return UnicaHojaMedir(u);
                 case "ampli": return UnicaHojaAmpli(u);
+                case "retardo": return UnicaTecHojaRetardo(u);   // (la 55, TEC)
+                case "tope": return UnicaTecHojaTope(u);
+                case "graves": return UnicaTecHojaGraves(u);
+                case "camino": return UnicaTecHojaCamino(u);
             }
             return null;
         }
@@ -219,7 +228,7 @@ namespace Rocola
                         }, () =>
                         {
                             SalidaNuevaMide.Informe inf = SalidaNuevaMide.DeLaSalida();
-                            return inf == null || double.IsNaN(inf.Techo) || RocolaOs.ClaveDe(RocolaOsCadenasNuevas.ClaveTecho) == null || (int)RocolaOsCadenasNuevas.C == (int)inf.Techo;
+                            return inf == null || double.IsNaN(inf.Techo) || RocolaOs.ClaveDe(RocolaOsCadenasNuevas.ClaveTecho) == null || (int)RocolaOsCadenasNuevas.CBase == (int)inf.Techo;
                         }))),
                 },
             };

@@ -65,6 +65,7 @@ namespace Rocola
                 RocolaOsClave.SiNo(KTono, false, true, "tecnica 25: el tono parejo con la medida nueva (el tono de cada cancion se mide al medirla; sin IA); vale desde la siguiente cancion"),
             };
             todas.AddRange(RocolaOsTecnicasB.ClavesB());   // (55, TEB)
+            todas.AddRange(RocolaOsTecnicasC.ClavesC());   // (55, TEC) las tecnicas del equipo: 9, 10 y 11
             lock (cerrojo) todas.AddRange(extras);
             return todas.ToArray();
         }
@@ -99,11 +100,15 @@ namespace Rocola
         private UnicaHoja UnicaBillarHojaTecnicas(UnicaCtx u)
         {
             Color cTec = Color.FromArgb(255, 196, 120);
-            List<UnicaFila> filas = new List<UnicaFila>();
-            filas.Add(UnicaFilas.Texto(() => "Cada técnica se enciende por separado y vale desde la siguiente canción. Apagadas, todo suena como siempre. Pasa el ratón por un interruptor (o muévete con las flechas) para leer qué hace."));
-            foreach (RocolaOsTecnica t in RocolaOsTecnicas.Todas())
+            // (55, TEC) con las tecnicas de los tres encargos ya no caben en una sola tarjeta a 1024x768: dos, de la mitad de las tecnicas cada una (su fila de grado, si la trae, con ella)
+            List<List<UnicaFila>> mitades = new List<List<UnicaFila>> { new List<UnicaFila>(), new List<UnicaFila>() };
+            mitades[0].Add(UnicaFilas.Texto(() => "Cada técnica se enciende por separado y vale desde la siguiente canción. Apagadas, todo suena como siempre. Pasa el ratón por un interruptor (o muévete con las flechas) para leer qué hace."));
+            RocolaOsTecnica[] todas = RocolaOsTecnicas.Todas();
+            int mitad = (todas.Length + 1) / 2, n = 0;
+            foreach (RocolaOsTecnica t in todas)
             {
                 RocolaOsTecnica tt = t;
+                List<UnicaFila> filas = mitades[n++ < mitad ? 0 : 1];
                 filas.Add(UnicaFilas.Interruptor(tt.Nombre, tt.Que, () => RocolaOs.AjusteSiNo(tt.Clave), v => UnicaTecnicaPon(tt.Clave, v), fabrica: false, clave: tt.Clave, motivo: tt.Motivo, ayuda: tt.Ayuda));
                 if (tt.GradoClave != null && tt.Grados != null && tt.Grados.Length > 1)
                     filas.Add(UnicaFilas.Eleccion("Grado: " + tt.Nombre.ToLowerInvariant(), "Cuánto actúa; vale desde la siguiente canción.", tt.Grados,
@@ -113,7 +118,7 @@ namespace Rocola
             return new UnicaHoja
             {
                 Titulo = "Técnicas de procesamiento avanzadas",
-                Tarjetas = new[] { UnicaTarjeta.Nueva("TÉCNICAS", cTec, -1, filas.ToArray()) },
+                Tarjetas = new[] { UnicaTarjeta.Nueva("TÉCNICAS", cTec, 0, mitades[0].ToArray()), UnicaTarjeta.Nueva("MÁS TÉCNICAS", cTec, 1, mitades[1].ToArray()) },
             };
         }
         private static void UnicaTecnicaPon(string clave, bool v) { UnicaTecnicaPon(clave, v ? "1" : "0"); }
