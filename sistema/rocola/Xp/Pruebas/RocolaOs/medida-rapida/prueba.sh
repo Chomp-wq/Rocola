@@ -151,12 +151,12 @@ fi
 
 # ---------------------------------------------------------------- capturas
 if [[ " $escenas " == *" capturas "* ]]; then
-  echo "== capturas («Preparando canción…»: con la rapida detenida 4 s de mas para verla; en $CAP)"
+  echo "== capturas («Preparando canción…»: con la rapida detenida 4 s de mas para verla; sin el repaso de fondo, que la mediria antes; en $CAP)"
   for r in 1280x1024 1024x768; do
     for v in despues ${REF:+antes} apagado; do
       d=$(datos cap-$v-$r); PROG=(); [ $v = antes ] && PROG=("${RR[@]}"); os=$LOS; [ $v = antes ] && os=$SIN
       [ $v = apagado ] && printf 'preparando_cancion=0\n' > "$d/rocola_os.txt"
-      PANTALLA=fuera:$r escena cap-$v-$r "$d" 34 '16:pon Disco Largo/01 larga.mp3\n' -- $os ROCOLA_MR_RETRASO_MS=4000 \
+      PANTALLA=fuera:$r escena cap-$v-$r "$d" 34 '16:pon Disco Largo/01 larga.mp3\n' -- $os ROCOLA_MR_RETRASO_MS=4000 ROCOLA_CN_SIN_REPASO=1 \
         ROCOLA_CAPTURA="17.9:$CAP/$r-$v-1.png,18.9:$CAP/$r-$v-2.png,19.9:$CAP/$r-$v-3.png,31:$CAP/$r-$v-sonando.png"
     done
   done

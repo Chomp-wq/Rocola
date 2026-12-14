@@ -157,6 +157,8 @@ namespace Rocola
         // la prioridad del medidor: la del hilo que abre la cancion (BelowNormal, nice -1: por debajo de la pantalla, -6, y del sonido). A nice 19 (de fondo)
         // con otra carga en los dos nucleos casi no le tocaba procesador, el tubo se llenaba y la cadena se quedaba esperandolo (medido: 7 s para 0,6 s de trabajo)
         internal const ThreadPriority PrioridadMedidor = ThreadPriority.BelowNormal;
+        // el procesador que gasto el medidor en su hilo en la ultima medida (ms; para la bitacora: la rapida mide una a la vez)
+        internal static double UltimoCpuMedidorMs;
         // true si se midio todo; false si se cancelo o fallo el medidor (lo que se midio no vale)
         internal static bool Pasa(ISampleProvider x, RocolaOsMedidor med, Func<bool> cancela)
         {
@@ -166,8 +168,10 @@ namespace Rocola
             using (ManualResetEventSlim acabo = new ManualResetEventSlim(false))
             {
                 Exception fallo = null; bool dejar = false;
+                UltimoCpuMedidorMs = 0;
                 RocolaOs.Hilo(RocolaOsMedidaRapida.Nombre + "-medidor", PrioridadMedidor, delegate
                 {
+                    double cpu0 = Form1.RocolaOsCpuHilo();
                     try
                     {
                         int k = 0;
@@ -182,7 +186,7 @@ namespace Rocola
                         }
                     }
                     catch (Exception ex) { fallo = ex; }
-                    finally { acabo.Set(); }
+                    finally { UltimoCpuMedidorMs = Form1.RocolaOsCpuHilo() - cpu0; acabo.Set(); }
                 });
                 bool bien = false;
                 int w = 0, vueltas = 0;
@@ -332,6 +336,7 @@ namespace Rocola
             RocolaOsMedidaRapida.Pausa();
             RocolaOsMrCuadros.Rapida(true);
             string porque = null; RocolaOsMedidaNueva m = null; double seg = 0, cpu0 = RocolaOsCpuHilo();
+            RocolaOsTuboMedida.UltimoCpuMedidorMs = 0;
             try
             {
                 try { PantallaRocola.Encola(this, delegate { RocolaOsMedidaPideRuta(suena, cad); }); } catch { }
@@ -347,6 +352,7 @@ namespace Rocola
             catch (Exception ex) { porque = ex.GetType().Name; RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "la medida rapida", ex); }
             finally { RocolaOsMedidaRapida.Sigue(); RocolaOsMedidaRapida.EnCurso = false; RocolaOsMrCuadros.Rapida(false); }
             double ms = RocolaOs.Ms(t0), cpu = RocolaOsCpuHilo() - cpu0;
+            if (RocolaOsMedidaRapida.DosHilos) cpu += RocolaOsTuboMedida.UltimoCpuMedidorMs;   // (y lo del medidor en su hilo)
             RocolaOsMedidaRapida.UltimaMs = ms; RocolaOsMedidaRapida.UltimaSeg = seg; RocolaOsMedidaRapida.UltimaCpuMs = cpu;
             string que;
             if (m != null)
