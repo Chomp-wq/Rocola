@@ -233,6 +233,25 @@ namespace Rocola
             File.WriteAllBytes(cancion, new byte[2000]);
             Si("si el archivo cambia, su tono ya no vale", !RocolaOsTonoTabla.Tiene(cancion));
             Si("sin 30 canciones no hay objetivo", RocolaOsTonoTabla.Objetivo() == null);
+            // 40 canciones con el mismo tono de base y la banda de 1 kHz 2 dB arriba o abajo al alternar: el objetivo es el promedio
+            float[] basePb = { 60, 56, 50, 44, 38, 33, 28, 22 };
+            for (int i = 0; i < 40; i++)
+            {
+                string ci = Path.Combine(dir, "c" + i + ".mp3"); File.WriteAllBytes(ci, new byte[100 + i]);
+                long l2, c2, s2; RocolaOsMedidaTabla.Sello(ci, out l2, out c2, out s2);
+                float[] di = (float[])basePb.Clone(); di[3] += (i % 2 == 0 ? 2f : -2f) + 0.5f * (i % 3 - 1);
+                RocolaOsTonoTabla.Guarda(ci, l2, c2, s2, di);
+            }
+            float[] ob = RocolaOsTonoTabla.Objetivo();
+            Si("con 40 canciones hay objetivo", ob != null);
+            if (ob != null)
+            {
+                float m0 = 0; for (int b = 0; b < 8; b++) m0 += basePb[b]; m0 /= 8f;
+                Info("tono: el objetivo es " + string.Join(";", Array.ConvertAll(ob, q => N(q, "0.0"))));
+                Si("el objetivo es el promedio de la forma (cada banda de base menos su media; la de 1 kHz alrededor de su base)", Math.Abs(ob[0] - (basePb[0] - m0)) < 0.6 && Math.Abs(ob[7] - (basePb[7] - m0)) < 0.6 && Math.Abs(ob[3] - (basePb[3] - m0)) < 1.0);
+            }
+            RocolaOsTonoTabla.Reinicia();
+            Si("la tabla se lee otra vez del archivo y sigue teniendo lo guardado (40 canciones y las 8 densidades a la decima de dB)", RocolaOsTonoTabla.Cuantas >= 40 && RocolaOsTonoTabla.De(Path.Combine(dir, "c5.mp3")) is float[] q5 && Math.Abs(q5[0] - 60f) < 0.06f && Math.Abs(q5[7] - 22f) < 0.06f);
             try { Directory.Delete(dir, true); } catch { }
         }
 

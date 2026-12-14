@@ -86,7 +86,24 @@ namespace Rocola
     {
         internal const string Archivo = "rocola_tono_nuevo.txt";
         internal const int Minimo = 30;   // canciones para que haya objetivo
-        private sealed class Ent { internal long Largo, Creada, Escrita; internal float[] D; }
+        // (la 55: la memoria cuenta) cada cancion son 5 enteros de 8 bytes: el sello del archivo y las 8 densidades en decimas de dB (4 por entero); la ruta es la
+        // misma cadena que la de la biblioteca (RocolaOsRutas). Con las 118 000 canciones del bar son unos 8 MB, y solo si la tecnica esta encendida (apagada, la tabla ni se lee)
+        private struct Ent
+        {
+            internal long Largo, Creada, Escrita, T0, T1;
+            internal static Ent De(long l, long c, long e, float[] d)
+            {
+                Ent x = new Ent { Largo = l, Creada = c, Escrita = e };
+                for (int b = 0; b < 8; b++)
+                {
+                    long v = (long)Math.Max(-3000, Math.Min(3000, Math.Round(d[b] * 10.0))) & 0xFFFF;
+                    if (b < 4) x.T0 |= v << (16 * b); else x.T1 |= v << (16 * (b - 4));
+                }
+                return x;
+            }
+            internal float Dato(int b) { long t = b < 4 ? T0 : T1; int k = b < 4 ? b : b - 4; return (short)((t >> (16 * k)) & 0xFFFF) / 10f; }
+            internal float[] Datos() { float[] d = new float[8]; for (int b = 0; b < 8; b++) d[b] = Dato(b); return d; }
+        }
         private static readonly Dictionary<string, Ent> tabla = new Dictionary<string, Ent>(StringComparer.Ordinal);
         private static readonly object cerrojo = new object();
         private static bool cargada;
@@ -105,10 +122,11 @@ namespace Rocola
                             string[] c = l.Split('\t');
                             if (c.Length < 5) continue;
                             string[] d = c[4].Split(';'); if (d.Length != 8) continue;
-                            Ent e = new Ent { D = new float[8] }; bool ok = long.TryParse(c[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out e.Largo)
-                                && long.TryParse(c[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out e.Creada) && long.TryParse(c[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out e.Escrita);
-                            for (int b = 0; b < 8 && ok; b++) ok = float.TryParse(d[b], NumberStyles.Float, CultureInfo.InvariantCulture, out e.D[b]) && !float.IsNaN(e.D[b]);
-                            if (ok) tabla[c[0]] = e;
+                            long lg = 0, cr = 0, es = 0; float[] v = new float[8];
+                            bool ok = long.TryParse(c[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out lg) && long.TryParse(c[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out cr)
+                                && long.TryParse(c[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out es);
+                            for (int b = 0; b < 8 && ok; b++) ok = float.TryParse(d[b], NumberStyles.Float, CultureInfo.InvariantCulture, out v[b]) && !float.IsNaN(v[b]);
+                            if (ok) tabla[RocolaOsRutas.De(c[0])] = Ent.De(lg, cr, es, v);
                         }
                 }
                 catch (Exception ex) { RocolaOs.Falla("tecnicas", "leer " + Archivo, ex); }
@@ -125,14 +143,17 @@ namespace Rocola
             Ent e; lock (cerrojo) if (!tabla.TryGetValue(ruta, out e)) return null;
             long l, c, s;
             if (!RocolaOsMedidaTabla.Sello(ruta, out l, out c, out s) || l != e.Largo || c != e.Creada || s != e.Escrita) return null;
-            return e.D;
+            return e.Datos();
         }
         internal static bool Tiene(string ruta) { return De(ruta) != null; }
         // lo que el acumulador oyo de la cancion con el sello que tenia el archivo al empezar (si cambio mientras tanto, no se guarda)
         internal static void Guarda(string ruta, long largo, long creada, long escrita, RocolaOsTonoAcum a)
         {
-            float[] d = a != null ? a.Resultado() : null;
-            if (d == null || ruta == null) return;
+            Guarda(ruta, largo, creada, escrita, a != null ? a.Resultado() : null);
+        }
+        internal static void Guarda(string ruta, long largo, long creada, long escrita, float[] d)
+        {
+            if (d == null || d.Length != 8 || ruta == null) return;
             long l, c, s;
             if (!RocolaOsMedidaTabla.Sello(ruta, out l, out c, out s) || l != largo || c != creada || s != escrita) return;
             Carga();
@@ -142,7 +163,7 @@ namespace Rocola
             sb.Append('\n');
             lock (cerrojo)
             {
-                tabla[ruta] = new Ent { Largo = largo, Creada = creada, Escrita = escrita, D = d };
+                tabla[RocolaOsRutas.De(ruta)] = Ent.De(largo, creada, escrita, d);
                 try { RocolaOsMedidaTabla.AnexaSeguro(RutaArchivo, sb.ToString()); }
                 catch (Exception ex) { RocolaOs.Falla("tecnicas", "escribir " + Archivo, ex); }
             }
@@ -180,7 +201,7 @@ namespace Rocola
                 foreach (KeyValuePair<string, Ent> kv in tabla)
                 {
                     float[] f; bool[] v;
-                    if (!Forma(kv.Value.D, 0f, out f, out v)) continue;
+                    if (!Forma(kv.Value.Datos(), 0f, out f, out v)) continue;
                     for (int b = 0; b < 8; b++) if (v[b]) { sum[b] += f[b]; cuenta[b]++; }
                 }
                 float[] o = new float[8]; bool alguna = false;

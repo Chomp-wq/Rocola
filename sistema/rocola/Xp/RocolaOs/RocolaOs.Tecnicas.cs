@@ -45,9 +45,11 @@ namespace Rocola
 
         // las claves de las tres de este encargo (APAGADAS de fabrica)
         internal const string KMono = "tecnica_mono_bandas", KZumbido = "tecnica_zumbido_mas", KTono = "tecnica_tono_parejo_nuevo";
-        internal static bool Mono { get { return Encendida(KMono); } }
-        internal static bool ZumbidoMas { get { return Encendida(KZumbido); } }
-        internal static bool TonoNuevo { get { return Encendida(KTono); } }
+        // (solo las herramientas de escucha y las pruebas: encender una tecnica dentro del proceso sin tocar rocola_os.txt; null = lo que dice el archivo)
+        internal static bool? ForzarMono, ForzarZumbido, ForzarTono;
+        internal static bool Mono { get { return ForzarMono ?? Encendida(KMono); } }
+        internal static bool ZumbidoMas { get { return ForzarZumbido ?? Encendida(KZumbido); } }
+        internal static bool TonoNuevo { get { return ForzarTono ?? Encendida(KTono); } }
         internal static RocolaOsClave[] Claves()
         {
             return new[]
