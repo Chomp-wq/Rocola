@@ -58,6 +58,7 @@ namespace Rocola
         private static readonly string rocolaOsPqCeldas = Environment.GetEnvironmentVariable("ROCOLA_PQ_CELDAS");
         private static SKBitmap RocolaOsPqCelda(Album a, SKBitmap r, bool queued)
         {
+            RocolaOsClMide.HornAcaba();   // (la 55, CL: solo con ROCOLA_CL_MIDE) hasta aqui, lo que costo hornear la casilla (desde g94)
             if (string.IsNullOrEmpty(rocolaOsPqCeldas) || r == null) return r;
             try
             {

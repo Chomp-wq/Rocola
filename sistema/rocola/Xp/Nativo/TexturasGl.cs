@@ -25,7 +25,7 @@ namespace Rocola
 {
     internal static unsafe class TexturasGl
     {
-        private sealed class Info { internal uint Textura; internal int Ancho, Alto; internal bool Repite; internal long Bytes; }
+        private sealed class Info { internal uint Textura; internal int Ancho, Alto; internal bool Repite; internal long Bytes; internal bool Reusable; }
         private static readonly object candado = new object();
         private static readonly Dictionary<uint, Info> registro = new Dictionary<uint, Info>();
         // (30-11-2026, rendimiento) la ultima textura consultada (Existe y Envoltura se llaman una tras otra por cada cambio de textura de la
@@ -65,6 +65,11 @@ namespace Rocola
         // OpenGL no la hace: mas grande que GL_MAX_TEXTURE_SIZE, que en Direct3D era D3DERR_INVALIDCALL).
         internal static uint Nueva(int ancho, int alto)
         {
+            long m0 = RocolaOsClMide.Empieza();   // (la 55, CL: solo con ROCOLA_CL_MIDE, las pruebas) lo que cuesta crear una textura
+            try { return NuevaDe(ancho, alto); } finally { RocolaOsClMide.Suma(ref RocolaOsClMide.TexNuevaN, ref RocolaOsClMide.TexNuevaNs, m0); }
+        }
+        private static uint NuevaDe(int ancho, int alto)
+        {
             if (hiloGl < 0) hiloGl = Thread.CurrentThread.ManagedThreadId;
             if (ancho <= 0 || alto <= 0 || ancho > Maxima() || alto > Maxima()) return 0;
             while (GlMas.GetError() != 0) { }
@@ -81,6 +86,55 @@ namespace Rocola
             Interlocked.Add(ref bytes, i.Bytes);
             return n;
         }
+
+        // (la 55, CL) LAS TEXTURAS QUE SE REUSAN. Las que hace CreateTexturePow2 de XP (las portadas de la pared y las casillas, por CreaTexturaManejada:
+        // gancho g1311 de Codigo/D3D9Star.cs) se llenan ENTERAS al momento (SubeBitmapBorde sube toda la textura, con el borde extendido), asi
+        // que lo que tenia antes no se ve nunca. Al soltarse una de esas (la pared expulsa una portada o una casilla vieja), en vez de borrarla
+        // (glDeleteTextures) se guarda un rato, y la siguiente que se pida de LA MISMA MEDIDA la reusa: sin glGenTextures, glTexImage2D ni sus
+        // parametros (el controlador no reserva ni suelta memoria), y despues se llena como siempre con glTexSubImage2D. Para lo demas es como si se
+        // hubiera borrado: sale del registro (Existe, Medida, Bytes y Vivas no la cuentan) y se avisa a los dispositivos (AlBorrar). Solo se reusa una que
+        // lleva al menos 2 cuadros soltada (la tarjeta ya no la esta dibujando); como mucho 8 de cada medida y 32 en total (8 MB con portadas de
+        // 256x256); y la que pasa 2 s sin reusarse se borra de verdad. Solo en el hilo de OpenGL.
+        private sealed class Guardada { internal Info I; internal long Desde; }
+        private static readonly List<Guardada> guardadas = new List<Guardada>();
+        private static readonly Stack<Guardada> libresGuardada = new Stack<Guardada>();   // (sin pedir memoria por textura)
+        private static long cuadro, bytesGuardadas;
+        internal static long BytesGuardadas { get { return Interlocked.Read(ref bytesGuardadas); } }
+        internal static int Reusadas, Guardadas;
+        private const int MaxPorMedida = 8, MaxGuardadas = 32, CuadrosEspera = 4, CuadrosVida = 240;   // (cuadro avanza dos veces por cuadro: al empezar y al presentar)
+        internal static uint NuevaReusable(int ancho, int alto)
+        {
+            if (RocolaOsClMide.SinRepuesto) return Nueva(ancho, alto);   // (solo las pruebas, ROCOLA_CL_SIN_REPUESTO=1: como antes, para medirlo)
+            if (EnHiloGl && hiloGl >= 0)
+            {
+                Info i = null;
+                lock (candado)
+                {
+                    for (int k = 0; k < guardadas.Count; k++)
+                    {
+                        Guardada g = guardadas[k];
+                        if (g.I.Ancho == ancho && g.I.Alto == alto && cuadro - g.Desde >= CuadrosEspera) { i = g.I; guardadas.RemoveAt(k); g.I = null; libresGuardada.Push(g); break; }
+                    }
+                    if (i != null) { registro[i.Textura] = i; OlvidaRecientes(); }
+                }
+                if (i != null)
+                {
+                    Interlocked.Add(ref bytesGuardadas, -i.Bytes); Interlocked.Add(ref bytes, i.Bytes);
+                    Reusadas++; if (RocolaOsClMide.Activa) Interlocked.Increment(ref RocolaOsClMide.TexReusaN);
+                    return i.Textura;
+                }
+            }
+            uint n = Nueva(ancho, alto);
+            if (n != 0) { Info j = Busca(n); if (j != null) j.Reusable = true; }
+            return n;
+        }
+        // (con el candado puesto) las guardadas que pasaron su vida, a borrar de verdad
+        private static void Caducan(List<uint> fuera)
+        {
+            for (int k = guardadas.Count - 1; k >= 0; k--)
+                if (cuadro - guardadas[k].Desde > CuadrosVida) { Guardada g = guardadas[k]; fuera.Add(g.I.Textura); Interlocked.Add(ref bytesGuardadas, -g.I.Bytes); guardadas.RemoveAt(k); g.I = null; libresGuardada.Push(g); }
+        }
+        private static readonly List<uint> caducadas = new List<uint>();
 
         // El framebuffer para pintar en la textura. sinAlfa (lo que era X8R8G8B8): se pone a (0, 0, 0, 1). Deja puestos el framebuffer y la
         // mascara de color que habia. 0 si OpenGL no lo deja pintar.
@@ -147,6 +201,12 @@ namespace Rocola
         // cabe en la textura o la textura no es de la tarjeta (en Direct3D, LockRect daba D3DERR_INVALIDCALL).
         internal static bool Sube(uint textura, int x, int y, int ancho, int alto, IntPtr datos)
         {
+            long m0 = RocolaOsClMide.Empieza();   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta subir los puntos
+            try { return SubeDe(textura, x, y, ancho, alto, datos); }
+            finally { if (m0 != 0) { RocolaOsClMide.Suma(ref RocolaOsClMide.TexSubeN, ref RocolaOsClMide.TexSubeNs, m0); Interlocked.Add(ref RocolaOsClMide.TexSubeBytes, (long)Math.Max(0, ancho) * Math.Max(0, alto) * 4); } }
+        }
+        private static bool SubeDe(uint textura, int x, int y, int ancho, int alto, IntPtr datos)
+        {
             Info i;
             lock (candado) if (!registro.TryGetValue(textura, out i)) return false;
             if (x < 0 || y < 0 || ancho <= 0 || alto <= 0 || x + ancho > i.Ancho || y + alto > i.Alto) return false;
@@ -181,13 +241,34 @@ namespace Rocola
         // ---- borrar ----
         internal static void Borra(uint textura)
         {
+            long m0 = RocolaOsClMide.Empieza();   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta borrar una textura
+            try { BorraDe(textura); } finally { RocolaOsClMide.Suma(ref RocolaOsClMide.TexBorraN, ref RocolaOsClMide.TexBorraNs, m0); }
+        }
+        private static void BorraDe(uint textura)
+        {
             Info i;
             lock (candado) { if (!registro.TryGetValue(textura, out i)) return; registro.Remove(textura); OlvidaRecientes(); }
             Interlocked.Add(ref bytes, -i.Bytes);
             if (!EnHiloGl) { lock (candado) porBorrar.Add(textura); return; }
+            if (i.Reusable && GuardaParaReusar(i)) { Action<uint> ag = AlBorrar; if (ag != null) ag(textura); return; }   // (la 55, CL: se guarda para reusarla; para lo demas, borrada)
             GL.DeleteTextures(1, &textura);
             Action<uint> a = AlBorrar;
             if (a != null) a(textura);
+        }
+        // (la 55, CL) guardarla para reusar (en el hilo de OpenGL): si caben (8 de su medida, 32 en total); si no, false (se borra como siempre)
+        private static bool GuardaParaReusar(Info i)
+        {
+            lock (candado)
+            {
+                if (guardadas.Count >= MaxGuardadas) return false;
+                int deEsta = 0;
+                for (int k = 0; k < guardadas.Count; k++) if (guardadas[k].I.Ancho == i.Ancho && guardadas[k].I.Alto == i.Alto) deEsta++;
+                if (deEsta >= MaxPorMedida) return false;
+                Guardada g = libresGuardada.Count > 0 ? libresGuardada.Pop() : new Guardada();
+                g.I = i; g.Desde = cuadro; guardadas.Add(g);
+            }
+            Interlocked.Add(ref bytesGuardadas, i.Bytes); Guardadas++;
+            return true;
         }
         // lo que se solto desde otro hilo (al empezar cada cuadro y al presentar)
         internal static void BorraPendientes()
@@ -197,7 +278,10 @@ namespace Rocola
             {
                 if (porBorrar.Count > 0) { t = porBorrar.ToArray(); porBorrar.Clear(); }
                 if (fbosPorBorrar.Count > 0) { f = fbosPorBorrar.ToArray(); fbosPorBorrar.Clear(); }
+                cuadro++;   // (la 55, CL) el reloj de las guardadas para reusar
+                if (guardadas.Count > 0) Caducan(caducadas);
             }
+            if (caducadas.Count > 0 && EnHiloGl) { foreach (uint n0 in caducadas) { uint n = n0; GL.DeleteTextures(1, &n); } caducadas.Clear(); }
             if (t != null) foreach (uint n0 in t) { uint n = n0; GL.DeleteTextures(1, &n); Action<uint> a = AlBorrar; if (a != null) a(n); }
             if (f != null) foreach (uint n0 in f) { uint n = n0; GlMas.DeleteFramebuffers(1, &n); }
         }

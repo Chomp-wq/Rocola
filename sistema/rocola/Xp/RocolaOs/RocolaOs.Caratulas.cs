@@ -189,6 +189,20 @@ namespace Rocola
         // esperando, se abre el segundo lector; y el lector que decodifica cuando ya estan los de XP decodificando, a nice 19.
         private SKBitmap RocolaOsDecodificaPortada(string key, string identidad, out SKBitmap pendiente)
         {
+            // (la 55, CL) LA PORTADA YA DESCOMPRIMIDA: si su miniatura ya se descomprimio antes y se guardo en el espacio de Rocola OS, sus mismos
+            // puntos, sin leer el PNG ni descomprimirlo (RocolaOs.CasillasListas.cs); si no, lo de siempre y, si salio del PNG, se guarda de fondo
+            RocolaOsPortadasListas.Pendiente apuntar;
+            SKBitmap lista = RocolaOsPortadaLista(key, identidad, out apuntar);
+            if (lista != null) { pendiente = null; return lista; }
+            bool mini = RocolaOsClMide.Activa && identidad != null && MiniaturaGuardada(identidad) != null;   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta
+            long m0 = RocolaOsClMide.Empieza();                                                                   // descomprimir la portada, de su miniatura o de la original
+            SKBitmap r = RocolaOsDecodificaPortadaDeXp(key, identidad, out pendiente);
+            if (mini) RocolaOsClMide.Suma(ref RocolaOsClMide.DecoMiniN, ref RocolaOsClMide.DecoMiniNs, m0); else RocolaOsClMide.Suma(ref RocolaOsClMide.DecoN, ref RocolaOsClMide.DecoNs, m0);
+            if (apuntar != null) RocolaOsPortadasListas.Apunta(apuntar, r, pendiente);
+            return r;
+        }
+        private SKBitmap RocolaOsDecodificaPortadaDeXp(string key, string identidad, out SKBitmap pendiente)
+        {
             if (!RocolaOs.Encendida(RocolaOsCaratulasNombre) || !RocolaOs.AjusteSiNo(RocolaOsCaratulasDosLectores))
             {
                 if (rosLectorAlFondo) { PrioridadHilo.AlArrancar(); rosLectorAlFondo = false; }   // (la clave se apago con uno al fondo)
