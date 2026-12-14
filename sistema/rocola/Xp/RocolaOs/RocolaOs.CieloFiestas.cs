@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 
 namespace Rocola
 {
@@ -117,14 +118,16 @@ namespace Rocola
         internal static readonly RocolaOsCalendarioHoy Nada = new RocolaOsCalendarioHoy(new RocolaOsFiesta[0], new RocolaOsFechaPropia[0], new string[0], null, 0);
         internal RocolaOsCalendarioHoy(RocolaOsFiesta[] f, RocolaOsFechaPropia[] p, string[] m, DateTime? fuegos, int cuenta)
         { Fiestas = f; Propias = p; Mensajes = m; ProximosFuegos = fuegos; CuentaFuegos = cuenta; }
+        private string nombres;   // (la 55, B12) el texto de los nombres, armado una vez (el objeto no cambia)
         internal string Nombres
         {
             get
             {
+                string ya = nombres; if (ya != null) return ya;
                 StringBuilder sb = new StringBuilder();
                 foreach (RocolaOsFiesta x in Fiestas) sb.Append(sb.Length > 0 ? ", " : "").Append(x.Clave);
                 foreach (RocolaOsFechaPropia x in Propias) sb.Append(sb.Length > 0 ? ", " : "").Append(x.Tipo).Append(' ').Append(x.Texto);
-                return sb.Length > 0 ? sb.ToString() : "ninguna";
+                return nombres = sb.Length > 0 ? sb.ToString() : "ninguna";
             }
         }
     }
@@ -223,10 +226,23 @@ namespace Rocola
         }
 
         // LO DE HOY (la hora local del cielo, con rocola_fechas.txt ya leido)
+        // (la 55, B12) lo de hoy se arma una vez por dia y por archivo de fechas (antes, cada segundo, con las listas, los arreglos y el texto de los nombres); lo unico que
+        // corre con la hora son los proximos fuegos y su cuenta: si son los mismos, sale el mismo objeto (inmutable)
+        private sealed class HoyGuardado { internal DateTime Dia; internal RocolaOsFechasArchivo Archivo; internal RocolaOsCalendarioHoy Hoy; }
+        private static HoyGuardado hoyGuardado;
         internal static RocolaOsCalendarioHoy De(DateTime local, RocolaOsFechasArchivo archivo)
         {
             if (archivo == null) archivo = RocolaOsFechasArchivo.Vacio;
             DateTime dia = local.Date;
+            int cuenta0; DateTime? fuegos0 = ProximosFuegos(local, archivo, out cuenta0);
+            HoyGuardado g = Volatile.Read(ref hoyGuardado);
+            if (g != null && g.Dia == dia && ReferenceEquals(g.Archivo, archivo) && g.Hoy.ProximosFuegos == fuegos0 && g.Hoy.CuentaFuegos == cuenta0) return g.Hoy;
+            RocolaOsCalendarioHoy nuevo = ArmaHoy(local, dia, archivo);
+            Volatile.Write(ref hoyGuardado, new HoyGuardado { Dia = dia, Archivo = archivo, Hoy = nuevo });
+            return nuevo;
+        }
+        private static RocolaOsCalendarioHoy ArmaHoy(DateTime local, DateTime dia, RocolaOsFechasArchivo archivo)
+        {
             List<RocolaOsFiesta> fiestas = DeFabrica(dia);
             List<RocolaOsFechaPropia> propias = new List<RocolaOsFechaPropia>();
             List<string> mensajes = new List<string>();

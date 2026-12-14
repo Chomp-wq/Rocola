@@ -253,7 +253,7 @@ namespace Rocola
             // (30-11-2026, rendimiento) la memoria se mira cada 10 s (antes cada segundo: dos llamadas al sistema en el hilo de la pantalla)
             if (rocolaOsPgLatidos % 10 == 0)
             {
-                long mem = Environment.WorkingSet, gc = GC.GetTotalMemory(false);
+                long mem = RocolaOsLecturaBarata.WorkingSet(), gc = GC.GetTotalMemory(false);
                 if (mem > rocolaOsPgMemMax) rocolaOsPgMemMax = mem;
                 if (gc > rocolaOsPgGcMax) rocolaOsPgGcMax = gc;
             }
@@ -1249,83 +1249,102 @@ namespace Rocola
             sb.Append(nombre).Append("_de_mas_de_50ms=").Append(lentos50.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append(nombre).Append("_de_mas_de_100ms=").Append(lentos100.ToString(CultureInfo.InvariantCulture)).Append('\n');
         }
-        private string rocolaOsPgUltimoEstado;   // (30-11-2026, rendimiento) lo ultimo escrito en el estado (2-12-2026: sin sus lineas que siempre cambian)
         private long rocolaOsPgUltimaEscrituraMs;
-        private static string RocolaOsPgSinLineas(string texto, string a, string b)
+        // (la 55, B12) EL ESTADO DE LA PARED SIN MEMORIA NUEVA: el texto se arma cada 2 s en un StringBuilder que no se tira (antes: uno nuevo, sus cadenas de cada numero,
+        // el texto entero, y otro texto entero sin las dos lineas que siempre cambian, para compararlos: unos 15-20 KB cada vez, la mitad de lo que pedia el latido). Las
+        // dos lineas que siempre cambian (memoria_mb y gc_mb) van al FINAL (quien lo lee las busca por su nombre), asi lo estable se compara en sitio con lo ultimo escrito
+        // (una copia en un arreglo que solo crece) y esas dos lineas solo se arman, con su lectura de /proc, cuando de verdad se va a escribir (como mucho cada 60 s).
+        private static readonly StringBuilder rocolaOsPgSb = new StringBuilder(4096);
+        private static string rocolaOsPgRuta, rocolaOsPgRutaT; private static char[] rocolaOsPgEscrito = new char[0];
+        private static char[] rocolaOsPgPrevio = new char[0]; private static int rocolaOsPgPrevioLargo = -1;
+        private static bool RocolaOsPgIgualAlPrevio(StringBuilder sb)
         {
-            StringBuilder o = new StringBuilder(texto.Length);
-            int i = 0;
-            while (i < texto.Length)
+            if (rocolaOsPgPrevioLargo != sb.Length) return false;
+            int o = 0;
+            foreach (ReadOnlyMemory<char> t in sb.GetChunks())
             {
-                int f = texto.IndexOf('\n', i); if (f < 0) f = texto.Length - 1;
-                if (string.CompareOrdinal(texto, i, a, 0, a.Length) != 0 && string.CompareOrdinal(texto, i, b, 0, b.Length) != 0) o.Append(texto, i, f - i + 1);
-                i = f + 1;
+                if (!t.Span.SequenceEqual(new ReadOnlySpan<char>(rocolaOsPgPrevio, o, t.Length))) return false;
+                o += t.Length;
             }
-            return o.ToString();
+            return true;
         }
         private void RocolaOsPgEscribeEstado()
         {
             try
             {
+                lock (rocolaOsPgSb)
+                {
                 RocolaOsPgCatalogo c = rocolaOsPgCat;
-                StringBuilder sb = new StringBuilder(1024);
+                StringBuilder sb = rocolaOsPgSb; sb.Clear();
                 sb.Append("catalogo=").Append(RocolaOsPgDescarga.Estado).Append('\n');
-                if (c != null) sb.Append("catalogo_fecha=").Append(c.Fecha).Append("\ncatalogo_discos=").Append(c.Discos.ToString(CultureInfo.InvariantCulture)).Append("\ncatalogo_kb=").Append((c.Datos.Length / 1024).ToString(CultureInfo.InvariantCulture)).Append('\n');
-                sb.Append("catalogo_mirados=").Append(Interlocked.Read(ref RocolaOsPgDescarga.Mirados).ToString(CultureInfo.InvariantCulture)).Append("\ncatalogo_bajados=").Append(Interlocked.Read(ref RocolaOsPgDescarga.Bajados).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                if (c != null) sb.Append("catalogo_fecha=").Append(c.Fecha).Append("\ncatalogo_discos=").Append(c.Discos).Append("\ncatalogo_kb=").Append(c.Datos.Length / 1024).Append('\n');
+                sb.Append("catalogo_mirados=").Append(Interlocked.Read(ref RocolaOsPgDescarga.Mirados)).Append("\ncatalogo_bajados=").Append(Interlocked.Read(ref RocolaOsPgDescarga.Bajados)).Append('\n');
                 sb.Append("va=").Append(RocolaOsPgVa ? "si" : "no").Append('\n');
-                sb.Append("letra=").Append(currentLetter).Append("\npagina=").Append(page.ToString(CultureInfo.InvariantCulture)).Append("\nelegido=").Append(selAlbumIndex.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("letra=").Append(currentLetter).Append("\npagina=").Append(page).Append("\nelegido=").Append(selAlbumIndex).Append('\n');
                 RocolaOsPgLetra m = RocolaOsPgMirada();
                 if (m != null)
                 {
-                    sb.Append("paginas=").Append(((m.Lista.Count + PageSize - 1) / PageSize).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                    sb.Append("paginas=").Append((m.Lista.Count + PageSize - 1) / PageSize).Append('\n');
                     Album a = selAlbumIndex >= 0 && selAlbumIndex < m.Lista.Count ? m.Lista[selAlbumIndex] : null;
                     if (a != null) sb.Append("elegido_disco=").Append(a.Artist).Append(" - ").Append(a.Name).Append('\n');
                     sb.Append("pastilla=").Append(selAlbumIndex >= 0 && selAlbumIndex < m.Generos.Length ? m.Generos[selAlbumIndex] ?? "" : "").Append('\n');
                     int conP = 0, ini = page * PageSize;
                     for (int i = ini; i < ini + PageSize && i < m.Lista.Count; i++) if (m.Generos[i] != null) conP++;
-                    sb.Append("pagina_con_pastilla=").Append(conP.ToString(CultureInfo.InvariantCulture)).Append("\nletra_con_pastilla=").Append(m.Pastillas.Count.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                    sb.Append("pagina_con_pastilla=").Append(conP).Append("\nletra_con_pastilla=").Append(m.Pastillas.Count).Append('\n');
                 }
                 else sb.Append("pastilla=\n");
-                sb.Append("vista=").Append(rocolaOsPgVista == null ? 0 : rocolaOsPgVista.Length).Append("\ncasillas_con_pastilla=").Append(Interlocked.Read(ref rocolaOsPgHorneadas).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("vista=").Append(rocolaOsPgVista == null ? 0 : rocolaOsPgVista.Length).Append("\ncasillas_con_pastilla=").Append(Interlocked.Read(ref rocolaOsPgHorneadas)).Append('\n');
                 sb.Append("en_memoria=");
                 if (rocolaOsPgListas != null) foreach (RocolaOsPgLetra e in rocolaOsPgListas) sb.Append(e.Letra);
                 sb.Append('\n');
-                sb.Append("canceladas=").Append(rocolaOsPgCanceladas.ToString(CultureInfo.InvariantCulture)).Append("\narmadas=").Append(rocolaOsPgArmadas.ToString(CultureInfo.InvariantCulture)).Append("\narmada_ms_max=").Append(rocolaOsPgArmadasMsMax.ToString(CultureInfo.InvariantCulture)).Append('\n');
-                sb.Append("cambiadas_mirando=").Append(rocolaOsPgCambios.ToString(CultureInfo.InvariantCulture)).Append("\npaginas_vistas=").Append(rocolaOsPgCambiosPagina.ToString(CultureInfo.InvariantCulture)).Append('\n');
-                sb.Append("ocultos=").Append((rocolaOsPgOcultos != null ? rocolaOsPgOcultos.Count : 0).ToString(CultureInfo.InvariantCulture)).Append('\n');
-                sb.Append("portadas_pedidas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Pedidas).ToString(CultureInfo.InvariantCulture))
-                  .Append("\nportadas_bajadas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Bajadas).ToString(CultureInfo.InvariantCulture))
-                  .Append("\nportadas_sin=").Append(Interlocked.Read(ref RocolaOsPgPortadas.NoTienen).ToString(CultureInfo.InvariantCulture))
-                  .Append("\nportadas_fallidas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Fallidas).ToString(CultureInfo.InvariantCulture))
-                  .Append("\nportadas_dejadas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Dejadas).ToString(CultureInfo.InvariantCulture))
-                  .Append("\nportadas_borradas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Borradas).ToString(CultureInfo.InvariantCulture))
-                  .Append("\nportadas_mb=").Append((RocolaOsPgPortadas.BytesEnDisco / 1024.0 / 1024.0).ToString("0.0", CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("canceladas=").Append(rocolaOsPgCanceladas).Append("\narmadas=").Append(rocolaOsPgArmadas).Append("\narmada_ms_max=").Append(rocolaOsPgArmadasMsMax).Append('\n');
+                sb.Append("cambiadas_mirando=").Append(rocolaOsPgCambios).Append("\npaginas_vistas=").Append(rocolaOsPgCambiosPagina).Append('\n');
+                sb.Append("ocultos=").Append(rocolaOsPgOcultos != null ? rocolaOsPgOcultos.Count : 0).Append('\n');
+                sb.Append("portadas_pedidas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Pedidas))
+                  .Append("\nportadas_bajadas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Bajadas))
+                  .Append("\nportadas_sin=").Append(Interlocked.Read(ref RocolaOsPgPortadas.NoTienen))
+                  .Append("\nportadas_fallidas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Fallidas))
+                  .Append("\nportadas_dejadas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Dejadas))
+                  .Append("\nportadas_borradas=").Append(Interlocked.Read(ref RocolaOsPgPortadas.Borradas))
+                  .Append("\nportadas_mb=").Append(CultureInfo.InvariantCulture, $"{RocolaOsPgPortadas.BytesEnDisco / 1024.0 / 1024.0:0.0}").Append('\n');
                 // (27-11-2026) lo que no entra y las portadas a la mano (el paquete, la cache y el relleno)
-                sb.Append("excluidos=").Append(rocolaOsPgExcluidos.ToString(CultureInfo.InvariantCulture)).Append("\nesperando_portada=").Append(rocolaOsPgSinMano.ToString(CultureInfo.InvariantCulture))
-                  .Append("\npaquete=").Append(RocolaOsPgPaquete.Estado).Append("\npaquete_portadas=").Append(RocolaOsPgPaquete.Discos.ToString(CultureInfo.InvariantCulture))
-                  .Append("\npaquete_partes=").Append(RocolaOsPgPaquete.Partes.ToString(CultureInfo.InvariantCulture)).Append("\npaquete_bajadas=").Append(Interlocked.Read(ref RocolaOsPgPaquete.Bajados).ToString(CultureInfo.InvariantCulture))
-                  .Append("\npaquete_extraidas=").Append(Interlocked.Read(ref RocolaOsPgPaquete.Extraidas).ToString(CultureInfo.InvariantCulture))
-                  .Append("\nrelleno_encargadas=").Append(Interlocked.Read(ref RocolaOsPgRelleno.Encargadas).ToString(CultureInfo.InvariantCulture))
-                  .Append("\nrelleno_bajadas=").Append(Interlocked.Read(ref RocolaOsPgRelleno.Bajadas).ToString(CultureInfo.InvariantCulture))
-                  .Append("\nrelleno_sin_portada=").Append(Interlocked.Read(ref RocolaOsPgRelleno.Sin404).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("excluidos=").Append(rocolaOsPgExcluidos).Append("\nesperando_portada=").Append(rocolaOsPgSinMano)
+                  .Append("\npaquete=").Append(RocolaOsPgPaquete.Estado).Append("\npaquete_portadas=").Append(RocolaOsPgPaquete.Discos)
+                  .Append("\npaquete_partes=").Append(RocolaOsPgPaquete.Partes).Append("\npaquete_bajadas=").Append(Interlocked.Read(ref RocolaOsPgPaquete.Bajados))
+                  .Append("\npaquete_extraidas=").Append(Interlocked.Read(ref RocolaOsPgPaquete.Extraidas))
+                  .Append("\nrelleno_encargadas=").Append(Interlocked.Read(ref RocolaOsPgRelleno.Encargadas))
+                  .Append("\nrelleno_bajadas=").Append(Interlocked.Read(ref RocolaOsPgRelleno.Bajadas))
+                  .Append("\nrelleno_sin_portada=").Append(Interlocked.Read(ref RocolaOsPgRelleno.Sin404)).Append('\n');
                 long api = RocolaOsSpotifyCatalogoApi.Peticiones;
-                sb.Append("api_peticiones=").Append(api.ToString(CultureInfo.InvariantCulture)).Append('\n');
-                sb.Append("memoria_mb=").Append((Environment.WorkingSet / 1048576).ToString(CultureInfo.InvariantCulture)).Append("\nmemoria_mb_max=").Append((rocolaOsPgMemMax / 1048576).ToString(CultureInfo.InvariantCulture))
-                  .Append("\ngc_mb=").Append((GC.GetTotalMemory(false) / 1048576).ToString(CultureInfo.InvariantCulture)).Append("\ngc_mb_max=").Append((rocolaOsPgGcMax / 1048576).ToString(CultureInfo.InvariantCulture)).Append("\nvivo_mb_max=").Append((rocolaOsPgVivoMax / 1048576).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("api_peticiones=").Append(api).Append('\n');
+                sb.Append("memoria_mb_max=").Append(rocolaOsPgMemMax / 1048576).Append("\ngc_mb_max=").Append(rocolaOsPgGcMax / 1048576).Append("\nvivo_mb_max=").Append(rocolaOsPgVivoMax / 1048576).Append('\n');
                 if (rocolaOsPgCuadros != null) { RocolaOsPgPercentiles(sb, "todos", rocolaOsPgCuadros); RocolaOsPgPercentiles(sb, "hojeo", rocolaOsPgCuadrosHojeo); }
                 RocolaOsPgMide.Escribe(sb);   // (solo con ROCOLA_PARED_MIDE_CPU=1)
                 // (30-11-2026, rendimiento) solo se escribe si el texto cambio desde lo ultimo escrito (mismas claves; sigue como mucho cada 2 s)
-                string texto = sb.ToString();
-                // (2-12-2026, F5) «memoria_mb» y «gc_mb» cambian siempre: la comparacion de arriba nunca saltaba (una escritura cada 2 s sin que nadie la lea:
-                // es del arnes de pruebas). Se comparan SIN esas dos lineas y se escribe con ellas al menos cada 60 s (con las medidas de cuadros de las pruebas, todo como antes).
-                string estable = rocolaOsPgCuadros != null ? texto : RocolaOsPgSinLineas(texto, "memoria_mb=", "gc_mb=");
-                if (string.Equals(estable, rocolaOsPgUltimoEstado, StringComparison.Ordinal) && Environment.TickCount64 - rocolaOsPgUltimaEscrituraMs < 60000) return;
-                string dir = RocolaOs.Run("rocola-xp/pared");
-                Directory.CreateDirectory(dir);
-                string ruta = Path.Combine(dir, "estado"), t = ruta + ".t";
-                File.WriteAllText(t, texto);
-                File.Move(t, ruta, true);
-                rocolaOsPgUltimoEstado = estable; rocolaOsPgUltimaEscrituraMs = Environment.TickCount64;
+                // (2-12-2026, F5) «memoria_mb» y «gc_mb» cambian siempre: se comparan SIN esas dos lineas y se escribe con ellas al menos cada 60 s (con las medidas de cuadros de las pruebas, todo como antes).
+                bool conCuadros = rocolaOsPgCuadros != null;
+                int largoEstable = sb.Length;
+                if (!conCuadros && RocolaOsPgIgualAlPrevio(sb) && Environment.TickCount64 - rocolaOsPgUltimaEscrituraMs < 60000) return;
+                if (!conCuadros)
+                {   // lo estable de esta vez, para la comparacion de la siguiente
+                    if (rocolaOsPgPrevio.Length < largoEstable) rocolaOsPgPrevio = new char[largoEstable + 1024];
+                    sb.CopyTo(0, rocolaOsPgPrevio, 0, largoEstable); rocolaOsPgPrevioLargo = largoEstable;
+                }
+                sb.Append("memoria_mb=").Append(RocolaOsLecturaBarata.WorkingSet() / 1048576).Append("\ngc_mb=").Append(GC.GetTotalMemory(false) / 1048576).Append('\n');
+                if (rocolaOsPgRuta == null)
+                {
+                    string dir = RocolaOs.Run("rocola-xp/pared");
+                    Directory.CreateDirectory(dir);
+                    rocolaOsPgRuta = Path.Combine(dir, "estado"); rocolaOsPgRutaT = rocolaOsPgRuta + ".t";
+                }
+                int largoTodo = sb.Length;
+                if (rocolaOsPgEscrito.Length < largoTodo) rocolaOsPgEscrito = new char[largoTodo + 2048];
+                sb.CopyTo(0, rocolaOsPgEscrito, 0, largoTodo);
+                try { File.WriteAllText(rocolaOsPgRutaT, new ReadOnlySpan<char>(rocolaOsPgEscrito, 0, largoTodo)); }
+                catch (DirectoryNotFoundException) { rocolaOsPgRuta = null; throw; }   // (si la carpeta de /run se fue, la siguiente vez se hace otra vez)
+                File.Move(rocolaOsPgRutaT, rocolaOsPgRuta, true);
+                rocolaOsPgUltimaEscrituraMs = Environment.TickCount64;
+                }
             }
             catch (Exception ex) { RocolaOs.Falla("pared_generos", "al escribir el estado", ex); }
         }

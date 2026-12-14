@@ -84,7 +84,7 @@ namespace Rocola
                 if (t - ideasDestinoMs >= 10000)
                 {
                     ideasDestinoMs = t;
-                    string d; string motivo = RocolaOsMusicaDestino(out d);
+                    string d; string motivo = RocolaOsMusicaDestinoCache(out d);   // (la 55, B12) sin leer /proc/mounts entero cada 10 s: se vuelve a calcular solo si cambio algo
                     RocolaOsTelefonoIdeas.PonDestino(d, motivo);
                 }
                 // la foto de la pantalla y el recorrido de bocinas
@@ -503,7 +503,8 @@ namespace Rocola
         {
             if (t.Year < 2026) return null;
             string dia = AtraccionSemanaDatos.ClaveDia(t);
-            Noche n = noches.Find(x => x.Dia == dia);
+            Noche n = null;   // (la 55, B12) sin la funcion anonima de Find (armaba un cierre en cada llamada)
+            for (int i = 0; i < noches.Count; i++) if (noches[i].Dia == dia) { n = noches[i]; break; }
             if (n == null && crea)
             {
                 n = new Noche { Dia = dia };
