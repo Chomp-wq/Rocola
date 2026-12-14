@@ -17,6 +17,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 
 namespace Rocola
@@ -26,6 +27,8 @@ namespace Rocola
         public string Id, Nombre, Que, Ayuda, Clave;
         public int Orden;
         public Func<string> Motivo;     // el texto ambar de por que esta en gris (null: se puede usar)
+        // (55, TEB) una tecnica con grados (la 1: suave, media, radio): la clave entera (1 a N) y los nombres; en la hoja sale una eleccion bajo el interruptor
+        public string GradoClave; public string[] Grados; public int GradoFabrica = 0;   // la clave guarda el NUMERO DE LA OPCION (0 a N-1), el mismo que lee y pone la fila de la hoja
     }
 
     internal static class RocolaOsTecnicas
@@ -41,6 +44,9 @@ namespace Rocola
         {
             lock (cerrojo) { List<RocolaOsTecnica> l = new List<RocolaOsTecnica>(lista); l.Sort((a, b) => a.Orden != b.Orden ? a.Orden.CompareTo(b.Orden) : string.CompareOrdinal(a.Id, b.Id)); return l.ToArray(); }
         }
+        // (55, TEB) las claves de las tecnicas de los demas encargos: cada una declara las suyas aqui desde su [ModuleInitializer]
+        private static readonly List<RocolaOsClave> extras = new List<RocolaOsClave>();
+        internal static void RegistraClaves(params RocolaOsClave[] ks) { lock (cerrojo) foreach (RocolaOsClave k in ks) { extras.RemoveAll(x => x.Nombre == k.Nombre); extras.Add(k); } }
         internal static bool Encendida(string clave) { return RocolaOs.AjusteSiNo(clave); }
 
         // las claves de las tres de este encargo (APAGADAS de fabrica)
@@ -52,12 +58,15 @@ namespace Rocola
         internal static bool TonoNuevo { get { return ForzarTono ?? Encendida(KTono); } }
         internal static RocolaOsClave[] Claves()
         {
-            return new[]
+            List<RocolaOsClave> todas = new List<RocolaOsClave>
             {
                 RocolaOsClave.SiNo(KMono, false, true, "tecnica 3 del billar: pasar a mono sin cancelaciones (por bandas, cuidando la energia); vale desde la siguiente cancion y vuelve a medir la biblioteca con la B"),
                 RocolaOsClave.SiNo(KZumbido, false, true, "tecnica 23: quitar tambien el 5.o y el 6.o armonico del zumbido de la corriente (hasta 360 Hz), en las canciones con zumbido medido; vale desde la siguiente cancion"),
                 RocolaOsClave.SiNo(KTono, false, true, "tecnica 25: el tono parejo con la medida nueva (el tono de cada cancion se mide al medirla; sin IA); vale desde la siguiente cancion"),
             };
+            todas.AddRange(RocolaOsTecnicasB.ClavesB());   // (55, TEB)
+            lock (cerrojo) todas.AddRange(extras);
+            return todas.ToArray();
         }
 
         [ModuleInitializer]
@@ -96,6 +105,10 @@ namespace Rocola
             {
                 RocolaOsTecnica tt = t;
                 filas.Add(UnicaFilas.Interruptor(tt.Nombre, tt.Que, () => RocolaOs.AjusteSiNo(tt.Clave), v => UnicaTecnicaPon(tt.Clave, v), fabrica: false, clave: tt.Clave, motivo: tt.Motivo, ayuda: tt.Ayuda));
+                if (tt.GradoClave != null && tt.Grados != null && tt.Grados.Length > 1)
+                    filas.Add(UnicaFilas.Eleccion("Grado: " + tt.Nombre.ToLowerInvariant(), "Cuánto actúa; vale desde la siguiente canción.", tt.Grados,
+                        () => Math.Max(0, Math.Min(tt.Grados.Length - 1, RocolaOs.AjusteEntero(tt.GradoClave))), i => UnicaTecnicaPon(tt.GradoClave, i.ToString(CultureInfo.InvariantCulture)),
+                        fabrica: tt.GradoFabrica, clave: tt.GradoClave, motivo: () => RocolaOs.AjusteSiNo(tt.Clave) ? null : "Primero enciende la técnica."));
             }
             return new UnicaHoja
             {
@@ -103,9 +116,10 @@ namespace Rocola
                 Tarjetas = new[] { UnicaTarjeta.Nueva("TÉCNICAS", cTec, -1, filas.ToArray()) },
             };
         }
-        private static void UnicaTecnicaPon(string clave, bool v)
+        private static void UnicaTecnicaPon(string clave, bool v) { UnicaTecnicaPon(clave, v ? "1" : "0"); }
+        private static void UnicaTecnicaPon(string clave, string valor)
         {
-            if (RocolaOs.PonAjuste(clave, v ? "1" : "0")) { RocolaOs.Apunta("ventana", "Técnicas: " + clave + "=" + (v ? "1" : "0")); RocolaOsBillar2.Precalienta(44100); }
+            if (RocolaOs.PonAjuste(clave, valor)) { RocolaOs.Apunta("ventana", "Técnicas: " + clave + "=" + valor); RocolaOsBillar2.Precalienta(44100); }
         }
     }
 }

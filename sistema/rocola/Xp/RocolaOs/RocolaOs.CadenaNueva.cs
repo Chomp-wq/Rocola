@@ -471,6 +471,8 @@ namespace Rocola
             }
             if (r.Cadena == 'B' && r.TonoDb != null) x = r.Anota(new RocolaOsTonoParejo(x, TonoParejoGanancias(r.TonoDb, r.Tasa)));   // (55, TEA) la tecnica 25 en la B: despues de lo medido, antes del ecualizador del dueno
             arm.EqDueno = r.Anota(new RocolaOsEqDuenoPieza(x, this, r.Cadena == 'B', EqDuenoMedios(r.Cadena == 'B'))); x = arm.EqDueno;
+            // (55, TEB) las tecnicas 4, 5 y 1 del billar (RocolaOs.TecnicasB.cs): despues del ecualizador del dueno y antes de la ganancia; la 1 conoce la ganancia fija (y su tope) para recortar en el techo de verdad
+            { RocolaOsArmada armB = arm; x = RocolaOsTecnicasB.Pon(r, x, delegate { RocolaOsGananciaPieza ga = armB.Ganancia; if (ga == null) return 1.0; double gg = ga.Ganancia, tt = ga.TopeLin; return tt < gg ? tt : gg; }, RocolaOsTecnicasB.Holgura(r)); }
             x = RocolaOsSaludEnvuelve(x, r, sombra ? original.Path : t.Path, source, saltadoSeg);   // (la salud de la salida nueva: solo mide su sonoridad de salida; RocolaOs.SalidaNuevaSalud.cs)
             arm.Ganancia = r.Anota(new RocolaOsGananciaPieza(x, this, r.GananciaDb)); x = arm.Ganancia;
             // a1: si el dueno mueve el EQ mientras suena, la pieza del EQ vuelve a estimar el pico con lo de esta cancion y topa la ganancia
@@ -503,7 +505,7 @@ namespace Rocola
                 + (af.Nada ? "" : "; arreglos: " + (r.CanalMudo >= 0 ? "canal mudo " : "") + (r.Invertido ? "invertido " : "") + (r.ContinuaL != 0f || r.ContinuaR != 0f ? "continua" : ""))
                 + (r.ZumbidoHz > 0 ? "; zumbido " + r.ZumbidoHz + " Hz" : "") + RocolaOsArreglosTexto(r)
                 + (arm.Ganancia.Pareja != null ? "; noche pareja " + arm.Ganancia.Pareja.En(8, 1).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " dB con 8 dB de graves y el corte (" + arm.Ganancia.Pareja.CompletaDb.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " de madrugada)" : "")
-                + (r.Agudos ? "; agudos_mp3" + (arm.Sbr != null ? " (DSEE con el corte fijo de " + arm.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) + " Hz)" : arm.SbrCorteHz >= RocolaOsDseeTopeHz ? " (completa: sin DSEE)" : " (sin corte medido: sin DSEE)") : "") + (r.TonoDb != null ? "; tono parejo" : "")
+                + (r.Agudos ? "; agudos_mp3" + (arm.Sbr != null ? " (DSEE con el corte fijo de " + arm.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) + " Hz)" : arm.SbrCorteHz >= RocolaOsDseeTopeHz ? " (completa: sin DSEE)" : " (sin corte medido: sin DSEE)") : "") + (r.TonoDb != null ? "; tono parejo" : "") + (r.Cadena == 'B' && RocolaOsTecnicasB.Resumen().Length > 0 ? "; tecnicas del billar: " + RocolaOsTecnicasB.Resumen() : "")
                 + "; " + arm.Fuente;
             RocolaOsCadenasNuevas.Ultima = linea;
             RocolaOsCadenasNuevas.Apunta(linea);

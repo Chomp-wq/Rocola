@@ -1,0 +1,195 @@
+// ROCOLA OS (la 55, TEB): LA TECNICA 1, PROCESAMIENTO TIPO RADIO (claves tecnica_radio y tecnica_radio_grado, APAGADA de fabrica; solo la cadena B, el modo billar).
+//
+// EL OBJETIVO (el dueno, 9-12-2026): «todo igual de fuerte, tambien las intros bajitas y las que hoy no caben, y la voz se entiende con el ruido del billar», sin que respire ni
+// canse. ES LA UNICA DE LAS TECNICAS QUE DE VERDAD MUEVE EL VOLUMEN (de 2 a 4 dB en suave; las intros bajitas hasta unos 10 dB en el grado radio): decision expresa del dueno.
+// TRES COSAS EN ESTE ORDEN, todo en el dominio FINAL (lo que la tarjeta va a recibir: la pieza conoce la ganancia fija de la cancion, y asi sus umbrales son «dB sobre el nivel T de la rocola» y
+// el recorte esta en el techo C de verdad), y con la musica sin retardo:
+//   (a) EL CONTROL LENTO DEL NIVEL. Mide la sonoridad (potencia con ventana de 1,2 s, tras un paso alto de 100 Hz, mas 5,3 dB que la llevan a LUFS: 3,0 por los dos canales
+//       iguales y 2,3 del ponderado K, medido en 14 canciones de Jamendo con ffmpeg) de lo que va a salir y la compara con T (nivel_lufs: el nivel de las
+//       canciones): lo que queda mas bajo se sube y lo muy fuerte se baja, con una fuerza (rho) por grado, hasta un tope. Sube con constante de 3 s (0,6 s en los primeros 4 s de la cancion; el disco continuo no la repite, para
+//       que una intro bajita no se quede callada) y baja con 1,5 s. No sube mientras la musica CAE (la potencia de 0,3 s mas de 3 dB bajo la de 1,2 s: un final, una pausa entre estrofas) ni
+//       con un silencio (35 dB bajo T): ahi la ganancia se queda quieta. Asi no «respira» ni levanta el ruido de las pausas ni los finales.
+//   (b) EL COMPRESOR POR TRES BANDAS: graves (hasta 250 Hz), medios (de 250 a 3 kHz) y agudos (desde 3 kHz), con filtros Linkwitz-Riley de 4.o orden (suman plano en magnitud; el paso de todo
+//       de 3 kHz al grave deja la fase igual). Cada banda tiene su detector de potencia (ataque 30/15/8 ms, suelta 400/250/150 ms) y comprime lo que sale por ENCIMA DE SU PROPIO PROMEDIO LENTO
+//       (4 s) mas un margen (por grado), con una razon (por grado) y una bajada maxima: un bombo solo baja los graves (los medios y los agudos ni se enteran: ese es el sentido de las bandas), y
+//       un tono parejo no se toca (esta en su promedio). Sin ganancia de compensacion: el control del nivel ya cuida el nivel medio.
+//   (c) EL RECORTE SUAVE AL FINAL: pasado un codo (por grado, de 1,5 a 4 dB bajo el techo) los picos se redondean con una curva tangente hiperbolica que tiende a C - 0,3 dBTP sin pasarlo (el 0,3 es
+//       lo que se separa para los picos entre muestras): lo que el compresor lento deja pasar nunca rebasa el techo, ni aun con la subida de las intros. Una cancion normal no llega al codo.
+// LOS GRADOS (tecnica_radio_grado): 1 suave (rho 0,30, sube hasta 3 dB y baja hasta 2, razon 1,4:1, codo a 1,5 dB), 2 media (0,45; 6 y 3; 1,8:1; codo a 3 dB), 3 radio (0,70; 10 y 4; 2,6:1; codo a 4 dB).
+// DONDE VA y POR QUE ALLI: al final de la cadena B, despues del ecualizador del dueno, de la 4 y de la 5 y antes de la ganancia de la cancion (RocolaOs.TecnicasB.cs): ve el tono final y deja que la
+// ganancia, el tope y la noche (rampa de una hora, DESPUES) sigan mandando el volumen de la sala. Lo que sale lo mide la salud de la salida (la sonoridad de salida de cada cancion)
+// y la medida de la B (de antes) no cambia: por eso encenderla no obliga a medir la biblioteca otra vez.
+// DISCO CONTINUO: sigue con las memorias y las ganancias de la pista anterior (sin la subida rapida del principio).
+using System;
+
+namespace Rocola
+{
+    internal sealed class RocolaOsRadio : RocolaOsPiezaMonoB
+    {
+        internal const int Trozo = 32;
+        internal const double SinDatosSeg = 0.25;
+        internal const double F1 = 250.0, F2 = 3000.0, OffsetLufsDb = 5.3, SilencioDb = 35.0, CaeDb = 3.0, TauSubeSeg = 3.0, TauSubeInicioSeg = 0.6, TauBajaSeg = 1.5, InicioSeg = 4.0;
+        internal const double TauNivelSeg = 1.2, TauNivelRapidoSeg = 0.3, TauMediaBandaSeg = 4.0, PisoBandaDb = 30.0, SepararCDb = 0.3;
+        private static readonly double[] Ataque = { 0.030, 0.015, 0.008 }, Suelta = { 0.400, 0.250, 0.150 };
+
+        internal sealed class Grado
+        {
+            internal double Rho, Sube, Baja, Razon, Margen, BajadaMax, CodoDb;
+            internal string Nombre;
+        }
+        internal static readonly Grado[] Grados =
+        {
+            null,
+            new Grado { Nombre = "suave", Rho = 0.30, Sube = 3.0, Baja = 2.0, Razon = 1.4, Margen = 3.0, BajadaMax = 4.0, CodoDb = 1.5 },
+            new Grado { Nombre = "media", Rho = 0.45, Sube = 6.0, Baja = 3.0, Razon = 1.8, Margen = 2.5, BajadaMax = 5.0, CodoDb = 3.0 },
+            new Grado { Nombre = "radio", Rho = 0.70, Sube = 10.0, Baja = 4.0, Razon = 2.6, Margen = 2.0, BajadaMax = 7.0, CodoDb = 4.0 },
+        };
+
+        private readonly Grado gr;
+        private readonly Func<double> gananciaLineal;
+        private readonly double tLufs, techoDb, codoLin, techoLin;
+        // el detector del nivel
+        private RocolaOsBq hpDet;
+        private double pRapida, pLenta, aRapida, aLenta;
+        private double gNivel;                                   // dB que pone el control del nivel ahora
+        private double aSube, aSubeInicio, aBaja;
+        // las bandas
+        private RocolaOsBq l1a, l1b, h1a, h1b, l2a, l2b, h2a, h2b, ap;
+        private readonly double[] pb = new double[3], mb = new double[3], gb = new double[3];   // potencia del detector, promedio lento (potencia) y bajada (dB, <= 0) de cada banda
+        private readonly double[] aAt = new double[3], aSu = new double[3];
+        private double aMediaBanda;
+        private long vistos;
+        // (la prueba)
+        internal double NivelDb { get { return gNivel; } }
+        internal double BajadaBandaDb(int b) { return gb[b]; }
+        internal double MaxNivelDb = double.NegativeInfinity, MinNivelDb = double.PositiveInfinity;
+        internal long Recortadas, Trozos;
+        internal readonly double[] SumaBajada = new double[3], MaxBajada = new double[3];   // lo que bajo cada banda (dB), para la prueba y la eleccion de canciones
+        internal double MediaBajadaDb(int b) { return Trozos > 0 ? SumaBajada[b] / Trozos : 0.0; }
+
+        internal RocolaOsRadio(NAudio.Wave.ISampleProvider s, int grado, Func<double> gananciaLineal, double tLufs, double cDbtp) : base(s)
+        {
+            gr = Grados[Math.Max(1, Math.Min(3, grado))];
+            this.gananciaLineal = gananciaLineal; this.tLufs = tLufs;
+            techoDb = cDbtp - SepararCDb; techoLin = Math.Pow(10.0, techoDb / 20.0); codoLin = Math.Pow(10.0, (techoDb - gr.CodoDb) / 20.0);
+            double dt = (double)Trozo / tasa;
+            hpDet = RocolaOsBq.PasoAlto(100.0, 0.7071, tasa);
+            aRapida = 1.0 - Math.Exp(-1.0 / (TauNivelRapidoSeg * tasa)); aLenta = 1.0 - Math.Exp(-1.0 / (TauNivelSeg * tasa));
+            aSube = 1.0 - Math.Exp(-dt / TauSubeSeg); aSubeInicio = 1.0 - Math.Exp(-dt / TauSubeInicioSeg); aBaja = 1.0 - Math.Exp(-dt / TauBajaSeg);
+            const double q = 0.70710678;
+            l1a = RocolaOsBq.PasoBajo(F1, q, tasa); l1b = l1a; h1a = RocolaOsBq.PasoAlto(F1, q, tasa); h1b = h1a;
+            l2a = RocolaOsBq.PasoBajo(F2, q, tasa); l2b = l2a; h2a = RocolaOsBq.PasoAlto(F2, q, tasa); h2b = h2a;
+            ap = RocolaOsBq.TodoPaso(F2, q, tasa);
+            for (int b = 0; b < 3; b++) { aAt[b] = 1.0 - Math.Exp(-1.0 / (Ataque[b] * tasa)); aSu[b] = 1.0 - Math.Exp(-1.0 / (Suelta[b] * tasa)); }
+            aMediaBanda = 1.0 - Math.Exp(-dt / TauMediaBandaSeg);
+        }
+
+        private static double Db(double p) { return 10.0 * Math.Log10(p + 1e-30); }
+        // lo que el control del nivel quiere poner (dB) con el nivel de lo que va a salir (dB, ya con la ganancia de la cancion) respecto a T
+        internal static double Quiere(Grado g, double nivelDb, double tDb)
+        {
+            double e = nivelDb - tDb;
+            double q = -g.Rho * e;
+            return Math.Max(-g.Baja, Math.Min(g.Sube, q));
+        }
+        // lo que baja una banda (dB, >= 0) con su nivel y el de su promedio lento
+        internal static double Comprime(Grado g, double nivelDb, double mediaDb)
+        {
+            double ex = nivelDb - mediaDb - g.Margen;
+            if (ex <= 0) return 0.0;
+            return Math.Min(g.BajadaMax, ex * (1.0 - 1.0 / g.Razon));
+        }
+        // el recorte suave (en el dominio final: u en lineal con el techo = ceil)
+        internal static double Recorta(double u, double codo, double techo)
+        {
+            double a = Math.Abs(u);
+            if (a <= codo) return u;
+            double sitio = techo - codo;
+            double r = codo + sitio * Math.Tanh((a - codo) / sitio);
+            return u < 0 ? -r : r;
+        }
+
+        private int fase;
+        private double gl = 1.0, c0 = 1.0, c1 = 1.0, c2 = 1.0, G = 1.0, gDb;   // las ganancias de este trozo (en lineal) y la ganancia fija de la cancion
+        private bool trozoVivo;
+        protected override void Proceso(double[] x, int n)
+        {
+            for (int o = 0; o < n;)
+            {
+                if (!trozoVivo) { Prepara(); trozoVivo = true; }
+                int k = Math.Min(Trozo - fase, n - o);
+                for (int i = o; i < o + k; i++)
+                {
+                    double v = x[i];
+                    // el detector del nivel (de la entrada)
+                    double h = hpDet.Proc(v); double h2 = h * h;
+                    pRapida += aRapida * (h2 - pRapida); pLenta += aLenta * (h2 - pLenta);
+                    // las bandas
+                    double low = l1b.Proc(l1a.Proc(v)), rest = h1b.Proc(h1a.Proc(v));
+                    double mid = l2b.Proc(l2a.Proc(rest)), high = h2b.Proc(h2a.Proc(rest));
+                    low = ap.Proc(low);
+                    double s0 = low * low, s1 = mid * mid, s2 = high * high;
+                    pb[0] += (s0 > pb[0] ? aAt[0] : aSu[0]) * (s0 - pb[0]);
+                    pb[1] += (s1 > pb[1] ? aAt[1] : aSu[1]) * (s1 - pb[1]);
+                    pb[2] += (s2 > pb[2] ? aAt[2] : aSu[2]) * (s2 - pb[2]);
+                    double y = (low * c0 + mid * c1 + high * c2) * gl;
+                    // el recorte suave, en el dominio final
+                    double u = y * G;
+                    if (Math.Abs(u) > codoLin) { u = Recorta(u, codoLin, techoLin); y = u / G; Recortadas++; }
+                    x[i] = y;
+                }
+                o += k; fase += k; vistos += k;
+                if (fase >= Trozo) { fase = 0; trozoVivo = false; FinDeTrozo(); }
+            }
+        }
+        // al empezar cada trozo: la ganancia fija de la cancion (por si el tope del ecualizador del dueno la movio) y las ganancias de ahora
+        private void Prepara()
+        {
+            double g = 1.0;
+            try { g = gananciaLineal != null ? gananciaLineal() : 1.0; } catch { }
+            if (!(g > 1e-6) || double.IsInfinity(g)) g = 1.0;
+            G = g; gDb = 20.0 * Math.Log10(g);
+            gl = Math.Pow(10.0, gNivel / 20.0);
+            c0 = Math.Pow(10.0, gb[0] / 20.0); c1 = Math.Pow(10.0, gb[1] / 20.0); c2 = Math.Pow(10.0, gb[2] / 20.0);
+        }
+        private void FinDeTrozo()
+        {
+            // el control del nivel (de lo que entra al final, en dB sobre T). Los primeros 0,25 s no se sabe nada; antes de llenarse la ventana, el promedio de lo que lleva
+            if (vistos < SinDatosSeg * tasa) return;
+            double corr = 1.0 - Math.Pow(1.0 - aLenta, (double)vistos);
+            double pl = corr < 0.999 ? pLenta / corr : pLenta;
+            double corrR = 1.0 - Math.Pow(1.0 - aRapida, (double)vistos);
+            double pr = corrR < 0.999 ? pRapida / corrR : pRapida;
+            double nivelDb = Db(pl) + gDb + OffsetLufsDb, rapidaDb = Db(pr);
+            bool silencio = nivelDb < tLufs - SilencioDb;
+            bool cae = rapidaDb < Db(pl) - CaeDb;
+            double quiere = Quiere(gr, nivelDb, tLufs);
+            if (!silencio)
+            {
+                if (quiere < gNivel) gNivel += aBaja * (quiere - gNivel);
+                else if (!cae) gNivel += (vistos < InicioSeg * tasa ? aSubeInicio : aSube) * (quiere - gNivel);
+            }
+            if (gNivel > MaxNivelDb) MaxNivelDb = gNivel; if (gNivel < MinNivelDb) MinNivelDb = gNivel;
+            // los compresores
+            for (int b = 0; b < 3; b++)
+            {
+                double p = pb[b];
+                if (mb[b] <= 0.0) { if (p > 1e-12) mb[b] = p; gb[b] = 0.0; continue; }
+                double lb = Db(p), lm = Db(mb[b]);
+                if (lb > lm - PisoBandaDb) mb[b] += aMediaBanda * (p - mb[b]);
+                gb[b] = -Comprime(gr, lb, lm);
+            }
+            Trozos++;
+            for (int b = 0; b < 3; b++) { SumaBajada[b] -= gb[b]; if (-gb[b] > MaxBajada[b]) MaxBajada[b] = -gb[b]; }
+        }
+        protected override void Hereda(RocolaOsPiezaMonoB a)
+        {
+            RocolaOsRadio p = (RocolaOsRadio)a;
+            if (p.tasa != tasa || !ReferenceEquals(p.gr, gr)) return;
+            hpDet = p.hpDet; pRapida = p.pRapida; pLenta = p.pLenta; gNivel = p.gNivel;
+            l1a = p.l1a; l1b = p.l1b; h1a = p.h1a; h1b = p.h1b; l2a = p.l2a; l2b = p.l2b; h2a = p.h2a; h2b = p.h2b; ap = p.ap;
+            for (int b = 0; b < 3; b++) { pb[b] = p.pb[b]; mb[b] = p.mb[b]; gb[b] = p.gb[b]; }
+            vistos = p.vistos; fase = p.fase; trozoVivo = p.trozoVivo; gl = p.gl; c0 = p.c0; c1 = p.c1; c2 = p.c2; G = p.G; gDb = p.gDb;
+        }
+    }
+}
