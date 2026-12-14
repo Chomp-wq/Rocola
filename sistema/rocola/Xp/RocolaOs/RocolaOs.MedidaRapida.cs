@@ -233,7 +233,7 @@ namespace Rocola
                 ParaAlCerrar = r => { RocolaOsMedidaRapida.Parar = true; },
                 Claves = new RocolaOsClave[]
                 {
-                    RocolaOsClave.SiNo(RocolaOsMedidaRapida.ClavePreparando, false, true, "medida rapida: «Preparando cancion…» en la franja de abajo (y en el reposo) mientras se prepara la que se acaba de poner (APAGADO hasta que el dueno apruebe las capturas: /root/rocola-trabajo/v55/MR/capturas)"),
+                    RocolaOsClave.SiNo(RocolaOsMedidaRapida.ClavePreparando, true, true, "medida rapida: «Preparando cancion…» en la franja de abajo (y en el reposo) mientras se prepara la que se acaba de poner (encendido: el dueno aprobo las capturas el 14-12-2026)"),
                 },
             });
         }

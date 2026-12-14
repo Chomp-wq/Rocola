@@ -156,7 +156,7 @@ if [[ " $escenas " == *" capturas "* ]]; then
     for v in despues ${REF:+antes} apagado; do
       d=$(datos cap-$v-$r); PROG=(); [ $v = antes ] && PROG=("${RR[@]}"); os=$LOS; [ $v = antes ] && os=$SIN
       [ $v = apagado ] && printf 'preparando_cancion=0\n' > "$d/rocola_os.txt"
-      [ $v = despues ] && printf 'preparando_cancion=1\n' > "$d/rocola_os.txt"   # (al juntar: de fabrica va apagado hasta que el dueno apruebe las capturas)
+      [ $v = despues ] && printf 'preparando_cancion=1\n' > "$d/rocola_os.txt"   # (de fabrica ya va encendido: el dueno aprobo las capturas el 14-12-2026)
       PANTALLA=fuera:$r escena cap-$v-$r "$d" 34 '16:pon Disco Largo/01 larga.mp3\n' -- $os ROCOLA_MR_RETRASO_MS=4000 ROCOLA_CN_SIN_REPASO=1 \
         ROCOLA_CAPTURA="17.9:$CAP/$r-$v-1.png,18.9:$CAP/$r-$v-2.png,19.9:$CAP/$r-$v-3.png,31:$CAP/$r-$v-sonando.png"
     done

@@ -1,5 +1,7 @@
-// ROCOLA OS (la 55, encargo NA: LA PRUEBA DE OIDO DEL MODO NOCHE; REVISION-NOCHE.md): DOS MEJORAS DE LA NOCHE, APAGADAS DE FABRICA (el dueno las oye antes
-// de decidir) y LA HERRAMIENTA PARA OIRLAS. Con las dos claves en su valor de fabrica la cadena sale BIT A BIT como hoy (no se arma ninguna pieza).
+// ROCOLA OS (la 55, encargo NA: LA PRUEBA DE OIDO DEL MODO NOCHE; REVISION-NOCHE.md): DOS MEJORAS DE LA NOCHE y LA HERRAMIENTA PARA OIRLAS. El dueno
+// las oyo y el 14-12-2026 eligio lo recomendado, LA CUNA (la version 3): noche_forma=1 DE FABRICA; la presencia sigue apagada (0). Con noche_forma=0 y
+// sin presencia la cadena sale BIT A BIT como antes (no se arma ninguna pieza). De dia nada cambia; la medida de la cancion tampoco (la cuna no entra
+// en la huella de la B).
 //
 //   noche_forma=0|1  (cadena B, el modo billar). 0 = la de hoy (el estante de 120 Hz de SalaLocal; el corte de noche de 80 Hz no hace nada con el paso
 //     alto en 80). 1 = LA CUNA: dentro del filtro de fase lineal de noche que ya existe (RocolaOs.Billar2Curva.cs, TapsNoche), -12 dB debajo del

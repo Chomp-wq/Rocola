@@ -74,8 +74,9 @@ namespace Rocola
                 "cadena nueva del billar: los armonicos del bajo virtual: impares (2.o, 3.o y 4.o: la nota que se toco) o pares (la octava de arriba)");
             c[i++] = RocolaOsClave.Entero(KBajoDb, (int)RocolaOsBillar2Bajo.MezclaDeFabricaDb, (int)RocolaOsBillar2Bajo.MezclaMinDb, (int)RocolaOsBillar2Bajo.MezclaMaxDb, true,
                 "cadena nueva del billar: la mezcla del bajo virtual en dB (de -14 a -6)");
-            // (55, NA, la prueba de oido del modo noche; apagadas: sin mando hasta que el dueno decida; RocolaOs.NocheForma.cs)
-            c[i++] = RocolaOsClave.Entero(RocolaOsNocheForma.KForma, 0, 0, 1, true,
+            // (55, NA, la prueba de oido del modo noche; RocolaOs.NocheForma.cs) la cuna ENCENDIDA de fabrica (el dueno, 14-12-2026: «Haz todo como me
+            // recomiendas»: la version 3 de la prueba); la presencia sigue apagada. Sin mando (solo la clave).
+            c[i++] = RocolaOsClave.Entero(RocolaOsNocheForma.KForma, 1, 0, 1, true,
                 "modo noche: la forma del corte del grave en la cadena del billar: 0 = la de siempre (estante de 120 Hz), 1 = la cuna (-12 dB bajo el paso alto, subiendo a 0 en 170 Hz; sin el estante); vale desde la siguiente cancion");
             c[i++] = RocolaOsClave.Texto(RocolaOsNocheForma.KPresencia, "0", v => DecimalVale(v, 0, RocolaOsNocheForma.PresenciaMax), true,
                 "modo noche: dB de presencia fija en 3 kHz que entran con la noche (misma rampa que el volumen; de 0 a 3; 0 = apagado); vale desde la siguiente cancion");
@@ -109,7 +110,7 @@ namespace Rocola
             // (revision 51, A5) modo 3 = «con la correccion» de la comparacion: la candidata (Vigente da null con «sin ella» puesto)
             double[] celular = modo == 2 ? null : (modo == 1 ? RocolaOsBocinasCelular.Guardada() : modo == 3 ? (RocolaOsBocinasEscucha.Candidata ?? RocolaOsBocinasCelular.Guardada()) : RocolaOsBocinasCelular.Vigente());
             if (celular != null) { p.Celular = celular; p.Afinacion = null; }
-            p.NocheForma = RocolaOs.AjusteEntero(RocolaOsNocheForma.KForma) == 1 ? 1 : 0;   // (55, NA) la cuna de la noche (apagada de fabrica)
+            p.NocheForma = RocolaOs.AjusteEntero(RocolaOsNocheForma.KForma) == 1 ? 1 : 0;   // (55, NA) la cuna de la noche (encendida de fabrica desde el 14-12-2026)
             p.BajoVirtual = RocolaOs.AjusteSiNo(KBajo);
             p.BajoModo = RocolaOsBillar2Bajo.ModoDe(RocolaOs.Ajuste(KBajoModo));
             int db = RocolaOs.AjusteEntero(KBajoDb);
