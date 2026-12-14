@@ -354,11 +354,26 @@ namespace Rocola
             {
                 Pedido p;
                 bool algo = false;
-                while (!parar && cola.TryDequeue(out p)) { algo = true; Uno(p, true); }
+                while (!parar && cola.TryDequeue(out p)) { algo = true; RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); Uno(p, true); }   // (la 55, MR: mientras la medida rapida trabaja, espera)
                 RocolaOsMedidaNueva v;
-                while (Vivas.TryDequeue(out v)) { RocolaOsMedidaTabla.Pon(v); algo = true; }
+                while (Vivas.TryDequeue(out v)) { if (VivaVale(v)) RocolaOsMedidaTabla.Pon(v); algo = true; }
                 if (!algo) hayCola.WaitOne(2000);
             }
+        }
+        // (la 55, MR, el punto 5 del encargo: «incluso las canciones que ya sonaron [...] siguen sonando bajas») LA MEDIDA EN VIVO NO PISA A LA ENTERA. Una
+        // cancion que empezo sin medida se mide entera en la cola mientras suena (en el A4, unos 7 s) y, si suena entera (30 s y el 97 %), al acabar llegaba
+        // ademas su medida en vivo y la PISABA: la de en vivo es la de lo que sono (sin la ficha que la entera acaba de hacer: sin la tapa de sus cuadros
+        // rotos), y si al sonar pidio un arreglo de XP (la continua, el canal mudo o invertido; ~9 % de las canciones de la prueba) quedaba con el
+        // algoritmo 0 («solo los arreglos»): la siguiente vez sonaba como SIN MEDIR (con la rocola callada, la estimacion) hasta volver a medirla. Ahora la
+        // de en vivo solo se guarda si no hay ya una entera que valga (la misma regla con que la cola decide que ya esta medida); Spotify, como siempre.
+        internal static long VivasDejadas;
+        private static bool VivaVale(RocolaOsMedidaNueva v)
+        {
+            if (v == null || v.Ruta == null || v.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) return true;
+            if (!(RocolaOsMedidaTabla.Valida(v.Ruta, v.Cadena) is RocolaOsMedidaNueva ya) || ya.Alg != RocolaOsMedidaNueva.Algoritmo || RocolaOsFichas.Valida(v.Ruta) == null) return true;
+            Interlocked.Increment(ref VivasDejadas);
+            RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "medida en vivo de " + Path.GetFileName(v.Ruta) + " (" + v.Cadena + ", sono entera): se queda la entera de la cola, hecha con su ficha (" + ya.Resumen() + ")");
+            return false;
         }
         private static void Fondo(int cual)
         {
@@ -368,6 +383,7 @@ namespace Rocola
             {
                 if (cual >= Permitidos) { hayFondo.WaitOne(1000); continue; }   // (los demas, solo con la rocola callada o, el segundo, con 4 nucleos o mas)
                 if (!cola.IsEmpty) { Thread.Sleep(200); continue; }   // (la cola va primero)
+                if (RocolaOsMedidaRapida.Pausada) { RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); continue; }   // (la 55, MR: y la medida rapida antes)
                 Pedido p = null;
                 // (U2) «medir solo con la rocola callada»: el repaso no toma canciones mientras suene algo o alguien elija (la cola no: la mide su hilo); filtrar la
                 // lista (un stat por cancion) si sigue, para que «cuanto falta» se sepa
@@ -468,7 +484,7 @@ namespace Rocola
                         }
                     }
                     RocolaOsFicha ficha;
-                    RocolaOsMedidaNueva m = Form1.RocolaOsMideCancion(p.Ruta, p.Cadena, p.ZumbidoHz, p.Arreglos, delegate { return parar; }, out ficha);
+                    RocolaOsMedidaNueva m = Form1.RocolaOsMideCancion(p.Ruta, p.Cadena, p.ZumbidoHz, p.Arreglos, delegate { RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); return parar; }, out ficha);   // (la 55, MR: a media medida tambien espera a la rapida; lo medido no cambia)
                     UltimaMs = RocolaOs.Ms(t0);
                     if (m == null) { Interlocked.Increment(ref Fallidas); return false; }
                     if (ficha != null)
