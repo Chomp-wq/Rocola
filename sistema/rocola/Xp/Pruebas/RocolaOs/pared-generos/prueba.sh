@@ -680,13 +680,13 @@ PY
     # (14-12-2026, la 55, PP) EL CATALOGO PUBLICADO CON EL PAQUETE DE PORTADAS COMPLETO YA PUESTO (las 25 partes, 158 798 portadas: 4 veces mas a la mano que con
     # las 6 de antes), en el monitor del bar (1280x1024): PUBPAQ = una carpeta con rocola_catalogo.tsv.gz y .txt, rocola_portadas.txt y las partes (p. ej. las
     # partes con las tablas de verdad y JPEG chiquitos de /root/rocola-trabajo/v55/PP/arma_paq.py; nada de eso va al repositorio). Se siembra como lo deja la
-    # bajada (sin red). Sin prisa (la maquina de pruebas suele ir cargada): la letra con que abre la pared, su pagina 1 a los 40 s, la 2 (ABAJO a los 45) a los
-    # 60 s y la 4 (ABAJO a los 65 y 66) a los 80 s, cada una con su captura; con el volcado de la letra y las portadas sacadas del paquete (la cache): para
-    # comparar dos programas (Pruebas/RocolaOs/pared-generos/portadas_iguales.py compara las portadas de las casillas de dos capturas)
+    # bajada (sin red). Sin prisa (la maquina de pruebas suele ir cargada): la letra con que abre la pared, su pagina 1 a los 40 s, la 2 (ARRIBA, la siguiente,
+    # a los 45) a los 60 s y la 4 (ARRIBA a los 65 y 66) a los 80 s, cada una con su captura; con el volcado de la letra y las portadas sacadas del paquete (la
+    # cache): para comparar dos programas, compara_pubpaq.sh (los volcados, las portadas sacadas y el estado; las capturas no: el cielo se mueve)
     PUB="${PUBPAQ:-$T/pubpaq}"
     [ -f "$PUB/rocola_portadas.txt" ] && [ -f "$PUB/rocola_catalogo.tsv.gz" ] || { echo "FALTA pubpaq: sin el catalogo y el paquete en $PUB (PUBPAQ=...)"; falta=$((falta + 3)); continue; }
     apifalsa $e "$PUB"; d=$(datos $e encendido); PAQ="$PUB"
-    abre $e "$d" "$BASE,45:40,65:40,66:40" "${PUBPAQ_SEG:-85}" ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 ROCOLA_PANTALLA=fuera:1280x1024 \
+    abre $e "$d" "$BASE,45:38,65:38,66:38" "${PUBPAQ_SEG:-85}" ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 ROCOLA_PANTALLA=fuera:1280x1024 \
       ROCOLA_CAPTURA="$(cap 40 pared-generos-pubpaq-p1),$(cap 60 pared-generos-pubpaq-p2),$(cap 80 pared-generos-pubpaq-p4)"
     PAQ="$CAT"
     espera $e; o="$W/$e"; l=$(est $o letra)
