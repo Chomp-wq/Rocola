@@ -30,7 +30,7 @@ namespace Rocola
 
         // EL DESTINO DE LA MUSICA DEL TELEFONO, cada 10 s (RocolaOsIdeasLate): leia y cortaba /proc/mounts entero (unos 40 KB cada vez). Ahora se vuelve a calcular solo
         // si cambio lo que lo decide: el contenido de /proc/mounts (su huella), las carpetas de musica o la marca del disco sin revisar; si no, sale lo mismo de antes.
-        private long rocolaOsDestHuella = long.MinValue; private string[] rocolaOsDestRaices; private string rocolaOsDestDestino, rocolaOsDestMotivo; private bool rocolaOsDestRevisar;
+        private long rocolaOsDestHuella = long.MinValue, rocolaOsDestMs = long.MinValue / 2; private string[] rocolaOsDestRaices; private string rocolaOsDestDestino, rocolaOsDestMotivo; private bool rocolaOsDestRevisar;
         private static string rocolaOsDestRevisarRuta;
         internal string RocolaOsMusicaDestinoCache(out string destino)
         {
@@ -40,12 +40,14 @@ namespace Rocola
             bool rev;
             try { rev = File.Exists(rocolaOsDestRevisarRuta ?? (rocolaOsDestRevisarRuta = RocolaOs.Run("rocola-disco-revisar"))); } catch { rev = false; }
             string[] ant = rocolaOsDestRaices;
-            bool igual = h != -1 && h == rocolaOsDestHuella && rev == rocolaOsDestRevisar && ant != null && ant.Length == raices.Count;
+            // (al juntar) y como mucho cada 2 min se calcula de nuevo aunque nada de eso cambie: el destino tambien mira si las carpetas existen
+            long ahoraMs = Environment.TickCount64;
+            bool igual = h != -1 && h == rocolaOsDestHuella && rev == rocolaOsDestRevisar && ant != null && ant.Length == raices.Count && ahoraMs - rocolaOsDestMs < 120000;
             for (int i = 0; igual && i < ant.Length; i++) if (!string.Equals(ant[i], raices[i], StringComparison.Ordinal)) igual = false;
             if (igual) { destino = rocolaOsDestDestino; return rocolaOsDestMotivo; }
             string d; string motivo = RocolaOsMusicaDestinoDe(raices, out d);
             destino = d;
-            rocolaOsDestHuella = h; rocolaOsDestRevisar = rev; rocolaOsDestDestino = d; rocolaOsDestMotivo = motivo;
+            rocolaOsDestHuella = h; rocolaOsDestMs = ahoraMs; rocolaOsDestRevisar = rev; rocolaOsDestDestino = d; rocolaOsDestMotivo = motivo;
             string[] copia = new string[raices.Count]; raices.CopyTo(copia, 0); rocolaOsDestRaices = copia;
             return motivo;
         }
