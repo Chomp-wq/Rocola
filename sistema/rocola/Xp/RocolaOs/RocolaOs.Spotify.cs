@@ -340,8 +340,30 @@ namespace Rocola
         private static volatile bool parar;
         private static Thread hiloControl, hiloVigilante;
         private static readonly AutoResetEvent despierta = new AutoResetEvent(false);
+        // (la 55, SP, B19) SPOTIFY LISTO ANTES AL PRENDER: desde que arranca el modo, cuanto tardo cada paso hasta tener la sesion (el vigilante abierto, el
+        // WebSocket, la sesion): un renglon en la bitacora de Spotify y spotify_listo_ms= en rocola-vivo.txt (los numeros del A4). Y MIENTRAS NO HAY SESION, en
+        // los primeros 60 s, el hilo mira si Soloist ya abrio su WebSocket cada 100 ms y no cada 250 (el archivo ws.port: una comprobacion de archivo
+        // chica; con el WebSocket ya abierto o pasados los 60 s, como siempre): la sesion llega de 0 a 150 ms antes (de media 75).
+        internal const string ClaveCalienta = "spotify_calienta";
+        internal const int ArranqueRapidoMs = 60000, ArranqueRapidoPasoMs = 100;
+        private static long arrancaMs, vigilanteAbiertoMs, wsPrimeraMs, sesionPrimeraMs;
+        private static bool listoApuntado;
+        internal static bool EnArranque { get { return Volatile.Read(ref sesionPrimeraMs) == 0 && arrancaMs != 0 && Environment.TickCount64 - arrancaMs < ArranqueRapidoMs; } }
+        private static void MarcaListo(ref long campo, string que)
+        {
+            if (Volatile.Read(ref campo) != 0) return;
+            Volatile.Write(ref campo, Math.Max(1, Environment.TickCount64));
+            if (que == "sesion" && !listoApuntado)
+            {
+                listoApuntado = true;
+                Func<long, string> d = t => t == 0 ? "-" : (t - arrancaMs).ToString(CultureInfo.InvariantCulture);
+                Apunta("Spotify listo: del arranque del modo, vigilante abierto a " + d(vigilanteAbiertoMs) + " ms, WebSocket a " + d(wsPrimeraMs) + " ms, sesion a " + d(sesionPrimeraMs) + " ms");
+            }
+        }
+        internal static long ListoMs { get { long a = arrancaMs, s = Volatile.Read(ref sesionPrimeraMs); return a != 0 && s != 0 ? s - a : -1; } }
         internal static void ArrancaHilos()
         {
+            arrancaMs = Math.Max(1, Environment.TickCount64);
             Volatile.Write(ref encendido, 1);
             Anillo = new RocolaOsSpotifyAnillo(RocolaOsSpotifyAnillo.Ruta);
             Apunta("modo Spotify encendido: bocina «" + NombreBocina + "», datos de Soloist en " + CarpetaSoloist + ", anillo en " + Anillo.RutaAbierta);
@@ -419,7 +441,7 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla(Nombre, "hilo de Spotify", ex); UltimoError = ex.Message; }
                 // (24-11-2026, revision de mejoras) con ninguna pedida viva ni nada en cola, 250 ms (los eventos de Soloist y las pedidas ya
                 // despiertan al hilo con «despierta»); con alguna viva o un lector abierto, 50 ms como siempre
-                despierta.WaitOne(vivas.Count > 0 || !nuevas.IsEmpty || !eventos.IsEmpty || Volatile.Read(ref LectoresAbiertos) > 0 ? 50 : 250);
+                despierta.WaitOne(vivas.Count > 0 || !nuevas.IsEmpty || !eventos.IsEmpty || Volatile.Read(ref LectoresAbiertos) > 0 ? 50 : EnArranque ? ArranqueRapidoPasoMs : 250);   // (la 55, SP, B19: sin sesion aun y en el primer minuto, 100 ms)
             }
             // al parar: lo que suene en Soloist se pausa (que no siga tocando para nadie) y el WebSocket se cierra
             try
@@ -619,7 +641,7 @@ namespace Rocola
             if (puerto == null)
             {
                 if (sinPuertoDesdeMs == 0) sinPuertoDesdeMs = ahora;
-                proximoIntentoMs = ahora + (ahora - sinPuertoDesdeMs >= 30000 ? 2000 : 250);
+                proximoIntentoMs = ahora + (ahora - sinPuertoDesdeMs >= 30000 ? 2000 : EnArranque ? ArranqueRapidoPasoMs : 250);   // (la 55, SP, B19: en el arranque, cada 100 ms)
                 return;
             }
             sinPuertoDesdeMs = 0;
@@ -640,6 +662,7 @@ namespace Rocola
                 return;
             }
             conectadoMs = ahora;   // (23-11-2026: la espera vuelve a 500 ms solo si la conexion duro; CierraWs)
+            MarcaListo(ref wsPrimeraMs, "ws");   // (la 55, SP, B19)
             vidaPendiente = false; vidaSinRespuesta = false;   // (2-12-2026, N7)
             ws = w; puertoVisto = puerto; Ws0 = puerto;
             int gen = ++wsGen;
@@ -1043,6 +1066,7 @@ namespace Rocola
             if (st.Sesion && !sesionAntes)
             {
                 Apunta("sesion de Spotify dentro (bocina «" + st.Dispositivo + "»" + (st.Activa ? ", activa" : "") + ")");
+                MarcaListo(ref sesionPrimeraMs, "sesion");   // (la 55, SP, B19)
                 ArreglaOpciones(ahora, true);
                 if (!st.Activa) Activa(ahora, "al entrar");
                 // (revision) lo que toca de verdad: si la sesion entra despues de conectar (Soloist recien abierto), su playback_state de al
@@ -1665,6 +1689,7 @@ namespace Rocola
               .Append(" cobradas ").Append(Interlocked.Read(ref Cobradas).ToString(CultureInfo.InvariantCulture))
               .Append(" devueltas ").Append(Interlocked.Read(ref Devueltas).ToString(CultureInfo.InvariantCulture))
               .Append(" no_pedidas ").Append(Interlocked.Read(ref NoPedidas).ToString(CultureInfo.InvariantCulture)).Append('\n');
+            long listo = ListoMs; if (listo >= 0) sb.Append("spotify_listo_ms=").Append(listo.ToString(CultureInfo.InvariantCulture)).Append('\n');   // (la 55, SP, B19) del arranque del modo a la sesion
         }
 
         // ================================================================== EL VIGILANTE (I4)
@@ -1691,6 +1716,7 @@ namespace Rocola
                     // hacen nada: rocola-soloist solo apunta que tiene que parar). Asi no queda un vigilante sin que nadie se lo pida.
                     if (parar) { try { kill(pr.Id, 15); } catch { } }
                     Apunta("vigilante abierto: " + bin + " corre (pid " + pr.Id.ToString(CultureInfo.InvariantCulture) + ")");
+                    MarcaListo(ref vigilanteAbiertoMs, "vigilante");   // (la 55, SP, B19)
                 }
                 catch (Exception ex)
                 {
