@@ -52,6 +52,7 @@ namespace Rocola
         internal static int Medidas, ConHuecosN, Mirados;
         internal static double MsMedida;                 // lo que tardo la ultima medida (para vivo.txt)
         internal static volatile bool Listo;
+        internal static volatile bool Leida;             // (la 55, PM) la tabla ya se leyo al arrancar (RocolaOs.LimpiezaArranque.cs espera a las tablas)
         internal static int Sonando;                     // cuantos descompresores envueltos hay abiertos
         internal static long RellenadosSonando;          // bandas rellenadas en las canciones abiertas (para vivo.txt)
         private static readonly bool SinPausa = Environment.GetEnvironmentVariable("ROCOLA_HUECOS_SIN_PAUSA") == "1";   // (pruebas)
@@ -92,8 +93,7 @@ namespace Rocola
             if (TraeHuecos(ruta)) return true;
             if (Repaso || ruta == null) return false;
             long tam, fecha;
-            try { FileInfo fi = new FileInfo(ruta); if (!fi.Exists) return false; tam = fi.Length; fecha = fi.LastWriteTimeUtc.Ticks; }
-            catch { return false; }
+            if (!RocolaOsSelloArchivo.Mira(ruta, out tam, out _, out fecha)) return false;   // (la 55, PM: sin FileInfo, los mismos numeros)
             DeDemanda d;
             if (aDemanda.TryGetValue(ruta, out d) && d.Tam == tam && d.Fecha == fecha) return d.Trae;
             RocolaOsHuecosMp3 m = null;
@@ -112,7 +112,7 @@ namespace Rocola
                 List<string> rutas, primero;
                 lock (cerrojo) { rutas = pendiente; pendiente = null; primero = primeras; primeras = null; }
                 if (rutas == null) { despierta.WaitOne(60000); continue; }
-                if (!leido) { leido = true; Lee(); Publica(); }
+                if (!leido) { leido = true; Lee(); Publica(); Leida = true; }
                 // (2-12-2026, F2) lo que suena y lo que espera en la cola, antes y publicado al momento (si no, hasta unos 650 archivos despues)
                 if (primero != null && Pasa(primero) > 0) Publica();
                 // (30-11-2026, rendimiento) si el repaso no midio ninguno nuevo o cambiado, el diccionario publicado ya es el mismo: no se rehace
@@ -143,7 +143,7 @@ namespace Rocola
                     long.TryParse(l.Slice(ini[5], fin[5] - ini[5]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Candidatas);
                     long.TryParse(l.Slice(ini[6], fin[6] - ini[6]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Huecos);
                     int.TryParse(l.Slice(ini[7], fin[7] - ini[7]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.DecimasDb);
-                    porRuta[l.Slice(ini[0], fin[0] - ini[0]).ToString()] = x;
+                    porRuta[RocolaOsRutas.De(l.Slice(ini[0], fin[0] - ini[0]))] = x;   // (la 55, PM) la misma cadena que la ruta de la biblioteca
                 });
                 // (como rocola_letras_mp3.txt) solo se anaden renglones: si sobra mas de un tercio (y al menos 200), se reescribe con el ultimo de cada uno
                 if (lineas - porRuta.Count >= 200 && lineas > porRuta.Count * 3 / 2)
@@ -186,8 +186,8 @@ namespace Rocola
             {
                 if (parar) break;
                 long tam, fecha;
-                try { FileInfo fi = new FileInfo(r); if (!fi.Exists) continue; tam = fi.Length; fecha = fi.LastWriteTimeUtc.Ticks; }
-                catch { continue; }
+                // (la 55, PM: RocolaOs.SelloArchivo.cs) sin un FileInfo por archivo: lo mismo con una llamada a statx (o con FileInfo si es un caso raro)
+                if (!RocolaOsSelloArchivo.Mira(r, out tam, out _, out fecha)) continue;
                 Entrada ya;
                 if (porRuta.TryGetValue(r, out ya) && ya.Tam == tam && ya.Fecha == fecha && ya.Alg == Algoritmo) continue;
                 RocolaOsHuecosMp3 m = null;

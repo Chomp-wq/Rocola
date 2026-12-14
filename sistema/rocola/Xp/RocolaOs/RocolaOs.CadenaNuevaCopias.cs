@@ -142,9 +142,10 @@ namespace Rocola
         // ---------------------------------------------------------------- el hilo
         private static readonly Dictionary<string, Rec> recs = new Dictionary<string, Rec>(StringComparer.Ordinal);   // (solo su hilo)
         private static int renglones;
+        internal static volatile bool Leida;   // (la 55, PM) la tabla ya se leyo al arrancar (RocolaOs.LimpiezaArranque.cs)
         private static void Corre()
         {
-            Carga();
+            Carga(); Leida = true;
             int version = -1; char cadAntes = ' '; bool algo = true; int espera = EsperaSinTrabajoMs;
             List<List<Rec>> grupos = null; int archivos = 0; long ultimaPublicaMs = 0;
             while (!parar)
@@ -528,12 +529,13 @@ namespace Rocola
             try
             {
                 if (!File.Exists(RutaArchivo)) return;
+                RocolaOsVistas vistas = new RocolaOsVistas();   // (la 55, PM) el titulo, las marcas, el artista y el ISRC: una copia de cada texto para toda la tabla
                 // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
                 RocolaOsTexto.LeeRenglones(RutaArchivo, delegate (ReadOnlySpan<char> l)
                 {
                     if (l.Length == 0 || l[0] == '#' || l.SequenceEqual(Cabecera)) return;
                     renglones++;
-                    Rec r = DeRenglon(l);
+                    Rec r = DeRenglon(l, vistas);
                     if (r != null) recs[r.Ruta] = r;
                 });
             }
@@ -569,14 +571,17 @@ namespace Rocola
             sb.Append('\n');
         }
         internal static Rec DeRenglon(string l) { return DeRenglon(l.AsSpan()); }
+        internal static Rec DeRenglon(ReadOnlySpan<char> l) { return DeRenglon(l, null); }
         private static ReadOnlySpan<char> Campo(ReadOnlySpan<char> l, Span<int> ini, Span<int> fin, int k) { return l.Slice(ini[k], fin[k] - ini[k]); }
-        // (2-12-2026, F4) los campos por posiciones, sin Split; la forma (decimas de dB por medio segundo, hasta 20 000) sin cadenas por numero
-        internal static Rec DeRenglon(ReadOnlySpan<char> l)
+        // (2-12-2026, F4) los campos por posiciones, sin Split; la forma (decimas de dB por medio segundo, hasta 20 000) sin cadenas por numero.
+        // (la 55, PM: RocolaOs.TablasMemoria.cs) la ruta, la misma cadena que la de la biblioteca; el titulo, las marcas, el artista y el ISRC, una
+        // copia por texto (vistas: la de la tabla que se lee; null, una nueva). Lo leido es lo mismo.
+        internal static Rec DeRenglon(ReadOnlySpan<char> l, RocolaOsVistas vistas)
         {
             Span<int> ini = stackalloc int[16], fin = stackalloc int[16];
             int nc = RocolaOsTexto.Campos(l, '\t', ini, fin);
             if (nc != 12 || fin[0] == ini[0]) return null;
-            Rec r = new Rec { Ruta = Campo(l, ini, fin, 0).ToString(), Base = RocolaOsTexto.Cad(Campo(l, ini, fin, 4)), Marcas = RocolaOsTexto.Cad(Campo(l, ini, fin, 5)), Artista = RocolaOsTexto.Cad(Campo(l, ini, fin, 6)), Isrc = RocolaOsTexto.Cad(Campo(l, ini, fin, 7)) };
+            Rec r = new Rec { Ruta = RocolaOsRutas.De(Campo(l, ini, fin, 0)), Base = RocolaOsVistas.De(vistas, Campo(l, ini, fin, 4)), Marcas = RocolaOsVistas.De(vistas, Campo(l, ini, fin, 5)), Artista = RocolaOsVistas.De(vistas, Campo(l, ini, fin, 6)), Isrc = RocolaOsVistas.De(vistas, Campo(l, ini, fin, 7)) };
             long v;
             if (!long.TryParse(Campo(l, ini, fin, 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return null; r.Largo = v;
             if (!long.TryParse(Campo(l, ini, fin, 2), NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return null; r.Creada = v;

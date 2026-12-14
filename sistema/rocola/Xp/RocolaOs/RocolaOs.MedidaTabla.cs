@@ -45,12 +45,14 @@ namespace Rocola
     {
         internal const string Archivo = "rocola_medida_nueva.txt";
         internal const string Cabecera = "ROCOLA-MEDIDA-NUEVA v1";
-        private static readonly ConcurrentDictionary<string, RocolaOsMedidaNueva> tabla = new ConcurrentDictionary<string, RocolaOsMedidaNueva>(StringComparer.OrdinalIgnoreCase);
+        // (la 55, PM: RocolaOs.TablasMemoria.cs) la llave es la cadena y la ruta sin armar «A|ruta» (antes Clave: una cadena por renglon y por busqueda),
+        // comparadas igual (sin mayusculas) y con el mismo numero de dispersion: el diccionario se recorre en el mismo orden que antes
+        private static readonly ConcurrentDictionary<RocolaOsClaveMedida, RocolaOsMedidaNueva> tabla = new ConcurrentDictionary<RocolaOsClaveMedida, RocolaOsMedidaNueva>(RocolaOsClaveMedidaIgual.Una);
         private static volatile bool cargada;
         internal static bool Cargada { get { return cargada; } }
         internal static int Cuantas { get { return tabla.Count; } }
         internal static int Version;   // sube con cada medida nueva (lo tipico de la biblioteca se rehace)
-        private static string Clave(string ruta, char cadena) { return cadena + "|" + ruta; }
+        private static RocolaOsClaveMedida Clave(string ruta, char cadena) { return new RocolaOsClaveMedida(ruta, cadena); }
         internal static string Ruta { get { return RocolaOs.Datos(Archivo); } }
 
         // LO MEDIDO de esa cancion con esa cadena, sin mirar el archivo (el disco: las demas pistas)
@@ -72,19 +74,16 @@ namespace Rocola
             if (!Sello(ruta, out l, out c, out e) || l != m.Largo || c != m.Creada || e != m.Escrita) return null;
             return m;
         }
-        internal static bool Sello(string ruta, out long largo, out long creada, out long escrita)
-        {
-            largo = creada = escrita = 0;
-            try { FileInfo f = new FileInfo(ruta); if (!f.Exists) return false; largo = f.Length; creada = f.CreationTimeUtc.Ticks; escrita = f.LastWriteTimeUtc.Ticks; return true; }
-            catch { return false; }
-        }
+        // (la 55, PM: RocolaOs.SelloArchivo.cs) sin un FileInfo por archivo: lo mismo con una llamada a statx (o con FileInfo si es un caso raro). Lo
+        // piden el filtro del repaso (dos por cancion al arrancar), las copias (cada cancion en cada pasada) y la ficha
+        internal static bool Sello(string ruta, out long largo, out long creada, out long escrita) { return RocolaOsSelloArchivo.Mira(ruta, out largo, out creada, out escrita); }
         // LAS DE TUS CANCIONES con esa cadena (sin Spotify; la B, con sus piezas de ahora): para el techo y el nivel juntos (RocolaOs.SalidaNuevaTecho.cs)
         internal static List<RocolaOsMedidaNueva> Tuyas(char cadena) { List<RocolaOsMedidaNueva> l = new List<RocolaOsMedidaNueva>(); Tuyas(cadena, l); return l; }
         // (6-12-2026, la 53, A3) lo mismo en una lista que se reusa (la vacia antes): la estimacion que aprende no reserva otra de ~1 MB cada vez
         internal static void Tuyas(char cadena, List<RocolaOsMedidaNueva> l)
         {
             l.Clear();
-            foreach (KeyValuePair<string, RocolaOsMedidaNueva> kv in tabla)
+            foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in tabla)
             {
                 RocolaOsMedidaNueva m = kv.Value;
                 if (m.Cadena != cadena || m.Alg != RocolaOsMedidaNueva.Algoritmo || m.Ruta == null || m.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) continue;
@@ -95,12 +94,12 @@ namespace Rocola
         // todas las medidas buenas de esa cadena (lo tipico de la biblioteca: RocolaOsPicosEq.Tipico)
         internal static IEnumerable<RocolaOsMedidaNueva> Todas(char cadena)
         {
-            foreach (KeyValuePair<string, RocolaOsMedidaNueva> kv in tabla)
+            foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in tabla)
                 if (kv.Value.Cadena == cadena && kv.Value.Alg == RocolaOsMedidaNueva.Algoritmo && !kv.Value.Muda) yield return kv.Value;
         }
         internal static IEnumerable<RocolaOsMedidaNueva> DeSpotify(char cadena)
         {
-            foreach (KeyValuePair<string, RocolaOsMedidaNueva> kv in tabla)
+            foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in tabla)
                 if (kv.Value.Cadena == cadena && kv.Value.Alg == RocolaOsMedidaNueva.Algoritmo && kv.Value.Ruta != null && kv.Value.Ruta.StartsWith("spotify:", StringComparison.Ordinal))
                     yield return kv.Value;
         }
@@ -114,6 +113,7 @@ namespace Rocola
             {
                 if (cargada) return;
                 int lineas = 0;
+                RocolaOsVistas vistas = new RocolaOsVistas();   // (la 55, PM) la huella de la B, una copia para toda la tabla
                 try
                 {
                     // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
@@ -121,7 +121,7 @@ namespace Rocola
                     {
                         if (l.Length == 0 || l[0] == '#' || l.SequenceEqual(Cabecera)) return;
                         lineas++;
-                        RocolaOsMedidaNueva m = DeRenglon(l);
+                        RocolaOsMedidaNueva m = DeRenglon(l, vistas);
                         if (m != null) tabla[Clave(m.Ruta, m.Cadena)] = m;
                     });
                     if (lineas - tabla.Count >= 200 && lineas > tabla.Count * 3 / 2)
@@ -142,7 +142,7 @@ namespace Rocola
         internal static int QuitaInvertidasQueLaFichaNiega()
         {
             int n = 0;
-            foreach (KeyValuePair<string, RocolaOsMedidaNueva> kv in tabla)
+            foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in tabla)
                 if (kv.Value.Invertido && kv.Value.Ruta != null && RocolaOsFichas.NoEsInvertida(kv.Value.Ruta) && tabla.TryRemove(kv.Key, out _)) n++;
             if (n > 0) { Interlocked.Increment(ref Version); RocolaOsCopias.TocadaTodo(); }
             return n;
@@ -209,7 +209,10 @@ namespace Rocola
         internal static RocolaOsMedidaNueva DeRenglon(string l) { return DeRenglon(l.AsSpan()); }
         // (2-12-2026, F4) los campos por posiciones, sin Split: solo se crean las cadenas que se guardan (la ruta y la huella de la B)
         private static ReadOnlySpan<char> Campo(ReadOnlySpan<char> l, Span<int> ini, Span<int> fin, int k) { return l.Slice(ini[k], fin[k] - ini[k]); }
-        internal static RocolaOsMedidaNueva DeRenglon(ReadOnlySpan<char> l)
+        internal static RocolaOsMedidaNueva DeRenglon(ReadOnlySpan<char> l) { return DeRenglon(l, null); }
+        // (la 55, PM: RocolaOs.TablasMemoria.cs) la ruta, la misma cadena que la de la biblioteca; la huella de la B, una copia por texto (vistas: la
+        // de la tabla que se lee; null, una nueva); y el mapa de silencios sin cadenas. Lo leido es lo mismo.
+        internal static RocolaOsMedidaNueva DeRenglon(ReadOnlySpan<char> l, RocolaOsVistas vistas)
         {
             Span<int> ini = stackalloc int[32], fin = stackalloc int[32];
             int nc = RocolaOsTexto.Campos(l, '\t', ini, fin);
@@ -217,7 +220,7 @@ namespace Rocola
             ReadOnlySpan<char> c0 = l.Slice(ini[0], fin[0] - ini[0]);
             if (nc < 19 || c0.Length != 1 || (c0[0] != 'A' && c0[0] != 'B') || fin[1] == ini[1]) return null;
             RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
-            m.Cadena = c0[0]; m.Ruta = Campo(l, ini, fin, 1).ToString(); m.Largo = L(Campo(l, ini, fin, 2)); m.Creada = L(Campo(l, ini, fin, 3)); m.Escrita = L(Campo(l, ini, fin, 4)); m.Alg = (int)L(Campo(l, ini, fin, 5)); m.HuellaB = RocolaOsTexto.Cad(Campo(l, ini, fin, 6));
+            m.Cadena = c0[0]; m.Ruta = RocolaOsRutas.De(Campo(l, ini, fin, 1)); m.Largo = L(Campo(l, ini, fin, 2)); m.Creada = L(Campo(l, ini, fin, 3)); m.Escrita = L(Campo(l, ini, fin, 4)); m.Alg = (int)L(Campo(l, ini, fin, 5)); m.HuellaB = RocolaOsVistas.De(vistas, Campo(l, ini, fin, 6));
             m.Segundos = D(Campo(l, ini, fin, 7)); m.Lufs = D(Campo(l, ini, fin, 8)); m.TpDb = D(Campo(l, ini, fin, 9)); m.PicoDb = D(Campo(l, ini, fin, 10)); m.Lra = D(Campo(l, ini, fin, 11));
             m.CanalMudo = (int)L(Campo(l, ini, fin, 12)); m.Invertido = Campo(l, ini, fin, 13).SequenceEqual("1"); m.ContinuaL = (float)D(Campo(l, ini, fin, 14)); m.ContinuaR = (float)D(Campo(l, ini, fin, 15)); m.ZumbidoHz = (int)L(Campo(l, ini, fin, 16));
             ReadOnlySpan<char> c17 = Campo(l, ini, fin, 17);
@@ -244,7 +247,7 @@ namespace Rocola
             }
             if (nc >= 23)
             {   // (28-11-2026) el mapa de silencios y el zumbido de la medida nueva; uno de antes (21 campos): sin mapa y el zumbido de XP
-                m.ConSilencios = RocolaOsMedidaNueva.LeeSilencios(RocolaOsTexto.Cad(Campo(l, ini, fin, 21)), out m.Silencios);
+                m.ConSilencios = RocolaOsTablasTexto.Silencios(Campo(l, ini, fin, 21), out m.Silencios);
                 long z = L(Campo(l, ini, fin, 22)); m.ZumbidoMedido = z == 0 || z == 50 || z == 60 ? (int)z : -1;
             }
             ReadOnlySpan<char> c23 = nc >= 24 ? Campo(l, ini, fin, 23) : default;
