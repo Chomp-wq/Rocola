@@ -121,6 +121,8 @@ namespace Rocola
                 if (n != 32) return false;
                 lock (cerrojo) return indice.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(k);
             }
+            // (14-12-2026, la 55, PP; solo las pruebas --prueba-pared-armado y --prueba-paquete-indice) la carpeta del paquete sin arrancar el hilo (ni la red)
+            internal static void PruebaCarpeta(string dir) { Volatile.Write(ref carpeta, dir); }
 
             internal static void Arranca(string dir)
             {

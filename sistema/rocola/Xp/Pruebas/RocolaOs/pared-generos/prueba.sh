@@ -658,8 +658,10 @@ PY
     # y, con H5_VUELTA=1, otra vez hacia atras por las mismas letras. Con ROCOLA_PARED_MIDE_CPU=1 la pared cuenta (RocolaOs.ParedMide.cs) el procesador del
     # hilo de la pantalla por cambio de letra, la memoria, las recolecciones y lo del hilo que arma. Es una MEDIDA (solo apunta; BIEN = salio con 0).
     # H5_CPUS=2,3: la rocola encerrada en esos nucleos (taskset), como los 2 del A4. PAGINAS=100 para comparar con las de fabrica. REPS vueltas.
+    # (14-12-2026, la 55, PP) H5_CATD_FIJO=1: CATD_500 se usa TAL CUAL (no se rehace el catalogo de prueba): p. ej. el catalogo publicado con su rocola_catalogo.txt y un
+    # paquete de portadas ya puesto (rocola_portadas.txt y las partes), para hojear con el catalogo de verdad y 4 veces mas portadas a la mano
     CATD="${CATD_500:-$T/cat500}"; mkdir -p "$CATD"
-    CATALOGO_GRANDES="ABCDEFGHIJKLMNOPQRSTUVWXYZ#" python3 "$G/catalogo.py" "$CATD" "${H5_DISCOS:-11000}" "${H5_DISCOS:-11000}" > /dev/null
+    [ -n "${H5_CATD_FIJO:-}" ] || CATALOGO_GRANDES="ABCDEFGHIJKLMNOPQRSTUVWXYZ#" python3 "$G/catalogo.py" "$CATD" "${H5_DISCOS:-11000}" "${H5_DISCOS:-11000}" > /dev/null
     PAQ="$CATD"; [ -f "$CATD/rocola_portadas.txt" ] || empaca "$CATD"
     RX0=("${RX[@]}"); [ -n "${H5_CPUS:-}" ] && RX=(taskset -c "$H5_CPUS" "${RX[@]}")
     for rep in $(seq 1 ${REPS:-1}); do

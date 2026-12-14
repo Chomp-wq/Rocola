@@ -12,6 +12,8 @@
 //   4. LO QUE CUESTA: por letra, la mediana de VUELTAS de lo que tarda y lo que pide de memoria leer y armar la letra con lo de antes y con lo de ahora
 //      (sin nada leido de antes: la letra a la que se llega), y lo que se queda en la memoria.
 // Lo de antes que esta aqui es SOLO para comparar: la pared no lo usa.
+// (14-12-2026, la 55, PP) ROCOLA_PGP_PAQUETE=CARPETA: a la mano, el paquete de portadas de esa carpeta (y lo que cuesta cargar su indice);
+// ROCOLA_PGP_HOJEA=N: ademas, lo que cuesta hojear N letras seguidas (5.).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -93,13 +95,31 @@ namespace Rocola
             // (8-12-2026, la 55, PB) con ROCOLA_PGP_MANO=N (de 1 a 16) solo las de los mbid que acaban en una de las N primeras cifras de 0123456789abcdef
             // sin el 0 (como un paquete que no las trae todas: en el banco, 60 000 de 189 000 discos), para medir con lo que entra en la pared del bar
             int manoN = 16; { string mv = Environment.GetEnvironmentVariable("ROCOLA_PGP_MANO"); int x; if (mv != null && int.TryParse(mv, out x) && x >= 1 && x <= 16) manoN = x; }
-            List<string> mano = new List<string>();
-            foreach (List<RocolaOsPgArtista> va in antes.Values)
-                foreach (RocolaOsPgArtista ar in va)
-                    foreach (RocolaOsPgDisco d in ar.Discos)
-                        if (d.Portada && d.Mbid.Length > 0 && !d.Mbid.EndsWith("0", StringComparison.Ordinal) && "123456789abcdef0".IndexOf(char.ToLowerInvariant(d.Mbid[d.Mbid.Length - 1])) < manoN) mano.Add(d.Mbid);
-            RocolaOsPgPortadas.PruebaALaMano(mano);
-            Console.WriteLine("a la mano " + mano.Count + " portadas; " + paginas + " paginas por letra; " + vueltas + " vueltas (la mediana)");
+            // (14-12-2026, la 55, PP) con ROCOLA_PGP_PAQUETE=CARPETA, A LA MANO es lo que trae el PAQUETE DE PORTADAS de esa carpeta (las partes .pak con su «.ok»,
+            // como las deja la bajada; p. ej. las 25 partes del paquete completo): el armado pregunta al indice del paquete (RocolaOsPgPaquete.Tiene) y la cache
+            // no tiene ninguna. Se mide lo que cuesta cargar el indice (CargaIndice): lo que tarda, lo que pide y lo que se queda en la memoria
+            string paqDir = Environment.GetEnvironmentVariable("ROCOLA_PGP_PAQUETE");
+            if (!string.IsNullOrEmpty(paqDir))
+            {
+                RocolaOsPgPaquete.PruebaCarpeta(paqDir);
+                GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                long q0 = GC.GetTotalMemory(true), qa = GC.GetAllocatedBytesForCurrentThread(); Stopwatch sq = Stopwatch.StartNew();
+                RocolaOsPgPaquete.CargaIndice();
+                double qms = sq.Elapsed.TotalMilliseconds; long qpide = GC.GetAllocatedBytesForCurrentThread() - qa;
+                long q1 = GC.GetTotalMemory(true);
+                Console.WriteLine("a la mano: el paquete de " + paqDir + ", " + RocolaOsPgPaquete.Discos + " portadas en " + RocolaOsPgPaquete.Partes + " partes (cargar el indice: "
+                    + qms.ToString("0.0", CultureInfo.InvariantCulture) + " ms, pidio " + (qpide / 1024) + " KB, se queda " + ((q1 - q0) / 1024) + " KB); " + paginas + " paginas por letra; " + vueltas + " vueltas (la mediana)");
+            }
+            else
+            {
+                List<string> mano = new List<string>();
+                foreach (List<RocolaOsPgArtista> va in antes.Values)
+                    foreach (RocolaOsPgArtista ar in va)
+                        foreach (RocolaOsPgDisco d in ar.Discos)
+                            if (d.Portada && d.Mbid.Length > 0 && !d.Mbid.EndsWith("0", StringComparison.Ordinal) && "123456789abcdef0".IndexOf(char.ToLowerInvariant(d.Mbid[d.Mbid.Length - 1])) < manoN) mano.Add(d.Mbid);
+                RocolaOsPgPortadas.PruebaALaMano(mano);
+                Console.WriteLine("a la mano " + mano.Count + " portadas; " + paginas + " paginas por letra; " + vueltas + " vueltas (la mediana)");
+            }
 
             // 3. EL ARMADO, contra el de antes
             // (8-12-2026, la 55, PB) con ROCOLA_PGP_VOLCADO=CARPETA, cada letra armada por lo de ahora se vuelca como en la pared (ROCOLA_PARED_VOLCADO): en
@@ -193,6 +213,35 @@ namespace Rocola
                 Console.WriteLine("MEDIA por letra (" + nl + " letras, " + paginas + " paginas): leer y armar antes " + (sumA / nl).ToString("0.0", CultureInfo.InvariantCulture) + " ms y " + (sumKa / nl) + " KB, ahora "
                     + (sumN / nl).ToString("0.0", CultureInfo.InvariantCulture) + " ms y " + (sumKn / nl) + " KB; se queda antes " + (retA / nl / 1024) + " KB, ahora " + (retN / nl / 1024) + " KB"
                     + "; lo leido solo antes " + (leeA / nl / 1024) + " KB, ahora " + (leeN / nl / 1024) + " KB");
+
+            // 5. (14-12-2026, la 55, PP) EL HOJEO: con ROCOLA_PGP_HOJEA=N, N letras seguidas desde la de despues de la A (como ROJO+DERECHA en la escena hojea500 de
+            // pared-generos: cada letra a la que se llega se arma entera, la que se mira, con las letras leidas en su memoria de 3 y las 4 ultimas armadas vivas, como
+            // la pared), VUELTAS veces: lo que tarda, lo que pide, las limpiezas de memoria (gen0/1/2) y sus pausas. Solo mide (no compara nada)
+            string hj = Environment.GetEnvironmentVariable("ROCOLA_PGP_HOJEA");
+            int nh;
+            if (!string.IsNullOrEmpty(hj) && int.TryParse(hj, NumberStyles.Integer, CultureInfo.InvariantCulture, out nh) && nh > 0)
+            {
+                int ia = todas.IndexOf('A'); if (ia < 0) ia = 0;
+                List<RocolaOsPgEncargo> es = new List<RocolaOsPgEncargo>();
+                for (int i = 1; i <= nh; i++) { char l = todas[(ia + i) % todas.Count]; es.Add(RocolaOsPgPruebaEncargo(c, l, paginas, antes[l])); }
+                List<double> hms = new List<double>(), hpausa = new List<double>(); List<long> hkb = new List<long>(), hg0 = new List<long>(), hg1 = new List<long>(), hg2 = new List<long>();
+                for (int v = 0; v < vueltas; v++)
+                {
+                    RocolaOsPgSueltaLetras(); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                    List<RocolaOsPgLetra> vivas = new List<RocolaOsPgLetra>();
+                    int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2);
+                    TimeSpan p0 = GC.GetTotalPauseDuration(); long b0 = GC.GetAllocatedBytesForCurrentThread(); Stopwatch sw = Stopwatch.StartNew();
+                    foreach (RocolaOsPgEncargo e in es) { vivas.Add(RocolaOsPgArma(e)); if (vivas.Count > 4) vivas.RemoveAt(0); }
+                    hms.Add(sw.Elapsed.TotalMilliseconds); hkb.Add((GC.GetAllocatedBytesForCurrentThread() - b0) / 1024);
+                    hpausa.Add((GC.GetTotalPauseDuration() - p0).TotalMilliseconds);
+                    hg0.Add(GC.CollectionCount(0) - g0); hg1.Add(GC.CollectionCount(1) - g1); hg2.Add(GC.CollectionCount(2) - g2);
+                    GC.KeepAlive(vivas);
+                }
+                StringBuilder sh = new StringBuilder();
+                foreach (RocolaOsPgEncargo e in es) sh.Append(e.Letra);
+                Console.WriteLine("HOJEO de " + nh + " letras (" + sh + ", " + paginas + " paginas; mediana de " + vueltas + "): " + PgpMs(hms) + " ms, pidio " + PgpMed(hkb) + " KB, limpiezas "
+                    + PgpMed(hg0) + "/" + PgpMed(hg1) + "/" + PgpMed(hg2) + ", pausas " + PgpMs(hpausa) + " ms");
+            }
             RocolaOsPgSueltaLetras();
             Console.WriteLine((pgpMal == 0 ? "TODO BIEN" : "HAY FALLOS") + ": " + pgpBien + " bien, " + pgpMal + " mal");
             return pgpMal == 0 ? 0 : 1;
