@@ -54,12 +54,19 @@ namespace Rocola
         }
 
         // los dias de la ventana que acaba en «hoy»; vacio si «hoy» no es una fecha
+        // (la 55, B12) la de la ultima «hoy»: la pide la poda y la suma cada vez que se mira la lista (cada 0,5 s con el buscador abierto) y se armaba otra con sus
+        // siete fechas en texto cada vez. Es una lista que nadie cambia (todos solo la leen).
+        private sealed class VentanaGuardada { internal string Hoy; internal List<string> Dias; }
+        private static VentanaGuardada ventanaGuardada;
         internal static List<string> Ventana(string hoy)
         {
+            VentanaGuardada g = System.Threading.Volatile.Read(ref ventanaGuardada);
+            if (g != null && string.Equals(g.Hoy, hoy, StringComparison.Ordinal)) return g.Dias;
             List<string> r = new List<string>(Dias);
             DateTime d;
-            if (!DateTime.TryParseExact(hoy, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) return r;
-            for (int i = 0; i < Dias; i++) r.Add(d.AddDays(-i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (DateTime.TryParseExact(hoy, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
+                for (int i = 0; i < Dias; i++) r.Add(d.AddDays(-i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            System.Threading.Volatile.Write(ref ventanaGuardada, new VentanaGuardada { Hoy = hoy, Dias = r });
             return r;
         }
 

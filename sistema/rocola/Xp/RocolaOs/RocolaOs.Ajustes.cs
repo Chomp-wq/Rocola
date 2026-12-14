@@ -100,9 +100,14 @@ namespace Rocola
             internal readonly string[] Lineas;                 // los renglones, tal cual (sin el fin de linea)
             internal readonly Dictionary<string, int> Donde;   // clave -> su ultimo renglon (el que vale)
             internal readonly long Version;                    // 0 = la leida; cada cambio, una mas
+            // (la 55, B12) lo que Ajuste() saca de cada renglon, recordado: el valor (sin volver a cortar el texto en cada llamada) y si valia para la clave
+            // que lo leyo. Ajuste se llama muchas veces por cuadro (el cielo, la aurora...) y cada llamada hacia un texto nuevo y a veces otro al validar.
+            internal readonly string[] Valores;
+            internal readonly RocolaOsClave[] ValidadoPara; internal readonly bool[] Valia;
             internal Foto(string[] lineas, long version)
             {
                 Lineas = lineas; Version = version;
+                Valores = new string[lineas.Length]; ValidadoPara = new RocolaOsClave[lineas.Length]; Valia = new bool[lineas.Length];
                 Donde = new Dictionary<string, int>(StringComparer.Ordinal);
                 for (int i = 0; i < lineas.Length; i++) { string k = ClaveDeLinea(lineas[i]); if (k != null) Donde[k] = i; }
             }
@@ -155,9 +160,13 @@ namespace Rocola
             int i;
             if (f.Donde.TryGetValue(clave, out i))
             {
-                string v = ValorDeLinea(f.Lineas[i]);
-                if (c == null || c.Vale(v)) return v;
-                AvisaUnaVez("en " + ArchivoAjustes + ", «" + clave + "=" + v + "» no vale (" + c.Tipo + "): vale el de fabrica, «" + c.DeFabrica + "»");
+                string v = f.Valores[i] ?? (f.Valores[i] = ValorDeLinea(f.Lineas[i]));
+                if (c == null) return v;
+                bool ok, primera = false;
+                if (ReferenceEquals(Volatile.Read(ref f.ValidadoPara[i]), c)) ok = f.Valia[i];
+                else { ok = c.Vale(v); f.Valia[i] = ok; Volatile.Write(ref f.ValidadoPara[i], c); primera = true; }
+                if (ok) return v;
+                if (primera) AvisaUnaVez("en " + ArchivoAjustes + ", «" + clave + "=" + v + "» no vale (" + c.Tipo + "): vale el de fabrica, «" + c.DeFabrica + "»");
             }
             return c != null ? c.DeFabrica : null;
         }
@@ -173,7 +182,7 @@ namespace Rocola
             if (!Activo || clave == null) return false;
             Foto f = LaFoto; int i;
             RocolaOsClave c = ClaveDe(clave);
-            return f.Donde.TryGetValue(clave, out i) && (c == null || c.Vale(ValorDeLinea(f.Lineas[i])));
+            return f.Donde.TryGetValue(clave, out i) && (c == null || c.Vale(f.Valores[i] ?? (f.Valores[i] = ValorDeLinea(f.Lineas[i]))));
         }
 
         // ---------- cambiar ----------

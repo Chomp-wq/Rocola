@@ -580,27 +580,28 @@ namespace Rocola
                     // («canciones»: su 1a pagina en vuelo no se vuelve a pedir; el reintento solo si ya no esta pidiendo)
                     RocolaOsSpotifyCancionesDe cd = null;
                     if (puede && d.Tipo == "canciones" && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cd) && (cd.Pidiendo || cd.Siguiente != 0)) puede = false;
-                    if (puede)
-                    {
-                        rocolaOsSpPedidoElegido[a] = hoy; rocolaOsSpFichaFallo.Remove(a); RocolaOsSpElegidosPedidos++;
-                        Action<object, string> listo = delegate (object r, string error)
-                        {
-                            RocolaOs.Encarga("spotify_catalogo:previsto", delegate
-                            {
-                                // (la 53, A2) el cursor ya se habia ido: no salio a la red; se quita la marca para que, si vuelve, la ficha se pida otra vez
-                                if (error == RocolaOsSpotifyCatalogoApi.Dejada) { if (rocolaOsSpPedidoElegido != null) rocolaOsSpPedidoElegido.Remove(a); return; }
-                                RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco);
-                            });
-                        };
-                        Func<bool> sigueFicha = delegate { return ReferenceEquals(Volatile.Read(ref rocolaOsSpMirado), a); };
-                        if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo, sigueFicha);
-                        else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo, sigueFicha);
-                        else if (d.Tipo == "canciones") RocolaOsSpotifyCancionesPrevista(a);   // («Canciones de ARTISTA» y el disco dorado: su 1a pagina de 10, y no «0 canciones»)
-                    }
+                    if (puede) RocolaOsSpotifyCatalogoPideElegido(a, d, hoy);   // (la 55, B12) el cuerpo, aparte: sus delegados capturan 'a' y C# creaba el cierre al ENTRAR en este metodo, en cada cuadro
                 }
             }
             rocolaOsFichaPonEstado(a);
             return a;
+        }
+        private void RocolaOsSpotifyCatalogoPideElegido(Album a, RocolaOsSpotifyCatalogoDisco d, long hoy)
+        {
+            rocolaOsSpPedidoElegido[a] = hoy; rocolaOsSpFichaFallo.Remove(a); RocolaOsSpElegidosPedidos++;
+            Action<object, string> listo = delegate (object r, string error)
+            {
+                RocolaOs.Encarga("spotify_catalogo:previsto", delegate
+                {
+                    // (la 53, A2) el cursor ya se habia ido: no salio a la red; se quita la marca para que, si vuelve, la ficha se pida otra vez
+                    if (error == RocolaOsSpotifyCatalogoApi.Dejada) { if (rocolaOsSpPedidoElegido != null) rocolaOsSpPedidoElegido.Remove(a); return; }
+                    RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco);
+                });
+            };
+            Func<bool> sigueFicha = delegate { return ReferenceEquals(Volatile.Read(ref rocolaOsSpMirado), a); };
+            if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo, sigueFicha);
+            else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo, sigueFicha);
+            else if (d.Tipo == "canciones") RocolaOsSpotifyCancionesPrevista(a);   // («Canciones de ARTISTA» y el disco dorado: su 1a pagina de 10, y no «0 canciones»)
         }
         // llegaron: solo se llenan (la letra no se reacomoda: quien mira no pierde su sitio); la ficha y el letrero se rehacen con lo que XP ya
         // vigila (generoVer, duracionesVer). Si no llegaron, nada (al entrar, g49 lo vuelve a pedir y XP dice lo suyo).

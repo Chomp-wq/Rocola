@@ -57,6 +57,9 @@ namespace Rocola
         internal double Plazo { get { return Math.Max(Minimo, intervalo); } }
         // (lo llama PantallaRocola en su hilo, con el reloj en marcha)
         internal void Vence() { EventHandler h = Tick; if (h != null) h(Remitente ?? this, EventArgs.Empty); }
+        // (la 55, B12) Vence como delegado, hecho UNA vez: el bucle de la pantalla lo pasaba como grupo de metodos y creaba un delegado nuevo en cada vencimiento
+        private Action venceAct;
+        internal Action VenceAct { get { return venceAct ?? (venceAct = Vence); } }
         public void Dispose() { Enabled = false; }
     }
 }

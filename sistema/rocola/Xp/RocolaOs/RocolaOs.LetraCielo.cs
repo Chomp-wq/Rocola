@@ -534,7 +534,7 @@ namespace Rocola
             }
             if (hechos < 1 && LetraTienePuntos() && letraPuntoTex == IntPtr.Zero) { LetraHorneaPunto(); hechos++; }
             if (hechos < 1 && (letraVeloTex == IntPtr.Zero || !ReferenceEquals(letraVeloDe, letraEstrellas))) { LetraHorneaVelo(); hechos++; }
-            if (hechos < 1 && (letraCreditoTex == IntPtr.Zero || letraCreditoTexto != LetraCreditoTexto(l))) LetraHorneaCredito(l);
+            if (hechos < 1 && (letraCreditoTex == IntPtr.Zero || letraCreditoTexto == null || !string.Equals(letraCreditoProv, l.Proveedor ?? "", StringComparison.Ordinal))) LetraHorneaCredito(l);   // (la 55, B12) sin armar el texto «Letra: ...» en cada cuadro: se compara el proveedor
             if (letraCreditoTex != IntPtr.Zero) LetraRotuloSitio(letraCreditoW - 2 * RocolaOsLetraHornea.Margen(letraCreditoPx) - 12);
             // (4-12-2026) palabra por palabra: las palabras del verso que se canta (una vez por verso)
             if (it.Sinc && cur >= 0 && RocolaOs.AjusteSiNo("letra_palabras")) { try { LetraCajasPrepara(cur, l, total); } catch { letraCajas = null; } }
@@ -640,6 +640,7 @@ namespace Rocola
             SKBitmap bmp = RocolaOsLetraHornea.Punto(d);
             letraPuntoTex = st.CreateOverlay(bmp, out letraPuntoU, out letraPuntoV); letraPuntoW = bmp.Width; letraPuntoDe = st; bmp.Dispose(); letraHorneados++;
         }
+        private string letraCreditoProv = "";
         private static string LetraCreditoTexto(RocolaOsLetra l) { return "Letra: " + (l.Proveedor ?? ""); }
         private void LetraHorneaCredito(RocolaOsLetra l)
         {
@@ -650,7 +651,7 @@ namespace Rocola
             float px = Math.Max(11f, Height * 0.0175f); letraCreditoPx = px;
             SKBitmap bmp = RocolaOsLetraHornea.Dibuja(new string[] { t }, px, RocolaOsLetraHornea.AnchoDe(t, px));
             letraCreditoTex = st.CreateOverlay(bmp, out letraCreditoU, out letraCreditoV); letraCreditoW = bmp.Width; letraCreditoH = bmp.Height;
-            bmp.Dispose(); letraCreditoDe = st; letraCreditoTexto = t; letraHorneados++;
+            bmp.Dispose(); letraCreditoDe = st; letraCreditoTexto = t; letraCreditoProv = l.Proveedor ?? ""; letraHorneados++;
         }
         private void LetraRecorta(int cur)
         {

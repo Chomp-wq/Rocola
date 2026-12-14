@@ -63,6 +63,11 @@ namespace Rocola
         }
 
         // LA FIRMA DE LO GORDO: lo que cambia entre dos latidos si empieza o acaba una cancion o cambia la cola o los creditos (barata: el latido la mira cada segundo)
+        internal void RocolaOsVidaFirmaPartes(out string cancion, out int cola, out int creditos)
+        {
+            PlayItem n = nowPlaying;
+            cancion = n != null ? n.PathKey() : ""; cola = queue.Count; creditos = credits;
+        }
         internal string RocolaOsVidaFirma()
         {
             PlayItem n = nowPlaying;
@@ -172,7 +177,6 @@ namespace Rocola
         internal const string Nombre = "vida";
         internal const int CadaMs = 15000, MinimoMs = 2000, TopeBytes = 65536;
         private static long ultimoMs = long.MinValue / 2, arranqueMs = -1;
-        private static string firmaVista;
         internal static long Escrituras;   // (pruebas) cuantas veces se escribio el archivo
 
         internal static string ArchivoVivo { get { return RocolaOs.Run("rocola-vivo.txt"); } }
@@ -203,17 +207,19 @@ namespace Rocola
             return b.ToString().Trim();
         }
 
+        private static string firmaPk = ""; private static int firmaQc = -1, firmaCr = -1;
         internal static void Late(Form1 r)
         {
             if (!RocolaOs.Activo) return;
             long ahora = Environment.TickCount64;
             if (arranqueMs < 0) arranqueMs = ahora;
             try { RocolaOsHora.Mira(r); } catch (Exception ex) { RocolaOs.Falla(Nombre, "mirar si el reloj salto", ex); }   // (2-12-2026) si la hora salto (NTP, a mano), la rocola cuenta de nuevo su inactividad y conserva creditos y cola (RocolaOs.Hora.cs)
-            string firma = r.RocolaOsVidaFirma();
-            bool cambio = firma != firmaVista;
+            // (la 55, B12) la firma («suena|cola|creditos») ya no se arma como texto cada segundo: se comparan sus tres partes
+            string pk; int qc, cr; r.RocolaOsVidaFirmaPartes(out pk, out qc, out cr);
+            bool cambio = !string.Equals(pk, firmaPk, StringComparison.Ordinal) || qc != firmaQc || cr != firmaCr;
             if (ahora - ultimoMs >= CadaMs || (cambio && ahora - ultimoMs >= MinimoMs))
             {
-                ultimoMs = ahora; firmaVista = firma;
+                ultimoMs = ahora; firmaPk = pk; firmaQc = qc; firmaCr = cr;
                 try { Escribe(r, ahora); } catch (Exception ex) { RocolaOs.Falla(Nombre, "escribir rocola-vivo.txt", ex); }
             }
         }

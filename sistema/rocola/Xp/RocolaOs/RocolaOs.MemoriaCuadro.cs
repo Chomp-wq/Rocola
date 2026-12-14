@@ -91,7 +91,13 @@ namespace Rocola
             if (b < 65536) return 5;
             return 6;
         }
-        internal const long VentanaMs = 30L * 60 * 1000;   // cada cuanto va un renglon a la bitacora
+        // cada cuanto va un renglon a la bitacora (de fabrica 30 min; ROCOLA_MEMCUADRO_VENTANA_S solo para las pruebas de medida)
+        internal static readonly long VentanaMs = VentanaDePrueba(30L * 60 * 1000);
+        private static long VentanaDePrueba(long fabrica)
+        {
+            long s;
+            return long.TryParse(Environment.GetEnvironmentVariable("ROCOLA_MEMCUADRO_VENTANA_S"), NumberStyles.None, CultureInfo.InvariantCulture, out s) && s >= 5 && s <= 3600 ? s * 1000 : fabrica;
+        }
 
         // LAS CUENTAS (arreglos fijos: sumar no pide memoria)
         internal sealed class Cuenta
@@ -126,6 +132,8 @@ namespace Rocola
         private static long ventanaDesde = long.MinValue;   // Environment.TickCount64 del ultimo renglon (MinValue: aun no empieza)
         internal static long OtroHilo { get { return Interlocked.Read(ref otroHilo); } }
         internal static bool Encendida { get { return encendida; } }
+        // (pruebas, la traza: RocolaOs.MemoriaCuadroTraza.cs) el nombre de la escena de ahora; solo lo pide la traza, nunca la rocola normal
+        internal static string EscenaDeAhora { get { Func<int> d = dameEscena; int e = d != null ? d() : Otra; return Nombres[e >= 0 && e < Escenas ? e : Otra]; } }
 
         internal static void Arranca(Func<int> escena)
         {
@@ -154,7 +162,7 @@ namespace Rocola
             int h = Environment.CurrentManagedThreadId;
             if (h != hilo)
             {
-                if (hilo == -1) { hilo = h; antes = GC.GetAllocatedBytesForCurrentThread(); latidoPendiente = 0; }
+                if (hilo == -1) { hilo = h; antes = GC.GetAllocatedBytesForCurrentThread(); latidoPendiente = 0; if (RocolaOsMemoriaCuadroTraza.Pedida) RocolaOsMemoriaCuadroTraza.EsteEsLaPantalla(); }
                 else Interlocked.Increment(ref otroHilo);
                 return;
             }
@@ -181,6 +189,7 @@ namespace Rocola
         // EL LATIDO DE LA FUNCION (cada segundo): el renglon de la bitacora cada 30 min
         internal static void Late()
         {
+            if (RocolaOsMemoriaCuadroTraza.Actual != null) RocolaOsMemoriaCuadroTraza.Late(Environment.TickCount64);
             string r = Late(Environment.TickCount64);
             if (r != null) RocolaOs.Apunta(Nombre, r);
         }
@@ -199,7 +208,7 @@ namespace Rocola
                 if (encendida && ventanaDesde != long.MinValue && Ventana.TodosLosCuadros() > 0)
                     RocolaOs.Apunta(Nombre, "al cerrar, " + Renglon(Ventana, (Environment.TickCount64 - ventanaDesde) / 60000));
             }
-            finally { Apaga(); }
+            finally { RocolaOsMemoriaCuadroTraza.Escribe(); Apaga(); }
         }
 
         // «(30 min): reposo 108000 cuadros, pidieron 0, media 0 B, el mayor 0 B; navegando ...; latido 1800 veces, media 3.1 KB, el mayor 41.0 KB»

@@ -64,14 +64,17 @@ namespace Rocola
         // ---------- los encargos (PostMessage) y la entrada ----------
         internal sealed class Encargo
         {
-            internal Action Metodo; internal IDuenoDeEncargos Dueno; internal long Vida; internal string Sitio; internal bool Espera;
+            internal Action Metodo; internal IDuenoDeEncargos Dueno; internal long Vida; internal bool Espera;
+            // (la 55, B12) «archivo:linea» de quien lo encargo, armado SOLO si alguien lo pide (las trazas): antes se armaba en cada encargo (un texto cortado y otro unido),
+            // y el vigia de la pantalla manda uno cada pocas decimas de segundo
+            private string sitio; internal string SitioArchivo; internal int SitioLinea;
+            internal string Sitio { get { return sitio ?? (sitio = TrazaVentanas.Sitio(SitioArchivo, SitioLinea)); } set { sitio = value; } }
             internal Exception Error;
             private volatile bool hecho;
             private ManualResetEvent senalHecho;
-            private readonly object c = new object();
             internal bool Hecho { get { return hecho; } }
-            internal void Termina() { lock (c) { hecho = true; if (senalHecho != null) senalHecho.Set(); } }
-            internal WaitHandle SenalHecho { get { lock (c) { if (senalHecho == null) senalHecho = new ManualResetEvent(hecho); return senalHecho; } } }
+            internal void Termina() { lock (this) { hecho = true; if (senalHecho != null) senalHecho.Set(); } }
+            internal WaitHandle SenalHecho { get { lock (this) { if (senalHecho == null) senalHecho = new ManualResetEvent(hecho); return senalHecho; } } }
         }
         private static readonly object cerrojo = new object();
         private static readonly Queue<Encargo> encargos = new Queue<Encargo>();
@@ -81,10 +84,11 @@ namespace Rocola
         // Un encargo para el hilo de la pantalla (BeginInvoke). Con dueno, viaja con su vida: sin ventana lanza, como WinForms
         // (MarshaledInvoke: «Invoke or BeginInvoke cannot be called on a control until the window handle has been created»).
         internal static Encargo Encola(IDuenoDeEncargos dueno, Action metodo, [CallerFilePath] string archivo = null, [CallerLineNumber] int linea = 0)
-        { return EncolaDesde(dueno, metodo, TrazaVentanas.Sitio(archivo, linea), false); }
-        internal static Encargo EncolaDesde(IDuenoDeEncargos dueno, Action metodo, string sitio, bool espera)
+        { return EncolaDesde(dueno, metodo, null, false, archivo, linea); }
+        internal static Encargo EncolaDesde(IDuenoDeEncargos dueno, Action metodo, string sitio, bool espera, string archivo = null, int linea = 0)
         {
-            Encargo e = new Encargo(); e.Metodo = metodo; e.Sitio = sitio; e.Espera = espera;
+            Encargo e = new Encargo(); e.Metodo = metodo; e.Espera = espera;
+            if (sitio != null) e.Sitio = sitio; else { e.SitioArchivo = archivo; e.SitioLinea = linea; }
             if (dueno != null)
             {
                 long v = dueno.Vida;
@@ -212,7 +216,7 @@ namespace Rocola
                 if (r.Enabled)
                 {
                     if (TrazaVentanas.Activa) TrazaVentanas.Apunta("tick " + r.Nombre + " " + r.Interval.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                    Protege(r.Vence);
+                    Protege(r.VenceAct);
                 }
                 return true;
             }

@@ -261,7 +261,7 @@ namespace Rocola
         // ---------------------------------------------------------------------------------------------------------------------
         // LO MAS PEDIDO DE LA SEMANA (sin escribir nada): las cinco de la lista de la atraccion, como canciones del indice del buscador (se pueden pedir como una tarjeta)
         // ---------------------------------------------------------------------------------------------------------------------
-        private object[] rocolaOsSugSemanaFicha; private long rocolaOsSugSemanaMs;
+        private object rocolaOsSugFichaObj; private int rocolaOsSugFichaIdx, rocolaOsSugFichaVer; private bool rocolaOsSugFichaHay, rocolaOsSugFichaLib, rocolaOsSugFichaSp, rocolaOsSugFichaExp; private long rocolaOsSugSemanaMs;
         // el modelo de la semana puesto al dia (en el hilo de la pantalla): se rehace solo si cambio lo pedido o el indice; mira como mucho cada 0,5 s
         // (4-12-2026, encargo SV) UNA SOLA LISTA: lo tuyo y lo de Spotify mezclados por veces (RocolaOsSpDisp.Mezcla); lo de Spotify sale de su memoria de 7 dias
         // (RocolaOs.SpotifyVistaForm.cs), solo si Spotify puede tocar y, con «Ocultar las canciones explicitas», sin las explicitas ni las que no se sabe
@@ -275,10 +275,11 @@ namespace Rocola
             try { ficha = RocolaOsCuentaTop(nocheCuenta); } catch { ficha = null; }
             bool conSpotify = RocolaOsSpSemanaOfrece();
             // (la ficha: la suma de la semana, que es otro objeto cuando cambia lo pedido, el indice del buscador con su largo, y lo de Spotify: su memoria, si se ofrece y lo explicito)
-            object[] clave = { ficha, searchIndex.Count, libBuilding, RocolaOsSpSemanaVersion(), conSpotify, RocolaOsSpotifyExplicitas.Encendida };
-            if (actual != null && actual.Semana && rocolaOsSugSemanaFicha != null && ReferenceEquals(rocolaOsSugSemanaFicha[0], clave[0]) && rocolaOsSugSemanaFicha[1].Equals(clave[1]) && rocolaOsSugSemanaFicha[2].Equals(clave[2])
-                && rocolaOsSugSemanaFicha[3].Equals(clave[3]) && rocolaOsSugSemanaFicha[4].Equals(clave[4]) && rocolaOsSugSemanaFicha[5].Equals(clave[5])) return actual;
-            rocolaOsSugSemanaFicha = clave;
+            // (la 55, B12) la clave en campos, no en un arreglo de objetos con sus enteros y booleanos empaquetados: se miraba cada 0,5 s con el buscador abierto
+            int cIdx = searchIndex.Count, cVer = RocolaOsSpSemanaVersion(); bool cExp = RocolaOsSpotifyExplicitas.Encendida;
+            if (actual != null && actual.Semana && rocolaOsSugFichaHay && ReferenceEquals(rocolaOsSugFichaObj, ficha) && rocolaOsSugFichaIdx == cIdx && rocolaOsSugFichaLib == libBuilding
+                && rocolaOsSugFichaVer == cVer && rocolaOsSugFichaSp == conSpotify && rocolaOsSugFichaExp == cExp) return actual;
+            rocolaOsSugFichaObj = ficha; rocolaOsSugFichaIdx = cIdx; rocolaOsSugFichaLib = libBuilding; rocolaOsSugFichaVer = cVer; rocolaOsSugFichaSp = conSpotify; rocolaOsSugFichaExp = cExp; rocolaOsSugFichaHay = true;
             SugModelo m = new SugModelo { Semana = true, Cab = "LO MÁS PEDIDO DE LA SEMANA", Id = Interlocked.Increment(ref sugIds), Gen = RocolaOsBuscador2.Generacion };
             List<SugFila> filas = new List<SugFila>(5);
             try

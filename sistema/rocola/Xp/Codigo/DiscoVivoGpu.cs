@@ -120,7 +120,7 @@ namespace Rocola
             if (!ya && esperaTick != 0 && ahora - esperaTick < 500) return;
             esperaTick = ahora; if (esperaTick == 0) esperaTick = 1;
             int n = queue.Count;
-            int[] nuevo = new int[n];
+            int[] nuevo = n == 0 ? System.Array.Empty<int>() : new int[n];   // ROCOLA OS g1242: (XP) int[] nuevo = new int[n]; — (la 55, B12) con la cola vacia (lo normal en el reposo con la ultima cancion) no se pide un arreglo nuevo cada medio segundo
             double s = RestanDeLaQueSuena();
             for (int i = 0; i < n; i++)
             {

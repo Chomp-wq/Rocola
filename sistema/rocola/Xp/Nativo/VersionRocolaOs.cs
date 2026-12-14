@@ -18,9 +18,19 @@ namespace Rocola
 {
     internal static class VersionRocolaOs
     {
+        // (la 55, B12) la version y la fecha de compilacion salen de los atributos del programa (reflexion: unos 600 bytes cada vez), y el buscador y el reloj las
+        // preguntaban en cada cuadro: se leen una vez
+        private static string info; private static long fecha = -1;
         private static string Info
         {
             get
+            {
+                string ya = info; if (ya != null) return ya;
+                return info = InfoLee();
+            }
+        }
+        private static string InfoLee()
+        {
             {
                 AssemblyInformationalVersionAttribute a = typeof(VersionRocolaOs).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
                 return a != null && !string.IsNullOrEmpty(a.InformationalVersion) ? a.InformationalVersion : "0+local";
@@ -32,6 +42,13 @@ namespace Rocola
         internal static long Fecha
         {
             get
+            {
+                long ya = fecha; if (ya >= 0) return ya;
+                return fecha = FechaLee();
+            }
+        }
+        private static long FechaLee()
+        {
             {
                 foreach (AssemblyMetadataAttribute a in typeof(VersionRocolaOs).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
                 {
