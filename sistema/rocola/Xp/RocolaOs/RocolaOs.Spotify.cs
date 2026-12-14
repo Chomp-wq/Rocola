@@ -1699,7 +1699,9 @@ namespace Rocola
                 }
                 if (pr != null)
                 {
-                    while (!parar && !pr.WaitForExit(300)) { }
+                    // (la 55, DW) cada 2 s y no cada 300 ms (3 despertares por segundo de este hilo para siempre): quien pone «parar» (Para -> ParaVigilante) le manda SIGTERM al
+                    // vigilante y su salida corta la espera al momento; y si parar se puso con el vigilante recien abierto, ya se le mando SIGTERM arriba
+                    while (!parar && !pr.WaitForExit(2000)) { }
                     if (parar) break;
                     int codigo = -1; try { codigo = pr.ExitCode; } catch { }
                     try { pr.Dispose(); } catch { }
