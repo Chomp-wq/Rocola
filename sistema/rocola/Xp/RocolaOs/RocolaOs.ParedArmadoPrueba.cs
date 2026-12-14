@@ -102,6 +102,9 @@ namespace Rocola
             Console.WriteLine("a la mano " + mano.Count + " portadas; " + paginas + " paginas por letra; " + vueltas + " vueltas (la mediana)");
 
             // 3. EL ARMADO, contra el de antes
+            // (8-12-2026, la 55, PB) con ROCOLA_PGP_VOLCADO=CARPETA, cada letra armada por lo de ahora se vuelca como en la pared (ROCOLA_PARED_VOLCADO): en
+            // CARPETA/PAGINAS/ y, la rearmada, en CARPETA/PAGINAS-rearmada/ (para comparar los volcados de dos programas)
+            string volc = Environment.GetEnvironmentVariable("ROCOLA_PGP_VOLCADO");
             foreach (int pg in new[] { paginas, 100, 1000 })
             {
                 int iguales = 0; string d0 = null; int reusa = 0, reusaAntes = 0;
@@ -109,10 +112,13 @@ namespace Rocola
                 {
                     RocolaOsPgEncargo e = RocolaOsPgPruebaEncargo(c, l, pg, antes[l]);
                     RocolaOsPgSueltaLetras();
+                    if (!string.IsNullOrEmpty(volc)) e.Volcado = Path.Combine(volc, pg.ToString(CultureInfo.InvariantCulture));
                     RocolaOsPgLetra rn = RocolaOsPgArma(e), ra = RocolaOsPgArmaAntes(e, antes[l]);
                     string df = PgpDiferenciaArmada(rn, ra);
                     // otra vez sobre la armada (como al rearmar por generos o portadas): reusa los mismos discos del catalogo
+                    if (!string.IsNullOrEmpty(volc)) e.Volcado = Path.Combine(volc, pg.ToString(CultureInfo.InvariantCulture) + "-rearmada");
                     e.Previa = rn; RocolaOsPgLetra rn2 = RocolaOsPgArma(e);
+                    e.Volcado = null;
                     e.Previa = ra; RocolaOsPgLetra ra2 = RocolaOsPgArmaAntes(e, antes[l]);
                     if (df == null) df = PgpDiferenciaArmada(rn2, ra2);
                     for (int i = 0; df == null && i < rn2.Lista.Count; i++)
