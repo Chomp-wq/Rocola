@@ -897,7 +897,7 @@ namespace Rocola
 
             private void EnsureLabelRes()
             {
-                if (lblFont == null) lblFont = Rocola.Nativo.Letra.EnPuntos(this.Font.Familia, 10f, true);   // EN LINUX: new Font(this.Font.FontFamily, 10, Bold): la familia de la letra del control (la de fabrica de WinForms, sin tocar: una Letra, FontFamily.Name -> Familia), en puntos y en negrita (Nativo/Letras.cs)
+                if (lblFont == null || RocolaOsFv2.LetraVieja(lblFont, this.Width / Cols, this.Height / Rows)) lblFont = Rocola.Nativo.Letra.EnPuntos(this.Font.Familia, 10f * RocolaOsFv2.RotuloEscala(this.Width / Cols, this.Height / Rows), true);   // EN LINUX: new Font(this.Font.FontFamily, 10, Bold): la familia de la letra del control (la de fabrica de WinForms, sin tocar: una Letra, FontFamily.Name -> Familia), en puntos y en negrita (Nativo/Letras.cs)   // ROCOLA OS g1472: (XP) if (lblFont == null) lblFont = Rocola.Nativo.Letra.EnPuntos(this.Font.Familia, 10f, true);   // EN LINUX: new Font(this.Font.FontFamily, 10, Bold): la familia de la letra del control (la de fabrica de WinForms, sin tocar: una Letra, FontFamily.Name -> Familia), en puntos y en negrita (Nativo/Letras.cs) — (la 55, FV2, F3) la letra del rotulo de la casilla crece con su alto (10 puntos con los 38 px de XP)
                 if (lblBrush == null) lblBrush = new SKPaint { Color = Color.White.Sk() };   // EN LINUX: new SolidBrush(Color.White)
                 if (lblSF == null)
                 {
@@ -1073,7 +1073,7 @@ namespace Rocola
                 int blockH = side + gap + labelH;
                 int top = cell.Y + Math.Max(padY, (cell.Height - blockH) / 2);   // centra cubo+etiqueta en la celda
                 cubeArea = new Rectangle(cell.X + (cell.Width - side) / 2, top, side, side);
-                labelRect = new Rectangle(cell.X + 2, cubeArea.Bottom + gap, cell.Width - 4, labelH);
+                labelRect = new Rectangle(cell.X + 2, cubeArea.Bottom + gap, cell.Width - 4, RocolaOsFv2.RotuloAlto(cell.Width, cell.Height, labelH));   // ROCOLA OS g1471: (XP) labelRect = new Rectangle(cell.X + 2, cubeArea.Bottom + gap, cell.Width - 4, labelH); — (la 55, FV2, F3) el rectangulo del rotulo con el mismo alto que se hornea (la portada no se mueve: arriba se sigue centrando con los 38 de XP)
             }
 
             // Dimensiones de la celda (cuadro del disco) IGUAL que las calcula Geometry, para hornear/colocar.
@@ -1081,7 +1081,7 @@ namespace Rocola
             {
                 labelH = 38; gap = 3; int padX = 8, padY = 6;
                 side = Math.Min(cw - 2 * padX, ch - labelH - gap - 2 * padY);
-                if (side < 10) side = 10;
+                if (side < 10) side = 10; labelH = RocolaOsFv2.RotuloAlto(cw, ch, labelH);   // ROCOLA OS g1470: (XP) if (side < 10) side = 10; — (la 55, FV2, F3) con las letras grandes de la pared, el rotulo de la casilla crece hacia abajo en lo que le sobra al monitor (RocolaOs/RocolaOs.Fv2.cs); sin ellas, los 38 px de XP
             }
 
             // Clave de cache de la celda: Folder (estable y unico) para discos normales. Para discos TOP ("Lo mas

@@ -80,6 +80,11 @@ namespace Rocola
                 UnicaTarjeta.Nueva("DENTRO DEL DISCO", unicaCLila2, 1,
                     UnicaB.Xp(f, "Lista grande", "Letra más grande; caben menos canciones.", () => f.listaGrande, v => f.listaGrande = v, true, "lista_grande"),
                     UnicaB.Xp(f, "Lista transparente", "Deja ver el cielo detrás.", () => f.cancionesTransparentes, v => f.cancionesTransparentes = v, true, "canciones_transparentes")),
+                // (la 55, encargo FV2; RocolaOs.Fv2.cs) lo que se ve de los discos de la pared: apagados de fabrica hasta que el dueno apruebe las capturas
+                UnicaTarjeta.Nueva("LETRAS Y MARQUITAS", unicaCAmbar, 0,
+                    UnicaB.Os("Letras más grandes", "El nombre bajo cada portada, la ficha y el título del disco, más grandes donde cabe.", RocolaOsFv2.Pared, nuevo: true),
+                    UnicaB.Os("«Nuevo» en la música recién agregada", "Una marquita en los discos de las últimas 2 semanas y un aviso en la atracción.", RocolaOsFv2.Nuevo, nuevo: true),
+                    UnicaB.Os("Portada dibujada si el disco no tiene", "Con el color de su género y su nombre, en vez de la gris.", RocolaOsFv2.Dibujada, nuevo: true)),
                 UnicaTarjeta.Nueva("VIDRIO", unicaCAzul2, 1,
                     UnicaVidrioFila("Vidrio que desenfoca", "En la ficha, la lista, el buscador y las ventanas.", UnicaVidrioDesenfoca, UnicaB.Fab("vidrio_ficha")),
                     UnicaVidrioFila("Pastillas y filo de vidrio", "BUSCAR, AYUDA, letras, En cola y créditos.", UnicaVidrioPastillas, UnicaB.Fab("vidrio_pastillas"))),
@@ -108,6 +113,9 @@ namespace Rocola
                 UnicaTarjeta.Nueva("ABAJO, LO QUE SUENA", unicaCAmbar, 1,
                     UnicaB.Xp(f, "Lo que suena, en grande", "El título se desliza si no cabe y dice cuánto falta.", () => f.suenaGrande, v => f.suenaGrande = v, true, "suena_grande"),
                     UnicaB.Xp(f, "Letra para leer de lejos", "Se lee de pie, a dos metros.", () => f.letraLejos, v => f.letraLejos = v, true, "letra_lejos"),
+                    // (la 55, encargo FV2, F7) el verso que se canta, mas grande (RocolaOs.Fv2.cs)
+                    UnicaB.Os("Letra en grande, como karaoke", "El verso que se canta, más grande en el reposo.", RocolaOsFv2.Letra,
+                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo», arriba.", nuevo: true),
                     UnicaB.Xp(f, "El color del género en todo", "La portada brilla con el color del género.", () => f.colorGenero, v => f.colorGenero = v, true, "color_genero")),
                 UnicaTarjeta.Nueva("CUANDO NADIE LA USA", unicaCRosa, 0,
                     UnicaB.Xp(f, "El escaparate", "El disco en grande con mensajes que se turnan.", () => f.escaparate, v => f.escaparate = v, true, "escaparate"),

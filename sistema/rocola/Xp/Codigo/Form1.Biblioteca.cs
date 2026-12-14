@@ -1534,12 +1534,12 @@ namespace Rocola
                 if (SplitArtist(leaf, out ar, out nm)) { al.Artist = ar; al.Name = nm; }
                 else { al.Artist = leaf; al.Name = ""; }
                 al.Letter = FirstLetter(al.Artist);
-                al.CoverPath = FindCoverCached(al.Folder);
+                al.CoverPath = RocolaOsFv2Disco(al, FindCoverCached(al.Folder));   // ROCOLA OS g1479: (XP) al.CoverPath = FindCoverCached(al.Folder); — (la 55, FV2, F4 y F5) cada disco de la biblioteca recien armada se apunta como visto (el «Nuevo») y, si no trae portada, toma la dibujada que ya exista (RocolaOs/RocolaOs.Fv2Nuevo.cs)
                 al.Tracks.Sort(delegate (Track a, Track b) { return string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase); });
                 albums.Add(al);
             }
 
-            albums.Sort(delegate (Album a, Album b)
+            RocolaOsFv2FinEscaneo(); albums.Sort(delegate (Album a, Album b)   // ROCOLA OS g1480: (XP) albums.Sort(delegate (Album a, Album b) — (la 55, FV2, F4) acabo de mirar los discos: lo apuntado se guarda (RocolaOs/RocolaOs.Fv2Nuevo.cs)
             {
                 int c = string.Compare(a.Artist, b.Artist, StringComparison.OrdinalIgnoreCase);
                 if (c != 0) return c;
@@ -1902,7 +1902,7 @@ namespace Rocola
 
         private SKBitmap RequestCover(Album a, bool respectHold, bool highPriority)   // EN LINUX: Image: la portada de la cache, un SKBitmap: el mismo objeto para todos los que la piden y la comparan por identidad
         {
-            if (a == null || a.CoverPath == null) return null;
+            if (a == null || a.CoverPath == null) return RocolaOsFv2PideDibujada(a);   // ROCOLA OS g1481: (XP) if (a == null || a.CoverPath == null) return null; — (la 55, FV2, F5) un disco sin portada pide que se le dibuje una (la primera vez; RocolaOs/RocolaOs.Fv2Portadas.cs); sin la funcion, null como siempre
             string key = a.CoverPath;
             lock (coverLock)
             {
