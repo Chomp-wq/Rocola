@@ -179,6 +179,18 @@ namespace Rocola
             w.Repeticion(f, Moneda); w.Pasa(55);
             f.Abajo.Remove(Lx(Moneda)); w.Sube(f, Moneda);
             Si("moneda sin soltar y otra a los 0,8 s: la segunda no se distingue y no suma (4 creditos), pero el renglon dice «con 1 repeticion(es)»", w.Creditos == 4 && w.Dice("con 1 repeticion(es) del nucleo") && w.Dice("pulso de 90"));
+
+            // (i) (la 55, SP) ATRASO DE LA LECTURA contra SOLTAR PERDIDO. El nucleo ya ve suelta una tecla y la rocola aun no ha leido su soltar (el hilo que lee sin sitio en el procesador):
+            // la conciliacion la corrige; si despues llega su soltar de verdad, la bitacora dice que fue atraso; si en cambio llega otro apretar, que el soltar se perdio
+            w = new Mundo(); f = w.Aparato("/dev/input/event4", true); w.Pasa(1000);
+            w.Baja(f, Arriba); f.Abajo.Remove(Lx(Arriba)); w.Pasa(700);
+            bool corr = w.Dice("soltar corregido (conciliacion");
+            w.M.Tecla(f.A, Lx(Arriba), false, w.Us); w.Pasa(50);
+            Si("tecla que el nucleo ve suelta y su soltar se lee 0,7 s tarde: se corrige y despues la bitacora dice que fue ATRASO de la lectura, no un soltar perdido", corr && w.Dice("era ATRASO de la lectura") && !w.Dice("SI se perdio"));
+            w = new Mundo(); f = w.Aparato("/dev/input/event4", true); w.Pasa(1000);
+            w.Baja(f, Arriba); f.Abajo.Remove(Lx(Arriba)); w.Pasa(700);
+            w.Baja(f, Arriba); w.Pasa(50);
+            Si("tecla que se corrige y despues llega otro apretar sin que llegara su soltar: la bitacora dice que SI se perdio un soltar", w.Dice("SI se perdio un soltar") && !w.Dice("era ATRASO"));
         }
 
         // ---------------------------------------------------------------- quien repite

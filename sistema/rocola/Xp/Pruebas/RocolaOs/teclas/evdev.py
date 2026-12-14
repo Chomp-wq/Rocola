@@ -71,10 +71,13 @@ def escribe_estado(n):
     open(ruta(n) + '.estado', 'w').write(' '.join(str(c) for c in sorted(aparatos[n][1])))
 
 def tecla(n, c, valor):
+    # (la 55, SP) el nucleo de verdad cambia el estado de la tecla y encola el evento en un mismo paso. Aqui son dos escrituras: al APRETAR, primero el estado y
+    # despues el evento (el estado nunca va por detras del evento); al SOLTAR, primero el evento y despues el estado (el estado «suelta» nunca se ve sin
+    # el evento ya en la cola). Con la maquina cargada, este programa puede quedarse dormido entre las dos y enganar a la conciliacion
     a = aparatos[n][1]
     if valor == 1: a.add(c); escribe_estado(n)
-    elif valor == 0: a.discard(c); escribe_estado(n)
     manda(n, EV_KEY, c, valor); manda(n, EV_SYN, SYN_REPORT, 0)
+    if valor == 0: a.discard(c); escribe_estado(n)
 
 def esperar_hasta(t0, s):
     d = t0 + s - time.monotonic()

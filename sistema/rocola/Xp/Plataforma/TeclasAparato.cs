@@ -23,6 +23,7 @@ namespace Rocola
         internal int RetrasoRep = 250, PeriodoRep = 33;   // lo de fabrica del nucleo (input_register_device: 250 ms y 33 ms)
         internal FileStream Flujo;
         internal bool Descarta;                           // tras un SYN_DROPPED y hasta el siguiente SYN_REPORT (solo el hilo que lee)
+        internal volatile int Procesando;                 // (la 55, SP) 1 mientras el hilo que lee atiende un evento ya leido (entre el read y el siguiente); 0 mientras espera uno
         internal Func<byte[], bool> LeeEstado;            // pruebas del motor: el estado de las teclas en memoria (false = el nucleo no contesta)
 
         private const uint EVIOCGKEY = 0x80604518;        // _IOC(READ, 'E', 0x18, 96): KEY_MAX (0x2ff) / 8 + 1 bytes
@@ -49,6 +50,26 @@ namespace Rocola
                 return ioctlBytes(f.SafeFileHandle.DangerousGetHandle(), EVIOCGKEY, bits) >= 0;
             }
             catch { return false; }   // (se desconecto)
+            finally { if (ref1) f.SafeFileHandle.DangerousRelease(); }
+        }
+        // (la 55, SP; las monedas, paso 3) ¿HAY EVENTOS SIN LEER en el aparato? El nucleo guarda los eventos de cada aparato en su cola hasta que la rocola los lee; si el hilo que
+        // lee se atrasa (el A4 con sus dos nucleos ocupados), lo que EVIOCGKEY dice del estado va por delante de lo que la rocola ha leido, y la conciliacion tomaba ese
+        // adelanto por un soltar perdido («soltar corregido»: medido con carga, 502 ms de atraso y un soltar corregido de una tecla que la rocola iba a ver soltar en
+        // cuanto leyera). poll(POLLIN, 0): con algo por leer, la rocola no puede saber todavia si falta algo. Sin aparato de verdad (las pruebas del motor), no hay nada pendiente.
+        [StructLayout(LayoutKind.Sequential)] private struct PollFd { public int Fd; public short Eventos; public short Devueltos; }
+        [DllImport("libc", EntryPoint = "poll", SetLastError = true)] private static extern int poll(ref PollFd fds, ulong cuantos, int esperaMs);
+        internal bool HayPendientes()
+        {
+            FileStream f = Flujo;
+            if (f == null) return false;
+            bool ref1 = false;
+            try
+            {
+                f.SafeFileHandle.DangerousAddRef(ref ref1);
+                PollFd p = new PollFd { Fd = (int)f.SafeFileHandle.DangerousGetHandle(), Eventos = 1 };   // POLLIN
+                return poll(ref p, 1, 0) > 0 && (p.Devueltos & 1) != 0;
+            }
+            catch { return false; }
             finally { if (ref1) f.SafeFileHandle.DangerousRelease(); }
         }
         internal static bool Abajo(byte[] bits, int codigo) { return codigo >= 0 && (codigo >> 3) < bits.Length && (bits[codigo >> 3] & (1 << (codigo & 7))) != 0; }
