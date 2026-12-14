@@ -118,6 +118,19 @@ mesa_glthread_clave() {
 	[ -n "$PRIMERA" ] && apunta "[mesa] mesa_glthread=${MESA_GLT:-0} (rocola_os.txt; de fabrica 0: se prueba en el A4)"
 	return 0
 }
+# (la 55, SF2 / B13) LOS AJUSTES DE LA LIMPIEZA DE MEMORIA (GC de servidor) PARA PROBARLOS EN EL A4: sus numeros dependen del tamano de la cache del procesador y de los
+# nucleos (el presupuesto de la generacion 0 sale de ahi) y no se pueden afinar en otra maquina. De fabrica NADA cambia (las tres en 0 = lo de siempre); en
+# rocola_os.txt, sin mando: `gc_gen0_mb=N` (DOTNET_GCgen0size, el presupuesto de la generacion 0 en MB), `gc_conserve=N` (DOTNET_GCConserveMemory, de 1 a 9:
+# compacta mas para ocupar menos) y `gc_heaps=N` (DOTNET_GCHeapCount: los hilos de la limpieza; el A4 tiene 2). Las variables DOTNET_GC* son hexadecimales. Un valor que no
+# sea un numero se ignora. La bitacora dice lo puesto; la medida (pausas y memoria) se lee en la bitacora y en rocola-vivo.txt: Pruebas/RocolaOs/sistema-fondo/LEEME.md.
+gc_claves() {
+	GC_ENV=
+	clave_os gc_gen0_mb 0; case $CLAVE in ''|*[!0-9]*) ;; *) [ "$CLAVE" -gt 0 ] && [ "$CLAVE" -le 512 ] && GC_ENV="$GC_ENV DOTNET_GCgen0size=$(printf '%x' $((CLAVE * 1048576)))" ;; esac
+	clave_os gc_conserve 0; case $CLAVE in [1-9]) GC_ENV="$GC_ENV DOTNET_GCConserveMemory=$CLAVE" ;; esac
+	clave_os gc_heaps 0; case $CLAVE in ''|*[!0-9]*) ;; *) [ "$CLAVE" -gt 0 ] && [ "$CLAVE" -le 16 ] && GC_ENV="$GC_ENV DOTNET_GCHeapCount=$(printf '%x' "$CLAVE")" ;; esac
+	[ -n "$GC_ENV" ] && [ -n "$PRIMERA" ] && apunta "[gc] la limpieza de memoria con ajustes de rocola_os.txt:$GC_ENV"
+	return 0
+}
 # (la 55, SF5) EL ARRANQUE, UN RENGLON POR ENCENDIDO: de /run/rocola-arranque.txt (las marcas del nucleo al lanzador y de S99rocola) lo que tardo cada paso,
 # en una linea de la bitacora para leerla en el bar sin sacar el archivo. Las marcas del programa (que tarda cada paso de OnShown) ya salen aparte
 # («arranque: ms de cada paso», RocolaOs.ArranqueMedida.cs). Solo lee; de fondo.
@@ -730,7 +743,7 @@ while :; do
 	marca "importador listo"
 	[ -f "$EN_CONSOLA" ] && continue   # (se fue a la consola mientras se traia lo de XP)
 	rm -f "$RUN/rocola-xp-reinicio"   # (una marca solo vale para la rocola que se abre ahora)
-	cpu_gobernador; mesa_glthread_clave   # (la 55, SF6 y SF3)
+	cpu_gobernador; mesa_glthread_clave; gc_claves   # (la 55, SF6, SF3 y SF2)
 	OSV=${OS_FIJA:-1}   # (solo para la rocola, no para el importador: va delante de su orden, abajo)
 	[ -n "$SEGURO" ] && { OSV=; echo "--- arranque seguro (caidas seguidas): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }
 	[ -f "$XPDATOS/rocola_os_apagado" ] && { OSV=; echo "--- Rocola OS apagado de emergencia ($XPDATOS/rocola_os_apagado): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }
@@ -769,6 +782,7 @@ while :; do
 		export MESA_SHADER_CACHE_DIR="$MESA_CARPETA" MESA_SHADER_CACHE_MAX_SIZE=32M
 		echo "--- cache de sombreadores de Mesa: $MESA_CARPETA ($(ls -A "$MESA_CARPETA" 2>/dev/null | wc -l) entradas)"
 	  fi
+	  [ -n "$GC_ENV" ] && export $GC_ENV   # (la 55, SF2: sin los ajustes de gc_*, nada)
 	  [ -n "$MESA_GLT" ] && export mesa_glthread=true   # (la 55, SF3: la clave mesa_glthread=1 de rocola_os.txt; apagada, Mesa como siempre)
 	  MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=1048576 \
 	  ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS ROCOLA_LANZADOR=1 exec "$XPBIN" ) >> "$REGISTRO" 2>&1

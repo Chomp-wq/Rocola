@@ -51,6 +51,7 @@ int main(int c, char **v)
 	apunta(b);
 	{ FILE *o = fopen("/tmp/falso.os", "a"); if (o) { const char *w = getenv("ROCOLA_OS"); fprintf(o, "%s\n", w ? w : ""); fclose(o); } }
 	{ FILE *o = fopen("/tmp/falso.lanzador", "a"); if (o) { const char *w = getenv("ROCOLA_LANZADOR"); fprintf(o, "%s\n", w ? w : ""); fclose(o); } }   // (2-12-2026) lo que le dijo el lanzador: ROCOLA_LANZADOR
+	{ FILE *o = fopen("/tmp/falso.gc", "a"); if (o) { const char *a = getenv("DOTNET_GCgen0size"), *b = getenv("DOTNET_GCConserveMemory"), *c = getenv("DOTNET_GCHeapCount"); fprintf(o, "%s %s %s\n", a ? a : "-", b ? b : "-", c ? c : "-"); fclose(o); } }   // (la 55, SF2) los ajustes de la limpieza de memoria
 	{ FILE *o = fopen("/tmp/falso.glthread", "a"); if (o) { const char *g = getenv("mesa_glthread"); fprintf(o, "%s\n", g ? g : "-"); fclose(o); } }   // (la 55, SF3) mesa_glthread que le dio el lanzador
 	{ FILE *o = fopen("/tmp/falso.mesa", "a"); if (o) { const char *d = getenv("MESA_SHADER_CACHE_DIR"), *m = getenv("MESA_SHADER_CACHE_MAX_SIZE"); fprintf(o, "%s %s\n", d ? d : "-", m ? m : "-"); fclose(o); } }   // (la 53, I, Q4) la cache de sombreadores de Mesa que le dio el lanzador
 	FILE *f = fopen("/tmp/falso.sale", "r"); int sale = 0, dura = 600, cierra = -1;
