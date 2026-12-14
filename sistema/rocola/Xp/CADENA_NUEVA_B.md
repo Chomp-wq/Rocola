@@ -383,3 +383,15 @@ cola de sala, ruido de bar) y un micrófono de celular inventado (sin grave, +2 
 ruido y a 0,06 a 0,10 dB con ruido de bar y en WAV, M4A, MP3, OGG, FLAC y 3GP; la corrección de tres lugares es igual a la que da la respuesta verdadera.
 **Lo que NO se sabe sin el bar:** cómo mide el Poco X8 Pro Max (su micrófono y su respuesta por debajo de 100 Hz y encima de 10 kHz), si RecForge II
 trae de verdad la fuente sin procesar, la sala real (sus modos cambian con la gente y la temperatura), el SU-1 puesto y si la rocola suena mejor de oído.
+
+## Tecnicas de procesamiento avanzadas (la 55, encargo TEA; apagadas de fabrica)
+
+El apartado «Tecnicas de procesamiento avanzadas» (Ctrl+F3 -> Billar) y sus tres primeras: la 3 (mono sin cancelaciones), la 23 (el zumbido a fondo) y la 25
+(el tono parejo con la medida nueva). Como se agrega una tecnica: el comentario de `RocolaOs/RocolaOs.Tecnicas.cs`. Las tres, apagadas: bit a bit como antes.
+- 3, `tecnica_mono_bandas` (`RocolaOs.TecnicasMono.cs`, en `RocolaOs.Billar2Etapa.cs`): en la FFT del bloque, antes del paso alto, la curva y el bajo virtual, el centro (L+R)/2 se
+  sube por bandas de 1/3 de octava (125 Hz a 16 kHz) lo que L+R anula (g² = (Pm+Ps)/(2 Pm) con rodilla de 0,6 dB, tope de +3 dB, cambio maximo de 0,8 dB por bloque); entra en la
+  huella de la B («;mb1»). Grado 1 (no depende del nivel); una cancion mono sale igual bit a bit.
+- 23, `tecnica_zumbido_mas` (`RocolaOs.TecnicasZumbido.cs`): el zumbido YA se quitaba siempre (4 muescas); con la tecnica, 6 (hasta el 6.o armonico). No entra en la huella.
+- 25, `tecnica_tono_parejo_nuevo` (`RocolaOs.TecnicasTono.cs`): el tono (8 bandas de EqCentros) se mide junto a la medida y va a `rocola_tono_nuevo.txt`; el objetivo es el promedio de
+  la biblioteca (30 canciones o mas); las 8 campanas de `tono_parejo`, tambien en la B, despues de la B y antes del ecualizador del dueno.
+- Pruebas: `--prueba-tecnicas-a` (registro, mono, zumbido, tono, cpu); la prueba de oido: `--escucha-tecnicas-a` (RocolaOs.TecnicasEscucha.cs).
