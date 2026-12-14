@@ -195,7 +195,7 @@ namespace Rocola
                 if (fila == null || fila.Oculta) return "{\"k\":\"x\"}";
                 UnicaFilaInterruptor fi = fila as UnicaFilaInterruptor;
                 if (fi != null)
-                    return "{\"k\":\"i\",\"n\":" + TelAjS(fi.Nombre) + ",\"d\":" + TelAjS(fi.Desc) + ",\"v\":" + fi.Valor() + ",\"g\":" + (TelAjMotivo(fi, fi.Motivo) is string mi ? TelAjS(mi) : "null") + ",\"nuevo\":" + TelB(fi.Nuevo) + "}";
+                    return "{\"k\":\"i\",\"n\":" + TelAjS(fi.Nombre) + ",\"d\":" + TelAjS(fi.Desc) + (string.IsNullOrEmpty(fi.Ayuda) ? "" : ",\"a\":" + TelAjS(fi.Ayuda)) + ",\"v\":" + fi.Valor() + ",\"g\":" + (TelAjMotivo(fi, fi.Motivo) is string mi ? TelAjS(mi) : "null") + ",\"nuevo\":" + TelB(fi.Nuevo) + "}";
                 UnicaFilaDeslizador fd = fila as UnicaFilaDeslizador;
                 if (fd != null)
                 {

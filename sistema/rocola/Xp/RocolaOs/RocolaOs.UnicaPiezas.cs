@@ -46,6 +46,7 @@ namespace Rocola
             internal Color Acento = Color.FromArgb(110, 225, 160);
             internal const int Sangria = 52;
             internal event EventHandler CheckedChanged;
+            internal string Ayuda; internal Action<string> AlAyuda;   // (la 55, TEA) la descripcion larga y a quien se la dice
             internal UnicaInterruptorPieza(Rocola.Nativo.Letra n, Rocola.Nativo.Letra d)
             {
                 fNom = n; fDes = d; cNombre = Color.FromArgb(222, 230, 250); cDesc = Color.FromArgb(138, 149, 182);
@@ -70,8 +71,10 @@ namespace Rocola
             void IPieza.RatonAbajo(Raton e) { if (caja.Enabled) { caja.Focus(); Checked = !Checked; } }
             bool IPieza.QuiereTecla(Tecla k) { return k == Tecla.Space; }
             void IPieza.TeclaAbajo(PulsoTecla e) { if (caja.Enabled && (e.KeyCode == Tecla.Space || e.KeyCode == Tecla.Enter)) { Checked = !Checked; e.Handled = true; } }
-            void IPieza.AlRecibirFoco() { caja.Invalidate(); }
-            void IPieza.AlPerderFoco() { caja.Invalidate(); }
+            void IPieza.AlRecibirFoco() { caja.Invalidate(); if (Ayuda != null && AlAyuda != null) AlAyuda(Ayuda); }
+            void IPieza.AlPerderFoco() { caja.Invalidate(); if (Ayuda != null && AlAyuda != null) AlAyuda(null); }
+            void IPieza.RatonEntra() { if (Ayuda != null && AlAyuda != null) AlAyuda(Ayuda); }
+            void IPieza.RatonSale() { if (Ayuda != null && AlAyuda != null) AlAyuda(caja.Focused ? Ayuda : null); }
             void IPieza.PintaContenido(SKCanvas g)
             {
                 bool en = caja.Enabled, foco = caja.Focused;

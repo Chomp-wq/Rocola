@@ -28,9 +28,9 @@ namespace Rocola
             {
                 Id = "billar", Nombre = "Billar", Orden = 30, Color = Color.FromArgb(120, 190, 255),
                 Subtitulo = "Para las bocinas repartidas del billar: en mono y sin el grave hondo.",
-                Hojas = new[] { "afinar", "bocinas" },   // (D) la hoja «bocinas»: corregir las bocinas con el celular (RocolaOs.BocinasCelularHoja.cs)
+                Hojas = new[] { "afinar", "bocinas", "tecnicas" },   // (la 55, TEA) la hoja «tecnicas»: las tecnicas de procesamiento avanzadas   // (D) la hoja «bocinas»: corregir las bocinas con el celular (RocolaOs.BocinasCelularHoja.cs)
                 Tarjetas = (f, u, p) => f.UnicaBillarTarjetas(u),
-                Hoja = (f, u, n) => n == "afinar" ? f.UnicaBillarHojaAfinar(u) : n == "bocinas" ? f.UnicaBillarHojaBocinas(u) : null,   // (D)
+                Hoja = (f, u, n) => n == "afinar" ? f.UnicaBillarHojaAfinar(u) : n == "bocinas" ? f.UnicaBillarHojaBocinas(u) : n == "tecnicas" ? f.UnicaBillarHojaTecnicas(u) : null,   // (D)
                 AlCerrar = f => { f.RocolaOsBillar2ParaBandas(); f.RocolaOsBocinasPara(); RocolaOsBocinasEscucha.Termina(); },   // (D) ni el barrido ni la comparacion siguen con la ventana cerrada
             });
         }
@@ -60,6 +60,7 @@ namespace Rocola
                         v => UnicaMen(v, "dB"), fabrica: (int)RocolaOsBillar2Bajo.MezclaDeFabricaDb, clave: RocolaOsBillar2.KBajoDb, motivo: sinBajo),
                     UnicaFilas.Botones(UnicaFilas.Boton("Afinar con el celular…", () => u.Abre("afinar"))),
                     UnicaFilas.Botones(UnicaFilas.Boton("Corregir las bocinas con el celular…", () => u.Abre("bocinas"))),   // (D)
+                    UnicaFilas.Botones(UnicaFilas.Boton("Técnicas de procesamiento avanzadas…", () => u.Abre("tecnicas"))),   // (la 55, TEA)
                     UnicaFilas.Texto(() => "El ecualizador guarda una memoria aparte para el billar (Sonido › Ecualizador).")),
                 UnicaTarjeta.Nueva("LA CURVA DEL BILLAR", cCurva, 1,
                     UnicaFilas.Marca(UnicaFilas.Pieza(150, ancho =>

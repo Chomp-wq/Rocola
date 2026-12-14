@@ -101,6 +101,8 @@ namespace Rocola
         {
             internal RocolaOsReceta Receta;
             internal QuitaZumbido Zumbido;
+            internal RocolaOsQuitaZumbidoMas ZumbidoMas;   // (55, TEA) la tecnica 23
+
             internal GraveMono NocheCorte;
             internal SalaLocal NocheGraves;
             internal RocolaOsPiezaEntrada Entrada;
@@ -158,6 +160,7 @@ namespace Rocola
                 List<IRocolaOsPieza> pn = an.Receta.Piezas, pv = av.Receta.Piezas;
                 RocolaOsSiguePiezas(pn, pv);
                 if (an.Zumbido != null && av.Zumbido != null) an.Zumbido.Sigue(av.Zumbido);
+                if (an.ZumbidoMas != null && av.ZumbidoMas != null) an.ZumbidoMas.Sigue(av.ZumbidoMas);   // (55, TEA)
                 if (an.NocheCorte != null && av.NocheCorte != null) an.NocheCorte.Sigue(av.NocheCorte);
                 if (an.NocheGraves != null && av.NocheGraves != null) an.NocheGraves.Sigue(av.NocheGraves);
                 // convertidas a la frecuencia de la salida de hoy (a5: sin el limitador de XP detras): el convertidor sigue al de la anterior
@@ -402,8 +405,10 @@ namespace Rocola
             if (r.Cadena == 'A')
             {
                 r.Agudos = RocolaOsCadenasNuevas.Agudos;
-                if (RocolaOsCadenasNuevas.Tono) r.TonoDb = RocolaOsTonoPedido(sombra ? original.Path : t.Path);
+                if (RocolaOsTecnicas.TonoNuevo) r.TonoDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);   // (55, TEA) la tecnica 25: el tono de la medida nueva
+                else if (RocolaOsCadenasNuevas.Tono) r.TonoDb = RocolaOsTonoPedido(sombra ? original.Path : t.Path);
             }
+            else if (RocolaOsTecnicas.TonoNuevo) r.TonoDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);   // (55, TEA) y en la B, donde tono_parejo no hacia nada
             r.GananciaDb = RocolaOsGananciaNueva(r, t, original, sombra || copia, copia ? null : anterior);
 
             RocolaOsArmada arm = new RocolaOsArmada { Receta = r };
@@ -417,7 +422,11 @@ namespace Rocola
             // (un MP3 que abrio el lector de XP, a 16 bits y recortado, no se mide en vivo: su pico real saldria corto; lo mide la cola o el repaso)
             bool medirEnVivo = (r.Medida == null || rapida) && saltadoSeg <= 0 && (flotante || !t.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase));
             arm.Entrada = r.Anota(new RocolaOsPiezaEntrada(x, this, medirEnVivo)); x = arm.Entrada;
-            if (r.ZumbidoHz > 0) { arm.Zumbido = new QuitaZumbido(x, r.ZumbidoHz, true); x = arm.Zumbido; }
+            if (r.ZumbidoHz > 0)
+            {
+                if (RocolaOsTecnicas.ZumbidoMas) { arm.ZumbidoMas = new RocolaOsQuitaZumbidoMas(x, r.ZumbidoHz); x = arm.ZumbidoMas; }   // (55, TEA) la tecnica 23: 6 muescas
+                else { arm.Zumbido = new QuitaZumbido(x, r.ZumbidoHz, true); x = arm.Zumbido; }
+            }
             RocolaOsArreglosFijos af = r.Anota(new RocolaOsArreglosFijos(x, r)); x = af;
             x = RocolaOsArreglosNuevos(r, x);
             if (r.Cadena == 'A')
@@ -460,6 +469,7 @@ namespace Rocola
                 arm.Vivo = r.Anota(new RocolaOsMedidorVivo(x)); x = arm.Vivo;
                 RocolaOsMedidaVivoPrepara(arm, t.Path, source, sombra);
             }
+            if (r.Cadena == 'B' && r.TonoDb != null) x = r.Anota(new RocolaOsTonoParejo(x, TonoParejoGanancias(r.TonoDb, r.Tasa)));   // (55, TEA) la tecnica 25 en la B: despues de lo medido, antes del ecualizador del dueno
             arm.EqDueno = r.Anota(new RocolaOsEqDuenoPieza(x, this, r.Cadena == 'B', EqDuenoMedios(r.Cadena == 'B'))); x = arm.EqDueno;
             x = RocolaOsSaludEnvuelve(x, r, sombra ? original.Path : t.Path, source, saltadoSeg);   // (la salud de la salida nueva: solo mide su sonoridad de salida; RocolaOs.SalidaNuevaSalud.cs)
             arm.Ganancia = r.Anota(new RocolaOsGananciaPieza(x, this, r.GananciaDb)); x = arm.Ganancia;
