@@ -218,6 +218,8 @@ namespace Rocola
                 sb.Append("portadas_del_disco=").Append(Interlocked.Read(ref CrudaN)).Append("\nportada_del_disco_ms_media=").Append(Med(CrudaNs, CrudaN)).Append('\n');
                 sb.Append("casillas_del_disco=").Append(Interlocked.Read(ref CasDiscoN)).Append("\ncasilla_del_disco_ms_media=").Append(Med(CasDiscoNs, CasDiscoN)).Append('\n');
                 sb.Append("escritas=").Append(Interlocked.Read(ref EscN)).Append("\nescribir_ms_media=").Append(Med(EscNs, EscN)).Append("\nescritas_mb=").Append((Interlocked.Read(ref EscBytes) / 1048576.0).ToString("0.0", ci)).Append('\n');
+                sb.Append("casillas_comprobadas=").Append(Interlocked.Read(ref Form1.RocolaOsPortadasListas.Comprobadas)).Append("\ncasillas_no_dieron_lo_mismo=").Append(Interlocked.Read(ref Form1.RocolaOsPortadasListas.FallaronComprobacion))
+                    .Append("\ncasillas_no_valian=").Append(Interlocked.Read(ref Form1.RocolaOsPortadasListas.NoValian)).Append('\n');
                 sb.Append("tex_nuevas=").Append(Interlocked.Read(ref TexNuevaN)).Append("\ntex_nueva_ms_media=").Append(Med(TexNuevaNs, TexNuevaN)).Append("\ntex_reusadas=").Append(Interlocked.Read(ref TexReusaN)).Append('\n');
                 sb.Append("tex_borradas=").Append(Interlocked.Read(ref TexBorraN)).Append("\ntex_borra_ms_media=").Append(Med(TexBorraNs, TexBorraN)).Append('\n');
                 sb.Append("tex_subidas=").Append(Interlocked.Read(ref TexSubeN)).Append("\ntex_sube_ms_media=").Append(Med(TexSubeNs, TexSubeN)).Append("\ntex_subidas_mb=").Append((Interlocked.Read(ref TexSubeBytes) / 1048576.0).ToString("0.0", ci)).Append('\n');
