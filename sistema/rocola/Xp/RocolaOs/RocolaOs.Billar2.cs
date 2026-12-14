@@ -103,6 +103,7 @@ namespace Rocola
             RocolaOsBillar2Params p = new RocolaOsBillar2Params();
             int hz = RocolaOs.AjusteEntero(KPasoAlto);
             p.PasoAltoHz = hz >= RocolaOsBillar2Curva.PasoAltoMin && hz <= RocolaOsBillar2Curva.PasoAltoMax ? hz : RocolaOsBillar2Curva.PasoAltoDeFabrica;
+            p.PasoAltoHz = RocolaOsTecnicasC.PasoAltoEfectivo((int)p.PasoAltoHz); p.AgudosRecorteHz = RocolaOsTecnicasC.RecorteAgudosHz;   // (55, TEC) la tecnica 11: apagada, el de siempre
             p.Inclinacion = LeeDecimal(KInclinacion, RocolaOsBillar2Curva.InclinacionDeFabrica, RocolaOsBillar2Curva.InclinacionMin, RocolaOsBillar2Curva.InclinacionMax);
             p.ClaridadMenos = LeeDecimal(KClaridadGraves, RocolaOsBillar2Curva.ClaridadMenosDeFabrica, 0, RocolaOsBillar2Curva.ClaridadMenosMax);
             p.ClaridadMas = LeeDecimal(KClaridadAgudos, RocolaOsBillar2Curva.ClaridadMasDeFabrica, 0, RocolaOsBillar2Curva.ClaridadMasMax);
