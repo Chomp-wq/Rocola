@@ -478,19 +478,27 @@ namespace Rocola
             double bloque = 86.0 / 1000.0, rampaHora = 8.0 / 3600.0 * bloque;
             Si("bajonoche: con la rampa de una hora el factor cambia " + N(rampaHora, "0.0000") + " dB por bloque (milesimas de dB: no se oye)", rampaHora < 0.005);
             // la medida de la cancion no cambia con los graves de noche puestos: la cadena B armada para medir no los lee
+            // (55: de fabrica va la cuna, noche_forma=1, y con ella el bajo virtual de noche pasa por la cuna y no por los graves de noche: lo de M4
+            // se mira con la forma 0, la de antes, y con la 1 solo que lo que se mide no cambia)
             float prev = Form1.RocolaOsGravesNocheDb;
+            string formaAntes = RocolaOs.Ajuste(RocolaOsNocheForma.KForma);
             try
             {
-                float[] baseM, conNoche;
-                Form1.RocolaOsGravesNocheDb = 0f; baseM = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, true), e.Length);
-                Form1.RocolaOsGravesNocheDb = 8f; conNoche = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, true), e.Length);
-                float[] suena = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, false), e.Length);
-                Form1.RocolaOsGravesNocheDb = 0f; float[] suena0 = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, false), e.Length);
-                bool igualM = baseM.Length == conNoche.Length; for (int i = 0; igualM && i < baseM.Length; i++) if (baseM[i] != conNoche[i]) igualM = false;
-                bool difiere = false; for (int i = 0; i < suena.Length && i < suena0.Length; i++) if (suena[i] != suena0[i]) { difiere = true; break; }
-                Si("bajonoche: lo que sale para MEDIR la cancion es lo mismo con 8 dB de graves de noche puestos (bit a bit), y la que suena si cambia", igualM && difiere);
+                foreach (string forma in new[] { "0", "1" })
+                {
+                    RocolaOs.PonAjuste(RocolaOsNocheForma.KForma, forma);
+                    float[] baseM, conNoche;
+                    Form1.RocolaOsGravesNocheDb = 0f; baseM = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, true), e.Length);
+                    Form1.RocolaOsGravesNocheDb = 8f; conNoche = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, true), e.Length);
+                    float[] suena = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, false), e.Length);
+                    Form1.RocolaOsGravesNocheDb = 0f; float[] suena0 = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, false), e.Length);
+                    bool igualM = baseM.Length == conNoche.Length; for (int i = 0; igualM && i < baseM.Length; i++) if (baseM[i] != conNoche[i]) igualM = false;
+                    bool difiere = false; for (int i = 0; i < suena.Length && i < suena0.Length; i++) if (suena[i] != suena0[i]) { difiere = true; break; }
+                    if (forma == "0") Si("bajonoche (noche_forma=0, el estante): lo que sale para MEDIR la cancion es lo mismo con 8 dB de graves de noche puestos (bit a bit), y la que suena si cambia", igualM && difiere);
+                    else Si("bajonoche (noche_forma=1, la cuna, de fabrica): lo que sale para MEDIR la cancion es lo mismo con 8 dB de graves de noche puestos (bit a bit)", igualM);
+                }
             }
-            finally { Form1.RocolaOsGravesNocheDb = prev; }
+            finally { Form1.RocolaOsGravesNocheDb = prev; RocolaOs.PonAjuste(RocolaOsNocheForma.KForma, formaAntes); }
         }
 
         // ================================================================ bajo virtual (por bandas, 28-11-2026)
