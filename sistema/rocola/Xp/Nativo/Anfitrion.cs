@@ -65,7 +65,12 @@ namespace Rocola
         }
 
         // ---- un cuadro: el compositor nativo con las capas de abajo arriba ----
-        public void Compone() { compositor.Compone(Capas); }
+        // (la 55, B12) 'dameCapas': el delegado de Capas, hecho UNA vez (antes, cada cuadro convertia el metodo en un delegado nuevo: memoria
+        // pedida en cada cuadro, tambien con la rocola en reposo). 'AlComponer': lo que se llama antes de cada cuadro, en el hilo de la pantalla;
+        // Rocola OS mide ahi la memoria que pidio ese hilo desde el cuadro anterior (RocolaOs/RocolaOs.MemoriaCuadro.cs). Sin eso, nada.
+        internal static Action AlComponer;
+        private Func<List<CapaPantalla>> dameCapas;
+        public void Compone() { Action a = AlComponer; if (a != null) a(); compositor.Compone(dameCapas ?? (dameCapas = Capas)); }
         // LAS CAPAS, de abajo arriba: las hojas que quedaron detras de la ventana de la rocola (Hoja.DetrasDeLaVentana: la ventana de prueba F12
         // tras activarse la rocola), la ventana de la rocola (PantallaRocola.CapasDeLaVentana: sus tramos por procesador partidos por lo de la
         // tarjeta y el video) y las demas hojas encima, en su orden; la tarjeta que pinta en el cliente de una hoja (F12), justo despues de la

@@ -292,6 +292,7 @@ namespace Rocola
             if (enElLatido != 0) { saltados++; return; }   // (uno que bombea la pantalla, como el diagnostico de XP: no vuelve a entrar en si mismo)
             enElLatido = 1;
             long t0 = Stopwatch.GetTimestamp();
+            long memLatido = GC.GetAllocatedBytesForCurrentThread();   // (la 55, B12) lo que pide el latido entero se cuenta aparte de los cuadros (RocolaOs.MemoriaCuadro.cs)
             string lenta = null; double lentaMs = 0;
             try
             {
@@ -318,6 +319,7 @@ namespace Rocola
                     + (lenta != null ? " (" + lenta + ": " + lentaMs.ToString("0", CultureInfo.InvariantCulture) + " ms)" : "")
                     + "; el mas lento de la sesion, " + latidoMaxMs.ToString("0", CultureInfo.InvariantCulture) + " ms; saltados " + saltados);
             }
+            RocolaOsMemoriaCuadro.DelLatido(GC.GetAllocatedBytesForCurrentThread() - memLatido);
         }
 
         // ---------- /run/rocola-vivo.txt ----------

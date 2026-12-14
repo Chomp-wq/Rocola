@@ -54,8 +54,11 @@ namespace Rocola
     {
         internal static IPantallaDelVideo Pantalla;   // la pone el compositor al arrancar
         private static readonly List<ReproductorVideo> vivos = new List<ReproductorVideo>();
-        // Los que tienen capa (los pinta el compositor antes de componer cada cuadro)
-        internal static ReproductorVideo[] Vivos() { lock (vivos) return vivos.ToArray(); }
+        // Los que tienen capa (los pinta el compositor antes de componer cada cuadro). (la 55, B12) La MISMA foto de un cuadro al otro mientras
+        // no entre ni salga ninguno (antes, un arreglo nuevo en cada cuadro con un video en pantalla): se rehace al entrar o salir uno, y quien
+        // la pide solo la recorre (nunca la cambia), asi que vale aunque otro cuadro la este recorriendo.
+        private static ReproductorVideo[] vivosFoto = Array.Empty<ReproductorVideo>();
+        internal static ReproductorVideo[] Vivos() { lock (vivos) return vivosFoto; }
 
         private IntPtr mpv, render;
         private volatile int estado = (int)EstadoVideo.Detenido;
@@ -79,12 +82,12 @@ namespace Rocola
             if (lugar != null || Pantalla == null) return;
             lugar = Pantalla.Lugar(ventana);
             lugar.Pon(sitio, visible);
-            lock (vivos) if (!vivos.Contains(this)) vivos.Add(this);
+            lock (vivos) if (!vivos.Contains(this)) { vivos.Add(this); vivosFoto = vivos.ToArray(); }
         }
         // Sale de la pantalla (en XP: Controls.Remove)
         internal void FueraDePantalla()
         {
-            lock (vivos) vivos.Remove(this);
+            lock (vivos) { if (vivos.Remove(this)) vivosFoto = vivos.ToArray(); }
             ILugarDelVideo l = lugar; lugar = null;
             if (l != null) l.Quita();
         }
