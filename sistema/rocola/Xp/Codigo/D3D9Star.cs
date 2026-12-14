@@ -706,7 +706,7 @@ namespace Rocola
                 double ahora0 = GpuPanel.AhoraMs();
                 if (ahora0 < creaBloqueadoHasta && bytes >= creaFallidaBytes) { CreacionesSaltadas++; return HrSinMemoriaVideo; }
             }
-            tex = (IntPtr)TexturasGl.Nueva((int)tw, (int)th);   // EN LINUX: CreateTexture (A8R8G8B8, MANAGED) = glTexImage2D, LINEAR y CLAMP
+            tex = (IntPtr)TexturasGl.NuevaReusable((int)tw, (int)th);   // ROCOLA OS g1311: (XP) tex = (IntPtr)TexturasGl.Nueva((int)tw, (int)th);   // EN LINUX: CreateTexture (A8R8G8B8, MANAGED) = glTexImage2D, LINEAR y CLAMP — (la 55, CL) la textura de una portada o una casilla de la pared reusa una de su misma medida que se acaba de soltar, sin pedirle memoria al controlador: CreateTexturePow2 la llena entera al momento, como siempre (Nativo/TexturasGl.cs)
             int hr = tex != IntPtr.Zero ? 0 : HrSinMemoriaVideo;   // EN LINUX: sin memoria (GL_OUT_OF_MEMORY) es D3DERR_OUTOFVIDEOMEMORY
             if (hr >= 0 && tex != IntPtr.Zero) return hr;
             if (hr != HrSinMemoriaVideo && hr != HrSinMemoria) return hr;

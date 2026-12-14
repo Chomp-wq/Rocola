@@ -230,6 +230,7 @@ namespace Rocola
                     sb.Append("pedido_mb=").Append(((GC.GetTotalAllocatedBytes(false) - pedido0) / 1048576.0).ToString("0.0", ci)).Append('\n');
                 }
                 sb.Append("rss_mb_max=").Append(rssMax / 1048576).Append("\ngc_mb_max=").Append(gcMax / 1048576).Append("\nrss_mb=").Append(RocolaOsLecturaBarata.WorkingSet() / 1048576).Append('\n');
+                sb.Append("tex_guardadas_mb=").Append((TexturasGl.BytesGuardadas / 1048576.0).ToString("0.0", ci)).Append('\n');
                 Hilos(sb);
                 sb.Append("tex_tarjeta_mb=").Append(TexturasGl.Bytes / 1048576).Append("\ntex_vivas=").Append(TexturasGl.Vivas).Append('\n');
                 try { File.WriteAllText(Archivo + ".paginas", renglones.ToString()); } catch { }
