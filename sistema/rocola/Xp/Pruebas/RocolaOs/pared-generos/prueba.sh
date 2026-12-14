@@ -658,8 +658,10 @@ PY
     # y, con H5_VUELTA=1, otra vez hacia atras por las mismas letras. Con ROCOLA_PARED_MIDE_CPU=1 la pared cuenta (RocolaOs.ParedMide.cs) el procesador del
     # hilo de la pantalla por cambio de letra, la memoria, las recolecciones y lo del hilo que arma. Es una MEDIDA (solo apunta; BIEN = salio con 0).
     # H5_CPUS=2,3: la rocola encerrada en esos nucleos (taskset), como los 2 del A4. PAGINAS=100 para comparar con las de fabrica. REPS vueltas.
+    # (14-12-2026, la 55, PP) H5_CATD_FIJO=1: CATD_500 se usa TAL CUAL (no se rehace el catalogo de prueba): p. ej. el catalogo publicado con su rocola_catalogo.txt y un
+    # paquete de portadas ya puesto (rocola_portadas.txt y las partes), para hojear con el catalogo de verdad y 4 veces mas portadas a la mano
     CATD="${CATD_500:-$T/cat500}"; mkdir -p "$CATD"
-    CATALOGO_GRANDES="ABCDEFGHIJKLMNOPQRSTUVWXYZ#" python3 "$G/catalogo.py" "$CATD" "${H5_DISCOS:-11000}" "${H5_DISCOS:-11000}" > /dev/null
+    [ -n "${H5_CATD_FIJO:-}" ] || CATALOGO_GRANDES="ABCDEFGHIJKLMNOPQRSTUVWXYZ#" python3 "$G/catalogo.py" "$CATD" "${H5_DISCOS:-11000}" "${H5_DISCOS:-11000}" > /dev/null
     PAQ="$CATD"; [ -f "$CATD/rocola_portadas.txt" ] || empaca "$CATD"
     RX0=("${RX[@]}"); [ -n "${H5_CPUS:-}" ] && RX=(taskset -c "$H5_CPUS" "${RX[@]}")
     for rep in $(seq 1 ${REPS:-1}); do
@@ -674,6 +676,25 @@ PY
       si "hojea500 $n: sale con 0" test "$(cat $o/salio)" = 0
     done
     RX=("${RX0[@]}") ;;
+  pubpaq)
+    # (14-12-2026, la 55, PP) EL CATALOGO PUBLICADO CON EL PAQUETE DE PORTADAS COMPLETO YA PUESTO (las 25 partes, 158 798 portadas: 4 veces mas a la mano que con
+    # las 6 de antes), en el monitor del bar (1280x1024): PUBPAQ = una carpeta con rocola_catalogo.tsv.gz y .txt, rocola_portadas.txt y las partes (p. ej. las
+    # partes con las tablas de verdad y JPEG chiquitos de /root/rocola-trabajo/v55/PP/arma_paq.py; nada de eso va al repositorio). Se siembra como lo deja la
+    # bajada (sin red). Sin prisa (la maquina de pruebas suele ir cargada): la letra con que abre la pared, su pagina 1 a los 40 s, la 2 (ARRIBA, la siguiente,
+    # a los 45) a los 60 s y la 4 (ARRIBA a los 65 y 66) a los 80 s, cada una con su captura; con el volcado de la letra y las portadas sacadas del paquete (la
+    # cache): para comparar dos programas, compara_pubpaq.sh (los volcados, las portadas sacadas y el estado; las capturas no: el cielo se mueve)
+    PUB="${PUBPAQ:-$T/pubpaq}"
+    [ -f "$PUB/rocola_portadas.txt" ] && [ -f "$PUB/rocola_catalogo.tsv.gz" ] || { echo "FALTA pubpaq: sin el catalogo y el paquete en $PUB (PUBPAQ=...)"; falta=$((falta + 3)); continue; }
+    apifalsa $e "$PUB"; d=$(datos $e encendido); PAQ="$PUB"
+    abre $e "$d" "$BASE,45:38,65:38,66:38" "${PUBPAQ_SEG:-85}" ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 ROCOLA_PANTALLA=fuera:1280x1024 \
+      ROCOLA_CAPTURA="$(cap 40 pared-generos-pubpaq-p1),$(cap 60 pared-generos-pubpaq-p2),$(cap 80 pared-generos-pubpaq-p4)"
+    PAQ="$CAT"
+    espera $e; o="$W/$e"; l=$(est $o letra)
+    echo "   $(grep -E '^(catalogo_discos|paquete|paquete_portadas|paquete_partes|paquete_extraidas|letra|pagina|armadas|armada_ms_max|memoria_mb_max|gc_mb_max)=' $o/run/rocola-xp/pared/estado | tr '\n' ' ')"
+    si "pubpaq: sale con 0" test "$(cat $o/salio)" = 0
+    si "pubpaq: el paquete entero a la mano ($(est $o paquete_portadas) portadas en $(est $o paquete_partes) partes)" bash -c "[ '$(est $o paquete_portadas)' -gt 100000 ]"
+    n=$(awk -F'\t' '$3=="catalogo"' "$o/volcado/letra-$l.tsv" 2>/dev/null | wc -l)
+    si "pubpaq: la letra $l ensena discos del catalogo con su portada a la mano ($n) y se sacaron portadas del paquete ($(est $o paquete_extraidas))" bash -c "[ $n -gt 1000 ] && [ '$(est $o paquete_extraidas)' -gt 0 ]" ;;
   paqreal)
     # (4-12-2026, encargo P de sistema-49) EL PAQUETE DE PORTADAS DE VERDAD, de punta a punta: con REAL = una carpeta con lo que publico la version «catalogo» del
     # repositorio (rocola_catalogo.tsv.gz y .txt, rocola_portadas.txt y las partes .pak que se quiera tener; las que falten, la API falsa contesta 404), la rocola
