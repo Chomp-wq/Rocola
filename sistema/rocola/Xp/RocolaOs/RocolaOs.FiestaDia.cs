@@ -103,7 +103,7 @@ namespace Rocola
         internal static float Noche(RocolaOsCieloFoto f, float noche) { return f != null && f.FiestaComoNoche ? 1f : noche; }
 
         // (pruebas: ROCOLA_FIESTAS_PIEZAS=archivo) las piezas de la fila del horizonte que se armaron y las que se pegaron ya armadas, y los cuadros que pinto
-        // la fila: se escribe como mucho una vez por segundo (para ver que con fiesta_dia=1 no se arma mas que con 0)
+        // la fila: un renglon mas como mucho una vez por segundo, con el reloj de la tarjeta (para ver que con fiesta_dia=1 no se arma mas que con 0)
         private static readonly string piezasArchivo = Environment.GetEnvironmentVariable("ROCOLA_FIESTAS_PIEZAS");
         private static double piezasMs = -1e12; private static long cuadros;
         internal static void ApuntaPiezas(double ms)
@@ -114,7 +114,7 @@ namespace Rocola
             piezasMs = ms;
             try
             {
-                File.WriteAllText(piezasArchivo, "cuadros " + cuadros + " armadas " + RocolaOsFiestaHorizonte.PiezasArmadas + " copiadas " + RocolaOsFiestaHorizonte.PiezasCopiadas
+                File.AppendAllText(piezasArchivo, "ms " + ((long)ms).ToString(System.Globalization.CultureInfo.InvariantCulture) + " cuadros " + cuadros + " armadas " + RocolaOsFiestaHorizonte.PiezasArmadas + " copiadas " + RocolaOsFiestaHorizonte.PiezasCopiadas
                     + " vertices " + RocolaOsFiestaHorizonte.PiezasVertices + " fiesta_dia " + (RocolaOsCielo.Foto != null && RocolaOsCielo.Foto.FiestaComoNoche ? 1 : 0) + "\n");
             }
             catch { }
