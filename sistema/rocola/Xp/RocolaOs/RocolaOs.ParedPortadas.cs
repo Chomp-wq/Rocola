@@ -39,9 +39,24 @@ namespace Rocola
         internal static class RocolaOsPgPaquete
         {
             internal const string Txt = "rocola_portadas.txt", Mirado = "rocola_portadas_mirado.txt";
-            private struct Ent { internal int Parte; internal uint Off, Len; }
+            // (14-12-2026, la 55, PP) EL INDICE COMPACTO. Con el paquete completo (158 798 portadas en 25 partes, desde el 13-12-2026) el de antes, un
+            // Dictionary<string, Ent> con la clave en 32 cifras hexadecimales (una cadena por portada), dejaba ~25 MB vivos y cada CargaIndice pedia ~53 MB y
+            // tardaba ~145 ms (medido con --prueba-paquete-indice); y se rehacia ENTERO en cada parte bajada (dos veces: al ponerla y al volver de BajaParte),
+            // al acabar cada mirada y una vez al dia. Ahora:
+            //   - UN ARREGLO ORDENADO por la clave en 16 BYTES (dos ulong: el MBID tal cual viene en la tabla de la parte, Hi los 8 primeros) con su parte,
+            //     desplazamiento y largo: 32 bytes por portada (~5 MB con el paquete completo), y un DIRECTORIO por los 16 bits de arriba de la clave (65 537
+            //     enteros) que deja cada busqueda en 1 a 3 renglones (los MBID son UUID al azar). Buscar no pide memoria: la clave se arma en la pila.
+            //   - LAS MISMAS RESPUESTAS que el diccionario: las mismas partes validas en el mismo orden (por nombre, Ordinal), los mismos renglones validos, y si
+            //     dos renglones traen el mismo MBID gana el primero (en el orden de las partes y, dentro de una parte, en el de su tabla: Parte y Orden).
+            //   - SI NADA CAMBIO, NADA SE REHACE: CargaIndice lee las cabeceras como siempre (las mismas comprobaciones y los mismos renglones en la bitacora) y
+            //     saca la huella sha256 de todo lo que leyo (los nombres, los tamanos y los bytes de cada cabecera); si es la del indice que hay, se queda (solo
+            //     se rehace la lista de las partes, por si BajaParte anulo una). Si cambio, una segunda lectura llena el arreglo nuevo de una vez.
+            private struct Ent { internal ulong Hi, Lo; internal uint Off, Len; internal int Parte, Orden; }
             private static readonly object cerrojo = new object();
-            private static Dictionary<string, Ent> indice = new Dictionary<string, Ent>(StringComparer.Ordinal);
+            private static Ent[] indice = new Ent[0];       // ordenado por (Hi, Lo); los primeros indiceN valen
+            private static int indiceN;
+            private static int[] directorio;                // directorio[b] = el primero cuyo Hi >> 48 es b o mas (65 537); null sin indice
+            private static byte[] huellaIndice;             // la huella de lo leido con que se armo
             private static string[] partes = new string[0];
             private static string carpeta;
             private static Thread hilo;
@@ -84,45 +99,82 @@ namespace Rocola
             // (revision 51, E3) lo ultimo que dijo LibreBytes (lo refresca el hilo «pared_paquete»): lo que lee Ctrl+F3 en el hilo de la pantalla, sin tocar el disco
             internal static long LibreBytesMemoria { get { return Interlocked.Read(ref libreMemoria); } }
             private static void Dice(string f, string m) { Volatile.Write(ref mensaje, m ?? ""); Volatile.Write(ref fase, f); }
-            internal static int Discos { get { lock (cerrojo) return indice.Count; } }
+            internal static int Discos { get { lock (cerrojo) return indiceN; } }
             internal static int Partes { get { lock (cerrojo) return partes.Length; } }
             internal static string Carpeta { get { return Volatile.Read(ref carpeta); } }
 
-            // la clave de un MBID: 32 cifras hexadecimales en minusculas, sin guiones; null si no es un MBID
-            internal static string Clave(string mbid)
+            // LA CLAVE DE UN MBID: sus 32 cifras hexadecimales (sin guiones; A-F valen como a-f), en 16 bytes (Hi las 16 primeras cifras); false si no es un MBID.
+            // (la 55, PP) La misma regla que la clave en cadena de antes: hasta 40 caracteres, sin contar los guiones exactamente 32 y todas hexadecimales
+            // (con una tabla de los 128 caracteres ASCII: el valor de cada cifra, 254 el guion, 255 lo que no vale; cada caracter sin saltos que el procesador no adivina:
+            // el armado de una letra pregunta por miles de discos)
+            internal static bool ClaveEn(ReadOnlySpan<char> mbid, out ulong hi, out ulong lo)
             {
-                if (string.IsNullOrEmpty(mbid) || mbid.Length > 40) return null;
-                StringBuilder sb = new StringBuilder(32);
+                hi = lo = 0;
+                if (mbid.IsEmpty || mbid.Length > 40) return false;
+                ReadOnlySpan<byte> t = Cifras;
+                int n = 0;
                 foreach (char c in mbid)
                 {
-                    if (c == '-') continue;
-                    char m = c >= 'A' && c <= 'F' ? (char)(c + 32) : c;
-                    if (!((m >= '0' && m <= '9') || (m >= 'a' && m <= 'f'))) return null;
-                    sb.Append(m);
+                    int v = c < 128 ? t[c] : 255;
+                    if (v >= 16) { if (v == 254) continue; return false; }   // (el guion no cuenta; lo demas no es un MBID)
+                    if (n == 32) return false;
+                    if (n < 16) hi = (hi << 4) | (uint)v; else lo = (lo << 4) | (uint)v;
+                    n++;
                 }
-                return sb.Length == 32 ? sb.ToString() : null;
+                return n == 32;
             }
-            // (30-11-2026, rendimiento) la misma cuenta que Clave, pero sin StringBuilder ni cadena: la clave se arma en la pila y se busca con la busqueda
-            // alterna del diccionario (su comparador es StringComparer.Ordinal: la misma igualdad que ContainsKey con la cadena)
+            private static ReadOnlySpan<byte> Cifras => new byte[]
+            {
+                255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+                255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 254, 255, 255,  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 255, 255, 255, 255, 255,              // «-», «0»-«9»
+                255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255,  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,  // «A»-«F»
+                255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255,  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,  // «a»-«f»
+            };
+            // el renglon de esa clave en el indice (-1: no esta). Bajo el cerrojo
+            private static int Busca(ulong hi, ulong lo)
+            {
+                int[] dir = directorio;
+                if (dir == null) return -1;
+                int b = (int)(hi >> 48), a = dir[b], z = dir[b + 1] - 1;
+                Ent[] ix = indice;
+                while (a <= z)
+                {
+                    int m = (a + z) >>> 1;
+                    ulong h = ix[m].Hi, l = ix[m].Lo;
+                    if (h == hi && l == lo) return m;
+                    if (h < hi || (h == hi && l < lo)) a = m + 1; else z = m - 1;
+                }
+                return -1;
+            }
+            // (30-11-2026, rendimiento; la 55, PP: con la clave en 16 bytes) sin pedir memoria
             internal static bool Tiene(string mbid) { return Tiene(mbid.AsSpan()); }   // (null: vacio, false como antes)
             // (8-12-2026, la 55, PB) con el mbid en un bufer (el armado de una letra: RocolaOsPgDisco.MbidEn): la misma cuenta
             internal static bool Tiene(ReadOnlySpan<char> mbid)
             {
-                if (mbid.IsEmpty || mbid.Length > 40) return false;
-                Span<char> k = stackalloc char[32];
-                int n = 0;
-                foreach (char c in mbid)
-                {
-                    if (c == '-') continue;
-                    char m = c >= 'A' && c <= 'F' ? (char)(c + 32) : c;
-                    if (!((m >= '0' && m <= '9') || (m >= 'a' && m <= 'f')) || n == 32) return false;
-                    k[n++] = m;
-                }
-                if (n != 32) return false;
-                lock (cerrojo) return indice.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(k);
+                ulong hi, lo;
+                if (!ClaveEn(mbid, out hi, out lo)) return false;
+                lock (cerrojo) return Busca(hi, lo) >= 0;
             }
             // (14-12-2026, la 55, PP; solo las pruebas --prueba-pared-armado y --prueba-paquete-indice) la carpeta del paquete sin arrancar el hilo (ni la red)
             internal static void PruebaCarpeta(string dir) { Volatile.Write(ref carpeta, dir); }
+            // (solo --prueba-paquete-indice) lo que dice el indice de un MBID, las partes, olvidar todo y lo que hace BajaParte antes de reemplazar una parte
+            internal static bool PruebaBusca(ReadOnlySpan<char> mbid, out int parte, out uint off, out uint len)
+            {
+                parte = -1; off = len = 0; ulong hi, lo;
+                if (!ClaveEn(mbid, out hi, out lo)) return false;
+                lock (cerrojo) { int i = Busca(hi, lo); if (i < 0) return false; parte = indice[i].Parte; off = indice[i].Off; len = indice[i].Len; return true; }
+            }
+            internal static string[] PruebaPartes() { lock (cerrojo) return (string[])partes.Clone(); }
+            internal static void PruebaSuelta() { lock (cerrojo) { indice = new Ent[0]; indiceN = 0; directorio = null; huellaIndice = null; partes = new string[0]; } }
+            internal static void PruebaAnula(string ruta) { Anula(ruta); }
+            // (BajaParte, antes de reemplazar una parte: lo de su archivo ya no se saca hasta que CargaIndice lo vuelva a leer)
+            private static void Anula(string ruta)
+            {
+                lock (cerrojo)
+                {
+                    for (int i = 0; i < partes.Length; i++) if (string.Equals(partes[i], ruta, StringComparison.Ordinal)) partes[i] = null;
+                }
+            }
 
             internal static void Arranca(string dir)
             {
@@ -399,10 +451,7 @@ namespace Rocola
                         }
                     }
                     if (File.Exists(ok)) File.Delete(ok);
-                    lock (cerrojo)
-                    {
-                        for (int i = 0; i < partes.Length; i++) if (string.Equals(partes[i], ruta, StringComparison.Ordinal)) partes[i] = null;
-                    }
+                    Anula(ruta);
                     try
                     {
                         File.Move(t, ruta, true);
@@ -428,6 +477,8 @@ namespace Rocola
             }
 
             // EL INDICE de las partes que hay y valen (su «.ok»): lee solo la cabecera de cada una
+            // (la 55, PP) el indice compacto (arriba): la misma lectura y las mismas comprobaciones de antes; si lo leido es lo mismo que la vez pasada (su huella),
+            // el indice se queda; si no, se arma otro de una vez (sin una cadena por portada)
             internal static void CargaIndice()
             {
                 string dir = Carpeta;
@@ -435,61 +486,135 @@ namespace Rocola
                 List<string> nombres = new List<string>();
                 foreach (string f in Directory.GetFiles(dir, "rocola_portadas_*.pak")) if (File.Exists(f + ".ok")) nombres.Add(f);
                 nombres.Sort(StringComparer.Ordinal);
-                Dictionary<string, Ent> nuevo = new Dictionary<string, Ent>(StringComparer.Ordinal);
                 List<string> validas = new List<string>();
-                foreach (string f in nombres)
+                Ent[] nuevo = null; int nuevoN = 0;
+                byte[] huella = LeeCabeceras(nombres, validas, true, ref nuevo, out nuevoN);
+                bool igual; lock (cerrojo) igual = huellaIndice != null && huella.AsSpan().SequenceEqual(huellaIndice);
+                int[] dirNuevo = null;
+                if (!igual)
                 {
-                    try
+                    // CAMBIO: otra lectura que llena el arreglo (del tamano que dijo la primera; la bitacora ya se dijo), ordenado, sin repetidos y con su directorio
+                    validas.Clear();
+                    nuevo = new Ent[nuevoN];
+                    huella = LeeCabeceras(nombres, validas, false, ref nuevo, out nuevoN);
+                    Array.Sort(nuevo, 0, nuevoN, PorClave.Uno);
+                    int w = 0;
+                    for (int r = 0; r < nuevoN; r++)
                     {
-                        using (FileStream s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read))
-                        {
-                            byte[] cab = new byte[8];
-                            if (s.Read(cab, 0, 8) != 8 || cab[0] != (byte)'R' || cab[1] != (byte)'P' || cab[2] != (byte)'K' || cab[3] != (byte)'1') { RocolaOs.Apunta("pared_generos", "la parte " + Path.GetFileName(f) + " no es de portadas: no se usa"); continue; }
-                            uint n = BitConverter.ToUInt32(cab, 4);
-                            if (n > 4000000 || 8L + n * 24 > s.Length) { RocolaOs.Apunta("pared_generos", "la parte " + Path.GetFileName(f) + " trae un indice raro: no se usa"); continue; }
-                            byte[] tab = new byte[n * 24];
-                            int leido = 0; while (leido < tab.Length) { int k = s.Read(tab, leido, tab.Length - leido); if (k <= 0) break; leido += k; }
-                            if (leido != tab.Length) continue;
-                            int parte = validas.Count;
-                            for (int i = 0; i < n; i++)
-                            {
-                                int o = i * 24;
-                                string clave = Convert.ToHexString(tab, o, 16).ToLowerInvariant();
-                                uint off = BitConverter.ToUInt32(tab, o + 16), len = BitConverter.ToUInt32(tab, o + 20);
-                                if (len < 2 || len > 2 * 1024 * 1024 || (long)off + len > s.Length) continue;
-                                if (!nuevo.ContainsKey(clave)) nuevo[clave] = new Ent { Parte = parte, Off = off, Len = len };
-                            }
-                            validas.Add(f);
-                        }
+                        if (w > 0 && nuevo[w - 1].Hi == nuevo[r].Hi && nuevo[w - 1].Lo == nuevo[r].Lo) continue;   // (el mismo MBID otra vez: gana el primero)
+                        nuevo[w++] = nuevo[r];
                     }
-                    catch (Exception ex) { RocolaOs.Falla("pared_generos", "al leer " + Path.GetFileName(f), ex); }
+                    nuevoN = w;
+                    dirNuevo = new int[65537];
+                    for (int b = 0, i = 0; b <= 65536; b++) { while (i < nuevoN && (int)(nuevo[i].Hi >> 48) < b) i++; dirNuevo[b] = i; }
                 }
                 long puestos = 0; foreach (string f in validas) { try { puestos += new FileInfo(f).Length; } catch { } }
                 Interlocked.Exchange(ref puestosBytes, puestos);
                 LeeManifiestoLocal();
-                bool cambio;
+                bool cambio; int cuantas;
                 lock (cerrojo)
                 {
-                    cambio = nuevo.Count != indice.Count || validas.Count != partes.Length;
-                    indice = nuevo; partes = validas.ToArray();
+                    cuantas = igual ? indiceN : nuevoN;
+                    cambio = cuantas != indiceN || validas.Count != partes.Length;
+                    if (!igual) { indice = nuevo; indiceN = nuevoN; directorio = nuevoN > 0 ? dirNuevo : null; huellaIndice = huella; }
+                    partes = validas.ToArray();
                 }
-                if (nuevo.Count > 0 && Estado == "sin paquete") Volatile.Write(ref estado, "guardado");
+                if (cuantas > 0 && Estado == "sin paquete") Volatile.Write(ref estado, "guardado");
                 if (cambio)
                 {
-                    RocolaOs.Apunta("pared_generos", "paquete de portadas: " + nuevo.Count.ToString(CultureInfo.InvariantCulture) + " portadas en " + validas.Count.ToString(CultureInfo.InvariantCulture) + " partes");
+                    RocolaOs.Apunta("pared_generos", "paquete de portadas: " + cuantas.ToString(CultureInfo.InvariantCulture) + " portadas en " + validas.Count.ToString(CultureInfo.InvariantCulture) + " partes");
                     Interlocked.Increment(ref RocolaOsPgPortadas.ManoSigValor);
+                }
+            }
+            // el orden del indice: la clave y, con la misma, el primero en leerse (la parte y su lugar en la tabla)
+            private sealed class PorClave : IComparer<Ent>
+            {
+                internal static readonly PorClave Uno = new PorClave();
+                public int Compare(Ent x, Ent y)
+                {
+                    if (x.Hi != y.Hi) return x.Hi < y.Hi ? -1 : 1;
+                    if (x.Lo != y.Lo) return x.Lo < y.Lo ? -1 : 1;
+                    if (x.Parte != y.Parte) return x.Parte < y.Parte ? -1 : 1;
+                    return x.Orden.CompareTo(y.Orden);
+                }
+            }
+            // LEER LAS CABECERAS (las partes en su orden): lo de antes, parte por parte (la misma cabecera «RPK1», el mismo tope de n, la tabla entera; de cada
+            // renglon, el largo de 2 bytes a 2 MB y que quepa en la parte); las que valen van a 'validas'. Con 'llena', cada renglon que vale va a 'ix' (Parte: su lugar
+            // en 'validas', Orden: su lugar en la tabla); sin ella solo se cuentan ('n'). Devuelve la huella sha256 de todo lo leido. 'primera': la lectura que dice en la
+            // bitacora lo que no vale (como antes, una vez por CargaIndice) y solo cuenta; la segunda (si algo cambio) llena 'ix'
+            private static byte[] LeeCabeceras(List<string> nombres, List<string> validas, bool primera, ref Ent[] ix, out int n)
+            {
+                n = 0;
+                bool llena = !primera;
+                byte[] tab = null;
+                Span<byte> num = stackalloc byte[8];
+                using (IncrementalHash h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+                {
+                    try
+                    {
+                        foreach (string f in nombres)
+                        {
+                            System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(num, f.Length); h.AppendData(num);
+                            h.AppendData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(f.AsSpan()));
+                            try
+                            {
+                                using (FileStream s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read))
+                                {
+                                    long largo = s.Length;
+                                    byte[] cab = new byte[8];
+                                    int leidos = s.Read(cab, 0, 8);
+                                    System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(num, largo); h.AppendData(num);
+                                    System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(num, leidos); h.AppendData(num);
+                                    h.AppendData(cab, 0, Math.Max(0, leidos));
+                                    if (leidos != 8 || cab[0] != (byte)'R' || cab[1] != (byte)'P' || cab[2] != (byte)'K' || cab[3] != (byte)'1') { if (primera) RocolaOs.Apunta("pared_generos", "la parte " + Path.GetFileName(f) + " no es de portadas: no se usa"); continue; }
+                                    uint cuantos = BitConverter.ToUInt32(cab, 4);
+                                    if (cuantos > 4000000 || 8L + cuantos * 24 > largo) { if (primera) RocolaOs.Apunta("pared_generos", "la parte " + Path.GetFileName(f) + " trae un indice raro: no se usa"); continue; }
+                                    int bytes = (int)(cuantos * 24);
+                                    if (tab == null || tab.Length < bytes) { if (tab != null) System.Buffers.ArrayPool<byte>.Shared.Return(tab); tab = null; tab = System.Buffers.ArrayPool<byte>.Shared.Rent(Math.Max(bytes, 1)); }
+                                    int leido = 0; while (leido < bytes) { int k = s.Read(tab, leido, bytes - leido); if (k <= 0) break; leido += k; }
+                                    System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(num, leido); h.AppendData(num);
+                                    h.AppendData(tab, 0, leido);
+                                    if (leido != bytes) continue;
+                                    int parte = validas.Count;
+                                    for (int i = 0; i < (int)cuantos; i++)
+                                    {
+                                        int o = i * 24;
+                                        uint off = BitConverter.ToUInt32(tab, o + 16), len = BitConverter.ToUInt32(tab, o + 20);
+                                        if (len < 2 || len > 2 * 1024 * 1024 || (long)off + len > largo) continue;
+                                        if (llena)
+                                        {
+                                            if (n == ix.Length) Array.Resize(ref ix, Math.Max(16, ix.Length * 2));   // (una parte que crecio entre las dos lecturas)
+                                            ix[n] = new Ent { Hi = System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(tab.AsSpan(o, 8)), Lo = System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(tab.AsSpan(o + 8, 8)), Off = off, Len = len, Parte = parte, Orden = i };
+                                        }
+                                        n++;
+                                    }
+                                    validas.Add(f);
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                h.AppendData(System.Runtime.InteropServices.MemoryMarshal.AsBytes("!error".AsSpan()));
+                                RocolaOs.Falla("pared_generos", "al leer " + Path.GetFileName(f), ex);
+                            }
+                        }
+                    }
+                    finally { if (tab != null) System.Buffers.ArrayPool<byte>.Shared.Return(tab); }
+                    return h.GetHashAndReset();
                 }
             }
 
             // SACAR UNA PORTADA del paquete a un archivo (la cache de portadas): sus bytes si salio, 0 si no esta o no se pudo. Un JPEG de verdad (FF D8).
             internal static long Extrae(string mbid, string ruta)
             {
-                string k = Clave(mbid);
-                if (k == null) return 0;
+                ulong hi, lo;
+                if (!ClaveEn(mbid.AsSpan(), out hi, out lo)) return 0;   // (null o no es un MBID: 0, como antes)
                 Ent e; string parte;
                 lock (cerrojo)
                 {
-                    if (!indice.TryGetValue(k, out e) || e.Parte >= partes.Length) return 0;
+                    int i = Busca(hi, lo);
+                    if (i < 0) return 0;
+                    e = indice[i];
+                    if (e.Parte >= partes.Length) return 0;
                     parte = partes[e.Parte];
                 }
                 if (parte == null) return 0;
@@ -508,8 +633,10 @@ namespace Rocola
                     // (P4) por si la parte se reemplazo mientras se leia: lo leido vale solo si el indice sigue siendo el mismo
                     lock (cerrojo)
                     {
-                        Ent e2;
-                        if (!indice.TryGetValue(k, out e2) || e2.Parte != e.Parte || e2.Off != e.Off || e2.Len != e.Len || e.Parte >= partes.Length || !string.Equals(partes[e.Parte], parte, StringComparison.Ordinal)) return 0;
+                        int i2 = Busca(hi, lo);
+                        if (i2 < 0) return 0;
+                        Ent e2 = indice[i2];
+                        if (e2.Parte != e.Parte || e2.Off != e.Off || e2.Len != e.Len || e.Parte >= partes.Length || !string.Equals(partes[e.Parte], parte, StringComparison.Ordinal)) return 0;
                     }
                     if (b[0] != 0xFF || b[1] != 0xD8) return 0;
                     // (P3) regenerable (se saca otra vez del paquete): en el espacio propio (ext4 con diario) sin fsync por portada; en el NTFS, con el
