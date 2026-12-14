@@ -535,7 +535,7 @@ namespace Rocola
         // se podria comprobar en un Windows de verdad, que es justo donde no hay pruebas corriendo.
         private static int TopeDePortadasPara(ulong ramMb)
         {
-            return (IntPtr.Size >= 8 && ramMb >= 3500) ? 1000 : 220;
+            return RocolaOsTopePortadas(ramMb);   // ROCOLA OS g1313: (XP) return (IntPtr.Size >= 8 && ramMb >= 3500) ? 1000 : 220; — (la 55, CL) con Rocola OS, un tope que sigue a la memoria que de verdad ve Linux: el mismo 220 hasta 2,5 GB (el bar ve 2 442 MB) y el mismo 1 000 desde 3,5 GB, y entre los dos una recta (con 3,3 GB, 834; RocolaOs/RocolaOs.TopePortadas.cs); sin Rocola OS, lo de XP
         }
         private static int topePortadas = -1;
         internal static int TopeDePortadas()
