@@ -130,8 +130,12 @@ namespace Rocola
             l.Add(new Item { Nombre = "aparatos-usb.txt", Que = "los aparatos USB puestos, con su fabricante y modelo", Genera = () => Encoding.UTF8.GetBytes(AparatosUsb()) });
             l.Add(new Item { Nombre = "sonido-tarjetas.txt", Que = "las tarjetas de sonido (/proc/asound/cards)", Genera = () => LeeBytes("/proc/asound/cards", 64 * 1024) });
             l.Add(new Item { Nombre = "equipo.txt", Que = "la version del sistema y del programa y un resumen del equipo", Genera = () => Encoding.UTF8.GetBytes(Equipo()) });
+            // (la 55, B2) las partes llenas de las bitacoras de los dias anteriores (RocolaOs.BitacoraDias.cs: en el espacio de Rocola OS, hasta 30 dias),
+            // la mas nueva primero; despues de lo de ahora, que importa mas si la memoria esta casi llena
+            foreach (RocolaOsBitacoraDias.Parte p in RocolaOsBitacoraDias.Partes()) Pon(l, p.Ruta, p.Nombre, p.Que);
             PonDatos(l, "rocola_spotify.txt", "la bitacora de Spotify (sin llaves)");
             PonDatos(l, "rocola_spotify_dias.txt", "el diario de Spotify, una linea por dia");
+            PonDatos(l, "rocola_diario_noche.txt", "el diario de la noche, una linea por noche: canciones, monedas, cortes y (desde la 55, B3) la salud del dia");
             PonDatos(l, "rocola_medida_nueva.txt", "la medida del volumen de las canciones");
             PonDatos(l, "rocola_ficha.txt", "la ficha de calidad de la biblioteca");
             // el ultimo informe del «Diagnostico completo» (los nombres llevan la fecha: el mayor es el mas nuevo)

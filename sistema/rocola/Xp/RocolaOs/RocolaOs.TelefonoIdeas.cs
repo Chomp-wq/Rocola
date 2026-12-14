@@ -7,7 +7,8 @@
 //      mas), «pedida por un cliente», de Spotify o «puesta por la casa», y los creditos. Nada de saltar, quitar ni poner creditos.
 //   3. EL DIARIO DE LA NOCHE: cuantas sonaron, las monedas (creditos que entraron por la tecla de moneda), las devueltas, las horas pico y los cortes del sonido, la noche de hoy y las que ya
 //      quedaron guardadas (rocola_diario_noche.txt, 30 noches; la noche cambia a las 8 de la manana como la de XP), mas lo que cuenta el diario de Spotify (rocola_spotify_dias.txt). NUNCA dice
-//      cuales fueron las mas pedidas.
+//      cuales fueron las mas pedidas. (la 55, B3) Desde la 55 tambien guarda la salud del dia (pausa, memoria, por medir y las estimadas: ver RocolaOsDiarioNoche), que la pagina aun no
+//      dibuja; sale en el JSON y en lo que se saca a la memoria USB.
 //   4. LOS PERFILES DE LA NOCHE: «Entre semana», «Viernes y sábado», «Evento» y «Limpieza», cada uno con volumen, silencio, modo noche (con su porcentaje) y modo billar, en
 //      rocola_perfiles_noche.txt; «Poner» los aplica por las MISMAS funciones que Ctrl+F3 (SalidaNueva.UnicaPon, nocheOn, nochePct, localAuto, SaveConfigPrefs).
 //   5. SUBIR CANCIONES DESDE EL TELEFONO (RocolaOsTelefonoIdeas.Sube): solo .mp3, .wav, .lrc y caratulas; hasta 200 MB por subida; pide 1 GB libre de mas; NUNCA borra ni pisa nada (lo que ya
@@ -76,6 +77,7 @@ namespace Rocola
                 long mc = statsCoins;
                 if (ideasMonedas >= 0 && mc > ideasMonedas && mc - ideasMonedas <= 20) RocolaOsDiarioNoche.Moneda((int)(mc - ideasMonedas));
                 ideasMonedas = mc;
+                RocolaOsDiarioNoche.Salud(DateTime.Now);   // (la 55, B3) la salud del dia: solo lee lo que otros ya midieron
                 RocolaOsDiarioNoche.Guarda(false);
                 // el destino de la musica (para subir canciones): se mira cada 10 s, en la pantalla (AllMusicRoots)
                 long t = Environment.TickCount64;
@@ -438,20 +440,32 @@ namespace Rocola
     }
 
     // ====================================================================================================================================
-    // EL DIARIO DE LA NOCHE (rocola_diario_noche.txt: «N|AAAA-MM-DD|sonaron|monedas|devueltas|cortes|h0,h1,...,h23», 30 noches)
+    // EL DIARIO DE LA NOCHE (rocola_diario_noche.txt: «N|AAAA-MM-DD|sonaron|monedas|devueltas|cortes|h0,h1,...,h23», 30 noches; desde la 55, B3, seis
+    // campos mas al final: «|pausa_ms|memoria_mb|faltan|estimadas|suma_decimas|peor_decimas»)
+    // (la 55, B3) EL RESUMEN DIARIO DE SALUD, para ver noche tras noche si la rocola va mejor (sobre todo el volumen parejo): ademas de los cortes del
+    // sonido (que ya contaba), la PAUSA MAS LARGA de la limpieza de memoria de .NET que se alcanzo a ver (RocolaOsMemoria, la foto de cada 15 s), la
+    // MEMORIA MAXIMA (la de trabajo, RSS, de esas mismas fotos), cuantas FALTAN POR MEDIR (lo ultimo que dijo el repaso, mirado cada minuto) y cuantas
+    // sonaron enteras CON LA GANANCIA ESTIMADA (sin medir: Spotify la primera vez y los MP3 aun sin medida) y QUE TAN BAJAS SALIERON (su sonoridad de
+    // salida menos el objetivo, en decimas de dB: la suma, para el promedio, y la mas baja; lo mide la salud de la salida nueva). AUTOMATICO: solo
+    // cuenta; no cambia lo que se ve ni lo que se oye (la pagina del telefono no los dibuja todavia: van en el archivo, en el JSON y en lo que se saca
+    // a la memoria USB). La salud de un rato sin noche (la rocola prendida sin que suene nada) espera aparte y entra a la noche cuando esta se crea
+    // (asi no aparecen noches vacias en el telefono). -1: no se supo (las noches de antes de la 55, o sin la foto de la memoria).
     internal static class RocolaOsDiarioNoche
     {
         internal const string Archivo = "rocola_diario_noche.txt";
         internal sealed class Noche
         {
             internal string Dia = ""; internal int Sonaron, Monedas, Devueltas, Cortes; internal int[] Horas = new int[24];
+            internal int PausaMs = -1, MemoriaMb = -1, Faltan = -1, Estimadas, EstimadasPeorDec; internal long EstimadasSumaDec;   // (la 55, B3)
             internal Noche Copia() { Noche n = (Noche)MemberwiseClone(); n.Horas = (int[])Horas.Clone(); return n; }
         }
         private static readonly object cj = new object();
         private static readonly List<Noche> noches = new List<Noche>();
         private static bool cargado, sucio; private static long guardadoMs = Environment.TickCount64;
         private static readonly Queue<long> cortesRecientes = new Queue<long>();
-        private static string RutaArchivo { get { return RocolaOs.Datos(Archivo); } }
+        private static Noche pendiente;   // (la 55, B3) la salud de una noche que aun no existe (fuera de la lista)
+        internal static string CarpetaPrueba;   // (solo pruebas) en vez de la carpeta de datos
+        private static string RutaArchivo { get { return CarpetaPrueba != null ? Path.Combine(CarpetaPrueba, Archivo) : RocolaOs.Datos(Archivo); } }
 
         internal static void Carga()
         {
@@ -471,6 +485,13 @@ namespace Rocola
                                 || !int.TryParse(c[4], NumberStyles.None, CultureInfo.InvariantCulture, out d) || !int.TryParse(c[5], NumberStyles.None, CultureInfo.InvariantCulture, out e)) continue;
                             n.Sonaron = a; n.Monedas = b; n.Devueltas = d; n.Cortes = e;
                             string[] h = c[6].Split(','); for (int i = 0; i < 24 && i < h.Length; i++) { int x; if (int.TryParse(h[i], NumberStyles.None, CultureInfo.InvariantCulture, out x)) n.Horas[i] = x; }
+                            if (c.Length >= 13)   // (la 55, B3) la salud; un campo que no se lee se queda como «no se supo»
+                            {
+                                n.PausaMs = Num(c[7], -1); n.MemoriaMb = Num(c[8], -1); n.Faltan = Num(c[9], -1);
+                                n.Estimadas = Math.Max(0, Num(c[10], 0)); n.EstimadasPeorDec = Num(c[12], 0);
+                                long sd; n.EstimadasSumaDec = long.TryParse(c[11], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out sd) ? sd : 0;
+                                if (n.Estimadas == 0) { n.EstimadasSumaDec = 0; n.EstimadasPeorDec = 0; }
+                            }
                             noches.Add(n);
                         }
                 }
@@ -489,7 +510,7 @@ namespace Rocola
                 // la primera cancion de una noche sin diario: lo que XP ya llevaba contado hoy (rocola_noche.txt) entra como punto de partida de «sonaron»
                 try
                 {
-                    string xp = Path.Combine(Form1.CarpetaDatos, "rocola_noche.txt");
+                    string xp = Path.Combine(CarpetaPrueba ?? Form1.CarpetaDatos, "rocola_noche.txt");
                     if (File.Exists(xp) && noches.Count == 0)
                     {
                         string[] ls = File.ReadAllLines(xp); int suma = 0; bool esHoy = false;
@@ -503,6 +524,7 @@ namespace Rocola
                     }
                 }
                 catch { }
+                if (pendiente != null) { if (pendiente.Dia == dia) Junta(n, pendiente); pendiente = null; }   // (la 55, B3)
                 noches.Add(n);
                 noches.Sort((a, b) => string.CompareOrdinal(a.Dia, b.Dia));
                 while (noches.Count > 30) noches.RemoveAt(0);
@@ -526,6 +548,85 @@ namespace Rocola
         {
             lock (cj) { long t = Environment.TickCount64; while (cortesRecientes.Count > 0 && t - cortesRecientes.Peek() > minutos * 60000L) cortesRecientes.Dequeue(); return cortesRecientes.Count; }
         }
+
+        // ---------------------------------------------------------------- (la 55, B3) la salud del dia
+        private static int Num(string s, int porDefecto) { int x; return int.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out x) ? x : porDefecto; }
+        // lo de 'b' entra en 'a' (la pausa y la memoria, la mayor; lo que falta por medir, lo de 'b' si se supo; las estimadas se suman); true si algo cambio
+        private static bool Junta(Noche a, Noche b)
+        {
+            bool c = false;
+            if (b.PausaMs > a.PausaMs) { a.PausaMs = b.PausaMs; c = true; }
+            if (b.MemoriaMb > a.MemoriaMb) { a.MemoriaMb = b.MemoriaMb; c = true; }
+            if (b.Faltan >= 0 && b.Faltan != a.Faltan) { a.Faltan = b.Faltan; c = true; }
+            if (b.Estimadas > 0)
+            {
+                a.EstimadasPeorDec = a.Estimadas > 0 ? Math.Min(a.EstimadasPeorDec, b.EstimadasPeorDec) : b.EstimadasPeorDec;
+                a.Estimadas += b.Estimadas; a.EstimadasSumaDec += b.EstimadasSumaDec; c = true;
+            }
+            return c;
+        }
+        // lo que se vio de la salud a la hora 't' (pausaMs y memoriaMb: -1 si no se vio nada nuevo; faltan: -1 si no se supo; estimadasDb: cuanto
+        // salio cada estimada respecto al objetivo, en dB, o null). Va a la noche de 't' si ya existe; si no, espera aparte hasta que se cree (Hoy).
+        internal static void ApuntaSalud(DateTime t, long pausaMs, int memoriaMb, int faltan, List<double> estimadasDb)
+        {
+            Noche b = new Noche { PausaMs = pausaMs < 0 ? -1 : (int)Math.Min(int.MaxValue, pausaMs), MemoriaMb = memoriaMb < 0 ? -1 : memoriaMb, Faltan = faltan < 0 ? -1 : faltan };
+            if (estimadasDb != null)
+                foreach (double x in estimadasDb)
+                {
+                    if (double.IsNaN(x) || double.IsInfinity(x)) continue;
+                    int d = (int)Math.Round(Math.Max(-999.9, Math.Min(999.9, x)) * 10.0, MidpointRounding.AwayFromZero);
+                    b.EstimadasPeorDec = b.Estimadas == 0 ? d : Math.Min(b.EstimadasPeorDec, d);
+                    b.Estimadas++; b.EstimadasSumaDec += d;
+                }
+            Carga();
+            lock (cj)
+            {
+                if (t.Year < 2026) return;
+                string dia = AtraccionSemanaDatos.ClaveDia(t);
+                Noche n = Hoy(t, false);
+                if (n != null) { if (Junta(n, b)) sucio = true; return; }
+                if (pendiente == null || pendiente.Dia != dia) pendiente = new Noche { Dia = dia };
+                Junta(pendiente, b);
+            }
+        }
+        // EL LATIDO DE LA SALUD (cada segundo, en el hilo de la pantalla, desde RocolaOsIdeasLate): lee lo que otros ya midieron, sin medir nada aqui.
+        // Lo de la memoria lo deja la foto de su hilo (cada 15 s); lo que falta por medir se mira cada minuto (toma un cerrojo del repaso un instante);
+        // las estimadas, solo las que se anotaron desde la vez anterior (la lista se copia solo cuando hay una nueva: una vez por cancion). Sin nada nuevo
+        // no hace nada (ni reserva memoria): la memoria solo se pasa si cambio o empezo otra noche.
+        private static long estimadasVistas, faltanMs = long.MinValue / 2;
+        private static DateTime ultimaNoche; private static int ultimaMemoria = -1;
+        internal static void Salud(DateTime t)
+        {
+            long pausaMs = -1; int memoria = -1, faltan = -1; List<double> est = null;
+            try
+            {
+                long tk = RocolaOsMemoria.TomaPausaNocheTicks();
+                if (tk >= 0) pausaMs = (tk + TimeSpan.TicksPerMillisecond / 2) / TimeSpan.TicksPerMillisecond;
+                RocolaOsMemoria.Foto f = RocolaOsMemoria.Ultima;
+                if (f != null && f.RssKb > 0) memoria = (int)Math.Min(int.MaxValue, (f.RssKb + 512) / 1024);
+                DateTime noche = t.AddHours(-8).Date;
+                bool otraNoche = noche != ultimaNoche; ultimaNoche = noche;
+                if (memoria == ultimaMemoria && !otraNoche) memoria = -1; else ultimaMemoria = memoria;
+                long ahora = Environment.TickCount64;
+                if (ahora - faltanMs >= 60000) { faltanMs = ahora; faltan = RocolaOsMedidaTrabajo.FaltanPorMedir; }
+                long a = SalidaNueva.Anotadas;
+                if (a > estimadasVistas)
+                {
+                    foreach (SalidaNueva.SalidaDeCancion s in SalidaNueva.SalidasRecientes)
+                        if (s.Numero > estimadasVistas && s.Numero <= a && s.Tipo == 'e') (est ??= new List<double>()).Add(s.Lufs - s.T);
+                    estimadasVistas = a;
+                }
+            }
+            catch { }
+            if (pausaMs < 0 && memoria < 0 && faltan < 0 && est == null) return;
+            ApuntaSalud(t, pausaMs, memoria, faltan, est);
+        }
+        // (solo pruebas) el diario como recien abierto, en 'carpeta' (null: la de datos)
+        internal static void ReiniciaParaPrueba(string carpeta)
+        {
+            lock (cj) { CarpetaPrueba = carpeta; noches.Clear(); cargado = false; sucio = false; pendiente = null; cortesRecientes.Clear(); guardadoMs = Environment.TickCount64; }
+            estimadasVistas = SalidaNueva.Anotadas; faltanMs = long.MinValue / 2; ultimaNoche = default(DateTime); ultimaMemoria = -1;
+        }
                 // como mucho una escritura por minuto (y al cerrar); atomica
         internal static void Guarda(bool ya)
         {
@@ -533,8 +634,15 @@ namespace Rocola
             lock (cj)
             {
                 if (!sucio || (!ya && Environment.TickCount64 - guardadoMs < 60000)) return;
-                StringBuilder sb = new StringBuilder("# el diario de la noche (la noche cambia a las 8 de la manana): N|dia|sonaron|monedas|devueltas|cortes|canciones por hora de 0 a 23\n");
-                foreach (Noche n in noches) sb.Append("N|").Append(n.Dia).Append('|').Append(n.Sonaron).Append('|').Append(n.Monedas).Append('|').Append(n.Devueltas).Append('|').Append(n.Cortes).Append('|').Append(string.Join(",", n.Horas)).Append('\n');
+                StringBuilder sb = new StringBuilder("# el diario de la noche (la noche cambia a las 8 de la manana): N|dia|sonaron|monedas|devueltas|cortes|canciones por hora de 0 a 23"
+                    + "|la pausa mas larga de la limpieza de memoria (ms)|la memoria maxima (MB)|las que faltaban por medir|las que sonaron con la ganancia estimada|la suma y la mas baja"
+                    + " de lo que salieron respecto al objetivo (decimas de dB); -1: no se supo\n");
+                foreach (Noche n in noches)
+                {
+                    sb.Append("N|").Append(n.Dia).Append('|').Append(n.Sonaron).Append('|').Append(n.Monedas).Append('|').Append(n.Devueltas).Append('|').Append(n.Cortes).Append('|').Append(string.Join(",", n.Horas));
+                    foreach (long v in new long[] { n.PausaMs, n.MemoriaMb, n.Faltan, n.Estimadas, n.EstimadasSumaDec, n.EstimadasPeorDec }) sb.Append('|').Append(v.ToString(CultureInfo.InvariantCulture));
+                    sb.Append('\n');
+                }
                 texto = sb.ToString(); sucio = false; guardadoMs = Environment.TickCount64;
             }
             try { RocolaOsTelefonoIdeas.EscribeAtomico(RutaArchivo, texto); }
@@ -580,12 +688,27 @@ namespace Rocola
                 s.Append(i < l.Count - 1 ? "," : "").Append("{\"dia\":").Append(RocolaOsTelefonoServidor.Q(n.Dia)).Append(",\"sonaron\":").Append(n.Sonaron).Append(",\"monedas\":").Append(n.Monedas)
                     .Append(",\"devueltas\":").Append(n.Devueltas).Append(",\"cortes\":").Append(n.Cortes).Append(",\"pico\":").Append(n.Horas[pico] > 0 ? pico : -1).Append(",\"horas\":[").Append(string.Join(",", n.Horas)).Append(']');
                 if (su != null) s.Append(",\"spotify\":{\"pedidas\":").Append(su[0]).Append(",\"enteras\":").Append(su[1]).Append(",\"devueltas\":").Append(su[2]).Append('}');
+                SaludJson(s, n);
                 s.Append('}');
             }
             s.Append("]}");
         }
+        // (la 55, B3) «"salud":{...}» de una noche (solo lo que se supo): la pausa mas larga en ms, la memoria maxima en MB, las que faltaban por medir y las
+        // estimadas con su promedio y la mas baja respecto al objetivo, en dB. Sin nada que decir, nada.
+        private static void SaludJson(StringBuilder s, Noche n)
+        {
+            if (n.PausaMs < 0 && n.MemoriaMb < 0 && n.Faltan < 0 && n.Estimadas == 0) return;
+            s.Append(",\"salud\":{\"pausa_ms\":").Append(n.PausaMs.ToString(CultureInfo.InvariantCulture)).Append(",\"memoria_mb\":").Append(n.MemoriaMb.ToString(CultureInfo.InvariantCulture))
+                .Append(",\"faltan\":").Append(n.Faltan.ToString(CultureInfo.InvariantCulture)).Append(",\"estimadas\":").Append(n.Estimadas.ToString(CultureInfo.InvariantCulture));
+            if (n.Estimadas > 0)
+                s.Append(",\"estimadas_db\":").Append((n.EstimadasSumaDec / 10.0 / n.Estimadas).ToString("0.0", CultureInfo.InvariantCulture))
+                    .Append(",\"estimadas_peor_db\":").Append((n.EstimadasPeorDec / 10.0).ToString("0.0", CultureInfo.InvariantCulture));
+            s.Append('}');
+        }
         // (pruebas) las noches tal cual
         internal static List<Noche> Noches() { Carga(); lock (cj) { List<Noche> l = new List<Noche>(); foreach (Noche n in noches) l.Add(n.Copia()); return l; } }
+        // (pruebas) la salud que espera a que se cree su noche (una copia), o null
+        internal static Noche Pendiente() { lock (cj) return pendiente != null ? pendiente.Copia() : null; }
     }
 
     // ====================================================================================================================================

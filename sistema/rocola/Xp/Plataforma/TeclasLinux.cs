@@ -54,7 +54,9 @@ namespace Rocola
             }
         }
         // LA ENTREGA A LA ROCOLA (en el hilo de la pantalla): la tecla con su «repetida» ya decidida; si es una moneda, los creditos antes y
-        // despues para la bitacora
+        // despues para la bitacora. (14-12-2026, la 55, LAS MONEDAS) Y EL RESPALDO: un pulso de moneda nunca se tira. Si la ventana de la rocola
+        // no la sumo (sin foco ni ventana activa, LlegaTecla la tira), la suma Form1.RocolaOsMonedaDeRespaldo (ver ahi cuando no); el renglon de
+        // la bitacora dice que la sumo el respaldo y por que la rocola no la habia sumado.
         private static void EntregaReal(Tecla t, bool abajo, bool? repetida, PulsoMoneda pm)
         {
             PantallaRocola.Entrada(delegate
@@ -66,7 +68,11 @@ namespace Rocola
                     pm.Antes = f != null ? f.RocolaOsCreditos() : -1;
                     PantallaRocola.LlegaTecla(t, true, repetida);
                     pm.Despues = f != null ? f.RocolaOsCreditos() : -1;
-                    if (pm.Despues <= pm.Antes && f != null) pm.Motivo = f.RocolaOsMotivoSinCredito();
+                    if (pm.Despues <= pm.Antes && f != null)
+                    {
+                        pm.Motivo = f.RocolaOsMotivoSinCredito();
+                        if (repetida != true && pm.Antes >= 0 && f.RocolaOsMonedaDeRespaldo()) { pm.Respaldo = pm.Motivo; pm.Despues = f.RocolaOsCreditos(); }
+                    }
                 }
                 else
                 {
@@ -413,8 +419,9 @@ namespace Rocola
                     if (valor == 2)
                     {
                         // la repeticion del PROPIO nucleo: su latido (mientras el cree la tecla abajo la manda; la repeticion que ve la rocola sigue
-                        // siendo la de XP, pero solo mientras haya latido: TeclasMotor)
-                        if (codigo < 0x110 || codigo >= 0x160) lock (candado) Motor.Latido(a, codigo);
+                        // siendo la de XP, pero solo mientras haya latido: TeclasMotor). (la 55) Con su hora: una moneda cuyo soltar el nucleo no
+                        // vio le llega asi, y el motor la cuenta (TeclasMotor.Latido)
+                        if (codigo < 0x110 || codigo >= 0x160) lock (candado) { Motor.Latido(a, codigo, horaUs); senalRepite.Set(); }
                         continue;
                     }
                     if (codigo == BTN_LEFT || codigo == BTN_RIGHT || codigo == BTN_MIDDLE || codigo == BTN_TOUCH)

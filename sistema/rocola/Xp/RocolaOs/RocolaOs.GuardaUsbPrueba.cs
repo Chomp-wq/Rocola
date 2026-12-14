@@ -85,6 +85,7 @@ namespace Rocola
             Esc(disco + "/rocola-os/sistema.txt", "el sistema 48 quedo bien\n");
             Esc(run + "/rocola-arranque.txt", "0.0 inicio\n"); Esc(run + "/rocola-discos.txt", "disco uno\n"); Esc(run + "/rocola-vivo.txt", "libre=1\n"); Esc(run + "/rocola-vigilante.txt", "nivel=normal\n"); Esc(run + "/rocola-equipo-sistema.txt", "timer_list: hres_active=1\n");   // (7-12-2026, version 53: lo que escribe el vigilante del lanzador)
             Esc(datosXp + "/rocola_medida_nueva.txt", "A|1|2|3\n"); Esc(datosXp + "/rocola_spotify_dias.txt", "2026-12-03|1|2\n"); Esc(datosXp + "/rocola_spotify.txt", "bitacora de spotify\n");
+            Esc(datosXp + "/rocola_diario_noche.txt", "N|2026-12-03|5|4|1|0|0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,0|12|410|300|2|-35|-30\n");   // (la 55, B3)
             Esc(datosXp + "/rocola_diagnostico_2026-12-01_1000.txt", "diagnostico viejo\n"); Esc(datosXp + "/rocola_diagnostico_2026-12-04_2130.txt", "diagnostico nuevo\n");
             Esc(datosXp + "/rocola_os.txt", "spotify=1\n"); Esc(datosXp + "/rocola_config.txt", "volumen=50\n");
             Esc(datosXp + "/rocola_soloist.txt", "salida de soloist\n");   // (no va: la salida de Soloist)
@@ -95,13 +96,19 @@ namespace Rocola
             Esc(datosXp + "/soloist/sesion.json", "{\"t\":\"" + SSoloist + "\"}\n"); Esc(datosXp + "/spotify/cred.json", "{\"t\":\"" + SSoloist + "\"}\n");
             Esc(datosXp + "/rocola_privado.txt", "nada " + SPriv + "\n", true);
             Esc(datosXp + "/rocola_pantalla.txt", "modo=1024x768\n"); Esc(datosXp + "/rocola_tarjeta.txt", "plughw:0,0\n");
+            // (la 55, B2) dos partes llenas de dias anteriores (RocolaOs.BitacoraDias.cs), en una carpeta de prueba, y algo que no es una parte
+            RocolaOsBitacoraDias.CarpetaPrueba = Path.Combine(trabajo, "bitacoras");
+            Esc(trabajo + "/bitacoras/rocola_os_bitacora-2026-12-02-221503.txt", "2026-12-02 22:15:00  [teclas] la de hace dos dias\n");
+            Esc(trabajo + "/bitacoras/rocola_error-2026-12-03-101500.txt", "2026-12-03 10:15:00  [error] uno de antier\n"); Esc(trabajo + "/bitacoras/otra-cosa.txt", "no va\n");
 
             // ---- la lista
             List<RocolaOsGuardaUsb.Item> lista = RocolaOsGuardaUsb.Lista();
             Func<string, bool> hay = n => lista.Exists(i => i.Nombre == n);
+            Si("la lista trae las partes de los dias anteriores, la mas nueva primero, y no lo que no es una parte (la 55, B2)", hay("rocola_error-2026-12-03-101500.txt") && hay("rocola_os_bitacora-2026-12-02-221503.txt")
+                && lista.FindIndex(i => i.Nombre == "rocola_error-2026-12-03-101500.txt") < lista.FindIndex(i => i.Nombre == "rocola_os_bitacora-2026-12-02-221503.txt") && !hay("otra-cosa.txt"));
             Si("la lista trae las bitacoras, las tablas, las marcas y lo del equipo", hay("rocola_os_bitacora.txt") && hay("rocola_os_bitacora.txt.1") && hay("rocola_error.txt") && hay("rocola.txt") && hay("rocola_actualizaciones.txt")
                 && hay("sistema.txt") && hay("rocola-arranque.txt") && hay("rocola-discos.txt") && hay("rocola-vivo.txt") && hay("dmesg.txt") && hay("placas-de-entrada.txt") && hay("aparatos-usb.txt")
-                && hay("sonido-tarjetas.txt") && hay("equipo.txt") && hay("rocola_medida_nueva.txt") && hay("rocola_spotify_dias.txt") && hay("rocola_spotify.txt") && hay("rocola_os.txt"));
+                && hay("sonido-tarjetas.txt") && hay("equipo.txt") && hay("rocola_medida_nueva.txt") && hay("rocola_spotify_dias.txt") && hay("rocola_spotify.txt") && hay("rocola_os.txt") && hay("rocola_diario_noche.txt"));
             {   // (la 53, Y4) el equipo.txt dice lo que hace falta para «se congelo todo el dia»
                 string eq = Encoding.UTF8.GetString(lista.Find(i => i.Nombre == "equipo.txt").Genera());
                 Console.WriteLine("  (Y4) equipo.txt:\n" + eq);
@@ -179,8 +186,8 @@ namespace Rocola
             Si("la carpeta nueva NO pisa la que ya estaba con ese nombre (queda con otro: -2)", g != null && Path.GetFileName(g) == "rocola-" + dia + "-2" && File.ReadAllText(usb + "/rocola-" + dia + "/esta.txt") == "una carpeta que ya estaba con ese nombre");
             Si("nada de lo que la memoria ya traia cambio", Huella(usb, "rocola-" + dia + "-2") == hashAntes);
             if (g == null) return Cierra();
-            string[] esperados = { "rocola_os_bitacora.txt", "rocola_os_bitacora.txt.1", "rocola_error.txt", "rocola.txt", "rocola_actualizaciones.txt", "sistema.txt", "rocola-arranque.txt", "rocola-discos.txt", "rocola-vivo.txt", "rocola-vigilante.txt", "rocola-equipo-sistema.txt",
-                "dmesg.txt", "placas-de-entrada.txt", "aparatos-usb.txt", "sonido-tarjetas.txt", "equipo.txt", "rocola_medida_nueva.txt", "rocola_spotify_dias.txt", "rocola_spotify.txt", "rocola_diagnostico_2026-12-04_2130.txt", "rocola_os.txt", "LEEME.txt" };
+            string[] esperados = { "rocola_os_bitacora.txt", "rocola_os_bitacora.txt.1", "rocola_os_bitacora-2026-12-02-221503.txt", "rocola_error-2026-12-03-101500.txt", "rocola_error.txt", "rocola.txt", "rocola_actualizaciones.txt", "sistema.txt", "rocola-arranque.txt", "rocola-discos.txt", "rocola-vivo.txt", "rocola-vigilante.txt", "rocola-equipo-sistema.txt",
+                "dmesg.txt", "placas-de-entrada.txt", "aparatos-usb.txt", "sonido-tarjetas.txt", "equipo.txt", "rocola_medida_nueva.txt", "rocola_spotify_dias.txt", "rocola_diario_noche.txt", "rocola_spotify.txt", "rocola_diagnostico_2026-12-04_2130.txt", "rocola_os.txt", "LEEME.txt" };
             List<string> faltan = new List<string>(); foreach (string e in esperados) if (!File.Exists(Path.Combine(g, e))) faltan.Add(e);
             Si("estan todos los archivos esperados (faltan: " + (faltan.Count == 0 ? "ninguno" : string.Join(", ", faltan)) + ")", faltan.Count == 0);
             Si("lo de las placas de los botones (placas-de-entrada.txt) y los aparatos USB estan (aqui, sin placas ni USB de verdad, dicen que no se pudo leer)", new FileInfo(g + "/placas-de-entrada.txt").Length > 0 && new FileInfo(g + "/aparatos-usb.txt").Length > 0 && new FileInfo(g + "/sonido-tarjetas.txt").Length > 0);

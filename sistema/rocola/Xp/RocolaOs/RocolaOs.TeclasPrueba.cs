@@ -72,17 +72,20 @@ namespace Rocola
             internal long Us { get { return (long)(T * 1000.0); } }
             internal void Baja(Fake f, int vk) { int c = Lx(vk); f.Abajo.Add(c); M.Tecla(f.A, c, true, Us); }
             internal void Sube(Fake f, int vk) { int c = Lx(vk); f.Abajo.Remove(c); M.Tecla(f.A, c, false, Us); }
-            // pasa ms milisegundos de a 11, con el latido del nucleo (valor 2 de la tecla dada, cada 33 ms) si latido > 0
+            // pasa ms milisegundos de a 11, con el latido del nucleo (valor 2 de la tecla dada, cada 33 ms) si latido > 0; (la 55) cada latido con
+            // su hora del nucleo, como lo manda el lector
             internal void Pasa(double ms, Fake f = null, int latidoVk = 0)
             {
                 double fin = T + ms, prox = T;
                 while (T < fin)
                 {
                     T += 11;
-                    if (f != null && latidoVk > 0 && T >= prox) { M.Latido(f.A, Lx(latidoVk)); prox = T + 33; }
+                    if (f != null && latidoVk > 0 && T >= prox) { M.Latido(f.A, Lx(latidoVk), Us); prox = T + 33; }
                     M.Tick();
                 }
             }
+            // (la 55) un evento de valor 2 suelto, con la hora del nucleo dada (us; 0: la de ahora)
+            internal void Repeticion(Fake f, int vk, long us = 0) { M.Latido(f.A, Lx(vk), us > 0 ? us : Us); }
             internal int Repeticiones(int vk) { int n = 0; foreach (Entregada e in Entregadas) if (e.Vk == vk && e.Abajo && e.Rep) n++; return n; }
             internal int Bajadas(int vk) { int n = 0; foreach (Entregada e in Entregadas) if (e.Vk == vk && e.Abajo && !e.Rep) n++; return n; }
             internal int Subidas(int vk) { int n = 0; foreach (Entregada e in Entregadas) if (e.Vk == vk && !e.Abajo) n++; return n; }
@@ -140,6 +143,42 @@ namespace Rocola
             w.Baja(f, Moneda); w.Pasa(1500, f, Moneda); w.Sube(f, Moneda);
             Si("la moneda apretada 1,5 s: una sola entrega y ninguna repeticion (un pulso largo del monedero cuenta una vez)", w.Bajadas(Moneda) == 1 && w.Repeticiones(Moneda) == 0 && w.Creditos == 4);
             Si("  el renglon dice cuanto duro (1,5 s) y que acredito", w.Dice("pulso de 15") && w.Dice("ACREDITO +4"));
+
+            // (e) (14-12-2026, la 55) EL SOLTAR QUE EL NUCLEO NO VIO: la placa PS/2 no mando el soltar de una moneda; el nucleo la sigue creyendo
+            // abajo (EVIOCGKEY tambien) y el apretar de la moneda siguiente le llega como repeticion (valor 2). Antes se tomaba por latido y la
+            // moneda se perdia sin renglon.
+            w = new Mundo(); f = w.Aparato("/dev/input/event4", true); w.Pasa(1000);
+            w.Baja(f, Moneda); w.Pasa(40);                 // el soltar no llega: f.Abajo la sigue teniendo (el nucleo la cree abajo)
+            w.Pasa(3000);                                  // un rato sin nada: un monedero no repite
+            w.Repeticion(f, Moneda); w.Pasa(55);           // la moneda siguiente: atkbd la manda como valor 2
+            f.Abajo.Remove(Lx(Moneda)); w.Sube(f, Moneda); w.Pasa(200);   // y su soltar si llega
+            Si("moneda cuyo soltar el nucleo no vio y otra moneda 3 s despues (le llega como repeticion): las dos acreditan (8 creditos)", w.Bajadas(Moneda) == 2 && w.Repeticiones(Moneda) == 0 && w.Creditos == 8);
+            Si("  y se apunta que llego como repeticion del nucleo", w.Dice("llego como repeticion del nucleo") && w.Dice("cuenta como moneda nueva"));
+            Si("  con un renglon por pulso: el primero sin su soltar, el segundo con su duracion (55 ms)", w.Cuenta("ACREDITO +4") == 2 && w.Dice("el soltar no llego") && w.Dice("pulso de 55 ms"));
+
+            // (f) una moneda mantenida (o un boton) con la repeticion del teclado PS/2 a lo mas lento: retraso de 1 s y una cada 0,5 s. No es moneda nueva
+            w = new Mundo(); f = w.Aparato("/dev/input/event4", true); w.Pasa(1000);
+            w.Baja(f, Moneda); w.Pasa(1000);
+            for (int i = 0; i < 8; i++) { w.Repeticion(f, Moneda); w.Pasa(500); }
+            f.Abajo.Remove(Lx(Moneda)); w.Sube(f, Moneda);
+            Si("moneda mantenida 5 s con la repeticion mas lenta del PS/2 (1 s y cada 0,5 s): una sola moneda (4 creditos)", w.Bajadas(Moneda) == 1 && w.Creditos == 4 && !w.Dice("llego como repeticion"));
+            Si("  y el renglon cuenta las repeticiones que llegaron con ella abajo", w.Dice("con 8 repeticion(es) del nucleo"));
+
+            // (g) EL LECTOR ATRASADO (el A4 ocupado): la moneda mantenida con su repeticion de fabrica (250 ms y cada 33 ms) se lee de golpe 3 s
+            // despues; el motor mira la hora del NUCLEO de cada evento, no la de ahora: no hay moneda nueva
+            w = new Mundo(); f = w.Aparato("/dev/input/event4", true); w.Pasa(1000);
+            long abajoUs = w.Us; w.Baja(f, Moneda); w.Pasa(3000);
+            for (int i = 0; i < 80; i++) w.Repeticion(f, Moneda, abajoUs + 250000 + i * 33000L);
+            f.Abajo.Remove(Lx(Moneda)); w.M.Tecla(f.A, Lx(Moneda), false, abajoUs + 2900000);
+            Si("lector atrasado 3 s con una moneda mantenida y su repeticion leida de golpe: una sola moneda (4 creditos)", w.Bajadas(Moneda) == 1 && w.Creditos == 4 && !w.Dice("llego como repeticion"));
+
+            // (h) lo que todavia se pierde: la moneda siguiente cae antes de 1,5 s (no se distingue de la repeticion de una tecla mantenida). El
+            // renglon de la moneda anterior lo delata: un pulso largo «con 1 repeticion del nucleo»
+            w = new Mundo(); f = w.Aparato("/dev/input/event4", true); w.Pasa(1000);
+            w.Baja(f, Moneda); w.Pasa(40); w.Pasa(800);
+            w.Repeticion(f, Moneda); w.Pasa(55);
+            f.Abajo.Remove(Lx(Moneda)); w.Sube(f, Moneda);
+            Si("moneda sin soltar y otra a los 0,8 s: la segunda no se distingue y no suma (4 creditos), pero el renglon dice «con 1 repeticion(es)»", w.Creditos == 4 && w.Dice("con 1 repeticion(es) del nucleo") && w.Dice("pulso de 90"));
         }
 
         // ---------------------------------------------------------------- quien repite
@@ -328,6 +367,11 @@ namespace Rocola
             Si("pulso acreditado: «" + p.Linea() + "»", p.Linea() == "moneda: pulso de 48 ms; ACREDITO +4 (creditos 3 -> 7)");
             p = new PulsoMoneda(); p.DuroMs = 20; p.Antes = 3; p.Despues = 3; p.Motivo = "hay una ventana abierta";
             Si("pulso que no acredito: «" + p.Linea() + "»", p.Linea() == "moneda: pulso de 20 ms; NO se acredito (creditos 3 -> 3): hay una ventana abierta");
+            // (la 55) el respaldo de la moneda y las repeticiones del nucleo con la moneda abajo
+            p = new PulsoMoneda(); p.DuroMs = 55; p.Antes = 3; p.Despues = 7; p.Respaldo = "hay una ventana abierta";
+            Si("pulso que sumo el respaldo: «" + p.Linea() + "»", p.Linea() == "moneda: pulso de 55 ms; ACREDITO +4 (creditos 3 -> 7); LA SUMO EL RESPALDO, la rocola no la habia sumado: hay una ventana abierta");
+            p = new PulsoMoneda(); p.DuroMs = 900; p.Antes = 3; p.Despues = 7; p.Latidos = 1;
+            Si("pulso con una repeticion del nucleo: «" + p.Linea() + "»", p.Linea() == "moneda: pulso de 900 ms; con 1 repeticion(es) del nucleo mientras estaba abajo; ACREDITO +4 (creditos 3 -> 7)");
             // los renglones del nucleo sobre USB
             double s;
             string m = TeclasBitacora.Filtra("6,339,5140900,-;usb 1-2: reset low-speed USB device number 4 using ohci-pci\n SUBSYSTEM=usb\n DEVICE=c189:130\n", out s);
@@ -335,6 +379,10 @@ namespace Rocola
             Si("nucleo: «hid-generic ... input irq status -71» pasa", TeclasBitacora.Filtra("4,400,6000000,-;usb 1-2: input irq status -71\n", out s) != null);
             Si("nucleo: «usbhid ... hid_io_error» pasa", TeclasBitacora.Filtra("3,401,6100000,-;hid-generic 0003:0079:0006.0001: hid_io_error: something\n", out s) != null);
             Si("nucleo: un renglon que no habla de USB, HID ni input no pasa", TeclasBitacora.Filtra("6,402,6200000,-;EXT4-fs (sda1): mounted filesystem\n", out s) == null);
+            // (la 55) el PS/2: la placa de los botones y el monedero del A4
+            Si("nucleo: «atkbd ... Spurious ACK» (PS/2) pasa", TeclasBitacora.Filtra("4,403,6300000,-;atkbd serio0: Spurious ACK on isa0060/serio0. Some program might be trying to access hardware directly.\n", out s) != null);
+            Si("nucleo: «atkbd ... Unknown key pressed» (PS/2) pasa", TeclasBitacora.Filtra("6,404,6400000,-;atkbd serio0: Unknown key pressed (translated set 2, code 0x7a on isa0060/serio0).\n", out s) != null);
+            Si("nucleo: «i8042 ... port» (PS/2) pasa", TeclasBitacora.Filtra("6,405,6500000,-;serio: i8042 KBD port at 0x60,0x64 irq 1\n", out s) != null);
             Si("nucleo: un renglon de datos (con un espacio delante) o vacio no pasa", TeclasBitacora.Filtra(" SUBSYSTEM=usb", out s) == null && TeclasBitacora.Filtra("", out s) == null);
             // el tope por minuto
             List<string> sal = new List<string>(); long t = 0;

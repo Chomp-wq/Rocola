@@ -10,7 +10,8 @@
 //   2. LA DURACION, de la medida nueva (la musica sin los huecos del codificador): a 0,5 s.
 //   3. LA FORMA DEL VOLUMEN: la energia de cada medio segundo de cada copia (decodificada en coma flotante, una vez; solo de las que tienen
 //      pareja de nombre) correlacionada en dB con un corrimiento de hasta 1,5 s (RocolaOsCalidad.Compara, la regla C de la sustitucion por
-//      Spotify): r >= 0,95 (alli 0,80). Una forma casi plana (menos de 1,5 dB de vaiven) no decide: no se juntan.
+//      Spotify): r >= 0,95 (alli 0,80). Una forma casi plana (menos de 1,5 dB de vaiven) no decide: no se juntan. (la 55, B6) La forma la
+//      cuenta de paso la medida nueva, que ya lee la cancion entera; la de una sin medida espera a tenerla (RocolaOs.FormaMedida.cs).
 //   4. EL ESPECTRO: los tercios de octava de las dos medidas, de 40 Hz al corte de la peor (entre 1,25), sin el nivel: lo que se apartan, como
 //      mucho 1,5 dB eficaces. Un remasterizado con otro tono no pasa; uno con el mismo tono y la misma forma es la misma grabacion.
 //   Las que pasan las cuatro son LA MISMA GRABACION: la regla de no repetir de XP (g230, RocolaOsMismaCancion) las cuenta como la misma.
@@ -122,7 +123,10 @@ namespace Rocola
             sb.Append(Nombre).Append(" archivos=").Append(e.Archivos.ToString(CultureInfo.InvariantCulture)).Append(" candidatas=").Append(e.Candidatas.ToString(CultureInfo.InvariantCulture))
               .Append(" con_forma=").Append(e.ConForma.ToString(CultureInfo.InvariantCulture)).Append(" parejas=").Append(e.Pares.Count.ToString(CultureInfo.InvariantCulture))
               .Append(" mismas=").Append(mismas.ToString(CultureInfo.InvariantCulture)).Append(" con_mejor=").Append(mejor.ToString(CultureInfo.InvariantCulture))
-              .Append(" sustituidas=").Append(Interlocked.Read(ref Sustituidas).ToString(CultureInfo.InvariantCulture)).Append('\n');
+              .Append(" sustituidas=").Append(Interlocked.Read(ref Sustituidas).ToString(CultureInfo.InvariantCulture))
+              .Append(" forma_de_la_medida=").Append(Interlocked.Read(ref FormasTomadas).ToString(CultureInfo.InvariantCulture))   // (la 55, B6)
+              .Append(" forma_leida=").Append(Interlocked.Read(ref FormasLeidas).ToString(CultureInfo.InvariantCulture))
+              .Append(" esperan_medida=").Append(Volatile.Read(ref esperanN).ToString(CultureInfo.InvariantCulture)).Append('\n');
         }
 
         // ---------------------------------------------------------------- la foto de la biblioteca (la da el latido, en la pantalla)
@@ -182,19 +186,21 @@ namespace Rocola
                         HashSet<string> enG = new HashSet<string>(StringComparer.Ordinal);
                         foreach (List<Rec> g in grupos) foreach (Rec r in g) enG.Add(r.Ruta);
                         Volatile.Write(ref enGrupos, enG);
-                        // 3) LA FORMA de las que tienen pareja de nombre
+                        // 3) LA FORMA de las que tienen pareja de nombre. (la 55, B6) La que dejo su medida, que ya la leyo entera; sin medida en ninguna
+                        // cadena, espera a tenerla (sin medida la pareja se queda «por medir» de todos modos: RocolaOs.FormaMedida.cs)
+                        List<Rec> esp = new List<Rec>(); HashSet<string> sinF = new HashSet<string>(StringComparer.Ordinal);
                         foreach (List<Rec> g in grupos)
                             foreach (Rec r in g)
                             {
                                 if (parar) return;
                                 if (r.Forma != null) continue;
-                                short[] f = Form1.RocolaOsFormaDe(r.Ruta, delegate { return parar; });
-                                if (f == null) { r.Forma = new short[0]; continue; }   // (no se pudo leer: sin forma, no se junta)
-                                r.Forma = f; Escribe(r);
-                                Thread.Sleep(PausaFormaMs);
+                                if (PonForma(r, true)) { esp.Add(r); sinF.Add(r.Ruta); }
                             }
+                        Esperan(esp, sinF);
                         Interlocked.Increment(ref Pasadas);
                     }
+                    FormasDeMedidasNuevas();   // (la 55, B6) las que esperaban su medida y ya la tienen
+                    if (parar) break;
                     // 4) LAS PAREJAS (si algo cambio: los archivos y las formas de una pasada completa, las medidas, la cadena)
                     char cad = (char)Cadena;
                     // (la 53, Q1) ANTES cada medida nueva de CUALQUIER cancion (una cada ~10 s en el repaso, durante meses) rehacia todas las parejas
@@ -228,8 +234,9 @@ namespace Rocola
         {
             HashSet<string> s = Volatile.Read(ref enGrupos);
             if (s == null || ruta == null || s.Contains(ruta)) Interlocked.Increment(ref VersionCopias);
+            LlegoMedida(ruta);   // (la 55, B6) si esperaba su medida para tener forma
         }
-        internal static void TocadaTodo() { Interlocked.Increment(ref VersionCopias); }
+        internal static void TocadaTodo() { Interlocked.Increment(ref VersionCopias); Volatile.Write(ref miraEsperan, 1); }
         // (para las pruebas) la medida de una ruta: la de la tabla de medidas con su sello, o lo que ponga la prueba
         internal static Func<string, char, RocolaOsMedidaNueva> ValidaFn = (r, c) => ValidaRecordando(r, c);
         // (la 55, SONIDO5) EL SELLO DEL ARCHIVO RECORDADO unos minutos: Publica miraba el sello (un FileInfo y 1 a 3 llamadas al sistema) de cada cancion de cada grupo cada vez que
@@ -525,19 +532,18 @@ namespace Rocola
         private static readonly object cerrojo = new object();
         private static void Carga()
         {
+            long t0 = Environment.TickCount64, desde = 0, libre = 0; int nuevos = 0; bool entero = false, delBak = false, leida = false; string rapida = null;
             try
             {
                 if (!File.Exists(RutaArchivo)) return;
-                // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
-                RocolaOsTexto.LeeRenglones(RutaArchivo, delegate (ReadOnlySpan<char> l)
-                {
-                    if (l.Length == 0 || l[0] == '#' || l.SequenceEqual(Cabecera)) return;
-                    renglones++;
-                    Rec r = DeRenglon(l);
-                    if (r != null) recs[r.Ruta] = r;
-                });
+                // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs. (14-12-2026, la 55, B17) en el espacio de Rocola OS,
+                // lo que cubre la copia rapida sale de ahi y del texto solo lo de despues: RocolaOs.CopiasRapida.cs (sin ese espacio, rapida = null: como antes)
+                rapida = RutaRapida(out libre);
+                CargaTabla(RutaArchivo, rapida, recs, ref renglones, out desde, out nuevos, out entero, out delBak);
+                leida = true;
             }
             catch (Exception ex) { RocolaOs.Falla(Nombre, "leer " + Archivo, ex); }
+            if (leida && rapida != null) DespuesDeCargar(RutaArchivo, rapida, libre, desde, nuevos, entero, delBak, Environment.TickCount64 - t0);
         }
         private static void Escribe(Rec r)
         {
@@ -550,6 +556,7 @@ namespace Rocola
         }
         private static void Compacta()
         {
+            OlvidaRapida();   // (la 55, B17) el texto se reescribe: su copia rapida ya no cuadra (se rehace al leerlo entero en el siguiente arranque)
             StringBuilder sb = new StringBuilder(Cabecera + "\n");
             foreach (Rec r in recs.Values) Renglon(sb, r);
             lock (cerrojo) { Form1.RocolaOsEscribeSeguro(RutaArchivo, sb.ToString()); }
@@ -697,7 +704,7 @@ namespace Rocola
             catch { return null; }
             finally { try { s.Dispose(); } catch { } }
         }
-        private static short Decimas(double e, long n)
+        internal static short Decimas(double e, long n)   // (la 55, B6: tambien la cuenta de la medida, RocolaOsFormaCuenta)
         {
             double v = n > 0 && e > 0 ? 10.0 * Math.Log10(e / (2.0 * n)) : -999.0;
             if (!(v > -99.9)) return -999;

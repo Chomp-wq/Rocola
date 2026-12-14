@@ -191,7 +191,7 @@ namespace Rocola
         private void BeginStartupDataLoad()
         {
             startupReadPending = true;
-            RecuperaGuardadosCortados();   // antes de leer nada (ver PublicaGuardadoSeguro)
+            RecuperaGuardadosCortados(); RocolaOsTablasEnCeros();   // ROCOLA OS g1206: (XP) RecuperaGuardadosCortados();   // antes de leer nada (ver PublicaGuardadoSeguro) — (la 55, B10) y despues, una tabla que un apagon dejo en ceros vuelve de su copia o del respaldo mas nuevo que la tenga sana (RocolaOs.RespaldoDias.cs)
             try
             {
                 startupLoad = CreateStartupLoad(new string[] { LoudFile(), EqFile(), null,   // ROCOLA OS g595: (XP) startupLoad = CreateStartupLoad(new string[] { LoudFile(), EqFile(), IaDoneFile(), — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)

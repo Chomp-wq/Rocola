@@ -7,7 +7,9 @@
 //   - cada placa que aparece o se va: ruta, NOMBRE (EVIOCGNAME) e id (EVIOCGID: bus, fabricante:producto, version): asi sale el modelo de la
 //     placa sin preguntarle al dueno; y un renglon al arrancar con las que habia;
 //   - los renglones del NUCLEO sobre USB, HID e input (/dev/kmsg desde que arranca la rocola: reinicios del aparato, desconexiones,
-//     «input irq status», hid_io_error, «reset ... USB device»...), con tope de 30 por minuto y despues solo la cuenta.
+//     «input irq status», hid_io_error, «reset ... USB device»...), con tope de 30 por minuto y despues solo la cuenta. (14-12-2026, la 55,
+//     LAS MONEDAS) Y los del PS/2 (atkbd, i8042, serio): la placa de los botones y el monedero del A4 van por PS/2 (la bitacora del bar del
+//     6-12), y sus quejas («Spurious ACK», «Unknown key pressed», un reinicio del puerto...) no decian ni USB ni input.
 // Los botones normales NO se apuntan uno por uno (seria ruido). Cada categoria tiene su tope por minuto para que una placa ruidosa no llene
 // el disco (la bitacora de Rocola OS ya tiene su tope de tamano: RocolaOs.TopeBitacora). Nunca se escribe desde el hilo del sonido, y
 // Bitacora.Apunta no espera al disco. Sin ROCOLA_OS se apunta igual si arrancaron las funciones del sonido (que van siempre): RocolaOs.Apunta.
@@ -63,7 +65,7 @@ namespace Rocola
 
         // ---------------------------------------------------------------- el nucleo (/dev/kmsg)
         // Un registro de /dev/kmsg: «prioridad,secuencia,microsegundos,banderas;mensaje\n» y, detras, renglones con un espacio delante (datos
-        // extra). Devuelve el mensaje si habla de USB, HID o input; null si no (o si es un renglon de datos).
+        // extra). Devuelve el mensaje si habla de USB, HID, input o el PS/2 (atkbd, i8042, serio); null si no (o si es un renglon de datos).
         internal static string Filtra(string registro, out double segundos)
         {
             segundos = 0;
@@ -77,7 +79,7 @@ namespace Rocola
             string msg = (fin < 0 ? registro.Substring(pc + 1) : registro.Substring(pc + 1, fin - pc - 1)).Trim();
             if (msg.Length == 0) return null;
             string m = msg.ToLowerInvariant();
-            string[] palabras = { "usb", "hid", "input", "xhci", "ehci", "ohci", "uhci" };
+            string[] palabras = { "usb", "hid", "input", "xhci", "ehci", "ohci", "uhci", "atkbd", "i8042", "serio" };
             foreach (string p in palabras) if (m.IndexOf(p, StringComparison.Ordinal) >= 0) return msg;
             return null;
         }
@@ -104,7 +106,7 @@ namespace Rocola
             if (fd < 0) { Escribe("nucleo", "no se pudo abrir " + ruta + " (error " + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + "): sin los renglones del nucleo sobre USB"); return; }
             if (carpetaFalsa == null) busca(fd, 0, 2);   // SEEK_END: solo lo que pase desde ahora
             byte[] b = new byte[8192];
-            Escribe("nucleo", "leyendo " + ruta + " desde ahora (solo lo que hable de USB, HID o input)");
+            Escribe("nucleo", "leyendo " + ruta + " desde ahora (solo lo que hable de USB, HID, input o PS/2)");
             try
             {
                 while (true)
