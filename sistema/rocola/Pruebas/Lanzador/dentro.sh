@@ -563,6 +563,39 @@ vivoviejo)   # (53, K1) EL VIGILANTE NO SE FIA DE UN rocola-vivo.txt VIEJO, y la
 	mem 250; vivo libre=0 suena=1 pos_s=1 cola=1 ultimo_boton_min=0 "actualizado=$(( $(date +%s) - 120 ))"; sleep 12
 	ok "$(n arranca)" 2 "critica con un archivo de hace 2 minutos: espera"
 	mem 2000 ;;
+gobernador)   # (la 55, SF6 y SF3) cpu_gobernador= y mesa_glthread= de rocola_os.txt: el lanzador los aplica al abrir la rocola (con un /sys fingido) y la bitacora dice cual quedo
+	mkdir -p $XPD; for c in 0 1; do mkdir -p /tmp/cpu/cpu$c/cpufreq; echo performance > /tmp/cpu/cpu$c/cpufreq/scaling_governor; echo "performance schedutil ondemand" > /tmp/cpu/cpu$c/cpufreq/scaling_available_governors; done
+	: > /tmp/cpu/cpufreq-no-es-un-nucleo
+	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
+	ok "$(cat /tmp/cpu/cpu0/cpufreq/scaling_governor)/$(cat /tmp/cpu/cpu1/cpufreq/scaling_governor)" "performance/performance" "sin la clave se queda como hoy: performance"
+	ok "$(n '^\[cpu\]\|\[cpu\] gobernador' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice el gobernador (una vez)"
+	ok "$(cat /tmp/falso.glthread)" "-" "sin la clave, mesa_glthread no se pone"
+	killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.glthread
+	printf 'cpu_gobernador=schedutil\r\nmesa_glthread=1\r\n' > $XPD/rocola_os.txt
+	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
+	ok "$(cat /tmp/cpu/cpu0/cpufreq/scaling_governor)/$(cat /tmp/cpu/cpu1/cpufreq/scaling_governor)" "schedutil/schedutil" "cpu_gobernador=schedutil se aplica a cada nucleo"
+	ok "$(n 'gobernador del procesador: schedutil (antes performance); 2 nucleo' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice cual quedo, el de antes y cuantos nucleos"
+	ok "$(cat /tmp/falso.glthread)" "true" "mesa_glthread=1 pone mesa_glthread=true a la rocola"
+	killall rocola rocola-xp 2>/dev/null; sleep 1
+	printf 'cpu_gobernador=powersave\n' > $XPD/rocola_os.txt
+	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
+	ok "$(cat /tmp/cpu/cpu0/cpufreq/scaling_governor)" "schedutil" "un nombre que no es de los tres se ignora y se deja como esta"
+	ok "$(n 'no es uno de performance' /rocola/datos/rocola_actualizaciones.txt)" 1 "y la bitacora lo dice"
+	killall rocola rocola-xp 2>/dev/null; sleep 1
+	printf 'cpu_gobernador=ondemand\n' > $XPD/rocola_os.txt; echo "performance schedutil" > /tmp/cpu/cpu0/cpufreq/scaling_available_governors
+	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
+	ok "$(cat /tmp/cpu/cpu0/cpufreq/scaling_governor)" "schedutil" "un gobernador que el nucleo no tiene se deja como esta"
+	ok "$(n 'no tiene el gobernador ondemand' /rocola/datos/rocola_actualizaciones.txt)" 1 "y la bitacora dice cuales tiene"
+	killall rocola rocola-xp 2>/dev/null; sleep 1
+	rm -rf /tmp/cpu; lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
+	ok "$(n 'sin cpufreq' /rocola/datos/rocola_actualizaciones.txt)" 1 "sin cpufreq no pasa nada y la bitacora lo dice" ;;
+arranquerenglon)   # (la 55, SF5) UN renglon [arranque] en la bitacora con lo que tardo cada paso (de /run/rocola-arranque.txt)
+	printf '1.50 S99rocola empieza\nRocola OS: buscando la musica\n3.25 rocola-discos acabo\n3.40 el lanzador (rocola) empieza\n' > /run/rocola-arranque.txt
+	lanza; sleep 9
+	ok "$(n '\[arranque\] pasos del arranque' /rocola/datos/rocola_actualizaciones.txt)" 1 "un renglon por encendido"
+	ok "$(n 'S99rocola empieza 1750 ms; rocola-discos acabo 150 ms' /rocola/datos/rocola_actualizaciones.txt)" 1 "con lo que tardo cada paso hasta el siguiente (1,75 s y 0,15 s)"
+	echo 0 > /tmp/falso.cierra; sleep 1; killall -USR1 rocola-xp 2>/dev/null; sleep 6
+	ok "$(n '\[arranque\] pasos' /rocola/datos/rocola_actualizaciones.txt)" 1 "al reabrir la rocola no se repite" ;;
 equipodiag)   # (la 55) EL DIAGNOSTICO DEL SISTEMA, UNA VEZ POR ENCENDIDO: /run/rocola-equipo-sistema.txt (hres_active, gobernador, memoria...) y un renglon [equipo] en la bitacora; al reabrir la rocola no se repite
 	lanza; sleep 9
 	ok "$(n 'hres_active=' /run/rocola-equipo-sistema.txt)/$(n '^MemTotal:' /run/rocola-equipo-sistema.txt)" "1/1" "el archivo trae hres_active y MemTotal (una vez)"

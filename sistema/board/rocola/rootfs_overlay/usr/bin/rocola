@@ -78,6 +78,59 @@ equipo_sistema() {
 	apunta "[equipo] $1: ${_h:-hres_active ?}; radeon dpm nivel=$_r estado=$_s; cpu gobernador=$_g; temperaturas(mC):${_t:- ?}; el detalle en $_E"
 }
 PRIMERA=1
+# (la 55, SF) UNA CLAVE DE rocola_os.txt LEIDA DESDE EL LANZADOR (sin proceso: un read por renglon): `clave_os NOMBRE [DE_FABRICA]` deja el valor en
+# $CLAVE (la ultima vez que aparece, sin espacios ni CR; sin archivo o sin la clave, el de fabrica). Solo para lo que el lanzador decide antes de abrir la rocola.
+clave_os() {
+	CLAVE=${2:-}
+	{ while IFS= read -r _ln || [ -n "$_ln" ]; do
+		_ln=${_ln%"$(printf '\r')"}; case $_ln in "$1="*) _kv=${_ln#*=}; _kv=${_kv# }; _kv=${_kv%% *}; CLAVE=$_kv ;; esac
+	done < "${XPDATOS:-/rocola/datos/xp}/rocola_os.txt"; } 2>/dev/null
+	[ -n "$CLAVE" ] || CLAVE=${2:-}
+}
+# (la 55, SF6) EL GOBERNADOR DEL PROCESADOR: hoy el nucleo va siempre a toda velocidad (performance); la clave `cpu_gobernador=performance|schedutil|ondemand`
+# de rocola_os.txt (de fabrica performance, sin mando: se prueba en el A4 con tirones y cortes del sonido) lo cambia en cada nucleo al abrir la rocola.
+# Solo se acepta un nombre que el nucleo diga que tiene (scaling_available_governors); si no, se queda como esta. La bitacora dice cual quedo.
+# (ROCOLA_SYS_CPU: la carpeta de los nucleos, para probarlo con un /sys fingido)
+cpu_gobernador() {
+	_C=${ROCOLA_SYS_CPU:-/sys/devices/system/cpu}
+	clave_os cpu_gobernador performance; _gq=$CLAVE
+	case $_gq in performance|schedutil|ondemand) ;; *) apunta "[cpu] cpu_gobernador=$_gq no es uno de performance, schedutil u ondemand: se deja como esta"; return 0 ;; esac
+	_hay=; for _d in "$_C"/cpu[0-9]*/cpufreq; do [ -d "$_d" ] && _hay=1; done
+	[ -n "$_hay" ] || { [ -n "$PRIMERA" ] && apunta "[cpu] sin cpufreq (el nucleo no la trae o la maquina no la usa): gobernador sin cambiar"; return 0; }
+	lee1 "$_C/cpu0/cpufreq/scaling_available_governors"; _disp=" $_l1 "
+	lee1 "$_C/cpu0/cpufreq/scaling_governor"; _antes=$_l1
+	case "$_disp" in *" $_gq "*) ;; *) apunta "[cpu] el nucleo no tiene el gobernador $_gq (tiene:$_disp): se queda en ${_antes:-?}"; return 0 ;; esac
+	_n=0; _mal=0
+	for _d in "$_C"/cpu[0-9]*/cpufreq; do
+		[ -w "$_d/scaling_governor" ] || continue
+		lee1 "$_d/scaling_governor"; [ "$_l1" = "$_gq" ] && { _n=$((_n + 1)); continue; }
+		{ echo "$_gq" > "$_d/scaling_governor"; } 2>/dev/null
+		lee1 "$_d/scaling_governor"; if [ "$_l1" = "$_gq" ]; then _n=$((_n + 1)); else _mal=$((_mal + 1)); fi
+	done
+	{ [ "$_antes" != "$_gq" ] || [ -n "$PRIMERA" ] || [ "$_mal" -gt 0 ]; } && apunta "[cpu] gobernador del procesador: $_gq (antes ${_antes:-?}); $_n nucleo(s) con el, $_mal que no lo aceptaron"
+	return 0
+}
+# (la 55, SF3) mesa_glthread: el controlador de la tarjeta de Mesa en otro hilo. De fabrica APAGADO (la clave `mesa_glthread=1` de rocola_os.txt lo enciende): con 2
+# nucleos puede ayudar o empeorar y solo el A4 lo dice (el guion de medida: Pruebas/RocolaOs/sistema-fondo/). La bitacora dice como se abrio.
+mesa_glthread_clave() {
+	MESA_GLT=; clave_os mesa_glthread 0
+	case $CLAVE in 1|true|si) MESA_GLT=1 ;; esac
+	[ -n "$PRIMERA" ] && apunta "[mesa] mesa_glthread=${MESA_GLT:-0} (rocola_os.txt; de fabrica 0: se prueba en el A4)"
+	return 0
+}
+# (la 55, SF5) EL ARRANQUE, UN RENGLON POR ENCENDIDO: de /run/rocola-arranque.txt (las marcas del nucleo al lanzador y de S99rocola) lo que tardo cada paso,
+# en una linea de la bitacora para leerla en el bar sin sacar el archivo. Las marcas del programa (que tarda cada paso de OnShown) ya salen aparte
+# («arranque: ms de cada paso», RocolaOs.ArranqueMedida.cs). Solo lee; de fondo.
+arranque_renglon() {
+	[ -r "$RUN/rocola-arranque.txt" ] || return 0
+	_r=$(awk 'function ms(s) { return int(s * 1000 + 0.5) }
+		$1 ~ /^[0-9]+([.][0-9]+)?$/ { t = $1 + 0; $1 = ""; sub(/^ /, "")
+			if (n > 0) out = out (out == "" ? "" : "; ") ant " " ms(t - tant) " ms"
+			ant = $0; tant = t; n++; ultimo = t; next }
+		END { if (n > 0) print "pasos del arranque (lo que tardo cada uno hasta el siguiente): " out "; el ultimo (" ant ") a los " ms(ultimo) " ms de prender" }' "$RUN/rocola-arranque.txt" 2>/dev/null)
+	[ -n "$_r" ] && apunta "[arranque] $_r"
+	return 0
+}
 marca() { [ -n "$PRIMERA" ] || return 0; read -r up _ < /proc/uptime; echo "$up $1" >> "$RUN/rocola-arranque.txt"; }
 marca "el lanzador (rocola) empieza"
 # LA ROCOLA NO MUERE CON EL LANZADOR (revision, 14-11-2026). S99rocola abre este lanzador en una sesion propia con tty1 como su terminal
@@ -677,6 +730,7 @@ while :; do
 	marca "importador listo"
 	[ -f "$EN_CONSOLA" ] && continue   # (se fue a la consola mientras se traia lo de XP)
 	rm -f "$RUN/rocola-xp-reinicio"   # (una marca solo vale para la rocola que se abre ahora)
+	cpu_gobernador; mesa_glthread_clave   # (la 55, SF6 y SF3)
 	OSV=${OS_FIJA:-1}   # (solo para la rocola, no para el importador: va delante de su orden, abajo)
 	[ -n "$SEGURO" ] && { OSV=; echo "--- arranque seguro (caidas seguidas): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }
 	[ -f "$XPDATOS/rocola_os_apagado" ] && { OSV=; echo "--- Rocola OS apagado de emergencia ($XPDATOS/rocola_os_apagado): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }
@@ -684,7 +738,7 @@ while :; do
 	echo "--- rocola-xp ($(cat "${XPBIN%/*}/version" 2>/dev/null)): datos en $XPDATOS, letras de XP en $LETRAS_DICE" >> "$REGISTRO"
 	t0=$(segundos)
 	marca "rocola-xp lanzada"
-	[ -n "$PRIMERA" ] && { : > "$RUN/rocola-equipo-sistema.txt" 2>/dev/null; ( espera 5; equipo_sistema "al abrir la rocola"; espera 120; equipo_sistema "con la rocola ya pintando" ) & }
+	[ -n "$PRIMERA" ] && { : > "$RUN/rocola-equipo-sistema.txt" 2>/dev/null; ( espera 5; equipo_sistema "al abrir la rocola"; arranque_renglon; espera 120; equipo_sistema "con la rocola ya pintando" ) & }
 	PRIMERA=
 	# (2-12-2026) ROCOLA_LANZADOR=1: rocola-xp sabe que este lanzador la vigila y la vuelve a abrir (el boton «Reabrir la rocola ahora» de
 	# Ctrl+F3 -> Equipo: la marca rocola-xp-reinicio y SIGUSR1 a si misma solo sirven con el), y que puede pedirle un reinicio del equipo
@@ -715,6 +769,7 @@ while :; do
 		export MESA_SHADER_CACHE_DIR="$MESA_CARPETA" MESA_SHADER_CACHE_MAX_SIZE=32M
 		echo "--- cache de sombreadores de Mesa: $MESA_CARPETA ($(ls -A "$MESA_CARPETA" 2>/dev/null | wc -l) entradas)"
 	  fi
+	  [ -n "$MESA_GLT" ] && export mesa_glthread=true   # (la 55, SF3: la clave mesa_glthread=1 de rocola_os.txt; apagada, Mesa como siempre)
 	  MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=1048576 \
 	  ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS ROCOLA_LANZADOR=1 exec "$XPBIN" ) >> "$REGISTRO" 2>&1
 	r=$?
