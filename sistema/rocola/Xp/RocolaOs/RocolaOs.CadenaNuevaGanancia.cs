@@ -171,6 +171,13 @@ namespace Rocola
                 {
                     RocolaOsDespues(r, mp3.Tercios, mp3.TpDb, mp3.PicosEq, out dl, out dtp, out ot);
                     r.Como = "la de Spotify sin medir: con la medida de tu MP3 (" + RocolaOsD1(mp3.Lufs) + " LUFS, " + RocolaOsD1(mp3.TpDb) + " dBTP)";
+                    // (55, SP, B7) lo de Spotify llega normalizado por Soloist: mas bajo que tu MP3 (RocolaOs.SustituidaNivel.cs); sustituida_nivel=0 = como antes
+                    if (RocolaOsSustituidaNivel.Activa)
+                    {
+                        RocolaOsSustituidaNivel.Delta sd = RocolaOsSustituidaNivel.De(r.Cadena);
+                        r.Como += "; lo de Spotify llega normalizado: " + sd.Como;
+                        return RocolaOsAnota(r, mp3.Lufs + sd.L + dl, mp3.TpDb + sd.Tp, mp3.PicosEq, dtp, ot);
+                    }
                     return RocolaOsAnota(r, mp3.Lufs + dl, mp3.TpDb, mp3.PicosEq, dtp, ot);
                 }
             }

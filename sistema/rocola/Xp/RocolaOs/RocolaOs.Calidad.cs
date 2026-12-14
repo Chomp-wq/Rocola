@@ -461,11 +461,13 @@ namespace Rocola
                 Nombre = RocolaOsCalidad.Nombre,
                 Que = "la sustitucion invisible: una cancion tuya que suena peor y existe en Spotify suena desde Spotify (necesita «spotify»)",
                 DeFabrica = true,
+                Claves = new RocolaOsClave[] { RocolaOsClave.SiNo(RocolaOsSustituidaNivel.Clave, true, true, "la sustitucion invisible: la primera vez (sin la medida de la version de Spotify) la ganancia cuenta que Soloist entrega lo de Spotify mas bajo (normalizado); 0 = con la medida de tu MP3 tal cual, como antes") },
                 Arranca = f => f.RocolaOsArrancaCalidad(),
                 Latido = f => f.RocolaOsLatidoCalidad(),
                 ParaAlCerrar = razon => RocolaOsCalidad.Para(),
             });
             RocolaOsOrdenes.Si("--prueba-calidad", RocolaOsCalidad.Prueba);
+            RocolaOsOrdenes.Si("--prueba-sustituida-nivel", RocolaOsSustituidaNivel.Prueba);   // (55, SP, B7)
         }
         private void RocolaOsArrancaCalidad()
         {
