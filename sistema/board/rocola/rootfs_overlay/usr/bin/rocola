@@ -95,13 +95,14 @@ clave_os() {
 # (ROCOLA_SYS_CPU: la carpeta de los nucleos, para probarlo con un /sys fingido)
 cpu_gobernador() {
 	_C=${ROCOLA_SYS_CPU:-/sys/devices/system/cpu}
-	clave_os cpu_gobernador performance; _gq=$CLAVE
+	clave_os cpu_gobernador ""; _expl=$CLAVE; _gq=${_expl:-performance}   # (sin la clave: performance; solo se apunta algo si de verdad cambia o si la clave puesta no sirve)
 	case $_gq in performance|schedutil|ondemand) ;; *) apunta_fondo "[cpu] cpu_gobernador=$_gq no es uno de performance, schedutil u ondemand: se deja como esta"; return 0 ;; esac
 	_hay=; for _d in "$_C"/cpu[0-9]*/cpufreq; do [ -d "$_d" ] && _hay=1; done
-	[ -n "$_hay" ] || { [ -n "$PRIMERA" ] && apunta_fondo "[cpu] sin cpufreq (el nucleo no la trae o la maquina no la usa): gobernador sin cambiar"; return 0; }
+	[ -n "$_hay" ] || { [ -n "$_expl" ] && apunta_fondo "[cpu] sin cpufreq (el nucleo no la trae o la maquina no la usa): gobernador sin cambiar"; return 0; }
 	lee1 "$_C/cpu0/cpufreq/scaling_available_governors"; _disp=" $_l1 "
 	lee1 "$_C/cpu0/cpufreq/scaling_governor"; _antes=$_l1
-	case "$_disp" in *" $_gq "*) ;; *) apunta_fondo "[cpu] el nucleo no tiene el gobernador $_gq (tiene:$_disp): se queda en ${_antes:-?}"; return 0 ;; esac
+	case "$_disp" in *" $_gq "*) ;; *) [ -n "$_expl" ] && apunta_fondo "[cpu] el nucleo no tiene el gobernador $_gq (tiene:$_disp): se queda en ${_antes:-?}"; return 0 ;; esac
+	[ "$_antes" = "$_gq" ] && return 0   # (ya esta: nada que hacer ni que apuntar; el [equipo] de mas abajo dice cual hay)
 	_n=0; _mal=0
 	for _d in "$_C"/cpu[0-9]*/cpufreq; do
 		[ -w "$_d/scaling_governor" ] || continue
@@ -109,7 +110,7 @@ cpu_gobernador() {
 		{ echo "$_gq" > "$_d/scaling_governor"; } 2>/dev/null
 		lee1 "$_d/scaling_governor"; if [ "$_l1" = "$_gq" ]; then _n=$((_n + 1)); else _mal=$((_mal + 1)); fi
 	done
-	{ [ "$_antes" != "$_gq" ] || [ -n "$PRIMERA" ] || [ "$_mal" -gt 0 ]; } && apunta_fondo "[cpu] gobernador del procesador: $_gq (antes ${_antes:-?}); $_n nucleo(s) con el, $_mal que no lo aceptaron"
+	apunta_fondo "[cpu] gobernador del procesador: $_gq (antes ${_antes:-?}); $_n nucleo(s) con el, $_mal que no lo aceptaron"
 	return 0
 }
 # (la 55, SF3) mesa_glthread: el controlador de la tarjeta de Mesa en otro hilo. De fabrica APAGADO (la clave `mesa_glthread=1` de rocola_os.txt lo enciende): con 2
@@ -117,7 +118,7 @@ cpu_gobernador() {
 mesa_glthread_clave() {
 	MESA_GLT=; clave_os mesa_glthread 0
 	case $CLAVE in 1|true|si) MESA_GLT=1 ;; esac
-	[ -n "$PRIMERA" ] && apunta_fondo "[mesa] mesa_glthread=${MESA_GLT:-0} (rocola_os.txt; de fabrica 0: se prueba en el A4)"
+	[ -n "$MESA_GLT" ] && [ -n "$PRIMERA" ] && apunta_fondo "[mesa] mesa_glthread=1 (rocola_os.txt; de fabrica 0: se prueba en el A4)"
 	return 0
 }
 # (la 55, SF2 / B13) LOS AJUSTES DE LA LIMPIEZA DE MEMORIA (GC de servidor) PARA PROBARLOS EN EL A4: sus numeros dependen del tamano de la cache del procesador y de los

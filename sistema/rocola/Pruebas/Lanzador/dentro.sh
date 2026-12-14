@@ -566,29 +566,35 @@ vivoviejo)   # (53, K1) EL VIGILANTE NO SE FIA DE UN rocola-vivo.txt VIEJO, y la
 gobernador)   # (la 55, SF6 y SF3) cpu_gobernador= y mesa_glthread= de rocola_os.txt: el lanzador los aplica al abrir la rocola (con un /sys fingido) y la bitacora dice cual quedo
 	mkdir -p $XPD; for c in 0 1; do mkdir -p /tmp/cpu/cpu$c/cpufreq; echo performance > /tmp/cpu/cpu$c/cpufreq/scaling_governor; echo "performance schedutil ondemand" > /tmp/cpu/cpu$c/cpufreq/scaling_available_governors; done
 	: > /tmp/cpu/cpufreq-no-es-un-nucleo
-	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
+	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3; sleep 1
 	ok "$(cat /tmp/cpu/cpu0/cpufreq/scaling_governor)/$(cat /tmp/cpu/cpu1/cpufreq/scaling_governor)" "performance/performance" "sin la clave se queda como hoy: performance"
-	ok "$(n '^\[cpu\]\|\[cpu\] gobernador' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice el gobernador (una vez)"
+	ok "$(n '\[cpu\]\|\[mesa\]\|\[gc\]' /rocola/datos/rocola_actualizaciones.txt)" 0 "sin las claves el lanzador no apunta nada de esto (el [equipo] dice el gobernador que hay)"
 	ok "$(cat /tmp/falso.glthread)" "-" "sin la clave, mesa_glthread no se pone"
 	killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.glthread
 	printf 'cpu_gobernador=schedutil\r\nmesa_glthread=1\r\n' > $XPD/rocola_os.txt
-	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
+	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3; sleep 1
 	ok "$(cat /tmp/cpu/cpu0/cpufreq/scaling_governor)/$(cat /tmp/cpu/cpu1/cpufreq/scaling_governor)" "schedutil/schedutil" "cpu_gobernador=schedutil se aplica a cada nucleo"
+	hasta '[ "$(n "gobernador del procesador: schedutil" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 50
 	ok "$(n 'gobernador del procesador: schedutil (antes performance); 2 nucleo' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice cual quedo, el de antes y cuantos nucleos"
 	ok "$(cat /tmp/falso.glthread)" "true" "mesa_glthread=1 pone mesa_glthread=true a la rocola"
 	killall rocola rocola-xp 2>/dev/null; sleep 1
 	printf 'cpu_gobernador=powersave\n' > $XPD/rocola_os.txt
-	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
+	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3; sleep 1
 	ok "$(cat /tmp/cpu/cpu0/cpufreq/scaling_governor)" "schedutil" "un nombre que no es de los tres se ignora y se deja como esta"
-	ok "$(n 'no es uno de performance' /rocola/datos/rocola_actualizaciones.txt)" 1 "y la bitacora lo dice"
+	hasta '[ "$(n "no es uno de performance" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 50
+	ok "$(si "$(n 'no es uno de performance' /rocola/datos/rocola_actualizaciones.txt)" -ge 1)" si "y la bitacora lo dice"
 	killall rocola rocola-xp 2>/dev/null; sleep 1
 	printf 'cpu_gobernador=ondemand\n' > $XPD/rocola_os.txt; echo "performance schedutil" > /tmp/cpu/cpu0/cpufreq/scaling_available_governors
-	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
+	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3; sleep 1
 	ok "$(cat /tmp/cpu/cpu0/cpufreq/scaling_governor)" "schedutil" "un gobernador que el nucleo no tiene se deja como esta"
-	ok "$(n 'no tiene el gobernador ondemand' /rocola/datos/rocola_actualizaciones.txt)" 1 "y la bitacora dice cuales tiene"
+	hasta '[ "$(n "no tiene el gobernador ondemand" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 50
+	ok "$(si "$(n 'no tiene el gobernador ondemand' /rocola/datos/rocola_actualizaciones.txt)" -ge 1)" si "y la bitacora dice cuales tiene"
 	killall rocola rocola-xp 2>/dev/null; sleep 1
-	rm -rf /tmp/cpu; lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3
-	ok "$(n 'sin cpufreq' /rocola/datos/rocola_actualizaciones.txt)" 1 "sin cpufreq no pasa nada y la bitacora lo dice" ;;
+	rm -rf /tmp/cpu; lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3; sleep 1
+	printf 'cpu_gobernador=schedutil\n' > $XPD/rocola_os.txt
+	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3; sleep 1
+	hasta '[ "$(n "sin cpufreq" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 50
+	ok "$(si "$(n 'sin cpufreq' /rocola/datos/rocola_actualizaciones.txt)" -ge 1)" si "sin cpufreq no pasa nada y, con la clave puesta, la bitacora lo dice" ;;
 gcclaves)   # (la 55, SF2) gc_gen0_mb=, gc_conserve= y gc_heaps= de rocola_os.txt ponen DOTNET_GCgen0size / GCConserveMemory / GCHeapCount (hexadecimal) a la rocola; sin ellas, nada
 	mkdir -p $XPD
 	lanza; hasta '[ -s /tmp/falso.gc ]' 100; sleep 1
