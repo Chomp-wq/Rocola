@@ -466,9 +466,13 @@ namespace Rocola
             if (corteNoche > 0f && !nocheEnB) { arm.NocheCorte = GraveMono.DeNoche(x, corteNoche); c.Noche = arm.NocheCorte; x = arm.NocheCorte; }
             // P9: LA NOCHE PAREJA (la compensacion por lo que le quitan los graves y el corte de noche frente a la tipica); en el disco continuo, la
             // de la que suena (a3: sin escalon en el cambio de pista)
-            arm.Ganancia.Pareja = anterior != null && anterior.Ganancia != null && anterior.Receta != null && anterior.Receta.Cadena == r.Cadena && r.Como.StartsWith("disco continuo", StringComparison.Ordinal)
+            // (55, NA) CON LA CUNA (noche_forma=1, solo la B): el estante de 120 Hz no se aplica (la cuna ya va dentro del filtro de la B) y la noche pareja
+            // (hecha para ese estante) tampoco; sin ella, todo igual que antes
+            bool cuna = nocheEnB && RocolaOsNocheForma.CunaPuesta(r);
+            arm.Ganancia.Pareja = cuna ? null : anterior != null && anterior.Ganancia != null && anterior.Receta != null && anterior.Receta.Cadena == r.Cadena && r.Como.StartsWith("disco continuo", StringComparison.Ordinal)
                 ? anterior.Ganancia.Pareja : RocolaOsNocheParejaDe(r, corteNoche);
-            arm.NocheGraves = new SalaLocal(x, null, 0.26f, false, false, 0, 0, 0); x = arm.NocheGraves;
+            if (!cuna) { arm.NocheGraves = new SalaLocal(x, null, 0.26f, false, false, 0, 0, 0); x = arm.NocheGraves; }
+            x = RocolaOsNocheForma.Presencia(r, x);   // (55, NA) la presencia fija de noche (noche_presencia_db; 0 = ni se arma)
             // EL FUNDIDO DE XP (el fundido= del dueno; la entrada de 5 ms), con la misma cuenta de lo que dura
             c.Fundido = RocolaOsFundido(x, source, t, saltadoSeg);
             c.Salida = c.Fundido; c.Retardo = 0;

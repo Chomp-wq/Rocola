@@ -55,6 +55,7 @@ namespace Rocola
                     case "noche": Noche(); break;
                     case "bajo": Bajo(); break;
                     case "bajonoche": BajoNoche(); break;
+                    case "cuna": Cuna(); break;   // (55, NA) la cuna y la presencia de la noche (no va en la lista de siempre: las 98 de siempre siguen siendo 98)
                     case "constante": Constante(); break;
                     case "disco": Disco(); break;
                     case "afinacion": Afinacion(); break;
@@ -329,6 +330,74 @@ namespace Rocola
             err = 0;
             foreach (double f in Frecuencias(20, 20000, 300)) { double tt = RocolaOsBillar2Curva.TotalDb(f, t, false); if (tt > -20) err = Math.Max(err, Math.Abs(Db(Interp(re, f)) - tt)); }
             Si("total (paso alto y curva en un solo filtro): contra lo pedido, " + N(err, "0.0000") + " dB donde esta sobre -20 dB", err < 0.05);
+        }
+
+        // ================================================================ la cuna y la presencia de la noche (55, NA; RocolaOs.NocheForma.cs)
+        private static void Cuna()
+        {
+            Si("cuna: -12 dB hasta el paso alto, 0 dB desde 2,125 veces el paso alto (170 Hz con 80) y a medias en medio",
+                RocolaOsBillar2Curva.CunaDb(50, 80) == -12.0 && RocolaOsBillar2Curva.CunaDb(80, 80) == -12.0 && RocolaOsBillar2Curva.CunaDb(170, 80) == 0.0 && RocolaOsBillar2Curva.CunaDb(400, 80) == 0.0
+                && Math.Abs(RocolaOsBillar2Curva.CunaDb(80 * Math.Sqrt(2.125), 80) + 6.0) < 1e-9);
+            RocolaOsBillar2Params p0 = Completa(false); p0.NocheHz = 80;
+            RocolaOsBillar2Params p1 = Completa(false); p1.NocheHz = 80; p1.NocheForma = 1;
+            RocolaOsBillar2Diseno d0 = RocolaOsBillar2Diseno.Para(Tasa, p0), d1 = RocolaOsBillar2Diseno.Para(Tasa, p1);
+            Si("cuna: con la forma 0 (hoy) y el corte de noche en el paso alto (80 y 80) no hay filtro de noche, como siempre", d0.Noche == null && d0.NocheRel == null && !p0.Clave().Contains("cuna"));
+            Si("cuna: con la forma 1 el diseno trae el filtro de noche con la cuna, su clave lo dice y la huella de la medida es la misma que sin ella", d1.Noche != null && d1.NocheRel != null && p1.Clave().Contains(";cuna") && p0.Huella() == p1.Huella());
+            RocolaOsBillar2Params sinNoche = Completa(false); sinNoche.NocheForma = 1;
+            Si("cuna: sin corte de noche (0: el modo noche sin corte ni madrugada) la forma 1 no trae nada", RocolaOsBillar2Diseno.Para(Tasa, sinNoche).Noche == null);
+            // la respuesta de verdad (impulso por el tramo): dia y noche entera; la de noche es la de dia mas la cuna
+            double errNoche = 0, errDia = 0;
+            foreach (double m in new[] { 0.0, 1.0 })
+            {
+                double mm = m;
+                float[] l = new float[LargoImpulso]; l[CentroImpulso] = 1f;
+                float[] h = Izquierdo(Pasa(p1, Estereo(l, l), false, () => mm));
+                double[] re, im; Espectro(h, out re, out im);
+                foreach (double f in Frecuencias(30, 20000, 300))
+                {
+                    double t = RocolaOsBillar2Curva.TotalDb(f, p1, m == 1.0);
+                    if (t > -25) { double e = Math.Abs(Db(Interp(re, f)) - t); if (m == 1.0) errNoche = Math.Max(errNoche, e); else errDia = Math.Max(errDia, e); }
+                }
+            }
+            Si("cuna: de dia la respuesta es la de siempre (" + N(errDia, "0.0000") + " dB de error) y con la noche entera la de siempre MAS la cuna (" + N(errNoche, "0.0000") + " dB)", errDia < 0.05 && errNoche < 0.05);
+            int k100 = (int)Math.Round(100.0 * d1.N / Tasa), k125 = (int)Math.Round(125.0 * d1.N / Tasa), k200 = (int)Math.Round(200.0 * d1.N / Tasa);
+            double a100 = Db(d1.NocheRel[k100]), a125 = Db(d1.NocheRel[k125]), a200 = Db(d1.NocheRel[k200]);
+            Si("cuna: el bajo virtual de noche pasa por la cuna: " + N(a100, "0.0") + " dB a 100 Hz, " + N(a125, "0.0") + " a 125 y " + N(a200, "0.0") + " a 200 (la de la musica, banda por banda)",
+                Math.Abs(a100 - RocolaOsBillar2Curva.CunaDb((double)k100 * Tasa / d1.N, 80)) < 0.001 && Math.Abs(a125 - RocolaOsBillar2Curva.CunaDb((double)k125 * Tasa / d1.N, 80)) < 0.001 && Math.Abs(a200) < 0.001);
+            // con la cuna el tramo ya no baja el bajo virtual por los graves del estante (los 8 dB de SalaLocal): el factor se queda en 1
+            int n = 2 * Tasa; float[] rosa = Rosa(n, 5, 0.1), nota = Seno(n, 55.0, 0.15);
+            for (int i = 0; i < n; i++) rosa[i] += nota[i];
+            float[] e2 = Estereo(rosa, rosa);
+            RocolaOsBillar2Params b0 = Completa(true); b0.NocheHz = 80; RocolaOsBillar2Params b1 = Completa(true); b1.NocheHz = 80; b1.NocheForma = 1;
+            RocolaOsBillar2Tramo t0 = new RocolaOsBillar2Tramo(new Origen(e2, 2, Tasa), RocolaOsBillar2Diseno.Para(Tasa, b0), false, null, () => 8.0);
+            RocolaOsBillar2Tramo t1 = new RocolaOsBillar2Tramo(new Origen(e2, 2, Tasa), RocolaOsBillar2Diseno.Para(Tasa, b1), false, () => 1.0, () => 8.0);
+            Saca(t0, e2.Length); Saca(t1, e2.Length);
+            Si("cuna: el bajo virtual baja 8 dB con los graves de noche de hoy (" + N(Db(t0.BajoNocheFactor), "0.00") + " dB) y con la cuna ya no (" + N(Db(t1.BajoNocheFactor), "0.00") + " dB: va por la cuna)", Math.Abs(Db(t0.BajoNocheFactor) + 8.0) < 0.01 && t1.BajoNocheFactor == 1.0);
+            // LA PRESENCIA
+            double nd = Form1.RocolaOsNocheDbHoy();
+            Si("presencia: la noche de ahora baja " + N(nd, "0.00") + " dB (el porcentaje por omision)", nd < -1.0 && nd > -12.0);
+            int m3 = 2 * Tasa; float[] tono = Seno(m3, 3000, 0.3); float[] grave = Seno(m3, 300, 0.3), medio = Seno(m3, 1000, 0.3);
+            Func<float[], float, double, double, float[]> pasaP = delegate (float[] x, float f, double maxDb, double dummy)
+            {
+                Form1.RocolaOsPublicaNoche(f);
+                return Saca(new RocolaOsNochePresencia(new Origen(Estereo(x, x), 2, Tasa), maxDb), 2 * x.Length);
+            };
+            try
+            {
+                float[] dia = Estereo(tono, tono), sal = pasaP(tono, 1f, 1.5, 0);
+                bool igual = dia.Length == sal.Length; for (int i = 0; igual && i < dia.Length; i++) if (dia[i] != sal[i]) igual = false;
+                Si("presencia: de dia (el volumen de la noche sin bajar) no toca nada, bit a bit", igual);
+                float lleno = (float)Math.Pow(10.0, nd / 20.0);
+                double g3 = Db(Tono(Izquierdo(pasaP(tono, lleno, 1.5, 0)), Tasa / 2, m3, 3000) / 0.3);
+                Si("presencia: con la noche entera y 1,5 dB, el tono de 3 kHz sube " + N(g3, "0.000") + " dB (1,5 +-0,03)", Math.Abs(g3 - 1.5) < 0.03);
+                double gm = Db(Tono(Izquierdo(pasaP(tono, (float)Math.Pow(10.0, nd / 2 / 20.0), 1.5, 0)), Tasa / 2, m3, 3000) / 0.3);
+                Si("presencia: a la mitad de la bajada (la misma rampa del volumen) sube " + N(gm, "0.000") + " dB (0,75 +-0,03)", Math.Abs(gm - 0.75) < 0.03);
+                double gt = Db(Tono(Izquierdo(pasaP(tono, lleno, 10.0, 0)), Tasa / 2, m3, 3000) / 0.3);
+                Si("presencia: nunca sube mas de lo que baja el volumen (pedida de 10 dB: " + N(gt, "0.000") + " dB; la noche baja " + N(-nd, "0.000") + ")", Math.Abs(gt + nd) < 0.03);
+                double g300 = Db(Tono(Izquierdo(pasaP(grave, lleno, 1.5, 0)), Tasa / 2, m3, 300) / 0.3), g1k = Db(Tono(Izquierdo(pasaP(medio, lleno, 1.5, 0)), Tasa / 2, m3, 1000) / 0.3);
+                Si("presencia: es una campana de 3 kHz: a 300 Hz " + N(g300, "0.000") + " dB y a 1 kHz " + N(g1k, "0.00") + " dB", Math.Abs(g300) < 0.05 && g1k > 0.0 && g1k < 0.75);
+            }
+            finally { Form1.RocolaOsPublicaNoche(1f); }
         }
 
         // ================================================================ noche

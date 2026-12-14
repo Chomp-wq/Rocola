@@ -96,7 +96,7 @@ namespace Rocola
 
         internal RocolaOsBillar2Tramo(NAudio.Wave.ISampleProvider s, RocolaOsBillar2Diseno d, bool voltearDerecho, Func<double> mezcla, Func<double> gravesDeNoche = null, bool sigueLaComparacion = true)
         {
-            src = s; gravesNoche = gravesDeNoche; sigueComparacion = sigueLaComparacion;
+            src = s; gravesNoche = d != null && d.NocheRel != null ? null : gravesDeNoche; sigueComparacion = sigueLaComparacion;   // (55, NA) con la cuna el bajo virtual de noche sigue a la cuna (Producto), no a los graves del estante
             canales = s.WaveFormat.Channels; tasa = s.WaveFormat.SampleRate;
             pasa = d == null || d.Tasa != tasa || (canales != 1 && canales != 2) || tasa < 8000;
             D = d; dAct = d; voltear = voltearDerecho && canales == 2; mezclaNoche = d != null && d.Noche != null ? mezcla : null;
@@ -290,11 +290,11 @@ namespace Rocola
                 }
             }
             if (conDia) Producto(dAct.Dia, yd);
-            if (conNoche) Producto(dAct.Noche, yn);
+            if (conNoche) Producto(dAct.Noche, yn, dAct.NocheRel);
             if (hacia != null)
             {
                 if (conDia) Producto(hacia.Dia, yd2);
-                if (conNoche) Producto(hacia.Noche, yn2);
+                if (conNoche) Producto(hacia.Noche, yn2, hacia.NocheRel);
             }
 
             float[] c = cola;
@@ -352,10 +352,15 @@ namespace Rocola
 
         // el espectro del bloque por un filtro (real), con lo que suma el bajo virtual (si va: el mismo en el de dia y en el de noche, asi que la
         // mezcla de los dos lo deja entero), y de vuelta al tiempo
-        private void Producto(double[] h, double[] y)
+        private void Producto(double[] h, double[] y, double[] rel = null)
         {
             int n = N / 2;
-            if (bajo == null) for (int k = 0; k <= n; k++) { double g = h[k]; pr[k] = re[k] * g; pi[k] = im[k] * g; }
+            if (bajo != null && rel != null)
+            {   // (55, NA) la noche con la cuna: el bajo virtual pasa por la cuna (lo mismo que le hace a la musica), banda por banda
+                double[] ar = bajo.Ar, ai = bajo.Ai;
+                for (int k = 0; k <= n; k++) { double g = h[k], r = rel[k]; pr[k] = re[k] * g + ar[k] * r; pi[k] = im[k] * g + ai[k] * r; }
+            }
+            else if (bajo == null) for (int k = 0; k <= n; k++) { double g = h[k]; pr[k] = re[k] * g; pi[k] = im[k] * g; }
             else
             {
                 double[] ar = bajo.Ar, ai = bajo.Ai;
