@@ -368,3 +368,39 @@ La maqueta `OBRA_49/maquetas/fiestas/` quedo aprobada con lo recomendado (decisi
   (Ano Nuevo 2012 -> 702, Halloween 3682 -> 1526, Navidad 5094 -> 5034 pero de 83 a 124 resplandores por los foquitos y los arbolitos).
 - Comparacion de capturas (maqueta | programa nuevo | de antes): `OBRA_49/maquetas/fiestas-programa/index.html`.
 - Pruebas: `--prueba-cielo` (calendario de las fechas nuevas, Halloween y Muertos por dia, el Carnaval de 2026 a 2032) y la parte `musica` de `cielo-fiestas/prueba.sh`.
+
+## Los adornos de dia como de noche (la 55, encargo DD, 14-12-2026)
+
+La queja del dueno del 13-12-2026 (con una foto del reposo en el bar): «de dia/tarde, las decoraciones de festividades se ven oscuras (no todos los elementos,
+solo a los que estan en la parte de la aurora reactiva, pasa tambien con las cajitas de regalo en navidad, y en general me imagino que con cualquier cosa que este
+en esa zona)». Era a proposito: la fila del horizonte (FI2) se oscurecia de dia hasta el 25 % de su color (`Tono = 1 - 0,75 x dia`) y sus resplandores bajaban al
+12 % (`0,12 + 0,88 x noche`), por la regla 3 (arriba, «Reglas, medidas»). Lo de arriba (la guirnalda, el papel picado, lo que flota) no se oscurece asi: sus
+colores van enteros de dia y solo sus resplandores bajan a 0,4.
+
+**La clave `fiesta_dia`** (`RocolaOs.FiestaDia.cs`; de la funcion «fiestas»; 1 o 0; vale al momento; **de fabrica 1**, como «La aurora de dia: Noche» del
+6-12-2026): con 1, **de dia y de tarde** va como de noche lo de las fiestas que cae en la zona de la aurora y del horizonte; con 0, como antes, **bit a bit**.
+De noche las dos son lo mismo. Su mando: «Los adornos de las fiestas de día» en Ctrl+F3 -> Cielo -> Aurora y nebulosas, en la tarjeta «DE DÍA», bajo «La
+aurora de día» (y sale solo en el telefono, que arma sus ajustes de las mismas declaraciones). Lo que cambia con 1:
+
+- **FI2, la fila del horizonte** (`RocolaOs.CieloFiestaPinta.cs`): la noche con la que pinta es 1 (`RocolaOsFiestaDia.Noche`): sus colores enteros y sus
+  resplandores (el ancho de la fecha sobre la raya y el de cada adorno) los de la noche. Es la queja del dueno (los arbolitos, los regalos, las flores).
+- **FI1, la aurora con los colores de la fecha** (`RocolaOsFiestaConLuz` de `RocolaOs.CieloFiesta.cs`): de dia iba al 60 % de la luz que XP le dio; con 1, con
+  la de la noche. Solo se ve SIN musica (con musica la aurora es la de XP, punto 8 del 4-12-2026): en el escaparate y en la pared sin nada sonando.
+- **Y por eso mismo, sin tocar nada mas**: las luces de la fila que el clima toma (`RocolaOsClimaLuces.PonFiesta`, solo las de alfa 0,12 o mas: de dia con 0
+  casi ninguna) vuelven de dia: su brillo en la lluvia, su halo con la neblina, la lluvia o la nieve, y su reflejo en el piso mojado.
+
+**Lo que se miro y NO cambia** (no se oscurece de dia por la fiesta, o no esta en esa zona): lo que flota y el papel picado (`RocolaOs.CieloFiestaAmbiente.cs`)
+y la guirnalda (`RocolaOs.CieloFiestaGuirnalda.cs`), que van por todo el cielo: sus colores ya van enteros de dia; los fuegos (solo de noche); la raya del
+horizonte de dia con la fecha (`TineRaya`: la luminancia de DN5); **el piso mojado de la lluvia** (`RocolaOs.CieloClimaLuz.cs`: de dia su brillo va a 0,3 y su
+color es el de la raya de la hora): es del clima, no de la fiesta, va debajo de la raya, detras de la franja «AHORA SUENA», y como de dia toma el color de la raya (unas 2,5 veces
+la luz del morado de la aurora de la noche), con el 0,3 ya queda en unos tres cuartos de la luz del de la noche: no se oscurece de mas; se le dice al dueno y se
+deja como esta; las nubes y la lluvia (todo el cielo).
+
+**Cuesta lo mismo**: el mismo dibujo con otro color. Con 1, de dia el tono de la fila no cambia con la luz, asi que sus piezas guardadas (CIELO2 de P2) se pegan
+en vez de armarse: al anochecer (18:40), en 20 s del reposo, 885 piezas armadas con 0 (11,4 por cuadro: el tono cambia cada cuadro) y 15 con 1 (una vez); de dia
+y de tarde, 0 con las dos (`ROCOLA_FIESTAS_PIEZAS`, `/root/rocola-trabajo/v55/DD/piezas2.sh`).
+
+**Pruebas**: `--prueba-fiesta-dia` (la clave, la noche que pasa tal cual bit a bit con 0, la fila y la aurora de la fecha con 1 iguales a las de la noche y con 0
+las de antes); las cintas de la tarjeta del reposo con musica en Navidad (`/root/rocola-trabajo/v55/DD/fila.py`: la malla de la fila del horizonte, la que cae
+entera en su franja): a las 12:00, la referencia y `fiesta_dia=0` con los MISMOS 26 colores (luz media 41,5) y `fiesta_dia=1` con los 26 de la noche (167,3); a
+las 22:00 las tres con los mismos 26 (167,3). Las baterias que comparan con XP o con la 51 de dia escriben `fiesta_dia=0` junto a `aurora_dia=0`.
