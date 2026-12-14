@@ -119,7 +119,7 @@ namespace Rocola
         }
         // ------------------------------------------------------------------ la clave de la casilla: lo que cambia su dibujo
         private sealed class RocolaOsFv2ClaveDe { internal string De, Clavea; internal int Alto; internal bool Nuevo; }
-        private static readonly Dictionary<Album, RocolaOsFv2ClaveDe> rocolaOsFv2Claves = new Dictionary<Album, RocolaOsFv2ClaveDe>();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Album, RocolaOsFv2ClaveDe> rocolaOsFv2Claves = new System.Runtime.CompilerServices.ConditionalWeakTable<Album, RocolaOsFv2ClaveDe>();   // (por referencia y sin retener el disco: un armado nuevo de la biblioteca suelta los de antes)
         // la clave de XP (k) y, si la casilla se dibuja distinta por algo de esto, otra que lo dice (una sola cadena por disco: se pide en cada cuadro)
         private static string RocolaOsFv2ClaveCasilla(Album a, string k)
         {
@@ -128,7 +128,7 @@ namespace Rocola
             bool nuevo = RocolaOsFv2.NuevoActivo && RocolaOsFv2NuevoTabla.EsNuevo(a == null ? null : a.Folder);
             if (alto == 0 && !nuevo) return k;
             RocolaOsFv2ClaveDe c;
-            if (!rocolaOsFv2Claves.TryGetValue(a, out c)) { c = new RocolaOsFv2ClaveDe(); rocolaOsFv2Claves[a] = c; }
+            if (!rocolaOsFv2Claves.TryGetValue(a, out c)) { c = new RocolaOsFv2ClaveDe(); rocolaOsFv2Claves.Add(a, c); }
             if (!ReferenceEquals(c.De, k) || c.Alto != alto || c.Nuevo != nuevo) { c.De = k; c.Alto = alto; c.Nuevo = nuevo; c.Clavea = k + "\u0001v2:" + alto + (nuevo ? "n" : ""); }
             return c.Clavea;
         }

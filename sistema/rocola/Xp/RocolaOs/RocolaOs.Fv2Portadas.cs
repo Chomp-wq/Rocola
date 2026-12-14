@@ -43,20 +43,20 @@ namespace Rocola
             int S = Lado;
             SKBitmap bmp = Mapas.Nuevo(S, S);
             string fam = Letras.Resuelve("Trebuchet MS");
-            Color oscuro = Mezcla(color, Color.Black, .74), medio = Mezcla(color, Color.Black, .42), claro = Mezcla(color, Color.White, .35);
+            Color oscuro = Mezcla(color, Color.Black, .74), medio = Mezcla(color, Color.Black, .42), claro = Mezcla(color, Color.White, .35);   // (el fondo va de un cuarto del color a mas de la mitad: el blanco del texto lo supera por 4,5:1)
             using (SKCanvas g = new SKCanvas(bmp))
             {
                 // el fondo: del color del genero, oscuro arriba a la izquierda (ahi va el texto) y mas vivo abajo a la derecha
                 using (SKShader sh = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(S, S), new[] { oscuro.Sk(), medio.Sk() }, SKShaderTileMode.Clamp))
                 using (SKPaint p = new SKPaint { Shader = sh }) g.DrawRect(0, 0, S, S, p);
                 // el disco de vinilo: grande, abajo a la derecha, con sus surcos, su etiqueta del color y su agujero
-                float cx = S * .68f, cy = S * .67f, r = S * .40f;
+                float cx = S * .70f, cy = S * .73f, r = S * .36f;
                 using (SKPaint p = new SKPaint { Color = new SKColor(14, 14, 20, 235), IsAntialias = true }) g.DrawCircle(cx, cy, r, p);
                 using (SKPaint p = new SKPaint { Color = new SKColor(255, 255, 255, 26), IsAntialias = true, IsStroke = true, StrokeWidth = 1.6f })
                     for (int i = 1; i <= 5; i++) g.DrawCircle(cx, cy, r * (0.34f + i * 0.11f), p);
                 using (SKPaint p = new SKPaint { Color = new SKColor(255, 255, 255, 60), IsAntialias = true, IsStroke = true, StrokeWidth = 2.4f })
                     g.DrawArc(new SKRect(cx - r * .93f, cy - r * .93f, cx + r * .93f, cy + r * .93f), 200, 55, false, p);
-                using (SKPaint p = new SKPaint { Color = claro.Sk(), IsAntialias = true }) g.DrawCircle(cx, cy, r * .30f, p);
+                using (SKPaint p = new SKPaint { Color = Mezcla(color, Color.Black, .5).Sk(), IsAntialias = true }) g.DrawCircle(cx, cy, r * .32f, p);   // (la etiqueta del disco, oscura: el texto que llegue a ella se sigue leyendo)
                 using (SKPaint p = new SKPaint { Color = oscuro.Sk(), IsAntialias = true }) g.DrawCircle(cx, cy, r * .045f, p);
                 // el borde de la portada
                 using (SKPaint p = new SKPaint { Color = new SKColor(255, 255, 255, 40), IsStroke = true, StrokeWidth = 4 }) g.DrawRect(2, 2, S - 4, S - 4, p);
@@ -119,12 +119,12 @@ namespace Rocola
 
     public partial class Form1
     {
-        private static readonly HashSet<Album> rocolaOsFv2Pedidas = new HashSet<Album>();
+        private static readonly HashSet<string> rocolaOsFv2Pedidas = new HashSet<string>();   // (las carpetas de los discos cuyo dibujo ya se pidio: una por disco, no por armado de la biblioteca)
         // g1481: RequestCover de un disco sin portada (se pide en cada cuadro por cada casilla sin ella: la primera vez encarga el dibujo; despues, una busqueda y nada)
         private SKBitmap RocolaOsFv2PideDibujada(Album a)
         {
             if (a == null || !RocolaOs.Activo || !RocolaOsFv2.DibujadaActiva || a.IsTop || string.IsNullOrEmpty(a.Folder)) return null;
-            if (!rocolaOsFv2Pedidas.Add(a)) return null;
+            lock (rocolaOsFv2Pedidas) { if (!rocolaOsFv2Pedidas.Add(a.Folder)) return null; }
             try
             {
                 if (!Directory.Exists(a.Folder)) return null;   // (los del catalogo de Spotify traen su portada o la esperan)
