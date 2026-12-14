@@ -88,6 +88,13 @@ namespace Rocola
             for (int k = 0; k < r.N; k++) r.Fin[k] = k + 1 < r.N ? r.Ini[k + 1] : (total > r.Ini[k] + 1 ? total : r.Ini[k] + 6);
             return r;
         }
+        // (la 55, encargo L) dos columnas con las mismas cosas (los mismos versos y tramos sin voz, en el mismo orden): la letra alineada cambia sin rehornear
+        internal static bool MismaForma(RocolaOsLetraItems a, RocolaOsLetraItems b)
+        {
+            if (a == null || b == null || a.N != b.N || a.Sinc != b.Sinc) return false;
+            for (int k = 0; k < a.N; k++) if (a.Verso[k] != b.Verso[k]) return false;
+            return true;
+        }
         // LA COSA DE AHORA: la ultima que ya empezo (-1 antes de la primera)
         internal static int Actual(RocolaOsLetraItems it, double pos)
         {
@@ -415,6 +422,7 @@ namespace Rocola
             Form1 r = RocolaOs.LaRocola;
             RocolaOsLetra l = RocolaOsLetraSuena.Actual;
             double ms = AhoraMs();
+            if (RocolaOsLetraAlinea.Reloj) RocolaOsLetraAlinea.Cuadro(ms);   // (la 55, pruebas: ROCOLA_LETRA_ALINEA_RELOJ)
             double dt = letraClock < 0 ? 0 : Math.Max(0, Math.Min(0.25, (ms - letraClock) / 1000.0)); letraClock = ms;
             string ruta = r != null ? r.RocolaOsLetraRuta() : null;
             if (r == null || l == null || l.Versos.Length == 0 || ruta == null || l.Ruta != ruta || idleBlend <= 0.001f)
@@ -424,6 +432,14 @@ namespace Rocola
                 letraTienePos = false; letraCurNew = int.MinValue; letraN = 0;
                 LetraEstrellaPrepara(dt, false, 0f, 0f, 0f, 0f);
                 return;
+            }
+            // (la 55, encargo L) LA LETRA ALINEADA CON LA VOZ de la que ya se ve (o la de LRCLIB al apagar el interruptor): los mismos versos con otros
+            // tiempos; si la columna tiene las mismas cosas (versos y tramos sin voz), solo cambian los tiempos: nada se suelta ni se vuelve a hornear
+            if (letraDe != null && !ReferenceEquals(letraDe, l) && ReferenceEquals(letraDe.Versos, l.Versos) && ReferenceEquals(letraEstrellas, stars)
+                && letraAncho == Width && letraAlto == Height && letraIt != null)
+            {
+                RocolaOsLetraItems ni = RocolaOsLetraModelo.Arma(l, r.RocolaOsLetraTotal());
+                if (RocolaOsLetraModelo.MismaForma(ni, letraIt)) { letraIt = ni; letraDe = l; letraCajas = null; }
             }
             if (!ReferenceEquals(letraEstrellas, stars) || letraAncho != Width || letraAlto != Height || !ReferenceEquals(letraDe, l))
             {
@@ -456,7 +472,9 @@ namespace Rocola
                 letraTienePos = true;
             }
             else letraPos += dt;
-            double pos = letraPos; letraPosFrame = pos;
+            double pos = letraPos;
+            if (it.Sinc) { double adelanto = RocolaOsLetraAlinea.AdelantoS; if (adelanto > 0) pos += adelanto; }   // (la 55, encargo L: el pequeno adelanto; apagado, 0)
+            letraPosFrame = pos;
             LetraGeometria(it.Sinc);
             int cur, lo, hi; float frac = 0f;
             letraMov = 0f;
@@ -547,7 +565,7 @@ namespace Rocola
                 bool hayCur = letraVa && !float.IsNaN(letraCurY) && kc >= 0 && kc < it.N && it.Verso[kc] >= 0 && letraRen[kc + 1] != null;
                 LetraEstrellaPrepara(dt, hayCur, letraCurY, hayCur ? letraRen[kc + 1].Length * gLh : 0f, hayCur ? letraAn[kc + 1] : 0f, letraAlfa);
             }
-            LetraAnota(ms, pos, cur, letraCurY, letraMov);
+            LetraAnota(ms, letraPos, cur, letraCurY, letraMov);   // (la posicion que se oye, sin el adelanto)
         }
         private bool LetraTienePuntos() { if (letraIt == null) return false; for (int k = 0; k < letraIt.N; k++) if (letraIt.Verso[k] < 0) return true; return false; }
         private RocolaOsLetraLinea LetraLinea(int k)
