@@ -322,7 +322,7 @@ namespace Rocola
                     case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(192)); return;
                     case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(512)); return;
                     case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, CuerpoParaPagina())); return;
-                    case "api/ajustes": case "api/ajustes/ver": case "api/ajustes/papelera":
+                    case "api/ajustes": case "api/ajustes/ver": case "api/ajustes/papelera": case "api/pedir/buscar":   // (la 55, TF) buscar para pedir: leer no cuenta para el tope de ordenes
                     {
                         // (la 55) leer los ajustes no cuenta para el tope de ordenes (como leer el estado), pero tambien pasa por el hilo de la pantalla
                         int cod; string mal2; Action nada;

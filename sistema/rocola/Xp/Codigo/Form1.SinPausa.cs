@@ -174,7 +174,7 @@ namespace Rocola
             PlayItem item = b.Item;
             if (queue.Count > 0 && object.ReferenceEquals(queue[0], item)) queue.RemoveAt(0);
             else if (item != null) queue.Remove(item);
-            sonoAntes = nowPlaying;   // lo que sono justo antes (para el nivel por disco, NivelDisco.cs)
+            sonoAntes = RocolaOsTfAntes(nowPlaying);   // ROCOLA OS g1532: (XP) sonoAntes = nowPlaying; — (la 55, TF) lo mismo en el relevo sin pausa: lo que sono antes queda apuntado para «regresar» desde el telefono
             nowPlaying = item;
             quedanMs = 0;   // la que entra aun no ha dicho cuanto le queda (el reloj lo apunta en su primer tic)
             RefrescaCola();

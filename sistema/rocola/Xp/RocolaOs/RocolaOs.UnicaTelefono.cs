@@ -137,6 +137,10 @@ namespace Rocola
                         return "ENCENDIDA desde «" + RocolaOsMusicaCasa.Quien + "» hace " + (min < 1 ? "menos de 1 min" : min + " min") + ". Lo que se ponga desde la app de Spotify suena sin créditos.";
                     }, () => RocolaOsMusicaCasa.Encendida ? UnicaLuz.Aviso : UnicaLuz.Ninguna),
                     UnicaFilas.Botones(UnicaFilas.Boton("Apagar", () => RocolaOsMusicaCasa.Apaga("desde la rocola (Ctrl+F3 -> Teléfono)"), () => !RocolaOsMusicaCasa.Encendida))),
+                // (la 55, TF) F12: pedir la musica desde el telefono (apagado de fabrica hasta que el dueno apruebe las capturas)
+                UnicaTarjeta.Nueva("PEDIR MÚSICA DESDE EL TELÉFONO", unicaTelColor, 1,
+                    UnicaB.Os("Pedir música desde el teléfono", "Buscar, poner (se crea un crédito y se gasta al instante), mover, saltar, regresar y quitar canciones de la fila. Vale al momento.", RocolaOsTelefonoPedir.Clave, nuevo: true),
+                    UnicaFilas.Texto(() => "Lo que se quita de la fila o se salta antes de su mitad vuelve a la rocola como crédito si lo pidió un cliente; lo que puso el teléfono no devuelve nada. Hasta " + RocolaOsTelefonoPedir.PorMinuto + " canciones por minuto por teléfono.")),
             };
         }
 

@@ -2485,7 +2485,7 @@ namespace Rocola
 
             if (queue.Count == 0)
             {
-                nowPlaying = null;
+                RocolaOsTfAntes(nowPlaying); nowPlaying = null;   // ROCOLA OS g1530: (XP) nowPlaying = null; — (la 55, TF) con la fila vacia, lo que acaba de sonar queda apuntado para «regresar» desde el telefono (RocolaOs/RocolaOs.TelefonoPedir.cs; solo apunta, no cambia nada)
                 RefrescaCola();   // que se borre la marca de "SONANDO" de la lista del disco
                 progress.Value = 0; lblTime.Text = "0:00 / 0:00";
                 ApplyGenreBackground(null, null);
@@ -2495,7 +2495,7 @@ namespace Rocola
                 return;
             }
 
-            sonoAntes = nowPlaying;   // lo que sono justo antes (para el nivel por disco, NivelDisco.cs)
+            sonoAntes = RocolaOsTfAntes(nowPlaying);   // ROCOLA OS g1531: (XP) sonoAntes = nowPlaying; — (la 55, TF) lo que sono justo antes queda apuntado tambien para «regresar» desde el telefono (RocolaOsTfAntes devuelve lo mismo que recibe)
             nowPlaying = queue[0];
             queue.RemoveAt(0); RefrescaCola();   // (nowPlaying ya esta puesto: la marca de "SONANDO" sale en la misma pasada)
             SaveState();   // estado vivo: cambio lo que suena / la cola (para reanudar tras un corte de luz)

@@ -456,7 +456,7 @@ namespace Rocola
         internal sealed class Noche
         {
             internal string Dia = ""; internal int Sonaron, Monedas, Devueltas, Cortes; internal int[] Horas = new int[24];
-            internal int PausaMs = -1, MemoriaMb = -1, Faltan = -1, Estimadas, EstimadasPeorDec; internal long EstimadasSumaDec;   // (la 55, B3)
+            internal int DesdeTel;   /* (la 55, TF) las que puso el telefono: aparte de las monedas */ internal int PausaMs = -1, MemoriaMb = -1, Faltan = -1, Estimadas, EstimadasPeorDec; internal long EstimadasSumaDec;   // (la 55, B3)
             internal Noche Copia() { Noche n = (Noche)MemberwiseClone(); n.Horas = (int[])Horas.Clone(); return n; }
         }
         private static readonly object cj = new object();
@@ -492,6 +492,7 @@ namespace Rocola
                                 long sd; n.EstimadasSumaDec = long.TryParse(c[11], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out sd) ? sd : 0;
                                 if (n.Estimadas == 0) { n.EstimadasSumaDec = 0; n.EstimadasPeorDec = 0; }
                             }
+                            if (c.Length >= 14) n.DesdeTel = Math.Max(0, Num(c[13], 0));   // (la 55, TF)
                             noches.Add(n);
                         }
                 }
@@ -534,6 +535,7 @@ namespace Rocola
         }
         internal static void Sono(DateTime t) { Carga(); lock (cj) { Noche n = Hoy(t, true); if (n == null) return; n.Sonaron++; n.Horas[t.Hour]++; sucio = true; } }
         internal static void Moneda(int monedas) { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.Monedas += Math.Max(1, monedas); sucio = true; } }
+        internal static void DesdeTelefono() { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.DesdeTel++; sucio = true; } }   // (la 55, TF) una puesta desde el telefono (credito creado y gastado al instante): no es una moneda
         internal static void Devuelta() { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.Devueltas++; sucio = true; } }
         internal static void Cortes(int k)
         {
@@ -642,6 +644,7 @@ namespace Rocola
                 {
                     sb.Append("N|").Append(n.Dia).Append('|').Append(n.Sonaron).Append('|').Append(n.Monedas).Append('|').Append(n.Devueltas).Append('|').Append(n.Cortes).Append('|').Append(string.Join(",", n.Horas));
                     foreach (long v in new long[] { n.PausaMs, n.MemoriaMb, n.Faltan, n.Estimadas, n.EstimadasSumaDec, n.EstimadasPeorDec }) sb.Append('|').Append(v.ToString(CultureInfo.InvariantCulture));
+                    if (n.DesdeTel > 0) sb.Append('|').Append(n.DesdeTel.ToString(CultureInfo.InvariantCulture));   // (la 55, TF) solo si hubo; sin ellas el archivo sale como antes
                     sb.Append('\n');
                 }
                 texto = sb.ToString(); sucio = false; guardadoMs = Environment.TickCount64;
@@ -689,6 +692,7 @@ namespace Rocola
                 s.Append(i < l.Count - 1 ? "," : "").Append("{\"dia\":").Append(RocolaOsTelefonoServidor.Q(n.Dia)).Append(",\"sonaron\":").Append(n.Sonaron).Append(",\"monedas\":").Append(n.Monedas)
                     .Append(",\"devueltas\":").Append(n.Devueltas).Append(",\"cortes\":").Append(n.Cortes).Append(",\"pico\":").Append(n.Horas[pico] > 0 ? pico : -1).Append(",\"horas\":[").Append(string.Join(",", n.Horas)).Append(']');
                 if (su != null) s.Append(",\"spotify\":{\"pedidas\":").Append(su[0]).Append(",\"enteras\":").Append(su[1]).Append(",\"devueltas\":").Append(su[2]).Append('}');
+                if (n.DesdeTel > 0) s.Append(",\"desdeTelefono\":").Append(n.DesdeTel);   // (la 55, TF)
                 SaludJson(s, n);
                 s.Append('}');
             }
