@@ -180,7 +180,7 @@ namespace Rocola
             RocolaOsPublicaNoche(nocheLin);
             ISampleProvider x = RocolaOsA441Pon(s0, r, false);
             x = r.Anota(new RocolaOsPiezaEntrada(x, null, false));
-            if (r.ZumbidoHz > 0) x = new QuitaZumbido(x, r.ZumbidoHz, true);
+            if (r.ZumbidoHz > 0) x = RocolaOsZumbidoPon(x, r.ZumbidoHz);
             x = r.Anota(new RocolaOsArreglosFijos(x, r));
             x = RocolaOsArreglosNuevos(r, x);
             ISampleProvider b = RocolaOsCadenaB.Arma(r, x);

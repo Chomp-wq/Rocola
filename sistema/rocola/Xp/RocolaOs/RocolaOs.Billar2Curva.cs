@@ -47,6 +47,9 @@ namespace Rocola
         // (D, 4-12-2026) LA CORRECCION DE LAS BOCINAS CON EL CELULAR (RocolaOs.BocinasCelular*.cs): 41 puntos de 1/6 de octava, de 100 Hz a 10 kHz, en dB, o
         // null. Sustituye a Afinacion (nunca las dos: quien arma pone Afinacion en null cuando esta va). Con null, todo igual que antes, bit a bit.
         internal double[] Celular;
+        // (55, TEA) LA TECNICA 3, PASAR A MONO SIN CANCELACIONES (RocolaOs.TecnicasMono.cs): el mono por bandas que repone lo que L + R anula. Cambia lo que sale
+        // de la B, asi que entra en la huella (con false, la huella y la cadena son las de siempre).
+        internal bool MonoBandas;
         internal bool BajoVirtual;               // el bajo virtual por bandas (aqui apagado: lo enciende quien arma; en rocola_os.txt va ENCENDIDO de fabrica)
         internal int BajoModo = RocolaOsBillar2Bajo.ModoImpares;   // sus armonicos: «impares» (2.o, 3.o, 4.o, 6.o: la nota justa; de fabrica) o «pares»
         internal double BajoVirtualDb = RocolaOsBillar2Bajo.MezclaDeFabricaDb;   // su mezcla (de -14 a -6 dB, -10 de fabrica)
@@ -60,6 +63,7 @@ namespace Rocola
             n(ConPasoAlto ? PasoAltoHz : 0); if (Orden != 4) sb.Append(";o").Append(Orden);
             if (ConCurva) { n(Inclinacion); n(ClaridadMenos); n(ClaridadMas); if (Afinacion != null) foreach (double a in Afinacion) n(a); else sb.Append(";-"); if (Celular != null) sb.Append(";cel").Append(RocolaOsBocinasCurva.Huella(Celular)); /* (D) */ }
             else sb.Append(";plana");
+            if (MonoBandas) sb.Append(";mb1");   // (55, TEA)
             if (BajoVirtual) { sb.Append(";bv2;").Append(RocolaOsBillar2Bajo.NombreModo(BajoModo)); n(BajoVirtualDb); }   // (bv2: por bandas, 28-11-2026; el «bv» de antes, |x| de todo junto, ya no vale)
             return sb.ToString();
         }
@@ -177,6 +181,7 @@ namespace Rocola
         internal readonly double[] NocheRel;   // (55, NA) solo con la cuna: lo que la cuna le hace a cada banda de la FFT (relativo, 0..1): el bajo virtual de noche pasa por el
         internal readonly double[] TapsDia, TapsNoche;   // sus coeficientes h[0..K] (simetricos: h[-n] = h[n]), para el empalme
         internal readonly RocolaOsBillar2Bajo.Banco Bajo;   // el bajo virtual por bandas (sus bandas en la FFT de N, la tasa baja, los filtros de despues; null sin el)
+        internal readonly bool MonoBandas;     // (55, TEA) la tecnica 3 va en este diseno
         internal readonly double MezclaBajo;   // lo que se suma del bajo virtual (el 2.o armonico frente a la nota)
         internal readonly string Huella, Clave;   // la de la medida (sin la noche) y la del diseno (con ella)
         internal readonly double MsDiseno;     // lo que tardo hacerlo
@@ -184,7 +189,7 @@ namespace Rocola
         private RocolaOsBillar2Diseno(int tasa, RocolaOsBillar2Params p)
         {
             System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
-            Tasa = tasa;
+            Tasa = tasa; MonoBandas = p.MonoBandas;
             Huella = p.Huella(); Clave = p.Clave();
             double fc = p.ConPasoAlto ? p.PasoAltoHz : RocolaOsBillar2Curva.PasoAltoMin;   // (sin paso alto, el largo de uno de 50 Hz: la curva tambien tiene graves)
             K = Math.Max(64, (int)Math.Ceiling(RocolaOsBillar2Curva.PeriodosK * tasa / fc));

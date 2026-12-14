@@ -155,6 +155,10 @@ namespace Rocola
                 return sb.ToString();
             }
             public void Refresca() { if (RefrescaFn != null) RefrescaFn(); }
+            // (la 55, TEA) LA DESCRIPCION AL PASAR EL RATON: una fila que trae `ayuda` (el texto largo de lo que hace un mando) la muestra en el pie de la
+            // ventana mientras el raton esta encima o el mando tiene el foco; null la quita. Sirve para cualquier fila de interruptor.
+            internal Action<string> AyudaFn;
+            public void Ayuda(string texto) { if (AyudaFn != null) AyudaFn(texto); }
         }
 
         // ================================================================== DEJAR TODO COMO DE FABRICA (lo usara el boton de Equipo)

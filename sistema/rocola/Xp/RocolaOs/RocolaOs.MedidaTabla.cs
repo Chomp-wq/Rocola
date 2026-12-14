@@ -615,6 +615,9 @@ namespace Rocola
                 if (arreglos != null) { r.CanalMudo = arreglos.CanalMudo; r.Invertido = arreglos.Invertido; r.ContinuaL = arreglos.ContinuaL; r.ContinuaR = arreglos.ContinuaR; }
                 ISampleProvider a441 = RocolaOsA441Pon(s, r, false);   // (P6, 28-11-2026: se mide a 44,1 kHz, como suena)
                 RocolaOsPiezaEntrada ent = new RocolaOsPiezaEntrada(a441, null, crudo);
+                // (55, TEA) la tecnica 25: el tono de la cancion, de paso, si aun no esta en su tabla
+                long tl = 0, tc = 0, te = 0; RocolaOsTonoAcum tono = null;
+                if (RocolaOsTecnicas.TonoNuevo && RocolaOsMedidaTabla.Sello(ruta, out tl, out tc, out te) && !RocolaOsTonoTabla.Tiene(ruta)) { tono = new RocolaOsTonoAcum(r.Tasa); ent.Tono = tono; }
                 ISampleProvider x = RocolaOsNucleo(r, ent, zumbidoHz);
                 RocolaOsMedidor med = new RocolaOsMedidor(r.Tasa);
                 float[] b = new float[RocolaOsMideBloque];
@@ -628,6 +631,7 @@ namespace Rocola
                 med.Cierra(m);
                 m.Tasa = r.Tasa;
                 if (crudo && ent.Crudo != null) { ent.Crudo.Arreglos(m); ent.Crudo.Silencios(m); }
+                if (tono != null) RocolaOsTonoTabla.Guarda(ruta, tl, tc, te, tono);   // (55, TEA)
                 if (fc != null) forma = fc.Forma();
                 return m;
             }
@@ -636,7 +640,7 @@ namespace Rocola
         // LA CADENA SIN LA GANANCIA NI EL EQ DEL DUENO: lo que se mide (la misma de RocolaOsArmaNueva hasta antes del EQ del dueno, sin lo opcional)
         internal static ISampleProvider RocolaOsNucleo(RocolaOsReceta r, ISampleProvider x, int zumbidoHz)
         {
-            if (zumbidoHz > 0) x = new QuitaZumbido(x, zumbidoHz, true);
+            if (zumbidoHz > 0) x = RocolaOsZumbidoPon(x, zumbidoHz);   // (55, TEA) las muescas de siempre o las de la tecnica 23
             x = r.Anota(new RocolaOsArreglosFijos(x, r));
             x = RocolaOsArreglosNuevos(r, x);   // (los de la ficha: des-enfasis, mono, paso alto de 20 Hz)
             if (r.Cadena == 'A') return r.Anota(new RocolaOsGravesCentro(x, RocolaOsCadenasNuevas.GravesCentroHz));
@@ -698,12 +702,15 @@ namespace Rocola
             string huella0 = cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "-";   // (30-11-2026, revision) la de AL EMPEZAR, con la que se armo la B
             RocolaOsPiezaEntrada ent = arm.Entrada;
             if (ent != null && ent.Crudo == null) ent.Crudo = new RocolaOsCrudo(r.Tasa);
+            RocolaOsTonoAcum tonoVivo = null;   // (55, TEA) la tecnica 25: el tono de la que suena entera, si aun no esta en su tabla
+            if (ent != null && !spotify && RocolaOsTecnicas.TonoNuevo && !RocolaOsTonoTabla.Tiene(ruta)) { tonoVivo = new RocolaOsTonoAcum(r.Tasa); ent.Tono = tonoVivo; }
             arm.Vivo.AlAcabar = delegate (RocolaOsMedidorVivo v)
             {
                 // (hilo del sonido: se cierra aqui, que es poco, y se encola para escribir)
                 double dura = 0; try { dura = fuente.TotalTime.TotalSeconds; } catch { }
                 double sonado = v.Medidor.Cuadros / (double)Math.Max(1, v.Medidor.Tasa);
                 if (sonado < 30.0 || (dura > 0 && sonado < 0.97 * dura)) return;
+                if (tonoVivo != null) { RocolaOsTonoAcum tv = tonoVivo; RocolaOs.Hilo("tono-guarda", delegate { RocolaOsTonoTabla.Guarda(ruta, largo, creada, escrita, tv); }); }   // (55, TEA)
                 if (cadena == 'B' && RocolaOsCadenaB.HuellaAhora != huella0) return;   // cambio un ajuste del billar mientras sonaba: no se guarda
                 RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
                 v.Medidor.Cierra(m);

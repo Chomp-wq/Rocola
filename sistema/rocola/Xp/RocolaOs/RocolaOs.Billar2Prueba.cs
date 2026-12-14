@@ -1048,7 +1048,7 @@ namespace Rocola
         private struct Timespec { public long Seg; public long Nseg; }
         [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "clock_gettime")]
         private static extern int ClockGettime(int reloj, out Timespec t);
-        private static double CpuMs() { Timespec t; if (ClockGettime(3, out t) == 0) return t.Seg * 1000.0 + t.Nseg / 1e6; return Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; }
+        internal static double CpuMs() { Timespec t; if (ClockGettime(3, out t) == 0) return t.Seg * 1000.0 + t.Nseg / 1e6; return Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; }
         private static void Cpu()
         {
             int seg = 30, n = seg * Tasa;

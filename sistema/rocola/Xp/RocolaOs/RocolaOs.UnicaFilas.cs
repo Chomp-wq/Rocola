@@ -75,7 +75,7 @@ namespace Rocola
         // ================================================================== el interruptor
         internal sealed class UnicaFilaInterruptor : UnicaMando
         {
-            public string Desc; public Func<string> Motivo;
+            public string Desc, Ayuda; public Func<string> Motivo;   // (la 55, TEA) Ayuda: la descripcion larga, al pasar el raton (el pie de la ventana) o, en el telefono, bajo el interruptor
             private UnicaInterruptorPieza sw;
             private bool poniendo; private string motivoVisto; private int ancho;
             internal override void Crea(UnicaCtx u, Grupo padre, Color ac)
@@ -83,6 +83,7 @@ namespace Rocola
                 U = u; Acento = ac;
                 sw = new UnicaInterruptorPieza(u.FNom, u.FDes); sw.Acento = ac; sw.Name = "Unica:" + Nombre;
                 sw.CheckedChanged += delegate { if (poniendo) return; Establece(sw.Checked ? 1 : 0); Refresca(); };
+                if (!string.IsNullOrEmpty(Ayuda)) { sw.Ayuda = Ayuda; sw.AlAyuda = delegate (string t) { u.Ayuda(t); }; }
                 padre.Controls.Add(sw);
                 motivoVisto = null; Lee();
             }
@@ -482,11 +483,11 @@ namespace Rocola
         internal static class UnicaFilas
         {
             public static UnicaFila Interruptor(string nombre, string descripcion, Func<bool> lee, Action<bool> pon, bool? fabrica = null, string clave = null, string claveConfig = null,
-                Func<string> motivo = null, bool nuevo = false, bool noDeFabrica = false)
+                Func<string> motivo = null, bool nuevo = false, bool noDeFabrica = false, string ayuda = null)
             {
                 return new UnicaFilaInterruptor
                 {
-                    Nombre = nombre, Desc = descripcion, Clave = clave, ClaveConfig = claveConfig, Motivo = motivo, Nuevo = nuevo, NoDeFabrica = noDeFabrica,
+                    Nombre = nombre, Desc = descripcion, Ayuda = ayuda, Clave = clave, ClaveConfig = claveConfig, Motivo = motivo, Nuevo = nuevo, NoDeFabrica = noDeFabrica,
                     Fabrica = fabrica.HasValue ? (int?)(fabrica.Value ? 1 : 0) : null, LeeFn = () => lee() ? 1 : 0, PonFn = v => pon(v != 0),
                 };
             }

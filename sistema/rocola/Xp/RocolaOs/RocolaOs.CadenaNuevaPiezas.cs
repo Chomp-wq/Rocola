@@ -34,6 +34,7 @@ namespace Rocola
             private readonly long publicacion;
             private readonly int tasa;
             internal RocolaOsCrudo Crudo;   // null: no se mide (ya esta medida)
+            internal RocolaOsTonoAcum Tono;   // (55, TEA) la tecnica 25: el tono de la cancion mientras se mide (null: nada)
             internal RocolaOsPiezaEntrada(ISampleProvider s, Form1 o, bool midiendo)
             {
                 src = s; owner = o; tasa = s.WaveFormat.SampleRate;
@@ -49,6 +50,7 @@ namespace Rocola
                 // la red de seguridad de XP (LevelTap): un archivo roto que da NaN o 1e30 no pasa (a cero)
                 for (int i = offset; i < offset + n; i++) { float x = buffer[i]; if (!(x >= -8f && x <= 8f)) buffer[i] = 0f; }
                 RocolaOsCrudo c = Crudo; if (c != null) c.Procesa(buffer, offset, n);
+                RocolaOsTonoAcum ta = Tono; if (ta != null) ta.Procesa(buffer, offset, n);   // (55, TEA)
                 Form1 o = owner;
                 if (o != null)
                     lock (o.audioDatosLock)

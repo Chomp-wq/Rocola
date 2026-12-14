@@ -136,7 +136,7 @@ namespace Rocola
                 fMarca = Rocola.Nativo.Letra.EnPuntos(ff, 14.5f, true);
                 Dlg = new Hoja(MarcoXp.Dialogo);
                 Ctx = new UnicaCtx { F = f, Dlg = Dlg, FTit = fTit, FSub = fSub, FNom = fNom, FVal = fVal, FDes = fDes, FBot = fBot };
-                Ctx.AbreFn = Abre; Ctx.ReconstruyeFn = delegate { Pagina(); }; Ctx.RefrescaFn = delegate { Latido(true); }; Ctx.VuelveFn = Vuelve;
+                Ctx.AbreFn = Abre; Ctx.ReconstruyeFn = delegate { Pagina(); }; Ctx.RefrescaFn = delegate { Latido(true); }; Ctx.VuelveFn = Vuelve; Ctx.AyudaFn = PonAyuda;
                 Secs = UnicaTodas();
                 Dlg.Text = "Rocola · Ajustes";
                 Dlg.ClientSize = new Size(960, 732);   // como las de hoy: con su barra de titulo cabe en 1024x768
@@ -158,6 +158,15 @@ namespace Rocola
                 Luces();
             }
 
+            // (la 55, TEA) el pie dice la descripcion del mando sobre el que esta el raton (hasta dos renglones) y, sin ella, lo de siempre
+            private const string PieNormal = "Todo se guarda solo al tocarlo. Esc vuelve un paso; desde una sección, cierra.";
+            private void PonAyuda(string t)
+            {
+                if (lPie == null) return;
+                if (string.IsNullOrEmpty(t)) { lPie.SetBounds(20, AltoCuerpo + 18, 700, 18); lPie.ForeColor = Ctx.CTenue; lPie.Text = PieNormal; }
+                else { lPie.SetBounds(20, AltoCuerpo + 8, 700, 36); lPie.ForeColor = Ctx.CTexto; lPie.Text = t; }
+            }
+
             // ---------------------------------------------------------------- el marco fijo
             private void ArmaMarco()
             {
@@ -165,7 +174,7 @@ namespace Rocola
                 Grupo rayaV = new Grupo(); rayaV.SetBounds(AnchoRail, 0, 1, AltoCuerpo); rayaV.BackColor = Color.FromArgb(30, 38, 72);
                 Grupo rayaH = new Grupo(); rayaH.SetBounds(0, AltoCuerpo, 960, 1); rayaH.BackColor = Color.FromArgb(30, 38, 72);
                 lPie = new Rotulo(); lPie.SetBounds(20, AltoCuerpo + 18, 700, 18); lPie.BackColor = Color.Transparent; lPie.ForeColor = Ctx.CTenue; lPie.Font = fDes;
-                lPie.Text = "Todo se guarda solo al tocarlo. Esc vuelve un paso; desde una sección, cierra.";
+                lPie.Text = PieNormal;
                 bOk = new BotonPlano(); bOk.SetBounds(960 - 16 - 140, AltoCuerpo + 8, 140, 36); bOk.Font = fBot; bOk.Text = "Listo"; bOk.Name = "UnicaListo";
                 bOk.Relleno = Color.FromArgb(30, 96, 70); bOk.Borde = Color.FromArgb(72, 182, 132);
                 bOk.Click += delegate { Dlg.Close(); };

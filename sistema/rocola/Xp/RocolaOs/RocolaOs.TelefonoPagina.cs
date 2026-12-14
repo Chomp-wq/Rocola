@@ -71,7 +71,7 @@ main{max-width:520px;margin:0 auto}
 h1{font-size:20px;margin:6px 0 2px}h2{font-size:18px;margin:4px 0 8px}
 .barra{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mu);margin:2px 2px 8px}
 .t{background:var(--t1);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin:10px 0}
-.pq{font-size:13px;color:var(--mu)}.mu{color:var(--mu)}
+.pq{font-size:13px;color:var(--mu)}.pq.ay{margin-top:3px;font-size:12px;opacity:.85}.mu{color:var(--mu)}
 .ah{display:flex;gap:12px;align-items:center}.disco{width:52px;height:52px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--am) 0 22%,#15131f 23% 100%);border:2px solid var(--bd)}
 .chip{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 9px;background:var(--t2);color:var(--mu);border:1px solid var(--bd)}
 .chip.c{background:#3a2a07;color:var(--am);border-color:#7a5a1a}
@@ -321,7 +321,7 @@ function luzC(n){return n==1?' bien':n==3?' mal':n==2?' am':''}
 function hFila(t,f,x){
  var id=t+'-'+f,k=x.k;
  if(k=='x')return '';
- if(k=='i')return '<div class="fr'+(x.g?' g':'')+'"><div class="sw"><div><b>'+esc(x.n)+(x.nuevo?' <span class="chip c">NUEVO</span>':'')+'</b>'+(x.d?'<div class="pq">'+esc(x.d)+'</div>':'')+'</div><button class="int'+(x.v?' on':'')+'" type="button" data-a="int" data-t="'+t+'" data-f="'+f+'" data-n="'+esc(x.n)+'" aria-label="'+esc(x.n)+'"'+(x.g?' disabled':'')+'></button></div>'+(x.g?'<div class="mot">'+esc(x.g)+'</div>':'')+'</div>';
+ if(k=='i')return '<div class="fr'+(x.g?' g':'')+'"><div class="sw"><div><b>'+esc(x.n)+(x.nuevo?' <span class="chip c">NUEVO</span>':'')+'</b>'+(x.d?'<div class="pq">'+esc(x.d)+'</div>':'')+(x.a?'<div class="pq ay">'+esc(x.a)+'</div>':'')+'</div><button class="int'+(x.v?' on':'')+'" type="button" data-a="int" data-t="'+t+'" data-f="'+f+'" data-n="'+esc(x.n)+'" aria-label="'+esc(x.n)+'"'+(x.g?' disabled':'')+'></button></div>'+(x.g?'<div class="mot">'+esc(x.g)+'</div>':'')+'</div>';
  if(k=='d'){A.tx[id]={tx:x.tx,min:x.min,paso:x.paso};
   return '<div class="fr'+(x.g?' g':'')+'"><div class="fila"><span><b>'+esc(x.n)+'</b></span><span class="mu" id="v'+id+'">'+esc(x.tv)+'</span></div>'+
   '<input type="range" min="'+x.min+'" max="'+x.max+'" step="'+x.paso+'" value="'+x.v+'" data-a="des" data-t="'+t+'" data-f="'+f+'" data-n="'+esc(x.n)+'"'+(x.g?' disabled':'')+'>'+(x.d?'<div class="pq">'+esc(x.d)+'</div>':'')+(x.g?'<div class="mot">'+esc(x.g)+'</div>':'')+'</div>'}

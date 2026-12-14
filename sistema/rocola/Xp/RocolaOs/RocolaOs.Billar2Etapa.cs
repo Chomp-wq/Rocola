@@ -60,6 +60,11 @@ namespace Rocola
         private readonly double[] fin;               // los ultimos K cuadros (en mono) al acabar: para la siguiente del mismo disco
         private volatile RocolaOsBillar2Tramo anterior, siguiente;
         private bool union; private int unionN; private double eD, eB;
+        // (55, TEA) LA TECNICA 3, PASAR A MONO SIN CANCELACIONES (RocolaOs.TecnicasMono.cs): null sin ella (la etapa hace exactamente lo de siempre). Con ella, la ventana del
+        // LADO (L - R)/2, su FFT y las ganancias por banda que reponen lo que L + R anula; solo se usan para el espectro del mono
+        private readonly RocolaOsMonoBandas monoBandas;
+        private readonly double[] ws, sre, sim;
+        internal double MonoBandasMaxDb { get { return monoBandas != null ? monoBandas.MaxDb : 0.0; } }   // (la prueba)
         private readonly double[] eBr, eBi;          // el empalme de cada banda del bajo virtual (lo que le falto a la ultima de la anterior)
         // (D, 4-12-2026) «ESCUCHAR CON O SIN LA CORRECCION» (RocolaOs.BocinasCelularEscucha.cs): el dueno compara en vivo, con lo que suena, la curva con y
         // sin la correccion del celular. Mientras nadie compara, RocolaOsBocinasEscucha.Objetivo es null y este tramo no hace NADA de esto (los mismos
@@ -107,6 +112,7 @@ namespace Rocola
             yd = new double[N];
             if (d.Noche != null) yn = new double[N];
             if (d.Bajo != null) { bajo = new RocolaOsBillar2Bajo.Estado(d.Bajo); eBr = new double[d.Bajo.Bandas]; eBi = new double[d.Bajo.Bandas]; }
+            if (d.MonoBandas && canales == 2) { monoBandas = new RocolaOsMonoBandas(tasa, N); ws = new double[N]; sre = new double[N / 2 + 1]; sim = new double[N / 2 + 1]; }   // (55, TEA)
             lee = new float[(B + K) * canales];
             cola = new float[B * canales];
             fin = new double[K];
@@ -134,6 +140,7 @@ namespace Rocola
                 Exacto = true;
             }
             else union = true;
+            if (monoBandas != null && a.monoBandas != null) monoBandas.Hereda(a.monoBandas);   // (55, TEA) la ganancia de cada banda sigue la de la pista anterior
             if (bajo != null && a.bajo != null) bajo.HeredaDe(a.bajo, a.leidos);   // (su estado, lo ultimo entregado y la rejilla: la misma, corrida por el largo de la anterior)
             mAntes = a.mFin >= 0 ? a.mFin : -1.0;
             cebadoPorPasar = Math.Max(0, Cebado) * canales;
@@ -201,6 +208,15 @@ namespace Rocola
                     double v = 0.5 * l[j] + s * l[j + 1];
                     w[desde + f] = double.IsFinite(v) ? v : 0.0;
                 }
+                if (ws != null)
+                {   // (55, TEA) el lado de la misma ventana, (L - R)/2 con el mismo signo del canal (s = -0,5 si un canal viene al reves)
+                    for (int f = 0, j = 0; f < got; f++, j += 2)
+                    {
+                        double v = 0.5 * l[j] - s * l[j + 1];
+                        ws[desde + f] = double.IsFinite(v) ? v : 0.0;
+                    }
+                    for (int f = desde + got; f < N; f++) ws[f] = 0.0;
+                }
             }
             else for (int f = 0; f < got; f++) { double v = l[f]; w[desde + f] = double.IsFinite(v) ? v : 0.0; }
             for (int f = desde + got; f < N; f++) w[f] = 0.0;
@@ -223,6 +239,11 @@ namespace Rocola
             if (salen <= 0) return false;
 
             fft.Adelante(w, 0, re, im);
+            if (monoBandas != null)
+            {   // (55, TEA) la tecnica 3: lo que L + R anula, repuesto por bandas en el espectro del mono (antes del paso alto, la curva y el bajo virtual)
+                fft.Adelante(ws, 0, sre, sim);
+                if (monoBandas.Calcula(re, im, sre, sim)) monoBandas.Aplica(re, im);
+            }
             // la mezcla de noche de este bloque (de la del anterior a la de ahora, en linea recta)
             double m1 = 0.0, m0 = 0.0;
             if (mezclaNoche != null)
@@ -324,6 +345,7 @@ namespace Rocola
             if (hacia != null && fadeA >= 1.0) { dAct = dHacia; dHacia = null; fadeA = 0.0; }   // (D) llego: el nuevo sigue
             // la ventana avanza un bloque: sus ultimos 2K cuadros pasan al principio
             Array.Copy(w, B, w, 0, 2 * K);
+            if (ws != null) Array.Copy(ws, B, ws, 0, 2 * K);   // (55, TEA)
             emitidos += salen; colaI = 0; colaN = salen * canales;
             Bloques++;
             return true;
