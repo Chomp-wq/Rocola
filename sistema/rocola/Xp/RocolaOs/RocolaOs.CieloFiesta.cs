@@ -124,7 +124,7 @@ namespace Rocola
             RocolaOsCieloEscena e = RocolaOsCielo.Escena;
             float lib = e.Modo == 4 ? 1f : (e.Modo == 1 ? Math.Max(0f, Math.Min(1f, e.Reposo)) : 0f);
             AuroraLib = lib > 0.5f ? 1f : 0f;   // (el escaparate y el reposo, o la pared: la aurora se rehace al cambiar de uno al otro)
-            if (AuroraActiva(f)) { uint[] c = Colores(f); unchecked { k = 17 + (int)AuroraLib * 7919 + (int)(pesoAurora * 24f) * 104729; for (int i = 0; i < c.Length; i++) k = k * 31 + (int)c[i]; } }
+            if (AuroraActiva(f)) { uint[] c = Colores(f); unchecked { k = 17 + (int)AuroraLib * 7919 + (int)(pesoAurora * 24f) * 104729; for (int i = 0; i < c.Length; i++) k = k * 31 + (int)c[i]; if (f.FiestaComoNoche) k = k * 31 + 1301; } }   // (la 55, DD: al cambiar fiesta_dia la aurora se rehace; con 0, la misma cuenta de antes)
             if (k != claveAurora) { claveAurora = k; unchecked { RocolaOsCieloDia.FirmaAuroraExtra += 4099; } }
         }
 
@@ -240,13 +240,13 @@ namespace Rocola
             int r = (int)(((deXp >> 16) & 255) + (((int)((fiesta >> 16) & 255) - (int)((deXp >> 16) & 255)) * w) + 0.5f), g = (int)(((deXp >> 8) & 255) + (((int)((fiesta >> 8) & 255) - (int)((deXp >> 8) & 255)) * w) + 0.5f), b = (int)((deXp & 255) + (((int)(fiesta & 255) - (int)(deXp & 255)) * w) + 0.5f);
             return ((uint)r << 16) | ((uint)g << 8) | (uint)b;
         }
-        private static uint RocolaOsFiestaConLuz(float r, float g, float b, uint deXp)
+        internal static uint RocolaOsFiestaConLuz(float r, float g, float b, uint deXp)   // (internal: la prueba --prueba-fiesta-dia)
         {
             // 27-11-2026 («que se note mas»): en dia de fiesta la aurora lleva mas luz que la de XP (la de XP siempre sigue a la musica: lo que XP le da
             // se multiplica y se le suma un piso), mas en el escaparate y el reposo que en la pared, donde queda detras de los titulos de la ultima fila
             float m = Math.Max((deXp >> 16) & 255, Math.Max((deXp >> 8) & 255, deXp & 255)) / 255f;
             float lib = RocolaOsCieloFiestas.AuroraLib;
-            float nc = RocolaOsCielo.NocheCuadro;
+            float nc = RocolaOsFiestaDia.Noche(RocolaOsCielo.Foto, RocolaOsCielo.NocheCuadro);   // (la 55, DD) con fiesta_dia=1, de dia como de noche
             // (de dia, con el cielo claro de la hora, mas luz en la aurora no se lee: pasa de 0,17; entonces va a un 60 % de la de XP)
             m = Math.Min(1f, (0.08f + 0.06f * lib + m * (1.3f + 0.4f * lib)) * nc + m * 0.6f * (1f - nc));
             return ((uint)(int)(r * m + 0.5f) << 16) | ((uint)(int)(g * m + 0.5f) << 8) | (uint)(int)(b * m + 0.5f);

@@ -55,6 +55,7 @@ namespace Rocola
         // LAS IDEAS, ya miradas (su funcion encendida y su clave): lo que lee cada grupo para saber si pinta
         internal bool DN1, DN2, DN3B, DN4, DN5, DN6, FI1, FI2, FI3, FI4, FI5, FI6, CL1, CL2, CL3, CL4, CL5, VI1, VI2, VI3, VI4, VI5, VI6;
         internal bool Nebulosas = true;       // false: con el cielo vivo, las nebulosas de XP no se dibujan (clave nebulosas=0; gancho g320)
+        internal bool FiestaComoNoche;        // (la 55, DD) fiesta_dia=1: lo de las fiestas en la zona de la aurora y del horizonte va de dia como de noche (RocolaOs.FiestaDia.cs)
         internal bool Cielo, Fiestas, ClimaVa, Vidrio;   // las cuatro funciones
     }
 
@@ -161,6 +162,7 @@ namespace Rocola
                     RocolaOsClave.SiNo("fuegos", true, true, "FI4: fuegos artificiales en el Grito y en Ano Nuevo"),
                     RocolaOsClave.SiNo("escaparate_fiesta", true, true, "FI5: papel picado, lo que flota de cada fiesta y el mensaje de la fecha (escaparate y reposo; la pared, mas tenue)"),
                     RocolaOsClave.SiNo("fechas_propias", true, true, "FI6: tus fechas (cumpleanos y aniversarios de rocola_fechas.txt)"),
+                    RocolaOsClave.SiNo(RocolaOsFiestaDia.Clave, true, true, RocolaOsFiestaDia.Que),
                 },
                 Arranca = f => Arranca(f),
                 Latido = f => Late(f),
@@ -337,6 +339,7 @@ namespace Rocola
             f.FI1 = f.Fiestas && RocolaOs.AjusteSiNo("aurora_fiesta"); f.FI2 = f.Fiestas && RocolaOs.AjusteSiNo("horizonte_fiesta");
             f.FI3 = f.Fiestas && RocolaOs.AjusteSiNo("fugaz_fiesta"); f.FI4 = f.Fiestas && RocolaOs.AjusteSiNo("fuegos");
             f.FI5 = f.Fiestas && RocolaOs.AjusteSiNo("escaparate_fiesta"); f.FI6 = f.Fiestas && RocolaOs.AjusteSiNo("fechas_propias");
+            f.FiestaComoNoche = f.Fiestas && RocolaOsFiestaDia.Pide();   // (la 55, DD) los adornos de dia como de noche
             f.CL1 = f.ClimaVa; f.CL2 = f.ClimaVa && RocolaOs.AjusteSiNo("lluvia"); f.CL3 = f.ClimaVa && RocolaOs.AjusteSiNo("tormenta");
             f.CL4 = f.ClimaVa && RocolaOs.AjusteSiNo("neblina"); f.CL5 = f.ClimaVa && RocolaOs.AjusteSiNo("clima_escaparate");
             f.VI1 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_ficha"); f.VI2 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_franja"); f.VI3 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_pastillas");

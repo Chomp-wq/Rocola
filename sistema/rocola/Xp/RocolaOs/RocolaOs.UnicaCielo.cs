@@ -3,7 +3,8 @@
 // (RocolaOs.VentanaImagen*.cs, RocolaOs.AuroraVibraHoja.cs) o de Ctrl+F3 (Fondo, Colores, Detalles: Rendimiento.cs): la misma clave o variable y los mismos efectos.
 //   DIA Y NOCHE          cielo (funcion), sol, la luna (tres estados: luna_camino + luna_del_cielo= de XP), luna_real, nubes; lunas_especiales y luna_sangre_rojo
 //                        (NUEVOS en la ventana: hasta hoy sin mando); la ciudad del bar (ciudad_bar, bar_lat, bar_lon) y su hoja interior con las 41 ciudades.
-//   AURORA Y NEBULOSAS   aurora_vibra (funcion), reflejo_aurora=; nebulosas_musica, nebulosas_reaccion, nebulosas_fuerza; la estrella (luna=, estrella_3d=, luna_activa=).
+//   AURORA Y NEBULOSAS   aurora_vibra (funcion), reflejo_aurora=; nebulosas_musica, nebulosas_reaccion, nebulosas_fuerza; la estrella (luna=, estrella_3d=, luna_activa=);
+//                        «De día»: aurora_dia (la 52) y fiesta_dia (la 55: los adornos de las fiestas junto al horizonte de dia como de noche).
 //   CLIMA Y FIESTAS      clima (funcion), tormenta, clima_escaparate, el clima de ahora; fiestas (funcion), fuegos, fechas_propias, y la lista de rocola_fechas.txt
 //                        (RocolaOs.VentanaImagenFechas.cs: agregar cumpleanos, aniversario o luna de sangre, quitar).
 //   COLORES              fondo_portada=, portada_manda=, cielo_azul=, cielo_negro=, cielo_aire= (con las mismas opciones y valores de hoy).
@@ -203,6 +204,7 @@ namespace Rocola
             Form1 f = this;
             Func<string> sinCielo = UnicaB.Idea("cielo", "Cielo vivo"), sinNeb = UnicaB.Idea(RocolaOsNebulosas.Clave, "Nebulosas que siguen la música");
             Func<string> sinVibra = UnicaB.Idea("aurora_vibra", "La aurora vibra con la música");
+            Func<string> sinFiestas = UnicaB.Idea("fiestas", "Fiestas en el cielo");
             Func<string> sinLaEstrella = () => lunaOn ? null : "Necesita «La estrella en el cielo».";
             return new[]
             {
@@ -229,11 +231,13 @@ namespace Rocola
                         () => { int v = RocolaOs.AjusteEntero(RocolaOsNebulosas.ClaveFuerza); return v < 40 || v > 160 ? 100 : v; },
                         v => RocolaOs.PonAjuste(RocolaOsNebulosas.ClaveFuerza, Math.Max(40, Math.Min(160, v)).ToString(CultureInfo.InvariantCulture)),
                         v => v + " %", fabrica: 100, clave: RocolaOsNebulosas.ClaveFuerza, motivo: UnicaB.Primero(sinCielo, sinNeb))),
-                UnicaTarjeta.Nueva("LA AURORA DE DÍA", unicaCVerde2, 1,
+                UnicaTarjeta.Nueva("DE DÍA", unicaCVerde2, 1,
                     // (la 52, 5-12-2026) la luz de la aurora de dia: cuatro de las cinco (la 2 no sale; la clave la acepta). Sin clave: el valor de fabrica de la clave es 4 y la fila habla de lugares (0 a 3)
                     UnicaFilas.Eleccion("La aurora de día", "Hoy: como antes. Noche: igual que de noche.", new[] { "Hoy", "Triple", "Abajo", "Noche" },
                         () => RocolaOsAuroraDia.LugarDeValor(RocolaOsAuroraDia.NivelClave()), k => RocolaOs.PonAjuste(RocolaOsAuroraDia.Clave, RocolaOsAuroraDia.ValorDeLugar[Math.Max(0, Math.Min(3, k))].ToString(CultureInfo.InvariantCulture)),
-                        fabrica: 3, motivo: UnicaB.Primero(sinCielo, sinVibra))),
+                        fabrica: 3, motivo: UnicaB.Primero(sinCielo, sinVibra)),
+                    // (la 55, DD, 13-12-2026) los adornos de las fiestas junto al horizonte (la fila, sus resplandores y la aurora de la fecha) de dia como de noche (RocolaOs.FiestaDia.cs)
+                    UnicaB.Os("Los adornos de las fiestas de día", "Junto al horizonte: apagado, de día se oscurecen.", RocolaOsFiestaDia.Clave, sinFiestas, nuevo: true)),
             };
         }
 
