@@ -42,8 +42,8 @@ namespace Rocola
             return s != null && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) && v >= min && v <= max ? v : deFabrica;
         }
         internal static bool Encendida { get { return RocolaOs.Encendida(Nombre); } }
-        // LOS DOS NUCLEOS: con 2 procesadores o mas, el medidor va en otro hilo (a nice 19: solo usa lo que la pantalla y el sonido dejan libre) y la
-        // cadena en el que abre la cancion (RocolaOsTuboMedida). ROCOLA_MR_HILOS=1 (las pruebas) lo deja en uno.
+        // LOS DOS NUCLEOS: con 2 procesadores o mas, el medidor va en otro hilo (con la prioridad del que abre la cancion: por debajo de la pantalla y del
+        // sonido) y la cadena en el que abre la cancion (RocolaOsTuboMedida). ROCOLA_MR_HILOS=1 (las pruebas) lo deja en uno.
         internal static readonly bool DosHilos = Environment.ProcessorCount >= 2 && Environment.GetEnvironmentVariable("ROCOLA_MR_HILOS") != "1";
         // (solo las pruebas: las capturas de «Preparando cancion…») lo que se espera de mas al acabar cada medida rapida
         internal static readonly int RetrasoMs = LeeEntero("ROCOLA_MR_RETRASO_MS", 0, 0, 20000);
@@ -147,13 +147,16 @@ namespace Rocola
     }
 
     // EL TUBO DE LA MEDIDA RAPIDA EN DOS HILOS: la cadena (decodificar, convertir, los arreglos y la B: ~78 % del trabajo) la lee el hilo que llama y cada
-    // trozo pasa, tal cual y en su orden, al medidor (~22 %), que corre en otro hilo a nice 19 (de fondo: cede a la pantalla y al sonido; si no le toca
-    // procesador, el tubo se llena y la cadena espera: nunca tarda mas que en un hilo). El medidor recibe LOS MISMOS TROZOS EN EL MISMO ORDEN que en un hilo:
+    // trozo pasa, tal cual y en su orden, al medidor (~22 %), que corre en otro hilo con la MISMA prioridad que el que abre la cancion (BelowNormal: cede a la
+    // pantalla y al sonido, como la medida de la cola de siempre). El medidor recibe LOS MISMOS TROZOS EN EL MISMO ORDEN que en un hilo:
     // lo medido es el mismo, bit a bit (--prueba-medida-rapida hilos). Ocho trozos de RocolaOsMideBloque (sin memoria por trozo: los mismos arreglos).
     internal static class RocolaOsTuboMedida
     {
         internal const int Huecos = 8;
         internal static long Hechos, Fallos;
+        // la prioridad del medidor: la del hilo que abre la cancion (BelowNormal, nice -1: por debajo de la pantalla, -6, y del sonido). A nice 19 (de fondo)
+        // con otra carga en los dos nucleos casi no le tocaba procesador, el tubo se llenaba y la cadena se quedaba esperandolo (medido: 7 s para 0,6 s de trabajo)
+        internal const ThreadPriority PrioridadMedidor = ThreadPriority.BelowNormal;
         // true si se midio todo; false si se cancelo o fallo el medidor (lo que se midio no vale)
         internal static bool Pasa(ISampleProvider x, RocolaOsMedidor med, Func<bool> cancela)
         {
@@ -163,7 +166,7 @@ namespace Rocola
             using (ManualResetEventSlim acabo = new ManualResetEventSlim(false))
             {
                 Exception fallo = null; bool dejar = false;
-                RocolaOs.Hilo(RocolaOsMedidaRapida.Nombre + "-medidor", delegate
+                RocolaOs.Hilo(RocolaOsMedidaRapida.Nombre + "-medidor", PrioridadMedidor, delegate
                 {
                     try
                     {
