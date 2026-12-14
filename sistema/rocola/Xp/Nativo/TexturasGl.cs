@@ -25,21 +25,23 @@ namespace Rocola
 {
     internal static unsafe class TexturasGl
     {
-        private sealed class Info { internal int Ancho, Alto; internal bool Repite; internal long Bytes; }
+        private sealed class Info { internal uint Textura; internal int Ancho, Alto; internal bool Repite; internal long Bytes; }
         private static readonly object candado = new object();
         private static readonly Dictionary<uint, Info> registro = new Dictionary<uint, Info>();
         // (30-11-2026, rendimiento) la ultima textura consultada (Existe y Envoltura se llaman una tras otra por cada cambio de textura de la
         // tarjeta): sin candado ni diccionario si es la misma. Se tira al registrar o borrar cualquiera (con el candado puesto).
-        private sealed class Ultima { internal uint Textura; internal Info Info; }
-        private static volatile Ultima ultima;
+        // (la 55, B12) ya no se pide memoria por cada cambio de textura: en vez de UN objeto nuevo en cada fallo de la «ultima» (con dos o mas texturas
+        // alternando, casi todos los cambios de textura del cuadro lo creaban), 32 huecos hechos una vez, por el numero de la textura; cada Info lleva el suyo.
+        private static readonly Info[] recientes = new Info[32];
         private static Info Busca(uint textura)
         {
-            Ultima u = ultima;
-            if (u != null && u.Textura == textura) return u.Info;
+            Info c = Volatile.Read(ref recientes[textura & 31]);
+            if (c != null && c.Textura == textura) return c;
             Info i;
-            lock (candado) { if (!registro.TryGetValue(textura, out i)) return null; ultima = new Ultima { Textura = textura, Info = i }; }
+            lock (candado) { if (!registro.TryGetValue(textura, out i)) return null; recientes[textura & 31] = i; }
             return i;
         }
+        private static void OlvidaRecientes() { Array.Clear(recientes, 0, recientes.Length); }   // (con el candado puesto)
         private static readonly List<uint> porBorrar = new List<uint>(), fbosPorBorrar = new List<uint>();
         private static int hiloGl = -1;
         private static long bytes;
@@ -74,8 +76,8 @@ namespace Rocola
             GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, (int)GL.LINEAR); GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, (int)GL.LINEAR);
             GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, (int)GL.CLAMP_TO_EDGE); GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, (int)GL.CLAMP_TO_EDGE);
             GL.ActiveTexture(GL.TEXTURE0);
-            Info i = new Info { Ancho = ancho, Alto = alto, Bytes = (long)ancho * alto * 4 };
-            lock (candado) { registro[n] = i; ultima = null; }
+            Info i = new Info { Textura = n, Ancho = ancho, Alto = alto, Bytes = (long)ancho * alto * 4 };
+            lock (candado) { registro[n] = i; OlvidaRecientes(); }
             Interlocked.Add(ref bytes, i.Bytes);
             return n;
         }
@@ -180,7 +182,7 @@ namespace Rocola
         internal static void Borra(uint textura)
         {
             Info i;
-            lock (candado) { if (!registro.TryGetValue(textura, out i)) return; registro.Remove(textura); ultima = null; }
+            lock (candado) { if (!registro.TryGetValue(textura, out i)) return; registro.Remove(textura); OlvidaRecientes(); }
             Interlocked.Add(ref bytes, -i.Bytes);
             if (!EnHiloGl) { lock (candado) porBorrar.Add(textura); return; }
             GL.DeleteTextures(1, &textura);
