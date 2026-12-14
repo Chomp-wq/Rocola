@@ -433,7 +433,17 @@ namespace Rocola
         private long estadoMs; private double msAvance = -1, deriva;           // la deriva: fase en radianes
         private readonly Tarjeta.Vtx[] quad = new Tarjeta.Vtx[6];
         // lo que dice vivo.txt y la prueba
-        internal static string UltimoEstado = "";
+        // (la 55, B12) el texto de diagnostico se arma al pedirlo, de las cifras de la ultima vez (antes se armaba dos veces por segundo: unos 15 textos nuevos cada vez)
+        private static string estadoFijo = ""; private static bool estadoCifras; private static float ueW, ueFz, ueGolpe, ueNoche, uePico, uePicoMax, ueFactor, ueCielo, ueTopeLuma;
+        internal static string UltimoEstado
+        {
+            get
+            {
+                if (!estadoCifras) return estadoFijo;
+                return "w=" + ueW.ToString("0.00", CultureInfo.InvariantCulture) + " fz=" + ueFz.ToString("0.00", CultureInfo.InvariantCulture)
+                    + " golpe=" + ueGolpe.ToString("0.00", CultureInfo.InvariantCulture) + " noche=" + ueNoche.ToString("0.00", CultureInfo.InvariantCulture) + " pico=" + uePico.ToString("0.00", CultureInfo.InvariantCulture) + " (mayor " + uePicoMax.ToString("0.00", CultureInfo.InvariantCulture) + ") factor=" + ueFactor.ToString("0.00", CultureInfo.InvariantCulture) + " (cielo " + ueCielo.ToString("0.00", CultureInfo.InvariantCulture) + ", deja sumar " + ueTopeLuma.ToString("0.00", CultureInfo.InvariantCulture) + ")";
+            }
+        }
         private readonly RocolaOsNebulosasPicos picos = new RocolaOsNebulosasPicos();   // (2-12-2026, F6) los dos picos del cuadro, con memoria
 
         // ---------- antes del cuadro (fuera de Begin): hornear (hilo de fondo), subir y soltar ----------
@@ -491,7 +501,7 @@ namespace Rocola
             SueltaTexturas();
             if (mapas != null) { mapas.Dispose(); mapas = null; }
             RocolaOsNebulosasMapas r = listo; if (r != null) { listo = null; r.Dispose(); }
-            entrada = 0f; msAvance = -1; UltimoEstado = "";
+            entrada = 0f; msAvance = -1; estadoFijo = ""; estadoCifras = false;
             picos.Olvida();
         }
 
@@ -515,7 +525,7 @@ namespace Rocola
             }
             float noche = RocolaOsNebulosasCuenta.Noche(RocolaOsCielo.EstrellasCuadro);
             float visible = noche * entrada;
-            if (!(visible > 0.002f)) { UltimoEstado = "dia"; return; }
+            if (!(visible > 0.002f)) { estadoFijo = "dia"; estadoCifras = false; return; }
             float fuerza = RocolaOsNebulosas.Fuerza; int reac = RocolaOsNebulosas.Reaccion;
             float[] al = alfas; float[] kk = ks; uint[] tn = tintes; float[] cl = lumas;
             float rojo = 0.45f * RocolaOsCieloLuna.RojoDeSangre;   // la luna de sangre (lunas especiales): su luz roja tambien en las nebulosas
@@ -556,8 +566,7 @@ namespace Rocola
             long ahoraMs = Environment.TickCount64;
             if (ahoraMs - estadoMs < 500) return;   // (el texto de la hoja y de la bitacora, dos veces por segundo: sin memoria nueva en cada cuadro)
             estadoMs = ahoraMs;
-            UltimoEstado = "w=" + musica.W.ToString("0.00", CultureInfo.InvariantCulture) + " fz=" + musica.Fz.ToString("0.00", CultureInfo.InvariantCulture)
-                + " golpe=" + musica.Golpe.ToString("0.00", CultureInfo.InvariantCulture) + " noche=" + noche.ToString("0.00", CultureInfo.InvariantCulture) + " pico=" + suma.ToString("0.00", CultureInfo.InvariantCulture) + " (mayor " + picoMax.ToString("0.00", CultureInfo.InvariantCulture) + ") factor=" + tope.ToString("0.00", CultureInfo.InvariantCulture) + " (cielo " + cielo.ToString("0.00", CultureInfo.InvariantCulture) + ", deja sumar " + topeLuma.ToString("0.00", CultureInfo.InvariantCulture) + ")";
+            ueW = musica.W; ueFz = musica.Fz; ueGolpe = musica.Golpe; ueNoche = noche; uePico = suma; uePicoMax = picoMax; ueFactor = tope; ueCielo = cielo; ueTopeLuma = topeLuma; estadoCifras = true;
         }
         private readonly float[] alfas = new float[2], ks = new float[2], lumas = new float[2], alM = new float[2], kM2 = new float[2]; private readonly uint[] tintes = new uint[2];
         private static uint Byte(float v) { int b = (int)(v * 255f + 0.5f); return (uint)(b < 0 ? 0 : b > 255 ? 255 : b); }

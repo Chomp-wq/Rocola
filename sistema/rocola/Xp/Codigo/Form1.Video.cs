@@ -668,11 +668,11 @@ namespace Rocola
             // LA SALIDA SE QUEDO MUDA (SalidaSonido.cs): como si hubiera avisado de un fallo del aparato.
             if (SalidaMuda()) { NAudio.Wave.IWavePlayer o = output; if (o != null) Output_PlaybackStopped(o, new NAudio.Wave.StoppedEventArgs(new SalidaMudaException())); return; }
             ApuntaLatencia();   // y si el perfil de latencia de la salida cambio de nivel, una linea en rocola_error.txt (SalidaSonido.cs)
-            PreparaSiguienteSinPausa();   // a la que suena le quedan pocos segundos: la siguiente, lista para entrar sin pausa
+            if (RocolaOsSiguienteTocaPreparar()) PreparaSiguienteSinPausa();   // ROCOLA OS g1240: (XP) PreparaSiguienteSinPausa();   // a la que suena le quedan pocos segundos: la siguiente, lista para entrar sin pausa — (la 55, B12) PreparaSiguienteSinPausa arma un cierre al ENTRAR (aunque no haga nada), dos veces por segundo; con la cola vacia o sin que falte poco no se llama (RocolaOs/RocolaOs.MemoriaCuadroQuita.cs: las mismas condiciones con que ella saldria sin hacer nada)
             TimeSpan cur = reader.CurrentTime, tot = reader.TotalTime;
             ApuntaQuedan(cur, tot);   // si quedan 45 s o menos, la siguiente cancion pasa antes que las caratulas (Form1.SinPausa.cs)
             if (tot.TotalSeconds > 0) progress.Value = cur.TotalSeconds / tot.TotalSeconds;
-            lblTime.Text = Fmt(cur) + " / " + Fmt(tot);
+            lblTime.Text = RocolaOsTiempoTexto(cur, tot);   // ROCOLA OS g1241: (XP) lblTime.Text = Fmt(cur) + " / " + Fmt(tot); — (la 55, B12) el mismo texto («1:23 / 4:56») sin armarlo de nuevo dos veces por segundo: solo cambia cuando cambia un segundo (RocolaOs/RocolaOs.MemoriaCuadroQuita.cs)
             // (la posicion ya NO se guarda: al reanudar tras un corte de luz la cancion arranca desde el
             // principio, asi que el estado solo se escribe en eventos -> cero escrituras periodicas a disco)
         }
