@@ -33,6 +33,10 @@ namespace Rocola
     {
         internal double PasoAltoHz = RocolaOsBillar2Curva.PasoAltoDeFabrica;   // donde las bocinas dejan de sonar (de 50 a 150)
         internal double NocheHz;                 // el corte del grave de noche (0: sin noche; si no es mayor que el paso alto, no cambia nada)
+        // (55, NA) LA FORMA DEL FILTRO DE NOCHE: 0 = la de hoy (el corte de noche mayor que el paso alto, y el estante de 120 Hz de SalaLocal aparte); 1 = LA
+        // CUNA (RocolaOs.NocheForma.cs): el filtro de noche trae -12 dB debajo del paso alto, subiendo con media curva de coseno hasta 0 dB en 2,125 veces
+        // el paso alto (170 Hz a 80), y el estante y el corte de noche NO se aplican en la B. Con 0 todo sale bit a bit como antes. No entra en la huella.
+        internal int NocheForma;
         internal bool ConPasoAlto = true;        // (solo las pruebas lo apagan, para medir la curva sola)
         internal int Orden = 4;                  // el del Butterworth del paso alto: 4 = 24 dB por octava (las pruebas comparan 2 y 3)
         internal bool ConCurva = true;           // (las pruebas: el paso alto solo)
@@ -60,7 +64,8 @@ namespace Rocola
             return sb.ToString();
         }
         // la clave del diseno hecho: la huella y el corte de noche (que si cambia el filtro de noche)
-        internal string Clave() { return Huella() + ";n" + (NocheHz > PasoAltoHz && ConPasoAlto ? NocheHz : 0).ToString("0.###", CultureInfo.InvariantCulture); }
+        internal bool ConCuna { get { return ConPasoAlto && NocheForma == 1 && NocheHz > 0; } }   // (55, NA) la noche de este diseno es la cuna
+        internal string Clave() { return Huella() + ";n" + (NocheHz > PasoAltoHz && ConPasoAlto ? NocheHz : 0).ToString("0.###", CultureInfo.InvariantCulture) + (ConCuna ? ";cuna" : ""); }
         internal RocolaOsBillar2Params Copia() { RocolaOsBillar2Params p = (RocolaOsBillar2Params)MemberwiseClone(); if (Afinacion != null) p.Afinacion = (double[])Afinacion.Clone(); if (Celular != null) p.Celular = (double[])Celular.Clone(); return p; }
     }
 
@@ -73,6 +78,16 @@ namespace Rocola
         internal const double RodillaHz = 1000.0, RodillaOct = 0.25;
         internal const double CurvaMinDb = -9.0, CurvaMaxDb = 3.0;
         internal const double PeriodosK = 4.0, TukeyAlfa = 0.3;
+        // (55, NA) LA CUNA de la noche: -12 dB hasta el paso alto y, de ahi, media curva de coseno (en el logaritmo de la frecuencia) hasta 0 dB en CunaAlto veces el paso alto
+        internal const double CunaDb0 = -12.0, CunaAlto = 2.125;
+        internal static double CunaDb(double f, double pasoAltoHz)
+        {
+            if (pasoAltoHz <= 0) return 0.0;
+            if (f <= pasoAltoHz) return CunaDb0;
+            if (f >= pasoAltoHz * CunaAlto) return 0.0;
+            double t = Math.Log(f / pasoAltoHz) / Math.Log(CunaAlto);
+            return CunaDb0 * 0.5 * (1.0 + Math.Cos(Math.PI * t));
+        }
         internal static readonly double[] Centros = { 63, 125, 250, 500, 1000, 2000, 4000, 8000 };
 
         // EL PASO ALTO: Butterworth de cuarto orden (solo la magnitud: la fase la pone el filtro, cero). -3 dB en fc, -24 dB una octava abajo.
@@ -145,6 +160,7 @@ namespace Rocola
         internal static double TotalDb(double f, RocolaOsBillar2Params p, bool deNoche)
         {
             double hp = 1.0;
+            if (p.ConCuna && deNoche) return 20.0 * Math.Log10(Math.Max(1e-12, PasoAlto(f, p.PasoAltoHz, p.Orden))) + CurvaDb(f, p) + CunaDb(f, p.PasoAltoHz);   // (55, NA)
             if (p.ConPasoAlto) hp = PasoAlto(f, deNoche && p.NocheHz > p.PasoAltoHz ? p.NocheHz : p.PasoAltoHz, p.Orden);
             return 20.0 * Math.Log10(Math.Max(1e-12, hp)) + CurvaDb(f, p);
         }
@@ -158,6 +174,7 @@ namespace Rocola
         internal readonly int Tasa, K, N, B;
         internal readonly double[] Dia;        // el filtro de dia en la FFT de N (real: fase cero), k = 0..N/2
         internal readonly double[] Noche;      // con el corte de noche (null si no cambia nada)
+        internal readonly double[] NocheRel;   // (55, NA) solo con la cuna: lo que la cuna le hace a cada banda de la FFT (relativo, 0..1): el bajo virtual de noche pasa por el
         internal readonly double[] TapsDia, TapsNoche;   // sus coeficientes h[0..K] (simetricos: h[-n] = h[n]), para el empalme
         internal readonly RocolaOsBillar2Bajo.Banco Bajo;   // el bajo virtual por bandas (sus bandas en la FFT de N, la tasa baja, los filtros de despues; null sin el)
         internal readonly double MezclaBajo;   // lo que se suma del bajo virtual (el 2.o armonico frente a la nota)
@@ -181,7 +198,14 @@ namespace Rocola
             RocolaOsBillar2Params pp = p;
             TapsDia = Taps(fL, ventana, L, tasa, f => (pp.ConPasoAlto ? RocolaOsBillar2Curva.PasoAlto(f, pp.PasoAltoHz, pp.Orden) : 1.0) * Math.Pow(10.0, RocolaOsBillar2Curva.CurvaDb(f, pp) / 20.0));
             Dia = EnLaFft(fN, TapsDia);
-            if (p.ConPasoAlto && p.NocheHz > p.PasoAltoHz)
+            if (p.ConCuna)
+            {   // (55, NA) LA CUNA: el paso alto de siempre, la curva y la cuna (-12 dB hasta el paso alto, subiendo hasta 0 en 2,125 veces el)
+                TapsNoche = Taps(fL, ventana, L, tasa, f => RocolaOsBillar2Curva.PasoAlto(f, pp.PasoAltoHz, pp.Orden) * Math.Pow(10.0, (RocolaOsBillar2Curva.CurvaDb(f, pp) + RocolaOsBillar2Curva.CunaDb(f, pp.PasoAltoHz)) / 20.0));
+                Noche = EnLaFft(fN, TapsNoche);
+                NocheRel = new double[N / 2 + 1];
+                for (int k = 0; k < NocheRel.Length; k++) NocheRel[k] = Math.Pow(10.0, RocolaOsBillar2Curva.CunaDb((double)k * tasa / N, pp.PasoAltoHz) / 20.0);
+            }
+            else if (p.ConPasoAlto && p.NocheHz > p.PasoAltoHz)
             {
                 TapsNoche = Taps(fL, ventana, L, tasa, f => RocolaOsBillar2Curva.PasoAlto(f, pp.NocheHz, pp.Orden) * Math.Pow(10.0, RocolaOsBillar2Curva.CurvaDb(f, pp) / 20.0));
                 Noche = EnLaFft(fN, TapsNoche);
