@@ -117,6 +117,20 @@ namespace Rocola
             }
         }
 
+        // ---------- las partes del latido y de instalar una letra (la 55, EXT2): procesador del hilo (no el reloj de pared: no depende de la carga) ----------
+        private static readonly Dictionary<string, long[]> partes = new Dictionary<string, long[]>();   // nombre -> {llamadas, ns total, ns max}
+        internal static long ParteEmpieza() { return Activa ? CpuNs() : 0; }
+        internal static void ParteAcaba(string nombre, long desde)
+        {
+            if (!Activa || desde == 0) return;
+            long ns = CpuNs() - desde;
+            lock (cerrojo)
+            {
+                long[] v; if (!partes.TryGetValue(nombre, out v)) { v = new long[3]; partes[nombre] = v; }
+                v[0]++; v[1] += ns; if (ns > v[2]) v[2] = ns;
+            }
+        }
+
         // ---------- el hilo que arma ----------
         internal static long ArmaEmpieza() { return Activa ? GC.GetAllocatedBytesForCurrentThread() : 0; }
         internal static void ArmaAcaba(long alloc0, long ms, bool cancelado)
@@ -159,6 +173,8 @@ namespace Rocola
                 sb.Append("mide_gc0=").Append(sumaGc0.ToString(CultureInfo.InvariantCulture)).Append("\nmide_gc1=").Append(sumaGc1.ToString(CultureInfo.InvariantCulture)).Append("\nmide_gc2=").Append(sumaGc2.ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("mide_gc_pausa_ms=").Append(sumaPausaMs.ToString("0.0", CultureInfo.InvariantCulture)).Append("\nmide_gc_pausa_max_ms=").Append(pausaMaxMs.ToString("0.0", CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("mide_alloc_mb=").Append((sumaAlloc / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture)).Append('\n');
+                foreach (KeyValuePair<string, long[]> kv in partes)
+                    sb.Append("mide_parte_").Append(kv.Key).Append('=').Append(kv.Value[0].ToString(CultureInfo.InvariantCulture)).Append(" llamadas, ").Append((kv.Value[1] / 1e6).ToString("0.000", CultureInfo.InvariantCulture)).Append(" ms en total, mayor ").Append((kv.Value[2] / 1e6).ToString("0.000", CultureInfo.InvariantCulture)).Append(" ms\n");
                 sb.Append("mide_armadas=").Append(armadoMs.Count.ToString(CultureInfo.InvariantCulture)).Append('\n');
                 Tres(sb, "mide_armado_ms", armadoMs, 1, "0");
                 Tres(sb, "mide_armado_kb", armadoKb, 1, "0");
