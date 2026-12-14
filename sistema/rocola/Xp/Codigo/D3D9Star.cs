@@ -2374,7 +2374,7 @@ namespace Rocola
             if (toastTex != IntPtr.Zero) { Tarjeta.Suelta(toastTex); toastTex = IntPtr.Zero; toastVer = -1; }
             SueltaPantallaViva();   // el letrero de la elegida y la ficha rapida
             SueltaDiscoVivo();      // el boleto
-            SueltaSuenaVivo();      // los avisos, la invitacion, la moneda y lo del panel de reposo
+            SueltaSuenaVivo(); RocolaOsFvSuelta();   // ROCOLA OS g1454: (XP) SueltaSuenaVivo();      // los avisos, la invitacion, la moneda y lo del panel de reposo — (la 55, FV1) suelta las texturas de esas dos tarjetas (RocolaOs/RocolaOs.FvCola.cs)
             SueltaAtraccion();      // las fichas del escaparate, sus mensajes y la lista de la noche
             SueltaAsistente();      // panel prestado del asistente y su textura GPU
             SueltaAyudaIcono();
@@ -2600,7 +2600,7 @@ namespace Rocola
             { toastTex = Upload(toastTex, ref toastBw, ref toastBh, tt.Bmp, out toastU, out toastV); toastVer = tt.Ver; }
             PreparaPantallaViva();         // el letrero de la elegida, la ficha rapida y el empujon del cielo al pasar de pagina
             PreparaDiscoVivo();            // dentro del disco: las barritas de la que suena y el boleto que vuela
-            PreparaSuenaVivo();            // los avisos, la invitacion, la moneda y el panel de reposo en grande
+            PreparaSuenaVivo(); RocolaOsFvPrepara();   // ROCOLA OS g1452: (XP) PreparaSuenaVivo();            // los avisos, la invitacion, la moneda y el panel de reposo en grande — (la 55, FV1, F2 y F20) sube las dos tarjetas de la cola a la vista cuando cambian (RocolaOs/RocolaOs.FvCola.cs); sin ellas no hace nada
             PreparaAtraccion();            // el escaparate y lo mas pedido esta noche (AtraccionGpu.cs)
             LM(LibroDeCuadros.FVivos);
             if (libroOn) { if (gw.Has) libro.Banderas |= LibroDeCuadros.BVentana; if (tr.Has) libro.Banderas |= LibroDeCuadros.BViaje; }
@@ -2913,7 +2913,7 @@ namespace Rocola
                 stars.DrawCube(transTex, transU, transV, tr.X, tr.Y, tr.W, tr.H, tr.Angle, tr.Alpha, tr.Tilt);
             }
             RocolaOsVidrioEncima(); DibujaBoleto();   // la cancion pedida volando de su fila a la cola: tambien encima de todo, menos los avisos   // ROCOLA OS g360: (XP) DibujaBoleto();   // la cancion pedida volando de su fila a la cola: tambien encima de todo, menos los avisos — el brillo de luz y el filo de luz (VI5) de las piezas de vidrio de este cuadro, encima de ellas y de la ficha (RocolaOs/RocolaOs.CieloVidrio.cs); sin ROCOLA_OS o con el vidrio apagado no hace nada
-            DibujaMoneda();   // la moneda que cae en la capsula de creditos y su "+4 creditos"
+            RocolaOsFvPinta(); DibujaMoneda();   // ROCOLA OS g1453: (XP) DibujaMoneda();   // la moneda que cae en la capsula de creditos y su "+4 creditos" — (la 55, FV1, F2 y F20) pinta la fila sobre «A CONTINUACION» y el letrero de «elige todas de una vez» (RocolaOs/RocolaOs.FvCola.cs); sin ellas no hace nada
             DibujaInvita();   // sin creditos: la tarjeta que invita a meter una moneda
             // AVISO flotante (moneda, cancion agregada...) por ENCIMA de todo menos el contador de FPS.
             RocolaOsVidrioToast(tt); if (tt.Has && toastTex != IntPtr.Zero && tt.Alpha > 0.004f && tt.Bmp != null)   // ROCOLA OS g367: (XP) if (tt.Has && toastTex != IntPtr.Zero && tt.Alpha > 0.004f && tt.Bmp != null) — VI6: lo de detras de la pastilla del aviso, desenfocado, antes de pintarla (RocolaOs/RocolaOs.CieloVidrio.cs); sin ROCOLA_OS o con el vidrio apagado no hace nada
