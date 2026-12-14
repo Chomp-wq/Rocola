@@ -486,7 +486,9 @@ namespace Rocola
             {
                 foreach (string forma in new[] { "0", "1" })
                 {
-                    RocolaOs.PonAjuste(RocolaOsNocheForma.KForma, forma);
+                    // (sin ROCOLA_OS no se puede cambiar la clave: se mira solo la forma que vale, la de fabrica)
+                    if (!RocolaOs.PonAjuste(RocolaOsNocheForma.KForma, forma) && RocolaOs.AjusteEntero(RocolaOsNocheForma.KForma).ToString(CultureInfo.InvariantCulture) != forma)
+                    { Console.WriteLine("INFO  bajonoche: sin ROCOLA_OS no se puede poner noche_forma=" + forma + " (se mira con ROCOLA_OS=1)"); continue; }
                     float[] baseM, conNoche;
                     Form1.RocolaOsGravesNocheDb = 0f; baseM = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, true), e.Length);
                     Form1.RocolaOsGravesNocheDb = 8f; conNoche = Saca(Form1.RocolaOsBillar2Arma(new Origen(e, 2, Tasa), false, true), e.Length);
