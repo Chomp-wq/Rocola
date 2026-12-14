@@ -354,7 +354,7 @@ namespace Rocola
             {
                 Pedido p;
                 bool algo = false;
-                while (!parar && cola.TryDequeue(out p)) { algo = true; Uno(p, true); }
+                while (!parar && cola.TryDequeue(out p)) { algo = true; RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); Uno(p, true); }   // (la 55, MR: mientras la medida rapida trabaja, espera)
                 RocolaOsMedidaNueva v;
                 while (Vivas.TryDequeue(out v)) { RocolaOsMedidaTabla.Pon(v); algo = true; }
                 if (!algo) hayCola.WaitOne(2000);
@@ -368,6 +368,7 @@ namespace Rocola
             {
                 if (cual >= Permitidos) { hayFondo.WaitOne(1000); continue; }   // (los demas, solo con la rocola callada o, el segundo, con 4 nucleos o mas)
                 if (!cola.IsEmpty) { Thread.Sleep(200); continue; }   // (la cola va primero)
+                if (RocolaOsMedidaRapida.Pausada) { RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); continue; }   // (la 55, MR: y la medida rapida antes)
                 Pedido p = null;
                 // (U2) «medir solo con la rocola callada»: el repaso no toma canciones mientras suene algo o alguien elija (la cola no: la mide su hilo); filtrar la
                 // lista (un stat por cancion) si sigue, para que «cuanto falta» se sepa
@@ -468,7 +469,7 @@ namespace Rocola
                         }
                     }
                     RocolaOsFicha ficha;
-                    RocolaOsMedidaNueva m = Form1.RocolaOsMideCancion(p.Ruta, p.Cadena, p.ZumbidoHz, p.Arreglos, delegate { return parar; }, out ficha);
+                    RocolaOsMedidaNueva m = Form1.RocolaOsMideCancion(p.Ruta, p.Cadena, p.ZumbidoHz, p.Arreglos, delegate { RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); return parar; }, out ficha);   // (la 55, MR: a media medida tambien espera a la rapida; lo medido no cambia)
                     UltimaMs = RocolaOs.Ms(t0);
                     if (m == null) { Interlocked.Increment(ref Fallidas); return false; }
                     if (ficha != null)

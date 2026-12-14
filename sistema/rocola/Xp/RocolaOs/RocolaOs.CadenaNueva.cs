@@ -390,6 +390,15 @@ namespace Rocola
                 r.ZumbidoHz = sombra ? 0 : RocolaOsZumbidoDe(t.Path);
             }
             r.Mp3 = sombra ? null : RocolaOsArreglosDe(t.Path);   // (los de su ficha: des-enfasis, mono, paso alto de 20 Hz; RocolaOs.MedidaArreglos.cs)
+            // (la 55, MR) sin medida entera: la RAPIDA de esta cancion (RocolaOs.MedidaRapida.cs), si se midio con lo mismo que se acaba de poner; se sigue
+            // midiendo en vivo como una sin medir (la entera, de la cola, la sustituye desde la siguiente vez)
+            bool rapida = false;
+            if (r.Medida == null && !sombra)
+            {
+                RocolaOsMedidaNueva q = RocolaOsRapidaAlArmar(r, t.Path);
+                if (q != null) { r.Medida = q; rapida = true; r.Como = "medida rapida al pedir"; }
+            }
+            { PlayItem npa = nowPlaying; if (npa != null && ReferenceEquals(npa.Song, original)) RocolaOsMedidaRapida.Armada = npa; }   // («Preparando canción…» se va)
             if (r.Cadena == 'A')
             {
                 r.Agudos = RocolaOsCadenasNuevas.Agudos;
@@ -406,7 +415,7 @@ namespace Rocola
             if (x is RocolaOsA441) arm.Fuente += "; a 44,1 kHz desde " + source.WaveFormat.SampleRate + " Hz";
             bool nocheEnB = false;
             // (un MP3 que abrio el lector de XP, a 16 bits y recortado, no se mide en vivo: su pico real saldria corto; lo mide la cola o el repaso)
-            bool medirEnVivo = r.Medida == null && saltadoSeg <= 0 && (flotante || !t.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase));
+            bool medirEnVivo = (r.Medida == null || rapida) && saltadoSeg <= 0 && (flotante || !t.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase));
             arm.Entrada = r.Anota(new RocolaOsPiezaEntrada(x, this, medirEnVivo)); x = arm.Entrada;
             if (r.ZumbidoHz > 0) { arm.Zumbido = new QuitaZumbido(x, r.ZumbidoHz, true); x = arm.Zumbido; }
             RocolaOsArreglosFijos af = r.Anota(new RocolaOsArreglosFijos(x, r)); x = af;

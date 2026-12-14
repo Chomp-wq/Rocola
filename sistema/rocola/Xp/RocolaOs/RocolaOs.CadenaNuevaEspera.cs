@@ -44,13 +44,17 @@ namespace Rocola
                 if (!RocolaOsMedidaTabla.Cargada) return;
                 Interlocked.Increment(ref RocolaOsEsperas);
                 long t0 = Stopwatch.GetTimestamp();
+                // (la 55, MR) con la medida rapida: no se espera a la entera (unos 7 s en el A4): se mide aqui, en una pasada, lo que va a sonar
+                if (RocolaOsMedidaRapida.Encendida) { RocolaOsEsperaRapida(suena, cad, np, t0); return; }
                 try { PantallaRocola.Encola(this, delegate { RocolaOsMedidaPideRuta(suena, cad); }); } catch { }
                 bool lista = false;
+                RocolaOsMrCuadros.Rapida(true);   // (solo las pruebas de la medida rapida: los cuadros durante la espera)
                 while (RocolaOs.Ms(t0) < RocolaOsEsperaMs)
                 {
                     if (RocolaOsMedidaTabla.Valida(suena, cad) is RocolaOsMedidaNueva m && m.Alg == RocolaOsMedidaNueva.Algoritmo) { lista = true; break; }
                     Thread.Sleep(25);
                 }
+                RocolaOsMrCuadros.Rapida(false);
                 if (lista) Interlocked.Increment(ref RocolaOsEsperasATiempo);
                 RocolaOsCadenasNuevas.Apunta("espera la medida de " + Path.GetFileName(suena) + " con la rocola callada: " + RocolaOs.Ms(t0).ToString("0", CultureInfo.InvariantCulture)
                     + " ms" + (lista ? " (lista: empieza con su ganancia medida)" : " (no dio tiempo en " + RocolaOsEsperaMs + " ms: empieza con la estimacion; la medida sigue)"));
