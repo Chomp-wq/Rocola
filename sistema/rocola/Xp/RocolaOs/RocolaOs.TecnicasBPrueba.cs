@@ -85,7 +85,7 @@ namespace Rocola
         {
             RocolaOsBq h = RocolaOsBq.PasoAlto(100.0, 0.7071, Tasa); double s = 0; int c = 0;
             for (int i = 0; i < hasta; i++) { double v = h.Proc(m[i]); if (i >= desde) { s += v * v; c++; } }
-            return Db(s / Math.Max(1, c));
+            return Db(s / Math.Max(1, c)) + RocolaOsRadio.OffsetLufsDb;
         }
         private static double Eficaz(float[] x, int d, int h) { double s = 0; for (int i = d; i < h; i++) s += (double)x[i] * x[i]; return Math.Sqrt(s / Math.Max(1, h - d)); }
         // la potencia (dB) de x entre f1 y f2 (FFT de 16384 con Hann, promedio de los bloques de [desde, hasta))
@@ -117,8 +117,8 @@ namespace Rocola
                 Si("«" + id + "»: la clave " + x.Clave + " esta declarada y APAGADA de fabrica", Array.Exists(RocolaOsTecnicas.Claves(), k => k.Nombre == x.Clave && k.DeFabrica == "0"));
             }
             RocolaOsTecnica r1 = Array.Find(t, q => q.Id == "radio");
-            Si("la 1 tiene sus tres grados (suave, media y radio) y su clave del grado (de fabrica 2)", r1 != null && r1.Grados != null && r1.Grados.Length == 3 && r1.GradoClave == RocolaOsTecnicasB.KRadioGrado
-                && Array.Exists(RocolaOsTecnicas.Claves(), k => k.Nombre == RocolaOsTecnicasB.KRadioGrado && k.DeFabrica == "2"));
+            Si("la 1 tiene sus tres grados (suave, media y radio) y su clave del grado (de fabrica 1 = media)", r1 != null && r1.Grados != null && r1.Grados.Length == 3 && r1.GradoClave == RocolaOsTecnicasB.KRadioGrado
+                && Array.Exists(RocolaOsTecnicas.Claves(), k => k.Nombre == RocolaOsTecnicasB.KRadioGrado && k.DeFabrica == "1"));
             // apagadas: ni se arma una pieza
             RocolaOsReceta rec = new RocolaOsReceta { Cadena = 'B' };
             NAudio.Wave.ISampleProvider o = new Origen(new float[2000]);
@@ -223,7 +223,7 @@ namespace Rocola
             for (int i = 0; i < n; i++)
             {
                 int pos = i % (2 * Tasa); bool rafaga = pos < (int)(0.12 * Tasa) && i > 4 * Tasa;
-                mezcla[i] = cuerpo[i] + (rafaga ? 1.6 * dureza[i] : 0.0); mezclaS[i] = cuerpo[i] + (rafaga ? 1.6 * ese[i] : 0.0);
+                mezcla[i] = cuerpo[i] + (rafaga ? 6.0 * dureza[i] : 0.0); mezclaS[i] = cuerpo[i] + (rafaga ? 3.2 * ese[i] : 0.0);
             }
             RocolaOsReactivoEq e2 = new RocolaOsReactivoEq(new Origen(Dos(mezcla))); Saca(e2, 4096);
             Info("rafagas de durezas: bajada media " + N(e2.MediaD3, "0.000") + " dB, mayor " + N(e2.MaxD3) + " dB (la de las eses: mayor " + N(e2.MaxDS) + ")");
@@ -360,7 +360,7 @@ namespace Rocola
             {
                 int n = 16 * Tasa; double[] r = Rosa(n, 1.0); double G = 4.0;   // ganancia fija de +12 dB
                 double nv = Nivel(r, 2 * Tasa, 12 * Tasa); double a = Math.Pow(10.0, (T - nv - 20.0 * Math.Log10(G)) / 20.0);
-                double[] x = new double[n]; for (int i = 0; i < n; i++) { x[i] = r[i] * a; if (i % (Tasa / 2) == 7) x[i] *= 6.0; }   // picos sueltos
+                double[] x = new double[n]; for (int i = 0; i < n; i++) { x[i] = r[i] * a; if (i % (Tasa / 2) == 7) x[i] *= 16.0; }   // picos sueltos
                 RocolaOsRadio p = new RocolaOsRadio(new Origen(Dos(x)), 3, () => G, T, C); float[] y = Saca(p, 4096);
                 double pico = 0, picoEnt = 0; for (int i = 0; i < n; i++) { pico = Math.Max(pico, Math.Abs(y[i] * G)); picoEnt = Math.Max(picoEnt, Math.Abs(x[i] * G)); }
                 double techo = Math.Pow(10.0, (C - RocolaOsRadio.SepararCDb) / 20.0);

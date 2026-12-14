@@ -4,7 +4,8 @@
 // canse. ES LA UNICA DE LAS TECNICAS QUE DE VERDAD MUEVE EL VOLUMEN (de 2 a 4 dB en suave; las intros bajitas hasta unos 10 dB en el grado radio): decision expresa del dueno.
 // TRES COSAS EN ESTE ORDEN, todo en el dominio FINAL (lo que la tarjeta va a recibir: la pieza conoce la ganancia fija de la cancion, y asi sus umbrales son «dB sobre el nivel T de la rocola» y
 // el recorte esta en el techo C de verdad), y con la musica sin retardo:
-//   (a) EL CONTROL LENTO DEL NIVEL. Mide la sonoridad (potencia con ventana de 1,2 s, tras un paso alto de 100 Hz) de lo que va a salir y la compara con T (nivel_lufs: el nivel de las
+//   (a) EL CONTROL LENTO DEL NIVEL. Mide la sonoridad (potencia con ventana de 1,2 s, tras un paso alto de 100 Hz, mas 5,3 dB que la llevan a LUFS: 3,0 por los dos canales
+//       iguales y 2,3 del ponderado K, medido en 14 canciones de Jamendo con ffmpeg) de lo que va a salir y la compara con T (nivel_lufs: el nivel de las
 //       canciones): lo que queda mas bajo se sube y lo muy fuerte se baja, con una fuerza (rho) por grado, hasta un tope. Sube con constante de 3 s (0,6 s en los primeros 4 s de la cancion; el disco continuo no la repite, para
 //       que una intro bajita no se quede callada) y baja con 1,5 s. No sube mientras la musica CAE (la potencia de 0,3 s mas de 3 dB bajo la de 1,2 s: un final, una pausa entre estrofas) ni
 //       con un silencio (35 dB bajo T): ahi la ganancia se queda quieta. Asi no «respira» ni levanta el ruido de las pausas ni los finales.
@@ -27,7 +28,7 @@ namespace Rocola
     {
         internal const int Trozo = 32;
         internal const double SinDatosSeg = 0.25;
-        internal const double F1 = 250.0, F2 = 3000.0, OffsetLufsDb = 0.0, SilencioDb = 35.0, CaeDb = 3.0, TauSubeSeg = 3.0, TauSubeInicioSeg = 0.6, TauBajaSeg = 1.5, InicioSeg = 4.0;
+        internal const double F1 = 250.0, F2 = 3000.0, OffsetLufsDb = 5.3, SilencioDb = 35.0, CaeDb = 3.0, TauSubeSeg = 3.0, TauSubeInicioSeg = 0.6, TauBajaSeg = 1.5, InicioSeg = 4.0;
         internal const double TauNivelSeg = 1.2, TauNivelRapidoSeg = 0.3, TauMediaBandaSeg = 4.0, PisoBandaDb = 30.0, SepararCDb = 0.3;
         private static readonly double[] Ataque = { 0.030, 0.015, 0.008 }, Suelta = { 0.400, 0.250, 0.150 };
 
@@ -62,7 +63,9 @@ namespace Rocola
         internal double NivelDb { get { return gNivel; } }
         internal double BajadaBandaDb(int b) { return gb[b]; }
         internal double MaxNivelDb = double.NegativeInfinity, MinNivelDb = double.PositiveInfinity;
-        internal long Recortadas;
+        internal long Recortadas, Trozos;
+        internal readonly double[] SumaBajada = new double[3], MaxBajada = new double[3];   // lo que bajo cada banda (dB), para la prueba y la eleccion de canciones
+        internal double MediaBajadaDb(int b) { return Trozos > 0 ? SumaBajada[b] / Trozos : 0.0; }
 
         internal RocolaOsRadio(NAudio.Wave.ISampleProvider s, int grado, Func<double> gananciaLineal, double tLufs, double cDbtp) : base(s)
         {
@@ -176,6 +179,8 @@ namespace Rocola
                 if (lb > lm - PisoBandaDb) mb[b] += aMediaBanda * (p - mb[b]);
                 gb[b] = -Comprime(gr, lb, lm);
             }
+            Trozos++;
+            for (int b = 0; b < 3; b++) { SumaBajada[b] -= gb[b]; if (-gb[b] > MaxBajada[b]) MaxBajada[b] = -gb[b]; }
         }
         protected override void Hereda(RocolaOsPiezaMonoB a)
         {

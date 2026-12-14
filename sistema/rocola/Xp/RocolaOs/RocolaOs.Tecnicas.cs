@@ -28,7 +28,7 @@ namespace Rocola
         public int Orden;
         public Func<string> Motivo;     // el texto ambar de por que esta en gris (null: se puede usar)
         // (55, TEB) una tecnica con grados (la 1: suave, media, radio): la clave entera (1 a N) y los nombres; en la hoja sale una eleccion bajo el interruptor
-        public string GradoClave; public string[] Grados; public int GradoFabrica = 1;
+        public string GradoClave; public string[] Grados; public int GradoFabrica = 0;   // la clave guarda el NUMERO DE LA OPCION (0 a N-1), el mismo que lee y pone la fila de la hoja
     }
 
     internal static class RocolaOsTecnicas
@@ -64,6 +64,7 @@ namespace Rocola
                 RocolaOsClave.SiNo(KZumbido, false, true, "tecnica 23: quitar tambien el 5.o y el 6.o armonico del zumbido de la corriente (hasta 360 Hz), en las canciones con zumbido medido; vale desde la siguiente cancion"),
                 RocolaOsClave.SiNo(KTono, false, true, "tecnica 25: el tono parejo con la medida nueva (el tono de cada cancion se mide al medirla; sin IA); vale desde la siguiente cancion"),
             };
+            todas.AddRange(RocolaOsTecnicasB.ClavesB());   // (55, TEB)
             lock (cerrojo) todas.AddRange(extras);
             return todas.ToArray();
         }
@@ -106,8 +107,8 @@ namespace Rocola
                 filas.Add(UnicaFilas.Interruptor(tt.Nombre, tt.Que, () => RocolaOs.AjusteSiNo(tt.Clave), v => UnicaTecnicaPon(tt.Clave, v), fabrica: false, clave: tt.Clave, motivo: tt.Motivo, ayuda: tt.Ayuda));
                 if (tt.GradoClave != null && tt.Grados != null && tt.Grados.Length > 1)
                     filas.Add(UnicaFilas.Eleccion("Grado: " + tt.Nombre.ToLowerInvariant(), "Cuánto actúa; vale desde la siguiente canción.", tt.Grados,
-                        () => Math.Max(0, Math.Min(tt.Grados.Length - 1, RocolaOs.AjusteEntero(tt.GradoClave) - 1)), i => UnicaTecnicaPon(tt.GradoClave, (i + 1).ToString(CultureInfo.InvariantCulture)),
-                        fabrica: tt.GradoFabrica - 1, clave: tt.GradoClave, motivo: () => RocolaOs.AjusteSiNo(tt.Clave) ? null : "Primero enciende la técnica."));
+                        () => Math.Max(0, Math.Min(tt.Grados.Length - 1, RocolaOs.AjusteEntero(tt.GradoClave))), i => UnicaTecnicaPon(tt.GradoClave, i.ToString(CultureInfo.InvariantCulture)),
+                        fabrica: tt.GradoFabrica, clave: tt.GradoClave, motivo: () => RocolaOs.AjusteSiNo(tt.Clave) ? null : "Primero enciende la técnica."));
             }
             return new UnicaHoja
             {

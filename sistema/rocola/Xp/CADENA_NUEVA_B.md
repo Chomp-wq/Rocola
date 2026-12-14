@@ -395,3 +395,18 @@ El apartado «Tecnicas de procesamiento avanzadas» (Ctrl+F3 -> Billar) y sus tr
 - 25, `tecnica_tono_parejo_nuevo` (`RocolaOs.TecnicasTono.cs`): el tono (8 bandas de EqCentros) se mide junto a la medida y va a `rocola_tono_nuevo.txt`; el objetivo es el promedio de
   la biblioteca (30 canciones o mas); las 8 campanas de `tono_parejo`, tambien en la B, despues de la B y antes del ecualizador del dueno.
 - Pruebas: `--prueba-tecnicas-a` (registro, mono, zumbido, tono, cpu); la prueba de oido: `--escucha-tecnicas-a` (RocolaOs.TecnicasEscucha.cs).
+
+## Tecnicas 1, 4 y 5 del billar (la 55, encargo TEB; apagadas de fabrica)
+
+Las tres que de verdad mueven el nivel o el tono DURANTE la cancion (decision expresa del dueno del 9-12-2026, solo con el modo billar). Van en el apartado de TEA, cada una con
+su interruptor (`RocolaOs.TecnicasB.cs` las declara). En la cadena B, DESPUES del ecualizador del dueno y ANTES de la ganancia fija de la cancion, en este orden: 4, 5, 1
+(`RocolaOsTecnicasB.Pon`, llamado desde `RocolaOsArmaNueva`). No cambian lo que se mide (la medida B, su huella y la ganancia salen de antes): encenderlas no obliga a medir de nuevo. Apagadas
+ni se arman (bit a bit como antes). Leen a mono ((L+R)/2) y trabajan en trozos de posicion fija (el resultado no depende de como se lea); sin retardo; disco continuo: siguen con el estado de la anterior.
+- 1, `tecnica_radio` + `tecnica_radio_grado` (0 suave, 1 media, 2 radio; `RocolaOs.TecnicasRadio.cs`): control lento del nivel contra T (sube lo bajito hasta 3/6/10 dB y baja lo fuerte hasta
+  2/3/4 dB, constantes de 3 s para subir y 1,5 s para bajar; no sube cuando la musica cae ni en silencios), compresor de 3 bandas (LR4 en 250 Hz y 3 kHz; solo comprime lo que pasa de su
+  promedio lento de 4 s) y recorte suave (tanh) en el techo C - 0,3 dBTP, todo en el dominio final (la pieza conoce la ganancia fija y su tope).
+- 4, `tecnica_eq_reactivo` (`RocolaOs.TecnicasReactivo.cs`): campanas en 3,2 kHz (Q 1) y 7 kHz (Q 1,5) que bajan 0 a 6 dB cuando la razon de su zona con el cuerpo (800 Hz) pasa de su
+  promedio lento (5 s) por un umbral (4,5 y 8 dB), pendiente 0,6; entra en 6 ms, sale en 100 ms; medio dB o menos de media con musica de verdad.
+- 5, `tecnica_curva_volumen` (`RocolaOs.TecnicasVolumen.cs`): curvas ISO 226 con dos estantes (220 Hz y 7 kHz, ajustados por minimos cuadrados) que reponen lo que el oido pierde al bajar el volumen
+  (referencia: volumen 0 y nivel -24 = nada; 75 fonios), con rampa de 6 dB/s; de noche el estante de graves se escala por (1 - lo que la noche ya quito); acotado por la holgura de la cancion.
+- Pruebas: `--prueba-tecnicas-b` (registro, volumen, reactivo, radio, cpu); la prueba de oido: `--escucha-tecnicas-b` (RocolaOs.TecnicasBEscucha.cs).

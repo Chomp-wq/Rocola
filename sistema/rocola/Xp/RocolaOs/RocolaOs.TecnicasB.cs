@@ -1,7 +1,7 @@
 // ROCOLA OS (la 55, TEB): LAS TECNICAS 1, 4 Y 5 DEL MODO BILLAR, las tres que de verdad mueven el nivel o el tono DURANTE la cancion (decision expresa del
 // dueno del 9-12-2026: «solo en ellas y solo con el modo billar»). Cada una con su interruptor en el apartado «Tecnicas de procesamiento avanzadas» de Ctrl+F3 -> Billar
 // (RocolaOs.Tecnicas.cs) y APAGADA de fabrica hasta que el dueno escuche (la prueba: `--escucha-tecnicas-b`, RocolaOs.TecnicasBEscucha.cs):
-//   1. TECNICA 1, PROCESAMIENTO TIPO RADIO (tecnica_radio + tecnica_radio_grado 1 suave, 2 media, 3 radio; RocolaOs.TecnicasRadio.cs): un control LENTO del nivel (de 2 a 4 dB en
+//   1. TECNICA 1, PROCESAMIENTO TIPO RADIO (tecnica_radio + tecnica_radio_grado 0 suave, 1 media, 2 radio; RocolaOs.TecnicasRadio.cs): un control LENTO del nivel (de 2 a 4 dB en
 //      suave; las intros bajitas hasta unos 10 dB en radio), un compresor por 3 bandas (graves, medios, agudos) y un recortador suave al final.
 //   4. TECNICA 4, EL ECUALIZADOR QUE REACCIONA (tecnica_eq_reactivo; RocolaOs.TecnicasReactivo.cs): baja de 2 a 6 dB, solo en ese momento, la zona de 2 a 5 kHz y la de las
 //      eses (5 a 9 kHz) cuando saltan de golpe sobre el resto de la musica; en total, menos de medio dB.
@@ -37,25 +37,32 @@ namespace Rocola
             {
                 if (ForzarRadio.HasValue) return Math.Max(0, Math.Min(3, ForzarRadio.Value));
                 if (!RocolaOs.AjusteSiNo(KRadio)) return 0;
-                int g = RocolaOs.AjusteEntero(KRadioGrado);
+                int g = RocolaOs.AjusteEntero(KRadioGrado) + 1;
                 return g >= 1 && g <= 3 ? g : 2;
             }
         }
         internal static bool Reactivo { get { return ForzarReactivo ?? RocolaOs.AjusteSiNo(KReactivo); } }
         internal static bool Volumen { get { return ForzarVolumen ?? RocolaOs.AjusteSiNo(KVolumen); } }
 
+        // las claves (las pide RocolaOsTecnicas.Claves() directamente: no dependen del orden en que corran los inicializadores de modulo)
+        internal static RocolaOsClave[] ClavesB()
+        {
+            return new[]
+            {
+                RocolaOsClave.SiNo(KRadio, false, true, "tecnica 1 del billar: procesamiento tipo radio (nivel lento, compresor por bandas y recorte suave; MUEVE el volumen despacio); vale desde la siguiente cancion"),
+                RocolaOsClave.Entero(KRadioGrado, 1, 0, 2, true, "tecnica 1 del billar: el grado del procesamiento tipo radio: 0 suave, 1 media, 2 radio; vale desde la siguiente cancion"),
+                RocolaOsClave.SiNo(KReactivo, false, true, "tecnica 4 del billar: el ecualizador que reacciona (baja 2 a 6 dB la zona de 2 a 5 kHz y las eses solo cuando saltan de golpe); vale desde la siguiente cancion"),
+                RocolaOsClave.SiNo(KVolumen, false, true, "tecnica 5 del billar: graves y agudos segun el volumen (curvas de igual sonoridad; de noche no devuelve los graves); vale desde la siguiente cancion"),
+            };
+        }
+
         [ModuleInitializer]
         internal static void RegistraDeEsteEncargo()
         {
-            RocolaOsTecnicas.RegistraClaves(
-                RocolaOsClave.SiNo(KRadio, false, true, "tecnica 1 del billar: procesamiento tipo radio (nivel lento, compresor por bandas y recorte suave; MUEVE el volumen despacio); vale desde la siguiente cancion"),
-                RocolaOsClave.Entero(KRadioGrado, 2, 1, 3, true, "tecnica 1 del billar: el grado del procesamiento tipo radio: 1 suave, 2 media, 3 radio; vale desde la siguiente cancion"),
-                RocolaOsClave.SiNo(KReactivo, false, true, "tecnica 4 del billar: el ecualizador que reacciona (baja 2 a 6 dB la zona de 2 a 5 kHz y las eses solo cuando saltan de golpe); vale desde la siguiente cancion"),
-                RocolaOsClave.SiNo(KVolumen, false, true, "tecnica 5 del billar: graves y agudos segun el volumen (curvas de igual sonoridad; de noche no devuelve los graves); vale desde la siguiente cancion"));
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
             {
                 Id = "radio", Orden = 10, Clave = KRadio, Nombre = "Procesamiento tipo radio",
-                GradoClave = KRadioGrado, Grados = new[] { "Suave", "Media", "Radio" }, GradoFabrica = 2,
+                GradoClave = KRadioGrado, Grados = new[] { "Suave", "Media", "Radio" }, GradoFabrica = 1,
                 Que = "Todo más parejo: nivel lento, compresor por bandas y recorte suave.",
                 Ayuda = "Sube despacio lo bajito y baja lo muy fuerte (de 2 a 4 dB en Suave; las intros bajitas hasta 10 dB en Radio), comprime graves, medios y agudos por separado y recorta suave al final. Sí mueve el volumen, sin saltos.",
             });

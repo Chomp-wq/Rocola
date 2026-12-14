@@ -5,7 +5,7 @@
 // LA TECNICA: dos campanas (en 3,2 kHz con Q 1, que cubre de 2 a 5 kHz, y en 7 kHz con Q 1,5, que cubre de 5 a 9 kHz) que solo bajan cuando esa zona SALTA sobre su propia
 // costumbre. Para saberlo, tres detectores de banda (paso banda de la RBJ en 800 Hz -el cuerpo de la musica, de referencia-, 3,2 kHz y 7 kHz) con la potencia a 12 ms; lo
 // que cuenta es la RAZON de cada zona con el cuerpo (en dB), asi no depende del volumen ni del tono de la cancion, y se compara con su propio promedio LENTO (5 s): el exceso
-// sobre ese promedio, menos un umbral (3 dB las durezas, 4 las eses), por una pendiente de 0,6, da la bajada (de 0 a 6 dB; entre 2 y 6 en cuanto actua). Entra rapido (6 ms) y se
+// sobre ese promedio, menos un umbral (4,5 dB las durezas, 8 las eses), por una pendiente de 0,6, da la bajada (de 0 a 6 dB; de 2 a 6 en los saltos de verdad, de 8 dB (las durezas) o 11 dB (las eses) sobre la costumbre). Entra rapido (6 ms) y se
 // suelta despacio (100 ms) para que no se oiga como un parpadeo. Un tono parejo (siempre igual) no activa nada: el promedio lento se acostumbra. En el primer medio segundo no
 // actua (no sabe todavia cual es la costumbre) y no cuenta lo que esta mas de 25 dB bajo el promedio (silencios). Los detectores miran la entrada, no lo ya bajado: no hay
 // realimentacion. En total, con musica de verdad, la zona baja menos de medio dB de media (lo mide la prueba).
@@ -19,7 +19,7 @@ namespace Rocola
     {
         internal const int Trozo = 64;
         internal const double F3 = 3200.0, Q3 = 1.0, FS = 7000.0, QS = 1.5, FRef = 800.0, QRef = 0.5;
-        internal const double Umbral3 = 3.0, UmbralS = 4.0, Pendiente = 0.6, MaxDb = 6.0, MinActua = 2.0, TauPotenciaSeg = 0.012, TauMediaSeg = 5.0, EntraSeg = 0.006, SueltaSeg = 0.100, SinDatosSeg = 0.5, PisoDb = -25.0;
+        internal const double Umbral3 = 4.5, UmbralS = 8.0, Pendiente = 0.6, MaxDb = 6.0, TauPotenciaSeg = 0.012, TauMediaSeg = 5.0, EntraSeg = 0.006, SueltaSeg = 0.100, SinDatosSeg = 0.5, PisoDb = -25.0;
         private RocolaOsBq bRef, b3, bS, c3 = RocolaOsBq.Libre, cS = RocolaOsBq.Libre;
         private double pRef, p3, pS;            // potencias
         private double mRef, m3dB, mSdB;          // el promedio lento de la potencia del cuerpo y de las dos razones (dB)
@@ -45,7 +45,7 @@ namespace Rocola
         {
             double d = (exceso - umbral) * Pendiente;
             if (d <= 0) return 0.0;
-            return Math.Min(MaxDb, Math.Max(MinActua, d));
+            return Math.Min(MaxDb, d);
         }
         private void Pon(ref RocolaOsBq c, double hz, double q, double db)
         {
