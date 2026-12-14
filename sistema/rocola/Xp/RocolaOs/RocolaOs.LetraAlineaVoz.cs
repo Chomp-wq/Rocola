@@ -24,7 +24,7 @@
 //    c. EL DESFASE GLOBAL (la letra de otra version) POR LA SUMA SUAVE, de -30 a +30 s cada 10 ms: la media, por verso, de lo mejor que empieza
 //       la voz a 80 ms o menos de su tiempo con ese desfase. Con la letra de ESTA cancion sale UN pico; con la de otra, otro tempo o sin voz,
 //       nada destaca. SEGURO solo si el pico esta 5 desviaciones o mas sobre la media de todos los desfases Y 1,4 veces o mas (sobre la media)
-//       lo mas alto a mas de 1 s de el (con voces de verdad, la letra de otra cancion llego a 4,3 desviaciones y 1,33 veces: ninguna paso). Si
+//       lo mas alto a mas de 1 s de el (con voces de verdad, la letra de otra cancion llego a 4,2 desviaciones y 1,28 veces: ninguna paso). Si
 //       no, a 250 ms (una letra hecha con prisa), pidiendo 5,5 desviaciones. Despues, fino: +-0,3 s alrededor, a 30 ms.
 //    d. LAS DOS MITADES de la letra deben decir lo mismo (a 0,3 s: otro tempo o una version en vivo no). Y LA ZONA MUERTA: un desfase de menos
 //       de 0,35 s no se corrige (con la letra ya bien marcada, la voz se detecta a veces unas decimas antes o despues que donde se marco el
