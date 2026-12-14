@@ -44,7 +44,7 @@ namespace Rocola
             if (!AvisoClaro() || ultimoPedido == null) return;
             string tit, art; ultimoPedido.TituloArtista(out tit, out art); tit = TituloSinPista(tit);
             bool yaSuena = ReferenceEquals(ultimoPedido, nowPlaying);
-            string t, d; TextoPedido(tit, turnoPuesto, turnoOn ? turnoSegs : -1, yaSuena, ultimoPedido.IsVideo, out t, out d);
+            string t, d; RocolaOsTextoPedido(tit, turnoPuesto, turnoOn ? turnoSegs : -1, yaSuena, ultimoPedido, out t, out d);   // ROCOLA OS g1450: (XP) string t, d; TextoPedido(tit, turnoPuesto, turnoOn ? turnoSegs : -1, yaSuena, ultimoPedido.IsVideo, out t, out d); — (la 55, FV1, F1) con la funcion cola_aviso el aviso de lo recien pedido dice «Va en el lugar N · suena en unos M min» y lleva la portada (RocolaOs/RocolaOs.FvCola.cs); sin ella, TextoPedido de XP
             PreparaAvisoPropio(TipoAviso.Hecho, t, d);
 #endif
         }
@@ -188,7 +188,7 @@ namespace Rocola
                 if (avisoBmp != null) avisoBmp.Dispose();
                 avisoBmp = Mapas.Nuevo(tam.Width, tam.Height);   // EN LINUX: new Bitmap(w, h, Format32bppPArgb): un SKBitmap premultiplicado y transparente (Nativo/Mapas.cs)
             }
-            PintaAviso(avisoBmp, tipo, tit, det, fAvisoTit, fAvisoDet);
+            PintaAviso(avisoBmp, tipo, tit, det, fAvisoTit, fAvisoDet); RocolaOsAvisoSobre(avisoBmp, tit);   // ROCOLA OS g1451: (XP) PintaAviso(avisoBmp, tipo, tit, det, fAvisoTit, fAvisoDet); — (la 55, FV1, F1 y F24) con una portada apuntada para este aviso se pinta en el sitio del icono (RocolaOs/RocolaOs.FvCola.cs); sin ella no hace nada
             aviso.Has = true; aviso.Bmp = avisoBmp; aviso.Ver = ++avisoVer;
             aviso.Desde = GpuPanel.AhoraMs();
             aviso.X = Math.Max(8f, borde - 18f - tam.Width); aviso.Y = AvisoArriba;
