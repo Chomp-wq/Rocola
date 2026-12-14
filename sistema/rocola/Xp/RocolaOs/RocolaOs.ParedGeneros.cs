@@ -266,6 +266,7 @@ namespace Rocola
                 if (pp.Length == 2 && int.TryParse(pp[0], System.Globalization.NumberStyles.Integer, CultureInfo.InvariantCulture, out seg) && Environment.TickCount64 - rocolaOsPgInicioMs >= seg * 1000L) { rocolaOsPgPruebaPaginas = null; RocolaOs.PonAjuste("pared_paginas", pp[1]); }
             }
             // LA LLAVE DE LA API (el archivo se lee como mucho cada 5 s): sin ella, ni se baja el catalogo ni hay pared con el catalogo
+            long m0 = RocolaOsPgMide.ParteEmpieza();
             bool llave = RocolaOsSpotifyCatalogoApi.HayLlave;
             if (llave && !rocolaOsPgDescargando)
             {
@@ -282,14 +283,21 @@ namespace Rocola
                     if (llave && RocolaOsPgLetraSuya(currentLetter)) RocolaOsPgPideConVecinas(currentLetter);
                 }
             }
+            RocolaOsPgMide.ParteAcaba("latido_llave", m0);
             if (!RocolaOsPgVa && rocolaOsPgListas.Count > 0) RocolaOsPgSuelta();   // (revision) sin la llave, «spotify apagar», la funcion apagada
             Action a;
+            long mp = RocolaOsPgMide.ParteEmpieza();
             while (rocolaOsPgListos.TryDequeue(out a)) a();
+            RocolaOsPgMide.ParteAcaba("latido_listos", mp); mp = RocolaOsPgMide.ParteEmpieza();
             RocolaOsPgCatalogo c = RocolaOsPgDescarga.Actual;
             if (c != null && !ReferenceEquals(c, rocolaOsPgCat)) RocolaOsPgLlegoCatalogo(c);
+            RocolaOsPgMide.ParteAcaba("latido_catalogo", mp); mp = RocolaOsPgMide.ParteEmpieza();
             RocolaOsPgPublica();   // («spotify apagar», la llave quitada...: las casillas sin pastilla al momento)
+            RocolaOsPgMide.ParteAcaba("latido_publica", mp); mp = RocolaOsPgMide.ParteEmpieza();
             if (RocolaOsPgVa && RocolaOsPgLetraSuya(currentLetter)) { RocolaOsPgRearmaSiCambioPaginas(); RocolaOsPgVecinasSiQuieta(); }   // (revision 27-11-2026; 4-12-2026, encargo P: las vecinas de una letra quieta)
+            RocolaOsPgMide.ParteAcaba("latido_rearma_vecinas", mp); mp = RocolaOsPgMide.ParteEmpieza();
             if (++rocolaOsPgLatidos % 2 == 0) RocolaOsPgEscribeEstado();
+            RocolaOsPgMide.ParteAcaba("latido_estado", mp);
         }
         // (revision 27-11-2026) pared_paginas cambiada (Ctrl+F3 -> Spotify) mientras se mira una letra quieta: nadie pide la lista (g90), asi que el latido
         // rearma la que se mira con las paginas nuevas; las demas en memoria, cuando se visiten
@@ -747,6 +755,7 @@ namespace Rocola
                 RocolaOs.Apunta("pared_generos", "letra " + l + ": " + r.SinPortada.ToString(CultureInfo.InvariantCulture) + " discos del catalogo esperando su portada (leida entera para el relleno en " + r.Ms.ToString(CultureInfo.InvariantCulture) + " ms)");
                 return;
             }
+            long mq = RocolaOsPgMide.ParteEmpieza();
             rocolaOsPgArmadas++;
             if (r.Ms > rocolaOsPgArmadasMsMax) rocolaOsPgArmadasMsMax = r.Ms;
             rocolaOsPgExcluidos += r.Excluidos; rocolaOsPgSinMano += r.SinPortada;
@@ -756,6 +765,7 @@ namespace Rocola
                 + r.Pastillas.Count.ToString(CultureInfo.InvariantCulture) + " con pastilla; " + r.Excluidos.ToString(CultureInfo.InvariantCulture) + " fuera por ser de cine, juegos o parecidos o no tener portada, "
                 + r.SinPortada.ToString(CultureInfo.InvariantCulture) + " esperando su portada) armada en " + r.Ms.ToString(CultureInfo.InvariantCulture) + " ms"
                 + (r.Ligera ? " (sin leer el catalogo: ninguna portada a la mano)" : ""));
+            RocolaOsPgMide.ParteAcaba("llego_apunta_relleno", mq); mq = RocolaOsPgMide.ParteEmpieza();
             bool mirando = l == currentLetter && RocolaOsPgVa;
             // lo que se veia: la de antes de esta letra (de un catalogo de antes) o la de XP
             RocolaOsPgLetra vieja = null;
@@ -770,7 +780,9 @@ namespace Rocola
                 while (i < rocolaOsPgListas.Count - 1 && rocolaOsPgListas[i].Letra == currentLetter) i++;
                 rocolaOsPgListas.RemoveAt(i);
             }
+            RocolaOsPgMide.ParteAcaba("llego_instala", mq); mq = RocolaOsPgMide.ParteEmpieza();
             RocolaOsPgPublica();
+            RocolaOsPgMide.ParteAcaba("llego_publica", mq);
             if (!mirando) { if (RocolaOsPgVa && RocolaOsPgMirada() != null) RocolaOsPgAdelantaLetra(r); return; }   // (rapido-spotify: si es de al lado, su 1a pagina)
             rocolaOsPgCambios++;
             int nuevo = elegido != null ? r.Lista.IndexOf(elegido) : 0;
@@ -781,7 +793,9 @@ namespace Rocola
             if (nuevo < 0) nuevo = 0;
             selAlbumIndex = nuevo; page = nuevo / PageSize;
             if (panelSongs != null && panelSongs.Visible) return;   // (dentro de un disco: al volver, XP pone la pared en su sitio)
+            mq = RocolaOsPgMide.ParteEmpieza();
             RefreshAlbums();
+            RocolaOsPgMide.ParteAcaba("llego_refreshalbums", mq);
         }
 
         // ================================================================= g47: la pagina que se mira ===================================
