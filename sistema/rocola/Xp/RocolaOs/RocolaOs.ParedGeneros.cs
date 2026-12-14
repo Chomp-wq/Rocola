@@ -964,6 +964,7 @@ namespace Rocola
         // XP (fCola), con el cuerpo segun el lado de la portada (8 pt con el lado de 1024x768).
         private static SKBitmap RocolaOsParedGenerosPastillaCasilla(Album a, int side, string familia)
         {
+            System.Threading.Interlocked.Increment(ref RocolaOsPalomitoFuera.Hornadas);   // (la 55, PQ) cuenta las casillas que se hornean (BakeSeparatedCell la llama una vez por casilla)
             string p = RocolaOsPgPastillaDe(a);
             if (p == null) return null;
             float pt = (float)Math.Round(Math.Max(6.5f, Math.Min(12f, side * 0.06f)) * 2f) / 2f;
