@@ -65,6 +65,11 @@ namespace Rocola
         // OpenGL no la hace: mas grande que GL_MAX_TEXTURE_SIZE, que en Direct3D era D3DERR_INVALIDCALL).
         internal static uint Nueva(int ancho, int alto)
         {
+            long m0 = RocolaOsClMide.Empieza();   // (la 55, CL: solo con ROCOLA_CL_MIDE, las pruebas) lo que cuesta crear una textura
+            try { return NuevaDe(ancho, alto); } finally { RocolaOsClMide.Suma(ref RocolaOsClMide.TexNuevaN, ref RocolaOsClMide.TexNuevaNs, m0); }
+        }
+        private static uint NuevaDe(int ancho, int alto)
+        {
             if (hiloGl < 0) hiloGl = Thread.CurrentThread.ManagedThreadId;
             if (ancho <= 0 || alto <= 0 || ancho > Maxima() || alto > Maxima()) return 0;
             while (GlMas.GetError() != 0) { }
@@ -147,6 +152,12 @@ namespace Rocola
         // cabe en la textura o la textura no es de la tarjeta (en Direct3D, LockRect daba D3DERR_INVALIDCALL).
         internal static bool Sube(uint textura, int x, int y, int ancho, int alto, IntPtr datos)
         {
+            long m0 = RocolaOsClMide.Empieza();   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta subir los puntos
+            try { return SubeDe(textura, x, y, ancho, alto, datos); }
+            finally { if (m0 != 0) { RocolaOsClMide.Suma(ref RocolaOsClMide.TexSubeN, ref RocolaOsClMide.TexSubeNs, m0); Interlocked.Add(ref RocolaOsClMide.TexSubeBytes, (long)Math.Max(0, ancho) * Math.Max(0, alto) * 4); } }
+        }
+        private static bool SubeDe(uint textura, int x, int y, int ancho, int alto, IntPtr datos)
+        {
             Info i;
             lock (candado) if (!registro.TryGetValue(textura, out i)) return false;
             if (x < 0 || y < 0 || ancho <= 0 || alto <= 0 || x + ancho > i.Ancho || y + alto > i.Alto) return false;
@@ -180,6 +191,11 @@ namespace Rocola
 
         // ---- borrar ----
         internal static void Borra(uint textura)
+        {
+            long m0 = RocolaOsClMide.Empieza();   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta borrar una textura
+            try { BorraDe(textura); } finally { RocolaOsClMide.Suma(ref RocolaOsClMide.TexBorraN, ref RocolaOsClMide.TexBorraNs, m0); }
+        }
+        private static void BorraDe(uint textura)
         {
             Info i;
             lock (candado) { if (!registro.TryGetValue(textura, out i)) return; registro.Remove(textura); OlvidaRecientes(); }

@@ -970,6 +970,7 @@ namespace Rocola
         private static SKBitmap RocolaOsParedGenerosPastillaCasilla(Album a, int side, string familia)
         {
             System.Threading.Interlocked.Increment(ref RocolaOsPalomitoFuera.Hornadas);   // (la 55, PQ) cuenta las casillas que se hornean (BakeSeparatedCell la llama una vez por casilla)
+            RocolaOsClMide.HornEmpieza();   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta hornear la casilla, desde aqui hasta g1267
             string p = RocolaOsPgPastillaDe(a);
             if (p == null) return null;
             float pt = (float)Math.Round(Math.Max(6.5f, Math.Min(12f, side * 0.06f)) * 2f) / 2f;

@@ -189,6 +189,14 @@ namespace Rocola
         // esperando, se abre el segundo lector; y el lector que decodifica cuando ya estan los de XP decodificando, a nice 19.
         private SKBitmap RocolaOsDecodificaPortada(string key, string identidad, out SKBitmap pendiente)
         {
+            bool mini = RocolaOsClMide.Activa && identidad != null && MiniaturaGuardada(identidad) != null;   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta
+            long m0 = RocolaOsClMide.Empieza();                                                                   // descomprimir la portada, de su miniatura o de la original
+            SKBitmap r = RocolaOsDecodificaPortadaDeXp(key, identidad, out pendiente);
+            if (mini) RocolaOsClMide.Suma(ref RocolaOsClMide.DecoMiniN, ref RocolaOsClMide.DecoMiniNs, m0); else RocolaOsClMide.Suma(ref RocolaOsClMide.DecoN, ref RocolaOsClMide.DecoNs, m0);
+            return r;
+        }
+        private SKBitmap RocolaOsDecodificaPortadaDeXp(string key, string identidad, out SKBitmap pendiente)
+        {
             if (!RocolaOs.Encendida(RocolaOsCaratulasNombre) || !RocolaOs.AjusteSiNo(RocolaOsCaratulasDosLectores))
             {
                 if (rosLectorAlFondo) { PrioridadHilo.AlArrancar(); rosLectorAlFondo = false; }   // (la clave se apago con uno al fondo)
