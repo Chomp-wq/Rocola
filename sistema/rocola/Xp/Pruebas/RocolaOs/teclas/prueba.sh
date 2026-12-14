@@ -8,7 +8,9 @@
 # (ROCOLA_TRAZA_VENTANAS: «tecla 43 a ...», «tecla 28 rep a ...») y la bitacora de Rocola OS.
 #   bash prueba.sh PROGRAMA [escenas...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   escenas (de fabrica todas): verdepulsa verde moneda monedarep flecha rojo dropped placa bitacora soloswitch
+#   escenas (de fabrica todas): verdepulsa verde moneda monedarep monedero flecha rojo dropped placa bitacora soloswitch
+#   monedero (la 55, SP): un monedero a ritmo de verdad con la rocola entera, como el A4 (TASKSET='taskset -c 0,1' de fabrica en esa escena: 2 nucleos; CARGA=N procesos que
+#   ocupan esos nucleos, 2 de fabrica; MONEDERO_S los segundos de monedas, 60; SEMILLA, 55; en el A4 de verdad: TASKSET= y CARGA=0)
 #   W: la carpeta de trabajo (/root/rocola-trabajo/obra49-T/teclas; se rehace); DATOS0 (/root/rocola-trabajo/port/ventanas/datos0: la musica y
 #   rocola_teclas.txt de los datos de partida; se copia, nunca se toca)
 # «verdepulsa» tambien vale con el programa de ANTES de este cambio (usa ROCOLA_PULSA, que el de antes entiende): ahi FALLA (el verde mantenido
@@ -19,7 +21,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-verdepulsa verde moneda monedarep flecha rojo dropped placa bitacora soloswitch}"
+partes="${*:-verdepulsa verde moneda monedarep monedero flecha rojo dropped placa bitacora soloswitch}"
 W=${W:-/root/rocola-trabajo/obra49-T/teclas}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -37,7 +39,7 @@ corre() {
   local e="" x; IFS=',' read -ra L <<< "$est"; for x in "${L[@]}"; do [ -z "$x" ] && continue; e="$e,${x%%:*}:$o/est-${x#*:}.txt"; done; e="${e#,}"
   local pw=""
   if [ "$guion" != - ]; then printf '%s\n' "$guion" > "$o/guion.txt"; python3 "$G/evdev.py" "$o/dev" "$o/guion.txt" > "$o/evdev.txt" 2>&1 & pw=$!; fi
-  ( cd "$o/datos" && exec env ROCOLA_OS=1 ROCOLA_DATOS="$o/datos" ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_TECLAS=1 ROCOLA_TECLAS_FALSAS="$o/dev" \
+  ( cd "$o/datos" && exec ${TASKSET:-} env ROCOLA_OS=1 ROCOLA_DATOS="$o/datos" ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_TECLAS=1 ROCOLA_TECLAS_FALSAS="$o/dev" \
       ROCOLA_PULSA="$pulsa" ROCOLA_CAPTURA_SALE=0 ROCOLA_TRAZA_VENTANAS="$o/traza.txt" ROCOLA_ESTADO_EN="$e" \
       timeout "$seg" "${RX[@]}" > "$o/salida.txt" 2>&1 )
   [ -n "$pw" ] && { kill $pw 2>/dev/null; wait $pw 2>/dev/null; }
@@ -107,6 +109,35 @@ if [[ " $partes " == *" monedarep "* ]]; then
   si "monedarep: las dos monedas acreditan: 8 creditos (antes la segunda se perdia)" test "$(val $o/est-a.txt creditos)" = 8
   si "monedarep: la traza ve las 2 monedas como pulsaciones nuevas y ninguna repetida" bash -c "[ '$(veces $o/traza.txt 43)' = 2 ] && [ '$(reps $o/traza.txt 43)' = 0 ]"
   si "monedarep: la bitacora dice que llego como repeticion del nucleo y trae un renglon por pulso (2 «ACREDITO +4»)" bash -c "b=\$(cat $o/datos/rocola_os_bitacora.txt); echo \"\$b\" | grep -q 'llego como repeticion del nucleo' && [ \$(echo \"\$b\" | grep -c '\[teclas\] moneda: .*ACREDITO +4') = 2 ]"
+fi
+
+# ---------------------------------------------------------------- (la 55, SP; paso 3 de las monedas) un monedero a ritmo de verdad, la rocola entera con 2 nucleos y carga
+# Pulsos de moneda de 20 a 100 ms cada 150 a 400 ms (rachas de 3 a 6), flechas mantenidas con la repeticion del nucleo y toques del ROJO a la vez en la misma placa, y
+# un teclado aparte; el reposo dibujandose (llvmpipe, fuera de pantalla) y CARGA procesos ocupando los mismos 2 nucleos. Cada pulso acredita exactamente una vez
+# (creditos = 4 por moneda) y la bitacora apunta cada uno («moneda: pulso de N ms; ACREDITO +4»); ningun pulso queda «NO se acredito».
+if [[ " $partes " == *" monedero "* ]]; then
+  S=${MONEDERO_S:-60}; SEM=${SEMILLA:-55}; CARGA=${CARGA:-2}
+  echo "== monedero: ${S} s de monedas a ritmo de monedero con flechas y rojo a la vez, ${TASKSET-taskset -c 0,1} y $CARGA procesos de carga"
+  guion=$(python3 "$G/monedero.py" "$S" "$SEM" 2> "$W/monedero.cuenta"); nm=$(sed -n 's/^monedas=//p' "$W/monedero.cuenta")
+  cargas=(); for i in $(seq 1 "$CARGA"); do ( exec ${TASKSET-taskset -c 0,1} nice -n 0 sh -c 'while :; do :; done' ) & cargas+=($!); done
+  TASKSET=${TASKSET-taskset -c 0,1} corre monedero "$guion" - $((S + 22)) "$((S + 14)):a"; o=$W/monedero
+  for p in "${cargas[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; wait 2>/dev/null
+  b=$(bit $o)
+  si "monedero: $nm pulsos de moneda, TODOS acreditan: $((nm * 4)) creditos (cada uno una vez)" test "$(val $o/est-a.txt creditos)" = "$((nm * 4))"
+  si "monedero: la traza ve $nm monedas como pulsaciones nuevas y ninguna repetida" bash -c "[ '$(veces $o/traza.txt 43)' = '$nm' ] && [ '$(reps $o/traza.txt 43)' = 0 ]"
+  si "monedero: la bitacora apunta cada pulso: $nm renglones «ACREDITO +4»" test "$(echo "$b" | grep -c '\[teclas\] moneda: .*ACREDITO +4')" = "$nm"
+  noacr=$(echo "$b" | grep -c '\[teclas\] moneda: .*\(NO se acredito\|sin dato de creditos\)')
+  raras=$(echo "$b" | grep -c '\[teclas\] \(tecla .*apretada otra vez\|.*SI se perdio un soltar\|.*SYN_DROPPED\|moneda .*llego como repeticion\)')
+  corr=$(echo "$b" | grep -c 'soltar corregido'); atr=$(echo "$b" | grep -c 'era ATRASO de la lectura')
+  si "monedero: ningun pulso «NO se acredito» ni «sin dato de creditos» ($noacr)" test "$noacr" = 0
+  si "monedero: ningun soltar perdido de verdad, SYN_DROPPED ni moneda «como repeticion» ($raras renglones)" test "$raras" = 0
+  si "monedero: todo «soltar corregido» ($corr) fue atraso de la lectura, con su soltar de verdad despues ($atr): ninguno quedo sin explicar" test "$corr" -le "$atr"
+  si "monedero: ninguna moneda sumada por el respaldo (la rocola las sumo todas ella)" bash -c "! grep -q 'LA SUMO EL RESPALDO' $o/datos/rocola_os_bitacora.txt"
+  # (las duraciones no se juzgan: con la maquina cargada es evdev.py, el «monedero», quien se atrasa y manda el apretar y el soltar casi juntos; lo que mide la rocola
+  # es la hora que el nucleo le pone a cada evento. Se enseñan para mirarlas)
+  dur=$(grep -o 'moneda: pulso de [0-9]* ms' $o/datos/rocola_os_bitacora.txt | grep -o '[0-9]* ms' | cut -d' ' -f1 | sort -n | awk '{a[NR]=$1} END {if (NR) print "minima " a[1] " ms, mediana " a[int((NR+1)/2)] " ms, maxima " a[NR] " ms"}')
+  echo "      (duraciones que midio la rocola: $dur)"
+  echo "      (pulsos: $nm; creditos: $(val $o/est-a.txt creditos); de la bitacora: $(echo "$b" | grep -c '\[teclas\] moneda:') renglones de moneda, $(echo "$b" | grep -c 'soltar corregido') soltar corregidos, $(echo "$b" | grep -c 'apretada otra vez') apretadas otra vez)"
 fi
 
 # ---------------------------------------------------------------- la flecha y el rojo mantenidos (con el latido del nucleo)

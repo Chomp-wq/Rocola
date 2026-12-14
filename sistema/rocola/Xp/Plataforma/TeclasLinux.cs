@@ -363,8 +363,10 @@ namespace Rocola
                 while (true)
                 {
                     int n = 0;
+                    a.Procesando = 0;   // (la 55, SP) esperando un evento: nada leido que atender (TeclasMotor.Concilia)
                     try { while (n < 24) { int k = f.Read(e, n, 24 - n); if (k <= 0) return; n += k; } }
                     catch { return; }   // se desconecto
+                    a.Procesando = 1;
                     int tipo = BitConverter.ToUInt16(e, 16), codigo = BitConverter.ToUInt16(e, 18), valor = BitConverter.ToInt32(e, 20);
                     if (tipo == EV_FALSO_DESCONECTA && a.Falso) return;   // (pruebas) el aparato fingido se desconecto
                     // SYN_DROPPED: el nucleo perdio eventos (se lleno el buffer del aparato). Segun la documentacion de evdev: tirar lo que venga

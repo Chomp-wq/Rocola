@@ -7,7 +7,7 @@
 # volumen (la 1 o la 2 de RocolaOsCalidad.Envolvente, para la forma). Las canciones se piden con el doble «calidad-prueba» (AddSong de XP).
 #   bash prueba.sh PROGRAMA [escenas...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   escenas (de fabrica todas): reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3
+#   escenas (de fabrica todas; sustnivel: la 1.a vez de la sustituida con y sin sustituida_nivel): reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3
 #   W (/root/rocola-trabajo/fase11/sustitucion/prueba; se rehace), API y FALSO (la API falsa y el Soloist falso compilados; se compilan si
 #   faltan o cambiaron, con el candado de lo pesado)
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
@@ -19,7 +19,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SX="$G/../spotify-xp"; CA="$G/../catalogo"
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3 redlenta medida}"
+partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3 redlenta medida sustnivel}"
 W=${W:-/root/rocola-trabajo/fase11/sustitucion/prueba}
 API=${API:-/root/rocola-trabajo/fase11/sustitucion/api-falsa}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/sustitucion/falso}
@@ -585,6 +585,27 @@ if [[ " $partes " == *" medida "* ]]; then
   si "medida: la 2.a vez, con su medida" bash -c "grep -qE 'A 01 bolero.mp3 \(desde Spotify\): ganancia [-+0-9.]+ dB \(medida ' '$b'"
   si "medida: una sola vez con cada una (1.a estimada, 2.a medida)" bash -c "[ \$(grep -c 'A 01 bolero.mp3 (desde Spotify): ganancia ' '$b') = 2 ]"
   si "medida: ninguna tabla de XP con «spotify:» (solo la medida nueva, la bitacora y lo de Spotify)" bash -c "! grep -rlsF 'spotify:' '$d' --include='rocola_*.txt' | grep -vE 'rocola_spotify|rocola_os_bitacora.txt|rocola_error.txt|rocola_estado.txt|rocola_medida_nueva.txt' | grep -q ."
+fi
+
+# ---------------------------------------------------------------- sustnivel (la 55, SP, B7): lo de Spotify llega normalizado por Soloist (mas bajo que tu MP3);
+# la 1.a vez de la sustituida (sin su medida) la ganancia lo cuenta: sin parejas medidas, la constante prudente de -3 dB, y sustituida_nivel=0 la deja
+# como antes. Dos corridas como «medida» (el bolero dos veces); la 1.a vez de la de fabrica sale 3,0 dB mas alta que la de sustituida_nivel=0; la 2.a
+# (con su medida) sale igual en las dos.
+if [[ " $partes " == *" sustnivel "* ]]; then
+  sec "sustnivel (la 1.a vez de la sustituida cuenta lo normalizado de Spotify; sustituida_nivel=0 la deja como antes)"
+  gan() { grep -F '[cadena_nueva] A 01 bolero.mp3 (desde Spotify): ganancia' "$1" | sed -n "$2p" | sed -E 's/.*ganancia ([-+0-9.]+) dB.*/\1/'; }
+  for modo in 1 0; do
+    d=$(datos sustnivel$modo); apifalsa sustnivel$modo
+    [ $modo = 0 ] && printf 'sustituida_nivel=0\n' > "$d/rocola_os.txt"
+    abre sustnivel$modo "$d" "7:67" "9:pon relleno.mp3;9.5:pon 01 bolero.mp3;45:mira;64:pon relleno.mp3;64.6:pon 01 bolero.mp3;90:mira;90.5:copia" 91 USR1 $ROS,medida_nueva
+    fin; eval "b$modo=$(bit "$d")"
+  done
+  si "sustnivel: sale con 0 las dos veces" test "$(cat $W/sustnivel1/salio)$(cat $W/sustnivel0/salio)" = 00
+  si "sustnivel: de fabrica la 1.a vez lo dice («lo de Spotify llega normalizado»)" contiene "$b1" "lo de Spotify llega normalizado: pocas parejas medidas (0): -3.0 dB supuestos"
+  si "sustnivel: con sustituida_nivel=0 no lo dice (como antes)" nocontiene "$b0" "llega normalizado"
+  g1=$(gan "$b1" 1); g0=$(gan "$b0" 1); h1=$(gan "$b1" 2); h0=$(gan "$b0" 2)
+  si "sustnivel: la 1.a vez sale 3,0 dB mas alta que con sustituida_nivel=0 ($g1 contra $g0)" bash -c "python3 -c 'import sys; sys.exit(0 if abs(($g1) - ($g0) - 3.0) < 0.06 else 1)'"
+  si "sustnivel: la 2.a vez, con su medida, igual en las dos ($h1 contra $h0)" bash -c "python3 -c 'import sys; sys.exit(0 if abs(($h1) - ($h0)) < 0.06 else 1)'"
 fi
 
 echo

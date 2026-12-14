@@ -94,6 +94,7 @@ namespace Rocola
                 {
                     RocolaOsClave.Texto(RocolaOsSpotify.ClaveNombre, "Rocola", RocolaOsNombreDeBocinaVale, false, "el nombre de la bocina de Spotify Connect"),
                     // (2-12-2026, S2) esconder las canciones explicitas de Spotify (0 de fabrica: como siempre); vale al momento (RocolaOs.SpotifyExplicitas.cs)
+                    RocolaOsClave.SiNo(RocolaOsSpotify.ClaveCalienta, true, true, "calentar la llave de la API de Spotify y sus conexiones en cuanto Soloist tiene la sesion tras prender (la primera busqueda sale antes); 0 = al abrir el buscador, como antes"),
                     RocolaOsClave.SiNo(RocolaOsSpotifyExplicitas.Clave, false, true, "ocultar las canciones explicitas de Spotify en el buscador, los discos y el disco dorado (tu musica no cambia)"),
                 },
                 Arranca = f => f.RocolaOsArrancaSpotify(),
@@ -130,7 +131,15 @@ namespace Rocola
             RocolaOsSpotifyPodaEstaticos();            // (2-12-2026, N6)
             { bool disp = RocolaOsSpDisp.Disponible; RocolaOsCargandoTick(); if (nowPlaying != null && !nowPlaying.IsVideo && nowPlaying.Song != null && RocolaOsSpotify.EsUriDeCancion(nowPlaying.Song.Path) && !RocolaOsSpotifySono.Sono(nowPlaying.Song.Path)) RocolaOsCargandoArma(); }   // (4-12-2026, SV) lo de Spotify que se ve: el margen de «no disponible» al dia y «Cargando de Spotify…»
             RocolaOsSpotifyCatalogoLatido();   // (rapido-spotify: al abrirse el buscador, la llave y las conexiones de la API ya calientes)
+            // (la 55, SP, B19) UNA VEZ AL TENER LA SESION de Spotify tras prender: la llave de la API y las conexiones (a la API y a las portadas) se calientan ya, no al abrir el buscador
+            // (la primera busqueda no paga el saludo TLS del A4); sin peticiones a la API (Calienta: la llave de la app y dos HEAD); spotify_calienta=0 lo deja como antes
+            if (!rocolaOsSpCalentadoAlPrender && RocolaOsSpotify.ListoMs >= 0)
+            {
+                rocolaOsSpCalentadoAlPrender = true;
+                if (RocolaOs.AjusteSiNo(RocolaOsSpotify.ClaveCalienta) && RocolaOsSpotifyCatalogoVa && RocolaOsSpotifyCatalogoApi.HayLlave) RocolaOsSpotifyCatalogoApi.Calienta();
+            }
         }
+        private bool rocolaOsSpCalentadoAlPrender;
 
         // (rapido-spotify) LA SIGUIENTE DE LA COLA DE XP (la que PlayNext tomara: queue[0]), para el play adelantado del hilo de Spotify: la de
         // Spotify, o nada. En el latido y al pedir (la pantalla; solo lee la cola de XP)

@@ -77,6 +77,10 @@ namespace Rocola
         private bool repAvisoSinLatido, repAvisoSinEstado;
         private int latidoVk; private double latidoMs;
         private readonly HashSet<AparatoTeclas> sinEstadoAvisado = new HashSet<AparatoTeclas>();
+        // (la 55, SP) LAS TECLAS QUE SE CORRIGIERON (el nucleo las veia sueltas y la rocola abajo): si despues llega su soltar de verdad, fue ATRASO de la lectura (la rocola iba por detras
+        // del nucleo: el hilo que lee sin sitio en el procesador); si llega otro apretar sin que llegara, el soltar SE PERDIO. Asi la bitacora distingue las dos cosas.
+        private readonly Dictionary<string, double> corregidas = new Dictionary<string, double>();
+        private static string ClaveCorr(AparatoTeclas a, int codigo) { return (a != null ? a.Ruta : "prueba") + "#" + codigo.ToString(CultureInfo.InvariantCulture); }
 
         internal int Apretadas { get { return apretadas.Count; } }
         internal bool Repitiendo { get { return rep != null; } }
@@ -142,6 +146,13 @@ namespace Rocola
         {
             double ahora = Ahora();
             Apretada ya = Busca(a, codigo);
+            double corr;
+            if (corregidas.Count > 0 && corregidas.TryGetValue(ClaveCorr(a, codigo), out corr))
+            {
+                corregidas.Remove(ClaveCorr(a, codigo));
+                Apunta("soltar", "tecla " + vk.ToString(CultureInfo.InvariantCulture) + " (Linux " + codigo.ToString(CultureInfo.InvariantCulture) + "): se corrigio su soltar hace " + (ahora - corr).ToString("0", CultureInfo.InvariantCulture)
+                    + " ms y su soltar de verdad NO llego antes de este apretar: SI se perdio un soltar (no fue atraso de la lectura)");
+            }
             if (ya != null)
             {
                 // el nucleo solo manda valor 1 con la tecla arriba: se perdio su soltar. ES una pulsacion nueva (la moneda no se tira).
@@ -175,7 +186,17 @@ namespace Rocola
                 if (pm != null && us > 0 && p.DownUs > 0) pm.DuroMs = (us - p.DownUs) / 1000.0;
                 else if (pm != null) pm.DuroMs = Ahora() - p.DownMs;
             }
-            else if (rep != null && rep.Ap == a && rep.Vk == vk) rep = null;
+            else
+            {
+                if (rep != null && rep.Ap == a && rep.Vk == vk) rep = null;
+                double corr;
+                if (corregidas.Count > 0 && corregidas.TryGetValue(ClaveCorr(a, codigo), out corr))
+                {
+                    corregidas.Remove(ClaveCorr(a, codigo));
+                    Apunta("soltar", "tecla " + vk.ToString(CultureInfo.InvariantCulture) + " (Linux " + codigo.ToString(CultureInfo.InvariantCulture) + "): su soltar de verdad llego " + (Ahora() - corr).ToString("0", CultureInfo.InvariantCulture)
+                        + " ms despues de corregirlo: era ATRASO de la lectura (la rocola iba por detras del nucleo), no un soltar perdido");
+                }
+            }
             Entrega((Tecla)vk, false, null, pm);
         }
 
@@ -270,10 +291,13 @@ namespace Rocola
                     if (sinEstadoAvisado.Add(a)) Apunta("placa", a.Ruta + ": EVIOCGKEY no contesta: no se pueden conciliar sus teclas (y no se repiten)");
                     continue;
                 }
+                // (la 55, SP) con eventos por leer (o uno que se esta atendiendo) la rocola va por detras del nucleo: lo que EVIOCGKEY dice de mas es lo que falta por leer, no un soltar perdido
+                bool atrasada = a.Procesando != 0 || a.HayPendientes();
                 foreach (Apretada p in apretadas.ToArray())
                 {
                     if (p.Ap != a) continue;
                     if (AparatoTeclas.Abajo(bits, p.Codigo)) { p.Discrepa = 0; continue; }
+                    if (atrasada) { p.Discrepa = 0; continue; }
                     if (ahora - p.DownMs < SoltarMinimoMs) continue;
                     if (++p.Discrepa < 2) continue;
                     Corrige(p, ahora, "conciliacion: el nucleo ya la ve suelta");
@@ -286,6 +310,8 @@ namespace Rocola
         {
             apretadas.Remove(p); if (rep == p) rep = null;
             if (p.Pulso != null) { p.Pulso.Corregido = true; p.Pulso.DuroMs = ahora - p.DownMs; }
+            if (corregidas.Count > 64) corregidas.Clear();
+            corregidas[ClaveCorr(p.Ap, p.Codigo)] = ahora;
             Apunta("soltar", "tecla " + p.Vk.ToString(CultureInfo.InvariantCulture) + " (Linux " + p.Codigo.ToString(CultureInfo.InvariantCulture) + ", " + (p.Ap != null ? p.Ap.Ruta : "prueba") + "): soltar corregido (" + motivo + "); la rocola la creia abajo hace " + (ahora - p.DownMs).ToString("0", CultureInfo.InvariantCulture) + " ms");
             Entrega((Tecla)p.Vk, false, null, p.Pulso);
         }
@@ -311,6 +337,8 @@ namespace Rocola
             else est = EstadoGlobal(r.Vk);
             if (est == 0)
             {
+                // (la 55, SP) con eventos por leer (el atraso del hilo que lee) el soltar esta por llegar: no se repite ni se corrige, se espera a leerlo
+                if (r.Ap != null && (r.Ap.Procesando != 0 || r.Ap.HayPendientes())) { repEn = ahora + RepeticionMs; return; }
                 if (r.Ap != null && apretadas.Contains(r)) Corrige(r, ahora, "antes de repetirla: el nucleo ya la ve suelta");
                 else { rep = null; Entrega((Tecla)r.Vk, false, null, null); }
                 return;

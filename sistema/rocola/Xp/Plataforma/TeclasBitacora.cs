@@ -37,7 +37,7 @@ namespace Rocola
         {
             switch (cat)
             {
-                case "moneda": return 90;     // cada pulso de moneda cuenta (con mucha moneda en un minuto, caben)
+                case "moneda": return 240;    // cada pulso de moneda cuenta (con mucha moneda en un minuto, caben; la 55, SP: de 90 a 240, la prueba del monedero mete unas 110 por minuto y «la bitacora apunta cada pulso»)
                 case "nucleo": return 30;     // lo del nucleo: 30 por minuto y despues «N renglones mas»
                 default: return 20;
             }

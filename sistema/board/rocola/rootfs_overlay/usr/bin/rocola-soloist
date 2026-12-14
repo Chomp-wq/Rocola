@@ -644,9 +644,9 @@ arranca() {
 	while [ $_i -lt 20 ]; do
 		_t=$(readlink "/proc/$TUBO/fd/0" 2>/dev/null)
 		case "$_t" in "pipe:["*) [ "$_t" != "$_p0" ] && { TUBERIA=$_t; break; } ;; esac
-		sleep 0.05; _i=$((_i + 1))
+		espera 0.05; _i=$((_i + 1))   # (la 55, SP, B19: sin lanzar un `sleep` por vuelta; la espera es un read -t, ver «espera»)
 	done
-	i=0; while [ ! -s "$AQUI/soloist.pid" ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
+	i=0; while [ ! -s "$AQUI/soloist.pid" ] && [ $i -lt 600 ]; do espera 0.05; i=$((i + 1)); done
 	SPID=$(cat "$AQUI/soloist.pid" 2>/dev/null)
 	# (23-11-2026, revision) sin pid en 30 s (el equipo muy ocupado): lo que haya arrancado se cierra aqui mismo; si no, quedaba un Soloist sin
 	# vigilante y la vuelta siguiente abria otro con la misma carpeta
@@ -702,7 +702,10 @@ duerme() {
 pausa() {
 	[ -n "$PARAR" ] && return 1
 	padre_vivo || { PARAR=padre; return 1; }
-	espera 0.5
+	# (la 55, SP, B19) mientras Soloist aun no abrio su WebSocket (LISTO vacio), cada 0,1 s: la fase «corriendo» sale al momento de ws.port y no hasta 0,5 s despues;
+	# todo lo de la vuelta se hace sin abrir procesos, asi que son unas pocas vueltas baratas solo en el arranque (con LISTO puesto, medio segundo como siempre)
+	# (solo los primeros 20 s tras arrancarlo: AHORA_S, de la vuelta de antes, y T0, de arranca; si Soloist no abre su WebSocket, no son 90 s de vueltas de 0,1 s)
+	if [ -z "$LISTO" ] && [ $(( ${AHORA_S:-0} - ${T0:-0} )) -lt 20 ]; then espera 0.1; else espera 0.5; fi
 	[ -z "$PARAR" ]
 }
 # (sin abrir ningun proceso: se mira cada 0,2-0,5 s. El 4o campo de /proc/$$/stat, el padre de ahora; si murio, el que lo adopto)

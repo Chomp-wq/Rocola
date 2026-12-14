@@ -8,6 +8,7 @@
 #   up C [N]        la suelta (estado y valor 0)
 #   tap C MS [N]    down, MS milisegundos y up (la hora de cada evento es la de verdad: el pulso mide MS)
 #   hold C MS [N]   down, y el nucleo repite (valor 2) a los 250 ms y cada 33 ms hasta los MS, y up
+#   rep C [N]       un solo evento de valor 2 (la repeticion del nucleo) con su SYN_REPORT, sin tocar el estado (la 55, SP: la prueba del monedero los pone a mano)
 #   latido C MS [N] solo el latido (valor 2 cada 33 ms durante MS), sin tocar el estado
 #   perdido C [N]   la tecla se suelta en el nucleo (el estado) pero el evento de soltar NO se manda: un soltar perdido
 #   drop [N]        manda SYN_DROPPED y, hasta el SYN_REPORT, lo que se le diga con «dentro»
@@ -70,10 +71,13 @@ def escribe_estado(n):
     open(ruta(n) + '.estado', 'w').write(' '.join(str(c) for c in sorted(aparatos[n][1])))
 
 def tecla(n, c, valor):
+    # (la 55, SP) el nucleo de verdad cambia el estado de la tecla y encola el evento en un mismo paso. Aqui son dos escrituras: al APRETAR, primero el estado y
+    # despues el evento (el estado nunca va por detras del evento); al SOLTAR, primero el evento y despues el estado (el estado «suelta» nunca se ve sin
+    # el evento ya en la cola). Con la maquina cargada, este programa puede quedarse dormido entre las dos y enganar a la conciliacion
     a = aparatos[n][1]
     if valor == 1: a.add(c); escribe_estado(n)
-    elif valor == 0: a.discard(c); escribe_estado(n)
     manda(n, EV_KEY, c, valor); manda(n, EV_SYN, SYN_REPORT, 0)
+    if valor == 0: a.discard(c); escribe_estado(n)
 
 def esperar_hasta(t0, s):
     d = t0 + s - time.monotonic()
@@ -112,6 +116,7 @@ for s, acc, args, crudo in acciones:
             if (time.monotonic() - ini) * 1000 >= 250 and (time.monotonic() - ini) * 1000 < ms:
                 manda(n, EV_KEY, c, 2); manda(n, EV_SYN, SYN_REPORT, 0)
         tecla(n, c, 0)
+    elif acc == 'rep': manda(n, EV_KEY, int(a[0]), 2); manda(n, EV_SYN, SYN_REPORT, 0)
     elif acc == 'latido':
         c, ms = int(a[0]), int(a[1]); ini = time.monotonic()
         while (time.monotonic() - ini) * 1000 < ms:
