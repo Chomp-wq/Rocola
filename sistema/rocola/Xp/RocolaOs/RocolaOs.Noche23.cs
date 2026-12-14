@@ -26,14 +26,17 @@ namespace Rocola
                 Que = "el modo noche empieza a las 11 de la noche: se pone UNA vez (marca noche_desde_23); despues manda el dueno",
                 DeFabrica = true,
                 Claves = new[] { RocolaOsClave.SiNo(RocolaOsNoche23Marca, false, true, "ya se puso UNA vez el modo noche a las 23:00 (decision del 14-12-2026); despues manda el dueno") },
-                Arranca = f => f.RocolaOsNoche23UnaVez(),
+                // (al juntar, 14-12-2026) en el LATIDO y solo con la configuracion de XP ya leida: en Arranca (g21) LoadConfigPrefs aun no ha corrido y
+                // SaveConfigPrefs escribia rocola_config.txt entero con los valores de fabrica (el modo billar, el ecualizador del dueno, las carpetas...)
+                Latido = f => { if (RocolaOsConfigLeida && !rocolaOsNoche23Mirado) { rocolaOsNoche23Mirado = true; f.RocolaOsNoche23UnaVez(); } },
             });
         }
 
-        // (RocolaOs.Arranca: despues de LoadConfigPrefs, en el hilo de la pantalla)
+        private static bool rocolaOsNoche23Mirado;
+        // (el primer latido con rocola_config.txt ya leido -RocolaOsConfigLeida, RocolaOs.ArranqueMedida.cs-, en el hilo de la pantalla)
         internal void RocolaOsNoche23UnaVez()
         {
-            if (!RocolaOs.Activo || RocolaOs.AjusteSiNo(RocolaOsNoche23Marca)) return;
+            if (!RocolaOs.Activo || !RocolaOsConfigLeida || RocolaOs.AjusteSiNo(RocolaOsNoche23Marca)) return;
             try
             {
                 int antes = UnicaNocheInicio();
