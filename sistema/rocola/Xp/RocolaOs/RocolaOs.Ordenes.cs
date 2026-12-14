@@ -55,5 +55,22 @@ namespace Rocola
             try { Console.Out.Flush(); Console.Error.Flush(); } catch { }
             Environment.Exit(r);
         }
+
+        // (14-12-2026, al probar los parches de la 55) LA MISMA ORDEN, PERO PARA UNA PRUEBA QUE NECESITA HILOS (un reloj de System.Threading,
+        // el ThreadPool, un hilo propio): dentro del inicializador no corren (lo de arriba). Aqui solo se aparta; la corre DespuesDelInicio
+        // de Plataforma/PruebasLinux.cs al empezar el Main de XP (despues de la instancia unica, como --prueba-video: con otra rocola abierta
+        // en la misma carpeta de datos no corre), con Si, asi que sale igual: con lo que devuelva y sin abrir la rocola.
+        private static string pendiente; private static Func<string[], int> pendienteCorre;
+        internal static void ConHilos(string orden, Func<string[], int> corre)
+        {
+            string[] a;
+            try { a = Environment.GetCommandLineArgs(); } catch { return; }
+            if (a == null || a.Length < 2 || a[1] != orden || corre == null) return;
+            pendiente = orden; pendienteCorre = corre;
+        }
+        internal static void CorrePendiente()
+        {
+            if (pendiente != null) Si(pendiente, pendienteCorre);
+        }
     }
 }

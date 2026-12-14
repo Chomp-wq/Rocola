@@ -15,7 +15,7 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-adelanta-cursor", Corre); }
+        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-adelanta-cursor", Corre); }   // (con hilos: espera al reloj)
 
         private static int bien, mal;
         private static void Si(string que, bool ok) { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; }
