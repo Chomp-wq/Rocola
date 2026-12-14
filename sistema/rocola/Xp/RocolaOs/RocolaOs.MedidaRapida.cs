@@ -187,14 +187,15 @@ namespace Rocola
                 {
                     while (true)
                     {
-                        while (!libres.Wait(50)) if (acabo.IsSet) return false;   // (el medidor fallo: no hay quien vacie el tubo)
+                        bool hueco = false;
+                        while (!(hueco = libres.Wait(50)) && !acabo.IsSet) { }
+                        if (!hueco) break;   // (el medidor fallo: no hay quien vacie el tubo)
                         int r = x.Read(b[w], 0, b[w].Length);
                         n[w] = r; w = (w + 1) % Huecos;
                         llenos.Release();
-                        if (r <= 0) break;
-                        if ((++vueltas & 3) == 0 && cancela != null && cancela()) { Volatile.Write(ref dejar, true); return false; }
+                        if (r <= 0) { bien = true; break; }
+                        if ((++vueltas & 3) == 0 && cancela != null && cancela()) break;
                     }
-                    bien = true;
                 }
                 finally
                 {
@@ -202,6 +203,7 @@ namespace Rocola
                     acabo.Wait();
                 }
                 if (fallo != null) { Interlocked.Increment(ref Fallos); RocolaOs.Falla(RocolaOsMedidaRapida.Nombre, "el medidor en su hilo", fallo); return false; }
+                if (!bien) return false;
                 Interlocked.Increment(ref Hechos);
                 return true;
             }

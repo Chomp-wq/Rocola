@@ -116,8 +116,14 @@ namespace Rocola
                     h1 = Huella(a); h2 = Huella(b);
                     if (h1 != h2) break;
                 }
-                Console.WriteLine("HILOS" + cad + " " + Path.GetFileName(mp3) + " uno=" + h1 + " dos=" + h2 + (h1 == h2 ? " IGUAL" : " DISTINTA") + " reloj_uno=" + N(r1, "0") + " reloj_dos=" + N(r2, "0") + " (ms)");
-                return h1 == h2 ? 0 : 1;
+                // y cancelada a media cancion (la tercera vez que se pregunta): en dos hilos sale sin medida y sin quedarse esperando al medidor
+                int veces = 0; long tc = System.Diagnostics.Stopwatch.GetTimestamp();
+                RocolaOsMedidaNueva c = RocolaOsMideRapida(mp3, cad, par, delegate { return ++veces >= 3; }, double.MaxValue, true, out porque, out seg);
+                double rc = RocolaOs.Ms(tc);
+                bool cancelo = c == null && porque == "cancelada" && veces == 3;
+                Console.WriteLine("HILOS" + cad + " " + Path.GetFileName(mp3) + " uno=" + h1 + " dos=" + h2 + (h1 == h2 ? " IGUAL" : " DISTINTA") + " reloj_uno=" + N(r1, "0") + " reloj_dos=" + N(r2, "0") + " (ms)"
+                    + " cancelada=" + (cancelo ? "si" : "NO") + " en " + N(rc, "0") + " ms");
+                return h1 == h2 && cancelo ? 0 : 1;
             }
             private static double G(double l, double tp) { return Math.Max(-40.0, Math.Min(20.0, Math.Min(-18.0 - l, -1.0 - tp))); }
             private static void Error(string mp3, char cad)
@@ -132,7 +138,7 @@ namespace Rocola
                 double ce = Cpu() - c0, we = RocolaOs.Ms(r0);
                 if (q == null || e == null) { Console.WriteLine("ERROR" + cad + " " + Path.GetFileName(mp3) + " nula rapida=" + (q == null ? porque : "si") + " entera=" + (e == null ? "null" : "si")); return; }
                 double gq = G(q.Lufs, q.TpDb), ge = G(e.Lufs, e.TpDb);
-                string arr = (f != null && f.TapaAlgo ? "tapa" : "") + (f != null && f.Arreglos().Algo ? "+arreglos" : "") + (e.CanalMudo >= 0 || e.Invertido || e.ContinuaL != 0f || e.ContinuaR != 0f ? "+xp" : "");
+                string arr = (f != null && f.TapaAlgo ? "tapa" : "") + (f != null && f.Arreglos().Algo ? "+arreglos" : "") + (e.CanalMudo >= 0 || e.Invertido || e.ContinuaL != 0f || e.ContinuaR != 0f ? "+xp" : "") + (e.ZumbidoHz > 0 ? "+zumbido" : "");
                 Console.WriteLine("ERROR" + cad + " " + Path.GetFileName(mp3) + " seg=" + N(q.Segundos, "0.0")
                     + " lq=" + N(q.Lufs, "0.000") + " le=" + N(e.Lufs, "0.000") + " tpq=" + N(q.TpDb, "0.000") + " tpe=" + N(e.TpDb, "0.000")
                     + " dl=" + N(q.Lufs - e.Lufs, "0.000") + " dtp=" + N(q.TpDb - e.TpDb, "0.000") + " gq=" + N(gq, "0.000") + " ge=" + N(ge, "0.000") + " dg=" + N(gq - ge, "0.000")

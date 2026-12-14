@@ -11,7 +11,8 @@
 #     vivo      una con continua (pide el arreglo de XP): sonada entera, la segunda vez sigue MEDIDA (antes la de en vivo, algoritmo 0, la pisaba)
 #     salta     una que se salta a los 6 s: la entera de la cola queda igual y la segunda vez suena medida
 #     capturas  «Preparando canción…» a 1280x1024 y 1024x768 (con REF: las de antes, el programa de referencia) en $CAP
-#     cuadros   los tiempos de los cuadros (1280x1024, la rocola en los nucleos 0 y 1) mientras se prepara: con la rapida, sin ella, y con la ya medida
+#     cuadros   los tiempos de los cuadros (1280x1024, la rocola en los nucleos CPUS, de fabrica 0,1: como el A4) mientras se prepara la tuba: con la
+#               rapida, sin ella (la espera de P10 con la entera en la cola) y con la ya medida (no se mide nada), alternadas, dos veces; sin el repaso
 #   REF: el programa de referencia (la carpeta con rocola-xp.dll), para las capturas de antes y la escena vivo con el de antes
 #   W (/root/rocola-trabajo/v55/MR/prueba; se rehace), CAP (/root/rocola-trabajo/v55/MR/capturas), DATOS0 (/root/rocola-trabajo/port/ventanas/datos0)
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
@@ -168,11 +169,11 @@ fi
 if [[ " $escenas " == *" cuadros "* ]]; then
   echo "== cuadros (1280x1024, la rocola en los nucleos 0 y 1 como el A4; la tuba de 150 s con la rocola callada)"
   VIS="cielo,fiestas,clima,vidrio,aurora_vibra,mr-cuadros"
-  for v in rapida sin medida; do
-    for k in 1 2; do
+  for k in 1 2; do
+    for v in rapida sin medida; do
       os="$LOS,$VIS"; [ $v = sin ] && os="$SIN,$VIS"
       if [ $v = medida ]; then d=$W/datos-cuad-rapida-$k; else d=$(datos cuad-$v-$k); fi   # (la ya medida: la misma carpeta de la rapida, que la cola ya midio)
-      PRE="taskset -c 0,1" PANTALLA=fuera:1280x1024 escena cuad-$v-$k "$d" 34 '16:pon Disco Banda/01 tuba.mp3\n' -- $os ROCOLA_MR_CUADROS="$W/cuad-$v-$k.txt"
+      PRE="taskset -c ${CPUS:-0,1}" PANTALLA=fuera:1280x1024 escena cuad-$v-$k "$d" 34 '16:pon Disco Banda/01 tuba.mp3\n' -- $os ROCOLA_MR_CUADROS="$W/cuad-$v-$k.txt" ROCOLA_CN_SIN_REPASO=1
     done
   done
   python3 "$G/cuadros.py" "$W"/cuad-*.txt | tee "$W/cuadros.txt" | sed 's/^/   /'
