@@ -4,6 +4,8 @@
 //   ... error A|B MP3...                                    la medida rapida (como va a sonar la primera vez: sin ficha ni arreglos) contra la entera
 //                                                           (la de la cola: sin ficha, con su primera pasada y la segunda si la pide) de cada cancion: la
 //                                                           sonoridad, el pico real y la ganancia (T = -18, C = -1, sin EQ del dueno), el procesador y el reloj
+//   ... hilos A|B MP3...                                    la rapida en un hilo y en dos (el medidor aparte, RocolaOsTuboMedida): lo medido IGUAL bit a bit
+//                                                           (la huella de todo lo medido) y el reloj de cada una (lo mejor de 3, alternadas)
 // Con ROCOLA_OS=1, ROCOLA_DATOS en una carpeta vacia (los ajustes de fabrica: el billar con su bajo virtual) y ROCOLA_PANTALLA=fuera:64x64.
 using System;
 using System.Collections.Generic;
@@ -27,6 +29,7 @@ namespace Rocola
             {
                 if (a.Length >= 3 && a[0] == "perfil") { for (int i = 2; i < a.Length; i++) Perfil(a[i], a[1][0]); return 0; }
                 if (a.Length >= 3 && a[0] == "error") { for (int i = 2; i < a.Length; i++) Error(a[i], a[1][0]); return 0; }
+                if (a.Length >= 3 && a[0] == "hilos") { int mal = 0; for (int i = 2; i < a.Length; i++) mal += Hilos(a[i], a[1][0]); Console.WriteLine("HILOS " + (mal == 0 ? "TODO IGUAL" : mal + " DISTINTAS")); return mal == 0 ? 0 : 1; }
                 Console.Error.WriteLine("uso: rocola-xp --prueba-medida-rapida perfil A|B MP3...");
                 return 2;
             }
@@ -84,6 +87,37 @@ namespace Rocola
                 p.Mp3 = RocolaOsArreglosDe(mp3); p.Ficha = RocolaOsFichas.Valida(mp3);
                 p.Firma = RocolaOsMedidaRapida.FirmaDe(0, -1, false, 0f, 0f, p.Mp3, p.Ficha);
                 return p;
+            }
+            // la huella de todo lo medido (cada numero por sus bits)
+            internal static string Huella(RocolaOsMedidaNueva m)
+            {
+                using (System.Security.Cryptography.IncrementalHash h = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
+                {
+                    void D(double v) { h.AppendData(BitConverter.GetBytes(BitConverter.DoubleToInt64Bits(v))); }
+                    D(m.Segundos); D(m.Lufs); D(m.TpDb); D(m.PicoDb); D(m.Lra); D(m.CorteHz); D(m.InicioUtil); D(m.FinUtil);
+                    if (m.Tercios != null) foreach (float f in m.Tercios) D(f);
+                    if (m.PicosEq != null) foreach (float f in m.PicosEq) D(f);
+                    return Convert.ToHexString(h.GetHashAndReset()).ToLowerInvariant().Substring(0, 16);
+                }
+            }
+            private static int Hilos(string mp3, char cad)
+            {
+                RocolaOsMedidaRapida.Parametros par = ParametrosSinNada(mp3);
+                string h1 = null, h2 = null, porque; double seg, r1 = double.MaxValue, r2 = double.MaxValue;
+                for (int v = 0; v < 3; v++)
+                {
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    RocolaOsMedidaNueva a = RocolaOsMideRapida(mp3, cad, par, null, double.MaxValue, false, out porque, out seg);
+                    r1 = Math.Min(r1, RocolaOs.Ms(t0));
+                    t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    RocolaOsMedidaNueva b = RocolaOsMideRapida(mp3, cad, par, null, double.MaxValue, true, out porque, out seg);
+                    r2 = Math.Min(r2, RocolaOs.Ms(t0));
+                    if (a == null || b == null) { Console.WriteLine("HILOS " + Path.GetFileName(mp3) + " nula"); return 1; }
+                    h1 = Huella(a); h2 = Huella(b);
+                    if (h1 != h2) break;
+                }
+                Console.WriteLine("HILOS" + cad + " " + Path.GetFileName(mp3) + " uno=" + h1 + " dos=" + h2 + (h1 == h2 ? " IGUAL" : " DISTINTA") + " reloj_uno=" + N(r1, "0") + " reloj_dos=" + N(r2, "0") + " (ms)");
+                return h1 == h2 ? 0 : 1;
             }
             private static double G(double l, double tp) { return Math.Max(-40.0, Math.Min(20.0, Math.Min(-18.0 - l, -1.0 - tp))); }
             private static void Error(string mp3, char cad)

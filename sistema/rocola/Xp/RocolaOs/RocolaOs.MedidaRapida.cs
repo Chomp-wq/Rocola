@@ -42,6 +42,9 @@ namespace Rocola
             return s != null && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) && v >= min && v <= max ? v : deFabrica;
         }
         internal static bool Encendida { get { return RocolaOs.Encendida(Nombre); } }
+        // LOS DOS NUCLEOS: con 2 procesadores o mas, el medidor va en otro hilo (a nice 19: solo usa lo que la pantalla y el sonido dejan libre) y la
+        // cadena en el que abre la cancion (RocolaOsTuboMedida). ROCOLA_MR_HILOS=1 (las pruebas) lo deja en uno.
+        internal static readonly bool DosHilos = Environment.ProcessorCount >= 2 && Environment.GetEnvironmentVariable("ROCOLA_MR_HILOS") != "1";
         // (solo las pruebas: las capturas de «Preparando cancion…») lo que se espera de mas al acabar cada medida rapida
         internal static readonly int RetrasoMs = LeeEntero("ROCOLA_MR_RETRASO_MS", 0, 0, 20000);
         internal static bool ConPreparando { get { return RocolaOs.Activo && Encendida && RocolaOs.AjusteSiNo(ClavePreparando); } }
@@ -143,6 +146,68 @@ namespace Rocola
         internal static string UltimaLinea = "";
     }
 
+    // EL TUBO DE LA MEDIDA RAPIDA EN DOS HILOS: la cadena (decodificar, convertir, los arreglos y la B: ~78 % del trabajo) la lee el hilo que llama y cada
+    // trozo pasa, tal cual y en su orden, al medidor (~22 %), que corre en otro hilo a nice 19 (de fondo: cede a la pantalla y al sonido; si no le toca
+    // procesador, el tubo se llena y la cadena espera: nunca tarda mas que en un hilo). El medidor recibe LOS MISMOS TROZOS EN EL MISMO ORDEN que en un hilo:
+    // lo medido es el mismo, bit a bit (--prueba-medida-rapida hilos). Ocho trozos de RocolaOsMideBloque (sin memoria por trozo: los mismos arreglos).
+    internal static class RocolaOsTuboMedida
+    {
+        internal const int Huecos = 8;
+        internal static long Hechos, Fallos;
+        // true si se midio todo; false si se cancelo o fallo el medidor (lo que se midio no vale)
+        internal static bool Pasa(ISampleProvider x, RocolaOsMedidor med, Func<bool> cancela)
+        {
+            float[][] b = new float[Huecos][]; int[] n = new int[Huecos];
+            for (int i = 0; i < Huecos; i++) b[i] = new float[Form1.RocolaOsMideBloque];
+            using (SemaphoreSlim libres = new SemaphoreSlim(Huecos), llenos = new SemaphoreSlim(0))
+            using (ManualResetEventSlim acabo = new ManualResetEventSlim(false))
+            {
+                Exception fallo = null; bool dejar = false;
+                RocolaOs.Hilo(RocolaOsMedidaRapida.Nombre + "-medidor", delegate
+                {
+                    try
+                    {
+                        int k = 0;
+                        while (true)
+                        {
+                            llenos.Wait();
+                            int r = n[k];
+                            if (r <= 0 || Volatile.Read(ref dejar)) break;
+                            med.Procesa(b[k], 0, r);
+                            k = (k + 1) % Huecos;
+                            libres.Release();
+                        }
+                    }
+                    catch (Exception ex) { fallo = ex; }
+                    finally { acabo.Set(); }
+                });
+                bool bien = false;
+                int w = 0, vueltas = 0;
+                try
+                {
+                    while (true)
+                    {
+                        while (!libres.Wait(50)) if (acabo.IsSet) return false;   // (el medidor fallo: no hay quien vacie el tubo)
+                        int r = x.Read(b[w], 0, b[w].Length);
+                        n[w] = r; w = (w + 1) % Huecos;
+                        llenos.Release();
+                        if (r <= 0) break;
+                        if ((++vueltas & 3) == 0 && cancela != null && cancela()) { Volatile.Write(ref dejar, true); return false; }
+                    }
+                    bien = true;
+                }
+                finally
+                {
+                    if (!bien) { Volatile.Write(ref dejar, true); n[w] = 0; llenos.Release(); }   // (que el medidor salga ya)
+                    acabo.Wait();
+                }
+                if (fallo != null) { Interlocked.Increment(ref Fallos); RocolaOs.Falla(RocolaOsMedidaRapida.Nombre, "el medidor en su hilo", fallo); return false; }
+                Interlocked.Increment(ref Hechos);
+                return true;
+            }
+        }
+    }
+
     public partial class Form1
     {
 #pragma warning disable CA2255
@@ -196,7 +261,10 @@ namespace Rocola
 
         // LA MEDIDA RAPIDA: una pasada de la cancion entera por la cadena tal como va a sonar ahora, con el medidor de siempre. null si no se pudo, si se
         // cancelo o si no cabia en 'restanteMs' con el ritmo de las anteriores ('porque' lo dice). Cualquier hilo (nada del estado de XP).
+        // 'dosHilos': el medidor en otro hilo (RocolaOsTuboMedida: lo mismo, bit a bit; la cadena sigue en este)
         internal static RocolaOsMedidaNueva RocolaOsMideRapida(string ruta, char cadena, RocolaOsMedidaRapida.Parametros par, Func<bool> cancela, double restanteMs, out string porque, out double segundos)
+        { return RocolaOsMideRapida(ruta, cadena, par, cancela, restanteMs, RocolaOsMedidaRapida.DosHilos, out porque, out segundos); }
+        internal static RocolaOsMedidaNueva RocolaOsMideRapida(string ruta, char cadena, RocolaOsMedidaRapida.Parametros par, Func<bool> cancela, double restanteMs, bool dosHilos, out string porque, out double segundos)
         {
             porque = null; segundos = 0;
             string huella0 = cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "-";
@@ -218,12 +286,19 @@ namespace Rocola
                 ISampleProvider a441 = RocolaOsA441Pon(s, r, false);
                 ISampleProvider x = RocolaOsNucleo(r, new RocolaOsPiezaEntrada(a441, null, false), par.ZumbidoHz);
                 RocolaOsMedidor med = new RocolaOsMedidor(r.Tasa);
-                float[] b = new float[RocolaOsMideBloque];
-                int n, vueltas = 0;
-                while ((n = x.Read(b, 0, b.Length)) > 0)
+                if (dosHilos)
                 {
-                    med.Procesa(b, 0, n);
-                    if ((++vueltas & 3) == 0 && cancela != null && cancela()) { porque = "cancelada"; return null; }
+                    if (!RocolaOsTuboMedida.Pasa(x, med, cancela)) { porque = "cancelada"; return null; }
+                }
+                else
+                {
+                    float[] b = new float[RocolaOsMideBloque];
+                    int n, vueltas = 0;
+                    while ((n = x.Read(b, 0, b.Length)) > 0)
+                    {
+                        med.Procesa(b, 0, n);
+                        if ((++vueltas & 3) == 0 && cancela != null && cancela()) { porque = "cancelada"; return null; }
+                    }
                 }
                 RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
                 med.Cierra(m);
