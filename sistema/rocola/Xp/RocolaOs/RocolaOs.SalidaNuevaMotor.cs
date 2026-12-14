@@ -44,6 +44,8 @@ namespace Rocola
         internal static volatile bool Caida;       // la tarjeta se fue: las fuentes lanzan ENODEV
         internal static volatile bool Rendida;     // no abrio por hw: al arrancar: esta sesion, el camino de XP
         private static volatile bool parar;
+        // (la 55, DW) la revision de las tarjetas espera aqui en vez de despertar cada 100 ms para mirar «parar» (Para lo senala)
+        private static readonly ManualResetEventSlim pararSenal = new ManualResetEventSlim(false);
         private static Thread hilo;
         private static readonly ManualResetEventSlim primeraVez = new ManualResetEventSlim(false);
 
@@ -116,7 +118,7 @@ namespace Rocola
         internal static bool Arranca(int esperaMs)
         {
             if (hilo != null) return Abierta;
-            Arrancada = true; parar = false;
+            Arrancada = true; parar = false; pararSenal.Reset();
             hilo = RocolaOs.Hilo("salida-nueva", ThreadPriority.Highest, Bucle);
             RocolaOs.Hilo("salida-nueva-revisa", Revisa);   // (30-11-2026, rendimiento) la revision de las tarjetas, fuera del hilo del motor
             primeraVez.Wait(Math.Max(0, esperaMs));
@@ -124,7 +126,7 @@ namespace Rocola
         }
         internal static void Para()
         {
-            parar = true;
+            parar = true; pararSenal.Set();
             Thread h = hilo;
             if (h != null && h != Thread.CurrentThread) { try { h.Join(1500); } catch { } }
         }
