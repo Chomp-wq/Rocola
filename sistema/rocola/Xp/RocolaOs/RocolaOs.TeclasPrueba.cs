@@ -394,8 +394,8 @@ namespace Rocola
                 t = 61000; TeclasBitacora.Escribe("nucleo", "otro");
                 Si("  al minuto siguiente dice cuantos callo (69) y deja pasar", sal.Count == 33 && sal[31].Contains("69 renglones mas") && sal[32] == "otro");
                 sal.Clear(); t = 200000;
-                for (int i = 0; i < 100; i++) TeclasBitacora.Escribe("moneda", "m" + i);
-                Si("  las monedas tienen un tope mayor (90)", sal.Count == 91);
+                for (int i = 0; i < 300; i++) TeclasBitacora.Escribe("moneda", "m" + i);
+                Si("  las monedas tienen un tope mayor (240)", sal.Count == 241);
             }
             finally { TeclasBitacora.Salida = antes; TeclasBitacora.PonReloj(null); }
         }
