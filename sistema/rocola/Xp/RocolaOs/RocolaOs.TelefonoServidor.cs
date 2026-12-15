@@ -22,7 +22,7 @@ using System.Threading;
 
 namespace Rocola
 {
-    internal static partial class RocolaOsTelefonoServidor   // (partial: la 55, T1, en RocolaOs.Telefono55Seguro.cs)
+    internal static partial class RocolaOsTelefonoServidor   // (partial: la 55, T1 y T2, en RocolaOs.Telefono55Seguro.cs)
     {
         private const int MaxConexiones = 8, MaxCabecera = 8192, MaxCuerpo = 4096;
         private static volatile TcpListener oyente; private static readonly object candado = new object(); private static Thread hilo; private static volatile bool parar;
@@ -313,6 +313,9 @@ namespace Rocola
         {
             despues = null;
             string nombre = tel.Nombre;
+            // (la 55, T2) un ENCARGADO solo puede lo suyo: la rocola lo comprueba aqui en cada peticion, aunque la pagina no lo ensene
+            if (tel.Encargado && !RocolaOsTelSeguro.LeToca(p.Metodo, resto)) { Envia(ns, 403, "application/json; charset=utf-8", Bytes("{\"error\":\"Esto lo hace el teléfono del dueño.\"}")); return; }
+            if (p.Metodo == "POST" && resto == "api/t55/encargado") { AgregaEncargado(ns, p, tel); return; }   // (la 55, T2: el dueno agrega un encargado; su QR, cifrado si es seguro)
             // (la 55, TB) las rutas de las ideas nuevas que no son ordenes cortas: la foto de la pantalla, las portadas de la fila y la subida de canciones
             RocolaOsIdeasRespuesta ri = RocolaOsTelefonoIdeas.Ruta(p.Metodo, resto, p.Q, nombre, ns, p.Largo, p.Inicial);
             if (ri != null) { Envia(ns, ri.Codigo, ri.Tipo, ri.Cuerpo, ri.Extra); return; }

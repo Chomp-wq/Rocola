@@ -1,4 +1,4 @@
-// ROCOLA OS (la 55, encargo de claude/55-telefono): T1 «LA LLAVE QUE NO VIAJA» (clave telefono_seguro), LADO DE LA ROCOLA.
+// ROCOLA OS (la 55, encargo de claude/55-telefono): T1 «LA LLAVE QUE NO VIAJA» (clave telefono_seguro) Y T2 «TELEFONOS DE ENCARGADO» (clave telefono_roles), LADO DE LA ROCOLA.
 // T1, en palabras simples (INFORME.md lo cuenta igual):
 //   - El QR de enlazar lleva la llave DESPUES del «#» (http://rocola:8741/e/#LLAVE). Lo que va despues del «#» el navegador NUNCA lo manda por la red: la pagina lo lee
 //     de su propia direccion. La llave del QR (la provisional, de un solo uso y 10 minutos) se vuelve la llave del telefono: nunca viaja por el WiFi.
@@ -12,7 +12,8 @@
 //   - Las imagenes (<img>) y las descargas (<a>) no pueden llevar cabeceras: la rocola da un PASE en una galleta (HttpOnly, SameSite=Strict, solo /s/, 10 minutos)
 //     con cada lectura firmada del estado, y el pase SOLO sirve para leer las portadas, la foto de la pantalla y las dos descargas (nada que cambie algo).
 //   - Los telefonos ya enlazados siguen entrando como hoy (/t/<llave>/) hasta que se enlacen otra vez; uno enlazado de la forma segura ya NO entra por /t/.
-// Con la clave apagada y ningun telefono seguro: /s/ da 404, /e/ como antes y el estado y la pagina salen como en la base.
+// T2: el tipo va en la quinta columna del archivo («e»); la rocola comprueba en CADA peticion que un encargado pide algo suyo (LeToca); si no, 403.
+// Con las dos claves apagadas y ningun telefono seguro ni encargado: /s/ da 404, /e/ como antes y el estado y la pagina salen como en la base.
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -25,30 +26,47 @@ namespace Rocola
 {
     internal static class RocolaOsTelSeguro
     {
-        internal const string Clave = "telefono_seguro";
+        internal const string Clave = "telefono_seguro", ClaveRoles = "telefono_roles";
         internal const int NumSeg = 120, NumLote = 16, PaseSeg = 600, UsadosMax = 8192, PasesMax = 32;
         private static readonly byte[] secreto = RandomNumberGenerator.GetBytes(32);   // (nace con el programa; solo en memoria)
         private static readonly Dictionary<string, long> usados = new Dictionary<string, long>(StringComparer.Ordinal);   // numero -> hasta cuando se recuerda (s)
         private sealed class Pase { internal string Hash; internal long Hasta; }
         private static readonly Dictionary<string, Pase> pases = new Dictionary<string, Pase>(StringComparer.Ordinal);
+        internal static volatile bool EligeEncargado;   // (T2) lo elegido en Ctrl+F3 -> Telefono: «Dueño (todo)» (false, de entrada) o «Encargado»
         internal static long Firmadas, Rechazadas, Repetidas;   // (pruebas y vivo)
 
         private static bool Base { get { return RocolaOs.Activo && RocolaOs.Encendida(RocolaOsTelefono.Nombre); } }
         internal static bool Encendida { get { return Base && RocolaOs.AjusteSiNo(Clave); } }
+        internal static bool RolesActiva { get { return Base && RocolaOs.AjusteSiNo(ClaveRoles); } }
         // /s/ existe con la clave encendida o con algun telefono ya enlazado de la forma segura (apagar la clave no deja fuera a nadie)
         internal static bool Vivo { get { return Base && (RocolaOs.AjusteSiNo(Clave) || RocolaOsTelefono.HayCon('s')); } }
-        // la pagina lleva lo de T1 (el aviso) con la clave encendida o con algun telefono seguro
-        internal static bool PaginaLoUsa { get { return Base && (RocolaOs.AjusteSiNo(Clave) || RocolaOsTelefono.HayCon('s')); } }
-        // en Ctrl+F3 la lista dice si es seguro
+        // la pagina lleva lo de T1 y T2 (aviso, tipo, encargado) con alguna clave encendida o con algun telefono seguro o encargado
+        internal static bool PaginaLoUsa { get { return Base && (RocolaOs.AjusteSiNo(Clave) || RocolaOs.AjusteSiNo(ClaveRoles) || RocolaOsTelefono.HayCon('s') || RocolaOsTelefono.HayCon('e')); } }
+        // en Ctrl+F3 la lista dice el tipo y si es seguro
         internal static bool ListaNueva { get { return PaginaLoUsa; } }
 
-        // lo de ESTE telefono en su estado ("t55tel":{...},): vacio si T1 no esta en uso (asi el estado sale como en la base)
+        // ================================================================== T2: lo que le toca a un encargado (todo lo demas: 403)
+        internal static bool LeToca(string metodo, string resto)
+        {
+            if (metodo == "GET")
+                switch (resto) { case "": case "manifest.webmanifest": case "icono-192.png": case "icono-512.png": case "api/estado": case "api/pedir/buscar": case "api/portada": return true; }
+            if (metodo == "POST")
+            {
+                if (resto.StartsWith("api/pedir/", StringComparison.Ordinal)) return true;   // (la fila: poner, mover, saltar, regresar, quitar, deshacer; TF ya mira su clave)
+                if (resto == "api/t55/algo-paso") return true;
+            }
+            return false;
+        }
+
+        // lo de ESTE telefono en su estado ("t55tel":{...},): vacio si nada de T1/T2 esta en uso (asi el estado sale como en la base)
         internal static string DelTelefono(RocolaOsTelefonoEnlazado tel, bool porS)
         {
             if (tel == null || !Base) return "";
-            bool t1 = RocolaOs.AjusteSiNo(Clave);
-            if (!t1 && !tel.Seguro) return "";
-            return "\"t55tel\":{\"seguro\":" + (porS ? "true" : "false") + ",\"avisoEnlazar\":" + (t1 && !porS ? "true" : "false") + "},";
+            bool t1 = RocolaOs.AjusteSiNo(Clave), t2 = RocolaOs.AjusteSiNo(ClaveRoles);
+            if (!t1 && !t2 && !tel.Seguro && !tel.Encargado) return "";
+            return "\"t55tel\":{\"rol\":" + (tel.Encargado ? "\"encargado\"" : "\"dueno\"") + ",\"seguro\":" + (porS ? "true" : "false")
+                + ",\"avisoEnlazar\":" + (t1 && !porS ? "true" : "false") + ",\"agrega\":" + (t2 && !tel.Encargado ? "true" : "false")
+                + ",\"agregaSeguro\":" + (!t1 || porS ? "true" : "false") + "},";
         }
 
         // ================================================================== los numeros de un solo uso
@@ -201,6 +219,20 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
             return i < 0 ? p : p.Substring(0, i) + FirmaJs + p.Substring(i);
         }
 
+        // ================================================================== T2: el QR del encargado para la pagina del dueno (cifrado si el dueno es seguro)
+        // bits del QR, renglon por renglon, el primero en el bit alto; con la llave, cada bloque de 32 bytes se mezcla con HMAC(llave, "qr\n"+numero+"\n"+i)
+        internal static string QrHex(bool[,] m, byte[] llave, string num)
+        {
+            int n = m.GetLength(0); byte[] b = new byte[(n * n + 7) / 8];
+            for (int y = 0, k = 0; y < n; y++) for (int x = 0; x < n; x++, k++) if (m[y, x]) b[k >> 3] |= (byte)(0x80 >> (k & 7));
+            if (llave != null)
+                for (int i = 0; i * 32 < b.Length; i++)
+                {
+                    byte[] f = HMACSHA256.HashData(llave, Encoding.UTF8.GetBytes("qr\n" + num + "\n" + i.ToString(CultureInfo.InvariantCulture)));
+                    for (int j = 0; j < 32 && i * 32 + j < b.Length; j++) b[i * 32 + j] ^= f[j];
+                }
+            return Convert.ToHexString(b).ToLowerInvariant();
+        }
     }
 
     internal static partial class RocolaOsTelefonoServidor
@@ -283,5 +315,39 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
             return false;
         }
 
+        // (la 55, T2) «Agregar teléfono de encargado» desde el telefono de un DUENO: la orden corre en el hilo de la pantalla (con su tope); el QR lo arma la rocola
+        private static void AgregaEncargado(NetworkStream ns, Peticion p, RocolaOsTelefonoEnlazado tel)
+        {
+            const string J = "application/json; charset=utf-8";
+            if (!RocolaOsTelSeguro.RolesActiva) { Envia(ns, 404, J, Bytes("{\"error\":\"Los teléfonos de encargado están apagados en esta rocola.\"}")); return; }
+            bool seguroVia = p.Num.Length > 0 && tel.Seguro;
+            if (RocolaOsTelSeguro.Encendida && !seguroVia) { Envia(ns, 409, J, Bytes("{\"error\":\"Primero vuelve a enlazar este teléfono (Ctrl+F3 → Teléfono): así el QR del encargado no viaja por el WiFi.\"}")); return; }
+            int cod; string mal; Action nada;
+            string c = RocolaOsTelefonoMando.Ejecuta(tel.Nombre, "api/t55/encargado", p.Q, out cod, out mal, out nada);
+            if (c == null) { Envia(ns, cod, J, Bytes("{\"error\":" + Q(mal ?? "") + "}")); return; }
+            string prov = RocolaOsTelefono.ProvisionalDe(tel.Nombre), url = prov == null ? null : RocolaOsTelefono.UrlDeEnlace(prov);
+            if (url == null) { Envia(ns, 409, J, Bytes("{\"error\":\"La rocola no tiene red: sin ella no se puede enlazar un teléfono.\"}")); return; }
+            bool[,] m = RocolaOsQr.Codifica(url, RocolaOsQr.M);
+            byte[] llave = seguroVia ? Convert.FromHexString(tel.Hash) : null;
+            string nom; if (!p.Q.TryGetValue("nombre", out nom)) nom = "";
+            string qr = "\"qr\":{\"n\":" + m.GetLength(0).ToString(CultureInfo.InvariantCulture) + ",\"d\":\"" + RocolaOsTelSeguro.QrHex(m, llave, p.Num) + "\",\"cifrado\":" + (llave != null ? "true" : "false")
+                + ",\"num\":" + Q(p.Num) + ",\"seg\":" + RocolaOsTelefono.SegundosProvisional.ToString(CultureInfo.InvariantCulture) + ",\"nombre\":" + Q(RocolaOsTelefono.LimpiaNombre(nom)) + "},";
+            Envia(ns, 200, J, Json(tel.Nombre, qr + c));
+        }
+    }
+
+    public partial class Form1
+    {
+        // (la 55, T2) en el hilo de la pantalla: el telefono «nombre» (un dueno: el servidor ya lo comprobo) pide un QR para un encargado
+        internal string RocolaOsT55Encargado(string nombre, Dictionary<string, string> q, out int codigo, out string mal)
+        {
+            codigo = 200; mal = null;
+            if (!RocolaOsTelSeguro.RolesActiva) { codigo = 404; mal = "Los teléfonos de encargado están apagados en esta rocola."; return null; }
+            string nom; if (!q.TryGetValue("nombre", out nom)) nom = "";
+            string motivo; string k = RocolaOsTelefono.NuevaProvisionalEncargado(nombre, nom, out motivo);
+            if (k == null) { codigo = motivo != null && motivo.StartsWith("Escribe", StringComparison.Ordinal) ? 400 : 409; mal = motivo; return null; }
+            RocolaOs.Apunta(RocolaOsTelefono.Nombre, "el telefono «" + nombre + "» pidio un QR para enlazar al encargado «" + RocolaOsTelefono.LimpiaNombre(nom) + "» (dura 10 minutos y sirve una vez)");
+            return RocolaOsTelefonoCuerpo();
+        }
     }
 }

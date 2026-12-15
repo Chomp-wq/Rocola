@@ -10,15 +10,16 @@ namespace Rocola
     {
         private static bool F35 { get { return RocolaOsAnuncioBar.Activa; } }
         private static bool B29 { get { return RocolaOsAlgoPaso.Activa; } }
-        private static bool T1 { get { return RocolaOsTelSeguro.PaginaLoUsa; } }
 
-        internal static string Css { get { return Junta(F35 ? cssF35 : null, B29 ? cssB29 : null, T1 ? cssT1 : null); } }
+        private static bool T12 { get { return RocolaOsTelSeguro.PaginaLoUsa; } }
+
+        internal static string Css { get { return Junta(F35 ? cssF35 : null, B29 ? cssB29 : null, T12 ? cssT12 : null); } }
         // (T1) el aviso suave de arriba (va antes de lo de TB y TF en <!--IDEAS-INICIO-->)
-        internal static string HtmlInicio { get { return Junta(T1 ? inicioT1 : null); } }
-        internal static string HtmlMas { get { return Junta(F35 ? masF35 : null); } }
+        internal static string HtmlInicio { get { return Junta(T12 ? inicioT12 : null); } }
+        internal static string HtmlMas { get { return Junta(T12 ? masT12 : null, F35 ? masF35 : null); } }
         // (B29) lo que va justo debajo de «Ahora suena» (la marca <!--T55-TRAS-AHORA--> de la pagina; vacia con todo apagado)
         internal static string HtmlTrasAhora { get { return Junta(B29 ? ahoraB29 : null); } }
-        internal static string Js { get { return Junta(F35 ? jsF35 : null, B29 ? jsB29 : null, T1 ? jsT1 : null); } }
+        internal static string Js { get { return Junta(F35 ? jsF35 : null, B29 ? jsB29 : null, T12 ? jsT12 : null); } }
 
         private static string Junta(params string[] l)
         {
@@ -106,18 +107,40 @@ var ops=v.querySelectorAll('.apOp');for(var i=0;i<ops.length;i++)ops[i].onclick=
  api('api/t55/algo-paso','POST','que='+encodeURIComponent(q)).then(function(j){for(var k=0;k<bs.length;k++)bs[k].disabled=false;if(!j||!j.apuntado)return;
   $('apOkTx').textContent='Guardado a las '+j.apuntado+' con lo que pasó en esos minutos. Sale en la bitácora que sacas con el teléfono o la USB.';$('apElige').className='oculto';$('apOk').className='apOk'},function(){for(var k=0;k<bs.length;k++)bs[k].disabled=false})}})();
 """;
-        // ================================================================= T1: el aviso de «vuelve a enlazar»
-        // (la pagina es la MISMA para todos: lo de cada telefono llega en su estado, "t55tel")
-        private const string cssT1 = """
+
+        // ================================================================= T1 y T2: el aviso de «vuelve a enlazar», el telefono de encargado y «Agregar telefono de encargado»
+        // (la pagina es la MISMA para todos: lo de cada telefono llega en su estado, "t55tel"; la rocola comprueba cada orden, esto solo esconde)
+        private const string cssT12 = """
 .t1Aviso{border:1px solid #8a6a2c;border-radius:14px;background:rgba(233,196,106,.10);color:var(--am);padding:12px 14px;margin:0 0 12px;font-size:15px}.t1Aviso b{display:block;font-size:17px;margin-bottom:4px}
+.barra .t2chip{margin-left:8px;margin-right:auto;border:1px solid #8a6a2c;border-radius:99px;color:var(--am);font-size:12px;font-weight:800;padding:2px 8px}
+body.t2e #tSp,body.t2e #pInicio>.t:not([id]),body.t2e #idPerfiles,body.t2e #idPantFila,body.t2e #mas,body.t2e #nav,body.t2e #pAj,body.t2e #pMas,body.t2e #anVista{display:none!important}
+#t2Cv{display:block;margin:12px auto 6px;background:#fff;border-radius:8px;width:232px;height:232px;image-rendering:pixelated}#t2Qr .pq{text-align:center}
 """;
-        private const string inicioT1 = """
+        private const string inicioT12 = """
 <div class="t1Aviso oculto" id="t1Aviso"><b>Vuelve a enlazar este teléfono</b>para que su llave ya no viaje por el WiFi (Ctrl+F3 → Teléfono).<div class="pq">Se enlaza de nuevo con el mismo nombre; no pierdes nada.</div></div>
 """;
-        private const string jsT1 = """
-/* ---- T1: el aviso de «vuelve a enlazar» ---- */
-function t1Aplica(){var t=E&&E.t55tel;$('t1Aviso').className='t1Aviso'+(t&&t.avisoEnlazar?'':' oculto')}
-var t1PintaViejo=pinta;pinta=function(){t1PintaViejo();t1Aplica()};
+        private const string masT12 = """
+<div class="t oculto" id="t2Card"><div class="pq">TELÉFONOS DE ENCARGADO</div><p class="pq">Pone canciones y mueve la fila; no ve el volumen, el modo noche, los ajustes ni «Y más». Se quita solo desde la rocola (Ctrl+F3 → Teléfono).</p>
+ <input id="t2Nom" maxlength="24" placeholder="Su nombre (ej. Celular de Ana)" autocomplete="off" style="width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--t2);color:inherit">
+ <button class="btn" id="t2Pide" type="button" style="margin-top:10px">Agregar teléfono de encargado</button><div class="pq" id="t2Mal"></div>
+ <div class="oculto" id="t2Qr"><canvas id="t2Cv" width="232" height="232"></canvas><div class="pq" id="t2Tx"></div></div></div>
+""";
+        private const string jsT12 = """
+/* ---- T1 y T2: el tipo de este telefono, el aviso y el QR del encargado ---- */
+var T2={tim:0,hasta:0};
+function t2Aplica(){var t=E&&E.t55tel,enc=!!(t&&t.rol=='encargado');document.body.classList.toggle('t2e',enc);
+ var c=$('t2chip');if(enc&&!c){c=document.createElement('span');c.id='t2chip';c.className='t2chip';c.textContent='Encargado';var q=$('quien');q.parentNode.insertBefore(c,q.nextSibling)}if(c)c.style.display=enc?'':'none';
+ $('t1Aviso').className='t1Aviso'+(t&&t.avisoEnlazar?'':' oculto');$('t2Card').className='t'+(t&&t.agrega?'':' oculto')}
+function t2Bits(q){var h=q.d,b=[],i;for(i=0;i<h.length;i+=2)b.push(parseInt(h.substr(i,2),16));
+ if(q.cifrado){if(!window.T55H)return null;for(i=0;i*32<b.length;i++){var f=T55hmac(T55H,T55bytes('qr\n'+q.num+'\n'+i));for(var j=0;j<32&&i*32+j<b.length;j++)b[i*32+j]^=f[j]}}return b}
+function t2Dibuja(q){var b=t2Bits(q),cv=$('t2Cv'),x=cv.getContext('2d'),n=q.n,m=n+8,p=cv.width/m;x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);if(!b)return;x.fillStyle='#000';
+ for(var y=0,k=0;y<n;y++)for(var z=0;z<n;z++,k++)if(b[k>>3]&(0x80>>(k&7)))x.fillRect(Math.floor((z+4)*p),Math.floor((y+4)*p),Math.ceil(p),Math.ceil(p))}
+function t2Cuenta(){var r=Math.max(0,Math.round((T2.hasta-Date.now())/1000));if(r<=0){clearInterval(T2.tim);$('t2Qr').className='oculto';$('t2Tx').textContent='';$('t2Mal').textContent='El QR caducó. Pide otro si hace falta.';return}
+ $('t2Tx').textContent='Que «'+T2.nom+'» lo escanee con la cámara de su teléfono. Sirve una vez y caduca en '+Math.floor(r/60)+':'+(r%60<10?'0':'')+(r%60)+'.'}
+$('t2Pide').onclick=function(){var b=this,n=$('t2Nom').value.replace(/^\s+|\s+$/g,'');$('t2Mal').textContent='';if(!n){$('t2Mal').textContent='Escribe el nombre del encargado.';return}b.disabled=true;
+ api('api/t55/encargado','POST','nombre='+encodeURIComponent(n)).then(function(j){b.disabled=false;if(!j||!j.qr){if(j&&j.error)$('t2Mal').textContent=j.error;return}
+  T2.nom=j.qr.nombre;T2.hasta=Date.now()+j.qr.seg*1000;t2Dibuja(j.qr);$('t2Qr').className='';clearInterval(T2.tim);T2.tim=setInterval(t2Cuenta,1000);t2Cuenta()})};
+var t2PintaViejo=pinta;pinta=function(){t2PintaViejo();t2Aplica()};
 """;
     }
 }

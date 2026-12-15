@@ -41,6 +41,8 @@ namespace Rocola
                     if (m != null) { codigo = m.StartsWith("Todav", StringComparison.Ordinal) ? 409 : 400; mal = m; return null; }
                     return "\"apuntado\":" + RocolaOsTelefonoServidor.Q(hora) + "," + RocolaOsTelefonoCuerpo();
                 }
+                case "api/t55/encargado":
+                    return RocolaOsT55Encargado(nombre, q, out codigo, out mal);
                 default:
                     codigo = 404; mal = "No existe."; return null;
             }
