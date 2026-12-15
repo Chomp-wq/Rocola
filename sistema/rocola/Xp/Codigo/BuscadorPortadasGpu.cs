@@ -535,7 +535,7 @@ namespace Rocola
                 fnTitulo = Letra(17f * s, 12f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
                 fnSub = Letra(12f * s, 10f, false, false);   // EN LINUX: FontStyle.Regular (negrita, cursiva)
                 fnMarca = Letra(11f * s, 9f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
-                fnAyuda = Letra(15f * s, 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
+                fnAyuda = Letra(RocolaOsP1024.PxAyuda(15f * s), 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)   // ROCOLA OS g1692: (XP) fnAyuda = Letra(15f * s, 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva) — (la 55, EXT4) a 1024x768 la letra de las instrucciones de abajo del buscador sube 1,5 px
                 fnVacio = Letra(16f * s, 11f, false, true);   // EN LINUX: FontStyle.Italic (negrita, cursiva)
                 fnIniciales = Letra(30f * s, 11f, true, false); RocolaOsLetraGrande(s);   // ROCOLA OS g900: (XP) fnIniciales = Letra(30f * s, 11f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva) — las letras grandes de las tarjetas del buscador (RocolaOs/RocolaOs.BuscadorLetraGrande.cs)
                 fnS = s;
