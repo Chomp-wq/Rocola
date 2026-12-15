@@ -2671,7 +2671,7 @@ namespace Rocola
                 if (justa && justaAlto == alto) return justaCache;
                 int d = Math.Min(20, alto - 8); if (d < 12) d = 12;
                 float gap = Hueco(justa), grp = Grupo(justa), x = 2;
-                using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPuntos(Letras.SinRemates, 9.5f, true))   // EN LINUX: new Font(FontFamily.GenericSansSerif, 9.5f, Bold): la letra nativa
+                using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPuntos(Letras.SinRemates, RocolaOsP1024.PuntosPie(9.5f), true))   // EN LINUX: new Font(FontFamily.GenericSansSerif, 9.5f, Bold): la letra nativa   // ROCOLA OS g1690: (XP) using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPuntos(Letras.SinRemates, 9.5f, true))   // EN LINUX: new Font(FontFamily.GenericSansSerif, 9.5f, Bold): la letra nativa — (la 55, EXT4) a 1024x768 la letra chica de las instrucciones de arriba sube un punto (el ancho de la barra se mide con ella); a otra medida, 9,5 pt (RocolaOs/RocolaOs.Pantalla1024.cs)
                 // EN LINUX: using (Bitmap b = new Bitmap(1, 1)): el mapa solo daba el Graphics con que medir; sin el, se mide directo (Nativo/TextoGdiPlus.cs)
                 // EN LINUX: using (Graphics g = Graphics.FromImage(b)): de su estado, a MeasureString solo le pesa el modo de letra, el de fabrica (SystemDefault)
                 {
@@ -2696,7 +2696,7 @@ namespace Rocola
                 Color txt = Color.FromArgb(228, 234, 250);
                 int d = Math.Min(20, Height - 8); if (d < 12) d = 12;
                 float gap = Hueco(Justa), grp = Grupo(Justa);
-                if (hbFont == null) hbFont = Rocola.Nativo.Letra.EnPuntos(Letras.SinRemates, 9.5f, true);   // EN LINUX: new Font(FontFamily.GenericSansSerif, 9.5f, Bold): la letra nativa
+                if (hbFont == null) hbFont = Rocola.Nativo.Letra.EnPuntos(Letras.SinRemates, RocolaOsP1024.PuntosPie(9.5f), true);   // EN LINUX: new Font(FontFamily.GenericSansSerif, 9.5f, Bold): la letra nativa   // ROCOLA OS g1691: (XP) if (hbFont == null) hbFont = Rocola.Nativo.Letra.EnPuntos(Letras.SinRemates, 9.5f, true);   // EN LINUX: new Font(FontFamily.GenericSansSerif, 9.5f, Bold): la letra nativa — (la 55, EXT4) la misma letra al dibujar las instrucciones de arriba (un punto mas a 1024x768)
                 Rocola.Nativo.Letra f = hbFont;   // EN LINUX: la letra nativa
                 float x = 2;
                 StoreGlow(FMover, x, cy, d + 4);

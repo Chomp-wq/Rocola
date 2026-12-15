@@ -162,6 +162,7 @@ namespace Rocola
                     if (vale) { der = cand; abajo = k >= 0 ? sub.Substring(0, k) : ""; }
                 }
                 if (der.Length > 0 && (hayMarca || Mide(ajuste, tipo, fTipo) + Px(10, s) + Mide(ajuste, der, rocolaOsLDur) > tw)) { abajo = sub; der = ""; }
+                if (der.Length > 0 && RocolaOsP1024.Chica) { abajo = sub; der = ""; }   // (la 55, EXT4) a 1024x768 la duracion (o «N canciones»), tan chica a la derecha del rotulo, va en el renglon de abajo con el artista: el titulo respira
                 string t1, t2;
                 RocolaOsDosRenglones(ajuste, titulo, fTit, tw, out t1, out t2);
                 int hLin = hayMarca ? Math.Max(hTipo, hMarca) : hTipo;

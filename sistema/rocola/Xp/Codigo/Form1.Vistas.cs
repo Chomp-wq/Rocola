@@ -500,7 +500,7 @@ namespace Rocola
                 Color tono = TonoLetra(ch, avail);
                 b.Color = Color.FromArgb(avail ? 185 : 105,
                                          (tono.R * 3 + 90) / 4, (tono.G * 3 + 105) / 4, (tono.B * 3 + 150) / 4).Sk();   // EN LINUX: el color del pincel, en Skia
-                TextoGdiPlus.Escribe(g, cuentaCorta ? TextoCuentaCorta(cuantas) : TextoCuenta(cuantas), fNum, ajuste, b, new RectangleF(i * slot, h - bajo - 1f, slot, bajo), sfCen, copia, medio);   // EN LINUX: g.DrawString(texto, letra, pincel, caja, formato) (Nativo/TextoGdiPlus.cs)
+                TextoGdiPlus.Escribe(g, RocolaOsP1024.Cuenta(cuentaCorta ? TextoCuentaCorta(cuantas) : TextoCuenta(cuantas), fNum), fNum, ajuste, b, new RectangleF(i * slot, h - bajo - 1f, slot, bajo), sfCen, copia, medio);   // EN LINUX: g.DrawString(texto, letra, pincel, caja, formato) (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g1693: (XP) TextoGdiPlus.Escribe(g, cuentaCorta ? TextoCuentaCorta(cuantas) : TextoCuenta(cuantas), fNum, ajuste, b, new RectangleF(i * slot, h - bajo - 1f, slot, bajo), sfCen, copia, medio);   // EN LINUX: g.DrawString(texto, letra, pincel, caja, formato) (Nativo/TextoGdiPlus.cs) — (la 55, EXT4) a 1024x768 la cuenta de la letra se esconde si su letra queda por debajo de 7 puntos (no se lee); a otra medida, el mismo texto
             }
             // El hueco esta medido para CUATRO cifras. Una biblioteca con mas de 9999 canciones en una sola
             // letra escribiria un numero mas largo del que cabe, asi que a partir de ahi se dice en miles.

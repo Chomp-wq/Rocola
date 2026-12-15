@@ -132,7 +132,7 @@ namespace Rocola
             alta = false;
             if (lblNow == null || lblNowTop == null || progress == null || pastCola == null || TextoSiguiente().Length == 0) return Rectangle.Empty;
             int right = pastCola.Left - 20;
-            int left = Math.Max(lblNowTop.Left + 240, Math.Min(ClientSize.Width * 43 / 100, right - TarjetaSiguienteMin));
+            int left = RocolaOsSiguienteIzq(Math.Max(lblNowTop.Left + 240, Math.Min(ClientSize.Width * 43 / 100, right - TarjetaSiguienteMin)), right, lblNowTop.Top);   // ROCOLA OS g1695: (XP) int left = Math.Max(lblNowTop.Left + 240, Math.Min(ClientSize.Width * 43 / 100, right - TarjetaSiguienteMin)); — (la 55, EXT4) a 1024x768 la tarjeta «A CONTINUACION» crece a la izquierda (hasta los 240 px del titulo) para que el nombre de la que sigue quepa entero; a otra medida, el borde de XP
             int top = lblNowTop.Top;
             int leftAlta = Math.Max(left, FinRenglonArtista() + 28);
             Rectangle box = new Rectangle(leftAlta, top, Math.Max(0, right - leftAlta), Math.Max(0, progress.Top - top - 4));
