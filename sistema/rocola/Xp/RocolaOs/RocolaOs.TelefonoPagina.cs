@@ -419,8 +419,8 @@ window.ve=ve;window.api=api;window.irTab=irTab;
 /*IDEAS-JS*/
 })();
 </script></main></body></html>
-""").Replace("/*IDEAS-CSS*/", RocolaOsTelefonoPaginaIdeas.Css + RocolaOsTelefonoPedirPagina.Css).Replace("<!--IDEAS-INICIO-->", RocolaOsTelefonoPaginaIdeas.HtmlInicio + RocolaOsTelefonoPedirPagina.HtmlInicio)
-                .Replace("<!--IDEAS-PERFILES-->", RocolaOsTelefonoPaginaIdeas.HtmlPerfiles).Replace("<!--IDEAS-MASFUN-->", RocolaOsTelefonoPaginaIdeas.HtmlMasFun).Replace("<!--IDEAS-VISTAS-->", RocolaOsTelefonoPaginaIdeas.HtmlVistas + RocolaOsTelefonoPedirPagina.HtmlVistas).Replace("<!--IDEAS-MAS-->", RocolaOsTelefonoPaginaIdeas.HtmlMas).Replace("/*IDEAS-JS*/", RocolaOsTelefonoPaginaIdeas.Js + RocolaOsTelefonoPedirPagina.Js);
+""").Replace("/*IDEAS-CSS*/", RocolaOsTelefonoPaginaIdeas.Css + RocolaOsTelefonoPedirPagina.Css + RocolaOsDuenoPagina.Css).Replace("<!--IDEAS-INICIO-->", RocolaOsTelefonoPaginaIdeas.HtmlInicio + RocolaOsTelefonoPedirPagina.HtmlInicio)
+                .Replace("<!--IDEAS-PERFILES-->", RocolaOsTelefonoPaginaIdeas.HtmlPerfiles).Replace("<!--IDEAS-MASFUN-->", RocolaOsTelefonoPaginaIdeas.HtmlMasFun).Replace("<!--IDEAS-VISTAS-->", RocolaOsTelefonoPaginaIdeas.HtmlVistas + RocolaOsTelefonoPedirPagina.HtmlVistas + RocolaOsDuenoPagina.HtmlVistas).Replace("<!--IDEAS-MAS-->", RocolaOsTelefonoPaginaIdeas.HtmlMas + RocolaOsDuenoPagina.HtmlMas).Replace("/*IDEAS-JS*/", RocolaOsTelefonoPaginaIdeas.Js + RocolaOsTelefonoPedirPagina.Js + RocolaOsDuenoPagina.Js);
         }
     }
 }

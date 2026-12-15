@@ -91,7 +91,7 @@ namespace Rocola
             { LogCrash("ThreadException", ex); };   // EN LINUX: la excepcion llega sola
             AppDomain.CurrentDomain.UnhandledException += delegate (object s, UnhandledExceptionEventArgs e)
             { LogCrash("UnhandledException", e.ExceptionObject as Exception); };   // hilos de fondo: al menos queda el rastro
-            PruebasLinux.DespuesDelInicio();   // EN LINUX: (XP) Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException): la pantalla nativa ya da a AlFallar lo que lanzan sus teclas, relojes, encargos y pintados (CatchException); aqui, las pruebas de Linux que necesitan hilos (no son de XP: ya acabo el inicializador del modulo)
+            PruebasLinux.DespuesDelInicio(); RocolaOsRespaldoUsb.TraePendiente();   // ROCOLA OS g1720: (XP) PruebasLinux.DespuesDelInicio();   // EN LINUX: (XP) Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException): la pantalla nativa ya da a AlFallar lo que lanzan sus teclas, relojes, encargos y pintados (CatchException); aqui, las pruebas de Linux que necesitan hilos (no son de XP: ya acabo el inicializador del modulo) — (la 55, X5) si el dueno dijo que si a traer un respaldo de la memoria USB, aqui, antes de leer nada, lo de ahora se aparta en datos/antes-del-respaldo-FECHA y el respaldo se pone en su sitio (RocolaOs/RocolaOs.Dueno55Respaldo.cs; sin Rocola OS o sin respaldo pendiente no hace nada)
             if (avisoCarpetaDatos != null)
             {
                 LogCrash("Carpeta de datos: se utiliza la carpeta del programa", new System.IO.IOException(avisoCarpetaDatos));

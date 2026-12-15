@@ -207,7 +207,7 @@ namespace Rocola
                 {
                     if (nLoc >= RocolaOsTelefonoPedir.ResultadosLocales) break;
                     if (si.Kind != 2 || si.TrackRef == null || string.IsNullOrEmpty(si.TrackRef.Path) || !vistas.Add(si.TrackRef.Path)) continue;
-                    if (EstaDanada(si.TrackRef.Path)) continue;
+                    if (EstaDanada(si.TrackRef.Path) || RocolaOsAliasEsconder.Cancion(si.TrackRef.Path) || (si.AlbumRef != null && RocolaOsAliasEsconder.Disco(si.AlbumRef.Folder))) continue;   // (la 55, X10: ni lo escondido, aunque la biblioteca aun no se vuelva a leer)
                     string id = TfToken(); tfRes[id] = new TfResultado { Dato = si, Hasta = ahora + 600000 };
                     s.Append(nLoc > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Title ?? "")))
                         .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Artist ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Album ?? ""))).Append('}');
@@ -247,7 +247,7 @@ namespace Rocola
                 {
                     if (nSp >= RocolaOsTelefonoPedir.ResultadosSpotify) break;
                     if (c == null || !RocolaOsSpotify.EsUriDeCancion(c.Uri)) continue;
-                    if (RocolaOsSpotifyExplicitas.Encendida && c.Explicita != 0) continue;   // (la misma regla del buscador de la rocola)
+                    if (RocolaOsSpotifyExplicitas.Oculta(c)) continue;   // (la misma regla del buscador de la rocola; la 55, X10: y lo escondido)
                     RocolaOsSpotifyPista p = new RocolaOsSpotifyPista { Uri = c.Uri, Titulo = c.Titulo, Artista = c.Artista, Disco = c.Disco, DuracionMs = c.DuracionMs, PortadaUrl = c.PortadaUrl, DiscoUri = c.DiscoUri, Explicita = c.Explicita };
                     string id = TfToken(); tfRes[id] = new TfResultado { Dato = p, Spotify = true, Hasta = ahora + 600000 };
                     s.Append(nSp > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Titulo ?? "")))

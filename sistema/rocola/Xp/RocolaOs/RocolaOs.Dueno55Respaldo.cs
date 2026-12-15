@@ -123,14 +123,15 @@ namespace Rocola
             if (tap == 0) return b;
             string t = Encoding.UTF8.GetString(b);
             StringBuilder s = new StringBuilder(t.Length);
-            foreach (string ln in t.Split('\n'))
+            string[] ls = t.Split('\n');
+            for (int i = 0; i < ls.Length; i++)
             {
                 bool lleva = false;
-                foreach (string x in secretos) if (x.Length > 0 && ln.IndexOf(x, StringComparison.Ordinal) >= 0) { lleva = true; break; }
+                foreach (string x in secretos) if (x.Length > 0 && ls[i].IndexOf(x, StringComparison.Ordinal) >= 0) { lleva = true; break; }
                 if (lleva) { quitados++; continue; }
-                s.Append(ln).Append('\n');
+                s.Append(ls[i]);
+                if (i < ls.Length - 1) s.Append('\n');
             }
-            if (s.Length > 0 && !t.EndsWith("\n", StringComparison.Ordinal)) s.Length--;
             return Encoding.UTF8.GetBytes(s.ToString());
         }
 

@@ -68,7 +68,19 @@ namespace Rocola
 
         // SOLO EL TELEFONO DEL DUENO. En esta base todos los telefonos enlazados son del dueno; con los encargados (T2, claude/55-telefono) esto
         // dice si el telefono es de un encargado (al juntar las ramas se engancha aqui su papel). Las pruebas lo cambian.
-        internal static Func<string, bool> EsEncargado = nombre => false;
+        internal static Func<string, bool> EsEncargado = nombre => EncargadoDePrueba != null && nombre == EncargadoDePrueba;
+        // (solo para la bateria dueno55/prueba.sh: con ROCOLA_TELEFONO_PRUEBA=1, el telefono con este nombre hace de encargado; en la rocola, nunca)
+        private static readonly string EncargadoDePrueba = LeeEncargadoDePrueba();
+        private static string LeeEncargadoDePrueba()
+        {
+            try
+            {
+                if (Environment.GetEnvironmentVariable("ROCOLA_TELEFONO_PRUEBA") != "1") return null;
+                string n = Environment.GetEnvironmentVariable("ROCOLA_DUENO_ENCARGADO_PRUEBA");
+                return string.IsNullOrEmpty(n) ? null : n;
+            }
+            catch { return null; }
+        }
 
         // LA CARPETA DE LAS TABLAS (la de datos; las pruebas ponen otra)
         internal static string CarpetaPrueba;

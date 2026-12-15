@@ -60,9 +60,9 @@ namespace Rocola
         internal static int SinCampo { get { return Volatile.Read(ref sinCampo); } }
 
         // ¿esta cancion se esconde AHORA? (encendido y no se sabe que NO es explicita)
-        internal static bool Oculta(RocolaOsSpotifyCatalogoCancion c) { return c != null && Encendida && c.Explicita != 0; }
+        internal static bool Oculta(RocolaOsSpotifyCatalogoCancion c) { return c != null && ((Encendida && c.Explicita != 0) || RocolaOsAliasEsconder.Spotify(c.Uri, c.DiscoUri)); }   // (la 55, X10) o escondida por el dueno desde el telefono (RocolaOs.Dueno55Esconder.cs)
         // lo mismo con el interruptor ya leido (para los bucles)
-        internal static bool Oculta(RocolaOsSpotifyCatalogoCancion c, bool encendida) { return c != null && encendida && c.Explicita != 0; }
+        internal static bool Oculta(RocolaOsSpotifyCatalogoCancion c, bool encendida) { return c != null && ((encendida && c.Explicita != 0) || RocolaOsAliasEsconder.Spotify(c.Uri, c.DiscoUri)); }
         // la que de verdad se sabe explicita (para el diccionario del buscador: no se sugiere lo que luego no sale)
         internal static bool EsExplicita(RocolaOsSpotifyCatalogoCancion c) { return c != null && Encendida && c.Explicita == 1; }
 
