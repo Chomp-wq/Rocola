@@ -18,6 +18,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
@@ -165,6 +166,10 @@ namespace Rocola
         private static volatile bool ppTrabajando;
         private static readonly HashSet<Album> ppPuestas = new HashSet<Album>();   // los discos a los que se les puso una (hilo de la pantalla)
         internal static long PpMs, PpMemoria, PpSacadas; internal static RocolaOsPortadaPaquete.Cuenta PpCuenta;   // lo medido en la ultima vuelta
+        // el hilo lee y escribe con la prioridad de disco mas baja (IOPRIO_CLASS_IDLE: con el planificador bfq, solo cuando nadie mas usa el disco;
+        // mq-deadline no la mira y no estorba). Medido con 2 nucleos (INFORME.md de pantalla55): sacar las 5 125 portadas de una vez no traba la pantalla.
+        [DllImport("libc", EntryPoint = "syscall")] private static extern long PpLlamada(long numero, long a, long b, long c);
+        private static void PpDiscoOcioso() { try { PpLlamada(251, 1, 0, 3L << 13); } catch { } }   // ioprio_set(IOPRIO_WHO_PROCESS, este hilo, IDLE)
 
         internal static string RocolaOsPpCarpeta()
         {
@@ -240,32 +245,35 @@ namespace Rocola
             string carpeta = RocolaOsPpCarpeta();
             if (carpeta == null) { ppHechoVer = ver; ppCatHecho = cat; ppPaqHecho = paq; RocolaOs.Apunta(RocolaOsPantalla55.F, "portadas del paquete: no hay espacio propio de Rocola OS (lo grande no esta en su disco): no se sacan"); return; }
             ppHechoVer = ver; ppCatHecho = cat; ppPaqHecho = paq;
-            List<Album> sin; lock (ppCerrojo) sin = new List<Album>(ppSinPortada);
+            // (lo de mirar cuales faltan, leer el indice y ver que archivos estan, tambien de fondo: con 8 000 discos son miles de File.Exists y
+            //  1-2 MB pedidos que no deben caer en el hilo de la pantalla; aqui solo se toma la lista, que el armado ya no cambia: g1480 pone otra)
+            List<Album> sin; lock (ppCerrojo) sin = ppSinPortada;
             string firma = (cat.Sha ?? "") + "|" + RocolaOsPgPaquete.ManifVersion + "|" + paq.ToString(CultureInfo.InvariantCulture);
-            Dictionary<string, string> ind = RocolaOsPpIndice();
-            List<RocolaOsPortadaPaquete.Tuyo> faltan = new List<RocolaOsPortadaPaquete.Tuyo>();
-            bool otraFirma; lock (ppCerrojo) otraFirma = !string.Equals(ppFirma, firma, StringComparison.Ordinal);
-            foreach (Album a in sin)
-            {
-                string m; bool esta; lock (ppCerrojo) esta = ind.TryGetValue(a.Folder, out m);
-                if (otraFirma || !esta || (m != "-" && !File.Exists(RocolaOsPpRuta(carpeta, m))))
-                    faltan.Add(new RocolaOsPortadaPaquete.Tuyo { Carpeta = a.Folder, Artista = a.Artist, Disco = a.Name });
-            }
-            if (faltan.Count == 0) { RocolaOsPpPone(sin, carpeta); return; }
             ppTrabajando = true;
             byte[] datos = cat.Datos;
-            RocolaOs.Hilo("portadas-tuyas", delegate { RocolaOsPpTrabaja(faltan, datos, carpeta, firma, otraFirma, sin); });
+            RocolaOs.Hilo("portadas-tuyas", delegate { RocolaOsPpTrabaja(sin, datos, carpeta, firma); });
         }
 
         // el indice, de fondo (nice 19): una vuelta y se acaba
-        private static void RocolaOsPpTrabaja(List<RocolaOsPortadaPaquete.Tuyo> faltan, byte[] datos, string carpeta, string firma, bool otraFirma, List<Album> sin)
+        private static void RocolaOsPpTrabaja(List<Album> sin, byte[] datos, string carpeta, string firma)
         {
             Stopwatch sw = Stopwatch.StartNew();
             long mem0 = GC.GetAllocatedBytesForCurrentThread();
             int sacadas = 0;
+            PpDiscoOcioso();
             RocolaOsPortadaPaquete.Cuenta c = new RocolaOsPortadaPaquete.Cuenta();
             try
             {
+                Dictionary<string, string> ind = RocolaOsPpIndice();
+                List<RocolaOsPortadaPaquete.Tuyo> faltan = new List<RocolaOsPortadaPaquete.Tuyo>();
+                bool otraFirma; lock (ppCerrojo) otraFirma = !string.Equals(ppFirma, firma, StringComparison.Ordinal);
+                foreach (Album a in sin)
+                {
+                    string m0; bool esta; lock (ppCerrojo) esta = ind.TryGetValue(a.Folder, out m0);
+                    if (otraFirma || !esta || (m0 != "-" && !File.Exists(RocolaOsPpRuta(carpeta, m0))))
+                        faltan.Add(new RocolaOsPortadaPaquete.Tuyo { Carpeta = a.Folder, Artista = a.Artist, Disco = a.Name });
+                }
+                if (faltan.Count == 0) { RocolaOsPpEncargaPoner(sin, carpeta); return; }
                 Directory.CreateDirectory(carpeta);
                 RocolaOsPortadaPaquete.Busca(faltan, datos, c, delegate { return RocolaOsPantalla55.Paquete; });
                 long msBusca = sw.ElapsedMilliseconds;
@@ -301,27 +309,38 @@ namespace Rocola
                     + c.Hallados + " con portada (" + sacadas + " sacadas ahora), " + c.Dudosos + " con duda, " + c.SinPortada + " sin portada en el paquete, "
                     + c.SinDisco + " sin ese disco, " + c.SinArtista + " sin el artista, " + c.SinClave + " sin artista o disco en el nombre; catalogo: "
                     + c.ArtistasCatalogo + " artistas, " + c.DiscosMirados + " discos de los tuyos mirados");
-                RocolaOs.Encarga("portadas-tuyas", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsPpPone(sin, carpeta); });
+                RocolaOsPpEncargaPoner(sin, carpeta);
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsPantalla55.F, "sacar las portadas del paquete para tus discos", ex); }
             finally { ppTrabajando = false; }
         }
 
-        // (hilo de la pantalla) pone a cada disco sin portada de XP la del paquete; la dibujada de F5 se cambia por ella
-        private void RocolaOsPpPone(List<Album> sin, string carpeta)
+        // (de fondo) cuales de los discos sin portada tienen ya la suya en el espacio propio; al hilo de la pantalla solo le toca ponerlas
+        private static void RocolaOsPpEncargaPoner(List<Album> sin, string carpeta)
         {
-            if (!RocolaOsPantalla55.Paquete) return;
-            int puestas = 0;
-            RocolaOsFv2Portadas.Carpeta = RutaDatos("rocola_portadas_dibujadas");
             Dictionary<string, string> ind = RocolaOsPpIndice();
+            List<KeyValuePair<Album, string>> listas = new List<KeyValuePair<Album, string>>();
             foreach (Album a in sin)
             {
                 string m; lock (ppCerrojo) if (!ind.TryGetValue(a.Folder, out m) || m == "-") continue;
                 string r = RocolaOsPpRuta(carpeta, m);
+                try { if (!File.Exists(r)) continue; } catch { continue; }
+                listas.Add(new KeyValuePair<Album, string>(a, r));
+            }
+            RocolaOs.Encarga("portadas-tuyas", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsPpPone(listas); });
+        }
+        // (hilo de la pantalla) pone a cada disco sin portada de XP la del paquete; la dibujada de F5 se cambia por ella
+        private void RocolaOsPpPone(List<KeyValuePair<Album, string>> listas)
+        {
+            if (!RocolaOsPantalla55.Paquete) return;
+            int puestas = 0;
+            RocolaOsFv2Portadas.Carpeta = RutaDatos("rocola_portadas_dibujadas");
+            foreach (KeyValuePair<Album, string> p in listas)
+            {
+                Album a = p.Key; string r = p.Value;
                 if (string.Equals(a.CoverPath, r, StringComparison.Ordinal)) { ppPuestas.Add(a); continue; }
                 bool dibujada = a.CoverPath != null && string.Equals(a.CoverPath, RocolaOsFv2Portadas.RutaDe(a.Folder), StringComparison.Ordinal);
                 if (a.CoverPath != null && !dibujada) continue;   // (otra cosa ya le puso una)
-                try { if (!File.Exists(r)) continue; } catch { continue; }
                 a.CoverPath = r; ppPuestas.Add(a); puestas++;
             }
             if (puestas > 0) { if (albumView != null) albumView.Invalidate(); RocolaOs.Apunta(RocolaOsPantalla55.F, "portadas del paquete: " + puestas + " discos tuyos ya tienen la suya"); }
