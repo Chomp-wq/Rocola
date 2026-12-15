@@ -118,6 +118,8 @@ datos() {   # NOMBRE MODO(apagado|encendido|cuenta): los datos de partida con lo
     cuenta) printf 'spotify=1\n' > "$d/rocola_os.txt"; printf 'client_id=id-de-prueba\nclient_secret=secreto-de-prueba\nrefresh_token=refresco-1\nusuario=dueno-falso\n' > "$d/rocola_spotify_api.txt" ;;
     apagado) printf 'client_id=id-de-prueba\nclient_secret=secreto-de-prueba\n' > "$d/rocola_spotify_api.txt" ;;
   esac
+  # (15-12-2026) lo de la 55 encendido de fabrica (F1-F27) en 0: las escenas cuentan teclas y tarjetas del buscador de antes (el teclado facil, F14, mueve la cuenta)
+  printf 'cola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\n' >> "$d/rocola_os.txt"
   [ -f "$d/rocola_spotify_api.txt" ] && chmod 600 "$d/rocola_spotify_api.txt"
   echo "$d"
 }
