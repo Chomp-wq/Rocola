@@ -60,7 +60,7 @@ namespace Rocola
             {
                 Id = "telefono", Nombre = "Teléfono", Orden = 72, Color = unicaTelColor,
                 Subtitulo = "Enlaza tu teléfono para poner música desde la app de Spotify, subir el volumen y más.",
-                Pestanas = new[] { "Teléfonos", "La dirección", "Pedir música" },
+                Pestanas = new[] { "Teléfonos", "La dirección", "Pedir música", "Más funciones" },   // (la 55, claude/55-telefono) la cuarta: F35, B29, T1 y T2
                 ColorVivo = () => UnicaTelLuz() == 2 ? Color.FromArgb(255, 120, 120) : UnicaTelLuz() == 1 ? Color.FromArgb(255, 196, 96) : Color.FromArgb(120, 230, 165),
                 Tarjetas = (f, u, p) => f.UnicaTelTarjetas(u, p),
                 AlCerrar = f => RocolaOsTelefono.AnulaProvisional(),   // (T12b: el QR no sigue vigente con la ventana cerrada: nadie lo esta viendo)
@@ -94,6 +94,7 @@ namespace Rocola
             if (!UnicaTelFunciona)
                 return new[] { UnicaTarjeta.Nueva("EL TELÉFONO", unicaTelColor, -1, UnicaFilas.Texto(() => RocolaOs.Activo ? "La función del teléfono está apagada (telefono=0 en rocola_os.txt)." : "El teléfono necesita Rocola OS encendido.", () => UnicaLuz.Aviso)) };
             if (pestana == 1) return UnicaTelTarjetasDireccion(u);
+            if (pestana == 3) return UnicaTel55Tarjetas(u);   // (la 55, claude/55-telefono) RocolaOs.UnicaTelefono55.cs
             if (pestana == 2)
                 return new[]
                 {

@@ -39,7 +39,11 @@ namespace Rocola
                 Que = "el telefono del dueno: un QR en Ctrl+F3 -> Telefono enlaza un telefono para siempre con una pagina de la rocola en la red del bar (musica desde la app de Spotify, volumen, modo noche, sacar la bitacora)",
                 DeFabrica = true,
                 // (la 55, TF) F12: pedir la musica desde el telefono (buscar, poner con un credito que se crea y se gasta al instante, mover, saltar, regresar y quitar); APAGADO de fabrica hasta que el dueno apruebe las capturas
-                Claves = new RocolaOsClave[] { RocolaOsClave.SiNo(RocolaOsTelefonoPedir.Clave, false, true, "pedir la musica desde la pagina del telefono: buscar y poner canciones (se crea un credito y se gasta al instante), mover, saltar, regresar y quitar de la fila") },
+                Claves = new RocolaOsClave[] {
+                    RocolaOsClave.SiNo(RocolaOsTelefonoPedir.Clave, false, true, "pedir la musica desde la pagina del telefono: buscar y poner canciones (se crea un credito y se gasta al instante), mover, saltar, regresar y quitar de la fila"),
+                    // (la 55, claude/55-telefono) F35, B29, T1 y T2: apagadas de fabrica; con las cuatro apagadas la pagina sale igual byte a byte
+                    RocolaOsClave.SiNo(RocolaOsAnuncioBar.Clave, false, true, "F35: los anuncios del bar desde el telefono del dueno (un aviso con etiqueta y borde dorado en la atraccion y arriba en el reposo con musica)"),
+                },
                 Arranca = f => RocolaOsTelefono.Arranca(),
                 Latido = f => RocolaOsTelefonoServidor.Late(f),
                 Vivo = (f, sb) => RocolaOsTelefono.RenglonesVivos(sb),
