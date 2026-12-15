@@ -209,7 +209,8 @@ namespace Rocola
                     UnicaTarjeta.Nueva("DE NOCHE, MENOS GRAVE", unicaAzul, 0,
                         UnicaFilas.Deslizador("Graves de noche", "El grave es lo que más atraviesa el muro.", 0, NocheGravesMax, () => nocheGraves,
                             v => { nocheGraves = Math.Max(0, Math.Min(NocheGravesMax, v)); }, v => v == 0 ? "sin bajar" : UnicaMen(-v, "dB"), fabrica: 8, claveConfig: "noche_graves",
-                            motivo: () => viva() ? null : "Con el modo noche apagado no actúa."),
+                            // (REV55) con el modo billar y la cuna de noche (noche_forma=1, de fabrica desde el 14-12-2026) el estante de 120 Hz no se arma: este mando no actua alli
+                            motivo: () => !viva() ? "Con el modo noche apagado no actúa." : localAuto && nocheCorte > 0 && RocolaOs.AjusteEntero(RocolaOsNocheForma.KForma) == 1 ? "Con el modo billar la noche va con la cuna: no actúa." : null),
                         UnicaFilas.Deslizador("Cortar el grave más hondo", "Quita lo de debajo de esa nota. A la izquierda, nada.", 0, (NocheCorteMax - 30) / 10,
                             () => nocheCorte <= 0 ? 0 : Math.Max(1, Math.Min((NocheCorteMax - 30) / 10, (nocheCorte - 30 + 5) / 10)),
                             v => { nocheCorte = v <= 0 ? 0 : Math.Max(NocheCorteMin, Math.Min(NocheCorteMax, 30 + 10 * v)); },
