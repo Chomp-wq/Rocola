@@ -15,6 +15,7 @@ namespace Rocola
         {
             if (!RocolaOs.Activo) return;
             if (RocolaOsAnuncioBar.Activa) RocolaOsAnuncioBar.Estado(b);
+            if (RocolaOsAlgoPaso.Activa) RocolaOsAlgoPaso.Estado(b);
         }
     }
 
@@ -32,6 +33,14 @@ namespace Rocola
                     m = RocolaOsAnuncioBar.Orden(nombre, q);
                     if (m != null) { codigo = 400; mal = m; return null; }
                     break;
+                case "api/t55/algo-paso":
+                {
+                    if (!RocolaOsAlgoPaso.Activa) { codigo = 404; mal = "«Algo pasó» está apagado en esta rocola."; return null; }
+                    string hora;
+                    m = RocolaOsAlgoPaso.Orden(nombre, q, RocolaOsTelefonoCuerpo(), out hora);
+                    if (m != null) { codigo = m.StartsWith("Todav", StringComparison.Ordinal) ? 409 : 400; mal = m; return null; }
+                    return "\"apuntado\":" + RocolaOsTelefonoServidor.Q(hora) + "," + RocolaOsTelefonoCuerpo();
+                }
                 default:
                     codigo = 404; mal = "No existe."; return null;
             }

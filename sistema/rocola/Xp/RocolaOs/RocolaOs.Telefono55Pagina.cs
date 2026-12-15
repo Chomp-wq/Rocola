@@ -9,10 +9,13 @@ namespace Rocola
     internal static class RocolaOsTelefono55Pagina
     {
         private static bool F35 { get { return RocolaOsAnuncioBar.Activa; } }
+        private static bool B29 { get { return RocolaOsAlgoPaso.Activa; } }
 
-        internal static string Css { get { return Junta(F35 ? cssF35 : null); } }
+        internal static string Css { get { return Junta(F35 ? cssF35 : null, B29 ? cssB29 : null); } }
         internal static string HtmlMas { get { return Junta(F35 ? masF35 : null); } }
-        internal static string Js { get { return Junta(F35 ? jsF35 : null); } }
+        // (B29) lo que va justo debajo de «Ahora suena» (la marca <!--T55-TRAS-AHORA--> de la pagina; vacia con todo apagado)
+        internal static string HtmlTrasAhora { get { return Junta(B29 ? ahoraB29 : null); } }
+        internal static string Js { get { return Junta(F35 ? jsF35 : null, B29 ? jsB29 : null); } }
 
         private static string Junta(params string[] l)
         {
@@ -74,5 +77,31 @@ var anIrTab=irTab;irTab=function(t){if(t!='mas')anCierra();anIrTab(t)};window.ir
 var anPintaViejo=pinta;pinta=function(){anPintaViejo();anPintaEst()};
 """;
 
+        // ================================================================= B29: «Algo pasó» (debajo de «Ahora suena»; maquetas-55/b29-*.png)
+        private const string cssB29 = """
+.apBoton{display:flex;justify-content:space-between;align-items:center;width:100%;border:1px solid #8a6a2c;border-radius:14px;background:var(--t1);color:var(--am);padding:16px;margin:0 0 12px;cursor:pointer;font:inherit}
+.apBoton b{font-size:20px}.apBoton span{color:var(--mu);font-size:14px;font-weight:700}.apVelo{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.6);z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.apHoja{width:100%;max-width:520px;background:var(--t1);border-radius:20px 20px 0 0;border-top:1px solid var(--bd);padding:10px 16px calc(16px + env(safe-area-inset-bottom))}.apAsa{width:44px;height:5px;border-radius:3px;background:var(--bd);margin:0 auto 14px}
+.apHoja h3{margin:0 0 4px;font-size:21px}.apOp{display:flex;align-items:center;gap:14px;width:100%;border:1px solid var(--bd);border-radius:12px;background:var(--t2);color:inherit;font:inherit;font-size:19px;font-weight:700;padding:18px 18px;margin:10px 0 0;text-align:left;cursor:pointer}
+.apCancela{display:block;width:100%;background:none;border:0;color:var(--am);font:inherit;font-weight:700;font-size:17px;padding:14px 0 4px;cursor:pointer}.apOk{text-align:center}.apOk i{display:inline-flex;width:60px;height:60px;border-radius:50%;border:2px solid #3ccf7e;color:#3ccf7e;font-style:normal;font-size:28px;align-items:center;justify-content:center;margin:6px 0 8px}
+.apOk b{display:block;font-size:21px;margin-bottom:6px}.apOk .btn{margin-top:14px}
+""";
+        private const string ahoraB29 = """
+<button class="apBoton" id="apBoton" type="button"><b>⚑ Algo pasó</b><span>Lo apunto para revisarlo</span></button>
+<div class="apVelo oculto" id="apVelo"><div class="apHoja" id="apHoja"><div class="apAsa"></div><div id="apElige"><h3>¿Qué pasó?</h3><div class="pq">Elige una; queda apuntado con la hora.</div>
+ <button class="apOp" type="button" data-q="moneda">🪙 Se tragó una moneda</button><button class="apOp" type="button" data-q="trabo">⏳ Se trabó</button>
+ <button class="apOp" type="button" data-q="sono_mal">🔊 Sonó mal</button><button class="apOp" type="button" data-q="otra">💬 Otra cosa</button>
+ <button class="apCancela" id="apCancela" type="button">Cancelar</button></div>
+ <div class="apOk oculto" id="apOk"><i>✓</i><b>Apuntado</b><div class="pq" id="apOkTx"></div><button class="btn" id="apListo" type="button">Listo</button></div></div></div>
+""";
+        private const string jsB29 = """
+(function(){var v=$('apVelo');if(!v)return;
+function cierra(){v.className='apVelo oculto'}
+function abre(){$('apElige').className='';$('apOk').className='apOk oculto';v.className='apVelo'}
+$('apBoton').onclick=abre;$('apCancela').onclick=cierra;$('apListo').onclick=cierra;v.onclick=function(e){if(e.target===v)cierra()};
+var ops=v.querySelectorAll('.apOp');for(var i=0;i<ops.length;i++)ops[i].onclick=function(){var q=this.getAttribute('data-q');var bs=v.querySelectorAll('.apOp');for(var k=0;k<bs.length;k++)bs[k].disabled=true;
+ api('api/t55/algo-paso','POST','que='+encodeURIComponent(q)).then(function(j){for(var k=0;k<bs.length;k++)bs[k].disabled=false;if(!j||!j.apuntado)return;
+  $('apOkTx').textContent='Guardado a las '+j.apuntado+' con lo que pasó en esos minutos. Sale en la bitácora que sacas con el teléfono o la USB.';$('apElige').className='oculto';$('apOk').className='apOk'},function(){for(var k=0;k<bs.length;k++)bs[k].disabled=false})}})();
+""";
     }
 }

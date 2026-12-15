@@ -43,9 +43,10 @@ namespace Rocola
                     RocolaOsClave.SiNo(RocolaOsTelefonoPedir.Clave, false, true, "pedir la musica desde la pagina del telefono: buscar y poner canciones (se crea un credito y se gasta al instante), mover, saltar, regresar y quitar de la fila"),
                     // (la 55, claude/55-telefono) F35, B29, T1 y T2: apagadas de fabrica; con las cuatro apagadas la pagina sale igual byte a byte
                     RocolaOsClave.SiNo(RocolaOsAnuncioBar.Clave, false, true, "F35: los anuncios del bar desde el telefono del dueno (un aviso con etiqueta y borde dorado en la atraccion y arriba en el reposo con musica)"),
+                    RocolaOsClave.SiNo(RocolaOsAlgoPaso.Clave, false, true, "B29: el boton «Algo pasó» del telefono (guarda lo de esos minutos en rocola_algo_paso/ y, con «Sonó mal», los ultimos 20 s de sonido; el anillo de 20 s solo existe con esto encendido)"),
                 },
                 Arranca = f => RocolaOsTelefono.Arranca(),
-                Latido = f => RocolaOsTelefonoServidor.Late(f),
+                Latido = f => { RocolaOsTelefonoServidor.Late(f); RocolaOsAlgoPaso.Late(); },   // (la 55, B29: el anillo de 20 s se reserva o se suelta con la clave algo_paso)
                 Vivo = (f, sb) => RocolaOsTelefono.RenglonesVivos(sb),
                 ParaAlCerrar = razon => RocolaOsTelefonoServidor.Para(),
             });

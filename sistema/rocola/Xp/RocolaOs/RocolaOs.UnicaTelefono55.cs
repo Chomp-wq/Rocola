@@ -10,6 +10,8 @@ namespace Rocola
             {
                 UnicaTarjeta.Nueva("EN LA PANTALLA DE LA ROCOLA", unicaTelColor, 0,
                     UnicaB.Os("Anuncios del bar", "Desde «Y más» del teléfono del dueño: un aviso con su etiqueta «AVISO DEL BAR» y borde dorado, entre los avisos de la atracción y arriba en el reposo con música, en los días y horas que elijas. Nunca mientras alguien elige.", RocolaOsAnuncioBar.Clave, nuevo: true)),
+                UnicaTarjeta.Nueva("CUANDO ALGO FALLA", unicaTelColor, 1,
+                    UnicaB.Os("Botón «Algo pasó»", "Debajo de «Ahora suena»: «Se tragó una moneda», «Se trabó», «Sonó mal» u «Otra cosa». La rocola guarda lo de esos minutos (y con «Sonó mal», los últimos 20 s de sonido) y sale en la bitácora de la USB y del teléfono. Se guardan los últimos 20.", RocolaOsAlgoPaso.Clave, nuevo: true)),
             };
         }
 
