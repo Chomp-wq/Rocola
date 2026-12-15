@@ -176,7 +176,8 @@ if [[ " $partes " == *" fabrica "* ]]; then
   si "fabrica: con ROCOLA_OS=1 y sin rocola_os.txt, el modo encendido (de fabrica)" bash -c "grep -F 'encendidas:' '$d/rocola_os_bitacora.txt' | grep -qw spotify"
   si "fabrica: ...y sin llaves la bitacora del catalogo lo dice (SIN llave)" contiene "$d/rocola_os_bitacora.txt" "SIN llave"
   # (1-12-2026) desde el 30-11 la funcion «cielo» escribe sola UNA vez la marca vidrio_luna_encendidos=1 («enciende el vidrio y la luna»): no es un cambio de nadie
-  si "fabrica: rocola_os.txt sin nada escrito (nada cambio, salvo la marca de «la luna y el vidrio, una vez»)" bash -c "! grep -vx 'vidrio_luna_encendidos=1' '$d/rocola_os.txt' 2>/dev/null | grep -q ."
+  # (15-12-2026) y lo de una vez del modo noche a las 23 (noche_23, decision del dueno del 14-12-2026: la marca y los minutos del inicio)
+  si "fabrica: rocola_os.txt sin nada escrito (nada cambio, salvo las marcas de una vez: «la luna y el vidrio» y la noche a las 23)" bash -c "! grep -vxE 'vidrio_luna_encendidos=1|noche_desde_23=1|noche_desde_min=0' '$d/rocola_os.txt' 2>/dev/null | grep -q ."
   python3 "$XP/Pruebas/Ventanas/guiones/compara_trazas.py" "$a/traza.txt" "$o/traza.txt" --ignora RocolaOs: --holgura 80 > "$o/compara.txt" 2>&1; r=$?
   sed 's/^/   /' "$o/compara.txt" | head -8
   # (como nivel0.sh con REPITE=1: si solo difieren las CUENTAS de relojes o encargos -las de los hilos cambian solas de una corrida a otra
