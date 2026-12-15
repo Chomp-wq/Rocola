@@ -96,6 +96,9 @@ namespace Rocola
                 foreach (KeyValuePair<Form1.UnicaMando, int> kv in antes)
                 {
                     int ahora = kv.Key.Valor();
+                    // (la 55, EXT3) los dos de «LA ALTA MAS LIGERA» los lleva el preset de «Calidad»: al probar «Calidad» con todos sus valores el ultimo preset
+                    // (aqui «Baja») pone los ahorros, que no estaban puestos en esta rocola de prueba; se comprueban aparte (RocolaOsPruebaCalidad)
+                    if (ahora != kv.Value && (kv.Key.ClaveConfig == "grano_vineta" || kv.Key.ClaveConfig == "fondo_capa")) continue;
                     if (ahora != kv.Value) { igual = false; Console.WriteLine("      («" + kv.Key.Nombre + "»: era " + kv.Value + " y ahora " + ahora + ")"); }
                 }
                 Si("al final todo quedo como estaba (" + antes.Count + " mandos comparados)", igual);

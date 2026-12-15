@@ -43,9 +43,9 @@ namespace Rocola
             {
                 Id = "equipo", Nombre = "Equipo", Orden = 70, Color = unicaEqRosa,
                 Subtitulo = "El monitor, el rendimiento y el estado de la rocola.",
-                Pestanas = new[] { "El monitor", "La rocola", "Hora y reinicio" },   // (4-12-2026) «El sistema» se fue (las actualizaciones tienen su seccion); «Fecha y hora», «Reabrir» y «Volver a empezar» estan en «Hora y reinicio» (juntas en «La rocola» no cabian a 1024x768)
+                Pestanas = new[] { "El monitor", "La rocola", "Hora y reinicio", "Alta más ligera" },   // (4-12-2026) «El sistema» se fue (las actualizaciones tienen su seccion); «Fecha y hora», «Reabrir» y «Volver a empezar» estan en «Hora y reinicio» (juntas en «La rocola» no cabian a 1024x768)
                 Hojas = new[] { "tamano", "hora" },
-                Tarjetas = (f, u, p) => p == 0 ? f.UnicaMonitorTarjetas(u) : p == 1 ? f.UnicaRocolaTarjetas(u) : f.UnicaHoraReinicioTarjetas(u),
+                Tarjetas = (f, u, p) => p == 0 ? f.UnicaMonitorTarjetas(u) : p == 1 ? f.UnicaRocolaTarjetas(u) : p == 2 ? f.UnicaHoraReinicioTarjetas(u) : new[] { f.UnicaTarjetaAltaLigera() },
                 Hoja = (f, u, n) => n == "tamano" ? f.UnicaMonitorHojaTamano(u) : n == "hora" ? f.UnicaHoraHoja(u) : null,
                 AlCerrar = f => f.UnicaEquipoAlCerrar(),
             });
@@ -342,8 +342,12 @@ namespace Rocola
             int comun = -2;
             for (int i = 0; i < ef.Length; i++) { int niv = LeeNivel(ef[i].Clave); if (comun == -2) comun = niv; else if (comun != niv) comun = -1; }
             bool puestos = TodosLosAhorros(true), quitados = TodosLosAhorros(false);
+            // (la 55, EXT3) «Alta» tolera que el dueno ponga a mano los dos ahorros de la tarjeta «LA ALTA MAS LIGERA» (grano y vineta en una pasada, fondo en una
+            // sola capa, que lleva el cielo a media resolucion): sin eso, con uno puesto ya no seria «Alta» sino «a mano». Los otros diez ahorros siguen quitados.
+            bool altaLigera = true;
+            for (int i = 3; i < NombreAhorro.Length; i++) if (LeeAhorro(i)) { altaLigera = false; break; }
             // («Alta» es TODO: tambien el reflejo de la estrella en el horizonte -estrella_espejo-, que los otros tres apagan y que ya no tiene mando propio)
-            int general = (comun == NivAlto && puestos) ? 3 : (comun == NivAlto && quitados && estrellaEspejo) ? NivAlto : (comun == NivMedio || comun == NivBajo) ? comun : -1;
+            int general = (comun == NivAlto && puestos) ? 3 : (comun == NivAlto && (quitados || (altaLigera && !puestos)) && estrellaEspejo) ? NivAlto : (comun == NivMedio || comun == NivBajo) ? comun : -1;
             for (int k = 0; k < unicaPreset.Length; k++) if (unicaPreset[k] == general) return k;
             return -1;
         }
@@ -379,13 +383,46 @@ namespace Rocola
                 unicaCalidadFoto = s;
             }
             bool eraLigera = UnicaCalidadAhora() == 3;
+            // (la 55, EXT3) volver a elegir «Alta» estando en «Alta» deja lo que el dueno puso en «LA ALTA MAS LIGERA»; viniendo de otra calidad (o a mano) hace lo de siempre
+            // del preset Alto: todos los ahorros fuera
+            bool conservaGrano = k == 0 && UnicaCalidadAhora() == 0 && granoVineta, conservaCapa = k == 0 && UnicaCalidadAhora() == 0 && fondoCapa, conservaMedia = k == 0 && UnicaCalidadAhora() == 0 && cieloMedia;
             AplicaPresetGrafico(unicaPreset[k]);
+            if (conservaGrano || conservaCapa || conservaMedia) { PonAhorro(0, conservaMedia); PonAhorro(1, conservaGrano); PonAhorro(2, conservaCapa); CambioElPanelDeReposo(); }
             // (la 53) «Ligera» aligera tambien lo de Rocola OS: apaga los cuatro vidrios que desenfocan (si el dueno los enciende a mano despues, manda el); al salir de
             // «Ligera» vuelven los que ella apago (RocolaOs.Ligera53.cs)
             if (k == 3) RocolaOsLigera53.PonVidrios(true); else if (eraLigera) RocolaOsLigera53.PonVidrios(false);
             // (el preset Alto de XP no devolvia el reflejo de la estrella que apagan los otros tres: se volvia a encender con su interruptor de
             // Fondo > Pulido, que ya no existe. Aqui «Alta» lo enciende: si no, una vez en Media ya no habria forma de recuperarlo)
             if (k == 0 && !estrellaEspejo) { estrellaEspejo = true; AplicaEfectosGpu(); }
+        }
+
+        // ---- (la 55, EXT3) «LA ALTA MAS LIGERA»: los dos ahorros que menos se notan, sin pasar a «Ligera» (lo medido en INFORME-EXT: grano y vineta juntos de -12 a -17 %
+        // de lo que rellena la tarjeta; fondo en una capa de -23 a -31 %). Son las claves de siempre de rocola_config.txt (grano_vineta, fondo_capa y, con ella, cielo_media: el
+        // fondo en una capa va dentro de la imagen del cielo a media resolucion). APAGADOS de fabrica. Valen con «Alta» y «Media» (en «Media» ya vienen puestos por el preset); con
+        // «Baja» y «Ligera» van en gris (ya los llevan), y a mano tambien.
+        private string UnicaAltaLigeraMotivo()
+        {
+            int k = UnicaCalidadAhora();
+            if (k == 2) return "Con «Baja» ya van puestos (es parte de esa calidad).";
+            if (k == 3) return "Con «Ligera» ya van puestos (es parte de esa calidad).";
+            if (k < 0) return "Elige primero «Alta» o «Media» en «Calidad de la imagen».";
+            if (nieblasNiv == NivBajo) return "Necesita: Nieblas y nebulosas en Medio o Alto.";
+            return null;
+        }
+        private UnicaTarjeta UnicaTarjetaAltaLigera()
+        {
+            Form1 f = this;
+            return UnicaTarjeta.Nueva("LA «ALTA» MÁS LIGERA", unicaEqVerde, 0,
+                UnicaFilas.TextoGrande(() => f.UnicaCalidadTextoAhora()),
+                UnicaFilas.Texto(() => "Para tener la «Alta» sin pasar a «Ligera». Se elige la calidad en «La rocola»."),
+                UnicaFilas.Interruptor("Grano y viñeta en una pasada", "Gasta menos; casi no se nota.",
+                    () => f.granoVineta, v => { f.PonAhorro(1, v); f.CambioElPanelDeReposo(); }, fabrica: false, claveConfig: "grano_vineta",
+                    motivo: () => f.UnicaAltaLigeraMotivo() ?? (f.sinGranoPerf ? "Sin efecto: el fondo no lleva grano." : !f.vinetaSuave ? "Necesita: viñeta suave." : null),
+                    ayuda: "Dibuja el grano del fondo y la viñeta de las orillas juntos, en una sola pasada. Lo que se ve cambia apenas; la tarjeta gráfica rellena entre un 12 y un 17 % menos."),
+                UnicaFilas.Interruptor("Fondo en una capa", "Gasta bastante menos; el fondo se ve un poco más plano.",
+                    () => f.fondoCapa, v => { f.PonAhorro(0, v || (f.UnicaCalidadAhora() != 0 && f.cieloMedia)); f.PonAhorro(2, v); f.CambioElPanelDeReposo(); }, fabrica: false, claveConfig: "fondo_capa",
+                    motivo: () => f.UnicaAltaLigeraMotivo(),
+                    ayuda: "Junta las dos capas del cielo en una sola, con el cielo a media resolución. Es lo que más ahorra de la «Alta» (entre un 23 y un 31 % menos de lo que rellena la tarjeta), a cambio de un fondo algo más plano."));
         }
 
         private string UnicaRecomendacion()
