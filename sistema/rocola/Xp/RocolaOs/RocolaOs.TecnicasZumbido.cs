@@ -61,6 +61,7 @@ namespace Rocola
             if (!empezo) { empezo = true; Hereda(); }
             int n = fuente.Read(buffer, offset, count);
             if (n <= 0) return n;
+            if (ch == 2 && canal == 0 && (n & 1) == 0 && nm > 0) { DosCanales(buffer, offset, n); return n; }
             int c = canal;
             for (int i = offset; i < offset + n; i++)
             {
@@ -78,6 +79,49 @@ namespace Rocola
             }
             canal = c;
             return n;
+        }
+        // (tecopt, 15-12-2026) lo mismo en estereo (cuadros enteros): muesca por muesca sobre todo el bloque, con los coeficientes y el estado en
+        // variables y los dos canales a la par. Cada muesca solo depende de lo que le entra y de su estado, y las cuentas van en el mismo orden:
+        // los mismos bits que la vuelta de arriba
+        private double[] zl, zr;
+        private void DosCanales(float[] buffer, int offset, int n)
+        {
+            int m = n >> 1;
+            if (zl == null || zl.Length < m) { zl = new double[m]; zr = new double[m]; }
+            Span<double> l = zl.AsSpan(0, m), r = zr.AsSpan(0, m);
+            for (int j = 0, i = offset; j < l.Length; j++, i += 2) { l[j] = buffer[i]; r[j] = buffer[i + 1]; }
+            for (int k = 0; k < nm; k++)
+            {
+                double c0 = b0[k], c1 = b1[k], d1 = a1[k], d2 = a2[k];
+                int el = k * 4, er = nm * 4 + k * 4;
+                double lx1 = est[el], lx2 = est[el + 1], ly1 = est[el + 2], ly2 = est[el + 3];
+                double rx1 = est[er], rx2 = est[er + 1], ry1 = est[er + 2], ry2 = est[er + 3];
+                for (int j = 0; j < l.Length && j < r.Length; j++)
+                {
+                    double y = l[j];
+                    double v = c0 * (y + lx2) + c1 * lx1 - d1 * ly1 - d2 * ly2;
+                    lx2 = lx1; lx1 = y; ly2 = ly1; ly1 = v; l[j] = v;
+                    double w = r[j];
+                    double u = c0 * (w + rx2) + c1 * rx1 - d1 * ry1 - d2 * ry2;
+                    rx2 = rx1; rx1 = w; ry2 = ry1; ry1 = u; r[j] = u;
+                }
+                est[el] = lx1; est[el + 1] = lx2; est[el + 2] = ly1; est[el + 3] = ly2;
+                est[er] = rx1; est[er + 1] = rx2; est[er + 2] = ry1; est[er + 3] = ry2;
+            }
+            int mz = mezcla, rn = rampaN;
+            for (int j = 0, i = offset; j < l.Length && j < r.Length; j++, i += 2)
+            {
+                if (mz < rn) mz++;
+                if (mz >= rn) { buffer[i] = (float)l[j]; buffer[i + 1] = (float)r[j]; }
+                else
+                {
+                    double x = buffer[i], y = l[j];
+                    buffer[i] = (float)(x + (y - x) * mz / (double)rn);
+                    x = buffer[i + 1]; y = r[j];
+                    buffer[i + 1] = (float)(x + (y - x) * mz / (double)rn);
+                }
+            }
+            mezcla = mz;
         }
     }
 
