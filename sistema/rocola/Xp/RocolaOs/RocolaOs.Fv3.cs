@@ -2,7 +2,7 @@
 // ESTO CAMBIA LO QUE SE VE: cada una es una funcion con su clave en rocola_os.txt, APAGADA DE FABRICA (vale al reabrir la rocola; su mando va en Ctrl+F3 -> Pantalla ->
 // «Para quien no sabe usarla»); con todas apagadas la rocola sale igual que la base. Nada cambia en como se cobra ni en la cola; nada suena sin creditos.
 //   F6  guia_atraccion   EN LA ATRACCION, de vez en cuando (unos 12 s despues de entrar y luego cada ~70 s, nunca encima de la lista de «lo mas pedido»), una tarjeta con una
-//                        animacion corta de 3 pasos: 1 la moneda, 2 las flechas, 3 el VERDE para elegir. SIN abrir la estrella. 3,5 s por paso, con fundido entre pasos.
+//                        animacion de 5 pasos (REHECHA el 15-12-2026 como video, RocolaOs.Fv3Guia.cs): la mano echa la moneda, aprieta las flechas, el VERDE, la cola y ROJO+ARRIBA. SIN abrir la estrella.
 //   F18 necesitas_ayuda  si alguien echo moneda y en 20 s no ha elegido nada (ni abrio un disco ni el buscador, y sin botones desde hace 6 s) LA ESTRELLA (sin cara) aparece y
 //                        en su globo, en letras grandes, «¿Necesitas ayuda?» con los dos botones dibujados: VERDE = SI y ROJO = NO. Con SI se abren EL BUSCADOR JUNTO CON EL
 //                        ASISTENTE (su guia de «Escribe el nombre»: excepcion expresa del dueno a la regla de que con el buscador abierto la estrella no se abre). Con NO (o sin
@@ -11,7 +11,7 @@
 //   F14 teclado_facil    EL BUSCADOR CON UN TECLADO MAS FACIL: las letras en orden ABC (3 filas de 9, con la Ñ), mas grandes, solo las que se usan (sin los numeros: el teclado
 //                        de la computadora los sigue escribiendo), y las sugerencias de abajo en GRANDE (3 renglones de letra mas grande) desde 2 letras (con 0 o 1, «lo mas pedido de la
 //                        semana»). Cabe a 1024x768.
-// COMO SE DIBUJA: F6 es una tarjeta propia horneada una vez (tres imagenes, una por paso) y pintada por la tarjeta grafica como un cuadro de textura con alfa (g1452/g1453/g1454
+// COMO SE DIBUJA: F6 son dibujos sueltos horneados una vez (RocolaOs.Fv3Guia.cs) y movidos por la tarjeta grafica como cuadros de textura con alfa (g1452/g1453/g1454
 // de FV1 llaman a las piezas de aqui); F18 es el globo del asistente de XP con otro dibujo (RocolaOs.Asistente.cs llama a RocolaOsFv3AyudaPinta); F14 cambia las teclas del
 // buscador al abrirse (g1490, g1491, g1492). Lo que se guarda: nada.
 using System;
@@ -23,22 +23,12 @@ using Rocola.Nativo;
 
 namespace Rocola
 {
-    internal sealed class RocolaOsGuiaTarjeta
-    {
-        internal volatile bool Has;
-        internal readonly SKBitmap[] Bmp = new SKBitmap[3]; internal int Ver;
-        internal float X, Y;
-        internal double Desde, Salida = -1, Fin;   // el reloj del panel (GpuPanel.AhoraMs)
-    }
-
     internal static class RocolaOsFv3
     {
         internal const string F6 = "guia_atraccion", F18 = "necesitas_ayuda", F14 = "teclado_facil";
         internal static readonly RocolaOsGuiaTarjeta Guia = new RocolaOsGuiaTarjeta();
         internal static bool Activa(string f) { return RocolaOs.Activo && RocolaOs.Encendida(f); }
         // los tiempos (el dueno los puede cambiar)
-        internal const double GuiaPasoMs = 3500, GuiaEntraMs = 350, GuiaSaleMs = 350, GuiaFundeMs = 300;
-        internal const double GuiaPrimeraMs = 12000, GuiaRepiteMs = 70000;
         internal const int AyudaEsperaMs = 20000, AyudaQuietoMs = 6000, AyudaSinRespuestaMs = 20000, AyudaArranqueMs = 15000;
         // F14: cuantas letras hacen falta para las sugerencias de abajo y cuantos renglones llevan (grandes)
         internal const int SugMinLetrasFacil = 2, SugMaxFacil = 3;
@@ -55,7 +45,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = F6, DeFabrica = false,
-                Que = "en la atraccion, de vez en cuando, una guia de 3 pasos (moneda, flechas, verde) sin abrir la estrella (F6, 9-12-2026)",
+                Que = "en la atraccion, de vez en cuando, una animacion de 5 pasos (moneda, flechas, verde, la cola y el buscador) sin abrir la estrella (F6, 9 y 15-12-2026)",
                 Latido = f => f.RocolaOsFv3GuiaLatido(),
                 AlCerrar = (f, r) => { if (Guia.Ver > 0) RocolaOs.Apunta(F6, "la guia salio " + Guia.Ver + " veces en la sesion"); },
             });
@@ -76,157 +66,6 @@ namespace Rocola
 
     public partial class Form1
     {
-        // ======================================================================================================
-        //  F6: la guia de 3 pasos en la atraccion
-        // ======================================================================================================
-        private double rocolaOsGuiaProxima; private bool rocolaOsGuiaEnAtr;
-        internal void RocolaOsFv3GuiaLatido()
-        {
-            RocolaOsGuiaTarjeta t = RocolaOsFv3.Guia;
-            if (!attractOn || !atrVivo || !gpuEnabled || gpuPanel == null) { rocolaOsGuiaEnAtr = false; return; }
-            double ahora = GpuPanel.AhoraMs();
-            if (!rocolaOsGuiaEnAtr) { rocolaOsGuiaEnAtr = true; rocolaOsGuiaProxima = ahora + RocolaOsFv3.GuiaPrimeraMs; }
-            if (t.Has) return;
-            if (t.Fin > 0 && t.Fin + RocolaOsFv3.GuiaRepiteMs > rocolaOsGuiaProxima) rocolaOsGuiaProxima = t.Fin + RocolaOsFv3.GuiaRepiteMs;
-            if (ahora < rocolaOsGuiaProxima) return;
-            if (searchOpen || configMode || ajustesAbiertos || AsistenteVisible || videoOn || !AvisoClaro()) return;
-            double total = 3 * RocolaOsFv3.GuiaPasoMs + RocolaOsFv3.GuiaSaleMs;
-            if (HayTopNoche())   // (la lista de «lo mas pedido» ocupa la pantalla 15 s de cada 45: la guia sale en lo libre, con 1,5 s de aire)
-            {
-                double ciclo = VitrinaMs + TopMs, tt = (ahora - atrDesde) % ciclo;
-                if (tt < 2500 || tt + total + 1500 > VitrinaMs) return;
-            }
-            try { RocolaOsFv3GuiaHornea(t); t.Desde = ahora; t.Salida = -1; t.Fin = 0; t.Has = true; }
-            catch (Exception ex) { RocolaOs.Falla(RocolaOsFv3.F6, "sacar la guia", ex); rocolaOsGuiaProxima = ahora + RocolaOsFv3.GuiaRepiteMs; }
-        }
-
-        // cada cuadro (GpuPanel): ¿sigue la guia? Con un boton (la atraccion se va), el buscador, la estrella, Ctrl+F3 o un video, no.
-        internal bool RocolaOsFv3GuiaSigue()
-        {
-            return attractOn && !searchOpen && !configMode && !ajustesAbiertos && !AsistenteVisible && !videoOn;
-        }
-
-        private static bool rocolaOsGuiaFam; private static string rocolaOsGuiaFamilia;
-        private void RocolaOsFv3GuiaHornea(RocolaOsGuiaTarjeta t)
-        {
-            int W = ClientSize.Width, H = ClientSize.Height;
-            float s = Math.Max(.6f, Math.Min(1.5f, Math.Min(W / 1280f, H / 1024f)));
-            int cw = (int)Math.Min(W - 40, Math.Round(980 * s)), ch = (int)Math.Round(124 * s);
-            string fam = Letras.Resuelve("Trebuchet MS");
-            string[] titulos = { "Mete una moneda", "Mueve las flechas", "Pulsa VERDE" };
-            string[] subs = { "Te da créditos para elegir", "Elige un disco y una canción", "Y tu canción entra a la cola" };
-            for (int i = 0; i < 3; i++)
-            {
-                SKBitmap b = RocolaOsFv3GuiaPinta(cw, ch, s, fam, titulos, subs, i);
-                if (t.Bmp[i] != null) t.Bmp[i].Dispose();
-                t.Bmp[i] = b;
-            }
-            t.Ver++;
-            t.X = (W - cw) / 2f; t.Y = H * .81f - ch / 2f;
-        }
-
-        private static SKBitmap RocolaOsFv3GuiaPinta(int w, int h, float s, string fam, string[] titulos, string[] subs, int activo)
-        {
-            SKBitmap bmp = Mapas.Nuevo(w, h);
-            using (SKCanvas g = new SKCanvas(bmp))
-            {
-                g.Clear(Color.Transparent.Sk());
-                bool suave = true, copia = false, medio = false; AjusteLetra aj = AjusteLetra.SuaveAjustada;
-                RectangleF todo = new RectangleF(1.5f, 1.5f, w - 3.5f, h - 3.5f);
-                using (SKPath p = RutaRedonda(todo, 16f * s))
-                {
-                    using (SKPaint fondo = new SKPaint { Color = Color.FromArgb(238, 11, 19, 40).Sk() }) Pixel.Rellena(g, p, fondo, suave);
-                    using (SKPaint halo = new SKPaint { Color = Color.FromArgb(40, 101, 206, 255).Sk(), StrokeWidth = 4f }) Pixel.Traza(g, p, halo, suave);
-                    using (SKPaint borde = new SKPaint { Color = Color.FromArgb(200, 120, 170, 235).Sk(), StrokeWidth = 1.5f }) Pixel.Traza(g, p, borde, suave);
-                }
-                float pad = 20f * s, cab = 30f * s, hueco = 10f * s;
-                float colW = (w - 2 * pad - 2 * hueco) / 3f, colH = h - cab - 12f * s - 6f * s;
-                using (Rocola.Nativo.Letra fCab = Rocola.Nativo.Letra.EnPixeles(fam, Math.Max(10f, 13f * s), true))
-                using (SKPaint azul = new SKPaint { Color = Color.FromArgb(150, 215, 255).Sk() })
-                {
-                    string cabTxt = "¿CÓMO SE USA?";
-                    float x0 = pad; float cyC = (cab + 4f * s) * .5f + 2f * s;
-                    for (int i = 0; i < cabTxt.Length; i++)
-                    {
-                        string ch = cabTxt.Substring(i, 1);
-                        float cwid = TextoGdiPlus.Mide(ch, fCab, aj, SizeF.Empty, null).Width;
-                        if (ch != " ") TextoGdiPlus.Escribe(g, ch, fCab, aj, azul, new RectangleF(x0, cyC - fCab.AltoRenglon / 2f, cwid + 4f, fCab.AltoRenglon), null, copia, medio);
-                        x0 += cwid + 2.2f * s;
-                    }
-                }
-                // la letra: la misma para los tres, la mas grande que deje caber el titulo mas largo
-                float icono = Math.Min(colH - 18f * s, 56f * s);
-                float libre = colW - 12f * s - icono - 10f * s - 10f * s;
-                float px = Math.Max(11f, 23f * s);
-                while (px > 11f)
-                {
-                    bool cabe = true;
-                    using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(fam, px, true))
-                        for (int i = 0; i < 3; i++) if (TextoGdiPlus.Mide(titulos[i], f, aj, SizeF.Empty, null).Width > libre) cabe = false;
-                    if (cabe) break;
-                    px -= 1f;
-                }
-                using (Rocola.Nativo.Letra fT = Rocola.Nativo.Letra.EnPixeles(fam, px, true))
-                using (Rocola.Nativo.Letra fS = Rocola.Nativo.Letra.EnPixeles(fam, Math.Max(10f, px * .68f), false))
-                using (SKPaint blanco = new SKPaint { Color = Color.FromArgb(246, 248, 255).Sk() })
-                using (SKPaint tenue = new SKPaint { Color = Color.FromArgb(168, 190, 224).Sk() })
-                using (SKPaint tenueS = new SKPaint { Color = Color.FromArgb(150, 170, 205).Sk() })
-                using (SKPaint claro = new SKPaint { Color = Color.FromArgb(200, 222, 255).Sk() })
-                {
-                    FormatoTexto fc = new FormatoTexto(FormatoTexto.TipograficoCompartido); fc.Banderas |= BanderasTexto.SinPartir; fc.Corte = CorteTexto.Nada;
-                    fc.Horizontal = Alinea.Cerca; fc.Vertical = Alinea.Centro;
-                    for (int i = 0; i < 3; i++)
-                    {
-                        bool on = i == activo;
-                        RectangleF col = new RectangleF(pad + i * (colW + hueco), cab + 4f * s, colW, colH);
-                        using (SKPath p = RutaRedonda(col, 12f * s))
-                        {
-                            using (SKPaint f = new SKPaint { Color = (on ? Color.FromArgb(235, 42, 87, 130) : Color.FromArgb(120, 28, 42, 68)).Sk() }) Pixel.Rellena(g, p, f, suave);
-                            using (SKPaint b = new SKPaint { Color = (on ? Color.FromArgb(150, 235, 188) : Color.FromArgb(90, 113, 150)).Sk(), StrokeWidth = on ? 2.4f : 1f }) Pixel.Traza(g, p, b, suave);
-                        }
-                        // el numero del paso (una chapita) y el icono
-                        float ix = col.X + 12f * s, cy = col.Y + col.Height / 2f;
-                        RocolaOsFv3Icono(g, i, ix, (int)Math.Round(cy), (int)Math.Round(icono), on, aj);
-                        float tx = ix + icono + 10f * s, tw = col.Right - 10f * s - tx;
-                        float yT = cy - px * .62f, hT = px * 1.25f, yS = cy + px * .62f, hS = px * .95f;
-                        TextoGdiPlus.Escribe(g, titulos[i], fT, aj, on ? blanco : tenue, new RectangleF(tx, yT - hT * .5f, tw, hT), fc, copia, medio);
-                        TextoGdiPlus.Escribe(g, subs[i], fS, aj, on ? claro : tenueS, new RectangleF(tx, yS - hS * .1f, tw + 6f * s, hS), fc, copia, medio);
-                        // el paso, chiquito arriba a la izquierda del icono
-                        using (Rocola.Nativo.Letra fN = Rocola.Nativo.Letra.EnPixeles(fam, Math.Max(10f, 12.5f * s), true))
-                            TextoGdiPlus.Escribe(g, (i + 1).ToString(), fN, aj, on ? claro : tenueS, new RectangleF(col.X + 6f * s, col.Y + 3f * s, 16f * s, 16f * s), null, copia, medio);
-                    }
-                }
-            }
-            return bmp;
-        }
-
-        // el dibujo de cada paso: la moneda, las flechas (arriba, abajo y a los lados) y el boton verde
-        private static void RocolaOsFv3Icono(SKCanvas g, int paso, float x, int cy, int d, bool on, AjusteLetra aj)
-        {
-            bool suave = true, copia = false, medio = false;
-            float a = on ? 1f : .78f;
-            if (paso == 0)
-            {
-                RectangleF r = new RectangleF(x, cy - d / 2f, d, d);
-                using (SKPaint oro = new SKPaint { Color = Color.FromArgb((int)(255 * a), 236, 192, 66).Sk() }) Pixel.RellenaOvalo(g, r, oro, suave, medio, copia);
-                using (SKPaint borde = new SKPaint { Color = Color.FromArgb((int)(255 * a), 176, 124, 26).Sk(), StrokeWidth = Math.Max(2f, d * .07f) }) Pixel.TrazaOvalo(g, r, borde, suave, medio, copia);
-                RectangleF ri = new RectangleF(x + d * .2f, cy - d * .3f, d * .6f, d * .6f);
-                using (SKPaint borde2 = new SKPaint { Color = Color.FromArgb((int)(210 * a), 176, 124, 26).Sk(), StrokeWidth = Math.Max(1.2f, d * .04f) }) Pixel.TrazaOvalo(g, ri, borde2, suave, medio, copia);
-                using (SKPaint brillo = new SKPaint { Color = Color.FromArgb((int)(150 * a), 255, 244, 200).Sk() }) Pixel.RellenaOvalo(g, new RectangleF(x + d * .24f, cy - d * .36f, d * .22f, d * .16f), brillo, suave, medio, copia);
-            }
-            else if (paso == 1)
-            {
-                Color rojo = Color.FromArgb(228, 72, 72), amar = Color.FromArgb(242, 206, 72);
-                int k = (int)Math.Round(d * .32f), g1 = Math.Max(2, (int)Math.Round(d * .04f));
-                float cx = x + d / 2f;
-                TeclaFlecha(g, suave, aj, copia, medio, cx - k / 2f, cy - k - g1 / 2, k, rojo, 0);
-                TeclaFlecha(g, suave, aj, copia, medio, cx - k / 2f, cy + (g1 + 1) / 2, k, rojo, 1);
-                TeclaFlecha(g, suave, aj, copia, medio, cx - k - k / 2f - g1, cy + (g1 + 1) / 2 + k / 2, k, amar, 2);
-                TeclaFlecha(g, suave, aj, copia, medio, cx + k / 2f + g1, cy + (g1 + 1) / 2 + k / 2, k, amar, 3);
-            }
-            else CtrlDot(g, suave, aj, copia, medio, x, cy, d, Color.FromArgb(70, 200, 105));
-        }
-
         // ======================================================================================================
         //  F18: «¿Necesitas ayuda?» en el globo de la estrella
         // ======================================================================================================
@@ -386,61 +225,12 @@ namespace Rocola
             return new[]
             {
                 UnicaTarjeta.Nueva("PARA QUIEN NO SABE USARLA", unicaCVerde2, 0,
-                    UnicaB.Funcion("Guía en la atracción", "Cada tanto, 3 pasos: moneda, flechas y VERDE.", RocolaOsFv3.F6, nuevo: true),
+                    UnicaB.Funcion("Guía en la atracción", "Cada tanto, una animación: moneda, flechas, VERDE, la cola y el buscador.", RocolaOsFv3.F6, nuevo: true),
                     UnicaB.Funcion("«¿Necesitas ayuda?»", "La estrella lo pregunta si echan moneda y no eligen. VERDE sí, ROJO no.", RocolaOsFv3.F18, nuevo: true),
                     UnicaB.Funcion("Teclado fácil en el buscador", "Letras en orden ABC, más grandes, y sugerencias grandes.", RocolaOsFv3.F14, nuevo: true)),
             };
         }
     }
-
-    // la tarjeta grafica: sube, pinta y suelta la guia (F6; las llaman FV1: RocolaOsFvPrepara, RocolaOsFvPinta y RocolaOsFvSuelta)
-    internal sealed partial class GpuPanel
-    {
-        private readonly IntPtr[] fv3Tex = new IntPtr[3]; private int fv3Ver = -1;
-        private readonly int[] fv3Bw = new int[3], fv3Bh = new int[3]; private readonly float[] fv3U = new float[3], fv3V = new float[3];
-        private readonly Tarjeta.Vtx[] fv3Quad = new Tarjeta.Vtx[6];
-
-        private void RocolaOsFv3Prepara()
-        {
-            RocolaOsGuiaTarjeta t = RocolaOsFv3.Guia;
-            if (!t.Has || (t.Ver == fv3Ver && fv3Tex[0] != IntPtr.Zero)) return;
-            for (int i = 0; i < 3; i++)
-                if (t.Bmp[i] != null) fv3Tex[i] = Upload(fv3Tex[i], ref fv3Bw[i], ref fv3Bh[i], t.Bmp[i], out fv3U[i], out fv3V[i]);
-            fv3Ver = t.Ver;
-        }
-
-        private void Fv3Caja(int i, RocolaOsGuiaTarjeta t, float alfa)
-        {
-            int a = (int)(alfa * 255f + .5f); if (a > 255) a = 255;
-            if (a <= 0 || fv3Tex[i] == IntPtr.Zero || t.Bmp[i] == null) return;
-            SetTexQuadA(fv3Quad, t.X, t.Y, t.X + t.Bmp[i].Width, t.Y + t.Bmp[i].Height, fv3U[i], fv3V[i], ((uint)a << 24) | 0x00FFFFFFu);
-            stars.DrawQuad(fv3Tex[i], fv3Quad);
-        }
-
-        private void RocolaOsFv3Pinta()
-        {
-            RocolaOsGuiaTarjeta t = RocolaOsFv3.Guia;
-            if (!t.Has || fv3Tex[0] == IntPtr.Zero) return;
-            Form1 f = RocolaOs.LaRocola; if (f == null) return;
-            double ahora = AhoraMs(), u = ahora - t.Desde;
-            bool sigue = f.RocolaOsFv3GuiaSigue() && u < 3 * RocolaOsFv3.GuiaPasoMs;
-            if (!sigue && t.Salida < 0) t.Salida = ahora;
-            float env = Math.Min(1f, (float)(u / RocolaOsFv3.GuiaEntraMs));
-            if (t.Salida >= 0) env = Math.Min(env, 1f - (float)((ahora - t.Salida) / RocolaOsFv3.GuiaSaleMs));
-            if (t.Salida >= 0 && env <= 0f) { t.Has = false; t.Fin = ahora; return; }
-            int paso = (int)Math.Max(0, Math.Min(2, Math.Floor(u / RocolaOsFv3.GuiaPasoMs)));
-            float x = (float)((u - paso * RocolaOsFv3.GuiaPasoMs) / RocolaOsFv3.GuiaFundeMs);
-            if (paso > 0 && x < 1f) { Fv3Caja(paso - 1, t, env); Fv3Caja(paso, t, env * Math.Max(0f, x)); }   // (de un paso al siguiente, el viejo debajo y el nuevo apareciendo)
-            else Fv3Caja(paso, t, env);
-        }
-
-        private void RocolaOsFv3Suelta()
-        {
-            for (int i = 0; i < 3; i++) { if (fv3Tex[i] != IntPtr.Zero) { Tarjeta.Suelta(fv3Tex[i]); fv3Tex[i] = IntPtr.Zero; } fv3Bw[i] = fv3Bh[i] = 0; }
-            fv3Ver = -1;
-        }
-    }
-
     // F14: las teclas del buscador (g1490: al abrirse, g1491: donde va cada una, g1492: la letra de las teclas)
     public partial class Form1
     {
