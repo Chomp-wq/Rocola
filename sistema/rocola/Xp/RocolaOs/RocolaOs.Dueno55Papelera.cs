@@ -32,6 +32,7 @@ namespace Rocola
         internal const int DeshacerMs = 5000;
         private static readonly object cj = new object();
         private static int moviendo;
+        private static DateTime ultimaHoraVista = DateTime.MinValue;   // (la hora de la ultima mirada de Vacia)
         internal static bool Moviendo { get { return Volatile.Read(ref moviendo) != 0; } }
 
         [DllImport("libc", EntryPoint = "rename", SetLastError = true)] private static extern int Rename(string de, string a);
@@ -102,16 +103,19 @@ namespace Rocola
                     string baseN = ahora.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture), fn = Path.GetFileName(ruta), nombre = null;
                     for (int i = 0; i < 1000; i++) { string n = baseN + "-" + i + "-" + fn; if (!File.Exists(Path.Combine(pap, n))) { nombre = n; break; } }
                     if (nombre == null) return "La papelera de la música está llena de nombres iguales.";
+                    // primero el renglon del diario (con sync): si algo falla, el archivo no se movio; despues se renombra y, si eso falla, se quita el renglon
+                    List<RocolaOsPiezaMusica> antes = LeeDiario(raiz), con = new List<RocolaOsPiezaMusica>(antes);
+                    RocolaOsPiezaMusica nueva = new RocolaOsPiezaMusica { Raiz = raiz, Nombre = nombre, Original = ruta, Cuando = ahora };
+                    con.Add(nueva);
+                    try { EscribeDiario(raiz, con); Sync(); }
+                    catch (Exception ex2) { try { EscribeDiario(raiz, antes); } catch { } return "No se pudo apuntar en el diario de la papelera (" + ex2.Message + "): el archivo no se movió."; }
                     if (Rename(ruta, Path.Combine(pap, nombre)) != 0)
                     {
                         int e = Marshal.GetLastPInvokeError();
+                        try { EscribeDiario(raiz, antes); Sync(); } catch { }
                         return e == 18 ? "Ese archivo está en otro disco que la carpeta de música: no se mueve (la papelera nunca copia)." : "No se pudo mover a la papelera (error " + e + ").";
                     }
-                    List<RocolaOsPiezaMusica> l = LeeDiario(raiz);
-                    pieza = new RocolaOsPiezaMusica { Raiz = raiz, Nombre = nombre, Original = ruta, Cuando = ahora };
-                    l.Add(pieza);
-                    EscribeDiario(raiz, l);
-                    Sync();
+                    pieza = nueva;
                     return null;
                 }
             }
@@ -129,8 +133,11 @@ namespace Rocola
                 {
                     List<RocolaOsPiezaMusica> l = LeeDiario(raiz);
                     RocolaOsPiezaMusica p = l.Find(x => x.Nombre == nombre);
+                    if (p == null) p = Huerfano(raiz, nombre);   // (un archivo que quedo en la papelera sin renglon: vuelve a la raiz de la musica)
                     if (p == null) return "Eso ya no está en la papelera de la música.";
                     original = p.Original;
+                    try { string full = Path.GetFullPath(p.Original), rr = Path.GetFullPath(raiz).TrimEnd('/'); if (!full.StartsWith(rr + "/", StringComparison.Ordinal) || full.StartsWith(Path.Combine(rr, Carpeta) + "/", StringComparison.Ordinal)) return "Ese archivo no volvería a la carpeta de música: no se devuelve."; }
+                    catch { return "Esa ruta no sirve: no se devuelve."; }
                     string no = NoSePuede(p.Original); if (no != null) return no;
                     if (File.Exists(p.Original)) return "Ya hay un archivo en «" + p.Original + "»: no se pisa.";
                     if (!File.Exists(p.Ruta)) { l.Remove(p); EscribeDiario(raiz, l); Sync(); return "Ese archivo ya no está en la papelera."; }
@@ -145,6 +152,18 @@ namespace Rocola
             catch (Exception ex) { return "No se pudo devolver (" + ex.Message + ")."; }
             finally { Interlocked.Decrement(ref moviendo); }
         }
+        // un archivo de la papelera que no tiene renglon en el diario: se devuelve a la raiz de la musica con su nombre de antes (null si no esta o no sirve el nombre)
+        private static RocolaOsPiezaMusica Huerfano(string raiz, string nombre)
+        {
+            if (string.IsNullOrEmpty(nombre) || nombre == ArchivoDiario || nombre.IndexOf('/') >= 0 || nombre.EndsWith(".tmp", StringComparison.Ordinal)) return null;
+            string ruta = Path.Combine(raiz, Carpeta, nombre);
+            if (!File.Exists(ruta)) return null;
+            string fn = nombre; DateTime cu = File.GetLastWriteTime(ruta);
+            string[] c = nombre.Split(new[] { '-' }, 4);
+            DateTime d;
+            if (c.Length == 4 && DateTime.TryParseExact(c[0] + "-" + c[1], "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) { cu = d; fn = c[3]; }
+            return new RocolaOsPiezaMusica { Raiz = raiz, Nombre = nombre, Original = raiz.TrimEnd('/') + "/" + fn, Cuando = cu };
+        }
         // lo que hay en las papeleras de todas las raices (lo que falta en el disco no sale)
         internal static List<RocolaOsPiezaMusica> Lista(IList<string> raices)
         {
@@ -158,12 +177,21 @@ namespace Rocola
                 if (!vistas.Add(r)) continue;
                 try
                 {
-                    foreach (RocolaOsPiezaMusica p in LeeDiario(r))
+                    List<RocolaOsPiezaMusica> dia = LeeDiario(r);
+                    foreach (RocolaOsPiezaMusica p in dia)
                     {
                         FileInfo fi = new FileInfo(p.Ruta);
                         if (!fi.Exists) continue;
                         p.Bytes = fi.Length; t.Add(p);
                     }
+                    string pap = Path.Combine(r, Carpeta);   // (los que estan en la papelera sin renglon se ensenan igual, para poder devolverlos)
+                    if (Directory.Exists(pap))
+                        foreach (string fa in Directory.GetFiles(pap))
+                        {
+                            string nm = Path.GetFileName(fa);
+                            if (nm == ArchivoDiario || nm.EndsWith(".tmp", StringComparison.Ordinal) || dia.Exists(x => x.Nombre == nm)) continue;
+                            RocolaOsPiezaMusica h = Huerfano(r, nm); if (h != null) { h.Bytes = new FileInfo(fa).Length; t.Add(h); }
+                        }
                 }
                 catch { }
             }
@@ -175,6 +203,9 @@ namespace Rocola
         {
             int n = 0;
             if (raices == null) return 0;
+            // el reloj no es creible (la rocola ya tuvo la hora mal): ni antes de 2026 ni con un salto de mas de 2 dias desde la ultima mirada se borra nada
+            DateTime vista = ultimaHoraVista; ultimaHoraVista = ahora;
+            if (ahora.Year < 2026 || (vista != DateTime.MinValue && (ahora - vista).TotalDays > 2)) return 0;
             Interlocked.Increment(ref moviendo);
             try
             {
@@ -192,7 +223,7 @@ namespace Rocola
                             bool cambio = false;
                             foreach (RocolaOsPiezaMusica p in l)
                             {
-                                if ((ahora - p.Cuando).TotalDays >= Dias)
+                                if (p.Cuando <= ahora && (ahora - p.Cuando).TotalDays >= Dias)
                                 {
                                     try { if (File.Exists(p.Ruta)) File.Delete(p.Ruta); n++; cambio = true; continue; }
                                     catch { }

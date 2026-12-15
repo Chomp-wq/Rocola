@@ -335,6 +335,7 @@ namespace Rocola
                 string nom = provNombre ?? LimpiaNombre(nombre);
                 string ban = "s" + (provPide != null || (RocolaOsTelSeguro.RolesActiva && RocolaOsTelSeguro.EligeEncargado) ? "e" : "");
                 RocolaOsTelefonoEnlazado ya = nom.Length > 0 ? lista.Find(t => string.Equals(t.Nombre, nom, StringComparison.OrdinalIgnoreCase)) : null;
+                if (ya != null && ban.IndexOf('e') >= 0 && !ya.Encargado) { codigo = 409; texto = "Ya hay un teléfono de dueño con ese nombre. Usa otro."; return false; }   // (un enlace de encargado nunca reemplaza a un dueño)
                 if (ya == null && lista.Count >= Maximo) { codigo = 409; texto = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno desde la rocola (Ctrl+F3 → Teléfono)."; return false; }
                 string pide = provPide;
                 provisionalHash = null; provisionalPlana = null; provisionalHasta = 0; provPide = null; provNombre = null;   // (consumida)
@@ -383,6 +384,7 @@ namespace Rocola
                 string nom = provNombre ?? LimpiaNombre(nombre);   // (la 55, T2: el QR que pidio un dueno trae el nombre del encargado)
                 string ban = provPide != null || (RocolaOsTelSeguro.RolesActiva && RocolaOsTelSeguro.EligeEncargado) ? "e" : "";
                 RocolaOsTelefonoEnlazado ya = nom.Length > 0 ? lista.Find(t => string.Equals(t.Nombre, nom, StringComparison.OrdinalIgnoreCase)) : null;
+                if (ya != null && ban.IndexOf('e') >= 0 && !ya.Encargado) { codigo = 409; mensaje = "Ya hay un teléfono de dueño con ese nombre. Usa otro."; return null; }   // (un enlace de encargado nunca reemplaza a un dueño)
                 if (ya == null && lista.Count >= Maximo) { codigo = 409; mensaje = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno desde la rocola (Ctrl+F3 → Teléfono)."; return null; }
                 provisionalHash = null; provisionalPlana = null; provisionalHasta = 0; provPide = null; provNombre = null;   // (consumida)
                 if (nom.Length == 0) nom = NombreLibre();

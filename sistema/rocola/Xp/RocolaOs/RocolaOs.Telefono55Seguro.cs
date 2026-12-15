@@ -52,7 +52,8 @@ namespace Rocola
                 switch (resto) { case "": case "manifest.webmanifest": case "icono-192.png": case "icono-512.png": case "api/estado": case "api/pedir/buscar": case "api/portada": return true; }
             if (metodo == "POST")
             {
-                if (resto.StartsWith("api/pedir/", StringComparison.Ordinal)) return true;   // (la fila: poner, mover, saltar, regresar, quitar, deshacer; TF ya mira su clave)
+                if (resto == "api/pedir/quitar" || resto == "api/pedir/deshacer") return false;   // (el encargado no quita de la fila: el dueno decidio que pone, mueve, salta y regresa)
+                if (resto.StartsWith("api/pedir/", StringComparison.Ordinal)) return true;   // (la fila: poner, mover, saltar, regresar; TF ya mira su clave)
                 if (resto == "api/t55/algo-paso") return true;
             }
             return false;
@@ -305,7 +306,7 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
                     System.Threading.Interlocked.Increment(ref RocolaOsTelSeguro.Firmadas);
                     if (p.Metodo == "GET" && resto == "api/estado")
                     {
-                        Envia(ns, 200, "application/json; charset=utf-8", Json(tel.Nombre, RocolaOsTelSeguro.DelTelefono(tel, true) + CuerpoParaPagina()), RocolaOsTelSeguro.PaseNuevo(tel, p.Cookie));
+                        Envia(ns, 200, "application/json; charset=utf-8", Json(tel.Nombre, CuerpoDeEstado(tel, true)), RocolaOsTelSeguro.PaseNuevo(tel, p.Cookie));
                         return true;
                     }
                 }

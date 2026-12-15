@@ -29,7 +29,7 @@ namespace Rocola
             Si("Rocola OS encendido (hay que correr con ROCOLA_OS=1)", RocolaOs.Activo);
             Si("ROCOLA_DATOS puesto (carpeta de prueba, no la de verdad)", !Form1.CarpetaDatos.StartsWith("/rocola", StringComparison.Ordinal));
             if (mal > 0) return Cierra();
-            Claves(); Anuncio(); Anillo(); Numeros(); Qr(); Encargado();
+            Claves(); Anuncio(); Anillo(); Numeros(); Qr(); Encargado(); Reducido();
             return Cierra();
         }
         private static int Cierra() { Console.WriteLine(bien + " bien y " + mal + " mal"); return mal == 0 ? 0 : 1; }
@@ -147,14 +147,34 @@ namespace Rocola
 
         private static void Encargado()
         {
-            string[] suyo = { "GET ", "GET api/estado", "GET api/portada", "GET api/pedir/buscar", "POST api/pedir/poner", "POST api/pedir/mover", "POST api/pedir/saltar", "POST api/pedir/regresar", "POST api/pedir/quitar", "POST api/t55/algo-paso" };
+            string[] suyo = { "GET ", "GET api/estado", "GET api/portada", "GET api/pedir/buscar", "POST api/pedir/poner", "POST api/pedir/mover", "POST api/pedir/saltar", "POST api/pedir/regresar", "POST api/t55/algo-paso" };
             string[] noSuyo = { "POST api/volumen", "POST api/noche", "GET api/ajustes", "POST api/ajustes/guardar", "POST api/t55/encargado", "POST api/t55/anuncio", "GET descarga/bitacora.zip",
-                                "GET descarga/diagnostico.txt", "GET api/pantalla.jpg", "POST api/spotify", "POST api/reabrir", "POST api/subir", "GET api/t55/anuncio" };
+                                "GET descarga/diagnostico.txt", "GET api/pantalla.jpg", "POST api/spotify", "POST api/reabrir", "POST api/subir", "GET api/t55/anuncio", "POST api/pedir/quitar", "POST api/pedir/deshacer" };
             bool todo = true; foreach (string s in suyo) { int i = s.IndexOf(' '); todo &= RocolaOsTelSeguro.LeToca(s.Substring(0, i), s.Substring(i + 1)); }
             Si("encargado: le toca el Inicio, la fila, pedir y «Algo pasó» (" + suyo.Length + ")", todo);
             bool nada = true; foreach (string s in noSuyo) { int i = s.IndexOf(' '); nada &= !RocolaOsTelSeguro.LeToca(s.Substring(0, i), s.Substring(i + 1)); }
             Si("encargado: NO le toca el volumen, el modo noche, los ajustes, agregar telefonos, el anuncio ni las descargas (" + noSuyo.Length + ")", nada);
             Si("encargado: la quinta columna se limpia (solo «s» y «e»)", RocolaOsTelefonoEnlazado.LimpiaBanderas("xe\tsz") == "se" && RocolaOsTelefonoEnlazado.LimpiaBanderas(null) == "");
+        }
+
+        // la segunda defensa lee la lista de telefonos; un enlace de encargado nunca reemplaza a un telefono de dueno
+        private static void Reducido()
+        {
+            RocolaOsTelefono.QuitaTodos("prueba");
+            string k1 = RocolaOsTelefono.LlaveNueva(), k2 = RocolaOsTelefono.LlaveNueva(), llave; int cod; string msg;
+            RocolaOsTelSeguro.EligeEncargado = false;
+            RocolaOsTelefono.PonProvisionalDePrueba(k1, 60);
+            llave = RocolaOsTelefono.Enlaza(k1, "Jefe", out cod, out msg);
+            Si("telefono de dueno: se enlaza (" + cod + ")", llave != null && cod == 200);
+            RocolaOs.PonAjuste(RocolaOsTelSeguro.ClaveRoles, "1"); RocolaOsTelSeguro.EligeEncargado = true;
+            RocolaOsTelefono.PonProvisionalDePrueba(k2, 60);
+            llave = RocolaOsTelefono.Enlaza(k2, "jefe", out cod, out msg);
+            Si("un enlace de encargado con el nombre de un telefono de dueno NO lo reemplaza (409)", llave == null && cod == 409);
+            Si("... y el dueno sigue siendo dueno", !Array.Exists(RocolaOsTelefono.Lista(), t => t.Encargado) && RocolaOsTelefono.Lista().Length == 1);
+            llave = RocolaOsTelefono.Enlaza(k2, "Mesa", out cod, out msg);
+            Si("con otro nombre si se enlaza, como encargado", llave != null && cod == 200 && Array.Exists(RocolaOsTelefono.Lista(), t => t.Encargado && t.Nombre == "Mesa"));
+            Si("la lista alimenta RocolaOsDueno.EsEncargado (la segunda defensa)", RocolaOsDueno.EsEncargado("Mesa") && !RocolaOsDueno.EsEncargado("Jefe"));
+            RocolaOsTelSeguro.EligeEncargado = false; RocolaOs.PonAjuste(RocolaOsTelSeguro.ClaveRoles, "0"); RocolaOsTelefono.QuitaTodos("prueba");
         }
     }
 }

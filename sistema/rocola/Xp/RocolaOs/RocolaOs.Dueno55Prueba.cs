@@ -43,7 +43,7 @@ namespace Rocola
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ROCOLA_ACTUALIZA_DATOS"))) Environment.SetEnvironmentVariable("ROCOLA_ACTUALIZA_DATOS", datos);
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ROCOLA_RUN"))) Environment.SetEnvironmentVariable("ROCOLA_RUN", run);
                 RocolaOsDueno.CarpetaPrueba = Path.Combine(dir, "tablas"); Directory.CreateDirectory(RocolaOsDueno.CarpetaPrueba);
-                Respaldo(dir); Juntar(); Revision(); Papelera(dir); Esconder(); Semana(dir);
+                Respaldo(dir); Juntar(); Revision(); Papelera(dir); Papelera2(dir); Esconder(); Semana(dir);
             }
             catch (Exception ex) { Si("sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
             finally { try { Directory.Delete(dir, true); } catch { } }
@@ -240,6 +240,38 @@ namespace Rocola
             no = RocolaOsPapeleraMusica.Manda(cancion, raiz, t, out pieza);
             Si("vaciar: antes de 30 dias no se quita", no == null && RocolaOsPapeleraMusica.Vacia(new[] { raiz }, t.AddDays(29)) == 0 && pieza != null && File.Exists(pieza.Ruta));
             Si("vaciar: a los 30 dias se quita", RocolaOsPapeleraMusica.Vacia(new[] { raiz }, t.AddDays(31)) == 1 && pieza != null && !File.Exists(pieza.Ruta) && RocolaOsPapeleraMusica.Lista(new[] { raiz }).Count == 0);
+        }
+
+        // ================================================================== X9, la revision de fallos: el diario primero, los sin renglon, el reloj y la raiz
+        private static void Papelera2(string dir)
+        {
+            string raiz = Path.Combine(dir, "musica2"), disco = Path.Combine(raiz, "Banda", "Disco"), pap = Path.Combine(raiz, RocolaOsPapeleraMusica.Carpeta);
+            Directory.CreateDirectory(disco); Directory.CreateDirectory(pap);
+            string a = Path.Combine(disco, "01 A.mp3"); File.WriteAllBytes(a, new byte[5000]);
+            DateTime t = new DateTime(2026, 12, 15, 6, 0, 0);
+            RocolaOsPiezaMusica pieza;
+            string dia = Path.Combine(pap, RocolaOsPapeleraMusica.ArchivoDiario);
+            Directory.CreateDirectory(dia);   // el diario no se puede escribir
+            string no = RocolaOsPapeleraMusica.Manda(a, raiz, t, out pieza);
+            Si("borrar: si el diario falla, el archivo no se mueve y no queda huerfano (" + no + ")", no != null && pieza == null && File.Exists(a) && Array.TrueForAll(Directory.GetFiles(pap), x => x.EndsWith(".tmp", StringComparison.Ordinal)));
+            Directory.Delete(dia);
+            string h = Path.Combine(pap, "20261215-050000-0-Huerfana.mp3"); File.WriteAllBytes(h, new byte[100]);
+            List<RocolaOsPiezaMusica> l = RocolaOsPapeleraMusica.Lista(new[] { raiz });
+            Si("papelera: un archivo sin renglon en el diario tambien se ve (para devolverlo)", l.Count == 1 && l[0].Nombre == "20261215-050000-0-Huerfana.mp3");
+            string orig;
+            no = RocolaOsPapeleraMusica.Devuelve(raiz, "20261215-050000-0-Huerfana.mp3", out orig);
+            Si("papelera: ... y se devuelve a la raiz de la musica (" + no + ")", no == null && File.Exists(Path.Combine(raiz, "Huerfana.mp3")) && !File.Exists(h));
+            string fuera = Path.Combine(dir, "fuera.mp3"), pn = "20261215-050000-0-fuera.mp3";
+            File.WriteAllBytes(Path.Combine(pap, pn), new byte[10]);
+            File.WriteAllText(dia, "P|2026-12-15T05:00:00|" + pn + "|" + fuera + "\n");
+            no = RocolaOsPapeleraMusica.Devuelve(raiz, pn, out orig);
+            Si("devolver: una ruta que no cae dentro de la carpeta de musica no se devuelve", no != null && !File.Exists(fuera) && File.Exists(Path.Combine(pap, pn)));
+            // el reloj: sin hora creible no se vacia
+            File.WriteAllText(dia, "P|2026-11-01T05:00:00|" + pn + "|" + Path.Combine(disco, "z.mp3") + "\n");
+            Si("vaciar: con el reloj en 2020 no se borra nada", RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2020, 1, 1)) == 0 && File.Exists(Path.Combine(pap, pn)));
+            RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2026, 11, 20));
+            Si("vaciar: con un salto del reloj de mas de 2 dias no se borra nada", RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2026, 12, 25)) == 0 && File.Exists(Path.Combine(pap, pn)));
+            Si("vaciar: ya con la hora pareja se borra lo de mas de 30 dias", RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2026, 12, 26)) == 1 && !File.Exists(Path.Combine(pap, pn)));
         }
 
         // ================================================================== X10: esconder y devolver

@@ -59,10 +59,14 @@ namespace Rocola
         }
         internal static void Refresca(Form1 f)
         {
-            try { cuerpo = f.RocolaOsTelefonoCuerpo(); Interlocked.Exchange(ref cuerpoMs, Environment.TickCount64); Interlocked.Increment(ref Armadas); } catch { }
+            try { cuerpoEnc = (RocolaOsTelSeguro.RolesActiva || RocolaOsTelefono.HayCon('e')) ? f.RocolaOsTelefonoCuerpoEncargado() : ""; cuerpo = f.RocolaOsTelefonoCuerpo(); Interlocked.Exchange(ref cuerpoMs, Environment.TickCount64); Interlocked.Increment(ref Armadas); } catch { }
         }
         // (la 53, Q6) la pagina pregunta por el estado: se anota que alguien mira y, si la foto es vieja (nadie miraba), se arma ahora, en el hilo de la pantalla, y se espera
         // un momento: la primera respuesta sale igual de fresca que antes
+        private static volatile string cuerpoEnc = "";
+        // (la 55, T2) el estado reducido de un encargado (sin diario, avisos, perfiles, sistema ni nada del dueno)
+        internal static string CuerpoParaEncargado() { CuerpoParaPagina(); return cuerpoEnc.Length > 0 ? cuerpoEnc : "\"suena\":{\"hay\":false,\"titulo\":\"\",\"artista\":\"\",\"deLaCasa\":false},\"cola\":0,\"creditos\":0"; }
+        internal static string CuerpoDeEstado(RocolaOsTelefonoEnlazado tel, bool porS) { return RocolaOsTelSeguro.DelTelefono(tel, porS) + (tel.Encargado ? CuerpoParaEncargado() : CuerpoParaPagina()); }
         private static string CuerpoParaPagina()
         {
             long ahora = Environment.TickCount64;
@@ -329,7 +333,7 @@ namespace Rocola
                     case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Manifiesto)); return;
                     case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(192)); return;
                     case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(512)); return;
-                    case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, RocolaOsTelSeguro.DelTelefono(tel, false) + CuerpoParaPagina())); return;   // (la 55: lo de este telefono, vacio con todo apagado)
+                    case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, CuerpoDeEstado(tel, false))); return;   // (la 55: lo de este telefono, vacio con todo apagado)
                     case "api/ajustes": case "api/ajustes/ver": case "api/ajustes/papelera": case "api/pedir/buscar":   // (la 55, TF) buscar para pedir: leer no cuenta para el tope de ordenes
                     case "api/dueno/semana": case "api/dueno/revision": case "api/dueno/escondidas": case "api/dueno/buscar":   // (la 55, el dueno) leer la semana, la revision y lo escondido
                     {
