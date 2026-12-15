@@ -21,7 +21,7 @@
 //      se oye cada zona y queda apuntado con la fecha en rocola_bocinas_recorrido.txt.
 // TODO ESTO VIVE EN UNA FUNCION PROPIA («telefono_ideas», encendida de fabrica; sin ROCOLA_OS, nada). Lo que el telefono manda corre en el hilo de la pantalla (RocolaOsTelefonoOrden); lo que
 // sirve el telefono por rutas aparte (la foto, las portadas, la subida) corre en el hilo de su conexion. Nada de aqui cambia lo que se ve ni lo que se oye en la rocola.
-// PARA LAS PRUEBAS (solo existen en las pruebas): ROCOLA_TELEFONO_AVISO_PRUEBA=sonido,spotify,espacio,memoria,sistema,disco,temperatura (finge esas fallas), ROCOLA_TELEFONO_SUBE_TOPE (bytes por
+// PARA LAS PRUEBAS (solo existen en las pruebas): ROCOLA_TELEFONO_AVISO_PRUEBA=sonido,spotify,espacio,memoria,sistema,disco,temperatura,disco-errores (finge esas fallas), ROCOLA_TELEFONO_SUBE_TOPE (bytes por
 // subida), ROCOLA_TELEFONO_FOTO_CADA_MS, y las de Archivos (ROCOLA_ARCHIVOS_MONTAJES, ROCOLA_ARCHIVOS_MUSICA_LIBRE).
 using System;
 using System.Collections.Generic;
@@ -186,6 +186,14 @@ namespace Rocola
                 bool mal; string res = UnicaActResultado(out mal);
                 if (finge.Contains("sistema")) { mal = true; res = "El sistema 99 no arrancó bien tres veces y la rocola volvió sola al anterior. Ese no se vuelve a instalar. (aviso de prueba)"; }
                 if (mal && res != null) r.Add(new[] { "sistema", "Un sistema nuevo falló y volvió al anterior", res, "Qué hacer: nada urgente; avisa a quien la cuida y manda la bitácora («Sacar la bitácora»)." });
+            }
+            catch { }
+            // (la 55, B25) el disco de la musica da errores (RocolaOs.DiscoErrores.cs)
+            try
+            {
+                string[] dv = RocolaOsDiscoErrores.Aviso();
+                if (finge.Contains("disco-errores")) dv = new[] { "disco-errores", "El disco de la música da errores de lectura: respalda tu música", "Hoy hubo 12 errores; el último a las 22:14. Desde que se prendió la computadora: 12. (aviso de prueba)", "Qué hacer: copia tu música a otro disco cuanto antes y piensa en cambiar este; manda la bitácora («Sacar la bitácora») a quien la cuida." };
+                if (dv != null) r.Add(dv);
             }
             catch { }
             // (la 55, B24) la computadora se calienta (RocolaOs.Temperatura.cs)
