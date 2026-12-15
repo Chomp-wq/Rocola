@@ -355,7 +355,7 @@ namespace Rocola
             gSt = StatusPanelTop(Height, uiBotH, idleH, 1f);   // (el panel con el reposo del todo abierto: la columna no se mueve mientras el panel sube)
             gBot = (float)Math.Round(Math.Min(gSt - H * .045f, H * .48f));   // (28-11-2026: mas arriba, para dejar libre la aurora que sube de la raya del horizonte)
             if (gBot < gTop + H * .2f) gBot = gTop + H * .2f;
-            gPx = Math.Max(18f, H * RocolaOsFv2.LetraK);   // (la 55, FV2, F7) con la letra grande, el verso mide .066 del alto en vez de .052 gLh = RocolaOsLetraHornea.AltoRenglon(gPx); gGap = gLh * .5f; gNom = gLh + gGap;
+            gPx = Math.Max(18f, H * RocolaOsFv2.LetraK); gLh = RocolaOsLetraHornea.AltoRenglon(gPx); gGap = gLh * .5f; gNom = gLh + gGap;   // (la 55, FV2, F7) con la letra grande, el verso mide .066 del alto en vez de .052
             gPad = RocolaOsLetraHornea.Margen(gPx);
             gAncho = Math.Max(120, (int)(gR - gL));
             gFade = (gBot - gTop) * .15f;
