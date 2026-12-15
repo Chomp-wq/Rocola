@@ -9,6 +9,7 @@
 // Tambien el acumulador del tono de la 25 (el que corre al medir) y la huella de la B (RocolaOsBillar2.Huella) de cada caso.
 //   «cpu»      ademas, los ms de procesador (del hilo) por segundo de musica de cada caso, el mejor de 3, de dia; y lo que pide de memoria por bloque ya en marcha
 //   «detalle»  ademas, el SHA de cada senal (para saber cual cambio)
+//   «solo=t25,t3»  solo la medida (sin las huellas) de esos casos y del apagado; para medir rapido mientras se optimiza
 // Lo que NO lleva (no es de ninguna tecnica): el A441 (las senales ya van a 44,1 kHz), la medida en vivo, la salud, la noche pareja y el fundido.
 // Para la 10 y la 11 pone en rocola_os.txt el tope (-6 dBFS), el paso alto (120 Hz) y el recorte de agudos (9 000 Hz), y al final los deja como estaban.
 using System;
@@ -41,6 +42,7 @@ namespace Rocola
             private static double[] picosDb, sonoridad;   // el pico de muestra y una sonoridad aproximada (sin la ponderacion K): para la ganancia
             private static float[][] pedidos;     // lo que pide la 25 a cada senal (de su propio acumulador)
             private static bool detalle;
+            private static string[] solo;
 
             private sealed class Caso
             {
@@ -51,6 +53,7 @@ namespace Rocola
             {
                 if (!RocolaOs.Activo) { Console.Error.WriteLine("falta ROCOLA_OS=1"); return 2; }
                 bool cpu = Array.IndexOf(a, "cpu") >= 0; detalle = Array.IndexOf(a, "detalle") >= 0;
+                foreach (string x in a) if (x.StartsWith("solo=", StringComparison.Ordinal)) solo = x.Substring(5).Split(',');
                 string[] claves = { RocolaOsTecnicasC.KTopeDb, RocolaOsTecnicasC.KPasoAltoHz, RocolaOsTecnicasC.KRecorteHz };
                 string[] antes = new string[claves.Length];
                 for (int i = 0; i < claves.Length; i++) antes[i] = RocolaOs.AjusteCambiado(claves[i]) ? RocolaOs.Ajuste(claves[i]) : "";
@@ -74,6 +77,7 @@ namespace Rocola
                         }
                         Linea(todo, "HUELLA acum25 " + Hex(h.GetHashAndReset()));
                     }
+                    if (solo != null) { Cpu(b, ca); return 0; }
                     foreach (bool noche in new[] { false, true })
                     {
                         foreach (Caso c in b) Linea(todo, Pasa('B', c, noche, null));
@@ -216,6 +220,7 @@ namespace Rocola
                     double nada = 0;
                     foreach (Caso c in cadena == 'B' ? b : ca)
                     {
+                        if (solo != null && c.Nombre != "apagado" && Array.IndexOf(solo, c.Nombre) < 0) continue;
                         Pon(c, false);
                         double mejor = double.MaxValue; long mem = 0, bloques = 0;
                         for (int v = 0; v < 3; v++)
