@@ -77,6 +77,7 @@ namespace Rocola
                     UnicaB.Xp(f, "Ficha rápida del disco", "Al quedarte un segundo salen sus más pedidas.", () => f.fichaDisco, v => f.fichaDisco = v, true, "ficha_disco"),
                     UnicaB.Xp(f, "Pasar de página deslizando", "La página vieja sale mientras entra la nueva.", () => f.paginaDesliza, v => f.paginaDesliza = v, true, "pagina_desliza"),
                     UnicaB.Xp(f, "Barra de letras con lupa", "La letra elegida y sus vecinas se ven más grandes.", () => f.letrasLupa, v => f.letrasLupa = v, true, "letras_lupa")),
+                f.UnicaTarjetaPedidas(u),   // (FV4) F21, F22 y F27: sus interruptores
                 UnicaTarjeta.Nueva("DENTRO DEL DISCO", unicaCLila2, 1,
                     UnicaB.Xp(f, "Lista grande", "Letra más grande; caben menos canciones.", () => f.listaGrande, v => f.listaGrande = v, true, "lista_grande"),
                     UnicaB.Xp(f, "Lista transparente", "Deja ver el cielo detrás.", () => f.cancionesTransparentes, v => f.cancionesTransparentes = v, true, "canciones_transparentes")),

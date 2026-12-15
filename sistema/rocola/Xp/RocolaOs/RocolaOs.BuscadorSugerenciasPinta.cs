@@ -37,6 +37,7 @@ namespace Rocola
                 // la eleccion se movio por otro lado (el buscador se abrio de nuevo, un atajo, las tarjetas): ya no esta en el panel
                 if (EnSug && (SelRow >= 0 || EnChips || FocusResults)) EnSug = false;
                 string q = ModoAtajo != null ? "" : (Query ?? "").Trim();
+                if (sugM != null && sugM.Juntas) sugM = juntasDebajo;   // (FV4, F21) el de debajo sigue su camino de siempre
                 if (q.Length == 0) sugM = f.RocolaOsSugSemanaAlDia(sugM);
                 else
                 {
@@ -49,6 +50,7 @@ namespace Rocola
                         if (sugM != null && sugM.Semana) sugM = null;   // (lo de la semana no es de lo que se escribe: nada hasta que conteste)
                     }
                 }
+                { SugModelo jm = RocolaOsJuntasVigente(q); if (jm != null) { juntasDebajo = sugM; sugM = jm; } }   // (FV4, F21) «tambien pidieron» encima, sus 20 s
                 SugModelo s = sugM;
                 bool hay = s != null && !s.Oculto && s.Filas.Length > 0;
                 if (EnSug && (!hay || q != sugConsultaDeEntrada)) SaleDeSug();   // el panel desaparecio o la consulta cambio

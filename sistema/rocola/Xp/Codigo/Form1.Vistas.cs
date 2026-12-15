@@ -2210,7 +2210,7 @@ namespace Rocola
                         TextoGdiPlus.Escribe(g, t, fCola, ajuste, colaB, cr, cenFmt, copia, medio);   // EN LINUX: g.DrawString
                         quitaCola += wp + 8;
                     }
-                    if (quitaCola > 0) quitaCola += 4;   // un pelo de aire antes del nombre
+                    quitaCola += RocolaOsSemanaMarca(g, ajuste, filtro, copia, medio, idx, ref xMarca, cy, hCola, r.X + (int)xTexto); if (quitaCola > 0) quitaCola += 4;   // ROCOLA OS g1511: (XP) if (quitaCola > 0) quitaCola += 4;   // un pelo de aire antes del nombre — (FV4, F22) la pastilla «N× ESTA SEMANA» a la izquierda de las de la cola y SONANDO (RocolaOs.PedidasVista.cs); con la clave apagada, 0 y nada se dibuja
                     // El nombre acaba SEIS PIXELES antes de lo primero que haya a su derecha. Antes se restaba
                     // un margen distinto del que usa la marca de "ya pedida", y un nombre largo llegaba a
                     // tocarla; ahora se calcula desde el mismo borde para los dos y siempre queda separacion.

@@ -125,6 +125,20 @@ namespace Rocola
             {
                 return x.EndsWith(" canci\u00f3n") || x.EndsWith(" canciones") || x.EndsWith(" video") || x.EndsWith(" videos");
             }
+            // (FV4, F22) que pastilla de la semana cabe junto al rotulo y a las de la cola: «9× ESTA SEMANA», si no «9× SEMANA», si no ninguna.
+            // Solo se llama al hornear la tarjeta (la firma, RocolaOsCarta.Semana, dice cuando), no en cada cuadro.
+            private string RocolaOsSemanaCabe(AjusteLetra ajuste, float s, string tipo, Rocola.Nativo.Letra fTipo, int tw, int posCola, bool suena, int semana)
+            {
+                float hueco = 2 * Px(9, s) + Px(6, s);
+                float libre = tw - Mide(ajuste, tipo, fTipo) - Px(8, s) + Px(6, s);
+                if (suena) libre -= Mide(ajuste, "\u25ba SONANDO", fnMarca) + hueco;
+                if (posCola > 0) libre -= Mide(ajuste, "EN COLA " + posCola, fnMarca) + hueco;
+                string t = RocolaOsSemanaTexto(semana);
+                if (Mide(ajuste, t, fnMarca) + hueco <= libre) return t;
+                t = RocolaOsSemanaCorto(semana);
+                if (Mide(ajuste, t, fnMarca) + hueco <= libre) return t;
+                return null;
+            }
             // g904: el texto de una tarjeta de resultados (rotulo, titulo, artista, duracion y marquitas); true = ya esta dibujado
             private bool RocolaOsCartaTexto(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, bool medio, bool sel, Rectangle cr, int tx, int tw, SearchItem it, string tipo, Color ctipo, string titulo, string sub, int posCola, bool suena, string qn)
             {
@@ -133,7 +147,9 @@ namespace Rocola
                 bool art = it.Kind == 0;
                 Rocola.Nativo.Letra fTipo = art ? rocolaOsLArtTipo : rocolaOsLTipo, fTit = art ? rocolaOsLArtNom : rocolaOsLTit;
                 int gap = Math.Max(2, Px(4, s)), hTipo = Alto(fTipo), hTit = Alto(fTit), hSub = Alto(rocolaOsLSub), hMarca = Alto(fnMarca) + 2;
-                bool hayMarca = posCola > 0 || suena;
+                int semana = it.Kind == 2 && it.TrackRef != null ? RocolaOsSemanaVeces(it.TrackRef.Path) : 0;   // (FV4, F22) «N× ESTA SEMANA»; apagada, 0
+                string semTxt = semana > 0 ? RocolaOsSemanaCabe(ajuste, s, tipo, fTipo, tw, posCola, suena, semana) : null;   // (FV4, F22) la larga, la corta o ninguna: si no cabe, la tarjeta sale como sin ella
+                bool hayMarca = posCola > 0 || suena || semTxt != null;
                 // la duracion (o «N canciones») sale a la derecha del rotulo; con marquita, vuelve al final del renglon del artista
                 string der = "", abajo = art ? "" : sub;
                 if (!art && sub.Length > 0)
@@ -162,10 +178,12 @@ namespace Rocola
                 {
                     float w1 = suena ? Mide(ajuste, "\u25ba SONANDO", fnMarca) + 2 * Px(9, s) + Px(6, s) : 0f;
                     float w2 = posCola > 0 ? Mide(ajuste, "EN COLA " + posCola, fnMarca) + 2 * Px(9, s) + Px(6, s) : 0f;
-                    float mx = Math.Max(tx + Mide(ajuste, tipo, fTipo) + Px(8, s), tx + tw - (w1 + w2 - Px(6, s)));
+                    float w3 = semTxt != null ? Mide(ajuste, semTxt, fnMarca) + 2 * Px(9, s) + Px(6, s) : 0f;   // (FV4, F22)
+                    float mx = Math.Max(tx + Mide(ajuste, tipo, fTipo) + Px(8, s), tx + tw - (w1 + w2 + w3 - Px(6, s)));
                     int ym = y + (hLin - hMarca) / 2;
                     if (suena) mx = Marca(g, suave, ajuste, copia, medio, "\u25ba SONANDO", SonAmbar, mx, ym, hMarca, tx + tw);
-                    if (posCola > 0) Marca(g, suave, ajuste, copia, medio, "EN COLA " + posCola, ColaVerde, mx, ym, hMarca, tx + tw);
+                    if (posCola > 0) mx = Marca(g, suave, ajuste, copia, medio, "EN COLA " + posCola, ColaVerde, mx, ym, hMarca, tx + tw);
+                    if (semTxt != null) Marca(g, suave, ajuste, copia, medio, semTxt, SemanaColor, mx, ym, hMarca, tx + tw);   // (FV4, F22)
                 }
                 y += hLin + gap;
                 // el titulo: un renglon, o dos (el ultimo, como cinta en la tarjeta elegida si aun asi no cabe)
