@@ -241,7 +241,7 @@ namespace Rocola
         private void RocolaOsPedidasCargaFondo()
         {
             if (RocolaOsPedidas.Cargado || System.Threading.Interlocked.Exchange(ref pedidasCargaFondo, 1) != 0) return;
-            RocolaOs.Hilo("pedidas-carga", delegate { RocolaOsPedidasCarga(); }).Start();
+            RocolaOs.Hilo("pedidas-carga", delegate { RocolaOsPedidasCarga(); });   // (RocolaOs.Hilo ya lo arranca)
         }
 
         // g1510 (AddItem, despues de `credits--`): la pedida ya cobrada. Nunca truena; con las claves apagadas, nada.
