@@ -233,9 +233,10 @@ namespace Rocola
             {
                 RocolaOsAcabaCarga();
                 if (RocolaOsAcabaLista(false).Count == 0) return;
-                int k = 0;
+                int k = 0; bool hay = false;
                 for (int i = 0; i < atajosBusca.Count; i++)
-                    if (atajosBusca[i].Tipo == AtajoPedidas || atajosBusca[i].Tipo == RocolaOsAtajoParaHora) k = i + 1;
+                    if (atajosBusca[i].Tipo == AtajoPedidas || atajosBusca[i].Tipo == RocolaOsAtajoParaHora) { k = i + 1; hay = true; }
+                if (!hay) k = atajosBusca.Count;   // (sin «Lo mas pedido hoy» ni «Para esta hora»: detras de los de XP, no delante)
                 AtajoBusca a = new AtajoBusca(); a.Tipo = RocolaOsAtajoAcaba; a.Texto = RocolaOsAcabaTitulo; a.Consulta = null;
                 atajosBusca.Insert(k, a);
             }

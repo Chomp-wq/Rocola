@@ -110,6 +110,7 @@ namespace Rocola
             List<string> con = new List<string>(mbids.Count);
             foreach (string m in mbids) if (tiene(m)) con.Add(m);
             if (con.Count == 0) return null;
+            if (mbids.Count > 1 && con.Count < mbids.Count) { dudoso = true; return null; }   // (hay mas de un disco que casa y alguno no tiene portada: es duda, no se pone la del paquete)
             if (con.Count == 1) return con[0];
             byte[] b0 = bytes(con[0]);
             if (b0 == null) { dudoso = true; return null; }
@@ -169,7 +170,7 @@ namespace Rocola
         // el hilo lee y escribe con la prioridad de disco mas baja (IOPRIO_CLASS_IDLE: con el planificador bfq, solo cuando nadie mas usa el disco;
         // mq-deadline no la mira y no estorba). Medido con 2 nucleos (INFORME.md de pantalla55): sacar las 5 125 portadas de una vez no traba la pantalla.
         [DllImport("libc", EntryPoint = "syscall")] private static extern long PpLlamada(long numero, long a, long b, long c);
-        private static void PpDiscoOcioso() { try { PpLlamada(251, 1, 0, 3L << 13); } catch { } }   // ioprio_set(IOPRIO_WHO_PROCESS, este hilo, IDLE)
+        internal static void PpDiscoOcioso() { try { PpLlamada(251, 1, 0, 3L << 13); } catch { } }   // ioprio_set(IOPRIO_WHO_PROCESS, este hilo, IDLE)
 
         internal static string RocolaOsPpCarpeta()
         {

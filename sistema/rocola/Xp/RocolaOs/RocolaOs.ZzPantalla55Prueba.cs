@@ -181,7 +181,7 @@ namespace Rocola
             P55Si("una sola: esa", RocolaOsPortadaPaquete.Elige(new List<string> { M1 }, tieneTodo, distintas, out dud) == M1 && !dud);
             P55Si("dos con portadas distintas: ninguna (con duda)", RocolaOsPortadaPaquete.Elige(new List<string> { M3, M4 }, tieneTodo, distintas, out dud) == null && dud);
             P55Si("dos con la MISMA imagen: la primera", RocolaOsPortadaPaquete.Elige(new List<string> { M3, M4 }, tieneTodo, igual, out dud) == M3 && !dud);
-            P55Si("dos, pero solo una en el paquete: esa", RocolaOsPortadaPaquete.Elige(new List<string> { M3, M4 }, delegate (string m) { return m == M4; }, distintas, out dud) == M4 && !dud);
+            P55Si("dos, pero solo una en el paquete: duda, no se pone (el otro disco podria ser el bueno)", RocolaOsPortadaPaquete.Elige(new List<string> { M3, M4 }, delegate (string m) { return m == M4; }, distintas, out dud) == null && dud);
             P55Si("ninguna en el paquete: nada (sin duda)", RocolaOsPortadaPaquete.Elige(new List<string> { M1 }, delegate (string m) { return false; }, distintas, out dud) == null && !dud);
             P55Si("una que no se pudo leer para comparar: ninguna (con duda)", RocolaOsPortadaPaquete.Elige(new List<string> { M3, M4 }, tieneTodo, delegate (string m) { return m == M4 ? null : new byte[] { 1 }; }, out dud) == null && dud);
             Dictionary<string, string> ind = new Dictionary<string, string> { { "/m/Cafe Tacvba - Re", M1 }, { "/m/Los Bukis - Grandes Exitos", "-" } };

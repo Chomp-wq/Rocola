@@ -203,6 +203,21 @@ namespace Rocola
             NosSi("los demas se escriben centrados en su renglon (tinta entre " + y0 + " y " + y1 + ", el de XP entre " + pad + " y " + (pad + am) + ")", y0 >= pad && y1 < pad + am);
             NosSi("el ancho del de XP es el mismo con o sin F28 (" + an0[0] + ")", Math.Abs(an0[0] - an1[0]) < .01f);
             t0.Dispose(); t1.Dispose();
+            // el reloj: atrasado (la placa sin hora) no sale «Un dia como hoy»; los atajos van detras de los de XP si no hay «Lo mas pedido hoy» ni «Para esta hora»
+            NosSi("reloj: el de 2000 no es creible y una fecha fingida si", !Form1.RocolaOsRelojCreible(new DateTime(2000, 1, 1)) && Form1.RocolaOsRelojCreible(DateTime.Now.AddYears(1)));
+            {
+                string v2 = Environment.GetEnvironmentVariable("ROCOLA_CIELO_FECHA");
+                Environment.SetEnvironmentVariable("ROCOLA_CIELO_FECHA", "2026-12-15T21:00");
+                NosSi("reloj: con la fecha fingida HoyCreible es cierto", RocolaOsNostalgia.HoyCreible());
+                Environment.SetEnvironmentVariable("ROCOLA_CIELO_FECHA", v2);
+            }
+            RocolaOs.PonAjuste(RocolaOsNostalgia.KDecadas, "1");
+            typeof(Form1).GetField("atajosBusca", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(f, new List<AtajoBusca>());
+            f.atajosBusca.Add(new AtajoBusca { Tipo = 1, Texto = "Videos" }); f.atajosBusca.Add(new AtajoBusca { Tipo = 2, Texto = "Karaoke" });
+            f.RocolaOsNostAtajos();
+            NosSi("atajos: sin los dos de «pedidas», las decadas van DETRAS de Videos y Karaoke", f.atajosBusca.Count > 2 && f.atajosBusca[0].Texto == "Videos" && f.atajosBusca[1].Texto == "Karaoke");
+            f.atajosBusca.Clear();
+            RocolaOs.PonAjuste(RocolaOsNostalgia.KDecadas, "0");
             RocolaOs.PonAjuste(RocolaOsNostalgia.KDia, "0");
             List<string> l2 = new List<string>(sinF28); f.RocolaOsNostMensaje(l2);
             NosSi("apagado otra vez: sin aviso", l2.Count == 2);

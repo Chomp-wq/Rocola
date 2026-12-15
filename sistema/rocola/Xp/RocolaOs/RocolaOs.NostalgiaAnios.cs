@@ -55,6 +55,7 @@ namespace Rocola
 
         private static void Bucle()
         {
+            Form1.PpDiscoOcioso();   // (la prioridad de disco mas baja, como el hilo de las portadas: leer 118 000 MP3 no le quita el disco a nadie)
             while (!parar)
             {
                 List<string> rutas; Action fin;

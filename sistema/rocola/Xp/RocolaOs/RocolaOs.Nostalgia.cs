@@ -108,6 +108,14 @@ namespace Rocola
             if (!string.IsNullOrEmpty(e) && DateTime.TryParse(e.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out fp)) return fp;
             return DateTime.Now;
         }
+        // ¿se puede fiar de «hoy»? (la fecha fingida de las pruebas si; el reloj real solo si no esta atrasado: la placa sin hora arranca en 2000)
+        internal static bool HoyCreible()
+        {
+            string e = Environment.GetEnvironmentVariable("ROCOLA_CIELO_FECHA");
+            DateTime fp;
+            if (!string.IsNullOrEmpty(e) && DateTime.TryParse(e.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out fp)) return true;
+            return Form1.RocolaOsRelojCreible(DateTime.Now);
+        }
         private static readonly string[] anioTexto = new string[202];
         internal static string AnioTexto(int anio)
         {
@@ -252,6 +260,7 @@ namespace Rocola
         private void RocolaOsNostMensaje(List<string> mensajes)
         {
             if (!RocolaOsNostalgia.Dia) return;
+            if (!RocolaOsNostalgia.HoyCreible()) { rocolaOsNostAvisoPuesto = null; return; }   // (con el reloj atrasado no sale «Un dia como hoy»)
             try { string m = RocolaOsNostDiaTexto(RocolaOsNostalgia.Hoy()); rocolaOsNostAvisoPuesto = m; if (m != null) mensajes.Add(m); }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsNostalgia.Funcion, "«Un día como hoy»", ex); }
         }
@@ -357,8 +366,9 @@ namespace Rocola
             if (d == null) return;
             try
             {
-                int pos = 0;
-                for (int i = 0; i < atajosBusca.Count; i++) if (atajosBusca[i].Tipo == AtajoPedidas || atajosBusca[i].Tipo == RocolaOsAtajoParaHora || atajosBusca[i].Tipo == RocolaOsAtajoAcaba) pos = i + 1;   // (al juntar: detras de «Lo que acaba de sonar», F31)
+                int pos = 0; bool hay = false;
+                for (int i = 0; i < atajosBusca.Count; i++) if (atajosBusca[i].Tipo == AtajoPedidas || atajosBusca[i].Tipo == RocolaOsAtajoParaHora || atajosBusca[i].Tipo == RocolaOsAtajoAcaba) { pos = i + 1; hay = true; }
+                if (!hay) pos = atajosBusca.Count;   // (sin ninguno de los otros: detras de los de XP)   // (al juntar: detras de «Lo que acaba de sonar», F31)
                 for (int k = 0; k < 3; k++)
                 {
                     if (d.Decadas[k] == null || d.Decadas[k].Length == 0) continue;
