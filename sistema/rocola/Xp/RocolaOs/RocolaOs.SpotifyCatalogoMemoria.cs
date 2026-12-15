@@ -41,6 +41,8 @@ namespace Rocola
         internal const int VencidoVecesMax = 2;       // servido aun vencido, hasta tantas veces su caducidad (sin red o frenada)
         private const long LimpiaCadaMs = 6L * 3600 * 1000;
         internal const string TBusqueda = "busqueda", TDisco = "disco";
+        // (15-12-2026, encargo DORADO) el id de Spotify de TU artista, por su nombre: «artistaid» (lo tiene: 7 dias) y «artistano» (Spotify no lo tiene: 1 dia)
+        internal const string TArtistaId = "artistaid", TArtistaNo = "artistano";
 
         // cuanto vale lo guardado de cada tipo (horas)
         internal static double CaducaHoras(string tipo)
@@ -55,6 +57,8 @@ namespace Rocola
                 case RocolaOsSpotifyCatalogoApi.ParedCanciones: return 7 * 24;
                 case RocolaOsSpotifyCatalogoApi.ParedArtista: return 7 * 24;
                 case TDisco: return 24 * 30;
+                case TArtistaId: return 7 * 24;   // (15-12-2026) solo el nombre normalizado y el id: memoria TEMPORAL con fecha, como lo demas
+                case TArtistaNo: return 24;       // un artista que Spotify no tiene: 1 dia (para no preguntar en cada busqueda)
                 default: return 0;
             }
         }
@@ -232,6 +236,34 @@ namespace Rocola
             foreach (RocolaOsSpotifyCatalogoDisco d in b.Discos) LineaDisco(sb, "d", d);
             foreach (RocolaOsSpotifyCatalogoArtista a in b.Artistas) LineaArtista(sb, a);
             Guarda(TBusqueda, clave, sb.ToString());
+        }
+        // (15-12-2026, encargo DORADO) EL ARTISTA DE SPOTIFY DE TU ARTISTA, por su nombre: Guarda con null = «Spotify no lo tiene» (1 dia); lo otro, 7 dias.
+        // ArtistaId: 1 = lo tiene (a), 0 = no lo tiene, -1 = no se sabe; horas = la edad de lo guardado (lo leido del disco no estrena vida); viejo = tambien lo vencido (hasta VencidoVecesMax)
+        internal static void GuardaArtistaId(string clave, RocolaOsSpotifyCatalogoArtista a)
+        {
+            if (!DatosGrandes.EnDiscoAparte) return;
+            try
+            {
+                string carpeta = Carpeta();
+                if (carpeta == null) return;
+                // (el contrario se quita: si se guarda que SI lo tiene, el «no» de antes ya no vale, y al reves)
+                TryBorra(Archivo(carpeta, a != null ? TArtistaNo : TArtistaId, clave));
+            }
+            catch { }
+            if (a != null) { StringBuilder sb = new StringBuilder(); LineaArtista(sb, a); Guarda(TArtistaId, clave, sb.ToString()); }
+            else Guarda(TArtistaNo, clave, "");
+        }
+        internal static int ArtistaId(string clave, bool viejo, out RocolaOsSpotifyCatalogoArtista a, out double horas)
+        {
+            a = null; horas = 0;
+            double h;
+            List<string[]> ls = Lee(TArtistaId, clave, viejo, out h);
+            if (ls != null)
+                foreach (string[] f in ls)
+                    if (f[0] == "a" && f.Length >= 5 && f[1].Length > 0) { a = new RocolaOsSpotifyCatalogoArtista { Id = f[1], Uri = f[2], Nombre = f[3], PortadaUrl = NuloSiVacio(f[4]) }; horas = h; return 1; }
+            ls = Lee(TArtistaNo, clave, viejo, out h);
+            if (ls != null) { horas = h; return 0; }
+            return -1;
         }
         internal static RocolaOsSpotifyCatalogoBusqueda Busqueda(string clave, string consulta, bool viejo)
         {

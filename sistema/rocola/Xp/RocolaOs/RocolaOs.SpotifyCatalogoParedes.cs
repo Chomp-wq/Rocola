@@ -3,7 +3,7 @@
 // para que todo el catalogo de Spotify sea accesible de la manera mas comoda») y sus ideas aprobadas, y lo del buscador del 7-11-2026:
 //   - LA PARED DE UN ARTISTA que solo esta en Spotify: la rejilla de discos de XP (18 por pagina, sus teclas y sus portadas), fuera de la
 //     barra de letras (una «letra» que la barra no tiene: RocolaOsSpotifyParedMarca), con su nombre en la cabecera (como «VIDEOS»). La
-//     casilla 1 es el DISCO DORADO «Lo mejor de ARTISTA» (RocolaOs.DiscoDorado.cs: sus 20 canciones mas conocidas segun Spotify, en el orden de
+//     casilla 1 es el DISCO DORADO «Lo mejor de ARTISTA» (RocolaOs.DiscoDorado.cs: sus 10 canciones mas conocidas segun Spotify, en el orden de
 //     la busqueda artist:"...", que se piden al entrar; 1-12-2026, sustituye a «Canciones de ARTISTA»); luego sus discos y sencillos, de 10 en
 //     10, pidiendo solo la pagina que se mira.
 //   - LA PARED UNIDA (23-11-2026, el dueno: «unificar los discos locales con los de Spotify»; sustituye a «ARTISTA · mas en Spotify»): la
@@ -11,8 +11,9 @@
 //     primero (1-12-2026; antes iban tus discos), luego TUS discos (en el orden de XP) y los discos de Spotify que no tienes. Se abre al momento con los tuyos; lo de Spotify llega detras.
 //   - SIEMPRE UNA PARED DEL BUSCADOR (23-11-2026, el dueno: «siempre si se escoge la opcion de artista o album en el buscador, se abra ya sea
 //     una pared de discos temporal, o el disco dentro del buscador»): sustituye a «la pared de verdad primero» y a «si ya se sabe que los
-//     tienes todos, lo de XP». Tu artista abre la pared unida (si Spotify lo tiene) o una pared solo con tus discos (si no, sin pedir nada y
-//     sin el icono de Spotify); tu disco se abre dentro del buscador (REGRESAR vuelve a el).
+//     tienes todos, lo de XP». Tu artista abre la pared unida (si Spotify lo tiene) o una pared solo con tus discos (si no, sin el icono de
+//     Spotify). 15-12-2026 (encargo DORADO): si aun no se sabe si Spotify lo tiene, la pared se abre al momento con tus discos y se pide su id por su nombre
+//     (RocolaOs.SpotifyArtistaId.cs): al llegar, se convierte en la unida en su sitio; tu disco se abre dentro del buscador (REGRESAR vuelve a el).
 //   - «Todos los discos de «lo escrito»»: la ultima tarjeta de los discos de Spotify del buscador; una pared con todos los discos de la
 //     busqueda, de 10 en 10 (hasta 1000).
 //   - REGRESAR (la pila, como mucho 4): un disco -> su pared, en la misma pagina y casilla (eso ya lo hace XP: BackToAlbums) -> el buscador,
@@ -52,7 +53,8 @@ namespace Rocola
         // UNA PARED DEL BUSCADOR
         private sealed class RocolaOsSpotifyPared
         {
-            internal string Tipo;                    // ParedArtista (un artista; tambien la pared unida) o ParedTodos
+            internal string Tipo;                    // ParedArtista (un artista; tambien la pared unida), ParedTodos o ParedTuyos (solo tus discos: se convierte en la unida si Spotify lo conoce)
+            internal string Nn;                      // (15-12-2026, encargo DORADO) la pared de solo tus discos: tu artista, sin acentos ni mayusculas (RocolaOs.SpotifyArtistaId.cs)
             internal string De;                      // el id del artista, o lo escrito (la clave de la busqueda)
             internal string Cabecera;
             internal Album Canciones;                // «Lo mejor de ARTISTA», el disco dorado (null en la de todos los discos y en la de solo tus discos)
@@ -175,9 +177,10 @@ namespace Rocola
         // la pared unida de esa tarjeta: tu tarjeta de artista (de XP) con un artista de Spotify apuntado; null si no
         private RocolaOsSpotifyParedQue RocolaOsSpotifyUnidaDe(SearchItem it)
         {
-            if (it == null || it.Kind != 0 || it.AlbumRef == null || rocolaOsSpUnidas == null || RocolaOsEsSpotify(it.AlbumRef) || !RocolaOsSpotifyCatalogoVa) return null;
+            if (it == null || it.Kind != 0 || it.AlbumRef == null || RocolaOsEsSpotify(it.AlbumRef) || !RocolaOsSpotifyCatalogoVa) return null;
             RocolaOsSpotifyParedQue q;
-            return rocolaOsSpUnidas.TryGetValue(MotorBusqueda.Normaliza(it.Display ?? ""), out q) ? q : null;
+            if (rocolaOsSpUnidas != null && rocolaOsSpUnidas.TryGetValue(MotorBusqueda.Normaliza(it.Display ?? ""), out q)) return q;
+            return RocolaOsSpotifyUnidaDeSesion(it);   // (15-12-2026, encargo DORADO) lo que Spotify dijo de este artista por su nombre (RocolaOs.SpotifyArtistaId.cs)
         }
         // (para el adelanto del buscador) el id del artista de Spotify de su pared unida, o null
         private string RocolaOsSpotifyUnidaId(SearchItem it)
@@ -209,7 +212,13 @@ namespace Rocola
             RocolaOsSpotifyParedQue q = RocolaOsSpotifyUnidaDe(it);
             string cab = "DISCOS · " + (it.Display ?? "").ToUpperInvariant();
             if (q != null) RocolaOsSpotifyAbrePared(RocolaOsSpotifyCatalogoApi.ParedArtista, q.De, q.Nombre, q.PortadaUrl, q.Excluir, "DISCOS · " + (it.Display ?? q.Nombre).ToUpperInvariant(), tuyos);
-            else RocolaOsSpotifyAbrePared(RocolaOsSpotifyParedTuyos, null, null, null, null, cab, tuyos);
+            else
+            {
+                // (15-12-2026, encargo DORADO) sin la unida apuntada: la pared se abre AL MOMENTO con tus discos y se pide el id de Spotify de este artista; al llegar, si
+                // sigue abierta, se convierte en la unida en su sitio (RocolaOsSpotifyConvierteEnUnida); si Spotify no lo conoce o no contesta, se queda como esta
+                RocolaOsSpotifyAbrePared(RocolaOsSpotifyParedTuyos, null, null, null, null, cab, tuyos);
+                if (rocolaOsSpPared != null && rocolaOsSpPared.Tipo == RocolaOsSpotifyParedTuyos) { rocolaOsSpPared.Nn = nn; RocolaOsSpotifyArtistaIdPide(it, true); }
+            }
             return true;
         }
         // (23-11-2026, el mismo pedido) ELEGIR UN DISCO TUYO en el buscador (desde g41): se abre dentro del buscador, como uno de Spotify que no
@@ -299,7 +308,7 @@ namespace Rocola
         // aviso de XP y el buscador se queda como estaba. La pared unida (con tus discos) se abre al momento y lo de Spotify llega detras.
         private void RocolaOsSpotifyAbrePared(string tipo, string de, string nombre, string portadaUrl, HashSet<string> excluir, string cabecera, List<Album> tuyos)
         {
-            if (tipo == RocolaOsSpotifyParedTuyos) RocolaOs.Apunta("spotify_catalogo", "artista tuyo: pared del buscador solo con tus discos (sin pedir nada)");
+            if (tipo == RocolaOsSpotifyParedTuyos) RocolaOs.Apunta("spotify_catalogo", "artista tuyo: pared del buscador solo con tus discos (si Spotify lo conoce, se convierte en la unida al saber su id)");
             RocolaOsSpotifyPared p = new RocolaOsSpotifyPared { Tipo = tipo, De = de, Cabecera = cabecera, Excluir = excluir, Tuyos = tuyos };
             if (tipo == RocolaOsSpotifyCatalogoApi.ParedArtista) p.Canciones = RocolaOsSpotifyCancionesAlbum(de, nombre, portadaUrl);
             if (tipo == RocolaOsSpotifyParedTuyos) p.Total = 0;   // (solo tus discos: ya se sabe todo; Faltan y PideBloque no piden nada sin De)
