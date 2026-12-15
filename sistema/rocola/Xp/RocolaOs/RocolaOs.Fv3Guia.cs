@@ -16,7 +16,8 @@
 // COMO SE DIBUJA (sin video de archivo, sin trabajo por cuadro): ~60 dibujos sueltos (los botones, la mano, la moneda, la reja de discos...) se hornean UNA vez con SkiaSharp EN UN HILO DE FONDO
 // (nice 19, al entrar la atraccion) y se suben a la tarjeta; cada cuadro solo coloca unos 20 de ellos como cuadros de textura con alfa (la funcion pura RocolaOsGuia.Arma da donde y con que alfa,
 // sin pedir memoria). El reloj es el del panel.
-// Para el video del dueno: ROCOLA_GUIA_PELI=CARPETA pone el reloj de la guia a 20 cuadros por segundo exactos y guarda UN PNG por cuadro de la guia (el compositor, Capturas).
+// Para el video del dueno: ROCOLA_GUIA_PELI=CARPETA pone el reloj de la guia a 20 cuadros por segundo exactos y guarda UN PNG por cuadro de la guia (el compositor, Capturas);
+// ROCOLA_GUIA_PELI_DESDE=MS empieza el video en ese ms de la guia (para rehacer solo un trozo) y ROCOLA_GUIA_PELI_PASO=MS cambia los 50 ms por cuadro.
 using System;
 using System.Drawing;
 using System.IO;
@@ -33,7 +34,7 @@ namespace Rocola
         internal double Desde, Salida = -1, Fin;  // el reloj del panel (GpuPanel.AhoraMs)
         internal int Cuadros;                     // (el video) cuadros pintados
         // el reloj de la guia: avanza solo mientras se ve (con la lista de «lo mas pedido» encima se para y, al volver, el paso empieza otra vez)
-        internal double U, Ultimo; internal bool Rebobinada;
+        internal double U, Ultimo; internal bool Rebobinada; internal int Salidas;
         // el horneo de fondo
         internal volatile bool Horneando; internal volatile SKBitmap[] Nuevo; internal float NuevoS; internal string NuevoFam; internal long NuevoMs; internal int Horneadas;
     }
@@ -813,7 +814,7 @@ namespace Rocola
                 double ciclo = VitrinaMs + TopMs, tt = (ahora - atrDesde) % ciclo;
                 if (tt < 1500 || tt > VitrinaMs - 9000) return;
             }
-            try { RocolaOsFv3GuiaPosiciona(t); t.Desde = ahora; t.Salida = -1; t.Fin = 0; t.Cuadros = 0; t.U = 0; t.Ultimo = 0; t.Rebobinada = false; t.Has = true; }
+            try { RocolaOsFv3GuiaPosiciona(t); t.Desde = ahora; t.Salida = -1; t.Fin = 0; t.Cuadros = 0; t.U = 0; t.Ultimo = 0; t.Rebobinada = false; t.Salidas++; t.Has = true; }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsFv3.F6, "sacar la guia", ex); rocolaOsGuiaProxima = ahora + RocolaOsGuia.RepiteMs; }
         }
 

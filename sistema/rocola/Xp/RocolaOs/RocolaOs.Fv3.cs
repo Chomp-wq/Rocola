@@ -48,7 +48,7 @@ namespace Rocola
                 Nombre = F6, DeFabrica = true,
                 Que = "en la atraccion, de vez en cuando, una animacion de 11 pasos (moneda, pared, flechas amarillas y rojas, letra, verde, cola, buscador y ayuda) sin abrir la estrella (F6, 9 y 15-12-2026; encendida de fabrica desde F6B)",
                 Latido = f => f.RocolaOsFv3GuiaLatido(),
-                AlCerrar = (f, r) => { if (Guia.Ver > 0) RocolaOs.Apunta(F6, "la guia salio " + Guia.Ver + " veces en la sesion"); },
+                AlCerrar = (f, r) => { if (Guia.Salidas > 0) RocolaOs.Apunta(F6, "la guia salio " + Guia.Salidas + " veces en la sesion (los dibujos se hornearon " + Guia.Horneadas + ")"); },
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
@@ -226,7 +226,7 @@ namespace Rocola
             return new[]
             {
                 UnicaTarjeta.Nueva("PARA QUIEN NO SABE USARLA", unicaCVerde2, 0,
-                    UnicaB.Funcion("Guía en la atracción", "Cada tanto, una animación: moneda, flechas, VERDE, la cola y el buscador.", RocolaOsFv3.F6, nuevo: true),
+                    UnicaB.Funcion("Guía en la atracción", "Cada tanto, una animación de 11 pasos: moneda, flechas, verde, cola, buscador y ayuda.", RocolaOsFv3.F6, nuevo: true),
                     UnicaB.Funcion("«¿Necesitas ayuda?»", "La estrella lo pregunta si echan moneda y no eligen. VERDE sí, ROJO no.", RocolaOsFv3.F18, nuevo: true),
                     UnicaB.Funcion("Teclado fácil en el buscador", "Letras en orden ABC, más grandes, y sugerencias grandes.", RocolaOsFv3.F14, nuevo: true)),
             };
