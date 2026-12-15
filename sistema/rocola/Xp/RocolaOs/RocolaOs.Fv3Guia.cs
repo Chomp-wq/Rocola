@@ -35,6 +35,7 @@ namespace Rocola
         internal int Cuadros;                     // (el video) cuadros pintados
         // el reloj de la guia: avanza solo mientras se ve (con la lista de «lo mas pedido» encima se para y, al volver, el paso empieza otra vez)
         internal double U, Ultimo; internal bool Rebobinada; internal int Salidas;
+        internal volatile int Subida = -1;   // la version de los dibujos que ya esta arriba en la tarjeta (la guia solo sale cuando estan todos)
         // el horneo de fondo
         internal volatile bool Horneando; internal volatile SKBitmap[] Nuevo; internal float NuevoS; internal string NuevoFam; internal long NuevoMs; internal int Horneadas;
     }
@@ -808,7 +809,7 @@ namespace Rocola
             if (t.Fin > 0 && t.Fin + RocolaOsGuia.RepiteMs > rocolaOsGuiaProxima) rocolaOsGuiaProxima = t.Fin + RocolaOsGuia.RepiteMs;
             if (ahora < rocolaOsGuiaProxima) return;
             if (searchOpen || configMode || ajustesAbiertos || AsistenteVisible || videoOn || !AvisoClaro()) return;
-            if (t.Bmp == null || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != RocolaOsFv3GuiaFamilia()) return;   // aun no estan los dibujos: se espera
+            if (t.Bmp == null || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != RocolaOsFv3GuiaFamilia() || t.Subida != t.Ver) return;   // aun no estan los dibujos (horneados y subidos a la tarjeta): se espera
             if (HayTopNoche())   // (la lista de «lo mas pedido» ocupa la pantalla 15 s de cada 45: la animacion no sale en sus ultimos 9 s de escaparate ni mientras sale; si la lista le cae encima, se para y sigue)
             {
                 double ciclo = VitrinaMs + TopMs, tt = (ahora - atrDesde) % ciclo;
@@ -886,19 +887,29 @@ namespace Rocola
         private readonly Tarjeta.Vtx[] fv3Quad = new Tarjeta.Vtx[6];
         private readonly RocolaOsGuiaItem[] fv3Items = new RocolaOsGuiaItem[48];
 
+        // la subida a la tarjeta es POCO A POCO (un 1,3 MB por cuadro como mucho) apenas estan horneados los dibujos, ANTES de que salga la guia: subir los 62 de golpe (7 MB) era un tiron de 30 a 90 ms
+        // cuando la guia salia. Cuando estan todos arriba, t.Subida vale su version y la guia puede salir.
+        private int fv3Sig, fv3VerPar = -1;
         private void RocolaOsFv3Prepara()
         {
             RocolaOsGuiaTarjeta t = RocolaOsFv3.Guia;
-            if (!t.Has || t.Bmp == null || (t.Ver == fv3Ver && fv3Tex[0] != IntPtr.Zero)) return;
-            for (int i = 0; i < RocolaOsGuia.N; i++)
-                if (t.Bmp[i] != null) fv3Tex[i] = Upload(fv3Tex[i], ref fv3Bw[i], ref fv3Bh[i], t.Bmp[i], out fv3U[i], out fv3V[i]);
-            fv3Ver = t.Ver;
+            if (t.Bmp == null || (t.Ver == fv3Ver && fv3Tex[0] != IntPtr.Zero)) return;
+            if (fv3VerPar != t.Ver) { fv3VerPar = t.Ver; fv3Sig = 0; }
+            long presupuesto = 1300000;
+            while (fv3Sig < RocolaOsGuia.N && presupuesto > 0)
+            {
+                int i = fv3Sig++;
+                if (t.Bmp[i] == null) continue;
+                fv3Tex[i] = Upload(fv3Tex[i], ref fv3Bw[i], ref fv3Bh[i], t.Bmp[i], out fv3U[i], out fv3V[i]);
+                presupuesto -= t.Bmp[i].ByteCount;
+            }
+            if (fv3Sig >= RocolaOsGuia.N) { fv3Ver = t.Ver; t.Subida = t.Ver; }
         }
 
         private void RocolaOsFv3Pinta()
         {
             RocolaOsGuiaTarjeta t = RocolaOsFv3.Guia;
-            if (!t.Has || fv3Tex[0] == IntPtr.Zero || t.Bmp == null) return;
+            if (!t.Has || fv3Tex[0] == IntPtr.Zero || t.Bmp == null || t.Subida != t.Ver) return;
             Form1 f = RocolaOs.LaRocola; if (f == null) return;
             double ahora = AhoraMs(), u;
             bool peli = RocolaOsGuia.Peli != null && RocolaOsGuia.Peli.Length > 0;
@@ -938,7 +949,7 @@ namespace Rocola
         private void RocolaOsFv3Suelta()
         {
             for (int i = 0; i < RocolaOsGuia.N; i++) { if (fv3Tex[i] != IntPtr.Zero) { Tarjeta.Suelta(fv3Tex[i]); fv3Tex[i] = IntPtr.Zero; } fv3Bw[i] = fv3Bh[i] = 0; }
-            fv3Ver = -1;
+            fv3Ver = -1; fv3VerPar = -1; fv3Sig = 0; RocolaOsFv3.Guia.Subida = -1;
         }
     }
 }
