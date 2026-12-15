@@ -167,6 +167,7 @@ namespace Rocola.Pantalla
         // hace una vez y se reusa (antes se hacia y se borraba en cada cuadro).
         // ROCOLA_FLIP_ESPERA=1: como antes (esperar el cambio en el mismo cuadro), por si una tarjeta no lo llevara bien.
         private static readonly bool esperaAlMomento = Environment.GetEnvironmentVariable("ROCOLA_FLIP_ESPERA") != null;
+        internal static bool EsperaAlMomento { get { return esperaAlMomento; } }   // (la 55, B27: la medida de los botones lo apunta)
         private System.Collections.Generic.Dictionary<IntPtr, uint> fbs = new System.Collections.Generic.Dictionary<IntPtr, uint>();   // (Rocola OS: otro al cambiar de medida)
         private IntPtr boPendiente; private bool pendiente;
         private uint FbDe(IntPtr bo)
@@ -183,15 +184,39 @@ namespace Rocola.Pantalla
         // siguiente cancion ni respondian los botones. Ahora, a los CambioMaxMs se sigue como si hubiera llegado (se apunta una vez).
         internal const int CambioMaxMs = 500;
         internal static long CambiosSinAviso;
+        // (Rocola OS, la 55, B27: la medida de los botones, RocolaOs/RocolaOs.LatenciaBotones.cs) CUANDO SE VIO CADA CUADRO: una llamada por cada
+        // Presenta, en orden, con la hora en que lo presentado quedo en pantalla, en microsegundos de CLOCK_MONOTONIC (el mismo reloj de los
+        // eventos de las teclas, que se piden asi en AparatoTeclas.Pregunta): la del barrido que trae el aviso del cambio de pagina
+        // (drm_event_vblank: tv_sec y tv_usec), la de ahora si se puso sin cambio de pagina o el aviso no llego, y -1 si no se presento nada.
+        // Sin nadie que lo pida (null), nada cambia: el aviso se leia y se tiraba, y se sigue leyendo igual.
+        internal static Action<long> AlVerse;
+        internal static long AhoraUs() { return System.Diagnostics.Stopwatch.GetTimestamp() / (System.Diagnostics.Stopwatch.Frequency / 1000000); }
+        // la hora (us) del aviso del cambio de pagina en lo leido: drm_event {u32 type; u32 length} y drm_event_vblank {.., u64 user_data;
+        // u32 tv_sec; u32 tv_usec; ..}; DRM_EVENT_FLIP_COMPLETE = 2. -1 si no viene.
+        internal static long HoraDelCambio(byte* ev, long n)
+        {
+            long visto = -1;
+            for (long i = 0; i + 8 <= n; )
+            {
+                uint tipo = *(uint*)(ev + i), largo = *(uint*)(ev + i + 4);
+                if (largo < 8 || i + largo > n) break;
+                if (tipo == 2 && largo >= 24) visto = *(uint*)(ev + i + 16) * 1000000L + *(uint*)(ev + i + 20);
+                i += largo;
+            }
+            return visto;
+        }
+        private static void Visto(long us) { Action<long> a = AlVerse; if (a != null) try { a(us); } catch { } }
         private void EsperaCambio()
         {
             if (!pendiente) return;
             byte* ev = stackalloc byte[1024];
             PollFd pf = new PollFd { fd = fd, events = 1 /* POLLIN */ };
             int r = poll(&pf, 1, CambioMaxMs);
-            if (r > 0) read(fd, ev, (IntPtr)1024);
+            long visto = -1;
+            if (r > 0) visto = HoraDelCambio(ev, (long)read(fd, ev, (IntPtr)1024));
             else if (System.Threading.Interlocked.Increment(ref CambiosSinAviso) == 1)
                 try { Console.Error.WriteLine("Pantalla: la tarjeta no aviso del cambio de cuadro en " + CambioMaxMs + " ms; se sigue sin esperar"); } catch { }
+            if (AlVerse != null) Visto(visto > 0 ? visto : AhoraUs());
             pendiente = false;
             if (boActual != IntPtr.Zero) gbm_surface_release_buffer(superficie, boActual);
             boActual = boPendiente; boPendiente = IntPtr.Zero;
@@ -205,7 +230,7 @@ namespace Rocola.Pantalla
         {
             EGL.SwapBuffers(egl, eglSup);
             IntPtr bo = gbm_surface_lock_front_buffer(superficie);
-            if (bo == IntPtr.Zero) return;
+            if (bo == IntPtr.Zero) { if (AlVerse != null) Visto(-1); return; }
             uint fb = FbDe(bo);
             EsperaCambio();   // el cambio del cuadro anterior (si aun no llego el barrido)
             if (!puesto)
@@ -215,13 +240,14 @@ namespace Rocola.Pantalla
                 if (r != 0) UltimoFallo = "drmModeSetCrtc " + r;   // (Rocola OS: lo mira la hoja Pantalla; antes no se miraba)
                 puesto = true;
                 PonEnPantalla(bo);
+                if (AlVerse != null) Visto(AhoraUs());
             }
             else if (drmModePageFlip(fd, crtc, fb, PAGE_FLIP_EVENT, IntPtr.Zero) == 0)
             {
                 pendiente = true; boPendiente = bo;
                 if (esperaAlMomento) EsperaCambio();
             }
-            else PonEnPantalla(bo);   // no se pudo pedir el cambio (como antes: se da por puesto y se suelta el anterior)
+            else { PonEnPantalla(bo); if (AlVerse != null) Visto(AhoraUs()); }   // no se pudo pedir el cambio (como antes: se da por puesto y se suelta el anterior)
         }
 
         // ======== ROCOLA OS (fase 11, la hoja Pantalla de Ctrl+F4, RocolaOs/RocolaOs.Pantalla.cs): los modos del monitor, cambiar de modo y
