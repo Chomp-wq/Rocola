@@ -1,0 +1,252 @@
+// LA ORDEN DE PRUEBA DE LA GUIA DE LA ATRACCION (la 55, encargo F6B): `rocola-xp --prueba-guia` (N bien y M mal; sale con 0 si no hay mal).
+// Lo que mira: (1) CADA PASO DICE LO QUE HACE EL CODIGO: una tabla de lo que hace cada boton en cada sitio (Codigo/Form1.cs ProcessCmdKey, Form1.Biblioteca.cs) contra el texto de cada paso
+// (las palabras que debe llevar y las que no puede llevar: p. ej. las flechas rojas NUNCA «de disco en disco») y contra lo que hace el dibujo (cuando la mano aprieta la flecha roja de arriba
+// sube la pagina; cuando aprieta una amarilla se mueve el marco y la pagina no cambia; con el rojo redondo apretado y una amarilla cambia la letra...); (2) los tiempos de cada paso (2 palabras
+// por segundo mas 1,5 s, de 4,5 a 7 s); (3) los dibujos caben (que ningun dibujo se salga del cuadro, de 48 por cuadro como mucho); (4) la memoria: lo horneado no pasa de 8 MB y cada cuadro
+// no pide memoria (0 bytes). La rocola entera (la atraccion, las capturas, la pausa con «lo mas pedido») la mira Pruebas/RocolaOs/fv3/prueba.sh.
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using SkiaSharp;
+
+namespace Rocola
+{
+    internal static class RocolaOsGuiaPrueba
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void RegistraOrden() { RocolaOsOrdenes.Si("--prueba-guia", Corre); }
+
+        private static int bien, mal;
+        private static void Si(bool ok, string que) { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; }
+
+        // LO QUE HACE CADA BOTON (comprobado en Codigo/Form1.cs ProcessCmdKey y Form1.Biblioteca.cs el 15-12-2026), paso por paso: lo que el texto debe decir y lo que no puede decir
+        private sealed class Regla { internal int Paso; internal string[] Debe, NoDebe; internal string Por; }
+        private static readonly Regla[] Reglas =
+        {
+            new Regla { Paso = 0, Debe = new[] { "moneda", "crédito" }, NoDebe = new string[0], Por = "cada moneda es un credito (AddCoin)" },
+            new Regla { Paso = 1, Debe = new[] { "discos", "letra" }, NoDebe = new[] { "flecha" }, Por = "la pared se ordena por letra (LetterBar)" },
+            new Regla { Paso = 2, Debe = new[] { "amarillas", "de disco en disco", "misma página" }, NoDebe = new[] { "rojas", "siguiente", "letra" }, Por = "IsLeft/IsRight = MoveInPage (con ciclo dentro de la MISMA pagina)" },
+            new Regla { Paso = 3, Debe = new[] { "rojas", "Arriba", "siguiente", "Abajo", "anterior" }, NoDebe = new[] { "de disco en disco", "amarillas" }, Por = "IsUp = NextPage, IsDown = PrevPage (cambian de PAGINA, no de disco)" },
+            new Regla { Paso = 4, Debe = new[] { "letra", "Rojo redondo", "amarilla" }, NoDebe = new[] { "página", "roja " }, Por = "BackHeld + IsLeft/IsRight = ChangeLetter" },
+            new Regla { Paso = 5, Debe = new[] { "Verde", "abre", "disco", "rojas", "canción" }, NoDebe = new[] { "amarilla" }, Por = "IsOK = EnterAlbum; dentro del disco arriba/abajo = de cancion en cancion (MoveSongInput)" },
+            new Regla { Paso = 6, Debe = new[] { "Verde", "pide", "crédito", "rojo redondo", "regresa" }, NoDebe = new[] { "flecha" }, Por = "IsOK = EnqueueSelectedSong (cobra 1 credito); IsBack = BackToAlbums" },
+            new Regla { Paso = 7, Debe = new[] { "cola", "monedas", "elige todas" }, NoDebe = new string[0], Por = "AddItem forma la cola; varios creditos se eligen de una vez (F20)" },
+            new Regla { Paso = 8, Debe = new[] { "buscador", "Rojo", "flecha roja de arriba" }, NoDebe = new[] { "abajo", "amarilla" }, Por = "IsUp + BackHeld = ToggleSearch" },
+            new Regla { Paso = 9, Debe = new[] { "flechas", "verde", "rojo borra", "nombre" }, NoDebe = new[] { "amarillas" }, Por = "en el buscador las flechas mueven, IsOK escribe, IsBack = Backspace" },
+            new Regla { Paso = 10, Debe = new[] { "ayuda", "Rojo", "flecha de abajo", "estrella" }, NoDebe = new[] { "arriba", "amarilla" }, Por = "IsDown + BackHeld = AbreAsistente (ROJO + ABAJO)" },
+        };
+        // lo que NUNCA debe decir ningun paso: combinaciones del dueno (ROJO + arriba/abajo 5 s: vetar, saltar, Ctrl+F3) y cosas que no son ciertas
+        private static readonly string[] Prohibidas = { "Ctrl", "F3", "5 s", "vetar", "veta", "saltar", "SALTAR", "oculta", "mantenimiento", "gratis" };
+
+        private static RocolaOsGuiaItem[] it = new RocolaOsGuiaItem[48];
+        private static int Cuenta(double u, float ge) { return RocolaOsGuia.Arma(u, ge, it); }
+        private static bool Esta(int n, int id, out float alfa) { alfa = 0f; bool si = false; for (int i = 0; i < n; i++) if (it[i].Id == id) { si = true; alfa = Math.Max(alfa, it[i].A); } return si; }
+        private static float AlfaDe(int n, int id) { float a; Esta(n, id, out a); return a; }
+        private static bool X(int n, int id, out float x) { x = 0; for (int i = 0; i < n; i++) if (it[i].Id == id) { x = it[i].X; return true; } return false; }
+
+        private static int Corre(string[] args)
+        {
+            // ------------------------------------------------ los pasos y sus textos
+            Si(RocolaOsGuia.Pasos == 11 && RocolaOsGuia.Titulos.Length == 11 && RocolaOsGuia.Explica.Length == 11, "son 11 pasos, cada uno con su titulo y su explicacion");
+            for (int p = 0; p < RocolaOsGuia.Pasos; p++)
+            {
+                string txt = RocolaOsGuia.Titulos[p] + " " + RocolaOsGuia.Explica[p];
+                Regla r = Reglas[p];
+                bool todas = true; string falta = "";
+                foreach (string d in r.Debe) if (txt.IndexOf(d, StringComparison.Ordinal) < 0) { todas = false; falta += " «" + d + "»"; }
+                Si(todas, "paso " + (p + 1) + ": el texto dice lo que hace el codigo (" + r.Por + ")" + (falta.Length > 0 ? "; le falta" + falta : ""));
+                bool ninguna = true; string sobra = "";
+                foreach (string d in r.NoDebe) if (txt.IndexOf(d, StringComparison.Ordinal) >= 0) { ninguna = false; sobra += " «" + d + "»"; }
+                foreach (string d in Prohibidas) if (txt.IndexOf(d, StringComparison.Ordinal) >= 0) { ninguna = false; sobra += " «" + d + "»"; }
+                Si(ninguna, "paso " + (p + 1) + ": el texto no dice nada que no haga el boton" + (sobra.Length > 0 ? " (dice" + sobra + ")" : ""));
+                int palabras = txt.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+                double esperado = Math.Min(7.0, Math.Max(4.5, palabras / 2.0 + 1.5)) * 1000.0;
+                Si(Math.Abs(RocolaOsGuia.Dur[p] - esperado) < 1 && RocolaOsGuia.Dur[p] >= 4500 && RocolaOsGuia.Dur[p] <= 7000, "paso " + (p + 1) + ": " + palabras + " palabras, " + (RocolaOsGuia.Dur[p] / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s (de 4,5 a 7 s para leerlo despacio)");
+            }
+            Si(RocolaOsGuia.TotalMs > 60000 && RocolaOsGuia.TotalMs < 80000, "la guia entera dura " + (RocolaOsGuia.TotalMs / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s");
+            Si(RocolaOsGuia.PasoDe(0) == 0 && RocolaOsGuia.PasoDe(RocolaOsGuia.TotalMs - 1) == RocolaOsGuia.Pasos - 1 && RocolaOsGuia.PasoDe(RocolaOsGuia.Ini[4] + 10) == 4, "PasoDe da el paso en que va el reloj");
+            Si(Math.Abs(RocolaOsGuia.InicioDelPaso(RocolaOsGuia.Ini[6] + 3000) - RocolaOsGuia.Ini[6]) < 1e-6, "al taparla «lo mas pedido» el reloj vuelve al principio del paso en que iba");
+
+            // ------------------------------------------------ lo que hace el dibujo (la mano aprieta lo que dice el texto)
+            // paso 3 (flechas amarillas): con la derecha apretada el marco se mueve de columna y la pagina NO cambia (nunca sale la pagina 2); sin flechas rojas apretadas
+            {
+                double ini = RocolaOsGuia.Ini[2]; bool marcoSeMueve = false, paginaCambia = false, rojaApretada = false, amarillaApretada = false; float x0, x1 = 0;
+                int n0 = Cuenta(ini + 1000, 1f); X(n0, RocolaOsGuia.MARCO, out x0);
+                for (double t = 0; t < RocolaOsGuia.Dur[2]; t += 50)
+                {
+                    int n = Cuenta(ini + t, 1f);
+                    if (Esta(n, RocolaOsGuia.CAB_A2, out _)) paginaCambia = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON, out _) || Esta(n, RocolaOsGuia.FL_ON + 1, out _)) rojaApretada = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 2, out _) || Esta(n, RocolaOsGuia.FL_ON + 3, out _)) amarillaApretada = true;
+                    if (X(n, RocolaOsGuia.MARCO, out x1) && Math.Abs(x1 - x0) > 20) marcoSeMueve = true;
+                }
+                Si(amarillaApretada && !rojaApretada, "paso 3: la mano aprieta solo flechas amarillas");
+                Si(marcoSeMueve && !paginaCambia, "paso 3: el marco va de disco en disco y la pagina no cambia");
+            }
+            // paso 4 (flechas rojas): arriba sube a la pagina 2 (la reja nueva), abajo regresa a la 1; el marco no se mueve por la pared
+            {
+                double ini = RocolaOsGuia.Ini[3]; bool subio = false, volvio = false, arribaApretada = false, abajoApretada = false, amarilla = false; bool despuesDeArriba = false;
+                for (double t = 0; t < RocolaOsGuia.Dur[3]; t += 50)
+                {
+                    int n = Cuenta(ini + t, 1f);
+                    if (Esta(n, RocolaOsGuia.FL_ON, out _)) arribaApretada = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 1, out _)) abajoApretada = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 2, out _) || Esta(n, RocolaOsGuia.FL_ON + 3, out _)) amarilla = true;
+                    float p2 = AlfaDe(n, RocolaOsGuia.CAB_A2), p1 = AlfaDe(n, RocolaOsGuia.CAB_A1);
+                    if (p2 > .97f && arribaApretada && !abajoApretada) { subio = true; despuesDeArriba = true; }
+                    if (despuesDeArriba && abajoApretada && p1 > .97f && p2 < .03f) volvio = true;
+                }
+                Si(arribaApretada && abajoApretada && !amarilla, "paso 4: la mano aprieta la flecha roja de arriba y despues la de abajo");
+                Si(subio, "paso 4: con la flecha roja de ARRIBA sale la pagina 2 («pagina 2 de 40»: la siguiente)");
+                Si(volvio, "paso 4: con la flecha roja de ABAJO vuelve la pagina 1 (la anterior)");
+            }
+            // paso 5 (salta de letra): el rojo redondo apretado ANTES de la flecha amarilla de la derecha, y con eso la letra B
+            {
+                double ini = RocolaOsGuia.Ini[4]; bool rojoAntes = false, ok = false, letraB = false; bool rojoOn = false; float xa = 0, xb = 0;
+                for (double t = 0; t < RocolaOsGuia.Dur[4]; t += 50)
+                {
+                    int n = Cuenta(ini + t, 1f);
+                    if (Esta(n, RocolaOsGuia.ROJO_ON, out _)) rojoOn = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 3, out _)) { ok = true; if (rojoOn) rojoAntes = true; }
+                    if (AlfaDe(n, RocolaOsGuia.CAB_B1) > .97f) letraB = true;
+                    float x; if (t == 500 && X(n, RocolaOsGuia.LETRA_SEL, out x)) xa = x;
+                    if (AlfaDe(n, RocolaOsGuia.CAB_B1) > .97f && X(n, RocolaOsGuia.LETRA_SEL, out x)) xb = x;
+                }
+                Si(ok && rojoAntes, "paso 5: el boton rojo redondo ya esta apretado cuando se aprieta la flecha amarilla");
+                Si(letraB && xb - xa > 20, "paso 5: cambia la letra (A -> B) y la marca del abecedario avanza una letra");
+            }
+            // paso 6 y 7: el verde abre el disco, las flechas rojas mueven la cancion, el verde la pide y el rojo redondo regresa a la pared
+            {
+                double ini = RocolaOsGuia.Ini[5]; bool abre = false, abajo = false, verdeAntes = false; float f0 = 0, f1 = 0; bool vOn = false;
+                for (double t = 0; t < RocolaOsGuia.Dur[5]; t += 50)
+                {
+                    int n = Cuenta(ini + t, 1f); float y;
+                    if (Esta(n, RocolaOsGuia.VERDE_ON, out _)) vOn = true;
+                    if (AlfaDe(n, RocolaOsGuia.LISTA) > .97f && vOn) abre = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 1, out _) && abre) abajo = true;
+                    if (abre) { for (int i = 0; i < n; i++) if (it[i].Id == RocolaOsGuia.FILA) { y = it[i].Y; if (f0 == 0) f0 = y; f1 = y; } }
+                }
+                verdeAntes = vOn;
+                Si(verdeAntes && abre, "paso 6: el verde abre el disco (sale la lista de canciones)");
+                Si(abajo && f1 - f0 > 20, "paso 6: la flecha roja de abajo baja la seleccion a la siguiente cancion");
+                double ini2 = RocolaOsGuia.Ini[6]; bool pedida = false, regresa = false, rojoRegresa = false; bool listaSigue = true;
+                for (double t = 0; t < RocolaOsGuia.Dur[6]; t += 50)
+                {
+                    int n = Cuenta(ini2 + t, 1f);
+                    if (Esta(n, RocolaOsGuia.VERDE_ON, out _)) { /* el verde se aprieta con la lista abierta */ listaSigue = AlfaDe(n, RocolaOsGuia.LISTA) > .9f; }
+                    if (AlfaDe(n, RocolaOsGuia.VISTO) > .97f) pedida = true;
+                    if (Esta(n, RocolaOsGuia.ROJO_ON, out _)) rojoRegresa = true;
+                    if (rojoRegresa && AlfaDe(n, RocolaOsGuia.REJA) > .97f && AlfaDe(n, RocolaOsGuia.LISTA) < .03f) regresa = true;
+                }
+                Si(pedida && listaSigue, "paso 7: el verde, con el disco abierto, pide la cancion (sale «Pedida», cuesta un credito)");
+                Si(rojoRegresa && regresa, "paso 7: el rojo redondo regresa a la pared (se cierra el disco)");
+            }
+            // paso 9 y 11: rojo mantenido y flecha roja: arriba abre el buscador, abajo abre la ayuda (la estrella); nunca al reves
+            {
+                bool buscadorConArriba = false, ayudaConAbajo = false, cruzado = false; bool rojoOn = false;
+                double ini = RocolaOsGuia.Ini[8];
+                for (double t = 0; t < RocolaOsGuia.Dur[8]; t += 50)
+                {
+                    int n = Cuenta(ini + t, 1f);
+                    if (Esta(n, RocolaOsGuia.ROJO_ON, out _)) rojoOn = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON, out _) && rojoOn) buscadorConArriba = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 1, out _)) cruzado = true;
+                    if (Esta(n, RocolaOsGuia.ESTRELLA, out _)) cruzado = true;
+                }
+                rojoOn = false; ini = RocolaOsGuia.Ini[10];
+                for (double t = 0; t < RocolaOsGuia.Dur[10]; t += 50)
+                {
+                    int n = Cuenta(ini + t, 1f);
+                    if (Esta(n, RocolaOsGuia.ROJO_ON, out _)) rojoOn = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 1, out _) && rojoOn) ayudaConAbajo = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON, out _) || Esta(n, RocolaOsGuia.BUSCA0, out _)) cruzado = true;
+                }
+                Si(buscadorConArriba, "paso 9: rojo redondo apretado y flecha roja de ARRIBA abren el buscador");
+                Si(ayudaConAbajo, "paso 11: rojo redondo apretado y flecha roja de ABAJO abren la ayuda");
+                Si(!cruzado, "ni el buscador sale con la flecha de abajo ni la ayuda con la de arriba");
+            }
+            // paso 10: se escribe con las flechas y el verde (la flecha derecha mueve el cursor; el verde pone la letra)
+            {
+                double ini = RocolaOsGuia.Ini[9]; bool der = false, verde = false, b1 = false, b2 = false; float xa = 0, xb = 0; bool amarillaOrojaSolas = true;
+                for (double t = 0; t < RocolaOsGuia.Dur[9]; t += 50)
+                {
+                    int n = Cuenta(ini + t, 1f); float x;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 3, out _)) der = true;
+                    if (Esta(n, RocolaOsGuia.VS_ON, out _)) verde = true;
+                    if (AlfaDe(n, RocolaOsGuia.BUSCA1) > .97f) b1 = true;
+                    if (AlfaDe(n, RocolaOsGuia.BUSCA2) > .97f) b2 = true;
+                    if (t == 500 && X(n, RocolaOsGuia.TECLA_SEL, out x)) xa = x;
+                    if (AlfaDe(n, RocolaOsGuia.BUSCA2) > .97f && X(n, RocolaOsGuia.TECLA_SEL, out x)) xb = x;
+                    if (Esta(n, RocolaOsGuia.RS_ON, out _)) amarillaOrojaSolas = false;
+                }
+                Si(der && verde && b1 && b2, "paso 10: con la flecha derecha y el verde se escribe «B» y despues «Be» (sale la sugerencia)");
+                Si(xb - xa > 4 * 26 - 5, "paso 10: el cursor del teclado avanza cuatro teclas (de la A a la E) antes de escribir «Be»");
+                Si(amarillaOrojaSolas, "paso 10: el rojo no se aprieta (solo se dice que borra)");
+            }
+            // paso 8: la cola (tres creditos se eligen de una vez, la primera suena y las otras esperan su lugar 1 y 2)
+            {
+                double ini = RocolaOsGuia.Ini[7]; bool suena = false, c2 = false, c3 = false, creditos3 = false, creditos0 = false;
+                for (double t = 0; t < RocolaOsGuia.Dur[7]; t += 50)
+                {
+                    int n = Cuenta(ini + t, 1f);
+                    if (AlfaDe(n, RocolaOsGuia.DISP3) > .97f) creditos3 = true;
+                    if (AlfaDe(n, RocolaOsGuia.DISP0) > .97f) creditos0 = true;
+                    if (AlfaDe(n, RocolaOsGuia.TARJ_SUENA) > .97f) suena = true;
+                    if (AlfaDe(n, RocolaOsGuia.COLA2) > .97f) c2 = true;
+                    if (AlfaDe(n, RocolaOsGuia.COLA3) > .97f) c3 = true;
+                }
+                Si(creditos3 && suena && c2 && c3 && creditos0, "paso 8: con 3 creditos suena la primera y las otras dos se forman en la cola, y los creditos se acaban");
+            }
+
+            // ------------------------------------------------ que todo cabe en el cuadro y no desborda
+            bool cabe = true, ids = true, alfas = true; int maxN = 0; string donde = "";
+            for (double u = 0; u < RocolaOsGuia.TotalMs; u += 25)
+                for (float ge = 1f; ge >= .5f; ge -= .5f)
+                {
+                    int n = Cuenta(u, ge); if (n > maxN) maxN = n;
+                    for (int i = 0; i < n; i++)
+                    {
+                        int id = it[i].Id; if (id < 0 || id >= RocolaOsGuia.N) { ids = false; continue; }
+                        if (it[i].A < 0f || it[i].A > 1f) alfas = false;
+                        float w = RocolaOsGuia.Wd[id] * it[i].SX, h = RocolaOsGuia.Ht[id] * it[i].SY;
+                        bool dentro = it[i].X - w / 2 >= -2 && it[i].X + w / 2 <= RocolaOsGuia.PW + 2 && it[i].Y - h / 2 >= -2 - (id >= RocolaOsGuia.MANO_PINZA && id <= RocolaOsGuia.MANO_DEDO ? 120 : 0) && it[i].Y + h / 2 <= RocolaOsGuia.PH + 2 + (id >= RocolaOsGuia.MANO_PINZA && id <= RocolaOsGuia.MANO_DEDO ? 120 : 0);
+                        if (!dentro) { cabe = false; donde = "id " + id + " a los " + (int)u + " ms"; }
+                    }
+                }
+            Si(ids && alfas, "todos los dibujos puestos son de la lista y con alfa de 0 a 1");
+            Si(cabe, "ningun dibujo se sale del cuadro (las manos pueden entrar de abajo)" + (cabe ? "" : ": " + donde));
+            Si(maxN <= 30, "como mucho " + maxN + " dibujos por cuadro (el arreglo tiene 48)");
+
+            // ------------------------------------------------ memoria: lo horneado y lo que pide cada cuadro
+            Si(RocolaOsGuia.Bytes(1f) <= 8L * 1024 * 1024, "los dibujos horneados a 1280x1024 ocupan " + (RocolaOsGuia.Bytes(1f) / 1048576.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " MB (no pasan de 8)");
+            Si(RocolaOsGuia.Bytes(1.05f) <= 9L * 1024 * 1024 && RocolaOsGuia.Bytes(.8f) <= 5L * 1024 * 1024, "a 1920x1080 (escala 1,05) " + (RocolaOsGuia.Bytes(1.05f) / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB y a 1024x768 (0,8) " + (RocolaOsGuia.Bytes(.8f) / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB");
+            string fam = Rocola.Nativo.Letras.Resuelve("Trebuchet MS");
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+            SKBitmap[] bm = RocolaOsGuia.Hornea(1f, fam);
+            long ms = sw.ElapsedMilliseconds;
+            bool todos = bm.Length == RocolaOsGuia.N; long bytes = 0; int vacios = 0;
+            foreach (SKBitmap b in bm)
+            {
+                if (b == null) { todos = false; continue; }
+                bytes += b.ByteCount;
+                // cada dibujo tiene algo pintado (salvo los que son solo luz): se mira que no este todo transparente
+                bool algo = false; IntPtr px = b.GetPixels(); int w = b.Width, h = b.Height;
+                unsafe { uint* q = (uint*)px.ToPointer(); for (int i = 0; i < w * h && !algo; i += 7) if ((q[i] >> 24) != 0) algo = true; }
+                if (!algo) vacios++;
+            }
+            Si(todos && vacios == 0, "se hornearon los " + RocolaOsGuia.N + " dibujos y ninguno quedo transparente del todo (" + ms + " ms, " + (bytes / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB)");
+            foreach (SKBitmap b in bm) if (b != null) b.Dispose();
+            // cero memoria por cuadro: se arma 3 000 cuadros y no se pide ni un byte
+            Cuenta(1000, 1f); Cuenta(30000, 1f);
+            long a0 = GC.GetAllocatedBytesForCurrentThread();
+            for (int k = 0; k < 3000; k++) Cuenta((k * 37.3) % RocolaOsGuia.TotalMs, .8f);
+            long pedido = GC.GetAllocatedBytesForCurrentThread() - a0;
+            Si(pedido == 0, "armar 3 000 cuadros no pide memoria (" + pedido + " bytes)");
+
+            Console.WriteLine(bien + " bien, " + mal + " mal");
+            return mal == 0 ? 0 : 1;
+        }
+    }
+}

@@ -61,7 +61,7 @@ corre() {
   local o="$W/$n"; rm -rf "$o"; mkdir -p "$o/run" "$o/datos"
   ( cd "$DATOS" && tar cf - . ) | ( cd "$o/datos" && tar xf - ); rm -f "$o/datos/rocola_estado.txt"
   printf 'dir=%s\r\n' "$MUSICA" >> "$o/datos/rocola_config.txt"
-  if printf '%s\n' "$@" | grep -qx 'ROCOLA_OS=1'; then printf '%b' "${OSTXT-fiestas=1\ncielo=0\nclima=0\nvidrio=0\naurora_dia=0\nfiesta_dia=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\n}" > "$o/datos/rocola_os.txt"; fi
+  if printf '%s\n' "$@" | grep -qx 'ROCOLA_OS=1'; then printf '%b' "${OSTXT-fiestas=1\ncielo=0\nclima=0\nvidrio=0\naurora_dia=0\nfiesta_dia=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\nguia_atraccion=0\nfondo_capa_fabrica=1\npantalla_1024=0\n}" > "$o/datos/rocola_os.txt"; fi
   [ -n "${FECHAS:-}" ] && printf '%b' "$FECHAS" > "$o/datos/rocola_fechas.txt"
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj }\n' "$AL/libasound_module_pcm_reloj.so" > "$o/alsa.conf"
   ( cd "$o/datos" && exec env -u ROCOLA_OS -u ROCOLA_CIELO_FECHA -u ROCOLA_CLIMA -u ROCOLA_CIUDAD ROCOLA_DATOS="$o/datos" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj \
@@ -97,9 +97,9 @@ if [[ " $partes " == *" apagado "* ]]; then
   mkdir -p "$W/py-ok"
   OSTXT='' cinta base "$BASE"; OSTXT='' cinta mio-sin "$prog"; espera base mio-sin
   # (15-12-2026) lo de la 55 encendido de fabrica (F1-F27) tambien apagado: compara con XP
-  OSTXT='fiestas=0\ncielo=0\nclima=0\nvidrio=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\n' cinta mio-fiestas0 "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
+  OSTXT='fiestas=0\ncielo=0\nclima=0\nvidrio=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\nguia_atraccion=0\nfondo_capa_fabrica=1\npantalla_1024=0\n' cinta mio-fiestas0 "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   # (5-12-2026) con fiestas=1 el cielo vivo va y la aurora suave de la 49 (AU, de fabrica «Suave») tambien: para comparar con XP, aurora_suave=0
-  OSTXT='fiestas=1\ncielo=0\nclima=0\nvidrio=0\naurora_vibra=0\naurora_suave=0\naurora_dia=0\nfiesta_dia=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\nletra_cielo=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\n' cinta mio-claves0 "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
+  OSTXT='fiestas=1\ncielo=0\nclima=0\nvidrio=0\naurora_vibra=0\naurora_suave=0\naurora_dia=0\nfiesta_dia=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\nguia_atraccion=0\nfondo_capa_fabrica=1\npantalla_1024=0\nletra_cielo=0\naurora_fiesta=0\nhorizonte_fiesta=0\nfugaz_fiesta=0\nfuegos=0\nescaparate_fiesta=0\nfechas_propias=0\n' cinta mio-claves0 "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   espera mio-fiestas0 mio-claves0
   OSTXT='fiestas=1\ncielo=0\nclima=0\nvidrio=0\n' cinta control "$prog" ROCOLA_OS=1 ROCOLA_CIELO_FECHA="$F"
   espera control
