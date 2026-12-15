@@ -419,6 +419,7 @@ namespace Rocola
                     UnicaB.Funcion("Las siguientes 3 con su portada", "Sobre «A continuación», en la franja de abajo.", RocolaOsFv.F2, nuevo: true),
                     UnicaB.Funcion("Elige todas de una vez", "Al acabar una canción con créditos, explica que se forman solas.", RocolaOsFv.F20, nuevo: true),
                     UnicaB.Funcion("¡Tu canción ya suena!", "Un festejo corto cuando empieza la que pidieron.", RocolaOsFv.F24, nuevo: true)),
+                UnicaTarjetaPantalla55(),   // (la 55, pantalla) F31, F32 y F33: sus interruptores, a la derecha (RocolaOs.Pantalla55.cs)
             };
         }
     }

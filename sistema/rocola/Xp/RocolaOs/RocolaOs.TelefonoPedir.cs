@@ -354,7 +354,7 @@ namespace Rocola
                 credits++;   // EL CREDITO SE CREA...
                 RocolaOsTelefonoPedir.SpPuesta(p.Uri, 1);
                 bool ok = false;
-                try { ok = RocolaOsSpotifyPide(p, false); }   // ... Y SE GASTA AL INSTANTE (AddItem: cobra, turno en la fila, aviso y fugaz de siempre)
+                try { ok = RocolaOsDesdeTelefono(() => RocolaOsSpotifyPide(p, false)); }   // ... Y SE GASTA AL INSTANTE (AddItem: cobra, turno en la fila, aviso y fugaz de siempre) · (la 55, F32: desde el telefono, sin el freno de «ya esta en la cola»)
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "poner una de Spotify desde el telefono", ex); }
                 if (!ok) { credits--; RocolaOsTelefonoPedir.SpPuesta(p.Uri, -1); UpdateCredits(); RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = "No se pudo poner: ya va seguida, o Spotify no pudo."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no pudo poner «" + titulo + "» de Spotify (el credito que se creo se quito; creditos " + credits + ")"); return null; }
                 PlayItem it = null;
@@ -376,7 +376,7 @@ namespace Rocola
                 TfDespierta();
                 credits++;
                 AddResult r = AddResult.Repeat;
-                try { r = AddItem(it); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "poner una cancion desde el telefono", ex); }
+                try { r = RocolaOsDesdeTelefono(() => AddItem(it)); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "poner una cancion desde el telefono", ex); }   // (la 55, F32: desde el telefono, sin el freno de «ya esta en la cola»)
                 if (r != AddResult.Added)
                 {
                     credits--; UpdateCredits(); RocolaOsTelefonoPedir.DevuelveTope(nombre);

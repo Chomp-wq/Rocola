@@ -118,7 +118,7 @@ namespace Rocola
         }
         private string DuracionResultado(SearchItem it)
         {
-            return (it != null && it.TrackRef != null) ? DurText(it.TrackRef.Path) : "";
+            return RocolaOsAcabaHace(it) ?? ((it != null && it.TrackRef != null) ? DurText(it.TrackRef.Path) : "");   // ROCOLA OS g1630: (XP) return (it != null && it.TrackRef != null) ? DurText(it.TrackRef.Path) : ""; — (la 55, F31) en las tarjetas del atajo «Lo que acaba de sonar», «hace N min» donde va la duracion (RocolaOs/RocolaOs.AcabaDeSonar.cs; con la clave apagada o en cualquier otra lista, null: lo de siempre)
         }
 
         // ---------------- LOS ATAJOS ----------------

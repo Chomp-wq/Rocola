@@ -144,6 +144,7 @@ namespace Rocola
                     try { dc = RocolaOsFv2NuevoTabla.DiaDe(Directory.GetLastWriteTime(al.Folder)); } catch { }
                     RocolaOsFv2NuevoTabla.Visto(al.Folder, RocolaOsFv2NuevoTabla.DiaDe(ahora), dc, RocolaOsRelojCreible(ahora));
                 }
+                if (cover == null) { string pp = RocolaOsPpDisco(al); if (pp != null) return pp; }   // (la 55, F33) antes que la dibujada, la del paquete (RocolaOs.PortadaPaquete.cs; apagada, null)
                 if (cover == null && RocolaOsFv2.DibujadaActiva) return RocolaOsFv2Portadas.Existente(al.Folder);
             }
             catch { }
@@ -153,6 +154,7 @@ namespace Rocola
         private static void RocolaOsFv2FinEscaneo()
         {
             try { if (RocolaOs.Activo && RocolaOsFv2.NuevoActivo) RocolaOsFv2NuevoTabla.FinEscaneo(); } catch { }
+            try { if (RocolaOs.Activo) RocolaOsPpFinEscaneo(); } catch { }   // (la 55, F33: los discos sin portada de este armado)
         }
         private void RocolaOsFv2NuevoLate()
         {

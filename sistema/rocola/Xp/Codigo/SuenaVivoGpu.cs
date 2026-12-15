@@ -208,7 +208,7 @@ namespace Rocola
             int alto = Math.Max(56, 12 + hTit + (hDet > 0 ? 2 + hDet : 0) + 14);
             int icono = Math.Min(44, alto - 22);
             int texto = Math.Max(AnchoTexto(titulo ?? "", fTit), hDet > 0 ? AnchoTexto(detalle ?? "", fDet) : 0);   // EN LINUX: AnchoTexto(string, Font) de XP: el de Form1.Ajustes.cs, ya traducido, mide con la Letra directo (la misma familia, tamano, unidad y estilo que la Font)
-            int max = Math.Max(360, Math.Min(560, (int)(anchoPantalla * .40f)));
+            int max = RocolaOsAvisoAnchoMax(anchoPantalla, Math.Max(360, Math.Min(560, (int)(anchoPantalla * .40f))), 16 + icono + 14 + texto + 22);   // ROCOLA OS g1634: (XP) int max = Math.Max(360, Math.Min(560, (int)(anchoPantalla * .40f))); — (la 55, F32) el aviso «Esa ya está en la cola» se ensancha lo que pida su renglon (hasta la pantalla menos 40 px) para que quepa «Lugar N · suena en unos M min · VERDE otra vez: pedirla de nuevo» (RocolaOs/RocolaOs.YaEnCola.cs); los demas avisos, el tope de siempre
             int w = 16 + icono + 14 + texto + 22;
             if (w > max) w = max;
             if (w < 300) w = 300;

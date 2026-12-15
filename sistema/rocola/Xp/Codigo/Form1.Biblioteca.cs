@@ -2907,7 +2907,7 @@ namespace Rocola
                 if (r == AddResult.Added) ShowSongAddedToast(true);
                 else if (r == AddResult.NoCredit) { if (!InvitaSinCredito(p)) ShowSearchToast("Inserta una moneda", false); }
                 else if (r == AddResult.Danada) ShowSearchToast(AvisoDanada, false);
-                else ShowSearchToast("Esa cancion ya va seguida", false);
+                else if (!RocolaOsYaEnColaAvisa(true)) ShowSearchToast("Esa cancion ya va seguida", false);   // ROCOLA OS g1633: (XP) else ShowSearchToast("Esa cancion ya va seguida", false); — (la 55, F32) lo mismo en el buscador (RocolaOs/RocolaOs.YaEnCola.cs); apagada, el de siempre
                 return; // no cierra el buscador
             }
             else if (it.Kind == 1 && it.AlbumRef != null)
