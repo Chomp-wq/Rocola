@@ -133,6 +133,64 @@ namespace Rocola
             YaEnColaTexto(2, -1, out t, out d); P55Si("sin saber cuanto falta: «" + d + "»", d == "Lugar 2 · VERDE otra vez: pedirla de nuevo");
             RocolaOs.PonAjuste(RocolaOsPantalla55.KCola, "0");
 
+            // ---- 5) F33: la portada del paquete (el emparejado y el indice; el programa entero con el catalogo y el paquete de verdad, en pantalla55/prueba.sh)
+            P55Si("de fabrica: F33 apagado", !RocolaOsPantalla55.Paquete);
+            const string M1 = "11111111-1111-1111-1111-111111111111", M2 = "22222222-2222-2222-2222-222222222222", M3 = "33333333-3333-3333-3333-333333333333",
+                M4 = "44444444-4444-4444-4444-444444444444", M5 = "55555555-5555-5555-5555-555555555555", M6 = "66666666-6666-6666-6666-666666666666";
+            string cat = "#rocola-catalogo\t1\t20261114\n"
+                + "A\tCafé Tacvba\tRock\t80\tid1\tMX\tm\n"
+                + "D\tRe\t1994\tsp1\t" + M1 + "\t1\t\n"
+                + "D\tAvalancha de Éxitos\t1996\tsp2\t" + M2.ToUpperInvariant() + "\t1\t\n"
+                + "L\tla letra de algo\n"
+                + "A\tLos Bukis\tGrupera\t70\tid2\tMX\tm\n"
+                + "D\tGrandes Exitos\t1990\tsp3\t" + M3 + "\t1\t\n"
+                + "D\tGrandes Éxitos\t1995\tsp4\t" + M4 + "\t1\t\n"
+                + "D\tMe Volvi a Acordar de Ti\t1986\tsp5\t" + M5 + "\t1\t\n"
+                + "A\tJuan Gabriel\tBalada\t90\tid3\tMX\tm\n"
+                + "D\tRecuerdos II\t1984\tsp6\tno-es-mbid\t1\t\n"
+                + "D\tMis 40 en Bellas Artes\t2014\tsp7\t" + M6 + "\t1\t\n";
+            List<RocolaOsPortadaPaquete.Tuyo> tuyos = new List<RocolaOsPortadaPaquete.Tuyo>
+            {
+                new RocolaOsPortadaPaquete.Tuyo { Carpeta = "/m/Cafe Tacvba - Re", Artista = "Cafe Tacvba", Disco = "Re" },
+                new RocolaOsPortadaPaquete.Tuyo { Carpeta = "/m/CAFÉ TACVBA - Avalancha de exitos (Remastered 2016)", Artista = "CAFÉ TACVBA", Disco = "Avalancha de exitos (Remastered 2016)" },
+                new RocolaOsPortadaPaquete.Tuyo { Carpeta = "/m/Los Bukis - Grandes Exitos", Artista = "Los Bukis", Disco = "Grandes Exitos" },
+                new RocolaOsPortadaPaquete.Tuyo { Carpeta = "/m/Los Bukis - Me volvi a acordar de ti", Artista = "Los Bukis", Disco = "Me volvi a acordar de ti" },
+                new RocolaOsPortadaPaquete.Tuyo { Carpeta = "/m/Los Bukis - Disco Que No Existe", Artista = "Los Bukis", Disco = "Disco Que No Existe" },
+                new RocolaOsPortadaPaquete.Tuyo { Carpeta = "/m/Juan Gabriel - Recuerdos II", Artista = "Juan Gabriel", Disco = "Recuerdos II" },
+                new RocolaOsPortadaPaquete.Tuyo { Carpeta = "/m/Juan Gabriel - Mis 40 en Bellas Artes", Artista = "Juan Gabriel", Disco = "Mis 40 en Bellas Artes" },
+                new RocolaOsPortadaPaquete.Tuyo { Carpeta = "/m/Nadie Conocido - Re", Artista = "Nadie Conocido", Disco = "Re" },
+                new RocolaOsPortadaPaquete.Tuyo { Carpeta = "/m/Mezcla", Artista = "", Disco = "Mezcla" },
+            };
+            RocolaOsPortadaPaquete.Cuenta cu = new RocolaOsPortadaPaquete.Cuenta();
+            RocolaOsPortadaPaquete.Busca(tuyos, System.Text.Encoding.UTF8.GetBytes(cat), cu, null);
+            Func<int, string> mb = delegate (int i) { return tuyos[i].Mbids == null ? "(nada)" : string.Join(",", tuyos[i].Mbids); };
+            P55Si("el mismo artista y disco (sin acentos ni mayusculas): " + mb(0), mb(0) == M1);
+            P55Si("sin la marca de edicion («Remastered 2016») y el MBID en minusculas: " + mb(1), mb(1) == M2);
+            P55Si("dos «Grandes Exitos» del mismo artista: los dos (se decide al elegir): " + mb(2), mb(2) == M3 + "," + M4);
+            P55Si("otro disco del mismo artista: " + mb(3), mb(3) == M5);
+            P55Si("un disco que el catalogo no tiene: nada", tuyos[4].Mbids == null);
+            P55Si("un MBID roto en el catalogo: nada", tuyos[5].Mbids == null);
+            P55Si("el disco del artista bueno: " + mb(6), mb(6) == M6);
+            P55Si("el mismo disco de un artista que no esta: nada", tuyos[7].Mbids == null);
+            P55Si("la cuenta: 9 tuyos, 1 sin artista en el nombre, 2 sin ese disco, 1 sin el artista, 3 artistas del catalogo",
+                cu.Tuyos == 9 && cu.SinClave == 1 && cu.SinDisco == 2 && cu.SinArtista == 1 && cu.ArtistasCatalogo == 3);
+            bool dud;
+            Func<string, bool> tieneTodo = delegate (string m) { return true; };
+            Func<string, byte[]> igual = delegate (string m) { return new byte[] { 1, 2, 3 }; };
+            Func<string, byte[]> distintas = delegate (string m) { return System.Text.Encoding.ASCII.GetBytes(m); };
+            P55Si("una sola: esa", RocolaOsPortadaPaquete.Elige(new List<string> { M1 }, tieneTodo, distintas, out dud) == M1 && !dud);
+            P55Si("dos con portadas distintas: ninguna (con duda)", RocolaOsPortadaPaquete.Elige(new List<string> { M3, M4 }, tieneTodo, distintas, out dud) == null && dud);
+            P55Si("dos con la MISMA imagen: la primera", RocolaOsPortadaPaquete.Elige(new List<string> { M3, M4 }, tieneTodo, igual, out dud) == M3 && !dud);
+            P55Si("dos, pero solo una en el paquete: esa", RocolaOsPortadaPaquete.Elige(new List<string> { M3, M4 }, delegate (string m) { return m == M4; }, distintas, out dud) == M4 && !dud);
+            P55Si("ninguna en el paquete: nada (sin duda)", RocolaOsPortadaPaquete.Elige(new List<string> { M1 }, delegate (string m) { return false; }, distintas, out dud) == null && !dud);
+            P55Si("una que no se pudo leer para comparar: ninguna (con duda)", RocolaOsPortadaPaquete.Elige(new List<string> { M3, M4 }, tieneTodo, delegate (string m) { return m == M4 ? null : new byte[] { 1 }; }, out dud) == null && dud);
+            Dictionary<string, string> ind = new Dictionary<string, string> { { "/m/Cafe Tacvba - Re", M1 }, { "/m/Los Bukis - Grandes Exitos", "-" } };
+            string firma2; string txt = RocolaOsPortadaPaquete.TextoIndice(ind, "abc|7|158798");
+            Dictionary<string, string> leido = RocolaOsPortadaPaquete.LeeIndice(txt.Split('\n'), out firma2);
+            P55Si("el indice leido de vuelta da lo mismo", firma2 == "abc|7|158798" && leido.Count == 2 && leido["/m/cafe tacvba - re"] == M1 && leido["/m/Los Bukis - Grandes Exitos"] == "-");
+            leido = RocolaOsPortadaPaquete.LeeIndice(new[] { "# x", "roto", "/m/a\tno-es-mbid", "/m/b\t" + M2 }, out firma2);
+            P55Si("renglones rotos o con un MBID roto se brincan", leido.Count == 1 && leido["/m/b"] == M2 && firma2 == "");
+
             Console.WriteLine(p55Mal == 0 ? "TODO BIEN: " + p55Bien + " bien, 0 mal" : "HAY MAL: " + p55Bien + " bien, " + p55Mal + " mal");
             return p55Mal == 0 ? 0 : 1;
         }
