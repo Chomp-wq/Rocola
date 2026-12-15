@@ -10,6 +10,7 @@
 //   «cpu»      ademas, los ms de procesador (del hilo) por segundo de musica de cada caso, el mejor de 3, de dia; y lo que pide de memoria por bloque ya en marcha
 //   «detalle»  ademas, el SHA de cada senal (para saber cual cambio)
 //   «solo=t25,t3»  solo la medida (sin las huellas) de esos casos y del apagado; para medir rapido mientras se optimiza
+//   «senal=zumbido»  la medida solo con esa senal (la 23, por ejemplo, solo trabaja en la del zumbido)
 // Lo que NO lleva (no es de ninguna tecnica): el A441 (las senales ya van a 44,1 kHz), la medida en vivo, la salud, la noche pareja y el fundido.
 // Para la 10 y la 11 pone en rocola_os.txt el tope (-6 dBFS), el paso alto (120 Hz) y el recorte de agudos (9 000 Hz), y al final los deja como estaban.
 using System;
@@ -43,6 +44,7 @@ namespace Rocola
             private static float[][] pedidos;     // lo que pide la 25 a cada senal (de su propio acumulador)
             private static bool detalle;
             private static string[] solo;
+            private static int senal = -1;
 
             private sealed class Caso
             {
@@ -54,6 +56,7 @@ namespace Rocola
                 if (!RocolaOs.Activo) { Console.Error.WriteLine("falta ROCOLA_OS=1"); return 2; }
                 bool cpu = Array.IndexOf(a, "cpu") >= 0; detalle = Array.IndexOf(a, "detalle") >= 0;
                 foreach (string x in a) if (x.StartsWith("solo=", StringComparison.Ordinal)) solo = x.Substring(5).Split(',');
+                foreach (string x in a) if (x.StartsWith("senal=", StringComparison.Ordinal)) senal = Array.IndexOf(Nombres, x.Substring(6));
                 string[] claves = { RocolaOsTecnicasC.KTopeDb, RocolaOsTecnicasC.KPasoAltoHz, RocolaOsTecnicasC.KRecorteHz };
                 string[] antes = new string[claves.Length];
                 for (int i = 0; i < claves.Length; i++) antes[i] = RocolaOs.AjusteCambiado(claves[i]) ? RocolaOs.Ajuste(claves[i]) : "";
@@ -212,7 +215,7 @@ namespace Rocola
             // LO QUE CUESTA: el procesador del hilo por segundo de musica (el mejor de 3, de dia) y la memoria que pide ya en marcha (sin la primera lectura)
             private static void Cpu(List<Caso> b, List<Caso> ca)
             {
-                double seg = (double)Seg * senales.Length;
+                double seg = (double)Seg * (senal >= 0 ? 1 : senales.Length);
                 float[] bl = new float[Bloque];
                 Console.WriteLine("CPU (ms de procesador del hilo por segundo de musica, el mejor de 3, de dia; delta = menos el apagado de su cadena; mem = bytes pedidos por bloque de " + Bloque + " muestras ya en marcha)");
                 foreach (char cadena in new[] { 'B', 'A' })
@@ -228,6 +231,7 @@ namespace Rocola
                             double t = 0; long m = 0, k = 0;
                             for (int s = 0; s < senales.Length; s++)
                             {
+                                if (senal >= 0 && s != senal) continue;
                                 RocolaOsRetardoCanal.Pon(0, 0); if (c.Retardo) RocolaOsRetardoCanal.Pon(RetardoCuadros, RetardoCanal);
                                 ISampleProvider x = Arma(cadena, s);
                                 int n = x.Read(bl, 0, bl.Length);   // (la primera lectura arma lo que falte: no cuenta para la memoria)
@@ -248,7 +252,7 @@ namespace Rocola
                 // el acumulador del tono (la 25, en el hilo de la medida)
                 {
                     double mejor = double.MaxValue;
-                    for (int v = 0; v < 3; v++) { double t0 = RocolaOsBillar2Prueba.CpuMs(); for (int s = 0; s < senales.Length; s++) Acumula(senales[s]); mejor = Math.Min(mejor, RocolaOsBillar2Prueba.CpuMs() - t0); }
+                    for (int v = 0; v < 3; v++) { double t0 = RocolaOsBillar2Prueba.CpuMs(); for (int s = 0; s < senales.Length; s++) if (senal < 0 || s == senal) Acumula(senales[s]); mejor = Math.Min(mejor, RocolaOsBillar2Prueba.CpuMs() - t0); }
                     Console.WriteLine("CPU - acum25   " + (mejor / seg).ToString("0.000", CultureInfo.InvariantCulture) + " ms/s  (al medir)");
                 }
                 Pon(new Caso { Nombre = "apagado" }, false);
