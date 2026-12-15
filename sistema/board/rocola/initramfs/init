@@ -48,17 +48,19 @@ mkdir -p /disco /raiz
 # noatime: leer la musica no escribe nada en el NTFS. Si el NTFS quedo «sucio» (un apagon), ntfs3 pide force para escribir.
 # (5-12-2026) FORZADO=1 si hizo falta «force» (el NTFS venia sucio, «sin revisar»): entonces no se agranda datos.img (crece_datos, abajo)
 # (la 55, B21) Antes de llegar a «force», REVISAR EL DISCO DE LA MUSICA SIN WINDOWS XP (revisa, abajo): con ntfsck (ntfsprogs-plus) en el
-# initramfs, primero «ntfsck -n» (solo lee) y SOLO si sale 0 o 1, «ntfsck -a» (arregla sin preguntar); si despues ya monta sin force, el disco
-# quedo revisado y todo sigue como un arranque normal. Si sale 4 u 8 (o se acaba el tiempo): no se escribe nada y se monta con force como
-# antes (el aviso en rojo del telefono, Windows XP lo revisa). UNA excepcion, medida en QEMU: tras un apagon con ntfs3 escribiendo, «-n»
-# sale 4 casi siempre por UNA sola cosa, el espejo del MFT ($MFTMirr) desigual; ese 4, y solo ese, cuenta como 1 (ver revisa).
+# initramfs. La idea (Diego, 15-12-2026): no depender NADA de Windows XP. Primero «ntfsck -n» (solo lee: que tiene y si ntfsck lo puede
+# leer); si sale 0, 1 o 4, «ntfsck -a» arregla todo lo que encontro (hasta dos pasadas) y otro «ntfsck -n» lo confirma. Si despues ya monta
+# sin force, el disco quedo revisado y todo sigue como un arranque normal. Solo si ntfsck no lo puede ni leer (8), se acaba el tiempo o
+# despues de arreglar aun queda algo: no se monta normal, se monta con force como antes (el aviso en rojo del telefono) y en el siguiente
+# arranque se vuelve a intentar. Tambien, aunque no este marcado, si el espejo del MFT no es igual al MFT (espejo_distinto, abajo).
 monta() {
 	FORZADO=
+	espejo_distinto "$1" && revisa "$1" espejo
 	mount -t ntfs3 -o rw,noatime,iocharset=utf8 "$1" /disco 2>/dev/null && return 0
 	revisa "$1" && mount -t ntfs3 -o rw,noatime,iocharset=utf8 "$1" /disco 2>/dev/null && return 0
 	mount -t ntfs3 -o rw,noatime,force,iocharset=utf8 "$1" /disco 2>/dev/null && FORZADO=1
 }
-# (la 55, B21) revisa DISPOSITIVO: 0 si ntfsck lo dejo bien (-n y -a salieron 0 o 1). Una sola vez por disco en cada arranque (el ciclo de
+# (la 55, B21) revisa DISPOSITIVO: 0 si ntfsck lo dejo bien (el -n del final salio 0). Una sola vez por disco en cada arranque (el ciclo de
 # abajo llama a monta varias veces). Solo si el NTFS dice «sucio» (montado en solo lectura, linea 6 de volinfo): si no monta por otra cosa,
 # ntfsck no se toca. Tope de tiempo para cada paso: rocola.ntfsck_tope= (segundos; de fabrica 600). Mientras, un aviso grande en la pantalla
 # y los segundos que van (que nadie crea que se colgo y la apague). Lo que dijo ntfsck queda en NTFSCK (un renglon) y en /ntfsck.txt (todo,
@@ -73,8 +75,9 @@ revisa() {
 	mount -t ntfs3 -o ro "$1" /disco 2>/dev/null || return 1
 	_s=$(sed -n 6p "/proc/fs/ntfs3/${1##*/}/volinfo" 2>/dev/null)
 	umount /disco
-	[ "$_s" = dirty ] || return 1
+	[ "$_s" = dirty ] || [ "$2" = espejo ] || return 1
 	: > "/revisado.${1##*/}"
+	NTFSCK_POR="venia marcado (un apagon)"; [ "$_s" = dirty ] || NTFSCK_POR="tenia el espejo del MFT desigual (un apagon, sin la marca)"
 	printf '\033[2J\033[H\033[1;33m\n\n\n'
 	echo "    ##########################################################"
 	echo "    #                                                        #"
@@ -85,22 +88,43 @@ revisa() {
 	echo "    ##########################################################"
 	printf '\033[0m\n'
 	_t0=$(cut -d. -f1 /proc/uptime)
-	_rn=$(ntfsck_paso -n "$1"); _ra=; _ok=$_rn
-	# Medido en QEMU (Pruebas/fondo-sistema): tras un corte de luz con ntfs3 escribiendo, «ntfsck -n» sale 4 casi siempre, porque en -n todo
-	# lo que arreglaria cuenta como «queda»; y lo que encuentra casi siempre es SOLO que $MFTMirr (la copia de los 4 primeros registros del
-	# MFT) no es igual al MFT. Eso solo, y nada mas, cuenta como 0 o 1 («_ok=espejo»): se arregla copiando el MFT al espejo. Cualquier otra
-	# cosa que arreglaria (indices de carpetas, registros sueltos...), o 8, o el tope: no se toca y se espera a Windows XP.
-	if [ "$_rn" = 4 ]; then
-		_o=$(tr '\r' '\n' < /ntfsck.tmp | grep 'Fix it' | grep -vc 'MFTMirr records do not match')
-		tr '\r' '\n' < /ntfsck.tmp | grep -q 'MFTMirr records do not match.*Fix it' && [ "$_o" = 0 ] && _ok=espejo
-	fi
-	case "$_ok" in 0|1|espejo) _ra=$(ntfsck_paso -a "$1") ;; esac
+	# -n primero: si sale 8 (ntfsck no lo pudo leer) o se acaba el tiempo, no se escribe nada. Si sale 0, 1 o 4, -a arregla lo que encontro
+	# (medido en QEMU: tras un apagon con ntfs3 escribiendo, -n sale 4 casi siempre; casi siempre solo por el espejo del MFT, a veces tambien
+	# entradas de carpetas o archivos sueltos). Si -a no sale 0 o 1, otra pasada de -a. Al final otro -n: tiene que salir 0.
+	_rn=$(ntfsck_paso -n "$1"); _ra=; _rv=
+	case "$_rn" in 0|1|4)
+		_ra=$(ntfsck_paso -a "$1")
+		case "$_ra" in 0|1) ;; tope) ;; *) _ra="$_ra y $(ntfsck_paso -a "$1")" ;; esac
+		case "$_ra" in *tope*) ;; *) _rv=$(ntfsck_paso -n "$1") ;; esac ;;
+	esac
 	_t=$(($(cut -d. -f1 /proc/uptime) - _t0))
 	printf '\n'
-	NTFSCK="ntfsck -n salio $_rn$([ "$_ok" = espejo ] && echo ' (solo el espejo del MFT)')${_ra:+, ntfsck -a salio $_ra} en $_t s"
-	case "$_ra" in 0|1) echo "    Disco revisado: quedo bien."; return 0 ;; esac
-	echo "    El disco necesita a Windows XP: la rocola arranca sin escribir en el."
+	NTFSCK="ntfsck -n salio $_rn${_ra:+, ntfsck -a salio $_ra}${_rv:+, y al final ntfsck -n salio $_rv} en $_t s"
+	[ "$_rv" = 0 ] && { NTFSCK_Q="quedo bien"; echo "    Disco revisado: quedo bien."; return 0; }
+	if [ "$_s" = dirty ]; then NTFSCK_Q="NO quedo bien: no se escribe en el disco de la musica; se vuelve a revisar al prender otra vez"
+	else NTFSCK_Q="NO quedo bien: el espejo del MFT sigue desigual (sin la marca el disco se usa como siempre); se vuelve a revisar al prender otra vez"; fi
+	echo "    El disco no quedo bien; se vuelve a intentar al prender la rocola otra vez."
 	return 1
+}
+# (la 55, B21) espejo_distinto DISPOSITIVO: 0 si el espejo del MFT ($MFTMirr) no es igual a los 4 primeros registros del MFT. Medido en QEMU:
+# 2 de cada 58 apagones dejan el NTFS SIN la marca pero con el espejo desigual (ntfs3 lo monta sin quejarse y nadie lo revisaria nunca; el
+# espejo es la copia para salvar el disco si esos registros se danan). Solo lee dos trozos de 4 KB (los datos del sector de arranque del NTFS:
+# bytes por sector en 11, sectores por cluster en 13, el cluster del MFT en 48, el del espejo en 56, el tamano del registro en 64), una vez
+# por disco y arranque, antes de montarlo; si no cuadra, revisa con ntfsck como tras un apagon.
+espejo_distinto() {
+	[ -x /bin/ntfsck ] && [ ! -e "/revisado.${1##*/}" ] || return 1
+	_bps=$(($(od -An -tu2 -j11 -N2 "$1" 2>/dev/null) + 0)); _spc=$(($(od -An -tu1 -j13 -N1 "$1" 2>/dev/null) + 0))
+	_mft=$(($(od -An -tu4 -j48 -N4 "$1" 2>/dev/null) + 0)); _mir=$(($(od -An -tu4 -j56 -N4 "$1" 2>/dev/null) + 0))
+	_crm=$(($(od -An -td1 -j64 -N1 "$1" 2>/dev/null) + 0))
+	case "$_bps" in 512|1024|2048|4096) ;; *) return 1 ;; esac
+	[ "$_spc" -gt 0 ] && [ "$_mft" -gt 0 ] && [ "$_mir" -gt 0 ] || return 1
+	_cl=$((_bps * _spc))
+	if [ "$_crm" -gt 0 ]; then _rs=$((_crm * _cl)); else _rs=$((1 << -_crm)); fi
+	[ "$_rs" -ge 512 ] && [ "$_rs" -le 65536 ] || return 1
+	dd if="$1" of=/espejo.a bs=$_rs skip=$((_mft * _cl / _rs)) count=4 2>/dev/null || return 1
+	dd if="$1" of=/espejo.b bs=$_rs skip=$((_mir * _cl / _rs)) count=4 2>/dev/null || return 1
+	cmp -s /espejo.a /espejo.b; _r=$?; rm -f /espejo.a /espejo.b
+	[ "$_r" = 1 ]
 }
 # ntfsck_paso OPCION DISPOSITIVO: corre ntfsck con el tope, guarda lo que dice en /ntfsck.txt (sin los renglones de avance, que llevan \r y
 # «completed») y escribe en la salida su codigo (o «tope» si se acabo el tiempo). Mientras, cada segundo, los segundos que van.
@@ -150,10 +174,11 @@ if [ -z "$encontrado" ]; then
 fi
 # (5-12-2026) con sync: anadir a sistema.txt agranda un archivo del NTFS y lo marca «sucio» hasta el siguiente sync (ntfs3)
 apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "/disco$OS/sistema.txt"; sync; }
-# (la 55, B21) lo que hizo ntfsck, en sistema.txt: solo si el disco quedo revisado (montado sin force); si no, al NTFS no se le escribe nada
-# (va dentro de datos.img: revision_bitacora, abajo)
+# (la 55, B21) lo que hizo ntfsck, en sistema.txt: solo si el disco esta montado sin force (revisado, o sin la marca); si no, al NTFS no se
+# le escribe nada (va dentro de datos.img: abajo)
+[ -n "$FORZADO" ] && NTFSCK_Q="NO quedo bien: no se escribe en el disco de la musica; se vuelve a revisar al prender otra vez"
 if [ -n "$NTFSCK" ] && [ -z "$FORZADO" ]; then
-	apunta "el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: $NTFSCK; quedo bien"
+	apunta "el disco de la musica $NTFSCK_POR y se reviso sin Windows XP: $NTFSCK; $NTFSCK_Q"
 	sed 's/^/    /' /ntfsck.txt >> "/disco$OS/sistema.txt"; sync
 fi
 pon_arranque() { printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$1" "$2" > "/disco$OS/arranque.cfg.nuevo" && mv -f "/disco$OS/arranque.cfg.nuevo" "/disco$OS/arranque.cfg"; }
@@ -416,8 +441,7 @@ if [ -f "/disco$OS/datos.img" ]; then
 	# solo con la vieja montada y sana (montar ya aplico su diario): se copia de ahi
 	# (la 55, B21) la revision de ntfsck, en la bitacora (rocola_actualizaciones.txt) y entera en rocola_ntfsck.txt (la ultima)
 	if [ -n "$NTFSCK" ] && grep -q " /raiz/rocola/datos " /proc/mounts; then
-		if [ -z "$FORZADO" ]; then _q="quedo bien"; else _q="NO quedo bien: no se escribe en el disco de la musica, falta que Windows XP lo revise"; fi
-		printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: $NTFSCK; $_q" >> /raiz/rocola/datos/rocola_actualizaciones.txt
+		printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "el disco de la musica $NTFSCK_POR y se reviso sin Windows XP: $NTFSCK; $NTFSCK_Q" >> /raiz/rocola/datos/rocola_actualizaciones.txt
 		cp -f /ntfsck.txt /raiz/rocola/datos/rocola_ntfsck.txt
 		sync
 	fi

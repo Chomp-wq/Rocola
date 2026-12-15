@@ -121,7 +121,8 @@ BR2_PACKAGE_HOST_E2FSPROGS=y
 # (initramfs/init; post-build.sh copia e2fsck y sus bibliotecas al initramfs). Sin esto la rocola arrancaba sin lo aprendido.
 BR2_PACKAGE_E2FSPROGS=y
 # (la 55, B21) REVISAR EL DISCO DE LA MUSICA SIN WINDOWS XP: ntfsck (ntfsprogs-plus, paquete propio en package/ntfsprogs-plus). post-build.sh lo
-# copia al initramfs; el init, con el NTFS marcado por un apagon, corre «ntfsck -n» y solo si sale 0 o 1 (o 4 solo por el espejo del MFT), «ntfsck -a» (initramfs/init: revisa)
+# copia al initramfs; el init, con el NTFS marcado por un apagon (o el espejo del MFT desigual), corre «ntfsck -n», «ntfsck -a» si sale 0, 1 o 4,
+# y otro «ntfsck -n» que tiene que salir 0 (initramfs/init: revisa). Sin Windows XP para nada (15-12-2026).
 BR2_PACKAGE_NTFSPROGS_PLUS=y
 # LA HORA DE MEXICO (3-11-2026): sin zona horaria la rocola contaba en UTC; el reloj de la placa queda en hora local, como lo deja
 # Windows XP (S02hora y rocola-actualiza lo leen y lo escriben asi). Mexico no cambia de horario desde 2022 (lo sabe tzdata).

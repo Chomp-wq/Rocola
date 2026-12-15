@@ -1,5 +1,5 @@
 #!/bin/bash
-# ciclo.sh NOMBRE BASE.img K [CORTE_REVISION] : B21 de punta a punta.
+# ciclo.sh NOMBRE BASE.img K [CORTE_REVISION] : B21 de punta a punta (env DANO=n: ademas un dano a proposito, ver dano.sh).
 #  1) corte de luz (kill -9) a los K s de escribir en el NTFS;  2) desde fuera, que dice «ntfsck -n» (sin tocar);
 #  3) arranque: el init revisa con ntfsck; con CORTE_REVISION=s se corta la luz OTRA VEZ a los s segundos de empezar «ntfsck -a» y se
 #     arranca otra vez;  4) como quedo: la marca, si monto con force, la musica comparada con la suma de cada archivo, y «ntfsck -n» desde fuera.
@@ -7,6 +7,8 @@ cd "$(dirname "$0")"
 NK=${NK:?}; N=$1; B=$2; K=$3; CR=$4
 cp --sparse=always $B $N.img; cp $B.uuid $N.img.uuid
 CORTA_EN="##PX## ESCRIBIENDO" CORTA_TRAS=$K ./corre.sh $N $N.img "px.fase=escribe" > /dev/null
+# DANO=n: ademas, n archivos de musica con su registro del MFT marcado «libre» (dano.sh), peor que un apagon
+[ -n "$DANO" ] && echo "   danados a proposito: $(./dano.sh $N.img $DANO $B | tr '\n' ';')"
 L=$(losetup -f --show -o 1048576 $N.img); $NK -n $L > $N.n.txt 2>&1; r=$?; losetup -d $L
 echo "== $N: corte a los $K s escribiendo; desde fuera ntfsck -n: $r: $(tr '\r' '\n' < $N.n.txt | grep 'Fix it' | sed 's/ Fix it? No//' | cut -c1-60 | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 if [ -n "$CR" ]; then

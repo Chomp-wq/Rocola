@@ -100,8 +100,8 @@ namespace Rocola
                 luz = UnicaLuz.Mal;
                 // (5-12-2026) con el espacio de Rocola OS la rocola sigue igual con el disco marcado (todo lo escribe dentro de su archivo,
                 // ya reservado): la marca solo detiene las actualizaciones del sistema, que crean archivos nuevos en el disco
-                if (espacio) return "Disco de la música: marcado por un apagón. La rocola sigue igual; solo espera para actualizarse. Para quitar la marca, prende una vez en Windows XP y no toques nada mientras lo revisa.";
-                return "Disco: necesita la revisión de Windows XP (un apagón lo dejó marcado). Prende una vez en Windows XP y no toques nada mientras lo revisa.";
+                if (espacio) return "Disco de la música: marcado por un apagón. La rocola sigue igual; solo espera para actualizarse. Para quitar la marca, apágala y préndela: al prender lo revisa sola; no la apagues mientras.";
+                return "Disco: marcado por un apagón. Apaga y prende la rocola: al prender lo revisa sola; no la apagues mientras lo revisa.";
             }
             luz = UnicaLuz.Bien;
             return espacio ? "Disco de la música: solo se lee. Rocola OS escribe en su espacio propio." : "Disco: sin avisos.";

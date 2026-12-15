@@ -1,0 +1,11 @@
+== tope: corte de luz en 16 GB y arranque con rocola.ntfsck_tope=1
+     | 2026-12-15 07:42  el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio tope en 2 s; NO quedo bien: no se escribe en el disco de la musica; se vuelve a revisar al prender otra vez
+   NTFS al montar (linea 6): dirty  ahora (linea 7): dirty
+   montaje: rw,noatime,uid=0,gid=0,force,iocharset=utf8
+== el arranque siguiente, con el tope de fabrica
+     | 2026-12-15 07:42  el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio tope en 2 s; NO quedo bien: no se escribe en el disco de la musica; se vuelve a revisar al prender otra vez
+     | 2026-12-15 07:43  el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 21 s; quedo bien
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   despues: ntfsck -n desde fuera 0
+   musica: 0 distintos de 40000

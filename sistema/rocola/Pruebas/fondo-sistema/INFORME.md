@@ -1,12 +1,12 @@
 # La 55, lo de fondo del sistema: B21, B22, B23 y B26 (rama claude/55-fondo-sistema)
 
-Rama `claude/55-fondo-sistema`, desde `30511ba5` de `claude/modest-carson-fa2v2n`. Un commit por punto (B21, B22, B23, B26) y uno con
-estas pruebas y este informe. **No se lanzó ningún flujo de GitHub Actions**: la compilación completa la pide el dueño. Todo se probó en
+Rama `claude/55-fondo-sistema`, desde `30511ba5` de `claude/modest-carson-fa2v2n`. Un commit por punto (B21, B22, B23, B26), uno con
+estas pruebas y este informe, y uno con B21 sin Windows XP para nada (lo pidió Diego el 15-12-2026). **No se lanzó ningún flujo de GitHub Actions**: la compilación completa la pide el dueño. Todo se probó en
 QEMU (sin KVM) con un núcleo 6.12.47 y un BusyBox 1.37.0 compilados aquí (ver «Cómo se probó»).
 
 | Punto | Qué | Probado en QEMU | Queda para el A4 |
 |---|---|---|---|
-| B21 | ntfsck en el initramfs: el disco de la música marcado por un apagón se revisa sin Windows XP | 17 cortes escribiendo (1, 4 y 16 GB) + 10 cortes a media revisión: 25 quedaron bien solos, la música intacta | el tiempo con cientos de GB |
+| B21 | ntfsck en el initramfs: el disco de la música que deja un apagón se revisa y se arregla solo, **sin Windows XP para nada** | con la regla final, 46 apagones (1, 4 y 16 GB; 4 a media revisión, 4 con daño a propósito, 1 con el tope) y 2 espejos desiguales sin la marca: todos quedaron bien solos menos uno de espejo sin la marca, que ahora también se revisa; la música intacta | el tiempo con cientos de GB |
 | B22 | el vigilante del chipset (sp5100_tco), alimentado por BusyBox | congelado: 3 de 3 reinicios solos a los ~60 s; apagado, reinicio y botón de la 53: 0 reinicios del vigilante | que la placa lo tenga encendido |
 | B23 | zram (apagada de fábrica), MGLRU, PSI; el vigilante de la memoria lee la presión | sin zram llega a 928 MB pedidos (4 de 4); con zram a 1440 MB (4 de 4), en 1 GB de RAM | encender zram y medir cortes del sonido |
 | B26 | fuera rocola-spotify | el defconfig ya no pide Rust | nada |
@@ -28,53 +28,62 @@ QEMU (sin KVM) con un núcleo 6.12.47 y un BusyBox 1.37.0 compilados aquí (ver 
 - `sistema/configs/rocola_a4_defconfig:123-125`: `BR2_PACKAGE_NTFSPROGS_PLUS=y`.
 - `sistema/board/rocola/post-build.sh:40-44`: copia `ntfsck` al initramfs (solo pide libc, que ya va). Sin él, el init sigue como hoy.
 - `sistema/board/rocola/initramfs/init`:
-  - `monta()` (línea 55): 1) monta normal; 2) si no puede, `revisa` y vuelve a montar normal; 3) si nada, `force` como hoy.
-  - `TOPE` (línea 68): el tope de cada paso de ntfsck, `rocola.ntfsck_tope=` en la línea del núcleo; de fábrica 600 s.
-  - `revisa()` (línea 70): solo si el NTFS está marcado (línea 6 de `/proc/fs/ntfs3/<disco>/volinfo` tras un montaje de solo lectura),
-    una vez por disco y por arranque. Aviso grande en amarillo: «Revisando el disco de la música… no apagues» (línea 81) y un contador de
-    segundos. Primero `ntfsck -n`; `ntfsck -a` solo si sale 0 o 1 (o el caso del espejo, abajo). Si sale 4, 8 o se acaba el tiempo, **no se
-    escribe nada**: monta con force y queda el aviso rojo del teléfono que ya existe.
-  - `ntfsck_paso()` (línea 107): corre ntfsck con `timeout` (BusyBox: 143 si se acaba el tiempo → «tope») y deja la salida.
-  - Línea 155: si quedó bien, el renglón en `sistema.txt` del disco con lo que dijo ntfsck.
-  - Líneas 416-422: la bitácora (`rocola_actualizaciones.txt`) y la salida entera en `/rocola/datos/rocola_ntfsck.txt` (la última).
-  - El renglón dice, por ejemplo: «el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4 (solo el
-    espejo del MFT), ntfsck -a salio 1 en 7 s; quedo bien», o «… NO quedo bien: no se escribe en el disco de la musica, falta que Windows
-    XP lo revise».
+  - `monta()` (línea 56): 0) si el espejo del MFT no cuadra, `revisa` aunque el disco no esté marcado; 1) monta normal; 2) si no puede
+    (marcado), `revisa` y vuelve a montar normal; 3) si nada, `force` como hoy (y en el siguiente arranque se vuelve a revisar).
+  - `TOPE` (línea 70): el tope de cada paso de ntfsck, `rocola.ntfsck_tope=` en la línea del núcleo; de fábrica 600 s.
+  - `revisa()` (línea 72): si el NTFS está marcado (línea 6 de `/proc/fs/ntfs3/<disco>/volinfo` tras un montaje de solo lectura) o el espejo
+    no cuadra; una vez por disco y por arranque. Aviso grande en amarillo: «Revisando el disco de la música… no apagues» (línea 84) y un
+    contador de segundos. Primero `ntfsck -n` (solo lee); si sale 0, 1 o 4, `ntfsck -a` arregla **todo** lo que encontró (línea 96; si no
+    sale 0 o 1, otra pasada) y otro `ntfsck -n` lo confirma: tiene que salir 0. Solo si ntfsck no lo puede ni leer (8), se acaba el tiempo o
+    tras arreglar aún queda algo: no se monta normal, `force` como hoy (al disco no se le escribe nada) y se vuelve a revisar al prender otra vez.
+  - `espejo_distinto()` (línea 114): lee del sector de arranque del NTFS dónde están el MFT y su espejo y compara los 4 registros (dos trozos
+    de 4 KB con `dd` y `cmp`), antes de montar, una vez por arranque. Es para el caso que vimos: **2 de 58 apagones dejaron el espejo
+    desigual pero el disco SIN la marca**; ntfs3 lo monta sin quejarse y nadie lo habría revisado nunca (ni XP: chkdsk solo corre con la marca).
+  - `ntfsck_paso()` (línea 131): corre ntfsck con `timeout` (BusyBox: 143 si se acaba el tiempo → «tope») y deja la salida.
+  - Línea 181: el renglón en `sistema.txt` del disco con lo que dijo ntfsck (solo si no se montó con force).
+  - Líneas 441-447: la bitácora (`rocola_actualizaciones.txt`) y la salida entera en `/rocola/datos/rocola_ntfsck.txt` (la última).
+  - El renglón dice, por ejemplo: «el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a
+    salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien», o «… NO quedo bien: no se escribe en el disco de la musica; se vuelve a
+    revisar al prender otra vez».
+- Los avisos de la rocola ya no mandan a Windows XP (`sistema/rocola/Xp/RocolaOs/`, no `Codigo/`): `RocolaOs.DatosContenida.cs:103-104`
+  (el estado del disco), `RocolaOs.ArchivosMusica.cs:521` (por qué no deja copiar música) y `RocolaOs.TelefonoIdeas.cs:170` (el aviso rojo
+  del teléfono) dicen ahora «apaga y prende la rocola: al prender lo revisa sola; no la apagues mientras». Su prueba
+  (`RocolaOs.DatosContenidaPrueba.cs:135,139`) mira esas palabras.
 
-### Una decisión que no es la regla al pie de la letra (pide tu visto bueno)
+### Sin Windows XP para nada (lo que pidió Diego el 15-12-2026)
 
-La regla era «primero `-n`, y solo si sale 0 o 1, `-a`». Medido en QEMU, **así nunca se arreglaría un apagón de verdad**: `ntfsck -n`
-cuenta como «sin arreglar» todo lo que arreglaría, y tras un corte con ntfs3 escribiendo sale **4 en todos los casos** (27 de 27 en la
-tanda, 10 de 10 en la muestra de antes). En 25 de esos 27, lo único que encuentra es **una sola cosa**: el espejo del MFT (`$MFTMirr`, una
-copia de los primeros registros del MFT) no es igual al MFT. Se arregla copiando el MFT al espejo; no toca carpetas ni archivos.
+La regla del encargo era «`-a` solo si `-n` sale 0 o 1». Medido en QEMU, así **nunca** se arreglaría un apagón: `ntfsck -n` cuenta como
+«sin arreglar» todo lo que arreglaría y tras un corte con ntfs3 escribiendo sale **4 casi siempre**. Primero se probó una excepción solo para
+el espejo del MFT, pero Diego pidió «ya no depender en lo absoluto de Windows XP». Ahora `-a` arregla todo lo que `-n` encontró y el `-n` del
+final es la prueba de que quedó bien. Lo único que queda «como hoy» es que ntfsck no pueda con el disco: entonces no se escribe y se
+vuelve a intentar en cada arranque. Windows XP sigue en el disco (ESC al prender) pero la rocola ya no lo pide para nada.
 
-Por eso, en `revisa()` (líneas 89-97): un 4 de `-n` **cuyo único hallazgo es el espejo del MFT** cuenta como 1 y pasa a `-a`. Cualquier otro
-hallazgo (índices de carpetas, archivos huérfanos), un 8 o el tope: no se toca, force y Windows XP, como pide la regla. Si prefieres la
-regla al pie de la letra, es quitar la línea 95 (el disco entonces casi siempre se queda esperando a XP, como hoy).
-
-### Las pruebas (tanda-b21.sh → resultados-b21.txt)
+### Las pruebas
 
 Discos NTFS hechos con mkntfs (disco.sh) con la carpeta de Rocola OS y música de mentira: 1 GB con 3 000 archivos, 4 GB con 12 000 y
 16 GB con 40 000. Cada ciclo (ciclo.sh): arranca escribiendo sin parar en el NTFS (archivos nuevos, renglones, renombres, borrados) →
 **corte de luz** (`kill -9` de QEMU) a los K s → desde fuera, qué dice `ntfsck -n` → arranca con el init del repositorio → cómo quedó (la
 marca, si montó con force, la bitácora, `ntfsck -n` desde fuera y la suma md5 de cada archivo de música).
 
-**Cortes a media escritura: 17** (1 GB: K = 2, 3, 4, 5, 6, 8, 10, 12 s; 4 GB: 2, 4, 6, 8, 10; 16 GB: 3, 6, 9, 12).
-- 15: solo el espejo → `-n` 4, `-a` 1 → montó **sin force**; después `-n` 0 y **0 archivos de música distintos**.
-- 1 (1 GB, K=6): además del espejo, una entrada de carpeta y un huérfano → **no se tocó**, montó con force, aviso rojo, «NO quedo bien…
-  falta que Windows XP lo revise» en la bitácora. Lo que debe pasar.
-- 1 (4 GB, K=6): el corte dejó el NTFS **sin la marca** pero con el espejo desigual. El init no revisa (no está marcado) y monta normal,
-  igual que hoy. El espejo queda desigual hasta la siguiente revisión (de ntfsck tras otro apagón, o el chkdsk de XP). ntfs3 no lo mira.
-- (En esos dos casos el «música: N distintos» de resultados-b21.txt no es real: ntfs-3g, con el que se compara desde fuera, no monta un
-  NTFS con el espejo desigual. ciclo.sh ya lo dice así.)
+**Con la regla final** (tanda-b21-todo.sh → resultados-b21-todo.txt, tanda-b21-dano.sh → resultados-b21-dano.txt, resultados-b21-tope.txt):
+- **41 apagones** (33 en 1 GB, K de 2 a 12 s tres veces; 4 en 4 GB; 4 en 16 GB con un segundo corte a media revisión). Desde fuera, `-n`
+  daba: 32 solo el espejo, **6 además entradas de carpetas y archivos sueltos** (lo que antes se quedaba esperando a XP; uno de ellos
+  cortado otra vez a media revisión) y 3 nada. Resultado: **40 quedaron bien solos**, montados sin force, `-n` 0 después y **0 archivos de música distintos**. El que
+  quedó con el espejo desigual y sin la marca (t1g-7-2) era el caso que no se revisaba: por él se agregó `espejo_distinto` (abajo).
+- Los 4 cortes **a media revisión** (16 GB, a los 1, 2, 3 y 4 s de empezar `-a`) cayeron todos a media revisión; en 3 el arranque
+  siguiente terminó la revisión («-n 0, -a 0, -n 0 en 10-11 s») y el otro ya estaba limpio; la música quedó igual.
+- **Daño a propósito peor que un apagón** (dano.sh: tras el corte, 5 o 20 archivos de música con su registro del MFT marcado «libre»,
+  como si el apagón cayera a media escritura del MFT; 3 veces en 1 GB con 5 y una en 4 GB con 20): `-n` veía las entradas de carpeta rotas
+  y el mapa del MFT desigual; `-a` recuperó los registros («5 record(s) were restored from the MFT bitmap») y **0 archivos distintos**.
+- **El espejo desigual sin la marca** (espejo.sh, 2 veces): el arranque lo vio, revisó («tenia el espejo del MFT desigual (un apagon, sin la
+  marca) … ntfsck -n salio 0 … quedo bien») y después `-n` 0. **Un disco sano**: 0 revisiones (no cuesta nada en un arranque normal).
+- **El tope**: 16 GB con un apagón y `rocola.ntfsck_tope=1`: «ntfsck -n salio tope … NO quedo bien», montó con force sin escribirle; el
+  arranque siguiente, con el tope de fábrica, lo arregló en 21 s y la música quedó igual (40 000 de 40 000).
 
-**Cortes a media revisión: 10 intentos** (16 GB: 8; 4 GB: 2), un segundo corte de luz 1 a 5 s después de que empieza `ntfsck -a`.
-- 6 cayeron a media revisión. En los 6, desde fuera `-n` ya daba 0 (el espejo se arregla primero). Al arrancar otra vez: 3 veces el NTFS
-  seguía marcado → `-n` 0, `-a` 0 (quita la marca) en 8 s → bien; 3 veces ya estaba limpio → arranque normal.
-- 4 acabaron antes del segundo corte.
-- En los 10: después `-n` 0 y **0 archivos de música distintos**.
+**Con la primera regla** (solo el espejo; tanda-b21.sh → resultados-b21.txt): 17 apagones y 10 cortes a media revisión; 25 quedaron bien
+y el único con algo más que el espejo (e1g-6) se quedó esperando a XP. Con la regla final ese caso se arregla solo (los 6 de arriba).
 
-Tiempo de la revisión entera (los dos pasos) en QEMU: 1 GB, 1-2 s; 4 GB, 4 s; 16 GB con 40 000 archivos, 6-8 s. Depende sobre todo de
+Tiempo de la revisión entera en QEMU: 1 GB, 3 s; 4 GB, 4-7 s; 16 GB con 40 000 archivos, 10-21 s (son tres pasos). Depende sobre todo de
 cuántos archivos (registros del MFT), no del tamaño.
 
 ### Lo que pide la compilación completa
@@ -95,10 +104,10 @@ cuántos archivos (registros del MFT), no del tamaño.
   (`-T 60 -t 10`: el chipset reinicia si pasan 60 s sin alimentarlo; se alimenta cada 10 s), con `nice -20` y `oom_score_adj -1000`. Así
   cubre también la revisión de ntfsck (B21) y el agrandado de datos.img, que pueden tardar minutos. `-F` en el fondo para saber su número:
   el BusyBox de Buildroot no deja archivo .pid.
-- `init:425-438`: en la bitácora, un renglón cuando cambia («el vigilante (watchdog) esta puesto: …» / «esta placa no tiene vigilante …:
+- `init:452-462`: en la bitácora, un renglón cuando cambia («el vigilante (watchdog) esta puesto: …» / «esta placa no tiene vigilante …:
   sigue sin el»; se guarda en `/rocola/datos/.vigilante`) y uno cuando el arranque anterior acabó en un reinicio suyo («la rocola se habia
   quedado congelada: el vigilante (watchdog) la reinicio sola»: `bootstatus` con el bit 32).
-- `init:465-470`: antes de `switch_root` se para (con SIGTERM escribe la «V» y lo desarma) y se espera a que suelte el aparato.
+- `init:490-494`: antes de `switch_root` se para (con SIGTERM escribe la «V» y lo desarma) y se espera a que suelte el aparato.
 - `sistema/board/rocola/rootfs_overlay/etc/init.d/S01vigilante` (nuevo): lo vuelve a armar en el sistema (`start`, línea 14, tres intentos)
   y lo desarma al apagar (`stop`, línea 28). rcK va al revés, así que es lo **último** que se para. Si el apagado se atora, el núcleo lo
   para solo en `reboot`/`poweroff` (sp5100_tco e i6300esb lo piden), así que el cierre de la 53 (`poweroff -f` a los 30 s) sigue igual.
@@ -205,11 +214,16 @@ Nada se bajó de buildroot.org ni de kernel.org (no abren desde aquí): Buildroo
 - `armar.sh`: el initramfs de prueba con el **init del repositorio tal cual** + BusyBox + ntfsck + e2fsck, y un sistema de prueba (BusyBox
   init, rcS/rcK de Buildroot, `S01vigilante` y `usr/bin/rocola` del repositorio, el guion del botón de la 53, `sistema-prueba.sh` como
   S98 y `memoria`). `disco.sh` hace el disco NTFS con mkntfs. `corre.sh` arranca QEMU y corta la luz. `sistema-prueba.sh` hace cada
-  prueba (`px.fase=escribe|ve|vigila|memoria`). Las tandas: `tanda-b21.sh`, `tanda-b22.sh`, `tanda-b23.sh`.
+  prueba (`px.fase=escribe|ve|vigila|memoria`). Las tandas: `tanda-b21.sh` (la primera regla), `tanda-b21-todo.sh` y
+  `tanda-b21-dano.sh` (la regla final, con `dano.sh` y `espejo.sh`), `tanda-b22.sh`, `tanda-b23.sh`. Los avisos de la rocola: `dotnet build`
+  de `sistema/rocola/Xp` y `--prueba-datos-contenida` (36/0, tres veces) y `--prueba-telefono` (54/0); `--prueba-unica` da 711/1, el mismo
+  mal que el programa de justo antes en esta máquina («La pared y el disco: todo cabe sin desplazar»).
 - Los discos (de hasta 16 GB) y las salidas de QEMU no se suben (`.gitignore`).
 
 ## Lo que no se hizo, y por qué
 - **No se compiló el sistema completo** ni se lanzó ningún flujo: lo pide el dueño.
+- **Windows XP no se quitó del disco** (ESC al prender sigue ahí, y Ctrl+F3 «Volver a Windows XP»): ya no hace falta para nada, pero
+  quitarlo es otra decisión.
 - **ntfsprogs-plus no se compiló dentro de Buildroot** (pide la cadena de herramientas entera); sí la descarga y el hash con Buildroot, y la
   compilación igual fuera.
 - **RocolaOs.Memoria*.cs no se tocó** (ver B23).
@@ -228,7 +242,7 @@ Nada se bajó de buildroot.org ni de kernel.org (no abren desde aquí): Buildroo
 1. **El vigilante**: que salga `sp5100_tco` en el arranque y el renglón «el vigilante (watchdog) esta puesto: SP5100 TCO timer». Si dice
    «esta placa no tiene vigilante», puede estar apagado en el BIOS. Una prueba segura: `kill -STOP` al `watchdog` (en `/run/vigilante.pid`)
    y ver que se reinicia sola al minuto, y que el siguiente arranque lo apunta.
-2. **ntfsck con el disco de verdad** (cientos de GB): cuánto tarda la revisión (en QEMU, 8 s con 40 000 archivos). Si pasa de 10 min, el
+2. **ntfsck con el disco de verdad** (cientos de GB): cuánto tarda la revisión (en QEMU, 10-21 s con 40 000 archivos). Si pasa de 10 min, el
    tope (`rocola.ntfsck_tope=`) lo deja como hoy.
 3. **zram**: encenderla (`zram=1`) y medir si con la memoria apretada hay cortes del sonido; antes, ver lo del vigilante y MemAvailable (B23).
 4. **La presión**: ver en la bitácora qué presión hay cuando la memoria se aprieta de verdad y afinar los números (aviso 10, alta 10/30,
