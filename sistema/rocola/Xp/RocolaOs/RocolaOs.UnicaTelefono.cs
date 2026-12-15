@@ -60,7 +60,7 @@ namespace Rocola
             {
                 Id = "telefono", Nombre = "Teléfono", Orden = 72, Color = unicaTelColor,
                 Subtitulo = "Enlaza tu teléfono para poner música desde la app de Spotify, subir el volumen y más.",
-                Pestanas = new[] { "Teléfonos", "La dirección" },
+                Pestanas = new[] { "Teléfonos", "La dirección", "Pedir música" },
                 ColorVivo = () => UnicaTelLuz() == 2 ? Color.FromArgb(255, 120, 120) : UnicaTelLuz() == 1 ? Color.FromArgb(255, 196, 96) : Color.FromArgb(120, 230, 165),
                 Tarjetas = (f, u, p) => f.UnicaTelTarjetas(u, p),
                 AlCerrar = f => RocolaOsTelefono.AnulaProvisional(),   // (T12b: el QR no sigue vigente con la ventana cerrada: nadie lo esta viendo)
@@ -94,6 +94,14 @@ namespace Rocola
             if (!UnicaTelFunciona)
                 return new[] { UnicaTarjeta.Nueva("EL TELÉFONO", unicaTelColor, -1, UnicaFilas.Texto(() => RocolaOs.Activo ? "La función del teléfono está apagada (telefono=0 en rocola_os.txt)." : "El teléfono necesita Rocola OS encendido.", () => UnicaLuz.Aviso)) };
             if (pestana == 1) return UnicaTelTarjetasDireccion(u);
+            if (pestana == 2)
+                return new[]
+                {
+                // (la 55, TF) F12: pedir la musica desde el telefono (apagado de fabrica hasta que el dueno apruebe las capturas)
+                    UnicaTarjeta.Nueva("PEDIR MÚSICA DESDE EL TELÉFONO", unicaTelColor, 0,
+                        UnicaB.Os("Pedir música desde el teléfono", "Buscar, poner (se crea un crédito y se gasta al instante), mover, saltar, regresar y quitar canciones de la fila. Vale al momento.", RocolaOsTelefonoPedir.Clave, nuevo: true),
+                        UnicaFilas.Texto(() => "Lo que se quita de la fila o se salta antes de su mitad vuelve a la rocola como crédito si lo pidió un cliente; lo que puso el teléfono no devuelve nada. Hasta " + RocolaOsTelefonoPedir.PorMinuto + " canciones por minuto por teléfono."))
+                };
             // la primera vez que se abre la seccion en esta sesion ya hay un QR esperando (con menos de 5 telefonos y con red)
             if (!RocolaOsTelefono.HuboQr && RocolaOsTelefono.Cuantos < RocolaOsTelefono.Maximo && RocolaOsTelefono.Direccion != null) { string m; RocolaOsTelefono.NuevaProvisional(out m); }
             Func<string> urlQr = () => { string pv = RocolaOsTelefono.ProvisionalPlana; return pv == null ? null : RocolaOsTelefono.UrlDeEnlace(pv); };

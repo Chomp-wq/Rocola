@@ -75,6 +75,7 @@ namespace Rocola
             string texto = (n != null ? "Ahora suena una canción" : "No suena nada") + (queue.Count > 0 ? " y hay " + queue.Count.ToString(CultureInfo.InvariantCulture) + " en la fila" : "")
                 + ". Se conservan los créditos (" + credits.ToString(CultureInfo.InvariantCulture) + "), la fila y lo que suena.";
             b.Append("\"reabrir\":{\"posible\":").Append(TelB(noPuede == null)).Append(",\"motivo\":").Append(RocolaOsTelefonoServidor.Q(noPuede ?? "")).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(texto)).Append("},");
+            if (RocolaOsTelefonoPedir.Activa) b.Append(RocolaOsTfEstado()).Append(',');   // (la 55, TF) pedir desde el telefono: la fila con sus controles (solo con telefono_pedir=1; apagada, el estado sale igual que antes)
             b.Append(TelMonJson()).Append(',');   // (la 55) la prueba del monitor que esta en marcha, para que el telefono la conteste donde este
             RocolaOsIdeasEstado(b);   // (la 55, TB) "ideas":{...},: avisos, la fila, el diario, los perfiles, subir, la pantalla y el recorrido
             RocolaOsTelefonoMas.Estado(b);
@@ -107,6 +108,7 @@ namespace Rocola
             string v;
             // (la 55) los ajustes de Ctrl+F3 en el telefono (RocolaOs.TelefonoAjustes.cs) y las ideas nuevas de TB
             if (orden == "api/ajustes" || orden.StartsWith("api/ajustes/", StringComparison.Ordinal)) return RocolaOsTelefonoAjustesOrden(nombre, orden, q, out codigo, out mal, out despues);
+            if (orden.StartsWith("api/pedir/", StringComparison.Ordinal)) return RocolaOsTfOrden(nombre, orden, q, out codigo, out mal);   // (la 55, TF) F12: buscar, poner, mover, saltar, regresar, quitar y deshacer
             switch (orden)
             {
                 case "api/spotify":

@@ -1517,7 +1517,9 @@ namespace Rocola
                     + (p.DevueltaPorMitad ? ": NO LLEGO A LA MITAD (iba en el s " + Seg(p.EnCancionMs) + " de " + Seg(Volatile.Read(ref p.DuracionMs)) + ")" : "") + ": se devuelve el credito");
                 // (2-12-2026, N5) si el encargo no se pudo hacer (la rocola ya sin ventana: un cierre, un reinicio por SIGUSR1) el credito NO se pierde en
                 // silencio: queda pendiente y lo devuelven el latido de la pantalla o el cierre (RocolaOsSpotifyDevuelvePendientes), una sola vez
-                if (!RocolaOs.Encarga("spotify-devuelve", delegate { Form1 r = RocolaOs.LaRocola; if (r != null) r.RocolaOsSpotifyDevuelve(); }))
+                if (RocolaOsTelefonoPedir.TomaPuestaDelTelefono(p.Uri))   // (la 55, TF) la puso un telefono: su credito se creo y se gasto para esa cancion; devolverlo seria regalarlo
+                    Apunta("el credito de " + p.Uri + " NO se devuelve: la puso un telefono (se creo y se gasto al instante, no hay credito de ningun cliente que devolver)");
+                else if (!RocolaOs.Encarga("spotify-devuelve", delegate { Form1 r = RocolaOs.LaRocola; if (r != null) r.RocolaOsSpotifyDevuelve(); }))
                 {
                     int pend = Interlocked.Increment(ref devolucionesPendientes);
                     Apunta("el credito de " + p.Uri + " no se pudo devolver al momento (la rocola no esta lista): queda pendiente (" + pend.ToString(CultureInfo.InvariantCulture) + "); lo devuelve el latido o el cierre");
@@ -1525,6 +1527,7 @@ namespace Rocola
             }
             else
             {
+                RocolaOsTelefonoPedir.TomaPuestaDelTelefono(p.Uri);   // (la 55, TF) acabo bien: la que puso un telefono ya no espera nada
                 if (p.SegundosSonados > 0 && !p.DeLaCasa) Interlocked.Increment(ref Sonadas);
                 // (2-12-2026, el diario) entera = acabo bien; si no, «otra» (saltada, cierre, un corte ya pasada la mitad). Una retomada no mide el arranque
                 if (!p.Sustituida && !sinFuente && !p.DeLaCasa) RocolaOsSpotifyDiario.Remata(false, p.FinMotivo, p.FinMotivo == RocolaOsSpotifyPeticion.Termino, p.DesdeMs == 0 ? p.SilencioAntesMs : -1, p.DesdeMs == 0 ? p.SuenaTrasMs : -1);
