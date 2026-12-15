@@ -63,6 +63,7 @@ namespace Rocola
             string[] antesV = new string[claves.Length];
             for (int i = 0; i < claves.Length; i++) antesV[i] = RocolaOs.Ajuste(claves[i]);
             int nv0 = nieblasNiv, rv0 = relevoNiv, fg0 = fugacesNiv; float ed0 = estrellasDens, am0 = auroraAmount; bool eg0 = estrellaEspejo;
+            bool[] ah0 = new bool[NombreAhorro.Length]; for (int i = 0; i < ah0.Length; i++) ah0[i] = LeeAhorro(i);
             try
             {
                 for (int i = 0; i < claves.Length; i++) RocolaOs.PonAjuste(claves[i], "1");
@@ -84,12 +85,31 @@ namespace Rocola
                 UnicaCalidadPon(3); RocolaOs.PonAjuste("vidrio_lista", "1"); UnicaCalidadPon(1);
                 si("calidad: lo que el dueno encendio a mano en «Ligera» sigue encendido al salir de ella, y los demas vuelven", RocolaOs.AjusteSiNo("vidrio_lista") && todos(true));
                 // a mano: un efecto que no es el de ningun preset
+                // (la 55, EXT3) «LA ALTA MAS LIGERA»: en «Alta» los dos ahorros se ponen sin dejar de ser «Alta»; volver a elegir «Alta» los conserva; venir de otra calidad, no
+                UnicaCalidadPon(0);
+                si("calidad: «Alta» pura: grano y fondo apagados", !granoVineta && !fondoCapa && !cieloMedia && UnicaCalidadTextoAhora() == esperado[0]);
+                si("calidad: «Alta» deja los dos interruptores en su sitio (sin motivo para el gris)", UnicaAltaLigeraMotivo() == null);
+                PonAhorro(1, true);
+                si("calidad: «Alta» con el grano en una pasada sigue diciendo «Alta»", UnicaCalidadTextoAhora() == esperado[0]);
+                PonAhorro(0, true); PonAhorro(2, true);
+                si("calidad: «Alta» con grano y fondo en una capa sigue diciendo «Alta»", UnicaCalidadTextoAhora() == esperado[0]);
+                UnicaCalidadPon(0);
+                si("calidad: volver a elegir «Alta» conserva lo que el dueno puso (grano y fondo)", granoVineta && fondoCapa && cieloMedia && UnicaCalidadTextoAhora() == esperado[0]);
+                UnicaCalidadPon(1);
+                si("calidad: «Media» los lleva puestos y los dos interruptores siguen disponibles", granoVineta && fondoCapa && UnicaAltaLigeraMotivo() == null);
+                UnicaCalidadPon(0);
+                si("calidad: de «Media» a «Alta» los ahorros salen (lo de siempre del preset)", !granoVineta && !fondoCapa && !cieloMedia);
+                UnicaCalidadPon(2);
+                si("calidad: con «Baja» los dos interruptores van en gris diciendo por que", UnicaAltaLigeraMotivo() != null && granoVineta && fondoCapa);
+                UnicaCalidadPon(3);
+                si("calidad: con «Ligera» los dos interruptores van en gris diciendo por que", UnicaAltaLigeraMotivo() != null && UnicaCalidadTextoAhora() == esperado[3]);
                 UnicaCalidadPon(0);
                 nieblasNiv = nieblasNiv == NivMedio ? NivBajo : NivMedio;
                 si("calidad: con un ajuste que no es de ningun preset dice «a mano»", UnicaCalidadTextoAhora() == "Ahora: a mano (no coincide con ninguna)");
             }
             finally
             {
+                for (int i = 0; i < ah0.Length; i++) PonAhorro(i, ah0[i]);
                 nieblasNiv = nv0; relevoNiv = rv0; fugacesNiv = fg0; estrellasDens = ed0; auroraAmount = am0; estrellaEspejo = eg0;
                 for (int i = 0; i < claves.Length; i++) RocolaOs.PonAjuste(claves[i], antesV[i] ?? "");
             }
