@@ -135,6 +135,29 @@ gc_claves() {
 	[ -n "$GC_ENV" ] && [ -n "$PRIMERA" ] && apunta_fondo "[gc] la limpieza de memoria con ajustes de rocola_os.txt:$GC_ENV"
 	return 0
 }
+# (la 55, B23) LA MEMORIA DE RESERVA COMPRIMIDA (zram): un disco en la memoria, comprimido con lz4 (gasta poco procesador), que el nucleo usa
+# como swap cuando la memoria se aprieta (lo que hoy no hay: el A4 va sin swap). De fabrica APAGADA: la clave `zram=1` de rocola_os.txt la
+# enciende (`zram_mb=N`, de 64 a 4096, el tamano: de fabrica 1024), una vez por encendido, antes de abrir la rocola por primera vez. Se mide
+# en el A4 antes de encenderla de fabrica: si la memoria se aprieta, comprimir y descomprimir paginas puede traer cortes del sonido. Apagarla
+# otra vez: zram=0 y reiniciar. La bitacora dice como quedo. (ROCOLA_SYS_ZRAM: la carpeta de zram0, para probarlo con un /sys fingido)
+ZRAM_SYS=${ROCOLA_SYS_ZRAM:-/sys/block/zram0}
+zram_pon() {
+	clave_os zram 0
+	case $CLAVE in 1|si|true) ;; *) return 0 ;; esac
+	clave_os zram_mb 1024; _zm=$CLAVE
+	case $_zm in ''|*[!0-9]*) _zm=1024 ;; esac
+	[ "$_zm" -ge 64 ] && [ "$_zm" -le 4096 ] || _zm=1024
+	[ -d "$ZRAM_SYS" ] || { apunta_fondo "[zram] zram=1 pero el nucleo no trae zram: sin memoria de reserva comprimida"; return 0; }
+	{ while read -r _zd _; do [ "$_zd" = /dev/zram0 ] && return 0; done < /proc/swaps; } 2>/dev/null   # (ya puesta en este encendido)
+	{ echo lz4 > "$ZRAM_SYS/comp_algorithm"; echo "${_zm}M" > "$ZRAM_SYS/disksize"; } 2>/dev/null
+	if mkswap /dev/zram0 >/dev/null 2>&1 && swapon /dev/zram0 2>/dev/null; then
+		lee1 "$ZRAM_SYS/comp_algorithm"; _za=${_l1#*[}; _za=${_za%%]*}
+		apunta_fondo "[zram] memoria de reserva comprimida puesta: $_zm MB con ${_za:-?} (rocola_os.txt zram=1; de fabrica 0: se mide en el A4)"
+	else
+		apunta_fondo "[zram] zram=1 pero no se pudo poner (mkswap o swapon fallaron): sin memoria de reserva comprimida"
+	fi
+	return 0
+}
 # (la 55, SF5) EL ARRANQUE, UN RENGLON POR ENCENDIDO: de /run/rocola-arranque.txt (las marcas del nucleo al lanzador y de S99rocola) lo que tardo cada paso,
 # en una linea de la bitacora para leerla en el bar sin sacar el archivo. Las marcas del programa (que tarda cada paso de OnShown) ya salen aparte
 # («arranque: ms de cada paso», RocolaOs.ArranqueMedida.cs). Solo lee; de fondo.
@@ -439,7 +462,8 @@ FONDO="$FONDO $!"
 # vencido y la maquina se queda «pensando» horas. La bitacora del bar del 5-12-2026: con 85-95 MB libres, la pantalla parada de 2,7 a 4,4 s
 # cada pocos segundos SIN limpieza de memoria (gc 0/0/0); con 169 MB, paradas de 1 s; por debajo de ~200 MB la maquina ya se arrastra. El
 # nucleo de la rocola no trae lo que en otros Linux corta antes (PSI, memcg, MGLRU) ni SysRq ni un watchdog: cambiarlo pide la compilacion
-# COMPLETA (propuesto en /root/rocola-trabajo/v53/INFORME-R.md).
+# COMPLETA (propuesto en /root/rocola-trabajo/v53/INFORME-R.md). (La 55, B22 y B23: el nucleo ya trae PSI, MGLRU, zram y el vigilante del
+# chipset; memcg y SysRq siguen fuera. Ver «la presion de la memoria», abajo.)
 # ESTE VIGILANTE es un bucle de BusyBox ash de fondo, siempre en memoria, que en lo normal NO lanza procesos (lee /proc con read; un sleep cada
 # 5 s) y al que el nucleo no corta (oom_score_adj -1000, heredado del lanzador). Cada 5 s mira:
 #  1. LA MEMORIA: MemAvailable (lo que Linux aun puede dar sin quitarselo a nadie) y lo que ocupa rocola-xp (VmRSS). Por niveles (cada uno
@@ -467,12 +491,24 @@ FONDO="$FONDO $!"
 # de niveles por hora, y cada reapertura o corte con la hora, la memoria y el motivo) y en /run/rocola-vigilante.txt (lo guardan la memoria
 # USB de Ctrl+F3 -> Equipo y el telefono). Las variables ROCOLA_MEMINFO, ROCOLA_VIGILA_CADA, ROCOLA_MEM_*, ROCOLA_CUELGUE*, ROCOLA_REABRE_*,
 # ROCOLA_CRITICA_TOPE y ROCOLA_OTRO_TRAS solo las cambian las pruebas (sistema/rocola/Pruebas/Lanzador, casos «memoria» y «cuelgue»).
+# (la 55, B23) LA PRESION DE LA MEMORIA (PSI, /proc/pressure/memory, si el nucleo la trae): que parte de los ultimos 10 s algun programa
+# («some») o todos a la vez («full») estuvieron parados esperando memoria (el nucleo buscando que tirar o volviendo a leer del disco lo que
+# tiro). Es lo que de verdad dice «la maquina se arrastra», antes que MemAvailable. Con PSI, el nivel es el MAYOR de los dos: el de la memoria
+# libre (lo de siempre, que no cambia) y el de la presion; la presion solo cuenta con menos de VG_AVISO MB libres (con memoria de sobra no
+# sube nada) y al bajar se le quitan 5 puntos (como los 64 MB de margen). De la presion (avg10, en %):
+#       aviso    some 10 o mas          alta     full 10 o mas, o some 30 o mas
+#       critica  full 20 o mas          borde    full 40 o mas
+# (Numeros de partida: se afinan con lo que diga el A4; la presion de cada cambio de nivel va en la bitacora.) Sin PSI, como siempre.
+# ROCOLA_PSI (el archivo) y ROCOLA_PSI_* solo las cambian las pruebas.
 MEMINFO=${ROCOLA_MEMINFO:-/proc/meminfo}
 VG_CADA=${ROCOLA_VIGILA_CADA:-5}
 VG_AVISO=${ROCOLA_MEM_AVISO:-800}; VG_ALTA=${ROCOLA_MEM_ALTA:-500}; VG_CRITICA=${ROCOLA_MEM_CRITICA:-300}; VG_BORDE=${ROCOLA_MEM_BORDE:-200}
 VG_CUELGUE=${ROCOLA_CUELGUE:-90}; VG_CUELGUE_ARRANQUE=${ROCOLA_CUELGUE_ARRANQUE:-240}
 VG_ENTRE=${ROCOLA_REABRE_ENTRE:-600}; VG_ENTRE_BORDE=${ROCOLA_REABRE_BORDE_ENTRE:-120}; VG_CRITICA_TOPE=${ROCOLA_CRITICA_TOPE:-600}
 VG_OTRO_TRAS=${ROCOLA_OTRO_TRAS:-30}; VG_OTRO_MIN=${ROCOLA_OTRO_MIN:-32}
+PSIF=${ROCOLA_PSI:-/proc/pressure/memory}
+VG_PSI_AVISO=${ROCOLA_PSI_AVISO:-10}; VG_PSI_ALTA=${ROCOLA_PSI_ALTA:-10}; VG_PSI_ALTA_SOME=${ROCOLA_PSI_ALTA_SOME:-30}
+VG_PSI_CRITICA=${ROCOLA_PSI_CRITICA:-20}; VG_PSI_BORDE=${ROCOLA_PSI_BORDE:-40}
 LANZA=$$   # (el PID de este lanzador: su vigilante no lo corta nunca)
 XPPID=$RUN/rocola-xp.pid             # «PID INICIO» del rocola-xp que abrio el lanzador (lo escribe la apertura, abajo; se borra al cerrarse)
 LATIDO=$RUN/rocola-latido            # «PID N» (lo escribe rocola-xp; el lanzador lo deja con «0» antes de abrirla)
@@ -493,22 +529,35 @@ vg_xp() {
 	[ -n "$_p" ] && vg_vive "$_p" "$_t" || return 1
 	XP=$_p; XT=$_t; XST=$VST
 }
-# el nivel (NV: 0 normal, 1 aviso, 2 alta, 3 critica, 4 borde) de $1 kB libres con rocola-xp en $2 kB
+# el nivel (NV: 0 normal, 1 aviso, 2 alta, 3 critica, 4 borde) de $1 kB libres con rocola-xp en $2 kB (y la presion PS/PF, menos $3 puntos)
 vg_nivel() {
 	if [ "$1" -lt $((VG_BORDE * 1024)) ]; then NV=4
 	elif [ "$1" -lt $((VG_CRITICA * 1024)) ]; then NV=3
 	elif [ "$1" -lt $((VG_ALTA * 1024)) ] || [ "$2" -ge "$XP_ALTA" ]; then NV=2
 	elif [ "$1" -lt $((VG_AVISO * 1024)) ] || [ "$2" -ge "$XP_AVISO" ]; then NV=1
 	else NV=0; fi
+	# (la 55, B23) la presion de la memoria: puede subir el nivel, nunca bajarlo; solo con menos de VG_AVISO MB libres
+	if [ -n "$PF" ] && [ "$1" -lt $((VG_AVISO * 1024)) ]; then
+		_pf=$((PF - ${3:-0})); _ps=$((PS - ${3:-0}))
+		if [ "$_pf" -ge "$VG_PSI_BORDE" ]; then _np=4
+		elif [ "$_pf" -ge "$VG_PSI_CRITICA" ]; then _np=3
+		elif [ "$_pf" -ge "$VG_PSI_ALTA" ] || [ "$_ps" -ge "$VG_PSI_ALTA_SOME" ]; then _np=2
+		elif [ "$_ps" -ge "$VG_PSI_AVISO" ]; then _np=1
+		else _np=0; fi
+		[ "$_np" -gt "$NV" ] && NV=$_np
+	fi
+	return 0
 }
 vg_nombre() { case $1 in 0) NOMBRE=normal ;; 1) NOMBRE=aviso ;; 2) NOMBRE=alta ;; 3) NOMBRE=critica ;; *) NOMBRE=borde ;; esac; }
-vg_mem() { MEMTXT="$((MA / 1024)) MB libres de $((MT / 1024)) MB, rocola-xp $((RSS / 1024)) MB"; ANONTXT=", de ellos $((${RSSANON:-0} / 1024)) MB anonima"; }   # (53, K12: lo anonimo es lo que de verdad crece)
+vg_mem() { MEMTXT="$((MA / 1024)) MB libres de $((MT / 1024)) MB, rocola-xp $((RSS / 1024)) MB"; ANONTXT=", de ellos $((${RSSANON:-0} / 1024)) MB anonima"   # (53, K12: lo anonimo es lo que de verdad crece)
+	PSITXT=; [ -n "$PF" ] && PSITXT="; presion de la memoria (10 s): $PS % alguno, $PF % todos"; }   # (la 55, B23)
 vg_estado() {
 	vg_nombre "$DICHO"
 	{ printf 'formato=1\nsegundos_encendido=%s\nmemoria_libre_mb=%s\nmemoria_total_mb=%s\nrocola_xp_mb=%s\nnivel=%s\n' \
 		"$AHORA" "$((${MA:-0} / 1024))" "$((MT / 1024))" "$((RSS / 1024))" "$NOMBRE"
 	  if [ -n "$ARMADO" ]; then printf 'latido_hace_s=%s\n' "$((AHORA - T_LAT))"; else printf 'latido_hace_s=\n'; fi
 	  printf 'reaperturas_por_memoria=%s\ncortes_por_cuelgue=%s\notros_cortados=%s\nultima=%s\n' "$REAB" "$CORTES" "$OTROS" "$ULTIMA"
+	  printf 'presion_memoria_some=%s\npresion_memoria_full=%s\n' "$PS" "$PF"   # (la 55, B23: avg10 en %, vacio sin PSI)
 	} 2>/dev/null > "$VG_ESTADO"   # (53, K4: el 2>/dev/null ANTES del >: si /run no deja escribir, ash dice el error en tty1 cada 5 s)
 }
 vg_hecho() { ULTIMA="$(date '+%Y-%m-%d %H:%M') $1"; vg_estado; }
@@ -618,6 +667,7 @@ vigila() {
 	XP_PLAN=$(( ${ROCOLA_MEM_XP_PLAN:-$((MT * 25 / 102400))} * 1024 )); XP_BORDE=$(( ${ROCOLA_MEM_XP_BORDE:-$((MT * 16 / 102400))} * 1024 ))
 	DICHO=0; N1=0; BAJA=0; LINEAS=0; T_LINEAS=0; PID_VISTO=; T_PID=0; LAT=; T_LAT=0; ARMADO=; SIN_LATIDO=0; ARR_OFF=; XT=
 	REAB=0; CORTES=0; OTROS=0; T_REAB=-100000; T_CRIT=; T_BORDE=; T_OTRO=-100000; OTRO_H=0; OTRO_HT=-100000; ULTIMA=; MA=; RSS=0
+	PS=; PF=; PSITXT=; PSI=; [ -r "$PSIF" ] && PSI=1   # (la 55, B23: hay PSI)
 	vg_ahora; T_PREV=$AHORA; vg_estado
 	# (53, K3) QUE EL VIGILANTE NO MUERA EN SILENCIO: `while sleep` salia del bucle si sleep fallaba (sin memoria, fork o exec fallido). Ahora se
 	# reintenta con otro sleep y, si tambien falla, con read -t sobre una tuberia que nadie escribe (un builtin de ash: sin proceso nuevo; la
@@ -631,6 +681,12 @@ vigila() {
 		[ $((AHORA - T_PREV)) -gt $((VG_CADA * 4 + 10)) ] && { T_LAT=$AHORA; T_PID=$AHORA; }
 		T_PREV=$AHORA
 		MA=; [ "$MT" -gt 0 ] && { while read -r _k _v _; do [ "$_k" = MemAvailable: ] && { MA=$_v; break; }; done < "$MEMINFO"; } 2>/dev/null
+		# (la 55, B23) la presion: «some avg10=N.NN ...» y «full avg10=N.NN ...»; se queda la parte entera (con read: sin procesos)
+		if [ -n "$PSI" ]; then
+			_pa=; _pb=; { { read -r _ _pa _; read -r _ _pb _; } < "$PSIF"; } 2>/dev/null
+			PS=${_pa#avg10=}; PS=${PS%%.*}; PF=${_pb#avg10=}; PF=${PF%%.*}
+			case "$PS:$PF" in :*|*:|*[!0-9:]*) PS=; PF= ;; esac
+		fi
 		RSS=0; RSSANON=0
 		if [ ! -f "$EN_CONSOLA" ] && vg_xp; then
 			[ "$XP" = "$PID_VISTO" ] || { PID_VISTO=$XP; T_PID=$AHORA; LAT=; ARMADO=; }
@@ -653,16 +709,16 @@ vigila() {
 		[ $((AHORA - T_LINEAS)) -ge 3600 ] && { T_LINEAS=$AHORA; LINEAS=0; }
 		if [ "$E" -gt "$DICHO" ]; then
 			DICHO=$E; BAJA=0; vg_mem; vg_nombre "$E"; LINEAS=$((LINEAS + 1))
-			[ "$LINEAS" -le 10 ] && apunta "memoria: $NOMBRE ($MEMTXT$ANONTXT)"
+			[ "$LINEAS" -le 10 ] && apunta "memoria: $NOMBRE ($MEMTXT$ANONTXT$PSITXT)"
 			vg_estado
 		elif [ "$E" -lt "$DICHO" ]; then
 			# (al bajar, con 64 MB de margen y 30 s seguidos: que un valor que baila en el umbral no llene la bitacora)
-			vg_nivel $((MA - 65536)) $((RSS + 65536))
+			vg_nivel $((MA - 65536)) $((RSS + 65536)) 5
 			if [ "$NV" -lt "$DICHO" ]; then
 				BAJA=$((BAJA + 1))
 				if [ "$BAJA" -ge 6 ]; then
 					DICHO=$NV; BAJA=0; vg_mem; vg_nombre "$NV"; LINEAS=$((LINEAS + 1))
-					[ "$LINEAS" -le 10 ] && apunta "memoria: vuelve a $NOMBRE ($MEMTXT$ANONTXT)"
+					[ "$LINEAS" -le 10 ] && apunta "memoria: vuelve a $NOMBRE ($MEMTXT$ANONTXT$PSITXT)"
 					vg_estado
 				fi
 			else BAJA=0; fi
@@ -748,6 +804,7 @@ while :; do
 	[ -f "$EN_CONSOLA" ] && continue   # (se fue a la consola mientras se traia lo de XP)
 	rm -f "$RUN/rocola-xp-reinicio"   # (una marca solo vale para la rocola que se abre ahora)
 	cpu_gobernador; mesa_glthread_clave; gc_claves   # (la 55, SF6, SF3 y SF2)
+	[ -n "$PRIMERA" ] && zram_pon   # (la 55, B23: una vez por encendido; de fabrica no hace nada)
 	OSV=${OS_FIJA:-1}   # (solo para la rocola, no para el importador: va delante de su orden, abajo)
 	[ -n "$SEGURO" ] && { OSV=; echo "--- arranque seguro (caidas seguidas): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }
 	[ -f "$XPDATOS/rocola_os_apagado" ] && { OSV=; echo "--- Rocola OS apagado de emergencia ($XPDATOS/rocola_os_apagado): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }

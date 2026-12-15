@@ -118,3 +118,20 @@ CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y
 CONFIG_WATCHDOG_SYSFS=y
 CONFIG_SP5100_TCO=y
 CONFIG_I6300ESB_WDT=y
+
+# (la 55, B23) LA MEMORIA: (1) zram, memoria de reserva COMPRIMIDA en la propia RAM (un swap de ~1 GB que guarda comprimido lo que no se usa;
+# lz4: comprime menos que zstd pero gasta muy poco procesador, lo que importa en el A4). Va en el nucleo, pero se ENCIENDE con la clave zram=1
+# de /rocola/datos/xp/rocola_os.txt (de fabrica APAGADO: comprimir cuando la memoria se aprieta gasta procesador y puede traer cortes del
+# sonido; hay que medirlo en el A4). (2) MGLRU, el reciclado de memoria por generaciones: escoge mejor que paginas tirar cuando falta memoria
+# (menos «releer el programa del disco», lo que el 5-12-2026 dejo la maquina pensando horas). Encendido. (3) PSI, la presion de memoria
+# (/proc/pressure/memory: que parte del tiempo los programas esperaron por falta de memoria). Encendido; el vigilante de la memoria del lanzador
+# (/usr/bin/rocola) lo usa para decidir antes y mejor. PSI y MGLRU no gastan casi nada; zram no gasta nada mientras no se enciende.
+CONFIG_SWAP=y
+CONFIG_ZSMALLOC=y
+CONFIG_ZRAM=y
+CONFIG_ZRAM_BACKEND_LZ4=y
+CONFIG_ZRAM_DEF_COMP_LZ4=y
+CONFIG_LRU_GEN=y
+CONFIG_LRU_GEN_ENABLED=y
+CONFIG_PSI=y
+# CONFIG_PSI_DEFAULT_DISABLED is not set
