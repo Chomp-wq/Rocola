@@ -225,9 +225,23 @@ namespace Rocola
         private void RocolaOsPedidasCarga()
         {
             if (RocolaOsPedidas.Cargado) return;
-            string[] l = null;
-            try { l = LeeLineasSeguro(RocolaOsPedidasArchivo()); } catch { }
-            RocolaOsPedidas.Carga(l, DateTime.Now);
+            lock (pedidasCargaLock)
+            {
+                if (RocolaOsPedidas.Cargado) return;   // (el hilo de fondo la acaba de leer: no se vuelve a cargar encima de lo apuntado)
+                string[] l = null;
+                try { l = LeeLineasSeguro(RocolaOsPedidasArchivo()); } catch { }
+                RocolaOsPedidas.Carga(l, DateTime.Now);
+            }
+        }
+        private static readonly object pedidasCargaLock = new object();
+        private int pedidasCargaFondo;   // 0 = aun no se encargo la lectura de fondo
+        // (FAB, 15-12-2026) la PRIMERA lectura de rocola_pedidas.txt, la del latido, va en un hilo de fondo (nice 19): en el hilo de la pantalla
+        // salia de unos 34 ms. Quien necesita lo leido AHORA (apuntar una pedida, el buscador) sigue llamando a RocolaOsPedidasCarga, que espera
+        // al cerrojo si el hilo ya esta leyendo, asi nada se carga dos veces.
+        private void RocolaOsPedidasCargaFondo()
+        {
+            if (RocolaOsPedidas.Cargado || System.Threading.Interlocked.Exchange(ref pedidasCargaFondo, 1) != 0) return;
+            RocolaOs.Hilo("pedidas-carga", delegate { RocolaOsPedidasCarga(); }).Start();
         }
 
         // g1510 (AddItem, despues de `credits--`): la pedida ya cobrada. Nunca truena; con las claves apagadas, nada.
@@ -252,8 +266,8 @@ namespace Rocola
             {
                 if (RocolaOsFv4.Guardar)
                 {
-                    RocolaOsPedidasCarga();
-                    if (RocolaOsPedidas.Sucio) RocolaOsPedidasGuarda(true);
+                    if (!RocolaOsPedidas.Cargado) RocolaOsPedidasCargaFondo();
+                    else if (RocolaOsPedidas.Sucio) RocolaOsPedidasGuarda(true);
                 }
                 RocolaOsSemanaMarcaLatido();   // F22 (RocolaOs.PedidasVista.cs)
             }
