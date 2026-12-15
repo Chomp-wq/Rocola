@@ -131,6 +131,7 @@ namespace Rocola
         {
             int[] i0a = mapa.I0; float[] ta = mapa.T;
             int nb = mapa.Bandas;
+            long bAnt = BitConverter.DoubleToInt64Bits(-1.0); double mAnt = 0.0;   // (-1,0: gdb nunca llega negativa a la cuenta)
             for (int k = mapa.Desde; k <= mapa.Hasta; k++)
             {
                 int i0 = i0a[k]; if (i0 == -2) continue;
@@ -139,7 +140,13 @@ namespace Rocola
                 else if (i0 >= nb - 1) gdb = g[nb - 1];
                 else gdb = g[i0] + ta[k] * (g[i0 + 1] - g[i0]);
                 if (gdb <= 1e-9) continue;
-                double m = Math.Pow(10.0, gdb / 20.0);
+                // (tecopt, 15-12-2026) Math.Pow(10.0, gdb / 20.0) solo cuando gdb (bit a bit) no es la del bin de al lado: con la misma
+                // entrada sale el mismo numero (arriba del ultimo centro, y entre dos bandas con la misma ganancia, todos los bins llevan la misma)
+                long bits = BitConverter.DoubleToInt64Bits(gdb);
+                double m;
+                if (bits == bAnt) m = mAnt;
+                else m = Math.Pow(10.0, gdb / 20.0);
+                bAnt = bits; mAnt = m;
                 re[k] *= m; im[k] *= m;
             }
         }

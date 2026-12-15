@@ -191,6 +191,9 @@ namespace Rocola
             return tiene / canales;
         }
 
+        // (tecopt) toda la ventana del lado en cero (el -0,0 cuenta como cero)
+        private bool LadoCero() { double[] a = ws; for (int f = 0; f < a.Length; f++) if (a[f] != 0.0) return false; return true; }
+
         // UN BLOQUE: se lee lo que falta de la ventana (el primero, B + K: lee por delante), en mono; la FFT; por el filtro de dia (y el de noche,
         // y la fuente del bajo virtual) y de vuelta; salen los B cuadros de en medio; la ventana avanza B.
         private bool Bloque()
@@ -241,7 +244,10 @@ namespace Rocola
             fft.Adelante(w, 0, re, im);
             if (monoBandas != null)
             {   // (55, TEA) la tecnica 3: lo que L + R anula, repuesto por bandas en el espectro del mono (antes del paso alto, la curva y el bajo virtual)
-                fft.Adelante(ws, 0, sre, sim);
+                // (tecopt, 15-12-2026) si el lado de la ventana es cero (L = R, una mono), su FFT da puros ceros (con o sin signo) y Calcula
+                // solo usa sus cuadrados: se ponen en cero sin hacerla y sale lo mismo bit a bit
+                if (LadoCero()) { Array.Clear(sre); Array.Clear(sim); }
+                else fft.Adelante(ws, 0, sre, sim);
                 if (monoBandas.Calcula(re, im, sre, sim)) monoBandas.Aplica(re, im);
             }
             // la mezcla de noche de este bloque (de la del anterior a la de ahora, en linea recta)

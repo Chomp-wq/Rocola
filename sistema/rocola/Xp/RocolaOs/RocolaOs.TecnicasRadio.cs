@@ -118,26 +118,35 @@ namespace Rocola
             {
                 if (!trozoVivo) { Prepara(); trozoVivo = true; }
                 int k = Math.Min(Trozo - fase, n - o);
-                for (int i = o; i < o + k; i++)
+                // (tecopt, 15-12-2026) las mismas cuentas en el mismo orden, con el estado y lo fijo del trozo en variables (no en campos ni arreglos)
+                RocolaOsBq dHp = hpDet, bl1a = l1a, bl1b = l1b, bh1a = h1a, bh1b = h1b, bl2a = l2a, bl2b = l2b, bh2a = h2a, bh2b = h2b, bap = ap;
+                double pRa = pRapida, pLe = pLenta, aRa = aRapida, aLe = aLenta;
+                double p0 = pb[0], p1 = pb[1], p2 = pb[2], at0 = aAt[0], at1 = aAt[1], at2 = aAt[2], su0 = aSu[0], su1 = aSu[1], su2 = aSu[2];
+                double k0 = c0, k1 = c1, k2 = c2, g = gl, gG = G, codo = codoLin, techo = techoLin;
+                long rec = 0;
+                Span<double> xs = x.AsSpan(o, k);
+                for (int i = 0; i < xs.Length; i++)
                 {
-                    double v = x[i];
+                    double v = xs[i];
                     // el detector del nivel (de la entrada)
-                    double h = hpDet.Proc(v); double h2 = h * h;
-                    pRapida += aRapida * (h2 - pRapida); pLenta += aLenta * (h2 - pLenta);
+                    double h = dHp.Proc(v); double h2 = h * h;
+                    pRa += aRa * (h2 - pRa); pLe += aLe * (h2 - pLe);
                     // las bandas
-                    double low = l1b.Proc(l1a.Proc(v)), rest = h1b.Proc(h1a.Proc(v));
-                    double mid = l2b.Proc(l2a.Proc(rest)), high = h2b.Proc(h2a.Proc(rest));
-                    low = ap.Proc(low);
+                    double low = bl1b.Proc(bl1a.Proc(v)), rest = bh1b.Proc(bh1a.Proc(v));
+                    double mid = bl2b.Proc(bl2a.Proc(rest)), high = bh2b.Proc(bh2a.Proc(rest));
+                    low = bap.Proc(low);
                     double s0 = low * low, s1 = mid * mid, s2 = high * high;
-                    pb[0] += (s0 > pb[0] ? aAt[0] : aSu[0]) * (s0 - pb[0]);
-                    pb[1] += (s1 > pb[1] ? aAt[1] : aSu[1]) * (s1 - pb[1]);
-                    pb[2] += (s2 > pb[2] ? aAt[2] : aSu[2]) * (s2 - pb[2]);
-                    double y = (low * c0 + mid * c1 + high * c2) * gl;
+                    p0 += (s0 > p0 ? at0 : su0) * (s0 - p0);
+                    p1 += (s1 > p1 ? at1 : su1) * (s1 - p1);
+                    p2 += (s2 > p2 ? at2 : su2) * (s2 - p2);
+                    double y = (low * k0 + mid * k1 + high * k2) * g;
                     // el recorte suave, en el dominio final
-                    double u = y * G;
-                    if (Math.Abs(u) > codoLin) { u = Recorta(u, codoLin, techoLin); y = u / G; Recortadas++; }
-                    x[i] = y;
+                    double u = y * gG;
+                    if (Math.Abs(u) > codo) { u = Recorta(u, codo, techo); y = u / gG; rec++; }
+                    xs[i] = y;
                 }
+                hpDet = dHp; l1a = bl1a; l1b = bl1b; h1a = bh1a; h1b = bh1b; l2a = bl2a; l2b = bl2b; h2a = bh2a; h2b = bh2b; ap = bap;
+                pRapida = pRa; pLenta = pLe; pb[0] = p0; pb[1] = p1; pb[2] = p2; Recortadas += rec;
                 o += k; fase += k; vistos += k;
                 if (fase >= Trozo) { fase = 0; trozoVivo = false; Limpia(); FinDeTrozo(); }
             }
@@ -148,26 +157,31 @@ namespace Rocola
             double g = 1.0;
             try { g = gananciaLineal != null ? gananciaLineal() : 1.0; } catch { }
             if (!(g > 1e-6) || double.IsInfinity(g)) g = 1.0;
-            G = g; gDb = 20.0 * Math.Log10(g);
-            gl = Math.Pow(10.0, gNivel / 20.0);
-            c0 = Math.Pow(10.0, gb[0] / 20.0); c1 = Math.Pow(10.0, gb[1] / 20.0); c2 = Math.Pow(10.0, gb[2] / 20.0);
+            G = g; gDb = mG.Db20(g);
+            gl = mNivel.Lin20(gNivel);
+            c0 = mB0.Lin20(gb[0]); c1 = mB1.Lin20(gb[1]); c2 = mB2.Lin20(gb[2]);
         }
         private void Limpia()   // (REV55) los filtros y los detectores sin desnormales en un silencio largo
         {
             hpDet.Limpia(); l1a.Limpia(); l1b.Limpia(); h1a.Limpia(); h1b.Limpia(); l2a.Limpia(); l2b.Limpia(); h2a.Limpia(); h2b.Limpia(); ap.Limpia();
             RocolaOsBq.Limpia(ref pRapida); RocolaOsBq.Limpia(ref pLenta); for (int b = 0; b < 3; b++) RocolaOsBq.Limpia(ref pb[b]);
         }
+        // (tecopt) la ultima cuenta de cada Pow/Log10 de Prepara: si el valor de entrada es el mismo (bit a bit), el resultado es el mismo
+        private RocolaOsMemo mG, mNivel, mB0, mB1, mB2, mMb0, mMb1, mMb2;
+        private bool lentaLista, rapidaLista;   // (tecopt) la correccion del arranque ya no hace nada (ver FinDeTrozo)
         private void FinDeTrozo()
         {
             // el control del nivel (de lo que entra al final, en dB sobre T). Los primeros 0,25 s no se sabe nada; antes de llenarse la ventana, el promedio de lo que lleva
             if (vistos < SinDatosSeg * tasa) return;
-            double corr = 1.0 - Math.Pow(1.0 - aLenta, (double)vistos);
-            double pl = corr < 0.999 ? pLenta / corr : pLenta;
-            double corrR = 1.0 - Math.Pow(1.0 - aRapida, (double)vistos);
-            double pr = corrR < 0.999 ? pRapida / corrR : pRapida;
-            double nivelDb = Db(pl) + gDb + OffsetLufsDb, rapidaDb = Db(pr);
+            // (tecopt) la correccion 1 - (1 - a)^vistos solo crece (entre una vuelta y otra vistos sube un trozo y (1 - a)^32 queda
+            // miles de veces mas lejos de 1 que el error de Math.Pow): cuando ya llego a 0,999 se queda ahi y la cuenta ya no cambia nada
+            double pl = pLenta, pr = pRapida;
+            if (!lentaLista) { double corr = 1.0 - Math.Pow(1.0 - aLenta, (double)vistos); if (corr < 0.999) pl = pLenta / corr; else lentaLista = true; }
+            if (!rapidaLista) { double corrR = 1.0 - Math.Pow(1.0 - aRapida, (double)vistos); if (corrR < 0.999) pr = pRapida / corrR; else rapidaLista = true; }
+            double dbPl = Db(pl);
+            double nivelDb = dbPl + gDb + OffsetLufsDb, rapidaDb = Db(pr);
             bool silencio = nivelDb < tLufs - SilencioDb;
-            bool cae = rapidaDb < Db(pl) - CaeDb;
+            bool cae = rapidaDb < dbPl - CaeDb;
             double quiere = Quiere(gr, nivelDb, tLufs);
             if (!silencio)
             {
@@ -180,7 +194,7 @@ namespace Rocola
             {
                 double p = pb[b];
                 if (mb[b] <= 0.0) { if (p > 1e-12) mb[b] = p; gb[b] = 0.0; continue; }
-                double lb = Db(p), lm = Db(mb[b]);
+                double lb = Db(p), lm = b == 0 ? mMb0.Db10(mb[0]) : b == 1 ? mMb1.Db10(mb[1]) : mMb2.Db10(mb[2]);
                 if (lb > lm - PisoBandaDb) mb[b] += aMediaBanda * (p - mb[b]);
                 gb[b] = -Comprime(gr, lb, lm);
             }
@@ -196,5 +210,16 @@ namespace Rocola
             for (int b = 0; b < 3; b++) { pb[b] = p.pb[b]; mb[b] = p.mb[b]; gb[b] = p.gb[b]; }
             vistos = p.vistos; fase = p.fase; trozoVivo = p.trozoVivo; gl = p.gl; c0 = p.c0; c1 = p.c1; c2 = p.c2; G = p.G; gDb = p.gDb;
         }
+    }
+
+    // (tecopt, 15-12-2026) la ultima cuenta de una funcion pura: con la misma entrada (bit a bit) da el mismo resultado sin volver a calcular
+    internal struct RocolaOsMemo
+    {
+        private long k; private bool hay; private double v;
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private bool Tiene(double x) { long b = BitConverter.DoubleToInt64Bits(x); if (hay && b == k) return true; k = b; hay = true; return false; }
+        internal double Lin20(double db) { if (!Tiene(db)) v = Math.Pow(10.0, db / 20.0); return v; }              // Math.Pow(10.0, db / 20.0)
+        internal double Db20(double g) { if (!Tiene(g)) v = 20.0 * Math.Log10(g); return v; }                     // 20.0 * Math.Log10(g)
+        internal double Db10(double p) { if (!Tiene(p)) v = 10.0 * Math.Log10(p + 1e-30); return v; }            // 10.0 * Math.Log10(p + 1e-30) (el Db de las piezas)
     }
 }

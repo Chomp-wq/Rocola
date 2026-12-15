@@ -177,23 +177,37 @@ namespace Rocola
                 if (!empezo) { empezo = true; Hereda(); }
                 int n = src.Read(buffer, offset, count);
                 if (n <= 0 || nf == 0) return n;
-                int fin = offset + (n & ~1);
-                for (int i = offset; i < fin; i += 2)
-                    for (int ch = 0; ch < 2; ch++)
+                // (tecopt, 15-12-2026) las mismas cuentas en el mismo orden, filtro por filtro sobre todo el bloque: cada campana
+                // solo depende de lo que le entra y de su propio estado, asi que da los mismos bits; los coeficientes y el estado
+                // van en variables (no en el arreglo) y los dos canales a la par
+                int m = n >> 1;
+                if (xl == null || xl.Length < m) { xl = new double[m]; xr = new double[m]; }
+                Span<double> l = xl.AsSpan(0, m), r = xr.AsSpan(0, m);
+                for (int j = 0, i = offset; j < l.Length; j++, i += 2) { l[j] = buffer[i]; r[j] = buffer[i + 1]; }
+                for (int k = 0; k < nf; k++)
+                {
+                    int c5 = k * 5, el = k * 4, er = (nf + k) * 4;
+                    double b0 = co[c5], b1 = co[c5 + 1], b2 = co[c5 + 2], a1 = co[c5 + 3], a2 = co[c5 + 4];
+                    double l0 = st[el], l1 = st[el + 1], l2 = st[el + 2], l3 = st[el + 3];
+                    double r0 = st[er], r1 = st[er + 1], r2 = st[er + 2], r3 = st[er + 3];
+                    for (int j = 0; j < l.Length && j < r.Length; j++)
                     {
-                        double v = buffer[i + ch];
-                        for (int k = 0; k < nf; k++)
-                        {
-                            int c5 = k * 5, e = (ch * nf + k) * 4;
-                            double y = co[c5] * v + co[c5 + 1] * st[e] + co[c5 + 2] * st[e + 1] - co[c5 + 3] * st[e + 2] - co[c5 + 4] * st[e + 3];
-                            if (y < 1e-30 && y > -1e-30) y = 0.0;
-                            st[e + 1] = st[e]; st[e] = v; st[e + 3] = st[e + 2]; st[e + 2] = y;
-                            v = y;
-                        }
-                        buffer[i + ch] = (float)v;
+                        double v = l[j];
+                        double y = b0 * v + b1 * l0 + b2 * l1 - a1 * l2 - a2 * l3;
+                        if (y < 1e-30 && y > -1e-30) y = 0.0;
+                        l1 = l0; l0 = v; l3 = l2; l2 = y; l[j] = y;
+                        double w = r[j];
+                        double z = b0 * w + b1 * r0 + b2 * r1 - a1 * r2 - a2 * r3;
+                        if (z < 1e-30 && z > -1e-30) z = 0.0;
+                        r1 = r0; r0 = w; r3 = r2; r2 = z; r[j] = z;
                     }
+                    st[el] = l0; st[el + 1] = l1; st[el + 2] = l2; st[el + 3] = l3;
+                    st[er] = r0; st[er + 1] = r1; st[er + 2] = r2; st[er + 3] = r3;
+                }
+                for (int j = 0, i = offset; j < l.Length; j++, i += 2) { buffer[i] = (float)l[j]; buffer[i + 1] = (float)r[j]; }
                 return n;
             }
+            private double[] xl, xr;   // (tecopt) el bloque de cada canal en double mientras pasa por las campanas (se pide una vez)
             public void Sigue(IRocolaOsPieza a) { RocolaOsTonoParejo p = a as RocolaOsTonoParejo; if (p != null && !ReferenceEquals(p, this)) anterior = p; }
             private void Hereda()
             {

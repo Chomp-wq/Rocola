@@ -37,7 +37,9 @@ namespace Rocola
             aPot = 1.0 - Math.Exp(-1.0 / (TauPotenciaSeg * tasa));
             double dt = (double)Trozo / tasa;
             aMedia = 1.0 - Math.Exp(-dt / TauMediaSeg); aEntra = 1.0 - Math.Exp(-dt / EntraSeg); aSuelta = 1.0 - Math.Exp(-dt / SueltaSeg);
+            aMediaInicio = Math.Max(aMedia, 1.0 - Math.Exp(-(double)Trozo / (0.5 * tasa)));   // (tecopt) la misma cuenta que antes se hacia en cada trozo de los primeros 3 s
         }
+        private readonly double aMediaInicio;
 
         private static double Db(double p) { return 10.0 * Math.Log10(p + 1e-30); }
         // lo que baja una zona (dB) con su exceso sobre la costumbre
@@ -59,23 +61,24 @@ namespace Rocola
             for (int o = 0; o < n;)
             {
                 int k = Math.Min(Trozo - fase, n - o);
-                // 1. los detectores (de la entrada)
-                for (int i = o; i < o + k; i++)
-                {
-                    double v = x[i];
-                    double r = bRef.Proc(v), a = b3.Proc(v), s = bS.Proc(v);
-                    pRef += aPot * (r * r - pRef); p3 += aPot * (a * a - p3); pS += aPot * (s * s - pS);
-                }
-                // 4. las campanas (con las del trozo anterior: el trozo termina y se actualizan)
+                // (tecopt, 15-12-2026) los detectores y las campanas en una sola vuelta, con el estado en variables: los detectores leen
+                // la entrada antes de que las campanas la cambien y cada filtro hace sus mismas cuentas en el mismo orden (los mismos bits)
+                RocolaOsBq dRef = bRef, d3b = b3, dSb = bS, k3 = c3, kS = cS;
+                double qRef = pRef, q3 = p3, qS = pS, ap = aPot;
                 bool u3 = a3 > 0.0, uS = aS > 0.0;
-                if (u3 || uS)
-                    for (int i = o; i < o + k; i++)
-                    {
-                        double v = x[i];
-                        if (u3) v = c3.Proc(v);
-                        if (uS) v = cS.Proc(v);
-                        x[i] = v;
-                    }
+                Span<double> xs = x.AsSpan(o, k);
+                for (int i = 0; i < xs.Length; i++)
+                {
+                    double v = xs[i];
+                    // 1. los detectores (de la entrada)
+                    double r = dRef.Proc(v), a = d3b.Proc(v), s = dSb.Proc(v);
+                    qRef += ap * (r * r - qRef); q3 += ap * (a * a - q3); qS += ap * (s * s - qS);
+                    // 4. las campanas (con las del trozo anterior: el trozo termina y se actualizan)
+                    if (u3) v = k3.Proc(v);
+                    if (uS) v = kS.Proc(v);
+                    xs[i] = v;
+                }
+                bRef = dRef; b3 = d3b; bS = dSb; c3 = k3; cS = kS; pRef = qRef; p3 = q3; pS = qS;
                 o += k; fase += k; vistos += k;
                 if (fase >= Trozo) { fase = 0; Limpia(); FinDeTrozo(); }
             }
@@ -92,10 +95,11 @@ namespace Rocola
             bool conDatos = pRef > 1e-20 && p3 > 1e-30 && pS > 1e-30;
             if (conDatos)
             {
-                double r3 = Db(p3) - Db(pRef), rS = Db(pS) - Db(pRef);
+                double dbRef = Db(pRef);   // (tecopt) una vez (antes eran tres veces la misma cuenta)
+                double r3 = Db(p3) - dbRef, rS = Db(pS) - dbRef;
                 if (mRef <= 0.0 || !mediaInicio) { mRef = pRef; m3dB = r3; mSdB = rS; mediaInicio = true; }
-                bool callado = Db(pRef) < Db(mRef) + PisoDb;
-                double aM = vistos < 3 * tasa ? Math.Max(aMedia, 1.0 - Math.Exp(-(double)Trozo / (0.5 * tasa))) : aMedia;   // los primeros 3 s la costumbre se aprende mas rapido
+                bool callado = dbRef < Db(mRef) + PisoDb;
+                double aM = vistos < 3 * tasa ? aMediaInicio : aMedia;   // los primeros 3 s la costumbre se aprende mas rapido
                 if (!callado)
                 {
                     if (vistos > SinDatosSeg * tasa) { depth3 = Baja(r3 - m3dB, Umbral3); depthS = Baja(rS - mSdB, UmbralS); }
