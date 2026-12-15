@@ -378,7 +378,7 @@ namespace Rocola
                                      // buscador: todo pedido pasa por aqui (AsistenteGuiaRocola.cs)
 #endif
             RecordPlay(it);                                              // estadisticas: cuenta lo pedido
-            credits--;                                                   // cada cosa cuesta 1 credito
+            credits--; RocolaOsPedidaApunta(it, credits);   // ROCOLA OS g1510: (XP) credits--;                                                   // cada cosa cuesta 1 credito — (FV4) la pedida ya cobrada se apunta (cancion, hora y tanda; solo rutas o ids de Spotify y numeros); con las claves apagadas, nada
             UpdateCredits();
             if (nowPlaying == null) PlayNext();   // nada sonando -> arranca (PlayNext guarda el estado); si algo suena, solo se encola
             else { UpdateNowPlayingUI(); SaveState(); }   // estado vivo: cola/creditos cambiaron

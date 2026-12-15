@@ -132,6 +132,7 @@ namespace Rocola
             internal bool Semana;               // lo mas pedido de la semana (sin escribir nada)
             internal bool Amb;                  // «¿Quisiste decir?» (hay correccion)
             internal bool Oculto;               // no se dibuja nada (sin indice aun, o sin ninguna pedida en la semana)
+            internal bool Juntas;               // (FV4, F21) «Quienes pidieron esta tambien pidieron» (RocolaOs.PedidasVista.cs): se pide como las de la semana
             internal string Cab = "SUGERENCIAS";
             internal SugFila[] Filas = new SugFila[0];
             internal string Nombre, Escribiste; // la linea «Resultados de «Nombre» (escribiste «...»)»; Nombre null = no sale

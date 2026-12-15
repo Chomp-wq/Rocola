@@ -97,7 +97,7 @@ namespace Rocola
             catch (Exception ex) { RocolaOs.Falla("ventana-unica", "comprobar las claves de XP", ex); }
         }
 
-        internal sealed class UnicaVentana : IDisposable
+        internal sealed partial class UnicaVentana : IDisposable   // (FV4) partial: F8 y F9 en RocolaOs.UnicaBusca.cs y RocolaOs.UnicaVistazo.cs
         {
             // la maqueta (966x764 con su marco; por dentro 960x732)
             internal const int AnchoRail = 168, AltoCuerpo = 680, AltoPie = 52, XPag = 188, AnchoPag = 752, AnchoCol = 369, Sep = 14, YTitulo = 12, YContenido = 72, YConTabs = 114, YFinal = 668;
@@ -154,6 +154,7 @@ namespace Rocola
                     }
                 }
                 catch { }
+                try { EligeAlAbrir(donde, Environment.GetEnvironmentVariable("ROCOLA_VENTANA_UNICA_VA")); } catch { }   // (FV4) F9 abre en «De un vistazo»; F8, para las capturas, con algo escrito
                 Pagina();
                 Luces();
             }
@@ -185,7 +186,7 @@ namespace Rocola
                 {
                     int k = i;
                     UnicaBotonSeccion b = new UnicaBotonSeccion(Secs[i].NombreCorto ?? Secs[i].Nombre, Secs[i].Color, Secs[i].Falta, fNom);
-                    b.SetBounds(10, 58 + i * 43, 148, 38);
+                    b.SetBounds(10, 58 + (i + RailDesde) * 43, 148, 38);   // (FV4) RailDesde: 1 si arriba va «De un vistazo» (F9); si no, 0 y todo como antes
                     ((IPieza)b).Caja.Name = "UnicaSeccion:" + Secs[i].Id;   // (para las pruebas: ROCOLA_PULSA «toca:UnicaSeccion:cielo»)
                     b.Elige += delegate { VaASeccion(k); };
                     botones.Add(b); rail.Controls.Add(b);
@@ -211,6 +212,7 @@ namespace Rocola
                 Dlg.Controls.Add(bOk);
                 Dlg.Controls.Add(lTit); Dlg.Controls.Add(lSub); Dlg.Controls.Add(lPie);
                 Dlg.Controls.Add(rail); Dlg.Controls.Add(rayaV); Dlg.Controls.Add(rayaH);
+                this.rail = rail; ArmaExtras();   // (FV4) la caja de F8 y el boton de F9, solo si su clave esta encendida
             }
 
             // ---------------------------------------------------------------- la pagina de ahora
@@ -241,12 +243,13 @@ namespace Rocola
                 foreach (BotonPlano t in tabs) { Dlg.Controls.Remove(t); ((IPieza)t).Caja.Desecha(null); }
                 tabs.Clear();
                 UnicaSeccion s = Secs[sec];
-                bool enHoja = pila.Count > 0;
+                bool enHoja = especial == 0 && pila.Count > 0;   // (FV4) especial: «De un vistazo» (F9) o lo que se busco (F8)
                 UnicaTarjeta[] ts = null; hojaActual = null;
                 string padreTitulo = s.Nombre;
                 try
                 {
-                    if (s.Falta) ts = new[] { UnicaTarjeta.Nueva("FALTA", s.Color, -1, UnicaFilas.Texto(() => "Esta sección todavía no está armada.")) };
+                    if (especial != 0) ts = TarjetasEspeciales();
+                    else if (s.Falta) ts = new[] { UnicaTarjeta.Nueva("FALTA", s.Color, -1, UnicaFilas.Texto(() => "Esta sección todavía no está armada.")) };
                     else if (enHoja)
                     {
                         hojaActual = s.Hoja != null ? s.Hoja(F, Ctx, pila[pila.Count - 1]) : null;
@@ -258,8 +261,8 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla("ventana-unica", "armar «" + s.Nombre + "»", ex); ts = null; }
                 if (ts == null) ts = new[] { UnicaTarjeta.Nueva("NO SE PUDO ARMAR", Ctx.CAviso, -1, UnicaFilas.Texto(() => "Algo falló al armar esta página; quedó apuntado en la bitácora.")) };
                 // la cabecera
-                string titulo = enHoja ? (hojaActual != null ? hojaActual.Titulo : pila[pila.Count - 1]) : s.Nombre;
-                Dlg.Text = "Rocola · Ajustes · " + s.Nombre + (enHoja ? " · " + titulo : "");
+                string titulo = especial != 0 ? TituloEspecial() : enHoja ? (hojaActual != null ? hojaActual.Titulo : pila[pila.Count - 1]) : s.Nombre;
+                Dlg.Text = "Rocola · Ajustes · " + (especial != 0 ? titulo : s.Nombre + (enHoja ? " · " + titulo : ""));
                 lTit.Text = titulo;
                 int xt = XPag;
                 if (enHoja)
@@ -269,11 +272,11 @@ namespace Rocola
                     bVolver.SetBounds(XPag, YTitulo, w, 28); ((IPieza)bVolver).Caja.Visible = true; xt = XPag + w + 12;
                     lSub.Text = hojaActual != null && hojaActual.Subtitulo != null ? hojaActual.Subtitulo : "Esc o «‹ " + padreTitulo + "» para volver.";
                 }
-                else { ((IPieza)bVolver).Caja.Visible = false; lSub.Text = s.Subtitulo ?? ""; }
-                lTit.SetBounds(xt, YTitulo, 560, 28);
+                else { ((IPieza)bVolver).Caja.Visible = false; lSub.Text = especial != 0 ? SubtituloEspecial() : s.Subtitulo ?? ""; }
+                lTit.SetBounds(xt, YTitulo, AnchoTitulo(xt), 28);   // (FV4) 560 como siempre; con la caja de F8, lo que deja
                 // las pestanas
                 int y = YContenido;
-                if (!enHoja && s.Pestanas != null && s.Pestanas.Length > 0 && !s.Falta)
+                if (especial == 0 && !enHoja && s.Pestanas != null && s.Pestanas.Length > 0 && !s.Falta)
                 {
                     int x = XPag;
                     for (int i = 0; i < s.Pestanas.Length; i++)
@@ -305,7 +308,8 @@ namespace Rocola
                 Acomoda();
                 visor.Pon(cont);
                 // los botones de la columna
-                for (int i = 0; i < botones.Count; i++) botones[i].Activa = i == sec;
+                for (int i = 0; i < botones.Count; i++) botones[i].Activa = especial == 0 && i == sec;
+                MarcaExtras();   // (FV4) el boton de «De un vistazo», activo si es la pagina de ahora
                 // si el foco se perdio con lo de antes, a lo primero de la pagina nueva
                 try
                 {
@@ -360,12 +364,12 @@ namespace Rocola
             internal void VaASeccion(int i)
             {
                 if (i < 0 || i >= Secs.Length) return;
-                if (i == sec && pila.Count == 0) return;
+                if (i == sec && pila.Count == 0 && especial == 0) return;
                 SalirDeLaHoja();
-                sec = i; pest = 0; pila.Clear(); focoAlAbrir.Clear();
+                sec = i; pest = 0; pila.Clear(); focoAlAbrir.Clear(); DejaEspecial();
                 Pagina();
             }
-            internal void VaAPestana(int i) { pest = i; pila.Clear(); focoAlAbrir.Clear(); Pagina(); }
+            internal void VaAPestana(int i) { pest = i; pila.Clear(); focoAlAbrir.Clear(); DejaEspecial(); Pagina(); }
             internal void Abre(string hoja) { if (string.IsNullOrEmpty(hoja)) return; focoAlAbrir.Add(FocoEnLaPagina() ? NombreDelFoco() ?? "" : ""); pila.Add(hoja); Pagina(); }
             internal void Vuelve()
             {
@@ -390,6 +394,7 @@ namespace Rocola
             {
                 // (AR, 4-12-2026) el gestor de archivos usa Escape para subir una carpeta: la pieza con el foco que lo pide se lo queda
                 if (ke.KeyCode == Tecla.Escape && ke.KeyData == Tecla.Escape && Hoja.Foco is IUnicaAtiendeEscape ae && ae.AtiendeEscape()) { ke.Handled = true; return; }
+                if (AlTeclaExtra(ke)) { ke.Handled = true; return; }   // (FV4) Esc desde lo buscado, Ctrl+F a la caja, Ctrl+RePag/AvPag con «De un vistazo»
                 if (ke.KeyCode == Tecla.Escape) { ke.Handled = true; if (pila.Count > 0) Vuelve(); else Dlg.Close(); return; }
                 if (ke.KeyData == (Tecla.Control | Tecla.PageDown)) { ke.Handled = true; VaASeccion(Math.Min(Secs.Length - 1, sec + 1)); return; }
                 if (ke.KeyData == (Tecla.Control | Tecla.PageUp)) { ke.Handled = true; VaASeccion(Math.Max(0, sec - 1)); return; }
@@ -416,6 +421,7 @@ namespace Rocola
                         catch (Exception ex) { RocolaOs.Falla("ventana-unica", "refrescar «" + fila.Nombre + "»", ex); }
                     }
                 if (relayout) Acomoda();
+                if (!soloFilas) LatidoExtras();   // (FV4) si se encendio o apago F8 o F9 con la ventana abierta
                 if (!soloFilas && (ticks++ & 3) == 0) Luces();
             }
 

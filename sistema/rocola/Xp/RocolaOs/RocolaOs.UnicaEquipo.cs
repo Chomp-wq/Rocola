@@ -441,6 +441,7 @@ namespace Rocola
             {
                 f.UnicaTarjetaFecha(u),
                 f.UnicaTarjetaReabrir(u),
+                f.UnicaTarjetaEstaVentana(u),   // (FV4) F8 y F9: sus interruptores
                 UnicaTarjeta.Nueva("VOLVER A EMPEZAR", unicaEqRosa, 1,
                     UnicaFilas.Botones(UnicaFilas.Boton("Dejar todo como de fábrica…", () => f.UnicaDejaDeFabrica(u))),
                     UnicaFilas.Texto(() => "Pregunta antes. No toca tu música, los créditos ni lo que la rocola ha aprendido."),

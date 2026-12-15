@@ -174,6 +174,7 @@ namespace Rocola
                 internal string Tipo, Titulo, Sub, Dur, Path, Genero, Iniciales;
                 internal string Qn;          // lo escrito con que se pinto ("" en una casilla «BUSCANDO EN SPOTIFY»: no lo usa)
                 internal int Subraya = -1;   // si con Qn se subraya algo en el titulo o el renglon de abajo (-1: no se ha mirado)
+                internal int Semana;         // (FV4, F22) las veces de la semana de la pastillita «N× ESTA SEMANA» (0: no sale)
                 internal SKBitmap Cover;
             }
             // si la tarjeta pintada con 'o' es la misma que se pintaria con 'f' (lo escrito solo cuenta si con alguno de los dos se subraya algo: el subrayado se mira
@@ -183,7 +184,7 @@ namespace Rocola
                 if (o == null) return false;
                 if (f.Nulo || o.Nulo) return f.Nulo && o.Nulo;
                 if (!(f.Kind == o.Kind && f.ColorTipo == o.ColorTipo && f.Cola == o.Cola && f.Suena == o.Suena && f.MarcaSp == o.MarcaSp && ReferenceEquals(f.Cover, o.Cover)
-                    && f.Tipo == o.Tipo && f.Titulo == o.Titulo && f.Sub == o.Sub && f.Dur == o.Dur && f.Path == o.Path && f.Genero == o.Genero && f.Iniciales == o.Iniciales)) return false;
+                    && f.Tipo == o.Tipo && f.Titulo == o.Titulo && f.Sub == o.Sub && f.Dur == o.Dur && f.Path == o.Path && f.Genero == o.Genero && f.Iniciales == o.Iniciales && f.Semana == o.Semana)) return false;
                 if (f.Qn == o.Qn) return true;
                 return !RocolaOsSubraya(o, sugNueva) && !RocolaOsSubraya(f, sugNueva);
             }
@@ -247,6 +248,7 @@ namespace Rocola
                 xp.Genero = f.Cover == null && GetGenero != null ? GetGenero(it) : null;
                 if (f.Cover == null) { f.Genero = GetGenero != null ? (GetGenero(it) ?? "") : ""; f.Iniciales = Iniciales(it); }
                 if (it.Kind == 2) f.Dur = GetDuracion != null ? (GetDuracion(it) ?? "") : "";
+                if (it.Kind == 2 && it.TrackRef != null) f.Semana = RocolaOsSemanaVeces(it.TrackRef.Path);   // (FV4, F22) apagada: 0
                 f.MarcaSp = RocolaOs.Activo && !RocolaOsSpDisp.Disponible && RocolaOsEsSpotifyItem(it);
                 f.Qn = it.Kind == RocolaOsSpKindEspera ? "" : qn;
                 return f;
