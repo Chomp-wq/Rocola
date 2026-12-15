@@ -724,6 +724,9 @@ reinicia_equipo_pedido() {
 	por=$(head -n 1 "$RUN/rocola-reinicia-equipo-ya" 2>/dev/null); rm -f "$RUN/rocola-reinicia-equipo-ya"
 	apunta "Reinicio del equipo pedido por la rocola (${por:-sin motivo})"; sync; reboot; sleep 60
 }
+# LA TEMPERATURA DEL PROCESADOR (la 55, B24, 15-12-2026): rocola-xp la lee de /sys/class/hwmon (RocolaOs.Temperatura.cs) del sensor «k10temp».
+# El modulo viene en el sistema y udev suele cargarlo solo; si no esta cargado, se carga una vez aqui. Si falla (otro procesador), nada.
+[ -d "${ROCOLA_SYS_MODULOS:-/sys/module}/k10temp" ] || ${ROCOLA_MODPROBE:-modprobe} k10temp >/dev/null 2>&1 || :
 while :; do
 	reinicia_equipo_pedido
 	vg_revisa

@@ -21,7 +21,7 @@
 //      se oye cada zona y queda apuntado con la fecha en rocola_bocinas_recorrido.txt.
 // TODO ESTO VIVE EN UNA FUNCION PROPIA («telefono_ideas», encendida de fabrica; sin ROCOLA_OS, nada). Lo que el telefono manda corre en el hilo de la pantalla (RocolaOsTelefonoOrden); lo que
 // sirve el telefono por rutas aparte (la foto, las portadas, la subida) corre en el hilo de su conexion. Nada de aqui cambia lo que se ve ni lo que se oye en la rocola.
-// PARA LAS PRUEBAS (solo existen en las pruebas): ROCOLA_TELEFONO_AVISO_PRUEBA=sonido,spotify,espacio,memoria,sistema,disco (finge esas fallas), ROCOLA_TELEFONO_SUBE_TOPE (bytes por
+// PARA LAS PRUEBAS (solo existen en las pruebas): ROCOLA_TELEFONO_AVISO_PRUEBA=sonido,spotify,espacio,memoria,sistema,disco,temperatura (finge esas fallas), ROCOLA_TELEFONO_SUBE_TOPE (bytes por
 // subida), ROCOLA_TELEFONO_FOTO_CADA_MS, y las de Archivos (ROCOLA_ARCHIVOS_MONTAJES, ROCOLA_ARCHIVOS_MUSICA_LIBRE).
 using System;
 using System.Collections.Generic;
@@ -186,6 +186,14 @@ namespace Rocola
                 bool mal; string res = UnicaActResultado(out mal);
                 if (finge.Contains("sistema")) { mal = true; res = "El sistema 99 no arrancó bien tres veces y la rocola volvió sola al anterior. Ese no se vuelve a instalar. (aviso de prueba)"; }
                 if (mal && res != null) r.Add(new[] { "sistema", "Un sistema nuevo falló y volvió al anterior", res, "Qué hacer: nada urgente; avisa a quien la cuida y manda la bitácora («Sacar la bitácora»)." });
+            }
+            catch { }
+            // (la 55, B24) la computadora se calienta (RocolaOs.Temperatura.cs)
+            try
+            {
+                string[] tv = RocolaOsTemperatura.Aviso;
+                if (finge.Contains("temperatura")) tv = new[] { "temperatura", "La rocola se está calentando", "El procesador está en 68.5 °C desde las 22:14 (más de 2 minutos arriba de 65.0 °C). (aviso de prueba)", "Qué hacer: con la rocola apagada, limpia el ventilador y las rejillas de la computadora y revisa que le entre aire al mueble." };
+                if (tv != null) r.Add(tv);
             }
             catch { }
             ideasAvisoCache = r;
@@ -457,6 +465,7 @@ namespace Rocola
         {
             internal string Dia = ""; internal int Sonaron, Monedas, Devueltas, Cortes; internal int[] Horas = new int[24];
             internal int DesdeTel;   /* (la 55, TF) las que puso el telefono: aparte de las monedas */ internal int PausaMs = -1, MemoriaMb = -1, Faltan = -1, Estimadas, EstimadasPeorDec; internal long EstimadasSumaDec;   // (la 55, B3)
+            internal int TempMaxDec = -1;   // (la 55, B24) la temperatura mas alta de la noche (decimas de grado; -1: no se supo)
             internal Noche Copia() { Noche n = (Noche)MemberwiseClone(); n.Horas = (int[])Horas.Clone(); return n; }
         }
         private static readonly object cj = new object();
@@ -493,6 +502,7 @@ namespace Rocola
                                 if (n.Estimadas == 0) { n.EstimadasSumaDec = 0; n.EstimadasPeorDec = 0; }
                             }
                             if (c.Length >= 14) n.DesdeTel = Math.Max(0, Num(c[13], 0));   // (la 55, TF)
+                            if (c.Length >= 15) n.TempMaxDec = Math.Max(-1, Num(c[14], -1));   // (la 55, B24)
                             noches.Add(n);
                         }
                 }
@@ -561,6 +571,7 @@ namespace Rocola
             if (b.PausaMs > a.PausaMs) { a.PausaMs = b.PausaMs; c = true; }
             if (b.MemoriaMb > a.MemoriaMb) { a.MemoriaMb = b.MemoriaMb; c = true; }
             if (b.Faltan >= 0 && b.Faltan != a.Faltan) { a.Faltan = b.Faltan; c = true; }
+            if (b.TempMaxDec > a.TempMaxDec) { a.TempMaxDec = b.TempMaxDec; c = true; }   // (la 55, B24)
             if (b.Estimadas > 0)
             {
                 a.EstimadasPeorDec = a.Estimadas > 0 ? Math.Min(a.EstimadasPeorDec, b.EstimadasPeorDec) : b.EstimadasPeorDec;
@@ -588,6 +599,22 @@ namespace Rocola
                 string dia = AtraccionSemanaDatos.ClaveDia(t);
                 Noche n = Hoy(t, false);
                 if (n != null) { if (Junta(n, b)) sucio = true; return; }
+                if (pendiente == null || pendiente.Dia != dia) pendiente = new Noche { Dia = dia };
+                Junta(pendiente, b);
+            }
+        }
+        // (la 55, B24) una lectura de la temperatura (decimas de grado): si es la mas alta, a la noche de 't' (o a la que espera a que se cree, como la salud)
+        internal static void ApuntaTemperatura(DateTime t, int decimas)
+        {
+            if (decimas < 0) return;
+            Carga();
+            lock (cj)
+            {
+                if (t.Year < 2026) return;
+                Noche b = new Noche { TempMaxDec = decimas };
+                Noche n = Hoy(t, false);
+                if (n != null) { if (Junta(n, b)) sucio = true; return; }
+                string dia = AtraccionSemanaDatos.ClaveDia(t);
                 if (pendiente == null || pendiente.Dia != dia) pendiente = new Noche { Dia = dia };
                 Junta(pendiente, b);
             }
@@ -639,12 +666,13 @@ namespace Rocola
                 if (!sucio || (!ya && Environment.TickCount64 - guardadoMs < 60000)) return;
                 StringBuilder sb = new StringBuilder("# el diario de la noche (la noche cambia a las 8 de la manana): N|dia|sonaron|monedas|devueltas|cortes|canciones por hora de 0 a 23"
                     + "|la pausa mas larga de la limpieza de memoria (ms)|la memoria maxima (MB)|las que faltaban por medir|las que sonaron con la ganancia estimada|la suma y la mas baja"
-                    + " de lo que salieron respecto al objetivo (decimas de dB); -1: no se supo\n");
+                    + " de lo que salieron respecto al objetivo (decimas de dB); -1: no se supo; detras, si las hubo: las que puso el telefono y la temperatura mas alta (decimas de grado)\n");
                 foreach (Noche n in noches)
                 {
                     sb.Append("N|").Append(n.Dia).Append('|').Append(n.Sonaron).Append('|').Append(n.Monedas).Append('|').Append(n.Devueltas).Append('|').Append(n.Cortes).Append('|').Append(string.Join(",", n.Horas));
                     foreach (long v in new long[] { n.PausaMs, n.MemoriaMb, n.Faltan, n.Estimadas, n.EstimadasSumaDec, n.EstimadasPeorDec }) sb.Append('|').Append(v.ToString(CultureInfo.InvariantCulture));
-                    if (n.DesdeTel > 0) sb.Append('|').Append(n.DesdeTel.ToString(CultureInfo.InvariantCulture));   // (la 55, TF) solo si hubo; sin ellas el archivo sale como antes
+                    if (n.DesdeTel > 0 || n.TempMaxDec >= 0) sb.Append('|').Append(n.DesdeTel.ToString(CultureInfo.InvariantCulture));   // (la 55, TF) solo si hubo (o va la temperatura detras); sin ellas el archivo sale como antes
+                    if (n.TempMaxDec >= 0) sb.Append('|').Append(n.TempMaxDec.ToString(CultureInfo.InvariantCulture));   // (la 55, B24) al final: la version de antes no lo lee
                     sb.Append('\n');
                 }
                 texto = sb.ToString(); sucio = false; guardadoMs = Environment.TickCount64;
@@ -702,12 +730,13 @@ namespace Rocola
         // estimadas con su promedio y la mas baja respecto al objetivo, en dB. Sin nada que decir, nada.
         private static void SaludJson(StringBuilder s, Noche n)
         {
-            if (n.PausaMs < 0 && n.MemoriaMb < 0 && n.Faltan < 0 && n.Estimadas == 0) return;
+            if (n.PausaMs < 0 && n.MemoriaMb < 0 && n.Faltan < 0 && n.Estimadas == 0 && n.TempMaxDec < 0) return;
             s.Append(",\"salud\":{\"pausa_ms\":").Append(n.PausaMs.ToString(CultureInfo.InvariantCulture)).Append(",\"memoria_mb\":").Append(n.MemoriaMb.ToString(CultureInfo.InvariantCulture))
                 .Append(",\"faltan\":").Append(n.Faltan.ToString(CultureInfo.InvariantCulture)).Append(",\"estimadas\":").Append(n.Estimadas.ToString(CultureInfo.InvariantCulture));
             if (n.Estimadas > 0)
                 s.Append(",\"estimadas_db\":").Append((n.EstimadasSumaDec / 10.0 / n.Estimadas).ToString("0.0", CultureInfo.InvariantCulture))
                     .Append(",\"estimadas_peor_db\":").Append((n.EstimadasPeorDec / 10.0).ToString("0.0", CultureInfo.InvariantCulture));
+            if (n.TempMaxDec >= 0) s.Append(",\"temp_max\":").Append((n.TempMaxDec / 10.0).ToString("0.0", CultureInfo.InvariantCulture));   // (la 55, B24)
             s.Append('}');
         }
         // (pruebas) las noches tal cual
