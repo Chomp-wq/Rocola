@@ -61,14 +61,14 @@ namespace Rocola
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = F18, DeFabrica = false,
+                Nombre = F18, DeFabrica = true,
                 Que = "con una moneda y 20 s sin elegir nada, la estrella pregunta «¿Necesitas ayuda?» (verde = si, rojo = no); con si abre el buscador y el asistente juntos (F18, 9-12-2026)",
                 Latido = f => f.RocolaOsFv3AyudaLatido(),
                 AlCerrar = (f, r) => f.RocolaOsFv3AyudaCierra(),
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = F14, DeFabrica = false,
+                Nombre = F14, DeFabrica = true,
                 Que = "el buscador con las letras en orden ABC y mas grandes, sin los numeros, y las sugerencias grandes desde 2 letras (F14, 9-12-2026)",
             });
         }

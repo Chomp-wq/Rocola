@@ -30,18 +30,18 @@ namespace Rocola
         {
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = Pared, DeFabrica = false,
+                Nombre = Pared, DeFabrica = true,
                 Que = "letras mas grandes en la pared y en el disco abierto: el rotulo bajo la portada, la ficha y el titulo (F3, 9-12-2026)",
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = Nuevo, DeFabrica = false,
+                Nombre = Nuevo, DeFabrica = true,
                 Que = "«NUEVO» en los discos agregados en las ultimas 2 semanas y «Musica nueva: N discos esta semana» en la atraccion (F4, 9-12-2026)",
                 AlCerrar = (f, razon) => RocolaOsFv2NuevoTabla.Cierra(),
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = Dibujada, DeFabrica = false,
+                Nombre = Dibujada, DeFabrica = true,
                 Que = "una portada dibujada con el color del genero y el nombre para los discos que no tienen (F5, 9-12-2026)",
             });
             RocolaOs.Registra(new RocolaOsFuncion
