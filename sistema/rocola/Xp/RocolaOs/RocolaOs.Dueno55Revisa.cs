@@ -31,6 +31,14 @@ namespace Rocola
         internal sealed class Copia { internal string Ruta, Disco; internal float Seg; }
         internal sealed class Repetida { internal string Titulo, Artista; internal List<Copia> Copias = new List<Copia>(); }
         internal sealed class SinPortada { internal string Carpeta, Artista, Nombre; }
+        // (al juntar con FAB) la portada dibujada de F5 (encendida de fabrica: rocola_portadas_dibujadas/) NO cuenta como portada: el disco sigue «sin portada»
+        internal static bool PortadaPropia(string cover)
+        {
+            if (string.IsNullOrEmpty(cover)) return false;
+            string dib = RocolaOsFv2Portadas.Carpeta;
+            if (!string.IsNullOrEmpty(dib) && cover.StartsWith(dib.TrimEnd('/') + "/", StringComparison.Ordinal)) return false;
+            return cover.IndexOf("/rocola_portadas_dibujadas/", StringComparison.Ordinal) < 0;
+        }
         internal sealed class Danado { internal string Ruta, Titulo, Artista, Motivo; }
         internal sealed class Resultado
         {
@@ -247,7 +255,7 @@ namespace Rocola
                 foreach (Album al in albums)
                 {
                     if (al == null || al.IsTop || al.Tracks == null || al.Tracks.Count == 0) continue;
-                    discos.Add(new RocolaOsRevisa.DiscoFoto { Carpeta = al.Folder, Artista = al.Artist, Nombre = al.Name, Portada = !string.IsNullOrEmpty(al.CoverPath), Canciones = al.Tracks.Count });
+                    discos.Add(new RocolaOsRevisa.DiscoFoto { Carpeta = al.Folder, Artista = al.Artist, Nombre = al.Name, Portada = RocolaOsRevisa.PortadaPropia(al.CoverPath), Canciones = al.Tracks.Count });
                     string nd = string.IsNullOrEmpty(al.Name) ? (al.Artist ?? "") : (al.Artist ?? "") + " - " + al.Name;
                     foreach (Track t in al.Tracks)
                     {
