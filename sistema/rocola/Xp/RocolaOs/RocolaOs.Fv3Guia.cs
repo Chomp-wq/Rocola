@@ -48,6 +48,7 @@ namespace Rocola
         internal const float PW = 1100f, PH = 270f;
         internal static readonly string Peli = Environment.GetEnvironmentVariable("ROCOLA_GUIA_PELI");
         internal static readonly double PeliPaso = double.TryParse(Environment.GetEnvironmentVariable("ROCOLA_GUIA_PELI_PASO"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double pp) && pp > 0 ? pp : 50.0;   // ms de la guia por cuadro del video
+        internal static readonly double PeliDesde = double.TryParse(Environment.GetEnvironmentVariable("ROCOLA_GUIA_PELI_DESDE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double pd) && pd > 0 ? pd : 0.0;   // (el video) desde que ms de la guia empieza (para rehacer solo un trozo)
         internal static volatile string PidePng;   // (el video) el compositor la guarda tras componer y la borra
 
         // los dibujos
@@ -330,7 +331,7 @@ namespace Rocola
                 for (int k = 0; k < 5; k++)
                 {
                     float h = .42f + .58f * (.5f + .5f * (float)Math.Sin(t * (6.2 + k * 1.7) + k * 1.3));
-                    Pon(BARRA, cx - 160 + 238 + 16 * k, cy - 62 + 92, 1f, h, a * s);
+                    Pon(BARRA, cx - 160 + 252 + 14 * k, cy - 62 + 92, 1f, h, a * s);
                 }
                 float p = Seg(v, 1.5, 6.5) * .5f;
                 float w = Math.Max(.01f, 288 * p);
@@ -683,7 +684,7 @@ namespace Rocola
             Caja(g, 2, 2, 316, 120, 18, C(11, 19, 38), C(110, 235, 140, 220), 2.6f);
             Portada(g, 14, 14, 72, 0x7A1FA8);
             using (Rocola.Nativo.Letra f = Fu(fam, 14, s)) Escribe(g, "AHORA SUENA", f, C(120, 240, 150), 98, 12, 200, 20, Alinea.Cerca);
-            using (Rocola.Nativo.Letra f = Fu(fam, 23, s)) Escribe(g, "Mi canción", f, C(255, 255, 255), 98, 32, 130, 30, Alinea.Cerca);
+            using (Rocola.Nativo.Letra f = Fu(fam, 21, s)) Escribe(g, "Mi canción", f, C(255, 255, 255), 98, 32, 140, 30, Alinea.Cerca);
             using (Rocola.Nativo.Letra f = Fu(fam, 15, s)) Escribe(g, "Los Ejemplos", f, C(170, 195, 250), 98, 62, 130, 22, Alinea.Cerca);
             using (SKPaint p = Rel(C(255, 255, 255, 40))) g.DrawRoundRect(new SKRect(16, 104, 304, 110), 3, 3, p);
         }
@@ -768,24 +769,24 @@ namespace Rocola
             {
                 for (int i = 0; i < 10; i++)
                 {
-                    double ang = -Math.PI / 2 + i * Math.PI / 5; float rr = (i % 2 == 0) ? 24f : 10.5f;
-                    float px = 230f + rr * (float)Math.Cos(ang), py = 28f + rr * (float)Math.Sin(ang);
+                    double ang = -Math.PI / 2 + i * Math.PI / 5; float rr = (i % 2 == 0) ? 17f : 7.5f;
+                    float px = 234f + rr * (float)Math.Cos(ang), py = 21f + rr * (float)Math.Sin(ang);
                     if (i == 0) estrella.MoveTo(px, py); else estrella.LineTo(px, py);
                 }
                 estrella.Close();
-                using (SKShader sh = SKShader.CreateRadialGradient(new SKPoint(226, 20), 34, new[] { C(255, 244, 170), C(240, 184, 40) }, null, SKShaderTileMode.Clamp))
+                using (SKShader sh = SKShader.CreateRadialGradient(new SKPoint(230, 16), 26, new[] { C(255, 244, 170), C(240, 184, 40) }, null, SKShaderTileMode.Clamp))
                 using (SKPaint p = new SKPaint { IsAntialias = true, Shader = sh }) g.DrawPath(estrella, p);
                 using (SKPaint p = Tra(C(160, 105, 20), 2.4f)) g.DrawPath(estrella, p);
             }
             using (Rocola.Nativo.Letra f = Fu(fam, 11.5f, s)) Escribe(g, "¡HOLA! TE ACOMPAÑO PASO A PASO", f, C(150, 215, 255), 14, 30, 190, 18, Alinea.Cerca);
             using (Rocola.Nativo.Letra f = Fu(fam, 20, s)) Escribe(g, "¿Qué quieres hacer?", f, C(246, 248, 255), 14, 50, 232, 32, Alinea.Cerca);
             string[] nombres = { "Poner una canción", "Buscar una canción por su nombre", "Aprender a moverme" };
-            using (Rocola.Nativo.Letra f = Fu(fam, 13, s))
+            using (Rocola.Nativo.Letra f = Fu(fam, 12, s))
                 for (int i = 0; i < 3; i++)
                 {
                     float y = 88 + 40 * i;
                     Caja(g, 12, y, 236, 34, 9, C(28, 42, 68, 150), C(90, 113, 150, 190), 1.2f);
-                    Escribe(g, nombres[i], f, C(246, 248, 255), 22, y, 220, 34, Alinea.Cerca);
+                    Escribe(g, nombres[i], f, C(246, 248, 255), 18, y, 226, 34, Alinea.Cerca);
                 }
         }
     }
@@ -806,7 +807,7 @@ namespace Rocola
             if (t.Fin > 0 && t.Fin + RocolaOsGuia.RepiteMs > rocolaOsGuiaProxima) rocolaOsGuiaProxima = t.Fin + RocolaOsGuia.RepiteMs;
             if (ahora < rocolaOsGuiaProxima) return;
             if (searchOpen || configMode || ajustesAbiertos || AsistenteVisible || videoOn || !AvisoClaro()) return;
-            if (t.Bmp == null || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != Letras.Resuelve("Trebuchet MS")) return;   // aun no estan los dibujos: se espera
+            if (t.Bmp == null || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != RocolaOsFv3GuiaFamilia()) return;   // aun no estan los dibujos: se espera
             if (HayTopNoche())   // (la lista de «lo mas pedido» ocupa la pantalla 15 s de cada 45: la animacion no sale en sus ultimos 9 s de escaparate ni mientras sale; si la lista le cae encima, se para y sigue)
             {
                 double ciclo = VitrinaMs + TopMs, tt = (ahora - atrDesde) % ciclo;
@@ -828,7 +829,8 @@ namespace Rocola
             return MezclaTop(GpuPanel.AhoraMs() - atrDesde, HayTopNoche());
         }
 
-        private static string rocolaOsGuiaFamilia;
+        private static string rocolaOsGuiaFamilia, rocolaOsGuiaFamResuelta;
+        private static string RocolaOsFv3GuiaFamilia() { if (rocolaOsGuiaFamResuelta == null) rocolaOsGuiaFamResuelta = Letras.Resuelve("Trebuchet MS"); return rocolaOsGuiaFamResuelta; }
         private float RocolaOsFv3GuiaEscala()
         {
             int W = ClientSize.Width, H = ClientSize.Height;
@@ -839,7 +841,7 @@ namespace Rocola
         // hornea los dibujos en un hilo de fondo (nice 19): al entrar la atraccion, o si cambio la escala (otra resolucion) o la letra
         private void RocolaOsFv3GuiaPideHorneo(RocolaOsGuiaTarjeta t)
         {
-            float s = RocolaOsFv3GuiaEscala(); string fam = Letras.Resuelve("Trebuchet MS");
+            float s = RocolaOsFv3GuiaEscala(); string fam = RocolaOsFv3GuiaFamilia();
             if (t.Horneando || t.Has || t.Nuevo != null) return;
             if (t.Bmp != null && t.S == s && rocolaOsGuiaFamilia == fam) return;
             t.Horneando = true;
@@ -901,7 +903,7 @@ namespace Rocola
             double ahora = AhoraMs(), u;
             bool peli = RocolaOsGuia.Peli != null && RocolaOsGuia.Peli.Length > 0;
             float cub = 0f;
-            if (peli) u = t.Cuadros * RocolaOsGuia.PeliPaso;   // (el video) 20 cuadros por segundo exactos (50 ms; con ROCOLA_GUIA_PELI_PASO otro paso, para una hoja de contactos)
+            if (peli) u = RocolaOsGuia.PeliDesde + t.Cuadros * RocolaOsGuia.PeliPaso;   // (el video) 20 cuadros por segundo exactos (50 ms; con ROCOLA_GUIA_PELI_PASO otro paso, para una hoja de contactos)
             else
             {
                 // el reloj de la guia: avanza solo mientras se ve. Con la lista de «lo mas pedido» encima se para y, ya del todo tapada, vuelve al principio del paso en que iba

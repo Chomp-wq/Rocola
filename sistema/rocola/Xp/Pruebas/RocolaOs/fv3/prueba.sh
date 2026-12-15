@@ -3,11 +3,11 @@
 # del buscador). Las pruebas las apagan en lib.sh (guia_atraccion=0 y las 15 de FAB): con todas apagadas, igual que la base; cada escena enciende lo suyo.
 #   bash prueba.sh PROGRAMA [escenas...]     PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA
 #   REF: la base (por defecto junta27-bin); W: la carpeta de trabajo; CAP: las capturas para el dueno
-# escenas: apagado (todo apagado = la base, capturas byte a byte), f6, f18, f18no, f18sin, f14
+# escenas: apagado (todo apagado = la base, capturas byte a byte), f6, f6top (la guia con la lista de «lo mas pedido» encima: se va y sigue), f18, f18no, f18sin, f14
 . "$(dirname "$0")/lib.sh"
 set -u
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado f6 f18 f18no f18sin f14}"
+escenas="${*:-apagado f6 f6top f18 f18no f18sin f14}"
 REF=${REF:-/root/rocola-trabajo/v55/junta27-bin}
 CAP=${CAP:-/root/rocola-trabajo/v55/VIS/FV3}
 mkdir -p "$W" "$CAP"
@@ -50,6 +50,23 @@ for e in $escenas; do
       si "f6 $med: los pasos son distintos entre si (la animacion avanza: 1 contra 3, 3 contra 5 y 5 contra 9)" bash -c "python3 '$G/mide.py' region '$W/f6-$med-on-p1.png' '$W/f6-$med-on-p3.png' $Z 3 && python3 '$G/mide.py' region '$W/f6-$med-on-p3.png' '$W/f6-$med-on-p5.png' $Z 3 && python3 '$G/mide.py' region '$W/f6-$med-on-p5.png' '$W/f6-$med-on-p9.png' $Z 3"
       si "f6 $med: la guia se horneo en un hilo de fondo (la bitacora lo dice)" bash -c "tr -d '\\r' < '$W/datos-f6-$med-on/rocola_os_bitacora.txt' | grep -q 'guia_atraccion.*horneados.*hilo de fondo'"
       si "f6 $med: la estrella NO se abrio (ninguna pregunta de ayuda en la bitacora)" bash -c "! tr -d '\\r' < '$W/datos-f6-$med-on/rocola_os_bitacora.txt' | grep -q 'necesitas_ayuda'"
+    done ;;
+  f6top)
+    # (F6B) con la lista de «lo mas pedido» (3 canciones de la semana en rocola_semana.txt): la atraccion entra a los ~40 s, la guia sale a los ~52 s, la lista tapa de los ~70 a los ~85 s
+    # (30 s de escaparate y 15 de lista): a los 62 s la guia se ve, a los 78 s (con la lista) NO se ve, y a los 96 s (la lista ya se fue) la guia sigue
+    Z="0.08 0.66 0.92 0.98"
+    for med in 1280x1024; do
+      for modo in on off; do
+        n="f6top-$med-$modo"; extra=(); [ $modo = on ] && extra=("guia_atraccion=1")
+        d=$(datos "$n" "${extra[@]}") || exit 1
+        hoy=$(TZ=America/Mexico_City date +%F)
+        { echo "semana=1"; for c in "01 Cancion 1" "02 Cancion 2"; do echo "$hoy|5|$d/musica/Los Ejemplos - Disco Uno/$c.mp3"; done; echo "$hoy|4|$d/musica/Otra Banda/01 Tema 1.mp3"; } > "$d/rocola_semana.txt"
+        abre "$n" "$d" "$prog" "" 112 $med "62:$W/$n-antes.png,78:$W/$n-lista.png,96:$W/$n-despues.png" ""
+      done
+      si "f6top $med: antes de la lista la guia se ve (62 s, DISTINTA del apagado)" python3 "$G/mide.py" region "$W/f6top-$med-on-antes.png" "$W/f6top-$med-off-antes.png" $Z 6
+      si "f6top $med: con la lista encima la guia NO se ve (78 s, casi igual al apagado)" python3 "$G/mide.py" quieta "$W/f6top-$med-on-lista.png" "$W/f6top-$med-off-lista.png" $Z 4
+      si "f6top $med: al volver el escaparate la guia sigue (96 s, DISTINTA del apagado)" python3 "$G/mide.py" region "$W/f6top-$med-on-despues.png" "$W/f6top-$med-off-despues.png" $Z 6
+      cp "$W/f6top-$med-on-lista.png" "$CAP/F6-$med-con-la-lista-encima.png"; cp "$W/f6top-$med-on-despues.png" "$CAP/F6-$med-despues-de-la-lista.png"
     done ;;
   f18|f18no|f18sin)
     for med in 1280x1024 1024x768; do
