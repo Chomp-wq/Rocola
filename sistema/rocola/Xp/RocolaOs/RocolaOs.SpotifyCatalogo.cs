@@ -144,6 +144,8 @@ namespace Rocola
             if (rocolaOsSpAdelantosBuscador >= RocolaOsSpTopeAdelantos) return;   // (revision: la cuota; quien baja despacio por la lista no gasta mas)
             Album a = it.AlbumRef;
             string unida = RocolaOsSpotifyUnidaId(it);   // (23-11-2026) tu artista que Spotify tambien tiene: la primera pagina de su pared unida
+            // (15-12-2026, encargo DORADO) tu artista sin unida apuntada: se pide YA su id de Spotify por su nombre (1 peticion; luego de memoria), para que al elegirla casi siempre ya este la unida
+            if (unida == null && it.Kind == 0 && !RocolaOsEsSpotify(a) && RocolaOsSpotifyCatalogoVa && !RocolaOsSpotifyCatalogoApi.SinRed && RocolaOsSpotifyTuyos().Contains(MotorBusqueda.Normaliza(it.Display ?? ""))) { RocolaOsSpotifyArtistaIdPide(it, false); return; }
             if ((!RocolaOsEsSpotify(a) && unida == null) || !RocolaOsSpotifyCatalogoVa || RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.SinRed || !RocolaOsSpotifyCatalogoApi.HayLlave) return;
             if (rocolaOsSpTarjetasAdelantadas == null) rocolaOsSpTarjetasAdelantadas = new HashSet<Album>();
             if (rocolaOsSpTarjetasAdelantadas.Contains(a)) return;

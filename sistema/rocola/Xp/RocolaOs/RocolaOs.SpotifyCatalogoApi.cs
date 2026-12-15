@@ -633,6 +633,7 @@ namespace Rocola
                 return mejor;
             }
             if (p.Que == ParedArtista || p.Que == ParedTodos || p.Que == ParedCanciones) return AtiendePagina(c, m, p, out error);
+            if (p.Que == ArtistaIdQue) return AtiendeArtistaId(c, m, p, out error);   // (15-12-2026, encargo DORADO: RocolaOs.SpotifyArtistaId.cs)
             if (p.Que == AtajoTop || p.Que == AtajoRecientes)
             {
                 List<RocolaOsSpotifyCatalogoCancion> ya = AtajoYa(p.Que);

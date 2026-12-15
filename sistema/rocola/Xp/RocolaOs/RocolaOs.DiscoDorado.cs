@@ -1,12 +1,12 @@
 // EL DISCO DORADO (buscador nuevo, encargo D; REDISENO_BUSCADOR/PROPUESTA.md, V5 y V6; el dueno, 1-12-2026: «haciendo que aparezca en la primera
 // casilla un disco que pone las top canciones del artista segun Spotify, este disco brillara en dorado»; aprobado: el dibujo A «disco de oro» y 20
-// canciones). Una parte de Form1, encima de las paredes del buscador (RocolaOs.SpotifyCatalogoParedes.cs).
+// canciones; 15-12-2026, el dueno: «las mejores 10 canciones del artista»: ahora 10). Una parte de Form1, encima de las paredes del buscador (RocolaOs.SpotifyCatalogoParedes.cs).
 //   - LA CASILLA: la PRIMERA de la pared de un artista que Spotify conoce (la del artista solo de Spotify y la pared unida: ahora el dorado va
 //     ANTES de tus discos) es «Lo mejor de ARTISTA». Sustituye a «Canciones de ARTISTA» y al atajo «LAS MEJORES CANCIONES DE…» (que se quitaron:
 //     era la misma peticion y la misma lista). En la pared de un artista que Spotify no conoce (solo tus discos) y en «Todos los discos de…», no hay.
-//   - QUE CANCIONES: la misma peticion de siempre (search q=artist:"NOMBRE" type=track, de 10 en 10, en el orden de Spotify). Las 20 PRIMERAS que
+//   - QUE CANCIONES: la misma peticion de siempre (search q=artist:"NOMBRE" type=track, de 10 en 10, en el orden de Spotify). Las 10 PRIMERAS (antes 20) que
 //     son de ese artista (por el id de artista de la pista: EsDeArtista) y sin la misma cancion en otra edicion (la clave de titulo base y marcas
-//     de version, la de la sustitucion): con dos paginas bastan; si tras filtrar quedan menos de 20 se pide una tercera y una cuarta, nunca mas.
+//     de version, la de la sustitucion): con UNA pagina basta; si tras filtrar quedan menos de 10 se pide una segunda y, si hace falta, una tercera y una cuarta, nunca mas.
 //     En SU ORDEN (no «las tuyas primero»). Una cancion que TIENES en tu disco (el mismo titulo y la misma duracion con holgura) sale en su sitio
 //     pero suena desde tu MP3, con su credito de siempre (su Track va con tu disco de verdad: g673). Numeradas 1 a N («01 Titulo»).
 //   - COMO SE VE: portada dibujada (RocolaOs.DiscoDoradoCubierta.cs); el rotulo de la casilla «LO MEJOR DE ARTISTA» (g670: AlbumLabel); la ficha
@@ -15,7 +15,7 @@
 //   - EL INTERRUPTOR: funcion «disco_dorado» (encendida de fabrica; vale desde el siguiente arranque, como toda funcion). Apagada, sin ROCOLA_OS o
 //     sin el modo Spotify: la primera casilla es el mismo disco con las mismas canciones (y su misma regla de no repetir ni de otros artistas) pero
 //     dibujado como un disco cualquiera: «ARTISTA - Lo mejor» con la foto del artista de portada, sin halo ni dorado.
-//   - LA CUOTA: 2 peticiones de 10 al entrar (3 o 4 solo si el filtro lo pide); la primera se adelanta si la casilla se queda elegida (g52). Se
+//   - LA CUOTA: 1 peticion de 10 al entrar (2, 3 o 4 solo si el filtro lo pide; antes 2 siempre, 15-12-2026); la primera se adelanta si la casilla se queda elegida (g52). Se
 //     usa la memoria de paginas de siempre (RocolaOsSpotifyCatalogoApi.PaginaYa): su duracion no cambia aqui.
 // Ganchos: g670 (el rotulo), g671 (el titulo del disco abierto), g672 (el destello y donde va el aura), g673 (la cancion tuya con su disco), g674 (el
 // aura, detras de la rejilla), g675 (el contorno dorado de la elegida), g676 (el rotulo en dorado), g677 (la ficha), g678 (el renglon de debajo del
@@ -34,7 +34,7 @@ namespace Rocola
     public partial class Form1
     {
         internal const string RocolaOsDoradoFuncion = "disco_dorado";
-        private const int RocolaOsDoradoCanciones = 20;         // las que trae el disco dorado
+        private const int RocolaOsDoradoCanciones = 10;         // las que trae el disco dorado (15-12-2026, el dueno: «las mejores 10 canciones del artista»; antes 20)
         private const int RocolaOsDoradoPeticiones = 4;         // como mucho, de 10 en 10
         private const int RocolaOsDoradoToleranciaMs = 10000;   // tu cancion y la de Spotify: la misma duracion con esta holgura (si se sabe de las dos)
 
@@ -46,7 +46,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = RocolaOsDoradoFuncion,
-                Que = "el disco dorado: la primera casilla de la pared de un artista del buscador, «Lo mejor de ARTISTA» (sus 20 canciones mas conocidas segun Spotify), con su halo dorado (buscador nuevo, 1-12-2026)",
+                Que = "el disco dorado: la primera casilla de la pared de un artista del buscador, «Lo mejor de ARTISTA» (sus 10 canciones mas conocidas segun Spotify), con su halo dorado (buscador nuevo, 1-12-2026)",
                 DeFabrica = true,
                 // (revision 52, B4) la portada dorada (512x512, PNG) se hornea de fondo al arrancar, no en el hilo de la pantalla la primera vez que se abre una pared de artista
                 Arranca = f => { RocolaOs.Hilo("dorado-hornea", delegate { f.RocolaOsDoradoPortada(); }); },
@@ -180,7 +180,7 @@ namespace Rocola
 
         // ================================================================= sus canciones =================================================
 
-        // la siguiente pagina de 10, si alguien esta dentro (o la primera, de adelanto) y faltan canciones: hasta 20, y 4 peticiones como mucho
+        // la siguiente pagina de 10, si alguien esta dentro (o la primera, de adelanto) y faltan canciones: hasta 10 (la 2.a pagina solo si tras filtrar quedan menos de 10), y 4 peticiones como mucho
         private void RocolaOsSpotifyCancionesSigue(Album a, RocolaOsSpotifyCancionesDe c)
         {
             if (c.Pidiendo || c.Acabado) return;
@@ -214,7 +214,7 @@ namespace Rocola
         }
         // (la 53, A1) LA PAGINA SIGUIENTE DEL DISCO DORADO SALE SIN ESPERAR A LA PANTALLA, SOLO CON ALGUIEN DENTRO (la ficha de la pared sigue pidiendo solo la 1a): en cuanto llega una pagina (en el hilo del catalogo) se pide la que sigue, solo para la memoria
         // del cliente (sin respuesta que procesar: no toca nada de la pantalla); cuando la pantalla termina con la de antes y pide la siguiente, ya esta (PaginaYa) y se pide la que sigue de esa.
-        // Hasta 4 peticiones y 50 de offset, como siempre; solo si aun con todas las canciones de la pagina que llego (y las de antes) no se llega a las 20. Lee solo c.Nombre/c.Pedidas (no cambian a la vez)
+        // Hasta 4 peticiones y 50 de offset, como siempre; solo si aun con todas las canciones de la pagina que llego (y las de antes) no se llega a las 10. Lee solo c.Nombre/c.Pedidas (no cambian a la vez)
         private void RocolaOsSpotifyAdelantaSiguiente(Album a, RocolaOsSpotifyCancionesDe c, int desde, RocolaOsSpotifyCatalogoPagina pg, Func<bool> sigue)
         {
             try
@@ -282,11 +282,11 @@ namespace Rocola
             c.Siguiente = desde + RocolaOsSpotifyCatalogoApi.PorPaginaPared;
             // (7-12-2026, la 53, A3) UNA PAGINA CON MENOS DE 10 NO ES EL FIN DE LA LISTA: con «market» Spotify quita lo que no se puede tocar DESPUES de paginar, asi que la 1a pagina
             // de «Lo mejor de Banda San Miguel» traia 5 y el disco se quedaba con 5 canciones. El fin es una pagina SIN NADA (Crudos == 0), pasar del «total» que dice Spotify
-            // o los topes de siempre (20 canciones, 4 peticiones, 50 de offset)
+            // o los topes de siempre (10 canciones, 4 peticiones, 50 de offset)
             string fin = null;
             if (pg.Crudos == 0) fin = "vacia";
             else if (c.Siguiente >= Math.Min(c.Total, RocolaOsSpotifyCatalogoApi.TopeCanciones)) fin = "total";
-            else if (a.Tracks.Count >= RocolaOsDoradoCanciones) fin = "veinte";
+            else if (a.Tracks.Count >= RocolaOsDoradoCanciones) fin = "diez";
             else if (c.Pedidas >= RocolaOsDoradoPeticiones) fin = "tope";
             if (fin != null) c.Acabado = true;
             c.Crudas = (c.Crudas == null ? "" : c.Crudas + "+") + pg.Crudos.ToString(CultureInfo.InvariantCulture);

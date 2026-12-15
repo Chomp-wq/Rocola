@@ -41,6 +41,10 @@
 //   (2-12-2026) GET /control/imgcalla?n=N      las siguientes N portadas (/img/) mandan las cabeceras y 1 KB del cuerpo y se quedan calladas (40 s): la red que se cae a medio cuerpo
 //   (2-12-2026, S2) «explicit»: cada cancion lo dice (true en las pistas pares de «Los Inventados», en «Tonada del Eco N» con N multiplo de 3 y en el dueto de «Duetos»,
 //                                            que es un disco explicito entero); GET /control/sinexplicit: desde ahi ninguna cancion trae el campo (como si Spotify lo quitara)
+//   (15-12-2026, encargo DORADO) GET /control/sinartistas   las busquedas de TEXTO (con canciones y discos) ya no traen artistas (como cuando lo escrito no mete al artista entre los 10 que da Spotify);
+//                                            la busqueda del id de un artista por su nombre (type=artist sola) si los trae
+//   (15-12-2026, encargo DORADO) GET /control/mezcla         «Mixto Doble», solo en Spotify: 12 canciones suyas y 3 de otro artista que dicen su nombre en el titulo, REVUELTAS en la
+//                                            1.a pagina (7 suyas y 3 ajenas de las 10 primeras): el disco dorado de 10 necesita una 2.a pagina para llegar a 10
 //   (la 53, A3) GET /control/corta?n=N    «Reyes Breves» (solo en Spotify, 40 canciones) y la 1.a pagina de canciones de un artista trae solo N de las 10 pedidas (el «total» no cambia)
 //   (rapido-spotify, para MEDIR) GET /control/imglento?ms=N    cada portada de Spotify (/img/) tarda N ms mas
 //   (rapido-spotify) GET /control/llavelento?ms=N               cada POST /api/token tarda N ms mas
@@ -75,7 +79,7 @@ internal static class ApiFalsa
     static string baseUrl, carpeta, clientId = "id-de-prueba", secreto = "secreto-de-prueba", refresco = "refresco-1";
     static readonly HashSet<string> llavesApp = new HashSet<string>(), llavesCuenta = new HashSet<string>();
     static int n429, seg429 = 30, n5xx, nLlave; static bool cuota429, fecha429;
-    static int cortaN; static int lento, miente, nImg, caaLento, caa404; static bool muchos; static readonly List<Disco> extraInter = new List<Disco>();   // (revision cuota-hilos-y-fallos; caaLento: pared-generos)
+    static bool sinArtistas; static int cortaN; static int lento, miente, nImg, caaLento, caa404; static bool muchos; static readonly List<Disco> extraInter = new List<Disco>();   // (revision cuota-hilos-y-fallos; caaLento: pared-generos)
     static readonly Dictionary<string, Disco> delCatalogo = new Dictionary<string, Disco>();   // (pared-generos) los discos del catalogo inventados
     static readonly object cerrojo = new object();
     // (rapido-spotify) la latencia de las portadas de Spotify, de las llaves y de abrir una conexion; y cuando llego cada peticion
@@ -241,6 +245,25 @@ internal static class ApiFalsa
         discos.Add(dti);
     }
 
+    // (15-12-2026, encargo DORADO) GET /control/mezcla: «Mixto Doble», solo en Spotify (el orden de las canciones es el de la busqueda por artista)
+    static void InventaMezcla()
+    {
+        if (artistas.Exists(x => x.Id == "art74")) return;
+        Artista em = new Artista { Id = "art74", Nombre = "Mixto Doble" }, otro = new Artista { Id = "art75", Nombre = "Voces Ajenas" };
+        artistas.Add(em); artistas.Add(otro);
+        Disco d = new Disco { Id = "dis940", Nombre = "Mixto Total", Art = em }, dt = new Disco { Id = "dis941", Nombre = "Homenaje", Art = otro };
+        string[] orden = { "m", "m", "m", "x", "m", "m", "x", "m", "m", "x", "m", "m", "m", "m", "m" };
+        int nm = 0, nx = 0;
+        foreach (string o in orden)
+        {
+            Cancion c;
+            if (o == "m") { nm++; c = new Cancion { Id = "can940" + nm.ToString("00", CultureInfo.InvariantCulture), Nombre = "Tema Propio " + nm.ToString(CultureInfo.InvariantCulture), Art = em, Dis = d, Numero = nm, Ms = 150000 }; d.Canciones.Add(c); }
+            else { nx++; c = new Cancion { Id = "can941" + nx.ToString(CultureInfo.InvariantCulture), Nombre = "Version de Mixto Doble " + nx.ToString(CultureInfo.InvariantCulture), Art = otro, Dis = dt, Numero = nx, Ms = 150000 }; dt.Canciones.Add(c); }
+            canciones.Add(c);
+        }
+        discos.Add(d); discos.Add(dt);
+    }
+
     // (la 53, A3) GET /control/corta?n=N: «Reyes Breves», solo en Spotify, con 40 canciones distintas en 4 discos (el disco dorado necesita 20); ver Api: su 1.a pagina de canciones viene corta
     static void InventaCortos()
     {
@@ -298,6 +321,8 @@ internal static class ApiFalsa
                 else if (ruta == "/control/muchos") muchos = true;
                 else if (ruta == "/control/corta") { cortaN = int.Parse(q["n"] ?? "5", CultureInfo.InvariantCulture); InventaCortos(); }
                 else if (ruta == "/control/ajenas") InventaAjenas();
+                else if (ruta == "/control/sinartistas") sinArtistas = true;
+                else if (ruta == "/control/mezcla") InventaMezcla();
                 else if (ruta == "/control/nuevas") { InventaNuevas(q["artista"] ?? "Disco Uno", int.Parse(q["ms"] ?? "3239", CultureInfo.InvariantCulture)); EscribeExplicitas(); }
                 else if (ruta == "/control/miente") miente = int.Parse(q["total"] ?? "1000", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/imgfalla") nImg = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
@@ -447,7 +472,7 @@ internal static class ApiFalsa
                 w.WriteStartObject();
                 if (tipos.Contains("track")) { w.WritePropertyName("tracks"); Pagina(w, canciones.FindAll(x => deArtista != null ? (x.Art.Nombre.ToLowerInvariant() == deArtista || (x.Inv != null && x.Inv.Nombre.ToLowerInvariant() == deArtista) || x.Nombre.ToLowerInvariant().Contains(deArtista)) : (x.Nombre + " " + x.Art.Nombre).ToLowerInvariant().Contains(t)), limCanc, desde, CancionEntera); }
                 if (tipos.Contains("album")) { w.WritePropertyName("albums"); int mt; lock (cerrojo) mt = miente; Pagina(w, discos.FindAll(x => (x.Nombre + " " + x.Art.Nombre).ToLowerInvariant().Contains(t)), limite, desde, (ww, d) => DiscoSimple(ww, d), mt); }
-                if (tipos.Contains("artist")) { w.WritePropertyName("artists"); Pagina(w, deArtista != null ? new List<Artista>() : arts, limite, desde, ArtistaEntero); }
+                if (tipos.Contains("artist")) { w.WritePropertyName("artists"); Pagina(w, deArtista != null || (sinArtistas && tipos != "artist") ? new List<Artista>() : arts, limite, desde, ArtistaEntero); }
                 w.WriteEndObject();
             });
         }
