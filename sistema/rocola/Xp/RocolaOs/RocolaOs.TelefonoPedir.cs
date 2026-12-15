@@ -13,7 +13,7 @@
 //                otra vez el credito devuelto (si ya se gasto, no se puede deshacer y lo dice).
 //   TOPES        6 canciones por minuto por telefono (decision de la sesion) y 30 en la fila; las ordenes siguen con su tope de 5 por segundo por telefono.
 // Todo corre en el HILO DE LA PANTALLA (RocolaOsTelefonoMando.Ejecuta -> RocolaOs.Encarga) con la llave del telefono; la bitacora apunta cada cosa con el NOMBRE del telefono (nunca su llave).
-// Ganchos (Codigo/): g1530 y g1531 (PlayNext y PasaRelevo: apuntan lo que sono justo antes, para «regresar»), g1532 (PlayNext con la fila vacia: lo ultimo que sono).
+// Ganchos (Codigo/; solo apuntan lo que sono justo antes, para «regresar»): g1530 (PlayNext con la fila vacia), g1531 (PlayNext al pasar a la siguiente) y g1532 (el relevo sin pausa, PasaRelevo).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
