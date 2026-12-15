@@ -1507,7 +1507,7 @@ namespace Rocola
         private void LayoutSongsPanel()
         {
             int w = panelSongs.Width, h = panelSongs.Height;   // EN LINUX: panelSongs.ClientSize.Width/Height: el cliente de un Panel sin borde ni barras es su medida
-            lblAlbum.SetBounds(8, 8, Math.Max(50, w - 16), 32);
+            lblAlbum.SetBounds(8, 8, Math.Max(50, w - 16), 32); RocolaOsFv2Titulo();   // ROCOLA OS g1473: (XP) lblAlbum.SetBounds(8, 8, Math.Max(50, w - 16), 32); — (la 55, FV2, F3) el titulo del disco abierto, un poco mas grande (16 a 20 puntos, en los mismos 32 px de alto); sin la funcion, el de XP
             int cube = Math.Min(h - 80, (int)(w * 0.40));
             if (cube < 80) cube = 80;
             cubeBox.SetBounds(12, 52, cube, cube);

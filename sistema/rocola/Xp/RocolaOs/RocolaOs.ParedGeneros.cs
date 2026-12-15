@@ -971,6 +971,7 @@ namespace Rocola
         private static readonly Dictionary<Album, RocolaOsPgClave> rocolaOsPgClaves = new Dictionary<Album, RocolaOsPgClave>();
         private static string RocolaOsParedGenerosClave(Album a, string k)
         {
+            k = RocolaOsFv2ClaveCasilla(a, k);   // (la 55, FV2) lo que cambia el dibujo de la casilla con las letras grandes y el «Nuevo»: otra clave (sin ellos, la misma de siempre)
             if (k == null || rocolaOsPgVista == null) return k;
             string p = RocolaOsPgPastillaDe(a);
             if (p == null) return k;
@@ -986,9 +987,11 @@ namespace Rocola
             System.Threading.Interlocked.Increment(ref RocolaOsPalomitoFuera.Hornadas);   // (la 55, PQ) cuenta las casillas que se hornean (BakeSeparatedCell la llama una vez por casilla)
             RocolaOsClMide.HornEmpieza();   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta hornear la casilla, desde aqui hasta g1267
             string p = RocolaOsPgPastillaDe(a);
-            if (p == null) return null;
+            SKBitmap nuevo = RocolaOsFv2PastillaNuevo(a, side, familia);   // (la 55, FV2) la marquita «NUEVO», encima de la pastilla del genero (si la hay)
+            if (p == null) return nuevo;
             float pt = (float)Math.Round(Math.Max(6.5f, Math.Min(12f, side * 0.06f)) * 2f) / 2f;
-            return RocolaOsPgHornea(p, familia ?? "", pt);
+            SKBitmap gen = RocolaOsPgHornea(p, familia ?? "", pt);
+            return nuevo == null ? gen : RocolaOsFv2Pastilla.Apila(nuevo, gen);
         }
         // DONDE VA (en las medidas de la casilla, las de BakeCell): abajo a la izquierda de la cara del disco (la que se ve de frente: Cube.Draw
         // con angulo 0, de ancho lado/raiz de 2, el mismo calculo que BakeSeparatedCell), encima de su borde de abajo; si no cabe a lo ancho, en

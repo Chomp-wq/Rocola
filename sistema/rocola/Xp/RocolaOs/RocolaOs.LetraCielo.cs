@@ -315,7 +315,7 @@ namespace Rocola
         private System.Threading.Thread letraHilo;
         private int letraEnCurso;                       // los encargos de esta generacion que el cuadro aun no ha recogido (solo el hilo de la pantalla)
         private GpuStarfield letraEstrellas;
-        private int letraAncho, letraAlto;
+        private int letraAncho, letraAlto; private float letraK = RocolaOsFv2.LetraXp;   // (la 55, FV2, F7) el tamano del verso con que se hornearon las lineas
         private IntPtr letraCreditoTex; private float letraCreditoU, letraCreditoV; private int letraCreditoW, letraCreditoH; private string letraCreditoTexto;
         private GpuStarfield letraCreditoDe;
         private IntPtr letraPuntoTex; private float letraPuntoU, letraPuntoV; private int letraPuntoW; private GpuStarfield letraPuntoDe;
@@ -355,7 +355,7 @@ namespace Rocola
             gSt = StatusPanelTop(Height, uiBotH, idleH, 1f);   // (el panel con el reposo del todo abierto: la columna no se mueve mientras el panel sube)
             gBot = (float)Math.Round(Math.Min(gSt - H * .045f, H * .48f));   // (28-11-2026: mas arriba, para dejar libre la aurora que sube de la raya del horizonte)
             if (gBot < gTop + H * .2f) gBot = gTop + H * .2f;
-            gPx = Math.Max(18f, H * .052f); gLh = RocolaOsLetraHornea.AltoRenglon(gPx); gGap = gLh * .5f; gNom = gLh + gGap;
+            gPx = Math.Max(18f, H * RocolaOsFv2.LetraK); gLh = RocolaOsLetraHornea.AltoRenglon(gPx); gGap = gLh * .5f; gNom = gLh + gGap;   // (la 55, FV2, F7) con la letra grande, el verso mide .066 del alto en vez de .052
             gPad = RocolaOsLetraHornea.Margen(gPx);
             gAncho = Math.Max(120, (int)(gR - gL));
             gFade = (gBot - gTop) * .15f;
@@ -441,9 +441,9 @@ namespace Rocola
                 RocolaOsLetraItems ni = RocolaOsLetraModelo.Arma(l, r.RocolaOsLetraTotal());
                 if (RocolaOsLetraModelo.MismaForma(ni, letraIt)) { letraIt = ni; letraDe = l; letraCajas = null; }
             }
-            if (!ReferenceEquals(letraEstrellas, stars) || letraAncho != Width || letraAlto != Height || !ReferenceEquals(letraDe, l))
+            if (!ReferenceEquals(letraEstrellas, stars) || letraAncho != Width || letraAlto != Height || !ReferenceEquals(letraDe, l) || letraK != RocolaOsFv2.LetraK)
             {
-                LetraLibera(); letraEstrellas = stars; letraAncho = Width; letraAlto = Height; letraDe = l;
+                LetraLibera(); letraEstrellas = stars; letraAncho = Width; letraAlto = Height; letraDe = l; letraK = RocolaOsFv2.LetraK;
                 letraTienePos = false; letraCurNew = int.MinValue; letraPermite = 1;
                 letraIt = RocolaOsLetraModelo.Arma(l, r.RocolaOsLetraTotal());
                 int nn = letraIt.N + 2;
