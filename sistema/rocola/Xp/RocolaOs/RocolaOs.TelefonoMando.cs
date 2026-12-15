@@ -129,6 +129,7 @@ namespace Rocola
             if (orden == "api/ajustes" || orden.StartsWith("api/ajustes/", StringComparison.Ordinal)) return RocolaOsTelefonoAjustesOrden(nombre, orden, q, out codigo, out mal, out despues);
             if (orden.StartsWith("api/t55/", StringComparison.Ordinal)) return RocolaOsT55Orden(nombre, orden, q, out codigo, out mal);   // (la 55, claude/55-telefono) F35, B29, T1 y T2
             if (orden.StartsWith("api/pedir/", StringComparison.Ordinal)) return RocolaOsTfOrden(nombre, orden, q, out codigo, out mal);   // (la 55, TF) F12: buscar, poner, mover, saltar, regresar, quitar y deshacer
+            if (orden.StartsWith("api/dueno/", StringComparison.Ordinal)) return RocolaOsDuenoOrden(nombre, orden, q, out codigo, out mal);   // (la 55, el dueno) X8, X9 y X10: la semana, revisar la biblioteca y esconder (RocolaOs.Dueno55Telefono.cs)
             switch (orden)
             {
                 case "api/spotify":

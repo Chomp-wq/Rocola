@@ -28,7 +28,8 @@ namespace Rocola
         internal string Id, Dir, Cosa, Nombre, De, Ruta;
         internal long Cuando, Bytes;
         internal bool Carpeta, Llave;
-        internal string DeNombre { get { return "Datos de la rocola"; } }
+        internal string Musica;   // (la 55, X9) algo de la papelera de la MUSICA («raiz|nombre»; RocolaOs.Dueno55Papelera.cs): null, de los datos
+        internal string DeNombre { get { return Musica != null ? "Música de la rocola" : "Datos de la rocola"; } }
     }
 
     internal static class RocolaOsPapelera
@@ -227,6 +228,7 @@ namespace Rocola
         {
             dondeQuedo = null; otraCarpeta = false;
             if (t == null) return "Elige algo de la papelera.";
+            if (t.Musica != null) return RocolaOsPapeleraMusica.DevuelveTirado(t, out dondeQuedo);   // (la 55, X9) lo de la musica vuelve a su carpeta
             string pap = Prepara();
             if (pap == null) return "La papelera no se pudo preparar.";
             RocolaOsRaiz raiz = RocolaOsArchivos.Datos();
@@ -283,6 +285,7 @@ namespace Rocola
         internal static string BorraYa(RocolaOsTirado t)
         {
             if (t == null) return "Elige algo de la papelera.";
+            if (t.Musica != null) return "Lo de la música no se borra a mano: se vacía sola a los " + RocolaOsPapeleraMusica.Dias + " días. Puedes devolverlo.";   // (la 55, X9)
             string pap = Prepara();
             if (pap == null) return "La papelera no se pudo preparar.";
             lock (cerrojo)

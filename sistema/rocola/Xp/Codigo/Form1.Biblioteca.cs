@@ -1481,7 +1481,7 @@ namespace Rocola
                     if (!string.IsNullOrEmpty(parent) && string.Equals(parent, drive, StringComparison.OrdinalIgnoreCase)) return true;
                     return false;
                 }
-                for (int i = 0; i < CarpetasDelSistema.Length; i++)
+                if (n == RocolaOsPapeleraMusica.Carpeta) return true; for (int i = 0; i < CarpetasDelSistema.Length; i++)   // ROCOLA OS g1723: (XP) for (int i = 0; i < CarpetasDelSistema.Length; i++) — (la 55, X9) la papelera de la musica («.rocola-papelera» en la raiz de cada carpeta de musica) no es musica: no se lee (RocolaOs/RocolaOs.Dueno55Papelera.cs; sin ella, nada cambia)
                     if (string.Equals(n, CarpetasDelSistema[i], StringComparison.OrdinalIgnoreCase)) return true;
             }
             catch { }
@@ -1533,10 +1533,10 @@ namespace Rocola
                 string ar, nm;
                 if (SplitArtist(leaf, out ar, out nm)) { al.Artist = ar; al.Name = nm; }
                 else { al.Artist = leaf; al.Name = ""; }
-                al.Letter = FirstLetter(al.Artist);
+                al.Artist = RocolaOsDuenoArtista(al.Artist); al.Letter = FirstLetter(al.Artist);   // ROCOLA OS g1721: (XP) al.Letter = FirstLetter(al.Artist); — (la 55, X9) los artistas que el dueno junto en el telefono salen con un solo nombre en la pared y el buscador; no toca ningun archivo (RocolaOs/RocolaOs.Dueno55Esconder.cs; con revisa_biblioteca apagada, el mismo nombre)
                 al.CoverPath = RocolaOsFv2Disco(al, FindCoverCached(al.Folder));   // ROCOLA OS g1479: (XP) al.CoverPath = FindCoverCached(al.Folder); — (la 55, FV2, F4 y F5) cada disco de la biblioteca recien armada se apunta como visto (el «Nuevo») y, si no trae portada, toma la dibujada que ya exista (RocolaOs/RocolaOs.Fv2Nuevo.cs)
                 al.Tracks.Sort(delegate (Track a, Track b) { return string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase); });
-                albums.Add(al);
+                if (RocolaOsDuenoMuestra(al)) albums.Add(al);   // ROCOLA OS g1722: (XP) albums.Add(al); — (la 55, X10) lo escondido desde el telefono no sale en la pared, los discos ni el buscador; el archivo no se toca (RocolaOs/RocolaOs.Dueno55Esconder.cs; con esconder apagada, todos)
             }
 
             RocolaOsFv2FinEscaneo(); albums.Sort(delegate (Album a, Album b)   // ROCOLA OS g1480: (XP) albums.Sort(delegate (Album a, Album b) — (la 55, FV2, F4) acabo de mirar los discos: lo apuntado se guarda (RocolaOs/RocolaOs.Fv2Nuevo.cs)
