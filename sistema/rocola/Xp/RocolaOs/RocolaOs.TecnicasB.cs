@@ -120,6 +120,9 @@ namespace Rocola
             Z2 = B2 * x - A2 * y;
             return y;
         }
+        // (REV55) sin desnormales en un silencio largo (cuestan decenas de veces mas en x86; como las eses, 28-10-2026): se llama una vez por trozo; lo que se quita es menos de 1e-30
+        internal void Limpia() { if (Math.Abs(Z1) < 1e-30) Z1 = 0.0; if (Math.Abs(Z2) < 1e-30) Z2 = 0.0; }
+        internal static void Limpia(ref double v) { if (Math.Abs(v) < 1e-30) v = 0.0; }
         internal void Pon(double b0, double b1, double b2, double a0, double a1, double a2) { B0 = b0 / a0; B1 = b1 / a0; B2 = b2 / a0; A1 = a1 / a0; A2 = a2 / a0; }
         internal static RocolaOsBq PasoBajo(double hz, double q, double fs)
         {

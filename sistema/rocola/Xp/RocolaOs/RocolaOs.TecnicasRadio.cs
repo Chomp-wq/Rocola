@@ -139,7 +139,7 @@ namespace Rocola
                     x[i] = y;
                 }
                 o += k; fase += k; vistos += k;
-                if (fase >= Trozo) { fase = 0; trozoVivo = false; FinDeTrozo(); }
+                if (fase >= Trozo) { fase = 0; trozoVivo = false; Limpia(); FinDeTrozo(); }
             }
         }
         // al empezar cada trozo: la ganancia fija de la cancion (por si el tope del ecualizador del dueno la movio) y las ganancias de ahora
@@ -151,6 +151,11 @@ namespace Rocola
             G = g; gDb = 20.0 * Math.Log10(g);
             gl = Math.Pow(10.0, gNivel / 20.0);
             c0 = Math.Pow(10.0, gb[0] / 20.0); c1 = Math.Pow(10.0, gb[1] / 20.0); c2 = Math.Pow(10.0, gb[2] / 20.0);
+        }
+        private void Limpia()   // (REV55) los filtros y los detectores sin desnormales en un silencio largo
+        {
+            hpDet.Limpia(); l1a.Limpia(); l1b.Limpia(); h1a.Limpia(); h1b.Limpia(); l2a.Limpia(); l2b.Limpia(); h2a.Limpia(); h2b.Limpia(); ap.Limpia();
+            RocolaOsBq.Limpia(ref pRapida); RocolaOsBq.Limpia(ref pLenta); for (int b = 0; b < 3; b++) RocolaOsBq.Limpia(ref pb[b]);
         }
         private void FinDeTrozo()
         {

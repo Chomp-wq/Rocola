@@ -154,7 +154,7 @@ namespace Rocola
                         if (conHi) v = hi.Proc(v);
                         x[i] = v;
                     }
-                o += k; fase += k; if (fase >= Trozo) fase = 0;
+                o += k; fase += k; if (fase >= Trozo) { fase = 0; lo.Limpia(); hi.Limpia(); }   // (REV55) sin desnormales en un silencio largo
             }
         }
         protected override void Hereda(RocolaOsPiezaMonoB a)

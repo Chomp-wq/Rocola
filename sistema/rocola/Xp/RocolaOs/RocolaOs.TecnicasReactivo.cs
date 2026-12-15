@@ -77,8 +77,13 @@ namespace Rocola
                         x[i] = v;
                     }
                 o += k; fase += k; vistos += k;
-                if (fase >= Trozo) { fase = 0; FinDeTrozo(); }
+                if (fase >= Trozo) { fase = 0; Limpia(); FinDeTrozo(); }
             }
+        }
+        private void Limpia()   // (REV55) los filtros y los detectores sin desnormales en un silencio largo
+        {
+            bRef.Limpia(); b3.Limpia(); bS.Limpia(); c3.Limpia(); cS.Limpia();
+            RocolaOsBq.Limpia(ref pRef); RocolaOsBq.Limpia(ref p3); RocolaOsBq.Limpia(ref pS);
         }
         private void FinDeTrozo()
         {
