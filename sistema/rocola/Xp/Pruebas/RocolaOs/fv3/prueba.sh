@@ -45,8 +45,8 @@ for e in $escenas; do
         si "f6 $med: la animacion (paso $p) sale abajo (DISTINTA del apagado)" python3 "$G/mide.py" region "$W/f6-$med-on-p$p.png" "$W/f6-$med-off-p$p.png" $Z 6
         cp "$W/f6-$med-on-p$p.png" "$CAP/F6-$med-DESPUES-p$p.png"; cp "$W/f6-$med-off-p$p.png" "$CAP/F6-$med-ANTES-p$p.png"
       done
-      si "f6 $med: antes de que salga (48 s) no hay nada (casi igual al apagado)" python3 "$G/mide.py" quieta "$W/f6-$med-on-antes.png" "$W/f6-$med-off-antes.png" $Z 4
-      si "f6 $med: al acabar (138 s) ya se fue (casi igual al apagado)" python3 "$G/mide.py" quieta "$W/f6-$med-on-despues.png" "$W/f6-$med-off-despues.png" $Z 4
+      si "f6 $med: antes de que salga (48 s) no hay nada (casi igual al apagado; el cielo que se mueve da hasta 5)" python3 "$G/mide.py" quieta "$W/f6-$med-on-antes.png" "$W/f6-$med-off-antes.png" $Z 8
+      si "f6 $med: al acabar (138 s) ya se fue (casi igual al apagado; con la guia la diferencia pasa de 20: el cielo que se mueve da hasta 5)" python3 "$G/mide.py" quieta "$W/f6-$med-on-despues.png" "$W/f6-$med-off-despues.png" $Z 8
       si "f6 $med: los pasos son distintos entre si (la animacion avanza: 1 contra 3, 3 contra 5 y 5 contra 9)" bash -c "python3 '$G/mide.py' region '$W/f6-$med-on-p1.png' '$W/f6-$med-on-p3.png' $Z 3 && python3 '$G/mide.py' region '$W/f6-$med-on-p3.png' '$W/f6-$med-on-p5.png' $Z 3 && python3 '$G/mide.py' region '$W/f6-$med-on-p5.png' '$W/f6-$med-on-p9.png' $Z 3"
       si "f6 $med: la guia se horneo en un hilo de fondo (la bitacora lo dice)" bash -c "tr -d '\\r' < '$W/datos-f6-$med-on/rocola_os_bitacora.txt' | grep -q 'guia_atraccion.*horneados.*hilo de fondo'"
       si "f6 $med: la estrella NO se abrio (ninguna pregunta de ayuda en la bitacora)" bash -c "! tr -d '\\r' < '$W/datos-f6-$med-on/rocola_os_bitacora.txt' | grep -q 'necesitas_ayuda'"
@@ -60,11 +60,11 @@ for e in $escenas; do
         n="f6top-$med-$modo"; extra=(); [ $modo = on ] && extra=("guia_atraccion=1")
         d=$(datos "$n" "${extra[@]}") || exit 1
         hoy=$(TZ=America/Mexico_City date +%F)
-        { echo "semana=1"; for c in "01 Cancion 1" "02 Cancion 2"; do echo "$hoy|5|$d/musica/Los Ejemplos - Disco Uno/$c.mp3"; done; echo "$hoy|4|$d/musica/Otra Banda/01 Tema 1.mp3"; } > "$d/rocola_semana.txt"
+        { echo "semana=1"; k=5; for c in "Alejandro Fernández - Grandes Exitos/01 Me Dediqué a Perderte" "Ana Gabriel - Grandes Exitos/01" "Antonio Aguilar - Grandes Exitos/01"; do f=$(ls "$d/musica/${c%%/*}"/*.mp3 | head -1); echo "$hoy|$k|$f"; k=$((k - 1)); done; } > "$d/rocola_semana.txt"
         abre "$n" "$d" "$prog" "" 112 $med "62:$W/$n-antes.png,78:$W/$n-lista.png,96:$W/$n-despues.png" ""
       done
       si "f6top $med: antes de la lista la guia se ve (62 s, DISTINTA del apagado)" python3 "$G/mide.py" region "$W/f6top-$med-on-antes.png" "$W/f6top-$med-off-antes.png" $Z 6
-      si "f6top $med: con la lista encima la guia NO se ve (78 s, casi igual al apagado)" python3 "$G/mide.py" quieta "$W/f6top-$med-on-lista.png" "$W/f6top-$med-off-lista.png" $Z 4
+      si "f6top $med: con la lista encima la guia NO se ve (78 s, casi igual al apagado)" python3 "$G/mide.py" quieta "$W/f6top-$med-on-lista.png" "$W/f6top-$med-off-lista.png" $Z 8
       si "f6top $med: al volver el escaparate la guia sigue (96 s, DISTINTA del apagado)" python3 "$G/mide.py" region "$W/f6top-$med-on-despues.png" "$W/f6top-$med-off-despues.png" $Z 6
       cp "$W/f6top-$med-on-lista.png" "$CAP/F6-$med-con-la-lista-encima.png"; cp "$W/f6top-$med-on-despues.png" "$CAP/F6-$med-despues-de-la-lista.png"
     done ;;

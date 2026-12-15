@@ -834,9 +834,8 @@ namespace Rocola
         private float RocolaOsFv3GuiaEscala()
         {
             int W = ClientSize.Width, H = ClientSize.Height;
-            float s = Math.Max(.6f, Math.Min(1.5f, Math.Min(W / 1280f, H / 1024f)));
-            if (s > W / (RocolaOsGuia.PW + 40f)) s = W / (RocolaOsGuia.PW + 40f);
-            return s;
+            // a 1280 de ancho o mas, a su tamano (1,0); con menos (1024x768) se achica solo lo que haga falta para caber con 30 px de aire a cada lado (la letra mas grande que se pueda)
+            return Math.Max(.6f, Math.Min(1f, (W - 60f) / RocolaOsGuia.PW));
         }
         // hornea los dibujos en un hilo de fondo (nice 19): al entrar la atraccion, o si cambio la escala (otra resolucion) o la letra
         private void RocolaOsFv3GuiaPideHorneo(RocolaOsGuiaTarjeta t)

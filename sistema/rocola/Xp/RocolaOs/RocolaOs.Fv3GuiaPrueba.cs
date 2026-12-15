@@ -221,7 +221,7 @@ namespace Rocola
 
             // ------------------------------------------------ memoria: lo horneado y lo que pide cada cuadro
             Si(RocolaOsGuia.Bytes(1f) <= 8L * 1024 * 1024, "los dibujos horneados a 1280x1024 ocupan " + (RocolaOsGuia.Bytes(1f) / 1048576.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " MB (no pasan de 8)");
-            Si(RocolaOsGuia.Bytes(1.05f) <= 9L * 1024 * 1024 && RocolaOsGuia.Bytes(.8f) <= 5L * 1024 * 1024, "a 1920x1080 (escala 1,05) " + (RocolaOsGuia.Bytes(1.05f) / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB y a 1024x768 (0,8) " + (RocolaOsGuia.Bytes(.8f) / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB");
+            Si(RocolaOsGuia.Bytes(.876f) <= 6L * 1024 * 1024, "a 1024x768 (escala 0,876: cabe con 30 px de aire a cada lado) ocupan " + (RocolaOsGuia.Bytes(.876f) / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB (a 1920x1080 la escala tambien es 1,0: lo mismo que a 1280x1024)");
             string fam = Rocola.Nativo.Letras.Resuelve("Trebuchet MS");
             System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             SKBitmap[] bm = RocolaOsGuia.Hornea(1f, fam);
