@@ -430,6 +430,7 @@ namespace Rocola
             RocolaOsFvTarjeta f = RocolaOsFv.Fila, t = RocolaOsFv.Todas;
             if (f.Has && f.Bmp != null && (f.Ver != fvVerF || fvTexF == IntPtr.Zero)) { fvTexF = Upload(fvTexF, ref fvBwF, ref fvBhF, f.Bmp, out fvUF, out fvVF); fvVerF = f.Ver; }
             if (t.Has && t.Bmp != null && (t.Ver != fvVerT || fvTexT == IntPtr.Zero)) { fvTexT = Upload(fvTexT, ref fvBwT, ref fvBhT, t.Bmp, out fvUT, out fvVT); fvVerT = t.Ver; }
+            RocolaOsFv3Prepara();   // (la 55, FV3, F6) la guia de la atraccion
         }
 
         private void FvCaja(IntPtr tex, RocolaOsFvTarjeta t, float u, float v, float alfa)
@@ -462,6 +463,7 @@ namespace Rocola
                 if (to.Salida >= 0 && a <= 0f) { to.Has = false; RocolaOsAvisoGrande.Pone("elige_todas", false); }
                 else FvCaja(fvTexT, to, fvUT, fvVT, a * (1f - idleBlend));
             }
+            RocolaOsFv3Pinta();   // (la 55, FV3, F6) la guia de la atraccion
         }
 
         internal void RocolaOsFvSuelta()
@@ -469,6 +471,7 @@ namespace Rocola
             if (fvTexF != IntPtr.Zero) { Tarjeta.Suelta(fvTexF); fvTexF = IntPtr.Zero; }
             if (fvTexT != IntPtr.Zero) { Tarjeta.Suelta(fvTexT); fvTexT = IntPtr.Zero; }
             fvVerF = fvVerT = -1; fvBwF = fvBhF = fvBwT = fvBhT = 0;
+            RocolaOsFv3Suelta();   // (la 55, FV3, F6)
         }
     }
 }
