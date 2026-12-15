@@ -318,7 +318,7 @@ namespace Rocola
             private void CargaPapelera()
             {
                 List<RocolaOsTirado> l = null;
-                EnHilo("papelera-lista", delegate { l = RocolaOsPapelera.Lista(); return null; }, delegate (string r)
+                EnHilo("papelera-lista", delegate { l = RocolaOsPapelera.Lista(); RocolaOsPapeleraMusica.Junta(l); return null; }, delegate (string r)
                 {
                     tirados = l ?? new List<RocolaOsTirado>();
                     List<RocolaOsEntrada> en = new List<RocolaOsEntrada>();
@@ -338,7 +338,7 @@ namespace Rocola
                 int n = -1;
                 RocolaOs.Hilo("archivos-papelera-cuenta", delegate
                 {
-                    try { n = RocolaOsPapelera.Lista().Count; } catch { }
+                    try { List<RocolaOsTirado> lt = RocolaOsPapelera.Lista(); RocolaOsPapeleraMusica.Junta(lt); n = lt.Count; } catch { }   // (la 55, X9: con lo de la musica)
                     RocolaOs.Encarga("archivos-papelera-n", delegate { if (!Vivo) return; if (n >= 0) papeleraN = n; MiraLugares(true); });
                 });
             }
@@ -389,14 +389,14 @@ namespace Rocola
             private bool PuedeAbrir()
             {
                 RocolaOsEntrada e = Sel; if (!Libre || e == null) return false;
-                if (EsPapelera) return !e.Carpeta && e.Tirado != null;
+                if (EsPapelera) return !e.Carpeta && e.Tirado != null && e.Tirado.Musica == null;   // (la 55, X9: una cancion no se abre como texto)
                 if (EsMusica) return e.Carpeta;
                 return true;
             }
             private bool PuedeRenombrar() { RocolaOsEntrada e = Sel; return Libre && EsDatos && raiz.Escribe && e != null; }
-            private bool PuedeBorrar() { RocolaOsEntrada e = Sel; return Libre && e != null && (EsPapelera ? e.Tirado != null : EsDatos && raiz.Escribe); }
+            private bool PuedeBorrar() { RocolaOsEntrada e = Sel; return Libre && e != null && (EsPapelera ? e.Tirado != null && e.Tirado.Musica == null : EsDatos && raiz.Escribe); }   // (la 55, X9: lo de la musica no se borra a mano)
             private bool PuedeNuevo() { return Libre && EsDatos; }
-            private bool PuedeVaciar() { return Libre && EsPapelera && tirados.Count > 0; }
+            private bool PuedeVaciar() { return Libre && EsPapelera && tirados.Exists(x => x.Musica == null); }
             private bool PuedeDevolver() { RocolaOsEntrada e = Sel; return Libre && EsPapelera && e != null && e.Tirado != null; }
             private string TextoAbrir() { RocolaOsEntrada e = Sel; return EsPapelera ? "Ver" : e != null && e.Llave ? "Ver (tapada)" : "Abrir"; }
 
@@ -857,9 +857,10 @@ namespace Rocola
             // «Vaciar la papelera»
             private void Vacia()
             {
-                if (ocupado || !EsPapelera || tirados.Count == 0) return;
-                long b = 0; foreach (RocolaOsTirado t in tirados) b += t.Bytes;
-                if (!F.RocolaOsConfirma(X, "¿Vaciar la papelera?", "Se borra todo lo de la papelera (" + tirados.Count + (tirados.Count == 1 ? " cosa, " : " cosas, ") + RocolaOsArchivos.Medida(b) + ").\nNo se puede deshacer.", "Sí, vaciar")) { arc.Focus(); return; }
+                List<RocolaOsTirado> deDatos = tirados.FindAll(x => x.Musica == null);   // (la 55, X9) lo de la musica no se vacia a mano: se va solo a los 30 dias
+                if (ocupado || !EsPapelera || deDatos.Count == 0) return;
+                long b = 0; foreach (RocolaOsTirado t in deDatos) b += t.Bytes;
+                if (!F.RocolaOsConfirma(X, "¿Vaciar la papelera?", "Se borra todo lo de la papelera (" + deDatos.Count + (deDatos.Count == 1 ? " cosa, " : " cosas, ") + RocolaOsArchivos.Medida(b) + ").\nNo se puede deshacer.", "Sí, vaciar")) { arc.Focus(); return; }
                 int n = 0; string err = null;
                 EnHilo("papelera-vacia", delegate { n = RocolaOsPapelera.Vacia(out err); return err; }, delegate (string r)
                 {

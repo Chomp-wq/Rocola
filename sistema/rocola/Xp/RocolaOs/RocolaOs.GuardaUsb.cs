@@ -229,7 +229,7 @@ namespace Rocola
             sb.Append("Encendido hace: ").Append(Lee("/proc/uptime")).Append(" (segundos, segundos ociosos)\n");
             return sb.ToString();
         }
-        private static string Lee(string ruta) { try { return File.ReadAllText(ruta).Trim(); } catch { return ""; } }
+        internal static string Lee(string ruta) { try { return File.ReadAllText(ruta).Trim(); } catch { return ""; } }
 
         // ================================================================== las llaves: que no salgan
         // lo que valen las llaves conocidas (cada renglon de 8 caracteres o mas de sus archivos, y el contenido entero si es corto): se tapa en lo que se guarda
@@ -483,7 +483,7 @@ namespace Rocola
             if (t != null && Corriendo) { try { t.Join(8000); } catch { } }
         }
 
-        private static string MontajeDe(RocolaOsMemoriaUsb m)
+        internal static string MontajeDe(RocolaOsMemoriaUsb m)
         {
             try
             {
@@ -496,19 +496,19 @@ namespace Rocola
             catch { }
             return null;
         }
-        private static string DirMontaje(RocolaOsMemoriaUsb m)
+        internal static string DirMontaje(RocolaOsMemoriaUsb m)
         {
             StringBuilder s = new StringBuilder();
             foreach (char c in m.Dev) s.Append(char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_');
             return RocolaOs.Run("rocola-xp/guarda-usb/" + s);
         }
-        private static string Ultimo(string s) { string r = ""; foreach (string l in (s ?? "").Split('\n')) if (l.Trim().Length > 0) r = l.Trim(); return r; }
+        internal static string Ultimo(string s) { string r = ""; foreach (string l in (s ?? "").Split('\n')) if (l.Trim().Length > 0) r = l.Trim(); return r; }
 
         // lo que se monto para escribir (para soltarlo despues)
-        private sealed class Montaje { internal string Raiz; internal string Punto; internal bool LoMonteYo; internal bool EstabaSoloLectura; }
+        internal sealed class Montaje { internal string Raiz; internal string Punto; internal bool LoMonteYo; internal bool EstabaSoloLectura; }
 
         // MONTAR CON ESCRITURA (null y el motivo si no se pudo)
-        private static Montaje Monta(RocolaOsMemoriaUsb m, out string motivo)
+        internal static Montaje Monta(RocolaOsMemoriaUsb m, out string motivo)
         {
             motivo = null;
             if (m.Falsa != null) return new Montaje { Raiz = m.Falsa };
@@ -544,7 +544,7 @@ namespace Rocola
             return new Montaje { Raiz = donde, Punto = donde, LoMonteYo = true };
         }
         // SOLTAR: sync y desmontar (o volver a solo lectura si estaba asi). null si salio bien; si no, lo que paso
-        private static string Suelta(Montaje mo)
+        internal static string Suelta(Montaje mo)
         {
             if (mo == null || mo.Punto == null) { string _; RocolaOsArchivos.CorreOrden("sync", new string[0], 60000, out _); return null; }
             string sal;
