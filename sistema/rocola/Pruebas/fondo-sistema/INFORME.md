@@ -235,6 +235,9 @@ Nada se bajó de buildroot.org ni de kernel.org (no abren desde aquí): Buildroo
   lo toca (para cargar k10temp). Aquí cambian: `zram_pon` (antes de «EL ARRANQUE, UN RENGLON POR ENCENDIDO»), su llamada (después de
   `cpu_gobernador; mesa_glthread_clave; gc_claves`) y el vigilante de la memoria (`vg_nivel`, `vg_mem`, `vg_estado`, `vigila`). Si chocan,
   quedan los dos.
+- `sistema/rocola/Xp/RocolaOs/RocolaOs.TelefonoIdeas.cs:170`, `RocolaOs.DatosContenida.cs:103-104`, `RocolaOs.ArchivosMusica.cs:521` y
+  `RocolaOs.DatosContenidaPrueba.cs:135,139`: solo el texto de los avisos del disco. La rama del teléfono (`claude/55-telefono`) puede tocar
+  `RocolaOs.TelefonoIdeas.cs`; si choca, queda el texto nuevo de aquí.
 - `sistema/rocola/Pruebas/Lanzador/dentro.sh` y `prueba.sh`: un caso nuevo al final y la lista de casos.
 - `linux.fragment`: dos bloques al final; si otra rama agrega al final, quedan todos.
 
