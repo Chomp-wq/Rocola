@@ -167,7 +167,7 @@ namespace Rocola
                 if (libre >= 0 && libre < 2L << 30)
                     r.Add(new[] { "musica", "Queda poco sitio en el disco de la música", "Quedan " + RocolaOsArchivos.Medida(libre) + " libres.", "Qué hacer: no subas más canciones hasta liberar sitio en Windows XP." });
                 if (finge.Contains("disco") || File.Exists(RocolaOs.Run("rocola-disco-revisar")))
-                    r.Add(new[] { "disco", "El disco de la música quedó «sin revisar»", "Se apagó de golpe. La rocola sigue igual, pero no baja sistemas nuevos ni deja subir canciones.", "Qué hacer: prende una vez en Windows XP y no toques nada mientras lo revisa." });
+                    r.Add(new[] { "disco", "El disco de la música quedó «sin revisar»", "Se apagó de golpe. La rocola sigue igual, pero no baja sistemas nuevos ni deja subir canciones.", "Qué hacer: apaga y prende la rocola; al prender lo revisa sola. No la apagues mientras." });
             }
             catch { }
             // la memoria alta (el vigilante del lanzador)

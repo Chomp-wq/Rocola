@@ -518,7 +518,7 @@ namespace Rocola
             foreach (string r in raices) { string real = RocolaOsArchivos.Real(r); if (real != null && Directory.Exists(real)) return real; }
             return null;
         }
-        internal const string MotivoSinRevisar = "El disco de la rocola quedó «sin revisar» (se apagó de golpe). Para copiarle música, prende la rocola en Windows XP (ESC al prender), deja que lo revise y no toques ningún botón mientras tanto.";
+        internal const string MotivoSinRevisar = "El disco de la rocola quedó «sin revisar» (se apagó de golpe). Para copiarle música, apaga y prende la rocola: al prender lo revisa sola; no la apagues mientras tanto.";
         internal static long Libre(string dir)
         {
             try { string f = Environment.GetEnvironmentVariable("ROCOLA_ARCHIVOS_MUSICA_LIBRE"); long v; if (!string.IsNullOrEmpty(f) && long.TryParse(f, NumberStyles.None, CultureInfo.InvariantCulture, out v)) return v; } catch { }

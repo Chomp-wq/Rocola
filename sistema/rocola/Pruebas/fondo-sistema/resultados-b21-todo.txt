@@ -1,0 +1,240 @@
+== t1g-2-1: corte a los 2 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-3-1: corte a los 3 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-4-1: corte a los 4 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-5-1: corte a los 5 s escribiendo; desde fuera ntfsck -n: 0: 
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-6-1: corte a los 6 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-7-1: corte a los 7 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-8-1: corte a los 8 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-9-1: corte a los 9 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-10-1: corte a los 10 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-11-1: corte a los 11 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-12-1: corte a los 12 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-2-2: corte a los 2 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-3-2: corte a los 3 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-4-2: corte a los 4 s escribiendo; desde fuera ntfsck -n: 4:  1 Restore their index entries to the original parents or l; 1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror; 1 Inode(3307): $FILE_NAME has no matching entry in its parent ; 1 Inode(3312): $FILE_NAME has no matching entry in its parent ; 1 Inode(3317): $FILE_NAME has no matching entry in its parent ; 1 Inode(3322): $FILE_NAME has no matching entry in its parent ;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-5-2: corte a los 5 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-6-2: corte a los 6 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-7-2: corte a los 7 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   despues: ntfsck -n desde fuera 4; musica: no se pudo comparar (ntfs-3g no lo monta: el espejo del MFT no cuadra)
+== t1g-8-2: corte a los 8 s escribiendo; desde fuera ntfsck -n: 0: 
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-9-2: corte a los 9 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-10-2: corte a los 10 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-11-2: corte a los 11 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-12-2: corte a los 12 s escribiendo; desde fuera ntfsck -n: 4:  1 Restore their index entries to the original parents or l; 1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror; 1 Inode(3827): $FILE_NAME has no matching entry in its parent ; 1 Inode(3832): $FILE_NAME has no matching entry in its parent ;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-2-3: corte a los 2 s escribiendo; desde fuera ntfsck -n: 4:  1 Restore their index entries to the original parents or l; 1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror; 1 Inode(3187): $FILE_NAME has no matching entry in its parent ;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-3-3: corte a los 3 s escribiendo; desde fuera ntfsck -n: 4:  1 Restore their index entries to the original parents or l; 1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror; 1 Inode(3267): $FILE_NAME has no matching entry in its parent ;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-4-3: corte a los 4 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-5-3: corte a los 5 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-6-3: corte a los 6 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-7-3: corte a los 7 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-8-3: corte a los 8 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-9-3: corte a los 9 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-10-3: corte a los 10 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-11-3: corte a los 11 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t1g-12-3: corte a los 12 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+== t4g-3: corte a los 3 s escribiendo; desde fuera ntfsck -n: 4:  1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 12000
+== t4g-5: corte a los 5 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 4 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 4 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 12000
+== t4g-7: corte a los 7 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 5 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 5 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 12000
+== t4g-9: corte a los 9 s escribiendo; desde fuera ntfsck -n: 0: 
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 12000
+== tr16g-1: corte a los 5 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+[corre] tr16g-1c: CORTE (kill -9) a los 1 s de «ntfsck -a: »
+   tras el corte a media revision, ntfsck -n desde fuera: 0: 
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 0, ntfsck -a salio 0, y al final ntfsck -n salio 0 en 11 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 0, ntfsck -a salio 0, y al final ntfsck -n salio 0 en 11 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 40000
+== tr16g-2: corte a los 5 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+[corre] tr16g-2c: CORTE (kill -9) a los 2 s de «ntfsck -a: »
+   tras el corte a media revision, ntfsck -n desde fuera: 0: 
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 0, ntfsck -a salio 0, y al final ntfsck -n salio 0 en 10 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 0, ntfsck -a salio 0, y al final ntfsck -n salio 0 en 10 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 40000
+== tr16g-3: corte a los 5 s escribiendo; desde fuera ntfsck -n: 4:  1 Restore their index entries to the original parents or l; 1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror; 1 Inode(40387): $FILE_NAME has no matching entry in its parent; 1 Inode(40392): $FILE_NAME has no matching entry in its parent; 1 Inode(40397): $FILE_NAME has no matching entry in its parent; 1 Inode(40402): $FILE_NAME has no matching entry in its parent;
+[corre] tr16g-3c: CORTE (kill -9) a los 3 s de «ntfsck -a: »
+   tras el corte a media revision, ntfsck -n desde fuera: 0: 
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 0, ntfsck -a salio 0, y al final ntfsck -n salio 0 en 11 s; quedo bien
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 0, ntfsck -a salio 0, y al final ntfsck -n salio 0 en 11 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 40000
+== tr16g-4: corte a los 5 s escribiendo; desde fuera ntfsck -n: 4:  1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+[corre] tr16g-4c: CORTE (kill -9) a los 4 s de «ntfsck -a: »
+   tras el corte a media revision, ntfsck -n desde fuera: 0: 
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 40000
+TANDA-FIN

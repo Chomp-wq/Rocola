@@ -10,7 +10,7 @@ XPD=/rocola/datos/xp
 limpia() {
 	killall rocola rocola-sonido rocola-prueba 2>/dev/null; killall -CONT rocola 2>/dev/null; killall -KILL rocola-xp sleep con-terminal 2>/dev/null; sleep 1
 	umount /rocola/disco 2>/dev/null; rm -f /usr/bin/sync
-	rm -rf /run/* /tmp/falso.* /tmp/meminfo /tmp/tty1 /tmp/sonido.txt /rocola/datos/* /rocola/datos/.[!.]* /rocola/disco /rocola/discos /root/rocola.txt \
+	rm -rf /run/* /tmp/falso.* /tmp/meminfo /tmp/psi /tmp/tty1 /tmp/sonido.txt /rocola/datos/* /rocola/datos/.[!.]* /rocola/disco /rocola/discos /root/rocola.txt \
 		/root/rocola-prueba.txt /tmp/rocola-prueba-xp /etc/rocola-sistema-version
 	echo tty1 > /run/vt
 }
@@ -80,7 +80,10 @@ mem() { printf 'MemTotal:        2500680 kB\nMemFree:          100000 kB\nMemAva
 vivo() { : > /run/rocola-vivo.txt; for kv in "$@"; do echo "$kv" >> /run/rocola-vivo.txt; done; }
 xppid() { cut -d' ' -f1 /run/rocola-xp.pid 2>/dev/null; }
 adj() { cat "/proc/$1/oom_score_adj" 2>/dev/null; }
-VIG="ROCOLA_MEMINFO=/tmp/meminfo ROCOLA_VIGILA_CADA=1 ROCOLA_REABRE_ENTRE=0 ROCOLA_REABRE_BORDE_ENTRE=0 ROCOLA_MEM_XP_PLAN=10 ROCOLA_MEM_XP_BORDE=10"
+# (la 55, B23) y la presion de la memoria (PSI) fingida en /tmp/psi: sin el archivo, como un nucleo sin PSI (lo de antes, sin depender de
+# la presion de la maquina de pruebas, que /proc/pressure muestra aunque sea otro espacio de procesos)
+psi() { printf 'some avg10=%s.00 avg60=0.00 avg300=0.00 total=1\nfull avg10=%s.00 avg60=0.00 avg300=0.00 total=1\n' "$1" "$2" > /tmp/psi; }
+VIG="ROCOLA_PSI=/tmp/psi ROCOLA_MEMINFO=/tmp/meminfo ROCOLA_VIGILA_CADA=1 ROCOLA_REABRE_ENTRE=0 ROCOLA_REABRE_BORDE_ENTRE=0 ROCOLA_MEM_XP_PLAN=10 ROCOLA_MEM_XP_BORDE=10"
 limpia
 case "$1" in
 arranque)   # siempre rocola-xp: el importador primero (el contrato), sus datos, la musica, las letras de XP; rocola_programa.txt se ignora
@@ -637,7 +640,7 @@ vigsleep)   # (53, K3) SI sleep FALLA (sin memoria), EL VIGILANTE SIGUE; y si mu
 	# lanzador (su proceso se llama «rocola»), tambien el de 1 s; los sleep de la prueba (su padre es prueba.sh) no se tocan
 	printf '#!/bin/sh\nif [ -e /tmp/sleep.falla ]; then\n  case "$1" in 7) exit 1 ;; 1) read -r c < /proc/$PPID/comm; [ "$c" = rocola ] && exit 1 ;; esac\nfi\nexec /bin/busybox sleep "$@"\n' > /usr/bin/sleep; chmod 755 /usr/bin/sleep
 	echo 30 > /tmp/falso.come; mem 2000
-	lanza ROCOLA_SIN_ESPERA=1 ROCOLA_MEMINFO=/tmp/meminfo ROCOLA_VIGILA_CADA=7 ROCOLA_REABRE_ENTRE=0 ROCOLA_MEM_XP_PLAN=10; sleep 3   # (la 55: sin la tuberia de espera, que ya no llama a sleep)
+	lanza ROCOLA_SIN_ESPERA=1 ROCOLA_PSI=/tmp/psi ROCOLA_MEMINFO=/tmp/meminfo ROCOLA_VIGILA_CADA=7 ROCOLA_REABRE_ENTRE=0 ROCOLA_MEM_XP_PLAN=10; sleep 3   # (la 55: sin la tuberia de espera, que ya no llama a sleep)
 	touch /tmp/sleep.falla; sleep 9
 	mem 450; vivo libre=1 suena=0 cola=0 ultimo_boton_min=12 "actualizado=$(date +%s)"
 	hasta '[ "$(n arranca)" -ge 2 ]' 100; bit | tail -4
@@ -780,5 +783,22 @@ programa)   # (la 55, B8) EL PROGRAMA SOLO: el lanzador elige cual rocola-xp abr
 	touch /run/rocola-xp-reinicio; killall -USR1 rocola-xp; sleep 4
 	ok "$(exes)/$(si -d $PX/mala-12)" "$PX/actual/rocola-xp $PX/actual/rocola-xp /no" "se abre otra vez el bajado y no se marca mala"
 	killall rocola; killall -KILL rocola-xp; sleep 1 ;;
+presion)   # (la 55, B23) LA PRESION DE LA MEMORIA (PSI, fingida en /tmp/psi): solo sube el nivel, y solo con menos de 800 MB libres
+	echo 30 > /tmp/falso.come; mem 2000; psi 80 60
+	lanza $VIG; sleep 4
+	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)/$(n arranca)" "normal/1" "con 2000 MB libres, ni con 60 % de presion se mueve nada"
+	ok "$(sed -n 's/^presion_memoria_some=//p' /run/rocola-vigilante.txt)/$(sed -n 's/^presion_memoria_full=//p' /run/rocola-vigilante.txt)" "80/60" "pero /run/rocola-vigilante.txt la dice"
+	echo "  -- 700 MB libres (aviso, como siempre); con presion sube"
+	psi 0 0; mem 700; sleep 4
+	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)" aviso "sin presion: aviso, lo de antes"
+	ok "$(n 'memoria: aviso (700 MB libres de 2442 MB, rocola-xp [0-9]* MB, de ellos [0-9]* MB anonima; presion de la memoria (10 s): 0 % alguno, 0 % todos)' /rocola/datos/rocola_actualizaciones.txt)" 1 "en la bitacora, con la presion"
+	psi 35 0; sleep 4
+	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)/$(n 'memoria: alta (700 MB libres.*35 % alguno, 0 % todos)' /rocola/datos/rocola_actualizaciones.txt)" "alta/1" "some 35 %: alta"
+	psi 50 25; sleep 4
+	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)/$(n 'memoria: critica (700 MB libres.*50 % alguno, 25 % todos)' /rocola/datos/rocola_actualizaciones.txt)" "critica/1" "full 25 %: critica"
+	echo "  -- sin PSI (un nucleo sin ella): 700 MB es aviso, como siempre"
+	limpia; echo 30 > /tmp/falso.come; mem 700
+	lanza $VIG; sleep 4
+	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)/$(sed -n 's/^presion_memoria_full=//p' /run/rocola-vigilante.txt)/$(n 'presion de la memoria' /rocola/datos/rocola_actualizaciones.txt)" "aviso//0" "aviso, y de la presion nada" ;;
 esac
 limpia

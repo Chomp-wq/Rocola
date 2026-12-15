@@ -66,9 +66,9 @@ BR2_PACKAGE_KMSCUBE=y
 
 # LA ROCOLA (decision del dueno del 14-11-2026): la de XP traducida a Linux (sistema/rocola/Xp, rocola-xp en /usr/lib/rocola-xp) es el UNICO
 # programa de Rocola OS. rocola-consola se retiro: ya no se compila para el sistema (su codigo, sistema/rocola/Consola y Motor, se queda
-# como referencia para la fase 11). rocola-spotify se queda: lo usara la fase 11 (hoy rocola-xp no lo abre).
+# como referencia para la fase 11). (La 55, B26: rocola-spotify, el de librespot de antes de Soloist, ya no va: nadie lo abria; pesaba
+# 7,3 MB en /usr/bin y traia todo Rust a la compilacion completa. Su codigo sigue en sistema/rocola-spotify como referencia.)
 BR2_PACKAGE_ROCOLA_XP=y
-BR2_PACKAGE_ROCOLA_SPOTIFY=y
 # SPOTIFY CON SOLOIST (14-11-2026; sistema/SPOTIFY_SOLOIST.md): el cliente oficial de Spotify NO va en el sistema ("Do not redistribute": la
 # rocola lo baja sola, rocola-soloist); va el puente de sonido, nuestro libpulse.so.0 en /usr/lib/rocola-pulso (el perfil de QEMU sale de
 # este mismo archivo: compila.sh)
@@ -120,6 +120,10 @@ BR2_PACKAGE_HOST_E2FSPROGS=y
 # REPARAR LO APRENDIDO (4-11-2026): si datos.img no monta tras un apagon, el arranque lo repara con e2fsck -p y vuelve a probar
 # (initramfs/init; post-build.sh copia e2fsck y sus bibliotecas al initramfs). Sin esto la rocola arrancaba sin lo aprendido.
 BR2_PACKAGE_E2FSPROGS=y
+# (la 55, B21) REVISAR EL DISCO DE LA MUSICA SIN WINDOWS XP: ntfsck (ntfsprogs-plus, paquete propio en package/ntfsprogs-plus). post-build.sh lo
+# copia al initramfs; el init, con el NTFS marcado por un apagon (o el espejo del MFT desigual), corre «ntfsck -n», «ntfsck -a» si sale 0, 1 o 4,
+# y otro «ntfsck -n» que tiene que salir 0 (initramfs/init: revisa). Sin Windows XP para nada (15-12-2026).
+BR2_PACKAGE_NTFSPROGS_PLUS=y
 # LA HORA DE MEXICO (3-11-2026): sin zona horaria la rocola contaba en UTC; el reloj de la placa queda en hora local, como lo deja
 # Windows XP (S02hora y rocola-actualiza lo leen y lo escriben asi). Mexico no cambia de horario desde 2022 (lo sabe tzdata).
 BR2_TARGET_TZ_INFO=y

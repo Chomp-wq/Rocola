@@ -1,0 +1,37 @@
+   danados a proposito: Musica/Artista 00/Cancion 00240.mp3;Musica/Artista 02/Cancion 00062.mp3;Musica/Artista 03/Cancion 02883.mp3;Musica/Artista 05/Cancion 02705.mp3;Musica/Artista 07/Cancion 02527.mp3;
+== d1g-3: corte a los 3 s escribiendo; desde fuera ntfsck -n: 4:  1 Clear their MFT bitmap entries.; 1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+   danados a proposito: Musica/Artista 00/Cancion 00240.mp3;Musica/Artista 02/Cancion 00062.mp3;Musica/Artista 03/Cancion 02883.mp3;Musica/Artista 05/Cancion 02705.mp3;Musica/Artista 07/Cancion 02527.mp3;
+== d1g-5: corte a los 5 s escribiendo; desde fuera ntfsck -n: 4:  1 Clear their MFT bitmap entries.; 1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+   danados a proposito: Musica/Artista 00/Cancion 00240.mp3;Musica/Artista 02/Cancion 00062.mp3;Musica/Artista 03/Cancion 02883.mp3;Musica/Artista 05/Cancion 02705.mp3;Musica/Artista 07/Cancion 02527.mp3;
+== d1g-7: corte a los 7 s escribiendo; desde fuera ntfsck -n: 4:  1 Clear their MFT bitmap entries.; 1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 3000
+   danados a proposito: Musica/Artista 00/Cancion 00240.mp3;Musica/Artista 00/Cancion 06060.mp3;Musica/Artista 00/Cancion 11880.mp3;Musica/Artista 01/Cancion 05701.mp3;Musica/Artista 01/Cancion 11521.mp3;Musica/Artista 02/Cancion 05342.mp3;Musica/Artista 02/Cancion 11162.mp3;Musica/Artista 03/Cancion 04983.mp3;Musica/Artista 03/Cancion 10803.mp3;Musica/Artista 04/Cancion 04624.mp3;Musica/Artista 04/Cancion 10444.mp3;Musica/Artista 05/Cancion 04265.mp3;Musica/Artista 05/Cancion 10085.mp3;Musica/Artista 06/Cancion 03906.mp3;Musica/Artista 06/Cancion 09726.mp3;Musica/Artista 07/Cancion 03547.mp3;Musica/Artista 07/Cancion 09367.mp3;Musica/Artista 08/Cancion 03188.mp3;Musica/Artista 08/Cancion 09008.mp3;Musica/Artista 09/Cancion 02829.mp3;
+== d4g-4: corte a los 4 s escribiendo; desde fuera ntfsck -n: 4:  1 Clear their MFT bitmap entries.; 1 were found. Remove them from their parents.; 1 $MFT/$MFTMirr records do not match. Repair $MFTMirror;
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   bitacora: el disco de la musica venia marcado (un apagon) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 7 s; quedo bien
+   despues: ntfsck -n desde fuera 0; musica: 0 archivos distintos de 12000
+== es1: el espejo del MFT desigual, sin la marca
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   bitacora: el disco de la musica tenia el espejo del MFT desigual (un apagon, sin la marca) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   despues: ntfsck -n desde fuera 0
+== es2: el espejo del MFT desigual, sin la marca
+   NTFS al montar (linea 6): clean  ahora (linea 7): clean
+   bitacora: el disco de la musica tenia el espejo del MFT desigual (un apagon, sin la marca) y se reviso sin Windows XP: ntfsck -n salio 4, ntfsck -a salio 1, y al final ntfsck -n salio 0 en 3 s; quedo bien
+   montaje: rw,noatime,uid=0,gid=0,iocharset=utf8
+   despues: ntfsck -n desde fuera 0
+== sano: un disco sin marca y con el espejo igual
+   revisiones: 0; bitacora: 0
+TANDA-FIN

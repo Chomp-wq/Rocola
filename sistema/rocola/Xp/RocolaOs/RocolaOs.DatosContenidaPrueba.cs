@@ -132,11 +132,11 @@ namespace Rocola
             string t; Form1.UnicaLuz l;
             Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "500:100"); DatosGrandes.ReiniciaOcupacion();   // (la datos.img de 512 MB)
             t = Form1.RocolaOsPruebaEstadoDisco(out l);
-            Si("Estado, con la marca: el disco sale en rojo y dice que hacer (" + t + ")", l == Form1.UnicaLuz.Mal && t.Contains("revisión de Windows XP") && t.Contains("no toques nada"));
+            Si("Estado, con la marca: el disco sale en rojo y dice que hacer (" + t + ")", l == Form1.UnicaLuz.Mal && t.Contains("lo revisa sola") && t.Contains("no la apagues"));
             // (5-12-2026) con el espacio de Rocola OS (datos.img de 4 GB o mas): la rocola sigue igual con el disco marcado; sin marca, el disco solo se lee
             Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "20000:5000"); DatosGrandes.ReiniciaOcupacion();
             t = Form1.RocolaOsPruebaEstadoDisco(out l);
-            Si("Estado, con el espacio y la marca: rojo, dice que la rocola sigue igual y como quitar la marca (" + t + ")", l == Form1.UnicaLuz.Mal && t.Contains("sigue igual") && t.Contains("no toques nada"));
+            Si("Estado, con el espacio y la marca: rojo, dice que la rocola sigue igual y como quitar la marca (" + t + ")", l == Form1.UnicaLuz.Mal && t.Contains("sigue igual") && t.Contains("lo revisa sola") && t.Contains("no la apagues"));
             t = Form1.RocolaOsPruebaEstadoAprendido(out l);
             Si("Estado, el espacio al 25 %: verde, en GB (" + t + ")", l == Form1.UnicaLuz.Bien && t == "Espacio de Rocola OS: 25 % lleno (4,9 de 19,5 GB).");
             Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "20000:17500"); DatosGrandes.ReiniciaOcupacion();
