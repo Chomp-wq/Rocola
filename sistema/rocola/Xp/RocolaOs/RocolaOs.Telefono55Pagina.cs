@@ -10,12 +10,15 @@ namespace Rocola
     {
         private static bool F35 { get { return RocolaOsAnuncioBar.Activa; } }
         private static bool B29 { get { return RocolaOsAlgoPaso.Activa; } }
+        private static bool T1 { get { return RocolaOsTelSeguro.PaginaLoUsa; } }
 
-        internal static string Css { get { return Junta(F35 ? cssF35 : null, B29 ? cssB29 : null); } }
+        internal static string Css { get { return Junta(F35 ? cssF35 : null, B29 ? cssB29 : null, T1 ? cssT1 : null); } }
+        // (T1) el aviso suave de arriba (va antes de lo de TB y TF en <!--IDEAS-INICIO-->)
+        internal static string HtmlInicio { get { return Junta(T1 ? inicioT1 : null); } }
         internal static string HtmlMas { get { return Junta(F35 ? masF35 : null); } }
         // (B29) lo que va justo debajo de «Ahora suena» (la marca <!--T55-TRAS-AHORA--> de la pagina; vacia con todo apagado)
         internal static string HtmlTrasAhora { get { return Junta(B29 ? ahoraB29 : null); } }
-        internal static string Js { get { return Junta(F35 ? jsF35 : null, B29 ? jsB29 : null); } }
+        internal static string Js { get { return Junta(F35 ? jsF35 : null, B29 ? jsB29 : null, T1 ? jsT1 : null); } }
 
         private static string Junta(params string[] l)
         {
@@ -102,6 +105,19 @@ $('apBoton').onclick=abre;$('apCancela').onclick=cierra;$('apListo').onclick=cie
 var ops=v.querySelectorAll('.apOp');for(var i=0;i<ops.length;i++)ops[i].onclick=function(){var q=this.getAttribute('data-q');var bs=v.querySelectorAll('.apOp');for(var k=0;k<bs.length;k++)bs[k].disabled=true;
  api('api/t55/algo-paso','POST','que='+encodeURIComponent(q)).then(function(j){for(var k=0;k<bs.length;k++)bs[k].disabled=false;if(!j||!j.apuntado)return;
   $('apOkTx').textContent='Guardado a las '+j.apuntado+' con lo que pasó en esos minutos. Sale en la bitácora que sacas con el teléfono o la USB.';$('apElige').className='oculto';$('apOk').className='apOk'},function(){for(var k=0;k<bs.length;k++)bs[k].disabled=false})}})();
+""";
+        // ================================================================= T1: el aviso de «vuelve a enlazar»
+        // (la pagina es la MISMA para todos: lo de cada telefono llega en su estado, "t55tel")
+        private const string cssT1 = """
+.t1Aviso{border:1px solid #8a6a2c;border-radius:14px;background:rgba(233,196,106,.10);color:var(--am);padding:12px 14px;margin:0 0 12px;font-size:15px}.t1Aviso b{display:block;font-size:17px;margin-bottom:4px}
+""";
+        private const string inicioT1 = """
+<div class="t1Aviso oculto" id="t1Aviso"><b>Vuelve a enlazar este teléfono</b>para que su llave ya no viaje por el WiFi (Ctrl+F3 → Teléfono).<div class="pq">Se enlaza de nuevo con el mismo nombre; no pierdes nada.</div></div>
+""";
+        private const string jsT1 = """
+/* ---- T1: el aviso de «vuelve a enlazar» ---- */
+function t1Aplica(){var t=E&&E.t55tel;$('t1Aviso').className='t1Aviso'+(t&&t.avisoEnlazar?'':' oculto')}
+var t1PintaViejo=pinta;pinta=function(){t1PintaViejo();t1Aplica()};
 """;
     }
 }
