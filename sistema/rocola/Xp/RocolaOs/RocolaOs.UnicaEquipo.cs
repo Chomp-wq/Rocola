@@ -398,7 +398,7 @@ namespace Rocola
 
         // ---- (la 55, EXT3) «LA ALTA MAS LIGERA»: los dos ahorros que menos se notan, sin pasar a «Ligera» (lo medido en INFORME-EXT: grano y vineta juntos de -12 a -17 %
         // de lo que rellena la tarjeta; fondo en una capa de -23 a -31 %). Son las claves de siempre de rocola_config.txt (grano_vineta, fondo_capa y, con ella, cielo_media: el
-        // fondo en una capa va dentro de la imagen del cielo a media resolucion). APAGADOS de fabrica. Valen con «Alta» y «Media» (en «Media» ya vienen puestos por el preset); con
+        // fondo en una capa va dentro de la imagen del cielo a media resolucion). «Fondo en una capa» ENCENDIDO de fabrica desde la 55 (RocolaOs.FondoCapaFabrica.cs; el grano, apagado). Valen con «Alta» y «Media» (en «Media» ya vienen puestos por el preset); con
         // «Baja» y «Ligera» van en gris (ya los llevan), y a mano tambien.
         private string UnicaAltaLigeraMotivo()
         {
@@ -420,7 +420,7 @@ namespace Rocola
                     motivo: () => f.UnicaAltaLigeraMotivo() ?? (f.sinGranoPerf ? "Sin efecto: el fondo no lleva grano." : !f.vinetaSuave ? "Necesita: viñeta suave." : null),
                     ayuda: "Dibuja el grano del fondo y la viñeta de las orillas juntos, en una sola pasada. Lo que se ve cambia apenas; la tarjeta gráfica rellena entre un 12 y un 17 % menos."),
                 UnicaFilas.Interruptor("Fondo en una capa", "Gasta bastante menos; el fondo se ve un poco más plano.",
-                    () => f.fondoCapa, v => { f.PonAhorro(0, v || (f.UnicaCalidadAhora() != 0 && f.cieloMedia)); f.PonAhorro(2, v); f.CambioElPanelDeReposo(); }, fabrica: false, claveConfig: "fondo_capa",
+                    () => f.fondoCapa, v => { f.PonAhorro(0, v || (f.UnicaCalidadAhora() != 0 && f.cieloMedia)); f.PonAhorro(2, v); f.CambioElPanelDeReposo(); }, fabrica: true, claveConfig: "fondo_capa",
                     motivo: () => f.UnicaAltaLigeraMotivo(),
                     ayuda: "Junta las dos capas del cielo en una sola, con el cielo a media resolución. Es lo que más ahorra de la «Alta» (entre un 23 y un 31 % menos de lo que rellena la tarjeta), a cambio de un fondo algo más plano."));
         }
