@@ -86,26 +86,26 @@ namespace Rocola
         {
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = F1, DeFabrica = false,
+                Nombre = F1, DeFabrica = true,
                 Que = "al pedir una cancion, el aviso dice «Va en el lugar N · suena en unos M min» y lleva la portada (F1, 9-12-2026)",
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = F2, DeFabrica = false,
+                Nombre = F2, DeFabrica = true,
                 Que = "las siguientes 3 de la cola con su portada chiquita sobre «A CONTINUACION», en la franja de abajo (F2, 9-12-2026)",
                 Latido = f => f.RocolaOsFvFilaLatido(),
                 AlCerrar = (f, r) => { if (Fila.Ver > 0) RocolaOs.Apunta(F2, "la fila se horneo " + Fila.Ver + " veces en la sesion"); },
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = F20, DeFabrica = false,
+                Nombre = F20, DeFabrica = true,
                 Que = "al terminar una cancion con creditos sin usar y la cola vacia, un letrero explica que se pueden elegir todas de una vez (F20, 10-12-2026)",
                 Latido = f => f.RocolaOsFvTodasLatido(),
                 AlCerrar = (f, r) => { if (Todas.Ver > 0) RocolaOs.Apunta(F20, "el letrero salio " + Todas.Ver + " veces en la sesion"); },
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = F24, DeFabrica = false,
+                Nombre = F24, DeFabrica = true,
                 Que = "al empezar a sonar la cancion que pidio un cliente, «¡Tu canción ya suena!» con su portada (F24, 10-12-2026)",
                 Latido = f => f.RocolaOsFvFestejoLatido(),
             });

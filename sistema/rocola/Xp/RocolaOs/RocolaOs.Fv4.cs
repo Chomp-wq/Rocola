@@ -34,21 +34,21 @@ namespace Rocola
                 DeFabrica = true,
                 Claves = new[]
                 {
-                    RocolaOsClave.SiNo(KBuscar, false, true, "Ctrl+F3: una caja para buscar un ajuste por una palabra (F8)"),
-                    RocolaOsClave.SiNo(KVistazo, false, true, "Ctrl+F3: al entrar, «De un vistazo» con el estado de la rocola (F9)"),
+                    RocolaOsClave.SiNo(KBuscar, true, true, "Ctrl+F3: una caja para buscar un ajuste por una palabra (F8)"),
+                    RocolaOsClave.SiNo(KVistazo, true, true, "Ctrl+F3: al entrar, «De un vistazo» con el estado de la rocola (F9)"),
                 },
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = FPedidas,
-                Que = "lo que se pide en este bar: guardar que se pide junto y a que hora (solo canciones y numeros), «tambien pidieron» (F21), «N veces esta semana» (F22) y «Para esta hora» (F27); cada una con su clave, apagadas de fabrica",
+                Que = "lo que se pide en este bar: guardar que se pide junto y a que hora (solo canciones y numeros), «tambien pidieron» (F21), «N veces esta semana» (F22) y «Para esta hora» (F27); cada una con su clave, encendidas de fabrica (la 55)",
                 DeFabrica = true,
                 Claves = new[]
                 {
-                    RocolaOsClave.SiNo(KGuardar, false, true, "guardar que canciones se piden juntas y a que hora y dia (solo rutas, ids de Spotify y numeros; rocola_pedidas.txt)"),
-                    RocolaOsClave.SiNo(KJuntas, false, true, "al pedir en el buscador, 3 sugerencias de lo que se pide junto en este bar (F21)"),
-                    RocolaOsClave.SiNo(KSemana, false, true, "«N× esta semana» en la lista del disco y en las tarjetas del buscador, desde 3 (F22)"),
-                    RocolaOsClave.SiNo(KHora, false, true, "el atajo «Para esta hora» del buscador: las 6 mas pedidas a esta hora y dia (F27)"),
+                    RocolaOsClave.SiNo(KGuardar, true, true, "guardar que canciones se piden juntas y a que hora y dia (solo rutas, ids de Spotify y numeros; rocola_pedidas.txt)"),
+                    RocolaOsClave.SiNo(KJuntas, true, true, "al pedir en el buscador, 3 sugerencias de lo que se pide junto en este bar (F21)"),
+                    RocolaOsClave.SiNo(KSemana, true, true, "«N× esta semana» en la lista del disco y en las tarjetas del buscador, desde 3 (F22)"),
+                    RocolaOsClave.SiNo(KHora, true, true, "el atajo «Para esta hora» del buscador: las 6 mas pedidas a esta hora y dia (F27)"),
                 },
                 Latido = f => f.RocolaOsPedidasLatido(),
                 AlCerrar = (f, razon) => f.RocolaOsPedidasGuarda(false),
