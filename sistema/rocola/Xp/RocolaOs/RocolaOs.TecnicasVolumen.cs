@@ -147,13 +147,14 @@ namespace Rocola
                 int k = Math.Min(Trozo - fase, n - o);
                 bool conLo = gLo > 0.01, conHi = gHi > 0.01;
                 if (conLo || conHi)
-                    for (int i = o; i < o + k; i++)
-                    {
-                        double v = x[i];
-                        if (conLo) v = lo.Proc(v);
-                        if (conHi) v = hi.Proc(v);
-                        x[i] = v;
-                    }
+                {   // (tecopt, 15-12-2026) los dos estantes en variables y una vuelta para cada caso (las mismas cuentas en el mismo orden)
+                    RocolaOsBq bl = lo, bh = hi;
+                    Span<double> xs = x.AsSpan(o, k);
+                    if (conLo && conHi) for (int i = 0; i < xs.Length; i++) xs[i] = bh.Proc(bl.Proc(xs[i]));
+                    else if (conLo) for (int i = 0; i < xs.Length; i++) xs[i] = bl.Proc(xs[i]);
+                    else for (int i = 0; i < xs.Length; i++) xs[i] = bh.Proc(xs[i]);
+                    lo = bl; hi = bh;
+                }
                 o += k; fase += k; if (fase >= Trozo) fase = 0;
             }
         }
