@@ -49,9 +49,14 @@ namespace Rocola
         internal void Procesa(float[] x, int o, int cuantos)
         {
             int fin = o + (cuantos & ~1);
-            for (int i = o; i < fin; i += 2)
+            // (tecopt, 15-12-2026) solo se analiza uno de cada Salto bloques y Analiza solo lee el bloque que se acaba de llenar entero:
+            // los otros ya no se copian a buf (lo que se analiza es lo mismo bit a bit)
+            for (int i = o; i < fin;)
             {
-                buf[llena++] = 0.5 * ((double)x[i] + x[i + 1]);
+                int k = Math.Min(N - llena, (fin - i) >> 1);
+                if ((bloque % Salto) == 0) { double[] b = buf; for (int j = llena; j < llena + k; j++, i += 2) b[j] = 0.5 * ((double)x[i] + x[i + 1]); }
+                else i += 2 * k;
+                llena += k;
                 if (llena == N) { llena = 0; if ((bloque++ % Salto) == 0) Analiza(); }
             }
         }
