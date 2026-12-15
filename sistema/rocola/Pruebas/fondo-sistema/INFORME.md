@@ -50,7 +50,7 @@ QEMU (sin KVM) con un núcleo 6.12.47 y un BusyBox 1.37.0 compilados aquí (ver 
   del teléfono) dicen ahora «apaga y prende la rocola: al prender lo revisa sola; no la apagues mientras». Su prueba
   (`RocolaOs.DatosContenidaPrueba.cs:135,139`) mira esas palabras.
 
-### Sin Windows XP para nada (lo que pidió Diego el 15-12-2026)
+### Sin Windows XP para nada (lo que pidió el dueño el 15-12-2026)
 
 La regla del encargo era «`-a` solo si `-n` sale 0 o 1». Medido en QEMU, así **nunca** se arreglaría un apagón: `ntfsck -n` cuenta como
 «sin arreglar» todo lo que arreglaría y tras un corte con ntfs3 escribiendo sale **4 casi siempre**. Primero se probó una excepción solo para
