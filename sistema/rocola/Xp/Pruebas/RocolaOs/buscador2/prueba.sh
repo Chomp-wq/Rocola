@@ -148,7 +148,7 @@ for e in $escenas; do
     d=$(datos xp) || exit 1; rm -f "$d/rocola_os.txt"
     abre xp "$d" "$PULSA_D" "$FIN_D" ROCOLA_CAPTURA="$CAP_D" ROCOLA_BUSCADOR2_VUELCA="$W/xp-vuelca.txt"; espera xp
     docena apa
-    d=$(datos apa 'buscador2=0\nbuscador_letra=0\n') || exit 1
+    d=$(datos apa 'buscador2=0\nbuscador_letra=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\n')   # (15-12-2026) y lo de la 55 encendido de fabrica, apagado: compara con XP || exit 1
     abre apa "$d" "$PULSA_D" "$FIN_D" ROCOLA_OS=1 ROCOLA_CAPTURA="$CAP_D" ROCOLA_BUSCADOR2_VUELCA="$W/apa-vuelca.txt"; espera apa
     si "igual: las dos salen con 0" bash -c "[ \"\$(cat $W/xp/salio)\" = 0 ] && [ \"\$(cat $W/apa/salio)\" = 0 ]"
     r=$(vuelca_cmp "$W/xp-vuelca.txt" "$W/apa-vuelca.txt" "${QS[@]}"); echo "   $r"
