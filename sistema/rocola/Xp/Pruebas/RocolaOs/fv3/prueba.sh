@@ -64,7 +64,8 @@ for e in $escenas; do
       b="$W/datos-$e-$med-on"
       if [ $e = f18sin ]; then
         si "$e $med: sin moneda la estrella no pregunta" bash -c "! tr -d '\\r' < '$b/rocola_os_bitacora.txt' | grep -q 'necesitas_ayuda.*pregunta'"
-        si "$e $med: la pared a los 42 s es casi igual a la apagada (no sale nada)" python3 "$G/mide.py" quieta "$W/$e-$med-on-pregunta.png" "$W/$e-$med-off-pregunta.png" 0.0 0.1 1.0 1.0 4
+        # (15-12-2026) a los 30 s, no a los 42: sin botones la atraccion entra a los ~40 s y ensena un disco al azar (las dos capturas salian distintas sin que nada saliera)
+        si "$e $med: la pared a los 30 s es casi igual a la apagada (no sale nada)" python3 "$G/mide.py" quieta "$W/$e-$med-on-antes.png" "$W/$e-$med-off-antes.png" 0.0 0.1 1.0 1.0 4
       else
         si "$e $med: la estrella pregunta (la bitacora)" bash -c "tr -d '\\r' < '$b/rocola_os_bitacora.txt' | grep -q 'necesitas_ayuda.*la estrella pregunta'"
         si "$e $med: antes de los 20 s no hay globo (30 s casi igual al apagado)" python3 "$G/mide.py" quieta "$W/$e-$med-on-antes.png" "$W/$e-$med-off-antes.png" 0.3 0.1 1.0 0.8 4
