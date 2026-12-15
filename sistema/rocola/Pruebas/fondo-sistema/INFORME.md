@@ -1,7 +1,7 @@
 # La 55, lo de fondo del sistema: B21, B22, B23 y B26 (rama claude/55-fondo-sistema)
 
 Rama `claude/55-fondo-sistema`, desde `30511ba5` de `claude/modest-carson-fa2v2n`. Un commit por punto (B21, B22, B23, B26), uno con
-estas pruebas y este informe, y uno con B21 sin Windows XP para nada (lo pidió Diego el 15-12-2026). **No se lanzó ningún flujo de GitHub Actions**: la compilación completa la pide el dueño. Todo se probó en
+estas pruebas y este informe, y uno con B21 sin Windows XP para nada (lo pidió el dueño el 15-12-2026). **No se lanzó ningún flujo de GitHub Actions**: la compilación completa la pide el dueño. Todo se probó en
 QEMU (sin KVM) con un núcleo 6.12.47 y un BusyBox 1.37.0 compilados aquí (ver «Cómo se probó»).
 
 | Punto | Qué | Probado en QEMU | Queda para el A4 |
@@ -54,7 +54,7 @@ QEMU (sin KVM) con un núcleo 6.12.47 y un BusyBox 1.37.0 compilados aquí (ver 
 
 La regla del encargo era «`-a` solo si `-n` sale 0 o 1». Medido en QEMU, así **nunca** se arreglaría un apagón: `ntfsck -n` cuenta como
 «sin arreglar» todo lo que arreglaría y tras un corte con ntfs3 escribiendo sale **4 casi siempre**. Primero se probó una excepción solo para
-el espejo del MFT, pero Diego pidió «ya no depender en lo absoluto de Windows XP». Ahora `-a` arregla todo lo que `-n` encontró y el `-n` del
+el espejo del MFT, pero el dueño pidió «ya no depender en lo absoluto de Windows XP». Ahora `-a` arregla todo lo que `-n` encontró y el `-n` del
 final es la prueba de que quedó bien. Lo único que queda «como hoy» es que ntfsck no pueda con el disco: entonces no se escribe y se
 vuelve a intentar en cada arranque. Windows XP sigue en el disco (ESC al prender) pero la rocola ya no lo pide para nada.
 

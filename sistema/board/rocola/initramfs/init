@@ -48,7 +48,7 @@ mkdir -p /disco /raiz
 # noatime: leer la musica no escribe nada en el NTFS. Si el NTFS quedo «sucio» (un apagon), ntfs3 pide force para escribir.
 # (5-12-2026) FORZADO=1 si hizo falta «force» (el NTFS venia sucio, «sin revisar»): entonces no se agranda datos.img (crece_datos, abajo)
 # (la 55, B21) Antes de llegar a «force», REVISAR EL DISCO DE LA MUSICA SIN WINDOWS XP (revisa, abajo): con ntfsck (ntfsprogs-plus) en el
-# initramfs. La idea (Diego, 15-12-2026): no depender NADA de Windows XP. Primero «ntfsck -n» (solo lee: que tiene y si ntfsck lo puede
+# initramfs. La idea (el dueno, 15-12-2026): no depender NADA de Windows XP. Primero «ntfsck -n» (solo lee: que tiene y si ntfsck lo puede
 # leer); si sale 0, 1 o 4, «ntfsck -a» arregla todo lo que encontro (hasta dos pasadas) y otro «ntfsck -n» lo confirma. Si despues ya monta
 # sin force, el disco quedo revisado y todo sigue como un arranque normal. Solo si ntfsck no lo puede ni leer (8), se acaba el tiempo o
 # despues de arreglar aun queda algo: no se monta normal, se monta con force como antes (el aviso en rojo del telefono) y en el siguiente
