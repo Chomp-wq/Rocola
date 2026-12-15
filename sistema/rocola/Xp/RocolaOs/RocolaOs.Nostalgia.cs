@@ -358,7 +358,7 @@ namespace Rocola
             try
             {
                 int pos = 0;
-                for (int i = 0; i < atajosBusca.Count; i++) if (atajosBusca[i].Tipo == AtajoPedidas || atajosBusca[i].Tipo == RocolaOsAtajoParaHora) pos = i + 1;
+                for (int i = 0; i < atajosBusca.Count; i++) if (atajosBusca[i].Tipo == AtajoPedidas || atajosBusca[i].Tipo == RocolaOsAtajoParaHora || atajosBusca[i].Tipo == RocolaOsAtajoAcaba) pos = i + 1;   // (al juntar: detras de «Lo que acaba de sonar», F31)
                 for (int k = 0; k < 3; k++)
                 {
                     if (d.Decadas[k] == null || d.Decadas[k].Length == 0) continue;
