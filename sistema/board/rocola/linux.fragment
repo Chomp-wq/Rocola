@@ -101,3 +101,20 @@ CONFIG_RTC_DRV_CMOS=y
 # nuestro y Soloist. Con esto el nucleo se compila sin ellas y arranca como con «mitigations=off» (que no sirve en la linea de arranque: el grub.cfg
 # del bar no se reescribe con una actualizacion). Para volver a ponerlas, quitar esta linea (compilacion COMPLETA).
 # CONFIG_CPU_MITIGATIONS is not set
+
+# (la 55, B22) QUE NUNCA SE QUEDE CONGELADA DEL TODO: el vigilante del chipset (watchdog). El A4 va en una placa FM2 con el FCH «Hudson» de AMD:
+# su temporizador TCO lo maneja sp5100_tco (cubre SB700/SB800, Hudson-2/3 y los FCH nuevos). Lo alimenta el applet watchdog de BusyBox
+# (/etc/init.d/S01vigilante, y en el initramfs mientras revisa el disco): si TODO se cuelga y nadie lo alimenta en 60 s, el chipset reinicia el
+# equipo. Sin NOWAYOUT: al apagar o reiniciar a proposito el vigilante se
+# desarma solo (el applet escribe la «V» al recibir SIGTERM, y el nucleo lo para en el reinicio y el apagado: watchdog_stop_on_reboot).
+# i6300esb (el vigilante de Intel que imita QEMU, «-device i6300esb»): SOLO PARA PROBAR EN QEMU; en el A4 no hay ese aparato y no se carga.
+# Si la placa no tiene el vigilante (o el BIOS lo dejo apagado), sp5100_tco no se registra, no hay /dev/watchdog y queda un renglon en sistema.txt.
+CONFIG_WATCHDOG=y
+CONFIG_WATCHDOG_CORE=y
+# CONFIG_WATCHDOG_NOWAYOUT is not set
+CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y
+# WATCHDOG_SYSFS: /sys/class/watchdog/watchdog0/{identity,bootstatus,timeout}: el init lee ahi si el arranque anterior acabo en un reinicio
+# del vigilante (bootstatus con WDIOF_CARDRESET, 32) para apuntarlo
+CONFIG_WATCHDOG_SYSFS=y
+CONFIG_SP5100_TCO=y
+CONFIG_I6300ESB_WDT=y

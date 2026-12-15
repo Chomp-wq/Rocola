@@ -1,0 +1,37 @@
+#!/bin/sh
+# EL VIGILANTE (la 55, B22): QUE NUNCA SE QUEDE CONGELADA DEL TODO. El chipset del A4 (el FCH «Hudson» de AMD) trae un temporizador que
+# reinicia el equipo si nadie lo alimenta en 60 s (el nucleo lo maneja con sp5100_tco; en QEMU, i6300esb). Lo alimenta el applet watchdog
+# de BusyBox cada 10 s, con la prioridad mas alta (nice -20) y sin que el nucleo lo mate por falta de memoria (oom_score_adj -1000): si
+# todo se cuelga (el nucleo, o nada corre ni el), a los 60 s la rocola se reinicia sola. El initramfs ya lo alimentaba mientras revisaba
+# el disco; lo paro justo antes de pasar al sistema y aqui se vuelve a armar (es el primero de /etc/init.d).
+# Al apagar o reiniciar a proposito se desarma solo: rcK llama a «stop» (el ultimo de todos, por ser el S01) y el applet, con SIGTERM,
+# escribe la «V» antes de cerrar; si el apagado se atora antes de llegar ahi (el cierre de la 53 con «poweroff -f» a los 30 s), el nucleo lo
+# para en el apagado y en el reinicio (watchdog_stop_on_reboot de sp5100_tco e i6300esb): no reinicia un equipo que se apaga.
+# Sin /dev/watchdog (una placa sin el, o el BIOS lo dejo apagado), nada: el renglon en sistema.txt lo pone el initramfs (una vez, al cambiar).
+# (-F y en el fondo, y su numero en /run/vigilante.pid: el BusyBox de Buildroot no deja archivo .pid propio)
+P=/run/vigilante.pid
+case "$1" in
+	start)
+		[ -c /dev/watchdog ] || exit 0
+		# por si el del initramfs aun tuviera /dev/watchdog abierto (no deberia: se espera a que se vaya): hasta 3 intentos
+		for _i in 1 2 3; do
+			nice -n -20 watchdog -F -T 60 -t 10 /dev/watchdog </dev/null >/dev/null 2>&1 &
+			_p=$!
+			sleep 0.2
+			kill -0 "$_p" 2>/dev/null && break
+			_p=; sleep 1
+		done
+		[ -n "$_p" ] || exit 1
+		echo "$_p" > "$P"
+		echo -1000 > "/proc/$_p/oom_score_adj" 2>/dev/null
+		;;
+	stop)
+		# SIGTERM: el applet escribe la «V» y cierra (desarmado); se espera a que se vaya (hasta 2 s)
+		read -r _p < "$P" 2>/dev/null || exit 0
+		kill "$_p" 2>/dev/null; _i=0
+		while [ $_i -lt 20 ] && kill -0 "$_p" 2>/dev/null; do sleep 0.1; _i=$((_i + 1)); done
+		rm -f "$P"
+		;;
+	*) echo "Uso: $0 {start|stop}"; exit 1 ;;
+esac
+exit 0

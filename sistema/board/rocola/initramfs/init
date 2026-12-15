@@ -17,6 +17,20 @@ mount -t proc proc /proc
 # (30-11-2026, revision) un panic del nucleo reinicia a los 10 s (sin teclado en el bar se quedaba colgado); el valor sigue tras switch_root. El contador de prueba del sistema nuevo (probando) ya se incremento antes, asi que tras tres reinicios vuelve al anterior.
 echo 10 > /proc/sys/kernel/panic 2>/dev/null
 mount -t sysfs sysfs /sys
+# (la 55, B22) EL VIGILANTE (watchdog del chipset: sp5100_tco en el A4; i6300esb solo en QEMU): si hay /dev/watchdog, el applet watchdog de
+# BusyBox lo alimenta desde aqui (cada 10 s; el chipset reinicia si pasan 60 s sin que nadie lo haga), con prioridad alta, para que tambien
+# cubra la revision del disco (ntfsck) y el agrandado de datos.img, que pueden tardar minutos. Antes de switch_root se para (con SIGTERM
+# escribe la «V» y lo desarma) y /etc/init.d/S01vigilante lo vuelve a armar en el sistema. VIG: el nombre del vigilante (vacio = no hay);
+# VIG_ANTES: bootstatus (32 = el arranque anterior acabo en un reinicio del vigilante). Se apuntan abajo, cuando ya esta montado datos.img.
+# (-F y en el fondo: asi se sabe su numero, VIG_PID, para pararlo; el BusyBox de Buildroot no deja archivo .pid)
+VIG=; VIG_ANTES=0; VIG_PID=
+if [ -c /dev/watchdog ]; then
+	nice -n -20 watchdog -F -T 60 -t 10 /dev/watchdog </dev/null >/dev/null 2>&1 &
+	VIG_PID=$!
+	echo -1000 > "/proc/$VIG_PID/oom_score_adj" 2>/dev/null
+	read -r VIG < /sys/class/watchdog/watchdog0/identity 2>/dev/null || VIG=watchdog0
+	read -r VIG_ANTES < /sys/class/watchdog/watchdog0/bootstatus 2>/dev/null || VIG_ANTES=0
+fi
 hwclock -s -l 2>/dev/null   # el reloj de la placa esta en hora local (como lo deja XP): las horas de sistema.txt, bien
 # SIN TECLADO EN EL BAR (7-11-2026): si no se puede arrancar, no quedarse para siempre en la linea de ordenes: con ENTER en 2 minutos, la
 # linea de ordenes (para quien venga a revisarla); si no, se reinicia sola (un disco que tardo en despertar o un fallo pasajero).
@@ -409,6 +423,20 @@ if [ -f "/disco$OS/datos.img" ]; then
 	fi
 	grep -q " /raiz/rocola/datos " /proc/mounts && crece_datos
 fi
+# (la 55, B22) el vigilante en las bitacoras: un renglon cuando cambia (hay / no hay; se guarda en datos/.vigilante) y uno si el arranque
+# anterior acabo en un reinicio del vigilante. En sistema.txt solo con el disco revisado; si no, solo dentro (rocola_actualizaciones.txt).
+vig_apunta() {
+	if sucio; then printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$1" >> /raiz/rocola/datos/rocola_actualizaciones.txt; sync
+	else datos_apunta "$1"; fi
+}
+if grep -q " /raiz/rocola/datos " /proc/mounts; then
+	if [ "$(cat /raiz/rocola/datos/.vigilante 2>/dev/null)" != "${VIG:-no}" ]; then
+		echo "${VIG:-no}" > /raiz/rocola/datos/.vigilante
+		if [ -n "$VIG" ]; then vig_apunta "el vigilante (watchdog) esta puesto: $VIG; si todo se congela 60 s, la rocola se reinicia sola"
+		else vig_apunta "esta placa no tiene vigilante (watchdog) que reinicie la rocola si se congela (o el BIOS lo dejo apagado): sigue sin el"; fi
+	fi
+	[ $(( ${VIG_ANTES:-0} & 32 )) = 32 ] && vig_apunta "la rocola se habia quedado congelada: el vigilante (watchdog) la reinicio sola"
+fi
 # >>> datos_sincrono
 datos_sincrono() {
 	grep -q " /raiz/rocola/datos " /proc/mounts || return 0
@@ -435,6 +463,12 @@ datos_sincrono() {
 }
 datos_sincrono
 # <<< datos_sincrono
+# (la 55, B22) el vigilante del initramfs se para aqui, antes de soltar /proc: con SIGTERM escribe la «V» y lo desarma. Se espera a que se
+# vaya (hasta 2 s: si aun tuviera /dev/watchdog abierto, S01vigilante no podria abrirlo). S01vigilante lo vuelve a armar.
+if [ -n "$VIG_PID" ]; then
+	kill "$VIG_PID" 2>/dev/null; _i=0
+	while [ $_i -lt 20 ] && kill -0 "$VIG_PID" 2>/dev/null; do sleep 0.1 2>/dev/null || sleep 1; _i=$((_i + 1)); done
+fi
 mkdir -p /raiz/rocola/disco
 mount --move /disco /raiz/rocola/disco
 mount --move /dev /raiz/dev
