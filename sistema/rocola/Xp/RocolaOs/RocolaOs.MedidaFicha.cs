@@ -23,6 +23,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace Rocola
 {
@@ -64,6 +65,7 @@ namespace Rocola
         // (Tramos): una ficha leida sin tramos (el 69 %) no lleva una lista vacia; lo que solo mira (TramosN, el renglon, Copia) no la crea
         private List<long> tramos;
         internal List<long> Tramos { get { return tramos ?? (tramos = new List<long>()); } set { tramos = value; } }
+        internal List<long> TramosSiHay { get { return tramos; } }   // (la 55, B28: la copia rapida, sin crear la lista)
         internal long Unix;
         // (28-11-2026) el mapa de silencios y el zumbido de lo crudo (RocolaOsCrudo.Silencios): -1 sin buscar (renglon de antes), 0 no hay, 50 o 60
         internal MapaSilencios Silencios = MapaSilencios.Mudo(0f);
@@ -199,7 +201,7 @@ namespace Rocola
         }
     }
 
-    internal static class RocolaOsFichas
+    internal static partial class RocolaOsFichas
     {
         internal const string Archivo = "rocola_ficha.txt", Cabecera = "ROCOLA-FICHA v1";
         private static readonly ConcurrentDictionary<string, RocolaOsFicha> tabla = new ConcurrentDictionary<string, RocolaOsFicha>(StringComparer.OrdinalIgnoreCase);
@@ -219,19 +221,18 @@ namespace Rocola
             {
                 if (cargada) return;
                 int lineas = 0;
-                RocolaOsVistas vistas = new RocolaOsVistas();   // (la 55, PM) el codificador y su ajuste: una copia de cada uno para toda la tabla
+                // (la 55, B28: RocolaOs.MedidaFichaRapida.cs) con la copia rapida, lo que ella cubre sale de ahi y del texto solo lo de despues
+                long t0 = Environment.TickCount64, libre, desde = 0; int nuevos = 0; bool entero = false, delBak = false, leida = false, compactada = false;
+                string rapida = RocolaOsTablaRapida.Ficha.Ruta(out libre);
+                List<string> ordenT = rapida != null ? new List<string>() : null, ordenC = rapida != null ? new List<string>() : null;
+                int cambios0 = Volatile.Read(ref cambiosFuera);
                 try
                 {
-                    // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
-                    RocolaOsTexto.LeeRenglones(Ruta, delegate (ReadOnlySpan<char> l)
-                    {
-                        if (l.Length == 0 || l[0] == '#' || l.SequenceEqual(Cabecera)) return;
-                        lineas++;
-                        RocolaOsFicha f = RocolaOsFicha.DeRenglon(l, vistas);
-                        if (f != null) { tabla[f.Ruta] = f; if (f.Clave != null && f.Clave != "-") porClave[f.Clave] = f; }
-                    });
+                    CargaTabla(Ruta, rapida, tabla, porClave, ordenT, ordenC, out lineas, out desde, out nuevos, out entero, out delBak);
+                    leida = true;
                     if (lineas - tabla.Count >= 200 && lineas > tabla.Count * 3 / 2)
                     {
+                        compactada = true;
                         StringBuilder sb = new StringBuilder(Cabecera + "\n");
                         foreach (RocolaOsFicha f in tabla.Values) f.Renglon(sb);
                         Form1.RocolaOsEscribeSeguro(Ruta, sb.ToString());
@@ -240,6 +241,7 @@ namespace Rocola
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "leer " + Archivo, ex); }
                 cargada = true;
+                if (leida && rapida != null) DespuesDeCargar(rapida, libre, ordenT, ordenC, lineas, desde, nuevos, entero, delBak, compactada, cambios0, Environment.TickCount64 - t0);
             }
             RocolaOsInvertidoRevisa.Intenta();   // (1-12-2026, M1) si la tabla de medidas ya esta, a revisar lo marcado «invertido» con el criterio viejo
         }
@@ -247,6 +249,7 @@ namespace Rocola
         {
             if (f == null || f.Ruta == null) return;
             Carga();
+            Interlocked.Increment(ref cambiosFuera);   // (la 55, B28) la copia rapida no se escribe de una tabla que cambio mientras se leia
             tabla[f.Ruta] = f;
             if (f.Clave != null && f.Clave != "-") porClave[f.Clave] = f;
             StringBuilder sb = new StringBuilder();
@@ -263,7 +266,7 @@ namespace Rocola
         }
         // (28-11-2026, el pie de la prueba) sin escribir el archivo: la orden de prueba de la cadena nueva, para que la siguiente apertura de ese
         // mismo archivo lleve su tapa (RocolaOsAbreParaMedir)
-        internal static void PonEnMemoria(RocolaOsFicha f) { if (f != null && f.Ruta != null) { tabla[f.Ruta] = f; if (f.Clave != null && f.Clave != "-") porClave[f.Clave] = f; } }
+        internal static void PonEnMemoria(RocolaOsFicha f) { if (f != null && f.Ruta != null) { Interlocked.Increment(ref cambiosFuera); tabla[f.Ruta] = f; if (f.Clave != null && f.Clave != "-") porClave[f.Clave] = f; } }
         // la que hay (sin mirar el archivo: para el latido). No lee la tabla (la leen los hilos de la medida al empezar): sin leer, ninguna
         internal static RocolaOsFicha Busca(string ruta)
         {

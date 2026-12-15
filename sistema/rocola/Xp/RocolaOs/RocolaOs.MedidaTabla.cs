@@ -41,7 +41,7 @@ using NAudio.Wave;
 
 namespace Rocola
 {
-    internal static class RocolaOsMedidaTabla
+    internal static partial class RocolaOsMedidaTabla
     {
         internal const string Archivo = "rocola_medida_nueva.txt";
         internal const string Cabecera = "ROCOLA-MEDIDA-NUEVA v1";
@@ -113,19 +113,18 @@ namespace Rocola
             {
                 if (cargada) return;
                 int lineas = 0;
-                RocolaOsVistas vistas = new RocolaOsVistas();   // (la 55, PM) la huella de la B, una copia para toda la tabla
+                // (la 55, B28: RocolaOs.MedidaTablaRapida.cs) con la copia rapida, lo que ella cubre sale de ahi y del texto solo lo de despues
+                long t0 = Environment.TickCount64, libre, desde = 0; int nuevos = 0; bool entero = false, delBak = false, leida = false, compactada = false;
+                string rapida = RocolaOsTablaRapida.Medida.Ruta(out libre);
+                List<RocolaOsClaveMedida> orden = rapida != null ? new List<RocolaOsClaveMedida>() : null;
+                int cambios0 = Volatile.Read(ref cambiosFuera);
                 try
                 {
-                    // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
-                    RocolaOsTexto.LeeRenglones(Ruta, delegate (ReadOnlySpan<char> l)
-                    {
-                        if (l.Length == 0 || l[0] == '#' || l.SequenceEqual(Cabecera)) return;
-                        lineas++;
-                        RocolaOsMedidaNueva m = DeRenglon(l, vistas);
-                        if (m != null) tabla[Clave(m.Ruta, m.Cadena)] = m;
-                    });
+                    CargaTabla(Ruta, rapida, tabla, orden, out lineas, out desde, out nuevos, out entero, out delBak);
+                    leida = true;
                     if (lineas - tabla.Count >= 200 && lineas > tabla.Count * 3 / 2)
                     {
+                        compactada = true;
                         StringBuilder sb = new StringBuilder(Cabecera + "\n");
                         foreach (RocolaOsMedidaNueva m in tabla.Values) Renglon(sb, m);
                         lock (cerrojoEscribe) Form1.RocolaOsEscribeSeguro(Ruta, sb.ToString());
@@ -135,6 +134,7 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "leer " + Archivo, ex); }
                 Interlocked.Increment(ref Version); RocolaOsCopias.TocadaTodo();
                 cargada = true;
+                if (leida && rapida != null) DespuesDeCargar(rapida, libre, orden, lineas, desde, nuevos, entero, delBak, compactada, cambios0, Environment.TickCount64 - t0);
             }
             RocolaOsInvertidoRevisa.Intenta();   // (1-12-2026, M1) si la tabla de fichas ya esta, a revisar lo marcado «invertido» con el criterio viejo
         }
@@ -142,6 +142,7 @@ namespace Rocola
         internal static int QuitaInvertidasQueLaFichaNiega()
         {
             int n = 0;
+            Interlocked.Increment(ref cambiosFuera);   // (la 55, B28) la tabla en memoria ya no es lo que dice el texto: la copia rapida no se escribe de ella
             foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in tabla)
                 if (kv.Value.Invertido && kv.Value.Ruta != null && RocolaOsFichas.NoEsInvertida(kv.Value.Ruta) && tabla.TryRemove(kv.Key, out _)) n++;
             if (n > 0) { Interlocked.Increment(ref Version); RocolaOsCopias.TocadaTodo(); }
@@ -150,6 +151,7 @@ namespace Rocola
         internal static void Pon(RocolaOsMedidaNueva m)
         {
             if (m == null || m.Ruta == null) return;
+            Interlocked.Increment(ref cambiosFuera);   // (la 55, B28) antes de tocar la tabla: si se estaba leyendo, la copia rapida no se escribe
             tabla[Clave(m.Ruta, m.Cadena)] = m;
             Interlocked.Increment(ref Version);
             RocolaOsCopias.Tocada(m.Ruta);   // (la 53, Q1) las copias repetidas solo se rehacen si la medida es de una cancion de algun grupo

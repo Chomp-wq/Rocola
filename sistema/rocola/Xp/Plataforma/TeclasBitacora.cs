@@ -10,6 +10,10 @@
 //     «input irq status», hid_io_error, «reset ... USB device»...), con tope de 30 por minuto y despues solo la cuenta. (14-12-2026, la 55,
 //     LAS MONEDAS) Y los del PS/2 (atkbd, i8042, serio): la placa de los botones y el monedero del A4 van por PS/2 (la bitacora del bar del
 //     6-12), y sus quejas («Spurious ACK», «Unknown key pressed», un reinicio del puerto...) no decian ni USB ni input.
+//   - (15-12-2026, la 55, B25) cada registro del nucleo pasa tambien por RocolaOsDiscoErrores.DelNucleo (los errores del disco de la musica y
+//     del de los datos: RocolaOs/RocolaOs.DiscoErrores.cs). Para eso /dev/kmsg se lee DESDE EL ENCENDIDO: lo de antes de abrir la rocola solo
+//     va a la cuenta del disco; lo de USB, HID, input y PS/2 sigue siendo solo desde ahora. Con ROCOLA_KMSG_ARCHIVO=<archivo> (solo pruebas)
+//     se leen los registros de ese archivo (uno por renglon) en lugar de /dev/kmsg.
 // Los botones normales NO se apuntan uno por uno (seria ruido). Cada categoria tiene su tope por minuto para que una placa ruidosa no llene
 // el disco (la bitacora de Rocola OS ya tiene su tope de tamano: RocolaOs.TopeBitacora). Nunca se escribe desde el hilo del sonido, y
 // Bitacora.Apunta no espera al disco. Sin ROCOLA_OS se apunta igual si arrancaron las funciones del sonido (que van siempre): RocolaOs.Apunta.
@@ -90,7 +94,7 @@ namespace Rocola
         [DllImport("libc", EntryPoint = "close")] private static extern int cierra(int fd);
         private static bool nucleoArrancado;
 
-        // El hilo que lee el nucleo desde AHORA (nada de lo anterior). carpetaFalsa: en las pruebas, el FIFO «kmsg» de esa carpeta (registros
+        // El hilo que lee el nucleo (lo de USB desde AHORA; los errores del disco desde el encendido). carpetaFalsa: en las pruebas, el FIFO «kmsg» de esa carpeta (registros
         // con el mismo formato); sin ella, /dev/kmsg. Si no se puede abrir, se dice una vez y sigue.
         internal static void ArrancaNucleo(string carpetaFalsa)
         {
@@ -101,12 +105,15 @@ namespace Rocola
 
         private static void LeeNucleo(string carpetaFalsa)
         {
+            string archivo = Environment.GetEnvironmentVariable("ROCOLA_KMSG_ARCHIVO");   // (la 55, B25; solo pruebas)
+            if (!string.IsNullOrEmpty(archivo) && carpetaFalsa == null) { LeeArchivo(archivo); return; }
             string ruta = carpetaFalsa != null ? Path.Combine(carpetaFalsa, "kmsg") : "/dev/kmsg";
             int fd = abre(ruta, carpetaFalsa != null ? 2 : 0);   // O_RDWR el FIFO fingido (no espera a quien escriba); O_RDONLY el de verdad
-            if (fd < 0) { Escribe("nucleo", "no se pudo abrir " + ruta + " (error " + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + "): sin los renglones del nucleo sobre USB"); return; }
-            if (carpetaFalsa == null) busca(fd, 0, 2);   // SEEK_END: solo lo que pase desde ahora
+            if (fd < 0) { Escribe("nucleo", "no se pudo abrir " + ruta + " (error " + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + "): sin los renglones del nucleo sobre USB ni los errores del disco"); return; }
+            // (la 55, B25) ya no se salta al final: desde el encendido, pero lo de antes de ahora solo cuenta para los errores del disco
+            long desdeUs = carpetaFalsa == null ? RocolaOsDiscoErrores.RelojNucleoUs() : -1;
             byte[] b = new byte[8192];
-            Escribe("nucleo", "leyendo " + ruta + " desde ahora (solo lo que hable de USB, HID, input o PS/2)");
+            Escribe("nucleo", "leyendo " + ruta + " (lo que hable de USB, HID, input o PS/2, desde ahora; los errores del disco, desde el encendido)");
             try
             {
                 while (true)
@@ -120,12 +127,61 @@ namespace Rocola
                         return;
                     }
                     if (n == 0) { if (carpetaFalsa != null) Thread.Sleep(20); else return; continue; }
-                    string reg = Encoding.UTF8.GetString(b, 0, (int)n);
-                    double s; string m = Filtra(reg, out s);
-                    if (m != null) Escribe("nucleo", "nucleo [" + s.ToString("0.000", CultureInfo.InvariantCulture) + "]: " + m);
+                    UnRegistro(Encoding.UTF8.GetString(b, 0, (int)n), desdeUs);
                 }
             }
             finally { cierra(fd); }
+        }
+        // (la 55, B25) un registro: a la cuenta del disco y, si es de ahora, a lo de USB. desdeUs: el reloj del nucleo al abrir (-1: todo es de ahora)
+        internal static void UnRegistro(string reg, long desdeUs)
+        {
+            bool viejo = false; long ahoraUs = -1;
+            if (desdeUs >= 0)
+            {
+                int c1 = reg.IndexOf(','), c2 = c1 < 0 ? -1 : reg.IndexOf(',', c1 + 1), c3 = c2 < 0 ? -1 : reg.IndexOf(',', c2 + 1), pc = reg.IndexOf(';');
+                long us;
+                if (c3 < 0 || c3 > pc) c3 = pc;
+                if (c2 > 0 && c3 > c2 && long.TryParse(reg.Substring(c2 + 1, c3 - c2 - 1), NumberStyles.None, CultureInfo.InvariantCulture, out us) && us < desdeUs) viejo = true;
+                ahoraUs = RocolaOsDiscoErrores.RelojNucleoUs();
+            }
+            try { RocolaOsDiscoErrores.DelNucleo(reg, viejo, ahoraUs); } catch { }
+            if (viejo) return;
+            double s; string m = Filtra(reg, out s);
+            if (m != null) Escribe("nucleo", "nucleo [" + s.ToString("0.000", CultureInfo.InvariantCulture) + "]: " + m);
+        }
+        // (la 55, B25; solo pruebas) ROCOLA_KMSG_ARCHIVO: los registros de un archivo, uno por renglon, en lugar de /dev/kmsg; lo que se le agregue
+        // despues tambien (se mira cada segundo)
+        private static void LeeArchivo(string ruta)
+        {
+            Escribe("nucleo", "leyendo " + ruta + " en lugar de /dev/kmsg (prueba)");
+            long pos = 0;
+            while (true)
+            {
+                pos = LeeArchivoDesde(ruta, pos);
+                Thread.Sleep(1000);
+            }
+        }
+        // lee los renglones completos de 'ruta' desde 'pos'; devuelve hasta donde leyo
+        internal static long LeeArchivoDesde(string ruta, long pos)
+        {
+            try
+            {
+                if (!File.Exists(ruta)) return pos;
+                using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    if (f.Length < pos) pos = 0;   // (lo cambiaron por uno mas corto: otra vez desde el principio)
+                    if (f.Length == pos) return pos;
+                    f.Position = pos;
+                    byte[] b = new byte[f.Length - pos];
+                    int n = 0; while (n < b.Length) { int k = f.Read(b, n, b.Length - n); if (k <= 0) break; n += k; }
+                    int fin = Array.LastIndexOf(b, (byte)'\n', n - 1);
+                    if (fin < 0) return pos;
+                    foreach (string l in Encoding.UTF8.GetString(b, 0, fin + 1).Split('\n'))
+                        if (l.Length > 0) UnRegistro(l.TrimEnd('\r'), -1);
+                    return pos + fin + 1;
+                }
+            }
+            catch { return pos; }
         }
     }
 }

@@ -110,6 +110,9 @@ namespace Rocola
             return s;
         }
 
+        // (la 55, B27: RocolaOs/RocolaOs.LatenciaBotones.cs) justo antes de presentar cada cuadro, en el hilo de la pantalla (true: por KMS, y
+        // Kms.AlVerse dira cuando se vio; false: fuera de pantalla, se ve al acabar Presenta). Sin nadie (null), nada cambia.
+        internal static Action<bool> AlPresentar;
         // UN CUADRO: las capas que da 'dame' (se piden ya con OpenGL puesto para componer, en el hilo de la pantalla), la flecha y presentar
         internal void Compone(Func<List<CapaPantalla>> dame)
         {
@@ -151,7 +154,9 @@ namespace Rocola
             if (RocolaOsFotoPantalla.Pedida) FotoTelefono();   // (la 55, TB) la foto chica para el telefono: solo cuando se pide (cada 3 s, con alguien mirando y la rocola libre)
             if (conFlecha) { Flecha(); Capturas(lista); }   // (pruebas: ROCOLA_CAPTURA_FLECHA=1)
             else { Capturas(lista); Flecha(); }   // como las capturas de Windows: sin la flecha
+            Action<bool> ap = AlPresentar; if (ap != null) ap(sup is Kms);   // (la 55, B27) la medida de los botones: este cuadro va a presentarse
             sup.Presenta();
+            if (ap != null && Kms.AlVerse != null && !(sup is Kms)) Kms.AlVerse(Kms.AhoraUs());   // (la 55, B27) fuera de pantalla (sin barrido): se ve al terminar de presentar
             foreach (ReproductorVideo r in rs) r.TrasPresentar();
             PantallaTarjeta.Tocada();   // lo puesto en OpenGL ya no es lo del dispositivo de la tarjeta (Nativo/PantallaTarjeta.cs)
         }

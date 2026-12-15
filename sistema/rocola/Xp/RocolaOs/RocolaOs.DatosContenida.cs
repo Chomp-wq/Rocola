@@ -95,6 +95,9 @@ namespace Rocola
             }
             catch { }
             bool espacio = EspacioPropio();
+            // (la 55, B25) el nucleo dice que el disco da errores (RocolaOs.DiscoErrores.cs): primero eso, en rojo; sin errores, nada cambia
+            string errores = null; try { errores = RocolaOsDiscoErrores.Estado(); } catch { }
+            if (errores != null) { luz = UnicaLuz.Mal; return errores + (unicaDiscoMarca ? " Además está marcado por un apagón." : ""); }
             if (unicaDiscoMarca)
             {
                 luz = UnicaLuz.Mal;

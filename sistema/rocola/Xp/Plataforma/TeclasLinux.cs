@@ -57,12 +57,16 @@ namespace Rocola
         // despues para la bitacora. (14-12-2026, la 55, LAS MONEDAS) Y EL RESPALDO: un pulso de moneda nunca se tira. Si la ventana de la rocola
         // no la sumo (sin foco ni ventana activa, LlegaTecla la tira), la suma Form1.RocolaOsMonedaDeRespaldo (ver ahi cuando no); el renglon de
         // la bitacora dice que la sumo el respaldo y por que la rocola no la habia sumado.
+        // (la 55, B27) la hora del nucleo del evento que se esta entregando (la pone Lee, dentro del candado, alrededor de Motor.Tecla); 0 = no viene
+        // de un evento (un soltar corregido, la repeticion de XP...). Solo la de una pulsacion nueva va a la medida de los botones.
+        private static long horaDelEvento;
         private static void EntregaReal(Tecla t, bool abajo, bool? repetida, PulsoMoneda pm)
         {
+            long us = abajo && repetida == false ? horaDelEvento : 0;
             PantallaRocola.Entrada(delegate
             {
                 Form1 f = RocolaOs.LaRocola;
-                if (pm == null) { PantallaRocola.LlegaTecla(t, abajo, repetida); return; }
+                if (pm == null) { PantallaRocola.LlegaTecla(t, abajo, repetida); if (us > 0) RocolaOsLatenciaBotones.Atendida(us); return; }
                 if (abajo)
                 {
                     pm.Antes = f != null ? f.RocolaOsCreditos() : -1;
@@ -73,6 +77,7 @@ namespace Rocola
                         pm.Motivo = f.RocolaOsMotivoSinCredito();
                         if (repetida != true && pm.Antes >= 0 && f.RocolaOsMonedaDeRespaldo()) { pm.Respaldo = pm.Motivo; pm.Despues = f.RocolaOsCreditos(); }
                     }
+                    if (us > 0) RocolaOsLatenciaBotones.Atendida(us);
                 }
                 else
                 {
@@ -141,7 +146,8 @@ namespace Rocola
         private static void DePrueba(Tecla t, bool abajo)
         {
             lock (candado) pruebaAbajo[(int)t & 0xFF] = abajo;
-            PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(t, abajo); });
+            long us = abajo ? Rocola.Pantalla.Kms.AhoraUs() : 0;   // (la 55, B27) la de una tecla de prueba: cuando el hilo de las pruebas la manda
+            PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(t, abajo); if (us > 0) RocolaOsLatenciaBotones.Atendida(us); });
         }
 
         internal static void Arranca(string carpeta)
@@ -442,7 +448,8 @@ namespace Rocola
                         // (port nativo: la tecla se entrega dentro del candado de la repeticion, asi una repeticion nunca llega despues de
                         // soltarla, como en Windows). «Repetida» ya NO se deduce de la tabla de la rocola: un valor 1 del nucleo siempre es una
                         // pulsacion nueva (TeclasMotor.Baja).
-                        Motor.Tecla(a, codigo, valor == 1, us);
+                        horaDelEvento = us;
+                        try { Motor.Tecla(a, codigo, valor == 1, us); } finally { horaDelEvento = 0; }
                         senalRepite.Set();
                     }
                 }
