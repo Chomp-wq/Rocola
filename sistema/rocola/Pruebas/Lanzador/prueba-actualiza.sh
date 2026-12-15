@@ -291,6 +291,145 @@ t0=$(date +%s); sv=$ROCOLA_API; PATH="$W/bin:$PATH" ROCOLA_SIN_HORA= ROCOLA_API=
 si "sin red y con un ntpd que tarda 30 s: dice «No hay internet» en menos de 12 s (tardo $((t1 - t0)) s)" bash -c "[ '$(campo fase)' = error ] && grep -q '^error=No hay internet' '$W/run/rocola-actualiza-estado' && [ $((t1 - t0)) -lt 12 ]"
 si "y sin NTP: no toco la hora" bash -c "[ ! -e '$W/run/rocola-hora' ]"
 
+echo "== (la 55, B8) EL PROGRAMA SOLO: programa-xp-N se baja, se comprueba, se pone en programa-xp/actual y queda esperando la reapertura"
+# el programa de mentira: un guion que contesta --version con la linea de su «version» (como el de verdad), empaquetado como lo hace rocola-programa.yml
+export ROCOLA_PROGRAMA_XP="$W/px"
+mkdir -p "$W/no-hay"; echo "rocola-xp programa 5 (aaaaaaa) compilado 1700000000" > "$W/no-hay/version"
+mem() { printf 'MemTotal:        2500680 kB\nMemFree:          100000 kB\nMemAvailable:   %8d kB\n' $(($1 * 1024)) > "$W/meminfo"; }
+arma_prog() {   # arma_prog N COMPILADO MINIMO [variante]: los assets 301 (tar.gz), 302 (requiere.txt) y 303 (sha256.txt) y el release programa-xp-N
+	local n=$1 comp=$2 min=$3 var=${4:-} d="$W/paq"
+	rm -rf "$d"; mkdir -p "$d"
+	case "$var" in
+		nocorre) printf '#!/bin/sh\nexit 1\n' > "$d/rocola-xp" ;;
+		*) printf '#!/bin/sh\n[ "$1" = --version ] && head -1 "$(dirname "$0")/version"\nexit 0\n' > "$d/rocola-xp" ;;
+	esac
+	chmod 755 "$d/rocola-xp"; head -c ${PAQ_KB:-5}000 /dev/urandom > "$d/libSkiaSharp.so"
+	case "$var" in
+		otrafecha) echo "rocola-xp programa $n (bbbbbbb) compilado $((comp + 1))" > "$d/version" ;;
+		*) echo "rocola-xp programa $n (bbbbbbb) compilado $comp" > "$d/version" ;;
+	esac
+	local lista="rocola-xp libSkiaSharp.so version"; [ "$var" = extra ] && { echo x > "$d/extra"; lista="$lista extra"; }
+	tar -C "$d" -czf "$W/gh/assets/301" $lista
+	printf 'sistema_minimo=%s\ncompilado=%s\n' "$min" "$comp" > "$W/gh/assets/302"
+	( cd "$W/gh/assets" && cp 301 programa-xp.tar.gz && cp 302 requiere.txt && sha256sum programa-xp.tar.gz requiere.txt > 303 && rm programa-xp.tar.gz requiere.txt )
+	[ "$var" = sumas ] && sed -i 's/^./0/' "$W/gh/assets/303"
+	PT=$(wc -c < "$W/gh/assets/301"); PR=$(wc -c < "$W/gh/assets/302"); PS=$(wc -c < "$W/gh/assets/303")
+	cat > "$W/gh/releases.json" <<FIN
+[{"tag_name":"programa-99","draft":false,"assets":[]},
+ {"tag_name":"programa-xp-$n","draft":false,"assets":[{"name":"programa-xp.tar.gz","id":301,"size":$PT},{"name":"requiere.txt","id":302,"size":$PR},{"name":"sha256.txt","id":303,"size":$PS}]}]
+FIN
+}
+bajo_tar() { grep -c 'releases/assets/301' "$W/gh/api.log"; }
+nada_del_programa() { [ ! -e "$W/px/actual" ] && [ ! -e "$W/px/nuevo" ] && [ ! -e "$W/run/rocola-reinicio-programa" ] && [ -z "$(ls -A "$W/datos/xp/programa-xp.descarga" 2>/dev/null)" ]; }
+limpia_px() { rm -rf "$W/px" "$W/datos/xp" "$W/datos/grande"; }
+sin_tocar_ntfs() { [ -z "$(find "$W/disco" -newer "$W/marca-ntfs" -type f 2>/dev/null)" ] && [ "$(wc -l < "$W/disco/rocola-os/arranque.cfg")" = 2 ] && grep -q 'rocola_slot=a' "$W/disco/rocola-os/arranque.cfg"; }
+version_de() { head -1 "$1/version" | sed 's/.*programa \([0-9]*\).*/\1/'; }
+export W; export -f nada_del_programa sin_tocar_ntfs version_de bajo_tar campo
+
+limpia; limpia_px; arma_prog 12 1800000000 7
+act mirar
+si "mirar: hay un programa nuevo (fase=hay_nueva, que=programa) y no baja el paquete" bash -c "[ '$(campo fase)' = hay_nueva ] && [ '$(campo que)' = programa ] && grep -q '^mensaje=Hay un programa nuevo: el 12' '$W/run/rocola-actualiza-estado' && [ $(bajo_tar) = 0 ]"
+si "la frase de siempre lo dice" bash -c "sed 's/^[0-9:]* //' '$W/run/rocola-actualiza.txt' | grep -q 'programa 12 nuevo (sin bajar)'"
+touch "$W/marca-ntfs"; sleep 1
+act bajar
+si "bajar: fase=programa_lista, que=programa y /run/rocola-reinicio-programa dice 12" bash -c "[ '$(campo fase)' = programa_lista ] && [ '$(campo que)' = programa ] && [ \"\$(cat '$W/run/rocola-reinicio-programa')\" = 12 ]"
+si "queda en programa-xp/actual con rocola-xp ejecutable, libSkiaSharp.so, version, requiere.txt y el marcador estrenando" bash -c "[ -x '$W/px/actual/rocola-xp' ] && [ -f '$W/px/actual/libSkiaSharp.so' ] && [ -f '$W/px/actual/version' ] && [ -f '$W/px/actual/requiere.txt' ] && [ \"\$(cat '$W/px/actual/estrenando')\" = 12 ]"
+si "lo corre de verdad: --version dice su linea" bash -c "[ \"\$('$W/px/actual/rocola-xp' --version)\" = 'rocola-xp programa 12 (bbbbbbb) compilado 1800000000' ]"
+si "sin restos: ni la carpeta nuevo, ni la descarga, ni el cerrojo" bash -c "[ ! -e '$W/px/nuevo' ] && [ ! -e '$W/datos/xp/programa-xp.descarga' ] && [ ! -e '$W/run/rocola-actualiza.cerrojo' ]"
+si "NO se escribio nada en el disco de la musica (el NTFS): arranque.cfg intacto, sin probando ni copias" sin_tocar_ntfs
+si "y la frase y la bitacora dicen que entra al reabrir (no hay reinicio del equipo)" bash -c "sed 's/^[0-9:]* //' '$W/run/rocola-actualiza.txt' | grep -q 'programa 12 listo' && grep -q 'Bajado el programa 12' '$W/datos/rocola_actualizaciones.txt' && [ ! -e '$W/run/rocola-reinicio-sistema' ]"
+b0=$(bajo_tar); act mirar
+si "ya puesto: otra mirada sigue diciendo programa_lista y no lo baja otra vez" bash -c "[ '$(campo fase)' = programa_lista ] && [ $(bajo_tar) = $b0 ]"
+rm -f "$W/run/rocola-reinicio-programa"; printf 'de=bajado\nnumero=12\ncompilado=1800000000\n' > "$W/run/rocola-programa-xp"
+act mirar
+si "ya corriendo (lo dice /run/rocola-programa-xp): al dia, y la frase dice cual corre" bash -c "[ '$(campo fase)' = al_dia ] && sed 's/^[0-9:]* //' '$W/run/rocola-actualiza.txt' | grep -q 'programa rocola-xp 12 (bajado)'"
+rm -f "$W/run/rocola-programa-xp"
+
+echo "-- el siguiente programa deja el de ahora como anterior"
+arma_prog 13 1800000100 7; rm -f "$W/run/rocola-reinicio-programa"
+act bajar
+si "programa 13: actual pasa a anterior (el 12) y el 13 queda como actual" bash -c "[ \"\$(version_de '$W/px/actual')\" = 13 ] && [ \"\$(version_de '$W/px/anterior')\" = 12 ] && [ '$(campo fase)' = programa_lista ]"
+
+echo "-- lo que NO se baja"
+limpia; limpia_px; arma_prog 12 1700000000 7
+act bajar
+si "un programa que no es mas nuevo que el del sistema (misma fecha): al dia, no baja el paquete" bash -c "[ '$(campo fase)' = al_dia ] && [ $(bajo_tar) = 0 ] && nada_del_programa"
+limpia; limpia_px; arma_prog 12 1800000000 9
+act bajar
+si "sistema_minimo 9 y corre el 7: no se baja (se espera al sistema), con la frase que lo dice" bash -c "[ '$(campo fase)' = al_dia ] && [ $(bajo_tar) = 0 ] && sed 's/^[0-9:]* //' '$W/run/rocola-actualiza.txt' | grep -q 'pide el sistema 9 (corre el 7)' && nada_del_programa"
+limpia; limpia_px; arma_prog 12 1800000000 7; mkdir -p "$W/px"; echo 12 > "$W/px/malas"
+act bajar
+si "un programa en programa-xp/malas no se ofrece ni se baja" bash -c "[ '$(campo fase)' = al_dia ] && [ $(bajo_tar) = 0 ] && nada_del_programa"
+limpia; limpia_px; arma_prog 12 1800000000 7
+cat > "$W/gh/releases.json" <<FIN
+[{"tag_name":"programa-xp-12","draft":false,"assets":[{"name":"programa-xp.tar.gz","id":301,"size":$PT},{"name":"requiere.txt","id":302,"size":$PR},{"name":"sha256.txt","id":303,"size":$PS}]},
+ {"tag_name":"sistema-8","draft":false,"assets":[{"name":"sistema.img.gz","id":201,"size":$T1},{"name":"bzImage","id":202,"size":$T2},{"name":"initrd.gz","id":203,"size":$T3},{"name":"sha256.txt","id":204,"size":$T4}]}]
+FIN
+act bajar
+si "con un sistema nuevo en camino se prefiere la via de siempre: baja el sistema 8 (lista) y NO el programa" bash -c "[ '$(campo fase)' = lista ] && [ '$(campo ultima)' = 8 ] && [ $(bajo_tar) = 0 ] && nada_del_programa"
+limpia; limpia_px; arma_prog 12 1800000000 7
+act
+si "la de cada hora (auto, rocola sin abrir y memoria sin freno): lo baja sola" bash -c "[ '$(campo fase)' = programa_lista ]"
+limpia; limpia_px; arma_prog 12 1800000000 7; echo 'actualizar_solo=0' > "$W/datos/rocola_config.txt"
+act
+si "«Actualizarse sola» apagado: mira y no baja" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo_tar) = 0 ] && nada_del_programa"
+act bajar
+si "«bajar» a mano si" bash -c "[ '$(campo fase)' = programa_lista ]"
+limpia; limpia_px; arma_prog 12 1800000000 7; mem 400
+ROCOLA_ACT_MEM_MB=600 ROCOLA_MEMINFO="$W/meminfo" act
+si "con la memoria justa la corrida automatica lo deja para despues (la bitacora dice por que)" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo_tar) = 0 ] && grep -q 'Programa 12: no se baja solo ahora (la memoria no esta holgada' '$W/datos/rocola_actualizaciones.txt'"
+limpia; limpia_px; arma_prog 12 1800000000 7; hoy=$(date +%F); printf 'programa-12 %s\nprograma-12 %s\nprograma-12 %s\n' "$hoy" "$hoy" "$hoy" > "$W/run/rocola-actualiza-fallos"
+act
+si "tras 3 fallos del dia sola no" bash -c "[ '$(campo fase)' = hay_nueva ] && [ $(bajo_tar) = 0 ] && grep -q 'ya fallo 3 veces hoy' '$W/datos/rocola_actualizaciones.txt'"
+act bajar
+si "a mano si" bash -c "[ '$(campo fase)' = programa_lista ]"
+
+echo "-- lo que sale mal: se tira todo, el que corre no se toca y queda dicho"
+for v in sumas nocorre otrafecha extra; do
+	limpia; limpia_px; touch "$W/marca-ntfs"; sleep 1; arma_prog 12 1800000000 7 $v
+	act bajar
+	case $v in sumas) q="lo bajado no cuadra con sus sumas" ;; nocorre) q="no corre en este sistema" ;; otrafecha) q="su fecha de compilacion no es la de requiere.txt" ;; extra) q="solo rocola-xp, libSkiaSharp.so y version" ;; esac
+	si "$v: fase=error («$q»), sin restos, sin programa-xp/actual y sin aviso de reapertura" bash -c "[ '$(campo fase)' = error ] && grep -q '^error=.*$q' '$W/run/rocola-actualiza-estado' && nada_del_programa"
+	si "$v: no se escribio nada en el disco de la musica y queda un fallo del dia" bash -c "sin_tocar_ntfs && grep -q '^programa-12 ' '$W/run/rocola-actualiza-fallos'"
+done
+echo "-- un programa que ya hay NO se pisa si el nuevo sale mal"
+limpia; limpia_px; arma_prog 12 1800000000 7; act bajar; rm -f "$W/run/rocola-reinicio-programa"
+arma_prog 13 1800000100 7 sumas; act bajar
+si "el 12 sigue en actual (el 13 no entro) y no hay anterior" bash -c "[ '$(campo fase)' = error ] && [ \"\$(version_de '$W/px/actual')\" = 12 ] && [ ! -e '$W/px/anterior' ] && [ ! -e '$W/px/nuevo' ]"
+
+echo "-- sin sitio: unos datos de 2 MB (tmpfs)"
+limpia; limpia_px; arma_prog 12 1800000000 7
+mkdir -p "$W/chicod"; mount -t tmpfs -o size=2m tmpfs "$W/chicod"; mkdir -p "$W/chicod/xp"
+ROCOLA_DATOS="$W/chicod" ROCOLA_PROGRAMA_XP="$W/chicod/programa-xp" act bajar
+si "fase=error («No hay sitio para el programa 12») y no baja el paquete" bash -c "[ '$(campo fase)' = error ] && grep -q '^error=No hay sitio para el programa 12' '$W/run/rocola-actualiza-estado' && [ $(bajo_tar) = 0 ]"
+umount "$W/chicod"
+echo "-- sin internet"
+limpia; limpia_px; arma_prog 12 1800000000 7
+sv=$ROCOLA_API; ROCOLA_API=http://127.0.0.1:9 act bajar; ROCOLA_API=$sv
+si "sin internet: fase=error con palabras sencillas y nada puesto" bash -c "[ '$(campo fase)' = error ] && grep -q '^error=No hay internet' '$W/run/rocola-actualiza-estado' && nada_del_programa"
+echo "-- con el disco de la musica marcado «sin revisar»: el programa SI entra (va a los datos, ext4, no al NTFS) y el NTFS no se toca"
+limpia; limpia_px; arma_prog 12 1800000000 7; : > "$W/run/rocola-disco-revisar"; touch "$W/marca-ntfs"; sleep 1
+act bajar
+si "fase=programa_lista con el disco marcado, y nada escrito en el NTFS" bash -c "[ '$(campo fase)' = programa_lista ] && sin_tocar_ntfs"
+
+echo "-- detener a medias: sin restos y sin marcarlo como malo"
+limpia; limpia_px; PAQ_KB=3000 arma_prog 12 1800000000 7
+echo 300000 > "$W/gh/lento"
+busybox ash "$ACT" bajar > "$W/sale" 2>&1 &
+BAJA=$!
+espera 20 bash -c "[ \"\$(sed -n 's/^bytes=//p' '$W/run/rocola-actualiza-estado' 2>/dev/null)\" -gt 100000 ] 2>/dev/null && grep -q '^fase=bajando' '$W/run/rocola-actualiza-estado' && grep -q '^archivo=programa-xp.tar.gz' '$W/run/rocola-actualiza-estado'"
+si "mientras baja: fase=bajando, que=programa, archivo=programa-xp.tar.gz" bash -c "[ '$(campo fase)' = bajando ] && [ '$(campo que)' = programa ] && [ '$(campo archivo)' = programa-xp.tar.gz ]"
+act detener
+wait $BAJA
+si "detenido: fase=detenido, sin restos, sin programa-xp/actual" bash -c "[ '$(campo fase)' = detenido ] && nada_del_programa && ! pidof curl >/dev/null && grep -q 'Descarga del programa 12 detenida' '$W/datos/rocola_actualizaciones.txt'"
+rm -f "$W/gh/lento"; b0=$(bajo_tar)
+act
+si "la de cada hora no lo baja sola otra vez (lo detuvo el dueno): nada nuevo bajado" bash -c "[ $(bajo_tar) = $b0 ]"
+act bajar
+si "«bajar» si, y queda listo" bash -c "[ '$(campo fase)' = programa_lista ]"
+limpia_px
+unset ROCOLA_PROGRAMA_XP
+
 kill $PID 2>/dev/null
 echo
 if [ "$mal" = 0 ]; then echo "TODO BIEN ($bien comprobaciones)"; else echo "$mal MAL de $((bien + mal))"; fi

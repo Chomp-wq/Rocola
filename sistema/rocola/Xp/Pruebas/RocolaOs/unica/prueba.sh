@@ -41,7 +41,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir spotifytexto equipo-hora equipo-reabre equipo-madrugada actualiza-sistema actualiza-detener actualiza-aldia actualiza-sola actualiza-estados actualiza-portadas sonidonoche sonidobib}"
+escenas="${*:-secciones sinos teclado f4 moneda noche sigterm sigusr1 guarda ecualizador medir spotifytexto equipo-hora equipo-reabre equipo-madrugada actualiza-sistema actualiza-detener actualiza-aldia actualiza-sola actualiza-estados actualiza-programa actualiza-portadas sonidonoche sonidobib}"
 W=${W:-/root/rocola-trabajo/fase11/unica-e4b/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -523,6 +523,7 @@ fi
 #     actualiza-detener     detener a medias (sin restos, sin marcar la version como mala) y volver a descargar hasta dejarla lista
 #     actualiza-aldia       buscar con el sistema al dia, y sin red (el error, en rojo)
 #     actualiza-sola        «Actualizarse sola» (actualizar_solo) y el interruptor de madrugada, en esta seccion
+#     actualiza-programa    (la 55, B8) la linea «Programa de la rocola: el N...» (el del sistema; el bajado estrenando), el programa nuevo listo con «Reabrir ahora» y «Más tarde», y el aviso de que uno bajado no se quedo en pie
 #     actualiza-estados     lo que dice con estados escritos a mano: comprobando, preparando, ya tienes el sistema N, volvio al anterior (rojo), interrumpida
 #     actualiza-portadas    el paquete de portadas con un servidor de mentira lento: buscar, descargar con su avance (parte N de M), detener y terminar;
 #                           sin sitio en el disco (no empieza) y sin red
@@ -673,6 +674,35 @@ if [[ " $escenas " == *" actualiza-sola "* ]]; then
   limpia actualiza-sola2 "$d"
 fi
 
+if [[ " $escenas " == *" actualiza-programa "* ]]; then
+  echo "== actualiza-programa (la 55, B8: que programa corre y de donde, el programa nuevo listo con «Reabrir ahora», y el aviso de la vuelta atras)"
+  # prog_mano NOMBRE «LINEAS DE /run/rocola-programa-xp» «ESTADO» [pendiente]: lo que dejaria el lanzador y rocola-actualiza ANTES de abrir la rocola
+  prog_mano() {
+    local n="$1"; d=$(datos actualiza-$n); printf 'actualiza_madrugada=0\n' >> "$d/rocola_os.txt"
+    local a="$W/act-$n"; rm -rf "$a"; mkdir -p "$a/disco/rocola-os"; echo 7 > "$a/version"
+    ACT_ENV=(PATH="$FALSO_PATH" ACT_GUION="$ACTUALIZA_GUION" ROCOLA_DISCO="$a/disco" ROCOLA_ACTUALIZA_VIVO_S=900 ROCOLA_SISTEMA_VERSION="$a/version" ROCOLA_XP_DATOS="$d")
+    nueva; paso $F3 2.5; toca UnicaSeccion:actualizaciones 1.2; mira v; foto v; mira listo
+    export PROG_TXT="$2" ESTADO_TXT="$3" PROG_LISTO="${4:-}"
+    ANTES_RUN='printf "%s\n" "$PROG_TXT" > rocola-programa-xp; printf "%s\n" "$ESTADO_TXT" > rocola-actualiza-estado; printf "t=%s\nhora=2026-12-15 05:00\n" "$(cut -d. -f1 /proc/uptime)" >> rocola-actualiza-estado; [ -n "$PROG_LISTO" ] && echo "$PROG_LISTO" > rocola-reinicio-programa' corre "actualiza-$n" "$d" NADA 90 "${ACT_ENV[@]}" ROCOLA_LANZADOR=1
+  }
+  est_p() { printf 'fase=%s\ncorre=7\nultima=7\narchivo=\nbytes=0\ntotal=0\nhecho=0\ntodo=0\nque=programa\nmensaje=%s\nerror=\n' "$1" "$2"; }
+  prog_mano pdelsistema "$(printf 'de=sistema\nnumero=7\ncompilado=1700000000\nestrenando=0\n')" "$(est_p al_dia 'El sistema está al día.')"
+  e=$W/actualiza-pdelsistema
+  si "actualiza-programa: el del sistema: «Programa de la rocola: el 7, el que llegó con el sistema.»" bash -c "grep -qF 'Programa de la rocola: el 7, el que llegó con el sistema.' '$e/estado-v.txt'"
+  guarda_captura "$e/v.png" "actualiza-12-programa-sistema.png"; limpia actualiza-pdelsistema "$W/datos-actualiza-pdelsistema"
+  prog_mano pbajado "$(printf 'de=bajado\nnumero=12\ncompilado=1800000000\nestrenando=1\n')" "$(est_p al_dia 'El sistema está al día.')"
+  e=$W/actualiza-pbajado
+  si "actualiza-programa: el bajado, estrenando: dice el 12, que es aparte y que esta a prueba" bash -c "grep -qF 'Programa de la rocola: el 12, bajado aparte' '$e/estado-v.txt' && grep -qF 'está a prueba' '$e/estado-v.txt'"
+  guarda_captura "$e/v.png" "actualiza-13-programa-bajado.png"; limpia actualiza-pbajado "$W/datos-actualiza-pbajado"
+  prog_mano plista "$(printf 'de=sistema\nnumero=7\ncompilado=1700000000\nestrenando=0\n')" "$(est_p programa_lista 'El programa 12 está listo: entra al reabrir la rocola.')" 12
+  e=$W/actualiza-plista
+  si "actualiza-programa: programa nuevo listo: lo dice y ofrece «Reabrir ahora» y «Más tarde» (no «Reiniciar ahora»)" bash -c "grep -qF 'El programa 12 está listo' '$e/estado-v.txt' && grep -qE \"BotonPlano'Reabrir ahora' @[0-9,]+x[0-9]+ ve \" '$e/estado-v.txt' && grep -qE \"BotonPlano'Más tarde' @[0-9,]+x[0-9]+ ve \" '$e/estado-v.txt' && ! grep -qE \"BotonPlano'Reiniciar ahora' @[0-9,]+x[0-9]+ ve \" '$e/estado-v.txt'"
+  guarda_captura "$e/v.png" "actualiza-14-programa-listo.png"; limpia actualiza-plista "$W/datos-actualiza-plista"
+  prog_mano pvolvio "$(printf 'de=sistema\nnumero=7\ncompilado=1700000000\nestrenando=0\naviso=%s|12|se cayo con el codigo 134 a los 3 s|sistema\n' "$(date '+%Y-%m-%d %H:%M')")" "$(est_p al_dia 'El sistema está al día.')"
+  e=$W/actualiza-pvolvio
+  si "actualiza-programa: el bajado que no se quedo en pie: dice que volvio al del sistema y que no se vuelve a bajar" bash -c "grep -qF 'El programa 12 no se quedó en pie' '$e/estado-v.txt' && grep -qF 'volvió al programa del sistema' '$e/estado-v.txt' && grep -qF 'no se vuelve a bajar' '$e/estado-v.txt'"
+  guarda_captura "$e/v.png" "actualiza-15-programa-volvio.png"; limpia actualiza-pvolvio "$W/datos-actualiza-pvolvio"
+fi
 if [[ " $escenas " == *" actualiza-estados "* ]]; then
   echo "== actualiza-estados (estados escritos a mano: comprobando, preparando, ya tienes el N, volvio al anterior, interrumpida)"
   # estado_mano NOMBRE «TEXTO DEL ESTADO» «SISTEMA.TXT» «MALAS»: /run/rocola-actualiza-estado escrito ANTES de abrir (con la hora de /proc/uptime), sistema.txt y sistema-malas
