@@ -59,14 +59,17 @@ namespace Rocola
             // las mismas reglas que Ctrl+F3 -> Actualizar: «Buscar ahora», «Descargar», «Detener» y, con el sistema listo, «Reiniciar ahora» (por la via que
             // conserva creditos, cola y lo que suena)
             string motivoAct = RocolaOsActualiza.NoSePuedeCache();
-            bool ocupadoAct = RocolaOsActualiza.Ocupado, listaAct = fase == "lista";
+            bool ocupadoAct = RocolaOsActualiza.Ocupado, listaAct = fase == "lista", progListaAct = fase == "programa_lista";   // (la 55, B8) el programa solo: «Reabrir ahora»
             bool hayNuevaAct = fase == "hay_nueva" || fase == "detenido" || fase == "espera";
             string noReinicia = RocolaOsActualiza.NoPuedeReiniciar();
             b.Append("\"sistema\":{\"resumen\":").Append(RocolaOsTelefonoServidor.Q(resumen)).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(UnicaActVersiones() + " " + que))
                 .Append(",\"fase\":").Append(RocolaOsTelefonoServidor.Q(fase)).Append(",\"fraccion\":").Append(baja ? RocolaOsActualiza.Fraccion(e).ToString("0.###", CultureInfo.InvariantCulture) : "-1")
                 .Append(",\"detalle\":").Append(RocolaOsTelefonoServidor.Q(baja ? RocolaOsActualiza.Detalle(e) : ""))
                 .Append(",\"motivo\":").Append(RocolaOsTelefonoServidor.Q(motivoAct ?? "")).Append(",\"trabaja\":").Append(TelB(baja)).Append(",\"lista\":").Append(TelB(listaAct))
-                .Append(",\"puedeMirar\":").Append(TelB(motivoAct == null && !ocupadoAct && !baja && !listaAct))
+                .Append(",\"puedeMirar\":").Append(TelB(motivoAct == null && !ocupadoAct && !baja && !listaAct && !progListaAct))
+                .Append(",\"programa\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsPrograma.Linea())).Append(",\"progAviso\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsPrograma.Aviso() ?? ""))
+                .Append(",\"progLista\":").Append(TelB(progListaAct)).Append(",\"noReabre\":").Append(RocolaOsTelefonoServidor.Q(progListaAct ? RocolaOsPrograma.NoPuedeReabrir() ?? "" : ""))
+                .Append(",\"reabreTexto\":").Append(RocolaOsTelefonoServidor.Q(progListaAct ? TelReabreProgramaTexto() : ""))
                 .Append(",\"puedeBajar\":").Append(TelB(motivoAct == null && !ocupadoAct && !baja && hayNuevaAct))
                 .Append(",\"noReinicia\":").Append(RocolaOsTelefonoServidor.Q(listaAct ? noReinicia ?? "" : ""))
                 .Append(",\"reiniciaTexto\":").Append(RocolaOsTelefonoServidor.Q(listaAct ? TelReiniciaTexto(e) : "")).Append("},");
@@ -84,6 +87,21 @@ namespace Rocola
         }
 
         // lo que dice el telefono antes de reiniciar para instalar (lo mismo que pregunta Ctrl+F3 -> Actualizar)
+        // (la 55, B8) lo que dice el telefono antes de reabrir para entrar un programa nuevo
+        private string TelReabreProgramaTexto()
+        {
+            StringBuilder sb = new StringBuilder("La rocola se cierra y vuelve en unos segundos con el programa nuevo.");
+            bool suena = nowPlaying != null; int cola = queue.Count, cr = credits;
+            if (suena || cola > 0 || cr > 0)
+            {
+                if (suena) sb.Append(" Ahora suena una canción: se corta y sigue desde el principio al volver.");
+                if (cola > 0) sb.Append(" Hay ").Append(cola.ToString(CultureInfo.InvariantCulture)).Append(cola == 1 ? " canción en la cola." : " canciones en la cola.");
+                if (cr > 0) sb.Append(" Hay ").Append(cr.ToString(CultureInfo.InvariantCulture)).Append(cr == 1 ? " crédito." : " créditos.");
+                sb.Append(" Nada de eso se pierde.");
+            }
+            else sb.Append(" No hay música, ni cola, ni créditos: es buen momento.");
+            return sb.ToString();
+        }
         private string TelReiniciaTexto(RocolaOsActualizaEstado e)
         {
             string v = e != null ? e.Ultima ?? "" : "";
@@ -193,6 +211,16 @@ namespace Rocola
                 case "api/sistema/reiniciar":
                 {
                     if (!(q.TryGetValue("confirmo", out v) && v == "1")) { codigo = 400; mal = "Falta confirmar."; return null; }
+                    // (la 55, B8) con un PROGRAMA nuevo listo (sin sistema), lo mismo pero sin reiniciar el equipo: se reabre la rocola conservando creditos, cola y lo que suena
+                    if (RocolaOsActualiza.Fase() == "programa_lista")
+                    {
+                        string noP = RocolaOsPrograma.NoPuedeReabrir();
+                        if (noP != null) { codigo = 409; mal = noP; return null; }
+                        RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» pide reabrir ahora para entrar el programa " + (RocolaOsPrograma.Pendiente() ?? "") + " (creditos " + credits.ToString(CultureInfo.InvariantCulture)
+                            + ", cola " + queue.Count.ToString(CultureInfo.InvariantCulture) + ", " + (nowPlaying != null ? "suena algo" : "nada suena") + "; se conserva todo)");
+                        despues = () => RocolaOs.Encarga("telefono:reabre-programa", () => RocolaOsPrograma.Reabre("Reabrir ahora para entrar el programa nuevo, desde el teléfono «" + nombre + "»"));
+                        break;
+                    }
                     if (RocolaOsActualiza.Fase() != "lista") { codigo = 409; mal = "El sistema nuevo todavía no está listo."; return null; }
                     string no = RocolaOsActualiza.NoPuedeReiniciar();
                     if (no != null) { codigo = 409; mal = no; return null; }

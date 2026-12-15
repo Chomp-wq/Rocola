@@ -30,7 +30,7 @@ namespace Rocola
     {
         internal sealed class RocolaOsActualizaEstado
         {
-            internal string Fase = "", Corre = "", Ultima = "", Archivo = "", Mensaje = "", Error = "", Hora = "", Modo = "";
+            internal string Fase = "", Corre = "", Ultima = "", Archivo = "", Mensaje = "", Error = "", Hora = "", Modo = "", Que = "";
             internal long Bytes, Total, Hecho, Todo, T;
             internal bool Hay;
             // «clave=valor» por renglon (lo que escribe rocola-actualiza); lo que no se entiende se ignora
@@ -56,6 +56,7 @@ namespace Rocola
                         case "error": e.Error = v; break;
                         case "hora": e.Hora = v; break;
                         case "modo": e.Modo = v; break;
+                        case "que": e.Que = v; break;   // (la 55, B8) sistema | programa
                         case "bytes": if (long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out n)) e.Bytes = n; break;
                         case "total": if (long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out n)) e.Total = n; break;
                         case "hecho": if (long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out n)) e.Hecho = n; break;
@@ -396,7 +397,7 @@ namespace Rocola
                 return RocolaOs.AjusteSiNo(ClaveSolo);
             }
             internal static string ArchivoBitacora { get { return Path.Combine(DatosRaiz, "rocola_actualizaciones.txt"); } }
-            private static readonly string[] palabras = { "sistema", "descarga", "bajado", "llave de github", "actualiza", "portadas" };
+            private static readonly string[] palabras = { "sistema", "descarga", "bajado", "llave de github", "actualiza", "portadas", "programa" };
             // las ultimas «cuantas» lineas que hablan de las actualizaciones (la bitacora tambien lleva lo del lanzador): {cuando, texto}; las mas nuevas ultimas
             internal static List<string[]> Bitacora(int cuantas) { return memoBit.Da(cuantas.ToString(CultureInfo.InvariantCulture), () => BitacoraLee(cuantas)); }
             internal static List<string[]> BitacoraLee(int cuantas)
@@ -435,12 +436,13 @@ namespace Rocola
             {
                 RocolaOsActualizaEstado e = Estado();
                 string f = Fase(e);
-                int sis = f == "error" || f == "interrumpida" ? 2 : f == "hay_nueva" || EsDeTrabajo(f) || f == "lista" || f == "probando" || f == "espera" || f == "detenido" ? 1 : 0;
+                int sis = f == "error" || f == "interrumpida" ? 2 : f == "hay_nueva" || EsDeTrabajo(f) || f == "lista" || f == "programa_lista" || f == "probando" || f == "espera" || f == "detenido" ? 1 : 0;
                 // (revision 52, mejora a) UltimoSuceso lee sistema.txt y sistema-malas del NTFS: se guarda 2 s
                 long t = Environment.TickCount64;
                 if (t - luzSucesoMs > 2000 || luzSucesoDe != e.Corre) { luzSuceso = UltimoSuceso(e.Corre); luzSucesoMs = t; luzSucesoDe = e.Corre; }
                 Suceso s = luzSuceso;
                 if (s != null && !s.Bien) sis = Math.Max(sis, 2);
+                if (RocolaOsPrograma.Aviso() != null) sis = Math.Max(sis, 2);   // (la 55, B8) un programa bajado que no se quedo en pie y la rocola volvio al de antes
                 string pf = RocolaOsPgPaquete.Fase;
                 int por = pf == "error" ? 2 : pf == "bajando" || pf == "mirando" || pf == "detenido" || RocolaOsPgPaquete.PartesFaltan > 0 && RocolaOsPgPaquete.PartesDeLaRed > 0 ? 1 : 0;
                 return Math.Max(sis, por);
