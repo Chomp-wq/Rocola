@@ -2241,7 +2241,7 @@ namespace Rocola
             if (r == AddResult.Added) ShowSongAddedToast(false);
             else if (r == AddResult.NoCredit) { if (!InvitaSinCredito(it)) ShowToast("Inserta una moneda", Color.FromArgb(200, 130, 35)); }
             else if (r == AddResult.Danada) ShowToast(AvisoDanada, Color.FromArgb(200, 80, 70));
-            else ShowToast("Esa ya va seguida", Color.FromArgb(200, 130, 35));
+            else if (!RocolaOsYaEnColaAvisa(false)) ShowToast("Esa ya va seguida", Color.FromArgb(200, 130, 35));   // ROCOLA OS g1632: (XP) else ShowToast("Esa ya va seguida", Color.FromArgb(200, 130, 35)); — (la 55, F32) si la freno ya_en_cola, su aviso «Esa ya está en la cola · lugar N…» en vez de este (RocolaOs/RocolaOs.YaEnCola.cs); apagada, el de siempre
         }
 
         private void AddVideoToQueue(string path, Album disc)

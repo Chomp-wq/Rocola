@@ -1,4 +1,4 @@
-// `rocola-xp --prueba-pantalla55` (la 55, encargo de pantalla, 15-12-2026): las pruebas de F31 (y, con sus commits, F32 y F33).
+// `rocola-xp --prueba-pantalla55` (la 55, encargo de pantalla, 15-12-2026): las pruebas de F31, F32 (y, con su commit, F33).
 //   ROCOLA_OS=1 ROCOLA_DATOS=CARPETA_NUEVA ROCOLA_PANTALLA=fuera:64x64 rocola-xp --prueba-pantalla55
 // Con una carpeta de datos nueva: las claves apagadas de fabrica; F31: cuando una cuenta como «sono entera» (hasta el final, o 90 % y 30 s; saltada a la
 // mitad no), la lista (la mas reciente primero, sin repetir, tope 10), el archivo (solo la hora y la ruta o el id de Spotify) y leerlo de vuelta, y
@@ -22,12 +22,21 @@ namespace Rocola
         private static int p55Bien, p55Mal;
         private static void P55Si(string que, bool ok) { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) p55Bien++; else p55Mal++; }
 
+        private static PlayItem P55Cancion(string ruta)
+        {
+            Track t = new Track(); t.Path = ruta; t.Title = System.IO.Path.GetFileNameWithoutExtension(ruta); t.Artist = "";
+            PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; return it;
+        }
+        // el aviso sin pintarlo (la prueba no tiene pantalla)
+        private bool RocolaOsYaEnColaAvisaSinPintar() { if (yaEnColaFrenada == null) return false; yaEnColaFrenada = null; return true; }
+
         internal static int RocolaOsPruebaPantalla55(string[] a)
         {
             P55Si("Rocola OS encendido (ROCOLA_OS=1)", RocolaOs.Activo);
 
             // ---- 0) de fabrica: todo apagado
             P55Si("de fabrica: F31 apagado", !RocolaOsPantalla55.Acaba);
+            P55Si("de fabrica: F32 apagado", !RocolaOsPantalla55.YaEnCola);
 
             // ---- 1) F31: cuando sono entera
             P55Si("hasta el final (le quedaban 1 s)", RocolaOsAcabaDatos.Entera(19, 20, 1, true, 19));
@@ -95,6 +104,34 @@ namespace Rocola
             for (int i = 0; i < 100000; i++) suma += RocolaOsAcabaDatos.Hace(RocolaOsAcabaDatos.Minutos(ah.AddMinutes(-(i % 3000)), ah)).Length;
             long pidio = GC.GetAllocatedBytesForCurrentThread() - antes;
             P55Si("100 000 «hace N min» al dibujar piden " + pidio + " B", pidio == 0 && suma > 0);
+
+            // ---- 4) F32: «Esa ya está en la cola» (el freno de AddItem; AddItem entero y los creditos, en pantalla55/prueba.sh)
+            Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+            typeof(Form1).GetField("queue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(f, new List<PlayItem>());   // queue es readonly (XP) y el Form1 no esta construido
+            PlayItem A = P55Cancion("/m/a.mp3"), B = P55Cancion("/m/b.mp3"), C = P55Cancion("/m/c.mp3");
+            f.queue.Add(A); f.queue.Add(B); f.queue.Add(C);
+            P55Si("apagada: pedir la que ya espera en el lugar 1 pasa como en XP", !f.RocolaOsYaEnColaFrena(P55Cancion("/m/a.mp3")) && !f.RocolaOsYaEnColaAvisa(false));
+            RocolaOs.PonAjuste(RocolaOsPantalla55.KCola, "1");
+            P55Si("encendida", RocolaOsPantalla55.YaEnCola);
+            P55Si("una que no esta en la cola pasa", !f.RocolaOsYaEnColaFrena(P55Cancion("/m/d.mp3")));
+            P55Si("la ultima de la cola no la frena (ahi sigue «Esa ya va seguida» de XP)", !f.RocolaOsYaEnColaFrena(P55Cancion("/m/c.mp3")) && !f.RocolaOsYaEnColaAvisa(false));
+            P55Si("la que espera en el lugar 2 (con otra mayuscula): se frena", f.RocolaOsYaEnColaFrena(P55Cancion("/M/B.MP3")) && f.yaEnColaLugar == 2);
+            P55Si("y su aviso sale una sola vez", f.RocolaOsYaEnColaAvisaSinPintar() && !f.RocolaOsYaEnColaAvisaSinPintar());
+            P55Si("VERDE otra vez en 3 s sobre la misma: pasa (entra y se cobra como siempre)", !f.RocolaOsYaEnColaFrena(P55Cancion("/m/b.mp3")));
+            P55Si("y una tercera ya no tiene el permiso: se frena otra vez", f.RocolaOsYaEnColaFrena(P55Cancion("/m/b.mp3")));
+            f.yaEnColaTick -= YaEnColaOtraVezMs + 1;
+            P55Si("pasados los 3 s: se frena otra vez", f.RocolaOsYaEnColaFrena(P55Cancion("/m/b.mp3")));
+            f.RocolaOsYaEnColaFrena(P55Cancion("/m/a.mp3"));
+            P55Si("VERDE sobre otra cancion que tambien espera no la deja pasar", f.RocolaOsYaEnColaFrena(P55Cancion("/m/b.mp3")) && f.yaEnColaLugar == 2);
+            P55Si("desde el telefono no cambia nada", !f.RocolaOsDesdeTelefono(() => f.RocolaOsYaEnColaFrena(P55Cancion("/m/a.mp3"))));
+            PlayItem v = new PlayItem(); v.IsVideo = true; v.VideoPath = "/m/a.mp3";
+            P55Si("los videos no", !f.RocolaOsYaEnColaFrena(v));
+            string t, d;
+            YaEnColaTexto(4, 14 * 60 - 10, out t, out d);
+            P55Si("el aviso: «" + t + "» / «" + d + "»", t == "Esa ya está en la cola" && d == "Lugar 4 · suena en unos 14 min · VERDE otra vez: pedirla de nuevo");
+            YaEnColaTexto(1, 20, out t, out d); P55Si("menos de 1 min: «" + d + "»", d == "Lugar 1 · suena enseguida · VERDE otra vez: pedirla de nuevo");
+            YaEnColaTexto(2, -1, out t, out d); P55Si("sin saber cuanto falta: «" + d + "»", d == "Lugar 2 · VERDE otra vez: pedirla de nuevo");
+            RocolaOs.PonAjuste(RocolaOsPantalla55.KCola, "0");
 
             Console.WriteLine(p55Mal == 0 ? "TODO BIEN: " + p55Bien + " bien, 0 mal" : "HAY MAL: " + p55Bien + " bien, " + p55Mal + " mal");
             return p55Mal == 0 ? 0 : 1;

@@ -210,14 +210,14 @@ namespace Rocola
                 if (r == AddResult.Added) ShowSongAddedToast(false);
                 else if (r == AddResult.NoCredit) { if (!InvitaSinCredito(it)) ShowToast("Inserta una moneda", Color.FromArgb(200, 130, 35)); }
                 else if (r == AddResult.Danada) ShowToast(AvisoDanada, Color.FromArgb(200, 80, 70));
-                else ShowToast("Esa ya va seguida", Color.FromArgb(200, 130, 35));
+                else if (!RocolaOsYaEnColaAvisa(false)) ShowToast("Esa ya va seguida", Color.FromArgb(200, 130, 35));   // (la 55, F32) o «Esa ya está en la cola» (RocolaOs.YaEnCola.cs)
             }
             else
             {
                 if (r == AddResult.Added) ShowSongAddedToast(true);
                 else if (r == AddResult.NoCredit) { if (!InvitaSinCredito(it)) ShowSearchToast("Inserta una moneda", false); }
                 else if (r == AddResult.Danada) ShowSearchToast(AvisoDanada, false);
-                else ShowSearchToast("Esa cancion ya va seguida", false);
+                else if (!RocolaOsYaEnColaAvisa(true)) ShowSearchToast("Esa cancion ya va seguida", false);   // (la 55, F32) o «Esa ya está en la cola»
             }
             if (r == AddResult.Added)
             {
