@@ -35,7 +35,7 @@ namespace Rocola
                 Id = "pantalla", Nombre = "Pantalla", Orden = 60, Color = unicaCLila2,
                 Subtitulo = "Lo que se ve en la rocola: la pared, el disco, lo que suena y la atracción.",
                 Pestanas = new[] { "La pared y el disco", "Lo que suena y la atracción", "La cola a la vista", "Para quien no sabe usarla" },
-                Tarjetas = (f, u, p) => p == 0 ? f.UnicaPantallaPared(u) : p == 1 ? f.UnicaPantallaSuena(u) : p == 2 ? f.UnicaFvTarjetas() : f.UnicaFv3Tarjetas(),   // (la 55, FV1: la tercera pestana, RocolaOs.FvCola.cs)
+                Tarjetas = (f, u, p) => p == 0 ? f.UnicaPantallaPared(u) : p == 1 ? f.UnicaPantallaSuena(u) : p == 2 ? f.UnicaPantallaCola(u) : f.UnicaFv3Tarjetas(),   // (la 55, FV1: la tercera pestana, RocolaOs.FvCola.cs)
             });
         }
 
@@ -77,7 +77,6 @@ namespace Rocola
                     UnicaB.Xp(f, "Ficha rápida del disco", "Al quedarte un segundo salen sus más pedidas.", () => f.fichaDisco, v => f.fichaDisco = v, true, "ficha_disco"),
                     UnicaB.Xp(f, "Pasar de página deslizando", "La página vieja sale mientras entra la nueva.", () => f.paginaDesliza, v => f.paginaDesliza = v, true, "pagina_desliza"),
                     UnicaB.Xp(f, "Barra de letras con lupa", "La letra elegida y sus vecinas se ven más grandes.", () => f.letrasLupa, v => f.letrasLupa = v, true, "letras_lupa")),
-                f.UnicaTarjetaPedidas(u),   // (FV4) F21, F22 y F27: sus interruptores
                 UnicaTarjeta.Nueva("DENTRO DEL DISCO", unicaCLila2, 1,
                     UnicaB.Xp(f, "Lista grande", "Letra más grande; caben menos canciones.", () => f.listaGrande, v => f.listaGrande = v, true, "lista_grande"),
                     UnicaB.Xp(f, "Lista transparente", "Deja ver el cielo detrás.", () => f.cancionesTransparentes, v => f.cancionesTransparentes = v, true, "canciones_transparentes")),
@@ -90,6 +89,20 @@ namespace Rocola
                     UnicaVidrioFila("Vidrio que desenfoca", "En la ficha, la lista, el buscador y las ventanas.", UnicaVidrioDesenfoca, UnicaB.Fab("vidrio_ficha")),
                     UnicaVidrioFila("Pastillas y filo de vidrio", "BUSCAR, AYUDA, letras, En cola y créditos.", UnicaVidrioPastillas, UnicaB.Fab("vidrio_pastillas"))),
             };
+        }
+
+        // ================================================================== 3. LA COLA A LA VISTA
+        // (la 55) la tarjeta de FV1 a la izquierda y, a la derecha, «LO QUE SE PIDE AQUI» de FV4 (F21, F22 y F27): en
+        // «La pared y el disco», con «LETRAS Y MARQUITAS» de FV2, ya no cabia a 1024x768 (771 de 554 px)
+        private UnicaTarjeta[] UnicaPantallaCola(UnicaCtx u)
+        {
+            UnicaTarjeta[] cola = UnicaFvTarjetas();
+            UnicaTarjeta pedidas = UnicaTarjetaPedidas(u);
+            pedidas.Col = 1;
+            UnicaTarjeta[] todas = new UnicaTarjeta[cola.Length + 1];
+            Array.Copy(cola, todas, cola.Length);
+            todas[cola.Length] = pedidas;
+            return todas;
         }
 
         // ================================================================== 2. LO QUE SUENA Y LA ATRACCION

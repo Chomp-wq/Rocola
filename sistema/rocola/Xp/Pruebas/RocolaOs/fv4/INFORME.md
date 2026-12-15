@@ -22,10 +22,10 @@ Ninguna prueba de antes empeoró. La prueba nueva `--prueba-fv4` da 44 bien, 0 m
 |---|---|---|
 | `ajustes_buscar` | F8: la caja «Buscar un ajuste» | Equipo › Hora y reinicio › ESTA VENTANA |
 | `ajustes_vistazo` | F9: Ctrl+F3 abre en «De un vistazo» | Equipo › Hora y reinicio › ESTA VENTANA |
-| `pedidas_guardar` | guarda lo que se pide junto, la hora y el día (`rocola_pedidas.txt`) | Pantalla › La pared y el disco › LO QUE SE PIDE AQUÍ |
-| `pedidas_juntas` | F21: «Quienes pidieron esta también pidieron…» | Pantalla › La pared y el disco › LO QUE SE PIDE AQUÍ |
-| `pedidas_semana_marca` | F22: «N× esta semana» en la lista del disco y en las tarjetas del buscador | Pantalla › La pared y el disco › LO QUE SE PIDE AQUÍ |
-| `pedidas_para_hora` | F27: el atajo «Para esta hora» del buscador | Pantalla › La pared y el disco › LO QUE SE PIDE AQUÍ |
+| `pedidas_guardar` | guarda lo que se pide junto, la hora y el día (`rocola_pedidas.txt`) | Pantalla › La cola a la vista › LO QUE SE PIDE AQUÍ |
+| `pedidas_juntas` | F21: «Quienes pidieron esta también pidieron…» | Pantalla › La cola a la vista › LO QUE SE PIDE AQUÍ |
+| `pedidas_semana_marca` | F22: «N× esta semana» en la lista del disco y en las tarjetas del buscador | Pantalla › La cola a la vista › LO QUE SE PIDE AQUÍ |
+| `pedidas_para_hora` | F27: el atajo «Para esta hora» del buscador | Pantalla › La cola a la vista › LO QUE SE PIDE AQUÍ |
 
 Las claves cuelgan de dos funciones nuevas de Rocola OS, `ajustes_ayudas` y `pedidas_bar`. Las dos están encendidas de fábrica
 (como las demás funciones); con sus claves en 0 no hacen nada que se vea. Lo pedido también se guarda si F21 o F27 están encendidas,
