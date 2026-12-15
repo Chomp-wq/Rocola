@@ -499,7 +499,7 @@ namespace Rocola
                     // Un respiro dorado detras, como el de "toca un boton para elegir" de siempre.
                     double p = .5 + .5 * Math.Sin(phase * 3.0);
                     float tw = msgsAncho[k];
-                    a.BrilloX = col.X + tw * .5f; a.BrilloY = a.MsgY + mh * .5f + mdy; a.BrilloRx = Math.Max(40f, tw * .62f); a.BrilloRy = mh * 1.25f;
+                    a.BrilloX = col.X + tw * .5f; a.BrilloY = a.MsgY + mh * .5f + mdy; a.BrilloRx = Math.Max(40f, tw * .62f); a.BrilloRy = mh * 1.25f; RocolaOsNostFila(ref a, mh, k);   // ROCOLA OS g1742: (XP) a.BrilloX = col.X + tw * .5f; a.BrilloY = a.MsgY + mh * .5f + mdy; a.BrilloRx = Math.Max(40f, tw * .62f); a.BrilloRy = mh * 1.25f; — (la 55, NOSTALGIA, F28) con renglones mas altos, el de F28 con su pie donde va el de XP (y su respiro) y los demas centrados donde siempre; sin F28 no cambia nada
                     int al = (int)((16 + 38 * p) * ma * a.VitrinaA + .5); if (al > 255) al = 255; if (al < 0) al = 0;
                     a.BrilloArgb = ((uint)al << 24) | 0x00FFDC78u;
                 }
@@ -920,7 +920,7 @@ namespace Rocola
         }
         internal static SKBitmap HorneaMensajes(List<string> lista, int ancho, int h, out float[] anchos)   // EN LINUX: un SKBitmap (lo sube Upload, D3D9Star.cs, que ya lo recibe)
         {
-            int n = Math.Max(1, lista.Count), mh = AltoMensaje(h);
+            int n = Math.Max(1, lista.Count), mh = RocolaOsNostAltoFila(lista, h);   // ROCOLA OS g1740: (XP) int n = Math.Max(1, lista.Count), mh = AltoMensaje(h); — (la 55, NOSTALGIA, F28) con un aviso de «Un día como hoy» (rotulo y dos renglones) todos los renglones de la textura son de su alto (RocolaOs/RocolaOs.Nostalgia.cs); sin el, AltoMensaje como siempre
             anchos = new float[lista.Count];
             SKBitmap bmp = Mapas.Nuevo(Math.Max(40, ancho), mh * n);   // EN LINUX: new Bitmap(w, h, Format32bppPArgb): un SKBitmap premultiplicado y transparente (Nativo/Mapas.cs)
             using (SKCanvas g = new SKCanvas(bmp))   // EN LINUX: Graphics.FromImage
@@ -932,7 +932,7 @@ namespace Rocola
                 AjusteLetra ajuste = AjusteLetra.SuaveAjustada;   // EN LINUX: g.TextRenderingHint = AntiAliasGridFit, en una variable (el suavizado no se pone, y el texto no lo mira; el medio pixel y la copia, los de fabrica)
                 FormatoTexto una = new FormatoTexto(); una.Corte = CorteTexto.PuntosPorLetra; una.Banderas = BanderasTexto.SinPartir; una.Vertical = Alinea.Centro;   // EN LINUX: new StringFormat(); Trimming = EllipsisCharacter, FormatFlags = NoWrap (solo esa) y LineAlignment = Center
                 for (int i = 0; i < lista.Count; i++)
-                    anchos[i] = Renglon(g, ajuste, AcortaCita(ajuste, lista[i], f, bmp.Width, una), f, b, new RectangleF(0, i * mh, bmp.Width, mh), una);   // EN LINUX: el lienzo y su modo de letra
+                    anchos[i] = RocolaOsNostRenglon(g, ajuste, lista, i, mh, h, f, b, bmp.Width, una);   // ROCOLA OS g1741: (XP) anchos[i] = Renglon(g, ajuste, AcortaCita(ajuste, lista[i], f, bmp.Width, una), f, b, new RectangleF(0, i * mh, bmp.Width, mh), una); — (la 55, NOSTALGIA, F28) el aviso de «Un día como hoy» con su rotulo chico y dos renglones; los demas, el mismo Renglon de XP centrado en su renglon (sin F28, el mismo rectangulo)
             }
             return bmp;
         }

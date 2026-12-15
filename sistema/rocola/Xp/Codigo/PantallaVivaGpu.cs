@@ -106,7 +106,7 @@ namespace Rocola
             if (a == null) return f;
             int lado = AlbumView.LadoPortada(albumView.Width, albumView.Height), cw = albumView.Width / Cols;
             int medida = lado * 4096 + cw;   // se rehace si cambia la portada o la casilla
-            bool rehacer = !ReferenceEquals(a, focoAlbum) || focoBmp == null || medida != focoLado;
+            bool rehacer = !ReferenceEquals(a, focoAlbum) || focoBmp == null || medida != focoLado || RocolaOsNostFocoCambio(a);   // ROCOLA OS g1744: (XP) bool rehacer = !ReferenceEquals(a, focoAlbum) || focoBmp == null || medida != focoLado; — (la 55, NOSTALGIA, F30) la ficha se rehace tambien si cambia el año que lleva (llego la tabla, se prendio o apago la clave); sin la clave, false
             if (!rehacer && focoDatosVer != duracionesVer)
             {
                 int can, vid; double seg; CuentaDisco(a, out can, out vid, out seg);
@@ -126,14 +126,14 @@ namespace Rocola
         private void HorneaFoco(Album a, int lado, int cw)
         {
             int can, vid; double seg; CuentaDisco(a, out can, out vid, out seg);
-            int w = AnchoFoco(lado, cw), h = AltoFoco(lado);
+            int w = AnchoFoco(lado, cw), h = RocolaOsNostAltoFoco(a, lado);   // ROCOLA OS g1745: (XP) int w = AnchoFoco(lado, cw), h = AltoFoco(lado); — (la 55, NOSTALGIA, F30) con año, la pastilla un renglon chico mas alta (crece hacia arriba); sin año, AltoFoco
             if (focoBmp == null || focoBmp.Width != w || focoBmp.Height != h)
             {
                 if (focoBmp != null) focoBmp.Dispose();
                 focoBmp = Mapas.Nuevo(w, h);   // EN LINUX: new Bitmap(w, h, Format32bppPArgb): un SKBitmap premultiplicado y transparente (Nativo/Mapas.cs)
             }
             focoTexto = TextoFoco(can, vid, seg);
-            PintaFoco(focoBmp, focoTexto, TextoFoco(can, vid, -1), FamiliaUi());   // EN LINUX: FamiliaUi() (Form1.Ajustes.cs) da ya el nombre de la familia de la interfaz (Nativo/Letras.cs), que es lo que pide la Letra
+            if (!RocolaOsNostPintaFoco(focoBmp, focoTexto, TextoFoco(can, vid, -1), FamiliaUi())) PintaFoco(focoBmp, focoTexto, TextoFoco(can, vid, -1), FamiliaUi());   // ROCOLA OS g1746: (XP) PintaFoco(focoBmp, focoTexto, TextoFoco(can, vid, -1), FamiliaUi()); — (la 55, NOSTALGIA, F30, forma B) con año, el año chico encima de «12 canciones · 38 min» (RocolaOs/RocolaOs.Nostalgia.cs); sin año, la pastilla de XP
             focoVer++;
         }
         // La pastilla, centrada en su imagen: fondo oscuro translucido, filo claro y el texto blanco. Devuelve el

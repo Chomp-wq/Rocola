@@ -118,7 +118,7 @@ namespace Rocola
         }
         private string DuracionResultado(SearchItem it)
         {
-            return (it != null && it.TrackRef != null) ? DurText(it.TrackRef.Path) : "";
+            return (it != null && it.TrackRef != null) ? (RocolaOsNostDuracion(it.TrackRef.Path) ?? DurText(it.TrackRef.Path)) : "";   // ROCOLA OS g1743: (XP) return (it != null && it.TrackRef != null) ? DurText(it.TrackRef.Path) : ""; — (la 55, NOSTALGIA, F29) en la lista de un atajo «Éxitos de los 70/80/90», el año de la cancion en el lugar de su duracion (maqueta f29-despues-lista); fuera de ellos, null y la duracion de XP
         }
 
         // ---------------- LOS ATAJOS ----------------
