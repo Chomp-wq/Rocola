@@ -37,6 +37,11 @@ if [ -x "$TARGET_DIR/sbin/e2fsck" ]; then
 		for d in lib usr/lib; do [ -e "$TARGET_DIR/$d/$l" ] && { cp -L "$TARGET_DIR/$d/$l" "$I/lib/"; break; }; done
 	done
 fi
+# (la 55, B21) ntfsck (BR2_PACKAGE_NTFSPROGS_PLUS) para revisar el disco de la musica que un apagon dejo marcado, sin esperar a Windows XP.
+# Solo pide libc (ya copiada arriba). Sin el, el init sigue como antes (monta con force y espera a XP)
+if [ -x "$TARGET_DIR/usr/sbin/ntfsck" ]; then
+	cp -L "$TARGET_DIR/usr/sbin/ntfsck" "$I/bin/"
+fi
 cp "$BOARD_DIR/initramfs/init" "$I/init"; chmod 755 "$I/init"
 mkdir -p "$I/etc"; [ -e "$TARGET_DIR/etc/localtime" ] && cp -L "$TARGET_DIR/etc/localtime" "$I/etc/localtime"   # la hora de Mexico
 mkdir -p "$TARGET_DIR/usr/share/rocola/instalar"

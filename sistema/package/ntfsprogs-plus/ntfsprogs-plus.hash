@@ -1,0 +1,5 @@
+# (la 55, B21) calculado con la descarga de Buildroot 2026.02.3 (make ntfsprogs-plus-source, metodo git): ver el .mk
+sha256  40ffc2519247938a53e83f7258944d9f5f2f64764097d2ccb251f4f276011cb9  ntfsprogs-plus-3fe890434082973aa98fd441d65ae84e5d6e5fc8-git4.tar.gz
+# COPYING es la GPL v2 normal; COPYING.LIB, la LGPL
+sha256  231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c  COPYING
+sha256  d7bf9d064ac3e5840f9dd02422b7eeec4f1fd03f37fadbd043602be5e882304f  COPYING.LIB
