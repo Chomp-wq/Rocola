@@ -246,7 +246,7 @@ namespace Rocola
                 m.Nombre = corr;
             }
             else if (r.Apodo != null) m.Nombre = r.Artista ?? Titulo(r.Apodo);   // (el nombre como lo tiene el diccionario, con sus mayusculas y acentos, si lo conoce)
-            while (filas.Count > RocolaOsBuscador2.MaxSugerencias) filas.RemoveAt(filas.Count - 1);
+            while (filas.Count > RocolaOsFv3.SugMax(RocolaOsBuscador2.MaxSugerencias)) filas.RemoveAt(filas.Count - 1);   // (la 55, FV3, F14) con el teclado facil, tres renglones grandes
             m.Filas = filas.ToArray();
             m.Escribiste = q.ToLowerInvariant();
             return m;
@@ -298,7 +298,7 @@ namespace Rocola
                     cands.Add(new RocolaOsSpDisp.Cand { Id = t.Path, Veces = n, Orden = o, Spotify = false });
                 }
                 if (conSpotify) RocolaOsSpSemanaCandidatos(5, cands, porId);
-                List<RocolaOsSpDisp.Cand> top = RocolaOsSpDisp.Mezcla(cands, 5);
+                List<RocolaOsSpDisp.Cand> top = RocolaOsSpDisp.Mezcla(cands, RocolaOsFv3.SugMax(5));
                 for (int i = 0; i < top.Count; i++) { SugFila fi; if (porId.TryGetValue(top[i].Id, out fi)) filas.Add(fi); }
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsSugerencias.Funcion, "semana", ex); filas.Clear(); }

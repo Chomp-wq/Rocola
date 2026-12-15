@@ -293,7 +293,7 @@ namespace Rocola
             }
             public void ReiniciaNuevo()
             {
-                EnChips = false; SelChip = 0; resScroll = 0; ModoAtajo = null; TotalResultados = 0; TotalDe = null;
+                EnChips = false; SelChip = 0; resScroll = 0; ModoAtajo = null; TotalResultados = 0; TotalDe = null; RocolaOsTeclasRehaz();   // ROCOLA OS g1490: (XP) EnChips = false; SelChip = 0; resScroll = 0; ModoAtajo = null; TotalResultados = 0; TotalDe = null; — (la 55, FV3, F14) cada vez que se abre el buscador, las teclas de XP o las del teclado facil (RocolaOs/RocolaOs.Fv3.cs); sin la funcion, nada
             }
             public void PonAtajos(List<string> textos)
             {
@@ -384,7 +384,7 @@ namespace Rocola
             }
             private void LayoutKeysNuevo(RepartoBusca r)
             {
-                for (int f = 0; f < rows.Count && f < 5; f++)
+                for (int f = 0; f < rows.Count && f < 5 && !RocolaOsTeclasFacil(r); f++)   // ROCOLA OS g1491: (XP) for (int f = 0; f < rows.Count && f < 5; f++) — (la 55, FV3, F14) con el teclado facil, cada tecla va donde la pone RocolaOsTeclasFacil (3 filas de 9 letras mas altas); sin la funcion, false: las de XP
                 {
                     List<SearchKey> fila = rows[f];
                     int y = r.Teclado.Y + f * (r.Tecla + r.Hueco);
@@ -529,7 +529,7 @@ namespace Rocola
                 fnCaja = Letra(34f * s, 14f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
                 fnCuenta = Letra(16f * s, 10f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
                 fnAtajo = Letra(14f * s, 10f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
-                fnTecla = Letra(24f * s, 12f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
+                fnTecla = Letra(RocolaOsTeclaPx(24f) * s, 12f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)   // ROCOLA OS g1492: (XP) fnTecla = Letra(24f * s, 12f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva) — (la 55, FV3, F14) la letra de las teclas, mas grande en el teclado facil; sin la funcion, 24 px
                 fnTeclaPal = Letra(20f * s, 10f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
                 fnTipo = Letra(11f * s, 9f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)
                 fnTitulo = Letra(17f * s, 12f, true, false);   // EN LINUX: FontStyle.Bold (negrita, cursiva)

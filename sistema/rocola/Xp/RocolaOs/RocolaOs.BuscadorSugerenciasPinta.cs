@@ -37,7 +37,7 @@ namespace Rocola
                 // la eleccion se movio por otro lado (el buscador se abrio de nuevo, un atajo, las tarjetas): ya no esta en el panel
                 if (EnSug && (SelRow >= 0 || EnChips || FocusResults)) EnSug = false;
                 string q = ModoAtajo != null ? "" : (Query ?? "").Trim();
-                if (q.Length == 0) sugM = f.RocolaOsSugSemanaAlDia(sugM);
+                if (q.Length < RocolaOsFv3.SugMinLetras) sugM = f.RocolaOsSugSemanaAlDia(sugM);   // (la 55, FV3, F14) con el teclado facil, las sugerencias desde 2 letras
                 else
                 {
                     SugModelo m = RocolaOsSugHilo.Listo;
@@ -88,7 +88,7 @@ namespace Rocola
             {
                 float u = r.S / 0.8f;
                 float cabe = (r.Ayudas.Top - 8) - (r.Teclado.Bottom + 14);
-                return Math.Max(0.7f, Math.Min(u, cabe / 242f));
+                return RocolaOsFv3.TecladoFacil ? Math.Max(0.8f, Math.Min(u * 1.35f, cabe / 154f)) : Math.Max(0.7f, Math.Min(u, cabe / 242f));   // (la 55, FV3, F14) el teclado facil: renglones y letra mas grandes (tres renglones)
             }
             private Rectangle SugPanel(RepartoBusca r, float k)
             {
