@@ -80,6 +80,7 @@ namespace Rocola
             b.Append("\"reabrir\":{\"posible\":").Append(TelB(noPuede == null)).Append(",\"motivo\":").Append(RocolaOsTelefonoServidor.Q(noPuede ?? "")).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(texto)).Append("},");
             if (RocolaOsTelefonoPedir.Activa) b.Append(RocolaOsTfEstado()).Append(',');   // (la 55, TF) pedir desde el telefono: la fila con sus controles (solo con telefono_pedir=1; apagada, el estado sale igual que antes)
             b.Append(TelMonJson()).Append(',');   // (la 55) la prueba del monitor que esta en marcha, para que el telefono la conteste donde este
+            RocolaOsTelefono55.Estado(b);   // (la 55, claude/55-telefono) F35 y B29: solo con su clave encendida (apagadas, el estado sale igual que antes)
             RocolaOsIdeasEstado(b);   // (la 55, TB) "ideas":{...},: avisos, la fila, el diario, los perfiles, subir, la pantalla y el recorrido
             RocolaOsTelefonoMas.Estado(b);
             b.Append(",\"version\":").Append(RocolaOsTelefonoServidor.Q(corre ?? ""));
@@ -126,6 +127,7 @@ namespace Rocola
             string v;
             // (la 55) los ajustes de Ctrl+F3 en el telefono (RocolaOs.TelefonoAjustes.cs) y las ideas nuevas de TB
             if (orden == "api/ajustes" || orden.StartsWith("api/ajustes/", StringComparison.Ordinal)) return RocolaOsTelefonoAjustesOrden(nombre, orden, q, out codigo, out mal, out despues);
+            if (orden.StartsWith("api/t55/", StringComparison.Ordinal)) return RocolaOsT55Orden(nombre, orden, q, out codigo, out mal);   // (la 55, claude/55-telefono) F35, B29, T1 y T2
             if (orden.StartsWith("api/pedir/", StringComparison.Ordinal)) return RocolaOsTfOrden(nombre, orden, q, out codigo, out mal);   // (la 55, TF) F12: buscar, poner, mover, saltar, regresar, quitar y deshacer
             switch (orden)
             {

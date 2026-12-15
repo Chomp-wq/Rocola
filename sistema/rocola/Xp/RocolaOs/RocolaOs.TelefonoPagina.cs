@@ -171,7 +171,7 @@ document.getElementById('guarda').onclick=function(){
  <div class="ah" style="margin-top:8px"><div id="idCov"><div class="disco"></div></div><div style="min-width:0"><b id="tit">—</b><div class="pq" id="art"></div><span class="chip" id="de"></span></div></div>
  <div class="barrita oculto" id="idBarra"><i style="width:0"></i></div><div class="fila pq oculto" id="idTiempos"><span id="idPos"></span><span id="idDur"></span></div>
  <div class="pq" id="idSigue" style="margin-top:8px"></div></div>
-<div class="t" id="tSp"><div class="sw"><b>Música desde la app de Spotify</b><button class="int" id="sp" type="button" aria-label="Música desde la app de Spotify"></button></div>
+<!--T55-TRAS-AHORA--><div class="t" id="tSp"><div class="sw"><b>Música desde la app de Spotify</b><button class="int" id="sp" type="button" aria-label="Música desde la app de Spotify"></button></div>
  <div class="pq" id="spTx" style="margin-top:6px"></div></div>
 <div class="t"><div class="fila"><b>Volumen</b><span id="volN" class="mu">—</span></div>
  <input type="range" id="vol" min="0" max="100" step="1">
@@ -419,8 +419,8 @@ window.ve=ve;window.api=api;window.irTab=irTab;
 /*IDEAS-JS*/
 })();
 </script></main></body></html>
-""").Replace("/*IDEAS-CSS*/", RocolaOsTelefonoPaginaIdeas.Css + RocolaOsTelefonoPedirPagina.Css).Replace("<!--IDEAS-INICIO-->", RocolaOsTelefonoPaginaIdeas.HtmlInicio + RocolaOsTelefonoPedirPagina.HtmlInicio)
-                .Replace("<!--IDEAS-PERFILES-->", RocolaOsTelefonoPaginaIdeas.HtmlPerfiles).Replace("<!--IDEAS-MASFUN-->", RocolaOsTelefonoPaginaIdeas.HtmlMasFun).Replace("<!--IDEAS-VISTAS-->", RocolaOsTelefonoPaginaIdeas.HtmlVistas + RocolaOsTelefonoPedirPagina.HtmlVistas).Replace("<!--IDEAS-MAS-->", RocolaOsTelefonoPaginaIdeas.HtmlMas).Replace("/*IDEAS-JS*/", RocolaOsTelefonoPaginaIdeas.Js + RocolaOsTelefonoPedirPagina.Js);
+""").Replace("/*IDEAS-CSS*/", RocolaOsTelefonoPaginaIdeas.Css + RocolaOsTelefonoPedirPagina.Css + RocolaOsTelefono55Pagina.Css).Replace("<!--IDEAS-INICIO-->", RocolaOsTelefono55Pagina.HtmlInicio + RocolaOsTelefonoPaginaIdeas.HtmlInicio + RocolaOsTelefonoPedirPagina.HtmlInicio)
+                .Replace("<!--IDEAS-PERFILES-->", RocolaOsTelefonoPaginaIdeas.HtmlPerfiles).Replace("<!--IDEAS-MASFUN-->", RocolaOsTelefonoPaginaIdeas.HtmlMasFun).Replace("<!--IDEAS-VISTAS-->", RocolaOsTelefonoPaginaIdeas.HtmlVistas + RocolaOsTelefonoPedirPagina.HtmlVistas).Replace("<!--T55-TRAS-AHORA-->", RocolaOsTelefono55Pagina.HtmlTrasAhora).Replace("<!--IDEAS-MAS-->", RocolaOsTelefono55Pagina.HtmlMas + RocolaOsTelefonoPaginaIdeas.HtmlMas).Replace("/*IDEAS-JS*/", RocolaOsTelefonoPaginaIdeas.Js + RocolaOsTelefonoPedirPagina.Js + RocolaOsTelefono55Pagina.Js);
         }
     }
 }

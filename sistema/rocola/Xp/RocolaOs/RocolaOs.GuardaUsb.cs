@@ -133,6 +133,7 @@ namespace Rocola
             // (la 55, B2) las partes llenas de las bitacoras de los dias anteriores (RocolaOs.BitacoraDias.cs: en el espacio de Rocola OS, hasta 30 dias),
             // la mas nueva primero; despues de lo de ahora, que importa mas si la memoria esta casi llena
             foreach (RocolaOsBitacoraDias.Parte p in RocolaOsBitacoraDias.Partes()) Pon(l, p.Ruta, p.Nombre, p.Que);
+            RocolaOsAlgoPaso.PonEnLista(l);   // (la 55, B29) lo que se guardo con «Algo pasó» desde un telefono (rocola_algo_paso/; sin la carpeta, nada)
             PonDatos(l, "rocola_spotify.txt", "la bitacora de Spotify (sin llaves)");
             PonDatos(l, "rocola_spotify_dias.txt", "el diario de Spotify, una linea por dia");
             PonDatos(l, "rocola_diario_noche.txt", "el diario de la noche, una linea por noche: canciones, monedas, cortes y (desde la 55, B3) la salud del dia");
