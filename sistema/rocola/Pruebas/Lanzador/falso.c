@@ -14,6 +14,7 @@
 //                          (7-12-2026, version 53) COMO rocola-xp, LATE: cada segundo escribe «PID N» al principio de /run/rocola-latido
 //                          (encima, sin truncarlo; lo crea si no esta). /tmp/falso.latido = «no»: no late nunca; «para S»: deja de latir a
 //                          los S s y se queda viva (un cuelgue). /tmp/falso.come = «MB»: al arrancar pide y toca esos MB (su VmRSS).
+//                          (la 55, B8) --version dice la linea del archivo «version» de la carpeta del programa; cada arranque apunta su ruta en /tmp/falso.exe.
 //                          /tmp/falso.term = «sordo»: no atiende SIGTERM (para el boton que corta a la que no acaba).
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,7 +33,11 @@ int main(int c, char **v)
 {
 	char b[3000];
 	yo = strrchr(v[0], '/'); yo = yo ? yo + 1 : v[0];
-	if (c > 1 && !strcmp(v[1], "--version")) { printf("%s programa 0 (local) compilado 1700000000\n", yo); return 0; }
+	if (c > 1 && !strcmp(v[1], "--version")) {
+		// (la 55, B8) como el de verdad dice la linea de su «version» (la que trae su carpeta, que es la del programa del sistema o la del bajado)
+		char ex[1024], vf[1100], l[300]; ssize_t k = readlink("/proc/self/exe", ex, sizeof ex - 1);
+		if (k > 0) { ex[k] = 0; char *b = strrchr(ex, '/'); if (b) { *b = 0; snprintf(vf, sizeof vf, "%s/version", ex); FILE *f = fopen(vf, "r"); if (f) { if (fgets(l, sizeof l, f)) { fputs(l, stdout); fclose(f); return 0; } fclose(f); } } }
+		printf("%s programa 0 (local) compilado 1700000000\n", yo); return 0; }
 	if (c > 1 && !strcmp(v[1], "--importa-xp")) {
 		snprintf(b, sizeof b, "importa args=[%s %s] DATOS=%s IA=%s", v[1], c > 2 ? v[2] : "", env("ROCOLA_DATOS"), env("ROCOLA_IA_DATOS"));
 		apunta(b);
@@ -49,6 +54,7 @@ int main(int c, char **v)
 	snprintf(b, sizeof b, "arranca args=[%s] DATOS=%s LETRAS=%s ALSA=%s PANTALLA=%s IA=%s", c > 1 ? v[1] : "", env("ROCOLA_DATOS"),
 		env("ROCOLA_LETRAS_XP"), env("ROCOLA_ALSA"), env("ROCOLA_PANTALLA"), env("ROCOLA_IA_DATOS"));
 	apunta(b);
+	{ FILE *o = fopen("/tmp/falso.exe", "a"); if (o) { char ex[1024]; ssize_t k = readlink("/proc/self/exe", ex, sizeof ex - 1); if (k > 0) { ex[k] = 0; fprintf(o, "%s\n", ex); } fclose(o); } }   // (la 55, B8) cual programa se abrio
 	{ FILE *o = fopen("/tmp/falso.os", "a"); if (o) { const char *w = getenv("ROCOLA_OS"); fprintf(o, "%s\n", w ? w : ""); fclose(o); } }
 	{ FILE *o = fopen("/tmp/falso.lanzador", "a"); if (o) { const char *w = getenv("ROCOLA_LANZADOR"); fprintf(o, "%s\n", w ? w : ""); fclose(o); } }   // (2-12-2026) lo que le dijo el lanzador: ROCOLA_LANZADOR
 	{ FILE *o = fopen("/tmp/falso.gc", "a"); if (o) { const char *a = getenv("DOTNET_GCgen0size"), *b = getenv("DOTNET_GCConserveMemory"), *c = getenv("DOTNET_GCHeapCount"); fprintf(o, "%s %s %s\n", a ? a : "-", b ? b : "-", c ? c : "-"); fclose(o); } }   // (la 55, SF2) los ajustes de la limpieza de memoria

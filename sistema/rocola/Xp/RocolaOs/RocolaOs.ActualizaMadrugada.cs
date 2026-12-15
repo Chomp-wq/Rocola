@@ -163,7 +163,7 @@ namespace Rocola
         internal static bool Encendido { get { return RocolaOs.AjusteSiNo(ClaveActiva); } }
         // lo ultimo que se leyo del sistema pendiente y de la marca (Late), y cuando; cada cuanto se vuelve a leer
         internal const long LecturaCadaMs = 30000;
-        private static long leidoMs = -1; private static string leidoPendiente, leidoYa; private static bool leidoEnHorario;
+        private static long leidoMs = -1; private static string leidoPendiente, leidoYa, leidoPrograma; private static bool leidoEnHorario;
         internal static int Lecturas;   // (pruebas) cuantas veces leyo de verdad
 
         internal static void Late(Form1 r)
@@ -186,10 +186,17 @@ namespace Rocola
             if (leidoMs < 0 || ahora - leidoMs >= LecturaCadaMs || ahora < leidoMs || (enHorario && !leidoEnHorario))
             {
                 leidoMs = ahora; Lecturas++; leidoPendiente = Pendiente(); leidoYa = leidoPendiente == null ? null : YaReiniciadoPor();
+                leidoPrograma = leidoPendiente == null ? RocolaOsPrograma.Pendiente() : null;   // (la 55, B8) un programa nuevo (sin sistema) que espera la reapertura
             }
             leidoEnHorario = enHorario;
             string pendiente = leidoPendiente;
-            if (pendiente == null) { UltimaDecision = Veredicto.NoHayPendiente.ToString(); return; }
+            if (pendiente == null)
+            {
+                UltimaDecision = Veredicto.NoHayPendiente.ToString();
+                // (la 55, B8) un programa nuevo bajado aparte entra igual (con las mismas reglas), reabriendo la rocola conservando el estado, sin reiniciar el equipo
+                if (leidoPrograma != null) RocolaOsPrograma.Madrugada(leidoPrograma, hora, libreSeg, desde, hasta);
+                return;
+            }
             string ya = leidoYa;
             Veredicto v = Decide(true, pendiente, hora, libreSeg, ya, desde, hasta, SegundosLibres);
             if (v != Veredicto.Reinicia) { Motivo(v, pendiente, hora, desde, hasta); return; }

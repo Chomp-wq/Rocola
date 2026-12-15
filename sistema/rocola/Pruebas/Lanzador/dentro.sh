@@ -715,5 +715,70 @@ contrato)   # el contrato con el importador DE VERDAD (prueba.sh con ROCOLA_XP_R
 		killall rocola; killall -KILL rocola-xp; sleep 1
 		rm -f /usr/lib/rocola-xp/rocola-xp; mv /usr/lib/rocola-xp/falso/rocola-xp /usr/lib/rocola-xp/rocola-xp
 	fi ;;
+programa)   # (la 55, B8) EL PROGRAMA SOLO: el lanzador elige cual rocola-xp abre (el bajado en programa-xp/actual o el del sistema) y vuelve atras si no se queda en pie
+	PX=/rocola/datos/programa-xp
+	echo 7 > /etc/rocola-sistema-version
+	# prog N COMPILADO MINIMO [estrenando]: un programa bajado (el falso de siempre con su carpeta: libSkiaSharp.so, version, requiere.txt)
+	prog() {
+		rm -rf "$PX/actual"; mkdir -p "$PX/actual"; cp /usr/lib/rocola-xp/rocola-xp "$PX/actual/rocola-xp"; echo x > "$PX/actual/libSkiaSharp.so"
+		echo "rocola-xp programa $1 (ccccccc) compilado $2" > "$PX/actual/version"; printf 'sistema_minimo=%s\ncompilado=%s\n' "$3" "$2" > "$PX/actual/requiere.txt"
+		[ -n "$4" ] && echo "$1" > "$PX/actual/estrenando"
+	}
+	exes() { tr '\n' ' ' < /tmp/falso.exe 2>/dev/null; }
+	campo() { sed -n "s/^$1=//p" /run/rocola-programa-xp 2>/dev/null | head -1; }
+	echo "  -- uno bajado y mas nuevo que el del sistema, estrenando: se abre ese, con su version"
+	prog 12 1800000000 7 1; touch /run/rocola-reinicio-programa
+	lanza ROCOLA_CONFIRMA=6; sleep 3
+	ok "$(exes)" "$PX/actual/rocola-xp " "se abre el bajado (programa-xp/actual), no el del sistema"
+	ok "$(campo de)/$(campo numero)/$(campo compilado)/$(campo estrenando)" "bajado/12/1800000000/1" "/run/rocola-programa-xp dice cual corre, de donde y que esta a prueba"
+	ok "$(si -e /run/rocola-reinicio-programa)" no "el aviso de «programa nuevo listo» se borra al abrirlo"
+	ok "$(n 'programa bajado, estrenando' /rocola/datos/rocola.txt)" 1 "en rocola.txt dice que es el bajado y esta estrenando"
+	sleep 10
+	ok "$(si -e $PX/actual/estrenando)/$(campo estrenando)/$(n 'se da por bueno' /rocola/datos/rocola_actualizaciones.txt)" "no/0/1" "a los 6 s (aqui 120) seguidos en pie se da por bueno: sin marcador, el estado lo dice y queda en la bitacora"
+	killall rocola; killall -KILL rocola-xp; sleep 1
+	echo "  -- mas viejo que el del sistema: se abre el del sistema y el bajado se aparta a «superada»"
+	limpia; echo 7 > /etc/rocola-sistema-version; prog 12 1600000000 7; lanza; sleep 3
+	ok "$(exes)/$(si -d $PX/superada)/$(si -d $PX/actual)" "/usr/lib/rocola-xp/rocola-xp /si/no" "se abre el del sistema; el bajado, a superada"
+	ok "$(campo de)" sistema "y el estado dice «sistema»"
+	killall rocola; killall -KILL rocola-xp; sleep 1
+	echo "  -- lo que no vale: pide un sistema mas nuevo, marcado mala, sin libSkiaSharp.so, o ROCOLA_XP_BIN puesto desde fuera"
+	for caso in minimo mala sinskia fuera; do
+		limpia; echo 7 > /etc/rocola-sistema-version
+		case $caso in
+			minimo) prog 12 1800000000 9 ;;
+			mala) prog 12 1800000000 7; : > $PX/actual/mala ;;
+			sinskia) prog 12 1800000000 7; rm $PX/actual/libSkiaSharp.so ;;
+			fuera) prog 12 1800000000 7 ;;
+		esac
+		if [ $caso = fuera ]; then lanza ROCOLA_XP_BIN=/usr/lib/rocola-xp/rocola-xp; else lanza; fi
+		sleep 3
+		ok "$(exes)" "/usr/lib/rocola-xp/rocola-xp " "$caso: se abre el del sistema"
+		killall rocola; killall -KILL rocola-xp; sleep 1
+	done
+	echo "  -- estrenando que se cae: vuelta atras al del sistema, sin esperar a nada mas"
+	limpia; echo 7 > /etc/rocola-sistema-version; prog 12 1800000000 7 1; echo "134 1" > /tmp/falso.sale
+	lanza ROCOLA_ESPERAS="1 1 1 1" ROCOLA_CONFIRMA=100 ROCOLA_SOLA=2; sleep 7
+	ok "$(exes | cut -d' ' -f1-2)" "$PX/actual/rocola-xp /usr/lib/rocola-xp/rocola-xp" "la primera con el bajado; tras caerse, la siguiente ya es la del sistema"
+	ok "$(si -d $PX/mala-12)/$(cat $PX/malas)/$(si -d $PX/actual)" "si/12/no" "queda en mala-12 y en «malas» (no se vuelve a bajar)"
+	ok "$(n 'el programa 12 fallo' /rocola/datos/rocola_actualizaciones.txt)/$(cut -d'|' -f2,4 $PX/aviso)/$(campo de)" "1/12|sistema/sistema" "la bitacora, el aviso para Ctrl+F3 y el estado lo dicen"
+	killall rocola; killall -KILL rocola-xp; sleep 1
+	echo "  -- lo mismo con un programa anterior bueno: vuelve a ese, no al del sistema"
+	limpia; echo 7 > /etc/rocola-sistema-version; prog 12 1800000000 7 1; mkdir -p $PX/anterior; cp -r $PX/actual/. $PX/anterior/; rm $PX/anterior/estrenando
+	echo "rocola-xp programa 11 (ddddddd) compilado 1750000000" > $PX/anterior/version; echo "134 1" > /tmp/falso.sale
+	lanza ROCOLA_ESPERAS="1 1 1 1" ROCOLA_CONFIRMA=100 ROCOLA_SOLA=2; sleep 7
+	ok "$(exes | cut -d' ' -f1-2)" "$PX/actual/rocola-xp $PX/actual/rocola-xp" "se abre el 12, cae, y se abre el anterior (el 11, que ahora es el actual)"
+	ok "$(si -d $PX/mala-12)/$(version=; head -1 $PX/actual/version | sed 's/.*programa \([0-9]*\).*/\1/')/$(cut -d'|' -f4 $PX/aviso)" "si/11/bajado" "el 12 a mala-12, el 11 en actual y el aviso dice a donde volvio (el programa bajado anterior)"
+	killall rocola; killall -KILL rocola-xp; sleep 1
+	echo "  -- uno ya confirmado que se cae 3 veces en menos de 10 min tambien se aparta"
+	limpia; echo 7 > /etc/rocola-sistema-version; prog 12 1800000000 7; echo "134 1" > /tmp/falso.sale
+	lanza ROCOLA_ESPERAS="1 1 1 1" ROCOLA_CONFIRMA=100 ROCOLA_SOLA=2; sleep 12
+	ok "$(exes | cut -d' ' -f1-4)" "$PX/actual/rocola-xp $PX/actual/rocola-xp $PX/actual/rocola-xp /usr/lib/rocola-xp/rocola-xp" "tres caidas con el bajado y a la cuarta ya es el del sistema"
+	ok "$(si -d $PX/mala-12)" si "queda en mala-12"
+	killall rocola; killall -KILL rocola-xp; sleep 1
+	echo "  -- una reapertura pedida (Reabrir ahora) con el estrenando NO es una caida: sigue siendo el bajado"
+	limpia; echo 7 > /etc/rocola-sistema-version; prog 12 1800000000 7 1; lanza ROCOLA_CONFIRMA=100; sleep 3
+	touch /run/rocola-xp-reinicio; killall -USR1 rocola-xp; sleep 4
+	ok "$(exes)/$(si -d $PX/mala-12)" "$PX/actual/rocola-xp $PX/actual/rocola-xp /no" "se abre otra vez el bajado y no se marca mala"
+	killall rocola; killall -KILL rocola-xp; sleep 1 ;;
 esac
 limpia

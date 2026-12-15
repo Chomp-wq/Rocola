@@ -208,7 +208,7 @@ document.getElementById('guarda').onclick=function(){
  <button class="btn r" id="reabSi" type="button">Reabrir ahora</button><button class="btn s" data-atras="1" type="button">Cancelar</button>
  <p class="pq">La rocola calla unos segundos y vuelve. El modo «Música desde la app de Spotify» queda apagado. Esta página vuelve a funcionar sola en cuanto la rocola esté de vuelta.</p></div>
 <div class="t oculto" id="vSis"><h2>Actualizar el sistema</h2>
- <p id="sisTx"></p><div class="barrita oculto" id="sisBar"><i style="width:0"></i></div><div class="pq" id="sisDet"></div>
+ <p id="sisTx"></p><p class="pq" id="sisProg"></p><div class="barrita oculto" id="sisBar"><i style="width:0"></i></div><div class="pq" id="sisDet"></div>
  <button class="btn" id="sisMirar" type="button">Buscar ahora</button><button class="btn oculto" id="sisBajar" type="button">Descargar</button><button class="btn s oculto" id="sisDetener" type="button">Detener</button>
  <div id="sisLista" class="oculto"><p class="pq" id="sisReTx"></p><button class="btn r" id="sisReinicia" type="button">Reiniciar ahora e instalar</button></div>
  <p class="pq" id="sisMotivo"></p>
@@ -255,9 +255,9 @@ function pinta(){
  $('diaDesc').className='btn s'+(d.fase=='listo'?'':' oculto');if(d.fase=='listo')$('diaDesc').href=B+'descarga/diagnostico.txt';
  var r=E.reabrir;$('reabTx').textContent=r.posible?r.texto:r.motivo;$('reabSi').disabled=!r.posible;
  $('sisTx').textContent=E.sistema.texto;var sb=$('sisBar');if(E.sistema.fraccion>=0){sb.className='barrita';sb.firstChild.style.width=Math.round(E.sistema.fraccion*100)+'%'}else sb.className='barrita oculto';$('sisDet').textContent=E.sistema.detalle;
- var S=E.sistema;$('sisMirar').className='btn'+(S.trabaja||S.lista?' oculto':'');$('sisMirar').disabled=!S.puedeMirar;
+ var S=E.sistema;$('sisProg').textContent=((S.programa||'')+' '+(S.progAviso||'')).trim();$('sisMirar').className='btn'+(S.trabaja||S.lista||S.progLista?' oculto':'');$('sisMirar').disabled=!S.puedeMirar;
  $('sisBajar').className='btn'+(S.puedeBajar?'':' oculto');$('sisDetener').className='btn s'+(S.trabaja?'':' oculto');
- $('sisLista').className=S.lista?'':'oculto';$('sisReTx').textContent=S.noReinicia||S.reiniciaTexto;$('sisReinicia').disabled=!!S.noReinicia;$('sisMotivo').textContent=S.motivo||'';
+ $('sisLista').className=S.lista||S.progLista?'':'oculto';$('sisReTx').textContent=S.progLista?(S.noReabre||S.reabreTexto):(S.noReinicia||S.reiniciaTexto);$('sisReinicia').disabled=!!(S.progLista?S.noReabre:S.noReinicia);$('sisReinicia').textContent=S.progLista?'Reabrir ahora y entrar':'Reiniciar ahora e instalar';$('sisMotivo').textContent=S.motivo||'';
 }
 var puedeCompartir=false;
 function ve(x){vista=x;var ids=['vBit','vDia','vReab','vSis','vFila','vPer','vPant','vSub','vDiario','vRec'];for(var i=0;i<ids.length;i++)$(ids[i]).className='t'+(ids[i]=='v'+x?'':' oculto');
@@ -276,7 +276,7 @@ $('nProbar').onclick=function(){api('api/noche/probar','POST')};
 $('reabSi').onclick=function(){this.disabled=true;api('api/reabrir','POST','confirmo=1').then(function(){$('con').textContent='Reabriendo…'})};
 $('sisMirar').onclick=function(){this.disabled=true;api('api/sistema/mirar','POST')};$('sisBajar').onclick=function(){this.disabled=true;api('api/sistema/bajar','POST')};
 $('sisDetener').onclick=function(){api('api/sistema/detener','POST')};
-$('sisReinicia').onclick=function(){if(!E||!confirm('¿Reiniciar ahora para instalar el sistema nuevo?\n\n'+E.sistema.reiniciaTexto))return;this.disabled=true;api('api/sistema/reiniciar','POST','confirmo=1').then(function(){$('con').textContent='Reiniciando…'})};
+$('sisReinicia').onclick=function(){if(!E||!confirm(E.sistema.progLista?'¿Reabrir ahora para entrar el programa nuevo?\n\n'+E.sistema.reabreTexto:'¿Reiniciar ahora para instalar el sistema nuevo?\n\n'+E.sistema.reiniciaTexto))return;this.disabled=true;api('api/sistema/reiniciar','POST','confirmo=1').then(function(){$('con').textContent=E.sistema.progLista?'Reabriendo…':'Reiniciando…'})};
 $('diaPide').onclick=function(){api('api/diagnostico/pedir','POST')};$('diaCancela').onclick=function(){api('api/diagnostico/cancelar','POST')};
 $('bitPrep').onclick=function(){api('api/bitacora/preparar','POST')};
 $('bitComp').onclick=function(){fetch(B+'descarga/bitacora.zip',{cache:'no-store'}).then(function(r){return r.blob()}).then(function(bl){

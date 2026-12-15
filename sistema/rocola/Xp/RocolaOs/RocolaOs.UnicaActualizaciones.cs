@@ -115,6 +115,7 @@ namespace Rocola
                 case "comprobando": luz = UnicaLuz.Aviso; return "Comprobando que lo bajado está completo…";
                 case "preparando": luz = UnicaLuz.Aviso; return e.Mensaje.Length > 0 ? e.Mensaje : "Preparando el sistema nuevo…";
                 case "lista": luz = UnicaLuz.Aviso; return e.Mensaje.Length > 0 ? e.Mensaje : "El sistema nuevo está listo.";
+                case "programa_lista": luz = UnicaLuz.Aviso; return e.Mensaje.Length > 0 ? e.Mensaje : "El programa nuevo está listo: entra al reabrir la rocola.";   // (la 55, B8)
                 case "probando": luz = UnicaLuz.Aviso; return e.Mensaje.Length > 0 ? e.Mensaje : "Probando el sistema nuevo.";
                 case "detenido": luz = UnicaLuz.Aviso; return e.Mensaje.Length > 0 ? e.Mensaje : "Descarga detenida.";
                 case "espera": luz = UnicaLuz.Aviso; return e.Mensaje.Length > 0 ? e.Mensaje : "Hay un sistema nuevo, pero ahora no se puede instalar.";
@@ -149,13 +150,16 @@ namespace Rocola
             Func<bool> trabaja = () => RocolaOsActualiza.Descargando;
             Func<bool> ocupado = () => RocolaOsActualiza.Ocupado;
             Func<bool> lista = () => fase() == "lista";
+            Func<bool> programaLista = () => fase() == "programa_lista";   // (la 55, B8) un programa nuevo bajado aparte: entra reabriendo la rocola, sin reiniciar el equipo
             Func<bool> hayNueva = () => { string f = fase(); return f == "hay_nueva" || f == "detenido" || f == "espera"; };
-            Func<bool> sinNada = () => !trabaja() && !lista();
+            Func<bool> sinNada = () => !trabaja() && !lista() && !programaLista();
             int desde = RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveDesde), hasta = RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveHasta);
             return new[]
             {
                 UnicaTarjeta.Nueva("EL SISTEMA", unicaActColor, 0,
                     UnicaFilas.Texto(() => UnicaActVersiones()),
+                    UnicaActVisible(UnicaFilas.Texto(() => RocolaOsPrograma.Linea()), () => RocolaOsPrograma.Linea().Length > 0),   // (la 55, B8) que programa corre y de donde
+                    UnicaAviso(() => RocolaOsPrograma.Aviso(), null, () => true),
                     UnicaFilas.Texto(() => { UnicaLuz l; bool m; return UnicaActQueHace(out l, out m); }, () => { UnicaLuz l; bool m; UnicaActQueHace(out l, out m); return l; }),
                     UnicaActVisible(UnicaBarra(() => RocolaOsActualiza.Fraccion(RocolaOsActualiza.Estado()), () => unicaActColor), trabaja),
                     UnicaActVisible(UnicaFilas.Texto(() => RocolaOsActualiza.Detalle(RocolaOsActualiza.Estado())), trabaja),
@@ -170,6 +174,13 @@ namespace Rocola
                         UnicaFilas.Boton("Reiniciar ahora", () => UnicaActReinicia(u), () => RocolaOsActualiza.NoPuedeReiniciar() != null),
                         UnicaFilas.Boton("Más tarde", () => { unicaActMasTardeDe = RocolaOsActualiza.Estado().Ultima; unicaActMasTarde = true; }, () => UnicaActMasTardeVale())), lista),
                     UnicaActVisible(UnicaAviso(() => RocolaOsActualiza.NoPuedeReiniciar()), lista),
+                    // (la 55, B8) el programa nuevo: «Reabrir ahora» (la via que conserva creditos, cola y lo que suena; no reinicia el equipo) o «Más tarde»
+                    UnicaActVisible(UnicaFilas.Botones(
+                        UnicaFilas.Boton("Reabrir ahora", () => UnicaActReabrePrograma(u), () => RocolaOsPrograma.NoPuedeReabrir() != null),
+                        UnicaFilas.Boton("Más tarde", () => { unicaActMasTardeDe = RocolaOsActualiza.Estado().Ultima; unicaActMasTarde = true; }, () => UnicaActMasTardeVale())), programaLista),
+                    UnicaActVisible(UnicaAviso(() => RocolaOsPrograma.NoPuedeReabrir()), programaLista),
+                    UnicaActVisible(UnicaFilas.Texto(() => "Reabrir ahora la cierra y la vuelve a abrir en unos segundos, con el programa nuevo. Si no, entra la próxima vez que se abra la rocola"
+                        + (RocolaOsActualizaMadrugada.Encendido ? ", o sola de madrugada (entre las " + desde + " y las " + hasta + ", si está libre)." : ".")), programaLista),
                     UnicaActVisible(UnicaFilas.Texto(() =>
                     {
                         if (!UnicaActMasTardeVale()) return "Reiniciar ahora la instala; si no, entra solo la próxima vez que se prenda la rocola.";
@@ -236,6 +247,28 @@ namespace Rocola
             RocolaOs.Apunta("ventana-unica", "«Reiniciar ahora» (Ctrl+F3 -> Actualizaciones): se reinicia el equipo para instalar el sistema " + v + " (creditos " + cr + ", cola " + cola + ", " + (suena ? "suena algo" : "nada suena") + ")");
             try { if (u.Dlg != null) u.Dlg.Close(); } catch { }
             RocolaOsActualiza.Reinicia("Reiniciar ahora (Ctrl+F3 -> Actualizaciones)");
+        }
+
+        // (la 55, B8) «Reabrir ahora» con un programa nuevo: pregunta antes (y dice lo que hay) y reabre conservando creditos, cola y lo que suena
+        private void UnicaActReabrePrograma(UnicaCtx u)
+        {
+            if (RocolaOsPrograma.NoPuedeReabrir() != null || RocolaOsActualiza.Fase() != "programa_lista") return;
+            string v = RocolaOsPrograma.Pendiente() ?? "";
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            sb.Append("La rocola se cierra y vuelve en unos segundos con el programa nuevo.\nConserva los créditos, la cola y lo que suena.");
+            bool suena = nowPlaying != null; int cola = queue.Count, cr = credits;
+            if (suena || cola > 0 || cr > 0)
+            {
+                sb.Append("\n");
+                if (suena) sb.Append("\nAhora suena una canción: se corta y sigue desde el principio al volver.");
+                if (cola > 0) sb.Append("\nHay ").Append(cola).Append(cola == 1 ? " canción en la cola." : " canciones en la cola.");
+                if (cr > 0) sb.Append("\nHay ").Append(cr).Append(cr == 1 ? " crédito." : " créditos.");
+            }
+            else sb.Append("\nNo hay música, ni cola, ni créditos: es buen momento.");
+            if (!RocolaOsConfirma(UnicaVentanaCtx(u), "¿Reabrir ahora para entrar el programa" + (v.Length > 0 ? " " + v : " nuevo") + "?", sb.ToString(), "Sí, reabrir")) return;
+            RocolaOs.Apunta("ventana-unica", "«Reabrir ahora» (Ctrl+F3 -> Actualizaciones): se reabre la rocola para entrar el programa " + v + " (creditos " + cr + ", cola " + cola + ", " + (suena ? "suena algo" : "nada suena") + ")");
+            try { if (u.Dlg != null) u.Dlg.Close(); } catch { }
+            RocolaOsPrograma.Reabre("Reabrir ahora para entrar el programa nuevo (Ctrl+F3 -> Actualizaciones)");
         }
 
         // ================================================================== LAS PORTADAS

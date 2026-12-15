@@ -16,6 +16,14 @@ REGISTRO=${ROCOLA_REGISTRO:-/rocola/datos/rocola.txt}
 [ -z "$ROCOLA_REGISTRO" ] && [ ! -e /root/rocola.txt ] && ln -sf "$REGISTRO" /root/rocola.txt 2>/dev/null
 [ -z "$ROCOLA_REGISTRO" ] && [ -f /root/rocola.txt ] && [ ! -L /root/rocola.txt ] && { cat /root/rocola.txt >> "$REGISTRO"; ln -sf "$REGISTRO" /root/rocola.txt; } 2>/dev/null
 XPBIN=${ROCOLA_XP_BIN:-/usr/lib/rocola-xp/rocola-xp}
+# (la 55, B8) EL PROGRAMA SOLO: rocola-xp puede llegar sin un sistema nuevo (rocola-actualiza, parte 3: /rocola/datos/programa-xp/actual, con su libSkiaSharp.so y
+# su «version»). XPSIS es el del sistema (siempre esta); elige_programa (abajo, antes de CADA apertura) deja en XPBIN cual se abre. Con ROCOLA_XP_BIN puesto
+# desde fuera manda ese, como siempre (salvo que la prueba ponga tambien ROCOLA_PROGRAMA_XP).
+XPSIS=$XPBIN
+PX=${ROCOLA_PROGRAMA_XP:-/rocola/datos/programa-xp}
+PX_ON=; { [ -z "$ROCOLA_XP_BIN" ] || [ -n "$ROCOLA_PROGRAMA_XP" ]; } && PX_ON=1
+SISVER=${ROCOLA_SISTEMA_VERSION:-/etc/rocola-sistema-version}
+PROG_DE=sistema; PROG_N=; PROG_ESTRENA=; PROG_AVISADO=
 XPDATOS=${ROCOLA_XP_DATOS:-/rocola/datos/xp}
 DISCO=${ROCOLA_DISCO:-/rocola/disco}
 apunta() { { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; } 2>/dev/null; { echo "--- $*" >> "$REGISTRO"; } 2>/dev/null; }   # (53, K4: sin errores en tty1)
@@ -23,6 +31,67 @@ apunta() { { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; 
 # abierta). No con la hora (date): rocola-actualiza la pone por NTP al minuto de prender, y salta (horas, si el reloj de la placa estaba
 # mal) justo mientras se trae lo de XP la primera vez o con la rocola abierta.
 segundos() { cut -d. -f1 /proc/uptime; }
+# (la 55, B8) EL PROGRAMA QUE SE ABRE. prog_comp ARCHIVO: los segundos de «compilado SEGUNDOS» de la linea de version (nada si no se lee). Con ella se sabe
+# cual de dos programas es mas nuevo. prog_num ARCHIVO: el N de «rocola-xp programa N (COMMIT) compilado SEGUNDOS».
+prog_comp() { _l=; { read -r _l < "$1"; } 2>/dev/null; _c=${_l##*compilado }; case "$_c" in ''|*[!0-9]*) ;; *) echo "$_c" ;; esac; }
+prog_num() { _l=; { read -r _l < "$1"; } 2>/dev/null; _c=${_l#*programa }; _c=${_c%% *}; case "$_c" in ''|*[!0-9]*) ;; *) echo "$_c" ;; esac; }
+# Deja en XPBIN el programa que se abre ahora: el bajado (programa-xp/actual) si esta entero (rocola-xp ejecutable y libSkiaSharp.so al lado), no esta marcado
+# «mala», es MAS NUEVO que el del sistema (su fecha de compilacion; si no, un sistema nuevo ya trae uno mejor: se aparta a «superada») y su sistema_minimo
+# (requiere.txt) es de un sistema que ya corre. Si no, el del sistema. PROG_DE = sistema | bajado; PROG_N su numero; PROG_ESTRENA=1 si aun no se dio por bueno.
+elige_programa() {
+	XPBIN=$XPSIS; PROG_DE=sistema; PROG_N=; PROG_ESTRENA=
+	[ -n "$PX_ON" ] || return 0
+	_p=$PX/actual
+	{ [ -x "$_p/rocola-xp" ] && [ -f "$_p/libSkiaSharp.so" ] && [ ! -f "$_p/mala" ]; } || return 0
+	_pc=$(prog_comp "$_p/version"); _sc=$(prog_comp "${XPSIS%/*}/version")
+	[ -n "$_pc" ] || return 0
+	if [ "$_pc" -le "${_sc:-0}" ]; then
+		apunta "el programa bajado (compilado $_pc) no es mas nuevo que el del sistema ($_sc): se aparta a superada"
+		rm -rf "$PX/superada"; mv "$_p" "$PX/superada" 2>/dev/null; return 0
+	fi
+	_min=; { while IFS='=' read -r _k _v; do [ "$_k" = sistema_minimo ] && _min=$_v; done < "$_p/requiere.txt"; } 2>/dev/null
+	_cs=; { read -r _cs < "$SISVER"; } 2>/dev/null; case "$_cs" in ''|*[!0-9]*) _cs=0 ;; esac
+	case "$_min" in
+		'') ;;
+		*[!0-9]*) return 0 ;;
+		*) if [ "$_cs" -lt "$_min" ]; then
+			[ "$PROG_AVISADO" = "$_pc" ] || { PROG_AVISADO=$_pc; apunta "el programa bajado pide el sistema $_min y corre el $_cs: se abre el del sistema"; }
+			return 0
+		fi ;;
+	esac
+	XPBIN=$_p/rocola-xp; PROG_DE=bajado; PROG_N=$(prog_num "$_p/version")
+	[ -f "$_p/estrenando" ] && PROG_ESTRENA=1
+	return 0
+}
+# lo que corre, para Ctrl+F3 -> Actualizaciones y el telefono (rocola-xp lo lee de /run/rocola-programa-xp; rocola-actualiza, tambien): de una pieza
+escribe_programa() {
+	_pv=; { read -r _pv < "${XPBIN%/*}/version"; } 2>/dev/null
+	_n=${_pv#*programa }; _n=${_n%% *}; _c=${_pv##*compilado }; _e=0; [ -n "$PROG_ESTRENA" ] && _e=1
+	_av=; [ -n "$PX_ON" ] && { read -r _av < "$PX/aviso"; } 2>/dev/null
+	{ echo "de=$PROG_DE"; echo "numero=$_n"; echo "compilado=$_c"; echo "estrenando=$_e"; echo "version=$_pv"; echo "aviso=$_av"; } > "$RUN/rocola-programa-xp.n" 2>/dev/null \
+		&& mv -f "$RUN/rocola-programa-xp.n" "$RUN/rocola-programa-xp" 2>/dev/null
+}
+# LA VUELTA ATRAS: un programa bajado que no se queda en pie (estrenando que se cae antes de CONFIRMA s, o tres caidas en menos de 10 min) se aparta a
+# mala-N (para mirarlo), queda en «malas» (rocola-actualiza no lo vuelve a bajar), vuelve el anterior si lo hay y es util, y si no el del sistema; en la
+# bitacora, en /run/rocola-programa-xp y en programa-xp/aviso (Ctrl+F3 -> Actualizaciones lo dice)
+PCAI_N=0; PCAI_T0=-100000
+marca_mala() {
+	_mn=${PROG_N:-0}
+	rm -rf "$PX/mala-$_mn"; mv "$PX/actual" "$PX/mala-$_mn" 2>/dev/null || rm -rf "$PX/actual"
+	echo "$_mn" >> "$PX/malas"
+	[ -d "$PX/anterior" ] && mv "$PX/anterior" "$PX/actual"
+	PCAI_N=0; elige_programa
+	apunta "el programa $_mn fallo ($1) y vuelve al $PROG_DE${PROG_N:+ (el $PROG_N)}: no se vuelve a bajar"
+	echo "$(date '+%Y-%m-%d %H:%M')|$_mn|$1|$PROG_DE" > "$PX/aviso" 2>/dev/null
+	escribe_programa
+}
+prog_cayo() {   # $1: el motivo; solo cuenta si lo que se abrio fue un programa bajado
+	[ "$PROG_DE" = bajado ] || return 0
+	_ah=$(segundos)
+	[ $((_ah - PCAI_T0)) -ge 600 ] && { PCAI_T0=$_ah; PCAI_N=0; }
+	PCAI_N=$((PCAI_N + 1))
+	if { [ -f "$PX/actual/estrenando" ] && [ "$duro" -lt "$CONFIRMA" ]; } || [ "$PCAI_N" -ge 3 ]; then marca_mala "$1"; fi
+}
 # (30-11-2026, rendimiento) MARCAS DE TIEMPO DEL ARRANQUE: un renglon «SEGUNDOS_DESDE_QUE_PRENDIO etiqueta» en /run/rocola-arranque.txt
 # (tmpfs; la memoria USB de Ctrl+F3 -> Equipo lo guarda con el diagnostico), con los segundos de /proc/uptime leidos con read, sin lanzar procesos. Solo se
 # apuntan en la primera apertura de cada encendido (PRIMERA), para que una rocola que se reabre muchas veces no las repita.
@@ -390,6 +459,22 @@ CONFIRMA=${ROCOLA_CONFIRMA:-120}
 	done
   done ) &
 FONDO=$!
+# (la 55, B8) UN PROGRAMA BAJADO SE DA POR BUENO igual: cuando el rocola-xp que corre DESDE programa-xp/actual lleva CONFIRMA s seguidos en pie se le quita
+# «estrenando». Es otro vigilante (el de arriba acaba al confirmar el sistema, y un programa nuevo puede entrar despues, reabriendo la rocola).
+( while espera 5; do
+	[ -n "$PX_ON" ] && [ -f "$PX/actual/estrenando" ] || continue
+	ahora=$(segundos)
+	for p in $(xp_abierta); do
+		case "$(readlink "/proc/$p/exe" 2>/dev/null)" in "$PX/actual/rocola-xp"*) ;; *) continue ;; esac
+		desde=$(awk '{print int($22 / 100)}' "/proc/$p/stat" 2>/dev/null)
+		if [ -n "$desde" ] && [ $((ahora - desde)) -ge "$CONFIRMA" ]; then
+			rm -f "$PX/actual/estrenando" "$PX/aviso"
+			apunta "el programa bajado lleva $CONFIRMA s en pie: se da por bueno"
+			{ sed 's/^estrenando=1/estrenando=0/' "$RUN/rocola-programa-xp" > "$RUN/rocola-programa-xp.n" && mv -f "$RUN/rocola-programa-xp.n" "$RUN/rocola-programa-xp"; } 2>/dev/null
+		fi
+	done
+  done ) &
+FONDO="$FONDO $!"
 # LA CONSOLA DE MANTENIMIENTO (7-11-2026: en el A4, «No puedo abrir la consola de mantenimiento con Ctrl+Alt+F2»). Ctrl+Alt+F2 si cambia a
 # la consola 2 (alli espera «login»), pero la rocola seguia pintando la pantalla encima (es la duena de la tarjeta grafica) y leyendo las
 # teclas. Ahora, si la consola de delante deja de ser la 1, la rocola se cierra conservando su estado (los creditos y la cola vuelven) y
@@ -733,7 +818,10 @@ while :; do
 		[ "$vt" = tty1 ] && { rm -f "$EN_CONSOLA"; break; }
 		sleep 1
 	done
+	elige_programa   # (la 55, B8: el del sistema o el bajado)
+	[ -x "$XPBIN" ] || { XPBIN=$XPSIS; PROG_DE=sistema; PROG_N=; PROG_ESTRENA=; }
 	[ -x "$XPBIN" ] || sin_programa
+	rm -f "$RUN/rocola-reinicio-programa"; escribe_programa   # (un programa nuevo que esperaba la reapertura ya la tuvo: entro o se explico arriba)
 	[ -f "$REGISTRO" ] && [ "$(wc -c < "$REGISTRO")" -gt 1048576 ] && mv "$REGISTRO" "$REGISTRO.1"
 	echo "--- $(date) arranca la rocola" >> "$REGISTRO"
 	# (30-11-2026, rendimiento) UNA sola llamada a rocola-tarjeta por apertura: de «plughw:N,M» sale el N que antes daba «rocola-tarjeta -c»
@@ -752,7 +840,7 @@ while :; do
 	[ -n "$SEGURO" ] && { OSV=; echo "--- arranque seguro (caidas seguidas): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }
 	[ -f "$XPDATOS/rocola_os_apagado" ] && { OSV=; echo "--- Rocola OS apagado de emergencia ($XPDATOS/rocola_os_apagado): rocola-xp sin ROCOLA_OS" >> "$REGISTRO"; }
 	# la pantalla por KMS (sin ROCOLA_PANTALLA), el sonido por ROCOLA_ALSA, sus datos y las letras de XP
-	echo "--- rocola-xp ($(cat "${XPBIN%/*}/version" 2>/dev/null)): datos en $XPDATOS, letras de XP en $LETRAS_DICE" >> "$REGISTRO"
+	echo "--- rocola-xp ($(cat "${XPBIN%/*}/version" 2>/dev/null))${PROG_ESTRENA:+ [programa bajado, estrenando]}$([ "$PROG_DE" = bajado ] && echo " [programa bajado: $PX/actual]"): datos en $XPDATOS, letras de XP en $LETRAS_DICE" >> "$REGISTRO"
 	t0=$(segundos)
 	marca "rocola-xp lanzada"
 	[ -n "$PRIMERA" ] && { : > "$RUN/rocola-equipo-sistema.txt" 2>/dev/null; ( espera 5; equipo_sistema "al abrir la rocola"; arranque_renglon; espera 120; equipo_sistema "con la rocola ya pintando" ) & }
@@ -802,7 +890,7 @@ while :; do
 		cuel_mem=; { while read -r _cl; do [ "$_cl" = memoria ] && cuel_mem=1; done < "$VG_CORTE"; } 2>/dev/null
 		rm -f "$VG_CORTE"
 		if [ -n "$cuel_mem" ]; then apunta "cuelgue con la memoria al borde: se vuelve a abrir, pero no cuenta para el arranque seguro (quitar Rocola OS no arreglaria la falta de memoria)"
-		else ahora_c=$(segundos); [ $((ahora_c - cuel_t0)) -ge 1800 ] && { cuel_t0=$ahora_c; cuel_n=0; }; cuel_n=$((cuel_n + 1)); fi
+		else prog_cayo "se colgo"; ahora_c=$(segundos); [ $((ahora_c - cuel_t0)) -ge 1800 ] && { cuel_t0=$ahora_c; cuel_n=0; }; cuel_n=$((cuel_n + 1)); fi
 		if [ "$cuel_n" -ge 3 ] && [ -z "$SEGURO" ]; then
 			SEGURO=1; echo "$(date '+%Y-%m-%d %H:%M') $cuel_n cuelgues en 30 minutos" > "$RUN/rocola-modo-seguro"
 			apunta "arranque seguro: $cuel_n cuelgues en 30 minutos; la siguiente apertura va sin Rocola OS (lo normal vuelve en el siguiente encendido, o si aguanta $SEGURO_MIN s y se cierra por otra causa)"
@@ -825,6 +913,7 @@ while :; do
 	fi
 	# SE CERRO O SE CAYO SOLA: se vuelve a abrir, cada vez mas despacio si se cae seguido (arriba). Queda en la bitacora.
 	if [ "$r" != 0 ] || [ "$duro" -lt "$SOLA" ]; then
+		prog_cayo "se cayo con el codigo $r a los $duro s"
 		if [ "$duro" -lt "$SEGUIDA" ]; then seguidas=$((seguidas + 1)); else seguidas=1; fi
 		case $seguidas in 1) espera=$E1 ;; 2) espera=$E2 ;; 3) espera=$E3 ;; *) espera=$E4 ;; esac
 		if [ "$r" = 0 ]; then que="se cerro sola a los $duro s"; else que="se cayo (codigo $r) a los $duro s"; fi

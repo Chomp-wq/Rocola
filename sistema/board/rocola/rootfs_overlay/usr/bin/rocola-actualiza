@@ -5,11 +5,15 @@
 #  1. LA LLAVE: rocola_github.txt (una llave de solo lectura del repositorio) en una memoria USB conectada, o en la carpeta de la rocola
 #     de XP, se copia a /rocola/datos/rocola_github.txt. Sin llave se pregunta sin ella (el repositorio es publico).
 #  2. LA HORA por NTP (las conexiones seguras la necesitan; el A4 puede traerla mal), antes que nada: tambien sin llave.
-#  3. EL PROGRAMA: APAGADO (decision del dueno del 14-11-2026). El canal del programa (las versiones «programa-N» de GitHub, que bajaba a
-#     /rocola/datos/programa como rocola-consola.nueva) era de rocola-consola, que se retiro: el unico programa de Rocola OS es rocola-xp
-#     (/usr/lib/rocola-xp), que llega CON EL SISTEMA (su numero es el del sistema que lo trajo: «rocola-xp --version»). De ese canal no se
-#     baja ni se pone nada; lo que ya hubiera en /rocola/datos/programa se queda como esta (no se borra). Vuelve cuando el programa
-#     traducido se publique por ese canal (rocola-programa.yml lo compile y /usr/bin/rocola sepa ponerlo).
+#  3. EL PROGRAMA SOLO (B8 de la version 55; PROPUESTA-B8.md): el canal «programa-xp-N» de GitHub (rocola-programa.yml: programa-xp.tar.gz con rocola-xp,
+#     libSkiaSharp.so y version; sha256.txt; requiere.txt con sistema_minimo= y compilado=). Cuando el programa publicado es MAS NUEVO (su compilado=) que el que
+#     corre (el de /rocola/datos/programa-xp/actual si es mas nuevo que el del sistema, y si no el de /usr/lib/rocola-xp), no esta en programa-xp/malas, pide un
+#     sistema que ya corre (sistema_minimo <= el que corre) y NO hay un sistema nuevo en camino (ese ya trae el programa nuevo o uno mas nuevo: se prefiere la via
+#     de siempre), se baja a DESCARGA (espacio de Rocola OS; nunca al disco de la musica), se comprueba (sha256, gzip -t, tar -t con solo sus tres nombres y
+#     «rocola-xp --version» CORRIENDO AQUI con las bibliotecas de este sistema) y se pone en programa-xp/actual (el actual pasa a «anterior»; todo dentro del
+#     ext4 de los datos, con sync y cambios de nombre: un apagon deja el de antes o el nuevo entero). Queda /run/rocola-reinicio-programa (el numero) y
+#     /usr/bin/rocola lo elige al abrir rocola-xp (con la vuelta atras a los 120 s: ahi se explica). Entra reabriendo la rocola conservando creditos y cola
+#     («Reabrir ahora» de Ctrl+F3 -> Actualizaciones y del telefono, o sola de madrugada: RocolaOs.ActualizaPrograma.cs), sin reiniciar el equipo.
 #  4. EL SISTEMA (solo instalado en el disco: \rocola-os\arranque.cfg): el ultimo «sistema-N» mas nuevo que el que corre y no malo
 #     (\rocola-os\sistema-malas). Se baja a la otra copia (\rocola-os\a o \b), se comprueban las sumas, se descomprime entero (sin
 #     huecos: escribir en el no cambia el NTFS) y se pone en arranque.cfg con \rocola-os\probando; queda el aviso
@@ -20,9 +24,10 @@
 # Lo que dice: /run/rocola-actualiza.txt (una frase), la bitacora /rocola/datos/rocola_actualizaciones.txt y, desde
 # el 4-12-2026, EL ESTADO PARA LA SECCION «ACTUALIZACIONES» de Ctrl+F3 (/run/rocola-actualiza-estado, claves=valor, escrito de una pieza: a un
 # temporal y mv):
-#   fase    mirando | al_dia | hay_nueva | bajando | comprobando | preparando | lista | probando | detenido | espera | sin_disco | error
+#   fase    mirando | al_dia | hay_nueva | bajando | comprobando | preparando | lista | programa_lista | probando | detenido | espera | sin_disco | error
 #   corre   el sistema que corre (/etc/rocola-sistema-version)     ultima  el ultimo publicado que no esta en sistema-malas (o el que se esta bajando)
 #   archivo lo que se baja o comprueba ahora    bytes y total  lo hecho y el tamano de ESE archivo (al preparar: lo leido del .gz y su tamano)
+#   que     sistema | programa: de que es lo que se mira o se baja (B8)
 #   hecho   los bytes de los archivos ya bajados    todo  la suma de lo que hay que bajar    mensaje y error  en palabras sencillas
 #   t       los segundos de /proc/uptime al escribirlo (rocola-xp sabe asi si quien lo escribe sigue vivo)    hora  la fecha y hora    modo  como se llamo
 # Como se llama (sin texto del usuario en la linea; rocola-xp lo llama por su nombre y sin interprete):
@@ -48,6 +53,7 @@ EST=$RUN/rocola-actualiza-estado
 DET=$RUN/rocola-actualiza-detener
 DETENIDA=$RUN/rocola-actualiza-detenida
 SISVER=${ROCOLA_SISTEMA_VERSION:-/etc/rocola-sistema-version}
+PX=${ROCOLA_PROGRAMA_XP:-$DATOS/programa-xp}   # (B8: el programa bajado: actual/, anterior/, nuevo/, malas, mala-N/)
 TMP=$RUN/rocola-actualiza.d
 MODO=${1:-auto}
 case "$MODO" in
@@ -59,12 +65,12 @@ esac
 [ -z "$ROCOLA_ACT_NICE" ] && command -v nice >/dev/null 2>&1 && { ROCOLA_ACT_NICE=1; export ROCOLA_ACT_NICE; exec nice -n 19 "$0" "$@"; }
 estado() { echo "$(date '+%H:%M') $*" > "$ESTADO"; }
 # EL ESTADO PARA rocola-xp (arriba): las variables de abajo y una funcion que las escribe de una pieza
-FASE=mirando; MENSAJE=; ERROR=; ULTIMA=; CORRE=; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0; cpid=; zpid=
+FASE=mirando; QUE=sistema; MENSAJE=; ERROR=; ULTIMA=; CORRE=; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0; cpid=; zpid=
 ULTIMA=$(sed -n 's/^ultima=//p' "$EST" 2>/dev/null | head -1)   # (lo ultimo que se supo: si GitHub no contesta, la seccion sigue diciendo cual era)
 escribe_estado() {
 	read -r _up _ < /proc/uptime 2>/dev/null
 	{ echo "fase=$FASE"; echo "corre=$CORRE"; echo "ultima=$ULTIMA"; echo "archivo=$ARCHIVO"; echo "bytes=$BYTES"; echo "total=$TOTAL"
-	  echo "hecho=$HECHO"; echo "todo=$TODO"; echo "mensaje=$MENSAJE"; echo "error=$ERROR"; echo "t=${_up%.*}"; echo "hora=$(date '+%Y-%m-%d %H:%M')"; echo "modo=$MODO"
+	  echo "hecho=$HECHO"; echo "todo=$TODO"; echo "que=$QUE"; echo "mensaje=$MENSAJE"; echo "error=$ERROR"; echo "t=${_up%.*}"; echo "hora=$(date '+%Y-%m-%d %H:%M')"; echo "modo=$MODO"
 	} > "$EST.n" 2>/dev/null && mv -f "$EST.n" "$EST" 2>/dev/null
 }
 # un fallo: la fase «error», lo que dice la seccion (en palabras sencillas) y lo de siempre
@@ -267,14 +273,129 @@ auto_no_ahora() {
 	[ "${_nf:-0}" -lt 3 ] || echo "ya fallo ${_nf} veces hoy; a mano si, solo hasta mañana"
 }
 # (53, Y3) un fallo mas de ese sistema hoy (lo cuenta auto_no_ahora; /run se borra al reiniciar)
-cuenta_fallo() { echo "$n $(date +%F)" >> "$RUN/rocola-actualiza-fallos" 2>/dev/null; }
+cuenta_fallo() { echo "${FALLA_DE:-$n} $(date +%F)" >> "$RUN/rocola-actualiza-fallos" 2>/dev/null; }
 
-# 3. EL PROGRAMA: rocola-xp llega con el sistema (el canal «programa-N» esta apagado: arriba). Solo se dice cual corre.
-# (30-11-2026, rendimiento) la linea de version ya esta en /usr/lib/rocola-xp/version (la misma de --version: rocola-xp.mk): sin arrancar el programa cada hora; si falta, --version
-xpver=$(head -1 "${XPBIN%/*}/version" 2>/dev/null)
-[ -n "$xpver" ] || xpver=$(timeout 20 "$XPBIN" --version 2>/dev/null | head -1)
-ahora=$(echo "$xpver" | sed -n 's/.*programa \([0-9]*\).*/\1/p')
-dice="programa rocola-xp ${ahora:-?} (llega con el sistema)"
+# 3. EL PROGRAMA: lo que corre (el lanzador lo deja en /run/rocola-programa-xp al abrir rocola-xp: de=sistema|bajado, numero, compilado) y, mas abajo,
+# la parte que baja uno nuevo (parte_programa, B8 de la version 55)
+ahora=; pde=
+{ while IFS='=' read -r _k _v; do case $_k in numero) ahora=$_v ;; de) pde=$_v ;; esac; done < "$RUN/rocola-programa-xp"; } 2>/dev/null
+if [ -z "$ahora" ]; then   # (el lanzador aun no la abrio, o es otro lanzador: la linea de version del sistema, sin arrancar el programa cada hora; si falta, --version)
+	xpver=$(head -1 "${XPBIN%/*}/version" 2>/dev/null)
+	[ -n "$xpver" ] || xpver=$(timeout 20 "$XPBIN" --version 2>/dev/null | head -1)
+	ahora=$(echo "$xpver" | sed -n 's/.*programa \([0-9]*\).*/\1/p')
+fi
+dice="programa rocola-xp ${ahora:-?} (${pde:-llega con el sistema})"
+
+# (B8) los segundos de «compilado SEGUNDOS» de la linea de version que hay en un archivo; nada si no se lee
+prog_comp() {
+	_l=; { read -r _l < "$1"; } 2>/dev/null
+	_c=${_l##*compilado }
+	case "$_c" in ''|*[!0-9]*) ;; *) echo "$_c" ;; esac
+}
+# (B8) el programa solo: baja, comprueba y pone programa-xp-N (arriba, parte 3). Se llama despues del sistema y solo si no hay un sistema nuevo en camino.
+parte_programa() {
+	QUE=sistema
+	[ -f "$RUN/rocola-reinicio-programa" ] && {   # (ya puesto, esperando que se reabra la rocola)
+		QUE=programa; FASE=programa_lista; MENSAJE="El programa $(head -1 "$RUN/rocola-reinicio-programa" 2>/dev/null) está listo: entra al reabrir la rocola."
+		dice="$dice; programa nuevo listo (entra al reabrir la rocola)"; return 0; }
+	pn=$(ultima programa-xp "$PX/malas")
+	[ -n "$pn" ] || return 0
+	cs=$(prog_comp "${XPBIN%/*}/version"); cc=${cs:-0}
+	if [ -x "$PX/actual/rocola-xp" ] && [ ! -f "$PX/actual/mala" ]; then ca=$(prog_comp "$PX/actual/version"); [ -n "$ca" ] && [ "$ca" -gt "$cc" ] && cc=$ca; fi
+	# lo chico primero: requiere.txt (sistema_minimo= y compilado=), para saber sin bajar el programa si es mas nuevo y si este sistema lo aguanta
+	i=$(archivo "programa-xp-$pn" requiere.txt); [ -n "$i" ] || return 0
+	rm -rf "$TMP/p"; mkdir -p "$TMP/p"
+	baja "$i" "$TMP/p/requiere.txt" || { dice="$dice; no se pudo mirar el programa $pn"; return 0; }
+	pmin=; pcomp=; _cr=$(printf '\r')   # (una sola vez: nada de un $(...) por renglon)
+	{ while IFS='=' read -r _k _v; do _v=${_v%"$_cr"}; case $_k in sistema_minimo) pmin=$_v ;; compilado) pcomp=$_v ;; esac; done < "$TMP/p/requiere.txt"; } 2>/dev/null
+	case "$pmin" in ''|*[!0-9]*) dice="$dice; programa $pn: su requiere.txt no dice sistema_minimo"; return 0 ;; esac
+	case "$pcomp" in ''|*[!0-9]*) dice="$dice; programa $pn: su requiere.txt no dice compilado"; return 0 ;; esac
+	if [ "$pcomp" -le "$cc" ]; then dice="$dice; programa al dia"; return 0; fi
+	if [ "$pmin" -gt "${CORRE:-0}" ]; then dice="$dice; programa $pn pide el sistema $pmin (corre el $CORRE): se espera al sistema"; return 0; fi
+	if [ -z "$BAJAR" ]; then
+		[ "$FASE" = al_dia ] && { FASE=hay_nueva; QUE=programa; MENSAJE="Hay un programa nuevo: el $pn."; }
+		dice="$dice; programa $pn nuevo (sin bajar)"; return 0
+	fi
+	if [ "$MODO" = auto ] && [ "$(cat "$RUN/rocola-actualiza-detenida-programa" 2>/dev/null)" = "$pn" ]; then dice="$dice; programa $pn detenido por el dueno: no se baja solo"; return 0; fi
+	if [ "$MODO" = auto ]; then
+		motivo=$(auto_no_ahora "programa-$pn")
+		if [ -n "$motivo" ]; then
+			[ "$FASE" = al_dia ] && { FASE=hay_nueva; QUE=programa; MENSAJE="Hay un programa nuevo: el $pn. Se baja solo cuando la rocola esté libre."; }
+			dice="$dice; programa $pn nuevo (se deja para mas tarde: $motivo)"
+			if [ "$(cat "$RUN/rocola-actualiza-dejada" 2>/dev/null)" != "programa-$pn|$motivo" ]; then
+				echo "programa-$pn|$motivo" > "$RUN/rocola-actualiza-dejada"; apunta "Programa $pn: no se baja solo ahora ($motivo); se vuelve a mirar en una hora"
+			fi
+			return 0
+		fi
+	fi
+	FALLA_DE="programa-$pn"
+	# el sitio: espacio de Rocola OS (ext4 de los datos) o los datos de siempre; nunca el disco de la musica. 256 MB libres (el programa son unos 8 MB comprimidos)
+	if espacio_propio; then B=$DATOS/grande/descarga-programa; else B=$XPD/programa-xp.descarga; fi
+	rm -rf "$B"; mkdir -p "$B" "$PX" 2>/dev/null
+	libre=$(df -k "$B" 2>/dev/null | awk 'NR==2 {print $4}')
+	if [ "${libre:-0}" -lt 262144 ] 2>/dev/null; then
+		rm -rf "$B"; QUE=programa; dice="$dice; programa $pn: no hay sitio en los datos (hacen falta 256 MB)"
+		falla "No hay sitio para el programa $pn: hacen falta 256 MB libres en los datos." "$dice"; cuenta_fallo; return 0
+	fi
+	QUE=programa; FASE=bajando; MENSAJE="Bajando el programa $pn…"; HECHO=0; BYTES=0
+	estado "bajando el programa $pn..."
+	TODO=0; for a in programa-xp.tar.gz requiere.txt sha256.txt; do TODO=$((TODO + $(tamano "programa-xp-$pn" $a))); done
+	escribe_estado
+	ok=1; ret=1
+	for a in programa-xp.tar.gz requiere.txt sha256.txt; do
+		i=$(archivo "programa-xp-$pn" $a); ARCHIVO=$a; BYTES=0; TOTAL=$(tamano "programa-xp-$pn" $a); escribe_estado
+		if [ -z "$i" ]; then ok=; break; fi
+		baja "$i" "$B/$a"; ret=$?
+		[ "$ret" = 0 ] || { ok=; break; }
+		HECHO=$((HECHO + TOTAL)); BYTES=$TOTAL
+	done
+	if [ "$ret" = 2 ]; then
+		rm -rf "$B"; rm -f "$DET"; echo "$pn" > "$RUN/rocola-actualiza-detenida-programa"
+		apunta "Descarga del programa $pn detenida a mano"; dice="$dice; descarga del programa $pn detenida"
+		FASE=detenido; MENSAJE="Descarga detenida. Se puede volver a empezar cuando quieras."; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0; return 0
+	fi
+	FALLO=
+	if [ -z "$ok" ]; then FALLO="no se pudo bajar (se cortó la conexión o GitHub no lo dio)"
+	else
+		FASE=comprobando; MENSAJE="Comprobando el programa $pn…"; ARCHIVO=programa-xp.tar.gz; BYTES=0; escribe_estado
+		if ! comprueba "$B" programa-xp.tar.gz requiere.txt; then FALLO="lo bajado no cuadra con sus sumas"
+		elif ! gzip -t "$B/programa-xp.tar.gz" 2>/dev/null; then FALLO="el paquete no es un gzip entero"
+		else
+			nombres=$(tar -tzf "$B/programa-xp.tar.gz" 2>/dev/null | sort | tr '\n' ' ')
+			[ "$nombres" = "libSkiaSharp.so rocola-xp version " ] || FALLO="el paquete no trae solo rocola-xp, libSkiaSharp.so y version"
+		fi
+	fi
+	if [ -z "$FALLO" ]; then
+		FASE=preparando; MENSAJE="Preparando el programa $pn…"; escribe_estado
+		NUEVO=$PX/nuevo; rm -rf "$NUEVO"; mkdir -p "$NUEVO"
+		if ! tar -xzof "$B/programa-xp.tar.gz" -C "$NUEVO" 2>/dev/null; then FALLO="no se pudo descomprimir (¿se llenó el disco?)"
+		else
+			chmod 755 "$NUEVO/rocola-xp"; chmod 644 "$NUEVO/libSkiaSharp.so" "$NUEVO/version"
+			# QUE CORRA AQUI, con las bibliotecas de ESTE sistema, y diga la linea que trae (un cambio de glibc, mpv... que lo rompa se ve aqui)
+			vl=$(timeout 20 "$NUEVO/rocola-xp" --version 2>/dev/null | head -1)
+			ve=$(head -1 "$NUEVO/version" 2>/dev/null)
+			if [ -z "$vl" ]; then FALLO="no corre en este sistema (rocola-xp --version no contesta)"
+			elif [ "$vl" != "$ve" ]; then FALLO="dice «$vl» y se esperaba «$ve»"
+			elif [ "$(prog_comp "$NUEVO/version")" != "$pcomp" ]; then FALLO="su fecha de compilacion no es la de requiere.txt"
+			fi
+		fi
+	fi
+	if [ -n "$FALLO" ]; then
+		rm -rf "$B" "$PX/nuevo"; sync
+		apunta "No se pudo preparar el programa $pn: $FALLO (el que corre no se toco)"; cuenta_fallo
+		dice="$dice; no se pudo preparar el programa $pn ($FALLO)"
+		falla "No se pudo preparar el programa $pn: $FALLO" "$dice"; return 0
+	fi
+	# ponerlo: el marcador de estreno (el lanzador lo da por bueno a los 120 s en pie), sync, y los cambios de nombre dentro del mismo ext4
+	echo "$pn" > "$NUEVO/estrenando"; cp "$B/requiere.txt" "$NUEVO/requiere.txt"; sync
+	rm -rf "$PX/anterior"; [ -d "$PX/actual" ] && mv "$PX/actual" "$PX/anterior"
+	mv "$NUEVO" "$PX/actual"; sync
+	rm -rf "$B"; rm -f "$PX/aviso"
+	echo "$pn" > "$RUN/rocola-reinicio-programa"
+	apunta "Bajado el programa $pn: entra al reabrir la rocola (o con «Reabrir ahora» de Ctrl+F3 -> Actualizaciones, o sola de madrugada)"
+	dice="$dice; programa $pn listo (entra al reabrir la rocola)"
+	FASE=programa_lista; MENSAJE="El programa $pn está listo: entra al reabrir la rocola."; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0
+}
 
 # 4. EL SISTEMA (instalado en el disco)
 sis=$CORRE
@@ -429,6 +550,10 @@ if [ -f "$OS/arranque.cfg" ]; then
 	fi
 else
 	FASE=sin_disco; MENSAJE="Este sistema no está instalado en el disco de la rocola: aquí no se actualiza."
+fi
+# (B8) el programa solo, si no hay un sistema nuevo en camino (ese ya trae el programa nuevo o uno mas nuevo: se prefiere la via de siempre)
+if ! { [ -f "$OS/arranque.cfg" ] && { [ -f "$OS/probando" ] || [ -f "$RUN/rocola-reinicio-sistema" ] || { [ -n "$n" ] && [ "$n" -gt "$sis" ]; }; }; }; then
+	parte_programa
 fi
 estado "$dice"
 escribe_estado
