@@ -655,6 +655,7 @@ namespace Rocola
         private void RocolaOsSpotifyCatalogoAtajos()
         {
             RocolaOsParaHoraAtajo();   // (FV4, F27) «Para esta hora» junto a «Lo mas pedido hoy», con su clave (RocolaOs.PedidasVista.cs); apagada, nada
+            RocolaOsAcabaAtajo();   // (la 55, F31) «Lo que acaba de sonar», a la derecha de los dos, con su clave (RocolaOs.AcabaDeSonar.cs); apagada, nada
             if (!RocolaOs.Activo || !RocolaOsSpotifyCatalogoVa || !RocolaOsSpotifyCatalogoApi.HayCuenta) return;
             // (revision cuota-hilos-y-fallos) si no llegaron por la red (sin red al abrir el buscador, Spotify caido o frenando), se piden otra
             // vez al abrir el buscador, como mucho una vez por minuto (lo que si llego sale de memoria: 0 peticiones). Un 403 (faltan los
@@ -685,6 +686,7 @@ namespace Rocola
         private bool RocolaOsSpotifyCatalogoUsaAtajo(int tipo, string texto)
         {
             if (RocolaOsParaHoraUsa(tipo)) return true;   // (FV4, F27) el atajo «Para esta hora»
+            if (RocolaOsAcabaUsa(tipo)) return true;   // (la 55, F31) el atajo «Lo que acaba de sonar»
             if (tipo != RocolaOsAtajoTop && tipo != RocolaOsAtajoRecientes) return false;
             List<RocolaOsSpotifyCatalogoCancion> l = RocolaOsSpotifyCatalogoApi.AtajoYa(tipo == RocolaOsAtajoTop ? RocolaOsSpotifyCatalogoApi.AtajoTop : RocolaOsSpotifyCatalogoApi.AtajoRecientes);
             List<SearchItem> res = new List<SearchItem>();
