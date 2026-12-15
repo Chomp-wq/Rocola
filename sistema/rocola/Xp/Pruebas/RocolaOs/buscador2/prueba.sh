@@ -78,7 +78,8 @@ BASE="7:67,8:27+38"
 datos() {   # NOMBRE [ajustes de rocola_os.txt]
   local d="$W/datos-$1"; python3 "$G/biblioteca.py" "$DATOS0" "$d" > /dev/null || return 1
   # el cielo quieto: lo que se compara es el buscador, no las nubes ni los copos (como en la bateria catalogo)
-  printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\n%b' "${2:-}" > "$d/rocola_os.txt"
+  # (15-12-2026) lo de la 55 encendido de fabrica (F1-F27) en 0: aqui se prueba el buscador de antes de ellas (F14 y F22 se prueban en fv3 y fv4)
+  printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\n%b' "${2:-}" > "$d/rocola_os.txt"
   echo "$d"
 }
 # LA ROCOLA: abre NOMBRE DATOS "PULSA" SEGUNDOS [VAR=valor...]
