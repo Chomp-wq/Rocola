@@ -287,7 +287,9 @@ if [[ " $partes " == *" frena "* ]]; then
   si "frena: un solo renglon por cancion en toda la escena (vals $(grep -c '02 vals.mp3 suena peor' "$b"), bolero $(grep -c '01 bolero.mp3: la busqueda de su pareja no llego' "$b"))" bash -c "[ \$(grep -c '02 vals.mp3 suena peor' '$b') = 1 ] && [ \$(grep -c '01 bolero.mp3: la busqueda de su pareja no llego' '$b') = 1 ]"
   # (lo que la rocola da por sonando con tu MP3 aqui y con la version de Spotify en «isrc»: lo mismo campo por campo, sin el lector)
   if [ -f "$(log isrc)" ]; then
-    a=$(grep '^mira ' "$(log isrc)" | head -1 | sed 's/.*musica\///; s/ | lector=.*//'); z=$(grep '^mira ' "$(log frena)" | head -1 | sed 's/.*musica\///; s/ | lector=.*//')
+    # (15-12-2026) la portada dibujada de F5 (encendida de fabrica) se llama por la huella de la carpeta, que cambia con los datos de cada escena: cuenta como la misma
+    a=$(grep '^mira ' "$(log isrc)" | head -1 | sed 's/.*musica\///; s/ | lector=.*//; s#[^|]*/rocola_portadas_dibujadas/[0-9a-f]*\.png#(portada dibujada)#')
+    z=$(grep '^mira ' "$(log frena)" | head -1 | sed 's/.*musica\///; s/ | lector=.*//; s#[^|]*/rocola_portadas_dibujadas/[0-9a-f]*\.png#(portada dibujada)#')
     echo "   lo que suena con tu MP3: «$z»; con la de Spotify (isrc): «$a»"
     si "frena: lo que suena con tu MP3 es lo mismo, campo por campo, que con su version de Spotify (escena isrc)" test -n "$a" -a "$a" = "$z"
   fi
