@@ -212,6 +212,10 @@ percentiles del archivo de mr-cuadros.
   de Spotify, como pide el encargo. Ver la pregunta 1.
 - **No junté los parches de los bloques 1 a 7 que se hicieron aparte el 14-12.** Son otro encargo y todavía no se han compilado.
 - No lancé ningún flujo de GitHub Actions.
+- **No junté la rama con `claude/modest-carson-fa2v2n`.** Sale de `bd71326d`, como pide el encargo, y `modest-carson` ya va 19 commits
+  adelante (FV1, TEC, TEB, EXT, SP). Lo probé con `git merge-tree`: solo choca en las últimas líneas de `RocolaOs/GANCHOS.tsv`, porque
+  las dos agregan ganchos al final (FV1 usa g1450-g1454 y FV4 g1510-g1511, ninguno en las mismas líneas). Al juntarlas se quedan los
+  renglones de las dos.
 
 ## Preguntas para el dueño
 
