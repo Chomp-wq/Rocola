@@ -37,6 +37,9 @@ namespace Rocola
                 }
                 return r;
             }
+            // (REV55) mientras el motor nuevo del buscador arma su indice (los primeros minutos de cada encendido) no se recorre la biblioteca entera por cada candidata
+            // en el hilo de la pantalla: F21 y F27 esperan a que este listo. Sin el motor nuevo (buscador2 apagado), lo de antes.
+            if (RocolaOs.Encendida(RocolaOsBuscador2.Funcion)) return r;
             HashSet<string> quiero = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string ru in rutas) if (ru != null) quiero.Add(ru);
             for (int i = 0; i < searchIndex.Count && r.Count < quiero.Count; i++)

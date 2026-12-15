@@ -1,6 +1,6 @@
 // `rocola-xp --prueba-fv4` (la 55, encargo FV4, 14-12-2026): las pruebas de F8, F9, lo que se guarda de las pedidas, F21, F22 y F27.
 //   ROCOLA_OS=1 ROCOLA_DATOS=CARPETA_NUEVA ROCOLA_PANTALLA=fuera:64x64 rocola-xp --prueba-fv4
-// Con una carpeta de datos nueva: todas las claves apagadas de fabrica (y con ellas nada se apunta); F8 encuentra «noche» escrito sin la c y lleva a su
+// Con una carpeta de datos nueva: todas las claves ENCENDIDAS de fabrica (la 55, FAB) y la orden las apaga para empezar (y con ellas nada se apunta); F8 encuentra «noche» escrito sin la c y lleva a su
 // mando; F9 abre la ventana en «De un vistazo» solo con su clave; las pedidas: tandas seguidas y de creditos, el archivo (solo rutas o ids de Spotify y
 // numeros), leerlo de vuelta, los dias y el tope; F21 (juntas en 2 tandas, sin las que no sirven); F27 (dia de la noche y hora, y sin datos null);
 // F22 (desde 3, el texto sin pedir memoria). El Form1 es uno sin construir, como --prueba-unica. Va al final por orden alfabetico (ve todas las secciones).
@@ -28,11 +28,13 @@ namespace Rocola
             Fv4Si("Rocola OS encendido (ROCOLA_OS=1)", RocolaOs.Activo);
             Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
 
-            // ---- 0) de fabrica: todo apagado
-            Fv4Si("de fabrica: F8 apagado", !RocolaOsFv4.Buscar);
-            Fv4Si("de fabrica: F9 apagado", !RocolaOsFv4.Vistazo);
-            Fv4Si("de fabrica: no se guarda lo que se pide", !RocolaOsFv4.Guardar);
-            Fv4Si("de fabrica: F21, F22 y F27 apagados", !RocolaOsFv4.Juntas && !RocolaOsFv4.Semana && !RocolaOsFv4.Hora);
+            // ---- 0) de fabrica: todo ENCENDIDO (la 55, FAB: lo eligio el dueno el 15-12-2026); para lo que sigue se apaga todo, como antes
+            Fv4Si("de fabrica: F8 encendido", RocolaOsFv4.Buscar);
+            Fv4Si("de fabrica: F9 encendido", RocolaOsFv4.Vistazo);
+            Fv4Si("de fabrica: se guarda lo que se pide", RocolaOsFv4.Guardar);
+            Fv4Si("de fabrica: F21, F22 y F27 encendidos", RocolaOsFv4.Juntas && RocolaOsFv4.Semana && RocolaOsFv4.Hora);
+            foreach (string k in new[] { RocolaOsFv4.KBuscar, RocolaOsFv4.KVistazo, RocolaOsFv4.KGuardar, RocolaOsFv4.KJuntas, RocolaOsFv4.KSemana, RocolaOsFv4.KHora }) RocolaOs.PonAjuste(k, "0");
+            Fv4Si("apagadas a mano: F8, F9, guardar, F21, F22 y F27 apagados", !RocolaOsFv4.Buscar && !RocolaOsFv4.Vistazo && !RocolaOsFv4.Guardar && !RocolaOsFv4.Juntas && !RocolaOsFv4.Semana && !RocolaOsFv4.Hora);
             RocolaOsPedidas.Limpia();
             f.RocolaOsPedidaApunta(new PlayItem { Song = new Track { Path = "/musica/a.mp3" } }, 1);
             Fv4Si("apagado: pedir una cancion no apunta nada", RocolaOsPedidas.Cuantas == 0 && !System.IO.File.Exists(RocolaOsPedidasArchivo()));

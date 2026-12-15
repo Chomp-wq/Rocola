@@ -101,10 +101,12 @@ namespace Rocola
     // EL RETRASO DE UN CANAL (tecnica 9), al final del motor: una linea de retardo por canal. Con el retraso en 0 el motor ni la llama.
     internal static class RocolaOsRetardoCanal
     {
-        internal static volatile int Cuadros;      // lo que se retrasa ahora (0: nada)
-        internal static volatile int Canal;
-        private static float[] anillo = new float[0];
-        private static int pos, tamano;
+        // (REV55) el estado va en UN objeto que se cambia de una sola vez: el motor toma la referencia al principio del bloque y usa solo ese
+        // (antes leia el anillo, su tamano y la posicion por separado y un cambio en vivo podia darle un anillo de otro tamano: IndexOutOfRange)
+        private sealed class Estado { internal readonly float[] Anillo; internal readonly int Canal; internal int Pos; internal Estado(int cuadros, int canal) { Anillo = new float[cuadros]; Canal = canal; } }
+        private static volatile Estado estado;
+        internal static int Cuadros { get { Estado e = estado; return e == null ? 0 : e.Anillo.Length; } }
+        internal static int Canal { get { Estado e = estado; return e == null ? 0 : e.Canal; } }
         // lo llama el latido (y la clave al cambiar): el retraso que vale ahora
         internal static void Actualiza()
         {
@@ -114,18 +116,15 @@ namespace Rocola
         }
         internal static void Pon(int cuadros, int canal)
         {
-            if (cuadros == Cuadros && canal == Canal) return;
-            Cuadros = 0;                              // (el motor deja de usarla mientras se cambia)
-            Canal = canal;
-            if (cuadros > 0) { anillo = new float[cuadros]; tamano = cuadros; pos = 0; }
-            Cuadros = cuadros;
+            if (cuadros == Cuadros && (cuadros <= 0 || canal == Canal)) return;
+            estado = cuadros > 0 ? new Estado(cuadros, canal) : null;
         }
         // (el hilo del motor) retrasa el canal elegido de n cuadros intercalados (L, R, L, R...)
         internal static void Aplica(float[] mezcla, int n)
         {
-            int d = Cuadros, k = Canal;
-            if (d <= 0 || d != tamano) return;
-            float[] a = anillo; int p = pos;
+            Estado e = estado;
+            if (e == null) return;
+            float[] a = e.Anillo; int d = a.Length, k = e.Canal, p = e.Pos;
             for (int c = 0; c < n; c++)
             {
                 int i = c * 2 + k;
@@ -133,7 +132,7 @@ namespace Rocola
                 mezcla[i] = a[p]; a[p] = x;
                 if (++p == d) p = 0;
             }
-            pos = p;
+            e.Pos = p;
         }
     }
 

@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace Rocola
@@ -228,12 +229,15 @@ namespace Rocola
             lock (pedidasCargaLock)
             {
                 if (RocolaOsPedidas.Cargado) return;   // (el hilo de fondo la acaba de leer: no se vuelve a cargar encima de lo apuntado)
-                string[] l = null;
-                try { l = LeeLineasSeguro(RocolaOsPedidasArchivo()); } catch { }
+                string[] l = null; string ruta = null;
+                try { ruta = RocolaOsPedidasArchivo(); l = LeeLineasSeguro(ruta); } catch { }
+                // (REV55) si el archivo esta pero no se pudo leer (ni su .bak), lo de esta sesion se queda en memoria y NO se guarda: no se pisan las 8 semanas
+                try { if (l == null && ruta != null && File.Exists(ruta) && new FileInfo(ruta).Length > 0) { pedidasNoPisar = true; RocolaOs.Apunta(RocolaOsFv4.FPedidas, "rocola_pedidas.txt no se pudo leer: lo de esta sesion no se guarda (no se pisa el archivo)"); } } catch { }
                 RocolaOsPedidas.Carga(l, DateTime.Now);
             }
         }
         private static readonly object pedidasCargaLock = new object();
+        private static volatile bool pedidasNoPisar;
         private int pedidasCargaFondo;   // 0 = aun no se encargo la lectura de fondo
         // (FAB, 15-12-2026) la PRIMERA lectura de rocola_pedidas.txt, la del latido, va en un hilo de fondo (nice 19): en el hilo de la pantalla
         // salia de unos 34 ms. Quien necesita lo leido AHORA (apuntar una pedida, el buscador) sigue llamando a RocolaOsPedidasCarga, que espera
@@ -276,7 +280,7 @@ namespace Rocola
 
         internal void RocolaOsPedidasGuarda(bool enFondo)
         {
-            if (!RocolaOsPedidas.Cargado || !RocolaOsPedidas.Sucio) return;
+            if (!RocolaOsPedidas.Cargado || !RocolaOsPedidas.Sucio || pedidasNoPisar) return;
             RocolaOsPedidas.Sucio = false;
             string texto, ruta = RocolaOsPedidasArchivo();
             try { texto = RocolaOsPedidas.Texto(); } catch { RocolaOsPedidas.Sucio = true; return; }

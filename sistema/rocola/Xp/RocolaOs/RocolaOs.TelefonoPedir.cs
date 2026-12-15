@@ -358,7 +358,8 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "poner una de Spotify desde el telefono", ex); }
                 if (!ok) { credits--; RocolaOsTelefonoPedir.SpPuesta(p.Uri, -1); UpdateCredits(); RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = "No se pudo poner: ya va seguida, o Spotify no pudo."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no pudo poner «" + titulo + "» de Spotify (el credito que se creo se quito; creditos " + credits + ")"); return null; }
                 PlayItem it = null;
-                for (int i = 0; i < queue.Count && it == null; i++) if (queue[i] != null && queue[i].Song != null && queue[i].Song.Path == p.Uri) it = queue[i];
+                // (REV55) desde el FINAL de la fila: la que se acaba de poner es la ultima; si un cliente ya habia pedido la misma, la marca no cae en la suya
+                for (int i = queue.Count - 1; i >= 0 && it == null; i--) if (queue[i] != null && queue[i].Song != null && queue[i].Song.Path == p.Uri) it = queue[i];
                 if (it == null && nowPlaying != null && nowPlaying.Song != null && nowPlaying.Song.Path == p.Uri) it = nowPlaying;
                 if (it != null) { TfMarca m = TfDe(it, true); m.Tel = true; m.Quien = nombre; }
                 entro = true;

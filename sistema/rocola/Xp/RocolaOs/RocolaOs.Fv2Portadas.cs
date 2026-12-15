@@ -124,6 +124,7 @@ namespace Rocola
         private SKBitmap RocolaOsFv2PideDibujada(Album a)
         {
             if (a == null || !RocolaOs.Activo || !RocolaOsFv2.DibujadaActiva || a.IsTop || string.IsNullOrEmpty(a.Folder)) return null;
+            if (DatosGrandes.Contenida) return null;   // (REV55) con lo grande contenido (sin el espacio propio y la carpeta de datos chica o el disco «sin revisar») no se escriben PNG en los datos: la portada gris de siempre
             lock (rocolaOsFv2Pedidas) { if (!rocolaOsFv2Pedidas.Add(a.Folder)) return null; }
             try
             {

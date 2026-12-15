@@ -41,6 +41,8 @@ namespace Rocola
                 RocolaOsLimpiezaArranque.Hecha = "no (" + falta + " sin leer a los " + RocolaOsLimpiezaArranque.EsperaMaxS + " s)";
             }
             else if (RocolaOsLimpiezaArranque.Quitada) RocolaOsLimpiezaArranque.Hecha = "no (ROCOLA_PM_SIN_LIMPIEZA)";
+            // (REV55) con alguien eligiendo (un boton hace menos de 4 s) se espera: la pausa no le cae a el (como mucho hasta el tope de espera; despues ya no se hace)
+            else if (lastInputTick != 0 && unchecked(Environment.TickCount - lastInputTick) < 4000) { if (ahora - rocolaOsLimpiezaDesdeMs < RocolaOsLimpiezaArranque.EsperaMaxS * 1000L) return; RocolaOsLimpiezaArranque.Hecha = "no (alguien elegia)"; }
             else if (nowPlaying != null || queue.Count > 0) RocolaOsLimpiezaArranque.Hecha = "no (sonaba algo o habia cola: se reanudo)";
             else
             {

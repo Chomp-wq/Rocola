@@ -29,6 +29,8 @@ namespace Rocola
 
         private static int Corre(string[] args)
         {
+            // (la 55, FAB) F3, F4 y F5 vienen ENCENDIDAS de fabrica (el dueno, 15-12-2026): esta orden mira primero lo de XP, asi que las apaga aqui (la carpeta de datos es de la prueba)
+            foreach (string k in new[] { RocolaOsFv2.Pared, RocolaOsFv2.Nuevo, RocolaOsFv2.Dibujada, RocolaOsFv2.Letra }) RocolaOs.PonAjuste(k, "0");
             // ------------------------------------------------ F3: el rotulo de la casilla
             // el monitor del bar: la casilla de 1280x1024 es de 208x261 (6 columnas); a 1024x768 no sobra alto (la portada manda)
             int a1280 = RocolaOsFv2.Calcula(208, 261);
