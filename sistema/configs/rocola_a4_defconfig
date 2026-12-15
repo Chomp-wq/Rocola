@@ -66,9 +66,9 @@ BR2_PACKAGE_KMSCUBE=y
 
 # LA ROCOLA (decision del dueno del 14-11-2026): la de XP traducida a Linux (sistema/rocola/Xp, rocola-xp en /usr/lib/rocola-xp) es el UNICO
 # programa de Rocola OS. rocola-consola se retiro: ya no se compila para el sistema (su codigo, sistema/rocola/Consola y Motor, se queda
-# como referencia para la fase 11). rocola-spotify se queda: lo usara la fase 11 (hoy rocola-xp no lo abre).
+# como referencia para la fase 11). (La 55, B26: rocola-spotify, el de librespot de antes de Soloist, ya no va: nadie lo abria; pesaba
+# 7,3 MB en /usr/bin y traia todo Rust a la compilacion completa. Su codigo sigue en sistema/rocola-spotify como referencia.)
 BR2_PACKAGE_ROCOLA_XP=y
-BR2_PACKAGE_ROCOLA_SPOTIFY=y
 # SPOTIFY CON SOLOIST (14-11-2026; sistema/SPOTIFY_SOLOIST.md): el cliente oficial de Spotify NO va en el sistema ("Do not redistribute": la
 # rocola lo baja sola, rocola-soloist); va el puente de sonido, nuestro libpulse.so.0 en /usr/lib/rocola-pulso (el perfil de QEMU sale de
 # este mismo archivo: compila.sh)
