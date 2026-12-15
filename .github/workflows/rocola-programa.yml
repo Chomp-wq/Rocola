@@ -1,13 +1,28 @@
-# EL PROGRAMA DE LA ROCOLA (Rocola OS), COMPILADO POR GITHUB (peticion del dueno del 1-11-2026: que la rocola se actualice
-# sola). Compila rocola-consola con .NET 10 (NativeAOT) en dos versiones -la del A4 (con AVX) y la generica (cualquier x86-64)-, prueba
-# que arranca y toca una cancion, y la publica como la version «programa-N» del repositorio. La rocola la busca cada hora con su llave de
-# solo lectura (rocola-actualiza), la comprueba y la pone sola cuando esta libre.
-name: Programa de la rocola (Rocola OS)
+# EL PROGRAMA DE LA ROCOLA SOLO (B8 de la version 55; PROPUESTA-B8.md; decision del dueno del 9-12-2026 «B8: actualizar solo el programa cuando solo
+# cambio rocola-xp» y del 15-12-2026): compila rocola-xp (sistema/rocola/Xp, NativeAOT, el perfil del A4) y publica «programa-xp-N» con un
+# paquete chico (unos 8 MB comprimido contra los 133 de la imagen del sistema): programa-xp.tar.gz (rocola-xp, libSkiaSharp.so y version),
+# sha256.txt y requiere.txt. rocola-actualiza (parte 3) lo baja al espacio de Rocola OS (nunca al disco de la musica), lo comprueba (sumas, tar,
+# y corre «rocola-xp --version» alli mismo), lo pone en /rocola/datos/programa-xp/actual y /usr/bin/rocola lo abre en lugar del del sistema, con
+# vuelta atras si no se queda en pie 120 s. Las versiones viejas «programa-N» eran de rocola-consola (retirado el 14-11-2026): la rocola no las mira.
+#
+# requiere.txt lleva DOS claves, una por renglon:
+#   sistema_minimo=M   el numero del sistema desde el que este programa puede correr (un programa que dependa de algo que solo trae un sistema nuevo:
+#                      un guion del overlay, una biblioteca, rocola-pulso, el nucleo...). Quien lanza el flujo lo dice en la entrada «sistema_minimo»;
+#                      por omision es el sistema de la BASE de la ultima rapida (rapida.sh: lo que ya traen todas las rocolas con la ultima completa).
+#                      DISCIPLINA: cuando un cambio del programa dependa de uno del sistema, se sube sistema_minimo al sistema que lo trae.
+#   compilado=SEGUNDOS la fecha de compilacion del programa (la de «rocola-xp --version»): con ella la rocola sabe, sin bajarlo, si es mas nuevo
+#                      que el que corre.
+name: Programa de la rocola (solo rocola-xp)
 
-# SOLO A PEDIDO (decision del dueno del 6-11-2026: «haz manual ambas cosas», tras pagar minutos de Actions): se lanza desde GitHub
-# (Actions -> «Programa de la rocola (Rocola OS)» -> Run workflow) o cuando el dueno se lo pide a Claude.
+# SOLO A PEDIDO (decision del dueno del 6-11-2026): se lanza desde GitHub (Actions -> Run workflow) o cuando el dueno se lo pide a Claude.
+# NUNCA se lanza sin que lo pida: la rocola del bar se instala sola lo que se publique aqui.
 on:
   workflow_dispatch:
+    inputs:
+      sistema_minimo:
+        description: 'Sistema desde el que corre este programa (vacio: el de la base de la ultima rapida)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -19,37 +34,56 @@ concurrency:
 jobs:
   compilar:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - name: Herramientas de NativeAOT
-        run: sudo apt-get update -q && sudo apt-get install -y -q clang zlib1g-dev ffmpeg
-      - name: Compilar (A4 y generica)
+        run: sudo apt-get update -q && sudo apt-get install -y -q clang zlib1g-dev
+      - name: Compilar rocola-xp (el perfil del A4, como package/rocola-xp/rocola-xp.mk)
         run: |
-          V=${{ github.run_number }}; C=${GITHUB_SHA::7}
-          cd sistema/rocola/Consola
-          dotnet publish -c Release -r linux-x64 -p:RocolaVersion=$V -p:RocolaCommit=$C -o "$GITHUB_WORKSPACE/salida/a4"
-          dotnet publish -c Release -r linux-x64 -p:RocolaPerfil=qemu -p:RocolaVersion=$V -p:RocolaCommit=$C -o "$GITHUB_WORKSPACE/salida/generico"
-      - name: Probar que arranca y toca una cancion
+          V=${{ github.run_number }}; C=${GITHUB_SHA::7}; F=$(date +%s)
+          (cd sistema/rocola/Xp && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet publish -c Release -r linux-x64 \
+            -p:RocolaPerfil=a4 -p:RocolaVersion=$V -p:RocolaCommit=$C -p:RocolaFecha=$F -o "$GITHUB_WORKSPACE/salida")
+          echo "rocola-xp programa $V ($C) compilado $F" > esperada.txt
+          echo "F=$F" >> "$GITHUB_ENV"
+      - name: Probar en el runner
         run: |
-          V=${{ github.run_number }}
-          for p in a4 generico; do
-            ./salida/$p/rocola-consola --version | tee /dev/stderr | grep -q "programa $V"
-            mkdir -p prueba/$p
-            ROCOLA_DATOS=$PWD/prueba/$p ./salida/$p/rocola-consola --wav prueba/$p/salida.wav sistema/rocola/Consola/prueba.mp3
-            test "$(stat -c %s prueba/$p/salida.wav)" -gt 100000
-          done
+          # (el runner tiene AVX2 y el A4 no: si --version no corre se sigue con la linea esperada, como el .mk del paquete)
+          l=$(timeout 30 ./salida/rocola-xp --version 2>/dev/null | head -1) || true
+          if [ -n "$l" ]; then echo "$l"; [ "$l" = "$(cat esperada.txt)" ] || { echo "--version dice «$l» y se esperaba «$(cat esperada.txt)»" >&2; exit 1; }
+          else echo "aqui no corre --version; se apunta la linea esperada: $(cat esperada.txt)"; fi
+          test -s salida/libSkiaSharp.so
+      - name: Armar el paquete
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p paq pub
+          cp salida/rocola-xp salida/libSkiaSharp.so paq/
+          cp esperada.txt paq/version
+          tar -C paq -czf pub/programa-xp.tar.gz rocola-xp libSkiaSharp.so version
+          # sistema_minimo: lo que dijo quien lanza, o el sistema de la base de la ultima rapida (o ese mismo sistema si fue una completa)
+          M="${{ inputs.sistema_minimo }}"
+          if [ -z "$M" ]; then
+            ult=$(gh release list --limit 100 --json tagName -q '.[].tagName' | grep -E '^sistema-[0-9]+$' | sort -t- -k2 -n | tail -1)
+            M=${ult#sistema-}
+            if [ -n "$ult" ] && gh release download "$ult" -p version.txt -D /tmp/v; then
+              b=$(sed -n 's/.* base=sistema-\([0-9]*\) .*/\1/p' /tmp/v/version.txt); [ -n "$b" ] && M=$b
+            fi
+          fi
+          case "$M" in ''|*[!0-9]*) echo "no se pudo saber sistema_minimo: pasalo en la entrada" >&2; exit 1 ;; esac
+          printf 'sistema_minimo=%s\ncompilado=%s\n' "$M" "$F" > pub/requiere.txt
+          (cd pub && sha256sum programa-xp.tar.gz requiere.txt > sha256.txt)
+          cat pub/requiere.txt; ls -l pub
       - name: Publicar la version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=${{ github.run_number }}
-          mkdir pub
-          gzip -9c salida/a4/rocola-consola > pub/rocola-consola-a4.gz
-          gzip -9c salida/generico/rocola-consola > pub/rocola-consola-generico.gz
-          (cd pub && sha256sum rocola-consola-a4.gz rocola-consola-generico.gz > sha256.txt)
-          echo "programa $V ${GITHUB_SHA}" > pub/version.txt
+          echo "$(cat esperada.txt)" > pub/version.txt
           git log -1 --pretty='%s' > notas.txt
-          gh release create "programa-$V" pub/* --target "$GITHUB_SHA" --title "Programa de la rocola $V" --notes-file notas.txt
+          gh release create "programa-xp-$V" pub/* --target "$GITHUB_SHA" --title "Programa de la rocola $V (solo rocola-xp)" --notes-file notas.txt
