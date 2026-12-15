@@ -34,7 +34,7 @@ namespace Rocola
         internal double Desde, Salida = -1, Fin;  // el reloj del panel (GpuPanel.AhoraMs)
         internal int Cuadros;                     // (el video) cuadros pintados
         // el reloj de la guia: avanza solo mientras se ve (con la lista de «lo mas pedido» encima se para y, al volver, el paso empieza otra vez)
-        internal double U, Ultimo; internal bool Rebobinada; internal int Salidas;
+        internal double U, Ultimo; internal bool Rebobinada; internal int Salidas; internal int Creditos = -1, NuevoC = -1;   // los creditos por moneda con que estan horneados los dibujos
         internal volatile int Subida = -1;   // la version de los dibujos que ya esta arriba en la tarjeta (la guia solo sale cuando estan todos)
         // el horneo de fondo
         internal volatile bool Horneando; internal volatile SKBitmap[] Nuevo; internal float NuevoS; internal string NuevoFam; internal long NuevoMs; internal int Horneadas;
@@ -95,18 +95,21 @@ namespace Rocola
         };
         internal static readonly string[] Explica =
         {
-            "Cada moneda es un crédito: una canción.",
+            "Cada moneda es un crédito: una canción.",   // (con 1 crédito por moneda; con N, Texto1(N))
             "Aquí están todos los discos, por letra.",
             "Van de disco en disco, en la misma página.",
             "Arriba: página siguiente. Abajo: la página anterior.",
             "Rojo redondo apretado y una flecha amarilla.",
             "Las flechas rojas eligen la canción.",
             "Cuesta un crédito. El rojo redondo regresa.",
-            "Suena cuando le toca. Con varias monedas, elige todas.",
+            "Suena cuando le toca. Con varios créditos, elige todas.",
             "Rojo apretado y flecha roja de arriba.",
             "Muévete con flechas, escribe con verde; rojo borra.",
             "Rojo apretado y flecha de abajo: te guía la estrella.",
         };
+        // cuantos creditos da cada moneda (Form1.CreditsPerCoin: hoy 4): lo que dice el paso 1 y el numero que sube en su animacion. Se pone antes de hornear
+        internal static volatile int Creditos = 1;
+        internal static string Texto1(int n) { return n <= 1 ? "Cada moneda es un crédito: una canción." : "Cada moneda da " + n + " créditos: " + n + " canciones."; }
         internal static readonly double[] Dur = new double[Pasos], Ini = new double[Pasos + 1];
         internal static readonly double TotalMs;
         // donde empieza el paso en que va el reloj u
@@ -451,7 +454,7 @@ namespace Rocola
             else if (id == DOT_ON) { using (SKPaint p = Rel(C(255, 222, 120))) g.DrawCircle(7, 7, 6, p); }
             else if (id == DOT_OFF) { using (SKPaint p = Rel(C(255, 255, 255, 70))) g.DrawCircle(7, 7, 5, p); }
             else if (id == SLOT) PintaRanura(g, s, fam);
-            else if (id == DISP0 || id == DISP1 || id == DISP3) PintaCreditos(g, id == DISP1 ? "1" : id == DISP3 ? "3" : "0", s, fam);
+            else if (id == DISP0 || id == DISP1 || id == DISP3) PintaCreditos(g, id == DISP1 ? Creditos.ToString() : id == DISP3 ? "3" : "0", s, fam);
             else if (id == COIN) PintaMoneda(g);
             else if (id == MANO_PINZA) PintaPinza(g);
             else if (id == MANO_DEDO) PintaDedo(g);
@@ -522,7 +525,7 @@ namespace Rocola
             using (Rocola.Nativo.Letra ft = Fu(fam, 35, s), fs = Fu(fam, 22, s), fn = Fu(fam, 30, s))
             {
                 float tx = 68, ancho = TXW - tx - 4;
-                string[] tl = Parte(Titulos[paso], ft, ancho * s), el = Parte(Explica[paso], fs, ancho * s);
+                string[] tl = Parte(Titulos[paso], ft, ancho * s), el = Parte(paso == 0 ? Texto1(Creditos) : Explica[paso], fs, ancho * s);
                 float lt = 42, le = 29, alto = tl.Length * lt + 12 + el.Length * le, y0 = Math.Max(0, (TXH - alto) / 2);
                 // el numero del paso en un circulo dorado
                 using (SKPaint p = Rel(C(255, 214, 110, 40))) g.DrawCircle(27, y0 + 21, 25, p);
@@ -809,7 +812,7 @@ namespace Rocola
             if (t.Fin > 0 && t.Fin + RocolaOsGuia.RepiteMs > rocolaOsGuiaProxima) rocolaOsGuiaProxima = t.Fin + RocolaOsGuia.RepiteMs;
             if (ahora < rocolaOsGuiaProxima) return;
             if (searchOpen || configMode || ajustesAbiertos || AsistenteVisible || videoOn || !AvisoClaro()) return;
-            if (t.Bmp == null || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != RocolaOsFv3GuiaFamilia() || t.Subida != t.Ver) return;   // aun no estan los dibujos (horneados y subidos a la tarjeta): se espera
+            if (t.Bmp == null || t.Creditos != CreditsPerCoin || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != RocolaOsFv3GuiaFamilia() || t.Subida != t.Ver) return;   // aun no estan los dibujos (horneados y subidos a la tarjeta): se espera
             if (HayTopNoche())   // (la lista de «lo mas pedido» ocupa la pantalla 15 s de cada 45: la animacion no sale en sus ultimos 9 s de escaparate ni mientras sale; si la lista le cae encima, se para y sigue)
             {
                 double ciclo = VitrinaMs + TopMs, tt = (ahora - atrDesde) % ciclo;
@@ -844,15 +847,16 @@ namespace Rocola
         {
             float s = RocolaOsFv3GuiaEscala(); string fam = RocolaOsFv3GuiaFamilia();
             if (t.Horneando || t.Has || t.Nuevo != null) return;
-            if (t.Bmp != null && t.S == s && rocolaOsGuiaFamilia == fam) return;
-            t.Horneando = true;
+            int cr = CreditsPerCoin;
+            if (t.Bmp != null && t.S == s && t.Creditos == cr && rocolaOsGuiaFamilia == fam) return;
+            t.Horneando = true; RocolaOsGuia.Creditos = cr;
             RocolaOs.Hilo("guia-hornea", () =>
             {
                 try
                 {
                     System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
                     SKBitmap[] r = RocolaOsGuia.Hornea(s, fam);
-                    t.NuevoMs = sw.ElapsedMilliseconds; t.NuevoS = s; t.NuevoFam = fam; t.Nuevo = r;
+                    t.NuevoMs = sw.ElapsedMilliseconds; t.NuevoC = cr; t.NuevoS = s; t.NuevoFam = fam; t.Nuevo = r;
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsFv3.F6, "hornear la guia", ex); }
                 finally { t.Horneando = false; }
@@ -865,7 +869,7 @@ namespace Rocola
             if (nuevo == null || t.Has) return;
             t.Nuevo = null;
             SKBitmap[] viejo = t.Bmp;
-            t.Bmp = nuevo; t.S = t.NuevoS; t.Ver++; rocolaOsGuiaFamilia = t.NuevoFam; t.Horneadas++;
+            t.Bmp = nuevo; t.Creditos = t.NuevoC; t.S = t.NuevoS; t.Ver++; rocolaOsGuiaFamilia = t.NuevoFam; t.Horneadas++;
             if (viejo != null) foreach (SKBitmap b in viejo) if (b != null) b.Dispose();
             long bytes = 0; foreach (SKBitmap b in nuevo) if (b != null) bytes += b.ByteCount;
             RocolaOs.Apunta(RocolaOsFv3.F6, "los dibujos de la animacion horneados en " + t.NuevoMs + " ms, en un hilo de fondo (" + RocolaOsGuia.N + " dibujos, " + (bytes / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB, escala " + t.S.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ", " + (RocolaOsGuia.TotalMs / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s de animacion)");

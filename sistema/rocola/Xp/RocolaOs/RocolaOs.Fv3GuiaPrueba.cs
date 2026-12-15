@@ -32,7 +32,7 @@ namespace Rocola
             new Regla { Paso = 4, Debe = new[] { "letra", "Rojo redondo", "amarilla" }, NoDebe = new[] { "página", "roja " }, Por = "BackHeld + IsLeft/IsRight = ChangeLetter" },
             new Regla { Paso = 5, Debe = new[] { "Verde", "abre", "disco", "rojas", "canción" }, NoDebe = new[] { "amarilla" }, Por = "IsOK = EnterAlbum; dentro del disco arriba/abajo = de cancion en cancion (MoveSongInput)" },
             new Regla { Paso = 6, Debe = new[] { "Verde", "pide", "crédito", "rojo redondo", "regresa" }, NoDebe = new[] { "flecha" }, Por = "IsOK = EnqueueSelectedSong (cobra 1 credito); IsBack = BackToAlbums" },
-            new Regla { Paso = 7, Debe = new[] { "cola", "monedas", "elige todas" }, NoDebe = new string[0], Por = "AddItem forma la cola; varios creditos se eligen de una vez (F20)" },
+            new Regla { Paso = 7, Debe = new[] { "cola", "créditos", "elige todas" }, NoDebe = new string[0], Por = "AddItem forma la cola; varios creditos se eligen de una vez (F20)" },
             new Regla { Paso = 8, Debe = new[] { "buscador", "Rojo", "flecha roja de arriba" }, NoDebe = new[] { "abajo", "amarilla" }, Por = "IsUp + BackHeld = ToggleSearch" },
             new Regla { Paso = 9, Debe = new[] { "flechas", "verde", "rojo borra", "nombre" }, NoDebe = new[] { "amarillas" }, Por = "en el buscador las flechas mueven, IsOK escribe, IsBack = Backspace" },
             new Regla { Paso = 10, Debe = new[] { "ayuda", "Rojo", "flecha de abajo", "estrella" }, NoDebe = new[] { "arriba", "amarilla" }, Por = "IsDown + BackHeld = AbreAsistente (ROJO + ABAJO)" },
@@ -68,6 +68,25 @@ namespace Rocola
             Si(RocolaOsGuia.TotalMs > 60000 && RocolaOsGuia.TotalMs < 80000, "la guia entera dura " + (RocolaOsGuia.TotalMs / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s");
             Si(RocolaOsGuia.PasoDe(0) == 0 && RocolaOsGuia.PasoDe(RocolaOsGuia.TotalMs - 1) == RocolaOsGuia.Pasos - 1 && RocolaOsGuia.PasoDe(RocolaOsGuia.Ini[4] + 10) == 4, "PasoDe da el paso en que va el reloj");
             Si(Math.Abs(RocolaOsGuia.InicioDelPaso(RocolaOsGuia.Ini[6] + 3000) - RocolaOsGuia.Ini[6]) < 1e-6, "al taparla «lo mas pedido» el reloj vuelve al principio del paso en que iba");
+
+            // el paso 1 dice lo que da cada moneda de verdad (Form1.CreditsPerCoin: hoy 4): con 1 «un credito», con 4 «4 creditos: 4 canciones»; y el numero de la animacion es el mismo
+            foreach (int c in new[] { 1, 4 })
+            {
+                string t1 = RocolaOsGuia.Titulos[0] + " " + RocolaOsGuia.Texto1(c);
+                bool dice = c == 1 ? RocolaOsGuia.Texto1(c).Contains("un crédito") && !RocolaOsGuia.Texto1(c).Contains("1 ") : RocolaOsGuia.Texto1(c).Contains(c + " créditos") && RocolaOsGuia.Texto1(c).Contains(c + " canciones");
+                int pal = t1.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+                Si(dice && pal == (RocolaOsGuia.Titulos[0] + " " + RocolaOsGuia.Explica[0]).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length, c + " credito(s) por moneda: el paso 1 dice «" + RocolaOsGuia.Texto1(c) + "» (mismas palabras: mismo tiempo)");
+                RocolaOsGuia.Creditos = c;
+                SKBitmap[] bc = RocolaOsGuia.Hornea(1f, Rocola.Nativo.Letras.Resuelve("Trebuchet MS"));
+                SKBitmap[] b1 = null;
+                RocolaOsGuia.Creditos = 1; b1 = RocolaOsGuia.Hornea(1f, Rocola.Nativo.Letras.Resuelve("Trebuchet MS"));
+                bool igual = true; int w = bc[RocolaOsGuia.DISP1].Width, h = bc[RocolaOsGuia.DISP1].Height;
+                unsafe { uint* q = (uint*)bc[RocolaOsGuia.DISP1].GetPixels().ToPointer(); uint* r = (uint*)b1[RocolaOsGuia.DISP1].GetPixels().ToPointer(); for (int i = 0; i < w * h; i++) if (q[i] != r[i]) { igual = false; break; } }
+                Si(igual == (c == 1), c + " credito(s) por moneda: el numero que sube en la animacion " + (c == 1 ? "es 1" : "es " + c + " (distinto del de 1)"));
+                foreach (SKBitmap b in bc) if (b != null) b.Dispose();
+                foreach (SKBitmap b in b1) if (b != null) b.Dispose();
+            }
+            RocolaOsGuia.Creditos = 1;
 
             // ------------------------------------------------ lo que hace el dibujo (la mano aprieta lo que dice el texto)
             // paso 3 (flechas amarillas): con la derecha apretada el marco se mueve de columna y la pagina NO cambia (nunca sale la pagina 2); sin flechas rojas apretadas
