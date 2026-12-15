@@ -44,8 +44,9 @@ namespace Rocola
         private int rocolaOsAsPasoApuntado;
 
         // g70-g75: CUANTAS OPCIONES tiene la pregunta. De XP, AsistenteOpciones (3); con Spotify, 4 en la primera y 3 en la de Spotify.
-        internal static int RocolaOsAsistenteOpciones { get { return RocolaOsAsistenteCuatro ? 4 : AsistenteOpciones; } }
-        internal static bool RocolaOsAsistenteCuatro { get { return rocolaOsAsSpotify && rocolaOsAsMenu == 0; } }
+        // (la 55, FV3, F18) con «¿Necesitas ayuda?» la pregunta lleva una sola opcion (VERDE = si; ROJO = no): las flechas no mueven nada
+        internal static int RocolaOsAsistenteOpciones { get { return rocolaOsF18 ? 1 : RocolaOsAsistenteCuatro ? 4 : AsistenteOpciones; } }
+        internal static bool RocolaOsAsistenteCuatro { get { return !rocolaOsF18 && rocolaOsAsSpotify && rocolaOsAsMenu == 0; } }
 
         // g76: DONDE VA CADA OPCION con cuatro: las mismas medidas de XP (el mismo margen, el mismo ancho) un poco mas juntas, para que la
         // cuarta quepa encima de la leyenda de abajo (XP: desde el 50 % del alto, cada 13,5 %, de 11,5 % de alto; aqui desde el 47 %, cada
@@ -78,6 +79,7 @@ namespace Rocola
                 rocolaOsAsMenu = 0;
                 if (rocolaOsAsSpotify && !antes) RocolaOs.Apunta("asistente", "la ayuda con lo de Spotify (cuatro opciones)");
             }
+            if (rocolaOsF18) return 60;   // (la 55, FV3, F18) la pregunta «¿Necesitas ayuda?»: otra pagina del globo
             if (!rocolaOsAsSpotify) return 0;
             return 40 + rocolaOsAsMenu;
         }
@@ -86,6 +88,7 @@ namespace Rocola
         // primeras opciones), false: la mision de XP. «Canciones de Spotify» pasa a la pregunta de Spotify; en ella, cada opcion es su guia.
         private bool RocolaOsAsistenteElige()
         {
+            if (RocolaOsFv3AyudaSi()) return true;   // (la 55, FV3, F18) VERDE en «¿Necesitas ayuda?»: SI, el buscador y la estrella juntos
             if (!rocolaOsAsSpotify) return false;
             if (rocolaOsAsMenu == 0)
             {
@@ -104,6 +107,7 @@ namespace Rocola
         // «Canciones de Spotify» elegida. true = ya lo atendio; en la de XP (y sin Spotify), false: se cierra, como XP.
         private bool RocolaOsAsistenteAtras()
         {
+            if (RocolaOsFv3AyudaNo()) return false;   // (la 55, FV3, F18) ROJO en «¿Necesitas ayuda?»: NO (la estrella se guarda)
             if (!rocolaOsAsSpotify || rocolaOsAsMenu != 1 || asistenteMision != 0) return false;
             rocolaOsAsMenu = 0; asistenteSeleccion = AsistenteOpciones;
             asistenteActividadTick = Environment.TickCount;
