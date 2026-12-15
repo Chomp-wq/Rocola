@@ -1,0 +1,13 @@
+# lo que arman y dejan las pruebas (discos de 1 a 16 GB, salidas de QEMU): no va al repositorio
+*.img
+*.img.uuid
+*.img.md5
+*.cpio.gz
+serie-*.txt
+*.n.txt
+*.c.txt
+irf/
+sis/
+dsem/
+mnt/
+mnt-*/
