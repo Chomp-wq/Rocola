@@ -422,6 +422,7 @@ namespace Rocola
         // ---- capturas (pruebas) ----
         private void Capturas(List<CapaPantalla> lista)
         {
+            { string pp = RocolaOsGuia.PidePng; if (pp != null) { RocolaOsGuia.PidePng = null; GuardaPng(pp); } }   // (la 55, VIS2) el video de la animacion de F6: un PNG por cuadro de la guia (ROCOLA_GUIA_PELI)
             if (capturas.Count == 0) return;
             double t = PantallaRocola.AhoraMs;
             if (t < capturas[0].Key) return;

@@ -242,12 +242,11 @@ namespace Rocola
             int x0 = miniCube != null ? miniCube.Left : 18, x1 = pastCola.Left - 14;
             int libre = x1 - x0;
             if (libre < 280) return;                                   // no cabe (una pantalla muy estrecha): sin letrero
-            Size ideal = TamanoAviso(2000, titulo, detalle, rocolaOsFvTodasTit, rocolaOsFvTodasDet);
-            int ancho = Math.Max(320, Math.Min(libre, Math.Max(ideal.Width, (int)(AvisoAire * 2) + 16 + 44 + 14 + AnchoTexto(detalle, rocolaOsFvTodasDet) + 22)));
-            Size tam = new Size(ancho, ideal.Height);
-            // si el renglon de abajo no cabe en lo que hay (1024x768), una letra algo menor (11,5 -> 10,5 -> 10 puntos) antes que cortarlo con puntos suspensivos
+            // (VIS2, 15-12-2026: «procura una buena distribucion») el letrero con su propio aire: 15 px arriba y abajo, 22 a la izquierda, 18 entre el numero y el texto,
+            // 6 entre los dos renglones y 26 a la derecha; sube lo que haga falta para no quedar pegado a la barra de la cancion
+            const int padX = 22, padY = 15, dIcono = 50, entreIc = 18, entreRen = 6, padDer = 26;
             Rocola.Nativo.Letra fDet = rocolaOsFvTodasDet, fDetMenor = null;
-            int textoLibre = ancho - (int)(AvisoAire * 2) - 16 - 44 - 14 - 22;
+            int textoLibre = libre - padX - dIcono - entreIc - padDer;
             foreach (float pt in new[] { 10.5f, 10f })
             {
                 if (AnchoTexto(detalle, fDet) <= textoLibre) break;
@@ -261,43 +260,44 @@ namespace Rocola
                 fDet = rocolaOsFvTodasDet;
                 if (AnchoTexto(detalle, fDet) > textoLibre) fDet = fDetMenor = Rocola.Nativo.Letra.EnPuntos(fam, 10.5f, true);
             }
+            AjusteLetra aj = AjusteLetra.SuaveAjustada;
+            SizeF mT = TextoGdiPlus.Mide(titulo, rocolaOsFvTodasTit, aj, SizeF.Empty, null), mD = TextoGdiPlus.Mide(detalle, fDet, aj, SizeF.Empty, null);
+            int anchoTxt = (int)Math.Ceiling(Math.Max(mT.Width, mD.Width)) + 4;
+            int ancho = Math.Min(libre, Math.Max(320, padX + dIcono + entreIc + anchoTxt + padDer));
+            int alto = Math.Max(dIcono + 2 * padY - 4, (int)Math.Ceiling(mT.Height) + entreRen + (int)Math.Ceiling(mD.Height) + 2 * padY);
+            Size tam = new Size(ancho, alto);
             SKBitmap bmp = Mapas.Nuevo(tam.Width, tam.Height);
-            using (SKBitmap enc = Mapas.Nuevo(tam.Width, tam.Height))
             {
-                PintaAviso(enc, TipoAviso.Novedad, titulo, detalle, rocolaOsFvTodasTit, fDet);
-                // debajo, el mismo fondo SIN transparencia: la tarjeta tapa del todo lo que dice la franja de XP («Nada reproduciendose»)
-                using (SKCanvas g = new SKCanvas(bmp))
-                using (SKPath p = RutaRedonda(new RectangleF(AvisoAire, AvisoAire, tam.Width - 2 * AvisoAire - .5f, tam.Height - 2 * AvisoAire - .5f), RadioAviso(tam.Height)))
-                using (SKPaint opaco = new SKPaint { Color = Color.FromArgb(255, 12, 24, 52).Sk() })
-                {
-                    Pixel.Rellena(g, p, opaco, true);
-                    g.DrawBitmap(enc, 0, 0);
-                }
-            }
-            // en el circulo del icono, el numero de creditos (en vez de la nota musical)
-            {
-                RectangleF caja = new RectangleF(AvisoAire, AvisoAire, tam.Width - 2 * AvisoAire - .5f, tam.Height - 2 * AvisoAire - .5f);
-                float lado = Math.Min(44f, caja.Height - 22f);
-                RectangleF ri = new RectangleF(caja.X + 16f, caja.Y + (caja.Height - lado) * .5f - 1f, lado, lado);
+                RectangleF caja = new RectangleF(1f, 1f, tam.Width - 2.5f, tam.Height - 2.5f);
                 Color col = ColorAviso(TipoAviso.Novedad);
                 using (SKCanvas g = new SKCanvas(bmp))
-                using (Rocola.Nativo.Letra fn = Rocola.Nativo.Letra.EnPixeles(fam, Math.Max(14f, lado * .6f), true))
-                using (SKPaint fondo = new SKPaint { Color = FondoAviso(TipoAviso.Novedad).Sk() })
-                using (SKPaint pluma = new SKPaint { Color = col.Sk(), StrokeWidth = 2f })
-                using (SKPaint tinta = new SKPaint { Color = Color.White.Sk() })
+                using (SKPath p = RutaRedonda(caja, RadioAviso(tam.Height)))
+                using (SKPaint opaco = new SKPaint { Color = Color.FromArgb(255, 12, 24, 52).Sk() })   // (el fondo SIN transparencia: la tarjeta tapa del todo lo que dice la franja de XP: «Nada reproduciendose»)
+                using (SKPaint borde = new SKPaint { Color = Color.FromArgb(235, col).Sk(), StrokeWidth = 2f })
+                using (Rocola.Nativo.Letra fn = Rocola.Nativo.Letra.EnPixeles(fam, Math.Max(14f, dIcono * .56f), true))
+                using (SKPaint fondoIc = new SKPaint { Color = FondoAviso(TipoAviso.Novedad).Sk() })
+                using (SKPaint plumaIc = new SKPaint { Color = col.Sk(), StrokeWidth = 2f })
+                using (SKPaint blanco = new SKPaint { Color = Color.White.Sk() })
+                using (SKPaint lila = new SKPaint { Color = Color.FromArgb(225, 205, 220, 255).Sk() })
                 {
+                    Pixel.Rellena(g, p, opaco, true); Pixel.Traza(g, p, borde, true);
+                    // en el circulo del icono, el numero de creditos (en vez de la nota musical)
+                    RectangleF ri = new RectangleF(padX, (tam.Height - dIcono) * .5f, dIcono, dIcono);
                     RectangleF disco = ri; disco.Inflate(.5f, .5f);
-                    Pixel.RellenaOvalo(g, disco, fondo, true);
-                    Pixel.TrazaOvalo(g, ri, pluma, true);
+                    Pixel.RellenaOvalo(g, disco, fondoIc, true); Pixel.TrazaOvalo(g, ri, plumaIc, true);
                     FormatoTexto fc = new FormatoTexto(); fc.Horizontal = Alinea.Centro; fc.Vertical = Alinea.Centro; fc.Banderas = BanderasTexto.SinPartir;
-                    TextoGdiPlus.Escribe(g, credits.ToString(), fn, AjusteLetra.SuaveAjustada, tinta, ri, fc);
+                    TextoGdiPlus.Escribe(g, credits.ToString(), fn, aj, blanco, ri, fc);
+                    FormatoTexto ft = new FormatoTexto(); ft.Horizontal = Alinea.Cerca; ft.Vertical = Alinea.Cerca; ft.Banderas = BanderasTexto.SinPartir; ft.Corte = CorteTexto.Nada;
+                    float tx = padX + dIcono + entreIc, ty = (tam.Height - (mT.Height + entreRen + mD.Height)) * .5f;
+                    TextoGdiPlus.Escribe(g, titulo, rocolaOsFvTodasTit, aj, blanco, new RectangleF(tx, ty, tam.Width - tx - 6, mT.Height + 2), ft);
+                    TextoGdiPlus.Escribe(g, detalle, fDet, aj, lila, new RectangleF(tx, ty + mT.Height + entreRen, tam.Width - tx - 6, mD.Height + 2), ft);
                 }
             }
             if (fDetMenor != null) fDetMenor.Dispose();
             if (t.Bmp != null) t.Bmp.Dispose();
             t.Bmp = bmp; t.Ver++;
             int yMed = (lblNowTop.Top + lblNow.Top + lblNow.Height) / 2;
-            t.X = x0; t.Y = Math.Max(0, yMed - tam.Height / 2);
+            t.X = x0; t.Y = Math.Max(0, Math.Min(yMed - tam.Height / 2, (progress != null ? progress.Top : int.MaxValue / 2) - 14 - tam.Height));   // (sube lo que haga falta para no quedar pegado a la barra)
             t.Desde = GpuPanel.AhoraMs(); t.Salida = -1; t.Tick = Environment.TickCount; t.Entrada = lastInput; t.Has = true;
             RocolaOsAvisoGrande.Pone("elige_todas", true);
         }
@@ -324,13 +324,18 @@ namespace Rocola
             if (nowPlaying == null || queue.Count == 0 || !gpuEnabled || gpuPanel == null || videoOn || attractOn) { t.Has = false; return; }
             Rectangle box = CajaSiguienteCompacto();
             if (box.IsEmpty) { t.Has = false; return; }
+            // (VIS2, 15-12-2026: «cuida los espacios, nada debe estar muy junto») la tarjeta de la fila sube hasta 14 px sobre la de «A CONTINUACION» (sin pisar la pared: se queda a 2 px de
+            // la rejilla) para darle aire a las tres; tapa la de XP por completo
+            int sube = Math.Max(0, Math.Min(14, box.Y - (albumView != null ? albumView.Bounds.Bottom : box.Y - 14) - 2));
+            box = new Rectangle(box.X, box.Y - sube, box.Width, box.Height + sube);
+            const int padV = 7, entre = 3;
             int filas = Math.Min(3, queue.Count);
-            int rh = (box.Height - 8) / Math.Max(1, filas);
-            while (filas > 0 && rh < 17) { filas--; if (filas > 0) rh = (box.Height - 8) / filas; }
+            int rh = (box.Height - 2 * padV) / Math.Max(1, filas);
+            while (filas > 0 && rh < 19) { filas--; if (filas > 0) rh = (box.Height - 2 * padV) / filas; }
             if (filas == 0) { t.Has = false; return; }
             // lo que se ve, en un numero (sin armar textos en cada latido): si no cambia, no se hornea otra vez
             long h = 17;
-            h = h * 31 + box.X; h = h * 31 + box.Y; h = h * 31 + box.Width; h = h * 31 + box.Height; h = h * 31 + filas;
+            h = h * 31 + box.X; h = h * 31 + box.Y; h = h * 31 + box.Width; h = h * 31 + box.Height; h = h * 31 + filas; h = h * 31 + sube;
             SKBitmap[] cov = rocolaOsFvCov;
             cov[0] = cov[1] = cov[2] = null;
             for (int i = 0; i < filas; i++)
@@ -354,7 +359,7 @@ namespace Rocola
                     using (SKPaint fondo = new SKPaint { Color = Color.FromArgb(255, 11, 19, 38).Sk() }) Pixel.Rellena(g, p, fondo, true);
                     using (SKPaint borde = new SKPaint { Color = Color.FromArgb(150, 110, 160, 230).Sk(), StrokeWidth = 1f }) Pixel.Traza(g, p, borde, true);
                 }
-                float pxT = Math.Max(10f, Math.Min(16f, rh * .62f)), pxM = Math.Max(9f, Math.Min(13f, rh * .5f));
+                float pxT = Math.Max(10f, Math.Min(16f, rh * .6f)), pxM = Math.Max(9f, Math.Min(13f, rh * .5f));
                 using (Rocola.Nativo.Letra fT = Rocola.Nativo.Letra.EnPixeles(Letras.SinRemates, pxT, true))
                 using (Rocola.Nativo.Letra fM = Rocola.Nativo.Letra.EnPixeles(Letras.SinRemates, pxM, true))
                 using (SKPaint blanco = new SKPaint { Color = Color.FromArgb(240, 245, 255).Sk() })
@@ -365,12 +370,12 @@ namespace Rocola
                     fc.Horizontal = Alinea.Cerca; fc.Vertical = Alinea.Centro;
                     FormatoTexto fd = new FormatoTexto(FormatoTexto.TipograficoCompartido); fd.Banderas |= BanderasTexto.SinPartir; fd.Corte = CorteTexto.Nada;
                     fd.Horizontal = Alinea.Lejos; fd.Vertical = Alinea.Centro;
-                    float y0 = 4f + (box.Height - 8f - filas * rh) * .5f;
+                    float y0 = padV + (box.Height - 2f * padV - filas * rh) * .5f;
                     for (int i = 0; i < filas; i++)
                     {
                         PlayItem q = queue[i]; if (q == null) continue;
-                        float y = y0 + i * rh, lado = rh - 3f, x = 8f;
-                        SKRect rc = SKRect.Create(x, y + 1.5f, lado, lado);
+                        float y = y0 + i * rh, lado = rh - entre - 1f, x = 12f;
+                        SKRect rc = SKRect.Create(x, y + (rh - lado) * .5f, lado, lado);
                         SKBitmap c = cov[i];
                         if (c != null)
                         {
@@ -388,9 +393,9 @@ namespace Rocola
                         string tiempo = mn < 0 ? "" : (mn == 0 ? "ya casi" : ("en ~" + mn + " min"));
                         if (box.Width < 300) tiempo = "";   // (en una franja estrecha, el titulo primero)
                         float anchoT = tiempo.Length == 0 ? 0f : TextoGdiPlus.Mide(tiempo, fM, aj, SizeF.Empty, null).Width + 4f;
-                        float xt = rc.Right + 7f, wt = Math.Max(20f, box.Width - xt - anchoT - 12f);
+                        float xt = rc.Right + 10f, wt = Math.Max(20f, box.Width - xt - anchoT - (anchoT > 0 ? 22f : 14f));
                         TextoGdiPlus.Escribe(g, RecortaLejos(aj, tit ?? "", fT, wt - 1f), fT, aj, blanco, new RectangleF(xt, y, wt, rh), fc);
-                        if (tiempo.Length > 0) TextoGdiPlus.Escribe(g, tiempo, fM, aj, azul, new RectangleF(box.Width - anchoT - 10f, y, anchoT, rh), fd);
+                        if (tiempo.Length > 0) TextoGdiPlus.Escribe(g, tiempo, fM, aj, azul, new RectangleF(box.Width - anchoT - 14f, y, anchoT, rh), fd);
                     }
                 }
             }
