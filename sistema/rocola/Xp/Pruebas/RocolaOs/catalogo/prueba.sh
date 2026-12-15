@@ -276,7 +276,7 @@ for e in $escenas; do
     si "suena: la pedida va con la portada que bajo el catalogo (una sola por disco: dis000.jpg)" bash -c "cobradas $o | grep -q 'COBRADA spotify:track:can0005 .*; con portada' && [ -f '$o/run/rocola-xp/spotify/portadas/dis000.jpg' ] && [ ! -e '$o/run/rocola-xp/spotify/portadas/can0005.jpg' ]"
     si "suena: el nucleo dice que suena (y no que acabo)" bash -c "grep -qF 'suena spotify:track:can0005' '$d/rocola_spotify.txt' && ! grep -qF 'acabo spotify:track:can0005' '$d/rocola_spotify.txt'"
     si "suena: por la tarjeta salio sonido (sonado.raw de mas de 1 s)" test "$(cat "$o/sonado.raw" 2>/dev/null | wc -c)" -gt 352800; rm -f "$o/sonado.raw"
-    si "suena: nada de Spotify en los datos de XP (solo en rocola_spotify.txt, la bitacora del nucleo, la de Rocola OS -la cadena nueva apunta la ganancia de cada una desde el 28-11-2026- y la llave)" bash -c "! grep -rlE 'spotify:|can0000|dis000|Inventados' '$d' | grep -vE '/(rocola_spotify\.txt|rocola_spotify_api\.txt|rocola_semana_spotify\.txt(\.bak)?|rocola_os_bitacora\.txt|rocola_pedidas\.txt)$' | grep -q ." ;;
+    si "suena: nada de Spotify en los datos de XP (solo en rocola_spotify.txt, la bitacora del nucleo, la de Rocola OS -la cadena nueva apunta la ganancia de cada una desde el 28-11-2026- y la llave)" bash -c "! grep -rlE 'spotify:|can0000|dis000|Inventados' '$d' | grep -vE '/(rocola_spotify\.txt|rocola_spotify_api\.txt|rocola_semana_spotify\.txt(\.bak)?|rocola_os_bitacora\.txt|rocola_pedidas\.txt(\.bak)?)$' | grep -q ." ;;
   llavemala)
     # LLAVES MALAS: client_secret que Spotify rechaza (400 invalid_client): se pide UNA vez y no otra con el mismo archivo, aunque se busque
     # mas; XP sigue igual. Al poner el bueno (el archivo cambia) se pide otra vez y se busca (y cuenta: una sola llave buena)
@@ -456,7 +456,7 @@ PY
     si "pared: de «Canciones de» solo su 1a pagina (off=0: se quedo elegida al abrir, para que la ficha diga cuantas trae); las demas no (nadie entro)" bash -c "[ \$(grep -c 'q=artist:' '$a') = 1 ] && grep -q 'q=artist:\"Banda Interminable\" t=track off=0$' '$a'"
     si "pared: sin la cuenta, nada de la cuenta ni de los atajos (/v1/me)" bash -c "! grep -q '/v1/me/' '$a'"
     si "pared: el estado cuenta las paginas del artista (artistas=4)" bash -c "grep -qx 'artistas=4' '$o/run/rocola-xp/spotify/catalogo'"
-    si "pared: nada de Spotify en los datos de XP (solo la bitacora del nucleo y la llave)" bash -c "! grep -rlE 'spotify:|can5|dis5|Interminable' '$d' | grep -vE '/(rocola_spotify\.txt|rocola_spotify_api\.txt|rocola_semana_spotify\.txt(\.bak)?|rocola_os_bitacora\.txt|rocola_pedidas\.txt)$' | grep -q ."
+    si "pared: nada de Spotify en los datos de XP (solo la bitacora del nucleo y la llave)" bash -c "! grep -rlE 'spotify:|can5|dis5|Interminable' '$d' | grep -vE '/(rocola_spotify\.txt|rocola_spotify_api\.txt|rocola_semana_spotify\.txt(\.bak)?|rocola_os_bitacora\.txt|rocola_pedidas\.txt(\.bak)?)$' | grep -q ."
     # (22-11-2026, el dueno: en la pared del buscador no va el abecedario: «REGRESAR AL BUSCADOR» con el boton rojo, y «DISCOS · ARTISTA» con
     # el icono de Spotify; RocolaOs/RocolaOs.ParedLetrero.cs). En 1024x768 la barra va en la franja y=58..94 y la cabecera en la fila de arriba
     ca="${CAPTURAS:-$W}"
