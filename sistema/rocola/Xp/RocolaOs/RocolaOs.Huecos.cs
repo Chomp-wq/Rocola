@@ -30,7 +30,7 @@ using NAudio.Wave;
 
 namespace Rocola
 {
-    internal static class RocolaOsHuecos
+    internal static partial class RocolaOsHuecos
     {
         internal const string Mide = "huecos_mide", Rellena = "relleno_huecos";
         internal const string Archivo = "rocola_huecos.txt";
@@ -40,7 +40,7 @@ namespace Rocola
         internal const int TramoBytes = 384 * 1024, Tramos = 3;
         internal const int PausaMs = 50;                // entre archivo y archivo (y lo que tarde cada uno)
 
-        private sealed class Entrada { internal long Tam, Fecha; internal int Alg; internal long Cuadros, Candidatas, Huecos; internal int DecimasDb = -990; }
+        internal sealed class Entrada { internal long Tam, Fecha; internal int Alg; internal long Cuadros, Candidatas, Huecos; internal int DecimasDb = -990; }
         private static readonly Dictionary<string, Entrada> porRuta = new Dictionary<string, Entrada>(StringComparer.Ordinal);   // (solo su hilo)
         private static Dictionary<string, float> conHuecos = new Dictionary<string, float>(StringComparer.Ordinal);            // publicado entero
         private static List<string> pendiente;
@@ -125,29 +125,18 @@ namespace Rocola
         private static void Lee()
         {
             int lineas = 0;
+            // (la 55, B28: RocolaOs.HuecosRapida.cs) con la copia rapida, lo que ella cubre sale de ahi y del texto solo lo de despues
+            long t0 = Environment.TickCount64, libre, desde = 0; int nuevos = 0; bool entero = false, delBak = false, leida = false, compactada = false;
+            string rapida = RocolaOsTablaRapida.Huecos.Ruta(out libre);
             try
             {
                 if (!File.Exists(Ruta)) return;
-                // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs
-                RocolaOsTexto.LeeRenglones(Ruta, delegate (ReadOnlySpan<char> l)
-                {
-                    lineas++;
-                    Span<int> ini = stackalloc int[16], fin = stackalloc int[16];
-                    int nc = RocolaOsTexto.Campos(l, '\t', ini, fin);
-                    if (nc < 8) return;
-                    Entrada x = new Entrada();
-                    long.TryParse(l.Slice(ini[1], fin[1] - ini[1]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Tam);
-                    long.TryParse(l.Slice(ini[2], fin[2] - ini[2]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Fecha);
-                    int.TryParse(l.Slice(ini[3], fin[3] - ini[3]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Alg);
-                    long.TryParse(l.Slice(ini[4], fin[4] - ini[4]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Cuadros);
-                    long.TryParse(l.Slice(ini[5], fin[5] - ini[5]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Candidatas);
-                    long.TryParse(l.Slice(ini[6], fin[6] - ini[6]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.Huecos);
-                    int.TryParse(l.Slice(ini[7], fin[7] - ini[7]), NumberStyles.Integer, CultureInfo.InvariantCulture, out x.DecimasDb);
-                    porRuta[RocolaOsRutas.De(l.Slice(ini[0], fin[0] - ini[0]))] = x;   // (la 55, PM) la misma cadena que la ruta de la biblioteca
-                });
+                CargaTabla(Ruta, rapida, porRuta, out lineas, out desde, out nuevos, out entero, out delBak);
+                leida = true;
                 // (como rocola_letras_mp3.txt) solo se anaden renglones: si sobra mas de un tercio (y al menos 200), se reescribe con el ultimo de cada uno
                 if (lineas - porRuta.Count >= 200 && lineas > porRuta.Count * 3 / 2)
                 {
+                    compactada = true;
                     StringBuilder sb = new StringBuilder();
                     foreach (KeyValuePair<string, Entrada> kv in porRuta) Renglon(sb, kv.Key, kv.Value);
                     string t = Ruta + ".nuevo";
@@ -157,6 +146,7 @@ namespace Rocola
                 }
             }
             catch (Exception ex) { RocolaOs.Falla(Mide, "leer " + Archivo, ex); }
+            if (leida && rapida != null) DespuesDeCargar(rapida, libre, lineas, desde, nuevos, entero, delBak, compactada, Environment.TickCount64 - t0);
         }
         private static void Renglon(StringBuilder sb, string ruta, Entrada x)
         {
