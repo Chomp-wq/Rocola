@@ -24,7 +24,7 @@ datos() {   # NOMBRE [CLAVES de rocola_os.txt, una por argumento]
   local n="$1"; shift; local d="$W/datos-$n"
   python3 "$XP/Pruebas/RocolaOs/buscador2/biblioteca.py" "$DATOS0" "$d" > /dev/null || return 1
   printf 'subir=65\r\nbajar=66\r\n' > "$d/rocola_teclas_volumen.txt"
-  { printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\n';   # (la 55: lo que el dueno encendio de fabrica, en 0: cada escena enciende lo suyo)
+  { printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\nguia_atraccion=0\nfondo_capa_fabrica=1\npantalla_1024=0\n';   # (la 55: lo que el dueno encendio de fabrica, en 0: cada escena enciende lo suyo)
     for c in "$@"; do echo "$c"; done; } > "$d/rocola_os.txt"
   python3 - "$d/musica" "${SIN:-}" <<'PY'
 import os, sys, zlib

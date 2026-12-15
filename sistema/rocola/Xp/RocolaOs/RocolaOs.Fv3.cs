@@ -1,8 +1,9 @@
 // (la 55, encargo FV3, 14-12-2026) PARA QUIEN NO SABE USAR LA ROCOLA NI EL BUSCADOR: F6, F18 y F14 (AGENTS.md: las decisiones del 9-12-2026; la pantalla tactil, F10 y F19, NO se hace).
-// ESTO CAMBIA LO QUE SE VE: cada una es una funcion con su clave en rocola_os.txt, APAGADA DE FABRICA (vale al reabrir la rocola; su mando va en Ctrl+F3 -> Pantalla ->
-// «Para quien no sabe usarla»); con todas apagadas la rocola sale igual que la base. Nada cambia en como se cobra ni en la cola; nada suena sin creditos.
-//   F6  guia_atraccion   EN LA ATRACCION, de vez en cuando (unos 12 s despues de entrar y luego cada ~70 s, nunca encima de la lista de «lo mas pedido»), una tarjeta con una
-//                        animacion de 5 pasos (REHECHA el 15-12-2026 como video, RocolaOs.Fv3Guia.cs): la mano echa la moneda, aprieta las flechas, el VERDE, la cola y ROJO+ARRIBA. SIN abrir la estrella.
+// ESTO CAMBIA LO QUE SE VE: cada una es una funcion con su clave en rocola_os.txt, con su clave (vale al reabrir la rocola; su mando va en Ctrl+F3 -> Pantalla ->
+// «Para quien no sabe usarla»); F6 va ENCENDIDA de fabrica desde F6B (decision del dueno, 15-12-2026); con todas apagadas la rocola sale igual que la base. Nada cambia en como se cobra ni en la cola; nada suena sin creditos.
+//   F6  guia_atraccion   EN LA ATRACCION, de vez en cuando (unos 12 s despues de entrar y luego 70 s despues de que acaba la anterior, nunca encima de la lista de «lo mas pedido»), una tarjeta con una
+//                        animacion de 11 pasos y 74 s (REHECHA el 15-12-2026, F6B, RocolaOs.Fv3Guia.cs): moneda, la pared por letra, flechas amarillas (de disco en disco), flechas rojas (de pagina),
+//                        rojo redondo + amarilla (de letra), verde (abre el disco y pide la cancion), la cola, buscar (rojo + arriba), escribir y la ayuda (rojo + abajo). SIN abrir la estrella.
 //   F18 necesitas_ayuda  si alguien echo moneda y en 20 s no ha elegido nada (ni abrio un disco ni el buscador, y sin botones desde hace 6 s) LA ESTRELLA (sin cara) aparece y
 //                        en su globo, en letras grandes, «¿Necesitas ayuda?» con los dos botones dibujados: VERDE = SI y ROJO = NO. Con SI se abren EL BUSCADOR JUNTO CON EL
 //                        ASISTENTE (su guia de «Escribe el nombre»: excepcion expresa del dueno a la regla de que con el buscador abierto la estrella no se abre). Con NO (o sin
@@ -44,10 +45,10 @@ namespace Rocola
         {
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = F6, DeFabrica = false,
-                Que = "en la atraccion, de vez en cuando, una animacion de 5 pasos (moneda, flechas, verde, la cola y el buscador) sin abrir la estrella (F6, 9 y 15-12-2026)",
+                Nombre = F6, DeFabrica = true,
+                Que = "en la atraccion, de vez en cuando, una animacion de 11 pasos (moneda, pared, flechas amarillas y rojas, letra, verde, cola, buscador y ayuda) sin abrir la estrella (F6, 9 y 15-12-2026; encendida de fabrica desde F6B)",
                 Latido = f => f.RocolaOsFv3GuiaLatido(),
-                AlCerrar = (f, r) => { if (Guia.Ver > 0) RocolaOs.Apunta(F6, "la guia salio " + Guia.Ver + " veces en la sesion"); },
+                AlCerrar = (f, r) => { if (Guia.Salidas > 0) RocolaOs.Apunta(F6, "la guia salio " + Guia.Salidas + " veces en la sesion (los dibujos se hornearon " + Guia.Horneadas + ")"); },
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
@@ -225,7 +226,7 @@ namespace Rocola
             return new[]
             {
                 UnicaTarjeta.Nueva("PARA QUIEN NO SABE USARLA", unicaCVerde2, 0,
-                    UnicaB.Funcion("Guía en la atracción", "Cada tanto, una animación: moneda, flechas, VERDE, la cola y el buscador.", RocolaOsFv3.F6, nuevo: true),
+                    UnicaB.Funcion("Guía en la atracción", "Cada tanto, una animación de 11 pasos: moneda, flechas, verde, cola, buscador y ayuda.", RocolaOsFv3.F6, nuevo: true),
                     UnicaB.Funcion("«¿Necesitas ayuda?»", "La estrella lo pregunta si echan moneda y no eligen. VERDE sí, ROJO no.", RocolaOsFv3.F18, nuevo: true),
                     UnicaB.Funcion("Teclado fácil en el buscador", "Letras en orden ABC, más grandes, y sugerencias grandes.", RocolaOsFv3.F14, nuevo: true)),
             };

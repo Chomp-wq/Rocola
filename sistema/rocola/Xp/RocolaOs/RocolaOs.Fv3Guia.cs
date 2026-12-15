@@ -1,15 +1,23 @@
-// (la 55, encargo VIS2, 15-12-2026) F6 REHECHA COMO ANIMACION: «Si, pero debe ser como un video o animacion con explicacion detallada, y muy facil de entender» (el dueno, 15-12-2026).
-// Clave `guia_atraccion`, APAGADA de fabrica hasta que el dueno apruebe el video (/root/rocola-trabajo/v55/VIS/VIS2). Sustituye las tres tarjetas fijas de FV3.
+// (la 55, encargo VIS2, 15-12-2026; REHECHA en el encargo F6B, 15-12-2026) F6 COMO ANIMACION: «Si, pero debe ser como un video o animacion con explicacion detallada, y muy facil de entender» (el dueno, 15-12-2026).
+// Clave `guia_atraccion`, ENCENDIDA de fabrica desde F6B (el dueno: «¿Se enciende de fabrica? Si, pero con los cambios que escribo abajo»; cada 70 s).
 //
-// QUE ES: en la atraccion, de vez en cuando (12 s despues de entrar y luego cada ~70 s; nunca encima de la lista de «lo mas pedido»), un cuadro abajo con una ANIMACION de 5 pasos de
-// unos 3,8 s cada uno (19 s): (1) una mano echa una moneda en la ranura y los creditos suben, (2) las flechas se aprietan y la seleccion se mueve por la pared, (3) el VERDE se aprieta, el disco
-// se abre y se pide una cancion, (4) la cancion entra a la cola y suena, (5) ROJO + ARRIBA abre el buscador. A la izquierda el dibujo animado (los botones dibujados como los del pie de XP: las
-// flechas rojas arriba y abajo y amarillas a los lados, el verde y el rojo redondos), a la derecha, en letra grande, el numero del paso, su titulo y una explicacion.
-// Se quita al apretar cualquier boton o echar moneda (la atraccion se va), y no abre la estrella.
+// QUE ES: en la atraccion, de vez en cuando (12 s despues de entrar y luego 70 s DESPUES DE QUE ACABA la anterior), un cuadro abajo con una ANIMACION de 11 pasos de 5,5 a 7 s cada uno (unos 73 s), que
+// explica lo fundamental de la rocola SOLO con lo que de verdad hace cada boton (comprobado en Codigo/Form1.cs ProcessCmdKey y Form1.Biblioteca.cs; ver INFORME-F6B.md):
+//   (1) una mano echa una moneda y los creditos suben; (2) la pared de discos (por letra); (3) las FLECHAS AMARILLAS (los lados) van de disco en disco dentro de la MISMA pagina;
+//   (4) las FLECHAS ROJAS (arriba y abajo) CAMBIAN DE PAGINA (arriba la siguiente, abajo la anterior: «pagina 2 de 40»); (5) el BOTON ROJO REDONDO mantenido + una flecha amarilla salta de LETRA;
+//   (6) el VERDE abre el disco y las flechas rojas eligen la cancion; (7) el VERDE pide la cancion (un credito) y el rojo redondo regresa a la pared; (8) la cancion se forma en la cola y suena
+//   (con varias monedas se eligen todas de una vez); (9) ROJO redondo mantenido + flecha roja de ARRIBA abre el buscador; (10) se escribe con las flechas y el verde (el rojo borra) y abajo salen
+//   los nombres; (11) ROJO redondo mantenido + flecha roja de ABAJO abre la ayuda: la estrella (sin cara) pregunta que quieres hacer.
+// A la izquierda el dibujo animado (los botones dibujados como los del pie de XP: las flechas rojas arriba y abajo y amarillas a los lados, el verde y el rojo redondos), a la derecha, en letra
+// grande, el numero del paso, su titulo y una explicacion (el tiempo de cada paso sale de sus palabras: unas 2 por segundo mas 1,5 s, de 4,5 a 7 s).
+// Se quita al apretar cualquier boton o echar moneda (la atraccion se va), y no abre la estrella. Cuando sale la lista de «lo mas pedido» (15 s de cada 45) la guia se va, espera y, al volver el
+// escaparate, EMPIEZA OTRA VEZ EL PASO en que iba.
 //
-// COMO SE DIBUJA (sin video de archivo, sin trabajo por cuadro): ~40 dibujos sueltos (los botones, la mano, la moneda, la reja de discos...) se hornean UNA vez con SkiaSharp y se suben a la
-// tarjeta; cada cuadro solo coloca unos 20 de ellos como cuadros de textura con alfa (la funcion pura RocolaOsGuia.Arma da donde y con que alfa, sin pedir memoria). El reloj es el del panel.
-// Para el video del dueno: ROCOLA_GUIA_PELI=CARPETA pone el reloj de la guia a 20 cuadros por segundo exactos y guarda UN PNG por cuadro de la guia (el compositor, Capturas).
+// COMO SE DIBUJA (sin video de archivo, sin trabajo por cuadro): ~60 dibujos sueltos (los botones, la mano, la moneda, la reja de discos...) se hornean UNA vez con SkiaSharp EN UN HILO DE FONDO
+// (nice 19, al entrar la atraccion) y se suben a la tarjeta; cada cuadro solo coloca unos 20 de ellos como cuadros de textura con alfa (la funcion pura RocolaOsGuia.Arma da donde y con que alfa,
+// sin pedir memoria). El reloj es el del panel.
+// Para el video del dueno: ROCOLA_GUIA_PELI=CARPETA pone el reloj de la guia a 20 cuadros por segundo exactos y guarda UN PNG por cuadro de la guia (el compositor, Capturas);
+// ROCOLA_GUIA_PELI_DESDE=MS empieza el video en ese ms de la guia (para rehacer solo un trozo) y ROCOLA_GUIA_PELI_PASO=MS cambia los 50 ms por cuadro.
 using System;
 using System.Drawing;
 using System.IO;
@@ -25,6 +33,11 @@ namespace Rocola
         internal float Px, Py;                    // la esquina de arriba a la izquierda del cuadro (pixeles)
         internal double Desde, Salida = -1, Fin;  // el reloj del panel (GpuPanel.AhoraMs)
         internal int Cuadros;                     // (el video) cuadros pintados
+        // el reloj de la guia: avanza solo mientras se ve (con la lista de «lo mas pedido» encima se para y, al volver, el paso empieza otra vez)
+        internal double U, Ultimo; internal bool Rebobinada; internal int Salidas; internal int Creditos = -1, NuevoC = -1;   // los creditos por moneda con que estan horneados los dibujos
+        internal volatile int Subida = -1;   // la version de los dibujos que ya esta arriba en la tarjeta (la guia solo sale cuando estan todos)
+        // el horneo de fondo
+        internal volatile bool Horneando; internal volatile SKBitmap[] Nuevo; internal float NuevoS; internal string NuevoFam; internal long NuevoMs; internal int Horneadas;
     }
 
     // un dibujo puesto en un cuadro: su centro (unidades del cuadro de 1100 x 270), cuanto se estira y su alfa
@@ -32,45 +45,78 @@ namespace Rocola
 
     internal static class RocolaOsGuia
     {
-        internal const double PasoMs = 3800, FundeMs = 380, EntraMs = 450, SaleMs = 450, PrimeraMs = 12000, RepiteMs = 70000;
-        internal const int Pasos = 5;
-        internal const double TotalMs = Pasos * PasoMs;
+        internal const double FundeMs = 380, EntraMs = 450, SaleMs = 450, PrimeraMs = 12000, RepiteMs = 70000;
+        internal const int Pasos = 11;
         internal const float PW = 1100f, PH = 270f;
         internal static readonly string Peli = Environment.GetEnvironmentVariable("ROCOLA_GUIA_PELI");
         internal static readonly double PeliPaso = double.TryParse(Environment.GetEnvironmentVariable("ROCOLA_GUIA_PELI_PASO"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double pp) && pp > 0 ? pp : 50.0;   // ms de la guia por cuadro del video
+        internal static readonly double PeliDesde = double.TryParse(Environment.GetEnvironmentVariable("ROCOLA_GUIA_PELI_DESDE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double pd) && pd > 0 ? pd : 0.0;   // (el video) desde que ms de la guia empieza (para rehacer solo un trozo)
         internal static volatile string PidePng;   // (el video) el compositor la guarda tras componer y la borra
 
         // los dibujos
-        internal const int PANEL = 0, TXT = 1 /* 1..5 */, DOT_ON = 6, DOT_OFF = 7, SLOT = 8, DISP0 = 9, DISP1 = 10, COIN = 11, MANO_PINZA = 12, MANO_DEDO = 13, BRILLO = 14,
-            FL = 15 /* 15..18: arriba, abajo, izquierda, derecha */, FL_ON = 19 /* 19..22 */, VERDE = 23, VERDE_ON = 24, ROJO = 25, ROJO_ON = 26, REJA = 27, MARCO = 28, LISTA = 29, FILA = 30,
-            VISTO = 31, TARJ_COLA = 32, TARJ_SUENA = 33, BARRA = 34, RELLENO = 35, BUSCA_A = 36, BUSCA_B = 37, MAS = 38, N = 39;
+        internal const int PANEL = 0, TXT = 1 /* 1..11 */, DOT_ON = 12, DOT_OFF = 13, SLOT = 14, DISP0 = 15, DISP1 = 16, DISP3 = 17, COIN = 18, MANO_PINZA = 19, MANO_DEDO = 20, BRILLO = 21,
+            FL = 22 /* 22..25: arriba, abajo, izquierda, derecha */, FL_ON = 26 /* 26..29 */, VERDE = 30, VERDE_ON = 31, ROJO = 32, ROJO_ON = 33,
+            REJA = 34, REJA2 = 35, REJA3 = 36, MARCO = 37, LISTA = 38, FILA = 39, VISTO = 40, COLA2 = 41, COLA3 = 42, TARJ_SUENA = 43, BARRA = 44, RELLENO = 45,
+            BUSCA0 = 46, BUSCA1 = 47, BUSCA2 = 48, MAS = 49, CAB_A1 = 50, CAB_A2 = 51, CAB_B1 = 52, LETRAS = 53, LETRA_SEL = 54, TECLA_SEL = 55,
+            VS = 56, VS_ON = 57, RS = 58, RS_ON = 59, ESTRELLA = 60, OPC_SEL = 61, N = 62;
         // anchos, altos y el punto de anclaje (donde se pone el dibujo: el centro, o la punta del dedo, o el centro de la moneda)
         internal static readonly float[] Wd = new float[N], Ht = new float[N], Hx = new float[N], Hy = new float[N];
+        internal const float TXW = 470f, TXH = 164f;
         static RocolaOsGuia()
         {
-            Def(PANEL, PW, PH); for (int i = 0; i < 5; i++) Def(TXT + i, 470, 240); Def(DOT_ON, 14, 14); Def(DOT_OFF, 14, 14);
-            Def(SLOT, 190, 150); Def(DISP0, 190, 84); Def(DISP1, 190, 84); Def(COIN, 52, 52);
+            Def(PANEL, PW, PH); for (int i = 0; i < Pasos; i++) Def(TXT + i, TXW, TXH); Def(DOT_ON, 14, 14); Def(DOT_OFF, 14, 14);
+            Def(SLOT, 190, 150); Def(DISP0, 190, 84); Def(DISP1, 190, 84); Def(DISP3, 190, 84); Def(COIN, 52, 52);
             Def(MANO_PINZA, 104, 68, 14, 34); Def(MANO_DEDO, 136, 104, 52, 8); Def(BRILLO, 120, 120);
             for (int i = 0; i < 8; i++) Def(FL + i, 62, 62);
             Def(VERDE, 150, 136, 75, 50); Def(VERDE_ON, 150, 136, 75, 50); Def(ROJO, 150, 136, 75, 50); Def(ROJO_ON, 150, 136, 75, 50);
-            Def(REJA, 240, 124); Def(MARCO, 66, 66); Def(LISTA, 250, 160); Def(FILA, 226, 28); Def(VISTO, 150, 40);
-            Def(TARJ_COLA, 250, 84); Def(TARJ_SUENA, 320, 124); Def(BARRA, 12, 56, 6, 56); Def(RELLENO, 8, 6); Def(BUSCA_A, 300, 150); Def(BUSCA_B, 300, 150); Def(MAS, 40, 40);
+            Def(REJA, 240, 124); Def(REJA2, 240, 124); Def(REJA3, 240, 124); Def(MARCO, 66, 66); Def(LISTA, 250, 160); Def(FILA, 226, 28); Def(VISTO, 200, 40);
+            Def(COLA2, 250, 44); Def(COLA3, 250, 44); Def(TARJ_SUENA, 320, 124); Def(BARRA, 12, 56, 6, 56); Def(RELLENO, 8, 6);
+            Def(BUSCA0, 250, 210); Def(BUSCA1, 250, 210); Def(BUSCA2, 250, 210); Def(MAS, 40, 40);
+            Def(CAB_A1, 270, 30); Def(CAB_A2, 270, 30); Def(CAB_B1, 270, 30); Def(LETRAS, 270, 30); Def(LETRA_SEL, 27, 28); Def(TECLA_SEL, 28, 30);
+            Def(VS, 84, 108, 42, 42); Def(VS_ON, 84, 108, 42, 42); Def(RS, 84, 108, 42, 42); Def(RS_ON, 84, 108, 42, 42);
+            Def(ESTRELLA, 260, 210); Def(OPC_SEL, 236, 34);
+            // el tiempo de cada paso sale de sus palabras: unas 2 por segundo mas 1,5 s, de 4,5 a 7 s
+            double t = 0;
+            for (int i = 0; i < Pasos; i++)
+            {
+                int palabras = (Titulos[i] + " " + Explica[i]).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+                double d = Math.Min(7.0, Math.Max(4.5, palabras / 2.0 + 1.5)) * 1000.0;
+                Dur[i] = d; Ini[i] = t; t += d;
+            }
+            Ini[Pasos] = t; TotalMs = t;
         }
         private static void Def(int id, float w, float h) { Wd[id] = w; Ht[id] = h; Hx[id] = w / 2; Hy[id] = h / 2; }
         private static void Def(int id, float w, float h, float hx, float hy) { Wd[id] = w; Ht[id] = h; Hx[id] = hx; Hy[id] = hy; }
 
         internal static readonly string[] Titulos =
         {
-            "Echa una moneda", "Muévete con las flechas", "El verde abre el disco y pide la canción", "Tu canción se forma y suena", "Para buscar por nombre: rojo + arriba",
+            "Echa una moneda", "La pared de discos", "Flechas amarillas", "Flechas rojas", "Salta de letra", "Verde: abre el disco", "Verde: pide la canción", "La cola",
+            "Abre el buscador", "Escribe el nombre", "¿Necesitas ayuda?",
         };
         internal static readonly string[] Explica =
         {
-            "Cada moneda es un crédito para elegir una canción.",
-            "Las flechas mueven la selección entre los discos.",
-            "VERDE abre el disco; otra vez, pide esa canción.",
-            "Se pone en la cola y suena cuando le toca.",
-            "Mantén apretado el botón rojo y aprieta la flecha de arriba. Escribe el nombre y listo.",
+            "Cada moneda es un crédito: una canción.",   // (con 1 crédito por moneda; con N, Texto1(N))
+            "Aquí están todos los discos, por letra.",
+            "Van de disco en disco, en la misma página.",
+            "Arriba: página siguiente. Abajo: la página anterior.",
+            "Rojo redondo apretado y una flecha amarilla.",
+            "Las flechas rojas eligen la canción.",
+            "Cuesta un crédito. El rojo redondo regresa.",
+            "Suena cuando le toca. Con varios créditos, elige todas.",
+            "Rojo apretado y flecha roja de arriba.",
+            "Muévete con flechas, escribe con verde; rojo borra.",
+            "Rojo apretado y flecha de abajo: te guía la estrella.",
         };
+        // cuantos creditos da cada moneda (Form1.CreditsPerCoin: hoy 4): lo que dice el paso 1 y el numero que sube en su animacion. Se pone antes de hornear
+        internal static volatile int Creditos = 1;
+        internal static string Texto1(int n) { return n <= 1 ? "Cada moneda es un crédito: una canción." : "Cada moneda da " + n + " créditos: " + n + " canciones."; }
+        internal static readonly double[] Dur = new double[Pasos], Ini = new double[Pasos + 1];
+        internal static readonly double TotalMs;
+        // donde empieza el paso en que va el reloj u
+        internal static int PasoDe(double u) { int p = 0; for (int i = 0; i < Pasos; i++) if (u >= Ini[i]) p = i; return p; }
+        internal static double InicioDelPaso(double u) { return Ini[PasoDe(u)]; }
+        // cuantos bytes ocupan los dibujos a la escala s (lo que cuesta de memoria)
+        internal static long Bytes(float s) { long b = 0; for (int i = 0; i < N; i++) b += (long)Math.Max(1, (int)Math.Round(Wd[i] * s)) * Math.Max(1, (int)Math.Round(Ht[i] * s)) * 4L; return b; }
 
         // ---- las cuentas de movimiento (puras) ----
         private static float Sm(double x) { if (x <= 0) return 0f; if (x >= 1) return 1f; return (float)(x * x * (3 - 2 * x)); }
@@ -92,6 +138,21 @@ namespace Rocola
         {
             if (aprieta) Pon(id, x + 1.5f, y + 3.5f, .95f, .95f, a); else Pon(id, x, y, a);
         }
+        // una mano que sigue una ruta: wp = {tiempo, x, y, tiempo, x, y...}; entra a su primer tiempo y se va en el ultimo
+        private static void Dedo(double v, float[] wp, bool aprieta, float a)
+        {
+            int m = wp.Length / 3; double t0 = wp[0], tn = wp[(m - 1) * 3];
+            float x = wp[1], y = wp[2];
+            for (int i = 1; i < m; i++)
+            {
+                double ta = wp[(i - 1) * 3], tb = wp[i * 3];
+                if (v >= tb) { x = wp[i * 3 + 1]; y = wp[i * 3 + 2]; continue; }
+                if (v > ta) { float k = Seg(v, ta, tb); x = Lerp(wp[(i - 1) * 3 + 1], wp[i * 3 + 1], k); y = Lerp(wp[(i - 1) * 3 + 2], wp[i * 3 + 2], k); }
+                break;
+            }
+            float al = Seg(v, t0, t0 + .4) * (1f - Seg(v, tn - .5, tn));
+            Mano(MANO_DEDO, x, y, a * al, aprieta);
+        }
 
         // todos los dibujos de un instante (u: milisegundos desde que salio; ge: el fundido de entrada y salida de todo el cuadro, 0 a 1). Devuelve cuantos puso en 'salida'
         internal static int Arma(double u, float ge, RocolaOsGuiaItem[] salida)
@@ -99,27 +160,49 @@ namespace Rocola
             o = salida; n = 0;
             if (ge <= .004f) return 0;
             Pon(PANEL, PW / 2, PH / 2, ge);
-            int paso = (int)Math.Max(0, Math.Min(Pasos - 1, Math.Floor(u / PasoMs)));
-            double v = (u - paso * PasoMs) / 1000.0, vms = v * 1000.0;
-            float e = Math.Min(Sm(vms / FundeMs), Sm((PasoMs - vms) / FundeMs));
+            int paso = PasoDe(u);
+            double vms = u - Ini[paso], v = vms / 1000.0;
+            float e = Math.Min(Sm(vms / FundeMs), Sm((Dur[paso] - vms) / FundeMs));
             float ae = e * ge;
             // los puntos de abajo y el texto del paso
-            for (int i = 0; i < Pasos; i++) Pon(i == paso ? DOT_ON : DOT_OFF, 74 + i * 30, 248, i == paso ? 1.25f : 1f, i == paso ? 1.25f : 1f, ge);
+            for (int i = 0; i < Pasos; i++) Pon(i == paso ? DOT_ON : DOT_OFF, 40 + i * 18, 256, i == paso ? 1.25f : 1f, i == paso ? 1.25f : 1f, ge);
             Pon(TXT + paso, 835 + (1f - e) * 18f, 135, ae);
             switch (paso)
             {
                 case 0: Moneda(v, ae); break;
-                case 1: Flechas(v, ae); break;
-                case 2: Verde(v, ae); break;
-                case 3: Cola(v, ae); break;
-                default: Busca(v, ae); break;
+                case 1: Pared(v, ae); break;
+                case 2: Amarillas(v, ae); break;
+                case 3: Rojas(v, ae); break;
+                case 4: Letra(v, ae); break;
+                case 5: AbreDisco(v, ae); break;
+                case 6: PideCancion(v, ae); break;
+                case 7: Cola(v, ae); break;
+                case 8: AbreBuscador(v, ae); break;
+                case 9: EscribeNombre(v, ae); break;
+                default: Ayuda(v, ae); break;
             }
             int r = n; o = null; return r;
         }
 
-        // (1) la moneda: la mano la baja a la ranura y los creditos pasan de 0 a 1
-        private static void Moneda(double v, float a)
+        // el centro de lo que se dibuja a la derecha del dibujo de los botones (la pared, el disco, el buscador)
+        private const float RX = 430f, RY = 142f;
+        // el centro de la casilla (c, r) de la reja puesta en (rx, RY): la reja mide 240 x 124 y sus casillas 54 con paso de 60
+        private static float DiscoX(float rx, float c) { return rx - 90f + 60f * c; }
+        private static float DiscoY(float r) { return RY - 32f + 60f * r; }
+
+        // la cruz de flechas: on = cual esta apretada (0 arriba, 1 abajo, 2 izquierda, 3 derecha; -1 ninguna)
+        private static void Cruz(float a, int on, float cx, float uy, float dy, float lx, float rx, float ly)
         {
+            Pon(on == 0 ? FL_ON : FL, cx, uy, a);
+            Pon(on == 1 ? FL_ON + 1 : FL + 1, cx, dy, a);
+            Pon(on == 2 ? FL_ON + 2 : FL + 2, lx, ly, a);
+            Pon(on == 3 ? FL_ON + 3 : FL + 3, rx, ly, a);
+        }
+
+        // (1) la moneda: la mano la baja a la ranura y los creditos pasan de 0 a 1 (mas despacio que antes: el paso dura 6,5 s)
+        private static void Moneda(double v0, float a)
+        {
+            double v = v0 / 1.55;
             const float sx = 190;   // el centro de la ranura (del dibujo SLOT puesto en 190,138)
             Pon(SLOT, 190, 138, a);
             float d1 = 1f - Seg(v, 2.0, 2.25);   // los creditos en 0
@@ -141,60 +224,111 @@ namespace Rocola
             Pon(MANO_PINZA, x, y, a * ah);
         }
 
-        // (2) las flechas: la mano aprieta DERECHA dos veces y ABAJO una; el marco se mueve por los discos
-        private static void Flechas(double v, float a)
+        // (2) la pared de discos: la cabecera con la letra y la pagina, la reja de discos y el abecedario
+        private static void Pared(double v, float a)
         {
-            float[] fx = { 108, 232 };
-            float uy = 78, dy = 202, ly = 140; const float cx = 170, lx = 108, rx = 232;
-            bool pa = false, pb = Pul(v, 2.65, 2.9), pc = Pul(v, .95, 1.2) || Pul(v, 1.55, 1.8);
-            Pon(pa ? FL_ON : FL, cx, uy, a);
-            Pon(pb ? FL_ON + 1 : FL + 1, cx, dy, a);
-            Pon(FL + 2, lx, ly, a);
-            Pon(pc ? FL_ON + 3 : FL + 3, rx, ly, a);
-            Pon(REJA, 420, 142, a);
-            // el marco: de la casilla (0,0) a la (1,0), a la (2,0) y a la (2,1)
-            float c = 0, r = 0;
-            c = Seg(v, 1.0, 1.3) + Seg(v, 1.6, 1.9); r = Seg(v, 2.7, 3.0);
-            Pon(MARCO, 330 + 60 * c, 110 + 60 * r, a);
-            // la mano
-            float x, y, ah = Seg(v, 0.0, 0.5) * (1f - Seg(v, 3.2, 3.75));
-            if (v < .75) { float t = Seg(v, 0.0, .75); x = Lerp(300, rx, t); y = Lerp(250, ly + 6, t); }
-            else if (v < 2.0) { x = rx; y = ly + 6; }
-            else if (v < 2.55) { float t = Seg(v, 2.0, 2.55); x = Lerp(rx, cx, t); y = Lerp(ly + 6, dy + 6, t); }
-            else if (v < 3.2) { x = cx; y = dy + 6; }
-            else { float t = Seg(v, 3.2, 3.75); x = Lerp(cx, 250, t); y = Lerp(dy + 6, 262, t); }
-            Mano(MANO_DEDO, x, y, a * ah, pb || pc);
+            const float px = 300f;
+            Pon(CAB_A1, px, 64, a * Seg(v, .3, .8));
+            Pon(REJA, px, RY, a * Seg(v, .6, 1.1));
+            Pon(LETRAS, px, 226, a * Seg(v, 1.4, 1.9));
+            // la letra A se marca (late), y despues el disco de arriba a la izquierda
+            float late = .65f + .35f * (float)Math.Sin(v * 5.0);
+            Pon(LETRA_SEL, px - 121.5f, 226, a * Seg(v, 2.2, 2.6) * late);
+            Pon(MARCO, px - 90f, RY - 32f, a * Seg(v, 3.4, 3.9));
         }
 
-        // (3) VERDE: abre el disco, y VERDE otra vez pide la cancion
-        private static void Verde(double v, float a)
+        // (3) las FLECHAS AMARILLAS (izquierda y derecha): mueven el marco de disco en disco, dentro de la misma pagina
+        private static readonly float[] RutaAmarillas = { 0.0f, 300, 250, 0.9f, 232, 146, 3.1f, 232, 146, 3.9f, 108, 146, 4.5f, 108, 146, 5.6f, 250, 262 };
+        private static void Amarillas(double v, float a)
         {
-            const float bx = 150, by = 140;
-            bool on = Pul(v, .9, 1.2) || Pul(v, 2.2, 2.5);
-            Pon(on ? VERDE_ON : VERDE, bx, by, a);
-            Pon(REJA, 420, 142, a);
-            Pon(MARCO, 450, 170, a * (1f - Seg(v, 1.05, 1.3)));
-            float ab = Seg(v, 1.0, 1.45);
-            if (ab > 0) Pon(LISTA, Lerp(450, 420, ab), Lerp(170, 142, ab), Lerp(.3f, 1f, ab), Lerp(.3f, 1f, ab), a * ab);
-            float fa = Seg(v, 1.5, 1.75);
-            Pon(FILA, 420, 139, 1f, 1f, a * fa);
-            Pon(VISTO, 420, 212, 1f + .12f * (1f - Seg(v, 2.5, 2.8)), 1f + .12f * (1f - Seg(v, 2.5, 2.8)), a * Seg(v, 2.5, 2.7));
-            float x, y, ah = Seg(v, 0.0, 0.5) * (1f - Seg(v, 3.05, 3.6));
-            if (v < .8) { float t = Seg(v, 0.0, .8); x = Lerp(260, bx, t); y = Lerp(256, by + 4, t); }
-            else if (v < 3.05) { x = bx; y = by + 4; }
-            else { float t = Seg(v, 3.05, 3.6); x = Lerp(bx, 250, t); y = Lerp(by + 4, 262, t); }
-            Mano(MANO_DEDO, x, y, a * ah, on);
+            bool pd = Pul(v, 1.3, 1.55) || Pul(v, 2.0, 2.25) || Pul(v, 2.7, 2.95), pi = Pul(v, 4.0, 4.25);
+            Cruz(a, pd ? 3 : pi ? 2 : -1, 170, 78, 202, 108, 232, 140);
+            Pon(CAB_A1, RX, 60, a);
+            Pon(REJA, RX, RY, a);
+            float c = Seg(v, 1.4, 1.6) + Seg(v, 2.1, 2.3) + Seg(v, 2.8, 3.0) - Seg(v, 4.1, 4.3);
+            Pon(MARCO, DiscoX(RX, c), DiscoY(0), a);
+            Dedo(v, RutaAmarillas, pd || pi, a);
         }
 
-        // (4) la cola y sonar
+        // (4) las FLECHAS ROJAS (arriba y abajo): cambian de pagina (arriba la siguiente, abajo la anterior)
+        private static readonly float[] RutaRojas = { 0.0f, 300, 250, 0.9f, 170, 84, 2.0f, 170, 84, 2.8f, 170, 208, 4.0f, 170, 208, 5.2f, 250, 262 };
+        private static void Rojas(double v, float a)
+        {
+            bool pu = Pul(v, 1.4, 1.65), pdn = Pul(v, 3.3, 3.55);
+            Cruz(a, pu ? 0 : pdn ? 1 : -1, 170, 78, 202, 108, 232, 140);
+            float p = Seg(v, 1.55, 2.1) - Seg(v, 3.45, 4.0);   // 0 = pagina 1, 1 = pagina 2
+            Pon(CAB_A1, RX, 60, a * (1f - p));
+            Pon(CAB_A2, RX, 60, a * p);
+            Pon(REJA, RX - 40f * p, RY, a * (1f - p));
+            Pon(REJA2, RX + 40f * (1f - p), RY, a * p);
+            Pon(MARCO, DiscoX(RX, 0), DiscoY(0), a);
+            Dedo(v, RutaRojas, pu || pdn, a);
+        }
+
+        // (5) el BOTON ROJO REDONDO mantenido + una flecha amarilla: salta de letra (A -> B)
+        private static readonly float[] RutaLetraRojo = { 0.0f, 190, 258, 0.8f, 112, 156, 4.4f, 112, 156, 5.4f, 60, 262 };
+        private static readonly float[] RutaLetraFlecha = { 0.4f, 320, 258, 1.3f, 242, 156, 3.4f, 242, 156, 4.4f, 330, 262 };
+        private static void Letra(double v, float a)
+        {
+            bool rojo = Pul(v, .8, 4.5), fl = Pul(v, 2.5, 2.8);
+            Pon(rojo ? ROJO_ON : ROJO, 112, 150, a);
+            Pon(MAS, 177, 148, a);
+            Pon(fl ? FL_ON + 3 : FL + 3, 242, 150, a);
+            float l = Seg(v, 2.7, 3.3);   // 0 = letra A, 1 = letra B
+            Pon(CAB_A1, RX, 60, a * (1f - l));
+            Pon(CAB_B1, RX, 60, a * l);
+            Pon(REJA, RX, RY, a * (1f - l));
+            Pon(REJA3, RX, RY, a * l);
+            Pon(LETRAS, RX, 226, a);
+            Pon(LETRA_SEL, RX - 121.5f + 27f * l, 226, a);
+            Pon(MARCO, DiscoX(RX, 0), DiscoY(0), a);
+            Dedo(v, RutaLetraRojo, rojo, a);
+            Dedo(v, RutaLetraFlecha, fl, a);
+        }
+
+        // (6) el VERDE abre el disco; dentro, las flechas rojas (arriba y abajo) eligen la cancion
+        private static readonly float[] RutaAbre = { 0.0f, 150, 258, 0.8f, 100, 146, 2.3f, 100, 146, 3.1f, 235, 201, 4.6f, 235, 201, 5.6f, 300, 262 };
+        private static void AbreDisco(double v, float a)
+        {
+            bool vd = Pul(v, 1.2, 1.5), ab = Pul(v, 3.6, 3.85);
+            Pon(vd ? VERDE_ON : VERDE, 100, 140, a);
+            Pon(FL, 235, 85, a);
+            Pon(ab ? FL_ON + 1 : FL + 1, 235, 195, a);
+            float k = Seg(v, 1.25, 1.8);
+            Pon(REJA, RX, RY, a * (1f - k));
+            Pon(MARCO, DiscoX(RX, 1), DiscoY(0), a * (1f - k));
+            if (k > 0) Pon(LISTA, Lerp(DiscoX(RX, 1), RX, k), Lerp(DiscoY(0), RY, k), Lerp(.3f, 1f, k), Lerp(.3f, 1f, k), a * k);
+            float row = Seg(v, 3.7, 3.95);
+            Pon(FILA, RX, 139f + 30f * row, 1f, 1f, a * Seg(v, 1.9, 2.2));
+            Dedo(v, RutaAbre, vd || ab, a);
+        }
+
+        // (7) el VERDE pide la cancion (cuesta un credito) y el ROJO redondo regresa a la pared
+        private static readonly float[] RutaPide = { 0.0f, 150, 258, 0.8f, 100, 146, 2.4f, 100, 146, 3.4f, 225, 146, 4.9f, 225, 146, 5.9f, 300, 262 };
+        private static void PideCancion(double v, float a)
+        {
+            bool vd = Pul(v, 1.3, 1.6), rj = Pul(v, 4.2, 4.5);
+            Pon(vd ? VERDE_ON : VERDE, 100, 140, a);
+            Pon(rj ? ROJO_ON : ROJO, 225, 140, a);
+            float back = Seg(v, 4.5, 5.0);   // 0 = el disco abierto, 1 = la pared
+            Pon(LISTA, RX, RY, a * (1f - back));
+            Pon(FILA, RX, 169, a * (1f - back));
+            float pop = Seg(v, 1.5, 1.75);
+            Pon(VISTO, RX, 222, 1f + .12f * (1f - Seg(v, 1.75, 2.1)) * pop, 1f + .12f * (1f - Seg(v, 1.75, 2.1)) * pop, a * pop * (1f - back));
+            Pon(REJA, RX, RY, a * Seg(v, 4.7, 5.2));
+            Pon(MARCO, DiscoX(RX, 1), DiscoY(0), a * Seg(v, 4.7, 5.2));
+            Dedo(v, RutaPide, vd || rj, a);
+        }
+
+        // (8) la cola: con 3 monedas se eligen las 3 de una vez, se forman solas y suenan una tras otra
         private static void Cola(double v, float a)
         {
-            float q = Seg(v, .15, .6) * (1f - Seg(v, 1.4, 1.9));
-            float desl = Seg(v, 1.3, 1.95);
-            Pon(TARJ_COLA, Lerp(275, 330, desl), 138, a * q);
-            float s = Seg(v, 1.45, 1.95);
-            const float cx = 400, cy = 138;
-            Pon(TARJ_SUENA, cx, cy, a * s);
+            float d3 = Seg(v, .2, .6) * (1f - Seg(v, 4.2, 4.6));
+            Pon(DISP3, 130, 138, a * d3);
+            Pon(DISP0, 130, 138, a * Seg(v, 4.2, 4.6));
+            const float cx = 410, cy = 98;
+            float s = Seg(v, 1.0, 1.5);
+            Pon(TARJ_SUENA, cx, cy, .96f + .04f * s, .96f + .04f * s, a * s);
             if (s > 0.01f)
             {
                 // las barras que bailan y la linea que avanza
@@ -202,31 +336,71 @@ namespace Rocola
                 for (int k = 0; k < 5; k++)
                 {
                     float h = .42f + .58f * (.5f + .5f * (float)Math.Sin(t * (6.2 + k * 1.7) + k * 1.3));
-                    Pon(BARRA, cx - 160 + 238 + 16 * k, cy - 62 + 92, 1f, h, a * s);
+                    Pon(BARRA, cx - 160 + 252 + 14 * k, cy - 62 + 92, 1f, h, a * s);
                 }
-                float p = Seg(v, 1.95, 3.6);
+                float p = Seg(v, 1.5, 6.5) * .5f;
                 float w = Math.Max(.01f, 288 * p);
                 Pon(RELLENO, cx - 160 + 16 + w / 2, cy - 62 + 107, w / 8f, 1f, a * s);
             }
+            float c2 = Seg(v, 2.4, 2.9), c3 = Seg(v, 3.6, 4.1);
+            Pon(COLA2, 410 + 24f * (1f - c2), 190, a * c2);
+            Pon(COLA3, 410 + 24f * (1f - c3), 238, a * c3);
         }
 
-        // (5) ROJO + ARRIBA: abre el buscador
-        private static void Busca(double v, float a)
+        // (9) ROJO redondo mantenido + la flecha roja de ARRIBA: abre el buscador
+        private static readonly float[] RutaBuscaRojo = { 0.0f, 190, 258, 0.7f, 112, 156, 3.6f, 112, 156, 4.6f, 60, 262 };
+        private static readonly float[] RutaBuscaFlecha = { 0.3f, 320, 258, 1.1f, 242, 156, 2.6f, 242, 156, 3.6f, 330, 262 };
+        private static void AbreBuscador(double v, float a)
         {
-            const float rx = 112, ry = 150, ax = 242, ay = 150;
-            bool rojo = v >= .85 && v <= 2.45, arr = Pul(v, 1.3, 1.6);
-            Pon(rojo ? ROJO_ON : ROJO, rx, ry, a);
-            Pon(MAS, 177, ry - 2, a);
-            Pon(arr ? FL_ON : FL, ax, ay, a);
-            float b = Seg(v, 1.75, 2.15);
-            if (b > 0) { float k = Lerp(.82f, 1f, b); Pon(BUSCA_A, 430, 142, k, k, a * b * (1f - Seg(v, 2.8, 3.1))); }
-            Pon(BUSCA_B, 430, 142, 1f, 1f, a * Seg(v, 2.8, 3.1));
-            float ah1 = Seg(v, 0.0, 0.5) * (1f - Seg(v, 2.55, 3.1)), ah2 = Seg(v, .45, .95) * (1f - Seg(v, 2.55, 3.1));
-            float x1, y1, x2, y2;
-            if (v < .75) { float t = Seg(v, 0.0, .75); x1 = Lerp(190, rx, t); y1 = Lerp(258, ry + 6, t); } else if (v < 2.5) { x1 = rx; y1 = ry + 6; } else { float t = Seg(v, 2.5, 3.1); x1 = Lerp(rx, 60, t); y1 = Lerp(ry + 6, 262, t); }
-            if (v < 1.1) { float t = Seg(v, .45, 1.1); x2 = Lerp(320, ax, t); y2 = Lerp(258, ay + 6, t); } else if (v < 2.5) { x2 = ax; y2 = ay + 6; } else { float t = Seg(v, 2.5, 3.1); x2 = Lerp(ax, 330, t); y2 = Lerp(ay + 6, 262, t); }
-            Mano(MANO_DEDO, x1, y1, a * ah1, rojo);
-            Mano(MANO_DEDO, x2, y2, a * ah2, arr);
+            bool rojo = Pul(v, .8, 3.7), arr = Pul(v, 1.5, 1.8);
+            Pon(rojo ? ROJO_ON : ROJO, 112, 150, a);
+            Pon(MAS, 177, 148, a);
+            Pon(arr ? FL_ON : FL, 242, 150, a);
+            float b = Seg(v, 1.7, 2.2);
+            Pon(REJA, RX, RY, a * (1f - b));
+            Pon(MARCO, DiscoX(RX, 0), DiscoY(0), a * (1f - b));
+            if (b > 0) { float k = Lerp(.85f, 1f, b); Pon(BUSCA0, 435, 140, k, k, a * b); }
+            Dedo(v, RutaBuscaRojo, rojo, a);
+            Dedo(v, RutaBuscaFlecha, arr, a);
+        }
+
+        // (10) las flechas mueven el cursor por las letras (en orden ABC), el VERDE escribe, el ROJO borra y abajo sale lo que se parece: se escribe «Be» (B: una flecha a la derecha y verde;
+        // E: tres flechas a la derecha y verde)
+        private static readonly float[] RutaEscribe = { 0.8f, 300, 250, 1.1f, 172, 146, 1.6f, 172, 146, 2.1f, 250, 98, 2.7f, 250, 98, 3.3f, 172, 146, 4.9f, 172, 146, 5.4f, 250, 98, 6.0f, 250, 98, 6.6f, 300, 262 };
+        private static void EscribeNombre(double v, float a)
+        {
+            bool der = Pul(v, 1.3, 1.5) || Pul(v, 3.6, 3.8) || Pul(v, 4.1, 4.3) || Pul(v, 4.6, 4.8), vd = Pul(v, 2.3, 2.55) || Pul(v, 5.6, 5.85);
+            Cruz(a, der ? 3 : -1, 110, 78, 202, 48, 172, 140);
+            Pon(vd ? VS_ON : VS, 250, 92, a);
+            Pon(RS, 250, 192, a);
+            float t1 = Seg(v, 2.45, 2.75), t2 = Seg(v, 5.75, 6.05);
+            Pon(BUSCA0, 435, 140, a * (1f - t1));
+            Pon(BUSCA1, 435, 140, a * t1 * (1f - t2));
+            Pon(BUSCA2, 435, 140, a * t2);
+            // el cursor: A -> B (una a la derecha) y B -> E (tres a la derecha); celdas de 26 de ancho, la fila de arriba (el teclado facil de F14: ABCDEFGHI / JKLMNÑOPQ / RSTUVWXYZ y ESPACIO y BORRAR; el cursor empieza en la A)
+            float c = Seg(v, 1.35, 1.6) + Seg(v, 3.65, 3.9) + Seg(v, 4.15, 4.4) + Seg(v, 4.65, 4.9);
+            Pon(TECLA_SEL, 330f + 26f * c, 93, a * Seg(v, .3, .7));
+            Dedo(v, RutaEscribe, der || vd, a);
+        }
+
+        // (11) ROJO redondo mantenido + la flecha roja de ABAJO: abre la ayuda (la estrella, sin cara, pregunta que quieres hacer)
+        private static readonly float[] RutaAyudaRojo = { 0.0f, 190, 258, 0.7f, 112, 156, 3.6f, 112, 156, 4.6f, 60, 262 };
+        private static readonly float[] RutaAyudaFlecha = { 0.3f, 320, 258, 1.1f, 242, 156, 5.2f, 242, 156, 6.2f, 330, 262 };
+        private static void Ayuda(double v, float a)
+        {
+            bool rojo = Pul(v, .8, 3.7), abj = Pul(v, 1.5, 1.8) || Pul(v, 4.5, 4.8);
+            Pon(rojo ? ROJO_ON : ROJO, 112, 150, a);
+            Pon(MAS, 177, 148, a);
+            Pon(abj ? FL_ON + 1 : FL + 1, 242, 150, a);
+            float b = Seg(v, 1.8, 2.4);
+            Pon(REJA, RX, RY, a * (1f - b));
+            Pon(MARCO, DiscoX(RX, 0), DiscoY(0), a * (1f - b));
+            if (b > 0) { float k = Lerp(.85f, 1f, b); Pon(ESTRELLA, 440, 140, k, k, a * b); }
+            // la opcion marcada: la primera y, con otra flecha de abajo, la segunda
+            float sel = Seg(v, 4.6, 4.9);
+            Pon(OPC_SEL, 440f, 140f + 40f * sel, a * Seg(v, 2.6, 3.0));
+            Dedo(v, RutaAyudaRojo, rojo, a);
+            Dedo(v, RutaAyudaFlecha, abj, a);
         }
 
         // ---------------------------------------------------------------------------------------------
@@ -276,11 +450,11 @@ namespace Rocola
         private static void Pinta(SKCanvas g, int id, float s, string fam)
         {
             if (id == PANEL) PintaPanel(g, s, fam);
-            else if (id >= TXT && id < TXT + 5) PintaTexto(g, id - TXT, s, fam);
+            else if (id >= TXT && id < TXT + Pasos) PintaTexto(g, id - TXT, s, fam);
             else if (id == DOT_ON) { using (SKPaint p = Rel(C(255, 222, 120))) g.DrawCircle(7, 7, 6, p); }
             else if (id == DOT_OFF) { using (SKPaint p = Rel(C(255, 255, 255, 70))) g.DrawCircle(7, 7, 5, p); }
             else if (id == SLOT) PintaRanura(g, s, fam);
-            else if (id == DISP0 || id == DISP1) PintaCreditos(g, id == DISP1 ? "1" : "0", s, fam);
+            else if (id == DISP0 || id == DISP1 || id == DISP3) PintaCreditos(g, id == DISP1 ? Creditos.ToString() : id == DISP3 ? "3" : "0", s, fam);
             else if (id == COIN) PintaMoneda(g);
             else if (id == MANO_PINZA) PintaPinza(g);
             else if (id == MANO_DEDO) PintaDedo(g);
@@ -291,7 +465,7 @@ namespace Rocola
             }
             else if (id >= FL && id < FL + 8) PintaFlecha(g, (id - FL) % 4, id >= FL_ON);
             else if (id >= VERDE && id <= ROJO_ON) PintaBoton(g, id == VERDE || id == VERDE_ON, id == VERDE_ON || id == ROJO_ON, s, fam);
-            else if (id == REJA) PintaReja(g);
+            else if (id >= REJA && id <= REJA3) PintaReja(g, id - REJA);
             else if (id == MARCO)
             {
                 using (SKPaint p = Tra(C(255, 214, 110, 120), 9)) g.DrawRoundRect(new SKRect(6, 6, 60, 60), 11, 11, p);
@@ -300,7 +474,7 @@ namespace Rocola
             else if (id == LISTA) PintaLista(g, s, fam);
             else if (id == FILA) { Caja(g, 1, 1, 224, 26, 8, C(70, 200, 105, 80), C(110, 235, 140, 235), 2.2f); }
             else if (id == VISTO) PintaVisto(g, s, fam);
-            else if (id == TARJ_COLA) PintaTarjCola(g, s, fam);
+            else if (id == COLA2 || id == COLA3) PintaCola(g, id == COLA3, s, fam);
             else if (id == TARJ_SUENA) PintaTarjSuena(g, s, fam);
             else if (id == BARRA)
             {
@@ -308,11 +482,20 @@ namespace Rocola
                 using (SKPaint p = new SKPaint { IsAntialias = true, Shader = sh }) g.DrawRoundRect(new SKRect(0, 0, 12, 56), 4, 4, p);
             }
             else if (id == RELLENO) { using (SKPaint p = Rel(C(110, 235, 140))) g.DrawRoundRect(new SKRect(0, 0, 8, 6), 3, 3, p); }
-            else if (id == BUSCA_A || id == BUSCA_B) PintaBusca(g, id == BUSCA_B, s, fam);
+            else if (id >= BUSCA0 && id <= BUSCA2) PintaBusca(g, id - BUSCA0, s, fam);
             else if (id == MAS)
             {
                 using (SKPaint p = Tra(C(255, 255, 255, 240), 8)) { g.DrawLine(8, 20, 32, 20, p); g.DrawLine(20, 8, 20, 32, p); }
             }
+            else if (id == CAB_A1) PintaCab(g, s, fam, "A", 1, 40);
+            else if (id == CAB_A2) PintaCab(g, s, fam, "A", 2, 40);
+            else if (id == CAB_B1) PintaCab(g, s, fam, "B", 1, 31);
+            else if (id == LETRAS) PintaLetras(g, s, fam);
+            else if (id == LETRA_SEL) Caja(g, 1, 1, 25, 26, 7, C(255, 214, 110, 70), C(255, 226, 140), 2.4f);
+            else if (id == TECLA_SEL) Caja(g, 1, 1, 26, 28, 6, C(255, 214, 110, 60), C(255, 226, 140), 2.6f);
+            else if (id >= VS && id <= RS_ON) PintaBotonChico(g, id == VS || id == VS_ON, id == VS_ON || id == RS_ON, s, fam);
+            else if (id == ESTRELLA) PintaEstrella(g, s, fam);
+            else if (id == OPC_SEL) Caja(g, 1, 1, 234, 32, 9, C(255, 214, 110, 60), C(255, 226, 140), 2.4f);
         }
 
         private static void PintaPanel(SKCanvas g, float s, string fam)
@@ -341,9 +524,9 @@ namespace Rocola
         {
             using (Rocola.Nativo.Letra ft = Fu(fam, 35, s), fs = Fu(fam, 22, s), fn = Fu(fam, 30, s))
             {
-                float tx = 68, ancho = 470 - tx - 4;
-                string[] tl = Parte(Titulos[paso], ft, ancho * s), el = Parte(Explica[paso], fs, ancho * s);
-                float lt = 42, le = 29, alto = tl.Length * lt + 12 + el.Length * le, y0 = Math.Max(0, (240 - alto) / 2);
+                float tx = 68, ancho = TXW - tx - 4;
+                string[] tl = Parte(Titulos[paso], ft, ancho * s), el = Parte(paso == 0 ? Texto1(Creditos) : Explica[paso], fs, ancho * s);
+                float lt = 42, le = 29, alto = tl.Length * lt + 12 + el.Length * le, y0 = Math.Max(0, (TXH - alto) / 2);
                 // el numero del paso en un circulo dorado
                 using (SKPaint p = Rel(C(255, 214, 110, 40))) g.DrawCircle(27, y0 + 21, 25, p);
                 using (SKPaint p = Tra(C(255, 214, 110), 3)) g.DrawCircle(27, y0 + 21, 25, p);
@@ -444,12 +627,13 @@ namespace Rocola
         }
 
         private static readonly int[] Colores = { 0x7A1FA8, 0x3E9A4A, 0x2D6FC8, 0xD8782C, 0xC03A5E, 0x2FA6A0, 0x8A5CD0, 0xC9A12C };
-        private static void PintaReja(SKCanvas g)
+        private static void PintaReja(SKCanvas g, int variante)
         {
+            int[] desfase = { 0, 3, 5 };
             for (int r = 0; r < 2; r++)
                 for (int c = 0; c < 4; c++)
                 {
-                    int k = Colores[r * 4 + c]; SKColor col = C((k >> 16) & 255, (k >> 8) & 255, k & 255);
+                    int k = Colores[(r * 4 + c + desfase[variante]) % 8]; SKColor col = C((k >> 16) & 255, (k >> 8) & 255, k & 255);
                     float x = 3 + 60 * c, y = 3 + 60 * r;
                     using (SKPaint p = Rel(col)) g.DrawRoundRect(new SKRect(x, y, x + 54, y + 54), 8, 8, p);
                     using (SKPaint p = Rel(C(255, 255, 255, 235))) g.DrawOval(new SKRect(x + 15, y + 11, x + 39, y + 43), p);
@@ -480,9 +664,9 @@ namespace Rocola
 
         private static void PintaVisto(SKCanvas g, float s, string fam)
         {
-            Caja(g, 2, 3, 146, 34, 17, C(70, 200, 105), C(140, 250, 170), 2);
+            Caja(g, 2, 3, 216, 34, 17, C(70, 200, 105), C(140, 250, 170), 2);
             using (SKPaint p = Tra(C(6, 40, 18), 4)) { g.DrawLine(18, 21, 25, 28, p); g.DrawLine(25, 28, 38, 12, p); }
-            using (Rocola.Nativo.Letra f = Fu(fam, 19, s)) Escribe(g, "¡Pedida!", f, C(6, 40, 18), 44, 4, 100, 32, Alinea.Cerca);
+            using (Rocola.Nativo.Letra f = Fu(fam, 18, s)) Escribe(g, "¡Pedida! Cuesta 1 crédito", f, C(6, 40, 18), 44, 4, 170, 32, Alinea.Cerca);
         }
 
         private static void Portada(SKCanvas g, float x, float y, float l, int color)
@@ -492,13 +676,12 @@ namespace Rocola
             using (SKPaint p = Rel(C(255, 255, 255, 235))) g.DrawOval(new SKRect(x + l * .3f, y + l * .22f, x + l * .7f, y + l * .78f), p);
         }
 
-        private static void PintaTarjCola(SKCanvas g, float s, string fam)
+        private static void PintaCola(SKCanvas g, bool tercera, float s, string fam)
         {
-            Caja(g, 2, 2, 246, 80, 16, C(11, 19, 38), C(110, 160, 230, 200), 2.4f);
-            Portada(g, 10, 10, 64, 0x7A1FA8);
-            using (Rocola.Nativo.Letra f = Fu(fam, 13, s)) Escribe(g, "EN COLA", f, C(160, 190, 255), 86, 8, 150, 20, Alinea.Cerca);
-            using (Rocola.Nativo.Letra f = Fu(fam, 21, s)) Escribe(g, "Mi canción", f, C(255, 255, 255), 86, 26, 156, 28, Alinea.Cerca);
-            using (Rocola.Nativo.Letra f = Fu(fam, 14, s)) Escribe(g, "Va en el lugar 1", f, C(170, 195, 250), 86, 54, 156, 22, Alinea.Cerca);
+            Caja(g, 2, 2, 246, 40, 14, C(11, 19, 38), C(110, 160, 230, 200), 2.2f);
+            Portada(g, 8, 6, 32, tercera ? 0x2D6FC8 : 0x3E9A4A);
+            using (Rocola.Nativo.Letra f = Fu(fam, 17, s)) Escribe(g, tercera ? "Una más" : "Otra canción", f, C(255, 255, 255), 48, 2, 196, 22, Alinea.Cerca);
+            using (Rocola.Nativo.Letra f = Fu(fam, 13, s)) Escribe(g, tercera ? "Va en el lugar 2" : "Va en el lugar 1", f, C(170, 195, 250), 48, 22, 196, 18, Alinea.Cerca);
         }
 
         private static void PintaTarjSuena(SKCanvas g, float s, string fam)
@@ -506,31 +689,113 @@ namespace Rocola
             Caja(g, 2, 2, 316, 120, 18, C(11, 19, 38), C(110, 235, 140, 220), 2.6f);
             Portada(g, 14, 14, 72, 0x7A1FA8);
             using (Rocola.Nativo.Letra f = Fu(fam, 14, s)) Escribe(g, "AHORA SUENA", f, C(120, 240, 150), 98, 12, 200, 20, Alinea.Cerca);
-            using (Rocola.Nativo.Letra f = Fu(fam, 23, s)) Escribe(g, "Mi canción", f, C(255, 255, 255), 98, 32, 130, 30, Alinea.Cerca);
+            using (Rocola.Nativo.Letra f = Fu(fam, 21, s)) Escribe(g, "Mi canción", f, C(255, 255, 255), 98, 32, 140, 30, Alinea.Cerca);
             using (Rocola.Nativo.Letra f = Fu(fam, 15, s)) Escribe(g, "Los Ejemplos", f, C(170, 195, 250), 98, 62, 130, 22, Alinea.Cerca);
             using (SKPaint p = Rel(C(255, 255, 255, 40))) g.DrawRoundRect(new SKRect(16, 104, 304, 110), 3, 3, p);
         }
 
-        private static void PintaBusca(SKCanvas g, bool escrito, float s, string fam)
+        private const string Letras26 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        // el buscador con el teclado facil de F14 (las letras en orden ABC: tres filas de nueve, con la Ñ, y ESPACIO y BORRAR en la de abajo), la casilla de lo escrito y abajo lo que se parece
+        // (estado 0: nada escrito, 1: «B», 2: «Be» y su sugerencia)
+        private static readonly string[] FilasTeclas = { "ABCDEFGHI", "JKLMNÑOPQ", "RSTUVWXYZ" };
+        private static void PintaBusca(SKCanvas g, int estado, float s, string fam)
         {
-            Caja(g, 2, 2, 296, 146, 18, C(11, 19, 38), C(110, 170, 240, 225), 2.6f);
-            using (SKPaint p = Tra(C(120, 190, 255), 3.2f)) { g.DrawCircle(30, 28, 10, p); g.DrawLine(37, 35, 45, 43, p); }
-            using (Rocola.Nativo.Letra f = Fu(fam, 22, s)) Escribe(g, "BUSCAR", f, C(120, 190, 255), 56, 14, 200, 30, Alinea.Cerca);
-            Caja(g, 14, 56, 272, 42, 10, C(5, 11, 26), C(110, 160, 230, 230), 2);
-            if (!escrito)
+            Caja(g, 1, 1, 248, 208, 16, C(11, 19, 38), C(110, 170, 240, 225), 2.4f);
+            Caja(g, 10, 8, 230, 30, 8, C(5, 11, 26), C(110, 160, 230, 230), 2);
+            string txt = estado == 0 ? "" : estado == 1 ? "B" : "Be";
+            if (estado == 0)
             {
-                using (SKPaint p = Rel(C(255, 255, 255, 240))) g.DrawRect(new SKRect(24, 64, 26.5f, 90), p);
-                using (Rocola.Nativo.Letra f = Fu(fam, 17, s)) Escribe(g, "Escribe el nombre", f, C(140, 160, 205), 34, 58, 240, 38, Alinea.Cerca);
+                using (Rocola.Nativo.Letra f = Fu(fam, 15, s)) Escribe(g, "Escribe el nombre", f, C(140, 160, 205), 20, 8, 210, 30, Alinea.Cerca);
             }
             else
             {
-                using (Rocola.Nativo.Letra f = Fu(fam, 21, s)) Escribe(g, "Los Tigres del N", f, C(255, 255, 255), 24, 58, 240, 38, Alinea.Cerca);
-                using (SKPaint p = Rel(C(255, 255, 255, 240))) g.DrawRect(new SKRect(176, 64, 178.5f, 90), p);
-                Caja(g, 14, 106, 272, 32, 9, C(70, 130, 230, 80), C(110, 170, 240, 160), 1.6f);
-                using (Rocola.Nativo.Letra f = Fu(fam, 17, s)) Escribe(g, "Los Tigres del Norte", f, C(255, 255, 255), 26, 106, 250, 32, Alinea.Cerca);
+                using (Rocola.Nativo.Letra f = Fu(fam, 20, s)) Escribe(g, txt, f, C(255, 255, 255), 20, 8, 200, 30, Alinea.Cerca);
+                using (SKPaint p = Rel(C(255, 255, 255, 240))) g.DrawRect(new SKRect(22 + 13 * txt.Length, 14, 24.5f + 13 * txt.Length, 32), p);
+            }
+            using (Rocola.Nativo.Letra f = Fu(fam, 16, s))
+            {
+                for (int r = 0; r < 3; r++)
+                    for (int c = 0; c < 9; c++)
+                    {
+                        float x = 8 + 26 * c, y = 44 + 32 * r;
+                        Caja(g, x, y, 24, 28, 6, C(60, 100, 170, 60), C(110, 160, 230, 150), 1.4f);
+                        Escribe(g, FilasTeclas[r].Substring(c, 1), f, C(255, 255, 255), x, y, 24, 28, Alinea.Centro);
+                    }
+            }
+            using (Rocola.Nativo.Letra f = Fu(fam, 14, s))
+            {
+                Caja(g, 8, 140, 117, 28, 6, C(60, 100, 170, 60), C(110, 160, 230, 150), 1.4f);
+                Escribe(g, "ESPACIO", f, C(255, 255, 255), 8, 140, 117, 28, Alinea.Centro);
+                Caja(g, 129, 140, 111, 28, 6, C(228, 72, 72, 50), C(228, 72, 72, 170), 1.4f);
+                Escribe(g, "BORRAR", f, C(255, 255, 255), 129, 140, 111, 28, Alinea.Centro);
+            }
+            if (estado == 2)
+            {
+                Caja(g, 10, 174, 230, 28, 8, C(70, 130, 230, 90), C(110, 170, 240, 190), 1.8f);
+                using (Rocola.Nativo.Letra f = Fu(fam, 16, s)) Escribe(g, "Belanova", f, C(255, 255, 255), 20, 174, 210, 28, Alinea.Cerca);
             }
         }
+
+        private static void PintaCab(SKCanvas g, float s, string fam, string letra, int pagina, int total)
+        {
+            Caja(g, 1, 1, 268, 28, 10, C(12, 24, 52, 235), C(120, 170, 240, 200), 2);
+            using (SKPaint p = Rel(C(255, 214, 110))) g.DrawCircle(15, 15, 5, p);
+            using (Rocola.Nativo.Letra f = Fu(fam, 15, s)) Escribe(g, "LETRA " + letra, f, C(255, 255, 255), 26, 1, 100, 28, Alinea.Cerca);
+            using (Rocola.Nativo.Letra f = Fu(fam, 13, s)) Escribe(g, "pagina " + pagina + " de " + total, f, C(190, 210, 255), 130, 1, 130, 28, Alinea.Lejos);
+        }
+
+        private static void PintaLetras(SKCanvas g, float s, string fam)
+        {
+            Caja(g, 1, 1, 268, 28, 10, C(12, 24, 52, 235), C(120, 170, 240, 200), 2);
+            using (Rocola.Nativo.Letra f = Fu(fam, 15, s))
+            {
+                for (int i = 0; i < 9; i++) Escribe(g, Letras26.Substring(i, 1), f, C(230, 238, 255), 27 * i, 1, 27, 28, Alinea.Centro);
+                Escribe(g, "…", f, C(150, 170, 215), 27 * 9, 1, 27, 28, Alinea.Centro);
+            }
+        }
+
+        // un boton redondo chico (sin su rotulo de abajo del grande): VERDE «escribe» y ROJO «borra»
+        private static void PintaBotonChico(SKCanvas g, bool verde, bool on, float s, string fam)
+        {
+            SKColor c = verde ? C(70, 200, 105) : C(228, 72, 72), claro = verde ? C(130, 245, 165) : C(255, 130, 130), oscuro = verde ? C(30, 120, 60) : C(130, 30, 30);
+            if (on) { using (SKPaint p = Tra(C(255, 255, 255, 190), 4)) g.DrawCircle(42, 42, 39, p); using (SKPaint p = Rel(C(c.Red, c.Green, c.Blue, 90))) g.DrawCircle(42, 42, 41, p); }
+            using (SKShader sh = SKShader.CreateRadialGradient(new SKPoint(33, 30), 46, new[] { on ? C(255, 255, 255) : claro, c }, null, SKShaderTileMode.Clamp))
+            using (SKPaint p = new SKPaint { IsAntialias = true, Shader = sh }) g.DrawCircle(42, 42, on ? 33 : 35, p);
+            using (SKPaint p = Tra(oscuro, 3.4f)) g.DrawCircle(42, 42, on ? 33 : 35, p);
+            if (!on) using (SKPaint p = Rel(C(255, 255, 255, 110))) g.DrawOval(new SKRect(28, 18, 50, 28), p);
+            using (Rocola.Nativo.Letra f = Fu(fam, 15, s)) Escribe(g, verde ? "escribe" : "borra", f, C(255, 255, 255), 0, 82, 84, 24, Alinea.Centro);
+        }
+
+        // la ayuda: la estrella (SIN CARA) y su globo con la pregunta y las tres opciones de la rocola
+        private static void PintaEstrella(SKCanvas g, float s, string fam)
+        {
+            Caja(g, 1, 22, 258, 187, 18, C(24, 42, 74, 250), C(142, 215, 255, 220), 2.4f);
+            using (SKPath estrella = new SKPath())
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    double ang = -Math.PI / 2 + i * Math.PI / 5; float rr = (i % 2 == 0) ? 17f : 7.5f;
+                    float px = 234f + rr * (float)Math.Cos(ang), py = 21f + rr * (float)Math.Sin(ang);
+                    if (i == 0) estrella.MoveTo(px, py); else estrella.LineTo(px, py);
+                }
+                estrella.Close();
+                using (SKShader sh = SKShader.CreateRadialGradient(new SKPoint(230, 16), 26, new[] { C(255, 244, 170), C(240, 184, 40) }, null, SKShaderTileMode.Clamp))
+                using (SKPaint p = new SKPaint { IsAntialias = true, Shader = sh }) g.DrawPath(estrella, p);
+                using (SKPaint p = Tra(C(160, 105, 20), 2.4f)) g.DrawPath(estrella, p);
+            }
+            using (Rocola.Nativo.Letra f = Fu(fam, 11.5f, s)) Escribe(g, "¡HOLA! TE ACOMPAÑO PASO A PASO", f, C(150, 215, 255), 14, 30, 190, 18, Alinea.Cerca);
+            using (Rocola.Nativo.Letra f = Fu(fam, 20, s)) Escribe(g, "¿Qué quieres hacer?", f, C(246, 248, 255), 14, 50, 232, 32, Alinea.Cerca);
+            string[] nombres = { "Poner una canción", "Buscar una canción por su nombre", "Aprender a moverme" };
+            using (Rocola.Nativo.Letra f = Fu(fam, 12, s))
+                for (int i = 0; i < 3; i++)
+                {
+                    float y = 88 + 40 * i;
+                    Caja(g, 12, y, 236, 34, 9, C(28, 42, 68, 150), C(90, 113, 150, 190), 1.2f);
+                    Escribe(g, nombres[i], f, C(246, 248, 255), 18, y, 226, 34, Alinea.Cerca);
+                }
+        }
     }
+
 
     public partial class Form1
     {
@@ -541,17 +806,19 @@ namespace Rocola
             if (!attractOn || !atrVivo || !gpuEnabled || gpuPanel == null) { rocolaOsGuiaEnAtr = false; return; }
             double ahora = GpuPanel.AhoraMs();
             if (!rocolaOsGuiaEnAtr) { rocolaOsGuiaEnAtr = true; rocolaOsGuiaProxima = ahora + RocolaOsGuia.PrimeraMs; }
+            RocolaOsFv3GuiaRecoge(t);       // los dibujos que el hilo de fondo ya acabo
+            RocolaOsFv3GuiaPideHorneo(t);   // y, si falta, que se hornee (al entrar la atraccion: hay 12 s hasta que salga la primera vez)
             if (t.Has) return;
             if (t.Fin > 0 && t.Fin + RocolaOsGuia.RepiteMs > rocolaOsGuiaProxima) rocolaOsGuiaProxima = t.Fin + RocolaOsGuia.RepiteMs;
             if (ahora < rocolaOsGuiaProxima) return;
             if (searchOpen || configMode || ajustesAbiertos || AsistenteVisible || videoOn || !AvisoClaro()) return;
-            double total = RocolaOsGuia.TotalMs + RocolaOsGuia.SaleMs;
-            if (HayTopNoche())   // (la lista de «lo mas pedido» ocupa la pantalla 15 s de cada 45: la animacion sale en lo libre, con 1,5 s de aire)
+            if (t.Bmp == null || t.Creditos != CreditsPerCoin || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != RocolaOsFv3GuiaFamilia() || t.Subida != t.Ver) return;   // aun no estan los dibujos (horneados y subidos a la tarjeta): se espera
+            if (HayTopNoche())   // (la lista de «lo mas pedido» ocupa la pantalla 15 s de cada 45: la animacion no sale en sus ultimos 9 s de escaparate ni mientras sale; si la lista le cae encima, se para y sigue)
             {
                 double ciclo = VitrinaMs + TopMs, tt = (ahora - atrDesde) % ciclo;
-                if (tt < 2500 || tt + total + 1500 > VitrinaMs) return;
+                if (tt < 1500 || tt > VitrinaMs - 9000) return;
             }
-            try { RocolaOsFv3GuiaHornea(t); t.Desde = ahora; t.Salida = -1; t.Fin = 0; t.Cuadros = 0; t.Has = true; }
+            try { RocolaOsFv3GuiaPosiciona(t); t.Desde = ahora; t.Salida = -1; t.Fin = 0; t.Cuadros = 0; t.U = 0; t.Ultimo = 0; t.Rebobinada = false; t.Salidas++; t.Has = true; }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsFv3.F6, "sacar la guia", ex); rocolaOsGuiaProxima = ahora + RocolaOsGuia.RepiteMs; }
         }
 
@@ -561,21 +828,55 @@ namespace Rocola
             return attractOn && !searchOpen && !configMode && !ajustesAbiertos && !AsistenteVisible && !videoOn;
         }
 
-        private static string rocolaOsGuiaFamilia;
-        private void RocolaOsFv3GuiaHornea(RocolaOsGuiaTarjeta t)
+        // cuanto tapa la lista de «lo mas pedido» (0 = nada, 1 = toda la pantalla): mientras tapa, la guia se va y su reloj se para
+        internal float RocolaOsFv3GuiaCubierta()
+        {
+            return MezclaTop(GpuPanel.AhoraMs() - atrDesde, HayTopNoche());
+        }
+
+        private static string rocolaOsGuiaFamilia, rocolaOsGuiaFamResuelta;
+        private static string RocolaOsFv3GuiaFamilia() { if (rocolaOsGuiaFamResuelta == null) rocolaOsGuiaFamResuelta = Letras.Resuelve("Trebuchet MS"); return rocolaOsGuiaFamResuelta; }
+        private float RocolaOsFv3GuiaEscala()
         {
             int W = ClientSize.Width, H = ClientSize.Height;
-            float s = Math.Max(.6f, Math.Min(1.5f, Math.Min(W / 1280f, H / 1024f)));
-            if (s > W / (RocolaOsGuia.PW + 40f)) s = W / (RocolaOsGuia.PW + 40f);
-            string fam = Letras.Resuelve("Trebuchet MS");
-            if (t.Bmp == null || t.S != s || rocolaOsGuiaFamilia != fam)
+            // a 1280 de ancho o mas, a su tamano (1,0); con menos (1024x768) se achica solo lo que haga falta para caber con 30 px de aire a cada lado (la letra mas grande que se pueda)
+            return Math.Max(.6f, Math.Min(1f, (W - 60f) / RocolaOsGuia.PW));
+        }
+        // hornea los dibujos en un hilo de fondo (nice 19): al entrar la atraccion, o si cambio la escala (otra resolucion) o la letra
+        private void RocolaOsFv3GuiaPideHorneo(RocolaOsGuiaTarjeta t)
+        {
+            float s = RocolaOsFv3GuiaEscala(); string fam = RocolaOsFv3GuiaFamilia();
+            if (t.Horneando || t.Has || t.Nuevo != null) return;
+            int cr = CreditsPerCoin;
+            if (t.Bmp != null && t.S == s && t.Creditos == cr && rocolaOsGuiaFamilia == fam) return;
+            t.Horneando = true; RocolaOsGuia.Creditos = cr;
+            RocolaOs.Hilo("guia-hornea", () =>
             {
-                System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
-                SKBitmap[] nuevo = RocolaOsGuia.Hornea(s, fam);
-                if (t.Bmp != null) foreach (SKBitmap b in t.Bmp) if (b != null) b.Dispose();
-                t.Bmp = nuevo; t.S = s; t.Ver++; rocolaOsGuiaFamilia = fam;
-                RocolaOs.Apunta(RocolaOsFv3.F6, "los dibujos de la animacion horneados en " + sw.ElapsedMilliseconds + " ms (escala " + s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ")");
-            }
+                try
+                {
+                    System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+                    SKBitmap[] r = RocolaOsGuia.Hornea(s, fam);
+                    t.NuevoMs = sw.ElapsedMilliseconds; t.NuevoC = cr; t.NuevoS = s; t.NuevoFam = fam; t.Nuevo = r;
+                }
+                catch (Exception ex) { RocolaOs.Falla(RocolaOsFv3.F6, "hornear la guia", ex); }
+                finally { t.Horneando = false; }
+            });
+        }
+        // en el hilo de la pantalla: los dibujos horneados pasan a ser los de la guia (los de antes se sueltan)
+        private void RocolaOsFv3GuiaRecoge(RocolaOsGuiaTarjeta t)
+        {
+            SKBitmap[] nuevo = t.Nuevo;
+            if (nuevo == null || t.Has) return;
+            t.Nuevo = null;
+            SKBitmap[] viejo = t.Bmp;
+            t.Bmp = nuevo; t.Creditos = t.NuevoC; t.S = t.NuevoS; t.Ver++; rocolaOsGuiaFamilia = t.NuevoFam; t.Horneadas++;
+            if (viejo != null) foreach (SKBitmap b in viejo) if (b != null) b.Dispose();
+            long bytes = 0; foreach (SKBitmap b in nuevo) if (b != null) bytes += b.ByteCount;
+            RocolaOs.Apunta(RocolaOsFv3.F6, "los dibujos de la animacion horneados en " + t.NuevoMs + " ms, en un hilo de fondo (" + RocolaOsGuia.N + " dibujos, " + (bytes / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB, escala " + t.S.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ", " + (RocolaOsGuia.TotalMs / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s de animacion)");
+        }
+        private void RocolaOsFv3GuiaPosiciona(RocolaOsGuiaTarjeta t)
+        {
+            int W = ClientSize.Width, H = ClientSize.Height; float s = t.S;
             t.W = W; t.H = H;
             float pw = RocolaOsGuia.PW * s, ph = RocolaOsGuia.PH * s;
             t.Px = (W - pw) / 2f; t.Py = Math.Min(H * .84f - ph / 2f, H - 14f - ph);
@@ -590,29 +891,51 @@ namespace Rocola
         private readonly Tarjeta.Vtx[] fv3Quad = new Tarjeta.Vtx[6];
         private readonly RocolaOsGuiaItem[] fv3Items = new RocolaOsGuiaItem[48];
 
+        // la subida a la tarjeta es POCO A POCO (un 1,3 MB por cuadro como mucho) apenas estan horneados los dibujos, ANTES de que salga la guia: subir los 62 de golpe (7 MB) era un tiron de 30 a 90 ms
+        // cuando la guia salia. Cuando estan todos arriba, t.Subida vale su version y la guia puede salir.
+        private int fv3Sig, fv3VerPar = -1;
         private void RocolaOsFv3Prepara()
         {
             RocolaOsGuiaTarjeta t = RocolaOsFv3.Guia;
-            if (!t.Has || t.Bmp == null || (t.Ver == fv3Ver && fv3Tex[0] != IntPtr.Zero)) return;
-            for (int i = 0; i < RocolaOsGuia.N; i++)
-                if (t.Bmp[i] != null) fv3Tex[i] = Upload(fv3Tex[i], ref fv3Bw[i], ref fv3Bh[i], t.Bmp[i], out fv3U[i], out fv3V[i]);
-            fv3Ver = t.Ver;
+            if (t.Bmp == null || (t.Ver == fv3Ver && fv3Tex[0] != IntPtr.Zero)) return;
+            if (fv3VerPar != t.Ver) { fv3VerPar = t.Ver; fv3Sig = 0; }
+            long presupuesto = 1300000;
+            while (fv3Sig < RocolaOsGuia.N && presupuesto > 0)
+            {
+                int i = fv3Sig++;
+                if (t.Bmp[i] == null) continue;
+                fv3Tex[i] = Upload(fv3Tex[i], ref fv3Bw[i], ref fv3Bh[i], t.Bmp[i], out fv3U[i], out fv3V[i]);
+                presupuesto -= t.Bmp[i].ByteCount;
+            }
+            if (fv3Sig >= RocolaOsGuia.N) { fv3Ver = t.Ver; t.Subida = t.Ver; }
         }
 
         private void RocolaOsFv3Pinta()
         {
             RocolaOsGuiaTarjeta t = RocolaOsFv3.Guia;
-            if (!t.Has || fv3Tex[0] == IntPtr.Zero || t.Bmp == null) return;
+            if (!t.Has || fv3Tex[0] == IntPtr.Zero || t.Bmp == null || t.Subida != t.Ver) return;
             Form1 f = RocolaOs.LaRocola; if (f == null) return;
-            double ahora = AhoraMs(), u = ahora - t.Desde;
+            double ahora = AhoraMs(), u;
             bool peli = RocolaOsGuia.Peli != null && RocolaOsGuia.Peli.Length > 0;
-            if (peli) u = t.Cuadros * RocolaOsGuia.PeliPaso;   // (el video) 20 cuadros por segundo exactos (50 ms; con ROCOLA_GUIA_PELI_PASO otro paso, para una hoja de contactos)
+            float cub = 0f;
+            if (peli) u = RocolaOsGuia.PeliDesde + t.Cuadros * RocolaOsGuia.PeliPaso;   // (el video) 20 cuadros por segundo exactos (50 ms; con ROCOLA_GUIA_PELI_PASO otro paso, para una hoja de contactos)
+            else
+            {
+                // el reloj de la guia: avanza solo mientras se ve. Con la lista de «lo mas pedido» encima se para y, ya del todo tapada, vuelve al principio del paso en que iba
+                cub = f.RocolaOsFv3GuiaCubierta();
+                if (t.Ultimo <= 0) t.Ultimo = ahora;
+                double dt = Math.Min(100.0, Math.Max(0.0, ahora - t.Ultimo)); t.Ultimo = ahora;
+                if (cub <= .001f) { t.U += dt; t.Rebobinada = false; }
+                else if (cub >= .98f && !t.Rebobinada) { t.U = RocolaOsGuia.InicioDelPaso(t.U); t.Rebobinada = true; }
+                u = t.U;
+            }
             bool sigue = f.RocolaOsFv3GuiaSigue() && u < RocolaOsGuia.TotalMs;
             if (!sigue && t.Salida < 0) t.Salida = peli ? u : ahora;
             float env = Math.Min(1f, (float)(u / RocolaOsGuia.EntraMs));
             if (t.Salida >= 0) env = Math.Min(env, 1f - (float)(((peli ? u : ahora) - t.Salida) / RocolaOsGuia.SaleMs));
             if (t.Salida >= 0 && env <= 0f) { t.Has = false; t.Fin = ahora; return; }
             env = env * env * (3f - 2f * env);
+            env *= (1f - cub);
             int n = RocolaOsGuia.Arma(Math.Min(u, RocolaOsGuia.TotalMs - 1), env, fv3Items);
             float s = t.S;
             for (int k = 0; k < n; k++)
@@ -630,7 +953,7 @@ namespace Rocola
         private void RocolaOsFv3Suelta()
         {
             for (int i = 0; i < RocolaOsGuia.N; i++) { if (fv3Tex[i] != IntPtr.Zero) { Tarjeta.Suelta(fv3Tex[i]); fv3Tex[i] = IntPtr.Zero; } fv3Bw[i] = fv3Bh[i] = 0; }
-            fv3Ver = -1;
+            fv3Ver = -1; fv3VerPar = -1; fv3Sig = 0; RocolaOsFv3.Guia.Subida = -1;
         }
     }
 }
