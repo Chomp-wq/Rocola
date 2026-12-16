@@ -24,6 +24,11 @@
 // con cuantos hubo hoy y a que hora fue el ultimo (mientras haya habido uno en las ultimas 24 h); (3) Ctrl+F3 → Equipo → Estado: el renglon del
 // disco en rojo con lo mismo; (4) rocola-vivo.txt: «disco_errores=hoy N total M ultimo HH:mm dev». La cuenta va por dia (el dia del diario: cambia a
 // las 8 de la manana) y en memoria (se reinicia al apagar; lo de antes de abrir la rocola se vuelve a leer del nucleo al reabrirse).
+// (ARR55) LOS RENGLONES DE LOS SISTEMAS DE ARCHIVOS (ntfs3, EXT4) NO SON «ERRORES DEL DISCO»: un apagon deja «Mark volume as dirty due to NTFS
+// errors» o «EXT4-fs error» al reparar y no hay nada que respaldar. Se cuentan aparte («errores del sistema de archivos») y solo van a la
+// bitacora; el aviso rojo del telefono, el renglon de Equipo y rocola-vivo.txt (disco_errores=) cuentan solo lo de E/S del bloque
+// («I/O error, dev ...», «Buffer I/O error», «critical medium error») y del controlador (ata). El resumen «al abrir» se dice UNA vez por
+// encendido de la computadora (la marca esta en /run), no en cada reapertura de la rocola.
 // PARA PROBAR: ROCOLA_KMSG_ARCHIVO=<archivo> (un registro por renglon, como los de /dev/kmsg: «prioridad,secuencia,microsegundos,-;mensaje»; un
 // renglon sin cabecera cuenta como un error de ahora) se lee EN LUGAR de /dev/kmsg; ROCOLA_KMSG_DISCOS=sda,loop0,ata1 dice cuales son los discos
 // propios sin mirar /proc/mounts. La orden: rocola-xp --prueba-disco-errores (RocolaOs.DiscoErroresPrueba.cs).
@@ -126,6 +131,11 @@ namespace Rocola
             mensaje = msg;
             return dev;
         }
+        // el renglon (ya clasificado) es de un sistema de archivos y no del disco: ntfs3 o EXT4
+        internal static bool DeSistemaDeArchivos(string mensaje)
+        {
+            return mensaje != null && (mensaje.StartsWith("ntfs3", StringComparison.Ordinal) || mensaje.StartsWith("EXT4-fs", StringComparison.Ordinal));
+        }
         private static string Hasta(string s, int desde, char fin)
         {
             if (desde >= s.Length) return null;
@@ -206,6 +216,7 @@ namespace Rocola
         // ---------------------------------------------------------------- la cuenta (por dia, en memoria)
         private static readonly Dictionary<string, int> porDia = new Dictionary<string, int>(StringComparer.Ordinal);
         private static long total, lecturas, escrituras, desdeRenglon, antesDeAbrir;
+        private static long fsTotal, fsDesdeRenglon; private static string fsUltimo;   // (ARR55) los de ntfs3 y EXT4, aparte
         private static DateTime ultimo = DateTime.MinValue; private static long ultimoMs = long.MinValue; private static string ultimoDev, ultimoMsg;
         private static long renglonMs = long.MinValue / 2; private static bool resumenDeArranque;
         internal static long Total { get { lock (cj) return total; } }
@@ -218,6 +229,7 @@ namespace Rocola
             bool esc; string msg; long us;
             string dev = Clasifica(registro, out esc, out msg, out us);
             if (dev == null || !Propio(dev)) return false;
+            if (DeSistemaDeArchivos(msg)) { lock (cj) { fsTotal++; fsDesdeRenglon++; fsUltimo = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " " + dev + ": " + msg; } return true; }
             DateTime cuando = DateTime.Now;
             if (us >= 0 && ahoraUs >= 0 && us <= ahoraUs) cuando = cuando.AddTicks(-(ahoraUs - us) * 10);
             Cuenta(cuando, Environment.TickCount64 - (us >= 0 && ahoraUs >= 0 && us <= ahoraUs ? (ahoraUs - us) / 1000 : 0), dev, msg, esc, viejo);
@@ -240,7 +252,7 @@ namespace Rocola
         {
             lock (cj)
             {
-                porDia.Clear(); total = lecturas = escrituras = desdeRenglon = antesDeAbrir = 0;
+                porDia.Clear(); total = lecturas = escrituras = desdeRenglon = antesDeAbrir = 0; fsTotal = fsDesdeRenglon = 0; fsUltimo = null;
                 ultimo = DateTime.MinValue; ultimoMs = long.MinValue; ultimoDev = ultimoMsg = null; renglonMs = long.MinValue / 2; resumenDeArranque = false;
                 propios = null; buscadosMs = long.MinValue / 2;
             }
@@ -258,17 +270,39 @@ namespace Rocola
                 if (antesDeAbrir > 0 && !resumenDeArranque)
                 {
                     resumenDeArranque = true;
-                    (r ??= new List<string>()).Add("al abrir: " + antesDeAbrir.ToString(CultureInfo.InvariantCulture) + (antesDeAbrir == 1 ? " error" : " errores") + " del disco en el nucleo desde que se prendio la computadora (discos: " + string.Join(",", Ordenados(propios)) + "); el ultimo: " + Ultimo());
+                    if (!ResumenYaDicho()) (r ??= new List<string>()).Add("al abrir: " + antesDeAbrir.ToString(CultureInfo.InvariantCulture) + (antesDeAbrir == 1 ? " error" : " errores") + " del disco en el nucleo desde que se prendio la computadora (discos: " + string.Join(",", Ordenados(propios)) + "); el ultimo: " + Ultimo());
                 }
-                if (desdeRenglon > 0 && (cerrando || ahoraMs - renglonMs >= RenglonCadaMs))
+                if ((desdeRenglon > 0 || fsDesdeRenglon > 0) && (cerrando || ahoraMs - renglonMs >= RenglonCadaMs))
                 {
                     renglonMs = ahoraMs;
-                    (r ??= new List<string>()).Add(desdeRenglon.ToString(CultureInfo.InvariantCulture) + (desdeRenglon == 1 ? " error" : " errores") + " del disco (hoy van " + HoySinCerrojo(DateTime.Now).ToString(CultureInfo.InvariantCulture)
-                        + ", desde el encendido " + total.ToString(CultureInfo.InvariantCulture) + "); el ultimo: " + Ultimo());
-                    desdeRenglon = 0;
+                    if (fsDesdeRenglon > 0)
+                    {
+                        (r ??= new List<string>()).Add(fsDesdeRenglon.ToString(CultureInfo.InvariantCulture) + (fsDesdeRenglon == 1 ? " renglon" : " renglones") + " de un sistema de archivos (ntfs3 o EXT4; es lo que deja un apagon, no es del disco ni avisa nada; desde el encendido "
+                            + fsTotal.ToString(CultureInfo.InvariantCulture) + "); el ultimo: " + fsUltimo);
+                        fsDesdeRenglon = 0;
+                    }
+                    if (desdeRenglon > 0)
+                    {
+                        (r ??= new List<string>()).Add(desdeRenglon.ToString(CultureInfo.InvariantCulture) + (desdeRenglon == 1 ? " error" : " errores") + " del disco (hoy van " + HoySinCerrojo(DateTime.Now).ToString(CultureInfo.InvariantCulture)
+                            + ", desde el encendido " + total.ToString(CultureInfo.InvariantCulture) + "); el ultimo: " + Ultimo());
+                        desdeRenglon = 0;
+                    }
                 }
                 return r ?? nada;
             }
+        }
+        // «al abrir» una vez por encendido de la computadora: la marca esta en /run (se borra al apagar); la rocola reabierta no la repite
+        private static bool ResumenYaDicho()
+        {
+            try
+            {
+                string run = Environment.GetEnvironmentVariable("ROCOLA_RUN"); if (string.IsNullOrEmpty(run)) run = "/run";
+                string m = Path.Combine(run, "rocola-disco-errores-resumen");
+                if (File.Exists(m)) return true;
+                File.WriteAllText(m, "1\n");
+            }
+            catch { }
+            return false;
         }
         private static int HoySinCerrojo(DateTime t) { int n; return porDia.TryGetValue(AtraccionSemanaDatos.ClaveDia(t), out n) ? n : 0; }
         private static string Ultimo() { return ultimo.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " " + ultimoDev + ": " + ultimoMsg; }
