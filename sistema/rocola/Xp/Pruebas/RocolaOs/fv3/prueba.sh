@@ -24,6 +24,8 @@ for e in $escenas; do
         d=$(datos "$n") || exit 1
         abre "$n" "$d" "$pr" "17:67,43:67,44:27+38,46:76,46.3:79,46.6:83" 63 $med "40:$W/$n-pared.png,52:$W/$n-buscador.png" ""
         d=$(datos "$n-atr") || exit 1
+        # (la atraccion elige al azar el disco del escaparate -Form1.Biblioteca.cs, new Random()-: con un solo disco en los datos sale siempre el mismo y se puede comparar)
+        for x in "$d"/musica/*/; do [ "$x" = "$(ls -d "$d"/musica/*/ | head -1)" ] || rm -rf "$x"; done
         abre "$n-atr" "$d" "$pr" "" 66 $med "57:$W/$n-atr1.png,62:$W/$n-atr2.png" ""
       done
       for f in pared buscador; do si "apagado $med: $f con todo apagado no difiere de la base mas que la base de si misma ($(python3 "$G/mide.py" ruido "$W/apagado-$med-base-$f.png" "$W/apagado-$med-base2-$f.png" "$W/apagado-$med-nuevo-$f.png"))" python3 "$G/mide.py" ruido "$W/apagado-$med-base-$f.png" "$W/apagado-$med-base2-$f.png" "$W/apagado-$med-nuevo-$f.png"; done

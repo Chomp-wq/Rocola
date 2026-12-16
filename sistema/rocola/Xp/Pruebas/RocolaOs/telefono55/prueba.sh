@@ -116,7 +116,7 @@ fi
 if [[ " $escenas " == *" anuncio "* ]]; then
   echo "== anuncio (F35, anuncio_bar)"
   d=$(datos anuncio "anuncio_bar=1"); arranca anuncio "$d" 45 "$PF3"
-  if enlaza anuncio "Telefono de Diego"; then
+  if enlaza anuncio "Telefono del Dueno"; then
     sleep 2; estado > "$W/anuncio/e0.json"; H "$T/" > "$W/anuncio/pagina.html"
     si "anuncio: el estado trae «anuncio» apagado y vacio, con el tope de 60" PY "$W/anuncio/e0.json" 'd["anuncio"]["on"]==False and d["anuncio"]["texto"]=="" and d["anuncio"]["max"]==60'
     si "anuncio: la pagina trae «Anuncios del bar» en «Y mas»" grep -q 'Anuncios del bar' "$W/anuncio/pagina.html"
@@ -135,7 +135,7 @@ if [[ " $escenas " == *" anuncio "* ]]; then
     si "anuncio: dias fuera de 0..127 se rechazan (400)" test "$(cod -X POST "$T/api/t55/anuncio?on=1&texto=x&dias=999")" = 400
     sleep 0.3
     si "anuncio: una hora que no existe se rechaza (400)" test "$(cod -X POST "$T/api/t55/anuncio?on=1&texto=x&dias=1&desde=25:00")" = 400
-    si "anuncio: la bitacora apunta el cambio con el NOMBRE del telefono" bash -c "grep -i 'anuncio' '$d/rocola_os_bitacora.txt' | grep -q 'Telefono de Diego'"
+    si "anuncio: la bitacora apunta el cambio con el NOMBRE del telefono" bash -c "grep -i 'anuncio' '$d/rocola_os_bitacora.txt' | grep -q 'Telefono del Dueno'"
   else echo "MAL   anuncio: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin anuncio
 fi
@@ -171,7 +171,7 @@ if [[ " $escenas " == *" algo "* ]]; then
   for k in $(seq -w 1 21); do echo viejo > "$d/rocola_algo_paso/algo-paso-2026-12-01-0000$k-otra.txt"; done; echo RIFF > "$d/rocola_algo_paso/algo-paso-2026-12-01-000001-otra.wav"
   # dos monedas y dos canciones que suenan (la salida nueva llena su anillo)
   arranca algo "$d" 120 "$PF3,18:67,18.4:67,19:40,19.6:40,20:13,21.5:13" ROCOLA_SALIDA_NUEVA_PCM=reloj
-  if enlaza algo "Telefono de Diego"; then
+  if enlaza algo "Telefono del Dueno"; then
     sleep 2; H "$T/" > "$W/algo/pagina.html"; estado > "$W/algo/e0.json"
     si "algo: la pagina trae el boton «Algo pasó» debajo de «Ahora suena» (antes de Spotify)" python3 -c 'import sys;s=open(sys.argv[1]).read();a=s.find("id=\"tAhora\"");b=s.find("id=\"apBoton\"");c=s.find("id=\"tSp\"");sys.exit(0 if 0<a<b<c else 1)' "$W/algo/pagina.html"
     si "algo: la pagina trae las cuatro opciones" bash -c "for x in moneda trabo sono_mal otra; do grep -q \"data-q=\\\"\$x\\\"\" '$W/algo/pagina.html' || exit 1; done"
@@ -183,7 +183,7 @@ if [[ " $escenas " == *" algo "* ]]; then
     sleep 6
     TX=$(ls "$d/rocola_algo_paso/"algo-paso-2026-12-1*-sono_mal.txt 2>/dev/null | head -1); WV=${TX%.txt}.wav
     si "algo: se guardo el archivo de texto en rocola_algo_paso/ de los datos" test -s "$TX"
-    si "algo: lleva la hora, el NOMBRE del telefono y lo que paso" bash -c "grep -q '^Hora: 20' '$TX' && grep -q '^Telefono: Telefono de Diego$' '$TX' && grep -q '^Que paso: Sonó mal$' '$TX'"
+    si "algo: lleva la hora, el NOMBRE del telefono y lo que paso" bash -c "grep -q '^Hora: 20' '$TX' && grep -q '^Telefono: Telefono del Dueno$' '$TX' && grep -q '^Que paso: Sonó mal$' '$TX'"
     si "algo: lleva lo que veia el telefono (lo que suena, cola y creditos), vivo.txt, el nucleo y las bitacoras" bash -c "grep -q '\"creditos\"' '$TX' && grep -q '^== /run/rocola-vivo.txt' '$TX' && grep -q '^== El nucleo' '$TX' && grep -q '^== rocola_os_bitacora.txt' '$TX'"
     si "algo: de la bitacora solo van los ultimos 10 minutos (ningun renglon con fecha de antes)" python3 - "$TX" <<'EOF'
 import sys,datetime,re
@@ -202,7 +202,7 @@ EOF
     for x in moneda trabo otra; do orden "api/t55/algo-paso?que=$x" > "$W/algo/o-$x.json"; sleep 3; done
     si "algo: los otros tres tambien se guardan (sin WAV)" bash -c "for x in moneda trabo otra; do ls '$d/rocola_algo_paso/'algo-paso-2026-12-1*-\$x.txt >/dev/null 2>&1 || exit 1; ls '$d/rocola_algo_paso/'algo-paso-2026-12-1*-\$x.wav >/dev/null 2>&1 && exit 1; done; exit 0"
     si "algo: se quedan como mucho 20 (los mas viejos fuera, con su WAV)" bash -c "[ \$(ls '$d/rocola_algo_paso/'*.txt | wc -l) = 20 ] && [ ! -e '$d/rocola_algo_paso/algo-paso-2026-12-01-000001-otra.txt' ] && [ ! -e '$d/rocola_algo_paso/algo-paso-2026-12-01-000001-otra.wav' ]"
-    si "algo: la bitacora apunta cada uno con el NOMBRE del telefono" bash -c "[ \$(grep -c 'Algo pasó» desde el telefono «Telefono de Diego»' '$d/rocola_os_bitacora.txt') -ge 4 ]"
+    si "algo: la bitacora apunta cada uno con el NOMBRE del telefono" bash -c "[ \$(grep -c 'Algo pasó» desde el telefono «Telefono del Dueno»' '$d/rocola_os_bitacora.txt') -ge 4 ]"
     sleep 1.2; H -X POST "$T/api/bitacora/preparar" > /dev/null; sleep 6
     H -o "$W/algo/bitacora.zip" "$T/descarga/bitacora.zip"
     si "algo: lo guardado sale en la bitacora del telefono (el .zip), con el WAV" bash -c "unzip -l '$W/algo/bitacora.zip' | grep -q 'sono_mal.txt' && unzip -l '$W/algo/bitacora.zip' | grep -q 'sono_mal.wav'"
@@ -335,7 +335,7 @@ if [[ " $escenas " == *" f3 "* ]]; then
   echo "== f3 (Ctrl+F3 -> Telefono: las pestanas «Telefonos» y «Mas funciones», apagado y encendido)"
   # cuatro telefonos INVENTADOS (huellas de 64 «a», «b», ... que no son de ninguna llave): uno viejo, uno seguro, un encargado seguro y un encargado viejo
   ahora=$(date +%s)
-  falsos() { printf '%s\tCelular de Diego\t%s\t%s\n%s\tTablet de la barra\t%s\t%s\ts\n%s\tCelular de Ana\t%s\t%s\tse\n%s\tCelular de Beto\t%s\t%s\te\n' \
+  falsos() { printf '%s\tCelular del Dueno\t%s\t%s\n%s\tTablet de la barra\t%s\t%s\ts\n%s\tCelular de Ana\t%s\t%s\tse\n%s\tCelular de Beto\t%s\t%s\te\n' \
       "$(printf 'a%.0s' $(seq 64))" $((ahora-86400*9)) $((ahora-300)) "$(printf 'b%.0s' $(seq 64))" $((ahora-86400*3)) $((ahora-7200)) \
       "$(printf 'c%.0s' $(seq 64))" $((ahora-86400)) $((ahora-60)) "$(printf 'd%.0s' $(seq 64))" $((ahora-86400*2)) $((ahora-86400)); }
   for c in apagado encendido; do

@@ -29,6 +29,7 @@ namespace Rocola
     internal sealed class RocolaOsGuiaTarjeta
     {
         internal volatile bool Has;
+        internal long FalloHasta;                 // (el horneo fallo: no se reintenta antes de esta hora, Environment.TickCount64)
         internal SKBitmap[] Bmp; internal int Ver; internal float S; internal int W, H;
         internal float Px, Py;                    // la esquina de arriba a la izquierda del cuadro (pixeles)
         internal double Desde, Salida = -1, Fin;  // el reloj del panel (GpuPanel.AhoraMs)
@@ -431,17 +432,21 @@ namespace Rocola
         internal static SKBitmap[] Hornea(float s, string fam)
         {
             SKBitmap[] r = new SKBitmap[N];
-            for (int id = 0; id < N; id++)
+            try
             {
-                SKBitmap b = Mapa(id, s);
-                using (SKCanvas g = new SKCanvas(b))
+                for (int id = 0; id < N; id++)
                 {
-                    g.Clear(SKColors.Transparent);
-                    g.Scale(b.Width / Wd[id], b.Height / Ht[id]);
-                    Pinta(g, id, s, fam);
+                    SKBitmap b = Mapa(id, s);
+                    r[id] = b;
+                    using (SKCanvas g = new SKCanvas(b))
+                    {
+                        g.Clear(SKColors.Transparent);
+                        g.Scale(b.Width / Wd[id], b.Height / Ht[id]);
+                        Pinta(g, id, s, fam);
+                    }
                 }
-                r[id] = b;
             }
+            catch { foreach (SKBitmap b in r) if (b != null) b.Dispose(); throw; }   // (si falla a medias, lo ya hecho se suelta)
             return r;
         }
 
@@ -847,6 +852,7 @@ namespace Rocola
         {
             float s = RocolaOsFv3GuiaEscala(); string fam = RocolaOsFv3GuiaFamilia();
             if (t.Horneando || t.Has || t.Nuevo != null) return;
+            if (Environment.TickCount64 < t.FalloHasta) return;   // (si el horneo fallo, no se reintenta cada segundo: espera 60 s)
             int cr = CreditsPerCoin;
             if (t.Bmp != null && t.S == s && t.Creditos == cr && rocolaOsGuiaFamilia == fam) return;
             t.Horneando = true; RocolaOsGuia.Creditos = cr;
@@ -858,7 +864,7 @@ namespace Rocola
                     SKBitmap[] r = RocolaOsGuia.Hornea(s, fam);
                     t.NuevoMs = sw.ElapsedMilliseconds; t.NuevoC = cr; t.NuevoS = s; t.NuevoFam = fam; t.Nuevo = r;
                 }
-                catch (Exception ex) { RocolaOs.Falla(RocolaOsFv3.F6, "hornear la guia", ex); }
+                catch (Exception ex) { t.FalloHasta = Environment.TickCount64 + 60000; RocolaOs.Falla(RocolaOsFv3.F6, "hornear la guia", ex); }
                 finally { t.Horneando = false; }
             });
         }
