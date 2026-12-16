@@ -5,6 +5,8 @@
 // para el disco pero no salga como renglon de USB; la bitacora como mucho un renglon por minuto; la cuenta por dia (cambia a las 8 de la manana);
 // el aviso del telefono (lectura, escritura, se quita a las 24 h) y el renglon de Ctrl+F3 -> Equipo -> Estado. No necesita /dev/kmsg ni discos
 // de verdad (ROCOLA_KMSG_DISCOS dice cuales son los propios).
+// (ARR55) Los renglones de ntfs3 y EXT4 (lo que deja un apagon) van aparte: no cuentan para el aviso rojo, ni para Equipo, ni para rocola-vivo.txt;
+// el «al abrir» no se repite en cada reapertura de la rocola (la marca va en una carpeta de prueba, no en /run).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -32,18 +34,20 @@ namespace Rocola
             {
                 Directory.CreateDirectory(dir);
                 Environment.SetEnvironmentVariable("ROCOLA_KMSG_DISCOS", "sda,sda1,loop0,ata1");
+                RocolaOsDiscoErrores.MarcaDichos = Path.Combine(dir, "dichos");
                 RocolaOsDiscoErrores.Reinicia();
                 Clasifica();
                 Archivo(dir);
                 Viejos();
                 Bitacora();
                 Aviso();
+                Apagon();
             }
             catch (Exception ex) { Si("sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
             finally
             {
                 TeclasBitacora.Salida = salidaAntes; TeclasBitacora.PonReloj(null);
-                Environment.SetEnvironmentVariable("ROCOLA_KMSG_DISCOS", antes); RocolaOsDiscoErrores.Reinicia();
+                Environment.SetEnvironmentVariable("ROCOLA_KMSG_DISCOS", antes); RocolaOsDiscoErrores.Reinicia(); RocolaOsDiscoErrores.MarcaDichos = null;
                 try { Directory.Delete(dir, true); } catch { }
             }
             Console.WriteLine("\nresumen: " + bien + " bien y " + mal + " mal");
@@ -100,8 +104,8 @@ namespace Rocola
             Si("el renglon a medias espera", pos > 0 && pos < new FileInfo(ruta).Length);
             File.AppendAllText(ruta, "tor 1 op 0x0:(READ)\nEXT4-fs error (device loop0): ext4_find_entry:1455: reading directory lblock 0\n");
             pos = TeclasBitacora.LeeArchivoDesde(ruta, pos);
-            Si("lo que se le agrega despues tambien se lee (" + RocolaOsDiscoErrores.Total + ")", RocolaOsDiscoErrores.Total == 5 && pos == new FileInfo(ruta).Length);
-            Si("leer otra vez sin nada nuevo no cuenta nada", TeclasBitacora.LeeArchivoDesde(ruta, pos) == pos && RocolaOsDiscoErrores.Total == 5);
+            Si("lo que se le agrega despues tambien se lee; el de EXT4 va aparte (" + RocolaOsDiscoErrores.Total + " y " + RocolaOsDiscoErrores.FsTotal + ")", RocolaOsDiscoErrores.Total == 4 && RocolaOsDiscoErrores.FsTotal == 1 && pos == new FileInfo(ruta).Length);
+            Si("leer otra vez sin nada nuevo no cuenta nada", TeclasBitacora.LeeArchivoDesde(ruta, pos) == pos && RocolaOsDiscoErrores.Total == 4 && RocolaOsDiscoErrores.FsTotal == 1);
         }
 
         // ---------------------------------------------------------------- lo de antes de abrir la rocola
@@ -124,6 +128,52 @@ namespace Rocola
             string[] av = RocolaOsDiscoErrores.AvisoDe(DateTime.Now, Environment.TickCount64);
             DateTime fue = DateTime.Now.AddTicks(-atras * 10);
             Si("y a que hora fue (hace " + (atras / 60000000) + " min: " + (av != null ? av[2] : "") + ")", av != null && (av[2].Contains(fue.ToString("HH:mm")) || av[2].Contains(fue.AddMinutes(-1).ToString("HH:mm"))));
+            // (ARR55) la rocola se reabre en el mismo encendido: el nucleo le vuelve a dar el mismo error viejo
+            RocolaOsDiscoErrores.Reinicia();
+            TeclasBitacora.UnRegistro("3,10," + hace + ",-;I/O error, dev sda, sector 1 op 0x0:(READ)\n", desde);
+            r = RocolaOsDiscoErrores.Renglones(Environment.TickCount64);
+            Si("reabierta en el mismo encendido: el «al abrir» no se repite (" + string.Join(" | ", r) + ")", r.Count == 0 && RocolaOsDiscoErrores.Total == 1);
+            Si("pero el aviso del telefono sigue (los errores de las ultimas 24 h)", RocolaOsDiscoErrores.AvisoDe(DateTime.Now, Environment.TickCount64) != null);
+            // mientras estaba cerrada hubo otro: al reabrir dice los dos y cual faltaba
+            RocolaOsDiscoErrores.Reinicia();
+            TeclasBitacora.UnRegistro("3,10," + hace + ",-;I/O error, dev sda, sector 1 op 0x0:(READ)\n", desde);
+            TeclasBitacora.UnRegistro("3,13," + (hace + 1000) + ",-;I/O error, dev sda, sector 2 op 0x0:(READ)\n", desde);
+            r = RocolaOsDiscoErrores.Renglones(Environment.TickCount64);
+            Si("uno nuevo mientras estaba cerrada: lo dice, y que el otro ya se habia dicho (" + string.Join(" | ", r) + ")", r.Count == 1 && r[0].StartsWith("al abrir: 2 errores del disco", StringComparison.Ordinal) && r[0].Contains("1 no se habia dicho") && r[0].Contains("los otros 1"));
+            // un error de mientras estuvo abierta (dicho en su renglon) tampoco se repite al reabrir
+            long ahoraMs = Environment.TickCount64;
+            TeclasBitacora.UnRegistro("3,14," + (desde + 2000) + ",-;I/O error, dev sda, sector 3 op 0x0:(READ)\n", desde);
+            r = RocolaOsDiscoErrores.Renglones(ahoraMs + 61000);
+            RocolaOsDiscoErrores.Reinicia();
+            foreach (string reg in new[] { "3,10," + hace, "3,13," + (hace + 1000), "3,14," + (desde + 2000) })
+                TeclasBitacora.UnRegistro(reg + ",-;I/O error, dev sda, sector 9 op 0x0:(READ)\n", desde + 5000);
+            List<string> r2 = RocolaOsDiscoErrores.Renglones(Environment.TickCount64);
+            Si("uno dicho en su renglon mientras estaba abierta tampoco se repite al reabrir (" + string.Join(" | ", r) + " / " + string.Join(" | ", r2) + ")", r.Count == 1 && r[0].StartsWith("1 error del disco", StringComparison.Ordinal) && r2.Count == 0 && RocolaOsDiscoErrores.Total == 3);
+        }
+
+        // ---------------------------------------------------------------- (ARR55) lo que deja un apagon no es «el disco»
+        private static void Apagon()
+        {
+            Console.WriteLine("== lo que deja un apagon (ntfs3, EXT4) no avisa «respalda tu musica»");
+            RocolaOsDiscoErrores.Reinicia();
+            long desde = RocolaOsDiscoErrores.RelojNucleoUs();
+            TeclasBitacora.UnRegistro("3,20," + (desde + 10) + ",-;ntfs3(sda1): Mark volume as dirty due to NTFS errors\n", desde);
+            TeclasBitacora.UnRegistro("3,21," + (desde + 20) + ",-;ntfs3: sda1: ino=5, \"$MFT\" mft corrupted\n", desde);
+            TeclasBitacora.UnRegistro("2,22," + (desde + 30) + ",-;EXT4-fs error (device loop0): ext4_lookup:1855: inode #12: comm rocola-xp: deleted inode referenced: 77\n", desde);
+            TeclasBitacora.UnRegistro("3,23," + (desde + 40) + ",-;EXT4-fs (loop0): I/O error while writing superblock\n", desde);
+            Si("cuatro renglones de ntfs3/EXT4: no son errores del disco (" + RocolaOsDiscoErrores.Total + " y aparte " + RocolaOsDiscoErrores.FsTotal + ")", RocolaOsDiscoErrores.Total == 0 && RocolaOsDiscoErrores.FsTotal == 4);
+            Si("sin aviso rojo en el telefono", RocolaOsDiscoErrores.AvisoDe(DateTime.Now, Environment.TickCount64) == null);
+            StringBuilder sb = new StringBuilder(); RocolaOsDiscoErrores.Renglones(sb);
+            Si("rocola-vivo.txt sigue en cero (" + sb.ToString().Trim() + ")", sb.ToString().StartsWith("disco_errores=hoy 0 total 0", StringComparison.Ordinal));
+            List<string> r = RocolaOsDiscoErrores.Renglones(Environment.TickCount64 + 61000);
+            Si("van a la bitacora en su propio renglon (" + string.Join(" | ", r) + ")", r.Count == 1 && r[0].StartsWith("4 renglones de un sistema de archivos", StringComparison.Ordinal) && r[0].Contains("superblock"));
+            if (RocolaOs.Encendida(RocolaOsDiscoErrores.Nombre))
+            {
+                Form1.UnicaLuz l; string txt = Form1.RocolaOsPruebaEstadoDisco(out l, true);
+                Si("y el renglon de Equipo no se pone rojo (" + txt + ")", l != Form1.UnicaLuz.Mal && !txt.Contains("errores de"));
+            }
+            TeclasBitacora.UnRegistro("3,24," + (desde + 50) + ",-;I/O error, dev sda, sector 5 op 0x0:(READ)\n", desde);
+            Si("un error de E/S de verdad si avisa", RocolaOsDiscoErrores.Total == 1 && RocolaOsDiscoErrores.AvisoDe(DateTime.Now, Environment.TickCount64) != null);
         }
 
         // ---------------------------------------------------------------- la bitacora: como mucho uno por minuto; la cuenta por dia

@@ -13,3 +13,5 @@ CONFIG_ACPID=y
 CONFIG_FEATURE_ACPID_COMPAT=y
 # Internet: la hora por NTP (rocola-actualiza la pone antes de hablar con GitHub)
 CONFIG_NTPD=y
+# La vigilancia del chipset (B22): el applet watchdog va en el initramfs y en S01vigilante; sin el, no hay vigilante
+CONFIG_WATCHDOG=y

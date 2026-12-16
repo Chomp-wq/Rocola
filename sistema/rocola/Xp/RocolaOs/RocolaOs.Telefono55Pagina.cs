@@ -62,9 +62,12 @@ function anResumen(v){var l=[],i;for(i=0;i<7;i++)if(v.dias&(1<<i))l.push(AN.dn[i
 function anPintaForm(){var v=AN.v;if(!v)return;sw($('anOn'),v.on);$('anTx').value!==v.texto&&document.activeElement!==$('anTx')&&($('anTx').value=v.texto);
  var t=anLimpia($('anTx').value).replace(/ $/,''),n=anLetras(t);$('anCta').textContent=n+' de '+AN.max+' letras';$('anCta').className='anCta'+(n>AN.max?' mal':'');$('anPrev').textContent=t||'Tu anuncio';
  var h='';for(var i=0;i<7;i++)h+='<button type="button" data-d="'+i+'"'+(v.dias&(1<<i)?' class="s"':'')+'>'+AN.dl[i]+'</button>';$('anDias').innerHTML=h;
- $('anD').textContent=anHora(v.desde);$('anH').textContent=anHora(v.hasta);$('anRes').textContent=anResumen(v)}
+ $('anD').textContent=anHora(v.desde);$('anH').textContent=anHora(v.hasta);$('anRes').textContent=anResumen(v);anPintaEstTx()}
+/* (ARR55, E2) debajo de «Anuncio» dice lo que muestra el interruptor: si se movio y no se ha guardado, «… · sin guardar» (antes decia lo guardado) */
+function anPintaEstTx(){var A=E&&E.anuncio,v=AN.v;if(!A)return;
+ $('anEst').textContent=AN.sucio&&v&&v.on!=A.on?(v.on?'Encendido':'Apagado')+' · sin guardar':A.on?(A.sale?'Encendido · sale ahora':'Encendido · '+anResumen(A).replace(/\.$/,'').toLowerCase()):'Apagado'}
 function anPintaEst(){var A=E&&E.anuncio;if(!A)return;AN.max=A.max;if(!AN.sucio||!AN.v){AN.v={on:A.on,texto:A.texto,dias:A.dias,desde:A.desde,hasta:A.hasta};anPintaForm()}
- $('anEst').textContent=A.on?(A.sale?'Encendido · sale ahora':'Encendido · '+anResumen(A).replace(/\.$/,'').toLowerCase()):'Apagado'}
+ anPintaEstTx()}
 function anAbre(){var l=$('pMas').children;for(var i=0;i<l.length;i++)if(l[i].id!='anVista')l[i].setAttribute('data-an',l[i].style.display||'-'),l[i].style.display='none';$('anVista').className='';AN.sucio=false;AN.v=null;anPintaEst();window.scrollTo(0,0)}
 function anCierra(){var l=$('pMas').children;for(var i=0;i<l.length;i++){var d=l[i].getAttribute('data-an');if(d!==null){l[i].style.display=d=='-'?'':d;l[i].removeAttribute('data-an')}}$('anVista').className='oculto';AN.sucio=false}
 function anCambia(f){if(!AN.v)return;f(AN.v);AN.sucio=true;$('anOk').textContent='';anPintaForm()}
@@ -114,6 +117,7 @@ var ops=v.querySelectorAll('.apOp');for(var i=0;i<ops.length;i++)ops[i].onclick=
 .t1Aviso{border:1px solid #8a6a2c;border-radius:14px;background:rgba(233,196,106,.10);color:var(--am);padding:12px 14px;margin:0 0 12px;font-size:15px}.t1Aviso b{display:block;font-size:17px;margin-bottom:4px}
 .barra .t2chip{margin-left:8px;margin-right:auto;border:1px solid #8a6a2c;border-radius:99px;color:var(--am);font-size:12px;font-weight:800;padding:2px 8px}
 body.t2e .pdq,body.t2e .pdfondo,body.t2e #tSp,body.t2e #pInicio>.t:not([id]),body.t2e #idPerfiles,body.t2e #idPantFila,body.t2e #mas,body.t2e #nav,body.t2e #pAj,body.t2e #pMas,body.t2e #anVista{display:none!important}
+.t2gris #t2Nom,.t2gris #t2Pide{opacity:.45}.t2gris #t2No{color:var(--mu)}
 #t2Cv{display:block;margin:12px auto 6px;background:#fff;border-radius:8px;width:232px;height:232px;image-rendering:pixelated}#t2Qr .pq{text-align:center}
 """;
         private const string inicioT12 = """
@@ -122,7 +126,7 @@ body.t2e .pdq,body.t2e .pdfondo,body.t2e #tSp,body.t2e #pInicio>.t:not([id]),bod
         private const string masT12 = """
 <div class="t oculto" id="t2Card"><div class="pq">TELÉFONOS DE ENCARGADO</div><p class="pq">Pone canciones y mueve la fila; no ve el volumen, el modo noche, los ajustes ni «Y más». Se quita solo desde la rocola (Ctrl+F3 → Teléfono).</p>
  <input id="t2Nom" maxlength="24" placeholder="Su nombre (ej. Celular de Ana)" autocomplete="off" style="width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--t2);color:inherit">
- <button class="btn" id="t2Pide" type="button" style="margin-top:10px">Agregar teléfono de encargado</button><div class="pq" id="t2Mal"></div>
+ <button class="btn" id="t2Pide" type="button" style="margin-top:10px">Agregar teléfono de encargado</button><div class="pq oculto" id="t2No">Primero vuelve a enlazar este teléfono (Ctrl+F3 → Teléfono); después ya puedes agregar encargados desde aquí.</div><div class="pq" id="t2Mal"></div>
  <div class="oculto" id="t2Qr"><canvas id="t2Cv" width="232" height="232"></canvas><div class="pq" id="t2Tx"></div></div></div>
 """;
         private const string jsT12 = """
@@ -130,14 +134,17 @@ body.t2e .pdq,body.t2e .pdfondo,body.t2e #tSp,body.t2e #pInicio>.t:not([id]),bod
 var T2={tim:0,hasta:0};
 function t2Aplica(){var t=E&&E.t55tel,enc=!!(t&&t.rol=='encargado');document.body.classList.toggle('t2e',enc);
  var c=$('t2chip');if(enc&&!c){c=document.createElement('span');c.id='t2chip';c.className='t2chip';c.textContent='Encargado';var q=$('quien');q.parentNode.insertBefore(c,q.nextSibling)}if(c)c.style.display=enc?'':'none';
- $('t1Aviso').className='t1Aviso'+(t&&t.avisoEnlazar?'':' oculto');$('t2Card').className='t'+(t&&t.agrega?'':' oculto')}
+ $('t1Aviso').className='t1Aviso'+(t&&t.avisoEnlazar?'':' oculto');
+ /* (ARR55, E3) con la llave segura encendida, un telefono enlazado a la forma vieja no puede agregar (la rocola le contesta 409): la tarjeta lo dice antes, en gris */
+ var no=!!(t&&t.agrega&&t.agregaSeguro===false);$('t2Card').className='t'+(t&&t.agrega?'':' oculto')+(no?' t2gris':'');$('t2No').className='pq'+(no?'':' oculto');
+ if(no!=!!T2.gris){T2.gris=no;$('t2Nom').disabled=no;$('t2Pide').disabled=no}}
 function t2Bits(q){var h=q.d,b=[],i;for(i=0;i<h.length;i+=2)b.push(parseInt(h.substr(i,2),16));
  if(q.cifrado){if(!window.T55H)return null;for(i=0;i*32<b.length;i++){var f=T55hmac(T55H,T55bytes('qr\n'+q.num+'\n'+i));for(var j=0;j<32&&i*32+j<b.length;j++)b[i*32+j]^=f[j]}}return b}
 function t2Dibuja(q){var b=t2Bits(q),cv=$('t2Cv'),x=cv.getContext('2d'),n=q.n,m=n+8,p=cv.width/m;x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);if(!b)return;x.fillStyle='#000';
  for(var y=0,k=0;y<n;y++)for(var z=0;z<n;z++,k++)if(b[k>>3]&(0x80>>(k&7)))x.fillRect(Math.floor((z+4)*p),Math.floor((y+4)*p),Math.ceil(p),Math.ceil(p))}
 function t2Cuenta(){var r=Math.max(0,Math.round((T2.hasta-Date.now())/1000));if(r<=0){clearInterval(T2.tim);$('t2Qr').className='oculto';$('t2Tx').textContent='';$('t2Mal').textContent='El QR caducó. Pide otro si hace falta.';return}
  $('t2Tx').textContent='Que «'+T2.nom+'» lo escanee con la cámara de su teléfono. Sirve una vez y caduca en '+Math.floor(r/60)+':'+(r%60<10?'0':'')+(r%60)+'.'}
-$('t2Pide').onclick=function(){var b=this,n=$('t2Nom').value.replace(/^\s+|\s+$/g,'');$('t2Mal').textContent='';if(!n){$('t2Mal').textContent='Escribe el nombre del encargado.';return}b.disabled=true;
+$('t2Pide').onclick=function(){if(T2.gris)return;var b=this,n=$('t2Nom').value.replace(/^\s+|\s+$/g,'');$('t2Mal').textContent='';if(!n){$('t2Mal').textContent='Escribe el nombre del encargado.';return}b.disabled=true;
  api('api/t55/encargado','POST','nombre='+encodeURIComponent(n)).then(function(j){b.disabled=false;if(!j||!j.qr){if(j&&j.error)$('t2Mal').textContent=j.error;return}
   T2.nom=j.qr.nombre;T2.hasta=Date.now()+j.qr.seg*1000;t2Dibuja(j.qr);$('t2Qr').className='';clearInterval(T2.tim);T2.tim=setInterval(t2Cuenta,1000);t2Cuenta()})};
 var t2PintaViejo=pinta;pinta=function(){t2PintaViejo();t2Aplica()};

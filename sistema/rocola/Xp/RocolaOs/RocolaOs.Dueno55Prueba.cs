@@ -43,7 +43,7 @@ namespace Rocola
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ROCOLA_ACTUALIZA_DATOS"))) Environment.SetEnvironmentVariable("ROCOLA_ACTUALIZA_DATOS", datos);
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ROCOLA_RUN"))) Environment.SetEnvironmentVariable("ROCOLA_RUN", run);
                 RocolaOsDueno.CarpetaPrueba = Path.Combine(dir, "tablas"); Directory.CreateDirectory(RocolaOsDueno.CarpetaPrueba);
-                Respaldo(dir); Juntar(); Revision(); Papelera(dir); Papelera2(dir); Esconder(); Semana(dir);
+                Respaldo(dir); Juntar(); Revision(); DanadasMedida(dir); Papelera(dir); Papelera2(dir); Esconder(); Semana(dir);
             }
             catch (Exception ex) { Si("sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
             finally { try { Directory.Delete(dir, true); } catch { } }
@@ -198,6 +198,25 @@ namespace Rocola
             RocolaOsRevisa.Guarda(r, ruta);
             RocolaOsRevisa.Resultado l = RocolaOsRevisa.Lee(ruta);
             Si("revision: se guarda y se lee igual", l != null && l.NRepetidas == 1 && l.Repetidas[0].Copias.Count == 2 && l.Danados.Count == 1 && l.Parecidos.Count == r.Parecidos.Count && l.Cuando == t);
+        }
+
+        // ================================================================== (ARR55 E4) X9: lo que la medida de fondo no pudo abrir sale en «Archivos danados»
+        private static void DanadasMedida(string dir)
+        {
+            RocolaOsDanadasMedida.Vacia();
+            string rota = Path.Combine(dir, "09 Rota.mp3"), otra = Path.Combine(dir, "10 Otra.mp3");
+            StringBuilder b = new StringBuilder(); for (int i = 0; i < 200; i++) b.Append("esto no es musica, es un archivo danado\n");
+            File.WriteAllText(rota, b.ToString()); File.WriteAllText(otra, b.ToString());
+            bool abrio = Form1.RocolaOsMedidaAbrePrueba(rota);
+            Si("medida: un MP3 que es texto no abre y queda apuntado como danado", !abrio && RocolaOsDanadasMedida.Esta(rota));
+            Si("medida: el que no se intento abrir no sale", !RocolaOsDanadasMedida.Esta(otra));
+            RocolaOsDanadasMedida.Apunta(otra, new IOException("el disco no contesta"));
+            Si("medida: un fallo del DISCO (IOException) no lo marca danado", !RocolaOsDanadasMedida.Esta(otra));
+            RocolaOsDanadasMedida.Apunta(Path.Combine(dir, "no-existe.mp3"), new InvalidDataException("x"));
+            Si("medida: un archivo que no esta no se apunta", RocolaOsDanadasMedida.Cuantas == 1);
+            File.SetLastWriteTimeUtc(rota, DateTime.UtcNow.AddMinutes(5)); File.AppendAllText(rota, "otra cosa");
+            Si("medida: si el archivo cambia deja de contar (se vuelve a intentar)", !RocolaOsDanadasMedida.Esta(rota) && RocolaOsDanadasMedida.Cuantas == 0);
+            RocolaOsDanadasMedida.Vacia();
         }
 
         // ================================================================== X9: la papelera de la musica

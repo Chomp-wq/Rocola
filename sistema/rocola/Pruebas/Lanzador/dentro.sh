@@ -796,6 +796,11 @@ presion)   # (la 55, B23) LA PRESION DE LA MEMORIA (PSI, fingida en /tmp/psi): s
 	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)/$(n 'memoria: alta (700 MB libres.*35 % alguno, 0 % todos)' /rocola/datos/rocola_actualizaciones.txt)" "alta/1" "some 35 %: alta"
 	psi 50 25; sleep 4
 	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)/$(n 'memoria: critica (700 MB libres.*50 % alguno, 25 % todos)' /rocola/datos/rocola_actualizaciones.txt)" "critica/1" "full 25 %: critica"
+	# (ARR55) la presion sola nunca pasa de «critica»: con 55 % «full» (antes: borde, que reabre aunque suene algo) sigue en critica; el borde es de MemAvailable
+	psi 90 55; sleep 4
+	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)/$(n 'memoria: borde' /rocola/datos/rocola_actualizaciones.txt)" "critica/0" "full 55 %: critica, nunca borde"
+	mem 150; sleep 4
+	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)" borde "con 150 MB libres si es borde (lo de la memoria, no la presion)"
 	echo "  -- sin PSI (un nucleo sin ella): 700 MB es aviso, como siempre"
 	limpia; echo 30 > /tmp/falso.come; mem 700
 	lanza $VIG; sleep 4
