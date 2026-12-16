@@ -27,7 +27,9 @@ bash "$G/datos.sh" "$W/datos0" > /dev/null || { echo "MAL   no se hicieron los d
 bien=0; mal=0
 si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
 # datos NOMBRE CLAVES: una copia de los datos de partida con su rocola_os.txt
-datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$W/datos0"/. "$d"/; printf '%b' "$2" > "$d/rocola_os.txt"; echo "$d"; }
+# FAB2: las 15 claves nuevas van ENCENDIDAS de fabrica; aqui parten en 0 (lo que cada escena enciende va despues y manda)
+Z15="acaba_de_sonar ya_en_cola portada_paquete respaldo_usb telefono_semana revisa_biblioteca esconder nostalgia_dia_como_hoy nostalgia_decadas nostalgia_ficha_anio algo_paso anuncio_bar telefono_seguro telefono_roles telefono_pedir"
+datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$W/datos0"/. "$d"/; { for k in $Z15; do echo "$k=0"; done; printf '%b' "$2"; } > "$d/rocola_os.txt"; echo "$d"; }
 CLAVES='telefono_pedir=1\nrespaldo_usb=1\ntelefono_semana=1\nrevisa_biblioteca=1\nesconder=1\n'
 PF3="7.0:17+114,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo"
 PID=0

@@ -30,7 +30,8 @@ gcc -shared -fPIC -DPIC -O2 -o "$W/alsa/libasound_module_pcm_reloj.so" "$XP/Prue
 bien=0; mal=0
 si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
 # datos NOMBRE "clave=valor ..." : copia de los datos de partida con esas claves en rocola_os.txt
-datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$D0"/. "$d"/; : > "$d/rocola_os.txt"; local kv; for kv in ${2:-}; do echo "$kv" >> "$d/rocola_os.txt"; done; echo "$d"; }
+datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$D0"/. "$d"/; # FAB2: las 15 claves nuevas van ENCENDIDAS de fabrica; aqui parten en 0 (lo que cada escena enciende va despues y manda)
+  : > "$d/rocola_os.txt"; local kv; for kv in acaba_de_sonar ya_en_cola portada_paquete respaldo_usb telefono_semana revisa_biblioteca esconder nostalgia_dia_como_hoy nostalgia_decadas nostalgia_ficha_anio algo_paso anuncio_bar telefono_seguro telefono_roles telefono_pedir; do echo "$kv=0" >> "$d/rocola_os.txt"; done; for kv in ${2:-}; do echo "$kv" >> "$d/rocola_os.txt"; done; echo "$d"; }
 F3=17+114
 PF3="7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo"
 PID=0; VIG=0

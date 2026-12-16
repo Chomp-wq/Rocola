@@ -23,7 +23,7 @@ rm -rf "$W"; mkdir -p "$W/alsa"
 gcc -shared -fPIC -DPIC -O2 -o "$W/alsa/libasound_module_pcm_reloj.so" "$XP/Pruebas/Windows/alsa/reloj.c" -lasound || { echo "MAL   no compila la tarjeta con reloj"; exit 1; }
 bien=0; mal=0
 si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
-datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$D0"/. "$d"/; echo "$d"; }
+datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$D0"/. "$d"/; { for k in acaba_de_sonar ya_en_cola portada_paquete respaldo_usb telefono_semana revisa_biblioteca esconder nostalgia_dia_como_hoy nostalgia_decadas nostalgia_ficha_anio algo_paso anuncio_bar telefono_seguro telefono_roles telefono_pedir; do echo "$k=0"; done; } > "$d/rocola_os.txt"; echo "$d"; }   # FAB2: las 15 claves nuevas van encendidas de fabrica; aqui parten en 0
 F3=17+114
 PF3="7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo"   # (abre Ctrl+F3 en Telefono para que salga el QR y se pueda enlazar; a los 15 s se cierra; con la maquina cargada 12 s no daba tiempo a enlazar)
 PID=0

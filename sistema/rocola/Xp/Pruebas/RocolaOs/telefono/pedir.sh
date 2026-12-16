@@ -67,7 +67,7 @@ print(','.join('%g:%s'%(b+x,k) for x,k in t))" "$b"; }
 
 CAPTURAS=${CAPTURAS:-}
 REF=${REF:-/root/rocola-trabajo/v55/junta26-bin}
-datosP() { local d; d=$(datos "$1"); printf 'telefono_pedir=%s\n' "${2:-1}" > "$d/rocola_os.txt"; echo "$d"; }
+datosP() { local d; d=$(datos "$1"); { for k in acaba_de_sonar ya_en_cola portada_paquete respaldo_usb telefono_semana revisa_biblioteca esconder nostalgia_dia_como_hoy nostalgia_decadas nostalgia_ficha_anio algo_paso anuncio_bar telefono_seguro telefono_roles telefono_pedir; do echo "$k=0"; done; printf 'telefono_pedir=%s\n' "${2:-1}"; } > "$d/rocola_os.txt"; echo "$d"; }   # FAB2: las demas claves nuevas parten en 0
 J1() { python3 -c 'import sys,json; d=json.load(sys.stdin); print(eval(sys.argv[1], {"d": d}))' "$1" 2>/dev/null; }
 # POST con el tope respetado (5 por segundo por telefono)
 pm() { H -X POST "$T/api/pedir/$1"; sleep 0.3; }
