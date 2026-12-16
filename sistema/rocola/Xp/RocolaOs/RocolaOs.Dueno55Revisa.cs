@@ -9,6 +9,7 @@
 //       propone). Boton para mandar una copia a la papelera de la musica (RocolaOs.Dueno55Papelera.cs).
 //   (c) DISCOS SIN PORTADA.
 //   (d) ARCHIVOS DANADOS: los que la rocola ya marco danados al abrirlos (esta sesion) o incompatibles (rocola_incompatibles.txt). Boton para la papelera.
+//       (ARR55 E4) Y los que la medida de fondo no pudo abrir por el archivo (RocolaOs.DanadasMedida.cs): un MP3 roto que nadie pidio ya sale.
 // El resultado queda en rocola_revision.txt (solo rutas, nombres y numeros) y lo lee el telefono.
 using System;
 using System.Collections.Generic;
@@ -260,7 +261,8 @@ namespace Rocola
                     foreach (Track t in al.Tracks)
                     {
                         if (t == null || t.Path == null || !vistas.Add(t.Path)) continue;
-                        string mal = malas.Contains(t.Path) ? "No se pudo abrir: el archivo está dañado." : incompatibleLogged.Contains(t.Path) ? "La rocola no lo puede tocar (formato incompatible)." : null;
+                        string mal = malas.Contains(t.Path) ? "No se pudo abrir: el archivo está dañado." : incompatibleLogged.Contains(t.Path) ? "La rocola no lo puede tocar (formato incompatible)."
+                            : RocolaOsDanadasMedida.Esta(t.Path) ? "No se pudo abrir al medirlo: el archivo está dañado." : null;   // (ARR55 E4: lo que la medida de fondo no pudo abrir)
                         pistas.Add(new RocolaOsRevisa.Pista { Ruta = t.Path, Titulo = t.Title ?? "", Artista = t.Artist ?? "", Carpeta = al.Folder, Disco = nd, Seg = SegundosDe(t.Path), Danada = mal });
                     }
                 }

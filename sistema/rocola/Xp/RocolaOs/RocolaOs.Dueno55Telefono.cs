@@ -480,17 +480,24 @@ function n0(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')}
 /* las vistas */
 var V=['vDuSemana','vDuRevisa','vDuRevPar','vDuRevRep','vDuRevSin','vDuRevDan','vDuRevJun','vDuRevPap','vDuEsc'];
 var MAP={Semana:'vDuSemana',Revisa:'vDuRevisa',RevPar:'vDuRevPar',RevRep:'vDuRevRep',RevSin:'vDuRevSin',RevDan:'vDuRevDan',RevJun:'vDuRevJun',RevPap:'vDuRevPap',Esc:'vDuEsc'};
-var veDu=ve;ve=function(x){veDu(x);var id=MAP[x]||'';vis=id?x:'';for(var i=0;i<V.length;i++){var el=G(V[i]);if(el)el.className='t'+(V[i]==id?'':' oculto')}
- if(x=='Semana')semana();else if(x&&x.indexOf('Rev')==0)revision();else if(x=='Esc')escondidas()};
-window.ve=ve;
-function abre(x){if(typeof irTab=='function')irTab('inicio');ve(x)}
+/* (ARR55, E1) las vistas del dueno se abren DENTRO de «Y mas», como la de Anuncios del bar: la pestana «Y mas» queda marcada y arriba no salen el
+   aviso ni «Algo paso» del Inicio. Al cargar se pasan a #pMas; el aviso de abajo y la hoja de confirmar van al body (se usan en las dos pestanas) */
+(function(){var M=G('pMas');if(!M)return;for(var i=0;i<V.length;i++){var el=G(V[i]);if(el)M.appendChild(el)}var s=G('duSnack'),h=G('duHoja');if(s)document.body.appendChild(s);if(h)document.body.appendChild(h)})();
+function duVe(x){var id=MAP[x]||'',M=G('pMas');vis=id?x:'';
+ if(M){var l=M.children;for(var i=0;i<l.length;i++){var c=l[i];if(V.indexOf(c.id)>=0)continue;var d=c.getAttribute('data-du-d');
+  if(id&&d===null){c.setAttribute('data-du-d',c.style.display||'-');c.style.display='none'}else if(!id&&d!==null){c.style.display=d=='-'?'':d;c.removeAttribute('data-du-d')}}}
+ for(var j=0;j<V.length;j++){var el=G(V[j]);if(el)el.className='t'+(V[j]==id?'':' oculto')}
+ window.scrollTo(0,0);
+ if(x=='Semana')semana();else if(x&&x.indexOf('Rev')==0)revision();else if(x=='Esc')escondidas()}
+function abre(x){if(tab!='mas')irTab('mas');duVe(x)}
+var duIrTab=irTab;irTab=function(t){if(vis)duVe('');duIrTab(t)};window.irTab=irTab;
 document.addEventListener('click',function(ev){var t=ev.target.closest?ev.target.closest('[data-du],[data-duvuelve]'):null;if(!t)return;ev.preventDefault();
- var d=t.getAttribute('data-du');if(d){abre(d);return}var v=t.getAttribute('data-duvuelve');if(v=='mas'){ve('');irTab('mas')}else abre(v)});
+ var d=t.getAttribute('data-du');if(d){abre(d);return}var v=t.getAttribute('data-duvuelve');if(v=='mas')duVe('');else abre(v)});
 /* las filas de «Y más» van en la misma lista de las ideas, antes del recorrido de bocinas */
 (function(){var L=G('idMasLista'),D=G('duMas');if(!L||!D)return;var ref=L.querySelector('[data-ir="Rec"]');while(D.firstChild){var c=D.firstChild;if(c.nodeType==1)L.insertBefore(c,ref);else D.removeChild(c)}D.parentNode.removeChild(D)})();
 /* el aviso de abajo con «Deshacer» (5 s) */
 function snack(txt,seg,undo){var s=G('duSnack');snUndo=undo;snFin=Date.now()+seg*1000;G('duSnackT').textContent=txt;s.className='dusnack';clearInterval(snT);
- function tic(){var q=Math.max(0,Math.ceil((snFin-Date.now())/1000));G('duSnackB').textContent='Deshacer ('+q+')';if(q<=0){clearInterval(snT);s.className='dusnack oculto';snUndo=null;if(vis)ve(vis)}}
+ function tic(){var q=Math.max(0,Math.ceil((snFin-Date.now())/1000));G('duSnackB').textContent='Deshacer ('+q+')';if(q<=0){clearInterval(snT);s.className='dusnack oculto';snUndo=null;if(vis)duVe(vis)}}
  G('duSnackB').style.display=undo?'':'none';tic();snT=setInterval(tic,300)}
 G('duSnackB').onclick=function(){var u=snUndo;snUndo=null;clearInterval(snT);G('duSnack').className='dusnack oculto';if(u)u()};
 /* la pregunta (hoja de abajo) */

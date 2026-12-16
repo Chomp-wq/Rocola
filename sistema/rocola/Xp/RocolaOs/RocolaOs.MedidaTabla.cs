@@ -673,7 +673,7 @@ namespace Rocola
                 }
                 return s;
             }
-            catch { if (s != null) { try { s.Dispose(); } catch { } } return null; }
+            catch (Exception ex) { RocolaOsDanadasMedida.Apunta(ruta, ex); if (s != null) { try { s.Dispose(); } catch { } } return null; }   // (ARR55 E4: si es el archivo, «Revisar la biblioteca» lo pone en «Archivos danados»)
         }
         private static bool NoEsMp3Rapido(string ruta) { try { NoEsMp3.Rechaza(ruta); return false; } catch { return true; } }
         // lo que no es MP3 tambien pasa por el analisis (su ficha: el corte, el mono, el retumbe; sin cuadros que revisar)
