@@ -30,6 +30,7 @@ ve)
 	P "rocola-disco-revisar (el aviso rojo): $([ "$(sed -n 6p "$VI")" = dirty ] && echo SI || echo no)"
 	P "sistema.txt (lo ultimo):"; tail -n 12 $O/sistema.txt 2>/dev/null | sed 's/^/##PX##   | /' > /dev/console
 	P "bitacora (lo ultimo):"; tail -n 3 /rocola/datos/rocola_actualizaciones.txt 2>/dev/null | sed 's/^/##PX##   | /' > /dev/console
+	P "rocola_ntfsck_estado.txt: $(tr '\n' ' ' < /rocola/datos/rocola_ntfsck_estado.txt 2>/dev/null || echo no hay)"
 	P "rocola_ntfsck.txt: $(wc -l < /rocola/datos/rocola_ntfsck.txt 2>/dev/null || echo no hay) renglones"
 	P "FIN"; sync; poweroff -f ;;
 vigila)
