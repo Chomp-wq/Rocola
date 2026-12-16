@@ -66,8 +66,10 @@ namespace Rocola
             NosSi("Rocola OS encendido (ROCOLA_OS=1)", RocolaOs.Activo);
             Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
 
-            // ---- 0) de fabrica: todo apagado, y apagado no hace nada
-            NosSi("de fabrica: F28, F29 y F30 apagados", !RocolaOsNostalgia.Dia && !RocolaOsNostalgia.Decadas && !RocolaOsNostalgia.Ficha && !RocolaOsNostalgia.Alguna);
+            // ---- 0) de fabrica (FAB2, 16-12-2026): todo ENCENDIDO; despues se ponen en 0 y se comprueba que apagado no hace nada
+            NosSi("de fabrica: F28, F29 y F30 encendidos", RocolaOsNostalgia.Dia && RocolaOsNostalgia.Decadas && RocolaOsNostalgia.Ficha);
+            RocolaOs.PonAjuste(RocolaOsNostalgia.KDia, "0"); RocolaOs.PonAjuste(RocolaOsNostalgia.KDecadas, "0"); RocolaOs.PonAjuste(RocolaOsNostalgia.KFicha, "0");
+            NosSi("con las claves en 0: F28, F29 y F30 apagados", !RocolaOsNostalgia.Dia && !RocolaOsNostalgia.Decadas && !RocolaOsNostalgia.Ficha && !RocolaOsNostalgia.Alguna);
             f.RocolaOsNostLatido();
             NosSi("apagado: el latido no lee nada ni crea rocola_anios.txt", !File.Exists(RocolaOs.Datos(RocolaOsAnios.Archivo)) && RocolaOsAnios.Publicado == null);
             NosSi("apagado: la ficha no cambia (RocolaOsNostFocoCambio = false, alto de XP)", !f.RocolaOsNostFocoCambio(null) && f.RocolaOsNostAltoFoco(null, 160) == AltoFoco(160));

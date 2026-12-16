@@ -45,9 +45,9 @@ namespace Rocola
                 DeFabrica = true,
                 Claves = new[]
                 {
-                    RocolaOsClave.SiNo(KDia, false, true, "la atraccion: «Un día como hoy», aniversarios redondos de la fecha exacta de salida de un disco de la biblioteca (F28)"),
-                    RocolaOsClave.SiNo(KDecadas, false, true, "el buscador: atajos «Éxitos de los 70», «de los 80» y «de los 90», con el año en cada tarjeta (F29)"),
-                    RocolaOsClave.SiNo(KFicha, false, true, "la pared: el año del disco en un renglon chico encima de «12 canciones · 38 min» (F30)"),
+                    RocolaOsClave.SiNo(KDia, true, true, "la atraccion: «Un día como hoy», aniversarios redondos de la fecha exacta de salida de un disco de la biblioteca (F28)"),
+                    RocolaOsClave.SiNo(KDecadas, true, true, "el buscador: atajos «Éxitos de los 70», «de los 80» y «de los 90», con el año en cada tarjeta (F29)"),
+                    RocolaOsClave.SiNo(KFicha, true, true, "la pared: el año del disco en un renglon chico encima de «12 canciones · 38 min» (F30)"),
                 },
                 Latido = f => f.RocolaOsNostLatido(),
                 Vivo = (f, sb) => { if (Alguna) f.RocolaOsNostVivo(sb); },

@@ -24,6 +24,8 @@ corre() { bash "$G/corre.sh" "$@" > /dev/null; }
 # La pedida doble (F32): moneda (4 creditos); VERDE abre «Larga Duracion» y la pide (suena ya); regresa, a la derecha «Los Ejemplos»: pide Cancion 1
 # (lugar 1), abajo y Cancion 2 (lugar 2), arriba y Cancion 1 OTRA VEZ a los 13 s (la que ya espera: XP la cobra y la pone; F32 la frena)
 DOBLE="7:67,8:13,9:13,9.5:27,10:39,10.5:13,11:13,11.5:40,12:13,12.5:38,13:13"
+# FAB2: las 15 claves nuevas ENCENDIDAS de fabrica; lo que compara con la base o con «apagado» las pone en 0 (y la escena «on» pone la suya en 1 despues)
+Z15='acaba_de_sonar=0\nya_en_cola=0\nportada_paquete=0\nrespaldo_usb=0\ntelefono_semana=0\nrevisa_biblioteca=0\nesconder=0\nnostalgia_dia_como_hoy=0\nnostalgia_decadas=0\nnostalgia_ficha_anio=0\nalgo_paso=0\nanuncio_bar=0\ntelefono_seguro=0\ntelefono_roles=0\ntelefono_pedir=0\n'
 ACABA0=$'4|Otra Banda/02 Tema 2.mp3\n12|Otra Banda/01 Tema 1.mp3\n95|Los Ejemplos - Disco Uno/02 Cancion 2.mp3'
 
 for e in $escenas; do
@@ -33,8 +35,8 @@ for e in $escenas; do
     # la pedida doble, un VERDE de mas a los 14,5 s y el buscador a los 20 s, con el archivo de F31 puesto: con todo apagado, lo mismo que la base
     for med in 1280x1024 1024x768; do
       for q in base base2 nuevo; do
-        n="apagado-$med-$q"; pr=$prog; [ $q != nuevo ] && pr=$REF
-        ACABA="$ACABA0" corre "$pr" "$n" $med "$DOBLE,14.5:13,20:27+38" "13.6:$n-a,21.5:$n-b" 25 '' ROCOLA_ESTADO_EN="13.8:$W/$n-e1.txt,19:$W/$n-e2.txt"
+        n="apagado-$med-$q"; pr=$prog; cl="$Z15"; [ $q != nuevo ] && { pr=$REF; cl=''; }   # (FAB2: este programa con las 15 en 0; la base no las conoce)
+        ACABA="$ACABA0" corre "$pr" "$n" $med "$DOBLE,14.5:13,20:27+38" "13.6:$n-a,21.5:$n-b" 25 "$cl" ROCOLA_ESTADO_EN="13.8:$W/$n-e1.txt,19:$W/$n-e2.txt"
       done
       for k in e1 e2; do for v in creditos cola; do
         si "apagado $med: $v en $k igual a la base ($(val $W/apagado-$med-nuevo-$k.txt $v))" test "$(val $W/apagado-$med-nuevo-$k.txt $v)" = "$(val $W/apagado-$med-base-$k.txt $v)"
@@ -47,7 +49,7 @@ for e in $escenas; do
   f31)
     for med in 1280x1024 1024x768; do
       for modo in on off; do
-        n="f31-$med-$modo"; cl=''; [ $modo = on ] && cl='acaba_de_sonar=1\n'
+        n="f31-$med-$modo"; cl="$Z15"; [ $modo = on ] && cl="${Z15}acaba_de_sonar=1\n"
         # el buscador a los 8 s: el atajo arriba (9,2 s); arriba, arriba y VERDE lo abre (11,5 s: la lista); se cierra y se pide «Larga Duracion»
         # (20 s, a los 14 s) y suena entera: a los 36 s debe estar la primera del archivo
         ACABA="$ACABA0" corre "$prog" "$n" $med "7:67,8:27+38,9.5:38,10:38,10.5:13,12:27+38,13:13,14:13" "9.2:$n-buscador,11.5:$n-lista" 38 "$cl" ROCOLA_ESTADO_EN="36:$W/$n-e.txt"
@@ -64,7 +66,7 @@ for e in $escenas; do
     # encendida: la pedida doble NO se cobra (sale el aviso); el segundo VERDE a los 14,5 s (en 3 s) SI, una vez; un VERDE mas a los 18 s ya no hay creditos
     for med in 1280x1024 1024x768; do
       for modo in on off; do
-        n="f32-$med-$modo"; cl=''; [ $modo = on ] && cl='ya_en_cola=1\n'
+        n="f32-$med-$modo"; cl="$Z15"; [ $modo = on ] && cl="${Z15}ya_en_cola=1\n"
         corre "$prog" "$n" $med "$DOBLE,14.5:13,18:13" "13.6:$n-aviso" 21 "$cl" ROCOLA_ESTADO_EN="13.8:$W/$n-e1.txt,16:$W/$n-e2.txt,20:$W/$n-e3.txt"
       done
       on=$W/f32-$med-on; off=$W/f32-$med-off
@@ -79,7 +81,7 @@ for e in $escenas; do
   f32tarde)
     # el segundo VERDE pasados los 3 s NO cuenta (se frena otra vez, sin cobrar); un tercero ya dentro de los 3 s la pide y la cobra una vez
     n=f32tarde
-    corre "$prog" $n 1280x1024 "$DOBLE,17:13,18:13" "" 21 'ya_en_cola=1\n' ROCOLA_ESTADO_EN="17.5:$W/$n-e1.txt,20:$W/$n-e2.txt"
+    corre "$prog" $n 1280x1024 "$DOBLE,17:13,18:13" "" 21 "${Z15}ya_en_cola=1\n" ROCOLA_ESTADO_EN="17.5:$W/$n-e1.txt,20:$W/$n-e2.txt"
     si "f32tarde: VERDE a los 4 s de la doble: frenada otra vez, sin cobrar (creditos $(val $W/$n-e1.txt creditos))" bash -c "[ \"$(val $W/$n-e1.txt creditos)\" = 1 ] && [ \"$(val $W/$n-e1.txt cola | cut -c1-1)\" = 2 ]"
     si "f32tarde: y el siguiente VERDE (en 3 s) la cobra una sola vez (creditos $(val $W/$n-e2.txt creditos))" bash -c "[ \"$(val $W/$n-e2.txt creditos)\" = 0 ] && [ \"$(val $W/$n-e2.txt cola | cut -c1-1)\" = 3 ]"
     si "f32tarde: dos frenadas y una pedida en la bitacora" bash -c "[ \"\$(grep -c 'no se cobra' $W/$n/datos/rocola_os_bitacora.txt)\" = 2 ] && [ \"\$(grep -c 'entra y se cobra' $W/$n/datos/rocola_os_bitacora.txt)\" = 1 ]"
@@ -91,7 +93,7 @@ for e in $escenas; do
     m=$W/b33-40; [ -d "$m/musica" ] || python3 -I "$G/biblioteca33.py" "$CAT33/rocola_catalogo.tsv.gz" "$DATOS0/musica/Los Ejemplos - Disco Uno/01 Cancion 1.mp3" "$m" 40 > /dev/null
     for med in 1280x1024 1024x768; do
       for modo in on off; do
-        n="f33-$med-$modo"; cl=''; [ $modo = on ] && cl='portada_paquete=1\n'
+        n="f33-$med-$modo"; cl="$Z15"; [ $modo = on ] && cl="${Z15}portada_paquete=1\n"
         MUSICA=$m/musica CATALOGO=$CAT33 corre "$prog" "$n" $med "38:27+38,40:65,40.25:72,40.5:65,40.75:66" "43:$n-ahab" 46 "$cl"
       done
       on=$W/f33-$med-on; off=$W/f33-$med-off
@@ -104,7 +106,7 @@ for e in $escenas; do
     done
     # el segundo arranque con el indice ya hecho: no se vuelve a mirar el catalogo, las portadas salen desde el armado
     n=f33-1280x1024-on
-    SIGUE=1 CATALOGO=$CAT33 corre "$prog" $n 1280x1024 "" "" 30 'portada_paquete=1\n'
+    SIGUE=1 CATALOGO=$CAT33 corre "$prog" $n 1280x1024 "" "" 30 "${Z15}portada_paquete=1\n"
     si "f33: al segundo arranque no se rehace el indice (una sola vuelta en la bitacora)" test "$(grep -c 'mirados en' $W/$n/datos/rocola_os_bitacora.txt)" = 1
     ;;
   *) echo "(escena desconocida: $e)" ;;

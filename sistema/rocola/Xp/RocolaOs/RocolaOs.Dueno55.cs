@@ -40,10 +40,10 @@ namespace Rocola
                 DeFabrica = true,
                 Claves = new[]
                 {
-                    RocolaOsClave.SiNo(KRespaldo, false, true, "Ctrl+F3 -> Equipo -> «Respaldo»: guardar lo aprendido y los ajustes en una memoria USB, sin llaves, y traerlos de vuelta (X5)"),
-                    RocolaOsClave.SiNo(KSemana, false, true, "en el telefono, «La semana»: monedas por dia y por hora contra la semana pasada (X8; solo numeros)"),
-                    RocolaOsClave.SiNo(KRevisa, false, true, "en el telefono, «Revisar la biblioteca»: artistas parecidos, repetidas, sin portada y danadas; borrar va a la papelera de la musica (X9)"),
-                    RocolaOsClave.SiNo(KEsconder, false, true, "en el telefono, «Esconder» canciones o discos de la pared y el buscador; el archivo no se toca (X10)"),
+                    RocolaOsClave.SiNo(KRespaldo, true, true, "Ctrl+F3 -> Equipo -> «Respaldo»: guardar lo aprendido y los ajustes en una memoria USB, sin llaves, y traerlos de vuelta (X5)"),
+                    RocolaOsClave.SiNo(KSemana, true, true, "en el telefono, «La semana»: monedas por dia y por hora contra la semana pasada (X8; solo numeros)"),
+                    RocolaOsClave.SiNo(KRevisa, true, true, "en el telefono, «Revisar la biblioteca»: artistas parecidos, repetidas, sin portada y danadas; borrar va a la papelera de la musica (X9)"),
+                    RocolaOsClave.SiNo(KEsconder, true, true, "en el telefono, «Esconder» canciones o discos de la pared y el buscador; el archivo no se toca (X10)"),
                 },
                 Arranca = f => f.RocolaOsDuenoArranca(),
                 Latido = f => f.RocolaOsDuenoLatido(),

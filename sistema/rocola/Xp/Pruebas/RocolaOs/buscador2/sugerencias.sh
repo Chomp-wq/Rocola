@@ -49,7 +49,7 @@ pulsa() { local s="$1" k="$2" n="$3" r="" i; for ((i = 0; i < n; i++)); do r="$r
 datos() {   # NOMBRE [ajustes de rocola_os.txt]
   local d="$W/datos-$1"; python3 "$G/biblioteca.py" "$DATOS0" "$d" > /dev/null || return 1
   # (15-12-2026) lo de la 55 encendido de fabrica (F1-F27) en 0: aqui se prueba el buscador de antes de ellas (F14 y F22 se prueban en fv3 y fv4)
-  printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\nguia_atraccion=0\nfondo_capa_fabrica=1\npantalla_1024=0\n%b' "${2:-}" > "$d/rocola_os.txt"
+  printf 'cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\ncola_aviso=0\ncola_fila=0\nelige_todas=0\nfestejo_pedida=0\npared_letra_grande=0\ndisco_nuevo=0\nportada_dibujada=0\nteclado_facil=0\nnecesitas_ayuda=0\najustes_buscar=0\najustes_vistazo=0\npedidas_guardar=0\npedidas_juntas=0\npedidas_semana_marca=0\npedidas_para_hora=0\nacaba_de_sonar=0\nya_en_cola=0\nportada_paquete=0\nrespaldo_usb=0\ntelefono_semana=0\nrevisa_biblioteca=0\nesconder=0\nnostalgia_dia_como_hoy=0\nnostalgia_decadas=0\nnostalgia_ficha_anio=0\nalgo_paso=0\nanuncio_bar=0\ntelefono_seguro=0\ntelefono_roles=0\ntelefono_pedir=0\nguia_atraccion=0\nfondo_capa_fabrica=1\npantalla_1024=0\n%b' "${2:-}" > "$d/rocola_os.txt"
   echo "$d"
 }
 # lo pedido de la semana: «AAAA-MM-DD|veces|ruta» con la noche de hoy (de 8 de la manana a 8 de la manana, hora de Mexico)

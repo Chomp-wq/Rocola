@@ -30,6 +30,8 @@ namespace Rocola
             Si("Rocola OS encendido (hay que correr con ROCOLA_OS=1)", RocolaOs.Activo);
             Si("ROCOLA_DATOS puesto (carpeta de prueba, no la de verdad)", !Form1.CarpetaDatos.StartsWith("/rocola", StringComparison.Ordinal));
             if (mal > 0) return Cierra();
+            // esta prueba mira el enlace de siempre (la llave provisional en el URL): T1 y T2 (encendidas de fabrica desde FAB2) las comprueba --prueba-telefono55
+            RocolaOs.PonAjuste("telefono_seguro", "0"); RocolaOs.PonAjuste("telefono_roles", "0");
             Qr(); Llaves(); Redes(); Interruptor();
             return Cierra();
         }
