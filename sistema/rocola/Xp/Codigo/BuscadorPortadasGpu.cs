@@ -118,7 +118,7 @@ namespace Rocola
         }
         private string DuracionResultado(SearchItem it)
         {
-            return (it != null && it.TrackRef != null) ? DurText(it.TrackRef.Path) : "";
+            return RocolaOsAcabaHace(it) ?? ((it != null && it.TrackRef != null) ? (RocolaOsNostDuracion(it.TrackRef.Path) ?? DurText(it.TrackRef.Path)) : "");   // ROCOLA OS g1630: (XP) return (it != null && it.TrackRef != null) ? DurText(it.TrackRef.Path) : ""; — (la 55, F31) en las tarjetas del atajo «Lo que acaba de sonar», «hace N min» donde va la duracion (RocolaOs.AcabaDeSonar.cs); (la 55, NOSTALGIA, F29) en la lista de un atajo «Exitos de los 70/80/90», el ano de la cancion en su lugar (RocolaOs.Nostalgia.cs); fuera de ellos, la duracion de XP
         }
 
         // ---------------- LOS ATAJOS ----------------

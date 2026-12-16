@@ -91,7 +91,7 @@ function pdPintaCola(){var P=E&&E.pedir;if(!P||PD.tocando)return;
  if(!P.cola.length&&s)h+='<div class="pq" style="margin:6px 0">No hay nada más en la fila.</div>';
  $('pdLista').innerHTML=h;$('pdAyuda').textContent=P.cola.length?'Toca ▲ ▼ para cambiar el orden.':''}
 function pdIdx(k){var P=E&&E.pedir;if(!P)return -1;for(var i=0;i<P.cola.length;i++)if(P.cola[i].k==k)return i;return -1}
-function pdQuita(k,fila){if(fila)fila.className+=' va';pdMando('quitar','k='+k).then(function(j){PD.firma='';if(j&&j.error)pdDice(j.error);pdPintaCola()})}
+function pdQuita(k,fila){if(document.body.classList.contains('t2e'))return;if(fila)fila.className+=' va';pdMando('quitar','k='+k).then(function(j){PD.firma='';if(j&&j.error)pdDice(j.error);pdPintaCola()})}
 function pdLiga(){
  $('pdPon').onclick=function(){ve('Poner');setTimeout(function(){$('pdQ').focus()},60)};
  $('pdCol').onclick=function(){PD.firma='';ve('Cola');pdPintaCola()};

@@ -21,8 +21,41 @@ namespace Rocola
         internal static int TelPorcentaje(int db) { return (int)Math.Round((db - SalidaNueva.VolumenMinDb) * 100.0 / (SalidaNueva.VolumenMaxDb - SalidaNueva.VolumenMinDb)); }
         internal static int TelDb(int pct) { pct = Math.Max(0, Math.Min(100, pct)); return SalidaNueva.VolumenMinDb + (int)Math.Round(pct * (SalidaNueva.VolumenMaxDb - SalidaNueva.VolumenMinDb) / 100.0); }
 
+        // (la 55, T2) true solo mientras el hilo de la pantalla corre la orden de un telefono de ENCARGADO: el estado que se le devuelve va reducido
+        internal static bool TelCuerpoEncargado;
+
+        // el estado para un ENCARGADO: lo que su pagina necesita (lo que suena, la fila para pedir, «Algo pasó», el anuncio) y nada del dueno (sin diario, avisos, perfiles,
+        // sistema, bitacora, diagnostico, pantalla, recorrido ni dinero); las llaves que la pagina lee sin mirar van con valores vacios
+        internal string RocolaOsTelefonoCuerpoEncargado()
+        {
+            StringBuilder b = new StringBuilder(900);
+            PlayItem n = nowPlaying; string titulo = "", artista = "";
+            if (n != null)
+            {
+                try
+                {
+                    if (n.IsVideo) n.TituloArtista(out titulo, out artista);
+                    else if (n.Song != null) { titulo = n.Song.Title ?? ""; artista = n.Song.Artist ?? ""; }
+                }
+                catch { }
+            }
+            b.Append("\"suena\":{\"hay\":").Append(TelB(n != null)).Append(",\"titulo\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(titulo)))
+                .Append(",\"artista\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(artista))).Append(",\"deLaCasa\":false},");
+            b.Append("\"cola\":").Append(TelN(queue.Count)).Append(",\"creditos\":").Append(TelN(credits)).Append(',');
+            b.Append("\"spotify\":{\"disponible\":false,\"encendida\":false,\"quien\":\"\",\"minutos\":0},");
+            b.Append("\"volumen\":{\"pct\":0,\"db\":0,\"mudo\":false},");
+            b.Append("\"noche\":{\"on\":false,\"desde\":0,\"textoDesde\":\"\",\"pct\":0,\"min\":0,\"max\":0,\"prueba\":0},");
+            b.Append("\"sistema\":{\"resumen\":\"\",\"texto\":\"\",\"fase\":\"\",\"fraccion\":-1,\"detalle\":\"\",\"motivo\":\"\",\"trabaja\":false,\"lista\":false,\"puedeMirar\":false,\"programa\":\"\",\"progAviso\":\"\",\"progLista\":false,\"noReabre\":\"\",\"reabreTexto\":\"\",\"puedeBajar\":false,\"noReinicia\":\"\",\"reiniciaTexto\":\"\"},");
+            b.Append("\"reabrir\":{\"posible\":false,\"motivo\":\"\",\"texto\":\"\"},");
+            if (RocolaOsTelefonoPedir.Activa) b.Append(RocolaOsTfEstado()).Append(',');
+            RocolaOsTelefono55.Estado(b);
+            b.Append("\"bitacora\":{\"fase\":\"\",\"texto\":\"\",\"nombre\":\"\"},\"diagnostico\":{\"fase\":\"\",\"texto\":\"\"},\"version\":\"\"");
+            return b.ToString();
+        }
+
         internal string RocolaOsTelefonoCuerpo()
         {
+            if (TelCuerpoEncargado) return RocolaOsTelefonoCuerpoEncargado();
             StringBuilder b = new StringBuilder(1400);
             // lo que suena
             PlayItem n = nowPlaying; string titulo = "", artista = "";
@@ -80,6 +113,7 @@ namespace Rocola
             b.Append("\"reabrir\":{\"posible\":").Append(TelB(noPuede == null)).Append(",\"motivo\":").Append(RocolaOsTelefonoServidor.Q(noPuede ?? "")).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(texto)).Append("},");
             if (RocolaOsTelefonoPedir.Activa) b.Append(RocolaOsTfEstado()).Append(',');   // (la 55, TF) pedir desde el telefono: la fila con sus controles (solo con telefono_pedir=1; apagada, el estado sale igual que antes)
             b.Append(TelMonJson()).Append(',');   // (la 55) la prueba del monitor que esta en marcha, para que el telefono la conteste donde este
+            RocolaOsTelefono55.Estado(b);   // (la 55, claude/55-telefono) F35 y B29: solo con su clave encendida (apagadas, el estado sale igual que antes)
             RocolaOsIdeasEstado(b);   // (la 55, TB) "ideas":{...},: avisos, la fila, el diario, los perfiles, subir, la pantalla y el recorrido
             RocolaOsTelefonoMas.Estado(b);
             b.Append(",\"version\":").Append(RocolaOsTelefonoServidor.Q(corre ?? ""));
@@ -126,7 +160,9 @@ namespace Rocola
             string v;
             // (la 55) los ajustes de Ctrl+F3 en el telefono (RocolaOs.TelefonoAjustes.cs) y las ideas nuevas de TB
             if (orden == "api/ajustes" || orden.StartsWith("api/ajustes/", StringComparison.Ordinal)) return RocolaOsTelefonoAjustesOrden(nombre, orden, q, out codigo, out mal, out despues);
+            if (orden.StartsWith("api/t55/", StringComparison.Ordinal)) return RocolaOsT55Orden(nombre, orden, q, out codigo, out mal);   // (la 55, claude/55-telefono) F35, B29, T1 y T2
             if (orden.StartsWith("api/pedir/", StringComparison.Ordinal)) return RocolaOsTfOrden(nombre, orden, q, out codigo, out mal);   // (la 55, TF) F12: buscar, poner, mover, saltar, regresar, quitar y deshacer
+            if (orden.StartsWith("api/dueno/", StringComparison.Ordinal)) return RocolaOsDuenoOrden(nombre, orden, q, out codigo, out mal);   // (la 55, el dueno) X8, X9 y X10: la semana, revisar la biblioteca y esconder (RocolaOs.Dueno55Telefono.cs)
             switch (orden)
             {
                 case "api/spotify":
@@ -287,9 +323,9 @@ namespace Rocola
                 bool puesto = RocolaOs.Encarga("telefono:" + orden, delegate
                 {
                     if (Interlocked.CompareExchange(ref estado, 1, 0) != 0) return;
-                    try { r = f.RocolaOsTelefonoOrden(nombre, orden, q, out cod, out m, out d); if (r != null && cuenta) RocolaOsTelefonoServidor.Refresca(f); }
+                    try { Form1.TelCuerpoEncargado = RocolaOsDueno.EsEncargado(nombre); r = f.RocolaOsTelefonoOrden(nombre, orden, q, out cod, out m, out d); Form1.TelCuerpoEncargado = false; if (r != null && cuenta) RocolaOsTelefonoServidor.Refresca(f); }
                     catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "la orden «" + orden + "» del telefono", ex); r = null; cod = 500; m = "Algo falló en la rocola."; }
-                    finally { ev.Set(); }
+                    finally { Form1.TelCuerpoEncargado = false; ev.Set(); }
                 });
                 if (!puesto) { Interlocked.Exchange(ref estado, 2); return null; }
                 if (!ev.Wait(4000))

@@ -133,6 +133,7 @@ namespace Rocola
             // (la 55, B2) las partes llenas de las bitacoras de los dias anteriores (RocolaOs.BitacoraDias.cs: en el espacio de Rocola OS, hasta 30 dias),
             // la mas nueva primero; despues de lo de ahora, que importa mas si la memoria esta casi llena
             foreach (RocolaOsBitacoraDias.Parte p in RocolaOsBitacoraDias.Partes()) Pon(l, p.Ruta, p.Nombre, p.Que);
+            RocolaOsAlgoPaso.PonEnLista(l);   // (la 55, B29) lo que se guardo con «Algo pasó» desde un telefono (rocola_algo_paso/; sin la carpeta, nada)
             PonDatos(l, "rocola_spotify.txt", "la bitacora de Spotify (sin llaves)");
             PonDatos(l, "rocola_spotify_dias.txt", "el diario de Spotify, una linea por dia");
             PonDatos(l, "rocola_diario_noche.txt", "el diario de la noche, una linea por noche: canciones, monedas, cortes y (desde la 55, B3) la salud del dia");
@@ -229,7 +230,7 @@ namespace Rocola
             sb.Append("Encendido hace: ").Append(Lee("/proc/uptime")).Append(" (segundos, segundos ociosos)\n");
             return sb.ToString();
         }
-        private static string Lee(string ruta) { try { return File.ReadAllText(ruta).Trim(); } catch { return ""; } }
+        internal static string Lee(string ruta) { try { return File.ReadAllText(ruta).Trim(); } catch { return ""; } }
 
         // ================================================================== las llaves: que no salgan
         // lo que valen las llaves conocidas (cada renglon de 8 caracteres o mas de sus archivos, y el contenido entero si es corto): se tapa en lo que se guarda
@@ -483,7 +484,7 @@ namespace Rocola
             if (t != null && Corriendo) { try { t.Join(8000); } catch { } }
         }
 
-        private static string MontajeDe(RocolaOsMemoriaUsb m)
+        internal static string MontajeDe(RocolaOsMemoriaUsb m)
         {
             try
             {
@@ -496,19 +497,19 @@ namespace Rocola
             catch { }
             return null;
         }
-        private static string DirMontaje(RocolaOsMemoriaUsb m)
+        internal static string DirMontaje(RocolaOsMemoriaUsb m)
         {
             StringBuilder s = new StringBuilder();
             foreach (char c in m.Dev) s.Append(char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_');
             return RocolaOs.Run("rocola-xp/guarda-usb/" + s);
         }
-        private static string Ultimo(string s) { string r = ""; foreach (string l in (s ?? "").Split('\n')) if (l.Trim().Length > 0) r = l.Trim(); return r; }
+        internal static string Ultimo(string s) { string r = ""; foreach (string l in (s ?? "").Split('\n')) if (l.Trim().Length > 0) r = l.Trim(); return r; }
 
         // lo que se monto para escribir (para soltarlo despues)
-        private sealed class Montaje { internal string Raiz; internal string Punto; internal bool LoMonteYo; internal bool EstabaSoloLectura; }
+        internal sealed class Montaje { internal string Raiz; internal string Punto; internal bool LoMonteYo; internal bool EstabaSoloLectura; }
 
         // MONTAR CON ESCRITURA (null y el motivo si no se pudo)
-        private static Montaje Monta(RocolaOsMemoriaUsb m, out string motivo)
+        internal static Montaje Monta(RocolaOsMemoriaUsb m, out string motivo)
         {
             motivo = null;
             if (m.Falsa != null) return new Montaje { Raiz = m.Falsa };
@@ -544,7 +545,7 @@ namespace Rocola
             return new Montaje { Raiz = donde, Punto = donde, LoMonteYo = true };
         }
         // SOLTAR: sync y desmontar (o volver a solo lectura si estaba asi). null si salio bien; si no, lo que paso
-        private static string Suelta(Montaje mo)
+        internal static string Suelta(Montaje mo)
         {
             if (mo == null || mo.Punto == null) { string _; RocolaOsArchivos.CorreOrden("sync", new string[0], 60000, out _); return null; }
             string sal;

@@ -22,7 +22,7 @@ using System.Threading;
 
 namespace Rocola
 {
-    internal static class RocolaOsTelefonoServidor
+    internal static partial class RocolaOsTelefonoServidor   // (partial: la 55, T1 y T2, en RocolaOs.Telefono55Seguro.cs)
     {
         private const int MaxConexiones = 8, MaxCabecera = 8192, MaxCuerpo = 4096;
         private static volatile TcpListener oyente; private static readonly object candado = new object(); private static Thread hilo; private static volatile bool parar;
@@ -59,10 +59,14 @@ namespace Rocola
         }
         internal static void Refresca(Form1 f)
         {
-            try { cuerpo = f.RocolaOsTelefonoCuerpo(); Interlocked.Exchange(ref cuerpoMs, Environment.TickCount64); Interlocked.Increment(ref Armadas); } catch { }
+            try { cuerpoEnc = (RocolaOsTelSeguro.RolesActiva || RocolaOsTelefono.HayCon('e')) ? f.RocolaOsTelefonoCuerpoEncargado() : ""; cuerpo = f.RocolaOsTelefonoCuerpo(); Interlocked.Exchange(ref cuerpoMs, Environment.TickCount64); Interlocked.Increment(ref Armadas); } catch { }
         }
         // (la 53, Q6) la pagina pregunta por el estado: se anota que alguien mira y, si la foto es vieja (nadie miraba), se arma ahora, en el hilo de la pantalla, y se espera
         // un momento: la primera respuesta sale igual de fresca que antes
+        private static volatile string cuerpoEnc = "";
+        // (la 55, T2) el estado reducido de un encargado (sin diario, avisos, perfiles, sistema ni nada del dueno)
+        internal static string CuerpoParaEncargado() { CuerpoParaPagina(); return cuerpoEnc.Length > 0 ? cuerpoEnc : "\"suena\":{\"hay\":false,\"titulo\":\"\",\"artista\":\"\",\"deLaCasa\":false},\"cola\":0,\"creditos\":0"; }
+        internal static string CuerpoDeEstado(RocolaOsTelefonoEnlazado tel, bool porS) { return RocolaOsTelSeguro.DelTelefono(tel, porS) + (tel.Encargado ? CuerpoParaEncargado() : CuerpoParaPagina()); }
         private static string CuerpoParaPagina()
         {
             long ahora = Environment.TickCount64;
@@ -130,6 +134,7 @@ namespace Rocola
         private sealed class Peticion
         {
             internal string Metodo = "", Ruta = "", Host = "", Origin = "", SecFetchSite = "";
+            internal string Destino = "", Num = "", Firma = "", Cookie = "";   // (la 55, T1) la direccion tal cual llego (lo que se firma), el numero de un solo uso, la firma y la galleta del pase
             internal long Largo; internal byte[] Inicial;   // (la 55, TB) el cuerpo de una subida de canciones: no se lee aqui; llega por su propia ruta
 
             // T3: la peticion la manda una pagina ajena abierta en el telefono (Sec-Fetch-Site: cross-site, o un Origin que no es la propia rocola): no cuenta como fallo de llave
@@ -188,7 +193,7 @@ namespace Rocola
             string[] lineas = cab.Split(new[] { "\r\n" }, StringSplitOptions.None);
             string[] pr = lineas[0].Split(' ');
             if (pr.Length < 3) return null;
-            Peticion p = new Peticion { Metodo = pr[0] };
+            Peticion p = new Peticion { Metodo = pr[0], Destino = pr[1] };
             string t = pr[1]; int q = t.IndexOf('?');
             p.Ruta = q < 0 ? t : t.Substring(0, q);
             if (q >= 0)
@@ -207,6 +212,9 @@ namespace Rocola
                 else if (l.StartsWith("Host:", StringComparison.OrdinalIgnoreCase)) p.Host = l.Substring(5).Trim();
                 else if (l.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase)) p.Origin = l.Substring(7).Trim();
                 else if (l.StartsWith("Sec-Fetch-Site:", StringComparison.OrdinalIgnoreCase)) p.SecFetchSite = l.Substring(15).Trim();
+                else if (l.StartsWith("X-Rocola-Num:", StringComparison.OrdinalIgnoreCase)) p.Num = l.Substring(13).Trim();       // (la 55, T1)
+                else if (l.StartsWith("X-Rocola-Firma:", StringComparison.OrdinalIgnoreCase)) p.Firma = l.Substring(15).Trim();
+                else if (l.StartsWith("Cookie:", StringComparison.OrdinalIgnoreCase)) p.Cookie = l.Substring(7).Trim();
             }
             // (la 55, TB) la SUBIDA DE CANCIONES (POST .../api/subir) trae el archivo en el cuerpo: aqui no se lee ni se tira; lo que ya llego junto a la cabecera y el resto de la conexion
             // pasan a RocolaOsTelefonoIdeas.Sube (que lo escribe a su ritmo, sin guardarlo en memoria)
@@ -227,7 +235,7 @@ namespace Rocola
         internal static byte[] Bytes(string s) { return new UTF8Encoding(false).GetBytes(s); }
         private static string Frase(int c)
         {
-            switch (c) { case 200: return "OK"; case 204: return "No Content"; case 413: return "Payload Too Large"; case 415: return "Unsupported Media Type"; case 507: return "Insufficient Storage"; case 301: return "Moved Permanently"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 409: return "Conflict"; case 429: return "Too Many Requests"; default: return "Error"; }
+            switch (c) { case 200: return "OK"; case 204: return "No Content"; case 413: return "Payload Too Large"; case 415: return "Unsupported Media Type"; case 507: return "Insufficient Storage"; case 301: return "Moved Permanently"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 403: return "Forbidden"; case 428: return "Precondition Required"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 409: return "Conflict"; case 429: return "Too Many Requests"; default: return "Error"; }
         }
         internal static void Cabecera(Stream s, int codigo, string tipo, long largo, string extra)
         {
@@ -269,6 +277,7 @@ namespace Rocola
             if (RocolaOsTelefono.Bloqueada(ip)) { Envia(ns, 429, "text/plain; charset=utf-8", Bytes("429")); return; }
             if (p.Metodo != "GET" && p.Metodo != "POST") { Envia(ns, 405, "text/plain; charset=utf-8", Bytes("405")); return; }
             string[] s = p.Ruta.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            if (RutaSegura(ns, p, s, ip, out despues)) return;   // (la 55, T1: /e/ con un QR seguro vigente y /s/...; sin nada de eso no toma nada y todo sigue como antes)
             if (s.Length >= 2 && s[0] == "e")
             {
                 string prov = s[1];
@@ -298,16 +307,19 @@ namespace Rocola
                 RocolaOsTelefonoEnlazado tel = RocolaOsTelefono.Valida(s[1]);
                 if (tel == null) { RocolaOsTelefono.Fallo(ip, p.Ajena); Envia(ns, 401, "text/plain; charset=utf-8", Bytes("401")); return; }
                 string resto = string.Join("/", s, 2, s.Length - 2);
-                RutaDeTelefono(ns, p, tel, resto, s[1], p.Ruta.EndsWith("/", StringComparison.Ordinal), out despues);
+                RutaDeTelefono(ns, p, tel, resto, "/t/" + s[1] + "/", p.Ruta.EndsWith("/", StringComparison.Ordinal), out despues);
                 return;
             }
             Envia(ns, 404, "text/plain; charset=utf-8", Bytes("404"));
         }
 
-        private static void RutaDeTelefono(NetworkStream ns, Peticion p, RocolaOsTelefonoEnlazado tel, string resto, string llave, bool barra, out Action despues)
+        private static void RutaDeTelefono(NetworkStream ns, Peticion p, RocolaOsTelefonoEnlazado tel, string resto, string casa, bool barra, out Action despues)
         {
             despues = null;
             string nombre = tel.Nombre;
+            // (la 55, T2) un ENCARGADO solo puede lo suyo: la rocola lo comprueba aqui en cada peticion, aunque la pagina no lo ensene
+            if (tel.Encargado && !RocolaOsTelSeguro.LeToca(p.Metodo, resto)) { Envia(ns, 403, "application/json; charset=utf-8", Bytes("{\"error\":\"Esto lo hace el teléfono del dueño.\"}")); return; }
+            if (p.Metodo == "POST" && resto == "api/t55/encargado") { AgregaEncargado(ns, p, tel); return; }   // (la 55, T2: el dueno agrega un encargado; su QR, cifrado si es seguro)
             // (la 55, TB) las rutas de las ideas nuevas que no son ordenes cortas: la foto de la pantalla, las portadas de la fila y la subida de canciones
             RocolaOsIdeasRespuesta ri = RocolaOsTelefonoIdeas.Ruta(p.Metodo, resto, p.Q, nombre, ns, p.Largo, p.Inicial);
             if (ri != null) { Envia(ns, ri.Codigo, ri.Tipo, ri.Cuerpo, ri.Extra); return; }
@@ -316,13 +328,14 @@ namespace Rocola
                 switch (resto)
                 {
                     case "":
-                        if (!barra) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: /t/" + llave + "/\r\n"); return; }
+                        if (!barra) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: " + casa + "\r\n"); return; }
                         Envia(ns, 200, "text/html; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Principal())); return;
                     case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Manifiesto)); return;
                     case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(192)); return;
                     case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(512)); return;
-                    case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, CuerpoParaPagina())); return;
+                    case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, CuerpoDeEstado(tel, false))); return;   // (la 55: lo de este telefono, vacio con todo apagado)
                     case "api/ajustes": case "api/ajustes/ver": case "api/ajustes/papelera": case "api/pedir/buscar":   // (la 55, TF) buscar para pedir: leer no cuenta para el tope de ordenes
+                    case "api/dueno/semana": case "api/dueno/revision": case "api/dueno/escondidas": case "api/dueno/buscar":   // (la 55, el dueno) leer la semana, la revision y lo escondido
                     {
                         // (la 55) leer los ajustes no cuenta para el tope de ordenes (como leer el estado), pero tambien pasa por el hilo de la pantalla
                         int cod; string mal2; Action nada;

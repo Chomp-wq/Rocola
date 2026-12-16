@@ -103,6 +103,21 @@ namespace Rocola
             }
             // (la lectura) donde estan en el catalogo: el nombre (si no cabe en el largo, la cadena), el id y el mbid (ASCII de 255 letras o menos)
             internal void NombreEnCatalogo(int ini, int largo) { nombre = null; nomIni = ini; nomLen = largo; }
+            // (la 55, NOSTALGIA, F30) EL AÑO, sin guardarlo: en el catalogo va justo despues del nombre («D TAB nombre TAB año TAB ...»). Solo si el nombre
+            // se quedo donde esta en el catalogo (si se recorto, 0); de 1900 a 2100, si no 0. Cero bytes mas por disco
+            internal int AnioCatalogo
+            {
+                get
+                {
+                    byte[] d = Art != null ? Art.Datos : null;
+                    int i = nomIni + nomLen;
+                    if (d == null || nomLen <= 0 || i + 5 > d.Length || d[i] != (byte)'\t') return 0;
+                    int a = 0;
+                    for (int j = 1; j <= 4; j++) { byte c = d[i + j]; if (c < (byte)'0' || c > (byte)'9') return 0; a = a * 10 + (c - '0'); }
+                    if (i + 5 < d.Length && d[i + 5] >= (byte)'0' && d[i + 5] <= (byte)'9') return 0;
+                    return a >= 1900 && a <= 2100 ? a : 0;
+                }
+            }
             internal void IdEnCatalogo(int ini, int largo) { idSpotify = null; idIni = ini; idLen = (byte)largo; }
             internal void MbidEnCatalogo(int ini, int largo) { mbid = null; mbIni = ini; mbLen = (byte)largo; }
             // EL MBID EN UN BUFER, sin hacer la cadena: cuantas letras (0 = sin mbid); -1 si no cabe (entonces, Mbid)

@@ -60,10 +60,10 @@ namespace Rocola
             {
                 Id = "telefono", Nombre = "Teléfono", Orden = 72, Color = unicaTelColor,
                 Subtitulo = "Enlaza tu teléfono para poner música desde la app de Spotify, subir el volumen y más.",
-                Pestanas = new[] { "Teléfonos", "La dirección", "Pedir música" },
+                Pestanas = new[] { "Teléfonos", "La dirección", "Pedir música", "Más funciones" },   // (la 55, claude/55-telefono) la cuarta: F35, B29, T1 y T2
                 ColorVivo = () => UnicaTelLuz() == 2 ? Color.FromArgb(255, 120, 120) : UnicaTelLuz() == 1 ? Color.FromArgb(255, 196, 96) : Color.FromArgb(120, 230, 165),
                 Tarjetas = (f, u, p) => f.UnicaTelTarjetas(u, p),
-                AlCerrar = f => RocolaOsTelefono.AnulaProvisional(),   // (T12b: el QR no sigue vigente con la ventana cerrada: nadie lo esta viendo)
+                AlCerrar = f => RocolaOsTelefono.AnulaProvisionalDeLaRocola(),   // (T12b: el QR no sigue vigente con la ventana cerrada: nadie lo esta viendo; la 55, T2: el que pidio un telefono sigue)
             });
         }
 
@@ -94,6 +94,7 @@ namespace Rocola
             if (!UnicaTelFunciona)
                 return new[] { UnicaTarjeta.Nueva("EL TELÉFONO", unicaTelColor, -1, UnicaFilas.Texto(() => RocolaOs.Activo ? "La función del teléfono está apagada (telefono=0 en rocola_os.txt)." : "El teléfono necesita Rocola OS encendido.", () => UnicaLuz.Aviso)) };
             if (pestana == 1) return UnicaTelTarjetasDireccion(u);
+            if (pestana == 3) return UnicaTel55Tarjetas(u);   // (la 55, claude/55-telefono) RocolaOs.UnicaTelefono55.cs
             if (pestana == 2)
                 return new[]
                 {
@@ -104,10 +105,12 @@ namespace Rocola
                 };
             // la primera vez que se abre la seccion en esta sesion ya hay un QR esperando (con menos de 5 telefonos y con red)
             if (!RocolaOsTelefono.HuboQr && RocolaOsTelefono.Cuantos < RocolaOsTelefono.Maximo && RocolaOsTelefono.Direccion != null) { string m; RocolaOsTelefono.NuevaProvisional(out m); }
+            bool lista55 = RocolaOsTelSeguro.ListaNueva;
             Func<string> urlQr = () => { string pv = RocolaOsTelefono.ProvisionalPlana; return pv == null ? null : RocolaOsTelefono.UrlDeEnlace(pv); };
             return new[]
             {
                 UnicaTarjeta.Nueva("ENLAZAR UN TELÉFONO", unicaTelColor, 0,
+                    UnicaTel55Quien(),   // (la 55, T2: solo con telefono_roles; si no, no ocupa sitio)
                     UnicaFilas.ConCondicion(UnicaFilas.Pieza(188, ancho =>
                     {
                         UnicaQrPieza q = new UnicaQrPieza();
@@ -129,13 +132,13 @@ namespace Rocola
                     }, () => !UnicaTelFunciona || RocolaOsTelefono.Direccion == null || RocolaOsTelefono.Cuantos >= RocolaOsTelefono.Maximo)),
                     UnicaAviso(() => unicaTelAviso != null && Environment.TickCount64 < unicaTelAvisoHasta ? unicaTelAviso : null)),
                 UnicaTarjeta.Nueva("TELÉFONOS ENLAZADOS", unicaTelColor, 1,
-                    UnicaFilas.Lista(RocolaOsTelefono.Maximo, () =>
+                    lista55 ? UnicaTel55Lista() : UnicaFilas.Lista(RocolaOsTelefono.Maximo, () =>
                     {
                         List<string[]> l = new List<string[]>();
                         foreach (RocolaOsTelefonoEnlazado t in RocolaOsTelefono.Lista()) l.Add(new[] { t.Nombre, UnicaTelCuando(t.Ultima) });
                         return l;
-                    }, () => unicaTelSel, i => unicaTelSel = i),
-                    UnicaFilas.Texto(() => RocolaOsTelefono.Cuantos == 0 ? "Ninguno todavía. Escanea el QR con tu teléfono." : "A la derecha, su última conexión. Para volver a enlazar un teléfono, usa el mismo nombre."),
+                    }, () => unicaTelSel, i => unicaTelSel = i),   // (la 55, T1 y T2: la de dos renglones solo si estan en uso)
+                    UnicaFilas.Texto(() => lista55 ? UnicaTel55Nota() : RocolaOsTelefono.Cuantos == 0 ? "Ninguno todavía. Escanea el QR con tu teléfono." : "A la derecha, su última conexión. Para volver a enlazar un teléfono, usa el mismo nombre."),
                     UnicaFilas.Botones(UnicaFilas.Boton("Quitar el teléfono elegido…", () => UnicaTelQuita(u), () => RocolaOsTelefono.Cuantos == 0))),
                 UnicaTarjeta.Nueva("MÚSICA DESDE LA APP DE SPOTIFY", unicaTelColor, 1,
                     UnicaFilas.Texto(() =>

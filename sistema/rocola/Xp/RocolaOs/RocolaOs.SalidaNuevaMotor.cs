@@ -261,6 +261,7 @@ namespace Rocola
                     lock (cerrojoSonado) tarjeta = escritosTarjeta;
                     CortesPeriodo();
                     Mezcla(n, tarjeta);
+                    AnilloLlena(mezcla, n);   // (la 55, B29) los ultimos 20 s para «Sono mal» (RocolaOs.SalidaNuevaAnillo.cs): con algo_paso apagado solo mira que no hay anillo
                     long escritos = 0; int esperaSinSitio = 0; bool falloWrite = false;
                     unsafe
                     {
