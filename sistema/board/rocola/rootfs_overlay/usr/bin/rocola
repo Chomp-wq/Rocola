@@ -621,7 +621,7 @@ vg_nivel() {
 	elif [ "$1" -lt $((VG_ALTA * 1024)) ] || [ "$2" -ge "$XP_ALTA" ]; then NV=2
 	elif [ "$1" -lt $((VG_AVISO * 1024)) ] || [ "$2" -ge "$XP_AVISO" ]; then NV=1
 	else NV=0; fi
-	# (la 55, B23) la presion de la memoria: puede subir el nivel, nunca bajarlo; solo con menos de VG_AVISO MB libres
+	# (la 55, B23) la presion de la memoria: puede subir el nivel, nunca bajarlo (y hasta «critica»); solo con menos de VG_AVISO MB libres
 	if [ -n "$PF" ] && [ "$1" -lt $((VG_AVISO * 1024)) ]; then
 		_pf=$((PF - ${3:-0})); _ps=$((PS - ${3:-0}))
 		if [ "$_pf" -ge "$VG_PSI_BORDE" ]; then _np=4
@@ -629,6 +629,9 @@ vg_nivel() {
 		elif [ "$_pf" -ge "$VG_PSI_ALTA" ] || [ "$_ps" -ge "$VG_PSI_ALTA_SOME" ]; then _np=2
 		elif [ "$_ps" -ge "$VG_PSI_AVISO" ]; then _np=1
 		else _np=0; fi
+		# (ARR55) la presion SOLA nunca llega a «borde» (reabrir aunque suene algo): leer del disco a lo grande -la USB, el paquete de portadas,
+		# ntfsck- tambien sube el «full» sin que falte memoria. A lo mas «critica» (esperar un momento entre canciones); «borde» es MemAvailable.
+		[ "$_np" -gt 3 ] && _np=3
 		[ "$_np" -gt "$NV" ] && NV=$_np
 	fi
 	return 0
