@@ -35,8 +35,8 @@ for e in $escenas; do
     # la pedida doble, un VERDE de mas a los 14,5 s y el buscador a los 20 s, con el archivo de F31 puesto: con todo apagado, lo mismo que la base
     for med in 1280x1024 1024x768; do
       for q in base base2 nuevo; do
-        n="apagado-$med-$q"; pr=$prog; [ $q != nuevo ] && pr=$REF
-        ACABA="$ACABA0" corre "$pr" "$n" $med "$DOBLE,14.5:13,20:27+38" "13.6:$n-a,21.5:$n-b" 25 '' ROCOLA_ESTADO_EN="13.8:$W/$n-e1.txt,19:$W/$n-e2.txt"
+        n="apagado-$med-$q"; pr=$prog; cl="$Z15"; [ $q != nuevo ] && { pr=$REF; cl=''; }   # (FAB2: este programa con las 15 en 0; la base no las conoce)
+        ACABA="$ACABA0" corre "$pr" "$n" $med "$DOBLE,14.5:13,20:27+38" "13.6:$n-a,21.5:$n-b" 25 "$cl" ROCOLA_ESTADO_EN="13.8:$W/$n-e1.txt,19:$W/$n-e2.txt"
       done
       for k in e1 e2; do for v in creditos cola; do
         si "apagado $med: $v en $k igual a la base ($(val $W/apagado-$med-nuevo-$k.txt $v))" test "$(val $W/apagado-$med-nuevo-$k.txt $v)" = "$(val $W/apagado-$med-base-$k.txt $v)"
