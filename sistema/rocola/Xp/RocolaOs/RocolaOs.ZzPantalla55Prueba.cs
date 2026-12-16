@@ -34,9 +34,12 @@ namespace Rocola
         {
             P55Si("Rocola OS encendido (ROCOLA_OS=1)", RocolaOs.Activo);
 
-            // ---- 0) de fabrica: todo apagado
-            P55Si("de fabrica: F31 apagado", !RocolaOsPantalla55.Acaba);
-            P55Si("de fabrica: F32 apagado", !RocolaOsPantalla55.YaEnCola);
+            // ---- 0) de fabrica (FAB2, 16-12-2026): todo ENCENDIDO; el resto de la prueba parte de las tres apagadas, como antes
+            P55Si("de fabrica: F31 encendido", RocolaOsPantalla55.Acaba);
+            P55Si("de fabrica: F32 encendido", RocolaOsPantalla55.YaEnCola);
+            P55Si("de fabrica: F33 encendido", RocolaOsPantalla55.Paquete);
+            RocolaOs.PonAjuste(RocolaOsPantalla55.KAcaba, "0"); RocolaOs.PonAjuste(RocolaOsPantalla55.KCola, "0"); RocolaOs.PonAjuste(RocolaOsPantalla55.KPaquete, "0");
+            P55Si("con las claves en 0: F31, F32 y F33 apagados", !RocolaOsPantalla55.Acaba && !RocolaOsPantalla55.YaEnCola && !RocolaOsPantalla55.Paquete);
 
             // ---- 1) F31: cuando sono entera
             P55Si("hasta el final (le quedaban 1 s)", RocolaOsAcabaDatos.Entera(19, 20, 1, true, 19));
@@ -134,7 +137,7 @@ namespace Rocola
             RocolaOs.PonAjuste(RocolaOsPantalla55.KCola, "0");
 
             // ---- 5) F33: la portada del paquete (el emparejado y el indice; el programa entero con el catalogo y el paquete de verdad, en pantalla55/prueba.sh)
-            P55Si("de fabrica: F33 apagado", !RocolaOsPantalla55.Paquete);
+            P55Si("F33 apagado (puesta en 0 al principio)", !RocolaOsPantalla55.Paquete);
             const string M1 = "11111111-1111-1111-1111-111111111111", M2 = "22222222-2222-2222-2222-222222222222", M3 = "33333333-3333-3333-3333-333333333333",
                 M4 = "44444444-4444-4444-4444-444444444444", M5 = "55555555-5555-5555-5555-555555555555", M6 = "66666666-6666-6666-6666-666666666666";
             string cat = "#rocola-catalogo\t1\t20261114\n"

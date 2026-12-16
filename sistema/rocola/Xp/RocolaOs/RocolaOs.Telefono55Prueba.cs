@@ -39,9 +39,10 @@ namespace Rocola
             foreach (string k in new[] { RocolaOsAnuncioBar.Clave, RocolaOsAlgoPaso.Clave, RocolaOsTelSeguro.Clave, RocolaOsTelSeguro.ClaveRoles })
             {
                 RocolaOsClave c = RocolaOs.ClaveDe(k);
-                Si("la clave " + k + " esta declarada y de fabrica en 0", c != null && c.DeFabrica == "0");
+                Si("la clave " + k + " esta declarada y de fabrica en 1 (FAB2, 16-12-2026)", c != null && c.DeFabrica == "1");
+                RocolaOs.PonAjuste(k, "0");   // el resto de la prueba parte de las cuatro apagadas, como antes
             }
-            Si("sin ningun valor guardado, nada de la 55 del telefono esta activo", !RocolaOsAnuncioBar.Activa && !RocolaOsAlgoPaso.Activa && !RocolaOsTelSeguro.Encendida && !RocolaOsTelSeguro.RolesActiva);
+            Si("con las cuatro en 0, nada de la 55 del telefono esta activo", !RocolaOsAnuncioBar.Activa && !RocolaOsAlgoPaso.Activa && !RocolaOsTelSeguro.Encendida && !RocolaOsTelSeguro.RolesActiva);
             Si("con todo apagado la pagina no recibe nada nuevo (CSS, Inicio, tras «Ahora suena», «Y más» y JS vacios)",
                 RocolaOsTelefono55Pagina.Css.Length == 0 && RocolaOsTelefono55Pagina.HtmlInicio.Length == 0 && RocolaOsTelefono55Pagina.HtmlTrasAhora.Length == 0
                 && RocolaOsTelefono55Pagina.HtmlMas.Length == 0 && RocolaOsTelefono55Pagina.Js.Length == 0);

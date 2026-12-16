@@ -40,12 +40,12 @@ namespace Rocola
                 DeFabrica = true,
                 // (la 55, TF) F12: pedir la musica desde el telefono (buscar, poner con un credito que se crea y se gasta al instante, mover, saltar, regresar y quitar); APAGADO de fabrica hasta que el dueno apruebe las capturas
                 Claves = new RocolaOsClave[] {
-                    RocolaOsClave.SiNo(RocolaOsTelefonoPedir.Clave, false, true, "pedir la musica desde la pagina del telefono: buscar y poner canciones (se crea un credito y se gasta al instante), mover, saltar, regresar y quitar de la fila"),
-                    // (la 55, claude/55-telefono) F35, B29, T1 y T2: apagadas de fabrica; con las cuatro apagadas la pagina sale igual byte a byte
-                    RocolaOsClave.SiNo(RocolaOsAnuncioBar.Clave, false, true, "F35: los anuncios del bar desde el telefono del dueno (un aviso con etiqueta y borde dorado en la atraccion y arriba en el reposo con musica)"),
-                    RocolaOsClave.SiNo(RocolaOsAlgoPaso.Clave, false, true, "B29: el boton «Algo pasó» del telefono (guarda lo de esos minutos en rocola_algo_paso/ y, con «Sonó mal», los ultimos 20 s de sonido; el anillo de 20 s solo existe con esto encendido)"),
-                    RocolaOsClave.SiNo(RocolaOsTelSeguro.Clave, false, true, "T1: la llave del telefono ya no viaja por el WiFi (el QR la lleva despues del «#», cada orden va firmada con un numero de un solo uso); los ya enlazados siguen como antes hasta que se enlacen otra vez"),
-                    RocolaOsClave.SiNo(RocolaOsTelSeguro.ClaveRoles, false, true, "T2: telefonos de encargado (solo poner canciones, la fila y «Algo pasó»; la rocola lo comprueba en cada orden) y el dueno puede agregarlos desde su telefono con un QR de un solo uso"),
+                    RocolaOsClave.SiNo(RocolaOsTelefonoPedir.Clave, true, true, "pedir la musica desde la pagina del telefono: buscar y poner canciones (se crea un credito y se gasta al instante), mover, saltar, regresar y quitar de la fila"),
+                    // (la 55, claude/55-telefono) F35, B29, T1 y T2: ENCENDIDAS de fabrica (FAB2, decision del 16-12-2026); con las cuatro en 0 la pagina sale igual byte a byte
+                    RocolaOsClave.SiNo(RocolaOsAnuncioBar.Clave, true, true, "F35: los anuncios del bar desde el telefono del dueno (un aviso con etiqueta y borde dorado en la atraccion y arriba en el reposo con musica)"),
+                    RocolaOsClave.SiNo(RocolaOsAlgoPaso.Clave, true, true, "B29: el boton «Algo pasó» del telefono (guarda lo de esos minutos en rocola_algo_paso/ y, con «Sonó mal», los ultimos 20 s de sonido; el anillo de 20 s solo existe con esto encendido)"),
+                    RocolaOsClave.SiNo(RocolaOsTelSeguro.Clave, true, true, "T1: la llave del telefono ya no viaja por el WiFi (el QR la lleva despues del «#», cada orden va firmada con un numero de un solo uso); los ya enlazados siguen como antes hasta que se enlacen otra vez"),
+                    RocolaOsClave.SiNo(RocolaOsTelSeguro.ClaveRoles, true, true, "T2: telefonos de encargado (solo poner canciones, la fila y «Algo pasó»; la rocola lo comprueba en cada orden) y el dueno puede agregarlos desde su telefono con un QR de un solo uso"),
                 },
                 Arranca = f => RocolaOsTelefono.Arranca(),
                 Latido = f => { RocolaOsTelefonoServidor.Late(f); RocolaOsAlgoPaso.Late(); },   // (la 55, B29: el anillo de 20 s se reserva o se suelta con la clave algo_paso)

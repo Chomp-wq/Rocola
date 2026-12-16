@@ -31,9 +31,9 @@ namespace Rocola
                 DeFabrica = true,
                 Claves = new[]
                 {
-                    RocolaOsClave.SiNo(KAcaba, false, true, "el atajo «Lo que acaba de sonar» del buscador: las ultimas 10 que sonaron enteras o casi (F31; rocola_acaba_de_sonar.txt)"),
-                    RocolaOsClave.SiNo(KCola, false, true, "pedir una que ya espera en la cola no cobra y avisa su lugar; VERDE otra vez en 3 s la pide (F32)"),
-                    RocolaOsClave.SiNo(KPaquete, false, true, "tus discos sin portada toman la del paquete de portadas del catalogo si artista y disco coinciden sin duda (F33)"),
+                    RocolaOsClave.SiNo(KAcaba, true, true, "el atajo «Lo que acaba de sonar» del buscador: las ultimas 10 que sonaron enteras o casi (F31; rocola_acaba_de_sonar.txt)"),
+                    RocolaOsClave.SiNo(KCola, true, true, "pedir una que ya espera en la cola no cobra y avisa su lugar; VERDE otra vez en 3 s la pide (F32)"),
+                    RocolaOsClave.SiNo(KPaquete, true, true, "tus discos sin portada toman la del paquete de portadas del catalogo si artista y disco coinciden sin duda (F33)"),
                 },
                 Latido = f => { f.RocolaOsAcabaLatido(); f.RocolaOsPpLatido(); },
                 AlCerrar = (f, razon) => f.RocolaOsAcabaGuarda(false),

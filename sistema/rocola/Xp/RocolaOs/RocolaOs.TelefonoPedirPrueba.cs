@@ -26,8 +26,9 @@ namespace Rocola
             Si("ROCOLA_DATOS puesto (carpeta de prueba, no la de verdad)", !Form1.CarpetaDatos.StartsWith("/rocola", StringComparison.Ordinal));
             if (mal > 0) return Cierra();
             RocolaOsClave c = RocolaOs.ClaveDe(RocolaOsTelefonoPedir.Clave);
-            Si("la clave telefono_pedir esta declarada y de fabrica en 0", c != null && c.DeFabrica == "0");
-            Si("sin ningun valor guardado, la funcion NO esta activa", !RocolaOsTelefonoPedir.Activa);
+            Si("la clave telefono_pedir esta declarada y de fabrica en 1 (FAB2, 16-12-2026)", c != null && c.DeFabrica == "1");
+            Si("sin ningun valor guardado, la funcion esta activa", RocolaOsTelefonoPedir.Activa);
+            RocolaOs.PonAjuste(RocolaOsTelefonoPedir.Clave, "0");   // el resto de la prueba parte de la funcion apagada, como antes
             Tope(); Spotify(); Diario();
             return Cierra();
         }
