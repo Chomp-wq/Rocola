@@ -14,7 +14,7 @@
 //   - «Buffer I/O error on dev sda1, logical block ..., async page read»;
 //   - del controlador: «ata1.00: exception Emask ...» (uno por cada vez que el controlador se queja; sus renglones de detalle no cuentan);
 //   - de los sistemas de archivos, solo con prioridad de error (0 a 3): «ntfs3(sda1): ...» o «ntfs3: sda1: ...», «EXT4-fs error (device loop0)»
-//     y «EXT4-fs (loop0): ... error ...».
+//     y «EXT4-fs (loop0): ... error ...» (ARR55: estos se reconocen pero van APARTE, solo a la bitacora; ver abajo).
 // Solo cuentan los del disco de la musica (lo montado en /rocola/disco) y los del de los datos (lo montado en /rocola/datos: un loop dentro del
 // disco de la musica; cuenta el loop y el disco donde esta su archivo); una memoria USB que falla no es «el disco». Los dispositivos se buscan en
 // /proc/mounts y /sys (el controlador ataN de cada disco) la primera vez y otra vez si llega un error de uno que no se conoce (como mucho cada minuto).
@@ -28,7 +28,9 @@
 // errors» o «EXT4-fs error» al reparar y no hay nada que respaldar. Se cuentan aparte («errores del sistema de archivos») y solo van a la
 // bitacora; el aviso rojo del telefono, el renglon de Equipo y rocola-vivo.txt (disco_errores=) cuentan solo lo de E/S del bloque
 // («I/O error, dev ...», «Buffer I/O error», «critical medium error») y del controlador (ata). El resumen «al abrir» se dice UNA vez por
-// encendido de la computadora (la marca esta en /run), no en cada reapertura de la rocola.
+// encendido de la computadora: la marca $ROCOLA_RUN/rocola-disco-errores-dichos (en memoria, se borra al apagar) guarda cuantos errores del disco
+// ya dijo la bitacora en este encendido; la rocola reabierta solo dice «al abrir» si hay errores que todavia no se dijeron (los de mientras
+// estaba cerrada o los que no alcanzo a apuntar si se cayo), y cuantos son.
 // PARA PROBAR: ROCOLA_KMSG_ARCHIVO=<archivo> (un registro por renglon, como los de /dev/kmsg: «prioridad,secuencia,microsegundos,-;mensaje»; un
 // renglon sin cabecera cuenta como un error de ahora) se lee EN LUGAR de /dev/kmsg; ROCOLA_KMSG_DISCOS=sda,loop0,ata1 dice cuales son los discos
 // propios sin mirar /proc/mounts. La orden: rocola-xp --prueba-disco-errores (RocolaOs.DiscoErroresPrueba.cs).
@@ -219,7 +221,10 @@ namespace Rocola
         private static long fsTotal, fsDesdeRenglon; private static string fsUltimo;   // (ARR55) los de ntfs3 y EXT4, aparte
         private static DateTime ultimo = DateTime.MinValue; private static long ultimoMs = long.MinValue; private static string ultimoDev, ultimoMsg;
         private static long renglonMs = long.MinValue / 2; private static bool resumenDeArranque;
+        private static long yaDichos = -1;          // (ARR55) cuantos errores del disco ya dijo la bitacora en este encendido (la marca de /run); -1: sin leer
+        internal static string MarcaDichos;         // (pruebas) otra ruta para la marca; null: $ROCOLA_RUN/rocola-disco-errores-dichos
         internal static long Total { get { lock (cj) return total; } }
+        internal static long FsTotal { get { lock (cj) return fsTotal; } }
         internal static int Hoy(DateTime t) { lock (cj) { int n; return porDia.TryGetValue(AtraccionSemanaDatos.ClaveDia(t), out n) ? n : 0; } }
 
         // UN REGISTRO DEL NUCLEO (hilo del lector de /dev/kmsg). viejo: de antes de abrir la rocola. ahoraUs: el reloj del nucleo de ahora (para
@@ -254,7 +259,7 @@ namespace Rocola
             {
                 porDia.Clear(); total = lecturas = escrituras = desdeRenglon = antesDeAbrir = 0; fsTotal = fsDesdeRenglon = 0; fsUltimo = null;
                 ultimo = DateTime.MinValue; ultimoMs = long.MinValue; ultimoDev = ultimoMsg = null; renglonMs = long.MinValue / 2; resumenDeArranque = false;
-                propios = null; buscadosMs = long.MinValue / 2;
+                yaDichos = -1; propios = null; buscadosMs = long.MinValue / 2;
             }
         }
 
@@ -270,7 +275,14 @@ namespace Rocola
                 if (antesDeAbrir > 0 && !resumenDeArranque)
                 {
                     resumenDeArranque = true;
-                    if (!ResumenYaDicho()) (r ??= new List<string>()).Add("al abrir: " + antesDeAbrir.ToString(CultureInfo.InvariantCulture) + (antesDeAbrir == 1 ? " error" : " errores") + " del disco en el nucleo desde que se prendio la computadora (discos: " + string.Join(",", Ordenados(propios)) + "); el ultimo: " + Ultimo());
+                    long ya = Dichos(), nuevos = antesDeAbrir - ya;
+                    if (nuevos > 0)
+                    {
+                        (r ??= new List<string>()).Add("al abrir: " + antesDeAbrir.ToString(CultureInfo.InvariantCulture) + (antesDeAbrir == 1 ? " error" : " errores") + " del disco en el nucleo desde que se prendio la computadora"
+                            + (ya > 0 ? " (" + nuevos.ToString(CultureInfo.InvariantCulture) + (nuevos == 1 ? " no se habia dicho" : " no se habian dicho") + " en la bitacora; los otros " + ya.ToString(CultureInfo.InvariantCulture) + " ya los dijo la rocola antes de reabrirse)" : "")
+                            + " (discos: " + string.Join(",", Ordenados(propios)) + "); el ultimo: " + Ultimo());
+                        GuardaDichos(antesDeAbrir);
+                    }
                 }
                 if ((desdeRenglon > 0 || fsDesdeRenglon > 0) && (cerrando || ahoraMs - renglonMs >= RenglonCadaMs))
                 {
@@ -286,23 +298,31 @@ namespace Rocola
                         (r ??= new List<string>()).Add(desdeRenglon.ToString(CultureInfo.InvariantCulture) + (desdeRenglon == 1 ? " error" : " errores") + " del disco (hoy van " + HoySinCerrojo(DateTime.Now).ToString(CultureInfo.InvariantCulture)
                             + ", desde el encendido " + total.ToString(CultureInfo.InvariantCulture) + "); el ultimo: " + Ultimo());
                         desdeRenglon = 0;
+                        if (total > Dichos()) GuardaDichos(total);
                     }
                 }
                 return r ?? nada;
             }
         }
-        // «al abrir» una vez por encendido de la computadora: la marca esta en /run (se borra al apagar); la rocola reabierta no la repite
-        private static bool ResumenYaDicho()
+        // (ARR55) la marca de los ya dichos: un numero en /run (se borra al apagar). Solo se escribe cuando sale un renglon del disco (como mucho
+        // uno por minuto). Se llama con el cerrojo puesto.
+        private static string Marca() { return MarcaDichos ?? RocolaOs.Run("rocola-disco-errores-dichos"); }
+        private static long Dichos()
         {
+            if (yaDichos >= 0) return yaDichos;
+            yaDichos = 0;
             try
             {
-                string run = Environment.GetEnvironmentVariable("ROCOLA_RUN"); if (string.IsNullOrEmpty(run)) run = "/run";
-                string m = Path.Combine(run, "rocola-disco-errores-resumen");
-                if (File.Exists(m)) return true;
-                File.WriteAllText(m, "1\n");
+                string m = Marca(); long n;
+                if (File.Exists(m) && long.TryParse(File.ReadAllText(m).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out n)) yaDichos = n;
             }
             catch { }
-            return false;
+            return yaDichos;
+        }
+        private static void GuardaDichos(long n)
+        {
+            yaDichos = n;
+            try { File.WriteAllText(Marca(), n.ToString(CultureInfo.InvariantCulture) + "\n"); } catch { }
         }
         private static int HoySinCerrojo(DateTime t) { int n; return porDia.TryGetValue(AtraccionSemanaDatos.ClaveDia(t), out n) ? n : 0; }
         private static string Ultimo() { return ultimo.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " " + ultimoDev + ": " + ultimoMsg; }
