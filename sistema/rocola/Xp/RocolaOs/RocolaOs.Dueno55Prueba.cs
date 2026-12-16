@@ -289,7 +289,13 @@ namespace Rocola
             Si("devolver: lo que no esta escondido no hace nada", RocolaOsAliasEsconder.Devuelve('c', c) == null);
             RocolaOsAliasEsconder.Devuelve('d', "/m/Larga Duracion - Disco Largo"); RocolaOsAliasEsconder.Devuelve('s', "spotify:track:0123456789abcdefghijkl");
             Si("devolver: queda vacia", RocolaOsAliasEsconder.Escondidas().Count == 0);
-            Si("de fabrica (FAB2): «esconder» encendido", RocolaOsDueno.Esconder);
+            // (FAB2, 16-12-2026) la declaracion, no el valor vivo: esta orden tambien corre sin ROCOLA_OS (dueno55/prueba.sh, escena logica)
+            foreach (string k in new[] { RocolaOsDueno.KRespaldo, RocolaOsDueno.KSemana, RocolaOsDueno.KRevisa, RocolaOsDueno.KEsconder })
+            {
+                RocolaOsClave cf = RocolaOs.ClaveDe(k);
+                Si("de fabrica (FAB2): la clave " + k + " declarada en 1", cf != null && cf.DeFabrica == "1");
+            }
+            if (RocolaOs.Activo && RocolaOs.Encendida(RocolaOsDueno.Funcion)) Si("de fabrica (FAB2): «esconder» encendido sin nada guardado", RocolaOsDueno.Esconder);
             RocolaOs.PonAjuste(RocolaOsDueno.KEsconder, "0");
             Si("apagado: sin la clave «esconder» nada se esconde (con todo apagado)", !RocolaOsDueno.Esconder && !RocolaOsAliasEsconder.Cancion(c) && !RocolaOsAliasEsconder.Disco("/m/x"));
         }
