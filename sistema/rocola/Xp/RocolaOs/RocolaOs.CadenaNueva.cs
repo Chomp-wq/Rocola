@@ -424,10 +424,12 @@ namespace Rocola
             bool medirEnVivo = (r.Medida == null || rapida) && saltadoSeg <= 0 && (flotante || !t.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase));
             arm.Entrada = r.Anota(new RocolaOsPiezaEntrada(x, this, medirEnVivo)); x = arm.Entrada;
             if (r.ZumbidoHz > 0)
+            x = RocolaOsVivoTramo.Envuelve(x, r, "zumbido", RocolaOsVivo.HolguraPieza, () => RocolaOsTecnicas.ZumbidoMas ? "6" : "2", (e, primera) =>   // (la 57) la 23 al momento (RocolaOs.TecnicasVivo.cs)
             {
-                if (RocolaOsTecnicas.ZumbidoMas) { arm.ZumbidoMas = new RocolaOsQuitaZumbidoMas(x, r.ZumbidoHz); x = arm.ZumbidoMas; }   // (55, TEA) la tecnica 23: 6 muescas
-                else { arm.Zumbido = new QuitaZumbido(x, r.ZumbidoHz, true); x = arm.Zumbido; }
-            }
+                if (!primera) return RocolaOsTecnicas.ZumbidoMas ? (ISampleProvider)new RocolaOsQuitaZumbidoMas(e, r.ZumbidoHz) : new QuitaZumbido(e, r.ZumbidoHz, true);
+                if (RocolaOsTecnicas.ZumbidoMas) { arm.ZumbidoMas = new RocolaOsQuitaZumbidoMas(e, r.ZumbidoHz); return arm.ZumbidoMas; }   // (55, TEA) la tecnica 23: 6 muescas
+                arm.Zumbido = new QuitaZumbido(e, r.ZumbidoHz, true); return arm.Zumbido;
+            });
             RocolaOsArreglosFijos af = r.Anota(new RocolaOsArreglosFijos(x, r)); x = af;
             x = RocolaOsArreglosNuevos(r, x);
             if (r.Cadena == 'A')
@@ -450,7 +452,16 @@ namespace Rocola
                         catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "el DSEE de agudos_mp3 (sin el)", ex); }
                     else arm.SbrCorteHz = corte;
                 }
-                if (r.TonoDb != null) x = r.Anota(new RocolaOsTonoParejo(x, TonoParejoGanancias(r.TonoDb, r.Tasa)));
+                {   // (la 57) la 25 (y el tono parejo de la A) al momento (RocolaOs.TecnicasVivo.cs)
+                    string rutaTono = sombra ? original.Path : t.Path;
+                    x = RocolaOsVivoTramo.Envuelve(x, r, "tono", RocolaOsVivo.HolguraPieza, () => RocolaOsTecnicas.TonoNuevo ? "nuevo" : RocolaOsCadenasNuevas.Tono ? "xp" : "-", (e, primera) =>
+                    {
+                        float[] td = primera ? r.TonoDb : RocolaOsTecnicas.TonoNuevo ? RocolaOsTonoPedidoNuevo(rutaTono) : RocolaOsCadenasNuevas.Tono ? RocolaOsTonoPedido(rutaTono) : null;
+                        if (td == null) return e;
+                        RocolaOsTonoParejo tp = new RocolaOsTonoParejo(e, TonoParejoGanancias(td, r.Tasa));
+                        return primera ? r.Anota(tp) : tp;
+                    });
+                }
                 x = r.Anota(new RocolaOsGravesCentro(x, RocolaOsCadenasNuevas.GravesCentroHz));
             }
             else
@@ -458,11 +469,17 @@ namespace Rocola
                 ISampleProvider b = null;
                 Func<RocolaOsReceta, ISampleProvider, ISampleProvider> armaB = RocolaOsCadenaB.Arma;
                 if (armaB != null)
-                {
-                    try { b = armaB(r, x); }
-                    catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "las piezas de la B (van de paso)", ex); b = null; }
+                {   // (la 57) el tramo del billar al momento: la 3, la 11 y la curva (RocolaOs.TecnicasVivo.cs)
+                    float nocheB = NocheCorteHz();
+                    x = RocolaOsVivoTramo.Envuelve(x, r, "billar", RocolaOsVivo.HolguraBillar, () => RocolaOsBillar2FirmaVivo(nocheB), (e, primera) =>
+                    {
+                        if (!primera) return b != null ? RocolaOsBillar2ArmaVivo(e, nocheB) : e;
+                        try { b = armaB(r, e); }
+                        catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "las piezas de la B (van de paso)", ex); b = null; }
+                        return b ?? r.Anota(new RocolaOsPiezaDePaso(e));
+                    });
                 }
-                x = b ?? r.Anota(new RocolaOsPiezaDePaso(x));
+                else x = r.Anota(new RocolaOsPiezaDePaso(x));
                 nocheEnB = b != null;   // (las piezas del billar llevan el corte de noche dentro de su paso alto: CADENA_NUEVA.md §8.2)
             }
             if (medirEnVivo)
@@ -470,10 +487,24 @@ namespace Rocola
                 arm.Vivo = r.Anota(new RocolaOsMedidorVivo(x)); x = arm.Vivo;
                 RocolaOsMedidaVivoPrepara(arm, t.Path, source, sombra);
             }
-            if (r.Cadena == 'B' && r.TonoDb != null) x = r.Anota(new RocolaOsTonoParejo(x, TonoParejoGanancias(r.TonoDb, r.Tasa)));   // (55, TEA) la tecnica 25 en la B: despues de lo medido, antes del ecualizador del dueno
+            if (r.Cadena == 'B')   // (la 57: al momento, RocolaOs.TecnicasVivo.cs)
+            {
+                string rutaTono = sombra ? original.Path : t.Path;
+                x = RocolaOsVivoTramo.Envuelve(x, r, "tono", RocolaOsVivo.HolguraPieza, () => RocolaOsTecnicas.TonoNuevo ? "nuevo" : "-", (e, primera) =>
+                {
+                    float[] td = primera ? r.TonoDb : RocolaOsTecnicas.TonoNuevo ? RocolaOsTonoPedidoNuevo(rutaTono) : null;
+                    if (td == null) return e;
+                    RocolaOsTonoParejo tp = new RocolaOsTonoParejo(e, TonoParejoGanancias(td, r.Tasa));
+                    return primera ? r.Anota(tp) : tp;
+                });
+            }   // (55, TEA) la tecnica 25 en la B: despues de lo medido, antes del ecualizador del dueno
             arm.EqDueno = r.Anota(new RocolaOsEqDuenoPieza(x, this, r.Cadena == 'B', EqDuenoMedios(r.Cadena == 'B'))); x = arm.EqDueno;
             // (55, TEB) las tecnicas 4, 5 y 1 del billar (RocolaOs.TecnicasB.cs): despues del ecualizador del dueno y antes de la ganancia; la 1 conoce la ganancia fija (y su tope) para recortar en el techo de verdad
-            { RocolaOsArmada armB = arm; x = RocolaOsTecnicasB.Pon(r, x, delegate { RocolaOsGananciaPieza ga = armB.Ganancia; if (ga == null) return 1.0; double gg = ga.Ganancia, tt = ga.TopeLin; return tt < gg ? tt : gg; }, RocolaOsTecnicasB.Holgura(r)); }
+            {
+                RocolaOsArmada armB = arm; Func<double> gl = delegate { RocolaOsGananciaPieza ga = armB.Ganancia; if (ga == null) return 1.0; double gg = ga.Ganancia, tt = ga.TopeLin; return tt < gg ? tt : gg; }; double hol = RocolaOsTecnicasB.Holgura(r);
+                x = r.Cadena == 'B' ? RocolaOsVivoTramo.Envuelve(x, r, "tecnicas", RocolaOsVivo.HolguraPieza, RocolaOsTecnicasB.Firma, (e, primera) => RocolaOsTecnicasB.Pon(r, e, gl, hol, primera))   // (la 57) la 4, la 5 y la 1 al momento
+                    : RocolaOsTecnicasB.Pon(r, x, gl, hol);
+            }
             x = RocolaOsSaludEnvuelve(x, r, sombra ? original.Path : t.Path, source, saltadoSeg);   // (la salud de la salida nueva: solo mide su sonoridad de salida; RocolaOs.SalidaNuevaSalud.cs)
             arm.Ganancia = r.Anota(new RocolaOsGananciaPieza(x, this, r.GananciaDb)); x = arm.Ganancia;
             // a1: si el dueno mueve el EQ mientras suena, la pieza del EQ vuelve a estimar el pico con lo de esta cancion y topa la ganancia

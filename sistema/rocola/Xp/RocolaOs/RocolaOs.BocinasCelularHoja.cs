@@ -145,10 +145,12 @@ namespace Rocola
                             return aviso.Length > 0 ? aviso : "Suena en mono, con el volumen puesto y la rocola callada.";
                         })),
                     UnicaTarjeta.Nueva("2 · LEER LAS GRABACIONES", cLee, 1,
-                        UnicaFilas.Texto(() => "Pasa las grabaciones a una memoria USB y conéctala a la rocola, que solo las lee. Sirven WAV, M4A, MP3, OGG, FLAC y 3GP."),
+                        UnicaFilas.Texto(() => "Pasa las grabaciones a una memoria USB y conéctala a la rocola, que solo las lee, o súbelas desde el celular. Sirven WAV, M4A, MP3, OGG, FLAC y 3GP."),   // (la 57) o desde el celular
                         UnicaFilas.Botones(UnicaFilas.Boton(() => RocolaOsBocinasCelular.Leyendo ? "Leyendo…" : "Leer las grabaciones de la memoria USB",
                                 () => { aviso = ""; RocolaOsBocinasCelular.LeeLaUsb(() => f.nowPlaying != null || f.videoOn); u.Refresca(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
-                        UnicaFilas.Botones(UnicaFilas.Boton("Olvidar lo leído", () => { RocolaOsBocinasEscucha.Termina(); RocolaOsBocinasCelular.Olvida(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),
+                        UnicaFilas.Botones(UnicaFilas.Boton(() => "Leer del celular (" + RocolaOsTelefonoIdeas.GrabacionesSubidas() + ")",   // (la 57)
+                                () => { aviso = ""; RocolaOsBocinasCelular.LeeLasSubidas(() => f.nowPlaying != null || f.videoOn); u.Refresca(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo || RocolaOsTelefonoIdeas.GrabacionesSubidas() == 0),
+                            UnicaFilas.Boton("Olvidar lo leído", () => { RocolaOsBocinasEscucha.Termina(); RocolaOsBocinasCelular.Olvida(); RocolaOsBocinasCelular.BorraSubidas(); }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Leyendo)),   // (la 57) y borra las subidas
                         UnicaFilas.Texto(() =>
                         {
                             if (RocolaOsBocinasCelular.Leyendo) return RocolaOsBocinasCelular.Progreso;

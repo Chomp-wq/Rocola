@@ -82,15 +82,20 @@ namespace Rocola
 
         // LO QUE LA CADENA B PONE DESPUES DEL ECUALIZADOR DEL DUENO (null/«gan» = la ganancia fija de la cancion y su tope, en lineal, para el recorte de la 1)
         // 'headroomDb' es lo que le queda a la cancion hasta 0 dBFS con su ganancia (la 5 no sube mas que eso mas lo que baja el volumen)
-        internal static ISampleProvider Pon(RocolaOsReceta r, ISampleProvider x, Func<double> gananciaLineal, double headroomDb)
+        internal static ISampleProvider Pon(RocolaOsReceta r, ISampleProvider x, Func<double> gananciaLineal, double headroomDb) { return Pon(r, x, gananciaLineal, headroomDb, true); }
+        // (la 57, al momento: RocolaOs.TecnicasVivo.cs) anota = false: armadas en el hilo de fondo con los ajustes nuevos, sin tocar la receta
+        internal static ISampleProvider Pon(RocolaOsReceta r, ISampleProvider x, Func<double> gananciaLineal, double headroomDb, bool anota)
         {
             if (r == null || r.Cadena != 'B' || x.WaveFormat.Channels != 2) return x;
-            if (Reactivo) x = r.Anota(new RocolaOsReactivoEq(x));
-            if (Volumen) x = r.Anota(new RocolaOsCurvaVolumen(x, headroomDb));
+            if (Reactivo) x = A(r, new RocolaOsReactivoEq(x), anota);
+            if (Volumen) x = A(r, new RocolaOsCurvaVolumen(x, headroomDb), anota);
             int g = Radio;
-            if (g > 0) x = r.Anota(new RocolaOsRadio(x, g, gananciaLineal, RocolaOsCadenasNuevas.T, RocolaOsCadenasNuevas.C));
+            if (g > 0) x = A(r, new RocolaOsRadio(x, g, gananciaLineal, RocolaOsCadenasNuevas.T, RocolaOsCadenasNuevas.C), anota);
             return x;
         }
+        private static T A<T>(RocolaOsReceta r, T p, bool anota) where T : IRocolaOsPieza { return anota ? r.Anota(p) : p; }
+        // (la 57) lo que usan estas tres, para saber si cambio algo mientras suena
+        internal static string Firma() { return Radio.ToString(CultureInfo.InvariantCulture) + (Reactivo ? "r" : "-") + (Volumen ? "v" : "-"); }
         // lo que le queda a la cancion hasta 0 dBFS: lo que sobra de su ganancia (el techo C la deja a C dBTP) mas lo que dista C de 0
         internal static double Holgura(RocolaOsReceta r)
         {

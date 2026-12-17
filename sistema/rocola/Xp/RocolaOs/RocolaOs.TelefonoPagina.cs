@@ -352,17 +352,18 @@ function hArch(){
  '<div class="t"><div class="tt"><span class="pto" style="background:#ffc478"></span>EL GESTOR DE ARCHIVOS</div>'+
  '<p>En la rocola es un gestor completo: copia, renombra, borra y edita. En el teléfono NO va: con el dedo es muy fácil borrar algo sin querer.</p>'+
  '<div class="aviso" style="display:block;color:var(--am);background:var(--amt);border-color:var(--am)">En su lugar, el teléfono tiene tres cosas pequeñas y seguras:</div>'+
- '<button class="btn s" type="button" data-a="arch-sub">Subir canciones</button><button class="btn s" type="button" data-a="arch-bit">Sacar la bitácora</button><button class="btn s" type="button" data-a="arch-pap">Ver la papelera (solo mirar)</button></div>'}
+ '<button class="btn s" type="button" data-a="arch-sub">Subir canciones</button><button class="btn s" type="button" data-a="arch-bit">Sacar la bitácora</button><button class="btn s" type="button" data-a="arch-pap">Ver o vaciar la papelera</button></div>'}
 function hPap(){
  var p=A.pap;if(!p)return '<button class="atras" type="button" data-a="atras">‹ Archivos</button><p class="pq">Cargando…</p>';
- var h='<button class="atras" type="button" data-a="atras">‹ Archivos</button><h2>La papelera</h2><p class="pq">Solo se mira: devolver o vaciar se hace en la rocola. Lo que cae aquí se borra solo a los '+p.dias+' días.</p><div class="t lista">';
+ var h='<button class="atras" type="button" data-a="atras">‹ Archivos</button><h2>La papelera</h2><p class="pq">Aquí se puede vaciar; devolver algo se hace en la rocola. Lo que cae aquí se borra solo a los '+p.dias+' días.</p><div class="t lista">';
  for(var i=0;i<p.papelera.length;i++){var x=p.papelera[i];h+='<div class="li" style="cursor:default"><span>'+(x.carpeta?'📁 ':'')+esc(x.n)+'</span><span class="mu">'+(x.mb<1?'< 1':Math.round(x.mb))+' MB</span></div>'}
  if(!p.papelera.length)h+='<div class="pq">La papelera está vacía.</div>';
- return h+'</div>'+(p.total>p.papelera.length?'<p class="pq">Hay '+p.total+': se ven '+p.papelera.length+'.</p>':'')}
+ return h+'</div>'+(p.total>p.papelera.length?'<p class="pq">Hay '+p.total+': se ven '+p.papelera.length+'.</p>':'')+(p.papelera.length?'<div class="bots"><button class="btn s" type="button" data-a="pap-vacia">Vaciar la papelera</button></div>':'')}
 function hSec(d){
  if(d.nativo=='archivos')return hArch();
  var h='<button class="atras" type="button" data-a="atras">‹ '+(d.h?esc(d.nombre):'Ajustes')+'</button><h2>'+esc(d.titulo)+'</h2>'+(d.sub?'<p class="pq">'+esc(d.sub)+'</p>':'');
  if(d.pestanas){h+='<div class="sol">';for(var i=0;i<d.pestanas.length;i++)h+='<button type="button" class="'+(i==d.p?'s':'')+'" data-a="pest" data-p="'+i+'">'+esc(d.pestanas[i])+'</button>';h+='</div>'}
+ if(d.h=='bocinas')h+='<div class="t"><b>Subir las grabaciones desde este celular</b><p class="pq">Elige las grabaciones del barrido (hasta 8). Luego toca «Leer del celular».</p><input type="file" id="grabFl" accept="audio/*,.wav,.m4a,.mp3,.ogg,.flac,.3gp,.amr,.aac" multiple'+(A.grabando?' disabled':'')+'><p class="pq" id="grabEst">'+esc(A.grab||'')+'</p></div>';   // (la 57) subir las grabaciones del barrido
  for(var t=0;t<d.t.length;t++){var tj=d.t[t],f='';for(var j=0;j<tj.f.length;j++)f+=hFila(t,j,tj.f[j]);
   if(!f)continue;h+='<div class="t">'+(tj.titulo?'<div class="tt"><span class="pto" style="background:'+esc(tj.c)+'"></span>'+esc(tj.titulo)+'</div>':'')+f+'</div>'}
  return h}
@@ -400,7 +401,21 @@ ac.addEventListener('click',function(e){
  else if(a=='lis')ajLis(g('t'),g('f'),g('i'));
  else if(a=='arch-sub'){irTab('inicio');ve('Sub')}
  else if(a=='arch-bit'){irTab('inicio');ve('Bit')}
- else if(a=='arch-pap'){A.v={s:'archivos',p:0,h:'',papelera:1};A.pap=null;A.html='';ajRinde();ajCarga(true)}});
+ else if(a=='arch-pap'){A.v={s:'archivos',p:0,h:'',papelera:1};A.pap=null;A.html='';ajRinde();ajCarga(true)}
+ else if(a=='pap-vacia')papVacia(false)});
+function papVacia(ok){aj('/papelera/vacia','POST',ok?'confirmo=1':'').then(function(r){if(!r)return;if(r.st!=200){avisoAj((r.j&&r.j.error)||'No se pudo.');return}var a=r.j.aj||{};
+ if(a.pregunta){if(confirm(a.pregunta.t+'\n\n'+a.pregunta.x))papVacia(true);return}
+ if(a.vaciando){var x=$('aviso');x.style.display='block';x.textContent='Vaciando la papelera…';setTimeout(function(){x.style.display='none';A.pap=null;A.html='';ajRinde();ajCarga(true)},1500)}})}
+ac.addEventListener('change',function(e){if(e.target.id=='grabFl')grabSube(e.target.files)});
+function grabSube(f){if(!f||!f.length||A.grabando)return;var i0=0,ok=0,msgs=[];A.grabando=true;
+ function pon(t){A.grab=t;var e=$('grabEst');if(e)e.textContent=t}
+ function fin(){A.grabando=false;pon((ok?'Subí '+ok+(ok==1?' grabación.':' grabaciones.'):'No subí ninguna.')+(msgs.length?' '+msgs.join(' '):''));A.html='';ajCarga(true)}
+ function sig(){if(i0>=f.length){fin();return}var a=f[i0++],x=new XMLHttpRequest();
+  x.open('POST',B+'api/bocinas/grabacion?nombre='+encodeURIComponent(a.name));
+  x.upload.onprogress=function(e){if(e.lengthComputable)pon('Subiendo '+i0+' de '+f.length+' · '+a.name+' · '+Math.round(e.loaded*100/e.total)+' %')};
+  x.onload=function(){var j={};try{j=JSON.parse(x.responseText)}catch(e){}if(x.status==200&&j.estado=='ok')ok++;else{msgs.push(a.name+': '+(j.error||'no se pudo')+'.');if(x.status==409||x.status==507){fin();return}}sig()};
+  x.onerror=function(){msgs.push(a.name+': se cortó la conexión.');fin()};x.send(a)}
+ pon('Subiendo…');sig()}
 ac.addEventListener('input',function(e){var el=e.target;if(el.type!='range')return;A.tocando=true;
  var k=el.getAttribute('data-t')+'-'+el.getAttribute('data-f'),x=A.tx[k],lb=$('v'+k),v=+el.value;
  if(lb)lb.textContent=(x&&x.tx&&x.tx[Math.round((v-x.min)/x.paso)]!==undefined)?x.tx[Math.round((v-x.min)/x.paso)]:v});

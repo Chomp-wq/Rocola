@@ -9,6 +9,8 @@
 #   - Bocinas -> Camino, Retraso, Tope y Graves se abren; tocar los clics, las rafagas y los tonos PIDE CONFIRMAR en el telefono (y recuerda las perillas); los valores
 #     se guardan; «Leer la grabacion de la USB» sigue solo en la rocola;
 #   - el telefono de un encargado (T2) recibe 403 y no cambia nada.
+#   (la 57) las tecnicas 9, 10 y 11 piden su medida con un boton «Medir…»; la papelera se vacia desde el telefono (con la misma pregunta); «Corregir las bocinas con el
+#   celular…» se hace desde el telefono (subir, leer y olvidar las grabaciones); la pagina trae el recorrido con las 12 mesas y los dos banos.
 #   tecnicas.py URL_DUENO URL_ENCARGADO DATOS      imprime «BIEN texto» o «MAL texto» y al final «N bien y M mal»
 import json, os, sys, time, urllib.request, urllib.parse, urllib.error
 
@@ -142,6 +144,17 @@ for num, nom, k, solo in TEC:
     si(m is not None and m[2].get('d') and len(m[2].get('a') or '') > 40 and not m[2].get('g'),
        'técnica %s «%s»: sale con su renglón y su descripción en letra chica, y se puede tocar' % (num, nom))
 si(len([1 for t in a['t'] for f in t['f'] if f.get('k') == 'i']) == len(TEC), 'son %d interruptores, uno por técnica (la 13 no se enciende: es la hoja «Camino»)' % len(TEC))
+
+# (la 57) las que necesitan una medida la piden: un aviso «Falta medir…» y su boton «Medir…», que abre la hoja de Bocinas desde aqui mismo
+for falta, boton, hoja in [('Falta medir el retraso', 'Medir el retraso', 'retardo'), ('Falta medir el tope', 'Medir el tope', 'tope'), ('Falta medir el grave', 'Medir los graves', 'graves')]:
+    si(falta in textos(a), '(la 57) sin medir, la hoja dice «%s…»' % falta)
+    mb = boton_de(a, boton)
+    si(mb is not None and not mb[3]['fuera'] and not mb[3]['g'], '(la 57) y trae el botón «%s…» que se puede tocar (%s)' % (boton, mb[3] if mb else None))
+    st, j = toca('billar', H, mb) if mb else (0, {})
+    si(st == 200 and j.get('aj', {}).get('abre') == hoja, '(la 57) «%s…» abre la hoja «%s» (%s %s)' % (boton, hoja, st, j.get('aj', {}).get('abre')))
+    hh = ver('billar', 0, hoja)
+    si(hh is not None and len(hh.get('t') or []) > 0, '(la 57) y la hoja «%s» se ve desde Billar (%s)' % (hoja, hh.get('titulo') if hh else None))
+    req(TD, '/sal', {'s': 'billar', 'h': hoja}, 'POST')
 
 # cada una: encender y apagar desde el telefono; la clave cambia y la bitacora tiene el renglon de la funcion de Ctrl+F3 y el del telefono
 for num, nom, k, solo in TEC:
@@ -283,6 +296,93 @@ pon('bocinas', 'graves', busca(ver('bocinas', 0, 'graves'), 'i', 'Usar este paso
 si(espera('tecnica_paso_alto', '0') == '0', 'y el paso alto queda apagado otra vez')
 req(TD, '/sal', {'s': 'bocinas', 'h': 'graves'}, 'POST')
 
+# (la 57) con el retraso, el tope y el paso alto ya guardados (arriba se pusieron desde sus hojas), ninguna pide medir
+time.sleep(1.0)
+a = ver('billar', 0, H)
+si('Falta medir' not in textos(a) and boton_de(a, 'Medir el retraso') is not None,
+   '(la 57) con lo medido guardado ya no sale ningún «Falta medir…»; el botón «Medir…» se queda para volver a medir (%s)' % [x for x in textos(a).split(' | ') if 'Falta' in x])
+req(TD, '/sal', {'s': 'billar', 'h': H}, 'POST')
+
+# ---------------------------------------------------------------- (la 57) vaciar la papelera desde el telefono
+import secrets
+pap = os.path.join(D, 'papelera')
+os.makedirs(pap, exist_ok=True)
+pid = secrets.token_hex(8)
+os.makedirs(os.path.join(pap, pid, 'c'))
+open(os.path.join(pap, pid, 'c', 'basura.txt'), 'w').write('x' * 1000)
+open(os.path.join(pap, pid, 'info.txt'), 'w').write('de=datos\nruta=basura.txt\ncuando=%d\nbytes=1000\n' % int(time.time() * 1000))
+st, j = req(TD, '/papelera')
+si(st == 200 and any(x['n'] == 'basura.txt' for x in j.get('aj', {}).get('papelera', [])), '(la 57) la papelera del teléfono ve lo que hay (%s)' % st)
+st, j = req(TD, '/papelera/vacia', None, 'POST')
+pq = j.get('aj', {}).get('pregunta') or {}
+si(st == 200 and pq.get('t') == '¿Vaciar la papelera?' and 'No se puede deshacer' in pq.get('x', '') and pq.get('si') == 'Sí, vaciar',
+   '(la 57) «Vaciar la papelera» primero PREGUNTA, con las mismas palabras de la rocola (%s %s)' % (st, pq))
+si(os.path.isdir(os.path.join(pap, pid)), '(la 57) y sin confirmar no borra nada')
+st, j = req(TE, '/papelera/vacia', {'confirmo': 1}, 'POST')
+si(st == 403 and os.path.isdir(os.path.join(pap, pid)), '(la 57) el encargado no la puede vaciar (%s)' % st)
+st, j = req(TD, '/papelera/vacia', {'confirmo': 1}, 'POST')
+t0 = time.time()
+while os.path.isdir(os.path.join(pap, pid)) and time.time() - t0 < 5:
+    time.sleep(0.1)
+si(st == 200 and not os.path.isdir(os.path.join(pap, pid)), '(la 57) al confirmar, la papelera se vacía (%s)' % st)
+si(bitacora_tiene('papelera vaciada desde el teléfono'), '(la 57) y la bitácora dice que se vació desde el teléfono')
+st, j = req(TD, '/papelera/vacia', None, 'POST')
+si(st == 409 and 'vacía' in j.get('error', ''), '(la 57) vacía, dice que ya está vacía (%s %s)' % (st, j.get('error')))
+
+# ---------------------------------------------------------------- (la 57) «Corregir las bocinas con el celular…» desde el celular
+a = ver('billar')
+b = boton_de(a, 'Corregir las bocinas con el celular') if a else None
+si(b is not None and not b[3]['fuera'] and not b[3]['g'], '(la 57) Billar: «Corregir las bocinas con el celular…» ya no sale en gris (%s)' % (b[3] if b else None))
+st, j = toca('billar', '', b) if b else (0, {})
+si(st == 200 and j.get('aj', {}).get('abre') == 'bocinas', '(la 57) tocarlo abre su hoja (%s %s)' % (st, j.get('aj', {}).get('abre')))
+hb = ver('billar', 0, 'bocinas')
+si(hb is not None and hb.get('titulo') == 'Corregir las bocinas con el celular', '(la 57) la hoja sale con su título (%s)' % (hb.get('titulo') if hb else None))
+tb = boton_de(hb, 'Tocar el barrido') if hb else None
+st, j = toca('billar', 'bocinas', tb) if tb else (0, {})
+pq = j.get('aj', {}).get('pregunta') or {}
+si(st == 200 and 'perillas' in pq.get('x', '') + pq.get('t', ''), '(la 57) «Tocar el barrido» pide confirmar y recuerda las perillas (%s %s)' % (st, pq))
+
+def sube(T, nombre, cuerpo):
+    r = urllib.request.Request(T + '/api/bocinas/grabacion?nombre=' + urllib.parse.quote(nombre), method='POST', data=cuerpo)
+    time.sleep(0.3)
+    try:
+        with urllib.request.urlopen(r, timeout=30) as f:
+            return f.status, json.loads(f.read().decode())
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read().decode())
+        except Exception:
+            return e.code, {}
+
+import struct
+pcm = bytes(48000 * 2 * 2)   # un segundo de silencio, 48 kHz, 2 canales
+wav = b'RIFF' + struct.pack('<I', 36 + len(pcm)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 2, 48000, 48000 * 4, 4, 16) + b'data' + struct.pack('<I', len(pcm)) + pcm
+CG = os.path.join(D, 'rocola_bocinas_grabaciones')
+st, j = sube(TD, 'Grabación 1 (sala).wav', wav)
+si(st == 200 and j.get('estado') == 'ok' and os.path.isfile(os.path.join(CG, j.get('nombre', '-'))), '(la 57) una grabación subida desde el celular queda en los datos (%s %s)' % (st, j))
+si(j.get('nombre', '').startswith('01-') and '/' not in j.get('nombre', '') and ' ' not in j.get('nombre', ''), '(la 57) con un nombre limpio (%s)' % j.get('nombre'))
+st, j = sube(TD, 'notas.txt', b'hola')
+si(st == 415, '(la 57) lo que no es una grabación no se sube (%s)' % st)
+st, j = sube(TE, 'g.wav', wav)
+si(st == 403 and len(os.listdir(CG)) == 1, '(la 57) el encargado no puede subir grabaciones (%s)' % st)
+hb = ver('billar', 0, 'bocinas')
+lb = boton_de(hb, 'Leer del celular') if hb else None
+si(lb is not None and lb[3]['t'] == 'Leer del celular (1)' and not lb[3]['g'] and not lb[3]['fuera'], '(la 57) la hoja ofrece «Leer del celular (1)» (%s)' % (lb[3] if lb else None))
+st, j = toca('billar', 'bocinas', lb) if lb else (0, {})
+t0 = time.time(); txt = ''
+while time.time() - t0 < 30:
+    time.sleep(0.5)
+    hb = ver('billar', 0, 'bocinas')
+    txt = textos(hb) if hb else ''
+    if 'No sirve' in txt or 'Sirve:' in txt:
+        break
+si(st == 200 and 'No sirve: 01-' in txt, '(la 57) la lee y dice que un segundo de silencio no sirve (%s)' % txt[:160])
+ob = boton_de(hb, 'Olvidar lo leído') if hb else None
+st, j = toca('billar', 'bocinas', ob) if ob else (0, {})
+time.sleep(0.5)
+si(st == 200 and len(os.listdir(CG)) == 0, '(la 57) «Olvidar lo leído» borra también las grabaciones subidas (%s %s)' % (st, os.listdir(CG)))
+req(TD, '/sal', {'s': 'billar', 'h': 'bocinas'}, 'POST')
+
 # ---------------------------------------------------------------- el encargado (T2): 403 en todo
 time.sleep(1.0)
 copia = lee('rocola_os.txt')
@@ -299,6 +399,21 @@ si(lee('rocola_os.txt') == copia, 'y no cambió nada en rocola_os.txt')
 import urllib.request as _u
 _pag = _u.urlopen(TD + '/', timeout=20).read().decode('utf-8', 'replace')
 si('id="tSp" hidden style="display:none"' in _pag, 'la página del teléfono ya no muestra el interruptor «Música desde la app de Spotify»')
+# (la 57) la pagina trae lo nuevo y su JavaScript se puede leer (node --check, si hay node)
+si('data-a="pap-vacia"' in _pag and 'api/bocinas/grabacion' in _pag and "'Baño de hombres'" in _pag and "'Baño de mujeres'" in _pag and 'k<=12' in _pag,
+   '(la 57) la página trae «Vaciar la papelera», la subida de grabaciones y el recorrido con los dos baños')
+import re, shutil, subprocess, tempfile
+if shutil.which('node'):
+    ok = True
+    for k, js in enumerate(re.findall(r'<script>(.*?)</script>', _pag, re.S)):
+        with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as tf:
+            tf.write(js)
+        r = subprocess.run(['node', '--check', tf.name], capture_output=True, text=True)
+        os.unlink(tf.name)
+        if r.returncode != 0:
+            ok = False
+            print(r.stderr[:400])
+    si(ok, '(la 57) el JavaScript de la página se lee sin errores (node --check)')
 
 req(TD, '/cierra', None, 'POST')
 print('%d bien y %d mal' % (nb, nm))

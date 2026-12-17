@@ -218,7 +218,7 @@ namespace Rocola
             }
             // (la 55, TB) la SUBIDA DE CANCIONES (POST .../api/subir) trae el archivo en el cuerpo: aqui no se lee ni se tira; lo que ya llego junto a la cabecera y el resto de la conexion
             // pasan a RocolaOsTelefonoIdeas.Sube (que lo escribe a su ritmo, sin guardarlo en memoria)
-            if (p.Metodo == "POST" && p.Ruta.EndsWith("/api/subir", StringComparison.Ordinal))
+            if (p.Metodo == "POST" && (p.Ruta.EndsWith("/api/subir", StringComparison.Ordinal) || p.Ruta.EndsWith("/api/bocinas/grabacion", StringComparison.Ordinal)))   // (la 57) y las grabaciones del barrido
             {
                 p.Largo = largo; int ini = Math.Max(0, n - (fin + 4)); p.Inicial = new byte[ini]; Array.Copy(buf, fin + 4, p.Inicial, 0, ini);
                 return p;

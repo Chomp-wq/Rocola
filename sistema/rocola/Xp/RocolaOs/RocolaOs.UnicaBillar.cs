@@ -30,8 +30,10 @@ namespace Rocola
                 Subtitulo = "Para las bocinas repartidas del billar: en mono y sin el grave hondo.",
                 Hojas = new[] { "afinar", "bocinas", "tecnicas" },   // (la 55, TEA) la hoja «tecnicas»: las tecnicas de procesamiento avanzadas   // (D) la hoja «bocinas»: corregir las bocinas con el celular (RocolaOs.BocinasCelularHoja.cs)
                 Tarjetas = (f, u, p) => f.UnicaBillarTarjetas(u),
-                Hoja = (f, u, n) => n == "afinar" ? f.UnicaBillarHojaAfinar(u) : n == "bocinas" ? f.UnicaBillarHojaBocinas(u) : n == "tecnicas" ? f.UnicaBillarHojaTecnicas(u) : null,   // (D)
-                AlCerrar = f => { f.RocolaOsBillar2ParaBandas(); f.RocolaOsBocinasPara(); RocolaOsBocinasEscucha.Termina(); },   // (D) ni el barrido ni la comparacion siguen con la ventana cerrada
+                HojasPrestadas = new[] { "retardo", "tope", "graves" },   // (la 57) las de Bocinas que abre el «Medir…» de las tecnicas 9, 10 y 11
+                Hoja = (f, u, n) => n == "afinar" ? f.UnicaBillarHojaAfinar(u) : n == "bocinas" ? f.UnicaBillarHojaBocinas(u) : n == "tecnicas" ? f.UnicaBillarHojaTecnicas(u)
+                    : n == "retardo" || n == "tope" || n == "graves" ? f.UnicaBocinasHoja(u, n) : null,   // (D)
+                AlCerrar = f => { f.RocolaOsBillar2ParaBandas(); f.RocolaOsBocinasPara(); RocolaOsBocinasEscucha.Termina(); f.RocolaOsTecPara(); },   // (la 57) ni los clics, rafagas o tonos de las hojas prestadas   // (D) ni el barrido ni la comparacion siguen con la ventana cerrada
             });
         }
 

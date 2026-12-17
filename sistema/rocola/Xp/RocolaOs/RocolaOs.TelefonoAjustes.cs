@@ -8,6 +8,7 @@
 //     GET  api/ajustes                                          las secciones (nombre, color y luz, pestanas, hojas)
 //     GET  api/ajustes/ver?s=ID&p=N&h=HOJA[&fresco=1]           una seccion (pestana N) o una de sus hojas, con todas sus filas
 //     POST api/ajustes/pon?s&p&h&t=TARJETA&f=FILA&n=NOMBRE&v=N  un interruptor (0/1), una eleccion (su numero) o un deslizador (su valor)
+//     POST api/ajustes/papelera/vacia[?confirmo=1]   (la 57) vaciar la papelera (sin confirmo: devuelve la pregunta)
 //     POST api/ajustes/boton?s&p&h&t&f&b=BOTON&l=ETIQUETA[&confirmo=1]   un boton (solo los de la lista de abajo; los demas salen en gris: «solo en la rocola»)
 //     POST api/ajustes/lista?s&p&h&t&f&i=RENGLON                elegir un renglon de una lista
 //     POST api/ajustes/sal?s&h  y  api/ajustes/cierra           salir de una hoja o de los ajustes (lo que la ventana hace al cerrarse)
@@ -80,6 +81,14 @@ namespace Rocola
             // (la 55, telefono-tecnicas) las tecnicas de procesamiento avanzadas y las herramientas de las tecnicas 9, 10, 11 y 13 (Ctrl+F3 -> Billar y Bocinas): lo que suena
             // pide confirmar aqui y recuerda las perillas; parar y guardar el valor van directo. «Leer la grabacion de la USB» sigue solo en la rocola (decision del dueno, 7-12-2026).
             new[] { "abre", "Técnicas de procesamiento avanzadas" }, new[] { "abre", "Camino…" }, new[] { "abre", "Retraso…" }, new[] { "abre", "Tope…" }, new[] { "abre", "Graves…" },
+            new[] { "abre", "Medir el retraso" }, new[] { "abre", "Medir el tope" }, new[] { "abre", "Medir los graves" },   // (la 57) el «Medir…» de cada tecnica
+            // (la 57) «Corregir las bocinas con el celular…» desde el telefono
+            new[] { "abre", "Corregir las bocinas con el celular" },
+            new[] { "aviso:Suena el barrido por las bocinas, en mono y con el volumen puesto, mientras grabas con el celular. Baja las perillas del amplificador a un volumen normal de bar antes de empezar. ¿Tocar el barrido?", "Tocar el barrido" },
+            new[] { "ok", "Parar el barrido" }, new[] { "ok", "Leer las grabaciones de la memoria USB" }, new[] { "ok", "Leer del celular" }, new[] { "ok", "Olvidar lo leído" },
+            new[] { "ok", "Escuchar con la corrección" }, new[] { "ok", "Escuchar sin ella" }, new[] { "ok", "● Con la corrección" }, new[] { "ok", "● Sin ella" }, new[] { "ok", "Dejar de comparar" },
+            new[] { "ok", "Quedarme con la corrección" },
+            new[] { "aviso:Se borra la corrección guardada y el billar vuelve a la afinación de 8 bandas. ¿Quitarla?", "Quitar la corrección guardada" },
             new[] { "aviso:Suenan clics por las bocinas durante 17 segundos, primero por la izquierda y luego por la derecha, con el volumen puesto. Baja las perillas del amplificador antes de empezar y súbelas poco a poco. ¿Tocar los clics?", "Tocar los clics" },
             new[] { "aviso:Suenan ráfagas FUERTES de 80 Hz y 1 kHz por las bocinas durante 40 segundos, subiendo de 1 dB en 1 dB, con el volumen puesto. Primero haz «Ajustar el amplificador»; si no lo has hecho, baja las perillas del amplificador antes de empezar. ¿Tocar las ráfagas?", "Tocar las ráfagas" },
             new[] { "aviso:Suenan 6 tonos graves por las bocinas durante 25 segundos, con el volumen puesto. Baja las perillas del amplificador antes de empezar y súbelas poco a poco. ¿Tocar los tonos?", "Tocar los tonos" },
@@ -98,7 +107,7 @@ namespace Rocola
             return null;
         }
         // las hojas que no van en el telefono (la lectura de la grabacion de una USB)
-        private static bool TelAjHojaFuera(string sid, string h) { return sid == "billar" && h == "bocinas"; }
+        private static bool TelAjHojaFuera(string sid, string h) { return false; }   // (la 57) «Corregir las bocinas con el celular…» ya va en el telefono (las grabaciones se suben desde el)
         // las filas de una lista que cambian la salida de sonido (lo que pregunta «¿Se oye bien?» y reabre) no se eligen desde el telefono: se miran
         private static bool TelAjListaSoloMirar(string sid, string tarjeta) { return false; }   // (la lista de salidas ya se elige: cambiarla pregunta «¿Se oye bien?» en el telefono)
 
@@ -114,7 +123,7 @@ namespace Rocola
             UnicaSeccion s = TelAjSeccion(sid);
             if (s == null) { mal = "No hay esa sección."; return null; }
             if (p < 0 || p >= s.NumPestanas) p = 0;
-            if (h.Length > 0 && (s.Hoja == null || s.Hojas == null || Array.IndexOf(s.Hojas, h) < 0 || TelAjHojaFuera(sid, h))) { mal = "Esa hoja solo está en la rocola."; return null; }
+            if (h.Length > 0 && (s.Hoja == null || ((s.Hojas == null || Array.IndexOf(s.Hojas, h) < 0) && (s.HojasPrestadas == null || Array.IndexOf(s.HojasPrestadas, h) < 0)) || TelAjHojaFuera(sid, h))) { mal = "Esa hoja solo está en la rocola."; return null; }
             string clave = sid + "|" + (h.Length > 0 ? "h:" + h : p.ToString(CultureInfo.InvariantCulture));
             long ahora = Environment.TickCount64;
             TelAjVista v;
@@ -430,6 +439,7 @@ namespace Rocola
             string sid = TelAjTx(q, "s"), h = TelAjTx(q, "h"); int p = TelAjInt(q, "p", 0);
             if (que.Length == 0) return TelAjIndice();
             if (que == "papelera") return TelAjPapelera();
+            if (que == "papelera/vacia") return TelAjPapeleraVacia(TelAjInt(q, "confirmo", 0) == 1, out codigo, out mal);   // (la 57) vaciarla desde el telefono, con la misma pregunta de la rocola
             if (que == "cierra") { TelAjCierra(); return "\"aj\":{\"cerrado\":true}"; }
             if (que == "monitor")
             {
@@ -587,6 +597,34 @@ namespace Rocola
                 return TelAjVistaJson(v, TelMonJson());
             }
             codigo = 404; mal = "No existe."; return null;
+        }
+
+        // (la 57) «Vaciar la papelera» desde el telefono: lo mismo que el boton del gestor de Archivos (solo lo de los datos; lo de la
+        // musica se va solo a los 30 dias) y la misma pregunta. Sin confirmo=1 solo devuelve la pregunta; con confirmo=1 borra en otro hilo.
+        private static volatile bool telPapVaciando;
+        private string TelAjPapeleraVacia(bool confirmo, out int codigo, out string mal)
+        {
+            codigo = 200; mal = null;
+            if (telPapVaciando) { codigo = 409; mal = "Ya se está vaciando."; return null; }
+            List<RocolaOsTirado> todo, deDatos;
+            try { todo = RocolaOsPapelera.Lista(); deDatos = todo.FindAll(x => x.Musica == null); }
+            catch { codigo = 409; mal = "No se pudo leer la papelera."; return null; }
+            if (deDatos.Count == 0) { codigo = 409; mal = todo.Count == 0 ? "La papelera ya está vacía." : "Lo que queda es música: se borra sola a los " + RocolaOsPapelera.Dias + " días."; return null; }
+            long b = 0; foreach (RocolaOsTirado t in deDatos) b += t.Bytes;
+            if (!confirmo)
+                return "\"aj\":{\"pregunta\":{\"t\":" + TelAjS("¿Vaciar la papelera?") + ",\"x\":" + TelAjS("Se borra todo lo de la papelera (" + deDatos.Count + (deDatos.Count == 1 ? " cosa, " : " cosas, ") + RocolaOsArchivos.Medida(b) + ").\nNo se puede deshacer.") + ",\"si\":\"Sí, vaciar\"}}";
+            telPapVaciando = true;
+            RocolaOs.Hilo("papelera-vacia-tel", delegate
+            {
+                try
+                {
+                    string err; int n = RocolaOsPapelera.Vacia(out err);
+                    RocolaOs.Apunta(RocolaOsArchivos.Nombre, "papelera vaciada desde el teléfono: " + n + (err != null ? " (" + err + ")" : ""));
+                }
+                catch (Exception ex) { RocolaOs.Apunta(RocolaOsArchivos.Nombre, "papelera: no se pudo vaciar desde el teléfono: " + ex.Message); }
+                finally { telPapVaciando = false; }
+            });
+            return "\"aj\":{\"vaciando\":true}";
         }
 
         private string TelAjPapelera()

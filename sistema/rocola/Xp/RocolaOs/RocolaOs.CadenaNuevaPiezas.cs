@@ -493,6 +493,7 @@ namespace Rocola
                 int n = src.Read(buffer, offset, count);
                 if (n <= 0) return n;
                 Mira();
+                if (Tope != null && owner != null) MiraTecho();   // (la 57) la tecnica 10 al momento
                 if (Tope != null) RevisaTope();
                 if (!algo) { for (int b = 0; b < EcualizadorDueno.Bandas; b++) if (obj[b] != 0) { algo = true; break; } }
                 if (!algo) return n;   // todo en 0 desde el principio: tal cual, bit a bit
@@ -552,9 +553,22 @@ namespace Rocola
                 Array.Copy(a.act, act, act.Length); Array.Copy(a.coPara, coPara, coPara.Length); Array.Copy(a.co, co, co.Length);
                 Array.Copy(a.st, st, st.Length); Array.Copy(a.corre, corre, corre.Length); algo = a.algo || algo;
             }
+            // (la 57, al momento: RocolaOs.TecnicasVivo.cs) si el dueno cambia el tope de la tecnica 10 mientras suena, el techo C de esta cancion es el nuevo y
+            // el tope de la ganancia se vuelve a estimar (solo puede bajarla: subirla de su ganancia fija, no; eso, desde la siguiente)
+            private int techoVisto = Volatile.Read(ref RocolaOsVivo.Version);
+            private bool techoCambio;
+            private void MiraTecho()
+            {
+                int v = Volatile.Read(ref RocolaOsVivo.Version);
+                if (v == techoVisto) return;
+                techoVisto = v;
+                double c = RocolaOsCadenasNuevas.C;
+                if (c != CDb) { CDb = c; techoCambio = true; }
+            }
             private void RevisaTope()
             {
-                bool cambio = false, quieto = true;
+                bool cambio = techoCambio, quieto = true;
+                techoCambio = false;
                 for (int b = 0; b < EcualizadorDueno.Bandas; b++) { if (obj[b] != estimado[b]) cambio = true; if (act[b] != obj[b] * 0.5) quieto = false; }
                 if (!cambio && (asentado || !quieto)) return;
                 int[] m = new int[EcualizadorDueno.Bandas];

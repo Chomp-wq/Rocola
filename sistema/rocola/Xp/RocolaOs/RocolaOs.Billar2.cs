@@ -127,6 +127,7 @@ namespace Rocola
         private static int precalentando;
         internal static void Precalienta(int tasa)
         {
+            RocolaOsVivo.Cambio();   // (la 57) lo que suena lo ve y cambia al momento (RocolaOs.TecnicasVivo.cs)
             if (Interlocked.Exchange(ref precalentando, 1) == 1) return;
             try
             {

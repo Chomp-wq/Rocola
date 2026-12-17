@@ -173,6 +173,30 @@ namespace Rocola
                 Thread.Sleep(500);
             }
         }
+        // (la 57) lo mismo, sobre las grabaciones que se subieron desde el celular (RocolaOs.BocinasCelularTelefono.cs): no hay USB que buscar ni desmontar
+        internal static string CarpetaSubidas { get { return RocolaOs.Datos("rocola_bocinas_grabaciones"); } }
+        internal static bool HaySubidas() { try { return Directory.Exists(CarpetaSubidas) && Directory.EnumerateFiles(CarpetaSubidas).GetEnumerator().MoveNext(); } catch { return false; } }
+        internal static void LeeLasSubidas(Func<bool> suena = null)
+        {
+            if (Leyendo) return;
+            Suena = suena;
+            Leyendo = true; Progreso = "Leyendo las grabaciones que subiste…"; Aviso = "";
+            RocolaOs.Hilo("bocinas-celular", delegate
+            {
+                try
+                {
+                    string c = CarpetaSubidas;
+                    if (!HaySubidas()) { Aviso = "Todavía no subiste ninguna grabación desde el celular."; Termina(false); return; }
+                    LeeRaices(new[] { new RocolaOsRaiz { Nombre = "el celular", Ruta = c, Clave = c } }, false);
+                }
+                catch (Exception ex) { Aviso = "No se pudo leer: " + ex.Message; RocolaOs.Falla(Nombre, "leer las grabaciones subidas", ex); }
+                finally { Leyendo = false; Progreso = ""; }
+            });
+        }
+        internal static void BorraSubidas()
+        {
+            try { string c = CarpetaSubidas; if (Directory.Exists(c)) foreach (string a in Directory.GetFiles(c)) try { File.Delete(a); } catch { } } catch { }
+        }
         // (las pruebas de la orden, que corren en un inicializador y no pueden tener hilos) lo mismo, sin hilos y sobre unas carpetas dadas
         internal static void LeeCarpetas(params string[] carpetas)
         {

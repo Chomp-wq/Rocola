@@ -761,7 +761,7 @@ namespace Rocola
         internal static RocolaOsIdeasRespuesta Json(int codigo, string json) { return new RocolaOsIdeasRespuesta { Codigo = codigo, Cuerpo = new UTF8Encoding(false).GetBytes(json) }; }
     }
 
-    internal static class RocolaOsTelefonoIdeas
+    internal static partial class RocolaOsTelefonoIdeas   // (la 57: partial, por RocolaOs.BocinasCelularTelefono.cs)
     {
         internal const string Funcion = "telefono_ideas";
         private const string Nombre = RocolaOsTelefono.Nombre;
@@ -859,6 +859,7 @@ namespace Rocola
                     return new RocolaOsIdeasRespuesta { Tipo = "image/jpeg", Cuerpo = j, Extra = "Cache-Control: private, max-age=600\r\n" };
                 }
                 if (metodo == "POST" && resto == "api/subir") return Sube(q, nombre, cuerpo, largo, inicial);
+                if (metodo == "POST" && resto == "api/bocinas/grabacion") return SubeGrabacion(q, nombre, cuerpo, largo, inicial);   // (la 57) las grabaciones del barrido, desde el celular
             }
             catch (Exception ex) { RocolaOs.Falla(Nombre, "una ruta de las ideas del telefono", ex); return RocolaOsIdeasRespuesta.Json(500, "{\"error\":\"Algo falló en la rocola.\"}"); }
             return null;

@@ -243,7 +243,7 @@ ok(st == 200 and j['aj'].get('nativo') == 'archivos' and not j['aj']['t'], '«Ar
 st, j = req('/papelera')
 ok(st == 200 and 'papelera' in j['aj'], '«Archivos»: la papelera se puede mirar')
 st, j = req('/ver', {'s': 'billar', 'p': 0, 'h': 'bocinas'})
-ok(st == 404, 'la hoja de corregir las bocinas con la grabacion de una USB no va en el telefono')
+ok(st == 200 and j['aj'].get('titulo') == 'Corregir las bocinas con el celular', '(la 57) la hoja de corregir las bocinas con el celular ya va en el telefono (las grabaciones se suben desde el)')
 st, j = req('/ver', {'s': 'nohay', 'p': 0, 'h': ''})
 ok(st == 404, 'una seccion que no existe da 404')
 

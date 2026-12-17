@@ -59,6 +59,7 @@ namespace Rocola
             public Func<Color?> ColorVivo;  // (3-12-2026) la barrita de la columna con la luz de su estado (cada 2 s); null: su Color
             public string[] Pestanas;       // null o vacio: sin pestanas
             public string[] Hojas;          // los nombres de sus hojas interiores
+            public string[] HojasPrestadas; // (la 57) hojas de OTRA seccion que esta tambien abre (el boton «Medir…» de una tecnica): no se buscan aqui otra vez
             public bool Falta;              // (la pone el marco a las que aun no se arman)
             public Func<Form1, UnicaCtx, int, UnicaTarjeta[]> Tarjetas;
             public Func<Form1, UnicaCtx, string, UnicaHoja> Hoja;

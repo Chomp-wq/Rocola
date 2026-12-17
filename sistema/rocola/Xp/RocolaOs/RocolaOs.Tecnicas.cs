@@ -27,6 +27,8 @@ namespace Rocola
         public string Id, Nombre, Que, Ayuda, Clave;
         public int Orden;
         public Func<string> Motivo;     // el texto ambar de por que esta en gris (null: se puede usar)
+        // (la 57) LAS QUE NECESITAN UNA MEDIDA DEL DUENO: el texto ambar de lo que falta medir (null: ya se midio) y el boton que abre la hoja de la medida
+        public Func<string> Falta; public string MedirBoton, MedirHoja;
         // (55, TEB) una tecnica con grados (la 1: suave, media, radio): la clave entera (1 a N) y los nombres; en la hoja sale una eleccion bajo el interruptor
         public string GradoClave; public string[] Grados; public int GradoFabrica = 0;   // la clave guarda el NUMERO DE LA OPCION (0 a N-1), el mismo que lee y pone la fila de la hoja
     }
@@ -104,7 +106,7 @@ namespace Rocola
             Color cTec = Color.FromArgb(255, 196, 120);
             // (55, TEC) con las tecnicas de los tres encargos ya no caben en una sola tarjeta a 1024x768: dos, de la mitad de las tecnicas cada una (su fila de grado, si la trae, con ella)
             List<List<UnicaFila>> mitades = new List<List<UnicaFila>> { new List<UnicaFila>(), new List<UnicaFila>() };
-            mitades[0].Add(UnicaFilas.Texto(() => "Cada técnica se enciende por separado y vale desde la siguiente canción. Apagadas, todo suena como siempre. Pasa el ratón por un interruptor (o muévete con las flechas) para leer qué hace."));
+            mitades[0].Add(UnicaFilas.Texto(() => "Cada técnica se enciende por separado y se nota al momento, con un paso suave de medio segundo. Apagadas, todo suena como siempre. Pasa el ratón por un interruptor (o muévete con las flechas) para leer qué hace."));
             RocolaOsTecnica[] todas = RocolaOsTecnicas.Todas();
             int mitad = (todas.Length + 1) / 2, n = 0;
             foreach (RocolaOsTecnica t in todas)
@@ -112,8 +114,15 @@ namespace Rocola
                 RocolaOsTecnica tt = t;
                 List<UnicaFila> filas = mitades[n++ < mitad ? 0 : 1];
                 filas.Add(UnicaFilas.Interruptor(tt.Nombre, tt.Que, () => RocolaOs.AjusteSiNo(tt.Clave), v => UnicaTecnicaPon(tt.Clave, v), fabrica: false, clave: tt.Clave, motivo: tt.Motivo, ayuda: tt.Ayuda));
+                if (tt.MedirHoja != null)   // (la 57) lo que falta medir, en ambar, y su boton (en Ctrl+F3 y en el telefono)
+                {
+                    UnicaFila ft = UnicaFilas.Texto(() => tt.Falta != null ? tt.Falta() : null, () => UnicaLuz.Aviso);
+                    ft.OcultaFn = () => tt.Falta == null || tt.Falta() == null; ft.Separacion = 4;
+                    filas.Add(ft);
+                    filas.Add(UnicaFilas.Botones(UnicaFilas.Boton(tt.MedirBoton, () => u.Abre(tt.MedirHoja))));
+                }
                 if (tt.GradoClave != null && tt.Grados != null && tt.Grados.Length > 1)
-                    filas.Add(UnicaFilas.Eleccion("Grado: " + tt.Nombre.ToLowerInvariant(), "Cuánto actúa; vale desde la siguiente canción.", tt.Grados,
+                    filas.Add(UnicaFilas.Eleccion("Grado: " + tt.Nombre.ToLowerInvariant(), "Cuánto actúa; se nota al momento.", tt.Grados,
                         () => Math.Max(0, Math.Min(tt.Grados.Length - 1, RocolaOs.AjusteEntero(tt.GradoClave))), i => UnicaTecnicaPon(tt.GradoClave, i.ToString(CultureInfo.InvariantCulture)),
                         fabrica: tt.GradoFabrica, clave: tt.GradoClave, motivo: () => (tt.Motivo != null ? tt.Motivo() : null) ?? (RocolaOs.AjusteSiNo(tt.Clave) ? null : "Primero enciende la técnica.")));
             }

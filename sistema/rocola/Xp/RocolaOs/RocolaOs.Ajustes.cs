@@ -171,6 +171,16 @@ namespace Rocola
             return c != null ? c.DeFabrica : null;
         }
         internal static bool AjusteSiNo(string clave) { return Ajuste(clave) == "1"; }
+        // (la 57) si la clave esta escrita en rocola_os.txt con un valor que vale (alguien la puso: una medida guardada), no solo la de fabrica
+        internal static bool AjusteGuardado(string clave)
+        {
+            if (!Activo || clave == null) return false;
+            Foto f = LaFoto; int i;
+            if (!f.Donde.TryGetValue(clave, out i)) return false;
+            string v = f.Valores[i] ?? ValorDeLinea(f.Lineas[i]);
+            RocolaOsClave c = ClaveDe(clave);
+            return !string.IsNullOrEmpty(v) && (c == null || c.Vale(v));
+        }
         internal static int AjusteEntero(string clave)
         {
             int n;

@@ -82,18 +82,21 @@ namespace Rocola
                 Id = "retardo_zonas", Orden = 90, Clave = KRetardo, Nombre = "Las dos zonas al mismo tiempo", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Retrasa unos milisegundos el canal de la zona más cercana.",
                 Ayuda = "Para que donde se sienta la gente no se oiga doble o con eco: un retraso fijo y chico (hasta 40 ms) en un canal. No mueve el volumen ni el tono. Se mide en Ctrl+F3 → Bocinas → Retraso. Solo con el Modo billar.",
+                Falta = () => RocolaOs.AjusteGuardado(KRetardoMs) ? null : "Falta medir el retraso: sin medirlo, no retrasa nada.", MedirBoton = "Medir el retraso…", MedirHoja = "retardo",   // (la 57)
             });
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
             {
                 Id = "tope_amplificador", Orden = 100, Clave = KTope, Nombre = "Que el amplificador no recorte",
                 Que = "Un tope fijo para los picos, medido con tu amplificador.",
-                Ayuda = "La rocola nunca pasa del tope que encontraste con la prueba (Ctrl+F3 → Bocinas → Tope). Es un techo fijo, no sube ni baja a media canción; las canciones que no caben quedan un poco más bajas.",
+                Ayuda = "La rocola nunca pasa del tope que encontraste con la prueba (Ctrl+F3 → Bocinas → Tope). Es un techo fijo; las canciones que no caben quedan un poco más bajas. Encenderlo o bajarlo se nota al momento; apagarlo o subirlo, desde la siguiente canción.",
+                Falta = () => RocolaOs.AjusteGuardado(KTopeDb) ? null : "Falta medir el tope de tu amplificador: sin medirlo, usa -1 dBFS y casi no hace nada.", MedirBoton = "Medir el tope…", MedirHoja = "tope",   // (la 57)
             });
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
             {
                 Id = "paso_alto_bocinas", Orden = 110, Clave = KPasoAlto, Nombre = "No pedirle a las bocinas lo que no aguantan", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Corta el grave que las bocinas del techo no dan.",
                 Ayuda = "Usa el corte de grave que mediste (Ctrl+F3 → Bocinas → Graves): lo de abajo no gasta potencia ni raspa; el bajo virtual lo sustituye. También puede recortar suave los agudos. Nunca sube nada.",
+                Falta = () => RocolaOs.AjusteGuardado(KPasoAltoHz) ? null : "Falta medir el grave que dan tus bocinas: sin medirlo, corta en 80 Hz.", MedirBoton = "Medir los graves…", MedirHoja = "graves",   // (la 57)
             });
         }
     }
