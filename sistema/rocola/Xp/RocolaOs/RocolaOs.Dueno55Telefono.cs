@@ -572,8 +572,8 @@ function escondidas(){if(!DU.esc)return;pide('escondidas').then(function(j){var 
  G('duEscC').innerHTML=h})}
 function devuelve(t,r){return pide('devolver','POST','t='+t+'&r='+encodeURIComponent(r))}
 function esconde(id,disco,titulo,btn){return pide('esconder','POST','id='+encodeURIComponent(id)+(disco?'&disco=1':'')).then(function(j){if(!j||!j.resultado){if(btn)btn.disabled=false;return}var R2=j.resultado;
- if(btn){var fila=btn.closest('.idr,.dufil');if(fila)fila.style.opacity='.4';btn.textContent='Escondida'}
- snack((R2.t=='d'?'Escondido':'Escondida')+' · '+(R2.n||titulo),5,function(){devuelve(R2.t,R2.r).then(function(){if(btn){btn.disabled=false;btn.textContent='Esconder';var f=btn.closest('.idr,.dufil');if(f)f.style.opacity=''}if(vis=='Esc')escondidas()})});
+ if(btn){var fila=btn.closest('.idr,.dufil,.pdi');if(fila)fila.style.opacity='.4';if(!/pdmas/.test(btn.className))btn.textContent='Escondida'}
+ snack((R2.t=='d'?'Escondido':'Escondida')+' · '+(R2.n||titulo),5,function(){devuelve(R2.t,R2.r).then(function(){if(btn){btn.disabled=false;if(!/pdmas/.test(btn.className))btn.textContent='Esconder';var f=btn.closest('.idr,.dufil,.pdi');if(f)f.style.opacity=''}if(vis=='Esc')escondidas()})});
  if(vis=='Esc')escondidas()})}
 function preguntaEsconde(id,titulo,disco,discoNombre,btn){
  hoja('¿Esconder «'+titulo+'»?','Ya no sale en la pared ni en el buscador. El archivo <b>no se toca</b>: sigue en el disco y sigue en tus respaldos.','La devuelves cuando quieras en «Cosas escondidas» (Y más).',disco?'Esconder el disco':'Esconder',
@@ -588,11 +588,11 @@ if(DU.esc){
  function clicEsc(ev){var b=ev.target.closest?ev.target.closest('[data-eid]'):null;if(!b||b.disabled)return;ev.stopPropagation();
   preguntaEsconde(b.getAttribute('data-eid'),b.getAttribute('data-et'),b.getAttribute('data-ed')=='1',b.getAttribute('data-en'),b)}
  G('duEscR').addEventListener('click',clicEsc);
- /* «Esconder» junto a «Poner» en los resultados de «Poner una canción» */
+ /* «Esconder» en los resultados de «Poner una canción»: desde la 57 es «⋯» despues de «Poner» (la fila nueva .pdi, con portada y el nombre completo, necesita el ancho); abre la misma hoja de siempre */
  var res=[G('pdRes'),G('pdSp')];
- function ponBotones(box){var bs=box.querySelectorAll('button[data-pid]');for(var i=0;i<bs.length;i++){var p=bs[i];if(p.previousSibling&&p.previousSibling.getAttribute&&p.previousSibling.getAttribute('data-eid'))continue;
-  var fila=p.closest('.idr'),t=fila?fila.querySelector('b'):null,pq=fila?fila.querySelector('.pq'):null,d='';if(pq&&box.id=='pdRes'){var m=pq.textContent.split(' · ');d=m.length>1?m.slice(1).join(' · '):''}
-  var b=document.createElement('button');b.type='button';b.className='btn s du-e';b.textContent='Esconder';b.setAttribute('data-eid',p.getAttribute('data-pid'));b.setAttribute('data-et',t?t.textContent:'');b.setAttribute('data-ed','');b.setAttribute('data-en',d);p.parentNode.insertBefore(b,p)}}
+ function ponBotones(box){var bs=box.querySelectorAll('button[data-pid]');for(var i=0;i<bs.length;i++){var p=bs[i];if(p.nextSibling&&p.nextSibling.getAttribute&&p.nextSibling.getAttribute('data-eid'))continue;
+  var fila=p.closest('.pdi,.idr'),t=fila?fila.querySelector('b'):null,pq=fila?fila.querySelector('.pa,.pq'):null,d='';if(pq&&box.id=='pdRes'){var m=pq.textContent.split(' · ');d=m.length>1?m.slice(1).join(' · '):''}
+  var b=document.createElement('button');b.type='button';b.className='pdmas du-e';b.textContent='⋯';b.setAttribute('aria-label','Esconder');b.title='Esconder';b.setAttribute('data-eid',p.getAttribute('data-pid'));b.setAttribute('data-et',t?t.textContent:'');b.setAttribute('data-ed','');b.setAttribute('data-en',d);p.parentNode.insertBefore(b,p.nextSibling)}}
  for(var r=0;r<res.length;r++)if(res[r]){(function(box){box.addEventListener('click',clicEsc,true);if(window.MutationObserver)new MutationObserver(function(){ponBotones(box)}).observe(box,{childList:true})})(res[r])}
 }
 })();

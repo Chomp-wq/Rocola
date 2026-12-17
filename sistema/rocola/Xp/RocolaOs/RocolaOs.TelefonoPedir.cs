@@ -142,7 +142,7 @@ namespace Rocola
                 string t = "", a = "";
                 try { if (n.IsVideo) n.TituloArtista(out t, out a); else if (n.Song != null) { t = n.Song.Title ?? ""; a = n.Song.Artist ?? ""; } } catch { }
                 s.Append("{\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(t))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(a)))
-                    .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n))).Append('}');
+                    .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n))).Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(TfTapa(n))).Append('}');
             }
             s.Append(",\"cola\":[");
             int hay = queue.Count, mostrar = Math.Min(hay, RocolaOsTelefonoPedir.ListaMaxima);
@@ -152,7 +152,7 @@ namespace Rocola
                 string t2 = "", a2 = "";
                 try { if (q.IsVideo) q.TituloArtista(out t2, out a2); else if (q.Song != null) { t2 = q.Song.Title ?? ""; a2 = q.Song.Artist ?? ""; } } catch { }
                 s.Append(i > 0 ? "," : "").Append("{\"k\":").Append(TelN(TfId(q))).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(t2))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(a2)))
-                    .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(q))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(q))).Append('}');
+                    .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(q))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(q))).Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(TfTapa(q))).Append('}');
             }
             s.Append("],\"mas\":").Append(TelN(Math.Max(0, hay - mostrar)));
             string noReg = TfNoRegresa(), noSal = TfNoSalta();
@@ -168,6 +168,13 @@ namespace Rocola
                 .Append(",\"seg\":").Append(TelN(d != null ? Math.Max(1, (d.Hasta - ahora + 999) / 1000) : 0)).Append('}');
             s.Append(",\"tope\":").Append(TelN(RocolaOsTelefonoPedir.PorMinuto)).Append('}');
             return s.ToString();
+        }
+
+        // (la 57) el id de la portada de una de la fila para «Pedir música» (RocolaOs.TelefonoTapas.cs: la lee de fondo aunque la pantalla no la tenga en memoria); "" sin portada
+        private static string TfTapa(PlayItem it)
+        {
+            try { Album d = it != null ? it.Disc : null; return d == null ? "" : RocolaOsTelefonoTapas.Apunta(d.CoverPath, null); }
+            catch { return ""; }
         }
 
         private string TfNoRegresa()
@@ -210,7 +217,8 @@ namespace Rocola
                     if (EstaDanada(si.TrackRef.Path) || RocolaOsAliasEsconder.Cancion(si.TrackRef.Path) || (si.AlbumRef != null && RocolaOsAliasEsconder.Disco(si.AlbumRef.Folder))) continue;   // (la 55, X10: ni lo escondido, aunque la biblioteca aun no se vuelva a leer)
                     string id = TfToken(); tfRes[id] = new TfResultado { Dato = si, Hasta = ahora + 600000 };
                     s.Append(nLoc > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Title ?? "")))
-                        .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Artist ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Album ?? ""))).Append('}');
+                        .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Artist ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Album ?? "")))
+                        .Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsTelefonoTapas.Apunta(si.AlbumRef != null ? si.AlbumRef.CoverPath : null, null))).Append('}');   // (la 57) su portada
                     nLoc++;
                 }
             }
@@ -251,7 +259,8 @@ namespace Rocola
                     RocolaOsSpotifyPista p = new RocolaOsSpotifyPista { Uri = c.Uri, Titulo = c.Titulo, Artista = c.Artista, Disco = c.Disco, DuracionMs = c.DuracionMs, PortadaUrl = c.PortadaUrl, DiscoUri = c.DiscoUri, Explicita = c.Explicita };
                     string id = TfToken(); tfRes[id] = new TfResultado { Dato = p, Spotify = true, Hasta = ahora + 600000 };
                     s.Append(nSp > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Titulo ?? "")))
-                        .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Artista ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Disco ?? ""))).Append('}');
+                        .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Artista ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Disco ?? "")))
+                        .Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(string.IsNullOrEmpty(p.PortadaUrl) ? "" : RocolaOsTelefonoTapas.Apunta(RocolaOsSpotify.RutaPortada(p), p))).Append('}');   // (la 57) su portada (se baja de Spotify cuando el telefono la pide)
                     nSp++;
                 }
             s.Append("]}}");

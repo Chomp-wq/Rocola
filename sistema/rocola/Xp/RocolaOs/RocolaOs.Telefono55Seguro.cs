@@ -49,7 +49,7 @@ namespace Rocola
         internal static bool LeToca(string metodo, string resto)
         {
             if (metodo == "GET")
-                switch (resto) { case "": case "manifest.webmanifest": case "icono-192.png": case "icono-512.png": case "api/estado": case "api/pedir/buscar": case "api/portada": return true; }
+                switch (resto) { case "": case "manifest.webmanifest": case "icono-192.png": case "icono-512.png": case "api/estado": case "api/pedir/buscar": case "api/portada": case "api/pedir/portada": return true; }
             if (metodo == "POST")
             {
                 if (resto == "api/pedir/quitar" || resto == "api/pedir/deshacer") return false;   // (el encargado no quita de la fila: el dueno decidio que pone, mueve, salta y regresa)

@@ -29,7 +29,7 @@ const estado = async () => (await (await fetch(TEL + '/api/estado')).json());
   const n = await p.locator('#pdRes button[data-pid]').count();
   si(n >= 3, 'buscar «tema» da ' + n + ' canciones de la rocola');
   await p.screenshot({ path: CAPS + '/02-buscar.png' });
-  const t1 = await p.locator('#pdRes .idr b').nth(0).textContent();
+  const t1 = await p.locator('#pdRes .pdi b').nth(0).textContent();   // (la 57) la fila de resultado es .pdi, con portada y el nombre completo
   await p.locator('#pdRes button[data-pid]').nth(0).click();
   await p.waitForFunction(() => document.querySelector('#pdRes button[data-pid]') && /Puesta/.test(document.querySelector('#pdRes button[data-pid]').textContent), null, { timeout: 8000 });
   si(true, 'poner la primera: el boton dice «Puesta ✓»');
@@ -52,14 +52,20 @@ const estado = async () => (await (await fetch(TEL + '/api/estado')).json());
   await p.screenshot({ path: CAPS + '/04-fila.png' });
   const k0 = await p.locator('#pdLista .pdr[data-k]').nth(0).getAttribute('data-k');
   const t0 = (await p.locator('#pdLista .pdr[data-k] b').nth(0).textContent()).replace(/^\d+\.\s*/, '');
-  // mover la segunda hacia arriba con ▲
-  await p.locator('#pdLista .pdr[data-k]').nth(1).locator('[data-a=sube]').click();
-  await dormir(800);
+  // mover la segunda hacia arriba: con el dedo (la 57) se arrastra «≡» (los ▲ ▼ quedan para el raton)
+  const cdp = await ctx.newCDPSession(p);
+  const asa = await p.locator('#pdLista .pdr[data-k]').nth(1).locator('.pdasa').boundingBox();
+  const arriba = await p.locator('#pdLista .pdr[data-k]').nth(0).boundingBox();
+  const ax = asa.x + asa.width / 2, ay = asa.y + asa.height / 2;
+  const arrastra = async (tipo, yy) => cdp.send('Input.dispatchTouchEvent', { type: tipo, touchPoints: tipo === 'touchEnd' ? [] : [{ x: ax, y: yy }] });
+  await arrastra('touchStart', ay);
+  for (let i = 1; i <= 10; i++) { await arrastra('touchMove', ay + (arriba.y + 6 - ay) * i / 10); await dormir(30); }
+  await arrastra('touchEnd', 0);
+  await dormir(1000);
   e = await estado();
-  si(e.pedir.cola[0].t.replace(/^\d+\s*/, '') !== t0.replace(/^\d+\s*/, ''), 'tocar ▲ en la segunda la pone primera (reordenar)');
+  si(e.pedir.cola[0].t.replace(/^\d+\s*/, '') !== t0.replace(/^\d+\s*/, ''), 'arrastrar «≡» de la segunda hasta arriba la pone primera (reordenar)');
 
   // ---- deslizar para quitar (toque real con CDP)
-  const cdp = await ctx.newCDPSession(p);
   const fila = p.locator('#pdLista .pdr[data-k]').nth(0);
   const caja = await fila.boundingBox();
   const y = caja.y + caja.height / 2, x0 = caja.x + caja.width - 40;

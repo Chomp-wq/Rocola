@@ -858,6 +858,7 @@ namespace Rocola
                     if (j == null) return RocolaOsIdeasRespuesta.Json(404, "{\"error\":\"aun no\"}");
                     return new RocolaOsIdeasRespuesta { Tipo = "image/jpeg", Cuerpo = j, Extra = "Cache-Control: private, max-age=600\r\n" };
                 }
+                if (metodo == "GET" && resto == "api/pedir/portada") return RocolaOsTelefonoTapas.Ruta(q);   // (la 57) las portadas de la fila y de buscar en «Pedir música» (RocolaOs.TelefonoTapas.cs)
                 if (metodo == "POST" && resto == "api/subir") return Sube(q, nombre, cuerpo, largo, inicial);
                 if (metodo == "POST" && resto == "api/bocinas/grabacion") return SubeGrabacion(q, nombre, cuerpo, largo, inicial);   // (la 57) las grabaciones del barrido, desde el celular
             }
