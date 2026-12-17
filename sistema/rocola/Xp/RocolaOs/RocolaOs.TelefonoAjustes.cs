@@ -21,6 +21,8 @@
 //   la hora, medir el convertidor, la senal de ajuste; las preguntas de la rocola pasan al telefono por el gancho de RocolaOsConfirma) y la prueba del monitor.
 //   FUERA (decision del dueno): «Dejar todo como de fabrica», enlazar y quitar telefonos, el gestor de Archivos (solo se ve la papelera y se saca la bitacora), medir el equipo y el
 //   diagnostico completo (ocupan la pantalla; el diagnostico se pide desde Inicio), guardar en la USB y la hoja de corregir las bocinas con la grabacion de una USB (va despues).
+//   (16-12-2026) LAS TECNICAS DE PROCESAMIENTO AVANZADAS (Billar) y las hojas Camino, Retraso, Tope y Graves (Bocinas) ya valen: los clics, las rafagas y los tonos piden confirmar
+//   aqui y recuerdan bajar las perillas del amplificador; parar y guardar el valor van directo. «Leer la grabacion de la USB» sigue solo en la rocola (la regla de la USB).
 //   CAMBIAR LA SALIDA DE SONIDO desde el telefono: pregunta en el telefono, la rocola se reabre y «¿Se oye bien?» sale EN EL TELEFONO (15 s; sin confirmar vuelve sola a la de antes: la
 //   prueba de rocola_salida_prueba.txt lleva «telefono=NOMBRE»). LO QUE PIDE ESCRIBIR (fechas, coordenadas del bar): el campo de texto sale en el telefono, con las validaciones del dialogo
 //   de hoy (RocolaOsImagenPideTexto pasa por el gancho telAjTexto).
@@ -75,6 +77,14 @@ namespace Rocola
             new[] { "ok", "Usar el tope propuesto" }, new[] { "ok", "Vaciar" }, new[] { "ok", "Parar la señal" }, new[] { "ok", "▲ Antes" }, new[] { "ok", "Más ▼" }, new[] { "ok", "‹ Anteriores" },
             new[] { "ok", "Siguientes ›" }, new[] { "ok", "« Fiesta anterior" }, new[] { "ok", "Fiesta siguiente »" }, new[] { "ok", "Quitar la elegida" }, new[] { "ok", "Verlo " },
             new[] { "ok", "Quitar lo que se ve" },
+            // (la 55, telefono-tecnicas) las tecnicas de procesamiento avanzadas y las herramientas de las tecnicas 9, 10, 11 y 13 (Ctrl+F3 -> Billar y Bocinas): lo que suena
+            // pide confirmar aqui y recuerda las perillas; parar y guardar el valor van directo. «Leer la grabacion de la USB» sigue solo en la rocola (decision del dueno, 7-12-2026).
+            new[] { "abre", "Técnicas de procesamiento avanzadas" }, new[] { "abre", "Camino…" }, new[] { "abre", "Retraso…" }, new[] { "abre", "Tope…" }, new[] { "abre", "Graves…" },
+            new[] { "aviso:Suenan clics por las bocinas durante 17 segundos, primero por la izquierda y luego por la derecha, con el volumen puesto. Baja las perillas del amplificador antes de empezar y súbelas poco a poco. ¿Tocar los clics?", "Tocar los clics" },
+            new[] { "aviso:Suenan ráfagas FUERTES de 80 Hz y 1 kHz por las bocinas durante 40 segundos, subiendo de 1 dB en 1 dB, con el volumen puesto. Primero haz «Ajustar el amplificador»; si no lo has hecho, baja las perillas del amplificador antes de empezar. ¿Tocar las ráfagas?", "Tocar las ráfagas" },
+            new[] { "aviso:Suenan 6 tonos graves por las bocinas durante 25 segundos, con el volumen puesto. Baja las perillas del amplificador antes de empezar y súbelas poco a poco. ¿Tocar los tonos?", "Tocar los tonos" },
+            new[] { "ok", "Parar los clics" }, new[] { "ok", "Parar las ráfagas" }, new[] { "ok", "Parar los tonos" },
+            new[] { "ok", "Poner el retraso propuesto" }, new[] { "ok", "Usar este tope" }, new[] { "ok", "Usar este paso alto" },
         };
         private static string TelAjClase(string texto)
         {

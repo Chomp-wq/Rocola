@@ -61,20 +61,20 @@ namespace Rocola
         {
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
             {
-                Id = "radio", Orden = 10, Clave = KRadio, Nombre = "Procesamiento tipo radio",
+                Id = "radio", Orden = 10, Clave = KRadio, Nombre = "Procesamiento tipo radio", Motivo = RocolaOsTecnicas.SoloConBillar,
                 GradoClave = KRadioGrado, Grados = new[] { "Suave", "Media", "Radio" }, GradoFabrica = 1,
                 Que = "Todo más parejo: nivel lento, compresor por bandas y recorte suave.",
                 Ayuda = "Sube despacio lo bajito y baja lo muy fuerte (de 2 a 4 dB en Suave; las intros bajitas hasta 10 dB en Radio), comprime graves, medios y agudos por separado y recorta suave al final. Sí mueve el volumen, sin saltos.",
             });
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
             {
-                Id = "eq_reactivo", Orden = 40, Clave = KReactivo, Nombre = "Ecualizador que reacciona",
+                Id = "eq_reactivo", Orden = 40, Clave = KReactivo, Nombre = "Ecualizador que reacciona", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Baja las durezas (2 a 5 kHz) y las eses solo cuando saltan.",
                 Ayuda = "Cuando de golpe saltan las durezas o las eses sobre el resto de la música, baja esa zona de 2 a 6 dB solo en ese momento (en total, menos de medio dB). El resto del tiempo no toca nada. Ayuda con volumen alto y eco.",
             });
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
             {
-                Id = "curva_volumen", Orden = 50, Clave = KVolumen, Nombre = "Graves y agudos según el volumen",
+                Id = "curva_volumen", Orden = 50, Clave = KVolumen, Nombre = "Graves y agudos según el volumen", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Al bajar el volumen repone los graves y agudos que el oído pierde.",
                 Ayuda = "Con el volumen alto no cambia nada. Al bajar el volumen de la rocola sube un poco los graves y los agudos (curvas de igual sonoridad), con rampa. De noche no devuelve los graves que quita el modo noche.",
             });

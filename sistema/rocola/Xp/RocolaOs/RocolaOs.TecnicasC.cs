@@ -79,7 +79,7 @@ namespace Rocola
         {
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
             {
-                Id = "retardo_zonas", Orden = 90, Clave = KRetardo, Nombre = "Las dos zonas al mismo tiempo",
+                Id = "retardo_zonas", Orden = 90, Clave = KRetardo, Nombre = "Las dos zonas al mismo tiempo", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Retrasa unos milisegundos el canal de la zona más cercana.",
                 Ayuda = "Para que donde se sienta la gente no se oiga doble o con eco: un retraso fijo y chico (hasta 40 ms) en un canal. No mueve el volumen ni el tono. Se mide en Ctrl+F3 → Bocinas → Retraso. Solo con el Modo billar.",
             });
@@ -91,7 +91,7 @@ namespace Rocola
             });
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
             {
-                Id = "paso_alto_bocinas", Orden = 110, Clave = KPasoAlto, Nombre = "No pedirle a las bocinas lo que no aguantan",
+                Id = "paso_alto_bocinas", Orden = 110, Clave = KPasoAlto, Nombre = "No pedirle a las bocinas lo que no aguantan", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Corta el grave que las bocinas del techo no dan.",
                 Ayuda = "Usa el corte de grave que mediste (Ctrl+F3 → Bocinas → Graves): lo de abajo no gasta potencia ni raspa; el bajo virtual lo sustituye. También puede recortar suave los agudos. Nunca sube nada.",
             });

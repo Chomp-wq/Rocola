@@ -200,7 +200,7 @@ namespace Rocola
             {
                 RocolaOsEscaleraResultado r = RocolaOsTecnicasLector.Escalera;
                 int e = malDesde > 0 ? malDesde - 1 : (r != null && r.Ok && r.Primero >= 0 ? r.Primero : -1);
-                if (e < 0) return -1;
+                if (e < 0) return 0;   // (la 55, telefono-tecnicas) 0 = sin tope que proponer: los topes van de -20 a -1 dBFS (antes -1, que nunca se distinguia de un tope y dejaba «Usar este tope» siempre en gris)
                 return Math.Max(RocolaOsTecnicasC.TopeMin, Math.Min(RocolaOsTecnicasC.TopeMax, (int)RocolaOsTecnicasSenal.NivelDelEscalon(e) - 1));   // el ultimo escalon limpio
             };
             return new UnicaHoja
@@ -220,8 +220,8 @@ namespace Rocola
                     UnicaTarjeta.Nueva("EL TOPE", cVerde, 1,
                         UnicaFilas.Deslizador("Primer escalón que sonó mal", "0 = ninguno. Si lo que oíste fue en una ráfaga, el escalón que decía la pantalla.", 0, RocolaOsTecnicasSenal.Escalones, () => malDesde,
                             v => { malDesde = v; puesto = false; }, v => v == 0 ? "ninguno" : "el " + v, fabrica: 0, noDeFabrica: true),
-                        UnicaFilas.Texto(() => { int t = tope(); return t < 0 ? "Sin escalón malo no hay tope que proponer: el techo se queda en " + RocolaOsTechoNivel.Menos((int)RocolaOsCadenasNuevas.CBase) + " dBFS." : "Tope propuesto: " + RocolaOsTechoNivel.Menos(t) + " dBFS (el último escalón limpio)."; }),
-                        UnicaFilas.Botones(UnicaFilas.Boton("Usar este tope", () => { f.RocolaOsTecPonTope(tope()); puesto = true; }, () => tope() < 0)),
+                        UnicaFilas.Texto(() => { int t = tope(); return t == 0 ? "Sin escalón malo no hay tope que proponer: el techo se queda en " + RocolaOsTechoNivel.Menos((int)RocolaOsCadenasNuevas.CBase) + " dBFS." : "Tope propuesto: " + RocolaOsTechoNivel.Menos(t) + " dBFS (el último escalón limpio)."; }),
+                        UnicaFilas.Botones(UnicaFilas.Boton("Usar este tope", () => { f.RocolaOsTecPonTope(tope()); puesto = true; }, () => tope() == 0)),
                         UnicaFilas.Interruptor("Usar el tope", "Vale desde la siguiente canción.", () => RocolaOs.AjusteSiNo(RocolaOsTecnicasC.KTope), v => TecPon(RocolaOsTecnicasC.KTope, v ? "1" : "0"),
                             fabrica: false, clave: RocolaOsTecnicasC.KTope),
                         UnicaFilas.Texto(() => RocolaOsTecnicasC.Tope ? "Ahora los picos no pasan de " + RocolaOsTechoNivel.Menos((int)RocolaOsCadenasNuevas.C) + " dBFS (el tope y el techo de la hoja, el menor)." + (puesto ? " Puesto: el nivel bajó con él." : "") : "Apagado: el techo es el de la hoja Bocinas (" + RocolaOsTechoNivel.Menos((int)RocolaOsCadenasNuevas.CBase) + " dBFS).")),

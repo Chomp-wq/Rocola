@@ -40,6 +40,8 @@ namespace Rocola
             if (t == null || string.IsNullOrEmpty(t.Id) || string.IsNullOrEmpty(t.Clave)) return;
             lock (cerrojo) { lista.RemoveAll(x => x.Id == t.Id); lista.Add(t); }
         }
+        // (la 55, telefono) las que solo actuan con el Modo billar salen en gris sin el (en Ctrl+F3 y en el telefono, que se arma de las mismas filas)
+        internal static string SoloConBillar() { return Form1.localAuto ? null : "Solo con el Modo billar (Ctrl+F3 → Billar)."; }
         internal static RocolaOsTecnica[] Todas()
         {
             lock (cerrojo) { List<RocolaOsTecnica> l = new List<RocolaOsTecnica>(lista); l.Sort((a, b) => a.Orden != b.Orden ? a.Orden.CompareTo(b.Orden) : string.CompareOrdinal(a.Id, b.Id)); return l.ToArray(); }
@@ -75,7 +77,7 @@ namespace Rocola
         {
             Registra(new RocolaOsTecnica
             {
-                Id = "mono_bandas", Orden = 30, Clave = KMono, Nombre = "Pasar a mono sin cancelaciones",
+                Id = "mono_bandas", Orden = 30, Clave = KMono, Nombre = "Pasar a mono sin cancelaciones", Motivo = SoloConBillar,
                 Que = "Junta izquierda y derecha por bandas, sin que se anulen.",
                 Ayuda = "Al pasar a mono, lo que difiere entre los canales (ecos, coros abiertos) se cancela y suena hueco. Esto lo repone por bandas, hasta +3 dB y con cambios lentos. No mueve el volumen. Solo con el Modo billar.",
             });
@@ -113,7 +115,7 @@ namespace Rocola
                 if (tt.GradoClave != null && tt.Grados != null && tt.Grados.Length > 1)
                     filas.Add(UnicaFilas.Eleccion("Grado: " + tt.Nombre.ToLowerInvariant(), "Cuánto actúa; vale desde la siguiente canción.", tt.Grados,
                         () => Math.Max(0, Math.Min(tt.Grados.Length - 1, RocolaOs.AjusteEntero(tt.GradoClave))), i => UnicaTecnicaPon(tt.GradoClave, i.ToString(CultureInfo.InvariantCulture)),
-                        fabrica: tt.GradoFabrica, clave: tt.GradoClave, motivo: () => RocolaOs.AjusteSiNo(tt.Clave) ? null : "Primero enciende la técnica."));
+                        fabrica: tt.GradoFabrica, clave: tt.GradoClave, motivo: () => (tt.Motivo != null ? tt.Motivo() : null) ?? (RocolaOs.AjusteSiNo(tt.Clave) ? null : "Primero enciende la técnica.")));
             }
             return new UnicaHoja
             {
