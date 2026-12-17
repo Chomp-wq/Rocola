@@ -295,6 +295,11 @@ codigos.append(req(TE, '/boton', {'s': 'bocinas', 'p': 0, 'h': 'tope', 't': 0, '
 si(codigos == [403, 403, 403, 403], 'el teléfono de un encargado recibe 403 al ver, cambiar o tocar las técnicas (%s)' % codigos)
 si(lee('rocola_os.txt') == copia, 'y no cambió nada en rocola_os.txt')
 
+# (16-12-2026, el dueno: «solo el interruptor ese es lo que debes quitar») la pagina ya no muestra «Música desde la app de Spotify»
+import urllib.request as _u
+_pag = _u.urlopen(TD + '/', timeout=20).read().decode('utf-8', 'replace')
+si('id="tSp" hidden style="display:none"' in _pag, 'la página del teléfono ya no muestra el interruptor «Música desde la app de Spotify»')
+
 req(TD, '/cierra', None, 'POST')
 print('%d bien y %d mal' % (nb, nm))
 sys.exit(1 if nm else 0)

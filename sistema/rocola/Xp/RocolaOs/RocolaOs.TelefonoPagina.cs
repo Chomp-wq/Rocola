@@ -4,6 +4,8 @@
 // diagnostico, reabrir la rocola y el sistema nuevo). Tambien la pagina de enlazar (la del QR) y la ayuda para ponerla como icono en la pantalla de inicio.
 // El icono se pinta una vez con SkiaSharp (una pastilla ambar con un disco); el manifiesto lo lleva con display=standalone y start_url «./» (la direccion con la llave).
 // Sin service worker ni HTTPS: con http:// el icono es un ATAJO (en Android quiza se abra con la barra de Chrome; la maqueta lo explica).
+// (la 55, 16-12-2026, decision del dueno: «ya no es necesario») el interruptor «Musica desde la app de Spotify» ya no sale en la pagina: su tarjeta (id tSp) se queda escondida
+// para no romper el codigo de la pagina; la rocola sigue empezando con la musica de la casa apagada y Ctrl+F3 -> Telefono la sigue pudiendo apagar.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -171,7 +173,7 @@ document.getElementById('guarda').onclick=function(){
  <div class="ah" style="margin-top:8px"><div id="idCov"><div class="disco"></div></div><div style="min-width:0"><b id="tit">—</b><div class="pq" id="art"></div><span class="chip" id="de"></span></div></div>
  <div class="barrita oculto" id="idBarra"><i style="width:0"></i></div><div class="fila pq oculto" id="idTiempos"><span id="idPos"></span><span id="idDur"></span></div>
  <div class="pq" id="idSigue" style="margin-top:8px"></div></div>
-<!--T55-TRAS-AHORA--><div class="t" id="tSp"><div class="sw"><b>Música desde la app de Spotify</b><button class="int" id="sp" type="button" aria-label="Música desde la app de Spotify"></button></div>
+<!--T55-TRAS-AHORA--><div class="t" id="tSp" hidden style="display:none"><div class="sw"><b>Música desde la app de Spotify</b><button class="int" id="sp" type="button" aria-label="Música desde la app de Spotify"></button></div>
  <div class="pq" id="spTx" style="margin-top:6px"></div></div>
 <div class="t"><div class="fila"><b>Volumen</b><span id="volN" class="mu">—</span></div>
  <input type="range" id="vol" min="0" max="100" step="1">
@@ -206,7 +208,7 @@ document.getElementById('guarda').onclick=function(){
 <div class="t oculto" id="vReab"><h2>Reabrir la rocola</h2>
  <p class="pq" id="reabTx"></p>
  <button class="btn r" id="reabSi" type="button">Reabrir ahora</button><button class="btn s" data-atras="1" type="button">Cancelar</button>
- <p class="pq">La rocola calla unos segundos y vuelve. El modo «Música desde la app de Spotify» queda apagado. Esta página vuelve a funcionar sola en cuanto la rocola esté de vuelta.</p></div>
+ <p class="pq">La rocola calla unos segundos y vuelve. Esta página vuelve a funcionar sola en cuanto la rocola esté de vuelta.</p></div>
 <div class="t oculto" id="vSis"><h2>Actualizar el sistema</h2>
  <p id="sisTx"></p><p class="pq" id="sisProg"></p><div class="barrita oculto" id="sisBar"><i style="width:0"></i></div><div class="pq" id="sisDet"></div>
  <button class="btn" id="sisMirar" type="button">Buscar ahora</button><button class="btn oculto" id="sisBajar" type="button">Descargar</button><button class="btn s oculto" id="sisDetener" type="button">Detener</button>
