@@ -1,6 +1,8 @@
 // (la 55, encargo FV3, 14-12-2026) PARA QUIEN NO SABE USAR LA ROCOLA NI EL BUSCADOR: F6, F18 y F14 (AGENTS.md: las decisiones del 9-12-2026; la pantalla tactil, F10 y F19, NO se hace).
 // ESTO CAMBIA LO QUE SE VE: cada una es una funcion con su clave en rocola_os.txt, con su clave (vale al reabrir la rocola; su mando va en Ctrl+F3 -> Pantalla ->
 // «Para quien no sabe usarla»); F6 va ENCENDIDA de fabrica desde F6B (decision del dueno, 15-12-2026); con todas apagadas la rocola sale igual que la base. Nada cambia en como se cobra ni en la cola; nada suena sin creditos.
+// (la 57, 17-12-2026) F14 vuelve a ir APAGADA de fabrica: arreglo de emergencia del dueno («el teclado actual del buscador es simplificado, no me gusta, quiero que sea como
+// el de la version 54 otra vez»). Sin la clave en rocola_os.txt el buscador sale con las teclas de XP y las sugerencias de siempre (desde 1 letra), como la 54.
 //   F6  guia_atraccion   EN LA ATRACCION, de vez en cuando (unos 12 s despues de entrar y luego 70 s despues de que acaba la anterior, nunca encima de la lista de «lo mas pedido»), una tarjeta con una
 //                        animacion de 11 pasos y 74 s (REHECHA el 15-12-2026, F6B, RocolaOs.Fv3Guia.cs): moneda, la pared por letra, flechas amarillas (de disco en disco), flechas rojas (de pagina),
 //                        rojo redondo + amarilla (de letra), verde (abre el disco y pide la cancion), la cola, buscar (rojo + arriba), escribir y la ayuda (rojo + abajo). SIN abrir la estrella.
@@ -59,8 +61,8 @@ namespace Rocola
             });
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = F14, DeFabrica = true,
-                Que = "el buscador con las letras en orden ABC y mas grandes, sin los numeros, y las sugerencias grandes desde 2 letras (F14, 9-12-2026)",
+                Nombre = F14, DeFabrica = false,   // (la 57, arreglo de emergencia: el dueno quiere otra vez el teclado de la 54; el interruptor se queda en Ctrl+F3)
+                Que = "el buscador con las letras en orden ABC y mas grandes, sin los numeros, y las sugerencias grandes desde 2 letras (F14, 9-12-2026; apagada de fabrica desde la 57)",
             });
         }
     }
