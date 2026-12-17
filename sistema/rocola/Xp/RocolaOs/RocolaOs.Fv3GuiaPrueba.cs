@@ -45,6 +45,7 @@ namespace Rocola
         private static bool Esta(int n, int id, out float alfa) { alfa = 0f; bool si = false; for (int i = 0; i < n; i++) if (it[i].Id == id) { si = true; alfa = Math.Max(alfa, it[i].A); } return si; }
         private static float AlfaDe(int n, int id) { float a; Esta(n, id, out a); return a; }
         private static bool X(int n, int id, out float x) { x = 0; for (int i = 0; i < n; i++) if (it[i].Id == id) { x = it[i].X; return true; } return false; }
+        private static bool Y(int n, int id, out float y) { y = 0; for (int i = 0; i < n; i++) if (it[i].Id == id) { y = it[i].Y; return true; } return false; }
 
         private static int Corre(string[] args)
         {
@@ -186,22 +187,28 @@ namespace Rocola
                 Si(ayudaConAbajo, "paso 11: rojo redondo apretado y flecha roja de ABAJO abren la ayuda");
                 Si(!cruzado, "ni el buscador sale con la flecha de abajo ni la ayuda con la de arriba");
             }
-            // paso 10: se escribe con las flechas y el verde (la flecha derecha mueve el cursor; el verde pone la letra)
+            // paso 10: se escribe con las flechas y el verde en el teclado de la 54 (las cuatro flechas mueven el cursor desde la Q; el verde pone la letra). (la 57: antes era el ABC de F14)
             {
-                double ini = RocolaOsGuia.Ini[9]; bool der = false, verde = false, b1 = false, b2 = false; float xa = 0, xb = 0; bool amarillaOrojaSolas = true;
+                double ini = RocolaOsGuia.Ini[9]; bool der = false, aba = false, arr = false, izq = false, verde = false, b1 = false, b2 = false; float xa = 0, ya = 0, xb = 0, yb = 0, xB = 0, yB = 0; bool amarillaOrojaSolas = true;
                 for (double t = 0; t < RocolaOsGuia.Dur[9]; t += 50)
                 {
                     int n = Cuenta(ini + t, 1f); float x;
                     if (Esta(n, RocolaOsGuia.FL_ON + 3, out _)) der = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 1, out _)) aba = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 0, out _)) arr = true;
+                    if (Esta(n, RocolaOsGuia.FL_ON + 2, out _)) izq = true;
                     if (Esta(n, RocolaOsGuia.VS_ON, out _)) verde = true;
                     if (AlfaDe(n, RocolaOsGuia.BUSCA1) > .97f) b1 = true;
                     if (AlfaDe(n, RocolaOsGuia.BUSCA2) > .97f) b2 = true;
-                    if (t == 500 && X(n, RocolaOsGuia.TECLA_SEL, out x)) xa = x;
-                    if (AlfaDe(n, RocolaOsGuia.BUSCA2) > .97f && X(n, RocolaOsGuia.TECLA_SEL, out x)) xb = x;
+                    if (t == 500 && X(n, RocolaOsGuia.TECLA_SEL, out x)) { xa = x; Y(n, RocolaOsGuia.TECLA_SEL, out ya); }
+                    if (AlfaDe(n, RocolaOsGuia.BUSCA1) > .97f && AlfaDe(n, RocolaOsGuia.BUSCA2) < .03f && X(n, RocolaOsGuia.TECLA_SEL, out x) && xB == 0) { xB = x; Y(n, RocolaOsGuia.TECLA_SEL, out yB); }
+                    if (AlfaDe(n, RocolaOsGuia.BUSCA2) > .97f && X(n, RocolaOsGuia.TECLA_SEL, out x)) { xb = x; Y(n, RocolaOsGuia.TECLA_SEL, out yb); }
                     if (Esta(n, RocolaOsGuia.RS_ON, out _)) amarillaOrojaSolas = false;
                 }
-                Si(der && verde && b1 && b2, "paso 10: con la flecha derecha y el verde se escribe «B» y despues «Be» (sale la sugerencia)");
-                Si(xb - xa > 4 * 26 - 5, "paso 10: el cursor del teclado avanza cuatro teclas (de la A a la E) antes de escribir «Be»");
+                Si(der && aba && arr && izq && verde && b1 && b2, "paso 10: con las cuatro flechas y el verde se escribe «B» y despues «Be» (sale la sugerencia)");
+                // las teclas del dibujo estan cada 23,2 de ancho y 23 de alto; la fila ZXCVBNM va corrida 1,5 teclas: la B queda 5,5 teclas a la derecha de la Q y la E 2
+                Si(Math.Abs(xB - xa - 5.5f * 23.2f) < 4 && Math.Abs(yB - ya - 2 * 23f) < 4, "paso 10: para la «B» el cursor baja dos filas desde la Q y llega a la B del teclado de la 54");
+                Si(Math.Abs(xb - xa - 2 * 23.2f) < 4 && Math.Abs(yb - ya) < 4, "paso 10: para la «E» el cursor sube otra vez a la fila de la Q y llega a la E antes de escribir «Be»");
                 Si(amarillaOrojaSolas, "paso 10: el rojo no se aprieta (solo se dice que borra)");
             }
             // paso 8: la cola (tres creditos se eligen de una vez, la primera suena y las otras esperan su lugar 1 y 2)

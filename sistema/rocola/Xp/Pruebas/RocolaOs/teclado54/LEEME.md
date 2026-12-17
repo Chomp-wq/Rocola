@@ -7,8 +7,23 @@ como el de la versión 54 otra vez».
   g1490-g1492), encendida de fábrica el 15-12-2026. Ahora va **apagada de fábrica**: sin la clave en `rocola_os.txt` sale el teclado de XP de la 54
   (números, QWERTY con la Ñ, ESPACIO y BORRAR) y las sugerencias de siempre (desde 1 letra, de tamaño normal, hasta 5). El interruptor se queda en
   Ctrl+F3 > Pantalla > Para quien no sabe usarla.
-- **Pendiente del dueño:** el paso 10 de la guía de F6 (`RocolaOs.Fv3Guia.cs`, «Escribe el nombre») dibuja el teclado ABC de F14
-  (`capturas/guia-paso10-contra-teclado.jpg`). No se tocó.
+- **El paso 10 de la guía de F6** (`RocolaOs.Fv3Guia.cs`, «Escribe el nombre») dibujaba el teclado ABC de F14
+  (`capturas/guia-paso10-contra-teclado.jpg`, como estaba). El dueño escogió redibujarlo («Redibújalo», 17-12-2026): ahora dibuja el teclado
+  de la 54 (números, QWERTY con la Ñ, la fila ZXCVBNM corrida 1,5 teclas, ESPACIO y BORRAR) y el cursor empieza en la Q, como en la rocola.
+  Escribe «Be»: para la B, dos flechas abajo (la Q, la A, la Z) y cuatro a la derecha, y verde; para la E, dos arriba (la G, la T) y dos a la
+  izquierda, y verde; abajo sale «Belanova». El cursor se mueve como en la rocola: guarda el número de tecla de la fila, no la posición en la
+  pantalla. `capturas/guia-paso10-nuevo.jpg`: cuatro momentos del paso y el teclado de la rocola debajo.
+
+## El paso 10 redibujado: pruebas
+
+- `--prueba-guia` 67 bien, 0 mal. Las pruebas del paso 10 (`RocolaOs.Fv3GuiaPrueba.cs`) ahora piden las cuatro flechas y que el cursor
+  llegue a la B (dos filas abajo y 5,5 teclas a la derecha de la Q) y después a la E (otra vez en la fila de la Q, 2 teclas a la derecha).
+  La prueba de que ninguna mano se sale del cuadro encontró que con el dedo en x 48 (el centro de la flecha izquierda) la mano se salía por la
+  izquierda: el dedo va en x 54.
+- `fv3/prueba.sh f6` (la guía en la atracción, a 1280x1024 y 1024x768): todo bien.
+- Para ver la animación cuadro por cuadro: `ROCOLA_GUIA_PELI=CARPETA ROCOLA_GUIA_PELI_DESDE=59500 ROCOLA_GUIA_PELI_PASO=100` (el paso 10
+  empieza a los 60 000 ms de la guía). Las capturas normales (`ROCOLA_CAPTURA`) frenan el reloj de la guía (cada cuadro avanza 100 ms como
+  mucho), así que no sirven para seguir la animación.
 
 ## Capturas y números (JIT, datos de `dueno55/datos.sh`, dos corridas de cada una)
 

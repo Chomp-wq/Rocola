@@ -73,7 +73,7 @@ namespace Rocola
             Def(REJA, 240, 124); Def(REJA2, 240, 124); Def(REJA3, 240, 124); Def(MARCO, 66, 66); Def(LISTA, 250, 160); Def(FILA, 226, 28); Def(VISTO, 200, 40);
             Def(COLA2, 250, 44); Def(COLA3, 250, 44); Def(TARJ_SUENA, 320, 124); Def(BARRA, 12, 56, 6, 56); Def(RELLENO, 8, 6);
             Def(BUSCA0, 250, 210); Def(BUSCA1, 250, 210); Def(BUSCA2, 250, 210); Def(MAS, 40, 40);
-            Def(CAB_A1, 270, 30); Def(CAB_A2, 270, 30); Def(CAB_B1, 270, 30); Def(LETRAS, 270, 30); Def(LETRA_SEL, 27, 28); Def(TECLA_SEL, 28, 30);
+            Def(CAB_A1, 270, 30); Def(CAB_A2, 270, 30); Def(CAB_B1, 270, 30); Def(LETRAS, 270, 30); Def(LETRA_SEL, 27, 28); Def(TECLA_SEL, 25, 25);
             Def(VS, 84, 108, 42, 42); Def(VS_ON, 84, 108, 42, 42); Def(RS, 84, 108, 42, 42); Def(RS_ON, 84, 108, 42, 42);
             Def(ESTRELLA, 260, 210); Def(OPC_SEL, 236, 34);
             // el tiempo de cada paso sale de sus palabras: unas 2 por segundo mas 1,5 s, de 4,5 a 7 s
@@ -365,23 +365,36 @@ namespace Rocola
             Dedo(v, RutaBuscaFlecha, arr, a);
         }
 
-        // (10) las flechas mueven el cursor por las letras (en orden ABC), el VERDE escribe, el ROJO borra y abajo sale lo que se parece: se escribe «Be» (B: una flecha a la derecha y verde;
-        // E: tres flechas a la derecha y verde)
-        private static readonly float[] RutaEscribe = { 0.8f, 300, 250, 1.1f, 172, 146, 1.6f, 172, 146, 2.1f, 250, 98, 2.7f, 250, 98, 3.3f, 172, 146, 4.9f, 172, 146, 5.4f, 250, 98, 6.0f, 250, 98, 6.6f, 300, 262 };
+        // (10) las flechas mueven el cursor por el teclado de la rocola (el de la 54: los numeros, QWERTY con la Ñ, ESPACIO y BORRAR; empieza en la Q), el VERDE escribe, el ROJO borra y
+        // abajo sale lo que se parece: se escribe «Be» (B: dos flechas abajo, cuatro a la derecha y verde; E: dos arriba, dos a la izquierda y verde). (la 57, 17-12-2026: el dueno quiso
+        // otra vez el teclado de la 54 y que la guia lo ensene; antes era el teclado ABC de F14, que ya no viene de fabrica). El dedo de la flecha izquierda va en x 54 y no en 48, para que la mano no se salga del cuadro
+        private static readonly float[] RutaEscribe = { 0.4f, 300, 250, 0.75f, 110, 208, 1.25f, 110, 208, 1.45f, 172, 146, 2.45f, 172, 146, 2.7f, 250, 98, 3.05f, 250, 98, 3.3f, 110, 84,
+            3.8f, 110, 84, 4.0f, 54, 146, 4.45f, 54, 146, 4.7f, 250, 98, 5.05f, 250, 98, 5.85f, 300, 262 };
+        // las teclas por las que pasa el cursor (fila y columna, desde la Q) y cuando empieza a moverse a la siguiente; cada flecha se ve apretada de 0,05 s antes a 0,12 s despues
+        private static readonly int[] TeclasEscribe = { 1, 0, 2, 0, 3, 0, 3, 1, 3, 2, 3, 3, 3, 4, 2, 4, 1, 4, 1, 3, 1, 2 };
+        private static readonly float[] MueveEscribe = { 0.85f, 1.12f, 1.5f, 1.77f, 2.04f, 2.31f, 3.4f, 3.67f, 4.05f, 4.32f };
         private static void EscribeNombre(double v, float a)
         {
-            bool der = Pul(v, 1.3, 1.5) || Pul(v, 3.6, 3.8) || Pul(v, 4.1, 4.3) || Pul(v, 4.6, 4.8), vd = Pul(v, 2.3, 2.55) || Pul(v, 5.6, 5.85);
-            Cruz(a, der ? 3 : -1, 110, 78, 202, 48, 172, 140);
+            // el cursor (TECLA_SEL) y la flecha apretada: el dibujo del buscador va con su centro en (435, 140), asi que su esquina esta en (310, 35)
+            float x = 310f + TeclaIzq(1, 0) + TecLado / 2, y = 35f + TeclaArr(1) + TecLado / 2;
+            int on = -1;
+            for (int k = 0; k < MueveEscribe.Length; k++)
+            {
+                int r0 = TeclasEscribe[2 * k], c0 = TeclasEscribe[2 * k + 1], r1 = TeclasEscribe[2 * k + 2], c1 = TeclasEscribe[2 * k + 3];
+                float m = Seg(v, MueveEscribe[k], MueveEscribe[k] + .2);
+                x += (TeclaIzq(r1, c1) - TeclaIzq(r0, c0)) * m; y += (TeclaArr(r1) - TeclaArr(r0)) * m;
+                if (Pul(v, MueveEscribe[k] - .05, MueveEscribe[k] + .12)) on = r1 < r0 ? 0 : r1 > r0 ? 1 : c1 < c0 ? 2 : 3;
+            }
+            bool vd = Pul(v, 2.75, 3.0) || Pul(v, 4.75, 5.0);
+            Cruz(a, on, 110, 78, 202, 48, 172, 140);
             Pon(vd ? VS_ON : VS, 250, 92, a);
             Pon(RS, 250, 192, a);
-            float t1 = Seg(v, 2.45, 2.75), t2 = Seg(v, 5.75, 6.05);
+            float t1 = Seg(v, 2.9, 3.2), t2 = Seg(v, 4.9, 5.2);
             Pon(BUSCA0, 435, 140, a * (1f - t1));
             Pon(BUSCA1, 435, 140, a * t1 * (1f - t2));
             Pon(BUSCA2, 435, 140, a * t2);
-            // el cursor: A -> B (una a la derecha) y B -> E (tres a la derecha); celdas de 26 de ancho, la fila de arriba (el teclado facil de F14: ABCDEFGHI / JKLMNÑOPQ / RSTUVWXYZ y ESPACIO y BORRAR; el cursor empieza en la A)
-            float c = Seg(v, 1.35, 1.6) + Seg(v, 3.65, 3.9) + Seg(v, 4.15, 4.4) + Seg(v, 4.65, 4.9);
-            Pon(TECLA_SEL, 330f + 26f * c, 93, a * Seg(v, .3, .7));
-            Dedo(v, RutaEscribe, der || vd, a);
+            Pon(TECLA_SEL, x, y, a * Seg(v, .2, .5));
+            Dedo(v, RutaEscribe, on >= 0 || vd, a);
         }
 
         // (11) ROJO redondo mantenido + la flecha roja de ABAJO: abre la ayuda (la estrella, sin cara, pregunta que quieres hacer)
@@ -497,7 +510,7 @@ namespace Rocola
             else if (id == CAB_B1) PintaCab(g, s, fam, "B", 1, 31);
             else if (id == LETRAS) PintaLetras(g, s, fam);
             else if (id == LETRA_SEL) Caja(g, 1, 1, 25, 26, 7, C(255, 214, 110, 70), C(255, 226, 140), 2.4f);
-            else if (id == TECLA_SEL) Caja(g, 1, 1, 26, 28, 6, C(255, 214, 110, 60), C(255, 226, 140), 2.6f);
+            else if (id == TECLA_SEL) Caja(g, 1, 1, 23, 23, 5, C(255, 214, 110, 60), C(255, 226, 140), 2.6f);
             else if (id >= VS && id <= RS_ON) PintaBotonChico(g, id == VS || id == VS_ON, id == VS_ON || id == RS_ON, s, fam);
             else if (id == ESTRELLA) PintaEstrella(g, s, fam);
             else if (id == OPC_SEL) Caja(g, 1, 1, 234, 32, 9, C(255, 214, 110, 60), C(255, 226, 140), 2.4f);
@@ -700,9 +713,13 @@ namespace Rocola
         }
 
         private const string Letras26 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        // el buscador con el teclado facil de F14 (las letras en orden ABC: tres filas de nueve, con la Ñ, y ESPACIO y BORRAR en la de abajo), la casilla de lo escrito y abajo lo que se parece
-        // (estado 0: nada escrito, 1: «B», 2: «Be» y su sugerencia)
-        private static readonly string[] FilasTeclas = { "ABCDEFGHI", "JKLMNÑOPQ", "RSTUVWXYZ" };
+        // el buscador con el teclado de la rocola (el de la 54: los numeros, QWERTY con la Ñ y la fila ZXCVBNM corrida una tecla y media, como en la rocola; ESPACIO, mas ancho, y BORRAR
+        // abajo), la casilla de lo escrito y abajo lo que se parece (estado 0: nada escrito, 1: «B», 2: «Be» y su sugerencia). (la 57: antes era el teclado ABC de F14)
+        // Las teclas miden 21 x 21 con paso de 23,2 a lo ancho y 23 a lo alto dentro del dibujo de 250 x 210.
+        private const float TecX0 = 9f, TecY0 = 43f, TecPasoX = 23.2f, TecPasoY = 23f, TecLado = 21f;
+        private static readonly string[] FilasTeclas = { "1234567890", "QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM" };
+        private static float TeclaIzq(int r, int c) { return TecX0 + TecPasoX * (c + (r == 3 ? 1.5f : 0f)); }
+        private static float TeclaArr(int r) { return TecY0 + TecPasoY * r; }
         private static void PintaBusca(SKCanvas g, int estado, float s, string fam)
         {
             Caja(g, 1, 1, 248, 208, 16, C(11, 19, 38), C(110, 170, 240, 225), 2.4f);
@@ -717,27 +734,28 @@ namespace Rocola
                 using (Rocola.Nativo.Letra f = Fu(fam, 20, s)) Escribe(g, txt, f, C(255, 255, 255), 20, 8, 200, 30, Alinea.Cerca);
                 using (SKPaint p = Rel(C(255, 255, 255, 240))) g.DrawRect(new SKRect(22 + 13 * txt.Length, 14, 24.5f + 13 * txt.Length, 32), p);
             }
-            using (Rocola.Nativo.Letra f = Fu(fam, 16, s))
+            using (Rocola.Nativo.Letra f = Fu(fam, 13, s))
             {
-                for (int r = 0; r < 3; r++)
-                    for (int c = 0; c < 9; c++)
+                for (int r = 0; r < FilasTeclas.Length; r++)
+                    for (int c = 0; c < FilasTeclas[r].Length; c++)
                     {
-                        float x = 8 + 26 * c, y = 44 + 32 * r;
-                        Caja(g, x, y, 24, 28, 6, C(60, 100, 170, 60), C(110, 160, 230, 150), 1.4f);
-                        Escribe(g, FilasTeclas[r].Substring(c, 1), f, C(255, 255, 255), x, y, 24, 28, Alinea.Centro);
+                        float x = TeclaIzq(r, c), y = TeclaArr(r);
+                        Caja(g, x, y, TecLado, TecLado, 5, C(60, 100, 170, 60), C(110, 160, 230, 150), 1.3f);
+                        Escribe(g, FilasTeclas[r].Substring(c, 1), f, C(255, 255, 255), x, y, TecLado, TecLado, Alinea.Centro);
                     }
             }
-            using (Rocola.Nativo.Letra f = Fu(fam, 14, s))
+            float ye = TeclaArr(4), fin = TeclaIzq(0, 9) + TecLado;
+            using (Rocola.Nativo.Letra f = Fu(fam, 12, s))
             {
-                Caja(g, 8, 140, 117, 28, 6, C(60, 100, 170, 60), C(110, 160, 230, 150), 1.4f);
-                Escribe(g, "ESPACIO", f, C(255, 255, 255), 8, 140, 117, 28, Alinea.Centro);
-                Caja(g, 129, 140, 111, 28, 6, C(228, 72, 72, 50), C(228, 72, 72, 170), 1.4f);
-                Escribe(g, "BORRAR", f, C(255, 255, 255), 129, 140, 111, 28, Alinea.Centro);
+                Caja(g, TecX0, ye, 134, TecLado, 5, C(60, 100, 170, 60), C(110, 160, 230, 150), 1.3f);
+                Escribe(g, "ESPACIO", f, C(255, 255, 255), TecX0, ye, 134, TecLado, Alinea.Centro);
+                Caja(g, TecX0 + 138, ye, fin - TecX0 - 138, TecLado, 5, C(228, 72, 72, 50), C(228, 72, 72, 170), 1.3f);
+                Escribe(g, "BORRAR", f, C(255, 255, 255), TecX0 + 138, ye, fin - TecX0 - 138, TecLado, Alinea.Centro);
             }
             if (estado == 2)
             {
-                Caja(g, 10, 174, 230, 28, 8, C(70, 130, 230, 90), C(110, 170, 240, 190), 1.8f);
-                using (Rocola.Nativo.Letra f = Fu(fam, 16, s)) Escribe(g, "Belanova", f, C(255, 255, 255), 20, 174, 210, 28, Alinea.Cerca);
+                Caja(g, 10, 166, 230, 28, 8, C(70, 130, 230, 90), C(110, 170, 240, 190), 1.8f);
+                using (Rocola.Nativo.Letra f = Fu(fam, 16, s)) Escribe(g, "Belanova", f, C(255, 255, 255), 20, 166, 210, 28, Alinea.Cerca);
             }
         }
 
