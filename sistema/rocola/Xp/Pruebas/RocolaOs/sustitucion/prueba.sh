@@ -7,7 +7,7 @@
 # volumen (la 1 o la 2 de RocolaOsCalidad.Envolvente, para la forma). Las canciones se piden con el doble «calidad-prueba» (AddSong de XP).
 #   bash prueba.sh PROGRAMA [escenas...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   escenas (de fabrica todas; sustnivel: la 1.a vez de la sustituida con y sin sustituida_nivel): reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3
+#   escenas (de fabrica todas; sustnivel: la 1.a vez de la sustituida con y sin sustituida_nivel; sustfija: lo mismo con 12 de Spotify medidas, con y sin sustituida_nivel_fija): reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3
 #   W (/root/rocola-trabajo/fase11/sustitucion/prueba; se rehace), API y FALSO (la API falsa y el Soloist falso compilados; se compilan si
 #   faltan o cambiaron, con el candado de lo pesado)
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
@@ -19,7 +19,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SX="$G/../spotify-xp"; CA="$G/../catalogo"
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3 redlenta medida sustnivel}"
+partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3 redlenta medida sustnivel sustfija}"
 W=${W:-/root/rocola-trabajo/fase11/sustitucion/prueba}
 API=${API:-/root/rocola-trabajo/fase11/sustitucion/api-falsa}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/sustitucion/falso}
@@ -608,6 +608,38 @@ if [[ " $partes " == *" sustnivel "* ]]; then
   g1=$(gan "$b1" 1); g0=$(gan "$b0" 1); h1=$(gan "$b1" 2); h0=$(gan "$b0" 2)
   si "sustnivel: la 1.a vez sale 3,0 dB mas alta que con sustituida_nivel=0 ($g1 contra $g0)" bash -c "python3 -c 'import sys; sys.exit(0 if abs(($g1) - ($g0) - 3.0) < 0.06 else 1)'"
   si "sustnivel: la 2.a vez, con su medida, igual en las dos ($h1 contra $h0)" bash -c "python3 -c 'import sys; sys.exit(0 if abs(($h1) - ($h0)) < 0.06 else 1)'"
+fi
+
+# ---------------------------------------------------------------- sustfija (la 58): lo de Spotify llega casi siempre a LA MISMA sonoridad (la bitacora del
+# bar del 17-12-2026). Con 12 de Spotify medidas sembradas en la tabla de la medida (-12,2 a -13,2 LUFS, mediana -12,7; picos -8,5 a -7,0), la 1.a vez del
+# bolero (sin su medida) supone la mediana: sale a menos de 1 dB de la 2.a (con su medida de verdad, del Soloist falso: -12,7 LUFS, -8,0 dBTP); con
+# sustituida_nivel_fija=0, la cuenta de la 55 (sin parejas: la constante de -3 dB), mas de 5 dB lejos de la medida.
+if [[ " $partes " == *" sustfija "* ]]; then
+  sec "sustfija (la 1.a vez de la sustituida supone la sonoridad casi fija de lo de Spotify; sustituida_nivel_fija=0 deja la de la 55)"
+  gan() { grep -F '[cadena_nueva] A 01 bolero.mp3 (desde Spotify): ganancia' "$1" | sed -n "$2p" | sed -E 's/.*ganancia ([-+0-9.]+) dB.*/\1/'; }
+  for modo in 1 0; do
+    d=$(datos sustfija$modo); apifalsa sustfija$modo
+    [ $modo = 0 ] && printf 'sustituida_nivel_fija=0\n' > "$d/rocola_os.txt"
+    python3 - "$d/rocola_medida_nueva.txt" <<'EOP'
+import sys
+ls = [-12.2, -12.4, -12.5, -12.6, -12.7, -12.7, -12.7, -12.8, -12.9, -13.0, -13.1, -13.2]
+tps = [-8.5, -8.0, -7.5, -7.0, -8.2, -7.8, -7.3, -8.4, -7.6, -7.9, -8.1, -7.2]
+r = ["ROCOLA-MEDIDA-NUEVA v1"]
+for i, (l, t) in enumerate(zip(ls, tps)):
+    r.append("\t".join(["A", "spotify:track:sembrada%02d" % i, "0", "0", "0", "1", "-", "180.00", "%.2f" % l, "%.2f" % t, "%.2f" % t, "8.0", "-1", "0",
+        "0.000000", "0.000000", "0", ";".join(["-500"] * 30), "1797569490", ";".join(["-300"] * 10), "0", "-", "-1", "1.0;179.0"]))
+open(sys.argv[1], "w").write("\n".join(r) + "\n")
+EOP
+    abre sustfija$modo "$d" "7:67" "9:pon relleno.mp3;9.5:pon 01 bolero.mp3;45:mira;64:pon relleno.mp3;64.6:pon 01 bolero.mp3;90:mira;90.5:copia" 91 USR1 $ROS,medida_nueva
+    fin; eval "b$modo=$(bit "$d")"
+  done
+  si "sustfija: sale con 0 las dos veces" test "$(cat $W/sustfija1/salio)$(cat $W/sustfija0/salio)" = 00
+  si "sustfija: de fabrica la 1.a vez supone la mediana de las 12 de Spotify medidas" contiene "$b1" "lo de Spotify llega casi siempre a la misma sonoridad, mediana de 12 de Spotify medidas: -12.7 LUFS"
+  si "sustfija: con sustituida_nivel_fija=0, la cuenta de la 55" contiene "$b0" "lo de Spotify llega normalizado: pocas parejas medidas (0): -3.0 dB supuestos"
+  g1=$(gan "$b1" 1); g0=$(gan "$b0" 1); h1=$(gan "$b1" 2); h0=$(gan "$b0" 2)
+  si "sustfija: de fabrica la 1.a vez sale a menos de 1 dB de la 2.a, con su medida ($g1 contra $h1)" bash -c "python3 -c 'import sys; sys.exit(0 if abs(($g1) - ($h1)) < 1.0 else 1)'"
+  si "sustfija: con la cuenta de la 55, mas de 5 dB lejos ($g0 contra $h0)" bash -c "python3 -c 'import sys; sys.exit(0 if abs(($g0) - ($h0)) > 5.0 else 1)'"
+  si "sustfija: la 2.a vez, con su medida, igual en las dos ($h1 contra $h0)" bash -c "python3 -c 'import sys; sys.exit(0 if abs(($h1) - ($h0)) < 0.06 else 1)'"
 fi
 
 echo

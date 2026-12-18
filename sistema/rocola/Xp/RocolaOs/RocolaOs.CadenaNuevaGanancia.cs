@@ -174,6 +174,15 @@ namespace Rocola
                     // (55, SP, B7) lo de Spotify llega normalizado por Soloist: mas bajo que tu MP3 (RocolaOs.SustituidaNivel.cs); sustituida_nivel=0 = como antes
                     if (RocolaOsSustituidaNivel.Activa)
                     {
+                        // (la 58) llega a una sonoridad casi fija: la mediana de las de Spotify medidas; con el MP3 danado, sin su pico ni sus picos
+                        RocolaOsSustituidaNivel.Supuesta su = RocolaOsSustituidaNivel.FijaActiva ? RocolaOsSustituidaNivel.Supone(RocolaOsSustituidaNivel.NivelDe(r.Cadena), mp3.Lufs, mp3.TpDb) : null;
+                        if (su != null)
+                        {
+                            float[] pk = su.Danado ? null : mp3.PicosEq;
+                            if (su.Danado) RocolaOsDespues(r, mp3.Tercios, su.Tp, null, out dl, out dtp, out ot);
+                            r.Como += "; lo de Spotify llega " + su.Como;
+                            return RocolaOsAnota(r, su.L + dl, su.Tp, pk, dtp, ot);
+                        }
                         RocolaOsSustituidaNivel.Delta sd = RocolaOsSustituidaNivel.De(r.Cadena);
                         r.Como += "; lo de Spotify llega normalizado: " + sd.Como;
                         return RocolaOsAnota(r, mp3.Lufs + sd.L + dl, mp3.TpDb + sd.Tp, mp3.PicosEq, dtp, ot);
