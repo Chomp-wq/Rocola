@@ -183,7 +183,8 @@ namespace Rocola
                 }
                 catch { }   // (no existe todavia o no se pudo mirar: se agrega tal cual)
             }
-            File.AppendAllText(ruta, texto, new UTF8Encoding(false));
+            try { File.AppendAllText(ruta, texto, new UTF8Encoding(false)); }
+            catch { lock (anexados) anexados.Remove(ruta); throw; }
         }
         private static string N(double v, string f) { return double.IsNegativeInfinity(v) ? "-inf" : v.ToString(f, CultureInfo.InvariantCulture); }
         internal static void Renglon(StringBuilder sb, RocolaOsMedidaNueva m)

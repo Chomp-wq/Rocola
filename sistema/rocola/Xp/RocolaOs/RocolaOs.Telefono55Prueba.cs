@@ -126,7 +126,7 @@ namespace Rocola
                 && CryptographicOperations.FixedTimeEquals(HMACSHA256.HashData(k, msg), firma));
             Si("firma: sin numero o con una firma que no mide 64 no hay mensaje", !RocolaOsTelSeguro.Mensaje("GET", "/s/api/estado", "", f, out msg, out firma)
                 && !RocolaOsTelSeguro.Mensaje("GET", "/s/api/estado", m, f.Substring(2), out msg, out firma) && !RocolaOsTelSeguro.Mensaje("GET", "/s/api/estado", m, new string('z', 64), out msg, out firma));
-            Si("pase: solo las portadas, la foto de la pantalla y las dos descargas", RocolaOsTelSeguro.EsDePase("api/portada") && RocolaOsTelSeguro.EsDePase("descarga/bitacora.zip")
+            Si("pase: solo las portadas, la foto de la pantalla y las dos descargas", RocolaOsTelSeguro.EsDePase("api/portada") && RocolaOsTelSeguro.EsDePase("api/pedir/portada") && RocolaOsTelSeguro.EsDePase("descarga/bitacora.zip")
                 && !RocolaOsTelSeguro.EsDePase("api/estado") && !RocolaOsTelSeguro.EsDePase("api/volumen") && !RocolaOsTelSeguro.EsDePase("api/t55/encargado"));
         }
 
