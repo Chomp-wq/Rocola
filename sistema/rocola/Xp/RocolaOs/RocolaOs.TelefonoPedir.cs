@@ -130,6 +130,24 @@ namespace Rocola
             try { IAudioSource r = nowPlaying != null && !nowPlaying.IsVideo ? reader : null; if (r == null) return false; double q = (r.TotalTime - r.CurrentTime).TotalSeconds; return q >= 0 && q <= 4; } catch { return false; }
         }
 
+        // (la 59, ERRORES-59 punto 22) EL RELEVO SIN PAUSA YA ARMADO. En los ultimos 12 s (PreparaAntesSeg) la primera de la fila ya esta
+        // armada para entrar sin pausa y PasaRelevo la pone aunque ya no este en la fila: quitarla devolvia el credito y sonaba gratis, y
+        // mover o deshacer no cambiaba la siguiente. Antes de tocar la primera se retira lo armado, como SiguienteConElInterruptor; si ya
+        // entro (Cancela da false) no se toca la fila. Lo retirado se vuelve a calentar con la que quede primera (PrecalientaSiguiente).
+        private bool RocolaOsTfSueltaRelevo()
+        {
+            CadenaCancion p = cadenaPreparada;
+            if (p == null) return true;
+            Encadenado s = secuencia;
+            if (s == null || !s.Cancela(p)) return false;
+            cadenaPreparada = null;
+            if (p.Conversion != null) p.Conversion.NoSigue();
+            RocolaOsCadenaNuevaNoSigue(p);
+            if (p.Lector != null) try { p.Lector.Dispose(); } catch { }
+            warmSongPath = null;
+            return true;
+        }
+
         // ================================================================== el estado que ve la pagina (solo con la clave encendida)
         internal string RocolaOsTfEstado()
         {
@@ -413,6 +431,7 @@ namespace Rocola
             int i = TfIndice(k);
             if (i < 0) { codigo = 404; mal = "Esa canción ya no está en la fila."; return null; }
             if (i == 0 && TfPorAcabar()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
+            if (i == 0 && !RocolaOsTfSueltaRelevo()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             PlayItem it = queue[i]; TfMarca m = TfDe(it, false);
             bool deTel = m != null && (m.Tel || m.NoDevuelve), casa = RocolaOsCasaReg.Es(it);
             string titulo = TfTitulo(it);
@@ -433,6 +452,7 @@ namespace Rocola
             TfDeshacer d = tfDeshacer;
             if (d == null || Environment.TickCount64 > d.Hasta) { tfDeshacer = null; codigo = 409; mal = "Ya pasó el tiempo para deshacer."; return null; }
             if (queue.Count >= RocolaOsTelefonoPedir.FilaMaxima + 1) { codigo = 409; mal = "La fila está llena."; return null; }
+            if (d.Indice <= 0 && !RocolaOsTfSueltaRelevo()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             if (d.Devuelto)
             {
                 if (credits <= 0) { tfDeshacer = null; codigo = 409; mal = "El crédito que se devolvió ya se usó: no se puede deshacer."; return null; }
@@ -458,6 +478,7 @@ namespace Rocola
             a = Math.Max(0, Math.Min(queue.Count - 1, a));
             if (a == i) return TfRespuesta("\"resultado\":{\"ok\":true}");
             if ((i == 0 || a == 0) && TfPorAcabar()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
+            if ((i == 0 || a == 0) && !RocolaOsTfSueltaRelevo()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             PlayItem it = queue[i];
             queue.RemoveAt(i); queue.Insert(a, it);
             RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente(); SaveState();

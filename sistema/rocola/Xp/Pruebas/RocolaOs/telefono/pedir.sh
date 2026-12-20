@@ -7,6 +7,8 @@
 #            pone (buscar, poner con el credito que se crea y se gasta, la repetida, mover, quitar y deshacer, saltar, regresar, el tope por minuto y el diario)
 #            cliente (lo que pidio un cliente con sus creditos: quitar y saltar devuelven el credito, deshacer lo toma otra vez; mover no cambia nada; regresar no cobra)
 #            rota (la cancion que no se puede abrir: el credito que puso el telefono NO se devuelve)
+#            relevo (la 59, ERRORES-59 punto 22: quitar la siguiente cuando ya esta armada para entrar sin pausa; la quitada NO suena. Necesita D0 con la musica de
+#                    telefono-fila/datos.sh: tonos de 25 s)
 #            pagina (el JS: sintaxis con node, sin nada fuera de la rocola)
 #            web (la pagina en Chrome con el tamano de un celular: buscar, poner, deslizar, deshacer; capturas; solo si hay node con playwright y chrome)
 #   W (la carpeta de trabajo), D0 (los datos de partida), PUERTO, CAPTURAS (donde se copian las capturas)
@@ -15,7 +17,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: pedir.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagada pone cliente rota pagina web caps}"
+escenas="${*:-apagada pone cliente rota relevo pagina web caps}"
 W=${W:-/root/rocola-trabajo/v55/TF-w}
 D0=${D0:-/root/rocola-trabajo/obra49-AR/w/datos0}
 PUERTO=${PUERTO:-18761}
@@ -222,6 +224,30 @@ if [[ " $escenas " == *" rota "* ]]; then
     si "rota: la bitacora dice que la puso el telefono (o que no pudo)" bash -c "grep -qE 'puso «|no pudo poner' '$W/rota/bitacora.txt'"
   else echo "MAL   rota: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin rota
+fi
+
+# ====================================================================================================================================
+if [[ " $escenas " == *" relevo "* ]]; then
+  echo "== relevo (quitar la siguiente en los ultimos 12 s de la que suena, con el relevo sin pausa ya armado)"
+  d=$(datosP relevo 1)
+  arranca relevo "$d" 120 "$PF3"
+  if enlaza relevo; then
+    sleep 3
+    poner faroles "faroles en la noche" > "$W/relevo/p1.json"; t0=$(date +%s)
+    poner luna "mirando la luna" > "$W/relevo/p2.json"; poner "nunca termina" "nunca termina" > "$W/relevo/p3.json"
+    estado > "$W/relevo/e1.json"
+    si "relevo: suena Faroles y esperan Mirando la Luna y la de nunca termina" PY "$W/relevo/e1.json" '"Faroles" in d["pedir"]["suena"]["t"] and len(d["pedir"]["cola"])==2 and "Luna" in d["pedir"]["cola"][0]["t"]'
+    kB=$(J1 'd["pedir"]["cola"][0]["k"]' < "$W/relevo/e1.json")
+    while [ $(( $(date +%s) - t0 )) -lt 16 ]; do sleep 0.5; done   # (tonos de 25 s: el relevo se arma a los 12 s del final; aqui quedan ~9 s)
+    bita "$d" > "$W/relevo/bitacora1.txt"
+    pm "quitar?k=$kB" > "$W/relevo/q.json"
+    si "relevo: quitar Mirando la Luna a ~9 s del final se acepta" PY "$W/relevo/q.json" 'd.get("resultado",{}).get("ok") and all("Luna" not in x["t"] for x in d["pedir"]["cola"])'
+    sleep 15; estado > "$W/relevo/e2.json"
+    si "relevo: al acabar Faroles suena la de nunca termina y NO la quitada" PY "$W/relevo/e2.json" 'd["pedir"]["suena"] is not None and "nunca termina" in d["pedir"]["suena"]["t"]'
+    bita "$d" > "$W/relevo/bitacora.txt"
+    si "relevo: la bitacora no dice que saliera Mirando la Luna" bash -c "! grep -qE 'salida de .*Mirando la Luna|entra .*Mirando la Luna' '$W/relevo/bitacora.txt'"
+  else echo "MAL   relevo: no se pudo enlazar"; mal=$((mal + 1)); fi
+  fin relevo
 fi
 
 # ====================================================================================================================================
