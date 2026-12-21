@@ -480,9 +480,9 @@ button.du-e{flex:none;width:auto;margin:0 6px 0 0;padding:8px 12px}
 (function(){
 var G=function(i){return document.getElementById(i)},R=null,vis='',snT=null,snFin=0,snUndo=null,hojaCb=null,hojaCb2=null,escTim=null,escUlt='';
 function e(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function avisa(m){var a=G('aviso');if(!a)return;a.style.display='block';a.textContent=m;setTimeout(function(){a.style.display='none'},5000)}
+function avisa(m){if(window.avisa)window.avisa(m)}
 function pide(ruta,metodo,q){return fetch(B+'api/dueno/'+ruta+(q?'?'+q:''),{method:metodo||'GET',cache:'no-store'}).then(function(r){if(r.status==401){quitado();return null}
- return r.json().catch(function(){return {}}).then(function(j){j=j||{};j._st=r.status;if(j.error)avisa(j.error);return j})}).catch(function(){return null})}
+ return r.json().catch(function(){return {}}).then(function(j){j=j||{};j._st=r.status;if(j.error)avisa(j.error);return j})},function(){if(metodo=='POST')avisa('No llegó a la rocola. Revisa el WiFi.');return null}).catch(function(){return null})}
 function mmss(s){var m=Math.floor(s/60),x=s%60;return m+':'+(x<10?'0':'')+x}
 function n0(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')}
 /* las vistas */

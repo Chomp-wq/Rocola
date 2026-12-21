@@ -94,6 +94,7 @@ input[type=text]{width:100%;font-size:17px;padding:11px;border-radius:10px;borde
 .sol{display:flex;gap:6px;margin:6px 0}.sol button{flex:1;border:0;border-radius:9px;padding:8px 2px;font-size:13px;background:var(--t2);color:var(--mu)}.sol button.s{background:var(--am);color:var(--amt);font-weight:700}
 .aviso{background:var(--rof);color:var(--ro);border:1px solid #7a2a2a;border-radius:12px;padding:10px 12px;margin:10px 0;display:none}
 .oculto{display:none}
+.aviso.flota{position:fixed;left:12px;right:12px;bottom:calc(134px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;z-index:55;box-shadow:0 6px 22px rgba(0,0,0,.45)}
 body{padding-bottom:max(92px,calc(76px + env(safe-area-inset-bottom)))}
 .nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--t1);border-top:1px solid var(--bd);padding:6px 0 max(6px,env(safe-area-inset-bottom));z-index:20}
 .nav button{flex:1;background:none;border:0;color:var(--mu);font:12px/1.2 inherit;padding:6px 0;cursor:pointer}.nav button b{display:block;font-size:20px;line-height:1.1;font-weight:400}.nav button.s{color:var(--am);font-weight:700}
@@ -231,11 +232,15 @@ document.getElementById('guarda').onclick=function(){
 var B=location.pathname.slice(-1)=='/'?location.pathname:location.pathname+'/';
 var E=null,caidos=0,tim=null,vista='',$=function(i){return document.getElementById(i)};
 if(/[?&]nuevo=1/.test(location.search)){$('ayudaNueva').className='';try{history.replaceState(null,'',B)}catch(e){}}
+/* (la 59) los avisos pasajeros salen flotando abajo (se ven aunque se haya bajado) y los quita su propio reloj, no la lectura del estado */
+var AVT=0,NOLLEGO='No llegó a la rocola. Revisa el WiFi.';
+function avisa(m,ms){var a=$('aviso');a.className='aviso flota';a.removeAttribute('data-c');a.style.display='block';a.textContent=m;clearTimeout(AVT);AVT=setTimeout(function(){a.style.display='none'},ms||5000)}
+window.avisa=avisa;
 function api(ruta,metodo,q){return fetch(B+ruta+(q?'?'+q:''),{method:metodo||'POST',cache:'no-store'}).then(function(r){
  if(r.status==401){quitado();return null}
- return r.json().then(function(j){if(j&&j.nombre!==undefined){E=j;pinta()}else if(j&&j.error){var a=$('aviso');a.style.display='block';a.textContent=j.error;setTimeout(function(){a.style.display='none'},5000)}return j})}).catch(function(){})}
-function quitado(){clearInterval(tim);document.removeEventListener('visibilitychange',lee);$('app').className='oculto';$('con').textContent='Sin enlace';var a=$('aviso');a.style.display='block';a.textContent='Este teléfono ya no está enlazado con la rocola. Para enlazarlo otra vez, en la rocola toca Ctrl+F3 → Teléfono → «Enlazar otro teléfono» y escanea el QR.'}
-function lee(){if(document.hidden)return;fetch(B+'api/estado',{cache:'no-store'}).then(function(r){if(r.status==401){quitado();return null}return r.json()}).then(function(j){if(!j)return;caidos=0;E=j;$('aviso').style.display='none';pinta()}).catch(function(){caidos++;if(caidos>=2){$('con').textContent='Sin conexión';$('con').className='mal';var a=$('aviso');a.style.display='block';a.textContent='No encuentro la rocola. ¿Estás en el WiFi del bar?'}})}
+ return r.json().then(function(j){if(j&&j.nombre!==undefined){E=j;pinta()}else if(j&&j.error)avisa(j.error);return j})},function(){avisa(NOLLEGO)}).catch(function(){})}
+function quitado(){clearInterval(tim);clearTimeout(AVT);document.removeEventListener('visibilitychange',lee);$('app').className='oculto';$('con').textContent='Sin enlace';var a=$('aviso');a.className='aviso';a.style.display='block';a.textContent='Este teléfono ya no está enlazado con la rocola. Para enlazarlo otra vez, en la rocola toca Ctrl+F3 → Teléfono → «Enlazar otro teléfono» y escanea el QR.'}
+function lee(){if(document.hidden)return;fetch(B+'api/estado',{cache:'no-store'}).then(function(r){if(r.status==401){quitado();return null}return r.json()}).then(function(j){if(!j)return;caidos=0;E=j;var v=$('aviso');if(v.getAttribute('data-c')){v.style.display='none';v.removeAttribute('data-c')}pinta()}).catch(function(){caidos++;if(caidos>=2){$('con').textContent='Sin conexión';$('con').className='mal';var a=$('aviso');clearTimeout(AVT);a.className='aviso';a.setAttribute('data-c','1');a.style.display='block';a.textContent='No encuentro la rocola. ¿Estás en el WiFi del bar?'}})}
 function sw(b,on){b.className=b.className.replace(/ on/g,'')+(on?' on':'')}
 var tocando=false;
 function pinta(){
@@ -275,10 +280,10 @@ $('nOn').onclick=function(){if(E)api('api/noche','POST','on='+(E.noche.on?0:1))}
 $('hMenos').onclick=function(){if(E)api('api/noche','POST','desde='+Math.max(40,E.noche.desde-1))};$('hMas').onclick=function(){if(E)api('api/noche','POST','desde='+Math.min(50,E.noche.desde+1))};
 $('nPct').oninput=function(){tocando=true;$('pVal').textContent=this.value+' %'};$('nPct').onchange=function(){tocando=false;api('api/noche','POST','pct='+this.value)};
 $('nProbar').onclick=function(){api('api/noche/probar','POST')};
-$('reabSi').onclick=function(){this.disabled=true;api('api/reabrir','POST','confirmo=1').then(function(){$('con').textContent='Reabriendo…'})};
+$('reabSi').onclick=function(){var b=this;b.disabled=true;api('api/reabrir','POST','confirmo=1').then(function(j){if(j)$('con').textContent='Reabriendo…';else b.disabled=false})};
 $('sisMirar').onclick=function(){this.disabled=true;api('api/sistema/mirar','POST')};$('sisBajar').onclick=function(){this.disabled=true;api('api/sistema/bajar','POST')};
 $('sisDetener').onclick=function(){api('api/sistema/detener','POST')};
-$('sisReinicia').onclick=function(){if(!E||!confirm(E.sistema.progLista?'¿Reabrir ahora para entrar el programa nuevo?\n\n'+E.sistema.reabreTexto:'¿Reiniciar ahora para instalar el sistema nuevo?\n\n'+E.sistema.reiniciaTexto))return;this.disabled=true;api('api/sistema/reiniciar','POST','confirmo=1').then(function(){$('con').textContent=E.sistema.progLista?'Reabriendo…':'Reiniciando…'})};
+$('sisReinicia').onclick=function(){if(!E||!confirm(E.sistema.progLista?'¿Reabrir ahora para entrar el programa nuevo?\n\n'+E.sistema.reabreTexto:'¿Reiniciar ahora para instalar el sistema nuevo?\n\n'+E.sistema.reiniciaTexto))return;this.disabled=true;var bt=this;api('api/sistema/reiniciar','POST','confirmo=1').then(function(j){if(j)$('con').textContent=E.sistema.progLista?'Reabriendo…':'Reiniciando…';else bt.disabled=false})};
 $('diaPide').onclick=function(){api('api/diagnostico/pedir','POST')};$('diaCancela').onclick=function(){api('api/diagnostico/cancelar','POST')};
 $('bitPrep').onclick=function(){api('api/bitacora/preparar','POST')};
 $('bitComp').onclick=function(){fetch(B+'descarga/bitacora.zip',{cache:'no-store'}).then(function(r){return r.blob()}).then(function(bl){
@@ -294,7 +299,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function aj(ruta,metodo,q){return fetch(B+'api/ajustes'+ruta+(q?'?'+q:''),{method:metodo||'GET',cache:'no-store'}).then(function(r){
  if(r.status==401){quitado();return null}
  return r.json().catch(function(){return {}}).then(function(j){return {st:r.status,j:j}})}).catch(function(){return null})}
-function avisoAj(m){var a=$('aviso');a.style.display='block';a.textContent=m;setTimeout(function(){a.style.display='none'},5000)}
+function avisoAj(m){avisa(m)}
 function vq(){var v=A.v;return 's='+enc(v.s)+'&p='+(v.p||0)+'&h='+enc(v.h||'')}
 function irTab(t){
  if(t!='aj'&&tab=='aj')ajSale();
@@ -376,14 +381,14 @@ function ajRinde(){
  else{if(!A.d)return;h=hSec(A.d)}
  if(h===A.html)return;A.html=h;$('ajc').innerHTML=h}
 function ajResp(r,rep){
- if(!r)return;
+ if(!r){avisa(NOLLEGO);A.html='';ajRinde();return}
  if(r.st!=200){avisoAj((r.j&&r.j.error)||'No se pudo.');ajCarga(true);return}
  var a=r.j.aj||{};
  if(a.pregunta){var pq=a.pregunta;if(pq.campo){var tx=prompt((pq.err?pq.err+'\n\n':'')+pq.t+'\n\n'+pq.x,pq.ini||'');if(tx!==null)rep(pq.n,tx.trim());return}if(confirm(pq.t+'\n\n'+pq.x))rep();return}
  if(a.abre){ajSec(A.v.s,A.v.p,a.abre);return}
  if(a.vuelve){ajAtras();return}
  if(a.t){A.d=a;A.html='';ajRinde()}
- if(a.hecho){var x=$('aviso');x.style.display='block';x.textContent='Hecho.';setTimeout(function(){x.style.display='none'},3000)}
+ if(a.hecho)avisa('Hecho.',3000);
  lee()}
 function ajPon(t,f,n,v){aj('/pon','POST',vq()+'&t='+t+'&f='+f+'&n='+enc(n)+'&v='+v).then(function(r){ajResp(r)})}
 function ajBot(t,f,b,l,ok,xs){var q='';for(var i=0;xs&&i<xs.length;i++)q+='&x'+i+'='+enc(xs[i]);aj('/boton','POST',vq()+'&t='+t+'&f='+f+'&b='+b+'&l='+enc(l)+(ok?'&confirmo=1':'')+q).then(function(r){ajResp(r,function(n,tx){if(n===undefined){ajBot(t,f,b,l,true,xs)}else{var ys=(xs||[]).slice(0,n);ys.push(tx);ajBot(t,f,b,l,false,ys)}})})}
@@ -403,9 +408,9 @@ ac.addEventListener('click',function(e){
  else if(a=='arch-bit'){irTab('inicio');ve('Bit')}
  else if(a=='arch-pap'){A.v={s:'archivos',p:0,h:'',papelera:1};A.pap=null;A.html='';ajRinde();ajCarga(true)}
  else if(a=='pap-vacia')papVacia(false)});
-function papVacia(ok){aj('/papelera/vacia','POST',ok?'confirmo=1':'').then(function(r){if(!r)return;if(r.st!=200){avisoAj((r.j&&r.j.error)||'No se pudo.');return}var a=r.j.aj||{};
+function papVacia(ok){aj('/papelera/vacia','POST',ok?'confirmo=1':'').then(function(r){if(!r){avisa(NOLLEGO);return}if(r.st!=200){avisoAj((r.j&&r.j.error)||'No se pudo.');return}var a=r.j.aj||{};
  if(a.pregunta){if(confirm(a.pregunta.t+'\n\n'+a.pregunta.x))papVacia(true);return}
- if(a.vaciando){var x=$('aviso');x.style.display='block';x.textContent='Vaciando la papelera…';setTimeout(function(){x.style.display='none';A.pap=null;A.html='';ajRinde();ajCarga(true)},1500)}})}
+ if(a.vaciando){avisa('Vaciando la papelera…',1500);setTimeout(function(){A.pap=null;A.html='';ajRinde();ajCarga(true)},1500)}})}
 ac.addEventListener('change',function(e){if(e.target.id=='grabFl')grabSube(e.target.files)});
 function grabSube(f){if(!f||!f.length||A.grabando)return;var i0=0,ok=0,msgs=[],GT=209715200;A.grabando=true;/* (la 59) GT: el tope de una grabacion (200 MB, el de la rocola): la que pasa ni se sube */
  function pon(t){A.grab=t;var e=$('grabEst');if(e)e.textContent=t}

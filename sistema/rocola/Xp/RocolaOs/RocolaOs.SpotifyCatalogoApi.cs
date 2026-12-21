@@ -289,7 +289,8 @@ namespace Rocola
         private static long ahorradasPorTeclaLenta;
         // (letras, revision) UNA BUSQUEDA APARTE (la de Genius: «titulo artista»): va en la cola como un pedido propio, NO en busquedaPendiente,
         // asi ni la reemplaza lo que se escribe despues ni ella reemplaza lo escrito; siempre se contesta (Listo con la busqueda o con el error)
-        internal static void BuscaAparte(string consulta, Action<object, string> listo) { Encola(new Pedido { Que = "busca", Clave = consulta, Alguien = true, Listo = listo }); }
+        // (la 59) `sigue`: la del telefono la pone para que la que ya nadie quiere se deje sin preguntar a la red (Dejada); null = siempre
+        internal static void BuscaAparte(string consulta, Action<object, string> listo, Func<bool> sigue = null) { Encola(new Pedido { Que = "busca", Clave = consulta, Alguien = true, Listo = listo, Sigue = sigue }); }
         internal static RocolaOsSpotifyCatalogoDisco DiscoYa(string id)
         {
             lock (cerrojo)

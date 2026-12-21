@@ -86,7 +86,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function cambio(k,v){var j=JSON.stringify(v);if(prev[k]===j)return false;prev[k]=j;return true}
 function mmss(s){if(s<0)return '';var m=Math.floor(s/60),x=s%60;return m+':'+(x<10?'0':'')+x}
 function mando(ruta,q){if(typeof api=='function')return api(ruta,'POST',q);return fetch(IB+ruta+(q?'?'+q:''),{method:'POST',cache:'no-store'}).then(function(r){return r.json()}).catch(function(){})}
-function dice(m){var a=G('aviso');if(a){a.style.display='block';a.textContent=m;setTimeout(function(){a.style.display='none'},5000)}else alert(m)}
+function dice(m){if(window.avisa)window.avisa(m);else alert(m)}
 function ideasMando(ruta,q){return mando(ruta,q).then(function(j){if(j&&j.error)dice(j.error);return j})}
 var DE={cliente:'pedida por un cliente',spotify:'de Spotify',casa:'puesta por la casa'};
 function chip(de){return '<span class="idc'+(de=='casa'?' c':de=='spotify'?' s':'')+'">'+esc(DE[de]||DE.cliente)+'</span>'}
