@@ -372,8 +372,10 @@ hora)   # (2-12-2026, L2) S99rocola reintenta el NTP cada 2 minutos mientras fal
 	chmod 755 /usr/bin/ntpd /usr/bin/nice
 	echo "  -- falla 2 veces y a la 3.a sale bien (intentos cada 1 s en la prueba)"
 	echo 3 > /tmp/falso.ntp.ok; datos_xp
+	printf '2026-12-05 21:40\n' > /run/rocola-hora-mano   # (la 59, punto 34) la hora se habia puesto a mano antes de que llegara internet
 	s99_arranca ROCOLA_HORA_INICIO=0 ROCOLA_HORA_CADA=1; hasta '[ -f /run/rocola-hora ]' 100; pasan 3; log | grep 'ntpd'
 	ok "$(n 'ntpd: llamada')/$(si -f /run/rocola-hora)" "3/si" "3 intentos, la marca de la hora y se acabo el bucle (ninguno despues de salir bien). (El hwclock -w -l que sigue lo toma el applet de BusyBox, no un programa falso: no se ve aqui)"
+	ok "$(si -e /run/rocola-hora-mano)" no "(la 59, punto 34) y quita la marca de la hora puesta a mano (Ctrl+F3 ya no dice «se puso a mano»)"
 	ok "$(n 'pool.ntp.org')" 3 "con el mismo servidor que rocola-actualiza"
 	ok "$(si -e /rocola/datos/rocola_actualizaciones.txt)" no "y no escribe en ninguna bitacora"
 	echo "  -- con hora ya puesta no se hace nada"

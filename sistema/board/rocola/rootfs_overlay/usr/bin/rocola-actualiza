@@ -121,7 +121,9 @@ if sin_red; then
 fi
 if [ -z "$ROCOLA_SIN_HORA" ] && [ ! -f "$RUN/rocola-hora" ]; then
 	escribe_estado
-	timeout 30 ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 && touch "$RUN/rocola-hora" && hwclock -w -l 2>/dev/null
+	# (la 59, punto 34) al salir bien, fuera tambien la marca de «a mano» (la deja rocola-hora poner): si no, Ctrl+F3 seguia diciendo «La hora se
+	# puso a mano» con la hora ya corregida por internet
+	timeout 30 ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 && touch "$RUN/rocola-hora" && { rm -f "$RUN/rocola-hora-mano"; hwclock -w -l 2>/dev/null; }
 	escribe_estado
 fi
 
