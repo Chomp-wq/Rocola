@@ -63,6 +63,8 @@ namespace Rocola
             internal string Nombre = "", Key = "", Genero, Pais, SpotifyId;
             internal int Anio, Fama, Gustos, Veces;
             internal bool AnioDeTabla;            // su ano lo da la tabla (los regionales «de antes»: el catalogo les pone el ano de sus recopilaciones)
+            internal bool GeneroDeTabla;          // su genero lo corrige la tabla (el del catalogo esta mal o no viene)
+            internal string Idioma;               // lo que canta, segun la tabla: "es", "en", "ot" u (nada) lo que diga su pais
             internal char Clase;                  // de la tabla de parecidos: 'R' regional (ranchero, norteno, grupero, banda), 'T' tropical (cumbia, salsa...), 'N' ninguna de las dos, o nada (no esta en la tabla)
             internal double IntSuma; internal int IntN;   // la intensidad media de lo suyo que se sabe (medido o de la lista de gustos)
             internal List<Album> Discos;          // los suyos en tu musica (null: ninguno)
@@ -420,6 +422,9 @@ namespace Rocola
                                 if (!ix.Artistas.TryGetValue(key, out a)) { a = new InfArtista { Nombre = c[1], Key = key }; ix.Artistas[key] = a; }
                                 if (a.Parecidos == null) a.Parecidos = new List<KeyValuePair<string, float>>();
                                 if (a.Conocidas == null) a.Conocidas = new List<InfPieza>();
+                                // (la 59, infinito-9) idioma y genero revisados (columnas 5 y 6; una tabla de antes no las trae)
+                                if (c.Length >= 5 && c[4].Length == 2) a.Idioma = c[4];
+                                if (c.Length >= 6 && c[5].Length > 0) { a.Genero = c[5]; a.GeneroDeTabla = true; }
                                 if (c.Length >= 3 && c[2].Length > 0 && (c[2][0] == 'R' || c[2][0] == 'T' || c[2][0] == 'N')) a.Clase = c[2][0];
                                 int anioT; if (c.Length >= 4 && int.TryParse(c[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out anioT) && anioT > 1900) { a.Anio = anioT; a.AnioDeTabla = true; }
                                 ix.ArtistasTabla++;
@@ -481,7 +486,7 @@ namespace Rocola
                         { ya = new InfArtista { Nombre = c[0].Trim(), Key = key }; ix.Artistas[key] = ya; }
                         if (ya != null)
                         {   // (uno nuevo, o uno de la tabla de parecidos que aun no tenia sus datos)
-                            cur = ya; cur.Genero = c.Length > 1 && c[1].Length > 0 ? c[1] : null; cur.Fama = Math.Max(1, fama);
+                            cur = ya; if (!cur.GeneroDeTabla) cur.Genero = c.Length > 1 && c[1].Length > 0 ? c[1] : null; cur.Fama = Math.Max(1, fama);
                             cur.SpotifyId = c.Length > 3 && c[3].Length == 22 ? c[3] : null; cur.Pais = c.Length > 4 && c[4].Length == 2 ? c[4] : null;
                             ix.ArtistasCatalogo++;
                         }
@@ -521,6 +526,7 @@ namespace Rocola
             }
             foreach (InfArtista a in ix.Artistas.Values)
             {
+                RocolaOsInfPonIdioma(a);
                 if (a.Discos != null && !ix.ConMusica.Contains(a)) ix.ConMusica.Add(a);
                 if (string.IsNullOrEmpty(a.Genero) || a.Genero == "Otros") continue;
                 List<InfArtista> l;
@@ -533,6 +539,24 @@ namespace Rocola
                 if (kv.Value.Count > RocolaOsInfPorGenero) kv.Value.RemoveRange(RocolaOsInfPorGenero, kv.Value.Count - RocolaOsInfPorGenero);
             }
             RocolaOsInfCierraParecidos(ix);
+        }
+        // (la 59, infinito-9) el idioma manda sobre el pais del catalogo: Selena o Romeo Santos son de Estados Unidos y cantan en espanol. El pais solo se
+        // usa para el parecido por idioma, asi que basta corregirlo
+        private static void RocolaOsInfPonIdioma(InfArtista a)
+        {
+            if (a.Idioma == null) return;
+            bool hispano = a.Pais != null && RocolaOsInfHispanos.Contains(a.Pais);
+            if (a.Idioma == "es") { if (!hispano) a.Pais = "MX"; }
+            else if (a.Pais == null || hispano) a.Pais = "US";
+        }
+        // si lo puesto a mano es casi todo de un idioma (8 de cada 10), lo del otro pesa un poco menos
+        private const double RocolaOsInfOtroIdioma = 0.9;
+        private static int RocolaOsInfIdiomaPuesto(List<InfSemilla> sem)
+        {
+            double es = 0, no = 0;
+            foreach (InfSemilla s in sem) if (s.Manual && s.P.Pais != null) { if (RocolaOsInfHispanos.Contains(s.P.Pais)) es += s.Peso; else no += s.Peso; }
+            if (es + no <= 0) return 0;
+            return es >= 0.8 * (es + no) ? 1 : no >= 0.8 * (es + no) ? -1 : 0;
         }
         // lo conocido de un artista (0 a 1): su fama en el catalogo y lo que ha sonado en la rocola
         private static double RocolaOsInfConocido(InfArtista a)
@@ -649,6 +673,7 @@ namespace Rocola
             double wMan = 0, wReg = 0;
             foreach (InfSemilla s in sem) if (s.Manual) { wMan += s.Peso; InfArtista sa; ix.Artistas.TryGetValue(s.P.ArtKey, out sa); if (RocolaOsInfEsRegional(s.P, sa)) wReg += s.Peso; }
             bool regionalVale = wMan > 0 && wReg / wMan >= 0.2;
+            int idiomaPuesto = RocolaOsInfIdiomaPuesto(sem);
             // 2. EL ANCLA: una semilla al azar segun su peso (asi se respeta la mezcla)
             double total = 0; foreach (InfSemilla s in sem) total += s.Peso;
             double t = rnd.NextDouble() * total; InfSemilla ancla = sem[sem.Count - 1];
@@ -762,6 +787,7 @@ namespace Rocola
                 if (objetivo >= 0) { double cerca = 1 - Math.Min(1.0, Math.Abs(p.Intens - objetivo) / 0.45); p.PInt = p.Conf * cerca + (1 - p.Conf) * 0.6; } else p.PInt = 0.6;
                 p.Puntos = 0.38 * p.PAncla + 0.22 * p.PPerfil + 0.20 * p.PInt + 0.16 * fama + 0.04 * rnd.NextDouble();
                 if (p.PorResolver) p.Puntos -= 0.03;   // (cuesta una busqueda)
+                if (idiomaPuesto != 0 && p.Pais != null && RocolaOsInfHispanos.Contains(p.Pais) != (idiomaPuesto > 0)) p.Puntos *= RocolaOsInfOtroIdioma;
                 if (!buenas.Contains(p)) buenas.Add(p);
             }
             }

@@ -1,6 +1,6 @@
 # Lo que comparten arma.py (que muestras bajar) y tabla.py (que canciones entran): nombres, navidenas y cuales son las mas conocidas de un artista
 import re, unicodedata
-def n(s): return re.sub(r'\s+', ' ', re.sub(r'[^a-z0-9 ]', ' ', ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(c) != 'Mn'))).strip()
+def n(s): return re.sub(r'\s+', ' ', re.sub(r'[^a-z0-9 ]', ' ', ''.join(c for c in unicodedata.normalize('NFD', s.lower().replace('\u0153', 'oe').replace('\u00e6', 'ae')) if unicodedata.category(c) != 'Mn'))).strip()
 def clave(a):
     k = n(re.split(r', | feat', a)[0]); return k[4:] if k.startswith('the ') and len(k) > 4 else k
 def base(t): return n(re.sub(r'\s*[\(\[].*?[\)\]]', '', t).split(' - ')[0])

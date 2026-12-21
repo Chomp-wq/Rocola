@@ -511,6 +511,27 @@ namespace Rocola
                 foreach (InfArtista a in ix.Artistas.Values) if (a.Conocidas != null && a.Clase != 'R') foreach (InfPieza c in a.Conocidas) if (RocolaOsInfEsModerno(c, a)) conInvitado.Add(c.Titulo + " de " + a.Nombre);
                 InfSi("la tabla: las conocidas con un invitado de la lista no salen (" + conInvitado.Count + ": " + string.Join("; ", conInvitado) + ")", conInvitado.Count >= 3);
             }
+            // (la 59, infinito-9) la tabla limpia: nadie es «parecido» de todos, el idioma es el que canta y no el del pais, y las fichas malas corregidas
+            Dictionary<string, int> repetido = new Dictionary<string, int>(StringComparer.Ordinal);
+            {
+                foreach (InfArtista a in ix.Artistas.Values) if (a.Parecidos != null && a.Conocidas != null) foreach (KeyValuePair<string, float> kv in a.Parecidos) { int c; repetido.TryGetValue(kv.Key, out c); repetido[kv.Key] = c + 1; }
+                int mas = 0; string quien = ""; foreach (KeyValuePair<string, int> kv in repetido) if (kv.Value > mas) { mas = kv.Value; quien = kv.Key; }
+                InfSi("la tabla: nadie es parecido de mas de 100 artistas (el que mas, «" + quien + "»: " + mas + ")", mas <= 100);
+                Func<string, InfArtista> de_ = nombre => { InfArtista a; ix.Artistas.TryGetValue(RocolaOsInfArtKey(nombre), out a); return a; };
+                List<string> malos = new List<string>();
+                foreach (string nom in new[] { "Selena", "Los Tigres del Norte", "Marc Anthony", "Romeo Santos", "Shakira", "Celia Cruz", "Soda Stereo", "Los Ángeles Azules", "Mœnia", "Daddy Yankee" })
+                { InfArtista a = de_(nom); if (a == null || a.Pais == null || !RocolaOsInfHispanos.Contains(a.Pais)) malos.Add(nom); }
+                foreach (string nom in new[] { "Depeche Mode", "Queen", "Rammstein", "Michael Jackson", "Daft Punk", "a-ha", "Metallica", "Santana" })
+                { InfArtista a = de_(nom); if (a == null || a.Pais == null || RocolaOsInfHispanos.Contains(a.Pais)) malos.Add(nom); }
+                InfSi("la tabla: el idioma de 18 artistas de control (" + (malos.Count == 0 ? "todos bien" : "mal: " + string.Join(", ", malos)) + ")", malos.Count == 0);
+                InfArtista jb = de_("Justin Bieber"), fs = de_("A Flock of Seagulls"), br = de_("James Brown"), la = de_("Los Ángeles Azules");
+                InfSi("la tabla: fichas corregidas (Justin Bieber " + (jb != null ? jb.Genero : "?") + ", A Flock of Seagulls " + (fs != null ? fs.Genero : "?") + ", Los Ángeles Azules " + (la != null ? la.Genero : "?") + ")",
+                    jb != null && jb.Genero == "Pop" && fs != null && fs.Genero == "Pop" && la != null && la.Genero == "Tropical");
+                InfSi("la tabla: a James Brown le quedan canciones que no son navidenas (" + (br != null && br.Conocidas != null ? br.Conocidas.Count : -1) + ")", br != null && br.Conocidas != null && br.Conocidas.Count >= 6);
+                List<InfSemilla> m = new List<InfSemilla> { InfSem(ix, "Soda Stereo", "De música ligera", 2, true), InfSem(ix, "Caifanes", "Afuera", 2, true) };
+                int solo = RocolaOsInfIdiomaPuesto(m); m.Add(InfSem(ix, "Depeche Mode", "Enjoy the Silence", 2, true));
+                InfSi("lo puesto a mano 8 de 10 en un idioma baja un poco lo del otro; a medias, nada (" + solo + ", " + RocolaOsInfIdiomaPuesto(m) + ")", solo == 1 && RocolaOsInfIdiomaPuesto(m) == 0);
+            }
             // LAS SESIONES: lo que pone cada quien (titulo y artista) y las 15 que seguirian. No son gustos de nadie: «que se adapte a todo».
             string[][] tramos = {
                 new[] { "synth de los 80", "Enjoy the Silence|Depeche Mode", "West End Girls|Pet Shop Boys", "Forever Young|Alphaville" },
@@ -524,8 +545,10 @@ namespace Rocola
                 new[] { "exitos de ahora", "Blinding Lights|The Weeknd", "Levitating|Dua Lipa", "Uptown Funk|Bruno Mars" },
             };
             int total = 0, deTabla = 0, regionalFuera = 0, modernosB = 0, navidad = 0, repetidas = 0, tropicalCumbia = 0, regionalEnSuTramo = 0, regionalNuevo = 0, hispanoPop = 0, urbano = 0;
+            int muyRepetidos = 0, cambiosIdioma = 0;
             foreach (string[] tramo in tramos)
             {
+                string paisAntes = null;
                 List<InfSemilla> sem = new List<InfSemilla>();
                 HashSet<string> artSem = new HashSet<string>(StringComparer.Ordinal);
                 for (int i = 1; i < tramo.Length; i++) { string[] ta = tramo[i].Split('|'); InfSemilla s0 = InfSem(ix, ta[1], ta[0], 2, true); sem.Add(s0); artSem.Add(s0.P.ArtKey); }
@@ -546,6 +569,8 @@ namespace Rocola
                     if (e.Pieza == null) { Console.WriteLine("      " + (i + 1) + ". (nada)"); continue; }
                     InfPieza x = e.Pieza;
                     total++;
+                    int cr; if (repetido.TryGetValue(x.ArtKey, out cr) && cr >= 60) muyRepetidos++;
+                    if (x.Pais != null) { if (paisAntes != null && RocolaOsInfHispanos.Contains(paisAntes) != RocolaOsInfHispanos.Contains(x.Pais)) cambiosIdioma++; paisAntes = x.Pais; }
                     if (!claves.Add(x.Clave)) repetidas++;
                     InfArtista a; ix.Artistas.TryGetValue(x.ArtKey, out a);
                     bool nav = RocolaOsInfEsNavidena(x), reg = RocolaOsInfEsRegional(x, a);
@@ -568,6 +593,7 @@ namespace Rocola
                 Console.WriteLine("        (de 15: " + deTablaTramo + " del mismo artista o parecidos de la tabla)");
             }
             Console.WriteLine("      el banco: " + total + " canciones; del mismo artista o parecidos de verdad " + deTabla + "; navidenas " + navidad + "; regional fuera de su sesion " + regionalFuera + "; de corridos o banda de ahora " + modernosB);
+            Console.WriteLine("      el banco: de artistas que son parecidos de 60 o mas " + muyRepetidos + "; cambios de idioma de una a la siguiente " + cambiosIdioma);
             InfSi("el banco: siempre hay que poner y nada repetido (" + total + " de " + tramos.Length * 15 + ", repetidas " + repetidas + ")", total == tramos.Length * 15 && repetidas == 0);
             InfSi("el banco: nunca corridos ni banda de ahora (" + modernosB + "), y nada regional donde nadie lo puso (" + regionalFuera + ")", modernosB == 0 && regionalFuera == 0);
             InfSi("el banco: navidenas de vez en cuando, no muchas (" + navidad + " de " + total + ")", navidad >= 1 && navidad <= total / 6);
