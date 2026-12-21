@@ -1463,7 +1463,7 @@ namespace Rocola
             lblTime.SetBounds(txtX + progW + 12, filaY - (24 - progH) / 2, timeW, 24);
             mejRowW = txtW; PositionMejorada();   // acomoda el letrero MEJORADA tras el artista
 
-            int albumY = lettersY + lettersH + 10;
+            int albumY = lettersY + lettersH + 10 + RocolaOsT59Aire();   // ROCOLA OS g1909: (XP) int albumY = lettersY + lettersH + 10; — (la 59, textos_59, cliente-diseno-14) la pared un poco mas abajo: la tarjeta elegida no pisa las letras
             // EL AVISO DE ESTADO ya no ocupa sitio propio en la fila de arriba: durante el uso normal esta
             // VACIO (solo habla al escanear o si algo falla), y le estabamos guardando 200 px al lado de las
             // instrucciones para nada. Ahora se pone encima del borde de la rejilla, que esta justo vacia en
@@ -1544,7 +1544,7 @@ namespace Rocola
             if (roots.Count > 0) StartScan(roots);
             else
             {
-                lblStatus.Text = "No encontre musica. Conecta el disco donde este y eligelo en la ventana que se abre.";
+                lblStatus.Text = RocolaOsT59.Texto("No encontre musica. Conecta el disco donde este y eligelo en la ventana que se abre.");   // ROCOLA OS g1920: (XP) lblStatus.Text = "No encontre musica. Conecta el disco donde este y eligelo en la ventana que se abre."; — (la 59, textos_59) con acentos
                 VigilaRaicesAusentes();
                 PideElegirMusica();
             }
@@ -1607,7 +1607,7 @@ namespace Rocola
             tracks.Clear(); albums.Clear(); byLetter.Clear(); letterAvailable.Clear(); searchIndex.Clear();
             BackToAlbums();
             scanRoots = roots;
-            lblStatus.Text = "Buscando musica en: " + roots[0] + (roots.Count > 1 ? (" (+" + (roots.Count - 1) + " carpetas mas)") : "") + " ...";
+            lblStatus.Text = RocolaOsT59.Texto("Buscando musica en: " + roots[0] + (roots.Count > 1 ? (" (+" + (roots.Count - 1) + " carpetas mas)") : "") + " ...");   // ROCOLA OS g1921: (XP) lblStatus.Text = "Buscando musica en: " + roots[0] + (roots.Count > 1 ? (" (+" + (roots.Count - 1) + " carpetas mas)") : "") + " ..."; — (la 59, textos_59) con acentos
 
             scanner = new BackgroundWorker();
             scanner.WorkerReportsProgress = true;
@@ -2209,7 +2209,7 @@ namespace Rocola
         private void ShowToast(string text) { ShowToast(text, Color.FromArgb(40, 165, 90)); }
         private void ShowToast(string text, Color back)
         {
-            toastKind = ToastKind.Other;   // por defecto NO acumulable; moneda/cancion lo re-marcan tras llamar
+            toastKind = ToastKind.Other; text = RocolaOsT59.Texto(text);   // por defecto NO acumulable; moneda/cancion lo re-marcan tras llamar   // ROCOLA OS g1900: (XP) toastKind = ToastKind.Other;   // por defecto NO acumulable; moneda/cancion lo re-marcan tras llamar — (la 59, textos_59) los avisos con acentos y «Echa una moneda» (RocolaOs/RocolaOs.Textos59.cs)
             int tw = ToastW, th = ToastH;
 #if ROCOLA_GPU
             // Con el panel GPU el aviso es un cuadro mas de la GPU, no una etiqueta de Windows encima: entra

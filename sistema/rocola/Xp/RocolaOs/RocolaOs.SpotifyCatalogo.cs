@@ -497,7 +497,7 @@ namespace Rocola
             RocolaOsPgRefresco();   // (pared-generos) las portadas de la pagina que se mira
             if (rocolaOsPgMideEnRefresco) { rocolaOsPgMideEnRefresco = false; RocolaOsPgMide.Acaba(rocolaOsPgMideRefresco); RocolaOsPgMideMostro(); }   // (solo con ROCOLA_PARED_MIDE_CPU=1)
             if (letra == RocolaOsSpotifyParedMarca && rocolaOsSpPared != null && RocolaOsSpotifyCatalogoVa) return RocolaOsSpotifyParedMira();
-            return letra == RocolaOsSpotifyMarca && RocolaOsSpotifyCatalogoVa ? "SPOTIFY" : deXp;
+            return letra == RocolaOsSpotifyMarca && RocolaOsSpotifyCatalogoVa ? "SPOTIFY" : RocolaOsT59.Texto(deXp);   // (la 59, textos_59: LO MAS SONADO con acento)
         }
 
         // g48 (Form1.Vistas.cs, Track.ToString): EL NOMBRE DE UNA CANCION DE SPOTIFY EN LA LISTA DEL DISCO («NN Titulo», como el archivo de

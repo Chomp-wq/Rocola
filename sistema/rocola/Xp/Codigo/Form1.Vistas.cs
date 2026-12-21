@@ -104,12 +104,12 @@ namespace Rocola
                     // viaje es corto (un tercio del ancho) porque lo que tiene que leerse es el numero, no
                     // el movimiento. Las flechas de los lados NO viajan: son botones y deben quedarse quietas.
                     float falta = FaltaAhora();
-                    string c = "Pagina " + (pagina + 1) + " de " + Pages;
+                    string c = RocolaOsT59.Pagina + (pagina + 1) + " de " + Pages;   // ROCOLA OS g1911: (XP) string c = "Pagina " + (pagina + 1) + " de " + Pages; — (la 59, textos_59) «Página»
                     SizeF cs = TextoGdiPlus.Mide(c, f, ajuste, new SizeF(0, 0), null);   // EN LINUX: g.MeasureString(c, f): sin caja y sin formato, con el modo de letra de arriba (Nativo/TextoGdiPlus.cs)
                     float viaje = w / 3f;
                     if (falta > 0.001f)
                     {
-                        string cAnt = "Pagina " + (pagAnt + 1) + " de " + Pages;
+                        string cAnt = RocolaOsT59.Pagina + (pagAnt + 1) + " de " + Pages;   // ROCOLA OS g1912: (XP) string cAnt = "Pagina " + (pagAnt + 1) + " de " + Pages; — (la 59, textos_59) «Página»
                         SizeF as_ = TextoGdiPlus.Mide(cAnt, f, ajuste, new SizeF(0, 0), null);   // EN LINUX: g.MeasureString(cAnt, f)
                         int aAnt = (int)(255f * falta); if (aAnt > 255) aAnt = 255; else if (aAnt < 0) aAnt = 0;
                         using (SKPaint b = new SKPaint { Color = Color.FromArgb(aAnt, txt).Sk() }) TextoGdiPlus.Escribe(g, cAnt, f, ajuste, b,   // EN LINUX: g.DrawString(cAnt, f, CB(color), x, y): desde ese punto (una caja sin ancho ni alto) y sin formato; el pincel de CB, en un SKPaint (Nativo/TextoGdiPlus.cs)
@@ -129,7 +129,7 @@ namespace Rocola
                     // Derecha: pagina siguiente [>] (solo si existe)
                     if (Page < Pages - 1)
                     {
-                        string r = "pagina " + (Page + 2);
+                        string r = RocolaOsT59.PaginaChica + (Page + 2);   // ROCOLA OS g1913: (XP) string r = "pagina " + (Page + 2); — (la 59, textos_59) «página»
                         SizeF rs = TextoGdiPlus.Mide(r, f, ajuste, new SizeF(0, 0), null);   // EN LINUX: g.MeasureString(r, f)
                         float xr = w - 4 - 11 - 5 - rs.Width;
                         xr = CtrlTxt(g, suave, ajuste, copia, medio, f, r, xr, cy, dim) + 5;   // EN LINUX: CtrlTxt, directo
@@ -1065,7 +1065,7 @@ namespace Rocola
                 // entero no se dibujaba nada, y el cliente se quedaba sin saber cuantas paginas hay -que es
                 // justo el dato que necesita para decidir si sigue pasando-. Ahora, si no cabe la frase larga,
                 // se prueba una mas corta, y luego la mas corta de todas.
-                string[] formas = new string[] { "pagina " + (pag0 + 1) + " de " + Total,
+                string[] formas = new string[] { RocolaOsT59.PaginaChica + (pag0 + 1) + " de " + Total,   // ROCOLA OS g1914: (XP) string[] formas = new string[] { "pagina " + (pag0 + 1) + " de " + Total, — (la 59, textos_59) «página»
                                                  (pag0 + 1) + " de " + Total,
                                                  (pag0 + 1) + "/" + Total };
                 float[] anchoForma = new float[formas.Length];
@@ -1344,7 +1344,7 @@ namespace Rocola
 #endif
                 using (SKPath p = RoundRectF(new RectangleF(0.5f, 0.5f, w - 1, h - 1), h / 2f))   // EN LINUX: GraphicsPath: un SKPath (RoundRectF, abajo)
                 {
-                    using (SKPaint b = new SKPaint { Color = Color.FromArgb(52, Acento).Sk() }) Pixel.Rellena(g, p, b, suave, medio, copia);   // EN LINUX: SolidBrush: el pincel de un color en un SKPaint; g.FillPath (Nativo/Pixel.cs) con el estado del lienzo
+                    using (SKPaint b = new SKPaint { Color = Color.FromArgb(RocolaOsT59EsMoneda(Etiqueta) ? 120 : 52, Acento).Sk() }) Pixel.Rellena(g, p, b, suave, medio, copia);   // EN LINUX: SolidBrush: el pincel de un color en un SKPaint; g.FillPath (Nativo/Pixel.cs) con el estado del lienzo   // ROCOLA OS g1924: (XP) using (SKPaint b = new SKPaint { Color = Color.FromArgb(52, Acento).Sk() }) Pixel.Rellena(g, p, b, suave, medio, copia);   // EN LINUX: SolidBrush: el pincel de un color en un SKPaint; g.FillPath (Nativo/Pixel.cs) con el estado del lienzo — (la 59, textos_59) la pastilla «1 moneda = N créditos», dorada como en la maqueta
                     using (SKPaint pe = new SKPaint { Color = Color.FromArgb(95, Acento).Sk(), StrokeWidth = 1f }) Pixel.Traza(g, p, pe, suave, medio, copia);   // EN LINUX: Pen(color, ancho): la pluma en un SKPaint (Nativo/Pixel.cs le pone el minimo de un pixel y las esquinas de GDI+); g.DrawPath (Nativo/Pixel.cs) con el estado del lienzo
                     // EL DESTELLO: el borde se enciende y se apaga cuando la moneda aterriza. Es lo que se
                     // ve desde lejos, cuando el numero ya es demasiado chico para leerse.
@@ -1369,7 +1369,7 @@ namespace Rocola
                 float wPort = ConPortadas ? AnchoPortaditas(h) : 0f;
                 float x = (w - (we + wv + hueco + wPort)) / 2f;
                 if (x < h * 0.25f) x = h * 0.25f;
-                brocha.Color = Color.FromArgb(215, 205, 214, 238).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia
+                brocha.Color = (RocolaOsT59EsMoneda(et) ? Color.FromArgb(255, 227, 154) : Color.FromArgb(215, 205, 214, 238)).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia   // ROCOLA OS g1925: (XP) brocha.Color = Color.FromArgb(215, 205, 214, 238).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia — (la 59, textos_59) con sus letras doradas
                 TextoGdiPlus.Escribe(g, et, fEtq, ajuste, brocha, new RectangleF(x, 0, we + 6, h), sfCen, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) con el modo de letra, la copia y el medio pixel del lienzo
                 float xv = x + we + hueco;
                 // EL NUMERO RUEDA COMO UN ODOMETRO: el de antes sube y se va, el nuevo entra por abajo. Se

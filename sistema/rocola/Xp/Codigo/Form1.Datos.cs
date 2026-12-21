@@ -1989,7 +1989,7 @@ namespace Rocola
                     stateRestored = false;
                     stateMissingRoots = faltan;
                     stateRootRetryTick = Environment.TickCount;
-                    lblStatus.Text = "Esperando el disco de musica para restaurar creditos y cola...";
+                    lblStatus.Text = RocolaOsT59.Texto("Esperando el disco de musica para restaurar creditos y cola...");   // ROCOLA OS g1922: (XP) lblStatus.Text = "Esperando el disco de musica para restaurar creditos y cola..."; — (la 59, textos_59) con acentos
                     return;
                 }
                 if (cr <= 0 && playing == null && q.Count == 0) return;   // estado vacio: arranque limpio
@@ -2468,7 +2468,7 @@ namespace Rocola
             //
             // Solo si CAMBIO: de "Creditos 1" a "Creditos 2" mide lo mismo, y rehacer el acomodo de la
             // pantalla en cada moneda seria trabajo tirado veinte veces en una noche movida.
-            if (pastCred.Height >= 8)
+            RocolaOsT59Pastilla(); if (pastCred.Height >= 8)   // ROCOLA OS g1904: (XP) if (pastCred.Height >= 8) — (la 59, textos_59) las pastillas «1 moneda = N créditos» y «Créditos»
             {
                 int quiere = PastillaView.Ancho(pastCred.Etiqueta, pastCred.Valor, pastCred.Height, this.Font.Familia, pastCred.ConPortadas);   // EN LINUX: la FontFamily de la letra de la ventana (la Font del formulario: una Letra, Nativo/Form1.Ventana.cs; FontFamily.Name -> Familia) por su nombre: PastillaView.Ancho ya traducida (Form1.Vistas.cs) la pide asi
                 if (quiere != pastCredAncho) { pastCredAncho = quiere; LayoutControls(); }

@@ -382,10 +382,10 @@ namespace Rocola
                     }
                 }
                 RocolaOsCargandoReposo(g, ajuste, w, h, extra, artist, big, normal, tx, tw); progressStart = DrawIdleClock(g, ajuste, w, h, time);   // EN LINUX: con el lienzo y su modo de letra   // ROCOLA OS g856: (XP) progressStart = DrawIdleClock(g, ajuste, w, h, time);   // EN LINUX: con el lienzo y su modo de letra — «Cargando de Spotify…» en el panel AHORA SUENA del reposo, a la derecha del artista (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); sin el, nada se dibuja
-                string heading = "A CONTINUACION  /  " + count + (count == 1 ? " CANCION" : " CANCIONES");
+                string heading = RocolaOsT59.Encabezado(count);   // ROCOLA OS g1915: (XP) string heading = "A CONTINUACION  /  " + count + (count == 1 ? " CANCION" : " CANCIONES"); — (la 59, textos_59) «A CONTINUACIÓN»
                 TextoGdiPlus.Escribe(g, heading, small, ajuste, color, new RectangleF(split, 12, w - split - 24, 26 * scale), line, false, false);   // EN LINUX: g.DrawString
                 if (count == 0)
-                    TextoGdiPlus.Escribe(g, "La siguiente cancion la eliges tu", normal, ajuste, muted, new RectangleF(split + 14, 62, w - split - 45, 64), null, false, false);   // EN LINUX: g.DrawString sin formato (null: el de fabrica)
+                    TextoGdiPlus.Escribe(g, RocolaOsT59.Texto("La siguiente cancion la eliges tu"), normal, ajuste, muted, new RectangleF(split + 14, 62, w - split - 45, 64), null, false, false);   // EN LINUX: g.DrawString sin formato (null: el de fabrica)   // ROCOLA OS g1916: (XP) TextoGdiPlus.Escribe(g, "La siguiente cancion la eliges tu", normal, ajuste, muted, new RectangleF(split + 14, 62, w - split - 45, 64), null, false, false);   // EN LINUX: g.DrawString sin formato (null: el de fabrica) — (la 59, textos_59) con acentos
                 Rectangle sample = IdleQueueCellCount(w, h, 0, qt.Length, dozen);
                 using (Rocola.Nativo.Letra queueTitle = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), dozen ? Math.Max(9, Math.Min(21 * scale, (sample.Height - 8) * .52f)) : normal.Tamano, true))   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel); normal.Size es su Tamano
                 using (Rocola.Nativo.Letra queueArtist = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), dozen ? Math.Max(8, Math.Min(16 * scale, (sample.Height - 8) * .40f)) : small.Tamano, true))   // EN LINUX: igual; small.Size es su Tamano

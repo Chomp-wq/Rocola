@@ -2922,7 +2922,7 @@ namespace Rocola
 
         private void ShowSearchToast(string msg, bool ok)
         {
-            toastKind = ToastKind.Other;   // por defecto NO acumulable; cancion lo re-marca tras llamar
+            toastKind = ToastKind.Other; msg = RocolaOsT59.Texto(msg);   // por defecto NO acumulable; cancion lo re-marca tras llamar   // ROCOLA OS g1901: (XP) toastKind = ToastKind.Other;   // por defecto NO acumulable; cancion lo re-marca tras llamar — (la 59, textos_59) lo mismo en el aviso del buscador
             if (AvisoEnBuscador(msg, ok)) { toastTimer.Stop(); toastTimer.Start(); return; }   // aviso claro, encima de todo (SuenaVivoGpu.cs)
             searchOverlay.ToastMsg = msg;
             searchOverlay.ToastBack = ok ? Color.FromArgb(238, 40, 165, 90) : Color.FromArgb(238, 205, 130, 35);

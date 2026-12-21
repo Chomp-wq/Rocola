@@ -33,7 +33,7 @@ namespace Rocola
         {
 #if ROCOLA_GPU
             if (InvitaAPoner(it)) return true;
-            if (AvisoClaro()) PreparaAvisoPropio(TipoAviso.Cuidado, "Te falta un crédito", "Inserta una moneda");
+            if (AvisoClaro()) PreparaAvisoPropio(TipoAviso.Cuidado, "Te falta un crédito", RocolaOsT59.Texto("Inserta una moneda"));   // ROCOLA OS g1902: (XP) if (AvisoClaro()) PreparaAvisoPropio(TipoAviso.Cuidado, "Te falta un crédito", "Inserta una moneda"); — (la 59, textos_59) «Echa una moneda»
 #endif
             return false;
         }
@@ -376,7 +376,7 @@ namespace Rocola
                 float xt = hueco.Right + pad, wt = Math.Max(40f, caja.Right - xt - pad);
                 izq.Corte = CorteTexto.PuntosPorPalabra; izq.Banderas = BanderasTexto.SoloEnteros;   // EN LINUX: Trimming = EllipsisWord y FormatFlags = LineLimit (solo esa)
                 string que = string.IsNullOrEmpty(cancion) ? "" : (" «" + cancion + "»");
-                string cuerpo = "Inserta una moneda para poner" + (que.Length > 0 ? que : (esVideo ? " tu video" : " tu canción")) + ".";
+                string cuerpo = (RocolaOsVista59.Textos ? "Echa" : "Inserta") + " una moneda para poner" + (que.Length > 0 ? que : (esVideo ? " tu video" : " tu canción")) + ".";   // ROCOLA OS g1910: (XP) string cuerpo = "Inserta una moneda para poner" + (que.Length > 0 ? que : (esVideo ? " tu video" : " tu canción")) + "."; — (la 59, textos_59) «Echa una moneda»
                 string pie = "Una moneda = " + creditosPorMoneda + (esVideo ? (creditosPorMoneda == 1 ? " video" : " videos") : (creditosPorMoneda == 1 ? " canción" : " canciones"));
                 float hTit = fTit.AltoEntero, hTxt = fTxt.AltoEntero * 2 + 2, hPie = fPie.AltoEntero;   // EN LINUX: Font.Height
                 float bloque = hTit + 6 + hTxt + 8 + hPie;
