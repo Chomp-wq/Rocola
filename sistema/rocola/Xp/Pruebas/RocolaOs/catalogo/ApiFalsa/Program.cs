@@ -46,6 +46,8 @@
 //   (15-12-2026, encargo DORADO) GET /control/mezcla         «Mixto Doble», solo en Spotify: 12 canciones suyas y 3 de otro artista que dicen su nombre en el titulo, REVUELTAS en la
 //                                            1.a pagina (7 suyas y 3 ajenas de las 10 primeras): el disco dorado de 10 necesita una 2.a pagina para llegar a 10
 //   (la 53, A3) GET /control/corta?n=N    «Reyes Breves» (solo en Spotify, 40 canciones) y la 1.a pagina de canciones de un artista trae solo N de las 10 pedidas (el «total» no cambia)
+//   (la 59, punto 6) GET /control/sendero   «Sendero»: su busqueda por artista solo trae canciones de otro (5, «total» 5); las suyas solo en sus 2 discos
+//   (la 59, punto 6) GET /control/lluvia    «Lluvia Breve»: su busqueda por artista da 5 con «total» 5 y su disco tiene 8 (los nombres, sin «c»: en la rocola es la moneda)
 //   (rapido-spotify, para MEDIR) GET /control/imglento?ms=N    cada portada de Spotify (/img/) tarda N ms mas
 //   (rapido-spotify) GET /control/llavelento?ms=N               cada POST /api/token tarda N ms mas
 //   (rapido-spotify) GET /control/conexion?ms=N                 la PRIMERA peticion de cada conexion nueva (otro puerto de origen) tarda
@@ -292,6 +294,32 @@ internal static class ApiFalsa
         discos.Add(d);
     }
 
+    // (la 59, punto 6) GET /control/sendero: «Sendero», solo en Spotify, como «Creed» en el bar el 18-12-2026: su busqueda «artist:"Sendero"» trae 5 canciones («total» 5)
+    // y NINGUNA es suya (son de «Banda Imitadora», que dice «Sendero» en el titulo). Sus canciones solo estan en sus discos («Otro Disco», 4, y «Grandes Exitos», 6):
+    // el disco dorado se completa abriendo sus discos (la recopilacion primero), como mucho 2 peticiones de mas
+    static void InventaSendero()
+    {
+        if (artistas.Exists(x => x.Id == "art68")) return;
+        Artista cr = new Artista { Id = "art68", Nombre = "Sendero" }, im = new Artista { Id = "art69", Nombre = "Banda Imitadora" };
+        artistas.Add(cr); artistas.Add(im);
+        Disco o = new Disco { Id = "dis9680", Nombre = "Otro Disco", Art = cr }, g = new Disco { Id = "dis9681", Nombre = "Grandes Exitos", Art = cr }, i = new Disco { Id = "dis9690", Nombre = "Imitaciones", Art = im };
+        for (int k = 1; k <= 4; k++) o.Canciones.Add(new Cancion { Id = "can9680" + k.ToString(CultureInfo.InvariantCulture), Nombre = "Canto Firme " + k.ToString(CultureInfo.InvariantCulture), Art = cr, Dis = o, Numero = k, Ms = 150000 });
+        for (int k = 1; k <= 6; k++) g.Canciones.Add(new Cancion { Id = "can9681" + k.ToString(CultureInfo.InvariantCulture), Nombre = "Himno Firme " + k.ToString(CultureInfo.InvariantCulture), Art = cr, Dis = g, Numero = k, Ms = 150000 });
+        for (int k = 1; k <= 5; k++) { Cancion x = new Cancion { Id = "can9690" + k.ToString(CultureInfo.InvariantCulture), Nombre = "Sendero Eterno " + k.ToString(CultureInfo.InvariantCulture), Art = im, Dis = i, Numero = k, Ms = 150000 }; i.Canciones.Add(x); canciones.Add(x); }
+        discos.Add(o); discos.Add(g); discos.Add(i);
+    }
+    // (la 59, punto 6) GET /control/lluvia: «Lluvia Breve», solo en Spotify: su busqueda por artista da sus 5 primeras con «total» 5 (como el modo de desarrollo en el bar) y su
+    // disco «Lluvia y Mas» tiene 8. El dorado prueba UNA vez la pagina desde la 5.a (vacia: el 5 es de verdad) y completa con su disco: 2 peticiones de mas
+    static void InventaLluvia()
+    {
+        if (artistas.Exists(x => x.Id == "art70")) return;
+        Artista cs = new Artista { Id = "art70", Nombre = "Lluvia Breve" };
+        artistas.Add(cs);
+        Disco d = new Disco { Id = "dis9700", Nombre = "Lluvia y Mas", Art = cs };
+        for (int k = 1; k <= 8; k++) { Cancion x = new Cancion { Id = "can9700" + k.ToString(CultureInfo.InvariantCulture), Nombre = "Gota Fina " + k.ToString(CultureInfo.InvariantCulture), Art = cs, Dis = d, Numero = k, Ms = 150000 }; d.Canciones.Add(x); if (k <= 5) canciones.Add(x); }
+        discos.Add(d);
+    }
+
     // ---------- atender ----------
     static void Atiende(HttpListenerContext c)
     {
@@ -323,6 +351,8 @@ internal static class ApiFalsa
                 else if (ruta == "/control/ajenas") InventaAjenas();
                 else if (ruta == "/control/sinartistas") sinArtistas = true;
                 else if (ruta == "/control/mezcla") InventaMezcla();
+                else if (ruta == "/control/sendero") InventaSendero();   // (la 59, punto 6)
+                else if (ruta == "/control/lluvia") InventaLluvia();     // (la 59, punto 6)
                 else if (ruta == "/control/nuevas") { InventaNuevas(q["artista"] ?? "Disco Uno", int.Parse(q["ms"] ?? "3239", CultureInfo.InvariantCulture)); EscribeExplicitas(); }
                 else if (ruta == "/control/miente") miente = int.Parse(q["total"] ?? "1000", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/imgfalla") nImg = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
