@@ -115,6 +115,10 @@ namespace Rocola
         internal int AnclaPendienteMs = -1;
         internal long Ancla = -1;
         internal int AnclaPosMs;
+        // (la 59, punto 7) cuando se mando el seek (TickCount64; 0 = ninguno por contestar) y cuantas veces se corrigio el ancla despues de que la fuente la
+        // tomo (Soloist no dejo adelantar: la cancion va desde su principio y la fuente rehace su cuenta)
+        internal long SeekMandadoMs;
+        internal int AnclaCorregida;
         internal int CasaPosMs;                    // (revision 51, S2b) donde iba la de la casa al tomarla (la barra de lo que suena)
         internal int PosicionMs;
         internal bool Continuada, ContinuaMandada;
@@ -1086,12 +1090,14 @@ namespace Rocola
                     // (30-11-2026, revision) el texto de Soloist va limpio y recortado (nunca llaves) al estado de /run y a la bitacora
                     UltimoError = "Soloist: " + LimpiaTexto(e.Mensaje, 160);
                     Apunta("Soloist contesto un error: " + LimpiaTexto(e.Mensaje, 160));
+                    if ((e.Mensaje ?? "").IndexOf("seek", StringComparison.OrdinalIgnoreCase) >= 0) SeekRechazado(LimpiaTexto(e.Mensaje, 80), ahora);   // (la 59, punto 7)
                     return;
                 case "command_result":
                     // (24-11-2026, revision de mejoras) la respuesta a get_auth_state cuenta como que Soloist oye; un resultado con error se
                     // apunta UNA vez por orden y sesion
                     if (e.Comando == "get_auth_state") { authRespondidoGen = wsGen; VidaRespondio(); if (vidaPreguntada && !e.ConError) VidaProbada(); }
                     if (e.Comando == "play") ResultadoDePlay(e, ahora);
+                    if (e.Comando == "seek" && e.ConError) SeekRechazado(LimpiaTexto(e.Mensaje ?? "error", 80), ahora);   // (la 59, punto 7)
                     if (e.ConError) ApuntaUnaVez("cr:" + LimpiaTexto(e.Comando ?? "", 32), "Soloist contesto con error a «" + LimpiaTexto(e.Comando ?? "?", 32) + "»: " + (e.Mensaje ?? ""));
                     return;
                 default:
@@ -1313,10 +1319,28 @@ namespace Rocola
             int pos = Volatile.Read(ref p.PosicionMs);
             if (!MandaPlay(p.Uri)) return;
             Manda(OrdenSeek(pos));
-            p.AnclaPendienteMs = pos;
+            p.AnclaPendienteMs = pos; p.SeekMandadoMs = Math.Max(1, ahora);
             p.ContinuaMandada = true;
             Volatile.Write(ref p.MandadaMs, ahora);
             Apunta("sigue " + p.Uri + ": activate, play y seek a " + Seg(pos) + " s");
+        }
+        // (la 59, punto 7) SOLOIST NO DEJO ADELANTAR: en el bar (18-12-2026 16:10) tras «sigue ... seek a 122.0 s» llego «seek failed: seek_to_restricted».
+        // La cancion sigue desde su principio (el play ya se hizo), pero la rocola la anclaba en el s 122: podia acabarla por duracion antes de tiempo
+        // (le «faltaban» 122 s menos) o no devolver lo que tocaba. Si en los SeekRespuestaMs siguientes Soloist dice que el seek fallo, el ancla de esa
+        // pedida vuelve al s 0: antes de sonar, se ancla ahi; ya sonando, la fuente rehace su cuenta sin mover lo que lee (AnclaCorregida)
+        internal const int SeekRespuestaMs = 5000;
+        internal static void SeekRechazado(string que, long ahora)   // (internal: --prueba-spotify-nucleo)
+        {
+            foreach (RocolaOsSpotifyPeticion p in vivas)
+            {
+                long m = p.SeekMandadoMs;
+                if (m == 0 || ahora - m > SeekRespuestaMs || Volatile.Read(ref p.Fase) == RocolaOsSpotifyPeticion.Acabada) continue;
+                p.SeekMandadoMs = 0;
+                int era = p.AnclaPendienteMs >= 0 ? p.AnclaPendienteMs : Volatile.Read(ref p.AnclaPosMs);
+                if (p.AnclaPendienteMs >= 0) p.AnclaPendienteMs = 0;
+                else { Volatile.Write(ref p.AnclaPosMs, 0); Interlocked.Increment(ref p.AnclaCorregida); }
+                Apunta("Soloist no dejo adelantar " + p.Uri + " al s " + Seg(era) + " (" + que + "): suena desde su principio y la rocola cuenta desde ahi");
+            }
         }
         // (22-11-2026) el seek de Soloist: «position_ms» como en su playback_state (sin confirmar con el Soloist de verdad)
         private static string OrdenSeek(int ms) { return "{\"type\":\"command\",\"command\":\"seek\",\"position_ms\":" + Math.Max(0, ms).ToString(CultureInfo.InvariantCulture) + "}"; }
@@ -1458,7 +1482,7 @@ namespace Rocola
                     pausaNuestra = false;
                     if (MandaPlay(p.Uri))
                     {
-                        if (p.SeekMs > 0) { Manda(OrdenSeek(p.SeekMs)); p.AnclaPendienteMs = p.SeekMs; }   // (22-11-2026: la retomada, desde donde iba)
+                        if (p.SeekMs > 0) { Manda(OrdenSeek(p.SeekMs)); p.AnclaPendienteMs = p.SeekMs; p.SeekMandadoMs = Math.Max(1, ahora); }   // (22-11-2026: la retomada, desde donde iba)
                         Apunta("play " + p.Uri + " (" + p.Titulo + ")" + (p.SeekMs > 0 ? ": retomada, seek a " + Seg(p.SeekMs) + " s" : "") + HuecoDesdeLaAnterior(ahora, true));
                         Evalua(ahora);
                     }

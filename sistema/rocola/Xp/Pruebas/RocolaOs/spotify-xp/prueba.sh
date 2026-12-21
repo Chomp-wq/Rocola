@@ -30,7 +30,7 @@ set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
 # (29-11-2026) nivela y speq retiradas de las partes por defecto: spotify_nivela (rampa en vivo 30 s) fue sustituido por D4 (ganancia fija en la cadena nueva, probado en cadena-nueva/prueba.sh), y RocolaOs.SpotifyEq.cs (spotify_eq/spotify_brillo) se borro con la cadena vieja el 28-11-2026 (ver CADENA_NUEVA.md).
-partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada finvaciado volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario}"
+partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada seekrechaza finvaciado volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario}"
 PULSO=${PULSO:-/root/rocola-trabajo/fase11/spotify-xp/pulso/libpulse.so.0}
 VIGILANTE=${VIGILANTE:-$XP/../../board/rocola/rootfs_overlay/usr/bin/rocola-soloist}
 W=${W:-/root/rocola-trabajo/fase11/spotify-xp/prueba}
@@ -943,6 +943,24 @@ if [[ " $partes " == *" cortada "* ]]; then
   si "cortada3: la pausa que no fue de la rocola se sigue desde donde iba" bash -c "grep -q 'se corto spotify:track:f660d030cc (Prueba) a los 1[0-9].[0-9] s: se paro; se intenta seguir' '$b' && grep -q 'acabo spotify:track:f660d030cc (Prueba): termino' '$b'"
   si "cortada3: se oye entera una sola vez (30 s: $t660 s)" entre "$t660" 29.2 30.8
   si "cortada3: sin DEVUELTA" nocontiene "$b" "DEVUELTA"
+fi
+
+# ---------------------------------------------------------------- seekrechaza (la 59, punto 7; el bar el 18-12-2026: «sigue ... seek a 122.0 s» y
+# «seek failed: seek_to_restricted»): como cortada1, pero Soloist NO deja adelantar (SOLOIST_FALSO_SEEK_RECHAZA=1): tras el corte suena desde su principio.
+# Antes la rocola la anclaba donde iba (~15 s) y la acababa por duracion 15 s despues: se oian ~30 s y el resto se cortaba. Ahora el ancla vuelve al
+# s 0 y suena entera otra vez: ~15 s antes del corte y 30 despues.
+if [[ " $partes " == *" seekrechaza "* ]]; then
+  echo "== seekrechaza (Soloist no deja adelantar al seguir una cortada: suena desde su principio y la rocola cuenta desde ahi)"
+  d=$(datos seekrechaza); T0=$(date +%s.%N)
+  abre seekrechaza "$d" "7:67" "9:pide spotify:track:f440d030cs|$P|30000;74:copia" 75 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_GUION="25:corta;31:sigue" SOLOIST_FALSO_SEEK_RECHAZA=1
+  o="$W/seekrechaza"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
+  grep -E 'play|suena|acaba|acabo|corto|sigue|seguir|adelantar|seek|fin por duracion|DEVUELTA' "$b" | sed 's/^/   /'; grep -E 'seek|acabo' "$o/falso.txt" | sed 's/^/   falso: /'
+  t440=$(oye "$f" 440)
+  si "seekrechaza: sale con 0" test "$(cat $o/salio)" = 0
+  si "seekrechaza: se intento seguir con un seek y Soloist no lo dejo" bash -c "grep -q 'sigue spotify:track:f440d030cs: activate, play y seek a 1[0-9].[0-9] s' '$b' && grep -q 'no deja el seek' '$o/falso.txt'"
+  si "seekrechaza: la bitacora dice que no dejo adelantar y que cuenta desde el principio" contiene "$b" "Soloist no dejo adelantar spotify:track:f440d030cs al s 1"
+  si "seekrechaza: tras el corte suena entera desde su principio (unos 15 + 30 s: $t440 s; con el ancla de antes, unos 30)" entre "$t440" 40 47
+  si "seekrechaza: acaba por su final, sin devolver (cobradas=1 devueltas=0)" bash -c "grep -q 'acabo spotify:track:f440d030cs (Prueba): termino' '$b' && ! grep -q DEVUELTA '$b' && [ '$(estado $o cobradas)$(estado $o devueltas)' = 10 ]"
 fi
 
 # ---------------------------------------------------------------- speq (22-11-2026, spotify_eq y spotify_brillo): una de Spotify con un tono

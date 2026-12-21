@@ -26,7 +26,7 @@
 //       sesion        vuelve la sesion
 //       corta         deja de mandar sonido (la red) aunque sigue «playing»
 //       pausa         se pausa sola (no la rocola), a media cancion
-//     «seek» con position_ms mueve la cancion ahi; SOLOIST_FALSO_VACIO=MS: la cancion vacia MS ms al empezar y a la mitad
+//     «seek» con position_ms mueve la cancion ahi (con SOLOIST_FALSO_SEEK_RECHAZA=1 no: «seek failed», la 59); SOLOIST_FALSO_VACIO=MS: la cancion vacia MS ms al empezar y a la mitad
 //       atasca        deja de mandar sonido y pasa a «buffering» (la red que se cae: el nucleo no lo da por cortado hasta 30 s)
 //       sigue         vuelve a mandar (y de «buffering» a «playing»)
 //       cae           se cae (sale con 1, sin borrar ws.port: como un fallo de verdad)
@@ -73,6 +73,7 @@ static unsafe class SoloistFalso
     static readonly int ColchonMs = int.TryParse(Environment.GetEnvironmentVariable("SOLOIST_FALSO_COLCHON_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int cm) && cm >= 50 && cm <= 1400 ? cm : 250;
     static readonly bool NoToca = Environment.GetEnvironmentVariable("SOLOIST_FALSO_NOTOCA") == "1";
     static readonly string Rechaza = Environment.GetEnvironmentVariable("SOLOIST_FALSO_RECHAZA") ?? "";
+    static readonly bool SeekRechaza = Environment.GetEnvironmentVariable("SOLOIST_FALSO_SEEK_RECHAZA") == "1";   // (la 59, punto 7: ver «seek»)
     // (2-12-2026, la sesion al juntar N4 y N7: lo que NO se sabe del Soloist de verdad) SOLOIST_FALSO_ERROR_Y_TOCA=URI[,URI...]: el «play» de esas uris se
     // contesta con un command_result con error y AUN ASI la toca (un «error» que no es un rechazo); SOLOIST_FALSO_SIN_GET_AUTH=1: manda auth_state al
     // conectar pero no contesta nunca a get_auth_state (lo demas, como siempre)
@@ -549,6 +550,9 @@ static unsafe class SoloistFalso
             case "set_repeat_context": MandaA(c, "{\"type\":\"command_result\",\"command\":\"set_repeat_context\"}"); lock (cerrojo) { if (en == true) repeat = "context"; else if (repeat == "context") repeat = "off"; } Manda(Opciones()); return;
             case "set_volume": MandaA(c, "{\"type\":\"command_result\",\"command\":\"set_volume\"}"); lock (cerrojo) volumen = vol; Manda("{\"type\":\"volume_changed\",\"volume\":" + vol + "}"); return;
             case "seek":
+                // (la 59, punto 7) SOLOIST_FALSO_SEEK_RECHAZA=1: no deja adelantar (como el de verdad en el bar el 18-12-2026: un «error» con
+                // «seek failed: seek_to_restricted»); la cancion sigue donde iba (tras un play, desde su principio)
+                if (SeekRechaza) { Apunta("soloist", "no deja el seek a " + posMs + " ms (SOLOIST_FALSO_SEEK_RECHAZA)"); MandaA(c, "{\"type\":\"error\",\"message\":\"seek failed: seek_to_restricted\"}"); return; }
                 // (22-11-2026) el seek con «position_ms»: la cancion sigue desde ahi (sin vaciar: el play de antes ya vacio)
                 MandaA(c, "{\"type\":\"command_result\",\"command\":\"seek\"}");
                 if (posMs >= 0) { lock (cerrojoEscritor) lock (cerrojo) posCuadros = Math.Min(durCuadros, posMs * Rate / 1000); Apunta("soloist", "seek a " + posMs + " ms"); }

@@ -62,6 +62,8 @@ namespace Rocola
             private bool recortaSilencio;
             private long recortados;
             private long sonidoAlAnclar;        // (22-11-2026) cuadrosSonido al re-anclar (un vaciado justo despues del seek no la acaba)
+            private long anclaUsada = -1;       // (la 59, punto 7) el ancla que se tomo (el cuadro del anillo) y la correccion que se vio al tomarla
+            private int anclaVista;
             private long inicioMs;
             private long cuadrosEntregados;     // lo que se le dio a XP (sonido y silencio): CurrentTime
             private long cuadrosSonido;         // lo que de verdad llego de Soloist
@@ -192,11 +194,19 @@ namespace Rocola
                     if (an >= 0 && Interlocked.CompareExchange(ref p.Ancla, -1, an) == an)
                     {
                         a.SaltaA(an);
+                        anclaVista = Volatile.Read(ref p.AnclaCorregida); anclaUsada = an;   // (la 59, punto 7: antes de leer la posicion del ancla)
                         inicioCancion = an - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
                         saltado = true; tmpN = 0; fase = 0;
                         sonidoAlAnclar = Interlocked.Read(ref cuadrosSonido);
                     }
                     else if (!saltado) { a.SaltaA(ep); inicioCancion = ep - (long)Math.Round(desdeMs / 1000.0 * FrecuenciaAnillo(a)); saltado = true; }
+                    else if (anclaUsada >= 0 && Volatile.Read(ref p.AnclaCorregida) != anclaVista)
+                    {   // (la 59, punto 7) Soloist no dejo adelantar (el seek de la retomada o de la cortada): lo que llega desde el ancla es la cancion desde su
+                        // principio. Solo se rehace la cuenta de donde va (sin mover lo que se lee: nada se repite ni se salta); la retomada ya no cuenta su «desde»
+                        anclaVista = Volatile.Read(ref p.AnclaCorregida);
+                        inicioCancion = anclaUsada - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
+                        if (Volatile.Read(ref p.AnclaPosMs) == 0) desdeMs = 0;
+                    }
                     // donde acaba: su frontera (Soloist paso a otra) o su duracion desde que empezo, lo primero
                     long hasta = frontera;
                     int durMs = Volatile.Read(ref p.DuracionMs);

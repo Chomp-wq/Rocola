@@ -144,7 +144,7 @@ namespace Rocola
             return mal == 0 ? 0 : 1;
         }
 
-        // (la 59, ERRORES-59: puntos 9, 10, 11 y 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
+        // (la 59, ERRORES-59: puntos 7, 9, 10, 11 y 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
         private static int PruebaLa59(Action<bool, string> ok)
         {
             string dir = Path.Combine(Path.GetTempPath(), "rocola-prueba-nucleo-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
@@ -206,6 +206,21 @@ namespace Rocola
                 ok(Math.Abs(d1 - 200.5) < 1e-6, "10: 200 s de cancion, 0,5 s de espera y 1,2 s recortados: dura 200,5 s (" + d1.ToString("0.000", CultureInfo.InvariantCulture) + "; antes 199,3)");
                 double d2 = Form1.RocolaOsSpotifyDuraSegPrueba(200000, 0, 0, 44100);
                 ok(Math.Abs(d2 - 200.0) < 1e-6, "10: sin espera ni recorte, la duracion tal cual");
+
+                // PUNTO 7: Soloist no dejo adelantar: el ancla vuelve al s 0 (antes de sonar y ya sonando), solo en los 5 s siguientes al seek
+                long ahora = Environment.TickCount64;
+                RocolaOsSpotifyPeticion g1 = new RocolaOsSpotifyPeticion("spotify:track:f440d030g1", "Prueba", 200000) { SeekMandadoMs = ahora - 300, AnclaPendienteMs = 122000 };
+                Volatile.Write(ref g1.Fase, RocolaOsSpotifyPeticion.Mandada);
+                RocolaOsSpotifyPeticion g2 = new RocolaOsSpotifyPeticion("spotify:track:f440d030g2", "Prueba", 200000) { SeekMandadoMs = ahora - 300 };
+                Volatile.Write(ref g2.Fase, RocolaOsSpotifyPeticion.Suena); Volatile.Write(ref g2.AnclaPosMs, 122000);
+                RocolaOsSpotifyPeticion g3 = new RocolaOsSpotifyPeticion("spotify:track:f440d030g3", "Prueba", 200000) { SeekMandadoMs = ahora - 6000, AnclaPendienteMs = 90000 };
+                Volatile.Write(ref g3.Fase, RocolaOsSpotifyPeticion.Mandada);
+                vivas.Add(g1); vivas.Add(g2); vivas.Add(g3);
+                try { SeekRechazado("seek failed: seek_to_restricted", ahora); }
+                finally { vivas.Remove(g1); vivas.Remove(g2); vivas.Remove(g3); }
+                ok(g1.AnclaPendienteMs == 0 && g1.SeekMandadoMs == 0, "7: aun sin sonar, el ancla pendiente pasa del s 122 al s 0");
+                ok(Volatile.Read(ref g2.AnclaPosMs) == 0 && Volatile.Read(ref g2.AnclaCorregida) == 1, "7: ya sonando, el ancla de la fuente pasa al s 0 y se le avisa (una correccion)");
+                ok(g3.AnclaPendienteMs == 90000 && Volatile.Read(ref g3.AnclaCorregida) == 0, "7: un seek de hace mas de 5 s no se toca");
             }
             finally
             {
