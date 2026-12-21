@@ -555,6 +555,8 @@ namespace Rocola
         internal static void Moneda(int monedas) { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.Monedas += Math.Max(1, monedas); sucio = true; } }
         internal static void DesdeTelefono() { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.DesdeTel++; sucio = true; } }   // (la 55, TF) una puesta desde el telefono (credito creado y gastado al instante): no es una moneda
         internal static void Devuelta() { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, true); if (n == null) return; n.Devueltas++; sucio = true; } }
+        // (la 59, ERRORES-59 punto 27) «Deshacer» un quitar desde el telefono toma otra vez el credito devuelto: esa devuelta ya no cuenta (nunca baja de 0)
+        internal static void DevueltaDeshecha() { Carga(); lock (cj) { Noche n = Hoy(DateTime.Now, false); if (n == null || n.Devueltas <= 0) return; n.Devueltas--; sucio = true; } }
         internal static void Cortes(int k)
         {
             Carga();

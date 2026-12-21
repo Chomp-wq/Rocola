@@ -484,6 +484,7 @@ namespace Rocola
                 if (credits <= 0) { tfDeshacer = null; codigo = 409; mal = "El crédito que se devolvió ya se usó: no se puede deshacer."; return null; }
                 credits--;   // el credito que volvio a la rocola se toma otra vez: la cancion sigue pagada una sola vez
                 UpdateCredits();
+                RocolaOsDiarioNoche.DevueltaDeshecha();   // (la 59, ERRORES-59 punto 27) y el diario de la noche ya no la cuenta como devuelta
             }
             int idx = Math.Max(0, Math.Min(queue.Count, d.Indice));
             queue.Insert(idx, d.It);

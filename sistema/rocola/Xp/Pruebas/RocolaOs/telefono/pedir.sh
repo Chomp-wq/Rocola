@@ -204,7 +204,10 @@ if [[ " $escenas " == *" cliente "* ]]; then
       pm "quitar?k=$kC" > "$W/cliente/q2.json"; sleep 6; pm deshacer > /dev/null
       si "cliente: pasados los 5 s el credito devuelto se queda devuelto (+1 mas: $((c1 + 1)))" test "$(estado | J1 'd["pedir"]["creditos"]')" = "$((c1 + 1))"
       sleep 1; estado > "$W/cliente/e2.json"; sleep 1
-      si "cliente: en el diario las devueltas suben (quitar y saltar) y no hay puestas desde el telefono" PY "$W/cliente/e2.json" 'd["ideas"]["diario"]["noches"][0]["devueltas"]>=2 and "desdeTelefono" not in d["ideas"]["diario"]["noches"][0]'
+      # (la 59, ERRORES-59 punto 27) quitar (+1), deshacer (-1: el credito se tomo otra vez), saltar (+1 si fue antes de su mitad) y quitar sin deshacer a tiempo
+      # (+1): 2; antes contaba 3. (Con la maquina muy cargada saltar puede llegar ya pasada la mitad y no devolver: entonces 1, y antes 2.)
+      sd=$(( $(J1 'd["pedir"]["creditos"]' < "$W/cliente/s.json") - c0 )); dv=$((1 + sd))
+      si "cliente: en el diario las devueltas son $dv (la que se deshizo ya no cuenta; saltar devolvio $sd) y no hay puestas desde el telefono" PY "$W/cliente/e2.json" 'd["ideas"]["diario"]["noches"][0]["devueltas"]=='"$dv"' and "desdeTelefono" not in d["ideas"]["diario"]["noches"][0]'
       bita "$d" > "$W/cliente/bitacora.txt"
       si "cliente: la bitacora dice que el credito volvio a la rocola" grep -q 'el credito volvio a la rocola' "$W/cliente/bitacora.txt"
     fi

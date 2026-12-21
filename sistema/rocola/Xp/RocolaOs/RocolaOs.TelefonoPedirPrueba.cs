@@ -1,8 +1,9 @@
 // LA ORDEN DE PRUEBA DE PEDIR DESDE EL TELEFONO (la 55, encargo TF; RocolaOs.TelefonoPedir.cs):
 //   ROCOLA_OS=1 ROCOLA_DATOS=CARPETA ROCOLA_RUN=CARPETA2 ROCOLA_PANTALLA=fuera:64x64 rocola-xp --prueba-telefono-pedir
 // Cuentas sin pantalla ni red: la clave esta declarada y APAGADA de fabrica; el tope de 6 por minuto por telefono (y que una puesta que no entro no lo gasta); el diario de la noche:
-// las puestas desde el telefono se guardan aparte, sin tocar el archivo si no hubo ninguna (el mismo texto de antes) y se leen de vuelta; y lo de la 59 de la fila y los creditos
-// (RocolaOs.ZzTelefono59Prueba.cs: la marca del telefono y la del infinito por lugar de la fila y en el estado vivo; ERRORES-59 puntos 24 y 25, e infinito-4).
+// las puestas desde el telefono se guardan aparte, sin tocar el archivo si no hubo ninguna (el mismo texto de antes) y se leen de vuelta, y «Deshacer» un quitar ya no cuenta la devuelta
+// (la 59, punto 27); y lo de la 59 de la fila y los creditos (RocolaOs.ZzTelefono59Prueba.cs: la marca del telefono y la del infinito por lugar de la fila y en el estado vivo;
+// ERRORES-59 puntos 24 y 25, e infinito-4).
 using System;
 using System.Globalization;
 using System.IO;
@@ -63,6 +64,12 @@ namespace Rocola
                 Si("el diario con dos puestas: un campo mas al final con un 2 (los 13 de antes siguen igual)", c.Length == 14 && c[13] == "2" && string.Join("|", c, 0, 13) == antes.TrimEnd().Split('\n')[1]);
                 RocolaOsDiarioNoche.Noche n = RocolaOsDiarioNoche.Noches()[0];
                 Si("el diario: la noche de hoy cuenta 2 desde el telefono y 0 monedas", n.DesdeTel == 2 && n.Monedas == 0);
+                // (la 59, ERRORES-59 punto 27) «Deshacer» un quitar con devolucion: el credito se toma otra vez y la devuelta ya no cuenta (nunca baja de 0)
+                int d0 = n.Devueltas;
+                RocolaOsDiarioNoche.Devuelta(); RocolaOsDiarioNoche.Devuelta(); RocolaOsDiarioNoche.DevueltaDeshecha();
+                Si("27: dos devueltas y un deshacer: cuenta una (" + (RocolaOsDiarioNoche.Noches()[0].Devueltas - d0) + ")", RocolaOsDiarioNoche.Noches()[0].Devueltas == d0 + 1);
+                for (int k = 0; k < d0 + 3; k++) RocolaOsDiarioNoche.DevueltaDeshecha();
+                Si("27: deshacer de mas no la deja en negativo", RocolaOsDiarioNoche.Noches()[0].Devueltas == 0);
             }
             finally { RocolaOsDiarioNoche.CarpetaPrueba = null; try { Directory.Delete(carpeta, true); } catch { } }
         }
