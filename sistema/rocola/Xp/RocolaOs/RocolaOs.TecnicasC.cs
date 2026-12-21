@@ -137,6 +137,14 @@ namespace Rocola
             }
             e.Pos = p;
         }
+        // (la 59, sonido-2; el hilo del motor, al abrir la tarjeta) el anillo en ceros: lo que quedo de antes de cerrarla salia de golpe por ese canal
+        // durante el segundo de ceros (un chasquido o un pedacito de cancion en una sola zona)
+        internal static void Vacia()
+        {
+            Estado e = estado;
+            if (e == null) return;
+            Array.Clear(e.Anillo, 0, e.Anillo.Length); e.Pos = 0;
+        }
     }
 
     public partial class Form1

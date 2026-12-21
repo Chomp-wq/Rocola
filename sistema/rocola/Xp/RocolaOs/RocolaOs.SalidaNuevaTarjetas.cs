@@ -261,6 +261,7 @@ namespace Rocola
                 if (TarjetaFija >= 0) foreach (RocolaOsSalida s in RocolaOs.SalidasDeSonido()) if (s.Tarjeta == TarjetaFija && s.Usb) TarjetaUsb = true;   // (pruebas: la USB que dice su numero)
             }
             cerosQuedan = Tasa;   // 1 s de ceros antes de la musica (P11 del 28-11-2026: el convertidor en frio tarda en asentarse; antes 0,5 s)
+            RocolaOsRetardoCanal.Vacia();   // (la 59, sonido-2) la tecnica 9: sin lo que guardo de antes de cerrar (apagada, no hace nada)
             if (mezcla.Length < periodo * 2) mezcla = new float[periodo * 2];
             Aperturas++;
             Abierta = true; Caida = false; Motivo = "";
