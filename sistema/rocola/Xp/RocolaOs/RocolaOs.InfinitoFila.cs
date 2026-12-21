@@ -159,7 +159,12 @@ namespace Rocola
             if (antes != null && RocolaOsInfEs(antes) && rocolaOsInfVistoMs != 0)
             {
                 double sono = (ahoraMs - rocolaOsInfVistoMs) / 1000.0;
-                if (sono < RocolaOsInfSaltoSeg && (rocolaOsInfVistoDura <= 0 || sono < rocolaOsInfVistoDura * 0.6)) RocolaOsInfRechaza(antes, "se salto a los " + sono.ToString("0", CultureInfo.InvariantCulture) + " s");
+                if (sono < RocolaOsInfSaltoSeg && (rocolaOsInfVistoDura <= 0 || sono < rocolaOsInfVistoDura * 0.6))
+                {
+                    string noFue = RocolaOsInfNoFueSalto(antes, sono, antes.Song != null && EstaDanada(antes.Song.Path), queue);
+                    if (noFue == null) RocolaOsInfRechaza(antes, "se salto a los " + sono.ToString("0", CultureInfo.InvariantCulture) + " s");
+                    else RocolaOs.Apunta(RocolaOsInfFuncion, "«" + (antes.Song != null ? antes.Song.Title : "") + "» acabo a los " + sono.ToString("0", CultureInfo.InvariantCulture) + " s: " + noFue + " (no cuenta como un salto del dueno)");
+                }
                 else rocolaOsInfSesgo *= 0.85;   // (sono: lo aprendido de los saltos se va olvidando)
             }
             rocolaOsInfVisto = n; rocolaOsInfVistoMs = ahoraMs; rocolaOsInfVistoDura = 0;
@@ -176,6 +181,20 @@ namespace Rocola
             if (RocolaOsInfEsNavidena(comoPieza)) rocolaOsInfDesdeNavidena = 0;
             else if (v.DeInf && rocolaOsInfDesdeNavidena >= 0) rocolaOsInfDesdeNavidena++;
             if (RocolaOsInfEncendido) RocolaOsInfGuardaHistorial();
+        }
+        // (la 59, bug infinito-6) ¿la del infinito que acabo antes de tiempo NO la salto el dueno? Un fallo no es un «no me gusta»: un archivo que no abre, una de
+        // Spotify que no empezo, que Soloist rechazo o que se corto (la apunta su fuente al acabar sola: RocolaOsInfFalloSpotify), menos de 2 s, o la que vuelve
+        // a la fila (REGRESAR del telefono la pone otra vez al principio). Antes todas sacaban a su artista 2 h y movian el animo. null: si fue un salto.
+        private static volatile string rocolaOsInfFalloUri;
+        internal static void RocolaOsInfFalloSpotify(string uri) { rocolaOsInfFalloUri = uri; }
+        private static string RocolaOsInfNoFueSalto(PlayItem antes, double sono, bool danada, List<PlayItem> fila)
+        {
+            if (sono < 2) return "duro menos de 2 s";
+            if (danada) return "el archivo esta danado";
+            string ruta = antes.Song != null ? antes.Song.Path : null, f = rocolaOsInfFalloUri;
+            if (ruta != null && f != null && ruta == f) { rocolaOsInfFalloUri = null; return "Spotify no la toco hasta el final (no empezo, la rechazo o se corto)"; }
+            foreach (PlayItem q in fila) if (ReferenceEquals(q, antes)) return "volvio a la fila";
+            return null;
         }
         // una del infinito que el dueno salto al poco de empezar o quito de la fila
         private void RocolaOsInfRechaza(PlayItem it, string como)

@@ -105,6 +105,18 @@ while time.time() < fin:
     if len(despues) >= 3: break
     time.sleep(1)
 si('despues del salto sigue sola y sin ese artista: ' + str(despues), len(despues) >= 2 and saltada not in despues)
+# (bug infinito-6) REGRESAR desde el telefono no es «no me gusta»: la del infinito que sonaba vuelve al principio de la fila y su artista no se saca 2 h
+p = espera(lambda p: (p.get('suena') or {}).get('de') == 'infinito', 40)
+ya = (p.get('suena') or {}).get('t')
+p = espera(lambda p: (p.get('suena') or {}).get('t') not in (None, ya) and (p.get('suena') or {}).get('de') == 'infinito' and p.get('regresa') is True, 45)   # (recien empezada)
+time.sleep(4)   # (mas de 2 s sonando: no es un fallo al abrir)
+s = estado().get('suena') or {}
+n0 = bitacora().count('no vuelve en 2 h')
+cod, j = pide(D, 'pedir/regresar', None, 'POST')
+time.sleep(3)
+p = estado()
+si('regresar a la anterior (' + str(cod) + ') no saca al artista de la del infinito que sonaba («' + str(s.get('t')) + '» vuelve a la fila: ' + str([x.get('t') for x in p.get('cola', [])]) + ')',
+   cod == 200 and bitacora().count('no vuelve en 2 h') == n0 and any(x.get('t') == s.get('t') for x in p.get('cola', [])))
 # lo pagado manda: una a mano mientras suena el infinito -> la del infinito que espera sale de la fila; la a mano va primero
 cod, j = pide(D, 'pedir/buscar', {'q': 'boleros'})
 loc = j.get('busca', {}).get('local', []) if cod == 200 else []

@@ -377,6 +377,21 @@ namespace Rocola
                 InfSi("no repetir la ultima: con lo del infinito esperando en la fila cuenta la pagada que suena (" + (u1 != null ? u1.Song.Title : "nada") + ") o la pagada de la fila ("
                     + (u2 != null ? u2.Song.Title : "nada") + "); lo del infinito no cuenta (" + (u3 == null && u4 == null) + ")", ReferenceEquals(u1, x) && ReferenceEquals(u2, m) && u3 == null && u4 == null && ReferenceEquals(u5, m));
             }
+            // (bug infinito-6) una del infinito que acabo antes de tiempo sin que el dueno la saltara no es un «no me gusta» (su artista no se saca 2 h)
+            {
+                PlayItem a = new PlayItem { Song = new Track { Path = "/m/a.mp3", Title = "A" } }, sp = new PlayItem { Song = new Track { Path = "spotify:track:aaaaaaaaaaaaaaaaaaaaa9", Title = "S" } };
+                string r1 = RocolaOsInfNoFueSalto(a, 20, false, new List<PlayItem>());       // la salto a los 20 s: si cuenta
+                RocolaOsInfFalloSpotify(sp.Song.Path);
+                string r2 = RocolaOsInfNoFueSalto(sp, 15, false, new List<PlayItem>());      // la de Spotify que no empezo en 15 s (o que Soloist rechazo)
+                string r3 = RocolaOsInfNoFueSalto(a, 1, false, new List<PlayItem>());        // menos de 2 s
+                string r4 = RocolaOsInfNoFueSalto(a, 10, true, new List<PlayItem>());        // el archivo danado
+                string r5 = RocolaOsInfNoFueSalto(a, 10, false, new List<PlayItem> { a });   // volvio a la fila (REGRESAR del telefono)
+                RocolaOsInfFalloSpotify("spotify:track:bbbbbbbbbbbbbbbbbbbbb9");
+                string r6 = RocolaOsInfNoFueSalto(sp, 15, false, new List<PlayItem>());      // la misma de Spotify sono y la saltaron (el fallo fue de otra)
+                RocolaOsInfFalloSpotify(null);
+                InfSi("lo que no es un salto del dueno no saca al artista: Spotify no la toco (" + (r2 != null) + "), menos de 2 s (" + (r3 != null) + "), danada (" + (r4 != null) + "), volvio a la fila (" + (r5 != null)
+                    + "); saltada de verdad si (" + (r1 == null && r6 == null) + ")", r1 == null && r2 != null && r3 != null && r4 != null && r5 != null && r6 == null);
+            }
 
             // ---------- LA INTENSIDAD
             {

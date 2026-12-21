@@ -372,6 +372,7 @@ namespace Rocola
                 p.EnCancionMs = (int)Math.Min(int.MaxValue, enCancion * 1000);
                 if (motivo == RocolaOsSpotifyPeticion.NoEmpezo) RocolaOsSpotify.NotaNoEmpezo();   // (30-11-2026, revision) Soloist con sesion que no toca
                 p.FinMotivo = natural ? RocolaOsSpotifyPeticion.Termino : motivo;
+                if (!natural) Form1.RocolaOsInfFalloSpotify(p.Uri);   // (la 59, bug infinito-6) acabo sola sin llegar a su final: si era del infinito, no la salto el dueno
                 p.Devolver = devolver;
                 p.SegundosSonados = seg; p.RecortadoSeg = recortados / (double)hz;
                 MideDiagnostico(p);
