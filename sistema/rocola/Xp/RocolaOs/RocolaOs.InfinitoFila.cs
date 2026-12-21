@@ -54,7 +54,13 @@ namespace Rocola
         }
 
         private static bool RocolaOsInfVa { get { return RocolaOs.Activo && RocolaOs.Encendida(RocolaOsInfFuncion); } }
-        internal static bool RocolaOsInfEncendido { get { return RocolaOsInfVa && RocolaOs.AjusteSiNo(RocolaOsInfClaveOn); } }
+        internal static bool RocolaOsInfEncendido { get { return RocolaOsInfVa && RocolaOsInfOnConF12; } }
+        // (la 59, infinito-7) EL ∞ SOLO VALE CON «PEDIR MUSICA DESDE EL TELEFONO» (F12) ENCENDIDO: su unico boton esta en la pagina de pedir del telefono.
+        // Con F12 apagado en Ctrl+F3 -> Telefono la pagina ya no lo ensena y la orden da 404, y antes el ∞ seguia poniendo canciones sin creditos para
+        // siempre (tambien tras un reinicio, porque infinito_on se recuerda). Ahora cuenta como apagado (lo suyo sale de la fila); infinito_on no se toca:
+        // al volver a prender F12 sigue como lo dejo el dueno.
+        private static bool RocolaOsInfOnConF12 { get { return RocolaOs.AjusteSiNo(RocolaOsInfClaveOn) && RocolaOsTelefonoPedir.Activa; } }
+        private bool rocolaOsInfSinF12Dicho;
 
         // ================================================================== las marcas
         private static readonly ConditionalWeakTable<PlayItem, InfPieza> rocolaOsInfMarcas = new ConditionalWeakTable<PlayItem, InfPieza>();
@@ -97,7 +103,14 @@ namespace Rocola
             if (!RocolaOsInfVa) return;
             if (!rocolaOsInfHistLeido) { rocolaOsInfHistLeido = true; RocolaOsInfLeeHistorial(); }
             RocolaOsInfMiraLoQueSuena();
-            bool on = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn);
+            bool on = RocolaOsInfOnConF12;
+            bool sinF12 = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn) && !RocolaOsTelefonoPedir.Activa;
+            if (sinF12 != rocolaOsInfSinF12Dicho)
+            {
+                rocolaOsInfSinF12Dicho = sinF12;
+                if (sinF12) RocolaOs.Apunta(RocolaOsInfFuncion, "el ∞ esta encendido pero «Pedir musica desde el telefono» esta apagado (Ctrl+F3 -> Telefono): no pone nada hasta que se vuelva a prender");
+                else if (RocolaOsTelefonoPedir.Activa) RocolaOs.Apunta(RocolaOsInfFuncion, "«Pedir musica desde el telefono» otra vez encendido: el ∞ sigue como lo dejo el dueno");
+            }
             if (!on) { RocolaOsInfQuitaDeLaFila(false); lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; rocolaOsInfPedido = null; } rocolaOsInfIxVer = int.MinValue; return; }
             if (startupReadPending || libBuilding) return;
             // 1. LO PAGADO MANDA: lo del infinito que espera delante de algo puesto a mano sale de la fila

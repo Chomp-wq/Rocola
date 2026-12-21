@@ -373,6 +373,18 @@ namespace Rocola
                 InfSi("lo que el dueno salto: ese artista no vuelve (" + sinCalmados[0] + ")", sinCalmados[0] == 0 && sinCalmados[1] + sinCalmados[2] > 0);
             }
 
+            // ---------- (la 59, infinito-7) el ∞ solo vale con «Pedir musica desde el telefono» encendido (su boton solo esta ahi)
+            if (RocolaOs.Activo)
+            {
+                bool onAntes = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn), f12Antes = RocolaOs.AjusteSiNo(RocolaOsTelefonoPedir.Clave);
+                RocolaOs.PonAjuste(RocolaOsInfClaveOn, "1"); RocolaOs.PonAjuste(RocolaOsTelefonoPedir.Clave, "1");
+                bool conF12 = RocolaOsInfEncendido;
+                RocolaOs.PonAjuste(RocolaOsTelefonoPedir.Clave, "0");
+                bool sinF12 = RocolaOsInfEncendido, guardado = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn);
+                InfSi("infinito-7: con «Pedir musica desde el telefono» apagado el ∞ cuenta como apagado (antes seguia poniendo sin boton para apagarlo), y lo guardado no cambia", conF12 && !sinF12 && guardado);
+                RocolaOs.PonAjuste(RocolaOsTelefonoPedir.Clave, f12Antes ? "1" : "0"); RocolaOs.PonAjuste(RocolaOsInfClaveOn, onAntes ? "1" : "0");
+            }
+
             // ---------- EL BANCO con el catalogo de verdad
             string cat = Environment.GetEnvironmentVariable("ROCOLA_INF_CATALOGO");
             if (!string.IsNullOrEmpty(cat) && File.Exists(cat)) RocolaOsInfBanco(cat, gustos);
