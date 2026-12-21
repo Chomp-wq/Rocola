@@ -405,6 +405,18 @@ namespace Rocola
                 RocolaOs.PonAjuste(RocolaOsTelefonoPedir.Clave, f12A ? "1" : "0"); RocolaOs.PonAjuste(RocolaOsInfClaveOn, onA ? "1" : "0");
             }
 
+            // (fiesta-12) con la rocola callada se escoge sin medir; en el pedido siguiente (ya con musica) se mide como siempre
+            if (RocolaOs.Activo)
+            {
+                Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+                List<InfPieza> l = new List<InfPieza> { new InfPieza { Ruta = "/no/existe/fiesta12.mp3" } };
+                Func<bool> mirada = delegate { lock (rocolaOsInfSonidos) return rocolaOsInfSonidos.ContainsKey(l[0].Ruta); };
+                f.RocolaOsInfMideDelPedido(new InfPedido { Callada = true }, null, l, 4, 4000); bool callada = mirada();
+                f.RocolaOsInfMideDelPedido(new InfPedido(), null, l, 4, 4000); bool sonando = mirada();
+                lock (rocolaOsInfSonidos) rocolaOsInfSonidos.Remove(l[0].Ruta);
+                InfSi("fiesta-12: callada no mide ninguna (" + !callada + "); con musica, como siempre (" + sonando + ")", !callada && sonando);
+            }
+
             // (bug infinito-6) una del infinito que acabo antes de tiempo sin que el dueno la saltara no es un «no me gusta» (su artista no se saca 2 h)
             {
                 PlayItem a = new PlayItem { Song = new Track { Path = "/m/a.mp3", Title = "A" } }, sp = new PlayItem { Song = new Track { Path = "spotify:track:aaaaaaaaaaaaaaaaaaaaa9", Title = "S" } };

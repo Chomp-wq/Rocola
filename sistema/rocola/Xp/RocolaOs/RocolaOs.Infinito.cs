@@ -95,6 +95,7 @@ namespace Rocola
             internal readonly HashSet<string> MuyRecientes = new HashSet<string>(StringComparer.Ordinal);   // lo mismo de las 2 ultimas y de la fila (lo que ni con poca musica se repite)
             internal readonly List<string> UltimosArtistas = new List<string>();
             internal bool SpotifyOk, TocaNavidad, Diciembre;
+            internal bool Callada;                                        // (fiesta-12) no suena nada: esta se escoge sin medir, para que suene ya
             // (la 59, bug infinito-3) ¿se puede buscar en Spotify una que aun no tiene su cancion de Spotify? (las 30 de la hora, sin freno, con red y con
             // llave). Si no, de las «por buscar» solo entran las ya buscadas (Sabidas: rocola_infinito_uris.txt), y gana lo de tu musica y lo ya sabido.
             // Lo pone el hilo del cerebro al empezar cada pedido (las cuentas de la hora son suyas); de fabrica true (las pruebas del cerebro solo).

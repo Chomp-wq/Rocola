@@ -313,7 +313,7 @@ namespace Rocola
         // ================================================================== pedir al cerebro (con la foto de lo que suena)
         private void RocolaOsInfPide(string firma)
         {
-            InfPedido ped = new InfPedido { Firma = firma };
+            InfPedido ped = new InfPedido { Firma = firma, Callada = nowPlaying == null };
             // la semilla: lo puesto a mano en la fila (no deberia haber: entonces no se pide) y lo que sono, lo mas reciente primero
             int k = 0;
             for (int i = rocolaOsInfVistos.Count - 1; i >= 0 && ped.Semillas.Count < RocolaOsInfSemillasMax; i--, k++)
@@ -499,14 +499,14 @@ namespace Rocola
                     InfIndice ix = rocolaOsInfIx;
                     InfEleccion e = null;
                     // la intensidad de lo que va sonando (las de tu musica que aun no se midieron: las 4 mas recientes)
-                    { List<InfPieza> sm = new List<InfPieza>(); foreach (InfSemilla s in ped.Semillas) if (s.P.Ruta != null && sm.Count < 4) sm.Add(s.P); RocolaOsInfMideVarias(ix, sm, 4, 4000); }
+                    { List<InfPieza> sm = new List<InfPieza>(); foreach (InfSemilla s in ped.Semillas) if (s.P.Ruta != null && sm.Count < 4) sm.Add(s.P); RocolaOsInfMideDelPedido(ped, ix, sm, 4, 4000); }
                     bool medidas = false;
                     for (int intento = 0; intento < 5 && !rocolaOsInfParar; intento++)
                     {
                         RocolaOsInfRecibe();
                         e = RocolaOsInfElige(ix, ped, rnd, rocolaOsInfNoEstan);
                         // las mejores de tu musica sin su intensidad medida: se miden (una vez por cancion) y se vuelve a elegir con lo medido
-                        if (!medidas && e.Medir.Count > 0) { medidas = true; if (RocolaOsInfMideVarias(ix, e.Medir, 10, 8000) > 0) continue; }
+                        if (!medidas && e.Medir.Count > 0) { medidas = true; if (RocolaOsInfMideDelPedido(ped, ix, e.Medir, 10, 8000) > 0) continue; }
                         // lo que convendria tener de Spotify: los primeros de una vez si no hay nada que poner; si no, poco a poco
                         if (ped.SpotifyOk && e.Pedir.Count > 0)
                         {
@@ -522,6 +522,7 @@ namespace Rocola
                         e = null;
                     }
                     long ms = Environment.TickCount64 - t0;
+                    if (ped.Callada) RocolaOs.Apunta(RocolaOsInfFuncion, "sin nada sonando: escogida sin medir, en " + ms + " ms");
                     lock (rocolaOsInfCerrojo)
                     {
                         rocolaOsInfPensando = false;
@@ -541,6 +542,9 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsInfFuncion, "elegir la siguiente", ex); lock (rocolaOsInfCerrojo) rocolaOsInfPensando = false; }
             }
         }
+        // (la 59, fiesta-12) CON LA ROCOLA CALLADA no se mide antes de escoger (eran hasta 4 s mas 8 s de silencio): la intensidad sale del artista o del
+        // genero, y en el siguiente pedido, ya con musica, se mide como siempre
+        private int RocolaOsInfMideDelPedido(InfPedido ped, InfIndice ix, List<InfPieza> l, int tope, int ms) { return ped.Callada ? 0 : RocolaOsInfMideVarias(ix, l, tope, ms); }
         // medir la intensidad de varias de tu musica (hasta 'tope' o 'ms'): cuantas se midieron
         private int rocolaOsInfMedidasHoy;
         private int RocolaOsInfMideVarias(InfIndice ix, List<InfPieza> l, int tope, int ms)
