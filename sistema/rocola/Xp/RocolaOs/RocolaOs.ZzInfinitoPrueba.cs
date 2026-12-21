@@ -520,6 +520,26 @@ namespace Rocola
                     && !nav("Snow (Hey Oh)") && !nav("La Santa") && !nav("Oh Santana") && !RocolaOsInfEsNavidena(new InfPieza { Titulo = "Joy to the World", ArtKey = RocolaOsInfArtKey("Three Dog Night") }));
             }
 
+            // ---------- (infinito-8) LOS RECOPILATORIOS: cada cancion, de su artista
+            {
+                InfIndice rx = new InfIndice();
+                InfArtista alpha = new InfArtista { Nombre = "Alphaville", Key = RocolaOsInfArtKey("Alphaville"), Genero = "Pop", Fama = 100000, Conocidas = new List<InfPieza>(), Parecidos = new List<KeyValuePair<string, float>>() };
+                InfArtista uno = new InfArtista { Nombre = "Solo Recopila", Key = RocolaOsInfArtKey("Solo Recopila"), Genero = "Pop", Fama = 100000 };
+                InfArtista dos = new InfArtista { Nombre = "Otro Recopila", Key = RocolaOsInfArtKey("Otro Recopila"), Genero = "Pop", Fama = 100000 };
+                rx.Artistas[alpha.Key] = alpha; rx.Artistas[uno.Key] = uno; rx.Artistas[dos.Key] = dos;
+                Album al = new Album { Name = "Exitos de los 80", Artist = "Varios", Folder = "/m/Varios - Exitos de los 80" };
+                foreach (string q in new[] { "Alphaville|Forever Young", "Solo Recopila|Una", "Otro Recopila|Dos", "Nadie Conocido|Tres" })
+                {
+                    string[] c = q.Split('|');
+                    al.Tracks.Add(new Track { Path = al.Folder + "/" + c[1] + ".mp3", Artist = c[0], Title = c[1], Album = al.Name, Genre = "" });
+                }
+                RocolaOsInfPonDiscos(rx, new List<SearchItem> { new SearchItem { Kind = 0, Display = "Varios", Albums = new List<Album> { al } } }, null);
+                RocolaOsInfCierraIndice(rx, new List<InfGusto>());
+                RocolaOsInfArmaLocales(rx, alpha); InfArtista varios = rx.Artistas[RocolaOsInfArtKey("Varios")]; RocolaOsInfArmaLocales(rx, varios);
+                InfSi("recopilatorio: «Forever Young» es de Alphaville, «Nadie Conocido» sigue en «Varios» (" + varios.Locales.Count + "), y los dos sin tabla se parecen un poco (" + (uno.Parecidos != null ? uno.Parecidos.Count : 0) + "; Alphaville, con tabla, no: " + alpha.Parecidos.Count + ")",
+                    alpha.Locales.Count == 1 && alpha.Locales[0].ArtKey == alpha.Key && varios.Locales.Count == 1 && uno.Parecidos != null && uno.Parecidos.Count == 2 && alpha.Parecidos.Count == 0 && rx.ConMusica.Contains(alpha));
+            }
+
             // ---------- LA FILA
             // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
             {

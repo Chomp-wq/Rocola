@@ -66,6 +66,7 @@ namespace Rocola
             internal char Clase;                  // de la tabla de parecidos: 'R' regional (ranchero, norteno, grupero, banda), 'T' tropical (cumbia, salsa...), 'N' ninguna de las dos, o nada (no esta en la tabla)
             internal double IntSuma; internal int IntN;   // la intensidad media de lo suyo que se sabe (medido o de la lista de gustos)
             internal List<Album> Discos;          // los suyos en tu musica (null: ninguno)
+            internal List<KeyValuePair<Track, Album>> Sueltas;   // sus canciones que estan en un recopilatorio (infinito-8)
             internal List<InfPieza> Locales;      // sus canciones de tu musica (se arman al pedirlas)
             internal List<InfPieza> DeSpotify;    // «lo mejor de ARTISTA» (null: aun no se sabe)
             internal List<InfPieza> Conocidas;    // sus canciones mas conocidas, de la tabla de parecidos (con su intensidad medida; se buscan en Spotify solo si se eligen)
@@ -88,6 +89,7 @@ namespace Rocola
             internal int ArtistasCatalogo, ArtistasLocales, ArtistasTabla;
             // lo que XP ya sabe del genero de tu musica (copias de songGenre, discTag y artistTag) y las etiquetas ya leidas
             internal Dictionary<string, string> GenCancion, GenDisco, GenArtista;
+            internal readonly HashSet<Track> Repartidas = new HashSet<Track>();   // las de un recopilatorio que ya son de su artista
             internal readonly HashSet<string> EtiquetasLeidas = new HashSet<string>(StringComparer.Ordinal);
         }
         // lo que la pantalla le pasa al cerebro (una foto: el cerebro corre en su hilo)
@@ -469,6 +471,50 @@ namespace Rocola
                     if (an.Count > 0) { an.Sort(); a.Anio = an[an.Count / 2]; }
                 }
             }
+            RocolaOsInfReparte(ix, items);
+        }
+        // (infinito-8) LOS RECOPILATORIOS («Varios - Exitos de los 80»): cada cancion va a su artista de verdad (el del nombre del archivo o la etiqueta),
+        // si ese artista ya se conoce (catalogo, tabla o un disco suyo). Solo de discos cuyo artista no conocen ni el catalogo ni la tabla: asi un
+        // «Titulo - Subtitulo» en el disco de un artista no se lo quita. Los que comparten un recopilatorio (de menos de 60) se parecen un poco.
+        private const float RocolaOsInfParecidoRecopila = 0.2f;
+        private static void RocolaOsInfReparte(InfIndice ix, IEnumerable<SearchItem> items)
+        {
+            Dictionary<string, string> claves = new Dictionary<string, string>(StringComparer.Ordinal);
+            HashSet<InfArtista> sinTabla = new HashSet<InfArtista>();
+            List<InfArtista> delDisco = new List<InfArtista>();
+            foreach (SearchItem si in items)
+            {
+                if (si == null || si.Kind != 0 || si.Albums == null || string.IsNullOrEmpty(si.Display)) continue;
+                string key = RocolaOsInfArtKey(si.Display);
+                InfArtista propio;
+                if (!ix.Artistas.TryGetValue(key, out propio)) continue;
+                if ((propio.Fama > 0 || propio.Conocidas != null) && !key.StartsWith("vario", StringComparison.Ordinal)) continue;
+                foreach (Album d in si.Albums)
+                {
+                    if (d == null || d.Tracks == null || d.IsTop) continue;
+                    delDisco.Clear();
+                    foreach (Track t in d.Tracks)
+                    {
+                        if (t == null || string.IsNullOrEmpty(t.Artist) || string.IsNullOrEmpty(t.Path) || t.Artist == si.Display) continue;
+                        string k;
+                        if (!claves.TryGetValue(t.Artist, out k)) { k = RocolaOsInfArtKey(t.Artist); claves[t.Artist] = k; }
+                        InfArtista a;
+                        if (k.Length == 0 || k == key || !ix.Artistas.TryGetValue(k, out a)) continue;
+                        if (a.Sueltas == null) a.Sueltas = new List<KeyValuePair<Track, Album>>();
+                        a.Sueltas.Add(new KeyValuePair<Track, Album>(t, d));
+                        ix.Repartidas.Add(t);
+                        if (!delDisco.Contains(a)) delDisco.Add(a);
+                    }
+                    if (d.Tracks.Count >= 60) continue;
+                    foreach (InfArtista a in delDisco)
+                    {
+                        if (a.Parecidos == null) { a.Parecidos = new List<KeyValuePair<string, float>>(); sinTabla.Add(a); }
+                        else if (!sinTabla.Contains(a)) continue;
+                        foreach (InfArtista b in delDisco)
+                            if (b != a && a.Parecidos.Count < 8 && !a.Parecidos.Exists(x => x.Key == b.Key)) a.Parecidos.Add(new KeyValuePair<string, float>(b.Key, RocolaOsInfParecidoRecopila));
+                    }
+                }
+            }
         }
 
         // ================================================================== la lista de gustos
@@ -640,7 +686,7 @@ namespace Rocola
             }
             foreach (InfArtista a in ix.Artistas.Values)
             {
-                if (a.Discos != null && !ix.ConMusica.Contains(a)) ix.ConMusica.Add(a);
+                if ((a.Discos != null || a.Sueltas != null) && !ix.ConMusica.Contains(a)) ix.ConMusica.Add(a);
                 if (string.IsNullOrEmpty(a.Genero) || a.Genero == "Otros") continue;
                 List<InfArtista> l;
                 if (!ix.PorGenero.TryGetValue(a.Genero, out l)) { l = new List<InfArtista>(); ix.PorGenero[a.Genero] = l; }
@@ -667,16 +713,19 @@ namespace Rocola
             if (a.Locales != null) return;
             List<InfPieza> l = new List<InfPieza>();
             a.Locales = l;
-            if (a.Discos == null) return;
+            if (a.Discos == null && a.Sueltas == null) return;
             // (infinito-b6) de cada titulo, la mejor copia: sin marcas (vivo, karaoke, instrumental, remix...) antes que con ellas, y a igualdad la del disco
             // sin marcas; las demas cuentan como «exito» y por sus veces. Si solo la hay instrumental o de karaoke, no se pone.
             Dictionary<string, InfCopia> copias = new Dictionary<string, InfCopia>(StringComparer.Ordinal);
-            foreach (Album d in a.Discos)
-            {
-                if (d == null || d.Tracks == null || d.IsTop) continue;
-                int delDisco = RocolaOsInfPesoMarcas(d.Name) / 10;
-                foreach (Track t in d.Tracks) RocolaOsInfCopiaDe(ix, copias, t, d, delDisco);
-            }
+            if (a.Discos != null)
+                foreach (Album d in a.Discos)
+                {
+                    if (d == null || d.Tracks == null || d.IsTop) continue;
+                    int delDisco = RocolaOsInfPesoMarcas(d.Name) / 10;
+                    foreach (Track t in d.Tracks) if (!ix.Repartidas.Contains(t)) RocolaOsInfCopiaDe(ix, copias, t, d, delDisco);
+                }
+            if (a.Sueltas != null)
+                foreach (KeyValuePair<Track, Album> s in a.Sueltas) RocolaOsInfCopiaDe(ix, copias, s.Key, s.Value, RocolaOsInfPesoMarcas(s.Value.Name) / 10);
             Dictionary<string, InfPieza> porTitulo = new Dictionary<string, InfPieza>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, InfCopia> kv in copias)
             {
@@ -684,7 +733,7 @@ namespace Rocola
                 if (c.Peso >= RocolaOsInfSoloAcompa) continue;
                 Track t = c.T; Album d = c.D; string tk = kv.Key;
                 InfPieza p = new InfPieza { Titulo = RocolaOsInfTituloVisible(t.Title), Artista = t.Artist ?? a.Nombre, ArtKey = a.Key, TitKey = tk, Disco = d.Name ?? "", GeneroCrudo = t.Genre ?? "", Ruta = t.Path, T = t, D = d, Hit = c.Hit, Veces = c.Veces };
-                string crudo, xp = RocolaOsInfGeneroXp(ix, t.Path, t.Genre, d.Folder, d.Name, d.Artist, out crudo);
+                string crudo, xp = RocolaOsInfGeneroXp(ix, t.Path, t.Genre, d.Folder, d.Name, ix.Repartidas.Contains(t) ? t.Artist : d.Artist, out crudo);
                 if (crudo.Length > 0) p.GeneroCrudo = crudo;
                 p.Genero = !string.IsNullOrEmpty(t.Genre) && GenreLabel(t.Genre) != "Otros" || RocolaOsInfGeneroManda(xp) ? xp : a.Genero ?? xp;
                 int dato;
