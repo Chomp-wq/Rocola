@@ -439,6 +439,9 @@ namespace Rocola
                 try
                 {
                     long t0 = Environment.TickCount64;
+                    // (la 59, bug infinito-3) ¿se puede buscar en Spotify en este pedido? (sin dormir: las cuentas de la hora son de este hilo) y lo ya buscado
+                    if (rocolaOsInfUrisSabidas == null) RocolaOsInfLeeUris();
+                    ped.Sabidas = rocolaOsInfUrisSabidas; ped.BuscarOk = RocolaOsInfHayCupo(0);
                     if (ped.Items != null || rocolaOsInfIx == null) rocolaOsInfIx = RocolaOsInfConstruye(ped);
                     InfIndice ix = rocolaOsInfIx;
                     InfEleccion e = null;
@@ -462,8 +465,7 @@ namespace Rocola
                         }
                         if (e.Pieza == null) break;
                         if (!e.Pieza.PorResolver) break;
-                        if (RocolaOsInfResuelve(e.Pieza)) break;
-                        rocolaOsInfNoEstan.Add(e.Pieza.Clave);
+                        if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza), rocolaOsInfNoEstan, ped)) break;
                         e = null;
                     }
                     long ms = Environment.TickCount64 - t0;
@@ -525,12 +527,18 @@ namespace Rocola
         // ¿se puede preguntar a Spotify? (reserva: cuantas dejar libres en la hora para elegir)
         private bool RocolaOsInfPuedePedir(int reserva)
         {
+            if (!RocolaOsInfHayCupo(reserva)) return false;
+            long ahora = Environment.TickCount64;
+            if (ahora - rocolaOsInfUltimaPeticionMs < RocolaOsInfSpotifyEntreMs) { Thread.Sleep((int)Math.Max(0, RocolaOsInfSpotifyEntreMs - (ahora - rocolaOsInfUltimaPeticionMs))); }
+            return true;
+        }
+        // lo mismo sin esperar la pausa de 3 s entre una y otra (la llave, el freno, la red y el cupo de la hora)
+        private bool RocolaOsInfHayCupo(int reserva)
+        {
             if (!RocolaOsSpotifyCatalogoApi.HayLlave || RocolaOsSpotifyCatalogoApi.Frena || RocolaOsSpotifyCatalogoApi.SinRed || RocolaOsSpotifyCatalogoApi.Rechazada) return false;
             long ahora = Environment.TickCount64;
             while (rocolaOsInfPeticiones.Count > 0 && ahora - rocolaOsInfPeticiones.Peek() > 3600000) rocolaOsInfPeticiones.Dequeue();
-            if (rocolaOsInfPeticiones.Count >= RocolaOsInfSpotifyHora - reserva) return false;
-            if (ahora - rocolaOsInfUltimaPeticionMs < RocolaOsInfSpotifyEntreMs) { Thread.Sleep((int)Math.Max(0, RocolaOsInfSpotifyEntreMs - (ahora - rocolaOsInfUltimaPeticionMs))); }
-            return true;
+            return rocolaOsInfPeticiones.Count < RocolaOsInfSpotifyHora - reserva;
         }
         private void RocolaOsInfCuenta() { long ahora = Environment.TickCount64; rocolaOsInfPeticiones.Enqueue(ahora); rocolaOsInfUltimaPeticionMs = ahora; Interlocked.Increment(ref rocolaOsInfPedidasSpotify); }
         // «lo mejor de ARTISTA»: de lo guardado si ya esta (sin peticion); si no, se pide (true = se pidio)
@@ -575,24 +583,25 @@ namespace Rocola
             return true;
         }
         // una de su lista o de las conocidas de la tabla que no esta en tu musica: una busqueda (solo cuando se elige; una vez por cancion)
-        private bool RocolaOsInfResuelve(InfPieza p)
+        // (la 59, bug infinito-3) 1 encontrada; 0 Spotify contesto y no la tiene (o no sirve); -1 no se pudo preguntar (RocolaOsInfTrasBuscar)
+        private int RocolaOsInfResuelve(InfPieza p)
         {
             if (rocolaOsInfUrisSabidas == null) RocolaOsInfLeeUris();
             string[] sabida;
-            if (rocolaOsInfUrisSabidas.TryGetValue(p.Clave, out sabida)) return RocolaOsInfPonSabida(p, sabida);
+            if (rocolaOsInfUrisSabidas.TryGetValue(p.Clave, out sabida)) return RocolaOsInfPonSabida(p, sabida) ? 1 : 0;
             string q = "track:\"" + RocolaOsInfParaBuscar(p.Titulo) + "\" artist:\"" + p.Artista.Replace('"', ' ') + "\"";
             RocolaOsSpotifyCatalogoBusqueda b = RocolaOsSpotifyCatalogoApi.BuscaYa(q);
             if (b == null)
             {
-                if (!RocolaOsInfPuedePedir(0)) return false;
+                if (!RocolaOsInfPuedePedir(0)) return -1;
                 RocolaOsInfCuenta(); Interlocked.Increment(ref rocolaOsInfBuscadas);
                 ManualResetEventSlim listo = new ManualResetEventSlim(false);
                 object res = null;
                 RocolaOsSpotifyCatalogoApi.BuscaAparte(q, delegate (object r, string error) { res = r; listo.Set(); });
-                if (!listo.Wait(RocolaOsInfEsperaMs)) return false;
+                if (!listo.Wait(RocolaOsInfEsperaMs)) return -1;
                 b = res as RocolaOsSpotifyCatalogoBusqueda;
             }
-            if (b == null) return false;
+            if (b == null) return -1;
             foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones)
             {
                 if (c == null || string.IsNullOrEmpty(c.Uri) || RocolaOsInfArtKey(c.Artista) != p.ArtKey) continue;
@@ -607,9 +616,9 @@ namespace Rocola
                 string[] fila = { p.ArtKey, p.TitKey, p.Uri, p.DurMs.ToString(CultureInfo.InvariantCulture), p.DiscoUri ?? "", p.PortadaUrl ?? "", Limpio(p.Titulo), Limpio(p.Disco) };
                 rocolaOsInfUrisSabidas[p.Clave] = fila;
                 try { File.AppendAllText(RocolaOs.Datos(RocolaOsInfArchivoUris), string.Join("\t", fila) + "\n", new UTF8Encoding(false)); } catch { }
-                return true;
+                return 1;
             }
-            return false;
+            return 0;
         }
         // el titulo para la consulta: sin lo de entre parentesis ni la cola « - Remastered...» (Spotify lo encuentra mejor asi)
         private static string RocolaOsInfParaBuscar(string t)

@@ -328,6 +328,39 @@ namespace Rocola
                     if (e.Pieza.Titulo == "Larga") largas++;
                 }
                 InfSi("con Spotify: del artista parecido, sus conocidas de la tabla por buscar (" + porBuscar + ") y las de su «lo mejor» (" + spot + "); nunca de mas de 8 min (" + largas + ")", porBuscar > 0 && spot > 0 && largas == 0);
+                // (bug infinito-3) SIN PODER PREGUNTAR A SPOTIFY (las 30 de la hora gastadas, el freno del 429, sin red): las «por buscar» no entran y gana lo
+                // demas; con lo ya buscado (rocola_infinito_uris.txt) si; y lo que no se pudo preguntar no se tacha para la noche, solo lo que Spotify dijo que no tiene
+                Func<InfPedido> pedSp = delegate
+                {
+                    InfPedido p = new InfPedido { SpotifyOk = true, Firma = "s" };
+                    p.Semillas.Add(InfSem(sx, "Depeche Mode", "Enjoy the Silence", 2, true)); p.Semillas[0].P.Genero = "Electronica";
+                    p.UltimosArtistas.Add(RocolaOsInfArtKey("Depeche Mode"));
+                    return p;
+                };
+                int sinCupoBuscar = 0, sinCupoNada = 0, sabidaSi = 0;
+                string claveSin = pet.Key + "\n" + RocolaOsInfTitKey("It's a Sin");
+                for (int i = 0; i < 200; i++)
+                {
+                    InfPedido p = pedSp(); p.BuscarOk = false;
+                    InfEleccion e = RocolaOsInfElige(sx, p, rnd, null);
+                    if (e.Pieza == null) sinCupoNada++; else if (e.Pieza.PorResolver) sinCupoBuscar++;
+                    InfPedido q = pedSp(); q.BuscarOk = false; q.Sabidas = new Dictionary<string, string[]>(StringComparer.Ordinal) { { claveSin, new string[8] } };
+                    InfEleccion e2 = RocolaOsInfElige(sx, q, rnd, null);
+                    if (e2.Pieza != null && e2.Pieza.Clave == claveSin) sabidaSi++;
+                }
+                InfSi("sin poder preguntar a Spotify: ninguna «por buscar» (" + sinCupoBuscar + ") y siempre hay que poner (" + sinCupoNada + " sin nada); la ya buscada si entra (" + sabidaSi + ")", sinCupoBuscar == 0 && sinCupoNada == 0 && sabidaSi > 0);
+                HashSet<string> noEst = new HashSet<string>(StringComparer.Ordinal);
+                int otraGana = 0, sinNada = 0;
+                for (int i = 0; i < 50; i++)
+                {   // (como el hilo del cerebro: hasta 5 intentos; la busqueda de cada «por buscar» elegida contesta «no se pudo preguntar»)
+                    InfPedido p = pedSp(); InfEleccion e = null;
+                    for (int intento = 0; intento < 5; intento++) { e = RocolaOsInfElige(sx, p, rnd, noEst); if (e.Pieza == null || !e.Pieza.PorResolver) break; if (RocolaOsInfTrasBuscar(e.Pieza, -1, noEst, p)) break; e = null; }
+                    if (e != null && e.Pieza != null && !e.Pieza.PorResolver) otraGana++; else sinNada++;
+                }
+                InfPieza noLaTiene = new InfPieza { ArtKey = pet.Key, TitKey = RocolaOsInfTitKey("Domino Dancing") };
+                bool tachada = !RocolaOsInfTrasBuscar(noLaTiene, 0, noEst, pedSp()) && noEst.Contains(noLaTiene.Clave);
+                InfSi("una busqueda que no se pudo hacer no tacha la cancion para la noche (" + (noEst.Count - (tachada ? 1 : 0)) + " tachadas) y en ese pedido gana otra (" + otraGana + " de 50, " + sinNada + " sin nada); la que Spotify dijo que no tiene, si (" + tachada + ")",
+                    noEst.Count == 1 && tachada && otraGana == 50);
             }
 
             // ---------- LA FILA

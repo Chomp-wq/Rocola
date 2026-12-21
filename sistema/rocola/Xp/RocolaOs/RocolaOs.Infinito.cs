@@ -95,6 +95,11 @@ namespace Rocola
             internal readonly HashSet<string> MuyRecientes = new HashSet<string>(StringComparer.Ordinal);   // lo mismo de las 2 ultimas y de la fila (lo que ni con poca musica se repite)
             internal readonly List<string> UltimosArtistas = new List<string>();
             internal bool SpotifyOk, TocaNavidad, Diciembre;
+            // (la 59, bug infinito-3) ¿se puede buscar en Spotify una que aun no tiene su cancion de Spotify? (las 30 de la hora, sin freno, con red y con
+            // llave). Si no, de las «por buscar» solo entran las ya buscadas (Sabidas: rocola_infinito_uris.txt), y gana lo de tu musica y lo ya sabido.
+            // Lo pone el hilo del cerebro al empezar cada pedido (las cuentas de la hora son suyas); de fabrica true (las pruebas del cerebro solo).
+            internal bool BuscarOk = true;
+            internal Dictionary<string, string[]> Sabidas;
             internal int Animo;                                           // 0 sigue lo que suena, 1 mas tranquilo, 2 mas movido (el boton del telefono)
             internal double Sesgo;                                        // lo aprendido de lo que el dueno salto (hacia mas tranquilo, negativo, o mas movido)
             internal readonly HashSet<string> Rechazados = new HashSet<string>(StringComparer.Ordinal);   // artistas de lo que salto o quito (2 h)
@@ -700,12 +705,12 @@ namespace Rocola
                 {
                     if (a.DeSpotify != null) { int j = 0; foreach (InfPieza p in a.DeSpotify) { if (j++ >= RocolaOsInfPorArtista) break; if (tits.Add(p.TitKey)) cands.Add(p); } }
                     // sus mas conocidas, de la tabla (ya con su intensidad): se buscan en Spotify solo si se eligen
-                    if (a.Conocidas != null) { int j = 0; foreach (InfPieza p in a.Conocidas) { if (j++ >= RocolaOsInfPorArtista) break; if ((noEstan == null || !noEstan.Contains(p.Clave)) && tits.Add(p.TitKey)) cands.Add(p); } }
+                    if (a.Conocidas != null) { int j = 0; foreach (InfPieza p in a.Conocidas) { if (j++ >= RocolaOsInfPorArtista) break; if ((noEstan == null || !noEstan.Contains(p.Clave)) && RocolaOsInfSeBusca(ped, p.Clave) && tits.Add(p.TitKey)) cands.Add(p); } }
                     else if (a.DeSpotify == null && !a.SpotifyPedido && a.Locales.Count < 3) r.Pedir.Add(a);
                     // las de su lista de gustos que no estan ni en tu musica ni en su «lo mejor»: se buscan solo si se eligen
                     if (a.Gustos > 0)
                         foreach (InfGusto g in ix.Gustos)
-                            if (g.ArtKey == a.Key && !tits.Contains(g.TitKey) && (noEstan == null || !noEstan.Contains(g.ArtKey + "\n" + g.TitKey)))
+                            if (g.ArtKey == a.Key && !tits.Contains(g.TitKey) && (noEstan == null || !noEstan.Contains(g.ArtKey + "\n" + g.TitKey)) && RocolaOsInfSeBusca(ped, g.ArtKey + "\n" + g.TitKey))
                             { tits.Add(g.TitKey); cands.Add(new InfPieza { Titulo = g.Titulo, Artista = g.Artista, ArtKey = g.ArtKey, TitKey = g.TitKey, Genero = a.Genero, Anio = a.Anio, Pais = a.Pais, DurMs = g.Seg * 1000, Gusto = true, PorResolver = true }); }
                 }
             }
@@ -774,6 +779,18 @@ namespace Rocola
             return r;
         }
         private static bool RocolaOsInfFueraGenero(string g) { return g != null && Array.IndexOf(RocolaOsInfGenerosFuera, g) >= 0; }
+        // (la 59, bug infinito-3) una «por buscar» solo entra si se puede preguntar a Spotify ahora, o si ya se busco antes (no gasta peticion)
+        private static bool RocolaOsInfSeBusca(InfPedido ped, string clave) { return ped.BuscarOk || (ped.Sabidas != null && ped.Sabidas.ContainsKey(clave)); }
+        // (la 59, bug infinito-3) LO QUE CONTESTO LA BUSQUEDA de una «por buscar» (1 encontrada, 0 Spotify contesto y no la tiene, -1 no se pudo preguntar:
+        // sin cupo en la hora, frenado, sin red, sin respuesta en 8 s o con error). Solo con 0 se tacha para la sesion; con -1 ya no se busca nada en este
+        // pedido (gana lo de tu musica y lo ya sabido) y la siguiente vez se vuelve a intentar. Antes las tres se tachaban para toda la noche y, si las 8
+        // mejores eran por buscar, el infinito se quedaba sin que poner. true = la elegida ya tiene su cancion de Spotify.
+        private static bool RocolaOsInfTrasBuscar(InfPieza p, int estado, HashSet<string> noEstan, InfPedido ped)
+        {
+            if (estado > 0) return true;
+            if (estado == 0) noEstan.Add(p.Clave); else ped.BuscarOk = false;
+            return false;
+        }
         // ¿puede sonar? (lo que NUNCA)
         // perdon: 0 nada; 1 se perdona lo de las 3 horas (menos las 2 ultimas y lo que espera en la fila); 2 tambien lo de los ultimos 3 artistas
         private static bool RocolaOsInfVale(InfPieza p, InfArtista a, InfPedido ped, bool regionalVale, List<InfSemilla> sem, int perdon = 0)
@@ -822,7 +839,7 @@ namespace Rocola
                     foreach (InfPieza p in a.Locales) if (p.TitKey == tk) { hallada = p; break; }
                     if (hallada == null && ped.SpotifyOk && a.DeSpotify != null) foreach (InfPieza p in a.DeSpotify) if (p.TitKey == tk) { hallada = p; break; }
                 }
-                if (hallada == null && ped.SpotifyOk && (noEstan == null || !noEstan.Contains(ak + "\n" + tk)))
+                if (hallada == null && ped.SpotifyOk && (noEstan == null || !noEstan.Contains(ak + "\n" + tk)) && RocolaOsInfSeBusca(ped, ak + "\n" + tk))
                     hallada = new InfPieza { Titulo = tit, Artista = art, ArtKey = ak, TitKey = tk, Genero = a != null ? a.Genero : null, Anio = a != null ? a.Anio : 0, Pais = a != null ? a.Pais : null, PorResolver = true };
                 if (hallada == null) continue;
                 hallada.Navidena = true;
