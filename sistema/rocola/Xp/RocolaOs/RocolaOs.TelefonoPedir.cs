@@ -120,8 +120,31 @@ namespace Rocola
             return prev;
         }
 
-        private sealed class TfResultado { internal object Dato; internal bool Spotify; internal long Hasta; }
+        private sealed class TfResultado { internal object Dato; internal bool Spotify; internal long Hasta; internal string Tel; internal long Vez; }
         private readonly Dictionary<string, TfResultado> tfRes = new Dictionary<string, TfResultado>(StringComparer.Ordinal);
+        // (la 59, telefono-2) cuantas busquedas lleva cada telefono: de cada uno se guardan solo los resultados de sus dos ultimas (la pagina muestra la ultima, o la
+        // de antes mientras otra va en camino). Antes, al pasar de 400 se borraban TODOS: las busquedas de un telefono dejaban al otro con «Esa búsqueda ya caducó».
+        private readonly Dictionary<string, long> tfVueltas = new Dictionary<string, long>(StringComparer.Ordinal);
+        private const int TfResTope = 400, TfResDeja = 300;
+
+        // empieza una busqueda de ESE telefono: quita lo vencido y sus resultados de antes de su penultima; si aun pasa del tope, los mas viejos. Da su vuelta.
+        private long TfPodaRes(string nombre, long ahora)
+        {
+            nombre = nombre ?? "";
+            long vez; tfVueltas.TryGetValue(nombre, out vez); vez++; tfVueltas[nombre] = vez;
+            if (tfVueltas.Count > 64) { tfVueltas.Clear(); tfVueltas[nombre] = vez; }   // (nombres de telefonos: 5 como mucho; por si acaso)
+            List<string> fuera = new List<string>();
+            foreach (KeyValuePair<string, TfResultado> kv in tfRes)
+                if (kv.Value.Hasta < ahora || (kv.Value.Tel == nombre && kv.Value.Vez < vez - 1)) fuera.Add(kv.Key);
+            foreach (string k in fuera) tfRes.Remove(k);
+            if (tfRes.Count > TfResTope)
+            {
+                List<KeyValuePair<string, TfResultado>> l = new List<KeyValuePair<string, TfResultado>>(tfRes);
+                l.Sort((a, b) => a.Value.Hasta.CompareTo(b.Value.Hasta));   // (Hasta sigue el orden en que se crearon)
+                for (int i = 0; i < l.Count - TfResDeja; i++) tfRes.Remove(l[i].Key);
+            }
+            return vez;
+        }
         private sealed class TfDeshacer { internal PlayItem It; internal int Indice; internal bool Devuelto; internal long Hasta; internal string Titulo = ""; }
         private TfDeshacer tfDeshacer;
 
@@ -244,8 +267,7 @@ namespace Rocola
         {
             texto = (texto ?? "").Trim(); if (texto.Length > 80) texto = texto.Substring(0, 80);
             long ahora = Environment.TickCount64;
-            foreach (string k in new List<string>(tfRes.Keys)) if (tfRes[k].Hasta < ahora) tfRes.Remove(k);
-            if (tfRes.Count > 400) tfRes.Clear();
+            long vez = TfPodaRes(nombre, ahora);
             StringBuilder s = new StringBuilder(2200);
             s.Append("\"busca\":{\"q\":").Append(RocolaOsTelefonoServidor.Q(texto)).Append(",\"local\":[");
             string norm = MotorBusqueda.Normaliza(texto);
@@ -259,7 +281,7 @@ namespace Rocola
                     if (nLoc >= RocolaOsTelefonoPedir.ResultadosLocales) break;
                     if (si.Kind != 2 || si.TrackRef == null || string.IsNullOrEmpty(si.TrackRef.Path) || !vistas.Add(si.TrackRef.Path)) continue;
                     if (EstaDanada(si.TrackRef.Path) || RocolaOsAliasEsconder.Cancion(si.TrackRef.Path) || (si.AlbumRef != null && RocolaOsAliasEsconder.Disco(si.AlbumRef.Folder))) continue;   // (la 55, X10: ni lo escondido, aunque la biblioteca aun no se vuelva a leer)
-                    string id = TfToken(); tfRes[id] = new TfResultado { Dato = si, Hasta = ahora + 600000 };
+                    string id = TfToken(); tfRes[id] = new TfResultado { Dato = si, Hasta = ahora + 600000, Tel = nombre ?? "", Vez = vez };
                     s.Append(nLoc > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Title ?? "")))
                         .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Artist ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Album ?? "")))
                         .Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsTelefonoTapas.Apunta(si.AlbumRef != null ? si.AlbumRef.CoverPath : null, null))).Append('}');   // (la 57) su portada
@@ -301,7 +323,7 @@ namespace Rocola
                     if (c == null || !RocolaOsSpotify.EsUriDeCancion(c.Uri)) continue;
                     if (RocolaOsSpotifyExplicitas.Oculta(c)) continue;   // (la misma regla del buscador de la rocola; la 55, X10: y lo escondido)
                     RocolaOsSpotifyPista p = new RocolaOsSpotifyPista { Uri = c.Uri, Titulo = c.Titulo, Artista = c.Artista, Disco = c.Disco, DuracionMs = c.DuracionMs, PortadaUrl = c.PortadaUrl, DiscoUri = c.DiscoUri, Explicita = c.Explicita };
-                    string id = TfToken(); tfRes[id] = new TfResultado { Dato = p, Spotify = true, Hasta = ahora + 600000 };
+                    string id = TfToken(); tfRes[id] = new TfResultado { Dato = p, Spotify = true, Hasta = ahora + 600000, Tel = nombre ?? "", Vez = vez };
                     s.Append(nSp > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Titulo ?? "")))
                         .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Artista ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Disco ?? "")))
                         .Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(string.IsNullOrEmpty(p.PortadaUrl) ? "" : RocolaOsTelefonoTapas.Apunta(RocolaOsSpotify.RutaPortada(p), p))).Append('}');   // (la 57) su portada (se baja de Spotify cuando el telefono la pide)

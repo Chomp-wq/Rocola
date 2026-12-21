@@ -113,6 +113,28 @@ namespace Rocola
             f.credits = 3; f.queue.Clear();
             ok = f.TfCreaYGasta(() => false, () => false, "prueba 28");
             si("28: no entra (ya va seguida): el credito creado se quita (3)", !ok && f.credits == 3);
+
+            // ---------------- telefono-2: las busquedas de un telefono no borran los resultados que otro tiene en pantalla
+            typeof(Form1).GetField("tfRes", Priv).SetValue(f, new Dictionary<string, TfResultado>(StringComparer.Ordinal));
+            typeof(Form1).GetField("tfVueltas", Priv).SetValue(f, new Dictionary<string, long>(StringComparer.Ordinal));
+            long ms = 1000000; int nTok = 0;
+            Func<string, int, List<string>> busca = (tel, cuantos) =>
+            {
+                ms += 50; long vez = f.TfPodaRes(tel, ms); List<string> ids = new List<string>();
+                for (int i = 0; i < cuantos; i++) { string id = "t" + (nTok++); f.tfRes[id] = new TfResultado { Dato = id, Hasta = ms + 600000, Tel = tel, Vez = vez }; ids.Add(id); }
+                return ids;
+            };
+            List<string> delDueno = busca("Dueno", 8);
+            List<string> ultima = null, penultima = null;
+            for (int i = 0; i < 60; i++) { penultima = ultima; ultima = busca("Encargado", 30); }   // (1 800 resultados del otro telefono: antes, al pasar de 400 se borraba todo)
+            si("telefono-2: tras 60 busquedas del otro telefono (1 800 resultados), los 8 que el dueno tiene en pantalla siguen", delDueno.TrueForAll(x => f.tfRes.ContainsKey(x)));
+            si("telefono-2: del otro telefono quedan sus dos ultimas busquedas (" + f.tfRes.Count + " en total, tope " + TfResTope + ")", ultima.TrueForAll(x => f.tfRes.ContainsKey(x)) && penultima.TrueForAll(x => f.tfRes.ContainsKey(x)) && f.tfRes.Count == 8 + 60 && f.tfRes.Count <= TfResTope);
+            List<string> d2 = busca("Dueno", 8), d3 = busca("Dueno", 8);
+            si("telefono-2: con un solo telefono se guardan sus dos ultimas busquedas y la de antes se va", !delDueno.Exists(x => f.tfRes.ContainsKey(x)) && d2.TrueForAll(x => f.tfRes.ContainsKey(x)) && d3.TrueForAll(x => f.tfRes.ContainsKey(x)));
+            for (int i = 0; i < 20; i++) busca("Tel " + i, 30);
+            si("telefono-2: con muchos telefonos el total no pasa del tope y se van los mas viejos (" + f.tfRes.Count + ")", f.tfRes.Count <= TfResTope && f.tfRes.Count >= TfResDeja && !d2.Exists(x => f.tfRes.ContainsKey(x)));
+            ms += 700000; busca("Otro", 1);
+            si("telefono-2: lo vencido (10 min) se quita", f.tfRes.Count == 1);
         }
     }
 }

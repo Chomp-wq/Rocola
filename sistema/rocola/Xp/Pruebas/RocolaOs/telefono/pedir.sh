@@ -10,6 +10,8 @@
 #            apagon (la 59, ERRORES-59 punto 25: lo que puso el telefono pasa un apagon con su marca: el estado vivo dice «T», al volver no da creditos
 #                    -tampoco la que ya no esta en el disco- y quitarla no devuelve nada; necesita D0 con «Otra Banda/01 Tema 1.mp3» y sus hermanas,
 #                    las de dueno55/datos.sh)
+#            tokens (la 59, telefono-2: con dos telefonos, las busquedas de uno -mas de 400 resultados- no dejan al otro con «Esa búsqueda ya caducó»;
+#                    con D0=/tmp/rocola-infinito/datos0 o cualquier musica donde «la» encuentre algo)
 #            relevo (la 59, ERRORES-59 punto 22: quitar la siguiente cuando ya esta armada para entrar sin pausa; la quitada NO suena. Necesita D0 con la musica de
 #                    telefono-fila/datos.sh: tonos de 25 s)
 #            pagina (el JS: sintaxis con node, sin nada fuera de la rocola)
@@ -20,7 +22,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: pedir.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagada pone cliente rota apagon relevo pagina web caps}"
+escenas="${*:-apagada pone cliente rota tokens apagon relevo pagina web caps}"
 W=${W:-/root/rocola-trabajo/v55/TF-w}
 D0=${D0:-/root/rocola-trabajo/obra49-AR/w/datos0}
 PUERTO=${PUERTO:-18761}
@@ -230,6 +232,32 @@ if [[ " $escenas " == *" rota "* ]]; then
     si "rota: la bitacora dice que la puso el telefono (o que no pudo)" bash -c "grep -qE 'puso «|no pudo poner' '$W/rota/bitacora.txt'"
   else echo "MAL   rota: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin rota
+fi
+
+# ====================================================================================================================================
+# (la 59, telefono-2) DOS TELEFONOS QUE BUSCAN: antes los resultados de todos iban en un solo diccionario y al pasar de 400 se borraban TODOS; el
+# primero tocaba «Poner» y le salia «Esa búsqueda ya caducó». Los dos telefonos se enlazan antes de abrir la rocola (su hash en el archivo de llaves).
+if [[ " $escenas " == *" tokens "* ]]; then
+  echo "== tokens (dos telefonos: las busquedas de uno no borran lo que el otro tiene en pantalla)"
+  d=$(datosP tokens)
+  llave() { python3 -c 'import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))'; }
+  KD=$(llave); KO=$(llave); ahora=$(date +%s)
+  for par in "$KD Dueno" "$KO Otro"; do set -- $par; printf '%s\t%s\t%s\t%s\n' "$(printf %s "$1" | sha256sum | cut -c1-64)" "$2" "$ahora" "$ahora" >> "$d/rocola_telefonos_llave.txt"; done
+  chmod 600 "$d/rocola_telefonos_llave.txt"
+  arranca tokens "$d" 120 ""
+  if espera_puerto; then
+    B=http://127.0.0.1:$PUERTO; o="$W/tokens"
+    for i in $(seq 1 60); do H "$B/t/$KD/api/pedir/buscar?q=la" > "$o/d.json"; n=$(J1 'len(d["busca"]["local"])' < "$o/d.json"); [ "${n:-0}" -gt 0 ] && break; sleep 0.5; done
+    ID=$(J1 'd["busca"]["local"][0]["id"]' < "$o/d.json"); n=0; total=0
+    while [ $total -le 450 ] && [ $n -lt 200 ]; do
+      q=$(echo "la noche de amanecer cartas faroles ruido mirando" | cut -d' ' -f$((n % 8 + 1)))
+      c=$(H "$B/t/$KO/api/pedir/buscar?q=$q" | J1 'len(d["busca"]["local"])'); total=$((total + ${c:-0})); n=$((n + 1)); sleep 0.22
+    done
+    echo "  (el otro telefono: $n busquedas, $total resultados)"
+    c=$(curl -s -o "$o/pone.json" -w '%{http_code}' --max-time 20 -X POST "$B/t/$KD/api/pedir/poner?id=$ID")
+    si "tokens: el dueno pone lo que tenia en pantalla despues de $total resultados del otro telefono ($c; antes 404 «Esa búsqueda ya caducó»)" test "$c" = 200
+  else echo "MAL   tokens: no abrio el puerto"; mal=$((mal + 1)); fi
+  kill -TERM $PID 2>/dev/null; fin tokens
 fi
 
 # ====================================================================================================================================
