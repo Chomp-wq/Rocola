@@ -87,7 +87,7 @@ namespace Rocola
             internal Dictionary<string, int> Anios;     // ruta -> dato de Nostalgia (RocolaOsAnios.Publicado)
             internal HashSet<string> Fuera = new HashSet<string>(StringComparer.Ordinal);   // artistas que el dueno saco (rocola_infinito_fuera.txt)
             internal readonly List<InfArtista> ConMusica = new List<InfArtista>();          // los que tienen algo en tu musica (el ultimo recurso: nunca callada)
-            internal int ArtistasCatalogo, ArtistasLocales, ArtistasTabla;
+            internal int ArtistasCatalogo, ArtistasLocales, ArtistasTabla, ArtistasDeMas;
         }
         // lo que la pantalla le pasa al cerebro (una foto: el cerebro corre en su hilo)
         private sealed class InfPedido
@@ -411,10 +411,14 @@ namespace Rocola
                     using (StreamReader r = new StreamReader(st, Encoding.UTF8))
                     {
                         InfArtista a = null; string l;
+                        List<InfArtista> losA = new List<InfArtista>(1600);   // en orden: las lineas S dicen el numero
+                        // cada clave repetida se guarda UNA vez (un artista sale como parecido en muchas listas)
+                        Dictionary<string, string> claves = new Dictionary<string, string>(StringComparer.Ordinal);
                         while ((l = r.ReadLine()) != null)
                         {
                             if (l.Length < 3 || l[1] != '\t') continue;
                             string[] c = l.Split('\t');
+                            if (l[0] == 'S') { if (c.Length >= 5) RocolaOsInfLeeDeMas(ix, c, losA); continue; }
                             if (l[0] == 'A')
                             {
                                 string key = RocolaOsInfArtKey(c[1]);
@@ -422,6 +426,7 @@ namespace Rocola
                                 if (!ix.Artistas.TryGetValue(key, out a)) { a = new InfArtista { Nombre = c[1], Key = key }; ix.Artistas[key] = a; }
                                 if (a.Parecidos == null) a.Parecidos = new List<KeyValuePair<string, float>>();
                                 if (a.Conocidas == null) a.Conocidas = new List<InfPieza>();
+                                losA.Add(a);
                                 // (la 59, infinito-9) idioma y genero revisados (columnas 5 y 6; una tabla de antes no las trae)
                                 if (c.Length >= 5 && c[4].Length == 2) a.Idioma = c[4];
                                 if (c.Length >= 6 && c[5].Length > 0) { a.Genero = c[5]; a.GeneroDeTabla = true; }
@@ -432,6 +437,7 @@ namespace Rocola
                             else if (l[0] == 'P' && a != null && c.Length >= 3)
                             {
                                 string k = RocolaOsInfArtKey(c[1]); int peso;
+                                string ya; if (claves.TryGetValue(k, out ya)) k = ya; else claves[k] = k;
                                 if (k.Length > 0 && k != a.Key && int.TryParse(c[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out peso)) a.Parecidos.Add(new KeyValuePair<string, float>(k, Math.Max(0, Math.Min(100, peso)) / 100f));
                             }
                             else if (l[0] == 'C' && a != null && c.Length >= 5)
@@ -448,6 +454,28 @@ namespace Rocola
                 }
             }
             catch { }
+        }
+        // (la 59, infinito-12) LOS ARTISTAS DE MAS: «S nombre clase idioma i:peso,...», solo sus parecidos (i: el numero del renglon A, desde 0). No traen
+        // canciones: las suyas salen de tu musica o de «lo mejor», como antes
+        private static void RocolaOsInfLeeDeMas(InfIndice ix, string[] c, List<InfArtista> losA)
+        {
+            string key = RocolaOsInfArtKey(c[1]);
+            if (key.Length == 0) return;
+            InfArtista a;
+            if (!ix.Artistas.TryGetValue(key, out a)) { a = new InfArtista { Nombre = c[1], Key = key }; ix.Artistas[key] = a; }
+            if (a.Parecidos != null) return;   // (otro escrito igual ya estaba: manda el primero)
+            if (c[2] == "R" || c[2] == "T") a.Clase = c[2][0];
+            if (c[3].Length == 2) a.Idioma = c[3];
+            string[] pares = c[4].Split(',');
+            a.Parecidos = new List<KeyValuePair<string, float>>(pares.Length);
+            foreach (string par in pares)
+            {
+                int dos = par.IndexOf(':'); int i, peso;
+                if (dos > 0 && int.TryParse(par.AsSpan(0, dos), NumberStyles.Integer, CultureInfo.InvariantCulture, out i) && i >= 0 && i < losA.Count
+                    && int.TryParse(par.AsSpan(dos + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out peso) && losA[i].Key != key)
+                    a.Parecidos.Add(new KeyValuePair<string, float>(losA[i].Key, Math.Max(0, Math.Min(100, peso)) / 100f));
+            }
+            ix.ArtistasDeMas++;
         }
         // (al cerrar el indice) las conocidas toman el genero, el ano y el pais de su artista, y si son de la lista de gustos
         private static void RocolaOsInfCierraParecidos(InfIndice ix)

@@ -703,7 +703,16 @@ namespace Rocola
             // lo de Spotify que ya se sabia sigue valiendo
             if (viejo != null) foreach (InfArtista va in viejo.Artistas.Values) { InfArtista a; if (va.DeSpotify != null && ix.Artistas.TryGetValue(va.Key, out a)) { a.DeSpotify = va.DeSpotify; a.SpotifyPedido = true; } }
             RocolaOsInfCierraIndice(ix, gustos);
-            RocolaOs.Apunta(RocolaOsInfFuncion, "el indice: " + ix.ArtistasLocales + " artistas de tu musica, " + ix.ArtistasCatalogo + " del catalogo" + (cat == null ? " (sin catalogo)" : "") + ", " + ix.ArtistasTabla + " de la tabla de parecidos, " + gustos.Count + " canciones de gustos (" + de + "), "
+            // (la 59, infinito-12) lo que aqui se pide junto: artistas de tu musica pedidos en la misma tanda en 2 noches o mas
+            int juntas = 0;
+            if (items != null && RocolaOsPedidas.Cargado)
+            {
+                Dictionary<string, string> rutaArtista = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (InfArtista a in ix.ConMusica)
+                    if (a.Discos != null) foreach (Album d in a.Discos) if (d != null && d.Tracks != null) foreach (Track t in d.Tracks) if (t != null && t.Path != null) rutaArtista[t.Path] = a.Key;
+                juntas = RocolaOsInfJuntaTandas(ix, rutaArtista);
+            }
+            RocolaOs.Apunta(RocolaOsInfFuncion, "el indice: " + ix.ArtistasLocales + " artistas de tu musica, " + ix.ArtistasCatalogo + " del catalogo" + (cat == null ? " (sin catalogo)" : "") + ", " + ix.ArtistasTabla + " de la tabla de parecidos y " + ix.ArtistasDeMas + " solo con parecidos, " + juntas + " por lo que aqui se pide junto, " + gustos.Count + " canciones de gustos (" + de + "), "
                 + ix.Fuera.Count + " artistas fuera; " + (Environment.TickCount64 - t0) + " ms");
             return ix;
         }

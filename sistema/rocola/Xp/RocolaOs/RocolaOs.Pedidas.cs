@@ -17,7 +17,7 @@ using System.Text;
 
 namespace Rocola
 {
-    internal static class RocolaOsPedidas
+    internal static partial class RocolaOsPedidas
     {
         internal const int Tope = 4000, DiasLocal = 56, DiasSpotify = 7;
         internal const int TandaSeguidaMin = 10, TandaCreditosMin = 60;

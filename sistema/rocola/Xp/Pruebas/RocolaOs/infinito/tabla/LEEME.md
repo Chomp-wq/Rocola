@@ -9,6 +9,13 @@ poniendo canciones»). De cada uno dice:
   Unidos y canta en español); género solo si el catálogo no lo sabe o está mal. Columna vacía: vale lo del catálogo.
 - `P parecido peso`: los artistas que escucha la misma gente (hasta 14), con su peso de 1 a 100.
 - `C título segundos intensidad puesto`: sus canciones más conocidas (hasta 8) con la intensidad medida (0 tranquila a 1 movida).
+- `S nombre clase idioma i:peso,…` (al final): unos 1 900 artistas más, los más famosos del catálogo que no están arriba, **solo con sus parecidos**
+  (hasta 8, siempre de los de arriba: `i` es el número del renglón `A`, desde 0). Sus canciones salen de tu música o de «lo mejor», como antes. Se
+  buscaron 3 500 (`EXTRAS`); quedan los que tienen 2 parecidos o más entre los de arriba. Su identificador sale de uno de sus discos del catálogo
+  (ListenBrainz, 40 de una vez). `CON_EXTRAS=0` no los escribe.
+
+Aparte, la rocola suma al armar su índice lo que ya sabe: artistas de tu música pedidos en la misma tanda en 2 noches o más (peso 0,3;
+`RocolaOs.InfinitoTandas.cs`).
 
 ## De dónde sale
 
