@@ -223,6 +223,11 @@ namespace Rocola
             Si("igual al objetivo: nada que corregir", Form1.RocolaOsTonoPedidoDe(new float[] { 40, 40, 40, 40, 40, 40, 40, 40 }, meta, 0f) == null);
             float[] p2 = Form1.RocolaOsTonoPedidoDe(c1, meta, 8000f);
             Si("lo que esta sobre el corte de agudos de la cancion no se toca (corte 8 kHz: bandas de 10 y 15,8 kHz en 0)", p2 != null && p2[6] == 0f && p2[7] == 0f);
+            // (la 59, bug 1) una cancion igual al promedio, con los agudos cortados, no pide nada (antes subia parejo todas sus bandas)
+            float[] caida = { 60, 56, 50, 44, 38, 33, 28, 22 }, metaCaida; bool[] vm;
+            RocolaOsTonoTabla.Forma(caida, 0f, out metaCaida, out vm);
+            float[] p16 = Form1.RocolaOsTonoPedidoDe(caida, metaCaida, 16000f), p11 = Form1.RocolaOsTonoPedidoDe(caida, metaCaida, 11500f);
+            Si("igual al promedio y con corte de 16 o de 11,5 kHz: nada que corregir (" + (p16 == null ? "nada" : N(p16[3]) + " dB") + " y " + (p11 == null ? "nada" : N(p11[3]) + " dB") + ")", p16 == null && p11 == null);
             // la tabla: guardar, volver a leer y que un archivo cambiado ya no valga; el objetivo con 30 canciones
             string dir = Path.Combine(Path.GetTempPath(), "tec-tono-" + Environment.ProcessId); Directory.CreateDirectory(dir);
             string cancion = Path.Combine(dir, "a.mp3"); File.WriteAllBytes(cancion, new byte[1000]);

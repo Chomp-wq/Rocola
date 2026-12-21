@@ -238,15 +238,19 @@ namespace Rocola
             float[] f; bool[] vale;
             if (!RocolaOsTonoTabla.Forma(d, corte, out f, out vale)) return null;
             double dif = 0; int nb = 0;
-            for (int b = 0; b < 8; b++) { if (!vale[b] || float.IsNaN(meta[b])) continue; dif += Math.Abs(meta[b] - f[b]); nb++; }
+            // (la 59, bug 1 de la tecnica 25) la forma de la cancion va restada de la media de SUS bandas (sin las de arriba de su corte) y el promedio, de
+            // las 8: esa diferencia de medias subia parejo todo un MP3 con los agudos cortados, sin corregir nada. Se quita antes de medir lo que se aparta.
+            double par = 0; for (int b = 0; b < 8; b++) { if (!vale[b] || float.IsNaN(meta[b])) continue; par += meta[b] - f[b]; nb++; }
             if (nb < 3) return null;
+            par /= nb;
+            for (int b = 0; b < 8; b++) { if (!vale[b] || float.IsNaN(meta[b])) continue; dif += Math.Abs(meta[b] - f[b] - par); }
             dif /= nb;
             double fuerza = dif <= 3.0 ? 0.5 : Math.Max(0.25, 0.5 - 0.05 * (dif - 3.0));
             float[] p = new float[8]; bool algo = false;
             for (int b = 0; b < 8; b++)
             {
                 if (!vale[b] || float.IsNaN(meta[b])) continue;
-                double v = fuerza * (meta[b] - f[b]);
+                double v = fuerza * (meta[b] - f[b] - par);
                 v = Math.Max(-RocolaOsTonoMaxDb, Math.Min(RocolaOsTonoMaxDb, v));
                 if (Math.Abs(v) < 0.1) v = 0;
                 p[b] = (float)v; if (v != 0) algo = true;
