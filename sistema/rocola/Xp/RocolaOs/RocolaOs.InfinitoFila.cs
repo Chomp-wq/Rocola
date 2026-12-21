@@ -98,17 +98,16 @@ namespace Rocola
             RocolaOsInfMiraLoQueSuena();
             bool on = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn);
             RocolaOsInfRehaceUris();
-            if (!on) { RocolaOsInfQuitaDeLaFila(false); lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; rocolaOsInfPedido = null; } rocolaOsInfIxVer = int.MinValue; return; }
+            if (!on) { RocolaOsInfQuitaDeLaFila(false, "se apago el infinito"); lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; rocolaOsInfPedido = null; } rocolaOsInfIxVer = int.MinValue; return; }
             if (startupReadPending || libBuilding) return;
             // 1. LO PAGADO MANDA: lo del infinito que espera delante de algo puesto a mano sale de la fila
             bool hayManual = false, hayInf = false;
             foreach (PlayItem q in queue) { if (q == null) continue; if (RocolaOsInfEs(q)) hayInf = true; else hayManual = true; }
-            if (hayManual && hayInf) { RocolaOsInfQuitaDeLaFila(true); hayInf = false; foreach (PlayItem q in queue) if (RocolaOsInfEs(q)) hayInf = true; }
+            if (hayManual && hayInf) { RocolaOsInfQuitaDeLaFila(true, "lo puesto a mano va antes"); hayInf = false; foreach (PlayItem q in queue) if (RocolaOsInfEs(q)) hayInf = true; }
             if (hayManual || hayInf) return;
             // 2. CUANTO LE FALTA A LA QUE SUENA
-            double resta = -1;
+            double resta = RocolaOsInfResta();
             PlayItem n = nowPlaying;
-            if (n != null && !n.IsVideo) { try { IAudioSource r = reader; if (r != null && r.TotalTime.TotalSeconds > 1) resta = Math.Max(0, (r.TotalTime - r.CurrentTime).TotalSeconds); } catch { resta = -1; } }
             string firma = RocolaOsInfFirma();
             InfEleccion listo; string listoFirma; bool pensando;
             lock (rocolaOsInfCerrojo) { listo = rocolaOsInfListo; listoFirma = rocolaOsInfListoFirma; pensando = rocolaOsInfPensando; }
@@ -125,6 +124,14 @@ namespace Rocola
             if (!pensando && (firma != rocolaOsInfFalloFirma || Environment.TickCount64 >= rocolaOsInfFalloHasta)) RocolaOsInfPide(firma);
         }
         private string rocolaOsInfFalloFirma = ""; private long rocolaOsInfFalloHasta; private string rocolaOsInfFalloDicho = ""; private long rocolaOsInfFalloDichoMs;
+        // cuanto le falta a la que suena, en segundos (-1: nada suena, es un video o no se sabe)
+        private double RocolaOsInfResta()
+        {
+            PlayItem n = nowPlaying;
+            if (n == null || n.IsVideo) return -1;
+            try { IAudioSource r = reader; if (r != null && r.TotalTime.TotalSeconds > 1) return Math.Max(0, (r.TotalTime - r.CurrentTime).TotalSeconds); } catch { }
+            return -1;
+        }
 
         // la firma de lo que suena y lo puesto a mano (si cambia, la elegida ya no va)
         private string RocolaOsInfFirma()
@@ -240,7 +247,8 @@ namespace Rocola
         }
 
         // ================================================================== quitar de la fila lo del infinito (lo pagado manda, o se apago)
-        private void RocolaOsInfQuitaDeLaFila(bool soloDelanteDeManual)
+        // («por»: lo que dice la bitacora; bug infinito-5: antes decia «se apago el infinito» tambien al cambiar el animo)
+        private void RocolaOsInfQuitaDeLaFila(bool soloDelanteDeManual, string por)
         {
             bool cambio = false;
             for (int i = 0; i < queue.Count; i++)
@@ -255,7 +263,7 @@ namespace Rocola
                 }
                 if (i == 0 && (TfPorAcabar() || !RocolaOsTfSueltaRelevo())) continue;   // (su relevo ya entro: se queda)
                 queue.RemoveAt(i); i--; cambio = true; rocolaOsInfQuitadas++;
-                RocolaOs.Apunta(RocolaOsInfFuncion, "sale de la fila «" + (q.Song != null ? q.Song.Title : "") + "»: " + (soloDelanteDeManual ? "lo puesto a mano va antes" : "se apago el infinito"));
+                RocolaOs.Apunta(RocolaOsInfFuncion, "sale de la fila «" + (q.Song != null ? q.Song.Title : "") + "»: " + por);
             }
             if (cambio) { RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente(); UpdateNowPlayingUI(); RocolaOsInfRehaceUris(); }
         }
@@ -373,17 +381,21 @@ namespace Rocola
             bool on = v == "1";
             RocolaOs.PonAjuste(RocolaOsInfClaveOn, on ? "1" : "0");
             RocolaOs.Apunta(RocolaOsInfFuncion, "«" + nombre + "» " + (on ? "encendio" : "apago") + " el infinito");
-            if (!on) { RocolaOsInfQuitaDeLaFila(false); lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; rocolaOsInfPedido = null; } }
+            if (!on) { RocolaOsInfQuitaDeLaFila(false, "se apago el infinito"); lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; rocolaOsInfPedido = null; } }
             else { RocolaOsInfDespierta(); RocolaOsInfLatido(); }
             return TfRespuesta("\"resultado\":{\"ok\":true}");
         }
         private void RocolaOsInfDespierta() { lastInput = DateTime.Now; lastInputTick = Environment.TickCount; }
         // (al cambiar el animo) la del infinito que ya esperaba en la fila se cambia por otra, si su relevo aun no entro
+        // (la 59, bug infinito-5) NO si a la que suena le quedan 25 s o menos (o no se sabe) ni con el relevo sin pausa ya armado: la del infinito entra a la
+        // fila justo a 25 s del final, y pensar otra (a nice 19: medir, buscar en Spotify) puede tardar mas de lo que le queda a la que suena: se quedaba
+        // callada y sin relevo. Entonces el animo vale desde la siguiente (la que ya espera se queda).
         private bool RocolaOsInfQuitaLaElegida()
         {
             bool manual = false; foreach (PlayItem q in queue) if (q != null && !RocolaOsInfEs(q)) manual = true;
             if (manual) return false;
-            int antes = queue.Count; RocolaOsInfQuitaDeLaFila(false);
+            if (nowPlaying != null) { double resta = RocolaOsInfResta(); if (resta < 0 || resta <= RocolaOsInfEntraSeg || cadenaPreparada != null) return false; }
+            int antes = queue.Count; RocolaOsInfQuitaDeLaFila(false, "cambio el animo");
             return queue.Count != antes;
         }
         // lo de «pedir» del estado: vacio con la funcion apagada (asi el estado sale como en la 58)

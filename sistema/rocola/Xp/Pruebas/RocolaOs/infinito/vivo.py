@@ -70,8 +70,19 @@ si('lo del infinito no se guarda en el estado vivo', s.get('t') is None or (s.ge
 # el animo (Auto, Tranquilo, Movido): solo el dueno; se recuerda
 cod, _ = pide(E, 'pedir/infinito', {'animo': '2'}, 'POST')
 si('el encargado no puede cambiar el animo (' + str(cod) + ')', cod == 403)
+# (bug infinito-5) cambiar el animo no saca de la fila la del infinito que ya espera (entro a 25 s o menos del final): vale desde la siguiente. Antes la quitaba
+# (y si el cerebro tardaba en pensar otra, la que sonaba acababa sin siguiente) y la bitacora decia «se apago el infinito». Recien empezada una, con la suya en la fila:
+p = espera(lambda p: (p.get('suena') or {}).get('de') == 'infinito', 40)
+ya = (p.get('suena') or {}).get('t')
+p = espera(lambda p: (p.get('suena') or {}).get('t') not in (None, ya) and any(x.get('de') == 'infinito' for x in p.get('cola', [])), 45)
+esperaba = [x.get('t') for x in p.get('cola', []) if x.get('de') == 'infinito']
+sale0 = bitacora().count('sale de la fila')
 cod, j = pide(D, 'pedir/infinito', {'animo': '2'}, 'POST')
 si('el dueno pone el animo en «Movido» (' + str(cod) + '): ' + str(j.get('pedir', {}).get('inf', {}).get('animo')), cod == 200 and j.get('pedir', {}).get('inf', {}).get('animo') == 2)
+time.sleep(1.5)
+p = estado(); sigue = [x.get('t') for x in p.get('cola', []) if x.get('de') == 'infinito']
+si('cambiar el animo no saca de la fila la que ya esperaba (' + str(esperaba) + ' y despues ' + str(sigue) + ') y la bitacora no dice «se apago el infinito»',
+   bool(esperaba) and (sigue[:1] == esperaba[:1] or (p.get('suena') or {}).get('t') == esperaba[0]) and bitacora().count('sale de la fila') == sale0 and 'se apago el infinito' not in bitacora())
 cod, j = pide(D, 'pedir/infinito', {'animo': '7'}, 'POST')
 si('un animo que no existe se rechaza (' + str(cod) + ')', cod == 400)
 cod, j = pide(D, 'pedir/infinito', {'animo': '0'}, 'POST')
