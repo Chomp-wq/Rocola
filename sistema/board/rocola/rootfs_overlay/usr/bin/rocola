@@ -102,8 +102,11 @@ prog_cayo() {   # $1: el motivo; solo cuenta si lo que se abrio fue un programa 
 ESPERA_TUBO=$RUN/.espera.$$; ESPERA_OK=
 if [ -z "$ROCOLA_SIN_ESPERA" ] && { mkfifo "$ESPERA_TUBO" && ( exec 7<>"$ESPERA_TUBO" ); } 2>/dev/null; then exec 7<>"$ESPERA_TUBO"; ESPERA_OK=1; fi
 rm -f "$ESPERA_TUBO" 2>/dev/null
+# (la 59, punto 32) AL PASAR EL TIEMPO, el read de ash sale con 1 y el de bash con 142 (128 + SIGALRM), como podria hacerlo un BusyBox nuevo; con
+# 142 se caia al sleep y cada espera duraba el doble (el vigilante revisaba cada 10 s y no cada 5). Ahora valen 0, 1 y cualquiera mayor a 128
+# (tambien una senal que corta la espera, como cortaba al sleep). Lo demas (2: un BusyBox sin decimales en read -t) sigue cayendo al sleep.
 espera() {
-	if [ -n "$ESPERA_OK" ] && [ -p /proc/self/fd/7 ]; then read -r -t "$1" _esp <&7 2>/dev/null; [ $? -le 1 ] && return 0; fi   # (-p: el 7 sigue siendo la tuberia; si se cerrara, read volveria al instante con 1 y esto seria un bucle sin espera)
+	if [ -n "$ESPERA_OK" ] && [ -p /proc/self/fd/7 ]; then read -r -t "$1" _esp <&7 2>/dev/null; _esp_r=$?; { [ $_esp_r -le 1 ] || [ $_esp_r -gt 128 ]; } && return 0; fi   # (-p: el 7 sigue siendo la tuberia; si se cerrara, read volveria al instante con 1 y esto seria un bucle sin espera)
 	sleep "$1"
 }
 # (la 55) LO QUE EL BAR TIENE QUE DECIR DEL SISTEMA, UNA VEZ POR ENCENDIDO (sin preguntarle nada al dueno): ¿el nucleo tiene el reloj de alta resolucion
@@ -113,14 +116,25 @@ espera() {
 # Ctrl+F3 -> Equipo y el .zip del telefono lo guardan) y un resumen de un renglon a la bitacora. Se toma al abrir la rocola por primera vez y otra vez a los
 # 120 s, con la rocola ya pintando (la Radeon en reposo y trabajando no marca lo mismo). Solo lee: nada se cambia; de fondo y a nice 19.
 lee1() { _l1=; { read -r _l1 < "$1"; } 2>/dev/null; }   # (la primera linea de un archivo, en _l1; sin proceso)
+# (la 59, punto 33) EL RELOJ DE ALTA RESOLUCION, en _h (y en _hx por que, si hace falta): la linea «.hres_active : N» de /proc/timer_list. El nucleo solo
+# la escribe si trae CONFIG_HIGH_RES_TIMERS: si el archivo se lee y no la trae, es hres_active=0 (los plazos van al tick de 1 ms) y se dice por que.
+# Antes eso salia «hres_active ?» en cada arranque, igual que si no hubiera archivo, y era justo lo que el diagnostico queria saber. (Encender
+# CONFIG_HIGH_RES_TIMERS en linux.fragment pide la compilacion COMPLETA y lo decide el dueno: aqui solo se dice.) Sin archivo, _h queda vacio.
+TIMER_LIST=${ROCOLA_TIMER_LIST:-/proc/timer_list}
+hres_lee() {
+	_h=; _hx=
+	[ -r "$TIMER_LIST" ] || return 0
+	{ while read -r _a _b _c; do case $_a in .hres_active) _h="hres_active=$_c"; break ;; esac; done < "$TIMER_LIST"; } 2>/dev/null
+	[ -n "$_h" ] || { _h=hres_active=0; _hx=" (sin la linea .hres_active: el nucleo no trae CONFIG_HIGH_RES_TIMERS)"; }
+}
 equipo_sistema() {
 	_E=$RUN/rocola-equipo-sistema.txt
 	{
 		read -r _up _ < /proc/uptime; echo "--- $1: a los $_up s de prender, $(date '+%Y-%m-%d %H:%M:%S')"
 		while read -r _k _v _; do case $_k in MemTotal:|MemAvailable:) echo "$_k $_v kB" ;; esac; done < /proc/meminfo
 		dmesg 2>/dev/null | grep -iE 'VRAM|GTT|radeon.*(dpm|power)|BIOS-e820.*usable' | head -8 | sed 's/^/dmesg: /'
-		_h=; while read -r _a _b _c; do case $_a in .hres_active) _h="hres_active=$_c"; break ;; esac; done < /proc/timer_list 2>/dev/null
-		echo "timer_list: ${_h:-sin hres_active (no hay /proc/timer_list)} (1 = reloj de alta resolucion; 0 = los plazos se redondean al tick de 1 ms)"
+		hres_lee
+		echo "timer_list: ${_h:-sin hres_active (no se pudo leer $TIMER_LIST)}$_hx (1 = reloj de alta resolucion; 0 = los plazos se redondean al tick de 1 ms)"
 		for _f in /sys/devices/system/cpu/cpuidle/current_governor /sys/devices/system/cpu/cpuidle/current_governor_ro /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver \
 		          /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq \
 		          /sys/class/drm/card0/device/power_method /sys/class/drm/card0/device/power_dpm_state /sys/class/drm/card0/device/power_dpm_force_performance_level \
@@ -143,8 +157,8 @@ equipo_sistema() {
 	lee1 /sys/class/drm/card0/device/power_dpm_state; _s=${_l1:-sin_estado}
 	lee1 /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor; _g=${_l1:-sin_gobernador}
 	_t=; for _x in /sys/class/hwmon/hwmon*/temp1_input; do [ -r "$_x" ] || continue; lee1 "$_x"; _t="$_t ${_l1:-?}"; done
-	_h=; while read -r _a _b _c; do case $_a in .hres_active) _h="hres_active=$_c"; break ;; esac; done < /proc/timer_list 2>/dev/null
-	apunta "[equipo] $1: ${_h:-hres_active ?}; radeon dpm nivel=$_r estado=$_s; cpu gobernador=$_g; temperaturas(mC):${_t:- ?}; el detalle en $_E"
+	hres_lee
+	apunta "[equipo] $1: ${_h:-hres_active ? (no se pudo leer $TIMER_LIST)}${_hx:+ (nucleo sin CONFIG_HIGH_RES_TIMERS)}; radeon dpm nivel=$_r estado=$_s; cpu gobernador=$_g; temperaturas(mC):${_t:- ?}; el detalle en $_E"
 }
 PRIMERA=1
 # (la 55, SF) UNA CLAVE DE rocola_os.txt LEIDA DESDE EL LANZADOR (sin proceso: un read por renglon): `clave_os NOMBRE [DE_FABRICA]` deja el valor en

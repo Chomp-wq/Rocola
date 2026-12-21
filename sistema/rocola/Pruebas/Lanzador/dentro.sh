@@ -624,6 +624,11 @@ equipodiag)   # (la 55) EL DIAGNOSTICO DEL SISTEMA, UNA VEZ POR ENCENDIDO: /run/
 	ok "$(n '\[equipo\] al abrir la rocola: hres_active=' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice el reloj, la Radeon, la CPU y la temperatura"
 	echo 0 > /tmp/falso.cierra; sleep 1; killall -USR1 rocola-xp 2>/dev/null; sleep 6
 	ok "$(n '^--- al abrir la rocola' /run/rocola-equipo-sistema.txt)" 1 "al reabrir la rocola no se vuelve a tomar"
+	echo "  -- (la 59, punto 33) un nucleo sin CONFIG_HIGH_RES_TIMERS: /proc/timer_list sin la linea .hres_active"
+	limpia; printf 'Timer List Version: v0.9\ncpu: 0\n clock 0:\n' > /tmp/timer_list0
+	lanza ROCOLA_TIMER_LIST=/tmp/timer_list0; sleep 9
+	ok "$(n 'timer_list: hres_active=0 (sin la linea .hres_active' /run/rocola-equipo-sistema.txt)" 1 "el archivo dice hres_active=0 y por que (no «sin hres_active»)"
+	ok "$(n '\[equipo\] al abrir la rocola: hres_active=0 (nucleo sin CONFIG_HIGH_RES_TIMERS)' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice hres_active=0 (no «hres_active ?»)"
 	;;
 sinsleep|consleep)   # (la 55, SISTEMA6) LOS VIGILANTES DE FONDO DEL LANZADOR YA NO LANZAN UN sleep POR VUELTA (read -t sobre una tuberia). Un sleep que apunta quien lo
 	# llamo; entre los 4 y los 12 s de rocola abierta (el vigilante de la consola cada 1 s, los de 5 s y el de la memoria: antes ~15 sleeps) el lanzador
