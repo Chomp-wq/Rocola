@@ -67,6 +67,33 @@ try: est = open(os.path.join(DATOS, 'rocola_estado.txt'), encoding='utf-8', erro
 except Exception: est = ''
 s = estado().get('suena') or {}
 si('lo del infinito no se guarda en el estado vivo', s.get('t') is None or (s.get('t') or '#') not in est)
+# el animo (Auto, Tranquilo, Movido): solo el dueno; se recuerda
+cod, _ = pide(E, 'pedir/infinito', {'animo': '2'}, 'POST')
+si('el encargado no puede cambiar el animo (' + str(cod) + ')', cod == 403)
+cod, j = pide(D, 'pedir/infinito', {'animo': '2'}, 'POST')
+si('el dueno pone el animo en «Movido» (' + str(cod) + '): ' + str(j.get('pedir', {}).get('inf', {}).get('animo')), cod == 200 and j.get('pedir', {}).get('inf', {}).get('animo') == 2)
+cod, j = pide(D, 'pedir/infinito', {'animo': '7'}, 'POST')
+si('un animo que no existe se rechaza (' + str(cod) + ')', cod == 400)
+cod, j = pide(D, 'pedir/infinito', {'animo': '0'}, 'POST')
+si('la bitacora dice su intensidad (medida de tu musica)', 'su intensidad' in bitacora() and 'medida' in bitacora())
+si('lo medido se guarda en rocola_infinito_sonido.txt', os.path.exists(os.path.join(DATOS, 'rocola_infinito_sonido.txt')))
+# saltar una del infinito al poco de empezar: sin devolver nada, y ese artista no vuelve
+p = espera(lambda p: (p.get('suena') or {}).get('de') == 'infinito', 40)
+saltada = (p.get('suena') or {}).get('a')
+time.sleep(2)
+cod, j = pide(D, 'pedir/saltar', None, 'POST')
+time.sleep(3)
+p = estado()
+si('saltar una del infinito (' + str(cod) + ') no devuelve creditos (' + str(p.get('creditos')) + ')', cod == 200 and p.get('creditos') == c0)
+si('la bitacora apunta el salto y que ese artista no vuelve en 2 h', 'ese artista no vuelve en 2 h' in bitacora())
+despues = []
+fin = time.time() + 70
+while time.time() < fin:
+    q = estado(); s = q.get('suena') or {}
+    if s.get('de') == 'infinito' and (not despues or despues[-1] != s.get('a')): despues.append(s.get('a'))
+    if len(despues) >= 3: break
+    time.sleep(1)
+si('despues del salto sigue sola y sin ese artista: ' + str(despues), len(despues) >= 2 and saltada not in despues)
 # lo pagado manda: una a mano mientras suena el infinito -> la del infinito que espera sale de la fila; la a mano va primero
 cod, j = pide(D, 'pedir/buscar', {'q': 'boleros'})
 loc = j.get('busca', {}).get('local', []) if cod == 200 else []

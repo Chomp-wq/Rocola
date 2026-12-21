@@ -1,0 +1,393 @@
+# La siembra amplia de la tabla de parecidos: artistas que se piden en un bar o una fiesta en Mexico, de todos los generos. No son gustos de nadie:
+# sirven para que la tabla alcance a lo que ponga cualquiera. De cada uno se toman sus parecidos (ListenBrainz) y sus canciones mas conocidas.
+# rock en español
+Caifanes
+Soda Stereo
+Maná
+Café Tacvba
+El Tri
+Enanitos Verdes
+Hombres G
+Los Fabulosos Cadillacs
+Molotov
+Zoé
+Panteón Rococó
+Héroes del Silencio
+Enrique Bunbury
+Jaguares
+Los Prisioneros
+Gustavo Cerati
+Fobia
+La Maldita Vecindad y los Hijos del Quinto Patio
+Charly García
+Andrés Calamaro
+Los Rodríguez
+Fito Páez
+Duncan Dhu
+La Unión
+Mägo de Oz
+Kinky
+Plastilina Mosh
+Los Bunkers
+División Minúscula
+Babasónicos
+El Gran Silencio
+Control Machete
+Julieta Venegas
+Los Caligaris
+La Ley
+Miguel Mateos
+Los Auténticos Decadentes
+Rata Blanca
+Ángeles del Infierno
+Haragán y Cía
+# pop en español
+Luis Miguel
+Juan Gabriel
+José José
+Rocío Dúrcal
+Shakira
+Thalía
+Paulina Rubio
+Alejandro Sanz
+Ricardo Arjona
+Reik
+Camila
+Sin Bandera
+Ha*Ash
+Jesse & Joy
+Timbiriche
+Flans
+Mecano
+Gloria Trevi
+Alejandra Guzmán
+Belanova
+Moderatto
+RBD
+Juanes
+Enrique Iglesias
+Ricky Martin
+Chayanne
+Miguel Bosé
+La Oreja de Van Gogh
+Natalia Lafourcade
+Mon Laferte
+Carlos Rivera
+Morat
+Sebastián Yatra
+Kabah
+OV7
+Magneto
+Fey
+Aleks Syntek
+Benny Ibarra
+Yuridia
+Laura Pausini
+Franco De Vita
+Carlos Vives
+Fonseca
+Bacilos
+Maluma
+Danna Paola
+Kenia Os
+# baladas
+Camilo Sesto
+Raphael
+Julio Iglesias
+José Luis Perales
+Roberto Carlos
+Leo Dan
+Napoleón
+Emmanuel
+Yuri
+Daniela Romo
+Ana Gabriel
+Marco Antonio Solís
+Cristian Castro
+Mijares
+Pandora
+Lupita D'Alessio
+Amanda Miguel
+Dulce
+José María Napoleón
+Sandro
+Nino Bravo
+Rocío Jurado
+Isabel Pantoja
+Los Ángeles Negros
+Los Terrícolas
+Los Pasteles Verdes
+Ricardo Montaner
+Luis Fonsi
+Armando Manzanero
+# cumbia, tropical y sonidero
+Los Ángeles Azules
+La Sonora Dinamita
+Celso Piña
+Grupo Cañaveral
+La Sonora Santanera
+Margarita la Diosa de la Cumbia
+Los Askis
+Aniceto Molina
+Rigo Tovar
+Grupo Kual
+Los Yaguarú
+Chico Che
+Mike Laure
+Grupo Soñador
+Los Llayras
+Los Telez
+Tropicalísimo Apache
+Junior Klan
+La Sonora Matancera
+Raymix
+Grupo Niche
+Los Mirlos
+Kumbia Kings
+Los Kumbia Kings
+Los Socios del Ritmo
+Fito Olivares
+Acapulco Tropical
+La Luz Roja de San Marcos
+Los Karkik's
+Sonora Tropicana
+# salsa, merengue y bachata
+Marc Anthony
+Héctor Lavoe
+Willie Colón
+Celia Cruz
+Rubén Blades
+Gilberto Santa Rosa
+Oscar D'León
+El Gran Combo de Puerto Rico
+Joe Arroyo
+Frankie Ruiz
+Eddie Santiago
+Jerry Rivera
+Víctor Manuelle
+La India
+Juan Luis Guerra
+Elvis Crespo
+Wilfrido Vargas
+Romeo Santos
+Aventura
+Prince Royce
+Olga Tañón
+Los Van Van
+Buena Vista Social Club
+Tito Puente
+Dark Latin Groove
+Maelo Ruiz
+# reggaetón y urbano
+Daddy Yankee
+Don Omar
+Wisin & Yandel
+Bad Bunny
+J Balvin
+Karol G
+Ozuna
+Nicky Jam
+Feid
+Rauw Alejandro
+Tego Calderón
+Ivy Queen
+Plan B
+Zion & Lennox
+Arcángel
+Anuel AA
+Farruko
+Calle 13
+Cartel de Santa
+Sech
+Myke Towers
+Becky G
+# regional de antes (ranchero, norteño, grupero, banda viejita)
+Vicente Fernández
+Antonio Aguilar
+Pedro Infante
+Jorge Negrete
+José Alfredo Jiménez
+Javier Solís
+Los Tigres del Norte
+Ramón Ayala
+Los Cadetes de Linares
+Chalino Sánchez
+Los Tucanes de Tijuana
+Joan Sebastian
+Los Bukis
+Los Temerarios
+Bronco
+Los Yonic's
+Selena
+Intocable
+Pepe Aguilar
+Alejandro Fernández
+Banda Machos
+Los Invasores de Nuevo León
+Lorenzo de Monteclaro
+Cornelio Reyna
+Los Alegres de Terán
+Lola Beltrán
+Lucha Villa
+Chavela Vargas
+Cuco Sánchez
+Juan Gabriel
+Grupo Bryndis
+Los Acosta
+Los Caminantes
+Liberación
+Los Rieleros del Norte
+Los Huracanes del Norte
+Conjunto Primavera
+La Mafia
+Mazz
+Pesado
+Banda Maguey
+Banda Pequeños Musical
+Banda Cuisillos
+Mariachi Vargas de Tecalitlán
+Paquita la del Barrio
+Aída Cuevas
+Lila Downs
+# éxitos en inglés de siempre
+Michael Jackson
+Queen
+The Beatles
+Madonna
+Bee Gees
+ABBA
+Guns N' Roses
+Metallica
+AC/DC
+Nirvana
+Bon Jovi
+U2
+Coldplay
+The Rolling Stones
+Led Zeppelin
+Pink Floyd
+The Doors
+Creedence Clearwater Revival
+Eagles
+Elvis Presley
+Scorpions
+Aerosmith
+Kiss
+Journey
+Europe
+Def Leppard
+Van Halen
+Iron Maiden
+Black Sabbath
+Red Hot Chili Peppers
+Linkin Park
+Green Day
+Oasis
+The Killers
+Radiohead
+Foo Fighters
+System of a Down
+Rammstein
+The Cranberries
+R.E.M.
+The Police
+Dire Straits
+Phil Collins
+Elton John
+David Bowie
+Prince
+Whitney Houston
+Stevie Wonder
+Earth, Wind & Fire
+Donna Summer
+Gloria Gaynor
+Village People
+Boney M.
+Backstreet Boys
+Britney Spears
+Spice Girls
+*NSYNC
+Christina Aguilera
+Beyoncé
+Rihanna
+Lady Gaga
+Katy Perry
+Bruno Mars
+The Weeknd
+Dua Lipa
+Taylor Swift
+Ed Sheeran
+Adele
+Maroon 5
+Justin Timberlake
+Black Eyed Peas
+Eminem
+50 Cent
+Dr. Dre
+2Pac
+Imagine Dragons
+Arctic Monkeys
+The Strokes
+Billie Eilish
+Harry Styles
+# de los 80 y sintetizadores
+a-ha
+Duran Duran
+Tears for Fears
+The Cure
+New Order
+Pet Shop Boys
+Depeche Mode
+Erasure
+Eurythmics
+INXS
+Simple Minds
+The Smiths
+Joy Division
+Culture Club
+Wham!
+George Michael
+Cyndi Lauper
+Billy Idol
+Soft Cell
+Modern Talking
+Alphaville
+Roxette
+Laura Branigan
+Rick Astley
+# electrónica y para bailar
+David Guetta
+Calvin Harris
+Avicii
+Tiësto
+Daft Punk
+The Prodigy
+The Chemical Brothers
+Fatboy Slim
+Moby
+Kraftwerk
+Swedish House Mafia
+Martin Garrix
+Armin van Buuren
+Deadmau5
+Skrillex
+Robin Schulz
+Kygo
+Alan Walker
+Major Lazer
+Technotronic
+Corona
+Haddaway
+La Bouche
+Ace of Base
+Aqua
+Eiffel 65
+Gigi D'Agostino
+ATB
+Darude
+Justice
+# navidad con buenas letras (para que sus artistas tengan parecidos)
+Mariah Carey
+Chris Rea
+Band Aid
+José Feliciano
