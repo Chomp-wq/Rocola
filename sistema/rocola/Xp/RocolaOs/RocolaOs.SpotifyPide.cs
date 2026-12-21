@@ -96,6 +96,7 @@ namespace Rocola
                     // (2-12-2026, S2) esconder las canciones explicitas de Spotify (0 de fabrica: como siempre); vale al momento (RocolaOs.SpotifyExplicitas.cs)
                     RocolaOsClave.SiNo(RocolaOsRedVigila.Clave, true, true, "si se va el internet, saberlo en segundos: Spotify no se deja pedir y tu musica sigue; 0 = como antes"),
                     RocolaOsClave.SiNo(RocolaOsSpotify.ClaveListoRapido, true, true, "al prender, si Spotify no entra y hay internet, reiniciarlo una vez a los 20 s; 0 = a los 2 minutos, como antes"),
+                    RocolaOsClave.SiNo(RocolaOsClaveAdelantaSustituidas, true, true, "adelantar tambien tus canciones que van a sonar desde Spotify (menos silencio entre canciones); 0 = como antes"),
                     RocolaOsClave.SiNo(RocolaOsSpotify.ClaveCalienta, true, true, "calentar la llave de la API de Spotify y sus conexiones en cuanto Soloist tiene la sesion tras prender (la primera busqueda sale antes); 0 = al abrir el buscador, como antes"),
                     RocolaOsClave.SiNo(RocolaOsSpotifyExplicitas.Clave, false, true, "ocultar las canciones explicitas de Spotify en el buscador, los discos y el disco dorado (tu musica no cambia)"),
                 },
@@ -148,11 +149,29 @@ namespace Rocola
         private void RocolaOsSpotifyPublicaSiguiente()
         {
             PlayItem it = queue.Count > 0 ? queue[0] : null;
-            string u = it != null && !it.IsVideo && it.Song != null ? it.Song.Path : null;
-            if (u == null || !RocolaOsSpotify.EsUriDeCancion(u)) { RocolaOsSpotify.PonSiguiente(null); return; }
+            RocolaOsCalidad.Pareja par;
+            string u = RocolaOsSpotifyUriQueSonara(it, out par);
+            if (u == null) { RocolaOsSpotify.PonSiguiente(null); return; }
             RocolaOsSpotifyPista pi;
             RocolaOsSpotify.Pistas.TryGetValue(u, out pi);
-            RocolaOsSpotify.PonSiguiente(new RocolaOsSpotify.Siguiente { Uri = u, Titulo = it.Song.Title ?? "", DuracionMs = pi != null ? pi.DuracionMs : 0 });
+            RocolaOsSpotify.PonSiguiente(new RocolaOsSpotify.Siguiente { Uri = u, Titulo = it.Song.Title ?? "", DuracionMs = par != null ? par.DurSpMs : pi != null ? pi.DuracionMs : 0 });
+        }
+
+        // (spotify-6) LA URI CON LA QUE VA A SONAR: la de una de Spotify, o la de tu MP3 que va a sonar desde Spotify (la misma regla que lo abre,
+        // RocolaOsCalidadRuta, y solo con la pareja confirmada). null: suena de tu disco. Antes una sustituida esperaba 1,0 a 1,3 s de mas. Clave
+        // spotify_adelanta_sustituidas (0 = como antes).
+        internal const string RocolaOsClaveAdelantaSustituidas = "spotify_adelanta_sustituidas";
+        private string RocolaOsSpotifyUriQueSonara(PlayItem it, out RocolaOsCalidad.Pareja par)
+        {
+            par = null;
+            string u = it != null && !it.IsVideo && it.Song != null ? it.Song.Path : null;
+            if (u == null) return null;
+            if (RocolaOsSpotify.EsUriDeCancion(u)) return u;
+            if (!RocolaOs.AjusteSiNo(RocolaOsClaveAdelantaSustituidas)) return null;
+            string r = RocolaOsCalidadRuta(u);
+            if (!RocolaOsSpotify.EsUriDeCancion(r)) return null;
+            par = RocolaOsCalidad.Elegible(u);
+            return par != null && par.Verif == 1 ? r : null;
         }
 
         // (rapido-spotify) DE UNA DE XP A UNA DE SPOTIFY: a la de XP que suena le quedan 2,5 s o menos por leer y la siguiente de la cola es de
@@ -162,8 +181,8 @@ namespace Rocola
         {
             if (nowPlaying == null || nowPlaying.IsVideo || videoOn || nowPlaying.Song == null || queue.Count == 0) return;
             if (RocolaOsSpotify.EsUriDeCancion(nowPlaying.Song.Path)) return;   // (de Spotify: lo adelanta el hilo de Spotify al rematarla)
-            PlayItem sig = queue[0];
-            if (sig == null || sig.IsVideo || sig.Song == null || !RocolaOsSpotify.EsUriDeCancion(sig.Song.Path)) return;
+            RocolaOsCalidad.Pareja par;
+            if (RocolaOsSpotifyUriQueSonara(queue[0], out par) == null) return;
             IAudioSource r = reader;
             if (r == null) return;
             double quedan;
