@@ -67,8 +67,10 @@ if [[ " $escenas " == *" spotify "* ]]; then
     si "spotify: poner una de Spotify: entra, de «telefono», y los creditos siguen en 0 (se creo uno y se gasto)" PY "$W/spotify/p1.json" 'd["resultado"]["ok"] and d["pedir"]["creditos"]==0 and (d["pedir"]["suena"] or {}).get("de")=="telefono"'
     sleep 3
     si "spotify: Soloist recibio el play de esa cancion" test -n "$(plays "$W/spotify")"
+    si "spotify: el estado vivo la guarda como de telefono (T), no como de un cliente: tras un apagon no vuelve como credito" bash -c "grep -q '^sonando=T|spotify:' '$d/rocola_estado.txt' && ! grep -qE '^(sonando|cola)=S\\|spotify:' '$d/rocola_estado.txt'"
     pm "poner?id=$id2" > "$W/spotify/p2.json"
     si "spotify: la segunda espera en la fila, de telefono, creditos 0" PY "$W/spotify/p2.json" 'len(d["pedir"]["cola"])==1 and d["pedir"]["cola"][0]["de"]=="telefono" and d["pedir"]["creditos"]==0'
+    si "spotify: y la segunda, en la fila, tambien (T)" bash -c "grep -q '^cola=T|spotify:' '$d/rocola_estado.txt' && ! grep -qE '^(sonando|cola)=S\\|spotify:' '$d/rocola_estado.txt'"
     k=$(J1 'd["pedir"]["cola"][0]["k"]' < "$W/spotify/p2.json"); pm "quitar?k=$k" > "$W/spotify/q.json"
     si "spotify: quitar la que puso el telefono no devuelve nada (creditos 0) y la fila queda vacia" PY "$W/spotify/q.json" 'd["pedir"]["cola"]==[] and d["pedir"]["creditos"]==0'
     sleep 1; cp "$d/rocola_spotify.txt" "$W/spotify/nucleo.txt" 2>/dev/null; cp "$d/rocola_os_bitacora.txt" "$W/spotify/bitacora.txt" 2>/dev/null
@@ -86,9 +88,9 @@ if [[ " $escenas " == *" rechaza "* ]]; then
     for i in 1 2 3 4 5 6; do sleep 2; estado > "$W/rechaza/e$i.json"; done
     sleep 8; estado > "$W/rechaza/e9.json"; cp "$d/rocola_spotify.txt" "$W/rechaza/nucleo.txt" 2>/dev/null
     si "rechaza: la rocola la acepto al pedirla (el credito se creo y se gasto)" PY "$W/rechaza/p1.json" 'd.get("resultado",{}).get("ok")'
-    si "rechaza: Soloist rechazo el play y el nucleo lo vio (DEVUELTA en su bitacora)" grep -q 'DEVUELTA' "$W/rechaza/nucleo.txt"
+    si "rechaza: Soloist rechazo el play y el nucleo lo vio (su bitacora lo dice)" grep -q 'acabo spotify:track:can0000.*Soloist rechazo el play' "$W/rechaza/nucleo.txt"
     si "rechaza: pero los creditos siguen en 0: el credito del telefono no se devolvio" test "$(J1 'd["pedir"]["creditos"]' < "$W/rechaza/e9.json")" = 0
-    si "rechaza: el nucleo dice que NO lo devuelve porque la puso un telefono" grep -q 'NO se devuelve: la puso un telefono' "$W/rechaza/nucleo.txt"
+    si "rechaza: el nucleo no devuelve nada (ningun DEVUELTA): la puso un telefono" bash -c "! grep -q 'DEVUELTA' '$W/rechaza/nucleo.txt'"
   else echo "MAL   rechaza: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin rechaza
 fi

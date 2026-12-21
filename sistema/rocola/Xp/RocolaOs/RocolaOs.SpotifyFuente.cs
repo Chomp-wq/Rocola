@@ -419,6 +419,7 @@ namespace Rocola
                     Suelta();
                     Volatile.Write(ref q.Fase, RocolaOsSpotifyPeticion.Acabada);
                 }
+                Suelta();   // (la 59) y si el final ya estaba decidido (SaltoDevuelve) y un Read alcanzo a contarse despues; soltar dos veces no hace nada
             }
             // (la 59, ERRORES-59 punto 23) «SALTAR» DESDE EL TELEFONO. Antes nadie devolvia el credito de una de Spotify pagada que se saltaba: el
             // telefono creia que la devolvia su nucleo y la fuente, al cerrarla la rocola, nunca devuelve. Ahora el telefono se lo pregunta aqui JUSTO

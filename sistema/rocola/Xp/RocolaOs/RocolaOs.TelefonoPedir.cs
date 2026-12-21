@@ -460,7 +460,8 @@ namespace Rocola
                 bool ok = TfCreaYGasta(() => RocolaOsSpotifyPide(p, false), () => TfLaNueva(ultimaAntes, sonabaAntes, p.Uri) != null, "poner una de Spotify desde el telefono");
                 if (!ok) { RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = "No se pudo poner: ya va seguida, o Spotify no pudo."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no pudo poner «" + titulo + "» de Spotify (el credito que se creo se quito; creditos " + credits + ")"); return null; }
                 PlayItem it = TfLaNueva(ultimaAntes, sonabaAntes, p.Uri);
-                if (it != null) { TfMarca m = TfDe(it, true); m.Tel = true; m.Quien = nombre; }
+                // (AddItem ya guardo el estado vivo ANTES de esta marca y la dejo como la de un cliente: tras un apagon volvia como un credito que nadie pago; se guarda otra vez)
+                if (it != null) { TfMarca m = TfDe(it, true); m.Tel = true; m.Quien = nombre; SaveState(); }
                 entro = true;
             }
             else
