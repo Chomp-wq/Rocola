@@ -28,7 +28,7 @@ namespace Rocola
     internal static class RocolaOsTelefonoPedir
     {
         internal const string Clave = "telefono_pedir";
-        internal const int PorMinuto = 6, FilaMaxima = 30, DeshacerSeg = 5, ListaMaxima = 24, ResultadosLocales = 20, ResultadosSpotify = 10;
+        internal const int PorMinuto = 6, FilaMaxima = 30, DeshacerSeg = 5, ListaMaxima = FilaMaxima, ResultadosLocales = 20, ResultadosSpotify = 10;
         internal static bool Activa { get { return RocolaOs.Activo && RocolaOs.AjusteSiNo(Clave); } }
 
         // (la 59, ERRORES-59 punto 24) las de Spotify que puso un telefono ya NO se recuerdan por su uri (un diccionario por cancion): si un cliente

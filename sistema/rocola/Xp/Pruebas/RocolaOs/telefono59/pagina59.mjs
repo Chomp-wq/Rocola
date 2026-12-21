@@ -125,6 +125,34 @@ async function busca(p, q) { await p.click('#pdPon'); await p.fill('#pdQ', q); }
   si('b8: «Buscar otra vez» pregunta de nuevo (con otra=1) y sale', R.pedidas.some(x => x.q.includes('otra=1')));
   await p.context().close();
 }
+// ---- b5 y b6: el encargado no ve lo que no puede usar y deslizar no deja la cancion corrida
+{
+  R.local = () => [can('Local', 'A')]; R.sp = () => ({ estado: 'corta', aviso: '', lista: [] });
+  const desliza = p => p.evaluate(() => {
+    const r = document.querySelector('#pdLista .pdr'), b = r.getBoundingClientRect(), y = b.top + 20;
+    const t = x => new Touch({ identifier: 1, target: r, clientX: x, clientY: y });
+    const ev = (tipo, x) => r.dispatchEvent(new TouchEvent(tipo, { bubbles: true, cancelable: true, touches: tipo === 'touchend' ? [] : [t(x)], changedTouches: [t(x)] }));
+    ev('touchstart', 300); ev('touchmove', 250); ev('touchmove', 100); ev('touchend', 100); return r.style.transform;
+  });
+  for (const enc of [false, true]) {
+    const p = await abre(e => { if (enc) { e.t55tel = { rol: 'encargado' }; delete e.ideas; delete e.pedir.inf; } e.pedir.deshacer = { hay: true, t: 'Algo', seg: 5 }; });
+    await p.click('#pdCol'); await p.waitForSelector('#vCola .pdr');
+    const ver = await p.evaluate(() => ({ undo: getComputedStyle(document.getElementById('pdUndo')).display !== 'none', ayuda: [...document.querySelectorAll('#vCola p')].filter(x => x.offsetParent).map(x => x.textContent).join('|') }));
+    await desliza(p); await dormir(700);
+    const tr = await p.evaluate(() => document.querySelector('#pdLista .pdr') ? document.querySelector('#pdLista .pdr').style.transform : '');
+    const pidio = R.pedidas.some(x => x.ruta === 'api/pedir/quitar');
+    if (enc) {
+      si('b5: el encargado desliza y la cancion no se corre ni se pide quitar', (tr === '' || tr === 'none') && !pidio, tr + ' ' + pidio);
+      si('b6: el encargado no ve «Deshacer» ni la ayuda de quitar deslizando', !ver.undo && !/Desliza/.test(ver.ayuda) && /dueño/.test(ver.ayuda), JSON.stringify(ver));
+      await p.click('#vCola [data-atras]'); await busca(p, 'loc'); await p.waitForSelector('#pdRes button');
+      await p.evaluate(() => { const b = document.createElement('button'); b.className = 'pdmas du-e'; b.id = 'px'; document.querySelector('#pdRes .pdi').appendChild(b); });
+      si('b6: el encargado no ve el «⋯» de Esconder', await p.evaluate(() => getComputedStyle(document.getElementById('px')).display === 'none'));
+    } else {
+      si('b5: el dueno sigue quitando al deslizar, y ve «Deshacer» y su ayuda', pidio && ver.undo && /Desliza/.test(ver.ayuda) && !/teléfono del dueño/.test(ver.ayuda), JSON.stringify(ver) + pidio);
+    }
+    await p.context().close();
+  }
+}
 // ---- (los puntos que siguen se agregan aqui abajo)
 await nav.close();
 console.log(bien + ' bien y ' + mal + ' mal');

@@ -54,6 +54,7 @@ namespace Rocola
 .pdsnack{position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;background:#10151f;color:#eef1fa;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:40;box-shadow:0 6px 22px rgba(0,0,0,.45)}.pdsnack b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.pdsnack button{background:none;border:0;color:var(--am);font-weight:800;font-size:15px;padding:6px 4px;cursor:pointer;flex:none}
 .pdsnack.oculto{display:none}.pdsnack.ok{border-color:#1f7a4a;background:var(--vef);color:var(--ve);justify-content:center}.pdsnack.ok b{text-align:center}
 .pdcred{font-size:13px;color:var(--mu);margin:4px 2px}
+.pdenc{display:none}body.t2e .pdenc{display:block}body.t2e .pddesl{display:none}
 .pdinf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px}.pdinf.oculto,body.t2e .pdinf{display:none}
 .pdinf #pdAniB{display:none;font-weight:600;font-size:14px}.pdinf.on #pdAniB{display:inline-block;background:transparent;border:1px solid var(--ln,rgba(255,255,255,.2));color:inherit}.pdinf span{flex:1 1 100%}
 .pdinf button{flex:none;min-height:44px;min-width:44px;border-radius:99px;border:1px solid var(--ln,rgba(255,255,255,.2));background:transparent;color:inherit;font-size:15px;font-weight:700;padding:8px 16px;cursor:pointer}
@@ -78,7 +79,8 @@ namespace Rocola
  <div class="pdahora" id="pdAhora"></div>
  <div class="pdsec"><h2>A continuación</h2><span class="pq" id="pdCuenta"></span></div><div class="pq" id="pdAyuda"></div>
  <div class="pdwrap" id="pdLista" style="margin-top:4px"></div>
- <p class="pq" style="margin-top:12px">Desliza una canción hacia la izquierda para quitarla (con ratón, el botón «Quitar»). La que suena no se quita: se salta. Una de un cliente que se quita vuelve a la rocola como crédito.</p></div>
+ <p class="pq pddesl" style="margin-top:12px">Desliza una canción hacia la izquierda para quitarla (con ratón, el botón «Quitar»). La que suena no se quita: se salta. Una de un cliente que se quita vuelve a la rocola como crédito.</p>
+ <p class="pq pdenc" style="margin-top:12px">Quitar canciones lo hace el teléfono del dueño. La que suena no se quita: se salta.</p></div>
 <div class="pdsnack oculto" id="pdUndo"><b id="pdUndoT"></b><button id="pdUndoB" type="button">Deshacer</button></div>
 <div class="pdsnack ok oculto" id="pdNota"><b id="pdNotaT"></b></div>
 """;
@@ -217,7 +219,7 @@ function pdLiga(){
  pdArrastre(L);
  // deslizar a la izquierda = quitar (como en una app de musica); solo en las de la fila, no la que suena, y no desde «≡»
  var g=null;
- L.addEventListener('touchstart',function(e){var r=e.target.closest?e.target.closest('.pdr[data-k]'):null;if(!r||e.touches.length!=1||e.target.closest('.pdasa')){g=null;return}g={r:r,x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,h:false}},{passive:true});
+ L.addEventListener('touchstart',function(e){var r=e.target.closest?e.target.closest('.pdr[data-k]'):null;if(!r||e.touches.length!=1||e.target.closest('.pdasa')||document.body.classList.contains('t2e')){g=null;return}g={r:r,x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,h:false}},{passive:true});
  L.addEventListener('touchmove',function(e){if(!g)return;var dx=e.touches[0].clientX-g.x,dy=e.touches[0].clientY-g.y;
   if(!g.h){if(Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)){g=null;return}if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)){g.h=true;PD.tocando=true}}
   if(g.h){g.dx=Math.min(0,dx);g.r.style.transition='none';g.r.style.transform='translateX('+g.dx+'px)'}},{passive:true});

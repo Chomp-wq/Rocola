@@ -116,7 +116,7 @@ var ops=v.querySelectorAll('.apOp');for(var i=0;i<ops.length;i++)ops[i].onclick=
         private const string cssT12 = """
 .t1Aviso{border:1px solid #8a6a2c;border-radius:14px;background:rgba(233,196,106,.10);color:var(--am);padding:12px 14px;margin:0 0 12px;font-size:15px}.t1Aviso b{display:block;font-size:17px;margin-bottom:4px}
 .barra .t2chip{margin-left:8px;margin-right:auto;border:1px solid #8a6a2c;border-radius:99px;color:var(--am);font-size:12px;font-weight:800;padding:2px 8px}
-body.t2e .pdq,body.t2e .pdfondo,body.t2e #tSp,body.t2e #pInicio>.t:not([id]),body.t2e #idPerfiles,body.t2e #idPantFila,body.t2e #mas,body.t2e #nav,body.t2e #pAj,body.t2e #pMas,body.t2e #anVista{display:none!important}
+body.t2e .pdq,body.t2e .pdfondo,body.t2e #tSp,body.t2e #pInicio>.t:not([id]),body.t2e #idPerfiles,body.t2e #idPantFila,body.t2e #mas,body.t2e #nav,body.t2e #pAj,body.t2e #pMas,body.t2e #anVista,body.t2e .pdmas,body.t2e #pdUndo{display:none!important}
 .t2gris #t2Nom,.t2gris #t2Pide{opacity:.45}.t2gris #t2No{color:var(--mu)}
 #t2Cv{display:block;margin:12px auto 6px;background:#fff;border-radius:8px;width:232px;height:232px;image-rendering:pixelated}#t2Qr .pq{text-align:center}
 """;
