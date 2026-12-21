@@ -1125,7 +1125,7 @@ namespace Rocola
                     return;
                 }
             }
-            else playFailStreak = 0;   // termino bien una cancion -> reinicia el contador
+            else { playFailStreak = 0; RocolaOsC59Acabo(); }   // ROCOLA OS g1950: (XP) else playFailStreak = 0;   // termino bien una cancion -> reinicia el contador — (la 59, repetir del celular) acabo bien una cancion: si repetir esta encendido y la puso un telefono, vuelve a la fila antes de elegir la siguiente (RocolaOs/RocolaOs.Celular59Fila.cs; apagado no hace nada)
             PlayNext();
         }
 

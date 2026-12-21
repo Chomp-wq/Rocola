@@ -1,0 +1,291 @@
+// ROCOLA OS (la 59, el celular nuevo; contrato enc59/API.md, «## Estado» y «## d59-api»): LA FILA. Clave `celular_nuevo` (RocolaOs.Celular59.cs).
+//   ESTADO «c59»   fila (cuanto dura cada una, en cuantos minutos empieza y quien la puso), lo que le resta a la que suena, aleatorio y repetir.
+//   POST api/c59/siguiente?id=       (tambien el encargado) la pone la siguiente sin tocar su credito ni su marca.
+//   POST api/c59/pon-disco, quita-varias   (solo el dueno): cada cancion crea y gasta su credito en el mismo paso, igual que «poner» una.
+//   POST api/c59/aleatorio?on=        revuelve SOLO lo que puso un telefono; las pagadas no se mueven; apagarlo regresa el orden que quedaba.
+//   POST api/c59/repetir?modo=0|1|2  1: al acabar ENTERA una de telefono vuelve al final de la fila; 2: repite la que suena (de telefono) hasta que alguien pague.
+// Nada de aleatorio o repetir crea ni devuelve creditos ni cuenta en lo mas pedido (la copia entra derecho a la fila, sin AddItem). Con repetir
+// encendido el infinito espera. Los dos se apagan al apagar la rocola; una reapertura que conserva el estado los deja (archivo en /run).
+// Ganchos (Codigo/): g1950 (PlaybackStopped, al acabar bien una cancion), g1951 (PasaRelevo, igual en el relevo sin pausa) y g1952 (no armar el relevo si
+// se va a repetir la que suena).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Text;
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void RocolaOsRegistraC59Fila()
+        {
+            RocolaOsC59.Estados.Add((f, b, enc) => f.C59FilaEstado(b, enc));
+            RocolaOsC59.Latidos.Add(f => f.C59ModosLate());
+            RocolaOs.Registra(new RocolaOsFuncion
+            {
+                Nombre = "celular_nuevo_modos",
+                Que = "apaga aleatorio y repetir al cerrar la rocola (una reapertura que conserva el estado los deja)",
+                DeFabrica = true,
+                AlCerrar = (f, razon) => { if (razon != RazonCierre.TaskManagerClosing) { try { File.Delete(C59ModosArchivo); } catch { } } },
+            });
+            RocolaOsC59.Orden("siguiente", true, (f, p) => f.C59Siguiente(p));
+            RocolaOsC59.Orden("pon-disco", false, (f, p) => f.C59PonDisco(p));
+            RocolaOsC59.Orden("quita-varias", false, (f, p) => f.C59QuitaVarias(p));
+            RocolaOsC59.Orden("aleatorio", false, (f, p) => f.C59Aleatorio(p));
+            RocolaOsC59.Orden("repetir", false, (f, p) => f.C59Repetir(p));
+        }
+
+        // ================================================================== cuanto dura y quien la puso
+        private const double C59SegSiNoSeSabe = 210;   // (una cancion de la que aun no se sabe la duracion, para los minutos)
+        private double C59Seg(PlayItem it)
+        {
+            if (it == null || it.IsVideo || it.Song == null) return C59SegSiNoSeSabe;
+            double d = 0; try { d = SegundosQueSuenan(it.PathKey()); } catch { }
+            return d > 0 ? d : C59SegSiNoSeSabe;
+        }
+        private double C59Resta()
+        {
+            if (nowPlaying == null) return 0;
+            double r = RestanDeLaQueSuena();
+            if (r >= 0) return r;
+            try { if (reader != null) return Math.Max(0, (reader.TotalTime - reader.CurrentTime).TotalSeconds); } catch { }
+            return C59SegSiNoSeSabe;
+        }
+        private static int C59Min(double seg) { return (int)((seg + 30) / 60); }
+        private string C59Por(PlayItem it)
+        {
+            TfMarca m = TfDe(it, false);
+            if (m != null && m.Tel) return RocolaOsDueno.EsEncargado(m.Quien) ? "encargado" : "celular";
+            if ((m != null && m.NoDevuelve) || RocolaOsCasaReg.Es(it) || RocolaOsInfEs(it)) return "nada";
+            return "moneda";
+        }
+        // una que alguien pago: ni de un telefono, ni de la casa, del infinito o sin devolucion
+        private bool C59Pagada(PlayItem it) { return it != null && C59Por(it) == "moneda"; }
+        private bool C59DeTelefono(PlayItem it) { TfMarca m = TfDe(it, false); return it != null && !it.IsVideo && it.Song != null && m != null && m.Tel; }
+        private bool C59HayPagada() { foreach (PlayItem q in queue) if (C59Pagada(q)) return true; return false; }
+
+        private void C59FilaEstado(StringBuilder b, bool encargado)
+        {
+            C59ModosLee();   // (tras una reapertura la primera foto sale antes del primer latido)
+            double resta = C59Resta(), seg = resta;
+            b.Append("\"fila\":[");
+            int mostrar = Math.Min(queue.Count, RocolaOsTelefonoPedir.ListaMaxima), n = 0;
+            for (int i = 0; i < mostrar; i++)
+            {
+                PlayItem q = queue[i]; if (q == null) continue;
+                double d = C59Seg(q);
+                b.Append(n++ > 0 ? "," : "").Append("{\"id\":").Append(TelN(TfId(q))).Append(",\"seg\":").Append(TelN((long)Math.Round(d)))
+                    .Append(",\"min\":").Append(TelN(C59Min(seg))).Append(",\"por\":\"").Append(C59Por(q)).Append("\"}");
+                seg += d;
+            }
+            b.Append("],\"resta\":").Append(TelN((long)Math.Round(resta))).Append(',');
+            if (encargado) return;
+            b.Append("\"aleatorio\":").Append(c59Aleatorio).Append(",\"repetir\":").Append(c59Repetir).Append(',');
+        }
+
+        // lo que la respuesta de «poner» agrega (nada con la clave apagada)
+        private string RocolaOsC59Puesta(PlayItem it)
+        {
+            if (!RocolaOsC59.Activa || it == null) return "";
+            int i = queue.IndexOf(it);
+            double seg = i < 0 ? 0 : C59Resta();
+            for (int k = 0; k < i; k++) seg += C59Seg(queue[k]);
+            return ",\"id\":" + TelN(TfId(it)) + ",\"lugar\":" + TelN(i + 1) + ",\"min\":" + TelN(C59Min(seg));
+        }
+
+        // ================================================================== que sea la siguiente
+        private static bool C59Num(RocolaOsC59Pide p, string k, out long v) { return long.TryParse(p.Dato(k), NumberStyles.None, CultureInfo.InvariantCulture, out v); }
+        private string C59Siguiente(RocolaOsC59Pide p)
+        {
+            long k;
+            if (!RocolaOsTelefonoPedir.Activa) return p.No(404, "Pedir música desde el teléfono está apagado en esta rocola.");
+            if (!C59Num(p, "id", out k)) return p.No(400, "Falta qué canción.");
+            int codigo; string mal;
+            string r = RocolaOsTfMueve(p.Nombre, k, 0, out codigo, out mal);
+            if (r == null) return p.No(codigo, mal);
+            return "\"ok\":1," + r;
+        }
+
+        // ================================================================== un disco entero
+        private readonly Dictionary<string, Queue<long>> c59Discos = new Dictionary<string, Queue<long>>(StringComparer.Ordinal);
+        private const int C59DiscosPorMinuto = 2;
+        private Queue<long> C59DiscosDe(string nombre)
+        {
+            Queue<long> q; if (!c59Discos.TryGetValue(nombre, out q)) { if (c59Discos.Count > 16) c59Discos.Clear(); c59Discos[nombre] = q = new Queue<long>(); }
+            while (q.Count > 0 && Environment.TickCount64 - q.Peek() >= 60000) q.Dequeue();
+            return q;
+        }
+        private static void C59Revuelve<T>(IList<T> l)
+        {
+            for (int i = l.Count - 1; i > 0; i--) { int j = Random.Shared.Next(i + 1); T t = l[i]; l[i] = l[j]; l[j] = t; }
+        }
+        private string C59PonDisco(RocolaOsC59Pide p)
+        {
+            if (!RocolaOsTelefonoPedir.Activa) return p.No(404, "Pedir música desde el teléfono está apagado en esta rocola.");
+            if (startupReadPending || libBuilding) return p.No(409, "La rocola todavía está preparando la música. Prueba en un momento.");
+            Queue<long> veces = C59DiscosDe(p.Nombre);
+            if (veces.Count >= C59DiscosPorMinuto) return p.No(429, "Ya pusiste " + C59DiscosPorMinuto + " discos en este minuto. Espera un poco.");
+            C59Disco d; string no;
+            if (!C59DiscoDe(p.Dato("clave"), out d, out no)) return p.No(404, no);
+            if (d.Buscando) return p.No(409, "Ese disco todavía está llegando de Spotify. Prueba en un momento.");
+            if (d.Canciones.Count == 0) return p.No(409, "Ese disco no tiene canciones que se puedan poner.");
+            if (p.Dato("revuelto") == "1") C59Revuelve(d.Canciones);
+            int entraron = 0; List<long> ids = new List<long>(); PlayItem primera = null; string porque = null;
+            foreach (C59Cancion c in d.Canciones)
+            {
+                if (queue.Count >= RocolaOsTelefonoPedir.FilaMaxima) { porque = "La fila está llena."; break; }
+                if (credits >= int.MaxValue - 4) { porque = "Hay demasiados créditos en la rocola."; break; }
+                PlayItem it; string m;
+                bool ok = c.Spotify != null ? TfPoneSpotify(p.Nombre, c.Spotify, out it, out m) : TfPoneLocal(p.Nombre, c.Pista, d.Album, out it, out m);
+                if (!ok) { porque = m; continue; }
+                entraron++; RocolaOsDiarioNoche.DesdeTelefono();
+                if (it != null) { ids.Add(TfId(it)); if (primera == null) primera = it; }
+            }
+            if (entraron == 0) return p.No(409, porque ?? "No se pudo poner.");
+            veces.Enqueue(Environment.TickCount64);
+            ShowSongAddedToast(false);
+            RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + p.Nombre + "» puso el disco «" + d.Nombre + "»: " + entraron + " de " + d.Canciones.Count + " (cada una con su credito creado y gastado); creditos " + credits);
+            int i = primera != null ? queue.IndexOf(primera) : -1;
+            double seg = i < 0 ? 0 : C59Resta();
+            for (int k = 0; k < i; k++) seg += C59Seg(queue[k]);
+            StringBuilder s = new StringBuilder("\"ok\":1,\"entraron\":").Append(entraron).Append(",\"fuera\":").Append(d.Canciones.Count - entraron)
+                .Append(",\"min\":").Append(C59Min(seg)).Append(",\"ids\":[");
+            for (int k = 0; k < ids.Count; k++) s.Append(k > 0 ? "," : "").Append(TelN(ids[k]));
+            return s.Append("],").Append(RocolaOsTelefonoCuerpo()).ToString();
+        }
+
+        // «Deshacer» de lo anterior: quita solo las de un telefono (lo de un cliente no se toca por aqui); no cambia ningun credito
+        private string C59QuitaVarias(RocolaOsC59Pide p)
+        {
+            string[] ids = p.Dato("ids").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            if (ids.Length == 0 || ids.Length > 100) return p.No(400, "Falta qué quitar.");
+            int quitadas = 0;
+            foreach (string s in ids)
+            {
+                long k; if (!long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out k)) continue;
+                int i = TfIndice(k);
+                if (i < 0 || !C59DeTelefono(queue[i])) continue;
+                if (i == 0 && (TfPorAcabar() || !RocolaOsTfSueltaRelevo())) continue;
+                queue.RemoveAt(i); quitadas++;
+            }
+            if (quitadas > 0)
+            {
+                RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente(); SaveState();
+                RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + p.Nombre + "» quito " + quitadas + " de las que habia puesto un telefono (no cambia ningun credito)");
+            }
+            return "\"ok\":1,\"quitadas\":" + quitadas + "," + RocolaOsTelefonoCuerpo();
+        }
+
+        // ================================================================== aleatorio y repetir
+        private int c59Aleatorio, c59Repetir;
+        private bool c59ModosLeidos;
+        private List<PlayItem> c59Orden;   // el orden de lo del telefono antes de revolver
+        private static string C59ModosArchivo { get { return RocolaOs.Run("rocola-c59-modos"); } }
+        private void C59ModosLee()
+        {
+            if (c59ModosLeidos) return;
+            c59ModosLeidos = true;
+            try
+            {
+                if (!File.Exists(C59ModosArchivo)) return;
+                string[] m = File.ReadAllText(C59ModosArchivo).Trim().Split(' ');
+                if (m.Length >= 2) { c59Aleatorio = m[0] == "1" ? 1 : 0; c59Repetir = m[1] == "1" ? 1 : m[1] == "2" ? 2 : 0; }
+            }
+            catch { }
+        }
+        private void C59ModosGuarda()
+        {
+            try { File.WriteAllText(C59ModosArchivo, c59Aleatorio + " " + c59Repetir + "\n"); }   // (/run es memoria: no toca el disco)
+            catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar aleatorio y repetir", ex); }
+        }
+        private void C59ModosLate()
+        {
+            C59ModosLee();
+            if (c59Repetir == 2 && C59HayPagada()) { c59Repetir = 0; C59ModosGuarda(); RocolaOs.Apunta(RocolaOsTelefono.Nombre, "alguien pago: se deja de repetir la que suena"); }
+        }
+
+        private string C59Aleatorio(RocolaOsC59Pide p)
+        {
+            C59ModosLee();
+            string on = p.Dato("on");
+            if (on != "0" && on != "1") return p.No(400, "Falta encender o apagar.");
+            int quiere = on == "1" ? 1 : 0;
+            if (quiere != c59Aleatorio)
+            {
+                c59Aleatorio = quiere; C59ModosGuarda();
+                // (la primera ya armada para entrar, o la que esta por entrar, no se mueve)
+                bool fija = queue.Count > 0 && (TfPorAcabar() || !RocolaOsTfSueltaRelevo());
+                List<int> lugares = new List<int>(); List<PlayItem> suyas = new List<PlayItem>();
+                for (int i = fija ? 1 : 0; i < queue.Count; i++) if (C59DeTelefono(queue[i])) { lugares.Add(i); suyas.Add(queue[i]); }
+                if (quiere == 1)
+                {
+                    c59Orden = new List<PlayItem>(suyas);
+                    for (int k = 0; k < 4 && suyas.Count > 1; k++) { C59Revuelve(suyas); bool igual = true; for (int i = 0; i < suyas.Count; i++) igual &= ReferenceEquals(suyas[i], c59Orden[i]); if (!igual) break; }
+                }
+                else if (c59Orden != null)
+                {
+                    // las que quedan, en el orden de antes; las que entraron despues, al final como estaban
+                    List<PlayItem> antes = new List<PlayItem>();
+                    foreach (PlayItem it in c59Orden) if (suyas.Contains(it)) antes.Add(it);
+                    foreach (PlayItem it in suyas) if (!antes.Contains(it)) antes.Add(it);
+                    suyas = antes; c59Orden = null;
+                }
+                for (int i = 0; i < lugares.Count; i++) queue[lugares[i]] = suyas[i];
+                RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente(); SaveState();
+                RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + p.Nombre + "»: aleatorio " + (quiere == 1 ? "encendido" : "apagado") + " (" + suyas.Count + " de un telefono; lo pagado no se mueve)");
+            }
+            return "\"ok\":1," + RocolaOsTelefonoCuerpo();
+        }
+
+        private string C59Repetir(RocolaOsC59Pide p)
+        {
+            C59ModosLee();
+            string m = p.Dato("modo");
+            if (m != "0" && m != "1" && m != "2") return p.No(400, "Falta qué repetir.");
+            int quiere = m[0] - '0';
+            if (quiere == 2 && C59HayPagada()) return p.No(409, "Hay canciones pagadas en la fila: van primero.");
+            c59Repetir = quiere; C59ModosGuarda();
+            if (quiere == 2 && C59Repite()) RocolaOsTfSueltaRelevo();
+            RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + p.Nombre + "»: repetir " + (quiere == 0 ? "apagado" : quiere == 1 ? "la lista" : "la que suena"));
+            return "\"ok\":1," + RocolaOsTelefonoCuerpo();
+        }
+
+        // ¿al acabar la que suena va otra vez ella? (g1952: entonces no se arma el relevo sin pausa con la de atras)
+        private bool C59Repite() { return RocolaOsC59.Activa && c59Repetir == 2 && C59DeTelefono(nowPlaying) && !C59HayPagada(); }
+        private bool RocolaOsC59NoArma() { return C59Repite(); }
+        // con repetir encendido y algo que repetir, el infinito espera
+        private bool RocolaOsC59Repitiendo()
+        {
+            if (!RocolaOsC59.Activa || c59Repetir == 0) return false;
+            if (C59DeTelefono(nowPlaying)) return true;
+            foreach (PlayItem q in queue) if (C59DeTelefono(q)) return true;
+            return false;
+        }
+
+        // g1950 y g1951: la que suena esta por dejar de sonar porque acabo (no por saltarla ni por fallar)
+        private void RocolaOsC59Acabo()
+        {
+            if (!RocolaOsC59.Activa || c59Repetir == 0) return;
+            try
+            {
+                PlayItem n = nowPlaying;
+                if (!C59DeTelefono(n) || queue.Count >= RocolaOsTelefonoPedir.FilaMaxima) return;
+                IAudioSource r = reader; if (r == null) return;
+                double tot = r.TotalTime.TotalSeconds, va = r.CurrentTime.TotalSeconds;
+                if (!(tot > 0) || tot - va > Math.Max(10, tot * 0.1)) return;   // (cortada a medias: no se repite)
+                if (c59Repetir == 2 && C59HayPagada()) return;
+                PlayItem c = new PlayItem(); c.IsVideo = false; c.Song = n.Song; c.Disc = n.Disc;
+                TfMarca m = TfDe(c, true); m.Tel = true; m.Quien = TfDe(n, false).Quien;   // (de telefono: nunca devuelve credito)
+                if (c59Repetir == 2) queue.Insert(0, c); else queue.Add(c);
+                RefrescaCola();
+                RocolaOs.Apunta(RocolaOsTelefono.Nombre, "repetir: «" + TfTitulo(n) + "» vuelve " + (c59Repetir == 2 ? "a sonar" : "al final de la fila") + " (sin credito)");
+            }
+            catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "repetir", ex); }
+        }
+    }
+}

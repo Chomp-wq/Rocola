@@ -35,6 +35,8 @@ namespace Rocola
 
         private sealed class R { internal bool Lee, Encargado; internal RocolaOsC59Ruta Va; }
         private static readonly Dictionary<string, R> rutas = new Dictionary<string, R>(StringComparer.Ordinal);
+        internal static readonly List<Action<Form1>> Latidos = new List<Action<Form1>>();   // cada latido (1 s, hilo de la pantalla), con la clave encendida
+        internal static void Late(Form1 f) { if (!Activa) return; foreach (Action<Form1> a in Latidos) { try { a(f); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "el latido del celular nuevo", ex); } } }
         internal static readonly List<Action<Form1, StringBuilder, bool>> Estados = new List<Action<Form1, StringBuilder, bool>>();   // (forma, b, es encargado): cada una agrega «"clave":valor,»
 
         internal static void Lee(string ruta, bool encargado, RocolaOsC59Ruta va) { lock (rutas) rutas[ruta] = new R { Lee = true, Encargado = encargado, Va = va }; }
