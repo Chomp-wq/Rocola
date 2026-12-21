@@ -231,8 +231,10 @@ namespace Rocola
             string marca = RocolaOs.Run("rocola-disco-revisar");
             try { if (File.Exists(marca)) File.Delete(marca); } catch { }
             RocolaOsPiezaMusica pieza;
+            int sync0 = RocolaOsPapeleraMusica.Sincronias;
             string no = RocolaOsPapeleraMusica.Manda(cancion, raiz, t, out pieza);
             Si("borrar: se mueve a la papelera del mismo disco (" + (no ?? "ok") + ")", no == null && pieza != null && !File.Exists(cancion) && File.Exists(pieza.Ruta) && pieza.Papelera == Path.Combine(raiz, RocolaOsPapeleraMusica.Carpeta));
+            Si("borrar: sync despues del diario Y despues de mover (el NTFS no se queda «sucio» hasta 15 s; la 59, punto 16): " + (RocolaOsPapeleraMusica.Sincronias - sync0) + " sync", RocolaOsPapeleraMusica.Sincronias - sync0 == 2);
             Si("borrar: no se borra nada: el archivo de la papelera es el mismo (sha256)", pieza != null && ShaDe(pieza.Ruta) == sha);
             Si("borrar: lo apunta en el diario de la papelera", File.Exists(Path.Combine(raiz, RocolaOsPapeleraMusica.Carpeta, RocolaOsPapeleraMusica.ArchivoDiario)) && RocolaOsPapeleraMusica.Lista(new[] { raiz }).Count == 1);
             string original;

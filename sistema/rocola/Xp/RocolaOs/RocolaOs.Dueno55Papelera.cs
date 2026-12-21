@@ -62,7 +62,8 @@ namespace Rocola
             return mejor;
         }
         private static string Diario(string raiz) { return Path.Combine(raiz, Carpeta, ArchivoDiario); }
-        private static void Sync() { string _; RocolaOsArchivos.CorreOrden("sync", new string[0], 60000, out _); }
+        internal static int Sincronias;   // (pruebas) cuantos sync se pidieron
+        private static void Sync() { Interlocked.Increment(ref Sincronias); string _; RocolaOsArchivos.CorreOrden("sync", new string[0], 60000, out _); }
 
         private static List<RocolaOsPiezaMusica> LeeDiario(string raiz)
         {
@@ -115,6 +116,9 @@ namespace Rocola
                         try { EscribeDiario(raiz, antes); Sync(); } catch { }
                         return e == 18 ? "Ese archivo está en otro disco que la carpeta de música: no se mueve (la papelera nunca copia)." : "No se pudo mover a la papelera (error " + e + ").";
                     }
+                    // (la 59, ERRORES-59 punto 16) y otro sync con el archivo ya movido: el cambio de nombre deja el NTFS marcado «sucio» hasta el
+                    // siguiente sync (S99rocola hace uno a los 15 s); un apagon en ese rato era una revision de varios minutos al prender
+                    Sync();
                     pieza = nueva;
                     return null;
                 }
