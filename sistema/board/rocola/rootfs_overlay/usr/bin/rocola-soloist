@@ -715,6 +715,28 @@ pausa() {
 padre_vivo() { [ "$PADRE" = 1 ] && return 0; l=; read -r l 2>/dev/null < "/proc/$$/stat"; l=${l##*) }; l=${l#* }; [ "${l%% *}" = "$PADRE" ]; }
 rota() { [ -f "$BITACORA" ] && [ "$(wc -c < "$BITACORA")" -gt 1048576 ] && mv -f "$BITACORA" "$BITACORA.1"; }
 
+# (la 59, sistema-4) LA PRIMERA VEZ DEL ENCENDIDO, A QUE HAYA RED Y HORA: recien prendida, Soloist se abria antes de que el router diera
+# direccion y se quedaba sin sesion unos dos minutos. Se espera (RED_ESPERA s como mucho, una vez por encendido) a tener una ruta de salida y
+# una hora creible (la de internet, /run/rocola-hora, o un reloj de la placa de 2026 en adelante); sin eso se arranca igual, como antes. La
+# musica local no espera: esto es solo el vigilante de Spotify, de fondo. (ROCOLA_SOLOIST_RED=0 lo quita; ROCOLA_RUTAS: para las pruebas)
+RED_ESPERA=${ROCOLA_SOLOIST_RED:-15}; RUTAS=${ROCOLA_RUTAS:-/proc/net/route}
+hay_red_y_hora() {
+	_r=; { while read -r _if _d _resto; do [ "$_d" = 00000000 ] && { _r=1; break; }; done < "$RUTAS"; } 2>/dev/null
+	[ -n "$_r" ] || return 1
+	[ -f "$RUN/rocola-hora" ] || [ "$(date +%Y)" -ge 2026 ]
+}
+espera_red() {
+	[ "$RED_ESPERA" -gt 0 ] 2>/dev/null && [ ! -e "$AQUI/red_mirada" ] || return 0
+	: > "$AQUI/red_mirada"
+	_n=0
+	while ! hay_red_y_hora; do
+		[ "$_n" -lt "$RED_ESPERA" ] || { apunta "Sin red o sin hora tras $RED_ESPERA s: Soloist se arranca igual"; return 0; }
+		duerme 1 || return 1
+		_n=$((_n + 1))
+	done
+	[ "$_n" = 0 ] || apunta "Red y hora listas a los $_n s: se arranca Soloist"
+}
+
 corre() {
 	mkdir -p "$AQUI" && chmod 755 "$AQUI"
 	PARAR=
@@ -769,6 +791,7 @@ corre() {
 			BAJA_MAX=; BAJA_RETRY=
 		fi
 		[ -n "$PARAR" ] && break
+		espera_red || break
 		# 3. arrancarlo y vigilarlo
 		arranca
 		ULTIMA_REVISION=$(segundos); T30=$ULTIMA_REVISION; QUE=$(identidad_tar); rm -f "$AQUI/pendiente"; LLAVE_AVISADA=
