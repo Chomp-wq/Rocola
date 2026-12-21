@@ -651,31 +651,33 @@ namespace Rocola
             List<InfPieza> l = new List<InfPieza>();
             a.Locales = l;
             if (a.Discos == null) return;
-            Dictionary<string, InfPieza> porTitulo = new Dictionary<string, InfPieza>(StringComparer.Ordinal);
+            // (infinito-b6) de cada titulo, la mejor copia: sin marcas (vivo, karaoke, instrumental, remix...) antes que con ellas, y a igualdad la del disco
+            // sin marcas; las demas cuentan como «exito» y por sus veces. Si solo la hay instrumental o de karaoke, no se pone.
+            Dictionary<string, InfCopia> copias = new Dictionary<string, InfCopia>(StringComparer.Ordinal);
             foreach (Album d in a.Discos)
             {
                 if (d == null || d.Tracks == null || d.IsTop) continue;
-                foreach (Track t in d.Tracks)
-                {
-                    if (t == null || string.IsNullOrEmpty(t.Path) || RocolaOsSpotify.EsUriDeCancion(t.Path)) continue;
-                    string tk = RocolaOsInfTitKey(t.Title);
-                    if (tk.Length == 0) continue;
-                    InfPieza p;
-                    if (porTitulo.TryGetValue(tk, out p)) { p.Hit = true; continue; }
-                    p = new InfPieza { Titulo = RocolaOsInfSinNumero(t.Title ?? ""), Artista = t.Artist ?? a.Nombre, ArtKey = a.Key, TitKey = tk, Disco = d.Name ?? "", GeneroCrudo = t.Genre ?? "", Ruta = t.Path, T = t, D = d };
-                    string crudo, xp = RocolaOsInfGeneroXp(ix, t.Path, t.Genre, d.Folder, d.Name, d.Artist, out crudo);
-                    if (crudo.Length > 0) p.GeneroCrudo = crudo;
-                    p.Genero = !string.IsNullOrEmpty(t.Genre) && GenreLabel(t.Genre) != "Otros" || RocolaOsInfGeneroManda(xp) ? xp : a.Genero ?? xp;
-                    int dato, v;
-                    p.Anio = ix.Anios != null && ix.Anios.TryGetValue(t.Path, out dato) ? RocolaOsAnios.AnioDe(dato) : 0;
-                    if (p.Anio <= 0) p.Anio = a.Anio;
-                    if (ix.Veces != null && ix.Veces.TryGetValue(t.Path, out v)) p.Veces = v;
-                    p.Pais = a.Pais;
-                    p.Gusto = ix.GustoCancion.Contains(p.Clave);
-                    RocolaOsInfSonido ms;
-                    if (RocolaOsInfSonidoDe(t.Path, out ms) && ms.Vale) { p.Intens = ms.Intensidad; p.Conf = 1; a.IntSuma += ms.Intensidad; a.IntN++; p.DurMs = (int)(ms.Segundos * 1000); }
-                    porTitulo[tk] = p;
-                }
+                int delDisco = RocolaOsInfPesoMarcas(d.Name) / 10;
+                foreach (Track t in d.Tracks) RocolaOsInfCopiaDe(ix, copias, t, d, delDisco);
+            }
+            Dictionary<string, InfPieza> porTitulo = new Dictionary<string, InfPieza>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, InfCopia> kv in copias)
+            {
+                InfCopia c = kv.Value;
+                if (c.Peso >= RocolaOsInfSoloAcompa) continue;
+                Track t = c.T; Album d = c.D; string tk = kv.Key;
+                InfPieza p = new InfPieza { Titulo = RocolaOsInfSinNumero(t.Title ?? ""), Artista = t.Artist ?? a.Nombre, ArtKey = a.Key, TitKey = tk, Disco = d.Name ?? "", GeneroCrudo = t.Genre ?? "", Ruta = t.Path, T = t, D = d, Hit = c.Hit, Veces = c.Veces };
+                string crudo, xp = RocolaOsInfGeneroXp(ix, t.Path, t.Genre, d.Folder, d.Name, d.Artist, out crudo);
+                if (crudo.Length > 0) p.GeneroCrudo = crudo;
+                p.Genero = !string.IsNullOrEmpty(t.Genre) && GenreLabel(t.Genre) != "Otros" || RocolaOsInfGeneroManda(xp) ? xp : a.Genero ?? xp;
+                int dato;
+                p.Anio = ix.Anios != null && ix.Anios.TryGetValue(t.Path, out dato) ? RocolaOsAnios.AnioDe(dato) : 0;
+                if (p.Anio <= 0) p.Anio = a.Anio;
+                p.Pais = a.Pais;
+                p.Gusto = ix.GustoCancion.Contains(p.Clave);
+                RocolaOsInfSonido ms;
+                if (RocolaOsInfSonidoDe(t.Path, out ms) && ms.Vale) { p.Intens = ms.Intensidad; p.Conf = 1; a.IntSuma += ms.Intensidad; a.IntN++; p.DurMs = (int)(ms.Segundos * 1000); }
+                porTitulo[tk] = p;
             }
             // sus mas conocidas (la tabla de parecidos): las que estan en tu musica toman su puesto y, si no se han medido, su intensidad
             if (a.Conocidas != null)
@@ -689,6 +691,27 @@ namespace Rocola
             foreach (InfPieza p in porTitulo.Values) l.Add(p);
             // los mejores primero: sus mas conocidas, los exitos (salen en varios discos) y lo mas sonado (asi se toman las primeras 8)
             l.Sort((x, y) => RocolaOsInfLocalOrden(y).CompareTo(RocolaOsInfLocalOrden(x)));
+        }
+        private sealed class InfCopia { internal Track T; internal Album D; internal int Peso, Veces; internal bool Hit; }
+        private const int RocolaOsInfSoloAcompa = 1000;   // (instrumental o karaoke: el peso desde el que no se pone)
+        private static int RocolaOsInfPesoMarcas(string texto)
+        {
+            string m = RocolaOsCalidad.MarcasDe(texto);
+            if (m.Length == 0) return 0;
+            int n = 1; foreach (char ch in m) if (ch == ',') n++;
+            return n * 10 + (m.Contains("instrumental") || m.Contains("karaoke") ? RocolaOsInfSoloAcompa : 0);
+        }
+        private static void RocolaOsInfCopiaDe(InfIndice ix, Dictionary<string, InfCopia> copias, Track t, Album d, int delDisco)
+        {
+            if (t == null || string.IsNullOrEmpty(t.Path) || RocolaOsSpotify.EsUriDeCancion(t.Path)) return;
+            string tk = RocolaOsInfTitKey(t.Title);
+            if (tk.Length == 0) return;
+            int peso = RocolaOsInfPesoMarcas(t.Title) + delDisco, v = 0;
+            if (ix.Veces != null) ix.Veces.TryGetValue(t.Path, out v);
+            InfCopia c;
+            if (!copias.TryGetValue(tk, out c)) { copias[tk] = new InfCopia { T = t, D = d, Peso = peso, Veces = v }; return; }
+            c.Hit = true; c.Veces = Math.Max(c.Veces, v);
+            if (peso < c.Peso) { c.T = t; c.D = d; c.Peso = peso; }
         }
         private static double RocolaOsInfLocalOrden(InfPieza p) { return (p.Rango >= 0 ? 4 - p.Rango * 0.25 : 0) + (p.Hit ? 2 : 0) + Math.Min(2.0, Math.Log(1 + p.Veces, 2) / 3.0); }
 

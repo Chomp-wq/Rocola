@@ -468,6 +468,27 @@ namespace Rocola
                 InfSi("de tu musica, ni la de 40 s ni la de 60 min (" + malas + " de " + (malas + buenas) + ")", malas == 0 && buenas > 0);
             }
 
+            // ---------- (infinito-b6) DE UNA CANCION CON VARIAS VERSIONES, LA DE ESTUDIO, en cualquier orden de los discos
+            {
+                Func<bool, string> elegida = delegate (bool alReves)
+                {
+                    InfIndice vx = new InfIndice();
+                    InfArtista a = InfLocal(vx, "Varias", "Pop", 2000, "MX", "Otra");
+                    a.Discos.Clear();
+                    string[][] discos = { new[] { "Karaoke", "Querida (Karaoke)" }, new[] { "En Vivo", "Querida (En Vivo)" }, new[] { "Disco normal", "Querida" }, new[] { "Pistas", "Solo pista (Instrumental)" } };
+                    if (alReves) Array.Reverse(discos);
+                    foreach (string[] q in discos)
+                    {
+                        Album d = new Album { Name = q[0], Artist = "Varias", Folder = "/m/Varias/" + q[0] };
+                        d.Tracks.Add(new Track { Path = d.Folder + "/1.mp3", Artist = "Varias", Title = q[1], Album = d.Name, Genre = "Pop" });
+                        a.Discos.Add(d);
+                    }
+                    RocolaOsInfArmaLocales(vx, a);
+                    return a.Locales.Count + ":" + a.Locales[0].Titulo + ":" + a.Locales[0].Hit;
+                };
+                InfSi("varias versiones: la de estudio en cualquier orden y la solo instrumental no (" + elegida(false) + " / " + elegida(true) + ")", elegida(false) == "1:Querida:True" && elegida(true) == "1:Querida:True");
+            }
+
             // ---------- LA FILA
             // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
             {
