@@ -303,7 +303,7 @@ namespace Rocola
             foreach (PlayItem q in queue) if (q != null && q.Song != null)
             {
                 string qc = RocolaOsInfArtKey(q.Song.Artist) + "\n" + RocolaOsInfTitKey(q.Song.Title);
-                ped.Recientes.Add(q.Song.Path ?? ""); ped.Recientes.Add(qc); ped.MuyRecientes.Add(q.Song.Path ?? ""); ped.MuyRecientes.Add(qc);
+                ped.Recientes.Add(q.Song.Path ?? ""); ped.Recientes.Add(qc); ped.Recientes3.Add(q.Song.Path ?? ""); ped.Recientes3.Add(qc); ped.MuyRecientes.Add(q.Song.Path ?? ""); ped.MuyRecientes.Add(qc);
             }
             string no;
             ped.SpotifyOk = RocolaOs.AjusteSiNo(RocolaOsInfClaveSpotify) && RocolaOsSpotify.Encendido && RocolaOsSpotify.PuedePedir(out no);
@@ -355,7 +355,13 @@ namespace Rocola
                 double peso = v.Manual ? 2.0 * Math.Max(0.5, Math.Pow(0.85, manuales++)) : 0.45 * Math.Pow(0.85, suyas++);
                 ped.Semillas.Add(new InfSemilla { P = p, Peso = peso, Manual = v.Manual });
             }
-            foreach (InfVisto v in vistos) if (ahora - v.Ms <= RocolaOsInfRecientesMs) { ped.Recientes.Add(v.Clave); if (v.Llave.Length > 0) ped.Recientes.Add(v.Llave); }
+            foreach (InfVisto v in vistos)
+            {
+                if (ahora - v.Ms > RocolaOsInfHistorialMs) continue;
+                ped.Recientes.Add(v.Clave); if (v.Llave.Length > 0) ped.Recientes.Add(v.Llave);
+                if (ahora - v.Ms <= RocolaOsInfRecientesMs) { ped.Recientes3.Add(v.Clave); if (v.Llave.Length > 0) ped.Recientes3.Add(v.Llave); }
+                int n; if (v.ArtKey.Length > 0) { ped.VecesNoche.TryGetValue(v.ArtKey, out n); ped.VecesNoche[v.ArtKey] = n + 1; }
+            }
             for (int i = vistos.Count - 1; i >= 0 && ped.UltimosArtistas.Count < 3; i--) if (vistos[i].ArtKey.Length > 0) ped.UltimosArtistas.Add(vistos[i].ArtKey);
             for (int i = vistos.Count - 1, m = 0; i >= 0 && m < 2; i--, m++) { ped.MuyRecientes.Add(vistos[i].Clave); if (vistos[i].Llave.Length > 0) ped.MuyRecientes.Add(vistos[i].Llave); }
         }

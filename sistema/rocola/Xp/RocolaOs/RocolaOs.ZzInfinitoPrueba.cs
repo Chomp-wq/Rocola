@@ -416,6 +416,39 @@ namespace Rocola
                 InfSi("pasadas 12 h ya no cuenta", q.Semillas.Count == 0 && q.Recientes.Count == 0);
             }
 
+            // ---------- (infinito-2) 200 SEGUIDAS SIN REPETIR con bastante musica, y con 40 nunca callada
+            {
+                Func<int, int, int[]> corre = delegate (int artistas, int canciones)
+                {
+                    InfIndice nx = new InfIndice();
+                    for (int k = 0; k < artistas; k++)
+                    {
+                        string[] t = new string[8]; for (int i = 0; i < 8; i++) t[i] = "Cancion " + i + " de N" + k;
+                        InfLocal(nx, "N" + k, "Rock", 1990 + k % 5, "MX", t);
+                    }
+                    RocolaOsInfCierraIndice(nx, new List<InfGusto>());
+                    List<InfVisto> v = new List<InfVisto>(); long ms = 7000000000L;
+                    InfVisto p0 = RocolaOsInfVistoDe("Cancion 0 de N0", "N0", "/m/N0/Cancion 0 de N0.mp3", "Rock"); p0.Ms = ms; p0.Manual = true; RocolaOsInfRecuerda(v, p0);
+                    HashSet<string> ya = new HashSet<string> { p0.Clave };
+                    Dictionary<string, int> porArt = new Dictionary<string, int>();
+                    int rep = 0, nada = 0, max = 0;
+                    for (int i = 0; i < canciones; i++)
+                    {
+                        ms += 200000;
+                        InfPedido p = new InfPedido(); RocolaOsInfHistoria(p, v, ms);
+                        InfEleccion e = RocolaOsInfElige(nx, p, rnd, null);
+                        if (e.Pieza == null) { nada++; continue; }
+                        if (!ya.Add(e.Pieza.Clave)) rep++;
+                        int n; porArt.TryGetValue(e.Pieza.ArtKey, out n); porArt[e.Pieza.ArtKey] = n + 1; max = Math.Max(max, n + 1);
+                        InfVisto x = RocolaOsInfVistoDe(e.Pieza.Titulo, e.Pieza.Artista, e.Pieza.Ruta, "Rock"); x.Ms = ms; x.DeInf = true; RocolaOsInfRecuerda(v, x);
+                    }
+                    return new[] { rep, nada, max };
+                };
+                int[] grande = corre(50, 200), chica = corre(5, 200);
+                InfSi("con 400 canciones, 200 seguidas sin repetir (" + grande[0] + ") y ningun artista mas de 5 veces (" + grande[2] + ")", grande[0] == 0 && grande[1] == 0 && grande[2] <= 5);
+                InfSi("con 40 canciones repite pero nunca se calla (" + chica[0] + " repetidas, " + chica[1] + " sin nada)", chica[1] == 0 && chica[0] > 0);
+            }
+
             // ---------- LA FILA
             // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
             {

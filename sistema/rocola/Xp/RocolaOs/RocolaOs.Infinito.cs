@@ -23,7 +23,7 @@
 //      que va sonando (artista, parecidos, genero, decada e idioma); LA INTENSIDAD (lo cerca que queda de lo que va sonando: tranquilo sigue tranquilo y
 //      movido, movido; el boton «Animo» del telefono la sube o la baja, y lo que el dueno salta la corrige); y lo conocida que es. Se elige con un poco
 //      de azar entre las 8 mejores.
-//   4. LO QUE NUNCA: la misma cancion en 3 horas; el mismo artista que alguna de las ultimas 3; lo que ya esta en la fila; karaoke, infantil o hablado;
+//   4. LO QUE NO: la misma cancion en toda la noche (12 h; sin que poner, en 3 h); cada vez que sale un artista le cuesta un poco mas. NUNCA: el mismo artista que alguna de las ultimas 3; lo que ya esta en la fila; karaoke, infantil o hablado;
 //      menos de 1:30 o mas de 8 min (si se sabe); los corridos y la banda modernos (tumbados, belicos, artistas de la lista de abajo y lo regional de
 //      2008 en adelante). Lo regional de antes (ranchero, norteno, grupero y banda hasta 2005) solo si lo puesto a mano trae regional. La cumbia y lo
 //      tropical van como cualquier genero. Navidenas: pocas, del estilo de «Last Christmas», una de cada `infinito_navidad_cada` (10) y solo en
@@ -94,7 +94,9 @@ namespace Rocola
         private sealed class InfPedido
         {
             internal readonly List<InfSemilla> Semillas = new List<InfSemilla>();
-            internal readonly HashSet<string> Recientes = new HashSet<string>(StringComparer.Ordinal);   // claves, rutas y uris de las ultimas 3 h y de la fila
+            internal readonly HashSet<string> Recientes = new HashSet<string>(StringComparer.Ordinal);   // claves, rutas y uris de toda la noche (12 h) y de la fila
+            internal readonly HashSet<string> Recientes3 = new HashSet<string>(StringComparer.Ordinal);  // lo mismo de las ultimas 3 h (si ya no hay que poner)
+            internal readonly Dictionary<string, int> VecesNoche = new Dictionary<string, int>(StringComparer.Ordinal);   // cuantas veces salio cada artista hoy
             internal readonly HashSet<string> MuyRecientes = new HashSet<string>(StringComparer.Ordinal);   // lo mismo de las 2 ultimas y de la fila (lo que ni con poca musica se repite)
             internal readonly List<string> UltimosArtistas = new List<string>();
             internal bool SpotifyOk, TocaNavidad, Diciembre;
@@ -794,7 +796,7 @@ namespace Rocola
                 InfPieza como = new InfPieza { ArtKey = a.Key, Genero = a.Genero, Anio = a.Anio, Pais = a.Pais };
                 if (RocolaOsInfFueraGenero(a.Genero)) continue;
                 // (la 59, «que se adapte a todo»: la lista del dueno ya no da puntos; manda lo que suena, lo que se le parece y lo conocido)
-                a.PArtista = 0.50 * RocolaOsInfSim(ix, como, ancla.P) + 0.30 * RocolaOsInfPerfil(ix, como, sem) + 0.20 * RocolaOsInfConocido(a);
+                a.PArtista = 0.50 * RocolaOsInfSim(ix, como, ancla.P) + 0.30 * RocolaOsInfPerfil(ix, como, sem) + 0.20 * RocolaOsInfConocido(a) - RocolaOsInfCansa(ped, a.Key);
                 lista.Add(a);
             }
             lista.Sort((x, y) => y.PArtista.CompareTo(x.PArtista));
@@ -833,28 +835,32 @@ namespace Rocola
             r.Objetivo = objetivo;
             // 6. LOS FILTROS Y LOS PUNTOS (si nada encaja, otra vuelta con artistas de tu musica al azar: la rocola nunca se queda callada)
             List<InfPieza> buenas = new List<InfPieza>();
-            // (el dueno: «no se calla solo». Vuelta 1: artistas de tu musica al azar. Vuelta 2: se perdona lo de las 3 horas y lo que se salto. Vuelta 3:
-            // tambien lo de los ultimos 3 artistas; solo no repite la ultima. Lo prohibido -corridos y banda modernos, karaoke...- no se perdona nunca.)
-            for (int vuelta = navidad ? -1 : 0; vuelta < 4 && buenas.Count == 0; vuelta++)
+            // (el dueno: «no se calla solo». Vuelta 1: artistas de tu musica al azar. Vuelta 2: se repite lo de hace mas de 3 h. Vuelta 3: se perdona
+            // tambien lo de las 3 horas y lo que se salto. Vuelta 4: y lo de los ultimos 3 artistas; solo no repite la ultima. Lo prohibido -corridos y
+            // banda modernos, karaoke...- no se perdona nunca.)
+            for (int vuelta = navidad ? -1 : 0; vuelta < 5 && buenas.Count == 0; vuelta++)
             {
             if (vuelta == 0 && navidad) { ped.TocaNavidad = false; cands = normales; r.Por = ""; }
+            int perdon = vuelta < 2 ? 0 : vuelta - 1;
             if (vuelta >= 1)
             {
-                if (ix.ConMusica.Count == 0) break;
-                cands = new List<InfPieza>();
+                List<InfPieza> azar = new List<InfPieza>();
                 for (int i = 0; i < 150 && i < ix.ConMusica.Count * 2; i++)
                 {
                     InfArtista a = ix.ConMusica[rnd.Next(ix.ConMusica.Count)];
-                    if (ix.Fuera.Contains(a.Key) || (vuelta < 3 && ultimos.Contains(a.Key)) || (vuelta < 2 && ped.Rechazados.Contains(a.Key))) continue;
+                    if (ix.Fuera.Contains(a.Key) || (perdon < 3 && ultimos.Contains(a.Key)) || (perdon < 2 && ped.Rechazados.Contains(a.Key))) continue;
                     RocolaOsInfArmaLocales(ix, a);
-                    for (int j = 0; j < a.Locales.Count && j < (vuelta == 1 ? 3 : 8); j++) cands.Add(a.Locales[j]);
+                    for (int j = 0; j < a.Locales.Count && j < (vuelta == 1 ? 3 : 8); j++) azar.Add(a.Locales[j]);
                 }
-                r.Por = vuelta == 1 ? "al azar de tu musica (nada mas encajaba)" : "de tu musica, aunque ya sono hace poco (no hay mas que poner)";
+                cands = azar;
+                if (vuelta == 2) cands.InsertRange(0, normales);   // (primero lo parecido, aunque sonara hace mas de 3 h)
+                if (vuelta >= 3 && ix.ConMusica.Count == 0) break;
+                r.Por = vuelta == 1 ? "al azar de tu musica (nada mas encajaba)" : vuelta == 2 ? "repite algo de hace mas de 3 h (no hay mas que poner)" : "de tu musica, aunque ya sono hace poco (no hay mas que poner)";
             }
             foreach (InfPieza p in cands)
             {
                 InfArtista a; ix.Artistas.TryGetValue(p.ArtKey, out a);
-                if (!RocolaOsInfVale(p, a, ped, regionalVale, sem, vuelta >= 2 ? vuelta - 1 : 0)) continue;
+                if (!RocolaOsInfVale(p, a, ped, regionalVale, sem, perdon)) continue;
                 double famaC = p.Rango >= 0 ? 1.0 - p.Rango / 12.0 : 0;
                 if (p.Hit) famaC = Math.Max(famaC, 0.8);
                 if (p.Veces > 0) famaC = Math.Max(famaC, Math.Min(1.0, Math.Log(1 + p.Veces, 2) / 5.0));
@@ -868,6 +874,7 @@ namespace Rocola
                 if (objetivo >= 0) { double cerca = 1 - Math.Min(1.0, Math.Abs(p.Intens - objetivo) / 0.45); p.PInt = p.Conf * cerca + (1 - p.Conf) * 0.6; } else p.PInt = 0.6;
                 p.Puntos = 0.38 * p.PAncla + 0.22 * p.PPerfil + 0.20 * p.PInt + 0.16 * fama + 0.04 * rnd.NextDouble();
                 if (p.PorResolver) p.Puntos -= 0.03;   // (cuesta una busqueda)
+                p.Puntos -= RocolaOsInfCansa(ped, p.ArtKey);   // (infinito-2: cada vez que ya salio su artista)
                 if (!buenas.Contains(p)) buenas.Add(p);
             }
             }
@@ -884,6 +891,10 @@ namespace Rocola
             if (r.Por.Length == 0) r.Por = "parecida a «" + ancla.P.Titulo + "» de " + ancla.P.Artista;
             return r;
         }
+        // (infinito-2) lo que le cuesta a un artista cada vez que ya salio en la noche
+        private const double RocolaOsInfCansancio = 0.035;
+        private const int RocolaOsInfVecesMax = 5;   // (desde la quinta le cuesta mucho mas: otro antes que el)
+        private static double RocolaOsInfCansa(InfPedido ped, string artKey) { int n; return ped.VecesNoche.TryGetValue(artKey, out n) ? RocolaOsInfCansancio * n + (n >= RocolaOsInfVecesMax ? 0.15 : 0) : 0; }
         private static bool RocolaOsInfFueraGenero(string g) { return g != null && Array.IndexOf(RocolaOsInfGenerosFuera, g) >= 0; }
         // (la 59, bug infinito-3) una «por buscar» solo entra si se puede preguntar a Spotify ahora, o si ya se busco antes (no gasta peticion)
         private static bool RocolaOsInfSeBusca(InfPedido ped, string clave) { return ped.BuscarOk || (ped.Sabidas != null && ped.Sabidas.ContainsKey(clave)); }
@@ -898,13 +909,14 @@ namespace Rocola
             return false;
         }
         // ¿puede sonar? (lo que NUNCA)
-        // perdon: 0 nada; 1 se perdona lo de las 3 horas (menos las 2 ultimas y lo que espera en la fila); 2 tambien lo de los ultimos 3 artistas
+        // perdon: 0 nada; 1 se repite lo de hace mas de 3 horas; 2 tambien lo de las 3 horas (menos las 2 ultimas y lo que espera en la fila); 3 tambien
+        // lo de los ultimos 3 artistas
         private static bool RocolaOsInfVale(InfPieza p, InfArtista a, InfPedido ped, bool regionalVale, List<InfSemilla> sem, int perdon = 0)
         {
             if (p.ArtKey.Length == 0 || p.TitKey.Length == 0) return false;
-            HashSet<string> rec = perdon == 0 ? ped.Recientes : ped.MuyRecientes;
+            HashSet<string> rec = perdon == 0 ? ped.Recientes : perdon == 1 ? ped.Recientes3 : ped.MuyRecientes;
             if (rec.Contains(p.Clave) || (p.Ruta != null && rec.Contains(p.Ruta)) || (p.Uri != null && rec.Contains(p.Uri))) return false;
-            if (perdon < 2) foreach (string u in ped.UltimosArtistas) if (u == p.ArtKey) return false;
+            if (perdon < 3) foreach (string u in ped.UltimosArtistas) if (u == p.ArtKey) return false;
             if (RocolaOsInfFueraGenero(p.Genero) || RocolaOsInfTiene(p.Titulo, new[] { "karaoke" }) || RocolaOsInfTiene(p.Disco, new[] { "karaoke" })) return false;
             if (p.DurMs > 0 && (p.DurMs < RocolaOsInfMinMs || p.DurMs > RocolaOsInfMaxMs)) return false;
             if (p.Uri != null && p.Explicita != 0 && RocolaOsSpotifyExplicitas.Encendida) return false;
