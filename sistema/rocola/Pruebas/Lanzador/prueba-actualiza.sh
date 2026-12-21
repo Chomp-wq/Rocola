@@ -121,6 +121,14 @@ act detener
 wait $BAJA
 si "sistema-1: fase=detenido y b/sistema.img (la version anterior) sigue igual, sin la carpeta de descarga" bash -c "[ '$(campo fase)' = detenido ] && [ \"\$(cat '$W/disco/rocola-os/b/sistema.img' 2>/dev/null)\" = viejo ] && [ -s '$W/disco/rocola-os/b/bzImage' ] && [ ! -e '$W/disco/rocola-os/b/descarga' ] && grep -q 'rocola_slot=a' '$W/disco/rocola-os/arranque.cfg'"
 rm -f "$W/gh/lento"
+echo "-- y tocado en el ultimo segundo de «comprobando» (el ultimo archivo), tampoco"
+limpia; publica 8
+echo viejo > "$W/disco/rocola-os/b/sistema.img"
+busybox ash "$ACT" bajar > "$W/sale" 2>&1 &
+BAJA=$!
+for i in $(seq 1 3000); do grep -q '^fase=comprobando' "$W/run/rocola-actualiza-estado" 2>/dev/null && grep -q '^archivo=initrd.gz$' "$W/run/rocola-actualiza-estado" && break; sleep 0.01; done
+sleep 0.25; act detener; wait $BAJA
+si "sistema-1: detenida al comprobar el ultimo archivo: b/sistema.img (la version anterior) sigue" bash -c "[ '$(campo fase)' = detenido ] && [ \"\$(cat '$W/disco/rocola-os/b/sistema.img' 2>/dev/null)\" = viejo ]"
 
 echo "== «Actualizarse sola» apagado: mira pero no baja (y lo pedido a mano si baja)"
 limpia; publica 8; echo 'actualizar_solo=0' > "$W/datos/rocola_config.txt"

@@ -492,6 +492,7 @@ if [ -f "$OS/arranque.cfg" ]; then
 					rm -rf "$B"; sync
 					dice="$dice; sistema $n: espera a que Windows XP revise el disco"
 					FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."; ARCHIVO=; BYTES=0; TOTAL=0
+				elif [ -e "$DET" ]; then detenida_fin   # (la 59) la ultima mirada antes de borrar la version anterior: «Detener» en el ultimo segundo de «comprobando»
 				else
 				# la copia que se rehace deja de servir de vuelta atras mientras tanto: el menu ya no la ofrece (no tiene sistema.img)
 				rm -f "$OS/$otro/sistema.img"; sync   # (revision 52, R1) el borrado tampoco se queda minutos sin sync
