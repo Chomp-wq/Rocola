@@ -108,6 +108,14 @@ namespace Rocola
             l.Add(new Item { Nombre = nombre, Que = que, Ruta = ruta, Tope = tope });
         }
         private static void PonDatos(List<Item> l, string nombre, string que, long tope = TopeArchivo) { Pon(l, Busca(nombre), nombre, que, tope); }
+        // (la 59, ERRORES-59 punto 29) lo del SISTEMA (la bitacora de las actualizaciones, la que escriben el lanzador y rocola-actualiza): primero la de
+        // /rocola/datos; la de xp/ solo si no hay otra (la que dejaron las actualizaciones lanzadas desde el telefono o Ctrl+F3 hasta la 58)
+        internal static string BuscaDelSistema(string nombre)
+        {
+            string b = Path.Combine(DatosRaiz, nombre); if (File.Exists(b)) return b;
+            string a = Path.Combine(DatosXp, nombre); if (File.Exists(a)) return a;
+            return null;
+        }
 
         // LA LISTA, en orden de importancia (con la memoria casi llena se guarda lo primero que quepa)
         internal static List<Item> Lista()
@@ -118,7 +126,7 @@ namespace Rocola
             PonDatos(l, "rocola_error.txt", "los errores del programa");
             PonDatos(l, "rocola_error.txt.1", "los errores del programa, la parte anterior");
             PonDatos(l, "rocola.txt", "el registro del lanzador (como se abrio y se cerro la rocola)");
-            PonDatos(l, "rocola_actualizaciones.txt", "las actualizaciones del sistema");
+            Pon(l, BuscaDelSistema("rocola_actualizaciones.txt"), "rocola_actualizaciones.txt", "las actualizaciones del sistema");
             Pon(l, DirSistema + "/sistema.txt", "sistema.txt", "lo que paso en cada reinicio del sistema");
             Pon(l, RocolaOs.Run("rocola-arranque.txt"), "rocola-arranque.txt", "los tiempos del arranque");
             Pon(l, RocolaOs.Run("rocola-discos.txt"), "rocola-discos.txt", "los discos que encontro al arrancar");

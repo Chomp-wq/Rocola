@@ -58,6 +58,7 @@ namespace Rocola
                     RocolaOsClave.Entero(RocolaOsActualizaMadrugada.ClaveHasta, 9, 0, 24, true, "la hora (de 0 a 24) hasta la que puede hacerlo (esa hora ya no entra: 9 es hasta las 8:59)"),
                 },
                 Latido = RocolaOsActualizaMadrugada.Late,
+                Arranca = f => Form1.RocolaOsActualiza.JuntaBitacoraSueltaDeFondo(),   // (la 59, ERRORES-59 punto 29: una vez)
                 Vivo = (f, sb) => RocolaOsActualizaMadrugada.Renglones(sb),
             });
         }

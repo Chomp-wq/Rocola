@@ -8,6 +8,7 @@
 // se llama. Y que, ante un salto del reloj, la rocola cuenta de nuevo su inactividad, se queda con el dia del negocio de la hora nueva y no pierde nada.
 // Hace falta ROCOLA_RUN (las marcas de /run van ahi: una carpeta de pruebas).
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -56,6 +57,45 @@ namespace Rocola
         private static RocolaOsActualizaMadrugada.Veredicto D(bool enc, string pend, DateTime t, double libre, string ya, int d, int h, int pide)
         { return RocolaOsActualizaMadrugada.Decide(enc, pend, t, libre, ya, d, h, pide); }
         private static string Nombre(RocolaOsActualizaMadrugada.Veredicto v) { return v.ToString(); }
+
+        // ---- 9) (la 59, ERRORES-59 punto 29) rocola-actualiza lanzado desde la rocola (Ctrl+F3 o el telefono) recibe la carpeta de datos DEL SISTEMA, no la
+        // de rocola-xp; y la bitacora que quedo suelta en la de rocola-xp se junta una vez con la del sistema
+        private static void GuionConSusDatos(string run)
+        {
+            string bas = Path.Combine(run, "guion-datos-" + Guid.NewGuid().ToString("N")), raiz = Path.Combine(bas, "datos"), xp = Path.Combine(raiz, "xp"), bin = Path.Combine(bas, "bin");
+            string antes = Environment.GetEnvironmentVariable("ROCOLA_ACTUALIZA_DATOS");
+            try
+            {
+                Directory.CreateDirectory(xp); Directory.CreateDirectory(bin);
+                Environment.SetEnvironmentVariable("ROCOLA_ACTUALIZA_DATOS", raiz);
+                ProcessStartInfo psi = Form1.RocolaOsActualiza.PreparaGuion("mirar");
+                Si("el guion recibe ROCOLA_DATOS = la carpeta de datos del sistema y ROCOLA_XP_DATOS = la de rocola-xp (" + psi.Environment["ROCOLA_DATOS"] + ", " + psi.Environment["ROCOLA_XP_DATOS"] + ")",
+                    psi.Environment["ROCOLA_DATOS"] == raiz && psi.Environment["ROCOLA_XP_DATOS"] == Form1.CarpetaDatos && psi.ArgumentList.Count == 1 && psi.ArgumentList[0] == "mirar");
+                // de punta a punta: un rocola-actualiza de mentira que dice lo que le llego
+                string falso = Path.Combine(bin, "rocola-actualiza");
+                File.WriteAllText(falso, "#!/bin/sh\necho \"orden=$1 datos=$ROCOLA_DATOS xp=$ROCOLA_XP_DATOS\"\n");
+                File.SetUnixFileMode(falso, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                psi.FileName = falso;
+                string sale = "";
+                using (Process p = Process.Start(psi))
+                {
+                    try { p.StandardInput.Close(); } catch { }
+                    sale = p.StandardOutput.ReadToEnd().Trim();
+                    p.WaitForExit(10000);
+                }
+                Si("  y le llega asi de verdad (" + sale + ")", sale == "orden=mirar datos=" + raiz + " xp=" + Form1.CarpetaDatos);
+                // la bitacora suelta
+                File.WriteAllText(Path.Combine(raiz, "rocola_actualizaciones.txt"), "2026-12-18 02:10 sistema 58 puesto\n");
+                File.WriteAllText(Path.Combine(xp, "rocola_actualizaciones.txt"), "2026-12-18 01:50 Bajado el sistema 58");
+                string r = Form1.RocolaOsActualiza.JuntaBitacoraSuelta(xp, raiz, new DateTime(2026, 12, 21, 20, 0, 0));
+                string junta = File.ReadAllText(Path.Combine(raiz, "rocola_actualizaciones.txt"));
+                Si("la bitacora suelta de xp/ se junta al final de la del sistema, con un renglon que lo dice, y se borra (" + r + ")", !File.Exists(Path.Combine(xp, "rocola_actualizaciones.txt"))
+                    && junta == "2026-12-18 02:10 sistema 58 puesto\n2026-12-21 20:00 (la 59) lo que habia quedado en xp/rocola_actualizaciones.txt (actualizaciones lanzadas desde el telefono o Ctrl+F3):\n2026-12-18 01:50 Bajado el sistema 58\n");
+                Si("  y otra vez ya no hace nada", Form1.RocolaOsActualiza.JuntaBitacoraSuelta(xp, raiz, DateTime.Now) == null && File.ReadAllText(Path.Combine(raiz, "rocola_actualizaciones.txt")) == junta);
+            }
+            catch (Exception ex) { Si("el guion con sus datos: sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
+            finally { Environment.SetEnvironmentVariable("ROCOLA_ACTUALIZA_DATOS", antes); try { Directory.Delete(bas, true); } catch { } }
+        }
 
         private static int Corre()
         {
@@ -117,6 +157,7 @@ namespace Rocola
             Si("las tres claves estan declaradas (actualiza_madrugada=1, actualiza_desde=4, actualiza_hasta=9 de fabrica)", act != null && de != null && ha != null && act.DeFabrica == "1" && de.DeFabrica == "4" && ha.DeFabrica == "9");
             Si("valen en vivo (sin reabrir) y piden 0-23 y 0-24", act.EnVivo && de.EnVivo && ha.EnVivo && de.Vale("23") && !de.Vale("24") && ha.Vale("24") && !ha.Vale("25") && !de.Vale("-1"));
             Si("de fabrica el interruptor esta encendido y las horas son las pedidas (4 y 9)", RocolaOs.AjusteSiNo(RocolaOsActualizaMadrugada.ClaveActiva) && RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveDesde) == 4 && RocolaOs.AjusteEntero(RocolaOsActualizaMadrugada.ClaveHasta) == 9);
+            GuionConSusDatos(run);
             return Cierra("actualiza-madrugada");
         }
 

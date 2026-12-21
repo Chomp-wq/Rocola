@@ -101,9 +101,21 @@ namespace Rocola
             Esc(trabajo + "/bitacoras/rocola_os_bitacora-2026-12-02-221503.txt", "2026-12-02 22:15:00  [teclas] la de hace dos dias\n");
             Esc(trabajo + "/bitacoras/rocola_error-2026-12-03-101500.txt", "2026-12-03 10:15:00  [error] uno de antier\n"); Esc(trabajo + "/bitacoras/otra-cosa.txt", "no va\n");
 
+            // (la 59, ERRORES-59 punto 29) una bitacora de actualizaciones suelta en la carpeta de rocola-xp (la que dejaban las actualizaciones lanzadas desde el
+            // telefono o Ctrl+F3): la que va es la del sistema
+            bool suelta = Path.GetFullPath(raiz).TrimEnd('/') != Path.GetFullPath(datosXp).TrimEnd('/');
+            if (suelta) Esc(datosXp + "/rocola_actualizaciones.txt", "2026-12-18 01:50 Bajado el sistema 58\n");
+
             // ---- la lista
             List<RocolaOsGuardaUsb.Item> lista = RocolaOsGuardaUsb.Lista();
             Func<string, bool> hay = n => lista.Exists(i => i.Nombre == n);
+            if (suelta)
+            {
+                RocolaOsGuardaUsb.Item ia = lista.Find(i => i.Nombre == "rocola_actualizaciones.txt");
+                Si("la bitacora de actualizaciones que va es la del sistema, no la suelta de rocola-xp (" + (ia != null ? ia.Ruta : "ninguna") + ")", ia != null && ia.Ruta == Path.Combine(raiz, "rocola_actualizaciones.txt"));
+                File.Delete(datosXp + "/rocola_actualizaciones.txt");
+            }
+            else Console.WriteLine("  (la carpeta de datos del sistema es la misma que la de rocola-xp: no se mira la bitacora suelta de actualizaciones)");
             Si("la lista trae las partes de los dias anteriores, la mas nueva primero, y no lo que no es una parte (la 55, B2)", hay("rocola_error-2026-12-03-101500.txt") && hay("rocola_os_bitacora-2026-12-02-221503.txt")
                 && lista.FindIndex(i => i.Nombre == "rocola_error-2026-12-03-101500.txt") < lista.FindIndex(i => i.Nombre == "rocola_os_bitacora-2026-12-02-221503.txt") && !hay("otra-cosa.txt"));
             Si("la lista trae las bitacoras, las tablas, las marcas y lo del equipo", hay("rocola_os_bitacora.txt") && hay("rocola_os_bitacora.txt.1") && hay("rocola_error.txt") && hay("rocola.txt") && hay("rocola_actualizaciones.txt")
