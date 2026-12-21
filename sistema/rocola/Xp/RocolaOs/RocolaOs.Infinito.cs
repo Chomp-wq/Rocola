@@ -86,6 +86,9 @@ namespace Rocola
             internal HashSet<string> Fuera = new HashSet<string>(StringComparer.Ordinal);   // artistas que el dueno saco (rocola_infinito_fuera.txt)
             internal readonly List<InfArtista> ConMusica = new List<InfArtista>();          // los que tienen algo en tu musica (el ultimo recurso: nunca callada)
             internal int ArtistasCatalogo, ArtistasLocales, ArtistasTabla;
+            // lo que XP ya sabe del genero de tu musica (copias de songGenre, discTag y artistTag) y las etiquetas ya leidas
+            internal Dictionary<string, string> GenCancion, GenDisco, GenArtista;
+            internal readonly HashSet<string> EtiquetasLeidas = new HashSet<string>(StringComparer.Ordinal);
         }
         // lo que la pantalla le pasa al cerebro (una foto: el cerebro corre en su hilo)
         private sealed class InfPedido
@@ -106,6 +109,7 @@ namespace Rocola
             internal string Firma = "";
             internal SearchItem[] Items;                                  // la foto de la biblioteca (solo si cambio: entonces se rehace el indice)
             internal Dictionary<string, int> Veces, VecesArtista;         // la foto de lo mas sonado (con Items)
+            internal Dictionary<string, string> GenCancion, GenDisco, GenArtista;   // la foto de los generos de XP (con Items)
         }
         private sealed class InfEleccion
         {
@@ -352,6 +356,81 @@ namespace Rocola
             return false;
         }
 
+        // ================================================================== el genero de tu musica (lo que XP ya sabe, sin abrir archivos)
+        // Las canciones de tu musica llegan sin genero hasta que suenan (Track.FromFile). Aqui se mira, como GeneroDeCancion: la etiqueta ya leida de la
+        // cancion, la de su disco, la de su artista y lo que dice el nombre de la carpeta. «crudo» son las palabras (banda, cumbia...) para los filtros.
+        private static string RocolaOsInfGeneroXp(InfIndice ix, string ruta, string deLaCancion, string carpeta, string disco, string artistaDisco, out string crudo)
+        {
+            string et = null, g;
+            crudo = "";
+            if (!string.IsNullOrEmpty(deLaCancion)) { g = GenreLabel(deLaCancion); if (g != "Otros") { et = g; crudo = deLaCancion; } }
+            if (et == null && ruta != null && ix.GenCancion != null && ix.GenCancion.TryGetValue(ruta, out g) && g.Length > 0 && g != "Otros") et = g;
+            if (et == null && carpeta != null && ix.GenDisco != null && ix.GenDisco.TryGetValue(carpeta, out g) && g.Length > 0 && g != "Otros") et = g;
+            if (et == null && !string.IsNullOrEmpty(artistaDisco) && ix.GenArtista != null && ix.GenArtista.TryGetValue(artistaDisco, out g) && g.Length > 0 && g != "Otros") et = g;
+            if (et == null && carpeta != null)
+            {   // («Disco de Oro» no es musica disco: esa palabra del nombre no cuenta)
+                string arriba = Path.GetDirectoryName(carpeta);
+                foreach (string texto in new[] { disco, Path.GetFileName(carpeta), Path.GetFileName(arriba ?? "") })
+                {
+                    g = EnNombre(texto);
+                    if (g.Length > 0 && g != "Disco") { et = g; break; }
+                }
+            }
+            if (et == "Regional" && crudo.Length == 0 && carpeta != null)
+            {   // XP junta cumbia y banda en «Regional»: el nombre de la carpeta dice cual de las dos
+                string nombres = carpeta.Replace('/', ' ').Replace('\\', ' ') + " " + disco;
+                if (RocolaOsInfTiene(nombres, RocolaOsInfPalabrasDuro)) crudo = nombres;
+                else if (RocolaOsInfTiene(nombres, RocolaOsInfPalabrasTropical)) { crudo = "cumbia"; et = "Tropical"; }
+            }
+            return et;
+        }
+        // las etiquetas que mandan aunque el catalogo diga otro genero del artista
+        private static bool RocolaOsInfGeneroManda(string g) { return g == "Regional" || g == "Navidad" || RocolaOsInfFueraGenero(g); }
+        // lee la etiqueta de una de tu musica sin genero (32 KB como mucho, una vez): true si resulta ser de las que mandan (hay que volver a filtrar)
+        private static bool RocolaOsInfLeeEtiqueta(InfIndice ix, InfPieza p)
+        {
+            if (p == null || p.Ruta == null || (p.T != null && !string.IsNullOrEmpty(p.T.Genre)) || !ix.EtiquetasLeidas.Add(p.Ruta)) return false;
+            string g = Track.SoloGenero(p.Ruta);
+            if (string.IsNullOrEmpty(g)) return false;
+            string et = GenreLabel(g);
+            if (et == "Otros") return false;
+            bool antes = RocolaOsInfGeneroManda(p.Genero);
+            p.GeneroCrudo = g;
+            if (p.Genero == null || RocolaOsInfGeneroManda(et)) p.Genero = et;
+            return !antes && RocolaOsInfGeneroManda(et);
+        }
+        // tu musica al indice (los discos de la biblioteca: un artista por nombre de carpeta)
+        private static void RocolaOsInfPonDiscos(InfIndice ix, IEnumerable<SearchItem> items, Dictionary<string, int> vecesArt)
+        {
+            if (items == null) return;
+            foreach (SearchItem si in items)
+            {
+                if (si == null || si.Kind != 0 || si.Albums == null || si.Albums.Count == 0 || string.IsNullOrEmpty(si.Display)) continue;
+                string key = RocolaOsInfArtKey(si.Display);
+                if (key.Length == 0) continue;
+                InfArtista a;
+                if (!ix.Artistas.TryGetValue(key, out a)) { a = new InfArtista { Nombre = si.Display, Key = key }; ix.Artistas[key] = a; }
+                if (a.Discos == null) a.Discos = new List<Album>(); a.Discos.AddRange(si.Albums);
+                ix.ArtistasLocales++;
+                int v; if (vecesArt != null && vecesArt.TryGetValue(si.Display, out v)) a.Veces += v;
+                if (string.IsNullOrEmpty(a.Genero))
+                    foreach (Album al in si.Albums)
+                    {
+                        if (al == null || al.Tracks == null) continue;
+                        string crudo;
+                        foreach (Track t in al.Tracks) if (t != null && !string.IsNullOrEmpty(t.Genre)) { string g = GenreLabel(t.Genre); if (g != "Otros") { a.Genero = g; break; } }
+                        if (string.IsNullOrEmpty(a.Genero)) a.Genero = RocolaOsInfGeneroXp(ix, null, null, al.Folder, al.Name, si.Display, out crudo);
+                        if (!string.IsNullOrEmpty(a.Genero)) break;
+                    }
+                if (a.Anio <= 0 && ix.Anios != null)
+                {
+                    List<int> an = new List<int>();
+                    foreach (Album al in si.Albums) { if (al == null || al.Tracks == null) continue; foreach (Track t in al.Tracks) { int dato; if (t != null && t.Path != null && ix.Anios.TryGetValue(t.Path, out dato)) an.Add(RocolaOsAnios.AnioDe(dato)); if (an.Count >= 12) break; } if (an.Count >= 12) break; }
+                    if (an.Count > 0) { an.Sort(); a.Anio = an[an.Count / 2]; }
+                }
+            }
+        }
+
         // ================================================================== la lista de gustos
         internal const string RocolaOsInfArchivoGustos = "rocola_infinito_gustos.txt", RocolaOsInfArchivoFuera = "rocola_infinito_fuera.txt";
         private static List<InfGusto> RocolaOsInfLeeGustos(string carpetaDatos, out string de)
@@ -561,8 +640,9 @@ namespace Rocola
                     InfPieza p;
                     if (porTitulo.TryGetValue(tk, out p)) { p.Hit = true; continue; }
                     p = new InfPieza { Titulo = RocolaOsInfSinNumero(t.Title ?? ""), Artista = t.Artist ?? a.Nombre, ArtKey = a.Key, TitKey = tk, Disco = d.Name ?? "", GeneroCrudo = t.Genre ?? "", Ruta = t.Path, T = t, D = d };
-                    p.Genero = !string.IsNullOrEmpty(t.Genre) ? GenreLabel(t.Genre) : a.Genero;
-                    if (p.Genero == "Otros") p.Genero = a.Genero;
+                    string crudo, xp = RocolaOsInfGeneroXp(ix, t.Path, t.Genre, d.Folder, d.Name, d.Artist, out crudo);
+                    if (crudo.Length > 0) p.GeneroCrudo = crudo;
+                    p.Genero = !string.IsNullOrEmpty(t.Genre) && GenreLabel(t.Genre) != "Otros" || RocolaOsInfGeneroManda(xp) ? xp : a.Genero ?? xp;
                     int dato, v;
                     p.Anio = ix.Anios != null && ix.Anios.TryGetValue(t.Path, out dato) ? RocolaOsAnios.AnioDe(dato) : 0;
                     if (p.Anio <= 0) p.Anio = a.Anio;
@@ -624,7 +704,7 @@ namespace Rocola
             {
                 List<InfArtista> mas = new List<InfArtista>();
                 foreach (InfArtista a in ix.ConMusica)
-                    if (a.Veces > 0 && !ix.Fuera.Contains(a.Key) && !RocolaOsInfFueraGenero(a.Genero) && !RocolaOsInfEsRegional(new InfPieza { ArtKey = a.Key, Genero = a.Genero }, a)) mas.Add(a);
+                    if (a.Veces > 0 && (!string.IsNullOrEmpty(a.Genero) || a.Clase != 0) && !ix.Fuera.Contains(a.Key) && !RocolaOsInfFueraGenero(a.Genero) && !RocolaOsInfEsRegional(new InfPieza { ArtKey = a.Key, Genero = a.Genero }, a)) mas.Add(a);
                 mas.Sort((x, y) => y.Veces.CompareTo(x.Veces));
                 if (mas.Count > 30) mas.RemoveRange(30, mas.Count - 30);
                 for (int i = 0; i < 8 && mas.Count >= 3; i++)
@@ -819,6 +899,12 @@ namespace Rocola
         private static void RocolaOsInfCompleta(InfIndice ix, InfPieza p)
         {
             InfArtista a; if (!ix.Artistas.TryGetValue(p.ArtKey, out a)) a = null;
+            if (p.Ruta != null && string.IsNullOrEmpty(p.GeneroCrudo))
+            {   // (una de tu musica que sono antes de saberse su etiqueta)
+                string carpeta = Path.GetDirectoryName(p.Ruta), crudo, xp = RocolaOsInfGeneroXp(ix, p.Ruta, null, carpeta, Path.GetFileName(carpeta ?? ""), p.Artista, out crudo);
+                if (crudo.Length > 0) p.GeneroCrudo = crudo;
+                if (RocolaOsInfGeneroManda(xp)) p.Genero = xp; else if (string.IsNullOrEmpty(p.Genero)) p.Genero = a != null && a.Genero != null ? a.Genero : xp;
+            }
             if ((string.IsNullOrEmpty(p.Genero) || p.Genero == "Otros") && a != null) p.Genero = a.Genero;
             if (p.Anio <= 0 && a != null) p.Anio = a.Anio;
             if (p.Pais == null && a != null) p.Pais = a.Pais;

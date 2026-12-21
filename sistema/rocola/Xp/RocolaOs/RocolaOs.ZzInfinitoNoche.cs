@@ -144,19 +144,11 @@ namespace Rocola
             return new SearchItem { Kind = 0, Display = nombre, Albums = new List<Album> { d } };
         }
 
-        // lo que hace RocolaOsInfConstruye con la biblioteca (aqui: la version de antes, a mano)
+        // lo que hace RocolaOsInfConstruye con la biblioteca 
         private static void InfNocheDiscos(InfIndice ix, List<SearchItem> items, Dictionary<string, int> veces, Dictionary<string, int> vecesArt)
         {
             ix.Veces = veces;
-            foreach (SearchItem si in items)
-            {
-                string key = RocolaOsInfArtKey(si.Display);
-                InfArtista a;
-                if (!ix.Artistas.TryGetValue(key, out a)) { a = new InfArtista { Nombre = si.Display, Key = key }; ix.Artistas[key] = a; }
-                if (a.Discos == null) a.Discos = new List<Album>(); a.Discos.AddRange(si.Albums);
-                ix.ArtistasLocales++;
-                int v; if (vecesArt.TryGetValue(si.Display, out v)) a.Veces += v;
-            }
+            RocolaOsInfPonDiscos(ix, items, vecesArt);
             RocolaOsInfCierraIndice(ix, new List<InfGusto>());
         }
 

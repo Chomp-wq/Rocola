@@ -363,6 +363,37 @@ namespace Rocola
                     noEst.Count == 1 && tachada && otraGana == 50);
             }
 
+            // ---------- (infinito-b1) TU MUSICA SIN GENERO (como en el bar): vale lo que XP ya sabe (disco, artista, nombre de la carpeta)
+            {
+                InfIndice bx = new InfIndice();
+                bx.GenDisco = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { { "/m/Grupo Uno", "Regional" } };
+                bx.GenArtista = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { { "Grupo Dos", "Regional" } };
+                List<SearchItem> items = new List<SearchItem>();
+                Dictionary<string, int> va = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                string[][] bib = { new[] { "Grupo Uno", "/m/Grupo Uno" }, new[] { "Grupo Dos", "/m/Grupo Dos" }, new[] { "Los Tres", "/m/Banda/Los Tres" },
+                    new[] { "Cumbieros", "/m/Cumbias/Cumbieros" }, new[] { "Roqueros", "/m/Rock/Roqueros" }, new[] { "Modernos", "/m/Rock/Modernos" }, new[] { "Alternos", "/m/Rock/Alternos" },
+                    new[] { "Sin Nada", "/m/Sin Nada" } };
+                foreach (string[] q in bib)
+                {
+                    Album d = new Album { Name = "Disco de Oro", Artist = q[0], Folder = q[1] };
+                    for (int i = 1; i <= 4; i++) d.Tracks.Add(new Track { Path = q[1] + "/" + i + ".mp3", Artist = q[0], Title = "Tema " + i + " de " + q[0], Album = d.Name, Genre = "" });
+                    items.Add(new SearchItem { Kind = 0, Display = q[0], Albums = new List<Album> { d } });
+                    va[q[0]] = 50;
+                }
+                RocolaOsInfPonDiscos(bx, items, va); RocolaOsInfCierraIndice(bx, new List<InfGusto>());
+                Func<string, string> gen = delegate (string n) { InfArtista a = bx.Artistas[RocolaOsInfArtKey(n)]; RocolaOsInfArmaLocales(bx, a); return (a.Locales[0].Genero ?? "-") + "/" + RocolaOsInfEsRegional(a.Locales[0], a); };
+                InfSi("sin genero en el archivo: disco «Regional» (" + gen("Grupo Uno") + "), artista (" + gen("Grupo Dos") + "), carpeta «Banda» (" + gen("Los Tres") + ") son regional; «Cumbias» (" + gen("Cumbieros") + ") y «Rock» (" + gen("Roqueros") + ") no; «Disco de Oro» no es musica disco",
+                    gen("Grupo Uno") == "Regional/True" && gen("Grupo Dos") == "Regional/True" && gen("Los Tres") == "Regional/True" && gen("Cumbieros") == "Tropical/False" && gen("Roqueros") == "Rock/False" && gen("Sin Nada") == "-/False");
+                int malas = 0, sinNada = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    InfEleccion e = RocolaOsInfElige(bx, new InfPedido { Firma = "b" }, rnd, null);
+                    if (e.Pieza == null) { sinNada++; continue; }
+                    if (e.Pieza.Artista == "Grupo Uno" || e.Pieza.Artista == "Grupo Dos" || e.Pieza.Artista == "Los Tres" || e.Pieza.Artista == "Sin Nada") malas++;
+                }
+                InfSi("sin semilla, con banda entre lo mas pedido y sin genero en los archivos: no sale ni lo de genero desconocido (" + malas + " de 200, " + sinNada + " sin nada)", malas == 0 && sinNada == 0);
+            }
+
             // ---------- LA FILA
             // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
             {

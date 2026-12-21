@@ -337,6 +337,9 @@ namespace Rocola
                 ped.Items = items;
                 ped.Veces = new Dictionary<string, int>(songCounts, StringComparer.OrdinalIgnoreCase);
                 ped.VecesArtista = new Dictionary<string, int>(artistCounts, StringComparer.OrdinalIgnoreCase);
+                ped.GenCancion = new Dictionary<string, string>(songGenre, StringComparer.OrdinalIgnoreCase);
+                ped.GenDisco = new Dictionary<string, string>(discTag, StringComparer.OrdinalIgnoreCase);
+                ped.GenArtista = new Dictionary<string, string>(artistTag, StringComparer.OrdinalIgnoreCase);
             }
             lock (rocolaOsInfCerrojo) { rocolaOsInfPedido = ped; rocolaOsInfPensando = true; }
             if (rocolaOsInfHilo == null) { rocolaOsInfParar = false; rocolaOsInfHilo = RocolaOs.Hilo("infinito", RocolaOsInfTrabaja); }
@@ -481,7 +484,7 @@ namespace Rocola
                     // la intensidad de lo que va sonando (las de tu musica que aun no se midieron: las 4 mas recientes)
                     { List<InfPieza> sm = new List<InfPieza>(); foreach (InfSemilla s in ped.Semillas) if (s.P.Ruta != null && sm.Count < 4) sm.Add(s.P); RocolaOsInfMideVarias(ix, sm, 4, 4000); }
                     bool medidas = false;
-                    for (int intento = 0; intento < 5 && !rocolaOsInfParar; intento++)
+                    for (int intento = 0; intento < 8 && !rocolaOsInfParar; intento++)
                     {
                         RocolaOsInfRecibe();
                         e = RocolaOsInfElige(ix, ped, rnd, rocolaOsInfNoEstan);
@@ -497,6 +500,8 @@ namespace Rocola
                             if (e.Pieza == null && pedidas > 0) { RocolaOsInfEspera(); continue; }
                         }
                         if (e.Pieza == null) break;
+                        // (tu musica sin genero: se lee su etiqueta; si resulta banda, karaoke o navidena, se elige otra vez)
+                        if (RocolaOsInfLeeEtiqueta(ix, e.Pieza)) { e = null; continue; }
                         if (!e.Pieza.PorResolver) break;
                         if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza), rocolaOsInfNoEstan, ped)) break;
                         e = null;
@@ -530,7 +535,9 @@ namespace Rocola
             {
                 if (n >= tope || Environment.TickCount64 > hasta || rocolaOsInfParar) break;
                 RocolaOsInfSonido s;
-                if (p.Ruta == null || p.Conf >= 0.99f) continue;
+                if (p.Ruta == null) continue;
+                if (ix != null) RocolaOsInfLeeEtiqueta(ix, p);
+                if (p.Conf >= 0.99f) continue;
                 if (RocolaOsInfSonidoDe(p.Ruta, out s)) { if (s.Vale) { p.Intens = s.Intensidad; p.Conf = 1; } continue; }
                 bool ok = false;
                 try { ok = File.Exists(p.Ruta) && RocolaOsInfMide(p.Ruta, out s); } catch { ok = false; }
@@ -678,28 +685,10 @@ namespace Rocola
             ix.Anios = RocolaOsAnios.Publicado;
             InfIndice viejo = rocolaOsInfIx;
             ix.Veces = ped.Veces ?? (viejo != null ? viejo.Veces : null);
-            Dictionary<string, int> vecesArt = ped.VecesArtista;
-            SearchItem[] items = ped.Items ?? rocolaOsB2Items;
-            if (items != null)
-                foreach (SearchItem si in items)
-                {
-                    if (si == null || si.Kind != 0 || si.Albums == null || si.Albums.Count == 0 || string.IsNullOrEmpty(si.Display)) continue;
-                    string key = RocolaOsInfArtKey(si.Display);
-                    if (key.Length == 0) continue;
-                    InfArtista a;
-                    if (!ix.Artistas.TryGetValue(key, out a)) { a = new InfArtista { Nombre = si.Display, Key = key }; ix.Artistas[key] = a; }
-                    if (a.Discos == null) a.Discos = new List<Album>(); a.Discos.AddRange(si.Albums);
-                    ix.ArtistasLocales++;
-                    int v; if (vecesArt != null && vecesArt.TryGetValue(si.Display, out v)) a.Veces += v;
-                    if (string.IsNullOrEmpty(a.Genero))
-                        foreach (Album al in si.Albums) { if (al == null || al.Tracks == null) continue; foreach (Track t in al.Tracks) if (t != null && !string.IsNullOrEmpty(t.Genre)) { string g = GenreLabel(t.Genre); if (g != "Otros") { a.Genero = g; break; } } if (!string.IsNullOrEmpty(a.Genero)) break; }
-                    if (a.Anio <= 0 && ix.Anios != null)
-                    {
-                        List<int> an = new List<int>();
-                        foreach (Album al in si.Albums) { if (al == null || al.Tracks == null) continue; foreach (Track t in al.Tracks) { int dato; if (t != null && t.Path != null && ix.Anios.TryGetValue(t.Path, out dato)) an.Add(RocolaOsAnios.AnioDe(dato)); if (an.Count >= 12) break; } if (an.Count >= 12) break; }
-                        if (an.Count > 0) { an.Sort(); a.Anio = an[an.Count / 2]; }
-                    }
-                }
+            ix.GenCancion = ped.GenCancion ?? (viejo != null ? viejo.GenCancion : null);
+            ix.GenDisco = ped.GenDisco ?? (viejo != null ? viejo.GenDisco : null);
+            ix.GenArtista = ped.GenArtista ?? (viejo != null ? viejo.GenArtista : null);
+            RocolaOsInfPonDiscos(ix, ped.Items ?? rocolaOsB2Items, ped.VecesArtista);
             // lo de Spotify que ya se sabia sigue valiendo
             if (viejo != null) foreach (InfArtista va in viejo.Artistas.Values) { InfArtista a; if (va.DeSpotify != null && ix.Artistas.TryGetValue(va.Key, out a)) { a.DeSpotify = va.DeSpotify; a.SpotifyPedido = true; } }
             RocolaOsInfCierraIndice(ix, gustos);
