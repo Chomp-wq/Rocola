@@ -318,7 +318,7 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
         }
 
         // (la 55, T2) «Agregar teléfono de encargado» desde el telefono de un DUENO: la orden corre en el hilo de la pantalla (con su tope); el QR lo arma la rocola
-        private static void AgregaEncargado(NetworkStream ns, Peticion p, RocolaOsTelefonoEnlazado tel)
+        private static void AgregaEncargado(NetworkStream ns, Peticion p, RocolaOsTelefonoEnlazado tel, bool porS)
         {
             const string J = "application/json; charset=utf-8";
             if (!RocolaOsTelSeguro.RolesActiva) { Envia(ns, 404, J, Bytes("{\"error\":\"Los teléfonos de encargado están apagados en esta rocola.\"}")); return; }
@@ -334,7 +334,7 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
             string nom; if (!p.Q.TryGetValue("nombre", out nom)) nom = "";
             string qr = "\"qr\":{\"n\":" + m.GetLength(0).ToString(CultureInfo.InvariantCulture) + ",\"d\":\"" + RocolaOsTelSeguro.QrHex(m, llave, p.Num) + "\",\"cifrado\":" + (llave != null ? "true" : "false")
                 + ",\"num\":" + Q(p.Num) + ",\"seg\":" + RocolaOsTelefono.SegundosProvisional.ToString(CultureInfo.InvariantCulture) + ",\"nombre\":" + Q(RocolaOsTelefono.LimpiaNombre(nom)) + "},";
-            Envia(ns, 200, J, Json(tel.Nombre, qr + c));
+            Envia(ns, 200, J, Json(tel.Nombre, qr + RocolaOsTelSeguro.DelTelefono(tel, porS) + c));   // (la 59, ERRORES-59 punto 13: con lo de este telefono, como api/estado)
         }
     }
 

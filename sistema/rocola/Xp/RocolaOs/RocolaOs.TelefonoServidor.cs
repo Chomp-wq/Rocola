@@ -319,7 +319,8 @@ namespace Rocola
             string nombre = tel.Nombre;
             // (la 55, T2) un ENCARGADO solo puede lo suyo: la rocola lo comprueba aqui en cada peticion, aunque la pagina no lo ensene
             if (tel.Encargado && !RocolaOsTelSeguro.LeToca(p.Metodo, resto)) { Envia(ns, 403, "application/json; charset=utf-8", Bytes("{\"error\":\"Esto lo hace el teléfono del dueño.\"}")); return; }
-            if (p.Metodo == "POST" && resto == "api/t55/encargado") { AgregaEncargado(ns, p, tel); return; }   // (la 55, T2: el dueno agrega un encargado; su QR, cifrado si es seguro)
+            bool porS = casa == "/s/";   // (por /s/: la forma segura de T1)
+            if (p.Metodo == "POST" && resto == "api/t55/encargado") { AgregaEncargado(ns, p, tel, porS); return; }   // (la 55, T2: el dueno agrega un encargado; su QR, cifrado si es seguro)
             // (la 55, TB) las rutas de las ideas nuevas que no son ordenes cortas: la foto de la pantalla, las portadas de la fila y la subida de canciones
             RocolaOsIdeasRespuesta ri = RocolaOsTelefonoIdeas.Ruta(p.Metodo, resto, p.Q, nombre, ns, p.Largo, p.Inicial);
             if (ri != null) { Envia(ns, ri.Codigo, ri.Tipo, ri.Cuerpo, ri.Extra); return; }
@@ -358,11 +359,13 @@ namespace Rocola
                 }
                 Envia(ns, 404, "text/plain; charset=utf-8", Bytes("404")); return;
             }
-            // POST: las ordenes
+            // POST: las ordenes. (la 59, ERRORES-59 punto 13) la respuesta lleva tambien lo de ESTE telefono («t55tel»: dueno o encargado), como api/estado:
+            // la pagina toma la respuesta de una orden como el estado nuevo y, sin el, hasta la siguiente lectura (2,5 s) el encargado veia Ajustes,
+            // «Y más» y el volumen (y al tocarlos, 403) y al dueno se le escondia la tarjeta del QR del encargado que acababa de pedir
             int codigo; string mal;
             string c = RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out codigo, out mal, out despues);
             if (c == null) { Envia(ns, codigo, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal ?? "") + "}")); return; }
-            Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, c));
+            Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, RocolaOsTelSeguro.DelTelefono(tel, porS) + c));
         }
     }
 }

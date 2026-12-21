@@ -297,7 +297,9 @@ if [[ " $escenas " == *" roles "* ]]; then
     si "roles: el encargado recibe 403 en TODO lo que no le toca (21 ordenes: volumen, noche, ajustes, Y mas, descargas, agregar...)" bash -c "[ \$(grep -c '^403$' '$o/403.txt') = 21 ]"
     H "$TE/api/estado" > "$o/enc2.json"
     si "roles: ... y nada cambio (el volumen sigue igual)" bash -c "python3 -c 'import json,sys;a=json.load(open(sys.argv[1]));b=json.load(open(sys.argv[2]));sys.exit(0 if a[\"volumen\"]==b[\"volumen\"] and a[\"noche\"][\"on\"]==b[\"noche\"][\"on\"] else 1)' '$o/enc.json' '$o/enc2.json'"
-    si "roles: el encargado SI puede «Algo pasó» (200)" test "$(cod -X POST "$TE/api/t55/algo-paso?que=moneda")" = 200; sleep 0.4
+    si "roles: el encargado SI puede «Algo pasó» (200)" test "$(curl -s -o "$o/algo.json" -w '%{http_code}' --max-time 20 -X POST "$TE/api/t55/algo-paso?que=moneda")" = 200; sleep 0.4
+    # (la 59, ERRORES-59 punto 13) la respuesta de una orden trae tambien lo de este telefono: la pagina no «olvida» un rato que es de encargado
+    si "roles: la respuesta de una orden del encargado dice «encargado» (t55tel), como su estado" PY "$o/algo.json" 'd["t55tel"]["rol"]=="encargado" and not d["t55tel"]["agrega"]'
     si "roles: el encargado SI puede buscar canciones (200)" test "$(cod "$TE/api/pedir/buscar?q=Cancion")" = 200
     c=$(cod -X POST "$TE/api/pedir/saltar"); si "roles: el encargado SI llega a la fila (TF contesta, no 403: $c)" test "$c" != 403 -a "$c" != 401; sleep 0.4
     H "$TE/" > "$o/enc.html"; H "$B/t/$KD/" > "$o/dueno.html"
@@ -305,6 +307,7 @@ if [[ " $escenas " == *" roles "* ]]; then
     si "roles: el dueno VIEJO (sin firma) no puede agregar encargados con la llave segura encendida (409)" test "$(cod -X POST "$B/t/$KD/api/t55/encargado?nombre=Celular%20de%20Ana")" = 409
     c=$(firmada "$o/q1.json" POST "/s/api/t55/encargado?nombre=$(q 'Celular de Ana')" "$P" "$o/s.html")
     si "roles: el dueno seguro agrega un encargado: 200 con un QR (cifrado con su llave)" bash -c "[ $c = 200 ] && python3 -c 'import json,sys;q=json.load(open(sys.argv[1]))[\"qr\"];sys.exit(0 if q[\"cifrado\"] and 590<=q[\"seg\"]<=600 and q[\"nombre\"]==\"Celular de Ana\" else 1)' '$o/q1.json'"
+    si "roles: ... y la respuesta trae lo de este telefono (dueno, seguro, puede agregar): la tarjeta del QR no se esconde (la 59, punto 13)" PY "$o/q1.json" 'd["t55tel"]["rol"]=="dueno" and d["t55tel"]["seguro"] and d["t55tel"]["agrega"]'
     PA=$(cat "$o/prov.txt"); QN=$(J 'd["qr"]["n"]' < "$o/q1.json"); QD=$(J 'd["qr"]["d"]' < "$o/q1.json"); QM=$(J 'd["qr"]["num"]' < "$o/q1.json")
     QB=$("$NODE" "$FJ" "$o/s.html" "$P" qr "$QM" "$QD"); URL=$(python3 "$G/qr.py" "$QN" "$QB" "$o/qr-encargado.png")
     si "roles: el QR, descifrado con la llave del dueno, se lee (OpenCV) y es /e/#<llave nueva> (la llave despues del «#»)" test "$URL" = "$B/e/#$PA"
