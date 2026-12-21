@@ -748,6 +748,22 @@ namespace Rocola
         private List<RocolaOsMedidaTrabajo.Pedido> rocolaOsMedidaUltima;
         private int rocolaOsMedidaEnFondo;   // (la 53, Q2) 1 mientras el hilo de fondo arma la lista
         private readonly HashSet<string> rocolaOsMedidaPedidas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // (la 59, sonido-1) SI CAMBIA LA HUELLA DE LA B (la tecnica 3 o la 11, el paso alto, la correccion del celular...) lo medido con la B deja de valer.
+        // Antes nadie se enteraba: lo ya visto en la cola no se volvia a pedir en toda la sesion y el repaso no se volvia a mirar hasta un dia despues, y
+        // esas canciones sonaban con la estimacion (mas bajas). Ahora, cuando la huella lleva 3 s quieta (el dueno ya solto el mando), se olvida lo
+        // pedido -la cola se vuelve a mirar en ese mismo latido- y la lista del repaso se vuelve a filtrar. Sin cambios de huella, todo como antes.
+        private const int RocolaOsMedidaHuellaQuietaMs = 3000;
+        private string rocolaOsMedidaHuella;   // la ultima vista
+        private long rocolaOsMedidaHuellaMs;
+        private bool rocolaOsMedidaHuellaMovida, rocolaOsMedidaHuellaRepasa;
+        private void RocolaOsMedidaMiraHuella(char cadena, long ahora)
+        {
+            string h = cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "-";   // (ya guardada 1 s)
+            if (h != rocolaOsMedidaHuella) { rocolaOsMedidaHuellaMovida = rocolaOsMedidaHuella != null; rocolaOsMedidaHuella = h; rocolaOsMedidaHuellaMs = ahora; return; }
+            if (!rocolaOsMedidaHuellaMovida || ahora - rocolaOsMedidaHuellaMs < RocolaOsMedidaHuellaQuietaMs) return;
+            rocolaOsMedidaHuellaMovida = false; rocolaOsMedidaHuellaRepasa = true;
+            rocolaOsMedidaPedidas.Clear();
+        }
         private void RocolaOsLatidoMedida()
         {
             bool trabaja = RocolaOsMedidaTrabajo.Trabaja;
@@ -769,6 +785,7 @@ namespace Rocola
                 if (permitidos > 1) for (int k = 1; k < permitidos; k++) RocolaOsMedidaTrabajo.DespiertaFondo();
             }
             char cadena = localAuto ? 'B' : 'A';
+            RocolaOsMedidaMiraHuella(cadena, ahoraL);   // (la 59, sonido-1)
             // LA COLA (y lo que suena): las tuyas sin medida valida, ya
             PlayItem np = nowPlaying;
             if (np != null) RocolaOsMedidaMira(np, cadena);
@@ -784,11 +801,11 @@ namespace Rocola
             bool cambio = !rocolaOsMedidaTrabajaba || rocolaOsMedidaArmando || searchIndex.Count != rocolaOsMedidaCuenta || rocolaOsMedidaUltima == null || cadena != rocolaOsMedidaCadena;
             if (!cambio)
             {
-                if (ahora - rocolaOsMedidaFotoMs >= RocolaOsListasFondo.PasadaCadaMs) { rocolaOsMedidaFotoMs = ahora; RocolaOsMedidaTrabajo.Repasa(rocolaOsMedidaUltima); }
+                if (rocolaOsMedidaHuellaRepasa || ahora - rocolaOsMedidaFotoMs >= RocolaOsListasFondo.PasadaCadaMs) { rocolaOsMedidaHuellaRepasa = false; rocolaOsMedidaFotoMs = ahora; RocolaOsMedidaTrabajo.Repasa(rocolaOsMedidaUltima); }
                 return;
             }
             if (!RocolaOs.TomaTurnoDeLista()) return;
-            rocolaOsMedidaTrabajaba = true; rocolaOsMedidaArmando = false; rocolaOsMedidaCuenta = searchIndex.Count; rocolaOsMedidaFotoMs = ahora; rocolaOsMedidaCadena = cadena;
+            rocolaOsMedidaTrabajaba = true; rocolaOsMedidaArmando = false; rocolaOsMedidaCuenta = searchIndex.Count; rocolaOsMedidaFotoMs = ahora; rocolaOsMedidaCadena = cadena; rocolaOsMedidaHuellaRepasa = false;
             // (la 53, Q2) ANTES aqui, en el hilo de la pantalla, se recorria, ordenaba y armaba la lista de TODA la biblioteca (118 000 canciones: de 360 a
             // 600 ms en el A4, ~14 MB, tras cada armado de la biblioteca). Ahora la pantalla solo toma la foto barata (el arreglo del indice y lo ya pedido,
             // miles) y un hilo de fondo arma LA MISMA lista en el MISMO orden (RocolaOsMedidaArma).
