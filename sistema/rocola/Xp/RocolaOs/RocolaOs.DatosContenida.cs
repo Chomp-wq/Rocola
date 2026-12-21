@@ -4,7 +4,7 @@
 // en el bar el 5-12-2026 y la rocola arranco sin creditos, cola ni lo aprendido. DatosGrandes.Contenida (Nativo/DatosGrandes.cs) dice que eso es lo que pasa
 // ahora; este archivo tiene lo que cada consumidor hace entonces (los ganchos g890 a g894 de Codigo/ y las lineas de RocolaOs/ llaman aqui):
 //   - EL RESPALDO (g890, Codigo/Form1.Datos.cs, BackupDestinoCapturado; y el de rocola_os.txt, RocolaOs.Form1.cs): UNO solo, no tres: antes de copiar se dejan solo
-//     el mas reciente y se barren los temporales que dejo un corte; y si en la carpeta de datos no queda sitio para la copia mas 64 MB de margen, ese dia no se
+//     el mas reciente y se barren los temporales que dejo un corte (desde la 59, esos temporales se barren SIEMPRE, este contenido o no); y si en la carpeta de datos no queda sitio para la copia mas 64 MB de margen, ese dia no se
 //     respalda (se apunta una vez en la bitacora). El segundo destino de XP (respaldo_dir=, otro disco) y todo lo que no esta en la carpeta de datos, como siempre.
 //   - LAS MINIATURAS (g891 a g894: no se crea la carpeta, SaveThumb y el indice previews32-v1.bin no escriben, el calentador y el barrido no corren): se usan de
 //     memoria como la primera vez; las que ya estan se leen. Nunca se borra, se rehace ni se escribe a traves del enlace que el dueno puso en rocola_miniaturas.
@@ -37,7 +37,9 @@ namespace Rocola
         {
             try
             {
-                if (!DatosGrandes.ContieneA(raiz)) return true;
+                // (la 59, ERRORES-59 punto 17) los temporales a medias se barren SIEMPRE al empezar (con Rocola OS): cada uno es una copia entera de las
+                // tablas (decenas de MB) y con el espacio de Rocola OS (20 GB) nunca se barrian
+                if (!DatosGrandes.ContieneA(raiz)) { if (RocolaOs.Activo) BarreTemporalesDeRespaldo(raiz); return true; }
                 BarreTemporalesDeRespaldo(raiz);
                 PruneBackups(raiz, 1);
                 long necesita = 0;
@@ -68,17 +70,19 @@ namespace Rocola
             }
             return 3;
         }
-        // los «.rocola_backup_pending_*» que un corte dejo a medias (de mas de 5 minutos: una copia en marcha tiene el cerrojo y es de ahora)
+        // los «.rocola_backup_pending_*» que un corte dejo a medias (de mas de 5 minutos: una copia en marcha tiene el cerrojo y es de ahora). (La 59) con el
+        // cerrojo de las copias (backupLock): mientras se barre ninguna copia de este programa esta a medias
         private static void BarreTemporalesDeRespaldo(string raiz)
         {
             try
             {
                 if (!Directory.Exists(raiz)) return;
-                foreach (DirectoryInfo d in new DirectoryInfo(raiz).GetDirectories(".rocola_backup_pending_*"))
-                {
-                    if ((d.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-                    if (DateTime.UtcNow - d.LastWriteTimeUtc > TimeSpan.FromMinutes(5)) { try { d.Delete(true); } catch { } }
-                }
+                lock (backupLock)
+                    foreach (DirectoryInfo d in new DirectoryInfo(raiz).GetDirectories(".rocola_backup_pending_*"))
+                    {
+                        if ((d.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                        if (DateTime.UtcNow - d.LastWriteTimeUtc > TimeSpan.FromMinutes(5)) { try { d.Delete(true); } catch { } }
+                    }
             }
             catch { }
         }
