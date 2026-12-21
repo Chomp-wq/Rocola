@@ -1,0 +1,85 @@
+# El infinito por la API del telefono (lo llama prueba.sh): vivo.py ENLACE_DUENO ENLACE_ENCARGADO CARPETA_DE_DATOS
+import json, os, sys, time, urllib.request, urllib.error, urllib.parse
+D, E, DATOS = sys.argv[1], sys.argv[2], sys.argv[3]
+nb = nm = 0
+def si(t, c):
+    global nb, nm
+    print(('BIEN  ' if c else 'MAL   ') + t); nb += 1 if c else 0; nm += 0 if c else 1
+def pide(T, ruta, q=None, metodo='GET'):
+    url = T + '/api/' + ruta + ('?' + urllib.parse.urlencode(q) if q else '')
+    time.sleep(0.25)
+    r = urllib.request.Request(url, method=metodo, data=b'' if metodo == 'POST' else None)
+    try:
+        with urllib.request.urlopen(r, timeout=20) as f: return f.status, json.loads(f.read().decode())
+    except urllib.error.HTTPError as e:
+        try: return e.code, json.loads(e.read().decode())
+        except Exception: return e.code, {}
+def estado(): return pide(D, 'estado')[1].get('pedir', {})
+def bitacora():
+    try: return open(os.path.join(DATOS, 'rocola_os_bitacora.txt'), encoding='utf-8', errors='replace').read()
+    except Exception: return ''
+def espera(cond, seg):
+    fin = time.time() + seg
+    while time.time() < fin:
+        p = estado()
+        if cond(p): return p
+        time.sleep(0.7)
+    return estado()
+
+p0 = estado()
+si('el estado trae «inf» (la funcion de fabrica) y arranca apagado: ' + json.dumps(p0.get('inf')), p0.get('inf') is not None and p0['inf'].get('on') is False)
+c0 = p0.get('creditos')
+cod, _ = pide(E, 'pedir/infinito', {'on': '1'}, 'POST')
+si('el encargado no puede encender el infinito (' + str(cod) + ')', cod == 403)
+# una a mano primero (la semilla): desde el telefono del dueno
+cod, j = pide(D, 'pedir/buscar', {'q': 'cometas'})
+loc = j.get('busca', {}).get('local', []) if cod == 200 else []
+if loc:
+    cod, j = pide(D, 'pedir/poner', {'id': loc[0]['id']}, 'POST')
+si('se puso una a mano (' + str(cod) + ')', cod == 200)
+cod, j = pide(D, 'pedir/infinito', {'on': '1'}, 'POST')
+si('el dueno enciende el infinito (' + str(cod) + ')', cod == 200 and j.get('pedir', {}).get('inf', {}).get('on') is True)
+time.sleep(1.5)
+try: txt = open(os.path.join(DATOS, 'rocola_os.txt'), encoding='utf-8').read()
+except Exception: txt = ''
+si('se recuerda: infinito_on=1 en rocola_os.txt', 'infinito_on=1' in txt)
+# que suene lo del infinito, sin cobrar (la de a mano dura 25 s)
+p = espera(lambda p: (p.get('suena') or {}).get('de') == 'infinito' or any(x.get('de') == 'infinito' for x in p.get('cola', [])), 60)
+si('el infinito puso una (suena o en la fila): ' + json.dumps(p.get('inf')), (p.get('suena') or {}).get('de') == 'infinito' or any(x.get('de') == 'infinito' for x in p.get('cola', [])))
+p = espera(lambda p: (p.get('suena') or {}).get('de') == 'infinito', 60)
+si('suena una del infinito: «' + str((p.get('suena') or {}).get('t')) + '»', (p.get('suena') or {}).get('de') == 'infinito')
+si('sin cobrar: los creditos no cambiaron (' + str(c0) + ' y ' + str(p.get('creditos')) + ')', p.get('creditos') == c0)
+# varias seguidas: no se calla, no repite y nunca los corridos
+vistas = []
+fin = time.time() + 150
+while time.time() < fin:
+    p = estado(); s = p.get('suena') or {}
+    if s.get('de') == 'infinito' and (not vistas or vistas[-1] != (s.get('t'), s.get('a'))): vistas.append((s.get('t'), s.get('a')))
+    if len(vistas) >= 5: break
+    time.sleep(1)
+print('      sonaron: ' + '; '.join('%s — %s' % v for v in vistas))
+si('siguio sola: %d del infinito seguidas' % len(vistas), len(vistas) >= 4)
+si('no repitio ninguna', len(set(vistas)) == len(vistas))
+si('nunca «Banda Relámpago» (corridos)', all('Relámpago' not in (a or '') for t, a in vistas))
+si('la bitacora dice lo que puso y por que', '[infinito]' in bitacora() and 'puntos' in bitacora())
+# nada del infinito en el estado vivo
+try: est = open(os.path.join(DATOS, 'rocola_estado.txt'), encoding='utf-8', errors='replace').read()
+except Exception: est = ''
+s = estado().get('suena') or {}
+si('lo del infinito no se guarda en el estado vivo', s.get('t') is None or (s.get('t') or '#') not in est)
+# lo pagado manda: una a mano mientras suena el infinito -> la del infinito que espera sale de la fila; la a mano va primero
+cod, j = pide(D, 'pedir/buscar', {'q': 'boleros'})
+loc = j.get('busca', {}).get('local', []) if cod == 200 else []
+if loc: cod, j = pide(D, 'pedir/poner', {'id': loc[0]['id']}, 'POST')
+time.sleep(2.5)
+p = estado(); cola = p.get('cola', [])
+prim = [x.get('de') for x in cola]
+si('lo puesto a mano va antes que lo del infinito: ' + str(prim), cola and (prim[0] != 'infinito' or len(prim) == 1 or 'infinito' not in prim[1:]) and any(d != 'infinito' for d in prim))
+# apagar: lo suyo sale de la fila
+cod, j = pide(D, 'pedir/infinito', {'on': '0'}, 'POST')
+time.sleep(1.5)
+p = estado()
+si('el dueno lo apaga (' + str(cod) + ') y lo suyo sale de la fila: ' + str([x.get('de') for x in p.get('cola', [])]), cod == 200 and p.get('inf', {}).get('on') is False and all(x.get('de') != 'infinito' for x in p.get('cola', [])[1:]))
+si('los creditos siguen igual al final (' + str(c0) + ' y ' + str(p.get('creditos')) + ')', p.get('creditos') == c0)
+print('%d bien y %d mal' % (nb, nm))
+sys.exit(0 if nm == 0 else 1)

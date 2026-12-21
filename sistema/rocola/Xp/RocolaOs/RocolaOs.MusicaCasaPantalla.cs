@@ -92,9 +92,9 @@ namespace Rocola
 
         // ---------------- los ganchos (g830 a g833) ----------------
         // g830 (AddItem): lo ultimo en sonar o encolar para «no repetir»: la de la casa no cuenta (no la pidio nadie)
-        private PlayItem RocolaOsCasaUltima(PlayItem last) { return RocolaOsCasaReg.Es(last) ? null : last; }
+        private PlayItem RocolaOsCasaUltima(PlayItem last) { return RocolaOsCasaReg.Es(last) || RocolaOsInfEs(last) ? null : last; }   // (la 59: tampoco lo que puso el infinito)
         // g831 (SaveState): la de la casa no se guarda en el estado vivo (tras un apagon se devolveria como un credito de Spotify que nadie pago)
-        private bool RocolaOsCasaSeGuarda(PlayItem it) { return !RocolaOsCasaReg.Es(it); }
+        private bool RocolaOsCasaSeGuarda(PlayItem it) { return !RocolaOsCasaReg.Es(it) && !RocolaOsInfEs(it); }   // (la 59: ni lo del infinito; g831 y g1747)
         // g832 (RefundCredit): si falla la de la casa no hay credito que devolver
         // (la sesion al juntar, 5-12-2026) un credito de una PEDIDA DE SPOTIFY (RocolaOsSpotifyDevuelve y las devoluciones pendientes) siempre vuelve,
         // aunque en ese momento suene ya la de la casa: el encargo llega del hilo de Spotify y la pantalla pudo pasar a la de la casa entre medias

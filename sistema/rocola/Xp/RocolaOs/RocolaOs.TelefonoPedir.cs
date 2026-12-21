@@ -113,6 +113,7 @@ namespace Rocola
             TfMarca m = TfDe(it, false);
             if (m != null && m.Tel) return "telefono";
             if (RocolaOsCasaReg.Es(it)) return "casa";
+            if (RocolaOsInfEs(it)) return "infinito";   // (la 59)
             return TfEsSpotify(it) ? "spotify" : "cliente";
         }
         private void TfDespierta()
@@ -184,6 +185,7 @@ namespace Rocola
             if (d != null && ahora > d.Hasta) { tfDeshacer = d = null; }
             s.Append(",\"deshacer\":{\"hay\":").Append(TelB(d != null)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(d != null ? d.Titulo : ""))
                 .Append(",\"seg\":").Append(TelN(d != null ? Math.Max(1, (d.Hasta - ahora + 999) / 1000) : 0)).Append('}');
+            s.Append(RocolaOsInfEstado());   // (la 59: el infinito; vacio con su funcion apagada)
             s.Append(",\"tope\":").Append(TelN(RocolaOsTelefonoPedir.PorMinuto)).Append('}');
             return s.ToString();
         }
@@ -355,6 +357,7 @@ namespace Rocola
                     return RocolaOsTfQuita(nombre, k, out codigo, out mal);
                 }
                 case "deshacer": return RocolaOsTfDeshace(nombre, out codigo, out mal);
+                case "infinito": return RocolaOsInfOrden(nombre, q, out codigo, out mal);   // (la 59: solo el telefono del dueno; RocolaOs.InfinitoFila.cs)
             }
             codigo = 404; mal = "No existe."; return null;
         }
@@ -433,6 +436,7 @@ namespace Rocola
             if (i == 0 && TfPorAcabar()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             if (i == 0 && !RocolaOsTfSueltaRelevo()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             PlayItem it = queue[i]; TfMarca m = TfDe(it, false);
+            if (RocolaOsInfEs(it)) RocolaOsInfRechaza(it, "se quito de la fila");   // (la 59: el infinito aprende de lo que el dueno quita)
             bool deTel = m != null && (m.Tel || m.NoDevuelve), casa = RocolaOsCasaReg.Es(it);
             string titulo = TfTitulo(it);
             queue.RemoveAt(i);

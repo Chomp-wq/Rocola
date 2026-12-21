@@ -1475,7 +1475,7 @@ namespace Rocola
                 if (nowPlaying != null && !EsMudaDiag(nowPlaying) && RocolaOsCasaSeGuarda(nowPlaying))   // ROCOLA OS g831: (XP) if (nowPlaying != null && !EsMudaDiag(nowPlaying))   // con lo de antes delante, lo de ahora va a la cola, detras (la muda del diagnostico nunca se guarda) — la «puesta por la casa» (musica desde la app de Spotify) tampoco se guarda: tras un apagon se devolveria como un credito de Spotify que nadie pago
                     sb.Append(antes != null ? "cola=" : "sonando=").Append(nowPlaying.IsVideo ? 'V' : 'S').Append('|').Append(nowPlaying.PathKey()).Append("\r\n");
                 for (int i = 0; i < queue.Count; i++)
-                    sb.Append("cola=").Append(queue[i].IsVideo ? 'V' : 'S').Append('|').Append(queue[i].PathKey()).Append("\r\n");
+                    if (RocolaOsCasaSeGuarda(queue[i])) sb.Append("cola=").Append(queue[i].IsVideo ? 'V' : 'S').Append('|').Append(queue[i].PathKey()).Append("\r\n");   // ROCOLA OS g1747: (XP) sb.Append("cola=").Append(queue[i].IsVideo ? 'V' : 'S').Append('|').Append(queue[i].PathKey()).Append("\r\n"); — (la 59) lo que puso el infinito no se guarda en el estado vivo (tras un apagon no se devuelve como un credito que nadie pago; RocolaOs/RocolaOs.Infinito.cs); sin el, true
                 EscribeEstado(sb.ToString());   // lo escribe un hilo de fondo, en orden (ver abajo)
             }
             catch { }

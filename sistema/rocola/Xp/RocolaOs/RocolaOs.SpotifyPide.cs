@@ -283,6 +283,7 @@ namespace Rocola
             RocolaOsSpotifyPista p;
             RocolaOsSpotify.Pistas.TryGetValue(path, out p);
             RocolaOsFuenteSpotify f = new RocolaOsFuenteSpotify(path, p != null ? p.Titulo : "", p != null ? p.DuracionMs : 0);
+            if (RocolaOsInfEsUri(path)) f.SinDevolver = true;   // (la 59: la puso el infinito: si falla no hay credito que devolver)
             RocolaOsCargandoArma();   // (4-12-2026, SV) «Cargando de Spotify…»: el reloj de 125 ms que lo mueve (solo si esta de verdad es de Spotify: las tuyas no llegan aqui)
             return f;
         }

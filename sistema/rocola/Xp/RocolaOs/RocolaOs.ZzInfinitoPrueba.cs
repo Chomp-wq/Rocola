@@ -1,0 +1,349 @@
+// LA PRUEBA DEL INFINITO (la 59): rocola-xp --prueba-infinito
+//   1. Lo puro, con una biblioteca inventada: los nombres, la lista de gustos de fabrica, el catalogo, y lo que NUNCA (corridos y banda modernos,
+//      lo regional sin semilla regional, karaoke, navidenas fuera de su turno, lo que sono en 3 h, el mismo artista que las ultimas 3) en 300 elecciones;
+//      que respeta la mezcla de la semilla; que una navidena sale solo cuando toca y es del estilo de «Last Christmas».
+//   2. EL BANCO (con ROCOLA_INF_CATALOGO=ruta del rocola_catalogo.tsv.gz de verdad): tramos de la lista de gustos del dueno como semilla y 15 canciones
+//      seguidas de cada uno, como si Spotify contestara (los artistas del catalogo con 3 canciones inventadas). Dice que puso y si se parece.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Runtime.CompilerServices;
+using System.Text;
+
+namespace Rocola
+{
+    internal static class RocolaOsZzInfinitoPrueba
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-infinito", Form1.RocolaOsInfPrueba); RocolaOsOrdenes.Si("--infinito-intensidad", Form1.RocolaOsInfIntensidadOrden); }
+    }
+
+    public partial class Form1
+    {
+        private static int infBien, infMal;
+        private static void InfSi(string que, bool ok) { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) infBien++; else infMal++; }
+
+        // un artista inventado de tu musica (un disco por titulo; «hit»: la misma cancion en dos discos)
+        private static InfArtista InfLocal(InfIndice ix, string nombre, string genero, int anio, string pais, params string[] titulos)
+        {
+            InfArtista a = new InfArtista { Nombre = nombre, Key = RocolaOsInfArtKey(nombre), Genero = GenreLabel(genero), Anio = anio, Pais = pais, Fama = 100000, Discos = new List<Album>() };
+            Album d = new Album { Name = "Disco de " + nombre, Artist = nombre, Folder = "/m/" + nombre };
+            Album d2 = new Album { Name = "Exitos de " + nombre, Artist = nombre, Folder = "/m/" + nombre + "/exitos" };
+            foreach (string t0 in titulos)
+            {
+                bool hit = t0.StartsWith("*", StringComparison.Ordinal); string t = hit ? t0.Substring(1) : t0;
+                d.Tracks.Add(new Track { Path = "/m/" + nombre + "/" + t + ".mp3", Artist = nombre, Title = t, Album = d.Name, Genre = genero });
+                if (hit) d2.Tracks.Add(new Track { Path = "/m/" + nombre + "/exitos/" + t + ".mp3", Artist = nombre, Title = t, Album = d2.Name, Genre = genero });
+            }
+            a.Discos.Add(d); if (d2.Tracks.Count > 0) a.Discos.Add(d2);
+            ix.Artistas[a.Key] = a; ix.ArtistasLocales++;
+            return a;
+        }
+        private static InfSemilla InfSem(InfIndice ix, string artista, string titulo, double peso, bool manual)
+        {
+            InfPieza p = new InfPieza { Titulo = titulo, Artista = artista, ArtKey = RocolaOsInfArtKey(artista), TitKey = RocolaOsInfTitKey(titulo) };
+            RocolaOsInfCompleta(ix, p);
+            return new InfSemilla { P = p, Peso = peso, Manual = manual };
+        }
+
+        internal static int RocolaOsInfPrueba(string[] args)
+        {
+            infBien = infMal = 0;
+            // ---------- los nombres
+            InfSi("artista: «The Doors» = «Doors»", RocolaOsInfArtKey("The Doors") == RocolaOsInfArtKey("Doors"));
+            InfSi("artista: «Bunbury, Fito Paez» (Spotify) es Bunbury", RocolaOsInfArtKey("Bunbury, Fito Paez") == RocolaOsInfArtKey("Bunbury"));
+            InfSi("artista: «Oliver Tree & Robin Schulz» es Oliver Tree", RocolaOsInfArtKey("Oliver Tree & Robin Schulz") == RocolaOsInfArtKey("Oliver Tree"));
+            InfSi("artista: «Daryl Hall & John Oates» se queda entero", RocolaOsInfArtKey("Daryl Hall & John Oates") != RocolaOsInfArtKey("Daryl Hall"));
+            InfSi("titulo: «Last Christmas (Single Version)» = «Last Christmas»", RocolaOsInfTitKey("Last Christmas (Single Version)") == RocolaOsInfTitKey("Last Christmas"));
+            InfSi("titulo: «03 Noche de Tormenta» = «Noche de Tormenta»; «1979» se queda", RocolaOsInfTitKey("03 Noche de Tormenta") == RocolaOsInfTitKey("Noche de Tormenta") && RocolaOsInfSinNumero("1979") == "1979" && RocolaOsInfSinNumero("12. Eclipse") == "Eclipse");
+            // ---------- la lista de gustos de fabrica
+            string de;
+            List<InfGusto> gustos = RocolaOsInfLeeGustos(null, out de);
+            int dm = 0, wham = 0; foreach (InfGusto g in gustos) { if (g.ArtKey == RocolaOsInfArtKey("Depeche Mode")) dm++; if (g.ArtKey == RocolaOsInfArtKey("Wham!") && g.TitKey == RocolaOsInfTitKey("Last Christmas")) wham++; }
+            InfSi("gustos de fabrica: " + gustos.Count + " canciones (250 o mas)", gustos.Count >= 250);
+            InfSi("gustos: Depeche Mode tiene " + dm + " (20 o mas) y esta «Last Christmas» de Wham!", dm >= 20 && wham == 1);
+            // ---------- el catalogo
+            {
+                InfIndice cx = new InfIndice();
+                string txt = "#rocola-catalogo\t1\t2026-11-14\t2\t3\nL\tD\t1\t2\nA\tDepeche Mode\tElectronica\t99603\t762310PdDnwsDxAQxzQkfX\tGB\tw\nD\tViolator\t1990\t\tx\t1\nD\tMusic for the Masses\t1987\t\tx\t1\nD\tSongs of Faith\t1993\t\tx\t1\n"
+                    + "A\tDesconocido\tRock\t100\t\t\tw\nD\tX\t2001\t\tx\t1\n";
+                RocolaOsInfLeeCatalogo(Encoding.UTF8.GetBytes(txt), cx, new HashSet<string>());
+                InfArtista a; cx.Artistas.TryGetValue(RocolaOsInfArtKey("Depeche Mode"), out a);
+                InfSi("catalogo: Depeche Mode, Electronica, GB, 1990, fama 99603", a != null && a.Genero == "Electronica" && a.Pais == "GB" && a.Anio == 1990 && a.Fama == 99603);
+                InfSi("catalogo: un artista con poca fama (y no de gustos) no entra", !cx.Artistas.ContainsKey(RocolaOsInfArtKey("Desconocido")));
+            }
+
+            // ---------- una biblioteca inventada
+            InfIndice ix = new InfIndice();
+            InfLocal(ix, "Depeche Mode", "Synthpop", 1987, "GB", "*Enjoy the Silence", "Personal Jesus", "*Just Can't Get Enough", "Strangelove");
+            InfLocal(ix, "Pet Shop Boys", "Synthpop", 1987, "GB", "*West End Girls", "It's a Sin", "Domino Dancing");
+            InfLocal(ix, "New Order", "Synthpop", 1985, "GB", "*Blue Monday", "Bizarre Love Triangle");
+            InfLocal(ix, "Heroes del Silencio", "Rock en español", 1990, "ES", "*Entre dos tierras", "La chispa adecuada", "Maldito duende");
+            InfLocal(ix, "Caifanes", "Rock en español", 1990, "MX", "*La negra Tomasa", "Afuera", "No dejes que");
+            InfLocal(ix, "Soda Stereo", "Rock en español", 1986, "AR", "*De musica ligera", "Persiana americana");
+            InfLocal(ix, "Rammstein", "Industrial Metal", 1997, "DE", "*Du hast", "Sonne", "Engel");
+            InfLocal(ix, "Peso Pluma", "Corridos tumbados", 2023, "MX", "*Ella baila sola", "La bebe");
+            InfLocal(ix, "Los Tigres del Norte", "Norteño", 1988, "MX", "*Contrabando y traicion", "Jefe de jefes", "La puerta negra");
+            InfLocal(ix, "Banda Nueva", "Banda", 2016, "MX", "Me gusta la fiesta", "El ultimo trago");
+            InfLocal(ix, "Karaoke Hits", "Karaoke", 2010, "US", "Bohemian Rhapsody (Karaoke)", "My Way (Karaoke)");
+            InfLocal(ix, "Mariah Carey", "Pop", 1994, "US", "All I Want for Christmas Is You", "Hero");
+            InfLocal(ix, "Wham!", "Pop", 1984, "GB", "*Last Christmas", "Wake Me Up Before You Go-Go", "Careless Whisper");
+            InfLocal(ix, "Villancicos Infantiles", "Navidad", 2000, "MX", "Campana sobre campana", "Los peces en el rio");
+            RocolaOsInfCierraIndice(ix, gustos);
+            // las del navideno de Mariah y Wham llevan su genero; los villancicos «Navidad»
+            Random rnd = new Random(2412);
+            Func<InfPedido> pedBase = delegate
+            {
+                InfPedido p = new InfPedido { SpotifyOk = false, Diciembre = true, TocaNavidad = false, Firma = "x" };
+                p.Semillas.Add(InfSem(ix, "Depeche Mode", "Enjoy the Silence", 2, true));
+                p.Semillas.Add(InfSem(ix, "Pet Shop Boys", "West End Girls", 1.5, true));
+                p.Semillas.Add(InfSem(ix, "Depeche Mode", "Personal Jesus", 1.2, true));
+                return p;
+            };
+            Dictionary<string, int> cuantos = new Dictionary<string, int>(StringComparer.Ordinal);
+            int nunca = 0, regional = 0, karaoke = 0, navid = 0, nulos = 0, electro = 0, n = 300;
+            for (int i = 0; i < n; i++)
+            {
+                InfEleccion e = RocolaOsInfElige(ix, pedBase(), rnd, null);
+                if (e.Pieza == null) { nulos++; continue; }
+                InfPieza p = e.Pieza;
+                int c; cuantos.TryGetValue(p.Artista, out c); cuantos[p.Artista] = c + 1;
+                if (p.Artista == "Peso Pluma" || p.Artista == "Banda Nueva") nunca++;
+                if (p.Artista == "Los Tigres del Norte") regional++;
+                if (p.Artista == "Karaoke Hits") karaoke++;
+                if (RocolaOsInfEsNavidena(p)) navid++;
+                if (p.Genero == "Electronica" || p.Genero == "Pop") electro++;
+            }
+            StringBuilder reparto = new StringBuilder(); foreach (KeyValuePair<string, int> kv in cuantos) reparto.Append(kv.Key).Append(' ').Append(kv.Value).Append("; ");
+            Console.WriteLine("      semilla electronica (Depeche Mode, Pet Shop Boys): " + reparto);
+            InfSi("siempre hay que poner (" + nulos + " sin nada de " + n + ")", nulos == 0);
+            InfSi("nunca corridos ni banda modernos (" + nunca + ")", nunca == 0);
+            InfSi("sin semilla regional, nada regional (" + regional + ")", regional == 0);
+            InfSi("nunca karaoke (" + karaoke + ")", karaoke == 0);
+            InfSi("sin tocar, ninguna navidena (" + navid + ")", navid == 0);
+            InfSi("con semilla electronica, la mayoria electronica o pop (" + electro + " de " + n + ")", electro >= n * 0.6);
+            // la mezcla: 3 de rock en espanol y 1 de electronica -> mas rock
+            {
+                int rock = 0, elec = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    InfPedido p = new InfPedido { Diciembre = false, Firma = "y" };
+                    p.Semillas.Add(InfSem(ix, "Heroes del Silencio", "Entre dos tierras", 1.5, true));
+                    p.Semillas.Add(InfSem(ix, "Caifanes", "La negra Tomasa", 1.5, true));
+                    p.Semillas.Add(InfSem(ix, "Soda Stereo", "De musica ligera", 1.5, true));
+                    p.Semillas.Add(InfSem(ix, "Depeche Mode", "Enjoy the Silence", 1.5, true));
+                    InfEleccion e = RocolaOsInfElige(ix, p, rnd, null);
+                    if (e.Pieza == null) continue;
+                    if (e.Pieza.Genero == "Rock" || e.Pieza.Genero == "Latino") rock++; else if (e.Pieza.Genero == "Electronica") elec++;
+                }
+                InfSi("la mezcla: 3 de rock y 1 de electronica dan mas rock (" + rock + " rock, " + elec + " electronica)", rock > elec && elec > 0);
+            }
+            // lo que sono en 3 h y los ultimos 3 artistas
+            {
+                bool malo = false;
+                for (int i = 0; i < 100 && !malo; i++)
+                {
+                    InfPedido p = pedBase();
+                    p.Recientes.Add(RocolaOsInfArtKey("Pet Shop Boys") + "\n" + RocolaOsInfTitKey("It's a Sin"));
+                    p.UltimosArtistas.Add(RocolaOsInfArtKey("Depeche Mode"));
+                    InfEleccion e = RocolaOsInfElige(ix, p, rnd, null);
+                    if (e.Pieza != null && (e.Pieza.Artista == "Depeche Mode" || e.Pieza.Titulo == "It's a Sin")) malo = true;
+                }
+                InfSi("no repite lo de las ultimas 3 h ni el artista de las ultimas 3", !malo);
+            }
+            // regional: con una de los Tigres puesta a mano, lo viejito si; lo moderno nunca
+            {
+                int tigres = 0, modernos = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    InfPedido p = new InfPedido { Diciembre = false, Firma = "z" };
+                    p.Semillas.Add(InfSem(ix, "Los Tigres del Norte", "Jefe de jefes", 2, true));
+                    p.Semillas.Add(InfSem(ix, "Caifanes", "Afuera", 1, true));
+                    InfEleccion e = RocolaOsInfElige(ix, p, rnd, null);
+                    if (e.Pieza == null) continue;
+                    if (e.Pieza.Artista == "Los Tigres del Norte") tigres++;
+                    if (e.Pieza.Artista == "Peso Pluma" || e.Pieza.Artista == "Banda Nueva") modernos++;
+                }
+                InfSi("con regional puesto a mano: regional viejito si (" + tigres + "), moderno nunca (" + modernos + ")", tigres > 0 && modernos == 0);
+            }
+            // navidad: cuando toca, una de la lista (no villancicos); fuera de diciembre no toca
+            {
+                int buenas = 0, malas = 0;
+                for (int i = 0; i < 100; i++)
+                {
+                    InfPedido p = pedBase(); p.TocaNavidad = true;
+                    InfEleccion e = RocolaOsInfElige(ix, p, rnd, null);
+                    if (e.Pieza == null) continue;
+                    if (e.Pieza.Artista == "Wham!" || e.Pieza.Artista == "Mariah Carey") buenas++; else malas++;
+                }
+                InfSi("cuando toca navidad: «Last Christmas» o «All I Want...» (" + buenas + "), nunca villancicos ni otra (" + malas + ")", buenas == 100 && malas == 0);
+            }
+            // con la fila vacia y sin nada que haya sonado: los gustos
+            {
+                InfPedido p = new InfPedido { Firma = "v" };
+                InfEleccion e = RocolaOsInfElige(ix, p, rnd, null);
+                InfSi("sin semilla, de los gustos: «" + (e.Pieza != null ? e.Pieza.Titulo + "» de " + e.Pieza.Artista : "nada»"), e.Pieza != null);
+            }
+            // Spotify: las de su lista que no estan en tu musica salen «por buscar»; con «lo mejor» de un artista, sus canciones con su puesto
+            {
+                InfIndice sx = new InfIndice();
+                InfLocal(sx, "Depeche Mode", "Synthpop", 1987, "GB", "Enjoy the Silence");
+                RocolaOsInfCierraIndice(sx, gustos);
+                InfArtista pet; sx.Artistas.TryGetValue(RocolaOsInfArtKey("Pet Shop Boys"), out pet);
+                List<RocolaOsSpotifyCatalogoCancion> top = new List<RocolaOsSpotifyCatalogoCancion>();
+                top.Add(new RocolaOsSpotifyCatalogoCancion { Uri = "spotify:track:aaaaaaaaaaaaaaaaaaaaa1", Titulo = "West End Girls - 2018 Remaster", Artista = "Pet Shop Boys", DuracionMs = 280000 });
+                top.Add(new RocolaOsSpotifyCatalogoCancion { Uri = "spotify:track:aaaaaaaaaaaaaaaaaaaaa2", Titulo = "West End Girls", Artista = "Pet Shop Boys", DuracionMs = 280000 });
+                top.Add(new RocolaOsSpotifyCatalogoCancion { Uri = "spotify:track:aaaaaaaaaaaaaaaaaaaaa3", Titulo = "Always on My Mind", Artista = "Pet Shop Boys, Otro", DuracionMs = 240000 });
+                top.Add(new RocolaOsSpotifyCatalogoCancion { Uri = "spotify:track:aaaaaaaaaaaaaaaaaaaaa4", Titulo = "Otra", Artista = "Otro Artista", DuracionMs = 240000 });
+                top.Add(new RocolaOsSpotifyCatalogoCancion { Uri = "spotify:track:aaaaaaaaaaaaaaaaaaaaa5", Titulo = "Larga", Artista = "Pet Shop Boys", DuracionMs = 900000 });
+                if (pet != null) { pet.Genero = "Electronica"; pet.DeSpotify = RocolaOsInfDeSpotify(pet, top, sx); }
+                InfSi("«lo mejor» de Spotify: solo las suyas y sin repetir ediciones (" + (pet != null && pet.DeSpotify != null ? pet.DeSpotify.Count : -1) + " de 5)", pet != null && pet.DeSpotify != null && pet.DeSpotify.Count == 3 && pet.DeSpotify[0].Rango == 0);
+                int porBuscar = 0, spot = 0, largas = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    InfPedido p = new InfPedido { SpotifyOk = true, Firma = "s" };
+                    p.Semillas.Add(InfSem(sx, "Depeche Mode", "Enjoy the Silence", 2, true));
+                    p.Semillas[0].P.Genero = "Electronica";
+                    p.UltimosArtistas.Add(RocolaOsInfArtKey("Depeche Mode"));
+                    InfEleccion e = RocolaOsInfElige(sx, p, rnd, null);
+                    if (e.Pieza == null) continue;
+                    if (e.Pieza.PorResolver) porBuscar++; else if (e.Pieza.Uri != null) spot++;
+                    if (e.Pieza.Titulo == "Larga") largas++;
+                }
+                InfSi("con Spotify: de su lista por buscar (" + porBuscar + ") y de «lo mejor» (" + spot + "); nunca de mas de 8 min (" + largas + ")", porBuscar > 0 && spot > 0 && largas == 0);
+            }
+
+            // ---------- LA INTENSIDAD
+            {
+                // el medidor, con senales hechas: un colchon suave y grave (tranquila), ruido lleno y apretado con bombo (movida) y silencio (no vale)
+                int tasa = 44100, nm = tasa * 12; float[] b = new float[nm * 2];
+                RocolaOsInfMedidor med = new RocolaOsInfMedidor();
+                Random rr = new Random(7);
+                for (int i = 0; i < nm; i++) { double t = i / (double)tasa; double env = 0.25 + 0.2 * Math.Sin(2 * Math.PI * 0.2 * t); float v = (float)(env * (Math.Sin(2 * Math.PI * 220 * t) + 0.5 * Math.Sin(2 * Math.PI * 330 * t)) * 0.5); if (i % 22050 == 0) v += 0.6f; b[2 * i] = b[2 * i + 1] = v; }
+                med.Empieza(tasa); med.NuevoTrozo(); med.Alimenta(b, b.Length); RocolaOsInfSonido calma = med.Termina();
+                for (int i = 0; i < nm; i++) { double t = i / (double)tasa; double bombo = Math.Sin(2 * Math.PI * 60 * t) * Math.Exp(-((t * 2.2) % 1.0) * 6); float v = (float)Math.Max(-0.9, Math.Min(0.9, 0.5 * (rr.NextDouble() * 2 - 1) + 0.6 * bombo)); b[2 * i] = b[2 * i + 1] = v; }
+                med.Empieza(tasa); med.NuevoTrozo(); med.Alimenta(b, b.Length); RocolaOsInfSonido movida = med.Termina();
+                Array.Clear(b, 0, b.Length);
+                med.Empieza(tasa); med.NuevoTrozo(); med.Alimenta(b, b.Length); RocolaOsInfSonido nada = med.Termina();
+                InfSi("el medidor: un colchon suave sale tranquilo (" + D2(calma.Intensidad) + ") y ruido lleno y apretado con bombo, movido (" + D2(movida.Intensidad) + ")", calma.Vale && movida.Vale && calma.Intensidad < 0.35 && movida.Intensidad > 0.7);
+                InfSi("el medidor: el silencio no vale", !nada.Vale);
+                InfSi("el genero cuando no hay nada medido: Metal movido, Bolero tranquilo, «(Acoustic)» baja", RocolaOsInfIntensidadDeGenero("Metal", "X") > 0.8 && RocolaOsInfIntensidadDeGenero("Bolero", "X") < 0.3 && RocolaOsInfIntensidadDeGenero("Rock", "Song (Acoustic)") < RocolaOsInfIntensidadDeGenero("Rock", "Song"));
+                // el cerebro: tres artistas del mismo genero, ano y pais; solo cambia la intensidad (medida) de sus canciones
+                InfIndice ii = new InfIndice();
+                Action<string, double> arma = delegate (string nombre, double inten)
+                {
+                    InfArtista a = InfLocal(ii, nombre, "Rock", 1990, "ES", "Uno de " + nombre, "Dos de " + nombre, "Tres de " + nombre, "Cuatro de " + nombre);
+                    foreach (Album d in a.Discos) foreach (Track t in d.Tracks) lock (rocolaOsInfSonidos) rocolaOsInfSonidos[t.Path] = new RocolaOsInfSonido { Intensidad = (float)inten, Vale = true };
+                };
+                arma("Calmados", 0.18); arma("Medios", 0.5); arma("Movidos", 0.86); arma("Semilla Calma", 0.2); arma("Semilla Movida", 0.85);
+                RocolaOsInfCierraIndice(ii, new List<InfGusto>());
+                Func<string, int, HashSet<string>, int[]> corre = delegate (string semilla, int animo, HashSet<string> rech)
+                {
+                    int[] c = new int[3];
+                    for (int i = 0; i < 300; i++)
+                    {
+                        InfPedido p = new InfPedido { Firma = "i", Animo = animo };
+                        if (rech != null) foreach (string x in rech) p.Rechazados.Add(x);
+                        InfSemilla s1 = InfSem(ii, semilla, "Uno de " + semilla, 2, true), s2 = InfSem(ii, semilla, "Dos de " + semilla, 1.5, true);
+                        s1.P.Ruta = "/m/" + semilla + "/Uno de " + semilla + ".mp3"; s2.P.Ruta = "/m/" + semilla + "/Dos de " + semilla + ".mp3";
+                        p.Semillas.Add(s1); p.Semillas.Add(s2);
+                        p.UltimosArtistas.Add(RocolaOsInfArtKey(semilla));
+                        InfEleccion e = RocolaOsInfElige(ii, p, rnd, null);
+                        if (e.Pieza == null) continue;
+                        if (e.Pieza.Artista == "Calmados") c[0]++; else if (e.Pieza.Artista == "Medios") c[1]++; else if (e.Pieza.Artista == "Movidos") c[2]++;
+                    }
+                    return c;
+                };
+                int[] deCalma = corre("Semilla Calma", 0, null), deMovida = corre("Semilla Movida", 0, null), calmaMovido = corre("Semilla Calma", 2, null), movidaTranquilo = corre("Semilla Movida", 1, null);
+                Console.WriteLine("      (tranquilas, medias, movidas) con semilla tranquila: " + string.Join(", ", deCalma) + "; con semilla movida: " + string.Join(", ", deMovida) + "; tranquila + animo movido: " + string.Join(", ", calmaMovido) + "; movida + animo tranquilo: " + string.Join(", ", movidaTranquilo));
+                InfSi("sigue la intensidad: con semilla tranquila, sobre todo tranquilas; con movida, movidas", deCalma[0] > deCalma[2] * 3 && deMovida[2] > deMovida[0] * 3);
+                InfSi("el boton de animo: «Movido» con semilla tranquila sube la intensidad; «Tranquilo» con semilla movida la baja", calmaMovido[2] + calmaMovido[1] > deCalma[2] + deCalma[1] && movidaTranquilo[0] + movidaTranquilo[1] > deMovida[0] + deMovida[1]);
+                HashSet<string> rz = new HashSet<string>(StringComparer.Ordinal); rz.Add(RocolaOsInfArtKey("Calmados"));
+                int[] sinCalmados = corre("Semilla Calma", 0, rz);
+                InfSi("lo que el dueno salto: ese artista no vuelve (" + sinCalmados[0] + ")", sinCalmados[0] == 0 && sinCalmados[1] + sinCalmados[2] > 0);
+            }
+
+            // ---------- EL BANCO con el catalogo de verdad
+            string cat = Environment.GetEnvironmentVariable("ROCOLA_INF_CATALOGO");
+            if (!string.IsNullOrEmpty(cat) && File.Exists(cat)) RocolaOsInfBanco(cat, gustos);
+            else Console.WriteLine("      (sin ROCOLA_INF_CATALOGO: el banco con el catalogo de verdad no se corre)");
+
+            Console.WriteLine(infBien + " bien, " + infMal + " mal");
+            return infMal == 0 ? 0 : 1;
+        }
+
+        private static void RocolaOsInfBanco(string ruta, List<InfGusto> gustos)
+        {
+            byte[] datos;
+            using (FileStream f = File.OpenRead(ruta)) using (GZipStream z = new GZipStream(f, CompressionMode.Decompress)) using (MemoryStream m = new MemoryStream()) { z.CopyTo(m); datos = m.ToArray(); }
+            long t0 = Environment.TickCount64, mem0 = GC.GetTotalMemory(true);
+            InfIndice ix = new InfIndice();
+            HashSet<string> deGustos = new HashSet<string>(StringComparer.Ordinal); foreach (InfGusto g in gustos) deGustos.Add(g.ArtKey);
+            RocolaOsInfLeeCatalogo(datos, ix, deGustos);
+            RocolaOsInfCierraIndice(ix, gustos);
+            long ms = Environment.TickCount64 - t0;
+            long mb = (GC.GetTotalMemory(true) - mem0) / 1048576;
+            GC.KeepAlive(ix);
+            Console.WriteLine("      el banco: " + ix.ArtistasCatalogo + " artistas del catalogo (fama " + RocolaOsInfFamaMinima + " o mas, o de los gustos), indice en " + ms + " ms, " + mb + " MB");
+            InfSi("el indice con el catalogo de verdad, en menos de 3 s (" + ms + " ms) y menos de 8 MB (" + mb + ")", ms < 3000 && mb < 8);
+            // como si Spotify contestara: cada artista con 3 canciones (las de sus gustos ya salen solas, por buscar)
+            int k = 0;
+            foreach (InfArtista a in ix.Artistas.Values)
+            {
+                List<RocolaOsSpotifyCatalogoCancion> top = new List<RocolaOsSpotifyCatalogoCancion>();
+                for (int i = 1; i <= 3; i++) top.Add(new RocolaOsSpotifyCatalogoCancion { Uri = "spotify:track:banco" + (k++).ToString(CultureInfo.InvariantCulture), Titulo = "Exito " + i + " de " + a.Nombre, Artista = a.Nombre, DuracionMs = 230000 });
+                a.DeSpotify = RocolaOsInfDeSpotify(a, top, ix);
+            }
+            Random rnd = new Random(2412);
+            // los tramos de su lista (por artista: el banco busca los tramos por su primera cancion)
+            string[][] tramos = {
+                new[] { "Depeche Mode", "Pet Shop Boys", "Depeche Mode", "Alphaville" },
+                new[] { "Héroes del Silencio", "Caifanes", "Bunbury", "Soda Stereo" },
+                new[] { "Rammstein", "Ozzy Osbourne", "Metallica" },
+                new[] { "Bee Gees", "Michael Jackson", "Wham!" },
+            };
+            int total = 0, deGusto = 0, parecidas = 0, regional = 0, navidad = 0, repetidas = 0;
+            foreach (string[] tramo in tramos)
+            {
+                List<InfSemilla> sem = new List<InfSemilla>();
+                foreach (string ar in tramo) { InfGusto g = gustos.Find(x => x.ArtKey == RocolaOsInfArtKey(ar)); if (g != null) sem.Add(InfSem(ix, g.Artista, g.Titulo, 2, true)); }
+                Console.WriteLine("      --- semilla: " + string.Join(", ", tramo));
+                List<InfPieza> vistas = new List<InfPieza>();
+                HashSet<string> claves = new HashSet<string>(StringComparer.Ordinal);
+                List<string> ultimos = new List<string>();
+                int desdeNav = 5;
+                for (int i = 0; i < 15; i++)
+                {
+                    InfPedido p = new InfPedido { SpotifyOk = true, Diciembre = true, TocaNavidad = desdeNav >= 10, Firma = "b" };
+                    foreach (InfSemilla s in sem) p.Semillas.Add(s);
+                    for (int j = vistas.Count - 1, q = 0; j >= 0 && q < 8; j--, q++) p.Semillas.Add(new InfSemilla { P = vistas[j], Peso = 0.7 * Math.Pow(0.85, q), Manual = false });
+                    foreach (InfPieza v in vistas) p.Recientes.Add(v.Clave);
+                    foreach (InfSemilla s in sem) p.Recientes.Add(s.P.Clave);
+                    p.UltimosArtistas.AddRange(ultimos);
+                    InfEleccion e = RocolaOsInfElige(ix, p, rnd, null);
+                    if (e.Pieza == null) { Console.WriteLine("      " + (i + 1) + ". (nada)"); continue; }
+                    InfPieza x = e.Pieza;
+                    total++;
+                    if (!claves.Add(x.Clave)) repetidas++;
+                    InfArtista a; ix.Artistas.TryGetValue(x.ArtKey, out a);
+                    if (x.Gusto || (a != null && a.Gustos > 0)) deGusto++;
+                    if (x.PAncla >= 0.6) parecidas++;
+                    if (RocolaOsInfEsRegional(x, a)) regional++;
+                    if (RocolaOsInfEsNavidena(x)) { navidad++; desdeNav = 0; } else desdeNav++;
+                    Console.WriteLine("      " + (i + 1).ToString(CultureInfo.InvariantCulture).PadLeft(2) + ". " + x.Titulo + " — " + x.Artista + " (" + (x.Genero ?? "?") + (x.Anio > 0 ? " " + x.Anio : "") + (x.Pais != null ? " " + x.Pais : "")
+                        + (x.Gusto ? ", de su lista" : a != null && a.Gustos > 0 ? ", artista de su lista" : "") + "; " + D2(x.Puntos) + ")");
+                    vistas.Add(x);
+                    ultimos.Insert(0, x.ArtKey); if (ultimos.Count > 3) ultimos.RemoveAt(3);
+                }
+            }
+            Console.WriteLine("      el banco: " + total + " canciones; de artistas de su lista " + deGusto + "; muy parecidas a su ancla " + parecidas + "; navidenas " + navidad + "; regional " + regional);
+            InfSi("el banco: nada regional ni repetido (" + regional + ", " + repetidas + ")", regional == 0 && repetidas == 0 && total >= 55);
+            InfSi("el banco: navidenas de vez en cuando, no muchas (" + navidad + " de " + total + ")", navidad >= 1 && navidad <= total / 6);
+            InfSi("el banco: la mitad o mas de artistas de su lista (" + deGusto + " de " + total + ")", deGusto * 2 >= total);
+        }
+    }
+}

@@ -52,7 +52,8 @@ namespace Rocola
                 switch (resto) { case "": case "manifest.webmanifest": case "icono-192.png": case "icono-512.png": case "api/estado": case "api/pedir/buscar": case "api/portada": case "api/pedir/portada": return true; }
             if (metodo == "POST")
             {
-                if (resto == "api/pedir/quitar" || resto == "api/pedir/deshacer") return false;   // (el encargado no quita de la fila: el dueno decidio que pone, mueve, salta y regresa)
+                if (resto == "api/pedir/quitar" || resto == "api/pedir/deshacer") return false;
+                if (resto == "api/pedir/infinito") return false;   // (la 59: el infinito es solo del dueno)   // (el encargado no quita de la fila: el dueno decidio que pone, mueve, salta y regresa)
                 if (resto.StartsWith("api/pedir/", StringComparison.Ordinal)) return true;   // (la fila: poner, mover, saltar, regresar; TF ya mira su clave)
                 if (resto == "api/t55/algo-paso") return true;
             }

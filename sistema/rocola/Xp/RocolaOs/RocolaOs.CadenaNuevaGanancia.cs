@@ -282,7 +282,11 @@ namespace Rocola
         // de XP (rocola_spotify_niveles.txt: LKFS y pico de muestra + 2 dB); sin nada, -8 LUFS y +1 dBTP
         private void RocolaOsSpotifyEstimada(RocolaOsReceta r, out double l, out double tp, out string como)
         {
-            if (RocolaOsSpotifySuya(r, out l, out tp, out como)) return;   // (28-11-2026: ESA cancion medida por XP, antes que la mediana; RocolaOs.MedidaArreglos.cs)
+            // (la 59, PENDIENTE-59 punto 1; bitacora del bar del 19-12-2026: 3 de 13 de Spotify sin medir usaron «la suya medida por XP» y salieron 1,5 a 3,4 dB
+            // bajo el objetivo; las 10 con la mediana de abajo salieron como los MP3) con spotify_primera_fija, primero la mediana de las de Spotify medidas
+            // en la cadena nueva; la de XP de esa cancion solo si aun no hay bastantes medidas. 0 = lo de la 58 (la de XP primero), bit a bit
+            bool fija = RocolaOsCadenaNuevaSpotify.PrimeraFija;
+            if (!fija && RocolaOsSpotifySuya(r, out l, out tp, out como)) return;   // (28-11-2026: ESA cancion medida por XP, antes que la mediana; RocolaOs.MedidaArreglos.cs)
             List<double> ls = new List<double>(), tps = new List<double>();
             foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.DeSpotify(r.Cadena))
             {
@@ -295,6 +299,7 @@ namespace Rocola
                 como = "mediana de " + ls.Count + " de Spotify medidas: " + RocolaOsD1(l) + " LUFS, " + RocolaOsD1(tp - RocolaOsSpotifyMargenDb) + " dBTP + 1,5 dB";
                 return;
             }
+            if (fija && RocolaOsSpotifySuya(r, out l, out tp, out como)) return;   // (la 59: con menos de las necesarias, la de XP de esa cancion como antes)
             ls.Clear(); tps.Clear();
             foreach (RocolaOsSpotifyNivela.Medida m in RocolaOsSpotifyNivela.Tabla.Values)
             {
@@ -371,5 +376,12 @@ namespace Rocola
             }
             return algo ? p : null;
         }
+    }
+
+    // (la 59, PENDIENTE-59 punto 1) la clave de «Spotify la primera vez: la cuenta fija»; la declara la funcion de la sustitucion (RocolaOs.Calidad.cs)
+    internal static class RocolaOsCadenaNuevaSpotify
+    {
+        internal const string ClavePrimeraFija = "spotify_primera_fija";
+        internal static bool PrimeraFija { get { return RocolaOs.Activo && RocolaOs.AjusteSiNo(ClavePrimeraFija); } }
     }
 }

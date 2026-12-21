@@ -54,11 +54,16 @@ namespace Rocola
 .pdsnack{position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;background:#10151f;color:#eef1fa;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:40;box-shadow:0 6px 22px rgba(0,0,0,.45)}.pdsnack b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.pdsnack button{background:none;border:0;color:var(--am);font-weight:800;font-size:15px;padding:6px 4px;cursor:pointer;flex:none}
 .pdsnack.oculto{display:none}.pdsnack.ok{border-color:#1f7a4a;background:var(--vef);color:var(--ve);justify-content:center}.pdsnack.ok b{text-align:center}
 .pdcred{font-size:13px;color:var(--mu);margin:4px 2px}
+.pdinf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px}.pdinf.oculto,body.t2e .pdinf{display:none}
+.pdinf #pdAniB{display:none;font-weight:600;font-size:14px}.pdinf.on #pdAniB{display:inline-block;background:transparent;border:1px solid var(--ln,rgba(255,255,255,.2));color:inherit}.pdinf span{flex:1 1 100%}
+.pdinf button{flex:none;min-height:44px;min-width:44px;border-radius:99px;border:1px solid var(--ln,rgba(255,255,255,.2));background:transparent;color:inherit;font-size:15px;font-weight:700;padding:8px 16px;cursor:pointer}
+.pdinf.on button{background:var(--r8b,#5b4bff);border-color:transparent;color:#fff}.pdinf span{font-size:13px;color:var(--mu);line-height:1.3;min-width:0;overflow-wrap:anywhere}
 """;
 
         private const string htmlInicio = """
 <div class="t oculto" id="pdBarra"><div class="pq"><span class="pto am"></span>PEDIR MÚSICA <span class="idn">IDEA NUEVA</span></div>
  <div class="pdbots"><button class="btn s" id="pdReg" type="button"><b>⏮</b>Regresar</button><button class="btn s" id="pdSal" type="button"><b>⏭</b>Saltar</button><button class="btn" id="pdPon" type="button"><b>＋</b>Poner una</button><button class="btn s" id="pdCol" type="button"><b>☰</b>La fila</button></div>
+ <div class="pdinf oculto" id="pdInf"><button type="button" id="pdInfB" aria-pressed="false">∞ Infinito</button><button type="button" id="pdAniB">Ánimo: Auto</button><span id="pdInfS"></span></div>
  <div class="pq" id="pdEst" style="margin-top:8px"></div></div>
 """;
 
@@ -97,8 +102,8 @@ window.pdNada=function(im){var d=document.createElement('div');d.className=im.cl
 var PDRE=[500,800,1200,1800,2600,3600,5000,7000];
 window.pdRe=function(im){var n=+im.getAttribute('data-n')||0;im.removeAttribute('src');if(n>=PDRE.length)return;im.setAttribute('data-n',n+1);setTimeout(function(){if(im.isConnected!==false)im.src=im.getAttribute('data-s')+'&r='+(n+1)},PDRE[n])};
 window.pdSinFondo=function(im){var n=+im.getAttribute('data-n')||0;if(n>=PDRE.length){im.style.display='none';return}im.setAttribute('data-n',n+1);setTimeout(function(){if(im.isConnected!==false)im.src=im.getAttribute('data-s')+'&r='+(n+1)},PDRE[n])};
-var PDDE={cliente:'de un cliente',telefono:'desde un teléfono',spotify:'de Spotify',casa:'puesta por la casa'};
-function pdChip(de){return '<span class="idc'+(de=='casa'?' c':de=='spotify'?' s':'')+'">'+pdEsc(PDDE[de]||PDDE.cliente)+'</span>'}
+var PDDE={cliente:'de un cliente',telefono:'desde un teléfono',spotify:'de Spotify',casa:'puesta por la casa',infinito:'∞ del infinito'};
+function pdChip(de){return '<span class="idc'+(de=='casa'||de=='infinito'?' c':de=='spotify'?' s':'')+'">'+pdEsc(PDDE[de]||PDDE.cliente)+'</span>'}
 // ---- las busquedas recientes (solo en ESTE telefono)
 function pdRecLee(){try{var r=JSON.parse(localStorage.getItem('pdRecientes')||'[]');return r instanceof Array?r.slice(0,8):[]}catch(e){return []}}
 function pdRecGuarda(q){q=String(q||'').trim();if(q.length<2)return;var r=pdRecLee(),i;for(i=r.length-1;i>=0;i--)if(String(r[i]).toLowerCase()==q.toLowerCase())r.splice(i,1);r.unshift(q);try{localStorage.setItem('pdRecientes',JSON.stringify(r.slice(0,8)))}catch(e){}}
@@ -129,7 +134,16 @@ function pdPintaBarra(){var P=E&&E.pedir;if(!P){$('pdBarra').className='t oculto
  $('pdEst').textContent='Créditos en la rocola: '+P.creditos+'. Lo que pongas desde aquí no cuenta como moneda.';
  var cr=$('pdCred');if(cr)cr.textContent='Créditos en la rocola: '+P.creditos+' · hasta '+P.tope+' canciones por minuto';
  var u=$('pdUndo');if(P.deshacer.hay){u.className='pdsnack';$('pdUndoT').textContent='Quitada · '+P.deshacer.t;$('pdUndoB').textContent='Deshacer ('+P.deshacer.seg+')'}else u.className='pdsnack oculto';
+ pdPintaInf(P);
  if(vista=='Cola')pdPintaCola()}
+function pdPintaInf(P){var I=P.inf,d=$('pdInf');if(!d)return;if(!I){d.className='pdinf oculto';return}
+ d.className='pdinf'+(I.on?' on':'');var b=$('pdInfB');b.textContent=I.on?'∞ Infinito encendido':'∞ Infinito';b.setAttribute('aria-pressed',I.on?'true':'false');
+ $('pdAniB').textContent='Ánimo: '+(I.animo==1?'Tranquilo':I.animo==2?'Movido':'Auto');
+ $('pdInfS').textContent=I.on?(I.aviso?I.aviso:I.sigue?'Sigue: '+I.sigue:'Eligiendo la siguiente…'):'Pon tus canciones en la fila y toca ∞: sigue sola con música parecida.'}
+function pdInfToca(){var I=E&&E.pedir&&E.pedir.inf;if(!I)return;var b=$('pdInfB');b.disabled=true;
+ pdMando('infinito','on='+(I.on?0:1)).then(function(j){b.disabled=false;if(j&&j.error)pdDice(j.error);else pdNota(I.on?'Infinito apagado':'Infinito encendido')})}
+function pdAniToca(){var I=E&&E.pedir&&E.pedir.inf;if(!I)return;var s=I.animo==0?2:I.animo==2?1:0,b=$('pdAniB');b.disabled=true;
+ pdMando('infinito','animo='+s).then(function(j){b.disabled=false;if(j&&j.error)pdDice(j.error);else pdNota(s==2?'Ánimo: más movido':s==1?'Ánimo: más tranquilo':'Ánimo: sigue lo que suena')})}
 function pdFino(){return !!(window.matchMedia&&window.matchMedia('(pointer:fine)').matches)}
 function pdPintaCola(){var P=E&&E.pedir;if(!P||PD.tocando)return;
  var f=JSON.stringify([P.suena,P.cola,P.mas,P.regresa,P.salta]);if(f===PD.firma)return;PD.firma=f;
@@ -174,7 +188,7 @@ function pdArrastre(L){var d=null;
 function pdLiga(){
  $('pdPon').onclick=pdAbrePoner;
  $('pdCol').onclick=function(){PD.firma='';ve('Cola');pdPintaCola()};
- $('pdSal').onclick=pdSalta;$('pdReg').onclick=pdRegresa;
+ $('pdSal').onclick=pdSalta;$('pdReg').onclick=pdRegresa;$('pdInfB').onclick=pdInfToca;$('pdAniB').onclick=pdAniToca;
  $('pdAhora').addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-p]'):null;if(!b)return;var p=b.getAttribute('data-p');if(p=='reg')pdRegresa();else if(p=='sal')pdSalta();else if(p=='pon')pdAbrePoner()});
  $('pdUndoB').onclick=function(){pdMando('deshacer').then(function(j){if(j&&j.error)pdDice(j.error)})};
  $('pdQ').addEventListener('input',pdBusca);
