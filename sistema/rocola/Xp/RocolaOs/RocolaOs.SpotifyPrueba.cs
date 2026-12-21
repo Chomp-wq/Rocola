@@ -137,8 +137,51 @@ namespace Rocola
             PodaEstaticos(vivas);
             ok(Pistas.Count == 102, "N6: bajo el tope no se poda nada (" + Pistas.Count + ")");
             Pistas.Clear();
+            mal += PruebaLa59(ok);
             Console.WriteLine(mal == 0 ? "TODO BIEN" : mal + " MAL");
             return mal == 0 ? 0 : 1;
+        }
+
+        // (la 59, ERRORES-59: punto 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
+        private static int PruebaLa59(Action<bool, string> ok)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "rocola-prueba-nucleo-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+            int encAntes = Volatile.Read(ref encendido);
+            try
+            {
+                Directory.CreateDirectory(dir);
+                Volatile.Write(ref encendido, 1);
+                string l0; while (porApuntar.TryDequeue(out l0)) { }
+                // PUNTO 12: lo que no se pudo escribir en la bitacora de Spotify va delante la siguiente vez (antes se perdia)
+                string buena = Path.Combine(dir, "rocola_spotify.txt");
+                RutaBitacoraPrueba = Path.Combine(dir, "no-existe", "rocola_spotify.txt");
+                Apunta("COBRADA spotify:track:prueba59 (renglon uno)");
+                VaciaBitacora();
+                ok(pendienteBitacora != null && pendienteBitacora.Contains("renglon uno"), "12: con la escritura fallando, el renglon se queda pendiente (no se pierde)");
+                RutaBitacoraPrueba = buena;
+                Apunta("DEVUELTA spotify:track:prueba59 (renglon dos)");
+                VaciaBitacora();
+                string t = File.Exists(buena) ? File.ReadAllText(buena) : "";
+                ok(t.IndexOf("renglon uno", StringComparison.Ordinal) >= 0 && t.IndexOf("renglon uno", StringComparison.Ordinal) < t.IndexOf("renglon dos", StringComparison.Ordinal) && pendienteBitacora == null,
+                    "12: al volver a poderse, se escribe lo pendiente y despues lo nuevo, en su orden");
+                RutaBitacoraPrueba = Path.Combine(dir, "no-existe", "rocola_spotify.txt");
+                for (int i = 0; i < 400; i++) Apunta("relleno " + i.ToString(CultureInfo.InvariantCulture) + " " + new string('x', 1000));
+                VaciaBitacora(); VaciaBitacora();
+                ok(pendienteBitacora != null && pendienteBitacora.Length <= TopePendiente && pendienteBitacora.Contains("relleno 399") && !pendienteBitacora.Contains("relleno 0 ") && perdidoBitacora > 0,
+                    "12: lo pendiente tiene tope (" + (pendienteBitacora ?? "").Length + " de " + TopePendiente + "): se tira lo mas viejo, por renglones");
+                RutaBitacoraPrueba = buena;
+                VaciaBitacora();
+                t = File.ReadAllText(buena);
+                ok(t.Contains("se perdieron") && t.Contains("relleno 399") && pendienteBitacora == null && perdidoBitacora == 0, "12: al escribir, un renglon dice cuanto se perdio");
+            }
+            finally
+            {
+                RutaBitacoraPrueba = null; pendienteBitacora = null; perdidoBitacora = 0;
+                string l1; while (porApuntar.TryDequeue(out l1)) { }
+                Volatile.Write(ref encendido, encAntes);
+                try { Directory.Delete(dir, true); } catch { }
+            }
+            return 0;
         }
     }
 }

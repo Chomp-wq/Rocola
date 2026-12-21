@@ -320,20 +320,47 @@ namespace Rocola
             if (!Encendido) return;
             porApuntar.Enqueue(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "  " + (que ?? "").Replace('\n', ' ').Replace('\r', ' ') + "\n");
         }
+        // (la 59, punto 12) LO QUE NO SE PUDO ESCRIBIR NO SE PIERDE: antes la cola se vaciaba y el error se tragaba (con el disco lleno o la
+        // carpeta de datos sin montar un momento, se iban las lineas de lo cobrado y lo devuelto). Ahora se guarda aqui y va delante la proxima vez,
+        // con un tope (TopePendiente): si se pasa, se quita lo mas viejo y queda un renglon que lo dice. Con cerrojo: el cierre (Para) la llama
+        // despues de esperar al hilo de Spotify, que pudo no salir a tiempo.
+        internal const int TopePendiente = 256 * 1024;
+        private static readonly object cerrojoBitacora = new object();
+        private static string pendienteBitacora;
+        private static long perdidoBitacora;
+        internal static string RutaBitacoraPrueba;   // (solo las pruebas: --prueba-spotify-nucleo)
         private static void VaciaBitacora()
         {
-            if (porApuntar.IsEmpty) return;
-            StringBuilder sb = new StringBuilder();
-            string l;
-            while (porApuntar.TryDequeue(out l)) sb.Append(l);
-            try
+            lock (cerrojoBitacora)
             {
-                string ruta = RocolaOs.Datos("rocola_spotify.txt");
-                FileInfo fi = new FileInfo(ruta);
-                if (fi.Exists && fi.Length > TopeBitacora) File.Move(ruta, ruta + ".1", true);
-                File.AppendAllText(ruta, sb.ToString());
+                if (porApuntar.IsEmpty && pendienteBitacora == null) return;
+                StringBuilder sb = new StringBuilder();
+                if (pendienteBitacora != null) sb.Append(pendienteBitacora);
+                string l;
+                while (porApuntar.TryDequeue(out l)) sb.Append(l);
+                string texto = sb.ToString();
+                try
+                {
+                    string ruta = RutaBitacoraPrueba ?? RocolaOs.Datos("rocola_spotify.txt");
+                    FileInfo fi = new FileInfo(ruta);
+                    if (fi.Exists && fi.Length > TopeBitacora) File.Move(ruta, ruta + ".1", true);
+                    string aviso = perdidoBitacora <= 0 ? "" : DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "  (no se pudo escribir la bitacora de Spotify un rato: se perdieron "
+                        + ((perdidoBitacora + 1023) / 1024).ToString(CultureInfo.InvariantCulture) + " KB de lo mas viejo)\n";
+                    File.AppendAllText(ruta, aviso + texto);
+                    pendienteBitacora = null; perdidoBitacora = 0;
+                }
+                catch
+                {
+                    // se queda para la proxima; pasado el tope, fuera lo mas viejo (por renglones enteros)
+                    if (texto.Length > TopePendiente)
+                    {
+                        int corte = texto.IndexOf('\n', texto.Length - TopePendiente);
+                        corte = corte < 0 ? texto.Length - TopePendiente : corte + 1;
+                        perdidoBitacora += corte; texto = texto.Substring(corte);
+                    }
+                    pendienteBitacora = texto.Length > 0 ? texto : null;
+                }
             }
-            catch { }
         }
 
         // ---------- arrancar y parar (lo llama la funcion «spotify»: RocolaOs.SpotifyPide.cs) ----------
