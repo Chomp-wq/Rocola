@@ -70,8 +70,19 @@ si('lo del infinito no se guarda en el estado vivo', s.get('t') is None or (s.ge
 # el animo (Auto, Tranquilo, Movido): solo el dueno; se recuerda
 cod, _ = pide(E, 'pedir/infinito', {'animo': '2'}, 'POST')
 si('el encargado no puede cambiar el animo (' + str(cod) + ')', cod == 403)
+# (bug infinito-5) cambiar el animo no saca de la fila la del infinito que ya espera (entro a 25 s o menos del final): vale desde la siguiente. Antes la quitaba
+# (y si el cerebro tardaba en pensar otra, la que sonaba acababa sin siguiente) y la bitacora decia «se apago el infinito». Recien empezada una, con la suya en la fila:
+p = espera(lambda p: (p.get('suena') or {}).get('de') == 'infinito', 40)
+ya = (p.get('suena') or {}).get('t')
+p = espera(lambda p: (p.get('suena') or {}).get('t') not in (None, ya) and any(x.get('de') == 'infinito' for x in p.get('cola', [])), 45)
+esperaba = [x.get('t') for x in p.get('cola', []) if x.get('de') == 'infinito']
+sale0 = bitacora().count('sale de la fila')
 cod, j = pide(D, 'pedir/infinito', {'animo': '2'}, 'POST')
 si('el dueno pone el animo en «Movido» (' + str(cod) + '): ' + str(j.get('pedir', {}).get('inf', {}).get('animo')), cod == 200 and j.get('pedir', {}).get('inf', {}).get('animo') == 2)
+time.sleep(1.5)
+p = estado(); sigue = [x.get('t') for x in p.get('cola', []) if x.get('de') == 'infinito']
+si('cambiar el animo no saca de la fila la que ya esperaba (' + str(esperaba) + ' y despues ' + str(sigue) + ') y la bitacora no dice «se apago el infinito»',
+   bool(esperaba) and (sigue[:1] == esperaba[:1] or (p.get('suena') or {}).get('t') == esperaba[0]) and bitacora().count('sale de la fila') == sale0 and 'se apago el infinito' not in bitacora())
 cod, j = pide(D, 'pedir/infinito', {'animo': '7'}, 'POST')
 si('un animo que no existe se rechaza (' + str(cod) + ')', cod == 400)
 cod, j = pide(D, 'pedir/infinito', {'animo': '0'}, 'POST')
@@ -94,6 +105,18 @@ while time.time() < fin:
     if len(despues) >= 3: break
     time.sleep(1)
 si('despues del salto sigue sola y sin ese artista: ' + str(despues), len(despues) >= 2 and saltada not in despues)
+# (bug infinito-6) REGRESAR desde el telefono no es «no me gusta»: la del infinito que sonaba vuelve al principio de la fila y su artista no se saca 2 h
+p = espera(lambda p: (p.get('suena') or {}).get('de') == 'infinito', 40)
+ya = (p.get('suena') or {}).get('t')
+p = espera(lambda p: (p.get('suena') or {}).get('t') not in (None, ya) and (p.get('suena') or {}).get('de') == 'infinito' and p.get('regresa') is True, 45)   # (recien empezada)
+time.sleep(4)   # (mas de 2 s sonando: no es un fallo al abrir)
+s = estado().get('suena') or {}
+n0 = bitacora().count('no vuelve en 2 h')
+cod, j = pide(D, 'pedir/regresar', None, 'POST')
+time.sleep(3)
+p = estado()
+si('regresar a la anterior (' + str(cod) + ') no saca al artista de la del infinito que sonaba («' + str(s.get('t')) + '» vuelve a la fila: ' + str([x.get('t') for x in p.get('cola', [])]) + ')',
+   cod == 200 and bitacora().count('no vuelve en 2 h') == n0 and any(x.get('t') == s.get('t') for x in p.get('cola', [])))
 # lo pagado manda: una a mano mientras suena el infinito -> la del infinito que espera sale de la fila; la a mano va primero
 cod, j = pide(D, 'pedir/buscar', {'q': 'boleros'})
 loc = j.get('busca', {}).get('local', []) if cod == 200 else []
@@ -102,6 +125,19 @@ time.sleep(2.5)
 p = estado(); cola = p.get('cola', [])
 prim = [x.get('de') for x in cola]
 si('lo puesto a mano va antes que lo del infinito: ' + str(prim), cola and (prim[0] != 'infinito' or len(prim) == 1 or 'infinito' not in prim[1:]) and any(d != 'infinito' for d in prim))
+# (bug infinito-2) NO REPETIR LA ULTIMA con lo del infinito esperando: suena la pagada y el infinito ya puso la suya en la fila; pagar otra vez la que suena
+# no se deja («Esa ya va seguida»). Antes entraba, lo del infinito salia de la fila (lo pagado manda) y la misma sonaba dos veces seguidas.
+p = espera(lambda p: (p.get('suena') or {}).get('de') == 'telefono' and any(x.get('de') == 'infinito' for x in p.get('cola', [])), 70)
+s = p.get('suena') or {}
+otra, tit = None, None
+if s.get('de') == 'telefono':
+    cod, j = pide(D, 'pedir/buscar', {'q': 'boleros'})
+    loc = j.get('busca', {}).get('local', []) if cod == 200 else []
+    if loc: tit = loc[0].get('t'); otra, _ = pide(D, 'pedir/poner', {'id': loc[0]['id']}, 'POST')
+time.sleep(1.5)
+p = estado()
+si('pagar otra vez la que suena con lo del infinito en la fila no se deja (' + str(otra) + '; suena «' + str(s.get('t')) + '», se pidio «' + str(tit) + '»; fila ' + str([x.get('de') for x in p.get('cola', [])]) + ')',
+   s.get('de') == 'telefono' and tit == s.get('t') and otra == 409 and all(x.get('t') != s.get('t') for x in p.get('cola', [])))
 # apagar: lo suyo sale de la fila
 cod, j = pide(D, 'pedir/infinito', {'on': '0'}, 'POST')
 time.sleep(1.5)

@@ -63,6 +63,13 @@ namespace Rocola
             InfSi("lo de ahora por su nombre largo: «Banda MS de Sergio Lizárraga» y «La Adictiva Banda San José de Mesillas» si; «Xavier Rudd» y «Caifanes» no",
                 RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("Banda MS de Sergio Lizárraga") }, null) && RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("La Adictiva Banda San José de Mesillas") }, null)
                 && !RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("Xavier Rudd") }, null) && !RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("Caifanes") }, null));
+            // (bug infinito-1) LOS INVITADOS: Spotify junta los artistas («A, B») y la clave solo guarda el primero; el titulo puede traer al de la lista
+            Func<string, string, bool> mod = (art, tit) => RocolaOsInfEsModerno(new InfPieza { Artista = art, ArtKey = RocolaOsInfArtKey(art), Titulo = tit, TitKey = RocolaOsInfTitKey(tit) }, null);
+            InfSi("con un invitado de la lista tampoco: «CHANEL» de «Becky G, Peso Pluma», «Bizarrap, Natanael Cano», «Peso Pluma: Bzrp Music Sessions» de Bizarrap, «100 Años (Con Calibre 50)», «(with Peso Pluma)», «Otro & Junior H», «feat. Grupo Frontera»",
+                mod("Becky G, Peso Pluma", "CHANEL") && mod("Bizarrap, Natanael Cano", "Natanael Cano: Bzrp Music Sessions, Vol. 59/66") && mod("Bizarrap", "Peso Pluma: Bzrp Music Sessions, Vol. 55/66")
+                && mod("Carlos Rivera", "100 Años (Con Calibre 50)") && mod("Ozuna", "Algo (with Peso Pluma)") && mod("Otro & Junior H", "Una") && mod("Alguien feat. Grupo Frontera", "Otra") && mod("Alguien", "Otra feat. Natanael Cano"));
+            InfSi("sin invitado de la lista sigue valiendo: «El Fantasma» de Árbol, «September» de «Earth, Wind & Fire», «CHANEL» de Becky G sola, «Rakata» de «Wisin & Yandel», «Quevedo: Bzrp Music Sessions»",
+                !mod("Árbol", "El Fantasma") && !mod("Earth, Wind & Fire", "September") && !mod("Becky G", "CHANEL") && !mod("Wisin & Yandel", "Rakata") && !mod("Bizarrap, Quevedo", "Quevedo: Bzrp Music Sessions, Vol. 52"));
             // ---------- la lista de gustos de fabrica
             string de;
             List<InfGusto> gustos = RocolaOsInfLeeGustos(null, out de);
@@ -321,6 +328,69 @@ namespace Rocola
                     if (e.Pieza.Titulo == "Larga") largas++;
                 }
                 InfSi("con Spotify: del artista parecido, sus conocidas de la tabla por buscar (" + porBuscar + ") y las de su «lo mejor» (" + spot + "); nunca de mas de 8 min (" + largas + ")", porBuscar > 0 && spot > 0 && largas == 0);
+                // (bug infinito-3) SIN PODER PREGUNTAR A SPOTIFY (las 30 de la hora gastadas, el freno del 429, sin red): las «por buscar» no entran y gana lo
+                // demas; con lo ya buscado (rocola_infinito_uris.txt) si; y lo que no se pudo preguntar no se tacha para la noche, solo lo que Spotify dijo que no tiene
+                Func<InfPedido> pedSp = delegate
+                {
+                    InfPedido p = new InfPedido { SpotifyOk = true, Firma = "s" };
+                    p.Semillas.Add(InfSem(sx, "Depeche Mode", "Enjoy the Silence", 2, true)); p.Semillas[0].P.Genero = "Electronica";
+                    p.UltimosArtistas.Add(RocolaOsInfArtKey("Depeche Mode"));
+                    return p;
+                };
+                int sinCupoBuscar = 0, sinCupoNada = 0, sabidaSi = 0;
+                string claveSin = pet.Key + "\n" + RocolaOsInfTitKey("It's a Sin");
+                for (int i = 0; i < 200; i++)
+                {
+                    InfPedido p = pedSp(); p.BuscarOk = false;
+                    InfEleccion e = RocolaOsInfElige(sx, p, rnd, null);
+                    if (e.Pieza == null) sinCupoNada++; else if (e.Pieza.PorResolver) sinCupoBuscar++;
+                    InfPedido q = pedSp(); q.BuscarOk = false; q.Sabidas = new Dictionary<string, string[]>(StringComparer.Ordinal) { { claveSin, new string[8] } };
+                    InfEleccion e2 = RocolaOsInfElige(sx, q, rnd, null);
+                    if (e2.Pieza != null && e2.Pieza.Clave == claveSin) sabidaSi++;
+                }
+                InfSi("sin poder preguntar a Spotify: ninguna «por buscar» (" + sinCupoBuscar + ") y siempre hay que poner (" + sinCupoNada + " sin nada); la ya buscada si entra (" + sabidaSi + ")", sinCupoBuscar == 0 && sinCupoNada == 0 && sabidaSi > 0);
+                HashSet<string> noEst = new HashSet<string>(StringComparer.Ordinal);
+                int otraGana = 0, sinNada = 0;
+                for (int i = 0; i < 50; i++)
+                {   // (como el hilo del cerebro: hasta 5 intentos; la busqueda de cada «por buscar» elegida contesta «no se pudo preguntar»)
+                    InfPedido p = pedSp(); InfEleccion e = null;
+                    for (int intento = 0; intento < 5; intento++) { e = RocolaOsInfElige(sx, p, rnd, noEst); if (e.Pieza == null || !e.Pieza.PorResolver) break; if (RocolaOsInfTrasBuscar(e.Pieza, -1, noEst, p)) break; e = null; }
+                    if (e != null && e.Pieza != null && !e.Pieza.PorResolver) otraGana++; else sinNada++;
+                }
+                InfPieza noLaTiene = new InfPieza { ArtKey = pet.Key, TitKey = RocolaOsInfTitKey("Domino Dancing") };
+                bool tachada = !RocolaOsInfTrasBuscar(noLaTiene, 0, noEst, pedSp()) && noEst.Contains(noLaTiene.Clave);
+                InfSi("una busqueda que no se pudo hacer no tacha la cancion para la noche (" + (noEst.Count - (tachada ? 1 : 0)) + " tachadas) y en ese pedido gana otra (" + otraGana + " de 50, " + sinNada + " sin nada); la que Spotify dijo que no tiene, si (" + tachada + ")",
+                    noEst.Count == 1 && tachada && otraGana == 50);
+            }
+
+            // ---------- LA FILA
+            // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
+            {
+                PlayItem x = new PlayItem { Song = new Track { Path = "/m/x.mp3", Title = "X" } }, m = new PlayItem { Song = new Track { Path = "/m/m.mp3", Title = "M" } };
+                PlayItem y = new PlayItem { Song = new Track { Path = "/m/y.mp3", Title = "Y" } }, y2 = new PlayItem { Song = new Track { Path = "/m/y2.mp3", Title = "Y2" } };
+                rocolaOsInfMarcas.AddOrUpdate(y, new InfPieza()); rocolaOsInfMarcas.AddOrUpdate(y2, new InfPieza());
+                PlayItem u1 = RocolaOsCasaUltimaDe(y, new List<PlayItem> { y }, x);        // suena X pagada; el infinito ya puso Y
+                PlayItem u2 = RocolaOsCasaUltimaDe(y, new List<PlayItem> { m, y }, x);     // (un momento: M pagada y despues Y)
+                PlayItem u3 = RocolaOsCasaUltimaDe(y2, new List<PlayItem>(), y2);          // suena una del infinito y la fila vacia: no cuenta (la 59)
+                PlayItem u4 = RocolaOsCasaUltimaDe(y, new List<PlayItem> { y }, y2);       // suena una del infinito y espera otra suya
+                PlayItem u5 = RocolaOsCasaUltimaDe(m, new List<PlayItem> { m }, x);        // sin el infinito, como siempre
+                InfSi("no repetir la ultima: con lo del infinito esperando en la fila cuenta la pagada que suena (" + (u1 != null ? u1.Song.Title : "nada") + ") o la pagada de la fila ("
+                    + (u2 != null ? u2.Song.Title : "nada") + "); lo del infinito no cuenta (" + (u3 == null && u4 == null) + ")", ReferenceEquals(u1, x) && ReferenceEquals(u2, m) && u3 == null && u4 == null && ReferenceEquals(u5, m));
+            }
+            // (bug infinito-6) una del infinito que acabo antes de tiempo sin que el dueno la saltara no es un «no me gusta» (su artista no se saca 2 h)
+            {
+                PlayItem a = new PlayItem { Song = new Track { Path = "/m/a.mp3", Title = "A" } }, sp = new PlayItem { Song = new Track { Path = "spotify:track:aaaaaaaaaaaaaaaaaaaaa9", Title = "S" } };
+                string r1 = RocolaOsInfNoFueSalto(a, 20, false, new List<PlayItem>());       // la salto a los 20 s: si cuenta
+                RocolaOsInfFalloSpotify(sp.Song.Path);
+                string r2 = RocolaOsInfNoFueSalto(sp, 15, false, new List<PlayItem>());      // la de Spotify que no empezo en 15 s (o que Soloist rechazo)
+                string r3 = RocolaOsInfNoFueSalto(a, 1, false, new List<PlayItem>());        // menos de 2 s
+                string r4 = RocolaOsInfNoFueSalto(a, 10, true, new List<PlayItem>());        // el archivo danado
+                string r5 = RocolaOsInfNoFueSalto(a, 10, false, new List<PlayItem> { a });   // volvio a la fila (REGRESAR del telefono)
+                RocolaOsInfFalloSpotify("spotify:track:bbbbbbbbbbbbbbbbbbbbb9");
+                string r6 = RocolaOsInfNoFueSalto(sp, 15, false, new List<PlayItem>());      // la misma de Spotify sono y la saltaron (el fallo fue de otra)
+                RocolaOsInfFalloSpotify(null);
+                InfSi("lo que no es un salto del dueno no saca al artista: Spotify no la toco (" + (r2 != null) + "), menos de 2 s (" + (r3 != null) + "), danada (" + (r4 != null) + "), volvio a la fila (" + (r5 != null)
+                    + "); saltada de verdad si (" + (r1 == null && r6 == null) + ")", r1 == null && r2 != null && r3 != null && r4 != null && r5 != null && r6 == null);
             }
 
             // ---------- LA INTENSIDAD
@@ -429,6 +499,10 @@ namespace Rocola
                 InfSi("la tabla: Depeche Mode con 8 parecidos o mas y 5 conocidas o mas con su intensidad, entre ellas «Enjoy the Silence»", dm != null && dm.Parecidos != null && dm.Parecidos.Count >= 8 && conInt >= 5 && enjoy);
                 InfSi("la tabla: Los Ángeles Azules es tropical (" + (laa != null ? laa.Clase.ToString() : "?") + ") y Los Tigres del Norte regional (" + (tig != null ? tig.Clase.ToString() : "?") + ")", laa != null && laa.Clase == 'T' && tig != null && tig.Clase == 'R');
                 InfSi("la tabla: ningun artista de corridos o banda de ahora pasa por otra cosa (" + modernos + ")", modernos == 0);
+                // (bug infinito-1) las conocidas de la tabla con un invitado de la lista en el titulo («100 Años (Con Calibre 50)», las Bzrp de Peso Pluma y Natanael Cano) no salen
+                List<string> conInvitado = new List<string>();
+                foreach (InfArtista a in ix.Artistas.Values) if (a.Conocidas != null && a.Clase != 'R') foreach (InfPieza c in a.Conocidas) if (RocolaOsInfEsModerno(c, a)) conInvitado.Add(c.Titulo + " de " + a.Nombre);
+                InfSi("la tabla: las conocidas con un invitado de la lista no salen (" + conInvitado.Count + ": " + string.Join("; ", conInvitado) + ")", conInvitado.Count >= 3);
             }
             // LAS SESIONES: lo que pone cada quien (titulo y artista) y las 15 que seguirian. No son gustos de nadie: «que se adapte a todo».
             string[][] tramos = {

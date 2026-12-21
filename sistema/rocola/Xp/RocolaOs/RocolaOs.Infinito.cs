@@ -95,6 +95,11 @@ namespace Rocola
             internal readonly HashSet<string> MuyRecientes = new HashSet<string>(StringComparer.Ordinal);   // lo mismo de las 2 ultimas y de la fila (lo que ni con poca musica se repite)
             internal readonly List<string> UltimosArtistas = new List<string>();
             internal bool SpotifyOk, TocaNavidad, Diciembre;
+            // (la 59, bug infinito-3) ¿se puede buscar en Spotify una que aun no tiene su cancion de Spotify? (las 30 de la hora, sin freno, con red y con
+            // llave). Si no, de las «por buscar» solo entran las ya buscadas (Sabidas: rocola_infinito_uris.txt), y gana lo de tu musica y lo ya sabido.
+            // Lo pone el hilo del cerebro al empezar cada pedido (las cuentas de la hora son suyas); de fabrica true (las pruebas del cerebro solo).
+            internal bool BuscarOk = true;
+            internal Dictionary<string, string[]> Sabidas;
             internal int Animo;                                           // 0 sigue lo que suena, 1 mas tranquilo, 2 mas movido (el boton del telefono)
             internal double Sesgo;                                        // lo aprendido de lo que el dueno salto (hacia mas tranquilo, negativo, o mas movido)
             internal readonly HashSet<string> Rechazados = new HashSet<string>(StringComparer.Ordinal);   // artistas de lo que salto o quito (2 h)
@@ -298,12 +303,53 @@ namespace Rocola
         private static readonly HashSet<string> rocolaOsInfModernos = new HashSet<string>(StringComparer.Ordinal);
         private static bool RocolaOsInfEsModerno(InfPieza x, InfArtista a)
         {
-            lock (rocolaOsInfModernos) { if (rocolaOsInfModernos.Count == 0) foreach (string m in RocolaOsInfModernos) rocolaOsInfModernos.Add(RocolaOsPgNombres.ClaveArtista(m)); if (rocolaOsInfModernos.Contains(x.ArtKey)) return true; }
-            // (tambien con el nombre largo: «Banda MS de Sergio Lizárraga», «La Adictiva Banda San José de Mesillas»; solo los nombres de dos palabras o mas)
-            if (x.ArtKey.IndexOf(' ') > 0) foreach (string m in RocolaOsInfModernos) if (m.IndexOf(' ') > 0 && x.ArtKey.Length > m.Length + 1 && x.ArtKey[m.Length] == ' ' && x.ArtKey.StartsWith(m, StringComparison.Ordinal)) return true;
+            if (RocolaOsInfModernoClave(x.ArtKey)) return true;
+            // (la 59, bug infinito-1) tambien los invitados: los demas artistas de la cancion y el que va en el titulo
+            if (RocolaOsInfNombresModernos(x.Artista, x.Titulo)) return true;
             if (RocolaOsInfTiene(x.Titulo, RocolaOsInfPalabrasModerno) || RocolaOsInfTiene(x.Disco, RocolaOsInfPalabrasModerno) || RocolaOsInfTiene(x.GeneroCrudo, RocolaOsInfPalabrasModerno)) return true;
             int anio = x.Anio > 0 ? x.Anio : (a != null ? a.Anio : 0);
             return RocolaOsInfEsRegional(x, a) && anio >= 2008;
+        }
+        // ¿la clave de un artista es de la lista de corridos y banda de ahora?
+        private static bool RocolaOsInfModernoClave(string k)
+        {
+            if (string.IsNullOrEmpty(k)) return false;
+            lock (rocolaOsInfModernos) { RocolaOsInfLlenaModernos(); if (rocolaOsInfModernos.Contains(k)) return true; }
+            // (tambien con el nombre largo: «Banda MS de Sergio Lizárraga», «La Adictiva Banda San José de Mesillas»; solo los nombres de dos palabras o mas)
+            if (k.IndexOf(' ') > 0) foreach (string m in RocolaOsInfModernos) if (m.IndexOf(' ') > 0 && k.Length > m.Length + 1 && k[m.Length] == ' ' && k.StartsWith(m, StringComparison.Ordinal)) return true;
+            return false;
+        }
+        private static void RocolaOsInfLlenaModernos() { if (rocolaOsInfModernos.Count == 0) foreach (string m in RocolaOsInfModernos) rocolaOsInfModernos.Add(RocolaOsPgNombres.ClaveArtista(m)); }   // (con el cerrojo puesto)
+        // (la 59, bug infinito-1) LOS INVITADOS: la clave del artista solo guarda el primero, y Spotify junta los artistas («Becky G, Peso Pluma»: «CHANEL»);
+        // en tu musica van como «A & B», «A feat. B» o «A con B». Asi un corrido tumbado se colaba con el de la lista de invitado. Del titulo solo se mira
+        // lo de entre parentesis o corchetes, lo de antes de «:» y lo de despues de «feat.» («(with Peso Pluma)», «(Con Calibre 50)», «Natanael Cano: Bzrp
+        // Music Sessions»), por palabras enteras: el titulo entero no, porque «El Fantasma» de Árbol es una cancion y no el de la lista.
+        private static readonly string[] RocolaOsInfSeparaArtistas = { ", ", " & ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " con ", " with ", " x ", " vs. ", " vs ", " / ", ";" };
+        private static bool RocolaOsInfNombresModernos(string artista, string titulo)
+        {
+            if (!string.IsNullOrEmpty(artista))
+                foreach (string parte in artista.ToLowerInvariant().Split(RocolaOsInfSeparaArtistas, StringSplitOptions.RemoveEmptyEntries))
+                    if (RocolaOsInfModernoClave(RocolaOsPgNombres.ClaveArtista(parte.Trim()))) return true;
+            if (string.IsNullOrEmpty(titulo)) return false;
+            List<string> trozos = new List<string>(3);
+            int abre = -1;
+            for (int i = 0; i < titulo.Length; i++)
+            {
+                char ch = titulo[i];
+                if (ch == '(' || ch == '[') abre = i;
+                else if ((ch == ')' || ch == ']') && abre >= 0) { trozos.Add(titulo.Substring(abre + 1, i - abre - 1)); abre = -1; }
+            }
+            if (abre >= 0) trozos.Add(titulo.Substring(abre + 1));   // (un parentesis sin cerrar: hasta el final)
+            int dp = titulo.IndexOf(':'); if (dp > 0) trozos.Add(titulo.Substring(0, dp));
+            string tl = titulo.ToLowerInvariant();
+            foreach (string f in new[] { " feat. ", " feat ", " ft. ", " featuring " }) { int k = tl.IndexOf(f, StringComparison.Ordinal); if (k > 0) trozos.Add(titulo.Substring(k + f.Length)); }
+            foreach (string t in trozos)
+            {
+                string n = " " + MotorBusqueda.Normaliza(t) + " ";
+                if (n.Length <= 2) continue;
+                lock (rocolaOsInfModernos) { RocolaOsInfLlenaModernos(); foreach (string m in rocolaOsInfModernos) if (n.IndexOf(" " + m + " ", StringComparison.Ordinal) >= 0) return true; }
+            }
+            return false;
         }
 
         // ================================================================== la lista de gustos
@@ -659,12 +705,12 @@ namespace Rocola
                 {
                     if (a.DeSpotify != null) { int j = 0; foreach (InfPieza p in a.DeSpotify) { if (j++ >= RocolaOsInfPorArtista) break; if (tits.Add(p.TitKey)) cands.Add(p); } }
                     // sus mas conocidas, de la tabla (ya con su intensidad): se buscan en Spotify solo si se eligen
-                    if (a.Conocidas != null) { int j = 0; foreach (InfPieza p in a.Conocidas) { if (j++ >= RocolaOsInfPorArtista) break; if ((noEstan == null || !noEstan.Contains(p.Clave)) && tits.Add(p.TitKey)) cands.Add(p); } }
+                    if (a.Conocidas != null) { int j = 0; foreach (InfPieza p in a.Conocidas) { if (j++ >= RocolaOsInfPorArtista) break; if ((noEstan == null || !noEstan.Contains(p.Clave)) && RocolaOsInfSeBusca(ped, p.Clave) && tits.Add(p.TitKey)) cands.Add(p); } }
                     else if (a.DeSpotify == null && !a.SpotifyPedido && a.Locales.Count < 3) r.Pedir.Add(a);
                     // las de su lista de gustos que no estan ni en tu musica ni en su «lo mejor»: se buscan solo si se eligen
                     if (a.Gustos > 0)
                         foreach (InfGusto g in ix.Gustos)
-                            if (g.ArtKey == a.Key && !tits.Contains(g.TitKey) && (noEstan == null || !noEstan.Contains(g.ArtKey + "\n" + g.TitKey)))
+                            if (g.ArtKey == a.Key && !tits.Contains(g.TitKey) && (noEstan == null || !noEstan.Contains(g.ArtKey + "\n" + g.TitKey)) && RocolaOsInfSeBusca(ped, g.ArtKey + "\n" + g.TitKey))
                             { tits.Add(g.TitKey); cands.Add(new InfPieza { Titulo = g.Titulo, Artista = g.Artista, ArtKey = g.ArtKey, TitKey = g.TitKey, Genero = a.Genero, Anio = a.Anio, Pais = a.Pais, DurMs = g.Seg * 1000, Gusto = true, PorResolver = true }); }
                 }
             }
@@ -733,6 +779,18 @@ namespace Rocola
             return r;
         }
         private static bool RocolaOsInfFueraGenero(string g) { return g != null && Array.IndexOf(RocolaOsInfGenerosFuera, g) >= 0; }
+        // (la 59, bug infinito-3) una «por buscar» solo entra si se puede preguntar a Spotify ahora, o si ya se busco antes (no gasta peticion)
+        private static bool RocolaOsInfSeBusca(InfPedido ped, string clave) { return ped.BuscarOk || (ped.Sabidas != null && ped.Sabidas.ContainsKey(clave)); }
+        // (la 59, bug infinito-3) LO QUE CONTESTO LA BUSQUEDA de una «por buscar» (1 encontrada, 0 Spotify contesto y no la tiene, -1 no se pudo preguntar:
+        // sin cupo en la hora, frenado, sin red, sin respuesta en 8 s o con error). Solo con 0 se tacha para la sesion; con -1 ya no se busca nada en este
+        // pedido (gana lo de tu musica y lo ya sabido) y la siguiente vez se vuelve a intentar. Antes las tres se tachaban para toda la noche y, si las 8
+        // mejores eran por buscar, el infinito se quedaba sin que poner. true = la elegida ya tiene su cancion de Spotify.
+        private static bool RocolaOsInfTrasBuscar(InfPieza p, int estado, HashSet<string> noEstan, InfPedido ped)
+        {
+            if (estado > 0) return true;
+            if (estado == 0) noEstan.Add(p.Clave); else ped.BuscarOk = false;
+            return false;
+        }
         // ¿puede sonar? (lo que NUNCA)
         // perdon: 0 nada; 1 se perdona lo de las 3 horas (menos las 2 ultimas y lo que espera en la fila); 2 tambien lo de los ultimos 3 artistas
         private static bool RocolaOsInfVale(InfPieza p, InfArtista a, InfPedido ped, bool regionalVale, List<InfSemilla> sem, int perdon = 0)
@@ -781,7 +839,7 @@ namespace Rocola
                     foreach (InfPieza p in a.Locales) if (p.TitKey == tk) { hallada = p; break; }
                     if (hallada == null && ped.SpotifyOk && a.DeSpotify != null) foreach (InfPieza p in a.DeSpotify) if (p.TitKey == tk) { hallada = p; break; }
                 }
-                if (hallada == null && ped.SpotifyOk && (noEstan == null || !noEstan.Contains(ak + "\n" + tk)))
+                if (hallada == null && ped.SpotifyOk && (noEstan == null || !noEstan.Contains(ak + "\n" + tk)) && RocolaOsInfSeBusca(ped, ak + "\n" + tk))
                     hallada = new InfPieza { Titulo = tit, Artista = art, ArtKey = ak, TitKey = tk, Genero = a != null ? a.Genero : null, Anio = a != null ? a.Anio : 0, Pais = a != null ? a.Pais : null, PorResolver = true };
                 if (hallada == null) continue;
                 hallada.Navidena = true;
