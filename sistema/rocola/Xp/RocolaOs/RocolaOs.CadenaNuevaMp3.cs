@@ -473,6 +473,7 @@ namespace Rocola
             private readonly RocolaOsAnalisisMp3 analisis;
             internal readonly RocolaOsTapa Tapa;
             internal readonly bool Reconstruido;   // (la 59, punto 5) se abrio reconstruido a una sola frecuencia (traia cuadros de otra)
+            private readonly long fallaEn = -1; private long leidasPrueba;   // (la 59, las pruebas del punto 26: ROCOLA_CN_FALLA_LEER)
             internal RocolaOsFuenteFlotante(string path, bool conRelleno, bool desdeMemoria, RocolaOsMedidaCruda cruda = null, RocolaOsFicha ficha = null)
             {
                 IMp3FrameDecompressor hecho = null; bool rel = false;
@@ -530,6 +531,8 @@ namespace Rocola
                 }
                 ConRelleno = rel;
                 formato = FormatoAudio.DeArchivo(canal.WaveFormat, path);
+                string fl = RocolaOsCadenasNuevas.FallaLeer;   // (la 59, las pruebas del punto 26)
+                if (!string.IsNullOrEmpty(fl) && Path.GetFileName(path).Contains(fl, StringComparison.Ordinal)) fallaEn = 2L * canal.WaveFormat.SampleRate * canal.WaveFormat.Channels;
                 if (cruda != null) analisis = cruda.Ana = new RocolaOsAnalisisMp3(canal.WaveFormat.SampleRate, canal.WaveFormat.Channels);
                 if (ficha != null && ficha.TapaAlgo) Tapa = new RocolaOsTapa(ficha.Tramos, ficha.Cortada ? ficha.Fin : -1, canal.WaveFormat.SampleRate, canal.WaveFormat.Channels);
             }
@@ -538,6 +541,7 @@ namespace Rocola
             public int Read(float[] buffer, int offset, int count)
             {
                 int n = canal.Read(buffer, offset, count);
+                if (fallaEn >= 0 && (leidasPrueba += Math.Max(0, n)) > fallaEn) throw new IOException("ROCOLA_CN_FALLA_LEER (prueba): el disco no contesta");
                 if (n > 0)
                 {
                     if (analisis != null) analisis.Procesa(buffer, offset, n);

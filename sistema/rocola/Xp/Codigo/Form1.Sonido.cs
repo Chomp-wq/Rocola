@@ -1118,7 +1118,7 @@ namespace Rocola
                 {
                     // Algo de fondo esta mal (NAudio o formato). Dejamos de saltar para no ciclar.
                     DisposePlaybackNow();
-                    nowPlaying = null;
+                    nowPlaying = null; RocolaOsTresFallas();   // ROCOLA OS g1780: (XP) nowPlaying = null; — (la 59, punto 26) tras 3 fallas seguidas se guarda el estado vivo (ya sin la que fallo: tras un reinicio no vuelve a sonar gratis) y, si queda algo pagado en la cola, a los 45 s sigue con la siguiente en vez de quedarse callada (RocolaOs/RocolaOs.TresFallas.cs)
                     RefrescaCola();   // idem: sin cancion no hay marca de "SONANDO"
                     EstadoPasajero("No se pudo reproducir. Detalle en rocola_error.txt (junto al programa)", 60000);
                     UpdateNowPlayingUI();
