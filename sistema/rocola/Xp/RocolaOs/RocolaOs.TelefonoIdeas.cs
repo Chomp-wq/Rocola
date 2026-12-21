@@ -149,7 +149,7 @@ namespace Rocola
                 if (finge.Contains("spotify")) r.Add(new[] { "spotify", "Spotify no disponible", "Spotify no contesta (aviso de prueba). Sus tarjetas están apagadas; tu música sigue.", "Qué hacer: espera unos minutos; si sigue, reabre la rocola." });
                 else if (RocolaOs.Encendida("spotify") && RocolaOsSpotify.Encendido && RocolaOsSpotifyCatalogoApi.HayLlave && !RocolaOsSpDisp.Disponible)
                 {
-                    string m; string por = RocolaOsSpotify.PuedePedir(out m) ? (RocolaOsSpotifyCatalogoApi.SinRed ? "Sin internet." : RocolaOsSpotifyCatalogoApi.Frena ? "Spotify frenó las peticiones un rato." : "Spotify rechazó la llave de la app.") : (m ?? "Soloist no contesta.");
+                    string m; string por = RocolaOsSpotify.PuedePedir(out m) ? (RocolaOsSpotifyCatalogoApi.SinRed ? "Sin internet." : RocolaOsSpotifyCatalogoApi.Frena ? "Spotify frenó las peticiones un rato." : "Spotify rechazó la llave de la app.") : RocolaOsRedVigila.SinInternet ? "Sin internet." : (m ?? "Soloist no contesta.");
                     r.Add(new[] { "spotify", "Spotify no disponible", por + " Sus tarjetas están apagadas; tu música sigue.", "Qué hacer: espera unos minutos; si sigue, revisa el internet o reabre la rocola." });
                 }
             }

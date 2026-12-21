@@ -197,6 +197,7 @@ namespace Rocola
             Volatile.Write(ref sinRedHasta, Environment.TickCount64 + paso);
             frenoEstado = estado;
             api = estado;
+            if (estado == "sin_red") RocolaOsRedVigila.Sospecha("la API de Spotify no contesta");
             ApuntaCallado(texto ?? "sin red: Spotify no contesta; no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");   // (el mismo renglon, a lo mas uno cada 10 min)
         }
         // (la 53, E3) UNA respuesta lenta (nuestro tope de 6 s para lo que alguien espera; el A4 con pausas de memoria de 0,5-1,5 s) no es «sin red»: a la
@@ -210,6 +211,7 @@ namespace Rocola
         }
         private static void SinRedOk()
         {
+            RocolaOsRedVigila.Bien("la API de Spotify contesto");
             Volatile.Write(ref lentosSeguidos, 0);
             Volatile.Write(ref cincoSeguidos, 0);
             if (Volatile.Read(ref sinRedHasta) == 0) return;

@@ -140,15 +140,23 @@ namespace Rocola
             }
         }
 
+        // (spotify-3) una prueba suelta para el vigia de internet: true si conecto, false si no, null si ROCOLA_RED_PRUEBA=0 (no se prueba)
+        internal static bool? ProbarUna()
+        {
+            string p = null;
+            try { p = Environment.GetEnvironmentVariable("ROCOLA_RED_PRUEBA"); } catch { }
+            if (p != null && p.Trim() == "0") return null;
+            return Prueba(p, false);
+        }
         // abrir y cerrar una conexion TCP (sin mandar nada); true si alguna se abrio
-        private static bool Prueba(string destino)
+        private static bool Prueba(string destino, bool deLaVentana = true)
         {
             List<string> objetivos = new List<string>();
             if (!string.IsNullOrWhiteSpace(destino)) objetivos.Add(destino.Trim());
             else { objetivos.Add("1.1.1.1:443"); objetivos.Add("8.8.8.8:53"); }
             foreach (string o in objetivos)
             {
-                lock (cerrojo) { if (parar) return false; }
+                if (deLaVentana) lock (cerrojo) { if (parar) return false; }
                 if (Conecta(o)) return true;
             }
             return false;

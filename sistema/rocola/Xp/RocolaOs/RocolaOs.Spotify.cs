@@ -159,6 +159,7 @@ namespace Rocola
             motivo = null;
             RocolaOsSpotifyEstado e = Estado;
             if (!Encendido) motivo = "el modo Spotify apagado";
+            else if (RocolaOsRedVigila.SinInternet) motivo = "sin internet";   // (spotify-3)
             else if (!e.Ws) motivo = "Soloist sin WebSocket";
             else if (!e.Sesion) motivo = "Soloist sin sesion";
             else if (authRespondidoGen != wsGen && Environment.TickCount64 - e.WsCambioMs > 10000) motivo = "Soloist conectado pero sin contestar (sordo)";
@@ -400,6 +401,7 @@ namespace Rocola
             Apunta("modo Spotify encendido: bocina «" + NombreBocina + "», datos de Soloist en " + CarpetaSoloist + ", anillo en " + Anillo.RutaAbierta);
             hiloControl = RocolaOs.Hilo("spotify", ThreadPriority.BelowNormal, Bucle);
             hiloVigilante = RocolaOs.Hilo("spotify-vigilante", Vigila);
+            RocolaOsRedVigila.Arranca();   // (spotify-3: duerme hasta que haya una sospecha)
         }
         internal static string NombreBocina
         {
@@ -413,6 +415,7 @@ namespace Rocola
             long t0 = Stopwatch.GetTimestamp();
             parar = true;
             despierta.Set();
+            RocolaOsRedVigila.Para();
             try { hiloControl?.Join(1200); } catch { }
             double ms1 = RocolaOs.Ms(t0);
             ParaVigilante(2500);
@@ -518,6 +521,19 @@ namespace Rocola
             long d = RocolaOsSpotifyDiario.ReiniciosHoy();
             return (int)Math.Max(reiniciosHoy, Math.Min(int.MaxValue, d));
         }
+        // (spotify-3) LO QUE HACE SOSPECHAR DEL INTERNET: Soloist sin sesion o cargando mas de 3 s (cada 15 s mientras siga; el vigia lo comprueba)
+        private static long bufferDesdeMs, sinSesionRedMs, sospechaRedMs, sinEnlaceHastaMs;
+        internal const int SospechaTrasMs = 3000, VolvioSinSesionMs = 20000;
+        private static void MiraRed(RocolaOsSpotifyEstado st, long ahora)
+        {
+            if (!st.Ws) { bufferDesdeMs = sinSesionRedMs = sospechaRedMs = 0; return; }
+            if (st.Sesion) sinSesionRedMs = 0; else if (sinSesionRedMs == 0) sinSesionRedMs = Math.Max(1, ahora);
+            if (st.Status != "buffering") bufferDesdeMs = 0; else if (bufferDesdeMs == 0) bufferDesdeMs = Math.Max(1, ahora);
+            string por = sinSesionRedMs != 0 && ahora - sinSesionRedMs > SospechaTrasMs ? "Soloist sin sesion"
+                       : bufferDesdeMs != 0 && ahora - bufferDesdeMs > SospechaTrasMs ? "Soloist lleva mas de 3 s cargando" : null;
+            if (por == null) sospechaRedMs = 0;
+            else if (sospechaRedMs == 0 || ahora - sospechaRedMs > 15000) { sospechaRedMs = ahora; RocolaOsRedVigila.Sospecha(por); }
+        }
         private static void Sordo(long ahora)
         {
             if (!sordoConfigurado)
@@ -544,14 +560,24 @@ namespace Rocola
             bool congelado = st.Ws && st.Sesion && Volatile.Read(ref vidaGen) == wsGen && vidaSinRespuesta;   // (2-12-2026, N7)
             // (la sesion al juntar) el reinicio solo si tampoco contesto a la SEGUNDA pregunta (otros VidaEsperaMs); pedir ya esta bloqueado desde la primera
             bool congeladoFirme = congelado && ahora - vidaSinRespuestaDesdeMs > VidaEsperaMs;
+            MiraRed(st, ahora);
+            // (spotify-bug-1) sin internet no se cuenta el tiempo ni se pide nada: un reinicio no sirve y gastaba los 6 del dia
+            if (RocolaOsRedVigila.SinInternet) { sinSesionDesdeMs = 0; return; }
+            long volvio = RocolaOsRedVigila.VolvioMs;
+            if (volvio != 0 && st.Ws && st.Sesion) { RocolaOsRedVigila.VolvioAtendido(); volvio = 0; }
             if (!st.Ws || (st.Sesion && !noToca && !congelado)) { sinSesionDesdeMs = 0; return; }
             if (!st.Sesion && sinSesionDesdeMs == 0) sinSesionDesdeMs = Math.Max(1, ahora);
             bool sinAuth = authRespondidoGen != wsGen && ahora - st.WsCambioMs > SordoSinAuthMs;
-            bool sinSesion = !st.Sesion && ahora - sinSesionDesdeMs > (soloistTuvoSesion ? SordoSinSesionMs : Math.Min(SordoPrimeraSesionMs, SordoSinSesionMs));
+            // (spotify-3) al volver el internet, la primera sesion solo se espera 20 s
+            int esperaSesion = volvio != 0 ? Math.Min(VolvioSinSesionMs, SordoSinSesionMs) : soloistTuvoSesion ? SordoSinSesionMs : Math.Min(SordoPrimeraSesionMs, SordoSinSesionMs);
+            bool sinSesion = !st.Sesion && ahora - sinSesionDesdeMs > esperaSesion;
             // sin respuesta, se le vuelve a preguntar cada 10 s (puede que la primera se perdiera)
             if (authRespondidoGen != wsGen && ahora - st.WsCambioMs > 5000 && ahora - ultimoAuthPedidoMs >= 10000) { ultimoAuthPedidoMs = ahora; Manda(Orden("get_auth_state")); }
             if (!sinAuth && !sinSesion && !noToca && !congeladoFirme) return;
             if (FaseVigilante != "corriendo") return;   // sin llave, sin programa, caducado, bajando o reiniciandose ya: no hay nada que pedir
+            // (spotify-bug-1) sin enlace o sin ruta (con o sin el vigia): igual, ni se cuenta ni se pide; se vuelve a mirar en 5 s
+            if (ahora < sinEnlaceHastaMs) return;
+            if (RocolaOsRed.Enlace() != null) { sinSesionDesdeMs = 0; sinEnlaceHastaMs = ahora + 5000; return; }
             foreach (RocolaOsSpotifyPeticion v in vivas)
                 if (Volatile.Read(ref v.Fase) == RocolaOsSpotifyPeticion.Suena && Volatile.Read(ref v.Motivo) == 0) return;   // (nunca con una pedida sonando)
             if (reiniciaPedido && ahora - ultimoReiniciaMs < SordoEntreMs) return;
@@ -573,6 +599,7 @@ namespace Rocola
                 File.Move(ruta + ".n", ruta, true);
             }
             catch (Exception ex) { UltimoError = "no se pudo pedir el reinicio de Soloist: " + ex.GetType().Name; Apunta(UltimoError); ultimoReiniciaMs = ahora; reiniciaPedido = true; return; }
+            RocolaOsRedVigila.VolvioAtendido();
             reiniciaPedido = true; ultimoReiniciaMs = ahora; reiniciosHoy++; RocolaOsSpotifyDiario.Reinicio();   // (2-12-2026, el diario)
             RocolaOsSpotifyDiario.Guarda();   // (la 59, punto 11) al momento (son pocos): si la rocola se reabre enseguida, el reinicio ya cuenta
             sinSesionDesdeMs = 0; Volatile.Write(ref NoEmpezoSeguidas, 0); soloistTuvoSesion = false;   // (E2: el Soloist que vuelve a arrancar tampoco ha tenido sesion todavia)

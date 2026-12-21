@@ -390,6 +390,7 @@ namespace Rocola
                 p.DevueltaPorMitad = devolver && motivo != RocolaOsSpotifyPeticion.NoEmpezo && motivo != RocolaOsSpotifyPeticion.Rechazada && enCancion >= PocoSonidoSeg;
                 p.EnCancionMs = (int)Math.Min(int.MaxValue, enCancion * 1000);
                 if (motivo == RocolaOsSpotifyPeticion.NoEmpezo) RocolaOsSpotify.NotaNoEmpezo();   // (30-11-2026, revision) Soloist con sesion que no toca
+                if (motivo == RocolaOsSpotifyPeticion.NoEmpezo || motivo == RocolaOsSpotifyPeticion.SinSonido) RocolaOsRedVigila.Sospecha("una de Spotify no sono");   // (spotify-3)
                 p.FinMotivo = natural ? RocolaOsSpotifyPeticion.Termino : motivo;
                 if (!natural) Form1.RocolaOsInfFalloSpotify(p.Uri);   // (la 59, bug infinito-6) acabo sola sin llegar a su final: si era del infinito, no la salto el dueno
                 p.Devolver = devolver;

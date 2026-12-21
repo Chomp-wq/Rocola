@@ -30,7 +30,7 @@ set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
 # (29-11-2026) nivela y speq retiradas de las partes por defecto: spotify_nivela (rampa en vivo 30 s) fue sustituido por D4 (ganancia fija en la cadena nueva, probado en cadena-nueva/prueba.sh), y RocolaOs.SpotifyEq.cs (spotify_eq/spotify_brillo) se borro con la cadena vieja el 28-11-2026 (ver CADENA_NUEVA.md).
-partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada seekrechaza finvaciado volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario}"
+partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada seekrechaza finvaciado volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario sinred}"
 PULSO=${PULSO:-/root/rocola-trabajo/fase11/spotify-xp/pulso/libpulse.so.0}
 VIGILANTE=${VIGILANTE:-$XP/../../board/rocola/rootfs_overlay/usr/bin/rocola-soloist}
 W=${W:-/root/rocola-trabajo/fase11/spotify-xp/prueba}
@@ -1089,6 +1089,40 @@ if [[ " $partes " == *" sordo "* ]]; then
   si "sordo-e: con el vigilante reiniciando Soloist (esperando) no se pide otro" bash -c "[ ! -e '$W/sordo-e/reinicias.txt' ]"
   T0=$(date +%s.%N); sordo sordo-f corriendo 600000,3000,600000 14
   si "sordo-f: un Soloist que si oye (sesion y respuestas) nunca se reinicia" bash -c "[ ! -e '$W/sordo-f/reinicias.txt' ] && ! grep -q 'SORDO' '$W/datos-sordo-f/rocola_spotify.txt'"
+fi
+
+# sinred (spotify-3 y spotify-bug-1): el vigia de internet. a) sin ruta por defecto (ROCOLA_RED_RUTAS), Soloist sin sesion y umbral de 4 s: NINGUN reinicio
+# hasta que vuelve la ruta (a los 14 s) y entonces uno. b) con enlace pero sin internet (la conexion de prueba a un puerto cerrado): se apunta SIN INTERNET,
+# no se reinicia y pedir una de Spotify no cobra. c) un atasco con internet bueno (la prueba a un puerto que escucha) NO lo dispara. d) con la clave en 0, como la 58.
+if [[ " $partes " == *" sinred "* ]]; then
+  echo "== sinred (sin internet: sin reinicios ni cobros; al volver, uno)"
+  buena=$W/rutas-buena; mala=$W/rutas-mala
+  printf 'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\neth0\t00000000\t010200C0\t0003\t0\t0\t0\t00000000\n' > "$buena"; printf 'Iface\n' > "$mala"
+  mkdir -p "$W/red-sys/eth0"; echo 1 > "$W/red-sys/eth0/carrier"
+  rm -f "$W/rutas-a"; cp "$mala" "$W/rutas-a"
+  ( sleep 14; cp "$buena" "$W/rutas-a" ) & cr=$!
+  sordo sinred-a corriendo 4000,600000,600000 26 SOLOIST_FALSO_SESION=0 ROCOLA_RED_SYS="$W/red-sys" ROCOLA_RED_RUTAS="$W/rutas-a" ROCOLA_RED_PRUEBA=0
+  wait $cr
+  o="$W/sinred-a"; b="$W/datos-sinred-a/rocola_spotify.txt"; grep -E 'INTERNET|SORDO' "$b" | sed 's/^/   /'
+  si "sinred-a: sale con 0" test "$(cat $o/salio)" = 0
+  si "sinred-a: sin ruta se apunta SIN INTERNET y al volver VOLVIO" bash -c "grep -q 'SIN INTERNET' '$b' && grep -q 'VOLVIO EL INTERNET' '$b'"
+  si "sinred-a: un solo reinicio, y despues de volver el internet" bash -c "[ \$(grep -c 'rocola-xp: ' '$o/reinicias.txt') = 1 ] && [ \$(grep -n 'SOLOIST VIVO PERO SORDO' '$b' | head -1 | cut -d: -f1) -gt \$(grep -n 'VOLVIO EL INTERNET' '$b' | head -1 | cut -d: -f1) ]"
+  # el puerto cerrado y el que escucha
+  python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",19347)); s.listen(64); time.sleep(120)' & oye=$!
+  sordo sinred-b corriendo 12000,600000,600000 24 SOLOIST_FALSO_SESION=0 ROCOLA_RED_SYS="$W/red-sys" ROCOLA_RED_RUTAS="$buena" ROCOLA_RED_PRUEBA=127.0.0.1:19349
+  o="$W/sinred-b"; b="$W/datos-sinred-b/rocola_spotify.txt"; grep -E 'INTERNET|SORDO' "$b" | sed 's/^/   /'
+  si "sinred-b: con enlace y la prueba fallando: SIN INTERNET y ningun reinicio (umbral de 12 s)" bash -c "grep -q 'SIN INTERNET' '$b' && [ ! -e '$o/reinicias.txt' ]"
+  d=$(datos sinred-p); T0=$(date +%s.%N)
+  abre sinred-p "$d" "7:67" "9:pide spotify:track:f440d030aa|$P|30000;24:pide spotify:track:f550d006bb|$P|6000;26:copia" 28 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_GUION="12:atasca" ROCOLA_RED_SYS="$W/red-sys" ROCOLA_RED_RUTAS="$buena" ROCOLA_RED_PRUEBA=127.0.0.1:19349
+  b="$d/rocola_spotify.txt"; grep -E 'INTERNET|pide|COBR|sin internet' "$b" | sed 's/^/   /'
+  si "sinred-p: cargando mas de 3 s sin internet: SIN INTERNET, y pedir otra de Spotify dice «sin internet» sin cobrar (solo la primera se cobro)" bash -c "grep -q 'SIN INTERNET' '$b' && grep 'f550d006bb' '$b' | grep -q 'sin internet' && [ \$(grep -c 'COBRADA' '$b') = 1 ]"
+  d=$(datos sinred-c); T0=$(date +%s.%N)
+  abre sinred-c "$d" "7:67" "9:pide spotify:track:f440d030aa|$P|30000;22:copia" 24 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_GUION="12:atasca;17:sigue" ROCOLA_RED_SYS="$W/red-sys" ROCOLA_RED_RUTAS="$buena" ROCOLA_RED_PRUEBA=127.0.0.1:19347
+  si "sinred-c: un atasco de 5 s con internet bueno NO se toma por «sin internet»" bash -c "! grep -q 'SIN INTERNET' '$d/rocola_spotify.txt'"
+  d=$(datos sinred-d); printf 'spotify_vigila_red=0\r\n' >> "$d/rocola_os.txt"; T0=$(date +%s.%N)
+  abre sinred-d "$d" "7:67" "9:pide spotify:track:f440d030aa|$P|30000" 24 TERM ROCOLA_OS=spotify,spotify-prueba SOLOIST_FALSO_GUION="12:atasca" ROCOLA_RED_SYS="$W/red-sys" ROCOLA_RED_RUTAS="$buena" ROCOLA_RED_PRUEBA=127.0.0.1:19349
+  si "sinred-d: con spotify_vigila_red=0 no hay vigia (como la 58)" bash -c "! grep -q 'SIN INTERNET' '$d/rocola_spotify.txt'"
+  kill $oye 2>/dev/null; wait $oye 2>/dev/null
 fi
 
 # sordoprimera (la 53, E2; NO va en las de fabrica: dura unos 4 minutos): la PRIMERA espera de una sesion, con el Soloist recien arrancado que nunca tuvo
