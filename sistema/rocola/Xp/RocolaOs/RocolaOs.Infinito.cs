@@ -291,6 +291,19 @@ namespace Rocola
             while (j < t.Length && t[j] == ' ') j++;
             return j < t.Length ? t.Substring(j) : t;
         }
+        // (infinito-b9) PARA LO QUE SE VE: el numero se quita solo si es de pista (empieza con cero o trae punto, guion o parentesis despues), y tambien
+        // el guion que queda. «17 Años», «99 Luftballons» y «1979» se quedan enteros. (La clave para comparar sigue con RocolaOsInfSinNumero.)
+        internal static string RocolaOsInfTituloVisible(string t)
+        {
+            if (string.IsNullOrEmpty(t)) return "";
+            int i = 0; while (i < t.Length && i < 3 && char.IsDigit(t[i])) i++;
+            if (i == 0 || i >= t.Length) return t;
+            int j = i; while (j < t.Length && t[j] == ' ') j++;
+            bool marca = j < t.Length && (t[j] == '.' || t[j] == '-' || t[j] == '_' || t[j] == ')');
+            if (marca) { j++; while (j < t.Length && (t[j] == ' ' || t[j] == '-')) j++; }
+            else if (j == i || t[0] != '0') return t;
+            return j < t.Length ? t.Substring(j) : t;
+        }
         private static bool RocolaOsInfTiene(string texto, string[] palabras)
         {
             if (string.IsNullOrEmpty(texto)) return false;
@@ -670,7 +683,7 @@ namespace Rocola
                 InfCopia c = kv.Value;
                 if (c.Peso >= RocolaOsInfSoloAcompa) continue;
                 Track t = c.T; Album d = c.D; string tk = kv.Key;
-                InfPieza p = new InfPieza { Titulo = RocolaOsInfSinNumero(t.Title ?? ""), Artista = t.Artist ?? a.Nombre, ArtKey = a.Key, TitKey = tk, Disco = d.Name ?? "", GeneroCrudo = t.Genre ?? "", Ruta = t.Path, T = t, D = d, Hit = c.Hit, Veces = c.Veces };
+                InfPieza p = new InfPieza { Titulo = RocolaOsInfTituloVisible(t.Title), Artista = t.Artist ?? a.Nombre, ArtKey = a.Key, TitKey = tk, Disco = d.Name ?? "", GeneroCrudo = t.Genre ?? "", Ruta = t.Path, T = t, D = d, Hit = c.Hit, Veces = c.Veces };
                 string crudo, xp = RocolaOsInfGeneroXp(ix, t.Path, t.Genre, d.Folder, d.Name, d.Artist, out crudo);
                 if (crudo.Length > 0) p.GeneroCrudo = crudo;
                 p.Genero = !string.IsNullOrEmpty(t.Genre) && GenreLabel(t.Genre) != "Otros" || RocolaOsInfGeneroManda(xp) ? xp : a.Genero ?? xp;

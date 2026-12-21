@@ -60,6 +60,12 @@ namespace Rocola
             InfSi("artista: «Daryl Hall & John Oates» se queda entero", RocolaOsInfArtKey("Daryl Hall & John Oates") != RocolaOsInfArtKey("Daryl Hall"));
             InfSi("titulo: «Last Christmas (Single Version)» = «Last Christmas»", RocolaOsInfTitKey("Last Christmas (Single Version)") == RocolaOsInfTitKey("Last Christmas"));
             InfSi("titulo: «03 Noche de Tormenta» = «Noche de Tormenta»; «1979» se queda", RocolaOsInfTitKey("03 Noche de Tormenta") == RocolaOsInfTitKey("Noche de Tormenta") && RocolaOsInfSinNumero("1979") == "1979" && RocolaOsInfSinNumero("12. Eclipse") == "Eclipse");
+            {   // (infinito-b9) el titulo que se ve
+                string[][] casos = { new[] { "17 Años", "17 Años" }, new[] { "99 Luftballons", "99 Luftballons" }, new[] { "1979", "1979" }, new[] { "01 - Noche", "Noche" },
+                    new[] { "03 Noche", "Noche" }, new[] { "12. Eclipse", "Eclipse" }, new[] { "01 - Noche de Ronda", "Noche de Ronda" } };
+                string mal = ""; foreach (string[] c in casos) if (RocolaOsInfTituloVisible(c[0]) != c[1]) mal += c[0] + " -> " + RocolaOsInfTituloVisible(c[0]) + "; ";
+                InfSi("el titulo que se ve no pierde sus numeros y quita el de pista " + mal, mal.Length == 0);
+            }
             InfSi("lo de ahora por su nombre largo: «Banda MS de Sergio Lizárraga» y «La Adictiva Banda San José de Mesillas» si; «Xavier Rudd» y «Caifanes» no",
                 RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("Banda MS de Sergio Lizárraga") }, null) && RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("La Adictiva Banda San José de Mesillas") }, null)
                 && !RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("Xavier Rudd") }, null) && !RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("Caifanes") }, null));
