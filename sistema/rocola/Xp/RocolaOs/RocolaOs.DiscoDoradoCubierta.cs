@@ -17,34 +17,95 @@ namespace Rocola
 {
     public partial class Form1
     {
-        private const string RocolaOsDoradoArchivo = "lo-mejor-v1.png";
         private const int RocolaOsDoradoLado = 512;
         private static readonly object rocolaOsDoradoCerrojo = new object();
 
-        // la ruta de la portada dorada (se hornea la primera vez; null si no se pudo: el disco queda sin portada, como uno sin foto)
+        // (la 59, rend-pantalla-12) LA PORTADA SE GUARDA EN EL ESPACIO DE ROCOLA OS y se dibuja solo la primera vez (sin ese espacio, en /run
+        // como antes). La pantalla nunca la dibuja ni espera el cerrojo: si no esta, deja el disco sin portada y otro hilo la pone al acabar.
+        private static string rocolaOsDoradoHecha;   // ya revisada en esta sesion
+        private static int rocolaOsDoradoHaciendo;
+
         private string RocolaOsDoradoPortada()
+        {
+            string r = System.Threading.Volatile.Read(ref rocolaOsDoradoHecha);
+            if (r != null && File.Exists(r)) return r;
+            if (System.Threading.Interlocked.CompareExchange(ref rocolaOsDoradoHaciendo, 1, 0) == 0) RocolaOs.Hilo("dorado-hornea", RocolaOsDoradoPrepara);
+            return null;
+        }
+
+        // en otro hilo: revisa (o dibuja) la portada y se la pone a los discos dorados que ya salieron sin ella
+        private void RocolaOsDoradoPrepara()
+        {
+            try
+            {
+                string propia = null;
+                try
+                {
+                    string d = DatosGrandes.Ruta("disco-dorado"); long libre;
+                    if (RocolaOsBitacoraDias.EnEspacioPropio(d, out libre) && libre > (256L << 20)) propia = d;
+                }
+                catch { }
+                string familia = FamiliaUi();
+                string ruta = propia != null ? RocolaOsDoradoHaz(propia, familia) : null;
+                if (ruta == null) ruta = RocolaOsDoradoHaz(RocolaOs.Run("rocola-xp/disco-dorado"), familia);
+                if (ruta == null) return;
+                System.Threading.Volatile.Write(ref rocolaOsDoradoHecha, ruta);
+                RocolaOs.Encarga("dorado-portada", delegate { RocolaOsDoradoPon(ruta); });
+            }
+            finally { System.Threading.Volatile.Write(ref rocolaOsDoradoHaciendo, 0); }
+        }
+
+        private void RocolaOsDoradoPon(string ruta)
+        {
+            System.Collections.Generic.List<Album> faltan = new System.Collections.Generic.List<Album>();
+            lock (RocolaOsDoradoAlbumes) foreach (Album a in RocolaOsDoradoAlbumes.Keys) if (a.CoverPath != ruta) faltan.Add(a);
+            if (faltan.Count == 0) return;
+            foreach (Album a in faltan) { a.CoverPath = ruta; if (RocolaOsSpotifyCatalogoSeVe(a)) RequestCover(a, false, true); }
+            if (searchOpen) RocolaOsSpotifyCatalogoDatosJunta();
+            if (albumView != null && albumView.Visible) albumView.Invalidate();
+        }
+
+        // la portada en 'dir' (se dibuja si no esta o esta cortada; el nombre lleva version, lado y letra, y los de antes se borran). null si no se pudo
+        internal static string RocolaOsDoradoHaz(string dir, string familia)
         {
             lock (rocolaOsDoradoCerrojo)
             {
-                string dir = RocolaOs.Run("rocola-xp/disco-dorado"), ruta = Path.Combine(dir, RocolaOsDoradoArchivo);
+                uint h = 2166136261u; foreach (char ch in familia ?? "") h = unchecked((h ^ ch) * 16777619u);
+                string nombre = "lo-mejor-v1-" + RocolaOsDoradoLado + "-" + h.ToString("x8", System.Globalization.CultureInfo.InvariantCulture) + ".png";
+                string ruta = Path.Combine(dir, nombre);
                 try
                 {
-                    if (File.Exists(ruta)) return ruta;
+                    if (RocolaOsDoradoEntera(ruta)) return ruta;
                     Directory.CreateDirectory(dir);
                     long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     string tmp = ruta + ".t";
-                    using (SKBitmap b = RocolaOsDoradoHornea(RocolaOsDoradoLado, FamiliaUi()))
+                    using (SKBitmap b = RocolaOsDoradoHornea(RocolaOsDoradoLado, familia))
                     using (SKImage im = SKImage.FromBitmap(b))
                     using (SKData d = im.Encode(SKEncodedImageFormat.Png, 100))
                     using (FileStream fs = new FileStream(tmp, FileMode.Create, FileAccess.Write))
-                        d.SaveTo(fs);
-                    File.Move(tmp, ruta);
+                    { d.SaveTo(fs); fs.Flush(true); }
+                    File.Move(tmp, ruta, true);
+                    foreach (string v in Directory.GetFiles(dir, "lo-mejor-*")) if (Path.GetFileName(v) != nombre) { try { File.Delete(v); } catch { } }
                     RocolaOs.Apunta("disco_dorado", "la portada dorada horneada una vez (" + RocolaOsDoradoLado + "x" + RocolaOsDoradoLado + ", " +
                         ((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ms)");
                     return ruta;
                 }
                 catch (Exception ex) { RocolaOs.Falla("disco_dorado", "hornear la portada dorada", ex); return null; }
             }
+        }
+        // que se abra entera y mida lo que debe (un apagon pudo dejarla cortada)
+        private static bool RocolaOsDoradoEntera(string ruta)
+        {
+            try
+            {
+                if (!File.Exists(ruta)) return false;
+                using (SKCodec c = SKCodec.Create(ruta))
+                {
+                    if (c == null || c.Info.Width != RocolaOsDoradoLado || c.Info.Height != RocolaOsDoradoLado) return false;
+                    using (SKBitmap b = new SKBitmap(c.Info)) return c.GetPixels(c.Info, b.GetPixels()) == SKCodecResult.Success;
+                }
+            }
+            catch { return false; }
         }
 
         // el dibujo (publico para las pruebas: el mismo con cualquier lado)
