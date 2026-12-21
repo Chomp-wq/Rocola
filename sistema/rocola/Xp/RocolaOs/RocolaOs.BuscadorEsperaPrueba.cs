@@ -38,10 +38,25 @@ namespace Rocola
             B2Puntos t = RocolaOsBuscador2.Puntua("inventad", new B2Cosa { Tipo = 2, Titulo = "Cancion Inventada 3", Artista = "Los Inventados", Puesto = 0 });
             B2Puntos o = RocolaOsBuscador2.Puntua("inventad", new B2Cosa { Tipo = 2, Titulo = "Tema Tema de Mentira", Artista = "Los Inventados", Puesto = 0 });
             Si("lo escrito en el titulo vale mas que solo en el artista (" + t.Relevancia.ToString("0.00") + " contra " + o.Relevancia.ToString("0.00") + ")", t.Relevancia > o.Relevancia);
+            La59DiscoDeArtista();
             Revision2Dic();
             Console.WriteLine();
             Console.WriteLine("RESULTADO: " + bien + " BIEN, " + mal + " MAL");
             return mal == 0 ? 0 : 1;
+        }
+
+        // (la 59, punto 8) un disco del catalogo sin id solo se toma si es de ESE artista (antes bastaba el nombre del disco)
+        private static void La59DiscoDeArtista()
+        {
+            Func<string, string[], RocolaOsSpotifyCatalogoDisco> d = (junto, sueltos) => new RocolaOsSpotifyCatalogoDisco { Nombre = "Grandes Éxitos", Artista = junto, ArtistasSueltos = sueltos };
+            Si("8: «Creedence Clearwater Revival» no es «Creed»", !RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Creedence Clearwater Revival", null), "Creed"));
+            Si("8: «Creed» si es «Creed»", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Creed", null), "Creed"));
+            Si("8: «Grandes Éxitos» de «Los Temerarios» no es de «Los Yonic's»", !RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Los Temerarios", new[] { "Los Temerarios" }), "Los Yonic's"));
+            Si("8: sin acentos ni articulos: «Los Bukis» es «Bukis» y «Rocío Dúrcal» es «Rocio Durcal»", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Los Bukis", null), "Bukis") && RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Rocío Dúrcal", null), "Rocio Durcal"));
+            Si("8: un disco de dos («Rocío Dúrcal, Juan Gabriel») es de «Rocío Dúrcal & Juan Gabriel» (el catalogo los junta)", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Rocío Dúrcal, Juan Gabriel", new[] { "Rocío Dúrcal", "Juan Gabriel" }), "Rocío Dúrcal & Juan Gabriel"));
+            Si("8: un nombre con coma («Earth, Wind & Fire») es el mismo aunque Spotify junte con «, »", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Earth, Wind & Fire", new[] { "Earth, Wind & Fire" }), "Earth, Wind & Fire") && RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Earth, Wind & Fire", null), "Earth, Wind & Fire"));
+            Si("8: «Selena y Los Dinos» en el catalogo y solo «Selena» en Spotify: es suyo", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Selena", new[] { "Selena" }), "Selena y Los Dinos"));
+            Si("8: sin artista en el catalogo no se puede saber: vale (como antes)", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Quien Sea", null), ""));
         }
 
         // (2-12-2026) LAS PIEZAS DE LA REVISION DE LA API, EL CATALOGO EN MEMORIA Y EL BUSCADOR (paquete C) que se pueden probar sin la rocola entera; lo demas (las respuestas

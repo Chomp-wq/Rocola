@@ -32,8 +32,8 @@
 //   (pared-generos) GET /control/caalento?ms=N   cada portada del Cover Art Archive tarda N ms mas
 //   (27-11-2026, revision) GET /control/caa404?n=N   las siguientes N portadas del Cover Art Archive dan 404 (aunque su MBID no acabe en 0)
 //   (pared-generos) GET /v1/albums/catID         un disco del catalogo (4 canciones inventadas); los «catno...», 404 (Spotify no lo tiene)
-//   (pared-generos) search con q=album:"NOMBRE" artist:"ARTISTA" (type=album): un disco con ese nombre (id «catb...»); si el nombre dice
-//                                            «Sin Spotify», ninguno
+//   (pared-generos) search con q=album:"NOMBRE" artist:"ARTISTA" (type=album): un disco con ese nombre (id «catb...») de ese artista; si el nombre dice
+//                                            «Sin Spotify», ninguno; si dice «De Otro Artista», uno de «Otro Artista Distinto» (la 59, punto 8: la rocola no lo toma)
 //   (27-11-2026) GET /control/nuevas   datos aparte para las mejoras de Spotify del 27-11 (repetidas, ediciones, «Canciones de» filtrado): ver InventaNuevas
 //   (2-12-2026, paquete C de la revision de Spotify) GET /control/prohibido?ruta=search   todo lo de /v1/search (o la ruta que se diga) da 403 hasta /control/permitido
 //   (2-12-2026) GET /control/token400?n=N      los siguientes N POST /api/token dan 400 (invalid_client: el servidor de llaves, un 400 pasajero)
@@ -457,7 +457,17 @@ internal static class ApiFalsa
                 string orig = q["q"]; int fin = orig.IndexOf('"', 7);
                 string nombre = fin > 7 ? orig.Substring(7, fin - 7) : "";
                 List<Disco> l = new List<Disco>();
-                if (nombre.Length > 0 && !nombre.ToLowerInvariant().Contains("sin spotify")) { uint h = 2166136261; foreach (char ch in nombre) { h ^= ch; h *= 16777619; } Disco d0 = DiscoDelCatalogo("catb" + h.ToString("x8", CultureInfo.InvariantCulture)); d0.Nombre = nombre; l.Add(d0); }
+                // (la 59, punto 8) el disco es del artista que se pidio (la rocola ya no acepta uno de otro artista); si el nombre dice «De Otro Artista», es de otro
+                int ia = orig.IndexOf("artist:\"", StringComparison.Ordinal), fa = ia >= 0 ? orig.IndexOf('"', ia + 8) : -1;
+                string artistaPedido = ia >= 0 && fa > ia + 8 ? orig.Substring(ia + 8, fa - ia - 8) : "";
+                if (nombre.Length > 0 && !nombre.ToLowerInvariant().Contains("sin spotify"))
+                {
+                    uint h = 2166136261; foreach (char ch in nombre) { h ^= ch; h *= 16777619; }
+                    Disco d0 = DiscoDelCatalogo("catb" + h.ToString("x8", CultureInfo.InvariantCulture)); d0.Nombre = nombre;
+                    string deQuien = nombre.ToLowerInvariant().Contains("de otro artista") ? "Otro Artista Distinto" : artistaPedido;
+                    if (deQuien.Length > 0) lock (cerrojo) { Artista ar = new Artista { Id = d0.Art.Id, Nombre = deQuien }; d0.Art = ar; foreach (Cancion cc in d0.Canciones) cc.Art = ar; }
+                    l.Add(d0);
+                }
                 return Escribe(w => { w.WriteStartObject(); w.WritePropertyName("albums"); Pagina(w, l, limite, desde, (ww, d) => DiscoSimple(ww, d)); w.WriteEndObject(); });
             }
             // «artist:"NOMBRE"»: solo las de ese artista (como el filtro de campo de Spotify)
