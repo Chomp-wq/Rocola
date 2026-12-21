@@ -6,6 +6,7 @@
 #   escenas: orden (la orden --prueba-telefono y el QR leido con OpenCV si esta)
 #            web (enlazar, pagina, estado, interruptor, volumen, modo noche, zip, llaves en disco)
 #            seguridad (sin llave, llave mala, provisional inventada, 10 fallos y el cierre de la puerta, la ruta no se apunta)
+#            inunda (la 59, telefono-1: otro aparato de la red abre 8 conexiones vacias cada 4 s y el telefono del dueno sigue entrando)
 #            ajustes (la 55, TA: el JSON de los ajustes de Ctrl+F3 en el telefono: recorre todas las secciones y cambia un mando de cada clase, ajustes.py)
 #            foto (la 53, Q6: la foto del estado solo se arma cada segundo si alguien la mira)
 #            caps (capturas de la seccion)
@@ -14,7 +15,7 @@ export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_A
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
 set -u
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-orden web seguridad sistema ajustes foto caps}"
+escenas="${*:-orden web seguridad inunda sistema ajustes foto caps}"
 W=${W:-/root/rocola-trabajo/obra49-TE/w/telefono}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAPTURAS=${CAPTURAS:-}
@@ -123,6 +124,48 @@ if [[ " $escenas " == *" seguridad "* ]]; then
     si "seg: la bitacora no guarda ninguna ruta con llave" bash -c "! grep -qE '/t/|/e/' '$d/rocola_os_bitacora.txt'"
   else echo "MAL   seg: no abrio el puerto"; mal=$((mal + 1)); fi
   wait $PID 2>/dev/null
+fi
+
+# ====================================================================================================================================
+# (la 59, telefono-1) UN APARATO QUE LLENA LAS CONEXIONES: otro aparato de la red (aqui 127.0.0.2; el telefono del dueno es 127.0.0.1) abre 8
+# conexiones, manda 1 byte en cada una y las vuelve a abrir cada 4 s. Antes el tope era 8 entre todos: el telefono del dueno se quedaba sin respuesta.
+if [[ " $escenas " == *" inunda "* ]]; then
+  echo "== inunda (otro aparato con 8 conexiones vacias; el telefono del dueno debe seguir entrando)"
+  d=$(datos inunda); arranca inunda "$d" 60
+  if espera_puerto && espera_prov inunda; then
+    B=http://127.0.0.1:$PUERTO; P=$(cat "$W/inunda/prov.txt")
+    K=$(H -X POST "$B/e/$P/enlaza?nombre=Duenno" | J 'd.get("llave","")')
+    r=$(python3 -I - "$PUERTO" "$K" <<'PY'
+import socket, sys, threading, time, http.client
+PORT = int(sys.argv[1]); K = sys.argv[2]
+def legit():
+    try:
+        c = http.client.HTTPConnection('127.0.0.1', PORT, timeout=6); c.request('GET', '/t/' + K + '/api/estado'); r = c.getresponse(); r.read(); return str(r.status)
+    except Exception as e: return type(e).__name__
+antes = legit(); stop = False
+def atacante():
+    while not stop:
+        ss = []
+        for i in range(8):
+            try:
+                s = socket.socket(); s.bind(('127.0.0.2', 0)); s.connect(('127.0.0.1', PORT)); s.send(b'G'); ss.append(s)
+            except Exception: pass
+        t0 = time.time()
+        while time.time() - t0 < 4 and not stop: time.sleep(0.05)
+        for s in ss: s.close()
+th = threading.Thread(target=atacante); th.start(); time.sleep(0.5)
+res = []
+for i in range(10): res.append(legit()); time.sleep(1)
+stop = True; th.join(); time.sleep(1)
+print(antes, sum(1 for x in res if x == '200'), len(res), legit(), ' '.join(res))
+PY
+)
+    echo "  (antes, bien durante de 10, despues: $r)"
+    set -- $r
+    si "inunda: con otro aparato llenando 8 conexiones, el telefono del dueno entra (10 de 10 con 200; antes ninguna)" test "${1:-}" = 200 -a "${2:-0}" = 10 -a "${4:-}" = 200
+    si "inunda: la bitacora lo dice (demasiadas conexiones a la vez de 127.0.0.2) sin la llave" bash -c "grep -q 'demasiadas conexiones a la vez de 127.0.0.2' '$d/rocola_os_bitacora.txt' && ! grep -qF '$K' '$d/rocola_os_bitacora.txt'"
+  else echo "MAL   inunda: no abrio el puerto"; mal=$((mal + 1)); fi
+  kill $PID 2>/dev/null; wait $PID 2>/dev/null
 fi
 
 # ====================================================================================================================================

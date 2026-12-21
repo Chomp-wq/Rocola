@@ -7,7 +7,7 @@
 //     (/e/<provisional>/) solo sirve con una provisional vigente. Ninguna ruta se apunta en ninguna bitacora (la llave va en ella).
 //   - TODO LO QUE TOCA EL PROGRAMA (el volumen, la noche, el interruptor, reabrir) se encarga al HILO DE LA PANTALLA (RocolaOs.Encarga) y se espera la respuesta; el estado que
 //     la pagina lee es una FOTO hecha en ese hilo cada segundo (cuerpo): el hilo del servidor nunca lee los campos de Form1.
-//   - A lo mas 8 conexiones a la vez, 5 s para mandar la peticion, cuerpos de hasta 4 KB, nada se guarda en cache.
+//   - A lo mas 16 conexiones a la vez y 6 de un mismo aparato (la 59, telefono-1), 5 s para mandar la peticion, cuerpos de hasta 4 KB, nada se guarda en cache.
 //   RUTAS:  GET /e/<provisional>/  la pagina de enlazar;  POST /e/<provisional>/enlaza?nombre=  enlaza (consume la provisional) y da la llave definitiva
 //           GET /t/<llave>/ la pagina;  manifest.webmanifest, icono-192.png, icono-512.png;  GET api/estado;  POST api/spotify?on=, api/volumen?pct=|paso=, api/mudo?on=,
 //           api/noche?on=&desde=&pct=, api/noche/probar, api/reabrir?confirmo=1, api/sistema/mirar|bajar|detener, api/sistema/reiniciar?confirmo=1 (7-12-2026), api/bitacora/preparar, api/diagnostico/pedir|cancelar;  GET descarga/bitacora.zip, descarga/diagnostico.txt
@@ -24,7 +24,12 @@ namespace Rocola
 {
     internal static partial class RocolaOsTelefonoServidor   // (partial: la 55, T1 y T2, en RocolaOs.Telefono55Seguro.cs)
     {
-        private const int MaxConexiones = 8, MaxCabecera = 8192, MaxCuerpo = 4096;
+        // (la 59, telefono-1) el tope era 8 conexiones entre todos: un solo aparato del WiFi del bar (sin llave) que abriera 8 conexiones vacias y las volviera
+        // a abrir dejaba fuera al telefono del dueno (cada una ocupaba su lugar hasta 5-15 s). Ahora 16 entre todos y 6 por aparato (Chrome abre hasta 6 a la
+        // vez a un servidor: las portadas del propio telefono caben), y lo de fuera de la red del bar se cierra antes de ocupar lugar.
+        internal const int MaxConexiones = 16, MaxPorAparato = 6, MaxCabecera = 8192, MaxCuerpo = 4096;
+        private static readonly Dictionary<string, int> porAparato = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static long avisoAparatoMs = long.MinValue / 2;
         private static volatile TcpListener oyente; private static readonly object candado = new object(); private static Thread hilo; private static volatile bool parar;
         private static string errorAbrir; private static long proximoIntento; private static bool avisoError;
         private static volatile string cuerpo = "";
@@ -122,13 +127,47 @@ namespace Rocola
                     if (!parar && oyente == l) Cierra("fallo al aceptar una conexion; se vuelve a abrir");
                     break;
                 }
-                if (Interlocked.Increment(ref enCurso) > MaxConexiones) { Interlocked.Decrement(ref enCurso); try { c.Close(); } catch { } continue; }
-                TcpClient cc = c;
-                // (cada conexion en su hilo de fondo, no en el ThreadPool: el sonido lo comparte y una conexion lenta puede durar hasta 15 s; el tope de 8 sigue)
-                try { RocolaOs.Hilo("telefono:conexion", System.Threading.ThreadPriority.Normal, () => { try { Atiende(cc); } finally { Interlocked.Decrement(ref enCurso); } }); }
-                catch { Interlocked.Decrement(ref enCurso); try { cc.Close(); } catch { } }
+                string ap = null;
+                try { IPEndPoint rem = c.Client.RemoteEndPoint as IPEndPoint; if (rem != null && RocolaOsTelefono.EsRedPrivada(rem.Address)) ap = (rem.Address.IsIPv4MappedToIPv6 ? rem.Address.MapToIPv4() : rem.Address).ToString(); } catch { }
+                if (ap == null || !TomaLugar(ap)) { try { c.Close(); } catch { } continue; }   // (de fuera de la red del bar, o sin lugar: se cierra sin ocupar nada)
+                TcpClient cc = c; string apc = ap;
+                // (cada conexion en su hilo de fondo, no en el ThreadPool: el sonido lo comparte y una conexion lenta puede durar hasta 15 s)
+                try { RocolaOs.Hilo("telefono:conexion", System.Threading.ThreadPriority.Normal, () => { try { Atiende(cc); } finally { SueltaLugar(apc); } }); }
+                catch { SueltaLugar(apc); try { cc.Close(); } catch { } }
             }
         }
+
+        // (la 59, telefono-1) un lugar para una conexion de este aparato: false si ya van 16 entre todos o 6 suyas (se cierra; un renglon por minuto como mucho)
+        internal static bool TomaLugar(string ap)
+        {
+            bool cabe; int suyas;
+            lock (porAparato)
+            {
+                porAparato.TryGetValue(ap, out suyas);
+                cabe = enCurso < MaxConexiones && suyas < MaxPorAparato;
+                if (cabe) { porAparato[ap] = suyas + 1; enCurso++; }
+            }
+            if (!cabe)
+            {
+                long ahora = Environment.TickCount64;
+                if (ahora - Interlocked.Read(ref avisoAparatoMs) >= 60000)
+                {
+                    Interlocked.Exchange(ref avisoAparatoMs, ahora);
+                    RocolaOs.Apunta(RocolaOsTelefono.Nombre, suyas >= MaxPorAparato ? "demasiadas conexiones a la vez de " + ap + "; se cierran" : "demasiadas conexiones a la vez (" + MaxConexiones + "); se cierran");
+                }
+            }
+            return cabe;
+        }
+        internal static void SueltaLugar(string ap)
+        {
+            lock (porAparato)
+            {
+                int suyas;
+                if (porAparato.TryGetValue(ap, out suyas)) { if (suyas <= 1) porAparato.Remove(ap); else porAparato[ap] = suyas - 1; }
+                if (enCurso > 0) enCurso--;
+            }
+        }
+        internal static int EnCurso { get { lock (porAparato) return enCurso; } }
 
         // ================================================================== una peticion
         private sealed class Peticion

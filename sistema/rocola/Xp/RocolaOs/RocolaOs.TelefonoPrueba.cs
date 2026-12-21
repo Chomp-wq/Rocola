@@ -178,6 +178,19 @@ namespace Rocola
             foreach (string s in si) if (!RocolaOsTelefono.EsRedPrivada(IPAddress.Parse(s))) mal2.Add(s + " deberia pasar");
             foreach (string s in no) if (RocolaOsTelefono.EsRedPrivada(IPAddress.Parse(s))) mal2.Add(s + " no deberia pasar");
             Si("las redes: 10/8, 172.16/12, 192.168/16 y el enlace local pasan; lo publico, 172.15 y 172.32, 100.64 (CGNAT) y el bucle local no" + (mal2.Count > 0 ? " (MAL: " + string.Join("; ", mal2) + ")" : ""), mal2.Count == 0 || (RocolaOsTelefono.Prueba && mal2.TrueForAll(x => x.StartsWith("127.0.0.1", StringComparison.Ordinal) || x.StartsWith("::1", StringComparison.Ordinal))));
+
+            // (la 59, telefono-1) los lugares del servidor: un aparato no llena las conexiones de todos (antes 8 entre todos y nada por aparato)
+            int base0 = RocolaOsTelefonoServidor.EnCurso, delOtro = 0, delDueno = 0;
+            for (int i = 0; i < 10; i++) if (RocolaOsTelefonoServidor.TomaLugar("10.9.9.9")) delOtro++;
+            for (int i = 0; i < 3; i++) if (RocolaOsTelefonoServidor.TomaLugar("10.9.9.8")) delDueno++;
+            Si("telefono-1: un aparato con 10 conexiones solo toma " + RocolaOsTelefonoServidor.MaxPorAparato + " (" + delOtro + ") y otro aparato sigue entrando (" + delDueno + " de 3)", delOtro == RocolaOsTelefonoServidor.MaxPorAparato && delDueno == 3);
+            RocolaOsTelefonoServidor.SueltaLugar("10.9.9.9");
+            bool otraVez = RocolaOsTelefonoServidor.TomaLugar("10.9.9.9");
+            for (int i = 0; i < delOtro; i++) RocolaOsTelefonoServidor.SueltaLugar("10.9.9.9");
+            for (int i = 0; i < delDueno; i++) RocolaOsTelefonoServidor.SueltaLugar("10.9.9.8");
+            int llenos = 0; for (int i = 0; i < 20; i++) if (RocolaOsTelefonoServidor.TomaLugar("10.8." + i + ".1")) llenos++;
+            for (int i = 0; i < llenos; i++) RocolaOsTelefonoServidor.SueltaLugar("10.8." + i + ".1");
+            Si("telefono-1: al soltar una vuelve a caber; entre todos, " + RocolaOsTelefonoServidor.MaxConexiones + " como mucho (" + llenos + "); al final no queda ninguna tomada", otraVez && llenos == RocolaOsTelefonoServidor.MaxConexiones - base0 && RocolaOsTelefonoServidor.EnCurso == base0);
         }
 
         // ================================================================== el interruptor
