@@ -58,6 +58,9 @@ namespace Rocola
         internal static long Armadas, Fallos, Flotantes, Respaldos, SinLimitador;
         // (las pruebas) ROCOLA_CN_FALLA=armar: la cadena nueva falla al armarse (para ver el respaldo minimo, a6)
         internal static readonly bool FallaPrueba = Environment.GetEnvironmentVariable("ROCOLA_CN_FALLA") == "armar";
+        // (la 59, punto 26, las pruebas) ROCOLA_CN_FALLA_LEER=TEXTO: las MP3 cuyo nombre lleve ese texto fallan al leer a los 2 s de musica (una
+        // IOException, como un disco que deja de contestar a media cancion; RocolaOsFuenteFlotante, RocolaOs.CadenaNuevaMp3.cs)
+        internal static readonly string FallaLeer = Environment.GetEnvironmentVariable("ROCOLA_CN_FALLA_LEER");
         internal static string Ultima = "";
         internal static void Apunta(string que) { RocolaOs.Apunta(Nombre, que); }
     }
@@ -75,7 +78,7 @@ namespace Rocola
                 Que = "la cadena de sonido nueva, la unica (la A; con el modo billar, la B); sus ajustes en Ctrl+F3 -> Sonido (agudos, tono parejo, copias), Bocinas (nivel y tope de los picos) y Billar",
                 DeFabrica = true, Siempre = true, Sonido = true,
                 Arranca = f => RocolaOsCadenaVieja.Arranca(),
-                Latido = f => f.RocolaOsLatidoAprendida(),   // (4-12-2026, encargo N) la estimacion de las sin medir ya aprendida antes de que se pida una (RocolaOs.CadenaNuevaEstima.cs)
+                Latido = f => { f.RocolaOsLatidoAprendida(); f.RocolaOsLatidoTresFallas(); },   // (4-12-2026, encargo N) la estimacion de las sin medir ya aprendida antes de que se pida una (RocolaOs.CadenaNuevaEstima.cs); (la 59, punto 26) tras 3 fallas seguidas, seguir con la cola (RocolaOs.TresFallas.cs)
                 Claves = new RocolaOsClave[]
                 {
                     RocolaOsClave.Entero(RocolaOsCadenasNuevas.ClaveNivel, -18, -30, -6, true, "cadena nueva: la sonoridad a la que va cada cancion (LUFS, BS.1770); desde la siguiente cancion"),
@@ -137,7 +140,7 @@ namespace Rocola
                 s = RocolaOsSinHuecos(path, s, out como);
                 Interlocked.Increment(ref RocolaOsCadenasNuevas.Flotantes);
                 s = SinSilencios(path, s);
-                rocolaOsComoSeAbrio.AddOrUpdate(s, RocolaOsDescompresorFlotante.Motor + ", sin huecos: " + como + (f.ConRelleno ? ", con el relleno de huecos" : "") + RocolaOsTapaTexto(f.Tapa));
+                rocolaOsComoSeAbrio.AddOrUpdate(s, RocolaOsDescompresorFlotante.Motor + ", sin huecos: " + como + (f.ConRelleno ? ", con el relleno de huecos" : "") + (f.Reconstruido ? ", reconstruido a una sola frecuencia (traia cuadros de otra)" : "") + RocolaOsTapaTexto(f.Tapa));
                 return s;
             }
             catch (Exception ex)

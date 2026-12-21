@@ -2003,7 +2003,7 @@ namespace Rocola
                     PlayNext();
                     ShowToast("Reanudando la musica");
                 }
-                else UpdateNowPlayingUI();
+                else if (!RocolaOsReanudaCola()) UpdateNowPlayingUI();   // ROCOLA OS g1781: (XP) else UpdateNowPlayingUI(); — (la 59, punto 26) al reabrir con cola pagada y sin nada que sonaba (se habia parado tras 3 fallas seguidas, o lo que sonaba ya no esta y se devolvio), sigue la siguiente de la cola como cuando reanuda la que sonaba (RocolaOs/RocolaOs.TresFallas.cs); sin cola, false
             }
             catch { stateRestored = false; }
         }
