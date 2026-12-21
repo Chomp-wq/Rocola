@@ -110,6 +110,7 @@ namespace Rocola
         private sealed class InfEleccion
         {
             internal InfPieza Pieza; internal string Por = ""; internal int Candidatas;
+            internal InfEleccion Repuesto;                                      // (fiesta-4) con una de Spotify: la mejor de tu musica
             internal double Objetivo = -1;                                       // la intensidad que se buscaba (-1: no se sabia)
             internal readonly List<InfPieza> Medir = new List<InfPieza>();       // las de tu musica mejor puestas que aun no tienen su intensidad medida
             internal readonly List<InfArtista> Pedir = new List<InfArtista>();   // artistas cuyo «lo mejor» de Spotify convendria tener

@@ -66,6 +66,7 @@ namespace Rocola
                 Volatile.Write(ref RocolaOsSpotify.NoEmpezoSeguidas, 0);   // (las que no empezaron sin internet no dicen que Soloist este sordo)
                 sinInternet = false;
             }
+            Form1.RocolaOsInfSpotifyBien();
             RocolaOsSpotify.Apunta("VOLVIO EL INTERNET (" + como + "): se puede pedir otra vez");
             despierta.Set();
         }

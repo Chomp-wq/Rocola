@@ -179,6 +179,7 @@ namespace Rocola
         internal const string ErrorSinRedEspera = "sin red (se vuelve a probar en unos segundos)";   // (lo que contesta Pide mientras dura el plazo: no se apunta otra vez)
         private static long sinRedHasta, sinRedPaso;
         internal static bool SinRed { get { long h = Volatile.Read(ref sinRedHasta); return h != 0 && Environment.TickCount64 < h; } }
+        internal static void SinRedPrueba(long ms) { Volatile.Write(ref sinRedHasta, ms > 0 ? Environment.TickCount64 + ms : 0); }   // (--prueba-infinito)
         private static bool SinRedBloquea()
         {
             long h = Volatile.Read(ref sinRedHasta);

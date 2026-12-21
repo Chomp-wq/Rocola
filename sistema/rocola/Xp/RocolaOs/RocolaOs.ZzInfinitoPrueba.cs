@@ -327,6 +327,27 @@ namespace Rocola
                     if (e.Pieza.PorResolver) porBuscar++; else if (e.Pieza.Uri != null) spot++;
                     if (e.Pieza.Titulo == "Larga") largas++;
                 }
+                // (spotify-bug-3 y fiesta-4) sin red, o si una suya de Spotify no sono, el pedido va sin Spotify; la de repuesto sale de tu musica
+                int deSp = 0, deAqui = 0;
+                for (int i = 0; i < 50; i++)
+                {
+                    InfPedido p = new InfPedido { SpotifyOk = false, Firma = "s" };
+                    p.Semillas.Add(InfSem(sx, "Depeche Mode", "Enjoy the Silence", 2, true)); p.Semillas[0].P.Genero = "Electronica";
+                    InfEleccion e = RocolaOsInfElige(sx, p, rnd, null);
+                    if (e.Pieza == null) continue;
+                    if (e.Pieza.Ruta != null) deAqui++; else deSp++;
+                }
+                InfSi("sin Spotify (el repuesto): solo de tu musica (" + deAqui + " de 50, " + deSp + " de Spotify)", deAqui == 50 && deSp == 0);
+                RocolaOsInfSpotifyBien(); RocolaOsSpotifyCatalogoApi.SinRedPrueba(0);
+                bool a0 = RocolaOsInfSinSpotify();
+                RocolaOsSpotifyCatalogoApi.SinRedPrueba(60000); bool a1 = RocolaOsInfSinSpotify(); RocolaOsSpotifyCatalogoApi.SinRedPrueba(0);
+                rocolaOsInfSuyaUri = "spotify:track:aaaaaaaaaaaaaaaaaaaaa1";
+                RocolaOsInfSpotifyNoSono("spotify:track:aaaaaaaaaaaaaaaaaaaaa2"); bool a2 = RocolaOsInfSinSpotify();   // (una pagada que no sono: no es suya)
+                RocolaOsInfSpotifyNoSono("spotify:track:aaaaaaaaaaaaaaaaaaaaa1"); bool a3 = RocolaOsInfSinSpotify();
+                RocolaOsInfSpotifyBien(); bool a4 = RocolaOsInfSinSpotify();
+                System.Threading.Volatile.Write(ref rocolaOsInfNoSonoMs, Math.Max(1, Environment.TickCount64 - RocolaOsInfSinSpotifyMs - 1000)); bool a5 = Environment.TickCount64 > RocolaOsInfSinSpotifyMs + 1000 && RocolaOsInfSinSpotify();
+                RocolaOsInfSpotifyBien(); rocolaOsInfSuyaUri = null;
+                InfSi("sin red: el infinito no usa Spotify (" + a1 + "); una suya que no sono: tu musica (" + a3 + ") hasta que Spotify suene (" + !a4 + ") o pasen 10 min (" + !a5 + "); una ajena no (" + !a2 + ")", !a0 && a1 && !a2 && a3 && !a4 && !a5);
                 InfSi("con Spotify: del artista parecido, sus conocidas de la tabla por buscar (" + porBuscar + ") y las de su «lo mejor» (" + spot + "); nunca de mas de 8 min (" + largas + ")", porBuscar > 0 && spot > 0 && largas == 0);
                 // (bug infinito-3) SIN PODER PREGUNTAR A SPOTIFY (las 30 de la hora gastadas, el freno del 429, sin red): las «por buscar» no entran y gana lo
                 // demas; con lo ya buscado (rocola_infinito_uris.txt) si; y lo que no se pudo preguntar no se tacha para la noche, solo lo que Spotify dijo que no tiene

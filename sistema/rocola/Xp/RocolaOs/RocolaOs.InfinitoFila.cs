@@ -125,12 +125,19 @@ namespace Rocola
             InfEleccion listo; string listoFirma; bool pensando;
             lock (rocolaOsInfCerrojo) { listo = rocolaOsInfListo; listoFirma = rocolaOsInfListoFirma; pensando = rocolaOsInfPensando; }
             bool tiempo = n == null || (resta >= 0 && resta <= RocolaOsInfEntraSeg) || (n.IsVideo == false && resta < 0);
+            // (fiesta-4) si la suya de Spotify no sono, o ya no hay red, la de repuesto de tu musica en el lugar de la de Spotify
+            if (RocolaOsInfSinSpotify() && rocolaOsInfRepuesto != null && (listo == null || listo.Pieza == null || listo.Pieza.Ruta == null))
+            {
+                listo = rocolaOsInfRepuesto; rocolaOsInfRepuesto = null; listoFirma = firma;
+                lock (rocolaOsInfCerrojo) { rocolaOsInfListo = listo; rocolaOsInfListoFirma = firma; }
+            }
             if (listo != null && listo.Pieza != null)
             {
                 if (listoFirma != firma && n != null && (resta < 0 || resta > 12) && !pensando) { RocolaOsInfPide(firma); return; }   // (ya no va con lo que suena: otra)
                 if (!tiempo) return;
                 lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; }
-                if (!RocolaOsInfPone(listo)) { RocolaOsInfPide(firma); }
+                if (RocolaOsInfPone(listo)) rocolaOsInfRepuesto = listo.Repuesto;
+                else if (listo.Repuesto == null || !RocolaOsInfPone(listo.Repuesto)) { RocolaOsInfPide(firma); }
                 return;
             }
             // (si la ultima vez no hubo que poner, se vuelve a intentar cada 10 s -o al cambiar lo que suena-, no cada segundo)
@@ -198,6 +205,23 @@ namespace Rocola
         // (la 59, bug infinito-6) ¿la del infinito que acabo antes de tiempo NO la salto el dueno? Un fallo no es un «no me gusta»: un archivo que no abre, una de
         // Spotify que no empezo, que Soloist rechazo o que se corto (la apunta su fuente al acabar sola: RocolaOsInfFalloSpotify), menos de 2 s, o la que vuelve
         // a la fila (REGRESAR del telefono la pone otra vez al principio). Antes todas sacaban a su artista 2 h y movian el animo. null: si fue un salto.
+        // (fiesta-4) SI UNA DE SPOTIFY DEL INFINITO NO SUENA, las siguientes son de tu musica hasta que una de Spotify suene (o vuelva el internet) o pasen
+        // 10 minutos; y con cada eleccion de Spotify queda guardada la mejor de tu musica, para que entre al momento. SinRed: ya se sabe que no hay red (spotify-bug-3).
+        internal const long RocolaOsInfSinSpotifyMs = 600000;
+        private static long rocolaOsInfNoSonoMs;
+        private static volatile string rocolaOsInfSuyaUri;
+        private InfEleccion rocolaOsInfRepuesto;          // (solo el hilo de la pantalla)
+        internal static void RocolaOsInfSpotifyNoSono(string uri)
+        {
+            string s = rocolaOsInfSuyaUri;
+            if (s != null && uri == s) Volatile.Write(ref rocolaOsInfNoSonoMs, Math.Max(1, Environment.TickCount64));
+        }
+        internal static void RocolaOsInfSpotifyBien() { Volatile.Write(ref rocolaOsInfNoSonoMs, 0); }
+        private static bool RocolaOsInfSinSpotify()
+        {
+            long t = Volatile.Read(ref rocolaOsInfNoSonoMs);
+            return RocolaOsSpotifyCatalogoApi.SinRed || (t != 0 && Environment.TickCount64 - t < RocolaOsInfSinSpotifyMs);
+        }
         private static volatile string rocolaOsInfFalloUri;
         internal static void RocolaOsInfFalloSpotify(string uri) { rocolaOsInfFalloUri = uri; }
         private static string RocolaOsInfNoFueSalto(PlayItem antes, double sono, bool danada, List<PlayItem> fila)
@@ -316,7 +340,7 @@ namespace Rocola
                 ped.Recientes.Add(q.Song.Path ?? ""); ped.Recientes.Add(qc); ped.MuyRecientes.Add(q.Song.Path ?? ""); ped.MuyRecientes.Add(qc);
             }
             string no;
-            ped.SpotifyOk = RocolaOs.AjusteSiNo(RocolaOsInfClaveSpotify) && RocolaOsSpotify.Encendido && RocolaOsSpotify.PuedePedir(out no);
+            ped.SpotifyOk = RocolaOs.AjusteSiNo(RocolaOsInfClaveSpotify) && RocolaOsSpotify.Encendido && RocolaOsSpotify.PuedePedir(out no) && !RocolaOsInfSinSpotify();
             ped.Diciembre = DateTime.Now.Month == 12;
             ped.Animo = RocolaOs.AjusteEntero(RocolaOsInfClaveAnimo); ped.Sesgo = rocolaOsInfSesgo;
             if (rocolaOsInfRechazados.Count > 0)
@@ -356,7 +380,8 @@ namespace Rocola
             else
             {
                 string no;
-                if (x.Uri == null || !RocolaOsSpotify.Encendido || !RocolaOsSpotify.EsUriDeCancion(x.Uri) || !RocolaOsSpotify.PuedePedir(out no)) return false;
+                if (x.Uri == null || !RocolaOsSpotify.Encendido || !RocolaOsSpotify.EsUriDeCancion(x.Uri) || !RocolaOsSpotify.PuedePedir(out no) || RocolaOsInfSinSpotify()) return false;
+                rocolaOsInfSuyaUri = x.Uri;
                 RocolaOsSpotifyPista p = new RocolaOsSpotifyPista { Uri = x.Uri, Titulo = x.Titulo, Artista = x.Artista, Disco = x.Disco, DuracionMs = x.DurMs, PortadaUrl = x.PortadaUrl, DiscoUri = x.DiscoUri, Explicita = x.Explicita };
                 RocolaOsSpotify.Pistas[p.Uri] = p;
                 Track t = new Track(); t.Path = p.Uri; t.Title = p.Titulo ?? ""; t.Artist = p.Artista ?? ""; t.Album = p.Disco ?? ""; t.Genre = "";
@@ -500,6 +525,14 @@ namespace Rocola
                         if (!e.Pieza.PorResolver) break;
                         if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza), rocolaOsInfNoEstan, ped)) break;
                         e = null;
+                    }
+                    // (fiesta-4) la elegida es de Spotify: se guarda con ella la mejor de tu musica
+                    if (e != null && e.Pieza != null && e.Pieza.Ruta == null)
+                    {
+                        ped.SpotifyOk = false;
+                        InfEleccion r = RocolaOsInfElige(ix, ped, rnd, rocolaOsInfNoEstan);
+                        ped.SpotifyOk = true;
+                        if (r != null && r.Pieza != null && r.Pieza.Ruta != null) e.Repuesto = r;
                     }
                     long ms = Environment.TickCount64 - t0;
                     lock (rocolaOsInfCerrojo)
