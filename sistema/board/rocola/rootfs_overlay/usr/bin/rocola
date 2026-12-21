@@ -603,6 +603,8 @@ MEMINFO=${ROCOLA_MEMINFO:-/proc/meminfo}
 VG_CADA=${ROCOLA_VIGILA_CADA:-5}
 VG_AVISO=${ROCOLA_MEM_AVISO:-800}; VG_ALTA=${ROCOLA_MEM_ALTA:-500}; VG_CRITICA=${ROCOLA_MEM_CRITICA:-300}; VG_BORDE=${ROCOLA_MEM_BORDE:-200}
 VG_CUELGUE=${ROCOLA_CUELGUE:-90}; VG_CUELGUE_ARRANQUE=${ROCOLA_CUELGUE_ARRANQUE:-240}
+# (la 59, sistema-3; las variables, solo para las pruebas: VG_MATA=true es un «kill» que no mata)
+VG_PEGADO=${ROCOLA_CUELGUE_PEGADO:-60}; VG_MATA=${ROCOLA_VG_MATA:-kill}; VG_REINICIOS=${ROCOLA_REINICIOS:-/rocola/datos/rocola_reinicios_cuelgue}
 VG_ENTRE=${ROCOLA_REABRE_ENTRE:-600}; VG_ENTRE_BORDE=${ROCOLA_REABRE_BORDE_ENTRE:-120}; VG_CRITICA_TOPE=${ROCOLA_CRITICA_TOPE:-600}
 VG_OTRO_TRAS=${ROCOLA_OTRO_TRAS:-30}; VG_OTRO_MIN=${ROCOLA_OTRO_MIN:-32}
 PSIF=${ROCOLA_PSI:-/proc/pressure/memory}
@@ -704,6 +706,41 @@ vg_reabre() {
 	REAB=$((REAB + 1)); vg_ahora; T_REAB=$AHORA; PID_VISTO=; T_PREV=$AHORA; T_CRIT=; T_BORDE=   # (la nueva empieza de cero)
 	vg_hecho "reabierta por memoria $1 ($MEMTXT)"
 }
+# (la 59, sistema-2) apagar o reiniciar con tope y forzado (/usr/bin/rocola-apaga: $1 apagar|reiniciar); sin el guion, como antes ($2)
+# (el renglon de antes de pedirlo va de fondo, apunta_fondo: con un disco que no contesta, escribirlo no detiene el reinicio)
+apaga_o() { if command -v rocola-apaga >/dev/null 2>&1; then rocola-apaga "$1"; else sync; $2; fi; }
+# (la 59, sistema-3) EL QUE NO SE DEJA CORTAR: atorado dentro del controlador de la grafica o del disco (estado D), SIGKILL no hace nada: el
+# vigilante lo «cortaba» una y otra vez sin efecto. Si VG_PEGADO s despues del corte el MISMO programa (PID y hora de inicio) sigue vivo, se
+# reinicia el equipo (creditos y cola quedan como tras un apagon). Tope de 2 por hora, con la hora de cada reinicio guardada en los datos ANTES
+# de reiniciar; si no se puede guardar, no se reinicia (lo de antes). Nunca si el programa dejo su nota de cierre (rocola-xp-reinicio), si ya
+# tocaron el boton de encendido o si se esta en la consola.
+vg_guarda_reinicio() {   # $1: las horas, una por linea. 0 si quedo en el disco (se escribe de fondo y se le espera como mucho 10 s)
+	rm -f "$RUN/rocola-reinicio-guardado"
+	( { printf '%s\n' "$1" > "$VG_REINICIOS.n" && mv -f "$VG_REINICIOS.n" "$VG_REINICIOS" && sync && : > "$RUN/rocola-reinicio-guardado"; } 2>/dev/null ) &
+	_i=0; while [ ! -f "$RUN/rocola-reinicio-guardado" ] && [ $_i -lt 10 ]; do espera 1; _i=$((_i + 1)); done
+	[ -f "$RUN/rocola-reinicio-guardado" ]
+}
+vg_pegado() {   # $CG_PID sigue vivo VG_PEGADO s despues de cortarlo
+	CG_YA=1   # (un solo intento por programa pegado)
+	{ [ -f "$RUN/rocola-xp-reinicio" ] || [ -d "$RUN/rocola-boton" ] || [ -f "$EN_CONSOLA" ]; } && return 0
+	_t=$(date +%s); _van=0; _hs=
+	{ while read -r _h; do case "$_h" in ''|*[!0-9]*) continue ;; esac; [ "$_h" -gt $((_t - 3600)) ] && { _van=$((_van + 1)); _hs="$_hs$_h "; }; done < "$VG_REINICIOS"; } 2>/dev/null
+	if [ "$_van" -ge 2 ]; then
+		apunta "rocola-xp sigue vivo $((AHORA - CG_T)) s despues de cortarlo (atorado), pero ya van $_van reinicios del equipo por eso en la ultima hora: no se reinicia mas" &
+		vg_hecho "atorada y sin reiniciar (tope)"; return 0
+	fi
+	_l=; for _h in $_hs $_t; do _l="$_l${_l:+
+}$_h"; done
+	if ! vg_guarda_reinicio "$_l"; then
+		apunta "rocola-xp sigue vivo tras cortarlo (atorado), pero no se pudo apuntar la hora del reinicio en $VG_REINICIOS: no se reinicia (podria dar vueltas sin fin)" &
+		return 0
+	fi
+	apunta "rocola-xp sigue vivo $((AHORA - CG_T)) s despues de cortarlo (atorado en el nucleo): se reinicia el equipo; creditos y cola quedan como tras un apagon" &
+	vg_hecho "atorada: se reinicia el equipo"
+	kill -STOP "$LANZA" 2>/dev/null   # (que no abra otra rocola mientras el equipo se apaga: init la cerraria con SIGTERM, que borra el estado)
+	apaga_o reiniciar reboot
+	kill -CONT "$LANZA" 2>/dev/null   # (no se reinicio: sigue como siempre)
+}
 # un cuelgue: SIGKILL (como un apagon) y el bucle de abajo la vuelve a abrir
 vg_corta() {
 	vg_mem; CORTES=$((CORTES + 1))
@@ -727,7 +764,8 @@ vg_corta() {
 	# para los 3 cuelgues del arranque seguro (quitar Rocola OS no arreglaria la falta de memoria)
 	_mem=; [ -n "$MA" ] && { vg_nivel "$MA" "$RSS"; [ "$NV" -ge 3 ] && _mem=1; }
 	{ echo "$1" > "$VG_CORTE"; [ -n "$_mem" ] && echo memoria >> "$VG_CORTE"; } 2>/dev/null
-	kill -KILL "$XP" 2>/dev/null
+	[ "$XP" = "$CG_PID" ] && [ "$XT" = "$CG_INI" ] || { CG_PID=$XP; CG_INI=$XT; CG_T=$AHORA; CG_YA=; }   # (sistema-3: desde cuando)
+	$VG_MATA -KILL "$XP" 2>/dev/null
 	PID_VISTO=; ARMADO=; LAT=
 	apunta "rocola-xp colgada ($1; estado $XST; $MEMTXT$ANONTXT$_diag): se corta (SIGKILL: como tras un apagon, conserva creditos y cola) y se vuelve a abrir" &   # (de fondo: un disco que no contesta no detiene al vigilante)
 	vg_hecho "cortada por cuelgue ($1)"
@@ -774,13 +812,14 @@ vigila() {
 	# (53, K3) QUE EL VIGILANTE NO MUERA EN SILENCIO: `while sleep` salia del bucle si sleep fallaba (sin memoria, fork o exec fallido). Ahora se
 	# reintenta con otro sleep y, si tambien falla, con read -t sobre una tuberia que nadie escribe (un builtin de ash: sin proceso nuevo; la
 	# tuberia se arma aqui, al empezar, con la memoria sana) y se apunta que fallo (hasta 3 veces)
+	CG_PID=; CG_INI=; CG_T=0; CG_YA=
 	_sf=0; _ff=$RUN/rocola-vigilante.fifo; rm -f "$_ff"; { mkfifo "$_ff" && exec 7<>"$_ff"; } 2>/dev/null; rm -f "$_ff"
 	while :; do
 		espera "$VG_CADA" 2>/dev/null || sleep 1 2>/dev/null || { _sf=$((_sf + 1)); [ "$_sf" -le 3 ] && apunta "el vigilante: sleep fallo (¿sin memoria?); se sigue vigilando"; read -r -t "$VG_CADA" _x <&7 2>/dev/null; true; }
 		vg_ahora
 		# (el vigilante estuvo parado -rocola-sonido para el lanzador mientras suena su prueba- o la maquina entera: lo que no se vio no se
 		# juzga, los relojes de los cuelgues empiezan otra vez)
-		[ $((AHORA - T_PREV)) -gt $((VG_CADA * 4 + 10)) ] && { T_LAT=$AHORA; T_PID=$AHORA; }
+		[ $((AHORA - T_PREV)) -gt $((VG_CADA * 4 + 10)) ] && { T_LAT=$AHORA; T_PID=$AHORA; CG_T=$AHORA; }
 		T_PREV=$AHORA
 		MA=; [ "$MT" -gt 0 ] && { while read -r _k _v _; do [ "$_k" = MemAvailable: ] && { MA=$_v; break; }; done < "$MEMINFO"; } 2>/dev/null
 		# (la 55, B23) la presion: «some avg10=N.NN ...» y «full avg10=N.NN ...»; se queda la parte entera (con read: sin procesos)
@@ -788,6 +827,10 @@ vigila() {
 			_pa=; _pb=; { { read -r _ _pa _; read -r _ _pb _; } < "$PSIF"; } 2>/dev/null
 			PS=${_pa#avg10=}; PS=${PS%%.*}; PF=${_pb#avg10=}; PF=${PF%%.*}
 			case "$PS:$PF" in :*|*:|*[!0-9:]*) PS=; PF= ;; esac
+		fi
+		if [ -n "$CG_PID" ] && [ -z "$CG_YA" ]; then   # (la 59, sistema-3: el que se corto y sigue vivo)
+			if ! vg_vive "$CG_PID" "$CG_INI"; then CG_PID=
+			elif [ $((AHORA - CG_T)) -ge "$VG_PEGADO" ]; then vg_pegado; fi
 		fi
 		RSS=0; RSSANON=0
 		if [ ! -f "$EN_CONSOLA" ] && vg_xp; then
@@ -877,9 +920,6 @@ sale_del_seguro() {   # (una rocola que aguanto SEGURO_MIN s y se cerro sin caer
 # cola; el bucle de arriba la cierra igual si el archivo lo dejo otro y ella sigue abierta). El lanzador ya la espera (esta funcion se llama justo
 # cuando rocola-xp acaba, y antes de abrirla otra vez): apunta el motivo y reinicia el equipo SIN rocola-xp abierta, asi el apagado del sistema no
 # le manda SIGTERM (que es el boton de encendido y BORRA el estado). Es el mismo reinicio que ya hacia con el codigo de salida 46.
-# (la 59, sistema-2) apagar o reiniciar con tope y forzado (/usr/bin/rocola-apaga: $1 apagar|reiniciar); sin el guion, como antes ($2)
-# (el renglon de antes de pedirlo va de fondo, apunta_fondo: con un disco que no contesta, escribirlo no detiene el reinicio)
-apaga_o() { if command -v rocola-apaga >/dev/null 2>&1; then rocola-apaga "$1"; else sync; $2; fi; }
 reinicia_equipo_pedido() {
 	[ -f "$RUN/rocola-reinicia-equipo-ya" ] || return 0
 	por=$(head -n 1 "$RUN/rocola-reinicia-equipo-ya" 2>/dev/null); rm -f "$RUN/rocola-reinicia-equipo-ya"

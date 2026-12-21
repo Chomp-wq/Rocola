@@ -203,6 +203,27 @@ apaga)   # (la 59, sistema-2) apagar y reiniciar SIEMPRE terminan: un sync que n
 	lanza ROCOLA_APAGA_SYNC=1 ROCOLA_APAGA_FUERZA=1; hasta '[ "$(n "reboot: -f -n\$")" = 1 ]' 100; log
 	ok "$(n 'reboot: -n$')/$(n 'reboot: -f -n$')/$(n 'Reinicio para el sistema nuevo' /rocola/datos/rocola_actualizaciones.txt)" "1/1/1" "pide el reinicio, lo fuerza y queda apuntado"
 	killall -KILL sleep 2>/dev/null; rm -f /usr/bin/sync ;;
+pegada)   # (la 59, sistema-3) cortada y SIGUE VIVA (un «kill» de mentira que no mata, como un proceso en estado D): a los 60 s (aqui 3) se reinicia el equipo, con tope de 2 por hora
+	R=/rocola/datos/rocola_reinicios_cuelgue
+	pegada() { echo "para 2" > /tmp/falso.latido; lanza ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE=4 ROCOLA_CUELGUE_PEGADO=3 ROCOLA_VG_MATA=true ROCOLA_APAGA_SYNC=1 ROCOLA_APAGA_FUERZA=1 ROCOLA_ESPERAS="1 1 1 1"; sleep 1; rm -f /tmp/falso.latido; }
+	mkdir -p /rocola/datos; pegada; hasta '[ "$(n "reboot: -f -n\$")" = 1 ]' 150; sleep 2; bit
+	ok "$(n 'reboot: -n$')/$(n 'reboot: -f -n$')/$(wc -l < $R)" "1/1/1" "se pide el reinicio (y forzado), con la hora apuntada"
+	ok "$(n 'atorado en el nucleo' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "1/1" "en la bitacora, y no se abre otra rocola encima"
+	sleep 8; ok "$(n 'reboot: -n$')" 1 "un solo intento por programa pegado"
+	echo "  -- la segunda en la misma hora si; la tercera ya no"
+	cp $R /tmp/r.1; limpia; mkdir -p /rocola/datos; cp /tmp/r.1 $R; pegada; hasta '[ "$(n "reboot: -f -n\$")" = 1 ]' 150; sleep 2
+	ok "$(n 'reboot: -n$')/$(wc -l < $R)" "1/2" "segunda"
+	cp $R /tmp/r.2; limpia; mkdir -p /rocola/datos; cp /tmp/r.2 $R; pegada; sleep 16; bit
+	ok "$(n 'reboot:')/$(n 'no se reinicia mas' /rocola/datos/rocola_actualizaciones.txt)/$(wc -l < $R)" "0/1/2" "tercera: ninguno, y queda dicho"
+	echo "  -- las de hace mas de una hora no cuentan"
+	limpia; mkdir -p /rocola/datos; printf '%s\n%s\n' 100 200 > $R; pegada; hasta '[ "$(n "reboot: -f -n\$")" = 1 ]' 150; sleep 2
+	ok "$(n 'reboot: -n$')/$(wc -l < $R)" "1/1" "se reinicia, y las viejas se quitan"
+	echo "  -- si no se puede apuntar la hora, no se reinicia (podria dar vueltas)"
+	limpia; mkdir -p /rocola/datos $R.n; pegada; sleep 25; bit
+	ok "$(n 'reboot:')/$(n 'no se pudo apuntar la hora' /rocola/datos/rocola_actualizaciones.txt)" "0/1" "sin poder guardar: nada"
+	echo "  -- con la nota de cierre del programa (rocola-xp-reinicio) no se toca"
+	limpia; mkdir -p /rocola/datos; pegada; sleep 3; echo "cerrando" > /run/rocola-xp-reinicio; sleep 14
+	ok "$(n 'reboot:')/$(si -f $R)" "0/no" "nada" ;;
 colgar)   # (revision) el lanzador con su terminal de control, como lo abre S99rocola en tty1: al matarlo (boton, S99rocola), el nucleo manda SIGHUP al grupo de primer plano, el de rocola-xp; si no la ignora, muere en seco antes de su SIGTERM/SIGUSR1
 	lanza_con_terminal; sleep 3; log
 	ok "$(sighup_ignorada "$(pidof rocola-xp)")" si "rocola-xp lleva SIGHUP ignorada (la hereda del lanzador)"
