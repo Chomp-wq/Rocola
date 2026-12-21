@@ -1,4 +1,4 @@
-// LO DEL TELEFONO, LA FILA Y LOS CREDITOS DE LA 59 (ERRORES-59, puntos 23, 24 y 25, e infinito-4): cuentas sin pantalla ni red, dentro de --prueba-telefono-pedir
+// LO DEL TELEFONO, LA FILA Y LOS CREDITOS DE LA 59 (ERRORES-59, puntos 23, 24, 25 y 28, e infinito-4): cuentas sin pantalla ni red, dentro de --prueba-telefono-pedir
 // (RocolaOs.TelefonoPedirPrueba.cs la llama). Una Form1 sin construir (como RocolaOs.ZzPantalla55Prueba.cs) con su fila, sus creditos y lo que suena.
 //   23  «Saltar» desde el telefono una de Spotify pagada: la fuente dice si se devuelve (antes de su mitad, o si aun no sonaba nada) y toma el final de una
 //       vez: si ya habia decidido el suyo, no se devuelve dos veces; nunca lo del telefono, lo que no devuelve ni la de la casa
@@ -8,6 +8,7 @@
 //       sigue sin devolver
 //   25  la letra del renglon del estado vivo: «T» la del telefono, «N» la que no devuelve nada, «S» la de un cliente, «V» un video; al volver, la marca regresa
 //       y solo la de un cliente da credito si ya no esta
+//   28  el credito del telefono se crea y se gasta a prueba de un fallo a medias: pase lo que pase, los creditos quedan como estaban
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -91,6 +92,27 @@ namespace Rocola
             bool igual = ReferenceEquals(f.RocolaOsTfRestaura(vT, 'T'), vT) && ReferenceEquals(f.RocolaOsTfRestaura(vN, 'N'), vN) && ReferenceEquals(f.RocolaOsTfRestaura(vS, 'S'), vS);
             si("25: al volver del apagon la marca regresa a su lugar (T: del telefono; N: no devuelve; S: sin marca)", igual && f.RocolaOsTfNoDevuelve(vT) && f.TfDe(vT, false).Tel && f.RocolaOsTfNoDevuelve(vN) && !f.TfDe(vN, false).Tel && f.TfDe(vS, false) == null);
             si("25: y vuelve a guardarse igual (T y N)", RocolaOsTfTipo(vT) == 'T' && RocolaOsTfTipo(vN) == 'N' && RocolaOsTfTipo(vS) == 'S');
+
+            // ---------------- 28: crear y gastar el credito del telefono a prueba de un fallo a medias
+            PlayItem nueva = TfCancion("/m/nueva.mp3");
+            f.credits = 3; f.queue.Clear();
+            bool ok = f.TfCreaYGasta(() => { f.queue.Add(nueva); f.credits--; throw new InvalidOperationException("prueba: truena despues de cobrar"); }, () => f.queue.Contains(nueva), "prueba 28");
+            si("28: algo truena DESPUES de que AddItem cobro: la cancion entro y los creditos de los clientes siguen en 3 (antes, 2)", ok && f.credits == 3 && f.queue.Contains(nueva));
+            f.credits = 0; f.queue.Clear();
+            ok = f.TfCreaYGasta(() => { f.queue.Add(nueva); f.credits--; throw new InvalidOperationException("prueba"); }, () => f.queue.Contains(nueva), "prueba 28");
+            si("28: ... sin creditos de clientes, quedan en 0 (antes, -1)", ok && f.credits == 0);
+            f.credits = 3; f.queue.Clear();
+            ok = f.TfCreaYGasta(() => { throw new InvalidOperationException("prueba"); }, () => f.queue.Contains(nueva), "prueba 28");
+            si("28: truena ANTES de entrar: no entro y el credito creado se quita (3)", !ok && f.credits == 3 && f.queue.Count == 0);
+            f.credits = 3; f.queue.Clear();
+            ok = f.TfCreaYGasta(() => { f.queue.Add(nueva); throw new InvalidOperationException("prueba: truena antes de cobrar"); }, () => f.queue.Contains(nueva), "prueba 28");
+            si("28: entra y truena ANTES de cobrar: la cancion queda y el credito creado no se queda regalado (3)", ok && f.credits == 3);
+            f.credits = 3; f.queue.Clear();
+            ok = f.TfCreaYGasta(() => { f.queue.Add(nueva); f.credits--; return true; }, () => true, "prueba 28");
+            si("28: lo normal: entra y los creditos no cambian (se creo uno y se gasto uno)", ok && f.credits == 3);
+            f.credits = 3; f.queue.Clear();
+            ok = f.TfCreaYGasta(() => false, () => false, "prueba 28");
+            si("28: no entra (ya va seguida): el credito creado se quita (3)", !ok && f.credits == 3);
         }
     }
 }

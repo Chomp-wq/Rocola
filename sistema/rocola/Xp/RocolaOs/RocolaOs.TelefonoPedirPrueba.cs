@@ -3,7 +3,7 @@
 // Cuentas sin pantalla ni red: la clave esta declarada y APAGADA de fabrica; el tope de 6 por minuto por telefono (y que una puesta que no entro no lo gasta); el diario de la noche:
 // las puestas desde el telefono se guardan aparte, sin tocar el archivo si no hubo ninguna (el mismo texto de antes) y se leen de vuelta, y «Deshacer» un quitar ya no cuenta la devuelta
 // (la 59, punto 27); y lo de la 59 de la fila y los creditos (RocolaOs.ZzTelefono59Prueba.cs: saltar una de Spotify, la marca del telefono y la del infinito por lugar de la fila
-// y en el estado vivo; ERRORES-59 puntos 23, 24 y 25, e infinito-4).
+// y en el estado vivo, y el credito que se crea y se gasta a prueba de un fallo a medias; ERRORES-59 puntos 23, 24, 25 y 28, e infinito-4).
 using System;
 using System.Globalization;
 using System.IO;
