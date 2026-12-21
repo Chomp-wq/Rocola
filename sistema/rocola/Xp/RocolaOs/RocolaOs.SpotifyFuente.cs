@@ -400,6 +400,31 @@ namespace Rocola
                     Volatile.Write(ref q.Fase, RocolaOsSpotifyPeticion.Acabada);
                 }
             }
+            // (la 59, ERRORES-59 punto 23) «SALTAR» DESDE EL TELEFONO. Antes nadie devolvia el credito de una de Spotify pagada que se saltaba: el
+            // telefono creia que la devolvia su nucleo y la fuente, al cerrarla la rocola, nunca devuelve. Ahora el telefono se lo pregunta aqui JUSTO
+            // ANTES de saltarla (en el hilo de la pantalla), con la misma regla que una MP3: antes de su mitad, si; y si aun no sonaba nada, tambien.
+            // Lo que no se cobro como de Spotify no devuelve nada (SinDevolver: la casa, una tuya sustituida, el infinito, lo del telefono, una
+            // retomada). Para no devolver dos veces, el final se toma aqui de una vez (finDecidido): si la fuente ya habia decidido el suyo (acabo
+            // sola o fallo), manda el suyo y el telefono no devuelve; si no, queda cortada por la rocola como en Dispose, sin devolver nada por su lado.
+            internal bool SaltoDevuelve()
+            {
+                if (SinDevolver) return false;
+                RocolaOsSpotifyPeticion q = p;
+                if (q == null) return !cerrada;   // (aun no se le pidio nada a Soloist: nada sono; Dispose la cierra sin pedir)
+                if (q.DeLaCasa || Interlocked.CompareExchange(ref finDecidido, 1, 0) != 0) return false;
+                double seg = Interlocked.Read(ref cuadrosSonido) / (double)hz;
+                double enCancion = Math.Max(seg + desdeMs / 1000.0, Volatile.Read(ref q.PosicionMs) / 1000.0);
+                int durRefMs = Volatile.Read(ref q.DuracionMs) > 0 ? Volatile.Read(ref q.DuracionMs) : duracionCatalogoMs;
+                bool devuelve = (seg <= 0 && desdeMs <= 0) || (durRefMs > 0 && enCancion * 1000 < durRefMs * MitadDeLaCancion);
+                // lo mismo que Dispose: la rocola la corto, sin devolver nada por el nucleo (el credito, si toca, lo devuelve el telefono)
+                q.FinMotivo = RocolaOsSpotify.CerrandoLaRocola ? RocolaOsSpotifyPeticion.Cierre : RocolaOsSpotifyPeticion.Cortada;
+                q.SegundosSonados = seg;
+                q.Devolver = false;
+                MideDiagnostico(q);
+                Suelta();
+                Volatile.Write(ref q.Fase, RocolaOsSpotifyPeticion.Acabada);
+                return devuelve;
+            }
         }
     }
 }

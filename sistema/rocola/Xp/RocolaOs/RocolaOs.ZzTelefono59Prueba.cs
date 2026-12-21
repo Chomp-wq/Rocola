@@ -1,5 +1,7 @@
-// LO DEL TELEFONO, LA FILA Y LOS CREDITOS DE LA 59 (ERRORES-59, puntos 24 y 25, e infinito-4): cuentas sin pantalla ni red, dentro de --prueba-telefono-pedir
+// LO DEL TELEFONO, LA FILA Y LOS CREDITOS DE LA 59 (ERRORES-59, puntos 23, 24 y 25, e infinito-4): cuentas sin pantalla ni red, dentro de --prueba-telefono-pedir
 // (RocolaOs.TelefonoPedirPrueba.cs la llama). Una Form1 sin construir (como RocolaOs.ZzPantalla55Prueba.cs) con su fila, sus creditos y lo que suena.
+//   23  «Saltar» desde el telefono una de Spotify pagada: la fuente dice si se devuelve (antes de su mitad, o si aun no sonaba nada) y toma el final de una
+//       vez: si ya habia decidido el suyo, no se devuelve dos veces; nunca lo del telefono, lo que no devuelve ni la de la casa
 //   24  la marca «la puso el telefono» va por LUGAR de la fila: con la misma cancion de Spotify puesta por un cliente y por el telefono, solo la fuente del
 //       telefono va sin devolver, y una pedida de un cliente que falla se devuelve aunque el telefono tenga la misma
 //   infinito-4  lo mismo con lo del infinito: una pagada con la misma uri que la del infinito devuelve si falla, y la del infinito que vuelve con «Deshacer»
@@ -51,6 +53,36 @@ namespace Rocola
             RocolaOsTfMarcaLector(delInf, fi2);   // (quitada y devuelta con «Deshacer»: el mismo lugar se arma otra vez, con otra fuente)
             si("infinito-4 (b): la del infinito que vuelve con «Deshacer» sigue sin devolver (antes, su uri ya no estaba en el conjunto y regalaba un credito)", fi2.SinDevolver);
             si("infinito-4: ya no hay conjunto de uris del infinito (la marca va solo por lugar de la fila)", typeof(Form1).GetField("rocolaOsInfUris", BindingFlags.NonPublic | BindingFlags.Static) == null);
+
+            // ---------------- 23: saltar una de Spotify
+            RocolaOsFuenteSpotify s0 = new RocolaOsFuenteSpotify(u, "Prueba", 200000);
+            si("23: saltar una de Spotify que aun no empezo (nada sono): se devuelve", s0.SaltoDevuelve());
+            RocolaOsFuenteSpotify sc = new RocolaOsFuenteSpotify(u, "Prueba", 200000); sc.SinDevolver = true;
+            si("23: la que no se cobro como de Spotify (la casa, la sustituida, el telefono): no", !sc.SaltoDevuelve());
+            const BindingFlags Priv = BindingFlags.NonPublic | BindingFlags.Instance;
+            FieldInfo cp = typeof(RocolaOsFuenteSpotify).GetField("p", Priv), cs = typeof(RocolaOsFuenteSpotify).GetField("cuadrosSonido", Priv), cf = typeof(RocolaOsFuenteSpotify).GetField("finDecidido", Priv);
+            int hz = 44100; try { hz = (int)typeof(RocolaOsFuenteSpotify).GetField("hz", Priv).GetValue(s0); } catch { }
+            RocolaOsSpotifyPeticion qa = new RocolaOsSpotifyPeticion(u, "Prueba", 200000), qb = new RocolaOsSpotifyPeticion(u, "Prueba", 200000), qc = new RocolaOsSpotifyPeticion(u, "Prueba", 200000);
+            RocolaOsFuenteSpotify sa = new RocolaOsFuenteSpotify(u, "Prueba", 200000), sb = new RocolaOsFuenteSpotify(u, "Prueba", 200000), sd = new RocolaOsFuenteSpotify(u, "Prueba", 200000);
+            cp.SetValue(sa, qa); cs.SetValue(sa, (long)hz * 30);    // 30 s de 200
+            cp.SetValue(sb, qb); cs.SetValue(sb, (long)hz * 150);   // 150 s de 200
+            cp.SetValue(sd, qc); cs.SetValue(sd, (long)hz * 30); cf.SetValue(sd, 1);   // ya acabo sola (o fallo): manda su final
+            bool da = sa.SaltoDevuelve();
+            si("23: saltada a los 30 s de 200 (antes de la mitad): se devuelve, y la pedida queda cortada por la rocola sin devolver por el nucleo", da && Volatile.Read(ref qa.Fase) == RocolaOsSpotifyPeticion.Acabada && !qa.Devolver && qa.FinMotivo == RocolaOsSpotifyPeticion.Cortada);
+            si("23: ... y una segunda pregunta ya no devuelve (el final ya se tomo)", !sa.SaltoDevuelve());
+            si("23: saltada a los 150 s de 200 (pasada la mitad): no se devuelve", !sb.SaltoDevuelve() && Volatile.Read(ref qb.Fase) == RocolaOsSpotifyPeticion.Acabada);
+            si("23: si la fuente ya habia decidido su final, el telefono no devuelve (nunca dos veces) y la pedida no se toca", !sd.SaltoDevuelve() && Volatile.Read(ref qc.Fase) != RocolaOsSpotifyPeticion.Acabada);
+            // lo que decide «Saltar» del telefono (TfSaltaDevuelve): la de un cliente si; lo del telefono, lo que no devuelve y la de la casa nunca
+            si("23: saltar la de un cliente de Spotify que aun no sonaba: se devuelve", f.TfSaltaDevuelve(deCliente, new RocolaOsFuenteSpotify(u, "Prueba", 200000)));
+            si("23: la del telefono, la que no devuelve (regresar, el infinito) o un video: no", !f.TfSaltaDevuelve(delTelefono, new RocolaOsFuenteSpotify(u, "Prueba", 200000)) && !f.TfSaltaDevuelve(regresada, new RocolaOsFuenteSpotify(u, "Prueba", 200000)) && !f.TfSaltaDevuelve(video, null));
+            PlayItem deLaCasa = TfCancion(u); object casaAntes = RocolaOsCasaReg.Item;
+            try
+            {
+                RocolaOsCasaReg.Item = deLaCasa;
+                si("23: la de la casa (musica desde la app de Spotify) aun sin empezar a leerse: no (no se cobro)", !f.TfSaltaDevuelve(deLaCasa, new RocolaOsFuenteSpotify(u, "Prueba", 200000)));
+            }
+            finally { RocolaOsCasaReg.Item = casaAntes; }
+            si("23: una MP3 sin lector: no (y nada truena)", !f.TfSaltaDevuelve(TfCancion("/m/x.mp3"), null) && !f.TfSaltaDevuelve(null, null));
 
             // ---------------- 25: la letra del estado vivo
             si("25: la letra del renglon: cliente «S», telefono «T», no devuelve «N», video «V»", RocolaOsTfTipo(deCliente) == 'S' && RocolaOsTfTipo(delTelefono) == 'T' && RocolaOsTfTipo(regresada) == 'N' && RocolaOsTfTipo(video) == 'V');
