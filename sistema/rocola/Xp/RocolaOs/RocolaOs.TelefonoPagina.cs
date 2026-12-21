@@ -407,10 +407,11 @@ function papVacia(ok){aj('/papelera/vacia','POST',ok?'confirmo=1':'').then(funct
  if(a.pregunta){if(confirm(a.pregunta.t+'\n\n'+a.pregunta.x))papVacia(true);return}
  if(a.vaciando){var x=$('aviso');x.style.display='block';x.textContent='Vaciando la papelera…';setTimeout(function(){x.style.display='none';A.pap=null;A.html='';ajRinde();ajCarga(true)},1500)}})}
 ac.addEventListener('change',function(e){if(e.target.id=='grabFl')grabSube(e.target.files)});
-function grabSube(f){if(!f||!f.length||A.grabando)return;var i0=0,ok=0,msgs=[];A.grabando=true;
+function grabSube(f){if(!f||!f.length||A.grabando)return;var i0=0,ok=0,msgs=[],GT=209715200;A.grabando=true;/* (la 59) GT: el tope de una grabacion (200 MB, el de la rocola): la que pasa ni se sube */
  function pon(t){A.grab=t;var e=$('grabEst');if(e)e.textContent=t}
  function fin(){A.grabando=false;pon((ok?'Subí '+ok+(ok==1?' grabación.':' grabaciones.'):'No subí ninguna.')+(msgs.length?' '+msgs.join(' '):''));A.html='';ajCarga(true)}
  function sig(){if(i0>=f.length){fin();return}var a=f[i0++],x=new XMLHttpRequest();
+  if(a.size>GT){msgs.push(a.name+': pesa demasiado (el tope es de '+Math.round(GT/1048576)+' MB).');sig();return}
   x.open('POST',B+'api/bocinas/grabacion?nombre='+encodeURIComponent(a.name));
   x.upload.onprogress=function(e){if(e.lengthComputable)pon('Subiendo '+i0+' de '+f.length+' · '+a.name+' · '+Math.round(e.loaded*100/e.total)+' %')};
   x.onload=function(){var j={};try{j=JSON.parse(x.responseText)}catch(e){}if(x.status==200&&j.estado=='ok')ok++;else{msgs.push(a.name+': '+(j.error||'no se pudo')+'.');if(x.status==409||x.status==507){fin();return}}sig()};

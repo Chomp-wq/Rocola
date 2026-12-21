@@ -8,6 +8,8 @@
 #            subir (una cancion nueva, la repetida, la del mismo nombre y otro tamano, la que no es musica, el tope, un corte a medias; y con poco sitio y con el disco «sin revisar»)
 #            foto (la pantalla: solo con alguien mirando y la rocola libre) y recorrido (el ruido por una bocina, solo callada, y las marcas)
 #            pagina (el HTML y el JS de las ideas: sintaxis con node)
+#            grande (la 59, ERRORES-59 punto 19: una grabacion del barrido de 250 MB, que pasa del tope de 200: el celular recibe «pesa demasiado» y la rocola no le
+#                    corta la conexion de golpe; grande.py hace de navegador)
 #   W (la carpeta de trabajo), D0 (los datos de partida), PUERTO
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
@@ -288,6 +290,21 @@ EOF
     si "subir/sin revisar: con el disco «sin revisar» NO se sube nada (409 con el motivo) y el estado lo dice" bash -c "grep -q 'sin revisar' '$o/s1.json' && [ ! -d '$d/musica/A' ] && python3 -c \"import json;s=json.load(open('$o/e.json'))['ideas'];assert not s['subida']['puede'] and any(a['id']=='disco' for a in s['avisos'])\""
   else echo "MAL   subir4: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin subir4
+fi
+
+# ====================================================================================================================================
+if [[ " $escenas " == *" grande "* ]]; then
+  echo "== grande (una grabacion de mas de 200 MB desde el celular: el motivo llega y la conexion no se corta de golpe)"
+  d=$(datos grande); arranca grande "$d" 45 "$PF3" ROCOLA_LIBRE_MIN=0
+  if enlaza grande; then
+    sleep 2; o="$W/grande"
+    python3 "$G/grande.py" $PUERTO "/t/$K/api/bocinas/grabacion?nombre=grande.wav" > "$o/r.txt" 2>&1; sed 's/^/  /' "$o/r.txt"
+    si "grande: la rocola contesta 413 con el motivo («pesa demasiado»)" bash -c "grep -q '^respuesta 413 .*pesa demasiado' '$o/r.txt'"
+    si "grande: despues de contestar la rocola sigue recibiendo un momento (cierra sin «reset»: el navegador lee el motivo y no dice «se cortó la conexión»)" grep -q '^despues ok' "$o/r.txt"
+    si "grande: no se escribio nada (ni la grabacion ni su .parte)" bash -c "! find '$d' -name 'grande*' | grep -q ."
+    si "grande: despues el servidor sigue contestando" test "$(codigo "$T/api/estado")" = 200
+  else echo "MAL   grande: no se pudo enlazar"; mal=$((mal + 1)); fi
+  fin grande
 fi
 
 # ====================================================================================================================================

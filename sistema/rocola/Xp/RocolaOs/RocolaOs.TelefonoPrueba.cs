@@ -162,6 +162,8 @@ namespace Rocola
             // T4: la pagina deja de preguntar cuando el telefono ya no esta enlazado
             string pg = RocolaOsTelefonoPagina.Principal();
             Si("T4: la pagina para su reloj y su escucha al quedar sin enlace", pg.Contains("clearInterval(tim)") && pg.Contains("removeEventListener('visibilitychange',lee)") && pg.Contains("tim=setInterval(lee,2500)"));
+            // (la 59, ERRORES-59 punto 19) una grabacion de mas de 200 MB ni se sube: la pagina la mira antes, con el MISMO tope que la rocola
+            Si("19: la pagina no sube una grabacion que pasa del tope de la rocola (" + RocolaOsTelefonoIdeas.GrabacionTope + " bytes)", pg.Contains("GT=" + RocolaOsTelefonoIdeas.GrabacionTope.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";") && pg.Contains("if(a.size>GT){"));
             RocolaOsTelefono.BorraFallos();
             RocolaOsTelefono.QuitaTodos("la prueba (fin)");
             Si("al terminar no quedan telefonos y el archivo no guarda ninguno", RocolaOsTelefono.Cuantos == 0 && File.ReadAllText(RocolaOsTelefono.ArchivoRuta).Trim().Length == 0);

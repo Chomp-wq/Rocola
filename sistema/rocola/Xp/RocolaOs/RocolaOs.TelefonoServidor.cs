@@ -169,10 +169,33 @@ namespace Rocola
                     catch (IOException) { }
                     catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "atender al telefono", ex); try { Envia(ns, 500, "text/plain; charset=utf-8", Bytes("error")); } catch { } }
                     if (despues != null) { try { ns.Flush(); } catch { } try { despues(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "lo que sigue a una orden del telefono", ex); } }
+                    if (p.Largo > 0) CierraSinCortar(c, ns);   // (la 59, ERRORES-59 punto 19) una subida: lo que el telefono aun manda no se le corta de golpe
                 }
             }
             catch { }
             finally { try { c.Close(); } catch { } }
+        }
+
+        // (la 59, ERRORES-59 punto 19) UNA SUBIDA QUE NO SE LEYO ENTERA (pasaba del tope de 200 MB, no habia sitio, otra en marcha...): la rocola contesta
+        // despues de tirar solo 4 MB, y al cerrar con lo demas sin leer Linux manda un «reset» que borra la respuesta: el celular decia «se cortó la conexión».
+        // Ahora, ya contestado, se cierra solo el lado de la rocola (el celular ve el fin de la respuesta) y se sigue tirando lo que llega un rato (hasta 8 s
+        // y 64 MB, o hasta que el celular cierre): el navegador lee la respuesta y dice el motivo. Una subida que si se leyo entera sale en cuanto el celular cierra (2 s como mucho).
+        private static void CierraSinCortar(TcpClient c, NetworkStream ns)
+        {
+            try { ns.Flush(); c.Client.Shutdown(SocketShutdown.Send); } catch { return; }
+            try
+            {
+                c.Client.ReceiveTimeout = 2000;
+                byte[] b = new byte[64 * 1024]; long tirado = 0;
+                System.Diagnostics.Stopwatch reloj = System.Diagnostics.Stopwatch.StartNew();
+                while (reloj.ElapsedMilliseconds < 8000 && tirado < (64L << 20))
+                {
+                    int r = c.Client.Receive(b);
+                    if (r <= 0) break;
+                    tirado += r;
+                }
+            }
+            catch { }
         }
 
         private static Peticion Lee(NetworkStream ns)
