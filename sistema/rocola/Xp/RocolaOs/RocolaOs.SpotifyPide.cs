@@ -320,10 +320,8 @@ namespace Rocola
     internal static partial class RocolaOsSpotify
     {
         internal static string CarpetaPortadas { get { return RunSpotify("portadas"); } }
-        private static readonly ConcurrentQueue<RocolaOsSpotifyPista> portadasPorBajar = new ConcurrentQueue<RocolaOsSpotifyPista>();
         private static readonly ConcurrentDictionary<string, byte> portadasPedidas = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
-        private static Thread hiloPortadas;
-        private static readonly AutoResetEvent hayPortadas = new AutoResetEvent(false);
+        internal static void SueltaPortada(string ruta) { portadasPedidas.TryRemove(ruta, out _); }   // (se puede volver a pedir)
         // la portada se nombra por su DISCO (portadas/<id del disco>.jpg, el mismo nombre que le da el catalogo: asi no se baja dos veces) y, si
         // la pista no trae disco, por la cancion (portadas/<id de la cancion>.jpg)
         internal static string RutaPortada(RocolaOsSpotifyPista p)
@@ -350,9 +348,8 @@ namespace Rocola
             if (ruta != null && File.Exists(ruta)) return ruta;
             if (string.IsNullOrEmpty(p.PortadaUrl) || !UrlDePortadaVale(p.PortadaUrl)) return null;
             if (ruta == null || !portadasPedidas.TryAdd(ruta, 0)) return null;
-            portadasPorBajar.Enqueue(p);
-            if (hiloPortadas == null) { lock (portadasPedidas) { if (hiloPortadas == null) hiloPortadas = RocolaOs.Hilo("spotify-portadas", BajaPortadas); } }
-            hayPortadas.Set();
+            // (spotify-11, spotify-bug-4) por el bajador del catalogo: conexion ya abierta, varias a la vez y, si la red tropieza, otra vez a los 15 y 60 s
+            RocolaOsSpotifyCatalogoPortadas.BajaFija(p.PortadaUrl, ruta, p);
             return null;
         }
         // solo las de Spotify (https://i.scdn.co/...) y, en las pruebas, las de esta maquina
@@ -362,28 +359,6 @@ namespace Rocola
             if (!System.Uri.TryCreate(u, UriKind.Absolute, out x)) return false;
             if (x.Scheme == "https" && (x.Host == "i.scdn.co" || x.Host.EndsWith(".scdn.co", StringComparison.Ordinal) || x.Host.EndsWith(".spotifycdn.com", StringComparison.Ordinal))) return true;
             return x.Scheme == "http" && x.Host == "127.0.0.1";
-        }
-        private static void BajaPortadas()
-        {
-            using (HttpClient h = new HttpClient() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 2 * 1024 * 1024 })
-                while (!parar)
-                {
-                    RocolaOsSpotifyPista p;
-                    if (!portadasPorBajar.TryDequeue(out p)) { hayPortadas.WaitOne(2000); continue; }
-                    string ruta = RutaPortada(p);
-                    try
-                    {
-                        Directory.CreateDirectory(CarpetaPortadas);
-                        byte[] b = h.GetByteArrayAsync(p.PortadaUrl).GetAwaiter().GetResult();
-                        if (b.Length < 4 || b[0] != 0xFF || b[1] != 0xD8) { Apunta("la portada de " + p.Uri + " no es un JPEG: no se usa"); continue; }
-                        File.WriteAllBytes(ruta + ".n", b);
-                        File.Move(ruta + ".n", ruta, true);
-                        // (22-11-2026) a lo que ya suena o espera en la cola sin portada (se pidio antes de que bajara), se le pone ahora
-                        string u = p.Uri, r = ruta; RocolaOsSpotifyPista pp = p;
-                        RocolaOs.Encarga("spotify:portada", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsSpotifyPortadaLlego(pp, r); });
-                    }
-                    catch (Exception ex) { portadasPedidas.TryRemove(ruta, out _); Apunta("no se pudo bajar la portada de " + p.Uri + ": " + ex.GetType().Name); }
-                }
         }
         // al arrancar: las portadas de mas de un dia se borran (estan en la memoria: que no se acumulen si la rocola pasa dias sin reiniciar)
         internal static void LimpiaPortadas()
@@ -432,8 +407,11 @@ namespace Rocola
             todos.AddRange(queue);
             foreach (PlayItem it in todos)
             {
-                if (it == null || it.IsVideo || it.Song == null || it.Disc != null || !string.Equals(it.Song.Path, p.Uri, StringComparison.Ordinal)) continue;
-                it.Disc = RocolaOsSpotifyDiscoDePortada(p, ruta);
+                if (it == null || it.IsVideo || it.Song == null || it.Disc != null) continue;
+                // (spotify-11) la de esa uri y las del mismo disco (comparten el archivo de la portada)
+                RocolaOsSpotifyPista q = p;
+                if (!string.Equals(it.Song.Path, p.Uri, StringComparison.Ordinal) && (!RocolaOsSpotify.Pistas.TryGetValue(it.Song.Path ?? "", out q) || RocolaOsSpotify.RutaPortada(q) != ruta)) continue;
+                it.Disc = RocolaOsSpotifyDiscoDePortada(q, ruta);
                 n++;
                 if (object.ReferenceEquals(it, nowPlaying)) suena = true;
             }
