@@ -501,8 +501,19 @@ namespace Rocola
         private static bool soloistTuvoSesion;
         internal static string ArchivoReinicia { get { return Path.Combine(CarpetaSoloist, "reinicia"); } }
         private static long sinSesionDesdeMs, ultimoAuthPedidoMs, ultimoReiniciaMs;
-        private static int reiniciosHoy; private static DateTime reiniciosDia;
+        private static int reiniciosHoy; private static string reiniciosDia;
         private static bool sordoConfigurado, reiniciaPedido, topeAvisado;
+        // (la 59, punto 11) LOS REINICIOS PEDIDOS HOY, TAMBIEN LOS DE ANTES DE REABRIR LA ROCOLA: antes la cuenta vivia solo en memoria y cada arranque
+        // empezaba en «1 de 6 hoy» (en el bar, dos veces el mismo dia el 16 y el 17-12). Ahora sale del diario de Spotify (rocola_spotify_dias.txt,
+        // que ya los guarda: reinicios_soloist), que sobrevive a reabrir el programa y a apagar el equipo; con el reloj mal puesto el diario no cuenta
+        // y vale la de esta sesion. EL DIA cambia a las 8 de la manana, como el diario y la noche de XP (antes, a medianoche): una noche del bar es un dia.
+        internal static int ReiniciosDeHoy()
+        {
+            string k = AtraccionSemanaDatos.ClaveDia(DateTime.Now);
+            if (k != reiniciosDia) { reiniciosDia = k; reiniciosHoy = 0; topeAvisado = false; }
+            long d = RocolaOsSpotifyDiario.ReiniciosHoy();
+            return (int)Math.Max(reiniciosHoy, Math.Min(int.MaxValue, d));
+        }
         private static void Sordo(long ahora)
         {
             if (!sordoConfigurado)
@@ -540,9 +551,7 @@ namespace Rocola
             foreach (RocolaOsSpotifyPeticion v in vivas)
                 if (Volatile.Read(ref v.Fase) == RocolaOsSpotifyPeticion.Suena && Volatile.Read(ref v.Motivo) == 0) return;   // (nunca con una pedida sonando)
             if (reiniciaPedido && ahora - ultimoReiniciaMs < SordoEntreMs) return;
-            DateTime hoy = DateTime.Now.Date;
-            if (hoy != reiniciosDia) { reiniciosDia = hoy; reiniciosHoy = 0; topeAvisado = false; }
-            if (reiniciosHoy >= SordoPorDia)
+            if (ReiniciosDeHoy() >= SordoPorDia)
             {
                 if (!topeAvisado) { topeAvisado = true; Apunta("Soloist sigue sordo pero ya se pidieron " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " reinicios hoy: no se pide otro hasta manana"); }
                 return;
@@ -561,9 +570,10 @@ namespace Rocola
             }
             catch (Exception ex) { UltimoError = "no se pudo pedir el reinicio de Soloist: " + ex.GetType().Name; Apunta(UltimoError); ultimoReiniciaMs = ahora; reiniciaPedido = true; return; }
             reiniciaPedido = true; ultimoReiniciaMs = ahora; reiniciosHoy++; RocolaOsSpotifyDiario.Reinicio();   // (2-12-2026, el diario)
+            RocolaOsSpotifyDiario.Guarda();   // (la 59, punto 11) al momento (son pocos): si la rocola se reabre enseguida, el reinicio ya cuenta
             sinSesionDesdeMs = 0; Volatile.Write(ref NoEmpezoSeguidas, 0); soloistTuvoSesion = false;   // (E2: el Soloist que vuelve a arrancar tampoco ha tenido sesion todavia)
             reiniciaHay = true; Volatile.Write(ref reiniciaMiradoMs, ahora);   // (2-12-2026: PuedePedir ve el archivo al momento; lo de «congelado» sigue hasta que conteste o se reconecte)
-            Apunta("SOLOIST VIVO PERO SORDO: " + motivo + "; se pide al vigilante reiniciarlo (archivo reinicia; " + reiniciosHoy.ToString(CultureInfo.InvariantCulture) + " de " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " hoy)");
+            Apunta("SOLOIST VIVO PERO SORDO: " + motivo + "; se pide al vigilante reiniciarlo (archivo reinicia; " + ReiniciosDeHoy().ToString(CultureInfo.InvariantCulture) + " de " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " hoy)");
         }
 
         // ---------- (2-12-2026, N7) SOLOIST CONGELADO DESPUES DE CONTESTAR ----------

@@ -142,7 +142,7 @@ namespace Rocola
             return mal == 0 ? 0 : 1;
         }
 
-        // (la 59, ERRORES-59: punto 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
+        // (la 59, ERRORES-59: puntos 11 y 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
         private static int PruebaLa59(Action<bool, string> ok)
         {
             string dir = Path.Combine(Path.GetTempPath(), "rocola-prueba-nucleo-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
@@ -173,6 +173,22 @@ namespace Rocola
                 VaciaBitacora();
                 t = File.ReadAllText(buena);
                 ok(t.Contains("se perdieron") && t.Contains("relleno 399") && pendienteBitacora == null && perdidoBitacora == 0, "12: al escribir, un renglon dice cuanto se perdio");
+
+                // PUNTO 11: el tope de 6 reinicios de Soloist al dia cuenta tambien los de antes de reabrir la rocola (del diario de Spotify)
+                string rutaDiario = RocolaOsSpotifyDiario.RutaPrueba;
+                try
+                {
+                    RocolaOsSpotifyDiario.Reinicia(); RocolaOsSpotifyDiario.RutaPrueba = Path.Combine(dir, "rocola_spotify_dias.txt");
+                    RocolaOsSpotifyDiario.Carga();
+                    for (int i = 0; i < SordoPorDia; i++) RocolaOsSpotifyDiario.Reinicio();
+                    RocolaOsSpotifyDiario.Guarda();
+                    RocolaOsSpotifyDiario.Reinicia();   // (como reabrir la rocola: la memoria vacia)
+                    reiniciosHoy = 0; reiniciosDia = null;
+                    ok(ReiniciosDeHoy() == 0 || DateTime.Now.Year < 2026, "11: sin leer el diario, la sesion no lleva ninguno (" + ReiniciosDeHoy() + ")");
+                    RocolaOsSpotifyDiario.Carga();
+                    ok(DateTime.Now.Year < 2026 || ReiniciosDeHoy() == SordoPorDia, "11: reabierta la rocola, los " + SordoPorDia + " de hoy siguen contando (" + ReiniciosDeHoy() + "): el tope se respeta");
+                }
+                finally { RocolaOsSpotifyDiario.Reinicia(); RocolaOsSpotifyDiario.RutaPrueba = rutaDiario; reiniciosHoy = 0; reiniciosDia = null; }
             }
             finally
             {
