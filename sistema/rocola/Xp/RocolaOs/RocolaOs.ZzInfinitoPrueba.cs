@@ -401,6 +401,21 @@ namespace Rocola
                 InfSi("sin semilla, con banda entre lo mas pedido y sin genero en los archivos: no sale ni lo de genero desconocido (" + malas + " de 200, " + sinNada + " sin nada)", malas == 0 && sinNada == 0);
             }
 
+            // ---------- (infinito-1, b4) TODA LA NOCHE CUENTA LO PUESTO A MANO: 8 a mano y 60 del infinito; las 8 siguen en la semilla y mandan
+            {
+                List<InfVisto> v = new List<InfVisto>(); long ms = 5000000000L;
+                for (int i = 0; i < 70; i++)
+                {
+                    InfVisto x = RocolaOsInfVistoDe("T" + i, "A" + i, "/m/" + i + ".mp3", ""); x.Ms = ms + i * 225000L; x.Manual = i < 10; x.DeInf = !x.Manual;
+                    RocolaOsInfRecuerda(v, x);
+                }
+                InfPedido p = new InfPedido(); RocolaOsInfHistoria(p, v, ms + 69 * 225000L);
+                double man = 0, inf = 0; int nm = 0, ni = 0; foreach (InfSemilla s in p.Semillas) if (s.Manual) { man += s.Peso; nm++; } else { inf += s.Peso; ni++; }
+                InfSi("la semilla guarda lo puesto a mano de la noche (" + nm + " a mano, " + ni + " suyas; pesos " + D2(man) + " contra " + D2(inf) + ")", nm == 8 && ni == 7 && man > 3 * inf);
+                InfPedido q = new InfPedido(); RocolaOsInfHistoria(q, v, ms + 17L * 3600000);
+                InfSi("pasadas 12 h ya no cuenta", q.Semillas.Count == 0 && q.Recientes.Count == 0);
+            }
+
             // ---------- LA FILA
             // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
             {

@@ -757,7 +757,17 @@ namespace Rocola
                 InfArtista a; if (!ix.Artistas.TryGetValue(s.P.ArtKey, out a)) continue;
                 arts[a.Key] = a;
                 // los que escucha la misma gente (la tabla de parecidos): los 14 primeros de cada artista de la semilla
-                if (a.Parecidos != null) { int k = 0; foreach (KeyValuePair<string, float> kv in a.Parecidos) { InfArtista b; if (k++ < 14 && ix.Artistas.TryGetValue(kv.Key, out b)) arts[b.Key] = b; } }
+                if (a.Parecidos != null)
+                {
+                    int k = 0;
+                    foreach (KeyValuePair<string, float> kv in a.Parecidos)
+                    {
+                        InfArtista b; if (k++ >= 14 || !ix.Artistas.TryGetValue(kv.Key, out b)) continue;
+                        arts[b.Key] = b;
+                        // (infinito-1) de lo puesto a mano, tambien los parecidos de los parecidos: hay de donde escoger en una noche larga
+                        if (s.Manual && b.Parecidos != null) { int j = 0; foreach (KeyValuePair<string, float> k2 in b.Parecidos) { InfArtista c; if (j++ < 6 && ix.Artistas.TryGetValue(k2.Key, out c)) arts[c.Key] = c; } }
+                    }
+                }
             }
             Dictionary<string, double> generos = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (InfSemilla s in sem) if (!string.IsNullOrEmpty(s.P.Genero)) { double v; generos.TryGetValue(s.P.Genero, out v); generos[s.P.Genero] = v + s.Peso + (ReferenceEquals(s, ancla) ? total : 0); }

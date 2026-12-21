@@ -164,8 +164,8 @@ namespace Rocola
             Action<InfPieza, bool> suena = delegate (InfPieza p, bool manual)
             {
                 InfVisto v = RocolaOsInfVistoDe(p.Titulo, p.Artista, p.Ruta ?? p.Uri ?? "", "");
-                v.Ms = ms; v.Manual = manual; v.DeInf = !manual; vistos.Add(v);
-                InfNocheGuarda(vistos, ms);
+                v.Ms = ms; v.Manual = manual; v.DeInf = !manual;
+                RocolaOsInfRecuerda(vistos, v);
                 sonadas.Add(p.Clave);
                 ms += InfNocheDuraMs;
             };
@@ -181,7 +181,7 @@ namespace Rocola
             while (ms - ini < 11L * 3600000)
             {
                 int h = (int)((ms - ini) / 3600000);
-                InfPedido ped = InfNochePedido(vistos, ms);
+                InfPedido ped = new InfPedido(); RocolaOsInfHistoria(ped, vistos, ms);
                 ped.SpotifyOk = true;
                 InfEleccion e = RocolaOsInfElige(ix, ped, rnd, null);
                 if (e.Pieza == null) { sinNada++; ms += InfNocheDuraMs; continue; }
@@ -204,27 +204,5 @@ namespace Rocola
             maxArt = 0; foreach (int v in porArtista.Values) maxArt = Math.Max(maxArt, v);
         }
 
-        // lo que hacen RocolaOsInfMiraLoQueSuena y RocolaOsInfPide (aqui: la version de antes, a mano)
-        private static void InfNocheGuarda(List<InfVisto> vistos, long ahoraMs)
-        {
-            long corte = ahoraMs - 3 * 3600000;
-            while (vistos.Count > 0 && (vistos[0].Ms < corte || vistos.Count > 120)) vistos.RemoveAt(0);
-        }
-        private static InfPedido InfNochePedido(List<InfVisto> vistos, long ahoraMs)
-        {
-            InfPedido ped = new InfPedido();
-            int k = 0;
-            for (int i = vistos.Count - 1; i >= 0 && ped.Semillas.Count < 15; i--, k++)
-            {
-                InfVisto v = vistos[i];
-                InfPieza p = new InfPieza { Titulo = v.Titulo, Artista = v.Artista, ArtKey = v.ArtKey, TitKey = v.TitKey };
-                if (v.Spotify) p.Uri = v.Llave; else p.Ruta = v.Llave.Length > 0 ? v.Llave : null;
-                ped.Semillas.Add(new InfSemilla { P = p, Peso = (v.Manual ? 2.0 : 0.7) * Math.Pow(0.85, k), Manual = v.Manual });
-            }
-            foreach (InfVisto v in vistos) { ped.Recientes.Add(v.Clave); if (v.Llave.Length > 0) ped.Recientes.Add(v.Llave); }
-            for (int i = vistos.Count - 1; i >= 0 && ped.UltimosArtistas.Count < 3; i--) ped.UltimosArtistas.Add(vistos[i].ArtKey);
-            for (int i = vistos.Count - 1, m = 0; i >= 0 && m < 2; i--, m++) { ped.MuyRecientes.Add(vistos[i].Clave); if (vistos[i].Llave.Length > 0) ped.MuyRecientes.Add(vistos[i].Llave); }
-            return ped;
-        }
     }
 }
