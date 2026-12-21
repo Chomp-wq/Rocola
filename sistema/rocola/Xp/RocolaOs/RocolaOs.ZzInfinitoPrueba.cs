@@ -68,6 +68,13 @@ namespace Rocola
             InfSi("con un invitado de la lista tampoco: «CHANEL» de «Becky G, Peso Pluma», «Bizarrap, Natanael Cano», «Peso Pluma: Bzrp Music Sessions» de Bizarrap, «100 Años (Con Calibre 50)», «(with Peso Pluma)», «Otro & Junior H», «feat. Grupo Frontera»",
                 mod("Becky G, Peso Pluma", "CHANEL") && mod("Bizarrap, Natanael Cano", "Natanael Cano: Bzrp Music Sessions, Vol. 59/66") && mod("Bizarrap", "Peso Pluma: Bzrp Music Sessions, Vol. 55/66")
                 && mod("Carlos Rivera", "100 Años (Con Calibre 50)") && mod("Ozuna", "Algo (with Peso Pluma)") && mod("Otro & Junior H", "Una") && mod("Alguien feat. Grupo Frontera", "Otra") && mod("Alguien", "Otra feat. Natanael Cano"));
+            {   // (infinito-b2) las palabras del nombre
+                Func<string, bool> reg = art => RocolaOsInfEsRegional(new InfPieza { Artista = art, ArtKey = RocolaOsInfArtKey(art) }, null);
+                InfSi("por su nombre son banda o regional: La Original Banda El Limón, Banda Cuisillos, Banda Los Sebastianes, Mariachi Vargas, «Los Norteños»; no lo son Banda Blanca, Caifanes, The Band ni Bandalos Chinos",
+                    reg("La Original Banda El Limón") && reg("Banda Cuisillos") && reg("Banda Los Sebastianes") && reg("Mariachi Vargas de Tecalitlán") && reg("Los Norteños")
+                    && !reg("Banda Blanca") && !reg("Caifanes") && !reg("The Band") && !reg("Bandalos Chinos"));
+                InfSi("de ahora (lista): La Trakalosa, Banda Los Sebastianes, Grupo Codiciado, Clave Especial", mod("Edwin Luna y La Trakalosa de Monterrey", "X") && mod("Banda Los Sebastianes", "X") && mod("Grupo Codiciado", "X") && mod("Clave Especial", "X"));
+            }
             InfSi("sin invitado de la lista sigue valiendo: «El Fantasma» de Árbol, «September» de «Earth, Wind & Fire», «CHANEL» de Becky G sola, «Rakata» de «Wisin & Yandel», «Quevedo: Bzrp Music Sessions»",
                 !mod("Árbol", "El Fantasma") && !mod("Earth, Wind & Fire", "September") && !mod("Becky G", "CHANEL") && !mod("Wisin & Yandel", "Rakata") && !mod("Bizarrap, Quevedo", "Quevedo: Bzrp Music Sessions, Vol. 52"));
             // ---------- la lista de gustos de fabrica
@@ -517,6 +524,21 @@ namespace Rocola
                 List<RocolaOsSpotifyCatalogoCancion> top = new List<RocolaOsSpotifyCatalogoCancion>();
                 for (int i = 1; i <= 3; i++) top.Add(new RocolaOsSpotifyCatalogoCancion { Uri = "spotify:track:banco" + (k++).ToString(CultureInfo.InvariantCulture), Titulo = "Exito " + i + " de " + a.Nombre, Artista = a.Nombre, DuracionMs = 230000 });
                 a.DeSpotify = RocolaOsInfDeSpotify(a, top, ix);
+            }
+            // (infinito-b2) EL CATALOGO ENTERO: los que son banda o regional solo por su nombre (antes pasaban por otra cosa). Para revisarlos a ojo.
+            {
+                List<string> nuevos = new List<string>(), tabla = new List<string>();
+                foreach (string l in Encoding.UTF8.GetString(datos).Split('\n'))
+                {
+                    if (l.Length < 3 || l[0] != 'A' || l[1] != '\t') continue;
+                    string[] c = l.TrimEnd('\r').Substring(2).Split('\t');
+                    if (!RocolaOsInfNombreDeBanda(c[0]) || (c.Length > 1 && (c[1] == "Regional" || Array.IndexOf(RocolaOsInfGenerosNoBanda, c[1]) >= 0))) continue;
+                    InfArtista a; ix.Artistas.TryGetValue(RocolaOsInfArtKey(c[0]), out a);
+                    if (a != null && a.Clase == 'R') continue;
+                    ((a != null && (a.Clase == 'T' || a.Clase == 'N')) ? tabla : nuevos).Add(c[0] + " (" + (c.Length > 1 ? c[1] : "") + ")");
+                }
+                Console.WriteLine("      catalogo: " + nuevos.Count + " artistas que ahora son banda o regional por su nombre: " + string.Join("; ", nuevos));
+                Console.WriteLine("      catalogo: " + tabla.Count + " con esas palabras que la tabla deja fuera: " + string.Join("; ", tabla));
             }
             Random rnd = new Random(2412);
             // LA TABLA DE PARECIDOS (va dentro del programa)

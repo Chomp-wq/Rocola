@@ -129,6 +129,7 @@ namespace Rocola
             "herencia de patrones", "legado 7", "t3r elemento", "hernan herrera", "jasiel nunez", "ulices chaidez", "marca mp", "remmy valenzuela",
             "regulo caro", "el makabelico", "luis r. conriquez", "grupo arriesgado", "banda el recodo", "julion alvarez", "banda carnaval", "la adictiva",
             "los plebes del rancho de ariel camacho", "ariel camacho", "virlan garcia", "joan sebastian y banda", "conjunto rio grande", "la septima banda",
+            "la trakalosa de monterrey", "la trakalosa", "edwin luna", "banda los sebastianes", "grupo codiciado", "clave especial",
         };
         // GRUPERO, NORTENO, CUMBIA, RANCHERO Y BALADA GRUPERA que el catalogo llama «Latino» o «Pop» (Los Bukis salia en un tramo de rock en espanol): cuentan
         // como regional (solo con regional puesto a mano). Los que el catalogo ya llama «Regional» no hace falta ponerlos aqui.
@@ -291,6 +292,19 @@ namespace Rocola
         {
             return x.Navidena || x.Genero == "Navidad" || RocolaOsInfTiene(x.Titulo, RocolaOsInfPalabrasNavidad) || RocolaOsInfTiene(x.Disco, RocolaOsInfPalabrasNavidad);
         }
+        // (infinito-b2) EL NOMBRE DEL ARTISTA LO DICE: «Banda Cuisillos» o «La Original Banda El Limon» no traen genero ni estan en la tabla. Por palabras
+        // enteras. Las que la tabla marca tropical o «ninguna» no cuentan (se miran antes), ni las que el catalogo llama de otro genero
+        // (NG La Banda, salsa; Banda de Turistas, rock: en el catalogo entero salian asi 16 que no son de banda), ni estas brasilenas y demas.
+        private static readonly string[] RocolaOsInfNombreBanda = { " banda ", " norteno ", " nortena ", " nortenos ", " nortenas ", " mariachi ", " tamborazo ", " sierreno ", " sinaloense " };
+        private static readonly string[] RocolaOsInfNoEsBanda = { "banda blanca", "banda black rio", "banda bassotti", "banda eva", "banda calypso", "la banda trapera del rio", "banda do mar", "banda reflexu s", "banda reflexus", "dida banda feminina" };
+        private static readonly string[] RocolaOsInfGenerosNoBanda = { "Tropical", "Rock", "Pop", "Hip-Hop", "Punk", "Metal" };
+        private static bool RocolaOsInfNombreDeBanda(string artista)
+        {
+            if (!RocolaOsInfTiene(artista, RocolaOsInfNombreBanda)) return false;
+            string n = " " + MotorBusqueda.Normaliza(artista) + " ";
+            foreach (string e in RocolaOsInfNoEsBanda) if (n.IndexOf(" " + e + " ", StringComparison.Ordinal) >= 0) return false;
+            return true;
+        }
         private static bool RocolaOsInfEsRegional(InfPieza x, InfArtista a)
         {
             // la tabla de parecidos sabe mas que la etiqueta «Regional» del catalogo, que es muy ancha (ahi caen Juan Gabriel, Lucero, La Lupita y Los Ángeles
@@ -299,6 +313,8 @@ namespace Rocola
             if (RocolaOsInfTiene(x.GeneroCrudo, RocolaOsInfPalabrasDuro)) return true;
             if (a != null && (a.Clase == 'T' || a.Clase == 'N')) return false;
             lock (rocolaOsInfTropicalNombres) { if (rocolaOsInfTropicalNombres.Count == 0) foreach (string m in RocolaOsInfTropicalNombres) rocolaOsInfTropicalNombres.Add(RocolaOsPgNombres.ClaveArtista(m)); if (rocolaOsInfTropicalNombres.Contains(x.ArtKey)) return false; }
+            bool otroGenero = a != null && a.Fama > 0 && a.Genero != null && Array.IndexOf(RocolaOsInfGenerosNoBanda, a.Genero) >= 0;   // (lo dice el catalogo)
+            if (!otroGenero && (RocolaOsInfNombreDeBanda(x.Artista) || (a != null && RocolaOsInfNombreDeBanda(a.Nombre)))) return true;
             if (RocolaOsInfTiene(x.GeneroCrudo, RocolaOsInfPalabrasTropical)) return false;
             if (x.Genero == "Regional" || (a != null && a.Genero == "Regional")) return true;
             lock (rocolaOsInfRegionalNombres) { if (rocolaOsInfRegionalNombres.Count == 0) foreach (string m in RocolaOsInfRegionalNombres) rocolaOsInfRegionalNombres.Add(RocolaOsPgNombres.ClaveArtista(m)); if (rocolaOsInfRegionalNombres.Contains(x.ArtKey)) return true; }
