@@ -56,6 +56,9 @@ namespace Rocola
                     }
                     catch (Exception ex)
                     {
+                        // (la 59, ERRORES-59 punto 2) con el disco de lo grande LLENO se sigue usando: lo que ya esta se lee y no cae en la carpeta de datos,
+                        // que se llenaria detras (RocolaOs/RocolaOs.DatosLlena.cs); con otro error, como antes
+                        if (RocolaOsDatosLlena.SigueGrande(d, ex)) return carpeta = d;
                         // a la salida de errores: el lanzador la apunta en su registro
                         try { Console.Error.WriteLine("rocola-xp: no se puede usar ROCOLA_IA_DATOS=" + d + " (" + ex.Message + "): el material de la IA, las miniaturas y el respaldo van a la carpeta de datos"); } catch { }
                         fallo = true;

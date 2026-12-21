@@ -246,6 +246,8 @@ namespace Rocola
                 foreach (string n in lista) if (Busca(n) == null) Apunta("andamio", "ROCOLA_OS nombra «" + n + "», que no es ninguna funcion registrada");
             string ap = Activo ? AjustesProblema : null;
             if (ap != null) Apunta("andamio", ap);
+            // (la 59, ERRORES-59 punto 2) la carpeta de datos (o la de lo grande) no dejaba escribir al arrancar y se sigue usando (RocolaOs.DatosLlena.cs)
+            if (Activo) { string dl = RocolaOsDatosLlena.Motivo, dg = RocolaOsDatosLlena.MotivoGrande; if (dl != null) Apunta("datos", dl); if (dg != null) Apunta("datos", dg); }
             if (Activo) DespuesDeArrancarLosAjustes(r);   // (sin ROCOLA_OS no se toca rocola_os.txt)   // (lo que quedo por guardar antes de tener la rocola, y el respaldo: RocolaOs.Ajustes.cs)
             foreach (RocolaOsFuncion f in si)
             {
