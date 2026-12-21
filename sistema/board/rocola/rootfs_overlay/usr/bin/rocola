@@ -160,7 +160,8 @@ equipo_sistema() {
 	lee1 /sys/class/drm/card0/device/power_dpm_state; _s=${_l1:-sin_estado}
 	lee1 /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor; _g=${_l1:-sin_gobernador}
 	_t=; for _x in /sys/class/hwmon/hwmon*/temp1_input; do [ -r "$_x" ] || continue; lee1 "$_x"; _t="$_t ${_l1:-?}"; done
-	hres_lee; turbo_lee
+	hres_lee
+	turbo_lee
 	apunta "[equipo] $1: ${_h:-hres_active ? (no se pudo leer $TIMER_LIST)}${_hx:+ (nucleo sin CONFIG_HIGH_RES_TIMERS)}; radeon dpm nivel=$_r estado=$_s; cpu gobernador=$_g turbo=${_tb:-no_hay}; temperaturas(mC):${_t:- ?}; el detalle en $_E"
 }
 PRIMERA=1
