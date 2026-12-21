@@ -7,6 +7,12 @@ using System.Globalization;
 
 namespace Rocola
 {
+    // (la 59, sonido-2) para la prueba del retraso: abre la salida como el motor (AbreLaTarjeta) y la cierra. true si algo abrio
+    internal static partial class SalidaNueva
+    {
+        internal static bool PruebaAbreYCierra() { bool ok = AbreLaTarjeta(false); if (ok) Cierra("prueba", false); return ok; }
+    }
+
     internal static class RocolaOsTecnicasCPrueba
     {
         private static int bien, mal;
@@ -96,6 +102,14 @@ namespace Rocola
             for (int cl = 0; cl < 1000; cl++) { izq &= y[cl * 2] == x[cl * 2]; der &= y[cl * 2 + 1] == (cl >= d ? x[(cl - d) * 2 + 1] : 0f); }
             Si("el canal izquierdo no se toca (retraso en el derecho)", izq);
             Si("el derecho sale exactamente 100 cuadros despues, partido en trozos raros", der);
+            // (la 59, sonido-2) al abrir la tarjeta otra vez el anillo va en ceros: antes soltaba de golpe lo de antes de cerrarla
+            bloque = new float[2 * d]; for (int i = 0; i < bloque.Length; i++) bloque[i] = 0.5f;
+            RocolaOsRetardoCanal.Aplica(bloque, d);
+            bool abrio = SalidaNueva.PruebaAbreYCierra();
+            bloque = new float[2 * d]; RocolaOsRetardoCanal.Aplica(bloque, d);
+            bool calla = true; for (int i = 0; i < bloque.Length; i++) calla &= bloque[i] == 0f;
+            if (abrio) Si("al abrir la tarjeta el canal retrasado sale en silencio (nada de lo de antes)", calla);
+            else Info("sin ALSA en esta maquina: no se comprueba el retraso al abrir la tarjeta");
             RocolaOsRetardoCanal.Pon(0, 0);
             Si("con el retraso en 0 el motor no lo llama", RocolaOsRetardoCanal.Cuadros == 0);
             Si("0,5 ms son 22 cuadros y 40 ms 1 764", RocolaOsTecnicasC.RetardoCuadros(1) == 22 && RocolaOsTecnicasC.RetardoCuadros(80) == 1764 && RocolaOsTecnicasC.RetardoTexto(25) == "12,5 ms" && RocolaOsTecnicasC.RetardoTexto(80) == "40,0 ms");
