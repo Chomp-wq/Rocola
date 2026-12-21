@@ -151,6 +151,7 @@ namespace Rocola
             internal Dictionary<string, List<KeyValuePair<Track, Album>>> Tuyas;                      // tus canciones de ese artista, por esa clave (se arma al llegar la primera pagina)
             internal Dictionary<string, List<KeyValuePair<Track, Album>>> TuyasSinNumero;             // y por la clave de su titulo sin el numero de pista de delante («04 Titulo»)
             internal readonly HashSet<Track> Usadas = new HashSet<Track>();
+            internal bool SinBiblioteca;   // (la 59, pantalla-3) «Tuyas» se armo con la biblioteca armandose (vacia): se rehace la siguiente vez que se abra su pared
         }
         private Dictionary<Album, RocolaOsSpotifyCancionesDe> rocolaOsSpCancionesDe;
 
@@ -178,7 +179,29 @@ namespace Rocola
                 rocolaOsSpCancionesDe[a] = new RocolaOsSpotifyCancionesDe { ArtistaId = artistaId, Nombre = n };
             }
             else if (oro && (string.IsNullOrEmpty(a.CoverPath) || !System.IO.File.Exists(a.CoverPath))) a.CoverPath = RocolaOsDoradoPortada();   // (el recorte de /run la pudo borrar)
+            // (la 59, pantalla-3) UN DISCO DORADO ARMADO MIENTRAS SE ARMABA LA BIBLIOTECA (los primeros segundos al prender, o un escaneo tras copiar musica): tus canciones de ese
+            // artista aun no estaban (RocolaOsDoradoTusCanciones da nada con libBuilding), asi que las suyas entraron como pistas de Spotify y el disco se quedaba asi toda la
+            // sesion (la pared unida de tu artista reusa el mismo disco). Ya con la biblioteca lista, al abrir otra vez su pared se arma de nuevo: las paginas salen de la
+            // memoria del cliente (PaginaYa: 0 peticiones) y tus canciones suenan desde tu MP3. No si se esta pidiendo algo ni si alguien esta dentro de el ahora
+            RocolaOsSpotifyCancionesDe cv;
+            if (!libBuilding && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cv) && cv.SinBiblioteca && !cv.Pidiendo
+                && !(ReferenceEquals(currentAlbum, a) && panelSongs != null && panelSongs.Visible))
+            {
+                a.Tracks.Clear();
+                rocolaOsSpCancionesDe[a] = new RocolaOsSpotifyCancionesDe { ArtistaId = artistaId, Nombre = n };
+                if (rocolaOsSpFichaFallo != null) rocolaOsSpFichaFallo.Remove(a);
+                if (rocolaOsSpPedidoElegido != null) rocolaOsSpPedidoElegido.Remove(a);   // (que la ficha lo pida ya, sin esperar los 15 s del reintento)
+                RocolaOs.Apunta("spotify_catalogo", "«" + (oro ? "Lo mejor de " + n : a.Artist) + "»: se arma otra vez (antes se armo sin tu biblioteca)");
+            }
             return a;
+        }
+        // tus canciones de ese artista, la primera vez que hacen falta; si la biblioteca se esta armando se apunta, para rehacerlo despues (la 59, pantalla-3)
+        private void RocolaOsDoradoArmaTuyas(RocolaOsSpotifyCancionesDe c)
+        {
+            if (c.Tuyas != null) return;
+            c.SinBiblioteca = libBuilding;
+            c.Tuyas = RocolaOsDoradoTusCanciones(c.Nombre, out c.TuyasSinNumero);
+            if (libBuilding) c.SinBiblioteca = true;   // (empezo a armarse mientras se leia)
         }
         // (g52) se quedo elegida en la pared: su 1a pagina, para que la ficha y el letrero de XP digan cuantas trae (lo demas, al entrar)
         private void RocolaOsSpotifyCancionesPrevista(Album a)
@@ -260,7 +283,7 @@ namespace Rocola
             }
             if (desde != c.Siguiente) return;   // (ya estaba)
             c.Total = pg.Total;
-            if (c.Tuyas == null) c.Tuyas = RocolaOsDoradoTusCanciones(c.Nombre, out c.TuyasSinNumero);
+            RocolaOsDoradoArmaTuyas(c);
             int deEse = RocolaOsDoradoDeEseArtista(c, pg);
             int filtradas, repetidas, tuyas, ocultas;
             RocolaOsDoradoAnade(a, c, pg.Canciones, out filtradas, out repetidas, out tuyas, out ocultas);
@@ -453,7 +476,7 @@ namespace Rocola
                 RocolaOs.Apunta("spotify_catalogo", quien + ": su disco " + id + " no llego para completar (" + (error ?? "sin respuesta") + ")");
                 return;
             }
-            if (c.Tuyas == null) c.Tuyas = RocolaOsDoradoTusCanciones(c.Nombre, out c.TuyasSinNumero);
+            RocolaOsDoradoArmaTuyas(c);
             int antes = a.Tracks.Count, filtradas, repetidas, tuyas, ocultas;
             RocolaOsDoradoAnade(a, c, x.Canciones, out filtradas, out repetidas, out tuyas, out ocultas);
             int nuevas = a.Tracks.Count - antes;
