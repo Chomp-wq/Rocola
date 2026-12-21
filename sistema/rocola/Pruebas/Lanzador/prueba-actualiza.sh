@@ -111,6 +111,17 @@ act bajar
 si "«bajar» la baja cuando se pide, y queda lista" bash -c "[ '$(campo fase)' = lista ] && [ -s '$W/disco/rocola-os/b/sistema.img' ]"
 si "un «detener» sin nada que detener no estorba a la siguiente (se borra al empezar)" bash -c "busybox ash '$ACT' detener; rm -rf '$W/run/rocola-reinicio-sistema' '$W/disco/rocola-os/probando'; busybox ash '$ACT' mirar; [ ! -e '$W/run/rocola-actualiza-detener' ]"
 
+echo "== (la 59, sistema-1) detener al bajar NO borra la version anterior que esta en la otra copia (la vuelta atras)"
+limpia; publica 8; echo 300000 > "$W/gh/lento"
+echo viejo > "$W/disco/rocola-os/b/sistema.img"; echo nucleo-viejo > "$W/disco/rocola-os/b/bzImage"
+busybox ash "$ACT" bajar > "$W/sale" 2>&1 &
+BAJA=$!
+espera 20 bash -c "[ \"\$(sed -n 's/^bytes=//p' '$W/run/rocola-actualiza-estado' 2>/dev/null)\" -gt 100000 ] 2>/dev/null && grep -q '^fase=bajando' '$W/run/rocola-actualiza-estado'"
+act detener
+wait $BAJA
+si "sistema-1: fase=detenido y b/sistema.img (la version anterior) sigue igual, sin la carpeta de descarga" bash -c "[ '$(campo fase)' = detenido ] && [ \"\$(cat '$W/disco/rocola-os/b/sistema.img' 2>/dev/null)\" = viejo ] && [ -s '$W/disco/rocola-os/b/bzImage' ] && [ ! -e '$W/disco/rocola-os/b/descarga' ] && grep -q 'rocola_slot=a' '$W/disco/rocola-os/arranque.cfg'"
+rm -f "$W/gh/lento"
+
 echo "== «Actualizarse sola» apagado: mira pero no baja (y lo pedido a mano si baja)"
 limpia; publica 8; echo 'actualizar_solo=0' > "$W/datos/rocola_config.txt"
 act

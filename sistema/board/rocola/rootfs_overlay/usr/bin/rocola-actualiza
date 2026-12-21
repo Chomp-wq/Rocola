@@ -223,13 +223,15 @@ comprueba() { d=$1; shift; for a in "$@"; do grep -q " $a\$" "$d/sha256.txt" || 
 dice=
 # (revision 51, G6) lo paro el dueno (al bajar, al comprobar o al preparar): se borra lo bajado y lo escrito a medias y NADA mas (la version no queda como
 # mala: sistema-malas no se toca; arranque.cfg, version y probando tampoco)
+# (la 59, sistema-1) NUNCA borra el sistema.img de la otra copia: si se detuvo al bajar o al comprobar, es la version anterior SANA (la vuelta atras del
+# menu y del init); si se detuvo al preparar, ya lo borro el rm de antes del zcat. Solo se quita lo provisional
 detenida_fin() {
-	quita_copia; rm -rf "$B"; sync; rm -f "$DET"; echo "$n" > "$DETENIDA"
+	rm -f "$OS/$otro/sistema.img.nuevo" "$OS/$otro/bzImage.nuevo" "$OS/$otro/initrd.gz.nuevo" "$OS/arranque.cfg.nuevo"; rm -rf "$B"; sync; rm -f "$DET"; echo "$n" > "$DETENIDA"
 	apunta "Descarga del sistema $n detenida a mano: no se marca como mala"
 	dice="$dice; descarga del sistema $n detenida"
 	FASE=detenido; MENSAJE="Descarga detenida. Se puede volver a empezar cuando quieras."; ARCHIVO=; BYTES=0; TOTAL=0; HECHO=0; TODO=0
 }
-# lo que se escribio a medias en la otra copia (que no tiene sistema.img: el menu no la ofrece)
+# lo que se escribio a medias en la otra copia (que no tiene sistema.img: el menu no la ofrece). Solo despues del rm de antes del zcat (al preparar)
 quita_copia() { rm -f "$OS/$otro/sistema.img" "$OS/$otro/sistema.img.nuevo" "$OS/$otro/bzImage.nuevo" "$OS/$otro/initrd.gz.nuevo" "$OS/arranque.cfg.nuevo"; }
 # (revision 51, G1) ya descomprimida la imagen en «sistema.img.nuevo»: copia el nucleo y el initrd a nombres provisionales, hace sync, COMPRUEBA todo (la
 # imagen por su tamano contra el que dice el .gz -sus 4 ultimos bytes-; bzImage e initrd.gz por su sha256 contra sha256.txt) y solo entonces cambia los
