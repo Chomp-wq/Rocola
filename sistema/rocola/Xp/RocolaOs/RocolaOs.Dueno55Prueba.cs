@@ -138,6 +138,33 @@ namespace Rocola
             string shaAhora = ShaDe(Path.Combine(xp, "rocola_pedidas.txt"));
             CopiaCarpeta(tocado, Path.Combine(xp, RocolaOsRespaldoUsb.Pendiente));
             Si("traer: un pendiente tocado no se pone", RocolaOsRespaldoUsb.Instala(t0.AddHours(3)) == null && ShaDe(Path.Combine(xp, "rocola_pedidas.txt")) == shaAhora && !Directory.Exists(Path.Combine(xp, RocolaOsRespaldoUsb.Pendiente)));
+            // (la 59, bug sistema-4) SE VA LA LUZ A LA MITAD de ponerlo (con lo de ahora de la configuracion ya apartado y sin archivo en su sitio): la
+            // siguiente vez se TERMINA. Antes se tomaba por un respaldo «malo» (le faltaban las piezas ya puestas), se apartaba y decia «todo sigue como
+            // estaba» con la mitad de las tablas del respaldo y la configuracion de fabrica.
+            File.WriteAllBytes(Path.Combine(xp, "rocola_pedidas.txt"), Txt("lo de la noche"));
+            File.WriteAllBytes(Path.Combine(xp, "rocola_config.txt"), Txt("volumen=99\nspotify_token=" + Secreto + "\nidioma=en\n"));
+            File.WriteAllBytes(Path.Combine(xp, "rocola_config.txt.bak"), Txt("volumen=98\n"));
+            string shaNoche = ShaDe(Path.Combine(xp, "rocola_pedidas.txt")), pen = Path.Combine(xp, RocolaOsRespaldoUsb.Pendiente);
+            Si("a medias: se vuelve a traer y queda pendiente", RocolaOsRespaldoUsb.Prepara(r) == null && RocolaOsRespaldoUsb.Confirma() == null && Directory.Exists(pen));
+            int corta = r.Piezas.FindIndex(pz => pz.Nombre == "rocola_config.txt");
+            RocolaOsRespaldoUsb.PruebaCortaEn = corta;
+            bool corto = false;
+            try { RocolaOsRespaldoUsb.Instala(t0.AddHours(4)); } catch (IOException) { corto = true; }
+            RocolaOsRespaldoUsb.PruebaCortaEn = -1;
+            Si("a medias: el corte de prueba paro en la configuracion (pieza " + corta + " de " + r.Piezas.Count + "), ya apartada y sin archivo en su sitio",
+                corta > 0 && corto && !File.Exists(Path.Combine(xp, "rocola_config.txt")) && Directory.Exists(pen) && ShaDe(Path.Combine(xp, "rocola_pedidas.txt")) == shaPedidas);
+            string antes2 = RocolaOsRespaldoUsb.Instala(t0.AddHours(5));
+            bool hayMalo = Directory.GetDirectories(xp, ".respaldo-malo-*").Length > 1;   // (el del pendiente tocado de arriba es uno)
+            Si("a medias: al abrir otra vez se TERMINA de poner (no se aparta como malo) y ya no queda nada pendiente", antes2 != null && !hayMalo && !Directory.Exists(pen));
+            string cfg2 = File.Exists(Path.Combine(xp, "rocola_config.txt")) ? File.ReadAllText(Path.Combine(xp, "rocola_config.txt")) : "(no esta)";
+            Si("a medias: todo es lo del respaldo (pedidas, juntados, rocola_os.txt) y la configuracion con la llave de ESTA rocola [" + cfg2.Replace("\n", "\\n") + "]",
+                ShaDe(Path.Combine(xp, "rocola_pedidas.txt")) == shaPedidas && ShaDe(Path.Combine(xp, "rocola_juntados.txt")) == shaJuntados && ShaDe(Path.Combine(raiz, "rocola_os.txt")) == shaOs
+                && cfg2 == "volumen=50\nidioma=es\nspotify_token=" + Secreto + "\n" && !File.Exists(Path.Combine(xp, "rocola_config.txt.bak")));
+            string ac = antes2 == null ? "" : Path.Combine(antes2, "xp");
+            Si("a medias: lo de antes quedo entero en la MISMA carpeta del primer intento (" + Path.GetFileName(antes2 ?? "?") + "): la configuracion y su .bak, y las pedidas de la noche",
+                antes2 != null && Path.GetFileName(antes2) == RocolaOsRespaldoUsb.Antes + "2026-12-15-083000" && !Directory.Exists(Path.Combine(xp, RocolaOsRespaldoUsb.Antes + "2026-12-15-093000"))
+                && File.ReadAllText(Path.Combine(ac, "rocola_config.txt")) == "volumen=99\nspotify_token=" + Secreto + "\nidioma=en\n" && File.ReadAllText(Path.Combine(ac, "rocola_config.txt.bak")) == "volumen=98\n"
+                && ShaDe(Path.Combine(ac, "rocola_pedidas.txt")) == shaNoche);
             RocolaOsRespaldoUsb.PruebaXp = RocolaOsRespaldoUsb.PruebaRaiz = RocolaOsRespaldoUsb.PruebaGrande = null;
         }
         private static void CopiaCarpeta(string de, string a)

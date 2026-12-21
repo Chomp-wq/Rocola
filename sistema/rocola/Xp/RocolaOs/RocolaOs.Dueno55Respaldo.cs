@@ -239,7 +239,8 @@ namespace Rocola
             return l;
         }
         // COMPROBAR UNA CARPETA DE RESPALDO: el manifiesto, que cada archivo este en la lista, y su tamano y su suma. 'Malo': por que no sirve.
-        internal static Respaldo Comprueba(string carpeta)
+        // (la 59, bug sistema-4) con 'soloManifiesto' solo se lee el manifiesto (un respaldo que se quedo a medias de poner: lo ya puesto ya no esta ahi)
+        internal static Respaldo Comprueba(string carpeta, bool soloManifiesto = false)
         {
             Respaldo r = new Respaldo { Ruta = carpeta, Carpeta = Path.GetFileName(carpeta) };
             try
@@ -267,6 +268,7 @@ namespace Rocola
                 }
                 if (!fecha) { r.Malo = "el manifiesto no dice cuándo se guardó."; return r; }
                 if (r.Piezas.Count == 0) { r.Malo = "está vacío."; return r; }
+                if (soloManifiesto) return r;
                 foreach (Pieza p in r.Piezas)
                 {
                     if (!RocolaOsArchivos.EsArchivoNormal(p.Ruta)) { r.Malo = "le falta " + p.Nombre + "."; return r; }
@@ -335,41 +337,63 @@ namespace Rocola
             }
             catch (Exception ex) { try { RocolaOs.Falla(RocolaOsDueno.Bitacora, "poner el respaldo traido de la USB", ex); } catch { } }
         }
-        // (las pruebas lo llaman con sus carpetas) devuelve la carpeta «antes del respaldo» o null si no habia nada pendiente
+        // (las pruebas lo llaman con sus carpetas) devuelve la carpeta «antes del respaldo» o null si no habia nada pendiente.
+        // (La 59, bug sistema-4) QUE AGUANTE UN CORTE A MEDIAS: antes de mover nada se deja en la carpeta pendiente la marca INSTALANDO (con el nombre
+        // de la carpeta «antes», bajada al disco). Si se va la luz (o algo truena) a la mitad, la siguiente vez que abre la rocola ve la marca y TERMINA
+        // de poner lo que falta en vez de comprobar los archivos (lo ya puesto ya no esta en la pendiente y antes eso la hacia «mala»: se apartaba y se
+        // decia «todo sigue como estaba» con la mitad de las tablas del respaldo y una sin archivo). Cada pieza se puede repetir sin perder nada: lo de
+        // antes que ya esta aparte no se vuelve a apartar (lo que haya en su sitio es nuestro y se quita), y la mezcla de los renglones con llave se
+        // hace en un archivo aparte, no sobre el del respaldo.
+        internal const string Instalando = "INSTALANDO", Puesto = ".respaldo-puesto";
+        internal static int PruebaCortaEn = -1;   // (solo las pruebas) «se va la luz» en esa pieza (0 la primera), con lo de ahora ya apartado
         internal static string Instala(DateTime ahora)
         {
+            Quita(Path.Combine(DatosXp, Puesto));   // (lo que quedo de uno ya puesto si se fue la luz al quitarlo)
             string pen = Path.Combine(DatosXp, Pendiente);
             if (!Directory.Exists(pen)) return null;
-            Respaldo r = Comprueba(pen);
+            string marca = Path.Combine(pen, Instalando);
+            string antes = LeeMarca(marca);
+            bool sigue = antes != null;   // se habia quedado a medias: se termina
+            Respaldo r = Comprueba(pen, sigue);
             if (r.Malo != null)
             {
                 string malo = Path.Combine(DatosXp, ".respaldo-malo-" + ahora.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
                 try { Directory.Move(pen, malo); } catch { Quita(pen); }
-                RocolaOs.Apunta(RocolaOsDueno.Bitacora, "el respaldo pendiente NO se puso: " + r.Malo + " (todo sigue como estaba)");
+                RocolaOs.Apunta(RocolaOsDueno.Bitacora, sigue
+                    ? "el respaldo que se estaba poniendo se quedo a medias y no se pudo terminar: " + r.Malo + " (lo de antes esta aparte en " + antes + ")"
+                    : "el respaldo pendiente NO se puso: " + r.Malo + " (todo sigue como estaba)");
                 return null;
             }
-            string antes = Path.Combine(DatosXp, Antes + ahora.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture));
-            Directory.CreateDirectory(antes);
+            if (!sigue)
+            {
+                string nombre = Antes + ahora.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture), n0 = nombre;
+                for (int k = 2; Directory.Exists(Path.Combine(DatosXp, nombre)); k++) nombre = n0 + "-" + k.ToString(CultureInfo.InvariantCulture);   // (nunca una que ya tenga algo)
+                antes = Path.Combine(DatosXp, nombre);
+                AlDisco(marca, nombre + "\n");   // (primero la marca: si se va la luz antes de crear la carpeta, la siguiente vez la crea)
+                Directory.CreateDirectory(antes);
+            }
             List<string> secretos = RocolaOsGuardaUsb.ValoresSecretos();
-            int puestos = 0;
+            int puestos = 0, i = -1;
             foreach (Pieza p in r.Piezas)
             {
+                i++;
+                string nuevo = Path.Combine(pen, p.Nombre);
+                if (!File.Exists(nuevo)) { puestos++; continue; }   // (ya se puso la vez que se corto)
                 string dir = DirDe(p.Origen), dest = Path.Combine(dir, p.Nombre);
                 string aparte = Path.Combine(antes, p.Origen);
                 Directory.CreateDirectory(aparte);
-                string viejo = null;
                 foreach (string suf in new[] { "", ".bak", ".tmp" })
                 {
                     string a = dest + suf;
                     if (!File.Exists(a)) continue;
                     string b = Path.Combine(aparte, p.Nombre + suf);
-                    if (File.Exists(b)) File.Delete(b);
-                    File.Move(a, b);
-                    if (suf.Length == 0) viejo = b;
+                    // si lo de antes ya esta aparte (se corto despues de apartarlo), lo que hay en su sitio es nuestro: se quita (nunca se pisa lo apartado)
+                    if (File.Exists(b)) File.Delete(a); else File.Move(a, b);
                 }
-                string nuevo = Path.Combine(pen, p.Nombre);
-                // los renglones con llave que no viajaron: se quedan los de ahora
-                if (p.Quitados > 0 && viejo != null && secretos.Count > 0)
+                if (i == PruebaCortaEn) throw new IOException("se fue la luz a la mitad (prueba)");
+                string viejo = Path.Combine(aparte, p.Nombre), poner = nuevo;
+                // los renglones con llave que no viajaron: se quedan los de ahora (en un archivo aparte: el del respaldo no se toca hasta que se puso)
+                if (p.Quitados > 0 && File.Exists(viejo) && secretos.Count > 0)
                 {
                     StringBuilder extra = new StringBuilder();
                     foreach (string ln in File.ReadAllLines(viejo))
@@ -377,17 +401,43 @@ namespace Rocola
                     if (extra.Length > 0)
                     {
                         string t = File.ReadAllText(nuevo);
-                        File.WriteAllText(nuevo, t + (t.Length > 0 && !t.EndsWith("\n", StringComparison.Ordinal) ? "\n" : "") + extra);
+                        poner = Path.Combine(pen, "." + p.Nombre + ".con-llaves");
+                        AlDisco(poner, t + (t.Length > 0 && !t.EndsWith("\n", StringComparison.Ordinal) ? "\n" : "") + extra);
                     }
                 }
-                File.Move(nuevo, dest);
+                File.Move(poner, dest);
+                if (poner != nuevo) File.Delete(nuevo);
                 puestos++;
             }
-            Quita(pen);
+            // ya todo en su sitio: la pendiente se quita de una vez (cambio de nombre y despues se borra; si se va la luz ahi, ya no queda nada pendiente)
+            string puesto = Path.Combine(DatosXp, Puesto);
+            try { Directory.Move(pen, puesto); } catch { }
+            Quita(puesto); Quita(pen);
             string _; RocolaOsArchivos.CorreOrden("sync", new string[0], 60000, out _);
             Traido = "Se trajo el respaldo " + RocolaOsDueno.Cuando(r.Cuando) + " (" + puestos + " archivos). Lo de antes quedó en «" + Path.GetFileName(antes) + "».";
-            RocolaOs.Apunta(RocolaOsDueno.Bitacora, "se puso el respaldo de la USB guardado " + r.Cuando.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + ": " + puestos + " archivos; lo de antes, aparte en " + antes);
+            RocolaOs.Apunta(RocolaOsDueno.Bitacora, (sigue ? "se termino de poner el respaldo de la USB que se habia quedado a medias (un corte), guardado " : "se puso el respaldo de la USB guardado ")
+                + r.Cuando.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + ": " + puestos + " archivos; lo de antes, aparte en " + antes);
             return antes;
+        }
+        // la marca de «se esta poniendo»: la carpeta «antes» (solo un nombre suyo, dentro de los datos), o null si no hay marca o no se entiende
+        private static string LeeMarca(string marca)
+        {
+            try
+            {
+                if (!File.Exists(marca)) return null;
+                string n = File.ReadAllText(marca).Trim();
+                if (!n.StartsWith(Antes, StringComparison.Ordinal) || n.IndexOf('/') >= 0 || n.IndexOf('\\') >= 0 || n.Length > 80) return null;
+                string a = Path.Combine(DatosXp, n);
+                Directory.CreateDirectory(a);
+                return a;
+            }
+            catch { return null; }
+        }
+        // escribir un archivo chico y bajarlo al disco antes de seguir
+        private static void AlDisco(string ruta, string texto)
+        {
+            byte[] b = new UTF8Encoding(false).GetBytes(texto);
+            using (FileStream f = new FileStream(ruta, FileMode.Create, FileAccess.Write, FileShare.None)) { f.Write(b, 0, b.Length); f.Flush(true); }
         }
 
         // ================================================================== el estado que ve la ventana
