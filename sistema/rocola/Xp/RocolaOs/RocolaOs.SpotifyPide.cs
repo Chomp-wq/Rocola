@@ -95,6 +95,7 @@ namespace Rocola
                     RocolaOsClave.Texto(RocolaOsSpotify.ClaveNombre, "Rocola", RocolaOsNombreDeBocinaVale, false, "el nombre de la bocina de Spotify Connect"),
                     // (2-12-2026, S2) esconder las canciones explicitas de Spotify (0 de fabrica: como siempre); vale al momento (RocolaOs.SpotifyExplicitas.cs)
                     RocolaOsClave.SiNo(RocolaOsRedVigila.Clave, true, true, "si se va el internet, saberlo en segundos: Spotify no se deja pedir y tu musica sigue; 0 = como antes"),
+                    RocolaOsClave.SiNo(RocolaOsSpotify.ClaveListoRapido, true, true, "al prender, si Spotify no entra y hay internet, reiniciarlo una vez a los 20 s; 0 = a los 2 minutos, como antes"),
                     RocolaOsClave.SiNo(RocolaOsSpotify.ClaveCalienta, true, true, "calentar la llave de la API de Spotify y sus conexiones en cuanto Soloist tiene la sesion tras prender (la primera busqueda sale antes); 0 = al abrir el buscador, como antes"),
                     RocolaOsClave.SiNo(RocolaOsSpotifyExplicitas.Clave, false, true, "ocultar las canciones explicitas de Spotify en el buscador, los discos y el disco dorado (tu musica no cambia)"),
                 },

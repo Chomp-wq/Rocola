@@ -30,7 +30,7 @@ set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
 # (29-11-2026) nivela y speq retiradas de las partes por defecto: spotify_nivela (rampa en vivo 30 s) fue sustituido por D4 (ganancia fija en la cadena nueva, probado en cadena-nueva/prueba.sh), y RocolaOs.SpotifyEq.cs (spotify_eq/spotify_brillo) se borro con la cadena vieja el 28-11-2026 (ver CADENA_NUEVA.md).
-partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada seekrechaza finvaciado volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario sinred}"
+partes="${*:-apagado fabrica dos adelanto adelantoxp adelantoreloj mezcla celular carrera fallos lento fuera frecuencia apagon portada pulso vigilante noche copiauri portadatarde repetida vacia cortada seekrechaza finvaciado volumen cierraws sordo adelantoviejo diag repetidad cortadalarga arranque sordopide mitad rebote rechaza congelado errortoca diario sinred listorapido}"
 PULSO=${PULSO:-/root/rocola-trabajo/fase11/spotify-xp/pulso/libpulse.so.0}
 VIGILANTE=${VIGILANTE:-$XP/../../board/rocola/rootfs_overlay/usr/bin/rocola-soloist}
 W=${W:-/root/rocola-trabajo/fase11/spotify-xp/prueba}
@@ -1129,12 +1129,34 @@ fi
 # sesion, pide el reinicio a los ~120 s y no a los 600 (los umbrales de fabrica: 600000 de sin sesion). Con una sesion que entra a los 60 s no pide nada.
 if [[ " $partes " == *" sordoprimera "* ]]; then
   echo "== sordoprimera (la primera espera de la sesion: 120 s, no 600)"
-  T0=$(date +%s.%N); sordo sordoprimera-a corriendo 600000,600000,600000 140 SOLOIST_FALSO_SESION=0
+  T0=$(date +%s.%N); sordo sordoprimera-a corriendo 600000,600000,600000 140 SOLOIST_FALSO_SESION=0 ROCOLA_RED_PRUEBA=0
   o="$W/sordoprimera-a"; b="$W/datos-sordoprimera-a/rocola_spotify.txt"; grep -E 'SORDO' "$b" | sed 's/^/   /'
   t=$(head -1 "$o/reinicias.txt" 2>/dev/null); echo "   (el reinicio se pidio a los $(( ${t:-0} - ${T0%.*} )) s de arrancar)"
   si "sordoprimera-a: sin ninguna sesion se pidio UN reinicio, por 'sin sesion de Spotify', entre los 110 y los 135 s" bash -c "[ \$(grep -c 'rocola-xp: ' '$o/reinicias.txt') = 1 ] && grep -q 'sin sesion de Spotify' '$o/reinicias.txt' && d=\$(( \$(head -1 '$o/reinicias.txt') - ${T0%.*} )) && [ \$d -ge 110 ] && [ \$d -le 135 ]"
   T0=$(date +%s.%N); sordo sordoprimera-b corriendo 600000,600000,600000 140 SOLOIST_FALSO_SESION=0 SOLOIST_FALSO_GUION="60:sesion"
   si "sordoprimera-b: una sesion que entra a los 60 s NO provoca ningun reinicio" bash -c "[ ! -e '$W/sordoprimera-b/reinicias.txt' ] && ! grep -q 'SORDO' '$W/datos-sordoprimera-b/rocola_spotify.txt'"
+fi
+
+# listorapido (spotify-1): el primer Soloist sin sesion, con internet comprobado (la prueba a un puerto que escucha), se reinicia a los ~20 s y no a los 120; sin
+# red (la prueba a un puerto cerrado, o sin ruta) o con la clave en 0, no.
+if [[ " $partes " == *" listorapido "* ]]; then
+  echo "== listorapido (al prender, el primer reinicio a los 20 s y solo con internet)"
+  mkdir -p "$W/red-sys/eth0"; echo 1 > "$W/red-sys/eth0/carrier"
+  printf 'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\neth0\t00000000\t010200C0\t0003\t0\t0\t0\t00000000\n' > "$W/rutas-buena"
+  python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",19347)); s.listen(64); time.sleep(90)' & oye=$!
+  R=(ROCOLA_RED_SYS="$W/red-sys" ROCOLA_RED_RUTAS="$W/rutas-buena")
+  T0=$(date +%s); sordo listo-a corriendo 600000,600000,600000 32 SOLOIST_FALSO_SESION=0 "${R[@]}" ROCOLA_RED_PRUEBA=127.0.0.1:19347
+  o="$W/listo-a"; b="$W/datos-listo-a/rocola_spotify.txt"; grep -E 'SORDO|esperando la sesion' "$b" | sed 's/^/   /'
+  t=$(head -1 "$o/reinicias.txt" 2>/dev/null); echo "   (el reinicio se pidio a los $(( ${t:-0} - T0 )) s de arrancar)"
+  si "listo-a: con internet, UN reinicio entre los 18 y los 30 s, con el motivo «arranque:»" bash -c "[ \$(grep -c 'rocola-xp: arranque: ' '$o/reinicias.txt') = 1 ] && d=$(( ${t:-0} - T0 )) && [ $(( ${t:-0} - T0 )) -ge 18 ] && [ $(( ${t:-0} - T0 )) -le 30 ]"
+  si "listo-a: lo que contesta Soloist mientras espera queda apuntado" grep -q 'esperando la sesion, Soloist contesto: auth_state logged_in=false' "$b"
+  sordo listo-b corriendo 600000,600000,600000 32 SOLOIST_FALSO_SESION=0 "${R[@]}" ROCOLA_RED_PRUEBA=127.0.0.1:19349
+  si "listo-b: sin internet no se pide ninguno" bash -c "[ ! -e '$W/listo-b/reinicias.txt' ]"
+  d=$(datos listo-c); printf 'spotify_listo_rapido=0\r\n' >> "$d/rocola_os.txt"
+  o="$W/listo-c"; mkdir -p "$o/run/rocola-soloist" "$o/soloist"; echo "fase=corriendo" > "$o/run/rocola-soloist/estado"
+  abre listo-c "$d" "7:67" "" 32 TERM ROCOLA_OS=spotify,spotify-prueba ROCOLA_SPOTIFY_SORDO_MS=600000,600000,600000 SOLOIST_FALSO_SESION=0 "${R[@]}" ROCOLA_RED_PRUEBA=127.0.0.1:19347
+  si "listo-c: con spotify_listo_rapido=0, como antes (nada antes de los 120 s)" bash -c "[ ! -e '$o/soloist/reinicia' ] && ! grep -q 'SORDO' '$d/rocola_spotify.txt'"
+  kill $oye 2>/dev/null; wait $oye 2>/dev/null
 fi
 
 # adelantoviejo (24-11-2026): el archivo que apaga el play adelantado caduca a los 7 dias (se borra y se vuelve a probar, apuntandolo)

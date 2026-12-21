@@ -506,6 +506,13 @@ namespace Rocola
         // Una sesion normal tarda de 1 a 4 s. Los topes de reinicios (uno cada 10 min, 6 al dia, nunca con algo sonando) siguen igual.
         internal const int SordoPrimeraSesionMs = 120000;
         private static bool soloistTuvoSesion;
+        // (spotify-1) LISTO A LOS 20 S AL PRENDER: en el bar, en 6 de 8 encendidos Soloist no entraba a la sesion hasta que se le reiniciaba a los 120 s (y el
+        // nuevo entra en 1 s). El PRIMER reinicio desde que abrio la rocola, con un Soloist que nunca tuvo sesion, se pide a los 20 s, pero solo con internet
+        // comprobado (una prueba o la API, desde hace 5 s por lo menos): sin red no se gasta. Su motivo empieza por «arranque:». Los topes del dia y «nunca con
+        // algo sonando» siguen igual. Clave spotify_listo_rapido (0 = los 120 s de antes).
+        internal const int SordoArranqueMs = 20000;
+        internal const string ClaveListoRapido = "spotify_listo_rapido";
+        private static int authApuntadasGen = -1, authApuntadas;
         internal static string ArchivoReinicia { get { return Path.Combine(CarpetaSoloist, "reinicia"); } }
         private static long sinSesionDesdeMs, ultimoAuthPedidoMs, ultimoReiniciaMs;
         private static int reiniciosHoy; private static string reiniciosDia;
@@ -570,7 +577,9 @@ namespace Rocola
             bool sinAuth = authRespondidoGen != wsGen && ahora - st.WsCambioMs > SordoSinAuthMs;
             // (spotify-3) al volver el internet, la primera sesion solo se espera 20 s
             int esperaSesion = volvio != 0 ? Math.Min(VolvioSinSesionMs, SordoSinSesionMs) : soloistTuvoSesion ? SordoSinSesionMs : Math.Min(SordoPrimeraSesionMs, SordoSinSesionMs);
-            bool sinSesion = !st.Sesion && ahora - sinSesionDesdeMs > esperaSesion;
+            bool arranque = !st.Sesion && volvio == 0 && !soloistTuvoSesion && !reiniciaPedido && ahora - sinSesionDesdeMs > SordoArranqueMs
+                && RocolaOs.AjusteSiNo(ClaveListoRapido) && RocolaOsRedVigila.Comprobado(ahora, 5000, 30000);
+            bool sinSesion = !st.Sesion && (arranque || ahora - sinSesionDesdeMs > esperaSesion);
             // sin respuesta, se le vuelve a preguntar cada 10 s (puede que la primera se perdiera)
             if (authRespondidoGen != wsGen && ahora - st.WsCambioMs > 5000 && ahora - ultimoAuthPedidoMs >= 10000) { ultimoAuthPedidoMs = ahora; Manda(Orden("get_auth_state")); }
             if (!sinAuth && !sinSesion && !noToca && !congeladoFirme) return;
@@ -589,7 +598,7 @@ namespace Rocola
             string motivo = congeladoFirme ? "el WebSocket y la sesion estan dentro pero Soloist no contesto a get_auth_state en " + (2 * VidaEsperaMs / 1000).ToString(CultureInfo.InvariantCulture) + " s, dos preguntas (se quedo congelado)"
                           : noToca ? "el WebSocket y la sesion estan dentro pero " + Volatile.Read(ref NoEmpezoSeguidas).ToString(CultureInfo.InvariantCulture) + " pedidas seguidas no empezaron a sonar"
                           : sinAuth ? "el WebSocket lleva " + ((ahora - st.WsCambioMs) / 1000).ToString(CultureInfo.InvariantCulture) + " s conectado sin contestar a get_auth_state"
-                                    : "el WebSocket lleva " + ((ahora - sinSesionDesdeMs) / 1000).ToString(CultureInfo.InvariantCulture) + " s conectado sin sesion de Spotify";
+                                    : (arranque ? "arranque: " : "") + "el WebSocket lleva " + ((ahora - sinSesionDesdeMs) / 1000).ToString(CultureInfo.InvariantCulture) + " s conectado sin sesion de Spotify";
             try
             {
                 string ruta = ArchivoReinicia;
@@ -1049,6 +1058,13 @@ namespace Rocola
             }
             Apunta(que + " (se apunta una vez por sesion)");
         }
+        // (spotify-1) lo que contesta Soloist mientras el primero aun no tiene sesion (para saber por que tarda): como mucho 5 renglones por conexion, sin llaves
+        private static void ApuntaEsperando(string que, bool yaDentro)
+        {
+            if (yaDentro || soloistTuvoSesion || Estado.Sesion) return;
+            if (authApuntadasGen != wsGen) { authApuntadasGen = wsGen; authApuntadas = 0; }
+            if (++authApuntadas <= 5) Apunta("esperando la sesion, Soloist contesto: " + que);
+        }
         private static void Atiende(Evento e, long ahora)
         {
             if (e.Gen != wsGen) return;   // (de una conexion vieja)
@@ -1065,6 +1081,7 @@ namespace Rocola
                     return;
                 case "auth_state":
                     authRespondidoGen = wsGen; VidaRespondio(); if (vidaPreguntada) VidaProbada();
+                    ApuntaEsperando("auth_state logged_in=" + (e.LoggedIn.HasValue ? (e.LoggedIn.Value ? "true" : "false") : "-") + " is_active=" + (e.IsActive.HasValue ? (e.IsActive.Value ? "true" : "false") : "-"), e.LoggedIn == true);
                     CambiaEstado(s => { if (e.LoggedIn.HasValue) s.Sesion = e.LoggedIn.Value; if (e.IsActive.HasValue) s.Activa = e.IsActive.Value; if (e.DeviceName != null) s.Dispositivo = LimpiaTexto(e.DeviceName, 80); });
                     break;
                 case "playback_state":
@@ -1122,6 +1139,7 @@ namespace Rocola
                 case "command_result":
                     // (24-11-2026, revision de mejoras) la respuesta a get_auth_state cuenta como que Soloist oye; un resultado con error se
                     // apunta UNA vez por orden y sesion
+                    if (e.Comando == "get_auth_state") ApuntaEsperando("command_result de get_auth_state" + (e.ConError ? " con error: " + (e.Mensaje ?? "") : ""), false);
                     if (e.Comando == "get_auth_state") { authRespondidoGen = wsGen; VidaRespondio(); if (vidaPreguntada && !e.ConError) VidaProbada(); }
                     if (e.Comando == "play") ResultadoDePlay(e, ahora);
                     if (e.Comando == "seek" && e.ConError) SeekRechazado(LimpiaTexto(e.Mensaje ?? "error", 80), ahora);   // (la 59, punto 7)

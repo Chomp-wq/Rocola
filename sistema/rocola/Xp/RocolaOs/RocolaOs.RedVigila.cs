@@ -26,13 +26,26 @@ namespace Rocola
         private static volatile bool sinInternet;
         private static int sospecha, bienes;
         private static string porque = "";
-        private static long volvioMs;
+        private static long volvioMs, internetDesdeMs, internetVistoMs;
 
         internal static bool Va { get { return RocolaOs.AjusteSiNo(Clave); } }
         internal static bool SinInternet { get { return sinInternet && Va; } }
         // cuando volvio el internet (TickCount64; 0 = nada que atender): Sordo() espera solo 20 s la sesion, una vez
         internal static long VolvioMs { get { return Volatile.Read(ref volvioMs); } }
         internal static void VolvioAtendido() { Volatile.Write(ref volvioMs, 0); }
+
+        // (spotify-1) INTERNET COMPROBADO: una respuesta buena (la prueba o la API) en los ultimos «fresco» ms, y la primera desde el ultimo fallo hace al menos «hace» ms
+        internal static bool Comprobado(long ahora, int hace, int fresco)
+        {
+            long d = Volatile.Read(ref internetDesdeMs), v = Volatile.Read(ref internetVistoMs);
+            return d != 0 && ahora - d >= hace && ahora - v <= fresco;
+        }
+        private static void NotaInternet()
+        {
+            long ahora = Math.Max(1, Environment.TickCount64);
+            Interlocked.CompareExchange(ref internetDesdeMs, ahora, 0);
+            Volatile.Write(ref internetVistoMs, ahora);
+        }
 
         internal static void Arranca()
         {
@@ -57,6 +70,7 @@ namespace Rocola
         internal static void Bien(string como)
         {
             Interlocked.Increment(ref bienes);
+            NotaInternet();
             Volatile.Write(ref sospecha, 0);
             if (!sinInternet) return;
             lock (cerrojo)
@@ -74,6 +88,7 @@ namespace Rocola
         private static void Cae(string como)
         {
             sinInternet = true;
+            Volatile.Write(ref internetDesdeMs, 0);
             RocolaOsSpotify.Apunta("SIN INTERNET (" + porque + "; " + como + "): Spotify no se deja pedir y no se piden reinicios de Soloist hasta que vuelva");
         }
 
@@ -86,18 +101,23 @@ namespace Rocola
                 {
                     if (!sinInternet)
                     {
-                        if (Interlocked.Exchange(ref sospecha, 0) == 0 || !Va) { despierta.WaitOne(); continue; }
+                        if (Interlocked.Exchange(ref sospecha, 0) == 0) { despierta.WaitOne(); continue; }
                         int b = Volatile.Read(ref bienes);
                         string enlace = RocolaOsRed.Enlace();
                         if (enlace == null)
                         {
-                            if (RocolaOsRed.ProbarUna() != false) continue;   // (hay internet, o la prueba esta apagada y solo cuenta el enlace)
+                            bool? r = RocolaOsRed.ProbarUna();
+                            if (r == true) NotaInternet();   // (spotify-1: tambien con la clave del vigia en 0)
+                            if (r != false) continue;   // (hay internet, o la prueba esta apagada y solo cuenta el enlace)
+                            Volatile.Write(ref internetDesdeMs, 0);
+                            if (!Va) continue;
                             Thread.Sleep(PausaPruebaMs);
                             if (RocolaOsRed.ProbarUna() != false) continue;
                             long s0 = Sonido();
                             Thread.Sleep(SinSonidoMs);
                             if (Sonido() != s0 || Volatile.Read(ref bienes) != b || mia != Volatile.Read(ref generacion)) continue;
                         }
+                        if (!Va) continue;
                         Cae(enlace ?? "2 conexiones de prueba fallidas y ningun sonido nuevo");
                         visto = Sonido(); desde = Environment.TickCount64; proxima = desde + CortoMs;
                         continue;
