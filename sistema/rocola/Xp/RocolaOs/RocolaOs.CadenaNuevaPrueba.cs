@@ -61,7 +61,7 @@ namespace Rocola
                     if (a.Length >= 2 && a[0] == "salto") { string[] w = new string[a.Length - 1]; Array.Copy(a, 1, w, 0, w.Length); return RocolaOsMp3Prueba59.Salto(w); }   // (la 59, punto 21)
                 }
                 catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
-                Console.Error.WriteLine("uso: rocola-xp --prueba-cadena-nueva decodifica MP3... | sinhuecos WAV MP3... | mide ARCHIVO... | medidor | ganancia ARCHIVO... | constante | disco MP3 MP3 WAV | arreglos DIR | costo MP3");
+                Console.Error.WriteLine("uso: rocola-xp --prueba-cadena-nueva decodifica MP3... | sinhuecos WAV MP3... | mide ARCHIVO... | medidor | ganancia ARCHIVO... | constante | disco MP3 MP3 WAV | arreglos DIR | costo MP3 | otrafrecuencia MP3... | salto MP3...");
                 return 2;
             }
 
