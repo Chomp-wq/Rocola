@@ -103,7 +103,7 @@ namespace Rocola
             return suena == null || RocolaOsCasaReg.Es(suena) || RocolaOsInfEs(suena) ? null : suena;
         }
         // g831 (SaveState): la de la casa no se guarda en el estado vivo (tras un apagon se devolveria como un credito de Spotify que nadie pago)
-        private bool RocolaOsCasaSeGuarda(PlayItem it) { return !RocolaOsCasaReg.Es(it) && !RocolaOsInfEs(it); }   // (la 59: ni lo del infinito; g831 y g1747)
+        private bool RocolaOsCasaSeGuarda(PlayItem it) { return !RocolaOsCasaReg.Es(it) && (!RocolaOsInfEs(it) || RocolaOsInfSeGuarda(it)); }   // (la 59: de lo del infinito solo la MP3 que suena; g831 y g1747)
         // g832 (RefundCredit): si falla la de la casa no hay credito que devolver
         // (la sesion al juntar, 5-12-2026) un credito de una PEDIDA DE SPOTIFY (RocolaOsSpotifyDevuelve y las devoluciones pendientes) siempre vuelve,
         // aunque en ese momento suene ya la de la casa: el encargo llega del hilo de Spotify y la pantalla pudo pasar a la de la casa entre medias

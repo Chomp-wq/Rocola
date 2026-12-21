@@ -66,7 +66,8 @@ si('la bitacora dice lo que puso y por que', '[infinito]' in bitacora() and 'pun
 try: est = open(os.path.join(DATOS, 'rocola_estado.txt'), encoding='utf-8', errors='replace').read()
 except Exception: est = ''
 s = estado().get('suena') or {}
-si('lo del infinito no se guarda en el estado vivo', s.get('t') is None or (s.get('t') or '#') not in est)
+inf = [l for l in est.splitlines() if l.startswith(('sonando=I', 'cola=I'))]
+si('del infinito, en el estado vivo solo la que suena (sonando=I; fiesta-9): ' + str(len(inf)), len(inf) <= 1 and all(l.startswith('sonando=I') for l in inf))
 # el animo (Auto, Tranquilo, Movido): solo el dueno; se recuerda
 cod, _ = pide(E, 'pedir/infinito', {'animo': '2'}, 'POST')
 si('el encargado no puede cambiar el animo (' + str(cod) + ')', cod == 403)

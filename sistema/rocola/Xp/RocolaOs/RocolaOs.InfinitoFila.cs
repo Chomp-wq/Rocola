@@ -65,6 +65,26 @@ namespace Rocola
         // ================================================================== las marcas
         private static readonly ConditionalWeakTable<PlayItem, InfPieza> rocolaOsInfMarcas = new ConditionalWeakTable<PlayItem, InfPieza>();
         private static bool RocolaOsInfEs(PlayItem it) { InfPieza p; return it != null && rocolaOsInfMarcas.TryGetValue(it, out p); }
+        // (la 59, fiesta-9) SI LA ROCOLA SE REABRE (memoria, cuelgue) SIGUE LA MISMA CANCION. De lo del infinito se guarda en el estado vivo SOLO la MP3 que
+        // suena, con la letra «I»: al volver sigue (desde el principio, como todo), marcada otra vez como suya, sin devolver nada y sin crear credito. Lo que
+        // espera en la fila no se guarda. Una de Spotify tampoco (al volver no se puede armar): el infinito escoge otra. Con el ∞ apagado al volver, no sigue.
+        private bool RocolaOsInfSeGuarda(PlayItem it)
+        {
+            return ReferenceEquals(it, nowPlaying) && !it.IsVideo && it.Song != null && !RocolaOsSpotify.EsUriDeCancion(it.Song.Path)
+                && !queue.Contains(it) && EstadoPorRestaurar() == null;   // (con lo de antes sin restaurar iria como «cola=»: no)
+        }
+        // (RestoreState, por RocolaOsTfRestaura) null: el ∞ esta apagado y no sigue
+        private PlayItem RocolaOsInfRestaura(PlayItem it)
+        {
+            if (it == null || it.Song == null || !RocolaOsInfEncendido) return null;
+            Track t = it.Song;
+            InfPieza x = new InfPieza { Titulo = t.Title ?? "", Artista = t.Artist ?? "", ArtKey = RocolaOsInfArtKey(t.Artist ?? ""), TitKey = RocolaOsInfTitKey(t.Title ?? ""), GeneroCrudo = t.Genre ?? "", Ruta = t.Path, T = t };
+            TfDe(it, true).NoDevuelve = true;
+            rocolaOsInfMarcas.AddOrUpdate(it, x);
+            RocolaOs.Apunta(RocolaOsInfFuncion, "tras reabrir sigue «" + x.Titulo + "» de «" + x.Artista + "» (sin creditos)");
+            return it;
+        }
+
         // (la 59, infinito-4) LO QUE PUSO EL INFINITO NO DEVUELVE NADA SI FALLA, POR SU LUGAR DE LA FILA: su marca (TfDe(it, true).NoDevuelve, al ponerla)
         // pasa a su fuente de Spotify cuando se arma su cadena (RocolaOsTfMarcaLector, g1751 y g1752). Antes era un conjunto de uris: una pagada con la
         // misma uri que la del infinito que sonaba se abria sin devolver (el cliente perdia su credito si fallaba) y una del infinito que se quitaba y

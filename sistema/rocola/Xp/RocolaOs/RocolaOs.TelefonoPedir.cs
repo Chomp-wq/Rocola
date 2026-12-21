@@ -90,20 +90,22 @@ namespace Rocola
         // g1750, g1747, g1753 y g1754 (la 59, ERRORES-59 punto 25; Codigo/Form1.Datos.cs, SaveState y RestoreState): LA MARCA DEL TELEFONO EN EL ESTADO
         // VIVO. Antes vivia solo en memoria: tras un apagon cada una de Spotify que puso el telefono volvia como un credito que nadie pago, y las MP3
         // perdian la marca (quitarlas o que fallaran devolvia un credito regalado). Ahora el renglon de la fila dice de quien es en su primera letra:
-        // «S» la de un cliente (como siempre), «T» la que puso un telefono y «N» la que no devuelve nada (regresar); «V» un video. Un estado viejo
+        // «S» la de un cliente (como siempre), «T» la que puso un telefono y «N» la que no devuelve nada (regresar); «I» la del infinito que suena; «V» un video. Un estado viejo
         // (todo «S») se lee como antes, y un programa viejo lee «T» y «N» como «S» (una cancion).
         private static char RocolaOsTfTipo(PlayItem it)
         {
             if (it == null || it.IsVideo) return 'V';
+            if (RocolaOs.Activo && RocolaOsInfEs(it)) return 'I';   // (fiesta-9: la del infinito que suena)
             TfMarca m;
             if (!RocolaOs.Activo || !tfMarcas.TryGetValue(it, out m)) return 'S';
             return m.Tel ? 'T' : m.NoDevuelve ? 'N' : 'S';
         }
         // (RestoreState) la que ya no esta: solo la de un cliente vuelve como credito (lo del telefono y lo que no devuelve no lo pago nadie)
-        private static bool RocolaOsTfDaCredito(char tipo) { return !RocolaOs.Activo || (tipo != 'T' && tipo != 'N'); }
+        private static bool RocolaOsTfDaCredito(char tipo) { return !RocolaOs.Activo || (tipo != 'T' && tipo != 'N' && tipo != 'I'); }
         // (RestoreState) la marca vuelve a su lugar de la fila; devuelve lo mismo que recibe
         private PlayItem RocolaOsTfRestaura(PlayItem it, char tipo)
         {
+            if (RocolaOs.Activo && tipo == 'I') return RocolaOsInfRestaura(it);
             if (it != null && RocolaOs.Activo && (tipo == 'T' || tipo == 'N'))
             {
                 TfMarca m = TfDe(it, true);
