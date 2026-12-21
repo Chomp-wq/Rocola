@@ -144,10 +144,11 @@ namespace Rocola
                 if (!RocolaOsInfPone(lista)) { if (lista.Pieza.Ruta != null) rocolaOsInfTachadas.Add(lista.Pieza.Clave); }
                 return;
             }
-            lock (rocolaOsInfCerrojo) { cuantas = rocolaOsInfPensadas.Count; falta = cuantas < RocolaOsInfPensadasMax || (cuantas > 0 && rocolaOsInfPensadas[0].Pieza.PorResolver); }
+            bool sinBuscar;   // (la primera aun no tiene su cancion de Spotify: se busca ya, sin esperar al reintento)
+            lock (rocolaOsInfCerrojo) { cuantas = rocolaOsInfPensadas.Count; falta = cuantas < RocolaOsInfPensadasMax; sinBuscar = cuantas > 0 && rocolaOsInfPensadas[0].Pieza.PorResolver; }
             // (si la ultima vez no hubo que poner, se vuelve a intentar cada 10 s -o al cambiar lo que suena-, no cada segundo)
             string fallo = firma + "|" + (n != null ? n.PathKey() : "-");
-            if (!pensando && falta && (fallo != rocolaOsInfFalloFirma || Environment.TickCount64 >= rocolaOsInfFalloHasta)) RocolaOsInfPide(firma);
+            if (!pensando && (sinBuscar || falta && (fallo != rocolaOsInfFalloFirma || Environment.TickCount64 >= rocolaOsInfFalloHasta))) RocolaOsInfPide(firma);
         }
         // saca la primera pensada que ya puede sonar (o la de esa clave, aunque no sea la primera)
         private InfEleccion RocolaOsInfTomaLista(string clave)
