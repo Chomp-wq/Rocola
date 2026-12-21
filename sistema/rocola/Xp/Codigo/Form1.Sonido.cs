@@ -911,7 +911,7 @@ namespace Rocola
                 retardoFinalReloj = 0;
                 CadenaCancion cad = ArmaCadena(t, reader, false, desde);
                 SellaInicioReloj(cad);
-                cad.Item = nowPlaying;
+                cad.Item = RocolaOsTfMarcaLector(nowPlaying, reader);   // ROCOLA OS g1751: (XP) cad.Item = nowPlaying; — (la 59, ERRORES-59 punto 24) si ese lugar de la fila lo puso un telefono (o no devuelve nada) y suena desde Spotify, su fuente no devuelve credito si falla: la marca va por lugar de la fila y no por cancion (RocolaOs/RocolaOs.TelefonoPedir.cs; devuelve lo mismo que recibe)
                 cadenaSonando = cad; cadenaPreparada = null;
                 // RELEVO SIN PAUSA (SinPausa.cs): la salida lee de la secuencia. Cuando esta cancion se acabe, si la
                 // siguiente ya esta preparada, sigue en la MISMA lectura sin cerrar la salida.

@@ -1,8 +1,8 @@
 // LA ORDEN DE PRUEBA DE PEDIR DESDE EL TELEFONO (la 55, encargo TF; RocolaOs.TelefonoPedir.cs):
 //   ROCOLA_OS=1 ROCOLA_DATOS=CARPETA ROCOLA_RUN=CARPETA2 ROCOLA_PANTALLA=fuera:64x64 rocola-xp --prueba-telefono-pedir
-// Cuentas sin pantalla ni red: la clave esta declarada y APAGADA de fabrica; el tope de 6 por minuto por telefono (y que una puesta que no entro no lo gasta); la cuenta de las pedidas de
-// Spotify que puso un telefono (el nucleo no devuelve su credito, una sola vez por cada una); y el diario de la noche: las puestas desde el telefono se guardan aparte, sin tocar el archivo
-// si no hubo ninguna (el mismo texto de antes) y se leen de vuelta.
+// Cuentas sin pantalla ni red: la clave esta declarada y APAGADA de fabrica; el tope de 6 por minuto por telefono (y que una puesta que no entro no lo gasta); el diario de la noche:
+// las puestas desde el telefono se guardan aparte, sin tocar el archivo si no hubo ninguna (el mismo texto de antes) y se leen de vuelta; y lo de la 59 de la fila y los creditos
+// (RocolaOs.ZzTelefono59Prueba.cs: la marca del telefono y la del infinito por lugar de la fila y en el estado vivo; ERRORES-59 puntos 24 y 25, e infinito-4).
 using System;
 using System.Globalization;
 using System.IO;
@@ -29,7 +29,7 @@ namespace Rocola
             Si("la clave telefono_pedir esta declarada y de fabrica en 1 (FAB2, 16-12-2026)", c != null && c.DeFabrica == "1");
             Si("sin ningun valor guardado, la funcion esta activa", RocolaOsTelefonoPedir.Activa);
             RocolaOs.PonAjuste(RocolaOsTelefonoPedir.Clave, "0");   // el resto de la prueba parte de la funcion apagada, como antes
-            Tope(); Spotify(); Diario();
+            Tope(); Form1.RocolaOsTfPrueba59(Si); Diario();
             return Cierra();
         }
         private static int Cierra() { Console.WriteLine(bien + " bien y " + mal + " mal"); return mal == 0 ? 0 : 1; }
@@ -43,19 +43,6 @@ namespace Rocola
             Si("el tope: otro telefono tiene el suyo", RocolaOsTelefonoPedir.PasaTope("B", out q) && q == RocolaOsTelefonoPedir.PorMinuto - 1);
             RocolaOsTelefonoPedir.DevuelveTope("A");
             Si("el tope: una que no entro no gasta el tope (devolverlo deja pasar una mas)", RocolaOsTelefonoPedir.PasaTope("A", out q));
-        }
-
-        private static void Spotify()
-        {
-            const string u = "spotify:track:abcDEF123";
-            Si("Spotify: una uri que nadie puso desde un telefono no se cuenta", !RocolaOsTelefonoPedir.TomaPuestaDelTelefono(u));
-            RocolaOsTelefonoPedir.SpPuesta(u, 1);
-            Si("Spotify: la que puso un telefono se reconoce una vez (su credito no se devuelve)", RocolaOsTelefonoPedir.TomaPuestaDelTelefono(u));
-            Si("Spotify: ... y solo una vez", !RocolaOsTelefonoPedir.TomaPuestaDelTelefono(u));
-            RocolaOsTelefonoPedir.SpPuesta(u, 1); RocolaOsTelefonoPedir.SpPuesta(u, 1);
-            Si("Spotify: dos puestas de la misma uri se cuentan dos veces", RocolaOsTelefonoPedir.TomaPuestaDelTelefono(u) && RocolaOsTelefonoPedir.TomaPuestaDelTelefono(u) && !RocolaOsTelefonoPedir.TomaPuestaDelTelefono(u));
-            RocolaOsTelefonoPedir.SpPuesta(u, 1); RocolaOsTelefonoPedir.SpPuesta(u, -1);
-            Si("Spotify: una puesta que no entro (credito quitado) se olvida y no queda nada pendiente", RocolaOsTelefonoPedir.SpPuestasPendientes == 0);
         }
 
         private static void Diario()

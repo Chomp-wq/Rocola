@@ -58,10 +58,11 @@ namespace Rocola
 
         // ================================================================== las marcas
         private static readonly ConditionalWeakTable<PlayItem, InfPieza> rocolaOsInfMarcas = new ConditionalWeakTable<PlayItem, InfPieza>();
-        private static readonly ConcurrentDictionary<string, byte> rocolaOsInfUris = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
         private static bool RocolaOsInfEs(PlayItem it) { InfPieza p; return it != null && rocolaOsInfMarcas.TryGetValue(it, out p); }
-        // (RocolaOsSpotifyAbre) una uri que puso el infinito: si falla, no se devuelve nada
-        internal static bool RocolaOsInfEsUri(string uri) { return uri != null && rocolaOsInfUris.ContainsKey(uri); }
+        // (la 59, infinito-4) LO QUE PUSO EL INFINITO NO DEVUELVE NADA SI FALLA, POR SU LUGAR DE LA FILA: su marca (TfDe(it, true).NoDevuelve, al ponerla)
+        // pasa a su fuente de Spotify cuando se arma su cadena (RocolaOsTfMarcaLector, g1751 y g1752). Antes era un conjunto de uris: una pagada con la
+        // misma uri que la del infinito que sonaba se abria sin devolver (el cliente perdia su credito si fallaba) y una del infinito que se quitaba y
+        // volvia con «Deshacer» ya no estaba en el conjunto (si fallaba, regalaba un credito).
 
         // ================================================================== lo que sono (las ultimas 3 h; se guarda para un reinicio a media fiesta)
         private sealed class InfVisto { internal string Clave = "", Llave = "", ArtKey = "", TitKey = "", Titulo = "", Artista = "", GeneroCrudo = ""; internal long Ms; internal bool Manual, DeInf, Spotify; }
@@ -97,7 +98,6 @@ namespace Rocola
             if (!rocolaOsInfHistLeido) { rocolaOsInfHistLeido = true; RocolaOsInfLeeHistorial(); }
             RocolaOsInfMiraLoQueSuena();
             bool on = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn);
-            RocolaOsInfRehaceUris();
             if (!on) { RocolaOsInfQuitaDeLaFila(false); lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; rocolaOsInfPedido = null; } rocolaOsInfIxVer = int.MinValue; return; }
             if (startupReadPending || libBuilding) return;
             // 1. LO PAGADO MANDA: lo del infinito que espera delante de algo puesto a mano sale de la fila
@@ -229,16 +229,6 @@ namespace Rocola
             catch (Exception ex) { RocolaOs.Falla(RocolaOsInfFuncion, "leer lo que sono", ex); }
         }
 
-        // las uris de Spotify del infinito que siguen en la fila o suenan (las demas ya no son suyas)
-        private void RocolaOsInfRehaceUris()
-        {
-            if (rocolaOsInfUris.IsEmpty) return;
-            HashSet<string> vivas = new HashSet<string>(StringComparer.Ordinal);
-            if (RocolaOsInfEs(nowPlaying) && nowPlaying.Song != null) vivas.Add(nowPlaying.Song.Path);
-            foreach (PlayItem q in queue) if (RocolaOsInfEs(q) && q.Song != null) vivas.Add(q.Song.Path);
-            foreach (string u in rocolaOsInfUris.Keys) if (!vivas.Contains(u)) { byte b; rocolaOsInfUris.TryRemove(u, out b); }
-        }
-
         // ================================================================== quitar de la fila lo del infinito (lo pagado manda, o se apago)
         private void RocolaOsInfQuitaDeLaFila(bool soloDelanteDeManual)
         {
@@ -257,7 +247,7 @@ namespace Rocola
                 queue.RemoveAt(i); i--; cambio = true; rocolaOsInfQuitadas++;
                 RocolaOs.Apunta(RocolaOsInfFuncion, "sale de la fila «" + (q.Song != null ? q.Song.Title : "") + "»: " + (soloDelanteDeManual ? "lo puesto a mano va antes" : "se apago el infinito"));
             }
-            if (cambio) { RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente(); UpdateNowPlayingUI(); RocolaOsInfRehaceUris(); }
+            if (cambio) { RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente(); UpdateNowPlayingUI(); }
         }
 
         // ================================================================== pedir al cerebro (con la foto de lo que suena)
@@ -334,9 +324,8 @@ namespace Rocola
                 Album disco = null;
                 if (portada != null) disco = RocolaOsSpotifyDiscoDePortada(p, portada); else RocolaOsSpotifyPortadaPendiente(p);
                 it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = disco;
-                rocolaOsInfUris[p.Uri] = 1;
             }
-            TfDe(it, true).NoDevuelve = true;   // (si falla, se salta o se quita: nada se devuelve)
+            TfDe(it, true).NoDevuelve = true;   // (si falla, se salta o se quita: nada se devuelve; una de Spotify, por su fuente: RocolaOsTfMarcaLector)
             rocolaOsInfMarcas.AddOrUpdate(it, x);
             if (attractOn) ExitAttract();
             queue.Add(it);

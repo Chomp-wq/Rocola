@@ -1,0 +1,64 @@
+// LO DEL TELEFONO, LA FILA Y LOS CREDITOS DE LA 59 (ERRORES-59, puntos 24 y 25, e infinito-4): cuentas sin pantalla ni red, dentro de --prueba-telefono-pedir
+// (RocolaOs.TelefonoPedirPrueba.cs la llama). Una Form1 sin construir (como RocolaOs.ZzPantalla55Prueba.cs) con su fila, sus creditos y lo que suena.
+//   24  la marca «la puso el telefono» va por LUGAR de la fila: con la misma cancion de Spotify puesta por un cliente y por el telefono, solo la fuente del
+//       telefono va sin devolver, y una pedida de un cliente que falla se devuelve aunque el telefono tenga la misma
+//   infinito-4  lo mismo con lo del infinito: una pagada con la misma uri que la del infinito devuelve si falla, y la del infinito que vuelve con «Deshacer»
+//       sigue sin devolver
+//   25  la letra del renglon del estado vivo: «T» la del telefono, «N» la que no devuelve nada, «S» la de un cliente, «V» un video; al volver, la marca regresa
+//       y solo la de un cliente da credito si ya no esta
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+        private static PlayItem TfCancion(string ruta) { PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = new Track { Path = ruta, Title = "Prueba", Artist = "Prueba" }; return it; }
+
+        internal static void RocolaOsTfPrueba59(Action<string, bool> si)
+        {
+            Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+            typeof(Form1).GetField("queue", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(f, new List<PlayItem>());   // (readonly en XP; el Form1 no esta construido)
+            PlayItem video = new PlayItem(); video.IsVideo = true; video.VideoPath = "/m/v.mp4";
+
+            // ---------------- 24: la marca por lugar de la fila
+            const string u = "spotify:track:abcDEF123";
+            PlayItem deCliente = TfCancion(u), delTelefono = TfCancion(u), regresada = TfCancion(u);
+            TfMarca mt = f.TfDe(delTelefono, true); mt.Tel = true; mt.Quien = "Telefono de prueba";
+            f.TfDe(regresada, true).NoDevuelve = true;
+            RocolaOsFuenteSpotify fc = new RocolaOsFuenteSpotify(u, "Prueba", 200000), ft = new RocolaOsFuenteSpotify(u, "Prueba", 200000), fr = new RocolaOsFuenteSpotify(u, "Prueba", 200000);
+            bool mismos = ReferenceEquals(RocolaOsTfMarcaLector(deCliente, fc), deCliente) && ReferenceEquals(RocolaOsTfMarcaLector(delTelefono, ft), delTelefono) && ReferenceEquals(RocolaOsTfMarcaLector(regresada, fr), regresada);
+            si("24: la misma cancion de Spotify de un cliente y del telefono: solo la fuente del telefono va sin devolver (antes, por la uri, las dos)", mismos && !fc.SinDevolver && ft.SinDevolver);
+            si("24: la que no devuelve nada (regresar, el infinito) tambien va sin devolver", fr.SinDevolver);
+            si("24: con un lector que no es de Spotify no pasa nada (devuelve el mismo lugar)", ReferenceEquals(RocolaOsTfMarcaLector(delTelefono, null), delTelefono) && ReferenceEquals(RocolaOsTfMarcaLector(null, fc), null) && !fc.SinDevolver);
+            RocolaOsSpotify.TomaDevolucionesPendientes();   // (de cero)
+            RocolaOsSpotifyPeticion falla = new RocolaOsSpotifyPeticion(u, "Prueba", 200000) { Devolver = true, FinMotivo = RocolaOsSpotifyPeticion.NoEmpezo };
+            Volatile.Write(ref falla.Fase, RocolaOsSpotifyPeticion.Acabada);
+            RocolaOsSpotify.Remata(falla);
+            si("24: la de un cliente que falla se devuelve aunque el telefono tenga la misma cancion en la fila (queda pendiente sin ventana: " + RocolaOsSpotify.DevolucionesPendientes + ")", RocolaOsSpotify.DevolucionesPendientes == 1);
+            RocolaOsSpotify.TomaDevolucionesPendientes();
+
+            // ---------------- infinito-4: lo del infinito tambien por su lugar de la fila (antes, un conjunto de uris)
+            PlayItem delInf = TfCancion(u), pagada = TfCancion(u);
+            f.TfDe(delInf, true).NoDevuelve = true;   // (lo que hace RocolaOsInfPone al poner una)
+            RocolaOsFuenteSpotify fi = new RocolaOsFuenteSpotify(u, "Prueba", 200000), fp = new RocolaOsFuenteSpotify(u, "Prueba", 200000);
+            RocolaOsTfMarcaLector(delInf, fi); RocolaOsTfMarcaLector(pagada, fp);
+            si("infinito-4 (a): con la del infinito sonando, una pagada con la MISMA uri se arma devolviendo si falla (antes, sin devolver: el cliente perdia su credito)", fi.SinDevolver && !fp.SinDevolver);
+            RocolaOsFuenteSpotify fi2 = new RocolaOsFuenteSpotify(u, "Prueba", 200000);
+            RocolaOsTfMarcaLector(delInf, fi2);   // (quitada y devuelta con «Deshacer»: el mismo lugar se arma otra vez, con otra fuente)
+            si("infinito-4 (b): la del infinito que vuelve con «Deshacer» sigue sin devolver (antes, su uri ya no estaba en el conjunto y regalaba un credito)", fi2.SinDevolver);
+            si("infinito-4: ya no hay conjunto de uris del infinito (la marca va solo por lugar de la fila)", typeof(Form1).GetField("rocolaOsInfUris", BindingFlags.NonPublic | BindingFlags.Static) == null);
+
+            // ---------------- 25: la letra del estado vivo
+            si("25: la letra del renglon: cliente «S», telefono «T», no devuelve «N», video «V»", RocolaOsTfTipo(deCliente) == 'S' && RocolaOsTfTipo(delTelefono) == 'T' && RocolaOsTfTipo(regresada) == 'N' && RocolaOsTfTipo(video) == 'V');
+            si("25: la que ya no esta al volver: solo la de un cliente (o un video) da credito", RocolaOsTfDaCredito('S') && RocolaOsTfDaCredito('V') && !RocolaOsTfDaCredito('T') && !RocolaOsTfDaCredito('N'));
+            PlayItem vT = TfCancion("/m/t.mp3"), vN = TfCancion("/m/n.mp3"), vS = TfCancion("/m/s.mp3");
+            bool igual = ReferenceEquals(f.RocolaOsTfRestaura(vT, 'T'), vT) && ReferenceEquals(f.RocolaOsTfRestaura(vN, 'N'), vN) && ReferenceEquals(f.RocolaOsTfRestaura(vS, 'S'), vS);
+            si("25: al volver del apagon la marca regresa a su lugar (T: del telefono; N: no devuelve; S: sin marca)", igual && f.RocolaOsTfNoDevuelve(vT) && f.TfDe(vT, false).Tel && f.RocolaOsTfNoDevuelve(vN) && !f.TfDe(vN, false).Tel && f.TfDe(vS, false) == null);
+            si("25: y vuelve a guardarse igual (T y N)", RocolaOsTfTipo(vT) == 'T' && RocolaOsTfTipo(vN) == 'N' && RocolaOsTfTipo(vS) == 'S');
+        }
+    }
+}

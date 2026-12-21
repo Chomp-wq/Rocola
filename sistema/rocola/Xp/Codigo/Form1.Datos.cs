@@ -1473,9 +1473,9 @@ namespace Rocola
                     for (int i = 1; i < antes.Length; i++)
                         if (antes[i].StartsWith("sonando=") || antes[i].StartsWith("cola=")) sb.Append(antes[i]).Append("\r\n");
                 if (nowPlaying != null && !EsMudaDiag(nowPlaying) && RocolaOsCasaSeGuarda(nowPlaying))   // ROCOLA OS g831: (XP) if (nowPlaying != null && !EsMudaDiag(nowPlaying))   // con lo de antes delante, lo de ahora va a la cola, detras (la muda del diagnostico nunca se guarda) — la «puesta por la casa» (musica desde la app de Spotify) tampoco se guarda: tras un apagon se devolveria como un credito de Spotify que nadie pago
-                    sb.Append(antes != null ? "cola=" : "sonando=").Append(nowPlaying.IsVideo ? 'V' : 'S').Append('|').Append(nowPlaying.PathKey()).Append("\r\n");
+                    sb.Append(antes != null ? "cola=" : "sonando=").Append(RocolaOsTfTipo(nowPlaying)).Append('|').Append(nowPlaying.PathKey()).Append("\r\n");   // ROCOLA OS g1750: (XP) sb.Append(antes != null ? "cola=" : "sonando=").Append(nowPlaying.IsVideo ? 'V' : 'S').Append('|').Append(nowPlaying.PathKey()).Append("\r\n"); — (la 59, ERRORES-59 punto 25) la primera letra dice de quien es: «T» la que puso un telefono y «N» la que no devuelve nada (regresar), para que tras un apagon no vuelvan como un credito que nadie pago; «S» y «V» como siempre (RocolaOs/RocolaOs.TelefonoPedir.cs)
                 for (int i = 0; i < queue.Count; i++)
-                    if (RocolaOsCasaSeGuarda(queue[i])) sb.Append("cola=").Append(queue[i].IsVideo ? 'V' : 'S').Append('|').Append(queue[i].PathKey()).Append("\r\n");   // ROCOLA OS g1747: (XP) sb.Append("cola=").Append(queue[i].IsVideo ? 'V' : 'S').Append('|').Append(queue[i].PathKey()).Append("\r\n"); — (la 59) lo que puso el infinito no se guarda en el estado vivo (tras un apagon no se devuelve como un credito que nadie pago; RocolaOs/RocolaOs.Infinito.cs); sin el, true
+                    if (RocolaOsCasaSeGuarda(queue[i])) sb.Append("cola=").Append(RocolaOsTfTipo(queue[i])).Append('|').Append(queue[i].PathKey()).Append("\r\n");   // ROCOLA OS g1747: (XP) sb.Append("cola=").Append(queue[i].IsVideo ? 'V' : 'S').Append('|').Append(queue[i].PathKey()).Append("\r\n"); — (la 59) lo que puso el infinito no se guarda en el estado vivo (tras un apagon no se devuelve como un credito que nadie pago; RocolaOs/RocolaOs.Infinito.cs); sin el, true; (la 59, ERRORES-59 punto 25) y la primera letra dice de quien es: «T» la que puso un telefono, «N» la que no devuelve nada, «S» y «V» como siempre (RocolaOs/RocolaOs.TelefonoPedir.cs)
                 EscribeEstado(sb.ToString());   // lo escribe un hilo de fondo, en orden (ver abajo)
             }
             catch { }
@@ -1979,10 +1979,10 @@ namespace Rocola
                                 if (string.Equals(faltan[k], raiz, StringComparison.OrdinalIgnoreCase)) { repetida = true; break; }
                             if (!repetida) faltan.Add(raiz);
                         }
-                        else cr++;
+                        else if (RocolaOsTfDaCredito(v[0])) cr++;   // ROCOLA OS g1753: (XP) else cr++; — (la 59, ERRORES-59 punto 25) solo la de un cliente vuelve como credito: la que puso un telefono («T») o la que no devuelve nada («N») no la pago nadie (una de Spotify del telefono ya no vuelve como credito regalado; RocolaOs/RocolaOs.TelefonoPedir.cs)
                         continue;
                     }
-                    if (isNow) playing = it; else q.Add(it);
+                    if (isNow) playing = RocolaOsTfRestaura(it, v[0]); else q.Add(RocolaOsTfRestaura(it, v[0]));   // ROCOLA OS g1754: (XP) if (isNow) playing = it; else q.Add(it); — (la 59, ERRORES-59 punto 25) la marca del telefono («T») o de no devolver («N») vuelve a su lugar de la fila: si despues se quita o falla, no devuelve un credito que nadie pago (RocolaOs/RocolaOs.TelefonoPedir.cs; devuelve lo mismo que recibe)
                 }
                 if (faltan.Count > 0)
                 {

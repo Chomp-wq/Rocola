@@ -7,6 +7,9 @@
 #            pone (buscar, poner con el credito que se crea y se gasta, la repetida, mover, quitar y deshacer, saltar, regresar, el tope por minuto y el diario)
 #            cliente (lo que pidio un cliente con sus creditos: quitar y saltar devuelven el credito, deshacer lo toma otra vez; mover no cambia nada; regresar no cobra)
 #            rota (la cancion que no se puede abrir: el credito que puso el telefono NO se devuelve)
+#            apagon (la 59, ERRORES-59 punto 25: lo que puso el telefono pasa un apagon con su marca: el estado vivo dice «T», al volver no da creditos
+#                    -tampoco la que ya no esta en el disco- y quitarla no devuelve nada; necesita D0 con «Otra Banda/01 Tema 1.mp3» y sus hermanas,
+#                    las de dueno55/datos.sh)
 #            relevo (la 59, ERRORES-59 punto 22: quitar la siguiente cuando ya esta armada para entrar sin pausa; la quitada NO suena. Necesita D0 con la musica de
 #                    telefono-fila/datos.sh: tonos de 25 s)
 #            pagina (el JS: sintaxis con node, sin nada fuera de la rocola)
@@ -17,7 +20,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: pedir.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagada pone cliente rota relevo pagina web caps}"
+escenas="${*:-apagada pone cliente rota apagon relevo pagina web caps}"
 W=${W:-/root/rocola-trabajo/v55/TF-w}
 D0=${D0:-/root/rocola-trabajo/obra49-AR/w/datos0}
 PUERTO=${PUERTO:-18761}
@@ -224,6 +227,34 @@ if [[ " $escenas " == *" rota "* ]]; then
     si "rota: la bitacora dice que la puso el telefono (o que no pudo)" bash -c "grep -qE 'puso «|no pudo poner' '$W/rota/bitacora.txt'"
   else echo "MAL   rota: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin rota
+fi
+
+# ====================================================================================================================================
+if [[ " $escenas " == *" apagon "* ]]; then
+  echo "== apagon (lo que puso el telefono pasa un apagon con su marca: no vuelve como credito ni devuelve al quitarlo)"
+  d=$(datosP apagon 1)
+  arranca apagon "$d" 90 "$PF3"
+  if enlaza apagon; then
+    sleep 3
+    poner tema "tema 1" > /dev/null; poner tema "tema 2" > /dev/null; poner tema "tema 3" > /dev/null
+    sleep 2; estado > "$W/apagon/e1.json"; tr -d '\r' < "$d/rocola_estado.txt" > "$W/apagon/estado1.txt"
+    si "apagon: suena Tema 1 y esperan Tema 2 y Tema 3, puestas por el telefono, con 0 creditos" PY "$W/apagon/e1.json" '"Tema 1" in d["pedir"]["suena"]["t"] and len(d["pedir"]["cola"])==2 and all(x["de"]=="telefono" for x in d["pedir"]["cola"]) and d["pedir"]["creditos"]==0'
+    si "apagon: el estado vivo dice «T» (la puso el telefono) en lo que suena y en la fila" bash -c "grep -q '^sonando=T|.*01 Tema 1.mp3\$' '$W/apagon/estado1.txt' && [ \$(grep -c '^cola=T|' '$W/apagon/estado1.txt') = 2 ] && grep -qx 'creditos=0' '$W/apagon/estado1.txt'"
+    kill -KILL $PID 2>/dev/null   # EL APAGON
+  else echo "MAL   apagon: no se pudo enlazar"; mal=$((mal + 1)); fi
+  fin apagon
+  rm -f "$d/musica/Otra Banda/03 Tema 3.mp3"   # (y al volver, Tema 3 ya no esta en el disco)
+  arranca apagon2 "$d" 60 ""
+  if espera_puerto; then
+    ok=0; for i in $(seq 1 40); do sleep 1; estado > "$W/apagon2/e.json"; PY "$W/apagon2/e.json" 'd["pedir"]["suena"] is not None' && { ok=1; break; }; done
+    si "apagon: al volver se reanuda (suena Tema 1 otra vez)" PY "$W/apagon2/e.json" '"Tema 1" in d["pedir"]["suena"]["t"]'
+    si "apagon: ... con 0 creditos: ni la de la fila ni la que ya no esta en el disco vuelven como credito (antes, 1)" PY "$W/apagon2/e.json" 'd["pedir"]["creditos"]==0'
+    si "apagon: ... y lo que vuelve sigue siendo «del telefono» (lo que suena y Tema 2 en la fila)" PY "$W/apagon2/e.json" 'd["pedir"]["suena"]["de"]=="telefono" and [x["t"].lstrip("0123456789 ") for x in d["pedir"]["cola"]]==["Tema 2"] and d["pedir"]["cola"][0]["de"]=="telefono"'
+    k2=$(J1 'd["pedir"]["cola"][0]["k"]' < "$W/apagon2/e.json")
+    pm "quitar?k=$k2" > "$W/apagon2/q.json"
+    si "apagon: quitar Tema 2 (del telefono) despues del apagon no devuelve nada (creditos 0; antes, +1)" PY "$W/apagon2/q.json" 'd["resultado"]["ok"] and d["pedir"]["creditos"]==0 and d["pedir"]["cola"]==[]'
+  else echo "MAL   apagon2: no arranco el puerto"; mal=$((mal + 1)); fi
+  fin apagon2
 fi
 
 # ====================================================================================================================================

@@ -107,7 +107,7 @@ namespace Rocola
             {
                 lector.Volume = FixedVolume;
                 corteNocheRelevo = SiguienteDelDisco(nowPlaying, sig) ? (cadenaSonando.Noche != null ? cadenaSonando.Noche.CorteNoche : 0f) : -1f; try { c = ArmaCadena(sig.Song, lector, iaMejorada, 0); } finally { corteNocheRelevo = -1f; }   // NV2: en un disco continuo el corte de noche sigue el de la que suena; el nuevo, desde la siguiente que no siga
-                c.Item = sig;
+                c.Item = RocolaOsTfMarcaLector(sig, lector);   // ROCOLA OS g1752: (XP) c.Item = sig; — (la 59, ERRORES-59 punto 24) lo mismo en el relevo sin pausa: la marca del telefono de ese lugar de la fila pasa a su fuente de Spotify (RocolaOs/RocolaOs.TelefonoPedir.cs; devuelve lo mismo que recibe)
                 SellaInicioReloj(c); c.CebadoInicial = 0; // Encadenado descarta el cebado de los relevos
                 if (!Encadenado.MismoFormato(c.Salida.WaveFormat, s.WaveFormat))
                 {

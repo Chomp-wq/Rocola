@@ -30,24 +30,9 @@ namespace Rocola
         internal const int PorMinuto = 6, FilaMaxima = 30, DeshacerSeg = 5, ListaMaxima = 24, ResultadosLocales = 20, ResultadosSpotify = 10;
         internal static bool Activa { get { return RocolaOs.Activo && RocolaOs.AjusteSiNo(Clave); } }
 
-        // las pedidas de Spotify que puso un telefono y aun no acaban (por uri): si el nucleo quiere devolver su credito, NO se devuelve (era del telefono)
-        private static readonly Dictionary<string, int> spPuestas = new Dictionary<string, int>(StringComparer.Ordinal);
-        internal static void SpPuesta(string uri, int delta)
-        {
-            if (uri == null) return;
-            lock (spPuestas)
-            {
-                int n; spPuestas.TryGetValue(uri, out n); n += delta;
-                if (n <= 0) spPuestas.Remove(uri); else spPuestas[uri] = n;
-            }
-        }
-        // (el nucleo de Spotify, al rematar una pedida) true si esa pedida la puso un telefono: se cuenta como gastada y se olvida
-        internal static bool TomaPuestaDelTelefono(string uri)
-        {
-            if (uri == null) return false;
-            lock (spPuestas) { int n; if (!spPuestas.TryGetValue(uri, out n)) return false; if (n <= 1) spPuestas.Remove(uri); else spPuestas[uri] = n - 1; return true; }
-        }
-        internal static int SpPuestasPendientes { get { lock (spPuestas) { int t = 0; foreach (int v in spPuestas.Values) t += v; return t; } } }
+        // (la 59, ERRORES-59 punto 24) las de Spotify que puso un telefono ya NO se recuerdan por su uri (un diccionario por cancion): si un cliente
+        // y el telefono ponian la misma, al cliente no se le devolvia lo suyo y la del telefono podia salir devuelta como credito regalado. Ahora la
+        // marca va en cada lugar de la fila (TfMarca) y pasa a la fuente de Spotify de ESE lugar al armar su cadena (RocolaOsTfMarcaLector).
 
         // el tope por minuto de cada telefono
         private static readonly Dictionary<string, Queue<long>> recientes = new Dictionary<string, Queue<long>>(StringComparer.Ordinal);
@@ -87,6 +72,45 @@ namespace Rocola
         private long TfId(PlayItem it) { return TfDe(it, true).Id; }
         // lo que XP no debe devolver si falla: lo que puso un telefono o una que se repite (g832 via RocolaOsCasaDevuelve)
         private bool RocolaOsTfNoDevuelve(PlayItem it) { TfMarca m = TfDe(it, false); return m != null && (m.Tel || m.NoDevuelve); }
+
+        // g1751 y g1752 (la 59, ERRORES-59 punto 24; Codigo/Form1.Sonido.cs, StartOpenedTrack, y Codigo/Form1.SinPausa.cs, el relevo sin pausa): al
+        // armar la cadena de un lugar de la fila con su lector, si ese lugar lo puso un telefono (o no devuelve nada: regresar, el infinito) y suena
+        // desde Spotify, su fuente no devuelve el credito si falla (SinDevolver, como la casa y la sustituida). Devuelve lo mismo que recibe.
+        private static PlayItem RocolaOsTfMarcaLector(PlayItem it, IAudioSource lector)
+        {
+            TfMarca m;
+            if (it != null && tfMarcas.TryGetValue(it, out m) && (m.Tel || m.NoDevuelve))
+            {
+                RocolaOsFuenteSpotify f = lector as RocolaOsFuenteSpotify;
+                if (f != null) Volatile.Write(ref f.SinDevolver, true);
+            }
+            return it;
+        }
+
+        // g1750, g1747, g1753 y g1754 (la 59, ERRORES-59 punto 25; Codigo/Form1.Datos.cs, SaveState y RestoreState): LA MARCA DEL TELEFONO EN EL ESTADO
+        // VIVO. Antes vivia solo en memoria: tras un apagon cada una de Spotify que puso el telefono volvia como un credito que nadie pago, y las MP3
+        // perdian la marca (quitarlas o que fallaran devolvia un credito regalado). Ahora el renglon de la fila dice de quien es en su primera letra:
+        // «S» la de un cliente (como siempre), «T» la que puso un telefono y «N» la que no devuelve nada (regresar); «V» un video. Un estado viejo
+        // (todo «S») se lee como antes, y un programa viejo lee «T» y «N» como «S» (una cancion).
+        private static char RocolaOsTfTipo(PlayItem it)
+        {
+            if (it == null || it.IsVideo) return 'V';
+            TfMarca m;
+            if (!RocolaOs.Activo || !tfMarcas.TryGetValue(it, out m)) return 'S';
+            return m.Tel ? 'T' : m.NoDevuelve ? 'N' : 'S';
+        }
+        // (RestoreState) la que ya no esta: solo la de un cliente vuelve como credito (lo del telefono y lo que no devuelve no lo pago nadie)
+        private static bool RocolaOsTfDaCredito(char tipo) { return !RocolaOs.Activo || (tipo != 'T' && tipo != 'N'); }
+        // (RestoreState) la marca vuelve a su lugar de la fila; devuelve lo mismo que recibe
+        private PlayItem RocolaOsTfRestaura(PlayItem it, char tipo)
+        {
+            if (it != null && RocolaOs.Activo && (tipo == 'T' || tipo == 'N'))
+            {
+                TfMarca m = TfDe(it, true);
+                if (tipo == 'T') m.Tel = true; else m.NoDevuelve = true;
+            }
+            return it;
+        }
 
         // g1530, g1531 y g1532: lo que sono justo antes (para «regresar»); devuelve lo mismo que recibe
         private PlayItem tfAnterior;
@@ -382,11 +406,10 @@ namespace Rocola
                 if (!RocolaOsSpotify.PuedePedir(out no)) { RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = "Spotify no está disponible ahora. Prueba en un momento."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no puede poner «" + titulo + "» de Spotify: " + no + " (no se creo ningun credito)"); return null; }
                 TfDespierta();
                 credits++;   // EL CREDITO SE CREA...
-                RocolaOsTelefonoPedir.SpPuesta(p.Uri, 1);
                 bool ok = false;
                 try { ok = RocolaOsDesdeTelefono(() => RocolaOsSpotifyPide(p, false)); }   // ... Y SE GASTA AL INSTANTE (AddItem: cobra, turno en la fila, aviso y fugaz de siempre) · (la 55, F32: desde el telefono, sin el freno de «ya esta en la cola»)
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "poner una de Spotify desde el telefono", ex); }
-                if (!ok) { credits--; RocolaOsTelefonoPedir.SpPuesta(p.Uri, -1); UpdateCredits(); RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = "No se pudo poner: ya va seguida, o Spotify no pudo."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no pudo poner «" + titulo + "» de Spotify (el credito que se creo se quito; creditos " + credits + ")"); return null; }
+                if (!ok) { credits--; UpdateCredits(); RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = "No se pudo poner: ya va seguida, o Spotify no pudo."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no pudo poner «" + titulo + "» de Spotify (el credito que se creo se quito; creditos " + credits + ")"); return null; }
                 PlayItem it = null;
                 // (REV55) desde el FINAL de la fila: la que se acaba de poner es la ultima; si un cliente ya habia pedido la misma, la marca no cae en la suya
                 for (int i = queue.Count - 1; i >= 0 && it == null; i--) if (queue[i] != null && queue[i].Song != null && queue[i].Song.Path == p.Uri) it = queue[i];
@@ -442,7 +465,6 @@ namespace Rocola
             queue.RemoveAt(i);
             RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente();
             bool devuelve = !deTel && !casa;
-            if (TfEsSpotify(it) && deTel) RocolaOsTelefonoPedir.SpPuesta(it.Song.Path, -1);
             if (devuelve) RocolaOsDevuelvePagada(); else { UpdateCredits(); SaveState(); }
             tfDeshacer = new TfDeshacer { It = it, Indice = i, Devuelto = devuelve, Hasta = Environment.TickCount64 + RocolaOsTelefonoPedir.DeshacerSeg * 1000L, Titulo = titulo };
             ShowToast("Se quitó «" + titulo + "» de la fila" + (devuelve ? ": crédito devuelto" : ""), System.Drawing.Color.FromArgb(200, 130, 35));
@@ -467,7 +489,6 @@ namespace Rocola
             queue.Insert(idx, d.It);
             tfDeshacer = null;
             RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente();
-            if (TfDe(d.It, false) != null && TfDe(d.It, false).Tel && TfEsSpotify(d.It)) RocolaOsTelefonoPedir.SpPuesta(d.It.Song.Path, 1);
             if (nowPlaying == null && queue.Count == 1) PlayNext(); else SaveState();
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» deshizo quitar «" + d.Titulo + "» (vuelve al lugar " + (idx + 1) + (d.Devuelto ? "; el credito devuelto se tomo otra vez" : "") + "); creditos " + credits);
             return TfRespuesta("\"resultado\":{\"ok\":true}");
