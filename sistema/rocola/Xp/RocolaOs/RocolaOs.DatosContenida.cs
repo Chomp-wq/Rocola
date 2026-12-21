@@ -126,6 +126,7 @@ namespace Rocola
         // se pudo escribir en ella y aun no se puede (RocolaOs.DatosLlena.cs), en rojo y lo dice (aqui lo ve el dueno en Ctrl+F3; el telefono lo toma de aqui)
         private static string UnicaEstadoAprendido(out UnicaLuz luz)
         {
+            if (RocolaOsDatosLlena.SinAprendido()) { luz = UnicaLuz.Mal; return RocolaOsDatosLlena.AvisoSinAprendido; }   // (lo de medir seria lo de la carpeta vacia del sistema)
             string s = UnicaEstadoAprendidoEspacio(out luz);
             if (RocolaOsDatosLlena.NoPuedeEscribir()) { luz = UnicaLuz.Mal; s = s + " " + RocolaOsDatosLlena.Aviso; }
             return s;

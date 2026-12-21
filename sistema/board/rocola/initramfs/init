@@ -512,6 +512,12 @@ crece_datos() {
 		datos_apunta "datos.img ($viejo MB) NO se agrando (intento $n de 3): $por. Sigue la de antes, sin cambios."
 	fi
 }
+# (la 59, sistema-bug-1 y bug-3) LO APRENDIDO NO MONTA: queda la marca en /dev (devtmpfs se muda al sistema; /run se monta de nuevo alla), y
+# S99rocola va directo a la rocola sin la prueba de sonido, lo apunta en la bitacora y la rocola lo avisa. Al NTFS «sin revisar» no se escribe.
+sin_aprendido() {
+	: > /dev/rocola-sin-aprendido
+	sucio || apunta "no se pudo montar datos.img: la rocola arranca sin lo aprendido"
+}
 recoge_datos
 if [ -f "/disco$OS/datos.img" ]; then
 	mkdir -p /raiz/rocola/datos
@@ -532,9 +538,9 @@ if [ -f "/disco$OS/datos.img" ]; then
 		fi
 		if mount -t ext4 -o $DATOS_OPC /dev/loop1 /raiz/rocola/datos 2>/dev/null; then
 			[ "${r:-0}" -ge 1 ] && printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "lo aprendido (datos.img) revisado al prender tras un corte: e2fsck devolvio $r" >> /raiz/rocola/datos/rocola_actualizaciones.txt
-		else losetup -d /dev/loop1; apunta "no se pudo montar datos.img: la rocola arranca sin lo aprendido"
+		else losetup -d /dev/loop1; sin_aprendido
 		fi
-	else apunta "no se pudo montar datos.img: la rocola arranca sin lo aprendido"
+	else sin_aprendido
 	fi
 	# solo con la vieja montada y sana (montar ya aplico su diario): se copia de ahi
 	# (la 55, B21) la revision de ntfsck, en la bitacora (rocola_actualizaciones.txt) y entera en rocola_ntfsck.txt (la ultima)

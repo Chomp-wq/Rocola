@@ -206,6 +206,17 @@ namespace Rocola
                 Si("lo grande: solo con el disco lleno se sigue usando", RocolaOsDatosLlena.SigueGrande(con, lleno) && !RocolaOsDatosLlena.SigueGrande(con, soloLeer));
             }
             finally { RocolaOsDatosLlena.ReiniciaPrueba(); try { Directory.Delete(bas, true); } catch { } }
+            // (la 59, sistema-bug-1) con la marca del arranque, Ctrl+F3 -> Equipo -> Estado y el telefono lo dicen en rojo
+            string marca = Path.Combine(run, "rocola-sin-aprendido");
+            Form1.UnicaLuz ls; string ts = Form1.RocolaOsPruebaEstadoAprendido(out ls);
+            Si("sin la marca no se avisa de lo aprendido", !RocolaOsDatosLlena.SinAprendido() && !ts.Contains("como nueva"));
+            File.WriteAllText(marca, "");
+            try
+            {
+                ts = Form1.RocolaOsPruebaEstadoAprendido(out ls);
+                Si("con /run/rocola-sin-aprendido: Ctrl+F3 -> Equipo -> Estado lo dice en rojo (" + ts + ")", ls == Form1.UnicaLuz.Mal && ts == RocolaOsDatosLlena.AvisoSinAprendido);
+            }
+            finally { File.Delete(marca); }
             // DE PUNTA A PUNTA, en otro programa (Form1.CarpetaDatos se decide una vez por programa): una carpeta con cosas donde no se puede crear nada
             // (/proc/self/fdinfo hace de carpeta de datos llena)
             string c1 = HijoCarpeta(run, true, "/proc/self/fdinfo"), c0 = HijoCarpeta(run, false, "/proc/self/fdinfo");

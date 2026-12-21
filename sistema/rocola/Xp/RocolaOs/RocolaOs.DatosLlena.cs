@@ -110,6 +110,13 @@ namespace Rocola
                 return sigueSinPoder;
             }
         }
+        // (la 59, sistema-bug-1) lo aprendido (datos.img) no monto al prender: el arranque (initramfs/init y S99rocola) deja /run/rocola-sin-aprendido
+        internal const string AvisoSinAprendido = "Al prender no se pudo abrir lo aprendido: la rocola abrió como nueva. Lo de antes no se ha borrado. Apaga y prende; si sigue, avisa a quien la cuida.";
+        internal static bool SinAprendido()
+        {
+            try { return RocolaOs.Activo && File.Exists(RocolaOs.Run("rocola-sin-aprendido")); }
+            catch { return false; }
+        }
         // (pruebas) olvidar lo decidido
         internal static void ReiniciaPrueba() { motivo = null; motivoGrande = null; carpeta = null; lock (cerrojo) miradoMs = long.MinValue / 2; }
     }

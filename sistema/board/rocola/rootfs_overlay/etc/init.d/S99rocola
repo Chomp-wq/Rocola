@@ -74,13 +74,19 @@ case "$1" in
 		# caerse (/run/rocola-confirmado: lo pone /usr/bin/rocola), se reinicia; el initramfs cuenta los arranques y a la tercera vuelve al
 		# sistema anterior. Si llega, se da por bueno.
 		if [ -f /rocola/disco/rocola-os/probando ]; then
+			# (la 59, sistema-bug-3) un renglon para sistema.txt: con el disco de la musica «sin revisar» no se agranda nada en el: va a la
+			# bitacora de lo aprendido (borrar «probando» si se hace siempre: sin eso un sistema bueno volveria al anterior)
+			apunta_sis() {
+				_f=/rocola/disco/rocola-os/sistema.txt; [ -f /run/rocola-disco-revisar ] && _f=/rocola/datos/rocola_actualizaciones.txt
+				printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$1" >> "$_f" 2>/dev/null
+			}
 			( i=0
 			  while [ $i -lt 90 ] && [ ! -f /run/rocola-confirmado ]; do sleep 10; i=$((i + 1)); done
 			  if [ -f /run/rocola-confirmado ]; then
 				rm -f /rocola/disco/rocola-os/probando
-				printf '%s  el sistema %s quedo bien\n' "$(date '+%Y-%m-%d %H:%M')" "$(cat /etc/rocola-sistema-version 2>/dev/null)" >> /rocola/disco/rocola-os/sistema.txt
+				apunta_sis "el sistema $(cat /etc/rocola-sistema-version 2>/dev/null) quedo bien"
 			  else
-				printf '%s  el sistema %s no llego a confirmarse: reinicio\n' "$(date '+%Y-%m-%d %H:%M')" "$(cat /etc/rocola-sistema-version 2>/dev/null)" >> /rocola/disco/rocola-os/sistema.txt
+				apunta_sis "el sistema $(cat /etc/rocola-sistema-version 2>/dev/null) no llego a confirmarse: reinicio"
 				# un reinicio propio de Rocola OS: si rocola-xp esta abierta se cierra conservando los creditos y la cola (SIGUSR1; el reboot
 				# le mandaria SIGTERM, que es el apagado y los borra: regla del 8-11-2026). Primero el lanzador, para que no la vuelva a abrir;
 				# si en 20 s no se cerro, se corta (como un apagon).
@@ -128,8 +134,14 @@ case "$1" in
 			echo "rocola-discos: ninguna carpeta de musica tras 3 intentos" >> /run/rocola-discos.txt
 		fi
 		read -r up _ < /proc/uptime; echo "$up rocola-discos acabo" >> /run/rocola-arranque.txt
+		# (la 59, sistema-bug-1) lo aprendido (datos.img) no monto: prueba_hecha vive dentro, asi que sin la marca esto parecia la primera vez y
+		# sonaba la prueba de fabrica (tono, cancion y cubo) quiza en plena noche. Con ella, directo a la rocola; la rocola lo avisa (/run)
+		if [ -f /dev/rocola-sin-aprendido ]; then
+			: > /run/rocola-sin-aprendido
+			printf '%s  datos.img no monto: la rocola arranca sin lo aprendido (y sin la prueba de sonido)\n' "$(date '+%Y-%m-%d %H:%M')" >> /rocola/datos/rocola_actualizaciones.txt 2>/dev/null
+		fi
 		# La prueba de sonido y grafica la primera vez (o si se elige en el menu de GRUB: rocola.prueba); despues, directo a la rocola.
-		if grep -q rocola.prueba /proc/cmdline || [ ! -f /rocola/datos/prueba_hecha ]; then
+		if grep -q rocola.prueba /proc/cmdline || { [ ! -f /rocola/datos/prueba_hecha ] && [ ! -f /run/rocola-sin-aprendido ]; }; then
 			printf "Rocola OS: arrancando la prueba en tty1\n" >> /run/rocola-arranque.txt
 			setsid sh -c 'exec /usr/bin/rocola-prueba </dev/tty1 >/dev/tty1 2>&1' &
 		else

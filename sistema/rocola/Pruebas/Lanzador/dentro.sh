@@ -245,7 +245,21 @@ s99)   # S99rocola, un sistema nuevo en prueba (con 2 vueltas de 1 s en lugar de
 	ok "$(n 'el sistema 7 no llego a confirmarse' /rocola/disco/rocola-os/sistema.txt)" 1 "apuntado en sistema.txt"
 	limpia; mkdir -p /rocola/disco/rocola-os; touch /rocola/disco/rocola-os/probando /run/rocola-confirmado; echo 7 > /etc/rocola-sistema-version
 	sh /tmp/s99.sh; sleep 2
-	ok "$(si -f /rocola/disco/rocola-os/probando)/$(n 'el sistema 7 quedo bien' /rocola/disco/rocola-os/sistema.txt)/$(n 'reboot:')" "no/1/0" "confirmado: queda bien" ;;
+	ok "$(si -f /rocola/disco/rocola-os/probando)/$(n 'el sistema 7 quedo bien' /rocola/disco/rocola-os/sistema.txt)/$(n 'reboot:')" "no/1/0" "confirmado: queda bien"
+	echo "  -- (la 59, sistema-bug-3) con el disco «sin revisar»: «probando» se borra igual, pero el renglon va dentro y no a sistema.txt"
+	limpia; mkdir -p /rocola/disco/rocola-os; touch /rocola/disco/rocola-os/probando /run/rocola-confirmado /run/rocola-disco-revisar; echo 7 > /etc/rocola-sistema-version
+	sh /tmp/s99.sh; sleep 2
+	ok "$(si -f /rocola/disco/rocola-os/probando)/$(n 'quedo bien' /rocola/disco/rocola-os/sistema.txt)/$(n 'el sistema 7 quedo bien' /rocola/datos/rocola_actualizaciones.txt)" "no/0/1" "confirmado y sin revisar"
+	echo "  -- (la 59, sistema-bug-1) lo aprendido no monto: directo a la rocola, sin la prueba de sonido de fabrica"
+	{ sed -n '/^\t\tif \[ -f \/dev\/rocola-sin-aprendido \]; then$/,/^\t\tfi$/p' /etc/init.d/S99rocola
+	  sed -n '/^\t\tif grep -q rocola.prueba/,/^\t\tfi$/p' /etc/init.d/S99rocola; } | sed "s|setsid sh -c 'exec /usr/bin/\([a-z-]*\).*|echo \1 >> /tmp/lanzo|; /repasa/d; s/ &\$//" > /tmp/s99-prueba.sh
+	for m in si no; do
+		limpia; rm -f /tmp/lanzo /dev/rocola-sin-aprendido; [ $m = si ] && : > /dev/rocola-sin-aprendido
+		sh /tmp/s99-prueba.sh
+		if [ $m = si ]; then ok "$(cat /tmp/lanzo)/$(si -f /run/rocola-sin-aprendido)/$(n 'no monto' /rocola/datos/rocola_actualizaciones.txt)" "rocola/si/1" "con la marca: la rocola, el aviso en /run y en la bitacora"
+		else ok "$(cat /tmp/lanzo)/$(si -f /run/rocola-sin-aprendido)" "rocola-prueba/no" "sin la marca y sin prueba_hecha: la primera vez, como siempre"; fi
+	done
+	rm -f /dev/rocola-sin-aprendido /tmp/lanzo ;;
 sinbuzon)   # (4-12-2026) el buzon se quito: S99rocola ya no lo arranca y borra UNA vez la llave que alguna rocola tuviera guardada
 	ok "$(si -e /usr/bin/rocola-buzon)" no "rocola-buzon ya no esta en el sistema"
 	ok "$(grep -c 'exec .*rocola-buzon' /etc/init.d/S99rocola)" 0 "S99rocola no tiene ninguna linea que lo ejecute"
