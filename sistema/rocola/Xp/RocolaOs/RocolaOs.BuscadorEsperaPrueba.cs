@@ -39,6 +39,7 @@ namespace Rocola
             B2Puntos o = RocolaOsBuscador2.Puntua("inventad", new B2Cosa { Tipo = 2, Titulo = "Tema Tema de Mentira", Artista = "Los Inventados", Puesto = 0 });
             Si("lo escrito en el titulo vale mas que solo en el artista (" + t.Relevancia.ToString("0.00") + " contra " + o.Relevancia.ToString("0.00") + ")", t.Relevancia > o.Relevancia);
             La59DiscoDeArtista();
+            Form1.RocolaOsPruebaDoradoBiblioteca(Si);   // (la 59, pantalla-3)
             Revision2Dic();
             Console.WriteLine();
             Console.WriteLine("RESULTADO: " + bien + " BIEN, " + mal + " MAL");
