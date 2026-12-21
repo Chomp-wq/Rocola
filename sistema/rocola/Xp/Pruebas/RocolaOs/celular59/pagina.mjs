@@ -287,6 +287,26 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   ok(!R.ordenes.some(o => o.startsWith('403')), 'no pidio nada prohibido: ' + R.ordenes.filter(o => o.startsWith('403')));
   await cierra(p);
 }
+// ---------------------------------------------------------------- lo que sale pocas veces
+{
+  const p = await abre(390, 844, r => { r.sistema = Object.assign(r.sistema, { puedeBajar: true, lista: true }); r.rojos = [{ id: 'x1', t: 'La memoria está fallando', d: 'Apunta la hora.', q: 'Reabre la rocola.' }]; });
+  nada(); await p.goto(URL_ + '?nuevo=1'); await p.waitForSelector('#ayuda'); ok(!p.url().includes('nuevo'), 'quita ?nuevo=1'); await toca(p, '[data-a="ayuda-so"][data-v="1"]'); ok(/Safari/.test(await p.locator('#ayuda').textContent()), 'ayuda de iPhone'); await revisa(p, 'ayuda'); ok(/La memoria está fallando/.test(await p.locator('#v').textContent()), 'aviso en rojo arriba del Inicio'); await toca(p, '[data-a="ayuda-no"]'); ok(!(await p.locator('#ayuda').count()), 'cierra la ayuda');
+  await toca(p, '#nav [data-v="mas"]'); ok(/Hay una nueva/.test(await p.locator('#v').textContent()), 'avisa de la version nueva');
+  await toca(p, '#v [data-v="actualizar"]'); nada(); await toca(p, '[data-a="sis"][data-v="bajar"]'); await mandado(p, /sistema\/bajar/, 'descargar');
+  nada(); await toca(p, '[data-a="sis-reinicia"]'); await toca(p, '[data-a="confirma-si"]'); await mandado(p, /sistema\/reiniciar\?confirmo=1/, 'reiniciar e instalar'); await atras(p);
+  await toca(p, '#v [data-v="revisar"]'); await p.waitForSelector('[data-a="rev-art"]'); nada(); await toca(p, '[data-a="rev-art"][data-v="distintos"]'); await mandado(p, /dueno\/distintos\?k=p1/, 'son distintos'); nada(); await toca(p, '[data-a="rev-art"][data-v="separar"]'); await mandado(p, /dueno\/separar\?k=j1/, 'separar'); await atras(p);
+  await toca(p, '#v [data-v="pantalla"]'); await p.waitForSelector('#pimg', { state: 'visible', timeout: 6000 }).then(() => ok(true, ''), () => ok(false, 'no se ve la foto de la pantalla')); await atras(p);
+  await toca(p, '#nav [data-v="ajustes"]'); await toca(p, '[data-a="sec"][data-v="bocinas"]'); await toca(p, '[data-a="aj-bot"][data-l="Abrir más"]'); await espera(300);
+  await cierra(p);
+}
+{
+  const p = await abre(390, 844);
+  // la hoja de bocinas de Ajustes recibe las grabaciones
+  await toca(p, '#nav [data-v="ajustes"]');
+  await p.route('**/api/ajustes/ver?*', async r => { const j = await (await r.fetch()).json(); j.aj.h = 'bocinas'; r.fulfill({ json: j }); });
+  await toca(p, '[data-a="sec"][data-v="bocinas"]'); await p.waitForSelector('#grabFl'); nada(); await p.setInputFiles('#grabFl', { name: 'barrido 1.wav', mimeType: 'audio/wav', buffer: Buffer.alloc(5000) }); await mandado(p, /bocinas\/grabacion\?nombre=barrido%201\.wav/, 'subir una grabacion'); await revisa(p, 'ajustes-bocinas-subir');
+  await cierra(p);
+}
 await nav.close(); srv.close(); srv.closeAllConnections();
 console.log(`pagina: ${bien} bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

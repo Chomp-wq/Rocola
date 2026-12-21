@@ -38,7 +38,7 @@ function estado(R) {
   };
   if (!enc) Object.assign(E, {
     spotify: { disponible: true, encendida: false }, volumen: R.vol, noche: R.noche, anuncio: R.anuncio, mon: R.mon, sistema: R.sistema, reabrir: { posible: true, motivo: '', texto: 'La rocola se cierra y vuelve a abrir.' }, bitacora: R.bitacora, diagnostico: R.diagnostico,
-    ideas: { avisos: [], fila: { creditos: 2, suena: { t: R.suena?.t, a: R.suena?.a, pos: R.pos, dur: R.dur }, sigue: [], mas: 0 }, diario: { noches: [] }, perfiles: R.perfiles, subida: { puede: true, motivo: '', ultimo: '', tope: 524288000 }, pantalla: { libre: true, motivo: '' }, recorrido: { puede: true, motivo: '', suena: false, lado: '', restan: 0, ultimos: [{ cuando: 'ayer', zonas: [{ z: 'La barra', n: 'bien' }] }] } },
+    ideas: { avisos: R.rojos || [], fila: { creditos: 2, suena: { t: R.suena?.t, a: R.suena?.a, pos: R.pos, dur: R.dur }, sigue: [], mas: 0 }, diario: { noches: [] }, perfiles: R.perfiles, subida: { puede: true, motivo: '', ultimo: '', tope: 524288000 }, pantalla: { libre: true, motivo: '' }, recorrido: { puede: true, motivo: '', suena: false, lado: '', restan: 0, ultimos: [{ cuando: 'ayer', zonas: [{ z: 'La barra', n: 'bien' }] }] } },
   });
   return E;
 }

@@ -21,7 +21,7 @@ rm -rf "$W"; mkdir -p "$W/run" "$CAPS"
 if [ -z "${DATOS0:-}" ]; then bash "$G/datos.sh" "$W/datos0" > /dev/null || exit 1; DATOS0=$W/datos0; fi
 d="$W/datos"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/
 # por pedir encendido (de fabrica desde la 55), sin la llave segura (T1) y con los roles (T2); lo que se mueve solo en la pantalla, quieto
-printf 'telefono_pedir=1\r\ntelefono_seguro=0\r\ntelefono_roles=1\r\ncielo=0\r\nfiestas=0\r\nclima=0\r\n' > "$d/rocola_os.txt"
+printf 'telefono_pedir=1\r\ntelefono_seguro=0\r\ntelefono_roles=1\r\ncielo=0\r\nfiestas=0\r\nclima=0\r\ncelular_nuevo=0\r\n' > "$d/rocola_os.txt"
 for x in ${EXTRA_OS:-}; do printf '%s\r\n' "$x" >> "$d/rocola_os.txt"; done   # (EXTRA_OS: mas renglones clave=valor, separados por espacios)
 llave() { python3 -c 'import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))'; }
 hash_de() { printf %s "$1" | sha256sum | cut -c1-64; }

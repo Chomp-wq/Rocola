@@ -26,7 +26,7 @@ H() { curl -s --noproxy '*' --max-time 20 "$@"; }
 F3=17+114
 PF3="7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo"
 P=$((20000 + $$ % 20000)); PID=0; VIG=0; APIPID=0
-datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$D0"/. "$d"/; { for k in acaba_de_sonar ya_en_cola portada_paquete respaldo_usb telefono_semana revisa_biblioteca esconder nostalgia_dia_como_hoy nostalgia_decadas nostalgia_ficha_anio algo_paso anuncio_bar telefono_seguro telefono_roles telefono_pedir; do echo "$k=0"; done; printf 'spotify=1\ntelefono_pedir=1\n'; } > "$d/rocola_os.txt"
+datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$D0"/. "$d"/; { for k in acaba_de_sonar ya_en_cola portada_paquete respaldo_usb telefono_semana revisa_biblioteca esconder nostalgia_dia_como_hoy nostalgia_decadas nostalgia_ficha_anio algo_paso anuncio_bar telefono_seguro telefono_roles telefono_pedir celular_nuevo; do echo "$k=0"; done; printf 'spotify=1\ntelefono_pedir=1\n'; } > "$d/rocola_os.txt"
   printf 'client_id=id-de-prueba\nclient_secret=secreto-de-prueba\n' > "$d/rocola_spotify_api.txt"; chmod 600 "$d/rocola_spotify_api.txt"; echo "$d"; }
 apifalsa() { local o="$W/$1/api"; mkdir -p "$o"; P=$((P + 1)); dotnet "$API/api-falsa.dll" $P "$o" id-de-prueba secreto-de-prueba refresco-1 > "$o/salida.txt" 2>&1 & APIPID=$!
   for i in $(seq 1 100); do [ -f "$o/listo" ] && break; sleep 0.1; done; : > "$o/peticiones.txt"; }
