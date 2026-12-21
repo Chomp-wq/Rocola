@@ -109,6 +109,11 @@ namespace Rocola
             internal double Sesgo;                                        // lo aprendido de lo que el dueno salto (hacia mas tranquilo, negativo, o mas movido)
             internal readonly HashSet<string> Rechazados = new HashSet<string>(StringComparer.Ordinal);   // artistas de lo que salto o quito (2 h)
             internal string Firma = "";
+            // (infinito-3) la rocola esta callada y no hay nada pensado: la primera se elige sin medir nada y de preferencia de tu musica, para que
+            // empiece casi al instante (aqui y en RocolaOsInfTrabaja; si otro arreglo toca «callada», se junta en este campo)
+            internal bool Prisa;
+            internal bool Extra, PideSpotify;   // (hay otras pensadas delante; toca pedir «lo mejor» de un artista, una vez por cancion)
+            internal int Vez; internal string Suena = "";
             internal SearchItem[] Items;                                  // la foto de la biblioteca (solo si cambio: entonces se rehace el indice)
             internal Dictionary<string, int> Veces, VecesArtista;         // la foto de lo mas sonado (con Items)
             internal Dictionary<string, string> GenCancion, GenDisco, GenArtista;   // la foto de los generos de XP (con Items)
@@ -874,6 +879,7 @@ namespace Rocola
                 if (objetivo >= 0) { double cerca = 1 - Math.Min(1.0, Math.Abs(p.Intens - objetivo) / 0.45); p.PInt = p.Conf * cerca + (1 - p.Conf) * 0.6; } else p.PInt = 0.6;
                 p.Puntos = 0.38 * p.PAncla + 0.22 * p.PPerfil + 0.20 * p.PInt + 0.16 * fama + 0.04 * rnd.NextDouble();
                 if (p.PorResolver) p.Puntos -= 0.03;   // (cuesta una busqueda)
+                if (ped.Prisa) p.Puntos += p.Ruta != null ? 0.1 : p.PorResolver ? -0.3 : 0;
                 p.Puntos -= RocolaOsInfCansa(ped, p.ArtKey);   // (infinito-2: cada vez que ya salio su artista)
                 if (!buenas.Contains(p)) buenas.Add(p);
             }

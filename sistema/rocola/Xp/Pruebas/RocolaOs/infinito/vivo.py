@@ -105,6 +105,19 @@ while time.time() < fin:
     if len(despues) >= 3: break
     time.sleep(1)
 si('despues del salto sigue sola y sin ese artista: ' + str(despues), len(despues) >= 2 and saltada not in despues)
+# (infinito-3) saltar 5 seguidas: cuanto tarda en sonar la siguiente (hay pensadas de antes)
+huecos = []
+for i in range(5):
+    p = espera(lambda p: (p.get('suena') or {}).get('de') == 'infinito', 40)
+    ya = (p.get('suena') or {}).get('t')
+    time.sleep(2.5)
+    t0 = time.time(); pide(D, 'pedir/saltar', None, 'POST')
+    while time.time() - t0 < 20:
+        s = estado().get('suena') or {}
+        if s.get('de') == 'infinito' and s.get('t') != ya: break
+        time.sleep(0.2)
+    huecos.append(round(time.time() - t0, 1))
+si('saltar 5 seguidas: la siguiente suena en menos de 2,5 s: ' + str(huecos) + ' s', max(huecos) < 2.5)
 # (bug infinito-6) REGRESAR desde el telefono no es «no me gusta»: la del infinito que sonaba vuelve al principio de la fila y su artista no se saca 2 h
 p = espera(lambda p: (p.get('suena') or {}).get('de') == 'infinito', 40)
 ya = (p.get('suena') or {}).get('t')
