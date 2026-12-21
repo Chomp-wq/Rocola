@@ -22,6 +22,15 @@ using NAudio.Wave;
 
 namespace Rocola
 {
+    // (la 59, punto 5) EL ERROR DEL INDICE DE CUADROS CUANDO UN CUADRO CAMBIA DE FRECUENCIA O DE CANALES («Got a frame at sample rate 32000, in an
+    // MP3 with sample rate 44100»): el mismo tipo que en NAudio 1.9 (InvalidOperationException) y el mismo mensaje, con nombre propio para que
+    // la cadena nueva sepa que es eso y no otra cosa, y abra el MP3 reconstruido a una sola frecuencia (RocolaOsFuenteFlotante, como el camino
+    // tolerante de XP: Form1.BuildCleanMp3). Lo demas que lo atrapa como InvalidOperationException sigue igual.
+    public sealed class Mp3CambiaFormatoException : InvalidOperationException
+    {
+        public Mp3CambiaFormatoException(string mensaje) : base(mensaje) { }
+    }
+
     public class Mp3FileReader : WaveStream
     {
         private readonly WaveFormat waveFormat;
@@ -81,6 +90,15 @@ namespace Rocola
                 xingHeader = LoadXingHeader(firstFrame);
                 // si hay cabecera Xing, se salta al descomprimir
                 if (xingHeader != null) dataStartPosition = mp3Stream.Position;
+                // (la 59, punto 21) LAS CABECERAS «Info» Y «VBRI» TAMBIEN: NAudio 1.9 solo saltaba la «Xing» y contaba la «Info» (la que LAME pone en
+                // los MP3 de ritmo fijo) o la «VBRI» como un cuadro de musica. Con el ACM de XP ese cuadro salia callado; con los descompresores de
+                // Linux no sale nada (libmpg123 lo reconoce y no da muestras; el de coma flotante lo salta: RocolaOsDescompresorFlotante), y el
+                // indice quedaba un cuadro (26 ms a 44,1 kHz) chueco: despues de cualquier salto (saltar un silencio largo, volver de un corte) se
+                // repetian 26 ms y al final se cortaban otros tantos, y la duracion salia un cuadro mas larga. Ahora el indice empieza despues de
+                // esa cabecera, como con la Xing. Leida de corrido desde el principio, la cancion da los mismos bytes que antes (ese cuadro no daba
+                // nada). (Si el cuadro de la cabecera dice otro modo de canales que el segundo, como en los MP3 de ffmpeg, el arreglo del segundo
+                // cuadro de abajo ya lo saltaba: ahi nada cambia.)
+                else if (firstFrame.RawData != null && RocolaOsGapless.EsCabecera(firstFrame.RawData, 0, firstFrame.FrameLength)) dataStartPosition = mp3Stream.Position;
 
                 // el arreglo de NAudio para los archivos que dicen cambiar de frecuencia en el segundo cuadro
                 Mp3Frame secondFrame = CargaCuadro(mp3Stream, true, out donde);
@@ -187,7 +205,7 @@ namespace Rocola
                     String.Format(
                         "Got a frame at sample rate {0}, in an MP3 with sample rate {1}. Mp3FileReader does not support sample rate changes.",
                         frame.SampleRate, Mp3WaveFormat.SampleRate);
-                throw new InvalidOperationException(message);
+                throw new Mp3CambiaFormatoException(message);
             }
             int channels = frame.ChannelMode == ChannelMode.Mono ? 1 : 2;
             if (channels != Mp3WaveFormat.Channels)
@@ -196,7 +214,7 @@ namespace Rocola
                     String.Format(
                         "Got a frame with channel mode {0}, in an MP3 with {1} channels. Mp3FileReader does not support changes to channel count.",
                         frame.ChannelMode, Mp3WaveFormat.Channels);
-                throw new InvalidOperationException(message);
+                throw new Mp3CambiaFormatoException(message);
             }
         }
 
@@ -578,9 +596,55 @@ namespace Rocola
             return f;
         }
 
+        // (la 59, punto 5) EL MP3 SIN LOS CUADROS DE OTRA FRECUENCIA (o de otros canales): una copia en memoria del archivo con los mismos bytes,
+        // menos los cuadros cuya frecuencia y canales no son los que mas hay. Los cuadros se buscan como los busca este lector (desde donde acaba la
+        // etiqueta ID3v2, cabecera a cabecera con la validacion de 1.9 y, si una no vale, byte a byte), asi que con la copia este lector lee los
+        // mismos cuadros que leeria del archivo, sin los de la minoria. (El camino tolerante de XP, Form1.BuildCleanMp3, los busca con NAudio 3, que
+        // ademas tira cuadros buenos junto al raro y quita las etiquetas: medido con un cuadro de 32 kHz agregado a la mitad de un MP3 de 44,1 kHz
+        // de ruido rosa, con el de XP salian 2 cuadros de menos (2304 muestras) y el pico real hasta 1 dB mas alto; con esta, las mismas muestras
+        // que el MP3 sin ese cuadro.)
+        // null si no hay nada que quitar (todos de una frecuencia y canales) o si casi no queda nada.
+        public static MemoryStream SinCuadrosDeOtroFormato(string ruta)
+        {
+            byte[] d = File.ReadAllBytes(ruta);
+            long inicio;
+            using (MemoryStream m = new MemoryStream(d, false)) { LeeId3v2(m); inicio = m.Position; }
+            List<long> pos = new List<long>(); List<int> largos = new List<int>(), claves = new List<int>();
+            Dictionary<int, int> cuenta = new Dictionary<int, int>();
+            byte[] h = new byte[4];
+            long p = inicio;
+            while (p + 4 <= d.Length)
+            {
+                Cabecera c;
+                h[0] = d[p]; h[1] = d[p + 1]; h[2] = d[p + 2]; h[3] = d[p + 3];
+                if (!IsValidHeader(h, out c)) { p++; continue; }   // (byte a byte, como BuscaCabecera)
+                int k = c.SampleRate * 4 + (c.ChannelMode == ChannelMode.Mono ? 1 : 2), n;
+                pos.Add(p); largos.Add(c.FrameLength); claves.Add(k);
+                cuenta.TryGetValue(k, out n); cuenta[k] = n + 1;
+                p += c.FrameLength;
+            }
+            if (cuenta.Count < 2) return null;
+            int domina = 0, mas = -1;
+            foreach (KeyValuePair<int, int> kv in cuenta) if (kv.Value > mas) { mas = kv.Value; domina = kv.Key; }
+            MemoryStream sale = new MemoryStream(d.Length);
+            long desde = 0;
+            for (int i = 0; i < pos.Count; i++)
+            {
+                if (claves[i] == domina) continue;
+                sale.Write(d, (int)desde, (int)(pos[i] - desde));
+                desde = Math.Min(d.Length, pos[i] + largos[i]);
+            }
+            sale.Write(d, (int)desde, (int)(d.Length - desde));
+            if (sale.Length < 2048 || mas < 8) { sale.Dispose(); return null; }
+            sale.Position = 0;
+            return sale;
+        }
+
         // XingHeader.LoadXingHeader de NAudio 1.9: solo la cabecera «Xing» (la de los VBR). NAudio 3 reconoce tambien «Info» (la que LAME pone
         // en los CBR) y salta ese cuadro; 1.9 no: lo cuenta como musica (un cuadro callado) salvo que el segundo cuadro diga otra frecuencia u
-        // otros canales (el arreglo del segundo cuadro). Medido con un MP3 mono de 22 kHz: 1151 cuadros con NAudio 3, 1152 con 1.9.
+        // otros canales (el arreglo del segundo cuadro). Medido con un MP3 mono de 22 kHz: 1151 cuadros con NAudio 3, 1152 con 1.9. (Desde la 59,
+        // punto 21, el constructor salta tambien ese cuadro «Info» o «VBRI», aparte: los descompresores de Linux no dan nada con el; esta funcion
+        // sigue diciendo solo la «Xing», como 1.9.)
         private static XingHeader LoadXingHeader(Mp3Frame frame)
         {
             int offset;

@@ -13,6 +13,9 @@
 //                           como antes) | eqvivo ARCHIVO... (a1: la curva sube a media cancion, con y sin el tope) | convierte (a5: la conversion de la
 //                           salida de hoy con una cadena nueva y con una de XP) | dsee DIR (a7: el corte medido y el DSEE con el corte fijo o el que
 //                           sigue a la musica) | noche (a8: la ganancia con la noche que publica el reloj)
+//   (la 59) otrafrecuencia MP3... (punto 5: un MP3 con un cuadro de otra frecuencia se abre reconstruido, se mide y no queda danado) | salto MP3...
+//                           (punto 21: despues de un salto sigue justo donde va de corrido, tambien con una cabecera «Info» o «VBRI»); las dos en
+//                           RocolaOs.ZzMp3Prueba59.cs, con BIEN o MAL en cada comprobacion
 //   costo MP3               tiempo de procesador del hilo por segundo de musica: decodificar y la cadena nueva, frente a hoy (16 bits y las
 //                           etapas de XP que se arman sin la rocola: grave en mono, el local, el bajo psicoacustico, el EQ del dueno y el limitador)
 using System;
@@ -54,6 +57,8 @@ namespace Rocola
                     if (a.Length >= 2 && a[0] == "hashcadena") return RocolaOsPruebaRend.HashCadena(a);   // (30-11-2026, rendimiento)
                     if (a.Length == 1 && a[0] == "sumapar") return RocolaOsPruebaRendNuevo.SumaPar();   // (30-11-2026, rendimiento)
                     if (a.Length == 1 && a[0] == "fft") return RocolaOsPruebaRendNuevo.Fft();
+                    if (a.Length >= 2 && a[0] == "otrafrecuencia") { string[] w = new string[a.Length - 1]; Array.Copy(a, 1, w, 0, w.Length); return RocolaOsMp3Prueba59.OtraFrecuencia(w); }   // (la 59, punto 5: RocolaOs.ZzMp3Prueba59.cs)
+                    if (a.Length >= 2 && a[0] == "salto") { string[] w = new string[a.Length - 1]; Array.Copy(a, 1, w, 0, w.Length); return RocolaOsMp3Prueba59.Salto(w); }   // (la 59, punto 21)
                 }
                 catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
                 Console.Error.WriteLine("uso: rocola-xp --prueba-cadena-nueva decodifica MP3... | sinhuecos WAV MP3... | mide ARCHIVO... | medidor | ganancia ARCHIVO... | constante | disco MP3 MP3 WAV | arreglos DIR | costo MP3");

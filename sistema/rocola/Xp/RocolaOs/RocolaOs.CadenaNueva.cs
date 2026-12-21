@@ -137,7 +137,7 @@ namespace Rocola
                 s = RocolaOsSinHuecos(path, s, out como);
                 Interlocked.Increment(ref RocolaOsCadenasNuevas.Flotantes);
                 s = SinSilencios(path, s);
-                rocolaOsComoSeAbrio.AddOrUpdate(s, RocolaOsDescompresorFlotante.Motor + ", sin huecos: " + como + (f.ConRelleno ? ", con el relleno de huecos" : "") + RocolaOsTapaTexto(f.Tapa));
+                rocolaOsComoSeAbrio.AddOrUpdate(s, RocolaOsDescompresorFlotante.Motor + ", sin huecos: " + como + (f.ConRelleno ? ", con el relleno de huecos" : "") + (f.Reconstruido ? ", reconstruido a una sola frecuencia (traia cuadros de otra)" : "") + RocolaOsTapaTexto(f.Tapa));
                 return s;
             }
             catch (Exception ex)

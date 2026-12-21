@@ -472,6 +472,7 @@ namespace Rocola
             internal RocolaOsDescompresorFlotante Descompresor;
             private readonly RocolaOsAnalisisMp3 analisis;
             internal readonly RocolaOsTapa Tapa;
+            internal readonly bool Reconstruido;   // (la 59, punto 5) se abrio reconstruido a una sola frecuencia (traia cuadros de otra)
             internal RocolaOsFuenteFlotante(string path, bool conRelleno, bool desdeMemoria, RocolaOsMedidaCruda cruda = null, RocolaOsFicha ficha = null)
             {
                 IMp3FrameDecompressor hecho = null; bool rel = false;
@@ -499,7 +500,24 @@ namespace Rocola
                     if (m == null)
                     {
                         archivo = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536);
-                        m = LectorMp3Ligero.Posible ? LectorMp3Ligero.Abre(archivo, armador) : new Mp3FileReader(archivo, armador);
+                        try { m = LectorMp3Ligero.Posible ? LectorMp3Ligero.Abre(archivo, armador) : new Mp3FileReader(archivo, armador); }
+                        catch (Mp3CambiaFormatoException)
+                        {
+                            // (la 59, punto 5) UN MP3 CON UN CUADRO DE OTRA FRECUENCIA (o de otros canales) a media cancion («You Sexy Thing»: uno a
+                            // 32 000 Hz en uno de 44 100): el indice de cuadros no lo acepta. Antes la cadena nueva lo dejaba y sonaba con el camino
+                            // tolerante de XP (16 bits), y como aqui se abre tambien para medir y para alinear la letra, nunca se media (sonaba con la
+                            // ganancia «aprendida»), la letra no se alineaba y la medida lo apuntaba como danado. Ahora, como el camino tolerante de
+                            // XP, el MP3 reconstruido en memoria solo con los cuadros de la frecuencia y los canales que mas hay, pero quitando SOLO los
+                            // de la minoria (Mp3FileReader.SinCuadrosDeOtroFormato, Plataforma/Mp3Xp.cs: el de XP, BuildCleanMp3, tira tambien 2
+                            // cuadros buenos y sube el pico; queda de respaldo). Solo con ESTE error: cualquier otro sigue como antes.
+                            if (hecho != null) { try { hecho.Dispose(); } catch { } hecho = null; }
+                            MemoryStream limpio = Mp3FileReader.SinCuadrosDeOtroFormato(path) ?? BuildCleanMp3(path);
+                            if (limpio == null) throw;   // casi no quedo nada de una sola frecuencia: el error de siempre
+                            try { archivo.Dispose(); } catch { }
+                            archivo = limpio;
+                            m = LectorMp3Ligero.Posible ? LectorMp3Ligero.Abre(limpio, armador) : new Mp3FileReader(limpio, armador);
+                            Reconstruido = true;
+                        }
                     }
                     canal = new NAudio.Wave.SampleProviders.SampleChannel(m, false);
                     mp3 = m; m = null; enMemoria = ms; propio = archivo; archivo = null;
