@@ -92,7 +92,16 @@ namespace Rocola
 
         // ---------------- los ganchos (g830 a g833) ----------------
         // g830 (AddItem): lo ultimo en sonar o encolar para «no repetir»: la de la casa no cuenta (no la pidio nadie)
-        private PlayItem RocolaOsCasaUltima(PlayItem last) { return RocolaOsCasaReg.Es(last) || RocolaOsInfEs(last) ? null : last; }   // (la 59: tampoco lo que puso el infinito)
+        private PlayItem RocolaOsCasaUltima(PlayItem last) { return RocolaOsCasaUltimaDe(last, queue, nowPlaying); }
+        // (la 59: tampoco lo que puso el infinito) (bug infinito-2) PERO lo del infinito que espera en la fila sale en cuanto entra algo pagado: entonces
+        // cuenta la de antes (lo pagado de la fila o lo que suena). Antes daba null y la que sonaba pagada se podia pagar otra vez y sonaba dos veces seguidas.
+        private static PlayItem RocolaOsCasaUltimaDe(PlayItem last, System.Collections.Generic.List<PlayItem> fila, PlayItem suena)
+        {
+            if (RocolaOsCasaReg.Es(last)) return null;
+            if (!RocolaOsInfEs(last)) return last;
+            for (int i = fila.Count - 1; i >= 0; i--) { PlayItem q = fila[i]; if (q != null && !RocolaOsInfEs(q)) return RocolaOsCasaReg.Es(q) ? null : q; }
+            return suena == null || RocolaOsCasaReg.Es(suena) || RocolaOsInfEs(suena) ? null : suena;
+        }
         // g831 (SaveState): la de la casa no se guarda en el estado vivo (tras un apagon se devolveria como un credito de Spotify que nadie pago)
         private bool RocolaOsCasaSeGuarda(PlayItem it) { return !RocolaOsCasaReg.Es(it) && !RocolaOsInfEs(it); }   // (la 59: ni lo del infinito; g831 y g1747)
         // g832 (RefundCredit): si falla la de la casa no hay credito que devolver

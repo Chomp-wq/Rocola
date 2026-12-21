@@ -102,6 +102,19 @@ time.sleep(2.5)
 p = estado(); cola = p.get('cola', [])
 prim = [x.get('de') for x in cola]
 si('lo puesto a mano va antes que lo del infinito: ' + str(prim), cola and (prim[0] != 'infinito' or len(prim) == 1 or 'infinito' not in prim[1:]) and any(d != 'infinito' for d in prim))
+# (bug infinito-2) NO REPETIR LA ULTIMA con lo del infinito esperando: suena la pagada y el infinito ya puso la suya en la fila; pagar otra vez la que suena
+# no se deja («Esa ya va seguida»). Antes entraba, lo del infinito salia de la fila (lo pagado manda) y la misma sonaba dos veces seguidas.
+p = espera(lambda p: (p.get('suena') or {}).get('de') == 'telefono' and any(x.get('de') == 'infinito' for x in p.get('cola', [])), 70)
+s = p.get('suena') or {}
+otra, tit = None, None
+if s.get('de') == 'telefono':
+    cod, j = pide(D, 'pedir/buscar', {'q': 'boleros'})
+    loc = j.get('busca', {}).get('local', []) if cod == 200 else []
+    if loc: tit = loc[0].get('t'); otra, _ = pide(D, 'pedir/poner', {'id': loc[0]['id']}, 'POST')
+time.sleep(1.5)
+p = estado()
+si('pagar otra vez la que suena con lo del infinito en la fila no se deja (' + str(otra) + '; suena «' + str(s.get('t')) + '», se pidio «' + str(tit) + '»; fila ' + str([x.get('de') for x in p.get('cola', [])]) + ')',
+   s.get('de') == 'telefono' and tit == s.get('t') and otra == 409 and all(x.get('t') != s.get('t') for x in p.get('cola', [])))
 # apagar: lo suyo sale de la fila
 cod, j = pide(D, 'pedir/infinito', {'on': '0'}, 'POST')
 time.sleep(1.5)

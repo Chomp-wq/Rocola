@@ -330,6 +330,21 @@ namespace Rocola
                 InfSi("con Spotify: del artista parecido, sus conocidas de la tabla por buscar (" + porBuscar + ") y las de su «lo mejor» (" + spot + "); nunca de mas de 8 min (" + largas + ")", porBuscar > 0 && spot > 0 && largas == 0);
             }
 
+            // ---------- LA FILA
+            // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
+            {
+                PlayItem x = new PlayItem { Song = new Track { Path = "/m/x.mp3", Title = "X" } }, m = new PlayItem { Song = new Track { Path = "/m/m.mp3", Title = "M" } };
+                PlayItem y = new PlayItem { Song = new Track { Path = "/m/y.mp3", Title = "Y" } }, y2 = new PlayItem { Song = new Track { Path = "/m/y2.mp3", Title = "Y2" } };
+                rocolaOsInfMarcas.AddOrUpdate(y, new InfPieza()); rocolaOsInfMarcas.AddOrUpdate(y2, new InfPieza());
+                PlayItem u1 = RocolaOsCasaUltimaDe(y, new List<PlayItem> { y }, x);        // suena X pagada; el infinito ya puso Y
+                PlayItem u2 = RocolaOsCasaUltimaDe(y, new List<PlayItem> { m, y }, x);     // (un momento: M pagada y despues Y)
+                PlayItem u3 = RocolaOsCasaUltimaDe(y2, new List<PlayItem>(), y2);          // suena una del infinito y la fila vacia: no cuenta (la 59)
+                PlayItem u4 = RocolaOsCasaUltimaDe(y, new List<PlayItem> { y }, y2);       // suena una del infinito y espera otra suya
+                PlayItem u5 = RocolaOsCasaUltimaDe(m, new List<PlayItem> { m }, x);        // sin el infinito, como siempre
+                InfSi("no repetir la ultima: con lo del infinito esperando en la fila cuenta la pagada que suena (" + (u1 != null ? u1.Song.Title : "nada") + ") o la pagada de la fila ("
+                    + (u2 != null ? u2.Song.Title : "nada") + "); lo del infinito no cuenta (" + (u3 == null && u4 == null) + ")", ReferenceEquals(u1, x) && ReferenceEquals(u2, m) && u3 == null && u4 == null && ReferenceEquals(u5, m));
+            }
+
             // ---------- LA INTENSIDAD
             {
                 // el medidor, con senales hechas: un colchon suave y grave (tranquila), ruido lleno y apretado con bombo (movida) y silencio (no vale)
