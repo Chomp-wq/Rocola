@@ -1,0 +1,19 @@
+#!/bin/sh
+# APAGAR O REINICIAR SIN QUEDARSE A MEDIAS (la 59, sistema-2): rocola-apaga apagar | reiniciar. Los mismos topes que el boton de encendido
+# (/etc/acpi/PWRF/00000080, que sigue con lo suyo): el sync va de fondo y se le espera como mucho SYNC s (un disco que no contesta no lo detiene);
+# se le pide a init con -n (sin otro sync que pudiera atorarse aqui; init hace los suyos) y, si a los FUERZA s sigue prendida (init atorado en los
+# guiones de parada o al desmontar), otro sync de 5 s y el mandato directo del nucleo (-f), sin pasar por init. Si init va bien, corta este
+# guion antes (le manda SIGTERM, que se ignora, y SIGKILL). No cierra la rocola: quien llama ya la cerro (el lanzador) o la cierra init.
+# ROCOLA_APAGA_SYNC y _FUERZA (los segundos) solo las cambian las pruebas.
+case "$1" in apagar) M=poweroff ;; reiniciar) M=reboot ;; *) echo "uso: rocola-apaga apagar | reiniciar" >&2; exit 2 ;; esac
+SYNC=${ROCOLA_APAGA_SYNC:-10}; FUERZA=${ROCOLA_APAGA_FUERZA:-30}; RUN=${ROCOLA_RUN:-/run}
+# un sync de fondo, esperado como mucho $1 s
+sync_con_tope() { sync & _s=$!; _i=0; while kill -0 $_s 2>/dev/null && [ $_i -lt "$1" ]; do sleep 1; _i=$((_i + 1)); done; }
+trap '' TERM HUP   # (antes de pedirlo: init manda SIGTERM a todos y este guion tiene que quedarse hasta el final de verdad)
+sync_con_tope "$SYNC"
+$M -n
+sleep "$FUERZA"
+# (si mientras tanto tocaron el boton de encendido, manda el boton: tiene su propio forzado y no hay que reiniciar lo que se quiere apagar)
+[ -d "$RUN/rocola-boton" ] && exit 0
+sync_con_tope 5
+$M -f -n

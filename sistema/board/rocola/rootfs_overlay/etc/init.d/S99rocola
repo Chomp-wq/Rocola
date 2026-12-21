@@ -86,7 +86,7 @@ case "$1" in
 				rm -f /rocola/disco/rocola-os/probando
 				apunta_sis "el sistema $(cat /etc/rocola-sistema-version 2>/dev/null) quedo bien"
 			  else
-				apunta_sis "el sistema $(cat /etc/rocola-sistema-version 2>/dev/null) no llego a confirmarse: reinicio"
+				apunta_sis "el sistema $(cat /etc/rocola-sistema-version 2>/dev/null) no llego a confirmarse: reinicio" &   # (de fondo: un disco que no contesta no detiene el reinicio)
 				# un reinicio propio de Rocola OS: si rocola-xp esta abierta se cierra conservando los creditos y la cola (SIGUSR1; el reboot
 				# le mandaria SIGTERM, que es el apagado y los borra: regla del 8-11-2026). Primero el lanzador, para que no la vuelva a abrir;
 				# si en 20 s no se cerro, se corta (como un apagon).
@@ -94,7 +94,8 @@ case "$1" in
 				killall -USR1 rocola-xp 2>/dev/null
 				i=0; while pidof rocola-xp >/dev/null && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
 				killall -KILL rocola-xp 2>/dev/null
-				sync; reboot
+				# (la 59, sistema-2) con tope y forzado (un disco que no contesta no la deja a medias); sin el guion, como antes
+				if command -v rocola-apaga >/dev/null 2>&1; then rocola-apaga reiniciar; else sync; reboot; fi
 			  fi; sync ) &
 		fi
 		# LO APRENDIDO, AGRANDADO (5-12-2026; initramfs/init, crece_datos): el arranque agrando datos.img y dejo la de antes en

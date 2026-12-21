@@ -189,6 +189,20 @@ boton2)   # (7-12-2026, version 53) el boton SIEMPRE apaga: una rocola que no ac
 	ok "$(n 'sync colgado')/$(n 'poweroff: -n$')/$(n 'poweroff: -f -n$')" "2/1/1" "los dos sync se esperan con tope y el equipo se apaga"
 	d=$(( (t1 - t0 + 500) / 1000 )); ok "$(( d >= 8 && d <= 10 ))" 1 "segundos que tardo: $d (2 del primer sync, 1 hasta el apagado directo, 5 del ultimo sync y hasta 1 de cerrar la rocola: de 8 a 10)"
 	killall -KILL sleep 2>/dev/null; rm -f /usr/bin/sync ;;
+apaga)   # (la 59, sistema-2) apagar y reiniciar SIEMPRE terminan: un sync que no acaba no detiene nada, y si el mandato no hace efecto, el forzado
+	printf '#!/bin/sh\necho "sync colgado" >> /tmp/falso.log\nexec sleep 60\n' > /usr/bin/sync; chmod 755 /usr/bin/sync
+	t0=$(ahora_ms); ROCOLA_APAGA_SYNC=2 ROCOLA_APAGA_FUERZA=2 rocola-apaga reiniciar; t1=$(ahora_ms); log
+	ok "$(n 'reboot: -n$')/$(n 'reboot: -f -n$')/$(n 'sync colgado')" "1/1/2" "reiniciar: lo pide, no pasa nada (es de mentira) y acaba en el forzado, con los dos sync colgados"
+	d=$(( (t1 - t0 + 500) / 1000 )); ok "$(( d >= 8 && d <= 11 ))" 1 "segundos que tardo: $d (2 del sync, 2 de espera y 5 del ultimo sync: de 8 a 11)"
+	killall -KILL sleep 2>/dev/null; rm -f /usr/bin/sync; limpia
+	ROCOLA_APAGA_FUERZA=1 rocola-apaga apagar; ok "$(n 'poweroff: -n$')/$(n 'poweroff: -f -n$')/$(n 'reboot:')" "1/1/0" "apagar: poweroff, y forzado"
+	limpia; mkdir /run/rocola-boton; ROCOLA_APAGA_FUERZA=1 rocola-apaga reiniciar; ok "$(n 'reboot: -n$')/$(n 'reboot: -f -n$')" "1/0" "si tocan el boton mientras tanto, no se fuerza el reinicio (manda el boton)"
+	rocola-apaga basura 2>/dev/null; ok "$?" 2 "otra palabra: uso y nada"
+	echo "  -- el lanzador, con el codigo 43 (sistema nuevo) y un sync que no acaba: llega al forzado"
+	limpia; printf '#!/bin/sh\nexec sleep 60\n' > /usr/bin/sync; chmod 755 /usr/bin/sync; echo "43 2" > /tmp/falso.sale
+	lanza ROCOLA_APAGA_SYNC=1 ROCOLA_APAGA_FUERZA=1; hasta '[ "$(n "reboot: -f -n\$")" = 1 ]' 100; log
+	ok "$(n 'reboot: -n$')/$(n 'reboot: -f -n$')/$(n 'Reinicio para el sistema nuevo' /rocola/datos/rocola_actualizaciones.txt)" "1/1/1" "pide el reinicio, lo fuerza y queda apuntado"
+	killall -KILL sleep 2>/dev/null; rm -f /usr/bin/sync ;;
 colgar)   # (revision) el lanzador con su terminal de control, como lo abre S99rocola en tty1: al matarlo (boton, S99rocola), el nucleo manda SIGHUP al grupo de primer plano, el de rocola-xp; si no la ignora, muere en seco antes de su SIGTERM/SIGUSR1
 	lanza_con_terminal; sleep 3; log
 	ok "$(sighup_ignorada "$(pidof rocola-xp)")" si "rocola-xp lleva SIGHUP ignorada (la hereda del lanzador)"

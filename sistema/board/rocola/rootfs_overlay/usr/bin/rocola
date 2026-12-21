@@ -877,10 +877,13 @@ sale_del_seguro() {   # (una rocola que aguanto SEGURO_MIN s y se cerro sin caer
 # cola; el bucle de arriba la cierra igual si el archivo lo dejo otro y ella sigue abierta). El lanzador ya la espera (esta funcion se llama justo
 # cuando rocola-xp acaba, y antes de abrirla otra vez): apunta el motivo y reinicia el equipo SIN rocola-xp abierta, asi el apagado del sistema no
 # le manda SIGTERM (que es el boton de encendido y BORRA el estado). Es el mismo reinicio que ya hacia con el codigo de salida 46.
+# (la 59, sistema-2) apagar o reiniciar con tope y forzado (/usr/bin/rocola-apaga: $1 apagar|reiniciar); sin el guion, como antes ($2)
+# (el renglon de antes de pedirlo va de fondo, apunta_fondo: con un disco que no contesta, escribirlo no detiene el reinicio)
+apaga_o() { if command -v rocola-apaga >/dev/null 2>&1; then rocola-apaga "$1"; else sync; $2; fi; }
 reinicia_equipo_pedido() {
 	[ -f "$RUN/rocola-reinicia-equipo-ya" ] || return 0
 	por=$(head -n 1 "$RUN/rocola-reinicia-equipo-ya" 2>/dev/null); rm -f "$RUN/rocola-reinicia-equipo-ya"
-	apunta "Reinicio del equipo pedido por la rocola (${por:-sin motivo})"; sync; reboot; sleep 60
+	apunta_fondo "Reinicio del equipo pedido por la rocola (${por:-sin motivo})"; apaga_o reiniciar reboot; sleep 60
 }
 # LA TEMPERATURA DEL PROCESADOR (la 55, B24, 15-12-2026): rocola-xp la lee de /sys/class/hwmon (RocolaOs.Temperatura.cs) del sensor «k10temp».
 # El modulo viene en el sistema y udev suele cargarlo solo; si no esta cargado, se carga una vez aqui. Si falla (otro procesador), nada.
@@ -981,11 +984,11 @@ while :; do
 	fi
 	# los codigos de la fase 11 (los de rocola-consola; rocola-xp hoy no sale con ninguno): se atienden igual
 	if [ "$r" = 42 ]; then sale_del_seguro; seguidas=0; continue; fi   # (salir para ponerse una version nueva: no hay canal del programa; se vuelve a abrir)
-	if [ "$r" = 43 ]; then apunta "Reinicio para el sistema nuevo"; sync; reboot; sleep 60; fi
-	if [ "$r" = 44 ]; then apunta "Apagado pedido en Ctrl+F3"; sync; poweroff; sleep 60; fi
-	if [ "$r" = 46 ]; then apunta "Reinicio del equipo pedido en Ctrl+F3"; sync; reboot; sleep 60; fi
+	if [ "$r" = 43 ]; then apunta_fondo "Reinicio para el sistema nuevo"; apaga_o reiniciar reboot; sleep 60; fi
+	if [ "$r" = 44 ]; then apunta_fondo "Apagado pedido en Ctrl+F3"; apaga_o apagar poweroff; sleep 60; fi
+	if [ "$r" = 46 ]; then apunta_fondo "Reinicio del equipo pedido en Ctrl+F3"; apaga_o reiniciar reboot; sleep 60; fi
 	if [ "$r" = 45 ]; then   # Ctrl+F3 -> «Volver a Windows XP»: el arranque de XP de vuelta (rocola-desinstalar) y a reiniciar
-		if echo SI | rocola-desinstalar >> "$REGISTRO" 2>&1; then apunta "Vuelta a Windows XP pedida en Ctrl+F3"; sync; reboot; sleep 60
+		if echo SI | rocola-desinstalar >> "$REGISTRO" 2>&1; then apunta_fondo "Vuelta a Windows XP pedida en Ctrl+F3"; apaga_o reiniciar reboot; sleep 60
 		else apunta "No se pudo volver a Windows XP (¿Rocola OS desde la memoria USB?)"; fi
 	fi
 	# SE CERRO O SE CAYO SOLA: se vuelve a abrir, cada vez mas despacio si se cae seguido (arriba). Queda en la bitacora.
