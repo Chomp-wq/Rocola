@@ -43,7 +43,7 @@ namespace Rocola
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ROCOLA_ACTUALIZA_DATOS"))) Environment.SetEnvironmentVariable("ROCOLA_ACTUALIZA_DATOS", datos);
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ROCOLA_RUN"))) Environment.SetEnvironmentVariable("ROCOLA_RUN", run);
                 RocolaOsDueno.CarpetaPrueba = Path.Combine(dir, "tablas"); Directory.CreateDirectory(RocolaOsDueno.CarpetaPrueba);
-                Respaldo(dir); Juntar(); Revision(); DanadasMedida(dir); Papelera(dir); Papelera2(dir); Esconder(); Semana(dir);
+                Respaldo(dir); Juntar(); Revision(); DanadasMedida(dir); Papelera(dir); Papelera2(dir); Papelera3(dir); Esconder(); Semana(dir);
             }
             catch (Exception ex) { Si("sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
             finally { try { Directory.Delete(dir, true); } catch { } }
@@ -291,6 +291,33 @@ namespace Rocola
             RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2026, 11, 20));
             Si("vaciar: con un salto del reloj de mas de 2 dias no se borra nada", RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2026, 12, 25)) == 0 && File.Exists(Path.Combine(pap, pn)));
             Si("vaciar: ya con la hora pareja se borra lo de mas de 30 dias", RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2026, 12, 26)) == 1 && !File.Exists(Path.Combine(pap, pn)));
+        }
+
+        // ================================================================== (la 59, ERRORES-59 punto 18) «Devolver» de la papelera POR SU NOMBRE, no por su lugar en la lista
+        private static void Papelera3(string dir)
+        {
+            string raiz = Path.Combine(dir, "musica3"), disco = Path.Combine(raiz, "Banda", "Disco");
+            Directory.CreateDirectory(disco);
+            string x = Path.Combine(disco, "01 X.mp3"), y = Path.Combine(disco, "02 Y.mp3"), z = Path.Combine(disco, "03 Z.mp3");
+            File.WriteAllBytes(x, new byte[3000]); File.WriteAllBytes(y, new byte[3001]); File.WriteAllBytes(z, new byte[3002]);
+            RocolaOsPiezaMusica px, py, pz;
+            RocolaOsPapeleraMusica.Manda(x, raiz, new DateTime(2026, 12, 20, 1, 0, 0), out px);
+            RocolaOsPapeleraMusica.Manda(y, raiz, new DateTime(2026, 12, 20, 2, 0, 0), out py);
+            List<RocolaOsPiezaMusica> deA = RocolaOsPapeleraMusica.Lista(new[] { raiz });   // lo que ve el telefono A
+            int lugarX = deA.FindIndex(q => q.Nombre == px.Nombre);
+            RocolaOsPapeleraMusica.Manda(z, raiz, new DateTime(2026, 12, 20, 3, 0, 0), out pz);   // otro telefono borra otra y vuelve a abrir la lista
+            List<RocolaOsPiezaMusica> deB = RocolaOsPapeleraMusica.Lista(new[] { raiz });
+            Si("18: con otro telefono la lista cambia: en el lugar que A ve para «01 X» ya hay otra (por eso no se pide por lugar)", lugarX >= 0 && deB[lugarX].Nombre != px.Nombre);
+            string r, n;
+            bool vale = RocolaOsPapeleraMusica.DeRuta(deA[lugarX].Ruta, new List<string> { "/otra/raiz", raiz + "/" }, out r, out n);
+            Si("18: por su nombre (la ruta en la papelera) se encuentra la misma pieza aunque la lista cambio", vale && r == raiz && n == px.Nombre);
+            string orig, no = vale ? RocolaOsPapeleraMusica.Devuelve(r, n, out orig) : "no vale";
+            Si("18: y se devuelve ESA («01 X»); las otras dos siguen en la papelera (" + (no ?? "ok") + ")", no == null && File.Exists(x) && !File.Exists(y) && !File.Exists(z) && RocolaOsPapeleraMusica.Lista(new[] { raiz }).Count == 2);
+            string pap = Path.Combine(raiz, RocolaOsPapeleraMusica.Carpeta);
+            Si("18: no vale lo que no esta directo en una papelera de la musica (otra carpeta, el diario, una subcarpeta, «..», otra raiz)",
+                !RocolaOsPapeleraMusica.DeRuta(y, new[] { raiz }, out r, out n) && !RocolaOsPapeleraMusica.DeRuta(Path.Combine(pap, RocolaOsPapeleraMusica.ArchivoDiario), new[] { raiz }, out r, out n)
+                && !RocolaOsPapeleraMusica.DeRuta(Path.Combine(pap, "sub", "a.mp3"), new[] { raiz }, out r, out n) && !RocolaOsPapeleraMusica.DeRuta(pap + "/../Banda/Disco/02 Y.mp3", new[] { raiz }, out r, out n)
+                && !RocolaOsPapeleraMusica.DeRuta(py.Ruta, new[] { "/otra/raiz" }, out r, out n) && !RocolaOsPapeleraMusica.DeRuta("", new[] { raiz }, out r, out n) && !RocolaOsPapeleraMusica.DeRuta(null, new[] { raiz }, out r, out n));
         }
 
         // ================================================================== X10: esconder y devolver

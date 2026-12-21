@@ -1,6 +1,6 @@
 // ROCOLA OS (la 55, encargo del dueno: X8, X9 y X10 en el TELEFONO). Las ordenes api/dueno/... y lo que la pagina del telefono pone para ellas.
 //   La semana (X8, clave telefono_semana)        GET api/dueno/semana
-//   Revisar la biblioteca (X9, revisa_biblioteca) GET api/dueno/revision;  POST api/dueno/revisar, juntar?k=&n=, separar?k=, distintos?k=, borrar?r=, deshacer?t=, devolver-papelera?i=
+//   Revisar la biblioteca (X9, revisa_biblioteca) GET api/dueno/revision;  POST api/dueno/revisar, juntar?k=&n=, separar?k=, distintos?k=, borrar?r=, deshacer?t=, devolver-papelera?p=
 //   Cosas escondidas (X10, esconder)             GET api/dueno/escondidas, api/dueno/buscar?q=;  POST api/dueno/esconder?id=&disco=, devolver?t=&r=
 // Todo corre en el hilo de la pantalla (RocolaOsTelefonoMando.Ejecuta -> RocolaOs.Encarga), como lo de Ctrl+F3, y la bitacora apunta el NOMBRE del telefono.
 // Solo el telefono del DUENO: uno de encargado (RocolaOsDueno.EsEncargado, que pone la rama de los encargados) recibe 403.
@@ -178,7 +178,7 @@ namespace Rocola
                 RocolaOsPiezaMusica p = pap[i];
                 string rel = p.Original ?? p.Nombre;
                 try { if (p.Original != null && p.Original.StartsWith(p.Raiz, StringComparison.OrdinalIgnoreCase)) rel = p.Original.Substring(p.Raiz.Length).TrimStart('/'); } catch { }
-                s.Append(i > 0 ? "," : "").Append("{\"i\":").Append(i).Append(",\"n\":").Append(DQ(rel)).Append(",\"dia\":").Append(DQ(p.Cuando.Day + " " + RocolaOsDueno.MesCorto(p.Cuando.Month)))
+                s.Append(i > 0 ? "," : "").Append("{\"i\":").Append(i).Append(",\"p\":").Append(RocolaOsTelefonoServidor.Q(p.Ruta)).Append(",\"n\":").Append(DQ(rel)).Append(",\"dia\":").Append(DQ(p.Cuando.Day + " " + RocolaOsDueno.MesCorto(p.Cuando.Month)))
                  .Append(",\"quedan\":").Append(Math.Max(0, RocolaOsPapeleraMusica.Dias - (int)(DateTime.Now - p.Cuando).TotalDays)).Append('}');
             }
             s.Append("]}");
@@ -251,16 +251,24 @@ namespace Rocola
         private string RocolaOsDuenoDevuelvePapelera(string nombre, Dictionary<string, string> q, out int codigo, out string mal)
         {
             codigo = 200; mal = null; string v; int i;
-            List<RocolaOsPiezaMusica> l = duenoPapelera;
-            if (l == null || !q.TryGetValue("i", out v) || !int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out i) || i < 0 || i >= l.Count) { codigo = 404; mal = "La lista cambió. Vuelve a abrirla."; return null; }
-            RocolaOsPiezaMusica p = l[i];
-            string no = RocolaOsPapeleraMusica.NoSePuede(p.Ruta);
+            string raiz, pieza;
+            if (q.TryGetValue("p", out v))
+            {   // (la 59, ERRORES-59 punto 18) por su nombre (la ruta en la papelera): la que se ve en ESTE telefono, aunque otro haya cambiado la lista
+                if (!RocolaOsPapeleraMusica.DeRuta(v, AllMusicRoots(), out raiz, out pieza)) { codigo = 404; mal = "Eso ya no está en la papelera de la música. Vuelve a abrir la lista."; return null; }
+            }
+            else
+            {   // (una pagina de antes, sin recargar: por su lugar en la lista, como antes)
+                List<RocolaOsPiezaMusica> l = duenoPapelera;
+                if (l == null || !q.TryGetValue("i", out v) || !int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out i) || i < 0 || i >= l.Count) { codigo = 404; mal = "La lista cambió. Vuelve a abrirla."; return null; }
+                raiz = l[i].Raiz; pieza = l[i].Nombre;
+            }
+            string no = RocolaOsPapeleraMusica.NoSePuede(Path.Combine(raiz, RocolaOsPapeleraMusica.Carpeta, pieza));
             if (no != null) { codigo = 409; mal = no; return null; }
             duenoPapelera = null;
             RocolaOs.Hilo("dueno:papelera-devuelve", delegate
             {
-                string original, rd = RocolaOsPapeleraMusica.Devuelve(p.Raiz, p.Nombre, out original);
-                RocolaOs.Apunta(RocolaOsDueno.Bitacora, rd == null ? "el telefono «" + nombre + "» devolvio de la papelera de la musica: " + original : "no se pudo devolver «" + p.Nombre + "» de la papelera (pidio «" + nombre + "»): " + rd);
+                string original, rd = RocolaOsPapeleraMusica.Devuelve(raiz, pieza, out original);
+                RocolaOs.Apunta(RocolaOsDueno.Bitacora, rd == null ? "el telefono «" + nombre + "» devolvio de la papelera de la musica: " + original : "no se pudo devolver «" + pieza + "» de la papelera (pidio «" + nombre + "»): " + rd);
                 RocolaOs.Encarga("dueno:papelera-devuelta", delegate { RocolaOsDuenoAviso = rd; if (rd == null) RocolaOsDuenoRelee("se devolvio algo de la papelera de la musica"); });
             });
             return TfRespuesta("\"resultado\":{\"ok\":true}");
@@ -546,7 +554,7 @@ function pintaRev(){var r=R;if(!r)return;
  h='';var J=r.jun||[];for(i=0;i<J.length;i++)h+='<div class="dufil" data-k="'+e(J[i].k)+'"><div class="tx"><b>'+e(J[i].n)+'</b><span class="pq">'+e(J[i].v.join(' · '))+'</span></div><button class="btn s" data-a="separar" type="button">Separar</button></div>';
  G('duJunL').innerHTML=h?'<div class="duc">'+h+'</div>':'<p class="pq">No has juntado ningún artista.</p>';
  /* papelera */
- h='';var Pp=r.pap||[];for(i=0;i<Pp.length;i++)h+='<div class="dufil"><div class="tx"><b>'+e(Pp[i].n)+'</b><span class="pq">el '+e(Pp[i].dia)+' · se borra para siempre en '+Pp[i].quedan+(Pp[i].quedan==1?' día':' días')+'</span></div><button class="btn s" data-p="'+Pp[i].i+'" type="button"'+(r.noBorra?' disabled':'')+'>Devolver</button></div>';
+ h='';var Pp=r.pap||[];for(i=0;i<Pp.length;i++)h+='<div class="dufil"><div class="tx"><b>'+e(Pp[i].n)+'</b><span class="pq">el '+e(Pp[i].dia)+' · se borra para siempre en '+Pp[i].quedan+(Pp[i].quedan==1?' día':' días')+'</span></div><button class="btn s" data-p="'+e(Pp[i].p)+'" type="button"'+(r.noBorra?' disabled':'')+'>Devolver</button></div>';
  G('duPapL').innerHTML=h?'<div class="duc">'+h+'</div>':'<p class="pq">La papelera de la música está vacía.</p>'+(r.noBorra?'<p class="pq">'+e(r.noBorra)+'</p>':'')}
 if(DU.rev){
  G('duRevYa').onclick=function(){this.disabled=true;pide('revisar','POST').then(function(j){G('duRevEst').textContent=j&&j.resultado?'Se revisa en cuanto la rocola esté libre (sin música, fila ni créditos). Puede tardar unos minutos.':'';revision()})};
@@ -562,7 +570,7 @@ if(DU.rev){
     snack('A la papelera · '+que,j.resultado.seg||5,function(){pide('deshacer','POST','t='+t).then(function(){revision()})});revision()})})}
  G('duRepL').addEventListener('click',borra);G('duDanL').addEventListener('click',borra);
  G('duPapL').addEventListener('click',function(ev){var b=ev.target.closest?ev.target.closest('[data-p]'):null;if(!b||b.disabled)return;b.disabled=true;
-  pide('devolver-papelera','POST','i='+b.getAttribute('data-p')).then(function(j){if(j&&j.resultado){b.textContent='Devuelta ✓';setTimeout(revision,1500)}else b.disabled=false})});
+  pide('devolver-papelera','POST','p='+encodeURIComponent(b.getAttribute('data-p'))).then(function(j){if(j&&j.resultado){b.textContent='Devuelta ✓';setTimeout(revision,1500)}else b.disabled=false})});
 }
 /* ---- X10 esconder ---- */
 function escondidas(){if(!DU.esc)return;pide('escondidas').then(function(j){var X=j&&j.escondidas;if(!X)return;var h='',i;

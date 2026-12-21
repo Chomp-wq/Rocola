@@ -265,6 +265,25 @@ namespace Rocola
         }
         // las raices de musica de la ultima mirada (las pone el latido, en la pantalla)
         internal static volatile string[] Raices = new string[0];
+        // (la 59, ERRORES-59 punto 18) LO QUE EL TELEFONO PIDE DEVOLVER, POR SU NOMBRE: la ruta de la pieza en la papelera (raiz/.rocola-papelera/nombre).
+        // Antes se mandaba su lugar en una lista que todos los telefonos compartian: con dos telefonos (o dos pestanas) uno podia devolver otra cancion.
+        // Solo vale una pieza que esta directo en la papelera de una de las raices de ahora (nada fuera, nada con «/» ni el diario); false si no.
+        internal static bool DeRuta(string ruta, IList<string> raices, out string raiz, out string nombre)
+        {
+            raiz = null; nombre = null;
+            if (string.IsNullOrEmpty(ruta) || raices == null || ruta.IndexOf('\0') >= 0) return false;
+            string dir, nom;
+            try { dir = Path.GetDirectoryName(ruta); nom = Path.GetFileName(ruta); } catch { return false; }
+            if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(nom) || nom == "." || nom == ".." || nom == ArchivoDiario || nom.EndsWith(".tmp", StringComparison.Ordinal)) return false;
+            foreach (string r0 in raices)
+            {
+                if (string.IsNullOrEmpty(r0)) continue;
+                string r = r0.TrimEnd('/');
+                if (r.Length == 0 || !string.Equals(dir, Path.Combine(r, Carpeta), StringComparison.Ordinal)) continue;
+                raiz = r; nombre = nom; return true;
+            }
+            return false;
+        }
     }
 
     public partial class Form1
