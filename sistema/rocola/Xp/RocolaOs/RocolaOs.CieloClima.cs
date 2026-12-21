@@ -244,6 +244,13 @@ namespace Rocola
             return new RocolaOsLugar(lat, lon, ciudad, DateTime.SpecifyKind(cuando, DateTimeKind.Utc));
         }
         internal static bool Vale(double lat, double lon) { return !double.IsNaN(lat) && !double.IsNaN(lon) && Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180 && !(lat == 0 && lon == 0); }
+        // (la 59, ERRORES-59 punto 31) EL LUGAR GENERICO DE MEXICO: muchos servicios de internet dan, para CUALQUIER conexion de Mexico, el centro de la Ciudad de Mexico
+        // (19.43, -99.13: ipapi.co 19.4285, -99.1277; ipwho.is 19.4326, -99.1332). En el bar (en Tonala) la bitacora decia cada arranque «Mexico City (por internet) (19.43, -99.13)»:
+        // el sol y el clima eran los de la Ciudad de Mexico. Con ese lugar solo se AVISA «lugar aproximado» (en la bitacora y en Ctrl+F3 -> Cielo); la ciudad no se cambia sola
+        // (si el bar si estuviera en el centro de la Ciudad de Mexico, el aviso sobra pero no hace dano).
+        internal bool Aproximado { get { return EsGenericoDeMexico(Lat, Lon); } }
+        internal static bool EsGenericoDeMexico(double lat, double lon) { return Math.Abs(lat - 19.43) <= 0.03 && Math.Abs(lon + 99.13) <= 0.03; }
+        internal const string AvisoAproximado = "lugar aproximado: es el que da internet para cualquier conexion de Mexico (el centro de la Ciudad de Mexico); si el bar esta en otra ciudad, eligela o pon sus coordenadas en Ctrl+F3 -> Cielo";
         // la respuesta de ipapi.co, ipwho.is o get.geojs.io (latitude/longitude, como numero o texto; city)
         internal static RocolaOsLugar DeJson(JsonElement r, DateTime utcAhora)
         {
@@ -270,6 +277,8 @@ namespace Rocola
         private static Thread hilo;
         internal static RocolaOsClima ClimaGuardado { get { return Volatile.Read(ref climaGuardado); } }
         internal static RocolaOsLugar Lugar { get { return Volatile.Read(ref lugar); } }
+        // (la 59, ERRORES-59 punto 31) solo para --prueba-unica: pone otro lugar de internet (el generico de Mexico) y devuelve el de antes, para mirar el aviso de Ctrl+F3 -> Cielo
+        internal static RocolaOsLugar CambiaLugarParaPrueba(RocolaOsLugar g) { RocolaOsLugar antes = Lugar; Volatile.Write(ref lugar, g); return antes; }
         internal static RocolaOsFechasArchivo Fechas { get { return Volatile.Read(ref fechas); } }
 
         // ROCOLA_CIUDAD=«lat,lon» (pruebas): el lugar sin red; null sin la variable o si no vale
@@ -390,7 +399,9 @@ namespace Rocola
             }
             catch (Exception ex) { RocolaOs.Falla("cielo", "leer " + ArchivoClima, ex); }
         }
-        private static string Describe(RocolaOsLugar g) { return (g.Ciudad.Length > 0 ? g.Ciudad + " " : "") + "(" + g.Lat.ToString("0.00", CultureInfo.InvariantCulture) + ", " + g.Lon.ToString("0.00", CultureInfo.InvariantCulture) + ")"; }
+        // (la 59, punto 31) con el lugar generico de Mexico la bitacora dice tambien que es aproximado (al leer el guardado, al pedirlo por internet y si no se supo y vale el ultimo)
+        private static string Describe(RocolaOsLugar g) { return (g.Ciudad.Length > 0 ? g.Ciudad + " " : "") + "(" + g.Lat.ToString("0.00", CultureInfo.InvariantCulture) + ", " + g.Lon.ToString("0.00", CultureInfo.InvariantCulture) + ")"
+            + (g.Aproximado ? " -- " + RocolaOsLugar.AvisoAproximado : ""); }
 
         // rocola_fechas.txt: se vuelve a leer si cambio (su fecha o su largo)
         private static DateTime fechasHora = DateTime.MinValue; private static long fechasLargo = -2;

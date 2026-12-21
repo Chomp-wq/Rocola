@@ -37,6 +37,7 @@ namespace Rocola
             GpuStarfield st = p.RocolaOsEstrellas;
             RocolaOsCieloEscena e = RocolaOsCielo.Escena;
             if (st == null || !st.Ok || e.Ancho < 64 || e.Horizonte < 40f || e.Horizonte > e.Alto - 10f) return;
+            if (e.Modo == 2) return;   // (la 59, bug pantalla-1) con el buscador a la vista no: sus ayudas de abajo («Mover / Poner / Elegir / Cerrar») van sobre la raya del horizonte y los adornos no las dejaban leer
             float sB = Math.Max(0.8f, Math.Min(1.6f, e.Alto / 768f));
             float lib = e.Modo == 4 ? 1f : (e.Modo == 1 ? Math.Max(0f, Math.Min(1f, e.Reposo)) : 0f);
             float s = sB * (1.7f + 1.3f * lib);   // pared 19 px, escaparate y reposo 34 px

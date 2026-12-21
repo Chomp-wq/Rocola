@@ -13,6 +13,11 @@ como el de la versión 54 otra vez».
   Escribe «Be»: para la B, dos flechas abajo (la Q, la A, la Z) y cuatro a la derecha, y verde; para la E, dos arriba (la G, la T) y dos a la
   izquierda, y verde; abajo sale «Belanova». El cursor se mueve como en la rocola: guarda el número de tecla de la fila, no la posición en la
   pantalla. `capturas/guia-paso10-nuevo.jpg`: cuatro momentos del paso y el teclado de la rocola debajo.
+- **Corregido en la 59 (ERRORES-59, punto 30):** lo de «guarda el número de tecla» era el buscador viejo. El del bar (el de las portadas,
+  `buscador_portadas=1`; `Codigo/BuscadorPortadasGpu.cs`, `MoveSelNuevo`) sube o baja a la tecla MÁS CERCANA, y con la fila ZXCVBNM corrida
+  1,5 teclas desde la B arriba llega a la H: las flechas de la guía escribían «BR» en la rocola. Ahora, para la E: dos arriba (la H, la Y) y
+  TRES a la izquierda (la T, la R, la E), y verde (un paso más en la animación). `--prueba-guia` le da esas mismas flechas a un buscador de
+  verdad (`RocolaOs.Fv3GuiaTeclado.cs`, con su misma función de las flechas) a 1024x768, 1280x1024, 1920x1080 y 800x600 y pide «BE».
 
 ## El paso 10 redibujado: pruebas
 

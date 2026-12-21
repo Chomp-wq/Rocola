@@ -83,6 +83,8 @@ namespace Rocola
                 UnicaTarjeta.Nueva("DÓNDE ESTÁ EL BAR", unicaCAmbar, 1,
                     UnicaFilas.Eleccion("Ciudad", null, new[] { "Automática", "De la lista…", "A mano…" }, () => UnicaBarModo(), k => UnicaBarPonModo(k), noDeFabrica: true),
                     UnicaFilas.Texto(() => f.UnicaBarTexto()),
+                    // (la 59, ERRORES-59 punto 31) el aviso en ambar, solo cuando el lugar de internet es el generico de Mexico (si no, no ocupa sitio); no cambia la ciudad
+                    UnicaFilas.ConCondicion(UnicaFilas.Texto(() => UnicaBarAproximado, () => UnicaLuz.Aviso), () => !(UnicaBarModo() == 0 && RocolaOsCielo.LugarAproximado)),
                     UnicaFilas.Botones(
                         UnicaFilas.Boton("Elegir la ciudad…", () => u.Abre("bar"), () => UnicaBarModo() != 1),
                         UnicaFilas.Boton("Poner coordenadas…", () => f.UnicaBarPidePosicion(u), () => UnicaBarModo() != 2))),
@@ -118,6 +120,8 @@ namespace Rocola
             else if (RocolaOsCielo.CiudadElegida == 0)
                 RocolaOs.PonAjuste("ciudad_bar", (unicaBarCiudadVista > 0 ? unicaBarCiudadVista : 8).ToString(CultureInfo.InvariantCulture));   // 8: Ciudad de Mexico
         }
+        // (la 59, punto 31) lo que dice el aviso del lugar aproximado
+        private const string UnicaBarAproximado = "Lugar aproximado: internet da el centro de la Ciudad de México para cualquier conexión del país. Si el bar está en otra ciudad, elígela o pon coordenadas.";
         // lo que dice «Ahora: ...» y de donde sale (lo mismo que dice hoy la hoja Imagen)
         private string UnicaBarTexto()
         {

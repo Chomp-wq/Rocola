@@ -366,13 +366,19 @@ namespace Rocola
         }
 
         // (10) las flechas mueven el cursor por el teclado de la rocola (el de la 54: los numeros, QWERTY con la Ñ, ESPACIO y BORRAR; empieza en la Q), el VERDE escribe, el ROJO borra y
-        // abajo sale lo que se parece: se escribe «Be» (B: dos flechas abajo, cuatro a la derecha y verde; E: dos arriba, dos a la izquierda y verde). (la 57, 17-12-2026: el dueno quiso
-        // otra vez el teclado de la 54 y que la guia lo ensene; antes era el teclado ABC de F14, que ya no viene de fabrica). El dedo de la flecha izquierda va en x 54 y no en 48, para que la mano no se salga del cuadro
+        // abajo sale lo que se parece: se escribe «Be». (la 57, 17-12-2026: el dueno quiso otra vez el teclado de la 54 y que la guia lo ensene; antes era el teclado ABC de F14, que ya no
+        // viene de fabrica). El dedo de la flecha izquierda va en x 54 y no en 48, para que la mano no se salga del cuadro.
+        // (la 59, ERRORES-59 punto 30) LA RUTA ES LA DEL TECLADO DE VERDAD: el buscador del bar (el de las portadas, buscador_portadas=1; Codigo/BuscadorPortadasGpu.cs, MoveSelNuevo) al
+        // subir o bajar de fila va a la tecla MAS CERCANA (con empate, la de la izquierda), y la fila ZXCVBNM esta corrida tecla y media: desde la B, arriba llega a la H y no a la G. Antes la guia
+        // suponia que arriba guardaba el numero de tecla y su «dos arriba y dos a la izquierda» en la rocola escribia «BR». Ahora: B, dos flechas abajo (la A, la Z) y cuatro a la derecha
+        // (la X, la C, la V, la B), y verde; E, dos arriba (la H, la Y) y TRES a la izquierda (la T, la R, la E), y verde. --prueba-guia mueve un buscador de verdad con estas mismas flechas.
         private static readonly float[] RutaEscribe = { 0.4f, 300, 250, 0.75f, 110, 208, 1.25f, 110, 208, 1.45f, 172, 146, 2.45f, 172, 146, 2.7f, 250, 98, 3.05f, 250, 98, 3.3f, 110, 84,
-            3.8f, 110, 84, 4.0f, 54, 146, 4.45f, 54, 146, 4.7f, 250, 98, 5.05f, 250, 98, 5.85f, 300, 262 };
-        // las teclas por las que pasa el cursor (fila y columna, desde la Q) y cuando empieza a moverse a la siguiente; cada flecha se ve apretada de 0,05 s antes a 0,12 s despues
-        private static readonly int[] TeclasEscribe = { 1, 0, 2, 0, 3, 0, 3, 1, 3, 2, 3, 3, 3, 4, 2, 4, 1, 4, 1, 3, 1, 2 };
-        private static readonly float[] MueveEscribe = { 0.85f, 1.12f, 1.5f, 1.77f, 2.04f, 2.31f, 3.4f, 3.67f, 4.05f, 4.32f };
+            3.8f, 110, 84, 4.0f, 54, 146, 4.72f, 54, 146, 4.97f, 250, 98, 5.3f, 250, 98, 6.1f, 300, 262 };
+        // las teclas por las que pasa el cursor (fila y columna, desde la Q) y cuando empieza a moverse a la siguiente; cada flecha se ve apretada de 0,05 s antes a 0,12 s despues.
+        // VerdeEscribe: cuando se aprieta el verde (0,25 s), una vez en la B y otra en la E. (internal: --prueba-guia las lee)
+        internal static readonly int[] TeclasEscribe = { 1, 0, 2, 0, 3, 0, 3, 1, 3, 2, 3, 3, 3, 4, 2, 5, 1, 5, 1, 4, 1, 3, 1, 2 };
+        internal static readonly float[] MueveEscribe = { 0.85f, 1.12f, 1.5f, 1.77f, 2.04f, 2.31f, 3.4f, 3.67f, 4.05f, 4.32f, 4.59f };
+        internal static readonly float[] VerdeEscribe = { 2.75f, 5.0f };
         private static void EscribeNombre(double v, float a)
         {
             // el cursor (TECLA_SEL) y la flecha apretada: el dibujo del buscador va con su centro en (435, 140), asi que su esquina esta en (310, 35)
@@ -385,11 +391,11 @@ namespace Rocola
                 x += (TeclaIzq(r1, c1) - TeclaIzq(r0, c0)) * m; y += (TeclaArr(r1) - TeclaArr(r0)) * m;
                 if (Pul(v, MueveEscribe[k] - .05, MueveEscribe[k] + .12)) on = r1 < r0 ? 0 : r1 > r0 ? 1 : c1 < c0 ? 2 : 3;
             }
-            bool vd = Pul(v, 2.75, 3.0) || Pul(v, 4.75, 5.0);
+            bool vd = Pul(v, VerdeEscribe[0], VerdeEscribe[0] + .25) || Pul(v, VerdeEscribe[1], VerdeEscribe[1] + .25);
             Cruz(a, on, 110, 78, 202, 48, 172, 140);
             Pon(vd ? VS_ON : VS, 250, 92, a);
             Pon(RS, 250, 192, a);
-            float t1 = Seg(v, 2.9, 3.2), t2 = Seg(v, 4.9, 5.2);
+            float t1 = Seg(v, VerdeEscribe[0] + .15, VerdeEscribe[0] + .45), t2 = Seg(v, VerdeEscribe[1] + .15, VerdeEscribe[1] + .45);
             Pon(BUSCA0, 435, 140, a * (1f - t1));
             Pon(BUSCA1, 435, 140, a * t1 * (1f - t2));
             Pon(BUSCA2, 435, 140, a * t2);
@@ -859,11 +865,16 @@ namespace Rocola
 
         private static string rocolaOsGuiaFamilia, rocolaOsGuiaFamResuelta;
         private static string RocolaOsFv3GuiaFamilia() { if (rocolaOsGuiaFamResuelta == null) rocolaOsGuiaFamResuelta = Letras.Resuelve("Trebuchet MS"); return rocolaOsGuiaFamResuelta; }
-        private float RocolaOsFv3GuiaEscala()
+        private float RocolaOsFv3GuiaEscala() { return RocolaOsFv3GuiaEscalaPara(ClientSize.Width, ClientSize.Height); }
+        internal static float RocolaOsFv3GuiaEscalaPara(int W, int H)
         {
-            int W = ClientSize.Width, H = ClientSize.Height;
             // a 1280 de ancho o mas, a su tamano (1,0); con menos (1024x768) se achica solo lo que haga falta para caber con 30 px de aire a cada lado (la letra mas grande que se pueda)
-            return Math.Max(.6f, Math.Min(1f, (W - 60f) / RocolaOsGuia.PW));
+            float s = Math.Min(1f, (W - 60f) / RocolaOsGuia.PW);
+            // (la 59, bug pantalla-2) y que quepa DEBAJO del aviso del escaparate (el renglon que se turna va al pie de la columna): a 1024x768 la tarjeta
+            // tapaba la mitad de ese renglon; a 1280x1024 y a 1920x1080 sobra sitio y la escala sigue en 1,0
+            float libre = H - 14f - (ColumnaEscaparate(W, H).Bottom + 4f);
+            if (libre > 0f) s = Math.Min(s, libre / RocolaOsGuia.PH);
+            return Math.Max(.6f, s);
         }
         // hornea los dibujos en un hilo de fondo (nice 19): al entrar la atraccion, o si cambio la escala (otra resolucion) o la letra
         private void RocolaOsFv3GuiaPideHorneo(RocolaOsGuiaTarjeta t)
@@ -902,8 +913,15 @@ namespace Rocola
         {
             int W = ClientSize.Width, H = ClientSize.Height; float s = t.S;
             t.W = W; t.H = H;
-            float pw = RocolaOsGuia.PW * s, ph = RocolaOsGuia.PH * s;
-            t.Px = (W - pw) / 2f; t.Py = Math.Min(H * .84f - ph / 2f, H - 14f - ph);
+            float pw = RocolaOsGuia.PW * s;
+            t.Px = (W - pw) / 2f; t.Py = RocolaOsFv3GuiaArriba(W, H, s);
+        }
+        // donde empieza la tarjeta (su borde de arriba): centrada en el 84 % del alto sin salirse por abajo, y (la 59, bug pantalla-2) nunca encima
+        // del aviso del escaparate si cabe debajo (a 1280x1024 y a 1920x1080 ya quedaba debajo: no cambia)
+        internal static float RocolaOsFv3GuiaArriba(int W, int H, float s)
+        {
+            float ph = RocolaOsGuia.PH * s, y = Math.Min(H * .84f - ph / 2f, H - 14f - ph);
+            return Math.Max(y, Math.Min(ColumnaEscaparate(W, H).Bottom + 4f, H - 14f - ph));
         }
     }
 
