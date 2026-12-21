@@ -66,6 +66,16 @@ namespace Rocola
         private readonly UnCuadro cuadro = new UnCuadro();
         private readonly Func<byte[], int, int, int> leeArreglo;
 
+        // LOS CUADROS SE REUTILIZAN (la 59, rendimiento): todo lo de Mp3Frame sale de los 4 bytes de su cabecera, y RawData es su arreglo de
+        // verdad. Con la misma cabecera se guarda el objeto y despues solo se le copian los bytes (sin eso, unos 5,5 MB de basura por cancion).
+        // UN CUADRO VALE HASTA 4 LECTURAS DESPUES: cada cabecera tiene 4 turnos (DescompresorFlotante guarda los 3 anteriores).
+        private const int Turnos = 4, TopeCabeceras = 128;   // (un archivo danado no llena la memoria: pasado el tope, se crea como antes)
+        private sealed class Turno { public readonly Mp3Frame[] F = new Mp3Frame[Turnos]; public int I; }
+        private Dictionary<uint, Turno> turnos;
+        private uint claveUlt;
+        private Turno turnoUlt;
+        private readonly bool reusa;   // (false mientras abre: XingHeader se queda con el primer cuadro)
+
         public Mp3FileReader(string mp3FileName) : this(File.OpenRead(mp3FileName), DescompresorMp3.Crea, true) { }
         public Mp3FileReader(string mp3FileName, FrameDecompressorBuilder frameDecompressorBuilder) : this(File.OpenRead(mp3FileName), frameDecompressorBuilder, true) { }
         public Mp3FileReader(Stream inputStream, FrameDecompressorBuilder frameDecompressorBuilder) : this(inputStream, frameDecompressorBuilder, false) { }
@@ -152,6 +162,7 @@ namespace Rocola
                 bytesPerDecodedFrame = 1152 * bytesPerSample;
                 // algunos MP3 los dan dobles
                 decompressBuffer = new byte[bytesPerDecodedFrame * 2];
+                reusa = true;
             }
             catch (Exception)
             {
@@ -591,9 +602,34 @@ namespace Rocola
             Cabecera c;
             if (!BuscaCabecera(input, readData, out c, out fileOffset)) return null;
             if (!readData) return null;
-            Mp3Frame f = Mp3Frame.LoadFromStream(cuadro, true);
+            Turno t = reusa ? TurnoDe() : null;
+            Mp3Frame f = t == null ? null : t.F[t.I];
+            if (f != null) Buffer.BlockCopy(cuadro.Datos, 0, f.RawData, 0, c.FrameLength);
+            else
+            {
+                f = Mp3Frame.LoadFromStream(cuadro, true);
+                if (t != null && f != null && f.RawData != null && f.RawData.Length == c.FrameLength) t.F[t.I] = f;
+            }
             if (f != null && c.EnfasisReservado) f.RawData[3] = headerBytes[3];   // los bytes del archivo, tal cual (como en 1.9)
+            if (t != null) t.I = (t.I + 1) % Turnos;
             return f;
+        }
+
+        // Los turnos de la cabecera recien leida (los 4 bytes del archivo); null = hay demasiadas cabeceras distintas y se crea como antes
+        private Turno TurnoDe()
+        {
+            byte[] h = headerBytes;
+            uint clave = (uint)((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]);
+            if (turnoUlt != null && clave == claveUlt) return turnoUlt;
+            if (turnos == null) turnos = new Dictionary<uint, Turno>();
+            Turno t;
+            if (!turnos.TryGetValue(clave, out t))
+            {
+                if (turnos.Count >= TopeCabeceras) return null;
+                t = new Turno(); turnos.Add(clave, t);
+            }
+            claveUlt = clave; turnoUlt = t;
+            return t;
         }
 
         // (la 59, punto 5) EL MP3 SIN LOS CUADROS DE OTRA FRECUENCIA (o de otros canales): una copia en memoria del archivo con los mismos bytes,

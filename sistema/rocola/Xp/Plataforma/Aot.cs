@@ -18,7 +18,8 @@
 //    1.9. Las del lector ya estan, con los nombres de 1.9 (Mp3Xp.cs es el Mp3FileReader de 1.9 traducido), pero Mp3Frame es el de NAudio 3
 //    y su IsValidHeader recibe ahora ReadOnlySpan<byte> (no byte[]), que no se puede pasar por reflexion: no lo encuentra ni con JIT ni con
 //    NativeAOT, Posible = false en los dos y XP abre su lector de siempre, como XP manda («si NAudio no fuera la 1.9 [...] no se usa»). El
-//    mismo sonido (el lector de siempre es el de 1.9), con mas basura para el recolector. Para encenderlo hay que tocar Mp3Ligero.cs.
+//    mismo sonido (el lector de siempre es el de 1.9). (La 59: ya no hace falta encenderlo: el lector reutiliza los cuadros, Mp3Xp.cs, y
+//    casi no deja basura.)
 using System.Diagnostics.CodeAnalysis;
 
 [assembly: UnconditionalSuppressMessage("Trimming", "IL2075", Scope = "member", Target = "M:Rocola.FormatoAudio.Mascara(NAudio.Wave.WaveFormat)", Justification = "Ningun formato tiene la propiedad Mascara: null con JIT y con NativeAOT (Aot.cs)")]
