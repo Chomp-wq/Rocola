@@ -754,7 +754,10 @@ namespace Rocola
 
         // ================================================================== ELEGIR (puro: el indice, el pedido y el azar)
         private const int RocolaOsInfArtistasMax = 45, RocolaOsInfPorArtista = 8, RocolaOsInfTopAzar = 8;
-        private const int RocolaOsInfMinMs = 90 * 1000, RocolaOsInfMaxMs = 8 * 60 * 1000;
+        private const int RocolaOsInfMaxMs = 8 * 60 * 1000;
+        // (1:30; las pruebas con la rocola entera, que usan tonos de 25 s, la bajan con ROCOLA_INF_MIN_SEG)
+        private static readonly int RocolaOsInfMinMs = RocolaOsInfMinSeg() * 1000;
+        private static int RocolaOsInfMinSeg() { int s; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_INF_MIN_SEG"), NumberStyles.Integer, CultureInfo.InvariantCulture, out s) && s >= 0 ? s : 90; }
         private const double RocolaOsInfNavidadPega = 0.36;
         private static InfEleccion RocolaOsInfElige(InfIndice ix, InfPedido ped, Random rnd, HashSet<string> noEstan)
         {

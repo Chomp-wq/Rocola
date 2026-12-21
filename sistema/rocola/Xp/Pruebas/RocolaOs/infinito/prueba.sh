@@ -9,6 +9,7 @@ G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA}"
 W=${W:-/tmp/rocola-infinito}
 export W SOLO_CORRE=1 SEGUNDOS=${SEGUNDOS:-600} PUERTO=${PUERTO:-18851}
+export EXTRA_ENV="ROCOLA_INF_MIN_SEG=5 ${EXTRA_ENV:-}"   # (la musica inventada son tonos de 25 s: el limite de 1:30 del infinito, bajado)
 bash "$G/../telefono-fila/prueba.sh" "$prog" > "$W.enlaces" 2>&1 &
 PADRE=$!
 for i in $(seq 1 240); do [ "$(grep -c '^http' "$W.enlaces" 2>/dev/null)" -ge 2 ] && break; sleep 0.5; done
