@@ -151,6 +151,15 @@ time.sleep(1.5)
 p = estado()
 si('pagar otra vez la que suena con lo del infinito en la fila no se deja (' + str(otra) + '; suena «' + str(s.get('t')) + '», se pidio «' + str(tit) + '»; fila ' + str([x.get('de') for x in p.get('cola', [])]) + ')',
    s.get('de') == 'telefono' and tit == s.get('t') and otra == 409 and all(x.get('t') != s.get('t') for x in p.get('cola', [])))
+# (infinito-b8) quitar una del infinito y «Deshacer»: la cancion vuelve y su artista no queda castigado
+p = espera(lambda p: any(x.get('de') == 'infinito' for x in p.get('cola', [])), 70)
+x = next((x for x in p.get('cola', []) if x.get('de') == 'infinito'), None)
+cod = cod2 = None
+if x:
+    cod, _ = pide(D, 'pedir/quitar', {'k': x.get('k')}, 'POST')
+    cod2, _ = pide(D, 'pedir/deshacer', None, 'POST')
+time.sleep(1.5)
+si('quitar una del infinito y deshacer (' + str(cod) + ' y ' + str(cod2) + '): la bitacora dice que su artista vuelve a valer', cod == 200 and cod2 == 200 and 'vuelve a valer' in bitacora())
 # apagar: lo suyo sale de la fila
 cod, j = pide(D, 'pedir/infinito', {'on': '0'}, 'POST')
 time.sleep(1.5)
