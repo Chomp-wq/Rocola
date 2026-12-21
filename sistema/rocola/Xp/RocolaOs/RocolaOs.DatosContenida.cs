@@ -122,8 +122,15 @@ namespace Rocola
             long total, libre;
             return DatosGrandes.Ocupacion(out total, out libre) && total >= EspacioPropioBytes;
         }
-        // Lo aprendido (la carpeta de datos, datos.img): cuanto lleva. Ambar desde el 85 %, rojo desde el 95 %.
+        // Lo aprendido (la carpeta de datos, datos.img): cuanto lleva. Ambar desde el 85 %, rojo desde el 95 %. (La 59, ERRORES-59 punto 2) y si al prender no
+        // se pudo escribir en ella y aun no se puede (RocolaOs.DatosLlena.cs), en rojo y lo dice (aqui lo ve el dueno en Ctrl+F3; el telefono lo toma de aqui)
         private static string UnicaEstadoAprendido(out UnicaLuz luz)
+        {
+            string s = UnicaEstadoAprendidoEspacio(out luz);
+            if (RocolaOsDatosLlena.NoPuedeEscribir()) { luz = UnicaLuz.Mal; s = s + " " + RocolaOsDatosLlena.Aviso; }
+            return s;
+        }
+        private static string UnicaEstadoAprendidoEspacio(out UnicaLuz luz)
         {
             long total, libre;
             if (!DatosGrandes.Ocupacion(out total, out libre) || total <= 0) { luz = UnicaLuz.Ninguna; return "Lo aprendido: no se pudo medir."; }

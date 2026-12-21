@@ -201,6 +201,8 @@ namespace Rocola
                 Si("  y como ahi SI se puede escribir, el telefono no lo pinta en rojo", !RocolaOsDatosLlena.NoPuedeEscribir());
                 RocolaOsDatosLlena.ReiniciaPrueba();
                 Si("con una carpeta que no deja crear nada (/proc/self/fdinfo): el telefono lo pinta en rojo", RocolaOsDatosLlena.Sigue("/proc/self/fdinfo", soloLeer) && RocolaOsDatosLlena.NoPuedeEscribir());
+                Form1.UnicaLuz le; string te = Form1.RocolaOsPruebaEstadoAprendido(out le);
+                Si("  y Ctrl+F3 -> Equipo -> Estado lo dice en rojo (" + te + ")", le == Form1.UnicaLuz.Mal && te.EndsWith(RocolaOsDatosLlena.Aviso, StringComparison.Ordinal));
                 Si("lo grande: solo con el disco lleno se sigue usando", RocolaOsDatosLlena.SigueGrande(con, lleno) && !RocolaOsDatosLlena.SigueGrande(con, soloLeer));
             }
             finally { RocolaOsDatosLlena.ReiniciaPrueba(); try { Directory.Delete(bas, true); } catch { } }

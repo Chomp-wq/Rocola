@@ -84,7 +84,9 @@ namespace Rocola
             return false;
         }
 
-        // PARA EL TELEFONO: la carpeta de datos se quedo sin poder escribirse al arrancar y AUN no se puede (la misma prueba de 1 byte de XP, como
+        // lo que se dice en Ctrl+F3 -> Equipo -> Estado y en el telefono mientras siga sin poder escribirse
+        internal const string Aviso = "Al prender no se pudo escribir en su carpeta de datos: la rocola sigue con lo que tenía (créditos, fila y lo aprendido), pero lo nuevo no se guarda.";
+        // PARA CTRL+F3 Y EL TELEFONO: la carpeta de datos se quedo sin poder escribirse al arrancar y AUN no se puede (la misma prueba de 1 byte de XP, como
         // mucho cada 30 s). Sin nada al arrancar, false sin tocar el disco.
         private static readonly object cerrojo = new object();
         private static long miradoMs = long.MinValue / 2;

@@ -161,7 +161,7 @@ namespace Rocola
                 if (finge.Contains("espacio")) { luz = UnicaLuz.Mal; txt = "Espacio de Rocola OS: 96 % lleno (aviso de prueba)."; }
                 // (la 59, ERRORES-59 punto 2) al prender no se pudo escribir en la carpeta de datos y se siguio con ella (RocolaOs.DatosLlena.cs): mientras siga asi, en rojo
                 bool sinGuardar = finge.Contains("datos") || RocolaOsDatosLlena.NoPuedeEscribir();
-                if (sinGuardar) { luz = UnicaLuz.Mal; txt = txt + " Al prender no se pudo escribir en su carpeta de datos: la rocola sigue con lo que tenía (créditos, fila y lo aprendido), pero lo nuevo no se guarda."; }
+                if (sinGuardar) { luz = UnicaLuz.Mal; if (txt.IndexOf(RocolaOsDatosLlena.Aviso, StringComparison.Ordinal) < 0) txt = txt + " " + RocolaOsDatosLlena.Aviso; }   // (el de verdad ya viene en UnicaEstadoAprendido)
                 if (luz == UnicaLuz.Aviso || luz == UnicaLuz.Mal)
                     r.Add(new[] { "espacio", sinGuardar ? "La rocola no puede guardar nada" : luz == UnicaLuz.Mal ? "El espacio de la rocola casi se acaba" : "El espacio de la rocola se está llenando", txt,
                         sinGuardar ? "Qué hacer: vacía la papelera en la rocola (Ctrl+F3 → Archivos) o avisa a quien la cuida; después «Reabrir la rocola»." : "Qué hacer: vacía la papelera en la rocola (Ctrl+F3 → Archivos) o avisa a quien la cuida." });
