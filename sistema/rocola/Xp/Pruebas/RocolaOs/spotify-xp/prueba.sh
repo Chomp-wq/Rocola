@@ -852,7 +852,8 @@ if [[ " $partes " == *" vacia "* ]]; then
   t440=$(oye "$f" 440); t550=$(oye "$f" 550)
   si "vacia: la primera suena entera (20 s: $t440 s)" entre "$t440" 19.4 20.6
   si "vacia: la segunda suena entera (20 s: $t550 s)" entre "$t550" 19.4 20.6
-  si "vacia: la vacia no fue «otra cancion» ni NO PEDIDO (solo el autoplay del final de cada una), ni DEVUELTA" bash -c "! grep -qE 'paso a «»|DEVUELTA' '$b' && [ \$(grep -c 'NO PEDIDO' '$b') = 2 ] && [ \$(grep -c 'NO PEDIDO.*autoplay' '$b') = 2 ]"
+  # (la 59, punto 9: el autoplay del final de cada una ya no es un «NO PEDIDO»: se pausa sin contarlo; antes salian 2)
+  si "vacia: la vacia no fue «otra cancion» ni NO PEDIDO (tampoco el autoplay del final de cada una), ni DEVUELTA" bash -c "! grep -qE 'paso a «»|DEVUELTA' '$b' && [ \$(grep -c 'NO PEDIDO' '$b') = 0 ] && [ '$(estado $o no_pedidas)' = 0 ]"
   si "vacia: un solo play adelantado (sin bucle)" bash -c "[ \$(grep -c 'play adelantado spotify' '$b') -le 1 ]"
   si "vacia: las dos acaban al terminar" bash -c "grep -q 'acabo spotify:track:f440d020va (Prueba): termino' '$b' && grep -q 'acabo spotify:track:f550d020vb (Prueba): termino' '$b'"
   si "vacia: la cola de Spotify: solo el aviso, una vez por cambio" bash -c "[ \$(grep -c 'la cola de Spotify trae' '$b') -le 2 ]"
@@ -873,7 +874,8 @@ if [[ " $partes " == *" finvaciado "* ]]; then
     o="$W/finvaciado-$v"; f="$o/frec.txt"; b="$d/rocola_spotify.txt"
     grep -E 'play|suena|acaba|acabo|fin por duracion|vaciado|DEVUELTA|NO PEDIDO' "$b" | sed 's/^/   /'
     si "finvaciado-$v: sale con 0" test "$(cat $o/salio)" = 0
-    si "finvaciado-$v: Soloist siguio solo (autoplay) y su pausa vacio el flujo" bash -c "grep -q 'pasa sola a' '$o/falso.txt' && grep -q 'NO PEDIDO' '$b'"
+    # (la 59, punto 9) lo de Soloist al acabar sola se pausa igual, pero ya no es un «NO PEDIDO» (ni se cuenta en no_pedidas)
+    si "finvaciado-$v: Soloist siguio solo (autoplay), se pauso y no se apunto ni se conto como NO PEDIDO" bash -c "grep -q 'pasa sola a' '$o/falso.txt' && grep -qE 'pause' '$o/falso.txt' && ! grep -q 'NO PEDIDO' '$b' && [ '$(estado $o no_pedidas)' = 0 ]"
     t440=$(oye "$f" 440)
     si "finvaciado-$v: la cancion suena entera (12 s: $t440 s, al menos 11,95)" entre "$t440" 11.95 12.3
     si "finvaciado-$v: no sale «vaciado a media cancion» y acaba por su final, sin devolver" bash -c "! grep -q 'vaciado a media cancion' '$b' && ! grep -q DEVUELTA '$b' && grep -q 'acabo spotify:track:f440d012fa (Prueba): termino' '$b'"

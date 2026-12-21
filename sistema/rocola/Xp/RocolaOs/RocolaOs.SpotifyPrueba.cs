@@ -142,7 +142,7 @@ namespace Rocola
             return mal == 0 ? 0 : 1;
         }
 
-        // (la 59, ERRORES-59: puntos 11 y 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
+        // (la 59, ERRORES-59: puntos 9, 11 y 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
         private static int PruebaLa59(Action<bool, string> ok)
         {
             string dir = Path.Combine(Path.GetTempPath(), "rocola-prueba-nucleo-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
@@ -189,6 +189,15 @@ namespace Rocola
                     ok(DateTime.Now.Year < 2026 || ReiniciosDeHoy() == SordoPorDia, "11: reabierta la rocola, los " + SordoPorDia + " de hoy siguen contando (" + ReiniciosDeHoy() + "): el tope se respeta");
                 }
                 finally { RocolaOsSpotifyDiario.Reinicia(); RocolaOsSpotifyDiario.RutaPrueba = rutaDiario; reiniciosHoy = 0; reiniciosDia = null; }
+
+                // PUNTO 9: una pedida en sus ultimos 5 s acabo sola (lo que Soloist ponga es su autoplay); a media cancion, no
+                RocolaOsSpotifyPeticion f = new RocolaOsSpotifyPeticion("spotify:track:f440d030ff", "Prueba", 200000);
+                Volatile.Write(ref f.PosicionMs, 197500);
+                ok(AcaboSola(f), "9: a 2,5 s del final, acabo sola (no es un NO PEDIDO)");
+                Volatile.Write(ref f.PosicionMs, 120000);
+                ok(!AcaboSola(f), "9: a media cancion, lo que entre si es un NO PEDIDO");
+                Volatile.Write(ref f.PosicionMs, 0);
+                ok(!AcaboSola(new RocolaOsSpotifyPeticion("spotify:track:f440d030fe", "Prueba", 0)), "9: sin duracion, no se supone nada");
             }
             finally
             {
