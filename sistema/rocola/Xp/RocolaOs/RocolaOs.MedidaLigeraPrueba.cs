@@ -308,7 +308,28 @@ namespace Rocola
                     long med = Pedidos() - m0; double medMs = Cpu() - c0;
                     Console.WriteLine("MEMORIA " + n + " cuadros=" + cuadros + " abre_bytes=" + abre + " lee_bytes=" + lee + " lee_ms=" + N(leeMs, "0") + " medida_bytes=" + med + " medida_ms=" + N(medMs, "0") + (m == null ? " (sin medida)" : ""));
                 }
+                if (!Marcos(a[1])) mal++;
                 return mal > 0 ? 1 : 0;
+            }
+            // los marcos del espectro: fuera de .NET y soltados (medida entera, cancelada 50 veces y analisis solo)
+            private static bool Marcos(string mp3)
+            {
+                float[] x = new float[8192]; Random az = new Random(3); for (int i = 0; i < x.Length; i++) x[i] = (float)(az.NextDouble() - 0.5);
+                RocolaOsAnalisisMp3 an = new RocolaOsAnalisisMp3(44100, 2);
+                long m0 = Pedidos();
+                for (int i = 0; i < 44100 * 2 * 60 / x.Length; i++) an.Procesa(x, 0, x.Length);
+                long pedido = Pedidos() - m0;
+                int vivos = RocolaOsMarcos.Vivos; an.Excluye(new List<long> { 1000, 90000 });
+                bool bien = pedido < 800_000 && vivos > 0 && RocolaOsMarcos.Vivos == 0;
+                for (int i = 0; i < 50; i++)
+                {
+                    int vueltas = 0; RocolaOsFicha f;
+                    RocolaOsMideCancion(mp3, 'A', 0, null, delegate { return ++vueltas > 2; }, out f);
+                }
+                RocolaOsFicha g; RocolaOsMideCancion(mp3, 'A', 0, null, null, out g);
+                bien &= RocolaOsMarcos.Vivos == 0;
+                Console.WriteLine((bien ? "BIEN " : "MAL ") + "MARCOS 60 s de analisis piden " + pedido + " bytes de .NET; bloques nativos antes de soltar " + vivos + ", sin soltar despues (y tras 50 medidas canceladas) " + RocolaOsMarcos.Vivos);
+                return bien;
             }
 
             // cada cuadro que da el lector contra uno recien hecho por NAudio con sus mismos bytes, y los 3 anteriores sin tocar (null = bien)
