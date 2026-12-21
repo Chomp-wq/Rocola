@@ -1728,8 +1728,8 @@ namespace Rocola
                     g.Clear(Color.Transparent.Sk());   // EN LINUX: g.Clear(Color.Transparent)
                     using (SKPath gp = ContornoRedondo(new Rectangle(0, 0, w - 1, h - 1), h / 2))   // EN LINUX: GraphicsPath y RoundedPath (Form1.Fondo.cs) -> el SKPath de ContornoRedondo (Form1.Fondo.cs, ya traducida: el mismo trazo, par-impar y cerrado), directo, y se suelta como en XP
                     {
-                        using (SKPaint sb = new SKPaint { Color = Color.FromArgb(52, c).Sk() }) Pixel.Rellena(g, gp, sb, suave);   // EN LINUX: SolidBrush y g.FillPath
-                        using (SKPaint p = new SKPaint { Color = Color.FromArgb(110, c).Sk(), StrokeWidth = 1f }) Pixel.Traza(g, gp, p, suave);   // EN LINUX: Pen(color, 1) y g.DrawPath
+                        using (SKPaint sb = new SKPaint { Color = (RocolaOsVista59.Disco ? Color.FromArgb(175, 8, 12, 24) : Color.FromArgb(52, c)).Sk() }) Pixel.Rellena(g, gp, sb, suave);   // EN LINUX: SolidBrush y g.FillPath   // ROCOLA OS g1937: (XP) using (SKPaint sb = new SKPaint { Color = Color.FromArgb(52, c).Sk() }) Pixel.Rellena(g, gp, sb, suave);   // EN LINUX: SolidBrush y g.FillPath — (la 59, disco_59) las marcas sobre fondo oscuro: se leen sobre cualquier color
+                        using (SKPaint p = new SKPaint { Color = Color.FromArgb(RocolaOsVista59.Disco ? 170 : 110, c).Sk(), StrokeWidth = 1f }) Pixel.Traza(g, gp, p, suave);   // EN LINUX: Pen(color, 1) y g.DrawPath   // ROCOLA OS g1938: (XP) using (SKPaint p = new SKPaint { Color = Color.FromArgb(110, c).Sk(), StrokeWidth = 1f }) Pixel.Traza(g, gp, p, suave);   // EN LINUX: Pen(color, 1) y g.DrawPath — (la 59, disco_59) con el borde un poco mas fuerte
                     }
                 }
                 return b;
@@ -2127,7 +2127,7 @@ namespace Rocola
                     int marca = suena ? 2 : (enCola ? 1 : 0);   // el circulito manda lo mas urgente: que SUENA
                     float cy = r.Y + RowH * 0.5f;
                     { SKBitmap im = (marca == 2) ? bmpCircSon : (marca == 1) ? bmpCircCola : RocolaOsDoradoCirculo(bmpCirc); if (im != null) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect(16, (int)(cy - rad), 16 + im.Width, (int)(cy - rad) + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+   // ROCOLA OS g679: (XP) { SKBitmap im = (marca == 2) ? bmpCircSon : (marca == 1) ? bmpCircCola : bmpCirc; if (im != null) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect(16, (int)(cy - rad), 16 + im.Width, (int)(cy - rad) + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+ — el circulo del numero de cada fila del disco dorado, de oro (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas discos, el de XP)
-                    PintaNumero(g, copia, filtro, medio, idx + 1, 16 + rad, cy, marca);   // EN LINUX: el lienzo y su estado
+                    if (!(suena && RocolaOsD59Barras(g, idx, rad, cy, (Vivo & VivoEq) == 0))) PintaNumero(g, copia, filtro, medio, idx + 1, 16 + rad, cy, marca);   // EN LINUX: el lienzo y su estado   // ROCOLA OS g1934: (XP) PintaNumero(g, copia, filtro, medio, idx + 1, 16 + rad, cy, marca);   // EN LINUX: el lienzo y su estado — (la 59, disco_59) la que suena lleva las barritas en su circulo
                     // DURACION a la derecha (m:ss). Se dibuja primero para saber cuanto ancho quitarle al
                     // titulo: asi un nombre largo se corta con "..." ANTES de encimarse con la duracion.
                     string dur = (GetRight != null) ? GetRight(idx) : "";
@@ -2147,12 +2147,12 @@ namespace Rocola
                         if ((Vivo & VivoGrande) != 0) durW = AnchoDuracion(g, ajuste);   // con la letra grande no caben 58 px   // EN LINUX: AnchoDuracion (DiscoVivoGpu.cs, ya traducido): directo, con el lienzo y su modo de letra
 #endif
                         durB.Color = ((idx == Sel) ? Color.FromArgb(235, 245, 255) : Color.FromArgb(175, 190, 215)).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia
-                        TextoGdiPlus.Escribe(g, dur, Font, ajuste, durB, new Rectangle(r.Right - durW - 14, r.Y, durW, r.Height), durFmt, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) con el modo de letra, la copia y el medio pixel del lienzo; la letra es la de la vista: su Letra, directo
+                        TextoGdiPlus.Escribe(g, dur, RocolaOsD59LetraDur(), ajuste, durB, new Rectangle(r.Right - durW - 14, r.Y, durW, r.Height), durFmt, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) con el modo de letra, la copia y el medio pixel del lienzo; la letra es la de la vista: su Letra, directo   // ROCOLA OS g1932: (XP) TextoGdiPlus.Escribe(g, dur, Font, ajuste, durB, new Rectangle(r.Right - durW - 14, r.Y, durW, r.Height), durFmt, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) con el modo de letra, la copia y el medio pixel del lienzo; la letra es la de la vista: su Letra, directo — (la 59, disco_59) la duracion mas chica
                     }
                     // EL GENERO, en una pastillita, justo al lado de la duracion. Es el mismo genero y el
                     // mismo color que ya salen en los resultados del buscador: la rocola habla siempre igual.
                     int quitaGen = 0;
-                    string gen = (GetGenero != null) ? GetGenero(idx) : null;
+                    string gen = (GetGenero != null && !RocolaOsVista59.Disco) ? GetGenero(idx) : null;   // ROCOLA OS g1936: (XP) string gen = (GetGenero != null) ? GetGenero(idx) : null; — (la 59, disco_59) el genero va en el titulo del disco, no en cada renglon
 #if ROCOLA_GPU
                     // Con la tarjeta grafica (DiscoVivoGpu.cs) manda el titulo: una pedida dice sus minutos si caben, y
                     // con la lista grande el genero sale solo si el titulo cabe entero a su lado.
@@ -2195,7 +2195,7 @@ namespace Rocola
 #if ROCOLA_GPU
                     // Con el ecualizador (DiscoVivoGpu.cs) la pastilla de SONANDO lleva el hueco de las barritas en vez
                     // del triangulito, y ya no hace falta la de siempre.
-                    if (suena && (Vivo & VivoEq) != 0) { quitaCola += PastillaSonandoEq(g, ajuste, filtro, copia, medio, idx, ref xMarca, cy, hCola); suena = false; }   // EN LINUX: PastillaSonandoEq (DiscoVivoGpu.cs, ya traducido): directo, con el lienzo y su estado
+                    if (suena && RocolaOsVista59.Disco) suena = false; if (suena && (Vivo & VivoEq) != 0) { quitaCola += PastillaSonandoEq(g, ajuste, filtro, copia, medio, idx, ref xMarca, cy, hCola); suena = false; }   // EN LINUX: PastillaSonandoEq (DiscoVivoGpu.cs, ya traducido): directo, con el lienzo y su estado   // ROCOLA OS g1935: (XP) if (suena && (Vivo & VivoEq) != 0) { quitaCola += PastillaSonandoEq(g, ajuste, filtro, copia, medio, idx, ref xMarca, cy, hCola); suena = false; }   // EN LINUX: PastillaSonandoEq (DiscoVivoGpu.cs, ya traducido): directo, con el lienzo y su estado — (la 59, disco_59) sin la pastilla SONANDO: ya estan en el circulo
 #endif
                     if (suena)
                     {
@@ -2218,7 +2218,7 @@ namespace Rocola
                     Rectangle tr = new Rectangle(r.X + (int)xTexto, r.Y, Math.Max(10, derContenido - 6 - r.X - (int)xTexto), r.Height);
                     string text = (GetText != null) ? GetText(idx) : "";
 #if ROCOLA_GPU
-                    PintaTextoMovil(g, ajuste, copia, medio, text, Font, txtB, tr, txtFmt);   // EN LINUX: PintaTextoMovil (TextoMovilGpu.cs, ya traducido): directo, con el lienzo y su estado; la letra es la de la vista: su Letra, directo
+                    PintaTextoMovil(g, ajuste, copia, medio, text, RocolaOsD59Letra(ajuste, text, tr.Width), txtB, tr, txtFmt);   // EN LINUX: PintaTextoMovil (TextoMovilGpu.cs, ya traducido): directo, con el lienzo y su estado; la letra es la de la vista: su Letra, directo   // ROCOLA OS g1931: (XP) PintaTextoMovil(g, ajuste, copia, medio, text, Font, txtB, tr, txtFmt);   // EN LINUX: PintaTextoMovil (TextoMovilGpu.cs, ya traducido): directo, con el lienzo y su estado; la letra es la de la vista: su Letra, directo — (la 59, disco_59) el nombre entero: letra mas chica antes de deslizarse
 #else
                     TextoGdiPlus.Escribe(g, text, Font, ajuste, txtB, tr, txtFmt, copia, medio);   // EN LINUX: g.DrawString; la Letra de la vista, directo
 #endif   // GDI+: respeta la traslacion del Graphics (en el control es identidad; en la textura de UI lleva la lista a su sitio)

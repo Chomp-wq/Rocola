@@ -52,6 +52,7 @@ namespace Rocola
         // el latido (1 s): si se toco un interruptor, la pantalla se vuelve a armar con lo nuevo
         internal void RocolaOsV59Latido()
         {
+            if (helpBar != null && helpBar.EnDisco == null) helpBar.EnDisco = () => panelSongs != null && panelSongs.Visible;
             int ahora = RocolaOsVista59.Cuales;
             if (ahora == rocolaOsV59Antes) return;
             bool primera = rocolaOsV59Antes < 0;
@@ -59,7 +60,8 @@ namespace Rocola
             if (primera && ahora == 0) return;
             UpdateCredits(); UpdateNowPlayingUI(); LayoutControls();
             RocolaOsT59Estado();
-            if (songList != null) songList.Invalidate();
+            if (songList != null) { songList.RocolaOsD59Olvida(); songList.Invalidate(); }
+            if (helpBar != null) helpBar.EnDisco = () => panelSongs != null && panelSongs.Visible;
 #if ROCOLA_GPU
             uiOverlaySig = SigNada; uiBotLastSig = SigNada;
 #endif

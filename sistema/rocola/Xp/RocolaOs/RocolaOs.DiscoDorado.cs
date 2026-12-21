@@ -87,13 +87,14 @@ namespace Rocola
         {
             string n = RocolaOsDoradoNombre(a);
             RocolaOsDoradoAbierto = n != null;
-            if (lblAlbum != null) lblAlbum.ForeColor = n != null ? RocolaOsDoradoClaro : Color.White;
+            if (lblAlbum != null) lblAlbum.ForeColor = n != null ? RocolaOsDoradoClaro : RocolaOsD59Va(a) ? Color.Transparent : Color.White;   // (la 59, disco_59: su titulo lo pinta RocolaOs.Disco59.cs)
             return n == null ? deXp : "★ Lo mejor de " + n;
         }
         // g678 (Form1.Video.cs, al lado de la etiqueta del disco): el renglon de debajo del titulo del disco dorado
         private RotuloVista rocolaOsDoradoSub;
         private void RocolaOsDoradoSubtitulo(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio)
         {
+            RocolaOsD59PintaTitulo(g);   // (la 59, disco_59: el titulo con sus datos)
             if (!RocolaOsDoradoEs(currentAlbum) || lblAlbum == null) return;
             if (rocolaOsDoradoSub == null)
             {

@@ -1183,7 +1183,7 @@ namespace Rocola
             {
                 string title = (i >= 0 && i < songItems.Count) ? songItems[i].ToString() : "";
 #if ROCOLA_GPU
-                if (gpuEnabled) title = TituloSinPista(title);
+                if (gpuEnabled) title = RocolaOsD59Nombre(i, TituloSinPista(title));   // ROCOLA OS g1930: (XP) if (gpuEnabled) title = TituloSinPista(title); — (la 59, disco_59) sin el numero de pista repetido (RocolaOs/RocolaOs.Disco59.cs)
 #endif
                 return title;
             };
@@ -2610,7 +2610,7 @@ namespace Rocola
         }
 
         // Barra de ayuda: instrucciones con FORMAS y COLORES de los botones fisicos. Sin nombres de teclas.
-        private class HelpBar : IVista, IDisposable   // EN LINUX: : Control -> sin herencia (port nativo, armado-vistas: W3e): una vista de la pantalla nativa (Nativo/IVista.cs) con su CajaVista; la pantalla la tiene en la lista de su ventana (Nativo/PantallaRocola.Vistas.cs), la pinta con Pinta y le da el raton como WinForms al control
+        private partial class HelpBar : IVista, IDisposable   // EN LINUX: : Control -> sin herencia (port nativo, armado-vistas: W3e): una vista de la pantalla nativa (Nativo/IVista.cs) con su CajaVista; la pantalla la tiene en la lista de su ventana (Nativo/PantallaRocola.Vistas.cs), la pinta con Pinta y le da el raton como WinForms al control   // ROCOLA OS g1939: (XP) private class HelpBar : IVista, IDisposable   // EN LINUX: : Control -> sin herencia (port nativo, armado-vistas: W3e): una vista de la pantalla nativa (Nativo/IVista.cs) con su CajaVista; la pantalla la tiene en la lista de su ventana (Nativo/PantallaRocola.Vistas.cs), la pinta con Pinta y le da el raton como WinForms al control — (la 59, disco_59) partial: los botones grandes van en RocolaOs/RocolaOs.Botones59.cs
         {
             // BUSCAR ya no esta aqui: tiene su propia casilla grande y parpadeante en medio de la fila, con
             // los dos botones dibujados. Aqui se quedan los tres que se usan a cada rato.
@@ -2663,8 +2663,8 @@ namespace Rocola
             public bool Justa { get; set; }
             private static float Hueco(bool justa) { return justa ? 5f : 7f; }
             private static float Grupo(bool justa) { return justa ? 12f : 20f; }
-            public static int Ancho(int alto) { return Medida(alto, false); }
-            public static int AnchoJusta(int alto) { return Medida(alto, true); }
+            public static int Ancho(int alto) { int w = RocolaOsB59Ancho(alto, false); return w > 0 ? w : Medida(alto, false); }   // ROCOLA OS g1940: (XP) public static int Ancho(int alto) { return Medida(alto, false); } — (la 59, disco_59) lo que miden los botones grandes
+            public static int AnchoJusta(int alto) { int w = RocolaOsB59Ancho(alto, true); return w > 0 ? w : Medida(alto, true); }   // ROCOLA OS g1941: (XP) public static int AnchoJusta(int alto) { return Medida(alto, true); } — (la 59, disco_59) lo mismo en la pantalla angosta
             private static int Medida(int alto, bool justa)
             {
                 if (!justa && anchoAlto == alto) return anchoCache;
@@ -2691,7 +2691,7 @@ namespace Rocola
             // forGpu=true: NO hornea el halo del boton pulsado (lo pone la GPU via GetFlashGlow); solo guarda posiciones.
             public void RenderContent(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, bool forGpu)   // EN LINUX: el lienzo de Skia y el estado del que llama que pesa aqui (modo de letra, copia y medio pixel); el suavizado lo pone ella; la llaman directo DrawCtrlOverlay (Form1.Video.cs) y su Pinta (lo que era su OnPaint)
             {
-                bool suave = true;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable
+                if (RocolaOsB59Dibuja(g, ajuste, copia, medio, forGpu)) return; bool suave = true;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable   // ROCOLA OS g1942: (XP) bool suave = true;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable — (la 59, disco_59) las instrucciones grandes (pared y disco)
                 int cy = Height / 2;
                 Color txt = Color.FromArgb(228, 234, 250);
                 int d = Math.Min(20, Height - 8); if (d < 12) d = 12;
