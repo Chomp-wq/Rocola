@@ -193,6 +193,7 @@ namespace Rocola
                 {
                     bool on = q.TryGetValue("on", out v) && v == "1";
                     SalidaNueva.UnicaPon(SalidaNueva.VolumenDb, on);
+                    if (on) C59CausaSilencio("Se puso desde el teléfono «" + nombre + "»");
                     RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "»: silencio " + (on ? "puesto" : "quitado"));
                     break;
                 }

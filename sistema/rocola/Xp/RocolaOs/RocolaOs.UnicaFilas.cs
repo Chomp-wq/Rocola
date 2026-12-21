@@ -62,7 +62,12 @@ namespace Rocola
             internal Func<int> LeeFn;
             internal int Valor() { return LeeFn(); }
             // lo mismo que hace el mando al tocarlo: su PON y apuntar que cambio
-            internal void Establece(int v) { PonFn(v); if (U != null) { U.Cambio(); U.Tocado(Nombre, v); } }
+            internal void Establece(int v)
+            {
+                int antes, preguntas; bool apunta = C59Antes(this, out antes, out preguntas);   // (la 59) «Lo que moviste» del celular nuevo
+                PonFn(v); if (U != null) { U.Cambio(); U.Tocado(Nombre, v); }
+                if (apunta) C59Apunta(this, antes, preguntas);
+            }
             internal abstract int[] ValoresDePrueba();
             internal override string Describe()
             {
