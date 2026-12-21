@@ -303,8 +303,23 @@ namespace Rocola
             int c = CiudadElegida;
             if (c > 0) { lat = RocolaOsCiudades.Lat[c]; lon = RocolaOsCiudades.Lon[c]; nombre = RocolaOsCiudades.Nombres[c]; return; }
             RocolaOsLugar g = Lugar;
-            if (g != null) { lat = g.Lat; lon = g.Lon; nombre = (g.Ciudad.Length > 0 ? g.Ciudad : "?") + " (por internet)"; return; }
+            if (g != null) { lat = g.Lat; lon = g.Lon; nombre = NombrePorInternet(g); return; }
             lat = RocolaOsCiudades.Lat[0]; lon = RocolaOsCiudades.Lon[0]; nombre = "Ciudad de México (aún no se sabe el lugar)";
+        }
+
+        // el nombre del lugar de internet: «Ciudad (por internet)», o con el lugar generico de Mexico «Ciudad (por internet, aproximado)» (la 59, ERRORES-59 punto 31: asi lo dicen
+        // la bitacora -«el lugar del bar: ...» y el renglon del arranque-, rocola-vivo.txt y Ctrl+F3 -> Cielo -«Ahora: ...»-; el sol y el clima no cambian)
+        internal static string NombrePorInternet(RocolaOsLugar g) { return (g.Ciudad.Length > 0 ? g.Ciudad : "?") + (g.Aproximado ? " (por internet, aproximado)" : " (por internet)"); }
+        // (la 59, punto 31) el lugar que vale ahora es el de internet y es el generico de Mexico (el mismo orden que LugarDelBar: lo forzado, las coordenadas y la ciudad elegida mandan)
+        internal static bool LugarAproximado
+        {
+            get
+            {
+                double a, o;
+                if (CiudadForzada != null || CoordenadasDelBar(out a, out o) || CiudadElegida > 0) return false;
+                RocolaOsLugar g = Lugar;
+                return g != null && g.Aproximado;
+            }
         }
 
         // SI SE SABE DONDE ESTA EL BAR (forzado, ciudad elegida o la de internet); si no, el sol y la luna usan la Ciudad de Mexico pero NO hay clima

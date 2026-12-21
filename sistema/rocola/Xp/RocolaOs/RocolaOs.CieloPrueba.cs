@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 
 namespace Rocola
 {
@@ -212,6 +213,40 @@ namespace Rocola
             using (JsonDocument d = JsonDocument.Parse("{\"city\":\"Puebla\",\"latitude\":\"19.04\",\"longitude\":\"-98.20\"}"))
             { RocolaOsLugar g = RocolaOsLugar.DeJson(d.RootElement, ahora); Si("el lugar de get.geojs.io (numeros en texto)", g != null && g.Ciudad == "Puebla" && Math.Abs(g.Lat - 19.04) < 1e-6); }
             using (JsonDocument d = JsonDocument.Parse("{\"success\":false}")) Si("una respuesta sin lugar no vale", RocolaOsLugar.DeJson(d.RootElement, ahora) == null);
+            // (la 59, ERRORES-59 punto 31) el lugar generico de Mexico (el centro de la Ciudad de Mexico, el que dan muchos servicios para cualquier conexion del pais): «aproximado»
+            // en el nombre (la bitacora, rocola-vivo.txt y Ctrl+F3 -> Cielo) y en la bitacora del lugar; la ciudad y las coordenadas NO cambian
+            {
+                string[] genericos = { "{\"city\":\"Mexico City\",\"latitude\":19.4285,\"longitude\":-99.1277}", "{\"city\":\"Mexico City\",\"latitude\":19.4326077,\"longitude\":-99.133208}",
+                    "{\"city\":\"Mexico City\",\"latitude\":\"19.4300\",\"longitude\":\"-99.1300\"}" };
+                string[] deVerdad = { "{\"city\":\"Guadalajara\",\"latitude\":20.6597,\"longitude\":-103.3496}", "{\"city\":\"Tonala\",\"latitude\":20.6240,\"longitude\":-103.2346}",
+                    "{\"city\":\"Coyoacan\",\"latitude\":19.3467,\"longitude\":-99.1617}", "{\"city\":\"Puebla\",\"latitude\":19.04,\"longitude\":-98.20}" };
+                bool gen = true, ver = true; string mal = "";
+                foreach (string j in genericos) using (JsonDocument d = JsonDocument.Parse(j))
+                {
+                    RocolaOsLugar g = RocolaOsLugar.DeJson(d.RootElement, ahora);
+                    if (g == null || !g.Aproximado || NombrePorInternet(g) != "Mexico City (por internet, aproximado)" || Describe(g).IndexOf("lugar aproximado", StringComparison.Ordinal) < 0
+                        || Math.Abs(g.Lat - 19.43) > 0.01 || RocolaOsLugar.DeTexto(g.Texto()) == null || !RocolaOsLugar.DeTexto(g.Texto()).Aproximado) { gen = false; mal += " " + j; }
+                }
+                foreach (string j in deVerdad) using (JsonDocument d = JsonDocument.Parse(j))
+                {
+                    RocolaOsLugar g = RocolaOsLugar.DeJson(d.RootElement, ahora);
+                    if (g == null || g.Aproximado || NombrePorInternet(g).IndexOf("aproximado", StringComparison.Ordinal) >= 0 || Describe(g).IndexOf("aproximado", StringComparison.Ordinal) >= 0) { ver = false; mal += " " + j; }
+                }
+                Si("el lugar generico de Mexico que da internet (19.43, -99.13) sale «aproximado» en el nombre y en la bitacora, y no cambia de coordenadas" + (gen ? "" : ":" + mal), gen);
+                Si("un lugar de verdad (Guadalajara, Tonala, Coyoacan, Puebla) no sale aproximado" + (ver ? "" : ":" + mal), ver);
+                // con el lugar de internet puesto de verdad: LugarDelBar lo nombra «aproximado» y LugarAproximado (lo que mira Ctrl+F3 -> Cielo) lo dice; con una ciudad forzada
+                // (ROCOLA_CIUDAD), las coordenadas del bar o una ciudad elegida, manda esa y no se avisa
+                RocolaOsLugar antes = Lugar;
+                using (JsonDocument d = JsonDocument.Parse(genericos[0])) Volatile.Write(ref lugar, RocolaOsLugar.DeJson(d.RootElement, ahora));
+                double la0, lo0; string n0; LugarDelBar(out la0, out lo0, out n0);
+                double xa, xo; bool manda = CiudadForzada == null && !CoordenadasDelBar(out xa, out xo) && CiudadElegida == 0;
+                Si("con el lugar generico de internet puesto: " + n0 + " (" + la0.ToString("0.00", ci) + ", " + lo0.ToString("0.00", ci) + "), aproximado = " + LugarAproximado
+                    + (manda ? "" : " (manda otra ciudad: no se avisa)"), manda ? n0 == "Mexico City (por internet, aproximado)" && LugarAproximado && Math.Abs(la0 - 19.4285) < 1e-6 : !LugarAproximado);
+                using (JsonDocument d = JsonDocument.Parse(deVerdad[1])) Volatile.Write(ref lugar, RocolaOsLugar.DeJson(d.RootElement, ahora));
+                LugarDelBar(out la0, out lo0, out n0);
+                Si("y con el de Tonala: " + n0 + ", sin aviso", !LugarAproximado && (!manda || n0 == "Tonala (por internet)"));
+                Volatile.Write(ref lugar, antes);
+            }
             // ---- la calma (regla 5): a 60 cuadros por segundo, baja a 0,35 en 0,4 s y vuelve a 1 en 3 s, sin saltos ----
             {
                 double paso = 1; float c = 1, antes = 1, mx = 0; int n = 0;

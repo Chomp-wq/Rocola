@@ -75,6 +75,9 @@ namespace Rocola
                 // ---- 1b) «La biblioteca» (S2): lo que dice, el renglon y el boton que solo salen si otro nivel emparejaria, y que el boton pone nivel_lufs
                 Biblioteca(v, f, secs, arbol, cfg, antes, todos);
 
+                // ---- 1c) (la 59, ERRORES-59 punto 31) Cielo > Dia y noche con el lugar generico de Mexico: sale el aviso «Lugar aproximado» y la pagina sigue cabiendo
+                CieloAproximado(v, secs, arbol, cfg);
+
                 // ---- 2) PONER y LEER, mando por mando
                 int probados = 0;
                 foreach (Form1.UnicaMando m in todos)
@@ -152,6 +155,29 @@ namespace Rocola
             StringBuilder sb = new StringBuilder();
             foreach (Form1.UnicaTarjeta t in v.Tarjetas) foreach (Form1.UnicaFila fila in t.Filas) if (fila != null && !fila.OcultaVista) sb.Append(fila.Describe()).Append('\n');
             return sb.ToString();
+        }
+        // (la 59, ERRORES-59 punto 31) con el lugar de internet en el centro de la Ciudad de Mexico (el que dan muchos servicios para cualquier conexion del pais) la
+        // tarjeta «DÓNDE ESTÁ EL BAR» dice «Lugar aproximado» en ambar; con un lugar de verdad (Tonala) no sale ni ocupa sitio. La ciudad no cambia (ciudad_bar sigue en 0)
+        private static void CieloAproximado(Form1.UnicaVentana v, Form1.UnicaSeccion[] secs, StringBuilder arbol, string cfg)
+        {
+            int ci = Array.FindIndex(secs, s => s.Id == "cielo");
+            if (ci < 0 || secs[ci].Falta) { Si("la seccion Cielo esta para probar el aviso del lugar aproximado", false); return; }
+            DateTime ahora = DateTime.UtcNow;
+            RocolaOsLugar antes = RocolaOsCielo.CambiaLugarParaPrueba(new RocolaOsLugar(19.4285, -99.1277, "Mexico City", ahora));
+            try
+            {
+                string ciudad0 = RocolaOs.Ajuste("ciudad_bar");
+                v.VaASeccion(ci); v.VaAPestana(0);
+                // (los mandos ya se probaron en el recorrido: aqui van a listas aparte)
+                Pagina(v, "Cielo > Día y noche con el lugar aproximado de internet", arbol, cfg, new Dictionary<Form1.UnicaMando, int>(), new List<Form1.UnicaMando>());
+                string tx = TextosDeLaPagina(v);
+                Si("Cielo: con el lugar generico de Mexico (19.43, -99.13) sale el aviso «Lugar aproximado» en ambar", tx.Contains("texto «Lugar aproximado:") && tx.Contains("(con luz)"));
+                Si("Cielo: y la ciudad no se cambia sola (ciudad_bar sigue en «" + (ciudad0 ?? "") + "»)", RocolaOs.Ajuste("ciudad_bar") == ciudad0 && RocolaOsCielo.CiudadElegida == 0);
+                RocolaOsCielo.CambiaLugarParaPrueba(new RocolaOsLugar(20.6240, -103.2346, "Tonala", ahora));
+                v.Latido(true);
+                Si("Cielo: con un lugar de verdad (Tonala) no sale el aviso", !TextosDeLaPagina(v).Contains("Lugar aproximado"));
+            }
+            finally { RocolaOsCielo.CambiaLugarParaPrueba(antes); v.Latido(true); }
         }
         private static void Biblioteca(Form1.UnicaVentana v, Form1 f, Form1.UnicaSeccion[] secs, StringBuilder arbol, string cfg, Dictionary<Form1.UnicaMando, int> antes, List<Form1.UnicaMando> todos)
         {
