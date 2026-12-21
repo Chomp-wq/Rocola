@@ -36,6 +36,8 @@ namespace Rocola
                 Latido = f => f.RocolaOsLatidoSpotifyPrueba(),
             });
         }
+        // (la 59, punto 10) para --prueba-spotify-nucleo: la cuenta de lo que dura una de Spotify (la fuente es privada de Form1)
+        internal static double RocolaOsSpotifyDuraSegPrueba(int durMs, long silencioAntes, long recortados, int hz) { return RocolaOsFuenteSpotify.DuraSeg(durMs, silencioAntes, recortados, hz); }
         private void RocolaOsLatidoSpotifyPrueba()
         {
             string ruta = RocolaOsSpotify.RunSpotify("prueba-pide");
@@ -142,7 +144,7 @@ namespace Rocola
             return mal == 0 ? 0 : 1;
         }
 
-        // (la 59, ERRORES-59: puntos 9, 11 y 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
+        // (la 59, ERRORES-59: puntos 9, 10, 11 y 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
         private static int PruebaLa59(Action<bool, string> ok)
         {
             string dir = Path.Combine(Path.GetTempPath(), "rocola-prueba-nucleo-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
@@ -198,6 +200,12 @@ namespace Rocola
                 ok(!AcaboSola(f), "9: a media cancion, lo que entre si es un NO PEDIDO");
                 Volatile.Write(ref f.PosicionMs, 0);
                 ok(!AcaboSola(new RocolaOsSpotifyPeticion("spotify:track:f440d030fe", "Prueba", 0)), "9: sin duracion, no se supone nada");
+
+                // PUNTO 10: lo que dura para XP suma la espera y no resta los ceros del arranque recortados (el final llega ese rato despues)
+                double d1 = Form1.RocolaOsSpotifyDuraSegPrueba(200000, 22050, 52920, 44100);
+                ok(Math.Abs(d1 - 200.5) < 1e-6, "10: 200 s de cancion, 0,5 s de espera y 1,2 s recortados: dura 200,5 s (" + d1.ToString("0.000", CultureInfo.InvariantCulture) + "; antes 199,3)");
+                double d2 = Form1.RocolaOsSpotifyDuraSegPrueba(200000, 0, 0, 44100);
+                ok(Math.Abs(d2 - 200.0) < 1e-6, "10: sin espera ni recorte, la duracion tal cual");
             }
             finally
             {

@@ -115,8 +115,17 @@ namespace Rocola
                     RocolaOsSpotifyPeticion q = p;
                     int ms = q != null && Volatile.Read(ref q.DuracionMs) > 0 ? Volatile.Read(ref q.DuracionMs) : duracionCatalogoMs;
                     if (Interlocked.Read(ref cuadrosSonido) == 0 || ms <= 0) return TimeSpan.Zero;
-                    return TimeSpan.FromSeconds(ms / 1000.0 + (Interlocked.Read(ref silencioAntes) - Interlocked.Read(ref recortados)) / (double)hz);
+                    return TimeSpan.FromSeconds(DuraSeg(ms, Interlocked.Read(ref silencioAntes), Interlocked.Read(ref recortados), hz));
                 }
+            }
+            // (la 59, punto 10) LO QUE DURA PARA XP, en segundos: la duracion de la cancion mas el silencio que se entrego esperando a que sonara. Los ceros
+            // del arranque recortados YA NO SE RESTAN: desde la 51 (5-12-2026) el final por duracion llega ese rato mas tarde (Read: se le suman, hasta
+            // TopeSilencioMs), asi que al acabar se entrego la duracion entera mas la espera. Antes se restaban: la barra llegaba al final hasta 1,5 s
+            // antes y el telefono se perdia la ventana de «por acabar». Lo que pasara del tope (no pasa: el recorte se detiene ahi) si se resta, igual que en Read.
+            internal static double DuraSeg(int durMs, long silencioAntes, long recortados, int hz)
+            {
+                long tope = (long)hz * RocolaOsSpotifyArranque.TopeSilencioMs / 1000;
+                return durMs / 1000.0 + (silencioAntes - Math.Max(0L, recortados - tope)) / (double)Math.Max(1, hz);
             }
             // (22-11-2026) LA RETOMADA DE XP (volvio el aparato de sonido): sigue desde donde iba (play y seek de Soloist; RocolaOs.Spotify.cs) y,
             // como ya sono, su credito no se devuelve aunque falle. Antes no hacia nada: empezaba desde el principio como una peticion nueva y,
