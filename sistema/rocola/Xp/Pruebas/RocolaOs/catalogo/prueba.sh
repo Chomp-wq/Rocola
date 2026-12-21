@@ -37,6 +37,9 @@
 #   lenta (quien teclea despacio no pregunta por cada letra, C12), tardia, tardia2 y tardia3 (una respuesta tardia no pisa un atajo ni un buscador cerrado y vuelto a abrir, y al cerrar no sale lo que faltaba, C2 y C7),
 #   fallos2 (401, 503 y 429 CON EL MOTOR NUEVO), prohibido (un 403 fijo, C4), llaverechazada (el 400 de las llaves: sin casillas y caduca, C4), discolargo (un disco de 60 canciones sin su 2.a pagina, C6),
 #   portadacalla (una portada callada a medio cuerpo, C3) y paredrapida (la pared recorrida pide pocos discos, C1)
+# (la 59, ERRORES-59 punto 6) las escenas doradodiscos («Lo mejor de» un artista cuya busqueda solo trae canciones de otro: se completa desde sus discos y nunca dice
+#   «No hay canciones») y doradocinco (la busqueda da 5 con «total» 5: una sonda y su disco; como mucho 2 peticiones de mas por artista). PUERTO: el primero de los
+#   puertos de la API falsa (cada escena usa el siguiente); API y FALSO, mejor una carpeta propia si corren otras pruebas a la vez
 # I6 es el NUCLEO de verdad (grupo spotify-xp, juntado: RocolaOs/RocolaOs.SpotifyPide.cs): las pedidas se cuentan por sus lineas «COBRADA» en
 # su bitacora (rocola_spotify.txt) y por los «play» que le llegan al Soloist FALSO del nucleo (Pruebas/RocolaOs/spotify-xp/SoloistFalso, abierto
 # por su vigilante falso; NUNCA el Soloist de verdad). FALSO: la carpeta del Soloist falso compilado (se compila si falta, con el candado).
@@ -49,7 +52,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas spbreve sincanciones doradotarde doradosinbusca doradomemoria doradono doradofiltro}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas spbreve sincanciones doradotarde doradosinbusca doradomemoria doradono doradofiltro doradodiscos doradocinco}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -86,7 +89,7 @@ nocontiene() { ! grep -qF -- "$2" "$1" 2>/dev/null; }
 cuenta() { local n; n=$(grep -cE -- "$2" "$1" 2>/dev/null); echo "${n:-0}"; }
 
 # LA API FALSA: un puerto libre, su carpeta y su registro de peticiones
-P=$((20000 + $$ % 20000))
+P=${PUERTO:-$((20000 + $$ % 20000))}   # (la 59: PUERTO para no chocar con otras corridas a la vez; cada escena usa el siguiente)
 apifalsa() {   # NOMBRE [MISMO]: arranca una API falsa nueva (sin peticiones) para la escena; deja su registro en $W/NOMBRE/api/peticiones.txt
   local o="$W/$1/api"; mkdir -p "$o"; [ -n "${2:-}" ] || P=$((P + 1))   # (con MISMO, en el puerto de antes: el que ya tiene la rocola)
   dotnet "$API/api-falsa.dll" $P "$o" id-de-prueba secreto-de-prueba refresco-1 > "$o/salida.txt" 2>&1 &
@@ -508,9 +511,11 @@ PY
     espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; cuota "$a"
     si "unida: sale con 0" test "$(cat $o/salio)" = 0
     si "unida: sus dos bloques (off=0 y off=10: la 53, A1; tiene 3), una vez cada uno aunque se abrio dos veces" bash -c "[ \$(grep -c 'GET /v1/artists/art60/albums app 200 t=album,single off=0$' '$a') = 1 ] && [ \$(grep -c '/v1/artists/' '$a') = 2 ]"
-    si "unida: sin repetir el disco que ya tienes: la 4a casilla es el Tercero (/v1/albums/dis651), y del que tienes (dis649) nada" bash -c "[ \$(grep -c 'GET /v1/albums/dis651 app 200' '$a') = 1 ] && ! grep -q 'albums/dis649' '$a'"
+    # (la 59, ERRORES-59 punto 6) si PONER entra al disco dorado (con menos de 10 canciones) se completa con hasta 2 de sus discos: esos si se piden (lo dice la bitacora)
+    nc=$(grep -o 'Lo mejor de Otra Banda».*de sus discos +[0-9]* ([0-9]* discos, [0-9]* pedidos)' "$d/rocola_os_bitacora.txt" | grep -o '[0-9]* pedidos' | grep -o '[0-9]*'); nc=${nc:-0}
+    si "unida: sin repetir el disco que ya tienes: la 4a casilla es el Tercero (/v1/albums/dis651), y del que tienes (dis649) nada (salvo para completar el dorado: $nc)" bash -c "[ \$(grep -c 'GET /v1/albums/dis651 app 200' '$a') = 1 ] && { ! grep -q 'albums/dis649' '$a' || grep -q 'Lo mejor de Otra Banda»: de su disco «Otra Banda» entran' '$d/rocola_os_bitacora.txt'; }"
     si "unida: tu tarjeta abrio la pared del buscador dos veces (al momento, con tu disco)" bash -c "[ \$(grep -c 'pared del buscador: pared_artista (' '$d/rocola_os_bitacora.txt') = 2 ]"
-    si "unida: las peticiones: las busquedas, la pared (2 bloques) y el disco de Spotify (tu disco no pide nada)" bash -c "[ \$(grep -c ' /v1/' '$a') = \$((\$(grep -c '/v1/search' '$a') + 3)) ]"
+    si "unida: las peticiones: las busquedas, la pared (2 bloques) y el disco de Spotify (tu disco no pide nada; y los $nc para completar el dorado, 2 como mucho)" bash -c "[ $nc -le 2 ] && [ \$(grep -c ' /v1/' '$a') = \$((\$(grep -c '/v1/search' '$a') + 3 + $nc)) ]"
     si "unida: nada pedido (solo se entro)" test "$(pedidos $o)" = 0 ;;
   siempre)
     # SIEMPRE UNA PARED DEL BUSCADOR O EL DISCO DENTRO DEL BUSCADOR (23-11-2026, el dueno: «siempre si se escoge la opcion de artista o album
@@ -1101,6 +1106,34 @@ PY
     si "doradofiltro: las 3 ajenas se quitaron (la bitacora dice 3 que no son de Mixto Doble)" bash -c "grep -q 'de la pagina 1 se quitan 3 que no son de Mixto Doble' '$b'"
     p1=$(pedido $o 1); p2=$(pedido $o 2)
     si "doradofiltro: la 1.a pedida es la 1.a suya y la 2.a la 10.a, sin ninguna ajena (can94001 y can94010)" test "$p1" = "$(printf 'pedida\tspotify:track:can94001')" -a "$p2" = "$(printf 'pedida\tspotify:track:can94010')" ;;
+  doradodiscos)
+    # (la 59, ERRORES-59 punto 6; el bar el 18-12-2026: «Lo mejor de Creed» trajo 5 de «Creedence», las quito todas y la ficha dijo «No hay canciones de este artista», 7 dias).
+    # «Sendero» (solo en Spotify, /control/sendero): su busqueda «artist:"Sendero"» trae 5 canciones de «Banda Imitadora» («total» 5); las suyas solo estan en sus discos
+    # («Grandes Exitos», 6, y «Otro Disco», 4). El dorado se completa abriendo SUS DISCOS (la recopilacion primero), con 2 peticiones de mas: 10 canciones; la ficha nunca
+    # dice «No hay canciones»; PONER (29 s) pide la 1.a, que es suya. Con el programa de antes: 0 canciones y «No hay canciones»
+    apifalsa $e; control sendero; d=$(datos $e encendido)
+    abre $e "$d" "$BASE,$(escribe 10.5 sendero),$(derechas 15 14),18:37,19:13,24:13,29:13" 35 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 27 dorado-discos-disco)"
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"; cuota "$a"
+    grep -E 'Lo mejor de Sendero|spotify_ficha' "$b" | sed 's/^.*  //' | sed 's/^/   /' | head -12
+    si "doradodiscos: sale con 0" test "$(cat $o/salio)" = 0
+    si "doradodiscos: la busqueda por artista no trajo ninguna suya (fin: ninguna suya) y se completo desde sus discos: 10 canciones" bash -c "grep -q 'Lo mejor de Sendero»: 10 canciones.*fin: ninguna suya\].*de sus discos +10 (2 discos, 2 pedidos)' '$b'"
+    si "doradodiscos: UNA busqueda por artista y 2 discos suyos abiertos (la recopilacion primero): 2 peticiones de mas" bash -c "[ \$(grep -c 'q=artist:' '$a') = 1 ] && [ \$(grep -c 'GET /v1/albums/dis968' '$a') = 2 ] && grep 'GET /v1/albums/dis968' '$a' | head -1 | grep -q dis9681"
+    si "doradodiscos: la ficha y el renglon nunca dicen «No hay canciones»" bash -c "! grep -q 'No hay canciones de este artista\|Sin canciones en Spotify' '$b'"
+    p1=$(pedido $o 1)
+    si "doradodiscos: PONER pidio la 1.a, suya (Himno Firme 1: can96811)" test "$p1" = "$(printf 'pedida\tspotify:track:can96811')"
+    si "doradodiscos: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
+  doradocinco)
+    # (la 59, ERRORES-59 punto 6; el bar desde el 17-12-2026: las 11 busquedas por artista dijeron «[Total 5, Crudos 5, fin: total]»). «Lluvia Breve» (solo en Spotify,
+    # /control/lluvia): su busqueda da 5 con «total» 5 y su disco «Lluvia y Mas» tiene 8. El dorado prueba UNA vez la pagina desde la 5.a (la sonda: llega vacia, el 5 era
+    # verdad) y completa con su disco: 8 canciones, 2 peticiones de mas en total (la sonda y el disco; si la ficha de la pared ya abrio el disco, de la memoria
+    # de la sesion: no cuenta). Con el programa de antes: 5 canciones
+    apifalsa $e; control lluvia; d=$(datos $e encendido)
+    abre $e "$d" "$BASE,$(escribe 10.5 lluvia),$(derechas 15 14),18:37,19:13,24:13" 32 ROCOLA_OS=1
+    espera $e; o="$W/$e"; a="$o/api/peticiones.txt"; b="$d/rocola_os_bitacora.txt"; cuota "$a"
+    grep -E 'Lo mejor de Lluvia' "$b" | sed 's/^.*  //' | sed 's/^/   /' | head -8
+    si "doradocinco: sale con 0" test "$(cat $o/salio)" = 0
+    si "doradocinco: 8 canciones: 5 de la busqueda, la sonda vacia y 3 de su disco" bash -c "grep -q 'Lo mejor de Lluvia Breve»: 8 canciones (0 tuyas, en 2 paginas) \[Total 5, Crudos 5+0, fin: vacia\]; de sus discos +3 (1 discos, [01] pedidos)' '$b'"
+    si "doradocinco: las peticiones: off=0, la sonda off=5 y su disco (2 de mas, ninguna otra)" bash -c "[ \$(grep -c 'q=artist:' '$a') = 2 ] && grep -q 'artist:\"Lluvia Breve\" t=track off=0\$' '$a' && grep -q 'artist:\"Lluvia Breve\" t=track off=5\$' '$a' && [ \$(grep -c 'GET /v1/albums/' '$a') = 1 ] && grep -q 'GET /v1/albums/dis9700' '$a'" ;;
   hoja)
     # LA SECCION «SPOTIFY» DE CTRL+F3 (27-11-2026 como la hoja «Spotify» de Ctrl+F4; 1-12-2026 sobre la ventana unica, RocolaOs.UnicaSpotify.cs): Ctrl+F3 abierta directo en
     # su hoja interior «det» (ROCOLA_VENTANA_UNICA_VA=spotify/det: el vigilante sembrado -corriendo, caduca en 82 dias-, la API, las ultimas de la bitacora y la cache; antes,

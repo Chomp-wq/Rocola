@@ -36,7 +36,8 @@ namespace Rocola
             if (d.Tipo == "canciones" && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cd) && !cd.Pidiendo && cd.Siguiente == 0
                 && rocolaOsSpPedidoElegido != null && rocolaOsSpPedidoElegido.TryGetValue(a, out t)) return 2;
             // (7-12-2026, la 55, E1) la peticion ACABO y no dejo ninguna (todas de otro artista, todas explicitas escondidas o Spotify no dio nada): ya no «Cargando» para siempre
-            if (d.Tipo == "canciones" && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cd) && cd.Acabado && !cd.Pidiendo && a.Tracks.Count == 0) return 3;
+            // (la 59, punto 6) «No hay canciones» solo si tambien se miraron sus discos (o no tiene): si no se pudo completar (el tope de peticiones), «no disponible ahora»
+            if (d.Tipo == "canciones" && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cd) && cd.Acabado && !cd.Pidiendo && a.Tracks.Count == 0) return cd.SinMasDiscos ? 3 : 2;
             return 1;
         }
         // al mirar el disco elegido (cada cuadro, desde g52): si cambio lo que la ficha va a decir, XP la vuelve a hacer

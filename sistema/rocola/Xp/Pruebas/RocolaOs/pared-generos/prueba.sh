@@ -61,7 +61,7 @@ contiene() { grep -qF -- "$2" "$1" 2>/dev/null; }
 nocontiene() { ! grep -qF -- "$2" "$1" 2>/dev/null; }
 est() { grep -m1 "^$2=" "$1/run/rocola-xp/pared/estado" 2>/dev/null | cut -d= -f2-; }   # un valor del estado de la pared
 
-P=$((20000 + ($$ * 7) % 20000))
+P=${PUERTO:-$((20000 + ($$ * 7) % 20000))}   # (la 59: PUERTO para no chocar con otras corridas a la vez; cada API falsa usa el siguiente)
 apifalsa() {   # NOMBRE [CATALOGO]: una API falsa nueva para la escena (con CATALOGO, da esa carpeta en /catalogo/)
   local o="$W/$1/api"; mkdir -p "$o"; P=$((P + 1))
   API_CATALOGO="${2:-}" dotnet "$API/api-falsa.dll" $P "$o" id-de-prueba secreto-de-prueba refresco-1 > "$o/salida.txt" 2>&1 &

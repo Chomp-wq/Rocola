@@ -62,6 +62,8 @@ namespace Rocola
             private bool recortaSilencio;
             private long recortados;
             private long sonidoAlAnclar;        // (22-11-2026) cuadrosSonido al re-anclar (un vaciado justo despues del seek no la acaba)
+            private long anclaUsada = -1;       // (la 59, punto 7) el ancla que se tomo (el cuadro del anillo) y la correccion que se vio al tomarla
+            private int anclaVista;
             private long inicioMs;
             private long cuadrosEntregados;     // lo que se le dio a XP (sonido y silencio): CurrentTime
             private long cuadrosSonido;         // lo que de verdad llego de Soloist
@@ -115,8 +117,17 @@ namespace Rocola
                     RocolaOsSpotifyPeticion q = p;
                     int ms = q != null && Volatile.Read(ref q.DuracionMs) > 0 ? Volatile.Read(ref q.DuracionMs) : duracionCatalogoMs;
                     if (Interlocked.Read(ref cuadrosSonido) == 0 || ms <= 0) return TimeSpan.Zero;
-                    return TimeSpan.FromSeconds(ms / 1000.0 + (Interlocked.Read(ref silencioAntes) - Interlocked.Read(ref recortados)) / (double)hz);
+                    return TimeSpan.FromSeconds(DuraSeg(ms, Interlocked.Read(ref silencioAntes), Interlocked.Read(ref recortados), hz));
                 }
+            }
+            // (la 59, punto 10) LO QUE DURA PARA XP, en segundos: la duracion de la cancion mas el silencio que se entrego esperando a que sonara. Los ceros
+            // del arranque recortados YA NO SE RESTAN: desde la 51 (5-12-2026) el final por duracion llega ese rato mas tarde (Read: se le suman, hasta
+            // TopeSilencioMs), asi que al acabar se entrego la duracion entera mas la espera. Antes se restaban: la barra llegaba al final hasta 1,5 s
+            // antes y el telefono se perdia la ventana de «por acabar». Lo que pasara del tope (no pasa: el recorte se detiene ahi) si se resta, igual que en Read.
+            internal static double DuraSeg(int durMs, long silencioAntes, long recortados, int hz)
+            {
+                long tope = (long)hz * RocolaOsSpotifyArranque.TopeSilencioMs / 1000;
+                return durMs / 1000.0 + (silencioAntes - Math.Max(0L, recortados - tope)) / (double)Math.Max(1, hz);
             }
             // (22-11-2026) LA RETOMADA DE XP (volvio el aparato de sonido): sigue desde donde iba (play y seek de Soloist; RocolaOs.Spotify.cs) y,
             // como ya sono, su credito no se devuelve aunque falle. Antes no hacia nada: empezaba desde el principio como una peticion nueva y,
@@ -183,11 +194,19 @@ namespace Rocola
                     if (an >= 0 && Interlocked.CompareExchange(ref p.Ancla, -1, an) == an)
                     {
                         a.SaltaA(an);
+                        anclaVista = Volatile.Read(ref p.AnclaCorregida); anclaUsada = an;   // (la 59, punto 7: antes de leer la posicion del ancla)
                         inicioCancion = an - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
                         saltado = true; tmpN = 0; fase = 0;
                         sonidoAlAnclar = Interlocked.Read(ref cuadrosSonido);
                     }
                     else if (!saltado) { a.SaltaA(ep); inicioCancion = ep - (long)Math.Round(desdeMs / 1000.0 * FrecuenciaAnillo(a)); saltado = true; }
+                    else if (anclaUsada >= 0 && Volatile.Read(ref p.AnclaCorregida) != anclaVista)
+                    {   // (la 59, punto 7) Soloist no dejo adelantar (el seek de la retomada o de la cortada): lo que llega desde el ancla es la cancion desde su
+                        // principio. Solo se rehace la cuenta de donde va (sin mover lo que se lee: nada se repite ni se salta); la retomada ya no cuenta su «desde»
+                        anclaVista = Volatile.Read(ref p.AnclaCorregida);
+                        inicioCancion = anclaUsada - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
+                        if (Volatile.Read(ref p.AnclaPosMs) == 0) desdeMs = 0;
+                    }
                     // donde acaba: su frontera (Soloist paso a otra) o su duracion desde que empezo, lo primero
                     long hasta = frontera;
                     int durMs = Volatile.Read(ref p.DuracionMs);

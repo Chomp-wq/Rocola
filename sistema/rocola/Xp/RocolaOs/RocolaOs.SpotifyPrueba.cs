@@ -36,6 +36,8 @@ namespace Rocola
                 Latido = f => f.RocolaOsLatidoSpotifyPrueba(),
             });
         }
+        // (la 59, punto 10) para --prueba-spotify-nucleo: la cuenta de lo que dura una de Spotify (la fuente es privada de Form1)
+        internal static double RocolaOsSpotifyDuraSegPrueba(int durMs, long silencioAntes, long recortados, int hz) { return RocolaOsFuenteSpotify.DuraSeg(durMs, silencioAntes, recortados, hz); }
         private void RocolaOsLatidoSpotifyPrueba()
         {
             string ruta = RocolaOsSpotify.RunSpotify("prueba-pide");
@@ -137,8 +139,97 @@ namespace Rocola
             PodaEstaticos(vivas);
             ok(Pistas.Count == 102, "N6: bajo el tope no se poda nada (" + Pistas.Count + ")");
             Pistas.Clear();
+            mal += PruebaLa59(ok);
             Console.WriteLine(mal == 0 ? "TODO BIEN" : mal + " MAL");
             return mal == 0 ? 0 : 1;
+        }
+
+        // (la 59, ERRORES-59: puntos 7, 9, 10, 11 y 12) lo del nucleo de Spotify que se arreglo para la 59. Los MAL ya van contados por «ok» (devuelve 0)
+        private static int PruebaLa59(Action<bool, string> ok)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "rocola-prueba-nucleo-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+            int encAntes = Volatile.Read(ref encendido);
+            try
+            {
+                Directory.CreateDirectory(dir);
+                Volatile.Write(ref encendido, 1);
+                string l0; while (porApuntar.TryDequeue(out l0)) { }
+                // PUNTO 12: lo que no se pudo escribir en la bitacora de Spotify va delante la siguiente vez (antes se perdia)
+                string buena = Path.Combine(dir, "rocola_spotify.txt");
+                RutaBitacoraPrueba = Path.Combine(dir, "no-existe", "rocola_spotify.txt");
+                Apunta("COBRADA spotify:track:prueba59 (renglon uno)");
+                VaciaBitacora();
+                ok(pendienteBitacora != null && pendienteBitacora.Contains("renglon uno"), "12: con la escritura fallando, el renglon se queda pendiente (no se pierde)");
+                RutaBitacoraPrueba = buena;
+                Apunta("DEVUELTA spotify:track:prueba59 (renglon dos)");
+                VaciaBitacora();
+                string t = File.Exists(buena) ? File.ReadAllText(buena) : "";
+                ok(t.IndexOf("renglon uno", StringComparison.Ordinal) >= 0 && t.IndexOf("renglon uno", StringComparison.Ordinal) < t.IndexOf("renglon dos", StringComparison.Ordinal) && pendienteBitacora == null,
+                    "12: al volver a poderse, se escribe lo pendiente y despues lo nuevo, en su orden");
+                RutaBitacoraPrueba = Path.Combine(dir, "no-existe", "rocola_spotify.txt");
+                for (int i = 0; i < 400; i++) Apunta("relleno " + i.ToString(CultureInfo.InvariantCulture) + " " + new string('x', 1000));
+                VaciaBitacora(); VaciaBitacora();
+                ok(pendienteBitacora != null && pendienteBitacora.Length <= TopePendiente && pendienteBitacora.Contains("relleno 399") && !pendienteBitacora.Contains("relleno 0 ") && perdidoBitacora > 0,
+                    "12: lo pendiente tiene tope (" + (pendienteBitacora ?? "").Length + " de " + TopePendiente + "): se tira lo mas viejo, por renglones");
+                RutaBitacoraPrueba = buena;
+                VaciaBitacora();
+                t = File.ReadAllText(buena);
+                ok(t.Contains("se perdieron") && t.Contains("relleno 399") && pendienteBitacora == null && perdidoBitacora == 0, "12: al escribir, un renglon dice cuanto se perdio");
+
+                // PUNTO 11: el tope de 6 reinicios de Soloist al dia cuenta tambien los de antes de reabrir la rocola (del diario de Spotify)
+                string rutaDiario = RocolaOsSpotifyDiario.RutaPrueba;
+                try
+                {
+                    RocolaOsSpotifyDiario.Reinicia(); RocolaOsSpotifyDiario.RutaPrueba = Path.Combine(dir, "rocola_spotify_dias.txt");
+                    RocolaOsSpotifyDiario.Carga();
+                    for (int i = 0; i < SordoPorDia; i++) RocolaOsSpotifyDiario.Reinicio();
+                    RocolaOsSpotifyDiario.Guarda();
+                    RocolaOsSpotifyDiario.Reinicia();   // (como reabrir la rocola: la memoria vacia)
+                    reiniciosHoy = 0; reiniciosDia = null;
+                    ok(ReiniciosDeHoy() == 0 || DateTime.Now.Year < 2026, "11: sin leer el diario, la sesion no lleva ninguno (" + ReiniciosDeHoy() + ")");
+                    RocolaOsSpotifyDiario.Carga();
+                    ok(DateTime.Now.Year < 2026 || ReiniciosDeHoy() == SordoPorDia, "11: reabierta la rocola, los " + SordoPorDia + " de hoy siguen contando (" + ReiniciosDeHoy() + "): el tope se respeta");
+                }
+                finally { RocolaOsSpotifyDiario.Reinicia(); RocolaOsSpotifyDiario.RutaPrueba = rutaDiario; reiniciosHoy = 0; reiniciosDia = null; }
+
+                // PUNTO 9: una pedida en sus ultimos 5 s acabo sola (lo que Soloist ponga es su autoplay); a media cancion, no
+                RocolaOsSpotifyPeticion f = new RocolaOsSpotifyPeticion("spotify:track:f440d030ff", "Prueba", 200000);
+                Volatile.Write(ref f.PosicionMs, 197500);
+                ok(AcaboSola(f), "9: a 2,5 s del final, acabo sola (no es un NO PEDIDO)");
+                Volatile.Write(ref f.PosicionMs, 120000);
+                ok(!AcaboSola(f), "9: a media cancion, lo que entre si es un NO PEDIDO");
+                Volatile.Write(ref f.PosicionMs, 0);
+                ok(!AcaboSola(new RocolaOsSpotifyPeticion("spotify:track:f440d030fe", "Prueba", 0)), "9: sin duracion, no se supone nada");
+
+                // PUNTO 10: lo que dura para XP suma la espera y no resta los ceros del arranque recortados (el final llega ese rato despues)
+                double d1 = Form1.RocolaOsSpotifyDuraSegPrueba(200000, 22050, 52920, 44100);
+                ok(Math.Abs(d1 - 200.5) < 1e-6, "10: 200 s de cancion, 0,5 s de espera y 1,2 s recortados: dura 200,5 s (" + d1.ToString("0.000", CultureInfo.InvariantCulture) + "; antes 199,3)");
+                double d2 = Form1.RocolaOsSpotifyDuraSegPrueba(200000, 0, 0, 44100);
+                ok(Math.Abs(d2 - 200.0) < 1e-6, "10: sin espera ni recorte, la duracion tal cual");
+
+                // PUNTO 7: Soloist no dejo adelantar: el ancla vuelve al s 0 (antes de sonar y ya sonando), solo en los 5 s siguientes al seek
+                long ahora = Environment.TickCount64;
+                RocolaOsSpotifyPeticion g1 = new RocolaOsSpotifyPeticion("spotify:track:f440d030g1", "Prueba", 200000) { SeekMandadoMs = ahora - 300, AnclaPendienteMs = 122000 };
+                Volatile.Write(ref g1.Fase, RocolaOsSpotifyPeticion.Mandada);
+                RocolaOsSpotifyPeticion g2 = new RocolaOsSpotifyPeticion("spotify:track:f440d030g2", "Prueba", 200000) { SeekMandadoMs = ahora - 300 };
+                Volatile.Write(ref g2.Fase, RocolaOsSpotifyPeticion.Suena); Volatile.Write(ref g2.AnclaPosMs, 122000);
+                RocolaOsSpotifyPeticion g3 = new RocolaOsSpotifyPeticion("spotify:track:f440d030g3", "Prueba", 200000) { SeekMandadoMs = ahora - 6000, AnclaPendienteMs = 90000 };
+                Volatile.Write(ref g3.Fase, RocolaOsSpotifyPeticion.Mandada);
+                vivas.Add(g1); vivas.Add(g2); vivas.Add(g3);
+                try { SeekRechazado("seek failed: seek_to_restricted", ahora); }
+                finally { vivas.Remove(g1); vivas.Remove(g2); vivas.Remove(g3); }
+                ok(g1.AnclaPendienteMs == 0 && g1.SeekMandadoMs == 0, "7: aun sin sonar, el ancla pendiente pasa del s 122 al s 0");
+                ok(Volatile.Read(ref g2.AnclaPosMs) == 0 && Volatile.Read(ref g2.AnclaCorregida) == 1, "7: ya sonando, el ancla de la fuente pasa al s 0 y se le avisa (una correccion)");
+                ok(g3.AnclaPendienteMs == 90000 && Volatile.Read(ref g3.AnclaCorregida) == 0, "7: un seek de hace mas de 5 s no se toca");
+            }
+            finally
+            {
+                RutaBitacoraPrueba = null; pendienteBitacora = null; perdidoBitacora = 0;
+                string l1; while (porApuntar.TryDequeue(out l1)) { }
+                Volatile.Write(ref encendido, encAntes);
+                try { Directory.Delete(dir, true); } catch { }
+            }
+            return 0;
         }
     }
 }

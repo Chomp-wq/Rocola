@@ -115,6 +115,10 @@ namespace Rocola
         internal int AnclaPendienteMs = -1;
         internal long Ancla = -1;
         internal int AnclaPosMs;
+        // (la 59, punto 7) cuando se mando el seek (TickCount64; 0 = ninguno por contestar) y cuantas veces se corrigio el ancla despues de que la fuente la
+        // tomo (Soloist no dejo adelantar: la cancion va desde su principio y la fuente rehace su cuenta)
+        internal long SeekMandadoMs;
+        internal int AnclaCorregida;
         internal int CasaPosMs;                    // (revision 51, S2b) donde iba la de la casa al tomarla (la barra de lo que suena)
         internal int PosicionMs;
         internal bool Continuada, ContinuaMandada;
@@ -320,20 +324,47 @@ namespace Rocola
             if (!Encendido) return;
             porApuntar.Enqueue(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "  " + (que ?? "").Replace('\n', ' ').Replace('\r', ' ') + "\n");
         }
+        // (la 59, punto 12) LO QUE NO SE PUDO ESCRIBIR NO SE PIERDE: antes la cola se vaciaba y el error se tragaba (con el disco lleno o la
+        // carpeta de datos sin montar un momento, se iban las lineas de lo cobrado y lo devuelto). Ahora se guarda aqui y va delante la proxima vez,
+        // con un tope (TopePendiente): si se pasa, se quita lo mas viejo y queda un renglon que lo dice. Con cerrojo: el cierre (Para) la llama
+        // despues de esperar al hilo de Spotify, que pudo no salir a tiempo.
+        internal const int TopePendiente = 256 * 1024;
+        private static readonly object cerrojoBitacora = new object();
+        private static string pendienteBitacora;
+        private static long perdidoBitacora;
+        internal static string RutaBitacoraPrueba;   // (solo las pruebas: --prueba-spotify-nucleo)
         private static void VaciaBitacora()
         {
-            if (porApuntar.IsEmpty) return;
-            StringBuilder sb = new StringBuilder();
-            string l;
-            while (porApuntar.TryDequeue(out l)) sb.Append(l);
-            try
+            lock (cerrojoBitacora)
             {
-                string ruta = RocolaOs.Datos("rocola_spotify.txt");
-                FileInfo fi = new FileInfo(ruta);
-                if (fi.Exists && fi.Length > TopeBitacora) File.Move(ruta, ruta + ".1", true);
-                File.AppendAllText(ruta, sb.ToString());
+                if (porApuntar.IsEmpty && pendienteBitacora == null) return;
+                StringBuilder sb = new StringBuilder();
+                if (pendienteBitacora != null) sb.Append(pendienteBitacora);
+                string l;
+                while (porApuntar.TryDequeue(out l)) sb.Append(l);
+                string texto = sb.ToString();
+                try
+                {
+                    string ruta = RutaBitacoraPrueba ?? RocolaOs.Datos("rocola_spotify.txt");
+                    FileInfo fi = new FileInfo(ruta);
+                    if (fi.Exists && fi.Length > TopeBitacora) File.Move(ruta, ruta + ".1", true);
+                    string aviso = perdidoBitacora <= 0 ? "" : DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "  (no se pudo escribir la bitacora de Spotify un rato: se perdieron "
+                        + ((perdidoBitacora + 1023) / 1024).ToString(CultureInfo.InvariantCulture) + " KB de lo mas viejo)\n";
+                    File.AppendAllText(ruta, aviso + texto);
+                    pendienteBitacora = null; perdidoBitacora = 0;
+                }
+                catch
+                {
+                    // se queda para la proxima; pasado el tope, fuera lo mas viejo (por renglones enteros)
+                    if (texto.Length > TopePendiente)
+                    {
+                        int corte = texto.IndexOf('\n', texto.Length - TopePendiente);
+                        corte = corte < 0 ? texto.Length - TopePendiente : corte + 1;
+                        perdidoBitacora += corte; texto = texto.Substring(corte);
+                    }
+                    pendienteBitacora = texto.Length > 0 ? texto : null;
+                }
             }
-            catch { }
         }
 
         // ---------- arrancar y parar (lo llama la funcion «spotify»: RocolaOs.SpotifyPide.cs) ----------
@@ -474,8 +505,19 @@ namespace Rocola
         private static bool soloistTuvoSesion;
         internal static string ArchivoReinicia { get { return Path.Combine(CarpetaSoloist, "reinicia"); } }
         private static long sinSesionDesdeMs, ultimoAuthPedidoMs, ultimoReiniciaMs;
-        private static int reiniciosHoy; private static DateTime reiniciosDia;
+        private static int reiniciosHoy; private static string reiniciosDia;
         private static bool sordoConfigurado, reiniciaPedido, topeAvisado;
+        // (la 59, punto 11) LOS REINICIOS PEDIDOS HOY, TAMBIEN LOS DE ANTES DE REABRIR LA ROCOLA: antes la cuenta vivia solo en memoria y cada arranque
+        // empezaba en «1 de 6 hoy» (en el bar, dos veces el mismo dia el 16 y el 17-12). Ahora sale del diario de Spotify (rocola_spotify_dias.txt,
+        // que ya los guarda: reinicios_soloist), que sobrevive a reabrir el programa y a apagar el equipo; con el reloj mal puesto el diario no cuenta
+        // y vale la de esta sesion. EL DIA cambia a las 8 de la manana, como el diario y la noche de XP (antes, a medianoche): una noche del bar es un dia.
+        internal static int ReiniciosDeHoy()
+        {
+            string k = AtraccionSemanaDatos.ClaveDia(DateTime.Now);
+            if (k != reiniciosDia) { reiniciosDia = k; reiniciosHoy = 0; topeAvisado = false; }
+            long d = RocolaOsSpotifyDiario.ReiniciosHoy();
+            return (int)Math.Max(reiniciosHoy, Math.Min(int.MaxValue, d));
+        }
         private static void Sordo(long ahora)
         {
             if (!sordoConfigurado)
@@ -513,9 +555,7 @@ namespace Rocola
             foreach (RocolaOsSpotifyPeticion v in vivas)
                 if (Volatile.Read(ref v.Fase) == RocolaOsSpotifyPeticion.Suena && Volatile.Read(ref v.Motivo) == 0) return;   // (nunca con una pedida sonando)
             if (reiniciaPedido && ahora - ultimoReiniciaMs < SordoEntreMs) return;
-            DateTime hoy = DateTime.Now.Date;
-            if (hoy != reiniciosDia) { reiniciosDia = hoy; reiniciosHoy = 0; topeAvisado = false; }
-            if (reiniciosHoy >= SordoPorDia)
+            if (ReiniciosDeHoy() >= SordoPorDia)
             {
                 if (!topeAvisado) { topeAvisado = true; Apunta("Soloist sigue sordo pero ya se pidieron " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " reinicios hoy: no se pide otro hasta manana"); }
                 return;
@@ -534,9 +574,10 @@ namespace Rocola
             }
             catch (Exception ex) { UltimoError = "no se pudo pedir el reinicio de Soloist: " + ex.GetType().Name; Apunta(UltimoError); ultimoReiniciaMs = ahora; reiniciaPedido = true; return; }
             reiniciaPedido = true; ultimoReiniciaMs = ahora; reiniciosHoy++; RocolaOsSpotifyDiario.Reinicio();   // (2-12-2026, el diario)
+            RocolaOsSpotifyDiario.Guarda();   // (la 59, punto 11) al momento (son pocos): si la rocola se reabre enseguida, el reinicio ya cuenta
             sinSesionDesdeMs = 0; Volatile.Write(ref NoEmpezoSeguidas, 0); soloistTuvoSesion = false;   // (E2: el Soloist que vuelve a arrancar tampoco ha tenido sesion todavia)
             reiniciaHay = true; Volatile.Write(ref reiniciaMiradoMs, ahora);   // (2-12-2026: PuedePedir ve el archivo al momento; lo de «congelado» sigue hasta que conteste o se reconecte)
-            Apunta("SOLOIST VIVO PERO SORDO: " + motivo + "; se pide al vigilante reiniciarlo (archivo reinicia; " + reiniciosHoy.ToString(CultureInfo.InvariantCulture) + " de " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " hoy)");
+            Apunta("SOLOIST VIVO PERO SORDO: " + motivo + "; se pide al vigilante reiniciarlo (archivo reinicia; " + ReiniciosDeHoy().ToString(CultureInfo.InvariantCulture) + " de " + SordoPorDia.ToString(CultureInfo.InvariantCulture) + " hoy)");
         }
 
         // ---------- (2-12-2026, N7) SOLOIST CONGELADO DESPUES DE CONTESTAR ----------
@@ -1049,12 +1090,14 @@ namespace Rocola
                     // (30-11-2026, revision) el texto de Soloist va limpio y recortado (nunca llaves) al estado de /run y a la bitacora
                     UltimoError = "Soloist: " + LimpiaTexto(e.Mensaje, 160);
                     Apunta("Soloist contesto un error: " + LimpiaTexto(e.Mensaje, 160));
+                    if ((e.Mensaje ?? "").IndexOf("seek", StringComparison.OrdinalIgnoreCase) >= 0) SeekRechazado(LimpiaTexto(e.Mensaje, 80), ahora);   // (la 59, punto 7)
                     return;
                 case "command_result":
                     // (24-11-2026, revision de mejoras) la respuesta a get_auth_state cuenta como que Soloist oye; un resultado con error se
                     // apunta UNA vez por orden y sesion
                     if (e.Comando == "get_auth_state") { authRespondidoGen = wsGen; VidaRespondio(); if (vidaPreguntada && !e.ConError) VidaProbada(); }
                     if (e.Comando == "play") ResultadoDePlay(e, ahora);
+                    if (e.Comando == "seek" && e.ConError) SeekRechazado(LimpiaTexto(e.Mensaje ?? "error", 80), ahora);   // (la 59, punto 7)
                     if (e.ConError) ApuntaUnaVez("cr:" + LimpiaTexto(e.Comando ?? "", 32), "Soloist contesto con error a «" + LimpiaTexto(e.Comando ?? "?", 32) + "»: " + (e.Mensaje ?? ""));
                     return;
                 default:
@@ -1276,15 +1319,43 @@ namespace Rocola
             int pos = Volatile.Read(ref p.PosicionMs);
             if (!MandaPlay(p.Uri)) return;
             Manda(OrdenSeek(pos));
-            p.AnclaPendienteMs = pos;
+            p.AnclaPendienteMs = pos; p.SeekMandadoMs = Math.Max(1, ahora);
             p.ContinuaMandada = true;
             Volatile.Write(ref p.MandadaMs, ahora);
             Apunta("sigue " + p.Uri + ": activate, play y seek a " + Seg(pos) + " s");
+        }
+        // (la 59, punto 7) SOLOIST NO DEJO ADELANTAR: en el bar (18-12-2026 16:10) tras «sigue ... seek a 122.0 s» llego «seek failed: seek_to_restricted».
+        // La cancion sigue desde su principio (el play ya se hizo), pero la rocola la anclaba en el s 122: podia acabarla por duracion antes de tiempo
+        // (le «faltaban» 122 s menos) o no devolver lo que tocaba. Si en los SeekRespuestaMs siguientes Soloist dice que el seek fallo, el ancla de esa
+        // pedida vuelve al s 0: antes de sonar, se ancla ahi; ya sonando, la fuente rehace su cuenta sin mover lo que lee (AnclaCorregida)
+        internal const int SeekRespuestaMs = 5000;
+        internal static void SeekRechazado(string que, long ahora)   // (internal: --prueba-spotify-nucleo)
+        {
+            foreach (RocolaOsSpotifyPeticion p in vivas)
+            {
+                long m = p.SeekMandadoMs;
+                if (m == 0 || ahora - m > SeekRespuestaMs || Volatile.Read(ref p.Fase) == RocolaOsSpotifyPeticion.Acabada) continue;
+                p.SeekMandadoMs = 0;
+                int era = p.AnclaPendienteMs >= 0 ? p.AnclaPendienteMs : Volatile.Read(ref p.AnclaPosMs);
+                if (p.AnclaPendienteMs >= 0) p.AnclaPendienteMs = 0;
+                else { Volatile.Write(ref p.AnclaPosMs, 0); Interlocked.Increment(ref p.AnclaCorregida); }
+                Apunta("Soloist no dejo adelantar " + p.Uri + " al s " + Seg(era) + " (" + que + "): suena desde su principio y la rocola cuenta desde ahi");
+            }
         }
         // (22-11-2026) el seek de Soloist: «position_ms» como en su playback_state (sin confirmar con el Soloist de verdad)
         private static string OrdenSeek(int ms) { return "{\"type\":\"command\",\"command\":\"seek\",\"position_ms\":" + Math.Max(0, ms).ToString(CultureInfo.InvariantCulture) + "}"; }
         private static string Seg(int ms) { return (ms / 1000.0).ToString("0.0", CultureInfo.InvariantCulture); }
         internal const int VaciaMs = 5000;   // (22-11-2026) cuanto se espera con la cancion vacia antes de mirar si se paro
+        // (la 59, punto 9) ¿LA PEDIDA ACABO SOLA? Iba en sus ultimos FinSoloMs (donde la deja la fuente, que va un poco detras de lo que Soloist ya toco):
+        // lo que Soloist ponga entonces es su autoplay, no algo que alguien pidio. Y cuando acabo sola la ultima (Termina o Remata con su final natural):
+        // durante AutoplayGraciaMs lo que Soloist toque sin pedirlo se pausa igual pero no se cuenta ni se apunta como «NO PEDIDO» (NoPedido)
+        internal const int FinSoloMs = 5000, AutoplayGraciaMs = 8000;
+        private static long ultimoAcaboSolaMs;
+        internal static bool AcaboSola(RocolaOsSpotifyPeticion p)
+        {
+            int pos = Volatile.Read(ref p.PosicionMs), dur = Volatile.Read(ref p.DuracionMs);
+            return dur > 0 && pos > 0 && pos >= dur - FinSoloMs;
+        }
         // LA DA POR ACABADA: donde va ahora el anillo es su frontera (la fuente lee hasta ahi y acaba); lo que siga sonando en Soloist, en pausa
         private static void Termina(RocolaOsSpotifyPeticion p, int motivo)
         {
@@ -1294,12 +1365,18 @@ namespace Rocola
             do { f = Interlocked.Read(ref p.Frontera); if (e >= f) break; } while (Interlocked.CompareExchange(ref p.Frontera, e, f) != f);
             // (2-12-2026, N8) siempre con donde iba, lo que dura y lo que decia Soloist, para diagnosticar a distancia (antes solo lo hacia Corta)
             RocolaOsSpotifyEstado sd = Estado;
-            Apunta("acaba " + p.Uri + ": " + RocolaOsSpotifyPeticion.Motivos[motivo] + " (iba en el s " + Seg(Volatile.Read(ref p.PosicionMs)) + " de " + Seg(Volatile.Read(ref p.DuracionMs))
-                + "; Soloist: " + (sd.Status.Length > 0 ? sd.Status : "-") + (sd.ItemUri.Length > 0 ? " «" + LimpiaTexto(sd.ItemUri, 80) + "»" : "") + ")");
             string s = Estado.Status;
             bool casaSigue = p.DeLaCasa && RocolaOsMusicaCasa.Encendida && motivo == RocolaOsSpotifyPeticion.OtraCancion;   // (encargo TS) la app paso a su siguiente: no es un NO PEDIDO ni se pausa; se ofrecera sola
+            // (la 59, punto 9) AL ACABAR SOLA, Soloist pasa a su recomendacion (su autoplay): con la pedida en sus ultimos 5 s eso no es «algo que nadie pidio»
+            // (en el bar, 79 de 79 «NO PEDIDO» desde el 16-12 cayeron ahi). Se pausa igual, pero no se cuenta (no_pedidas del diario y del estado), no sale
+            // el renglon «NO PEDIDO» (las falsas alarmas del dueno) y, con la musica de la casa, no se recuerda la recomendacion en lugar de lo de la app
+            bool sigueSola = !casaSigue && motivo == RocolaOsSpotifyPeticion.OtraCancion && AcaboSola(p);
+            if (sigueSola) ultimoAcaboSolaMs = Math.Max(1, Environment.TickCount64);
+            Apunta("acaba " + p.Uri + ": " + RocolaOsSpotifyPeticion.Motivos[motivo] + " (iba en el s " + Seg(Volatile.Read(ref p.PosicionMs)) + " de " + Seg(Volatile.Read(ref p.DuracionMs))
+                + "; Soloist: " + (sd.Status.Length > 0 ? sd.Status : "-") + (sd.ItemUri.Length > 0 ? " «" + LimpiaTexto(sd.ItemUri, 80) + "»" : "") + ")"
+                + (sigueSola && (s == "playing" || s == "buffering") ? "; al acabar Soloist siguio solo con lo suyo: se pausa (no es un no pedido)" : ""));
             if (casaSigue) Apunta("casa: la app paso a otra cancion: se ofrecera a la rocola");
-            if (!casaSigue && motivo == RocolaOsSpotifyPeticion.OtraCancion && (s == "playing" || s == "buffering") && !string.IsNullOrEmpty(Estado.ItemUri))
+            if (!casaSigue && !sigueSola && motivo == RocolaOsSpotifyPeticion.OtraCancion && (s == "playing" || s == "buffering") && !string.IsNullOrEmpty(Estado.ItemUri))
             {   // lo que empezo en su lugar no lo pidio la rocola (un celular, autoplay, la cola de Spotify): la pausa de abajo lo calla
                 Interlocked.Increment(ref NoPedidas); RocolaOsSpotifyDiario.NoPedida();   // (2-12-2026, el diario)
                 Apunta("NO PEDIDO: Soloist paso a «" + LimpiaTexto(Estado.ItemUri, 80) + "» (" + LimpiaTexto(Estado.ItemNombre, 80) + ") sin que la rocola lo pidiera: pausa, no suena ni se cobra");
@@ -1405,7 +1482,7 @@ namespace Rocola
                     pausaNuestra = false;
                     if (MandaPlay(p.Uri))
                     {
-                        if (p.SeekMs > 0) { Manda(OrdenSeek(p.SeekMs)); p.AnclaPendienteMs = p.SeekMs; }   // (22-11-2026: la retomada, desde donde iba)
+                        if (p.SeekMs > 0) { Manda(OrdenSeek(p.SeekMs)); p.AnclaPendienteMs = p.SeekMs; p.SeekMandadoMs = Math.Max(1, ahora); }   // (22-11-2026: la retomada, desde donde iba)
                         Apunta("play " + p.Uri + " (" + p.Titulo + ")" + (p.SeekMs > 0 ? ": retomada, seek a " + Seg(p.SeekMs) + " s" : "") + HuecoDesdeLaAnterior(ahora, true));
                         Evalua(ahora);
                     }
@@ -1503,6 +1580,7 @@ namespace Rocola
             else if (ReferenceEquals(p, Actual) && p.FinMotivo == RocolaOsSpotifyPeticion.Termino && !p.Devolver && !p.DeLaCasa && Adelanta(p)) { }   // (rapido-spotify)
             else if (ReferenceEquals(p, Actual) && (s == "playing" || s == "buffering")) { PausaNuestra(); }
             ultimoAcaboMs = Environment.TickCount64;
+            if (p.FinMotivo == RocolaOsSpotifyPeticion.Termino && !p.Devolver && !p.DeLaCasa) ultimoAcaboSolaMs = Math.Max(1, ultimoAcaboMs);   // (la 59, punto 9)
             // (2-12-2026, la sesion al juntar el diario) un play ADELANTADO que ninguna fuente llego a tomar (se cancelo, o Soloist lo rechazo antes de que XP abriera la cancion) no es
             // el final de una pedida: no se cuenta en el diario (la pedida de verdad se cuenta cuando su fuente acaba)
             bool sinFuente = p.Adelantada && !p.Adoptada;
@@ -1593,18 +1671,20 @@ namespace Rocola
             if (ahora - ultimaPausaNoPedidaMs < 1000) return;
             if (esperando == null && ahora - ultimaPausaNuestraMs < 2000) return;
             ultimaPausaNoPedidaMs = ahora;
-            Interlocked.Increment(ref NoPedidas);
+            // (la 59, punto 9) recien acabada sola la ultima pedida: es el autoplay de Soloist; se calla igual, sin contarlo ni apuntarlo como «NO PEDIDO»
+            bool autoplay = Volatile.Read(ref ultimoAcaboSolaMs) != 0 && ahora - Volatile.Read(ref ultimoAcaboSolaMs) < AutoplayGraciaMs;
+            if (!autoplay) Interlocked.Increment(ref NoPedidas);
             if (esperando != null && !esperando.Reintentada && st.Ws)
             {   // la pedida espera su turno en Soloist y alguien puso otra cosa: en vez de pausar, se le pide otra vez la suya (una vez; lo de
                 // en medio no se oye: la fuente no lee nada hasta que Soloist dice que toca la suya)
                 esperando.Reintentada = true; esperando.Contaminada = true;
                 Interlocked.Exchange(ref esperando.EscritoAlPedir, Anillo.Escrito);
-                Apunta("NO PEDIDO: mientras se esperaba " + esperando.Uri + ", Soloist toco «" + LimpiaTexto(st.ItemUri, 80) + "» (" + LimpiaTexto(st.ItemNombre, 80) + ") sin que la rocola lo pidiera: no suena ni se cobra; play otra vez a la pedida");
+                if (!autoplay) Apunta("NO PEDIDO: mientras se esperaba " + esperando.Uri + ", Soloist toco «" + LimpiaTexto(st.ItemUri, 80) + "» (" + LimpiaTexto(st.ItemNombre, 80) + ") sin que la rocola lo pidiera: no suena ni se cobra; play otra vez a la pedida");
                 pausaNuestra = false;
                 MandaPlay(esperando.Uri);
                 return;
             }
-            Apunta("NO PEDIDO: Soloist tocaba «" + LimpiaTexto(st.ItemUri, 80) + "» (" + LimpiaTexto(st.ItemNombre, 80) + ") sin que la rocola lo pidiera (un celular, autoplay o la cola de Spotify): pausa, no suena ni se cobra");
+            if (!autoplay) Apunta("NO PEDIDO: Soloist tocaba «" + LimpiaTexto(st.ItemUri, 80) + "» (" + LimpiaTexto(st.ItemNombre, 80) + ") sin que la rocola lo pidiera (un celular, autoplay o la cola de Spotify): pausa, no suena ni se cobra");
             pausaNuestra = true;
             Manda(Orden("pause"));
         }

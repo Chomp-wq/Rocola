@@ -59,6 +59,7 @@ namespace Rocola
         internal List<RocolaOsSpotifyCatalogoCancion> Canciones;       // null = aun sin abrir
         internal int NumCanciones;                                     // (27-11-2026) total_tracks (0 = no lo dijo): entre dos ediciones, la de mas canciones
         internal bool Incompleto;                                      // (2-12-2026, C6) un disco de mas de 50 canciones al que le falto su 2.a pagina: la pantalla lo vuelve a pedir al abrirlo
+        internal string[] ArtistasSueltos;                             // (la 59, punto 8) sus artistas uno por uno, tal cual los da Spotify (solo en memoria; null si no se sabe)
     }
     internal sealed class RocolaOsSpotifyCatalogoArtista
     {
@@ -623,12 +624,20 @@ namespace Rocola
                 if (d == null) return null;
                 RocolaOsSpotifyCatalogoBusqueda b;
                 using (d) b = LeeBusqueda(q, d.RootElement);
-                // el que se llama igual (sin acentos ni mayusculas); si no, el primero que lo contiene; si no, ninguno (otro disco no vale)
+                // el que se llama igual (sin acentos ni mayusculas); si no, el primero que lo contiene; si no, ninguno (otro disco no vale).
+                // (la 59, punto 8) Y QUE SEA DE ESE ARTISTA: el filtro «artist:» de Spotify es flojo (el 18-12-2026 «Creed» trajo canciones de «Creedence»)
+                // y con titulos comunes («Grandes Exitos», «Romance», «En Vivo») el primero que se llama asi podia ser de otro: el cliente pagaba por
+                // canciones de otro artista. Si ninguno es suyo, «no esta» (como AtiendeArtistaId: por la clave del artista, sin acentos ni articulos)
                 string clave = MotorBusqueda.Normaliza(nom);
                 RocolaOsSpotifyCatalogoDisco mejor = null;
-                foreach (RocolaOsSpotifyCatalogoDisco x in b.Discos) if (MotorBusqueda.Normaliza(x.Nombre) == clave) { mejor = x; break; }
-                if (mejor == null && clave.Length > 0) foreach (RocolaOsSpotifyCatalogoDisco x in b.Discos) if (MotorBusqueda.Normaliza(x.Nombre).Contains(clave)) { mejor = x; break; }
-                if (mejor == null) { error = NoEsta; return null; }
+                int deOtro = 0;
+                foreach (RocolaOsSpotifyCatalogoDisco x in b.Discos) if (MotorBusqueda.Normaliza(x.Nombre) == clave) { if (DiscoDeArtista(x, art)) { mejor = x; break; } deOtro++; }
+                if (mejor == null && clave.Length > 0) foreach (RocolaOsSpotifyCatalogoDisco x in b.Discos) { string nx = MotorBusqueda.Normaliza(x.Nombre); if (nx != clave && nx.Contains(clave)) { if (DiscoDeArtista(x, art)) { mejor = x; break; } deOtro++; } }
+                if (mejor == null)
+                {
+                    if (deOtro > 0) ApuntaCallado("un disco del catalogo sin id («" + art + " - " + nom + "»): Spotify da " + deOtro.ToString(CultureInfo.InvariantCulture) + " que se llaman asi pero de otro artista: no esta");
+                    error = NoEsta; return null;
+                }
                 lock (cerrojo) { if (!discos.ContainsKey(mejor.Id)) Pon(discos, ordenDiscos, mejor.Id, mejor, TopeDiscos, false); }
                 return mejor;
             }
@@ -1300,7 +1309,33 @@ namespace Rocola
         {
             string id = Texto(a, "id");
             if (string.IsNullOrEmpty(id)) return null;
-            return new RocolaOsSpotifyCatalogoDisco { Id = id, Uri = Texto(a, "uri") ?? ("spotify:album:" + id), Nombre = Texto(a, "name") ?? "", Artista = Artistas(a), PortadaUrl = Portada(a), Tipo = tipo ?? "album", NumCanciones = Entero(a, "total_tracks") };
+            return new RocolaOsSpotifyCatalogoDisco { Id = id, Uri = Texto(a, "uri") ?? ("spotify:album:" + id), Nombre = Texto(a, "name") ?? "", Artista = Artistas(a), PortadaUrl = Portada(a), Tipo = tipo ?? "album", NumCanciones = Entero(a, "total_tracks"), ArtistasSueltos = NombresArtistas(a) };
+        }
+        // (la 59, punto 8) los nombres de sus artistas, uno por uno (en Artista van juntos con «, », y hay nombres con coma: «Earth, Wind & Fire»); null si no los dice
+        private static string[] NombresArtistas(JsonElement e)
+        {
+            JsonElement a;
+            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("artists", out a) || a.ValueKind != JsonValueKind.Array) return null;
+            List<string> l = new List<string>();
+            foreach (JsonElement x in a.EnumerateArray()) { string n = Texto(x, "name"); if (!string.IsNullOrEmpty(n)) l.Add(n); }
+            return l.Count > 0 ? l.ToArray() : null;
+        }
+        // (la 59, punto 8) ¿ESTE DISCO DE SPOTIFY ES DE ESE ARTISTA (el del catalogo, de MusicBrainz)? Por la clave del artista (Form1.RocolaOsSpClaveArtista:
+        // sin acentos, mayusculas ni articulos de delante, todo junto): uno de sus artistas, o todos juntos, es el del catalogo o una de las partes de su
+        // nombre cuando es de varios («Rocio Durcal & Juan Gabriel», «Selena y Los Dinos», «X feat. Y»). «Creedence Clearwater Revival» no es «Creed».
+        // Sin artista en el catalogo, no se puede saber: vale (como antes)
+        private static readonly string[] SeparaArtistas = { " & ", " y ", " and ", ", ", " feat. ", " feat ", " ft. ", " ft ", " con ", " x ", " / ", " + ", " vs. ", " vs " };
+        internal static bool DiscoDeArtista(RocolaOsSpotifyCatalogoDisco x, string artista)
+        {
+            if (x == null) return false;
+            string ca = Form1.RocolaOsSpClaveArtista(artista);
+            if (ca.Length == 0) return true;
+            HashSet<string> suyas = new HashSet<string>(StringComparer.Ordinal) { ca };
+            foreach (string parte in (artista ?? "").Split(SeparaArtistas, StringSplitOptions.RemoveEmptyEntries)) { string k = Form1.RocolaOsSpClaveArtista(parte); if (k.Length > 0) suyas.Add(k); }
+            string[] nombres = x.ArtistasSueltos ?? (x.Artista ?? "").Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string n in nombres) if (suyas.Contains(Form1.RocolaOsSpClaveArtista(n))) return true;
+            string todos = Form1.RocolaOsSpClaveArtista(x.Artista);
+            return todos.Length > 0 && suyas.Contains(todos);
         }
         private static RocolaOsSpotifyCatalogoCancion LeeCancion(JsonElement t, RocolaOsSpotifyCatalogoDisco disco)
         {

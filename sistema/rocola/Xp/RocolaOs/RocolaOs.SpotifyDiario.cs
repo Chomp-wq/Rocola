@@ -98,6 +98,22 @@ namespace Rocola
         internal static void Api() { Suma(FApi); }
         internal static void Api429() { Suma(FApi429); }
         internal static void Reinicio() { Suma(FReinicios); }
+        // (la 59, punto 11) los reinicios de Soloist de HOY (lo guardado mas lo de esta sesion), para el tope de 6 al dia; -1 si el reloj no sirve
+        internal static long ReiniciosHoy()
+        {
+            try
+            {
+                lock (cerrojo)
+                {
+                    DateTime t = Ahora();
+                    if (t.Year < 2026) return -1;
+                    string k = AtraccionSemanaDatos.ClaveDia(t);
+                    Dia g, s; guardados.TryGetValue(k, out g); sesion.TryGetValue(k, out s);
+                    return (g != null ? g.C[FReinicios] : 0) + (s != null ? s.C[FReinicios] : 0);
+                }
+            }
+            catch { return -1; }
+        }
         // lo que acabo de una pedida cobrada (la remata el hilo de Spotify): enteras, devueltas por su motivo, u otras
         internal static void Remata(bool devuelta, int motivoFin, bool entera, int silencioMs, int sueneMs)
         {

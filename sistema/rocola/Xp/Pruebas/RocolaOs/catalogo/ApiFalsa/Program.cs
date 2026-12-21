@@ -32,8 +32,8 @@
 //   (pared-generos) GET /control/caalento?ms=N   cada portada del Cover Art Archive tarda N ms mas
 //   (27-11-2026, revision) GET /control/caa404?n=N   las siguientes N portadas del Cover Art Archive dan 404 (aunque su MBID no acabe en 0)
 //   (pared-generos) GET /v1/albums/catID         un disco del catalogo (4 canciones inventadas); los «catno...», 404 (Spotify no lo tiene)
-//   (pared-generos) search con q=album:"NOMBRE" artist:"ARTISTA" (type=album): un disco con ese nombre (id «catb...»); si el nombre dice
-//                                            «Sin Spotify», ninguno
+//   (pared-generos) search con q=album:"NOMBRE" artist:"ARTISTA" (type=album): un disco con ese nombre (id «catb...») de ese artista; si el nombre dice
+//                                            «Sin Spotify», ninguno; si dice «De Otro Artista», uno de «Otro Artista Distinto» (la 59, punto 8: la rocola no lo toma)
 //   (27-11-2026) GET /control/nuevas   datos aparte para las mejoras de Spotify del 27-11 (repetidas, ediciones, «Canciones de» filtrado): ver InventaNuevas
 //   (2-12-2026, paquete C de la revision de Spotify) GET /control/prohibido?ruta=search   todo lo de /v1/search (o la ruta que se diga) da 403 hasta /control/permitido
 //   (2-12-2026) GET /control/token400?n=N      los siguientes N POST /api/token dan 400 (invalid_client: el servidor de llaves, un 400 pasajero)
@@ -46,6 +46,8 @@
 //   (15-12-2026, encargo DORADO) GET /control/mezcla         «Mixto Doble», solo en Spotify: 12 canciones suyas y 3 de otro artista que dicen su nombre en el titulo, REVUELTAS en la
 //                                            1.a pagina (7 suyas y 3 ajenas de las 10 primeras): el disco dorado de 10 necesita una 2.a pagina para llegar a 10
 //   (la 53, A3) GET /control/corta?n=N    «Reyes Breves» (solo en Spotify, 40 canciones) y la 1.a pagina de canciones de un artista trae solo N de las 10 pedidas (el «total» no cambia)
+//   (la 59, punto 6) GET /control/sendero   «Sendero»: su busqueda por artista solo trae canciones de otro (5, «total» 5); las suyas solo en sus 2 discos
+//   (la 59, punto 6) GET /control/lluvia    «Lluvia Breve»: su busqueda por artista da 5 con «total» 5 y su disco tiene 8 (los nombres, sin «c»: en la rocola es la moneda)
 //   (rapido-spotify, para MEDIR) GET /control/imglento?ms=N    cada portada de Spotify (/img/) tarda N ms mas
 //   (rapido-spotify) GET /control/llavelento?ms=N               cada POST /api/token tarda N ms mas
 //   (rapido-spotify) GET /control/conexion?ms=N                 la PRIMERA peticion de cada conexion nueva (otro puerto de origen) tarda
@@ -292,6 +294,32 @@ internal static class ApiFalsa
         discos.Add(d);
     }
 
+    // (la 59, punto 6) GET /control/sendero: «Sendero», solo en Spotify, como «Creed» en el bar el 18-12-2026: su busqueda «artist:"Sendero"» trae 5 canciones («total» 5)
+    // y NINGUNA es suya (son de «Banda Imitadora», que dice «Sendero» en el titulo). Sus canciones solo estan en sus discos («Otro Disco», 4, y «Grandes Exitos», 6):
+    // el disco dorado se completa abriendo sus discos (la recopilacion primero), como mucho 2 peticiones de mas
+    static void InventaSendero()
+    {
+        if (artistas.Exists(x => x.Id == "art68")) return;
+        Artista cr = new Artista { Id = "art68", Nombre = "Sendero" }, im = new Artista { Id = "art69", Nombre = "Banda Imitadora" };
+        artistas.Add(cr); artistas.Add(im);
+        Disco o = new Disco { Id = "dis9680", Nombre = "Otro Disco", Art = cr }, g = new Disco { Id = "dis9681", Nombre = "Grandes Exitos", Art = cr }, i = new Disco { Id = "dis9690", Nombre = "Imitaciones", Art = im };
+        for (int k = 1; k <= 4; k++) o.Canciones.Add(new Cancion { Id = "can9680" + k.ToString(CultureInfo.InvariantCulture), Nombre = "Canto Firme " + k.ToString(CultureInfo.InvariantCulture), Art = cr, Dis = o, Numero = k, Ms = 150000 });
+        for (int k = 1; k <= 6; k++) g.Canciones.Add(new Cancion { Id = "can9681" + k.ToString(CultureInfo.InvariantCulture), Nombre = "Himno Firme " + k.ToString(CultureInfo.InvariantCulture), Art = cr, Dis = g, Numero = k, Ms = 150000 });
+        for (int k = 1; k <= 5; k++) { Cancion x = new Cancion { Id = "can9690" + k.ToString(CultureInfo.InvariantCulture), Nombre = "Sendero Eterno " + k.ToString(CultureInfo.InvariantCulture), Art = im, Dis = i, Numero = k, Ms = 150000 }; i.Canciones.Add(x); canciones.Add(x); }
+        discos.Add(o); discos.Add(g); discos.Add(i);
+    }
+    // (la 59, punto 6) GET /control/lluvia: «Lluvia Breve», solo en Spotify: su busqueda por artista da sus 5 primeras con «total» 5 (como el modo de desarrollo en el bar) y su
+    // disco «Lluvia y Mas» tiene 8. El dorado prueba UNA vez la pagina desde la 5.a (vacia: el 5 es de verdad) y completa con su disco: 2 peticiones de mas
+    static void InventaLluvia()
+    {
+        if (artistas.Exists(x => x.Id == "art70")) return;
+        Artista cs = new Artista { Id = "art70", Nombre = "Lluvia Breve" };
+        artistas.Add(cs);
+        Disco d = new Disco { Id = "dis9700", Nombre = "Lluvia y Mas", Art = cs };
+        for (int k = 1; k <= 8; k++) { Cancion x = new Cancion { Id = "can9700" + k.ToString(CultureInfo.InvariantCulture), Nombre = "Gota Fina " + k.ToString(CultureInfo.InvariantCulture), Art = cs, Dis = d, Numero = k, Ms = 150000 }; d.Canciones.Add(x); if (k <= 5) canciones.Add(x); }
+        discos.Add(d);
+    }
+
     // ---------- atender ----------
     static void Atiende(HttpListenerContext c)
     {
@@ -323,6 +351,8 @@ internal static class ApiFalsa
                 else if (ruta == "/control/ajenas") InventaAjenas();
                 else if (ruta == "/control/sinartistas") sinArtistas = true;
                 else if (ruta == "/control/mezcla") InventaMezcla();
+                else if (ruta == "/control/sendero") InventaSendero();   // (la 59, punto 6)
+                else if (ruta == "/control/lluvia") InventaLluvia();     // (la 59, punto 6)
                 else if (ruta == "/control/nuevas") { InventaNuevas(q["artista"] ?? "Disco Uno", int.Parse(q["ms"] ?? "3239", CultureInfo.InvariantCulture)); EscribeExplicitas(); }
                 else if (ruta == "/control/miente") miente = int.Parse(q["total"] ?? "1000", CultureInfo.InvariantCulture);
                 else if (ruta == "/control/imgfalla") nImg = int.Parse(q["n"] ?? "1", CultureInfo.InvariantCulture);
@@ -457,7 +487,17 @@ internal static class ApiFalsa
                 string orig = q["q"]; int fin = orig.IndexOf('"', 7);
                 string nombre = fin > 7 ? orig.Substring(7, fin - 7) : "";
                 List<Disco> l = new List<Disco>();
-                if (nombre.Length > 0 && !nombre.ToLowerInvariant().Contains("sin spotify")) { uint h = 2166136261; foreach (char ch in nombre) { h ^= ch; h *= 16777619; } Disco d0 = DiscoDelCatalogo("catb" + h.ToString("x8", CultureInfo.InvariantCulture)); d0.Nombre = nombre; l.Add(d0); }
+                // (la 59, punto 8) el disco es del artista que se pidio (la rocola ya no acepta uno de otro artista); si el nombre dice «De Otro Artista», es de otro
+                int ia = orig.IndexOf("artist:\"", StringComparison.Ordinal), fa = ia >= 0 ? orig.IndexOf('"', ia + 8) : -1;
+                string artistaPedido = ia >= 0 && fa > ia + 8 ? orig.Substring(ia + 8, fa - ia - 8) : "";
+                if (nombre.Length > 0 && !nombre.ToLowerInvariant().Contains("sin spotify"))
+                {
+                    uint h = 2166136261; foreach (char ch in nombre) { h ^= ch; h *= 16777619; }
+                    Disco d0 = DiscoDelCatalogo("catb" + h.ToString("x8", CultureInfo.InvariantCulture)); d0.Nombre = nombre;
+                    string deQuien = nombre.ToLowerInvariant().Contains("de otro artista") ? "Otro Artista Distinto" : artistaPedido;
+                    if (deQuien.Length > 0) lock (cerrojo) { Artista ar = new Artista { Id = d0.Art.Id, Nombre = deQuien }; d0.Art = ar; foreach (Cancion cc in d0.Canciones) cc.Art = ar; }
+                    l.Add(d0);
+                }
                 return Escribe(w => { w.WriteStartObject(); w.WritePropertyName("albums"); Pagina(w, l, limite, desde, (ww, d) => DiscoSimple(ww, d)); w.WriteEndObject(); });
             }
             // «artist:"NOMBRE"»: solo las de ese artista (como el filtro de campo de Spotify)
