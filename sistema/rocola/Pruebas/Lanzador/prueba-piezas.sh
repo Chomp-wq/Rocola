@@ -1,5 +1,5 @@
 #!/bin/bash
-# LAS PIEZAS SUELTAS DE LOS GUIONES DEL SISTEMA (la 59, puntos 3, 32, 33 y 34 de la revision de errores, y el bug nuevo sistema-2): cada pieza se saca TAL CUAL de su guion (por
+# LAS PIEZAS SUELTAS DE LOS GUIONES DEL SISTEMA (la 59, puntos 3, 32, 33 y 34 de la revision de errores, y los bugs nuevos sistema-2 y sistema-3): cada pieza se saca TAL CUAL de su guion (por
 # sus renglones: si el guion cambia de forma, la prueba dice MAL en vez de probar otra cosa) y se corre aparte, con todo lo que toca el equipo de
 # mentira. No hace falta el sistema compilado (como prueba.sh): solo bash y, si hay, un BusyBox («busybox» en el PATH, o la ruta en BUSYBOX) para
 # las piezas que dependen de como contesta su ash.
@@ -12,6 +12,7 @@
 #            tercera se vuelve a la otra copia; el menu de rocola-instalar lleva panic=10 en sus tres lineas «linux».
 #   la hora  (S99rocola y rocola-actualiza, punto 34): al traer la hora de internet se quita la marca de la hora puesta a mano.
 #   ntfsck   (initramfs/init, sistema-2): con un ntfsck pegado que no sale ni con KILL, el $(ntfsck_paso ...) regresa al abandonarlo.
+#   e2fsck   (initramfs/init, sistema-3): con el NTFS marcado «sin revisar», la reparacion de datos.img no se anexa a sistema.txt del NTFS.
 # NADA toca el equipo: reboot, umount, sleep y hwclock son funciones de mentira dentro de cada pieza, ntpd y nice programas de mentira, y todo corre en
 # su propio espacio de procesos (unshare -p: un reboot que se escapara solo acabaria con ese espacio, como en prueba.sh). Cada comprobacion dice BIEN o MAL.
 if [ -z "${PIEZAS_NS:-}" ]; then PIEZAS_NS=1 exec unshare -p -f --mount-proc bash "$0" "$@"; fi
@@ -144,6 +145,25 @@ NT="$W/nt" $sh_n "$W/ntfsck.sh" > "$W/ntfsck.sale" 2>&1
 read -r nr na nb < "$W/ntfsck.sale"
 nms=$(awk -v a="$na" -v b="$nb" 'BEGIN { printf "%d", (b - a) * 1000 }')
 si "con el ntfsck pegado la funcion lo abandona («tope») y el \$(...) regresa al abandonarlo (${nms} ms; sin el arreglo, hasta que el pegado sale: 8 s)" bash -c "[ '$nr' = tope ] && [ '$nms' -lt 6000 ] && grep -q abandonado '$W/nt/ntfsck.txt'"
+
+echo "== e2fsck repara datos.img con el NTFS marcado: no se agranda sistema.txt (la 59, sistema-3)"
+{ saca "$INIT" 'apunta() {' 'apunta() {'; saca "$INIT" 'sucio() {' 'sucio() {'; saca "$INIT" '[ $r -ge 4 ] && ' '[ $r -ge 4 ] && '; } \
+	| sed -e 's|/disco|$DISCO|g' -e 's|/proc/fs|$PROC/fs|g' > "$W/e2-pieza"
+si "las piezas de /init estan (apunta, sucio y el renglon de la reparacion de datos.img)" bash -c "[ \$(wc -l < '$W/e2-pieza') = 3 ] && grep -q 'tuvo que repararlo' '$W/e2-pieza'"
+e2() {   # e2 FORZADO VOLINFO_LINEA6 R: corre el renglon y deja el disco de mentira en $W/e2d
+	rm -rf "$W/e2d" "$W/e2p"; mkdir -p "$W/e2d/rocola-os" "$W/e2p/fs/ntfs3/sda1"
+	printf 'a\nb\nc\nd\ne\n%s\n' "$2" > "$W/e2p/fs/ntfs3/sda1/volinfo"
+	{ echo "sync() { :; }; OS=/rocola-os; encontrado=/dev/sda1; FORZADO=$1; r=$3"; cat "$W/e2-pieza"; echo 'exit 0'; } > "$W/e2.sh"
+	DISCO="$W/e2d" PROC="$W/e2p" $sh_n "$W/e2.sh" > /dev/null 2>&1
+}
+e2 1 clean 8
+si "montado con force (FORZADO=1) y e2fsck devolvio 8: NO se escribe sistema.txt en el NTFS" bash -c "[ ! -e '$W/e2d/rocola-os/sistema.txt' ]"
+e2 '' dirty 4
+si "sucio al montar (volinfo dice dirty) y e2fsck devolvio 4: tampoco" bash -c "[ ! -e '$W/e2d/rocola-os/sistema.txt' ]"
+e2 '' clean 4
+si "con el NTFS sano y e2fsck devolvio 4: si se apunta (como antes)" bash -c "grep -q 'tuvo que repararlo (devolvio 4)' '$W/e2d/rocola-os/sistema.txt'"
+e2 '' clean 1
+si "con el NTFS sano y e2fsck devolvio 1 (lo de siempre tras un apagon): no se apunta en sistema.txt (como antes)" bash -c "[ ! -e '$W/e2d/rocola-os/sistema.txt' ]"
 
 if [ -n "$BB" ]; then
 	for f in s99 act; do si "sh -n (BusyBox ash) de la pieza $f" $BB ash -n "$W/$f.sh"; done
