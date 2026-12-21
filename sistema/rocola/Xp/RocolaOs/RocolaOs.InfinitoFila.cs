@@ -596,6 +596,8 @@ namespace Rocola
             foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones)
             {
                 if (c == null || string.IsNullOrEmpty(c.Uri) || RocolaOsInfArtKey(c.Artista) != p.ArtKey) continue;
+                // (la 59, bug infinito-1) con un invitado de la lista de corridos y banda de ahora no («CHANEL»: la tabla solo dice «Becky G»; Spotify, «Becky G, Peso Pluma»)
+                if (RocolaOsInfNombresModernos(c.Artista, c.Titulo)) continue;
                 string tk = RocolaOsInfTitKey(c.Titulo);
                 if (tk != p.TitKey && !tk.StartsWith(p.TitKey, StringComparison.Ordinal) && !p.TitKey.StartsWith(tk, StringComparison.Ordinal)) continue;
                 if (c.DuracionMs > 0 && (c.DuracionMs < RocolaOsInfMinMs || c.DuracionMs > RocolaOsInfMaxMs)) continue;

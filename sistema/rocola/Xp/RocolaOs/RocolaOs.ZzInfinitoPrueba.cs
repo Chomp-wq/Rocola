@@ -63,6 +63,13 @@ namespace Rocola
             InfSi("lo de ahora por su nombre largo: «Banda MS de Sergio Lizárraga» y «La Adictiva Banda San José de Mesillas» si; «Xavier Rudd» y «Caifanes» no",
                 RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("Banda MS de Sergio Lizárraga") }, null) && RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("La Adictiva Banda San José de Mesillas") }, null)
                 && !RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("Xavier Rudd") }, null) && !RocolaOsInfEsModerno(new InfPieza { ArtKey = RocolaOsInfArtKey("Caifanes") }, null));
+            // (bug infinito-1) LOS INVITADOS: Spotify junta los artistas («A, B») y la clave solo guarda el primero; el titulo puede traer al de la lista
+            Func<string, string, bool> mod = (art, tit) => RocolaOsInfEsModerno(new InfPieza { Artista = art, ArtKey = RocolaOsInfArtKey(art), Titulo = tit, TitKey = RocolaOsInfTitKey(tit) }, null);
+            InfSi("con un invitado de la lista tampoco: «CHANEL» de «Becky G, Peso Pluma», «Bizarrap, Natanael Cano», «Peso Pluma: Bzrp Music Sessions» de Bizarrap, «100 Años (Con Calibre 50)», «(with Peso Pluma)», «Otro & Junior H», «feat. Grupo Frontera»",
+                mod("Becky G, Peso Pluma", "CHANEL") && mod("Bizarrap, Natanael Cano", "Natanael Cano: Bzrp Music Sessions, Vol. 59/66") && mod("Bizarrap", "Peso Pluma: Bzrp Music Sessions, Vol. 55/66")
+                && mod("Carlos Rivera", "100 Años (Con Calibre 50)") && mod("Ozuna", "Algo (with Peso Pluma)") && mod("Otro & Junior H", "Una") && mod("Alguien feat. Grupo Frontera", "Otra") && mod("Alguien", "Otra feat. Natanael Cano"));
+            InfSi("sin invitado de la lista sigue valiendo: «El Fantasma» de Árbol, «September» de «Earth, Wind & Fire», «CHANEL» de Becky G sola, «Rakata» de «Wisin & Yandel», «Quevedo: Bzrp Music Sessions»",
+                !mod("Árbol", "El Fantasma") && !mod("Earth, Wind & Fire", "September") && !mod("Becky G", "CHANEL") && !mod("Wisin & Yandel", "Rakata") && !mod("Bizarrap, Quevedo", "Quevedo: Bzrp Music Sessions, Vol. 52"));
             // ---------- la lista de gustos de fabrica
             string de;
             List<InfGusto> gustos = RocolaOsInfLeeGustos(null, out de);
@@ -417,6 +424,10 @@ namespace Rocola
                 InfSi("la tabla: Depeche Mode con 8 parecidos o mas y 5 conocidas o mas con su intensidad, entre ellas «Enjoy the Silence»", dm != null && dm.Parecidos != null && dm.Parecidos.Count >= 8 && conInt >= 5 && enjoy);
                 InfSi("la tabla: Los Ángeles Azules es tropical (" + (laa != null ? laa.Clase.ToString() : "?") + ") y Los Tigres del Norte regional (" + (tig != null ? tig.Clase.ToString() : "?") + ")", laa != null && laa.Clase == 'T' && tig != null && tig.Clase == 'R');
                 InfSi("la tabla: ningun artista de corridos o banda de ahora pasa por otra cosa (" + modernos + ")", modernos == 0);
+                // (bug infinito-1) las conocidas de la tabla con un invitado de la lista en el titulo («100 Años (Con Calibre 50)», las Bzrp de Peso Pluma y Natanael Cano) no salen
+                List<string> conInvitado = new List<string>();
+                foreach (InfArtista a in ix.Artistas.Values) if (a.Conocidas != null && a.Clase != 'R') foreach (InfPieza c in a.Conocidas) if (RocolaOsInfEsModerno(c, a)) conInvitado.Add(c.Titulo + " de " + a.Nombre);
+                InfSi("la tabla: las conocidas con un invitado de la lista no salen (" + conInvitado.Count + ": " + string.Join("; ", conInvitado) + ")", conInvitado.Count >= 3);
             }
             // LAS SESIONES: lo que pone cada quien (titulo y artista) y las 15 que seguirian. No son gustos de nadie: «que se adapte a todo».
             string[][] tramos = {

@@ -298,12 +298,53 @@ namespace Rocola
         private static readonly HashSet<string> rocolaOsInfModernos = new HashSet<string>(StringComparer.Ordinal);
         private static bool RocolaOsInfEsModerno(InfPieza x, InfArtista a)
         {
-            lock (rocolaOsInfModernos) { if (rocolaOsInfModernos.Count == 0) foreach (string m in RocolaOsInfModernos) rocolaOsInfModernos.Add(RocolaOsPgNombres.ClaveArtista(m)); if (rocolaOsInfModernos.Contains(x.ArtKey)) return true; }
-            // (tambien con el nombre largo: «Banda MS de Sergio Lizárraga», «La Adictiva Banda San José de Mesillas»; solo los nombres de dos palabras o mas)
-            if (x.ArtKey.IndexOf(' ') > 0) foreach (string m in RocolaOsInfModernos) if (m.IndexOf(' ') > 0 && x.ArtKey.Length > m.Length + 1 && x.ArtKey[m.Length] == ' ' && x.ArtKey.StartsWith(m, StringComparison.Ordinal)) return true;
+            if (RocolaOsInfModernoClave(x.ArtKey)) return true;
+            // (la 59, bug infinito-1) tambien los invitados: los demas artistas de la cancion y el que va en el titulo
+            if (RocolaOsInfNombresModernos(x.Artista, x.Titulo)) return true;
             if (RocolaOsInfTiene(x.Titulo, RocolaOsInfPalabrasModerno) || RocolaOsInfTiene(x.Disco, RocolaOsInfPalabrasModerno) || RocolaOsInfTiene(x.GeneroCrudo, RocolaOsInfPalabrasModerno)) return true;
             int anio = x.Anio > 0 ? x.Anio : (a != null ? a.Anio : 0);
             return RocolaOsInfEsRegional(x, a) && anio >= 2008;
+        }
+        // ¿la clave de un artista es de la lista de corridos y banda de ahora?
+        private static bool RocolaOsInfModernoClave(string k)
+        {
+            if (string.IsNullOrEmpty(k)) return false;
+            lock (rocolaOsInfModernos) { RocolaOsInfLlenaModernos(); if (rocolaOsInfModernos.Contains(k)) return true; }
+            // (tambien con el nombre largo: «Banda MS de Sergio Lizárraga», «La Adictiva Banda San José de Mesillas»; solo los nombres de dos palabras o mas)
+            if (k.IndexOf(' ') > 0) foreach (string m in RocolaOsInfModernos) if (m.IndexOf(' ') > 0 && k.Length > m.Length + 1 && k[m.Length] == ' ' && k.StartsWith(m, StringComparison.Ordinal)) return true;
+            return false;
+        }
+        private static void RocolaOsInfLlenaModernos() { if (rocolaOsInfModernos.Count == 0) foreach (string m in RocolaOsInfModernos) rocolaOsInfModernos.Add(RocolaOsPgNombres.ClaveArtista(m)); }   // (con el cerrojo puesto)
+        // (la 59, bug infinito-1) LOS INVITADOS: la clave del artista solo guarda el primero, y Spotify junta los artistas («Becky G, Peso Pluma»: «CHANEL»);
+        // en tu musica van como «A & B», «A feat. B» o «A con B». Asi un corrido tumbado se colaba con el de la lista de invitado. Del titulo solo se mira
+        // lo de entre parentesis o corchetes, lo de antes de «:» y lo de despues de «feat.» («(with Peso Pluma)», «(Con Calibre 50)», «Natanael Cano: Bzrp
+        // Music Sessions»), por palabras enteras: el titulo entero no, porque «El Fantasma» de Árbol es una cancion y no el de la lista.
+        private static readonly string[] RocolaOsInfSeparaArtistas = { ", ", " & ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " con ", " with ", " x ", " vs. ", " vs ", " / ", ";" };
+        private static bool RocolaOsInfNombresModernos(string artista, string titulo)
+        {
+            if (!string.IsNullOrEmpty(artista))
+                foreach (string parte in artista.ToLowerInvariant().Split(RocolaOsInfSeparaArtistas, StringSplitOptions.RemoveEmptyEntries))
+                    if (RocolaOsInfModernoClave(RocolaOsPgNombres.ClaveArtista(parte.Trim()))) return true;
+            if (string.IsNullOrEmpty(titulo)) return false;
+            List<string> trozos = new List<string>(3);
+            int abre = -1;
+            for (int i = 0; i < titulo.Length; i++)
+            {
+                char ch = titulo[i];
+                if (ch == '(' || ch == '[') abre = i;
+                else if ((ch == ')' || ch == ']') && abre >= 0) { trozos.Add(titulo.Substring(abre + 1, i - abre - 1)); abre = -1; }
+            }
+            if (abre >= 0) trozos.Add(titulo.Substring(abre + 1));   // (un parentesis sin cerrar: hasta el final)
+            int dp = titulo.IndexOf(':'); if (dp > 0) trozos.Add(titulo.Substring(0, dp));
+            string tl = titulo.ToLowerInvariant();
+            foreach (string f in new[] { " feat. ", " feat ", " ft. ", " featuring " }) { int k = tl.IndexOf(f, StringComparison.Ordinal); if (k > 0) trozos.Add(titulo.Substring(k + f.Length)); }
+            foreach (string t in trozos)
+            {
+                string n = " " + MotorBusqueda.Normaliza(t) + " ";
+                if (n.Length <= 2) continue;
+                lock (rocolaOsInfModernos) { RocolaOsInfLlenaModernos(); foreach (string m in rocolaOsInfModernos) if (n.IndexOf(" " + m + " ", StringComparison.Ordinal) >= 0) return true; }
+            }
+            return false;
         }
 
         // ================================================================== la lista de gustos
