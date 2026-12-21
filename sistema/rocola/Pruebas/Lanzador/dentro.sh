@@ -231,7 +231,7 @@ colgar)   # (revision) el lanzador con su terminal de control, como lo abre S99r
 	ok "$(n SIGTERM)/$(n 'poweroff: -n$')/$(pidof rocola rocola-xp | wc -w)" "1/1/0" "el boton: rocola-xp recibe su SIGTERM (borra el estado) y no muere antes por SIGHUP"
 	limpia; mkdir -p /rocola/disco/rocola-os; touch /rocola/disco/rocola-os/probando; echo 7 > /etc/rocola-sistema-version
 	sed -n '/^\t\tif \[ -f \/rocola\/disco\/rocola-os\/probando \]; then$/,/^\t\tfi$/p' /etc/init.d/S99rocola | sed 's/-lt 90/-lt 2/; s/sleep 10/sleep 1/' > /tmp/s99.sh
-	lanza_con_terminal; sleep 3; sh /tmp/s99.sh; sleep 4; log | tail -2
+	lanza_con_terminal; sleep 3; sh /tmp/s99.sh; sleep 7; log | tail -2   # (rocola-apaga espera hasta 1 s al sync antes de pedirlo)
 	ok "$(n SIGUSR1)/$(n 'reboot:')/$(pidof rocola rocola-xp | wc -w)" "1/1/0" "S99rocola sin confirmar: rocola-xp se cierra en orden con su SIGUSR1 (conserva el estado) y no muere antes por SIGHUP" ;;
 sinprograma)   # un sistema sin rocola-xp: el aviso en la pantalla y en la bitacora, sin dar vueltas
 	mv /usr/lib/rocola-xp/rocola-xp /usr/lib/rocola-xp/x
