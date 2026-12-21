@@ -705,6 +705,10 @@ namespace Rocola
             string huella0 = cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "-";   // (30-11-2026, revision) la de AL EMPEZAR, con la que se armo la B
             RocolaOsPiezaEntrada ent = arm.Entrada;
             if (ent != null && ent.Crudo == null) ent.Crudo = new RocolaOsCrudo(r.Tasa);
+            // (la 59, sonido-3) en la A el DSEE de los agudos y el tono parejo van ANTES de este medidor: su medida ya los traeria dentro y la ganancia
+            // (RocolaOsDespues) los suma otra vez, asi que la siguiente vez sonaba mas baja. Con ellos no se guarda: lo tuyo lo mide la cola o el repaso
+            // (sin esas piezas) y la version de Spotify sigue con la mediana de la 58. En la B el tono va despues del medidor: se guarda, como siempre.
+            bool conLoDeDespues = cadena == 'A' && (r.TonoDb != null || arm.Sbr != null);
             RocolaOsTonoAcum tonoVivo = null;   // (55, TEA) la tecnica 25: el tono de la que suena entera, si aun no esta en su tabla
             if (ent != null && !spotify && RocolaOsTecnicas.TonoNuevo && !RocolaOsTonoTabla.Tiene(ruta)) { tonoVivo = new RocolaOsTonoAcum(r.Tasa); ent.Tono = tonoVivo; }
             arm.Vivo.AlAcabar = delegate (RocolaOsMedidorVivo v)
@@ -714,6 +718,7 @@ namespace Rocola
                 double sonado = v.Medidor.Cuadros / (double)Math.Max(1, v.Medidor.Tasa);
                 if (sonado < 30.0 || (dura > 0 && sonado < 0.97 * dura)) return;
                 if (tonoVivo != null) { RocolaOsTonoAcum tv = tonoVivo; RocolaOs.Hilo("tono-guarda", delegate { RocolaOsTonoTabla.Guarda(ruta, largo, creada, escrita, tv); }); }   // (55, TEA)
+                if (conLoDeDespues) return;   // (la 59, sonido-3)
                 if (cadena == 'B' && RocolaOsCadenaB.HuellaAhora != huella0) return;   // cambio un ajuste del billar mientras sonaba: no se guarda
                 RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
                 v.Medidor.Cierra(m);

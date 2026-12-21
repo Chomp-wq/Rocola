@@ -2,6 +2,8 @@
 // alguna MAL).
 //   rocola-xp --prueba-cadena-nueva pedidas     (sonido-1) si el dueno cambia un ajuste del billar que cambia la huella de la B, lo de la cola se
 //                           vuelve a pedir a la medida y el repaso se vuelve a mirar; y sin cambiar nada no se pide dos veces. (Tarda unos 10 s.)
+//   rocola-xp --prueba-cadena-nueva vivotono    (sonido-3) en la A, la medida en vivo de una que suena con el tono parejo o el DSEE (que van antes
+//                           del medidor) no se guarda: se contarian dos veces; sin ellos, y en la B, se guarda como siempre.
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -56,6 +58,41 @@ namespace Rocola
             {
                 long fin = Environment.TickCount64 + ms;
                 while (Environment.TickCount64 < fin) { Thread.Sleep(500); f.RocolaOsLatidoMedida(); if (ya != null && ya()) return; }
+            }
+
+            // ---------------- vivotono (sonido-3)
+            private sealed class Suena : ISampleProvider   // un tono de 1 kHz y 31 s
+            {
+                private int c; private readonly int total;
+                internal Suena(double seg) { total = (int)(seg * 44100); }
+                public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(44100, 2);
+                public int Read(Span<float> d)
+                {
+                    int n = Math.Min(d.Length / 2, total - c);
+                    for (int i = 0; i < n; i++, c++) d[2 * i] = d[2 * i + 1] = 0.2f * (float)Math.Sin(2 * Math.PI * 1000.0 * c / 44100.0);
+                    return n * 2;
+                }
+            }
+            private static bool SeGuarda(char cadena, bool tono, bool dsee)
+            {
+                Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+                RocolaOsReceta r = new RocolaOsReceta { Cadena = cadena, Ruta = "spotify:track:prueba59", Tasa = 44100, TonoDb = tono ? new float[] { 3, 2, 1, 0, 0, 0, 0, 0 } : null };
+                ISampleProvider x = new Suena(31);
+                RocolaOsArmada arm = new RocolaOsArmada { Receta = r, Sbr = dsee ? new SpectralTap(x) : null };
+                arm.Vivo = new RocolaOsMedidorVivo(x);
+                f.RocolaOsMedidaVivoPrepara(arm, r.Ruta, null, true);
+                RocolaOsMedidaNueva m; while (RocolaOsMedidaTrabajo.Vivas.TryDequeue(out m)) { }
+                float[] b = new float[8192]; while (arm.Vivo.Read(b, 0, b.Length) > 0) { }
+                bool hay = false; while (RocolaOsMedidaTrabajo.Vivas.TryDequeue(out m)) hay |= m.Ruta == r.Ruta && m.Cadena == cadena;
+                return hay;
+            }
+            internal static int VivoTono()
+            {
+                Si("la A sin tono ni agudos: la medida en vivo se guarda, como siempre", SeGuarda('A', false, false));
+                Si("la A con el tono parejo: no se guarda (el tono va antes del medidor y la ganancia lo suma otra vez)", !SeGuarda('A', true, false));
+                Si("la A con el DSEE de los agudos: no se guarda", !SeGuarda('A', false, true));
+                Si("la B con el tono (va despues del medidor): se guarda, como siempre", SeGuarda('B', true, false));
+                return Fin();
             }
         }
     }
