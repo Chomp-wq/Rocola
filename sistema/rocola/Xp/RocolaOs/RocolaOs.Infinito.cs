@@ -673,7 +673,7 @@ namespace Rocola
                     p.Pais = a.Pais;
                     p.Gusto = ix.GustoCancion.Contains(p.Clave);
                     RocolaOsInfSonido ms;
-                    if (RocolaOsInfSonidoDe(t.Path, out ms) && ms.Vale) { p.Intens = ms.Intensidad; p.Conf = 1; a.IntSuma += ms.Intensidad; a.IntN++; }
+                    if (RocolaOsInfSonidoDe(t.Path, out ms) && ms.Vale) { p.Intens = ms.Intensidad; p.Conf = 1; a.IntSuma += ms.Intensidad; a.IntN++; p.DurMs = (int)(ms.Segundos * 1000); }
                     porTitulo[tk] = p;
                 }
             }

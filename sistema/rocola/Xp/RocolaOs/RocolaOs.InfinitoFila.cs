@@ -449,6 +449,9 @@ namespace Rocola
             if (x.Ruta != null)
             {
                 if (x.T == null || EstaDanada(x.T.Path)) return false;
+                // (infinito-b5) el limite de 1:30 a 8 min tambien en tu musica: la duracion que XP ya sabe (un popurri de una hora no entra)
+                double dura = SegundosDe(x.T.Path) * 1000.0;
+                if (dura > 0 && (dura < RocolaOsInfMinMs || dura > RocolaOsInfMaxMs)) { RocolaOs.Apunta(RocolaOsInfFuncion, "«" + x.Titulo + "» dura " + (dura / 1000).ToString("0", CultureInfo.InvariantCulture) + " s: no entra"); return false; }
                 it = new PlayItem(); it.IsVideo = false; it.Song = x.T; it.Disc = RocolaOsDoradoDisco(x.T, x.D);
             }
             else
@@ -653,12 +656,12 @@ namespace Rocola
                 if (p.Ruta == null) continue;
                 if (ix != null) RocolaOsInfLeeEtiqueta(ix, p);
                 if (p.Conf >= 0.99f) continue;
-                if (RocolaOsInfSonidoDe(p.Ruta, out s)) { if (s.Vale) { p.Intens = s.Intensidad; p.Conf = 1; } continue; }
+                if (RocolaOsInfSonidoDe(p.Ruta, out s)) { if (s.Vale) { p.Intens = s.Intensidad; p.Conf = 1; p.DurMs = (int)(s.Segundos * 1000); } continue; }
                 bool ok = false;
                 try { ok = File.Exists(p.Ruta) && RocolaOsInfMide(p.Ruta, out s); } catch { ok = false; }
                 if (!ok) { s = new RocolaOsInfSonido(); lock (rocolaOsInfSonidos) rocolaOsInfSonidos[p.Ruta] = s; continue; }   // (no se pudo: no se reintenta en la sesion)
                 RocolaOsInfGuardaSonido(p.Ruta, s);
-                p.Intens = s.Intensidad; p.Conf = 1; n++; rocolaOsInfMedidasHoy++;
+                p.Intens = s.Intensidad; p.Conf = 1; p.DurMs = (int)(s.Segundos * 1000); n++; rocolaOsInfMedidasHoy++;
                 InfArtista a; if (ix != null && ix.Artistas.TryGetValue(p.ArtKey, out a)) { a.IntSuma += s.Intensidad; a.IntN++; }
                 Thread.Sleep(30);   // (que respire el disco)
             }

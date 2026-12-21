@@ -22,6 +22,7 @@ namespace Rocola
     internal struct RocolaOsInfSonido
     {
         internal float Intensidad, Bpm, Golpes, Pulso, BrilloDb, CrestaDb, GravesDb, NivelDb, VarDb, GolpesG, GolpesA, LlenoDb, Cruces;
+        internal float Segundos;   // lo que dura la cancion entera (0: no se sabe)
         internal bool Vale;
         internal string Texto()
         {
@@ -187,6 +188,7 @@ namespace Rocola
                         while (faltan > 0 && (k = s.Read(b, 0, (int)Math.Min(b.Length, faltan))) > 0) { rocolaOsInfMedidor.Alimenta(b, k); faltan -= k; }
                     }
                     r = rocolaOsInfMedidor.Termina();
+                    r.Segundos = (float)total;
                 }
                 return r.Vale;
             }
@@ -213,7 +215,8 @@ namespace Rocola
                         string[] c = l.Split('\t');
                         float i, bpm;
                         if (c.Length < 3 || !float.TryParse(c[0], NumberStyles.Float, CultureInfo.InvariantCulture, out i) || !float.TryParse(c[1], NumberStyles.Float, CultureInfo.InvariantCulture, out bpm) || i < 0 || i > 1) continue;
-                        rocolaOsInfSonidos[c[2]] = new RocolaOsInfSonido { Intensidad = i, Bpm = bpm, Vale = true };
+                        float seg = 0; if (c.Length >= 4) float.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out seg);   // (los renglones de antes no la traen)
+                        rocolaOsInfSonidos[c[2]] = new RocolaOsInfSonido { Intensidad = i, Bpm = bpm, Segundos = seg, Vale = true };
                     }
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsInfFuncion, "leer las intensidades guardadas", ex); }
@@ -231,8 +234,8 @@ namespace Rocola
                     bool nuevo = !File.Exists(archivo);
                     using (StreamWriter w = new StreamWriter(archivo, true, new UTF8Encoding(false)))
                     {
-                        if (nuevo) w.Write("# el infinito: la intensidad (0 tranquila a 1 movida) y el tempo medidos de cada cancion de tu musica\n");
-                        w.Write(r.Intensidad.ToString("0.000", CultureInfo.InvariantCulture) + "\t" + r.Bpm.ToString("0", CultureInfo.InvariantCulture) + "\t" + ruta.Replace('\t', ' ').Replace('\n', ' ') + "\n");
+                        if (nuevo) w.Write("# el infinito: la intensidad (0 tranquila a 1 movida) y el tempo medidos de cada cancion de tu musica (y sus segundos, al final)\n");
+                        w.Write(r.Intensidad.ToString("0.000", CultureInfo.InvariantCulture) + "\t" + r.Bpm.ToString("0", CultureInfo.InvariantCulture) + "\t" + ruta.Replace('\t', ' ').Replace('\n', ' ') + "\t" + r.Segundos.ToString("0", CultureInfo.InvariantCulture) + "\n");
                     }
                 }
                 catch { }

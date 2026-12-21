@@ -449,6 +449,25 @@ namespace Rocola
                 InfSi("con 40 canciones repite pero nunca se calla (" + chica[0] + " repetidas, " + chica[1] + " sin nada)", chica[1] == 0 && chica[0] > 0);
             }
 
+            // ---------- (infinito-b5) UNA DE 40 s Y UNA DE 60 MIN de tu musica no entran (la duracion la da el medidor)
+            {
+                InfIndice dx = new InfIndice();
+                InfArtista a = InfLocal(dx, "Cumbieros", "Cumbia", 2000, "MX", "Corta", "Popurri", "Normal", "Otra normal");
+                foreach (Album al in a.Discos) foreach (Track t in al.Tracks)
+                    lock (rocolaOsInfSonidos) rocolaOsInfSonidos[t.Path] = new RocolaOsInfSonido { Intensidad = 0.6f, Segundos = t.Title == "Corta" ? 40 : t.Title == "Popurri" ? 3600 : 200, Vale = true };
+                RocolaOsInfCierraIndice(dx, new List<InfGusto>());
+                int malas = 0, buenas = 0;
+                for (int i = 0; i < 100; i++)
+                {
+                    InfPedido p = new InfPedido { Firma = "d" };
+                    p.Semillas.Add(InfSem(dx, "Cumbieros", "Normal", 2, true));
+                    InfEleccion e = RocolaOsInfElige(dx, p, rnd, null);
+                    if (e.Pieza == null) continue;
+                    if (e.Pieza.Titulo == "Corta" || e.Pieza.Titulo == "Popurri") malas++; else buenas++;
+                }
+                InfSi("de tu musica, ni la de 40 s ni la de 60 min (" + malas + " de " + (malas + buenas) + ")", malas == 0 && buenas > 0);
+            }
+
             // ---------- LA FILA
             // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
             {
