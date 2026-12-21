@@ -323,7 +323,7 @@ function luzC(n){return n==1?' bien':n==3?' mal':n==2?' am':''}
 function hFila(t,f,x){
  var id=t+'-'+f,k=x.k;
  if(k=='x')return '';
- if(k=='i')return '<div class="fr'+(x.g?' g':'')+'"><div class="sw"><div><b>'+esc(x.n)+(x.nuevo?' <span class="chip c">NUEVO</span>':'')+'</b>'+(x.d?'<div class="pq">'+esc(x.d)+'</div>':'')+(x.a?'<div class="pq ay">'+esc(x.a)+'</div>':'')+'</div><button class="int'+(x.v?' on':'')+'" type="button" data-a="int" data-t="'+t+'" data-f="'+f+'" data-n="'+esc(x.n)+'" aria-label="'+esc(x.n)+'"'+(x.g?' disabled':'')+'></button></div>'+(x.g?'<div class="mot">'+esc(x.g)+'</div>':'')+'</div>';
+ if(k=='i')return '<div class="fr'+(x.g?' g':'')+'"><div class="sw"><div><b>'+esc(x.n)+(x.nuevo?' <span class="chip c">NUEVO</span>':'')+'</b>'+(x.d?'<div class="pq">'+esc(x.d)+'</div>':'')+(x.a?'<div class="pq ay">'+esc(x.a)+'</div>':'')+(x.av?'<div class="mot">'+esc(x.av)+'</div>':'')+'</div><button class="int'+(x.v?' on':'')+'" type="button" data-a="int" data-t="'+t+'" data-f="'+f+'" data-n="'+esc(x.n)+'" aria-label="'+esc(x.n)+'"'+(x.g?' disabled':'')+'></button></div>'+(x.g?'<div class="mot">'+esc(x.g)+'</div>':'')+'</div>';
  if(k=='d'){A.tx[id]={tx:x.tx,min:x.min,paso:x.paso};
   return '<div class="fr'+(x.g?' g':'')+'"><div class="fila"><span><b>'+esc(x.n)+'</b></span><span class="mu" id="v'+id+'">'+esc(x.tv)+'</span></div>'+
   '<input type="range" min="'+x.min+'" max="'+x.max+'" step="'+x.paso+'" value="'+x.v+'" data-a="des" data-t="'+t+'" data-f="'+f+'" data-n="'+esc(x.n)+'"'+(x.g?' disabled':'')+'>'+(x.d?'<div class="pq">'+esc(x.d)+'</div>':'')+(x.g?'<div class="mot">'+esc(x.g)+'</div>':'')+'</div>'}

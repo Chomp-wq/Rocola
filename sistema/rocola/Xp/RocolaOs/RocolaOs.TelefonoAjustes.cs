@@ -64,7 +64,7 @@ namespace Rocola
             new[] { "abre", "Graves y madrugada" }, new[] { "abre", "Ecualizador…" }, new[] { "abre", "La biblioteca…" }, new[] { "abre", "Ver la lista" }, new[] { "abre", "Ver detalles" },
             new[] { "abre", "Afinar con el celular" }, new[] { "abre", "Medir el convertidor…" }, new[] { "abre", "Ajustar el amplificador" }, new[] { "abre", "Elegir la ciudad" },
             new[] { "abre", "Más tamaños" }, new[] { "abre", "Poner a mano" }, new[] { "vuelve", "Cancelar" },
-            new[] { "conf", "Reiniciar ahora" }, new[] { "conf", "Reabrir la rocola ahora" }, new[] { "conf", "Poner esta fecha y hora" },
+            new[] { "conf", "Reiniciar ahora" }, new[] { "conf", "Reabrir la rocola ahora" }, new[] { "conf", "Reabrir ahora" }, new[] { "conf", "Poner esta fecha y hora" },
             new[] { "aviso:Suenan tonos de prueba por las bocinas durante 50 segundos, con el volumen puesto. Baja las perillas del amplificador antes de empezar. ¿Medir ahora?", "Medir el convertidor (50 s)" },
             new[] { "aviso:Suenan tonos de prueba por las bocinas durante unos 50 segundos, con el volumen puesto. Baja las perillas del amplificador antes de empezar. ¿Medir ahora?", "Medir la salida de la placa" },
             new[] { "aviso:Suena una señal fuerte por las bocinas hasta 3 minutos. Baja a cero las perillas del amplificador (las de la rocola y las de micrófono) antes de empezar. ¿Tocar la señal?", "Tocar la señal de ajuste" },
@@ -215,6 +215,14 @@ namespace Rocola
                 UnicaFilaInterruptor fi = fila as UnicaFilaInterruptor;
                 if (fi != null)
                     return "{\"k\":\"i\",\"n\":" + TelAjS(fi.Nombre) + ",\"d\":" + TelAjS(fi.Desc) + (string.IsNullOrEmpty(fi.Ayuda) ? "" : ",\"a\":" + TelAjS(fi.Ayuda)) + ",\"v\":" + fi.Valor() + ",\"g\":" + (TelAjMotivo(fi, fi.Motivo) is string mi ? TelAjS(mi) : "null") + ",\"nuevo\":" + TelB(fi.Nuevo) + "}";
+                // (la 59, tel-59) los que empiezan al reabrir (Spotify en la rocola, Cielo vivo, el vidrio...) son otra clase: sin este caso no salian en el telefono
+                UnicaFilaInterruptorAviso fn = fila as UnicaFilaInterruptorAviso;
+                if (fn != null)
+                {
+                    string mn = TelAjMotivo(fn, fn.Motivo), av = null;
+                    if (mn == null && fn.Aviso != null) { try { av = fn.Aviso(); } catch { } }
+                    return "{\"k\":\"i\",\"n\":" + TelAjS(fn.Nombre) + ",\"d\":" + TelAjS(fn.Desc) + ",\"v\":" + fn.Valor() + ",\"g\":" + (mn != null ? TelAjS(mn) : "null") + (av != null ? ",\"av\":" + TelAjS(av) : "") + ",\"nuevo\":" + TelB(fn.Nuevo) + "}";
+                }
                 UnicaFilaDeslizador fd = fila as UnicaFilaDeslizador;
                 if (fd != null)
                 {
@@ -258,6 +266,9 @@ namespace Rocola
                 if (ft != null)
                 {
                     string tx = ""; try { tx = ft.Texto() ?? ""; } catch { }
+                    // (la 59, tel-59) el QR no sale en el telefono: sus letreros mandan a la rocola en vez de pedir que se escanee
+                    if (vista.S.Id == "telefono" && (tx.StartsWith("Escanéalo", StringComparison.Ordinal) || tx.StartsWith("El QR caducó", StringComparison.Ordinal) || tx.StartsWith("Toca «Enlazar otro teléfono»", StringComparison.Ordinal)))
+                        tx = "Para enlazar otro teléfono, abre esto en la rocola.";
                     int luz = 0; try { if (ft.Luz != null) luz = (int)ft.Luz(); } catch { }
                     return "{\"k\":\"t\",\"t\":" + TelAjS(tx) + ",\"luz\":" + luz + ",\"grande\":" + TelB(ft.Grande) + "}";
                 }
@@ -280,6 +291,21 @@ namespace Rocola
                             if (i > 0) b.Append(',');
                             b.Append('[').Append(TelAjS(items[i].Length > 0 ? items[i][0] : "")).Append(',').Append(TelAjS(items[i].Length > 1 ? items[i][1] : "")).Append(']');
                         }
+                    return b.Append("]}").ToString();
+                }
+                // (la 59, tel-59) la lista de dos renglones de los telefonos (con roles o llave segura): en el telefono solo se mira
+                UnicaFilaLista2 f2 = fila as UnicaFilaLista2;
+                if (f2 != null)
+                {
+                    RocolaOsTelefonoEnlazado[] l2 = RocolaOsTelefono.Lista();
+                    bool s1 = RocolaOsTelSeguro.Encendida || RocolaOsTelefono.HayCon('s'), r2 = RocolaOsTelSeguro.RolesActiva || RocolaOsTelefono.HayCon('e');
+                    StringBuilder b = new StringBuilder("{\"k\":\"l\",\"el\":false,\"sel\":-1,\"i\":[");
+                    for (int i = 0; i < l2.Length && i < Math.Max(1, f2.Filas); i++)
+                    {
+                        RocolaOsTelefonoEnlazado t = l2[i];
+                        string nom = t.Nombre + (r2 ? (t.Encargado ? " · Encargado" : " · Dueño") : "") + (s1 && !t.Seguro ? " · enlazar otra vez" : "");
+                        b.Append(i > 0 ? "," : "").Append('[').Append(TelAjS(nom)).Append(',').Append(TelAjS(UnicaTelCuando(t.Ultima))).Append(']');
+                    }
                     return b.Append("]}").ToString();
                 }
                 UnicaFilaPieza fp = fila as UnicaFilaPieza;
@@ -464,11 +490,12 @@ namespace Rocola
             {
                 UnicaMando mando = fila as UnicaMando;
                 if (mando == null || fila.Oculta || mando.Nombre != TelAjTx(q, "n")) { codigo = 409; mal = "Ese mando cambió. Vuelve a mirar."; return null; }
-                string motivo = TelAjMotivo(mando, mando is UnicaFilaInterruptor ? ((UnicaFilaInterruptor)mando).Motivo : mando is UnicaFilaDeslizador ? ((UnicaFilaDeslizador)mando).Motivo : ((UnicaFilaEleccion)mando).Motivo);
+                bool interruptor = mando is UnicaFilaInterruptor || mando is UnicaFilaInterruptorAviso;
+                string motivo = TelAjMotivo(mando, mando is UnicaFilaInterruptor ? ((UnicaFilaInterruptor)mando).Motivo : mando is UnicaFilaInterruptorAviso ? ((UnicaFilaInterruptorAviso)mando).Motivo : mando is UnicaFilaDeslizador ? ((UnicaFilaDeslizador)mando).Motivo : ((UnicaFilaEleccion)mando).Motivo);
                 if (motivo != null) { codigo = 409; mal = motivo; return null; }
                 int val = TelAjInt(q, "v", int.MinValue);
                 if (val == int.MinValue) { codigo = 400; mal = "Falta el valor."; return null; }
-                if (mando is UnicaFilaInterruptor) val = val != 0 ? 1 : 0;
+                if (interruptor) val = val != 0 ? 1 : 0;
                 else if (mando is UnicaFilaEleccion) { int n = ((UnicaFilaEleccion)mando).Opciones.Length; if (val < 0 || val >= n) { codigo = 400; mal = "Esa opción no existe."; return null; } }
                 else
                 {
