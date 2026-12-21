@@ -158,6 +158,7 @@ si "una version en sistema-malas no se ofrece ni se baja: al dia" bash -c "[ '$(
 limpia; publica 8; : > "$W/run/rocola-disco-revisar"
 act bajar
 si "con el disco sin revisar: fase=espera (no baja)" bash -c "[ '$(campo fase)' = espera ] && [ $(bajo) = 0 ]"
+si "(la 59, sistema-bug-2) y dice apagar y prender (ya no manda a Windows XP)" bash -c "grep -q '^mensaje=.*apaga y prende la rocola; al prender lo revisa sola' '$W/run/rocola-actualiza-estado' && ! grep -q 'Windows XP' '$W/run/rocola-actualiza-estado' '$W/run/rocola-actualiza.txt'"
 limpia; publica 8; rm -f "$W/disco/rocola-os/arranque.cfg"
 act mirar
 si "sin sistema instalado en el disco: fase=sin_disco (y dice cual es la ultima: 8)" bash -c "[ '$(campo fase)' = sin_disco ] && [ '$(campo ultima)' = 8 ]"

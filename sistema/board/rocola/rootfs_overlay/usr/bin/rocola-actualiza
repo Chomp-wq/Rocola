@@ -415,8 +415,8 @@ if [ -f "$OS/arranque.cfg" ]; then
 		else FASE=probando; MENSAJE="Probando el sistema $sis: se da por bueno si la rocola se queda abierta 2 minutos."; fi
 	elif [ -n "$n" ] && [ "$n" -gt "$sis" ] && [ -f "$RUN/rocola-disco-revisar" ]; then
 		# el disco vino marcado «sin revisar» (un apagon; S99rocola): un sistema nuevo son 1,4 GB que caerian en un NTFS sin revisar
-		dice="$dice; sistema $n: espera a que Windows XP revise el disco (un apagon lo dejo marcado: prende en Windows XP y no toques nada mientras lo revisa)"
-		FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."
+		dice="$dice; sistema $n: espera a que se revise el disco (un apagon lo dejo marcado: apaga y prende la rocola; al prender lo revisa sola)"
+		FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: apaga y prende la rocola; al prender lo revisa sola."
 	elif [ -n "$n" ] && [ "$n" -gt "$sis" ]; then
 		FASE=hay_nueva; MENSAJE="Hay un sistema nuevo: el $n."
 		libre=$(df -k "$OS" | awk 'NR==2 {print $4}'); ocupa=$(du -sk "$OS/$otro" 2>/dev/null | awk '{print $1}')
@@ -490,8 +490,8 @@ if [ -f "$OS/arranque.cfg" ]; then
 				# (revision 51, G2) el disco puede haber quedado marcado «sin revisar» despues de mirarlo (arriba) y antes de escribirle: se vuelve a mirar
 				if [ -f "$RUN/rocola-disco-revisar" ]; then
 					rm -rf "$B"; sync
-					dice="$dice; sistema $n: espera a que Windows XP revise el disco"
-					FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."; ARCHIVO=; BYTES=0; TOTAL=0
+					dice="$dice; sistema $n: espera a que se revise el disco (apaga y prende la rocola; al prender lo revisa sola)"
+					FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: apaga y prende la rocola; al prender lo revisa sola."; ARCHIVO=; BYTES=0; TOTAL=0
 				elif [ -e "$DET" ]; then detenida_fin   # (la 59) la ultima mirada antes de borrar la version anterior: «Detener» en el ultimo segundo de «comprobando»
 				else
 				# la copia que se rehace deja de servir de vuelta atras mientras tanto: el menu ya no la ofrece (no tiene sistema.img)
@@ -532,8 +532,8 @@ if [ -f "$OS/arranque.cfg" ]; then
 						# la siguiente vez, que lo vuelve a escribir encima
 						[ "$r2" = 3 ] || quita_copia; rm -rf "$B"; sync
 						if [ "$r" = 0 ] && [ "$r2" = 3 ]; then
-							dice="$dice; sistema $n: espera a que Windows XP revise el disco"
-							FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: prende en Windows XP y deja que lo revise."; ARCHIVO=; BYTES=0; TOTAL=0
+							dice="$dice; sistema $n: espera a que se revise el disco (apaga y prende la rocola; al prender lo revisa sola)"
+							FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: apaga y prende la rocola; al prender lo revisa sola."; ARCHIVO=; BYTES=0; TOTAL=0
 						else
 							apunta "No se pudo preparar el sistema $n: $FALLO (arranque.cfg no se toco)"; cuenta_fallo
 							dice="$dice; no se pudo preparar el sistema $n ($FALLO)"
