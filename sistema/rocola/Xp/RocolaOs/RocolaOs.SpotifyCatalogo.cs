@@ -169,7 +169,7 @@ namespace Rocola
                         if (error == RocolaOsSpotifyCatalogoApi.Dejada) { rocolaOsSpTarjetasAdelantadas.Remove(a); if (rocolaOsSpAdelantosBuscador > 0) rocolaOsSpAdelantosBuscador--; return; }   // (la 53, A2) el cursor se fue: ni red ni tope gastado
                         RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco);
                     });
-                }, delegate { return ReferenceEquals(Volatile.Read(ref rocolaOsSpTarjetaMirada), it); });
+                }, delegate { return ReferenceEquals(Volatile.Read(ref rocolaOsSpTarjetaMirada), it); }, RocolaOsSpotifyCatalogoApi.NivelFondo);
             }
             else if (rocolaOsSpParedDe != null && rocolaOsSpParedDe.TryGetValue(a, out q) && !string.IsNullOrEmpty(q.De))
             {   // «Todos los discos de «lo escrito»»
@@ -191,8 +191,8 @@ namespace Rocola
             {
                 RocolaOsSpotifyCatalogoPagina pg = r as RocolaOsSpotifyCatalogoPagina;
                 if (pg != null && pg.Total > RocolaOsSpotifyCatalogoApi.PorPaginaPared && pg.Crudos > 0 && !RocolaOsSpotifyCatalogoApi.Frena)
-                    RocolaOsSpotifyCatalogoApi.PidePagina(tipo, de, RocolaOsSpotifyCatalogoApi.PorPaginaPared, null, sigue);
-            }, sigue);
+                    RocolaOsSpotifyCatalogoApi.PidePagina(tipo, de, RocolaOsSpotifyCatalogoApi.PorPaginaPared, null, sigue, RocolaOsSpotifyCatalogoApi.NivelFondo);
+            }, sigue, RocolaOsSpotifyCatalogoApi.NivelFondo);
             return true;
         }
         private static bool RocolaOsEsSpotify(Track t) { return t != null && t.Path != null && t.Path.StartsWith("spotify:track:", StringComparison.Ordinal); }
@@ -702,8 +702,8 @@ namespace Rocola
             {
                 RocolaOs.Encarga("spotify_catalogo:disco", delegate { RocolaOsSpotifyCatalogoLlegoDisco(a, r as RocolaOsSpotifyCatalogoDisco, error, desdeBuscador, yo, enPared, escritoAl); });
             };
-            if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo);
-            else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo);
+            if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo, null, RocolaOsSpotifyCatalogoApi.NivelAbre);
+            else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo, null, RocolaOsSpotifyCatalogoApi.NivelAbre);
         }
         private void RocolaOsSpotifyCatalogoLlegoDisco(Album a, RocolaOsSpotifyCatalogoDisco d, string error, bool desdeBuscador, int yo, bool enPared, string escritoAl)
         {

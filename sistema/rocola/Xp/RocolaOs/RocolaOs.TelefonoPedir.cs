@@ -307,7 +307,7 @@ namespace Rocola
                         if (!ya && t - tfSpUltima >= 1500)
                         {
                             tfSpPedidas[norm] = t; tfSpUltima = t; if (tfSpPedidas.Count > 100) tfSpPedidas.Clear();
-                            RocolaOsSpotifyCatalogoApi.BuscaAparte(texto, delegate (object r, string e) { });
+                            RocolaOsSpotifyCatalogoApi.BuscaAparte(texto, delegate (object r, string e) { }, RocolaOsSpotifyCatalogoApi.NivelAbre);
                             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» busca «" + texto + "» (tambien en Spotify)");
                         }
                     }

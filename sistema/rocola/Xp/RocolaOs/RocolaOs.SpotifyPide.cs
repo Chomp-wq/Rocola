@@ -420,7 +420,7 @@ namespace Rocola
                 if (d == null || string.IsNullOrEmpty(d.PortadaUrl)) { RocolaOsSpotify.Apunta("sin portada para " + p.Uri + ": su disco no la trae (" + (error ?? "sin portada") + ")"); return; }
                 p.PortadaUrl = d.PortadaUrl;
                 RocolaOsSpotify.PidePortada(p);
-            });
+            }, null, RocolaOsSpotifyCatalogoApi.NivelFondo);
         }
         // (encargo, en la pantalla) la portada de esa uri ya esta en /run: a lo que suena y a la cola que no la tenian
         internal void RocolaOsSpotifyPortadaLlego(RocolaOsSpotifyPista p, string ruta)

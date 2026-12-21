@@ -79,6 +79,11 @@ namespace Rocola
             Si("C14: 8 pedidos iguales se juntan en uno y los 8 reciben su respuesta (" + pedidos + " pedido, " + resp + " respuestas)", pedidos == 1 && resp == 8);
             RocolaOsSpotifyCatalogoApi.PruebaJunta(20, out pedidos, out resp);
             Si("C14: 20 pedidos iguales: ninguno lleva mas de " + (RocolaOsSpotifyCatalogoApi.TopeFusiones + 1) + " juntos (3 pedidos, y las 20 respuestas; salio " + pedidos + " y " + resp + ")", pedidos == 3 && resp == 20);
+            // spotify-7: la cola del catalogo sale por niveles (abrir o buscar, la ficha, lo de fondo) y lo que espera 5 s sube
+            string orden = RocolaOsSpotifyCatalogoApi.PruebaOrden(new[] { new[] { 2, 0 }, new[] { 2, 0 }, new[] { 1, 0 }, new[] { 2, 0 }, new[] { 2, 0 }, new[] { 0, 0 } });
+            Si("spotify-7: lo recien abierto (el 6.o en llegar) sale primero, luego la ficha y el fondo en su orden (" + orden + ")", orden == "520134");
+            orden = RocolaOsSpotifyCatalogoApi.PruebaOrden(new[] { new[] { 2, 11000 }, new[] { 1, 0 }, new[] { 2, 6000 }, new[] { 0, 0 } });
+            Si("spotify-7: lo de fondo que lleva 5 s sube un nivel y 10 s dos: no se queda sin salir (" + orden + ")", orden == "0312");
             // C11 y C10: el diccionario de lo aprendido
             bool sincAntes = RocolaOsBuscador2.Sincrono; RocolaOsBuscador2.Sincrono = true;
             RocolaOsBuscador2Dic.OlvidaAprendido();

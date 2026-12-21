@@ -406,7 +406,7 @@ namespace Rocola
             // en la cola la pagina que se mira es otra, se deja sin preguntar (lo lee el hilo del catalogo: solo PaginaPub, volatil)
             int pa = 0, pb = 0, i0, i1;
             if (p.Inicio.TryGetValue(b, out i0) && p.Fin.TryGetValue(b, out i1)) { pa = i0 / PageSize; pb = i1 / PageSize; }
-            RocolaOsSpotifyCatalogoApi.PidePagina(p.Tipo, p.De, desde, listo, delegate { int m = p.PaginaPub; return m >= pa && m <= pb; });
+            RocolaOsSpotifyCatalogoApi.PidePagina(p.Tipo, p.De, desde, listo, delegate { int m = p.PaginaPub; return m >= pa && m <= pb; }, RocolaOsSpotifyCatalogoApi.NivelAbre);
         }
         private void RocolaOsSpotifyLlegoBloque(RocolaOsSpotifyPared p, int b, RocolaOsSpotifyCatalogoPagina pg, string error)
         {

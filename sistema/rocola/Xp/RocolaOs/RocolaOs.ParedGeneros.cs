@@ -1132,12 +1132,12 @@ namespace Rocola
             {
                 RocolaOs.Encarga("pared_generos:disco", delegate { RocolaOsPgLlegoDisco(a, d, r as RocolaOsSpotifyCatalogoDisco, error); });
             };
-            if (d.IdSpotify.Length > 0) RocolaOsSpotifyCatalogoApi.AbreDisco(d.IdSpotify, llego);
+            if (d.IdSpotify.Length > 0) RocolaOsSpotifyCatalogoApi.AbreDisco(d.IdSpotify, llego, null, RocolaOsSpotifyCatalogoApi.NivelAbre);
             else RocolaOsSpotifyCatalogoApi.BuscaDiscoDelCatalogo(d.Art.Nombre, d.Nombre, delegate (object r, string error)
             {
                 RocolaOsSpotifyCatalogoDisco x = r as RocolaOsSpotifyCatalogoDisco;
                 if (x == null) { llego(null, error); return; }
-                RocolaOsSpotifyCatalogoApi.AbreDisco(x.Id, llego);   // (detras, en la cola del catalogo)
+                RocolaOsSpotifyCatalogoApi.AbreDisco(x.Id, llego, null, RocolaOsSpotifyCatalogoApi.NivelAbre);   // (detras, en la cola del catalogo)
             }, d.Art.IdSpotify);
             RocolaOs.Apunta("pared_generos", "se abre un disco del catalogo: «" + d.Art.Nombre + " - " + d.Nombre + "» (" + (d.IdSpotify.Length > 0 ? "con su id" : "sin id: se busca") + ")");
             return true;

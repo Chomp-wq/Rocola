@@ -620,7 +620,7 @@ namespace Rocola
             {
                 rocolaOsInfLlegadas.Enqueue(new KeyValuePair<InfArtista, object>(a, r));
                 rocolaOsInfDespierta.Set();
-            });
+            }, null, RocolaOsSpotifyCatalogoApi.NivelFondo);
             return true;
         }
         // LO YA BUSCADO (clave -> su cancion de Spotify): rocola_infinito_uris.txt, para no preguntar dos veces por la misma (solo ids, nombres y numeros)
