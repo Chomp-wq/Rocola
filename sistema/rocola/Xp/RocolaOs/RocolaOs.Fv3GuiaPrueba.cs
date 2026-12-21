@@ -211,6 +211,56 @@ namespace Rocola
                 Si(Math.Abs(xb - xa - 2 * 23.2f) < 4 && Math.Abs(yb - ya) < 4, "paso 10: para la «E» el cursor sube otra vez a la fila de la Q y llega a la E antes de escribir «Be»");
                 Si(amarillaOrojaSolas, "paso 10: el rojo no se aprieta (solo se dice que borra)");
             }
+            // (la 59, ERRORES-59 punto 30) el paso 10 HECHO EN EL TECLADO DE VERDAD: las flechas y el verde que aprieta la mano, en el orden en que se ven, se le dan a un buscador de la
+            // rocola (el de las portadas, el del bar: Form1.RocolaOsTecladoGuia, con la MISMA funcion de las flechas, MoveSel) a cuatro medidas de pantalla. Despues de cada flecha el cursor
+            // del dibujo debe estar en la misma tecla que el de verdad, y con los dos verdes se escribe la B y la E. (Hasta la 58, desde la B la guia subia guardando el numero de tecla -a la G-
+            // y la rocola sube a la tecla mas cercana -a la H-: la guia escribia «BR».)
+            {
+                double ini = RocolaOsGuia.Ini[9];
+                // lo que aprieta la mano, en orden: cada vez que se enciende una flecha (0 arriba, 1 abajo, 2 izquierda, 3 derecha) o el verde (4), y cuando
+                List<int> que = new List<int>(); List<double> cuando = new List<double>(); int antes = -1;
+                for (double t = 0; t < RocolaOsGuia.Dur[9]; t += 10)
+                {
+                    int n = Cuenta(ini + t, 1f), ahora = -1;
+                    for (int d = 0; d < 4; d++) if (Esta(n, RocolaOsGuia.FL_ON + d, out _)) ahora = d;
+                    if (Esta(n, RocolaOsGuia.VS_ON, out _)) ahora = 4;
+                    if (ahora >= 0 && ahora != antes) { que.Add(ahora); cuando.Add(t); }
+                    antes = ahora;
+                }
+                // donde dibuja el cursor la guia despues de cada flecha (el movimiento dura 0,2 s desde 0,05 s despues de encenderse la flecha), en fila y columna del teclado de la 54
+                // (las teclas del dibujo cada 23,2 de ancho y 23 de alto, desde la Q; la fila ZXCVBNM corrida 1,5 teclas)
+                float xq = 0, yq = 0; { int n = Cuenta(ini + 500, 1f); X(n, RocolaOsGuia.TECLA_SEL, out xq); Y(n, RocolaOsGuia.TECLA_SEL, out yq); }
+                int[] filaD = new int[que.Count], colD = new int[que.Count];
+                string flechas = "";
+                for (int i = 0; i < que.Count; i++)
+                {
+                    flechas += que[i] == 0 ? "arriba " : que[i] == 1 ? "abajo " : que[i] == 2 ? "izquierda " : que[i] == 3 ? "derecha " : "VERDE ";
+                    if (que[i] == 4) continue;
+                    int n = Cuenta(ini + cuando[i] + 280, 1f); float x, y;
+                    X(n, RocolaOsGuia.TECLA_SEL, out x); Y(n, RocolaOsGuia.TECLA_SEL, out y);
+                    filaD[i] = 1 + (int)Math.Round((y - yq) / 23f);
+                    colD[i] = (int)Math.Round((x - xq) / 23.2f - (filaD[i] == 3 ? 1.5f : 0f));
+                }
+                int nFlechas = 0, nVerdes = 0; foreach (int q in que) if (q == 4) nVerdes++; else nFlechas++;
+                Si(nVerdes == 2 && nFlechas == RocolaOsGuia.MueveEscribe.Length && RocolaOsGuia.TeclasEscribe.Length == 2 * (nFlechas + 1),
+                    "paso 10: la mano aprieta " + nFlechas + " flechas y 2 veces el verde: " + flechas.Trim());
+                // las medidas del buscador en la rocola (la pantalla menos 86 de alto: Form1.Biblioteca.cs SearchOverlayRect): 1024x768, 1280x1024 (el bar), 1920x1080 y 800x600
+                foreach (int[] wh in new[] { new[] { 1024, 682 }, new[] { 1280, 938 }, new[] { 1920, 994 }, new[] { 800, 514 } })
+                {
+                    Form1.RocolaOsTecladoGuia tk = new Form1.RocolaOsTecladoGuia(wh[0], wh[1]);
+                    string escrito = "", ruta = tk.Letra, distinta = "";
+                    for (int i = 0; i < que.Count && tk.Falla == null; i++)
+                    {
+                        if (que[i] == 4) { escrito += tk.Letra; ruta += "(verde)"; continue; }
+                        tk.Flecha(que[i] == 2 ? -1 : que[i] == 3 ? 1 : 0, que[i] == 0 ? -1 : que[i] == 1 ? 1 : 0);
+                        ruta += " " + tk.Letra;
+                        if ((tk.Fila != filaD[i] || tk.Columna != colD[i]) && distinta.Length == 0)
+                            distinta = "; en la flecha " + (i + 1) + " la rocola va a la fila " + tk.Fila + " tecla " + tk.Columna + " y la guia dibuja la fila " + filaD[i] + " tecla " + colD[i];
+                    }
+                    Si(tk.Falla == null && distinta.Length == 0 && escrito == "BE", "paso 10 en el teclado de verdad (el buscador de " + wh[0] + "x" + wh[1] + "): pasa por " + ruta
+                        + " y escribe «" + escrito + "» (debe ser «BE»), con el cursor del dibujo en la misma tecla" + (tk.Falla != null ? " (" + tk.Falla + ")" : distinta));
+                }
+            }
             // paso 8: la cola (tres creditos se eligen de una vez, la primera suena y las otras esperan su lugar 1 y 2)
             {
                 double ini = RocolaOsGuia.Ini[7]; bool suena = false, c2 = false, c3 = false, creditos3 = false, creditos0 = false;
