@@ -934,7 +934,7 @@ namespace Rocola
         private static bool RocolaOsInfTrasBuscar(InfPieza p, int estado, HashSet<string> noEstan, InfPedido ped)
         {
             if (estado > 0) return true;
-            if (estado == 0) noEstan.Add(p.Clave); else ped.BuscarOk = false;
+            if (estado == 0) noEstan.Add(p.Clave); else if (estado == -2) ped.Recientes.Add(p.Clave); else ped.BuscarOk = false;   // (-2: ya sono; en este pedido otra)
             return false;
         }
         // ¿puede sonar? (lo que NUNCA)

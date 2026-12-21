@@ -605,7 +605,7 @@ namespace Rocola
                         // (tu musica sin genero: se lee su etiqueta; si resulta banda, karaoke o navidena, se elige otra vez)
                         if (RocolaOsInfLeeEtiqueta(ix, e.Pieza)) { e = null; continue; }
                         if (!e.Pieza.PorResolver || ped.Extra) break;   // (las de atras se buscan cuando les toque)
-                        if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza), rocolaOsInfNoEstan, ped)) break;
+                        if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza, ped), rocolaOsInfNoEstan, ped)) break;
                         e = null;
                     }
                     long ms = Environment.TickCount64 - t0;
@@ -640,7 +640,7 @@ namespace Rocola
             {
                 InfEleccion e; lock (rocolaOsInfCerrojo) e = rocolaOsInfPensadas.Count > 0 ? rocolaOsInfPensadas[0] : null;
                 if (e == null || !e.Pieza.PorResolver) return;
-                if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza), rocolaOsInfNoEstan, ped)) return;
+                if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza, ped), rocolaOsInfNoEstan, ped)) return;
                 lock (rocolaOsInfCerrojo) rocolaOsInfPensadas.Remove(e);
             }
         }
@@ -741,12 +741,17 @@ namespace Rocola
             return true;
         }
         // una de su lista o de las conocidas de la tabla que no esta en tu musica: una busqueda (solo cuando se elige; una vez por cancion)
-        // (la 59, bug infinito-3) 1 encontrada; 0 Spotify contesto y no la tiene (o no sirve); -1 no se pudo preguntar (RocolaOsInfTrasBuscar)
-        private int RocolaOsInfResuelve(InfPieza p)
+        // (la 59, bug infinito-3) 1 encontrada; 0 Spotify contesto y no la tiene (o no sirve); -1 no se pudo preguntar; -2 lo que trajo ya sono
+        // (RocolaOsInfTrasBuscar)
+        private int RocolaOsInfResuelve(InfPieza p, InfPedido ped)
         {
             if (rocolaOsInfUrisSabidas == null) RocolaOsInfLeeUris();
             string[] sabida;
-            if (rocolaOsInfUrisSabidas.TryGetValue(p.Clave, out sabida)) return RocolaOsInfPonSabida(p, sabida) ? 1 : 0;
+            if (rocolaOsInfUrisSabidas.TryGetValue(p.Clave, out sabida))
+            {
+                if (RocolaOsInfYaSono(ped, p, sabida[2], sabida[6])) return -2;
+                return RocolaOsInfPonSabida(p, sabida) ? 1 : 0;
+            }
             string q = "track:\"" + RocolaOsInfParaBuscar(p.Titulo) + "\" artist:\"" + p.Artista.Replace('"', ' ') + "\"";
             RocolaOsSpotifyCatalogoBusqueda b = RocolaOsSpotifyCatalogoApi.BuscaYa(q);
             if (b == null)
@@ -760,23 +765,54 @@ namespace Rocola
                 b = res as RocolaOsSpotifyCatalogoBusqueda;
             }
             if (b == null) return -1;
-            foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones)
+            InfArtista delArtista = null; if (rocolaOsInfIx != null) rocolaOsInfIx.Artistas.TryGetValue(p.ArtKey, out delArtista);
+            bool yaSono;
+            RocolaOsSpotifyCatalogoCancion c = RocolaOsInfEscoge(p, b.Canciones, delArtista, ped, out yaSono);
+            if (c == null) return yaSono ? -2 : 0;
+            p.Uri = c.Uri; p.DurMs = c.DuracionMs; p.Disco = c.Disco ?? ""; p.DiscoUri = c.DiscoUri; p.PortadaUrl = c.PortadaUrl; p.Explicita = c.Explicita; p.PorResolver = false;
+            if (!string.IsNullOrEmpty(c.Titulo)) p.Titulo = c.Titulo;
+            string[] fila = { p.ArtKey, p.TitKey, p.Uri, p.DurMs.ToString(CultureInfo.InvariantCulture), p.DiscoUri ?? "", p.PortadaUrl ?? "", Limpio(p.Titulo), Limpio(p.Disco) };
+            rocolaOsInfUrisSabidas[p.Clave] = fila;
+            try { File.AppendAllText(RocolaOs.Datos(RocolaOsInfArchivoUris), string.Join("\t", fila) + "\n", new UTF8Encoding(false)); } catch { }
+            return 1;
+        }
+        // (infinito-b7) ¿ya sono esta version (su cancion de Spotify o su titulo de verdad)? Su propia clave no cuenta: es la que se esta buscando
+        private static bool RocolaOsInfYaSono(InfPedido ped, InfPieza p, string uri, string titulo)
+        {
+            if (uri != null && ped.Recientes.Contains(uri)) return true;
+            string clave = p.ArtKey + "\n" + RocolaOsInfTitKey(titulo);
+            return clave != p.Clave && ped.Recientes.Contains(clave);
+        }
+        // (infinito-b7) DE LO QUE CONTESTO SPOTIFY: primero el titulo exacto y sin marcas (en vivo, remix...) que no se pidieron; luego el exacto; solo si
+        // no hay, el que empieza igual (y nunca uno que es otra cancion conocida del artista: «Amor» no es «Amor de Hombre»). Lo que ya sono, no.
+        private static RocolaOsSpotifyCatalogoCancion RocolaOsInfEscoge(InfPieza p, IEnumerable<RocolaOsSpotifyCatalogoCancion> canciones, InfArtista a, InfPedido ped, out bool yaSono)
+        {
+            yaSono = false;
+            string pedidas = "," + RocolaOsCalidad.MarcasDe(p.Titulo) + ",";
+            RocolaOsSpotifyCatalogoCancion mejor = null; int rango = 4;
+            foreach (RocolaOsSpotifyCatalogoCancion c in canciones)
             {
                 if (c == null || string.IsNullOrEmpty(c.Uri) || RocolaOsInfArtKey(c.Artista) != p.ArtKey) continue;
                 // (la 59, bug infinito-1) con un invitado de la lista de corridos y banda de ahora no («CHANEL»: la tabla solo dice «Becky G»; Spotify, «Becky G, Peso Pluma»)
                 if (RocolaOsInfNombresModernos(c.Artista, c.Titulo)) continue;
                 string tk = RocolaOsInfTitKey(c.Titulo);
-                if (tk != p.TitKey && !tk.StartsWith(p.TitKey, StringComparison.Ordinal) && !p.TitKey.StartsWith(tk, StringComparison.Ordinal)) continue;
+                bool exacto = tk == p.TitKey;
+                if (!exacto)
+                {
+                    if (tk.Length == 0 || (!tk.StartsWith(p.TitKey, StringComparison.Ordinal) && !p.TitKey.StartsWith(tk, StringComparison.Ordinal))) continue;
+                    if (a != null && a.Conocidas != null && a.Conocidas.Exists(x => x.TitKey == tk)) continue;
+                }
                 if (c.DuracionMs > 0 && (c.DuracionMs < RocolaOsInfMinMs || c.DuracionMs > RocolaOsInfMaxMs)) continue;
                 if (c.Explicita != 0 && RocolaOsSpotifyExplicitas.Encendida) continue;
-                p.Uri = c.Uri; p.DurMs = c.DuracionMs; p.Disco = c.Disco ?? ""; p.DiscoUri = c.DiscoUri; p.PortadaUrl = c.PortadaUrl; p.Explicita = c.Explicita; p.PorResolver = false;
-                if (!string.IsNullOrEmpty(c.Titulo)) p.Titulo = c.Titulo;
-                string[] fila = { p.ArtKey, p.TitKey, p.Uri, p.DurMs.ToString(CultureInfo.InvariantCulture), p.DiscoUri ?? "", p.PortadaUrl ?? "", Limpio(p.Titulo), Limpio(p.Disco) };
-                rocolaOsInfUrisSabidas[p.Clave] = fila;
-                try { File.AppendAllText(RocolaOs.Datos(RocolaOsInfArchivoUris), string.Join("\t", fila) + "\n", new UTF8Encoding(false)); } catch { }
-                return 1;
+                bool limpio = true;
+                string marcas = RocolaOsCalidad.MarcasDe(c.Titulo);
+                if (marcas.Length > 0) foreach (string m in marcas.Split(',')) if (pedidas.IndexOf("," + m + ",", StringComparison.Ordinal) < 0) limpio = false;
+                if (!limpio && (marcas.Contains("karaoke") || marcas.Contains("instrumental"))) continue;
+                if (RocolaOsInfYaSono(ped, p, c.Uri, c.Titulo)) { yaSono = true; continue; }
+                int r = (exacto ? 0 : 2) + (limpio ? 0 : 1);
+                if (r < rango) { mejor = c; rango = r; }
             }
-            return 0;
+            return mejor;
         }
         // el titulo para la consulta: sin lo de entre parentesis ni la cola « - Remastered...» (Spotify lo encuentra mejor asi)
         private static string RocolaOsInfParaBuscar(string t)

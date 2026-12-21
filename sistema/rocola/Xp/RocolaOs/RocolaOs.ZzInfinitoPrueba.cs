@@ -489,6 +489,23 @@ namespace Rocola
                 InfSi("varias versiones: la de estudio en cualquier orden y la solo instrumental no (" + elegida(false) + " / " + elegida(true) + ")", elegida(false) == "1:Querida:True" && elegida(true) == "1:Querida:True");
             }
 
+            // ---------- (infinito-b7) LO QUE CONTESTA SPOTIFY: el titulo exacto primero, en los dos ordenes, y lo que ya sono no
+            {
+                InfPieza amor = new InfPieza { Titulo = "Amor", ArtKey = RocolaOsInfArtKey("Mocedades"), TitKey = RocolaOsInfTitKey("Amor") };
+                Func<string, string, RocolaOsSpotifyCatalogoCancion> c = (uri, tit) => new RocolaOsSpotifyCatalogoCancion { Uri = "spotify:track:" + uri.PadLeft(22, 'a'), Titulo = tit, Artista = "Mocedades", DuracionMs = 200000 };
+                RocolaOsSpotifyCatalogoCancion hombre = c("1", "Amor de Hombre"), vivo = c("2", "Amor (En Vivo)"), buena = c("3", "Amor");
+                InfArtista a = new InfArtista { Conocidas = new List<InfPieza> { new InfPieza { TitKey = RocolaOsInfTitKey("Amor de Hombre") } } };
+                bool ya;
+                InfPedido p = new InfPedido();
+                Func<RocolaOsSpotifyCatalogoCancion, string> t = x => x != null ? x.Titulo : "nada";
+                RocolaOsSpotifyCatalogoCancion r1 = RocolaOsInfEscoge(amor, new[] { hombre, vivo, buena }, a, p, out ya), r2 = RocolaOsInfEscoge(amor, new[] { buena, vivo, hombre }, a, p, out ya),
+                    r3 = RocolaOsInfEscoge(amor, new[] { hombre }, a, p, out ya), r4 = RocolaOsInfEscoge(amor, new[] { hombre, vivo }, a, p, out ya);
+                p.Recientes.Add(buena.Uri);
+                RocolaOsSpotifyCatalogoCancion r5 = RocolaOsInfEscoge(amor, new[] { buena }, a, p, out ya);
+                InfSi("Spotify: la exacta sin marcas en los dos ordenes (" + t(r1) + " / " + t(r2) + "), «Amor de Hombre» no es «Amor» (" + t(r3) + "), la de en vivo si no hay otra (" + t(r4) + ") y la que ya sono no (" + t(r5) + ", " + ya + ")",
+                    r1 == buena && r2 == buena && r3 == null && r4 == vivo && r5 == null && ya);
+            }
+
             // ---------- LA FILA
             // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
             {
