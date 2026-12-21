@@ -50,7 +50,7 @@ details.idd{background:var(--t1);border:1px solid var(--bd);border-radius:14px;p
  <p class="pq">Solo mueve cosas que se ven con el oído: volumen, silencio, modo noche y modo billar. No toca la pantalla, el sistema ni nada que pueda dejar la rocola sin imagen. «Limpieza» deja la rocola en silencio: al apretar otro perfil vuelve. No hace sonar nada sin créditos.</p></div>
 <div class="t oculto" id="vPant"><button class="atras" data-atras="1" type="button">‹ Volver</button><h2>La pantalla de la rocola</h2><div class="pq">Lo que ven los clientes</div>
  <img class="idf" id="idImg" alt="La pantalla de la rocola" style="display:none;margin-top:8px"><div class="pq" id="idPantEst" style="margin-top:6px">Se pide una foto chica cada 3 segundos mientras tengas esta vista abierta.</div>
- <p class="pq">Solo se ve cuando la rocola está libre (sin música, fila ni créditos y sin botones tocados hace unos minutos). Es una foto: no se puede tocar ni mandar nada.</p></div>
+ <p class="pq">Es una foto: no se puede tocar ni mandar nada.</p></div>
 <div class="t oculto" id="vSub"><button class="atras" data-atras="1" type="button">‹ Volver</button><h2>Subir canciones</h2><div class="pq">Del teléfono a la música de la rocola</div><div style="margin-top:8px">
 <input type="file" id="idFl" multiple accept=".mp3,.wav,.lrc,.jpg,.jpeg,.png,.bmp,audio/mpeg,audio/wav,image/*" style="width:100%;font-size:15px">
 <div class="idrow"><span class="pq">Artista</span></div><input type="text" id="idAr" maxlength="80" placeholder="Los Cuervos del Sur" autocomplete="off">
@@ -88,8 +88,8 @@ function mmss(s){if(s<0)return '';var m=Math.floor(s/60),x=s%60;return m+':'+(x<
 function mando(ruta,q){if(typeof api=='function')return api(ruta,'POST',q);return fetch(IB+ruta+(q?'?'+q:''),{method:'POST',cache:'no-store'}).then(function(r){return r.json()}).catch(function(){})}
 function dice(m){if(window.avisa)window.avisa(m);else alert(m)}
 function ideasMando(ruta,q){return mando(ruta,q).then(function(j){if(j&&j.error)dice(j.error);return j})}
-var DE={cliente:'pedida por un cliente',spotify:'de Spotify',casa:'puesta por la casa'};
-function chip(de){return '<span class="idc'+(de=='casa'?' c':de=='spotify'?' s':'')+'">'+esc(DE[de]||DE.cliente)+'</span>'}
+var DE={cliente:'pedida por un cliente',telefono:'desde un teléfono',spotify:'de Spotify',casa:'puesta por la casa',infinito:'∞ del infinito'};
+function chip(de){return '<span class="idc'+(de=='casa'||de=='infinito'?' c':de=='spotify'?' s':'')+'">'+esc(DE[de]||DE.cliente)+'</span>'}
 function port(cv,g){if(!cv)return '<div class="idp'+(g?' g':'')+'"></div>';var u=IB+'api/portada?id='+encodeURIComponent(cv);return '<img class="idp'+(g?' g':'')+'" alt="" data-s="'+u+'" src="'+u+'" onerror="ideasRe(this)">'}
 window.ideasRe=function(im){var n=+im.getAttribute('data-n')||0;im.removeAttribute('src');if(n>=3)return;im.setAttribute('data-n',n+1);setTimeout(function(){im.src=im.getAttribute('data-s')+'&r='+(n+1)},4000)};
 /* ---- 1. los avisos en rojo ---- */
@@ -98,7 +98,6 @@ function avisos(){var A=I.avisos||[];if(!cambio('av',A))return;var h='';for(var 
 function fila(){var F=I.fila;if(!F)return;var base={s:F.suena?[F.suena.t,F.suena.a,F.suena.de,F.suena.cv]:null,q:F.sigue,m:F.mas,c:F.creditos};
  if(cambio('fila',base)){var s=F.suena,h='',n=F.sigue.length;
   G('idCov').innerHTML=s?port(s.cv,1):'<div class="disco"></div>';
-  var de=G('de');if(de){de.textContent=s?(DE[s.de]||DE.cliente):'';de.className='chip'+(s&&s.de=='casa'?' c':'');de.style.display=s?'':'none'}
   var sg='';if(n){sg='Sigue: '+esc('«'+F.sigue[0].t+'»')+(n>1?' · '+esc('«'+F.sigue[1].t+'»'):'');var rest=Math.max(0,n-2)+(F.mas||0);if(rest>0)sg+=' · +'+rest}else if(s)sg='No hay nada más en la fila.';
   G('idSigue').innerHTML=(sg?sg+' · ':'')+'<a href="#" class="idl" data-ir="Fila">Ver la fila ›</a>';
   G('idLista').innerHTML=(s?'<div class="idr"><div>'+port(s.cv,1)+'</div><div class="tx"><b>'+esc(s.t)+'</b><span class="pq">'+esc(s.a)+' · suena ahora</span>'+chip(s.de)+'</div></div>':'<div class="pq">No suena nada.</div>')
@@ -109,9 +108,12 @@ function fila(){var F=I.fila;if(!F)return;var base={s:F.suena?[F.suena.t,F.suena
  if(ok){G('idBarra').firstChild.style.width=Math.min(100,Math.round(s2.pos*100/s2.dur))+'%';G('idPos').textContent=mmss(s2.pos);G('idDur').textContent=mmss(s2.dur)}}
 /* ---- 3. el diario ---- */
 function diario(){var D=I.diario;if(!D||!cambio('dia',D))return;var N=D.noches||[];if(!N.length){G('idDiarioC').textContent='Aún no hay nada apuntado.';return}
- var n=N[0],mx=1,h='',orden=[20,21,22,23,0,1,2,3,4,5,6,7];for(var i=0;i<24;i++)if(n.horas[i]>mx)mx=n.horas[i];
+ var n=N[0],mx=1,h='',orden=[];for(var i=0;i<24;i++){orden.push((8+i)%24);if(n.horas[i]>mx)mx=n.horas[i]}
+ /* (la 59) la noche del diario va de las 8 a las 7: la grafica empieza a las 20 h como siempre, o antes si sono algo antes (antes eso no salia) */
+ var i0=12;for(var k0=0;k0<12;k0++)if(n.horas[orden[k0]]){i0=k0;break}orden=orden.slice(i0);
  var barras='',et='';for(var j=0;j<orden.length;j++){var v=n.horas[orden[j]];barras+='<i'+(v?'':' class="v"')+' style="height:'+Math.max(3,Math.round(v*100/mx))+'%" title="'+orden[j]+' h: '+v+'"></i>'}
  et='<div class="idh"><span>20 h</span><span>0 h</span><span>4 h</span><span>8 h</span></div>';
+ if(i0<12){et='';for(var q=0;q<orden.length;q+=4)et+='<span style="flex:'+Math.min(4,orden.length-q)+'">'+orden[q]+' h</span>';et='<div class="idh">'+et+'<span>8 h</span></div>'}
  h='<div class="pq">'+esc(n.dia==D.hoy?'Esta noche (empezó el '+n.dia+')':'La noche del '+n.dia)+'</div><table class="idt"><tr><td>Canciones que sonaron</td><td><b>'+n.sonaron+'</b></td></tr><tr><td>Monedas puestas</td><td><b>'+n.monedas+'</b></td></tr><tr><td>Créditos devueltos</td><td>'+n.devueltas+'</td></tr><tr><td>Hora con más gente</td><td><b>'+(n.pico>=0?n.pico+':00 a '+((n.pico+1)%24)+':00':'—')+'</b></td></tr><tr><td>Cortes del sonido</td><td>'+(n.cortes?'<b class="mal">'+n.cortes+'</b>':'0')+'</td></tr>'+(n.spotify?'<tr><td>Spotify: pedidas / enteras / devueltas</td><td>'+n.spotify.pedidas+' / '+n.spotify.enteras+' / '+n.spotify.devueltas+'</td></tr>':'')+'</table>'
   +'<div class="pq" style="margin-top:8px">Canciones por hora</div><div class="idbars">'+barras+'</div>'+et;
  if(N.length>1){h+='<div class="pq" style="margin-top:10px">NOCHES ANTERIORES</div><table class="idt">';for(var k=1;k<N.length;k++)h+='<tr><td>'+esc(N[k].dia)+'</td><td>'+N[k].sonaron+' canc. · '+N[k].monedas+' mon.'+(N[k].cortes?' · <span class="mal">'+N[k].cortes+' cortes</span>':'')+'</td></tr>';h+='</table>'}
@@ -129,7 +131,9 @@ function perfiles(){var P=I.perfiles;if(!P)return;if(abiertoPerf&&G('idPerLista'
   +'<div class="idseg"><button type="button" data-p="ahora">Usar lo de ahora</button><button type="button" data-p="guarda" class="s">Guardar</button></div></div></div>'}
  G('idPerLista').innerHTML=h;G('idPerfiles').className='t';var a=null;for(var j=0;j<P.lista.length;j++)if(P.lista[j].k==P.activo)a=P.lista[j];G('idPerAct').textContent=a?'· puesto: '+a.n:'';var bt='',tb='<tr><td class="pq">Perfil</td><td class="pq">Volumen</td><td class="pq">Noche</td><td class="pq">Billar</td></tr>';for(var m=0;m<P.lista.length;m++){var q=P.lista[m];bt+='<button type="button" data-k="'+esc(q.k)+'" class="'+(P.activo==q.k?'s':'')+'">'+esc(q.n)+'</button>';tb+='<tr><td><b>'+esc(q.n)+'</b></td><td>'+(q.mudo?'silencio':q.vol+' %')+'</td><td>'+(q.noche?q.npct+' %':'no')+'</td><td>'+(q.billar?'sí':'no')+'</td></tr>'}G('idPerBot').innerHTML=bt;G('idPerTabla').innerHTML=tb}
 function ponPerfil(k){if(k=='limpieza'&&!confirm('«Limpieza» deja la rocola en silencio. ¿Ponerlo?'))return;ideasMando('api/perfil/poner','k='+encodeURIComponent(k))}
-function irVista(v){if(typeof window.irTab=='function')window.irTab('inicio');if(typeof window.ve=='function')window.ve(v)}
+var hayPedir=false;
+function irVista(v){if(v=='Fila'&&hayPedir)v='Cola';   /* (la 59) la vista vieja era de solo mirar y mandaba a un sitio que ya no existe */
+ if(typeof window.irTab=='function')window.irTab('inicio');if(typeof window.ve=='function')window.ve(v)}
 function ligaPerfiles(){
  G('idPerBot').addEventListener('click',function(ev){var k=ev.target.getAttribute('data-k');if(k)ponPerfil(k)});
  G('idPerVer').addEventListener('click',function(ev){ev.preventDefault();irVista('Per')});
@@ -183,7 +187,7 @@ function recorrido(){var R=I.recorrido;if(!R)return;if(!G('idRi').getAttribute('
   var h='';for(var i=0;i<R.ultimos.length;i++){var u=R.ultimos[i];h+='<div style="margin-top:6px"><b>'+esc(u.cuando)+'</b>: '+u.zonas.map(function(z){var nn=NOTAS.filter(function(x){return x[0]==z.n})[0];return esc(z.z)+' → '+esc(nn?nn[1]:z.n)}).join(' · ')+'</div>'}
   G('idRecUlt').innerHTML=R.ultimos.length?'<div style="margin-top:8px">ÚLTIMOS RECORRIDOS</div>'+h:''}}
 var ligado=false;
-window.ideasPinta=function(E){if(!E||!E.ideas||!G('idAvisos'))return;I=E.ideas;if(!ligado){ligado=true;ligaPerfiles()}
+window.ideasPinta=function(E){if(E)hayPedir=!!E.pedir;if(!E||!E.ideas||!G('idAvisos'))return;I=E.ideas;if(!ligado){ligado=true;ligaPerfiles()}
  try{avisos();fila();diario();perfiles();subir();pantalla();recorrido()}catch(e){if(window.console)console.log(e)}};
 })();
 """;

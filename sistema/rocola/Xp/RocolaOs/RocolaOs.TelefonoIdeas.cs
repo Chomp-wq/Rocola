@@ -225,8 +225,8 @@ namespace Rocola
                 try { if (n.IsVideo) n.TituloArtista(out titulo, out artista); else if (n.Song != null) { titulo = n.Song.Title ?? ""; artista = n.Song.Artist ?? ""; } } catch { }
                 double pos = -1, dur = -1;
                 try { IAudioSource r = n.IsVideo ? null : reader; if (r != null) { pos = r.CurrentTime.TotalSeconds; dur = r.TotalTime.TotalSeconds; } } catch { }
-                s.Append("{\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(titulo))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(artista)))
-                    .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(IdeasDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n)))
+                s.Append("{\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(TelTitulo(n, titulo)))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(artista)))
+                    .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n)))
                     .Append(",\"pos\":").Append(((int)Math.Max(-1, pos)).ToString(CultureInfo.InvariantCulture)).Append(",\"dur\":").Append(((int)Math.Max(-1, dur)).ToString(CultureInfo.InvariantCulture)).Append('}');
             }
             s.Append(",\"sigue\":[");
@@ -236,21 +236,10 @@ namespace Rocola
                 PlayItem q = queue[i]; if (q == null) continue;
                 string t2 = "", a2 = "";
                 try { if (q.IsVideo) q.TituloArtista(out t2, out a2); else if (q.Song != null) { t2 = q.Song.Title ?? ""; a2 = q.Song.Artist ?? ""; } } catch { }
-                s.Append(i > 0 ? "," : "").Append("{\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(t2))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(a2)))
-                    .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(IdeasDeQuien(q))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(q))).Append('}');
+                s.Append(i > 0 ? "," : "").Append("{\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(TelTitulo(q, t2)))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(a2)))
+                    .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(q))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(q))).Append('}');
             }
             s.Append("],\"mas\":").Append(TelN(Math.Max(0, hay - mostrar))).Append('}');
-        }
-        // «cliente» (pedida por un cliente), «spotify» (de Spotify) o «casa» (puesta por la casa)
-        private static string IdeasDeQuien(PlayItem it)
-        {
-            try
-            {
-                if (RocolaOsCasaReg.Es(it)) return "casa";
-                if (it.Song != null && RocolaOsSpotify.EsUriDeCancion(it.Song.Path)) return "spotify";
-            }
-            catch { }
-            return "cliente";
         }
         // el id corto de su portada ("" si no tiene o aun no esta en la memoria de la rocola); la ruta a la que apunta queda para servirla
         private string IdeasPortada(PlayItem it)

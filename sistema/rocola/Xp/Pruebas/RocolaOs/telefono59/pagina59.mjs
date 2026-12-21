@@ -153,6 +153,48 @@ async function busca(p, q) { await p.click('#pdPon'); await p.fill('#pdQ', q); }
     await p.context().close();
   }
 }
+// ---- diseno-bug-1, 4, 5 y «Y mas»
+{
+  const p = await abre(); await dormir(3200);
+  si('bug-1: el Inicio dice «desde un teléfono» despues de varias lecturas', await txt(p, '#de') === 'desde un teléfono', await txt(p, '#de'));
+  await p.context().close();
+  const e = await abre(x => { x.t55tel = { rol: 'encargado' }; delete x.ideas; x.pedir.suena.de = 'infinito'; }); await dormir(3000);
+  si('bug-1: tambien en el del encargado (sin «ideas»): «∞ del infinito»', await txt(e, '#de') === '∞ del infinito', await txt(e, '#de'));
+  await e.context().close();
+  const q = await abre(x => { x.ideas.fila.sigue = [{ t: 'Uno', a: 'A', de: 'telefono', cv: '' }]; }); await q.click('#idSigue a'); await dormir(200);
+  si('bug-4: «Ver la fila» abre la fila nueva (se puede mover y quitar)', await q.evaluate(() => !document.getElementById('vCola').classList.contains('oculto') && document.getElementById('vFila').classList.contains('oculto') && !!document.querySelector('#vCola .pdr')));
+  await q.click('#vCola [data-atras]'); await q.click('#idPantFila .li'); await dormir(3600);
+  si('bug-5: la frase de «solo cuando esta libre» sale una sola vez', (await q.evaluate(() => (document.getElementById('vPant').innerText.match(/Solo se ve cuando la rocola está libre/g) || []).length)) === 1, await txt(q, '#vPant'));
+  await q.click('#nav [data-t=mas]'); await dormir(2800);
+  const mas = await txt(q, '#pMas');
+  si('bug-4: «Y más» ya no nombra «Pedir música»', !/Pedir música/.test(mas) && /Poner una/.test(mas), mas.slice(0, 300));
+  await q.context().close();
+}
+// ---- diseno-bug-2: la grafica del diario enseña lo de antes de las 8 de la noche
+{
+  const horas = Array(24).fill(0); horas[19] = 14; horas[21] = 6;
+  const noche = { dia: '21-12', horas, sonaron: 20, monedas: 3, devueltas: 0, pico: 19, cortes: 0 };
+  const p = await abre(x => { x.ideas.diario = { hoy: '21-12', noches: [noche] }; }); await p.click('#gDia').catch(() => {}); 
+  await p.evaluate(() => { window.ve('Diario'); }); await dormir(300);
+  const g = await p.evaluate(() => ({ b: [...document.querySelectorAll('#idDiarioC .idbars i')].map(i => i.title + '=' + i.style.height), h: document.querySelector('#idDiarioC .idh').textContent }));
+  si('bug-2: empieza en las 19 h, la barra de las 19 es la mas alta (' + g.b.slice(0, 3).join(' ') + '; rotulos ' + g.h + ')', g.b[0] === '19 h: 14=100%' && g.b.length === 13 && g.h.startsWith('19 h') && g.h.endsWith('8 h'));
+  await p.context().close();
+  horas[19] = 0; const n2 = await abre(x => { x.ideas.diario = { hoy: '21-12', noches: [Object.assign({}, noche, { horas })] }; });
+  await n2.evaluate(() => { window.ve('Diario'); }); await dormir(300);
+  const h2 = await n2.evaluate(() => document.querySelector('#idDiarioC .idh').textContent + '|' + document.querySelectorAll('#idDiarioC .idbars i').length);
+  si('bug-2: sin nada antes de las 20, sale como antes', h2 === '20 h0 h4 h8 h|12', h2);
+  await n2.context().close();
+}
+// ---- diseno-bug-6: los numeros de «Revisar la biblioteca» quedan pegados a la derecha
+{
+  const p = await abre();
+  const x = await p.evaluate(() => { const v = document.getElementById('vDuRevisa'); if (!v) return null;
+    v.classList.remove('oculto'); let el = v; while (el && el.id !== 'app') { el.style.display = ''; el = el.parentNode; } document.getElementById('pMas').style.display = '';
+    const c = document.createElement('div'); c.className = 't lista'; c.innerHTML = [['Corto', '3'], ['Un texto bastante mas largo', '1200']].map(a => '<div class="li"><div>' + a[0] + '</div><span>' + a[1] + '</span>›</div>').join(''); v.appendChild(c);
+    return [...c.querySelectorAll('span')].map(s => Math.round(s.getBoundingClientRect().right)); });
+  si('bug-6: los numeros quedan en la misma columna (' + x + ')', !!x && x[0] === x[1]);
+  await p.context().close();
+}
 // ---- (los puntos que siguen se agregan aqui abajo)
 await nav.close();
 console.log(bien + ' bien y ' + mal + ' mal');

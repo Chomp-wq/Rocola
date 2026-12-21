@@ -232,9 +232,9 @@ window.ve=ve;
 function pdDiario(){var D=E&&E.ideas&&E.ideas.diario,n=D&&D.noches&&D.noches[0],t=document.querySelector('#idDiarioC table.idt');
  if(!n||!n.desdeTelefono||!t||t.querySelector('.pdtel'))return;var tr=t.rows;for(var i=0;i<tr.length;i++)if(tr[i].cells[0].textContent.indexOf('Monedas puestas')==0){var r=t.insertRow(i+1);r.className='pdtel';r.insertCell(0).textContent='Puestas desde el teléfono (sin moneda)';var c=r.insertCell(1);c.innerHTML='<b>'+(+n.desdeTelefono)+'</b>';return}}
 var pintaPd=pinta;pinta=function(){pintaPd();pdPintaBarra();pdDiario();
- var P=E&&E.pedir;if(P){var f=document.querySelector('#vFila>p.pq');if(f)f.textContent='Aquí solo se ve. Para mover, quitar o saltar usa «Pedir música», arriba en el Inicio.';
+ var P=E&&E.pedir;if(P){var f=document.querySelector('#vFila>p.pq');if(f)f.textContent='Aquí solo se ve. Para mover, quitar o saltar usa «La fila», en el Inicio.';
   var ps=document.querySelectorAll('#pMas p.pq');for(var i=0;i<ps.length;i++){var t=ps[i].textContent;
-   if(t.indexOf('Nada de esto pone créditos')==0)ps[i].textContent='Lo nuevo del teléfono. Nada de esto apaga la pantalla ni quita teléfonos. Poner, mover, saltar y quitar canciones está en «Pedir música», en el Inicio.';
+   if(t.indexOf('Lo nuevo del teléfono.')==0)ps[i].textContent='Lo nuevo del teléfono. Nada de esto apaga la pantalla ni quita teléfonos. Poner, mover, saltar y quitar canciones está en el Inicio («Poner una» y «La fila»).';
    else if(t.indexOf('Dejar todo como de fábrica')==0)ps[i].textContent='Dejar todo como de fábrica, enlazar o quitar teléfonos, el gestor de archivos entero y pausar se hacen en la rocola.'}}};
 """;
     }
