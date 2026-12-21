@@ -164,8 +164,7 @@ namespace Rocola
                 {
                     try
                     {
-                        ProcessStartInfo psi = new ProcessStartInfo(Guion) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                        psi.ArgumentList.Add(orden);   // (por su nombre, por el PATH; la orden es de las tres fijas, nunca texto de nadie)
+                        ProcessStartInfo psi = PreparaGuion(orden);
                         using (Process p = Process.Start(psi))
                         {
                             if (p != null)
@@ -184,6 +183,57 @@ namespace Rocola
                 h.IsBackground = true; h.Name = "rocola-actualiza";
                 h.Start();
                 return true;
+            }
+            // COMO SE LLAMA AL GUION (tambien para --prueba-actualiza-madrugada). (La 59, ERRORES-59 punto 29) con la carpeta de datos DEL SISTEMA
+            // (/rocola/datos, la madre de la de rocola-xp) y la de rocola-xp aparte, como lo llama S99rocola: antes heredaba ROCOLA_DATOS=/rocola/datos/xp
+            // y el guion la tomaba por la suya: bajaba el sistema al disco de la musica en vez de al espacio de Rocola OS, escribia su bitacora en xp/
+            // (donde Ctrl+F3 -> Actualizaciones no la lee) y un programa nuevo lo dejaba donde el lanzador no lo busca
+            internal static ProcessStartInfo PreparaGuion(string orden)
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(Guion) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                psi.ArgumentList.Add(orden);   // (por su nombre, por el PATH; la orden es de las tres fijas, nunca texto de nadie)
+                psi.Environment["ROCOLA_DATOS"] = DatosRaiz;
+                psi.Environment["ROCOLA_XP_DATOS"] = CarpetaDatos;
+                return psi;
+            }
+            // (la 59, ERRORES-59 punto 29) LA BITACORA SUELTA: hasta la 58 lo lanzado desde el telefono o Ctrl+F3 escribia su bitacora en xp/
+            // (rocola_actualizaciones.txt de rocola-xp, con los «Bajado el sistema N»). Una vez, con el lanzador, se junta al final de la del sistema
+            // (con un renglon que lo dice) y la suelta se borra; si algo falla, no se borra nada.
+            internal static void JuntaBitacoraSueltaDeFondo()
+            {
+                if (!RocolaOs.Activo || !RocolaOsActualizaMadrugada.ConLanzador) return;
+                string xp = CarpetaDatos, raiz = DatosRaiz;
+                if (string.Equals(Path.GetFullPath(xp).TrimEnd('/'), Path.GetFullPath(raiz).TrimEnd('/'), StringComparison.Ordinal)) return;
+                if (!File.Exists(Path.Combine(xp, "rocola_actualizaciones.txt"))) return;
+                RocolaOs.Hilo("actualiza-bitacora-suelta", delegate
+                {
+                    string r = JuntaBitacoraSuelta(xp, raiz, DateTime.Now);
+                    if (r != null) RocolaOs.Apunta(Nombre, r);
+                });
+            }
+            // lo que hace, con sus carpetas (para la prueba); lo que hay que apuntar, o null si no habia nada
+            internal static string JuntaBitacoraSuelta(string xp, string raiz, DateTime ahora)
+            {
+                string suelta = Path.Combine(xp, "rocola_actualizaciones.txt"), buena = Path.Combine(raiz, "rocola_actualizaciones.txt");
+                try
+                {
+                    if (!File.Exists(suelta) || RocolaOsArchivos.EsEnlace(suelta)) return null;
+                    byte[] b = File.ReadAllBytes(suelta);
+                    if (b.Length > 0)
+                    {
+                        string cab = ahora.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " (la 59) lo que habia quedado en xp/rocola_actualizaciones.txt (actualizaciones lanzadas desde el telefono o Ctrl+F3):\n";
+                        byte[] c = new UTF8Encoding(false).GetBytes(cab);
+                        using (FileStream f = new FileStream(buena, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                        {
+                            f.Write(c, 0, c.Length); f.Write(b, 0, b.Length);
+                            if (b[b.Length - 1] != (byte)'\n') f.WriteByte((byte)'\n');
+                            f.Flush(true);
+                        }
+                    }
+                    File.Delete(suelta);
+                    return "la bitacora de actualizaciones que habia quedado en " + xp + " (" + b.Length + " bytes) se junto con la del sistema (" + buena + ") y se borro";
+                }
+                catch (Exception ex) { return "no se pudo juntar la bitacora de actualizaciones de " + xp + " con la del sistema: " + ex.Message; }
             }
             internal static bool Mirar() { return !Ocupado && Lanza("mirar", true); }
             internal static bool Bajar() { return !Ocupado && Lanza("bajar", true); }

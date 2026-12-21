@@ -24,7 +24,7 @@ namespace Rocola
         private static int Corre(string[] a)
         {
             string dir = Path.Combine(Path.GetTempPath(), "rocola-respaldo-dias-" + Guid.NewGuid().ToString("N"));
-            try { Directory.CreateDirectory(dir); Poda(dir); Ceros(dir); Vuelve(dir); }
+            try { Directory.CreateDirectory(dir); Poda(dir); Pendientes(dir); Ceros(dir); Vuelve(dir); }
             catch (Exception ex) { Si("sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
             finally { try { Directory.Delete(dir, true); } catch { } }
             Console.WriteLine("\nresumen: " + bien + " bien y " + mal + " mal");
@@ -72,8 +72,26 @@ namespace Rocola
             int q = RocolaOsRespaldoDias.Poda(raiz);
             Si("se borran " + sobran.Count + ": la segunda de un dia, y las de antes de los 7 dias con respaldo (" + q + ")", q == sobran.Count && sobran.TrueForAll(d => !Directory.Exists(d)));
             Si("se quedan las 3 de hoy y la mas nueva de cada uno de los 6 dias de antes con respaldo (" + deben.Count + ")", deben.TrueForAll(Directory.Exists));
-            Si("lo que no es una copia sigue ahi", Directory.Exists(vacia) && Directory.Exists(otra) && Directory.Exists(pend) && Directory.Exists(rara));
+            // (la 59, ERRORES-59 punto 17) la poda no toca lo que no es una copia, tampoco el temporal a medias: a ese lo barre el respaldo al empezar (abajo)
+            Si("lo que no es una copia sigue ahi (la poda no barre el temporal a medias: lo barre el respaldo al empezar)", Directory.Exists(vacia) && Directory.Exists(otra) && Directory.Exists(pend) && Directory.Exists(rara));
             Si("otra poda no quita nada mas", RocolaOsRespaldoDias.Poda(raiz) == 0 && deben.TrueForAll(Directory.Exists));
+        }
+
+        // ---- (la 59, ERRORES-59 punto 17) los temporales a medias («.rocola_backup_pending_*», una copia entera de las tablas cada uno): con Rocola OS
+        // el respaldo los barre SIEMPRE al empezar (antes solo con lo grande contenido: en el espacio de 20 GB se quedaban para siempre); el de ahora no
+        private static void Pendientes(string dir)
+        {
+            string raiz = Path.Combine(dir, "respaldo-pendientes");
+            Directory.CreateDirectory(raiz);
+            string viejo = Path.Combine(raiz, ".rocola_backup_pending_viejo"), nuevo = Path.Combine(raiz, ".rocola_backup_pending_nuevo");
+            Directory.CreateDirectory(viejo); File.WriteAllText(Path.Combine(viejo, "rocola_config.txt"), "a"); Directory.SetLastWriteTimeUtc(viejo, DateTime.UtcNow.AddHours(-3));
+            Directory.CreateDirectory(nuevo); File.WriteAllText(Path.Combine(nuevo, "rocola_config.txt"), "a");
+            string origen = Path.Combine(dir, "rocola_config.txt"); File.WriteAllText(origen, "volumen=50\n");
+            string r = Form1.RocolaOsPruebaRespaldo(raiz, origen, false);
+            if (RocolaOs.Activo)
+                Si("con Rocola OS, al empezar un respaldo se barre el temporal a medias de un corte (de hace 3 h) y el de ahora se queda (" + r + ")", r == "ok" && !Directory.Exists(viejo) && Directory.Exists(nuevo));
+            else
+                Si("sin Rocola OS (como XP) el respaldo no toca los temporales a medias (" + r + ")", r == "ok" && Directory.Exists(viejo) && Directory.Exists(nuevo));
         }
 
         // ---- en ceros, sana

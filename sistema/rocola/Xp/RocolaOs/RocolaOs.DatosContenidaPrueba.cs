@@ -5,6 +5,7 @@
 // avisos de Estado. (El catalogo y sus portadas corren en hilos de fondo, que no arrancan dentro de una orden: los mira Pruebas/RocolaOs/datos-contenida/prueba.sh con la rocola entera.)
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -19,7 +20,7 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-datos-contenida", Corre); }
+        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-datos-contenida", Corre); RocolaOsOrdenes.Si("--prueba-datos-llena-hijo", Hijo); }
 
         private static int bien, mal;
         private static void Si(string que, bool ok) { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; }
@@ -33,6 +34,8 @@ namespace Rocola
             Directory.CreateDirectory(run);
             try { Contenida(datos, run, marca); }
             catch (Exception ex) { Si("sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
+            try { DatosLlena(run); }
+            catch (Exception ex) { Si("la carpeta de datos que no deja escribir: sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
             Console.WriteLine("\nresumen: " + bien + " bien y " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }
@@ -170,6 +173,73 @@ namespace Rocola
             Environment.SetEnvironmentVariable("ROCOLA_DATOS_OCUPACION", "500:100"); DatosGrandes.ReiniciaOcupacion();
             t = Form1.RocolaOsPruebaEstadoDisco(out l, true);
             Si("Estado, sin el espacio y sin la marca: «Disco: sin avisos.» (" + t + ")", l == Form1.UnicaLuz.Bien && t == "Disco: sin avisos.");
+        }
+
+        // ---- 6. (la 59, ERRORES-59 punto 2) LA CARPETA DE DATOS QUE NO DEJA ESCRIBIR AL ARRANCAR (RocolaOs.DatosLlena.cs, gancho g1770): con Rocola OS, si ya
+        // tiene datos o el disco esta lleno se sigue usando y NUNCA se cae a la carpeta del programa; sin Rocola OS, como XP
+        private static void DatosLlena(string run)
+        {
+            Exception lleno = null;   // el error de verdad: escribir en /dev/full da «No space left on device»
+            try { using (FileStream f = new FileStream("/dev/full", FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 1)) { f.WriteByte(1); f.Flush(); } }
+            catch (Exception ex) { lleno = ex; }
+            Si("escribir en /dev/full da el error de disco lleno y se reconoce (" + (lleno != null ? lleno.GetType().Name + " " + lleno.HResult + ": " + lleno.Message : "sin error") + ")", lleno != null && RocolaOsDatosLlena.EsDiscoLleno(lleno));
+            Exception soloLeer = new IOException("Read-only file system", 30);
+            Si("un error de solo lectura o de permiso no es disco lleno", !RocolaOsDatosLlena.EsDiscoLleno(soloLeer) && !RocolaOsDatosLlena.EsDiscoLleno(new UnauthorizedAccessException("x")) && !RocolaOsDatosLlena.EsDiscoLleno(null));
+            string bas = Path.Combine(Path.GetTempPath(), "rocola-datos-llena-" + Guid.NewGuid().ToString("N")), vacia = Path.Combine(bas, "vacia"), con = Path.Combine(bas, "con");
+            Directory.CreateDirectory(vacia); Directory.CreateDirectory(con);
+            File.WriteAllText(Path.Combine(con, "rocola_estado.txt"), "creditos=3\n");
+            File.WriteAllText(Path.Combine(vacia, "rocola_escribible_0123.tmp"), "");   // (lo que deja la prueba de escritura de XP no son datos)
+            try
+            {
+                RocolaOsDatosLlena.ReiniciaPrueba();
+                Si("una carpeta vacia (solo con la prueba de escritura) no tiene datos; la de rocola_estado.txt si", !RocolaOsDatosLlena.TieneDatos(vacia) && RocolaOsDatosLlena.TieneDatos(con) && !RocolaOsDatosLlena.TieneDatos(Path.Combine(bas, "no-esta")));
+                Si("carpeta vacia y de solo lectura: como XP (false: a la del programa)", !RocolaOsDatosLlena.Sigue(vacia, soloLeer) && RocolaOsDatosLlena.Motivo == null);
+                Si("carpeta vacia y el disco lleno: se sigue usando", RocolaOsDatosLlena.Sigue(vacia, lleno));
+                RocolaOsDatosLlena.ReiniciaPrueba();
+                bool sigue = RocolaOsDatosLlena.Sigue(con, soloLeer);
+                Si("carpeta con datos y cualquier error: se sigue usando y lo dice (" + RocolaOsDatosLlena.Motivo + ")", sigue && RocolaOsDatosLlena.Motivo != null && RocolaOsDatosLlena.Motivo.Contains("NO se cambia a la carpeta del programa"));
+                Si("  y como ahi SI se puede escribir, el telefono no lo pinta en rojo", !RocolaOsDatosLlena.NoPuedeEscribir());
+                RocolaOsDatosLlena.ReiniciaPrueba();
+                Si("con una carpeta que no deja crear nada (/proc/self/fdinfo): el telefono lo pinta en rojo", RocolaOsDatosLlena.Sigue("/proc/self/fdinfo", soloLeer) && RocolaOsDatosLlena.NoPuedeEscribir());
+                Form1.UnicaLuz le; string te = Form1.RocolaOsPruebaEstadoAprendido(out le);
+                Si("  y Ctrl+F3 -> Equipo -> Estado lo dice en rojo (" + te + ")", le == Form1.UnicaLuz.Mal && te.EndsWith(RocolaOsDatosLlena.Aviso, StringComparison.Ordinal));
+                Si("lo grande: solo con el disco lleno se sigue usando", RocolaOsDatosLlena.SigueGrande(con, lleno) && !RocolaOsDatosLlena.SigueGrande(con, soloLeer));
+            }
+            finally { RocolaOsDatosLlena.ReiniciaPrueba(); try { Directory.Delete(bas, true); } catch { } }
+            // DE PUNTA A PUNTA, en otro programa (Form1.CarpetaDatos se decide una vez por programa): una carpeta con cosas donde no se puede crear nada
+            // (/proc/self/fdinfo hace de carpeta de datos llena)
+            string c1 = HijoCarpeta(run, true, "/proc/self/fdinfo"), c0 = HijoCarpeta(run, false, "/proc/self/fdinfo");
+            string programa = CarpetaPrograma.Ruta;
+            Si("de punta a punta, con Rocola OS: la carpeta de datos que no deja escribir se sigue usando (" + c1.Replace("\n", " | ") + ")", c1.Contains("CARPETA=/proc/self/fdinfo\n") && c1.Contains("MOTIVO=no se pudo escribir"));
+            Si("de punta a punta, sin Rocola OS: como XP, la carpeta del programa (" + c0.Replace("\n", " | ") + ")", c0.Contains("CARPETA=" + programa + "\n") && c0.Contains("MOTIVO=-"));
+        }
+        // (el otro programa) dice que carpeta de datos le toco
+        private static int Hijo(string[] a)
+        {
+            string c = Form1.CarpetaDatos;
+            Console.WriteLine("CARPETA=" + c);
+            Console.WriteLine("MOTIVO=" + (RocolaOsDatosLlena.Motivo ?? "-"));
+            return 0;
+        }
+        private static string HijoCarpeta(string run, bool os, string datos)
+        {
+            try
+            {
+                string yo = Environment.ProcessPath ?? "";
+                ProcessStartInfo psi = new ProcessStartInfo(yo) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = false };
+                if (Path.GetFileName(yo) == "dotnet") psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "rocola-xp.dll"));
+                psi.ArgumentList.Add("--prueba-datos-llena-hijo");
+                if (os) psi.Environment["ROCOLA_OS"] = "1"; else psi.Environment.Remove("ROCOLA_OS");
+                psi.Environment["ROCOLA_DATOS"] = datos; psi.Environment["ROCOLA_RUN"] = Path.Combine(run, "hijo");
+                psi.Environment["ROCOLA_PANTALLA"] = "fuera:64x64"; psi.Environment.Remove("ROCOLA_IA_DATOS");
+                using (Process p = Process.Start(psi))
+                {
+                    string s = p.StandardOutput.ReadToEnd();
+                    if (!p.WaitForExit(60000)) { try { p.Kill(true); } catch { } return "no acabo"; }
+                    return s.Replace("\r", "");
+                }
+            }
+            catch (Exception ex) { return "no arranco: " + ex.Message; }
         }
 
         private static int CuentaCopias(string resp)

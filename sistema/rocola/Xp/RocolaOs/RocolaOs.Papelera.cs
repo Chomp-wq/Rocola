@@ -6,6 +6,9 @@
 // su carpeta (papelera/<id>/, 0700) con:
 //   info.txt   de=datos, ruta=<de donde vino, relativa a su apartado, escapada>, cuando=<ms desde 1970, UTC>, bytes=, carpeta=0|1
 //   c/<nombre> la cosa misma, MOVIDA (rename: misma carpeta de datos, mismo disco; conserva sus permisos: una llave sigue 0600)
+//   a/<nombre>.bak, a/<nombre>.tmp  (la 59, ERRORES-59 punto 14) sus COPIAS DE GUARDADO, si las tenia: la copia que deja cada guardado seguro de XP
+//              (EscribeSeguro) y el de paso. Se van con ella porque, si se quedaran, al volver a leer (LeeLineasSeguro, RecuperaGuardadosCortados) la
+//              copia resucitaria lo que se tiro (con rocola_os.txt volvian los ajustes viejos). «Devolver» las regresa si la cosa vuelve con su nombre.
 // «Devolver» la pone donde estaba; si ya hay algo con ese nombre NO lo pisa: «nombre (devuelto).ext», «nombre (devuelto 2).ext»...; si su
 // carpeta ya no esta, va a la raiz de su apartado (y se dice). «Borrar ya» (una) y «Vaciar papelera» (todo) piden confirmar.
 // SE VACIA SOLA: lo de mas de 30 dias (por cuando se tiro, no por la fecha del archivo) y, si pasa el tope (papelera_tope_mb=, 64 MB de
@@ -112,6 +115,7 @@ namespace Rocola
                     EscribeInfo(idDir, de, rel, cuando, bytes, carpeta);
                     string dest = Path.Combine(c, nombre);
                     Mueve(cual, dest);
+                    if (!carpeta && !enlace) LlevaCopias(cual, idDir);
                     t = new RocolaOsTirado { Id = id, Dir = idDir, Cosa = dest, Nombre = nombre, De = de, Ruta = rel, Cuando = cuando, Bytes = bytes, Carpeta = carpeta, Llave = !carpeta && RocolaOsArchivos.EsLlave(cual, raiz.Ruta) };
                     return null;
                 }
@@ -123,6 +127,45 @@ namespace Rocola
                 }
             }
         }
+        // (la 59, ERRORES-59 punto 14) las copias de guardado de un archivo («.bak» y el de paso «.tmp»): solo archivos de verdad (ni enlaces ni carpetas)
+        internal static readonly string[] Copias = { ".bak", ".tmp" };
+        private static bool EsArchivoDeVerdad(string r)
+        {
+            try { FileAttributes a = File.GetAttributes(r); return (a & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0; }
+            catch { return false; }
+        }
+        // se van a «a/» de lo tirado (sin pisar nada); si una no se puede mover se dice en la bitacora (la cosa ya esta en la papelera)
+        private static void LlevaCopias(string cual, string idDir)
+        {
+            foreach (string ext in Copias)
+            {
+                string cp = cual + ext;
+                if (!EsArchivoDeVerdad(cp)) continue;
+                try
+                {
+                    string a = Path.Combine(idDir, "a");
+                    if (!Directory.Exists(a)) { Directory.CreateDirectory(a, Solo700); try { File.SetUnixFileMode(a, Solo700); } catch { } }
+                    Mueve(cp, Path.Combine(a, Path.GetFileName(cp)));
+                }
+                catch (Exception ex) { RocolaOs.Apunta(RocolaOsArchivos.Nombre, "la copia de guardado " + Path.GetFileName(cp) + " no se pudo llevar a la papelera: " + ex.Message); }
+            }
+        }
+        // VACIAR UN ARCHIVO (el editor de Archivos lo guarda sin nada): sus copias de guardado se mandan a la papelera (cada una aparte, para poder
+        // devolverla); si no, al leerlo vacio se leeria la copia y volveria lo de antes. null si no habia o se mandaron; si no, por que.
+        internal static string MandaCopias(RocolaOsRaiz raiz, string ruta)
+        {
+            string error = null;
+            foreach (string ext in Copias)
+            {
+                string cp = ruta + ext;
+                if (!EsArchivoDeVerdad(cp)) continue;
+                RocolaOsTirado t;
+                string r = Manda(raiz, cp, out t);
+                if (r != null) error = r;
+            }
+            return error;
+        }
+
         // MOVER SIN PISAR NI SEGUIR ENLACES: rename(2) de la cosa misma (un enlace se mueve el), con RENAME_NOREPLACE (renameat2, glibc 2.28+): si
         // ya hay algo en el destino falla en vez de pisarlo, sin hueco entre mirar y mover. Si el sistema de archivos no lo sabe hacer (EINVAL),
         // se mira antes y rename. Nunca copia (misma carpeta de datos, mismo disco: EXDEV seria un error).
@@ -162,7 +205,10 @@ namespace Rocola
             string s = "de=" + de + "\nruta=" + Uri.EscapeDataString(rel) + "\ncuando=" + cuando.ToString(CultureInfo.InvariantCulture)
                 + "\nbytes=" + bytes.ToString(CultureInfo.InvariantCulture) + "\ncarpeta=" + (carpeta ? "1" : "0") + "\n";
             string paso = Path.Combine(idDir, ".info.txt.paso"), info = Path.Combine(idDir, "info.txt");
-            File.WriteAllText(paso, s, new UTF8Encoding(false));
+            byte[] b = new UTF8Encoding(false).GetBytes(s);
+            // (la 59, ERRORES-59 punto 15) al disco ANTES del cambio de nombre: si no, un apagon podia dejar info.txt vacio y al prender la papelera borraba
+            // lo tirado (lo tomaba por algo a medias)
+            using (FileStream f = new FileStream(paso, FileMode.Create, FileAccess.Write, FileShare.None)) { f.Write(b, 0, b.Length); f.Flush(true); }
             File.Move(paso, info, true);
         }
 
@@ -255,6 +301,14 @@ namespace Rocola
                     Mueve(t.Cosa, destino);
                 }
                 catch (Exception ex) { return "No se pudo: " + ex.Message; }
+                // (la 59) sus copias de guardado vuelven si la cosa volvio con su nombre y no hay ya otras ahi (nunca se pisa nada); si no, se van con lo tirado
+                if (Path.GetFileName(destino) == t.Nombre)
+                    foreach (string ext in Copias)
+                    {
+                        string de = Path.Combine(t.Dir, "a", t.Nombre + ext), a = destino + ext;
+                        if (!EsArchivoDeVerdad(de) || File.Exists(a) || Directory.Exists(a) || RocolaOsArchivos.EsEnlace(a)) continue;
+                        try { Mueve(de, a); } catch { }
+                    }
                 try { Directory.Delete(t.Dir, true); } catch { }
                 dondeQuedo = destino;
                 return null;
@@ -331,6 +385,7 @@ namespace Rocola
             {
                 List<string> rotas = new List<string>();
                 List<RocolaOsTirado> l = ListaSinCerrojo(pap, rotas);
+                string datosReal = RocolaOsArchivos.Real(Form1.CarpetaDatos) ?? Form1.CarpetaDatos;
                 foreach (string d in rotas)
                 {
                     try
@@ -338,6 +393,10 @@ namespace Rocola
                         // (a medias: solo si tiene mas de un minuto, por si es de otro que esta tirando ahora mismo)
                         DateTime m = Directory.Exists(d) ? Directory.GetLastWriteTimeUtc(d) : File.GetLastWriteTimeUtc(d);
                         if ((DateTime.UtcNow - m).TotalSeconds < 60) continue;
+                        // (la 59, ERRORES-59 punto 15) lo que TODAVIA TIENE SU COSA no se borra: se le rehace el info.txt (un apagon pudo dejarlo vacio) y vuelve
+                        // a la lista; como no se sabe de que carpeta vino, «Devolver» la pone en la raiz de los datos
+                        RocolaOsTirado re = Rehace(d, Path.GetFileName(d), datosReal);
+                        if (re != null) { l.Add(re); continue; }
                         FileAttributes a = File.GetAttributes(d);
                         if ((a & FileAttributes.Directory) != 0 && (a & FileAttributes.ReparsePoint) == 0) Directory.Delete(d, true); else File.Delete(d);
                     }
@@ -351,7 +410,7 @@ namespace Rocola
                     else quedan.Add(t);
                 }
                 long total = 0;
-                foreach (RocolaOsTirado t in quedan) { t.Bytes = Mide(t.Cosa); total += t.Bytes; }
+                foreach (RocolaOsTirado t in quedan) { t.Bytes = Mide(t.Cosa) + Mide(Path.Combine(t.Dir, "a")); total += t.Bytes; }   // (con sus copias de guardado)
                 foreach (RocolaOsTirado t in quedan)
                 {
                     if (total <= tope) break;
@@ -359,6 +418,30 @@ namespace Rocola
                 }
             }
         }
+        // (la 59) lo tirado sin info.txt que se pueda leer pero con SU COSA dentro (una sola, de verdad, en «c/»): se le escribe un info.txt nuevo (de los
+        // datos, a la raiz, con la hora de su carpeta) y se lee otra vez; null si no es eso
+        private static RocolaOsTirado Rehace(string d, string id, string datos)
+        {
+            try
+            {
+                if (!IdVale(id) || RocolaOsArchivos.EsEnlace(d) || !Directory.Exists(d)) return null;
+                string c = Path.Combine(d, "c");
+                if (RocolaOsArchivos.EsEnlace(c) || !Directory.Exists(c)) return null;
+                string[] cs = Directory.GetFileSystemEntries(c);
+                if (cs.Length != 1) return null;
+                string cosa = cs[0], nombre = Path.GetFileName(cosa);
+                if (RocolaOsArchivos.NombreNoVale(nombre) != null) return null;
+                FileAttributes a = File.GetAttributes(cosa);
+                bool carpeta = (a & FileAttributes.Directory) != 0 && (a & FileAttributes.ReparsePoint) == 0;
+                long cuando = new DateTimeOffset(Directory.GetLastWriteTimeUtc(c)).ToUnixTimeMilliseconds();
+                EscribeInfo(d, DeDatos, nombre, cuando, carpeta ? 0 : Mide(cosa), carpeta);
+                RocolaOsTirado t = Lee(d, id, datos);
+                if (t != null) RocolaOs.Apunta(RocolaOsArchivos.Nombre, "papelera: «" + nombre + "» estaba sin su info.txt (un apagon): se rehizo y sigue en la papelera");
+                return t;
+            }
+            catch { return null; }
+        }
+
         // lo que mide de verdad (sin seguir enlaces)
         internal static long Mide(string cosa)
         {

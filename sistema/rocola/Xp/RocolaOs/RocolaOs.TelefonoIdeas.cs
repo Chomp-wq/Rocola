@@ -21,7 +21,7 @@
 //      se oye cada zona y queda apuntado con la fecha en rocola_bocinas_recorrido.txt.
 // TODO ESTO VIVE EN UNA FUNCION PROPIA («telefono_ideas», encendida de fabrica; sin ROCOLA_OS, nada). Lo que el telefono manda corre en el hilo de la pantalla (RocolaOsTelefonoOrden); lo que
 // sirve el telefono por rutas aparte (la foto, las portadas, la subida) corre en el hilo de su conexion. Nada de aqui cambia lo que se ve ni lo que se oye en la rocola.
-// PARA LAS PRUEBAS (solo existen en las pruebas): ROCOLA_TELEFONO_AVISO_PRUEBA=sonido,spotify,espacio,memoria,sistema,disco,temperatura,disco-errores (finge esas fallas), ROCOLA_TELEFONO_SUBE_TOPE (bytes por
+// PARA LAS PRUEBAS (solo existen en las pruebas): ROCOLA_TELEFONO_AVISO_PRUEBA=sonido,spotify,espacio,datos,memoria,sistema,disco,temperatura,disco-errores (finge esas fallas), ROCOLA_TELEFONO_SUBE_TOPE (bytes por
 // subida), ROCOLA_TELEFONO_FOTO_CADA_MS, y las de Archivos (ROCOLA_ARCHIVOS_MONTAJES, ROCOLA_ARCHIVOS_MUSICA_LIBRE).
 using System;
 using System.Collections.Generic;
@@ -159,8 +159,12 @@ namespace Rocola
             {
                 UnicaLuz luz; string txt = UnicaEstadoAprendido(out luz);
                 if (finge.Contains("espacio")) { luz = UnicaLuz.Mal; txt = "Espacio de Rocola OS: 96 % lleno (aviso de prueba)."; }
+                // (la 59, ERRORES-59 punto 2) al prender no se pudo escribir en la carpeta de datos y se siguio con ella (RocolaOs.DatosLlena.cs): mientras siga asi, en rojo
+                bool sinGuardar = finge.Contains("datos") || RocolaOsDatosLlena.NoPuedeEscribir();
+                if (sinGuardar) { luz = UnicaLuz.Mal; if (txt.IndexOf(RocolaOsDatosLlena.Aviso, StringComparison.Ordinal) < 0) txt = txt + " " + RocolaOsDatosLlena.Aviso; }   // (el de verdad ya viene en UnicaEstadoAprendido)
                 if (luz == UnicaLuz.Aviso || luz == UnicaLuz.Mal)
-                    r.Add(new[] { "espacio", luz == UnicaLuz.Mal ? "El espacio de la rocola casi se acaba" : "El espacio de la rocola se está llenando", txt, "Qué hacer: vacía la papelera en la rocola (Ctrl+F3 → Archivos) o avisa a quien la cuida." });
+                    r.Add(new[] { "espacio", sinGuardar ? "La rocola no puede guardar nada" : luz == UnicaLuz.Mal ? "El espacio de la rocola casi se acaba" : "El espacio de la rocola se está llenando", txt,
+                        sinGuardar ? "Qué hacer: vacía la papelera en la rocola (Ctrl+F3 → Archivos) o avisa a quien la cuida; después «Reabrir la rocola»." : "Qué hacer: vacía la papelera en la rocola (Ctrl+F3 → Archivos) o avisa a quien la cuida." });
                 string dest = RocolaOsTelefonoIdeas.Destino;
                 long libre = dest != null ? RocolaOsMusicaUsb.Libre(dest) : -1;
                 if (finge.Contains("musica")) libre = 500L << 20;

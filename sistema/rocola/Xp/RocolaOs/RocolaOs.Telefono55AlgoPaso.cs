@@ -126,7 +126,8 @@ namespace Rocola
             foreach (string n in new[] { "rocola_os_bitacora.txt.1", "rocola_os_bitacora.txt", "rocola_error.txt.1", "rocola_error.txt", "rocola.txt", "rocola_actualizaciones.txt", "rocola_spotify.txt" })
             {
                 string a = Path.Combine(RocolaOsGuardaUsb.DatosXp, n);
-                if (!File.Exists(a)) { try { string b = Path.Combine(RocolaOsGuardaUsb.DatosRaiz, n); if (File.Exists(b)) a = b; } catch { } }
+                if (n == "rocola_actualizaciones.txt") { try { a = RocolaOsGuardaUsb.BuscaDelSistema(n) ?? a; } catch { } }   // (la 59: la del sistema primero)
+                else if (!File.Exists(a)) { try { string b = Path.Combine(RocolaOsGuardaUsb.DatosRaiz, n); if (File.Exists(b)) a = b; } catch { } }
                 l.Add(new[] { a, n });
             }
             l.Add(new[] { RocolaOs.Run("rocola-vigilante.txt"), "rocola-vigilante.txt (/run)" });

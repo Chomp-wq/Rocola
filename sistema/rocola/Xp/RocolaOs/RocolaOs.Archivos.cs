@@ -407,7 +407,15 @@ namespace Rocola
             byte[] datos = new UTF8Encoding(bom).GetPreamble();
             byte[] cuerpo = Encoding.UTF8.GetBytes(s);
             if (datos.Length + cuerpo.Length > MaxTexto) return "Pasa de 64 KB.";
-            return Escribe(dir, ruta, delegate (Stream f) { f.Write(datos, 0, datos.Length); f.Write(cuerpo, 0, cuerpo.Length); }, llave);
+            string r = Escribe(dir, ruta, delegate (Stream f) { f.Write(datos, 0, datos.Length); f.Write(cuerpo, 0, cuerpo.Length); }, llave);
+            // (la 59, ERRORES-59 punto 14) VACIADO en los datos: sus copias de guardado (.bak, .tmp) a la papelera; si no, el vacio se leeria como un
+            // guardado cortado y volveria lo de antes desde la copia (LeeLineasSeguro de XP)
+            if (r == null && cuerpo.Length == 0 && raiz.Tipo == TDatos)
+            {
+                string e = RocolaOsPapelera.MandaCopias(raiz, ruta);
+                if (e != null) RocolaOs.Apunta(Nombre, "vaciado " + Path.GetFileName(ruta) + ", pero su copia de guardado no se pudo mandar a la papelera: " + e);
+            }
+            return r;
         }
         private static string Escribe(string dir, string ruta, Action<Stream> que, bool llave)
         {

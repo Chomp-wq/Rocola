@@ -51,7 +51,8 @@ namespace Rocola
             if (a.Length > 0 && a[0] == "verde") { int t; Console.WriteLine("VERDE salida=" + (SalidaNuevaMide.SalidaVerde() ?? "ninguna") + " entrada=" + (SalidaNuevaMide.EntradaAutomatica(out t) ?? "ninguna")); return 0; }
             if (a.Length > 0 && a[0] == "techo") return RocolaOsPruebaTechoTextos();
             if (a.Length > 0 && a[0] == "xrun") return RocolaOsPruebaRampaCorte();
-            Console.Error.WriteLine("uso: rocola-xp --prueba-salida-nueva elige|verde|techo|xrun");
+            if (a.Length > 0 && a[0] == "control") return RocolaOsPruebaControlTarjeta();
+            Console.Error.WriteLine("uso: rocola-xp --prueba-salida-nueva elige|verde|techo|xrun|control");
             return 2;
         }
         // ---------- (1-12-2026, paquete S) lo que dicen la hoja «La biblioteca» (S2) y la rampa tras un corte de la tarjeta (S1), con cuentas inventadas
@@ -100,6 +101,33 @@ namespace Rocola
             k = CuentaInventada(20010, 737, 3.14, 1.15, 19.2, -18, -1, true);
             PruebaSi("con la cuenta de lo tipico (Tipico, aunque haya N de sobra): no sale", !RocolaOsTechoNivel.OtroNivel(k, -18, out nivel));
             PruebaSi("los textos nuevos no pasan de 2 renglones razonables (cada frase menos de 100 letras)", RocolaOsTechoNivel.TextoOtroNivel(-30, -6).Length < 100);
+            Console.WriteLine();
+            Console.WriteLine((pruebaMal == 0 ? "TODO BIEN: " : "FALLAN: ") + pruebaBien + " bien, " + pruebaMal + " mal");
+            return pruebaMal == 0 ? 0 : 1;
+        }
+        // ---------- (la 59, ERRORES-59 punto 20) LO QUE DICE DEL CONTROL DE VOLUMEN DE LA TARJETA, con un amixer de mentira delante en el PATH: la tarjeta 7
+        // tiene «PCM», la 8 ninguno (amixer sale bien sin nada: el SMSL del bar) y la 9 no existe (amixer sale con error)
+        private static int RocolaOsPruebaControlTarjeta()
+        {
+            pruebaBien = pruebaMal = 0;
+            string dir = Path.Combine(Path.GetTempPath(), "rocola-amixer-" + Guid.NewGuid().ToString("N"));
+            string antes = Environment.GetEnvironmentVariable("PATH") ?? "";
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string am = Path.Combine(dir, "amixer");
+                File.WriteAllText(am, "#!/bin/sh\ncase \"$2\" in\n 7) [ \"$3\" = scontents ] && printf \"Simple mixer control 'PCM',0\\n  Capabilities: pvolume pswitch\\n\"; exit 0 ;;\n"
+                    + " 8) exit 0 ;;\n 9) echo \"amixer: Mixer attach hw:9 error: No such file or directory\" >&2; exit 1 ;;\nesac\nexit 1\n");
+                File.SetUnixFileMode(am, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                Environment.SetEnvironmentVariable("PATH", dir + ":" + antes);
+                string t7 = SalidaNueva.PonMezcladorTexto(7, false), t8 = SalidaNueva.PonMezcladorTexto(8, true), t9 = SalidaNueva.PonMezcladorTexto(9, true);
+                PruebaSi("una tarjeta con «PCM»: lo pone al 100 % (" + t7 + ")", t7 == "PCM (al 100 %, una vez)");
+                PruebaSi("una tarjeta sin controles (amixer sale bien sin nada, como el SMSL del bar): «ninguno», no «no se pudo preguntar» (" + t8 + ")", t8 == "ninguno (la tarjeta no tiene control de volumen)");
+                PruebaSi("amixer con error de verdad (la tarjeta no esta): «no se pudo preguntar» (" + t9 + ")", t9 == "no se pudo preguntar (amixer)");
+                int c;
+                PruebaSi("AmixerConCodigo da lo que escribio y su codigo", SalidaNueva.AmixerConCodigo("-c 9 scontents", out c) == "" && c == 1 && SalidaNueva.AmixerConCodigo("-c 8 scontents", out c) == "" && c == 0);
+            }
+            finally { Environment.SetEnvironmentVariable("PATH", antes); try { Directory.Delete(dir, true); } catch { } }
             Console.WriteLine();
             Console.WriteLine((pruebaMal == 0 ? "TODO BIEN: " : "FALLAN: ") + pruebaBien + " bien, " + pruebaMal + " mal");
             return pruebaMal == 0 ? 0 : 1;

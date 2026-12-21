@@ -246,6 +246,43 @@ namespace Rocola
             r = RocolaOsPapelera.Devuelve(RocolaOsPapelera.Lista()[0], out q, out otra);
             Si("Devuelve con la ruta de antes manipulada («../../FUERA/y.txt»): queda en la raiz de los datos, nada fuera", r == null && q == Path.Combine(dr, "y.txt") && !File.Exists(Path.Combine(f0, "y.txt")));
 
+            // (la 59, ERRORES-59 punto 14) UN ARCHIVO CON SUS COPIAS DE GUARDADO (el .bak de EscribeSeguro y el de paso .tmp): se van con el; si no, al
+            // volver a leerlo (LeeLineasSeguro) la copia resucitaba lo tirado (rocola_os.txt volvia con los ajustes viejos)
+            string ajus = Path.Combine(dr, "rocola_prueba_ajustes.txt");
+            File.WriteAllText(ajus, "volumen=7\n"); File.WriteAllText(ajus + ".bak", "volumen=3\n"); File.WriteAllText(ajus + ".tmp", "volumen=5\n");
+            r = RocolaOsPapelera.Manda(datos, ajus, out t);
+            string[] lee = Form1.RocolaOsLeeLineas(ajus);
+            Si("Manda con .bak y .tmp: se van los tres (en «a/» de lo tirado) y al leerlo ya no hay nada (antes volvia la copia: " + (lee == null ? "nada" : string.Join("|", lee)) + ")", r == null
+                && !File.Exists(ajus) && !File.Exists(ajus + ".bak") && !File.Exists(ajus + ".tmp") && lee == null
+                && File.ReadAllText(Path.Combine(t.Dir, "a", "rocola_prueba_ajustes.txt.bak")) == "volumen=3\n" && File.Exists(Path.Combine(t.Dir, "a", "rocola_prueba_ajustes.txt.tmp")));
+            Si("  en la lista sale una sola cosa (la de verdad, no sus copias)", Cuenta2(RocolaOsPapelera.Lista(), "rocola_prueba_ajustes.txt") == 1 && Cuenta2(RocolaOsPapelera.Lista(), "rocola_prueba_ajustes.txt.bak") == 0);
+            r = RocolaOsPapelera.Devuelve(t, out q, out otra);
+            Si("  Devuelve: vuelven el y sus copias, iguales", r == null && File.ReadAllText(ajus) == "volumen=7\n" && File.ReadAllText(ajus + ".bak") == "volumen=3\n" && File.Exists(ajus + ".tmp") && !Directory.Exists(t.Dir));
+            r = RocolaOsArchivos.GuardaTexto(datos, ajus, "", false, false, true, false);
+            lee = Form1.RocolaOsLeeLineas(ajus);
+            Si("VACIARLO con el editor (guardar sin nada): sus copias se van a la papelera y al leerlo no vuelve lo de antes (" + (lee == null ? "nada" : string.Join("|", lee)) + ")", r == null
+                && File.Exists(ajus) && new FileInfo(ajus).Length == 0 && !File.Exists(ajus + ".bak") && !File.Exists(ajus + ".tmp") && lee == null
+                && Cuenta2(RocolaOsPapelera.Lista(), "rocola_prueba_ajustes.txt.bak") == 1 && Cuenta2(RocolaOsPapelera.Lista(), "rocola_prueba_ajustes.txt.tmp") == 1);
+            File.WriteAllText(ajus + ".bak", "volumen=4\n");
+            r = RocolaOsArchivos.GuardaTexto(datos, ajus, "volumen=9", false, false, true, false);
+            Si("  guardarlo CON algo no toca su copia", r == null && File.ReadAllText(ajus + ".bak") == "volumen=4\n" && File.ReadAllText(ajus) == "volumen=9\n");
+            File.Delete(ajus); File.Delete(ajus + ".bak");
+            // (la 59, ERRORES-59 punto 15) UN APAGON DEJO info.txt VACIO pero la cosa esta: no se borra, se le rehace el info.txt y se puede devolver
+            File.WriteAllText(Path.Combine(dr, "sub", "apagon.txt"), "sigo aqui\n");
+            r = RocolaOsPapelera.Manda(datos, Path.Combine(dr, "sub", "apagon.txt"), out t);
+            File.WriteAllText(Path.Combine(t.Dir, "info.txt"), "");
+            Directory.SetLastWriteTimeUtc(t.Dir, DateTime.UtcNow.AddMinutes(-5));
+            int vj0, pt0; RocolaOsPapelera.Purga(RocolaOsPapelera.AhoraMs, 64L << 20, out vj0, out pt0);
+            List<RocolaOsTirado> lr = RocolaOsPapelera.Lista(); RocolaOsTirado rt = lr.Find(x => x.Nombre == "apagon.txt");
+            Si("Purga: lo tirado con info.txt vacio (un apagon) NO se borra: se rehace y sale en la lista", r == null && Directory.Exists(t.Dir) && rt != null && File.ReadAllText(rt.Cosa) == "sigo aqui\n");
+            r = rt != null ? RocolaOsPapelera.Devuelve(rt, out q, out otra) : "no salio";
+            Si("  y se devuelve (a la raiz de los datos: no se sabe de que carpeta vino)", r == null && q == Path.Combine(dr, "apagon.txt") && File.ReadAllText(q) == "sigo aqui\n");
+            File.Delete(Path.Combine(dr, "apagon.txt"));
+            RocolaOsPapelera.Manda(datos, Path.Combine(dr, "y.txt"), out t);
+            byte[] info0 = File.ReadAllBytes(Path.Combine(t.Dir, "info.txt"));
+            Si("EscribeInfo deja info.txt entero y sin el de paso", info0.Length > 20 && !File.Exists(Path.Combine(t.Dir, ".info.txt.paso")));
+            RocolaOsPapelera.Devuelve(t, out q, out otra);
+
             // borrar ya y vaciar
             int antes = RocolaOsPapelera.Lista().Count;
             Si("BorraYa: una cosa (" + antes + " -> " + (antes - 1) + ")", antes >= 3 && RocolaOsPapelera.BorraYa(RocolaOsPapelera.Lista()[0]) == null && RocolaOsPapelera.Lista().Count == antes - 1);
@@ -281,6 +318,7 @@ namespace Rocola
             File.Delete(pr); Directory.Move(pr + ".bien", pr);
         }
         private static int Cuenta(List<RocolaOsEntrada> l, string n) { int k = 0; foreach (RocolaOsEntrada e in l) if (e.Nombre == n) k++; return k; }
+        private static int Cuenta2(List<RocolaOsTirado> l, string n) { int k = 0; foreach (RocolaOsTirado e in l) if (e.Nombre == n) k++; return k; }
         private static bool Prepara(string d) { Directory.CreateDirectory(d); return true; }
         private static bool LlaveEnLista(string n) { foreach (RocolaOsTirado x in RocolaOsPapelera.Lista()) if (x.Nombre == n) return x.Llave; return false; }
         private static RocolaOsTirado Tira(RocolaOsRaiz datos, string dr, string n, int bytes, long cuando)

@@ -277,8 +277,18 @@ namespace Rocola
         private static readonly string[] SalidasDeSiempre = { "Master", "PCM", "Speaker", "Headphone", "Front", "Line Out", "Surround", "Center", "LFE", "Side" };
         private static void PonMezclador(int tarjeta, bool usb)
         {
+            ControlHw = PonMezcladorTexto(tarjeta, usb);
+            RocolaOs.Apunta(NombreFuncion, "control de volumen de la tarjeta " + tarjeta.ToString(CultureInfo.InvariantCulture) + ": " + ControlHw);
+        }
+        // lo que pone y lo que dice (tambien para --prueba-salida-nueva control). (La 59, ERRORES-59 punto 20) «no se pudo preguntar» solo si amixer
+        // de verdad fallo (no arranco, no acabo o salio con error); si salio bien y sin ningun control, la tarjeta no tiene ninguno (el SMSL del bar)
+        internal static string PonMezcladorTexto(int tarjeta, bool usb)
+        {
             string t = tarjeta.ToString(CultureInfo.InvariantCulture);
-            string lista = Amixer("-c " + t + " scontents") ?? "";
+            int codigo;
+            string lista = AmixerConCodigo("-c " + t + " scontents", out codigo);
+            bool pregunto = lista != null && codigo == 0;
+            if (lista == null) lista = "";
             List<string> puestos = new List<string>();
             string nombre = null, idx = "0";
             foreach (string l0 in lista.Split('\n'))
@@ -295,11 +305,13 @@ namespace Rocola
                 Amixer("-c " + t + " -q sset '" + n.Replace("'", "") + "'," + idx + " 100% unmute");
                 puestos.Add(n);
             }
-            ControlHw = puestos.Count > 0 ? string.Join(", ", puestos) + " (al 100 %, una vez)" : (lista.Length > 0 ? "ninguno (la tarjeta no tiene control de volumen)" : "no se pudo preguntar (amixer)");
-            RocolaOs.Apunta(NombreFuncion, "control de volumen de la tarjeta " + t + ": " + ControlHw);
+            return puestos.Count > 0 ? string.Join(", ", puestos) + " (al 100 %, una vez)" : (pregunto || lista.Length > 0 ? "ninguno (la tarjeta no tiene control de volumen)" : "no se pudo preguntar (amixer)");
         }
-        internal static string Amixer(string args)
+        internal static string Amixer(string args) { int codigo; return AmixerConCodigo(args, out codigo); }
+        // lo que escribio amixer (null si no arranco o no acabo en 3 s) y con que salio (-1 si no se sabe)
+        internal static string AmixerConCodigo(string args, out int codigo)
         {
+            codigo = -1;
             try
             {
                 ProcessStartInfo psi = new ProcessStartInfo("/bin/sh", "-c \"amixer " + args.Replace("\"", "") + "\"") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
@@ -308,7 +320,9 @@ namespace Rocola
                     System.Threading.Tasks.Task<string> lee = p.StandardOutput.ReadToEndAsync();
                     p.StandardError.ReadToEndAsync();
                     if (!p.WaitForExit(3000)) { try { p.Kill(true); } catch { } return null; }
-                    return lee.Wait(1000) ? lee.Result : null;
+                    if (!lee.Wait(1000)) return null;
+                    try { codigo = p.ExitCode; } catch { }
+                    return lee.Result;
                 }
             }
             catch { return null; }

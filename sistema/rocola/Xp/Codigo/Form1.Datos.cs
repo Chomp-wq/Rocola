@@ -296,7 +296,7 @@ namespace Rocola
                         }
                         catch (Exception ex)
                         {
-                            Program.AvisaCarpetaDatos(d, ex);
+                            if (RocolaOsDatosLlena.Sigue(d, ex)) return carpetaDatos = d; Program.AvisaCarpetaDatos(d, ex);   // ROCOLA OS g1770: (XP) Program.AvisaCarpetaDatos(d, ex); — (la 59, ERRORES-59 punto 2) con Rocola OS, una carpeta de datos que ya tiene datos, o con el disco lleno, se sigue usando y se avisa (bitacora, registro del lanzador y el telefono): nunca se cae a la carpeta del programa, dentro del sistema (RocolaOs/RocolaOs.DatosLlena.cs); sin Rocola OS, false
                         }
                     }
                     carpetaDatos = CarpetaPrograma.Ruta;   // EN LINUX: Application.StartupPath -> CarpetaPrograma.Ruta (Nativo/CarpetaPrograma.cs): la carpeta del programa sin la barra del final, como la de WinForms
