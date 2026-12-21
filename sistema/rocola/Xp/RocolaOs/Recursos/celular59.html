@@ -330,7 +330,7 @@ const enlazarAviso=()=>E.t55tel&&E.t55tel.avisoEnlazar?`<div class="ban ojo" dat
 function avisosHtml(){
   let h=enlazarAviso();
   ((E.ideas&&E.ideas.avisos)||[]).forEach(a=>{h+=`<div class="ban mal" data-k="i${esc(a.id)}">${gi('ban','ro_')}<span class="e sube_"><b>${esc(a.t)}</b><br><span class="pq">${esc(a.d)}</span>${a.q?`<br><span class="pq">${esc(a.q)}</span>`:''}</span></div>`});
-  (C().avisos||[]).forEach(a=>{h+=`<div class="ban ${a.tono=='mal'?'mal':a.tono=='ojo'?'ojo':''}" data-k="a${esc(a.id)}" style="align-items:flex-start"><span class="e sube_"><b>${esc(a.texto)}</b>${a.mas?`<br><span class="pq">${esc(a.mas)}</span>`:''}${a.boton?`<br><button type="button" class="pil" data-a="aviso-boton" data-id="${esc(a.id)}" style="margin-top:8px;background:var(--g);color:#fff">${esc(a.boton)}</button>`:''}</span><button type="button" class="red sf" data-a="enterado" data-id="${esc(a.id)}" aria-label="Quitar el aviso">${ic('x')}</button></div>`});
+  (C().avisos||[]).filter(a=>a.id!='silencio').forEach(a=>{h+=`<div class="ban ${a.tono=='mal'?'mal':a.tono=='ojo'?'ojo':''}" data-k="a${esc(a.id)}" style="align-items:flex-start"><span class="e sube_"><b>${esc(a.texto)}</b>${a.mas?`<br><span class="pq">${esc(a.mas)}</span>`:''}${a.boton?`<br><button type="button" class="pil" data-a="aviso-boton" data-id="${esc(a.id)}" style="margin-top:8px;background:var(--g);color:#fff">${esc(a.boton)}</button>`:''}</span><button type="button" class="red sf" data-a="enterado" data-id="${esc(a.id)}" aria-label="Quitar el aviso">${ic('x')}</button></div>`});
   return h}
 function silencioHtml(){
   const s=C().silencio,mudo=E.volumen&&E.volumen.mudo;
@@ -464,6 +464,7 @@ V.buscar=()=>{
     if((t=='todo'||t=='artistas')&&(r.artistas||[]).length){algo=true;h+=`<h3 data-k="h-a">Artistas</h3><div data-k="as">${(t=='todo'?r.artistas.slice(0,3):r.artistas).map(artR).join('')}</div>`}
     if(S.buscando)h+=`<p class="pq" data-k="bus">Buscando en Spotify…</p>`;
     else if(!algo)h+=vacio('No encontré nada con eso.');
+    if(r.aviso&&!(sp&&!sp.ok))h+=`<p class="pq" data-k="av">${esc(r.aviso)}</p>`;
     if(+r.frenado)h+=`<p class="pq" data-k="fr">Spotify pide esperar un momento.</p>`;
     if(p&&p.tope&&algo)h+=`<p class="ch" data-k="tope">Hasta ${p.tope} canciones por minuto.</p>`}
   return h};
@@ -514,7 +515,8 @@ V.disco=()=>{
   if(!d)return h+cargando;if(d._mal)return h+vacio('No encontré ese disco.');
   const n=(d.canciones||[]).length;
   h+=`<div class="f" data-k="t" style="gap:16px;margin-top:6px">${po(url('','',1,d.tapa),132)}<div class="e"><div class="tit">${esc(d.disco)}</div><div class="pq" style="font-size:17px;margin:4px 0">${esc(d.artista)}</div><div class="pq">${[d.anio,d.genero,n+' canciones',d.seg?Math.round(d.seg/60)+' min':''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`;
-  if(!esEnc())h+=`<div class="dos" data-k="b"><button type="button" class="bt" data-a="pon-disco" data-v="0">${ic('mm')}Poner las ${n}</button><button type="button" class="bt s" data-a="pon-disco" data-v="1">${ic('ale')}Revuelto</button></div>`;
+  if(!n&&+d.buscando)h+=cargando;
+  if(!esEnc()&&n)h+=`<div class="dos" data-k="b"><button type="button" class="bt" data-a="pon-disco" data-v="0">${ic('mm')}Poner las ${n}</button><button type="button" class="bt s" data-a="pon-disco" data-v="1">${ic('ale')}Revuelto</button></div>`;
   h+=`<p class="ch" data-k="o">${esEnc()?'Toca las que quieras:':'O toca las que quieras:'}</p><div data-k="l">${(d.canciones||[]).map((x,k)=>`<div class="ca${+x.apagada?' off':''}" data-k="r${esc(x.ref)}"><div class="ro" style="min-height:56px"><span class="num pq" style="width:24px;text-align:right;flex:none">${k+1}</span><b class="e n2">${esc(x.titulo)}</b><span class="num pq">${x.seg?mmss(x.seg):''}</span><button type="button" class="ma${S.puestas[x.ref]?' ok':''}" data-a="poner" data-ref="${esc(x.ref)}" aria-label="Poner ${esc(x.titulo)}"${+x.apagada?' disabled':''}><b>${ic(S.puestas[x.ref]?'ok':'mm')}</b></button></div></div>`).join('')}</div>`;
   return h};
 V.artista=()=>{
@@ -801,6 +803,13 @@ async function esconde(id,disco,titulo){
   avisa((r.t=='d'?'Escondido':'Escondida')+' · '+esc(r.n||titulo),'Deshacer',async()=>{await manda('api/dueno/devolver',{t:r.t,r:r.r});if(vista()=='escondidas')escCarga()});
   if(vista()=='escondidas')escCarga()}
 
+/* un disco o un artista; los de Spotify llegan despues: se le vuelve a preguntar a la rocola */
+async function cargaDe(cual,clave,i){
+  const j=await trae('api/c59/'+cual,{clave:clave});if(!j)return;
+  const aqui=()=>vista()==cual&&nodoVista().x.clave===clave;
+  if(i&&!aqui())return;
+  j._c=clave;D[cual]=j;pinta();
+  if(+j.buscando&&i<8)setTimeout(()=>{if(aqui())cargaDe(cual,clave,i+1)},1500)}
 const CARGA={
   letra:()=>{D.letra=null;cargaLetra()},
   ajustes:()=>{ajIdx()},
@@ -814,8 +823,8 @@ const CARGA={
   revisar:()=>{D.revTx='';revCarga()},
   escondidas:()=>{D.halla=null;D.escQ='';escCarga()},
   anuncios:()=>{D.an=null},
-  disco:x=>{if(D.disco&&D.disco._c===x.clave)return;D.disco=null;trae('api/c59/disco',{clave:x.clave}).then(j=>{if(j){j._c=x.clave;D.disco=j;pinta()}})},
-  artista:x=>{if(D.artista&&D.artista._c===x.clave)return;D.artista=null;trae('api/c59/artista',{clave:x.clave}).then(j=>{if(j){j._c=x.clave;D.artista=j;pinta()}})},
+  disco:x=>{if(D.disco&&D.disco._c===x.clave&&!+D.disco.buscando)return;D.disco=null;cargaDe('disco',x.clave,0)},
+  artista:x=>{if(D.artista&&D.artista._c===x.clave&&!+D.artista.buscando)return;D.artista=null;cargaDe('artista',x.clave,0)},
   buscar:()=>{if(!S.q)pide('api/pedir/buscar?q=')},
   pantalla:()=>{clearInterval(pantT);D.pantTx='';pantT=setInterval(pantallaFoto,3000);setTimeout(pantallaFoto,50)},
   subir:()=>{D.sube={n:(D.sube&&D.sube.n||0)+1}},
