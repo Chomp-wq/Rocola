@@ -32,10 +32,24 @@ namespace Rocola
             if (mal > 0) return Cierra();
             // esta prueba mira el enlace de siempre (la llave provisional en el URL): T1 y T2 (encendidas de fabrica desde FAB2) las comprueba --prueba-telefono55
             RocolaOs.PonAjuste("telefono_seguro", "0"); RocolaOs.PonAjuste("telefono_roles", "0");
-            Qr(); Llaves(); Redes(); Interruptor();
+            Qr(); Llaves(); Redes(); Interruptor(); RedUltima();
             return Cierra();
         }
         private static int Cierra() { Console.WriteLine(bien + " bien y " + mal + " mal"); return mal == 0 ? 0 : 1; }
+
+        // (la 59, sistema-10) la direccion que se le pide al router la siguiente vez
+        private static void RedUltima()
+        {
+            string d = Form1.CarpetaDatos, f = Path.Combine(d, "red-ultima");
+            RocolaOsTelefono.AnotaRedUltima("192.168.1.57", d);
+            Si("la direccion que funciona queda en red-ultima", File.Exists(f) && File.ReadAllText(f) == "192.168.1.57\n");
+            DateTime antes = DateTime.UtcNow.AddDays(-1); File.SetLastWriteTimeUtc(f, antes);
+            RocolaOsTelefono.AnotaRedUltima("192.168.1.57", d);
+            Si("la misma no se vuelve a escribir", Math.Abs((File.GetLastWriteTimeUtc(f) - antes).TotalSeconds) < 5);
+            RocolaOsTelefono.AnotaRedUltima("192.168.1.58", d);
+            Si("si cambia, se guarda la nueva (y no queda el temporal)", File.ReadAllText(f) == "192.168.1.58\n" && !File.Exists(f + ".n"));
+            File.Delete(f);
+        }
 
         // ================================================================== el QR
         private static void Qr()

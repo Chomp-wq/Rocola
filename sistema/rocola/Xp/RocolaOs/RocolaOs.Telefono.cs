@@ -490,6 +490,26 @@ namespace Rocola
         }
 
         private static string direccion, mac; private static long redMirada = -100000;
+        // (la 59, sistema-10) la direccion del cable que funciona se guarda en los datos (red-ultima) para pedirle al router la misma al prender
+        // (/etc/init.d/S41red): si la cambia, el icono del celular deja de abrir. Solo cuando cambia, y en un hilo de fondo (nada de disco aqui).
+        private static string recordada;
+        private static void RecuerdaDireccion(string ip)
+        {
+            if (ip == null || ip == recordada) return;
+            recordada = ip;
+            ThreadPool.QueueUserWorkItem(_ => { try { AnotaRedUltima(ip, Form1.RocolaOsActualiza.DatosRaiz); } catch { } });
+        }
+        internal static void AnotaRedUltima(string ip, string carpeta)
+        {
+            try
+            {
+                string f = Path.Combine(carpeta, "red-ultima"), antes = File.Exists(f) ? File.ReadAllText(f).Trim() : "";
+                if (antes == ip) return;
+                File.WriteAllText(f + ".n", ip + "\n"); File.Move(f + ".n", f, true);
+                if (antes.Length > 0) RocolaOs.Apunta("telefono", "la direccion de la rocola en la red cambio de " + antes + " a " + ip + " (si el icono del celular deja de abrir, apartala en el router)");
+            }
+            catch { }
+        }
         private static void MiraLaRed()
         {
             long ahora = Environment.TickCount64;
@@ -518,6 +538,7 @@ namespace Rocola
                             mejorMac = pm.Length == 6 ? BitConverter.ToString(pm).Replace('-', ':').ToLowerInvariant() : null;
                         }
                     }
+                    if (ip == null && mejorPeso == 2) RecuerdaDireccion(mejorIp);
                     if (ip == null) ip = mejorIp;
                     if (m == null) m = mejorMac;
                 }
