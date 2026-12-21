@@ -59,9 +59,11 @@ case "$1" in
 		# un intento cada 2 minutos (a los 30 s de prender; tope de 30 s por intento y nice 19; sin red falla enseguida o el timeout lo corta, no
 		# deja procesos ni escribe en ninguna bitacora) y, al salir bien, lo mismo que hace rocola-actualiza: la marca y el reloj de la placa en
 		# hora local. En cuanto hay hora se acaba el bucle; rocola-actualiza sigue cada hora con lo suyo. (ROCOLA_HORA_*: para probarlo)
+		# (la 59, punto 34) al salir bien se quita tambien la marca de la hora puesta a mano (/run/rocola-hora-mano, de rocola-hora poner): si no,
+		# Ctrl+F3 seguia diciendo «La hora se puso a mano» aunque ya hubiera llegado la de internet (lo mismo en rocola-actualiza).
 		[ -n "$ROCOLA_SIN_HORA" ] || ( sleep "${ROCOLA_HORA_INICIO:-30}"
 		  while [ ! -f /run/rocola-hora ]; do
-			timeout "${ROCOLA_HORA_TOPE:-30}" nice -n 19 ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 && { touch /run/rocola-hora; hwclock -w -l 2>/dev/null; break; }
+			timeout "${ROCOLA_HORA_TOPE:-30}" nice -n 19 ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 && { touch /run/rocola-hora; rm -f /run/rocola-hora-mano; hwclock -w -l 2>/dev/null; break; }
 			sleep "${ROCOLA_HORA_CADA:-120}"
 		  done ) >/dev/null 2>&1 &
 		# (4-12-2026) «ROCOLA EN CASA» Y SU BUZON SE QUITARON (decision del dueno): aqui ya no se arranca rocola-buzon. La llave que alguna

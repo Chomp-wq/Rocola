@@ -107,9 +107,12 @@ espera_prepara() {
 	rm -f "$_et" 2>/dev/null
 	return 0
 }
+# (la 59, punto 32) AL PASAR EL TIEMPO, el read de ash sale con 1 y el de bash con 142 (128 + SIGALRM), como podria hacerlo un BusyBox nuevo; con
+# 142 se caia al sleep y cada espera duraba el doble (el vigilante revisaba cada 10 s y no cada 5). Ahora valen 0, 1 y cualquiera mayor a 128
+# (tambien una senal que corta la espera, como cortaba al sleep). Lo demas (2: un BusyBox sin decimales en read -t) sigue cayendo al sleep.
 espera() {
 	[ -n "$ESPERA_OK" ] || espera_prepara
-	if [ "$ESPERA_OK" = 1 ] && [ -p /proc/self/fd/7 ]; then read -r -t "$1" _esp <&7 2>/dev/null; [ $? -le 1 ] && return 0; fi   # (-p: el 7 sigue siendo la tuberia; si se cerrara, read volveria al instante con 1 y esto seria un bucle sin espera)
+	if [ "$ESPERA_OK" = 1 ] && [ -p /proc/self/fd/7 ]; then read -r -t "$1" _esp <&7 2>/dev/null; _esp_r=$?; { [ $_esp_r -le 1 ] || [ $_esp_r -gt 128 ]; } && return 0; fi   # (-p: el 7 sigue siendo la tuberia; si se cerrara, read volveria al instante con 1 y esto seria un bucle sin espera)
 	sleep "$1" 9>&- 8>&- & ds=$!; wait $ds 2>/dev/null; kill $ds 2>/dev/null
 	return 0
 }

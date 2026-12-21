@@ -208,7 +208,9 @@ ntfsck_paso() {
 	if [ "$_rest" -lt 30 ]; then echo "== ntfsck $1 $2 (no se corrio: se acabo el tiempo total)" >> /ntfsck.txt; echo tope; return; fi
 	_tp=$TOPE_EF; [ "$_tp" -gt "$_rest" ] && _tp=$_rest
 	rm -f /ntfsck.rc
-	( timeout -k 10 "$_tp" /bin/ntfsck "$1" "$2" > /ntfsck.tmp 2>&1; echo $? > /ntfsck.rc ) &
+	# (la 59, sistema-2) el de fondo no se queda con la salida: ntfsck_paso corre dentro de $(...) y, si la heredara, ese $(...) esperaria a que el
+	# ntfsck pegado saliera (para siempre) aunque aqui ya se le abandonara. Lo que dice va a /ntfsck.tmp y su codigo a /ntfsck.rc
+	( timeout -k 10 "$_tp" /bin/ntfsck "$1" "$2" > /ntfsck.tmp 2>&1; echo $? > /ntfsck.rc ) </dev/null >/dev/null 2>&1 &
 	_i=0
 	while [ ! -s /ntfsck.rc ]; do
 		sleep 1; _i=$((_i + 1))
@@ -248,8 +250,29 @@ done
 if [ -z "$encontrado" ]; then
 	echo
 	echo "Rocola OS: no encuentro el disco con $OS/$SLOT/sistema.img."
-	echo "Apaga y prende la rocola; si sigue igual, ESC al prender -> Windows XP (la rocola de antes)."
+	echo 'Apaga y prende la rocola; si sigue igual y se acaba de actualizar el sistema, ESC al prender -> "Rocola OS - la version anterior del sistema".'
+	echo "Si no, ESC al prender -> Windows XP (la rocola de antes)."
 	atorado
+fi
+# (la 59, punto 3) EL CONTADOR DEL SISTEMA EN PRUEBA, LO PRIMERO QUE SE ESCRIBE en cuanto el disco esta montado (antes iba despues de apuntar la revision
+# del disco): lo que truene de aqui en adelante ya cuenta, y a la tercera vuelta sin confirmar se regresa al anterior (abajo, «vuelve a la otra»).
+# LO QUE NO PUEDE CONTAR, porque el contador vive en el NTFS y sin el disco montado nada lo puede escribir: un nucleo nuevo que truena antes de /init (con
+# panic=10 en el menu se reinicia solo, pero vuelve a probar el mismo nucleo; los menus de antes de la 59 no lo traen y se queda colgado) o que no ve el
+# disco (atorado, arriba: se reinicia cada ~2,5 min). De esos solo se sale con ESC al prender -> «la version anterior del sistema». Cubrirlos pediria que
+# GRUB llevara la cuenta (save_env sobre un archivo del NTFS, o lo que dice arranque.cfg): sin probar con el NTFS de la rocola, no se hace. Tampoco
+# cuenta lo que truene mientras ntfsck revisa un disco marcado (en monta, antes de montarlo con escritura): contar ahi seria escribir en un NTFS
+# marcado «sin revisar». (Un nucleo con CONFIG_PANIC_TIMEOUT=10 se reiniciaria solo aunque el menu no traiga panic=10: pide la compilacion COMPLETA,
+# solo se propone.)
+# El numero se lee con cuidado: un apagon a media escritura puede dejar el archivo vacio o con basura, y «$(( basura + 1 ))» tumbaba al /init (y con el,
+# un panico en cada arranque: el mismo bucle sin vuelta atras). Solo cifras, sin ceros delante (ash los toma por octal) y como mucho tres.
+P=/disco$OS/probando; PRUEBA_N=
+if [ -f "$P" ] && ! grep -q rocola.anterior /proc/cmdline; then
+	{ read -r PRUEBA_N < "$P"; } 2>/dev/null
+	case "$PRUEBA_N" in ''|*[!0-9]*) PRUEBA_N=0 ;; esac
+	while [ "${PRUEBA_N#0}" != "$PRUEBA_N" ]; do PRUEBA_N=${PRUEBA_N#0}; done
+	[ ${#PRUEBA_N} -le 3 ] || PRUEBA_N=99
+	PRUEBA_N=$((${PRUEBA_N:-0} + 1))
+	echo "$PRUEBA_N" > "$P"; sync
 fi
 # (5-12-2026) con sync: anadir a sistema.txt agranda un archivo del NTFS y lo marca «sucio» hasta el siguiente sync (ntfs3)
 apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "/disco$OS/sistema.txt"; sync; }
@@ -262,7 +285,6 @@ if [ -n "$NTFSCK" ] && [ -z "$FORZADO" ]; then
 fi
 pon_arranque() { printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$1" "$2" > "/disco$OS/arranque.cfg.nuevo" && mv -f "/disco$OS/arranque.cfg.nuevo" "/disco$OS/arranque.cfg"; }
 
-P=/disco$OS/probando
 if grep -q rocola.anterior /proc/cmdline; then
 	# Elegida a mano en el menu: esta queda como la de siempre; la otra (la nueva) no se vuelve a bajar.
 	actual=$(sed -n 's/^set rocola_slot=\([ab]\).*/\1/p' "/disco$OS/arranque.cfg" 2>/dev/null)
@@ -272,19 +294,15 @@ if grep -q rocola.anterior /proc/cmdline; then
 		apunta "se eligio en el menu la version anterior del sistema ($SLOT): queda como la de siempre"
 		sync
 	fi
-elif [ -f "$P" ]; then
-	# La copia en prueba (una actualizacion del sistema): a la tercera sin confirmar, se vuelve a la otra.
-	n=$(( $(cat "$P" 2>/dev/null || echo 0) + 1 ))
-	if [ "$n" -gt 2 ]; then
-		cat "/disco$OS/$SLOT/version" >> "/disco$OS/sistema-malas" 2>/dev/null
-		pon_arranque "$OTRO" "$SLOT"
-		rm -f "$P"
-		apunta "el sistema nuevo ($SLOT) no arranco bien: se volvio al anterior ($OTRO)"
-		sync; umount /disco
-		echo "Rocola OS: el sistema nuevo no arranco bien; vuelvo al anterior"; sleep 3
-		reboot -f
-	fi
-	echo "$n" > "$P"; sync
+elif [ -n "$PRUEBA_N" ] && [ "$PRUEBA_N" -gt 2 ]; then
+	# La copia en prueba (una actualizacion del sistema): a la tercera sin confirmar, se vuelve a la otra (el contador ya se subio arriba).
+	cat "/disco$OS/$SLOT/version" >> "/disco$OS/sistema-malas" 2>/dev/null
+	pon_arranque "$OTRO" "$SLOT"
+	rm -f "$P"
+	apunta "el sistema nuevo ($SLOT) no arranco bien: se volvio al anterior ($OTRO)"
+	sync; umount /disco
+	echo "Rocola OS: el sistema nuevo no arranco bien; vuelvo al anterior"; sleep 3
+	reboot -f
 fi
 
 # El sistema. Si esta copia no se puede montar (danada), se arranca con la otra (sin esperar a nadie: en el bar no hay teclado) y se apunta.
@@ -508,8 +526,9 @@ if [ -f "/disco$OS/datos.img" ]; then
 				/bin/e2fsck -fy /dev/loop1 >/dev/null 2>&1; r=$?
 			fi
 			# (lo de siempre tras un apagon, aplicar el diario, devuelve 1: se apunta DENTRO, en rocola_actualizaciones.txt, sin escribir en el
-			# NTFS; solo una reparacion de verdad, 4 o mas, va tambien a sistema.txt)
-			[ $r -ge 4 ] && apunta "datos.img: e2fsck tuvo que repararlo (devolvio $r)"
+			# NTFS; solo una reparacion de verdad, 4 o mas, va tambien a sistema.txt; (la 59, sistema-3) y eso solo con el NTFS sano: marcado «sin
+			# revisar» no se agranda nada en el, y el renglon de dentro, de abajo, ya lo dice)
+			[ $r -ge 4 ] && ! sucio && apunta "datos.img: e2fsck tuvo que repararlo (devolvio $r)"
 		fi
 		if mount -t ext4 -o $DATOS_OPC /dev/loop1 /raiz/rocola/datos 2>/dev/null; then
 			[ "${r:-0}" -ge 1 ] && printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "lo aprendido (datos.img) revisado al prender tras un corte: e2fsck devolvio $r" >> /raiz/rocola/datos/rocola_actualizaciones.txt

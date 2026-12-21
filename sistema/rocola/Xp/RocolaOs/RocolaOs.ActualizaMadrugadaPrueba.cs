@@ -197,8 +197,11 @@ namespace Rocola
             File.WriteAllText(RocolaOsHora.MarcaInternet, "");
             o = RocolaOsHora.Origen(out l); Si("con la marca de internet: «La hora vino de internet.» (bien)", o == "La hora vino de internet." && l == Form1.UnicaLuz.Bien);
             File.WriteAllText(RocolaOsHora.MarcaMano, "2026-12-05 21:40\n");
-            o = RocolaOsHora.Origen(out l); Si("con la de «a mano» tambien: gana la de a mano", o.StartsWith("La hora se puso a mano") && l == Form1.UnicaLuz.Aviso);
-            File.Delete(RocolaOsHora.MarcaInternet); File.Delete(RocolaOsHora.MarcaMano);
+            // (la 59, punto 34) las dos juntas: internet llego despues de ponerla a mano (rocola-hora poner quita la de internet); antes ganaba la de a mano
+            o = RocolaOsHora.Origen(out l); Si("con la de «a mano» tambien (internet llego despues): gana la de internet [" + o + "]", o == "La hora vino de internet." && l == Form1.UnicaLuz.Bien);
+            File.Delete(RocolaOsHora.MarcaInternet);
+            o = RocolaOsHora.Origen(out l); Si("solo la de «a mano»: «La hora se puso a mano…» (aviso)", o.StartsWith("La hora se puso a mano") && l == Form1.UnicaLuz.Aviso);
+            File.Delete(RocolaOsHora.MarcaMano);
             // ---- 5) el guion: SIN el en el PATH no se puede (boton en gris con el motivo) y lo imposible ni se intenta. Llamar al guion de verdad (de mentira, por el PATH,
             // con sus argumentos exactos y su mensaje) necesita hilos, que un inicializador del modulo no tiene (RocolaOs.Ordenes.cs): lo recorre la escena equipo-hora de
             // Pruebas/RocolaOs/unica/prueba.sh con la rocola entera.

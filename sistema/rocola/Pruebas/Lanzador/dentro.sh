@@ -372,8 +372,10 @@ hora)   # (2-12-2026, L2) S99rocola reintenta el NTP cada 2 minutos mientras fal
 	chmod 755 /usr/bin/ntpd /usr/bin/nice
 	echo "  -- falla 2 veces y a la 3.a sale bien (intentos cada 1 s en la prueba)"
 	echo 3 > /tmp/falso.ntp.ok; datos_xp
+	printf '2026-12-05 21:40\n' > /run/rocola-hora-mano   # (la 59, punto 34) la hora se habia puesto a mano antes de que llegara internet
 	s99_arranca ROCOLA_HORA_INICIO=0 ROCOLA_HORA_CADA=1; hasta '[ -f /run/rocola-hora ]' 100; pasan 3; log | grep 'ntpd'
 	ok "$(n 'ntpd: llamada')/$(si -f /run/rocola-hora)" "3/si" "3 intentos, la marca de la hora y se acabo el bucle (ninguno despues de salir bien). (El hwclock -w -l que sigue lo toma el applet de BusyBox, no un programa falso: no se ve aqui)"
+	ok "$(si -e /run/rocola-hora-mano)" no "(la 59, punto 34) y quita la marca de la hora puesta a mano (Ctrl+F3 ya no dice «se puso a mano»)"
 	ok "$(n 'pool.ntp.org')" 3 "con el mismo servidor que rocola-actualiza"
 	ok "$(si -e /rocola/datos/rocola_actualizaciones.txt)" no "y no escribe en ninguna bitacora"
 	echo "  -- con hora ya puesta no se hace nada"
@@ -624,6 +626,11 @@ equipodiag)   # (la 55) EL DIAGNOSTICO DEL SISTEMA, UNA VEZ POR ENCENDIDO: /run/
 	ok "$(n '\[equipo\] al abrir la rocola: hres_active=' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice el reloj, la Radeon, la CPU y la temperatura"
 	echo 0 > /tmp/falso.cierra; sleep 1; killall -USR1 rocola-xp 2>/dev/null; sleep 6
 	ok "$(n '^--- al abrir la rocola' /run/rocola-equipo-sistema.txt)" 1 "al reabrir la rocola no se vuelve a tomar"
+	echo "  -- (la 59, punto 33) un nucleo sin CONFIG_HIGH_RES_TIMERS: /proc/timer_list sin la linea .hres_active"
+	limpia; printf 'Timer List Version: v0.9\ncpu: 0\n clock 0:\n' > /tmp/timer_list0
+	lanza ROCOLA_TIMER_LIST=/tmp/timer_list0; sleep 9
+	ok "$(n 'timer_list: hres_active=0 (sin la linea .hres_active' /run/rocola-equipo-sistema.txt)" 1 "el archivo dice hres_active=0 y por que (no «sin hres_active»)"
+	ok "$(n '\[equipo\] al abrir la rocola: hres_active=0 (nucleo sin CONFIG_HIGH_RES_TIMERS)' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice hres_active=0 (no «hres_active ?»)"
 	;;
 sinsleep|consleep)   # (la 55, SISTEMA6) LOS VIGILANTES DE FONDO DEL LANZADOR YA NO LANZAN UN sleep POR VUELTA (read -t sobre una tuberia). Un sleep que apunta quien lo
 	# llamo; entre los 4 y los 12 s de rocola abierta (el vigilante de la consola cada 1 s, los de 5 s y el de la memoria: antes ~15 sleeps) el lanzador

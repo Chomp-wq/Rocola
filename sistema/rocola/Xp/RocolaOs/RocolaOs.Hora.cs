@@ -84,13 +84,18 @@ namespace Rocola
         internal static string MarcaInternet { get { return RocolaOs.Run("rocola-hora"); } }
         internal static string MarcaMano { get { return RocolaOs.Run("rocola-hora-mano"); } }
         // el renglon de «de donde vino» y su luz: la marca que deja el guion (y S99rocola y rocola-actualiza para internet)
+        // (la 59, punto 34) CON LAS DOS MARCAS, LA DE INTERNET: S99rocola y rocola-actualiza ponian la de internet al traer la hora y no quitaban la de «a mano»
+        // (desde la 59 la quitan), y aqui ganaba siempre la de «a mano»: Ctrl+F3 seguia diciendo «La hora se puso a mano» con la hora ya corregida. Con un
+        // sistema de antes de la 59 (un programa nuevo bajado solo, programa-xp-N) siguen quedando las dos. Las dos juntas solo quieren decir que internet
+        // llego DESPUES: «rocola-hora poner» quita la de internet al poner la suya (solo estan juntas el instante entre las dos cosas). No se comparan las
+        // horas de los archivos: una hora puesta a mano de mas (en 2027) dejaria su marca «despues» de la de internet que la corrigio.
         internal static string Origen(out Form1.UnicaLuz luz)
         {
             luz = Form1.UnicaLuz.Aviso;
             try
             {
-                if (File.Exists(MarcaMano)) return "La hora se puso a mano. Si llega internet, se corrige sola.";
                 if (File.Exists(MarcaInternet)) { luz = Form1.UnicaLuz.Bien; return "La hora vino de internet."; }
+                if (File.Exists(MarcaMano)) return "La hora se puso a mano. Si llega internet, se corrige sola.";
             }
             catch { }
             return "Todavía no se sabe si la hora es buena: viene del reloj de la placa.";

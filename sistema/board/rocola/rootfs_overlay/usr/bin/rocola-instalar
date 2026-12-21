@@ -286,6 +286,11 @@ else
 fi
 
 # 5. EL ARRANQUE: GRUB en el disco (lee el NTFS), con su menu. El menu sale con ESC al prender.
+# (la 59, punto 3) panic=10 en cada linea «linux»: un nucleo que truena ANTES de llegar a /init (el initramfs ya pone 10 s en cuanto arranca, pero eso
+# no cubre lo de antes) se quedaba colgado con el panico en la pantalla hasta que alguien lo apagara; ahora se reinicia solo a los 10 s y el menu
+# (ESC al prender) queda a la mano sin desenchufar. OJO: eso NO lo regresa solo al sistema anterior: el contador de «probando» vive en el NTFS y solo
+# lo sube /init; sin /init, a cada vuelta vuelve a probar el mismo nucleo (ver initramfs/init). Este menu solo lo escribe el instalador: las
+# rocolas ya instaladas lo tienen hasta que se vuelvan a instalar.
 di "Poniendo el arranque..."
 cat > "$D/boot/grub/grub.cfg" <<EOF
 # EL MENU DE ARRANQUE DE LA ROCOLA (lo escribe rocola-instalar). Oculto: ESC al prender lo enseña.
@@ -300,17 +305,17 @@ set rocola_slot=a
 set rocola_otro=b
 if [ -f /$OS/arranque.cfg ]; then source /$OS/arranque.cfg; fi
 menuentry "Rocola OS" {
-	linux /$OS/\$rocola_slot/bzImage rocola.slot=\$rocola_slot rocola.disco=$UUID console=tty1 net.ifnames=0 quiet loglevel=3
+	linux /$OS/\$rocola_slot/bzImage rocola.slot=\$rocola_slot rocola.disco=$UUID console=tty1 net.ifnames=0 quiet loglevel=3 panic=10
 	initrd /$OS/\$rocola_slot/initrd.gz
 }
 if [ -f /$OS/\$rocola_otro/sistema.img ]; then
 	menuentry "Rocola OS - la version anterior del sistema" {
-		linux /$OS/\$rocola_otro/bzImage rocola.slot=\$rocola_otro rocola.anterior rocola.disco=$UUID console=tty1 net.ifnames=0 quiet loglevel=3
+		linux /$OS/\$rocola_otro/bzImage rocola.slot=\$rocola_otro rocola.anterior rocola.disco=$UUID console=tty1 net.ifnames=0 quiet loglevel=3 panic=10
 		initrd /$OS/\$rocola_otro/initrd.gz
 	}
 fi
 menuentry "Rocola OS - prueba de sonido y grafica" {
-	linux /$OS/\$rocola_slot/bzImage rocola.slot=\$rocola_slot rocola.prueba rocola.disco=$UUID console=tty1 net.ifnames=0 quiet loglevel=3
+	linux /$OS/\$rocola_slot/bzImage rocola.slot=\$rocola_slot rocola.prueba rocola.disco=$UUID console=tty1 net.ifnames=0 quiet loglevel=3 panic=10
 	initrd /$OS/\$rocola_slot/initrd.gz
 }
 EOF
