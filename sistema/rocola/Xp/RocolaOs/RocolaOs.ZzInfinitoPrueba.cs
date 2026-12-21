@@ -499,6 +499,13 @@ namespace Rocola
                 InfSi("la tabla: Depeche Mode con 8 parecidos o mas y 5 conocidas o mas con su intensidad, entre ellas «Enjoy the Silence»", dm != null && dm.Parecidos != null && dm.Parecidos.Count >= 8 && conInt >= 5 && enjoy);
                 InfSi("la tabla: Los Ángeles Azules es tropical (" + (laa != null ? laa.Clase.ToString() : "?") + ") y Los Tigres del Norte regional (" + (tig != null ? tig.Clase.ToString() : "?") + ")", laa != null && laa.Clase == 'T' && tig != null && tig.Clase == 'R');
                 InfSi("la tabla: ningun artista de corridos o banda de ahora pasa por otra cosa (" + modernos + ")", modernos == 0);
+                // (la 59, infinito-b3) ninguna navidena en la tabla: muchas no dicen «navidad» ni «christmas» y sonaban cualquier dia del ano
+                string[] deNavidad = { "christmas", "navidad", "xmas", "villancico", "jingle bell", "santa claus", "rudolph", "nochebuena", "let it snow", "winter wonderland", "sleigh ride",
+                    "silent night", "holy night", "first noel", "santa baby", "frosty the snowman", "mistletoe", "drummer boy", "carol of the bells", "deck the halls", "cold outside", "oh santa",
+                    "nino del tambor", "tamborilero", "adeste fideles", "peces en el rio", "burrito sabanero", "holly jolly", "silver bells" };
+                List<string> navTabla = new List<string>();
+                foreach (InfArtista a in ix.Artistas.Values) if (a.Conocidas != null) foreach (InfPieza c in a.Conocidas) if (RocolaOsInfEsNavidena(c) || RocolaOsInfTiene(c.Titulo, deNavidad)) navTabla.Add(c.Titulo + " de " + a.Nombre);
+                InfSi("la tabla: ninguna navidena (" + navTabla.Count + (navTabla.Count > 0 ? ": " + string.Join("; ", navTabla) : "") + ")", navTabla.Count == 0);
                 // (bug infinito-1) las conocidas de la tabla con un invitado de la lista en el titulo («100 Años (Con Calibre 50)», las Bzrp de Peso Pluma y Natanael Cano) no salen
                 List<string> conInvitado = new List<string>();
                 foreach (InfArtista a in ix.Artistas.Values) if (a.Conocidas != null && a.Clase != 'R') foreach (InfPieza c in a.Conocidas) if (RocolaOsInfEsModerno(c, a)) conInvitado.Add(c.Titulo + " de " + a.Nombre);
