@@ -8,7 +8,7 @@
 #   BASE:     el programa de la rama principal (JIT), para «apagado» (de fabrica $W/base)
 #   W:        la carpeta de trabajo (de fabrica /tmp/rocola-cielo-fiestas; se rehace salvo los datos); CAPTURAS (de fabrica $W/capturas)
 #   PY:       donde estan brotli, numpy y pillow (pip install --target PY brotli numpy pillow; de fabrica $W/py)
-# partes (de fabrica todas): ganchos apagado escenas reposo nota fuegos cumple fugaz contraste musica
+# partes (de fabrica todas): ganchos apagado escenas reposo nota fuegos cumple fugaz contraste musica buscador
 #   ganchos   ganchos.py TODO BIEN, g340 y g341 en el manifiesto y diff-xp.py --sin-ganchos igual que la base
 #   apagado   APAGADO = XP: la cinta de la tarjeta (cielo/cinta.py) de la pared en el 25-12 (Navidad), sin ROCOLA_OS, con la funcion «fiestas»
 #             apagada y con ella encendida y sus seis claves en 0, igual a la de la base; y el control (todas encendidas): distinta
@@ -25,10 +25,12 @@
 #   musica    (4-12-2026) la aurora de la fecha solo sin musica: Navidad de noche con la funcion encendida y apagada, la franja de la aurora difiere sin
 #             musica y con la cancion sonando es la de siempre
 #   contraste la regla 3 (hasta 0,17 de luminancia) medida en las capturas de DIA (13:00) de la pared, el escaparate y el reposo, en cada fecha
+#   buscador  (la 59, bug pantalla-1) con el buscador abierto en una fecha de fiesta (Posadas, 21-12 21:00) la fila de adornos del horizonte no va
+#             detras de sus ayudas de abajo («Mover / Poner / Elegir / Cerrar»): la franja de las ayudas sale igual que con horizonte_fiesta=0
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-ganchos apagado escenas reposo nota fuegos cumple fugaz contraste musica}"
+partes="${*:-ganchos apagado escenas reposo nota fuegos cumple fugaz contraste musica buscador}"
 W=${W:-/tmp/rocola-cielo-fiestas}; CAPTURAS=${CAPTURAS:-$W/capturas}; PY=${PY:-$W/py}; BASE=${BASE:-$W/base}
 LETRAS=${LETRAS:-/root/rocola-trabajo/port/dibujo/letras-xp-falsas}
 mkdir -p "$W" "$CAPTURAS"
@@ -305,6 +307,28 @@ PY
   set -- $(cat "$W/musica.txt")
   si "musica: sin musica la aurora de la fecha se nota ($1 de diferencia con la de XP)" python3 -c "import sys; sys.exit(0 if float('$1') > 6 else 1)"
   si "musica: con la cancion sonando la aurora es la de siempre ($5 a los 52 s, contra $1 sin musica)" python3 -c "import sys; sys.exit(0 if float('$5') < 0.35 * float('$1') else 1)"
+fi
+
+# ---------------------------------------------------------------- buscador: la fila del horizonte no va detras de las ayudas del buscador (la 59, bug pantalla-1)
+if [[ " $partes " == *" buscador "* ]]; then
+  echo "== buscador"
+  OS0='fiestas=1\ncielo=0\nclima=0\nvidrio=0\n'
+  OSTXT="$OS0" corre busca-con "$prog" 40 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-12-21 21:00" ROCOLA_PULSA="20:45,22:27+38" ROCOLA_CAPTURA="28:$CAPTURAS/buscador-posadas.png" ROCOLA_CAPTURA_SALE=1
+  OSTXT="${OS0}horizonte_fiesta=0\n" corre busca-sin "$prog" 40 ROCOLA_OS=1 ROCOLA_CIELO_FECHA="2026-12-21 21:00" ROCOLA_PULSA="20:45,22:27+38" ROCOLA_CAPTURA="28:$CAPTURAS/buscador-posadas-sinfila.png" ROCOLA_CAPTURA_SALE=1
+  espera busca-con busca-sin
+  if [ -f "$CAPTURAS/buscador-posadas.png" ] && [ -f "$CAPTURAS/buscador-posadas-sinfila.png" ]; then
+    r=$(PYTHONPATH="$PY" python3 - "$CAPTURAS/buscador-posadas.png" "$CAPTURAS/buscador-posadas-sinfila.png" <<'PY'
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray(Image.open(sys.argv[1]).convert('RGB'), np.int32); b = np.asarray(Image.open(sys.argv[2]).convert('RGB'), np.int32)
+h = a.shape[0]; y0, y1 = int(h * .82), int(h * .885)   # la franja de las ayudas, sobre la raya del horizonte (a 768 de alto, de 630 a 680)
+d = np.abs(a - b).sum(axis=2)[y0:y1] > 150
+print("%.2f" % (100.0 * d.mean()))
+PY
+)
+    si "buscador en Posadas: la franja de sus ayudas igual con y sin la fila del horizonte ($r % de pixeles distintos; antes de la 59, unos 7 %)" python3 -c "import sys; sys.exit(0 if float('$r') < 0.5 else 1)"
+  else si "buscador en Posadas: las dos capturas" false; fi
 fi
 
 echo
