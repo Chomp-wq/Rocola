@@ -167,7 +167,9 @@ if [[ " $escenas " == *" dueno "* ]]; then
     si "borrar: a los 5 s se movio a .rocola-papelera en la raiz de la musica (nada se borro)" bash -c "[ ! -e '$C2' ] && ls '$M/.rocola-papelera/' | grep -q 'Cancion 1.mp3' && [ \"\$(sha256sum '$M/.rocola-papelera/'*'Cancion 1.mp3' | cut -c1-64)\" = '$sha2' ]"
     du revision > "$o/rev6.json"
     si "papelera: sale en la lista para devolver" PY "$o/rev6.json" 'len(d["revision"]["pap"])==1 and d["revision"]["pap"][0]["n"].endswith("Cancion 1.mp3")'
-    dp "devolver-papelera?i=0" > "$o/devolver.json"; sleep 3
+    # (la 59, ERRORES-59 punto 18) se devuelve por su nombre (la ruta en la papelera que trae la lista, como la pagina), no por su lugar en la lista
+    si "papelera: la lista trae la ruta de cada pieza en la papelera (para devolverla por su nombre)" PY "$o/rev6.json" 'd["revision"]["pap"][0]["p"].startswith("'"$M"'/.rocola-papelera/")'
+    dp "devolver-papelera?p=$(U "$(J 'd["revision"]["pap"][0]["p"]' < "$o/rev6.json")")" > "$o/devolver.json"; sleep 3
     si "devolver: el archivo vuelve a su sitio, IDENTICO (sha256 despues de devolver = antes de borrar)" test "$(shaf "$C2")" = "$sha2"
     du revision > "$o/rev6b.json"
     si "devolver: la papelera queda vacia" PY "$o/rev6b.json" 'd["revision"]["pap"]==[]'
