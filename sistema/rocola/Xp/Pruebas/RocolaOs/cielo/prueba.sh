@@ -14,7 +14,7 @@
 #   ganchos  ganchos.py TODO BIEN y diff-xp.py --sin-ganchos con las cuentas de la base (5147 / 4880 / 229 desde la junta 3, con noche-nv; antes 5135 / 4868 / 229)
 #   orden    `rocola-xp --prueba-cielo` (las cuentas: TODO BIEN), las salidas y puestas del sol contra la NOAA (astral) a +-3 min, el calendario
 #            de §6 dia por dia (2026) y el tercer domingo de junio
-#   clima    el lugar y el clima con los servidores falsos (y lo que se guarda); ciudad_bar sin pedir el lugar; sin red con un clima de hace 2 h
+#   clima    el lugar y el clima con los servidores falsos (y lo que se guarda; con el lugar generico de Mexico, el aviso «lugar aproximado»); ciudad_bar sin pedir el lugar; sin red con un clima de hace 2 h
 #            (vale) y de hace 4 h (no vale: despejado)
 #   metar    el METAR del aeropuerto mas cercano (aviationweather.gov falso, metar_falso.py) y las coordenadas del bar (bar_lat=, bar_lon=): lluvia,
 #            niebla y tormenta de un METAR, uno viejo, ninguna estacion cerca, sin red, la estacion recordada, la privacidad de lo que se pide
@@ -31,7 +31,7 @@ set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
 partes="${*:-ganchos orden clima metar apagado noche calma escenas medio reloj}"
-T0=/root/rocola-trabajo/fase11/cielo-nucleo
+T0=${T0:-/root/rocola-trabajo/fase11/cielo-nucleo}   # (la 59: se puede cambiar, para no escribir en /root; alli van alsa/, W, BASE, AOTMIO y PY de fabrica)
 W=${W:-$T0/prueba}
 BASE=${BASE:-$T0/base-jit}
 AOTMIO=${AOTMIO:-aot:$T0/aot}
@@ -129,6 +129,17 @@ if [[ " $partes " == *" clima "* ]]; then
   si "con red: la bitacora dice el lugar y el clima («el lugar por internet (127.0.0.1): Monterrey», «el clima del cielo: lluvia (de afuera»)" \
      bash -c "grep -q 'el lugar por internet (127.0.0.1): Monterrey' '$b' && grep -q 'el clima del cielo: lluvia (de afuera' '$b'"
   si "con red: el sol, del lugar de internet («el lugar del bar: Monterrey (por internet) (25.69, -100.32)»)" contiene "$b" "el lugar del bar: Monterrey (por internet) (25.69, -100.32)"
+  # A2 (la 59, ERRORES-59 punto 31): internet da el lugar GENERICO de Mexico (el centro de la Ciudad de Mexico, 19.4285, -99.1277, como ipapi.co para cualquier
+  # conexion del pais): la bitacora avisa «lugar aproximado» y el nombre lo dice; la ciudad NO se cambia sola (rocola_os.txt sin ciudad_bar) y el clima se pide igual
+  falso clima-generico --codigo 3 --nubes 50 --ciudad "Mexico City" --lat 19.4285 --lon -99.1277
+  corre clima-generico "$prog" 20 "$DATOS0" ROCOLA_OS=1 ROCOLA_CLIMA_YA=1 ROCOLA_CLIMA_API=http://127.0.0.1:$P ROCOLA_LUGAR_API=http://127.0.0.1:$P/lugar; espera clima-generico
+  kill $FALSO 2>/dev/null; wait $FALSO 2>/dev/null
+  o=$W/clima-generico; b=$(bit clima-generico)
+  si "lugar generico de Mexico: la bitacora avisa («el lugar por internet (127.0.0.1): Mexico City (19.43, -99.13) -- lugar aproximado»)" contiene "$b" "el lugar por internet (127.0.0.1): Mexico City (19.43, -99.13) -- lugar aproximado"
+  si "lugar generico de Mexico: «el lugar del bar: Mexico City (por internet, aproximado) (19.43, -99.13)»" contiene "$b" "el lugar del bar: Mexico City (por internet, aproximado) (19.43, -99.13)"
+  si "lugar generico de Mexico: la ciudad no se cambia sola (sin ciudad_bar ni bar_lat en rocola_os.txt) y el clima se pide con ese lugar" \
+     bash -c "! grep -qE '^(ciudad_bar|bar_lat|bar_lon)=' '$o/datos/rocola_os.txt' && grep -q 'latitude=19.4285&longitude=-99.1277' '$o/peticiones.txt'"
+  si "con el lugar de verdad (Monterrey) no hay aviso" nocontiene "$(bit clima-red)" "aproximado"
   # B: ciudad_bar=23 (Monterrey) y el Open-Meteo que falla (500): no se pide el lugar; el clima, con las coordenadas de la lista
   falso clima-ciudad --falla
   mkdir -p "$W/clima-ciudad"; copia "$DATOS0" "$W/clima-ciudad/datos"; printf 'ciudad_bar=23\n' > "$W/clima-ciudad/datos/rocola_os.txt"
