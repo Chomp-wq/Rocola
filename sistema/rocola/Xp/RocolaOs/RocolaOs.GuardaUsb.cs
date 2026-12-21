@@ -636,6 +636,8 @@ namespace Rocola
                 List<string> secretos = ValoresSecretos();
                 List<Item> lista = Lista();
                 int n = 0, falla = 0, cierraEn = 0; int.TryParse(Ambiente("ROCOLA_GUARDA_USB_FALLA"), out falla); int.TryParse(Ambiente("ROCOLA_GUARDA_USB_CIERRA_EN"), out cierraEn);
+                // (solo las pruebas) un archivo «se rota» como la bitacora al pasar de su tope: SE_VA lo quita justo antes de leerlo y SE_ROTA justo despues
+                string seVa = Ambiente("ROCOLA_GUARDA_USB_SE_VA"), seRota = Ambiente("ROCOLA_GUARDA_USB_SE_ROTA");
                 long reserva = 64 * 1024;   // para el LEEME
                 foreach (Item it in lista)
                 {
@@ -647,14 +649,24 @@ namespace Rocola
                         string no = NoSeCopia(it.Ruta);
                         if (no != null) { res.Saltados.Add(it.Nombre + ": " + no); continue; }
                     }
-                    byte[] b = it.Ruta != null ? LeeFinal(it.Ruta, it.Tope) : it.Genera();
+                    // (la 59, bug sistema-5) lo que mide se saca al leerlo (del archivo ya abierto) y no se vuelve a mirar despues: si en ese rato la bitacora se
+                    // roto (BitacoraDias la mueve al pasar de su tope, la poda borra una parte vieja), antes la segunda mirada lanzaba y se quitaba TODO lo
+                    // guardado. Un archivo que ya no esta al ir a leerlo se salta (y el LEEME lo dice) en vez de tirar el guardado entero.
+                    long largo = 0; byte[] b;
+                    try
+                    {
+                        if (it.Ruta != null && seVa == it.Nombre) File.Delete(it.Ruta);
+                        b = it.Ruta != null ? LeeFinal(it.Ruta, it.Tope, out largo) : it.Genera();
+                        if (it.Ruta != null && seRota == it.Nombre) File.Move(it.Ruta, it.Ruta + ".rotada-prueba", true);
+                    }
+                    catch (Exception ex) when (it.Ruta != null && (ex is FileNotFoundException || ex is DirectoryNotFoundException)) { res.Saltados.Add(it.Nombre + ": ya no estaba al ir a leerlo (se rotó la bitácora)"); continue; }
                     int tap; b = Redacta(b, secretos, out tap); res.Tapados += tap;
                     n++;
                     if (falla > 0 && n == falla) throw new IOException("falló al escribir " + it.Nombre + " (prueba)");
                     if (b.Length + reserva > libre) { res.NoCupo.Add(it.Nombre); continue; }
                     try { EscribeArchivo(Path.Combine(provisional, it.Nombre), b); }
                     catch (IOException ex) when (SinSitio(ex)) { try { File.Delete(Path.Combine(provisional, it.Nombre)); } catch { } res.NoCupo.Add(it.Nombre); libre = 0; continue; }
-                    libre -= b.Length; res.Archivos++; res.Bytes += b.Length; res.Hechos.Add(it.Nombre + "\t" + Tam(b.Length) + "\t" + it.Que + (it.Ruta != null && new FileInfo(it.Ruta).Length > it.Tope ? " (solo el final: los últimos " + Tam(it.Tope) + ")" : ""));
+                    libre -= b.Length; res.Archivos++; res.Bytes += b.Length; res.Hechos.Add(it.Nombre + "\t" + Tam(b.Length) + "\t" + it.Que + (it.Ruta != null && largo > it.Tope ? " (solo el final: los últimos " + Tam(it.Tope) + ")" : ""));
                     // (en una memoria que se llena por dentro, el sitio libre real baja mas de lo contado: se vuelve a mirar de vez en cuando)
                     if (res.Archivos % 4 == 0) { long l2 = Libre(raiz); if (l2 >= 0 && l2 < libre) libre = l2; }
                 }
@@ -703,9 +715,15 @@ namespace Rocola
         // el archivo entero o, si pasa de tope, su final desde el siguiente renglon
         internal static byte[] LeeFinal(string ruta, long tope)   // (4-12-2026, TE: tambien lo usa el .zip de la pagina del telefono)
         {
+            long _; return LeeFinal(ruta, tope, out _);
+        }
+        // (la 59, bug sistema-5) y lo que media el archivo al leerlo (para decir «solo el final» sin volver a mirar el archivo, que pudo rotarse)
+        internal static byte[] LeeFinal(string ruta, long tope, out long largo)
+        {
             using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 long len = f.Length, desde = Math.Max(0, len - tope);
+                largo = len;
                 f.Seek(desde, SeekOrigin.Begin);
                 MemoryStream ms = new MemoryStream((int)Math.Min(len - desde, tope));
                 f.CopyTo(ms);

@@ -231,6 +231,26 @@ namespace Rocola
             long guardado = gg == null ? -1 : new FileInfo(gg + "/rocola_error.txt").Length;
             string[] pri = gg == null ? new string[0] : File.ReadAllLines(gg + "/rocola_error.txt");
             Si("un archivo mas grande que el tope se guarda por el final (" + grande + " -> " + guardado + " bytes, desde un renglon entero)", grande > RocolaOsGuardaUsb.TopeArchivo && guardado > 0 && guardado <= RocolaOsGuardaUsb.TopeArchivo && pri.Length > 0 && pri[0].StartsWith("2026-12-04 renglon numero", StringComparison.Ordinal) && pri[pri.Length - 1].Contains("0399999"));
+            // (la 59, bug sistema-5) la bitacora SE ROTA mientras se guarda. (a) la grande justo despues de leerla: antes, la segunda mirada a su largo lanzaba y
+            // se quitaba TODO lo guardado; (b) la .1 justo antes de leerla: se salta y el LEEME lo dice
+            string usbR = trabajo + "/usbR"; Directory.CreateDirectory(usbR); Environment.SetEnvironmentVariable("ROCOLA_GUARDA_USB", usbR);
+            Environment.SetEnvironmentVariable("ROCOLA_GUARDA_USB_SE_ROTA", "rocola_error.txt");
+            string tR = RocolaOsGuardaUsb.GuardaYEspera(RocolaOsGuardaUsb.Busca()[0], out b1);
+            Environment.SetEnvironmentVariable("ROCOLA_GUARDA_USB_SE_ROTA", null);
+            string gR = Guardada(usbR), leR = gR != null && File.Exists(gR + "/LEEME.txt") ? File.ReadAllText(gR + "/LEEME.txt") : "";
+            Si("sistema-5: si la bitacora se rota justo despues de leerla, se guarda igual (la rotada va por el final y el LEEME lo dice) (" + tR + ")",
+                b1 && gR != null && File.Exists(gR + "/rocola_error.txt") && new FileInfo(gR + "/rocola_error.txt").Length <= RocolaOsGuardaUsb.TopeArchivo && File.Exists(gR + "/rocola_os_bitacora.txt")
+                && System.Text.RegularExpressions.Regex.IsMatch(leR, @"rocola_error\.txt  \(.*solo el final"));
+            try { File.Move(datosXp + "/rocola_error.txt.rotada-prueba", datosXp + "/rocola_error.txt", true); } catch { }
+            string usbR2 = trabajo + "/usbR2"; Directory.CreateDirectory(usbR2); Environment.SetEnvironmentVariable("ROCOLA_GUARDA_USB", usbR2);
+            Environment.SetEnvironmentVariable("ROCOLA_GUARDA_USB_SE_VA", "rocola_os_bitacora.txt.1");
+            tR = RocolaOsGuardaUsb.GuardaYEspera(RocolaOsGuardaUsb.Busca()[0], out b1);
+            Environment.SetEnvironmentVariable("ROCOLA_GUARDA_USB_SE_VA", null);
+            gR = Guardada(usbR2); leR = gR != null && File.Exists(gR + "/LEEME.txt") ? File.ReadAllText(gR + "/LEEME.txt") : "";
+            Si("sistema-5: si una parte de la bitacora ya no esta al ir a leerla, se salta (el LEEME lo dice) y lo demas se guarda (" + tR + ")",
+                b1 && gR != null && !File.Exists(gR + "/rocola_os_bitacora.txt.1") && File.Exists(gR + "/rocola_os_bitacora.txt") && File.Exists(gR + "/rocola_error.txt") && leR.Contains("rocola_os_bitacora.txt.1: ya no estaba"));
+            try { File.Delete(datosXp + "/rocola_error.txt.rotada-prueba"); } catch { }
+            Esc(datosXp + "/rocola_os_bitacora.txt.1", "2026-12-03 20:00:00  [teclas] placa nueva: Zeroplus keyboard 0079:0006\n");
             Esc(datosXp + "/rocola_error.txt", "2026-12-04 20:00:00  [error] nada grave\n");
 
             // ---- un archivo DE LA LISTA con permisos 0600 no se copia, y el LEEME lo dice
