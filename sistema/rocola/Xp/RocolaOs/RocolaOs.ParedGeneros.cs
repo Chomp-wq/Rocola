@@ -1138,7 +1138,7 @@ namespace Rocola
                 RocolaOsSpotifyCatalogoDisco x = r as RocolaOsSpotifyCatalogoDisco;
                 if (x == null) { llego(null, error); return; }
                 RocolaOsSpotifyCatalogoApi.AbreDisco(x.Id, llego);   // (detras, en la cola del catalogo)
-            });
+            }, d.Art.IdSpotify);
             RocolaOs.Apunta("pared_generos", "se abre un disco del catalogo: «" + d.Art.Nombre + " - " + d.Nombre + "» (" + (d.IdSpotify.Length > 0 ? "con su id" : "sin id: se busca") + ")");
             return true;
         }

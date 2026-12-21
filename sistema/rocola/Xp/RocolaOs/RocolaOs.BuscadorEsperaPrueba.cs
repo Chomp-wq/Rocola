@@ -57,6 +57,10 @@ namespace Rocola
             Si("8: un disco de dos («Rocío Dúrcal, Juan Gabriel») es de «Rocío Dúrcal & Juan Gabriel» (el catalogo los junta)", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Rocío Dúrcal, Juan Gabriel", new[] { "Rocío Dúrcal", "Juan Gabriel" }), "Rocío Dúrcal & Juan Gabriel"));
             Si("8: un nombre con coma («Earth, Wind & Fire») es el mismo aunque Spotify junte con «, »", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Earth, Wind & Fire", new[] { "Earth, Wind & Fire" }), "Earth, Wind & Fire") && RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Earth, Wind & Fire", null), "Earth, Wind & Fire"));
             Si("8: «Selena y Los Dinos» en el catalogo y solo «Selena» en Spotify: es suyo", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Selena", new[] { "Selena" }), "Selena y Los Dinos"));
+            RocolaOsSpotifyCatalogoDisco bm = d("Robert Nesta y Compañía", null); bm.ArtistasIds = new[] { "id-bob" };
+            Si("8: el mismo id de Spotify manda aunque el nombre sea otro; con otro id y otro nombre, no", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(bm, "Bob Marley", "id-bob") && !RocolaOsSpotifyCatalogoApi.DiscoDeArtista(bm, "Bob Marley", "id-otro") && !RocolaOsSpotifyCatalogoApi.DiscoDeArtista(bm, "Bob Marley"));
+            Si("8: sin id, «Bob Marley & The Wailers» es «Bob Marley» y «KC & The Sunshine Band» es «KC and the Sunshine Band»; «Creedence & The Band» no es «Creed»",
+                RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Bob Marley & The Wailers", null), "Bob Marley") && RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("KC & The Sunshine Band", null), "KC and the Sunshine Band") && !RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Creedence & The Band", null), "Creed"));
             Si("8: sin artista en el catalogo no se puede saber: vale (como antes)", RocolaOsSpotifyCatalogoApi.DiscoDeArtista(d("Quien Sea", null), ""));
         }
 

@@ -581,7 +581,13 @@ namespace Rocola
                     bool puede = !rocolaOsSpPedidoElegido.TryGetValue(a, out antes) || hoy - antes >= RocolaOsSpElegidoReintentoMs;
                     // («canciones»: su 1a pagina en vuelo no se vuelve a pedir; el reintento solo si ya no esta pidiendo)
                     RocolaOsSpotifyCancionesDe cd = null;
-                    if (puede && d.Tipo == "canciones" && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cd) && (cd.Pidiendo || cd.Siguiente != 0)) puede = false;
+                    if (puede && d.Tipo == "canciones" && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.TryGetValue(a, out cd) && (cd.Pidiendo || cd.Siguiente != 0))
+                    {
+                        // (la 59, revision) su busqueda ya llego sin nadie mirando y no dejo ninguna: se sigue con sus discos (el mismo tope de 2 peticiones); antes la
+                        // ficha se quedaba en «Cargando canciones…» hasta entrar al disco
+                        puede = false;
+                        if (!cd.Pidiendo && !cd.Acabado) { rocolaOsSpPedidoElegido[a] = hoy; RocolaOsSpotifyCancionesSigue(a, cd); }
+                    }
                     if (puede) RocolaOsSpotifyCatalogoPideElegido(a, d, hoy);   // (la 55, B12) el cuerpo, aparte: sus delegados capturan 'a' y C# creaba el cierre al ENTRAR en este metodo, en cada cuadro
                 }
             }

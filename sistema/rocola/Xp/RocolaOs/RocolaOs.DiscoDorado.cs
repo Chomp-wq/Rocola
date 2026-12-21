@@ -322,6 +322,7 @@ namespace Rocola
             RocolaOsDoradoRefresca(a);
             if (dentro) RocolaOsSpotifyCancionesSigue(a, c);   // (la siguiente, o sus discos, mientras siga dentro)
             else if (c.FinBusqueda != null && RocolaOsDoradoSigueCompletando(a, c)) RocolaOsDoradoDeSusDiscos(a, c);   // (la 59, punto 6: la ficha sin ninguna)
+            else if (a.Tracks.Count == 0 && rocolaOsSpPedidoElegido != null) rocolaOsSpPedidoElegido.Remove(a);   // (nadie lo miraba al llegar: si el cursor vuelve, se sigue ya, sin los 15 s)
         }
         // las canciones que llegaron (una pagina de la busqueda o uno de sus discos) entran a la lista del disco, en su orden, con las reglas de siempre
         private void RocolaOsDoradoAnade(Album a, RocolaOsSpotifyCancionesDe c, List<RocolaOsSpotifyCatalogoCancion> l, out int filtradas, out int repetidas, out int tuyas, out int ocultas)

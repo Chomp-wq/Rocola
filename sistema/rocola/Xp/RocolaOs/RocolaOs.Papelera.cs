@@ -410,7 +410,7 @@ namespace Rocola
                     else quedan.Add(t);
                 }
                 long total = 0;
-                foreach (RocolaOsTirado t in quedan) { t.Bytes = Mide(t.Cosa) + Mide(Path.Combine(t.Dir, "a")); total += t.Bytes; }   // (con sus copias de guardado)
+                foreach (RocolaOsTirado t in quedan) { t.Bytes = Mide(t.Cosa); total += t.Bytes; }   // (sin contar sus copias .bak y .tmp, que se van con ella: la pregunta de Archivos promete por el tamano del archivo)
                 foreach (RocolaOsTirado t in quedan)
                 {
                     if (total <= tope) break;
