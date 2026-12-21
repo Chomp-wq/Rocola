@@ -48,6 +48,7 @@ namespace Rocola
         // ================================================================== T2: lo que le toca a un encargado (todo lo demas: 403)
         internal static bool LeToca(string metodo, string resto)
         {
+            if (RocolaOsC59.LeTocaAlEncargado(metodo, resto)) return true;   // (la 59) las del celular nuevo que lo dicen al apuntarse
             if (metodo == "GET")
                 switch (resto) { case "": case "manifest.webmanifest": case "icono-192.png": case "icono-512.png": case "api/estado": case "api/pedir/buscar": case "api/portada": case "api/pedir/portada": return true; }
             if (metodo == "POST")
