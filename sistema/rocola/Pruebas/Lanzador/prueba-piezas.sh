@@ -1,5 +1,5 @@
 #!/bin/bash
-# LAS PIEZAS SUELTAS DE LOS GUIONES DEL SISTEMA (la 59, puntos 3, 32, 33 y 34 de la revision de errores): cada pieza se saca TAL CUAL de su guion (por
+# LAS PIEZAS SUELTAS DE LOS GUIONES DEL SISTEMA (la 59, puntos 3, 32, 33 y 34 de la revision de errores, y el bug nuevo sistema-2): cada pieza se saca TAL CUAL de su guion (por
 # sus renglones: si el guion cambia de forma, la prueba dice MAL en vez de probar otra cosa) y se corre aparte, con todo lo que toca el equipo de
 # mentira. No hace falta el sistema compilado (como prueba.sh): solo bash y, si hay, un BusyBox («busybox» en el PATH, o la ruta en BUSYBOX) para
 # las piezas que dependen de como contesta su ash.
@@ -11,6 +11,7 @@
 #   probando (initramfs/init, punto 3): el contador se sube lo primero en cuanto el disco esta montado, con basura o vacio no tumba al /init y a la
 #            tercera se vuelve a la otra copia; el menu de rocola-instalar lleva panic=10 en sus tres lineas «linux».
 #   la hora  (S99rocola y rocola-actualiza, punto 34): al traer la hora de internet se quita la marca de la hora puesta a mano.
+#   ntfsck   (initramfs/init, sistema-2): con un ntfsck pegado que no sale ni con KILL, el $(ntfsck_paso ...) regresa al abandonarlo.
 # NADA toca el equipo: reboot, umount, sleep y hwclock son funciones de mentira dentro de cada pieza, ntpd y nice programas de mentira, y todo corre en
 # su propio espacio de procesos (unshare -p: un reboot que se escapara solo acabaria con ese espacio, como en prueba.sh). Cada comprobacion dice BIEN o MAL.
 if [ -z "${PIEZAS_NS:-}" ]; then PIEZAS_NS=1 exec unshare -p -f --mount-proc bash "$0" "$@"; fi
@@ -127,6 +128,23 @@ done
 rm -f "$W/run/"*; : > "$W/log"; touch "$W/ntpd_falla"; printf '2026-12-05 21:40\n' > "$W/run/rocola-hora-mano"
 PATH="$W/bin:$PATH" RUN="$W/run" LOG="$W/log" bash "$W/act.sh" > /dev/null 2>&1
 si "act: si el NTP falla, la de «a mano» se queda (y no hay marca de internet ni se toca la placa)" bash -c "[ ! -e '$W/run/rocola-hora' ] && [ -e '$W/run/rocola-hora-mano' ] && ! grep -q hwclock '$W/log'"
+echo "== ntfsck pegado en el disco: el arranque no se queda esperando para siempre (la 59, sistema-2)"
+# la funcion ntfsck_paso de /init tal cual, con sus archivos en una carpeta de aqui; «timeout» es de mentira y NO sale (como un ntfsck en estado D, que
+# ni con KILL sale: aqui un sleep de 8 s que el killall de mentira no alcanza); el sleep del bucle es de 0,05 s para no esperar los 42 s de verdad
+saca "$INIT" 'ntfsck_paso() {' '}' | sed -e 's|/ntfsck|$NT/ntfsck|g' -e 's|/dev/console|/dev/null|g' > "$W/ntfsck-pieza"
+si "la pieza de /init esta (ntfsck_paso con su bucle y el abandono)" bash -c "grep -q 'abandonado' '$W/ntfsck-pieza' && grep -q 'timeout -k 10' '$W/ntfsck-pieza'"
+{ echo 'timeout() { command sleep 8; return 137; }; killall() { :; }; sleep() { command sleep 0.05; }; TOPE_EF=1'
+  echo 'FIN_TOTAL=$(( $(cut -d. -f1 /proc/uptime) + 3600 ))'
+  cat "$W/ntfsck-pieza"
+  echo 'a=$(cut -d" " -f1 /proc/uptime); r=$(ntfsck_paso -n /dev/nada); b=$(cut -d" " -f1 /proc/uptime)'
+  echo 'echo "$r $a $b"'; } > "$W/ntfsck.sh"
+mkdir -p "$W/nt"
+sh_n=bash; [ -n "$BB" ] && sh_n="$BB ash"
+NT="$W/nt" $sh_n "$W/ntfsck.sh" > "$W/ntfsck.sale" 2>&1
+read -r nr na nb < "$W/ntfsck.sale"
+nms=$(awk -v a="$na" -v b="$nb" 'BEGIN { printf "%d", (b - a) * 1000 }')
+si "con el ntfsck pegado la funcion lo abandona («tope») y el \$(...) regresa al abandonarlo (${nms} ms; sin el arreglo, hasta que el pegado sale: 8 s)" bash -c "[ '$nr' = tope ] && [ '$nms' -lt 6000 ] && grep -q abandonado '$W/nt/ntfsck.txt'"
+
 if [ -n "$BB" ]; then
 	for f in s99 act; do si "sh -n (BusyBox ash) de la pieza $f" $BB ash -n "$W/$f.sh"; done
 	si "sh -n (BusyBox ash) de la pieza de /init y de los guiones tocados" bash -c "$BB ash -n '$W/init.sh' && $BB ash -n '$INIT' && for g in usr/bin/rocola usr/bin/rocola-soloist usr/bin/rocola-actualiza usr/bin/rocola-instalar etc/init.d/S99rocola; do $BB ash -n '$O/'\$g || exit 1; done"

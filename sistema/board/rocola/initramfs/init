@@ -208,7 +208,9 @@ ntfsck_paso() {
 	if [ "$_rest" -lt 30 ]; then echo "== ntfsck $1 $2 (no se corrio: se acabo el tiempo total)" >> /ntfsck.txt; echo tope; return; fi
 	_tp=$TOPE_EF; [ "$_tp" -gt "$_rest" ] && _tp=$_rest
 	rm -f /ntfsck.rc
-	( timeout -k 10 "$_tp" /bin/ntfsck "$1" "$2" > /ntfsck.tmp 2>&1; echo $? > /ntfsck.rc ) &
+	# (la 59, sistema-2) el de fondo no se queda con la salida: ntfsck_paso corre dentro de $(...) y, si la heredara, ese $(...) esperaria a que el
+	# ntfsck pegado saliera (para siempre) aunque aqui ya se le abandonara. Lo que dice va a /ntfsck.tmp y su codigo a /ntfsck.rc
+	( timeout -k 10 "$_tp" /bin/ntfsck "$1" "$2" > /ntfsck.tmp 2>&1; echo $? > /ntfsck.rc ) </dev/null >/dev/null 2>&1 &
 	_i=0
 	while [ ! -s /ntfsck.rc ]; do
 		sleep 1; _i=$((_i + 1))
