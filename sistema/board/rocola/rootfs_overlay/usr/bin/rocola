@@ -127,6 +127,8 @@ hres_lee() {
 	{ while read -r _a _b _c; do case $_a in .hres_active) _h="hres_active=$_c"; break ;; esac; done < "$TIMER_LIST"; } 2>/dev/null
 	[ -n "$_h" ] || { _h=hres_active=0; _hx=" (sin la linea .hres_active: el nucleo no trae CONFIG_HIGH_RES_TIMERS)"; }
 }
+# (la 59, sistema-13) EL TURBO del procesador (el A4 puede subir de 3,7 a 3,9 GHz): solo se mira si existe y si esta puesto (1) o quitado (0)
+turbo_lee() { _tb=; lee1 "${ROCOLA_SYS_CPU:-/sys/devices/system/cpu}/cpufreq/boost"; case "$_l1" in 1) _tb=puesto ;; 0) _tb=quitado ;; esac; }
 equipo_sistema() {
 	_E=$RUN/rocola-equipo-sistema.txt
 	{
@@ -135,6 +137,7 @@ equipo_sistema() {
 		dmesg 2>/dev/null | grep -iE 'VRAM|GTT|radeon.*(dpm|power)|BIOS-e820.*usable' | head -8 | sed 's/^/dmesg: /'
 		hres_lee
 		echo "timer_list: ${_h:-sin hres_active (no se pudo leer $TIMER_LIST)}$_hx (1 = reloj de alta resolucion; 0 = los plazos se redondean al tick de 1 ms)"
+		turbo_lee; echo "turbo (cpufreq/boost): ${_tb:-no lo trae este equipo}"
 		for _f in /sys/devices/system/cpu/cpuidle/current_governor /sys/devices/system/cpu/cpuidle/current_governor_ro /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver \
 		          /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq \
 		          /sys/class/drm/card0/device/power_method /sys/class/drm/card0/device/power_dpm_state /sys/class/drm/card0/device/power_dpm_force_performance_level \
@@ -157,8 +160,8 @@ equipo_sistema() {
 	lee1 /sys/class/drm/card0/device/power_dpm_state; _s=${_l1:-sin_estado}
 	lee1 /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor; _g=${_l1:-sin_gobernador}
 	_t=; for _x in /sys/class/hwmon/hwmon*/temp1_input; do [ -r "$_x" ] || continue; lee1 "$_x"; _t="$_t ${_l1:-?}"; done
-	hres_lee
-	apunta "[equipo] $1: ${_h:-hres_active ? (no se pudo leer $TIMER_LIST)}${_hx:+ (nucleo sin CONFIG_HIGH_RES_TIMERS)}; radeon dpm nivel=$_r estado=$_s; cpu gobernador=$_g; temperaturas(mC):${_t:- ?}; el detalle en $_E"
+	hres_lee; turbo_lee
+	apunta "[equipo] $1: ${_h:-hres_active ? (no se pudo leer $TIMER_LIST)}${_hx:+ (nucleo sin CONFIG_HIGH_RES_TIMERS)}; radeon dpm nivel=$_r estado=$_s; cpu gobernador=$_g turbo=${_tb:-no_hay}; temperaturas(mC):${_t:- ?}; el detalle en $_E"
 }
 PRIMERA=1
 # (la 55, SF) UNA CLAVE DE rocola_os.txt LEIDA DESDE EL LANZADOR (sin proceso: un read por renglon): `clave_os NOMBRE [DE_FABRICA]` deja el valor en

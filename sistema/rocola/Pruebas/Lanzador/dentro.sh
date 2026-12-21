@@ -675,6 +675,13 @@ equipodiag)   # (la 55) EL DIAGNOSTICO DEL SISTEMA, UNA VEZ POR ENCENDIDO: /run/
 	ok "$(n '\[equipo\] al abrir la rocola: hres_active=' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora dice el reloj, la Radeon, la CPU y la temperatura"
 	echo 0 > /tmp/falso.cierra; sleep 1; killall -USR1 rocola-xp 2>/dev/null; sleep 6
 	ok "$(n '^--- al abrir la rocola' /run/rocola-equipo-sistema.txt)" 1 "al reabrir la rocola no se vuelve a tomar"
+	echo "  -- (la 59, sistema-13) el turbo del procesador: se apunta si esta puesto, quitado o no lo hay (con un /sys fingido)"
+	for _v in 0 1 nada; do
+		limpia; rm -rf /tmp/sys-cpu; mkdir -p /tmp/sys-cpu/cpufreq; [ $_v = nada ] || echo $_v > /tmp/sys-cpu/cpufreq/boost
+		lanza ROCOLA_SYS_CPU=/tmp/sys-cpu; sleep 9
+		case $_v in 0) e=quitado; a=quitado ;; 1) e=puesto; a=puesto ;; *) e='no lo trae'; a=no_hay ;; esac
+		ok "$(n "^turbo (cpufreq/boost): $e" /run/rocola-equipo-sistema.txt)/$(n "turbo=$a;" /rocola/datos/rocola_actualizaciones.txt)" "1/1" "boost=$_v: «$e» en el archivo y en la bitacora"
+	done
 	echo "  -- (la 59, punto 33) un nucleo sin CONFIG_HIGH_RES_TIMERS: /proc/timer_list sin la linea .hres_active"
 	limpia; printf 'Timer List Version: v0.9\ncpu: 0\n clock 0:\n' > /tmp/timer_list0
 	lanza ROCOLA_TIMER_LIST=/tmp/timer_list0; sleep 9
