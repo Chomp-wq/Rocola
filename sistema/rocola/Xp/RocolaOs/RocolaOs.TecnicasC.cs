@@ -159,7 +159,7 @@ namespace Rocola
                 Nombre = "tecnicas_equipo",
                 Que = "las herramientas del equipo del bar (tecnicas 9, 10, 11 y 13 del billar: retraso entre zonas, tope contra el recorte, graves que dan las bocinas y el camino hasta el convertidor; Ctrl+F3 -> Bocinas)",
                 DeFabrica = true,
-                Latido = f => RocolaOsRetardoCanal.Actualiza(),
+                Latido = f => { RocolaOsRetardoCanal.Actualiza(); RocolaOsTecnicasB.GuardaReferencia(); },   // (la referencia de la tecnica 5)
                 AlCambiar = (f, clave) => RocolaOsRetardoCanal.Actualiza(),
             });
             RocolaOsOrdenes.Si("--prueba-tecnicas-c", RocolaOsTecnicasCPrueba.Corre);

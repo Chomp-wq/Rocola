@@ -33,7 +33,7 @@ namespace Rocola
                         default: Console.Error.WriteLine("parte desconocida: " + p); return 2;
                     }
                 }
-                finally { RocolaOsTecnicasB.ForzarRadio = null; RocolaOsTecnicasB.ForzarReactivo = null; RocolaOsTecnicasB.ForzarVolumen = null; RocolaOsTecnicasB.ForzarVolumenDb = null; RocolaOsTecnicasB.ForzarNivel = null; Form1.RocolaOsNochePon(0f, 0f); }
+                finally { RocolaOsTecnicasB.ForzarRadio = null; RocolaOsTecnicasB.ForzarReactivo = null; RocolaOsTecnicasB.ForzarVolumen = null; RocolaOsTecnicasB.ForzarVolumenDb = null; RocolaOsTecnicasB.ForzarNivel = null; Form1.RocolaOsNochePon(0f, 0f); RocolaOs.PonAjuste(RocolaOsTecnicasB.KVolumenRef, ""); }
             }
             Console.WriteLine(mal == 0 ? "TODO BIEN (" + bien + " comprobaciones)" : mal + " MAL de " + (bien + mal));
             return mal == 0 ? 0 : 1;
@@ -156,6 +156,7 @@ namespace Rocola
 
             int n = 8 * Tasa; double[] m = Rosa(n, 0.05); float[] e2 = Dos(m);
             RocolaOsTecnicasB.ForzarNivel = -24;
+            RocolaOs.PonAjuste(RocolaOsTecnicasB.KVolumenRef, "-24");
             // la referencia (volumen 0, nivel -24): NADA cambia, bit a bit
             RocolaOsTecnicasB.ForzarVolumenDb = 0;
             float[] a = Saca(new RocolaOsCurvaVolumen(new Origen(e2), 3.0));
@@ -176,6 +177,24 @@ namespace Rocola
             RocolaOsTecnicasB.ForzarNivel = -30;
             { double g, h; RocolaOsCurvaVolumen.Objetivos(Tasa, 3.0, out g, out h); double g6, h6; RocolaOsContorno.Estantes(6.0, Tasa, out g6, out h6); Si("el nivel -30 (6 dB bajo el de referencia) cuenta como bajar 6 dB (" + N(g) + " y " + N(h) + ")", Math.Abs(g - g6) < 1e-9 && Math.Abs(h - h6) < 1e-9 && g > 0.5); }
             RocolaOsTecnicasB.ForzarNivel = -24;
+            // (la 59, bug 2) la referencia es el nivel del bar y no un numero fijo: con -26 guardado, volumen 0 y de dia, nada cambia
+            {
+                RocolaOs.PonAjuste(RocolaOsTecnicasB.KVolumenRef, "-26"); RocolaOsTecnicasB.ForzarNivel = -26; RocolaOsTecnicasB.ForzarVolumenDb = 0;
+                double g, h; RocolaOsCurvaVolumen.Objetivos(Tasa, 3.0, out g, out h);
+                float[] z = Saca(new RocolaOsCurvaVolumen(new Origen(e2), 3.0)); bool bit = z.Length == n; for (int i = 0; bit && i < n; i++) bit = z[i] == (float)m[i];
+                Si("con el nivel del bar en -26 (la referencia guardada) y el volumen en 0 no baja nada y sale bit a bit igual (graves " + N(g) + ", agudos " + N(h) + ")", g == 0.0 && h == 0.0 && bit);
+                RocolaOs.PonAjuste(RocolaOsTecnicasB.KVolumenRef, "0");
+                RocolaOsCurvaVolumen.Objetivos(Tasa, 3.0, out g, out h);
+                Si("sin referencia guardada tampoco (cuenta el nivel de ahora)", g == 0.0 && h == 0.0);
+                string vAntes = RocolaOs.Ajuste(RocolaOsTecnicasB.KVolumen); string nAntes = RocolaOs.Ajuste(RocolaOsCadenasNuevas.ClaveNivel);
+                RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, "-26");
+                RocolaOs.PonAjuste(RocolaOsTecnicasB.KVolumen, "0"); RocolaOsTecnicasB.GuardaReferencia(); int apagada = RocolaOs.AjusteEntero(RocolaOsTecnicasB.KVolumenRef);
+                RocolaOs.PonAjuste(RocolaOsTecnicasB.KVolumen, "1"); RocolaOsTecnicasB.GuardaReferencia(); int encendida = RocolaOs.AjusteEntero(RocolaOsTecnicasB.KVolumenRef);
+                RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, "-20"); RocolaOsTecnicasB.GuardaReferencia(); int despues = RocolaOs.AjusteEntero(RocolaOsTecnicasB.KVolumenRef);
+                Si("apagada no guarda nada (" + apagada + "); al encenderla guarda el nivel de ahora (" + encendida + ") y ya no lo cambia (" + despues + ")", apagada == 0 && encendida == -26 && despues == -26);
+                RocolaOs.PonAjuste(RocolaOsTecnicasB.KVolumen, vAntes ?? ""); RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, nAntes ?? "");
+                RocolaOs.PonAjuste(RocolaOsTecnicasB.KVolumenRef, "-24"); RocolaOsTecnicasB.ForzarNivel = -24; RocolaOsTecnicasB.ForzarVolumenDb = -20;
+            }
             // la noche: la mezcla del corte entera = sin graves (solo agudos)
             RocolaOsTecnicasB.ForzarVolumenDb = -20;
             Form1.RocolaOsNochePon(1f, 8f);
