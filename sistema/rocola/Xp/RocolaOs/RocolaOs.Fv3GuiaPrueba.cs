@@ -298,6 +298,15 @@ namespace Rocola
             // ------------------------------------------------ memoria: lo horneado y lo que pide cada cuadro
             Si(RocolaOsGuia.Bytes(1f) <= 8L * 1024 * 1024, "los dibujos horneados a 1280x1024 ocupan " + (RocolaOsGuia.Bytes(1f) / 1048576.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " MB (no pasan de 8)");
             Si(RocolaOsGuia.Bytes(.876f) <= 6L * 1024 * 1024, "a 1024x768 (escala 0,876: cabe con 30 px de aire a cada lado) ocupan " + (RocolaOsGuia.Bytes(.876f) / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB (a 1920x1080 la escala tambien es 1,0: lo mismo que a 1280x1024)");
+            Si(RocolaOsGuia.Bytes(Form1.RocolaOsFv3GuiaEscalaPara(1024, 768)) <= 6L * 1024 * 1024, "a 1024x768 con la escala de verdad (" + Form1.RocolaOsFv3GuiaEscalaPara(1024, 768).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ") tambien");
+            // (la 59, bug pantalla-2) la tarjeta no tapa el aviso del escaparate (el renglon que se turna va al pie de la columna de la derecha del cubo)
+            foreach (int[] r in new int[][] { new[] { 1024, 768 }, new[] { 1280, 1024 }, new[] { 1920, 1080 }, new[] { 1280, 720 }, new[] { 800, 600 }, new[] { 1366, 768 } })
+            {
+                float es = Form1.RocolaOsFv3GuiaEscalaPara(r[0], r[1]), y = Form1.RocolaOsFv3GuiaArriba(r[0], r[1], es);
+                float pie = Form1.ColumnaEscaparate(r[0], r[1]).Bottom;
+                Si(y >= pie && y + RocolaOsGuia.PH * es <= r[1] - 13.9f && RocolaOsGuia.PW * es <= r[0] - 59.9f, "a " + r[0] + "x" + r[1] + " la tarjeta (escala " + es.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ", de " + y.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " a " + (y + RocolaOsGuia.PH * es).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + ") va debajo del aviso del escaparate (acaba en " + pie.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + ") y cabe en la pantalla");
+            }
+            Si(Form1.RocolaOsFv3GuiaEscalaPara(1280, 1024) == 1f && Form1.RocolaOsFv3GuiaEscalaPara(1920, 1080) == 1f && Form1.RocolaOsFv3GuiaArriba(1280, 1024, 1f) == Math.Min(1024 * .84f - RocolaOsGuia.PH / 2f, 1024 - 14f - RocolaOsGuia.PH), "a 1280x1024 (el bar) y a 1920x1080 la guia sale igual que antes (escala 1,0 y en el mismo sitio)");
             string fam = Rocola.Nativo.Letras.Resuelve("Trebuchet MS");
             System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             SKBitmap[] bm = RocolaOsGuia.Hornea(1f, fam);

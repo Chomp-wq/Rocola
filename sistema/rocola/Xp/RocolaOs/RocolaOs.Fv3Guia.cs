@@ -865,11 +865,16 @@ namespace Rocola
 
         private static string rocolaOsGuiaFamilia, rocolaOsGuiaFamResuelta;
         private static string RocolaOsFv3GuiaFamilia() { if (rocolaOsGuiaFamResuelta == null) rocolaOsGuiaFamResuelta = Letras.Resuelve("Trebuchet MS"); return rocolaOsGuiaFamResuelta; }
-        private float RocolaOsFv3GuiaEscala()
+        private float RocolaOsFv3GuiaEscala() { return RocolaOsFv3GuiaEscalaPara(ClientSize.Width, ClientSize.Height); }
+        internal static float RocolaOsFv3GuiaEscalaPara(int W, int H)
         {
-            int W = ClientSize.Width, H = ClientSize.Height;
             // a 1280 de ancho o mas, a su tamano (1,0); con menos (1024x768) se achica solo lo que haga falta para caber con 30 px de aire a cada lado (la letra mas grande que se pueda)
-            return Math.Max(.6f, Math.Min(1f, (W - 60f) / RocolaOsGuia.PW));
+            float s = Math.Min(1f, (W - 60f) / RocolaOsGuia.PW);
+            // (la 59, bug pantalla-2) y que quepa DEBAJO del aviso del escaparate (el renglon que se turna va al pie de la columna): a 1024x768 la tarjeta
+            // tapaba la mitad de ese renglon; a 1280x1024 y a 1920x1080 sobra sitio y la escala sigue en 1,0
+            float libre = H - 14f - (ColumnaEscaparate(W, H).Bottom + 4f);
+            if (libre > 0f) s = Math.Min(s, libre / RocolaOsGuia.PH);
+            return Math.Max(.6f, s);
         }
         // hornea los dibujos en un hilo de fondo (nice 19): al entrar la atraccion, o si cambio la escala (otra resolucion) o la letra
         private void RocolaOsFv3GuiaPideHorneo(RocolaOsGuiaTarjeta t)
@@ -908,8 +913,15 @@ namespace Rocola
         {
             int W = ClientSize.Width, H = ClientSize.Height; float s = t.S;
             t.W = W; t.H = H;
-            float pw = RocolaOsGuia.PW * s, ph = RocolaOsGuia.PH * s;
-            t.Px = (W - pw) / 2f; t.Py = Math.Min(H * .84f - ph / 2f, H - 14f - ph);
+            float pw = RocolaOsGuia.PW * s;
+            t.Px = (W - pw) / 2f; t.Py = RocolaOsFv3GuiaArriba(W, H, s);
+        }
+        // donde empieza la tarjeta (su borde de arriba): centrada en el 84 % del alto sin salirse por abajo, y (la 59, bug pantalla-2) nunca encima
+        // del aviso del escaparate si cabe debajo (a 1280x1024 y a 1920x1080 ya quedaba debajo: no cambia)
+        internal static float RocolaOsFv3GuiaArriba(int W, int H, float s)
+        {
+            float ph = RocolaOsGuia.PH * s, y = Math.Min(H * .84f - ph / 2f, H - 14f - ph);
+            return Math.Max(y, Math.Min(ColumnaEscaparate(W, H).Bottom + 4f, H - 14f - ph));
         }
     }
 
