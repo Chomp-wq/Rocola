@@ -161,7 +161,10 @@ namespace Rocola
         // palabras que delatan lo regional (la etiqueta «Regional» de XP junta cumbia, ranchera, mariachi, norteno, grupero, banda y corridos)
         private static readonly string[] RocolaOsInfPalabrasRegional = { "corrido", "banda", "norten", "sierren", "grupero", "duranguense", "mariachi", "ranchera", "sinaloense", "tamborazo", "huapango" };
         private static readonly string[] RocolaOsInfPalabrasModerno = { "tumbado", "belico", "alterado", "trap corrido", "corridos tumbados", "movimiento alterado" };
-        private static readonly string[] RocolaOsInfPalabrasNavidad = { "navidad", "navidena", "navideno", "christmas", "xmas", "villancico", "noche de paz", "jingle bell", "santa claus", "rudolph", "nochebuena", "noche buena", "peces en el rio", "campana sobre campana", "burrito sabanero" };
+        private static readonly string[] RocolaOsInfPalabrasNavidad = { "navidad", "navidena", "navideno", "christmas", "xmas", "villancico", "noche de paz", "jingle bell", "santa claus", "rudolph", "nochebuena", "noche buena", "peces en el rio", "campana sobre campana", "burrito sabanero",
+            // (infinito-b3) las que no dicen «christmas»: frases completas, nunca «snow» o «santa» sueltas
+            " let it snow ", " winter wonderland ", " sleigh ride ", " silent night ", " holy night ", " first noel ", " santa baby ", " frosty the snowman ", " mistletoe ",
+            " drummer boy ", " joy to the world ", " carol of the bells ", " deck the halls ", " cold outside ", " oh santa ", " nino del tambor ", " tamborilero ", " adeste fideles " };
         private static readonly string[] RocolaOsInfGenerosFuera = { "Karaoke", "Infantil", "Hablado" };
         // LAS NAVIDENAS QUE SI (del estilo de «Last Christmas», con buenas letras): titulo y artista
         private static readonly string[,] RocolaOsInfNavidenasSi = {
@@ -297,6 +300,7 @@ namespace Rocola
         }
         private static bool RocolaOsInfEsNavidena(InfPieza x)
         {
+            if (x.ArtKey == "three dog night") return x.Genero == "Navidad";   // («Joy to the World»: esa es de rock)
             return x.Navidena || x.Genero == "Navidad" || RocolaOsInfTiene(x.Titulo, RocolaOsInfPalabrasNavidad) || RocolaOsInfTiene(x.Disco, RocolaOsInfPalabrasNavidad);
         }
         // (infinito-b2) EL NOMBRE DEL ARTISTA LO DICE: «Banda Cuisillos» o «La Original Banda El Limon» no traen genero ni estan en la tabla. Por palabras

@@ -506,6 +506,14 @@ namespace Rocola
                     r1 == buena && r2 == buena && r3 == null && r4 == vivo && r5 == null && ya);
             }
 
+            // ---------- (infinito-b3) NAVIDENAS SIN LA PALABRA
+            {
+                Func<string, bool> nav = t => RocolaOsInfEsNavidena(new InfPieza { Titulo = t });
+                InfSi("navidenas sin la palabra (Let It Snow!, Silent Night, The First Noël, Santa Baby, El Niño del Tambor) si; «Snow (Hey Oh)», «La Santa», «Oh Santana» y la de Three Dog Night no",
+                    nav("Let It Snow! Let It Snow!") && nav("Silent Night") && nav("The First Noël") && nav("Santa Baby") && nav("El Niño del Tambor")
+                    && !nav("Snow (Hey Oh)") && !nav("La Santa") && !nav("Oh Santana") && !RocolaOsInfEsNavidena(new InfPieza { Titulo = "Joy to the World", ArtKey = RocolaOsInfArtKey("Three Dog Night") }));
+            }
+
             // ---------- LA FILA
             // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
             {
