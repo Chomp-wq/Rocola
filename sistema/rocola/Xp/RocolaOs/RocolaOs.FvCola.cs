@@ -198,6 +198,7 @@ namespace Rocola
                 PreparaAvisoPropio(TipoAviso.Novedad, titulo, string.IsNullOrEmpty(tit) ? (art ?? "") : ("«" + tit + "»" + (string.IsNullOrEmpty(art) ? "" : " · " + art)));
                 rocolaOsFvPortada = it.Disc != null ? LoadCoverAsync(it.Disc) : null; rocolaOsFvPortadaTit = titulo;
                 ShowToast(titulo, Color.FromArgb(40, 165, 90));
+                if (RocolaOsViva.Festejo) RocolaOsVs.FestejoT0 = Environment.TickCount64;
                 FestejaEnElCielo();   // y la fugaz dorada de siempre (con la calma de los efectos)
             }
             catch (Exception ex) { RocolaOs.Falla("festejo_pedida", "sacar el festejo", ex); }
@@ -453,6 +454,7 @@ namespace Rocola
         internal void RocolaOsFvPinta()
         {
             if (!RocolaOs.Activo) return;
+            RocolaOsVvPinta();   // (la 59) la moneda que da vueltas, «ya casi» y la ola del festejo (RocolaOs.VivaSuPinta.cs)
             Form1 f = RocolaOs.LaRocola; if (f == null) return;
             RocolaOsFvTarjeta fi = RocolaOsFv.Fila, to = RocolaOsFv.Todas;
             if (fi.Has && fvTexF != IntPtr.Zero)

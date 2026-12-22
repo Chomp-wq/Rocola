@@ -208,6 +208,14 @@ namespace Rocola
                         float izq = j == j0 ? x0 : (x0 + (pad + c.X1[j - 1]) * s + tx0) * 0.5f, der = j == j1 ? x0 + ln.WA * s : (tx1 + x0 + (pad + c.X0[j + 1]) * s) * 0.5f;
                         float sube = RocolaOsLetraPalabras.Sube(t, c.A[j], c.B[j]);
                         float up = suben * sube;
+                        // (la 59, viva_notas) la palabra que el cantante sostiene: sube un poco mas y brilla mientras dura
+                        double nk = RocolaOsViva.Notas && c.DeLaLetra ? RocolaOsLetraPalabras.Sostiene(t, c.A[j], c.B[j]) : -1;
+                        if (nk >= 0)
+                        {
+                            float arco = (float)Math.Sin(Math.PI * nk);
+                            up = Math.Max(up, arco * 5f * s);
+                            if (pasada == 0) LetraNota(st, tx0, tx1, (by0 + by1) * 0.5f - up, (float)nk, arco * (.8f + .2f * (float)Math.Sin(t * 9.0)) * aTot, s);
+                        }
                         if (pasada == 1)
                         {   // el halo: el mapa desenfocado, mas tenue hacia los lados
                             if (sube <= 0.01f) continue;
@@ -235,6 +243,16 @@ namespace Rocola
                 }
                 LetraRemata(st);
             }
+        }
+        // el brillo de la nota sostenida (debajo de las letras): una luz calida que avanza con la voz y otra azulada sobre la palabra
+        private void LetraNota(GpuStarfield st, float tx0, float tx1, float cy, float k, float br, float s)
+        {
+            float an = tx1 - tx0;
+            if (br <= .01f || cy < gTop || cy > gBot) return;
+            st.GlowBatchBegin(2);
+            st.GlowBatchAdd(tx0 + an * k, cy, an * .55f + 30f * s, 48f * s, ((uint)(153f * Math.Min(1f, br)) << 24) | 0x00FFECC8u);
+            st.GlowBatchAdd(tx0 + an * .5f, cy, an * .75f, 40f * s, ((uint)(107f * Math.Min(1f, br)) << 24) | 0x00BECDFFu);
+            st.GlowBatchEnd();
         }
         // lo que se ve de la parte de una palabra: 0 sin decir (0,42) a 1 dicha
         private static float Mezcla(float cobertura) { return RocolaOsLetraPalabras.AlfaSinDecir + (1f - RocolaOsLetraPalabras.AlfaSinDecir) * cobertura; }

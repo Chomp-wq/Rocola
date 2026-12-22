@@ -2898,7 +2898,7 @@ namespace Rocola
                     cs.Mini.H += (large.Height - cs.Mini.H) * idleBlend;
                     cs.Mini.Tilt *= 1 - idleBlend;
                 }
-                DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs)
+                if (RocolaOsViva.Ritmo || RocolaOsViva.Relevo) RocolaOsVvMini(ref cs.Mini.X, ref cs.Mini.Y, ref cs.Mini.W, ref cs.Mini.H); DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs)   // ROCOLA OS g2057: (XP) DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs) — (la 59, viva_ritmo y viva_relevo) la portada late y viaja desde la fila (RocolaOs.VivaSuPinta.cs)
                 stars.DrawCube(miniTex, miniU, miniV, cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, cs.Mini.Angle, 1f, cs.Mini.Tilt);
             }
             RocolaOsCapa(RocolaOsCieloCapa.AntesDeLaFicha); DibujaFicha();   // ROCOLA OS g137: (XP) DibujaFicha();   // la ficha rapida del disco: encima de la pared y las barras, debajo del viaje y de los avisos — la capa antes de la ficha rapida del disco: el vidrio de la ficha (VI1); sin ROCOLA_OS no hace nada
@@ -3613,7 +3613,7 @@ namespace Rocola
                 y += (Height - 18 - y) * idleBlend;
                 width += (Math.Max(0, Width - 24 - expandedX) - width) * idleBlend;
             }
-            ProgressBand(x, y, width, Math.Max(1, h - 2), 0x87080F23u);
+            if (RocolaOsViva.Onda && RocolaOsVvOnda(p, x, y, width, now)) return; ProgressBand(x, y, width, Math.Max(1, h - 2), 0x87080F23u);   // ROCOLA OS g2055: (XP) ProgressBand(x, y, width, Math.Max(1, h - 2), 0x87080F23u); — (la 59, viva_onda) la barra es la forma de la cancion (RocolaOs.VivaSuPinta.cs)
             float length = (float)(width * progressDraw);
             if (!(length > 0)) return;
             uint tint = ProgressLight(p.Color, 0.35f);

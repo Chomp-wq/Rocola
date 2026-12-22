@@ -203,6 +203,9 @@ namespace Rocola
             if (t <= a) return 0f; if (t >= b) return 1f;
             return (float)((t - a) / Math.Max(1e-6, b - a));
         }
+        // (la 59, viva_notas) una palabra sostenida (dura 0,9 s o mas) que se esta diciendo en t: cuanto va (0 a 1); -1 si no
+        internal const double NotaS = 0.9;
+        internal static double Sostiene(double t, double a, double b) { return b - a >= NotaS && t > a && t < b ? (t - a) / (b - a) : -1; }
         // CUANTO SUBE LA PALABRA en t (0 a 1): sube en 0,22 s al empezar a decirse y baja en 0,22 s al acabar
         internal static float Sube(double t, double a, double b)
         {

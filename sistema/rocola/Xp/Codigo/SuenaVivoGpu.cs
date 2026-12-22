@@ -887,14 +887,14 @@ namespace Rocola
             float alfa, dx; CurvaAviso(ms, out alfa, out dx);
             int a = (int)(alfa * 255f + .5f); if (a > 255) a = 255;
             if (a <= 0) return;
-            float bw = avisoCuadro.Bmp.Width, bh = avisoCuadro.Bmp.Height, x = avisoCuadro.X + dx, y = avisoCuadro.Y;
+            float bw = avisoCuadro.Bmp.Width, bh = avisoCuadro.Bmp.Height, x = avisoCuadro.X + dx, y = avisoCuadro.Y; if (RocolaOsViva.Festejo) RocolaOsVvSalta(ms, ref x, ref y, ref bw, ref bh);   // ROCOLA OS g2059: (XP) float bw = avisoCuadro.Bmp.Width, bh = avisoCuadro.Bmp.Height, x = avisoCuadro.X + dx, y = avisoCuadro.Y; — (la 59, viva_festejo) el aviso de tu cancion salta (RocolaOs.VivaSuPinta.cs)
             SetTexQuadA(svQuad, x, y, x + bw, y + bh, avisoU, avisoV, ((uint)a << 24) | 0x00FFFFFFu);
             stars.DrawQuad(avisoTex, svQuad);
             // La linea de lo que le queda: por dentro del borde de abajo, sin llegar a las esquinas redondas.
             float vida = 1f - (float)(ms / Form1.AvisoMs); if (vida < 0f) vida = 0f;
             float rad = Form1.RadioAviso((int)bh), ai = Form1.AvisoAire;
             float lw = (bw - 2f * ai - 2f * rad) * vida;
-            if (lw > 1f) Linea(x + ai + rad, y + bh - ai - 4.5f, lw, 3f, FadeArgb(avisoCuadro.Color, alfa));
+            if (lw > 1f) Linea(x + ai + rad, y + bh - ai - 4.5f, lw, 3f, FadeArgb(avisoCuadro.Color, alfa)); if (RocolaOsViva.Festejo) RocolaOsVvChispas(ms, x, y, bw);   // ROCOLA OS g2060: (XP) if (lw > 1f) Linea(x + ai + rad, y + bh - ai - 4.5f, lw, 3f, FadeArgb(avisoCuadro.Color, alfa)); — (la 59, viva_festejo) chispas y confeti (RocolaOs.VivaSuPinta.cs)
         }
 
         // ---------------- LO QUE SUENA, EN GRANDE ----------------
@@ -965,7 +965,7 @@ namespace Rocola
             if (invitaTex != IntPtr.Zero) { Tarjeta.Suelta(invitaTex); invitaTex = IntPtr.Zero; }
             if (monedaTex != IntPtr.Zero) { Tarjeta.Suelta(monedaTex); monedaTex = IntPtr.Zero; }
             if (masTex != IntPtr.Zero) { Tarjeta.Suelta(masTex); masTex = IntPtr.Zero; }
-            if (tituloRepTex != IntPtr.Zero) { Tarjeta.Suelta(tituloRepTex); tituloRepTex = IntPtr.Zero; }
+            if (tituloRepTex != IntPtr.Zero) { Tarjeta.Suelta(tituloRepTex); tituloRepTex = IntPtr.Zero; } RocolaOsVvSuelta();   // ROCOLA OS g2061: (XP) if (tituloRepTex != IntPtr.Zero) { Tarjeta.Suelta(tituloRepTex); tituloRepTex = IntPtr.Zero; } — (la 59) la textura de la moneda que da vueltas
             avisoVer = invitaVer = masVer = tituloRepVer = -1;
             avisoBw = avisoBh = invitaBw = invitaBh = monedaBw = monedaBh = masBw = masBh = 0;
             tituloRepBw = tituloRepBh = 0;

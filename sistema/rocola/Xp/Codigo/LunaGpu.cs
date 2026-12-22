@@ -111,7 +111,7 @@ namespace Rocola
             uint color=Form1.RocolaOsLetraEstrellaColor(StarColorAt(cx,cy));   // ROCOLA OS g820: (XP) uint color=StarColorAt(cx,cy); — la estrella un poco mas tenue (alfa de su color; la 3D lo lee en g821) mientras pasa por detras del verso que se canta de la letra del cielo; sin letra vale 1 y sale el mismo color (RocolaOs/RocolaOs.LetraPalabrasPinta.cs)
             float angle=LunaActiva ? StarRoll(moonMotionTime) : 0;
             // El momento en que se va a VER este cuadro (Estrella3dGpu.cs, "EL RELOJ DE LA PANTALLA").
-            double now=(cuadroMs>=0 ? cuadroMs : AhoraMs())/1000.0;
+            double now=(cuadroMs>=0 ? cuadroMs : AhoraMs())/1000.0; if (RocolaOsViva.Ritmo) RocolaOsVvBaila(ref cy, ref radius, ref angle, now);   // ROCOLA OS g2058: (XP) double now=(cuadroMs>=0 ? cuadroMs : AhoraMs())/1000.0; — (la 59, viva_ritmo) la estrella baila (RocolaOs.VivaSuPinta.cs)
             if(Estrella3D)
             {
                 DrawStar3d(now,cx,cy,radius,angle,color);
