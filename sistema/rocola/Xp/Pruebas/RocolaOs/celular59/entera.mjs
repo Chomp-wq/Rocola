@@ -237,7 +237,7 @@ async function spotify() {
   else si('artistas de Spotify', false, await txt(p));
   si('Spotify frenado (429)', await pide('frena') == 'ok');
   await toca(p, '[data-a="tipo"][data-v="todo"]'); await p.fill('#q', 'tonos');
-  si('... la pagina lo dice y lo de la rocola sigue saliendo', await hasta(async () => /Spotify (pide esperar|no disponible)/.test(await txt(p)) && await p.locator('#v [data-k="loc"] [data-a="poner"]').count() > 0, 20000), await txt(p));
+  si('... la pagina lo dice y lo de la rocola sigue saliendo', await hasta(async () => /Spotify no disponible/.test(await txt(p)) && await p.locator('#v [data-k="loc"] [data-a="poner"]').count() > 0, 20000), await txt(p));
   await foto(p, 'spotify-frenado');
   si('sin errores de JavaScript', !p.err.length, p.err);
 }

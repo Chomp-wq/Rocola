@@ -67,7 +67,7 @@ span.pil{min-height:32px}
 .ca .d{font-size:14px;color:var(--mu);display:flex;gap:5px;align-items:center;margin-top:2px}.ca .d svg{width:14px;height:14px;flex:none}.ca .d span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .as{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--mu);flex:none}.as svg{width:26px;height:26px}.asa{touch-action:none;cursor:grab}
 .ma{width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none}.ma b{width:38px;height:38px;border-radius:50%;background:rgba(124,110,255,.22);color:var(--am);display:flex;align-items:center;justify-content:center}.ma svg{width:21px;height:21px}.ma.ok b{background:var(--ve);color:#04130d}
-.caja{position:sticky;top:calc(-1 * max(8px,env(safe-area-inset-top)));z-index:4;padding:8px 0;margin-top:-4px;background:linear-gradient(var(--c1) 80%,transparent)}
+.caja{position:sticky;top:calc(-1 * max(8px,env(safe-area-inset-top)));z-index:4;padding:8px 0;margin-top:-4px}#v.baja .caja{background:linear-gradient(var(--c1) 80%,transparent)}/* el fondo solo al desplazar: arriba del todo no se ve la franja */
 .caja label{display:flex;align-items:center;gap:10px;height:50px;border-radius:16px;background:#262b5c;padding:0 2px 0 14px;border:1px solid var(--bd)}
 .caja input,.lisa{flex:1;border:0;outline:0;background:none;font-family:inherit;font-size:18px;font-weight:600;width:100%;height:44px}.caja label>svg{width:21px;height:21px;color:var(--mu);flex:none}
 input[type=search]::-webkit-search-cancel-button{display:none}
@@ -439,8 +439,8 @@ const TIPOS=[['todo','Todo'],['musica','Tu música'],['spotify','Spotify'],['dis
 function resultado(x){
   const off=+x.apagada,ok=S.puestas[x.ref];
   return `<div class="ca${off?' off':''}" data-k="r${esc(x.ref)}"><div class="ro">${po(url(x.pv,'',0,x.tapa),52)}<div class="e"><b class="n2">${esc(x.titulo)}</b><div class="d">${+x.spotify?`<span style="color:#1ed760;display:flex;flex:none" title="De Spotify">${ic('spo')}</span>`:''}<span>${esc(x.artista)}${x.disco?' · '+esc(x.disco):''}</span></div></div><button type="button" class="as" data-a="pt" data-ref="${esc(x.ref)}" aria-label="Más opciones de ${esc(x.titulo)}">${ic('mas')}</button><button type="button" class="ma${ok?' ok':''}" data-a="poner" data-ref="${esc(x.ref)}" aria-label="Poner ${esc(x.titulo)}"${off?' disabled':''}><b>${ic(ok?'ok':'mm')}</b></button></div></div>`}
-const discoR=d=>`<button type="button" class="ca" data-k="d${esc(d.clave)}" data-a="disco" data-c="${esc(d.clave)}"><span class="ro">${po(url('','',0,d.tapa),54)}<span class="e" style="display:block"><b class="n2">${esc(d.disco)}</b><span class="d">${+d.spotify?ic('spo'):''}<span>${esc(d.artista)}${d.anio?' · '+esc(d.anio):''}${d.canciones?' · '+d.canciones+' canciones':''}</span></span></span><span class="fl">›</span></span></button>`;
-const artR=a=>`<button type="button" class="ca" data-k="ar${esc(a.clave)}" data-a="artista" data-c="${esc(a.clave)}"><span class="ro">${po(url('','',0,a.tapa),54,'',true)}<span class="e" style="display:block"><b class="n2">${esc(a.artista)}</b><span class="d">${+a.spotify?ic('spo'):''}<span>${a.discos?a.discos+(a.discos==1?' disco':' discos'):''}${a.canciones?' · '+a.canciones+' canciones':''}</span></span></span><span class="fl">›</span></span></button>`;
+const discoR=d=>`<button type="button" class="ca" data-k="d${esc(d.clave)}" data-a="disco" data-c="${esc(d.clave)}"><span class="ro">${po(url('','',0,d.tapa),54)}<span class="e" style="display:block"><b class="n2">${esc(d.disco)}</b><span class="d">${+d.spotify?ic('spo'):''}<span>${esc(d.artista)}${d.anio?' · '+esc(d.anio):''}${d.canciones?' · '+d.canciones+(d.canciones==1?' canción':' canciones'):''}</span></span></span><span class="fl">›</span></span></button>`;
+const artR=a=>`<button type="button" class="ca" data-k="ar${esc(a.clave)}" data-a="artista" data-c="${esc(a.clave)}"><span class="ro">${po(url('','',0,a.tapa),54,'',true)}<span class="e" style="display:block"><b class="n2">${esc(a.artista)}</b><span class="d">${+a.spotify?ic('spo'):''}<span>${a.discos?a.discos+(a.discos==1?' disco':' discos'):''}${a.canciones?' · '+a.canciones+(a.canciones==1?' canción':' canciones'):''}</span></span></span><span class="fl">›</span></span></button>`;
 V.buscar=()=>{
   const p=P(),sp=p&&p.spotify;
   let h=`<div class="caja" data-k="caja"><div class="f" style="gap:6px"><button type="button" class="red sf" data-a="atras" aria-label="Regresar" style="margin-left:-8px">${ic('atr')}</button><label class="e">${ic('bus')}<input id="q" type="search" value="${esc(S.q)}" placeholder="Canción, artista o disco" aria-label="Buscar" autocomplete="off" autocorrect="off" enterkeyhint="search" maxlength="60"><button type="button" class="red sf" data-a="borra" aria-label="Borrar lo escrito">${ic('x')}</button></label></div></div>`;
@@ -464,8 +464,7 @@ V.buscar=()=>{
     if((t=='todo'||t=='artistas')&&(r.artistas||[]).length){algo=true;h+=`<h3 data-k="h-a">Artistas</h3><div data-k="as">${(t=='todo'?r.artistas.slice(0,3):r.artistas).map(artR).join('')}</div>`}
     if(S.buscando)h+=`<p class="pq" data-k="bus">Buscando en Spotify…</p>`;
     else if(!algo)h+=vacio('No encontré nada con eso.');
-    if(r.aviso&&!(sp&&!sp.ok))h+=`<p class="pq" data-k="av">${esc(r.aviso)}</p>`;
-    if(+r.frenado)h+=`<p class="pq" data-k="fr">Spotify pide esperar un momento.</p>`;
+    if((r.aviso||+r.frenado)&&!(sp&&!sp.ok))h+=`<p class="pq" data-k="av">Spotify no disponible</p>`;/* (regla del dueno: solo eso) */
     if(p&&p.tope&&algo)h+=`<p class="ch" data-k="tope">Hasta ${p.tope} canciones por minuto.</p>`}
   return h};
 function viejaForma(j){
@@ -514,7 +513,7 @@ V.disco=()=>{
   const d=D.disco;let h=`<div class="f cab" data-k="c">${volver}</div>`;
   if(!d)return h+cargando;if(d._mal)return h+vacio('No encontré ese disco.');
   const n=(d.canciones||[]).length;
-  h+=`<div class="f" data-k="t" style="gap:16px;margin-top:6px">${po(url('','',1,d.tapa),132)}<div class="e"><div class="tit">${esc(d.disco)}</div><div class="pq" style="font-size:17px;margin:4px 0">${esc(d.artista)}</div><div class="pq">${[d.anio,d.genero,n+' canciones',d.seg?Math.round(d.seg/60)+' min':''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`;
+  h+=`<div class="f" data-k="t" style="gap:16px;margin-top:6px">${po(url('','',1,d.tapa),132)}<div class="e"><div class="tit">${esc(d.disco)}</div><div class="pq" style="font-size:17px;margin:4px 0">${esc(d.artista)}</div><div class="pq">${[d.anio,d.genero,n+(n==1?' canción':' canciones'),d.seg?Math.round(d.seg/60)+' min':''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`;
   if(!n&&+d.buscando)h+=cargando;
   if(!esEnc()&&n)h+=`<div class="dos" data-k="b"><button type="button" class="bt" data-a="pon-disco" data-v="0">${ic('mm')}Poner las ${n}</button><button type="button" class="bt s" data-a="pon-disco" data-v="1">${ic('ale')}Revuelto</button></div>`;
   h+=`<p class="ch" data-k="o">${esEnc()?'Toca las que quieras:':'O toca las que quieras:'}</p><div data-k="l">${(d.canciones||[]).map((x,k)=>`<div class="ca${+x.apagada?' off':''}" data-k="r${esc(x.ref)}"><div class="ro" style="min-height:56px"><span class="num pq" style="width:24px;text-align:right;flex:none">${k+1}</span><b class="e n2">${esc(x.titulo)}</b><span class="num pq">${x.seg?mmss(x.seg):''}</span><button type="button" class="ma${S.puestas[x.ref]?' ok':''}" data-a="poner" data-ref="${esc(x.ref)}" aria-label="Poner ${esc(x.titulo)}"${+x.apagada?' disabled':''}><b>${ic(S.puestas[x.ref]?'ok':'mm')}</b></button></div></div>`).join('')}</div>`;
@@ -1062,6 +1061,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)lee()});
 addEventListener('online',()=>lee());
 if(/[?&]nuevo=1/.test(location.search)){D.ayuda=true;D.iphone=/iPhone|iPad|iPod/.test(navigator.userAgent);try{history.replaceState(null,'',B)}catch(e){}}
 history.replaceState({n:0},'');
+$('#v').addEventListener('scroll',function(){this.classList.toggle('baja',this.scrollTop>6)},{passive:true});
 pintaYa();lee();
 })();
 </script>
