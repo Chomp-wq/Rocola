@@ -91,7 +91,28 @@ namespace Rocola
                 case RocolaOsClimaTipo.Tormenta: m.Total = 1f; m.Bajas = 1f; m.Medias = 1f; m.Espesor = 0.90f; m.Desarrollo = 1f; m.LluviaMm = Math.Max(4f, c.Lluvia); m.Tormenta = 1f; break;
                 case RocolaOsClimaTipo.Nieve: m.Total = Math.Max(n, 0.85f); m.Bajas = m.Total; m.Medias = 0.7f; m.Espesor = 0.45f; m.NieveMm = Math.Max(0.5f, c.Lluvia); m.Bruma = 0.30f; break;
             }
+            Forzada(m);
             return m;
+        }
+        // (pruebas) ROCOLA_CIELO_REAL = «bajas=0.4;medias=0;altas=0.2;espesor=0.1;desarrollo=0;lluvia=0;bruma=0;viento=12;rafaga=20;direccion=270»: encima de lo del clima
+        private static readonly string forzada = Environment.GetEnvironmentVariable("ROCOLA_CIELO_REAL");
+        private static void Forzada(RocolaOsCieloMuestra m)
+        {
+            if (string.IsNullOrEmpty(forzada)) return;
+            bool total = false;
+            foreach (string par in forzada.Split(';'))
+            {
+                int i = par.IndexOf('='); if (i < 0) continue;
+                if (!float.TryParse(par.Substring(i + 1).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v)) continue;
+                switch (par.Substring(0, i).Trim())
+                {
+                    case "bajas": m.Bajas = U(v); break; case "medias": m.Medias = U(v); break; case "altas": m.Altas = U(v); break;
+                    case "total": m.Total = U(v); total = true; break; case "espesor": m.Espesor = U(v); break; case "desarrollo": m.Desarrollo = U(v); break;
+                    case "lluvia": m.LluviaMm = v; break; case "nieve": m.NieveMm = v; break; case "tormenta": m.Tormenta = U(v); break; case "bruma": m.Bruma = U(v); break;
+                    case "viento": m.Viento = v; break; case "rafaga": m.Rafaga = v; break; case "direccion": m.Direccion = v; break;
+                }
+            }
+            if (!total) m.Total = U(1f - (1f - m.Bajas) * (1f - m.Medias) * (1f - 0.6f * m.Altas));
         }
     }
 
