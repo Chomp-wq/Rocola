@@ -261,7 +261,7 @@ namespace Rocola
                 if (sel) { PegaQuieto(g, suave, copia, filtro, medio, QuietoTecla, rr, v, Lighten(v, .35)); tinta = Color.FromArgb(236, 241, 255); de = Color.FromArgb(226, 233, 255); }
                 else
                 {
-                    Color fondo = f.Corr ? Color.FromArgb(209, 58, 44, 20) : FondoCarta, borde = f.Corr ? Color.FromArgb(204, 255, 206, 120) : Color.FromArgb(115, v);
+                    Color fondo = f.Corr ? Color.FromArgb(RocolaOsVidrio59.Va ? 140 : 209, 58, 44, 20) : RocolaOsVidrio59.Carta(FondoCarta, false), borde = f.Corr ? Color.FromArgb(204, 255, 206, 120) : RocolaOsVidrio59.Orilla(Color.FromArgb(115, v));
                     using (SKPath gp = ContornoRedondo(rr, radio))
                     {
                         pincelS.Color = fondo.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);

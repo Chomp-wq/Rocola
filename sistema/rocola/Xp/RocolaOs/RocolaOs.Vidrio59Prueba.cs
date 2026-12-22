@@ -12,38 +12,39 @@ namespace Rocola
         internal static void Registra() { RocolaOsOrdenes.Si("--prueba-vidrio59", Prueba); }
 
         private static int buenas, malas;
+        private const double CieloDia = 0.85, CieloNoche = 0.55;   // lo mas claro del cielo ya borroso (0 a 1)
+        private static readonly System.Drawing.Color Gris = System.Drawing.Color.FromArgb(207, 220, 245);   // el gris con vidrio (RocolaOsVidrio59.Gris)
         private static void Ve(bool si, string que) { if (si) buenas++; else malas++; Console.WriteLine((si ? "  bien  " : "  MAL   ") + que); }
 
         internal static int Prueba(string[] a)
         {
             buenas = malas = 0;
-            // 1: contraste. Blanco (los nombres) y el gris de los tiempos, con el cielo mas claro: blanco entero.
-            double blanco = 1.0, gris = RocolaOsVidrio.Lum(157 / 255.0, 179 / 255.0, 209 / 255.0);
+            // 1: contraste. Blanco (los nombres) y los grises (tiempos, numeros, subtitulos), con el cielo mas claro que de verdad sale
+            // detras de un panel (medido en capturas: CieloReal de dia y de noche), en medio y arriba (donde pega el brillo).
+            double blanco = 1.0;
             foreach (float noche in new[] { 0f, 1f })
-                foreach (double cielo in new[] { 0.3, 0.6, 1.0 })
+                foreach (double w in new[] { 0.0, (double)RocolaOsVidrio59.BrilloAlfa })
                 {
-                    double f = RocolaOsVidrio59.Luminancia(cielo, noche);
+                    double cielo = noche > 0.5f ? CieloNoche : CieloDia, f = RocolaOsVidrio59.Luminancia(cielo, noche, w);
+                    double gris = RocolaOsVidrio.Lum(Gris.R / 255.0, Gris.G / 255.0, Gris.B / 255.0);
                     double cb = RocolaOsVidrio.Contraste(blanco, f), cg = RocolaOsVidrio.Contraste(gris, f);
-                    Ve(cb >= 4.5 && (cielo > 0.3 || cg >= 4.5), "noche " + noche + " cielo " + cielo + ": blanco " + cb.ToString("0.0") + ", gris " + cg.ToString("0.0"));
+                    Ve(cb >= 4.5 && (w > 0 || cg >= 4.5), "noche " + noche + " cielo " + cielo + " brillo " + w.ToString("0.00") + ": blanco " + cb.ToString("0.0") + ", gris " + cg.ToString("0.0"));
                 }
             // 2: a 60 cuadros por segundo, cuantas veces se copia el cielo en 10 s
             double ultima = -1e9; int veces = 0, cuadros = 0;
             for (int i = 0; i < 600; i++) if (RocolaOsVidrio59.Toca(i * 1000.0 / 60.0, ref ultima, true, ref cuadros)) veces++;
-            Ve(veces >= 9 && veces <= 11, "se rehace " + veces + " veces en 10 segundos");
+            Ve(veces >= 18 && veces <= 21, "se rehace " + veces + " veces en 10 segundos");
             // (un equipo lento, a 2 cuadros por segundo: tampoco copia en cada cuadro)
             ultima = -1e9; veces = 0; cuadros = 0;
             for (int i = 0; i < 100; i++) if (RocolaOsVidrio59.Toca(i * 500.0, ref ultima, true, ref cuadros)) veces++;
-            Ve(veces <= 21, "a 2 cuadros por segundo copia " + veces + " de 100 cuadros");
+            Ve(veces <= 7, "a 2 cuadros por segundo copia " + veces + " de 100 cuadros");
             // 3: huecos: dos portadas lejos y una bajo el panel
-            int[] h = new int[64];
+            int[] h = new int[4 * 37];
             RocolaOsVidrio59.Panel[] v = new RocolaOsVidrio59.Panel[1];
             v[0].X = 546; v[0].Y = 233; v[0].W = 706; v[0].H = 674; v[0].R = 28; v[0].Alfa = 1f;
             long cambio;
             Portadas(h);
-            int n = RocolaOsVidrio59.Recorta(h, 3, 16, v, 1, true, 1280, 1024, 24, out cambio);
-            Ve(n == 2 && h[0] == 10 && h[4] == 100 && cambio == -200L * 200L, "al copiar el cielo: se quitan solo los huecos cerca del panel (" + n + ")");
-            Portadas(h);
-            n = RocolaOsVidrio59.Recorta(h, 3, 16, v, 1, false, 1280, 1024, 24, out cambio);
+            int n = RocolaOsVidrio59.Recorta(h, 3, 37, v, 1, 0, 0, 0, 0, 1280, 1024, 8, out cambio);
             bool dentro = n == 6;
             long area = 0;
             for (int i = 3; i < n; i++)
@@ -57,8 +58,25 @@ namespace Rocola
                 }
             }
             Ve(dentro && area > 0.97 * 706 * 674, "los huecos del panel: dentro de sus esquinas y casi todo el panel (" + (100 * area / (706 * 674)) + " %)");
+            // las 8 franjas de la copia: ningun hueco las pisa, juntas cubren la region y en cada cuadro se pinta poco de mas
+            int rx0, ry0, rx1, ry1;
+            RocolaOsVidrio59.Region(v, 1, 1280, 1024, out rx0, out ry0, out rx1, out ry1);
+            bool libre = true; long peor = 0; int alto = ry1 - ry0, cubierto = ry0;
+            for (int fr = 0; fr < RocolaOsVidrio59.Franjas; fr++)
+            {
+                int fy0 = ry0 + alto * fr / RocolaOsVidrio59.Franjas, fy1 = ry0 + alto * (fr + 1) / RocolaOsVidrio59.Franjas;
+                if (fy0 != cubierto) libre = false;
+                cubierto = fy1;
+                Portadas(h);
+                long c;
+                int m = RocolaOsVidrio59.Recorta(h, 3, 37, v, 1, rx0, fy0, rx1, fy1, 1280, 1024, 8, out c);
+                for (int i = 0; i < m; i++) if (h[i * 4] < rx1 && h[i * 4 + 2] > rx0 && h[i * 4 + 1] < fy1 && h[i * 4 + 3] > fy0) libre = false;
+                peor = Math.Max(peor, cambio - c);
+            }
+            Ve(libre && cubierto == ry1, "las franjas de la copia quedan sin huecos y cubren todo lo que se copia");
+            Ve(peor < 0.19 * 706 * 674, "en el peor cuadro de la copia se pinta de mas el " + (100 * peor / (706 * 674)) + " % del panel");
             v[0].Alfa = 0.6f; Portadas(h);
-            Ve(RocolaOsVidrio59.Recorta(h, 3, 16, v, 1, false, 1280, 1024, 24, out cambio) == 3, "un panel a medio aparecer no deja hueco");
+            Ve(RocolaOsVidrio59.Recorta(h, 3, 37, v, 1, 0, 0, 0, 0, 1280, 1024, 8, out cambio) == 3, "un panel a medio aparecer no deja hueco");
             // 4: sin memoria nueva por cuadro
             v[0].Alfa = 1f; ultima = -1e9;
             long antes = GC.GetAllocatedBytesForCurrentThread();
@@ -66,7 +84,7 @@ namespace Rocola
             {
                 Portadas(h);
                 bool copia = RocolaOsVidrio59.Toca(i * 16.6, ref ultima, true, ref cuadros);
-                RocolaOsVidrio59.Recorta(h, 3, 16, v, 1, copia, 1280, 1024, 24, out cambio);
+                RocolaOsVidrio59.Recorta(h, 3, 37, v, 1, 546, copia ? 300 : 0, 1280, copia ? 390 : 0, 1280, 1024, 8, out cambio);
             }
             long pedido = GC.GetAllocatedBytesForCurrentThread() - antes;
             Ve(pedido < 1000, "memoria pedida en 100000 cuadros: " + pedido + " bytes");

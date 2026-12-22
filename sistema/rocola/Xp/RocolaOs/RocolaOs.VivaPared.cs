@@ -273,7 +273,7 @@ namespace Rocola
                 vpaEntrando = ms - vpaAbre < RocolaOsVpa.EntraS * 1000 * RocolaOsVpa.Lento;
                 vpaFilaVe = RocolaOsViva.Mez(vpaFilaDe, vpaFila, RocolaOsViva.Frena((float)((ms - vpaFilaMs) / (RocolaOsVpa.FilaMs * RocolaOsVpa.Lento))));
                 if (ms - vpaFilaMs >= RocolaOsVpa.FilaMs * RocolaOsVpa.Lento) vpaFilaVe = vpaFila;
-                int w = vpaLista.Lista.Width, h = vpaLista.Filas, col = vpaLista.Acento.ToArgb();
+                int w = vpaLista.Lista.Width, h = vpaLista.Filas, col = vpaLista.Acento.ToArgb() ^ RocolaOsVidrio59.Clave;
                 if (vpaFilaTex == IntPtr.Zero || w != vpaFilaW || h != vpaFilaH || col != vpaFilaColor)
                 {
                     if (vpaFilaTex != IntPtr.Zero) Tarjeta.Suelta(vpaFilaTex);
@@ -318,6 +318,7 @@ namespace Rocola
         // las piezas de la lista: 0 el cristal, 1 la pagina, 2 el renglon elegido. true = ya la dibuje yo
         private bool RocolaOsVpaPieza(int i, Rectangle pr, uint ink)
         {
+            if (i == 0 && RocolaOsVidrio59.Va) return V59Orilla(pr, ink);   // (vidrio_nuevo) solo la raya de la orilla
             if (!vpaEnDisco || i > 2) return false;
             double ms = AhoraMs();
             float s = (float)((ms - vpaAbre) / (1000.0 * RocolaOsVpa.Lento));
@@ -392,8 +393,8 @@ namespace Rocola
             using (SKCanvas g = new SKCanvas(b))
             {
                 g.Clear(SKColors.Transparent);
-                using (SKPaint sb = new SKPaint { Color = Color.FromArgb(150, Lighten(acento, 0.15)).Sk() })
-                using (SKPaint p = new SKPaint { Color = Color.FromArgb(180, Lighten(acento, 0.45)).Sk(), StrokeWidth = 1f })
+                using (SKPaint sb = new SKPaint { Color = RocolaOsVidrio59.Fila(Color.FromArgb(150, Lighten(acento, 0.15))).Sk() })
+                using (SKPaint p = new SKPaint { Color = RocolaOsVidrio59.FilaOrilla(Color.FromArgb(180, Lighten(acento, 0.45))).Sk(), StrokeWidth = 1f })
                 using (SKPath gp = ContornoRedondo(new Rectangle(4, 3, w - 8, h - 6), 9))
                 { Pixel.Rellena(g, gp, sb, true); Pixel.Traza(g, gp, p, true); }
             }

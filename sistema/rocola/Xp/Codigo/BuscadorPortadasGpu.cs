@@ -483,7 +483,7 @@ namespace Rocola
             internal static readonly Color FondoCarta = Color.FromArgb(219, 20, 26, 54), FondoCartaElegida = Color.FromArgb(255, 30, 37, 72);
             internal static readonly Color FondoCaja = Color.FromArgb(209, 20, 30, 60);
             internal static readonly Color TextoAtajo = Color.FromArgb(207, 224, 255), BordeAtajo = Color.FromArgb(128, 150, 200, 255), FondoAtajo = Color.FromArgb(115, 30, 50, 100);
-            internal static readonly Color TextoSub = Color.FromArgb(170, 184, 222), TextoCuentaColor = Color.FromArgb(199, 211, 245);
+            internal static Color TextoSub { get { return RocolaOsVidrio59.Gris(Color.FromArgb(170, 184, 222)); } } internal static readonly Color TextoCuentaColor = Color.FromArgb(199, 211, 245);   // ROCOLA OS g2145: (XP) internal static readonly Color TextoSub = Color.FromArgb(170, 184, 222), TextoCuentaColor = Color.FromArgb(199, 211, 245); — (la 59, vidrio_nuevo) de vidrio: el gris, mas claro para que se lea
             internal static readonly Color TipoArtista = Color.FromArgb(156, 195, 255), TipoServicio = Color.FromArgb(170, 178, 200);
             internal static readonly Color Resalte = Color.FromArgb(89, 255, 198, 104), TextoResalte = Color.FromArgb(255, 226, 176);
             internal static readonly Color BorrarFondo = Color.FromArgb(184, 60, 20, 20), BorrarBorde = Color.FromArgb(153, 228, 72, 72), BorrarTinta = Color.FromArgb(255, 215, 215);
@@ -658,7 +658,7 @@ namespace Rocola
                     Resplandor(g, suave, copia, medio, r, radio, c1, Px(14, s), .35f);   // EN LINUX: con el estado del lienzo
                     using (SKPath gp = ContornoRedondo(r, radio))   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs: el mismo trazo) y se suelta como en XP
                     {
-                        pincelS.Color = FondoCaja.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)
+                        pincelS.Color = RocolaOsVidrio59.Carta(FondoCaja, false).Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)   // ROCOLA OS g2146: (XP) pincelS.Color = FondoCaja.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs) — (la 59, vidrio_nuevo) de vidrio: la caja de escribir
                         plumaS.Color = Color.FromArgb(204, c1).Sk(); plumaS.StrokeWidth = Math.Max(1.5f, 2f * s); Pixel.Traza(g, gp, plumaS, suave, medio, copia);   // EN LINUX: pnS.Color, pnS.Width y g.DrawPath (Nativo/Pixel.cs)
                     }
                     int pad = Px(26, s), lupa = Px(30, s);
@@ -671,8 +671,8 @@ namespace Rocola
                     if (sel) Resplandor(g, suave, copia, medio, r, radio, c1, Px(18, s), .6f);   // EN LINUX: con el estado del lienzo
                     using (SKPath gp = ContornoRedondo(r, radio))   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs: el mismo trazo) y se suelta como en XP
                     {
-                        pincelS.Color = (sel ? FondoCartaElegida : FondoCarta).Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)
-                        if (!sel) { plumaS.Color = Color.FromArgb(115, c1).Sk(); plumaS.StrokeWidth = 1f; Pixel.Traza(g, gp, plumaS, suave, medio, copia); }   // EN LINUX: pnS.Color, pnS.Width y g.DrawPath (Nativo/Pixel.cs)
+                        pincelS.Color = RocolaOsVidrio59.Carta(sel ? FondoCartaElegida : FondoCarta, sel).Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)   // ROCOLA OS g2147: (XP) pincelS.Color = (sel ? FondoCartaElegida : FondoCarta).Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs) — (la 59, vidrio_nuevo) de vidrio: las tarjetas de resultados
+                        if (!sel) { plumaS.Color = RocolaOsVidrio59.Orilla(Color.FromArgb(115, c1)).Sk(); plumaS.StrokeWidth = 1f; Pixel.Traza(g, gp, plumaS, suave, medio, copia); }   // EN LINUX: pnS.Color, pnS.Width y g.DrawPath (Nativo/Pixel.cs)   // ROCOLA OS g2148: (XP) if (!sel) { plumaS.Color = Color.FromArgb(115, c1).Sk(); plumaS.StrokeWidth = 1f; Pixel.Traza(g, gp, plumaS, suave, medio, copia); }   // EN LINUX: pnS.Color, pnS.Width y g.DrawPath (Nativo/Pixel.cs) — (la 59, vidrio_nuevo) de vidrio: la orilla de las tarjetas
                     }
                     if (sel)
                     {
