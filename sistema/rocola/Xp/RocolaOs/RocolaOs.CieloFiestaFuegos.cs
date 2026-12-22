@@ -42,7 +42,7 @@ namespace Rocola
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             bool doce = f != null && f.Hoy.ProximosFuegos.HasValue && RocolaOsDoce.Es(f.Hoy.ProximosFuegos.Value);
-            if (f == null || (!f.FI4 && !doce) || !f.Hoy.ProximosFuegos.HasValue) { Alto(); return; }
+            if (f == null || !f.FI4 || !f.Hoy.ProximosFuegos.HasValue) { Alto(); return; }
             double dura = RocolaOsDoce.Dura(f.Hoy.ProximosFuegos.Value);
             RocolaOsCieloEscena e = RocolaOsCielo.Escena;
             double t = (RocolaOsCielo.AhoraLocal() - f.Hoy.ProximosFuegos.Value).TotalSeconds;   // <0: falta para empezar (la cuenta)
