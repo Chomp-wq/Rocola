@@ -39,7 +39,7 @@ namespace Rocola
                 }
                 catch { }
             }
-            b.Append("\"suena\":{\"hay\":").Append(TelB(n != null)).Append(",\"titulo\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(titulo)))
+            b.Append("\"suena\":{\"hay\":").Append(TelB(n != null)).Append(",\"titulo\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(TelTitulo(n, titulo))))
                 .Append(",\"artista\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(artista))).Append(",\"deLaCasa\":false},");
             b.Append("\"cola\":").Append(TelN(queue.Count)).Append(",\"creditos\":").Append(TelN(credits)).Append(',');
             b.Append("\"spotify\":{\"disponible\":false,\"encendida\":false,\"quien\":\"\",\"minutos\":0},");
@@ -68,7 +68,7 @@ namespace Rocola
                 }
                 catch { }
             }
-            b.Append("\"suena\":{\"hay\":").Append(TelB(n != null)).Append(",\"titulo\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(titulo)))
+            b.Append("\"suena\":{\"hay\":").Append(TelB(n != null)).Append(",\"titulo\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(TelTitulo(n, titulo))))
                 .Append(",\"artista\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(artista))).Append(",\"deLaCasa\":").Append(TelB(n != null && RocolaOsMusicaCasa.SuenaDeLaCasa)).Append("},");
             b.Append("\"cola\":").Append(TelN(queue.Count)).Append(",\"creditos\":").Append(TelN(credits)).Append(',');
             // el interruptor «Musica desde la app de Spotify»

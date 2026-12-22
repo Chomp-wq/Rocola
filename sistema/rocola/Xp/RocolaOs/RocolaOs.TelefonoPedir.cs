@@ -159,7 +159,7 @@ namespace Rocola
         {
             string t = "", a = "";
             try { if (it.IsVideo) it.TituloArtista(out t, out a); else if (it.Song != null) { t = it.Song.Title ?? ""; a = it.Song.Artist ?? ""; } } catch { }
-            return RocolaOsVida.Limpia(t);
+            return RocolaOsVida.Limpia(TelTitulo(it, t));
         }
         private bool TfEsSpotify(PlayItem it) { return it != null && !it.IsVideo && it.Song != null && RocolaOsSpotify.EsUriDeCancion(it.Song.Path); }
         private string TfDeQuien(PlayItem it)
