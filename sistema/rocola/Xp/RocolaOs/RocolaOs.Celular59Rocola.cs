@@ -49,12 +49,19 @@ namespace Rocola
             try { string r = C59Ruta(nombre); if (File.Exists(r)) return File.ReadAllLines(r); } catch { }
             return new string[0];
         }
+        // (los hilos de fondo no salen en el orden en que se piden: se escribe siempre lo ULTIMO pedido de cada archivo, nunca uno viejo encima)
+        private static readonly Dictionary<string, string> c59Pendiente = new Dictionary<string, string>(StringComparer.Ordinal);
         internal static void C59Escribe(string nombre, string texto)
         {
             string ruta = C59Ruta(nombre);
+            lock (c59Pendiente) c59Pendiente[ruta] = texto;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                lock (c59Disco_) { try { RocolaOsTelefonoIdeas.EscribeAtomico(ruta, texto); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar " + nombre, ex); } }
+                lock (c59Disco_)
+                {
+                    string t; lock (c59Pendiente) { if (!c59Pendiente.TryGetValue(ruta, out t)) return; c59Pendiente.Remove(ruta); }
+                    try { RocolaOsTelefonoIdeas.EscribeAtomico(ruta, t); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar " + nombre, ex); }
+                }
             });
         }
 

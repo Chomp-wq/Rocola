@@ -1,0 +1,78 @@
+// rocola-xp --prueba-celular59 (la 59, el celular nuevo): lo que se puede mirar sin abrir la rocola: que rutas le tocan al encargado, las fechas en
+// palabras, el porque de las que no salen parejas y «Lo que moviste» con mandos de mentira. Las rutas por el servidor de verdad, con la rocola entera:
+// Pruebas/RocolaOs/telefono59-nuevo/prueba.sh. Pide ROCOLA_OS=1 y ROCOLA_DATOS (una carpeta de prueba).
+using System;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Threading;
+
+namespace Rocola
+{
+    internal static class RocolaOsC59Prueba
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-celular59", Corre); }
+
+        private static int bien, mal;
+        internal static void Si(string que, bool ok) { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; }
+
+        private static int Corre(string[] a)
+        {
+            Si("Rocola OS encendido (hay que correr con ROCOLA_OS=1)", RocolaOs.Activo);
+            Si("ROCOLA_DATOS puesto (carpeta de prueba, no la de verdad)", !Form1.CarpetaDatos.StartsWith("/rocola", StringComparison.Ordinal));
+            if (mal == 0) Form1.RocolaOsPruebaC59(Si);
+            Console.WriteLine(bien + " bien y " + mal + " mal");
+            return mal == 0 ? 0 : 1;
+        }
+    }
+
+    public partial class Form1
+    {
+        internal static void RocolaOsPruebaC59(Action<string, bool> si)
+        {
+            // ------------------------------------------------------------ a quien le toca cada ruta
+            string[] de = { "GET buscar", "GET disco", "GET artista", "GET letra", "POST siguiente" };
+            string[] no = { "POST pon-disco", "POST quita-varias", "POST aleatorio", "POST repetir", "GET apagar-que", "POST apagar", "POST reiniciar", "GET cambios",
+                "POST cambio", "GET revisa", "POST pitido", "POST enterado", "POST visto", "GET nuevo", "GET noche-hoy" };
+            foreach (string r in de) { string[] p = r.Split(' '); si("encargado: " + r + " sí", RocolaOsTelSeguro.LeToca(p[0], "api/c59/" + p[1])); }
+            foreach (string r in no) { string[] p = r.Split(' '); si("encargado: " + r + " no", !RocolaOsTelSeguro.LeToca(p[0], "api/c59/" + p[1])); }
+
+            // ------------------------------------------------------------ las fechas y las parejas
+            DateTime hoy = new DateTime(2026, 12, 21, 21, 14, 0);
+            si("«Hoy 9:14 PM», «Ayer 12:05 AM», «15 dic 1:00 PM»", C59Cuando(hoy, hoy) == "Hoy 9:14 PM" && C59Cuando(new DateTime(2026, 12, 20, 0, 5, 0), hoy) == "Ayer 12:05 AM" && C59Cuando(new DateTime(2026, 12, 15, 13, 0, 0), hoy) == "15 dic 1:00 PM");
+            si("respaldo: «Hoy», «Ayer», «Hace 3 días»", C59Hace(hoy, hoy) == "Hoy" && C59Hace(hoy.AddDays(-1), hoy) == "Ayer" && C59Hace(hoy.AddDays(-3), hoy) == "Hace 3 días");
+            si("pareja a 1 dB o menos; fuera dice por qué", C59PorQueNo(-19.0, -18, 'c') == null && C59PorQueNo(-17.0, -18, 'e') == null && C59PorQueNo(-21.0, -18, 'b') == "esa grabación no da para más"
+                && C59PorQueNo(-15.5, -18, 'c') == "quedó 2.5 dB más fuerte que las demás" && C59PorQueNo(-12.0, -18, 'e') == "era la primera vez: aún no estaba medida");
+
+            // ------------------------------------------------------------ «Lo que moviste»
+            bool sw = false; int niv = 5, vol = 3;
+            UnicaMando m = (UnicaMando)UnicaFilas.Interruptor("Prueba de interruptor", null, () => sw, v => sw = v);
+            UnicaMando d = (UnicaMando)UnicaFilas.Deslizador("Prueba de nivel", null, 0, 100, () => niv, v => niv = v, v => v + " dB");
+            UnicaMando v0 = (UnicaMando)UnicaFilas.Deslizador("Volumen de la rocola", null, 0, 100, () => vol, v => vol = v, v => v + " %");
+            C59CambiosLee(); c59Cambios.Clear();
+            m.Establece(1);
+            si("un interruptor se apunta: No -> Sí, puede 1", c59Cambios.Count == 1 && c59Cambios[0].De == "No" && c59Cambios[0].A == "Sí" && c59Cambios[0].Puede && sw);
+            d.Establece(6); d.Establece(8); d.Establece(9);
+            si("un arrastre es un solo cambio: 5 dB -> 9 dB", c59Cambios.Count == 2 && c59Cambios[1].De == "5 dB" && c59Cambios[1].A == "9 dB");
+            d.Establece(5);
+            si("volver a donde estaba lo quita", c59Cambios.Count == 1);
+            v0.Establece(60);
+            si("el volumen no entra", c59Cambios.Count == 1 && vol == 60);
+            d.Establece(7); c59Cambios[c59Cambios.Count - 1].Cuando -= TimeSpan.FromSeconds(11).Ticks; d.Establece(8);
+            si("pasados 10 s es otro cambio", c59Cambios.Count == 3);
+            UnicaMando q = (UnicaMando)UnicaFilas.Interruptor("Prueba que pregunta", null, () => sw, v => { C59Preguntas++; sw = v; });
+            q.Establece(0);
+            si("lo que pide confirmar: puede 0", c59Cambios[c59Cambios.Count - 1].Puede == false);
+            for (int i = 0; i < 30; i++) { d.Establece(10 + i); c59Cambios[c59Cambios.Count - 1].Cuando -= TimeSpan.FromSeconds(11).Ticks; }
+            si("se guardan los 20 últimos, con número creciente", c59Cambios.Count == 20 && c59Cambios[19].Id > c59Cambios[0].Id);
+            string ruta = C59Ruta(C59CambiosArchivo);
+            bool escrito = false; for (int i = 0; i < 100 && !escrito; i++) { Thread.Sleep(50); try { string[] l = File.ReadAllLines(ruta); escrito = l.Length == 20 && l[19].StartsWith(c59Cambios[19].Id + "\t") && l[19].Contains("39 dB"); } catch { } }
+            si("quedan en el archivo (escrito aparte)", escrito);
+            long ultimo = c59Cambios[19].Id;
+            c59Cambios.Clear(); c59CambiosLeidos = false; C59CambiosLee();
+            si("se leen igual al volver", c59Cambios.Count == 20 && c59Cambios[19].Id == ultimo && c59Cambios[19].A == "39 dB");
+        }
+    }
+}
