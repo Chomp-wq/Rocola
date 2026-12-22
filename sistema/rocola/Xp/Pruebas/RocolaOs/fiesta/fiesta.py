@@ -275,6 +275,8 @@ def escena_amanece():
     r.cierra()
     # la hora de fin llega con la rocola prendida
     r = A.Rocola('ocho', ajustes='telefono_pedir=1\r\nfiesta_hasta=%s\r\n' % cuando(minutes=3))   # (con la maquina cargada arrancar tarda mas de un minuto)
+    # (como una reapertura: al prender de verdad, una fiesta que acaba hoy a deshoras se toma por la de otro dia; las de verdad acaban a las 8)
+    open(os.path.join(r.run, 'rocola-fiesta-viva'), 'w').write('1\n')
     t0 = time.time()
     if not r.arranca(): return
     print('      (arranco en %.0f s)' % (time.time() - t0))

@@ -75,6 +75,8 @@ namespace Rocola
         internal static bool RocolaOsFiestaLibreVa { get { return RocolaOsFiestaVa && RocolaOs.AjusteSiNo(RocolaOsFiestaClaveLibre); } }
         // la hasta: las 8 AM del dia que sigue al dia del negocio en que empezo
         internal static DateTime RocolaOsFiestaHastaDe(DateTime ahora) { return BusinessDay(ahora).AddDays(1).AddHours(8); }
+        // al prender: la fiesta que acaba en «hasta» empezo en este mismo dia del negocio (de 7 AM a 7 AM)
+        internal static bool RocolaOsFiestaDeEsteDia(DateTime ahora, DateTime hasta) { return BusinessDay(ahora) == hasta.Date.AddDays(-1); }
 
         // los creditos que «ve» lo que invita a echar moneda: en la fiesta libre, como si hubiera
         private int RocolaOsCredVe { get { return credits > 0 ? credits : RocolaOsFiestaLibreVa ? 1 : 0; } }
@@ -146,7 +148,7 @@ namespace Rocola
                 }
                 // una fiesta de otro dia del negocio no sigue al prender (aunque aun no den las 8)
                 DateTime h = RocolaOsFiestaHastaCuando;
-                if (!reapertura && h != DateTime.MinValue && BusinessDay(ahora) != h.Date.AddDays(-1)) RocolaOsFiestaTermina("se prendio otro dia");
+                if (!reapertura && h != DateTime.MinValue && !RocolaOsFiestaDeEsteDia(ahora, h)) RocolaOsFiestaTermina("se prendio otro dia");
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsFiestaFuncion, "revisar al prender", ex); }
         }

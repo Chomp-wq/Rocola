@@ -21,6 +21,10 @@ namespace Rocola
             si("hasta: empieza el 24 a las 21 -> el 25 a las 8", RocolaOsFiestaHastaDe(d(24, 21, 0)) == d(25, 8, 0));
             si("hasta: empieza el 25 a las 2 (mismo dia del negocio) -> el 25 a las 8", RocolaOsFiestaHastaDe(d(25, 2, 0)) == d(25, 8, 0));
             si("hasta: empieza a las 7:30 -> la manana siguiente", RocolaOsFiestaHastaDe(d(25, 7, 30)) == d(26, 8, 0));
+            // un apagon o un reinicio a media fiesta: sigue; prenderla otro dia: ya no
+            si("apagon el 24 a las 21:10, 23:59 y el 25 a las 0:05, 3:30 y 6:59: la fiesta del 24 sigue", Array.TrueForAll(new[] { d(24, 21, 10), d(24, 23, 59), d(25, 0, 5), d(25, 3, 30), d(25, 6, 59) }, x => RocolaOsFiestaDeEsteDia(x, RocolaOsFiestaHastaDe(d(24, 21, 0)))));
+            si("y si empezo pasada la medianoche (el 25 a la 1), un apagon a las 2 tampoco la quita", RocolaOsFiestaDeEsteDia(d(25, 2, 0), RocolaOsFiestaHastaDe(d(25, 1, 0))));
+            si("prendida el 25 a las 7:30 o a las 19:00: la del 24 ya no", !RocolaOsFiestaDeEsteDia(d(25, 7, 30), d(25, 8, 0)) && !RocolaOsFiestaDeEsteDia(d(25, 19, 0), d(25, 8, 0)));
 
             string antes = RocolaOs.Ajuste(RocolaOsFiestaClaveHasta) ?? "";
             RocolaOs.PonAjuste(RocolaOsFiestaClaveHasta, "");
