@@ -67,7 +67,8 @@ def escena_principal():
     r.cierra()
     b = r.bitacora()
     A.si('ninguna llave en la bitacora ni en la salida', A.KD not in b and A.KE not in b and A.KD not in open(r.dir + '/salida.txt', errors='replace').read())
-    A.si('sin excepciones en la bitacora', 'Exception' not in b, b[b.find('Exception') - 300:][:600])
+    m = [l for l in b.splitlines() if 'Exception' in l and 'HttpRequestException' not in l]   # (sin internet en la prueba)
+    A.si('sin excepciones en la bitacora', not m, m[:3])
 
 def escena_apaga():
     print('== apaga (reiniciar y apagar desde la hoja; ejecutores falsos)')

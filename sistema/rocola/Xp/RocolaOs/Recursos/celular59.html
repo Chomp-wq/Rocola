@@ -504,8 +504,8 @@ async function poner(ref,primero){
   recuerda(S.q);
   if(x.titulo){const l=lee_('c59Puestas',[]).filter(y=>y.t!==x.titulo);l.unshift({t:x.titulo,a:x.artista});pon_('c59Puestas',l.slice(0,6))}
   if(primero&&j.id!=null&&j.lugar>1){siguiente(j.id);return}
-  if(j.lugar!=null)avisa(`<b>Va en el lugar ${j.lugar}</b><br>${j.min>0?'Suena en unos '+j.min+' min':'Suena ya'}`,j.lugar>1&&j.id!=null?'Que sea la siguiente':'',()=>siguiente(j.id));
-  else avisa(`<b>Puesta</b><br>${esc(x.titulo)}`)}
+  if(j.lugar>0)avisa(`<b>Va en el lugar ${j.lugar}</b><br>${j.min>0?'Suena en unos '+j.min+' min':'Suena ya'}`,j.lugar>1&&j.id!=null?'Que sea la siguiente':'',()=>siguiente(j.id));
+  else avisa(`<b>${j.lugar===0?'Suena ya':'Puesta'}</b><br>${esc(x.titulo)}`)}
 async function siguiente(id){
   const j=await manda('api/c59/siguiente',{id:id});
   if(j)avisa('<b>Es la siguiente</b>'+(C().resta!=null?'<br>Suena en unos '+Math.max(1,Math.round(C().resta/60))+' min':''))}
@@ -878,7 +878,7 @@ const A={
   infinito:()=>{const c=C(),p=P(),on=+(c.inf?c.inf.on:p.inf.on)?0:1;manda('api/pedir/infinito',{on:on},()=>{if(c.inf)c.inf.on=on;if(p.inf)p.inf.on=on})},
   animo:el=>{const n=+el.dataset.v,c=C(),p=P();manda('api/pedir/infinito',{animo:n},()=>{if(c.inf)c.inf.animo=n;if(p.inf)p.inf.animo=n})},
   aleatorio:()=>{const c=C(),on=+c.aleatorio?0:1;manda('api/c59/aleatorio',{on:on},()=>{c.aleatorio=on})},
-  repetir:()=>{const c=C(),m=(+c.repetir+1)%3;manda('api/c59/repetir',{modo:m},()=>{c.repetir=m})},
+  repetir:()=>{const c=C();let m=(+c.repetir+1)%3;if(m==2&&(c.fila||[]).some(x=>x.por=='moneda'))m=0;/* con canciones pagadas esperando no se repite una sola: se apaga */manda('api/c59/repetir',{modo:m},()=>{c.repetir=m})},
   vol:el=>volumen(E.volumen.pct+ +el.dataset.v),
   mudo:()=>{const on=E.volumen.mudo?0:1;manda('api/mudo',{on:on},()=>{E.volumen.mudo=!!on;const s=C().silencio;if(s)s.on=on})},
   'quita-silencio':()=>manda('api/mudo',{on:0},()=>{E.volumen.mudo=false;const s=C().silencio;if(s)s.on=0}).then(j=>{if(j)avisa('Ya suena')}),
