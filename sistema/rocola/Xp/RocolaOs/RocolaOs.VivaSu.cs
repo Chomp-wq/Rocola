@@ -19,7 +19,7 @@ namespace Rocola
         // lo de la cancion de ahora (lo escribe el hilo de la pantalla; 'Entera' tambien el de fondo, de una vez)
         internal static readonly byte[] Viva = new byte[N];
         internal static volatile byte[] Entera;            // la forma completa, o null
-        internal static int Version;                        // sube cuando cambia algo de lo que se dibuja
+        internal static bool HayCancion { get { return clave != null; } }   // con un video, no: su barra se queda como siempre
         internal static long RelevoT0, FestejoT0;           // Environment.TickCount64; 0 = nada
         internal static bool YaCasi;
 
@@ -35,7 +35,7 @@ namespace Rocola
             Termina();
             clave = llave; huella = Huella(llave);
             Array.Clear(Viva, 0, N); Array.Clear(suma, 0, N); Array.Clear(cuantos, 0, N);
-            Entera = null; Version++; ultima = -1;
+            Entera = null; ultima = -1;
             if (llave != null) Pide(huella, llave, ruta);
         }
         internal static void Termina()
@@ -52,7 +52,7 @@ namespace Rocola
             int i = (int)(pos * N);
             suma[i] += rms * rms; cuantos[i]++;
             byte v = DeDb(10f * MathF.Log10(suma[i] / cuantos[i]));
-            if (v != Viva[i]) { Viva[i] = v; Version++; }
+            Viva[i] = v;
             // con la maquina ocupada el latido se salta barritas: los huecos chicos se rellenan (un salto grande es que adelantaron)
             if (i > ultima + 1 && i - ultima <= 8 && ultima >= 0) for (int j = ultima + 1; j < i; j++) if (Viva[j] == 0) Viva[j] = v;
             ultima = i;
@@ -118,7 +118,7 @@ namespace Rocola
                 byte[] f = DeCopias(RocolaOsCopias.FormaDe(ruta));
                 if (f == null) { Carga(); guardadas.TryGetValue(h, out f); }
                 if (f == null || huella != h) return;
-                Entera = f; Interlocked.Increment(ref Version);
+                Entera = f;
             });
         }
         internal static void Guarda(ulong h, byte[] forma) { Encola(delegate { Carga(); Apunta(RocolaOs.Datos(Archivo), guardadas, orden, h, forma); }); }

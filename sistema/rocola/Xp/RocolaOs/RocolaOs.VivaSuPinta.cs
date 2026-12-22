@@ -23,7 +23,7 @@ namespace Rocola
         // g2055: la barra de lo que suena es la forma de la cancion: lo ya tocado encendido y lo que falta tenue
         private bool RocolaOsVvOnda(GpuProgress p, float x, float y, float ancho, double ahora)
         {
-            if (!(ancho > 12f)) return false;
+            if (!(ancho > 12f) || !RocolaOsVs.HayCancion) return false;
             byte[] f = RocolaOsVs.Entera ?? RocolaOsVs.Viva;
             byte max = 1; for (int i = 0; i < f.Length; i++) if (f[i] > max) max = f[i];
             int n = Math.Min(RocolaOsVs.N, (int)(ancho / 6f));
