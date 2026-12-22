@@ -42,6 +42,7 @@ namespace Rocola
         internal const string Titulo = "== Sonido, en palabras sencillas";
         internal const string Consejo = "Escúchalo con audífonos: si aquí también raspa, es la canción o la rocola; si no, es el amplificador o la bocina.";
         internal static bool Activa { get { return RocolaOsAlgoPaso.Activa && RocolaOs.AjusteSiNo(Clave); } }
+        internal const string ClaveLista = "sono_mal_lista";   // APAGADA hasta que el dueno vea las fotos: las ultimas 5 en «¿Que paso?»
 
         // una marca por segundo: 21 bastan para «los ultimos 20 s»
         private const int Marcas = 21;
@@ -121,7 +122,7 @@ namespace Rocola
             string r = Path.Combine(RocolaOsAlgoPaso.Dir, nombre);
             return File.Exists(r) ? r : null;
         }
-        // {"lista":[{"f":"...wav","cuando":"22/12 21:42","texto":"..."}]}: las ultimas 5 con grabacion
+        // {"lista":[{"f":"...wav","cuando":"22/12 21:42","texto":"..."}]}: las ultimas 5 con grabacion ("todas":1 = la pagina las ensena tambien sin haber apretado)
         internal static string ListaJson()
         {
             StringBuilder b = new StringBuilder("{\"lista\":[");
@@ -146,7 +147,7 @@ namespace Rocola
                 }
             }
             catch { }
-            return b.Append("]}").ToString();
+            return b.Append(RocolaOs.AjusteSiNo(ClaveLista) ? "],\"todas\":1}" : "]}").ToString();
         }
         // los renglones de la seccion «Sonido» del .txt ("" si no la tiene: se guardo con la clave apagada)
         internal static string Seccion(string txt)

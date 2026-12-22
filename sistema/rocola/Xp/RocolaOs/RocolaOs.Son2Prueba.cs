@@ -214,6 +214,7 @@ namespace Rocola
                    && sec.Contains("no actuó") && sec.EndsWith(RocolaOsSonoMal.Consejo, StringComparison.Ordinal));
                 string lista = RocolaOsSonoMal.ListaJson();
                 Si("la lista para el celular trae la grabacion y su texto", lista.Contains("\"f\":\"" + bas + ".wav\"") && lista.Contains("\"cuando\":\"22/12 21:42\"") && lista.Contains("La segunda"));
+                Si("de fabrica (sono_mal_lista=0) la pagina no ensena las anteriores", !lista.Contains("\"todas\""));
                 Si("la grabacion se puede pedir por su nombre; otros nombres no (ni subir de carpeta, ni el .txt)",
                    RocolaOsSonoMal.Ruta(bas + ".wav") != null && RocolaOsSonoMal.Ruta(bas + ".txt") == null && RocolaOsSonoMal.Ruta("../" + bas + ".wav") == null
                    && RocolaOsSonoMal.Ruta("algo-paso-../../x-sono_mal.wav") == null && RocolaOsSonoMal.Ruta(null) == null);
