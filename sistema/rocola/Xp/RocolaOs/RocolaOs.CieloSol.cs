@@ -215,10 +215,11 @@ namespace Rocola
                     double dx = (x + 0.5) / LadoSol * 2 - 1, dy = (y + 0.5) / LadoSol * 2 - 1, d = Math.Sqrt(dx * dx + dy * dy);
                     if (d >= 1) continue;
                     double disco = 1 - RocolaOsCieloAstros.Paso(d, 0.29, 0.38);
-                    double halo = 0.85 * Math.Pow(Math.Max(0, 1 - (d - 0.30) / 0.70), 2.2); if (d < 0.30) halo = 0.85;
+                    double halo = 0.72 * Math.Pow(Math.Max(0, 1 - (d - 0.30) / 0.70), 2.2); if (d < 0.30) halo = 0.72;
                     double a = disco + (1 - disco) * halo;
                     int al = (int)(a * 255 + 0.5);
-                    px[y * LadoSol + x] = (al << 24) | (255 << 16) | ((int)(250 + 3 * disco) << 8) | (int)(232 + 16 * disco);
+                    // el nucleo casi blanco y el resplandor mas dorado: el disco se distingue de su halo (antes eran del mismo color)
+                    px[y * LadoSol + x] = (al << 24) | (255 << 16) | ((int)(218 + 36 * disco) << 8) | (int)(150 + 95 * disco);
                 }
             Pixeles.EscribeSinPremultiplicar(bm, px, LadoSol);
             return bm;
@@ -232,6 +233,8 @@ namespace Rocola
             using (SKBitmap b = HorneaSol()) tex = st.CreateOverlay(b, out texU, out texV);
             if (tex == IntPtr.Zero) { espera = 600; RocolaOs.Apunta("cielo", "el sol nuevo: la tarjeta no dio la textura; se vuelve a intentar"); }
         }
+        // el color de la textura segun la altura (blanco: 0 en el horizonte, 1 de 16 grados en adelante)
+        internal static uint Tinte(float blanco) { return 0xFF0000u | ((uint)(232 + 23 * blanco) << 8) | (uint)(172 + 83 * blanco); }
         private void Cuadrito(GpuStarfield st, float x, float y, float r, uint rgb, float a, float yTop, float yBot)
         {
             int al = (int)(a * 255f + 0.5f);
@@ -278,9 +281,13 @@ namespace Rocola
                 // (la 59) UN cuadro con la textura hecha una vez, en lugar de los dos halos y el disco
                 if (tex == IntPtr.Zero) return;
                 float blanco = RocolaOsCieloAstros.Paso(sAlt, 2.0, 16.0);
-                uint tinte = 0xFF0000u | ((uint)(236 + 19 * blanco) << 8) | (uint)(186 + 69 * blanco);
-                float alfa = kDisco * RocolaOsCielo.CuerpoDe(e.Calma) * RocolaOsCielo59.TapaAstro * Math.Max(kHalo, sAlt > -1.0 ? 1f : 0f);
-                Cuadrito(st, x, y, r * RadioTextura, tinte, alfa, yTop, yBot);
+                uint tinte = Tinte(blanco);
+                float alfa = kDisco * RocolaOsCielo.CuerpoDe(e.Calma) * RocolaOsCielo59.TapaAstro * Math.Max(kHalo, sAlt > -1.0 ? 1f : 0f) * RocolaOsCielo59.FueraDeTexto(x, y, r);
+                // (la 59) SIN la vineta punto por punto: con 4 esquinas, la orilla oscurecia todo el sol y al atardecer no se veia
+                bool vineta = st.VinetaPuntos; st.VinetaPuntos = false;
+                // bajo, mas grande (como en la maqueta: un sol dorado sobre el horizonte, no un puntito perdido en el resplandor)
+                Cuadrito(st, x, y, r * RadioTextura * (pared ? 1f : 1f + 0.45f * (1f - blanco)), tinte, alfa, yTop, yBot);
+                st.VinetaPuntos = vineta;
                 return;
             }
             // (4-12-2026, la calma) mientras alguien elige los halos bajan al 35 % y el disco a 0,6 + 0,4 x calma (sigue viendose); con calma 1, exacto

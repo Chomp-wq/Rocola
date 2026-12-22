@@ -164,7 +164,7 @@ namespace Rocola
                 float incl = Math.Abs(Inclina(dirX, viento) + soplo * dirX);
                 largo = (0.55f + 0.45f * k) / (float)Math.Sqrt(1f + incl * incl);      // (nunca mas larga que la de la 58: lo que rellena no sube)
                 vel = (0.7f + 0.3f * k) * (1f + 0.25f * r);
-                alfa = 0.75f + 0.25f * Math.Min(1f, mm / 4f);
+                alfa = (0.75f + 0.25f * Math.Min(1f, mm / 4f)) * (1f + 0.8f * RocolaOsCieloClimaVista.Sol);   // de dia las gotas mas claras: si no, casi no se ven
             }
             int tris = Arma(e.Ancho, e.Horizonte, e.Alto, llueve, nieva, dirX, viento, e.Calma, RocolaOsCieloClimaVista.Sol, e.Dt, largo, vel, alfa, soplo);
             if (tris > 0) st.DrawMesh(buf, tris);

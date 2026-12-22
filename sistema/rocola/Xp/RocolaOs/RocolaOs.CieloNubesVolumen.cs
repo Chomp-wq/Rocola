@@ -91,7 +91,7 @@ namespace Rocola
         {
             while (true)
             {
-                if (!aviso.WaitOne(20000)) { planoA = null; planoB = null; continue; }   // sin usarse 20 s: se sueltan
+                aviso.WaitOne();   // (los PNG abiertos, unos 6 MB, se quedan: volver a abrirlos en cada cambio de color adelantaba la limpieza de memoria)
                 if (Volatile.Read(ref estado) != 1) continue;
                 try
                 {
@@ -270,6 +270,7 @@ namespace Rocola
         private static float cirroA, mantoTapa, mantoHasta;
         private const float CirroMin = 0.07f;
         private static float alfaEntra; private static double entraMs = -1;
+        private static float carril = float.NaN, carrilPaso = 1f;
         private static Tarjeta.Vtx[] bv9 = new Tarjeta.Vtx[12000]; private static int nv9;
         // lo de cada pieza en este cuadro (para oscurecer detras de la letra)
         private static float calmaK, anchoP, hzP, altoP, reposoK, letraK;   // reposoK: cuanto del cielo entero; letraK: cuanta letra hay a la vista
@@ -281,7 +282,7 @@ namespace Rocola
 
         internal static void PruebaPon(float anchoPantalla, float horizonte, float calma) { Volumen = true; alfaEntra = 1f; calmaK = calma; atrK = listaK = 0f; anchoP = anchoPantalla; hzP = horizonte; altoP = horizonte / 0.868f; reposoK = 0f; letraK = 0f; }
         internal static void PruebaLetra(float cuanta) { reposoK = 1f; letraK = cuanta; }
-        internal static void PruebaSinPasado() { oscureceListo = false; faseLista = false; }
+        internal static void PruebaSinPasado() { oscureceListo = false; faseLista = false; carril = float.NaN; }
         internal static float PruebaOscuro(float x, float y) { return OscuroEn(x, y, 0f, 0f); }
         internal static void PruebaCapas(float[] x) { for (int j = 0; j < 3; j++) x[j] = mantoX[j]; x[3] = (float)faseCirro * 1.45f * anchoP; }
         // CUANTO HAY QUE OSCURECER EN UN PUNTO (0 nada, 1 todo): detras de los textos y avisos. En el cielo entero (reposo) la columna de la letra solo cuenta
@@ -302,7 +303,7 @@ namespace Rocola
         // cuanto manto (0 nada, 1 cerrado): de las nubes medias o de un cielo casi todo tapado
         internal static float MantoDe(float medias, float total) { return Math.Max(RocolaOsCieloAstros.Paso(medias, 0.32, 0.85) * RocolaOsCieloAstros.Paso(total, 0.55, 0.85), RocolaOsCieloAstros.Paso(total, 0.74, 0.98)); }
         // cuantos cumulos (continuo): el manto los va sustituyendo
-        internal static float CumulosDe(float bajas, float manto) { return Math.Min(Cumulos, bajas < 0.35f ? bajas * 13f : 4.55f + (bajas - 0.35f) * 8.4f) * (1f - 0.95f * manto); }
+        internal static float CumulosDe(float bajas, float manto) { return Math.Min(Cumulos, bajas < 0.35f ? bajas * 10f : 3.5f + (bajas - 0.35f) * 11f) * (1f - 0.95f * manto); }
 
         private static void LoDelCielo(RocolaOsCieloFoto f, out float bajas, out float medias, out float altas, out float total, out float espesor, out float desarrollo)
         {
@@ -330,18 +331,23 @@ namespace Rocola
             double corrido = Corrido(true);
             float alfa = 0.95f * (0.5f + 0.5f * calma) * alfaEntra;
             Visibles = 0;
-            float grande = 1.4f - 0.64f * RocolaOsCieloAstros.Paso(CumulosDe(bajas, 0f), 3.5, 6.0);   // pocas nubes, grandes; muchas, mas chicas (el area no pasa de la de la 58)
+            float grande = 1.07f - 0.3f * RocolaOsCieloAstros.Paso(CumulosDe(bajas, 0f), 3.5, 8.0);   // lo tapado crece siempre con el porcentaje: mas nubes y casi igual de grandes
             for (int k = 0; k < Cumulos; k++)
             {
                 float vis = RocolaOsCieloAstros.Paso(cuantos - k, 0.0, 1.0);
                 bool lejos = k % 3 == 2;
                 int p = RocolaOsNubesAtlas.Cumulo + (k * 3 + 1) % 5;
                 float w = (0.19f + 0.14f * Azar(k, 11)) * ancho * (0.82f + 0.3f * Math.Min(1f, bajas)) * (lejos ? 0.62f : 1f) * (0.35f + 0.65f * vis) * grande;
-                float h = w * RocolaOsNubesAtlas.H(p) / RocolaOsNubesAtlas.W(p) * (0.85f + 0.4f * desarrollo);
+                float h = w * RocolaOsNubesAtlas.H(p) / RocolaOsNubesAtlas.W(p) * (0.85f + 0.4f * desarrollo) * (0.82f + 0.36f * Azar(k, 14));
                 float span = ancho + 1.4f * w;
                 double x = (fase[k] = Vuelta(fase[k] + corrido * (lejos ? 0.55f : 1f) / span)) * span;
                 float y = (lejos ? 0.52f + 0.22f * Azar(k, 13) : 0.11f + 0.46f * Azar(k, 13)) * hz;
-                if (k == 0 && LaneY > 0f) y = Math.Min(LaneY + 0.12f * h, 0.74f * hz);   // la que pasa frente al sol o a la luna
+                if (k == 0)
+                {   // la que pasa frente al sol o a la luna: a su altura, y cambia de altura de a poco (al abrir un disco o al cambiar del sol a la luna no brinca)
+                    float quiere = LaneY > 0f ? Math.Min(LaneY + 0.12f * h, 0.74f * hz) : y;
+                    carril = float.IsNaN(carril) ? quiere : carril + (quiere - carril) * carrilPaso;
+                    y = carril;
+                }
                 vp[k] = p; vw[k] = w; vh[k] = h;
                 Cx[k] = (float)x - 0.7f * w; Cy[k] = y; Rx[k] = w * 0.45f; Ry[k] = h * 0.227f;
                 Al[k] = vis * alfa * (lejos ? 0.8f : 1f);
@@ -354,9 +360,9 @@ namespace Rocola
             {
                 float a = Math.Max(0f, Math.Min(1f, manto * 2.4f - j * 0.7f));
                 int p = mantoP[j];
-                float w = (j == 0 ? 1.45f : j == 1 ? 1.3f : 1.16f) * ancho, h = (j == 0 ? 0.197f : j == 1 ? 0.18f : 0.135f) * alto * (0.82f + 0.18f * espesor);
+                float w = (j == 0 ? 1.45f : j == 1 ? 1.3f : 1.16f) * ancho, h = (j == 0 ? 0.2f : j == 1 ? 0.185f : 0.16f) * alto * (0.82f + 0.18f * espesor);
                 h *= 0.69f + 0.31f * RocolaOsCieloAstros.Paso(total, 0.86, 1.0);   // con poco menos que cerrado, franjas mas delgadas (no pasar de lo de la 58)
-                float y = (j == 0 ? 0.08f : j == 1 ? 0.215f : 0.355f) * hz - (1f - a) * 0.5f * h;   // (se enciman: un techo, no rayas)
+                float y = (j == 0 ? 0.09f : j == 1 ? 0.30f : 0.51f) * hz - (1f - a) * 0.5f * h;   // (se enciman y llegan hasta abajo: un techo, no rayas)
                 double x = (faseManto[j] = Vuelta(faseManto[j] + corrido * (j == 0 ? 1.25f : j == 1 ? 0.8f : 0.5f) / w)) * w;
                 mantoX[j] = (float)x - w; mantoY[j] = y; mantoW[j] = w; mantoH[j] = h;
                 mantoA[j] = a * (j == 0 ? 1f : j == 1 ? 0.92f : 0.75f) * (0.72f + 0.28f * espesor) * (0.5f + 0.5f * calma) * alfaEntra;
@@ -377,6 +383,7 @@ namespace Rocola
         private void PreparaVolumen(GpuPanel p, RocolaOsCieloFoto f, RocolaOsCieloEscena e)
         {
             cuadroMs = e.Ms;
+            carrilPaso = 1f - (float)Math.Exp(-Math.Max(0.0, Math.Min(0.25, e.Dt)) / 0.9);
             RocolaOsNubesAtlas.Sube();
             // ¿hay que volver a tenir? (cuando la luz cambio lo bastante para notarse, y como mucho cada 1,5 s)
             if (RocolaOsNubesAtlas.Libre && (e.Ms - ultimoPedido > 1500.0 || !RocolaOsNubesAtlas.Lista))
@@ -453,6 +460,14 @@ namespace Rocola
         // ---------- la malla ----------
         private const int MaxPuntos = 17 * 6;
         private static readonly uint[] col9 = new uint[MaxPuntos];
+        private static float Onda(int i, int gx) { double a = 2 * Math.PI * i / gx; return (float)(0.11 * Math.Sin(2 * a + 1.3) + 0.07 * Math.Sin(5 * a)); }
+        // detras de las letras las nubes bajan hacia el azul del cielo (multiplicar por un gris parejo las volvia cafes)
+        private static uint Oscurecido(int osc)
+        {
+            if (osc >= 255) return 0x00FFFFFFu;
+            int k = 255 - osc, r = Math.Max(0, 255 - k * 118 / 100), g = 255 - k * 102 / 100, b = 255 - k * 62 / 100;
+            return ((uint)r << 16) | ((uint)Math.Max(0, g) << 8) | (uint)b;
+        }
         private static void P9(float x, float y, float u, float v, uint c) { bv9[nv9].X = x; bv9[nv9].Y = y; bv9[nv9].Z = 0f; bv9[nv9].Rhw = 1f; bv9[nv9].Color = c; bv9[nv9].U = u; bv9[nv9].V = v; nv9++; }
         // UNA PIEZA en (x0, y0, w, h): alfa en sus puntos = a x (lo del horizonte) x (lo del circulo: modo 2, la orilla encendida; 3, el
         // rayo, por columnas alrededor de cx); detras de la letra se oscurece hasta el tope de la pieza
@@ -462,6 +477,7 @@ namespace Rocola
             int q = RocolaOsNubesAtlas.Base(p), gx = RocolaOsNubesAtlas.Gx(p), gy = RocolaOsNubesAtlas.Gy(p);
             ulong m = RocolaOsNubesAtlas.Ocupadas[q];
             float tope = RocolaOsNubesAtlas.Tope[p];
+            bool franja = q < RocolaOsNubesAtlas.Cumulo;
             for (int j = 0; j <= gy; j++)
             {
                 float y = y0 + h * j / gy;
@@ -480,8 +496,9 @@ namespace Rocola
                     {
                         osc = (int)(255f * (1f - OscuroEn(x, y, w / gx, h / gy) * (1f - tope)) + 0.5f);
                     }
+                    if (franja && j >= gy - 1) al *= j == gy ? 0f : 0.55f;   // la orilla de abajo se desvanece: sin raya recta
                     int ia = (int)(al * 255f + 0.5f); if (ia > 255) ia = 255;
-                    col9[j * (gx + 1) + i] = ((uint)ia << 24) | ((uint)osc << 16) | ((uint)osc << 8) | (uint)osc;
+                    col9[j * (gx + 1) + i] = ((uint)ia << 24) | Oscurecido(osc);
                 }
             }
             for (int j = 0; j < gy; j++)
@@ -493,10 +510,15 @@ namespace Rocola
                     int o = j * (gx + 1) + i;
                     uint c00 = col9[o], c10 = col9[o + 1], c01 = col9[o + gx + 1], c11 = col9[o + gx + 2];
                     if (((c00 | c10 | c01 | c11) >> 24) == 0 || nv9 + 6 > bv9.Length) continue;
-                    float ya = y0 + h * j / gy, yb = y0 + h * (j + 1) / gy;
+                    float ya = y0 + h * j / gy, yb = y0 + h * (j + 1) / gy, ya2 = ya, yb2 = yb;
+                    if (franja)
+                    {   // ondulada: cada columna de la mitad de abajo sube o baja (la misma en las dos orillas de la pieza: no se ve la union)
+                        float o1 = Onda(i, gx) * h, o2 = Onda(i + 1, gx) * h, kj = j >= gy - 2 ? (j - (gy - 3)) / 3f : 0f, kk = j + 1 >= gy - 2 ? (j + 1 - (gy - 3)) / 3f : 0f;
+                        ya += o1 * kj; ya2 += o2 * kj; yb += o1 * kk; yb2 += o2 * kk;
+                    }
                     float ua = RocolaOsNubesAtlas.U(p, (float)i / gx), ub = RocolaOsNubesAtlas.U(p, (float)(i + 1) / gx), va = RocolaOsNubesAtlas.V(p, (float)j / gy), vb = RocolaOsNubesAtlas.V(p, (float)(j + 1) / gy);
-                    P9(xa, ya, ua, va, c00); P9(xb, ya, ub, va, c10); P9(xb, yb, ub, vb, c11);
-                    P9(xa, ya, ua, va, c00); P9(xb, yb, ub, vb, c11); P9(xa, yb, ua, vb, c01);
+                    P9(xa, ya, ua, va, c00); P9(xb, ya2, ub, va, c10); P9(xb, yb2, ub, vb, c11);
+                    P9(xa, ya, ua, va, c00); P9(xb, yb2, ub, vb, c11); P9(xa, yb, ua, vb, c01);
                 }
         }
         // LO QUE VA DELANTE DE LA LUNA: solo el cuadrito de la pieza que la rodea (con su misma imagen), en 8 x 8 para que se desvanezca en circulo
@@ -518,7 +540,7 @@ namespace Rocola
                     int osc = 255;
                     if (tope < 1f) osc = (int)(255f * (1f - OscuroEn(x, y, (xb - xa) / Lado, (yb - ya) / Lado) * (1f - tope)) + 0.5f);
                     int ia = (int)(al * 255f + 0.5f); if (ia > 255) ia = 255;
-                    col9[j * (Lado + 1) + i] = ((uint)ia << 24) | ((uint)osc << 16) | ((uint)osc << 8) | (uint)osc;
+                    col9[j * (Lado + 1) + i] = ((uint)ia << 24) | Oscurecido(osc);
                 }
             }
             for (int j = 0; j < Lado; j++)
@@ -573,23 +595,38 @@ namespace Rocola
                     for (float x = mantoX[j]; x < anchoP; x += mantoW[j]) Recorte(mantoP[j], x, mantoY[j] - 0.5f * mantoH[j], mantoW[j], mantoH[j], mantoA[j] * 1.12f, ax, ay, r);
                 }
             }
-            // LA ORILLA ENCENDIDA de las que pasan junto al astro (en la capa que este detras de el)
+            // LA ORILLA ENCENDIDA (en la capa que este detras del astro). De noche, como en la maqueta: toda la nube se enciende segun lo lejos que este
+            // de la luna (0,95 x e^-(d/330)^2, con un minimo en todas); al atardecer 0,34 en todas; de dia solo las que pasan junto al sol
             fuerza *= 1f - mantoTapa;   // con el cielo cerrado no hay orilla que encender
-            if (fuerza > 0.02f)
+            if (fuerza > 0.02f || (!delante && tardeK > 0.02f))
             {
-                float r = aR * 5f;
+                float r = aR * 5f, esc = 330f * altoP / 1024f;
                 for (int k = 0; k < Cumulos; k++)
-                    if (Toca(k, ax, ay, aR * 2f)) Cumulo9(k, vp[k] - RocolaOsNubesAtlas.Cumulo + RocolaOsNubesAtlas.OrillaCumulo, fuerza * Al[k] * (1f - 0.8f * RocolaOsClimaLuces.Proteccion(ax, ay)), 2, ax, ay, r);
+                {
+                    if (Al[k] <= 0.01f) continue;
+                    float tapa = 1f - 0.8f * OscuroEn(Cx[k], Cy[k], 0f, 0f);
+                    int orilla = vp[k] - RocolaOsNubesAtlas.Cumulo + RocolaOsNubesAtlas.OrillaCumulo;
+                    if (delante)
+                    {
+                        float dx = 0.8f * (Cx[k] - ax) / esc, dy = (Cy[k] - ay) / esc;
+                        float a = fuerza * Al[k] * tapa * Math.Max(0.14f, (float)Math.Exp(-(dx * dx + dy * dy)));
+                        if (a > 0.03f) Cumulo9(k, orilla, a, 0, 0, 0, 1);
+                    }
+                    else if (tardeK > 0.02f) Cumulo9(k, orilla, (0.34f + (Toca(k, ax, ay, aR * 2f) ? 0.3f : 0f)) * tardeK * (1f - mantoTapa) * Al[k] * tapa, 0, 0, 0, 1);
+                    else if (Toca(k, ax, ay, aR * 2f)) Cumulo9(k, orilla, fuerza * Al[k] * (1f - 0.8f * RocolaOsClimaLuces.Proteccion(ax, ay)), 2, ax, ay, r);
+                }
             }
             return nv9 / 3;
         }
         internal static Tarjeta.Vtx[] MallaVolumen { get { return bv9; } }
 
+        private static float tardeK;   // cuanto es la hora del atardecer o el amanecer (la orilla de todas las nubes)
         private static void PintaVolumen(GpuStarfield st, RocolaOsCieloEscena e, RocolaOsCieloFoto f, int capa)
         {
             if (!RocolaOsNubesAtlas.Lista) { if (capa == RocolaOsCieloCapa.TrasNieblas) RocolaOsCieloNubesRelampago.Pinta(st, e, f); return; }
             float ax = 0, ay = 0, aR = 1, fuerza = 0;
             int tris;
+            tardeK = RocolaOsCieloAstros.Paso(f.SolAlt, -8, 0) * (1f - RocolaOsCieloAstros.Paso(f.SolAlt, 3, 24));
             if (capa == RocolaOsCieloCapa.TrasNieblas)
             {
                 if (RocolaOsCieloClimaVista.Sol >= 0.05f && f.DN2 && !RocolaOsCieloAstros.ConPortadas(e))
@@ -603,6 +640,7 @@ namespace Rocola
             {
                 float luna = Math.Max(RocolaOsCieloClimaVista.Luna, RocolaOsCielo.NocheCuadro * 0.7f);
                 if (RocolaOsCieloClimaVista.Luna <= 0.02f && RocolaOsCielo.NocheCuadro < 0.3f) return;
+                if (RocolaOsCielo59.TapaAstro <= 0.02f) return;   // (cielo cerrado: la luna no se ve, no hay que taparla ni encender orillas)
                 if (!RocolaOsCieloLuna.LunaDeAhora(e, out ax, out ay, out aR)) return;
                 fuerza = 0.95f * luna * (0.4f + 0.6f * (float)Math.Max(0.0, Math.Min(1.0, f.LunaLuz)));
                 tris = ArmaVolumen(true, ax, ay, aR, fuerza);

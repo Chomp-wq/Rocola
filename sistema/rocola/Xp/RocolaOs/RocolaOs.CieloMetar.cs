@@ -27,12 +27,12 @@ namespace Rocola
         internal string Tiempo = "";       // el wxString tal cual (para la bitacora)
         internal RocolaOsCieloObs Cielo;   // (la 59) las capas, las torres, los truenos y la bruma
         internal int EdadMin(DateTime utcAhora) { return (int)Math.Round((utcAhora - Cuando).TotalMinutes); }
-        internal bool Fresco(DateTime utcAhora) { double m = (utcAhora - Cuando).TotalMinutes; return m >= -10 && m <= RocolaOsMetar.FrescoMin; }
+        internal bool Fresco(DateTime utcAhora) { double m = (utcAhora - Cuando).TotalMinutes; return m >= -10 && m <= RocolaOsMetar.Vigencia; }
 
         // EL CLIMA que sale de el: lo que falta se toma de Open-Meteo (om, si aun vale y es de hace 90 min o menos); si tampoco, valores neutros.
         internal RocolaOsClima AClima(RocolaOsClima om, DateTime utcAhora, float km)
         {
-            bool hayOm = om != null && !om.Forzado && om.Vigente(utcAhora) && (utcAhora - om.Medida).TotalMinutes <= RocolaOsMetar.FrescoMin;
+            bool hayOm = om != null && !om.Forzado && om.Vigente(utcAhora) && (utcAhora - om.Medida).TotalMinutes <= RocolaOsMetar.Vigencia;
             float viento = VientoKmh.HasValue ? (float)VientoKmh.Value : hayOm ? om.Viento : 0f;
             float dir = Direccion.HasValue ? (float)Direccion.Value : hayOm ? om.Direccion : 270f;
             float temp = Temp.HasValue ? (float)Temp.Value : hayOm ? om.Temperatura : float.NaN;
@@ -45,7 +45,12 @@ namespace Rocola
 
     internal static class RocolaOsMetar
     {
-        internal const double FrescoMin = 90;       // un METAR de mas de 90 min ya no manda
+        internal const double FrescoMin = 90;       // un METAR de mas de 90 min ya no manda (con clima_real=0)
+        // (la 59, clima_real) el METAR llega cada hora: pesa entero 70 min y se va apagando hasta los 120 (antes se iba borrando cada hora)
+        internal const double EnteroMin = 70, RealMin = 120;
+        internal static double Vigencia { get { return RocolaOs.AjusteSiNo(RocolaOsCieloReal.Clave) ? RealMin : FrescoMin; } }
+        // cuanto pesa lo observado (0 a 1) segun su edad en segundos
+        internal static float Peso(long edadS) { return Math.Max(0f, Math.Min(1f, (float)((RealMin * 60 - edadS) / ((RealMin - EnteroMin) * 60)))); }
         internal const double CercaKm = 40;         // la estacion tiene que estar a 40 km o menos del bar
         internal const double CuadroGrados = 0.45;  // el cuadro de busqueda: +-0,45 grados de latitud (50 km) y lo mismo en distancia de longitud
 
@@ -280,7 +285,7 @@ namespace Rocola
             if (c.Fuente == "metar")
             {
                 string de = "el aeropuerto " + c.Estacion + " (" + c.Km.ToString("0", CultureInfo.InvariantCulture) + " km)";
-                return min <= RocolaOsMetar.FrescoMin ? "Observado en " + de + " hace " + hace + "." : "Sin internet: el último, observado en " + de + " hace " + hace + ".";
+                return min <= RocolaOsMetar.Vigencia ? "Observado en " + de + " hace " + hace + "." : "Sin internet: el último, observado en " + de + " hace " + hace + ".";
             }
             if (min <= 40)
             {

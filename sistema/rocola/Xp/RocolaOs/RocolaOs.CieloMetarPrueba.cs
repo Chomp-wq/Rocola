@@ -68,8 +68,8 @@ namespace Rocola
             Si("un Open-Meteo de hace 150 min ya no rellena (direccion neutra 270)", Math.Abs(rOld.Direccion - 270f) < 0.01f);
             Si("lo que el METAR dice manda sobre Open-Meteo: lluvia del METAR con un Open-Meteo despejado", b.AClima(om, ahora, 5f).Tipo == RocolaOsClimaTipo.Lluvia && b.AClima(om, ahora, 5f).Temperatura == 14f);
             // ---- la frescura ----
-            RocolaOsMetarObs v89 = Una(Rep("MMXX", 20, -103, ahora.AddMinutes(-89), "")), v95 = Una(Rep("MMXX", 20, -103, ahora.AddMinutes(-95), "")), vFut = Una(Rep("MMXX", 20, -103, ahora.AddMinutes(30), ""));
-            Si("fresco: 89 min si, 95 min no, uno del futuro (reloj mal puesto) no", v89.Fresco(ahora) && !v95.Fresco(ahora) && !vFut.Fresco(ahora));
+            RocolaOsMetarObs v89 = Una(Rep("MMXX", 20, -103, ahora.AddMinutes(-89), "")), v95 = Una(Rep("MMXX", 20, -103, ahora.AddMinutes(-125), "")), vFut = Una(Rep("MMXX", 20, -103, ahora.AddMinutes(30), ""));
+            Si("fresco: 89 min si, 125 min no, uno del futuro (reloj mal puesto) no", v89.Fresco(ahora) && !v95.Fresco(ahora) && !vFut.Fresco(ahora));
             // ---- la estacion mas cercana ----
             double bl = 20.60, bo = -103.30;
             Si("la distancia: 0,1 grado de latitud = 11,1 km; el mismo punto, 0", Math.Abs(RocolaOsMetar.Km(20, -103, 20.1, -103) - 11.12) < 0.05 && RocolaOsMetar.Km(bl, bo, bl, bo) == 0);
@@ -109,7 +109,7 @@ namespace Rocola
             Si("hoja: observado en MMGL (12 km) hace 18 min", RocolaOsCielo.FuenteClima(c.AClimaConMedida(ahora.AddMinutes(-18)), ahora) == "Observado en el aeropuerto MMGL (12 km) hace 18 min.");
             Si("hoja: pronostico de Open-Meteo (de hace 10 min, sin METAR)", RocolaOsCielo.FuenteClima(om, ahora).StartsWith("Pronóstico de Open-Meteo para ", StringComparison.Ordinal));
             Si("hoja: sin internet, el de hace 1 h (Open-Meteo de hace 60 min)", RocolaOsCielo.FuenteClima(new RocolaOsClima(RocolaOsClimaTipo.Despejado, 0, 0f, 0f, 0f, 0f, 20f, float.NaN, true, ahora.AddMinutes(-60), false), ahora) == "Sin internet: el de hace 60 min.");
-            Si("hoja: sin internet, un METAR de hace 2 h", RocolaOsCielo.FuenteClima(c.AClimaConMedida(ahora.AddMinutes(-120)), ahora).StartsWith("Sin internet: el último, observado en el aeropuerto MMGL", StringComparison.Ordinal));
+            Si("hoja: sin internet, un METAR de hace mas de 2 h", RocolaOsCielo.FuenteClima(c.AClimaConMedida(ahora.AddMinutes(-125)), ahora).StartsWith("Sin internet: el último, observado en el aeropuerto MMGL", StringComparison.Ordinal));
             Console.WriteLine((malas == 0 ? "TODO BIEN" : "HAY FALLOS") + " (" + buenas + " bien, " + malas + " mal)");
             return malas == 0 ? 0 : 1;
         }

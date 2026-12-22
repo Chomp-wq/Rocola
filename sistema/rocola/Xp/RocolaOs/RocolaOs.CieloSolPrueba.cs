@@ -121,6 +121,21 @@ namespace Rocola
                 RocolaOsCielo.PonParaPrueba(null, e);
             }
             Console.WriteLine((malas == 0 ? "TODO BIEN (" : "HAY " + malas + " MAL de ") + (buenas + malas) + " comprobaciones)");
+            // (la 59) el disco se distingue de su resplandor y del cielo del atardecer (0, 2, 5 y 10 grados): el centro, mas claro que a 0,6 del radio
+            using (SkiaSharp.SKBitmap b = RocolaOsCieloSol.HorneaSol())
+                foreach (double alt in new[] { 0.0, 2.0, 5.0, 10.0 })
+                {
+                    uint t = RocolaOsCieloSol.Tinte(RocolaOsCieloAstros.Paso(alt, 2.0, 16.0));
+                    double Luz(int dx)
+                    {
+                        SkiaSharp.SKColor c = b.GetPixel(RocolaOsCieloSol.LadoSol / 2 + dx, RocolaOsCieloSol.LadoSol / 2);
+                        double a = c.Alpha / 255.0, r = c.Red * ((t >> 16) & 255) / 255.0, g = c.Green * ((t >> 8) & 255) / 255.0, az = c.Blue * (t & 255) / 255.0;
+                        r = r * a + 190 * (1 - a); g = g * a + 110 * (1 - a); az = az * a + 125 * (1 - a);   // sobre el cielo rosado del atardecer
+                        return 0.2126 * r + 0.7152 * g + 0.0722 * az;
+                    }
+                    double centro = Luz(0), junto = Luz((int)(RocolaOsCieloSol.LadoSol * 0.3)), lejos = Luz(RocolaOsCieloSol.LadoSol / 2 - 3);
+                    Si("sol a " + alt.ToString("0", ci) + " grados: centro " + centro.ToString("0", ci) + ", su resplandor " + junto.ToString("0", ci) + ", el cielo " + lejos.ToString("0", ci), centro - junto >= 25 && centro - lejos >= 60);
+                }
             return malas == 0 ? 0 : 1;
         }
     }

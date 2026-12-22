@@ -551,7 +551,7 @@ namespace Rocola
                 float c = (1f - d2) * cvW[n];
                 if (c > cov) cov = c;
             }
-            if (Volumen && mantoTapa > 0f && y < mantoHasta) cov = Math.Max(cov, mantoTapa * 0.8f);
+            if (Volumen && mantoTapa > 0f && y < mantoHasta * 1.15f) cov = Math.Max(cov, mantoTapa * 0.8f * (1f - RocolaOsCieloAstros.Paso(y, mantoHasta * 0.85f, mantoHasta * 1.15f)));
             return 1f - 0.85f * Math.Min(1f, cov * 1.4f);
         }
 
