@@ -72,12 +72,7 @@ namespace Rocola
             if (!RocolaOsViva.Relevo || t0 == 0) return;
             long ms = Environment.TickCount64 - t0;
             if (ms < 0 || ms >= 1100) { RocolaOsVs.RelevoT0 = 0; return; }
-            float py = StatusTopY;
-            Rectangle tapa = IdleCoverRect(Width, idleH);
-            int split = (int)(Width * .52f);
-            // el titulo nuevo aparece: un velo del color del panel que se quita
-            float velo = 1f - RocolaOsViva.Suave((ms - 250) / 550f);
-            if (velo > .01f) VvCaja(tapa.Right + 14, py + 48, split - 10, py + idleH - 40, VvArgb(velo * SafeMoonLevel(idleBlend), 10, 16, 36));
+            float py = StatusTopY;   // (el titulo ya es el nuevo: un velo para aparecerlo se veia como un parche)
             if (ms < 600)
             {
                 float e = RocolaOsViva.Suave(ms / 600f), sx, sy, sl;
