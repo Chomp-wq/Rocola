@@ -114,24 +114,52 @@ namespace Rocola
 
         // LO TIPICO DE LA BIBLIOTECA con esa cadena: la mediana de los tercios (dB, relativos al total) y de los picos de las sondas relativos al
         // pico real de cada cancion (dB). null si no hay medidas (con 3 o mas). Se rehace cuando cambia la tabla (como mucho cada 30 s).
-        private sealed class Tip { internal int Version = -1; internal long Ms; internal float[] Tercios, Picos; internal RocolaOsMedidaNueva[] RefT = new RocolaOsMedidaNueva[0], RefP = new RocolaOsMedidaNueva[0]; internal float[] Col = new float[0]; }
+        // (la 59, rendimiento) LA PRIMERA VEZ se calcula ahi mismo; despues la pantalla usa SIEMPRE la ultima hecha y la nueva se cuenta en un
+        // hilo de fondo (la mediana de miles de medidas no se mueve de forma que se oiga, y antes el tiron caia al armar la cancion).
+        private sealed class Res { internal float[] Tercios, Picos; internal bool Parcial; }   // (Parcial: contada antes de acabar de leer la tabla)
+        private sealed class Tip { internal int Version = -1, Calculando; internal long Ms; internal Res R; internal RocolaOsMedidaNueva[] RefT = new RocolaOsMedidaNueva[0], RefP = new RocolaOsMedidaNueva[0]; internal float[] Col = new float[0]; }
         private static readonly Tip[] tipicos = { new Tip(), new Tip() };
         internal const int TipicoMinimo = 3;
         internal static object NuevoEstadoParaPrueba() { return new Tip(); }
+        internal static bool CalculandoParaPrueba(object estado) { return Volatile.Read(ref ((Tip)estado).Calculando) != 0; }
         internal static void Tipico(char cadena, out float[] tercios, out float[] picos)
         {
-            Tip t = tipicos[cadena == 'B' ? 1 : 0];
-            lock (t)
+            TipicoDe(tipicos[cadena == 'B' ? 1 : 0], RocolaOsMedidaTabla.Todas(cadena), Volatile.Read(ref RocolaOsMedidaTabla.Version), Environment.TickCount64, RocolaOsMedidaTabla.Cargada, out tercios, out picos);
+        }
+        // (con lo que se le da: la prueba --prueba-picos-tipico le pone una tabla lenta)
+        internal static void TipicoDe(object estado, IEnumerable<RocolaOsMedidaNueva> todas, int v, long ahora, bool cargada, out float[] tercios, out float[] picos)
+        {
+            Tip t = (Tip)estado;
+            lock (t)   // (solo entre quienes piden: el hilo de fondo no lo toma, va en nice 19 y la pantalla se quedaria esperandolo)
             {
-                long ahora = Environment.TickCount64;
-                int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
-                if (t.Version != v && (t.Version < 0 || ahora - t.Ms >= 30000))
+                Res r = Volatile.Read(ref t.R);
+                if (r == null || (r.Parcial && cargada && Volatile.Read(ref t.Calculando) == 0))
                 {
                     float[] ct, cp;
-                    Calcula(RocolaOsMedidaTabla.Todas(cadena), t, out ct, out cp);
-                    t.Tercios = ct; t.Picos = cp; t.Version = v; t.Ms = ahora;
+                    Calcula(todas, t, out ct, out cp);
+                    r = new Res { Tercios = ct, Picos = cp, Parcial = !cargada };
+                    Volatile.Write(ref t.R, r); t.Version = v; t.Ms = ahora;
                 }
-                tercios = t.Tercios; picos = t.Picos;
+                else if (t.Version != v && ahora - t.Ms >= 30000 && Interlocked.CompareExchange(ref t.Calculando, 1, 0) == 0)
+                {
+                    t.Version = v; t.Ms = ahora;
+                    RocolaOs.Hilo("cadena-nueva-tipico", delegate
+                    {
+                        try
+                        {
+                            float[] ct, cp;
+                            Calcula(todas, t, out ct, out cp);
+                            Volatile.Write(ref t.R, new Res { Tercios = ct, Picos = cp, Parcial = !cargada });
+                        }
+                        catch (Exception ex)
+                        {
+                            Interlocked.Exchange(ref t.Ms, Environment.TickCount64 + 30000); t.Version = -2;   // (si truena, un minuto de espera)
+                            RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "calcular lo tipico de la biblioteca", ex);
+                        }
+                        finally { Volatile.Write(ref t.Calculando, 0); }
+                    });
+                }
+                tercios = r.Tercios; picos = r.Picos;
             }
         }
         // (la 55, SONIDO2) LA MISMA MEDIANA SIN ORDENAR NI RESERVAR LISTAS: antes, 40 List<float> (30 tercios y 10 picos) llenas con TODA la biblioteca medida y ordenadas en cada

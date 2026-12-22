@@ -219,38 +219,57 @@ namespace Rocola
         }
 
         // LEE LAS MARCAS de un archivo (los primeros bytes: la etiqueta ID3v2 y el primer cuadro). LAME manda; si no, iTunSMPB; si no, VBRI.
+        // (la 59, rendimiento) primero el primer cuadro; la etiqueta ID3v2 (hasta 512 KB, con la portada) solo se lee si no trae la marca LAME, y en
+        // arreglos prestados. El orden sigue: LAME, iTunSMPB, VBRI.
         internal static bool Lee(string ruta, out RocolaOsMarcaGapless m)
         {
             m = new RocolaOsMarcaGapless();
+            var reserva = System.Buffers.ArrayPool<byte>.Shared;
+            byte[] d = null, id3 = null;
             try
             {
                 using (FileStream fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
                     byte[] h = new byte[10];
-                    long ini = 0; byte[] id3 = null;
+                    long ini = 0; int tam = 0;
                     if (LeeTodo(fs, h, 10) == 10 && h[0] == 'I' && h[1] == 'D' && h[2] == '3')
                     {
-                        int tam = (h[6] & 0x7F) << 21 | (h[7] & 0x7F) << 14 | (h[8] & 0x7F) << 7 | (h[9] & 0x7F);
+                        tam = (h[6] & 0x7F) << 21 | (h[7] & 0x7F) << 14 | (h[8] & 0x7F) << 7 | (h[9] & 0x7F);
                         ini = 10 + tam + ((h[5] & 0x10) != 0 ? 10 : 0);
-                        if (tam > 0 && tam <= 512 * 1024) { id3 = new byte[10 + tam]; Array.Copy(h, id3, 10); fs.Position = 10; LeeTodo(fs, id3, 10, tam); }
                     }
                     if (ini >= fs.Length) return false;
                     fs.Position = ini;
-                    byte[] d = new byte[8192];
-                    int n = LeeTodo(fs, d, 0, d.Length);
-                    return Lee(id3, d, n, out m);
+                    d = reserva.Rent(8192);
+                    int n = LeeTodo(fs, d, 0, 8192);
+                    if (!Primero(d, n, out int i, out int side, ref m)) return false;
+                    if (Lame(d, i, n, side, ref m)) return true;
+                    if (tam > 0 && tam <= 512 * 1024)
+                    {
+                        id3 = reserva.Rent(10 + tam); Array.Copy(h, id3, 10); fs.Position = 10;
+                        int leidos = LeeTodo(fs, id3, 10, tam);
+                        Array.Clear(id3, 10 + leidos, id3.Length - 10 - leidos);   // (un archivo cortado: ceros, como con el arreglo nuevo de antes)
+                        if (ITunes(id3, ref m)) return true;
+                    }
+                    return Vbri(d, i, n, ref m);
                 }
             }
             catch { m = new RocolaOsMarcaGapless(); return false; }
+            finally { if (d != null) reserva.Return(d); if (id3 != null) reserva.Return(id3); }
         }
-        internal static bool Lee(byte[] id3, byte[] d, int n, out RocolaOsMarcaGapless m)
+        // el primer cuadro de d (su sitio y su informacion lateral) y lo que dice en la marca: la tasa, las muestras por cuadro y la version
+        private static bool Primero(byte[] d, int n, out int i, out int side, ref RocolaOsMarcaGapless m)
         {
-            m = new RocolaOsMarcaGapless();
-            int i = -1, side = 0;
+            i = -1; side = 0;
             for (int k = 0; k + 4 <= n && k < 4096; k++) if (Cuadro(d, k, n, out side)) { i = k; break; }
             if (i < 0) return false;
             int ver = (d[i + 1] >> 3) & 3;
             m.Tasa = TasaDe(d, i); m.PorCuadro = ver == 3 ? 1152 : 576; m.Version = ver == 3 ? 1 : ver == 2 ? 2 : 25;
+            return true;
+        }
+        internal static bool Lee(byte[] id3, byte[] d, int n, out RocolaOsMarcaGapless m)
+        {
+            m = new RocolaOsMarcaGapless();
+            if (!Primero(d, n, out int i, out int side, ref m)) return false;
             if (Lame(d, i, n, side, ref m)) return true;
             if (id3 != null && ITunes(id3, ref m)) return true;
             if (Vbri(d, i, n, ref m)) return true;

@@ -608,6 +608,7 @@ namespace Rocola
             forma = null;
             IAudioSource s = RocolaOsAbreParaMedir(ruta, cruda, ficha);
             if (s == null) return null;
+            bool entera = false;
             try
             {
                 if (s.WaveFormat.Channels != 2) return null;
@@ -636,9 +637,14 @@ namespace Rocola
                 if (crudo && ent.Crudo != null) { ent.Crudo.Arreglos(m); ent.Crudo.Silencios(m); }
                 if (tono != null) RocolaOsTonoTabla.Guarda(ruta, tl, tc, te, tono);   // (55, TEA)
                 if (fc != null) forma = fc.Forma();
+                entera = true;
                 return m;
             }
-            finally { try { s.Dispose(); } catch { } }
+            finally
+            {
+                if (!entera && cruda != null && cruda.Ana != null) cruda.Ana.Suelta();   // (cancelada o fallo: ya no habra ficha)
+                try { s.Dispose(); } catch { }
+            }
         }
         // LA CADENA SIN LA GANANCIA NI EL EQ DEL DUENO: lo que se mide (la misma de RocolaOsArmaNueva hasta antes del EQ del dueno, sin lo opcional)
         internal static ISampleProvider RocolaOsNucleo(RocolaOsReceta r, ISampleProvider x, int zumbidoHz)

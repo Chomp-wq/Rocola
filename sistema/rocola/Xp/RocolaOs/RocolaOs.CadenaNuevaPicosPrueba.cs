@@ -11,7 +11,7 @@ namespace Rocola
     public partial class Form1
     {
         [System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void RocolaOsRegistraPruebaPicosTipico() { RocolaOsOrdenes.Si("--prueba-picos-tipico", RocolaOsPruebaPicosTipico); }
+        internal static void RocolaOsRegistraPruebaPicosTipico() { RocolaOsOrdenes.ConHilos("--prueba-picos-tipico", RocolaOsPruebaPicosTipico); }
 
         [System.Runtime.CompilerServices.ModuleInitializer]
         internal static void RocolaOsRegistraPruebaHuecoGc() { RocolaOsOrdenes.Si("--prueba-hueco-gc", delegate (string[] a) { Console.WriteLine("HUECO " + SalidaNueva.HuecoGcParaPrueba()); Console.WriteLine("VIVO " + RocolaOsMemoria.RenglonesParaPrueba()); return 0; }); }
@@ -71,6 +71,47 @@ namespace Rocola
             }
             return l;
         }
+        // una tabla que tarda (como la de verdad en el A4 con la biblioteca entera)
+        private static IEnumerable<RocolaOsMedidaNueva> Lenta(List<RocolaOsMedidaNueva> l, int ms) { System.Threading.Thread.Sleep(ms); foreach (RocolaOsMedidaNueva m in l) yield return m; }
+        private static double PtTipico(object est, IEnumerable<RocolaOsMedidaNueva> todas, int v, long ahora, out float[] t, out float[] p)
+        {
+            long c0 = Stopwatch.GetTimestamp();
+            RocolaOsPicosEq.TipicoDe(est, todas, v, ahora, true, out t, out p);
+            return (Stopwatch.GetTimestamp() - c0) * 1000.0 / Stopwatch.Frequency;
+        }
+        private static void PtTipicoDeFondo()
+        {
+            List<RocolaOsMedidaNueva> a = TipicoMedidas(501, 7, false), b = TipicoMedidas(777, 8, false);
+            object est = RocolaOsPicosEq.NuevoEstadoParaPrueba(), ref_ = RocolaOsPicosEq.NuevoEstadoParaPrueba();
+            float[] ta, pa, tb, pb, t, p;
+            RocolaOsPicosEq.Calcula(a, ref_, out ta, out pa); RocolaOsPicosEq.Calcula(b, ref_, out tb, out pb);
+            PtTipico(est, a, 1, 100000, out t, out p);
+            PtEs(MismosBits(t, ta) && MismosBits(p, pa), "tipico: la primera vez se calcula al momento");
+            double ms = PtTipico(est, Lenta(b, 800), 2, 131000, out t, out p);
+            PtEs(ms < 300 && MismosBits(t, ta) && MismosBits(p, pa), "tipico: con la tabla cambiada vuelve al momento con la cuenta de antes", ms.ToString("0", CultureInfo.InvariantCulture) + " ms");
+            ms = PtTipico(est, Lenta(b, 800), 3, 170000, out t, out p);
+            PtEs(ms < 300 && RocolaOsPicosEq.CalculandoParaPrueba(est), "tipico: mientras se calcula no se lanza otra ni se espera");
+            for (int i = 0; i < 200 && RocolaOsPicosEq.CalculandoParaPrueba(est); i++) System.Threading.Thread.Sleep(50);
+            PtTipico(est, a, 2, 171000, out t, out p);
+            PtEs(MismosBits(t, tb) && MismosBits(p, pb), "tipico: al acabar el hilo de fondo sale la cuenta nueva, igual bit a bit");
+
+            // la diferencia entre la B y la A, lo mismo: la primera al momento; despues la de antes mientras se cuenta la nueva
+            for (int i = 0; i < 6; i++) PtPar(i, -2.0);
+            double dl, dtp; int n = RocolaOsDiferenciaB(out dl, out dtp);
+            PtEs(n == 6 && Math.Abs(dl + 2.0) < 1e-9, "parejas A y B: la primera vez se cuentan al momento", "n=" + n);
+            for (int i = 6; i < 20; i++) PtPar(i, -3.0);
+            int n1 = RocolaOsDiferenciaB(out dl, out dtp);
+            for (int i = 0; i < 200 && RocolaOsDiferenciaB(out dl, out dtp) != 20; i++) System.Threading.Thread.Sleep(20);
+            n = RocolaOsDiferenciaB(out dl, out dtp);
+            PtEs(n1 == 6 && n == 20 && Math.Abs(dl + 3.0) < 1e-9, "parejas A y B: la de antes mientras se cuenta y despues la nueva", "primero " + n1 + ", luego " + n);
+        }
+        private static void PtPar(int i, double dif)
+        {
+            string ruta = "/no/existe/par" + i + ".mp3";
+            RocolaOsMedidaNueva x = new RocolaOsMedidaNueva { Ruta = ruta, Cadena = 'A', Largo = 1000 + i, Escrita = 7, Lufs = -12.0 - i, TpDb = -1.0 };
+            RocolaOsMedidaNueva y = new RocolaOsMedidaNueva { Ruta = ruta, Cadena = 'B', Largo = 1000 + i, Escrita = 7, Lufs = x.Lufs + dif, TpDb = -0.5 };
+            RocolaOsMedidaTabla.Pon(x); RocolaOsMedidaTabla.Pon(y);
+        }
         private static int RocolaOsPruebaPicosTipico(string[] a)
         {
             ptBien = ptMal = 0;
@@ -86,6 +127,7 @@ namespace Rocola
                         RocolaOsPicosEq.Calcula(m, null, out t1, out p1);
                         PtEs(MismosBits(t0, t1) && MismosBits(p0, p1), "n=" + n + (raras ? " con ceros, -0 y NaN" : ""), t0 == null ? "sin medidas suficientes" : "tercios y picos iguales bit a bit");
                     }
+                PtTipicoDeFondo();
                 // el tiempo y la memoria: la misma tanda de N medidas, antes y despues (la de ahora, 3 veces con los mismos arreglos: la primera los reserva)
                 List<RocolaOsMedidaNueva> g = TipicoMedidas(N, 99, false);
                 object est = RocolaOsPicosEq.NuevoEstadoParaPrueba();

@@ -50,7 +50,8 @@ namespace Rocola
                 if (a.Length >= 2 && a[0] == "huella") { for (int i = 1; i < a.Length; i++) Huella(a[i]); return 0; }
                 if (a.Length >= 3 && a[0] == "costo") { for (int i = 2; i < a.Length; i++) Costo(a[i], a[1][0]); return 0; }
                 if (a.Length == 1 && a[0] == "fftcosto") return FftCosto();
-                Console.Error.WriteLine("uso: rocola-xp --prueba-medida-ligera fft | medidor | renglon A|B MP3... | huella MP3... | costo A|B MP3... | fftcosto");
+                if (a.Length >= 2 && a[0] == "memoria") return Memoria(a);
+                Console.Error.WriteLine("uso: rocola-xp --prueba-medida-ligera fft | medidor | renglon A|B MP3... | huella MP3... | costo A|B MP3... | fftcosto | memoria MP3...");
                 return 2;
             }
 
@@ -277,6 +278,88 @@ namespace Rocola
                         }
                         finally { s.Dispose(); }
                     }
+            }
+
+            // ---------------------------------------------------------------- la memoria pedida por cancion (GC.GetAllocatedBytesForCurrentThread)
+            private static long Pedidos() { return GC.GetAllocatedBytesForCurrentThread(); }
+            private static int Memoria(string[] a)
+            {
+                byte[] b = new byte[65536];
+                int mal = 0;
+                for (int i = 0; i < 2; i++) { using (Mp3FileReader r = new Mp3FileReader(a[1])) while (r.Read(b, 0, b.Length) > 0) { } }   // (calienta: lo estatico y el JIT)
+                { RocolaOsFicha fc; RocolaOsMideCancion(a[1], 'A', 0, null, null, out fc); }
+                for (int i = 1; i < a.Length; i++)
+                {
+                    string n = Path.GetFileName(a[i]);
+                    long m0 = Pedidos(); long cuadros = 0;
+                    Mp3FileReader r = new Mp3FileReader(a[i]);
+                    long abre = Pedidos() - m0;
+                    double c0 = Cpu(); m0 = Pedidos();
+                    while (r.Read(b, 0, b.Length) > 0) { }
+                    long lee = Pedidos() - m0; double leeMs = Cpu() - c0;
+                    cuadros = r.Length / r.WaveFormat.BlockAlign / 1152;
+                    r.Dispose();
+                    int cabeceras; string mal1 = Cuadros(a[i], out cabeceras);
+                    bool poca = cabeceras > 128 || lee <= (long)cabeceras * 4 * 900 + 30000;
+                    if (mal1 != null || !poca) mal++;
+                    bool indice = abre <= cuadros * 12 + 200000;   // (el indice en numeros y sin leer la portada: antes ~55 bytes por cuadro y la etiqueta entera)
+                    if (!indice) mal++;
+                    Console.WriteLine((indice ? "BIEN " : "MAL ") + "ABRE " + n + " bytes=" + abre + " cuadros=" + cuadros);
+                    Console.WriteLine((mal1 == null && poca ? "BIEN " : "MAL ") + "CUADROS " + n + " cabeceras=" + cabeceras + " lee_bytes=" + lee + (mal1 == null ? " iguales a los de NAudio y los 3 de antes intactos" : " " + mal1));
+                    c0 = Cpu(); m0 = Pedidos();
+                    RocolaOsFicha f; RocolaOsMedidaNueva m = RocolaOsMideCancion(a[i], 'A', 0, null, null, out f);
+                    long med = Pedidos() - m0; double medMs = Cpu() - c0;
+                    Console.WriteLine("MEMORIA " + n + " cuadros=" + cuadros + " abre_bytes=" + abre + " lee_bytes=" + lee + " lee_ms=" + N(leeMs, "0") + " medida_bytes=" + med + " medida_ms=" + N(medMs, "0") + (m == null ? " (sin medida)" : ""));
+                }
+                if (!Marcos(a[1])) mal++;
+                return mal > 0 ? 1 : 0;
+            }
+            // los marcos del espectro: fuera de .NET y soltados (medida entera, cancelada 50 veces y analisis solo)
+            private static bool Marcos(string mp3)
+            {
+                float[] x = new float[8192]; Random az = new Random(3); for (int i = 0; i < x.Length; i++) x[i] = (float)(az.NextDouble() - 0.5);
+                RocolaOsAnalisisMp3 an = new RocolaOsAnalisisMp3(44100, 2);
+                long m0 = Pedidos();
+                for (int i = 0; i < 44100 * 2 * 60 / x.Length; i++) an.Procesa(x, 0, x.Length);
+                long pedido = Pedidos() - m0;
+                int vivos = RocolaOsMarcos.Vivos; an.Excluye(new List<long> { 1000, 90000 });
+                bool bien = pedido < 800_000 && vivos > 0 && RocolaOsMarcos.Vivos == 0;
+                for (int i = 0; i < 50; i++)
+                {
+                    int vueltas = 0; RocolaOsFicha f;
+                    RocolaOsMideCancion(mp3, 'A', 0, null, delegate { return ++vueltas > 2; }, out f);
+                }
+                RocolaOsFicha g; RocolaOsMideCancion(mp3, 'A', 0, null, null, out g);
+                bien &= RocolaOsMarcos.Vivos == 0;
+                Console.WriteLine((bien ? "BIEN " : "MAL ") + "MARCOS 60 s de analisis piden " + pedido + " bytes de .NET; bloques nativos antes de soltar " + vivos + ", sin soltar despues (y tras 50 medidas canceladas) " + RocolaOsMarcos.Vivos);
+                return bien;
+            }
+
+            // cada cuadro que da el lector contra uno recien hecho por NAudio con sus mismos bytes, y los 3 anteriores sin tocar (null = bien)
+            private static string Cuadros(string ruta, out int cabeceras)
+            {
+                HashSet<uint> claves = new HashSet<uint>();
+                byte[][] antes = new byte[3][]; Mp3Frame[] viejos = new Mp3Frame[3];
+                cabeceras = 0;
+                using (Mp3FileReader r = new Mp3FileReader(ruta))
+                {
+                    Mp3Frame f; int k = 0;
+                    while ((f = r.ReadNextFrame()) != null)
+                    {
+                        for (int j = 0; j < 3 && j < k; j++)
+                            if (!viejos[j].RawData.AsSpan().SequenceEqual(antes[j])) return "el cuadro " + k + " piso a uno de los 3 de antes";
+                        byte[] d = (byte[])f.RawData.Clone();
+                        claves.Add(BitConverter.ToUInt32(d, 0)); cabeceras = claves.Count;
+                        if ((d[3] & 3) == 2) d[3] &= 0xFC;
+                        Mp3Frame g = Mp3Frame.LoadFromStream(new MemoryStream(d, false), true);
+                        if (g == null || g.SampleRate != f.SampleRate || g.FrameLength != f.FrameLength || g.BitRate != f.BitRate || g.ChannelMode != f.ChannelMode
+                            || g.ChannelExtension != f.ChannelExtension || g.SampleCount != f.SampleCount || g.MpegVersion != f.MpegVersion || g.MpegLayer != f.MpegLayer
+                            || g.CrcPresent != f.CrcPresent || g.Copyright != f.Copyright || g.BitRateIndex != f.BitRateIndex || f.RawData.Length != f.FrameLength)
+                            return "el cuadro " + k + " no es como el de NAudio";
+                        viejos[k % 3] = f; antes[k % 3] = (byte[])f.RawData.Clone(); k++;
+                    }
+                }
+                return null;
             }
 
             // ---------------------------------------------------------------- lo que cuesta

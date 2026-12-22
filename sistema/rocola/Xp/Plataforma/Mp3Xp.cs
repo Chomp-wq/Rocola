@@ -44,7 +44,6 @@ namespace Rocola
         private readonly XingHeader xingHeader;
         private readonly bool ownInputStream;
 
-        private List<Mp3Index> tableOfContents;
         private int tocIndex;
 
         private long totalSamples;
@@ -66,6 +65,16 @@ namespace Rocola
         private readonly UnCuadro cuadro = new UnCuadro();
         private readonly Func<byte[], int, int, int> leeArreglo;
 
+        // LOS CUADROS SE REUTILIZAN (la 59, rendimiento): todo lo de Mp3Frame sale de los 4 bytes de su cabecera, y RawData es su arreglo de
+        // verdad. Con la misma cabecera se guarda el objeto y despues solo se le copian los bytes (sin eso, unos 5,5 MB de basura por cancion).
+        // UN CUADRO VALE HASTA 4 LECTURAS DESPUES: cada cabecera tiene 4 turnos (DescompresorFlotante guarda los 3 anteriores).
+        private const int Turnos = 4, TopeCabeceras = 128;   // (un archivo danado no llena la memoria: pasado el tope, se crea como antes)
+        private sealed class Turno { public readonly Mp3Frame[] F = new Mp3Frame[Turnos]; public int I; }
+        private Dictionary<uint, Turno> turnos;
+        private uint claveUlt;
+        private Turno turnoUlt;
+        private readonly bool reusa;   // (false mientras abre: XingHeader se queda con el primer cuadro)
+
         public Mp3FileReader(string mp3FileName) : this(File.OpenRead(mp3FileName), DescompresorMp3.Crea, true) { }
         public Mp3FileReader(string mp3FileName, FrameDecompressorBuilder frameDecompressorBuilder) : this(File.OpenRead(mp3FileName), frameDecompressorBuilder, true) { }
         public Mp3FileReader(Stream inputStream, FrameDecompressorBuilder frameDecompressorBuilder) : this(inputStream, frameDecompressorBuilder, false) { }
@@ -79,7 +88,7 @@ namespace Rocola
             try
             {
                 mp3Stream = inputStream;
-                Id3v2Tag = LeeId3v2(mp3Stream);
+                LeeId3v2(mp3Stream);
 
                 dataStartPosition = mp3Stream.Position;
                 long donde;
@@ -152,6 +161,7 @@ namespace Rocola
                 bytesPerDecodedFrame = 1152 * bytesPerSample;
                 // algunos MP3 los dan dobles
                 decompressBuffer = new byte[bytesPerDecodedFrame * 2];
+                reusa = true;
             }
             catch (Exception)
             {
@@ -166,35 +176,66 @@ namespace Rocola
         // (En NAudio 1.9 aqui esta CreateAcmFrameDecompressor, el descompresor de Windows: el ACM. El de Linux es Nativo/DescompresorMp3.cs, y
         // es el que usan los constructores sin descompresor.)
 
+        // EL INDICE EN DOS ARREGLOS DE NUMEROS (la 59, rendimiento): donde empieza cada cuadro en el archivo y en muestras (con una entrada mas al
+        // final: el total). NAudio 1.9 hacia un objeto de 40 bytes por cuadro (~320 KB por cancion) y una lista que caia en el monton grande.
+        private uint[] indicePos32, indiceMue32;   // (casi siempre: 4 bytes por cuadro)
+        private long[] indicePos64, indiceMue64;   // (solo si algo pasa de 4 G)
+        private int indiceN;
+        private long CuadroPos(int i) { if (i >= indiceN || i < 0) throw new ArgumentOutOfRangeException("index"); return indicePos32 != null ? indicePos32[i] : indicePos64[i]; }
+        private long CuadroMuestra(int i) { return indiceMue32 != null ? indiceMue32[i] : indiceMue64[i]; }
+
         private void CreateTableOfContents()
         {
+            // arreglos de trabajo prestados (400 bytes por cuadro de idea, para que casi no crezcan) y al final la copia a la medida
+            var reserva = System.Buffers.ArrayPool<long>.Shared;
+            int idea = (int)Math.Max(64, Math.Min(1 << 20, mp3DataLength / 400 + 2));
+            long[] pos = reserva.Rent(idea), mue = reserva.Rent(idea);
+            int n = 0;
             try
             {
-                // una idea de cuantos cuadros hay (400 bytes por cuadro) para que la lista casi no crezca
-                tableOfContents = new List<Mp3Index>(Math.Max(0, (int)(mp3DataLength / 400)));
-                Cabecera frame;
-                bool hay;
-                do
+                try
                 {
-                    Mp3Index index = new Mp3Index();
-                    index.FilePosition = mp3Stream.Position;
-                    index.SamplePosition = totalSamples;
-                    hay = ReadNextHeader(out frame);
-                    if (hay)
+                    Cabecera frame;
+                    bool hay;
+                    do
                     {
-                        ValidateFrameFormat(frame);
+                        long donde = mp3Stream.Position, muestra = totalSamples;
+                        hay = ReadNextHeader(out frame);
+                        if (hay)
+                        {
+                            ValidateFrameFormat(frame);
 
-                        totalSamples += frame.SampleCount;
-                        index.SampleCount = frame.SampleCount;
-                        index.ByteCount = (int)(mp3Stream.Position - index.FilePosition);
-                        tableOfContents.Add(index);
-                    }
-                } while (hay);
+                            totalSamples += frame.SampleCount;
+                            if (n + 1 >= pos.Length || n + 1 >= mue.Length)
+                            {
+                                long[] p2 = reserva.Rent(n * 2 + 64), m2 = reserva.Rent(n * 2 + 64);
+                                Array.Copy(pos, p2, n); Array.Copy(mue, m2, n);
+                                reserva.Return(pos); reserva.Return(mue); pos = p2; mue = m2;
+                            }
+                            pos[n] = donde; mue[n] = muestra; n++;
+                        }
+                    } while (hay);
+                }
+                catch (EndOfStreamException)
+                {
+                    // no tiene por que ser un problema
+                }
+                mue[n] = totalSamples;
+                indiceN = n;
+                long mayor = n > 0 ? Math.Max(pos[n - 1], totalSamples) : totalSamples;
+                if (mayor <= uint.MaxValue)
+                {
+                    indicePos32 = new uint[n]; indiceMue32 = new uint[n + 1];
+                    for (int i = 0; i < n; i++) indicePos32[i] = (uint)pos[i];
+                    for (int i = 0; i <= n; i++) indiceMue32[i] = (uint)mue[i];
+                }
+                else
+                {
+                    indicePos64 = new long[n]; indiceMue64 = new long[n + 1];
+                    Array.Copy(pos, indicePos64, n); Array.Copy(mue, indiceMue64, n + 1);
+                }
             }
-            catch (EndOfStreamException)
-            {
-                // no tiene por que ser un problema
-            }
+            finally { reserva.Return(pos); reserva.Return(mue); }
         }
 
         private void ValidateFrameFormat(Cabecera frame)
@@ -302,12 +343,12 @@ namespace Rocola
                 {
                     value = Math.Max(Math.Min(value, Length), 0);
                     long samplePosition = value / bytesPerSample;
-                    Mp3Index mp3Index = null;
-                    for (int index = 0; index < tableOfContents.Count; index++)
+                    int mp3Index = -1;
+                    for (int index = 0; index < indiceN; index++)
                     {
-                        if (tableOfContents[index].SamplePosition + tableOfContents[index].SampleCount > samplePosition)
+                        if (CuadroMuestra(index + 1) > samplePosition)
                         {
-                            mp3Index = tableOfContents[index];
+                            mp3Index = index;
                             tocIndex = index;
                             break;
                         }
@@ -317,13 +358,13 @@ namespace Rocola
                     decompressLeftovers = 0;
                     repositionedFlag = true;
 
-                    if (mp3Index != null)
+                    if (mp3Index >= 0)
                     {
                         // el salto
-                        mp3Stream.Position = mp3Index.FilePosition;
+                        mp3Stream.Position = CuadroPos(mp3Index);
 
                         // desde donde se copia lo descomprimido (lo llena Read)
-                        long frameOffset = samplePosition - mp3Index.SamplePosition;
+                        long frameOffset = samplePosition - CuadroMuestra(mp3Index);
                         if (frameOffset > 0)
                         {
                             decompressBufferOffset = (int)frameOffset * bytesPerSample;
@@ -379,7 +420,7 @@ namespace Rocola
                     // Unos cuadros antes, para que el descompresor recien vaciado se caliente: sin eso, la primera mitad del cuadro sale
                     // atenuada (le falta el solape del cuadro anterior). Al principio del archivo no hay calentamiento.
                     tocIndex = Math.Max(0, tocIndex - 3);
-                    if (tableOfContents.Count > 0) mp3Stream.Position = tableOfContents[tocIndex].FilePosition;
+                    if (indiceN > 0) mp3Stream.Position = CuadroPos(tocIndex);
 
                     repositionedFlag = false;
                 }
@@ -460,15 +501,6 @@ namespace Rocola
         }
 
         // ---------------- Lo de NAudio 1.9 que el lector usa por dentro ----------------
-
-        // Una entrada del indice (Mp3Index de NAudio 1.9)
-        private sealed class Mp3Index
-        {
-            public long FilePosition { get; set; }
-            public long SamplePosition { get; set; }
-            public int SampleCount { get; set; }
-            public int ByteCount { get; set; }
-        }
 
         // Lo que dice la cabecera de un cuadro (Mp3Frame.IsValidHeader de NAudio 1.9)
         private struct Cabecera
@@ -591,9 +623,34 @@ namespace Rocola
             Cabecera c;
             if (!BuscaCabecera(input, readData, out c, out fileOffset)) return null;
             if (!readData) return null;
-            Mp3Frame f = Mp3Frame.LoadFromStream(cuadro, true);
+            Turno t = reusa ? TurnoDe() : null;
+            Mp3Frame f = t == null ? null : t.F[t.I];
+            if (f != null) Buffer.BlockCopy(cuadro.Datos, 0, f.RawData, 0, c.FrameLength);
+            else
+            {
+                f = Mp3Frame.LoadFromStream(cuadro, true);
+                if (t != null && f != null && f.RawData != null && f.RawData.Length == c.FrameLength) t.F[t.I] = f;
+            }
             if (f != null && c.EnfasisReservado) f.RawData[3] = headerBytes[3];   // los bytes del archivo, tal cual (como en 1.9)
+            if (t != null) t.I = (t.I + 1) % Turnos;
             return f;
+        }
+
+        // Los turnos de la cabecera recien leida (los 4 bytes del archivo); null = hay demasiadas cabeceras distintas y se crea como antes
+        private Turno TurnoDe()
+        {
+            byte[] h = headerBytes;
+            uint clave = (uint)((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]);
+            if (turnoUlt != null && clave == claveUlt) return turnoUlt;
+            if (turnos == null) turnos = new Dictionary<uint, Turno>();
+            Turno t;
+            if (!turnos.TryGetValue(clave, out t))
+            {
+                if (turnos.Count >= TopeCabeceras) return null;
+                t = new Turno(); turnos.Add(clave, t);
+            }
+            claveUlt = clave; turnoUlt = t;
+            return t;
         }
 
         // (la 59, punto 5) EL MP3 SIN LOS CUADROS DE OTRA FRECUENCIA (o de otros canales): una copia en memoria del archivo con los mismos bytes,
@@ -657,14 +714,12 @@ namespace Rocola
             return null;
         }
 
-        // La etiqueta ID3v2 del principio: el objeto lo arma NAudio 3, pero donde acaba es la cuenta de NAudio 1.9 (que con cabecera
-        // extendida salta 4 bytes de mas y no comprueba los tamanos), para empezar a buscar el primer cuadro en el mismo sitio que XP.
-        private static Id3v2Tag LeeId3v2(Stream input)
+        // Donde acaba la etiqueta ID3v2 del principio: la cuenta de NAudio 1.9 (que con cabecera extendida salta 4 bytes de mas y no comprueba los
+        // tamanos), para empezar a buscar el primer cuadro en el mismo sitio que XP. (La 59: ya no se lee la etiqueta entera, con su portada,
+        // para armar un objeto que nadie usaba; Id3v2Tag queda en null.)
+        private static void LeeId3v2(Stream input)
         {
             long inicio = input.Position;
-            Id3v2Tag tag = null;
-            try { tag = Id3v2Tag.ReadTag(input); } catch (Exception) { }   // (el objeto es solo informativo: si NAudio 3 no lo lee, null)
-            input.Position = inicio;
             byte[] h = new byte[10];
             int n = 0, r;
             while (n < h.Length && (r = input.Read(h, n, h.Length - n)) > 0) n += r;
@@ -678,7 +733,6 @@ namespace Rocola
                 input.Position = Math.Min(fin, input.Length);
             }
             else input.Position = inicio;
-            return tag;
         }
 
         // Un solo cuadro visto como flujo, para que NAudio 3 arme su Mp3Frame con ese cuadro y nada mas. Sin poder buscar (CanSeek = false):

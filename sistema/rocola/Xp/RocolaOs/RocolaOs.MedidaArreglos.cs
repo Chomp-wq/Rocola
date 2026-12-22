@@ -256,41 +256,71 @@ namespace Rocola
         // cancion media: la mediana de (B - A) de las que ya tienen las dos medidas (5 o mas; en la sonoridad, y en el pico solo si sube). Sin
         // bastantes, como estaba.
         internal const int RocolaOsParesMinimo = 5;
+        // (la 59, rendimiento) la primera vez se cuenta ahi mismo; despues se usa la ultima hecha y la nueva va en un hilo de fondo (recorre toda la
+        // tabla buscando parejas, y esto se pide al armar cada cancion sin medir)
+        private sealed class RocolaOsPares { internal int N; internal double Dl, Dtp; internal bool Parcial; }
         private static readonly object rocolaOsParesCerrojo = new object();
-        private static int rocolaOsParesVersion = -1, rocolaOsParesN;
-        private static double rocolaOsParesDl, rocolaOsParesDtp;
+        private static RocolaOsPares rocolaOsPares;
+        private static int rocolaOsParesVersion = -1, rocolaOsParesCalculando;
+        private static long rocolaOsParesNoAntes;
+        private static RocolaOsPares RocolaOsCuentaPares()
+        {
+            List<double> ls = new List<double>(), ts = new List<double>();
+            foreach (RocolaOsMedidaNueva b in RocolaOsMedidaTabla.Todas('B'))
+            {
+                if (b.Ruta == null || b.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) continue;
+                RocolaOsMedidaNueva a = RocolaOsMedidaTabla.Busca(b.Ruta, 'A');
+                if (a == null || a.Alg != RocolaOsMedidaNueva.Algoritmo || a.Muda || a.Largo != b.Largo || a.Escrita != b.Escrita) continue;
+                ls.Add(b.Lufs - a.Lufs); ts.Add(b.TpDb - a.TpDb);
+            }
+            return new RocolaOsPares
+            {
+                N = ls.Count,
+                Dl = ls.Count >= RocolaOsParesMinimo ? RocolaOsMediana(ls) : 0,
+                Dtp = ts.Count >= RocolaOsParesMinimo ? Math.Max(0, RocolaOsMediana(ts)) : 0,
+                Parcial = !RocolaOsMedidaTabla.Cargada
+            };
+        }
         internal static int RocolaOsDiferenciaB(out double dl, out double dtp)
         {
             lock (rocolaOsParesCerrojo)
             {
                 int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
-                if (v != rocolaOsParesVersion)
+                RocolaOsPares p = Volatile.Read(ref rocolaOsPares);
+                if (p == null || (p.Parcial && RocolaOsMedidaTabla.Cargada && Volatile.Read(ref rocolaOsParesCalculando) == 0))
                 {
-                    List<double> ls = new List<double>(), ts = new List<double>();
-                    foreach (RocolaOsMedidaNueva b in RocolaOsMedidaTabla.Todas('B'))
-                    {
-                        if (b.Ruta == null || b.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) continue;
-                        RocolaOsMedidaNueva a = RocolaOsMedidaTabla.Busca(b.Ruta, 'A');
-                        if (a == null || a.Alg != RocolaOsMedidaNueva.Algoritmo || a.Muda || a.Largo != b.Largo || a.Escrita != b.Escrita) continue;
-                        ls.Add(b.Lufs - a.Lufs); ts.Add(b.TpDb - a.TpDb);
-                    }
-                    rocolaOsParesN = ls.Count;
-                    rocolaOsParesDl = ls.Count >= RocolaOsParesMinimo ? RocolaOsMediana(ls) : 0;
-                    rocolaOsParesDtp = ts.Count >= RocolaOsParesMinimo ? Math.Max(0, RocolaOsMediana(ts)) : 0;
-                    rocolaOsParesVersion = v;
+                    p = RocolaOsCuentaPares();
+                    Volatile.Write(ref rocolaOsPares, p); rocolaOsParesVersion = v;
                 }
-                dl = rocolaOsParesDl; dtp = rocolaOsParesDtp;
-                return rocolaOsParesN;
+                else if (v != rocolaOsParesVersion && Environment.TickCount64 >= Interlocked.Read(ref rocolaOsParesNoAntes)
+                    && Interlocked.CompareExchange(ref rocolaOsParesCalculando, 1, 0) == 0)
+                {
+                    rocolaOsParesVersion = v;
+                    RocolaOs.Hilo("cadena-nueva-pares", delegate
+                    {
+                        try { Volatile.Write(ref rocolaOsPares, RocolaOsCuentaPares()); }
+                        catch (Exception ex)
+                        {
+                            Interlocked.Exchange(ref rocolaOsParesNoAntes, Environment.TickCount64 + 60000); rocolaOsParesVersion = -2;
+                            RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "comparar las medidas A y B", ex);
+                        }
+                        finally { Volatile.Write(ref rocolaOsParesCalculando, 0); }
+                    });
+                }
+                dl = p.Dl; dtp = p.Dtp;
+                return p.N;
             }
         }
         private static void RocolaOsEstimaParaB(RocolaOsReceta r, string ruta, ref double l, ref double tp, ref string como, bool yaDeB = false)
         {
             if (r == null || r.Cadena != 'B') return;
             double dl, dtp;
+            RocolaOsMedidaNueva a = ruta != null ? RocolaOsMedidaTabla.Valida(ruta, 'A') : null;
+            bool conA = a != null && a.Alg == RocolaOsMedidaNueva.Algoritmo && !a.Muda;
+            if (!conA && yaDeB) return;   // (la 59: sin su A y ya de la B no hay nada que sumar: ni contar las parejas)
             int n = RocolaOsDiferenciaB(out dl, out dtp);
             bool hay = n >= RocolaOsParesMinimo;
-            RocolaOsMedidaNueva a = ruta != null ? RocolaOsMedidaTabla.Valida(ruta, 'A') : null;
-            if (a != null && a.Alg == RocolaOsMedidaNueva.Algoritmo && !a.Muda)
+            if (conA)
             {
                 l = a.Lufs + dl; tp = a.TpDb + dtp + (hay ? 1.0 : RocolaOsEstimaPicoDb);
                 como = "su medida A " + a.Lufs.ToString("0.0", CultureInfo.InvariantCulture) + " LUFS, " + a.TpDb.ToString("0.0", CultureInfo.InvariantCulture) + " dBTP"

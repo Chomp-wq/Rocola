@@ -204,7 +204,14 @@ namespace Rocola
             string porque;
             try
             {
-                if (source.WaveFormat.Channels == 2 && source.WaveFormat.SampleRate >= 8000) return RocolaOsArmaNueva(t, source, saltadoSeg);
+                if (source.WaveFormat.Channels == 2 && source.WaveFormat.SampleRate >= 8000)
+                {
+                    long arma0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    CadenaCancion armada = RocolaOsArmaNueva(t, source, saltadoSeg);
+                    double armaMs = (System.Diagnostics.Stopwatch.GetTimestamp() - arma0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    if (armaMs >= 20) RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "armar la cancion tardo " + (int)armaMs + " ms (la pantalla espera)");   // (la 59: para ver los tirones en el bar)
+                    return armada;
+                }
                 porque = source.WaveFormat.Channels + " canales a " + source.WaveFormat.SampleRate + " Hz";
             }
             catch (Exception ex)

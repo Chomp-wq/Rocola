@@ -197,6 +197,35 @@ namespace Rocola
         public void Dispose() { dentro.Dispose(); }
     }
 
+    // ------------------------------------------------------------------ los marcos del espectro, en memoria nativa (fuera del recolector)
+    internal sealed unsafe class RocolaOsMarcos : IDisposable
+    {
+        private const int PorBloque = 64;                      // (64 x 513 floats: unos 131 KB; malloc devuelve esos trozos al sistema)
+        private readonly int ancho;
+        private readonly List<IntPtr> bloques = new List<IntPtr>();
+        private int n;
+        internal static int Vivos;                             // (bloques sin soltar: para las pruebas)
+        internal RocolaOsMarcos(int ancho) { this.ancho = ancho; }
+        // el lugar del marco siguiente (se escribe entero) y el del marco i
+        internal Span<float> Nuevo()
+        {
+            if (n == bloques.Count * PorBloque)
+            {
+                bloques.Add((IntPtr)System.Runtime.InteropServices.NativeMemory.Alloc((nuint)(PorBloque * ancho * sizeof(float))));
+                System.Threading.Interlocked.Increment(ref Vivos);
+            }
+            return De(n++);
+        }
+        internal Span<float> De(int i) { return new Span<float>((float*)bloques[i / PorBloque] + (i % PorBloque) * ancho, ancho); }
+        public void Dispose() { Libera(); GC.SuppressFinalize(this); }
+        ~RocolaOsMarcos() { Libera(); }                        // (de respaldo, si alguien no suelta)
+        private void Libera()
+        {
+            foreach (IntPtr p in bloques) { System.Runtime.InteropServices.NativeMemory.Free((void*)p); System.Threading.Interlocked.Decrement(ref Vivos); }
+            bloques.Clear(); n = 0;
+        }
+    }
+
     // ------------------------------------------------------------------ lo que sale del descompresor (la medida, primera pasada)
     internal sealed class RocolaOsAnalisisMp3
     {
@@ -220,9 +249,11 @@ namespace Rocola
         private readonly float[] marco = new float[FftN];
         private readonly double[] hann = new double[FftN], dbs = new double[FftN / 2 + 1], ord = new double[9];
         private int enMarco; private long hastaMarco; internal long Marcos, HuecosN, HuecosCand;
-        // cada marco del espectro, por si cae sobre algo roto (Excluye): donde empieza, su potencia (float) y sus huecos
+        // cada marco del espectro, por si cae sobre algo roto (Excluye): donde empieza, su potencia (float) y sus huecos. La potencia (513 floats
+        // por marco) va en memoria nativa (RocolaOsMarcos) y se suelta en Excluye: antes eran ~4,6 MB de objetos vivos por cancion
         private readonly List<long> marcoDesde = new List<long>(1024);
-        private readonly List<float[]> marcoP = new List<float[]>(1024);
+        private RocolaOsMarcos marcoP;
+        private readonly List<bool> marcoQuitado = new List<bool>(1024);
         private readonly List<int> marcoH = new List<int>(1024), marcoC = new List<int>(1024);
         private readonly RocolaOsPreEcoMedidor preEco;
 
@@ -277,7 +308,7 @@ namespace Rocola
         internal void Excluye(List<long> tramos)
         {
             if (enGranulo > 0) CierraGranulo();
-            if (tramos == null || tramos.Count == 0) return;
+            if (tramos == null || tramos.Count == 0) { Suelta(); return; }
             for (int t = 0; t + 1 < tramos.Count; t += 2)
             {
                 int g0 = (int)Math.Max(0, tramos[t] / Granulo), g1 = (int)Math.Min(nPicos - 1, (tramos[t + 1] - 1) / Granulo);
@@ -292,11 +323,19 @@ namespace Rocola
                 long a = marcoDesde[f], z = a + FftN;
                 bool toca = false;
                 for (int t = 0; t + 1 < tramos.Count && !toca; t += 2) if (a < tramos[t + 1] && z > tramos[t]) toca = true;
-                if (!toca || marcoP[f] == null) continue;
-                float[] pf = marcoP[f];
+                if (!toca || marcoQuitado[f] || marcoP == null) continue;
+                Span<float> pf = marcoP.De(f);
                 for (int k = 0; k < pf.Length; k++) acc[k] = Math.Max(0, acc[k] - pf[k]);
-                HuecosN -= marcoH[f]; HuecosCand -= marcoC[f]; Marcos--; marcoP[f] = null;
+                HuecosN -= marcoH[f]; HuecosCand -= marcoC[f]; Marcos--; marcoQuitado[f] = true;
             }
+            GC.KeepAlive(this);
+            Suelta();
+        }
+        // lo guardado para Excluye ya no sirve (se uso, o la medida se corto): se devuelve la memoria
+        internal void Suelta()
+        {
+            if (marcoP != null) { marcoP.Dispose(); marcoP = null; }
+            marcoDesde.Clear(); marcoQuitado.Clear(); marcoH.Clear(); marcoC.Clear();
         }
         private void Marco()
         {
@@ -304,7 +343,8 @@ namespace Rocola
             RocolaOsFft.Hace(re, im, false);
             int nb = FftN / 2;
             double mx = -400;
-            float[] pf = new float[nb + 1];
+            if (marcoP == null) marcoP = new RocolaOsMarcos(nb + 1);
+            Span<float> pf = marcoP.Nuevo();
             for (int k = 0; k <= nb; k++)
             {
                 double p = re[k] * re[k] + im[k] * im[k];
@@ -327,7 +367,8 @@ namespace Rocola
                 if (dbs[k] < env - HuecoDb) HuecosN++;
             }
             Marcos++;
-            marcoDesde.Add(Muestras - FftN + 1); marcoP.Add(pf); marcoH.Add((int)(HuecosN - h0)); marcoC.Add((int)(HuecosCand - c0));
+            marcoDesde.Add(Muestras - FftN + 1); marcoQuitado.Add(false); marcoH.Add((int)(HuecosN - h0)); marcoC.Add((int)(HuecosCand - c0));
+            GC.KeepAlive(this);
         }
 
         // ---- lo medido ----
