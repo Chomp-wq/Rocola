@@ -548,7 +548,7 @@ namespace Rocola
                 entrada = Math.Min(1f, entrada + (float)(dt / 1.5));
             }
             float noche = RocolaOsNebulosasCuenta.Noche(RocolaOsCielo.EstrellasCuadro);
-            float visible = noche * entrada;
+            float visible = noche * entrada * (RocolaOsCielo59.Aire ? RocolaOsCielo59.Despejado : 1f);   // (la 59) las nubes y la bruma la tapan
             if (!(visible > 0.002f)) { estadoFijo = "dia"; estadoCifras = false; return; }
             float fuerza = RocolaOsNebulosas.Fuerza; int reac = RocolaOsNebulosas.Reaccion;
             float[] al = alfas; float[] kk = ks; uint[] tn = tintes; float[] cl = lumas;
