@@ -839,7 +839,7 @@ namespace Rocola
             RocolaOsFv3GuiaPideHorneo(t);   // y, si falta, que se hornee (al entrar la atraccion: hay 12 s hasta que salga la primera vez)
             if (t.Has) return;
             if (t.Fin > 0 && t.Fin + RocolaOsGuia.RepiteMs > rocolaOsGuiaProxima) rocolaOsGuiaProxima = t.Fin + RocolaOsGuia.RepiteMs;
-            if (ahora < rocolaOsGuiaProxima) return;
+            if (ahora < rocolaOsGuiaProxima || RocolaOsFiestaLibreVa) return;   // (la 59: en la fiesta libre la guia no sale, habla de echar moneda)
             if (searchOpen || configMode || ajustesAbiertos || AsistenteVisible || videoOn || !AvisoClaro()) return;
             if (t.Bmp == null || t.Creditos != CreditsPerCoin || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != RocolaOsFv3GuiaFamilia() || t.Subida != t.Ver) return;   // aun no estan los dibujos (horneados y subidos a la tarjeta): se espera
             if (HayTopNoche())   // (la lista de «lo mas pedido» ocupa la pantalla 15 s de cada 45: la animacion no sale en sus ultimos 9 s de escaparate ni mientras sale; si la lista le cae encima, se para y sigue)
