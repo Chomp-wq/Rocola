@@ -39,9 +39,19 @@ namespace Rocola
         private int rocolaOsDoceHecha, rocolaOsDoceMirada;   // el ano en que ya sono la navidena de las 12, y en que ya se tiraron las pensadas
         // la hora de verdad (o la de ROCOLA_CIELO_FECHA en las pruebas)
         private static bool RocolaOsDoceHora(DateTime t) { return t.Month == 12 && t.Day == 25 && t.Hour < RocolaOsDoce.HorasCancion; }
+        // (se apunta en un archivo: cada reapertura de la madrugada metia otra)
+        private static string RocolaOsDoceArchivo() { return System.IO.Path.Combine(CarpetaDatos, "rocola_doce.txt"); }
+        private bool rocolaOsDoceLeida;
+        private void RocolaOsDoceLee()
+        {
+            if (rocolaOsDoceLeida) return;
+            rocolaOsDoceLeida = true;
+            try { int a; if (System.IO.File.Exists(RocolaOsDoceArchivo()) && int.TryParse(System.IO.File.ReadAllText(RocolaOsDoceArchivo()).Trim(), out a)) rocolaOsDoceHecha = a; } catch { }
+        }
         internal void RocolaOsDoceLatido()
         {
             DateTime t = RocolaOsCielo.AhoraLocal();
+            if (RocolaOsDoceHora(t)) { RocolaOsDoceLee(); if (rocolaOsDoceHecha == t.Year) return; }
             if (!RocolaOsDoce.Va || !RocolaOsDoceHora(t) || rocolaOsDoceMirada == t.Year) return;
             rocolaOsDoceMirada = t.Year;
             if (!RocolaOsInfEncendido) return;
@@ -59,7 +69,10 @@ namespace Rocola
         private void RocolaOsDocePuso()
         {
             DateTime t = RocolaOsCielo.AhoraLocal();
-            if (RocolaOsDoceHora(t)) rocolaOsDoceHecha = t.Year;
+            if (!RocolaOsDoceHora(t)) return;
+            rocolaOsDoceHecha = t.Year;
+            string f = RocolaOsDoceArchivo(), v = t.Year.ToString();
+            System.Threading.ThreadPool.QueueUserWorkItem(x => { try { System.IO.File.WriteAllText(f, v); } catch { } });
         }
     }
 
