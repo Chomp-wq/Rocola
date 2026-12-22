@@ -758,7 +758,7 @@ namespace Rocola
         // LA LETRA ♫ EN LA PARED (el dueno la quito el 22-11-2026, «cargan muy lento las caratulas», y el 24-11 dijo «voy a regresar la pared de
         // discos de spotify la proxima semana»; vuelve el 27-11-2026 con las portadas a la mano, RocolaOs.ParedPortadas.cs): lo reciente al
         // final del abecedario, con el icono de Spotify en su casilla
-        // (RocolaOs.ParedIcono.cs). false la vuelve a quitar (un disco de Spotify abierto desde el buscador vuelve al buscador con REGRESAR).
+        // (el icono de su casilla se quito: estaba en git). false la vuelve a quitar (un disco de Spotify abierto desde el buscador vuelve al buscador con REGRESAR).
         internal const bool RocolaOsSpotifyLetraEnLaPared = false;   // (27-11-2026, el dueno: «Lo de la casilla final con icono de Spotify quitala, esa casilla no tiene utilidad realmente»)
         // LA LETRA: lo reciente. Si alguien esta mirando la letra, su disco sigue elegido.
         private void RocolaOsSpotifyCatalogoRehaceLetra()
