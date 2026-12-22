@@ -440,9 +440,10 @@ def escena_apagada():
     si('no escribe ningun archivo del celular nuevo', not [x for x in os.listdir(r.d) if x.startswith('rocola_c59')], os.listdir(r.d))
     r.cierra()
 
-for e in ESCENAS:
-    try: globals()['escena_' + e]()
-    except Exception as ex:
-        import traceback; traceback.print_exc(); si('la escena %s termina' % e, False, ex)
-print('\n%d bien, %d mal' % (bien, mal))
-sys.exit(1 if mal else 0)
+if __name__ == '__main__':   # (entera.py de celular59 usa esta misma rocola de prueba)
+    for e in ESCENAS:
+        try: globals()['escena_' + e]()
+        except Exception as ex:
+            import traceback; traceback.print_exc(); si('la escena %s termina' % e, False, ex)
+    print('\n%d bien, %d mal' % (bien, mal))
+    sys.exit(1 if mal else 0)

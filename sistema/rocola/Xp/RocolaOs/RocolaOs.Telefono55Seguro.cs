@@ -220,7 +220,7 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
         {
             string p = RocolaOsTelefonoPagina.PaginaEnlaza("");
             p = p.Replace("if(x[0]==200&&x[1].llave){", "if(x[0]==200&&x[1].seguro){location.replace('/s/?nuevo=1'+location.hash);return}if(x[0]==200&&x[1].llave){");
-            int i = p.IndexOf("<h1>", StringComparison.Ordinal);
+            int i = p.IndexOf("<h1", StringComparison.Ordinal);   // (sin «>»: el titulo del celular nuevo lleva estilo)
             return i < 0 ? p : p.Substring(0, i) + FirmaJs + p.Substring(i);
         }
 

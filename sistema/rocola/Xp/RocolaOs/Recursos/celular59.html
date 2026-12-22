@@ -329,7 +329,7 @@ const QUI={moneda:'Con moneda',celular:'Desde un teléfono',encargado:'La puso e
 const enlazarAviso=()=>E.t55tel&&E.t55tel.avisoEnlazar?`<div class="ban ojo" data-k="t1"><span class="e"><b>Vuelve a enlazar este teléfono</b><br><span class="pq">Para que su llave ya no viaje por el WiFi (Ctrl+F3 → Teléfono). Se enlaza con el mismo nombre; no pierdes nada.</span></span></div>`:'';
 function avisosHtml(){
   let h=enlazarAviso();
-  ((E.ideas&&E.ideas.avisos)||[]).forEach(a=>{h+=`<div class="ban mal" data-k="i${esc(a.id)}">${gi('ban','ro_')}<span class="e sube_"><b>${esc(a.t)}</b><br><span class="pq">${esc(a.d)}</span>${a.q?`<br><span class="pq">${esc(a.q)}</span>`:''}</span></div>`});
+  (!C().avisos&&E.ideas&&E.ideas.avisos||[]).forEach(a=>{h+=`<div class="ban mal" data-k="i${esc(a.id)}">${gi('ban','ro_')}<span class="e sube_"><b>${esc(a.t)}</b><br><span class="pq">${esc(a.d)}</span>${a.q?`<br><span class="pq">${esc(a.q)}</span>`:''}</span></div>`});
   (C().avisos||[]).filter(a=>a.id!='silencio').forEach(a=>{h+=`<div class="ban ${a.tono=='mal'?'mal':a.tono=='ojo'?'ojo':''}" data-k="a${esc(a.id)}" style="align-items:flex-start"><span class="e sube_"><b>${esc(a.texto)}</b>${a.mas?`<br><span class="pq">${esc(a.mas)}</span>`:''}${a.boton?`<br><button type="button" class="pil" data-a="aviso-boton" data-id="${esc(a.id)}" style="margin-top:8px;background:var(--g);color:#fff">${esc(a.boton)}</button>`:''}</span><button type="button" class="red sf" data-a="enterado" data-id="${esc(a.id)}" aria-label="Quitar el aviso">${ic('x')}</button></div>`});
   return h}
 function silencioHtml(){
