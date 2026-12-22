@@ -32,19 +32,23 @@ namespace Rocola
         internal static List<KeyValuePair<RocolaOsFicha, int>> RocolaOsPeorSuenan(ICollection<RocolaOsFicha> fichas, Dictionary<string, int> veces, int cuantas)
         {
             List<KeyValuePair<RocolaOsFicha, int>> l = new List<KeyValuePair<RocolaOsFicha, int>>();
-            foreach (RocolaOsFicha f in fichas)
-            {
-                if (f == null || f.Alg != RocolaOsFicha.Algoritmo || f.Defecto <= 0) continue;
-                int v = 0; if (veces != null && f.Ruta != null) veces.TryGetValue(f.Ruta, out v);
-                l.Add(new KeyValuePair<RocolaOsFicha, int>(f, v));
-            }
-            l.Sort((a, b) =>
+            // (la 59) solo se guardan las 'cuantas' mejores, en su orden: no hace falta ordenar todas
+            Comparison<KeyValuePair<RocolaOsFicha, int>> antes = (a, b) =>
             {
                 double pa = Math.Max(1, a.Value) * a.Key.Defecto, pb = Math.Max(1, b.Value) * b.Key.Defecto;
                 int r = pb.CompareTo(pa);
                 return r != 0 ? r : string.Compare(a.Key.Ruta, b.Key.Ruta, StringComparison.OrdinalIgnoreCase);
-            });
-            if (l.Count > cuantas) l.RemoveRange(cuantas, l.Count - cuantas);
+            };
+            foreach (RocolaOsFicha f in fichas)
+            {
+                if (f == null || f.Alg != RocolaOsFicha.Algoritmo || f.Defecto <= 0) continue;
+                int v = 0; if (veces != null && f.Ruta != null) veces.TryGetValue(f.Ruta, out v);
+                KeyValuePair<RocolaOsFicha, int> nueva = new KeyValuePair<RocolaOsFicha, int>(f, v);
+                if (l.Count >= cuantas && (cuantas <= 0 || antes(nueva, l[l.Count - 1]) >= 0)) continue;
+                int i = l.Count; while (i > 0 && antes(nueva, l[i - 1]) < 0) i--;
+                l.Insert(i, nueva);
+                if (l.Count > cuantas) l.RemoveAt(l.Count - 1);
+            }
             return l;
         }
 
