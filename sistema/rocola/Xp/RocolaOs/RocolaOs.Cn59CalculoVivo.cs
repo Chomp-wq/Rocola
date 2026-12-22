@@ -143,8 +143,8 @@ namespace Rocola
 
             // la escena: el horizonte, cuanto se oscurece y el agua, sin golpes (0,4 s)
             double ho = Lim(e.Horizonte / e.Alto - .012);
-            double tono = e.Modo == 2 ? .40 : e.Modo == 3 || e.Modo == 4 ? .22 : .10;
-            tono = Mez(tono, .16, Lim(e.Reposo)) + .06 * Lim((1 - e.Calma) / .65);
+            double tono = e.Modo == 4 ? .40 : e.Modo == 3 ? .22 : .176;   // (la tabla de la maqueta: atraccion, disco, pared y buscador)
+            tono = Mez(tono, .10, Lim(e.Reposo));
             double agua = e.Modo == 4 || e.Reposo > .5f ? 1 : -1;
             double kl = primero ? 1 : 1 - Math.Exp(-dt / .13);
             if (hoLiso < 0) hoLiso = ho;
@@ -172,8 +172,11 @@ namespace Rocola
             {
                 A = astros, Lst = lst, Hora = horaL, Lat = latL, T = e.Ms / 1000.0, Dt = dt, Ho = hoLiso, Oscuro = oscuroLiso, Agua = aguaLisa,
                 DirX = RocolaOsCieloReal.DirX, Soplo = soplo, Ancho = e.Ancho, Alto = e.Alto, C = C, Rayo = rayo, RayoX = rx, RayoY = ry, Ritmo = ritmo, Latido = latido,
+                SinLuna = (p != null && !p.LunaDelCielo) || astros.Fase < Form1.LunaMinima,
+                Eclipse = f.Esp != null ? f.Esp.Cubierta : 0,
             };
             Haz(x, j, c, ref Luz);
+            c.LunaTapa *= Form1.RocolaOsLunaEscala();
             c.Listo = true; primero = false;
         }
     }

@@ -95,6 +95,7 @@ namespace Rocola
             r.Restart();
             for (int nivel = 0; nivel < 3; nivel++)
             {
+                RocolaOsCnMotor.Vistas = 0;
                 int n = Hasta(nivel);
                 Ve(n > 0, "nivel " + nivel + ": compila, sube y pinta (a los " + n + " cuadros, " + r.ElapsedMilliseconds + " ms)");
                 if (n < 0) { Console.WriteLine("  motivo: " + RocolaOsCnMotor.Motivo); return 1; }
@@ -104,7 +105,7 @@ namespace Rocola
                     {
                         Pon(hora, clima);
                         dado.Modo = clima == 5 ? 2 : 1;
-                        for (int k = 0; k < (dado.Modo == 2 ? 26 : 9); k++) Cuadro(nivel);
+                        for (int k = 0; k < (dado.Modo == 2 ? 26 : 18); k++) Cuadro(nivel);
                         if (GlMas.GetError() != 0) errores++;
                         double l = Luz();
                         if (clima == 0 && hora == 4) medio = l;
@@ -112,6 +113,8 @@ namespace Rocola
                         if (carpeta != null && nivel == 2 && clima == 1) { Directory.CreateDirectory(carpeta); f.Captura(Path.Combine(carpeta, "cn-" + (hora * 3) + ".ppm")); }
                     }
                 dado.Modo = 1;
+                int fr = nivel == 0 ? 14 : 18;
+                Ve(RocolaOsCnMotor.Vistas == (1 << fr) - 1, "nivel " + nivel + ": se pintan las " + fr + " franjas de nubes (bits " + Convert.ToString(RocolaOsCnMotor.Vistas, 2) + ")");
                 Ve(errores == 0, "nivel " + nivel + ": 8 horas x 6 climas sin errores de GL (" + errores + " con error)");
                 Ve(medio > media + .1, "nivel " + nivel + ": el mediodia (" + medio.ToString("0.00") + ") sale mas claro que la medianoche (" + media.ToString("0.00") + ")");
             }

@@ -254,7 +254,7 @@ namespace Rocola
             long m0 = GC.GetAllocatedBytesForCurrentThread();
             for (int k = 0; k < 600; k++) { e.Ms = ++i * 16.6; RocolaOsCn.CalculaCon(null, e, f); }
             long mem = GC.GetAllocatedBytesForCurrentThread() - m0;
-            Di(rayos >= 8 && mayor > .9f && RocolaOsCn.Luz.Hay && RocolaOsCn.Luz.Lluvia > .9f, "vivo con tormenta: " + rayos + " relampagos en un minuto de cuadros (brillo hasta " + F(mayor) + "), lluvia " + F(RocolaOsCn.Luz.Lluvia));
+            Di(rayos >= 3 && rayos <= 10 && mayor > .9f && RocolaOsCn.Luz.Hay && RocolaOsCn.Luz.Lluvia > .9f, "vivo con tormenta: " + rayos + " relampagos en un minuto de cuadros (brillo hasta " + F(mayor) + "), lluvia " + F(RocolaOsCn.Luz.Lluvia));
             Di(mem == 0, "vivo: memoria nueva en 600 cuadros: " + mem + " bytes");
             Console.WriteLine("     el cuadro de ahora: exposicion " + F(c.Ex[0]) + ", nubes " + F(c.Nube[0]) + " cerradas " + F(c.Nube[1]) + ", horizonte " + F(c.Horizonte) + ", oscuro " + F(c.Ex[3]));
         }

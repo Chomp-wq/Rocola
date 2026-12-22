@@ -58,8 +58,10 @@ namespace Rocola
         internal static bool NoPuede { get { return noPuede; } }
         internal static bool Lista { get { return !noPuede && iCur >= 0 && nivelHecho >= 0; } }
         internal static int NivelHecho { get { return nivelHecho; } }
+        internal static bool Asentado { get { return Lista && sucio <= 0; } }   // (la medida: ya no se rehacen las nubes de prisa)
+        internal static bool Tiene { get { return compilados > 0 || subidos > 0; } }
         // (pruebas y medidas) cuanto se ha pintado en el cuadro de ahora
-        internal static int Vueltas, FranjasNube, FranjasC;
+        internal static int Vueltas, FranjasNube, FranjasC, Vistas;   // (Vistas: un bit por franja de nube pintada)
         internal static string Motivo = "";
 
         private static void Falla(string que)
@@ -122,7 +124,7 @@ namespace Rocola
             Prog r = new Prog { P = p };
             GL.UseProgram(p);
             // cada muestreador, en su unidad de siempre
-            string[] nom = { "uA", "uB", "uC", "uE", "uN", "uGr", "uM", "uVL", "uF", "uD", "uP", "uQ", "uT" };
+            string[] nom = { "uA", "uB", "uC", "uE", "uN", "uGr", "uM", "uVL", "uF", "uD", "uP", "uQ", "uLT" };
             int[] uni = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2 };
             for (int i = 0; i < nom.Length; i++) { int l = GL.GetUniformLocation(p, nom[i]); if (l >= 0) GL.Uniform1i(l, uni[i]); }
             return r;
@@ -142,7 +144,26 @@ namespace Rocola
                 default: p = progLuna = Enlaza("luna", RocolaOsCnGlsl.VsPantalla, RocolaOsCnGlsl.FsLuna); break;
             }
             if (p == null) { Falla("un sombreador no compila"); return; }
+            Calienta(p);
             compilados++;
+        }
+
+        // el primer dibujo de cada programa, aqui (1 punto en una imagen aparte): la tarjeta acaba de compilarlo ahora y no a media pantalla despues
+        private static void Calienta(Prog p)
+        {
+            uint t, f;
+            GL.ActiveTexture(GL.TEXTURE0 + 10);
+            bool ok = Imagen(4, 4, out t, out f);
+            if (ok)
+            {
+                GL.Disable(GL.BLEND); GL.Viewport(0, 0, 4, 4);
+                GL.Enable(GL.SCISSOR_TEST); GL.Scissor(0, 0, 1, 1);
+                GL.EnableVertexAttribArray(0); GL.UseProgram(p.P);
+                Llena();
+                GL.Disable(GL.SCISSOR_TEST);
+            }
+            BorraF(ref f); Borra(ref t);
+            while (GlMas.GetError() != 0) { }
         }
 
         // ------------------------------------------------------------ texturas
@@ -248,7 +269,9 @@ namespace Rocola
             int alto = (v.Nh + v.Fr - 1) / v.Fr;
             for (int i = 0; i < cuantas; i++)
             {
-                int n = n0 % v.Fr, f = (n * 7) % v.Fr, vu = n0 / v.Fr;
+                // (el paso sin divisores comunes con Fr, para que salgan todas las franjas: con 14, 7 solo daba la 0 y la 7)
+                int n = n0 % v.Fr, f = (n * (v.Fr % 7 == 0 ? 5 : 7)) % v.Fr, vu = n0 / v.Fr;
+                Vistas |= 1 << f;
                 float al = alfaFija >= 0 ? (vu == 0 ? 1f : alfaFija) : 1f / (vu + 1);
                 GlMas.BlendColor(0, 0, 0, al);
                 GL.Uniform1f(p.U("uJ"), (float)(vu * .61803 % 1));
@@ -300,7 +323,7 @@ namespace Rocola
             V4(p, "uNa", c.GasA); V4(p, "uNb", c.GasB);
             GL.Uniform2f(p.U("uAs"), c.SolXy[0], c.SolXy[1]); GL.Uniform2f(p.U("uAl"), c.LunaXy[0], c.LunaXy[1]); GL.Uniform2f(p.U("uVi"), c.Vi[0], c.Vi[1]);
             V4(p, "uFa", c.Fa);
-            GL.Uniform1f(p.U("uT"), (float)(c.T % 4096)); GL.Uniform1f(p.U("uHo"), c.Horizonte); GL.Uniform1f(p.U("uAsp"), anchoHecho / (float)altoHecho);
+            GL.Uniform1f(p.U("uT"), (float)(c.T % 10000));   // (10000: todos los movimientos repiten sin salto) GL.Uniform1f(p.U("uHo"), c.Horizonte); GL.Uniform1f(p.U("uAsp"), anchoHecho / (float)altoHecho);
             int alto = (ch + 3) / 4;
             GL.Enable(GL.SCISSOR_TEST); GL.Scissor(0, franja * alto, cw, alto);
             Llena(); FranjasC++;
@@ -313,6 +336,7 @@ namespace Rocola
         {
             if (noPuede) return false;
             FranjasNube = FranjasC = 0;
+            if (quiere < 0) { Suelta(); return false; }   // (la medida dijo «el de antes»: se suelta todo)
             if (!probado)
             {
                 probado = true;
@@ -339,7 +363,7 @@ namespace Rocola
             GlMas.ColorMask(1, 1, 1, 1);
             // a) las nubes
             bool nubesEnteras = n0 >= v2.Fr;
-            if (!nubesEnteras) Nubes(c, Math.Min(4, v2.Fr - n0), -1);
+            if (!nubesEnteras) Nubes(c, Math.Min(2, v2.Fr - n0), -1);
             else
             {
                 int cuantas = sucio > 0 ? 4 : 1;
@@ -348,12 +372,19 @@ namespace Rocola
             }
             if (n0 < v2.Fr) return false;
             // b) los rayos entre las nubes
-            if (cuenta % 8 == 1 || iCur < 0) Rayos(c);
+            if (cuenta % 8 == 1 || (iCur < 0 && franjas == 0)) Rayos(c);
             // c) todo junto, repartido en la vuelta
-            if (paso == 0) { vuelta = d.Modo == 2 ? 12 : 4; franjas = 0; Foto(c); }
-            if (iCur < 0) { while (franjas < 4) Todo(franjas++); iPrev = iCur = iSig; iSig = 1; paso = 0; Vueltas++; }
+            // (la primera imagen, tambien una franja por cuadro: hasta entonces sigue el cielo de antes. El ligero da la vuelta en 8 y no en 4)
+            if (iCur < 0)
+            {
+                if (franjas == 0) { vuelta = 4; Foto(c); }
+                Todo(franjas++);
+                if (franjas < 4) return false;
+                iPrev = iCur = iSig; iSig = 1; paso = 0; franjas = 0; Vueltas++;
+            }
             else
             {
+                if (paso == 0) { vuelta = d.Modo == 2 ? 12 : nivelHecho == 0 ? 8 : 4; franjas = 0; Foto(c); }
                 if (franjas < 4 && paso >= franjas * vuelta / 4) Todo(franjas++);
                 paso++;
             }
@@ -385,10 +416,10 @@ namespace Rocola
                 if (d.Vertices > 0) GL.DrawArrays(GL.TRIANGLES, 0, d.Vertices);
             }
             float* q = stackalloc float[12];
-            // f) el relampago, sin esperar la vuelta (la mitad de arriba)
+            // f) el relampago, sin esperar la vuelta (de arriba al horizonte)
             if (c.Rayo > .004f)
             {
-                Cuadrito(q, -.5f, -.5f, d.W - .5f, d.H * .5f);
+                Cuadrito(q, -.5f, -.5f, d.W - .5f, d.H * (1f - c.Horizonte));
                 GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE);
                 GL.UseProgram(progRayo.P); GL.Uniform2f(progRayo.U("m"), mx, my);
                 GlMas.Uniform4f(progRayo.U("uR"), c.Rayo, c.RayoX, c.RayoY, d.W / (float)d.H);
@@ -417,7 +448,7 @@ namespace Rocola
                 GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE);
                 Prog e = progE;
                 GL.UseProgram(e.P); M3(e, "uIn", c.In); Camara(e, c);
-                GlMas.Uniform4f(e.U("uS"), (float)(c.T % 4096), c.Estrellas * (1 + c.Latido), d.W / 1280f, 1f);
+                GlMas.Uniform4f(e.U("uS"), (float)(c.T % 4096), c.Estrellas, d.W / 1280f, 1f);
                 GlMas.Uniform4f(e.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
                 GL.BindBuffer(GL.ARRAY_BUFFER, vboE);
                 GL.VertexAttribPointer(0, 4, GL.FLOAT, 0, 16, IntPtr.Zero);

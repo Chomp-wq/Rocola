@@ -50,14 +50,17 @@ namespace Rocola
             cnQuiere = false;
             RocolaOsCnMide.Empieza(this);
             int nivel = RocolaOsCnMide.Nivel();   // -1: el de antes
-            if (RocolaOsCn.Encendido && !RocolaOsCnMide.Antes && nivel >= 0 &&   // (midiendo el de antes, el motor no hace nada)
+            RocolaOsCieloFoto fc = RocolaOsCielo.Foto;
+            bool va = RocolaOsCn.Encendido && !RocolaOsCn.Caido && fc != null && fc.Cielo;   // (con «Cielo vivo» apagado tampoco va)
+            if (nivel < 0 && RocolaOsCnMotor.Tiene && stars != null) { cnQuiere = true; cnNivel = -1; }   // (a soltar lo del cielo nuevo)
+            else if (va && !RocolaOsCnMide.Antes && nivel >= 0 &&   // (midiendo el de antes, el motor no hace nada)
                  !RocolaOsCnMotor.NoPuede && stars != null)
             {
                 cnQuiere = true; cnNivel = nivel;
                 try { RocolaOsCn.Calcula(this, RocolaOsCielo.Escena); }
-                catch (Exception ex) { cnQuiere = false; RocolaOs.Falla("cielo nuevo", "sus cuentas", ex); RocolaOsCn.Encendido = false; }
+                catch (Exception ex) { cnQuiere = false; RocolaOs.Falla("cielo nuevo", "sus cuentas", ex); RocolaOsCn.Caido = true; }
             }
-            RocolaOsCn.Va = cnQuiere && RocolaOsCnMotor.Lista && RocolaOsCnMotor.NivelHecho == cnNivel && !RocolaOsCnMide.Antes;
+            RocolaOsCn.Va = cnQuiere && cnNivel >= 0 && RocolaOsCnMotor.Lista && RocolaOsCnMotor.NivelHecho == cnNivel && !RocolaOsCnMide.Antes;
         }
 
         // g2310 (al empezar CieloMedioBase): true si el cielo ya quedo pintado
@@ -85,15 +88,16 @@ namespace Rocola
                 q[3].X = -.5f; q[3].Y = -.5f; q[4].X = x1; q[4].Y = y1; q[5].X = -.5f; q[5].Y = y1;
                 d.Trozos = q; d.Vertices = 6;
             }
-            d.LunaTex = (uint)lunaCieloTex; d.LunaU = lunaCieloU; d.LunaV = lunaCieloV; d.LunaEscala = Form1.RocolaOsLunaEscala();
+            d.LunaTex = LunaDelCielo ? (uint)lunaCieloTex : 0u; d.LunaU = lunaCieloU; d.LunaV = lunaCieloV; d.LunaEscala = Form1.RocolaOsLunaEscala();
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             d.Oro = f != null && f.Esp != null ? f.Esp.Oro : 0f;
             RocolaOsCieloEscena es = RocolaOsCielo.Escena;
-            d.Base = sceneMode == 1 && es.EstadoArriba > h * .5f && es.EstadoArriba < h ? 1f - es.EstadoArriba / h : -1f;
+            // (pared, buscador y disco; en el buscador empieza mas arriba, por el renglon de ayuda)
+            d.Base = sceneMode >= 1 && sceneMode <= 3 && es.EstadoArriba > h * .5f && es.EstadoArriba < h ? 1f - es.EstadoArriba / h + (sceneMode == 2 ? .045f : 0f) : -1f;
             d.Modo = sceneMode; d.Dt = (float)RocolaOsCielo.Escena.Dt;
             bool ok;
             try { ok = stars.CnPinta(d, cnNivel, RocolaOsCn.Va); }
-            catch (Exception ex) { RocolaOs.Falla("cielo nuevo", "pintar", ex); RocolaOsCn.Encendido = false; ok = false; }
+            catch (Exception ex) { RocolaOs.Falla("cielo nuevo", "pintar", ex); RocolaOsCn.Caido = true; ok = false; }
             if (!ok) return false;
             cieloMedioEsteCuadro = true; capaUnicaEsteCuadro = true; stars.VinetaPuntos = false;
             return true;

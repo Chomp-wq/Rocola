@@ -24,6 +24,8 @@ namespace Rocola
         internal RocolaOsCnClima C;
         internal double Rayo, RayoX, RayoY;
         internal double Ritmo, Latido;
+        internal bool SinLuna;              // «sin luna» en los ajustes, o luna nueva: ni disco ni luz
+        internal double Eclipse;            // la parte de la luna tapada (0 a 1): alumbra menos
     }
 
     internal static partial class RocolaOsCn
@@ -73,7 +75,7 @@ namespace Rocola
             Rumbo(a.AlSol, a.AzSol, c.Sol); Rumbo(a.AlLuna, a.AzLuna, c.Luna);
             APantalla(c.Sol, sp, cp, cam0, cam1, c.SolXy); APantalla(c.Luna, sp, cp, cam0, cam1, c.LunaXy);
             double gs = a.AlSol / G, gl = a.AlLuna / G;
-            double noche = 1 - Su(-15, -4.5, gs), lunaOn = Su(-1.2, 2, gl);
+            double noche = 1 - Su(-15, -4.5, gs), lunaOn = x.SinLuna ? 0 : Su(-1.2, 2, gl);
             RocolaOsCnAire.LuzEn(s.TT, .6, Math.Sin(Math.Max(a.AlSol, -.018)), T1);
             RocolaOsCnAire.LuzEn(s.TT, 2.6, Math.Sin(a.AlSol), TN);
             RocolaOsCnAire.LuzEn(s.TT, .6, Math.Sin(Math.Max(.01, a.AlLuna)), T2);
@@ -94,7 +96,7 @@ namespace Rocola
                 for (int k = 0; k < 3; k++) hor[k] += mie_[k] / 3;
             }
             // la exposicion, como la pupila: de dia se cierra, al anochecer se abre hasta un tope
-            double kl = .42 * a.Fase * lunaOn * noche, dia = Su(-7, 9, gs), key = Mez(.115, .185, dia) * (1 + .12 * ta);
+            double kl = .42 * a.Fase * lunaOn * noche * (1 - .6 * Lim(x.Eclipse)), dia = Su(-7, 9, gs), key = Mez(.115, .185, dia) * (1 + .12 * ta);
             double Ex = Math.Min(3400, key * (1 - .36 * C.Ll) / Math.Max(1e-6, Lum(med[0], med[1], med[2])));
             double kn = 1 - .62 * ta;
             Pon(c.CS, TN[0] * .085 * kn, TN[1] * .085 * kn, TN[2] * .085 * kn);

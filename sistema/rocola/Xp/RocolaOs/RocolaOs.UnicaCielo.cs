@@ -77,12 +77,13 @@ namespace Rocola
         {
             Form1 f = this;
             Func<string> sinCielo = UnicaB.Idea("cielo", "Cielo vivo");
+            Func<string> yaNuevo = () => RocolaOsCn.Va ? "Ya viene en el cielo nuevo." : null;
             Func<string> sinLunaReal = UnicaB.Primero(sinCielo, UnicaB.Idea("luna_real", "La luna de verdad"));
             return new[]
             {
                 UnicaTarjeta.Nueva("EL CIELO", unicaCAqua, 0,
                     UnicaB.Funcion("Cielo vivo", "Sigue la hora de afuera: amanecer, día, atardecer y noche.", "cielo"),
-                    UnicaB.Os("El sol cruza el cielo", "Siempre detrás de todo.", "sol", sinCielo),
+                    UnicaB.Os("El sol cruza el cielo", "Siempre detrás de todo.", "sol", UnicaB.Primero(sinCielo, yaNuevo)),
                     // la luna: tres estados que salen de DOS ajustes de hoy (luna_camino de Ctrl+F4 y luna_del_cielo= de Ctrl+F3)
                     UnicaFilas.Eleccion("La luna", "Con su fase de verdad.", new[] { "Su camino", "Su sitio", "Sin luna" },
                         () => !f.lunaDelCielo ? 2 : (RocolaOs.AjusteSiNo("luna_camino") ? 0 : 1),
@@ -92,9 +93,9 @@ namespace Rocola
                     UnicaB.Os("Nubes pintadas", "Con la luz del sol o de la luna.", "nubes", sinCielo)),
                 // (la 59) dos interruptores, cada uno con sus dos claves (cielo_colores + astro_luz y sol_nuevo + luna_nueva)
                 UnicaTarjeta.Nueva("COLORES Y ASTROS", unicaCAqua, 0,
-                    UnicaDos("Colores de cada hora", "Con las nubes y neblina de afuera.", "cielo_colores", "astro_luz", sinCielo),
-                    UnicaDos("Sol y luna nuevos", "Más grande la luna, con su luz.", "sol_nuevo", "luna_nueva", sinCielo),
-                    UnicaB.Os("Nubes con volumen", "Con sombra y luz; el cielo se cierra de verdad.", "nubes_volumen", UnicaB.Primero(sinCielo, UnicaB.Idea("nubes", "Nubes pintadas")), nuevo: true)),
+                    UnicaDos("Colores de cada hora", "Con las nubes y neblina de afuera.", "cielo_colores", "astro_luz", UnicaB.Primero(sinCielo, yaNuevo)),
+                    UnicaDos("Sol y luna nuevos", "Más grande la luna, con su luz.", "sol_nuevo", "luna_nueva", UnicaB.Primero(sinCielo, yaNuevo)),
+                    UnicaB.Os("Nubes con volumen", "Con sombra y luz; el cielo se cierra de verdad.", "nubes_volumen", UnicaB.Primero(sinCielo, UnicaB.Primero(yaNuevo, UnicaB.Idea("nubes", "Nubes pintadas"))), nuevo: true)),
                 UnicaTarjeta.Nueva("LUNAS ESPECIALES", unicaCLila2, 1,
                     UnicaB.Os("Lunas especiales", "Luna de sangre y eclipses en sus fechas, superluna y luna dorada.", "lunas_especiales", sinLunaReal, nuevo: true),
                     UnicaFilas.Deslizador("Rojo de la luna de sangre", "Cuánto tiñe de rojo todo lo demás.", 0, 100,

@@ -58,10 +58,11 @@ namespace Rocola
 
     internal static partial class RocolaOsCn
     {
-        internal const string Clave = "cielo_nuevo", ClaveLuz = "cielo_nuevo_luz", ClaveNivel = "cielo_nuevo_nivel", Funcion = "cielo_nuevo";
+        internal const string Clave = "cielo_nuevo", ClaveLuz = "cielo_nuevo_luz", ClaveNivel = "cielo_nuevo_nivel", Funcion = "cielo_nuevo_59";   // (distinta de la clave «cielo_nuevo»)
         internal static readonly RocolaOsCnCuadro Cuadro = new RocolaOsCnCuadro();
         internal static RocolaOsCnLuz Luz;                // la del cuadro de ahora
         internal static bool Encendido, LuzEncendida;     // las claves, leidas en el Latido (nada de buscarlas por cuadro)
+        internal static bool Caido;                       // fallo una vez: el de antes hasta reabrir
         internal static bool Va;                          // este cuadro lo pinta el cielo nuevo (lo pone el motor al empezar el cuadro)
         internal static bool LuzVa { get { return Va && LuzEncendida && Luz.Hay; } }
         internal static int NivelPedido;                  // 0: el que midio la rocola; 1 ligero, 2 medio, 3 alto

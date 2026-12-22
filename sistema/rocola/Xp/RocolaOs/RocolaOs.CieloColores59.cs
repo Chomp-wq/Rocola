@@ -315,14 +315,14 @@ namespace Rocola
 
         private sealed class Pintor : RocolaOsCieloPintor
         {
-            internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
             internal Pintor() { Quien = "59 colores y resplandor"; Orden = RocolaOsCieloOrden.Luna + 1; }   // (despues de la luna: ya sabe donde esta)
             internal override void Prepara(GpuPanel p)
             {
                 RocolaOsCieloFoto f = RocolaOsCielo.Foto; RocolaOsCieloEscena e = RocolaOsCielo.Escena;
                 if (f == null || e.Ancho < 64 || e.Alto < 64) { Apaga(); return; }
                 Form1 r = RocolaOs.LaRocola;
-                MiraTextos(f, e, e.Modo == 4 && r != null ? r.RocolaOsAtrLista() : 0f);
+                MiraTextos(f, e, e.Modo == 4 && r != null ? r.RocolaOsAtrLista() : 0f);   // (tambien con el cielo nuevo: la estrella)
+                if (RocolaOsCn.Va) return;
                 if (!f.Colores && !f.AstroLuz && !f.LunaNueva) Apaga();
                 else Calcula(f, e, p.LunaDelCielo && p.RocolaOsLunaIluminada() >= Form1.LunaMinima, p.RocolaOsLetraAlfaAhora);
                 Revisa();
