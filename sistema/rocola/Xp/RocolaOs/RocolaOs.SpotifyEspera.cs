@@ -11,6 +11,10 @@ namespace Rocola
 {
     public partial class Form1
     {
+        private partial class PastillaView
+        {
+            internal bool EnVuelo { get { return llegaTick != 0 && unchecked(Environment.TickCount - llegaTick) < 0; } }   // (el boleto aun vuela hacia «En cola»)
+        }
         internal const string RocolaOsSpEsperaFuncion = "spotify_espera";
         internal const long RocolaOsSpEsperaTopeMs = 600000;
 
