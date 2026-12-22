@@ -249,3 +249,11 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - Spotify: `SPOTIFY_SOLOIST.md`, `FASE11_spotify-nivela.md`, `FASE11_paredes-buscador.md`, `FASE11_pared-generos.md`, `REVISION_SPOTIFY_2026-11-23.md`.
 - Sistema: `sistema/LEEME.md`, `sistema/ACT_a10-7870k.md`, `sistema/INTEGRACION_ROCOLA_XP.md`, `sistema/rapida.sh`.
 - Juntas y pruebas: `sistema/rocola/Xp/FASE11_JUNTAS.md`, `Pruebas/RocolaOs/LEEME.md`.
+
+## 8. Ideas revisadas, esperando la decision del dueno
+
+- **La estrella adivina el artista, como Akinator (22-12-2026).** El dueno: «me gustaría que el asistente pueda adivinar una canción o artista en base a ciertas preguntas, como AKINATOR, sería una cuarta opción en su menú, pero primero revisa si es viable». VIABLE para artistas y sin IA: una tabla con datos de cada artista y cuentas (se elige la pregunta que mas separa, una respuesta mala resta pero no descarta). Preguntas de botones con «No sé»: quien canta (hombre, mujer, grupo), que musica, de que epoca, de donde, si vive, si salio en peliculas o novelas, como es su nombre. Al final, 8 portadas; elegido el artista, sus 10 mejores canciones («Lo mejor de ARTISTA»).
+  - Simulado con datos reales (catalogo + Wikidata, CC0; popularidad supuesta), 800 artistas, 1 de cada 10 respuestas mal y 1 de cada 8 «No sé»: el artista sale en las primeras 8 portadas 62 % de las veces tras 5 preguntas, 80 % con una pregunta y otra pantalla mas; con respuestas perfectas, 85 % y 92 %. Con 300 artistas, 75 % y 89 %; con 1 500, 62 % y 75 %. A la primera, uno solo: 24 % (por eso 8 portadas).
+  - Lo que falta: los datos. Por el identificador de Spotify, Wikidata tiene 1 682 de los 3 000 artistas mas conocidos del catalogo; los demas, por MusicBrainz (CC0) y revisando a mano unos 500. Falta tambien «con que se acompana» (mariachi, acordeon, tambora, trio): solo 41 de 136 regionales lo traen.
+  - Adivinar la CANCION directo no: no hay datos de que trata cada una, y LRCLIB no busca por un pedazo de letra (probado con tres).
+  - Se propuso para la 60, con maqueta primero.
