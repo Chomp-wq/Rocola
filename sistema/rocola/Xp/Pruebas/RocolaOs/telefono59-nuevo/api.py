@@ -127,7 +127,7 @@ def escena_fila():
        all(k in c for k in ('fila', 'resta', 'aleatorio', 'repetir', 'volumen', 'silencio', 'avisos', 'respaldo', 'version', 'nuevo', 'cambios')) and c['respaldo'] == 'Nunca' and c['version'] == 59 and c['nuevo'] == 1 and c['cambios'] == 0, c)
     si('las de cliente dicen «moneda», con segundos y minutos', all(x['por'] == 'moneda' and x['seg'] > 0 and x['min'] >= 0 for x in c['fila']) and c['resta'] > 0, c)
     ee = estado(KE)
-    si('encargado: c59 solo trae fila y resta', sorted((ee.get('c59') or {}).keys()) == ['fila', 'resta'], ee.get('c59'))
+    si('encargado: c59 solo trae fila, resta y por donde va (para la letra)', sorted((ee.get('c59') or {}).keys()) == ['dur', 'fila', 'pos', 'resta'], ee.get('c59'))
     cr0 = creditos()
     cod = [(x, pide('GET', x, k=KE)[0]) for x in SOLO_DUENO_GET] + [(x, pide('POST', x, k=KE)[0]) for x in SOLO_DUENO_POST]
     si('encargado: 403 en las %d rutas que son solo del dueño' % len(cod), all(v == 403 for _, v in cod), [x for x in cod if x[1] != 403])
