@@ -18,7 +18,7 @@ PUERTO=${PUERTO:-18841}
 CAPS=${CAPS:-$G/capturas}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
 rm -rf "$W"; mkdir -p "$W/run" "$CAPS"
-if [ -z "${DATOS0:-}" ]; then bash "$G/datos.sh" "$W/datos0" > /dev/null || exit 1; DATOS0=$W/datos0; fi
+if [ -z "${DATOS0:-}" ]; then DUR=${DUR:-120} bash "$G/datos.sh" "$W/datos0" > /dev/null || exit 1; DATOS0=$W/datos0; fi
 d="$W/datos"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/
 # por pedir encendido (de fabrica desde la 55), sin la llave segura (T1) y con los roles (T2); lo que se mueve solo en la pantalla, quieto
 printf 'telefono_pedir=1\r\ntelefono_seguro=0\r\ntelefono_roles=1\r\ncielo=0\r\nfiestas=0\r\nclima=0\r\ncelular_nuevo=0\r\n' > "$d/rocola_os.txt"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# LA FILA Y EL BUSCADOR DEL TELEFONO CON PORTADAS (la 57): arma la carpeta de partida con musica INVENTADA (tonos de 25 s hechos con ffmpeg) y nombres largos, para ver que el
+# LA FILA Y EL BUSCADOR DEL TELEFONO CON PORTADAS (la 57): arma la carpeta de partida con musica INVENTADA (tonos de DUR segundos, 25 si no se dice, hechos con ffmpeg) y nombres largos, para ver que el
 # nombre completo se lee y que cada disco trae su portada. Ningun nombre es de un artista de verdad.
 #   bash datos.sh CARPETA     (la rehace: CARPETA/musica/... y CARPETA/rocola_teclas.txt)
 #   - Cinco discos con portada: degradado con su nombre (cover.jpg de 600 px; uno de 1400 px, que la rocola lee reducida; uno en PNG, folder.png).
@@ -12,7 +12,7 @@ rm -rf "$D"; mkdir -p "$D/musica"
 n=0
 tono() { # CARPETA ARCHIVO TITULO ARTISTA DISCO
   local c="$D/musica/$1"; mkdir -p "$c"; n=$((n+1))
-  ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$((300 + n * 23)):duration=25:sample_rate=44100" -ac 2 -b:a 96k -id3v2_version 3 \
+  ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$((300 + n * 23)):duration=${DUR:-25}:sample_rate=44100" -ac 2 -b:a 96k -id3v2_version 3 \
     -metadata title="$3" -metadata artist="$4" -metadata album="$5" -metadata track="$n" "$c/${2%.mp3} $3.mp3"   # la rocola toma el nombre del archivo, como en el A4
 }
 portada() { # CARPETA COLOR1 COLOR2 TEXTO LADO ARCHIVO
