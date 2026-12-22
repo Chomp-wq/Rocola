@@ -56,7 +56,7 @@ const ENC_POST = /^api\/(pedir\/(poner|saltar|regresar|mover)|t55\/algo-paso|c59
 const ENC_GET = /^api\/(estado|pedir\/buscar|pedir\/portada|portada|c59\/(buscar|disco|artista|letra))$/;
 
 export function servidor(R) {
-  const manda = (res, st, j) => { res.writeHead(st, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(j)); };
+  const manda = (res, st, j) => { const t = JSON.stringify(j), ya = () => { res.writeHead(st, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(t); }; if (R.lento) setTimeout(ya, R.lento); else ya(); };   // (R.lento: un WiFi lento)
   return http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x'), m = u.pathname.match(/^\/t\/LLAVE\/(.*)$/);
     R.peticiones++;

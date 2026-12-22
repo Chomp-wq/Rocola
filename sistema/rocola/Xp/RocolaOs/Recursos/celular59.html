@@ -130,6 +130,7 @@ const enc=encodeURIComponent,qs=o=>o?Object.keys(o).map(k=>k+'='+enc(o[k])).join
 const mmss=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const lee_=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},pon_=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const NOLLEGO='No llegó a la rocola. Revisa el WiFi.';
+const SINRESP='La rocola no contestó. Revisa el WiFi y mira si ya quedó antes de repetir.';
 
 /* ---------------------------------------------------------------- el estado */
 let E=null,EAt=0,seq=0,vuelo=0,leyendo=false,caidos=0,fuera=false,D={},cancionAnt='';
@@ -195,9 +196,9 @@ async function manda(ruta,q,ya){
   seq++;vuelo++;
   const r=await pide(ruta,'POST',q);
   vuelo--;seq++;
-  if(!r){if(!fuera)avisa(NOLLEGO);$('#tel').classList.add('sinred');lee();return null}
+  if(!r){if(!fuera)avisa(SINRESP);$('#tel').classList.add('sinred');lee();return null}
   if(r.st!=200||r.j.error){avisa(esc(r.j.error||'No se pudo.'));lee();return null}
-  estado(r.j);return r.j}
+  if(!vuelo)estado(r.j);return r.j}
 async function trae(ruta,q){
   const r=await pide(ruta,'GET',q);
   if(!r)return null;
@@ -616,13 +617,13 @@ V.sec=x0=>{
 async function ajIdx(){const r=await pide('api/ajustes');D.ajAbierto=true;if(r&&r.st==200&&r.j.aj&&r.j.aj.secciones){D.ajIdx=r.j.aj.secciones;pinta()}}
 const vq=()=>{const x=nodoVista().x;return{s:x.s,p:x.p||0,h:x.h||''}};
 async function ajCarga(fresco){
-  const n=nodoVista();if(n.v!='sec'||D.ajOcup&&!fresco)return;D.ajOcup=true;
+  const n=nodoVista(),yy=D.ajN;if(n.v!='sec'||D.ajOcup&&!fresco)return;D.ajOcup=true;
   const r=await pide('api/ajustes/ver','GET',Object.assign(vq(),fresco?{fresco:1}:{}));D.ajOcup=false;D.ajAbierto=true;
   if(!r||nodoVista()!==n)return;
   if(r.st!=200){avisa(esc(r.j.error||'No se pudo.'));if(r.st==404||r.st==409)atras();return}
-  if(r.j.aj){D.aj=r.j.aj;pinta()}}
+  if(r.j.aj&&!D.ajV&&yy===D.ajN){D.aj=r.j.aj;pinta()}}
 function ajResp(r,rep){
-  if(!r){avisa(NOLLEGO);return}
+  if(!r){avisa(SINRESP);return}
   if(r.st!=200){avisa(esc(r.j.error||'No se pudo.'));ajCarga(true);return}
   const a=r.j.aj||{};
   if(a.pregunta){const q=a.pregunta;
@@ -634,7 +635,15 @@ function ajResp(r,rep){
   if(a.t){D.aj=a;pinta()}
   if(a.hecho)avisa('Hecho.');
   lee()}
-async function ajPon(t,f,n,v){ajResp(await pide('api/ajustes/pon','POST',Object.assign(vq(),{t:t,f:f,n:n,v:v})))}
+/* los toques seguidos en un ajuste esperan 0,3 s y va solo el ultimo valor (la rocola contesta «Demasiado rapido» a muchos seguidos y ese paso se perdia).
+   D.ajN: cuantas veces se toco; D.ajV: cuantas ordenes estan por salir o sin contestar (mientras, ajCarga no pinta lo viejo) */
+function ajPon(t,f,n,v){
+  const y=D.ajN=(D.ajN||0)+1,q=Object.assign(vq(),{t:t,f:f,n:n,v:v}),p=D.ajP;
+  if(p){clearTimeout(p.t);if(p.n!=n)p.ya();else D.ajV--}
+  D.ajV=(D.ajV||0)+1;
+  const ya=async()=>{if(D.ajP&&D.ajP.n==n&&D.ajP.t==temp)D.ajP=null;const r=await pide('api/ajustes/pon','POST',q);D.ajV--;
+    if(y==D.ajN||!r||r.st!=200||r.j.aj&&(r.j.aj.pregunta||r.j.aj.abre))ajResp(r)};
+  const temp=setTimeout(ya,300);D.ajP={n:n,t:temp,ya:ya}}
 async function ajBot(t,f,b,l,ok,xs){
   const q=Object.assign(vq(),{t:t,f:f,b:b,l:l},ok?{confirmo:1}:{});(xs||[]).forEach((x,i)=>q['x'+i]=x);
   ajResp(await pide('api/ajustes/boton','POST',q),(n,tx)=>{if(n===undefined)ajBot(t,f,b,l,true,xs);else{const ys=(xs||[]).slice(0,n);ys.push(tx);ajBot(t,f,b,l,false,ys)}})}
@@ -865,7 +874,7 @@ function volumen(pct){
   pct=Math.max(0,Math.min(100,pct));if(!E.volumen)return;
   E.volumen.pct=pct;E.volumen.mudo=false;
   const b=$('[data-bar=vol]');if(b){b.firstElementChild.style.width=pct+'%';b.lastElementChild.textContent='Volumen '+pct+' %';b.setAttribute('aria-valuenow',pct)}
-  seq++;vuelo++;clearTimeout(volT);if(D.volEsp)vuelo--;D.volEsp=true;volT=setTimeout(()=>{D.volEsp=false;vuelo--;manda('api/volumen',{pct:E.volumen.pct})},250)}
+  seq++;vuelo++;clearTimeout(volT);if(D.volEsp)vuelo--;D.volEsp=true;volT=setTimeout(()=>{D.volEsp=false;vuelo--;manda('api/volumen',{pct:pct})},250)}
 const A={
   atras:()=>atras(),
   cierra:()=>cierraHoja(),

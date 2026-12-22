@@ -118,6 +118,8 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   await boton('[data-a="animo"][data-v="2"]', /infinito\?animo=2/);
   await boton('[data-a="vol"][data-v="5"]', /volumen\?pct=75/); await boton('[data-a="vol"][data-v="-5"]', /volumen\?pct=70/);
   { const b = await caja(p, '[data-bar="vol"]'); nada(); await desliza(p, b.x + b.width * .2, b.y + 22, b.x + b.width * .9, b.y + 22); await mandado(p, /volumen\?pct=90/, 'arrastrar la barra de volumen'); ok(R.ordenes.filter(o => /volumen/.test(o)).length <= 3, 'la barra no inunda de ordenes: ' + R.ordenes.length); }
+  // toques seguidos en el volumen con la respuesta lenta: ninguno se pierde
+  { const v0 = R.vol.pct; R.lento = 450; nada(); for (let i = 0; i < 6; i++) { await p.locator('[data-a="vol"][data-v="-5"]').first().click(); await espera(330); } await espera(2500); R.lento = 0; ok(R.vol.pct == v0 - 30, 'seis toques de -5 desde ' + v0 + ': ' + R.vol.pct); R.vol.pct = v0; await espera(2800); }
   await boton('[data-a="mas-asi"]', /inf\/mas-asi/);
   await toca(p, '[data-a="hoja"][data-v="estano"]'); await boton('[data-a="esta-no"][data-v="hoy"]', /esta-no\?que=hoy/);
   await boton('[data-a="enterado"]', /enterado\?id=d1/); ok(await p.locator('[data-k="ad1"]').count() == 0, 'el aviso se va');
@@ -190,6 +192,7 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   await boton('[data-a="aj-int"]', /ajustes\/pon\?s=sonido&p=0&h=&t=0&f=0&n=Modo%20noche&v=0/);
   await boton('[data-a="aj-paso"][data-v="1"]', /ajustes\/pon.*f=1.*v=85/);
   { const b = await caja(p, '[data-bar="aj"]'); nada(); await desliza(p, b.x + b.width * .5, b.y + 22, b.x + 2, b.y + 22); await mandado(p, /ajustes\/pon.*f=1.*v=40/, 'arrastrar un deslizador'); }
+  { await espera(500); nada(); for (let i = 0; i < 3; i++) { await p.locator('[data-a="aj-paso"][data-v="1"]').first().click(); await espera(80); } await espera(900); const o = R.ordenes.filter(x => /ajustes\/pon/.test(x)); ok(o.length == 1 && /f=1.*v=(55|95)\b/.test(o[0]), 'tres pasos seguidos: una sola orden con el final: ' + o); }
   await boton('[data-a="aj-opc"][data-v="2"]', /ajustes\/pon.*f=2.*v=2/);
   await boton('[data-a="aj-bot"][data-l="Probar el pitido"]', /ajustes\/boton\?.*l=Probar/); await p.waitForSelector('[data-a="confirma-si"]'); await boton('[data-a="confirma-si"]', /boton\?.*confirmo=1/);
   await boton('[data-a="aj-lis"][data-i="1"]', /ajustes\/lista\?.*i=1/);
@@ -260,7 +263,7 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
 // ---------------------------------------------------------------- sin WiFi
 {
   const p = await abre(390, 844);
-  R.caida = true; nada(); await toca(p, '.con [data-a="saltar"]'); await p.waitForSelector('#tel.sinred', { timeout: 20000 }); ok(/No llegó a la rocola/.test(await p.locator('#av').textContent()), 'un toque sin WiFi se avisa');
+  R.caida = true; nada(); await toca(p, '.con [data-a="saltar"]'); await p.waitForSelector('#tel.sinred', { timeout: 20000 }); ok(/La rocola no contestó/.test(await p.locator('#av').textContent()), 'un toque sin WiFi se avisa sin asegurar que no entro');
   ok(/Sin conexión con la rocola/.test(await p.locator('#sin').textContent()) && await p.locator('#sin').isVisible(), 'la franja'); await revisa(p, 'sin-conexion');
   R.caida = false; await p.waitForFunction(() => !document.querySelector('#tel').classList.contains('sinred'), null, { timeout: 12000 }); ok(true, 'se recupera solo');
   // la pagina escondida casi no pregunta
