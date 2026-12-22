@@ -170,33 +170,36 @@ namespace Rocola
         {
             if (!VvEsFestejo(ms) || ms > 1700) return;
             float t = (float)ms / 1000f;
-            VvRafaga(x + w * .17f, y + 18, t - .1f, 3, false);
-            VvRafaga(x + w * .84f, y + 18, t - .18f, 31, true);
+            // las dos rafagas en UNA malla: una llamada para las chispas y otra para todo el confeti
+            int n = 0;
+            stars.GlowBatchBegin(VvPiezas * 2);
+            VvRafaga(x + w * .17f, y + 18, t - .1f, 3, false, ref n);
+            VvRafaga(x + w * .84f, y + 18, t - .18f, 31, true, ref n);
+            stars.GlowBatchEnd();
+            if (n > 0) stars.DrawMesh(vvConfeti, n * 2);
         }
+        private const int VvPiezas = 22;
+        private readonly Tarjeta.Vtx[] vvConfeti = new Tarjeta.Vtx[VvPiezas * 2 * 6];
         private static float VvAzar(int i) { double v = Math.Sin(i * 127.1 + 311.7) * 43758.5453; return (float)(v - Math.Floor(v)); }
-        private void VvRafaga(float a, float b, float t, int semilla, bool verde)
+        private void VvRafaga(float a, float b, float t, int semilla, bool verde, ref int puestos)
         {
-            const int n = 22; const float dura = 1.5f;
+            const float dura = 1.5f;
             float k = t / dura;
             if (!(k >= 0f && k < 1f)) return;
             float al = (1f - k) * (1f - k * .3f);
             uint genero = 0xFF000000u | (GeneroArgb & 0xFFFFFFu);
-            stars.GlowBatchBegin(n);
-            for (int pasada = 0; pasada < 2; pasada++)
+            for (int i = 0; i < VvPiezas; i++)
             {
-                for (int i = 0; i < n; i++)
-                {
-                    float q = VvAzar(i + semilla) * 2f - 1f, v = .45f + .55f * VvAzar(i + semilla + 50);
-                    float px = a + q * 330f * v * t, py = b - 300f * v * t + 260f * t * t;
-                    int cual = i % 3;
-                    uint c = verde ? (cual == 0 ? 0xFF7DF0B0u : cual == 1 ? 0xFFFFE278u : genero) : (cual == 0 ? genero : cual == 1 ? 0xFFFFE278u : 0xFFFFFFFFu);
-                    c = (c & 0xFFFFFFu) | ((uint)(255f * al) << 24);
-                    if (pasada == 0) { stars.GlowBatchAdd(px, py, 9f, c); continue; }
-                    SetTexQuadA(vvQ, px - 3.4f, py - 2.2f, px + 3.4f, py + 2.2f, 1, 1, c);
-                    RotateStarQuad(vvQ, px, py, i + t * 6f);
-                    stars.DrawColorQuad(vvQ);
-                }
-                if (pasada == 0) stars.GlowBatchEnd();
+                float q = VvAzar(i + semilla) * 2f - 1f, v = .45f + .55f * VvAzar(i + semilla + 50);
+                float px = a + q * 330f * v * t, py = b - 300f * v * t + 260f * t * t;
+                int cual = i % 3;
+                uint c = verde ? (cual == 0 ? 0xFF7DF0B0u : cual == 1 ? 0xFFFFE278u : genero) : (cual == 0 ? genero : cual == 1 ? 0xFFFFE278u : 0xFFFFFFFFu);
+                c = (c & 0xFFFFFFu) | ((uint)(255f * al) << 24);
+                stars.GlowBatchAdd(px, py, 9f, c);
+                SetTexQuadA(vvQ, px - 3.4f, py - 2.2f, px + 3.4f, py + 2.2f, 1, 1, c);
+                RotateStarQuad(vvQ, px, py, i + t * 6f);
+                Array.Copy(vvQ, 0, vvConfeti, puestos * 6, 6);
+                puestos++;
             }
         }
         private void RocolaOsVvSuelta()
