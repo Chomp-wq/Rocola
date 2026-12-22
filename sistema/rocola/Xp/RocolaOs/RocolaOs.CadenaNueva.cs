@@ -286,7 +286,7 @@ namespace Rocola
         // la pieza de la ganancia solo la lee (antes llamaba a FactorNoche desde el hilo del sonido, que la primera vez corria MetaNoche: la hora y
         // campos de la pantalla). La rampa de una hora no cambia: es la de XP, publicada tal cual.
         internal static volatile float RocolaOsNocheAhora = 1f;
-        internal static void RocolaOsPublicaNoche(float f) { RocolaOsNocheAhora = (f > 0f && f <= 4f) ? f : 1f; }
+        internal static void RocolaOsPublicaNoche(float f) { RocolaOsNocheAhora = (f > 0f && f <= 4f) ? f : 1f; RocolaOsGolpes.MiraElReloj(); }
 
         // ---------------------------------------------------------------- a5: la conversion de frecuencia de la salida de hoy, sin limitador
         // (gancho g464 en ConvierteSalida; g465 en AFrecuenciaDeLaTarjeta). Cuando XP convierte de frecuencia (frecuencia_salida= o el relevo de
@@ -522,8 +522,10 @@ namespace Rocola
                     : RocolaOsTecnicasB.Pon(r, x, gl, hol);
             }
             x = RocolaOsSaludEnvuelve(x, r, sombra ? original.Path : t.Path, source, saltadoSeg);   // (la salud de la salida nueva: solo mide su sonoridad de salida; RocolaOs.SalidaNuevaSalud.cs)
+            SalidaNuevaSaludTap salud = x as SalidaNuevaSaludTap;
             arm.Ganancia = r.Anota(new RocolaOsGananciaPieza(x, this, r.GananciaDb)); x = arm.Ganancia;
             arm.Ganancia.Golpes.Db = r.GolpesDb;   // (la 59) «golpes sueltos»
+            if (salud != null) salud.Golpes = arm.Ganancia.Golpes;
             // a1: si el dueno mueve el EQ mientras suena, la pieza del EQ vuelve a estimar el pico con lo de esta cancion y topa la ganancia
             {
                 RocolaOsEqDuenoPieza e = arm.EqDueno;
@@ -617,6 +619,7 @@ namespace Rocola
               .Append(" noche=").Append(RocolaOsNocheAhora.ToString("0.0000", CultureInfo.InvariantCulture))
               .Append(" dsee=").Append(a != null && a.Sbr != null ? "1" : "0").Append(" dsee_corte=").Append(a != null ? a.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) : "0");
             if (a != null && a.Ganancia != null) sb.Append(" efectiva_db=").Append(a.Ganancia.EfectivaDb.ToString("0.00", CultureInfo.InvariantCulture)).Append(" topes=").Append(a.EqDueno != null ? Interlocked.Read(ref a.EqDueno.Topes).ToString(CultureInfo.InvariantCulture) : "0");
+            if (a != null && a.Ganancia != null && a.Ganancia.Golpes.Db > 0.0) sb.Append(" golpes_db=").Append(a.Ganancia.Golpes.SuenaDb.ToString("0.00", CultureInfo.InvariantCulture));
             sb.Append('\n');
             sb.Append("medida_nueva medidas=").Append(RocolaOsMedidaTabla.Cuantas.ToString(CultureInfo.InvariantCulture))
               .Append(" nuevas=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.Hechas).ToString(CultureInfo.InvariantCulture))

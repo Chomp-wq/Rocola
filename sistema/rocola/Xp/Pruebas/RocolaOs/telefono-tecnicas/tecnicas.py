@@ -118,6 +118,7 @@ DUENO = 'Teléfono del Dueño'
 # las tecnicas del apartado, con su clave en rocola_os.txt y si solo actuan con el modo billar (el registro: RocolaOs.Tecnicas*.cs)
 TEC = [
     ('1', 'Procesamiento tipo radio', 'tecnica_radio', True),
+    ('G', 'Golpes sueltos', 'golpes_sueltos', True),
     ('3', 'Pasar a mono sin cancelaciones', 'tecnica_mono_bandas', True),
     ('4', 'Ecualizador que reacciona', 'tecnica_eq_reactivo', True),
     ('5', 'Graves y agudos según el volumen', 'tecnica_curva_volumen', True),
@@ -200,7 +201,7 @@ st, j = pon('billar', '', mb, 0)
 a = ver('billar', 0, H)
 grises = {num: (busca(a, 'i', nom)[2].get('g') or '') for num, nom, k, solo in TEC}
 si(st == 200 and all((('Modo billar' in grises[n]) == solo) for n, _, _, solo in TEC),
-   'sin el modo billar, la 1, 3, 4, 5, 9 y 11 salen en gris con «Solo con el Modo billar (Ctrl+F3 → Billar).»; la 10, 23 y 25 se pueden tocar (%s)' % grises)
+   'sin el modo billar, la 1, 3, 4, 5, 9, 11 y los golpes sueltos salen en gris con «Solo con el Modo billar (Ctrl+F3 → Billar).»; la 10, 23 y 25 se pueden tocar (%s)' % grises)
 st, j = pon('billar', H, busca(a, 'i', 'Procesamiento tipo radio'), 1)
 si(st == 409 and espera('tecnica_radio', '0') == '0', 'y una en gris no se puede cambiar desde el teléfono (409: %s)' % j.get('error'))
 st, j = pon('billar', H, busca(a, 'i', 'Que el amplificador no recorte'), 1)

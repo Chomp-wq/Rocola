@@ -648,7 +648,17 @@ namespace Rocola
                 return n;
             }
             public void Sigue(IRocolaOsPieza a) { RocolaOsGananciaPieza p = a as RocolaOsGananciaPieza; if (p != null && !ReferenceEquals(p, this)) anterior = p; }
-            private void Hereda() { RocolaOsGananciaPieza a = anterior; anterior = null; if (a != null && !float.IsNaN(a.actual)) { actual = a.actual; Golpes.Hereda(a.Golpes); } }
+            private void Hereda()
+            {
+                RocolaOsGananciaPieza a = anterior; anterior = null;
+                if (a == null || float.IsNaN(a.actual)) return;
+                actual = a.actual;
+                // (la 59) «golpes sueltos» en la anterior o en esta: el total sigue donde iba y solo se mueve la rampa de golpes (sin escalon)
+                float de = a.Golpes.Suena;
+                if (de == 1f && !(Golpes.Db > 0.0 && RocolaOsGolpes.Puesto)) return;
+                float t = TopeLin, g = (t < Ganancia ? t : Ganancia) * Noche;
+                if (g > 0f) { Golpes.Arranca(actual * de / g); actual = g; }
+            }
         }
     }
 }

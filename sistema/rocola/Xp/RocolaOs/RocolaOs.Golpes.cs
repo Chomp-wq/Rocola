@@ -1,9 +1,11 @@
 // ROCOLA OS (la 59): «GOLPES SUELTOS» (clave golpes_sueltos, APAGADA de fabrica; solo la cadena B, el modo billar).
 // La ganancia de una cancion es min(T - L, C - TP): un golpe muy alto la deja entera mas baja. Encendida, se le devuelve lo que le falta para llegar a su
 // nivel, hasta MaxDb (RocolaOsReceta.GolpesDb, fijo toda la cancion), y el recorte suave de la tecnica 1 (RocolaOsRadio.Recorta) redondea los picos aqui, al
-// final de la pieza de la ganancia: lo que sale nunca pasa de C - 0,3 dB, con la tecnica 1 o sin ella (ella ve la ganancia entera y redondea primero).
-// La que cabia y la que aun no esta medida no pasan por aqui. DE NOCHE no actua (vecinos): la que empieza de noche, o 10 minutos antes, va como siempre.
-// Al encender o apagar con la cancion sonando, una rampa de 0,3 s. No toca la medida ni la huella; apagada, bit a bit como antes.
+// final de la pieza de la ganancia. Las muestras quedan en C - SepararDb (1,5 dB: su propio margen) o menos; lo que sale ENTRE muestras sube algo mas, y con
+// musica de verdad no paso del techo, pero con golpes a contratiempo fabricados si puede: no se promete «nunca». La que cabia y la que aun no esta medida no
+// pasan por aqui. DE NOCHE no actua (vecinos): la que empieza de noche, o 10 minutos antes, va como siempre; a la que ya sonaba se le quita poco a poco en el
+// minuto ANTES de que empiece la noche (y en «Probar la noche», al momento; al quitar la prueba vuelve). Al encender o apagar, una rampa de 0,3 s. En el
+// disco continuo la que entra sigue desde el nivel de la anterior. No toca la medida ni la huella; apagada, bit a bit como antes.
 using System;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -13,7 +15,8 @@ namespace Rocola
     internal sealed class RocolaOsGolpes
     {
         internal const string Clave = "golpes_sueltos";
-        internal const double RampaSeg = 0.3;
+        internal const double RampaSeg = 0.3, RampaNocheSeg = 60.0;      // al tocar el interruptor / antes de que empiece la noche
+        internal const double SepararDb = 1.5;                           // su margen bajo el techo: lo que sube entre muestras
         internal const double MaxDb = 4.0;                               // lo mas que puede pasar del techo antes de redondear (dB)
         internal const double CodoDb = 3.0;                              // donde empieza a redondear: 3 dB bajo lo mas alto, como el grado «media» de la tecnica 1
         // la clave la pide RocolaOsTecnicas.Claves() directamente (como las de la 1, 4 y 5: no depende del orden de los inicializadores)
@@ -24,6 +27,19 @@ namespace Rocola
         internal static bool? Forzar;                                    // (las pruebas)
         internal static bool Puesto { get { return Forzar ?? RocolaOs.AjusteSiNo(Clave); } }
 
+        // LA NOCHE ESTA AL LLEGAR (o ya llego): lo publica el reloj de la pantalla una vez por segundo (RocolaOsPublicaNoche); el hilo del sonido solo lo lee
+        internal static volatile bool NocheCerca;
+        internal static bool? ForzarCerca;                               // (las pruebas)
+        private static int mirada;
+        internal static void MiraElReloj()
+        {
+            int t = Environment.TickCount;
+            if (ForzarCerca.HasValue) { NocheCerca = ForzarCerca.Value; return; }
+            if (mirada != 0 && unchecked(t - mirada) < 1000) return;
+            mirada = t | 1;
+            try { NocheCerca = Form1.RocolaOsGolpesDeNoche(DateTime.Now, TimeSpan.FromSeconds(RampaNocheSeg + 5.0)); } catch { }
+        }
+
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
@@ -33,30 +49,40 @@ namespace Rocola
             {
                 Id = "golpes", Orden = 15, Clave = Clave, Nombre = "Golpes sueltos", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Un golpe fuerte ya no deja floja la canción entera.",
-                Ayuda = "Algunas canciones quedan bajitas por unos pocos golpes muy fuertes. Esto les devuelve su volumen y redondea solo esos golpes. Nunca pasa del tope puesto. De noche no hace nada.",
+                Ayuda = "Algunas canciones quedan bajitas por unos pocos golpes muy fuertes. Esto les devuelve volumen y redondea esos golpes. De noche no hace nada. Para comparar, espera 10 segundos al prenderlo y al apagarlo.",
             });
         }
 
         internal double Db;                                              // lo que le toca a esta cancion (0: ni se mira)
         private int visto = int.MinValue;
         private bool puesto;
-        private double codo, techo;
-        private float actual = float.NaN, meta = 1f, paso;
+        private double codo, techo, lleno;
+        private float actual = float.NaN, meta = 1f, paso, pasoRapido, pasoNoche;
         // lo que lleva por encima de la ganancia de siempre (lineal), para el recorte de la tecnica 1: en la rampa, el mayor de los dos
         internal double Lin { get { return actual > meta ? actual : meta; } }
+        // lo que suena AHORA (1 = nada), y en dB (para la hoja de salud, vivo.txt y el disco continuo)
+        internal float Suena { get { float a = actual; return float.IsNaN(a) ? 1f : a; } }
+        internal double SuenaDb { get { return Suena == 1f ? 0.0 : 20.0 * Math.Log10(Suena); } }
         // una vez por lectura, ANTES de leer. false: nada que hacer (el camino de siempre)
         internal bool Prepara(int tasa)
         {
-            if (!(Db > 0.0)) return false;
+            if (!(Db > 0.0) && float.IsNaN(actual)) return false;
             int v = Volatile.Read(ref RocolaOsVivo.Version);
             if (v != visto)
             {
                 visto = v; puesto = Puesto;
-                double t = RocolaOsCadenasNuevas.C - RocolaOsRadio.SepararCDb;
+                double t = RocolaOsCadenasNuevas.C - SepararDb;
                 techo = Math.Pow(10.0, t / 20.0); codo = Math.Pow(10.0, (t - CodoDb) / 20.0);
-                paso = (float)(1.0 / (RampaSeg * tasa));
+                // el redondeo entra del todo al llegar a su meta (o a 0,5 dB): asi, al volver a 1, se va sin escalon
+                lleno = 1.0 / Math.Max(1e-4, Math.Min(0.06, Db > 0.0 ? Math.Pow(10.0, Db / 20.0) - 1.0 : 0.06));
+                pasoRapido = (float)(1.0 / (RampaSeg * tasa));
+                pasoNoche = (float)((Math.Pow(10.0, MaxDb / 20.0) - 1.0) / (RampaNocheSeg * tasa));
             }
-            meta = puesto && Form1.RocolaOsNocheAhora >= 0.9999f ? (float)Math.Pow(10.0, Db / 20.0) : 1f;
+            float noche = Form1.RocolaOsNocheAhora;
+            bool cerca = NocheCerca;
+            meta = puesto && Db > 0.0 && !cerca && noche >= 0.9999f ? (float)Math.Pow(10.0, Db / 20.0) : 1f;
+            // despacio solo al llegar la noche; el interruptor, «Probar la noche» y el final de la noche, al momento
+            paso = puesto && cerca && noche >= 0.98f ? pasoNoche : pasoRapido;
             if (float.IsNaN(actual)) actual = meta;
             return actual != 1f || meta != 1f;
         }
@@ -67,25 +93,35 @@ namespace Rocola
             {
                 if (actual < meta) { actual += paso; if (actual > meta) actual = meta; }
                 else if (actual > meta) { actual -= paso; if (actual < meta) actual = meta; }
+                double w = Math.Abs(actual - 1.0) * lleno;
                 for (int k = i; k < i + 2; k++)
                 {
                     double x = (double)b[k] * actual;
-                    if (Math.Abs(x) > codo) { x = RocolaOsRadio.Recorta(x, codo, techo); if (k == i) rec++; }
+                    if (Math.Abs(x) > codo)
+                    {
+                        double y = RocolaOsRadio.Recorta(x, codo, techo);
+                        x = w >= 1.0 ? y : x + w * (y - x);
+                        if (k == i) rec++;
+                    }
                     b[k] = (float)x;
                 }
             }
             if (rec != 0) Interlocked.Add(ref RocolaOsRadio.RecortadasDeTodas, rec);   // («Sono mal»)
         }
-        internal void Hereda(RocolaOsGolpes a) { if (!float.IsNaN(a.actual)) actual = a.actual; }
+        // EL DISCO CONTINUO: la que entra arranca con lo que hace que el total siga donde iba la anterior (lo pone la pieza de la ganancia)
+        internal void Arranca(float desde) { actual = desde; }
     }
 
     public partial class Form1
     {
-        // lo que le falta a esta cancion para llegar a su nivel por culpa del techo, hasta MaxDb. Solo con su medida (o la del disco), y de dia
+        // ¿de noche, o le falta menos de 'antes' para empezar?
+        internal static bool RocolaOsGolpesDeNoche(DateTime h, TimeSpan antes) { return nocheOn && (EsDeNoche(h) || EsDeNoche(h.Add(antes))); }
+
+        // lo que le falta a esta cancion para llegar a su nivel por culpa del techo, hasta MaxDb. Solo con su medida (o la del disco), y de dia por el reloj
+        // («Probar la noche» no cuenta aqui: lo decide en vivo la pieza, y al quitarla vuelve)
         private static void RocolaOsGolpesAnota(RocolaOsReceta r, double l, double tp)
         {
-            DateTime h = DateTime.Now;
-            bool noche = RocolaOsNocheAhora < 0.9999f || nocheOn && (EsDeNoche(h) || EsDeNoche(h.AddMinutes(10)));
+            bool noche = RocolaOsGolpesDeNoche(DateTime.Now, TimeSpan.FromMinutes(10));
             double e = r.Cadena == 'B' && r.Medida != null && !noche ? RocolaOsG(l, tp - RocolaOsGolpes.MaxDb) - RocolaOsG(l, tp) : 0.0;
             r.GolpesDb = e >= 0.05 ? e : 0.0;
         }
