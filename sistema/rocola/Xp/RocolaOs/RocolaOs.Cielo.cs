@@ -51,6 +51,8 @@ namespace Rocola
         internal uint Raya;                   // el color de la raya del horizonte de las fases de dia (RGB; sin la noche: esa es la de XP)
         internal RocolaOsClima Clima = RocolaOsClima.Despejado0;   // el clima que vale ahora (despejado si no se sabe o ya caduco)
         internal bool ClimaSabido;            // si hay un clima de verdad (vigente, o forzado)
+        internal RocolaOsCieloMuestra Real = RocolaOsCieloMuestra.SinSaber;   // (la 59) lo que hay en el cielo, en valores continuos (RocolaOs.CieloReal.cs)
+        internal bool ClimaReal;              // (la 59) la clave clima_real: los pintores usan RocolaOsCieloReal en vez de los nueve tipos
         internal RocolaOsCalendarioHoy Hoy = RocolaOsCalendarioHoy.Nada;
         // LAS IDEAS, ya miradas (su funcion encendida y su clave): lo que lee cada grupo para saber si pinta
         internal bool DN1, DN2, DN3B, DN4, DN5, DN6, FI1, FI2, FI3, FI4, FI5, FI6, CL1, CL2, CL3, CL4, CL5, VI1, VI2, VI3, VI4, VI5, VI6;
@@ -180,6 +182,7 @@ namespace Rocola
                     RocolaOsClave.SiNo("tormenta", true, true, "CL3: relampagos dentro de las nubes, sin destellos"),
                     RocolaOsClave.SiNo("neblina", true, true, "CL4: neblina en una franja sobre el horizonte"),
                     RocolaOsClave.SiNo("clima_escaparate", true, true, "CL5: la pastilla del clima y un mensaje en el escaparate"),
+                    RocolaOsClave.SiNo(RocolaOsCieloReal.Clave, true, true, "El cielo sigue los datos de verdad: nubes por capas, espesor, bruma, lluvia y rafagas (0: los nueve climas fijos de la 58)"),
                 },
                 Arranca = f => Arranca(f),
                 Latido = f => Late(f),
@@ -357,6 +360,7 @@ namespace Rocola
             f.FiestaComoNoche = f.Fiestas && RocolaOsFiestaDia.Pide();   // (la 55, DD) los adornos de dia como de noche
             f.CL1 = f.ClimaVa; f.CL2 = f.ClimaVa && RocolaOs.AjusteSiNo("lluvia"); f.CL3 = f.ClimaVa && RocolaOs.AjusteSiNo("tormenta");
             f.CL4 = f.ClimaVa && RocolaOs.AjusteSiNo("neblina"); f.CL5 = f.ClimaVa && RocolaOs.AjusteSiNo("clima_escaparate");
+            f.ClimaReal = f.ClimaVa && RocolaOs.AjusteSiNo(RocolaOsCieloReal.Clave);
             f.VI1 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_ficha"); f.VI2 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_franja"); f.VI3 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_pastillas");
             f.VI4 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_lista"); f.VI5 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_luz"); f.VI6 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_buscador");
             // el clima: el de «Ver como se veria», el de ROCOLA_CLIMA o el de afuera si aun vale (3 h); si no, despejado
@@ -364,6 +368,7 @@ namespace Rocola
             // (sin saber el lugar no se ensena el clima de la Ciudad de Mexico; el de ROCOLA_CLIMA y el de «Ver como se veria» si)
             bool lugarOk = f.LugarSabido || climaForzado != null || (verHasta > 0 && verClima != null);
             if (c != null && lugarOk && c.Vigente(DateTime.UtcNow)) { f.Clima = c; f.ClimaSabido = true; }
+            if (f.ClimaSabido) f.Real = RocolaOsCieloMuestra.De(f.Clima);
             // el calendario (lo de hoy, con rocola_fechas.txt ya leido por el hilo)
             f.Hoy = RocolaOsCalendario.De(f.Local, Fechas);
             f.Esp = RocolaOsCieloLunaEsp.Calcula(f);
