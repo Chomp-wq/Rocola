@@ -125,7 +125,7 @@ namespace Rocola
         private readonly BombaSonido bomba;
         private long ultimo, huecos;
         private double duracionPrevia;
-        private volatile int atrasos, maxAtrasoMs;   // avisos de la salida que llegaron tarde (mas de un cuarto de la latencia) y el peor
+        private volatile int atrasos, maxAtrasoMs; private int bloques;   // ROCOLA OS g1820: (XP) private volatile int atrasos, maxAtrasoMs;   // avisos de la salida que llegaron tarde (mas de un cuarto de la latencia) y el peor — cuantos bloques van en esta salida (para g1821)
         internal int Atrasos { get { return atrasos; } }
         internal int MaxAtrasoMs { get { return maxAtrasoMs; } }
         internal FuenteLatenciaAudio(ISampleProvider s, PerfilLatenciaAudio p, int ms, bool consume)
@@ -142,7 +142,7 @@ namespace Rocola
             double ms = n * 1000.0 / Math.Max(1, WaveFormat.SampleRate) / Math.Max(1, WaveFormat.Channels);
             double costo = (ahora - antes) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             double atraso = consumidor && ultimo != 0 ? Math.Max(0, (antes - ultimo) * 1000.0 / System.Diagnostics.Stopwatch.Frequency - duracionPrevia) : 0;
-            if (consumidor && atraso > latencia * .25) { atrasos++; if (atraso > maxAtrasoMs) maxAtrasoMs = (int)Math.Min(atraso, 600000.0); }
+            double atr = consumidor ? SalidaNueva.AtrasoParaAviso(atraso, ++bloques, latencia) : 0; if (consumidor && atr > latencia * .25) { atrasos++; if (atr > maxAtrasoMs) maxAtrasoMs = (int)Math.Min(atr, 600000.0); }   // ROCOLA OS g1821: (XP) if (consumidor && atraso > latencia * .25) { atrasos++; if (atraso > maxAtrasoMs) maxAtrasoMs = (int)Math.Min(atraso, 600000.0); } — al llenar la tarjeta, la primera relectura llega un colchon despues: eso no se apunta como corte (el perfil de latencia recibe el mismo atraso de siempre)
             if (bomba != null && (bomba.SinMusicaTemporal || bomba.Huecos != huecos))
             { huecos = bomba.Huecos; perfil.Fallo(); return n; }
             perfil.Observa(ahora, ms, costo, atraso, latencia, consumidor);
