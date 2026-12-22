@@ -1645,7 +1645,7 @@ namespace Rocola
             if (pastCred != null) { Color ac = pastCred.Acento; sb = Mix(sb, pastCred.Etiqueta); sb = Mix(sb, pastCred.Valor); sb = Mix(sb, ac.ToArgb()); sb = Mix(sb, pastCred.Left); sb = Mix(sb, pastCred.Paso); }
             if (pastCola != null)
             {
-                sb = Mix(sb, pastCola.Valor); sb = Mix(sb, pastCola.Left); sb = Mix(sb, pastCola.Mas); sb = Mix(sb, pastCola.EnVuelo ? 1 : 0);   // ROCOLA OS g2181: (XP) sb = Mix(sb, pastCola.Valor); sb = Mix(sb, pastCola.Left); sb = Mix(sb, pastCola.Mas); — (la 59) la capsula se rehace al aterrizar el boleto: sin esto se quedaba en «En cola 0» (RocolaOs/RocolaOs.SpotifyEspera.cs)
+                sb = Mix(sb, pastCola.Valor); sb = Mix(sb, pastCola.Left); sb = Mix(sb, pastCola.Mas); sb = Mix(sb, pastCola.EnVuelo ? 1 : 0); sb = Mix(sb, pastCola.Paso);   // ROCOLA OS g2181: (XP) sb = Mix(sb, pastCola.Valor); sb = Mix(sb, pastCola.Left); sb = Mix(sb, pastCola.Mas); — (la 59) la capsula se rehace al aterrizar el boleto: sin esto se quedaba en «En cola 0» (RocolaOs/RocolaOs.SpotifyEspera.cs) — g2202: y se rehace mientras dura la llegada, hasta pintar el numero final (se quedaba congelada con el numero a medio rodar)
                 // Y CUALES son. Sin esto, con tarjeta grafica una portadita que llega tarde -se decodifica
                 // en otro hilo- no se veria aparecer: la firma no cambiaria y la textura no se reharia.
                 if (pastCola.Portadas != null)
