@@ -7,7 +7,7 @@ shutil.copy(base+'/rocola_teclas.txt', dst)
 tono = sorted(glob.glob(base+'/musica/*/*.mp3'))[0]
 tapas = sorted(glob.glob(base+'/musica/*/cover.jpg'))
 titulos = ["Camino al Río", "La Última Vuelta", "Luces del Puerto", "Carta sin Sello", "Madrugada Azul"]
-nombres = [l.split('\t')[0] for l in open(tsv, encoding='utf-8') if l.strip() and not l.startswith('#')]
+nombres = [l.split('\t')[0] for l in open(tsv, encoding='utf-8') if l.strip() and not l.startswith('#')][:180]   # (los primeros: la tabla trae mas de mil)
 for i, n in enumerate(nombres):
     d = dst+'/musica/%s - Disco Inventado' % n.replace('/', ' ')
     os.makedirs(d)

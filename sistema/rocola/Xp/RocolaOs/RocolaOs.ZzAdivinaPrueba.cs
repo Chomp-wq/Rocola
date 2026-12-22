@@ -147,7 +147,7 @@ namespace Rocola
             RocolaOsAdivinaTabla t = RocolaOsAdivina.Tabla;
             Si("la tabla se carga en un hilo de fondo", t != null);
             if (t == null) return 1;
-            Si("la de dentro: " + t.Artistas.Count + " artistas, sin renglones malos", t.Artistas.Count > 100 && t.Malos == 0);
+            Si("la de dentro: " + t.Artistas.Count + " artistas, sin renglones malos " + t.PrimerMalo, t.Artistas.Count > 100 && t.Malos == 0);
             Si("la clave «adivina» esta registrada y encendida de fabrica", RocolaOs.AjusteSiNo("adivina"));
             RocolaOsAdivinaCuentas nada = new RocolaOsAdivinaCuentas();
 
@@ -168,7 +168,7 @@ namespace Rocola
             Si("sin Spotify solo salen los de tu musica", sp.Probabilidad(25) == 0 && sp.Probabilidad(0) > 0);
             Si("el mas pedido pesa mas", sp.Probabilidad(3) > sp.Probabilidad(2) * 1.3);
             RocolaOsAdivinaPartida cs = new RocolaOsAdivinaPartida(t, tuyos, true);
-            Si("con Spotify salen todos y lo tuyo pesa 1,5", cs.Probabilidad(25) > 0 && Math.Abs(cs.Probabilidad(0) / cs.Probabilidad(25) - 1.5) < 1e-9);
+            Si("con Spotify salen todos y lo tuyo pesa 1,5", cs.Probabilidad(25) > 0 && Math.Abs(cs.Probabilidad(0) / cs.Probabilidad(25) - 1.5 * t.Artistas[0].Peso / t.Artistas[25].Peso) < 1e-9);
 
             RocolaOsAdivinaTabla ids = DeTexto("Con\tid1\th\tr\t1\tmx\t\t\t\t50\nSin\t\th\tr\t1\tmx\t\t\t\t50\n");
             RocolaOsAdivinaPartida si = new RocolaOsAdivinaPartida(ids, nada, true, exigeId: true);

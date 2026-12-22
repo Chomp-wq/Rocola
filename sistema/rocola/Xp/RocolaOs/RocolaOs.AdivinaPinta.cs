@@ -141,7 +141,7 @@ namespace Rocola
             AdvCaja(g, r, elegida);
             float pxN = Math.Max(14, h * .029f), pxC = Math.Max(12, h * .023f);
             float textos = pxN * 2.4f + pxC * 1.35f;
-            int lado = (int)Math.Max(40, Math.Min(r.Width - 24, r.Height - textos - 14));
+            int lado = (int)Math.Max(40, Math.Min(r.Width - 24, r.Height - textos - 22));
             Rectangle tapa = new Rectangle(r.Left + (r.Width - lado) / 2, r.Top + 8, lado, lado);
             SKBitmap p = v.Portadas[i];
             if (p != null)
