@@ -70,6 +70,20 @@ namespace Rocola
             return s / n / 255;
         }
 
+        // cuantas cosas de la tarjeta hay vivas (texturas, programas, imagenes y listas): para ver que al cambiar y al soltar no queda nada de mas
+        [System.Runtime.InteropServices.DllImport("libGLESv2.so.2")] private static extern byte glIsTexture(uint t);
+        [System.Runtime.InteropServices.DllImport("libGLESv2.so.2")] private static extern byte glIsProgram(uint t);
+        [System.Runtime.InteropServices.DllImport("libGLESv2.so.2")] private static extern byte glIsFramebuffer(uint t);
+        [System.Runtime.InteropServices.DllImport("libGLESv2.so.2")] private static extern byte glIsBuffer(uint t);
+        private static string Vivas()
+        {
+            int t = 0, p = 0, fb = 0, b = 0;
+            GL.UseProgram(0);   // (un programa borrado vive mientras este puesto)
+            for (uint i = 1; i < 2000; i++) { t += glIsTexture(i); p += glIsProgram(i); fb += glIsFramebuffer(i); b += glIsBuffer(i); }
+            GlMas.GetError();
+            return t + " texturas, " + p + " programas, " + fb + " imagenes, " + b + " listas";
+        }
+
         internal static int Prueba(string[] a)
         {
             buenas = malas = 0;
@@ -92,6 +106,7 @@ namespace Rocola
             dado = new RocolaOsCnMotor.Dado { Fondo = fondo, W = W, H = H, Trozos = q, Vertices = 6, LunaTex = luna, LunaU = 1, LunaV = 1, LunaEscala = 1, Modo = 1, Dt = .016f, Base = -1 };
 
             Pon(4, 1);
+            string sinNada = Vivas();
             r.Restart();
             for (int nivel = 0; nivel < 3; nivel++)
             {
@@ -122,6 +137,25 @@ namespace Rocola
             RocolaOsCnMotor.Suelta();
             int otra = Hasta(1);
             Ve(otra > 0 && GlMas.GetError() == 0, "soltar todo y rehacer: vuelve a pintar a los " + otra + " cuadros, sin errores");
+            // cambiar de nivel: no se deja de ensenar ni un cuadro (nada de ver el cielo de antes en medio) y la memoria vuelve a ser la misma
+            Pon(4, 1);
+            for (int i = 0; i < 80; i++) Cuadro(1);
+            string en1 = Vivas(); double luz1 = Luz();
+            foreach (int nivel in new[] { 2, 0, 1 })
+            {
+                int huecos = 0, hasta = 0; double peor = 1;
+                for (int i = 0; i < 200 && (i < 2 || !RocolaOsCnMotor.Asentado || RocolaOsCnMotor.NivelHecho != nivel); i++, hasta = i)
+                {
+                    if (!Cuadro(nivel)) huecos++;
+                    peor = Math.Min(peor, Luz());
+                }
+                Ve(huecos == 0 && peor > luz1 * .7 && RocolaOsCnMotor.NivelHecho == nivel && RocolaOsCnMotor.Asentado, "cambio al nivel " + nivel + " en " + hasta + " cuadros: " + huecos + " sin cielo nuevo, lo mas oscuro " + peor.ToString("0.00") + " (antes " + luz1.ToString("0.00") + ")");
+            }
+            Ve(Vivas() == en1, "ida y vuelta de nivel: en la tarjeta hay lo mismo (" + en1 + " / " + Vivas() + ")");
+            Ve(!Cuadro(-1) && !RocolaOsCnMotor.Tiene && Vivas() == sinNada, "estilo anterior: se suelta todo (" + sinNada + " / " + Vivas() + ")");
+            Ve(Hasta(1) > 0, "y vuelve el nuevo");
+            for (int i = 0; i < 80; i++) Cuadro(1);
+            Ve(Vivas() == en1, "ida y vuelta de estilo: en la tarjeta hay lo mismo (" + Vivas() + ")");
             // sin memoria por cuadro
             Pon(0, 1);
             for (int i = 0; i < 40; i++) Cuadro(1);

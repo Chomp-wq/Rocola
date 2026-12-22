@@ -1,7 +1,8 @@
 #!/bin/bash
 # EL CIELO NUEVO (la 59) con la rocola entera, fuera de pantalla. Tres arranques en la pared:
 #   1) cielo_nuevo=0: no abre nada suyo ni se mide.  2) de fabrica (en pruebas: nivel alto): pinta, sin fallos en la bitacora.
-#   3) ROCOLA_CN_MIDE=ya: se mide sola y deja cielo_nuevo_medido.
+#   3) ROCOLA_CN_MIDE=ya: se mide sola; con tiempos inventados (ROCOLA_CN_INVENTA) se ve la regla entera: 60, entre 30 y 60 y menos de 30.
+# El selector: selector.sh
 # Uso: B=carpeta_del_programa [DATOS0=carpeta_de_datos] [W=carpeta_de_trabajo] prueba.sh
 B=$(readlink -f "${B:?falta B=carpeta del programa}"); DATOS0=${DATOS0:-}; W=${W:-$(mktemp -d /tmp/cn-XXXX)}; mkdir -p $W
 export PATH=/root/.dotnet:$PATH; buenas=0; malas=0
@@ -22,9 +23,22 @@ corre fabrica 34 ''
 ve "[ -f $W/fabrica.png ]" "de fabrica arranca y hay foto"
 ve "! grep -qE '$FALLOS' $BIT $SAL" "de fabrica: ni un fallo del cielo nuevo"
 ve "python3 -I -c 'from PIL import Image,ImageChops,ImageStat as s;import sys;a,b=[Image.open(x).convert(\"RGB\") for x in sys.argv[1:]];sys.exit(0 if sum(s.Stat(ImageChops.difference(a,b)).mean)/3>4 else 1)' $W/apagado.png $W/fabrica.png" "la foto con el cielo nuevo no es la de antes"
-ROCOLA_CN_MIDE=ya ROCOLA_CN_MIDE_SEG=1.5 corre medida 80 ''
-ve "grep -q '^cielo_nuevo_medido=v1 1280x1024 ' $TXT" "se mide sola y lo guarda ($(grep -a '^cielo_nuevo_medido' $TXT | tr -d '\r'))"
-ve "grep -qE '\[cielo\] el nuevo: .* ms de tarjeta contra' $BIT" "y lo dice en la bitacora"
-grep -a -E 'medida \(|el nuevo:' $BIT | cut -c22-260
+export ROCOLA_CN_MIDE=ya ROCOLA_CN_MIDE_SEG=1
+dato() { grep -a '^cielo_nuevo_medido' $TXT | tr -d '\r'; }
+corre medida 45 ''   # tiempos de verdad de esta maquina (lentisima sin tarjeta)
+ve "grep -qE 'medida \(pared\), ligero: tarjeta .* procesador' $BIT" "se mide sola: dice los ms de tarjeta y de procesador"
 ve "! grep -qE '$FALLOS' $BIT $SAL" "midiendose: ni un fallo"
+ROCOLA_CN_INVENTA=8,12,14 corre rapido 45 ''
+ve "dato | grep -q '=v2 1280x1024 2 '" "todo cabe en 60: queda alto ($(dato))"
+ve "grep -q 'estilo Nuevo, nivel alto' $BIT" "y la bitacora dice estilo y nivel"
+ROCOLA_CN_INVENTA=9,20,25 corre justo 40 ''
+ve "dato | grep -q '=v2 1280x1024 0 '" "solo el ligero cabe en 60: queda ligero ($(dato))"
+ROCOLA_CN_INVENTA=22,28,31 corre medio 40 ''
+ve "dato | grep -q '=v2 1280x1024 0 ' && ! grep -q 'no puede con el nuevo' $BIT" "entre 30 y 60: ligero, el estilo nuevo sigue ($(dato))"
+ROCOLA_CN_INVENTA=45,60,80 ROCOLA_CN_MIDE_CADA=5 corre lento 60 ''
+ve "dato | grep -q '=v2 1280x1024 -1 '" "ni el ligero llega a 30, dos veces: el anterior ($(dato))"
+ve "grep -q 'tu equipo no puede con el nuevo' $BIT && grep -q 'estilo Anterior (tu equipo no puede con el nuevo)' $BIT" "y lo dice la bitacora"
+ve "! grep -q '^cielo_nuevo=0' $TXT" "lo escogido en el selector no se toca"
+ve "! grep -qE '$FALLOS' $BIT $SAL" "ni un fallo"
+grep -a -E 'medida \(|\[cielo\] (estilo|ni |la guardia)' $W/lento/datos/rocola_os_bitacora.txt | cut -c22-260
 echo "cielo-nuevo: $buenas bien, $malas mal (fotos en $W)"; [ $malas -eq 0 ]

@@ -52,15 +52,14 @@ namespace Rocola
             int nivel = RocolaOsCnMide.Nivel();   // -1: el de antes
             RocolaOsCieloFoto fc = RocolaOsCielo.Foto;
             bool va = RocolaOsCn.Encendido && !RocolaOsCn.Caido && fc != null && fc.Cielo;   // (con «Cielo vivo» apagado tampoco va)
-            if (nivel < 0 && RocolaOsCnMotor.Tiene && stars != null) { cnQuiere = true; cnNivel = -1; }   // (a soltar lo del cielo nuevo)
-            else if (va && !RocolaOsCnMide.Antes && nivel >= 0 &&   // (midiendo el de antes, el motor no hace nada)
-                 !RocolaOsCnMotor.NoPuede && stars != null)
+            if ((!RocolaOsCn.Encendido || RocolaOsCn.Caido || nivel < 0) && RocolaOsCnMotor.Tiene && stars != null) { cnQuiere = true; cnNivel = -1; }   // (estilo anterior: se suelta lo del nuevo)
+            else if (va && nivel >= 0 && !RocolaOsCnMotor.NoPuede && stars != null)
             {
                 cnQuiere = true; cnNivel = nivel;
                 try { RocolaOsCn.Calcula(this, RocolaOsCielo.Escena); }
                 catch (Exception ex) { cnQuiere = false; RocolaOs.Falla("cielo nuevo", "sus cuentas", ex); RocolaOsCn.Caido = true; }
             }
-            RocolaOsCn.Va = cnQuiere && cnNivel >= 0 && RocolaOsCnMotor.Lista && RocolaOsCnMotor.NivelHecho == cnNivel && !RocolaOsCnMide.Antes;
+            RocolaOsCn.Va = cnQuiere && cnNivel >= 0 && RocolaOsCnMotor.Cubre;
         }
 
         // g2310 (al empezar CieloMedioBase): true si el cielo ya quedo pintado

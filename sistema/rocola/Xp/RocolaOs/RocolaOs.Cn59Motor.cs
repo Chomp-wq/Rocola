@@ -51,6 +51,8 @@ namespace Rocola
         // la vuelta
         private static int n0, iPrev = -1, iCur = -1, iSig, paso, vuelta = 4, franjas, variante;
         private static double sucio = 2, tiempo;
+        private static uint texVieja;                  // lo que se veia: se queda en la pantalla mientras se rehacen las imagenes (cambio de nivel)
+        private static float mezcla;                   // de la vieja a la nueva (0 a 1)
         private static int cuenta;
         private static readonly RocolaOsCnCuadro foto = new RocolaOsCnCuadro();
         private static float* tri;                     // el triangulo que llena la imagen
@@ -58,7 +60,8 @@ namespace Rocola
         internal static bool NoPuede { get { return noPuede; } }
         internal static bool Lista { get { return !noPuede && iCur >= 0 && nivelHecho >= 0; } }
         internal static int NivelHecho { get { return nivelHecho; } }
-        internal static bool Asentado { get { return Lista && sucio <= 0; } }   // (la medida: ya no se rehacen las nubes de prisa)
+        internal static bool Cubre { get { return Lista || (!noPuede && texVieja != 0); } }   // hay cielo nuevo que ensenar
+        internal static bool Asentado { get { return Lista && sucio <= 0 && texVieja == 0; } }   // (la medida: ya no se rehacen las nubes de prisa)
         internal static bool Tiene { get { return compilados > 0 || subidos > 0; } }
         // (pruebas y medidas) cuanto se ha pintado en el cuadro de ahora
         internal static int Vueltas, FranjasNube, FranjasC, Vistas;   // (Vistas: un bit por franja de nube pintada)
@@ -83,7 +86,7 @@ namespace Rocola
         }
         internal static void Suelta()
         {
-            SueltaImagenes();
+            SueltaImagenes(); Borra(ref texVieja);
             for (int i = 0; i < 3; i++) if (progN[i] != null) { GlMas.DeleteProgram(progN[i].P); progN[i] = null; }
             for (int i = 0; i < NVariantes; i++) if (progC[i] != null) { GlMas.DeleteProgram(progC[i].P); progC[i] = null; }
             foreach (Prog p in new[] { progG, progE, progEstira, progRayo, progLuna }) if (p != null) GlMas.DeleteProgram(p.P);
@@ -224,6 +227,7 @@ namespace Rocola
 
         private static bool ImagenesDe(int nivel, int w, int h, RocolaOsCnDatos d)
         {
+            if (iCur >= 0) { Borra(ref texVieja); texVieja = texC[iCur]; texC[iCur] = 0; mezcla = 0; }   // (lo que se ve no se suelta todavia)
             SueltaImagenes();
             GL.ActiveTexture(GL.TEXTURE0 + 10);
             while (GlMas.GetError() != 0) { }
@@ -351,7 +355,11 @@ namespace Rocola
             if (subidos < 5) { SubeUno(datos); return false; }
             RocolaOsCnCuadro c = RocolaOsCn.Cuadro;
             if (!c.Listo) return false;
-            if (nivelHecho != quiere || anchoHecho != d.W || altoHecho != d.H) { ImagenesDe(quiere, d.W, d.H, datos); return false; }
+            if (nivelHecho != quiere || anchoHecho != d.W || altoHecho != d.H)
+            {
+                if (anchoHecho != d.W || altoHecho != d.H) { SueltaImagenes(); Borra(ref texVieja); }
+                if (!ImagenesDe(quiere, d.W, d.H, datos) || texVieja == 0) return false;
+            }
             cuenta++;
             if (c.Salto) sucio = 2;
             Nivel v2 = Niveles[nivelHecho];
@@ -370,7 +378,7 @@ namespace Rocola
                 sucio = Math.Max(0, sucio - d.Dt);
                 Nubes(c, cuantas, sucio > 0 ? .55f : .22f);
             }
-            if (n0 < v2.Fr) return false;
+            if (n0 < v2.Fr) return Vieja(d, pinta);
             // b) los rayos entre las nubes
             if (cuenta % 8 == 1 || (iCur < 0 && franjas == 0)) Rayos(c);
             // c) todo junto, repartido en la vuelta
@@ -379,7 +387,7 @@ namespace Rocola
             {
                 if (franjas == 0) { vuelta = 4; Foto(c); }
                 Todo(franjas++);
-                if (franjas < 4) return false;
+                if (franjas < 4) return Vieja(d, pinta);
                 iPrev = iCur = iSig; iSig = 1; paso = 0; franjas = 0; Vueltas++;
             }
             else
@@ -397,18 +405,25 @@ namespace Rocola
                 iPrev = iCur; iCur = iSig; iSig = libre; paso = 0; Vueltas++;
             }
             if (!pinta) return false;
-            Pantalla(d, de, a, k);
+            if (texVieja != 0 && (mezcla += d.Dt / .8f) < 1f) Pantalla(d, texVieja, texC[a], mezcla);
+            else { Borra(ref texVieja); Pantalla(d, texC[de], texC[a], k); }
+            return true;
+        }
+        private static bool Vieja(in Dado d, bool pinta)
+        {
+            if (texVieja == 0 || !pinta) return false;
+            Pantalla(d, texVieja, texVieja, 1f);
             return true;
         }
 
-        private static void Pantalla(in Dado d, int de, int a, float k)
+        private static void Pantalla(in Dado d, uint de, uint a, float k)
         {
             RocolaOsCnCuadro c = RocolaOsCn.Cuadro;
             GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); GL.Viewport(0, 0, d.W, d.H);
             GlMas.ColorMask(1, 1, 1, 0);
             float mx = 2f / d.W, my = 2f / d.H;
             // el cielo estirado, opaco, con los huecos de las portadas
-            Ata(0, GL.TEXTURE_2D, texC[de]); Ata(1, GL.TEXTURE_2D, texC[a]);
+            Ata(0, GL.TEXTURE_2D, de); Ata(1, GL.TEXTURE_2D, a);
             GL.UseProgram(progEstira.P); GL.Uniform2f(progEstira.U("m"), mx, my); GL.Uniform1f(progEstira.U("uK"), k); GL.Uniform1f(progEstira.U("uBase"), d.Base);
             fixed (Tarjeta.Vtx* p = d.Trozos)
             {

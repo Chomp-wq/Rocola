@@ -3,7 +3,7 @@
 //   RocolaOs.Cn59Calculo*.cs  la hora, el sol, la luna, las estrellas, el aire, la exposicion y el clima de verdad: llena RocolaOsCnCuadro y Luz (sin tarjeta)
 //   RocolaOs.Cn59Motor*.cs    los programas de la tarjeta y las imagenes: pinta el cielo entero en lugar del de antes
 //   RocolaOs.Cn59Luz*.cs      la luz del cielo sobre los elementos, y los detalles (gotas, rayo, pajaros, fugaces, viento)
-// Con cielo_nuevo=0, o si la tarjeta no puede, o si sale mas caro que el de antes (nivel 0), el cielo es el de siempre, pixel por pixel.
+// Con cielo_nuevo=0 (estilo «Anterior»), o si la tarjeta no puede, o si ni el ligero sostiene 30, el cielo es el de siempre, pixel por pixel.
 using System;
 using System.Runtime.CompilerServices;
 
@@ -78,7 +78,7 @@ namespace Rocola
                 Que = "el cielo nuevo: el aire, las nubes con volumen, la luna y las estrellas de verdad a cada hora y con cada clima, y su luz en toda la rocola",
                 DeFabrica = true,
                 Claves = new[] {
-                    RocolaOsClave.SiNo(Clave, true, true, "el cielo nuevo (0: el de antes)"),
+                    RocolaOsClave.SiNo(Clave, true, true, "estilo del cielo (1: el nuevo; 0: el anterior)"),
                     RocolaOsClave.SiNo(ClaveLuz, true, true, "la luz del cielo sobre los discos, el vidrio, la estrella y los adornos"),
                     RocolaOsClave.Entero(ClaveNivel, 0, 0, 3, true, "que tan detallado: 0 el que mide la rocola, 1 ligero, 2 medio, 3 alto") },
                 Latido = f => Lee(),
