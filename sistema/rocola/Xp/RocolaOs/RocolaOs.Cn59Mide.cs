@@ -44,6 +44,7 @@ namespace Rocola
         private static double segundos = 3;
         // la medida en marcha
         private static int situacion = -1, tramo, vuelta;
+        private static readonly int[] hechas = new int[2];       // rondas completas de una medida que se corto (se sigue desde ahi)
         private static double desde, quietoDesde = -1, arranco = -1;
         private static readonly float[][][] gpu = Arreglos(), cpu = Arreglos();
         private static readonly int[][] nG = { new int[Tramos], new int[Tramos] }, nC = { new int[Tramos], new int[Tramos] };
@@ -196,14 +197,15 @@ namespace Rocola
                 if (s < 0 || medido[s] != SinMedir) { quietoDesde = -1; return; }
                 if (quietoDesde < 0) quietoDesde = ms;
                 if (!ya && (ms - quietoDesde < 15000 || ms - arranco < 90000)) return;
-                situacion = s; tramo = 0; vuelta = 0; desde = ms;
+                situacion = s; tramo = 0; vuelta = hechas[s]; desde = ms;
+                if (vuelta > 0) return;
                 for (int k = 0; k < Tramos; k++) { nG[s][k] = 0; nC[s][k] = 0; }
                 if (s == 0) { largosAntes = cuadrosAntes = 0; }
                 return;
             }
-            if (s != situacion) { situacion = -1; quietoDesde = -1; return; }   // (alguien toco o cambio la escena: otro rato)
+            if (s != situacion) { hechas[situacion] = Math.Min(vuelta, Vueltas - 1); situacion = -1; quietoDesde = -1; return; }   // (alguien toco o cambio la escena: otro rato)
             // (mientras el nivel nuevo compila o rehace sus nubes de prisa no cuenta: el tramo empieza cuando ya va asentado)
-            if (tramo > 0 && !(RocolaOsCn.Va && RocolaOsCnMotor.Asentado)) { desde = ms; return; }
+            if (tramo > 0 && !(RocolaOsCnMotor.Asentado && RocolaOsCnMotor.NivelHecho == tramo - 1)) { desde = ms; return; }   // (Va aun no esta puesto aqui)
             if (ms - desde < 1000 + segundos * 1000) return;
             desde = ms;
             do
@@ -225,7 +227,7 @@ namespace Rocola
         }
         private static void Decide()
         {
-            int s = situacion; situacion = -1; quietoDesde = -1;
+            int s = situacion; situacion = -1; quietoDesde = -1; hechas[s] = 0;
             if (nG[s][0] < 30 || nC[s][0] < 30) return;   // (sin medida del de antes no se decide: otro rato)
             float g0 = Percentil(gpu[s][0], nG[s][0], .5), g0b = Percentil(gpu[s][0], nG[s][0], .95), c0 = Percentil(cpu[s][0], nC[s][0], .5), c0b = Percentil(cpu[s][0], nC[s][0], .95);
             // (ms: el ruido del reloj; la cola, p95, baila mucho mas que la mediana)

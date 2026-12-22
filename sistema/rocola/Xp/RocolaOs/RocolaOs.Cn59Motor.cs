@@ -236,7 +236,7 @@ namespace Rocola
             fixed (byte* p = vl) texVL = Textura2D(d.LacteaW, d.LacteaH, (int)GL.RGBA, GL.RGBA, GL.UNSIGNED_BYTE, p, GlMas.REPEAT, GL.CLAMP_TO_EDGE, false);
             nEstrellas = nivel == 0 ? d.Catalogo : d.Todas;
             if (!ok || GlMas.GetError() != 0) { Falla("no se crean las imagenes"); return false; }
-            nivelHecho = nivel; anchoHecho = w; altoHecho = h; sucio = 2;
+            nivelHecho = nivel; anchoHecho = w; altoHecho = h; sucio = .8;
             return true;
         }
 
