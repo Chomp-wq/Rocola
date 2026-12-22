@@ -758,7 +758,7 @@ namespace Rocola
         {
             if (!monedaCuadro.Has || monedaTex == IntPtr.Zero) return;
             double ms = MomentoDisco() - monedaCuadro.Desde;
-            if (ms < 0) return;
+            if (ms < 0) return; RocolaOsVpaChispas(ms);   // ROCOLA OS g2050: (XP) if (ms < 0) return; — (la 59, viva_chispas) las chispas al caer la moneda
             float caida = Form1.MonedaCaeMs;
             float bw = (monedaBmp != null) ? monedaBmp.Width : 96f;
             float u0 = monedaU / bw, v0 = monedaV / bw, u1 = monedaU * (bw - 1f) / bw, v1 = monedaV * (bw - 1f) / bw;
