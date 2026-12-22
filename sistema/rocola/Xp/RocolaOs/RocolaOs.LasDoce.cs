@@ -62,7 +62,9 @@ namespace Rocola
         private void RocolaOsDocePide(InfPedido ped, List<InfEleccion> pensadas)
         {
             DateTime t = RocolaOsCielo.AhoraLocal();
-            if (!RocolaOsDoce.Va || !RocolaOsDoceHora(t) || rocolaOsDoceHecha == t.Year) return;
+            if (!RocolaOsDoce.Va || !RocolaOsDoceHora(t)) return;
+            RocolaOsDoceLee();   // (al reabrir de madrugada el infinito escoge antes del primer latido: sin leer se repetia)
+            if (rocolaOsDoceHecha == t.Year) return;
             foreach (InfEleccion e in pensadas) if (e.Pieza.Navidena) return;
             ped.TocaNavidad = true; ped.NavidadForzada = true;
         }
