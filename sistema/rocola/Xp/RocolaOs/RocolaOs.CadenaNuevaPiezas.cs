@@ -520,7 +520,10 @@ namespace Rocola
                     // entre banda y banda: el bloque de trabajo es de doble). Mismos bits. (Una banda que vuelve a 0 dB NO se salta: sigue
                     // pasando por su filtro de coeficientes 1,0,0,0,0, que aun lleva a cero lo menor de 1e-30 y el signo de un -0.)
                     double[] vd = trabajo;
-                    for (int ch = 0; ch < 2; ch++)
+                    // (la 59) UNA SOLA CUENTA cuando los dos lados son iguales (el modo billar es mono): si las muestras del bloque y la memoria de
+                    // los filtros son las mismas bit a bit, se calcula el izquierdo y se copia; si no, los dos como siempre
+                    bool igual = !SinAtajo && Iguales(buffer, i, m);
+                    for (int ch = 0; ch < (igual ? 1 : 2); ch++)
                     {
                         for (int f = 0, q = i + ch; f < m; f++, q += 2) vd[f] = buffer[q];
                         for (int k = 0; k < EcualizadorDueno.Bandas; k++)
@@ -541,9 +544,23 @@ namespace Rocola
                         }
                         for (int f = 0, q = i + ch; f < m; f++, q += 2) buffer[q] = (float)vd[f];
                     }
+                    if (igual)
+                    {
+                        for (int f = 0, q = i; f < m; f++, q += 2) buffer[q + 1] = buffer[q];
+                        Array.Copy(st, 0, st, st.Length / 2, st.Length / 2);
+                        Unas++;
+                    }
                     i += 2 * m;
                 }
                 return n;
+            }
+            internal static bool SinAtajo;   // (solo las pruebas: la cuenta doble de siempre, para comparar)
+            internal long Unas;              // cuantos bloques se calcularon una vez
+            private bool Iguales(float[] b, int i, int m)
+            {
+                for (int f = 0, q = i; f < m; f++, q += 2) if (BitConverter.SingleToInt32Bits(b[q]) != BitConverter.SingleToInt32Bits(b[q + 1])) return false;
+                int mitad = st.Length / 2;
+                return System.Runtime.InteropServices.MemoryMarshal.AsBytes(st.AsSpan(0, mitad)).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(st.AsSpan(mitad, mitad)));
             }
             public void Sigue(IRocolaOsPieza a) { RocolaOsEqDuenoPieza p = a as RocolaOsEqDuenoPieza; if (p != null && !ReferenceEquals(p, this)) anterior = p; }
             private void Hereda()
