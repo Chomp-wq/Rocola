@@ -7,6 +7,7 @@
 // los cumulos); Altas = cirros; Espesor = de blanca a gris oscura; Desarrollo = torres mas altas; viento = la deriva.
 // Cada nube es una rejilla de celdas (las vacias no se pintan): con ella se oscurece detras de la letra y se desvanece junto al horizonte.
 using System;
+using System.Drawing;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -278,9 +279,10 @@ namespace Rocola
         // el rayo (lo apunta ArmaLuzVolumen; lo pinta PintaVolumen)
         private static int rayoK = -1; private static float rayoA; private static double rayoMs = -1, cuadroMs;
 
-        internal static void PruebaPon(float anchoPantalla, float horizonte, float calma) { Volumen = true; alfaEntra = 1f; calmaK = calma; anchoP = anchoPantalla; hzP = horizonte; altoP = horizonte / 0.868f; reposoK = 0f; letraK = 0f; }
+        internal static void PruebaPon(float anchoPantalla, float horizonte, float calma) { Volumen = true; alfaEntra = 1f; calmaK = calma; atrK = listaK = 0f; anchoP = anchoPantalla; hzP = horizonte; altoP = horizonte / 0.868f; reposoK = 0f; letraK = 0f; }
         internal static void PruebaLetra(float cuanta) { reposoK = 1f; letraK = cuanta; }
-        internal static void PruebaSinPasado() { faseLista = false; }
+        internal static void PruebaSinPasado() { oscureceListo = false; faseLista = false; }
+        internal static float PruebaOscuro(float x, float y) { return OscuroEn(x, y, 0f, 0f); }
         internal static void PruebaCapas(float[] x) { for (int j = 0; j < 3; j++) x[j] = mantoX[j]; x[3] = (float)faseCirro * 1.45f * anchoP; }
         // CUANTO HAY QUE OSCURECER EN UN PUNTO (0 nada, 1 todo): detras de los textos y avisos. En el cielo entero (reposo) la columna de la letra solo cuenta
         // si hay letra a la vista; en lo demas, las zonas de siempre del clima
@@ -401,11 +403,51 @@ namespace Rocola
                 alfaEntra = (float)Math.Min(1.0, (e.Ms - entraMs) / 2000.0);
             }
             RocolaOsClimaLuces.ZonasDe(e);
-            calmaK = RocolaOsCieloAstros.ConPortadas(e) ? 1f : Math.Max(0f, Math.Min(1f, (1f - e.Calma) / 0.65f));
             anchoP = e.Ancho; hzP = e.Horizonte; altoP = e.Alto;
-            reposoK = (e.Modo == 1 || e.Pared) && e.Modo != 4 ? RocolaOsCieloAstros.Paso(e.Reposo, 0.3, 0.7) : 0f;
+            Form1 r = RocolaOs.LaRocola;
+            Oscurece(e, e.Modo == 4 && r != null ? r.RocolaOsAtrLista() : 0f);
             letraK = p.RocolaOsLetraAlfaAhora;
             ColocaVolumen(f, e.Ancho, e.Alto, e.Horizonte, e.Calma);
+        }
+
+        // CUANTO SE OSCURECEN, sin escalones: cada numero va hacia lo que toca en unas decimas (0,3 s), para que al empezar una cancion, tocar un boton o
+        // entrar la atraccion ninguna nube cambie de gris a blanco en un cuadro. calmaK: alguien elige o la pared a la vista (baja con el reposo, no de golpe);
+        // atrK y listaK: la columna de textos de la atraccion y la pagina de lo mas pedido.
+        private static float atrK, listaK;
+        private static bool oscureceListo;
+        internal static void Oscurece(RocolaOsCieloEscena e, float lista)
+        {
+            float calma = Math.Max(0f, Math.Min(1f, (1f - e.Calma) / 0.65f));
+            if (e.Pared && e.Modo != 4) calma = Math.Max(calma, 1f - RocolaOsCieloAstros.Paso(e.Reposo, 0.1, 0.6));
+            float reposo = (e.Modo == 1 || e.Pared) && e.Modo != 4 ? RocolaOsCieloAstros.Paso(e.Reposo, 0.3, 0.7) : 0f;
+            float k = oscureceListo ? 1f - (float)Math.Exp(-Math.Max(0.0, e.Dt) / 0.3) : 1f;
+            oscureceListo = true;
+            calmaK += (calma - calmaK) * k; reposoK += (reposo - reposoK) * k;
+            atrK += ((e.Modo == 4 ? 1f : 0f) - atrK) * k; listaK += (lista - listaK) * k;
+        }
+        // lo oscuro de un punto de una pieza cuyas celdas miden cw x ch
+        private static float OscuroEn(float x, float y, float cw, float ch)
+        {
+            float pr = calmaK;
+            if (pr < 1f) pr = Math.Max(pr, Detras(x, y));
+            if (pr < 1f && atrK > 0.001f)
+            {
+                RectangleF c = Form1.ColumnaEscaparate((int)anchoP, (int)altoP);
+                pr = Math.Max(pr, atrK * Caja(x, y, c.X, c.Y, c.Right, c.Bottom, cw, ch));
+                if (listaK > 0.001f)
+                {
+                    RectangleF pag; float cabW, cabH, filasY, filaH;
+                    Form1.GeometriaTop((int)anchoP, (int)altoP, out pag, out cabW, out cabH, out filasY, out filaH);
+                    pr = Math.Max(pr, atrK * listaK * Caja(x, y, pag.X, pag.Y, pag.Right, pag.Bottom, cw, ch));
+                }
+            }
+            return pr;
+        }
+        // 1 en el rectangulo y a una celda de el (asi toda celda que lo toque queda oscura entera), y de ahi se desvanece en 80 px (de 768)
+        private static float Caja(float x, float y, float x0, float y0, float x1, float y1, float cw, float ch)
+        {
+            float dx = Math.Max(0f, Math.Max(x0 - x, x - x1) - cw), dy = Math.Max(0f, Math.Max(y0 - y, y - y1) - ch);
+            return Math.Max(0f, 1f - Math.Max(dx, dy) / (80f * altoP / 768f));
         }
 
         // ---------- la malla ----------
@@ -436,9 +478,7 @@ namespace Rocola
                     int osc = 255;
                     if (tope < 1f)
                     {
-                        float pr = calmaK;
-                        if (pr < 1f) pr = Math.Max(pr, Detras(x, y));
-                        osc = (int)(255f * (1f - pr * (1f - tope)) + 0.5f);
+                        osc = (int)(255f * (1f - OscuroEn(x, y, w / gx, h / gy) * (1f - tope)) + 0.5f);
                     }
                     int ia = (int)(al * 255f + 0.5f); if (ia > 255) ia = 255;
                     col9[j * (gx + 1) + i] = ((uint)ia << 24) | ((uint)osc << 16) | ((uint)osc << 8) | (uint)osc;
@@ -476,7 +516,7 @@ namespace Rocola
                     float x = xa + (xb - xa) * i / Lado, dx = x - cx, dy = y - cy;
                     float al = a * fondo * (1f - RocolaOsCieloAstros.Paso(Math.Sqrt(dx * dx + dy * dy) / radio, 0.55, 1.0));
                     int osc = 255;
-                    if (tope < 1f) { float pr = calmaK; if (pr < 1f) pr = Math.Max(pr, Detras(x, y)); osc = (int)(255f * (1f - pr * (1f - tope)) + 0.5f); }
+                    if (tope < 1f) osc = (int)(255f * (1f - OscuroEn(x, y, (xb - xa) / Lado, (yb - ya) / Lado) * (1f - tope)) + 0.5f);
                     int ia = (int)(al * 255f + 0.5f); if (ia > 255) ia = 255;
                     col9[j * (Lado + 1) + i] = ((uint)ia << 24) | ((uint)osc << 16) | ((uint)osc << 8) | (uint)osc;
                 }
@@ -603,6 +643,11 @@ namespace Rocola
             }
             return nvL / 3;
         }
+    }
+
+    public partial class Form1
+    {
+        internal float RocolaOsAtrLista() { return 1f - UiAlfaAtraccion(); }   // cuanto de la lista de lo mas pedido hay en la atraccion
     }
 
     internal sealed partial class GpuPanel
