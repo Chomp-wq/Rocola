@@ -64,11 +64,23 @@ namespace Rocola
         internal double BajadaBandaDb(int b) { return gb[b]; }
         internal double MaxNivelDb = double.NegativeInfinity, MinNivelDb = double.PositiveInfinity;
         internal long Recortadas, Trozos;
+        internal static long RecortadasDeTodas;               // (la 59, «Sono mal») las muestras que redondeo el recorte suave en cualquier cancion
         internal readonly double[] SumaBajada = new double[3], MaxBajada = new double[3];   // lo que bajo cada banda (dB), para la prueba y la eleccion de canciones
         internal double MediaBajadaDb(int b) { return Trozos > 0 ? SumaBajada[b] / Trozos : 0.0; }
 
-        internal RocolaOsRadio(NAudio.Wave.ISampleProvider s, int grado, Func<double> gananciaLineal, double tLufs, double cDbtp) : base(s)
+        // (la 59) los dos arreglos, cada uno con su clave. Estantes (tecnica_radio_estantes): las bajadas de los tres tramos se ponen con un estante grave y
+        // uno agudo sobre la musica entera, en vez de sumar las tres bandas filtradas (sumarlas gira la fase y sube los picos). Bajada rapida
+        // (tecnica_radio_baja_rapida): con la ganancia por encima de cero, si la musica de ahora (0,3 s) ya pide 1 dB o mas de bajada, baja en 0,35 s
+        private readonly bool estantes, bajaRapida;
+        internal const double TauBajaRapidaSeg = 0.35, FaltaDb = 1.0;
+        private readonly double aBajaRapida;
+        private RocolaOsBq sg = RocolaOsBq.Libre, sa = RocolaOsBq.Libre;
+        private double sgDb, saDb;                                // lo que llevan puesto los estantes (dB)
+        internal RocolaOsRadio(NAudio.Wave.ISampleProvider s, int grado, Func<double> gananciaLineal, double tLufs, double cDbtp)
+            : this(s, grado, gananciaLineal, tLufs, cDbtp, RocolaOsTecnicasB.ArregloEstantes, RocolaOsTecnicasB.ArregloBaja) { }
+        internal RocolaOsRadio(NAudio.Wave.ISampleProvider s, int grado, Func<double> gananciaLineal, double tLufs, double cDbtp, bool conEstantes, bool conBaja) : base(s)
         {
+            estantes = conEstantes; bajaRapida = conBaja;
             gr = Grados[Math.Max(1, Math.Min(3, grado))];
             this.gananciaLineal = gananciaLineal; this.tLufs = tLufs;
             techoDb = cDbtp - SepararCDb; techoLin = Math.Pow(10.0, techoDb / 20.0); codoLin = Math.Pow(10.0, (techoDb - gr.CodoDb) / 20.0);
@@ -76,6 +88,7 @@ namespace Rocola
             hpDet = RocolaOsBq.PasoAlto(100.0, 0.7071, tasa);
             aRapida = 1.0 - Math.Exp(-1.0 / (TauNivelRapidoSeg * tasa)); aLenta = 1.0 - Math.Exp(-1.0 / (TauNivelSeg * tasa));
             aSube = 1.0 - Math.Exp(-dt / TauSubeSeg); aSubeInicio = 1.0 - Math.Exp(-dt / TauSubeInicioSeg); aBaja = 1.0 - Math.Exp(-dt / TauBajaSeg);
+            aBajaRapida = 1.0 - Math.Exp(-dt / TauBajaRapidaSeg);
             const double q = 0.70710678;
             l1a = RocolaOsBq.PasoBajo(F1, q, tasa); l1b = l1a; h1a = RocolaOsBq.PasoAlto(F1, q, tasa); h1b = h1a;
             l2a = RocolaOsBq.PasoBajo(F2, q, tasa); l2b = l2a; h2a = RocolaOsBq.PasoAlto(F2, q, tasa); h2b = h2a;
@@ -124,6 +137,7 @@ namespace Rocola
                 double p0 = pb[0], p1 = pb[1], p2 = pb[2], at0 = aAt[0], at1 = aAt[1], at2 = aAt[2], su0 = aSu[0], su1 = aSu[1], su2 = aSu[2];
                 double k0 = c0, k1 = c1, k2 = c2, g = gl, gG = G, codo = codoLin, techo = techoLin;
                 long rec = 0;
+                bool est = estantes; RocolaOsBq eg = sg, ea = sa;
                 Span<double> xs = x.AsSpan(o, k);
                 for (int i = 0; i < xs.Length; i++)
                 {
@@ -139,14 +153,15 @@ namespace Rocola
                     p0 += (s0 > p0 ? at0 : su0) * (s0 - p0);
                     p1 += (s1 > p1 ? at1 : su1) * (s1 - p1);
                     p2 += (s2 > p2 ? at2 : su2) * (s2 - p2);
-                    double y = (low * k0 + mid * k1 + high * k2) * g;
+                    double y = est ? ea.Proc(eg.Proc(v)) * k1 * g : (low * k0 + mid * k1 + high * k2) * g;
                     // el recorte suave, en el dominio final
                     double u = y * gG;
                     if (Math.Abs(u) > codo) { u = Recorta(u, codo, techo); y = u / gG; rec++; }
                     xs[i] = y;
                 }
                 hpDet = dHp; l1a = bl1a; l1b = bl1b; h1a = bh1a; h1b = bh1b; l2a = bl2a; l2b = bl2b; h2a = bh2a; h2b = bh2b; ap = bap;
-                pRapida = pRa; pLenta = pLe; pb[0] = p0; pb[1] = p1; pb[2] = p2; Recortadas += rec;
+                pRapida = pRa; pLenta = pLe; pb[0] = p0; pb[1] = p1; pb[2] = p2; Recortadas += rec; sg = eg; sa = ea;
+                if (rec != 0) System.Threading.Interlocked.Add(ref RecortadasDeTodas, rec);
                 o += k; fase += k; vistos += k;
                 if (fase >= Trozo) { fase = 0; trozoVivo = false; Limpia(); FinDeTrozo(); }
             }
@@ -160,10 +175,18 @@ namespace Rocola
             G = g; gDb = mG.Db20(g);
             gl = mNivel.Lin20(gNivel);
             c0 = mB0.Lin20(gb[0]); c1 = mB1.Lin20(gb[1]); c2 = mB2.Lin20(gb[2]);
+            if (estantes) PonEstantes();
+        }
+        // el grave y el agudo respecto al medio; solo se rehacen si cambiaron, y conservan su memoria (sin chasquido). Con 0 dB son la identidad exacta
+        private void PonEstantes()
+        {
+            double g = gb[0] - gb[1], a = gb[2] - gb[1];
+            if (g != sgDb) { sgDb = g; RocolaOsBq n = RocolaOsBq.EstanteGrave(F1, g, tasa); n.Z1 = sg.Z1; n.Z2 = sg.Z2; sg = n; }
+            if (a != saDb) { saDb = a; RocolaOsBq n = RocolaOsBq.EstanteAgudo(F2, a, tasa); n.Z1 = sa.Z1; n.Z2 = sa.Z2; sa = n; }
         }
         private void Limpia()   // (REV55) los filtros y los detectores sin desnormales en un silencio largo
         {
-            hpDet.Limpia(); l1a.Limpia(); l1b.Limpia(); h1a.Limpia(); h1b.Limpia(); l2a.Limpia(); l2b.Limpia(); h2a.Limpia(); h2b.Limpia(); ap.Limpia();
+            hpDet.Limpia(); l1a.Limpia(); l1b.Limpia(); h1a.Limpia(); h1b.Limpia(); l2a.Limpia(); l2b.Limpia(); h2a.Limpia(); h2b.Limpia(); ap.Limpia(); sg.Limpia(); sa.Limpia();
             RocolaOsBq.Limpia(ref pRapida); RocolaOsBq.Limpia(ref pLenta); for (int b = 0; b < 3; b++) RocolaOsBq.Limpia(ref pb[b]);
         }
         // (tecopt) la ultima cuenta de cada Pow/Log10 de Prepara: si el valor de entrada es el mismo (bit a bit), el resultado es el mismo
@@ -185,7 +208,13 @@ namespace Rocola
             double quiere = Quiere(gr, nivelDb, tLufs);
             if (!silencio)
             {
-                if (quiere < gNivel) gNivel += aBaja * (quiere - gNivel);
+                double aB = aBaja;
+                if (bajaRapida && gNivel > 0.0)
+                {
+                    double ya = Quiere(gr, rapidaDb + gDb + OffsetLufsDb, tLufs);
+                    if (gNivel - ya >= FaltaDb) { aB = aBajaRapida; quiere = Math.Max(Math.Min(quiere, gNivel), ya); if (quiere >= gNivel) quiere = ya; }
+                }
+                if (quiere < gNivel) gNivel += aB * (quiere - gNivel);
                 else if (!cae) gNivel += (vistos < InicioSeg * tasa ? aSubeInicio : aSube) * (quiere - gNivel);
             }
             if (gNivel > MaxNivelDb) MaxNivelDb = gNivel; if (gNivel < MinNivelDb) MinNivelDb = gNivel;
@@ -206,7 +235,7 @@ namespace Rocola
             RocolaOsRadio p = (RocolaOsRadio)a;
             if (p.tasa != tasa || !ReferenceEquals(p.gr, gr)) return;
             hpDet = p.hpDet; pRapida = p.pRapida; pLenta = p.pLenta; gNivel = p.gNivel;
-            l1a = p.l1a; l1b = p.l1b; h1a = p.h1a; h1b = p.h1b; l2a = p.l2a; l2b = p.l2b; h2a = p.h2a; h2b = p.h2b; ap = p.ap;
+            sg = p.sg; sa = p.sa; sgDb = p.sgDb; saDb = p.saDb; l1a = p.l1a; l1b = p.l1b; h1a = p.h1a; h1b = p.h1b; l2a = p.l2a; l2b = p.l2b; h2a = p.h2a; h2b = p.h2b; ap = p.ap;
             for (int b = 0; b < 3; b++) { pb[b] = p.pb[b]; mb[b] = p.mb[b]; gb[b] = p.gb[b]; }
             vistos = p.vistos; fase = p.fase; trozoVivo = p.trozoVivo; gl = p.gl; c0 = p.c0; c1 = p.c1; c2 = p.c2; G = p.G; gDb = p.gDb;
         }
