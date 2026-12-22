@@ -59,6 +59,7 @@ namespace Rocola
                     if (cuerpo.Length == 0 || ahora - Interlocked.Read(ref cuerpoMs) >= SinMirarMs) Refresca(f);
                 }
                 RocolaOsTelefonoMas.Late(f);
+                RocolaOsC59.Late(f);   // (la 59) el celular nuevo
                 Form1.RocolaOsTelefonoAjustesLate(f);
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "el latido del servidor del telefono", ex); }
@@ -416,16 +417,23 @@ namespace Rocola
             // (la 55, TB) las rutas de las ideas nuevas que no son ordenes cortas: la foto de la pantalla, las portadas de la fila y la subida de canciones
             RocolaOsIdeasRespuesta ri = RocolaOsTelefonoIdeas.Ruta(p.Metodo, resto, p.Q, nombre, ns, p.Largo, p.Inicial);
             if (ri != null) { Envia(ns, ri.Codigo, ri.Tipo, ri.Cuerpo, ri.Extra); return; }
+            if (p.Metodo == "GET" && RocolaOsC59.EsLeer(resto))   // (la 59) el celular nuevo: lo que solo lee (no cuenta para el tope de ordenes)
+            {
+                int c5; string m5; Action n5;
+                string r5 = RocolaOsTelefonoMando.Ejecuta(nombre, "GET " + resto, p.Q, out c5, out m5, out n5, false);
+                if (r5 == null) { Envia(ns, c5, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(m5 ?? "") + "}")); return; }
+                Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, r5)); return;
+            }
             if (p.Metodo == "GET")
             {
                 switch (resto)
                 {
                     case "":
                         if (!barra) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: " + casa + "\r\n"); return; }
-                        EnviaPagina(ns, p, RocolaOsTelefonoPagina.Principal()); return;
+                        EnviaPagina(ns, p, RocolaOsC59.Activa && RocolaOsC59.Pagina != null ? RocolaOsC59.Pagina() : RocolaOsTelefonoPagina.Principal()); return;
                     case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Manifiesto), UnDia); return;
-                    case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(192), UnDia); return;
-                    case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(512), UnDia); return;
+                    case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(192) : RocolaOsTelefonoPagina.Icono(192), UnDia); return;
+                    case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(512) : RocolaOsTelefonoPagina.Icono(512), UnDia); return;
                     case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, CuerpoDeEstado(tel, false))); return;   // (la 55: lo de este telefono, vacio con todo apagado)
                     case "api/ajustes": case "api/ajustes/ver": case "api/ajustes/papelera": case "api/pedir/buscar":   // (la 55, TF) buscar para pedir: leer no cuenta para el tope de ordenes
                     case "api/dueno/semana": case "api/dueno/revision": case "api/dueno/escondidas": case "api/dueno/buscar":   // (la 55, el dueno) leer la semana, la revision y lo escondido

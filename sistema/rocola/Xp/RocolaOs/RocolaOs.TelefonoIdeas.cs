@@ -299,6 +299,7 @@ namespace Rocola
         private void IdeasPonPerfil(RocolaOsPerfil p, string quien)
         {
             SalidaNueva.UnicaPon(TelDb(p.Vol), p.Mudo);
+            if (p.Mudo) C59CausaSilencio("Lo puso el perfil «" + p.Nombre + "»");
             nocheOn = p.Noche;
             if (p.Noche) nochePct = Math.Max(NochePctMin, Math.Min(NochePctMax, p.NochePct));
             localAuto = p.Billar;

@@ -302,7 +302,31 @@ namespace Rocola
                 }
             }
             s.Append("],\"spotify\":{");
-            string estado = "no", aviso = ""; List<RocolaOsSpotifyCatalogoCancion> sp = null;
+            string estado, aviso;
+            RocolaOsSpotifyCatalogoBusqueda enc = TfSpBusca(nombre, texto, norm, otra, out estado, out aviso);
+            List<RocolaOsSpotifyCatalogoCancion> sp = enc != null ? enc.Canciones : null;
+            s.Append("\"estado\":").Append(RocolaOsTelefonoServidor.Q(estado)).Append(",\"aviso\":").Append(RocolaOsTelefonoServidor.Q(aviso)).Append(",\"lista\":[");
+            int nSp = 0;
+            if (sp != null)
+                foreach (RocolaOsSpotifyCatalogoCancion c in sp)
+                {
+                    if (nSp >= RocolaOsTelefonoPedir.ResultadosSpotify) break;
+                    if (c == null || !RocolaOsSpotify.EsUriDeCancion(c.Uri)) continue;
+                    if (RocolaOsSpotifyExplicitas.Oculta(c)) continue;   // (la misma regla del buscador de la rocola; la 55, X10: y lo escondido)
+                    RocolaOsSpotifyPista p = new RocolaOsSpotifyPista { Uri = c.Uri, Titulo = c.Titulo, Artista = c.Artista, Disco = c.Disco, DuracionMs = c.DuracionMs, PortadaUrl = c.PortadaUrl, DiscoUri = c.DiscoUri, Explicita = c.Explicita };
+                    string id = TfToken(); tfRes[id] = new TfResultado { Dato = p, Spotify = true, Hasta = ahora + 600000, Tel = nombre ?? "", Vez = vez };
+                    s.Append(nSp > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Titulo ?? "")))
+                        .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Artista ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Disco ?? "")))
+                        .Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(string.IsNullOrEmpty(p.PortadaUrl) ? "" : RocolaOsTelefonoTapas.Apunta(RocolaOsSpotify.RutaPortada(p), p))).Append('}');   // (la 57) su portada (se baja de Spotify cuando el telefono la pide)
+                    nSp++;
+                }
+            s.Append("]}}");
+            return s.ToString();
+        }
+        // LA PREGUNTA A SPOTIFY DE UNA BUSQUEDA DE TELEFONO (lo ya contestado sale al momento; si no, se pide una vez con su turno y se dice «buscando»)
+        private RocolaOsSpotifyCatalogoBusqueda TfSpBusca(string nombre, string texto, string norm, bool otra, out string estado, out string aviso)
+        {
+            estado = "no"; aviso = "";
             try
             {
                 if (!RocolaOs.Encendida("spotify") || !RocolaOsSpotifyCatalogoVa || !RocolaOsSpotifyCatalogoApi.HayLlave) { estado = "no"; aviso = "Spotify no está activo en esta rocola."; }
@@ -311,7 +335,7 @@ namespace Rocola
                 else
                 {
                     RocolaOsSpotifyCatalogoBusqueda b = RocolaOsSpotifyCatalogoApi.BuscaYa(texto);
-                    if (b != null) { sp = b.Canciones; estado = "ok"; }
+                    if (b != null) { estado = "ok"; return b; }
                     else
                     {
                         estado = "buscando";
@@ -336,23 +360,7 @@ namespace Rocola
                 }
             }
             catch (Exception ex) { estado = "no"; aviso = "Spotify no contesta ahora."; RocolaOs.Falla(RocolaOsTelefono.Nombre, "buscar en Spotify desde el telefono", ex); }
-            s.Append("\"estado\":").Append(RocolaOsTelefonoServidor.Q(estado)).Append(",\"aviso\":").Append(RocolaOsTelefonoServidor.Q(aviso)).Append(",\"lista\":[");
-            int nSp = 0;
-            if (sp != null)
-                foreach (RocolaOsSpotifyCatalogoCancion c in sp)
-                {
-                    if (nSp >= RocolaOsTelefonoPedir.ResultadosSpotify) break;
-                    if (c == null || !RocolaOsSpotify.EsUriDeCancion(c.Uri)) continue;
-                    if (RocolaOsSpotifyExplicitas.Oculta(c)) continue;   // (la misma regla del buscador de la rocola; la 55, X10: y lo escondido)
-                    RocolaOsSpotifyPista p = new RocolaOsSpotifyPista { Uri = c.Uri, Titulo = c.Titulo, Artista = c.Artista, Disco = c.Disco, DuracionMs = c.DuracionMs, PortadaUrl = c.PortadaUrl, DiscoUri = c.DiscoUri, Explicita = c.Explicita };
-                    string id = TfToken(); tfRes[id] = new TfResultado { Dato = p, Spotify = true, Hasta = ahora + 600000, Tel = nombre ?? "", Vez = vez };
-                    s.Append(nSp > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Titulo ?? "")))
-                        .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Artista ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(c.Disco ?? "")))
-                        .Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(string.IsNullOrEmpty(p.PortadaUrl) ? "" : RocolaOsTelefonoTapas.Apunta(RocolaOsSpotify.RutaPortada(p), p))).Append('}');   // (la 57) su portada (se baja de Spotify cuando el telefono la pide)
-                    nSp++;
-                }
-            s.Append("]}}");
-            return s.ToString();
+            return null;
         }
         private sealed class TfSpFallo { internal int Veces; internal long Cuando; }
         private readonly ConcurrentDictionary<string, long> tfSpPedidas = new ConcurrentDictionary<string, long>(StringComparer.Ordinal);
@@ -486,54 +494,64 @@ namespace Rocola
             if (credits >= int.MaxValue - 4) { codigo = 409; mal = "Hay demasiados créditos en la rocola."; return null; }
             int quedan;
             if (!RocolaOsTelefonoPedir.PasaTope(nombre, out quedan)) { codigo = 429; mal = "Ya pusiste " + RocolaOsTelefonoPedir.PorMinuto + " canciones en este minuto. Espera un poco."; return null; }
-            string titulo, artista; bool entro;
+            string titulo, artista; PlayItem puesta;
             if (res.Spotify)
             {
                 RocolaOsSpotifyPista p = (RocolaOsSpotifyPista)res.Dato; titulo = p.Titulo ?? ""; artista = p.Artista ?? "";
-                string no;
-                if (!RocolaOsSpotify.PuedePedir(out no)) { RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = "Spotify no está disponible ahora. Prueba en un momento."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no puede poner «" + titulo + "» de Spotify: " + no + " (no se creo ningun credito)"); return null; }
-                TfDespierta();
-                // la que entre es la ultima de la fila (o la que empieza a sonar): lo de antes se apunta para no marcar la de un cliente que pidio la misma (REV55)
-                PlayItem ultimaAntes = queue.Count > 0 ? queue[queue.Count - 1] : null, sonabaAntes = nowPlaying;
-                // EL CREDITO SE CREA Y SE GASTA AL INSTANTE (AddItem: cobra, turno en la fila, aviso y fugaz de siempre) · (la 55, F32: desde el telefono, sin el freno de «ya esta en la cola»)
-                bool ok = TfCreaYGasta(() => RocolaOsSpotifyPide(p, false), () => TfLaNueva(ultimaAntes, sonabaAntes, p.Uri) != null, "poner una de Spotify desde el telefono");
-                if (!ok) { RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = "No se pudo poner: ya va seguida, o Spotify no pudo."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no pudo poner «" + titulo + "» de Spotify (el credito que se creo se quito; creditos " + credits + ")"); return null; }
-                PlayItem it = TfLaNueva(ultimaAntes, sonabaAntes, p.Uri);
-                // (AddItem ya guardo el estado vivo ANTES de esta marca y la dejo como la de un cliente: tras un apagon volvia como un credito que nadie pago; se guarda otra vez)
-                if (it != null) { TfMarca m = TfDe(it, true); m.Tel = true; m.Quien = nombre; SaveState(); }
-                entro = true;
+                if (!TfPoneSpotify(nombre, p, out puesta, out mal)) { RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; return null; }
             }
             else
             {
-                SearchItem si = (SearchItem)res.Dato; Track t = si.TrackRef; Album disc = si.AlbumRef;
+                SearchItem si = (SearchItem)res.Dato; Track t = si.TrackRef;
                 titulo = t.Title ?? ""; artista = t.Artist ?? "";
-                if (EstaDanada(t.Path)) { RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = AvisoDanada; return null; }
-                bool existe = false; try { existe = File.Exists(t.Path); } catch { }
-                if (!existe) { RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; mal = "Esa canción ya no está en el disco de la rocola."; return null; }
-                PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = RocolaOsDoradoDisco(t, disc);
-                TfMarca m = TfDe(it, true); m.Tel = true; m.Quien = nombre;   // (marcada ANTES: si abrir el archivo falla, XP no devuelve ese credito)
-                TfDespierta();
-                AddResult r = AddResult.Repeat;
-                // (la 55, F32: desde el telefono, sin el freno de «ya esta en la cola»)
-                if (TfCreaYGasta(() => (r = AddItem(it)) == AddResult.Added, () => queue.Contains(it) || ReferenceEquals(nowPlaying, it), "poner una cancion desde el telefono")) r = AddResult.Added;
-                if (r != AddResult.Added)
-                {
-                    RocolaOsTelefonoPedir.DevuelveTope(nombre);
-                    codigo = 409; mal = r == AddResult.Danada ? AvisoDanada : r == AddResult.Repeat ? "Esa ya va seguida." : "No se pudo poner.";
-                    RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no pudo poner «" + titulo + "»: " + r + " (el credito que se creo se quito; creditos " + credits + ")");
-                    return null;
-                }
+                if (!TfPoneLocal(nombre, t, si.AlbumRef, out puesta, out mal)) { RocolaOsTelefonoPedir.DevuelveTope(nombre); codigo = 409; return null; }
                 ShowSongAddedToast(false);
-                entro = true;
             }
-            if (entro)
+            RocolaOsDiarioNoche.DesdeTelefono();
+            int puesto = 0; for (int i = 0; i < queue.Count; i++) if (queue[i] != null && queue[i].Song != null && queue[i].Song.Title == titulo) puesto = i + 1;
+            RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» puso «" + titulo + "» de «" + artista + "»" + (res.Spotify ? " (Spotify)" : "") + ": se creo 1 credito y se gasto al instante; "
+                + (puesto > 0 ? "turno " + puesto : "suena ya") + "; creditos " + credits + "; le quedan " + quedan + " este minuto");
+            return TfRespuesta("\"resultado\":{\"ok\":true,\"t\":" + RocolaOsTelefonoServidor.Q(res.Spotify ? titulo : TituloSinPista(titulo)) + "}" + RocolaOsC59Puesta(puesta));
+        }
+
+        // METER UNA DESDE EL TELEFONO (una de Spotify o una de la rocola; la usan «poner» y, en la 59, «poner un disco»): el credito se crea y se gasta en el mismo paso.
+        // false y el motivo si no entro (los creditos quedan como estaban). El tope por minuto, el aviso de la pantalla y el diario son de quien llama.
+        private bool TfPoneSpotify(string nombre, RocolaOsSpotifyPista p, out PlayItem puesta, out string mal)
+        {
+            puesta = null; mal = null;
+            string titulo = p.Titulo ?? "", no;
+            if (!RocolaOsSpotify.PuedePedir(out no)) { mal = "Spotify no está disponible ahora. Prueba en un momento."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no puede poner «" + titulo + "» de Spotify: " + no + " (no se creo ningun credito)"); return false; }
+            TfDespierta();
+            // la que entre es la ultima de la fila (o la que empieza a sonar): lo de antes se apunta para no marcar la de un cliente que pidio la misma (REV55)
+            PlayItem ultimaAntes = queue.Count > 0 ? queue[queue.Count - 1] : null, sonabaAntes = nowPlaying;
+            // EL CREDITO SE CREA Y SE GASTA AL INSTANTE (AddItem: cobra, turno en la fila, aviso y fugaz de siempre) · (la 55, F32: desde el telefono, sin el freno de «ya esta en la cola»)
+            bool ok = TfCreaYGasta(() => RocolaOsSpotifyPide(p, false), () => TfLaNueva(ultimaAntes, sonabaAntes, p.Uri) != null, "poner una de Spotify desde el telefono");
+            if (!ok) { mal = "No se pudo poner: ya va seguida, o Spotify no pudo."; RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no pudo poner «" + titulo + "» de Spotify (el credito que se creo se quito; creditos " + credits + ")"); return false; }
+            puesta = TfLaNueva(ultimaAntes, sonabaAntes, p.Uri);
+            // (AddItem ya guardo el estado vivo ANTES de esta marca y la dejo como la de un cliente: tras un apagon volvia como un credito que nadie pago; se guarda otra vez)
+            if (puesta != null) { TfMarca m = TfDe(puesta, true); m.Tel = true; m.Quien = nombre; SaveState(); }
+            return true;
+        }
+        private bool TfPoneLocal(string nombre, Track t, Album disc, out PlayItem puesta, out string mal)
+        {
+            puesta = null; mal = null;
+            if (EstaDanada(t.Path)) { mal = AvisoDanada; return false; }
+            bool existe = false; try { existe = File.Exists(t.Path); } catch { }
+            if (!existe) { mal = "Esa canción ya no está en el disco de la rocola."; return false; }
+            PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = RocolaOsDoradoDisco(t, disc);
+            TfMarca m = TfDe(it, true); m.Tel = true; m.Quien = nombre;   // (marcada ANTES: si abrir el archivo falla, XP no devuelve ese credito)
+            TfDespierta();
+            AddResult r = AddResult.Repeat;
+            // (la 55, F32: desde el telefono, sin el freno de «ya esta en la cola»)
+            if (TfCreaYGasta(() => (r = AddItem(it)) == AddResult.Added, () => queue.Contains(it) || ReferenceEquals(nowPlaying, it), "poner una cancion desde el telefono")) r = AddResult.Added;
+            if (r != AddResult.Added)
             {
-                RocolaOsDiarioNoche.DesdeTelefono();
-                int puesto = 0; for (int i = 0; i < queue.Count; i++) if (queue[i] != null && queue[i].Song != null && queue[i].Song.Title == titulo) puesto = i + 1;
-                RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» puso «" + titulo + "» de «" + artista + "»" + (res.Spotify ? " (Spotify)" : "") + ": se creo 1 credito y se gasto al instante; "
-                    + (puesto > 0 ? "turno " + puesto : "suena ya") + "; creditos " + credits + "; le quedan " + quedan + " este minuto");
+                mal = r == AddResult.Danada ? AvisoDanada : r == AddResult.Repeat ? "Esa ya va seguida." : "No se pudo poner.";
+                RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» no pudo poner «" + (t.Title ?? "") + "»: " + r + " (el credito que se creo se quito; creditos " + credits + ")");
+                return false;
             }
-            return TfRespuesta("\"resultado\":{\"ok\":true,\"t\":" + RocolaOsTelefonoServidor.Q(res.Spotify ? titulo : TituloSinPista(titulo)) + "}");
+            puesta = it;
+            return true;
         }
 
         // QUITAR (deslizando o con el boton)

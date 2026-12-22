@@ -48,7 +48,7 @@ namespace Rocola
             b.Append("\"sistema\":{\"resumen\":\"\",\"texto\":\"\",\"fase\":\"\",\"fraccion\":-1,\"detalle\":\"\",\"motivo\":\"\",\"trabaja\":false,\"lista\":false,\"puedeMirar\":false,\"programa\":\"\",\"progAviso\":\"\",\"progLista\":false,\"noReabre\":\"\",\"reabreTexto\":\"\",\"puedeBajar\":false,\"noReinicia\":\"\",\"reiniciaTexto\":\"\"},");
             b.Append("\"reabrir\":{\"posible\":false,\"motivo\":\"\",\"texto\":\"\"},");
             if (RocolaOsTelefonoPedir.Activa) b.Append(RocolaOsTfEstado()).Append(',');
-            RocolaOsTelefono55.Estado(b);
+            RocolaOsTelefono55.Estado(b); RocolaOsC59.Estado(this, b, true);   // (la 59) el celular nuevo: lo que ve un encargado
             b.Append("\"bitacora\":{\"fase\":\"\",\"texto\":\"\",\"nombre\":\"\"},\"diagnostico\":{\"fase\":\"\",\"texto\":\"\"},\"version\":\"\"");
             return b.ToString();
         }
@@ -113,6 +113,7 @@ namespace Rocola
             b.Append("\"reabrir\":{\"posible\":").Append(TelB(noPuede == null)).Append(",\"motivo\":").Append(RocolaOsTelefonoServidor.Q(noPuede ?? "")).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(texto)).Append("},");
             if (RocolaOsTelefonoPedir.Activa) b.Append(RocolaOsTfEstado()).Append(',');   // (la 55, TF) pedir desde el telefono: la fila con sus controles (solo con telefono_pedir=1; apagada, el estado sale igual que antes)
             b.Append(TelMonJson()).Append(',');   // (la 55) la prueba del monitor que esta en marcha, para que el telefono la conteste donde este
+            RocolaOsC59.Estado(this, b, false);   // (la 59) el celular nuevo
             RocolaOsTelefono55.Estado(b);   // (la 55, claude/55-telefono) F35 y B29: solo con su clave encendida (apagadas, el estado sale igual que antes)
             RocolaOsIdeasEstado(b);   // (la 55, TB) "ideas":{...},: avisos, la fila, el diario, los perfiles, subir, la pantalla y el recorrido
             RocolaOsTelefonoMas.Estado(b);
@@ -162,6 +163,8 @@ namespace Rocola
             if (orden == "api/ajustes" || orden.StartsWith("api/ajustes/", StringComparison.Ordinal)) return RocolaOsTelefonoAjustesOrden(nombre, orden, q, out codigo, out mal, out despues);
             if (orden.StartsWith("api/t55/", StringComparison.Ordinal)) return RocolaOsT55Orden(nombre, orden, q, out codigo, out mal);   // (la 55, claude/55-telefono) F35, B29, T1 y T2
             if (orden.StartsWith("api/pedir/", StringComparison.Ordinal)) return RocolaOsTfOrden(nombre, orden, q, out codigo, out mal);   // (la 55, TF) F12: buscar, poner, mover, saltar, regresar, quitar y deshacer
+            if (orden.StartsWith(RocolaOsC59.Prefijo, StringComparison.Ordinal)) return RocolaOsC59.Atiende(this, nombre, orden, q, false, out codigo, out mal, out despues);   // (la 59) el celular nuevo: sus ordenes
+            if (orden.StartsWith("GET " + RocolaOsC59.Prefijo, StringComparison.Ordinal)) return RocolaOsC59.Atiende(this, nombre, orden.Substring(4), q, true, out codigo, out mal, out despues);   // (y lo que solo lee)
             if (orden.StartsWith("api/dueno/", StringComparison.Ordinal)) return RocolaOsDuenoOrden(nombre, orden, q, out codigo, out mal);   // (la 55, el dueno) X8, X9 y X10: la semana, revisar la biblioteca y esconder (RocolaOs.Dueno55Telefono.cs)
             switch (orden)
             {
@@ -190,6 +193,7 @@ namespace Rocola
                 {
                     bool on = q.TryGetValue("on", out v) && v == "1";
                     SalidaNueva.UnicaPon(SalidaNueva.VolumenDb, on);
+                    if (on) C59CausaSilencio("Se puso desde el teléfono «" + nombre + "»");
                     RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "»: silencio " + (on ? "puesto" : "quitado"));
                     break;
                 }

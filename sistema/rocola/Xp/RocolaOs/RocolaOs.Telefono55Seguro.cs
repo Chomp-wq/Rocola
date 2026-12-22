@@ -48,6 +48,7 @@ namespace Rocola
         // ================================================================== T2: lo que le toca a un encargado (todo lo demas: 403)
         internal static bool LeToca(string metodo, string resto)
         {
+            if (RocolaOsC59.LeTocaAlEncargado(metodo, resto)) return true;   // (la 59) las del celular nuevo que lo dicen al apuntarse
             if (metodo == "GET")
                 switch (resto) { case "": case "manifest.webmanifest": case "icono-192.png": case "icono-512.png": case "api/estado": case "api/pedir/buscar": case "api/portada": case "api/pedir/portada": return true; }
             if (metodo == "POST")
@@ -206,6 +207,8 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
         // la pagina segura: la MISMA de siempre (no lleva nada del telefono) con el script de la firma delante
         internal static string Pagina()
         {
+            // (la 59) con el celular nuevo, su pagina, con la firma en el sitio que ella deja
+            if (RocolaOsC59.Activa && RocolaOsC59.Pagina != null) { string nueva = RocolaOsC59.Pagina(); if (nueva != null) return nueva.Replace("<!--firma-->", FirmaJs); }
             string p = RocolaOsTelefonoPagina.Principal();
             int i = p.IndexOf("<div class=\"barra\">", StringComparison.Ordinal);
             return i < 0 ? p : p.Substring(0, i) + FirmaJs + p.Substring(i);
@@ -217,7 +220,7 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
         {
             string p = RocolaOsTelefonoPagina.PaginaEnlaza("");
             p = p.Replace("if(x[0]==200&&x[1].llave){", "if(x[0]==200&&x[1].seguro){location.replace('/s/?nuevo=1'+location.hash);return}if(x[0]==200&&x[1].llave){");
-            int i = p.IndexOf("<h1>", StringComparison.Ordinal);
+            int i = p.IndexOf("<h1", StringComparison.Ordinal);   // (sin «>»: el titulo del celular nuevo lleva estilo)
             return i < 0 ? p : p.Substring(0, i) + FirmaJs + p.Substring(i);
         }
 
@@ -283,8 +286,8 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
                             if (!barra) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: /s/\r\n"); return true; }
                             EnviaPagina(ns, p, RocolaOsTelSeguro.Pagina()); return true;
                         case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelSeguro.Manifiesto)); return true;
-                        case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(192)); return true;
-                        case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(512)); return true;
+                        case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(192) : RocolaOsTelefonoPagina.Icono(192)); return true;
+                        case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(512) : RocolaOsTelefonoPagina.Icono(512)); return true;
                         case "api/num": Envia(ns, 200, "application/json; charset=utf-8", Bytes(RocolaOsTelSeguro.Nums(p.Q))); return true;
                     }
                 RocolaOsTelefonoEnlazado tel;

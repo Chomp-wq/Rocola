@@ -61,5 +61,6 @@
     <EmbeddedResource Include="RocolaOs/Recursos/eclipses.tsv" LogicalName="eclipses.tsv" />
     <EmbeddedResource Include="RocolaOs/Recursos/infinito_gustos.tsv" LogicalName="infinito_gustos.tsv" />
     <EmbeddedResource Include="RocolaOs/Recursos/infinito_parecidos.tsv" LogicalName="infinito_parecidos.tsv" />
+    <EmbeddedResource Include="RocolaOs/Recursos/celular59.html" LogicalName="celular59.html" />
   </ItemGroup>
 </Project>

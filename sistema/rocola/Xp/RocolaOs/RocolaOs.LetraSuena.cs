@@ -89,6 +89,7 @@ namespace Rocola
         private static HttpClient http;
 
         internal static RocolaOsLetra Actual { get { return Volatile.Read(ref actual); } }
+        internal static bool Buscando(string ruta) { return Volatile.Read(ref pidiendo) == ruta; }   // (la 59) la letra en el celular: ¿aun se esta buscando?
         internal static RocolaOsLetraVerso Verso { get { return Volatile.Read(ref verso); } }
         internal static long Peticiones { get { return Interlocked.Read(ref peticiones); } }
         internal static long Fallidas { get { return Interlocked.Read(ref fallidas); } }

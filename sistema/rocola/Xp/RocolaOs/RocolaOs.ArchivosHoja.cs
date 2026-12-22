@@ -163,6 +163,7 @@ namespace Rocola
         internal bool RocolaOsConfirma(RocolaOsVentanaCtx x, string titulo, string texto, string si, bool verde = false)
         {
             // (la 55) si lo pide una orden del telefono, la pregunta va EN EL TELEFONO: nada se abre en la pantalla de la rocola (RocolaOs.TelefonoAjustes.cs)
+            C59Preguntas++;   // (la 59) lo que pregunta no se regresa solo desde «Lo que moviste»
             Func<string, string, string, bool> deTelefono = telAjConfirma;
             if (deTelefono != null) return deTelefono(titulo, texto, si);
             bool ok = false;

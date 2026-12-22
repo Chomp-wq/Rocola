@@ -76,7 +76,7 @@ namespace Rocola
             Encadenado s = secuencia;
             if (s == null || cadenaPreparada != null || cadenaSonando == null) return;
             if (nowPlaying == null || nowPlaying.IsVideo || videoOn || audioOpeningForMeasurement || output == null) return;
-            if (s.Terminado || s.HayRelevoPendiente || queue.Count == 0) return;
+            if (s.Terminado || s.HayRelevoPendiente || queue.Count == 0 || RocolaOsC59NoArma()) return;   // ROCOLA OS g1952: (XP) if (s.Terminado || s.HayRelevoPendiente || queue.Count == 0) return; — (la 59, repetir del celular) si al acabar va otra vez la misma, no se arma la de atras (RocolaOs/RocolaOs.Celular59Fila.cs; apagado, lo de XP)
             PlayItem sig = queue[0];
             if (sig == null || sig.IsVideo || sig.Song == null || sig.Song.Path == null) return;
             IAudioSource r = reader;
@@ -160,7 +160,7 @@ namespace Rocola
         private void PasaRelevo(CadenaCancion b)
         {
             ApuntaCortesDeSonido();   // la que acaba: si tuvo cortes, una linea en rocola_error.txt (caja negra, SalidaSonido.cs)
-            CadenaCancion a = cadenaSonando;
+            CadenaCancion a = cadenaSonando; RocolaOsC59Acabo();   // ROCOLA OS g1951: (XP) CadenaCancion a = cadenaSonando; — (la 59, repetir del celular) lo mismo en el relevo sin pausa, antes de cambiar el lector de la que acaba (RocolaOs/RocolaOs.Celular59Fila.cs; apagado no hace nada)
             cadenaSonando = b;
             if (object.ReferenceEquals(cadenaPreparada, b)) cadenaPreparada = null;
             IAudioSource viejo = reader;
