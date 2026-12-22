@@ -63,7 +63,7 @@ namespace Rocola
             private void PreparaBusqueda(string t, string q)
             {
                 buscado = t;
-                if (indice == null) indice = ArmaIndice();
+                IndiceAlDia();
                 Busca(q);
                 if (especial != EspBusca)
                 {
@@ -145,7 +145,9 @@ namespace Rocola
                 return new[] { UnicaTarjeta.Nueva("ELIGE Y TE LLEVA", ac, -1, filas.ToArray()) };
             }
 
-            // ---------------------------------------------------------------- el indice (se arma al primer intento; son objetos sueltos, sin piezas)
+            // ---------------------------------------------------------------- el indice (son objetos sueltos, sin piezas)
+            // se rearma al empezar cada busqueda (no en cada letra): con un interruptor recien movido hay filas que ahora salen o se esconden
+            private void IndiceAlDia() { if (indice == null || especial != EspBusca) indice = ArmaIndice(); }
             private List<UnicaBuscado> ArmaIndice()
             {
                 List<UnicaBuscado> l = new List<UnicaBuscado>();
@@ -253,7 +255,7 @@ namespace Rocola
             // para las pruebas (--prueba-fv4): buscar sin ventana y ver que sale
             internal List<string> PruebaBusca(string t)
             {
-                if (indice == null) indice = ArmaIndice();
+                IndiceAlDia();
                 Busca(UnicaNormaliza(t));
                 List<string> l = new List<string>();
                 foreach (UnicaBuscado b in hallados) l.Add(b.Nombre + " | " + b.Donde + " | " + b.Pieza + (b.Hoja != null ? " | hoja " + b.Hoja : ""));

@@ -73,6 +73,15 @@ namespace Rocola
                 }
             }
             Fv4Si("cada resultado de 6 busquedas lleva a la pagina de su mando (" + malos + " que no" + (malo.Length > 0 ? "; " + malo : "") + "; " + apagados + " estan apagados con este Form1 sin construir: se ensenan sin foco)", malos == 0);
+            // en la misma ventana: lo que un interruptor acaba de ensenar se encuentra, y lo que esconde ya no
+            const string hf = "Viernes y s\u00e1bado desde las";
+            Predicate<string> esHf = x => x.StartsWith(hf, StringComparison.Ordinal);
+            bool antesHf = v.PruebaBusca("viernes").Exists(esHf);
+            RocolaOs.PonAjuste("noche_finde", "1");
+            bool conHf = v.PruebaBusca("viernes").Exists(esHf);
+            RocolaOs.PonAjuste("noche_finde", "0");
+            bool sinHf = v.PruebaBusca("viernes").Exists(esHf);
+            Fv4Si("\u00ab" + hf + "\u00bb con \u00abOtro horario\u00bb apagado, encendido y apagado: " + antesHf + ", " + conHf + ", " + sinHf, !antesHf && conHf && !sinHf);
             v.Dispose();
 
             // ---- 2) F9: con su clave, la ventana abre en «De un vistazo»
