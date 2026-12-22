@@ -57,11 +57,12 @@ namespace Rocola
             return r;
         }
 
+        private static int medidaW, medidaH;
         private static void Lee(int w, int h)
         {
+            if (leido && w == medidaW && h == medidaH) return;   // (sin memoria por cuadro)
             string med = w + "x" + h;
-            if (leido && med == medida) return;
-            leido = true; medida = med; medido[0] = medido[1] = SinMedir; guardia = 0;
+            leido = true; medidaW = w; medidaH = h; medida = med; medido[0] = medido[1] = SinMedir; guardia = 0;
             string[] p = RocolaOs.Ajuste(Clave).Split(' ');
             if (p.Length >= 6 && p[0] == Version && p[1] == med)
             {
