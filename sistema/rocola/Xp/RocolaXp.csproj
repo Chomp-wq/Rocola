@@ -76,6 +76,7 @@
     <EmbeddedResource Include="RocolaOs/Recursos/eclipses.tsv" LogicalName="eclipses.tsv" />
     <EmbeddedResource Include="RocolaOs/Recursos/infinito_gustos.tsv" LogicalName="infinito_gustos.tsv" />
     <EmbeddedResource Include="RocolaOs/Recursos/infinito_parecidos.tsv" LogicalName="infinito_parecidos.tsv" />
+    <EmbeddedResource Include="RocolaOs/Recursos/adivina.tsv" LogicalName="adivina.tsv" />
     <EmbeddedResource Include="RocolaOs/Recursos/celular59.html" LogicalName="celular59.html" />
     <EmbeddedResource Include="RocolaOs/Recursos/figtree-600.ttf" LogicalName="figtree-600.ttf" />
     <EmbeddedResource Include="RocolaOs/Recursos/figtree-800.ttf" LogicalName="figtree-800.ttf" />

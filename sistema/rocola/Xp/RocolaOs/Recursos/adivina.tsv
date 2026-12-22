@@ -1,0 +1,176 @@
+# TABLA DE PRUEBA (art.txt, hecha a mano; sin id, vive ni columnas nuevas; peso parejo). Se cambia por la de verdad.
+# artista	idSpotify	quien	musica	epoca	pais	vive	actua	sonido	peso	lugar	cuantos	voz	familia	sombrero	cancion
+Vicente Fernández		h	r	12	mx		s	m	50						
+Pedro Infante		h	r	1	mx		s	m	50						
+Jorge Negrete		h	r	1	mx		s	m	50						
+Javier Solís		h	rb	1	mx		s	m	50						
+José Alfredo Jiménez		h	r	1	mx		s	m	50						
+Antonio Aguilar		h	rn	12	mx		s	mb	50						
+Juan Gabriel		h	rb	12	mx		s	mo	50						
+Joan Sebastian		h	rb	23	mx		s	mb	50						
+Alejandro Fernández		h	rb	23	mx		s	mo	50						
+Pedro Fernández		h	r	23	mx		s	m	50						
+Pepe Aguilar		h	r	23	mx			m	50						
+Christian Nodal		h	r	4	mx		n	ma	50						
+Rocío Dúrcal		m	rb	12	es		s	mo	50						
+Lola Beltrán		m	r	1	mx		s	m	50						
+Paquita la del Barrio		m	r	23	mx			m	50						
+Ana Gabriel		m	rb	2	mx		n	mo	50						
+Ángela Aguilar		m	r	4	mx		n	m	50						
+Lila Downs		m	r	3	mx			mq	50						
+Natalia Lafourcade		m	bp	34	mx		n	q	50						
+Luis Miguel		h	b	2	mx		s	o	50						
+José José		h	b	12	mx		s	o	50						
+Marco Antonio Solís		h	b	23	mx			ot	50						
+Los Bukis		g	b	12	mx			t	50						
+Los Temerarios		g	b	23	mx			t	50						
+Los Yonic's		g	b	12	mx			t	50						
+Bronco		g	n	2	mx			ta	50						
+Los Tigres del Norte		g	n	123	mx			a	50						
+Ramón Ayala		h	n	12	mx			a	50						
+Los Cadetes de Linares		g	n	1	mx			a	50						
+Los Invasores de Nuevo León		g	n	2	mx			a	50						
+Intocable		g	n	23	mxot			a	50						
+Los Tucanes de Tijuana		g	n	23	mx			a	50						
+Pesado		g	n	23	mx			a	50						
+Calibre 50		g	n	3	mx			ab	50						
+Banda MS		g	n	34	mx			b	50						
+Banda El Recodo		g	n	123	mx			b	50						
+La Arrolladora Banda El Limón		g	n	3	mx			b	50						
+Banda Machos		g	n	2	mx			b	50						
+Valentín Elizalde		h	n	3	mx		n	b	50						
+Chalino Sánchez		h	n	2	mx		n	ab	50						
+Jenni Rivera		m	n	3	mxot		s	b	50						
+Julión Álvarez		h	n	3	mx		n	b	50						
+Espinoza Paz		h	n	3	mx		n	b	50						
+Carin León		h	n	4	mx		n	qb	50						
+Grupo Frontera		g	n	4	mxot			a	50						
+Grupo Firme		g	n	4	mx			b	50						
+Peso Pluma		h	n	4	mx		n	q	50						
+Fuerza Regida		g	n	4	mxot			q	50						
+Natanael Cano		h	n	4	mx		n	q	50						
+Selena		m	cn	2	otmx		s	ta	50						
+Los Ángeles Azules		g	c	234	mx			at	50						
+La Sonora Dinamita		g	c	12	esmx			l	50						
+La Sonora Santanera		g	c	1	mx			l	50						
+Celia Cruz		m	c	12	es		s	l	50						
+Rigo Tovar		h	c	1	mx		s	t	50						
+Celso Piña		h	c	3	mx		n	a	50						
+Juan Luis Guerra		h	c	2	es		n	l	50						
+Marc Anthony		h	cb	23	otes		s	l	50						
+Rubén Blades		h	c	12	es		s	l	50						
+Héctor Lavoe		h	c	1	es			l	50						
+Oscar D'León		h	c	12	es		n	l	50						
+Eddie Santiago		h	c	2	es		n	l	50						
+El Gran Combo de Puerto Rico		g	c	12	es			l	50						
+Elvis Crespo		h	c	2	es		n	l	50						
+Carlos Vives		h	c	23	es		s	al	50						
+Los Ángeles Negros		g	b	1	es			tg	50						
+Los Panchos		g	b	1	mx			q	50						
+Julio Jaramillo		h	b	1	es		n	q	50						
+Armando Manzanero		h	b	1	mx			o	50						
+Camilo Sesto		h	b	1	es			o	50						
+José Luis Perales		h	b	12	es		n	oq	50						
+Raphael		h	b	1	es		s	o	50						
+Julio Iglesias		h	b	12	es		s	o	50						
+Roberto Carlos		h	b	12	ot		s	o	50						
+Leo Dan		h	b	1	es		s	go	50						
+Emmanuel		h	b	2	mx		n	ot	50						
+Cristian Castro		h	b	23	mx		s	o	50						
+Ricardo Arjona		h	b	23	es		n	qo	50						
+Ricardo Montaner		h	b	2	es			o	50						
+Franco De Vita		h	b	2	es		n	o	50						
+Chayanne		h	pb	23	es		s	t	50						
+Ricky Martin		h	p	23	es		s	t	50						
+Enrique Iglesias		h	pb	23	es		s	t	50						
+Alejandro Sanz		h	bp	23	es		n	q	50						
+Sin Bandera		g	b	3	mx			oq	50						
+Reik		g	bp	3	mx			q	50						
+Camila		g	b	3	mx			og	50						
+Jesse & Joy		g	pb	3	mx			q	50						
+Daniela Romo		m	bp	2	mx		s	t	50						
+Yuri		m	p	2	mx		s	t	50						
+Thalía		m	p	23	mx		s	t	50						
+Paulina Rubio		m	p	23	mx		s	t	50						
+Gloria Trevi		m	p	23	mx		s	tg	50						
+Alejandra Guzmán		m	kp	2	mx		s	g	50						
+Lucero		m	pr	2	mx		s	mt	50						
+Belinda		m	p	34	mx		s	t	50						
+Shakira		m	p	234	es		s	tg	50						
+Karol G		m	u	4	es			t	50						
+Bad Bunny		h	u	4	es		s	t	50						
+Daddy Yankee		h	u	3	es			t	50						
+Don Omar		h	u	3	es		s	t	50						
+J Balvin		h	u	34	es		n	t	50						
+Eminem		h	u	3	ot		s	t	50						
+Luis Fonsi		h	pb	34	es			qt	50						
+Juanes		h	kp	3	es		n	g	50						
+Laura Pausini		m	bp	23	ot		n	o	50						
+Timbiriche		g	p	2	mx			t	50						
+Flans		g	p	2	mx			t	50						
+Mecano		g	p	2	es			t	50						
+Miguel Bosé		h	p	2	es		s	t	50						
+Maná		g	k	23	mx			g	50						
+Caifanes		g	k	2	mx			g	50						
+El Tri		g	k	12	mx			g	50						
+Café Tacvba		g	k	23	mx			g	50						
+Molotov		g	k	23	mx			g	50						
+Zoé		g	k	3	mx			tg	50						
+Enjambre		g	k	3	mx			g	50						
+Panteón Rococó		g	k	23	mx			gl	50						
+Soda Stereo		g	k	2	es			g	50						
+Enanitos Verdes		g	k	2	es			g	50						
+Hombres G		g	kp	2	es			g	50						
+Héroes del Silencio		g	k	2	es			g	50						
+Los Fabulosos Cadillacs		g	k	2	es			gl	50						
+Los Prisioneros		g	k	2	es			tg	50						
+Andrés Calamaro		h	k	2	es		n	g	50						
+Queen		g	k	12	ot			go	50						
+The Beatles		g	k	1	ot			g	50						
+The Rolling Stones		g	k	1	ot			g	50						
+The Doors		g	k	1	ot			gt	50						
+Pink Floyd		g	k	1	ot			gt	50						
+Led Zeppelin		g	k	1	ot			g	50						
+Guns N' Roses		g	k	2	ot			g	50						
+Nirvana		g	k	2	ot			g	50						
+Metallica		g	k	2	ot			g	50						
+AC/DC		g	k	12	ot			g	50						
+Bon Jovi		g	k	2	ot			g	50						
+Aerosmith		g	k	12	ot			g	50						
+U2		g	k	2	ot			g	50						
+Scorpions		g	k	2	ot			g	50						
+Creedence Clearwater Revival		g	k	1	ot			g	50						
+Eagles		g	k	1	ot			gq	50						
+Elvis Presley		h	k	1	ot		s	g	50						
+Linkin Park		g	k	3	ot			g	50						
+Coldplay		g	kp	3	ot			go	50						
+Green Day		g	k	23	ot			g	50						
+Red Hot Chili Peppers		g	k	23	ot			g	50						
+Michael Jackson		h	p	2	ot		s	t	50						
+Madonna		m	p	2	ot		s	t	50						
+ABBA		g	p	1	ot			to	50						
+Bee Gees		g	p	1	ot			to	50						
+Boney M.		g	p	1	ot			t	50						
+Whitney Houston		m	bp	2	ot		s	o	50						
+Cyndi Lauper		m	p	2	ot			t	50						
+Rihanna		m	p	3	ot		s	t	50						
+Lady Gaga		m	p	34	ot		s	t	50						
+Adele		m	b	3	ot		n	o	50						
+Elton John		h	pb	12	ot			o	50						
+Phil Collins		h	pb	2	ot		s	t	50						
+Rod Stewart		h	kp	12	ot		n	g	50						
+Frank Sinatra		h	b	1	ot		s	o	50						
+Barry White		h	bp	1	ot		n	o	50						
+Lionel Richie		h	bp	2	ot		n	o	50						
+Wham!		g	p	2	ot			t	50						
+Backstreet Boys		g	p	2	ot			t	50						
+Spice Girls		g	p	2	ot			t	50						
+Bruno Mars		h	p	34	ot		n	t	50						
+Taylor Swift		m	p	34	ot		s	qt	50						
+Dua Lipa		m	p	4	ot		s	t	50						
+The Weeknd		h	p	4	ot		s	t	50						
+Pet Shop Boys		g	p	2	ot			t	50						
+Modern Talking		g	p	2	ot			t	50						
+Depeche Mode		g	pk	2	ot			t	50						
+Donna Summer		m	p	1	ot			t	50						
+Gloria Gaynor		m	p	1	ot		n	to	50						
