@@ -135,7 +135,7 @@ namespace Rocola
         private static readonly float[] cr = new float[MaxParadas], cg = new float[MaxParadas], cb = new float[MaxParadas];
         private static readonly float[] xpY = new float[16]; private static readonly uint[] xpC = new uint[16];
         // SI HAY QUE PINTAR EL CIELO NUEVO este cuadro (DN1 encendida y no es la noche cerrada, o algun tinte de otro grupo activo)
-        internal static bool Pinta { get { return RocolaOsCielo.Va && ((DN1Cuadro && RocolaOsCielo.NocheCuadro < 1f) || RocolaOsCielo.HayTintes); } }
+        internal static bool Pinta { get { return RocolaOsCielo.Va && ((DN1Cuadro && (RocolaOsCielo.NocheCuadro < 1f || RocolaOsCielo59.Colores)) || RocolaOsCielo59.NLuces > 0 || RocolaOsCielo.HayTintes); } }
         // ARMA EL CIELO en 'v' (cuadros de 6 vertices, sin mezcla) con las tres paradas de XP de ESTE cuadro (top, mid, bot: con el tinte por la hora
         // y C2 ya puestos: la noche de XP), el color del genero sin ese tinte (genero: el del suelo de dia), el corte (midY), el horizonte de la
         // escena y lo de la foto. 'suave' = el cielo de doce franjas de XP (C1). 'extra': la
@@ -169,8 +169,17 @@ namespace Rocola
             {
                 if (RocolaOsCielo.PesosCuadro[p] <= 0f) continue;
                 float[] py = ParadasY[p];
-                for (int i = 0; i < py.Length; i++) Agrega(ref n, Corre(py[i], H) * h);
+                if (!RocolaOsCielo59.Colores) for (int i = 0; i < py.Length; i++) Agrega(ref n, Corre(py[i], H) * h);
             }
+            // (la 59) las paradas de las paletas nuevas, el limite de los textos y, con resplandor, renglones de 32 px para que no se note la malla
+            bool colores = RocolaOsCielo59.Colores && DN1Cuadro;
+            int luces = RocolaOsCielo59.NLuces;
+            if (colores) for (int i = 0; i < RocolaOsCielo59.Y.Length; i++) Agrega(ref n, Corre(RocolaOsCielo59.Y[i], H) * h);
+            if (colores || luces > 0) Agrega(ref n, Corre(Regla3Hasta, H) * h);
+            if (luces > 0 || (colores && RocolaOsCielo59.Letra > 0f)) for (float yy = 32f; yy < H * h && n < MaxParadas; yy += 32f) Agrega(ref n, yy);
+            // las columnas: una sola (como hoy) sin resplandor; con el, cada 40 px donde alumbra
+            int nc = Columnas(ancho, luces, colores);
+            float noche0 = RocolaOsCielo.NocheCuadro, naranja = RocolaOsCielo.PesosCuadro[Alba] + RocolaOsCielo.PesosCuadro[Amanecer] + RocolaOsCielo.PesosCuadro[Dorada] + RocolaOsCielo.PesosCuadro[Atardecer];
             Array.Sort(ys, 0, n);
             // el color de cada frontera
             float noche = RocolaOsCielo.NocheCuadro;
@@ -181,7 +190,32 @@ namespace Rocola
                 if (m > 0 && ys[i] - ys[m - 1] < 0.25f) continue;   // (casi la misma: una sola)
                 float y = ys[i], r, g, b;
                 ColorXp(y, nx, out r, out g, out b);
-                if (noche < 1f && DN1Cuadro)
+                if (colores)
+                {
+                    // LAS PALETAS NUEVAS (tambien la de noche, tinida como XP tine la suya: por genero y por hora)
+                    float yf = y / h, dr = 0, dg = 0, db = 0, dw = 0;
+                    for (int p = 0; p < Fases; p++)
+                    {
+                        float w = RocolaOsCielo.PesosCuadro[p];
+                        if (w <= 0f) continue;
+                        float pr, pg, pb; RocolaOsCielo59.ColorFase(p, yf, H, out pr, out pg, out pb);
+                        if (p == Noche)
+                        {
+                            uint xp = Luz.ColorCielo(yf, x1, top, mid, bot), sin = Luz.ColorCielo(yf, x1, RocolaOsCielo59.XpArriba, RocolaOsCielo59.XpMedio, RocolaOsCielo59.XpAbajo);
+                            pr = Math.Max(0f, pr + .7f * ((float)((xp >> 16) & 255) - ((sin >> 16) & 255)));
+                            pg = Math.Max(0f, pg + .7f * ((float)((xp >> 8) & 255) - ((sin >> 8) & 255)));
+                            pb = Math.Max(0f, pb + .7f * ((float)(xp & 255) - (sin & 255)));
+                        }
+                        dr += w * pr; dg += w * pg; db += w * pb; dw += w;
+                    }
+                    if (dw > 0f)
+                    {
+                        r = dr / dw; g = dg / dw; b = db / dw;
+                        float s = Suelo(yf, H) * (1f - noche);
+                        if (s > 0f) { r += (gr - r) * s; g += (gg - g) * s; b += (gb - b) * s; }
+                    }
+                }
+                else if (noche < 1f && DN1Cuadro)
                 {
                     float yf = y / h, dr = 0, dg = 0, db = 0, dw = 0;
                     for (int p = 1; p < Fases; p++)
@@ -200,11 +234,28 @@ namespace Rocola
                         r = r * noche + dr * kd; g = g * noche + dg * kd; b = b * noche + db * kd;
                     }
                 }
+                if (colores) RocolaOsCielo59.Clima(y / h, H, noche0, naranja, ref r, ref g, ref b);
                 RocolaOsCielo.Tine(y / h, y, H * h, ref r, ref g, ref b);
                 ys[m] = y; cr[m] = r; cg[m] = g; cb[m] = b; m++;
             }
             // los cuadros
             int vi = 0;
+            if (nc > 1 || colores)
+            {
+                // (la 59) el resplandor y la regla de los textos van en el color de cada cruce
+                float alto = h, hz = H * h;
+                for (int c = 0; c <= nc; c++) Cruce(0, c, ys[0], ancho, alto, H, hz);
+                for (int i = 0; i + 1 < m && vi + 6 * nc <= v.Length; i++)
+                {
+                    if (desde > 0f && ys[i] >= desde && i > 0) break;
+                    for (int c = 0; c <= nc; c++) Cruce(i + 1, c, ys[i + 1], ancho, alto, H, hz);
+                    int a = i & 1, b2 = a ^ 1;
+                    for (int c = 0; c < nc; c++, vi += 6)
+                        Cuadro4(v, vi, xs[c], ys[i], xs[c + 1], ys[i + 1], cruce[a, c], cruce[a, c + 1], cruce[b2, c + 1], cruce[b2, c]);
+                }
+                if (extra > 0f && m > 0 && vi + 6 <= v.Length) { uint c = Rgb(cr[m - 1], cg[m - 1], cb[m - 1]); Cuadro(v, vi, 0f, h, ancho, h + extra, c, c); vi += 6; }
+                return vi / 3;
+            }
             for (int i = 0; i + 1 < m && vi + 6 <= v.Length; i++)
             {
                 if (desde > 0f && ys[i] >= desde && i > 0) break;
@@ -217,6 +268,43 @@ namespace Rocola
                 Cuadro(v, vi, 0f, h, ancho, h + extra, c, c); vi += 6;
             }
             return vi / 3;
+        }
+        // (la 59) las columnas de la malla: 1 sin resplandor ni regla de la letra; si no, cada 40 px solo donde hace falta (afuera, una sola celda)
+        internal const int MaxColumnas = 40;
+        private static readonly float[] xs = new float[MaxColumnas + 1];
+        private static readonly uint[,] cruce = new uint[2, MaxColumnas + 1];
+        private static int Columnas(float ancho, int luces, bool colores)
+        {
+            float a = ancho, b = 0f;
+            for (int i = 0; i < luces; i++)
+            {
+                RocolaOsCielo59.Luz59 l = RocolaOsCielo59.Luces[i];
+                a = Math.Min(a, l.X - l.Rx); b = Math.Max(b, l.X + l.Rx);
+            }
+            if (colores && RocolaOsCielo59.Letra > 0f) { a = Math.Min(a, ancho * .03f); b = Math.Max(b, ancho * .97f); }
+            if (luces > 0 && RocolaOsCielo59.Escaparate > 0f) { a = Math.Min(a, ancho * .3f); b = Math.Max(b, ancho); }
+            a = Math.Max(0f, a); b = Math.Min(ancho, b);
+            int n = 0; xs[0] = 0f;
+            if (b > a)
+            {
+                if (a > 1f) xs[++n] = a;
+                float paso = Math.Max(40f, (b - a) / (MaxColumnas - 3));
+                for (float x = a + paso; x < b - 4f && n < MaxColumnas - 2; x += paso) xs[++n] = x;
+                if (b < ancho - 1f) xs[++n] = b;
+            }
+            xs[++n] = ancho;
+            return n;
+        }
+        private static void Cruce(int fila, int c, float y, float ancho, float alto, float H, float hz)
+        {
+            float x = xs[c], r = cr[fila], g = cg[fila], b = cb[fila];
+            if (y <= hz + 0.5f) RocolaOsCielo59.ConLuz(x, y, ancho, alto, H, ref r, ref g, ref b);
+            cruce[fila & 1, c] = Rgb(r, g, b);
+        }
+        private static void Cuadro4(Tarjeta.Vtx[] v, int o, float x0, float y0, float x1, float y1, uint c00, uint c10, uint c11, uint c01)
+        {
+            V(ref v[o + 0], x0, y0, c00); V(ref v[o + 1], x1, y0, c10); V(ref v[o + 2], x1, y1, c11);
+            V(ref v[o + 3], x0, y0, c00); V(ref v[o + 4], x1, y1, c11); V(ref v[o + 5], x0, y1, c01);
         }
         private static void Agrega(ref int n, float y) { if (n < MaxParadas) ys[n++] = y; }
         // una parada de la maqueta (horizonte en 0,868) corrida a otro horizonte H (fracciones del alto)

@@ -72,7 +72,11 @@ namespace Rocola
                         k => { if (k == 2) f.lunaDelCielo = false; else { f.lunaDelCielo = true; UnicaB.Pon("luna_camino", k == 0); } f.UnicaAplica(); },
                         fabrica: 0, claveConfig: "luna_del_cielo", motivo: f.UnicaSinTarjeta),
                     UnicaB.Os("La luna de verdad", "El mapa real de la luna, con su relieve.", "luna_real", sinCielo),
-                    UnicaB.Os("Nubes pintadas", "Con la luz del sol o de la luna.", "nubes", sinCielo),
+                    UnicaB.Os("Nubes pintadas", "Con la luz del sol o de la luna.", "nubes", sinCielo)),
+                // (la 59) dos interruptores, cada uno con sus dos claves (cielo_colores + astro_luz y sol_nuevo + luna_nueva)
+                UnicaTarjeta.Nueva("CIELO NUEVO", unicaCAqua, 0,
+                    UnicaDos("Colores de cada hora", "Con las nubes y neblina de afuera.", "cielo_colores", "astro_luz", sinCielo),
+                    UnicaDos("Sol y luna nuevos", "Más grande la luna, con su luz.", "sol_nuevo", "luna_nueva", sinCielo),
                     UnicaB.Os("Nubes con volumen", "Con sombra y luz; el cielo se cierra de verdad.", "nubes_volumen", UnicaB.Primero(sinCielo, UnicaB.Idea("nubes", "Nubes pintadas")), nuevo: true)),
                 UnicaTarjeta.Nueva("LUNAS ESPECIALES", unicaCLila2, 1,
                     UnicaB.Os("Lunas especiales", "Luna de sangre y eclipses en sus fechas, superluna y luna dorada.", "lunas_especiales", sinLunaReal, nuevo: true),
@@ -90,6 +94,12 @@ namespace Rocola
                         UnicaFilas.Boton("Elegir la ciudad…", () => u.Abre("bar"), () => UnicaBarModo() != 1),
                         UnicaFilas.Boton("Poner coordenadas…", () => f.UnicaBarPidePosicion(u), () => UnicaBarModo() != 2))),
             };
+        }
+
+        private static UnicaFila UnicaDos(string nombre, string desc, string a, string c, Func<string> motivo)
+        {
+            return UnicaFilas.Interruptor(nombre, desc, () => RocolaOs.AjusteSiNo(a) && RocolaOs.AjusteSiNo(c), v => { UnicaB.Pon(a, v); UnicaB.Pon(c, v); },
+                fabrica: true, clave: a, motivo: motivo, nuevo: true);
         }
 
         // ---------------------------------------------------------------- la ciudad del bar

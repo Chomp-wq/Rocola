@@ -370,9 +370,10 @@ namespace Rocola
             if (!(RocolaOsCieloListo && RocolaOsCieloDe0 == ancho && RocolaOsCieloDe1 == h && RocolaOsCieloDe2 == midY && RocolaOsCieloDe3 == extra && RocolaOsCieloDe4 == desde
                   && RocolaOsCieloDeT == top && RocolaOsCieloDeM == mid && RocolaOsCieloDeB == bot && RocolaOsCieloDeFirma == firma && RocolaOsCieloDeSuave == CieloSuave))
             {
-                if (RocolaOsCieloV == null) RocolaOsCieloV = new Tarjeta.Vtx[64 * 6];
+                if (RocolaOsCieloV == null) RocolaOsCieloV = new Tarjeta.Vtx[64 * RocolaOsCieloDia.MaxColumnas * 6];   // (la 59: con resplandor la malla lleva columnas)
                 // el color del genero sin el tinte por la hora de XP (DN1 lo sustituye de dia): las paradas de XP sin TineCielo, con C2
                 uint t0 = skyTop, m0 = skyMid, genero = skyBot; ColoresCielo(ref t0, ref m0, ref genero);
+                uint xt = 0xFF06081A, xm = 0xFF101C3A, xb = 0xFF1A2C5A; ColoresCielo(ref xt, ref xm, ref xb); RocolaOsCielo59.XpArriba = xt; RocolaOsCielo59.XpMedio = xm; RocolaOsCielo59.XpAbajo = xb;
                 try { RocolaOsCieloTris = RocolaOsCieloDia.Arma(RocolaOsCieloV, ancho, h, midY, top, mid, bot, genero, extra, CieloSuave, RocolaOsCielo.Escena.Horizonte, desde); }
                 catch (Exception ex) { RocolaOsCieloListo = false; RocolaOsCielo.CaeNucleo("armar el cielo (DN1)", ex); return false; }   // (XP pinta el suyo)
                 RocolaOsCieloDe0 = ancho; RocolaOsCieloDe1 = h; RocolaOsCieloDe2 = midY; RocolaOsCieloDe3 = extra; RocolaOsCieloDe4 = desde;

@@ -52,6 +52,7 @@ namespace Rocola
                     float[] r = new float[n], g = new float[n], b = new float[n], x = new float[n], z = new float[n];
                     for (int i = 0; i < n; i++) { r[i] = col[i * 4]; g[i] = col[i * 4 + 1]; b[i] = col[i * 4 + 2]; x[i] = rel[i * 4] / 127.5f - 1f; z[i] = rel[i * 4 + 2] / 127.5f - 1f; }
                     cR = r; cG = g; cB = b; nX = x; nZ = z;
+                    Percentil();
                     hay = true;
                 }
                 catch (Exception ex)
@@ -62,6 +63,23 @@ namespace Rocola
                 return hay;
             }
         }
+        // LA LUNA NUEVA (la 59, clave luna_nueva; la cuenta de la maqueta): el gris del percentil 99 del disco y la media de la normal, una vez
+        private static double gris99 = 200, medNx, medNz = 1;
+        private static void Percentil()
+        {
+            int[] his = new int[256]; int n = 0; double sx = 0, sz = 0;
+            for (int y = 0; y < LadoMapa; y++)
+                for (int x = 0; x < LadoMapa; x++)
+                {
+                    double u = (x + 0.5) / LadoMapa * 2 - 1, v = (y + 0.5) / LadoMapa * 2 - 1;
+                    if (u * u + v * v > 0.96) continue;   // (z > 0,2)
+                    int i = y * LadoMapa + x; int gr = (int)((cR[i] + cG[i] + cB[i]) / 3f); his[gr < 0 ? 0 : gr > 255 ? 255 : gr]++; n++; sx += nX[i]; sz += nZ[i];
+                }
+            int suma = 0, k = 0; while (k < 255 && (suma += his[k]) < n * 0.99) k++;
+            gris99 = Math.Max(32, k); medNx = sx / n; medNz = sz / n;
+        }
+        internal static bool Nueva { get { RocolaOsCieloFoto f = RocolaOsCielo.Foto; return f != null && f.LunaNueva; } }
+        private static double Acota(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
         private static byte[] Lee(string nombre)   // los puntos RGBA (sin premultiplicar) de un mapa embebido de 384 x 384
         {
             using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(nombre))
@@ -103,7 +121,8 @@ namespace Rocola
         // lado de la luz que HorneaLuna de XP: sol = (sin 2 pi fase, 0, -cos 2 pi fase)). null si los mapas no estan.
         internal static SKBitmap Hornea(int lado, double fase) { return Hornea(lado, fase, null); }
         // con la sombra de la Tierra de un eclipse (RocolaOsLunaEsp: centro en radios de la luna y fraccion cubierta; las lunas especiales, RocolaOs.CieloLunasEspeciales.cs)
-        internal static SKBitmap Hornea(int lado, double fase, RocolaOsLunaEsp esp)
+        internal static SKBitmap Hornea(int lado, double fase, RocolaOsLunaEsp esp) { return Hornea(lado, fase, esp, Nueva); }
+        internal static SKBitmap Hornea(int lado, double fase, RocolaOsLunaEsp esp, bool nueva)
         {
             if (!CargaMapas()) return null;
             if (lado < 8) lado = 8;
@@ -117,6 +136,7 @@ namespace Rocola
             int K = (int)Math.Ceiling(paso); if (K < 1) K = 1; if (K > 4) K = 4;
             double ancho = K > 1 ? paso : 0.0;
             double mitad = LadoMapa * 0.5;
+            double sinSol = 0.06 + 0.28 * Sm(0.85, 0.97, frac);   // la parte sin sol casi no se ve; solo junto a la llena, como en la maqueta
             bool sombra = esp != null && esp.Sombra; double scx = sombra ? esp.Cx : 0, scy = sombra ? esp.Cy : 0, sw = sombra ? esp.Cubierta : 0;
             for (int y = 0; y < lado; y++)
                 for (int x = 0; x < lado; x++)
@@ -138,6 +158,23 @@ namespace Rocola
                             mr += a1; mg += a2; mb += a3; mnx += a4; mnz += a5;
                         }
                     double inv = 1.0 / (K * K); mr *= inv; mg *= inv; mb *= inv; mnx *= inv; mnz *= inv;
+                    double cr, cg, cb, alfa, r0, g0, b0;
+                    if (nueva)
+                    {
+                        // contraste 1,28 sobre el percentil 99, I = (1,55 mu)^0,62 x relieve, orilla 0,62 + 0,38 raiz de z
+                        double mn = ux * sx + z * sz, d = mnx * sx + mnz * sz, cerca = Acota(1 - mn / 0.55, 0, 1);
+                        double ilu = Math.Pow(Acota(mn * 1.55, 0, 1), 0.62) * (1 + cerca * Acota((d - (medNx * sx + medNz * sz)) * 2.2, -0.5, 0.6));
+                        double orilla = 0.62 + 0.38 * Math.Sqrt(z), I01 = Acota(ilu, 0, 1), k = ilu * orilla * 1.06, osc = 1 - I01;
+                        r0 = Acota(0.5 + (Acota(mr / gris99, 0, 1.1) - 0.5) * 1.28, 0, 1.15) * k;
+                        g0 = Acota(0.5 + (Acota(mg / gris99, 0, 1.1) - 0.5) * 1.28, 0, 1.15) * 0.985 * k;
+                        b0 = Acota(0.5 + (Acota(mb / gris99, 0, 1.1) - 0.5) * 1.28, 0, 1.15) * 0.95 * k;
+                        if (sombra) Sombra(esp, ux, uy, scx, scy, sw, ref r0, ref g0, ref b0);
+                        // la parte sin sol: casi transparente, con un azul del cielo
+                        cr = Acota(r0 + 0.075 * osc, 0, 1) * 255; cg = Acota(g0 + 0.14 * osc, 0, 1) * 255; cb = Acota(b0 + 0.33 * osc, 0, 1) * 255;
+                        alfa = cov * (sinSol + (1 - sinSol) * Acota(I01 * 3, 0, 1));
+                        px[y * lado + x] = (Cuantiza(alfa * 255.0) << 24) | (Cuantiza(cr) << 16) | (Cuantiza(cg) << 8) | Cuantiza(cb);
+                        continue;
+                    }
                     double bas = ux * sx + z * sz;
                     double mu = mnx * sx + mnz * sz;
                     mu = bas + (mu - bas) * (1.0 - 0.75 * Sm(0.1, 0.6, bas)) * Sm(0.28, 0.8, z);   // el relieve se nota junto a la sombra; a pleno sol y en el borde, casi plano
@@ -145,26 +182,25 @@ namespace Rocola
                     double I = Sm(-0.02, 0.1, mu) * Math.Min(1.12, 0.5 * ls + 0.5 * Math.Pow(m0, 0.5)) * 1.12, a = Sm(-0.03, 0.13, bas);
                     double al = mg / 255.0, ae = (1.0 - a) * es * al, at = a + ae;
                     if (at <= 0.0) continue;
-                    double r0 = Rev(mr / 255.0 * I) * 255.0, g0 = Rev(mg / 255.0 * 0.995 * I) * 255.0, b0 = Rev(mb / 255.0 * 0.975 * I) * 255.0;
-                    if (sombra)
-                    {
-                        // dentro de la sombra de la Tierra (borde suave): negro rojizo si solo toca, cobrizo (la «sangre» de la maqueta, mas clara hacia un borde) cuanto mas entra
-                        double s = Sm(2.74, 2.5, Math.Sqrt((ux - scx) * (ux - scx) + (uy - scy) * (uy - scy)));
-                        if (s > 0)
-                        {
-                            double gg = ux * 0.6 - uy * 0.8, f = 0.4 + 0.2 * gg, g1 = gg > 0 ? gg : 0;
-                            double tr = 0.2 + (f - 0.2) * sw, tg = 0.07 + (f * (0.36 + 0.14 * g1) - 0.07) * sw, tb = 0.05 + (f * (0.2 + 0.07 * g1) - 0.05) * sw;
-                            r0 *= 1 + s * (tr - 1); g0 *= 1 + s * (tg - 1); b0 *= 1 + s * (tb - 1);
-                        }
-                    }
-                    double cr = (r0 * a + 150.0 * ae) / at;
-                    double cg = (g0 * a + 172.0 * ae) / at;
-                    double cb = (b0 * a + 215.0 * ae) / at;
-                    double alfa = at * cov; if (alfa > 1.0) alfa = 1.0;
+                    r0 = Rev(mr / 255.0 * I) * 255.0; g0 = Rev(mg / 255.0 * 0.995 * I) * 255.0; b0 = Rev(mb / 255.0 * 0.975 * I) * 255.0;
+                    if (sombra) Sombra(esp, ux, uy, scx, scy, sw, ref r0, ref g0, ref b0);
+                    cr = (r0 * a + 150.0 * ae) / at;
+                    cg = (g0 * a + 172.0 * ae) / at;
+                    cb = (b0 * a + 215.0 * ae) / at;
+                    alfa = at * cov; if (alfa > 1.0) alfa = 1.0;
                     px[y * lado + x] = (Cuantiza(alfa * 255.0) << 24) | (Cuantiza(cr) << 16) | (Cuantiza(cg) << 8) | Cuantiza(cb);
                 }
             Pixeles.EscribeSinPremultiplicar(bm, px, lado);   // los puntos sin premultiplicar van al mapa premultiplicado, como HorneaLuna
             return bm;
+        }
+        // dentro de la sombra de la Tierra (borde suave): negro rojizo si solo toca, cobrizo (la «sangre» de la maqueta, mas clara hacia un borde) cuanto mas entra
+        private static void Sombra(RocolaOsLunaEsp esp, double ux, double uy, double scx, double scy, double sw, ref double r0, ref double g0, ref double b0)
+        {
+            double s = Sm(2.74, 2.5, Math.Sqrt((ux - scx) * (ux - scx) + (uy - scy) * (uy - scy)));
+            if (s <= 0) return;
+            double gg = ux * 0.6 - uy * 0.8, f = 0.4 + 0.2 * gg, g1 = gg > 0 ? gg : 0;
+            double tr = 0.2 + (f - 0.2) * sw, tg = 0.07 + (f * (0.36 + 0.14 * g1) - 0.07) * sw, tb = 0.05 + (f * (0.2 + 0.07 * g1) - 0.05) * sw;
+            r0 *= 1 + s * (tr - 1); g0 *= 1 + s * (tg - 1); b0 *= 1 + s * (tb - 1);
         }
         // el horno que usa el gancho g653: la de verdad si 'usa' y los mapas estan; si no, Form1.HorneaLuna de XP, tal cual
         internal static SKBitmap Horno(bool usa, int lado, double fase, RocolaOsLunaEsp esp, out bool real)
@@ -178,7 +214,7 @@ namespace Rocola
 
     internal sealed partial class GpuPanel
     {
-        private bool lunaRealHorneada; private int lunaRealLlave;   // la textura de la luna que hay se horneo con la luna de verdad (y con esta sombra: 0 ninguna)
+        private bool lunaRealHorneada, lunaNuevaHorneada; private int lunaRealLlave;   // la textura de la luna que hay se horneo con la luna de verdad (y con esta sombra: 0 ninguna)
         private static RocolaOsLunaEsp RocolaOsEspAhora() { RocolaOsCieloFoto f = RocolaOsCielo.Foto; return f != null ? f.Esp : null; }
         // g652 (EnsureLunaCielo): ¿la clave luna_real cambio, o la sombra de un eclipse se movio, desde que se horneo la textura que hay? (entonces se vuelve a hornear). false sin ROCOLA_OS.
         internal bool RocolaOsLunaRealCambio()
@@ -186,6 +222,7 @@ namespace Rocola
             bool usa = RocolaOsCieloLunaReal.Usa;
             if (usa != lunaRealHorneada) return true;
             if (!usa) return false;
+            if (RocolaOsCieloLunaReal.Nueva != lunaNuevaHorneada) return true;
             RocolaOsLunaEsp e = RocolaOsEspAhora();
             return (e != null ? e.Llave : 0) != lunaRealLlave;
         }
@@ -194,7 +231,7 @@ namespace Rocola
         {
             RocolaOsLunaEsp e = RocolaOsEspAhora();
             bool real; SKBitmap b = RocolaOsCieloLunaReal.Horno(RocolaOsCieloLunaReal.Usa, lado, fase, e, out real);
-            lunaRealHorneada = real; lunaRealLlave = real && e != null ? e.Llave : 0;
+            lunaRealHorneada = real; lunaNuevaHorneada = RocolaOsCieloLunaReal.Nueva; lunaRealLlave = real && e != null ? e.Llave : 0;
             return b;
         }
     }
