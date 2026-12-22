@@ -483,6 +483,23 @@ namespace Rocola
                 InfSi("lo que el dueno salto: ese artista no vuelve (" + sinCalmados[0] + ")", sinCalmados[0] == 0 && sinCalmados[1] + sinCalmados[2] > 0);
             }
 
+            // ---------- (la 59, infinito-12) lo que aqui se pide junto
+            {
+                InfIndice tx = new InfIndice();
+                foreach (string nom in new[] { "Uno", "Dos", "Tres" }) InfLocal(tx, nom, "Rock", 1990, "MX", "A de " + nom);
+                Dictionary<string, string> ruta = new Dictionary<string, string>(StringComparer.Ordinal) { { "/m/1", RocolaOsInfArtKey("Uno") }, { "/m/2", RocolaOsInfArtKey("Dos") }, { "/m/3", RocolaOsInfArtKey("Tres") } };
+                RocolaOsPedidas.Limpia();
+                DateTime t0 = new DateTime(2026, 12, 1, 22, 0, 0);
+                // Uno y Dos, en 2 noches; Uno y Tres, 2 tandas de la misma noche (la de las 2 de la manana es de la noche anterior)
+                RocolaOsPedidas.Apunta("/m/1", t0, 0); RocolaOsPedidas.Apunta("/m/2", t0.AddMinutes(2), 0); RocolaOsPedidas.Apunta("/m/1", t0.AddMinutes(60), 0); RocolaOsPedidas.Apunta("/m/3", t0.AddMinutes(61), 0);
+                RocolaOsPedidas.Apunta("/m/1", t0.AddHours(4), 0); RocolaOsPedidas.Apunta("/m/3", t0.AddHours(4).AddMinutes(2), 0);
+                RocolaOsPedidas.Apunta("/m/1", t0.AddDays(2), 0); RocolaOsPedidas.Apunta("/m/2", t0.AddDays(2).AddMinutes(3), 0);
+                int n2 = RocolaOsInfJuntaTandas(tx, ruta);
+                RocolaOsPedidas.Limpia();
+                double ud = RocolaOsInfRelacion(tx, RocolaOsInfArtKey("Uno"), RocolaOsInfArtKey("Dos")), du = RocolaOsInfRelacion(tx, RocolaOsInfArtKey("Dos"), RocolaOsInfArtKey("Uno")), ut = RocolaOsInfRelacion(tx, RocolaOsInfArtKey("Uno"), RocolaOsInfArtKey("Tres"));
+                InfSi("lo pedido junto en 2 noches cuenta como parecido (" + D2(ud) + ", " + D2(du) + "); en una sola noche no (" + D2(ut) + ")", n2 == 2 && Math.Abs(ud - 0.3) < 0.001 && Math.Abs(du - 0.3) < 0.001 && ut == 0);
+            }
+
             // ---------- (la 59, infinito-7) el ∞ solo vale con «Pedir musica desde el telefono» encendido (su boton solo esta ahi)
             if (RocolaOs.Activo)
             {
@@ -539,10 +556,42 @@ namespace Rocola
                 InfSi("la tabla: Depeche Mode con 8 parecidos o mas y 5 conocidas o mas con su intensidad, entre ellas «Enjoy the Silence»", dm != null && dm.Parecidos != null && dm.Parecidos.Count >= 8 && conInt >= 5 && enjoy);
                 InfSi("la tabla: Los Ángeles Azules es tropical (" + (laa != null ? laa.Clase.ToString() : "?") + ") y Los Tigres del Norte regional (" + (tig != null ? tig.Clase.ToString() : "?") + ")", laa != null && laa.Clase == 'T' && tig != null && tig.Clase == 'R');
                 InfSi("la tabla: ningun artista de corridos o banda de ahora pasa por otra cosa (" + modernos + ")", modernos == 0);
+                // (la 59, infinito-b3) ninguna navidena en la tabla: muchas no dicen «navidad» ni «christmas» y sonaban cualquier dia del ano
+                string[] deNavidad = { "christmas", "navidad", "xmas", "villancico", "jingle bell", "santa claus", "rudolph", "nochebuena", "let it snow", "winter wonderland", "sleigh ride",
+                    "silent night", "holy night", "first noel", "santa baby", "frosty the snowman", "mistletoe", "drummer boy", "carol of the bells", "deck the halls", "cold outside", "oh santa",
+                    "nino del tambor", "tamborilero", "adeste fideles", "peces en el rio", "burrito sabanero", "holly jolly", "silver bells" };
+                List<string> navTabla = new List<string>();
+                foreach (InfArtista a in ix.Artistas.Values) if (a.Conocidas != null) foreach (InfPieza c in a.Conocidas) if (RocolaOsInfEsNavidena(c) || RocolaOsInfTiene(c.Titulo, deNavidad)) navTabla.Add(c.Titulo + " de " + a.Nombre);
+                InfSi("la tabla: ninguna navidena (" + navTabla.Count + (navTabla.Count > 0 ? ": " + string.Join("; ", navTabla) : "") + ")", navTabla.Count == 0);
                 // (bug infinito-1) las conocidas de la tabla con un invitado de la lista en el titulo («100 Años (Con Calibre 50)», las Bzrp de Peso Pluma y Natanael Cano) no salen
                 List<string> conInvitado = new List<string>();
                 foreach (InfArtista a in ix.Artistas.Values) if (a.Conocidas != null && a.Clase != 'R') foreach (InfPieza c in a.Conocidas) if (RocolaOsInfEsModerno(c, a)) conInvitado.Add(c.Titulo + " de " + a.Nombre);
                 InfSi("la tabla: las conocidas con un invitado de la lista no salen (" + conInvitado.Count + ": " + string.Join("; ", conInvitado) + ")", conInvitado.Count >= 3);
+            }
+            // (la 59, infinito-9) la tabla limpia: nadie es «parecido» de todos, el idioma es el que canta y no el del pais, y las fichas malas corregidas
+            Dictionary<string, int> repetido = new Dictionary<string, int>(StringComparer.Ordinal);
+            {
+                foreach (InfArtista a in ix.Artistas.Values) if (a.Parecidos != null && a.Conocidas != null) foreach (KeyValuePair<string, float> kv in a.Parecidos) { int c; repetido.TryGetValue(kv.Key, out c); repetido[kv.Key] = c + 1; }
+                int mas = 0; string quien = ""; foreach (KeyValuePair<string, int> kv in repetido) if (kv.Value > mas) { mas = kv.Value; quien = kv.Key; }
+                InfSi("la tabla: nadie es parecido de mas de 100 artistas (el que mas, «" + quien + "»: " + mas + ")", mas <= 100);
+                Func<string, InfArtista> de_ = nombre => { InfArtista a; ix.Artistas.TryGetValue(RocolaOsInfArtKey(nombre), out a); return a; };
+                List<string> malos = new List<string>();
+                foreach (string nom in new[] { "Selena", "Los Tigres del Norte", "Marc Anthony", "Romeo Santos", "Shakira", "Celia Cruz", "Soda Stereo", "Los Ángeles Azules", "Mœnia", "Daddy Yankee" })
+                { InfArtista a = de_(nom); if (a == null || a.Pais == null || !RocolaOsInfHispanos.Contains(a.Pais)) malos.Add(nom); }
+                foreach (string nom in new[] { "Depeche Mode", "Queen", "Rammstein", "Michael Jackson", "Daft Punk", "a-ha", "Metallica", "Santana" })
+                { InfArtista a = de_(nom); if (a == null || a.Pais == null || RocolaOsInfHispanos.Contains(a.Pais)) malos.Add(nom); }
+                InfSi("la tabla: el idioma de 18 artistas de control (" + (malos.Count == 0 ? "todos bien" : "mal: " + string.Join(", ", malos)) + ")", malos.Count == 0);
+                int deMas = 0; Dictionary<string, int> enDeMas = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (InfArtista a in ix.Artistas.Values) if (a.Parecidos != null && a.Conocidas == null) { deMas++; foreach (KeyValuePair<string, float> kv in a.Parecidos) { int c; enDeMas.TryGetValue(kv.Key, out c); enDeMas[kv.Key] = c + 1; } }
+                int masDeMas = 0; foreach (int c in enDeMas.Values) masDeMas = Math.Max(masDeMas, c);
+                InfSi("la tabla: " + ix.ArtistasDeMas + " artistas mas solo con parecidos (" + deMas + " leidos; 1500 o mas), y ninguno de los 1500 sale en mas de 250 de sus listas (" + masDeMas + ")", ix.ArtistasDeMas >= 1500 && deMas >= 1500 && masDeMas <= 250);
+                InfArtista jb = de_("Justin Bieber"), fs = de_("A Flock of Seagulls"), br = de_("James Brown"), la = de_("Los Ángeles Azules");
+                InfSi("la tabla: fichas corregidas (Justin Bieber " + (jb != null ? jb.Genero : "?") + ", A Flock of Seagulls " + (fs != null ? fs.Genero : "?") + ", Los Ángeles Azules " + (la != null ? la.Genero : "?") + ")",
+                    jb != null && jb.Genero == "Pop" && fs != null && fs.Genero == "Pop" && la != null && la.Genero == "Tropical");
+                InfSi("la tabla: a James Brown le quedan canciones que no son navidenas (" + (br != null && br.Conocidas != null ? br.Conocidas.Count : -1) + ")", br != null && br.Conocidas != null && br.Conocidas.Count >= 6);
+                List<InfSemilla> m = new List<InfSemilla> { InfSem(ix, "Soda Stereo", "De música ligera", 2, true), InfSem(ix, "Caifanes", "Afuera", 2, true) };
+                int solo = RocolaOsInfIdiomaPuesto(m); m.Add(InfSem(ix, "Depeche Mode", "Enjoy the Silence", 2, true));
+                InfSi("lo puesto a mano 8 de 10 en un idioma baja un poco lo del otro; a medias, nada (" + solo + ", " + RocolaOsInfIdiomaPuesto(m) + ")", solo == 1 && RocolaOsInfIdiomaPuesto(m) == 0);
             }
             // LAS SESIONES: lo que pone cada quien (titulo y artista) y las 15 que seguirian. No son gustos de nadie: «que se adapte a todo».
             string[][] tramos = {
@@ -555,13 +604,21 @@ namespace Rocola
                 new[] { "reggaetón", "Gasolina|Daddy Yankee", "Danza Kuduro|Don Omar", "Rakata|Wisin & Yandel" },
                 new[] { "regional de antes (puesto a mano)", "Por tu maldito amor|Vicente Fernández", "La puerta negra|Los Tigres del Norte", "Triste recuerdo|Antonio Aguilar" },
                 new[] { "exitos de ahora", "Blinding Lights|The Weeknd", "Levitating|Dua Lipa", "Uptown Funk|Bruno Mars" },
+                // (la 59, infinito-12) tres sesiones con artistas que solo traen sus parecidos (antes no estaban en la tabla)
+                new[] { "poco comunes: rock", "Fly Away|Lenny Kravitz", "In Me|Sexy Sadie" },
+                new[] { "poco comunes: en espanol", "Entra en mi vida|Noel Schajris", "Cuando seas mia|Santiago Cruz" },
+                new[] { "poco comunes: de aqui", "Si no te hubieras ido|Paty Cantú", "Ruleta|Maite Perroni" },
             };
             int total = 0, deTabla = 0, regionalFuera = 0, modernosB = 0, navidad = 0, repetidas = 0, tropicalCumbia = 0, regionalEnSuTramo = 0, regionalNuevo = 0, hispanoPop = 0, urbano = 0;
+            int muyRepetidos = 0, cambiosIdioma = 0, pocoMal = 0, pocoRel = 0;
             foreach (string[] tramo in tramos)
             {
+                string paisAntes = null;
                 List<InfSemilla> sem = new List<InfSemilla>();
                 HashSet<string> artSem = new HashSet<string>(StringComparer.Ordinal);
                 for (int i = 1; i < tramo.Length; i++) { string[] ta = tramo[i].Split('|'); InfSemilla s0 = InfSem(ix, ta[1], ta[0], 2, true); sem.Add(s0); artSem.Add(s0.P.ArtKey); }
+                if (tramo[0].StartsWith("poco comunes", StringComparison.Ordinal))
+                    foreach (string ks in artSem) { InfArtista a; if (!ix.Artistas.TryGetValue(ks, out a) || a.Parecidos == null || a.Parecidos.Count < 2 || a.Conocidas != null) pocoMal++; }
                 Console.WriteLine("      --- " + tramo[0] + ": " + string.Join(", ", tramo, 1, tramo.Length - 1).Replace("|", " de "));
                 List<InfPieza> vistas = new List<InfPieza>();
                 HashSet<string> claves = new HashSet<string>(StringComparer.Ordinal);
@@ -579,6 +636,8 @@ namespace Rocola
                     if (e.Pieza == null) { Console.WriteLine("      " + (i + 1) + ". (nada)"); continue; }
                     InfPieza x = e.Pieza;
                     total++;
+                    int cr; if (repetido.TryGetValue(x.ArtKey, out cr) && cr >= 60) muyRepetidos++;
+                    if (x.Pais != null) { if (paisAntes != null && RocolaOsInfHispanos.Contains(paisAntes) != RocolaOsInfHispanos.Contains(x.Pais)) cambiosIdioma++; paisAntes = x.Pais; }
                     if (!claves.Add(x.Clave)) repetidas++;
                     InfArtista a; ix.Artistas.TryGetValue(x.ArtKey, out a);
                     bool nav = RocolaOsInfEsNavidena(x), reg = RocolaOsInfEsRegional(x, a);
@@ -596,11 +655,14 @@ namespace Rocola
                     Console.WriteLine("      " + (i + 1).ToString(CultureInfo.InvariantCulture).PadLeft(2) + ". " + x.Titulo + " — " + x.Artista + " (" + (x.Genero ?? "?") + (x.Anio > 0 ? " " + x.Anio : "") + (x.Pais != null ? " " + x.Pais : "")
                         + (a != null && a.Clase != 0 ? " " + a.Clase : "") + (rel ? ", parecido de la tabla" : "") + (x.Intens >= 0 ? ", intensidad " + D2(x.Intens) : "") + "; " + D2(x.Puntos) + ")");
                     vistas.Add(x);
+                    if (rel && !nav && tramo[0].StartsWith("poco comunes", StringComparison.Ordinal)) pocoRel++;
                     ultimos.Insert(0, x.ArtKey); if (ultimos.Count > 3) ultimos.RemoveAt(3);
                 }
                 Console.WriteLine("        (de 15: " + deTablaTramo + " del mismo artista o parecidos de la tabla)");
             }
             Console.WriteLine("      el banco: " + total + " canciones; del mismo artista o parecidos de verdad " + deTabla + "; navidenas " + navidad + "; regional fuera de su sesion " + regionalFuera + "; de corridos o banda de ahora " + modernosB);
+            Console.WriteLine("      el banco: de artistas que son parecidos de 60 o mas " + muyRepetidos + "; cambios de idioma de una a la siguiente " + cambiosIdioma);
+            InfSi("el banco: los poco comunes traen parecidos (" + pocoMal + " sin ellos) y sus 3 sesiones siguen con lo que se les parece (" + pocoRel + " de 45)", pocoMal == 0 && pocoRel >= 27);
             InfSi("el banco: siempre hay que poner y nada repetido (" + total + " de " + tramos.Length * 15 + ", repetidas " + repetidas + ")", total == tramos.Length * 15 && repetidas == 0);
             InfSi("el banco: nunca corridos ni banda de ahora (" + modernosB + "), y nada regional donde nadie lo puso (" + regionalFuera + ")", modernosB == 0 && regionalFuera == 0);
             InfSi("el banco: navidenas de vez en cuando, no muchas (" + navidad + " de " + total + ")", navidad >= 1 && navidad <= total / 6);
