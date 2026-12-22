@@ -302,6 +302,9 @@ namespace Rocola
                     int cabeceras; string mal1 = Cuadros(a[i], out cabeceras);
                     bool poca = cabeceras > 128 || lee <= (long)cabeceras * 4 * 900 + 30000;
                     if (mal1 != null || !poca) mal++;
+                    bool indice = abre <= cuadros * 12 + 200000;   // (el indice en numeros y sin leer la portada: antes ~55 bytes por cuadro y la etiqueta entera)
+                    if (!indice) mal++;
+                    Console.WriteLine((indice ? "BIEN " : "MAL ") + "ABRE " + n + " bytes=" + abre + " cuadros=" + cuadros);
                     Console.WriteLine((mal1 == null && poca ? "BIEN " : "MAL ") + "CUADROS " + n + " cabeceras=" + cabeceras + " lee_bytes=" + lee + (mal1 == null ? " iguales a los de NAudio y los 3 de antes intactos" : " " + mal1));
                     c0 = Cpu(); m0 = Pedidos();
                     RocolaOsFicha f; RocolaOsMedidaNueva m = RocolaOsMideCancion(a[i], 'A', 0, null, null, out f);
