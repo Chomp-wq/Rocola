@@ -112,7 +112,7 @@ namespace Rocola
                     UnicaB.Os("La moneda saca chispas", null, "viva_chispas", nuevo: true),
                     UnicaB.Os("La lista entra en escalera", null, "viva_lista", nuevo: true),
                     UnicaB.Os("El disco se refleja en el piso", null, "viva_piso", nuevo: true),
-                    UnicaB.Os("Letra más clara en toda la rocola", null, "viva_letra", nuevo: true)),
+                    UnicaB.Os("Letra más clara en toda la rocola", "Cambia al volver a abrir la rocola.", "viva_letra", nuevo: true)),
                 UnicaTarjeta.Nueva("CUANDO NADIE LA USA", unicaCLila2, 0,
                     UnicaB.Os("El disco gira y la luz toma su color", null, "viva_giro", nuevo: true),
                     UnicaB.Os("El nombre entra por partes", null, "viva_ficha", nuevo: true),

@@ -192,6 +192,7 @@ namespace Rocola
             string[] pal = texto.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), px, true))
             {
+                f.Pareja = true;
                 string lin = "";
                 for (int i = 0; i < pal.Length; i++)
                 {
@@ -226,6 +227,7 @@ namespace Rocola
             using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(fam, px, true))
             using (SKBitmap negro = Mapas.Nuevo(w, h))
             {
+                f.Pareja = true;
                 using (SKCanvas c = new SKCanvas(negro))
                 using (SKPaint pn = new SKPaint { Color = new SKColor(0, 0, 0, 255) })
                     for (int i = 0; i < lineas.Length; i++)
