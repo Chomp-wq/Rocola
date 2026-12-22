@@ -259,12 +259,12 @@ namespace Rocola
                 x = Lupa(g, suave, copia, medio, x, cy, (int)(d * 1.15f), tinta);   // EN LINUX: el lienzo y su estado
                 x = CtrlTxt(g, suave, ajuste, copia, medio, fTxt, "BUSCAR", x + 8, cy, tinta) + 12;   // EN LINUX: CtrlTxt (Form1.Pared.cs): la traducida, directo, con el lienzo y el estado del que llama (suavizado, modo de letra, copia y medio pixel) y la Letra (la misma); no le cambia nada al estado, como en XP
                 // Y los dos botones que hay que apretar, dibujados tal cual son.
-                x = CtrlDot(g, suave, ajuste, copia, medio, x, cy, d, Color.FromArgb(228, 72, 72)) + 4;   // EN LINUX: CtrlDot (Form1.Pared.cs): la traducida, directo, con el lienzo y el estado del que llama (suavizado, modo de letra, copia y medio pixel); no le cambia nada al estado, como en XP
-                x = CtrlTxt(g, suave, ajuste, copia, medio, fTxt, "+", x, cy, tinta) + 6;   // EN LINUX: CtrlTxt (Form1.Pared.cs): la traducida, directo, con el lienzo y el estado del que llama (suavizado, modo de letra, copia y medio pixel) y la Letra (la misma); no le cambia nada al estado, como en XP
+                x = CtrlDot(g, suave, ajuste, copia, medio, x + RocolaOsRojoSolo.Corre(d), cy, d, Color.FromArgb(228, 72, 72)) - RocolaOsRojoSolo.Corre(d) + 4;   // ROCOLA OS g2232: (XP) x = CtrlDot(g, suave, ajuste, copia, medio, x, cy, d, Color.FromArgb(228, 72, 72)) + 4; — (la 59) la casilla dibuja solo el boton rojo, con el mismo ancho (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, igual
+                x = CtrlTxt(g, suave, ajuste, copia, medio, fTxt, "+", x, cy, RocolaOsRojoSolo.Va ? Color.Transparent : tinta) + 6;   // ROCOLA OS g2233: (XP) x = CtrlTxt(g, suave, ajuste, copia, medio, fTxt, "+", x, cy, tinta) + 6; — (la 59) la casilla dibuja solo el boton rojo, con el mismo ancho (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, igual
 #if ROCOLA_GPU
                 Tecla = new Rectangle((int)x, cy - (int)(d * 0.9f) / 2, (int)(d * 0.9f), (int)(d * 0.9f));   // la guia del rojo la resalta
 #endif
-                Flecha(g, suave, ajuste, copia, medio, x, cy, (int)(d * 0.9f), Color.FromArgb(228, 72, 72));   // EN LINUX: el lienzo y su estado
+                if (!RocolaOsRojoSolo.Va) Flecha(g, suave, ajuste, copia, medio, x, cy, (int)(d * 0.9f), Color.FromArgb(228, 72, 72));   // ROCOLA OS g2234: (XP) Flecha(g, suave, ajuste, copia, medio, x, cy, (int)(d * 0.9f), Color.FromArgb(228, 72, 72)); — (la 59) la casilla dibuja solo el boton rojo, con el mismo ancho (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, igual; la guia del rojo (mantenido) sigue dibujando su flecha ahi
             }
 #if ROCOLA_GPU
             // Donde quedo la tecla de la flecha la ultima vez que se dibujo (coordenadas del control; vacio si aun no).
@@ -998,8 +998,8 @@ namespace Rocola
                         StoreHintGlow(SCerrar, hx, hcy, hd * 2 + 3);
                         if (!forGpu) GlowAround(g, suave, ajuste, copia, medio, hx, hcy, hd * 2 + 3, hintFlash.Level(SCerrar), hintFlash.Col(SCerrar));   // CERRAR = rojo + arriba   // EN LINUX: GlowAround (Form1.Pared.cs): la traducida, directo, con el lienzo y el estado del que llama (suavizado, modo de letra, copia y medio pixel); no le cambia nada al estado, como en XP
                         hx = CtrlDot(g, suave, ajuste, copia, medio, hx, hcy, hd, SRed) + 3;   // EN LINUX: CtrlDot (Form1.Pared.cs): la traducida, directo, con el lienzo y el estado del que llama (suavizado, modo de letra, copia y medio pixel); no le cambia nada al estado, como en XP
-                        hx = CtrlTxt(g, suave, ajuste, copia, medio, hf, "+", hx, hcy, htx) + 3;   // EN LINUX: CtrlTxt (Form1.Pared.cs): la traducida, directo, con el lienzo y el estado del que llama (suavizado, modo de letra, copia y medio pixel) y la Letra (la misma); no le cambia nada al estado, como en XP
-                        hx = FlechaArriba(g, suave, ajuste, copia, medio, hx, hcy, hd, SRed);   // EN LINUX: el lienzo y su estado
+                        hx = CtrlTxt(g, suave, ajuste, copia, medio, hf, RocolaOsRojoSolo.DiBusca("", "+"), hx, hcy, htx) + 3;   // ROCOLA OS g2238: (XP) hx = CtrlTxt(g, suave, ajuste, copia, medio, hf, "+", hx, hcy, htx) + 3; — (la 59) la barra del buscador: el ROJO solo borra y con la casilla vacia sale (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0 o uso_59=0, igual
+                        hx = RocolaOsRojoSolo.Busca ? hx : FlechaArriba(g, suave, ajuste, copia, medio, hx, hcy, hd, SRed);   // ROCOLA OS g2239: (XP) hx = FlechaArriba(g, suave, ajuste, copia, medio, hx, hcy, hd, SRed); — (la 59) la barra del buscador: el ROJO solo borra y con la casilla vacia sale (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0 o uso_59=0, igual
                         hx = CtrlTxt(g, suave, ajuste, copia, medio, hf, "Cerrar", hx + hgap, hcy, htx);   // EN LINUX: CtrlTxt (Form1.Pared.cs): la traducida, directo, con el lienzo y el estado del que llama (suavizado, modo de letra, copia y medio pixel) y la Letra (la misma); no le cambia nada al estado, como en XP
                     }
                 }

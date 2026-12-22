@@ -65,7 +65,27 @@ namespace Rocola
             return !searchOpen && !videoFull && !attractOn && !configMode && !libBuilding
                 && panelSongs != null && !panelSongs.Visible && albumView != null && albumView.Visible && !RocolaOsEnLoDelBuscador();
         }
-        private bool RocolaOsMenuSePuede() { return RocolaOsParedSola() && !AsistenteVisible && MotivoSinAyuda() == null; }
+        private bool RocolaOsMenuSePuede() { return RocolaOsParedSola() && (!AsistenteVisible || RocolaOsGuiaPideMenu()) && MotivoSinAyuda() == null; }
+
+        // (encargo ROJ) la estrella esta guiando y el paso pide abrir el buscador o ir a una letra: el ROJO solo abre el mismo menu
+        private bool RocolaOsGuiaPideMenu()
+        {
+            if (!asistenteVisible || asistenteMision == 0 || asistenteLogroTick != 0 || asistenteAdiosTick != 0) return false;
+            int p = asistentePaso;
+            return p == PasoAbreBuscador || p == PasoLetra || p == RocolaOsPasoAbre || p == RocolaOsPasoAbreArtista || p == RocolaOsPasoSinLetra || p == RocolaOsPasoLetra;
+        }
+        private int rocolaOsMrGuia, rocolaOsMrGuiaPaso;   // la guia que se dejo para abrir el menu (0 = ninguna)
+
+        // ROJO en el menu, o elegida una opcion: la guia sigue donde iba
+        private bool RocolaOsMenuVuelveAGuia()
+        {
+            if (!rocolaOsMrMenu || rocolaOsMrGuia == 0) return false;
+            asistenteMision = rocolaOsMrGuia; asistentePaso = rocolaOsMrGuiaPaso; asistenteSeleccion = 0;
+            rocolaOsMrGuia = 0; rocolaOsMrMenu = false;
+            asistenteActividadTick = Environment.TickCount;
+            AnimaAsistente(AsistenteGestoGpu.Senalar);
+            return true;
+        }
 
         // ================================================================ el menu en el globo de la estrella
         private static bool rocolaOsMrMenu;        // la pregunta abierta es la del boton rojo
@@ -75,8 +95,18 @@ namespace Rocola
 
         private void RocolaOsMenuAbre()
         {
+            bool guiando = RocolaOsGuiaPideMenu();
+            rocolaOsMrGuia = 0;
             rocolaOsMrMenu = true;
-            AbreAsistente();
+            if (guiando)
+            {
+                rocolaOsMrGuia = asistenteMision; rocolaOsMrGuiaPaso = asistentePaso;
+                asistenteSeleccion = asistentePaso == PasoLetra || asistentePaso == RocolaOsPasoLetra ? 1 : 0;   // marcada la que pide el paso
+                asistenteMision = 0; asistenteBienTick = 0;
+                asistenteInicioTick = asistenteActividadTick = Environment.TickCount;
+                AnimaAsistente(AsistenteGestoGpu.Senalar);
+            }
+            else AbreAsistente();
             if (!asistenteVisible) { rocolaOsMrMenu = false; return; }
             rocolaOsMrTick = asistenteInicioTick;
             RocolaOs.Apunta(RocolaOsUso.F, "ROJO solo: el menu «¿Qué quieres hacer?»");
@@ -85,6 +115,12 @@ namespace Rocola
         // VERDE en una opcion del menu (llamado desde RocolaOsAsistenteElige)
         private void RocolaOsMenuElige(int cual)
         {
+            if (cual != 2 && RocolaOsMenuVuelveAGuia())
+            {
+                RocolaOs.Apunta(RocolaOsUso.F, cual == 0 ? "menu (guiando): buscar por nombre" : "menu (guiando): ir a una letra");
+                if (cual == 0) OpenSearch(); else RocolaOsLetrasAbre();
+                return;
+            }
             if (cual == 2) { RocolaOs.Apunta(RocolaOsUso.F, "menu: aprender a moverme"); rocolaOsMrMenu = false; EmpiezaMision(MisionAprender); return; }
             RocolaOs.Apunta(RocolaOsUso.F, cual == 0 ? "menu: buscar por nombre" : "menu: ir a una letra");
             CierraAsistente();
@@ -126,7 +162,7 @@ namespace Rocola
         {
             sb.Append("uso=menu:").Append(rocolaOsMrMenu && asistenteVisible ? 1 : 0).Append(" letras:").Append(rocolaOsLetrasOn ? 1 : 0)
               .Append(" abierto:").Append(panelSongs != null && panelSongs.Visible ? 1 : 0)
-              .Append(" ayuda:").Append(asistenteVisible && !rocolaOsMrMenu ? 1 : 0).Append(" mision:").Append(asistenteMision).Append('\n');
+              .Append(" ayuda:").Append(asistenteVisible && !rocolaOsMrMenu ? 1 : 0).Append(" mision:").Append(asistenteMision).Append(" paso:").Append(asistentePaso).Append('\n');
         }
 
         // ================================================================ cada segundo

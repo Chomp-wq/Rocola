@@ -229,15 +229,15 @@ namespace Rocola
                 case PasoDisco: titulo = "Elige un disco"; texto = "Muévete con las flechas. Cuando veas uno que te guste, pulsa VERDE."; teclas = "L/R U/D V"; break;
                 case PasoMoneda: titulo = RocolaOsT59.Texto("Inserta una moneda") == "Inserta una moneda" ? "Mete una moneda" : "Echa una moneda"; texto = "Cada canción cuesta 1 crédito. " + RocolaOsT59.Texto("Inserta una moneda") + " y seguimos."; teclas = "M"; break;   // ROCOLA OS g1923: (XP) case PasoMoneda: titulo = "Mete una moneda"; texto = "Cada canción cuesta 1 crédito. Inserta una moneda y seguimos."; teclas = "M"; break; — (la 59, textos_59) una sola frase: «Echa una moneda»
                 case PasoCancion: titulo = "Elige tu canción"; texto = "Sube o baja con las flechas y pulsa VERDE para ponerla."; teclas = "U/D V"; break;
-                case PasoAbreBuscador: titulo = "Abre el buscador"; texto = "Mantén el botón ROJO y pulsa la flecha de ARRIBA."; teclas = "B+U"; break;
+                case PasoAbreBuscador: titulo = "Abre el buscador"; texto = RocolaOsRojoSolo.Di("Aprieta el botón rojo y elige «Buscar» con el verde.", "Mantén el botón ROJO y pulsa la flecha de ARRIBA."); teclas = RocolaOsRojoSolo.Di("B V", "B+U"); break;   // ROCOLA OS g2222: (XP) case PasoAbreBuscador: titulo = "Abre el buscador"; texto = "Mantén el botón ROJO y pulsa la flecha de ARRIBA."; teclas = "B+U"; break; — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
                 case PasoEscribe: titulo = "Escribe el nombre"; texto = RocolaOsSugerencias.Guia("Elige cada letra con las flechas y VERDE (o escribe con el teclado). Luego ve con las flechas hasta tu canción.", "Elige las letras con las flechas y VERDE. Si sale abajo lo que buscas, baja y elígelo."); teclas = "L/R U/D V"; break;   // ROCOLA OS g697: (XP) case PasoEscribe: titulo = "Escribe el nombre"; texto = "Elige cada letra con las flechas y VERDE (o escribe con el teclado). Luego ve con las flechas hasta tu canción."; teclas = "L/R U/D V"; break; — con las sugerencias de debajo del teclado, el texto de la guia de buscar dice que se puede bajar a elegir (cabe en los dos renglones del globo)
                 case PasoResultado: titulo = "Elige tu canción"; texto = "Muévete hasta ella con las flechas y pulsa VERDE para ponerla."; teclas = "L/R U/D V"; break;
                 case PasoMover: titulo = "Muévete entre los discos"; texto = "Pulsa la flecha IZQUIERDA o la DERECHA."; teclas = "L/R"; break;
                 case PasoPagina: titulo = "Cambia de página"; texto = "Pulsa la flecha de ARRIBA o la de ABAJO para ver más discos."; teclas = "U/D"; break;
-                case PasoLetra: titulo = "Salta a otra letra"; texto = "Mantén ROJO y pulsa IZQUIERDA o DERECHA: cambia la letra de arriba."; teclas = "B+L/R"; break;
+                case PasoLetra: titulo = "Salta a otra letra"; texto = RocolaOsRojoSolo.Di("Aprieta el botón rojo, elige «Ir a una letra» y luego tu letra.", "Mantén ROJO y pulsa IZQUIERDA o DERECHA: cambia la letra de arriba."); teclas = RocolaOsRojoSolo.Di("B V", "B+L/R"); break;   // ROCOLA OS g2223: (XP) case PasoLetra: titulo = "Salta a otra letra"; texto = "Mantén ROJO y pulsa IZQUIERDA o DERECHA: cambia la letra de arriba."; teclas = "B+L/R"; break; — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
                 case PasoEntrar: titulo = "Entra en un disco"; texto = "Pulsa VERDE para ver sus canciones."; teclas = "V"; break;
                 case PasoVolver: titulo = "Vuelve a los discos"; texto = "Pulsa el botón ROJO para volver a la pared."; teclas = "B"; break;
-                case PasoCierraBuscador: titulo = "Cierra el buscador"; texto = "Mantén ROJO y pulsa la flecha de ARRIBA."; teclas = "B+U"; break;
+                case PasoCierraBuscador: titulo = "Cierra el buscador"; texto = RocolaOsRojoSolo.DiBusca("Aprieta el botón rojo: borra, y con la casilla vacía, sale.", "Mantén ROJO y pulsa la flecha de ARRIBA."); teclas = RocolaOsRojoSolo.DiBusca("B", "B+U"); break;   // ROCOLA OS g2224: (XP) case PasoCierraBuscador: titulo = "Cierra el buscador"; texto = "Mantén ROJO y pulsa la flecha de ARRIBA."; teclas = "B+U"; break; — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
                 default: titulo = ""; texto = ""; teclas = ""; break;
             }
         }
@@ -249,8 +249,8 @@ namespace Rocola
             {
                 arriba = "¡LO LOGRASTE!";
                 titulo = asistenteMision == MisionAprender ? "¡Ya sabes moverte!" : "¡Tu canción está en la cola!";
-                texto = asistenteMision == MisionAprender ? "Cuando quieras, pon una canción. Si me necesitas: ROJO + ABAJO."
-                    : "Ya va en camino. Si me necesitas otra vez: ROJO + ABAJO.";
+                texto = asistenteMision == MisionAprender ? RocolaOsRojoSolo.LogroAprender   // ROCOLA OS g2225: (XP) texto = asistenteMision == MisionAprender ? "Cuando quieras, pon una canción. Si me necesitas: ROJO + ABAJO." — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
+                    : RocolaOsRojoSolo.LogroCancion;   // ROCOLA OS g2226: (XP) : "Ya va en camino. Si me necesitas otra vez: ROJO + ABAJO."; — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
                 teclas = "";
             }
             else
@@ -292,7 +292,7 @@ namespace Rocola
                 if (conTeclas) PintaTeclas(g, suave, ajuste, copia, medio, teclas, x, (int)(h * .775f), Math.Max(14, (int)(h * .18f)), fTitulo);   // EN LINUX: el lienzo y su estado
                 if (!logro)
                     // EN LINUX: using (StringFormat derecha = new StringFormat { Alignment = Far }): un FormatoTexto (no se suelta), en la linea de abajo
-                        TextoGdiPlus.Escribe(g, "ROJO + ABAJO: guardar la ayuda", fPie, ajuste, azul, new RectangleF(x, h * .885f, tw, h * .10f), new FormatoTexto { Horizontal = Alinea.Lejos }, copia, medio);   // EN LINUX: g.DrawString con new StringFormat { Alignment = Far } (Nativo/TextoGdiPlus.cs)
+                        TextoGdiPlus.Escribe(g, RocolaOsRojoSolo.PieGuia, fPie, ajuste, azul, new RectangleF(x, h * .885f, tw, h * .10f), new FormatoTexto { Horizontal = Alinea.Lejos }, copia, medio);   // ROCOLA OS g2227: (XP) TextoGdiPlus.Escribe(g, "ROJO + ABAJO: guardar la ayuda", fPie, ajuste, azul, new RectangleF(x, h * .885f, tw, h * .10f), new FormatoTexto { Horizontal = Alinea.Lejos }, copia, medio); — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
             }
             return bmp;
         }

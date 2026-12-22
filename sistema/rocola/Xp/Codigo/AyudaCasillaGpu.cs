@@ -87,10 +87,10 @@ namespace Rocola
                 Color tinta = Color.FromArgb(255, 255, 240, 205);
                 if (!Compacta) x = CtrlTxt(g, suave, ajuste, copia, medio, fTxt, "AYUDA", x + 8, cy, tinta);   // EN LINUX: CtrlTxt (Form1.Pared.cs, ya traducido), directo: el lienzo y su estado y la Letra
                 x += Compacta ? 6 : 12;
-                x = CtrlDot(g, suave, ajuste, copia, medio, x, cy, d, Color.FromArgb(228, 72, 72)) + 4;   // EN LINUX: CtrlDot (Form1.Pared.cs, ya traducido), directo: el lienzo y su estado
-                x = CtrlTxt(g, suave, ajuste, copia, medio, fTxt, "+", x, cy, tinta) + 6;   // EN LINUX: CtrlTxt (Form1.Pared.cs, ya traducido), directo: el lienzo y su estado y la Letra
+                x = CtrlDot(g, suave, ajuste, copia, medio, x + RocolaOsRojoSolo.Corre(d), cy, d, Color.FromArgb(228, 72, 72)) - RocolaOsRojoSolo.Corre(d) + 4;   // ROCOLA OS g2229: (XP) x = CtrlDot(g, suave, ajuste, copia, medio, x, cy, d, Color.FromArgb(228, 72, 72)) + 4; — (la 59) la casilla dibuja solo el boton rojo, con el mismo ancho (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, igual
+                x = CtrlTxt(g, suave, ajuste, copia, medio, fTxt, "+", x, cy, RocolaOsRojoSolo.Va ? Color.Transparent : tinta) + 6;   // ROCOLA OS g2230: (XP) x = CtrlTxt(g, suave, ajuste, copia, medio, fTxt, "+", x, cy, tinta) + 6; — (la 59) la casilla dibuja solo el boton rojo, con el mismo ancho (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, igual
                 Tecla = new Rectangle((int)x, cy - (int)(d * 0.9f) / 2, (int)(d * 0.9f), (int)(d * 0.9f));   // la guia del rojo la resalta
-                FlechaAbajo(g, suave, ajuste, copia, medio, x, cy, (int)(d * 0.9f), Color.FromArgb(228, 72, 72));   // EN LINUX: el lienzo y su estado
+                if (!RocolaOsRojoSolo.Va) FlechaAbajo(g, suave, ajuste, copia, medio, x, cy, (int)(d * 0.9f), Color.FromArgb(228, 72, 72));   // ROCOLA OS g2231: (XP) FlechaAbajo(g, suave, ajuste, copia, medio, x, cy, (int)(d * 0.9f), Color.FromArgb(228, 72, 72)); — (la 59) la casilla dibuja solo el boton rojo, con el mismo ancho (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, igual; la guia del rojo (mantenido) sigue dibujando su flecha ahi
             }
             // Donde quedo la tecla de la flecha la ultima vez que se dibujo (coordenadas del control; vacio si aun no).
             // Con el ROJO mantenido, la guia la resalta a ella en vez de pintar otra flecha fuera (GuiaRojoGpu.cs).

@@ -32,13 +32,14 @@ namespace Rocola
             List<char> l = new List<char> { TopMark };
             foreach (char c in "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ") l.Add(c);
             if (letterAvailable.Contains('#')) l.Add('#');
+            if (letterAvailable.Contains(RocolaOsSpotifyMarca)) l.Add(RocolaOsSpotifyMarca);   // la letra de Spotify, si la pared la tiene
             return l.ToArray();
         }
 
         internal bool RocolaOsLetrasVale()
         {
             return rocolaOsLetrasOn && !searchOpen && !attractOn && !videoFull && !configMode && !libBuilding && !ajustesAbiertos
-                && !asistenteVisible && panelSongs != null && !panelSongs.Visible;
+                && (!asistenteVisible || asistenteMision != 0) && panelSongs != null && !panelSongs.Visible;
         }
 
         private void RocolaOsLetrasAbre()
@@ -136,7 +137,7 @@ namespace Rocola
             SKBitmap nuevo = RocolaOsLetrasPinta(s, rocolaOsReja, hay, rocolaOsLetrasSel);
             SKBitmap viejo = RocolaOsLetras.Bmp;
             RocolaOsLetras.Bmp = nuevo; RocolaOsLetras.Ver++;
-            RocolaOsLetras.X = (int)((w - nuevo.Width) / 2f); RocolaOsLetras.Y = (int)(h * 300f / 1024f);
+            RocolaOsLetras.X = (int)((w - nuevo.Width) / 2f); RocolaOsLetras.Y = (int)(h * (asistenteVisible && asistenteMision != 0 ? 215f : 300f) / 1024f);   // (con la estrella guiando, mas arriba: su globo queda abajo y no se amontonan)
             if (viejo != null) viejo.Dispose();
         }
 
