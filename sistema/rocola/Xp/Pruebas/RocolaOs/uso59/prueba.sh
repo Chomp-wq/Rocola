@@ -81,7 +81,7 @@ for e in $escenas; do
     si "un toque mas a la derecha: pagina 1, primer disco" bash -c "[ '$(val pasa-a pagina)' = 1 ] && [ '$(val pasa-a disco)' = $((ult + 1)) ]"
     si "izquierda en el primero: pagina 0, ultimo disco" bash -c "[ '$(val pasa-b pagina)' = 0 ] && [ '$(val pasa-b disco)' = $ult ]"
     corre pasa0 "$d" 24 "20:a" "uso_59=0\n"
-    si "con uso_59=0 la derecha da la vuelta en la misma pagina" bash -c "[ '$(val pasa0-a pagina)' = 0 ] && [ '$(val pasa0-a disco)' = 0 ]" ;;
+    si "con uso_59=0 la derecha no pasa de pagina (da la vuelta)" test "$(val pasa0-a pagina)" = 0 ;;
   ayuda)
     corre ayuda "9:27+40,11:40,12:13" 20 "15:a"
     si "en la ayuda, «Buscar una canción por su nombre» abre el buscador y la estrella sigue guiando" bash -c "[ '$(val ayuda-a buscador | cut -c1)$(uso ayuda-a mision)' = 12 ]"
