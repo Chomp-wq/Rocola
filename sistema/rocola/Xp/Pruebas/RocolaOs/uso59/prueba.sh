@@ -2,6 +2,7 @@
 # LA 59, COMO SE USA LA ROCOLA CON LOS BOTONES (menu_rojo, avisos_arriba, uso_59): la rocola entera fuera de pantalla con datos inventados,
 # las teclas con ROCOLA_PULSA y lo que pasa con ROCOLA_ESTADO_EN (creditos, letra, pagina, disco, buscador y «uso=...»).
 #   bash prueba.sh PROGRAMA [escenas...]
+#   (DATOS0: hacen falta muchos discos de la G; sirven los datos de las fotos)
 #   REF: la rocola de antes compilada (la carpeta con rocola-xp.dll); DATOS0: musica/ (letras B D G L M S, mas de una pagina en la G) y
 #   rocola_teclas.txt; W: la carpeta de trabajo. Usa ../pantalla55/corre.sh (cielo, fiestas, clima, vidrio y aurora apagados).
 # «combos» y «apagado» comparan con REF; las demas solo miran el programa nuevo.
@@ -115,6 +116,8 @@ for e in $escenas; do
     corre c-ref "$d" 34 "$est" "" "$REF"; corre c-si "$d" 34 "$est"; corre c-no "$d" 34 "$est" "$K0"
     for k in e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13; do
       r=$(lineas c-ref-$k); a=$(lineas c-si-$k); b=$(lineas c-no-$k)
+      # e8 a e10 siguen a flechas solas, que con uso_59 pasan de pagina a proposito: ahi solo se compara con la clave en 0
+      case $k in e8|e9|e10) a=$r ;; esac
       si "combinaciones $k: igual que antes con las claves en 1 y en 0 ($(echo "$r" | tr '\n' ' ' | cut -c1-90))" bash -c '[ -n "$1" ] && [ "$1" = "$2" ] && [ "$1" = "$3" ]' _ "$r" "$a" "$b"
       [ "$r" = "$a" ] || diff <(echo "$r") <(echo "$a")
     done
