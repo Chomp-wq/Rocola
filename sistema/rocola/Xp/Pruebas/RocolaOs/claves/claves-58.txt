@@ -1,0 +1,205 @@
+acaba_de_sonar	1	1 o 0	el atajo «Lo que acaba de sonar» del buscador: las ultimas 10 que sonaron enteras o casi (F31; rocola_acaba_de_sonar.txt)
+actualiza_desde	4	un numero de 0 a 23	la hora (de 0 a 23) desde la que puede reiniciarse sola para instalar un sistema nuevo
+actualiza_hasta	9	un numero de 0 a 24	la hora (de 0 a 24) hasta la que puede hacerlo (esa hora ya no entra: 9 es hasta las 8:59)
+actualiza_madrugada	1	1 o 0	si hay un sistema nuevo esperando y la rocola lleva media hora libre dentro del horario, se reinicia sola para instalarlo (1) o espera al siguiente encendido (0)
+actualiza_sistema	1	1 o 0	se ignora: con ROCOLA_OS=1 va siempre (reinicia sola de madrugada para instalar un sistema nuevo (rocola libre media hora, entre las 4 y las 9))
+actualizar_solo	1	1 o 0	el sistema nuevo se baja solo, de fondo (1) o solo cuando el dueno pulsa «Descargar» en Ctrl+F3 -> Actualizaciones (0; sigue mirando si hay uno)
+agudos_mp3	0	1 o 0	cadena nueva (A): los agudos y los huecos del MP3 (el DSEE y el relleno de huecos R1); decide la prueba ciega
+ajustes_ayudas	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: ayudas de Ctrl+F3: buscar un ajuste (F8) y el estado de un vistazo (F9); las dos con su clave, apagadas de fabrica
+ajustes_buscar	1	1 o 0	Ctrl+F3: una caja para buscar un ajuste por una palabra (F8)
+ajustes_vistazo	1	1 o 0	Ctrl+F3: al entrar, «De un vistazo» con el estado de la rocola (F9)
+algo_paso	1	1 o 0	B29: el boton «Algo pasó» del telefono (guarda lo de esos minutos en rocola_algo_paso/ y, con «Sonó mal», los ultimos 20 s de sonido; el anillo de 20 s solo existe con esto encendido)
+anuncio_bar	1	1 o 0	F35: los anuncios del bar desde el telefono del dueno (un aviso con etiqueta y borde dorado en la atraccion y arriba en el reposo con musica)
+archivos	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: el gestor de archivos de Ctrl+F3 -> Archivos (los datos de la rocola, la papelera y las USB)
+archivos_vista	0	un numero de 0 a 1	como se ven los archivos en Ctrl+F3 -> Archivos: 0 iconos (la de fabrica), 1 lista (con casillas para marcar canciones en una USB); los botones ▦ y ☰ de la ventana la cambian y se recuerda
+aurora_dia	4	un numero de 0 a 4	la aurora de DIA (5-12-2026, la 52; de fabrica 4, decision del dueno: «Como de noche»): 0 como hoy, 1 lineas a .45 de su luz, 2 ademas el cuerpo sin atenuar, 3 las lineas de abajo a .65 bajando hasta .15 arriba, bruma a .45 y el cuerpo sin atenuar, 4 de dia como de noche (luz 1 y el cuerpo entero)
+aurora_fiesta	1	1 o 0	FI1: la aurora de XP con los colores de la fecha
+aurora_suave	1	un numero de 0 a 2	la suavidad de la aurora (4-12-2026; de fabrica 1, decision del dueno): 0 como hoy (144 trozos y una linea cada 12 px), 1 suave (216 y 9 px), 2 muy suave (288 y 6 px); vale al momento
+aurora_vibra	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: la aurora que vibra: la aurora de hoy con siete lineas de luz por dentro que ondulan con la musica (opcion G, 27-11-2026)
+bar_lat		texto	la latitud exacta del bar (con bar_lon manda sobre la ciudad y la de internet); vacia: no hay
+bar_lon		texto	la longitud exacta del bar (con bar_lat)
+billar_afina_1		texto	cadena nueva del billar: lo que marco la app en el punto 1 (63;125;250;500;1k;2k;4k;8k en dB, x = sin anotar)
+billar_afina_2		texto	cadena nueva del billar: lo que marco la app en el punto 2 (63;125;250;500;1k;2k;4k;8k en dB, x = sin anotar)
+billar_afina_3		texto	cadena nueva del billar: lo que marco la app en el punto 3 (63;125;250;500;1k;2k;4k;8k en dB, x = sin anotar)
+billar_afina_4		texto	cadena nueva del billar: lo que marco la app en el punto 4 (63;125;250;500;1k;2k;4k;8k en dB, x = sin anotar)
+billar_afina_5		texto	cadena nueva del billar: lo que marco la app en el punto 5 (63;125;250;500;1k;2k;4k;8k en dB, x = sin anotar)
+billar_afina_6		texto	cadena nueva del billar: lo que marco la app en el punto 6 (63;125;250;500;1k;2k;4k;8k en dB, x = sin anotar)
+billar_afina_7		texto	cadena nueva del billar: lo que marco la app en el punto 7 (63;125;250;500;1k;2k;4k;8k en dB, x = sin anotar)
+billar_afina_8		texto	cadena nueva del billar: lo que marco la app en el punto 8 (63;125;250;500;1k;2k;4k;8k en dB, x = sin anotar)
+billar_afina_pond	C	texto	cadena nueva del billar: la app del celular mide en dBA (A) o dBC (C)
+billar_afinacion	1	1 o 0	cadena nueva del billar: usar la afinacion medida con el celular (si hay un punto con las bandas de la voz)
+billar_bajo_virtual	1	1 o 0	cadena nueva del billar: el bajo virtual por bandas (armonicos del grave que las bocinas no dan, sin mover el nivel)
+billar_bajo_virtual_db	-10	un numero de -14 a -6	cadena nueva del billar: la mezcla del bajo virtual en dB (de -14 a -6)
+billar_bajo_virtual_modo	impares	texto	cadena nueva del billar: los armonicos del bajo virtual: impares (2.o, 3.o y 4.o: la nota que se toco) o pares (la octava de arriba)
+billar_claridad_agudos	2	texto	cadena nueva del billar: dB que se ponen en 2-4 kHz (claridad de la voz; de 0 a 3)
+billar_claridad_graves	2	texto	cadena nueva del billar: dB que se quitan en 250-400 Hz (claridad de la voz; de 0 a 4)
+billar_inclinacion	-0.75	texto	cadena nueva del billar: la curva objetivo, dB por octava sobre 1 kHz (de 0 a -1.5)
+billar_nuevo	0	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: la seccion «Billar» de Ctrl+F3 siempre a la vista (las piezas de la cadena nueva del billar, B: CADENA_NUEVA.md §3; sin ella, la hojita sale con la cadena nueva elegida)
+billar_paso_alto	80	un numero de 50 a 150	cadena nueva del billar: el paso alto en Hz, donde las bocinas dejan de sonar (24 dB por octava, fase lineal; vale desde la siguiente cancion)
+bocinas_celular	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: corregir las bocinas con una grabacion del celular (la cadena B del billar; CADENA_NUEVA_B.md): una curva fija de 100 Hz a 10 kHz
+bocinas_celular_curva		texto	la correccion de las bocinas hecha con grabaciones del celular (cadena B del billar): FECHA|LUGARES|41 decimas de dB, de 100 Hz a 10 kHz; vacia = ninguna (vale desde la siguiente cancion)
+bocinas_celular_usar	1	1 o 0	usar la correccion de las bocinas hecha con el celular (si hay una guardada); apagada, la cadena B sale como antes
+busca_letra	0	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: buscar una cancion por su letra en Genius (L1; necesita rocola_genius.txt)
+buscador2	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: el buscador nuevo: faltas, como suena, apodos, el orden por lo pedido y el diccionario para sugerir y corregir (rediseno del 1-12-2026)
+buscador_letra	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: letras mas grandes en las tarjetas de resultados del buscador y artistas sin la cuenta de discos (5-12-2026)
+cadena_nueva	1	1 o 0	se ignora: con ROCOLA_OS=1 va siempre (la cadena de sonido nueva, la unica (la A; con el modo billar, la B); sus ajustes en Ctrl+F3 -> Sonido (agudos, tono parejo, copias), Bocinas (nivel y tope de los picos) y Billar)
+calidad_spotify	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: la sustitucion invisible: una cancion tuya que suena peor y existe en Spotify suena desde Spotify (necesita «spotify»)
+caratulas-rapidas	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: las caratulas mas rapidas (miniaturas PNG con menos compresion; las letras de al lado, adelantadas; con sus claves, la JPEG grande ya reducida y dos lectores con la pagina sin miniaturas)
+casillas-listas	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: las portadas de la pared ya descomprimidas en el espacio de Rocola OS: pasar de pagina lee sus puntos en vez de descomprimir la miniatura o la original (los mismos puntos)
+chomps_mas1	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: el codigo de servicio da tambien una tarjeta de +1 credito junto a la de +4 (decision del 10-12-2026)
+cielo	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: el cielo vivo: dia y noche por la hora del sol de la ciudad del bar (DN1-DN6) y lo comun del cielo
+cielo_sol	1	1 o 0	DN1: el cielo de XP sigue al sol (alba, amanecer, manana, mediodia, tarde dorada, atardecer, anochecer)
+ciudad_bar	0	un numero de 0 a 41	la ciudad del bar: 0 automatica por internet (una vez por semana), o una de la lista (1 a 41)
+clima	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: CL1: las nubes de afuera (Open-Meteo cada 15 min, gratis y sin llave) y lo demas del clima (CL2-CL5)
+clima_escaparate	1	1 o 0	CL5: la pastilla del clima y un mensaje en el escaparate
+cola_aviso	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: al pedir una cancion, el aviso dice «Va en el lugar N · suena en unos M min» y lleva la portada (F1, 9-12-2026)
+cola_fila	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: las siguientes 3 de la cola con su portada chiquita sobre «A CONTINUACION», en la franja de abajo (F2, 9-12-2026)
+convierte	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: los «MP3» que son otro formato, convertidos a WAV con ffmpeg (el original no se toca)
+copias	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: las copias repetidas de una cancion: con la cadena nueva, al pedir la peor suena la mejor sin que se note (rocola_copias.txt; la lista en Ctrl+F3 -> Sonido -> La biblioteca -> Copias repetidas)
+disco-errores	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: cuenta los errores de lectura o escritura que el nucleo dice del disco de la musica y del de los datos (bitacora, Equipo y aviso en el telefono)
+disco_dorado	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: el disco dorado: la primera casilla de la pared de un artista del buscador, «Lo mejor de ARTISTA» (sus 10 canciones mas conocidas segun Spotify), con su halo dorado (buscador nuevo, 1-12-2026)
+disco_nuevo	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: «NUEVO» en los discos agregados en las ultimas 2 semanas y «Musica nueva: N discos esta semana» en la atraccion (F4, 9-12-2026)
+dueno	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: lo del dueno de la 55: respaldo completo en una USB (X5), la semana en el telefono (X8), revisar la biblioteca con papelera (X9) y esconder canciones o discos (X10); cada una con su clave, apagadas de fabrica
+elige_todas	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: al terminar una cancion con creditos sin usar y la cola vacia, un letrero explica que se pueden elegir todas de una vez (F20, 10-12-2026)
+escaparate_fiesta	1	1 o 0	FI5: papel picado, lo que flota de cada fiesta y el mensaje de la fecha (escaparate y reposo; la pared, mas tenue)
+esconder	1	1 o 0	en el telefono, «Esconder» canciones o discos de la pared y el buscador; el archivo no se toca (X10)
+estrellas_anochecer	1	1 o 0	DN4: las estrellas se encienden de una en una al anochecer
+fechas_propias	1	1 o 0	FI6: tus fechas (cumpleanos y aniversarios de rocola_fechas.txt)
+festejo_pedida	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: al empezar a sonar la cancion que pidio un cliente, «¡Tu canción ya suena!» con su portada (F24, 10-12-2026)
+fiesta_dia	1	1 o 0	las fiestas de DIA (13-12-2026, la 55; de fabrica 1, decision del dueno: «como de noche»): 1 la fila de adornos del horizonte (sus colores y sus resplandores) y la aurora con los colores de la fecha van de dia y de tarde como de noche; 0 como hoy (de dia se oscurecen: la fila al 25 % y sus resplandores al 12 %, la aurora de la fecha al 60 % de la de XP)
+fiestas	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: las fiestas en el cielo (FI1-FI6), sin internet
+fondo_capa_de_fabrica	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: «Fondo en una capa» de Ctrl+F3 -> Equipo sale ENCENDIDO de fabrica: se pone UNA vez (marca fondo_capa_fabrica); despues manda el dueno
+fondo_capa_fabrica	0	1 o 0	ya se encendio UNA vez «Fondo en una capa» (decision del 15-12-2026); despues manda el dueno
+fuegos	1	1 o 0	FI4: fuegos artificiales en el Grito y en Ano Nuevo
+fugaz_fiesta	1	1 o 0	FI3: la fugaz dorada de XP con la estela de la fecha
+fv2	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: lo comun de las letras grandes, el «Nuevo» y la portada dibujada (encargo FV2): solo el latido que deshace lo que se apaga
+guarda_usb	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: «Sacar la bitacora» (Ctrl+F3 -> Equipo): guardar las bitacoras y el diagnostico en una memoria USB, sin llaves
+guia_atraccion	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: en la atraccion, de vez en cuando, una animacion de 11 pasos (moneda, pared, flechas amarillas y rojas, letra, verde, cola, buscador y ayuda) sin abrir la estrella (F6, 9 y 15-12-2026; encendida de fabrica desde F6B)
+horizonte_fiesta	1	1 o 0	FI2: una fila baja de adornos sobre la raya del horizonte
+horizonte_hora	1	1 o 0	DN5: la raya del horizonte con la luz de la hora
+huecos_mide	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: medir los huecos de los MP3 (R1; solo mide: rocola_huecos.txt)
+latencia-botones	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: cuanto tarda la pantalla en reflejar un boton, de la hora del nucleo al cuadro visto (bitacora cada 30 min y rocola-vivo.txt)
+letra_adelanto_ms	150	un numero de 0 a 400	cuanto antes de su tiempo se ilumina cada verso con la letra alineada (ms)
+letra_alinea	1	1 o 0	la letra de LRCLIB se alinea con la voz de la cancion (sin IA) y cada verso se ilumina un poco antes (1) o tal cual viene (0)
+letra_cielo	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: la letra de lo que suena en el cielo del reposo (LRCLIB, o la del MP3): se pide y se dibuja (RocolaOs.LetraCielo.cs)
+letra_grande	0	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: el verso que se canta, mas grande en el reposo, estilo karaoke (F7, 9-12-2026)
+letra_palabras	1	1 o 0	la letra del cielo se enciende palabra por palabra mientras se dice (1) o el verso entero (0)
+letras_mp3	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: buscar una cancion por su letra: las palabras sueltas de la letra de tus MP3 (L3)
+limpieza_arranque	1	1 o 0	se ignora: con ROCOLA_OS=1 va siempre (la limpieza grande de la memoria del arranque, sin musica: lo que vive toda la sesion pasa a la generacion 2 antes de la primera cancion)
+lluvia	1	1 o 0	CL2: lluvia detras de la musica, con el viento real
+loop_directo	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: la E/S directa de los loop de datos.img y sistema.img (lo leido ya no queda dos veces en la memoria): una vez por encendido, de fondo
+luna_camino	1	1 o 0	DN3: la luna en su camino real (1, de fabrica desde el 30-11-2026) o en su sitio de XP con su fase real (0)
+luna_real	1	1 o 0	la luna de verdad: el mapa real de la luna (NASA) con relieve y sin disco oscuro (1, de fabrica desde el 1-12-2026) o la luna de XP (0)
+luna_sangre_rojo	70	un numero de 0 a 100	cuanto se tine el cielo de rojo en una luna de sangre (0 a 100; 70 de fabrica)
+lunas_especiales	1	1 o 0	las lunas especiales (con luna_real): luna de sangre y eclipses en sus fechas, superluna y luna dorada
+medida-repaso	1	1 o 0	se ignora: con ROCOLA_OS=1 va siempre (cuanto le falta al repaso de la medida de la biblioteca y «medir solo con la rocola callada»)
+medida_nueva	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: la medida nueva de cada cancion para la cadena nueva (BS.1770 y pico real, rocola_medida_nueva.txt); solo trabaja si la cadena nueva suena
+medida_rapida	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: la medida rapida al pedir: una cancion sin medir que va a sonar con la rocola callada se mide entera en una pasada (su pico real y su sonoridad tal como va a sonar) y empieza con esa ganancia; «Preparando cancion…» mientras
+medida_solo_callada	0	1 o 0	el repaso de fondo de la biblioteca espera a que no suene nada ni haya nadie eligiendo (1); lo de la cola se mide siempre
+memoria	1	1 o 0	se ignora: con ROCOLA_OS=1 va siempre (la memoria de verdad en la bitacora y en rocola-vivo.txt, y la de C devuelta al sistema (malloc_trim))
+memoria-cuadro	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: cuanta memoria pide el hilo de la pantalla por cuadro en cada escena (bitacora cada 30 min y rocola-vivo.txt)
+musica-casa	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: musica desde la app de Spotify: lo que la app pone en la rocola suena sin creditos mientras el telefono enlazado lo permita (sustituye «nada suena sin creditos» solo en ese modo)
+neblina	1	1 o 0	CL4: neblina en una franja sobre el horizonte
+nebulosas	0	1 o 0	las nebulosas del cielo de XP (apagadas de fabrica con el cielo vivo: decision del dueno del 27-11-2026; 1 las vuelve a poner)
+nebulosas_fuerza	100	un numero de 40 a 160	la fuerza de las nebulosas nuevas, en % (40 a 160)
+nebulosas_musica	1	1 o 0	las nebulosas nuevas de la noche (una franja y nubes de gas) que toman el color y la fuerza de la cancion; con ellas las de XP no se dibujan (1-12-2026)
+nebulosas_reaccion	2	un numero de 0 a 2	cuanto reaccionan a la musica: 0 suave, 1 media, 2 fuerte
+necesitas_ayuda	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: con una moneda y 20 s sin elegir nada, la estrella pregunta «¿Necesitas ayuda?» (verde = si, rojo = no); con si abre el buscador y el asistente juntos (F18, 9-12-2026)
+nivel_lufs	-18	un numero de -30 a -6	cadena nueva: la sonoridad a la que va cada cancion (LUFS, BS.1770); desde la siguiente cancion
+noche-horarios	1	1 o 0	se ignora: con ROCOLA_OS=1 va siempre (el otro horario del modo noche las noches de viernes y sabado (noche_finde=1))
+noche_23	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: el modo noche empieza a las 11 de la noche: se pone UNA vez (marca noche_desde_23); despues manda el dueno
+noche_desde_23	0	1 o 0	ya se puso UNA vez el modo noche a las 23:00 (decision del 14-12-2026); despues manda el dueno
+noche_desde_min	30	un numero de 0 a 59	los minutos a los que empieza el modo noche (con noche_desde=, la hora): 0 o 30 los pone la ventana
+noche_finde	0	1 o 0	otro horario del modo noche las noches de viernes y sabado (1) o el mismo todos los dias (0)
+noche_finde_desde	23	un numero de 0 a 23	la hora a la que empieza la noche de viernes y sabado (con noche_finde=1)
+noche_finde_desde_min	30	un numero de 0 a 59	los minutos a los que empieza la noche de viernes y sabado (0 o 30 los pone la ventana)
+noche_finde_madrugada	2	un numero de 0 a 23	la hora desde la que es madrugada en viernes y sabado (de las 22 a las 6)
+noche_forma	1	un numero de 0 a 1	modo noche: la forma del corte del grave en la cadena del billar: 0 = la de siempre (estante de 120 Hz), 1 = la cuna (-12 dB bajo el paso alto, subiendo a 0 en 170 Hz; sin el estante); vale desde la siguiente cancion
+noche_presencia_db	0	texto	modo noche: dB de presencia fija en 3 kHz que entran con la noche (misma rampa que el volumen; de 0 a 3; 0 = apagado); vale desde la siguiente cancion
+noche_video	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: de noche, a los videos el mismo estante de graves y el mismo corte del grave que a la musica (el filtro de audio de mpv, al empezar cada video)
+nostalgia	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: nostalgia: el año de cada cancion (de sus etiquetas, de fondo), «Un día como hoy» en la atraccion (F28), atajos por decada en el buscador (F29) y el año en la ficha del disco (F30); cada una con su clave, apagadas de fabrica
+nostalgia_decadas	1	1 o 0	el buscador: atajos «Éxitos de los 70», «de los 80» y «de los 90», con el año en cada tarjeta (F29)
+nostalgia_dia_como_hoy	1	1 o 0	la atraccion: «Un día como hoy», aniversarios redondos de la fecha exacta de salida de un disco de la biblioteca (F28)
+nostalgia_ficha_anio	1	1 o 0	la pared: el año del disco en un renglon chico encima de «12 canciones · 38 min» (F30)
+nubes	1	1 o 0	DN6: nubes pintadas con la luz del sol o de la luna
+palomito_fuera	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: sin el palomito de «ya pusiste musica de este disco» en las portadas de la pared (decision del 11-12-2026)
+pantalla	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: resolucion, hercios y colores del monitor (rocola_pantalla.txt; Ctrl+F3 -> Equipo -> El monitor)
+pantalla_1024	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: la rocola a 1024x768 se ve mejor: la letra chica de los botones y del pie un poco mas grande, el globo de la ayuda en un renglon, las tarjetas del buscador sin la duracion a la derecha y «A CONTINUACION» mas ancha (EXT3, 15-12-2026); a 1280x1024 igual que siempre; vale al reabrir la rocola
+pantalla_55	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: lo que se ve en la pantalla (la 55): «Lo que acaba de sonar» en el buscador (F31) y «Esa ya está en la cola» (F32) y la portada del paquete para tus discos sin portada (F33); cada una con su clave, apagadas de fabrica
+papelera_tope_mb	64	un numero de 16 a 256	el tope de la papelera de Archivos (MB; va en lo aprendido, datos.img, de 512 MB): si lo pasa, se borra lo mas viejo primero; lo de mas de 30 dias, siempre
+pared	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: las letras con el catalogo (solo con el modo Spotify): los discos de Spotify intercalados en el orden de XP, hasta 100 paginas por letra (pared_paginas=, de 10 a 1000), y la pastilla del genero en cada disco
+pared_letra_grande	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: letras mas grandes en la pared y en el disco abierto: el rotulo bajo la portada, la ficha y el titulo (F3, 9-12-2026)
+pared_paginas	100	un numero de 10 a 1000	paginas por letra de la pared con el catalogo (10 a 1000)
+pedidas_bar	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: lo que se pide en este bar: guardar que se pide junto y a que hora (solo canciones y numeros), «tambien pidieron» (F21), «N veces esta semana» (F22) y «Para esta hora» (F27); cada una con su clave, encendidas de fabrica (la 55)
+pedidas_guardar	1	1 o 0	guardar que canciones se piden juntas y a que hora y dia (solo rutas, ids de Spotify y numeros; rocola_pedidas.txt)
+pedidas_juntas	1	1 o 0	al pedir en el buscador, 3 sugerencias de lo que se pide junto en este bar (F21)
+pedidas_para_hora	1	1 o 0	el atajo «Para esta hora» del buscador: las 6 mas pedidas a esta hora y dia (F27)
+pedidas_semana_marca	1	1 o 0	«N× esta semana» en la lista del disco y en las tarjetas del buscador, desde 3 (F22)
+portada_dibujada	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: una portada dibujada con el color del genero y el nombre para los discos que no tienen (F5, 9-12-2026)
+portada_paquete	1	1 o 0	tus discos sin portada toman la del paquete de portadas del catalogo si artista y disco coinciden sin duda (F33)
+portadas_dct	1	1 o 0	la primera vez de cada portada JPEG grande, decodificarla ya reducida (escala DCT): mucho mas rapido, los puntos casi iguales
+portadas_dos_lectores	1	1 o 0	un segundo lector de portadas, en el fondo, mientras la pagina que se ve esta sin miniaturas
+preparando_cancion	1	1 o 0	medida rapida: «Preparando cancion…» en la franja de abajo (y en el reposo) mientras se prepara la que se acaba de poner (encendido: el dueno aprobo las capturas el 14-12-2026)
+prueba-andamio.cierre_ms	0	un numero de 0 a 60000	lo que tarda su ParaAlCerrar
+prueba-andamio.contador	0	un numero de 0 a 1000000	cuantas veces arranco
+prueba-andamio.falla	0	1 o 0	su segundo latido y su hilo lanzan
+prueba-andamio.numero	7	un numero de 0 a 100	un numero de prueba
+prueba-andamio.texto	hola	texto	un texto de prueba
+relleno_huecos	0	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: rellenar los huecos de los MP3 viejos (R1; solo en las canciones medidas con huecos)
+respaldo_usb	1	1 o 0	Ctrl+F3 -> Equipo -> «Respaldo»: guardar lo aprendido y los ajustes en una memoria USB, sin llaves, y traerlos de vuelta (X5)
+revisa_biblioteca	1	1 o 0	en el telefono, «Revisar la biblioteca»: artistas parecidos, repetidas, sin portada y danadas; borrar va a la papelera de la musica (X9)
+salida_audio	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: Ctrl+F3 -> Bocinas: elegir la salida de sonido (rocola_tarjeta.txt) con la prueba de 15 s al volver
+salida_nueva	1	1 o 0	se ignora: con ROCOLA_OS=1 va siempre (la salida nueva de sonido, la unica: la tarjeta por hw: y por su nombre, siempre abierta, a 24 bits y 44,1 kHz, con el volumen del dueno digital y los videos por la rocola)
+salida_nueva_bufer_ms	300	un numero de 60 a 500	el bufer de la tarjeta con la salida nueva, en ms (lo que tarda en oirse un cambio)
+salida_nueva_video_lufs	-18	un numero de -30 a -6	la sonoridad a la que suenan los videos medidos con la salida nueva (LUFS); sin cambiarla, la de la cadena que suena
+salida_nueva_videos	1	1 o 0	el sonido de los videos por la rocola (1) o mpv directo a la tarjeta, que la salida nueva le suelta mientras dura el video (0)
+sol	1	1 o 0	DN2: el sol cruza el cielo, siempre detras de todo
+spotify	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: Spotify en la rocola con Spotify Soloist (pedir, pagar y oir en la rocola)
+spotify_arranque	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: sin el silencio digital del principio de las canciones de Spotify (hasta 1,5 s; necesita «spotify»)
+spotify_calienta	1	1 o 0	calentar la llave de la API de Spotify y sus conexiones en cuanto Soloist tiene la sesion tras prender (la primera busqueda sale antes); 0 = al abrir el buscador, como antes
+spotify_nombre	Rocola	texto	el nombre de la bocina de Spotify Connect
+spotify_sin_explicitas	0	1 o 0	ocultar las canciones explicitas de Spotify en el buscador, los discos y el disco dorado (tu musica no cambia)
+sugerencias	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: sugerencias y correccion debajo del teclado del buscador, «¿quisiste decir?», lo mas pedido de la semana y el subrayado por palabra (rediseno del 1-12-2026)
+sustituida_nivel	1	1 o 0	la sustitucion invisible: la primera vez (sin la medida de la version de Spotify) la ganancia cuenta que Soloist entrega lo de Spotify mas bajo (normalizado); 0 = con la medida de tu MP3 tal cual, como antes
+sustituida_nivel_fija	1	1 o 0	(la 58) esa primera vez supone que lo de Spotify llega a su sonoridad casi fija (la mediana de las de Spotify medidas, con 10 o mas) y no usa la medida de un MP3 danado (con un pico imposible); 0 = la cuenta de la 55 (tu MP3 menos lo aprendido, a lo prudente)
+tablas-rapidas	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: copia binaria de la medida, las fichas y los huecos en el espacio de Rocola OS: al arrancar se leen de ahi (el texto sigue igual)
+techo_dbtp	-1	un numero de -20 a 0	cadena nueva: el techo del pico real (dBTP); las que no caben quedan mas bajas; desde la siguiente cancion
+teclado_facil	0	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: el buscador con las letras en orden ABC y mas grandes, sin los numeros, y las sugerencias grandes desde 2 letras (F14, 9-12-2026; apagada de fabrica desde la 57)
+tecnica_curva_volumen	0	1 o 0	tecnica 5 del billar: graves y agudos segun el volumen (curvas de igual sonoridad; de noche no devuelve los graves); vale desde la siguiente cancion
+tecnica_eq_reactivo	0	1 o 0	tecnica 4 del billar: el ecualizador que reacciona (baja 2 a 6 dB la zona de 2 a 5 kHz y las eses solo cuando saltan de golpe); vale desde la siguiente cancion
+tecnica_mono_bandas	0	1 o 0	tecnica 3 del billar: pasar a mono sin cancelaciones (por bandas, cuidando la energia); vale desde la siguiente cancion y vuelve a medir la biblioteca con la B
+tecnica_paso_alto	0	1 o 0	tecnica 11: usar el paso alto medido para las bocinas del techo (lo que no dan, no se les pide); vale desde la siguiente cancion y vuelve a medir la biblioteca con la B
+tecnica_paso_alto_hz	80	un numero de 50 a 150	tecnica 11: el paso alto medido en Hz (de 50 a 150; 80 de fabrica)
+tecnica_radio	0	1 o 0	tecnica 1 del billar: procesamiento tipo radio (nivel lento, compresor por bandas y recorte suave; MUEVE el volumen despacio); vale desde la siguiente cancion
+tecnica_radio_grado	1	un numero de 0 a 2	tecnica 1 del billar: el grado del procesamiento tipo radio: 0 suave, 1 media, 2 radio; vale desde la siguiente cancion
+tecnica_recorte_agudos_hz	0	texto	tecnica 11: recorte suave de agudos desde esta frecuencia en Hz (de 6000 a 16000; 0 = sin recorte; solo si la tecnica 11 esta encendida)
+tecnica_retardo	0	1 o 0	tecnica 9: retrasar un canal de la salida (las dos zonas del billar al mismo tiempo; solo con el modo billar); vale al momento
+tecnica_retardo_canal	0	un numero de 0 a 1	tecnica 9: el canal que se retrasa (el de la zona mas cercana): 0 izquierdo, 1 derecho
+tecnica_retardo_ms	0	un numero de 0 a 80	tecnica 9: el retraso en medios milisegundos (de 0 a 80 = 40 ms)
+tecnica_tono_parejo_nuevo	0	1 o 0	tecnica 25: el tono parejo con la medida nueva (el tono de cada cancion se mide al medirla; sin IA); vale desde la siguiente cancion
+tecnica_tope	0	1 o 0	tecnica 10: un tope fijo mas bajo para los picos, para que el amplificador no recorte (el techo de la cadena es el menor de este y techo_dbtp); vale desde la siguiente cancion
+tecnica_tope_dbfs	-1	un numero de -20 a -1	tecnica 10: ese tope en dBFS (de -20 a -1)
+tecnica_zumbido_mas	0	1 o 0	tecnica 23: quitar tambien el 5.o y el 6.o armonico del zumbido de la corriente (hasta 360 Hz), en las canciones con zumbido medido; vale desde la siguiente cancion
+tecnicas_equipo	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: las herramientas del equipo del bar (tecnicas 9, 10, 11 y 13 del billar: retraso entre zonas, tope contra el recorte, graves que dan las bocinas y el camino hasta el convertidor; Ctrl+F3 -> Bocinas)
+telefono	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: el telefono del dueno: un QR en Ctrl+F3 -> Telefono enlaza un telefono para siempre con una pagina de la rocola en la red del bar (musica desde la app de Spotify, volumen, modo noche, sacar la bitacora)
+telefono_ideas	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: las ideas nuevas del telefono (la 55): avisos en rojo, la fila con portada, el diario de la noche, los perfiles, subir canciones, ver la pantalla y el recorrido de bocinas
+telefono_pedir	1	1 o 0	pedir la musica desde la pagina del telefono: buscar y poner canciones (se crea un credito y se gasta al instante), mover, saltar, regresar y quitar de la fila
+telefono_roles	1	1 o 0	T2: telefonos de encargado (solo poner canciones, la fila y «Algo pasó»; la rocola lo comprueba en cada orden) y el dueno puede agregarlos desde su telefono con un QR de un solo uso
+telefono_seguro	1	1 o 0	T1: la llave del telefono ya no viaja por el WiFi (el QR la lleva despues del «#», cada orden va firmada con un numero de un solo uso); los ya enlazados siguen como antes hasta que se enlacen otra vez
+telefono_semana	1	1 o 0	en el telefono, «La semana»: monedas por dia y por hora contra la semana pasada (X8; solo numeros)
+temperatura	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: lee la temperatura del procesador y de la tarjeta de video cada 30 s (bitacora, diario de la noche y aviso en el telefono si se calienta)
+tono_parejo	0	1 o 0	cadena nueva (A): el tono parejo por cancion (el EQ automatico fijo, suave, +-3 dB); decide la prueba ciega
+tormenta	1	1 o 0	CL3: relampagos dentro de las nubes, sin destellos
+ventana-unica	1	1 o 0	se ignora: con ROCOLA_OS=1 va siempre (la ventana unica de ajustes (Ctrl+F3): lo que guarda sin otra funcion que lo declare)
+vida	1	1 o 0	se ignora: con ROCOLA_OS=1 va siempre (la rocola dice lo que pasa ahora: /run/rocola-vivo.txt)
+vidrio	1	1 o 0	encendida (1) o apagada (0) con ROCOLA_OS=1: las piezas de XP de vidrio (VI1-VI6), en su sitio
+vidrio_buscador	1	1 o 0	VI6: el buscador, los avisos y las ventanas del dueno de vidrio (de fabrica con 4 nucleos o mas)
+vidrio_ficha	1	1 o 0	VI1: la ficha de vidrio (desenfoca lo de detras; de fabrica con 4 nucleos o mas)
+vidrio_franja	1	1 o 0	VI2: la franja «AHORA SUENA» de vidrio (de fabrica con 4 nucleos o mas)
+vidrio_lista	1	1 o 0	VI4: la lista del disco de vidrio tenida por la portada (de fabrica con 4 nucleos o mas)
+vidrio_luna_encendidos	0	1 o 0	marca interna (no sale en la hoja): ya se encendieron una vez la luna en su camino y, con 4 nucleos o mas, el vidrio
+vidrio_luz	1	1 o 0	VI5: el filo de luz de los vidrios sigue al cielo
+vidrio_pastillas	1	1 o 0	VI3: las pastillas de vidrio (BUSCAR, AYUDA, letras, En cola, creditos)
+volumen_db	0	un numero de -60 a 0	el volumen del dueno con la salida nueva, en dB (los botones de atras: 1 dB por toque)
+volumen_mudo	0	1 o 0	el silencio del dueno con la salida nueva (la tecla de silencio)
+ya_en_cola	1	1 o 0	pedir una que ya espera en la cola no cobra y avisa su lugar; VERDE otra vez en 3 s la pide (F32)

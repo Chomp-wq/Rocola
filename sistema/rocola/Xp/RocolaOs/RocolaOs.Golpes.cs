@@ -1,4 +1,4 @@
-// ROCOLA OS (la 59): «GOLPES SUELTOS» (clave golpes_sueltos, APAGADA de fabrica; solo la cadena B, el modo billar).
+// ROCOLA OS (la 59): «GOLPES SUELTOS» (clave golpes_sueltos, ENCENDIDA de fabrica: el dueno la oyo antes y despues y la eligio, 22-12-2026; solo la cadena B, el modo billar).
 // La ganancia de una cancion es min(T - L, C - TP): un golpe muy alto la deja entera mas baja. Encendida, se le devuelve lo que le falta para llegar a su
 // nivel, hasta MaxDb (RocolaOsReceta.GolpesDb, fijo toda la cancion), y el recorte suave de la tecnica 1 (RocolaOsRadio.Recorta) redondea los picos aqui, al
 // final de la pieza de la ganancia. Las muestras quedan en C - SepararDb (1,5 dB: su propio margen) o menos; lo que sale ENTRE muestras sube algo mas, y con
@@ -22,7 +22,7 @@ namespace Rocola
         // la clave la pide RocolaOsTecnicas.Claves() directamente (como las de la 1, 4 y 5: no depende del orden de los inicializadores)
         internal static RocolaOsClave[] Claves()
         {
-            return new[] { RocolaOsClave.SiNo(Clave, false, true, "billar, golpes sueltos: un golpe fuerte ya no deja floja la cancion entera, se redondea solo ese golpe; de noche no actua; al momento") };
+            return new[] { RocolaOsClave.SiNo(Clave, true, true, "billar, golpes sueltos: un golpe fuerte ya no deja floja la cancion entera, se redondea solo ese golpe; de noche no actua; al momento") };
         }
         internal static bool? Forzar;                                    // (las pruebas)
         internal static bool Puesto { get { return Forzar ?? RocolaOs.AjusteSiNo(Clave); } }

@@ -20,7 +20,7 @@ python3 "$G/vivo.py" "$D" "$E" "$W/datos"; r=$?
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
 d=$W/datos
 abre() {
-    ( cd "$d" && exec env ROCOLA_PANTALLA="fuera:${PANTALLA:-1024x768}" ROCOLA_OS=1 ROCOLA_DATOS="$d" ROCOLA_RUN="$W/run" ROCOLA_ALSA=null ROCOLA_RED_PRUEBA=0 \
+    ( cd "$d" && exec env ROCOLA_INF_MIN_SEG=5 ROCOLA_PANTALLA="fuera:${PANTALLA:-1024x768}" ROCOLA_OS=1 ROCOLA_DATOS="$d" ROCOLA_RUN="$W/run" ROCOLA_ALSA=null ROCOLA_RED_PRUEBA=0 \
         ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 ROCOLA_TELEFONO_PRUEBA=1 ROCOLA_TELEFONO_PUERTO=$PUERTO \
         ROCOLA_TELEFONO_IP=127.0.0.1 ROCOLA_TELEFONO_MAC=aa:bb:cc:dd:ee:ff "${RX[@]}" > "$W/salida-$1.txt" 2>&1 ) &
     NUEVA=$!

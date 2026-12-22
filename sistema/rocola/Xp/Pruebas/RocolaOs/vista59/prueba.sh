@@ -4,7 +4,7 @@
 #   RES y ESCENAS (para repetir solo algunas; con ESPERADAS = cuantas fotos salen)
 #   Las que miden van por reloj: con la maquina muy cargada dan fallos falsos; correr sola (CUANTAS=1).
 #   fotos   cada pantalla (pared, disco, buscador, reposo sin fila y con 1 y 3 en la fila) con lo nuevo de fabrica, a 1280x1024 y 1024x768, en $W/fotos-RES
-#   igual   con las 4 claves en 0, igual que REF: se corre REF dos veces y en los puntos que REF repite igual (lo que no se mueve) el nuevo no cambia
+#   igual   con TODAS las claves nuevas en 0 (claves/apaga.sh), igual que REF: se corre REF dos veces y en los puntos que REF repite igual (lo que no se mueve) el nuevo no cambia
 #   cambia  con lo de fabrica SI cambia (la prueba sabe distinguir)
 set -u
 command -v dotnet >/dev/null || export PATH=/root/.dotnet:$PATH
@@ -13,7 +13,8 @@ P=$(cd "${1:?uso: prueba.sh PROGRAMA REF}" && pwd); REF=$(cd "${2:-${REF:?falta 
 export W=${W:-/tmp/rocola-vista59}; rm -rf "$W"; mkdir -p "$W"
 export D0=${D0:-/tmp/rocola-infinito/datos0}
 QUIETO='cielo=0\nfiestas=0\nclima=0\nvidrio=0\naurora_vibra=0\nnecesitas_ayuda=0\nacaba_de_sonar=0\nnostalgia_dia_como_hoy=0\nanuncio_bar=0\n'
-APAGADAS='textos_59=0\ndisco_59=0\nreposo_59=0\nbuscador_59=0\n'
+APAGADAS=$(bash "$G/../claves/apaga.sh" "$P" | awk '{printf "%s\\n",$0}')   # todo interruptor nuevo desde la 58, no solo los cuatro de aqui
+[ -n "$APAGADAS" ] || { echo 'MAL   no salio la lista de claves nuevas'; exit 1; }
 escena() {   # CARPETA PROGRAMA ESCENA RES CLAVES
   local o=$W/$1 p=$2 e=$3 res=$4 claves=$5 d; d=$(mktemp -d "$W/d-XXXX"); mkdir -p "$d/datos" "$d/run" "$o"; cp -r "$D0/." "$d/datos/"
   printf 'estrella_espejo=1\nnieblas=bajo\nestrellas=0\nespectro=0\npatron=bajo\nfugaces=bajo\nanimacion=bajo\n' >> "$d/datos/rocola_config.txt"

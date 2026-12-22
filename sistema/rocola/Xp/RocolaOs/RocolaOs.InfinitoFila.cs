@@ -698,7 +698,7 @@ namespace Rocola
                         if (r != null && r.Pieza != null && r.Pieza.Ruta != null) e.Repuesto = r;
                     }
                     long ms = Environment.TickCount64 - t0;
-                    if (ped.Callada) RocolaOs.Apunta(RocolaOsInfFuncion, "sin nada sonando: escogida sin medir, en " + ms + " ms");
+                    if (ped.Callada && e != null && e.Pieza != null) RocolaOs.Apunta(RocolaOsInfFuncion, "sin nada sonando: escogida sin medir, en " + ms + " ms");
                     lock (rocolaOsInfCerrojo)
                     {
                         rocolaOsInfPensando = false;
