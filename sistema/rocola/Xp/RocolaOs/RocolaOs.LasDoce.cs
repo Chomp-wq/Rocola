@@ -16,10 +16,14 @@ namespace Rocola
     {
         internal const string Clave = "noche_buena_12";
         internal const int Segundos = 40, HorasCancion = 3;
+        // hasta cuando pueden salir: si a las 12 alguien esta eligiendo, los 40 s esperan al reposo, hasta las 00:10
+        internal const int Ventana = 600 + Segundos;
         internal static bool Va { get { return RocolaOs.Activo && RocolaOs.Encendida(Clave); } }
         // ¿esos fuegos son los de las 12?
         internal static bool Es(DateTime inicio) { return Va && inicio.Month == 12 && inicio.Day == 25 && inicio.TimeOfDay == TimeSpan.Zero; }
         internal static double Dura(DateTime inicio) { return Es(inicio) ? Segundos : RocolaOsCalendario.FuegosMinutos * 60; }
+        // cuanto tiempo despues de su hora siguen siendo «los proximos» (las 12: la ventana; los demas, lo que duran)
+        internal static double Vigente(DateTime inicio) { return Es(inicio) ? Ventana : Dura(inicio); }
 
 #pragma warning disable CA2255
         [ModuleInitializer]
@@ -89,6 +93,13 @@ namespace Rocola
                 FormatoTexto una = new FormatoTexto(); una.Banderas = BanderasTexto.SinPartir; una.Horizontal = Alinea.Centro;
                 RectangleF caja = new RectangleF(0, px * 0.2f, bmp.Width, px * 1.4f);
                 AjusteLetra ajuste = AjusteLetra.Suave;
+                // (un halo dorado suave y la sombra: que se lea sobre el cielo y los fuegos)
+                using (SKPaint h = new SKPaint { Color = new SKColor(255, 196, 80, 22) })
+                    for (int k = 0; k < 16; k++)
+                    {
+                        double an = k * Math.PI / 8; float ra = px * ((k & 1) == 0 ? 0.11f : 0.065f);
+                        TextoGdiPlus.Escribe(g, t, letra, ajuste, h, new RectangleF(caja.X + (float)Math.Cos(an) * ra, caja.Y + (float)Math.Sin(an) * ra, caja.Width, caja.Height), una, false, false);
+                    }
                 using (SKPaint s = new SKPaint { Color = new SKColor(0, 0, 0, 170) })
                     TextoGdiPlus.Escribe(g, t, letra, ajuste, s, new RectangleF(caja.X + 3, caja.Y + 4, caja.Width, caja.Height), una, false, false);
                 using (SKPaint p = new SKPaint { Color = SKColors.White })

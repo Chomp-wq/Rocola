@@ -44,7 +44,7 @@ namespace Rocola
             DateTime doce = new DateTime(2026, 12, 25, 0, 0, 0); int cuenta;
             si("las 12: los fuegos del 25-12 a las 00:00 duran 40 s; los de Ano Nuevo, 4 min", RocolaOsDoce.Dura(doce) == 40 && RocolaOsDoce.Dura(new DateTime(2027, 1, 1)) == 240);
             si("las 12: el 24 a las 23:59:50 ya estan anunciados", RocolaOsCalendario.ProximosFuegos(new DateTime(2026, 12, 24, 23, 59, 50), null, out cuenta) == doce && cuenta == 0);
-            si("las 12: a las 00:00:39 siguen; a las 00:00:41 ya no", RocolaOsCalendario.ProximosFuegos(doce.AddSeconds(39), null, out cuenta) == doce && RocolaOsCalendario.ProximosFuegos(doce.AddSeconds(41), null, out cuenta) != doce);
+            si("las 12: pueden salir hasta las 00:10 (si alguien elegia a las 12); a las 00:10:41 ya no", RocolaOsCalendario.ProximosFuegos(doce.AddMinutes(9), null, out cuenta) == doce && RocolaOsCalendario.ProximosFuegos(doce.AddSeconds(641), null, out cuenta) != doce);
             si("las 12: la navidena solo de 00:00 a 03:00 del 25", RocolaOsDoceHora(doce) && RocolaOsDoceHora(doce.AddHours(2.9)) && !RocolaOsDoceHora(doce.AddMinutes(-1)) && !RocolaOsDoceHora(doce.AddHours(3)));
 
             // los topes del celular del dueno

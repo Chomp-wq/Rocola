@@ -324,7 +324,7 @@ namespace Rocola
                         }
                 if (!h.HasValue) continue;
                 DateTime inicio = dia + h.Value;
-                if (local >= inicio.AddSeconds(RocolaOsDoce.Dura(inicio))) continue;
+                if (local >= inicio.AddSeconds(RocolaOsDoce.Vigente(inicio))) continue;
                 if (inicio - local > TimeSpan.FromHours(24)) continue;
                 cuenta = c;
                 return inicio;
