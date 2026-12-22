@@ -207,11 +207,22 @@ namespace Rocola
         }
 
         // g2101: la casilla elegida no pinta su portada plana ni su contorno: quedaban a la vista cuando el cubo se encoge en la esquina
-        private bool RocolaOsVivaTapada(ref GpuGridCell c, bool hayCubo)
+        private bool RocolaOsVivaTapada(ref GpuGridCell c, GpuCubeState cs)
         {
-            if (!RocolaOsViva.Cubos || !c.Sel || !hayCubo || selTexA == IntPtr.Zero) return false;
+            // tambien la casilla del cubo de relevo (la que acaba de soltar la eleccion): se encoge al girar y asomaba la portada plana
+            bool relevo = cs.Relay.Has && relTex != IntPtr.Zero && Math.Abs(cs.Relay.X + cs.Relay.W * .5f - c.X - c.W * .5f) < c.W * .25f
+                && Math.Abs(cs.Relay.Y + cs.Relay.H * .5f - c.Y - c.H * .5f) < c.H * .25f;
+            if (!RocolaOsViva.Cubos || !(relevo || (c.Sel && cs.Sel.Has && selTexA != IntPtr.Zero))) return false;
             c.Layout.TopAt = c.Layout.BottomAt = c.Layout.LeftAt = c.Layout.RightAt = Rectangle.Empty;
             return true;
+        }
+
+        // g2182: con los cubos cuadrados el de la elegida es mas ancho que el contorno: se vuelve a pintar encima, como en la maqueta
+        private void RocolaOsVivaMarcoEncima()
+        {
+            if (!RocolaOsViva.Cubos || !ShowAlbum || contourTex == IntPtr.Zero || GetContourRect == null) return;
+            Rectangle r = GetContourRect();
+            if (r.Width > 0 && r.Height > 0) stars.DrawQuad(contourTex, contourQuad);   // (contourQuad ya quedo puesto antes de los cubos)
         }
 
         // g2021: antes del cubo elegido. true = ya se dibujo (el giro), no dibujar el de XP.

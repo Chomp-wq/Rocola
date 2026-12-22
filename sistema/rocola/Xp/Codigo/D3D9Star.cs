@@ -2762,7 +2762,7 @@ namespace Rocola
                         int ca = (int)(Math.Max(0f, Math.Min(1f, c.A * WallOpacity)) * 255f + 0.5f);
                         if (ca <= 0) continue;
                         float apagada = atenua[i];   // portada enfocada: las demas, un poco mas oscuras (0 = como siempre)
-                        if (c.Direct && !RocolaOsVivaTapada(ref c, cs.Sel.Has)) DrawNativeCover(i, c, ColorCelda(ca, apagada));   // ROCOLA OS g2101: (XP) if (c.Direct) DrawNativeCover(i, c, ColorCelda(ca, apagada)); — (la 59, viva_cubos) debajo del cubo elegido no queda la portada plana: al pasar la esquina el cubo se encoge y asomaba
+                        if (c.Direct && !RocolaOsVivaTapada(ref c, cs)) DrawNativeCover(i, c, ColorCelda(ca, apagada));   // ROCOLA OS g2101: (XP) if (c.Direct) DrawNativeCover(i, c, ColorCelda(ca, apagada)); — (la 59, viva_cubos) debajo del cubo elegido no queda la portada plana: al pasar la esquina el cubo se encoge y asomaba
                         if (gridTex[i] == IntPtr.Zero) continue;
                         if (c.Layout.Width > 0)
                         { DrawAtlasCell(gridTex[i], c, gridU[i], gridV[i], ColorCelda(ca, apagada)); continue; }
@@ -2803,7 +2803,7 @@ namespace Rocola
                     DibujaBrilloPortada(cs.Sel.X, cs.Sel.Y, cs.Sel.W, cs.Sel.H, cs.Sel.Angle, cs.Sel.Tilt, ShowAlbum ? WallOpacity : 1f, AhoraMs());
                 if (cs.Sel.CoverB != null && cs.Sel.Fade > 0.002f)   // disco TOP: 2a portada encima con alfa = fundido
                     stars.DrawCube(selTexB, selUB, selVB, cs.Sel.X, cs.Sel.Y, cs.Sel.W, cs.Sel.H, cs.Sel.Angle, cs.Sel.Fade * (ShowAlbum ? WallOpacity : 1f), cs.Sel.Tilt);
-                DibujaFoco(cs);   // "12 canciones · 38 min" sobre el borde de abajo de la portada enfocada
+                RocolaOsVivaMarcoEncima(); DibujaFoco(cs);   // ROCOLA OS g2182: (XP) DibujaFoco(cs);   // "12 canciones · 38 min" sobre el borde de abajo de la portada enfocada — (la 59, viva_cubos) el marco de luz va encima del cubo (RocolaOs/RocolaOs.VivaCubos.cs; apagado no hace nada)
             }
             // UI ENCIMA del fondo y los cubos: la textura principal anclada ARRIBA (a su tamano real: en
             // navegacion es solo la franja superior) y la franja de estado anclada ABAJO.
