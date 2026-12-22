@@ -275,7 +275,7 @@ namespace Rocola
                 if (f.Pista != null) RocolaOsIconoSpotify(g, ix + d / 2f, cy, d / 2f, copia, medio);   // (4-12-2026, SV) lo de Spotify lleva su marca verde en vez de la nota
                 else SugIcono(g, suave, copia, medio, f.Tipo, ix, cy, d);
                 float tx = ix + d + 10f * k, der = rr.Right - 12f * k;
-                string tipoDe = f.Tipo == 0 ? "Artista" : f.Tipo == 1 ? "Disco" : (f.De ?? "");
+                string tipoDe = f.Tipo == 0 ? "Artista" : f.Tipo == 1 ? (RocolaOsVista59.Buscador && !string.IsNullOrEmpty(f.De) ? "Disco · " + f.De : "Disco") : (f.De ?? "");   // (la 59, buscador_59: el disco dice de quien es)
                 float anchoDe = 0f;
                 if (tipoDe.Length > 0)
                 {

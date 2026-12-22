@@ -1151,7 +1151,7 @@ namespace Rocola
                 if (ModoAtajo != null) t = "Todav\u00eda no hay nada aqu\u00ed";
                 else if (string.IsNullOrEmpty(Query)) t = (atajoRects.Count > 0) ? "Escribe para buscar, o elige un atajo de arriba" : "Escribe para buscar";
                 else t = "Sin resultados para \u00ab" + Query + "\u00bb";
-                Renglon(g, ajuste, copia, medio, t, fnVacio, TextoSub, r.Resultados.X + dx, r.Resultados.Y + dy + Px(8, r.S) + Alto(fnVacio) / 2f, r.Resultados.Width);   // EN LINUX: con el estado del lienzo; Alto sin el Graphics
+                if (!RocolaOsBus59Invita(g, ajuste, r, dx, dy)) Renglon(g, ajuste, copia, medio, t, fnVacio, TextoSub, r.Resultados.X + dx, r.Resultados.Y + dy + Px(8, r.S) + Alto(fnVacio) / 2f, r.Resultados.Width);   // EN LINUX: con el estado del lienzo; Alto sin el Graphics   // ROCOLA OS g1947: (XP) Renglon(g, ajuste, copia, medio, t, fnVacio, TextoSub, r.Resultados.X + dx, r.Resultados.Y + dy + Px(8, r.S) + Alto(fnVacio) / 2f, r.Resultados.Width);   // EN LINUX: con el estado del lienzo; Alto sin el Graphics — (la 59, buscador_59) sin escribir nada, en grande que se puede escribir (RocolaOs/RocolaOs.Buscador59.cs)
             }
 
             // Cada tarjeta de la imagen, con su entrada, para la tarjeta grafica. Devuelve cuantas; 0 = la imagen se
@@ -1249,7 +1249,7 @@ namespace Rocola
                 }
                 else if (it.Kind == 1)
                 {
-                    tipo = "\u00c1LBUM"; ctipo = SonAmbar;
+                    tipo = RocolaOsVista59.Buscador ? "DISCO" : "\u00c1LBUM"; ctipo = SonAmbar;   // ROCOLA OS g1948: (XP) tipo = "\u00c1LBUM"; ctipo = SonAmbar; — (la 59, buscador_59) «DISCO», como se le dice en el billar
                     Album a = it.AlbumRef;
                     titulo = (a != null && !string.IsNullOrEmpty(a.Name)) ? a.Name : (it.Display ?? "");
                     if (a != null)
