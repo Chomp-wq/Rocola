@@ -1270,7 +1270,7 @@ namespace Rocola
             {
                 if (zona.IsEmpty) g.Clear(Color.Transparent.Sk());   // EN LINUX: Graphics.Clear
                 else EmpiezaRecuadro(g, false, false, zona);   // solo el recuadro: lo de fuera ya esta como tiene que estar   // EN LINUX: la traducida (FranjaLigeraGpu.cs) con el estado de un Graphics recien hecho (sin suavizar, medio pixel de fabrica); deja el recorte del recuadro en el lienzo, en un Save, como el SetClip de XP (nada de lo de abajo lo reemplaza)
-                if (!attractOn)   // en atraccion la pantalla es limpia: la franja queda transparente
+                RocolaOsVidrio59Franja(g, w, bh); if (!attractOn)   // ROCOLA OS g2138: (XP) if (!attractOn)   // en atraccion la pantalla es limpia: la franja queda transparente — (la 59, vidrio_nuevo) el vidrio de la barra de abajo, debajo de lo que lleva
                 {
                     bool suave = true, copia = false, medio = false; Filtro filtro = Filtro.Bilineal;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable; la copia, el medio pixel y el filtro, los de fabrica de un Graphics (la franja no los cambia)
                     AjusteLetra ajuste = AjusteLetra.SuaveAjustada;   // gris: ClearType deja flecos sobre transparente   // EN LINUX: g.TextRenderingHint = AntiAliasGridFit, en una variable
@@ -1635,7 +1635,7 @@ namespace Rocola
             sb = Mix(sb, ClientSize.Width); sb = Mix(sb, ClientSize.Height);
             if (attractOn) { uiBotSigFija = SigNada; return Mix(sb, 'A'); }   // en atraccion la franja va limpia (transparente)
             sb = Mix(sb, textosDeslizantes);
-            sb = Mix(sb, LetraLejosActiva() ? 1 : 0);   // la letra de lejos cambia como se hornea (EstiloGpu.cs)
+            sb = Mix(sb, LetraLejosActiva() ? 1 : 0); sb = Mix(sb, RocolaOsVidrio59.Clave);   // ROCOLA OS g2139: (XP) sb = Mix(sb, LetraLejosActiva() ? 1 : 0);   // la letra de lejos cambia como se hornea (EstiloGpu.cs) — (la 59, vidrio_nuevo) la barra se rehace al encender o apagar el vidrio
             if (lblNowTop != null) sb = Mix(sb, lblNowTop.Text);
             if (lblNow != null) sb = Mix(sb, lblNow.Text);
             if (lblMejorada != null && lblMejorada.Visible) { sb = Mix(sb, 'M'); sb = Mix(sb, lblMejorada.Left); sb = Mix(sb, lblMejorada.ForeColor.ToArgb()); }

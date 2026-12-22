@@ -315,7 +315,7 @@ namespace Rocola
                 return uiPiezaVer[index];
             }
             long sig = Mix(Mix(Mix(SigBase, 'G'), index), songList.Width);
-            sig = Mix(sig, songList.Height); sig = Mix(sig, textosDeslizantes);
+            sig = Mix(sig, songList.Height); sig = Mix(sig, textosDeslizantes); sig = Mix(sig, RocolaOsVidrio59.Clave);   // ROCOLA OS g2137: (XP) sig = Mix(sig, songList.Height); sig = Mix(sig, textosDeslizantes); — (la 59, vidrio_nuevo) se rehace al encender o apagar el vidrio
             if (index == 3)
             {
                 sig = Mix(sig, songList.GpuSlideToken); sig = Mix(sig, songList.PageStart);
@@ -328,7 +328,7 @@ namespace Rocola
             uiPiezaRect[index] = rect; // mover una capa no obliga a volver a subir sus pixeles
             if (uiPieza[index] != null && uiPiezaSig[index] == sig) return uiPiezaVer[index];
             SKBitmap next;   // EN LINUX: las tres capas se hacen como SKBitmap (abajo, BakeSongGlassTint, BakeGpuPrevious y BakeGpuListLayer)
-            if (index == 0) next = BakeSongGlassTint(songList.Width, songList.Height, true);
+            if (index == 0) next = RocolaOsVidrio59.Va ? RocolaOsVidrio59Lista(songList.Width, songList.Height) : BakeSongGlassTint(songList.Width, songList.Height, true);   // ROCOLA OS g2136: (XP) if (index == 0) next = BakeSongGlassTint(songList.Width, songList.Height, true); — (la 59, vidrio_nuevo) la lista del disco de vidrio
             else if (index == 3) next = songList.BakeGpuPrevious();
             else using (CapturaTexto(index == 1 ? 2 : 3)) next = songList.BakeGpuListLayer(index == 2);
             if (uiPieza[index] != null) uiPieza[index].Dispose();

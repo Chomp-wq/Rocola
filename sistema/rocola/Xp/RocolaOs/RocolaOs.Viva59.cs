@@ -44,6 +44,7 @@ namespace Rocola
                     RocolaOsClave.SiNo("viva_ficha", true, true, "en la atraccion el nombre entra por partes y el mensaje va en una pastilla"),
                     RocolaOsClave.SiNo("viva_top", true, true, "la lista de lo mas pedido se mueve y brilla"),
                     RocolaOsClave.SiNo("viva_vidrio", true, true, "el buscador lleva un fondo oscuro detras del teclado y de los resultados"),
+                    RocolaOsClave.SiNo("vidrio_nuevo", true, true, "la lista del disco, el buscador y la barra de abajo se ven de vidrio de verdad"),
                     RocolaOsClave.SiNo("viva_luz", true, true, "la luz va de tecla en tecla y el buscador vacio invita a escribir"),
                     RocolaOsClave.SiNo("viva_filas", true, true, "la busqueda en Spotify brilla parejo y los resultados suben suave, sin parpadear"),
                     RocolaOsClave.SiNo("viva_vuela", true, true, "al poner una cancion su portada vuela a la fila"),
@@ -76,6 +77,7 @@ namespace Rocola
             Ficha = va && RocolaOs.AjusteSiNo("viva_ficha"); if (Ficha) n |= 1 << 14;
             Top = va && RocolaOs.AjusteSiNo("viva_top"); if (Top) n |= 1 << 15;
             Vidrio = va && RocolaOs.AjusteSiNo("viva_vidrio"); if (Vidrio) n |= 1 << 16;
+            RocolaOsVidrio59.Puesto = va && RocolaOs.AjusteSiNo("vidrio_nuevo"); if (RocolaOsVidrio59.Puesto) n |= 1 << 22;
             Luz = va && RocolaOs.AjusteSiNo("viva_luz"); if (Luz) n |= 1 << 17;
             Filas = va && RocolaOs.AjusteSiNo("viva_filas"); if (Filas) n |= 1 << 18;
             Vuela = va && RocolaOs.AjusteSiNo("viva_vuela"); if (Vuela) n |= 1 << 19;
@@ -125,6 +127,7 @@ namespace Rocola
                     UnicaB.Os("La moneda da vueltas para invitar", null, "viva_moneda", nuevo: true)),
                 UnicaTarjeta.Nueva("EL BUSCADOR Y LA AYUDA", unicaCAmbar, 1,
                     UnicaB.Os("Fondo oscuro detrás de las letras", null, "viva_vidrio", nuevo: true),
+                    UnicaB.Os("Vidrio que parece vidrio", "La lista del disco, el buscador y la barra de abajo.", "vidrio_nuevo", nuevo: true),
                     UnicaB.Os("La luz se desliza de tecla en tecla", null, "viva_luz", nuevo: true),
                     UnicaB.Os("Los resultados suben suave", null, "viva_filas", nuevo: true),
                     UnicaB.Os("La portada vuela a la fila", null, "viva_vuela", nuevo: true),

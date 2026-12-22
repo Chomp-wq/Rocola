@@ -735,7 +735,7 @@ namespace Rocola
                 Color fondo, borde, tinta;
                 if (sel) { fondo = borrar ? SRed : v; borde = Lighten(fondo, .35); tinta = Color.White; }
                 else if (borrar) { fondo = BorrarFondo; borde = BorrarBorde; tinta = BorrarTinta; }
-                else { fondo = FondoTecla(v); borde = Color.FromArgb(115, v); tinta = Lighten(v, .8); }
+                else { fondo = FondoTecla(v); borde = Color.FromArgb(115, v); tinta = Lighten(v, .8); } if (!sel) RocolaOsVidrio59.Tecla(borrar, ref fondo, ref borde);   // ROCOLA OS g2140: (XP) else { fondo = FondoTecla(v); borde = Color.FromArgb(115, v); tinta = Lighten(v, .8); } — (la 59, vidrio_nuevo) las teclas de vidrio
                 if (sel) PegaQuieto(g, suave, copia, filtro, medio, QuietoTecla, kr, fondo, borde);   // su resplandor, su fondo y su borde, horneados (EN LINUX: con el estado del lienzo)
                 else
                     using (SKPath gp = ContornoRedondo(kr, radio))   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs: el mismo trazo) y se suelta como en XP
