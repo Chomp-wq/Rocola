@@ -19,7 +19,7 @@ const nuevo = async (op) => {
   const ctx = await b.newContext(Object.assign({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: 'dark', locale: 'es-MX' }, op || {}));
   const p = await ctx.newPage();
   p.on('pageerror', e => errores.push('pageerror ' + e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/api\/(pedir\/)?portada/.test(m.text() + (m.location().url || ''))) errores.push('console ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/api\/(pedir\/)?portada/.test(m.text() + (m.location().url || ''))) errores.push('console ' + m.text() + ' ' + (m.location().url || '').replace(/\/t\/[^\/]+/, '')); });
   return { ctx, p };
 };
 const foto = async (p, n) => { await dormir(700); await p.screenshot({ path: `${OUT}/${n}.png` }); console.log('foto', n); };

@@ -180,7 +180,8 @@ EOF
       echo "  (portada de la que suena: '$cv'; de las que siguen: '$sg')"
       id="${cv:-$sg}"
       if [ -n "$id" ]; then
-        H -o "$W/fila/portada.jpg" -D "$W/fila/portada.cab" "$T/api/portada?id=$id"
+        # la rocola lee la portada de fondo y mientras contesta «aun no» (404); la pagina la vuelve a pedir, y aqui tambien
+        for i in $(seq 1 12); do H -o "$W/fila/portada.jpg" -D "$W/fila/portada.cab" "$T/api/portada?id=$id"; head -1 "$W/fila/portada.cab" | grep -q ' 200' && break; sleep 1; done
         si "fila: la portada sale como JPEG chico de verdad (96 x 96, menos de 12 KB)" bash -c "python3 -c \"from PIL import Image;im=Image.open('$W/fila/portada.jpg');assert im.format=='JPEG' and im.size==(96,96);import os;assert os.path.getsize('$W/fila/portada.jpg')<12000\""
         si "fila: la portada se puede guardar en la cache del telefono un rato (max-age) y no lleva la llave en ninguna cabecera" bash -c "grep -qi 'max-age=600' '$W/fila/portada.cab' && ! grep -qF '$K' '$W/fila/portada.cab'"
       else echo "MAL   fila: ninguna de las canciones trajo portada"; mal=$((mal + 1)); fi
